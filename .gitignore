@@ -1,0 +1,16 @@
+/build*/
+/dist/
+*.bin
+*.cue
+*.iso
+*.chd
+*.wav
+*.VAG
+*.vag
+!/assets/sfx/*.wav
+/assets/tim/*
+!/assets/tim/.gitkeep
+/songs_input/*
+!/songs_input/README.md
+__pycache__/
+*.pyc

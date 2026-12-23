@@ -1,0 +1,32 @@
+# Guitarrêro: regras do projeto
+
+Jogo de ritmo para PlayStation 1 em C (PSn00bSDK 0.24). Alvo final: PCSX ReARMed num
+Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, cordel.
+
+## Regras inegociáveis
+- **Zero ponto flutuante** em `/src`. Só inteiros e ponto fixo (`<< 12`). `make build` falha
+  se o ELF tiver rotinas de soft-float.
+- **Vídeo:** 512x240 NTSC progressivo, double buffer (`DISPENV`/`DRAWENV`) + Ordering Table.
+  O pixel não é quadrado: 1 unidade em Y = 1,6 em X (o fator está na linha 0 das matrizes).
+- **Relógio mestre = CD-DA.** Posição lida com `CdlGetlocP` (subcanal Q, 75 setores/s) e
+  interpolada pelo VBlank. **NÃO use `CdlGetlocL`**: faixa de áudio não tem cabeçalho de
+  setor e o comando devolve erro 0x80, tanto no console quanto no PCSX ReARMed.
+- **Nada de ler dados do CD com a música tocando.** Chart vai inteiro para a RAM antes.
+- Efeitos curtos ficam na SPU (`.VAG`).
+- O áudio de cada faixa ganha `LEADIN_MS` de silêncio no início; os tempos do chart já saem
+  deslocados. O valor existe em `tools/common.py` e chega ao C por `assets_gen.h`.
+- **Controles (sem palhetada):** L2 verde, L1 vermelho, R1 amarelo, R2 azul, X laranja,
+  Select/Cima = Star Power, Start = pausa.
+- Commits atômicos ao concluir cada etapa validada.
+
+## Comandos
+- `tools/setup_toolchain.sh` instala SDK, core e dependências em `~/toolchains`
+- `make build` | `make disc` | `make test-e2e` | `make clean`
+- Saída: `dist/guitarrero.{bin,cue,chd}`
+
+## Mapa
+- `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h`
+- `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`
+- `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
+- `tests/headless.py` frontend libretro mínimo: roteiro de botões, screenshots, TTY
+- Textos em C usam Latin-1 (`\xEA` = ê), igual à fonte e ao `SONGS.BIN`.

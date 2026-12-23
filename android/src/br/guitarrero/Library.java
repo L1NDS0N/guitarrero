@@ -1,0 +1,148 @@
+package br.guitarrero;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Catálogo: as músicas do APK e as que a pessoa pôs na pasta do aparelho (formato em shared/README.md). */
+final class Library {
+    /** Músicas do projeto que não cabem no APK vêm do repositório quando são escolhidas. */
+    static final String REMOTE = "https://raw.githubusercontent.com/L1NDS0N/guitarrero/main/web/";
+
+    interface Files {
+        InputStream asset(String name) throws IOException;
+        boolean hasAsset(String name);
+        File own();                                         // pasta de músicas da pessoa, ou null
+        File cache();
+    }
+    interface Progress { boolean at(float v); }             // false cancela
+
+    static final class Song {
+        String id, title, artist, category, chart, audio, bundled;
+        int length;
+        int[] notes;
+        File root;                                          // null: do projeto
+    }
+    static final class Chart {
+        int[] beats;
+        boolean[] bar;
+        JSONArray notes;
+
+        Rules.Note[] notes(int diff, int lanes) throws JSONException {
+            int col = 3;
+            for (int i = 0; i < 4; i++) if (Rules.LANES[i] == lanes) col += i;
+            JSONArray d = notes.getJSONArray(diff);
+            Rules.Note[] out = new Rules.Note[d.length()];
+            for (int i = 0; i < out.length; i++) {
+                JSONArray n = d.getJSONArray(i);
+                out[i] = new Rules.Note(n.getInt(0), n.getInt(1), n.getInt(2), n.getInt(col));
+            }
+            return out;
+        }
+    }
+
+    final Files files;
+    final List<Song> songs = new ArrayList<>();
+    final Map<String, String> categories = new LinkedHashMap<>();
+    String[] difficulties = {"Fácil", "Médio", "Difícil", "Expert"};
+
+    Library(Files files) throws IOException, JSONException {
+        this.files = files;
+        add(new JSONObject(text(files.asset("catalog.json"))), null);
+        File own = files.own(), cat = own == null ? null : new File(own, "catalog.json");
+        if (cat != null && cat.isFile()) {
+            try { add(new JSONObject(text(new FileInputStream(cat))), own); }
+            catch (IOException | JSONException | SecurityException e) { System.err.println("Guitarrero: catálogo da pasta ignorado: " + e); }
+        }
+    }
+
+    private void add(JSONObject c, File root) throws JSONException {
+        if (c.getInt("v") != 1) throw new JSONException("formato " + c.getInt("v"));
+        List<Song> found = new ArrayList<>();
+        JSONArray s = c.getJSONArray("songs");
+        for (int i = 0; i < s.length(); i++) {
+            JSONObject o = s.getJSONObject(i);
+            Song x = new Song();
+            x.id = o.getString("id"); x.title = o.getString("title"); x.artist = o.getString("artist"); x.category = o.getString("category");
+            x.chart = o.getString("chart"); x.audio = o.getString("audio"); x.length = o.getInt("length_ms"); x.root = root;
+            x.notes = ints(o.getJSONArray("notes"));
+            String ogg = x.audio.replace(".mp3", ".ogg");
+            if (root == null && files.hasAsset(ogg)) x.bundled = ogg;
+            if (root == null || (inside(root, x.chart) && inside(root, x.audio))) found.add(x);
+        }
+        JSONArray k = c.getJSONArray("categories");
+        for (int i = 0; i < k.length(); i++) categories.put(k.getJSONObject(i).getString("id"), k.getJSONObject(i).getString("name"));
+        songs.addAll(found);
+    }
+
+    private static boolean inside(File root, String name) {
+        return !name.contains("..") && !name.startsWith("/") && new File(root, name).isFile();
+    }
+
+    Chart chart(Song s) throws IOException, JSONException {
+        JSONObject o = new JSONObject(text(s.root == null ? files.asset(s.chart) : new FileInputStream(new File(s.root, s.chart))));
+        Chart c = new Chart();
+        c.beats = ints(o.getJSONArray("beats"));
+        c.bar = new boolean[c.beats.length];
+        for (int b : ints(o.getJSONArray("bars"))) if (b >= 0 && b < c.bar.length) c.bar[b] = true;
+        c.notes = o.getJSONArray("notes");
+        return c;
+    }
+
+    /** Arquivo de áudio da música, baixado agora se for preciso; null quando já está no APK. */
+    File audio(Song s, Progress p) throws IOException {
+        if (s.root != null) return new File(s.root, s.audio);
+        if (s.bundled != null) return null;
+        File out = new File(files.cache(), s.id + ".mp3"), part = new File(files.cache(), s.id + ".part");
+        if (out.isFile()) return out;
+        HttpURLConnection h = (HttpURLConnection) new URL(REMOTE + s.audio).openConnection();
+        if (h instanceof javax.net.ssl.HttpsURLConnection) ((javax.net.ssl.HttpsURLConnection) h).setSSLSocketFactory(Net.ssl());
+        h.setConnectTimeout(10000);
+        h.setReadTimeout(15000);
+        try {
+            if (h.getResponseCode() != 200) throw new IOException("HTTP " + h.getResponseCode());
+            int total = h.getContentLength(), got = 0;
+            try (InputStream in = h.getInputStream(); FileOutputStream f = new FileOutputStream(part)) {
+                byte[] b = new byte[16384];
+                for (int n; (n = in.read(b)) > 0; ) {
+                    f.write(b, 0, n);
+                    got += n;
+                    if (!p.at(total > 0 ? (float) got / total : 0)) throw new IOException("cancelado");
+                }
+            }
+            if (total > 0 && got != total) throw new IOException("incompleto");
+            if (!part.renameTo(out)) throw new IOException("sem espaço");
+            return out;
+        } finally {
+            h.disconnect();
+            part.delete();
+        }
+    }
+
+    static int[] ints(JSONArray a) throws JSONException {
+        int[] out = new int[a.length()];
+        for (int i = 0; i < out.length; i++) out[i] = a.getInt(i);
+        return out;
+    }
+
+    static String text(InputStream in) throws IOException {
+        try (InputStream i = in) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] b = new byte[16384];
+            for (int n; (n = i.read(b)) > 0; ) o.write(b, 0, n);
+            return o.toString("UTF-8");
+        }
+    }
+}

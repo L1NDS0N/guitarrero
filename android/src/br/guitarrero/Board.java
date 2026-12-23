@@ -1,0 +1,163 @@
+package br.guitarrero;
+
+/** Esteira, notas, painel e os botões das laterais. Mesma projeção de web/js/view.js. */
+final class Board {
+    private static final int H = Art.H, HY = 85, SY = 300, FAR = SY - HY;
+    private static final float DEPTH = 3.2f;
+    static final int[] COLOR = {0x28e650, 0xff3232, 0xffdc28, 0x3c82ff, 0xff911e, 0xba46ff};
+    private static final int[][] PICK = {{0, 3}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
+    private static final int[] WIDTH = {74, 54, 47, 42};
+    private static final int[] MULT = {0xffd8c4ae, 0xffd8c4ae, 0xffffe45a, 0xff8ff078, 0xffff9a3c};
+    private final Art a;
+    private float needle = 500, vw = 640, cx = 320;
+    private double scroll, lastNow;
+    private String msg = "";
+    private long msgAt = -9999;
+    private int beat;
+    float[][] pads = {};                                    // x, y, raio, um por pista
+
+    Board(Art a) { this.a = a; }
+
+    private static int idx(int lanes) { return lanes == 2 ? 0 : lanes - 3; }
+    void reset() { scroll = lastNow = 0; needle = 500; msgAt = -9999; beat = 0; }
+    void say(String s, long t) { msg = s; msgAt = t; }
+
+    /** 1+1, 2+2, 3+2 e 3+3 botões, num arco que acompanha o polegar. */
+    void size(float vw, int lanes) {
+        this.vw = vw; cx = vw / 2;
+        float[][][] arc = {{{70, 262, 56}}, {{46, 226, 41}, {112, 290, 41}}, {{36, 216, 34}, {94, 250, 34}, {128, 311, 34}}};
+        int left = (lanes + 1) / 2;
+        pads = new float[lanes][];
+        for (int l = 0; l < lanes; l++) {
+            boolean r = l >= left;
+            float[] p = arc[(r ? lanes - left : left) - 1][r ? lanes - 1 - l : l];
+            pads[l] = new float[] {r ? vw - p[0] : p[0], p[1], p[2]};
+        }
+    }
+
+    /** Pistas sob o dedo: a mais perto, ou duas quando ele cai bem no meio delas. */
+    int touch(float x, float y) {
+        int near = -1, both = 0;
+        float best = 1e9f;
+        for (int l = 0; l < pads.length; l++) {
+            float d = (float) Math.hypot(x - pads[l][0], y - pads[l][1]);
+            if (d < best) { best = d; near = l; }
+            if (d < pads[l][2] + 1) both |= 1 << l;
+        }
+        if (both != 0) return both;
+        return near >= 0 && best < pads[near][2] * 1.9f ? 1 << near : 0;
+    }
+
+    private static float zAt(double d) { return (float) (1 + d * DEPTH); }
+    private static float yAt(float z) { return HY + FAR / z; }
+    private void trap(float x0, float x1, float za, float zb, int color) {
+        a.quad(cx + x0 / za, yAt(za), cx + x1 / za, yAt(za), cx + x1 / zb, yAt(zb), cx + x0 / zb, yAt(zb), color);
+    }
+
+    void draw(Rules p, Library.Chart ch, double now, float speed) {
+        int n = p.lanes, lw = WIDTH[idx(n)];
+        int[] pick = PICK[idx(n)];
+        float half = lw * n / 2f, zNear = (float) FAR / (H - HY), zFar = zAt(1);
+        double appr = Rules.APPROACH[p.diff] / speed;
+        scroll += Math.max(0, now - lastNow) / appr * 443;
+        lastNow = now;
+        for (int y = (int) yAt(zFar); y < H; y++) {         // madeira, uma linha de textura por linha
+            float z = FAR / (y + 0.5f - HY);
+            int v = 127 - (int) (((z - 1) / DEPTH * 443 + scroll) % 128 + 128) % 128;
+            a.strip("WOOD", v, cx - half / z, y, half * 2 / z);
+        }
+        for (int i = 0; i < 6; i++) { float za = zFar - (zFar - 1.5f) * (i + 1) / 6, zb = zFar - (zFar - 1.5f) * i / 6; trap(-half, half, za, zb, Art.alpha(0x0a0508, 0.85f - i * 0.14f)); }
+        if (p.spOn) trap(-half, half, zNear, zFar, 0x382878ff);
+        if (p.missFlash > 0) trap(-half, half, zNear, zFar, Art.alpha(0xff1e0a, (float) p.missFlash / 800));
+        for (int l = 0; l < n; l++) { float x = (l - (n - 1) / 2f) * lw; trap(x - 1, x + 1, zNear, zFar, p.spOn ? 0x9978beff : 0x80d6aa78); }
+        int rail = p.spOn ? 0xff50c8ff : 0xffe28c46;
+        trap(-half - 5, -half, zNear, zFar, rail); trap(half, half + 5, zNear, zFar, rail);
+        for (int i = beat; i < ch.beats.length; i++) {
+            float z = zAt((ch.beats[i] - now) / appr);
+            if (z > zFar) break;
+            if (z < zNear) { beat = i; continue; }
+            float th = ch.bar[i] ? 0.022f : 0.009f;
+            trap(-half, half, z - th * z, z + th * z, Art.alpha(0xebbe82, (ch.bar[i] ? 0.75f : 0.35f) * Math.min(1, (zFar - z) * 1.5f)));
+        }
+        for (int l = 0; l < n; l++) {
+            float mid = (l - (n - 1) / 2f) * lw, w = lw * 1.02f;
+            boolean on = (p.held >> l & 1) != 0;
+            if (on) trap(mid - lw * 0.44f, mid + lw * 0.44f, 1, 2.1f, Art.alpha(COLOR[pick[l]], 0.22f));
+            a.spr((on ? "TARGET_ON" : "TARGET") + pick[l], cx + mid - w / 2, SY - w / 4, w, w / 2);
+            Rules.Note h = p.hold[l];
+            if (h == null) continue;
+            float ze = Math.min(zFar, Math.max(1, zAt((h.ms + h.sus - now) / appr))), k = (float) (9 + Math.sin(now / 25) * 3);
+            trap(mid - k, mid + k, 1, ze, p.spOn ? 0xff6edcff : 0xff000000 | COLOR[pick[l]]);
+            trap(mid - 3, mid + 3, 1, ze, 0xffffffff);
+        }
+        int end = p.first;
+        while (end < p.notes.length && zAt((p.notes[end].ms - now) / appr) <= zFar) end++;
+        for (int i = end - 1; i >= p.first; i--) {          // de trás para a frente
+            Rules.Note o = p.notes[i];
+            if (o.st == 1) continue;
+            float z = zAt((o.ms - now) / appr), al = Math.min(1, (zFar - z) * 1.6f);
+            boolean dead = o.st == 2, hopo = (o.flags & Rules.HOPO) != 0, sp = (o.flags & Rules.SP) != 0;
+            for (int l = 0; l < n; l++) if ((o.mask >> l & 1) != 0) {
+                float mid = (l - (n - 1) / 2f) * lw;
+                int col = dead ? 0x5a5458 : p.spOn ? 0x5ad2ff : COLOR[pick[l]];
+                if (o.sus > 0) {
+                    float ze = Math.min(zFar, zAt((o.ms + o.sus - now) / appr)), za = Math.max(zNear, z);
+                    if (ze > za) trap(mid - 6, mid + 6, za, ze, Art.alpha(col, 0.85f));
+                }
+                if (z < zNear) continue;
+                float w = lw * 1.04f / z, x = cx + mid / z, y = yAt(z);
+                if (sp && !dead) a.glow(x, y, w * 0.8f, col, 0.35f);
+                a.spr(p.spOn ? hopo ? "HOPO_SP" : "GEM_SP" : (sp ? "STARGEM" : hopo ? "HOPO" : "GEM") + pick[l], x - w / 2, y - w * 0.32f, w, w / 2, (int) (255 * (dead ? 0.35f : al)));
+            }
+        }
+        for (int l = 0; l < n; l++) if (p.flame[l] > 0) {
+            float k = (float) Math.min(1, p.flame[l] / 220), h = 40 + k * 36, x = cx + (l - (n - 1) / 2f) * lw;
+            a.glow(x, SY, 38, COLOR[pick[l]], 0.5f * k);
+            a.spr((p.spOn ? "HIT_SP" : pick[l] == 5 ? "HIT_RX" : "HIT") + ((long) (now / 50 + l) & 3), x - 23, SY - h + 10, 46, h, (int) (255 * k));
+        }
+    }
+
+    void hud(Rules p, double now, int len, long t, boolean touch) {
+        float w = (float) (vw * Math.min(1, Math.max(0, now / len)));                          // pavio: andamento da música
+        a.rect(w, 1, vw - w, 2, 0xff8a6a44); a.rect(0, 1, w, 2, 0xcc281a16);
+        a.glow(w, 2, 12, 0xff9632, 0.9f);
+
+        a.spr("SIGN", 6, 8, 130, 80);
+        a.text(String.format(java.util.Locale.GERMANY, "%,d", p.score), 124, 25, 15, 0xffffe6b0, 1, false, true);
+        a.text(p.mult() + "x", 16, 58, 26, p.spOn ? 0xff8fe0ff : MULT[Math.min(4, p.mult())], -1, true, true);
+        int led = p.combo >= 30 ? 10 : p.combo % 10;
+        for (int i = 0; i < 10; i++) a.rect(68 + i * 5.6f, 47, 4, 4, i < led ? p.spOn ? 0xff6cc8ff : 0xffff8a2a : 0x73000000);
+        a.text("" + p.combo, 124, 64, 15, p.combo >= 50 ? 0xffffd24a : 0xffe8d8c4, 1, false, true);
+
+        float mx = vw - 138, gx = mx + 66, gy = 53;         // manômetro no barril
+        needle += (p.rock - needle) * 0.12f;
+        a.spr("METER", mx, 8, 132, 86);
+        if (p.rock < 333 && t % 500 < 250) a.glow(gx, gy, 60, 0xff280a, 0.5f);
+        double an = Math.PI * (1 - needle / Rules.ROCK_MAX) + Math.sin(t / 60.0) * 0.02;
+        a.line(gx, gy, gx + (float) Math.cos(an) * 38, gy - (float) Math.sin(an) * 26, 3.4f, 0xff6a120c);
+        a.circle(gx, gy, 5, 0xff20100c);
+
+        float x = vw - 40, y = 112, lv = (float) p.sp / Rules.SP_MAX * 57;                      // garrafa de cachaça
+        boolean ready = p.sp >= Rules.SP_MIN || p.spOn;
+        if (ready || p.spFlash > 0) a.glow(x + 11, y + 42, 50, 0x3c96ff, (float) (0.45 + 0.2 * Math.sin(t / 110.0)));
+        a.spr("BOTTLE", x, y, 22, 75);
+        int liquid = ready ? 0xd95abeff : 0xd9f0a032;
+        a.rect(x + 4, y + 71 - Math.min(lv, 44), 14, Math.min(lv, 44), liquid);
+        if (lv > 44) a.rect(x + 9, y + 71 - lv, 4, lv - 44, liquid);
+        a.spr("ROTULO", x + 5, y + 29, 12, 41, 184);
+        a.light("GLASS", x, y, 22, 75);
+        if (p.sp >= Rules.SP_MIN && !p.spOn && t % 900 < 600) a.text("Solta!", x - 6, y + 36, 16, 0xff9fe2ff, 1, false, true);
+
+        if (touch) for (int l = 0; l < pads.length; l++) {
+            float[] b = pads[l];
+            int k = PICK[idx(p.lanes)][l];
+            boolean on = (p.held >> l & 1) != 0;
+            float r = b[2] * (on ? 0.94f : 1);
+            a.circle(b[0], b[1] + 3, b[2], 0x66000000);
+            a.spr((on ? "TARGET_ON" : "TARGET") + k, b[0] - r, b[1] - r, r * 2, r * 2, on ? 255 : 205);
+            if (on) a.glow(b[0], b[1], r * 1.5f, COLOR[k], 0.5f);
+        }
+        long age = t - msgAt;
+        if (age < 1700) a.text(msg, cx, 66 - Math.max(0, age - 1300) / 20f, 28 + Math.max(0, 160 - age) / 8f, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
+    }
+}

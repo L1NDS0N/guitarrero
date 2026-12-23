@@ -9,7 +9,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 ART := $(wildcard tools/generate_assets.py tools/sculpt.py tools/render3d.py tools/tim.py tools/common.py assets/raw/*) $(shell find assets/faces -type f)
 SND := $(wildcard tools/build_sfx.py tools/common.py) $(shell find assets/sfx -type f)
 
-.PHONY: all setup assets build disc discs disc-auto import missing web web-serve test-web test-e2e clean
+.PHONY: all setup assets build disc discs disc-auto import missing web web-serve test-web apk apk-songs test-android test-e2e clean
 all: disc
 
 setup:
@@ -59,6 +59,14 @@ web-serve:
 	cd web && $(PY) -m http.server 8080
 test-web:
 	node tests/web_e2e.cjs
+
+# Android: dist/guitarrero.apk; apk-songs prepara as músicas de songs_input para copiar para o celular
+apk:
+	android/build_apk.sh
+apk-songs:
+	$(PY) tools/pipeline/export_web.py --songs "$(SONGS)" --pack $(B)/celular
+test-android: apk
+	tests/android_test.sh
 
 disc-auto: build
 	$(PY) tools/build_disc.py --exe $(B)/guitar_auto.exe --assets $(B)/gen --work $(B)/disc_auto --out $(B)/auto/guitarrero_auto --no-chd

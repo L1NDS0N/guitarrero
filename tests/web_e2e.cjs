@@ -162,10 +162,10 @@ const cases = {
   async rom() {                                             // central de download, com e sem a API do GitHub
     const api = '**/repos/L1NDS0N/guitarrero/releases/latest', url = 'https://github.com/L1NDS0N/guitarrero/releases/download/v9/';
     const p = await open('', { before: q => q.route(api, r => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { tag_name: 'v9.9.9', assets: [
-      { name: 'guitarrero-v9-bin-cue.zip', size: 28e6, browser_download_url: `${url}a.zip` }, { name: 'guitarrero-v9.chd', size: 21e6, browser_download_url: `${url}a.chd` }, { name: 'SHA256SUMS.txt', size: 99, browser_download_url: `${url}s` }] } })) });
+      { name: 'guitarrero-v9-bin-cue.zip', size: 28e6, browser_download_url: `${url}a.zip` }, { name: 'guitarrero-v9.chd', size: 21e6, browser_download_url: `${url}a.chd` }, { name: 'guitarrero-v9.apk', size: 19e5, browser_download_url: `${url}a.apk` }, { name: 'SHA256SUMS.txt', size: 99, browser_download_url: `${url}s` }] } })) });
     await p.click('#abrir-rom');
     await p.getByRole('link', { name: 'Baixar .chd' }).waitFor();
-    assert.deepStrictEqual(await p.locator('#rom-lista a').evaluateAll(a => a.map(e => e.href)), [`${url}a.chd`, `${url}a.zip`]);
+    assert.deepStrictEqual(await p.locator('#rom-lista a').evaluateAll(a => a.map(e => e.href)), [`${url}a.chd`, `${url}a.zip`, `${url}a.apk`]);
     await shot(p, 'rom');
     const q = await open('', { before: r => r.route(api, x => x.abort()) });
     await q.click('#abrir-rom');

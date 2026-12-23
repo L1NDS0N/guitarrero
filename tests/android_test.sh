@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# App Android na JVM: regras iguais às da web, telas, dedos e músicas próprias. O APK de verdade é testado em
+# tests/android_device.sh. Rode antes android/build_apk.sh.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+B=build/android; T=$B/teste; OUT=build/shots/android; J="${TOOLCHAINS:-$HOME/toolchains}/json-20240303.jar"
+rm -rf "$T"; mkdir -p "$T" "$OUT" "$(dirname "$J")"
+if [ ! -f "$J" ]; then
+  curl -fsSL -o "$J.new" https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+  echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet
+  mv "$J.new" "$J"
+fi
+javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|DeviceSound')
+node --input-type=module - >"$T/roteiro.json" <<'JS'
+import { Play } from './web/js/game.js';
+import fs from 'node:fs';
+const out = [], LANES = [2, 4, 5, 6];
+let seed = 7;
+const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+for (const f of fs.readdirSync('shared/charts')) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim']) {
+  const chart = JSON.parse(fs.readFileSync('shared/charts/' + f)), diff = Math.floor(rnd() * 4), col = 3 + LANES.indexOf(lanes);
+  const p = new Play(chart, diff, lanes, { auto: mode === 'auto' }), notes = chart.notes[diff].map(n => [n[0], n[1], n[2], n[col]]), steps = [], want = [];
+  let i = 0, held = 0, up = [];
+  const late = notes.map(() => mode === 'ruim' ? rnd() * 300 - 150 : rnd() * 120 - 60);
+  for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
+    let down = 0;
+    up = up.filter(u => u[0] > t || (held &= ~u[1], false));
+    while (i < notes.length && notes[i][0] + late[i] <= t) { down |= notes[i][3]; up.push([t + 40 + notes[i][1] * rnd() * 1.2, notes[i][3]]); i++; }
+    if (mode === 'ruim' && rnd() < 0.004) down |= 1 << Math.floor(rnd() * lanes);
+    held |= down;
+    const star = rnd() < 0.01 ? 1 : 0;
+    steps.push([t, held, down, star]);
+    p.step(t, held, down);
+    if (star) p.star();
+    if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars]);
+  }
+  out.push({ diff, lanes, auto: mode === 'auto', notes, steps, want });
+}
+console.log(JSON.stringify(out));
+JS
+bad=0; pids=()
+for k in regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$B/assets" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for p in "${pids[@]}"; do wait "$p" || bad=1; done
+[ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

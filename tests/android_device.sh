@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# APK num aparelho ou emulador ligado ao adb: toca duas músicas sozinho (uma do APK, outra baixada), abre pelo menu,
+# sai para a tela inicial e volta. tests/android_device.sh [apk] [pasta das fotos]
+set -uo pipefail
+APK=${1:-dist/guitarrero.apk}; OUT=${2:-build/shots/android-aparelho}; P=br.guitarrero; bad=0
+mkdir -p "$OUT"
+ok() { echo "  ok   $*"; }
+no() { echo "  FALHOU $*"; bad=1; }
+log() { adb logcat -d -v raw -s Guitarrero:I | tr -d '\r' | awk -v m="${MARCA:-.}" '$0 ~ m { on = 1 } on'; }      # só depois da marca: no Android 5 o -c nem sempre limpa
+espera() { for _ in $(seq "$2"); do log | grep -qE "$1" && return 0; sleep 1; done; return 1; }
+foto() { adb exec-out screencap -p >"$OUT/$1.png"; }
+echo "Android $(adb shell getprop ro.build.version.sdk | tr -d '\r'), tela $(adb shell wm size | tail -1 | tr -d '\r')"
+adb uninstall $P >/dev/null 2>&1
+adb install "$APK" >/dev/null || { no "instalar"; exit 1; }
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb logcat -G 4M 2>/dev/null
+
+robo() { # música, trilhas, segundos até a foto
+  MARCA="^PLAY $1 "
+  adb logcat -c; adb shell am force-stop $P
+  adb shell am start -n $P/.MainActivity --es song "$1" --ez auto true --ei lanes "$2" >/dev/null
+  espera '^PLAY ' 40 || { no "$1 não começou"; adb logcat -d -v raw -s Guitarrero:I | grep ERRO | tail -3; return; }
+  sleep "$3"; foto "$2-trilhas"
+  espera "^END $1 " 90 || { no "$1 não terminou"; return; }
+  log | grep -E "^END $1 ([0-9]+)/\\1 misses 0 " >/dev/null && ok "$1 em $2 trilhas: $(log | grep ^END)" || no "$(log | grep ^END)"
+  log | grep '^FPS.*PLAY' | sed 's/^/       /'
+  d=$(log | grep '^FPS.*PLAY' | sed -E 's/.*drift ([0-9]+).*/\1/' | sort -n | tail -1)
+  [ "${d:-999}" -le 40 ] && ok "relógio da música: maior desvio ${d} ms" || no "relógio da música desviou ${d:-?} ms"
+}
+robo coco-do-lobisomem 6 14
+robo rock-da-mula-sem-cabeca 4 14
+
+MARCA='^PLAY baiao'
+adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu
+read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')
+[ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
+adb shell input tap $((W * 3 / 4)) $((H * 86 / 100))
+espera '^PLAY ' 15 && ok "menu: Tocar começa a partida" || no "o toque em Tocar não abriu a partida"
+sleep 2; adb shell input keyevent HOME; sleep 2
+adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
+adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
+if adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -A12 $P; then no "exceção"; fi
+[ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

@@ -20,6 +20,7 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `beats` | tempo de cada batida, em ms |
 | `bars` | índices de `beats` que abrem compasso |
 | `solos` | trechos `[início, fim]` em ms |
+| `lyrics` | opcional: versos `[início, fim, texto]` em ms. Sem ele, o jogo busca a letra no LRCLIB |
 | `notes[dificuldade][]` | `[ms, duração, marcas, m2, m4, m5, m6]` |
 
 - `duração` em ms, 0 para nota curta

@@ -30,15 +30,15 @@ final class Game implements Rules.Events {
 
     private final Art a;
     private final Yard yard;
-    private final Board board;
-    private final Library lib;
+    final Board board;
+    final Library lib;
     private final Sound snd;
     private final Host host;
     private float vw = 640;
     volatile Screen screen = Screen.MENU;
     volatile Rules rules;
-    private Library.Chart chart;
-    private Library.Song song;
+    private volatile Library.Chart chart;
+    Library.Song song;
     private int diff, lanes, speed, offset, pausedAt, beatAt;
     private String tab = "";
     boolean auto;
@@ -77,6 +77,7 @@ final class Game implements Rules.Events {
 
     Game(Art a, Library lib, Sound snd, Host host, String server, Phrases words) {
         this.words = words;
+        lyricsOn = !host.load("lyrics", "1").equals("0");
         net = server == null || server.isEmpty() ? null : new Online(server);
         name = host.load("name", "");
         if (net != null && !name.isEmpty()) net.connect();  // já deixa o servidor acordado para o ranking
@@ -169,7 +170,7 @@ final class Game implements Rules.Events {
         begin();
     }
 
-    private void begin() {
+    void begin() {
         if (song == null) return;
         final Library.Song s = song;
         final int me = ++job, d = match ? mDiff : diff, n = nowLanes();
@@ -196,10 +197,35 @@ final class Game implements Rules.Events {
 
     private Rules.Note[] pending;
 
+    /** Não segura a música: a letra entra quando chegar. */
+    private void findLyrics() {
+        final Library.Song s = song;
+        final Library.Chart c = chart;
+        if (c.lyrics != null || searching) return;
+        searching = true;
+        Thread t = new Thread(() -> {
+            List<Lyrics.Line> l = Lyrics.online(s, lib.files.cache(), s.lead);
+            c.lyrics = l;
+            searching = false;
+            if (chart == c) showLyrics();
+            host.log("LETRA " + s.id + " " + l.size());
+        }, "letra");
+        t.setDaemon(true);
+        t.start();
+    }
+    private volatile boolean searching;
+    boolean lyricsOn;
+    private void showLyrics() {
+        Library.Chart c = chart;
+        if (lyricsOn && c != null && c.lyrics == null) findLyrics();
+        board.lyrics = lyricsOn && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
+    }
+
     private void play(Rules.Note[] notes) {
         int n = nowLanes();
         rules = new Rules(notes, match ? mDiff : diff, n, auto, match ? mMode : null, this);
         if (!match) board.mate = null;
+        showLyrics();
         board.size(vw, n);
         board.reset();
         beatAt = 0;
@@ -450,6 +476,7 @@ final class Game implements Rules.Events {
         button("-", x + 160, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.max(-150, offset - 5)));
         a.text(offset + " ms", x + 270, y + 136, 16, Art.INK, 0, false, false);
         button("+", x + 330, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.min(300, offset + 5)));
+        button("Letras na tela: " + (lyricsOn ? "ligada" : "desligada"), x, y + 162, 380, 32, false, false, () -> { lyricsOn = !lyricsOn; host.save("lyrics", lyricsOn ? "1" : "0"); showLyrics(); });
         button("Recomeçar", x, y + 208, 110, 40, false, false, this::restart);
         button("Sair", x + 120, y + 208, 80, 40, false, false, this::menu);
         button("Continuar", x + 210, y + 202, 170, 48, true, true, this::resume);

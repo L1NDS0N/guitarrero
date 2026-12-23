@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Versão web no Chromium: node tests/web_e2e.cjs [pasta das fotos]
-// Com --android, só as salas entre a web e o aplicativo (rode antes tests/android_test.sh)
+// CASO=letra roda só esse caso. Com --android, só as salas entre a web e o aplicativo (rode antes tests/android_test.sh)
 const { chromium } = require('playwright');
 const assert = require('node:assert');
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
@@ -41,9 +41,10 @@ let browser, base, srv;
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
   p.errors = []; p.urls = [];
-  p.on('console', m => m.type() === 'error' && p.errors.push(m.text()));
+  p.on('console', m => m.type() === 'error' && !m.location().url.startsWith('https://lrclib.net') && p.errors.push(m.text()));
   p.on('pageerror', e => p.errors.push(e.message));
   p.on('request', r => p.urls.push(new URL(r.url()).pathname));
+  await p.route('https://lrclib.net/**', r => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, json: {} }));     // nenhum teste usa a internet
   if (opts.before) await opts.before(p);
   await p.goto(`${base}${query || '?'}&servidor=http://127.0.0.1:${srv.port}`);
   await p.waitForFunction(() => window.guitarrero?.screen === 'menu', null, { timeout: 20000 });
@@ -223,6 +224,38 @@ const cases = {
     assert.deepStrictEqual(b.errors, []);
     return [a, 'três feitiços chegam; quem não toca perde'];
   },
+  async letra() {                                           // do LRCLIB, guardada para depois, e a que vem com a música
+    const asked = [], head = { 'access-control-allow-origin': '*' }, lrc = '[00:01.00]Olha o saci na cerca\n[00:03.00]Um verso comprido, com mais de quarenta e quatro letras, para quebrar\n[00:09.00]\n';
+    const hit = { trackName: 'Frevo do Saci', artistName: 'Trio Fogueira', duration: 46, syncedLyrics: lrc };
+    const p = await open('?auto', { before: q => q.route('https://lrclib.net/**', r => {
+      asked.push(r.request().url());
+      return r.fulfill(/api.search/.test(r.request().url()) ? { headers: head, json: [{ ...hit, artistName: 'Outra' }, hit] } : { status: 404, headers: head, json: {} });
+    }) });
+    await begin(p, 'Frevo do Saci', 'Expert', 5);
+    await at(p, 3400);
+    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Olha o saci na cerca');
+    await at(p, 5400);
+    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Um verso comprido, com mais de');
+    await shot(p, 'letra-lrclib');
+    assert.strictEqual(asked.length, 2, asked.join());
+    await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Letras na tela: ligada' }).click();
+    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), '');
+    await p.getByRole('button', { name: 'Letras na tela: desligada' }).click();
+    await p.locator('[data-in=pausa] .sair').click();
+    await p.unroute('https://lrclib.net/**');
+    await p.route('https://lrclib.net/**', r => { asked.push('de novo'); return r.abort(); });
+    await begin(p, 'Frevo do Saci', 'Expert', 5);
+    await at(p, 3400);
+    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Olha o saci na cerca');
+    await p.keyboard.press('Escape'); await p.locator('[data-in=pausa] .sair').click();
+    await begin(p, 'Coco do Lobisomem', 'Expert', 5);
+    await at(p, 9500);
+    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Vó fechou a janelinha e o coco não parou');
+    await shot(p, 'letra');
+    assert.strictEqual(asked.length, 2, 'buscou letra que já tinha');
+    return [p, 'busca, guarda, desliga na pausa e usa a que vem com a música'];
+  },
   async rom() {                                             // central de download, com e sem a API do GitHub
     const api = '**/repos/L1NDS0N/guitarrero/releases/latest', url = 'https://github.com/L1NDS0N/guitarrero/releases/download/v9/';
     const p = await open('', { before: q => q.route(api, r => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { tag_name: 'v9.9.9', assets: [
@@ -289,7 +322,7 @@ const online = {
   const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
   srv = await start({ port: 0, db: await openDb('file::memory:') });
   browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  const list = Object.entries(ANDROID ? online : cases), run = async ([name, f]) => {
+  const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = async ([name, f]) => {
     try {
       const [p, text] = await f();
       assert.deepStrictEqual(p.errors, [], 'erros no console');

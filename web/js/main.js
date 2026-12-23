@@ -1,11 +1,12 @@
-import { ROM, DATA, AUDIO } from './config.js';
+import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, cut, W, H } from './art.js';
 import { drawYard } from './yard.js';
-import { drawBoard, drawHud, laneAt, say, saying, resetView } from './view.js';
+import { drawBoard, drawHud, laneAt, say, saying, setLyrics, lyricAt, resetView } from './view.js';
 import { Play } from './game.js';
 import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
 import { Net } from './net.js';
+import { lyricsFor } from './lyrics.js';
 import { phrase, rate, setPhrases } from './phrases.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo'), c = canvas.getContext('2d', { alpha: false });
@@ -15,7 +16,7 @@ const input = new Input();
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', ...saved };
+const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, ...saved };
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0;
@@ -85,7 +86,7 @@ async function begin() {
 
 // Baixa notas e áudio; devolve true quando a música está pronta
 async function load(song) {
-  chart = null;
+  chart = lyrics = null;
   loading = new AbortController();
   show('carregando');
   $('#carga-nome').textContent = song.title;
@@ -99,6 +100,7 @@ async function load(song) {
     ]);
     chart = ch;
     loading = null;
+    if (opt.lyrics) findLyrics(song);
     return true;
   } catch (e) {
     loading = null;
@@ -108,6 +110,17 @@ async function load(song) {
     return false;
   }
 }
+
+// Não segura a música: a letra entra quando chegar
+let lyrics = null;
+const lyricsApi = (local && new URLSearchParams(location.search).get('letras')) || LYRICS;
+async function findLyrics(song) {
+  const ch = chart, found = await lyricsFor(lyricsApi, song, ch, cat.lead_ms);
+  if (ch !== chart) return;
+  lyrics = found;
+  setLyrics(opt.lyrics ? found : []);
+}
+function drawLyricsButton() { $('#letras').textContent = `Letras na tela: ${opt.lyrics ? 'ligada' : 'desligada'}`; $('#letras').setAttribute('aria-pressed', opt.lyrics); }
 
 function restart(delay = 0) {
   if (typeof delay !== 'number') delay = 0;
@@ -120,6 +133,7 @@ function restart(delay = 0) {
     else if (ev === 'phrase') say(phrase(x), performance.now());
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
+  setLyrics(opt.lyrics && lyrics || []);
   chart.beatI = 0;
   over = 0;
   resetView();
@@ -408,6 +422,13 @@ function setup() {
   $('#tocar').onclick = begin;
   $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else show('menu'); };
   $('#voltar').onclick = resume;
+  drawLyricsButton();
+  $('#letras').onclick = () => {
+    opt.lyrics = !opt.lyrics;
+    store();
+    drawLyricsButton();
+    if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []);
+  };
   $('#botao-pausa').onclick = () => { if (match) input.cmds.push('pause'); else pause(); };
   document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => restart(); });
   document.querySelectorAll('.sair').forEach(b => { b.onclick = toMenu; });
@@ -440,4 +461,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { get screen() { return screen; }, get play() { return play; }, get saying() { return saying(); }, get mate() { return mate; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { get screen() { return screen; }, get play() { return play; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };

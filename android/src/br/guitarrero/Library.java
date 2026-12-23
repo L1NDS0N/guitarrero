@@ -33,12 +33,14 @@ final class Library {
         String id, title, artist, category, chart, audio, bundled;
         int length;
         int[] notes;
+        int lead;
         File root;                                          // null: do projeto
     }
     static final class Chart {
         int[] beats;
         boolean[] bar;
         JSONArray notes;
+        volatile List<Lyrics.Line> lyrics;                           // null: não veio com a música
 
         Rules.Note[] notes(int diff, int lanes) throws JSONException {
             int col = 3;
@@ -76,7 +78,7 @@ final class Library {
             JSONObject o = s.getJSONObject(i);
             Song x = new Song();
             x.id = o.getString("id"); x.title = o.getString("title"); x.artist = o.getString("artist"); x.category = o.getString("category");
-            x.chart = o.getString("chart"); x.audio = o.getString("audio"); x.length = o.getInt("length_ms"); x.root = root;
+            x.chart = o.getString("chart"); x.audio = o.getString("audio"); x.length = o.getInt("length_ms"); x.root = root; x.lead = c.optInt("lead_ms", 2000);
             x.notes = ints(o.getJSONArray("notes"));
             String ogg = x.audio.replace(".mp3", ".ogg");
             if (root == null && files.hasAsset(ogg)) x.bundled = ogg;
@@ -98,6 +100,7 @@ final class Library {
         c.bar = new boolean[c.beats.length];
         for (int b : ints(o.getJSONArray("bars"))) if (b >= 0 && b < c.bar.length) c.bar[b] = true;
         c.notes = o.getJSONArray("notes");
+        if (o.has("lyrics")) c.lyrics = Lyrics.fromChart(o.getJSONArray("lyrics"));
         return c;
     }
 

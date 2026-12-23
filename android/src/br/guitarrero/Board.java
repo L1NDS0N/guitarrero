@@ -18,6 +18,7 @@ final class Board {
     /** Placar da outra pessoa da sala. */
     static final class Mate { String name = ""; boolean online = true; long score; int mult = 1, rock = 500; }
     Mate mate;
+    volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
     float[][] pads = {};                                    // x, y, raio, um por pista
 
     Board(Art a) { this.a = a; }
@@ -159,7 +160,7 @@ final class Board {
             a.text(a.fit(mate.name, 13, 104), 16, 106, 13, mate.online ? 0xffffe6b0 : 0xffa89a8a, -1, false, true);
             a.text(mate.online ? mate.mult + "x" : "caiu", 16, 131, mate.online ? 17 : 13, 0xffd8c4ae, -1, false, true);
             a.text(String.format(java.util.Locale.GERMANY, "%,d", mate.score), 124, 131, 14, 0xffffe6b0, 1, false, true);
-            if (p.team) a.text(String.format(java.util.Locale.GERMANY, "Dupla %,d", p.score + mate.score), cx, 20, 17, 0xffffd36a, 0, false, true);
+            if (p.team) a.text(String.format(java.util.Locale.GERMANY, "Dupla %,d", p.score + mate.score), 16, 172, 14, 0xffffd36a, -1, false, true);
             else { a.rect(16, 144, 106, 5, 0x80000000); a.rect(16, 144, 106 * mate.rock / 1000f, 5, mate.rock < 333 ? 0xffe0402a : 0xffe8b83a); }
         }
         if (now < 0) a.text("" + Math.min(3, (int) Math.ceil(-now / 1000)), cx, 160, 72, 0xffffd36a, 0, true, true);
@@ -170,7 +171,7 @@ final class Board {
             a.spr(k.equals("breu") ? "POW_BREU" : k.equals("corda") ? "POW_CORDA" : "LOBO0", px + 2, py + 2, s - 4, s - 4);
             if (i == 0 && t % 900 < 600) a.text("Solta!", vw - 8, py + 58, 15, 0xffffd36a, 1, false, true);
         } else bottle(p, t);
-        controls(p, t, touch);
+        controls(p, now, t, touch);
     }
 
     private void bottle(Rules p, long t) {
@@ -187,7 +188,7 @@ final class Board {
 
     }
 
-    private void controls(Rules p, long t, boolean touch) {
+    private void controls(Rules p, double now, long t, boolean touch) {
         if (touch) for (int l = 0; l < pads.length; l++) {
             float[] b = pads[l];
             int k = PICK[idx(p.lanes)][l];
@@ -197,12 +198,30 @@ final class Board {
             a.spr((on ? "TARGET_ON" : "TARGET") + k, b[0] - r, b[1] - r, r * 2, r * 2, on ? 255 : 205);
             if (on) a.glow(b[0], b[1], r * 1.5f, COLOR[k], 0.5f);
         }
+        boolean sing = lyrics(now);
         long age = t - msgAt, life = 1300 + msg.length() * 32;              // frase comprida fica mais tempo
         if (age >= life) return;
         float room = vw - 300;                              // entre a placa e o ponteiro
         if (msgLines == null) msgLines = a.wrap(msg, 28, room);
         float size = a.shrink(msgLines, 28, room);
         for (int i = 0; i < msgLines.length; i++)
-            a.text(msgLines[i], cx, (msgLines.length > 1 ? 50 : 66) - Math.max(0, age - life + 400) / 20f + i * size * 1.05f, size + Math.max(0, 160 - age) / 8f, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
+            a.text(msgLines[i], cx, (sing ? 76 : msgLines.length > 1 ? 50 : 66) - Math.max(0, age - life + 400) / 20f + i * size * 1.05f, size + Math.max(0, 160 - age) / 8f, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
+    }
+
+    static Lyrics.Line at(java.util.List<Lyrics.Line> l, double now) { for (Lyrics.Line x : l) if (now < x.end) return x; return null; }
+    /** Verso atual e, em tom suave, o próximo. */
+    private boolean lyrics(double now) {
+        java.util.List<Lyrics.Line> l = lyrics;
+        Lyrics.Line cur = at(l, now);
+        if (cur == null) return false;
+        boolean on = now >= cur.start;
+        int i = l.indexOf(cur) + (on ? 1 : 0);
+        if (on) sing(cur.text, 20, 18, 0xfffff3cf);
+        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, 39, 14.5f, 0xffb9aca0);
+        return true;
+    }
+    private void sing(String s, float y, float size, int color) {
+        float w = a.width(s, size), room = vw - 340;        // entre a placa e o botão de pausa
+        a.text(s, cx, y, w > room ? size * room / w : size, color, 0, false, true);
     }
 }

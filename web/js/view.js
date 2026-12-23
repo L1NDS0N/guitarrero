@@ -11,6 +11,19 @@ let needle = 500, msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
 export const say = (text, t) => { msg = { text, t, lines: null }; };          // frase comprida fica mais tempo
 export const saying = () => msg.text;
 
+let lyrics = [], lyrI = 0;
+export const setLyrics = l => { lyrics = l; lyrI = 0; };
+export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?? '';
+
+function drawLyrics(c, now) {                               // verso atual e, em tom suave, o próximo
+  if (lyrics[lyrI - 1]?.[1] > now) lyrI = 0;
+  while (lyrI < lyrics.length && now >= lyrics[lyrI][1]) lyrI++;
+  const cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
+  const line = (s, y, size, color) => { c.font = `${size}px "Germania One"`; text(c, s, W / 2, y, size * Math.min(1, 470 / c.measureText(s).width), color, 'center'); };
+  if (on) line(cur[2], 18, 19, '#fff3cf');
+  if (next && next[0] - now < 6000) line(next[2], 38, 15, '#b9aca0');
+}
+
 function drawMsg(c, star) {
   const age = performance.now() - msg.t, life = 1300 + msg.text.length * 32;
   if (age >= life) return;
@@ -21,7 +34,7 @@ function drawMsg(c, star) {
     if (width(msg.text) > 440) for (let i = 1, best = Infinity; i < w.length; i++) { const m = Math.max(...cut(i).map(width)); if (m < best) { best = m; msg.lines = cut(i); } }
     msg.fit = Math.min(1, 460 / Math.max(...msg.lines.map(width)));
   }
-  const size = 30 * msg.fit + Math.max(0, 160 - age) / 8, y = (msg.lines.length > 1 ? 56 : 70) - Math.max(0, age - life + 400) / 20;
+  const size = 30 * msg.fit + Math.max(0, 160 - age) / 8, y = (lyrics.length ? 72 : msg.lines.length > 1 ? 56 : 70) - Math.max(0, age - life + 400) / 20;
   msg.lines.forEach((s, i) => text(c, s, W / 2, y + i * 31 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
 }
 const zAt = d => 1 + d * DEPTH;
@@ -141,7 +154,7 @@ function drawMate(c, p, mate) {
   text(c, mate.name, 14, 211, 13, mate.online ? '#ffe6b0' : '#a89a8a');
   text(c, mate.score.toLocaleString('pt-BR'), 122, 238, 14, '#ffe6b0', 'right');
   text(c, mate.online ? `${mate.mult}x` : 'caiu', 14, 240, mate.online ? 18 : 13, '#d8c4ae', 'left');
-  if (p.mode === 'dupla') text(c, `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`, W / 2, 22, 17, '#ffd36a', 'center');
+  if (p.mode === 'dupla') text(c, `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`, 16, 190, 13, '#ffd36a');
   else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(14, 252, 108, 6); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(14, 252, 108 * mate.rock / ROCK_MAX, 6); }
 }
 
@@ -195,6 +208,7 @@ export function drawHud(c, p, now, len, keys, mate) {
 function drawTail(c, p, now, keys) {
   if (now < 0) text(c, Math.min(3, Math.ceil(-now / 1000)), W / 2, 160, 72, '#ffd36a', 'center', 'Sancreek');
   if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center'));
+  if (lyrics.length) drawLyrics(c, now);
   drawMsg(c, p.spOn);
 }
 export function resetView() { scroll = 0; lastNow = 0; needle = ROCK_MAX / 2; msg.t = -9999; }

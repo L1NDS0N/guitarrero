@@ -102,6 +102,56 @@ public final class Check {
         System.out.println("  ok   regras: iguais às da web em " + all.length() + " roteiros");
     }
 
+    /** Leitura igual à da web; busca, cache e tela com um LRCLIB de mentira. */
+    static void lyrics(File cases) throws Exception {
+        JSONArray all = new JSONArray(new String(Files.readAllBytes(cases.toPath()), "UTF-8"));
+        for (int i = 0; i < all.length(); i++) {
+            JSONArray got = new JSONArray();
+            for (Lyrics.Line l : Lyrics.cut(Lyrics.parse(all.getJSONObject(i).getString("lrc"), 2000))) got.put(new JSONArray().put(l.start).put(l.end).put(l.text));
+            must(got.toString().equals(all.getJSONObject(i).getJSONArray("want").toString()), "letra " + i + ": " + got + " x " + all.getJSONObject(i).getJSONArray("want"));
+        }
+        List<String> asked = java.util.Collections.synchronizedList(new ArrayList<>());
+        com.sun.net.httpserver.HttpServer s = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/", x -> {
+            asked.add(x.getRequestURI().toString() + " " + x.getRequestHeaders().getFirst("User-Agent"));
+            boolean find = x.getRequestURI().getPath().equals("/api/search");
+            byte[] b = (find ? "[{\"trackName\":\"Frevo do Saci\",\"artistName\":\"Outra\",\"duration\":46,\"syncedLyrics\":\"[00:01.00]Errada\"},{\"trackName\":\"FREVO DO SACI (Ao Vivo)\",\"artistName\":\"Trio Fogueira\",\"duration\":46,\"syncedLyrics\":\"[00:01.00]Olha o saci na cerca\\n[00:20.00]Fim\"}]" : "{}").getBytes("UTF-8");
+            x.sendResponseHeaders(find ? 200 : 404, b.length);
+            x.getResponseBody().write(b);
+            x.close();
+        });
+        s.start();
+        Lyrics.api = "http://127.0.0.1:" + s.getAddress().getPort();
+        for (File f : new File(out, "cache").listFiles() == null ? new File[0] : new File(out, "cache").listFiles()) if (f.getName().startsWith("letra-")) f.delete();
+        new File(out, "cache").mkdirs();
+        for (int turn = 0; turn < 2; turn++) {              // a segunda vez sai do aparelho
+            Phone p = new Phone(800, new HashMap<>(), null, false);
+            p.g.auto = true;
+            p.step(16);
+            for (Library.Song x : p.g.lib.songs) if (x.id.equals("frevo-do-saci")) p.g.song = x;
+            p.g.begin();
+            p.until(() -> p.g.screen == Game.Screen.PLAY && !p.g.board.lyrics.isEmpty(), 1, "letra do LRCLIB");
+            while (p.snd.pos < 3500) p.step(33);
+            must("Olha o saci na cerca".equals(Board.at(p.g.board.lyrics, p.snd.pos).text), "verso atual");
+            must(asked.size() == 2 && asked.get(0).endsWith("rhythm-game-lyrics/1.0") && asked.get(0).contains("duration=4"), "pedidos: " + asked);
+        }
+        Phone p = new Phone(800, new HashMap<>(), null, true);
+        p.g.auto = true;
+        p.step(16);
+        for (Library.Song x : p.g.lib.songs) if (x.id.equals("coco-do-lobisomem")) p.g.song = x;
+        p.g.begin();
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 1, "tocar");
+        while (p.snd.pos < 9500) p.step(33);
+        must(Board.at(p.g.board.lyrics, p.snd.pos).text.startsWith("Vó fechou") && asked.size() == 2, "letra que vem com a música");
+        p.shot("letra");
+        p.tap(800 - 167, 27);
+        p.tap(400, (360 - 286) / 2f + 14 + 178);
+        must("0".equals(p.prefs.get("lyrics")) && p.g.board.lyrics.isEmpty(), "desligar a letra na pausa");
+        p.shot("pausa-letra");
+        s.stop(0);
+        System.out.println("  ok   letras: " + all.length() + " iguais às da web; busca, cache e botão da pausa");
+    }
+
     /** Dedos de verdade nos botões das laterais. */
     static void fingers(int lanes, float vw, String shot) throws Exception {
         Phone p = new Phone(vw, new HashMap<>(Map.of("diff", "3", "lanes", "" + lanes, "speed", "1")), null, shot != null);
@@ -243,6 +293,7 @@ public final class Check {
             switch (a[0]) {
                 case "regras": rules(new File(a[3])); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
+                case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;
                 case "4": fingers(4, 800, "4-trilhas"); break;

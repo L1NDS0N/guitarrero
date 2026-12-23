@@ -14,6 +14,9 @@ final class Board {
     private String msg = "";
     private long msgAt = -9999;
     private int beat;
+    /** Placar da outra pessoa da sala. */
+    static final class Mate { String name = ""; boolean online = true; long score; int mult = 1, rock = 500; }
+    Mate mate;
     float[][] pads = {};                                    // x, y, raio, um por pista
 
     Board(Art a) { this.a = a; }
@@ -105,10 +108,22 @@ final class Board {
                     if (ze > za) trap(mid - 6, mid + 6, za, ze, Art.alpha(col, 0.85f));
                 }
                 if (z < zNear) continue;
-                float w = lw * 1.04f / z, x = cx + mid / z, y = yAt(z);
+                float w = lw * 1.04f / z, x = cx + mid / z + (p.susto > 0 ? (float) Math.sin(now / 45 + i * 2) * 8 / z : 0), y = yAt(z) + (p.susto > 0 ? (float) Math.cos(now / 38 + i) * 5 / z : 0);
                 if (sp && !dead) a.glow(x, y, w * 0.8f, col, 0.35f);
                 a.spr(p.spOn ? hopo ? "HOPO_SP" : "GEM_SP" : (sp ? "STARGEM" : hopo ? "HOPO" : "GEM") + pick[l], x - w / 2, y - w * 0.32f, w, w / 2, (int) (255 * (dead ? 0.35f : al)));
             }
+        }
+        if (p.susto > 0) a.spr("LOBO" + ((long) (now / 160) & 1), cx - 65 + (float) Math.sin(now / 420) * 60, 96, 130, 165, (int) Math.min(190, p.susto / 4));
+        if (p.breu > 0) {                                   // Breu no Quintal: só se enxerga rente aos alvos
+            float k = (float) Math.min(1, Math.min(p.breu / 500, (6000 - p.breu) / 250 + 0.1)), zb = 1.28f;
+            trap(-half, half, 1.5f, zFar, Art.alpha(0x020208, 0.97f * k));
+            for (int i = 0; i < 6; i++) trap(-half, half, zb + 0.22f * i / 6, zb + 0.22f * (i + 1) / 6, Art.alpha(0x020208, 0.97f * k * (i + 1) / 7));
+        }
+        if (p.dead >= 0 && p.dead < n) {
+            float mid = (p.dead - (n - 1) / 2f) * lw;
+            trap(mid - lw * 0.46f, mid + lw * 0.46f, zNear, zFar, 0xcc080406);
+            a.spr("POW_CORDA", cx + mid - 24, SY - 56, 48, 34);
+            a.text("Bata! " + p.deadHits, cx + mid, SY - 68, 15, 0xffffd36a, 0, false, true);
         }
         for (int l = 0; l < n; l++) if (p.flame[l] > 0) {
             float k = (float) Math.min(1, p.flame[l] / 220), h = 40 + k * 36, x = cx + (l - (n - 1) / 2f) * lw;
@@ -137,6 +152,26 @@ final class Board {
         a.line(gx, gy, gx + (float) Math.cos(an) * 38, gy - (float) Math.sin(an) * 26, 3.4f, 0xff6a120c);
         a.circle(gx, gy, 5, 0xff20100c);
 
+        if (mate != null) {
+            a.spr("SIGN", 6, 92, 130, 68);
+            a.text(a.fit(mate.name, 13, 104), 16, 106, 13, mate.online ? 0xffffe6b0 : 0xffa89a8a, -1, false, true);
+            a.text(mate.online ? mate.mult + "x" : "caiu", 16, 131, mate.online ? 17 : 13, 0xffd8c4ae, -1, false, true);
+            a.text(String.format(java.util.Locale.GERMANY, "%,d", mate.score), 124, 131, 14, 0xffffe6b0, 1, false, true);
+            if (p.team) a.text(String.format(java.util.Locale.GERMANY, "Dupla %,d", p.score + mate.score), cx, 20, 17, 0xffffd36a, 0, false, true);
+            else { a.rect(16, 144, 106, 5, 0x80000000); a.rect(16, 144, 106 * mate.rock / 1000f, 5, mate.rock < 333 ? 0xffe0402a : 0xffe8b83a); }
+        }
+        if (now < 0) a.text("" + Math.min(3, (int) Math.ceil(-now / 1000)), cx, 160, 72, 0xffffd36a, 0, true, true);
+        if (p.duel) for (int i = 0; i < p.powers.size(); i++) {             // feitiços guardados no lugar da garrafa
+            String k = p.powers.get(i);
+            float s = i == 0 ? 46 : 32, px = vw - 8 - s - (i == 0 ? 0 : 14 + 36 * i), py = i == 0 ? 116 : 124;
+            a.rect(px, py, s, s, 0xb3140806);
+            a.spr(k.equals("breu") ? "POW_BREU" : k.equals("corda") ? "POW_CORDA" : "LOBO0", px + 2, py + 2, s - 4, s - 4);
+            if (i == 0 && t % 900 < 600) a.text("Solta!", vw - 8, py + 58, 15, 0xffffd36a, 1, false, true);
+        } else bottle(p, t);
+        controls(p, t, touch);
+    }
+
+    private void bottle(Rules p, long t) {
         float x = vw - 40, y = 112, lv = (float) p.sp / Rules.SP_MAX * 57;                      // garrafa de cachaça
         boolean ready = p.sp >= Rules.SP_MIN || p.spOn;
         if (ready || p.spFlash > 0) a.glow(x + 11, y + 42, 50, 0x3c96ff, (float) (0.45 + 0.2 * Math.sin(t / 110.0)));
@@ -148,6 +183,9 @@ final class Board {
         a.light("GLASS", x, y, 22, 75);
         if (p.sp >= Rules.SP_MIN && !p.spOn && t % 900 < 600) a.text("Solta!", x - 6, y + 36, 16, 0xff9fe2ff, 1, false, true);
 
+    }
+
+    private void controls(Rules p, long t, boolean touch) {
         if (touch) for (int l = 0; l < pads.length; l++) {
             float[] b = pads[l];
             int k = PICK[idx(p.lanes)][l];

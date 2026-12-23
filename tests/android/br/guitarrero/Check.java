@@ -22,6 +22,7 @@ import org.json.JSONObject;
 /** App Android na JVM, com relógio e som de mentira: Check regras|jogo PASTA_ASSETS PASTA_FOTOS. */
 public final class Check {
     static File assets, out;
+    static String server;
     static void must(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
 
     static final class Fake implements Sound {
@@ -46,7 +47,7 @@ public final class Check {
             this.vw = vw; this.prefs = prefs; this.own = own; k = photo ? 2 : 1;
             Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../../../web/assets/atlas.png"))), Library.text(asset("atlas.json")),
                 new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
-            g = new Game(a, new Library(this), snd, this);
+            g = new Game(a, new Library(this), snd, this, server);
             g.size(vw, k);
             img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
         }
@@ -58,6 +59,8 @@ public final class Check {
         public void save(String k, String v) { prefs.put(k, v); }
         public void quit() { quit = true; }
         public void log(String s) { }
+        String typed = "";
+        public void ask(String title, String now, int max, Game.Answer to) { to.got(typed); }
         void step(int ms) {
             t += ms;
             if (snd.on) snd.pos += ms;
@@ -85,7 +88,7 @@ public final class Check {
             JSONArray n = o.getJSONArray("notes"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
             Rules.Note[] notes = new Rules.Note[n.length()];
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
-            Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } });
+            Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void cast(String s) { } });
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
                 r.step(s.getDouble(0), s.getInt(1), s.getInt(2));
@@ -202,11 +205,39 @@ public final class Check {
         System.out.println("  ok   músicas próprias: pasta lida, caminho de fora recusado, catálogo quebrado ignorado");
     }
 
+    /** Entra numa sala de verdade: tests/online_test.cjs põe a versão web do outro lado. */
+    static void room(String code, boolean play) throws Exception {
+        Phone p = new Phone(800, new HashMap<>(), null, true);
+        p.step(16);
+        p.g.auto = play;
+        p.shot("menu-online");
+        p.tap(620, 28); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
+        p.typed = "Chico"; p.tap(400, 35 + 90);
+        p.shot("online");
+        p.typed = code.toLowerCase(); p.tap(500, 35 + 146);
+        p.until(() -> p.g.roomCode() != null, 16, "entrar na sala");
+        must(code.equals(p.g.roomCode()), "sala " + p.g.roomCode());
+        p.step(16); p.shot("sala");
+        p.tap(500, 6 + 302);                                 // Pronto
+        long last = System.nanoTime(), t0 = last;
+        boolean shot = false;
+        while (p.g.resultText() == null && last - t0 < 80e9) {
+            Thread.sleep(12);
+            long now = System.nanoTime();
+            p.step((int) ((now - last) / 1000000));
+            last += (now - last) / 1000000 * 1000000;
+            if (!shot && p.snd.pos > (play ? 15000 : 6500)) { p.shot(play ? "dupla" : "duelo"); shot = true; }
+        }
+        p.step(16); p.shot(play ? "dupla-fim" : "duelo-fim");
+        System.out.println(p.g.resultText());
+    }
+
     public static void main(String[] a) throws Exception {
         assets = new File(a[1]); out = new File(a[2]); out.mkdirs();
         try {
             switch (a[0]) {
                 case "regras": rules(new File(a[3])); break;
+                case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;
                 case "4": fingers(4, 800, "4-trilhas"); break;

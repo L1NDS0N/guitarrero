@@ -39,6 +39,7 @@ for (const f of fs.readdirSync('shared/charts')) for (const lanes of LANES) for 
 }
 console.log(JSON.stringify(out));
 JS
+[ "${1:-}" = compila ] && exit 0
 bad=0; pids=()
 for k in regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$B/assets" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done

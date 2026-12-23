@@ -5,6 +5,7 @@ final class Rules {
     static final int WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048, SP_MS = 16000;
     static final int HOPO = 1, SP = 2, SP_END = 4;
     static final int[] LANES = {2, 4, 5, 6}, APPROACH = {2100, 1800, 1500, 1250};
+    static final String[] POWERS = {"breu", "corda", "susto"}, POWER_NAME = {"Breu no Quintal!", "Corda Arrebentada!", "Susto do Lobisomem!"};
     private static final int[] ROCK_MISS = {24, 30, 36, 40};
 
     static final class Note {
@@ -18,11 +19,15 @@ final class Rules {
         void miss();
         void star();
         void say(String text);
+        void cast(String power);
     }
 
     final Note[] notes;
     final int diff, lanes;
-    final boolean auto;
+    final boolean auto, team, duel;
+    final java.util.List<String> powers = new java.util.ArrayList<>();
+    int dead = -1, deadHits;                                // corda arrebentada
+    double swing, breu, susto;
     private final Events on;
     int first, combo, best, hits, misses, held;
     long score;
@@ -31,7 +36,8 @@ final class Rules {
     final double[] fresh, flame;
     final Note[] hold;
 
-    Rules(Note[] notes, int diff, int lanes, boolean auto, Events on) {
+    Rules(Note[] notes, int diff, int lanes, boolean auto, String mode, Events on) {
+        team = "dupla".equals(mode); duel = "duelo".equals(mode);
         this.notes = notes; this.diff = diff; this.lanes = lanes; this.auto = auto; this.on = on;
         fresh = new double[lanes]; flame = new double[lanes]; hold = new Note[lanes];
         java.util.Arrays.fill(fresh, -1);
@@ -41,11 +47,12 @@ final class Rules {
         int m = combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
         return spOn ? m * 2 : m;
     }
-    boolean failed() { return rock <= 0; }
+    boolean failed() { return !team && rock <= 0; }
     int pct() { return notes.length == 0 ? 0 : hits * 100 / notes.length; }
     int stars() { int p = pct(); return p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1; }
 
-    private void rock(double d) { rock = Math.min(ROCK_MAX, Math.max(0, rock + d)); }
+    /** Na dupla o ponteiro é do servidor: aqui só se anota quanto cada um puxou. */
+    private void rock(double d) { swing += d; if (!team) rock = Math.min(ROCK_MAX, Math.max(0, rock + d)); }
     private void drop() { combo = 0; missFlash = 230; on.miss(); }
 
     private void hit(Note n) {
@@ -63,7 +70,8 @@ final class Rules {
         rock(spOn ? 24 : 11);
         on.hit();
         if ((n.flags & SP_END) != 0) {
-            if (phraseOk) { sp = Math.min(SP_MAX, sp + SP_MAX / 4.0); spFlash = 500; }
+            if (phraseOk && duel) { if (powers.size() < 3) powers.add(POWERS[(int) (Math.random() * 3)]); spFlash = 500; }
+            else if (phraseOk) { sp = Math.min(SP_MAX, sp + SP_MAX / 4.0); spFlash = 500; }
             phraseOk = true;
         }
         if (combo == 50) on.say("Arretado! (50)");
@@ -79,7 +87,22 @@ final class Rules {
         drop();
     }
 
+    /** Feitiço que chegou da outra pessoa. */
+    void hurt(String power) {
+        for (int i = 0; i < 3; i++) if (POWERS[i].equals(power)) {
+            if (i == 0) breu = 6000;
+            else if (i == 1) { dead = (int) (Math.random() * lanes); deadHits = 5; hold[dead] = null; }
+            else susto = 5000;
+            on.say(POWER_NAME[i]);
+        }
+    }
+
     boolean star() {
+        if (duel) {
+            if (powers.isEmpty()) return false;
+            on.cast(powers.remove(0));
+            return true;
+        }
         if (spOn || sp < SP_MIN) return false;
         spOn = true;
         on.star();
@@ -96,7 +119,13 @@ final class Rules {
             for (int i = first; i < notes.length && notes[i].ms <= t; i++) if (notes[i].st == 0) down |= notes[i].mask;
             for (int l = 0; l < lanes; l++) if (hold[l] != null) heldMask |= 1 << l;
             heldMask |= down;
-            if (sp >= SP_MIN) star();
+            if (sp >= SP_MIN || !powers.isEmpty()) star();
+            if (dead >= 0) down |= 1 << dead;
+        }
+        if (dead >= 0) {                                    // bater na corda conserta
+            int bit = 1 << dead;
+            if ((down & bit) != 0 && --deadHits <= 0) dead = -1;
+            down &= ~bit; heldMask &= ~bit;
         }
         held = heldMask;
         for (int l = 0; l < lanes; l++) if ((down >> l & 1) != 0) fresh[l] = t;
@@ -129,6 +158,8 @@ final class Rules {
         frac %= 1000;
         if (spOn && (sp -= dt * SP_MAX / SP_MS) <= 0) { sp = 0; spOn = false; }
         for (int l = 0; l < lanes; l++) flame[l] = Math.max(0, flame[l] - dt);
+        breu = Math.max(0, breu - dt);
+        susto = Math.max(0, susto - dt);
         missFlash = Math.max(0, missFlash - dt);
         spFlash = Math.max(0, spFlash - dt);
     }

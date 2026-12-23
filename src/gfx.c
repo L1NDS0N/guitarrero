@@ -149,6 +149,21 @@ void quad_g(int z, const DVECTOR *p, const Rgb *c, int flags) {
 	}
 }
 
+void quad_gt(int z, int id, int u, int v, int w, int h, const DVECTOR *p, const Rgb *c) {
+	const Sprite *s = &spr[id];
+	POLY_GT4 *q = gfx_prim(z, sizeof(POLY_GT4));
+	setPolyGT4(q);
+	setRGB0(q, c[0].r, c[0].g, c[0].b);
+	setRGB1(q, c[1].r, c[1].g, c[1].b);
+	setRGB2(q, c[2].r, c[2].g, c[2].b);
+	setRGB3(q, c[3].r, c[3].g, c[3].b);
+	setXY4(q, p[0].vx, p[0].vy, p[1].vx, p[1].vy, p[2].vx, p[2].vy, p[3].vx, p[3].vy);
+	u += s->u; v += s->v;
+	setUV4(q, u, v, u + w - 1, v, u, v + h - 1, u + w - 1, v + h - 1);
+	q->clut  = s->clut;
+	q->tpage = s->tpage;
+}
+
 void rect_f(int z, int x, int y, int w, int h, Rgb c, int flags) {
 	DVECTOR p[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
 	quad_f(z, p, c, flags);

@@ -12,11 +12,11 @@
 // Camadas da Ordering Table (0 = frente). A cena 3D usa Z_SCENE + sz/8.
 #define Z_TOP    1
 #define Z_UI     4
-#define Z_PANEL  7
-#define Z_FX     12
-#define Z_NOTE   16
-#define Z_TRAIL  20
-#define Z_BOARD  24
+#define Z_PANEL  8
+#define Z_FX     13
+#define Z_NOTE   17
+#define Z_TRAIL  22
+#define Z_BOARD  26
 #define Z_SCENE  40
 #define Z_GROUND (OTN - 12)
 #define Z_SKY    (OTN - 2)
@@ -42,6 +42,8 @@ void spr_draw(int z, int id, int x, int y, int w, int h, Rgb c, int flags);
 void spr_quad(int z, int id, const DVECTOR *p, Rgb c, int flags);  // p: se, sd, ie, id
 void quad_f(int z, const DVECTOR *p, Rgb c, int flags);
 void quad_g(int z, const DVECTOR *p, const Rgb *c, int flags);
+// Quadrilátero texturizado com luz por vértice; (u, v, w, h) é um recorte do sprite
+void quad_gt(int z, int id, int u, int v, int w, int h, const DVECTOR *p, const Rgb *c);
 void rect_f(int z, int x, int y, int w, int h, Rgb c, int flags);
 void panel(int z, int x, int y, int w, int h);
 

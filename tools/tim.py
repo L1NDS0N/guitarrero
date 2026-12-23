@@ -92,7 +92,7 @@ class Vram:
         it["clut"] = cy << 6 | cx >> 4
         self.items.append((name, it))
 
-    def add(self, name, img, bpp=4, additive=False):
+    def add(self, name, img, bpp=4, additive=False, dither=False):
         """Quantiza uma imagem RGBA. additive: preto vira transparente."""
         a = np.asarray(img.convert("RGBA")).astype(int)
         rgb, al = a[..., :3], a[..., 3]
@@ -107,7 +107,14 @@ class Vram:
         if mask.any():
             px = Image.fromarray(rgb[mask].astype(np.uint8)[None])
             q = px.quantize(n, method=Image.Quantize.MEDIANCUT, kmeans=2, dither=Image.Dither.NONE)
-            idx[mask] = np.asarray(q)[0] + 1
+            if dither:                   # difusão de erro: 15 cores parecem muito mais
+                full = np.where(mask[..., None], rgb, rgb[mask].mean(0).astype(int)).astype(np.uint8)
+                pi = Image.new("P", (1, 1))
+                pi.putpalette((q.getpalette()[:n * 3] + q.getpalette()[:3] * n)[:768])
+                m = np.asarray(Image.fromarray(full).quantize(palette=pi, dither=Image.Dither.FLOYDSTEINBERG)) % n
+                idx[mask] = m[mask] + 1
+            else:
+                idx[mask] = np.asarray(q)[0] + 1
             p = q.getpalette()
             pal += [rgb555(p[i * 3:i * 3 + 3]) for i in range(min(n, len(p) // 3))]
         return self.add_indexed(name, idx, pal, bpp)

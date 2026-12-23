@@ -14,7 +14,7 @@
 #define SP_MIN      2048
 #define SP_DRAIN_MS 16000    // barra cheia dura 16 s
 
-const char *const diff_names[4] = {"F\xC1" "CIL", "M\xC9" "DIO", "DIF\xCD" "CIL", "EXPERT"};
+const char *const diff_names[4] = {"F\xE1" "cil", "M\xE9" "dio", "Dif\xED" "cil", "Expert"};
 static const int16_t approach_ms[4] = {2100, 1800, 1500, 1250};
 static const int8_t  rock_miss[4] = {24, 30, 36, 40};
 static const Rgb lane_rgb[5] = {{40, 230, 80}, {255, 50, 50}, {255, 220, 40}, {60, 130, 255}, {255, 145, 30}};
@@ -319,61 +319,84 @@ static void draw_notes(void) {
 static void draw_hud(const SongEntry *song) {
 	char t[48];
 	int m = multiplier();
-	// Placa de pontos
-	rect_f(Z_UI + 2, 14, 178, 108, 50, RGB(18, 11, 10), 0);
-	rect_f(Z_UI + 3, 12, 177, 112, 52, RGB(172, 100, 52), 0);
-	rect_f(Z_UI + 4, 15, 180, 112, 52, RGB(0, 0, 0), F_HALF);
+	// Placa de tábuas: pontos em cima, multiplicador e brasas do combo embaixo
+	spr_draw(Z_UI + 3, SPR_SIGN, 6, 164, 122, 74, WHITE, 0);
 	sprintf(t, "%d", score);
-	text(Z_UI, FONT_S, 116, 181, TXT_RIGHT, t, WHITE);
-	static const Rgb mc[5] = {{100, 90, 84}, {100, 90, 84}, {128, 116, 40}, {60, 128, 60}, {134, 70, 30}};
+	text(Z_UI, FONT_S, 114, 172, TXT_RIGHT, t, RGB(128, 116, 92));
+	static const Rgb mc[5] = {{110, 96, 84}, {110, 96, 84}, {128, 116, 40}, {70, 128, 60}, {138, 74, 30}};
 	sprintf(t, "%dx", m);
-	text_ex(Z_UI, FONT_L, 20, 197, TXT_LEFT, t, sp_on ? RGB(70, 120, 150) : mc[clampi(m, 0, 4)], 320, 0);
+	text_ex(Z_UI, FONT_L, 17, 197, TXT_LEFT, t, sp_on ? RGB(70, 120, 150) : mc[clampi(m, 0, 4)], 300, 0);
 	int leds = combo >= 30 ? 10 : combo % 10;
-	for (int i = 0; i < 10; i++)
-		rect_f(Z_UI, 68 + i * 5, 202, 4, 6, i < leds ? (sp_on ? RGB(90, 210, 255) : RGB(255, 170, 40)) : RGB(56, 36, 28), 0);
+	for (int i = 0; i < 10; i++) {
+		int x = 63 + i * 5, y = 200;
+		spr_draw(Z_UI + 1, SPR_SPARK, x, y, 7, 6, i < leds ? RGB(60, 40, 34) : RGB(70, 50, 44), F_ADD);
+		if (i < leds) {
+			int k = 3300 + (isin(frame_no * 140 + i * 900) * 700 >> 12);
+			spr_draw(Z_UI, SPR_SPARK, x - 2, y - 2, 11, 9, rgb_scale(sp_on ? RGB(60, 170, 255) : RGB(255, 120, 24), k), F_ADD);
+			spr_draw(Z_UI, SPR_SPARK, x, y, 7, 6, rgb_scale(RGB(220, 190, 140), k), F_ADD);
+		}
+	}
 	sprintf(t, "%d", combo);
-	text(Z_UI, FONT_S, 116, 211, TXT_RIGHT, t, combo >= 50 ? RGB(128, 106, 40) : RGB(110, 100, 92));
+	text(Z_UI, FONT_S, 114, 208, TXT_RIGHT, t, combo >= 50 ? RGB(128, 106, 40) : RGB(110, 100, 92));
 
-	// Medidor de Rock (o ponteiro gira de 180 a 0 graus)
+	// Manômetro no barril: o ponteiro vai de 180 (vermelho) a 0 graus (verde)
 	static int needle = 500;
 	needle += clampi(rock - needle, -14 * frame_dt, 14 * frame_dt);
 	Rgb mc2 = rock < ROCK_RED && (frame_no & 8) ? RGB(190, 90, 80) : WHITE;
-	spr_draw(Z_UI + 2, SPR_METER, 384, 170, 120, 64, mc2, 0);
+	spr_draw(Z_UI + 2, SPR_METER, 386, 159, 124, 80, mc2, 0);
 	int a = 2048 - needle * 2048 / ROCK_MAX;
 	a = clampi(a + (isin(frame_no * 300) * 20 >> 12), 40, 2008);
-	int cx = 444, cy = 225, tx = cx + (icos(a) * 45 >> 12), ty = cy - (isin(a) * 29 >> 12);
+	int cx = 448, cy = 201, tx = cx + (icos(a) * 38 >> 12), ty = cy - (isin(a) * 24 >> 12);
 	int nx = isin(a) * 4 >> 12, ny = icos(a) * 3 >> 12;
-	DVECTOR p[4] = {{tx - (nx >> 2), ty}, {tx + 1 + (nx >> 2), ty}, {cx - nx - 1, cy - ny}, {cx + nx + 1, cy + ny}};
-	quad_f(Z_UI, p, RGB(250, 240, 220), 0);
-	DVECTOR p2[4] = {{tx + 1, ty + 1}, {tx + 3, ty + 1}, {cx - nx, cy - ny + 1}, {cx + nx + 3, cy + ny + 1}};
-	quad_f(Z_UI + 1, p2, RGB(20, 12, 10), 0);
+	DVECTOR p[4] = {{tx, ty}, {tx + 1, ty}, {cx - nx - 1, cy - ny}, {cx + nx + 1, cy + ny}};
+	Rgb nc[4] = {{150, 24, 16}, {90, 12, 8}, {40, 16, 12}, {16, 8, 8}};
+	quad_g(Z_UI, p, nc, 0);
+	DVECTOR p2[4] = {{tx + 2, ty + 2}, {tx + 4, ty + 2}, {cx - nx + 1, cy - ny + 2}, {cx + nx + 4, cy + ny + 2}};
+	quad_f(Z_UI + 1, p2, RGB(0, 0, 0), F_HALF);
 
-	// Barra lateral de Star Power
-	int h = sp * 84 / SP_MAX, ready = sp >= SP_MIN || sp_on;
-	int pul = ready ? 3300 + (isin(frame_no * 160) * 790 >> 12) : 2600;
-	Rgb e0 = rgb_scale(RGB(180, 250, 255), pul), e1 = rgb_scale(RGB(20, 90, 255), pul);
-	rect_f(Z_UI + 3, 488, 72, 14, 90, RGB(196, 116, 60), 0);
-	rect_f(Z_UI + 2, 490, 74, 10, 86, RGB(12, 14, 30), 0);
+	// Garrafa de cachaça enchendo de fogo-fátuo (Star Power)
+	#define BOT_X 474
+	#define BOT_Y 72
+	int h = sp * 80 / SP_MAX, ready = sp >= SP_MIN || sp_on;
+	int pul = ready ? 3400 + (isin(frame_no * 160) * 690 >> 12) : 2500;
+	Rgb e0 = rgb_scale(RGB(120, 230, 255), pul), e1 = rgb_scale(RGB(10, 60, 220), pul);
+	spr_draw(Z_UI + 6, SPR_BOTTLE, BOT_X, BOT_Y, 30, 104, WHITE, 0);
 	if (h) {
-		DVECTOR q[4] = {{491, 159 - h}, {499, 159 - h}, {491, 159}, {499, 159}};
+		int bot = BOT_Y + 98, lv = bot - h, sho = BOT_Y + 37, wob = isin(frame_no * 90) >> 11;
+		int bt = lv < sho ? sho : lv;             // corpo largo; acima do ombro, o gargalo
+		DVECTOR q[4] = {{BOT_X + 5, bt + (lv < sho ? 0 : wob)}, {BOT_X + 25, bt - (lv < sho ? 0 : wob)}, {BOT_X + 5, bot}, {BOT_X + 25, bot}};
 		Rgb c[4] = {e0, e0, e1, e1};
-		quad_g(Z_UI + 1, q, c, 0);
+		quad_g(Z_UI + 5, q, c, F_ADD);
+		if (lv < sho) {
+			DVECTOR n[4] = {{BOT_X + 13, lv}, {BOT_X + 17, lv}, {BOT_X + 5, sho}, {BOT_X + 25, sho}};
+			Rgb g[4] = {e0, e0, e0, e0};
+			quad_g(Z_UI + 5, n, g, F_ADD);
+		}
+		rect_f(Z_UI + 5, BOT_X + (lv < sho ? 12 : 5), lv, lv < sho ? 6 : 20, 1, RGB(120, 160, 160), F_ADD);
+		int fh = clampi(h, 12, 60);
+		spr_draw(Z_UI + 5, SPR_HIT_SP0 + (frame_no / 4 & 3), BOT_X + 4, bot - fh, 22, fh, rgb_scale(RGB(90, 90, 90), pul), F_ADD);
 	}
-	rect_f(Z_UI, 488, 116, 14, 1, RGB(240, 200, 120), 0);
+	spr_draw(Z_UI + 4, SPR_GLASS, BOT_X, BOT_Y, 30, 104, WHITE, F_ADD);
 	if (ready || sp_flash)
-		spr_draw(Z_UI + 4, SPR_GLOW, 455, 50, 80, 134, rgb_scale(RGB(30, 90, 160), pul), F_ADD);
+		spr_draw(Z_UI + 7, SPR_GLOW, BOT_X - 35, BOT_Y - 12, 100, 130, rgb_scale(RGB(30, 90, 160), pul), F_ADD);
 	if (ready && !sp_on && (frame_no & 32))
-		text(Z_UI, FONT_S, 484, 74, TXT_RIGHT, "SELECT!", RGB(80, 120, 140));
+		text(Z_UI, FONT_S, BOT_X - 2, 60, TXT_RIGHT, "Select!", RGB(80, 120, 140));
 
-	// Andamento da música
+	// Andamento da música: pavio queimando
 	int w = clampi(now, 0, song->length_ms) / 64 * 512 / (song->length_ms / 64 + 1);
-	rect_f(Z_UI, 0, 0, w, 2, RGB(255, 150, 50), 0);
+	for (int x = w & ~7; x < SCR_W; x += 8) {
+		int x0 = x < w ? w : x;
+		rect_f(Z_UI + 1, x0, 2, x + 8 - x0, 2, (x & 8) ? RGB(150, 116, 74) : RGB(104, 76, 48), 0);
+	}
+	rect_f(Z_UI + 1, 0, 3, w, 1, RGB(40, 26, 22), 0);
+	spr_draw(Z_UI, SPR_GLOW, w - 16, -8, 32, 22, RGB(230, 120, 30), F_ADD);
+	spr_draw(Z_UI, SPR_SPARK, w - 5, -1, 10, 8, WHITE, F_ADD);
 
 	if (now < 4200 && now > 0) {                // apresentação da música
 		int y = now > 3700 ? -(now - 3700) / 8 : 8;
-		panel(Z_PANEL, 116, y, 280, 50);
+		panel(Z_PANEL, 116, y, 280, 60);
 		text_ex(Z_UI, FONT_S | FONT_INK, 256, y + 11, TXT_CENTER, song->title, INKC, 256, 252);
-		text_ex(Z_UI, FONT_S | FONT_INK, 256, y + 26, TXT_CENTER, song->artist, RGB(170, 110, 90), 256, 252);
+		text_ex(Z_UI, FONT_S | FONT_INK, 256, y + 29, TXT_CENTER, song->artist, RGB(170, 110, 90), 256, 252);
 	}
 	if (in_solo(now) && solo_tot) {
 		sprintf(t, "SOLO %d%%", solo_hit * 100 / solo_tot);
@@ -402,9 +425,9 @@ static int pause_screen(const SongEntry *song, SceneState *sc) {
 		scene_draw(sc);
 		panel(Z_PANEL, 36, 64, 440, 116);
 		text(Z_UI, FONT_L | FONT_INK, 256, 80, TXT_CENTER, "PAUSA PRO CAF\xC9", INKC);
-		text(Z_UI, FONT_S | FONT_INK, 256, 106, TXT_CENTER, "V\xD3 MANDOU BAIXAR O SOM", RGB(190, 90, 70));
-		text(Z_UI, FONT_S | FONT_INK, 256, 130, TXT_CENTER, "START: VOLTAR PRA FOGUEIRA", INKC);
-		text(Z_UI, FONT_S | FONT_INK, 256, 146, TXT_CENTER, "TRI\xC2NGULO: RECOME\xC7" "AR    SELECT: SAIR", INKC);
+		text(Z_UI, FONT_S | FONT_INK, 256, 106, TXT_CENTER, "V\xF3 mandou baixar o som", RGB(190, 90, 70));
+		text(Z_UI, FONT_S | FONT_INK, 256, 130, TXT_CENTER, "Start: voltar pra fogueira", INKC);
+		text(Z_UI, FONT_S | FONT_INK, 256, 146, TXT_CENTER, "Tri\xE2ngulo: recome\xE7" "ar    Select: sair", INKC);
 		gfx_end();
 		sfx_update();
 	}
@@ -499,7 +522,7 @@ int game_play(const SongEntry *song, const uint8_t *chart, int d, Result *out) {
 		sc.star   = sp_on;
 		sc.solo   = in_solo(now);
 		sc.scared = rock < ROCK_RED;
-		sc.zoom   = now < 3300 ? 4096 : sp_on ? 1500 : 0;
+		sc.zoom   = now < 3300 ? 4096 : sp_on ? 900 : 0;
 		slide     = now < 2200 ? 230 : now < 3000 ? (3000 - now) * (3000 - now) / 2800 : 0;
 
 		gfx_begin();

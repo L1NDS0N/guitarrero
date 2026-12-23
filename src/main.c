@@ -86,24 +86,25 @@ static int menu(int *sel, int *diff) {
 		gfx_begin();
 		scene_draw(&sc);
 		spr_draw(Z_UI, SPR_LOGO, 132, 6 + (isin(frame_no * 20) * 2 >> 12), 248, 60, WHITE, 0);
-		panel(Z_PANEL, 12, 72, 312, 142);
+		panel(Z_PANEL, 12, 70, 312, 148);
 		for (int i = 0; i < ROWS && top + i < nsongs; i++) {
-			int y = 84 + i * 15, on = top + i == *sel;
+			int y = 82 + i * 15, on = top + i == *sel;
 			if (on) rect_f(Z_PANEL - 1, 22, y - 1, 292, 15, RGB(178, 52, 28), 0);
 			text_ex(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 28, y, TXT_LEFT, songs[top + i].title, on ? RGB(128, 120, 100) : INKC, 256, 280);
 		}
 		if (top > 0) text(Z_UI, FONT_S | FONT_INK, 306, 78, TXT_RIGHT, "^", INKC);
-		if (top + ROWS < nsongs) text(Z_UI, FONT_S | FONT_INK, 306, 164, TXT_RIGHT, "v", INKC);
-		rect_f(Z_PANEL - 1, 24, 175, 288, 1, RGB(26, 16, 14), 0);
+		if (top + ROWS < nsongs) text(Z_UI, FONT_S | FONT_INK, 306, 158, TXT_RIGHT, "v", INKC);
+		rect_f(Z_PANEL - 1, 24, 174, 288, 1, RGB(26, 16, 14), 0);
 		sprintf(t, "%s  %d:%02d", s->artist, (int) s->length_ms / 60000, (int) s->length_ms / 1000 % 60);
-		text_ex(Z_UI, FONT_S | FONT_INK, 28, 176, TXT_LEFT, t, RGB(170, 110, 90), 256, 280);
+		text_ex(Z_UI, FONT_S | FONT_INK, 28, 175, TXT_LEFT, t, RGB(170, 110, 90), 256, 280);
 		sprintf(t, "< %s >  %d notas", diff_names[*diff], s->notes[*diff]);
-		text(Z_UI, FONT_S | FONT_INK, 28, 189, TXT_LEFT, t, INKC);
+		text(Z_UI, FONT_S | FONT_INK, 28, 188, TXT_LEFT, t, INKC);
 
-		panel(Z_PANEL, 332, 72, 172, 142);
-		spr_draw(Z_UI, SPR_VIGNETTE, 342, 86, 152, 112, WHITE, 0);
-		sprintf(t, "X: TOCAR   SETAS: ESCOLHER   L1/R1: ATRASO DA TV %d ms", av_offset_ms);
-		text(Z_UI, FONT_S, 256, 219, TXT_CENTER, t, RGB(120, 104, 84));
+		panel(Z_PANEL, 332, 70, 172, 148);
+		spr_draw(Z_UI, SPR_PIC_L, 342, 82, 76, 124, WHITE, 0);
+		spr_draw(Z_UI, SPR_PIC_R, 418, 82, 76, 124, WHITE, 0);
+		sprintf(t, "X: tocar    Setas: escolher    L1/R1: atraso da TV %d ms", av_offset_ms);
+		text(Z_UI, FONT_S, 256, 221, TXT_CENTER, t, RGB(120, 104, 84));
 		idle_frame();
 	}
 }
@@ -131,12 +132,12 @@ static int game_over(const Result *r) {
 		gfx_begin();
 		scene_draw(&sc);
 		if (slam) {
-			panel(Z_PANEL, 20, 72 + sh, 472, 112);
+			panel(Z_PANEL, 20, 70 + sh, 472, 122);
 			text(Z_UI, FONT_L | FONT_INK, 256, 90 + sh, TXT_CENTER, "CORREU PRA DENTRO", RGB(200, 70, 50));
 			text(Z_UI, FONT_L | FONT_INK, 256, 114 + sh, TXT_CENTER, "DE CASA!", RGB(200, 70, 50));
 			sprintf(t, "Aguentou %d de %d notas", r->hits, r->total);
 			text(Z_UI, FONT_S | FONT_INK, 256, 142, TXT_CENTER, t, INKC);
-			text(Z_UI, FONT_S | FONT_INK, 256, 158, TXT_CENTER, "X: TENTAR DE NOVO    BOLA: SAIR", INKC);
+			text(Z_UI, FONT_S | FONT_INK, 256, 158, TXT_CENTER, "X: tentar de novo    Bola: sair", INKC);
 		}
 		idle_frame();
 	}
@@ -175,7 +176,7 @@ static void results(const SongEntry *s, int diff, const Result *r) {
 			text(Z_UI, FONT_S | FONT_INK, 80, 128 + i * 15, TXT_LEFT, lab[i], INKC);
 			text(Z_UI, FONT_S | FONT_INK, 432, 128 + i * 15, TXT_RIGHT, t, INKC);
 		}
-		text(Z_UI, FONT_S | FONT_INK, 256, 193, TXT_CENTER, "X: VOLTAR", RGB(170, 110, 90));
+		text(Z_UI, FONT_S | FONT_INK, 256, 189, TXT_CENTER, "X: voltar", RGB(170, 110, 90));
 		idle_frame();
 	}
 }

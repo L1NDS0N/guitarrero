@@ -121,7 +121,7 @@ static void ground(void) {
 			int w = FIRE_Z + (isin(a * 4096 / SECT) * rad[r] >> 12);
 			z[r][a] = project(x, 0, w, &p[r][a]);
 			int k = light_at(x, w) + (isin(tm * 90 + a * 1300 + r * 900) * 160 >> 12);
-			c[r][a] = lit(((r * 5 + a * 3) & 3) ? RGB(150, 96, 56) : RGB(124, 84, 50), k < 0 ? 0 : k, 230);
+			c[r][a] = lit(((r * 5 + a * 3) & 3) ? RGB(118, 74, 42) : RGB(104, 68, 40), k < 0 ? 0 : k, 230);
 		}
 	for (int r = 0; r < RINGS - 1; r++)
 		for (int a = 0; a < SECT; a++) {
@@ -130,7 +130,7 @@ static void ground(void) {
 				continue;
 			DVECTOR q[4] = {p[r][a], p[r][b], p[r + 1][a], p[r + 1][b]};
 			Rgb     k[4] = {c[r][a], c[r][b], c[r + 1][a], c[r + 1][b]};
-			quad_g(Z_GROUND, q, k, 0);
+			quad_gt(Z_GROUND, SPR_DIRT, (a & 1) * 32, (r & 1) * 32, 32, 32, q, k);
 		}
 	// Base do horizonte: o breu além do alcance da luz.
 	DVECTOR h;
@@ -240,6 +240,7 @@ static const Actor band[] = {
 
 static struct {                    // contexto do ator em desenho
 	int x, y, z, s, sn, cs, k, side;
+	int d;                         // posição na OT; as peças usam d + bias (pintor)
 } A;
 
 static int av(int lx, int ly, int lz, DVECTOR *o) {
@@ -253,34 +254,39 @@ static int face_out(const DVECTOR *p) {        // orientação na tela
 
 typedef struct { int16_t x, y, z; } P3;
 
+static int skin_tex;               // textura do corpo: SPR_CLOTH, SPR_LEATHER ou -1 (pele)
+
 // Caixa de 8 vértices: 0..3 em cima (fe, fd, te, td), 4..7 embaixo. Frente = -Z.
+// A luz é por vértice, como se os cantos fossem arredondados.
 static void hexa(const P3 *v, Rgb col, int tex, int bias) {
 	static const uint8_t f[6][4] = {{0, 1, 4, 5}, {3, 2, 7, 6}, {2, 0, 6, 4}, {1, 3, 5, 7}, {2, 3, 0, 1}, {4, 5, 6, 7}};
-	static const uint16_t shade[6] = {3300, 1500, 2300, 2300, 3700, 900};
 	DVECTOR p[8];
+	Rgb c8[8];
 	int sz = 0;
+	if (skin_tex >= 0 && tex < 0)
+		col = rgb_scale(col, 2900);            // a textura já clareia 1,4x
 	for (int i = 0; i < 8; i++) {
 		int d = av(v[i].x, v[i].y, v[i].z, &p[i]);
 		if (d < NEAR)
 			return;
 		sz += d;
+		int k = 2500 + ((i & 2) ? -900 : 700) + ((i & 1) ? -A.side : A.side) + (i < 4 ? 350 : -450);
+		c8[i] = lit(col, clampi(k, 350, 5200) * A.k >> 12, 620);
 	}
 	sz >>= 3;
 	for (int i = 0; i < 6; i++) {
 		DVECTOR q[4] = {p[f[i][0]], p[f[i][1]], p[f[i][2]], p[f[i][3]]};
 		if (face_out(q) <= 0)
 			continue;
-		int k = shade[i];
-		if (i == 2) k += A.side;               // lado voltado para a fogueira
-		if (i == 3) k -= A.side;
-		k = clampi(k, 500, 4600) * A.k >> 12;
 		if (i == 0 && tex >= 0) {
-			spr_quad(depth(sz) + bias, tex, q, lit(RGB(146, 140, 134), k, 900), 0);
+			spr_quad(A.d + bias, tex, q, lit(RGB(140, 134, 128), 3500 * A.k >> 12, 900), 0);
 			continue;
 		}
-		Rgb a = lit(col, k * 7 >> 3, 620), b = lit(col, k, 620);
-		Rgb c[4] = {a, a, b, b};
-		quad_g(depth(sz) + bias, q, c, 0);
+		Rgb c[4] = {c8[f[i][0]], c8[f[i][1]], c8[f[i][2]], c8[f[i][3]]};
+		if (skin_tex >= 0 && tex < 0)
+			quad_gt(A.d + bias, skin_tex, (i & 1) * 16, 0, 48, 64, q, c);
+		else
+			quad_g(A.d + bias, q, c, 0);
 	}
 }
 
@@ -320,35 +326,44 @@ static void actor(const Actor *a, int idx) {
 	int yaw = a->yaw + sway;
 	A.x = a->x; A.z = a->z; A.y = 0; A.s = a->scale;
 	A.sn = isin(yaw); A.cs = icos(yaw);
+	DVECTOR o;
+	A.d = depth(project(A.x, -200, A.z, &o));
 	A.k = 1500 + light_at(a->x, a->z) + fire_lvl / 4;
 	if (S->dead) A.k = 700;
 	A.side = a->x < 0 ? -1100 : 1100;          // fogueira à direita/esquerda do ator
 
 	int hip = -165, sh = -285 + bob, tap = S->playing ? (isin(ph) > 2000 ? -10 : 0) : 0;
+	skin_tex = SPR_CLOTH;
 	if (a->inst == -1) {                       // vó: saia rodada
 		box(0, -85, 0, 76, 85, 60, 36, a->pants, 2);
 	} else {
 		limb((P3) {-30, hip, 0}, (P3) {-34, -14, 0}, 23, a->pants, 2);
 		limb((P3) {30, hip, 0}, (P3) {36, -14 + tap, -6}, 23, a->pants, 2);
+		skin_tex = SPR_LEATHER;
 		box(-35, -8, -14, 22, 9, 36, 60, RGB(110, 62, 34), 2);
 		box(38, -8 + tap, -20, 22, 9, 36, 60, RGB(110, 62, 34), 2);
 	}
 	// tronco (mais largo no ombro)
+	skin_tex = SPR_CLOTH;
 	box(0, (hip + sh) / 2, 0, 50, (hip - sh) / 2 + 4, 34, 80, a->shirt, 1);
-	if (a->hat)                                // colete de couro
+	if (a->hat) {                              // colete de couro
+		skin_tex = SPR_LEATHER;
 		box(0, (hip + sh) / 2 - 4, 8, 55, (hip - sh) / 2 - 12, 34, 80, a->top, 1);
+	}
 
 	// cabeça com o rosto; no medo, vira para o mato
 	int look = S->scared ? 1500 + (isin(tm * 40 + idx * 900) * 420 >> 12) : (isin(ph / 4 + idx * 999) * 120 >> 12);
 	if (a->x > 0 && S->scared) look = -look;
 	int hs = isin(look), hc = icos(look), oy = sh - 68;
 	P3 h[8];
+	skin_tex = -1;
 	for (int i = 0; i < 8; i++)
 		h[i] = rot((i & 1) ? 58 : -58, i < 4 ? -62 : 62, (i & 2) ? 50 : -50, hs, hc, oy);
 	hexa(h, a->hat ? RGB(50, 32, 24) : a->skin, a->face, -1);
 	if (a->hat) {
 		for (int i = 0; i < 8; i++)
 			h[i] = rot((i & 1) ? (i < 4 ? 44 : 60) : (i < 4 ? -44 : -60), i < 4 ? -104 : -58, (i & 2) ? 52 : -52, hs, hc, oy);
+		skin_tex = SPR_LEATHER;
 		hexa(h, a->top, -1, -2);
 		static const int16_t hx[4][2] = {{-94, -124}, {94, -124}, {-94, -36}, {94, -36}};
 		DVECTOR q[4];
@@ -358,10 +373,11 @@ static void actor(const Actor *a, int idx) {
 			sz = av(v.x, v.y, v.z, &q[i]);
 		}
 		if (sz > NEAR)
-			spr_quad(depth(sz) - 2, SPR_HAT, q, lit(RGB(136, 130, 124), 3300 * A.k >> 12, 800), 0);
+			spr_quad(A.d - 3, SPR_HAT, q, lit(RGB(136, 130, 124), 3300 * A.k >> 12, 800), 0);
 	} else {                                   // lenço da vó, cabelo do menino
 		for (int i = 0; i < 8; i++)
 			h[i] = rot((i & 1) ? (i < 4 ? 44 : 62) : (i < 4 ? -44 : -62), i < 4 ? -86 : -44, (i & 2) ? 58 : (i < 4 ? -40 : -52), hs, hc, oy);
+		if (a->inst == -1) skin_tex = SPR_CLOTH;
 		hexa(h, a->top, -1, -2);
 	}
 
@@ -377,13 +393,13 @@ static void actor(const Actor *a, int idx) {
 		for (int i = 0; i < 4; i++)
 			sz = av((g[i][0] * c + g[i][1] * s) >> 12, mid + ((g[i][1] * c - g[i][0] * s) >> 12), -58, &q[i]);
 		if (sz > NEAR)
-			spr_quad(depth(sz) - 2, a->inst, q, lit(RGB(150, 144, 136), 3500 * A.k >> 12, 900), 0);
+			spr_quad(A.d - 4, a->inst, q, lit(RGB(150, 144, 136), 3500 * A.k >> 12, 900), 0);
 		P3 el = {-92, mid + 6, -34}, hl = {-34, mid + strum, -66};
 		P3 er = {100, mid + 4, -40}, hr = {112 + (isin(ph / 2) * 14 >> 12), mid - 52, -68};
-		limb(sl, el, 17, a->shirt, 0);
-		limb(el, hl, 14, a->skin, -3);
-		limb(sr, er, 17, a->shirt, 0);
-		limb(er, hr, 14, a->skin, -3);
+		skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1;
+		limb(el, hl, 14, a->skin, -5);
+		skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1;
+		limb(er, hr, 14, a->skin, -5);
 	} else if (a->inst == -2) {                // zabumba a tiracolo
 		int mid = hip + 6;
 		P3 v[2][8];
@@ -401,25 +417,25 @@ static void actor(const Actor *a, int idx) {
 			sz = av(v[1][i].x, v[1][i].y, -44, &q[2]);
 			av(v[1][j].x, v[1][j].y, -44, &q[3]);
 			if (sz > NEAR)
-				quad_f(depth(sz), q, lit(RGB(170, 44, 30), (1500 + (i & 3) * 700) * A.k >> 12, 600), 0);
+				quad_f(A.d - 3, q, lit(RGB(170, 44, 30), (1500 + (i & 3) * 700) * A.k >> 12, 600), 0);
 		}
 		DVECTOR q[4];
 		av(-82, mid - 82, -113, &q[0]); av(82, mid - 82, -113, &q[1]);
 		av(-82, mid + 82, -113, &q[2]); sz = av(82, mid + 82, -113, &q[3]);
 		if (sz > NEAR)
-			spr_quad(depth(sz) - 2, SPR_DRUM, q, lit(RGB(146, 140, 132), 3500 * A.k >> 12, 900), 0);
+			spr_quad(A.d - 4, SPR_DRUM, q, lit(RGB(146, 140, 132), 3500 * A.k >> 12, 900), 0);
 		int hit = S->playing ? (isin(ph) > 0 ? isin(ph) * 60 >> 12 : 0) : 20;
 		P3 el = {-104, mid - 40, -50}, hl = {-70, mid - 30 - hit, -124};
 		P3 er = {104, mid - 40, -50}, hr = {70, mid - 90 + hit, -124};
-		limb(sl, el, 17, a->shirt, 0); limb(el, hl, 14, a->skin, -4);
-		limb(sr, er, 17, a->shirt, 0); limb(er, hr, 14, a->skin, -4);
-		limb(hl, (P3) {-20, mid - 6 - hit / 2, -128}, 5, RGB(210, 170, 110), -5);
+		skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 14, a->skin, -5);
+		skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 14, a->skin, -5);
+		limb(hl, (P3) {-20, mid - 6 - hit / 2, -128}, 5, RGB(210, 170, 110), -6);
 	} else {                                   // vó batendo palma
 		int clap = S->playing ? (isin(ph) + 4096) * 34 >> 13 : 30;
 		P3 el = {-88, sh + 80, -40}, hl = {-8 - clap, sh + 50, -88};
 		P3 er = {88, sh + 80, -40}, hr = {8 + clap, sh + 50, -88};
-		limb(sl, el, 16, a->shirt, 0); limb(el, hl, 13, a->skin, -3);
-		limb(sr, er, 16, a->shirt, 0); limb(er, hr, 13, a->skin, -3);
+		skin_tex = SPR_CLOTH; limb(sl, el, 16, a->shirt, 0); skin_tex = -1; limb(el, hl, 13, a->skin, -5);
+		skin_tex = SPR_CLOTH; limb(sr, er, 16, a->shirt, 0); skin_tex = -1; limb(er, hr, 13, a->skin, -5);
 	}
 	// sombra que a fogueira joga para fora da roda
 	DVECTOR q[4];

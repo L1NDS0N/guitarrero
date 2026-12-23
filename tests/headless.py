@@ -47,6 +47,11 @@ def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=
     state = dict(frame=0, fmt=0, img=None, pcm=[])
     keep = []
 
+    def on_log(level, fmt, msg):  # só trata o formato "%s", o que o SysPrintf usa
+        if fmt == b"%s" and msg:
+            sys.stdout.write(C.string_at(msg).decode("latin-1"))
+    logger = C.CFUNCTYPE(None, C.c_int, C.c_char_p, C.c_void_p)(on_log)
+
     def env(cmd, data):
         cmd &= 0xFFFF
         if cmd == 10:
@@ -60,6 +65,9 @@ def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=
             if v[0].key in values:
                 v[0].value = values[v[0].key]
                 return True
+        if cmd == 27:            # interface de log: por ela chega o TTY do PS1
+            C.cast(data, C.POINTER(C.c_void_p))[0] = C.cast(logger, C.c_void_p).value
+            return True
         if cmd == 17:
             C.cast(data, C.POINTER(C.c_bool))[0] = False
             return True

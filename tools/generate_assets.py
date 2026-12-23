@@ -4,19 +4,24 @@ import math
 import random
 import struct
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from common import LEADIN_MS, ROOT
+from sculpt import Layers, blur, face, fire_rgba, lathe, light, noise, strands
+from render3d import menu_picture
 from tim import Vram, rgb555
 
 INK = (26, 16, 14)
 CREAM = (240, 218, 172)
 RUST = (178, 52, 28)
 FIRE = [(255, 244, 170), (255, 196, 60), (250, 120, 20), (200, 48, 12)]
-FONT = str(ROOT / "assets/raw/DejaVuSerif-Bold.ttf")
+FONT = str(ROOT / "assets/raw/Sancreek-Regular.ttf")       # tipo de madeira: logo e títulos
+FONT_ALT = str(ROOT / "assets/raw/GermaniaOne-Regular.ttf")     # L e 1 mais legíveis
+FONT_TEXT = str(ROOT / "assets/raw/NewRocker-Regular.ttf")   # texto miúdo
 SS = 6                                   # fator de supersampling
 
 
@@ -99,41 +104,53 @@ class Pen:
         return finish(self.im, self.w, self.h)
 
 
-def carve(img, seed, color, density=.10, angle=.35, length=9):
-    """Entalhes finos dentro da silhueta: a assinatura da xilogravura."""
-    w, h = img.size
-    big = img.resize((w * 3, h * 3), Image.Resampling.NEAREST)
-    mask = big.getchannel("A").filter(ImageFilter.MinFilter(9))
-    cut = Image.new("L", big.size, 0)
-    d = ImageDraw.Draw(cut)
-    r = random.Random(seed)
-    for _ in range(int(w * h * density / 6)):
-        x, y = r.uniform(0, w * 3), r.uniform(0, h * 3)
-        a = angle + r.uniform(-.25, .25)
-        l = r.uniform(.5, 1) * length * 3
-        d.line([x, y, x + math.cos(a) * l, y + math.sin(a) * l], fill=255, width=3)
-    cut = ImageChops.multiply(cut, mask)
-    layer = Image.new("RGBA", big.size, color + (255,))
-    big.paste(layer, (0, 0), cut)
-    out = big.resize((w, h), Image.Resampling.BOX)
-    out.putalpha(img.getchannel("A"))
-    return out
+class Sculpt(Pen):
+    """Pen em camadas: cada flush() esculpe o que foi desenhado desde o anterior."""
 
+    def __init__(self, w, h, lw=None, lh=None):
+        super().__init__(w, h, lw, lh)
+        self.L = Layers(w * SS, h * SS)
 
-def rim(img, color, dx=-1, dy=-1, s=.8):
-    """Filete de luz da fogueira na borda da silhueta."""
-    a = np.asarray(img).astype(float)
-    al = a[..., 3] / 255
-    edge = (al - np.roll(np.roll(al, -dx, 1), -dy, 0)).clip(0, 1) * s
-    a[..., :3] = a[..., :3] * (1 - edge[..., None]) + np.array(color) * edge[..., None]
-    return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
+    def flush(self, r, **kw):
+        self.L.add(self.im, r * SS, **kw)
+        self.im, self.d = canvas(self.w, self.h)
+
+    def fire(self, x, y, w, h, seed, phase=0., lean=0., ang=0):
+        f = fire_rgba(int(w * SS), int(h * SS), seed, phase, lean)
+        pad = Image.new("RGBA", (f.width * 3, f.height * 3))
+        pad.paste(f, (f.width, f.height))
+        pad = pad.rotate(ang, Image.Resampling.BICUBIC, center=(f.width * 1.5, f.height * 1.5))
+        ox, oy = int(x * SS - f.width * 1.5), int(y * SS - f.height * 1.5)
+        full = Image.new("RGBA", self.im.size)
+        full.paste(pad, (ox, oy))
+        self.L.add(full, 1, lit=False, contact=0)
+
+    def grain(self, seed, ang, fine=2.2, length=14):
+        return strands(self.h * SS, self.w * SS, seed, ang, fine * SS / 4, length * SS / 4)
+
+    def done(self):
+        return finish(self.L.image(), self.w, self.h)
 
 
 V = Vram()
 MANIFEST = {}
 
 
+RECORD = None               # nos processos auxiliares, só anota o que seria alocado
+
+
+def section(job):
+    """Desenha uma seção num processo à parte e devolve os sprites prontos."""
+    global RECORD
+    RECORD = []
+    globals()[job[0]](*job[1:])
+    return RECORD
+
+
 def add(name, img, **kw):
+    if RECORD is not None:
+        RECORD.append((name, img, kw))
+        return
     MANIFEST[name] = img
     V.add(name, img, **kw)
 
@@ -147,45 +164,46 @@ def mix(a, b, t):
     return tuple(int(x + (y - x) * t) for x, y in zip(a, b))
 
 
+DOME = lambda a: (lambda t: a * math.sqrt(max(0, 1 - (t * .93) ** 2)))
+FLAT = lambda a: (lambda t: a)
+RING = lambda a: (lambda t: a * math.sin(math.pi * t))
+
+
+def small(im, w=64, h=32):
+    return finish(im, w, h)
+
+
 def gem(color, hopo=False, star=False):
-    p = Pen(64, 32, 128, 64)
-    p.ell(64, 36, 62, 27, (10, 8, 8))                      # sombra/contorno
-    p.ell(64, 33, 60, 26, (92, 88, 96))                    # aro metálico
-    p.ell(64, 30, 58, 24, (225, 225, 235))
-    p.ell(64, 31, 51, 20, (60, 52, 56))
-    p.ell(64, 30, 47, 18, mix(color, (0, 0, 0), .35))
-    p.ell(64, 28, 45, 16, color)
-    p.ell(64, 25, 36, 10, mix(color, (255, 255, 255), .28))
-    if star:                                               # nota de Star Power
-        pts = []
-        for i in range(16):
-            a = i * math.pi / 8 - math.pi / 2
-            r = 1 if i % 2 == 0 else .42
-            pts.append((64 + 44 * r * math.cos(a), 27 + 17 * r * math.sin(a)))
-        p.poly(pts, (255, 255, 255))
-        p.ell(64, 27, 11, 4.5, color)
-    elif hopo:
-        p.ell(64, 26, 27, 10, mix(color, (255, 255, 255), .7))
-        p.ell(64, 26, 20, 7, (255, 255, 255))
+    """Botão torneado: aro cromado, cúpula de acrílico e pino de metal."""
+    hot = mix(color, (255, 255, 255), .15)
+    if hopo:
+        core = [(0, .40, DOME(.42), (255, 255, 255), 0, .9), (.40, .50, FLAT(.3), mix(color, (255, 255, 255), .75), 0, 0)]
     else:
-        p.ell(64, 27, 19, 7, (24, 18, 20))
-        p.ell(64, 25.5, 16, 5, (200, 200, 210))
-    return p.done()
+        core = [(0, .27, DOME(.46), (250, 250, 255), 1, .8), (.27, .34, FLAT(.28), (18, 14, 14), 0, 0), (.34, .50, FLAT(.32), color, 0, .5)]
+    im = lathe(64, 32, core + [(.50, .75, lambda t: .32 * math.sqrt(1 - (t * .95) ** 2) + .02, hot, 0, .9),
+                               (.75, .81, FLAT(.02), (14, 10, 12), 0, 0), (.81, .97, RING(.17), (235, 235, 245), 1, .5),
+                               (.97, 1, FLAT(0), (12, 10, 12), 0, 0)])
+    if hopo:                                               # núcleo aceso
+        g = Image.new("RGBA", im.size, (255, 255, 255, 0))
+        y, x = np.mgrid[-1:1:im.height * 1j, -1:1:im.width * 1j]
+        g.putalpha(Image.fromarray(((1 - np.hypot(x, y) / .56).clip(0, 1) ** .55 * 255).astype(np.uint8)))
+        im = Image.alpha_composite(im, g)
+    if star:
+        q = Pen(64, 32, 128, 64)
+        for k, c in ((1.12, (30, 20, 24)), (1, (255, 250, 232))):
+            q.poly([(64 + 46 * k * (1 if i % 2 == 0 else .42) * math.cos(i * math.pi / 5 - math.pi / 2),
+                     30 + 21 * k * (1 if i % 2 == 0 else .42) * math.sin(i * math.pi / 5 - math.pi / 2)) for i in range(10)], c)
+        q.ell(64, 29, 10, 4.4, color)
+        im = Image.alpha_composite(im, q.im)
+    return small(im)
 
 
 def target(color, on):
-    p = Pen(64, 32, 128, 64)
-    p.ell(64, 34, 62, 28, (10, 8, 8))
-    p.ell(64, 32, 60, 26, mix(color, (70, 40, 20), .45))
-    p.ell(64, 30, 57, 23, mix(color, (255, 255, 255), .25 if on else 0))
-    p.ell(64, 32, 44, 17, (16, 12, 12))
-    if on:
-        p.ell(64, 33, 39, 14, mix(color, (255, 255, 255), .55))
-        p.ell(64, 33, 24, 8, (255, 255, 255))
-    else:
-        p.ell(64, 34, 36, 12, mix(color, (0, 0, 0), .72))
-        p.ell(64, 33, 20, 6, (120, 84, 60))
-    return p.done()
+    c = mix(color, (255, 255, 255), .25) if on else mix(color, (30, 20, 16), .18)
+    core = ([(0, .52, DOME(.2), mix(color, (255, 255, 255), .8), 0, .9)] if on else
+            [(0, .24, DOME(.3), (190, 128, 84), 1, .6), (.24, .52, lambda t: -.12 + .1 * t, mix(color, (0, 0, 0), .8), 0, .2)])
+    return small(lathe(64, 32, core + [(.52, .58, FLAT(0), (12, 8, 8), 0, 0), (.58, .86, RING(.24), c, .25 if not on else 0, .9),
+                                       (.86, .97, RING(.09), (214, 140, 84), 1, .5), (.97, 1, FLAT(0), (10, 8, 8), 0, 0)]))
 
 
 def make_notes():
@@ -221,21 +239,51 @@ def tile_noise(h, w, cells, seed):
 
 
 def make_highway():
-    n = tile_noise(128, 128, [(2, 24), (4, 48), (8, 64)], 3)      # veio ao comprido
-    m = tile_noise(128, 128, [(4, 4), (9, 9)], 5)                 # manchas de queimado
-    v = .30 + .55 * n - .38 * m
-    v = v.clip(0, 1)[..., None]
-    img = np.array([20, 11, 9]) + v * np.array([98, 58, 34])
-    for x in range(0, 128, 32):                                   # frestas das tábuas
-        img[:, x] *= .25
-        img[:, x + 1] *= .65
-        img[:, x + 2] *= 1.25
-    im = Image.fromarray(img.clip(0, 255).astype(np.uint8)).convert("RGBA")
-    add("WOOD", im)
+    H = 128
+    a = tile_noise(H, H, [(2, 26), (4, 52), (8, 90)], 3)          # veio ao comprido
+    m = tile_noise(H, H, [(4, 4), (9, 9), (20, 20)], 5)           # queimado
+    f = tile_noise(H, H, [(3, 64), (6, 127)], 9)                  # fibras
+    y, x = np.mgrid[0:H, 0:H].astype(float)
+    hgt = a * 2.2 + f * 1.6 + np.minimum(1, np.minimum(x % 32, 32 - x % 32) / 2.2) * 3.2
+    for cx, cy, r in ((10, 34, 4), (75, 90, 5), (106, 20, 3.4), (46, 70, 3)):       # nós da madeira
+        d = np.hypot((x - cx), (y - cy) * .55)
+        hgt -= 2 * np.exp(-(d / r) ** 2)
+        a = a + .35 * np.sin(d * 1.9) * np.exp(-(d / r / 2.2) ** 2)
+    tone = (.42 + .55 * a - .42 * m + .12 * f).clip(.04, 1.1)[..., None]
+    alb = np.array([14, 8, 7]) + tone * np.array([112, 66, 38])
+    for k in range(4):
+        alb[:, k * 32:(k + 1) * 32] *= (1.0, .86, 1.08, .92)[k]
+    img = light(alb, hgt, .55, gloss=.10, amb=.42, moon=.6, shin=14)
+    for k in range(0, 128, 32):
+        img[:, k] *= .22
+    add("WOOD", Image.fromarray(img.clip(0, 255).astype(np.uint8)).convert("RGBA"), dither=True)
     p = Pen(64, 8)                                                # traste de cobre
-    for i, c in enumerate([(70, 32, 14), (150, 78, 34), (245, 176, 104), (214, 128, 66), (150, 74, 32), (86, 38, 18), (30, 14, 8)]):
+    for i, c in enumerate([(70, 32, 14), (150, 78, 34), (255, 206, 140), (228, 140, 74), (150, 74, 32), (86, 38, 18), (30, 14, 8)]):
         p.poly([(0, i + .5), (64, i + .5), (64, i + 1.5), (0, i + 1.5)], c)
     add("FRET", p.done())
+
+    # Texturas cinzentas que a luz do cenário colore: tecido com dobras, couro e terra batida
+    y, x = np.mgrid[0:64, 0:64].astype(float)
+    fold = tile_noise(64, 64, [(3, 5), (6, 11)], 41)
+    weave = .5 + .25 * (np.sin(x * math.pi) + np.sin(y * math.pi))
+    gy, gx = np.gradient(blur(np.pad(fold, 8, mode="wrap"), 2)[8:72, 8:72] * 26)
+    cl = 186 + (gx * -34 + gy * -20) + weave * 10 + (tile_noise(64, 64, [(32, 32)], 4) - .5) * 26
+    add("CLOTH", gray(cl))
+    k = tile_noise(64, 64, [(13, 13), (29, 29)], 43)
+    gy, gx = np.gradient(k * 9)
+    lt = 178 + (gx + gy) * -26 - (abs(k - .5) < .05) * 42
+    lt[:, 3:5] -= 50
+    lt[::4, 2:6] += 60
+    add("LEATHER", gray(lt))
+    k = tile_noise(64, 64, [(5, 5), (16, 16), (40, 40)], 45)
+    st = (tile_noise(64, 64, [(21, 21)], 46) > .80) * 1.
+    gy, gx = np.gradient(k * 10 + st * 2.2)
+    add("DIRT", gray(172 + (gx * -20 - gy * 30) + (k - .5) * 74 + st * 22))
+
+
+def gray(a):
+    a = a.clip(24, 255).astype(np.uint8)
+    return Image.fromarray(np.dstack([a, a, a])).convert("RGBA")
 
 
 # ---------------------------------------------------------------- fogo e brilhos
@@ -278,7 +326,7 @@ def make_fire():
     y, x = np.mgrid[-1:1:64j, -1:1:64j]
     g = (1 - np.sqrt(x * x + y * y)).clip(0, 1) ** 1.7
     gray = ramp([(0, 0, 0), (255, 255, 255)])
-    V.add_indexed("GLOW", np.round(g * 15).astype(np.uint8), gray, 4)
+    V.add_indexed("GLOW", np.floor(g * 15 + np.random.default_rng(1).random(g.shape) * (g > .004)).astype(np.uint8), gray, 4)
     y, x = np.mgrid[-1:1:8j, -1:1:8j]
     V.add_indexed("SPARK", np.round((1 - np.sqrt(x * x + y * y)).clip(0, 1) ** .8 * 15).astype(np.uint8), gray, 4)
     p = Pen(48, 12, 96, 24)                                       # par de olhos
@@ -289,17 +337,11 @@ def make_fire():
 
 
 # ---------------------------------------------------------------- assombrações
-SIL = (16, 12, 20)
-CUT = (120, 62, 34)
-
-
-def ghost(name, img, seed, angle=.35, dens=.10):
-    img = carve(img, seed, CUT, density=dens, angle=angle)
-    add(name, rim(img, (255, 140, 50), -1, -1, .75))
+FUR, HIDE = (78, 56, 46), (58, 42, 38)
 
 
 def mula(f):
-    p = Pen(124, 92, 124, 92)
+    p = Sculpt(124, 92)
     b = [0, -4, -2, 2][f]
     legs = [  # (quadril, joelho, casco) por quadro do galope
         [((36, 56), (22, 66), (8, 74)), ((40, 56), (30, 70), (18, 82)), ((82, 54), (100, 58), (114, 66)), ((78, 56), (96, 66), (108, 78))],
@@ -307,302 +349,423 @@ def mula(f):
         [((36, 56), (50, 66), (58, 80)), ((40, 56), (54, 70), (66, 84)), ((82, 54), (78, 68), (66, 78)), ((78, 56), (72, 70), (58, 76))],
         [((36, 56), (44, 70), (36, 86)), ((40, 56), (36, 72), (24, 84)), ((82, 54), (96, 60), (98, 76)), ((78, 56), (90, 68), (100, 82))],
     ][f]
-    p.flame(16, 50 + b, 20, 30, f + 40, lean=-.5)                 # rabo de fogo
-    for i, (a, k, c) in enumerate(legs):
+    gr = p.grain(5, .25, 1.8, 9)
+
+    def leg(i, col):
+        a, k, c = legs[i]
         a, k = (a[0], a[1] + b), (k[0], k[1] + b * .5)
-        p.limb([a, k, c], 12, 4.5, SIL)
-        p.poly([(c[0] - 4, c[1] - 2), (c[0] + 4, c[1] - 2), (c[0] + 5, c[1] + 4), (c[0] - 4, c[1] + 4)], SIL)
-    p.blob([(22, 44 + b), (40, 36 + b), (64, 40 + b), (84, 36 + b), (94, 46 + b), (86, 62 + b), (62, 62 + b), (38, 66 + b), (24, 58 + b)], SIL)
-    p.limb([(82, 48 + b), (94, 36 + b), (100, 26 + b)], 22, 13, SIL)
-    p.flame(103, 27 + b, 32, 27, f + 4, lean=-.35)                # no lugar da cabeça
-    p.ell(100, 27 + b, 7, 2.6, (255, 210, 90))
+        p.limb([a, k], 15 if i < 2 else 13, 7, col)
+        p.limb([k, c], 6.6, 4.2, col)
+        p.ell(k[0], k[1], 4, 4, col)
+        p.flush(3.2, grain=gr, bump=2)
+        d = 1 if c[0] >= k[0] else -1
+        p.poly([(c[0] - 3.2, c[1] - 1), (c[0] + 3.2, c[1] - 1), (c[0] + 4 + d, c[1] + 5), (c[0] - 4 + d, c[1] + 5)], (70, 62, 60))
+        p.flush(1.6, gloss=.4)
+    for i in (0, 2):
+        leg(i, HIDE)
+    p.fire(15, 47 + b, 22, 34, 40, f / 4, 0, 62)                  # rabo de fogo
+    p.blob([(22, 45 + b), (38, 36 + b), (60, 41 + b), (82, 37 + b), (93, 46 + b), (86, 61 + b), (64, 61 + b), (40, 65 + b), (24, 58 + b)], FUR)
+    p.flush(8, grain=gr, bump=2, gloss=.12)
+    p.ell(35, 50 + b, 13, 13, FUR)                                # garupa e paleta
+    p.flush(6, grain=gr, bump=2, contact=.12, gloss=.10)
+    p.ell(82, 49 + b, 11, 12, FUR)
+    p.flush(5, grain=gr, bump=2, contact=.12, gloss=.10)
+    p.limb([(82, 48 + b), (94, 37 + b), (101, 26 + b)], 24, 14, FUR)
+    p.flush(5, grain=p.grain(6, .9, 1.8, 9), bump=2, contact=.2)
+    for i in (1, 3):
+        leg(i, FUR)
+    p.ell(102, 25 + b, 7.6, 3.6, (190, 30, 10))                   # corte do pescoço em brasa
+    p.ell(102, 24.6 + b, 6, 2.4, (255, 190, 70))
+    p.flush(1, lit=False, contact=0)
+    p.fire(100, 9 + b, 34, 36, 7, f / 4, -.55, 18)
     return p.done()
 
 
 def boitata(f):
-    p = Pen(124, 60)
+    p = Sculpt(124, 60)
     ph = f * math.pi / 2
-    pts = [(x, 34 + (13 - x * .04) * math.sin(x * .075 - ph)) for x in range(6, 102, 4)]
-    for i in range(1, len(pts) - 1, 2):                           # crista de labaredas
+    pts = [(x, 36 + (12 - x * .04) * math.sin(x * .075 - ph)) for x in range(8, 102, 3)]
+    for i in range(3, len(pts) - 2, 3):                           # crista de labaredas
         x, y = pts[i]
-        p.flame(x, y + 2, 13, 15 + (i * 7 + f * 5) % 7, i + f * 31, lean=-.3)
-    for w, c in ((15, FIRE[3]), (11, FIRE[2]), (6, FIRE[1]), (2, FIRE[0])):
-        p.limb(pts, w * .25, w, c, False)
+        p.fire(x - 2, y - 11, 15, 21, i * 7, f / 4 + i * .13, -.7)
+    p.limb(pts, 4, 18, (255, 120, 26), False)
+    sc = np.sin(np.mgrid[0:60 * SS, 0:124 * SS][1] * 1.0 / SS * 2.1 + np.mgrid[0:60 * SS, 0:124 * SS][0] / SS * 1.4)
+    sc2 = np.sin(np.mgrid[0:60 * SS, 0:124 * SS][1] * 1.0 / SS * 2.1 - np.mgrid[0:60 * SS, 0:124 * SS][0] / SS * 1.4)
+    scale = ((sc * sc2) * .5 + .5) ** .6
+    p.flush(5, grain=scale, bump=4, gloss=.5, amb=.52)
+    p.limb([(x, y + 3.2) for x, y in pts], 1.4, 6, (255, 226, 120), False)
+    p.flush(3, amb=.75, contact=0)
     hx, hy = pts[-1]
-    p.blob([(hx - 5, hy - 9), (hx + 10, hy - 10), (hx + 21, hy - 1), (hx + 12, hy + 4), (hx + 20, hy + 9), (hx + 4, hy + 10), (hx - 6, hy + 5)], FIRE[3])
-    p.blob([(hx - 2, hy - 7), (hx + 9, hy - 8), (hx + 17, hy - 1), (hx + 7, hy + 2), (hx - 2, hy + 3)], FIRE[2])
-    p.ell(hx + 7, hy - 4, 4.4, 3.8, (255, 255, 240))
-    p.ell(hx + 8.2, hy - 4, 1.6, 3, (20, 6, 6))
+    p.blob([(hx - 6, hy + 2), (hx + 6, hy + 4), (hx + 18, hy + 8), (hx + 10, hy + 11), (hx - 2, hy + 10)], (214, 70, 14))
+    p.flush(3, gloss=.3, amb=.4)
+    p.poly([(hx + 9, hy + 1), (hx + 11, hy + 8), (hx + 13, hy + 1)], (255, 246, 220))
+    p.poly([(hx + 14, hy + 1), (hx + 15.4, hy + 6), (hx + 17, hy + 1)], (255, 246, 220))
+    p.flush(1, amb=.8)
+    p.blob([(hx - 8, hy - 9), (hx + 3, hy - 13), (hx + 12, hy - 9), (hx + 21, hy - 3), (hx + 18, hy + 3), (hx + 4, hy + 4), (hx - 6, hy + 6)], (255, 110, 22))
+    p.flush(5, grain=scale, bump=4, gloss=.6, amb=.46)
+    p.ell(hx + 6, hy - 4.6, 4.6, 4, (60, 14, 4))
+    p.ell(hx + 6, hy - 4.6, 3.8, 3.3, (255, 255, 170))
+    p.ell(hx + 6.8, hy - 4.6, 1.1, 3, (20, 6, 2))
+    p.flush(1, lit=False, contact=0)
     return p.done()
 
 
 def lobisomem(f):
-    p = Pen(76, 108)
+    p = Sculpt(76, 108)
     h = f * 2
-    p.limb([(30, 60), (20, 80), (28, 104)], 19, 7, SIL)
-    p.limb([(42, 62), (50, 82), (44, 104)], 19, 7, SIL)
-    p.poly([(20, 101), (34, 101), (40, 107), (18, 107)], SIL)
-    p.poly([(38, 101), (50, 101), (58, 107), (36, 107)], SIL)
-    p.blob([(18, 42 + h), (28, 24 + h), (46, 22 + h), (56, 34 + h), (52, 54), (42, 70), (26, 68), (16, 58)], SIL)
-    for i in range(7):                                            # pelo eriçado nas costas
-        y = 26 + i * 5 + h
-        x = 27 - i * 1.9
-        p.poly([(x + 6, y - 3), (x - 8, y - 5), (x + 4, y + 5)], SIL)
-    p.limb([(48, 34 + h), (62, 50 + h), (58, 70 + h * 2)], 13, 6, SIL)
-    p.limb([(26, 38 + h), (12, 58 + h), (16, 78 - h * 2)], 13, 6, SIL)
-    for x, y in ((58, 71 + h * 2), (16, 79 - h * 2)):
-        for k in (-4, 0, 4):
-            p.poly([(x + k - 2, y), (x + k + 2, y), (x + k * 1.6, y + 10)], SIL)
-    p.blob([(40, 12 + h), (54, 8 + h), (62, 15 + h), (75, 20 + h), (73, 25 + h), (60, 29 + h), (46, 30 + h), (38, 22 + h)], SIL)
-    p.poly([(42, 14 + h), (41, 0 + h), (50, 10 + h)], SIL)
-    p.poly([(51, 11 + h), (55, -1 + h), (58, 12 + h)], SIL)
-    for k in range(3):
-        p.poly([(63 + k * 3.4, 23 + h), (66 + k * 3.4, 23 + h), (64.5 + k * 3.4, 27 + h)], (235, 225, 200))
-    im = p
-    out = im
-    out.ell(56, 17 + h, 3.6, 2.6, (255, 60, 10))
-    out.ell(56.4, 17 + h, 1.6, 1.8, (255, 240, 110))
+    g1, g2 = p.grain(8, 1.3, 1.9, 12), p.grain(9, .7, 1.9, 12)
+    kw = dict(grain=g1, bump=4)
+
+    def claw(x, y):
+        for k in (-4, -1.3, 1.3, 4):
+            p.limb([(x + k * .7, y - 2), (x + k * 1.2, y + 4)], 2.8, 2, HIDE)
+        p.flush(1.4, **kw)
+        for k in (-4, -1.3, 1.3, 4):
+            p.poly([(x + k * 1.2 - 1, y + 3), (x + k * 1.2 + 1, y + 3), (x + k * 1.5, y + 10)], (222, 208, 180))
+        p.flush(.8, amb=.4)
+    p.limb([(46, 36 + h), (62, 52 + h), (60, 70 + h * 2)], 13, 7, HIDE)
+    p.flush(4, **kw); claw(60, 72 + h * 2)
+    for a, k, c, col in (((44, 62), (54, 80), (46, 102), HIDE), ((29, 60), (19, 80), (27, 102), FUR)):
+        p.limb([a, k], 21, 11, col)
+        p.limb([k, c], 10, 6.5, col)
+        p.flush(5, **kw)
+        p.blob([(c[0] - 7, c[1] + 5), (c[0] - 4, c[1] - 2), (c[0] + 5, c[1] - 1), (c[0] + 12, c[1] + 5)], col)
+        p.flush(2, **kw)
+    p.blob([(17, 44 + h), (25, 25 + h), (44, 21 + h), (57, 34 + h), (52, 54), (43, 71), (26, 69), (17, 58)], FUR)
+    r = random.Random(2)
+    for i in range(26):                                           # pelo eriçado nas costas
+        t = i / 26
+        x, y = 30 - 13 * math.sin(t * 2.6), 22 + t * 46 + h
+        p.poly([(x + 5, y - 3), (x - r.uniform(4, 9), y - r.uniform(1, 5)), (x + 5, y + 4)], FUR)
+    p.flush(8, **kw)
+    p.blob([(36, 34 + h), (52, 36 + h), (50, 52), (42, 62), (33, 52)], (120, 84, 62))    # peito
+    p.flush(5, grain=g2, bump=3, contact=.1)
+    p.limb([(26, 38 + h), (12, 58 + h), (16, 77 - h * 2)], 15, 8, FUR)
+    p.flush(4, **kw); claw(16, 80 - h * 2)
+    p.poly([(41, 16 + h), (38, -1 + h), (51, 10 + h)], HIDE)
+    p.poly([(51, 11 + h), (55, -2 + h), (60, 13 + h)], HIDE)
+    p.flush(2, **kw)
+    p.blob([(58, 23 + h), (73, 27 + h), (70, 31 + h), (56, 32 + h)], HIDE)                # queixo
+    p.flush(2, **kw)
+    p.blob([(37, 20 + h), (44, 9 + h), (55, 8 + h), (62, 14 + h), (74, 18 + h), (74, 23 + h), (60, 27 + h), (48, 32 + h), (38, 28 + h)], FUR)
+    p.flush(4.5, grain=g2, bump=3.4)
+    p.ell(73.4, 19 + h, 2.4, 2, (20, 14, 16))
+    p.flush(1, gloss=.8)
+    for k in range(4):
+        p.poly([(61 + k * 3.2, 24 + h), (63.6 + k * 3.2, 23.4 + h), (62.4 + k * 3.2, 29 + h)], (244, 234, 208))
+    p.flush(.8, amb=.6, contact=0)
+    p.ell(57, 16.4 + h, 4.6, 3.2, (150, 20, 0))
+    p.ell(57, 16.4 + h, 3.2, 2.1, (255, 196, 40))
+    p.ell(57.6, 16.4 + h, 1, 1.9, (40, 4, 0))
+    p.flush(1, lit=False, contact=0)
     return p.done()
 
 
 def curupira(f):
-    p = Pen(56, 68)
+    p = Sculpt(56, 68)
     s = f * 2 - 1
-    p.flame(27, 25, 36, 26, 70 + f, lean=.12 * s)                 # cabelo de fogo
-    p.limb([(22, 46), (19, 56), (20, 64)], 8, 5, SIL)
-    p.limb([(32, 46), (36, 56), (35, 64)], 8, 5, SIL)
-    p.poly([(22, 61), (22, 67), (6, 67), (8, 63)], SIL)           # pés virados para trás
-    p.poly([(37, 61), (37, 67), (21, 67), (24, 63)], SIL)
-    p.blob([(18, 34), (27, 30), (37, 34), (36, 48), (27, 52), (18, 48)], SIL)
-    p.ell(27, 24, 10, 10, SIL)
-    p.limb([(35, 36), (46, 34 - f * 4), (47, 22 - f * 4)], 6, 4, SIL)
-    p.limb([(19, 36), (9, 42), (11, 50 + f * 2)], 6, 4, SIL)
-    for x in (23, 32):
-        p.ell(x, 24, 2.7, 2.4, (255, 225, 60))
-    p.poly([(22, 29), (33, 29), (30, 32), (25, 32)], (240, 220, 180))
+    sk, dk = (150, 84, 48), (120, 66, 38)
+    kw = dict(grain=noise(68 * SS, 56 * SS, [(20, 18), (60, 50)], 3), bump=1.2, gloss=.18)
+    p.limb([(23, 46), (19, 56), (21, 63)], 9, 5.4, dk)
+    p.limb([(32, 46), (36, 56), (35, 63)], 9, 5.4, sk)
+    p.flush(3, **kw)
+    for x in (21, 35):                                            # pés virados para trás
+        p.blob([(x + 3, 61), (x + 3, 67), (x - 12, 67.4), (x - 13, 65), (x - 4, 62)], sk)
+    p.flush(2, **kw)
+    p.limb([(20, 36), (10, 43), (12, 51 + f * 2)], 6, 4.6, dk)
+    p.flush(2, **kw)
+    p.blob([(18, 35), (27, 31), (37, 35), (35, 47), (27, 52), (19, 47)], sk)
+    p.flush(4.5, **kw)
+    r = random.Random(4)
+    for i in range(16):                                           # tanga de folhas
+        x = 18 + i * 1.2
+        p.poly([(x - 1.6, 46), (x + 1.6, 46), (x + r.uniform(-2, 2), 56 + r.uniform(-2, 1))], mix((58, 96, 40), (96, 110, 44), r.random()))
+    p.flush(1.5)
+    p.limb([(35, 37), (46, 35 - f * 4), (47, 24 - f * 4)], 6, 4.6, sk)
+    p.ell(47, 22 - f * 4, 3, 3.4, sk)
+    p.flush(2.2, **kw)
+    p.fire(27, 10, 40, 36, 70, f / 2, .3 * s)                     # cabelo de fogo
+    p.ell(16.5, 26, 3, 4, dk); p.ell(38, 26, 3, 4, dk)
+    p.flush(1.5, **kw)
+    p.blob([(17, 24), (20, 16), (27, 14), (35, 16), (38, 24), (34, 33), (27, 36.5), (20, 33)], sk)
+    p.flush(5, **kw)
+    p.blob([(27.4, 24), (30, 29), (27.4, 30.4), (25, 29)], sk)
+    p.flush(1.3, contact=.25)
+    for x in (22.6, 32.4):
+        p.ell(x, 24, 3.5, 2.7, (30, 14, 8))
+        p.ell(x, 24, 2.8, 2.1, (255, 232, 120))
+        p.ell(x + .3, 24, 1.1, 1.7, (30, 60, 10))
+    p.blob([(21, 30.6), (27.4, 32), (34, 30.6), (27.4, 35)], (44, 10, 8))
+    p.poly([(23, 31.4), (32, 31.4), (30, 33), (25, 33)], (244, 232, 206))
+    p.flush(1, lit=False, contact=0)
     return p.done()
 
 
 def caipora(f):
-    p = Pen(92, 76)
+    p = Sculpt(92, 76)
     b = f * 2
-    for (a, k, c) in ([((24, 54), (18, 62), (12, 72)), ((32, 56), (36, 64), (34, 74)), ((58, 54), (64, 62), (72, 70)), ((52, 56), (50, 64), (44, 72))] if f == 0 else
-                      [((24, 54), (28, 62), (30, 74)), ((32, 56), (28, 64), (20, 72)), ((58, 54), (56, 64), (54, 74)), ((52, 56), (58, 64), (66, 72))]):
-        p.limb([a, k, c], 8, 4, SIL)
-    p.blob([(12, 48 - b), (26, 40 - b), (48, 40 - b), (66, 40 - b), (84, 50 - b), (87, 56 - b), (70, 60), (46, 62), (22, 60)], SIL)  # queixada
-    p.poly([(64, 42 - b), (66, 32 - b), (72, 43 - b)], SIL)
-    p.poly([(79, 57 - b), (83, 49 - b), (84, 58 - b)], (240, 225, 190))
-    p.ell(73, 47 - b, 2, 1.8, (255, 70, 20))
-    for i in range(8):
-        p.poly([(18 + i * 6, 43 - b), (17 + i * 6, 34 - b), (23 + i * 6, 42 - b)], SIL)
-    p.blob([(33, 22 - b), (42, 19 - b), (50, 24 - b), (49, 42 - b), (34, 42 - b)], SIL)     # caipora montada
-    p.flame(40, 13 - b, 26, 13, 90 + f, lean=-.3)
-    p.ell(42, 14 - b, 8, 8, SIL)
-    p.limb([(46, 38 - b), (56, 44 - b), (54, 54 - b)], 7, 4, SIL)
-    p.limb([(47, 25 - b), (57, 26 - b), (62, 20 - b)], 5, 4, SIL)
-    p.limb([(50, 48 - b), (74, 2)], 2.2, 1.6, (90, 58, 36), False)
-    p.poly([(71, 4), (79, -2), (76, 8)], (220, 200, 170))
-    p.ell(45, 13 - b, 2.3, 2, (255, 230, 70))
-    p.ell(39.5, 13 - b, 2, 2, (255, 230, 70))
+    gr = p.grain(12, .3, 1.8, 8)
+    legs = ([((24, 54), (18, 62), (12, 72)), ((32, 56), (36, 64), (34, 74)), ((58, 54), (64, 62), (72, 70)), ((52, 56), (50, 64), (44, 72))] if f == 0 else
+            [((24, 54), (28, 62), (30, 74)), ((32, 56), (28, 64), (20, 72)), ((58, 54), (56, 64), (54, 74)), ((52, 56), (58, 64), (66, 72))])
+    boar, sk = (104, 82, 66), (138, 78, 46)
+    for i, (a, k, c) in enumerate(legs):
+        p.limb([a, k, c], 9, 4, boar)
+        p.flush(2.4, grain=gr, bump=2)
+    r = random.Random(6)
+    p.blob([(10, 49 - b), (24, 40 - b), (48, 39 - b), (64, 41 - b), (70, 52 - b), (62, 61), (42, 63), (20, 61)], boar)
+    for i in range(34):                                           # cerdas do queixada
+        x = 14 + i * 1.5
+        p.poly([(x - 1.6, 45 - b), (x - 3 - r.random() * 3, 35 - b + r.uniform(-2, 4)), (x + 2, 43 - b)], boar)
+    p.flush(7, grain=gr, bump=3.4)
+    p.poly([(63, 42 - b), (65, 31 - b), (72, 43 - b)], boar)
+    p.flush(1.6, grain=gr, bump=2)
+    p.blob([(60, 43 - b), (72, 41 - b), (84, 50 - b), (88, 55 - b), (84, 60 - b), (68, 60 - b), (60, 54 - b)], boar)
+    p.flush(4, grain=gr, bump=2.4)
+    p.ell(87, 55.4 - b, 2.6, 3.6, (150, 92, 80))
+    p.flush(1.4, gloss=.3)
+    p.poly([(79, 58 - b), (82.6, 49 - b), (83.4, 59 - b)], (246, 234, 204))
+    p.flush(1, amb=.5)
+    p.ell(73, 47 - b, 2.5, 2.1, (60, 8, 0)); p.ell(73, 47 - b, 1.7, 1.4, (255, 120, 30))
+    p.flush(1, lit=False, contact=0)
+    p.limb([(47, 52 - b), (74, 3)], 2.6, 1.8, (128, 84, 48), False)
+    p.flush(1)
+    p.poly([(70, 5), (79, -3), (77, 8)], (190, 186, 180))
+    p.flush(1, gloss=.6)
+    kw = dict(grain=noise(76 * SS, 92 * SS, [(20, 24), (60, 70)], 3), bump=1.2, gloss=.18)
+    p.blob([(33, 24 - b), (41, 20 - b), (50, 25 - b), (48, 42 - b), (35, 42 - b)], sk)
+    p.flush(4, **kw)
+    p.limb([(43, 40 - b), (55, 45 - b), (53, 55 - b)], 8, 5, sk)
+    p.limb([(47, 26 - b), (58, 30 - b), (62, 24 - b)], 5.6, 4.4, sk)
+    p.flush(2.4, **kw)
+    p.fire(39, 5 - b, 32, 25, 90, f / 2, -.6)
+    p.ell(42, 14 - b, 8, 8.6, sk)
+    p.flush(4, **kw)
+    for x in (40, 46.4):
+        p.ell(x, 13 - b, 2.5, 2, (30, 14, 8)); p.ell(x, 13 - b, 1.9, 1.5, (255, 236, 120))
+    p.blob([(40, 18 - b), (43.6, 19 - b), (47, 18 - b), (43.6, 20.6 - b)], (50, 12, 10))
+    p.flush(1, lit=False, contact=0)
     return p.done()
 
 
-def make_ghosts():
-    for f in range(4):
-        ghost(f"MULA{f}", mula(f), f, .2)
-    for f in range(4):
-        add(f"BOITATA{f}", boitata(f))
-    for f in range(2):
-        ghost(f"LOBO{f}", lobisomem(f), 8, 1.2)
-    for f in range(2):
-        ghost(f"CURUPIRA{f}", curupira(f), 9, 1.3, .08)
-    for f in range(2):
-        ghost(f"CAIPORA{f}", caipora(f), 10, .4, .08)
+GHOSTS = {"MULA": (mula, 4), "BOITATA": (boitata, 4), "LOBO": (lobisomem, 2), "CURUPIRA": (curupira, 2), "CAIPORA": (caipora, 2)}
+
+
+def make_ghost(name, f):
+    add(f"{name}{f}", GHOSTS[name][0](f), dither=True)
 
 
 # ---------------------------------------------------------------- quintal
 def make_yard():
-    leaf = (30, 34, 26)
-
     def tree(seed, w, h, spread):
-        p = Pen(w, h)
+        p = Sculpt(w, h)
         r = random.Random(seed)
+        tips = []
 
         def grow(x, y, a, l, t, d):
             nx, ny = x + math.cos(a) * l, y + math.sin(a) * l
-            p.limb([(x, y), ((x + nx) / 2 + r.uniform(-3, 3), (y + ny) / 2), (nx, ny)], t, t * .65, leaf)
+            p.limb([(x, y), ((x + nx) / 2 + r.uniform(-3, 3), (y + ny) / 2), (nx, ny)], t, t * .65, (112, 84, 60))
+            if d <= 1:
+                tips.append((nx, ny))
             if d == 0:
-                for _ in range(4):
-                    p.ell(nx + r.uniform(-9, 9), ny + r.uniform(-6, 5), r.uniform(4, 8), r.uniform(3, 6), leaf)
                 return
             for s in (-1, 1) if d < 4 else (-1, .1, 1):
                 grow(nx, ny, a + s * r.uniform(.3, spread), l * r.uniform(.68, .85), t * .65, d - 1)
-        grow(w * .5, h, -math.pi / 2, h * .25, 11, 4)
+        grow(w * .5, h, -math.pi / 2, h * .25, 12, 4)
+        p.flush(3, grain=p.grain(seed, 1.45, 2, 10), bump=4)
+        for k in range(4):                                        # copa em tufos, de trás para a frente
+            for x, y in tips:
+                for _ in range(9):
+                    a, b = x + r.gauss(0, 7), y + r.gauss(0, 4.4) + k
+                    u = r.uniform(1.0, 2.4)
+                    p.ell(a, b, u * 1.4, u, mix((44, 62, 30), (112, 116, 52), r.random() * (.4 + k * .2)))
+            p.flush(1.1, k=1.4, contact=.35)
         return p.done()
-    add("TREE", rim(carve(tree(4, 124, 112, .75), 2, (86, 66, 40), .06, 1.2), (150, 92, 40), 0, 1, .5))
+    add("TREE", tree(4, 124, 112, .75), dither=True)
 
-    p = Pen(64, 100)                                              # mandacaru
-    c, hi = (32, 44, 30), (92, 104, 52)
-    for pts, w in (([(32, 100), (31, 60), (32, 8)], 14), ([(32, 66), (12, 60), (11, 30)], 10), ([(32, 54), (52, 48), (53, 18)], 10)):
+    p = Sculpt(64, 100)                                           # mandacaru
+    c = (74, 116, 62)
+    for pts, w in (([(32, 66), (12, 60), (11, 30)], 11), ([(32, 54), (52, 48), (53, 18)], 11), ([(32, 100), (31, 60), (32, 8)], 15)):
         p.limb(pts, w, w * .9, c)
-        for o in (-w * .22, w * .22):
-            p.limb([(x + o, y) for x, y in pts], .9, .9, hi)
-    p.ell(32, 5, 4, 4, (190, 60, 50))
-    add("CACTUS", rim(p.done(), (200, 120, 50), -1, 0, .5))
+        p.flush(4, k=1.2)
+        for o in (-.30, 0, .30):                                  # gomos e espinhos
+            q = [(x + o * w, y) for x, y in pts]
+            p.limb(q, 1.4, 1.2, (104, 146, 84))
+            p.flush(.8, contact=.45)
+            for x, y in spline(q, False, 7):
+                p.ell(x, y, .7, .7, (236, 226, 180))
+            p.flush(.5, amb=.4, contact=.1)
+    for x, y in ((32, 5), (11, 27), (53, 15)):
+        p.ell(x, y, 4, 4.4, (206, 50, 60))
+        p.flush(2, gloss=.5)
+    add("CACTUS", p.done(), dither=True)
 
-    p = Pen(100, 124)                                             # carnaúba
-    p.limb([(52, 124), (48, 80), (50, 36)], 8, 5, leaf)
-    for i in range(15):
-        a = math.pi * (1.0 + i / 14) if i % 2 else math.pi * (.85 + 1.3 * i / 14)
-        l = 36 + (i * 7) % 9
-        ex, ey = 50 + math.cos(a) * l * 1.2, 34 + math.sin(a) * l * .8
-        p.limb([(50, 36), ((50 + ex) / 2, (36 + ey) / 2 - 3), (ex, ey)], 2, 1.4, leaf)
-        for k in range(-3, 4):
-            aa = a + k * .2
-            p.poly([(ex - 6 * math.cos(a), ey - 6 * math.sin(a)), (ex + math.cos(aa) * 13, ey + math.sin(aa) * 11), (ex + math.cos(aa + .1) * 9, ey + math.sin(aa + .1) * 8)], leaf)
-    add("PALM", p.done())
+    p = Sculpt(100, 124)                                          # carnaúba
+    p.limb([(52, 124), (48, 80), (50, 36)], 8, 5.4, (118, 92, 68))
+    ring = np.sin(np.mgrid[0:124 * SS, 0:100 * SS][0] / SS * 1.5) * .5 + .5
+    p.flush(3, grain=ring, bump=3)
+    for i in range(19):
+        a = math.pi * (.80 + 1.4 * ((i * 7) % 19) / 18)
+        l = 27 + (i * 7) % 8
+        ex, ey = 50 + math.cos(a) * l * 1.05, 34 + math.sin(a) * l * .72
+        col = mix((58, 82, 40), (124, 130, 62), (i * 5 % 9) / 9)
+        p.limb([(50, 36), ((50 + ex) / 2, (36 + ey) / 2 - 3), (ex, ey)], 1.8, 1.3, col)
+        for k in range(-5, 6):
+            aa = a + k * .17
+            p.poly([(ex - 7 * math.cos(a), ey - 7 * math.sin(a)), (ex + math.cos(aa - .035) * 11, ey + math.sin(aa - .035) * 9.4),
+                    (ex + math.cos(aa) * 15, ey + math.sin(aa) * 12), (ex + math.cos(aa + .035) * 11, ey + math.sin(aa + .035) * 9.4)], mix(col, (30, 44, 24), abs(k) % 2 * .35))
+        p.flush(1, k=1.3, contact=.3)
+    add("PALM", p.done(), dither=True)
 
-    p = Pen(124, 40)                                              # moita
+    p = Sculpt(124, 40)                                           # moita de capim
     r = random.Random(3)
-    for i in range(110):
-        x = r.uniform(4, 120)
-        hgt = r.uniform(12, 34) * (1 - (abs(x - 62) / 70) ** 2 * .5)
-        p.poly([(x - 2.4, 40), (x + 2.4, 40), (x + r.uniform(-9, 9), 40 - hgt)], (26, 32, 22) if i % 4 else (52, 52, 30))
-    add("BUSH", p.done())
+    for k in range(5):
+        for i in range(60):
+            x = r.uniform(4, 120)
+            hgt = r.uniform(14, 36) * (1 - (abs(x - 62) / 70) ** 2 * .6) * (1.1 - k * .13)
+            t = x + r.uniform(-10, 10)
+            p.limb([(x, 41), ((x + t) / 2 - (t - x) * .2, 41 - hgt * .6), (t, 41 - hgt)], 2.2, .5, mix((50, 66, 30), (150, 140, 70), r.random() * (.3 + k * .17)))
+        p.flush(1, contact=.4)
+    add("BUSH", p.done(), dither=True)
 
-    p = Pen(124, 52)                                              # cerca de varas
-    for y in (16, 34):
-        p.poly([(0, y), (124, y + 1), (124, y + 5), (0, y + 4)], (84, 52, 32))
+    p = Sculpt(124, 52)                                           # cerca de varas
     r = random.Random(8)
+    gr = p.grain(3, 1.55, 1.8, 26)
+    for y in (16, 34):
+        p.limb([(-3, y + 2), (60, y + 3), (127, y + 2)], 5, 5, (120, 80, 50))
+    p.flush(2, grain=p.grain(4, .0, 1.8, 22), bump=3)
     for i in range(12):
         x = i * 10.3 + 1
         t = r.uniform(0, 7)
-        col = mix((112, 72, 44), (66, 40, 26), r.random())
-        p.poly([(x, 52), (x + r.uniform(-1, 1), t + 4), (x + 3.5, t), (x + 7, t + 4), (x + 7, 52)], col)
-        p.limb([(x + 2.3, t + 8), (x + 2.6, 50)], .9, .9, (40, 24, 18))
-    add("FENCE", carve(p.done(), 6, (150, 98, 58), .06, 1.55))
+        p.poly([(x, 53), (x + r.uniform(-1, 1), t + 5), (x + 3.5, t), (x + 7.4, t + 5), (x + 7.6, 53)], mix((158, 112, 72), (96, 66, 46), r.random()))
+        p.flush(2.4, grain=gr, bump=4, contact=.5)
+    for i in range(12):                                           # amarras de cipó
+        for y in (18, 36):
+            p.limb([(i * 10.3 + 1.6, y - 2), (i * 10.3 + 8, y + 2)], 1.4, 1.4, (196, 162, 100))
+    p.flush(.8, contact=.5)
+    add("FENCE", p.done(), dither=True)
 
-    p = Pen(124, 84)                                              # casinha de taipa
-    wall, roof = (150, 96, 60), (120, 44, 26)
-    p.poly([(12, 34), (112, 34), (112, 84), (12, 84)], wall)
-    for i in range(7):
-        p.poly([(12, 38 + i * 7), (112, 37 + i * 7), (112, 38 + i * 7), (12, 39 + i * 7)], (112, 68, 42))
-    p.poly([(0, 38), (24, 8), (100, 8), (124, 38)], roof)
-    for i in range(12):
-        p.limb([(26 + i * 6.6, 9), (3 + i * 10.7, 37)], 1.2, 1.2, (74, 26, 18))
-    p.poly([(52, 48), (72, 48), (72, 84), (52, 84)], (60, 34, 22))
+    p = Sculpt(124, 84)                                           # casinha de taipa
+    r = random.Random(12)
+    mud = noise(84 * SS, 124 * SS, [(12, 18), (30, 44), (80, 120)], 14)
+    p.poly([(12, 32), (112, 32), (112, 84), (12, 84)], (196, 134, 88))
+    p.flush(1.2, grain=mud, bump=5)
+    for i in range(9):                                            # varas aparecendo no barro caído
+        x0 = r.uniform(14, 96)
+        y0 = r.uniform(42, 80)
+        p.limb([(x0, y0), (x0 + r.uniform(8, 16), y0 + r.uniform(-1, 1))], 1.3, 1, (120, 78, 48))
+    p.flush(.8, contact=.4)
+    p.poly([(53, 47), (72, 47), (72, 84), (53, 84)], (112, 70, 44))
+    p.flush(1.2, grain=p.grain(5, 1.57, 2, 30), bump=3)
     for x in (22, 86):
-        p.poly([(x, 48), (x + 18, 48), (x + 18, 64), (x, 64)], (255, 196, 84))
+        p.poly([(x - 2, 46), (x + 20, 46), (x + 20, 66), (x - 2, 66)], (104, 64, 40))
+        p.flush(1, grain=p.grain(6, 1.57, 2, 30), bump=2)
+        p.poly([(x, 48), (x + 18, 48), (x + 18, 64), (x, 64)], (255, 190, 86))
+        p.ell(x + 9, 58, 5, 5, (255, 236, 160))
         p.poly([(x + 8, 48), (x + 10, 48), (x + 10, 64), (x + 8, 64)], (70, 38, 22))
         p.poly([(x, 55), (x + 18, 55), (x + 18, 57), (x, 57)], (70, 38, 22))
-    add("HOUSE", p.done())
+        p.flush(1, lit=False, contact=.2)
+    for row in range(7):                                          # telhas de barro
+        t = row / 7
+        for i in range(17):
+            u = (i + (row % 2) * .5) / 16.5
+            y = 5 + t * 30
+            x = (24 - 24 * t) + (76 + 48 * t) * u
+            p.limb([(x, y), (x + (u - .5) * 6, y + 6)], 7, 7.6, mix((186, 82, 48), (128, 52, 34), r.random()))
+        p.flush(1.7, k=1.2, contact=.6)
+    add("HOUSE", p.done(), dither=True)
 
-    p = Pen(56, 36, 36, 36)                                       # lua cheia de cordel
-    p.ell(18, 18, 17, 17, (244, 232, 196))
-    for x, y, a in ((12, 12, 4), (23, 21, 5), (13, 25, 3), (25, 10, 2.4)):
-        p.ell(x, y, a, a, (206, 190, 150))
-    add("MOON", p.done())
+    N = 36 * SS                                                   # lua com mares e crateras
+    y, x = np.mgrid[-1:1:N * 1j, -1:1:56 * SS * 1j]
+    d = np.sqrt((x * x + y * y)).clip(0, 1)
+    sea = noise(N, 56 * SS, [(4, 4), (9, 9), (22, 22)], 5)
+    c = np.array([246, 238, 214]) * (.62 + .42 * np.sqrt(1 - d * d))[..., None] * (1 - .42 * ((sea - .5) * 4).clip(0, 1))[..., None]
+    q = random.Random(9)
+    for _ in range(16):
+        a, b, s = q.uniform(-.8, .8), q.uniform(-.8, .8), q.uniform(.04, .12)
+        k = np.hypot(x - a, y - b) / s
+        c += (np.exp(-((k - 1) / .3) ** 2) * 26 - np.exp(-(k / .8) ** 2) * 22)[..., None]
+    im = Image.fromarray(np.dstack([c.clip(0, 255), (np.hypot(x, y) < .97) * 255.]).astype(np.uint8), "RGBA")
+    add("MOON", finish(im, 56, 36))
 
 
 # ---------------------------------------------------------------- banda
 def make_band():
-    p = Pen(76, 40)                                               # chapéu de couro (aba de meia-lua)
-    lt, dk, st = (170, 104, 52), (92, 50, 24), (246, 214, 130)
-    p.blob([(2, 27), (10, 10), (38, 1), (66, 10), (74, 27), (60, 31), (38, 25), (16, 31)], dk)
-    p.blob([(6, 25), (13, 12), (38, 5), (63, 12), (70, 25), (58, 27), (38, 21), (18, 27)], lt)
-    p.blob([(17, 38), (17, 27), (38, 21), (59, 27), (59, 38)], dk)
-    for x, y, r_ in ((38, 13, 6), (20, 17, 4.5), (56, 17, 4.5)):
+    p = Sculpt(76, 40)                                            # chapéu de couro (aba de meia-lua)
+    lt, dk, st = (186, 116, 62), (120, 70, 38), (250, 222, 140)
+    lea = noise(40 * SS, 76 * SS, [(14, 26), (40, 76)], 7)
+    p.blob([(17, 39), (17, 27), (38, 20), (59, 27), (59, 39)], dk)
+    p.flush(5, grain=lea, bump=2.4, gloss=.2)
+    p.blob([(2, 27), (10, 10), (38, 1), (66, 10), (74, 27), (60, 31), (38, 25), (16, 31)], lt)
+    p.flush(4, grain=lea, bump=2.6, gloss=.28, k=1.3)
+    for q in ([(6, 25), (13, 12), (38, 4.4), (63, 12), (70, 25)], [(17, 28), (38, 22), (59, 28)]):   # costura
+        for x, y in spline(q, False, 9):
+            p.ell(x, y, .75, .75, (250, 220, 160))
+    p.flush(.5, contact=.5, amb=.3)
+    for x, y, r_ in ((38, 13, 6.4), (20, 17, 4.8), (56, 17, 4.8)):
         p.poly([(x + r_ * (1 if i % 2 == 0 else .45) * math.cos(i * math.pi / 5 - math.pi / 2),
                  y + r_ * (1 if i % 2 == 0 else .45) * math.sin(i * math.pi / 5 - math.pi / 2)) for i in range(10)], st)
     for i in range(9):
-        p.ell(20 + i * 4.5, 33, 1.2, 1.2, st)
-    add("HAT", p.done())
+        p.ell(20 + i * 4.5, 34, 1.5, 1.5, st)
+    p.flush(1.3, gloss=.8, amb=.3)
+    add("HAT", p.done(), dither=True)
 
-    def instrument(body, top, dark, elec):
-        q = Pen(124, 44)
-        q.poly([(50, 18), (110, 18), (110, 24), (50, 24)], (110, 66, 36))
-        for i in range(9):
-            q.poly([(56 + i * 6, 18), (57 + i * 6, 18), (57 + i * 6, 24), (56 + i * 6, 24)], (210, 180, 120))
-        q.poly([(108, 14), (123, 12), (123, 29), (108, 27)], dark)
+    def instrument(body, dark, elec):
+        q = Sculpt(124, 44)
+        q.poly([(106, 14), (123, 11), (123, 30), (106, 28)], dark)
+        for i in range(3):
+            q.ell(110 + i * 5, 10, 2, 2, (230, 226, 220)); q.ell(110 + i * 5, 32, 2, 2, (230, 226, 220))
+        q.flush(1.6, gloss=.5)
+        wood = q.grain(3, .0, 2, 26)
         if elec:
-            q.blob([(4, 24), (10, 8), (26, 10), (44, 3), (58, 5), (50, 14), (52, 27), (60, 37), (42, 40), (26, 34), (10, 38)], dark)
-            q.blob([(7, 24), (12, 11), (27, 13), (44, 6), (52, 7), (46, 15), (48, 28), (54, 35), (42, 37), (26, 31), (12, 35)], body)
-            for x in (24, 34, 42):
-                q.poly([(x, 15), (x + 4, 15), (x + 4, 27), (x, 27)], (235, 235, 225))
+            q.blob([(3, 24), (9, 7), (26, 9), (44, 2), (60, 4), (50, 14), (52, 27), (62, 38), (42, 41), (26, 35), (10, 39)], body)
+            q.flush(4.4, gloss=.9, k=1.2, shin=30)
+            q.blob([(26, 14), (44, 11), (46, 30), (30, 32), (22, 26)], (236, 230, 214))        # escudo
+            q.flush(1, gloss=.4)
         else:
             q.blob([(2, 21), (10, 3), (26, 4), (36, 9), (48, 6), (58, 21), (48, 36), (36, 33), (26, 38), (10, 39)], dark)
-            q.blob([(5, 21), (12, 6), (26, 7), (36, 12), (47, 9), (55, 21), (47, 33), (36, 30), (26, 35), (12, 36)], body)
-            q.ell(39, 21, 7, 7, top)
-            q.ell(39, 21, 5, 5, (20, 10, 8))
-            q.poly([(16, 14), (20, 14), (20, 28), (16, 28)], dark)
-        q.poly([(18, 20.4), (118, 20.4), (118, 21.4), (18, 21.4)], (245, 235, 210))
+            q.flush(2, gloss=.4)
+            q.blob([(4, 21), (12, 5), (26, 6), (36, 11), (47, 8), (56, 21), (47, 34), (36, 31), (26, 36), (12, 37)], body)
+            q.flush(1.8, grain=wood, bump=.8, gloss=.6)
+            q.ell(39, 21, 7.6, 7.6, (90, 50, 26)); q.flush(1)
+            q.ell(39, 21, 5.6, 5.6, (14, 8, 6)); q.flush(1, lit=False, contact=0)
+        q.poly([(46, 17), (108, 17.6), (108, 24.4), (46, 25)], (104, 66, 42))
+        q.flush(1.6, grain=wood, bump=1)
+        for i in range(10):
+            q.poly([(51 + i * 5.7, 17.2), (52 + i * 5.7, 17.2), (52 + i * 5.7, 24.8), (51 + i * 5.7, 24.8)], (240, 226, 190))
+        if elec:
+            for x in (28, 36):
+                q.poly([(x, 14), (x + 5, 14), (x + 5, 28), (x, 28)], (40, 38, 42))
+        q.poly([(15, 14), (19, 14), (19, 28), (15, 28)], (220, 216, 210))
+        q.flush(.9, gloss=.8)
+        for y in (18.6, 20.4, 22.2, 24):
+            q.poly([(17, y), (112, y - .2), (112, y + .35), (17, y + .55)], (255, 246, 224))
+        q.flush(.5, lit=False, contact=.1)
         return q.done()
-    add("GUITAR", instrument((206, 30, 24), CREAM, (40, 12, 12), True))
-    add("BASS", instrument((36, 92, 150), CREAM, (14, 24, 44), True))
-    add("VIOLAO", instrument((214, 142, 66), CREAM, (92, 48, 22), False))
+    add("GUITAR", instrument((214, 24, 22), (60, 20, 18), True), dither=True)
+    add("BASS", instrument((30, 98, 176), (24, 32, 54), True), dither=True)
+    add("VIOLAO", instrument((226, 154, 78), (104, 56, 28), False), dither=True)
 
-    p = Pen(60, 60)                                               # pele da zabumba
-    p.ell(30, 30, 29, 29, (120, 34, 22))
-    p.ell(30, 30, 25, 25, (236, 214, 170))
+    p = Sculpt(60, 60)                                            # pele da zabumba
+    p.ell(30, 30, 29, 29, (150, 44, 30))
+    p.flush(3, gloss=.4)
+    p.ell(30, 30, 25.5, 25.5, (236, 212, 168))
+    p.flush(2, grain=noise(60 * SS, 60 * SS, [(5, 5), (13, 13), (50, 50)], 4), bump=1.6)
     for i in range(12):
         a = i * math.pi / 6
-        p.ell(30 + 27 * math.cos(a), 30 + 27 * math.sin(a), 1.7, 1.7, (246, 206, 90))
-    p.poly([(30 + (13 if i % 2 == 0 else 6) * math.cos(i * math.pi / 8), 30 + (13 if i % 2 == 0 else 6) * math.sin(i * math.pi / 8)) for i in range(16)], INK)
-    add("DRUM", p.done())
-    make_faces()
+        p.ell(30 + 27 * math.cos(a), 30 + 27 * math.sin(a), 2, 2, (246, 206, 110))
+    p.flush(1, gloss=.8)
+    p.poly([(30 + (13 if i % 2 == 0 else 6) * math.cos(i * math.pi / 8), 30 + (13 if i % 2 == 0 else 6) * math.sin(i * math.pi / 8)) for i in range(16)], (110, 40, 26))
+    p.flush(.5, contact=.1, grain=noise(60 * SS, 60 * SS, [(30, 30)], 4), bump=0)
+    add("DRUM", p.done(), dither=True)
 
 
-FACES = {  # pele, cabelo, barba, extra
-    "guitarist": ((196, 128, 84), (30, 20, 16), "bigode", None),
-    "bassist": ((150, 92, 58), (24, 16, 14), "barba", "oculos"),
-    "drummer": ((222, 160, 114), (92, 48, 24), None, "sardas"),
-    "vo": ((186, 122, 84), (214, 210, 204), None, "ruga"),
-    "menino": ((168, 104, 66), (34, 22, 18), None, "dente"),
+FACES = {  # pele, cabelo, barba, extra, idade
+    "guitarist": ((184, 116, 76), (34, 22, 16), "bigode", None, 0),
+    "bassist": ((132, 80, 52), (22, 16, 14), "barba", "oculos", 0),
+    "drummer": ((206, 146, 106), (112, 58, 28), None, "sardas", 0),
+    "vo": ((176, 114, 78), (205, 200, 194), None, None, 1.0),
+    "menino": ((150, 92, 60), (26, 18, 14), None, "dente", 0),
 }
-
-
-def default_face(key):
-    skin, hair, beard, extra = FACES[key]
-    p = Pen(64, 64)
-    dk, lt = mix(skin, (60, 16, 10), .4), mix(skin, (255, 226, 180), .35)
-    p.poly([(0, 0), (64, 0), (64, 64), (0, 64)], skin)
-    p.poly([(0, 0), (64, 0), (64, 9), (50, 13), (32, 10), (14, 13), (0, 9)], hair)
-    p.poly([(0, 0), (5, 0), (4, 34), (0, 36)], hair)
-    p.poly([(64, 0), (59, 0), (60, 34), (64, 36)], hair)
-    p.blob([(8, 44), (18, 38), (24, 46), (14, 52)], lt)
-    p.blob([(56, 44), (46, 38), (40, 46), (50, 52)], lt)
-    for x in (20, 44):
-        p.ell(x, 28, 8, 6.4, INK)
-        p.ell(x, 28.4, 6.8, 5.2, (250, 244, 230))
-        p.ell(x + 1, 28.6, 3, 3.8, (48, 26, 16))
-        p.ell(x + 2, 27, 1.1, 1.2, (255, 255, 255))
-        p.limb([(x - 9, 20.5 + (x < 30)), (x, 18), (x + 9, 20.5 + (x > 30))], 3.2, 2.6, hair)
-    p.blob([(32, 28), (39, 41), (32, 45), (25, 41)], dk)
-    p.blob([(32, 27), (37, 39), (32, 42), (27, 39)], mix(skin, lt, .5))
-    if beard == "barba":
-        p.blob([(3, 36), (12, 47), (32, 45), (52, 47), (61, 36), (60, 60), (32, 66), (4, 60)], hair)
-    p.blob([(20, 50), (32, 48), (44, 50), (32, 59)], INK)
-    p.poly([(23, 50.5), (41, 50.5), (39, 53.5), (25, 53.5)], (250, 244, 230))
-    if beard == "bigode":
-        p.blob([(12, 50), (24, 43), (32, 46), (40, 43), (52, 50), (40, 49), (32, 49), (24, 49)], hair)
-    if extra == "oculos":
-        for x in (20, 44):
-            p.ell(x, 28, 11, 9, (20, 14, 14))
-            p.ell(x, 28, 9, 7, (44, 40, 60))
-            p.poly([(x - 5, 24), (x, 24), (x - 5, 31)], (150, 150, 190))
-        p.poly([(29, 26), (35, 26), (35, 28), (29, 28)], (20, 14, 14))
-    if extra == "sardas":
-        for x, y in ((11, 40), (15, 43), (9, 45), (49, 43), (53, 40), (55, 45)):
-            p.ell(x, y, 1.1, 1, dk)
-    if extra == "ruga":
-        for y in (14, 16.5):
-            p.limb([(18, y + 1), (32, y), (46, y + 1)], .9, .9, dk)
-        for s in (0, 64):
-            q = lambda x: abs(s - x)
-            p.limb([(q(11), 40), (q(16), 47), (q(15), 54)], 1.2, 1, dk)
-    if extra == "dente":
-        p.poly([(31, 50.5), (35, 50.5), (35, 53.5), (31, 53.5)], INK)
-    return p.done().convert("RGB")
 
 
 def make_faces():
@@ -617,11 +780,13 @@ def make_faces():
             im = ImageOps.autocontrast(im, 1)
             print(f"  rosto {key}: {src.name}")
         else:
-            im = default_face(key)
+            sk, hr, bd, ex, age = FACES[key]
+            im = face(sk, hr, bd, ex, age, seed=len(key))
         a = np.asarray(im).astype(float)                          # reflexo quente da fogueira
         glow = np.linspace(.10, .30, 64)[:, None, None]
-        a = a * np.array([1.08, .93, .76])
-        a = a * (1 - glow) + np.array([255, 128, 36]) * (a.mean(-1, keepdims=True) / 200) * glow
+        if src:                                                   # o rosto esculpido já vem iluminado
+            a = a * np.array([1.08, .93, .76])
+            a = a * (1 - glow) + np.array([255, 128, 36]) * (a.mean(-1, keepdims=True) / 200) * glow
         im = Image.fromarray(a.clip(8, 255).astype(np.uint8)).convert("RGBA")
         add(f"FACE_{key.upper()}", im, bpp=8)
 
@@ -630,22 +795,31 @@ def make_faces():
 def make_hud():
     n = tile_noise(112, 112, [(5, 5), (14, 14), (56, 56)], 12)
     f = tile_noise(112, 112, [(56, 7), (112, 14)], 13)
-    img = np.array(CREAM) * (.80 + .17 * n + .08 * f)[..., None]
+    st = tile_noise(112, 112, [(3, 3), (7, 7), (17, 17)], 19)       # manchas de umidade e café
+    sp = tile_noise(112, 112, [(60, 60)], 23) > .90
+    gy, gx = np.gradient(tile_noise(112, 112, [(9, 9), (30, 30), (80, 80)], 27) * 5)
+    img = np.array(CREAM) * (.84 + .10 * n + .07 * f + (gx + gy) * .10)[..., None]
+    img = img * (1 - np.array([.10, .20, .34]) * ((st - .52) * 2.4).clip(0, 1)[..., None]) * (1 - .16 * sp[..., None])
     add("PAPER", Image.fromarray(img.clip(0, 255).astype(np.uint8)).convert("RGBA"), bpp=8)
 
-    def strip(vert):
-        q = Pen(12, 64) if vert else Pen(64, 12)
+    def strip(vert):                                              # madeira entalhada e pintada
+        q = Sculpt(12, 64) if vert else Sculpt(64, 12)
         k = (lambda x, y: (y, x)) if vert else (lambda x, y: (x, y))
-        q.poly([k(0, 0), k(64, 0), k(64, 12), k(0, 12)], INK)
-        for i in range(4):
+        q.poly([k(-9, 0), k(73, 0), k(73, 12), k(-9, 12)], (66, 38, 24))
+        q.flush(1.6, grain=q.grain(2, 1.57 if vert else 0, 1.6, 22), bump=1.4, gloss=.2)
+        for i in range(-1, 5):
             x = i * 16
-            q.poly([k(x + 1.5, 6), k(x + 8, 2.2), k(x + 14.5, 6), k(x + 8, 9.8)], CREAM)
-            q.poly([k(x + 5, 6), k(x + 8, 4.3), k(x + 11, 6), k(x + 8, 7.7)], RUST)
-            q.poly([k(x - 2, 0.8), k(x + 2, 0.8), k(x, 3)], CREAM)
-            q.poly([k(x - 2, 11.2), k(x + 2, 11.2), k(x, 9)], CREAM)
+            q.poly([k(x + 1.5, 6), k(x + 8, 2.0), k(x + 14.5, 6), k(x + 8, 10.0)], (244, 216, 164))
+            q.poly([k(x - 2.4, 1.2), k(x + 2.4, 1.2), k(x, 3.6)], (236, 190, 110))
+            q.poly([k(x - 2.4, 10.8), k(x + 2.4, 10.8), k(x, 8.4)], (236, 190, 110))
+        q.flush(.9, amb=.42, contact=.6, moon=.5)
+        for i in range(-1, 5):
+            x = i * 16
+            q.poly([k(x + 4.6, 6), k(x + 8, 4.0), k(x + 11.4, 6), k(x + 8, 8.0)], (214, 52, 30))
+        q.flush(.8, amb=.42, contact=.45, gloss=.3)
         return q.done()
-    add("BORDER_H", strip(False))
-    add("BORDER_V", strip(True))
+    add("BORDER_H", strip(False), dither=True)
+    add("BORDER_V", strip(True), dither=True)
 
     p = Pen(248, 60, 1240, 330)                                   # logotipo talhado
     size = 270
@@ -664,121 +838,175 @@ def make_hud():
         x += cw + 20
     tmp = tmp.crop(tmp.getbbox())
     W, H = p.im.size
-    m = Image.new("L", (W, H), 0)
+    m = Image.new("L", (W, H), 0)                                # letras de madeira em brasa
     m.paste(tmp.resize((W - 60, H - 48), Image.Resampling.LANCZOS), (30, 24))
-    p.im.paste(INK + (255,), (0, 0), m.filter(ImageFilter.MaxFilter(23)))
-    p.im.paste(CREAM + (255,), (0, 0), m)
-    grad = Image.new("RGBA", (W, H))
-    gd = ImageDraw.Draw(grad)
-    for y in range(H):
-        gd.line([0, y, W, y], fill=mix((255, 214, 96), (214, 60, 24), max(0, min(1, (y / H - .2) / .65))) + (255,))
-    p.im.paste(grad, (0, 0), m)
-    cut = Image.new("L", (W, H), 0)
-    cd = ImageDraw.Draw(cut)
-    for _ in range(330):
-        a, b = r.uniform(0, W), r.uniform(H * .45, H)
-        l = r.uniform(20, 70)
-        cd.line([a, b, a + l, b - l * .3], fill=255, width=5)
-    p.im.paste(INK + (255,), (0, 0), ImageChops.multiply(cut, m.filter(ImageFilter.MinFilter(9))))
-    add("LOGO", p.done())
-
-    p = Pen(120, 64, 120, 102)                                    # medidor em ferro e cobre
-    cx, cy = 60, 88
-    arc = lambda r0, r1, a0, a1, c: p.poly(
-        [(cx + r0 * math.cos(math.radians(a)), cy - r0 * math.sin(math.radians(a))) for a in range(a0, a1 + 1, 3)]
-        + [(cx + r1 * math.cos(math.radians(a)), cy - r1 * math.sin(math.radians(a))) for a in range(a1, a0 - 1, -3)], c)
-    arc(0, 60, 0, 180, (46, 28, 20))
-    p.poly([(0, 88), (120, 88), (116, 102), (4, 102)], (46, 28, 20))
-    arc(0, 57, 0, 180, (170, 96, 50))
-    arc(0, 53, 0, 180, (108, 58, 32))
-    p.poly([(4, 87), (116, 87), (112, 99), (8, 99)], (150, 84, 44))
-    arc(0, 50, 0, 180, (30, 22, 22))
-    arc(29, 47, 120, 180, (206, 34, 24))
-    arc(29, 47, 60, 120, (238, 190, 36))
-    arc(29, 47, 0, 60, (44, 168, 62))
-    for a in range(12, 180, 12):
-        arc(41, 47, a, a + 3, (30, 22, 22))
-    for a in range(9, 180, 18):
-        p.ell(cx + 55 * math.cos(math.radians(a)), cy - 55 * math.sin(math.radians(a)), 1.8, 1.8, (244, 190, 130))
-    p.ell(cx, cy, 11, 11, (190, 112, 60))
-    p.ell(cx, cy, 7, 7, (60, 34, 24))
-    add("METER", p.done(), bpp=8)
+    lay = Layers(W, H)
+    lay.add(Image.merge("RGBA", (*Image.new("RGB", (W, H), (30, 14, 10)).split(), m.filter(ImageFilter.MaxFilter(23)))), 8, gloss=.2)
+    t = ((np.arange(H) / H - .18) / .68).clip(0, 1)[:, None, None]
+    gr = strands(H, W, 5, .06, 7, 90)
+    base = (np.array([255, 214, 104]) * (1 - t) + np.array([214, 62, 20]) * t) * np.ones((H, W, 1))
+    crack = strands(H, W, 9, .10, 13, 60)
+    burn = ((.36 - crack) * 6).clip(0, 1)[..., None] * (.25 + .75 * t)
+    base = base * (1 - burn * .85)
+    lay.add(Image.fromarray(np.dstack([base.clip(0, 255), np.asarray(m)]).astype(np.uint8), "RGBA"), 11, k=1.5, grain=.35 + gr * .5, bump=9,
+            gloss=.55, amb=.55, moon=.5, contact=.3)
+    add("LOGO", finish(lay.image(), 248, 60), dither=True)
+    make_props()
 
     def hatstar(on):
-        q = Pen(48, 30, 48, 48)
+        q = Sculpt(48, 30, 48, 48)
         pt = lambda r_, k: [(24 + r_ * (1 if i % 2 == 0 else k) * math.cos(i * math.pi / 5 - math.pi / 2),
                              25 + r_ * (1 if i % 2 == 0 else k) * math.sin(i * math.pi / 5 - math.pi / 2)) for i in range(10)]
-        a, b, c = ((92, 50, 24), (206, 132, 62), (255, 222, 130)) if on else ((60, 44, 36), (120, 96, 76), (150, 124, 98))
-        q.poly(pt(24, .5), INK)
-        q.poly(pt(21, .5), a)
-        q.poly(pt(18, .5), b)
+        a, b, c = ((108, 60, 32), (224, 146, 70), (255, 226, 140)) if on else ((62, 48, 42), (112, 94, 82), (140, 122, 106))
+        lea = noise(30 * SS, 48 * SS, [(12, 18), (34, 50)], 7)
+        q.poly(pt(24, .5), a)
+        q.flush(2, grain=lea, bump=1.4, gloss=.2)
+        q.poly(pt(19, .5), b)
+        q.flush(2.4, grain=lea, bump=1.4, gloss=.5, k=1.3)
         q.poly(pt(9, .45), c)
         for i in range(5):
             t = i * 2 * math.pi / 5 - math.pi / 2
-            q.ell(24 + 13.5 * math.cos(t), 25 + 13.5 * math.sin(t), 1.6, 1.6, c)
+            q.ell(24 + 13.5 * math.cos(t), 25 + 13.5 * math.sin(t), 1.7, 1.7, c)
+        q.flush(1, gloss=.9 if on else .2, amb=.4)
         return q.done()
-    add("STAR_ON", hatstar(True))
-    add("STAR_OFF", hatstar(False))
-    make_vignette()
+    add("STAR_ON", hatstar(True), dither=True)
+    add("STAR_OFF", hatstar(False), dither=True)
 
 
-def make_vignette():
-    """Gravura do menu: sol, mandacaru e tocador, só tinta sobre papel."""
-    p = Pen(160, 116, 160, 186)
-    cx, cy = 80, 78
-    for i in range(24):
-        a = i * math.pi / 12
-        l = 74 if i % 2 else 62
-        p.poly([(cx + 44 * math.cos(a - .07), cy + 44 * math.sin(a - .07)), (cx + l * math.cos(a), cy + l * math.sin(a)),
-                (cx + 44 * math.cos(a + .07), cy + 44 * math.sin(a + .07))], RUST)
-    p.ell(cx, cy, 41, 41, RUST)
-    p.ell(cx, cy, 37, 37, (232, 176, 86))
-    p.poly([(0, 164), (30, 156), (80, 161), (130, 155), (160, 163), (160, 186), (0, 186)], INK)
-    for i in range(16):
-        p.limb([(6 + i * 10, 170 + i % 3 * 4), (12 + i * 10, 168 + i % 3 * 4)], 1.4, .6, CREAM)
-    for bx, s in ((20, 1), (143, .8)):
-        for pts, w in (([(0, 0), (0, -44), (0, -84)], 13), ([(0, -30), (-14, -36), (-14, -60)], 8), ([(0, -40), (13, -46), (13, -72)], 8)):
-            q = [(bx + x * s, 162 + y * s) for x, y in pts]
-            p.limb(q, w * s, w * s * .9, INK)
-            p.limb(q, 1.2, 1.2, CREAM)
-    p.limb([(72, 128), (60, 146), (62, 170)], 15, 9, INK)
-    p.limb([(86, 128), (102, 144), (100, 170)], 15, 9, INK)
-    p.blob([(62, 88), (80, 82), (98, 88), (96, 128), (80, 136), (64, 128)], INK)
-    for i in range(6):
-        p.limb([(68, 96 + i * 6), (92, 94 + i * 6)], 1.3, .7, CREAM)
-    p.ell(80, 66, 14, 16, INK)
-    p.blob([(68, 62), (80, 57), (92, 62), (90, 77), (80, 82), (70, 77)], CREAM)
-    for x in (75, 86):
-        p.ell(x, 67, 2, 2, INK)
-    p.limb([(73, 74), (80, 72), (87, 74)], 2.4, 2.4, INK)
-    p.blob([(46, 58), (54, 42), (80, 32), (106, 42), (114, 58), (98, 60), (80, 53), (62, 60)], INK)
-    for x, y in ((80, 43), (62, 49), (98, 49)):
-        p.poly([(x + (6 if i % 2 == 0 else 2.6) * math.cos(i * math.pi / 5 - math.pi / 2),
-                 y + (6 if i % 2 == 0 else 2.6) * math.sin(i * math.pi / 5 - math.pi / 2)) for i in range(10)], CREAM)
-    p.limb([(66, 124), (142, 78)], 5, 5, CREAM, False)
-    p.limb([(66, 124), (142, 78)], 3.4, 3.4, INK, False)
-    p.blob([(44, 128), (54, 108), (70, 114), (88, 102), (92, 116), (80, 126), (78, 142), (56, 146)], CREAM)
-    p.blob([(47, 128), (56, 112), (70, 117), (86, 106), (88, 115), (77, 124), (75, 139), (58, 142)], RUST)
-    p.limb([(62, 94), (48, 112), (68, 124)], 9, 6, INK)
-    p.limb([(97, 94), (114, 108), (116, 96)], 9, 6, INK)
-    add("VIGNETTE", p.done())
+def make_props():
+    """HUD como objetos do quintal: placa, barril com manômetro e garrafa."""
+    # --- placa de tábuas numa estaca (pontos e multiplicador)
+    p = Sculpt(122, 74, 122, 118)
+    gh = p.grain(21, 0, 2, 40)
+    gv = p.grain(22, 1.57, 2, 40)
+    p.poly([(53, 2), (61, -3), (69, 3), (70, 118), (52, 118)], (112, 74, 46))
+    p.flush(5, grain=gv, bump=4)
+    for y0, y1, c, tilt in ((8, 45, (156, 104, 62), 1.5), (48, 102, (138, 88, 52), -1.2)):
+        p.poly([(3, y0 + 3 + tilt), (20, y0 + tilt), (62, y0 + 1), (119, y0 - tilt), (121, (y0 + y1) / 2 - 4), (118, y1 - tilt), (70, y1 - 1), (4, y1 + tilt), (1, y1 - 14), (5, (y0 + y1) / 2)], c)
+        p.flush(3, grain=gh, bump=5, contact=.6)
+        for x, y in ((57, y0 + 5), (65, y1 - 6)):                # pregos
+            p.ell(x, y, 2, 2, (170, 166, 170))
+        p.flush(1, gloss=.8, contact=.7)
+    p.poly([(9, 53), (113, 51), (113, 96), (9, 98)], (44, 26, 18))  # rebaixo queimado
+    p.flush(1.4, grain=gh, bump=2.4, contact=.3, amb=.3, k=-1)
+    p.poly([(9, 15), (113, 13), (113, 39), (9, 41)], (50, 30, 20))
+    p.flush(1.4, grain=gh, bump=2.4, contact=.3, amb=.3, k=-1)
+    for y in (88, 93, 98):                                       # corda amarrando a estaca
+        p.limb([(49, y + 14), (61, y + 16), (73, y + 13)], 3.6, 3.6, (206, 170, 110))
+    p.flush(1.2, grain=p.grain(4, .9, 1.4, 4), bump=2)
+    r = random.Random(4)
+    for i in range(46):
+        x = r.uniform(36, 86)
+        p.limb([(x, 119), (x + r.uniform(-5, 5), 119 - r.uniform(4, 15))], 1.8, .5, mix((58, 74, 34), (150, 136, 70), r.random()))
+    p.flush(.8)
+    add("SIGN", p.done(), bpp=8)
+
+    # --- barril de cachaça com manômetro de alambique
+    p = Sculpt(124, 80, 124, 128)
+    gv = p.grain(31, 1.57, 2.4, 40)
+    for i in range(9):                                           # aduelas
+        a0, a1 = -1 + i * 2 / 9, -1 + (i + 1) * 2 / 9
+        f = lambda a: math.sin(a * math.pi / 2)
+        x0, x1 = 62 + 54 * f(a0), 62 + 54 * f(a1)
+        b0, b1 = 62 + 61 * f(a0), 62 + 61 * f(a1)
+        p.blob([(x0, 40), (x1, 40), (b1, 84), (b1, 128), (b0, 128), (b0, 84)], mix((150, 92, 52), (112, 66, 38), i * 5 % 4 / 3))
+        p.poly([(x0, 38), (x1, 38), (b1, 84), (b1, 129), (b0, 129), (b0, 84)], mix((150, 92, 52), (112, 66, 38), i * 5 % 4 / 3))
+        p.flush(3, grain=gv, bump=4, contact=.3)
+    for y, w in ((50, 56.5), (108, 61.5)):                        # aros de ferro
+        p.poly([(62 - w, y), (62, y + 6), (62 + w, y), (62 + w, y + 9), (62, y + 15), (62 - w, y + 9)], (104, 98, 100))
+        p.flush(2, grain=noise(80 * SS, 124 * SS, [(30, 40), (90, 120)], 8), bump=1.4, gloss=.7)
+    p.ell(62, 38, 54, 9, (176, 116, 68))
+    p.flush(2, grain=p.grain(5, 0, 2, 40), bump=2)
+    p.ell(62, 38, 49, 6.4, (96, 58, 36))
+    p.flush(1.4, grain=p.grain(5, 0, 2, 40), bump=2, contact=.2)
+    cx, cy = 62, 68
+    p.ell(cx, cy, 53, 53, (206, 118, 66))                        # corpo de cobre
+    p.flush(5, gloss=.8, k=1.5, grain=noise(80 * SS, 124 * SS, [(8, 8), (30, 40)], 9), bump=.8)
+    p.ell(cx, cy, 46.5, 46.5, (120, 62, 34))
+    p.flush(2, k=-1.6, contact=.5)
+    p.ell(cx, cy, 44.5, 44.5, (226, 208, 170))                   # mostrador esmaltado, amarelado
+    p.flush(1, grain=noise(80 * SS, 124 * SS, [(5, 5), (14, 14), (40, 40)], 12), bump=.3, amb=.42, contact=.2)
+    arc = lambda r0, r1, a0, a1, c: p.poly(
+        [(cx + r0 * math.cos(math.radians(a)), cy - r0 * math.sin(math.radians(a))) for a in range(a0, a1 + 1, 3)]
+        + [(cx + r1 * math.cos(math.radians(a)), cy - r1 * math.sin(math.radians(a))) for a in range(a1, a0 - 1, -3)], c)
+    for a0, a1, c in ((120, 180, (190, 36, 26)), (60, 120, (226, 172, 40)), (0, 60, (44, 140, 62))):
+        arc(27, 41, a0, a1, c)
+    p.flush(1, amb=.5, contact=.1, grain=noise(80 * SS, 124 * SS, [(30, 40), (80, 110)], 13), bump=.2)
+    for a in range(0, 181, 12):
+        arc(33 if a % 60 else 25, 42, a - 1, a + 2, (30, 18, 14))
+    p.flush(.5, lit=False, contact=0)
+    p.poly([(38, 84), (86, 84), (82, 96), (42, 96)], (196, 140, 74))   # plaqueta de latão
+    p.flush(1.2, gloss=.7)
+    im = Image.new("L", p.im.size, 0)
+    ImageDraw.Draw(im).text((cx * p.kx, 90 * p.ky), "ROCK", font=ImageFont.truetype(FONT, int(11 * p.ky)), fill=255, anchor="mm")
+    im = im.transform(im.size, Image.Transform.AFFINE, (.72, 0, cx * p.kx * .28, 0, 1, 0))
+    p.im.paste((60, 26, 14, 255), (0, 0), im)
+    p.flush(.5, lit=False, contact=0)
+    for i in range(12):                                          # rebites
+        a = i * math.pi / 6 + .26
+        p.ell(cx + 49.6 * math.cos(a), cy + 49.6 * math.sin(a), 1.9, 1.9, (250, 190, 130))
+    p.flush(1, gloss=.9, contact=.6)
+    p.ell(cx, cy, 7, 7, (190, 112, 62))
+    p.flush(2.4, gloss=1, k=1.4)
+    g = np.asarray(p.done()).astype(float)                       # reflexos no vidro
+    y, x = np.mgrid[0:80, 0:124].astype(float)
+    x, y = (x - cx) / 44.5, (y * 1.6 - cy) / 44.5
+    d = np.hypot(x, y)
+    k = ((d < .96) * (np.exp(-((np.hypot(x + .25, y + .32) - .62) / .09) ** 2) * (y < -.25) * (x < .4) * 70 + np.exp(-((x - .5) ** 2 + (y - .62) ** 2) / .03) * 60))
+    g[..., :3] += k[..., None] * np.array([1, .86, .66])
+    add("METER", Image.fromarray(g.clip(0, 255).astype(np.uint8), "RGBA"), bpp=8)
+
+    # --- garrafa de cachaça: fundo escuro + brilho aditivo por cima do fogo-fátuo
+    prof = lambda y: 4.2 if y < 40 else 4.2 + 8.6 * (1 - math.cos(min(1, (y - 40) / 22) * math.pi)) / 2   # meia-largura
+    def outline(k, y0, y1):
+        ys = [y0 + (y1 - y0) * i / 40 for i in range(41)]
+        return [(15 - prof(y) - k, y) for y in ys] + [(15 + prof(y) + k, y) for y in reversed(ys)]
+    p = Sculpt(30, 104, 30, 166)
+    p.poly(outline(0, 14, 163), (52, 92, 84))
+    p.flush(3, gloss=.3, amb=.4)
+    p.poly(outline(-1.8, 20, 159), (10, 20, 26))
+    p.flush(1, lit=False, contact=0)
+    p.poly([(11, 1), (19, 1), (18.6, 15), (11.4, 15)], (190, 140, 88))   # rolha
+    p.flush(1.6, grain=noise(104 * SS, 30 * SS, [(70, 20)], 3), bump=2)
+    p.poly([(9.4, 14), (20.6, 14), (20.6, 19), (9.4, 19)], (90, 140, 128))
+    p.flush(1.2, gloss=.7)
+    for y in (32, 35, 38):
+        p.limb([(9.6, y), (15, y + 1.2), (20.4, y)], 2.6, 2.6, (214, 176, 112))
+    p.flush(1, grain=p.grain(4, .9, 1.4, 4), bump=2)
+    add("BOTTLE", p.done(), bpp=8)
+    y, x = np.mgrid[0:104, 0:30].astype(float)
+    hw = np.array([prof(v * 1.6) - 1 for v in range(104)])[:, None]
+    u = (x + .5 - 15) / hw
+    v = np.exp(-((u + .58) / .13) ** 2) * .95 + np.exp(-((u - .72) / .10) ** 2) * .45 + np.exp(-((abs(u) - .97) / .10) ** 2) * .35
+    v = v * (abs(u) < 1.02) * ((y > 13) & (y < 99)) * (.7 + .3 * np.sin(y * .11 + 1))
+    V_im = np.round(v.clip(0, 1) * 12).astype(np.uint8)
+    im = Image.fromarray(np.dstack([V_im * 14, V_im * 19, V_im * 18, np.full_like(V_im, 255)]), "RGBA")
+    add("GLASS", im, additive=True)
+
+
+def make_picture():
+    im = menu_picture(152, 124).convert("RGBA")                  # duas metades: página de 8 bits tem 128 px
+    add("PIC_L", im.crop((0, 0, 76, 124)), bpp=8, dither=True)
+    add("PIC_R", im.crop((76, 0, 152, 124)), bpp=8, dither=True)
 
 
 # ---------------------------------------------------------------- fontes
-def make_font(name, size, sx, chars, outline):
+def make_font(name, path, size, sx, chars, outline):
     """Fonte proporcional; o alongamento sx compensa o pixel estreito de 512x240."""
     k = 4
-    font = ImageFont.truetype(FONT, size * k)
+    font = ImageFont.truetype(path, size * k)
     asc, desc = font.getmetrics()
     top = int(asc * .02)
     H = size + 4 + int(size * .22)
     glyphs, x, y, W = {}, 0, 0, 248
     sheet = np.zeros((254, W), np.uint8)
+    main_font, alt = font, ImageFont.truetype(FONT_ALT, int(size * k * .98))
     for ch in chars:
+        font = alt if ch in ("L" if path == FONT_TEXT else "1") else main_font
         adv = font.getlength(ch) / k * sx
         w = max(3, int(round(adv)) + 2)
         g = Image.new("L", (int(w / sx * k) + 1, H * k), 0)
-        ImageDraw.Draw(g).text((k / sx, k - top), ch, font=font, fill=255)
+        ImageDraw.Draw(g).text((k / sx, k - top + asc), ch, font=font, fill=255, anchor="ls")
         g = np.asarray(g.resize((w, H), Image.Resampling.BOX)).astype(float) / 255
         g = (g * 1.35).clip(0, 1)
         if x + w > W:
@@ -807,16 +1035,17 @@ def make_font(name, size, sx, chars, outline):
 
 def main(outdir):
     outdir.mkdir(parents=True, exist_ok=True)
-    make_notes()
-    make_highway()
     make_fire()
-    make_ghosts()
-    make_yard()
-    make_band()
-    make_hud()
+    jobs = [("make_yard",), ("make_band",)] + [("make_ghost", n, f) for n, (_, k) in GHOSTS.items() for f in range(k)]
+    jobs += [("make_notes",), ("make_highway",), ("make_faces",), ("make_hud",)]
+    jobs.insert(0, ("make_picture",))
+    with ProcessPoolExecutor() as ex:
+        for rec in ex.map(section, jobs):
+            for name, img, kw in rec:
+                add(name, img, **kw)
     latin = "".join(chr(c) for c in range(33, 127)) + "ÀÁÂÃÄÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜàáâãäçèéêëìíîïñòóôõöùúûüºª"
-    big = "".join(chr(c) for c in range(33, 97)) + "ÁÂÃÇÉÊÍÓÔÕÚabcdefghijklmnopqrstuvwxyzáãéêíóú"
-    fonts = [make_font("FONT_S", 11, 1.32, latin, True), make_font("FONT_L", 17, 1.40, big, True)]
+    big = "0123456789!%():.,-+?ABCDEFGHIJKLMNOPQRSTUVWXYZÁÂÃÇÉÊÍÓÔÕÚabcdefghijklmnopqrstuvwxyzáãçéêíóôõú"
+    fonts = [make_font("FONT_S", FONT_TEXT, 13, 1.30, latin, True), make_font("FONT_L", FONT, 19, 1.55, big, True)]
 
     tdir = ROOT / "assets/tim"
     for old in tdir.glob("*.tim"):

@@ -758,11 +758,56 @@ def make_band():
     p.flush(.5, contact=.1, grain=noise(60 * SS, 60 * SS, [(30, 30)], 4), bump=0)
     add("DRUM", p.done(), dither=True)
 
+    red = lambda q, w: (q.poly([(1, 3), (4, 0), (w - 4, 0), (w - 1, 3), (w - 1, 61), (w - 4, 64), (4, 64), (1, 61)], (178, 26, 30)),
+                        q.flush(3, gloss=.9, k=1.2, shin=30, grain=noise(64 * SS, w * SS, [(12, 6), (40, 20)], 5), bump=.5))
+    p = Sculpt(32, 64)                                            # sanfona: caixa do teclado
+    red(p, 32)
+    p.poly([(2, 5), (16, 5), (16, 59), (2, 59)], (238, 228, 204))
+    p.flush(1.6, gloss=.5)
+    for i in range(1, 10):
+        p.poly([(2, 5 + i * 5.4), (16, 5 + i * 5.4), (16, 5.8 + i * 5.4), (2, 5.8 + i * 5.4)], (70, 54, 48))
+    p.flush(.4, lit=False, contact=0)
+    for i in (1, 2, 4, 5, 6, 8, 9):
+        p.poly([(8, 3.6 + i * 5.4), (16, 3.6 + i * 5.4), (16, 7 + i * 5.4), (8, 7 + i * 5.4)], (24, 20, 24))
+    p.flush(1, gloss=.8)
+    for i in range(7):                                            # grade cromada
+        p.poly([(19, 8 + i * 7), (28, 6 + i * 7), (28, 9.4 + i * 7), (19, 11.4 + i * 7)], (232, 206, 140))
+    p.flush(1, gloss=.9)
+    add("SANF_T", p.done(), dither=True)
+    p = Sculpt(28, 64)                                            # caixa dos baixos
+    red(p, 28)
+    for i in range(8):
+        for j in range(3):
+            p.ell(8 + j * 6, 8 + i * 6.8 + j * 1.2, 1.9, 1.9, (240, 232, 214))
+    p.flush(1, gloss=.8)
+    add("SANF_B", p.done(), dither=True)
+    p = Sculpt(48, 64)                                            # fole
+    for i in range(8):
+        p.poly([(i * 6, 1), (i * 6 + 3, 3), (i * 6 + 3, 61), (i * 6, 63)], (96, 18, 24))
+        p.poly([(i * 6 + 3, 3), (i * 6 + 6, 1), (i * 6 + 6, 63), (i * 6 + 3, 61)], (214, 60, 44))
+    p.flush(.8, contact=0, gloss=.2)
+    for i in range(8):
+        for y in (6, 58):
+            p.poly([(i * 6 + 3.4, y - 3), (i * 6 + 5.8, y - 4), (i * 6 + 5.8, y + 3), (i * 6 + 3.4, y + 4)], (244, 212, 130))
+        p.poly([(i * 6 + 4.5, 28), (i * 6 + 6, 32), (i * 6 + 4.5, 36), (i * 6 + 3, 32)], (244, 224, 170))
+    p.flush(.7, gloss=.8, contact=.3)
+    add("SANF_F", p.done(), dither=True)
+    p = Sculpt(40, 40)                                            # triângulo de ferro
+    p.limb([(26, 35), (4, 35)], 4, 4, (206, 212, 226), smooth=False)
+    p.limb([(4, 35), (20, 6)], 4, 4, (206, 212, 226), smooth=False)
+    p.limb([(20, 6), (36, 35), (33, 35.4)], 4, 4, (206, 212, 226), smooth=False)
+    p.flush(1.5, gloss=1, k=1.4, amb=.45)
+    p.limb([(20, 0), (20, 7)], 1.6, 1.6, (226, 190, 130), smooth=False)
+    p.flush(.6)
+    add("TRIANG", p.done(), dither=True)
+
 
 FACES = {  # pele, cabelo, barba, extra, idade
     "guitarist": ((184, 116, 76), (34, 22, 16), "bigode", None, 0),
     "bassist": ((132, 80, 52), (22, 16, 14), "barba", "oculos", 0),
     "drummer": ((206, 146, 106), (112, 58, 28), None, "sardas", 0),
+    "sanfoneiro": ((158, 98, 62), (72, 66, 62), "bigode", None, .7),
+    "triangulo": ((112, 66, 44), (18, 14, 14), None, "dente", 0),
     "vo": ((176, 114, 78), (205, 200, 194), None, None, 1.0),
     "menino": ((150, 92, 60), (26, 18, 14), None, "dente", 0),
 }

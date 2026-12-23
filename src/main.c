@@ -3,6 +3,7 @@
 #include <string.h>
 #include <psxapi.h>
 #include <psxpad.h>
+#include "version.h"
 #include "game.h"
 #include "gfx.h"
 #include "scene.h"
@@ -100,6 +101,7 @@ static int menu(int *sel, int *diff) {
 		sprintf(t, "< %s >  %d notas", diff_names[*diff], s->notes[*diff]);
 		text(Z_UI, FONT_S | FONT_INK, 28, 188, TXT_LEFT, t, INKC);
 
+		text(Z_UI, FONT_S, 506, 4, TXT_RIGHT, VERSION, RGB(70, 66, 72));
 		panel(Z_PANEL, 332, 70, 172, 148);
 		spr_draw(Z_UI, SPR_PIC_L, 342, 82, 76, 124, WHITE, 0);
 		spr_draw(Z_UI, SPR_PIC_R, 418, 82, 76, 124, WHITE, 0);
@@ -201,7 +203,7 @@ int main(void) {
 	if (!cd_load("\\SONGS.BIN;1", songs_raw, sizeof(songs_raw))) halt("SEM SONGS.BIN");
 	nsongs = songs_raw[1];
 	songs  = (SongEntry *) (songs_raw + 4);
-	printf("[BOOT] %d musicas\n", nsongs);
+	printf("[BOOT] %d musicas, versao %s\n", nsongs, VERSION);
 
 	int sel = 0, diff = 1;
 #ifdef AUTOPLAY

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compõe músicas de demonstração (baião + rock) em áudio e notes.chart."""
 import wave
+from pathlib import Path
 
 import numpy as np
 
@@ -20,6 +21,15 @@ def tone(f, dur, partials, decay, vib=0.0):
             for k in range(1, partials + 1) if f * k < 16000)
     env = np.minimum(1, t / 0.003) * np.minimum(1, (dur - t) / 0.015).clip(0)
     return s * env
+
+
+def accordion(f, dur):
+    """Palheta de sanfona: duas palhetas desafinadas e o tremor do fole."""
+    t = np.arange(int(dur * SR)) / SR
+    s = sum(np.sin(2 * np.pi * f * d * k * t + k) / k ** (.8 if k % 2 else 1.25)
+            for d in (.9965, 1.0035) for k in range(1, 15) if f * k < 9000)
+    env = np.minimum(1, t / .022) * np.minimum(1, (dur - t) / .03).clip(0)
+    return s * env * (.86 + .14 * np.sin(2 * np.pi * 5.8 * t))
 
 
 class Mix:
@@ -78,6 +88,16 @@ def compose(name, bpm, root, form, seed):
         for p, d in ((0, 3), (3, 3), (6, 2), (8, 3), (11, 3), (14, 2)):
             f = 440 * 2 ** ((midi(rootdeg + (4 if p in (6, 14) else 0), root - 24) - 69) / 12)
             m.add(t0 + p * s16, tone(f, d * s16 * .95, 6, 3), 0.26)
+        # --- sanfona: resfolego nos contratempos e floreio no fim da frase
+        if part != "I":
+            for p, d in ((2, 2), (6, 1), (7, 1), (10, 2), (14, 2)):
+                for iv in (0, 2, 4):
+                    f = 440 * 2 ** ((midi(rootdeg + iv, root) - 69) / 12)
+                    m.add(t0 + p * s16, accordion(f, d * s16 * .9), 0.045, 0.45)
+            if b % 4 == 3:
+                for i, g in enumerate((9, 8, 7, 6, 7, 4)):
+                    f = 440 * 2 ** ((midi(g, root) - 69) / 12)
+                    m.add(t0 + (10 + i) * s16, accordion(f, s16), 0.08, 0.45)
         # --- guitarra (é o que se toca)
         if part == "I":
             pat = [(0, 8, 0, "p"), (8, 8, 4, "p")]
@@ -149,7 +169,8 @@ def generate(dest):
     folders = []
     for name, bpm, root, form, seed in SONGS:
         d = dest / name
-        if not (d / "song.wav").exists() or not (d / "notes.chart").exists():
+        wav = d / "song.wav"
+        if not wav.exists() or wav.stat().st_mtime < Path(__file__).stat().st_mtime:
             d.mkdir(parents=True, exist_ok=True)
             pcm, ev, sp, solos = compose(name, bpm, root, form, seed)
             (d / "notes.chart").write_text(make_chart(name, bpm, ev, sp, solos), encoding="utf-8")

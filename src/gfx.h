@@ -29,6 +29,7 @@ typedef struct { uint8_t r, g, b; } Rgb;
 #define RGB(r, g, b) ((Rgb) {(r), (g), (b)})
 #define WHITE RGB(128, 128, 128)
 
+extern int prof_cpu, prof_gpu;
 extern int frame_dt;         // vblanks desde o quadro anterior (1..6)
 extern int frame_no;
 

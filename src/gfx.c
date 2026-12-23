@@ -18,6 +18,8 @@ static int      cur;
 static uint8_t *next;
 static int      last_vsync;
 int frame_dt = 1, frame_no;
+int prof_cpu, prof_gpu;            // pior quadro desde o último log, em linhas de vídeo (263 = 1 quadro)
+static int hb(void) { static uint16_t t0; uint16_t t = GetRCnt(RCntCNT1); int d = (uint16_t) (t - t0); t0 = t; return d; }
 
 uint32_t rnd(void) {
 	static uint32_t s = 0x2545F491;
@@ -52,8 +54,13 @@ void gfx_begin(void) {
 }
 
 void gfx_end(void) {
+	int c = hb();
 	DrawSync(0);
+	int g = c + hb();
+	if (c > prof_cpu) prof_cpu = c;
+	if (g > prof_gpu) prof_gpu = g;
 	VSync(0);
+	hb();
 	int now = VSync(-1);
 	frame_dt = clampi(now - last_vsync, 1, 6);
 	last_vsync = now;

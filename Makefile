@@ -5,7 +5,8 @@ export PATH := $(TOOLCHAINS)/psn00bsdk/bin:$(PATH)
 export PSN00BSDK_LIBS := $(TOOLCHAINS)/psn00bsdk/lib/libpsn00b
 B := build
 PY := python3
-ART := $(wildcard tools/generate_assets.py tools/tim.py tools/common.py assets/raw/*) $(shell find assets/faces -type f)
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+ART := $(wildcard tools/generate_assets.py tools/sculpt.py tools/render3d.py tools/tim.py tools/common.py assets/raw/*) $(shell find assets/faces -type f)
 SND := $(wildcard tools/build_sfx.py tools/common.py) $(shell find assets/sfx -type f)
 
 .PHONY: all setup assets build disc disc-auto test-e2e clean
@@ -21,6 +22,7 @@ $(B)/gen/SFX.PAK: $(SND)
 assets: $(B)/gen/assets_gen.h $(B)/gen/SFX.PAK
 
 build: assets
+	@echo '#define VERSION "$(VERSION)"' >$(B)/gen/version.new; cmp -s $(B)/gen/version.new $(B)/gen/version.h || cp $(B)/gen/version.new $(B)/gen/version.h
 	@test -f $(B)/build.ninja || cmake -S . -B $(B) -G Ninja -DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_TOOLCHAIN_FILE=$(PSN00BSDK_LIBS)/cmake/sdk.cmake -DPSN00BSDK_TC= -DPSN00BSDK_TARGET=mipsel-none-elf >$(B)/cmake.log
 	cmake --build $(B)

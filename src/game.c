@@ -332,18 +332,46 @@ static void draw_hud(const SongEntry *song) {
 		spr_draw(Z_UI + 1, SPR_SPARK, x, y, 7, 6, i < leds ? RGB(60, 40, 34) : RGB(70, 50, 44), F_ADD);
 		if (i < leds) {
 			int k = 3300 + (isin(frame_no * 140 + i * 900) * 700 >> 12);
-			spr_draw(Z_UI, SPR_SPARK, x - 2, y - 2, 11, 9, rgb_scale(sp_on ? RGB(60, 170, 255) : RGB(255, 120, 24), k), F_ADD);
-			spr_draw(Z_UI, SPR_SPARK, x, y, 7, 6, rgb_scale(RGB(220, 190, 140), k), F_ADD);
+			spr_draw(Z_UI, SPR_SPARK, x - 1, y - 1, 9, 8, rgb_scale(sp_on ? RGB(24, 80, 190) : RGB(200, 60, 8), k), F_ADD);
+			spr_draw(Z_UI, SPR_SPARK, x + 1, y + 1, 5, 4, rgb_scale(RGB(170, 130, 70), k), F_ADD);
 		}
 	}
 	sprintf(t, "%d", combo);
 	text(Z_UI, FONT_S, 114, 208, TXT_RIGHT, t, combo >= 50 ? RGB(128, 106, 40) : RGB(110, 100, 92));
 
+	// Garrafa de cachaça enchendo de fogo-fátuo (Star Power)
+	#define BOT_X 474
+	#define BOT_Y 78
+	int h = sp * 80 / SP_MAX, ready = sp >= SP_MIN || sp_on;
+	int pul = ready ? 3400 + (isin(frame_no * 160) * 690 >> 12) : 2500;
+	Rgb e0 = rgb_scale(RGB(120, 230, 255), pul), e1 = rgb_scale(RGB(10, 60, 220), pul);
+	spr_draw(Z_UI + 3, SPR_BOTTLE, BOT_X, BOT_Y, 30, 104, WHITE, 0);
+	if (h) {
+		int bot = BOT_Y + 98, lv = bot - h, sho = BOT_Y + 37, wob = isin(frame_no * 90) >> 11;
+		int bt = lv < sho ? sho : lv;             // corpo largo; acima do ombro, o gargalo
+		DVECTOR q[4] = {{BOT_X + 5, bt + (lv < sho ? 0 : wob)}, {BOT_X + 25, bt - (lv < sho ? 0 : wob)}, {BOT_X + 5, bot}, {BOT_X + 25, bot}};
+		Rgb c[4] = {e0, e0, e1, e1};
+		quad_g(Z_UI + 2, q, c, F_ADD);
+		if (lv < sho) {
+			DVECTOR n[4] = {{BOT_X + 13, lv}, {BOT_X + 17, lv}, {BOT_X + 5, sho}, {BOT_X + 25, sho}};
+			Rgb g[4] = {e0, e0, e0, e0};
+			quad_g(Z_UI + 2, n, g, F_ADD);
+		}
+		rect_f(Z_UI + 2, BOT_X + (lv < sho ? 12 : 5), lv, lv < sho ? 6 : 20, 1, RGB(120, 160, 160), F_ADD);
+		int fh = clampi(h, 12, 60);
+		spr_draw(Z_UI + 2, SPR_HIT_SP0 + (frame_no / 4 & 3), BOT_X + 4, bot - fh, 22, fh, rgb_scale(RGB(90, 90, 90), pul), F_ADD);
+	}
+	spr_draw(Z_UI + 1, SPR_GLASS, BOT_X, BOT_Y, 30, 104, WHITE, F_ADD);
+	if (ready || sp_flash)
+		spr_draw(Z_UI + 3, SPR_GLOW, BOT_X - 35, BOT_Y - 12, 100, 130, rgb_scale(RGB(30, 90, 160), pul), F_ADD);
+	if (ready && !sp_on && (frame_no & 32))
+		text(Z_UI, FONT_S, 508, 62, TXT_RIGHT, "Select!", RGB(80, 120, 140));
+
 	// Manômetro no barril: o ponteiro vai de 180 (vermelho) a 0 graus (verde)
 	static int needle = 500;
 	needle += clampi(rock - needle, -14 * frame_dt, 14 * frame_dt);
 	Rgb mc2 = rock < ROCK_RED && (frame_no & 8) ? RGB(190, 90, 80) : WHITE;
-	spr_draw(Z_UI + 2, SPR_METER, 386, 159, 124, 80, mc2, 0);
+	spr_draw(Z_UI + 3, SPR_METER, 386, 159, 124, 80, mc2, 0);
 	int a = 2048 - needle * 2048 / ROCK_MAX;
 	a = clampi(a + (isin(frame_no * 300) * 20 >> 12), 40, 2008);
 	int cx = 448, cy = 201, tx = cx + (icos(a) * 38 >> 12), ty = cy - (isin(a) * 24 >> 12);
@@ -353,34 +381,6 @@ static void draw_hud(const SongEntry *song) {
 	quad_g(Z_UI, p, nc, 0);
 	DVECTOR p2[4] = {{tx + 2, ty + 2}, {tx + 4, ty + 2}, {cx - nx + 1, cy - ny + 2}, {cx + nx + 4, cy + ny + 2}};
 	quad_f(Z_UI + 1, p2, RGB(0, 0, 0), F_HALF);
-
-	// Garrafa de cachaça enchendo de fogo-fátuo (Star Power)
-	#define BOT_X 474
-	#define BOT_Y 72
-	int h = sp * 80 / SP_MAX, ready = sp >= SP_MIN || sp_on;
-	int pul = ready ? 3400 + (isin(frame_no * 160) * 690 >> 12) : 2500;
-	Rgb e0 = rgb_scale(RGB(120, 230, 255), pul), e1 = rgb_scale(RGB(10, 60, 220), pul);
-	spr_draw(Z_UI + 6, SPR_BOTTLE, BOT_X, BOT_Y, 30, 104, WHITE, 0);
-	if (h) {
-		int bot = BOT_Y + 98, lv = bot - h, sho = BOT_Y + 37, wob = isin(frame_no * 90) >> 11;
-		int bt = lv < sho ? sho : lv;             // corpo largo; acima do ombro, o gargalo
-		DVECTOR q[4] = {{BOT_X + 5, bt + (lv < sho ? 0 : wob)}, {BOT_X + 25, bt - (lv < sho ? 0 : wob)}, {BOT_X + 5, bot}, {BOT_X + 25, bot}};
-		Rgb c[4] = {e0, e0, e1, e1};
-		quad_g(Z_UI + 5, q, c, F_ADD);
-		if (lv < sho) {
-			DVECTOR n[4] = {{BOT_X + 13, lv}, {BOT_X + 17, lv}, {BOT_X + 5, sho}, {BOT_X + 25, sho}};
-			Rgb g[4] = {e0, e0, e0, e0};
-			quad_g(Z_UI + 5, n, g, F_ADD);
-		}
-		rect_f(Z_UI + 5, BOT_X + (lv < sho ? 12 : 5), lv, lv < sho ? 6 : 20, 1, RGB(120, 160, 160), F_ADD);
-		int fh = clampi(h, 12, 60);
-		spr_draw(Z_UI + 5, SPR_HIT_SP0 + (frame_no / 4 & 3), BOT_X + 4, bot - fh, 22, fh, rgb_scale(RGB(90, 90, 90), pul), F_ADD);
-	}
-	spr_draw(Z_UI + 4, SPR_GLASS, BOT_X, BOT_Y, 30, 104, WHITE, F_ADD);
-	if (ready || sp_flash)
-		spr_draw(Z_UI + 7, SPR_GLOW, BOT_X - 35, BOT_Y - 12, 100, 130, rgb_scale(RGB(30, 90, 160), pul), F_ADD);
-	if (ready && !sp_on && (frame_no & 32))
-		text(Z_UI, FONT_S, BOT_X - 2, 60, TXT_RIGHT, "Select!", RGB(80, 120, 140));
 
 	// Andamento da música: pavio queimando
 	int w = clampi(now, 0, song->length_ms) / 64 * 512 / (song->length_ms / 64 + 1);
@@ -539,8 +539,9 @@ int game_play(const SongEntry *song, const uint8_t *chart, int d, Result *out) {
 #ifdef AUTOPLAY
 		vb += frame_dt; fr++;
 		if (now >= log_at) {
-			printf("[AP] t=%d err=%d maxerr=%d hit=%d miss=%d combo=%d mult=%d rock=%d sp=%d star=%d fps=%d\n",
-				now, clock_err_ms, clock_max_err_ms, hits, misses, combo, multiplier(), rock, sp, sp_on, fr * 60 / (vb ? vb : 1));
+			printf("[AP] t=%d err=%d maxerr=%d hit=%d miss=%d combo=%d mult=%d rock=%d sp=%d star=%d fps=%d cpu=%d gpu=%d\n",
+				now, clock_err_ms, clock_max_err_ms, hits, misses, combo, multiplier(), rock, sp, sp_on, fr * 60 / (vb ? vb : 1), prof_cpu, prof_gpu);
+			prof_cpu = prof_gpu = 0;
 			log_at = now + 1000; vb = fr = 0;
 		}
 #endif

@@ -18,6 +18,8 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - **Controles (sem palhetada):** L2 verde, L1 vermelho, R1 amarelo, R2 azul, X laranja,
   Select/Cima = Star Power, Start = pausa.
 - **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje ~230). Acima disso cai para 30 fps.
+- **Issue antes de código:** feature nova ou lote de correções começa com uma issue no GitHub com o planejamento
+  (ou o levantamento dos defeitos); os commits e o PR citam a issue.
 - Commits atômicos ao concluir cada etapa validada.
 
 ## Comandos

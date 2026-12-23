@@ -1,0 +1,196 @@
+package br.guitarrero;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Typeface;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.function.BooleanSupplier;
+import javax.imageio.ImageIO;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** App Android na JVM, com relógio e som de mentira: Check regras|jogo PASTA_ASSETS PASTA_FOTOS. */
+public final class Check {
+    static File assets, out;
+    static void must(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
+
+    static final class Fake implements Sound {
+        double pos; boolean on; int misses; String loaded; final List<String> fx = new ArrayList<>();
+        public void load(String asset, File f) throws IOException { loaded = asset != null ? asset : f.getName(); }
+        public void start(int ms) { pos = ms; on = true; }
+        public void stop() { on = false; }
+        public boolean playing() { return on; }
+        public double position() { return pos; }
+        public void duck(boolean d) { }
+        public void fx(String n, float r, float v) { fx.add(n); }
+        public void ambience(boolean a) { }
+    }
+
+    /** Um aparelho: tela virtual de largura vw. */
+    static final class Phone implements Game.Host, Library.Files {
+        final Map<String, String> prefs; final Fake snd = new Fake(); final Game g; final BufferedImage img;      // miniatura: rápido, e passa por todo o desenho
+        final float vw; final File own;
+        long t = 1000; boolean quit;
+        final int k;
+        Phone(float vw, Map<String, String> prefs, File own, boolean photo) throws Exception {
+            this.vw = vw; this.prefs = prefs; this.own = own; k = photo ? 2 : 1;
+            Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../../../web/assets/atlas.png"))), Library.text(asset("atlas.json")),
+                new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
+            g = new Game(a, new Library(this), snd, this);
+            g.size(vw, k);
+            img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
+        }
+        public InputStream asset(String n) throws IOException { return new FileInputStream(new File(assets, n)); }
+        public boolean hasAsset(String n) { return new File(assets, n).isFile(); }
+        public File own() { return own; }
+        public File cache() { return new File(out, "cache"); }
+        public String load(String k, String d) { return prefs.getOrDefault(k, d); }
+        public void save(String k, String v) { prefs.put(k, v); }
+        public void quit() { quit = true; }
+        public void log(String s) { }
+        void step(int ms) {
+            t += ms;
+            if (snd.on) snd.pos += ms;
+            draw(img, 0.125f);
+        }
+        void draw(BufferedImage i, float k) {
+            Canvas c = new Canvas(i);
+            c.scale(k, k);
+            g.frame(c, t);
+            must(c.depth() == 0, "save sem restore");
+        }
+        void tap(float x, float y) { g.touch(0, x, y, 0); step(16); g.touch(0, x, y, 2); step(16); }
+        void until(BooleanSupplier ok, int ms, String what) throws Exception { for (int i = 0; i < 400 && !ok.getAsBoolean(); i++) { step(ms); Thread.sleep(3); } must(ok.getAsBoolean(), what + ", ficou em " + g.screen); }
+        void shot(String n) throws IOException {
+            BufferedImage i = new BufferedImage((int) (vw * 2), 720, BufferedImage.TYPE_INT_ARGB);
+            draw(i, 2);
+            ImageIO.write(i, "png", new File(out, n + ".png"));
+        }
+    }
+
+    static void rules(File script) throws Exception {        // mesmo roteiro de toques na versão web e aqui
+        JSONArray all = new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject o = all.getJSONObject(i);
+            JSONArray n = o.getJSONArray("notes"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
+            Rules.Note[] notes = new Rules.Note[n.length()];
+            for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
+            Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } });
+            for (int k = 0, w = 0; k < steps.length(); k++) {
+                JSONArray s = steps.getJSONArray(k);
+                r.step(s.getDouble(0), s.getInt(1), s.getInt(2));
+                if (s.getInt(3) != 0) r.star();
+                if (k % 50 != 49) continue;
+                JSONArray e = want.getJSONArray(w++);
+                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars()};
+                for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
+            }
+        }
+        System.out.println("  ok   regras: iguais às da web em " + all.length() + " roteiros");
+    }
+
+    /** Dedos de verdade nos botões das laterais. */
+    static void fingers(int lanes, float vw, String shot) throws Exception {
+        Phone p = new Phone(vw, new HashMap<>(Map.of("diff", "3", "lanes", "" + lanes, "speed", "1")), null, shot != null);
+        p.step(16);
+        p.g.open("coco-do-lobisomem", 3, lanes, 1);
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+        Board b = new Board(null);
+        b.size(vw, lanes);
+        for (int l = 0; l < lanes; l++) {
+            float[] q = b.pads[l];
+            must(q[0] - q[2] >= 0 && q[0] + q[2] <= vw && q[1] + q[2] <= 360, "botão fora da tela");
+            must(b.touch(q[0], q[1]) == 1 << l, "o centro do botão " + l + " aperta outro");
+        }
+        int next = 0; boolean done = false;
+        Rules r = p.g.rules;
+        List<int[]> up = new ArrayList<>();
+        while (p.g.screen == Game.Screen.PLAY) {
+            while (next < r.notes.length && r.notes[next].ms <= p.snd.pos) {
+                Rules.Note n = r.notes[next];
+                for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l + 1, b.pads[l][0] + 5, b.pads[l][1] - 6, 0); up.add(new int[] {l, (int) p.snd.pos + Math.max(40, n.sus - 80)}); }
+                next++;
+            }
+            for (int i = up.size() - 1; i >= 0; i--) if (up.get(i)[1] <= p.snd.pos) { p.g.touch(up.get(i)[0] + 1, 0, 0, 2); up.remove(i); }
+            p.step(shot == null ? 33 : 16);
+            if (shot != null && !done && p.snd.pos > 17000) { p.shot(shot); done = true; if (shot.startsWith("so")) return; }
+            if (r.sp >= Rules.SP_MIN && !r.spOn && lanes == 4) p.tap(vw - 30, 140);
+        }
+        must(r.misses == 0 && r.hits == r.notes.length, lanes + " trilhas: " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
+        System.out.println("  ok   dedos: " + r.hits + " notas em " + lanes + " trilhas, tela " + (int) vw + "x360");
+    }
+
+    static void screens(float vw) throws Exception {
+        Map<String, String> prefs = new HashMap<>();
+        Phone p = new Phone(vw, prefs, null, true);
+        p.step(16); p.shot("menu");
+        float ox = Math.max(12, (vw - 720) / 2), full = vw - ox * 2, rx = ox + full * 0.53f + 10 + 18, rw = full - full * 0.53f - 10 - 36;
+        p.tap(ox + 60, 54 + 14 + 44 + 20);                                                      // Coco do Lobisomem
+        p.tap(rx + rw * 0.35f, 54 + 78 + 38);                                                    // 4 trilhas
+        must("4".equals(prefs.get("lanes")), "trilhas: " + prefs);
+        p.tap(rx + rw / 2, 54 + 255);                                                            // Tocar
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar");
+        must("songs/coco-do-lobisomem.ogg".equals(p.snd.loaded), "áudio " + p.snd.loaded);
+        for (int i = 0; i < 100; i++) p.step(33);
+        double at = p.snd.pos;
+        p.tap(vw - 167, 27);
+        must(p.g.screen == Game.Screen.PAUSE && !p.snd.on, "pausa");
+        p.shot("pausa");
+        for (int i = 0; i < 20; i++) p.step(33);
+        p.tap(vw / 2 + 100, (360 - 270) / 2f + 226);
+        must(p.g.screen == Game.Screen.PLAY && Math.abs(p.snd.pos - at) < 60, "voltar da pausa: " + at + " -> " + p.snd.pos);
+        while (p.g.screen == Game.Screen.PLAY) p.step(33);                                       // ninguém toca
+        must(p.g.rules.failed() && p.snd.fx.contains("miss") && p.snd.fx.contains("gameover"), "fim de jogo: " + p.snd.fx);
+        p.step(16); p.shot("fim-de-jogo");
+        p.g.key(Game.Key.BACK); p.step(16);
+        must(p.g.screen == Game.Screen.MENU, "voltar ao menu");
+        for (int i = 0; i < 12; i++) { p.g.key(Game.Key.LEFT); p.step(16); }                     // controle chega na lista
+        p.g.key(Game.Key.BACK); p.step(16);
+        must(p.quit, "sair do app");
+        System.out.println("  ok   telas: menu, pausa, fim de jogo e saída por toque e controle, tela " + (int) vw + "x360");
+    }
+
+    static void own() throws Exception {                     // pasta da pessoa, com caminho malicioso, e catálogo quebrado
+        File d = new File(out, "propria"); new File(d, "charts").mkdirs(); new File(d, "songs").mkdirs();
+        Files.write(new File(d, "charts/a.json").toPath(), Files.readAllBytes(new File(assets, "charts/frevo-do-saci.json").toPath()));
+        Files.write(new File(d, "songs/a.mp3").toPath(), new byte[9]);
+        String s = "{\"id\":\"%s\",\"title\":\"%s\",\"artist\":\"Eu\",\"category\":\"Vol2\",\"length_ms\":45000,\"notes\":[1,2,3,4],\"chart\":\"%s\",\"audio\":\"songs/a.mp3\"}";
+        String c = "{\"v\":1,\"categories\":[{\"id\":\"Vol2\",\"name\":\"Grunge\"}],\"songs\":[" + String.format(s, "a", "Minha", "charts/a.json") + "," + String.format(s, "b", "Fuga", "../../x.json") + "]}";
+        Files.write(new File(d, "catalog.json").toPath(), c.getBytes("UTF-8"));
+        Phone p = new Phone(800, new HashMap<>(), d, true);
+        must(p.g != null && new Library(p).songs.size() == 6, "a música da pasta devia entrar e a maliciosa não");
+        p.step(16);
+        p.tap(700, 28); p.tap(700, 28); p.step(16); p.shot("propria");
+        p.tap(600, 54 + 255);
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar a própria");
+        must("a.mp3".equals(p.snd.loaded), "áudio da pasta");
+        Files.write(new File(d, "catalog.json").toPath(), "{quebrado".getBytes());
+        must(new Library(p).songs.size() == 5, "catálogo quebrado derrubou o jogo");
+        System.out.println("  ok   músicas próprias: pasta lida, caminho de fora recusado, catálogo quebrado ignorado");
+    }
+
+    public static void main(String[] a) throws Exception {
+        assets = new File(a[1]); out = new File(a[2]); out.mkdirs();
+        try {
+            switch (a[0]) {
+                case "regras": rules(new File(a[3])); break;
+                case "telas": screens(800); own(); break;
+                case "2": fingers(2, 640, "2-trilhas"); break;
+                case "4": fingers(4, 800, "4-trilhas"); break;
+                case "5": fingers(5, 711, null); break;
+                default: fingers(6, 800, "6-trilhas"); fingers(6, 640, "so-6-trilhas-16x9");
+            }
+        } catch (Throwable e) { System.out.println("  FALHOU " + a[0] + ": " + e); e.printStackTrace(); System.exit(1); }
+        System.exit(0);
+    }
+}

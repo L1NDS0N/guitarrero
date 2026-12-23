@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Monta dist/guitarrero.apk sem Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner.
+# Usa o SDK de ANDROID_HOME; sem ele, os pacotes do Ubuntu (aapt apksigner zipalign libandroid-23-java) e o d8 oficial.
+# Assinatura: ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASS. Sem elas, uma chave de teste criada na hora.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export LC_ALL=C.UTF-8
+B=build/android; OUT=dist/guitarrero.apk; MAX=2000000
+VERSION=${VERSION:-$(git describe --tags --always 2>/dev/null || echo dev)}
+rm -rf "$B/classes" "$B/dex" "$B/res" "$B/gen"; mkdir -p "$B"/{classes,dex,res/drawable-nodpi,gen} dist
+
+bt=$(ls -d "${ANDROID_HOME:-/nada}"/build-tools/* 2>/dev/null | sort -V | tail -1 || true)
+[ -n "$bt" ] && PATH="$bt:$PATH"
+JAR=$(ls "${ANDROID_HOME:-/nada}"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1 || true)
+JAR=${JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
+for t in aapt2 zipalign apksigner javac keytool; do command -v $t >/dev/null || { echo "Falta $t: apt-get install aapt apksigner zipalign libandroid-23-java default-jdk-headless"; exit 1; }; done
+[ -f "$JAR" ] || { echo "Falta android.jar: apt-get install libandroid-23-java"; exit 1; }
+if command -v d8 >/dev/null; then D8=(d8); else
+  R8="${TOOLCHAINS:-$HOME/toolchains}/r8-8.5.35.jar"
+  if [ ! -f "$R8" ]; then
+    mkdir -p "$(dirname "$R8")"
+    curl -fsSL -o "$R8.new" https://storage.googleapis.com/r8-releases/raw/8.5.35/r8.jar
+    echo "cb112407ef132dfcb1e5e1a9d4e6fefa89807822e65a9ffbdbb68ee442985405  $R8.new" | sha256sum -c --quiet
+    mv "$R8.new" "$R8"
+  fi
+  D8=(java -cp "$R8" com.android.tools.r8.D8)
+fi
+
+python3 tools/pipeline/export_android.py "$B"
+
+# v1.2.3 -> 10203; fora de uma versão marcada, vale a última
+n=$(grep -oE '^v?[0-9]+\.[0-9]+\.[0-9]+' <<<"$VERSION" | tr -d v || true); IFS=. read -r a b c <<<"${n:-0.0.1}"
+aapt2 compile --dir "$B/res" -o "$B/res.zip"
+aapt2 link -o "$B/base.apk" -I "$JAR" --manifest android/AndroidManifest.xml --java "$B/gen" -A "$B/assets" -0 ogg \
+  --min-sdk-version 21 --target-sdk-version 34 --version-code $((a * 10000 + b * 100 + c)) --version-name "${VERSION#v}" "$B/res.zip"
+javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR" -d "$B/classes" android/src/br/guitarrero/*.java
+"${D8[@]}" --release --min-api 21 --lib "$JAR" --output "$B/dex" $(find "$B/classes" -name '*.class')
+(cd "$B/dex" && python3 -c "import zipfile; zipfile.ZipFile('../base.apk', 'a', zipfile.ZIP_DEFLATED).write('classes.dex')")
+zipalign -f -p 4 "$B/base.apk" "$B/aligned.apk"
+
+if [ -n "${ANDROID_KEYSTORE_B64:-}" ]; then
+  KEY=$(mktemp); trap 'rm -f "$KEY"' EXIT; base64 -d <<<"$ANDROID_KEYSTORE_B64" >"$KEY"; export KEY_PASS=$ANDROID_KEYSTORE_PASS
+else
+  KEY=$B/teste.keystore; export KEY_PASS=guitarrero
+  [ -f "$KEY" ] || keytool -genkeypair -keystore "$KEY" -storepass "$KEY_PASS" -alias guitarrero -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Guitarrero teste" 2>/dev/null
+  echo "Assinado com chave de teste: para atualizar o app, vai ser preciso desinstalar antes"
+fi
+apksigner sign --ks "$KEY" --ks-pass env:KEY_PASS --min-sdk-version 21 --out "$OUT" "$B/aligned.apk"
+rm -f "$OUT.idsig"
+apksigner verify --min-sdk-version 21 "$OUT"
+size=$(stat -c %s "$OUT")
+echo "$OUT: $size bytes, versão $VERSION"
+[ "$size" -lt $MAX ] || { echo "ERRO: passou de 2 MB"; exit 1; }

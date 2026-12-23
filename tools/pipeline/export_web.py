@@ -66,14 +66,18 @@ def song(item, cat):
 
 
 def main():
+    global SHARED, WEB
     ap = argparse.ArgumentParser()
     ap.add_argument("--songs", type=Path)
+    ap.add_argument("--pack", type=Path, help="só as músicas de --songs, numa pasta para copiar para o celular")
     a = ap.parse_args()
-    for d in (SHARED / "charts", WEB / "songs", WEB / "data", WEB / "assets"):
+    if a.pack:
+        SHARED = WEB = a.pack.resolve()
+    for d in (SHARED / "charts", WEB / "songs", *(() if a.pack else (WEB / "data", WEB / "assets"))):
         d.mkdir(parents=True, exist_ok=True)
     work = ROOT / "build/web"
     demo = demo_songs.generate(work / "demo")[0].parent
-    todo = [(s, DEMO) for s in build_disc.find_songs(demo)]
+    todo = [] if a.pack else [(s, DEMO) for s in build_disc.find_songs(demo)]
     if a.songs:
         for vol in list(CATS)[1:]:
             if (a.songs / vol).is_dir():
@@ -86,6 +90,9 @@ def main():
     cat = {"v": 1, "lead_ms": LEAD, "difficulties": ["Fácil", "Médio", "Difícil", "Expert"], "lanes": [2, 4, 5, 6],
            "categories": [{"id": k, "name": v} for k, v in CATS.items() if k in used], "songs": songs}
     (SHARED / "catalog.json").write_text(json.dumps(cat, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if a.pack:
+        print(f"{len(songs)} músicas em {WEB}")
+        return
     shutil.rmtree(WEB / "data")
     (WEB / "data").mkdir()
     shutil.copy(SHARED / "catalog.json", WEB / "data")

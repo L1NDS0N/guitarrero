@@ -1,0 +1,208 @@
+package br.guitarrero;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.AssetManager;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.WindowManager;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+
+/** Tela cheia deitada: liga a Surface, os toques e o controle ao Game. */
+public final class MainActivity extends Activity implements SurfaceHolder.Callback, Game.Host, Library.Files {
+    private static final String TAG = "Guitarrero";
+    private Game game;
+    private DeviceSound sound;
+    private SharedPreferences prefs;
+    private SurfaceView view;
+    private Thread loop;
+    private volatile boolean running;
+    private float touchScale = 1, padX, padY;               // pixel da tela -> tela virtual
+    private int axes;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        if (Build.VERSION.SDK_INT >= 28) try {              // usa também a faixa ao lado da câmera
+            WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.getClass().getField("layoutInDisplayCutoutMode").setInt(p, 1);
+            getWindow().setAttributes(p);
+        } catch (ReflectiveOperationException e) { Log.i(TAG, "recorte: " + e); }
+        prefs = getPreferences(MODE_PRIVATE);
+        try {
+            sound = new DeviceSound(this);
+            Typeface plain = Typeface.createFromAsset(getAssets(), "GermaniaOne-Regular.ttf"), fancy = Typeface.createFromAsset(getAssets(), "Sancreek-Regular.ttf");
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inScaled = false;
+            Art art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), Library.text(asset("atlas.json")), plain, fancy);
+            game = new Game(art, new Library(this), sound, this);
+        } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
+        view = new SurfaceView(this);
+        view.getHolder().addCallback(this);
+        view.setOnTouchListener((v, e) -> touch(e));
+        view.setFocusable(true);
+        setContentView(view);
+        Intent i = getIntent();
+        if (i.getStringExtra("song") != null) {             // demonstração: am start ... --es song <id> --ez auto true
+            game.auto = i.getBooleanExtra("auto", false);
+            game.open(i.getStringExtra("song"), i.getIntExtra("diff", 3) & 3, lanes(i.getIntExtra("lanes", 6)), 1);
+        }
+    }
+    private static int lanes(int n) { return n == 2 || n == 4 || n == 5 ? n : 6; }
+
+    @Override protected void onPause() { super.onPause(); game.pause(); sound.ambience(false); }
+    @Override protected void onDestroy() { super.onDestroy(); sound.release(); }
+    @Override public void onWindowFocusChanged(boolean on) {
+        super.onWindowFocusChanged(on);
+        if (on) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        else game.pause();
+    }
+
+    /* ---------------------------------------------- desenho */
+
+    @Override public void surfaceCreated(SurfaceHolder h) { }
+    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hgt) {
+        stopLoop();
+        // Android 8 em diante desenha na GPU, na resolução da tela. Antes, a CPU desenha 360 linhas e o sistema amplia.
+        final boolean gpu = Build.VERSION.SDK_INT >= 26;
+        int sw = view.getWidth(), sh = view.getHeight();
+        if (sw < sh) return;                                // ainda girando para deitar
+        final float s = Math.min(sw / 640f, sh / 360f), vw = Math.max(640, sw / s);
+        final int cw = gpu ? sw : (int) (sw / s), ch = gpu ? sh : (int) (sh / s);
+        if (!gpu && (w != cw || hgt != ch)) { h.setFixedSize(cw, ch); return; }
+        touchScale = s;
+        padX = (sw - vw * s) / 2; padY = (sh - 360 * s) / 2;
+        final float ds = gpu ? s : 1, ox = gpu ? padX : 0, oy = gpu ? padY : padY / s;
+        running = true;
+        loop = new Thread(() -> draw(h, gpu, ds, ox, oy, vw), "desenho");
+        loop.start();
+    }
+    @Override public void surfaceDestroyed(SurfaceHolder h) { stopLoop(); }
+    private void stopLoop() {
+        running = false;
+        if (loop != null) try { loop.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        loop = null;
+    }
+
+    private void draw(SurfaceHolder h, boolean gpu, float s, float ox, float oy, float vw) {
+        game.size(vw, gpu ? 2 : 1);
+        long mark = SystemClock.elapsedRealtime(), busy = 0;
+        int n = 0;
+        while (running) {
+            long t = SystemClock.elapsedRealtime(), n0 = System.nanoTime();
+            Canvas c = gpu ? hardware(h) : h.lockCanvas();
+            if (c == null) { SystemClock.sleep(8); continue; }
+            try {
+                c.drawColor(Color.BLACK);
+                c.save();
+                c.translate(ox, oy);
+                c.scale(s, s);
+                c.clipRect(0, 0, vw, 360);
+                game.frame(c, t);
+                c.restore();
+                busy += System.nanoTime() - n0;
+            } finally { h.unlockCanvasAndPost(c); }          // espera o vsync
+            long spare = 15 - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
+            if (spare > 0) SystemClock.sleep(spare);
+            n++;
+            if (t - mark >= 5000) {
+                Log.i(TAG, "FPS " + n * 1000 / (t - mark) + " cpu " + busy / n / 1000 + " us drift " + (int) sound.worst + " ms " + game.screen);
+                mark = t; n = 0; busy = 0;
+            }
+        }
+    }
+    private static Canvas hardware(SurfaceHolder h) {       // lockHardwareCanvas só existe na API 26, e o projeto compila com a 23
+        try { return (Canvas) SurfaceHolder.class.getMethod("lockHardwareCanvas").invoke(h); }
+        catch (ReflectiveOperationException e) { return h.lockCanvas(); }
+    }
+
+    /* ---------------------------------------------- toque e controle */
+
+    private boolean touch(MotionEvent e) {
+        int k = e.getActionMasked(), i = e.getActionIndex();
+        if (k == MotionEvent.ACTION_CANCEL) game.touch(0, 0, 0, 3);
+        else if (k == MotionEvent.ACTION_MOVE) for (int j = 0; j < e.getPointerCount(); j++) finger(e, j, 1);
+        else if (k == MotionEvent.ACTION_DOWN || k == MotionEvent.ACTION_POINTER_DOWN) finger(e, i, 0);
+        else if (k == MotionEvent.ACTION_UP || k == MotionEvent.ACTION_POINTER_UP) finger(e, i, 2);
+        return true;
+    }
+    private void finger(MotionEvent e, int i, int kind) {
+        game.touch(e.getPointerId(i), (e.getX(i) - padX) / touchScale, (e.getY(i) - padY) / touchScale, kind);
+    }
+
+    private static int padButton(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_L2: case KeyEvent.KEYCODE_A: return 0;
+            case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_S: return 1;
+            case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_D: return 2;
+            case KeyEvent.KEYCODE_BUTTON_R2: case KeyEvent.KEYCODE_J: return 3;
+            case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_K: return 4;
+            case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_L: return 5;
+            default: return -1;
+        }
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        int code = e.getKeyCode(), b = padButton(code);
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0;
+        if (b >= 0 && (first || !down)) game.pad(b, down);
+        Game.Key k = null;
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP: k = Game.Key.UP; break;
+            case KeyEvent.KEYCODE_DPAD_DOWN: k = Game.Key.DOWN; break;
+            case KeyEvent.KEYCODE_DPAD_LEFT: k = Game.Key.LEFT; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: k = Game.Key.RIGHT; break;
+            case KeyEvent.KEYCODE_BUTTON_A: if (game.screen == Game.Screen.PLAY) return true; k = Game.Key.OK; break;
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: k = Game.Key.OK; break;
+            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: k = Game.Key.BACK; break;
+            case KeyEvent.KEYCODE_BUTTON_B: if (game.screen == Game.Screen.PLAY) return true; k = Game.Key.BACK; break;
+            case KeyEvent.KEYCODE_BUTTON_START: k = Game.Key.START; break;
+            case KeyEvent.KEYCODE_BUTTON_SELECT: case KeyEvent.KEYCODE_SPACE: k = Game.Key.STAR; break;
+            default:
+        }
+        if (k == null) return b >= 0 || super.dispatchKeyEvent(e);
+        if (first) game.key(k);
+        return true;
+    }
+    /** Gatilhos e direcional que chegam como eixo, e não como botão. */
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
+        float l = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)), r = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+        int m = (l > 0.4f ? 1 : 0) | (r > 0.4f ? 2 : 0) | (y < -0.5f ? 4 : 0) | (y > 0.5f ? 8 : 0) | (x < -0.5f ? 16 : 0) | (x > 0.5f ? 32 : 0), ch = m ^ axes;
+        axes = m;
+        if ((ch & 1) != 0) game.pad(0, (m & 1) != 0);
+        if ((ch & 2) != 0) game.pad(3, (m & 2) != 0);
+        Game.Key[] k = {Game.Key.UP, Game.Key.DOWN, Game.Key.LEFT, Game.Key.RIGHT};
+        for (int i = 0; i < 4; i++) if ((ch & m & 4 << i) != 0) game.key(k[i]);
+        return true;
+    }
+
+    /* ---------------------------------------------- arquivos e preferências */
+
+    @Override public InputStream asset(String n) throws IOException { return getAssets().open(n, AssetManager.ACCESS_BUFFER); }
+    @Override public boolean hasAsset(String n) { try { asset(n).close(); return true; } catch (IOException e) { return false; } }
+    @Override public File own() { return getExternalFilesDir(null); }
+    @Override public File cache() { return getCacheDir(); }
+    @Override public String load(String k, String def) { return prefs.getString(k, def); }
+    @Override public void save(String k, String v) { prefs.edit().putString(k, v).apply(); }
+    @Override public void quit() { runOnUiThread(this::finish); }
+    @Override public void log(String s) { Log.i(TAG, s); }
+}

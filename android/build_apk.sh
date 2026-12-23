@@ -19,7 +19,7 @@ if command -v d8 >/dev/null; then D8=(d8); else
   R8="${TOOLCHAINS:-$HOME/toolchains}/r8-8.5.35.jar"
   if [ ! -f "$R8" ]; then
     mkdir -p "$(dirname "$R8")"
-    curl -fsSL -o "$R8.new" https://storage.googleapis.com/r8-releases/raw/8.5.35/r8.jar
+    curl -fsSL --retry 6 --retry-max-time 180 --connect-timeout 20 --speed-limit 1000 --speed-time 30 -o "$R8.new" https://storage.googleapis.com/r8-releases/raw/8.5.35/r8.jar
     echo "cb112407ef132dfcb1e5e1a9d4e6fefa89807822e65a9ffbdbb68ee442985405  $R8.new" | sha256sum -c --quiet
     mv "$R8.new" "$R8"
   fi

@@ -295,6 +295,7 @@ def ramp(stops, n=16):
 
 ORANGE = ramp([(0, 0, 0), (120, 20, 0), (230, 80, 6), (255, 150, 26), (255, 214, 90), (255, 250, 210)])
 BLUE = ramp([(0, 0, 0), (8, 20, 110), (16, 80, 220), (50, 160, 255), (140, 226, 255), (240, 255, 255)])
+GREEN = ramp([(0, 0, 0), (0, 44, 14), (8, 130, 30), (70, 220, 50), (190, 255, 130), (250, 255, 232)])
 
 
 def flame_frames(name, w, h, frames, seed, width=.40, base=.03):
@@ -313,6 +314,8 @@ def flame_frames(name, w, h, frames, seed, width=.40, base=.03):
         MANIFEST[f"{name}{f}"] = idx_img(idx, ORANGE)
     for f in range(frames):
         V.alias(f"{name}_SP{f}", f"{name}{f}", BLUE)
+    for f in range(frames if name == "BONFIRE" else 0):
+        V.alias(f"{name}_GR{f}", f"{name}{f}", GREEN)
 
 
 def idx_img(idx, pal):
@@ -756,6 +759,29 @@ def make_band():
     p.flush(.8, k=-1, contact=.2)
     add("HAT_QUENGA", p.done(), dither=True)
 
+    p = Sculpt(76, 40)                                            # cartola de coronel
+    p.ell(38, 33, 35, 6.4, (52, 44, 50))
+    p.flush(2, grain=felt, bump=.8, gloss=.4)
+    p.blob([(18, 33), (17, 14), (15, 3), (38, 0), (61, 3), (59, 14), (58, 33), (38, 37)], (62, 52, 60))
+    p.flush(4, grain=felt, bump=.8, gloss=.6, k=1.3)
+    p.ell(38, 4, 22, 3, (84, 72, 80))
+    p.flush(1.4, grain=felt, bump=.6)
+    p.poly([(17.6, 24), (38, 28), (58.4, 24), (58.4, 31), (38, 35), (17.6, 31)], (168, 30, 34))
+    p.flush(1, gloss=.4)
+    p.poly([(47, 23), (54, 22), (54, 31), (47, 33)], (250, 206, 100))
+    p.flush(1, gloss=1)
+    add("HAT_CARTOLA", p.done(), dither=True)
+
+    p = Sculpt(76, 40)                                            # coroa de fogo: aro de ferro em brasa
+    for i in range(5):
+        p.fire(15 + i * 11.5, 15 - (3 if i == 2 else 0), 17, 30 + (6 if i == 2 else 0), 40 + i, i * .2)
+    p.blob([(8, 26), (38, 31), (68, 26), (68, 35), (38, 40), (8, 35)], (84, 44, 38))
+    p.flush(2, gloss=.8, grain=noise(40 * SS, 76 * SS, [(20, 40)], 5), bump=2)
+    for i in range(7):
+        p.ell(14 + i * 8, 31.5 + 2.6 * math.sin(i / 6 * math.pi), 2.2, 2.4, (255, 176, 50))
+    p.flush(1, lit=False, contact=.4)
+    add("HAT_COROA", p.done(), dither=True)
+
     p = Sculpt(56, 80)                                            # cabelão solto, em cinza para tingir
     p.blob([(6, 4), (28, 0), (50, 4), (54, 26), (51, 50), (55, 68), (44, 78), (38, 72), (28, 79), (19, 72), (11, 78), (1, 67), (5, 48), (2, 26)], (206, 206, 206))
     p.flush(5, grain=strands(80 * SS, 56 * SS, 6, 1.5, 2, 40), bump=5, gloss=.5, moon=.5)
@@ -802,7 +828,95 @@ def make_band():
             q.poly([(17, y), (112, y - .2), (112, y + .35), (17, y + .55)], (255, 246, 224))
         q.flush(.5, lit=False, contact=.1)
         return q.done()
-    add("GUITAR", instrument((214, 24, 22), (60, 20, 18), True), dither=True)
+    def lespaul():                                                # rústica: sunburst gasto, um só recorte
+        q = Sculpt(124, 44)
+        q.poly([(106, 13), (112, 9), (123, 11), (123, 31), (112, 33), (106, 29)], (58, 30, 20))
+        for i in range(3):
+            q.ell(110 + i * 5, 8.6, 2, 2, (232, 210, 160)); q.ell(110 + i * 5, 33.4, 2, 2, (232, 210, 160))
+        q.flush(1.6, gloss=.5)
+        wood = q.grain(3, .0, 2, 26)
+        out = [(2, 22), (6, 6), (20, 3), (34, 9), (46, 6), (58, 10), (57, 18), (50, 26), (54, 36), (44, 40), (33, 35), (20, 41), (6, 37)]
+        q.blob(out, (72, 24, 14))
+        q.flush(3, gloss=.8, k=1.3, shin=30, grain=wood, bump=.6)
+        for k, c in ((.82, (176, 62, 20)), (.60, (236, 142, 40))):
+            q.blob([(28 + (x - 28) * k, 22 + (y - 22) * k) for x, y in out], c)
+            q.flush(5, gloss=.5, k=.6, contact=0, grain=wood, bump=.8)
+        q.poly([(46, 17), (108, 17.6), (108, 24.4), (46, 25)], (74, 44, 30))
+        q.flush(1.6, grain=wood, bump=1)
+        for i in range(10):
+            q.poly([(51 + i * 5.7, 17.2), (52 + i * 5.7, 17.2), (52 + i * 5.7, 24.8), (51 + i * 5.7, 24.8)], (240, 214, 150))
+        for x in (27, 37):
+            q.poly([(x, 14), (x + 6, 14), (x + 6, 28), (x, 28)], (232, 200, 120))
+        q.poly([(14, 14), (18, 14), (18, 28), (14, 28)], (226, 214, 190))
+        q.flush(.9, gloss=.8)
+        for x, y in ((18, 34), (26, 36), (24, 31)):
+            q.ell(x, y, 2, 2, (250, 200, 90))
+        q.flush(.9, gloss=.9)
+        for y in (18.6, 20.4, 22.2, 24):
+            q.poly([(16, y), (112, y - .2), (112, y + .35), (16, y + .55)], (255, 246, 224))
+        q.flush(.5, lit=False, contact=.1)
+        return q.done()
+
+    def viola():                                                  # viola caipira de dez cordas, com pintura de cordel
+        q = Sculpt(124, 44)
+        q.poly([(104, 12), (123, 8), (121, 21), (123, 34), (104, 30)], (40, 70, 60))
+        for i in range(4):
+            q.ell(107 + i * 4.6, 8, 1.8, 1.8, (236, 220, 180)); q.ell(107 + i * 4.6, 34, 1.8, 1.8, (236, 220, 180))
+        q.flush(1.6, gloss=.5)
+        wood = q.grain(5, .0, 2, 26)
+        out = [(2, 21), (9, 4), (24, 4), (34, 14), (46, 9), (56, 21), (46, 33), (34, 28), (24, 38), (9, 38)]
+        q.blob(out, (30, 66, 58)); q.flush(2, gloss=.4)
+        q.blob([(28 + (x - 28) * .9, 21 + (y - 21) * .88) for x, y in out], (206, 72, 38))
+        q.flush(2, grain=wood, bump=1, gloss=.6)
+        for i in range(8):                                        # flor em volta da boca
+            a = i * math.pi / 4
+            q.ell(38 + 8 * math.cos(a), 21 + 8 * math.sin(a), 2.7, 2.7, (250, 206, 90))
+        for x, y in ((9, 12), (9, 30), (20, 8), (20, 34)):
+            q.poly([(x, y - 3), (x + 3.4, y), (x, y + 3), (x - 3.4, y)], (240, 226, 180))
+        q.flush(.8, contact=.3)
+        q.ell(38, 21, 6, 6, (16, 9, 8)); q.flush(1, lit=False, contact=0)
+        q.poly([(46, 16), (106, 16.6), (106, 25.4), (46, 26)], (90, 54, 36))
+        q.flush(1.6, grain=wood, bump=1)
+        for i in range(10):
+            q.poly([(51 + i * 5.5, 16.2), (52 + i * 5.5, 16.2), (52 + i * 5.5, 25.8), (51 + i * 5.5, 25.8)], (240, 226, 190))
+        q.poly([(13, 13), (17, 13), (17, 29), (13, 29)], (40, 26, 20))
+        q.flush(.9, gloss=.6)
+        for y in (17.6, 19.2, 20.8, 22.4, 24):
+            q.poly([(15, y), (110, y - .2), (110, y + .35), (15, y + .55)], (255, 246, 224))
+        q.flush(.5, lit=False, contact=.1)
+        return q.done()
+
+    def osso():                                                   # guitarra de osso: crânio de boi, vértebras e costelas
+        q = Sculpt(124, 44)
+        bone, dk = (236, 226, 196), (150, 132, 104)
+        q.limb([(106, 20), (114, 8), (123, 3)], 6, 1.4, bone); q.limb([(106, 23), (114, 35), (123, 41)], 6, 1.4, bone)
+        q.flush(2, gloss=.4)
+        cr = noise(44 * SS, 124 * SS, [(16, 40), (40, 110)], 3)
+        for s in (-1, 1):                                         # chifres e costelas
+            q.limb([(40, 21 + s * 9), (50, 21 + s * 18), (62, 21 + s * 19)], 6, 1.4, dk)
+            for i in range(3):
+                q.limb([(10 + i * 8, 21 + s * 9), (5 + i * 8, 21 + s * 17), (11 + i * 8, 21 + s * 20)], 4, 2, bone)
+        q.flush(2, grain=cr, bump=1.6, gloss=.4)
+        q.blob([(2, 21), (6, 12), (20, 12), (34, 7), (46, 10), (49, 21), (46, 32), (34, 35), (20, 30), (6, 30)], bone)
+        q.flush(4.6, grain=cr, bump=2, gloss=.4, k=1.2)
+        for s in (-1, 1):
+            q.ell(35, 21 + s * 7.6, 4.6, 3.6, (24, 12, 16)); q.ell(9, 21 + s * 3.4, 2.4, 1.6, (40, 24, 20))
+        q.flush(1, lit=False, contact=0)
+        for s in (-1, 1):
+            q.ell(35, 21 + s * 7.6, 1.8, 1.4, (90, 255, 150))
+        q.flush(.6, lit=False, contact=0)
+        for i in range(11):                                       # o braço é uma espinha
+            x = 50 + i * 5.3
+            q.poly([(x, 17), (x + 4.4, 17), (x + 4.4, 25), (x, 25)], bone)
+            q.limb([(x + 2, 17), (x + 1, 13.6)], 2.2, 1, bone); q.limb([(x + 2, 25), (x + 1, 28.4)], 2.2, 1, bone)
+        q.flush(1.4, grain=cr, bump=1, gloss=.3)
+        for y in (18.6, 20.4, 22.2, 24):
+            q.poly([(14, y), (110, y - .2), (110, y + .35), (14, y + .55)], (150, 255, 190))
+        q.flush(.5, lit=False, contact=.1)
+        return q.done()
+    add("GUITAR", lespaul(), dither=True)
+    add("VIOLA", viola(), dither=True)
+    add("OSSO", osso(), dither=True)
     add("BASS", instrument((30, 98, 176), (24, 32, 54), True), dither=True)
     add("VIOLAO", instrument((226, 154, 78), (104, 56, 28), False), dither=True)
 
@@ -1111,6 +1225,44 @@ def make_props():
     add("BICA", p.done(), dither=True)
 
 
+def make_powers():
+    """Ícones dos ataques da Batalha, como selos de xilogravura."""
+    def seal(c):
+        p = Sculpt(28, 20, 28, 32)
+        p.poly([(1, 3), (14, 0), (27, 3), (28, 29), (14, 32), (0, 29)], (70, 40, 24))
+        p.flush(1.4, grain=p.grain(3, 0, 1.4, 16), bump=1.6)
+        p.poly([(3, 5), (14, 3), (25, 5), (25, 27), (14, 29), (3, 27)], c)
+        p.flush(1, contact=.4)
+        return p
+    p = seal((34, 36, 74))                                        # Breu: lua minguante e olhos
+    p.ell(14, 13, 8, 8, (246, 226, 150)); p.flush(1.4, gloss=.3)
+    p.ell(18, 11, 7, 7, (34, 36, 74)); p.flush(1, contact=0)
+    p.ell(9, 24, 1.7, 1.4, (255, 90, 40)); p.ell(15, 24, 1.7, 1.4, (255, 90, 40)); p.flush(.5, lit=False, contact=0)
+    add("POW_BREU", p.done(), dither=True)
+    p = seal((150, 44, 34))                                       # Corda arrebentada
+    for y in (10, 22):
+        p.limb([(4, y), (24, y)], 1.4, 1.4, (250, 236, 200), smooth=False)
+    p.limb([(4, 16), (10, 16), (12, 10), (9, 7)], 2.2, 1.2, (255, 214, 90)); p.limb([(24, 16), (18, 16), (16, 22), (20, 25)], 2.2, 1.2, (255, 214, 90))
+    p.flush(.8, gloss=.6)
+    add("POW_CORDA", p.done(), dither=True)
+    p = seal((222, 204, 160))                                     # Saci: gorro vermelho e cachimbo
+    p.ell(14, 19, 6, 7, (60, 34, 26)); p.flush(1.6)
+    p.blob([(7, 16), (9, 8), (16, 4), (22, 7), (19, 9), (21, 16), (14, 14)], (214, 24, 26)); p.flush(1.6, gloss=.3)
+    p.limb([(16, 23), (21, 24), (22, 21)], 1.6, 2.6, (120, 70, 30)); p.ell(12, 19, 1.1, 1.3, (255, 240, 210)); p.ell(16.6, 19, 1.1, 1.3, (255, 240, 210))
+    p.flush(.6)
+    add("POW_SACI", p.done(), dither=True)
+    p = seal((40, 96, 60))                                        # Dificuldade dobrada: notas despencando
+    for y in (7, 15):
+        p.poly([(6, y), (14, y + 8), (22, y), (22, y + 5), (14, y + 13), (6, y + 5)], (255, 220, 80))
+    p.flush(1, gloss=.4)
+    add("POW_DOBRO", p.done(), dither=True)
+    p = Sculpt(16, 10, 16, 16)                                    # conto de réis
+    p.ell(8, 8, 7.6, 7.6, (214, 150, 50)); p.flush(1.4, gloss=.8)
+    p.ell(8, 8, 5.2, 5.2, (250, 206, 100)); p.flush(1, gloss=.8)
+    p.poly([(7, 4.6), (9.4, 4.6), (9.4, 11.4), (7, 11.4)], (150, 90, 30)); p.flush(.5)
+    add("CONTO", p.done(), dither=True)
+
+
 def make_picture():
     im = menu_picture(152, 124).convert("RGBA")                  # duas metades: página de 8 bits tem 128 px
     add("PIC_L", im.crop((0, 0, 76, 124)), bpp=8, dither=True)
@@ -1167,7 +1319,7 @@ def main(outdir):
     big = "0123456789!%():.,-+?ABCDEFGHIJKLMNOPQRSTUVWXYZÁÂÃÇÉÊÍÓÔÕÚabcdefghijklmnopqrstuvwxyzáãçéêíóôõú"
     fonts = [make_font("FONT_S", FONT_TEXT, 13, 1.30, latin, True), make_font("FONT_L", FONT, 19, 1.55, big, True)]
     jobs = [("make_yard",), ("make_band",)] + [("make_ghost", n, f) for n, (_, k) in GHOSTS.items() for f in range(k)]
-    jobs += [("make_notes",), ("make_highway",), ("make_faces",), ("make_hud",)]
+    jobs += [("make_notes",), ("make_highway",), ("make_faces",), ("make_hud",), ("make_powers",)]
     jobs.insert(0, ("make_picture",))
     with ProcessPoolExecutor() as ex:
         todo = [r for rec in ex.map(section, jobs) for r in rec]

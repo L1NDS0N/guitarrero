@@ -120,12 +120,12 @@ def main():
         cht.write_bytes(blob)
         counts = [len(d) for d in ch["diffs"]]
         entries.append(latin(title, 40) + latin(artist, 32)
-                       + struct.pack("<BBHI4H", i + 2, sum(1 << k for k, c in enumerate(counts) if c), 0, length, *counts)
+                       + struct.pack("<BBHI4H", i + 2, sum(1 << k for k, c in enumerate(counts) if c), int(any(ch["bass"])), length, *counts)
                        + b"\0" * 8)
         files.append((cht.name, cht))
         tracks.append(wav)
         total += audio_ms + 2000
-        print(f"  faixa {i + 2:02d}  {title} - {artist}  {length // 60000}:{length // 1000 % 60:02d}  notas {counts}")
+        print(f"  faixa {i + 2:02d}  {title} - {artist}  {length // 60000}:{length // 1000 % 60:02d}  notas {counts}{' + baixo' if any(ch['bass']) else ''}")
     mins = total / 60000
     print(f"  áudio total: {mins:.1f} min")
     if mins > 98:

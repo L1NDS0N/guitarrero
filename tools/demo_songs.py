@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compõe músicas de demonstração (baião + rock) em áudio e notes.chart."""
 import wave
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -57,7 +58,7 @@ def compose(name, bpm, root, form, seed):
     bar = s16 * 16
     m = Mix(bar * len(form) + 2.5)
     gtr = Mix(bar * len(form) + 2.5)
-    ev, sp, solos = [], [], []      # ev: (tick16, dur16, grau, tipo)
+    ev, bs, sp, solos = [], [], [], []   # ev e bs (baixo): (tick16, dur16, grau, tipo)
     noise = rng.standard_normal(SR)
     for b, part in enumerate(form):
         t0 = b * bar
@@ -88,6 +89,7 @@ def compose(name, bpm, root, form, seed):
         for p, d in ((0, 3), (3, 3), (6, 2), (8, 3), (11, 3), (14, 2)):
             f = 440 * 2 ** ((midi(rootdeg + (4 if p in (6, 14) else 0), root - 24) - 69) / 12)
             m.add(t0 + p * s16, tone(f, d * s16 * .95, 6, 3), 0.26)
+            bs.append((b * 16 + p, d, rootdeg + (2 if p in (6, 14) else 0), "n"))
         # --- sanfona: resfolego nos contratempos e floreio no fim da frase
         if part != "I":
             for p, d in ((2, 2), (6, 1), (7, 1), (10, 2), (14, 2)):
@@ -128,22 +130,23 @@ def compose(name, bpm, root, form, seed):
     d = int(0.017 * SR)
     g[d:, 1] = g[d:, 1] * .7 + g[:-d, 0] * .5
     out = np.tanh((m.b + g) * 0.95) * 0.9
-    return out, ev, sp, solos
+    return out, ev, bs, sp, solos
 
 
 def lane_of(g):
     return [0, 1, 2, 3, 4][(g + 1) % 5] if g >= -1 else 0
 
 
-def make_chart(name, bpm, ev, sp, solos):
+def make_chart(name, bpm, ev, bs, sp, solos):
     q = RES // 4
     L = ["[Song]", "{", f'  Name = "{name}"', '  Artist = "Trio Fogueira"', "  Offset = 0",
          f"  Resolution = {RES}", "}", "[SyncTrack]", "{", "  0 = TS 4", f"  0 = B {int(bpm * 1000)}", "}",
          "[Events]", "{", "}"]
-    for diff, step, lanes in (("Expert", 1, 5), ("Hard", 2, 5), ("Medium", 4, 4), ("Easy", 8, 3)):
-        L += [f"[{diff}Single]", "{"]
+    for inst, diff, step, lanes in ((i, *d) for i in ("Single", "DoubleBass") for d in
+                                    (("Expert", 1, 5), ("Hard", 2, 5), ("Medium", 4, 4), ("Easy", 8, 3))):
+        L += [f"[{diff}{inst}]", "{"]
         rows = []
-        for t, d, g, kind in ev:
+        for t, d, g, kind in ev if inst == "Single" else bs:
             if t % step and not (diff == "Hard" and t % 16 in (3, 11)):
                 continue
             a = lane_of(g) % lanes
@@ -153,7 +156,7 @@ def make_chart(name, bpm, ev, sp, solos):
             ln = d * q - q // 2 if d >= 4 else 0
             rows += [(t * q, f"N {f} {ln}") for f in fr]
         rows += [(a * q, f"S 2 {n * q}") for a, n in sp]
-        for a, b in solos:
+        for a, b in solos if inst == "Single" else ():
             rows += [(a * q, "E solo"), (b * q, "E soloend")]
         L += [f"  {t} = {r}" for t, r in sorted(rows, key=lambda x: x[0])] + ["}"]
     return "\r\n".join(L) + "\r\n"
@@ -162,20 +165,25 @@ def make_chart(name, bpm, ev, sp, solos):
 SONGS = [
     ("Baião do Quintal", 126, 64, "IIAAAACCCCAAAACCCCSSSSSSSSCCCCAACC", 7),
     ("Rock da Mula sem Cabeça", 148, 62, "IIAAAAAACCCCAAAACCCCSSSSSSSSSSCCCCCCAACC", 11),
+    ("Coco do Lobisomem", 138, 60, "IIAAAACCCCAASSSSCCCCAACC", 21),
+    ("Frevo do Saci", 164, 67, "IIAAAACCCCSSSSAAAACCCCSSSSCC", 5),
+    ("Xote da Lua Cheia", 98, 62, "IIAAAACCCCAASSSSCCAA", 3),
 ]
 
 
+def make_song(dest, name, bpm, root, form, seed):
+    d = dest / name
+    wav = d / "song.wav"
+    if not wav.exists() or wav.stat().st_mtime < Path(__file__).stat().st_mtime:
+        d.mkdir(parents=True, exist_ok=True)
+        pcm, ev, bs, sp, solos = compose(name, bpm, root, form, seed)
+        (d / "notes.chart").write_text(make_chart(name, bpm, ev, bs, sp, solos), encoding="utf-8")
+        with wave.open(str(d / "song.wav"), "wb") as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
+            w.writeframes((pcm.clip(-1, 1) * 32767).astype("<i2").tobytes())
+    return d
+
+
 def generate(dest):
-    folders = []
-    for name, bpm, root, form, seed in SONGS:
-        d = dest / name
-        wav = d / "song.wav"
-        if not wav.exists() or wav.stat().st_mtime < Path(__file__).stat().st_mtime:
-            d.mkdir(parents=True, exist_ok=True)
-            pcm, ev, sp, solos = compose(name, bpm, root, form, seed)
-            (d / "notes.chart").write_text(make_chart(name, bpm, ev, sp, solos), encoding="utf-8")
-            with wave.open(str(d / "song.wav"), "wb") as w:
-                w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
-                w.writeframes((pcm.clip(-1, 1) * 32767).astype("<i2").tobytes())
-        folders.append(d)
-    return folders
+    with ProcessPoolExecutor() as ex:
+        return [f.result() for f in [ex.submit(make_song, dest, *s) for s in SONGS]]

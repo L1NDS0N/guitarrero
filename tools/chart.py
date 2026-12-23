@@ -6,7 +6,8 @@ Formato PSXCHART (.CHT, little-endian):
   12  4 x (u32 offset, u32 qtd)   Easy, Medium, Hard, Expert
   44  u32 offset, u32 qtd         batidas (ms; bit 31 = início de compasso)
   52  u32 offset, u32 qtd         solos (u32 início, u32 fim)
-  60  u32 0
+  60  4 x (u32 offset, u32 qtd)   baixo/ritmo Easy..Expert (aponta para a guitarra se não houver)
+  92  u32 1 se há trilha de baixo própria
   nota = u32 ms, u16 sustain_ms, u8 pistas (bit 0 = verde), u8 flags
 """
 import re
@@ -15,6 +16,7 @@ from bisect import bisect_right
 
 DIFFS = ["Easy", "Medium", "Hard", "Expert"]
 INSTR = ["Single", "DoubleGuitar", "DoubleRhythm", "DoubleBass", "Keyboard"]
+BASS = ["DoubleBass", "DoubleRhythm"]
 F_HOPO, F_SP, F_SP_END = 1, 2, 4
 
 
@@ -119,18 +121,30 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
     base = shift_ms - float(meta.get("Offset", 0) or 0) * 1000 - extra_delay_ms
     ms = lambda t: max(0, int(round(tempo.at(t) + base)))
 
-    diffs, solos, last_tick = [], [], 0
-    for d in DIFFS:
-        rows = next((sec[d + i] for i in INSTR if sec.get(d + i)), None)
+    solos, last_tick = [], 0
+
+    def convert(rows, phrases_from=()):
+        nonlocal last_tick
         trk, so = parse_track(rows, res) if rows else ([], [])
+        if trk and not any(n[3] & F_SP for n in trk):     # sem frases próprias: usa as da guitarra
+            extra = [r for r in phrases_from if r[1].startswith("S 2 ")]
+            trk, so = parse_track(rows + extra, res)
         conv = []
         for t, ln, mask, fl in trk:
             a = ms(t)
             s = ms(t + ln) - a if ln else 0
             conv.append((a, min(65535, s if s >= 120 else 0), mask, fl))
             last_tick = max(last_tick, t + ln)
+        return conv, so
+
+    diffs, bass = [], []
+    for d in DIFFS:
+        rows = next((sec[d + i] for i in INSTR if sec.get(d + i)), None)
+        conv, so = convert(rows)
         diffs.append(conv)
         solos = so or solos
+        low = next((sec[d + i] for i in BASS if sec.get(d + i)), None)
+        bass.append(convert(low, rows or ())[0] if low and low is not rows else [])
     if not any(diffs):
         raise ValueError("nenhuma trilha de guitarra (Easy/Medium/Hard/Expert Single)")
 
@@ -143,12 +157,12 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
         beats.append(ms(t) | (0x80000000 if measure_beat == 0 else 0))
         measure_beat = (measure_beat + 1) % num
         t += max(1, res * 4 // den)
-    return {"meta": meta, "diffs": diffs, "beats": beats,
+    return {"meta": meta, "diffs": diffs, "bass": bass, "beats": beats,
             "solos": [(ms(a), ms(b)) for a, b in solos], "end_ms": ms(last_tick)}
 
 
 def pack(ch, length_ms):
-    off, blobs, table = 64, [], []
+    off, blobs, table = 96, [], []
 
     def add(blob, n):
         nonlocal off
@@ -159,5 +173,10 @@ def pack(ch, length_ms):
         add(b"".join(struct.pack("<IHBB", *n) for n in d), len(d))
     add(struct.pack(f"<{len(ch['beats'])}I", *ch["beats"]), len(ch["beats"]))
     add(b"".join(struct.pack("<II", *s) for s in ch["solos"]), len(ch["solos"]))
-    head = b"PSXC" + struct.pack("<HHI", 1, 0, length_ms) + b"".join(struct.pack("<II", *t) for t in table)
-    return head.ljust(64, b"\0") + b"".join(blobs)
+    for i, d in enumerate(ch["bass"]):
+        if d:
+            add(b"".join(struct.pack("<IHBB", *n) for n in d), len(d))
+        else:
+            table.append(table[i])
+    head = b"PSXC" + struct.pack("<HHI", 2, 0, length_ms) + b"".join(struct.pack("<II", *t) for t in table)
+    return head + struct.pack("<I", any(ch["bass"])) + b"".join(blobs)

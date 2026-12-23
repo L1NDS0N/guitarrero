@@ -1,0 +1,60 @@
+#pragma once
+// Estado interno da partida, dividido entre play.c (regras), board.c (esteira) e hud.c.
+#include "game.h"
+#include "gfx.h"
+
+#define WINDOW      110      // ms para cada lado
+#define MAX_NOTES   6000
+#define ROCK_MAX    1000
+#define ROCK_RED    333
+#define SP_MAX      4096
+#define SP_MIN      2048
+#define SP_DRAIN_MS 16000    // barra cheia dura 16 s
+
+enum { POW_BREU, POW_CORDA, POW_SACI, POW_DOBRO, POW_COUNT };
+
+typedef struct {
+	const Note *notes;
+	int     nnotes, diff, side;               // side: 0 esquerda, 1 direita
+	int     cpu;                              // 0 = pessoa; senão, chance de acerto em 4.12
+	uint8_t state[MAX_NOTES];                 // 0 pendente, 1 acerto, 2 erro
+	int     first, combo, best, hits, misses, score, score_frac, rock;
+	int     sp, sp_on, phrase_ok, sp_want;
+	int     fresh[5];                         // instante do aperto ainda não usado (-1 = nenhum)
+	int     hold[5];                          // nota longa presa em cada pista (-1 = nenhuma)
+	int     flame[5], sp_flash, miss_flash, muted;
+	uint32_t held;
+	const char *msg;
+	int     msg_t;
+	int     needle, last_sp, pour;            // animação da HUD
+	// Esteira
+	int     appr, scroll, dark, mirror;       // aproximação em ms; rolagem x256; breu e espelho em 4.12
+	// Batalha
+	int     pow[3], npow, fx[POW_COUNT];      // fx: ms restantes de cada feitiço
+	int     cut, cut_n, think;                // corda arrebentada, apertos que faltam, relógio da CPU
+} Player;
+
+typedef struct {
+	const SongEntry *song;
+	Setup   su;
+	const uint32_t *beats, *solos;
+	int     nbeats, nsolos, beat_i;
+	int     now, dt, split, slide;
+	int     solo_i, solo_hit, solo_tot, solo_msg, last_solo_pct;
+} Game;
+
+extern Player pl[2];
+extern Game   g;
+extern const char *const pow_names[POW_COUNT];
+extern const Rgb lane_rgb[5];
+
+static inline int *rock_of(Player *p) { return g.su.mode == M_COOP ? &pl[0].rock : &p->rock; }
+
+void play_init(Player *p, int side, const uint8_t *chart, int diff, int bass);
+void play_step(Player *p, uint32_t held, uint32_t down);
+int  play_mult(const Player *p);
+int  in_solo(int ms);
+void say(Player *p, const char *s);
+
+void board_draw(Player *p);
+void hud_draw(void);

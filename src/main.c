@@ -1,26 +1,26 @@
-// Guitarrêro: boot, menu de músicas, Game Over e resultados.
+// Guitarrêro: boot, controles e fluxo entre as telas.
 #include <stdio.h>
 #include <string.h>
 #include <psxapi.h>
 #include <psxpad.h>
 #include "version.h"
-#include "game.h"
+#include "ui.h"
+#include "save.h"
 #include "gfx.h"
 #include "scene.h"
 #include "audio.h"
 
-#define MAX_SONGS 98
 #define IO_BYTES  (400 * 1024)
 
 static uint32_t  io[IO_BYTES / 4];           // texturas, sons e depois o chart
 static uint32_t  songs_raw[(16 + MAX_SONGS * 96 + 2048) / 4];
-static SongEntry *songs;
-static int       nsongs;
+SongEntry *songs;
+int nsongs, frames_since;
 int av_offset_ms;
 
 /* ---------------------------------------------------------------- controle */
 
-uint32_t pad_held, pad_down;
+uint32_t pad_held, pad_down, pads_held[2], pads_down[2];
 static uint8_t pad_buf[2][34];
 
 void pad_update(void) {
@@ -29,14 +29,18 @@ void pad_update(void) {
 		{PAD_SELECT, BTN_SP | BTN_SEL}, {PAD_UP, BTN_SP | BTN_UP}, {PAD_DOWN, BTN_DOWN}, {PAD_LEFT, BTN_LEFT},
 		{PAD_RIGHT, BTN_RIGHT}, {PAD_START, BTN_START}, {PAD_CIRCLE, BTN_CIRC}, {PAD_TRIANGLE, BTN_TRI},
 	};
-	const PADTYPE *p = (const PADTYPE *) pad_buf[0];
-	uint32_t h = 0;
-	if (p->stat == 0 && p->type != PAD_ID_MOUSE)
-		for (int i = 0; i < (int) (sizeof(map) / sizeof(map[0])); i++)
-			if (!(p->btn & map[i].raw))
-				h |= map[i].out;
-	pad_down = h & ~pad_held;
-	pad_held = h;
+	for (int k = 0; k < 2; k++) {
+		const PADTYPE *p = (const PADTYPE *) pad_buf[k];
+		uint32_t h = 0;
+		if (p->stat == 0 && p->type != PAD_ID_MOUSE)
+			for (int i = 0; i < (int) (sizeof(map) / sizeof(map[0])); i++)
+				if (!(p->btn & map[i].raw))
+					h |= map[i].out;
+		pads_down[k] = h & ~pads_held[k];
+		pads_held[k] = h;
+	}
+	pad_down = pads_down[0] | pads_down[1];
+	pad_held = pads_held[0] | pads_held[1];
 }
 
 /* ---------------------------------------------------------------- telas */
@@ -49,138 +53,23 @@ static void loading(const char *s) {
 	}
 }
 
-static int frames_since;               // vblanks na tela atual
-static void idle_frame(void) {
+void idle_frame(void) {
 	gfx_end();
 	sfx_update();
 	frames_since += frame_dt;
 }
 
-static int menu(int *sel, int *diff) {
-	#define ROWS 6
-	char t[64];
-	SceneState sc = {.mult = 2, .zoom = 600, .haunt = 1};
-	int top = 0, open = 0;
-	scene_reset(600);
-	sfx_ambience(1);
+void screen_begin(const char *name) {
+	printf("[TELA] %s\n", name);
 	frames_since = 0;
-	for (;;) {
-		pad_update();
-		if (pad_down & BTN_UP)   *sel = (*sel + nsongs - 1) % nsongs;
-		if (pad_down & BTN_DOWN) *sel = (*sel + 1) % nsongs;
-		const SongEntry *s = &songs[*sel];
-		if (pad_down & BTN_LEFT)  do *diff = (*diff + 3) & 3; while (!(s->diffs >> *diff & 1));
-		if (pad_down & BTN_RIGHT) do *diff = (*diff + 1) & 3; while (!(s->diffs >> *diff & 1));
-		while (!(s->diffs >> *diff & 1)) *diff = (*diff + 3) & 3;
-		if (pad_down & BTN_L1) av_offset_ms = clampi(av_offset_ms - 5, -200, 300);
-		if (pad_down & BTN_R1) av_offset_ms = clampi(av_offset_ms + 5, -200, 300);
-		int go = pad_down & (BTN_CROSS | BTN_START);
+	pad_down = pads_down[0] = pads_down[1] = 0;
+}
+
+int auto_done(uint32_t mask) {
 #ifdef AUTOPLAY
-		go = frames_since > 300;
+	if (frames_since > 420) return 1;
 #endif
-		if (go) return 1;
-
-		if (*sel < top) top = *sel;
-		if (*sel >= top + ROWS) top = *sel - ROWS + 1;
-		open += (0 - open) / 4;
-
-		gfx_begin();
-		scene_draw(&sc);
-		spr_draw(Z_UI, SPR_LOGO, 132, 6 + (isin(frame_no * 20) * 2 >> 12), 248, 60, WHITE, 0);
-		panel(Z_PANEL, 12, 70, 312, 148);
-		for (int i = 0; i < ROWS && top + i < nsongs; i++) {
-			int y = 82 + i * 15, on = top + i == *sel;
-			if (on) rect_f(Z_PANEL - 1, 22, y - 1, 292, 15, RGB(178, 52, 28), 0);
-			text_ex(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 28, y, TXT_LEFT, songs[top + i].title, on ? RGB(128, 120, 100) : INKC, 256, 280);
-		}
-		if (top > 0) text(Z_UI, FONT_S | FONT_INK, 306, 78, TXT_RIGHT, "^", INKC);
-		if (top + ROWS < nsongs) text(Z_UI, FONT_S | FONT_INK, 306, 158, TXT_RIGHT, "v", INKC);
-		rect_f(Z_PANEL - 1, 24, 174, 288, 1, RGB(26, 16, 14), 0);
-		sprintf(t, "%s  %d:%02d", s->artist, (int) s->length_ms / 60000, (int) s->length_ms / 1000 % 60);
-		text_ex(Z_UI, FONT_S | FONT_INK, 28, 175, TXT_LEFT, t, RGB(170, 110, 90), 256, 280);
-		sprintf(t, "< %s >  %d notas", diff_names[*diff], s->notes[*diff]);
-		text(Z_UI, FONT_S | FONT_INK, 28, 188, TXT_LEFT, t, INKC);
-
-		text(Z_UI, FONT_S, 506, 4, TXT_RIGHT, VERSION, RGB(70, 66, 72));
-		panel(Z_PANEL, 332, 70, 172, 148);
-		spr_draw(Z_UI, SPR_PIC_L, 342, 82, 76, 124, WHITE, 0);
-		spr_draw(Z_UI, SPR_PIC_R, 418, 82, 76, 124, WHITE, 0);
-		sprintf(t, "X: tocar    Setas: escolher    L1/R1: atraso da TV %d ms", av_offset_ms);
-		text(Z_UI, FONT_S, 256, 221, TXT_CENTER, t, RGB(120, 104, 84));
-		idle_frame();
-	}
-}
-
-static void wait_or_auto(int *done, uint32_t mask) {
-	if (frames_since > 30 && (pad_down & mask)) *done = 1;
-#ifdef AUTOPLAY
-	if (frames_since > 420) *done = 1;
-#endif
-}
-
-static int game_over(const Result *r) {
-	SceneState sc = {.mult = 0, .dead = 1, .scared = 1, .zoom = 900};
-	int done = 0;
-	char t[48];
-	sfx_boo();
-	frames_since = 0;
-	int slam = 0;
-	while (!done) {
-		pad_update();
-		if (frames_since > 30 && (pad_down & BTN_CIRC)) return 0;
-		wait_or_auto(&done, BTN_CROSS | BTN_START);
-		if (!slam && frames_since > 40) { slam = 1; sfx_play(SFX_GAMEOVER); }
-		int sh = slam && frames_since < 56 ? (frames_since & 2 ? 3 : -3) : 0;
-		gfx_begin();
-		scene_draw(&sc);
-		if (slam) {
-			panel(Z_PANEL, 20, 70 + sh, 472, 122);
-			text(Z_UI, FONT_L | FONT_INK, 256, 90 + sh, TXT_CENTER, "CORREU PRA DENTRO", RGB(200, 70, 50));
-			text(Z_UI, FONT_L | FONT_INK, 256, 114 + sh, TXT_CENTER, "DE CASA!", RGB(200, 70, 50));
-			sprintf(t, "Aguentou %d de %d notas", r->hits, r->total);
-			text(Z_UI, FONT_S | FONT_INK, 256, 142, TXT_CENTER, t, INKC);
-			text(Z_UI, FONT_S | FONT_INK, 256, 158, TXT_CENTER, "X: tentar de novo    Bola: sair", INKC);
-		}
-		idle_frame();
-	}
-	return 1;
-}
-
-static void results(const SongEntry *s, int diff, const Result *r) {
-	SceneState sc = {.mult = 3, .zoom = 600, .haunt = 1};
-	int done = 0;
-	char t[64];
-	const char *title = r->pct >= 95 ? "Lenda do Sert\xE3o" : r->pct >= 80 ? "Cabra da Peste"
-		: r->pct >= 60 ? "Tocador de Viola" : "Assombrou at\xE9 os cachorro";
-	sfx_ambience(1);
-	frames_since = 0;
-	while (!done) {
-		pad_update();
-		wait_or_auto(&done, BTN_CROSS | BTN_START);
-		gfx_begin();
-		scene_draw(&sc);
-		panel(Z_PANEL, 40, 14, 432, 206);
-		text_ex(Z_UI, FONT_S | FONT_INK, 256, 27, TXT_CENTER, s->title, INKC, 256, 400);
-		text(Z_UI, FONT_S | FONT_INK, 256, 41, TXT_CENTER, diff_names[diff], RGB(170, 110, 90));
-		for (int i = 0; i < 5; i++) {
-			int t0 = frames_since - 20 - i * 14, on = i < r->stars && t0 > 0;
-			int g = on && t0 < 10 ? 10 - t0 : 0;
-			spr_draw(Z_UI, on ? SPR_STAR_ON : SPR_STAR_OFF, 126 + i * 54 - g, 58 - g / 2, 48 + g * 2, 30 + g, WHITE, 0);
-		}
-		text(Z_UI, FONT_L | FONT_INK, 256, 94, TXT_CENTER, title, RGB(200, 70, 50));
-		rect_f(Z_PANEL - 1, 70, 121, 372, 1, RGB(26, 16, 14), 0);
-		static const char *const lab[4] = {"Pontos", "Acertos", "Precis\xE3o", "Maior sequ\xEAncia"};
-		for (int i = 0; i < 4; i++) {
-			if (i == 0) sprintf(t, "%d", r->score);
-			if (i == 1) sprintf(t, "%d / %d", r->hits, r->total);
-			if (i == 2) sprintf(t, "%d%%", r->pct);
-			if (i == 3) sprintf(t, "%d", r->best);
-			text(Z_UI, FONT_S | FONT_INK, 80, 128 + i * 15, TXT_LEFT, lab[i], INKC);
-			text(Z_UI, FONT_S | FONT_INK, 432, 128 + i * 15, TXT_RIGHT, t, INKC);
-		}
-		text(Z_UI, FONT_S | FONT_INK, 256, 189, TXT_CENTER, "X: voltar", RGB(170, 110, 90));
-		idle_frame();
-	}
+	return frames_since > 30 && (pad_down & mask);
 }
 
 static void halt(const char *s) {
@@ -188,9 +77,68 @@ static void halt(const char *s) {
 	for (;;) loading(s);
 }
 
+// Toca uma música (ou o duelo final, sel == nsongs), paga os contos e grava o progresso.
+static void play(int item, int career, int sel, Setup su) {
+	int duel = career >= 0 && sel == nsongs, s = duel ? nsongs - 1 : sel;
+	if (duel) {
+		su.mode  = M_BATTLE;
+		su.boss  = career ? BOSS_MULA : BOSS_LOBO;
+		su.cpu2  = 1;
+		su.merge = career;                     // a dupla divide o braço contra a Mula
+		su.diff[1] = su.diff[0];
+	}
+	sfx_ambience(0);
+	loading("ACENDENDO A FOGUEIRA...");
+	char path[32];
+	sprintf(path, "\\CHARTS\\SONG%02d.CHT;1", s);
+	if (!cd_load(path, io, sizeof(io)) || memcmp(io, "PSXC", 4) || ((const uint16_t *) io)[2] != 2)
+		return;
+	Outcome o;
+	int end;
+	do {
+		end = game_play(&songs[s], (const uint8_t *) io, &su, &o);
+		const Result *a = &o.p[0], *b = &o.p[1];
+		printf("[FIM] fim=%d acertos=%d/%d pct=%d estrelas=%d pontos=%d maxerr=%d\n",
+			end, a->hits, a->total, a->pct, a->stars, a->score, clock_max_err_ms);
+		if (su.mode != M_SOLO)
+			printf("[FIM2] modo=%d acertos=%d/%d pontos=%d rock=%d,%d vencedor=%d\n", su.mode, b->hits, b->total, b->score, a->rock, b->rock, o.winner);
+		if (end == END_FAILED && game_over(&o)) end = END_RESTART;
+	} while (end == END_RESTART);
+	if (end != END_FINISHED) return;
+
+	int won = su.mode != M_BATTLE || !o.winner;
+	int stars = su.mode == M_COOP ? (o.p[0].stars + o.p[1].stars) / 2 : o.p[0].stars;
+	int pay = !won ? 10 : duel ? 500 : su.mode == M_BATTLE ? 100 : stars * (10 + su.diff[0] * 10);
+	int encore = 0, night = 0, first_boss = 0;
+	if (career >= 0 && won) {
+		int had_enc = s + 1 < nsongs ? career_song_open(career, s + 1) : 1, had_boss = career_boss_open(career);
+		int enc = -1, enc_was = 0;
+		for (int i = s; i < nsongs && enc < 0; i++) if (career_is_encore(i)) enc = i;
+		if (enc >= 0) enc_was = career_song_open(career, enc);
+		if (duel) {
+			first_boss = !save.boss[career];
+			save.boss[career] = 1;
+		} else {
+			uint8_t *st = song_stars(s, career);
+			if (stars > *st) *st = stars;
+			encore = enc >= 0 && enc != s && !enc_was && career_song_open(career, enc);
+			night  = s + 1 < nsongs ? !encore && !had_enc && career_song_open(career, s + 1) : had_boss ? 0 : 2;
+		}
+	}
+	save.contos = clampi(save.contos + pay, 0, 999999);
+	save.av_offset = av_offset_ms;
+	save_store();
+	results(&songs[s], &su, &o, pay);
+	if (encore)     notice("BIS! BIS! BIS!", "A roda pediu mais uma: m\xFAsica encore liberada");
+	if (night == 1) notice("Amanheceu!", "A pr\xF3xima noite est\xE1 aberta");
+	if (night == 2) notice("Sil\xEAncio no mato...", career ? "A Mula sem Cabe\xE7" "a quer duelo" : "O Lobisomem quer duelo");
+	if (first_boss) notice("LENDA DO SERT\xC3O!", career ? "A Mula virou montaria. Carreira completa!" : "O Lobisomem pediu arrego. Carreira completa!");
+}
+
 int main(void) {
 	gfx_init();
 	cd_init();
+	save_init();
 	InitPAD(pad_buf[0], 34, pad_buf[1], 34);
 	StartPAD();
 	ChangeClearPAD(0);
@@ -205,29 +153,30 @@ int main(void) {
 	songs  = (SongEntry *) (songs_raw + 4);
 	printf("[BOOT] %d musicas, versao %s\n", nsongs, VERSION);
 
-	int sel = 0, diff = 1;
+	save_load();
+	equip = save.equip;
+	av_offset_ms = save.av_offset;
+
+	int item = MI_QUICK, sel[MI_COUNT] = {0};
+	Setup base[MI_COUNT];
+	memset(base, 0, sizeof(base));
+	for (int i = 0; i < MI_COUNT; i++) {
 #ifdef AUTOPLAY
-	diff = 3;
+		base[i].diff[0] = base[i].diff[1] = 3;
+#else
+		base[i].diff[0] = base[i].diff[1] = 1;
 #endif
+	}
+	base[MI_DUPLA].mode = base[MI_COOP].mode = M_COOP;
+	base[MI_BATTLE] = (Setup) {.mode = M_BATTLE, .diff = {base[0].diff[0], base[0].diff[0]}, .cpu2 = 1, .boss = BOSS_LOBO};
 	for (;;) {
-		menu(&sel, &diff);
-		sfx_ambience(0);
-		loading("ACENDENDO A FOGUEIRA...");
-		char path[32];
-		sprintf(path, "\\CHARTS\\SONG%02d.CHT;1", sel);
-		if (!cd_load(path, io, sizeof(io)) || memcmp(io, "PSXC", 4))
-			continue;
-		Result r;
-		int end;
-		do {
-			end = game_play(&songs[sel], (const uint8_t *) io, diff, &r);
-			printf("[FIM] fim=%d acertos=%d/%d pct=%d estrelas=%d pontos=%d maxerr=%d\n",
-				end, r.hits, r.total, r.pct, r.stars, r.score, clock_max_err_ms);
-			if (end == END_FINISHED) results(&songs[sel], diff, &r);
-			if (end == END_FAILED && game_over(&r)) end = END_RESTART;
-		} while (end == END_RESTART);
-#ifdef AUTOPLAY
-		sel = (sel + 1) % nsongs;
-#endif
+		main_menu(&item);
+		if (item == MI_SHOP) { shop(); continue; }
+		int career = item == MI_SOLO ? 0 : item == MI_DUPLA ? 1 : -1;
+		while (career >= 0 ? career_select(career, &sel[item], &base[item]) : song_select(base[item].mode, &sel[item], &base[item])) {
+			play(item, career, sel[item], base[item]);
+			sfx_ambience(1);
+		}
+		if (save.av_offset != av_offset_ms) { save.av_offset = av_offset_ms; save_store(); }
 	}
 }

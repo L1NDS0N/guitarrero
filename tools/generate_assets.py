@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Gera toda a arte (xilogravura/cordel), grava .TIM, TEX.PAK e assets_gen.h."""
+import json
 import math
 import random
 import struct
@@ -1315,6 +1316,22 @@ def make_font(name, path, size, sx, chars, outline):
     return H, glyphs
 
 
+def web_atlas(outdir):
+    """Os mesmos sprites num PNG só, com a posição de cada um, para a versão web."""
+    items = sorted(((n, im.convert("RGBA")) for n, im in MANIFEST.items() if not n.startswith("FONT")), key=lambda r: -r[1].height)
+    sheet, pos = Image.new("RGBA", (1024, 1024)), {}
+    x = y = rowh = 0
+    for n, im in items:
+        if x + im.width > 1024:
+            x, y, rowh = 0, y + rowh + 2, 0
+        sheet.paste(im, (x, y))
+        pos[n] = [x, y, im.width, im.height]
+        x, rowh = x + im.width + 2, max(rowh, im.height)
+    assert y + rowh <= 1024, "atlas da web cheio"
+    sheet.crop((0, 0, 1024, y + rowh)).save(outdir / "atlas.png", optimize=True)
+    (outdir / "atlas.json").write_text(json.dumps(pos, separators=(",", ":")) + "\n")
+
+
 def main(outdir):
     outdir.mkdir(parents=True, exist_ok=True)
     make_fire()
@@ -1372,6 +1389,7 @@ def main(outdir):
         sheet.alpha_composite(im.convert("RGBA"), (x, y))
         x, rowh = x + im.width + 4, max(rowh, im.height)
     sheet.crop((0, 0, 1040, y + rowh)).save(outdir / "contact_sheet.png")
+    web_atlas(outdir)
     used = sum(p["bpp"] > 0 for p in V.pages)
     print(f"  {len(V.tims)} TIMs, {len(pak) // 1024} KB, {used}/16 páginas de textura, "
           f"{sum(255 - p['top'] for p in V.pages) * 100 // 4080}% de sobra")

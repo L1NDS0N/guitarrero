@@ -1,0 +1,114 @@
+// Regras da partida, iguais às do PS1 (src/play.c). Sem DOM: roda também no Node, nos testes.
+export const WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048;
+export const LANES = [2, 4, 5, 6];
+export const APPROACH = [2100, 1800, 1500, 1250];
+const ROCK_MISS = [24, 30, 36, 40], SP_MS = 16000, HOPO = 1, SP = 2, SP_END = 4;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+export class Play {
+  constructor(chart, diff, lanes, { auto = false, on = () => {} } = {}) {
+    const col = 3 + LANES.indexOf(lanes);
+    this.notes = chart.notes[diff].map(n => ({ ms: n[0], sus: n[1], flags: n[2], mask: n[col], st: 0 }));
+    Object.assign(this, { diff, lanes, auto, on, first: 0, combo: 0, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
+      rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, spFlash: 0, held: 0 });
+    this.fresh = Array(lanes).fill(-1);
+    this.hold = Array(lanes).fill(null);
+    this.flame = Array(lanes).fill(0);
+  }
+
+  get mult() {
+    const m = this.combo >= 30 ? 4 : this.combo >= 20 ? 3 : this.combo >= 10 ? 2 : 1;
+    return this.spOn ? m * 2 : m;
+  }
+  get failed() { return this.rock <= 0; }
+  get pct() { return this.notes.length ? Math.floor(this.hits * 100 / this.notes.length) : 0; }
+  get stars() { const p = this.pct; return p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1; }
+
+  #rock(d) { this.rock = clamp(this.rock + d, 0, ROCK_MAX); }
+  #drop() { this.combo = 0; this.missFlash = 230; this.on('miss'); }
+
+  #hit(n) {
+    n.st = 1;
+    this.hits++;
+    this.best = Math.max(this.best, ++this.combo);
+    let chord = 0;
+    for (let l = 0; l < this.lanes; l++) if (n.mask >> l & 1) {
+      chord++;
+      this.fresh[l] = -1;
+      this.flame[l] = 300;
+      this.hold[l] = n.sus ? n : null;
+    }
+    this.score += 50 * chord * this.mult;
+    this.#rock(this.spOn ? 24 : 11);
+    this.on('hit');
+    if (n.flags & SP_END) {
+      if (this.phraseOk) { this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 4); this.spFlash = 500; }
+      this.phraseOk = true;
+    }
+    const cheer = { 50: 'Arretado! (50)', 100: 'Vixe Maria! (100)', 200: 'Coragem da peste! (200)' }[this.combo];
+    if (cheer) this.on('msg', cheer);
+  }
+
+  #miss(n) {
+    n.st = 2;
+    this.misses++;
+    if (n.flags & SP) this.phraseOk = !!(n.flags & SP_END);
+    this.#rock(-ROCK_MISS[this.diff]);
+    this.#drop();
+  }
+
+  star() {
+    if (this.spOn || this.sp < SP_MIN) return false;
+    this.spOn = true;
+    this.on('star');
+    this.on('msg', 'Fogo assombrado!');
+    return true;
+  }
+
+  // now em ms; held e down são máscaras de pistas
+  step(now, held, down) {
+    const dt = clamp(now - this.now, 0, 100), N = this.notes;
+    this.now = now;
+    if (this.auto) {
+      down = held = 0;
+      for (let i = this.first; i < N.length && N[i].ms <= now; i++) if (!N[i].st) down |= N[i].mask;
+      this.hold.forEach((h, l) => { if (h) held |= 1 << l; });
+      held |= down;
+      if (this.sp >= SP_MIN) this.star();
+    }
+    this.held = held;
+    for (let l = 0; l < this.lanes; l++) if (down >> l & 1) this.fresh[l] = now;
+
+    let covered = 0;
+    for (let i = this.first; i < N.length && N[i].ms <= now + WINDOW; i++) {
+      const n = N[i];
+      if (n.st) continue;
+      if (n.ms < now - WINDOW) { this.#miss(n); continue; }
+      let ok = true;
+      for (let l = 0; l < this.lanes; l++) if ((n.mask >> l & 1) && this.fresh[l] < 0) ok = false;
+      if (ok) this.#hit(n); else covered |= n.mask;
+    }
+    while (this.first < N.length && N[this.first].st) this.first++;
+
+    for (let l = 0; l < this.lanes; l++) if (this.fresh[l] >= 0) {
+      if (!(covered >> l & 1)) {                 // aperto sem nota por perto
+        this.fresh[l] = -1;
+        if (this.first < N.length || this.combo) { this.#rock(-ROCK_MISS[this.diff] / 2); this.#drop(); }
+      } else if (now - this.fresh[l] > WINDOW) this.fresh[l] = -1;
+    }
+    for (let l = 0; l < this.lanes; l++) {
+      const n = this.hold[l];
+      if (!n) continue;
+      if (now >= n.ms + n.sus || !(held >> l & 1)) { this.hold[l] = null; continue; }
+      this.frac += dt * 50 * this.mult;
+      this.flame[l] = Math.max(this.flame[l], 100);
+    }
+    this.score += Math.floor(this.frac / 1000);
+    this.frac %= 1000;
+    if (this.spOn && (this.sp -= dt * SP_MAX / SP_MS) <= 0) { this.sp = 0; this.spOn = false; }
+    for (let l = 0; l < this.lanes; l++) this.flame[l] = Math.max(0, this.flame[l] - dt);
+    this.missFlash = Math.max(0, this.missFlash - dt);
+    this.spFlash = Math.max(0, this.spFlash - dt);
+  }
+}
+export { HOPO, SP };

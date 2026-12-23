@@ -124,6 +124,13 @@ def mark_sp(out, sp):
             inside[-1][3] |= F_SP_END
 
 
+def _widths(notes, tempo):
+    """Máscaras das mesmas notas em 2, 4, 5 e 6 pistas (versões web e Android)."""
+    five = [n[2] for n in notes]
+    return list(zip(chart_reducer.squeeze(five, 2), chart_reducer.squeeze(five, 4), five,
+                    (n[2] for n in chart_reducer.six(notes, tempo))))
+
+
 def parse(path, extra_delay_ms=0, shift_ms=0):
     """Devolve dict com metadados e trilhas em ms já deslocadas por shift_ms."""
     sec = sections(read_text(path))
@@ -174,6 +181,7 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
 
     guitar, src = instrument(INSTR)
     diffs = [convert(t) for t in guitar]
+    by_lanes = [_widths(t, tempo) for t in guitar[:4]]
     if not any(diffs):
         raise ValueError("nenhuma trilha de guitarra (Easy/Medium/Hard/Expert Single)")
     lead = next(i for i in INSTR if any(sec.get(d + i) for d in DIFFS))
@@ -190,7 +198,7 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
         beats.append(ms(t) | (0x80000000 if measure_beat == 0 else 0))
         measure_beat = (measure_beat + 1) % num
         t += max(1, res * 4 // den)
-    return {"meta": meta, "diffs": diffs, "bass": bass, "beats": beats,
+    return {"meta": meta, "diffs": diffs, "by_lanes": by_lanes, "bass": bass, "beats": beats,
             "solos": [(ms(a), ms(b)) for a, b in solos], "end_ms": ms(last_tick)}
 
 

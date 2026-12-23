@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deriva dificuldades do Expert: Hard, Medium, Easy e a trilha de 6 cordas.
+"""Deriva dificuldades do Expert (Hard, Medium, Easy) e versões de 2, 4 e 6 pistas.
 
 As notas são listas [tick, duração, máscara, flags]. O espaçamento mínimo é medido em ms pelo
 SyncTrack, então uma música rápida perde mais notas que uma lenta na mesma dificuldade.
@@ -39,19 +39,29 @@ def _thin(notes, tempo, min_ms):
 def reduce(expert, tempo, diff):
     min_ms, width, chord = RULES[diff]
     kept, out = _thin(expert, tempo, min_ms), []
-    prev_src = prev_dst = None
-    for i, (t, ln, mask, fl) in enumerate(kept):
+    dst = squeeze([n[2] for n in kept], width, chord)
+    for i, (t, ln, _, fl) in enumerate(kept):
+        if i + 1 < len(kept):
+            ln = min(ln, max(0, kept[i + 1][0] - t - tempo.res // 8))
+        out.append([t, ln, dst[i], fl if diff == "Hard" else 0])
+    return out
+
+
+def squeeze(masks, width, chord=2):
+    """Leva cinco pistas para width pistas mantendo o desenho da melodia: o grave fica à esquerda, o agudo
+    à direita, e notas vizinhas diferentes continuam diferentes. Com 2 ou 4 pistas o resultado se divide
+    igual entre as duas mãos (controles nas laterais da tela)."""
+    out, prev_src, prev_dst = [], None, None
+    for mask in masks:
         ls = lanes(mask)
         ls = [ls[0]] if chord == 1 or len(ls) == 1 else [ls[0], ls[-1]]
         dst = [(l * (width - 1) * 2 + 4) // 8 for l in ls]
         if len(dst) == 2 and dst[0] == dst[1]:
             dst[0 if dst[1] else 1] += -1 if dst[1] else 1
         if len(dst) == 1 and prev_src is not None and len(prev_src) == 1 and ls != prev_src and dst == prev_dst:
-            up = 1 if ls[0] > prev_src[0] else -1     # notas diferentes continuam diferentes
+            up = 1 if ls[0] > prev_src[0] else -1
             dst = [dst[0] + up if 0 <= dst[0] + up < width else dst[0] - up]
-        if i + 1 < len(kept):
-            ln = min(ln, max(0, kept[i + 1][0] - t - tempo.res // 8))
-        out.append([t, ln, sum(1 << l for l in set(dst)), fl if diff == "Hard" else 0])
+        out.append(sum(1 << l for l in set(dst)))
         prev_src, prev_dst = ls, dst
     return out
 

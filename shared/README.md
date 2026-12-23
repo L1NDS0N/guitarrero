@@ -1,0 +1,32 @@
+# Formato comum das notas
+
+Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `make web`; não edite à mão.
+`web/data/` é uma cópia desta pasta, porque o site publica só o que está em `web/`.
+
+## `catalog.json`: carregado na abertura
+
+| Campo | Significado |
+|---|---|
+| `v` | versão do formato (1) |
+| `lead_ms` | silêncio no começo de cada áudio; os tempos das notas já contam com ele |
+| `difficulties`, `lanes` | nomes das dificuldades e números de trilhas, na ordem usada nas notas |
+| `categories[]` | `id` e `name`; só entram as que têm música |
+| `songs[]` | `id`, `title`, `artist`, `category`, `length_ms`, `notes` (total por dificuldade), `chart`, `audio` |
+
+## `charts/<id>.json`: carregado quando a música é escolhida
+
+| Campo | Significado |
+|---|---|
+| `beats` | tempo de cada batida, em ms |
+| `bars` | índices de `beats` que abrem compasso |
+| `solos` | trechos `[início, fim]` em ms |
+| `notes[dificuldade][]` | `[ms, duração, marcas, m2, m4, m5, m6]` |
+
+- `duração` em ms, 0 para nota curta
+- `marcas`: 1 HO-PO, 2 faz parte de uma frase de Star Power, 4 última nota da frase
+- `m2`, `m4`, `m5` e `m6`: máscara de trilhas para 2, 4, 5 e 6 trilhas; o bit 0 é a trilha da esquerda
+
+## Regras que todas as versões seguem
+
+Janela de ±110 ms, sem palhetada, 50 pontos por nota, multiplicador 2x, 3x e 4x a partir de 10, 20 e 30 acertos
+seguidos, dobrado no Star Power. A referência é `src/play.c`; a cópia em JavaScript é `web/js/game.js`.

@@ -8,6 +8,7 @@ Também mostra o TTY do PS1 (printf do jogo).
 import argparse
 import ctypes as C
 import os
+import re
 import sys
 import tempfile
 import wave
@@ -37,7 +38,7 @@ def parse_press(s):
     return out
 
 
-def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=None):
+def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=None, stamp=False):
     core = core or Path(os.environ.get("TOOLCHAINS", Path.home() / "toolchains")) / "cores/pcsx_rearmed_libretro.so"
     os.environ.setdefault("PSX_TTY", "1")
     lib = C.CDLL(str(core))
@@ -49,7 +50,8 @@ def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=
 
     def on_log(level, fmt, msg):  # só trata o formato "%s", o que o SysPrintf usa
         if fmt == b"%s" and msg:
-            sys.stdout.write(C.string_at(msg).decode("latin-1"))
+            txt = C.string_at(msg).decode("latin-1")
+            sys.stdout.write(re.sub(r"(?m)^\[", f"@{state['frame']} [", txt) if stamp else txt)
     logger = C.CFUNCTYPE(None, C.c_int, C.c_char_p, C.c_void_p)(on_log)
 
     def env(cmd, data):
@@ -140,7 +142,8 @@ if __name__ == "__main__":
     ap.add_argument("--press", default="")
     ap.add_argument("--wav")
     ap.add_argument("--state", help="grava o save state final (inclui a VRAM)")
+    ap.add_argument("--stamp", action="store_true", help="mostra o quadro (@n) em cada linha do TTY")
     a = ap.parse_args()
-    run(a.cue, a.frames, {int(s) for s in a.shot.split(",") if s}, a.out, parse_press(a.press), a.wav, vram=a.state)
+    run(a.cue, a.frames, {int(s) for s in a.shot.split(",") if s}, a.out, parse_press(a.press), a.wav, vram=a.state, stamp=a.stamp)
     sys.stdout.flush()
     os._exit(0)

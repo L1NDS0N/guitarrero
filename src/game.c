@@ -485,6 +485,8 @@ int game_play(const SongEntry *song, const uint8_t *chart, int d, Result *out) {
 		song_update();
 		now = song_ms() - av_offset_ms;
 		dt_ms = clampi(now - prev, 0, 100);
+		if (now >= 1000 && prev < 1000)            // referência para o teste que aperta botões
+			printf("[SOM] t=%d\n", now);
 		prev = now;
 		if (!song_running() && frame_no - start_frame > 60 * 15) {
 			printf("[CLK] a faixa nao tocou\n");

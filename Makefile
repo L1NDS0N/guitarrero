@@ -9,7 +9,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 ART := $(wildcard tools/generate_assets.py tools/sculpt.py tools/render3d.py tools/tim.py tools/common.py assets/raw/*) $(shell find assets/faces -type f)
 SND := $(wildcard tools/build_sfx.py tools/common.py) $(shell find assets/sfx -type f)
 
-.PHONY: all setup assets build disc disc-auto test-e2e clean
+.PHONY: all setup assets build disc discs disc-auto import missing test-e2e clean
 all: disc
 
 setup:
@@ -29,8 +29,26 @@ build: assets
 	@if mipsel-none-elf-nm $(B)/guitar.elf | grep -E ' __(add|sub|mul|div|fix|float|extend|trunc)[a-z]*[sd]f'; then \
 		echo "ERRO: ponto flutuante no executável"; exit 1; fi
 
+# make disc            -> dist/guitarrero.* com o que estiver em songs_input (fora dos volumes)
+# make disc DISC=Vol2  -> build/discs/GH3_Sertao_Vol2_*.chd    make discs -> todos os volumes com música
+SONGS ?= songs_input
+VOLUMES = $(notdir $(wildcard $(SONGS)/Vol[0-9]*))
+VOL = $(PY) tools/build_disc.py --exe $(B)/guitar.exe --assets $(B)/gen --songs $(SONGS) --disc
 disc: build
+ifdef DISC
+	$(VOL) $(DISC)
+else
 	$(PY) tools/build_disc.py --exe $(B)/guitar.exe --assets $(B)/gen --work $(B)/disc --out dist/guitarrero
+endif
+
+discs: build
+	@test -n "$(VOLUMES)" || { echo "Nenhum volume em $(SONGS). Use: make import FROM=/pasta/das/musicas"; exit 1; }
+	@set -e; for v in $(VOLUMES); do echo "== $$v"; $(VOL) $$v; done
+
+import:
+	$(PY) tools/pipeline/library.py importar "$(FROM)"
+missing:
+	$(PY) tools/pipeline/library.py faltando $(DISC)
 
 disc-auto: build
 	$(PY) tools/build_disc.py --exe $(B)/guitar_auto.exe --assets $(B)/gen --work $(B)/disc_auto --out $(B)/auto/guitarrero_auto --no-chd

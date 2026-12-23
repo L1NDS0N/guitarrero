@@ -3,18 +3,23 @@
 
 Formato PSXCHART (.CHT, little-endian):
   0   'PSXC'  u16 versão  u16 0   u32 duração_ms
-  12  4 x (u32 offset, u32 qtd)   Easy, Medium, Hard, Expert
-  44  u32 offset, u32 qtd         batidas (ms; bit 31 = início de compasso)
-  52  u32 offset, u32 qtd         solos (u32 início, u32 fim)
-  60  4 x (u32 offset, u32 qtd)   baixo/ritmo Easy..Expert (aponta para a guitarra se não houver)
-  92  u32 1 se há trilha de baixo própria
-  nota = u32 ms, u16 sustain_ms, u8 pistas (bit 0 = verde), u8 flags
+  12  5 x (u32 offset, u32 qtd)   Easy, Medium, Hard, Expert, 6 Cordas
+  52  u32 offset, u32 qtd         batidas (ms; bit 31 = início de compasso)
+  60  u32 offset, u32 qtd         solos (u32 início, u32 fim)
+  68  5 x (u32 offset, u32 qtd)   baixo/ritmo Easy..6 Cordas (aponta para a guitarra se não houver)
+  108 u32 1 se há trilha de baixo própria
+  nota = u32 ms, u16 sustain_ms, u8 pistas (bit 0 = verde, bit 5 = roxa), u8 flags
+
+Dificuldades ausentes são derivadas do Expert por pipeline/chart_reducer.py. Uma seção [Expert6Single]
+(N 8 = pista roxa) tem precedência sobre a trilha de 6 cordas derivada.
 """
 import re
 import struct
 from bisect import bisect_right
 
-DIFFS = ["Easy", "Medium", "Hard", "Expert"]
+from pipeline import chart_reducer
+
+DIFFS = ["Easy", "Medium", "Hard", "Expert", "Expert6"]
 INSTR = ["Single", "DoubleGuitar", "DoubleRhythm", "DoubleBass", "Keyboard"]
 BASS = ["DoubleBass", "DoubleRhythm"]
 F_HOPO, F_SP, F_SP_END = 1, 2, 4
@@ -80,6 +85,9 @@ def parse_track(rows, res):
             elif lane < 5:
                 n["mask"] |= 1 << lane
                 n["len"] = max(n["len"], ln)
+            elif lane == 8:            # sexta corda
+                n["mask"] |= 32
+                n["len"] = max(n["len"], ln)
             elif lane == 5:
                 n["flip"] = True
             elif lane == 6:
@@ -103,13 +111,17 @@ def parse_track(rows, res):
             hopo = not hopo
         out.append([t, n["len"], n["mask"], F_HOPO if hopo or n["tap"] else 0])
         prev_t, prev_mask = t, n["mask"]
+    mark_sp(out, sp)
+    return out, solos
+
+
+def mark_sp(out, sp):
     for a, b in sp:
         inside = [n for n in out if a <= n[0] < max(b, a + 1)]
         for n in inside:
             n[3] |= F_SP
         if inside:
             inside[-1][3] |= F_SP_END
-    return out, solos
 
 
 def parse(path, extra_delay_ms=0, shift_ms=0):
@@ -123,30 +135,51 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
 
     solos, last_tick = [], 0
 
-    def convert(rows, phrases_from=()):
+    def instrument(names, phrases_from=()):
+        """Notas em ticks das cinco dificuldades, completando as que faltam, e as linhas de origem."""
+        nonlocal solos
+        inst = next((i for i in names if any(sec.get(d + i) for d in DIFFS)), None)
+        if not inst:
+            return [[] for _ in DIFFS], ()
+        rows = {d: sec.get(d + inst) for d in DIFFS}
+        src = next(rows[d] for d in ("Expert", "Hard", "Medium", "Easy", "Expert6") if rows[d])
+        if not any(v.startswith("S 2 ") for _, v in src):       # sem frases próprias: usa as da guitarra
+            src = src + [r for r in phrases_from if r[1].startswith("S 2 ")]
+        sp = [(int(k), int(k) + int(v.split()[2])) for k, v in src if v.startswith("S 2 ")]
+        base, so = parse_track(src, res)
+        solos = solos or so
+        out = []
+        for d in DIFFS:
+            if rows[d]:
+                trk = parse_track(rows[d], res)[0]
+            elif rows["Expert"]:
+                trk = chart_reducer.six(base, tempo) if d == "Expert6" else chart_reducer.reduce(base, tempo, d)
+            else:
+                trk = []
+            for n in trk:
+                n[3] &= ~(F_SP | F_SP_END)
+            mark_sp(trk, sp)
+            out.append(trk)
+        return out, src
+
+    def convert(trk):
         nonlocal last_tick
-        trk, so = parse_track(rows, res) if rows else ([], [])
-        if trk and not any(n[3] & F_SP for n in trk):     # sem frases próprias: usa as da guitarra
-            extra = [r for r in phrases_from if r[1].startswith("S 2 ")]
-            trk, so = parse_track(rows + extra, res)
         conv = []
         for t, ln, mask, fl in trk:
             a = ms(t)
             s = ms(t + ln) - a if ln else 0
             conv.append((a, min(65535, s if s >= 120 else 0), mask, fl))
             last_tick = max(last_tick, t + ln)
-        return conv, so
+        return conv
 
-    diffs, bass = [], []
-    for d in DIFFS:
-        rows = next((sec[d + i] for i in INSTR if sec.get(d + i)), None)
-        conv, so = convert(rows)
-        diffs.append(conv)
-        solos = so or solos
-        low = next((sec[d + i] for i in BASS if sec.get(d + i)), None)
-        bass.append(convert(low, rows or ())[0] if low and low is not rows else [])
+    guitar, src = instrument(INSTR)
+    diffs = [convert(t) for t in guitar]
     if not any(diffs):
         raise ValueError("nenhuma trilha de guitarra (Easy/Medium/Hard/Expert Single)")
+    lead = next(i for i in INSTR if any(sec.get(d + i) for d in DIFFS))
+    keep = solos
+    bass = [convert(t) for t in instrument([i for i in BASS if i != lead], src)[0]]
+    solos = keep
 
     beats, t, measure_beat = [], 0, 0
     ts_ticks = sorted(tempo.ts)
@@ -162,7 +195,7 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
 
 
 def pack(ch, length_ms):
-    off, blobs, table = 96, [], []
+    off, blobs, table = 112, [], []
 
     def add(blob, n):
         nonlocal off
@@ -178,5 +211,5 @@ def pack(ch, length_ms):
             add(b"".join(struct.pack("<IHBB", *n) for n in d), len(d))
         else:
             table.append(table[i])
-    head = b"PSXC" + struct.pack("<HHI", 2, 0, length_ms) + b"".join(struct.pack("<II", *t) for t in table)
+    head = b"PSXC" + struct.pack("<HHI", 3, 0, length_ms) + b"".join(struct.pack("<II", *t) for t in table)
     return head + struct.pack("<I", any(ch["bass"])) + b"".join(blobs)

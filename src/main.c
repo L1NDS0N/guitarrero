@@ -10,10 +10,11 @@
 #include "scene.h"
 #include "audio.h"
 
-#define IO_BYTES  (400 * 1024)
+#define IO_BYTES  (448 * 1024)
 
 static uint32_t  io[IO_BYTES / 4];           // texturas, sons e depois o chart
-static uint32_t  songs_raw[(16 + MAX_SONGS * 96 + 2048) / 4];
+static uint32_t  songs_raw[(sizeof(SongsHeader) + MAX_SONGS * 96 + 2048) / 4];
+const SongsHeader *songs_head;
 SongEntry *songs;
 int nsongs, frames_since;
 int av_offset_ms;
@@ -25,7 +26,7 @@ static uint8_t pad_buf[2][34];
 
 void pad_update(void) {
 	static const struct { uint16_t raw; uint32_t out; } map[] = {
-		{PAD_L2, 1 << 0}, {PAD_L1, 1 << 1 | BTN_L1}, {PAD_R1, 1 << 2 | BTN_R1}, {PAD_R2, 1 << 3}, {PAD_CROSS, 1 << 4 | BTN_CROSS},
+		{PAD_L2, 1 << 0}, {PAD_L1, 1 << 1 | BTN_L1}, {PAD_R1, 1 << 2 | BTN_R1}, {PAD_R2, 1 << 3}, {PAD_CROSS, 1 << 4 | BTN_CROSS}, {PAD_SQUARE, BTN_SQ},
 		{PAD_SELECT, BTN_SP | BTN_SEL}, {PAD_UP, BTN_SP | BTN_UP}, {PAD_DOWN, BTN_DOWN}, {PAD_LEFT, BTN_LEFT},
 		{PAD_RIGHT, BTN_RIGHT}, {PAD_START, BTN_START}, {PAD_CIRCLE, BTN_CIRC}, {PAD_TRIANGLE, BTN_TRI},
 	};
@@ -91,7 +92,7 @@ static void play(int item, int career, int sel, Setup su) {
 	loading("ACENDENDO A FOGUEIRA...");
 	char path[32];
 	sprintf(path, "\\CHARTS\\SONG%02d.CHT;1", s);
-	if (!cd_load(path, io, sizeof(io)) || memcmp(io, "PSXC", 4) || ((const uint16_t *) io)[2] != 2)
+	if (!cd_load(path, io, sizeof(io)) || memcmp(io, "PSXC", 4) || ((const uint16_t *) io)[2] != 3)
 		return;
 	Outcome o;
 	int end;
@@ -127,6 +128,7 @@ static void play(int item, int career, int sel, Setup su) {
 	}
 	save.contos = clampi(save.contos + pay, 0, 999999);
 	save.av_offset = av_offset_ms;
+	save.speed = speed_sel;
 	save_store();
 	results(&songs[s], &su, &o, pay);
 	if (encore)     notice("BIS! BIS! BIS!", "A roda pediu mais uma: m\xFAsica encore liberada");
@@ -149,13 +151,15 @@ int main(void) {
 	if (!cd_load("\\SFX.PAK;1", io, sizeof(io))) halt("SEM SFX.PAK");
 	sfx_upload(io);
 	if (!cd_load("\\SONGS.BIN;1", songs_raw, sizeof(songs_raw))) halt("SEM SONGS.BIN");
-	nsongs = songs_raw[1];
-	songs  = (SongEntry *) (songs_raw + 4);
-	printf("[BOOT] %d musicas, versao %s\n", nsongs, VERSION);
+	songs_head = (const SongsHeader *) songs_raw;
+	nsongs = songs_head->count;
+	songs  = (SongEntry *) (songs_head + 1);
+	printf("[BOOT] %d musicas, %d categorias, versao %s\n", nsongs, songs_head->ncat, VERSION);
 
 	save_load();
 	equip = save.equip;
 	av_offset_ms = save.av_offset;
+	speed_sel = save.speed % 3;
 
 	int item = MI_QUICK, sel[MI_COUNT] = {0};
 	Setup base[MI_COUNT];
@@ -177,6 +181,10 @@ int main(void) {
 			play(item, career, sel[item], base[item]);
 			sfx_ambience(1);
 		}
-		if (save.av_offset != av_offset_ms) { save.av_offset = av_offset_ms; save_store(); }
+		if (save.av_offset != av_offset_ms || save.speed != speed_sel) {
+			save.av_offset = av_offset_ms;
+			save.speed = speed_sel;
+			save_store();
+		}
 	}
 }

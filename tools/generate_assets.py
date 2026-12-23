@@ -156,7 +156,7 @@ def add(name, img, **kw):
 
 
 # ---------------------------------------------------------------- notas e esteira
-LANES = [(20, 190, 60), (225, 35, 35), (250, 205, 20), (35, 95, 240), (250, 125, 15)]
+LANES = [(20, 190, 60), (225, 35, 35), (250, 205, 20), (35, 95, 240), (250, 125, 15), (150, 45, 225)]
 SPECTRAL = (90, 215, 255)
 
 
@@ -295,6 +295,7 @@ def ramp(stops, n=16):
 
 ORANGE = ramp([(0, 0, 0), (120, 20, 0), (230, 80, 6), (255, 150, 26), (255, 214, 90), (255, 250, 210)])
 BLUE = ramp([(0, 0, 0), (8, 20, 110), (16, 80, 220), (50, 160, 255), (140, 226, 255), (240, 255, 255)])
+VIOLET = ramp([(0, 0, 0), (50, 8, 96), (130, 30, 200), (200, 80, 255), (236, 170, 255), (255, 246, 255)])
 GREEN = ramp([(0, 0, 0), (0, 44, 14), (8, 130, 30), (70, 220, 50), (190, 255, 130), (250, 255, 232)])
 
 
@@ -314,6 +315,8 @@ def flame_frames(name, w, h, frames, seed, width=.40, base=.03):
         MANIFEST[f"{name}{f}"] = idx_img(idx, ORANGE)
     for f in range(frames):
         V.alias(f"{name}_SP{f}", f"{name}{f}", BLUE)
+    for f in range(frames if name == "HIT" else 0):
+        V.alias(f"{name}_RX{f}", f"{name}{f}", VIOLET)
     for f in range(frames if name == "BONFIRE" else 0):
         V.alias(f"{name}_GR{f}", f"{name}{f}", GREEN)
 

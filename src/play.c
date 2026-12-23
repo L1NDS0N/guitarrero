@@ -6,8 +6,9 @@
 
 const char *const pow_names[POW_COUNT] = {"BREU NO QUINTAL!", "CORDA ARREBENTADA!", "FEITI\xC7O DO SACI!", "DIFICULDADE DOBRADA!"};
 static const int     pow_ms[POW_COUNT] = {5000, 0, 6000, 6000};
-static const int16_t approach_ms[4] = {2100, 1800, 1500, 1250};
-static const int8_t  rock_miss[4] = {24, 30, 36, 40};
+static const int16_t approach_ms[NDIFF] = {2100, 1800, 1500, 1250, 1250};
+static const int16_t speed_fx[3] = {4096, 5120, 6144};   // 4.12: 1.0x, 1.25x, 1.5x
+static const int8_t  rock_miss[NDIFF] = {24, 30, 36, 40, 40};
 
 Player pl[2];
 
@@ -55,7 +56,7 @@ static void hit_note(Player *p, int i) {
 	p->state[i] = 1;
 	p->hits++;
 	if (++p->combo > p->best) p->best = p->combo;
-	for (int l = 0; l < 5; l++)
+	for (int l = 0; l < NLANES; l++)
 		if (n->mask >> l & 1) {
 			chord++;
 			p->fresh[l] = -1;
@@ -104,7 +105,7 @@ static void fire_power(Player *p) {
 	for (int i = 1; i < p->npow; i++) p->pow[i - 1] = p->pow[i];
 	p->npow--;
 	if (k == POW_CORDA) {
-		v->cut = rnd() % 5;
+		v->cut = rnd() % v->lanes;
 		if (v->diff < 2) v->cut = rnd() % (v->diff ? 4 : 3);   // só pistas que a dificuldade usa
 		v->cut_n = 5;
 		v->hold[v->cut] = v->fresh[v->cut] = -1;
@@ -138,7 +139,7 @@ static uint32_t cpu_input(Player *p, uint32_t *down) {
 		if (p->fx[POW_DOBRO]) skill -= 900;
 	}
 	*down = 0;
-	for (int l = 0; l < 5; l++)
+	for (int l = 0; l < NLANES; l++)
 		if (p->hold[l] >= 0) h |= 1 << l;
 	for (int i = p->first; i < p->nnotes && (int) p->notes[i].ms <= g.now; i++)
 		if (!p->state[i] && !(p->cut_n && (p->notes[i].mask >> p->cut & 1))
@@ -165,7 +166,7 @@ static void judge(Player *p, uint32_t held, uint32_t down) {
 		p->flame[p->cut] = 6;
 		if (!--p->cut_n) say(p, "CORDA NOVA!");
 	}
-	for (int l = 0; l < 5; l++)
+	for (int l = 0; l < NLANES; l++)
 		if (down >> l & 1)
 			p->fresh[l] = now;
 
@@ -179,7 +180,7 @@ static void judge(Player *p, uint32_t held, uint32_t down) {
 			continue;
 		}
 		int ok = !(p->cut_n && (p->notes[i].mask >> p->cut & 1));
-		for (int l = 0; l < 5; l++)
+		for (int l = 0; l < NLANES; l++)
 			if ((p->notes[i].mask >> l & 1) && p->fresh[l] < 0)
 				ok = 0;
 		if (ok)
@@ -191,7 +192,7 @@ static void judge(Player *p, uint32_t held, uint32_t down) {
 		p->first++;
 
 	// Aperto que não serve para nenhuma nota próxima = nota errada
-	for (int l = 0; l < 5; l++)
+	for (int l = 0; l < NLANES; l++)
 		if (p->fresh[l] >= 0) {
 			if (!(covered >> l & 1)) {
 				p->fresh[l] = -1;
@@ -204,7 +205,7 @@ static void judge(Player *p, uint32_t held, uint32_t down) {
 		}
 
 	// Notas longas
-	for (int l = 0; l < 5; l++)
+	for (int l = 0; l < NLANES; l++)
 		if (p->hold[l] >= 0) {
 			const Note *n = &p->notes[p->hold[l]];
 			if (now >= (int) (n->ms + n->sustain) || !(held >> l & 1)) {
@@ -218,6 +219,10 @@ static void judge(Player *p, uint32_t held, uint32_t down) {
 	p->score_frac %= 1000;
 }
 
+// Tempo que a nota leva do fundo ao alvo. A velocidade da esteira só estica a distância Z entre as
+// notas: relógio, música e janela de acerto não mudam.
+static int approach(const Player *p) { return approach_ms[p->diff] * 4096 / speed_fx[speed_sel]; }
+
 void play_init(Player *p, int side, const uint8_t *chart, int diff, int bass) {
 	const ChartHeader *h = (const ChartHeader *) chart;
 	memset(p, 0, sizeof(*p));
@@ -228,9 +233,10 @@ void play_init(Player *p, int side, const uint8_t *chart, int diff, int bass) {
 	p->phrase_ok = 1;
 	p->rock   = g.su.sudden ? ROCK_MAX : ROCK_MAX / 2;
 	p->needle = ROCK_MAX / 2;
-	p->appr   = approach_ms[diff];
+	p->lanes  = diff == D_SIX ? 6 : 5;
+	p->appr   = approach(p);
 	p->mirror = 4096;
-	for (int l = 0; l < 5; l++) p->fresh[l] = p->hold[l] = -1;
+	for (int l = 0; l < NLANES; l++) p->fresh[l] = p->hold[l] = -1;
 }
 
 static int glide(int cur, int to, int shift) {
@@ -239,10 +245,13 @@ static int glide(int cur, int to, int shift) {
 }
 
 void play_step(Player *p, uint32_t held, uint32_t down) {
+	uint32_t valid = ~(p->lanes < 6 ? BTN_SQ : 0);   // o Quadrado só toca nas 6 Cordas
+	held &= valid;
+	down &= valid;
 	if (p->cpu) {
 		held = cpu_input(p, &down);
 		p->held = held;
-		for (int l = 0; l < 5; l++) if (p->flame[l] > 10) p->held |= 1 << l;
+		for (int l = 0; l < NLANES; l++) if (p->flame[l] > 10) p->held |= 1 << l;
 	} else
 		p->held = held;
 	if (g.now > 0) judge(p, held, down);
@@ -251,14 +260,14 @@ void play_step(Player *p, uint32_t held, uint32_t down) {
 	p->sp_want = clampi(p->sp_want - g.dt, 0, 9999);
 	for (int i = 0; i < POW_COUNT; i++) p->fx[i] = clampi(p->fx[i] - g.dt, 0, 99999);
 
-	int to = p->fx[POW_DOBRO] ? approach_ms[p->diff] * 5 / 9 : approach_ms[p->diff];
+	int to = p->fx[POW_DOBRO] ? approach(p) * 5 / 9 : approach(p);
 	for (int i = 0; i < frame_dt; i++) {
 		p->appr   = glide(p->appr, to, 4);
 		p->dark   = glide(p->dark, p->fx[POW_BREU] ? 4096 : 0, 3);
 		p->mirror = glide(p->mirror, p->fx[POW_SACI] ? -4096 : 4096, 3);
 	}
 	p->scroll = (p->scroll + g.dt * (2770 * 256) / p->appr) % (800 * 256);
-	for (int l = 0; l < 5; l++) p->flame[l] = clampi(p->flame[l] - frame_dt, 0, 99);
+	for (int l = 0; l < NLANES; l++) p->flame[l] = clampi(p->flame[l] - frame_dt, 0, 99);
 	p->msg_t      = clampi(p->msg_t - frame_dt, 0, 999);
 	p->sp_flash   = clampi(p->sp_flash - frame_dt, 0, 999);
 	p->miss_flash = clampi(p->miss_flash - frame_dt, 0, 999);

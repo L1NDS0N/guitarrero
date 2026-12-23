@@ -4,24 +4,40 @@
 #include "scene.h"
 #include "audio.h"
 
-const char *const diff_names[4] = {"F\xE1" "cil", "M\xE9" "dio", "Dif\xED" "cil", "Expert"};
+const char *const diff_names[NDIFF] = {"F\xE1" "cil", "M\xE9" "dio", "Dif\xED" "cil", "Expert", "6 CORDAS"};
+const char *const speed_name[3] = {"1.0x", "1.25x", "1.5x"};
+int speed_sel;
 Game g;
 
 static int pause_screen(SceneState *sc) {
+	int row = 0;
+	char t[48];
 	song_pause();
 	printf("[TELA] pausa\n");
 	for (;;) {
 		pad_update();
+		int d = !!(pad_down & BTN_RIGHT) - !!(pad_down & BTN_LEFT);
 		if (pad_down & (BTN_START | BTN_CROSS)) { song_resume(); return -1; }
 		if (pad_down & BTN_TRI) return END_RESTART;
 		if (pad_down & BTN_SEL) return END_QUIT;
+		if (pad_down & (BTN_UP | BTN_DOWN)) row ^= 1;
+		if (d && !row) speed_sel = (speed_sel + 3 + d) % 3;
+		if (d && row)  av_offset_ms = clampi(av_offset_ms + d * 5, -200, 300);
 		gfx_begin();
 		scene_draw(sc);
-		panel(Z_PANEL, 36, 64, 440, 116);
-		text(Z_UI, FONT_L | FONT_INK, 256, 80, TXT_CENTER, "PAUSA PRO CAF\xC9", INKC);
-		text(Z_UI, FONT_S | FONT_INK, 256, 106, TXT_CENTER, "V\xF3 mandou baixar o som", RGB(190, 90, 70));
-		text(Z_UI, FONT_S | FONT_INK, 256, 130, TXT_CENTER, "Start: voltar pra fogueira", INKC);
-		text(Z_UI, FONT_S | FONT_INK, 256, 146, TXT_CENTER, "Tri\xE2ngulo: recome\xE7" "ar    Select: sair", INKC);
+		panel(Z_PANEL, 36, 48, 440, 148);
+		text(Z_UI, FONT_L | FONT_INK, 256, 62, TXT_CENTER, "PAUSA PRO CAF\xC9", INKC);
+		text(Z_UI, FONT_S | FONT_INK, 256, 86, TXT_CENTER, "V\xF3 mandou baixar o som", RGB(190, 90, 70));
+		for (int i = 0; i < 2; i++) {
+			int y = 106 + i * 16, on = i == row;
+			if (on) rect_f(Z_PANEL - 1, 90, y - 1, 332, 15, RGB(178, 52, 28), 0);
+			if (i) sprintf(t, "< %d ms >", av_offset_ms);
+			else   sprintf(t, "< %s >", speed_name[speed_sel]);
+			text(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 98, y, TXT_LEFT, i ? "Atraso da TV" : "Velocidade da esteira", on ? RGB(128, 120, 100) : INKC);
+			text(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 414, y, TXT_RIGHT, t, on ? RGB(128, 120, 100) : INKC);
+		}
+		text(Z_UI, FONT_S | FONT_INK, 256, 148, TXT_CENTER, "Start: voltar pra fogueira", INKC);
+		text(Z_UI, FONT_S | FONT_INK, 256, 164, TXT_CENTER, "Tri\xE2ngulo: recome\xE7" "ar    Select: sair", INKC);
 		gfx_end();
 		sfx_update();
 	}
@@ -71,7 +87,7 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 	play_init(&pl[0], 0, chart, g.su.diff[0], 0);
 	play_init(&pl[1], 1, chart, g.su.diff[1], g.su.mode == M_COOP);
 	if (g.su.cpu2) {                           // chefes tocam melhor nas dificuldades altas
-		static const int16_t skill[4] = {3350, 3520, 3680, 3800};
+		static const int16_t skill[NDIFF] = {3350, 3520, 3680, 3800, 3800};
 		pl[1].cpu = g.su.mode == M_COOP ? 3900 : skill[g.su.diff[1]];
 	}
 #ifdef AUTOPLAY
@@ -87,7 +103,7 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 	int end = END_FINISHED, start_frame = frame_no, prev = 0;
 #ifdef AUTOPLAY
 	int log_at = 0, vb = 0, fr = 0;
-	printf("[AP] inicio faixa=%d notas=%d dif=%d modo=%d\n", song->track, pl[0].nnotes, g.su.diff[0], g.su.mode);
+	printf("[AP] inicio faixa=%d notas=%d dif=%d modo=%d vel=%s\n", song->track, pl[0].nnotes, g.su.diff[0], g.su.mode, speed_name[speed_sel]);
 #endif
 
 	for (;;) {
@@ -156,7 +172,7 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 			if (r >= 0) { end = r; break; }
 			start_frame = frame_no;
 			for (int i = 0; i < 2; i++)
-				for (int l = 0; l < 5; l++) pl[i].fresh[l] = -1;
+				for (int l = 0; l < NLANES; l++) pl[i].fresh[l] = -1;
 		}
 	}
 	song_stop();

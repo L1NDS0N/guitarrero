@@ -3,6 +3,7 @@
 
 #define MAX_SONGS 98
 
+extern const SongsHeader *songs_head;
 extern SongEntry *songs;
 extern int nsongs;
 extern int frames_since;       // vblanks na tela atual

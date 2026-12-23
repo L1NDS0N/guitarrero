@@ -2,6 +2,8 @@
 """Varre songs_input, converte áudio/charts e monta dist/guitarrero.{bin,cue,chd}."""
 import argparse
 import configparser
+import json
+import re
 import shutil
 import struct
 import wave
@@ -11,9 +13,12 @@ from xml.sax.saxutils import quoteattr
 
 import chart
 import demo_songs
+from pipeline import mp3_transpiler
 from common import AUDIO_EXT, LEADIN_MS, MAX_CHART_BYTES, ROOT, SDK_BIN, run
 
 SKIP_STEMS = ("preview", "crowd")
+MANIFEST = json.loads((ROOT / "tools/pipeline/catalog_manifest.json").read_text(encoding="utf-8"))
+VOLUMES = MANIFEST["discs"]
 
 
 def read_ini(folder):
@@ -30,22 +35,37 @@ def read_ini(folder):
     return {}
 
 
-def find_songs(src):
-    ok = []
-    for f in sorted(p for p in src.rglob("*") if p.is_dir()):
+def is_audio(p):
+    return p.is_file() and p.suffix.lower() in AUDIO_EXT and not p.name.lower().startswith(SKIP_STEMS)
+
+
+def find_songs(src, work=None):
+    """Devolve (nome, chart, áudios, categoria, ini). Cada pasta com áudio é uma música; áudio solto numa
+    pasta que não é de música vira uma música por arquivo. Sem .chart, o transpilador escuta e cria um."""
+    ok, skip = [], (() if src != ROOT / "songs_input" else tuple(src / d for d in VOLUMES))
+    for f in sorted([src, *(p for p in src.rglob("*") if p.is_dir())]):
+        if any(f == s or s in f.parents for s in skip):
+            continue
         names = {p.name.lower(): p for p in f.iterdir()}
-        audio = [p for n, p in sorted(names.items())
-                 if p.suffix.lower() in AUDIO_EXT and not n.startswith(SKIP_STEMS)]
-        if "notes.chart" not in names:
-            if "notes.mid" in names:
-                print(f"  AVISO: '{f.name}' só tem notes.mid (sem suporte); pulada")
-            continue
+        audio = [p for _, p in sorted(names.items()) if is_audio(p)]
+        cpath = names.get("notes.chart")
         if not audio:
-            print(f"  AVISO: '{f.name}' não tem áudio; pulada")
+            if cpath:
+                print(f"  AVISO: '{f.name}' não tem áudio; pulada")
             continue
-        ok.append((f, names["notes.chart"], audio))
+        # Pasta de uma música só: tem chart, song.ini ou as faixas separadas do Clone Hero
+        one = f != src and (cpath or "song.ini" in names or any(p.stem.lower() in ("song", "guitar") for p in audio))
+        groups = [(f, audio)] if one else [(p, [p]) for p in audio]
+        for item, au in groups:
+            up = [q.name for q in item.relative_to(src).parents if q.name]     # pasta mais externa = categoria
+            cat = up[-1] if up else ""
+            chart_path = cpath if one else None
+            if not chart_path:
+                chart_path = mp3_transpiler.cached(au, work / "transpilados") if work else None
+            if chart_path:
+                ok.append((item.name if one else item.stem, chart_path, au, cat, read_ini(f) if one else {}))
     for p in src.rglob("*.sng"):
-        print(f"  AVISO: '{p.name}' é .sng (sem suporte); baixe como pasta/zip")
+        print(f"  AVISO: '{p.name}' é .sng (sem suporte); use a música em pasta")
     return ok
 
 
@@ -74,16 +94,28 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", required=True)
     ap.add_argument("--assets", required=True)
-    ap.add_argument("--work", required=True)
-    ap.add_argument("--out", required=True, help="caminho sem extensão")
-    ap.add_argument("--songs", default=ROOT / "songs_input")
+    ap.add_argument("--work")
+    ap.add_argument("--out", help="caminho sem extensão")
+    ap.add_argument("--disc", choices=VOLUMES, help="volume do catálogo: sai em build/discs/")
+    ap.add_argument("--songs", type=Path, default=ROOT / "songs_input")
+    ap.add_argument("--title", default="", help="nome do disco, mostrado no menu")
+    ap.add_argument("--max-min", type=float, default=98, help="minutos de áudio; o que passar fica de fora")
     ap.add_argument("--no-chd", action="store_true")
     a = ap.parse_args()
+    if a.disc:
+        v = VOLUMES[a.disc]
+        a.songs, a.title = a.songs / a.disc, v["title"]
+        a.max_min = MANIFEST["max_minutes"]
+        a.work, a.out = ROOT / "build/disc_vol" / a.disc, ROOT / "build/discs" / v["file"]
+        if not a.songs.is_dir():
+            raise SystemExit(f"ERRO: {a.songs} não existe. Veja o que falta com: make missing DISC={a.disc}")
     work, out, assets = Path(a.work).resolve(), Path(a.out).resolve(), Path(a.assets).resolve()
     work.mkdir(parents=True, exist_ok=True)
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    songs = find_songs(Path(a.songs))
+    songs = find_songs(a.songs.resolve(), work)
+    if not songs and a.disc:
+        raise SystemExit(f"ERRO: nenhuma música em {a.songs}")
     if not songs:
         print("  songs_input vazia: usando as músicas de demonstração")
         songs = find_songs(demo_songs.generate(work / "demo")[0].parent)
@@ -91,27 +123,32 @@ def main():
         raise SystemExit(f"ERRO: {len(songs)} músicas; o CD aceita no máximo 98 faixas de áudio")
 
     parsed = []
-    for folder, cpath, audio in songs:
-        ini = read_ini(folder)
+    for name, cpath, audio, cat, ini in songs:
         try:
             ch = chart.parse(cpath, float(ini.get("delay", 0) or 0), LEADIN_MS)
         except (ValueError, KeyError, IndexError) as e:
-            print(f"  AVISO: chart de '{folder.name}' inválido ({e}); pulada")
+            print(f"  AVISO: chart de '{name}' inválido ({e}); pulada")
             continue
         m = ch["meta"]
-        title = ini.get("name") or m.get("Name") or folder.name
+        title = ini.get("name") or m.get("Name") or name
         artist = ini.get("artist") or m.get("Artist") or ""
-        key = "".join(c if c.isalnum() else "_" for c in folder.name)[:60]
-        parsed.append((title, artist, ch, audio, work / f"{key}.wav"))
+        key = "".join(c if c.isalnum() else "_" for c in name)[:60]
+        parsed.append((title, artist, ch, audio, work / f"{key}.wav", cat))
     if not parsed:
         raise SystemExit("ERRO: nenhuma música válida")
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(lambda p: convert_audio(p[3], p[4]), parsed))
 
+    # Categorias: nome da pasta sem o número de ordem; no máximo 6 abas
+    cats = sorted({p[5] for p in parsed if p[5]})[:6]
     entries, files, tracks, total = [], [], [], 0
-    for i, (title, artist, ch, _, wav) in enumerate(parsed):
+    for title, artist, ch, _, wav, cat in parsed:
+        i = len(entries)
         with wave.open(str(wav)) as w:
             audio_ms = w.getnframes() * 1000 // w.getframerate()
+        if (total + audio_ms + 2000) / 60000 > a.max_min:
+            print(f"  AVISO: '{title}' passa de {a.max_min:g} min; ficou de fora")
+            continue
         length = min(audio_ms, max(ch["end_ms"] + 2500, audio_ms - 1500))
         blob = chart.pack(ch, length)
         if len(blob) > MAX_CHART_BYTES:
@@ -120,20 +157,20 @@ def main():
         cht.write_bytes(blob)
         counts = [len(d) for d in ch["diffs"]]
         entries.append(latin(title, 40) + latin(artist, 32)
-                       + struct.pack("<BBHI4H", i + 2, sum(1 << k for k, c in enumerate(counts) if c), int(any(ch["bass"])), length, *counts)
-                       + b"\0" * 8)
+                       + struct.pack("<BBHI5HB", i + 2, sum(1 << k for k, c in enumerate(counts) if c), int(any(ch["bass"])), length, *counts,
+                                     cats.index(cat) if cat in cats else 255)
+                       + b"\0" * 5)
         files.append((cht.name, cht))
         tracks.append(wav)
         total += audio_ms + 2000
         print(f"  faixa {i + 2:02d}  {title} - {artist}  {length // 60000}:{length // 1000 % 60:02d}  notas {counts}{' + baixo' if any(ch['bass']) else ''}")
     mins = total / 60000
     print(f"  áudio total: {mins:.1f} min")
-    if mins > 98:
-        raise SystemExit("ERRO: passa do limite de endereçamento do CD (99 min). Tire músicas.")
     if mins > 74:
         print("  AVISO: acima de 74 min; roda no emulador, mas não cabe num CD-R comum")
 
-    (work / "SONGS.BIN").write_bytes(b"GSNG" + struct.pack("<I", len(entries)) + b"\0" * 8 + b"".join(entries))
+    (work / "SONGS.BIN").write_bytes(b"GSNG" + struct.pack("<IB7x", len(entries), len(cats)) + latin(a.title, 32)
+        + b"".join(latin(re.sub(r"^\d+[ ._-]*", "", c), 32) for c in cats).ljust(192, b"\0") + b"".join(entries))
     (work / "SYSTEM.CNF").write_bytes(b"BOOT=cdrom:\\GUITAR.EXE;1\r\nTCB=4\r\nEVENT=10\r\nSTACK=801FFFF0\r\n")
     q = lambda p: quoteattr(str(p))
     xml = ['<?xml version="1.0" encoding="UTF-8"?>',

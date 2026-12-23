@@ -15,14 +15,14 @@ enum { POW_BREU, POW_CORDA, POW_SACI, POW_DOBRO, POW_COUNT };
 
 typedef struct {
 	const Note *notes;
-	int     nnotes, diff, side;               // side: 0 esquerda, 1 direita
+	int     nnotes, diff, side, lanes;        // side: 0 esquerda, 1 direita; lanes: 5 ou 6
 	int     cpu;                              // 0 = pessoa; senão, chance de acerto em 4.12
 	uint8_t state[MAX_NOTES];                 // 0 pendente, 1 acerto, 2 erro
 	int     first, combo, best, hits, misses, score, score_frac, rock;
 	int     sp, sp_on, phrase_ok, sp_want;
-	int     fresh[5];                         // instante do aperto ainda não usado (-1 = nenhum)
-	int     hold[5];                          // nota longa presa em cada pista (-1 = nenhuma)
-	int     flame[5], sp_flash, miss_flash, muted;
+	int     fresh[NLANES];                         // instante do aperto ainda não usado (-1 = nenhum)
+	int     hold[NLANES];                          // nota longa presa em cada pista (-1 = nenhuma)
+	int     flame[NLANES], sp_flash, miss_flash, muted;
 	uint32_t held;
 	const char *msg;
 	int     msg_t;
@@ -46,7 +46,7 @@ typedef struct {
 extern Player pl[2];
 extern Game   g;
 extern const char *const pow_names[POW_COUNT];
-extern const Rgb lane_rgb[5];
+extern const Rgb lane_rgb[NLANES];
 
 static inline int *rock_of(Player *p) { return g.su.mode == M_COOP ? &pl[0].rock : &p->rock; }
 

@@ -1,0 +1,106 @@
+"""Alocação de VRAM, quantização e escrita de .TIM."""
+import struct
+
+import numpy as np
+from PIL import Image
+
+# Framebuffers ocupam x 0..511, y 0..479. Texturas: 16 páginas em x >= 512.
+# CLUTs: faixa livre x 0..511, y 480..511.
+
+
+def rgb555(c):
+    r, g, b = (int(v) for v in c[:3])
+    return 0x8000 | (r >> 3) | (g >> 3) << 5 | (b >> 3) << 10
+
+
+class Vram:
+    def __init__(self):
+        self.pages = [{"x": 512 + 64 * (i % 8), "y": 256 * (i // 8), "bpp": 0, "shelves": [], "top": 0}
+                      for i in range(16)]
+        self.clut4 = 0              # 32 CLUTs de 16 cores por linha, linhas 480..487
+        self.clut8 = 0              # 2 CLUTs de 256 cores por linha, linhas 488..511
+        self.items = []             # (nome, dict)
+        self.tims = {}
+
+    def _alloc(self, w, h, bpp):
+        maxw, al = (252, 4) if bpp == 4 else (126, 2)
+        aw = (w + al - 1) // al * al
+        if aw > maxw or h > 254:
+            raise SystemExit(f"sprite {w}x{h} grande demais")
+        for p in self.pages:
+            if p["bpp"] not in (0, bpp):
+                continue
+            for s in p["shelves"]:
+                if s["h"] >= h and s["h"] <= h * 1.4 + 4 and s["x"] + aw <= maxw:
+                    u, s["x"] = s["x"], s["x"] + aw
+                    return p, u, s["y"], aw
+            if p["top"] + h <= 255:
+                p["bpp"] = bpp
+                p["shelves"].append({"y": p["top"], "h": h, "x": aw})
+                y, p["top"] = p["top"], p["top"] + h
+                return p, 0, y, aw
+        raise SystemExit("VRAM cheia")
+
+    def _clut(self, bpp):
+        if bpp == 4:
+            i, self.clut4 = self.clut4, self.clut4 + 1
+            assert i < 256, "CLUTs de 16 cores esgotadas"
+            return (i % 32) * 16, 480 + i // 32
+        i, self.clut8 = self.clut8, self.clut8 + 1
+        assert i < 48, "CLUTs de 256 cores esgotadas"
+        return (i % 2) * 256, 488 + i // 2
+
+    def add_indexed(self, name, idx, pal, bpp):
+        """idx: matriz uint8; pal: lista de u16 (índice 0 = transparente)."""
+        h, w = idx.shape
+        p, u, v, aw = self._alloc(w, h, bpp)
+        cx, cy = self._clut(bpp)
+        full = np.zeros((h, aw), np.uint8)
+        full[:, :w] = idx
+        data = (full[:, ::2] | full[:, 1::2] << 4).tobytes() if bpp == 4 else full.tobytes()
+        ww = aw // (4 if bpp == 4 else 2)
+        n = 16 if bpp == 4 else 256
+        pal = (list(pal) + [0] * n)[:n]
+        px = p["x"] + u // (4 if bpp == 4 else 2)
+        self.tims[name] = (struct.pack("<II", 0x10, 8 | (bpp == 8))
+                           + struct.pack("<I4H", 12 + n * 2, cx, cy, n, 1) + struct.pack(f"<{n}H", *pal)
+                           + struct.pack("<I4H", 12 + len(data), px, p["y"] + v, ww, h) + data)
+        it = {"u": u, "v": v, "w": w, "h": h, "clut": cy << 6 | cx >> 4,
+              "tpage": (0 if bpp == 4 else 1) << 7 | (p["y"] >> 8) << 4 | p["x"] >> 6}
+        self.items.append((name, it))
+        return it
+
+    def alias(self, name, base, pal):
+        """Mesmos pixels com outra paleta de 16 cores (TIM só de CLUT, 1x1 px inócuo)."""
+        it = dict(next(i for n, i in self.items if n == base))
+        cx, cy = self._clut(4)
+        pal = (list(pal) + [0] * 16)[:16]
+        # bloco de imagem repete os primeiros pixels do sprite base, para o TIM seguir válido
+        src = self.tims[base]
+        clen = struct.unpack_from("<I", src, 8)[0]
+        x, y = struct.unpack_from("<2H", src, 8 + clen + 4)
+        self.tims[name] = (struct.pack("<II", 0x10, 8) + struct.pack("<I4H", 44, cx, cy, 16, 1)
+                           + struct.pack("<16H", *pal)
+                           + struct.pack("<I4H", 16, x, y, 2, 1) + src[8 + clen + 12:8 + clen + 16])
+        it["clut"] = cy << 6 | cx >> 4
+        self.items.append((name, it))
+
+    def add(self, name, img, bpp=4, additive=False):
+        """Quantiza uma imagem RGBA. additive: preto vira transparente."""
+        a = np.asarray(img.convert("RGBA")).astype(int)
+        rgb, al = a[..., :3], a[..., 3]
+        if additive:
+            rgb = rgb * al[..., None] // 255
+            mask = rgb.max(-1) >= 12
+        else:
+            mask = al >= 128
+        n = 15 if bpp == 4 else 255
+        idx = np.zeros(mask.shape, np.uint8)
+        pal = [0]
+        if mask.any():
+            px = Image.fromarray(rgb[mask].astype(np.uint8)[None])
+            q = px.quantize(n, method=Image.Quantize.MEDIANCUT, kmeans=2, dither=Image.Dither.NONE)
+            idx[mask] = np.asarray(q)[0] + 1
+            p = q.getpalette()
+            pal += [rgb555(p[i * 3:i * 3 + 3]) for i in range(min(n, len(p) // 3))]
+        return self.add_indexed(name, idx, pal, bpp)

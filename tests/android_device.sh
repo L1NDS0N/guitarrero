@@ -6,7 +6,7 @@ APK=${1:-dist/guitarrero.apk}; OUT=${2:-build/shots/android-aparelho}; P=br.guit
 mkdir -p "$OUT"
 ok() { echo "  ok   $*"; }
 no() { echo "  FALHOU $*"; bad=1; }
-log() { adb logcat -d -v raw -s Guitarrero:I | tr -d '\r'; }
+log() { adb logcat -d -v raw -s Guitarrero:I | tr -d '\r' | awk -v m="${MARCA:-.}" '$0 ~ m { on = 1 } on'; }      # só depois da marca: no Android 5 o -c nem sempre limpa
 espera() { for _ in $(seq "$2"); do log | grep -qE "$1" && return 0; sleep 1; done; return 1; }
 foto() { adb exec-out screencap -p >"$OUT/$1.png"; }
 echo "Android $(adb shell getprop ro.build.version.sdk | tr -d '\r'), tela $(adb shell wm size | tail -1 | tr -d '\r')"
@@ -16,19 +16,21 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -G 4M 2>/dev/null
 
 robo() { # música, trilhas, segundos até a foto
+  MARCA="^PLAY $1 "
   adb logcat -c; adb shell am force-stop $P
   adb shell am start -n $P/.MainActivity --es song "$1" --ez auto true --ei lanes "$2" >/dev/null
   espera '^PLAY ' 40 || { no "$1 não começou"; log | tail -5; return; }
   sleep "$3"; foto "$2-trilhas"
-  espera '^END ' 90 || { no "$1 não terminou"; return; }
-  log | grep -E '^END ([0-9]+)/\1 misses 0 ' >/dev/null && ok "$1 em $2 trilhas: $(log | grep ^END)" || no "$(log | grep ^END)"
+  espera "^END $1 " 90 || { no "$1 não terminou"; return; }
+  log | grep -E "^END $1 ([0-9]+)/\\1 misses 0 " >/dev/null && ok "$1 em $2 trilhas: $(log | grep ^END)" || no "$(log | grep ^END)"
   log | grep '^FPS.*PLAY' | sed 's/^/       /'
   d=$(log | grep '^FPS.*PLAY' | sed -E 's/.*drift ([0-9]+).*/\1/' | sort -n | tail -1)
-  [ "${d:-999}" -le 120 ] && ok "relógio da música: maior correção ${d} ms" || no "relógio da música pulou ${d:-?} ms"
+  [ "${d:-999}" -le 40 ] && ok "relógio da música: maior desvio ${d} ms" || no "relógio da música desviou ${d:-?} ms"
 }
 robo coco-do-lobisomem 6 14
 robo rock-da-mula-sem-cabeca 4 14
 
+MARCA='^PLAY baiao'
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu
 read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')
 [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }

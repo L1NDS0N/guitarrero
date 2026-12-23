@@ -81,16 +81,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public void surfaceCreated(SurfaceHolder h) { }
     @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hgt) {
         stopLoop();
-        // Android 8 em diante desenha na GPU, na resolução da tela. Antes, a CPU desenha 360 linhas e o sistema amplia.
-        final boolean gpu = Build.VERSION.SDK_INT >= 26;
+        // Android 6 em diante desenha na GPU, em até 720 linhas. Antes, a CPU desenha 360. O sistema amplia para a tela.
+        final boolean gpu = Build.VERSION.SDK_INT >= 23;
         int sw = view.getWidth(), sh = view.getHeight();
         if (sw < sh) return;                                // ainda girando para deitar
         final float s = Math.min(sw / 640f, sh / 360f), vw = Math.max(640, sw / s);
-        final int cw = gpu ? sw : (int) (sw / s), ch = gpu ? sh : (int) (sh / s);
-        if (!gpu && (w != cw || hgt != ch)) { h.setFixedSize(cw, ch); return; }
+        final float ds = gpu ? Math.min(s, 2) : 1;           // tela virtual -> Surface
+        final int cw = (int) (sw * ds / s), ch = (int) (sh * ds / s);
+        if (w != cw || hgt != ch) { h.setFixedSize(cw, ch); return; }
         touchScale = s;
         padX = (sw - vw * s) / 2; padY = (sh - 360 * s) / 2;
-        final float ds = gpu ? s : 1, ox = gpu ? padX : 0, oy = gpu ? padY : padY / s;
+        final float ox = padX * ds / s, oy = padY * ds / s;
         running = true;
         loop = new Thread(() -> draw(h, gpu, ds, ox, oy, vw), "desenho");
         loop.start();
@@ -108,7 +109,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         int n = 0;
         while (running) {
             long t = SystemClock.elapsedRealtime(), n0 = System.nanoTime();
-            Canvas c = gpu ? hardware(h) : h.lockCanvas();
+            Canvas c;
+            try { c = gpu ? h.getSurface().lockHardwareCanvas() : h.lockCanvas(); }
+            catch (IllegalStateException e) { c = null; }       // a Surface está sendo trocada
             if (c == null) { SystemClock.sleep(8); continue; }
             try {
                 c.drawColor(Color.BLACK);
@@ -119,7 +122,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 game.frame(c, t);
                 c.restore();
                 busy += System.nanoTime() - n0;
-            } finally { h.unlockCanvasAndPost(c); }          // espera o vsync
+            } finally { if (gpu) h.getSurface().unlockCanvasAndPost(c); else h.unlockCanvasAndPost(c); }
             long spare = 15 - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
             if (spare > 0) SystemClock.sleep(spare);
             n++;
@@ -128,10 +131,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 mark = t; n = 0; busy = 0;
             }
         }
-    }
-    private static Canvas hardware(SurfaceHolder h) {       // lockHardwareCanvas só existe na API 26, e o projeto compila com a 23
-        try { return (Canvas) SurfaceHolder.class.getMethod("lockHardwareCanvas").invoke(h); }
-        catch (ReflectiveOperationException e) { return h.lockCanvas(); }
     }
 
     /* ---------------------------------------------- toque e controle */

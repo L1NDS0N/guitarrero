@@ -47,7 +47,8 @@ final class Game implements Rules.Events {
     private final Map<Integer, float[]> fingers = new HashMap<>();
     private final List<float[]> taps = new ArrayList<>();
     private final List<Key> keys = new ArrayList<>();
-    private int padHeld, edge, prevHeld;
+    private final List<double[]> edges = new ArrayList<>();             // instante na música, apertos novos, pistas seguradas
+    private int padHeld, prevHeld;
     private float dragY, scroll;
     private boolean dragged;
 
@@ -77,15 +78,16 @@ final class Game implements Rules.Events {
         usePad = false;
         focus = -1;
         if (screen == Screen.PLAY) {
-            if (kind == 2) { fingers.remove(id); return; }
+            if (kind == 2) { if (fingers.remove(id) != null) edge(0); return; }
             int m = board.touch(x, y);
             float[] old = fingers.get(id);
             if (kind == 0) {
                 if (x > vw - 190 && x < vw - 144 && y < 50) { taps.add(new float[] {x, y}); return; }
                 if (m == 0) { if (y > 50) keys.add(Key.STAR); return; }
             } else if (old == null || m == 0) return;
-            edge |= m & ~(old == null ? 0 : (int) old[0]);   // escorregar para outro botão também conta
+            if (old != null && (int) old[0] == m) return;
             fingers.put(id, new float[] {m});
+            edge(m & ~(old == null ? 0 : (int) old[0]));     // escorregar para outro botão também conta
             return;
         }
         if (kind == 0) { dragY = y; dragged = false; fingers.put(id, new float[] {0}); }
@@ -100,14 +102,24 @@ final class Game implements Rules.Events {
         int bit = 1 << button, old = padHeld;
         padHeld = down ? padHeld | bit : padHeld & ~bit;
         if (down) usePad = true;
-        if (screen == Screen.PLAY && down && (old & bit) == 0) {
+        if (screen == Screen.PLAY && padHeld != old) {
             int[] map = PAD[lanes == 2 ? 0 : lanes - 3];
-            for (int l = 0; l < lanes; l++) if (map[l] == button) edge |= 1 << l;
+            int m = 0;
+            for (int l = 0; l < lanes; l++) if (map[l] == button) m |= 1 << l;
+            edge(down ? m : 0);
         }
     }
     synchronized void key(Key k) { keys.add(k); if (screen != Screen.PLAY) usePad = true; }
 
-    private synchronized void clearInput() { fingers.clear(); taps.clear(); keys.clear(); edge = 0; prevHeld = held(); }
+    /** Guarda a hora do toque: num aparelho lento, a nota é julgada por ela, e não pelo quadro seguinte. */
+    private void edge(int down) { edges.add(new double[] {snd.position() - offset, down, held()}); }
+    private void advance(double t, int h, int down) {
+        t = Math.max(t, rules.now);
+        while (t - rules.now > 40) rules.step(rules.now + 40, prevHeld, 0);
+        rules.step(t, h | down, down);
+        prevHeld = h;
+    }
+    private synchronized void clearInput() { fingers.clear(); taps.clear(); keys.clear(); edges.clear(); prevHeld = held(); }
     private int held() {
         int m = 0;
         for (float[] f : fingers.values()) m |= (int) f[0];
@@ -184,7 +196,7 @@ final class Game implements Rules.Events {
         if (rules.failed()) snd.fx("gameover", 1, 0.9f);
         clearInput();
         screen = Screen.END;
-        host.log("END " + rules.hits + "/" + rules.notes.length + " misses " + rules.misses + " score " + rules.score);
+        host.log("END " + song.id + " " + rules.hits + "/" + rules.notes.length + " misses " + rules.misses + " score " + rules.score);
     }
 
     /* ---------------------------------------------- quadro */
@@ -199,17 +211,19 @@ final class Game implements Rules.Events {
         if (r != null && screen == Screen.LOADING) r.run();
         if (screen == Screen.PLAY) {
             double now = snd.position() - offset;
-            int h, down;
+            int h;
+            List<double[]> es;
             boolean star = false, stop = false;
             synchronized (this) {
                 h = held();
-                down = h & ~prevHeld | edge;
-                prevHeld = h; edge = 0;
+                es = new ArrayList<>(edges);
+                edges.clear();
                 for (Key k : keys) { star |= k == Key.STAR || k == Key.UP; stop |= k == Key.START || k == Key.BACK; }
                 stop |= !taps.isEmpty();
                 keys.clear(); taps.clear();
             }
-            rules.step(now, h | down, down);
+            for (double[] e : es) advance(Math.min(e[0], now), (int) e[2], (int) e[1]);
+            advance(now, h, 0);
             if (star) rules.star();
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;

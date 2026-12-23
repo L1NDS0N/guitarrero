@@ -21,7 +21,9 @@ final class DeviceSound implements Sound {
     private int amb, missStream, last;
     private long missAt, startAt;
     private double base;                                    // posição = base + relógio do sistema
-    double worst;                                           // maior correção já feita, para o log do teste
+    private double smooth;
+    private int odd;                                        // leituras seguidas muito longe do relógio
+    double worst;                                           // maior desvio médio entre relógio e música, para o log do teste
 
     DeviceSound(Context ctx) throws IOException {
         this.ctx = ctx;
@@ -56,7 +58,8 @@ final class DeviceSound implements Sound {
         mp.start();
         playing = true;
         last = -1;
-        worst = 0;
+        worst = smooth = 0;
+        odd = 0;
         startAt = SystemClock.elapsedRealtime();
         base = ms - startAt;
     }
@@ -72,8 +75,10 @@ final class DeviceSound implements Sound {
                 last = p;
                 double d = p - (base + t);
                 boolean settling = t - startAt < 1200;
-                if (!settling) worst = Math.max(worst, Math.abs(d));
-                base += Math.abs(d) > 80 ? d : d * (settling ? 0.3 : 0.06);
+                smooth = settling ? d : smooth + (d - smooth) * 0.1;
+                if (!settling) worst = Math.max(worst, Math.abs(smooth));
+                odd = Math.abs(d) > 80 ? odd + 1 : 0;       // um salto isolado é leitura ruim; três são a música que mudou de lugar
+                base += odd >= 3 || (settling && odd > 0) ? d : odd > 0 ? 0 : d * (settling ? 0.3 : 0.06);
             }
         }
         return base + t;

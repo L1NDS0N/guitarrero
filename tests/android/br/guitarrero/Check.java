@@ -130,6 +130,29 @@ public final class Check {
         System.out.println("  ok   dedos: " + r.hits + " notas em " + lanes + " trilhas, tela " + (int) vw + "x360");
     }
 
+    /** Aparelho lento: 8 quadros por segundo, toques até 60 ms fora do tempo. A hora do toque é que vale. */
+    static void slow() throws Exception {
+        Phone p = new Phone(800, new HashMap<>(), null, false);
+        p.step(16);
+        p.g.open("frevo-do-saci", 3, 6, 1);
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+        Board b = new Board(null);
+        b.size(800, 6);
+        Rules r = p.g.rules;
+        Random rnd = new Random(3);
+        int next = 0;
+        for (int i = 1; p.g.screen == Game.Screen.PLAY; i++) {
+            p.snd.pos += 1; p.t += 1;
+            if (next < r.notes.length && p.snd.pos >= r.notes[next].ms + (next % 2 == 0 ? 60 : 30)) {
+                Rules.Note n = r.notes[next++];
+                for (int l = 0; l < 6; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l, b.pads[l][0], b.pads[l][1], 0); p.g.touch(l, 0, 0, 2); }
+            }
+            if (i % 125 == 0) p.step(0);
+        }
+        must(r.misses == 0 && r.hits == r.notes.length, "aparelho lento: " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
+        System.out.println("  ok   aparelho lento: " + r.hits + " notas a 8 quadros por segundo");
+    }
+
     static void screens(float vw) throws Exception {
         Map<String, String> prefs = new HashMap<>();
         Phone p = new Phone(vw, prefs, null, true);
@@ -187,7 +210,7 @@ public final class Check {
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;
                 case "4": fingers(4, 800, "4-trilhas"); break;
-                case "5": fingers(5, 711, null); break;
+                case "5": fingers(5, 711, null); slow(); break;
                 default: fingers(6, 800, "6-trilhas"); fingers(6, 640, "so-6-trilhas-16x9");
             }
         } catch (Throwable e) { System.out.println("  FALHOU " + a[0] + ": " + e); e.printStackTrace(); System.exit(1); }

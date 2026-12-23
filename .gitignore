@@ -23,3 +23,5 @@ __pycache__/
 !/web/songs/rock-da-mula-sem-cabeca.mp3
 !/web/songs/xote-da-lua-cheia.mp3
 node_modules/
+/server/*.db*
+*.db

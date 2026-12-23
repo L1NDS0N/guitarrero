@@ -19,7 +19,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   Quadrado roxo (6ª pista, só na dificuldade 6 CORDAS), Select/Cima = Star Power ou feitiço, Start = pausa.
 - **Velocidade da esteira** só estica a distância Z das notas; janela de ±110 ms e relógio não mudam.
 - **Nada de áudio comercial:** o repositório não baixa nem publica gravações de terceiros; `songs_input/` e `raw_downloads/`
-  ficam fora do Git, e o site publica só as músicas próprias do projeto.
+  ficam fora do Git, e o site publica só as músicas próprias do projeto. Vale para letras: só as do projeto (`assets/lyrics/`).
 - **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje até ~241). Acima disso cai para 30 fps.
 - **Issue antes de código:** feature nova ou lote de correções começa com uma issue no GitHub com o planejamento
   (ou o levantamento dos defeitos); os commits e o PR citam a issue.
@@ -41,6 +41,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
 - `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `scene` cenário, `save` Memory Card
 - `tools/pipeline/`: `chart_reducer.py` dificuldades, `mp3_transpiler.py` áudio -> chart, `import_library.py` `raw_downloads/` -> `songs_input/<Disco>/<Categoria>/`,
+  `lyrics_baker.py` letra (`.lrc`, chart ou LRCLIB) -> `.PSXLYRIC`, no disco `SONGnn.LYR`; a leitura é igual em `web/js/lyrics.js` e `Lyrics.java`,
   `export_web.py` músicas -> `shared/` e `web/`, `catalog_manifest.json` artista -> disco (`more_artists`, `aliases`)
 - `android/src/br/guitarrero/`: `Rules` (igual a `web/js/game.js`, conferido por roteiro), `Game` telas, `Board`, `Yard`, `Library`,
   `DeviceSound` relógio e efeitos, `MainActivity`; só `MainActivity` e `DeviceSound` usam Android fora de `android.graphics`,

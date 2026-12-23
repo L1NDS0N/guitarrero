@@ -34,6 +34,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 - Mula sem cabeça, boitatá, lobisomem, curupira e caipora aparecem quando você toca bem
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
 - Aceita as suas músicas no formato do Clone Hero
+- **Letra sincronizada** na tela, com o verso atual e o próximo
 - 65 frases sorteadas com fala nordestina, do combo à Barraca do Seu Zé, para mudar em `shared/phrases.json`
 
 ## Como jogar
@@ -47,7 +48,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 | L2, L1, R1, R2, X | verde, vermelho, amarelo, azul, laranja (sem palhetada) |
 | Quadrado | roxo, só no modo 6 CORDAS |
 | Select ou Cima | Star Power, quando a garrafa de cachaça pega fogo; no duelo, solta o feitiço |
-| Start | pausa, com velocidade da esteira e atraso da TV |
+| Start | pausa, com velocidade da esteira, atraso da TV e letras na tela |
 
 No menu: Esquerda e Direita mudam a dificuldade, Quadrado muda a velocidade, L1 e R1 trocam a categoria do disco e
 Triângulo escolhe quem é o segundo jogador. No Co-op, os dois apertam Select juntos para o Star Power.
@@ -127,6 +128,28 @@ Artista fora das regras vai para `Vol_Extras`, que também vira disco. Para muda
 `more_artists` no catálogo.
 
 O projeto não baixa nem distribui músicas comerciais. Detalhes em [songs_input/README.md](songs_input/README.md).
+
+### Letras
+
+A letra aparece sozinha no alto da tela; a pausa tem a opção de desligar.
+
+<img src="docs/letras.png" width="512" alt="Verso atual em dourado e o próximo em cinza, acima da esteira, no PS1">
+
+No **PS1**, a letra entra no disco durante o build. A ferramenta procura nesta ordem:
+
+1. um `.lrc` na pasta da música;
+2. os eventos `lyric` do `notes.chart`;
+3. o [LRCLIB](https://lrclib.net), uma base aberta de letras. O que ela achar fica em `lyrics.lrc`, na pasta da música.
+
+Edite o `lyrics.lrc` para corrigir um verso ou o tempo; ele vale mais que as outras fontes e dispensa a internet no
+próximo build. Apague-o para procurar de novo. `make disc LYRICS=off` não usa a rede.
+
+```sh
+python3 tools/pipeline/lyrics_baker.py songs_input/MinhaMusica    # mostra os versos como vão para o disco
+```
+
+Na **web** e no **Android**, o jogo busca no LRCLIB quando a música começa e guarda no aparelho. A busca envia só o
+título, o artista e a duração. As letras do Baião do Quintal e do Coco do Lobisomem são do projeto, em `assets/lyrics/`.
 
 Para pôr o rosto da sua família na banda, veja [assets/faces/README.md](assets/faces/README.md).
 

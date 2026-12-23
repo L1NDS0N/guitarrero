@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.21)
+project(guitarrero LANGUAGES C ASM)
+
+set(GEN ${PROJECT_BINARY_DIR}/gen)
+set(SRC src/main.c src/game.c src/scene.c src/gfx.c src/audio.c ${GEN}/assets_gen.c)
+foreach(t guitar guitar_auto)
+	psn00bsdk_add_executable(${t} NOGPREL ${SRC})
+	target_include_directories(${t} PRIVATE src ${GEN})
+	target_compile_options(${t} PRIVATE -O2 -fno-strict-aliasing -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-unused-value -Werror=float-conversion)
+endforeach()
+target_compile_definitions(guitar_auto PRIVATE AUTOPLAY)

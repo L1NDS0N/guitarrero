@@ -27,6 +27,10 @@ fi
 if [ ! -f "$TC/cores/pcsx_rearmed_libretro.so" ]; then
   [ -d "$TC/src/pcsx_rearmed" ] || git clone -q --depth 1 --recurse-submodules \
     --shallow-submodules https://github.com/libretro/pcsx_rearmed "$TC/src/pcsx_rearmed"
+  # Só para os testes: PSX_TTY=1 liga o printf do PS1, que o core libretro deixa mudo.
+  grep -q PSX_TTY "$TC/src/pcsx_rearmed/frontend/libretro.c" || sed -i \
+    's/^   ret |= emu_core_init();/&\n   if (getenv("PSX_TTY")) Config.PsxStdOut = 1;/' \
+    "$TC/src/pcsx_rearmed/frontend/libretro.c"
   make -C "$TC/src/pcsx_rearmed" -f Makefile.libretro -j"$(nproc)" >"$TC/core.log" 2>&1 \
     || { tail -20 "$TC/core.log"; exit 1; }
   cp "$TC/src/pcsx_rearmed/pcsx_rearmed_libretro.so" "$TC/cores/"

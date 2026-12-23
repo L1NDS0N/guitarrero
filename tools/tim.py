@@ -53,35 +53,42 @@ class Vram:
     def add_indexed(self, name, idx, pal, bpp):
         """idx: matriz uint8; pal: lista de u16 (índice 0 = transparente)."""
         h, w = idx.shape
-        p, u, v, aw = self._alloc(w, h, bpp)
+        al = 4 if bpp == 4 else 2
+        ww = (w + al - 1) // al
+        rows = h                    # o DMA do SDK só envia blocos de 16 palavras (32 pixels de 16 bits)
+        while ww * rows % 32:
+            rows += 1
+        p, u, v, aw = self._alloc(w, rows, bpp)
         cx, cy = self._clut(bpp)
-        full = np.zeros((h, aw), np.uint8)
-        full[:, :w] = idx
+        full = np.zeros((rows, aw), np.uint8)
+        full[:h, :w] = idx
         data = (full[:, ::2] | full[:, 1::2] << 4).tobytes() if bpp == 4 else full.tobytes()
-        ww = aw // (4 if bpp == 4 else 2)
         n = 16 if bpp == 4 else 256
         pal = (list(pal) + [0] * n)[:n]
         px = p["x"] + u // (4 if bpp == 4 else 2)
         self.tims[name] = (struct.pack("<II", 0x10, 8 | (bpp == 8))
                            + struct.pack("<I4H", 12 + n * 2, cx, cy, n, 1) + struct.pack(f"<{n}H", *pal)
-                           + struct.pack("<I4H", 12 + len(data), px, p["y"] + v, ww, h) + data)
+                           + struct.pack("<I4H", 12 + len(data), px, p["y"] + v, ww, rows) + data)
         it = {"u": u, "v": v, "w": w, "h": h, "clut": cy << 6 | cx >> 4,
               "tpage": (0 if bpp == 4 else 1) << 7 | (p["y"] >> 8) << 4 | p["x"] >> 6}
         self.items.append((name, it))
         return it
 
     def alias(self, name, base, pal):
-        """Mesmos pixels com outra paleta de 16 cores (TIM só de CLUT, 1x1 px inócuo)."""
+        """Mesmos pixels com outra paleta de 16 cores (o TIM repete as primeiras linhas da base)."""
         it = dict(next(i for n, i in self.items if n == base))
         cx, cy = self._clut(4)
         pal = (list(pal) + [0] * 16)[:16]
-        # bloco de imagem repete os primeiros pixels do sprite base, para o TIM seguir válido
         src = self.tims[base]
         clen = struct.unpack_from("<I", src, 8)[0]
-        x, y = struct.unpack_from("<2H", src, 8 + clen + 4)
+        x, y, ww = struct.unpack_from("<3H", src, 8 + clen + 4)
+        rows = 1
+        while ww * rows % 32:
+            rows += 1
         self.tims[name] = (struct.pack("<II", 0x10, 8) + struct.pack("<I4H", 44, cx, cy, 16, 1)
                            + struct.pack("<16H", *pal)
-                           + struct.pack("<I4H", 16, x, y, 2, 1) + src[8 + clen + 12:8 + clen + 16])
+                           + struct.pack("<I4H", 12 + ww * rows * 2, x, y, ww, rows)
+                           + src[8 + clen + 12:8 + clen + 12 + ww * rows * 2])
         it["clut"] = cy << 6 | cx >> 4
         self.items.append((name, it))
 

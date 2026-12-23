@@ -54,8 +54,8 @@ def heard(path):
 
 def imported(songs):
     """Uma pasta com chart e um áudio solto do catálogo vão para o volume e a categoria certos."""
-    box, library.DEST = OUT / "colecao", OUT / "songs_input"
-    for d in (box, library.DEST):
+    box, dest = OUT / "colecao", OUT / "songs_input"
+    for d in (box, dest):
         shutil.rmtree(d, ignore_errors=True)
     box.mkdir()
     wav = next(songs.glob("Coco*/song.wav"))
@@ -63,8 +63,8 @@ def imported(songs):
     (box / "x").mkdir()
     shutil.copy(wav, box / "x/song.wav")
     (box / "x/notes.chart").write_text('[Song]\n{\n  Name = "Epitafio"\n  Artist = "Titas"\n}\n')
-    library.importar(box)
-    got = sorted(str(p.relative_to(library.DEST)) for p in library.DEST.glob("*/*/*"))
+    library.importar(box, dest)
+    got = sorted(str(p.relative_to(dest)) for p in dest.glob("*/*/*"))
     assert got == ["Vol2/1 Audioslave e Soundgarden/Soundgarden - Spoonman", "Vol4/1 Rock Brasil 80-90/Titãs - Epitáfio"], got
 
 

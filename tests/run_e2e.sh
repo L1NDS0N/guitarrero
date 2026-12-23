@@ -35,11 +35,21 @@ PSX_TTY=1 LIBGL_ALWAYS_SOFTWARE=1 timeout 200 dbus-run-session -- xvfb-run -a -s
   -L "$TC/cores/pcsx_rearmed_libretro.so" --max-frames=400 --max-frames-ss --max-frames-ss-path="$OUT/ra/menu.png" \
   dist/guitarrero.chd >"$OUT/ra.log" 2>&1 & ra=$!
 
-# Discos temáticos com som sintetizado: o Vol2 com charts, o Vol5 só com áudio (passa pelo transpilador)
-T="$OUT/songs"; mkdir -p "$T"/Vol{2,5}/{"1 Headliners","2 Outras"}
+# Discos temáticos com som sintetizado: o Vol2 com charts; Vol5 e Vol6 a partir de áudio solto com nomes do
+# catálogo, que o importador separa e o transpilador e o redutor completam
+T="$OUT/songs"; mkdir -p "$T/Vol2"/{"1 Headliners","2 Outras"} "$OUT/colecao"
 cp -r "$SONGS"/{Bai,Coco}* "$T/Vol2/1 Headliners/"; cp -r "$SONGS"/{Frevo,Rock,Xote}* "$T/Vol2/2 Outras/"
-for s in "$SONGS"/*/; do n=$(basename "$s"); case $n in Bai*|Frevo*) c="1 Headliners";; *) c="2 Outras";; esac
-  cp "$s/song.wav" "$T/Vol5/$c/Trio Fogueira - $n.wav"; done
+while read -r demo nome; do cp "$SONGS"/$demo*/song.wav "$OUT/colecao/$nome.wav"; done <<LISTA
+Coco Oficina G3 - Humanos
+Frevo Oficina G3 - O Tempo
+Xote Resgate - Ele Vem
+Bai Rodolfo Abrantes - Pisaduras
+Coco Skillet - Hero
+Frevo August Burns Red - Composure
+Xote POD - Alive
+LISTA
+make -s import FROM="$OUT/colecao" SONGS="$T" >"$OUT/import.log" 2>&1 || bad "make import"
+has import '^7 músicas importadas'
 spawn pipeline python3 tests/pipeline_test.py "$SONGS" "$OUT/pipeline"
 make -s discs SONGS="$T" >"$OUT/discs.log" 2>&1 || { bad "make discs"; tail -5 "$OUT/discs.log"; }
 
@@ -60,7 +70,7 @@ robo mula "$AUTO" --frames 4700 --shot 370,1500,2500,3300 --card "$OUT/mula.mcr"
 spawn morte python3 tests/human.py morte "$GAME" "$SONGS"
 robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
   --press "270:down,280:down,290:down,300:x,350:right,370:x,390:down,400:left,420:x,440:down,450:left,470:x,560:circle,620:up,640:x"
-for v in 2 5; do
+for v in 2 5 6; do
   robo vol$v build/discs/GH3_Sertao_Vol${v}_*.cue --frames 900 --shot 380 --press "300:x,340:r1,360:r1,400:x"
 done
 robo cordas "$AUTO" --frames 5300 --shot 390,1300,1900 --press "300:x,340:square,350:square,360:right,400:x"
@@ -88,10 +98,12 @@ python3 tests/card.py "$OUT/mula.mcr" | tee "$OUT/mula_cartao.log"; has mula_car
 echo "== loja"; grep -h 'LOJA' "$OUT/loja.log"
 has loja 'SAVE\] lido contos=5000' 'comprou 0/1 por 300' 'comprou 1/4 por 900' 'comprou 2/2 por 700' 'TELA\] duelo'
 python3 tests/card.py "$OUT/loja.mcr" | tee "$OUT/loja_cartao.log"; has loja_cartao 'contos=3100 itens=\[3, 17, 5\] uso=\[1, 4, 2\]'
-echo "== discos temáticos"; cat "$OUT/pipeline.log"; grep -h '\[ABA\]' "$OUT"/vol{2,5}.log
-for v in 2 5; do has vol$v 'BOOT\] 5 musicas, 2 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=3' '\[SOM\] t='; done
+echo "== discos temáticos"; cat "$OUT/pipeline.log"; grep -h '\[ABA\]' "$OUT"/vol{2,5,6}.log
+has vol2 'BOOT\] 5 musicas, 2 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=3' '\[SOM\] t='
+has vol5 'BOOT\] 4 musicas, 3 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=1' '\[SOM\] t='
+has vol6 'BOOT\] 3 musicas, 3 categorias' '\[ABA\] 1 musicas=1' '\[ABA\] 2 musicas=1' '\[SOM\] t='
 echo "== controle"; cat "$OUT"/{solo,dupla,morte}.log
 echo "== RetroArch"; grep -o '\[BOOT\].*' "$OUT/ra.log" || bad "o jogo não deu boot no RetroArch"
 [ -s "$OUT/ra/menu.png" ] || bad "RetroArch não gerou a foto"
-python3 tests/mosaic.py "$OUT/mosaico.png" "$OUT"/{carreira,coop,lobo,mula,loja,dupla,morte,cordas,cordas2,vol2,vol5}/*.png || bad "mosaico"
+python3 tests/mosaic.py "$OUT/mosaico.png" "$OUT"/{carreira,coop,lobo,mula,loja,dupla,morte,cordas,cordas2,vol2,vol5,vol6}/*.png || bad "mosaico"
 [ $fail = 0 ] && echo "E2E OK (fotos em $OUT)"; exit $fail

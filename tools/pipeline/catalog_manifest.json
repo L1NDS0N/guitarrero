@@ -236,25 +236,32 @@
    }
   },
   "Vol5": {
-   "title": "Gospel Rock",
-   "file": "GH3_Sertao_Vol5_Gospel_Rock",
+   "title": "Gospel Brasil",
+   "file": "GH3_Sertao_Vol5_Gospel_Brasil",
+   "max_minutes": 79,
    "categories": {
-    "1 Rock Gospel Nacional": {
+    "1 Oficina G3": {
      "Oficina G3": [
       "Incondicional",
       "Depois da Guerra",
       "Humanos",
       "Te Escolhi",
       "O Tempo",
-      "Espelhos Mágicos"
-     ],
+      "Espelhos Mágicos",
+      "Continuar"
+     ]
+    },
+    "2 Resgate": {
      "Resgate": [
       "5:50 AM",
       "Infinitamente Mais",
       "O Nome da Paz",
       "Rock da Vovó",
-      "Ele Vem"
-     ],
+      "Ele Vem",
+      "Restauração"
+     ]
+    },
+    "3 Rosa de Saron": {
      "Rosa de Saron": [
       "Sem Você",
       "Do Alto da Pedra",
@@ -263,25 +270,73 @@
       "Cassino Boulevard"
      ]
     },
-    "2 Christian Rock Internacional": {
+    "4 Clássicos": {
+     "Katsbarnea": [
+      "Cristo ou Barrabás"
+     ],
+     "Rodolfo Abrantes": [
+      "Pisaduras"
+     ]
+    }
+   }
+  },
+  "Vol6": {
+   "title": "Gospel Internacional",
+   "file": "GH3_Sertao_Vol6_Gospel_Internacional",
+   "max_minutes": 79,
+   "categories": {
+    "1 Hard Rock": {
      "Skillet": [
       "Monster",
       "Hero",
       "Awake and Alive"
      ],
+     "RED": [
+      "Breathe Into Me",
+      "Already Over"
+     ],
+     "Thousand Foot Krutch": [
+      "Rawkfist"
+     ],
+     "Pillar": [
+      "Frontline"
+     ],
+     "12 Stones": [
+      "The Way I Feel"
+     ],
+     "Fireflight": [
+      "Unbreakable"
+     ],
+     "Switchfoot": [
+      "Meant to Live"
+     ]
+    },
+    "2 Metalcore": {
+     "For Today": [
+      "Fearless"
+     ],
+     "August Burns Red": [
+      "Composure"
+     ],
+     "Demon Hunter": [
+      "Undying"
+     ],
+     "As I Lay Dying": [
+      "Nothing Left"
+     ]
+    },
+    "3 Clássicos e Nu-Metal": {
      "P.O.D.": [
       "Youth of the Nation",
       "Alive"
      ],
-     "Stryper": [
-      "To Hell with the Devil"
-     ],
      "Flyleaf": [
-      "All Around Me"
+      "All Around Me",
+      "I'm So Sick"
      ],
-     "Hillsong United": [
-      "Oceans",
-      "From the Inside Out"
+     "Stryper": [
+      "To Hell with the Devil",
+      "Calling on You"
      ]
     }
    }

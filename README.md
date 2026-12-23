@@ -57,7 +57,7 @@ Coloque cada pasta de música do Clone Hero (`notes.chart` e o áudio) em `songs
 Um MP3 solto também serve: o build escuta a gravação e cria as notas das cinco dificuldades. Um chart que só tem
 Expert ganha as outras. Cabem cerca de 74 minutos por disco.
 
-Para montar os cinco discos temáticos do [catálogo](tools/pipeline/catalog_manifest.json) com a sua coleção:
+Para montar os seis discos temáticos do [catálogo](tools/pipeline/catalog_manifest.json) com a sua coleção:
 
 ```sh
 make import FROM=/pasta/das/minhas/musicas   # separa o que é do catálogo por disco e categoria

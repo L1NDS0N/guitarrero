@@ -105,7 +105,7 @@ def main():
     if a.disc:
         v = VOLUMES[a.disc]
         a.songs, a.title = a.songs / a.disc, v["title"]
-        a.max_min = MANIFEST["max_minutes"]
+        a.max_min = v.get("max_minutes", MANIFEST["max_minutes"])
         a.work, a.out = ROOT / "build/disc_vol" / a.disc, ROOT / "build/discs" / v["file"]
         if not a.songs.is_dir():
             raise SystemExit(f"ERRO: {a.songs} não existe. Veja o que falta com: make missing DISC={a.disc}")

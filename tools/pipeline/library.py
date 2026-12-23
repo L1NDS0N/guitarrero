@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Organiza a coleção que você já tem nos discos temáticos do catálogo.
 
-  library.py importar PASTA   procura as músicas do catálogo em PASTA (músicas em pasta com notes.chart
-                              ou arquivos de áudio soltos) e copia para songs_input/<disco>/<categoria>/
+  library.py importar PASTA [DESTINO]
+                              procura as músicas do catálogo em PASTA (músicas em pasta com notes.chart
+                              ou arquivos de áudio soltos) e copia para DESTINO (songs_input)/<disco>/<categoria>/
   library.py faltando [Vol2]  mostra o que cada disco já tem e o que falta
 
 Não baixa nada: o áudio é seu e fica fora do Git.
@@ -25,20 +26,20 @@ DEST = ROOT / "songs_input"
 def norm(s):
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower().replace("&", " and ")
     s = re.sub(r"\(.*?\)|\[.*?\]", " ", s)        # (Remastered), [Live]...
-    return " ".join(re.findall(r"[a-z0-9]+", s))
+    return "".join(re.findall(r"[a-z0-9]+", s))    # P.O.D. = POD, AC/DC = ACDC
 
 
 def safe(s):
     return re.sub(r'[\\/:*?"<>|]', "_", s).strip(". ")
 
 
-def wanted():
+def wanted(dest=DEST):
     """(disco, categoria, artista, música, pasta de destino)"""
     for vol, d in json.loads(CATALOG.read_text(encoding="utf-8"))["discs"].items():
         for cat, artists in d["categories"].items():
             for artist, songs in artists.items():
                 for s in songs:
-                    yield vol, cat, artist, s, DEST / vol / cat / safe(f"{artist} - {s}")
+                    yield vol, cat, artist, s, dest / vol / cat / safe(f"{artist} - {s}")
 
 
 def tags(audio):
@@ -62,7 +63,7 @@ def candidates(src):
                     yield (*tags(p), p)
 
 
-def importar(src):
+def importar(src, dest=DEST):
     index = {}
     for artist, title, path in candidates(src):
         base = path.name if path.is_dir() else path.stem
@@ -71,7 +72,7 @@ def importar(src):
             if key[1] and (key not in index or path.is_dir()):    # quem tem chart ganha do áudio solto
                 index[key] = path
     n = 0
-    for vol, _, artist, song, dst in wanted():
+    for vol, _, artist, song, dst in wanted(dest):
         path = index.get((norm(artist), norm(song)))
         if not path or dst.exists():
             continue
@@ -97,8 +98,8 @@ def faltando(only=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "importar":
-        importar(Path(sys.argv[2]).expanduser().resolve())
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "importar":
+        importar(*(Path(p).expanduser().resolve() for p in sys.argv[2:]))
     elif len(sys.argv) in (2, 3) and sys.argv[1] == "faltando":
         faltando(*sys.argv[2:])
     else:

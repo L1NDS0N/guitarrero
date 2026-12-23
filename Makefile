@@ -46,7 +46,7 @@ discs: build
 	@set -e; for v in $(VOLUMES); do echo "== $$v"; $(VOL) $$v; done
 
 import:
-	$(PY) tools/pipeline/library.py importar "$(FROM)"
+	$(PY) tools/pipeline/library.py importar "$(FROM)" "$(SONGS)"
 missing:
 	$(PY) tools/pipeline/library.py faltando $(DISC)
 

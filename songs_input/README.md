@@ -12,6 +12,6 @@ Uma pasta por música, no formato do Chorus Encore / Clone Hero:
 - Cada música vira uma faixa CD-DA. O disco comporta cerca de 74 minutos.
 - Áudio solto (`Artista - Musica.mp3`) vira música com notas criadas pelo transpilador.
 - Dificuldades que faltarem no chart são derivadas do Expert.
-- Pastas `Vol1` a `Vol5` são os discos temáticos: `VolN/<categoria>/<música>`, montados com `make disc DISC=VolN`.
+- Pastas `Vol1` a `Vol6` são os discos temáticos: `VolN/<categoria>/<música>`, montados com `make disc DISC=VolN`.
 - Pasta vazia = o build gera cinco músicas de demonstração.
 - O conteúdo daqui fica fora do git (direitos autorais).

@@ -169,6 +169,14 @@ jobs:
           profile: pixel
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: tests/android_device.sh dist/guitarrero.apk build/shots/aparelho
+      - name: Fotos reduzidas no log
+        if: always()
+        run: |
+          python3 -m pip install -q --break-system-packages pillow
+          for f in build/shots/aparelho/*.png; do
+            echo "FOTO $(basename "$f" .png)"
+            python3 -c "import sys, base64, io; from PIL import Image; i = Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((800, 800)); b = io.BytesIO(); i.save(b, 'JPEG', quality=80); print(base64.encodebytes(b.getvalue()).decode())" "$f" || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

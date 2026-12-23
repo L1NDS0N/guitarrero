@@ -69,6 +69,20 @@ make web         # refaz notas, áudio e arte depois de mudar as músicas ou os 
 Na Vercel, importe o repositório e escolha `web` em Root Directory; não há etapa de build. O endereço dos downloads
 da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shared/README.md](shared/README.md).
 
+## No Android
+
+`dist/guitarrero.apk` tem menos de 2 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
+(1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power.
+
+```sh
+make apk            # monta o APK, sem Gradle; o script diz o que falta instalar
+make test-android   # confere regras, telas e toques
+make apk-songs      # prepara os discos de songs_input em build/celular
+```
+
+Para tocar as suas músicas, copie o conteúdo de `build/celular` por USB para
+`Android/data/br.guitarrero/files` no aparelho e abra o jogo de novo.
+
 ## Suas músicas
 
 Coloque cada pasta de música do Clone Hero (`notes.chart` e o áudio) em `songs_input/` e rode `make disc`.

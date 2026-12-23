@@ -35,6 +35,14 @@ PSX_TTY=1 LIBGL_ALWAYS_SOFTWARE=1 timeout 200 dbus-run-session -- xvfb-run -a -s
   -L "$TC/cores/pcsx_rearmed_libretro.so" --max-frames=400 --max-frames-ss --max-frames-ss-path="$OUT/ra/menu.png" \
   dist/guitarrero.chd >"$OUT/ra.log" 2>&1 & ra=$!
 
+# Discos temáticos com som sintetizado: o Vol2 com charts, o Vol5 só com áudio (passa pelo transpilador)
+T="$OUT/songs"; mkdir -p "$T"/Vol{2,5}/{"1 Headliners","2 Outras"}
+cp -r "$SONGS"/{Bai,Coco}* "$T/Vol2/1 Headliners/"; cp -r "$SONGS"/{Frevo,Rock,Xote}* "$T/Vol2/2 Outras/"
+for s in "$SONGS"/*/; do n=$(basename "$s"); case $n in Bai*|Frevo*) c="1 Headliners";; *) c="2 Outras";; esac
+  cp "$s/song.wav" "$T/Vol5/$c/Trio Fogueira - $n.wav"; done
+spawn pipeline python3 tests/pipeline_test.py "$SONGS" "$OUT/pipeline"
+make -s discs SONGS="$T" >"$OUT/discs.log" 2>&1 || { bad "make discs"; tail -5 "$OUT/discs.log"; }
+
 # Cartão de teste: o próprio jogo cria o arquivo; o script libera a carreira e enche o bolso
 python3 tests/headless.py "$GAME" --frames 420 --card "$OUT/base.mcr" --out "$OUT" \
   --press "270:down,280:down,290:down,300:x,330:x" >"$OUT/cartao.log" 2>&1
@@ -52,6 +60,11 @@ robo mula "$AUTO" --frames 4700 --shot 370,1500,2500,3300 --card "$OUT/mula.mcr"
 spawn morte python3 tests/human.py morte "$GAME" "$SONGS"
 robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
   --press "270:down,280:down,290:down,300:x,350:right,370:x,390:down,400:left,420:x,440:down,450:left,470:x,560:circle,620:up,640:x"
+for v in 2 5; do
+  robo vol$v build/discs/GH3_Sertao_Vol${v}_*.cue --frames 900 --shot 380 --press "300:x,340:r1,360:r1,400:x"
+done
+robo cordas "$AUTO" --frames 5300 --shot 390,1300,1900 --press "300:x,340:square,350:square,360:right,400:x"
+robo cordas2 "$AUTO" --frames 2600 --shot 1300,2200 --press "270:down,300:x,340:square,350:square,360:right,370:2.right,400:x"
 wait "$ra" || bad "RetroArch saiu com erro"
 for n in "${!pid[@]}"; do wait "${pid[$n]}" || { bad "$n saiu com erro"; tail -5 "$OUT/$n.log"; }; done
 
@@ -60,7 +73,10 @@ has carreira 'TELA\] carreira solo' '\[FIM\] fim=0 .*pct=100 ' 'SAVE\] gravado' 
 has coop 'TELA\] coop' '\[FIM\] fim=0 .*pct=100 ' 'FIM2\] modo=1' 'SP\] J1' 'SP\] J2'
 has lobo 'TELA\] carreira solo' 'FIM2\] modo=2 .*vencedor=0' 'SAVE\] gravado' 'TELA\] aviso'
 has mula 'TELA\] carreira dupla' 'FIM2\] modo=2 .*vencedor=0' 'SAVE\] gravado'
-for n in carreira coop lobo mula; do
+has cordas 'inicio .*dif=4 .*vel=1.5x' '\[FIM\] fim=0 .*pct=100 '
+has cordas2 'inicio .*dif=4 modo=1 vel=1.5x' '\[P2\]'
+grep -E '\] t=.* miss=[1-9]' "$OUT/cordas2.log" && bad "cordas2: errou notas"
+for n in carreira coop lobo mula cordas cordas2; do
   grep -E '\[CLK\]|\[ERRO\]' "$OUT/$n.log" && bad "$n: relógio saltou ou houve erro"
   awk -F'maxerr=' '/\[FIM\]/ && $2+0 > 25 {exit 1}' "$OUT/$n.log" || bad "$n: erro do relógio acima de 25 ms"
   low=$(grep -oE '\] t=[0-9]+ .*fps=[0-9]+' "$OUT/$n.log" | awk '{split($2,t,"="); split($NF,f,"="); if (t[2]>2000 && f[2]<55) n++} END{print n+0}')
@@ -72,8 +88,10 @@ python3 tests/card.py "$OUT/mula.mcr" | tee "$OUT/mula_cartao.log"; has mula_car
 echo "== loja"; grep -h 'LOJA' "$OUT/loja.log"
 has loja 'SAVE\] lido contos=5000' 'comprou 0/1 por 300' 'comprou 1/4 por 900' 'comprou 2/2 por 700' 'TELA\] duelo'
 python3 tests/card.py "$OUT/loja.mcr" | tee "$OUT/loja_cartao.log"; has loja_cartao 'contos=3100 itens=\[3, 17, 5\] uso=\[1, 4, 2\]'
+echo "== discos temáticos"; cat "$OUT/pipeline.log"; grep -h '\[ABA\]' "$OUT"/vol{2,5}.log
+for v in 2 5; do has vol$v 'BOOT\] 5 musicas, 2 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=3' '\[SOM\] t='; done
 echo "== controle"; cat "$OUT"/{solo,dupla,morte}.log
 echo "== RetroArch"; grep -o '\[BOOT\].*' "$OUT/ra.log" || bad "o jogo não deu boot no RetroArch"
 [ -s "$OUT/ra/menu.png" ] || bad "RetroArch não gerou a foto"
-python3 tests/mosaic.py "$OUT/mosaico.png" "$OUT"/{carreira,coop,lobo,mula,loja,dupla,morte}/*.png || bad "mosaico"
+python3 tests/mosaic.py "$OUT/mosaico.png" "$OUT"/{carreira,coop,lobo,mula,loja,dupla,morte,cordas,cordas2,vol2,vol5}/*.png || bad "mosaico"
 [ $fail = 0 ] && echo "E2E OK (fotos em $OUT)"; exit $fail

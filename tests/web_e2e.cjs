@@ -169,10 +169,15 @@ const cases = {
     await shot(p, 'celular-menu');
     assert(await p.evaluate(() => document.querySelector('#abrir-ranking').getBoundingClientRect().bottom < innerHeight), 'botões do menu fora da tela');
     await begin(p, 'Baião do Quintal', 'Fácil', 4);
-    await p.waitForFunction(() => guitarrero.play.notes[0].ms <= guitarrero.now() + 10, null, { polling: 5 });
-    const x = await p.evaluate(() => { const l = Math.log2(guitarrero.play.notes[0].mask & -guitarrero.play.notes[0].mask) | 0, k = Math.min(innerWidth / 640, innerHeight / 360); return innerWidth / 2 + (l - 1.5) * 66 * k; });
-    await p.touchscreen.tap(x, 325);
-    await p.waitForTimeout(150);
+    for (let i = 0; i < 3 && !(await stat(p)).hits; i++) {    // três notas: o toque sai por fora do jogo e pode atrasar numa máquina ocupada; na trilha errada, nenhuma vale
+      const [ms, x] = await p.evaluate(() => {                // posição calculada antes, para sobrar só o toque na hora certa
+        const n = guitarrero.play.notes.find(n => n.ms > guitarrero.now() + 400), l = Math.log2(n.mask & -n.mask) | 0, k = Math.min(innerWidth / 640, innerHeight / 360);
+        return [n.ms, innerWidth / 2 + (l - 1.5) * 66 * k];
+      });
+      await p.waitForFunction(t => guitarrero.now() >= t - 60, ms, { polling: 5 });
+      await p.touchscreen.tap(x, 325);
+      await p.waitForTimeout(150);
+    }
     const s = await stat(p);
     await shot(p, 'celular');
     assert.strictEqual(s.hits, 1, JSON.stringify(s));

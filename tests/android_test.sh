@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 B=build/android; T=$B/teste; OUT=build/shots/android; J="${TOOLCHAINS:-$HOME/toolchains}/json-20240303.jar"
-rm -rf "$T"; mkdir -p "$T" "$OUT"
+rm -rf "$T"; mkdir -p "$T" "$OUT" "$(dirname "$J")"
 if [ ! -f "$J" ]; then
   curl -fsSL -o "$J.new" https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
   echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet

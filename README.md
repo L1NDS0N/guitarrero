@@ -83,6 +83,29 @@ make apk-songs      # prepara os discos de songs_input em build/celular
 Para tocar as suas músicas, copie o conteúdo de `build/celular` por USB para
 `Android/data/br.guitarrero/files` no aparelho e abra o jogo de novo.
 
+## Jogar com alguém pela internet
+
+A web e o Android entram na mesma sala, com um código de quatro letras como FOGO ou SACI. Cada pessoa escolhe a
+própria dificuldade.
+
+- **Dupla:** os dois dividem o ponteiro ROCHEDA e somam os pontos
+- **Duelo:** cada frase de estrela vira feitiço: Breu no Quintal esconde a esteira, Corda Arrebentada mata uma trilha até
+  você bater nela cinco vezes, e o Susto do Lobisomem sacode as notas
+- **Ranking:** os dez melhores de cada música, dificuldade e número de trilhas
+
+| Dupla na web | Duelo no Android |
+|---|---|
+| <img src="docs/online-web.png" alt="Dupla na versão web, com o placar da outra pessoa"> | <img src="docs/online-android.png" alt="Duelo no Android, com três feitiços ao mesmo tempo"> |
+
+Os botões aparecem quando o jogo sabe o endereço do servidor. Para pôr o seu no ar no Render, com o ranking no Turso,
+siga [server/README.md](server/README.md).
+
+```sh
+make server        # servidor local; a web em localhost já o encontra
+make test-server   # salas e ranking
+make test-online   # web e Android na mesma sala
+```
+
 ## Suas músicas
 
 Coloque cada pasta de música do Clone Hero (`notes.chart` e o áudio) em `songs_input/` e rode `make disc`.

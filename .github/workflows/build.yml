@@ -96,6 +96,9 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - run: npm ci --prefix server
+      - name: Servidor das salas e do ranking
+        run: npm test --prefix server
       - name: Joga a versão web
         run: node tests/web_e2e.cjs
       - uses: actions/upload-artifact@v4
@@ -132,6 +135,12 @@ jobs:
         run: android/build_apk.sh
       - name: Regras, telas e dedos
         run: tests/android_test.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium && npm ci --prefix server
+      - name: Web e Android na mesma sala
+        run: node tests/web_e2e.cjs --android
       - uses: actions/upload-artifact@v4
         with:
           name: apk

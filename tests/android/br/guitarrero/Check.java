@@ -102,6 +102,29 @@ public final class Check {
         System.out.println("  ok   regras: iguais às da web em " + all.length() + " roteiros");
     }
 
+    /** Tocador de mentira a 20 quadros por segundo: leitura em degraus, engasgos, saltos e leituras ruins. */
+    static void clock() {
+        for (int step : new int[] {1, 20, 23, 46}) for (int jump : new int[] {0, 30, 45, 60, 79, 81, 320, -45, -60, -320}) {
+            Random r = new Random(step * 1000 + jump);
+            Clock c = new Clock();
+            long t = 5000, off = 0, worst = 0, since = -1;
+            c.start(0, t);
+            for (int i = 0; i < 700; i++) {
+                t += 40 + r.nextInt(21);
+                double music = t - 5000 - 90 + (i > 200 ? jump : 0);        // sai do lugar no quadro 200
+                int said = (int) (Math.floor(music / step) * step);
+                if (i > 300 && i % 97 == 0) said += r.nextBoolean() ? 400 : -400;       // leitura ruim, sozinha
+                c.read(Math.max(0, said), t);
+                double e = Math.abs(c.at(t) - music);
+                if (i < 40) continue;
+                if (e > 40) { if (since < 0) since = t; worst = Math.max(worst, t - since); } else since = -1;
+                if (i > 215) off = Math.max(off, (long) e);
+            }
+            must(worst <= 200 && off <= 25 + step / 2, "relógio, degrau " + step + ", salto " + jump + ": " + worst + " ms fora, desvio " + off);
+        }
+        System.out.println("  ok   relógio: 40 engasgos, saltos e leituras ruins, no máximo 200 ms fora");
+    }
+
     /** Leitura igual à da web; busca, cache e tela com um LRCLIB de mentira. */
     static void lyrics(File cases) throws Exception {
         JSONArray all = new JSONArray(new String(Files.readAllBytes(cases.toPath()), "UTF-8"));
@@ -293,6 +316,7 @@ public final class Check {
             switch (a[0]) {
                 case "regras": rules(new File(a[3])); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
+                case "relogio": clock(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

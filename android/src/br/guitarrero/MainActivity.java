@@ -136,7 +136,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (spare > 0) SystemClock.sleep(spare);
             n++;
             if (t - mark >= 5000) {
-                Log.i(TAG, "FPS " + n * 1000 / (t - mark) + " cpu " + busy / n / 1000 + " us drift " + (int) sound.worst + " ms " + game.screen);
+                Log.i(TAG, "FPS " + n * 1000 / (t - mark) + " cpu " + busy / n / 1000 + " us drift " + (int) sound.clock.worst + " ms fora " + sound.clock.longest + " ms " + game.screen);
                 mark = t; n = 0; busy = 0;
             }
         }

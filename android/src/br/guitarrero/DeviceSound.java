@@ -18,12 +18,9 @@ final class DeviceSound implements Sound {
     private final Map<String, Integer> fx = new HashMap<>();
     private MediaPlayer mp;
     private boolean playing, ducked;
-    private int amb, missStream, last;
-    private long missAt, startAt;
-    private double base;                                    // posição = base + relógio do sistema
-    private double smooth;
-    private int odd;                                        // leituras seguidas muito longe do relógio
-    double worst;                                           // maior desvio médio entre relógio e música, para o log do teste
+    private int amb, missStream;
+    private long missAt;
+    final Clock clock = new Clock();
 
     DeviceSound(Context ctx) throws IOException {
         this.ctx = ctx;
@@ -57,31 +54,15 @@ final class DeviceSound implements Sound {
         mp.seekTo(ms);
         mp.start();
         playing = true;
-        last = -1;
-        worst = smooth = 0;
-        odd = 0;
-        startAt = SystemClock.elapsedRealtime();
-        base = ms - startAt;
+        clock.start(ms, SystemClock.elapsedRealtime());
     }
     @Override public synchronized void stop() { if (mp != null && playing) mp.pause(); playing = false; }
     @Override public synchronized boolean playing() { return playing; }
 
-    /** getCurrentPosition anda aos pulos: o relógio do sistema interpola e a música corrige aos poucos. */
     @Override public synchronized double position() {
         long t = SystemClock.elapsedRealtime();
-        if (mp != null && playing) {
-            int p = mp.getCurrentPosition();
-            if (p != last) {
-                last = p;
-                double d = p - (base + t);
-                boolean settling = t - startAt < 1200;
-                smooth = settling ? d : smooth + (d - smooth) * 0.1;
-                if (!settling) worst = Math.max(worst, Math.abs(smooth));
-                odd = Math.abs(d) > 80 ? odd + 1 : 0;       // um salto isolado é leitura ruim; três são a música que mudou de lugar
-                base += odd >= 3 || (settling && odd > 0) ? d : odd > 0 ? 0 : d * (settling ? 0.3 : 0.06);
-            }
-        }
-        return base + t;
+        if (mp != null && playing) clock.read(mp.getCurrentPosition(), t);
+        return clock.at(t);
     }
 
     @Override public synchronized void duck(boolean on) {

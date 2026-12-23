@@ -12,13 +12,16 @@ command -v cmake     >/dev/null || need+=(cmake)
 command -v ninja     >/dev/null || need+=(ninja-build)
 command -v unzip     >/dev/null || need+=(unzip)
 command -v g++       >/dev/null || need+=(build-essential)
-if [ ${#need[@]} -gt 0 ]; then $SUDO apt-get update -q; $SUDO apt-get install -y -q "${need[@]}"; fi
+if [ ${#need[@]} -gt 0 ]; then 
+  net=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)   # espelho mudo não trava a instalação
+  $SUDO apt-get "${net[@]}" update -q; $SUDO apt-get "${net[@]}" install -y -q "${need[@]}"
+fi
 python3 -c "import PIL, numpy" 2>/dev/null || python3 -m pip install -q -r "$(dirname "$0")/../requirements.txt" \
   || $SUDO apt-get install -y -q python3-pil python3-numpy
 
 mkdir -p "$TC/dl" "$TC/src" "$TC/cores"
 if [ ! -x "$TC/psn00bsdk/bin/mipsel-none-elf-gcc" ]; then
-  curl -fsSL --retry 3 -o "$TC/dl/sdk.zip" \
+  curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 1000 --speed-time 30 -o "$TC/dl/sdk.zip" \
     https://github.com/Lameguy64/PSn00bSDK/releases/download/v0.24/PSn00bSDK-0.24-Linux.zip
   rm -rf "$TC/dl/sdk"; unzip -q "$TC/dl/sdk.zip" -d "$TC/dl/sdk"
   mv "$TC/dl/sdk/PSn00bSDK-0.24-Linux" "$TC/psn00bsdk"

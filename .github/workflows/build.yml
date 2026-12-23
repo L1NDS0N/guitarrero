@@ -53,6 +53,7 @@ jobs:
           key: toolchain-${{ runner.os }}-${{ hashFiles('tools/setup_toolchain.sh') }}
 
       - name: Toolchain
+        timeout-minutes: 12
         run: tools/setup_toolchain.sh
 
       - name: Compila e monta o disco

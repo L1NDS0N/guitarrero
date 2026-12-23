@@ -47,9 +47,10 @@ Bai Rodolfo Abrantes - Pisaduras
 Coco Skillet - Hero
 Frevo August Burns Red - Composure
 Xote POD - Alive
+Bai Banda Qualquer - Inédita
 LISTA
 make -s import FROM="$OUT/colecao" SONGS="$T" >"$OUT/import.log" 2>&1 || bad "make import"
-has import '^7 músicas importadas'
+has import '^8 músicas importadas' 'Vol5: 4 músicas' 'Vol6: 3 músicas' 'Vol_Extras: 1 músicas'
 spawn pipeline python3 tests/pipeline_test.py "$SONGS" "$OUT/pipeline"
 make -s discs SONGS="$T" >"$OUT/discs.log" 2>&1 || { bad "make discs"; tail -5 "$OUT/discs.log"; }
 
@@ -73,6 +74,7 @@ robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
 for v in 2 5 6; do
   robo vol$v build/discs/GH3_Sertao_Vol${v}_*.cue --frames 900 --shot 380 --press "300:x,340:r1,360:r1,400:x"
 done
+robo extras build/discs/GH3_Sertao_Extras.cue --frames 900 --shot 380 --press "300:x,400:x"
 robo cordas "$AUTO" --frames 5300 --shot 390,1300,1900 --press "300:x,340:square,350:square,360:right,400:x"
 robo cordas2 "$AUTO" --frames 2600 --shot 1300,2200 --press "270:down,300:x,340:square,350:square,360:right,370:2.right,400:x"
 wait "$ra" || bad "RetroArch saiu com erro"

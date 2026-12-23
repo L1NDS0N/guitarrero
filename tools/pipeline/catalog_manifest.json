@@ -340,6 +340,38 @@
      ]
     }
    }
+  },
+  "Vol_Extras": {
+   "title": "Extras",
+   "file": "GH3_Sertao_Extras",
+   "max_minutes": 79,
+   "categories": {}
   }
+ },
+ "more_artists": {
+  "Vol5/4 Clássicos": [
+   "Fruto Sagrado"
+  ],
+  "Vol6/3 Clássicos e Nu-Metal": [
+   "Hillsong United"
+  ]
+ },
+ "aliases": {
+  "RHCP": "Red Hot Chili Peppers",
+  "RATM": "Rage Against the Machine",
+  "SOAD": "System of a Down",
+  "CCR": "Creedence Clearwater Revival",
+  "Creedence": "Creedence Clearwater Revival",
+  "Hendrix": "Jimi Hendrix",
+  "The Jimi Hendrix Experience": "Jimi Hendrix",
+  "Ozzy": "Ozzy Osbourne",
+  "Guns and Roses": "Guns N' Roses",
+  "GNR": "Guns N' Roses",
+  "Paralamas": "Os Paralamas do Sucesso",
+  "Paralamas do Sucesso": "Os Paralamas do Sucesso",
+  "Charlie Brown Jr": "Charlie Brown Jr.",
+  "TFK": "Thousand Foot Krutch",
+  "Rodolfo": "Rodolfo Abrantes",
+  "Payable on Death": "P.O.D."
  }
 }

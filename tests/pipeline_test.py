@@ -3,15 +3,18 @@
 
   pipeline_test.py pasta_das_musicas pasta_de_saida
 """
+import json
 import shutil
+import subprocess
 import sys
+import zipfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import chart                                      # noqa: E402
-from pipeline import library, mp3_transpiler               # noqa: E402
+from pipeline import import_library, mp3_transpiler               # noqa: E402
 
 TOL = 50                                          # ms; a janela do jogo é de 110
 
@@ -52,20 +55,57 @@ def heard(path):
     return near(a, b), near(grid, [x & 0x7FFFFFFF for x in got["beats"]]), len(b)
 
 
+def artists():
+    """Regras pedidas na issue 7: cada artista no seu disco."""
+    want = {"Vol1": "Queen,AC/DC,Led Zeppelin,Guns N' Roses,Pink Floyd,Beatles,The Beatles,Hendrix,Jimi Hendrix,Creedence",
+            "Vol2": "Soundgarden,Audioslave,Nirvana,Pearl Jam,Alice in Chains,Foo Fighters,RHCP,RATM",
+            "Vol3": "Metallica,Iron Maiden,Black Sabbath,Megadeth,Ozzy,Pantera,System of a Down,Slipknot,Linkin Park,Green Day,Offspring",
+            "Vol4": "Legião Urbana,Raul Seixas,Raimundos,Charlie Brown Jr.,Sepultura,Titãs,Paralamas,Alceu Valença,Zé Ramalho",
+            "Vol5": "Oficina G3,Resgate,Rosa de Saron,Katsbarnea,Fruto Sagrado,Rodolfo Abrantes",
+            "Vol6": "Skillet,Pillar,12 Stones,Fireflight,For Today,RED,Thousand Foot Krutch,August Burns Red,Demon Hunter,Switchfoot,P.O.D.,POD,Flyleaf,Stryper",
+            "Vol_Extras": "Red Velvet,Queensrÿche,Banda Qualquer"}
+    wrong = [f"{a}: {import_library.place(a, '')[0]}, devia ser {v}" for v, names in want.items() for a in names.split(",") if import_library.place(a, "")[0] != v]
+    assert not wrong, "\n".join(wrong)
+    print("  ok  artistas nos discos certos")
+
+
 def imported(songs):
-    """Uma pasta com chart e um áudio solto do catálogo vão para o volume e a categoria certos."""
-    box, dest = OUT / "colecao", OUT / "songs_input"
+    """Zip, pasta, áudio solto, apelido, participação, gênero, repetida e arquivo malicioso."""
+    box, dest = OUT / "raw", OUT / "songs_input"
     for d in (box, dest):
         shutil.rmtree(d, ignore_errors=True)
     box.mkdir()
-    wav = next(songs.glob("Coco*/song.wav"))
+    src = next(songs.glob("Coco*"))
+    wav, cht = src / "song.wav", (src / "notes.chart").read_text(encoding="utf-8")
+    ini = lambda artist, name, genre="": f"[song]\nartist = {artist}\nname = {name}\ngenre = {genre}\n"
+    with zipfile.ZipFile(box / "pacote.zip", "w") as z:
+        for d, a, n in (("a", "RHCP", "Can't Stop"), ("fundo/b", "<color=red>Titãs</color>", "Polícia"), ("c", "Skillet feat. Fulano", "Hero")):
+            z.write(wav, f"{d}/song.wav")
+            z.writestr(f"{d}/notes.chart", cht)
+            z.writestr(f"{d}/song.ini", ini(a, n))
+        z.write(wav, "../../../fora/song.wav")                      # tentativa de escapar da pasta
+        z.writestr("../../../fora/song.ini", ini("../../../../x", "../fuga", "../../tmp"))
+        z.writestr("a/leia.exe", "nada")
+    (box / "quebrado.zip").write_text("isto não é um zip")
+    (box / "pasta").mkdir()
+    shutil.copy(wav, box / "pasta/song.wav")
+    (box / "pasta/song.ini").write_text(ini("Banda Qualquer", "Inédita", "indie rock"), encoding="utf-8")
     shutil.copy(wav, box / "SOUNDGARDEN - Spoonman (Remastered).wav")
-    (box / "x").mkdir()
-    shutil.copy(wav, box / "x/song.wav")
-    (box / "x/notes.chart").write_text('[Song]\n{\n  Name = "Epitafio"\n  Artist = "Titas"\n}\n')
-    library.importar(box, dest)
+    shutil.copy(wav, box / "rhcp - can't stop.wav")                 # repetida e sem chart: perde para a do zip
+    run = lambda: subprocess.run([sys.executable, ROOT / "tools/pipeline/import_library.py", "--from", box, "--to", dest],
+                                 capture_output=True, text=True, check=True).stdout
+    first = run()
     got = sorted(str(p.relative_to(dest)) for p in dest.glob("*/*/*"))
-    assert got == ["Vol2/1 Audioslave e Soundgarden/Soundgarden - Spoonman", "Vol4/1 Rock Brasil 80-90/Titãs - Epitáfio"], got
+    assert got == sorted(["Vol2/2 Grunge e Alternativo/RHCP - Can't Stop", "Vol2/1 Audioslave e Soundgarden/SOUNDGARDEN - Spoonman (Remastered)",
+                          "Vol4/1 Rock Brasil 80-90/Titãs - Polícia", "Vol6/1 Hard Rock/Skillet feat. Fulano - Hero",
+                          "Vol_Extras/Indie Rock/Banda Qualquer - Inédita", "Vol_Extras/_.._Tmp/_.._.._.._x - .._fuga"]), got
+    assert not (OUT.parent / "fora").exists() and not list(dest.rglob("*.exe"))
+    lib = json.loads((dest / "library.json").read_text(encoding="utf-8"))
+    made = {s["title"]: s["transcribed"] for v in lib.values() for s in v["songs"]}
+    assert not made["Can't Stop"] and made["Inédita"] and made["Spoonman (Remastered)"], made
+    assert "6 músicas importadas" in first and "quebrado.zip não abriu" in first, first
+    assert "0 músicas importadas" in run()
+    print("  ok  importador: zip, pasta e áudio solto nos discos certos; repetir não duplica")
 
 
 OUT = Path(sys.argv[2])
@@ -74,6 +114,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 if __name__ == "__main__":
     paths = sorted(Path(sys.argv[1]).glob("*/notes.chart"))
     assert paths, "nenhuma música"
+    artists()
     imported(Path(sys.argv[1]))
     bad = 0
     with ProcessPoolExecutor() as ex:

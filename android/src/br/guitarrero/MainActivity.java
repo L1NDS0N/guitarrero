@@ -46,6 +46,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             getWindow().setAttributes(p);
         } catch (ReflectiveOperationException e) { Log.i(TAG, "recorte: " + e); }
         prefs = getPreferences(MODE_PRIVATE);
+        if (Build.VERSION.SDK_INT < 25) try { Net.trustAlso(asset("isrg-root-x1.pem")); }
+        catch (IOException | java.security.GeneralSecurityException e) { Log.w(TAG, "certificados: " + e); }
         try {
             sound = new DeviceSound(this);
             Typeface plain = Typeface.createFromAsset(getAssets(), "GermaniaOne-Regular.ttf"), fancy = Typeface.createFromAsset(getAssets(), "Sancreek-Regular.ttf");

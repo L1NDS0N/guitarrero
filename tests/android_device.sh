@@ -19,7 +19,7 @@ robo() { # música, trilhas, segundos até a foto
   MARCA="^PLAY $1 "
   adb logcat -c; adb shell am force-stop $P
   adb shell am start -n $P/.MainActivity --es song "$1" --ez auto true --ei lanes "$2" >/dev/null
-  espera '^PLAY ' 40 || { no "$1 não começou"; log | tail -5; return; }
+  espera '^PLAY ' 40 || { no "$1 não começou"; adb logcat -d -v raw -s Guitarrero:I | grep ERRO | tail -3; return; }
   sleep "$3"; foto "$2-trilhas"
   espera "^END $1 " 90 || { no "$1 não terminou"; return; }
   log | grep -E "^END $1 ([0-9]+)/\\1 misses 0 " >/dev/null && ok "$1 em $2 trilhas: $(log | grep ^END)" || no "$(log | grep ^END)"

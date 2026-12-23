@@ -108,6 +108,7 @@ final class Library {
         File out = new File(files.cache(), s.id + ".mp3"), part = new File(files.cache(), s.id + ".part");
         if (out.isFile()) return out;
         HttpURLConnection h = (HttpURLConnection) new URL(REMOTE + s.audio).openConnection();
+        if (h instanceof javax.net.ssl.HttpsURLConnection) ((javax.net.ssl.HttpsURLConnection) h).setSSLSocketFactory(Net.ssl());
         h.setConnectTimeout(10000);
         h.setReadTimeout(15000);
         try {

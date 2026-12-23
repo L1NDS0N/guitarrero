@@ -139,7 +139,7 @@ final class Art {
 
     void paper(float x, float y, float w, float h) {
         c.save(); c.clipRect(x, y, x + w, y + h);
-        for (float j = y; j < y + h; j += 112) for (float i = x; i < x + w; i += 112) spr("PAPER", i, j, 112, 112);
+        for (float j = y; j < y + h; j += 112) for (float i = x; i < x + w; i += 112) spr("PAPER", i, j, 112.6f, 112.6f);
         for (float i = x; i < x + w; i += 48) { spr("BORDER_H", i, y, 48, 9); spr("BORDER_H", i, y + h - 9, 48, 9); }
         for (float j = y; j < y + h; j += 48) { spr("BORDER_V", x, j, 9, 48); spr("BORDER_V", x + w - 9, j, 9, 48); }
         for (int k = 0; k < 4; k++) rect(k % 2 == 0 ? x : x + w - 9, k < 2 ? y : y + h - 9, 9, 9, 0xff7a1f12);

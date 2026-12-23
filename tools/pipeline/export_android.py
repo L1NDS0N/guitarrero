@@ -30,6 +30,7 @@ def main(out):
     pos = json.loads((WEB / "assets/atlas.json").read_text())
     for f in ("atlas.json", "GermaniaOne-Regular.ttf", "Sancreek-Regular.ttf"):
         shutil.copy(WEB / "assets" / f, a)
+    shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
     shutil.copy(SHARED / "catalog.json", a)
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]

@@ -13,7 +13,7 @@ command -v ninja     >/dev/null || need+=(ninja-build)
 command -v unzip     >/dev/null || need+=(unzip)
 command -v g++       >/dev/null || need+=(build-essential)
 if [ ${#need[@]} -gt 0 ]; then $SUDO apt-get update -q; $SUDO apt-get install -y -q "${need[@]}"; fi
-python3 -c "import PIL, numpy" 2>/dev/null || python3 -m pip install -q pillow numpy \
+python3 -c "import PIL, numpy" 2>/dev/null || python3 -m pip install -q -r "$(dirname "$0")/../requirements.txt" \
   || $SUDO apt-get install -y -q python3-pil python3-numpy
 
 mkdir -p "$TC/dl" "$TC/src" "$TC/cores"

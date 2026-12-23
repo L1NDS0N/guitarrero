@@ -121,7 +121,7 @@ void song_update(void) {
 					+ bcd(loc.track_sector)) * SECTOR_US + SECTOR_US / 2;
 				int32_t err = real - issue_us;
 				if (!locked || err > 80000 || err < -80000) {
-					if (locked)
+					if (locked && pos_us > 1000000)   // no silêncio inicial o leitor ainda está se acomodando
 						printf("[CLK] salto de %d ms\n", (int) (err / 1000));
 					pos_us += err;
 					locked = 1;

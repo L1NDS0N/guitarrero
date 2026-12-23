@@ -2,7 +2,7 @@
 """Frontend libretro mínimo: roda o disco sem janela, aperta botões e tira fotos.
 
   headless.py jogo.cue --frames 1200 --shot 300,900 --out pasta \
-              --press "100:start,200-260:left+x" [--wav audio.wav]
+              --press "100:start,200-260:left+x,300:2.x" (2. = controle 2) [--wav audio.wav]
 Também mostra o TTY do PS1 (printf do jogo).
 """
 import argparse
@@ -34,17 +34,17 @@ def parse_press(s):
     for item in filter(None, (s or "").split(",")):
         when, keys = item.split(":")
         a, _, b = when.partition("-")
-        out.append((int(a), int(b or int(a) + 4), [BTN[k] for k in keys.split("+")]))
+        out.append((int(a), int(b or int(a) + 4), [(1, BTN[k[2:]]) if k.startswith("2.") else (0, BTN[k]) for k in keys.split("+")]))
     return out
 
 
-def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=None, stamp=False):
+def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=None, stamp=False, card=None):
     core = core or Path(os.environ.get("TOOLCHAINS", Path.home() / "toolchains")) / "cores/pcsx_rearmed_libretro.so"
     os.environ.setdefault("PSX_TTY", "1")
     lib = C.CDLL(str(core))
     tmp = tempfile.mkdtemp().encode()
     values = {b"pcsx_rearmed_bios": b"HLE", b"pcsx_rearmed_show_bios_bootlogo": b"disabled",
-              b"pcsx_rearmed_frameskip_type": b"disabled", **(opts or {})}
+              b"pcsx_rearmed_frameskip_type": b"disabled", b"pcsx_rearmed_memcard1": b"libretro", **(opts or {})}
     state = dict(frame=0, fmt=0, img=None, pcm=[])
     keep = []
 
@@ -95,10 +95,10 @@ def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=
         return n
 
     def inp(port, dev, idx, id_):
-        if port or dev & 0xFF not in (1, 5) or idx:
+        if port > 1 or dev & 0xFF not in (1, 5) or idx:
             return 0
         f = state["frame"]
-        hit = [k for a, b, ks in press if a <= f < b for k in ks]
+        hit = [k for a, b, ks in press if a <= f < b for q, k in ks if q == port]
         if id_ == 256:
             return sum(1 << k for k in set(hit))
         return int(id_ in hit)
@@ -119,9 +119,15 @@ def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=
     if not lib.retro_load_game(C.byref(g)):
         raise SystemExit("o core recusou o disco")
     Path(out).mkdir(parents=True, exist_ok=True)
+    lib.retro_get_memory_data.restype = C.c_void_p
+    mem, size = lib.retro_get_memory_data(0), 128 * 1024          # Memory Card 1
+    if card and Path(card).exists():
+        C.memmove(mem, Path(card).read_bytes(), size)
     for f in range(frames):
         state["frame"] = f
         lib.retro_run()
+    if card:
+        Path(card).write_bytes(C.string_at(mem, size))
     if vram:                     # o save state inclui a VRAM
         n = C.c_size_t(lib.retro_serialize_size()).value
         buf = C.create_string_buffer(n)
@@ -142,8 +148,9 @@ if __name__ == "__main__":
     ap.add_argument("--press", default="")
     ap.add_argument("--wav")
     ap.add_argument("--state", help="grava o save state final (inclui a VRAM)")
+    ap.add_argument("--card", help="arquivo do Memory Card 1 (lido no início, gravado no fim)")
     ap.add_argument("--stamp", action="store_true", help="mostra o quadro (@n) em cada linha do TTY")
     a = ap.parse_args()
-    run(a.cue, a.frames, {int(s) for s in a.shot.split(",") if s}, a.out, parse_press(a.press), a.wav, vram=a.state, stamp=a.stamp)
+    run(a.cue, a.frames, {int(s) for s in a.shot.split(",") if s}, a.out, parse_press(a.press), a.wav, vram=a.state, stamp=a.stamp, card=a.card)
     sys.stdout.flush()
     os._exit(0)

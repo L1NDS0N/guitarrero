@@ -14,12 +14,22 @@ Feito em C puro, roda no PCSX ReARMed, no RetroArch e em consoles retrô como o 
 |---|---|
 | <img src="docs/menu.png" alt="Menu de músicas do Guitarrêro"> | <img src="docs/star-power.png" alt="Star Power com fogueira azul e lobisomem no fundo"> |
 
+| Co-op | Duelo com o Lobisomem | 6 CORDAS |
+|---|---|---|
+| <img src="docs/co-op.png" alt="Tela dividida com guitarra e baixo"> | <img src="docs/duelo.png" alt="Batalha contra o Lobisomem"> | <img src="docs/6-cordas.png" alt="Esteira com seis pistas"> |
+
 *English: Guitarrêro is a homebrew Guitar Hero–style rhythm game for the original PlayStation (PS1/PSX), written in C with
 PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` songs as CD audio.*
 
 ## O que tem
 
-- 5 trastes, notas longas, HO-PO, acordes, solos, Star Power e quatro dificuldades
+- **Carreira** solo ou em dupla: noites com bis e duelo final contra o Lobisomem ou a Mula sem Cabeça
+- **Co-op** (guitarra e baixo) e **Duelo de Viola** em tela dividida, contra outra pessoa ou a CPU
+- **Feitiços** no duelo: Breu no Quintal, Corda Arrebentada, Feitiço do Saci e Dificuldade Dobrada
+- **Barraca do Seu Zé**: instrumentos, chapéus e cor da fogueira, pagos com os contos ganhos tocando
+- Quatro dificuldades de 5 pistas e o modo **6 CORDAS**, com uma sexta pista roxa
+- Velocidade da esteira: 1.0x, 1.25x e 1.5x
+- Notas longas, HO-PO, acordes, solos, Star Power e progresso gravado no Memory Card
 - Banda 3D na roda da fogueira: guitarra, baixo, zabumba, sanfona, triângulo, violão, cantora e a vó batendo palma
 - Mula sem cabeça, boitatá, lobisomem, curupira e caipora aparecem quando você toca bem
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
@@ -34,14 +44,51 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 | Botão | Ação |
 |---|---|
 | L2, L1, R1, R2, X | verde, vermelho, amarelo, azul, laranja (sem palhetada) |
-| Select ou Cima | Star Power, quando a garrafa de cachaça pega fogo |
-| Start | pausa |
-| L1 / R1 no menu | ajusta o atraso da TV |
+| Quadrado | roxo, só no modo 6 CORDAS |
+| Select ou Cima | Star Power, quando a garrafa de cachaça pega fogo; no duelo, solta o feitiço |
+| Start | pausa, com velocidade da esteira e atraso da TV |
+
+No menu: Esquerda e Direita mudam a dificuldade, Quadrado muda a velocidade, L1 e R1 trocam a categoria do disco e
+Triângulo escolhe quem é o segundo jogador. No Co-op, os dois apertam Select juntos para o Star Power.
+
+## No navegador
+
+A pasta `web/` é um site estático, com 2, 4, 5 ou 6 trilhas, teclado, controle e toque. Cada música só é baixada
+quando você a escolhe.
+
+| Menu | Star Power com 6 trilhas |
+|---|---|
+| <img src="docs/web-menu.png" alt="Menu da versão web"> | <img src="docs/web.png" alt="Versão web com seis trilhas"> |
+
+```sh
+make web-serve   # http://localhost:8080
+make test-web    # joga no Chromium e confere tudo (precisa do Playwright)
+make web         # refaz notas, áudio e arte depois de mudar as músicas ou os sprites
+```
+
+Na Vercel, importe o repositório e escolha `web` em Root Directory; não há etapa de build. O endereço dos downloads
+da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shared/README.md](shared/README.md).
 
 ## Suas músicas
 
 Coloque cada pasta de música do Clone Hero (`notes.chart` e o áudio) em `songs_input/` e rode `make disc`.
-Cabem cerca de 74 minutos por disco. Detalhes em [songs_input/README.md](songs_input/README.md).
+Um MP3 solto também serve: o build escuta a gravação e cria as notas das cinco dificuldades. Um chart que só tem
+Expert ganha as outras. Cabem cerca de 74 minutos por disco.
+
+Para montar os discos temáticos do [catálogo](tools/pipeline/catalog_manifest.json) com a sua coleção, ponha os `.zip`,
+as pastas ou os áudios em `raw_downloads/` e rode:
+
+```sh
+make import                                  # separa por disco e categoria, pelo artista
+make missing DISC=Vol2                       # mostra o que falta
+make disc DISC=Vol2                          # build/discs/GH3_Sertao_Vol2_Grunge_e_Alternativo.chd
+make discs                                   # todos os volumes que têm música
+```
+
+Artista fora das regras vai para `Vol_Extras`, que também vira disco. Para mudar um artista de lugar, edite
+`more_artists` no catálogo.
+
+O projeto não baixa nem distribui músicas comerciais. Detalhes em [songs_input/README.md](songs_input/README.md).
 
 Para pôr o rosto da sua família na banda, veja [assets/faces/README.md](assets/faces/README.md).
 
@@ -52,7 +99,7 @@ Em Ubuntu ou Debian:
 ```sh
 make setup      # instala PSn00bSDK, emulador de teste e dependências em ~/toolchains
 make disc       # gera dist/guitarrero.{bin,cue,chd}
-make test-e2e   # joga uma música inteira sozinho e confere acertos, sincronia e fps
+make test-e2e   # joga todos os modos sozinho e confere acertos, sincronia, fps e progresso
 ```
 
 ## Versões

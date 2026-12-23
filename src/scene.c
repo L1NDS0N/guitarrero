@@ -9,13 +9,16 @@ int view_h = 256;
 static MATRIX cam;                 // câmera atual, base das matrizes dos atores
 static int fire_lvl = 1400, zoom_cur, flick = 4096, star_mix, reveal, tm;
 static const SceneState *S;
+Equip equip;
 
 /* ---------------------------------------------------------------- GTE */
 
 // Câmera sem rotação; a linha X leva o fator 1,6 do pixel estreito de 512x240.
-void geom_view(int cx, int cy, int cz, int ofx, int ofy, int h) {
-	MATRIX m = {{{6554, 0, 0}, {0, 4096, 0}, {0, 0, 4096}}, {0, 0, 0}};
-	m.t[0] = -cx * 6554 >> 12;
+void geom_view(int cx, int cy, int cz, int ofx, int ofy, int h) { geom_view_x(cx, cy, cz, ofx, ofy, h, 6554); }
+
+void geom_view_x(int cx, int cy, int cz, int ofx, int ofy, int h, int kx) {
+	MATRIX m = {{{kx, 0, 0}, {0, 4096, 0}, {0, 0, 4096}}, {0, 0, 0}};
+	m.t[0] = -cx * kx >> 12;
 	m.t[1] = -cy;
 	m.t[2] = -cz;
 	GTE_BARRIER();
@@ -184,7 +187,7 @@ static void bonfire(void) {
 	int lv = S->dead ? 500 : fire_lvl;
 	int f  = (tm / 5) % 6;
 	int h  = 170 + (lv * 520 >> 12) + ((isin(tm * 130) + isin(tm * 211)) * 18 >> 12);
-	int base = star_mix > 2048 ? SPR_BONFIRE_SP0 : SPR_BONFIRE0;
+	int base = star_mix > 2048 || equip.fire == 1 ? SPR_BONFIRE_SP0 : equip.fire == 2 ? SPR_BONFIRE_GR0 : SPR_BONFIRE0;
 	if (!S->dead) {
 		billboard(base + f, 0, 10, FIRE_Z, h * 3 / 4, h, RGB(150, 150, 150), F_ADD, 0);
 		billboard(base + (f + 2) % 6, -h / 5, 10, FIRE_Z - 10, h / 2, h * 2 / 3, RGB(120, 120, 120), F_ADD | F_FLIP, 0);
@@ -248,6 +251,14 @@ static const Actor band[] = {
 	{ 640, 2560, 3700,   440, SPR_FACE_CANTORA,   -1,         {214, 40, 50}, {226, 214, 200}, {182, 116, 76}, {48, 28, 24}, 0, 3, {60, 36, 30}},
 	{ 420, 3000, 3500,   420, SPR_FACE_VO,        -1,         {150, 60, 120}, {120, 48, 96}, {186, 122, 84}, {214, 60, 50}, 0},
 	{-330, 3080, 2700,  -200, SPR_FACE_MENINO,    SPR_VIOLAO, {40, 130, 80}, {170, 150, 110}, {168, 104, 66}, {34, 22, 18}, 0},
+};
+
+// Tela dividida: guitarra e baixo no vão entre as esteiras, o resto em volta do fogo.
+static const Actor duo[] = {
+	{-105, 1750, 3900,  -120, SPR_FACE_GUITARIST, SPR_GUITAR, {150, 34, 28}, {44, 52, 92}, {196, 128, 84}, {120, 66, 32}, 1},
+	{ 105, 1850, 4000,   120, SPR_FACE_BASSIST,   SPR_BASS,   {34, 34, 42},  {70, 62, 56}, {150, 92, 58},  {128, 82, 54}, 3, 1, {58, 40, 30}},
+	{ 460, 2700, 4000,   330, SPR_FACE_SANFONEIRO, -3,        {226, 214, 186}, {92, 62, 40}, {170, 106, 68}, {138, 80, 40}, 1},
+	{-460, 2700, 4000,  -300, SPR_FACE_DRUMMER,   -2,         {212, 180, 96}, {60, 44, 36}, {222, 160, 114}, {112, 70, 42}, 4, 2, {128, 128, 128}},
 };
 
 static struct {                    // contexto do ator em desenho
@@ -359,6 +370,11 @@ static void head_quad(int id, int x0, int y0, int x1, int y1, int z, int hs, int
 		spr_quad(A.d + bias, id, q, lit(c, 3300 * A.k >> 12, 800), 0);
 }
 
+// Loja -> desenho: 0 = cada um com o seu
+static const uint8_t own_hat[] = {0, 1, 2, 5, 6};
+static const Rgb hat_top[7] = {{0, 0, 0}, {120, 66, 32}, {222, 184, 96}, {128, 82, 54}, {112, 70, 42}, {60, 50, 58}, {60, 40, 30}};
+static const int16_t guitars[] = {SPR_VIOLAO, SPR_GUITAR, SPR_VIOLA, SPR_OSSO};
+
 static void actor(const Actor *a, int idx) {
 	int ph   = S->beat + idx * 512;
 	int bob  = S->playing ? (isin(ph) * 9 >> 12) : (isin(tm * 24 + idx * 800) * 4 >> 12);
@@ -403,14 +419,16 @@ static void actor(const Actor *a, int idx) {
 	for (int i = 0; i < 8; i++)
 		h[i] = rot((i & 1) ? 58 : -58, i < 4 ? -62 : 62, (i & 2) ? 50 : -50, hs, hc, oy);
 	hexa(h, a->hat ? RGB(50, 32, 24) : a->skin, a->face, -1);
-	if (a->hat) {
+	int hat = a->hat && equip.hat ? own_hat[equip.hat] : a->hat;
+	if (hat) {
 		for (int i = 0; i < 8; i++)
 			h[i] = rot((i & 1) ? (i < 4 ? 44 : 60) : (i < 4 ? -44 : -60), i < 4 ? -104 : -58, (i & 2) ? 52 : -52, hs, hc, oy);
 		skin_tex = SPR_LEATHER;
-		hexa(h, a->top, -1, -2);
+		hexa(h, equip.hat ? hat_top[hat] : a->top, -1, -2);
 		static const struct { int16_t spr, w, y0, y1; } hats[] = {
-			{SPR_HAT, 94, -124, -36}, {SPR_HAT_PALHA, 108, -128, -40}, {SPR_HAT_COWBOY, 104, -134, -40}, {SPR_HAT_QUENGA, 88, -122, -34}};
-		int k = a->hat - 1;
+			{SPR_HAT, 94, -124, -36}, {SPR_HAT_PALHA, 108, -128, -40}, {SPR_HAT_COWBOY, 104, -134, -40}, {SPR_HAT_QUENGA, 88, -122, -34},
+			{SPR_HAT_CARTOLA, 92, -150, -44}, {SPR_HAT_COROA, 84, -148, -44}};
+		int k = hat - 1;
 		head_quad(hats[k].spr, -hats[k].w, hats[k].y0, hats[k].w, hats[k].y1, -56, hs, hc, oy, 0, RGB(136, 130, 124), -3);
 	} else {                                   // lenço da vó, cabelo do menino
 		for (int i = 0; i < 8; i++)
@@ -440,10 +458,16 @@ static void actor(const Actor *a, int idx) {
 		DVECTOR q[4];
 		int sz = 0;
 		static const int16_t g[4][2] = {{-104, -52}, {186, -52}, {-104, 52}, {186, 52}};
-		for (int i = 0; i < 4; i++)
-			sz = av((g[i][0] * c + g[i][1] * s) >> 12, mid + ((g[i][1] * c - g[i][0] * s) >> 12), -58, &q[i]);
+		int inst = a->inst == SPR_GUITAR ? guitars[equip.inst] : a->inst;
+		// Volume: fatias escuras atrás do tampo dão a espessura da caixa
+		for (int z = a->z < 2000 ? -34 : -58; z >= -58; z -= 8) {
+			for (int i = 0; i < 4; i++)
+				sz = av((g[i][0] * c + g[i][1] * s) >> 12, mid + ((g[i][1] * c - g[i][0] * s) >> 12), z, &q[i]);
+			if (sz > NEAR && z > -58)
+				spr_quad(A.d - 4, inst, q, lit(RGB(70, 60, 56), 2600 * A.k >> 12, 600), 0);
+		}
 		if (sz > NEAR)
-			spr_quad(A.d - 4, a->inst, q, lit(RGB(150, 144, 136), 3500 * A.k >> 12, 900), 0);
+			spr_quad(A.d - 5, inst, q, lit(RGB(150, 144, 136), 3500 * A.k >> 12, 900), 0);
 		P3 el = {-92, mid + 6, -34}, hl = {-34, mid + strum, -66};
 		P3 er = {100, mid + 4, -40}, hr = {112 + (isin(ph / 2) * 14 >> 12), mid - 52, -68};
 		skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1;
@@ -594,6 +618,17 @@ static void legends(void) {
 	}
 }
 
+// Chefe da Batalha, em pé no vão entre as esteiras.
+static void boss(int kind) {
+	int mula = kind == 2, b = isin(S->beat) * 14 >> 12;
+	int x = S->hurt ? (int) (rnd() % 24) - 12 : isin(S->beat / 4) * 30 >> 12;
+	int f = mula ? (S->beat >> 11) & 3 : (S->beat >> 12) & 1;
+	int w = mula ? 560 : 400, h = (mula ? 430 : 590) + b;
+	Rgb c = S->hurt && (tm & 4) ? RGB(200, 70, 60) : RGB(150, 144, 138);
+	billboard(SPR_GLOW, x, h / 3, 1960, w * 2, h * 5 / 3, S->hurt ? RGB(30, 20, 40) : RGB(120, 30, 16), F_ADD, 1);
+	billboard((mula ? SPR_MULA0 : SPR_LOBO0) + f, x, 0, 1900, w, h, c, F_FLIP, 0);
+}
+
 /* ---------------------------------------------------------------- quadro */
 
 void scene_reset(int zoom) {
@@ -623,9 +658,11 @@ void scene_draw(const SceneState *s) {
 	reveal   = ease(reveal, rv, 5);
 	zoom_cur = ease(zoom_cur, s->zoom, 5);
 	flick = 3700 + ((isin(tm * 170) + isin(tm * 283) + isin(tm * 97)) * 260 >> 12);
-	tint.r = 255 - (star_mix * 165 >> 12);
-	tint.g = 158 + (star_mix * 36 >> 12);
-	tint.b = 78 + (star_mix * 177 >> 12);
+	static const Rgb ft[3] = {{255, 158, 78}, {96, 176, 250}, {110, 235, 90}};
+	Rgb t0 = ft[equip.fire];
+	tint.r = t0.r + ((90 - t0.r) * star_mix >> 12);
+	tint.g = t0.g + ((194 - t0.g) * star_mix >> 12);
+	tint.b = t0.b + ((255 - t0.b) * star_mix >> 12);
 
 	int z   = zoom_cur;
 	int hor = 64 + (z * 14 >> 12);
@@ -636,6 +673,11 @@ void scene_draw(const SceneState *s) {
 	yard();
 	legends();
 	bonfire();
-	for (int i = 0; i < (int) (sizeof(band) / sizeof(band[0])); i++)
-		actor(&band[i], i);
+	if (s->split) {
+		if (s->boss) boss(s->boss);
+		for (int i = s->boss ? 2 : 0; i < (int) (sizeof(duo) / sizeof(duo[0])); i++)
+			actor(&duo[i], i);
+	} else
+		for (int i = 0; i < (int) (sizeof(band) / sizeof(band[0])); i++)
+			actor(&band[i], i);
 }

@@ -9,7 +9,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 ART := $(wildcard tools/generate_assets.py tools/sculpt.py tools/render3d.py tools/tim.py tools/common.py assets/raw/*) $(shell find assets/faces -type f)
 SND := $(wildcard tools/build_sfx.py tools/common.py) $(shell find assets/sfx -type f)
 
-.PHONY: all setup assets build disc disc-auto test-e2e clean
+.PHONY: all setup assets build disc discs disc-auto import missing web web-serve test-web test-e2e clean
 all: disc
 
 setup:
@@ -29,8 +29,36 @@ build: assets
 	@if mipsel-none-elf-nm $(B)/guitar.elf | grep -E ' __(add|sub|mul|div|fix|float|extend|trunc)[a-z]*[sd]f'; then \
 		echo "ERRO: ponto flutuante no executável"; exit 1; fi
 
+# make disc            -> dist/guitarrero.* com o que estiver em songs_input (fora dos volumes)
+# make disc DISC=Vol2  -> build/discs/GH3_Sertao_Vol2_*.chd    make discs -> todos os volumes com música
+SONGS ?= songs_input
+VOLUMES = $(notdir $(wildcard $(SONGS)/Vol[0-9]* $(SONGS)/Vol_Extras))
+VOL = $(PY) tools/build_disc.py --exe $(B)/guitar.exe --assets $(B)/gen --songs $(SONGS) --disc
 disc: build
+ifdef DISC
+	$(VOL) $(DISC)
+else
 	$(PY) tools/build_disc.py --exe $(B)/guitar.exe --assets $(B)/gen --work $(B)/disc --out dist/guitarrero
+endif
+
+discs: build
+	@test -n "$(VOLUMES)" || { echo "Nenhum volume em $(SONGS). Ponha as músicas em raw_downloads e rode: make import"; exit 1; }
+	@set -e; for v in $(VOLUMES); do echo "== $$v"; $(VOL) $$v; done
+
+# Organiza raw_downloads/ (ou FROM=pasta) em songs_input/<Disco>/<Categoria>/
+FROM ?= raw_downloads
+import:
+	$(PY) tools/pipeline/import_library.py --from "$(FROM)" --to "$(SONGS)"
+missing:
+	$(PY) tools/pipeline/import_library.py --to "$(SONGS)" --missing $(DISC)
+
+# Versão web: notas em shared/ e web/data, áudio e arte em web/ (SONGS=pasta troca as músicas próprias pelas suas)
+web: assets
+	$(PY) tools/pipeline/export_web.py $(if $(filter command line,$(origin SONGS)),--songs "$(SONGS)")
+web-serve:
+	cd web && $(PY) -m http.server 8080
+test-web:
+	node tests/web_e2e.cjs
 
 disc-auto: build
 	$(PY) tools/build_disc.py --exe $(B)/guitar_auto.exe --assets $(B)/gen --work $(B)/disc_auto --out $(B)/auto/guitarrero_auto --no-chd

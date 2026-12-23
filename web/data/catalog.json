@@ -1,0 +1,99 @@
+{
+ "v": 1,
+ "lead_ms": 2000,
+ "difficulties": [
+  "Fácil",
+  "Médio",
+  "Difícil",
+  "Expert"
+ ],
+ "lanes": [
+  2,
+  4,
+  5,
+  6
+ ],
+ "categories": [
+  {
+   "id": "quintal",
+   "name": "Forró do Quintal"
+  }
+ ],
+ "songs": [
+  {
+   "id": "baiao-do-quintal",
+   "title": "Baião do Quintal",
+   "artist": "Trio Fogueira",
+   "category": "quintal",
+   "length_ms": 69303,
+   "notes": [
+    68,
+    99,
+    212,
+    240
+   ],
+   "chart": "charts/baiao-do-quintal.json",
+   "audio": "songs/baiao-do-quintal.mp3"
+  },
+  {
+   "id": "coco-do-lobisomem",
+   "title": "Coco do Lobisomem",
+   "artist": "Trio Fogueira",
+   "category": "quintal",
+   "length_ms": 46289,
+   "notes": [
+    48,
+    68,
+    144,
+    158
+   ],
+   "chart": "charts/coco-do-lobisomem.json",
+   "audio": "songs/coco-do-lobisomem.mp3"
+  },
+  {
+   "id": "frevo-do-saci",
+   "title": "Frevo do Saci",
+   "artist": "Trio Fogueira",
+   "category": "quintal",
+   "length_ms": 45505,
+   "notes": [
+    56,
+    84,
+    180,
+    208
+   ],
+   "chart": "charts/frevo-do-saci.json",
+   "audio": "songs/frevo-do-saci.mp3"
+  },
+  {
+   "id": "rock-da-mula-sem-cabeca",
+   "title": "Rock da Mula sem Cabeça",
+   "artist": "Trio Fogueira",
+   "category": "quintal",
+   "length_ms": 69407,
+   "notes": [
+    80,
+    118,
+    254,
+    289
+   ],
+   "chart": "charts/rock-da-mula-sem-cabeca.json",
+   "audio": "songs/rock-da-mula-sem-cabeca.mp3"
+  },
+  {
+   "id": "xote-da-lua-cheia",
+   "title": "Xote da Lua Cheia",
+   "artist": "Trio Fogueira",
+   "category": "quintal",
+   "length_ms": 53525,
+   "notes": [
+    40,
+    60,
+    128,
+    142
+   ],
+   "chart": "charts/xote-da-lua-cheia.json",
+   "audio": "songs/xote-da-lua-cheia.mp3"
+  }
+ ]
+}

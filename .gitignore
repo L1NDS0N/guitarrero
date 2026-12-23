@@ -14,3 +14,12 @@
 !/songs_input/README.md
 __pycache__/
 *.pyc
+/raw_downloads/
+# Só as músicas próprias do projeto vão para o site
+/web/songs/*
+!/web/songs/baiao-do-quintal.mp3
+!/web/songs/coco-do-lobisomem.mp3
+!/web/songs/frevo-do-saci.mp3
+!/web/songs/rock-da-mula-sem-cabeca.mp3
+!/web/songs/xote-da-lua-cheia.mp3
+node_modules/

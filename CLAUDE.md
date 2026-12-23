@@ -16,12 +16,19 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - O áudio de cada faixa ganha `LEADIN_MS` de silêncio no início; os tempos do chart já saem
   deslocados. O valor existe em `tools/common.py` e chega ao C por `assets_gen.h`.
 - **Controles (sem palhetada):** L2 verde, L1 vermelho, R1 amarelo, R2 azul, X laranja,
-  Select/Cima = Star Power, Start = pausa.
+  Quadrado roxo (6ª pista, só na dificuldade 6 CORDAS), Select/Cima = Star Power ou feitiço, Start = pausa.
+- **Velocidade da esteira** só estica a distância Z das notas; janela de ±110 ms e relógio não mudam.
+- **Nada de áudio comercial:** o repositório não baixa nem publica gravações de terceiros; `songs_input/` e `raw_downloads/`
+  ficam fora do Git, e o site publica só as músicas próprias do projeto.
 - **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje ~230). Acima disso cai para 30 fps.
+- **Issue antes de código:** feature nova ou lote de correções começa com uma issue no GitHub com o planejamento
+  (ou o levantamento dos defeitos); os commits e o PR citam a issue.
 - Commits atômicos ao concluir cada etapa validada.
 
 ## Comandos
 - `tools/setup_toolchain.sh` instala SDK, core e dependências em `~/toolchains`
+- `make import` (organiza `raw_downloads/`) -> `make missing` -> `make discs` ou `make disc DISC=Vol2`: discos temáticos em `build/discs/`
+- `make web` exporta notas, áudio e arte | `make web-serve` | `make test-web` (Chromium, tempo real, ~80 s)
 - `make build` | `make disc` | `make test-e2e` | `make clean`
 - Saída: `dist/guitarrero.{bin,cue,chd}`
 
@@ -29,7 +36,12 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h` (`sculpt.py` relevo 2D, `render3d.py` CG do menu, `tim.py` VRAM)
 - `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
-- `tests/run_e2e.sh` autoplay + `human.py` (aperta botões) + RetroArch; `tests/mosaic.py` junta fotos
+- `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `scene` cenário, `save` Memory Card
+- `tools/pipeline/`: `chart_reducer.py` dificuldades, `mp3_transpiler.py` áudio -> chart, `import_library.py` `raw_downloads/` -> `songs_input/<Disco>/<Categoria>/`,
+  `export_web.py` músicas -> `shared/` e `web/`, `catalog_manifest.json` artista -> disco (`more_artists`, `aliases`)
+- `shared/` formato comum das notas (ver README); `web/` site estático da Vercel: `game.js` regras (iguais a `play.c`),
+  `view.js` esteira e HUD, `yard.js` cenário, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
+- `tests/run_e2e.sh` autoplay + `human.py` (aperta botões), `card.py` (Memory Card), `pipeline_test.py` + RetroArch; `tests/mosaic.py` junta fotos
 - `.github/workflows/build.yml` + `tools/next_version.sh`: release automática na `main` pelos prefixos dos commits
 - `tests/headless.py` frontend libretro mínimo: roteiro de botões, screenshots, TTY
 - Textos em C usam Latin-1 (`\xEA` = ê), igual à fonte e ao `SONGS.BIN`.

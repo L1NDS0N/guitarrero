@@ -1,0 +1,377 @@
+{
+ "max_minutes": 72,
+ "discs": {
+  "Vol1": {
+   "title": "Lendas e Clássicos",
+   "file": "GH3_Sertao_Vol1_Lendas_e_Classicos",
+   "categories": {
+    "1 Pioneiros e Anos 60-70": {
+     "Chuck Berry": [
+      "Johnny B. Goode"
+     ],
+     "Elvis Presley": [
+      "Hound Dog",
+      "Jailhouse Rock"
+     ],
+     "The Beatles": [
+      "Twist and Shout",
+      "Come Together"
+     ],
+     "Jimi Hendrix": [
+      "Purple Haze",
+      "Voodoo Child"
+     ],
+     "Cream": [
+      "Sunshine of Your Love"
+     ],
+     "Creedence Clearwater Revival": [
+      "Fortunate Son",
+      "Have You Ever Seen the Rain"
+     ]
+    },
+    "2 Rock Clássico e Hard Rock": {
+     "Queen": [
+      "Bohemian Rhapsody",
+      "We Will Rock You",
+      "Crazy Little Thing Called Love"
+     ],
+     "Led Zeppelin": [
+      "Black Dog",
+      "Rock and Roll"
+     ],
+     "AC/DC": [
+      "Back in Black",
+      "Highway to Hell",
+      "Thunderstruck"
+     ],
+     "Deep Purple": [
+      "Smoke on the Water"
+     ],
+     "Pink Floyd": [
+      "Comfortably Numb"
+     ],
+     "Guns N' Roses": [
+      "Sweet Child O' Mine",
+      "Welcome to the Jungle"
+     ],
+     "Bon Jovi": [
+      "Livin' on a Prayer"
+     ],
+     "Aerosmith": [
+      "Walk This Way"
+     ]
+    }
+   }
+  },
+  "Vol2": {
+   "title": "Grunge e Alternativo",
+   "file": "GH3_Sertao_Vol2_Grunge_e_Alternativo",
+   "categories": {
+    "1 Audioslave e Soundgarden": {
+     "Soundgarden": [
+      "Black Hole Sun",
+      "Spoonman",
+      "Rusty Cage",
+      "Outshined",
+      "Fell on Black Days"
+     ],
+     "Audioslave": [
+      "Like a Stone",
+      "Cochise",
+      "Show Me How to Live",
+      "Be Yourself",
+      "I Am the Highway"
+     ]
+    },
+    "2 Grunge e Alternativo": {
+     "Nirvana": [
+      "Smells Like Teen Spirit",
+      "Come As You Are",
+      "In Bloom"
+     ],
+     "Pearl Jam": [
+      "Even Flow",
+      "Alive",
+      "Jeremy"
+     ],
+     "Alice in Chains": [
+      "Man in the Box",
+      "Would?"
+     ],
+     "Foo Fighters": [
+      "Everlong",
+      "The Pretender"
+     ],
+     "Red Hot Chili Peppers": [
+      "Californication",
+      "Can't Stop"
+     ],
+     "Rage Against the Machine": [
+      "Killing in the Name",
+      "Bulls on Parade"
+     ]
+    }
+   }
+  },
+  "Vol3": {
+   "title": "Metal e Hardcore",
+   "file": "GH3_Sertao_Vol3_Metal_e_Hardcore",
+   "categories": {
+    "1 Heavy Metal e Thrash": {
+     "Black Sabbath": [
+      "Paranoid",
+      "Iron Man"
+     ],
+     "Iron Maiden": [
+      "The Trooper",
+      "Run to the Hills",
+      "Fear of the Dark"
+     ],
+     "Metallica": [
+      "Master of Puppets",
+      "Enter Sandman",
+      "One"
+     ],
+     "Megadeth": [
+      "Symphony of Destruction",
+      "Holy Wars"
+     ],
+     "Judas Priest": [
+      "Breaking the Law"
+     ],
+     "Ozzy Osbourne": [
+      "Crazy Train"
+     ],
+     "Pantera": [
+      "Walk",
+      "Cowboys from Hell"
+     ]
+    },
+    "2 Hardcore, Punk e Nu-Metal": {
+     "System of a Down": [
+      "Chop Suey!",
+      "Toxicity",
+      "B.Y.O.B."
+     ],
+     "Slipknot": [
+      "Before I Forget",
+      "Duality"
+     ],
+     "Linkin Park": [
+      "In the End",
+      "Numb"
+     ],
+     "Green Day": [
+      "American Idiot",
+      "Basket Case"
+     ],
+     "The Offspring": [
+      "The Kids Aren't Alright",
+      "Self Esteem"
+     ],
+     "Ramones": [
+      "Blitzkrieg Bop"
+     ]
+    }
+   }
+  },
+  "Vol4": {
+   "title": "Rock Nacional e Sertão",
+   "file": "GH3_Sertao_Vol4_Rock_Nacional_e_Sertao",
+   "categories": {
+    "1 Rock Brasil 80-90": {
+     "Legião Urbana": [
+      "Tempo Perdido",
+      "Pais e Filhos",
+      "Que País É Este"
+     ],
+     "Raul Seixas": [
+      "Metamorfose Ambulante",
+      "Maluco Beleza",
+      "Gita"
+     ],
+     "Barão Vermelho": [
+      "Pro Dia Nascer Feliz"
+     ],
+     "Cazuza": [
+      "Exagerado"
+     ],
+     "Titãs": [
+      "Epitáfio",
+      "Polícia"
+     ],
+     "Os Paralamas do Sucesso": [
+      "Meu Erro"
+     ],
+     "Engenheiros do Hawaii": [
+      "Infinita Highway"
+     ]
+    },
+    "2 Pesado e Nordestino": {
+     "Raimundos": [
+      "Mulher de Fases",
+      "Eu Quero Ver o Oco",
+      "A Mais Pedida"
+     ],
+     "Charlie Brown Jr.": [
+      "Proibida Pra Mim",
+      "Zóio de Lula",
+      "Só os Loucos Sabem"
+     ],
+     "Sepultura": [
+      "Roots Bloody Roots",
+      "Ratamahatta"
+     ],
+     "Mamonas Assassinas": [
+      "Pelados em Santos",
+      "Vira-Vira"
+     ],
+     "Alceu Valença": [
+      "Anunciação"
+     ],
+     "Zé Ramalho": [
+      "Admirável Gado Novo"
+     ]
+    }
+   }
+  },
+  "Vol5": {
+   "title": "Gospel Brasil",
+   "file": "GH3_Sertao_Vol5_Gospel_Brasil",
+   "max_minutes": 79,
+   "categories": {
+    "1 Oficina G3": {
+     "Oficina G3": [
+      "Incondicional",
+      "Depois da Guerra",
+      "Humanos",
+      "Te Escolhi",
+      "O Tempo",
+      "Espelhos Mágicos",
+      "Continuar"
+     ]
+    },
+    "2 Resgate": {
+     "Resgate": [
+      "5:50 AM",
+      "Infinitamente Mais",
+      "O Nome da Paz",
+      "Rock da Vovó",
+      "Ele Vem",
+      "Restauração"
+     ]
+    },
+    "3 Rosa de Saron": {
+     "Rosa de Saron": [
+      "Sem Você",
+      "Do Alto da Pedra",
+      "Mire as Estrelas",
+      "O Sol da Meia-Noite",
+      "Cassino Boulevard"
+     ]
+    },
+    "4 Clássicos": {
+     "Katsbarnea": [
+      "Cristo ou Barrabás"
+     ],
+     "Rodolfo Abrantes": [
+      "Pisaduras"
+     ]
+    }
+   }
+  },
+  "Vol6": {
+   "title": "Gospel Internacional",
+   "file": "GH3_Sertao_Vol6_Gospel_Internacional",
+   "max_minutes": 79,
+   "categories": {
+    "1 Hard Rock": {
+     "Skillet": [
+      "Monster",
+      "Hero",
+      "Awake and Alive"
+     ],
+     "RED": [
+      "Breathe Into Me",
+      "Already Over"
+     ],
+     "Thousand Foot Krutch": [
+      "Rawkfist"
+     ],
+     "Pillar": [
+      "Frontline"
+     ],
+     "12 Stones": [
+      "The Way I Feel"
+     ],
+     "Fireflight": [
+      "Unbreakable"
+     ],
+     "Switchfoot": [
+      "Meant to Live"
+     ]
+    },
+    "2 Metalcore": {
+     "For Today": [
+      "Fearless"
+     ],
+     "August Burns Red": [
+      "Composure"
+     ],
+     "Demon Hunter": [
+      "Undying"
+     ],
+     "As I Lay Dying": [
+      "Nothing Left"
+     ]
+    },
+    "3 Clássicos e Nu-Metal": {
+     "P.O.D.": [
+      "Youth of the Nation",
+      "Alive"
+     ],
+     "Flyleaf": [
+      "All Around Me",
+      "I'm So Sick"
+     ],
+     "Stryper": [
+      "To Hell with the Devil",
+      "Calling on You"
+     ]
+    }
+   }
+  },
+  "Vol_Extras": {
+   "title": "Extras",
+   "file": "GH3_Sertao_Extras",
+   "max_minutes": 79,
+   "categories": {}
+  }
+ },
+ "more_artists": {
+  "Vol5/4 Clássicos": [
+   "Fruto Sagrado"
+  ],
+  "Vol6/3 Clássicos e Nu-Metal": [
+   "Hillsong United"
+  ]
+ },
+ "aliases": {
+  "RHCP": "Red Hot Chili Peppers",
+  "RATM": "Rage Against the Machine",
+  "SOAD": "System of a Down",
+  "CCR": "Creedence Clearwater Revival",
+  "Creedence": "Creedence Clearwater Revival",
+  "Hendrix": "Jimi Hendrix",
+  "The Jimi Hendrix Experience": "Jimi Hendrix",
+  "Ozzy": "Ozzy Osbourne",
+  "Guns and Roses": "Guns N' Roses",
+  "GNR": "Guns N' Roses",
+  "Paralamas": "Os Paralamas do Sucesso",
+  "Paralamas do Sucesso": "Os Paralamas do Sucesso",
+  "Charlie Brown Jr": "Charlie Brown Jr.",
+  "TFK": "Thousand Foot Krutch",
+  "Rodolfo": "Rodolfo Abrantes",
+  "Payable on Death": "P.O.D."
+ }
+}

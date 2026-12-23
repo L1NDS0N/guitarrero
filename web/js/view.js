@@ -1,0 +1,144 @@
+// Esteira em perspectiva, notas e painel (placa, garrafa e manômetro).
+import { spr, strip, glow, W, H } from './art.js';
+import { APPROACH, SP, HOPO, SP_MIN, SP_MAX, ROCK_MAX } from './game.js';
+
+const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
+const COLOR = ['40,230,80', '255,50,50', '255,220,40', '60,130,255', '255,145,30', '186,70,255'];
+const PICK = { 2: [0, 3], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5] };   // cor de cada pista
+const LANE_W = { 2: 88, 4: 66, 5: 60, 6: 55 };
+let needle = 500, msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
+
+export const say = (text, t) => { msg = { text, t }; };
+const zAt = d => 1 + d * DEPTH;
+const yAt = z => HY + FAR / z;
+export const laneX = (l, n) => W / 2 + (l - (n - 1) / 2) * LANE_W[n];
+
+export function laneAt(x, n) {                              // toque -> pista
+  const l = Math.floor((x - W / 2) / LANE_W[n] + n / 2);
+  return l >= -1 && l <= n ? Math.min(n - 1, Math.max(0, l)) : null;
+}
+
+function trap(c, x0, x1, za, zb, color) {                   // faixa deitada na esteira, x medido nos alvos
+  const p = (x, z) => [W / 2 + x / z, yAt(z)];
+  c.fillStyle = color;
+  c.beginPath(); c.moveTo(...p(x0, za)); c.lineTo(...p(x1, za)); c.lineTo(...p(x1, zb)); c.lineTo(...p(x0, zb)); c.fill();
+}
+
+export function drawBoard(c, p, chart, now, speed) {
+  const n = p.lanes, lw = LANE_W[n], half = lw * n / 2, appr = APPROACH[p.diff] / speed, pick = PICK[n];
+  const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
+  scroll += Math.max(0, now - lastNow) / appr * 443;
+  lastNow = now;
+  for (let y = Math.floor(yAt(zFar)); y < H; y++) {         // madeira, uma linha de textura por linha da tela
+    const z = FAR / (y + 0.5 - HY), v = 127 - ((((z - 1) / DEPTH * 443 + scroll) % 128) + 128) % 128;
+    strip(c, 'WOOD', v | 0, W / 2 - half / z, y, half * 2 / z);
+  }
+  const dark = c.createLinearGradient(0, yAt(zFar), 0, H);
+  dark.addColorStop(0, 'rgba(10,5,8,.95)'); dark.addColorStop(0.35, 'rgba(10,5,8,.25)'); dark.addColorStop(1, 'rgba(10,5,8,.12)');
+  trap(c, -half, half, zNear, zFar, dark);
+  if (p.spOn) trap(c, -half, half, zNear, zFar, 'rgba(40,120,255,.22)');
+  if (p.missFlash) trap(c, -half, half, zNear, zFar, `rgba(255,30,10,${p.missFlash / 800})`);
+  for (let l = 0; l < n; l++) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
+  const rail = p.spOn ? '#50c8ff' : '#e28c46';
+  trap(c, -half - 5, -half, zNear, zFar, rail); trap(c, half, half + 5, zNear, zFar, rail);
+
+  const bars = chart.barSet ??= new Set(chart.bars);
+  for (let i = chart.beatI ?? 0; i < chart.beats.length; i++) {
+    const z = zAt(D(chart.beats[i]));
+    if (z > zFar) break;
+    if (z < zNear) { chart.beatI = i; continue; }
+    const t = bars.has(i) ? 0.022 : 0.009;
+    trap(c, -half, half, z - t * z, z + t * z, `rgba(235,190,130,${(bars.has(i) ? 0.75 : 0.35) * Math.min(1, (zFar - z) * 1.5)})`);
+  }
+
+  for (let l = 0; l < n; l++) {
+    const on = p.held >> l & 1, w = lw * 1.02, x = laneX(l, n);
+    if (on) trap(c, X(l) - lw * 0.44, X(l) + lw * 0.44, 1, 2.1, `rgba(${COLOR[pick[l]]},.22)`);
+    spr(c, `${on ? 'TARGET_ON' : 'TARGET'}${pick[l]}`, x - w / 2, SY - w / 4, w, w / 2);
+  }
+  p.hold.forEach((h, l) => {                                // rastro da nota segurada
+    if (!h) return;
+    const ze = Math.min(zFar, Math.max(1, zAt(D(h.ms + h.sus)))), k = 11 + Math.sin(now / 25) * 3;
+    trap(c, X(l) - k, X(l) + k, 1, ze, p.spOn ? 'rgb(110,220,255)' : `rgb(${COLOR[pick[l]]})`);
+    trap(c, X(l) - 4, X(l) + 4, 1, ze, '#fff');
+  });
+
+  let end = p.first;
+  while (end < p.notes.length && zAt(D(p.notes[end].ms)) <= zFar) end++;
+  for (let i = end - 1; i >= p.first; i--) {                // de trás para a frente
+    const o = p.notes[i], z = zAt(D(o.ms)), dead = o.st === 2, a = Math.min(1, (zFar - z) * 1.6);
+    if (o.st === 1) continue;
+    for (let l = 0; l < n; l++) if (o.mask >> l & 1) {
+      const col = dead ? '90,84,88' : p.spOn ? '90,210,255' : COLOR[pick[l]];
+      if (o.sus) {
+        const ze = Math.min(zFar, zAt(D(o.ms + o.sus))), za = Math.max(zNear, z);
+        if (ze > za) trap(c, X(l) - 7, X(l) + 7, za, ze, `rgba(${col},.85)`);
+      }
+      if (z < zNear) continue;
+      const w = lw * 1.02 / z, x = W / 2 + X(l) / z, y = yAt(z);
+      const id = p.spOn ? (o.flags & HOPO ? 'HOPO_SP' : 'GEM_SP') : (o.flags & SP ? 'STARGEM' : o.flags & HOPO ? 'HOPO' : 'GEM') + pick[l];
+      c.globalAlpha = dead ? 0.35 : a;
+      if (o.flags & SP && !dead) { c.globalCompositeOperation = 'lighter'; glow(c, x, y, w * 0.8, col, 0.35); c.globalCompositeOperation = 'source-over'; }
+      spr(c, id, x - w / 2, y - w * 0.32, w, w / 2);
+      c.globalAlpha = 1;
+    }
+  }
+  c.globalCompositeOperation = 'lighter';
+  p.flame.forEach((f, l) => {
+    if (!f) return;
+    const k = Math.min(1, f / 220), h = 46 + k * 40, x = laneX(l, n), sfx = p.spOn ? '_SP' : pick[l] === 5 ? '_RX' : '';
+    glow(c, x, SY, 44, COLOR[pick[l]], 0.5 * k);
+    c.globalAlpha = k;
+    spr(c, `HIT${sfx}${(now / 50 + l | 0) & 3}`, x - 27, SY - h + 10, 54, h);
+    c.globalAlpha = 1;
+  });
+  c.globalCompositeOperation = 'source-over';
+}
+
+export function text(c, s, x, y, size, color, align = 'left', font = 'Germania One') {
+  c.font = `${size}px "${font}"`; c.textAlign = align; c.textBaseline = 'middle';
+  c.lineWidth = Math.max(3, size / 6); c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(20,8,6,.9)'; c.strokeText(s, x, y);
+  c.fillStyle = color; c.fillText(s, x, y);
+}
+
+export function drawHud(c, p, now, len, keys) {
+  const w = W * Math.min(1, Math.max(0, now / len));        // pavio: andamento da música
+  c.fillStyle = '#8a6a44'; c.fillRect(w, 2, W - w, 2);
+  c.fillStyle = 'rgba(40,26,22,.8)'; c.fillRect(0, 2, w, 2);
+  c.globalCompositeOperation = 'lighter'; glow(c, w, 3, 12, '255,150,50', 0.9); c.globalCompositeOperation = 'source-over';
+
+  spr(c, 'SIGN', 4, 276, 130, 80);
+  text(c, p.score.toLocaleString('pt-BR'), 122, 293, 15, '#ffe6b0', 'right');
+  text(c, `${p.mult}x`, 14, 326, 26, p.spOn ? '#8fe0ff' : ['', '#d8c4ae', '#ffe45a', '#8ff078', '#ff9a3c'][Math.min(4, p.mult)], 'left', 'Sancreek');
+  const led = p.combo >= 30 ? 10 : p.combo % 10;
+  for (let i = 0; i < 10; i++) {
+    c.fillStyle = i < led ? (p.spOn ? '#6cc8ff' : '#ff8a2a') : 'rgba(0,0,0,.45)';
+    c.fillRect(66 + i * 5.6, 315, 4, 4);
+  }
+  text(c, p.combo, 122, 332, 15, p.combo >= 50 ? '#ffd24a' : '#e8d8c4', 'right');
+
+  needle += (p.rock - needle) * 0.12;                       // manômetro no barril
+  spr(c, 'METER', 504, 272, 132, 86);
+  if (p.rock < 333 && now % 500 < 250) { c.globalCompositeOperation = 'lighter'; glow(c, 570, 315, 60, '255,40,10', 0.5); c.globalCompositeOperation = 'source-over'; }
+  const a = Math.PI * (1 - needle / ROCK_MAX) + Math.sin(now / 60) * 0.02, cx = 570, cy = 317;
+  c.strokeStyle = '#6a120c'; c.lineWidth = 3.4; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * 38, cy - Math.sin(a) * 26); c.stroke();
+  c.fillStyle = '#20100c'; c.beginPath(); c.arc(cx, cy, 5, 0, 7); c.fill();
+
+  const x = 596, y = 158, ready = p.sp >= SP_MIN || p.spOn, lv = p.sp / SP_MAX * 84;     // garrafa
+  if (ready || p.spFlash) { c.globalCompositeOperation = 'lighter'; glow(c, x + 16, y + 60, 62, '60,150,255', 0.45 + 0.2 * Math.sin(now / 110)); c.globalCompositeOperation = 'source-over'; }
+  spr(c, 'BOTTLE', x, y, 32, 110);
+  c.fillStyle = ready ? 'rgba(90,190,255,.85)' : 'rgba(240,160,50,.85)';
+  c.fillRect(x + 6, y + 104 - Math.min(lv, 64), 20, Math.min(lv, 64));
+  if (lv > 64) c.fillRect(x + 13, y + 104 - lv, 6, lv - 64);
+  c.globalAlpha = 0.72; spr(c, 'ROTULO', x + 7, y + 42, 18, 60); c.globalAlpha = 1;
+  c.globalCompositeOperation = 'lighter'; spr(c, 'GLASS', x, y, 32, 110); c.globalCompositeOperation = 'source-over';
+  spr(c, 'BICA', x + 1, y - 16, 34, 22);
+  if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) text(c, 'Solta!', x + 38, y - 24, 14, '#9fe2ff', 'right');
+
+  if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center'));
+  const age = performance.now() - msg.t;
+  if (age < 1700) text(c, msg.text, W / 2, 70 - Math.max(0, age - 1300) / 20, 30 + Math.max(0, 160 - age) / 8, p.spOn ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek');
+}
+export function resetView() { scroll = 0; lastNow = 0; needle = ROCK_MAX / 2; msg.t = -9999; }

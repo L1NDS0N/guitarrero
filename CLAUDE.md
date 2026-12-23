@@ -17,6 +17,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   deslocados. O valor existe em `tools/common.py` e chega ao C por `assets_gen.h`.
 - **Controles (sem palhetada):** L2 verde, L1 vermelho, R1 amarelo, R2 azul, X laranja,
   Select/Cima = Star Power, Start = pausa.
+- **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje ~230). Acima disso cai para 30 fps.
 - Commits atômicos ao concluir cada etapa validada.
 
 ## Comandos
@@ -25,8 +26,10 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Saída: `dist/guitarrero.{bin,cue,chd}`
 
 ## Mapa
-- `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h`
+- `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h` (`sculpt.py` relevo 2D, `render3d.py` CG do menu, `tim.py` VRAM)
 - `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
+- `tests/run_e2e.sh` autoplay + `human.py` (aperta botões) + RetroArch; `tests/mosaic.py` junta fotos
+- `.github/workflows/build.yml` + `tools/next_version.sh`: release automática na `main` pelos prefixos dos commits
 - `tests/headless.py` frontend libretro mínimo: roteiro de botões, screenshots, TTY
 - Textos em C usam Latin-1 (`\xEA` = ê), igual à fonte e ao `SONGS.BIN`.

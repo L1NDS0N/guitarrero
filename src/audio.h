@@ -1,0 +1,26 @@
+#pragma once
+#include <stdint.h>
+
+// Leitura do disco e relógio mestre (CD-DA)
+void cd_init(void);
+int  cd_load(const char *path, void *dst, int max);   // bytes lidos, 0 = erro
+void song_start(int track);
+void song_pause(void);
+void song_resume(void);
+void song_stop(void);
+void song_update(void);      // uma vez por quadro, logo após o VBlank
+int  song_ms(void);          // posição interpolada na faixa
+int  song_running(void);
+void song_duck(int on);      // abaixa a música enquanto o jogador erra
+extern int clock_err_ms;     // último erro medido (setor real - relógio)
+extern int clock_max_err_ms;
+extern int clock_samples;
+
+// Efeitos curtos na SPU
+enum { SFX_MISS, SFX_AMBIENCE, SFX_STARPOWER, SFX_GAMEOVER, SFX_COUNT };
+void sfx_upload(const uint32_t *pak);
+void sfx_miss(void);
+void sfx_boo(void);          // a vaia inteira
+void sfx_play(int id);
+void sfx_ambience(int on);
+void sfx_update(void);

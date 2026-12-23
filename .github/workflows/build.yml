@@ -1,0 +1,108 @@
+name: build
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Tipo de versão (só vale na main)
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      release: ${{ steps.ver.outputs.release }}
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Versão
+        id: ver
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="$GITHUB_REF_NAME"
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then v=$(tools/next_version.sh "$BUMP")
+          else v=""; fi
+          echo "release=$v" >> "$GITHUB_OUTPUT"
+          echo "version=${v:-$(git describe --tags --always)}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache do toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/toolchains/psn00bsdk
+            ~/toolchains/cores
+          key: toolchain-${{ runner.os }}-${{ hashFiles('tools/setup_toolchain.sh') }}
+
+      - name: Toolchain
+        run: tools/setup_toolchain.sh
+
+      - name: Compila e monta o disco
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: make disc disc-auto
+
+      - name: Teste de ponta a ponta
+        run: tests/run_e2e.sh
+
+      - name: Empacota
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          mkdir -p pkg && cd dist
+          cp guitarrero.chd "../pkg/guitarrero-$VERSION.chd"
+          zip -9 "../pkg/guitarrero-$VERSION-bin-cue.zip" guitarrero.bin guitarrero.cue
+          cd ../pkg && sha256sum * > SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guitarrero-${{ steps.ver.outputs.version }}
+          path: pkg
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-e2e
+          path: |
+            build/shots/**/*.png
+            build/shots/*.png
+            build/shots/*.log
+          if-no-files-found: ignore
+
+  release:
+    needs: build
+    if: needs.build.outputs.release != '' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: guitarrero-${{ needs.build.outputs.version }}
+          path: pkg
+      - name: Cria a tag e publica a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.release }}
+        run: |
+          gh release create "$TAG" pkg/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Guitarrêro $TAG" --generate-notes --notes "Baixe o \`.chd\`, copie para a pasta de jogos de PS1 do console e toque.
+          O disco vem com duas músicas de demonstração; para pôr as suas, veja o README."

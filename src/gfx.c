@@ -1,0 +1,234 @@
+#include <stdio.h>
+#include <string.h>
+#include <psxapi.h>
+#include <psxetc.h>
+#include "gfx.h"
+
+#define PRIM_BYTES (72 * 1024)
+
+typedef struct {
+	DISPENV  disp;
+	DRAWENV  draw;
+	uint32_t ot[OTN];
+	uint8_t  prim[PRIM_BYTES];
+} Buffer;
+
+static Buffer   buf[2];
+static int      cur;
+static uint8_t *next;
+static int      last_vsync;
+int frame_dt = 1, frame_no;
+int prof_cpu, prof_gpu;            // pior quadro desde o último log, em linhas de vídeo (263 = 1 quadro)
+static int hb(void) { static uint16_t t0; uint16_t t = GetRCnt(RCntCNT1); int d = (uint16_t) (t - t0); t0 = t; return d; }
+
+uint32_t rnd(void) {
+	static uint32_t s = 0x2545F491;
+	s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+	return s;
+}
+
+void gfx_init(void) {
+	ResetGraph(0);
+	SetVideoMode(MODE_NTSC);
+	InitGeom();
+	for (int i = 0; i < 2; i++) {
+		SetDefDispEnv(&buf[i].disp, 0, i ? 0 : SCR_H, SCR_W, SCR_H);
+		SetDefDrawEnv(&buf[i].draw, 0, i ? SCR_H : 0, SCR_W, SCR_H);
+		buf[i].disp.isinter = 0;
+		buf[i].draw.isbg = 1;
+		buf[i].draw.dtd  = 1;
+		setRGB0(&buf[i].draw, 0, 0, 0);
+	}
+	cur = 0;
+	last_vsync = VSync(-1);
+	gfx_begin();
+	gfx_end();
+	gfx_begin();
+	gfx_end();
+	SetDispMask(1);
+}
+
+void gfx_begin(void) {
+	ClearOTagR(buf[cur].ot, OTN);
+	next = buf[cur].prim;
+}
+
+void gfx_end(void) {
+	int c = hb();
+	DrawSync(0);
+	int g = c + hb();
+	if (c > prof_cpu) prof_cpu = c;
+	if (g > prof_gpu) prof_gpu = g;
+	VSync(0);
+	hb();
+	int now = VSync(-1);
+	frame_dt = clampi(now - last_vsync, 1, 6);
+	last_vsync = now;
+	frame_no++;
+	// buf[cur].disp mostra o outro framebuffer, que a GPU acabou de desenhar.
+	PutDispEnv(&buf[cur].disp);
+	DrawOTagEnv(&buf[cur].ot[OTN - 1], &buf[cur].draw);
+	cur ^= 1;
+}
+
+void *gfx_prim(int z, int size) {
+	static uint8_t spill[64];
+	if (next + size > buf[cur].prim + PRIM_BYTES)
+		return spill;                    // estourou: descarta sem corromper
+	uint8_t *p = next;
+	next += size;
+	addPrim(&buf[cur].ot[clampi(z, 0, OTN - 1)], p);
+	return p;
+}
+
+void gfx_upload_pak(const uint32_t *pak) {
+	int n = pak[1];
+	const uint32_t *p = pak + 2;
+	while (n--) {
+		TIM_IMAGE t;
+		GetTimInfo(p, &t);
+		LoadImage(t.crect, t.caddr);
+		DrawSync(0);
+		LoadImage(t.prect, t.paddr);
+		DrawSync(0);
+		int clut = p[2] >> 2, img = p[2 + clut] >> 2;   // tamanhos em palavras
+		p += 2 + clut + img;
+	}
+}
+
+static void semi_mode(int z, int flags) {
+	// Vai depois na lista (LIFO), então a GPU o executa antes do polígono.
+	DR_TPAGE *t = gfx_prim(z, sizeof(DR_TPAGE));
+	setDrawTPage(t, 0, 1, getTPage(0, (flags & F_ADD) ? 1 : 0, 960, 0));
+}
+
+static void ft4(int z, const Sprite *s, uint16_t clut, const DVECTOR *p, Rgb c, int flags) {
+	POLY_FT4 *q = gfx_prim(z, sizeof(POLY_FT4));
+	setPolyFT4(q);
+	setRGB0(q, c.r, c.g, c.b);
+	setXY4(q, p[0].vx, p[0].vy, p[1].vx, p[1].vy, p[2].vx, p[2].vy, p[3].vx, p[3].vy);
+	int u0 = s->u, u1 = s->u + s->w;
+	if (flags & F_FLIP) {
+		int t = u0;
+		u0 = u1 - 1;
+		u1 = t > 0 ? t - 1 : 0;
+	}
+	setUV4(q, u0, s->v, u1, s->v, u0, s->v + s->h, u1, s->v + s->h);
+	q->clut  = clut;
+	q->tpage = s->tpage | ((flags & F_ADD) ? 1 << 5 : 0);
+	if (flags & (F_ADD | F_HALF))
+		setSemiTrans(q, 1);
+}
+
+void spr_quad(int z, int id, const DVECTOR *p, Rgb c, int flags) {
+	ft4(z, &spr[id], spr[id].clut, p, c, flags);
+}
+
+void spr_draw(int z, int id, int x, int y, int w, int h, Rgb c, int flags) {
+	if (x >= SCR_W || y >= SCR_H || x + w <= 0 || y + h <= 0)
+		return;
+	DVECTOR p[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
+	ft4(z, &spr[id], spr[id].clut, p, c, flags);
+}
+
+void quad_f(int z, const DVECTOR *p, Rgb c, int flags) {
+	POLY_F4 *q = gfx_prim(z, sizeof(POLY_F4));
+	setPolyF4(q);
+	setRGB0(q, c.r, c.g, c.b);
+	setXY4(q, p[0].vx, p[0].vy, p[1].vx, p[1].vy, p[2].vx, p[2].vy, p[3].vx, p[3].vy);
+	if (flags & (F_ADD | F_HALF)) {
+		setSemiTrans(q, 1);
+		semi_mode(z, flags);
+	}
+}
+
+void quad_g(int z, const DVECTOR *p, const Rgb *c, int flags) {
+	POLY_G4 *q = gfx_prim(z, sizeof(POLY_G4));
+	setPolyG4(q);
+	setRGB0(q, c[0].r, c[0].g, c[0].b);
+	setRGB1(q, c[1].r, c[1].g, c[1].b);
+	setRGB2(q, c[2].r, c[2].g, c[2].b);
+	setRGB3(q, c[3].r, c[3].g, c[3].b);
+	setXY4(q, p[0].vx, p[0].vy, p[1].vx, p[1].vy, p[2].vx, p[2].vy, p[3].vx, p[3].vy);
+	if (flags & (F_ADD | F_HALF)) {
+		setSemiTrans(q, 1);
+		semi_mode(z, flags);
+	}
+}
+
+void quad_gt(int z, int id, int u, int v, int w, int h, const DVECTOR *p, const Rgb *c) {
+	const Sprite *s = &spr[id];
+	POLY_GT4 *q = gfx_prim(z, sizeof(POLY_GT4));
+	setPolyGT4(q);
+	setRGB0(q, c[0].r, c[0].g, c[0].b);
+	setRGB1(q, c[1].r, c[1].g, c[1].b);
+	setRGB2(q, c[2].r, c[2].g, c[2].b);
+	setRGB3(q, c[3].r, c[3].g, c[3].b);
+	setXY4(q, p[0].vx, p[0].vy, p[1].vx, p[1].vy, p[2].vx, p[2].vy, p[3].vx, p[3].vy);
+	u += s->u; v += s->v;
+	setUV4(q, u, v, u + w - 1, v, u, v + h - 1, u + w - 1, v + h - 1);
+	q->clut  = s->clut;
+	q->tpage = s->tpage;
+}
+
+void rect_f(int z, int x, int y, int w, int h, Rgb c, int flags) {
+	DVECTOR p[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
+	quad_f(z, p, c, flags);
+}
+
+// Folha de cordel com moldura de xilogravura.
+static void tile(int z, int id, int x, int y, int w, int h) {
+	const Sprite *s = &spr[id];
+	for (int ty = 0; ty < h; ty += s->h)
+		for (int tx = 0; tx < w; tx += s->w) {
+			Sprite c = *s;
+			if (c.w > w - tx) c.w = w - tx;
+			if (c.h > h - ty) c.h = h - ty;
+			DVECTOR p[4] = {{x + tx, y + ty}, {x + tx + c.w, y + ty}, {x + tx, y + ty + c.h}, {x + tx + c.w, y + ty + c.h}};
+			ft4(z, &c, c.clut, p, WHITE, 0);
+		}
+}
+
+void panel(int z, int x, int y, int w, int h) {
+	tile(z, SPR_BORDER_H, x, y, w, 12);
+	tile(z, SPR_BORDER_H, x, y + h - 12, w, 12);
+	tile(z, SPR_BORDER_V, x, y + 10, 12, h - 20);
+	tile(z, SPR_BORDER_V, x + w - 12, y + 10, 12, h - 20);
+	tile(z + 1, SPR_PAPER, x + 8, y + 8, w - 16, h - 16);
+	rect_f(z + 2, x + 5, y + 5, w, h, RGB(0, 0, 0), F_HALF);
+}
+
+int text_w(int font, const char *s, int scale) {
+	int w = 0;
+	for (; *s; s++)
+		w += glyphs[font & 1][(uint8_t) *s].adv;
+	return w * scale >> 8;
+}
+
+void text_ex(int z, int font, int x, int y, int align, const char *s, Rgb c, int scale, int maxw) {
+	int f = font & 1;
+	int id = f ? SPR_FONT_L : SPR_FONT_S;
+	uint16_t clut = spr[(font & FONT_INK) ? (f ? SPR_FONT_L_INK : SPR_FONT_S_INK) : id].clut;
+	int h = f ? FONT_L_H : FONT_S_H;
+	if (align != TXT_LEFT) {
+		int w = text_w(font, s, scale);
+		x -= align == TXT_CENTER ? w / 2 : w;
+	}
+	int x0 = x << 8, end = maxw ? x + maxw : 4096;
+	for (; *s; s++) {
+		const Glyph *g = &glyphs[f][(uint8_t) *s];
+		int px = x0 >> 8, pw = g->w * scale >> 8;
+		if (px + pw > end)
+			break;
+		if (g->w) {
+			Sprite sp = {g->u, g->v, g->w, h, spr[id].tpage, 0};
+			DVECTOR p[4] = {{px, y}, {px + pw, y}, {px, y + (h * scale >> 8)}, {px + pw, y + (h * scale >> 8)}};
+			ft4(z, &sp, clut, p, c, 0);
+		}
+		x0 += g->adv * scale;
+	}
+}
+
+void text(int z, int font, int x, int y, int align, const char *s, Rgb c) {
+	text_ex(z, font, x, y, align, s, c, 256, 0);
+}

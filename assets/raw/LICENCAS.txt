@@ -1,0 +1,4 @@
+Sancreek-Regular.ttf  (Vernon Adams)           SIL Open Font License 1.1, via Google Fonts
+NewRocker-Regular.ttf (Pablo Impallari et al.) SIL Open Font License 1.1, via Google Fonts
+https://openfontlicense.org
+GermaniaOne-Regular.ttf (John Vargas Beltran)  SIL Open Font License 1.1, via Google Fonts

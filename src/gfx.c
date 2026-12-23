@@ -214,6 +214,28 @@ void text_ex(int z, int font, int x, int y, int align, const char *s, Rgb c, int
 		int w = text_w(font, s, scale);
 		x -= align == TXT_CENTER ? w / 2 : w;
 	}
+	if (scale == 256 && !maxw) {               // tamanho natural: SPRT custa bem menos que um polígono
+		int any = 0;
+		for (; *s; s++) {
+			const Glyph *g = &glyphs[f][(uint8_t) *s];
+			if (g->w) {
+				SPRT *q = gfx_prim(z, sizeof(SPRT));
+				setSprt(q);
+				setRGB0(q, c.r, c.g, c.b);
+				setXY0(q, x, y);
+				setWH(q, g->w, h);
+				setUV0(q, g->u, g->v);
+				q->clut = clut;
+				any = 1;
+			}
+			x += g->adv;
+		}
+		if (any) {                             // entra por último, então a GPU o executa primeiro
+			DR_TPAGE *t = gfx_prim(z, sizeof(DR_TPAGE));
+			setDrawTPage(t, 0, 1, spr[id].tpage);
+		}
+		return;
+	}
 	int x0 = x << 8, end = maxw ? x + maxw : 4096;
 	for (; *s; s++) {
 		const Glyph *g = &glyphs[f][(uint8_t) *s];

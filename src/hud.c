@@ -1,6 +1,7 @@
 // HUD: placa de tábuas, manômetro no barril, garrafa de cachaça, ataques e mensagens.
 #include <stdio.h>
 #include "play.h"
+#include "save.h"
 
 static int K;                                // escala dos objetos em 4.12
 #define S(v) ((v) * K >> 12)
@@ -106,10 +107,21 @@ static void draw_fuse(void) {                // andamento da música: pavio quei
 	spr_draw(Z_UI, SPR_SPARK, w - 5, -1, 10, 8, WHITE, F_ADD);
 }
 
+// Letra: verso atual e, em tom suave, o próximo. Em tela dividida o topo é das placas; vai só o atual, no rodapé.
+static int lyrics_on(void) { return lyrics->count && !save.no_lyrics; }
+static void draw_lyrics(void) {
+	int i = g.lyr_i, n = lyrics->count;
+	if (i >= n) return;
+	int on = g.now >= (int) lyrics->line[i].start, nx = on ? i + 1 : i;
+	if (on) text(Z_TOP, FONT_S, 256, g.split ? 219 : 7, TXT_CENTER, lyrics->line[i].text, RGB(150, 136, 92));
+	if (!g.split && nx < n && (int) lyrics->line[nx].start - g.now < 6000)
+		text(Z_TOP, FONT_S, 256, 22, TXT_CENTER, lyrics->line[nx].text, RGB(88, 84, 92));
+}
+
 static void draw_msg(Player *p) {
 	if (p->msg_t <= 0) return;
 	int pop = p->msg_t - p->msg_t0 + 10, s = pop > 0 ? 256 + pop * (g.split ? 10 : 26) : 256;
-	int dy = g.split ? 15 : 24, y = (g.split ? 120 : 44) - (p->msg_t < 20 ? 20 - p->msg_t : 0);
+	int dy = g.split ? 15 : 24, y = (g.split ? 120 : lyrics_on() ? 58 : 44) - (p->msg_t < 20 ? 20 - p->msg_t : 0);
 	if (p->msg.n > 1) y -= dy / 2;
 	lines_draw(&p->msg, Z_TOP, 0, g.split ? p->side ? 408 : 104 : 256, y, TXT_CENTER, dy, p->sp_on ? RGB(90, 126, 140) : RGB(140, 112, 48), s);
 }
@@ -162,13 +174,15 @@ void hud_draw(void) {
 		text_ex(Z_TOP, FONT_S | FONT_INK, 256, y + 11, TXT_CENTER, g.su.sudden ? "MORTE S\xDA" "BITA: tr\xEAs erros e j\xE1 era" : g.song->title, INKC, 256, 252);
 		text_ex(Z_TOP, FONT_S | FONT_INK, 256, y + 29, TXT_CENTER, g.song->artist, RGB(170, 110, 90), 256, 252);
 	} else if (!g.split) {
+		int lyr = lyrics_on();
 		if (in_solo(now) && g.solo_tot) {
 			sprintf(t, "SOLO %d%%", g.solo_hit * 100 / g.solo_tot);
-			text(Z_UI, FONT_L, 256, 8, TXT_CENTER, t, RGB(128, 110, 60));
+			text(Z_UI, lyr ? FONT_S : FONT_L, 256, lyr ? 38 : 8, TXT_CENTER, t, RGB(128, 110, 60));
 		} else if (g.solo_msg > 0) {
 			sprintf(t, "SOLO: %d%%!", g.last_solo_pct);
-			text(Z_UI, FONT_L, 256, 8, TXT_CENTER, t, RGB(128, 128, 90));
+			text(Z_UI, lyr ? FONT_S : FONT_L, 256, lyr ? 38 : 8, TXT_CENTER, t, RGB(128, 128, 90));
 		}
 	}
+	if (lyrics_on() && (now >= 4200 || g.split)) draw_lyrics();
 	for (int i = 0; i <= g.split; i++) draw_msg(&pl[i]);
 }

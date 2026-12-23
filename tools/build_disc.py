@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import struct
+import subprocess
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -13,7 +14,7 @@ from xml.sax.saxutils import quoteattr
 
 import chart
 import demo_songs
-from pipeline import mp3_transpiler
+from pipeline import lyrics_baker, mp3_transpiler
 from common import AUDIO_EXT, LEADIN_MS, MAX_CHART_BYTES, ROOT, SDK_BIN, run
 
 SKIP_STEMS = ("preview", "crowd")
@@ -69,6 +70,12 @@ def find_songs(src, work=None):
     return ok
 
 
+def seconds(audio):
+    """Duração da música: o mais longo dos áudios."""
+    out = [subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)], capture_output=True, text=True).stdout for p in audio]
+    return max((float(s) for s in out if re.fullmatch(r"[\d.]+\s*", s)), default=0)
+
+
 def convert_audio(audio, dst):
     if dst.exists() and dst.stat().st_mtime > max(a.stat().st_mtime for a in audio):
         return
@@ -116,7 +123,8 @@ def main():
     songs = find_songs(a.songs.resolve(), work)
     if not songs and a.disc:
         raise SystemExit(f"ERRO: nenhuma música em {a.songs}")
-    if not songs:
+    demo = not songs
+    if demo:
         print("  songs_input vazia: usando as músicas de demonstração")
         songs = find_songs(demo_songs.generate(work / "demo")[0].parent)
     if len(songs) > 98:
@@ -133,7 +141,8 @@ def main():
         title = ini.get("name") or m.get("Name") or name
         artist = ini.get("artist") or m.get("Artist") or ""
         key = "".join(c if c.isalnum() else "_" for c in name)[:60]
-        parsed.append((title, artist, ch, audio, work / f"{key}.wav", cat))
+        lyr, src = lyrics_baker.find(audio, ch, artist, title, seconds(audio), LEADIN_MS, folder=cpath.parent == audio[0].parent, net=not demo)
+        parsed.append((title, artist, ch, audio, work / f"{key}.wav", cat, lyr, src))
     if not parsed:
         raise SystemExit("ERRO: nenhuma música válida")
     with ThreadPoolExecutor(4) as ex:
@@ -142,7 +151,7 @@ def main():
     # Categorias: nome da pasta sem o número de ordem; no máximo 6 abas
     cats = sorted({p[5] for p in parsed if p[5]})[:6]
     entries, files, tracks, total = [], [], [], 0
-    for title, artist, ch, _, wav, cat in parsed:
+    for title, artist, ch, _, wav, cat, lyr, src in parsed:
         i = len(entries)
         with wave.open(str(wav)) as w:
             audio_ms = w.getnframes() * 1000 // w.getframerate()
@@ -161,9 +170,12 @@ def main():
                                      cats.index(cat) if cat in cats else 255)
                        + b"\0" * 5)
         files.append((cht.name, cht))
+        baked = work / f"SONG{i:02d}.PSXLYRIC"
+        baked.write_bytes(lyrics_baker.bake(lyr, title))
+        files.append((f"SONG{i:02d}.LYR", baked))       # ISO 9660 nível 1: extensão de três letras
         tracks.append(wav)
         total += audio_ms + 2000
-        print(f"  faixa {i + 2:02d}  {title} - {artist}  {length // 60000}:{length // 1000 % 60:02d}  notas {counts}{' + baixo' if any(ch['bass']) else ''}")
+        print(f"  faixa {i + 2:02d}  {title} - {artist}  {length // 60000}:{length // 1000 % 60:02d}  notas {counts}{' + baixo' if any(ch['bass']) else ''}{f' + letra ({src})' if lyr else ''}")
     mins = total / 60000
     print(f"  áudio total: {mins:.1f} min")
     if mins > 74:

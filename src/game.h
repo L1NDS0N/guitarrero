@@ -52,6 +52,13 @@ typedef struct {               // o que as telas pedem para a partida
 	int sudden;                // Morte Súbita
 } Setup;
 
+typedef struct __attribute__((packed)) {   // .LYR (PSXLYRIC), feito por tools/pipeline/lyrics_baker.py
+	uint16_t count;
+	struct __attribute__((packed)) { uint32_t start, end; char text[48]; } line[146];
+} Lyrics;
+_Static_assert(sizeof(Lyrics) <= 8192, "Lyrics");
+extern const Lyrics *lyrics;   // letra da música atual
+
 typedef struct {
 	int score, hits, misses, total, best, stars, pct, rock;
 } Result;

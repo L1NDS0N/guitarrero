@@ -41,6 +41,7 @@ typedef struct {
 	const uint32_t *beats, *solos;
 	int     nbeats, nsolos, beat_i;
 	int     now, dt, split, slide;
+	int     lyr_i;                            // verso atual ou o próximo a entrar
 	int     solo_i, solo_hit, solo_tot, solo_msg, last_solo_pct;
 } Game;
 

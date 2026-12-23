@@ -5,6 +5,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 TC="${TOOLCHAINS:-$HOME/toolchains}"
 OUT=build/shots; AUTO=build/auto/guitarrero_auto.cue; GAME=dist/guitarrero.cue; SONGS=build/disc/demo
+export LYRICS=off                              # o teste não depende da internet
 rm -rf "$OUT"; mkdir -p "$OUT/ra"
 fail=0; bad() { echo "FALHOU: $*"; fail=1; }
 
@@ -51,6 +52,7 @@ Bai Banda Qualquer - Inédita
 LISTA
 make -s import FROM="$OUT/colecao" SONGS="$T" >"$OUT/import.log" 2>&1 || bad "make import"
 has import '^8 músicas importadas' 'Vol5: 4 músicas' 'Vol6: 3 músicas' 'Vol_Extras: 1 músicas'
+spawn letras python3 tests/lyrics_test.py "$SONGS" "$OUT/letras"
 spawn pipeline python3 tests/pipeline_test.py "$SONGS" "$OUT/pipeline"
 make -s discs SONGS="$T" >"$OUT/discs.log" 2>&1 || { bad "make discs"; tail -5 "$OUT/discs.log"; }
 
@@ -72,7 +74,7 @@ spawn morte python3 tests/human.py morte "$GAME" "$SONGS"
 robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
   --press "270:down,280:down,290:down,300:x,350:right,370:x,390:down,400:left,420:x,440:down,450:left,470:x,560:circle,620:up,640:x"
 robo liso "$GAME" --frames 620 --shot 480 --card "$OUT/liso.mcr" --press "270:down,280:down,290:down,300:x,350:right,440:x"
-robo pausa "$GAME" --frames 1300 --shot 1290 --press "300:x,400:x,1200:start"
+robo pausa "$GAME" --frames 1300 --shot 1290 --press "300:x,400:x,1200:start,1220:down,1230:down,1250:right"
 robo parado "$GAME" --frames 3000 --shot 1500,1700,2900 --press "300:x,400:x"
 for v in 2 5 6; do
   robo vol$v build/discs/GH3_Sertao_Vol${v}_*.cue --frames 900 --shot 380 --press "300:x,340:r1,360:r1,400:x"
@@ -105,6 +107,10 @@ has carreira '\[FRASE\] 0 ' '\[FRASE\] 1 ' '\[FRASE\] 8 '   # fogo, combo e resu
 has parado '\[FRASE\] 2 ' '\[FRASE\] 4 '                     # vermelho e fim de jogo
 has pausa '\[FRASE\] 3 '
 has liso '\[FRASE\] 9 '                                       # loja sem dinheiro
+echo "== letras"; cat "$OUT/letras.log"
+has carreira '\[LETRA\] versos=17' 'Vo botou lenha|chamou o povo pra perto' 'sobra cafe no fogao'
+has pausa '\[LETRA\] ligada=0'
+awk '/\[LETRA\] t=/ {split($3,t,"="); split($4,i,"="); if (t[2]-i[2] > 60) bad=1} END {exit bad}' "$OUT/carreira.log" || bad "carreira: verso atrasado"
 echo "== loja"; grep -h 'LOJA' "$OUT/loja.log"
 has loja 'SAVE\] lido contos=5000' 'comprou 0/1 por 300' 'comprou 1/4 por 900' 'comprou 2/2 por 700' 'TELA\] duelo'
 python3 tests/card.py "$OUT/loja.mcr" | tee "$OUT/loja_cartao.log"; has loja_cartao 'contos=3100 itens=\[3, 17, 5\] uso=\[1, 4, 2\]'

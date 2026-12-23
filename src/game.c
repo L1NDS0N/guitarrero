@@ -343,8 +343,21 @@ static void draw_hud(const SongEntry *song) {
 	#define BOT_X 474
 	#define BOT_Y 78
 	int h = sp * 80 / SP_MAX, ready = sp >= SP_MIN || sp_on;
-	int pul = ready ? 3400 + (isin(frame_no * 160) * 690 >> 12) : 2500;
-	Rgb e0 = rgb_scale(RGB(120, 230, 255), pul), e1 = rgb_scale(RGB(10, 60, 220), pul);
+	int pul = ready ? 3400 + (isin(frame_no * 160) * 690 >> 12) : 3300;
+	// Cachaça envelhecida enquanto enche; no ponto de usar, pega fogo-fátuo.
+	Rgb e0 = rgb_scale(ready ? RGB(120, 230, 255) : RGB(255, 190, 70), pul), e1 = rgb_scale(ready ? RGB(10, 60, 220) : RGB(200, 84, 10), pul);
+	static int last_sp, pour;
+	if (sp > last_sp) pour = 40;
+	last_sp = sp;
+	pour = clampi(pour - frame_dt, 0, 40);
+	spr_draw(Z_UI + 1, SPR_BICA, BOT_X, BOT_Y - 13, 34, 22, WHITE, 0);
+	int lvl = BOT_Y + 98 - h, drip = (frame_no * 3) % 150;
+	if (pour) {                                // fio de cachaça caindo da bica
+		rect_f(Z_UI + 2, BOT_X + 14, BOT_Y + 6, 2, lvl - BOT_Y - 6, RGB(190, 130, 50), F_ADD);
+		spr_draw(Z_UI + 2, SPR_SPARK, BOT_X + 9 + (frame_no & 3), lvl - 4, 9, 7, RGB(150, 110, 60), F_ADD);
+	} else if (BOT_Y + 6 + drip < lvl)
+		rect_f(Z_UI + 2, BOT_X + 14, BOT_Y + 6 + drip, 2, 3, RGB(220, 160, 80), F_ADD);
+	spr_draw(Z_UI + 3, SPR_ROTULO, BOT_X + 7, BOT_Y + 38, 16, 58, RGB(92, 86, 78), 0);
 	spr_draw(Z_UI + 3, SPR_BOTTLE, BOT_X, BOT_Y, 30, 104, WHITE, 0);
 	if (h) {
 		int bot = BOT_Y + 98, lv = bot - h, sho = BOT_Y + 37, wob = isin(frame_no * 90) >> 11;
@@ -359,13 +372,13 @@ static void draw_hud(const SongEntry *song) {
 		}
 		rect_f(Z_UI + 2, BOT_X + (lv < sho ? 12 : 5), lv, lv < sho ? 6 : 20, 1, RGB(120, 160, 160), F_ADD);
 		int fh = clampi(h, 12, 60);
-		spr_draw(Z_UI + 2, SPR_HIT_SP0 + (frame_no / 4 & 3), BOT_X + 4, bot - fh, 22, fh, rgb_scale(RGB(90, 90, 90), pul), F_ADD);
+		if (ready) spr_draw(Z_UI + 2, SPR_HIT_SP0 + (frame_no / 4 & 3), BOT_X + 4, bot - fh, 22, fh, rgb_scale(RGB(90, 90, 90), pul), F_ADD);
 	}
 	spr_draw(Z_UI + 1, SPR_GLASS, BOT_X, BOT_Y, 30, 104, WHITE, F_ADD);
 	if (ready || sp_flash)
 		spr_draw(Z_UI + 3, SPR_GLOW, BOT_X - 35, BOT_Y - 12, 100, 130, rgb_scale(RGB(30, 90, 160), pul), F_ADD);
 	if (ready && !sp_on && (frame_no & 32))
-		text(Z_UI, FONT_S, 508, 62, TXT_RIGHT, "Select!", RGB(80, 120, 140));
+		text(Z_UI, FONT_S, 508, 48, TXT_RIGHT, "Select!", RGB(80, 120, 140));
 
 	// Manômetro no barril: o ponteiro vai de 180 (vermelho) a 0 graus (verde)
 	static int needle = 500;

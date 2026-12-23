@@ -234,16 +234,19 @@ typedef struct {
 	int16_t x, z, scale, yaw;      // yaw 4096 = volta completa
 	int16_t face, inst;            // inst: SPR do instrumento, -1 = palmas, -2 = zabumba, -3 = sanfona, -4 = triângulo
 	Rgb     shirt, pants, skin, top;
-	uint8_t hat;                   // 1 = chapéu de couro, 2 = de palha, 0 = lenço/cabelo
+	uint8_t hat;                   // 0 = lenço/cabelo, 1 = couro, 2 = palha, 3 = cowboy, 4 = quenga
+	uint8_t hair;                  // 0 = curto, 1 = comprido, 2 = maria-chiquinha, 3 = muito longo
+	Rgb     hcol;
 } Actor;
 
 static const Actor band[] = {
 	{-430,  930, 4096,  -260, SPR_FACE_GUITARIST, SPR_GUITAR, {150, 34, 28}, {44, 52, 92}, {196, 128, 84}, {120, 66, 32}, 1},
-	{ 640, 1400, 4300,   300, SPR_FACE_BASSIST,   SPR_BASS,   {34, 34, 42},  {70, 62, 56}, {150, 92, 58},  {104, 58, 28}, 1},
-	{-690, 2150, 4000,  -420, SPR_FACE_DRUMMER,   -2,         {212, 180, 96}, {60, 44, 36}, {222, 160, 114}, {134, 76, 38}, 1},
+	{ 640, 1400, 4300,   300, SPR_FACE_BASSIST,   SPR_BASS,   {34, 34, 42},  {70, 62, 56}, {150, 92, 58},  {128, 82, 54}, 3, 1, {58, 40, 30}},
+	{-690, 2150, 4000,  -420, SPR_FACE_DRUMMER,   -2,         {212, 180, 96}, {60, 44, 36}, {222, 160, 114}, {112, 70, 42}, 4, 2, {128, 128, 128}},
 	{ 660, 2020, 4000,   330, SPR_FACE_SANFONEIRO, -3,        {226, 214, 186}, {92, 62, 40}, {170, 106, 68}, {138, 80, 40}, 1},
 	{-560, 2720, 3900,  -260, SPR_FACE_TRIANGULO, -4,         {52, 104, 168}, {196, 180, 146}, {122, 74, 50}, {222, 184, 96}, 2},
-	{ 480, 2900, 3500,   420, SPR_FACE_VO,        -1,         {150, 60, 120}, {120, 48, 96}, {186, 122, 84}, {214, 60, 50}, 0},
+	{ 640, 2560, 3700,   440, SPR_FACE_CANTORA,   -1,         {214, 40, 50}, {226, 214, 200}, {182, 116, 76}, {48, 28, 24}, 0, 3, {60, 36, 30}},
+	{ 420, 3000, 3500,   420, SPR_FACE_VO,        -1,         {150, 60, 120}, {120, 48, 96}, {186, 122, 84}, {214, 60, 50}, 0},
 	{-330, 3080, 2700,  -200, SPR_FACE_MENINO,    SPR_VIOLAO, {40, 130, 80}, {170, 150, 110}, {168, 104, 66}, {34, 22, 18}, 0},
 };
 
@@ -344,6 +347,18 @@ static P3 rot(int x, int y, int z, int sn, int cs, int oy) {
 	return (P3) {(x * cs + z * sn) >> 12, y + oy, (z * cs - x * sn) >> 12};
 }
 
+// Figura plana presa à cabeça (chapéu, cabelo); sw balança a ponta de baixo.
+static void head_quad(int id, int x0, int y0, int x1, int y1, int z, int hs, int hc, int oy, int sw, Rgb c, int bias) {
+	DVECTOR q[4];
+	int sz = 0;
+	for (int i = 0; i < 4; i++) {
+		P3 v = rot(((i & 1) ? x1 : x0) + (i & 2 ? sw : 0), (i & 2) ? y1 : y0, z, hs, hc, oy);
+		sz = av(v.x, v.y, v.z, &q[i]);
+	}
+	if (sz > NEAR)
+		spr_quad(A.d + bias, id, q, lit(c, 3300 * A.k >> 12, 800), 0);
+}
+
 static void actor(const Actor *a, int idx) {
 	int ph   = S->beat + idx * 512;
 	int bob  = S->playing ? (isin(ph) * 9 >> 12) : (isin(tm * 24 + idx * 800) * 4 >> 12);
@@ -374,7 +389,7 @@ static void actor(const Actor *a, int idx) {
 	// tronco (mais largo no ombro)
 	skin_tex = SPR_CLOTH;
 	box(0, (hip + sh) / 2, 0, 50, (hip - sh) / 2 + 4, 34, 80, a->shirt, 1);
-	if (a->hat == 1) {                         // colete de couro
+	if (a->hat & 1) {                          // colete de couro
 		skin_tex = SPR_LEATHER;
 		box(0, (hip + sh) / 2 - 4, 8, 55, (hip - sh) / 2 - 12, 34, 80, a->top, 1);
 	}
@@ -388,36 +403,32 @@ static void actor(const Actor *a, int idx) {
 	for (int i = 0; i < 8; i++)
 		h[i] = rot((i & 1) ? 58 : -58, i < 4 ? -62 : 62, (i & 2) ? 50 : -50, hs, hc, oy);
 	hexa(h, a->hat ? RGB(50, 32, 24) : a->skin, a->face, -1);
-	if (a->hat == 1) {
+	if (a->hat) {
 		for (int i = 0; i < 8; i++)
 			h[i] = rot((i & 1) ? (i < 4 ? 44 : 60) : (i < 4 ? -44 : -60), i < 4 ? -104 : -58, (i & 2) ? 52 : -52, hs, hc, oy);
 		skin_tex = SPR_LEATHER;
 		hexa(h, a->top, -1, -2);
-		static const int16_t hx[4][2] = {{-94, -124}, {94, -124}, {-94, -36}, {94, -36}};
-		DVECTOR q[4];
-		int sz = 0;
-		for (int i = 0; i < 4; i++) {
-			P3 v = rot(hx[i][0], hx[i][1], -56, hs, hc, oy);
-			sz = av(v.x, v.y, v.z, &q[i]);
-		}
-		if (sz > NEAR)
-			spr_quad(A.d - 3, SPR_HAT, q, lit(RGB(136, 130, 124), 3300 * A.k >> 12, 800), 0);
-	} else if (a->hat == 2) {                  // chapéu de palha: copa e aba larga
-		skin_tex = SPR_CLOTH;
-		for (int i = 0; i < 8; i++)
-			h[i] = rot((i & 1) ? (i < 4 ? 40 : 54) : (i < 4 ? -40 : -54), i < 4 ? -112 : -62, (i & 2) ? 48 : -48, hs, hc, oy);
-		hexa(h, a->top, -1, -2);
-		for (int i = 0; i < 8; i++)
-			h[i] = rot((i & 1) ? 56 : -56, i < 4 ? -74 : -62, (i & 2) ? 50 : -51, hs, hc, oy);
-		hexa(h, RGB(150, 44, 30), -1, -3);
-		for (int i = 0; i < 8; i++)
-			h[i] = rot((i & 1) ? 100 : -100, i < 4 ? -64 : -54, (i & 2) ? 90 : -90, hs, hc, oy);
-		hexa(h, a->top, -1, -3);
+		static const struct { int16_t spr, w, y0, y1; } hats[] = {
+			{SPR_HAT, 94, -124, -36}, {SPR_HAT_PALHA, 108, -128, -40}, {SPR_HAT_COWBOY, 104, -134, -40}, {SPR_HAT_QUENGA, 88, -122, -34}};
+		int k = a->hat - 1;
+		head_quad(hats[k].spr, -hats[k].w, hats[k].y0, hats[k].w, hats[k].y1, -56, hs, hc, oy, 0, RGB(136, 130, 124), -3);
 	} else {                                   // lenço da vó, cabelo do menino
 		for (int i = 0; i < 8; i++)
 			h[i] = rot((i & 1) ? (i < 4 ? 44 : 62) : (i < 4 ? -44 : -62), i < 4 ? -86 : -44, (i & 2) ? 58 : (i < 4 ? -40 : -52), hs, hc, oy);
-		if (a->inst == -1) skin_tex = SPR_CLOTH;
+		skin_tex = a->hair ? SPR_LEATHER : a->inst == -1 ? SPR_CLOTH : -1;
 		hexa(h, a->top, -1, -2);
+	}
+	if (a->hair) {
+		int sw = sway / 7 + (isin(tm * 40 + idx * 600) * 5 >> 12);
+		if (a->hair == 2) {
+			head_quad(SPR_CHIQUINHA, -112, -26, -52, 100, 0, hs, hc, oy, sw - 14, a->hcol, -2);
+			head_quad(SPR_CHIQUINHA, 52, -26, 112, 100, 0, hs, hc, oy, sw + 14, a->hcol, -2);
+		} else {                               // atrás da cabeça e mechas por cima dos ombros
+			int len = a->hair == 3 ? 270 : 150, w = a->hair == 3 ? 100 : 90;
+			head_quad(SPR_HAIR, -w, -70, w, len, 40, hs, hc, oy, sw, a->hcol, 3);
+			head_quad(SPR_HAIR, -84, -40, -46, len - 40, -46, hs, hc, oy, sw, a->hcol, -2);
+			head_quad(SPR_HAIR, 46, -40, 84, len - 40, -46, hs, hc, oy, sw, a->hcol, -2);
+		}
 	}
 
 	// braços e instrumento

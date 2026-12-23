@@ -709,6 +709,67 @@ def make_band():
     p.flush(1.3, gloss=.8, amb=.3)
     add("HAT", p.done(), dither=True)
 
+    weave = noise(40 * SS, 76 * SS, [(40, 26), (26, 76)], 3)
+    p = Sculpt(76, 40)                                            # chapéu de palha: aba larga e desfiada
+    r = random.Random(8)
+    for i in range(70):
+        a = i / 69 * math.pi
+        x, y = 38 - 34 * math.cos(a), 28 + 7 * math.sin(a)
+        p.limb([(x, y), (x + r.uniform(-1, 1) - 2.6 * math.cos(a), y + r.uniform(1, 4.4) * math.sin(a))], 1, .5, mix((236, 200, 116), (170, 124, 58), r.random()), smooth=False)
+    p.flush(.5)
+    p.ell(38, 28, 37, 8, (232, 194, 108))
+    p.flush(2.4, grain=weave, bump=2)
+    for k in (31, 24):
+        p.ell(38, 27.4, k, 8 * k / 38, mix((206, 164, 84), (236, 200, 116), k % 2))
+        p.flush(.8, grain=weave, bump=1.6, contact=.3)
+    p.blob([(20, 28), (22, 9), (30, 3), (38, 5), (46, 3), (54, 9), (56, 28), (38, 31)], (238, 202, 118))
+    p.flush(4, grain=weave, bump=2.4)
+    p.poly([(20.4, 20), (38, 23), (55.6, 20), (56, 26), (38, 29.4), (20, 26)], (176, 40, 30))
+    p.flush(1.2, contact=.5)
+    add("HAT_PALHA", p.done(), dither=True)
+
+    p = Sculpt(76, 40)                                            # chapéu de cowboy: aba virada, copa vincada
+    felt = noise(40 * SS, 76 * SS, [(30, 60), (70, 130)], 12)
+    p.blob([(1, 11), (6, 9), (15, 21), (38, 26), (61, 21), (70, 9), (75, 11), (68, 30), (54, 37), (38, 39), (22, 37), (8, 30)], (92, 58, 40))
+    p.flush(3, grain=felt, bump=.8, gloss=.2)
+    p.blob([(17, 29), (20, 11), (26, 2), (33, 2), (38, 6), (43, 2), (50, 2), (56, 11), (59, 29), (38, 33)], (128, 82, 54))
+    p.flush(4.4, grain=felt, bump=.8, gloss=.25, k=1.3)
+    p.poly([(17.4, 22), (38, 26), (58.6, 22), (59, 28), (38, 32), (17, 28)], (30, 22, 22))
+    p.flush(1, gloss=.4)
+    for i in range(7):
+        p.ell(22 + i * 5.3, 26 + 3 * math.sin((i + .5) / 7 * math.pi), 1.5, 1.7, (226, 222, 214))
+    p.flush(.8, gloss=1)
+    add("HAT_COWBOY", p.done(), dither=True)
+
+    p = Sculpt(76, 40)                                            # chapéu de quenga: meia cuia de coco
+    fib = strands(40 * SS, 76 * SS, 14, 1.3, 1.6, 18)
+    p.blob([(13, 34), (14, 20), (24, 7), (38, 3), (52, 7), (62, 20), (63, 34), (38, 37)], (112, 70, 42))
+    p.flush(6, grain=fib, bump=4, gloss=.35, k=1.4)
+    p.ell(38, 33.5, 29, 4.6, (150, 100, 60))
+    p.flush(1.6, grain=fib, bump=2)
+    for i in range(17):                                           # costura de palha na borda
+        x = 11 + i * 3.4
+        p.limb([(x, 32 + 3 * math.sin(i / 16 * math.pi)), (x + 2, 35.4 + 3 * math.sin(i / 16 * math.pi))], 1.3, 1.3, (236, 202, 130), smooth=False)
+    p.flush(.6)
+    for x, y in ((38, 12), (32.6, 19), (43.4, 19)):               # os três olhos do coco
+        p.ell(x, y, 2.3, 2.1, (40, 22, 16))
+    p.flush(.8, k=-1, contact=.2)
+    add("HAT_QUENGA", p.done(), dither=True)
+
+    p = Sculpt(56, 80)                                            # cabelão solto, em cinza para tingir
+    p.blob([(6, 4), (28, 0), (50, 4), (54, 26), (51, 50), (55, 68), (44, 78), (38, 72), (28, 79), (19, 72), (11, 78), (1, 67), (5, 48), (2, 26)], (206, 206, 206))
+    p.flush(5, grain=strands(80 * SS, 56 * SS, 6, 1.5, 2, 40), bump=5, gloss=.5, moon=.5)
+    add("HAIR", p.done(), dither=True)
+
+    p = Sculpt(24, 56)                                            # maria-chiquinha com laço
+    p.blob([(8, 8), (16, 8), (22, 22), (19, 40), (12, 55), (5, 42), (2, 22)], (150, 82, 42))
+    p.flush(4, grain=strands(56 * SS, 24 * SS, 9, 1.45, 1.8, 30), bump=4, gloss=.5)
+    p.poly([(12, 8), (1, 1), (2, 14)], (222, 40, 60)); p.poly([(12, 8), (23, 1), (22, 14)], (222, 40, 60))
+    p.flush(1.6, gloss=.4)
+    p.ell(12, 8, 3, 3, (246, 90, 100))
+    p.flush(1.2, gloss=.5)
+    add("CHIQUINHA", p.done(), dither=True)
+
     def instrument(body, dark, elec):
         q = Sculpt(124, 44)
         q.poly([(106, 14), (123, 11), (123, 30), (106, 28)], dark)
@@ -805,9 +866,10 @@ def make_band():
 FACES = {  # pele, cabelo, barba, extra, idade
     "guitarist": ((184, 116, 76), (34, 22, 16), "bigode", None, 0),
     "bassist": ((132, 80, 52), (22, 16, 14), "barba", "oculos", 0),
-    "drummer": ((206, 146, 106), (112, 58, 28), None, "sardas", 0),
+    "drummer": ((206, 146, 106), (112, 58, 28), None, "sardas batom", 0),
     "sanfoneiro": ((158, 98, 62), (72, 66, 62), "bigode", None, .7),
     "triangulo": ((112, 66, 44), (18, 14, 14), None, "dente", 0),
+    "cantora": ((172, 108, 72), (30, 16, 14), None, "batom", 0),
     "vo": ((176, 114, 78), (205, 200, 194), None, None, 1.0),
     "menino": ((150, 92, 60), (26, 18, 14), None, "dente", 0),
 }
@@ -980,11 +1042,11 @@ def make_props():
     for a in range(0, 181, 12):
         arc(33 if a % 60 else 25, 42, a - 1, a + 2, (30, 18, 14))
     p.flush(.5, lit=False, contact=0)
-    p.poly([(38, 84), (86, 84), (82, 96), (42, 96)], (196, 140, 74))   # plaqueta de latão
+    p.poly([(28, 81), (96, 81), (89, 98), (35, 98)], (196, 140, 74))   # plaqueta de latão
     p.flush(1.2, gloss=.7)
     im = Image.new("L", p.im.size, 0)
-    ImageDraw.Draw(im).text((cx * p.kx, 90 * p.ky), "ROCK", font=ImageFont.truetype(FONT, int(11 * p.ky)), fill=255, anchor="mm")
-    im = im.transform(im.size, Image.Transform.AFFINE, (.72, 0, cx * p.kx * .28, 0, 1, 0))
+    ImageDraw.Draw(im).text((cx * p.kx, 90 * p.ky), "ROCHEDA", font=ImageFont.truetype(str(ROOT / "assets/raw/GermaniaOne-Regular.ttf"), int(15 * p.ky)), fill=255, anchor="mm")
+    im = im.transform(im.size, Image.Transform.AFFINE, (.94, 0, cx * p.kx * .06, 0, 1, 0))
     p.im.paste((60, 26, 14, 255), (0, 0), im)
     p.flush(.5, lit=False, contact=0)
     for i in range(12):                                          # rebites
@@ -1011,8 +1073,6 @@ def make_props():
     p.flush(3, gloss=.3, amb=.4)
     p.poly(outline(-1.8, 20, 159), (10, 20, 26))
     p.flush(1, lit=False, contact=0)
-    p.poly([(11, 1), (19, 1), (18.6, 15), (11.4, 15)], (190, 140, 88))   # rolha
-    p.flush(1.6, grain=noise(104 * SS, 30 * SS, [(70, 20)], 3), bump=2)
     p.poly([(9.4, 14), (20.6, 14), (20.6, 19), (9.4, 19)], (90, 140, 128))
     p.flush(1.2, gloss=.7)
     for y in (32, 35, 38):
@@ -1027,6 +1087,28 @@ def make_props():
     V_im = np.round(v.clip(0, 1) * 12).astype(np.uint8)
     im = Image.fromarray(np.dstack([V_im * 14, V_im * 19, V_im * 18, np.full_like(V_im, 255)]), "RGBA")
     add("GLASS", im, additive=True)
+
+    lb = Image.new("L", (64 * 8, 16 * 8), 0)                      # rótulo em pé, papel velho
+    f = ImageFont.truetype(FONT, 104)
+    t = Image.new("L", (900, 160), 0)
+    ImageDraw.Draw(t).text((450, 80), "CACHA\xc7A", font=f, fill=255, anchor="mm")
+    t = t.crop(t.getbbox()).resize((57 * 8, 11 * 8), Image.Resampling.LANCZOS)
+    lb.paste(t, (28, 22))
+    lb = np.asarray(lb.rotate(90, expand=True).resize((16 * SS, 64 * SS))).astype(float)[..., None] / 255
+    pap = np.array([240, 222, 176]) * (.78 + .34 * noise(64 * SS, 16 * SS, [(6, 3), (30, 9)], 6))[..., None]
+    e = np.zeros((64 * SS, 16 * SS, 1)); e[:int(1.3 * SS)] = e[-int(1.3 * SS):] = 1
+    pap = pap * (1 - e) + np.array([176, 34, 26]) * e
+    pap = pap * (1 - lb) + np.array([96, 16, 12]) * lb
+    cur = np.cos(np.linspace(-1.1, .9, 16 * SS))[None, :, None]   # curva do vidro
+    add("ROTULO", finish(Image.fromarray(np.dstack([(pap * cur).clip(0, 255), np.full((64 * SS, 16 * SS), 255)]).astype(np.uint8), "RGBA"), 16, 64), dither=True)
+
+    p = Sculpt(34, 22, 34, 35)                                    # bica de cobre do alambique
+    p.limb([(36, 8), (24, 7), (17, 10), (15, 20), (15, 27)], 9, 7.4, (214, 122, 66))
+    p.flush(2.6, gloss=1, k=1.3)
+    p.poly([(9.6, 25), (20.4, 25), (21, 30), (9, 30)], (240, 176, 90))
+    p.poly([(25, 1), (30, 1), (30, 14), (25, 14)], (240, 176, 90))
+    p.flush(1.3, gloss=.9)
+    add("BICA", p.done(), dither=True)
 
 
 def make_picture():
@@ -1081,16 +1163,19 @@ def make_font(name, path, size, sx, chars, outline):
 def main(outdir):
     outdir.mkdir(parents=True, exist_ok=True)
     make_fire()
+    latin = "".join(chr(c) for c in range(33, 127)) + "ÀÁÂÃÄÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜàáâãäçèéêëìíîïñòóôõöùúûüºª"
+    big = "0123456789!%():.,-+?ABCDEFGHIJKLMNOPQRSTUVWXYZÁÂÃÇÉÊÍÓÔÕÚabcdefghijklmnopqrstuvwxyzáãçéêíóôõú"
+    fonts = [make_font("FONT_S", FONT_TEXT, 13, 1.30, latin, True), make_font("FONT_L", FONT, 19, 1.55, big, True)]
     jobs = [("make_yard",), ("make_band",)] + [("make_ghost", n, f) for n, (_, k) in GHOSTS.items() for f in range(k)]
     jobs += [("make_notes",), ("make_highway",), ("make_faces",), ("make_hud",)]
     jobs.insert(0, ("make_picture",))
     with ProcessPoolExecutor() as ex:
-        for rec in ex.map(section, jobs):
-            for name, img, kw in rec:
-                add(name, img, **kw)
-    latin = "".join(chr(c) for c in range(33, 127)) + "ÀÁÂÃÄÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜàáâãäçèéêëìíîïñòóôõöùúûüºª"
-    big = "0123456789!%():.,-+?ABCDEFGHIJKLMNOPQRSTUVWXYZÁÂÃÇÉÊÍÓÔÕÚabcdefghijklmnopqrstuvwxyzáãçéêíóôõú"
-    fonts = [make_font("FONT_S", FONT_TEXT, 13, 1.30, latin, True), make_font("FONT_L", FONT, 19, 1.55, big, True)]
+        todo = [r for rec in ex.map(section, jobs) for r in rec]
+    first = len(V.items)
+    for name, img, kw in sorted(todo, key=lambda r: -r[1].height):   # os altos primeiro: sobra menos VRAM vazia
+        add(name, img, **kw)
+    order = {r[0]: i for i, r in enumerate(todo)}                 # o enum em C conta com quadros consecutivos
+    V.items[first:] = sorted(V.items[first:], key=lambda it: order[it[0]])
 
     tdir = ROOT / "assets/tim"
     for old in tdir.glob("*.tim"):
@@ -1133,7 +1218,8 @@ def main(outdir):
         x, rowh = x + im.width + 4, max(rowh, im.height)
     sheet.crop((0, 0, 1040, y + rowh)).save(outdir / "contact_sheet.png")
     used = sum(p["bpp"] > 0 for p in V.pages)
-    print(f"  {len(V.tims)} TIMs, {len(pak) // 1024} KB, {used}/16 páginas de textura")
+    print(f"  {len(V.tims)} TIMs, {len(pak) // 1024} KB, {used}/16 páginas de textura, "
+          f"{sum(255 - p['top'] for p in V.pages) * 100 // 4080}% de sobra")
 
 
 if __name__ == "__main__":

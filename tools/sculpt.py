@@ -152,7 +152,8 @@ def lathe(w, h, bands, tilt=.46, ss=6):
 
 def face(skin, hair, beard=None, extra=None, age=0, seed=1, S=6):
     """Relevo analítico de um rosto de frente (64x64), iluminado pela fogueira."""
-    N = 64 * S
+    N, extra = 64 * S, extra or ""
+    fem = "batom" in extra
     y, x = np.mgrid[0:N, 0:N].astype(float) / S
     g = lambda cx, cy, sx, sy, a: a * np.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2))
     two = lambda cx, cy, sx, sy, a: g(32 - cx, cy, sx, sy, a) + g(32 + cx, cy, sx, sy, a)
@@ -176,8 +177,8 @@ def face(skin, hair, beard=None, extra=None, age=0, seed=1, S=6):
     A = np.tile(skin, (N, N, 1)) * (.90 + .2 * noise(N, N, [(7, 7), (18, 18)], seed + 1))[..., None]
     blush = (two(17, 40, 7, 6, .35) + g(32, 41, 5, 4, .35)).clip(0, .5)[..., None]
     A = A * (1 - blush) + np.array([205, 84, 56]) * blush
-    lip = (g(32, 49.6, 8.4, 1.8, 1) + g(32, 53, 7.6, 2.1, 1)).clip(0, 1)[..., None] ** 1.5 * .7
-    A = A * (1 - lip) + np.array([150, 58, 50]) * lip
+    lip = (g(32, 49.6, 8.4, 1.8, 1) + g(32, 53, 7.6, 2.1, 1)).clip(0, 1)[..., None] ** (.8 if fem else 1.5) * (.95 if fem else .7)
+    A = A * (1 - lip) + np.array([206, 26, 40] if fem else [150, 58, 50]) * lip
     mouth = (g(32, 51.2, 8.4, .75, 1.3)).clip(0, 1)[..., None]
     A = A * (1 - mouth) + np.array([42, 12, 12]) * mouth
 
@@ -193,7 +194,7 @@ def face(skin, hair, beard=None, extra=None, age=0, seed=1, S=6):
     top = 9 + 3.2 * np.cos((x - 32) / 7) + 1.5 * np.sin(x / 3)
     hairy(1 / (1 + np.exp((y - top) * 1.6)))
     hairy((abs(x - 32) > 28.5 - (y < 26) * 1.2) * (y < 40) * 1.)
-    brow = sum(np.exp(-((y - (20.3 + .035 * ((x - 32) * s - 10) ** 2 * .6 - .5)) / 1.35) ** 2) * (((x - 32) * s > 3.6) & ((x - 32) * s < 20)) for s in (-1, 1))
+    brow = sum(np.exp(-((y - (20.3 + .035 * ((x - 32) * s - 10) ** 2 * .6 - .5)) / (.75 if fem else 1.35)) ** 2) * (((x - 32) * s > 3.6) & ((x - 32) * s < 20)) for s in (-1, 1))
     hairy(brow * (1.0 if not age else .8), .25, 1.0, .7)
     if beard == "bigode":
         hairy(sum(np.exp(-((y - 46.3 - .028 * ((x - 32) * s).clip(0) ** 1.9) / 2.3) ** 2) * (((x - 32) * s > -.5) & ((x - 32) * s < 15)) for s in (-1, 1)).clip(0, 1), .5, 2.4, .6)
@@ -222,7 +223,12 @@ def face(skin, hair, beard=None, extra=None, age=0, seed=1, S=6):
         c = c * (1 - m) + iris * m
         lid = (np.exp(-((v - up) / .55) ** 2) * (abs(u) < 1.02))[..., None] * .85
         c = c * (1 - lid) + np.array([26, 12, 10]) * lid
-    if extra == "oculos":
+        if fem:                          # delineado e cílios puxados para fora
+            cil = np.exp(-(((v - up + .5) + .45 * (u * s - .9).clip(0) * 6) / .95) ** 2) * (u * s > -.9) * (u * s < 1.55)
+            sh_ = np.exp(-((v - up + 2.2) / 1.5) ** 2) * (abs(u) < 1.1) * .45
+            c = c * (1 - sh_[..., None]) + np.array([60, 90, 150]) * sh_[..., None]
+            c = c * (1 - cil[..., None]) + np.array([16, 8, 10]) * cil[..., None]
+    if "oculos" in extra:
         for s in (-1, 1):
             u, v = (x - 32 - s * 12.3) / 10.4, (y - 28.6) / 8.2
             d = abs(u) ** 2.6 + abs(v) ** 2.6
@@ -232,14 +238,14 @@ def face(skin, hair, beard=None, extra=None, age=0, seed=1, S=6):
             c = c * (1 - rim_) + np.array([200, 150, 80]) * rim_
         br = (abs(x - 32) < 3) & (abs(y - 26.5) < .9)
         c = np.where(br[..., None], np.array([200, 150, 80]), c)
-    if extra == "sardas":
+    if "sardas" in extra:
         r = np.random.default_rng(3)
         for _ in range(46):
             s = r.choice([-1, 1])
             a, b = 32 + s * r.normal(14, 5), r.normal(38, 3.4)
             q = np.exp(-(((x - a) ** 2 + (y - b) ** 2) / r.uniform(.25, .7)))[..., None] * .5
             c = c * (1 - q) + np.array([120, 58, 30]) * q
-    if extra == "dente":                 # sorriso aberto, faltando um dente
+    if "dente" in extra:                 # sorriso aberto, faltando um dente
         m = ((x - 32) / 9.5) ** 2 + ((y - 50.6) / 3.6) ** 2 < 1
         m &= y > 48.6
         teeth = np.where(((y < 51.6) & (abs(x - 34.5) > 1.7) & ((x * .62) % 1 > .12))[..., None], np.array([238, 226, 200]), np.array([44, 12, 14]))

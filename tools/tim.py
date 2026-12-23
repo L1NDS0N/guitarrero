@@ -23,7 +23,7 @@ class Vram:
         self.tims = {}
 
     def _alloc(self, w, h, bpp):
-        maxw, al = (252, 4) if bpp == 4 else (126, 2)
+        maxw, al = (252, 4) if bpp == 4 else (128, 2)
         aw = (w + al - 1) // al * al
         if aw > maxw or h > 254:
             raise SystemExit(f"sprite {w}x{h} grande demais")
@@ -39,7 +39,7 @@ class Vram:
                 p["shelves"].append({"y": p["top"], "h": h, "x": aw})
                 y, p["top"] = p["top"], p["top"] + h
                 return p, 0, y, aw
-        raise SystemExit("VRAM cheia")
+        raise SystemExit(f"VRAM cheia: não coube {w}x{h} de {bpp} bits; páginas: {[(q['bpp'], q['top']) for q in self.pages]}")
 
     def _clut(self, bpp):
         if bpp == 4:
@@ -54,11 +54,13 @@ class Vram:
         """idx: matriz uint8; pal: lista de u16 (índice 0 = transparente)."""
         h, w = idx.shape
         al = 4 if bpp == 4 else 2
-        ww = (w + al - 1) // al
-        rows = h                    # o DMA do SDK só envia blocos de 16 palavras (32 pixels de 16 bits)
-        while ww * rows % 32:
-            rows += 1
-        p, u, v, aw = self._alloc(w, rows, bpp)
+        gw = w + 1 if bpp == 4 and w < 252 else w   # coluna e linha vazias: a vizinha não vaza na borda
+        r0, w0, top = min(h + (bpp == 4), 254), (gw + al - 1) // al, 63 if bpp == 4 else 64
+        # O DMA do SDK só envia blocos de 32 pixels de 16 bits: procura o retângulo de menor área.
+        _, ww, rows = min((a * b, a, b) for a in range(w0, max(w0, min(w0 + 8, top)) + 1)
+                          for b in range(r0, r0 + 32) if a * b % 32 == 0)
+        gw = ww * al
+        p, u, v, aw = self._alloc(gw, rows, bpp)
         cx, cy = self._clut(bpp)
         full = np.zeros((rows, aw), np.uint8)
         full[:h, :w] = idx

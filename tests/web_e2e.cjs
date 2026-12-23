@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Versão web no Chromium: node tests/web_e2e.cjs [pasta das fotos]
+// Com --android, só as salas entre a web e o aplicativo (rode antes tests/android_test.sh)
 const { chromium } = require('playwright');
 const assert = require('node:assert');
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
-const ROOT = path.join(__dirname, '..'), WEB = path.join(ROOT, 'web'), OUT = process.argv[2] || path.join(ROOT, 'build/shots/web');
+const ROOT = path.join(__dirname, '..'), WEB = path.join(ROOT, 'web'), ANDROID = process.argv.includes('--android'), OUT = process.argv.slice(2).find(a => a[0] !== '-') || path.join(ROOT, 'build/shots/web');
 fs.mkdirSync(OUT, { recursive: true });
 
 // Servidor estático com os mesmos cabeçalhos do vercel.json, para a política de segurança ser testada
 const conf = JSON.parse(fs.readFileSync(path.join(WEB, 'vercel.json')));
+conf.headers[0].headers.forEach(h => { h.value = h.value.replace('wss://*.onrender.com', 'wss://*.onrender.com ws://127.0.0.1:*'); });
 const headers = Object.fromEntries(conf.headers[0].headers.map(h => [h.key, h.value]));
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf' };
 const server = http.createServer((q, r) => {
@@ -21,7 +23,7 @@ const server = http.createServer((q, r) => {
 
 function data() {                                           // notas válidas e cópia igual à fonte
   const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/catalog.json')));
-  for (const f of ['catalog.json', ...cat.songs.map(s => s.chart)])
+  for (const f of ['catalog.json', 'server.json', ...cat.songs.map(s => s.chart)])
     assert.deepStrictEqual(fs.readFileSync(path.join(ROOT, 'shared', f)), fs.readFileSync(path.join(WEB, 'data', f)), `${f}: web/data diferente de shared`);
   for (const s of cat.songs) {
     const ch = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared', s.chart)));
@@ -34,7 +36,7 @@ function data() {                                           // notas válidas e 
   return `${cat.songs.length} músicas com notas válidas em 2, 4, 5 e 6 trilhas`;
 }
 
-let browser, base;
+let browser, base, srv;
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
   p.errors = []; p.urls = [];
@@ -42,7 +44,7 @@ async function open(query = '', opts = {}) {
   p.on('pageerror', e => p.errors.push(e.message));
   p.on('request', r => p.urls.push(new URL(r.url()).pathname));
   if (opts.before) await opts.before(p);
-  await p.goto(base + query);
+  await p.goto(`${base}${query || '?'}&servidor=http://127.0.0.1:${srv.port}`);
   await p.waitForFunction(() => window.guitarrero?.screen === 'menu', null, { timeout: 20000 });
   return p;
 }
@@ -55,6 +57,21 @@ async function begin(p, title, diff, lanes, speed = '1.0x') {
 }
 const at = (p, ms) => p.waitForFunction(t => guitarrero.now() > t, ms, { timeout: 70000 });
 const shot = (p, n) => p.screenshot({ path: path.join(OUT, `${n}.png`) });
+async function together(a, b, mode, song, before) {
+  const name = (p, n) => p.click('#abrir-online').then(() => p.fill('#apelido', n));
+  await name(a, 'Zeca'); await a.click('#criar');
+  await a.waitForFunction(() => guitarrero.screen === 'sala');
+  await name(b, 'Maria'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
+  await b.waitForFunction(() => guitarrero.screen === 'sala');
+  await a.selectOption('#sala-musica', { label: song });
+  await a.locator('#sala-modo').getByRole('button', { name: mode === 'dupla' ? 'Dupla' : 'Duelo' }).click();
+  await a.locator('#sala-trilhas').getByRole('button', { name: '6' }).click();
+  await b.waitForFunction(() => document.querySelector('#sala-trilhas [aria-pressed=true]').textContent === '6');
+  await a.click('#sala-pronto');
+  await before?.();
+  await b.click('#sala-pronto');
+  await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 })));
+}
 const stat = p => p.evaluate(() => { const g = guitarrero.play; return { hits: g.hits, misses: g.misses, total: g.notes.length, score: g.score, rock: g.rock, combo: g.combo }; });
 
 const cases = {
@@ -144,6 +161,7 @@ const cases = {
   async celular() {                                         // toque na esteira, tela de celular deitada e em pé
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
     await shot(p, 'celular-menu');
+    assert(await p.evaluate(() => document.querySelector('#abrir-ranking').getBoundingClientRect().bottom < innerHeight), 'botões do menu fora da tela');
     await begin(p, 'Baião do Quintal', 'Fácil', 4);
     await p.waitForFunction(() => guitarrero.play.notes[0].ms <= guitarrero.now() + 10, null, { polling: 5 });
     const x = await p.evaluate(() => { const l = Math.log2(guitarrero.play.notes[0].mask & -guitarrero.play.notes[0].mask) | 0, k = Math.min(innerWidth / 640, innerHeight / 360); return innerWidth / 2 + (l - 1.5) * 66 * k; });
@@ -158,6 +176,47 @@ const cases = {
     assert(await q.evaluate(() => { const e = document.querySelector('.musicas'); return document.querySelector('#lista').getBoundingClientRect().bottom <= e.getBoundingClientRect().bottom; }), 'lista passa do quadro');
     assert.deepStrictEqual(q.errors, []);
     return [p, 'toque acerta a nota; menu cabe deitado e em pé'];
+  },
+  async dupla() {                                           // duas janelas na mesma sala, com queda de conexão no meio
+    const [a, b] = await Promise.all([open('?auto'), open('?auto')]);
+    await together(a, b, 'dupla', 'Frevo do Saci');
+    await Promise.all([at(a, 9000), at(b, 9000)]);
+    const gap = await Promise.all([a, b].map(p => p.evaluate(() => [guitarrero.now(), Date.now()])));
+    const diff = Math.abs((gap[0][0] - gap[0][1]) - (gap[1][0] - gap[1][1]));
+    assert(diff < 60, `largada com ${diff} ms de diferença`);
+    await b.evaluate(() => guitarrero.net.ws.close());
+    await at(b, 14000);
+    await shot(a, 'dupla');
+    const m = await a.evaluate(() => [guitarrero.mate.online, guitarrero.mate.score, guitarrero.play.rock]);
+    assert(m[0] && m[1] > 1000 && m[2] > 600, `placar da outra pessoa: ${m}`);
+    await Promise.all([a, b].map(p => p.waitForFunction(() => /dupla/.test(document.querySelector('#fim-titulo').textContent), null, { timeout: 70000 })));
+    await shot(a, 'dupla-fim');
+    await a.click('#fim-voltar');
+    await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await a.click('#sala-sair');
+    await a.locator('#lista').getByRole('button', { name: 'Frevo do Saci' }).click();
+    await pick(a, '.op-lanes', '6'); await pick(a, '.op-diff', 'Médio');
+    await a.click('#abrir-ranking');
+    await a.locator('#ranking-lista th').first().waitFor();
+    assert.strictEqual(await a.locator('#ranking-lista tr').count(), 2);
+    await shot(a, 'ranking');
+    assert.deepStrictEqual(b.errors, []);
+    return [a, `mesma música nas duas janelas (${diff.toFixed(0)} ms de diferença), queda e volta, ranking com os dois`];
+  },
+  async duelo() {                                           // feitiços, e quem para de tocar perde
+    const [a, b] = await Promise.all([open('?auto'), open('')]);
+    await together(a, b, 'duelo', 'Coco do Lobisomem', async () => shot(b, 'sala'));
+    await at(b, 4500);
+    for (const p of ['breu', 'corda', 'susto']) {
+      await a.evaluate(k => guitarrero.net.send({ t: 'cast', power: k }), p);
+      await b.waitForFunction(k => k === 'corda' ? guitarrero.play.dead >= 0 : guitarrero.play[k] > 0, p, { timeout: 3000 });
+      await b.waitForTimeout(500);
+    }
+    await shot(b, 'duelo');
+    await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'fim' && /venceu/.test(document.querySelector('#fim-titulo').textContent), null, { timeout: 60000 })));
+    assert.match(await a.textContent('#fim-titulo'), /Você venceu/); assert.match(await b.textContent('#fim-titulo'), /Zeca venceu/);
+    assert.deepStrictEqual(b.errors, []);
+    return [a, 'três feitiços chegam; quem não toca perde'];
   },
   async rom() {                                             // central de download, com e sem a API do GitHub
     const api = '**/repos/L1NDS0N/guitarrero/releases/latest', url = 'https://github.com/L1NDS0N/guitarrero/releases/download/v9/';
@@ -174,13 +233,58 @@ const cases = {
   },
 };
 
+// O aplicativo roda na JVM, com a rede de verdade (Online.java)
+function app(code, how) {
+  const T = path.join(ROOT, 'build/android/teste'), jar = path.join(process.env.TOOLCHAINS || path.join(require('node:os').homedir(), 'toolchains'), 'json-20240303.jar');
+  const j = require('node:child_process').spawn('java', ['-Djava.awt.headless=true', '-Dstdout.encoding=UTF-8', '-cp', `${T}:${jar}`, 'br.guitarrero.Check', 'sala',
+    path.join(ROOT, 'build/android/assets'), path.join(ROOT, 'build/shots/android'), `http://127.0.0.1:${srv.port}`, code, how]);
+  let text = '';
+  j.stdout.on('data', d => { text += d; }); j.stderr.on('data', d => { text += d; });
+  return new Promise((ok, no) => j.on('close', c => c ? no(new Error(text)) : ok(JSON.parse(text.trim().split('\n').pop()))));
+}
+async function mixed(mode, how) {
+  const a = await open('?auto');
+  await a.click('#abrir-online'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
+  await a.waitForFunction(() => guitarrero.screen === 'sala');
+  await a.selectOption('#sala-musica', { label: 'Coco do Lobisomem' });
+  await a.locator('#sala-modo').getByRole('button', { name: mode }).click();
+  await a.waitForFunction(m => document.querySelector('#sala-modo [aria-pressed=true]').textContent === m && document.querySelector('#sala-musica').value === 'coco-do-lobisomem', mode);
+  const phone = app(await a.textContent('#sala-codigo'), how);
+  await Promise.race([a.locator('#sala-gente .pronto').waitFor({ timeout: 20000 }), phone]);
+  await a.click('#sala-pronto');
+  await a.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+  return [a, phone];
+}
+const online = {
+  async 'dupla com o aplicativo'() {
+    const [a, phone] = await mixed('Dupla', 'toca');
+    await at(a, 20000);
+    await shot(a, 'dupla-com-android');
+    const r = await phone;
+    assert(!r.failed && r.team > 20000 && r.players.every(p => p.pct === 100), JSON.stringify(r));
+    await a.waitForFunction(() => /arretada/.test(document.querySelector('#fim-titulo').textContent));
+    return [a, `${r.team} pontos juntos, 100% dos dois lados`];
+  },
+  async 'duelo com o aplicativo'() {
+    const [a, phone] = await mixed('Duelo', 'olha');
+    await at(a, 4500);
+    for (const p of ['breu', 'corda', 'susto']) { await a.evaluate(k => guitarrero.net.send({ t: 'cast', power: k }), p); await a.waitForTimeout(500); }
+    const r = await phone;
+    assert(r.winner === 'Zeca' && r.won === false, JSON.stringify(r));
+    await a.waitForFunction(() => /Você venceu/.test(document.querySelector('#fim-titulo').textContent));
+    return [a, 'quem não toca no aplicativo perde para a web'];
+  },
+};
+
 (async () => {
   let bad = 0;
   try { console.log(`  ok   dados: ${data()}`); } catch (e) { bad++; console.log(`  FALHOU dados: ${e.message}`); }
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;
+  const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
+  srv = await start({ port: 0, db: await openDb('file::memory:') });
   browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  const list = Object.entries(cases), run = async ([name, f]) => {
+  const list = Object.entries(ANDROID ? online : cases), run = async ([name, f]) => {
     try {
       const [p, text] = await f();
       assert.deepStrictEqual(p.errors, [], 'erros no console');
@@ -189,9 +293,10 @@ const cases = {
   };
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas
   const lane = async () => { while (list.length) await run(list.shift()); };
-  await Promise.all([lane(), lane()]);
+  await Promise.all([lane(), lane(), lane()]);
   await browser.close();
   server.close();
+  await srv.close();
   console.log(bad ? `WEB: ${bad} falhas` : `WEB OK (fotos em ${path.relative(ROOT, OUT)})`);
   process.exit(bad ? 1 : 0);
 })();

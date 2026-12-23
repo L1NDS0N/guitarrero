@@ -22,7 +22,7 @@ export class Input {
       else if (e.code === 'Escape' || e.code === 'Enter') { this.cmds.push('pause'); e.preventDefault(); }
     });
     addEventListener('keyup', e => this.codes.delete(e.code));
-    addEventListener('blur', () => { this.codes.clear(); this.touch.clear(); if (this.active) this.cmds.push('pause'); });
+    addEventListener('blur', () => { this.codes.clear(); this.touch.clear(); if (this.active) this.cmds.push('blur'); });
   }
 
   finger(id, lane) {

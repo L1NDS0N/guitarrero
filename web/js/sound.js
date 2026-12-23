@@ -56,14 +56,14 @@ export async function load(url, onProgress, signal) {
   buf = await ctx.decodeAudioData(all.buffer);
 }
 
-export function start(at = 0) {
+export function start(at = 0, delay = 0) {                      // delay em ms: largada combinada das salas
   stop();
   node = ctx.createBufferSource();
   node.buffer = buf;
   node.connect(duck);
   duck.gain.cancelScheduledValues(0);
   duck.gain.value = 1;
-  startAt = ctx.currentTime + 0.08;
+  startAt = ctx.currentTime + Math.max(0.08, delay / 1000);
   offset = at;
   node.start(startAt, at / 1000);
 }

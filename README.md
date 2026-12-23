@@ -51,20 +51,42 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 No menu: Esquerda e Direita mudam a dificuldade, Quadrado muda a velocidade, L1 e R1 trocam a categoria do disco e
 Triângulo escolhe quem é o segundo jogador. No Co-op, os dois apertam Select juntos para o Star Power.
 
+## No navegador
+
+A pasta `web/` é um site estático, com 2, 4, 5 ou 6 trilhas, teclado, controle e toque. Cada música só é baixada
+quando você a escolhe.
+
+| Menu | Star Power com 6 trilhas |
+|---|---|
+| <img src="docs/web-menu.png" alt="Menu da versão web"> | <img src="docs/web.png" alt="Versão web com seis trilhas"> |
+
+```sh
+make web-serve   # http://localhost:8080
+make test-web    # joga no Chromium e confere tudo (precisa do Playwright)
+make web         # refaz notas, áudio e arte depois de mudar as músicas ou os sprites
+```
+
+Na Vercel, importe o repositório e escolha `web` em Root Directory; não há etapa de build. O endereço dos downloads
+da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shared/README.md](shared/README.md).
+
 ## Suas músicas
 
 Coloque cada pasta de música do Clone Hero (`notes.chart` e o áudio) em `songs_input/` e rode `make disc`.
 Um MP3 solto também serve: o build escuta a gravação e cria as notas das cinco dificuldades. Um chart que só tem
 Expert ganha as outras. Cabem cerca de 74 minutos por disco.
 
-Para montar os seis discos temáticos do [catálogo](tools/pipeline/catalog_manifest.json) com a sua coleção:
+Para montar os discos temáticos do [catálogo](tools/pipeline/catalog_manifest.json) com a sua coleção, ponha os `.zip`,
+as pastas ou os áudios em `raw_downloads/` e rode:
 
 ```sh
-make import FROM=/pasta/das/minhas/musicas   # separa o que é do catálogo por disco e categoria
+make import                                  # separa por disco e categoria, pelo artista
 make missing DISC=Vol2                       # mostra o que falta
 make disc DISC=Vol2                          # build/discs/GH3_Sertao_Vol2_Grunge_e_Alternativo.chd
 make discs                                   # todos os volumes que têm música
 ```
+
+Artista fora das regras vai para `Vol_Extras`, que também vira disco. Para mudar um artista de lugar, edite
+`more_artists` no catálogo.
 
 O projeto não baixa nem distribui músicas comerciais. Detalhes em [songs_input/README.md](songs_input/README.md).
 

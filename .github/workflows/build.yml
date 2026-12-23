@@ -87,8 +87,26 @@ jobs:
             build/shots/*.log
           if-no-files-found: ignore
 
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - name: Joga a versão web
+        run: node tests/web_e2e.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-web
+          path: build/shots/web/*.png
+          if-no-files-found: ignore
+
   release:
-    needs: build
+    needs: [build, web]
     if: needs.build.outputs.release != '' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:

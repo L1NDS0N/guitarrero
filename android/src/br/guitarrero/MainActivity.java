@@ -61,7 +61,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Art art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), Library.text(asset("atlas.json")), plain, fancy);
             String server = new org.json.JSONObject(Library.text(asset("server.json"))).optString("url"), test = getIntent().getStringExtra("servidor");
             if (test != null && test.matches("http://(127\\.0\\.0\\.1|10\\.0\\.2\\.2):\\d+")) server = test;       // só servidor local, para testes
-            game = new Game(art, new Library(this), sound, this, server);
+            game = new Game(art, new Library(this), sound, this, server, new Phrases(Library.text(asset("phrases.json"))));
         } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
         view = new SurfaceView(this);
         view.getHolder().addCallback(this);

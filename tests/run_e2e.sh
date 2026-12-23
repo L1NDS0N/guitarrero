@@ -62,7 +62,7 @@ python3 tests/card.py "$OUT/base.mcr" --songs "$SONGS" --contos 5000 || bad "car
 cp "$OUT/base.mcr" "$OUT/loja.mcr"; cp "$OUT/base.mcr" "$OUT/lobo.mcr"; cp "$OUT/base.mcr" "$OUT/mula.mcr"
 
 # Robô (AUTOPLAY) e disco final pelo controle
-robo carreira "$AUTO" --frames 6000 --shot 350,1000,2150,3300,5250,5700 --card "$OUT/novo.mcr" --press "270:up,280:up,300:x,400:x"
+robo carreira "$AUTO" --frames 6000 --shot 350,1000,1700,1890,2150,3300,4850,5250,5700 --card "$OUT/novo.mcr" --press "270:up,280:up,300:x,400:x"
 spawn solo python3 tests/human.py solo "$GAME" "$SONGS"
 spawn dupla python3 tests/human.py dupla "$GAME" "$SONGS"
 robo coop "$AUTO" --frames 5300 --shot 1100,1500,3000 --press "270:down,300:x,400:x"
@@ -71,6 +71,9 @@ robo mula "$AUTO" --frames 4700 --shot 370,1500,2500,3300 --card "$OUT/mula.mcr"
 spawn morte python3 tests/human.py morte "$GAME" "$SONGS"
 robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
   --press "270:down,280:down,290:down,300:x,350:right,370:x,390:down,400:left,420:x,440:down,450:left,470:x,560:circle,620:up,640:x"
+robo liso "$GAME" --frames 620 --shot 480 --card "$OUT/liso.mcr" --press "270:down,280:down,290:down,300:x,350:right,440:x"
+robo pausa "$GAME" --frames 1300 --shot 1290 --press "300:x,400:x,1200:start"
+robo parado "$GAME" --frames 3000 --shot 1500,1700,2900 --press "300:x,400:x"
 for v in 2 5 6; do
   robo vol$v build/discs/GH3_Sertao_Vol${v}_*.cue --frames 900 --shot 380 --press "300:x,340:r1,360:r1,400:x"
 done
@@ -97,6 +100,11 @@ done
 python3 tests/card.py "$OUT/novo.mcr" | tee "$OUT/novo.log"; has novo 'estrelas=\[\[5, 0\]'
 python3 tests/card.py "$OUT/lobo.mcr" | tee "$OUT/lobo_cartao.log"; has lobo_cartao 'chefes=\[1, 0\]'
 python3 tests/card.py "$OUT/mula.mcr" | tee "$OUT/mula_cartao.log"; has mula_cartao 'chefes=\[0, 1\]'
+echo "== frases"; grep -hoE '\[FRASE\].*' "$OUT"/*.log | sort -u | cut -c1-70 | head -20
+has carreira '\[FRASE\] 0 ' '\[FRASE\] 1 ' '\[FRASE\] 8 '   # fogo, combo e resultado de lenda
+has parado '\[FRASE\] 2 ' '\[FRASE\] 4 '                     # vermelho e fim de jogo
+has pausa '\[FRASE\] 3 '
+has liso '\[FRASE\] 9 '                                       # loja sem dinheiro
 echo "== loja"; grep -h 'LOJA' "$OUT/loja.log"
 has loja 'SAVE\] lido contos=5000' 'comprou 0/1 por 300' 'comprou 1/4 por 900' 'comprou 2/2 por 700' 'TELA\] duelo'
 python3 tests/card.py "$OUT/loja.mcr" | tee "$OUT/loja_cartao.log"; has loja_cartao 'contos=3100 itens=\[3, 17, 5\] uso=\[1, 4, 2\]'

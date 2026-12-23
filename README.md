@@ -34,6 +34,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 - Mula sem cabeça, boitatá, lobisomem, curupira e caipora aparecem quando você toca bem
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
 - Aceita as suas músicas no formato do Clone Hero
+- 65 frases sorteadas com fala nordestina, do combo à Barraca do Seu Zé, para mudar em `shared/phrases.json`
 
 ## Como jogar
 

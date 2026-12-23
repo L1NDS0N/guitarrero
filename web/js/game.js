@@ -12,7 +12,7 @@ export class Play {
     const col = 3 + LANES.indexOf(lanes);
     this.notes = chart.notes[diff].map(n => ({ ms: n[0], sus: n[1], flags: n[2], mask: n[col], st: 0 }));
     Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
-      rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, spFlash: 0, held: 0 });
+      rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, spFlash: 0, held: 0, warned: false });
     this.fresh = Array(lanes).fill(-1);
     this.hold = Array(lanes).fill(null);
     this.flame = Array(lanes).fill(0);
@@ -49,8 +49,7 @@ export class Play {
       else if (this.phraseOk) { this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 4); this.spFlash = 500; }
       this.phraseOk = true;
     }
-    const cheer = { 50: 'Arretado! (50)', 100: 'Vixe Maria! (100)', 200: 'Coragem da peste! (200)' }[this.combo];
-    if (cheer) this.on('msg', cheer);
+    if ([50, 100, 200].includes(this.combo)) this.on('phrase', 'combo');
   }
 
   #miss(n) {
@@ -78,7 +77,7 @@ export class Play {
     if (this.spOn || this.sp < SP_MIN) return false;
     this.spOn = true;
     this.on('star');
-    this.on('msg', 'Fogo assombrado!');
+    this.on('phrase', 'star');
     return true;
   }
 
@@ -130,6 +129,8 @@ export class Play {
     this.frac %= 1000;
     if (this.spOn && (this.sp -= dt * SP_MAX / SP_MS) <= 0) { this.sp = 0; this.spOn = false; }
     for (let l = 0; l < this.lanes; l++) this.flame[l] = Math.max(0, this.flame[l] - dt);
+    if (this.rock > 483) this.warned = false;     // só avisa de novo depois de se recuperar
+    else if (this.rock < 333 && this.rock > 0 && !this.warned) { this.warned = true; this.on('phrase', 'danger'); }
     this.breu = Math.max(0, this.breu - dt);
     this.susto = Math.max(0, this.susto - dt);
     this.missFlash = Math.max(0, this.missFlash - dt);

@@ -47,7 +47,7 @@ public final class Check {
             this.vw = vw; this.prefs = prefs; this.own = own; k = photo ? 2 : 1;
             Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../../../web/assets/atlas.png"))), Library.text(asset("atlas.json")),
                 new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
-            g = new Game(a, new Library(this), snd, this, server);
+            g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
             g.size(vw, k);
             img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
         }
@@ -88,7 +88,7 @@ public final class Check {
             JSONArray n = o.getJSONArray("notes"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
             Rules.Note[] notes = new Rules.Note[n.length()];
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
-            Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void cast(String s) { } });
+            Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
                 r.step(s.getDouble(0), s.getInt(1), s.getInt(2));
@@ -156,6 +156,9 @@ public final class Check {
         System.out.println("  ok   aparelho lento: " + r.hits + " notas a 8 quadros por segundo");
     }
 
+    static void said(String kind, String s) throws Exception {
+        must(new JSONObject(Library.text(new FileInputStream(new File(assets, "phrases.json")))).getJSONArray(kind).toList().contains(s), "frase de " + kind + ": " + s);
+    }
     static void screens(float vw) throws Exception {
         Map<String, String> prefs = new HashMap<>();
         Phone p = new Phone(vw, prefs, null, true);
@@ -172,12 +175,14 @@ public final class Check {
         p.tap(vw - 167, 27);
         must(p.g.screen == Game.Screen.PAUSE && !p.snd.on, "pausa");
         p.shot("pausa");
+        said("pause", p.g.headline);
         for (int i = 0; i < 20; i++) p.step(33);
-        p.tap(vw / 2 + 100, (360 - 270) / 2f + 226);
+        p.tap(vw / 2 + 100, (360 - 286) / 2f + 240);
         must(p.g.screen == Game.Screen.PLAY && Math.abs(p.snd.pos - at) < 60, "voltar da pausa: " + at + " -> " + p.snd.pos);
         while (p.g.screen == Game.Screen.PLAY) p.step(33);                                       // ninguém toca
         must(p.g.rules.failed() && p.snd.fx.contains("miss") && p.snd.fx.contains("gameover"), "fim de jogo: " + p.snd.fx);
         p.step(16); p.shot("fim-de-jogo");
+        said("over", p.g.headline); said("danger", p.g.saying());
         p.g.key(Game.Key.BACK); p.step(16);
         must(p.g.screen == Game.Screen.MENU, "voltar ao menu");
         for (int i = 0; i < 12; i++) { p.g.key(Game.Key.LEFT); p.step(16); }                     // controle chega na lista

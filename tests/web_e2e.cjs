@@ -23,7 +23,7 @@ const server = http.createServer((q, r) => {
 
 function data() {                                           // notas válidas e cópia igual à fonte
   const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/catalog.json')));
-  for (const f of ['catalog.json', 'server.json', ...cat.songs.map(s => s.chart)])
+  for (const f of ['catalog.json', 'server.json', 'phrases.json', ...cat.songs.map(s => s.chart)])
     assert.deepStrictEqual(fs.readFileSync(path.join(ROOT, 'shared', f)), fs.readFileSync(path.join(WEB, 'data', f)), `${f}: web/data diferente de shared`);
   for (const s of cat.songs) {
     const ch = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared', s.chart)));
@@ -36,6 +36,7 @@ function data() {                                           // notas válidas e 
   return `${cat.songs.length} músicas com notas válidas em 2, 4, 5 e 6 trilhas`;
 }
 
+const PHRASES = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/phrases.json')));
 let browser, base, srv;
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
@@ -87,6 +88,8 @@ const cases = {
     await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 70000 });
     const s = await stat(p);
     await shot(p, 'resultado');
+    assert(PHRASES.legend.includes(await p.textContent('#fim-titulo')), 'frase de lenda');
+    assert([...PHRASES.star, ...PHRASES.combo].includes(await p.evaluate(() => guitarrero.saying)), 'frase de fogo ou combo');
     assert.strictEqual(s.hits, s.total); assert.strictEqual(s.misses, 0);
     return [p, `${s.hits}/${s.total} notas em 6 trilhas a 1.5x, ${fps.toFixed(0)} fps`];
   },
@@ -112,6 +115,7 @@ const cases = {
     await p.keyboard.press('Escape');
     await p.waitForFunction(() => guitarrero.screen === 'pausa');
     await shot(p, 'pausa');
+    assert(PHRASES.pause.includes(await p.textContent('#pausa-frase')), 'frase da pausa');
     const before = await stat(p);
     await p.locator('.cartaz .op-speed').getByRole('button', { name: '1.25x' }).click();
     await p.waitForTimeout(700);
@@ -130,7 +134,8 @@ const cases = {
     await begin(p, 'Rock da Mula sem Cabeça', 'Expert', 5);
     await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 40000 });
     await shot(p, 'fim-de-jogo');
-    assert.match(await p.textContent('#fim-titulo'), /dentro de casa/);
+    assert(PHRASES.over.includes(await p.textContent('#fim-titulo')), 'frase de fim de jogo');
+    assert(PHRASES.danger.includes(await p.evaluate(() => guitarrero.saying)), 'frase do vermelho');
     await p.getByRole('button', { name: 'Escolher outra' }).click();
     assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'menu');
     return [p, 'sem tocar, fim de jogo e volta ao menu'];

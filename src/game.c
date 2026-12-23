@@ -12,6 +12,8 @@ Game g;
 static int pause_screen(SceneState *sc) {
 	int row = 0;
 	char t[48];
+	Lines why;
+	lines_fit(&why, FONT_L, phrase(PH_PAUSE), 400);
 	song_pause();
 	printf("[TELA] pausa\n");
 	for (;;) {
@@ -25,9 +27,8 @@ static int pause_screen(SceneState *sc) {
 		if (d && row)  av_offset_ms = clampi(av_offset_ms + d * 5, -200, 300);
 		gfx_begin();
 		scene_draw(sc);
-		panel(Z_PANEL, 36, 48, 440, 148);
-		text(Z_UI, FONT_L | FONT_INK, 256, 62, TXT_CENTER, "PAUSA PRO CAF\xC9", INKC);
-		text(Z_UI, FONT_S | FONT_INK, 256, 86, TXT_CENTER, "V\xF3 mandou baixar o som", RGB(190, 90, 70));
+		panel(Z_PANEL, 36, 38, 440, 158);
+		lines_draw(&why, Z_UI, FONT_INK, 256, why.n > 1 ? 50 : 62, TXT_CENTER, 22, RGB(200, 70, 50), 256);
 		for (int i = 0; i < 2; i++) {
 			int y = 106 + i * 16, on = i == row;
 			if (on) rect_f(Z_PANEL - 1, 90, y - 1, 332, 15, RGB(178, 52, 28), 0);

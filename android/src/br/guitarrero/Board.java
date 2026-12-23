@@ -12,6 +12,7 @@ final class Board {
     private float needle = 500, vw = 640, cx = 320;
     private double scroll, lastNow;
     private String msg = "";
+    private String[] msgLines;
     private long msgAt = -9999;
     private int beat;
     /** Placar da outra pessoa da sala. */
@@ -23,7 +24,8 @@ final class Board {
 
     private static int idx(int lanes) { return lanes == 2 ? 0 : lanes - 3; }
     void reset() { scroll = lastNow = 0; needle = 500; msgAt = -9999; beat = 0; }
-    void say(String s, long t) { msg = s; msgAt = t; }
+    void say(String s, long t) { msg = s; msgAt = t; msgLines = null; }
+    String saying() { return msg; }
 
     /** 1+1, 2+2, 3+2 e 3+3 botões, num arco que acompanha o polegar. */
     void size(float vw, int lanes) {
@@ -195,7 +197,12 @@ final class Board {
             a.spr((on ? "TARGET_ON" : "TARGET") + k, b[0] - r, b[1] - r, r * 2, r * 2, on ? 255 : 205);
             if (on) a.glow(b[0], b[1], r * 1.5f, COLOR[k], 0.5f);
         }
-        long age = t - msgAt;
-        if (age < 1700) a.text(msg, cx, 66 - Math.max(0, age - 1300) / 20f, 28 + Math.max(0, 160 - age) / 8f, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
+        long age = t - msgAt, life = 1300 + msg.length() * 32;              // frase comprida fica mais tempo
+        if (age >= life) return;
+        float room = vw - 300;                              // entre a placa e o ponteiro
+        if (msgLines == null) msgLines = a.wrap(msg, 28, room);
+        float size = a.shrink(msgLines, 28, room);
+        for (int i = 0; i < msgLines.length; i++)
+            a.text(msgLines[i], cx, (msgLines.length > 1 ? 50 : 66) - Math.max(0, age - life + 400) / 20f + i * size * 1.05f, size + Math.max(0, 160 - age) / 8f, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
     }
 }

@@ -1,11 +1,12 @@
 import { ROM, DATA, AUDIO } from './config.js';
 import { loadArt, cut, W, H } from './art.js';
 import { drawYard } from './yard.js';
-import { drawBoard, drawHud, laneAt, say, resetView } from './view.js';
+import { drawBoard, drawHud, laneAt, say, saying, resetView } from './view.js';
 import { Play } from './game.js';
 import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
 import { Net } from './net.js';
+import { phrase, rate, setPhrases } from './phrases.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo'), c = canvas.getContext('2d', { alpha: false });
 const auto = new URLSearchParams(location.search).has('auto');       // o robô joga: usado no teste e como demonstração
@@ -116,6 +117,7 @@ function restart(delay = 0) {
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.play('starpower', 1, 0.7);
     else if (ev === 'msg') say(x, performance.now());
+    else if (ev === 'phrase') say(phrase(x), performance.now());
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
   chart.beatI = 0;
@@ -133,6 +135,7 @@ function pause() {
   if (screen !== 'jogo' || match) return;
   pausedAt = Math.max(0, snd.position());
   snd.stop();
+  $('#pausa-frase').textContent = phrase('pause');
   show('pausa');
 }
 function resume() {
@@ -152,7 +155,7 @@ function finish(failed) {
   if (!failed && ranked()) net.send({ t: 'score', name: opt.name, ...result(failed) });
   const k = bestKey(sel), record = !failed && !auto && play.score > (opt.best[k]?.score ?? 0);
   if (record) { opt.best[k] = { score: play.score, stars: play.stars, pct: play.pct }; store(); }
-  $('#fim-titulo').textContent = failed ? 'Correu pra dentro de casa!' : play.pct >= 95 ? 'Lenda do Sertão' : play.pct >= 80 ? 'Cabra da Peste' : play.pct >= 60 ? 'Tocador de Viola' : 'Assombrou até os cachorro';
+  $('#fim-titulo').textContent = failed ? phrase('over') : rate(play.pct);
   $('#fim-estrelas').textContent = failed ? '' : '★'.repeat(play.stars) + '☆'.repeat(5 - play.stars);
   $('#fim-estrelas').setAttribute('aria-label', failed ? '' : `${play.stars} de 5 estrelas`);
   const rows = [['Pontos', play.score.toLocaleString('pt-BR') + (record ? ' (recorde)' : '')], ['Acertos', `${play.hits} de ${play.notes.length}`], ['Precisão', `${play.pct}%`], ['Maior sequência', play.best]];
@@ -270,7 +273,7 @@ const onNet = {
     snd.stop();
     match = mate = null;
     const tie = m.mode === 'duelo' && !m.winner;
-    $('#fim-titulo').textContent = m.failed ? 'A fogueira apagou!' : m.mode === 'dupla' ? 'Eita dupla arretada!' : tie ? 'Empate!' : m.won ? 'Você venceu o duelo!' : `${m.winner} venceu o duelo`;
+    $('#fim-titulo').textContent = m.failed ? phrase('over') : m.mode === 'dupla' ? 'Eita dupla arretada!' : tie ? 'Empate!' : m.won ? 'Você venceu o duelo!' : `${m.winner} venceu o duelo`;
     $('#fim-estrelas').textContent = m.mode === 'dupla' ? `${m.team.toLocaleString('pt-BR')} pontos` : '';
     $('#fim-dados').hidden = true;
     const t = $('#fim-dupla');
@@ -424,8 +427,10 @@ canvas.width = W; canvas.height = H;
 c.imageSmoothingEnabled = false;
 try {
   const server = fetch(`${DATA}server.json`).then(r => r.json()).catch(() => ({}));
+  const words = fetch(`${DATA}phrases.json`).then(r => r.json()).then(setPhrases);
   [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(),
     ...['Germania One', 'Sancreek'].map(f => document.fonts.load(`20px "${f}"`))]);
+  await words;
   setup();
   setupNet((local && new URLSearchParams(location.search).get('servidor')) || (await server).url || (local ? 'http://localhost:8787' : ''));
   show('menu');
@@ -435,4 +440,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { get screen() { return screen; }, get play() { return play; }, get mate() { return mate; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { get screen() { return screen; }, get play() { return play; }, get saying() { return saying(); }, get mate() { return mate; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };

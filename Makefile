@@ -19,7 +19,9 @@ $(B)/gen/assets_gen.h: $(ART)
 	$(PY) tools/generate_assets.py $(B)/gen
 $(B)/gen/SFX.PAK: $(SND)
 	$(PY) tools/build_sfx.py $(B)/gen
-assets: $(B)/gen/assets_gen.h $(B)/gen/SFX.PAK
+$(B)/gen/phrases_gen.h: shared/phrases.json tools/build_phrases.py $(B)/gen/assets_gen.h
+	$(PY) tools/build_phrases.py $(B)/gen
+assets: $(B)/gen/assets_gen.h $(B)/gen/phrases_gen.h $(B)/gen/SFX.PAK
 
 build: assets
 	@echo '#define VERSION "$(VERSION)"' >$(B)/gen/version.new; cmp -s $(B)/gen/version.new $(B)/gen/version.h || cp $(B)/gen/version.new $(B)/gen/version.h

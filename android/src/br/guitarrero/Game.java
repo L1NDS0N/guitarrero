@@ -48,6 +48,9 @@ final class Game implements Rules.Events {
     private volatile Runnable ready;
     private boolean record, usePad;
 
+    private final Phrases words;
+    String headline = "";                                   // frase da pausa ou do resultado
+
     // On-line
     private final Online net;
     private JSONObject room, over;                          // sala atual e resultado da partida em rede
@@ -72,7 +75,8 @@ final class Game implements Rules.Events {
     private String focusLabel = "";
     private boolean moved;
 
-    Game(Art a, Library lib, Sound snd, Host host, String server) {
+    Game(Art a, Library lib, Sound snd, Host host, String server, Phrases words) {
+        this.words = words;
         net = server == null || server.isEmpty() ? null : new Online(server);
         name = host.load("name", "");
         if (net != null && !name.isEmpty()) net.connect();  // já deixa o servidor acordado para o ranking
@@ -155,6 +159,8 @@ final class Game implements Rules.Events {
     @Override public void miss() { snd.duck(true); snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, 0.6f); }
     @Override public void star() { snd.fx("starpower", 1, 0.7f); }
     @Override public void say(String s) { board.say(s, frameT); }
+    @Override public void phrase(String kind) { say(words.pick(kind)); }
+    String saying() { return board.saying(); }
 
     /** Abre uma música direto, sem o menu (teste e demonstração). */
     void open(String id, int diff, int lanes, int speed) {
@@ -210,6 +216,7 @@ final class Game implements Rules.Events {
     void pause() {
         if (match || room != null) { left = true; return; }  // na sala não há pausa: sair do app é sair da sala
         if (screen != Screen.PLAY) return;
+        headline = words.pick("pause");
         pausedAt = (int) Math.max(0, snd.position());
         snd.stop();
         screen = Screen.PAUSE;
@@ -233,6 +240,7 @@ final class Game implements Rules.Events {
         String[] old = host.load(bestKey(song), "0 0").split(" ");
         record = !rules.failed() && !auto && rules.score > Long.parseLong(old[0]);
         if (record) host.save(bestKey(song), rules.score + " " + rules.stars());
+        headline = rules.failed() ? words.pick("over") : words.rate(rules.pct());
         if (rules.failed()) snd.fx("gameover", 1, 0.9f);
         clearInput();
         screen = Screen.END;
@@ -424,7 +432,9 @@ final class Game implements Rules.Events {
     private float card(float w, float h, String title) {
         float y = (Art.H - h) / 2;
         a.paper((vw - w) / 2, y, w, h);
-        a.text(title, vw / 2, y + 32, 25, Art.RED, 0, true, false);
+        String[] t = a.wrap(title, 25, w - 36);
+        float size = a.shrink(t, t.length > 1 ? 19 : 25, w - 36);
+        for (int i = 0; i < t.length; i++) a.text(t[i], vw / 2, y + (t.length > 1 ? 23 + i * 20 : 32), size, Art.RED, 0, true, false);
         return y;
     }
     private void drawLoading() {
@@ -434,7 +444,7 @@ final class Game implements Rules.Events {
         button("Voltar", vw / 2 - 70, y + 110, 140, 38, false, false, () -> { if (match) leaveRoom(); else menu(); });
     }
     private void drawPause() {
-        float x = vw / 2 - 190, y = card(420, 270, "Pausa pro café");
+        float x = vw / 2 - 190, y = card(420, 286, headline) + 14;
         options("Velocidade", SPEED_NAME, null, speed, x, y + 50, 380, i -> set("speed", speed = i));
         a.text("Atraso do som", x, y + 136, 15, Art.RED, -1, true, false);
         button("-", x + 160, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.max(-150, offset - 5)));
@@ -447,7 +457,7 @@ final class Game implements Rules.Events {
     private void drawEnd() {
         Rules r = rules;
         int p = r.pct();
-        float x = vw / 2 - 170, y = card(380, 290, r.failed() ? "Correu pra dentro de casa!" : p >= 95 ? "Lenda do Sertão" : p >= 80 ? "Cabra da Peste" : p >= 60 ? "Tocador de Viola" : "Assombrou até os cachorro");
+        float x = vw / 2 - 170, y = card(380, 290, headline);
         if (!r.failed()) for (int i = 0; i < 5; i++) a.spr(i < r.stars() ? "STAR_ON" : "STAR_OFF", vw / 2 - 100 + i * 41, y + 50, 36, 36);
         String[][] rows = {{"Pontos", String.format(java.util.Locale.GERMANY, "%,d", r.score) + (record ? " (recorde)" : "")}, {"Acertos", r.hits + " de " + r.notes.length}, {"Precisão", p + "%"}, {"Maior sequência", "" + r.best}};
         for (int i = 0; i < 4; i++) {
@@ -535,6 +545,7 @@ final class Game implements Rules.Events {
             case "result":
                 endMatch();
                 over = m;
+                headline = words.pick("over");
                 clearInput();
                 screen = Screen.END;
                 host.log("RESULTADO " + m);
@@ -621,7 +632,7 @@ final class Game implements Rules.Events {
         if (over == null) { card(430, 110, "Esperando a outra pessoa terminar"); button("Sair", vw / 2 - 60, 190, 120, 34, false, false, this::leaveRoom); return; }
         boolean team = over.optString("mode").equals("dupla");
         String win = over.isNull("winner") ? "" : over.optString("winner");
-        float x = vw / 2 - 190, y = card(430, 260, over.optBoolean("failed") ? "A fogueira apagou!" : team ? "Eita dupla arretada!" : win.isEmpty() ? "Empate!" : over.optBoolean("won") ? "Você venceu o duelo!" : win + " venceu o duelo");
+        float x = vw / 2 - 190, y = card(430, 260, over.optBoolean("failed") ? headline : team ? "Eita dupla arretada!" : win.isEmpty() ? "Empate!" : over.optBoolean("won") ? "Você venceu o duelo!" : win + " venceu o duelo");
         if (team) a.text(String.format(java.util.Locale.GERMANY, "%,d pontos", over.optLong("team")), vw / 2, y + 68, 22, Art.RED, 0, true, false);
         JSONArray p = over.optJSONArray("players");
         for (int i = 0; p != null && i < p.length(); i++) {

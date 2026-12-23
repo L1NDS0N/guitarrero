@@ -8,7 +8,22 @@ const PICK = { 2: [0, 3], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4
 const LANE_W = { 2: 88, 4: 66, 5: 60, 6: 55 };
 let needle = 500, msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
 
-export const say = (text, t) => { msg = { text, t }; };
+export const say = (text, t) => { msg = { text, t, lines: null }; };          // frase comprida fica mais tempo
+export const saying = () => msg.text;
+
+function drawMsg(c, star) {
+  const age = performance.now() - msg.t, life = 1300 + msg.text.length * 32;
+  if (age >= life) return;
+  c.font = '30px "Sancreek"';
+  if (!msg.lines) {                                         // até 440 numa linha só; senão, as duas mais parelhas
+    const w = msg.text.split(' '), width = s => c.measureText(s).width, cut = i => [w.slice(0, i).join(' '), w.slice(i).join(' ')];
+    msg.lines = [msg.text];
+    if (width(msg.text) > 440) for (let i = 1, best = Infinity; i < w.length; i++) { const m = Math.max(...cut(i).map(width)); if (m < best) { best = m; msg.lines = cut(i); } }
+    msg.fit = Math.min(1, 460 / Math.max(...msg.lines.map(width)));
+  }
+  const size = 30 * msg.fit + Math.max(0, 160 - age) / 8, y = (msg.lines.length > 1 ? 56 : 70) - Math.max(0, age - life + 400) / 20;
+  msg.lines.forEach((s, i) => text(c, s, W / 2, y + i * 31 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
+}
 const zAt = d => 1 + d * DEPTH;
 const yAt = z => HY + FAR / z;
 export const laneX = (l, n) => W / 2 + (l - (n - 1) / 2) * LANE_W[n];
@@ -180,7 +195,6 @@ export function drawHud(c, p, now, len, keys, mate) {
 function drawTail(c, p, now, keys) {
   if (now < 0) text(c, Math.min(3, Math.ceil(-now / 1000)), W / 2, 160, 72, '#ffd36a', 'center', 'Sancreek');
   if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center'));
-  const age = performance.now() - msg.t;
-  if (age < 1700) text(c, msg.text, W / 2, 70 - Math.max(0, age - 1300) / 20, 30 + Math.max(0, 160 - age) / 8, p.spOn ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek');
+  drawMsg(c, p.spOn);
 }
 export function resetView() { scroll = 0; lastNow = 0; needle = ROCK_MAX / 2; msg.t = -9999; }

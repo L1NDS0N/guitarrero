@@ -108,15 +108,10 @@ static void draw_fuse(void) {                // andamento da música: pavio quei
 
 static void draw_msg(Player *p) {
 	if (p->msg_t <= 0) return;
-	int s = p->msg_t > 100 ? 256 + (p->msg_t - 100) * 26 : 256, y = 44 - (p->msg_t < 20 ? 20 - p->msg_t : 0), x = 256;
-	if (g.split) {                             // cada um lê o seu recado sobre a própria esteira
-		x = p->side ? 408 : 104;
-		y += 76;
-		s = s * 190 >> 8;
-		int w = text_w(FONT_L, p->msg, s);
-		if (w > 198) s = s * 198 / w;
-	}
-	text_ex(Z_TOP, FONT_L, x, y, TXT_CENTER, p->msg, p->sp_on ? RGB(90, 126, 140) : RGB(140, 112, 48), s, 0);
+	int pop = p->msg_t - p->msg_t0 + 10, s = pop > 0 ? 256 + pop * (g.split ? 10 : 26) : 256;
+	int dy = g.split ? 15 : 24, y = (g.split ? 120 : 44) - (p->msg_t < 20 ? 20 - p->msg_t : 0);
+	if (p->msg.n > 1) y -= dy / 2;
+	lines_draw(&p->msg, Z_TOP, 0, g.split ? p->side ? 408 : 104 : 256, y, TXT_CENTER, dy, p->sp_on ? RGB(90, 126, 140) : RGB(140, 112, 48), s);
 }
 
 static const char *side_name(int i) {

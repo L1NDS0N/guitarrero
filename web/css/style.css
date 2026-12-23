@@ -51,6 +51,7 @@ button:disabled { opacity: .5; cursor: default; }
 #botao-pausa { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 48px; min-height: 48px; padding: 0; opacity: .8; }
 .cartaz { position: fixed; inset: 0; margin: auto; width: min(480px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 16px); overflow: auto; padding: 18px 22px; display: grid; gap: 12px; text-align: center; }
 .cartaz h2 { font-size: 1.9rem; }
+.cartaz .frase { font-size: 1.5rem; text-wrap: balance; }
 .cartaz h3 { font-size: 1.1rem; }
 .botoes { display: flex; flex-wrap: wrap; gap: 8px; }
 .botoes button { flex: 1 1 auto; }

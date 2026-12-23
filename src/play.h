@@ -2,6 +2,7 @@
 // Estado interno da partida, dividido entre play.c (regras), board.c (esteira) e hud.c.
 #include "game.h"
 #include "gfx.h"
+#include "phrases.h"
 
 #define WINDOW      110      // ms para cada lado
 #define MAX_NOTES   6000
@@ -24,8 +25,8 @@ typedef struct {
 	int     hold[NLANES];                          // nota longa presa em cada pista (-1 = nenhuma)
 	int     flame[NLANES], sp_flash, miss_flash, muted;
 	uint32_t held;
-	const char *msg;
-	int     msg_t;
+	Lines   msg;
+	int     msg_t, msg_t0, warned;            // quadros que faltam e o total; já avisou do vermelho
 	int     needle, last_sp, pour;            // animação da HUD
 	// Esteira
 	int     appr, scroll, dark, mirror;       // aproximação em ms; rolagem x256; breu e espelho em 4.12

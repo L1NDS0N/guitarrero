@@ -19,6 +19,7 @@ final class Rules {
         void miss();
         void star();
         void say(String text);
+        void phrase(String kind);                           // grupo de shared/phrases.json
         void cast(String power);
     }
 
@@ -27,6 +28,7 @@ final class Rules {
     final boolean auto, team, duel;
     final java.util.List<String> powers = new java.util.ArrayList<>();
     int dead = -1, deadHits;                                // corda arrebentada
+    private boolean warned;
     double swing, breu, susto;
     private final Events on;
     int first, combo, best, hits, misses, held;
@@ -74,9 +76,7 @@ final class Rules {
             else if (phraseOk) { sp = Math.min(SP_MAX, sp + SP_MAX / 4.0); spFlash = 500; }
             phraseOk = true;
         }
-        if (combo == 50) on.say("Arretado! (50)");
-        else if (combo == 100) on.say("Vixe Maria! (100)");
-        else if (combo == 200) on.say("Coragem da peste! (200)");
+        if (combo == 50 || combo == 100 || combo == 200) on.phrase("combo");
     }
 
     private void miss(Note n) {
@@ -106,7 +106,7 @@ final class Rules {
         if (spOn || sp < SP_MIN) return false;
         spOn = true;
         on.star();
-        on.say("Fogo assombrado!");
+        on.phrase("star");
         return true;
     }
 
@@ -158,6 +158,8 @@ final class Rules {
         frac %= 1000;
         if (spOn && (sp -= dt * SP_MAX / SP_MS) <= 0) { sp = 0; spOn = false; }
         for (int l = 0; l < lanes; l++) flame[l] = Math.max(0, flame[l] - dt);
+        if (rock > 483) warned = false;                     // só avisa de novo depois de se recuperar
+        else if (rock < 333 && rock > 0 && !warned) { warned = true; on.phrase("danger"); }
         breu = Math.max(0, breu - dt);
         susto = Math.max(0, susto - dt);
         missFlash = Math.max(0, missFlash - dt);

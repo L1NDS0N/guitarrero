@@ -1,8 +1,5 @@
 // Quintal escuro: fogueira reativa, banda da família e lendas no breu.
-#include "scene.h"
-#ifndef WIDE
-#define WIDE 0                     // 1 = tela larga, na web (tools/build_cena.sh)
-#endif
+#include "scene_int.h"
 
 // As macros do GTE não avisam o compilador de que leem a memória; sem isto o GCC
 // descarta as escritas em v/m por parecerem inúteis.
@@ -29,7 +26,7 @@ void geom_view_x(int cx, int cy, int cz, int ofx, int ofy, int h, int kx) {
 	gte_SetTransMatrix(&m);
 	gte_SetGeomOffset(ofx, ofy);
 	gte_SetGeomScreen(h);
-	view_h = h;
+	view_h = PX(h);
 	cam = m;
 }
 
@@ -45,10 +42,10 @@ int project(int x, int y, int z, DVECTOR *out) {
 }
 
 #define NEAR 150
-static int depth(int sz) { return clampi(Z_SCENE + (sz >> 3), Z_SCENE, Z_GROUND - 1); }
+static inline int depth(int sz) { return clampi(Z_SCENE + (sz >> 3), Z_SCENE, Z_GROUND - 1); }
 
 // Figura sempre de frente, apoiada em (x, y, z). w/h em unidades de mundo.
-static void billboard(int id, int x, int y, int z, int w, int h, Rgb c, int flags, int bias) {
+void billboard(int id, int x, int y, int z, int w, int h, Rgb c, int flags, int bias) {
 	DVECTOR p;
 	int sz = project(x, y, z, &p);
 	if (sz < NEAR)
@@ -59,7 +56,6 @@ static void billboard(int id, int x, int y, int z, int w, int h, Rgb c, int flag
 
 /* ---------------------------------------------------------------- luz */
 
-#define FIRE_Z 2640
 static Rgb tint;
 
 static int isqrt(uint32_t v) {
@@ -82,12 +78,12 @@ static int light_d(int d) {
 	return (k * flick >> 12) * (1600 + (fire_lvl * 2496 >> 12)) >> 12;
 }
 
-static int light_at(int x, int z) {
+int light_at(int x, int z) {
 	int dz = z - FIRE_Z;
 	return light_d(isqrt(x * x + dz * dz));
 }
 
-static Rgb lit(Rgb base, int k, int amb) {
+Rgb lit(Rgb base, int k, int amb) {
 	int r = base.r * (amb + (k * tint.r >> 8)) >> 12;
 	int g = base.g * (amb + (k * tint.g >> 8)) >> 12;
 	int b = base.b * (amb + (amb >> 2) + (k * tint.b >> 8)) >> 12;
@@ -98,7 +94,7 @@ static Rgb lit(Rgb base, int k, int amb) {
 
 static void sky(int hor) {
 	Rgb top = RGB(2, 3, 14), low = RGB(18 + star_mix / 512, 22 + star_mix / 256, 54 + star_mix / 150);
-	DVECTOR p[4] = {{0, 0}, {SCR_W, 0}, {0, hor + 40}, {SCR_W, hor + 40}};
+	DVECTOR p[4] = {{0, 0}, {PX(SCR_W), 0}, {0, PX(hor + 40)}, {PX(SCR_W), PX(hor + 40)}};
 	Rgb c[4] = {top, top, low, low};
 	quad_g(Z_SKY + 1, p, c, 0);
 	uint32_t s = 12345;
@@ -115,8 +111,8 @@ static void sky(int hor) {
 		b = clampi(b, 0, 255);
 		setRGB0(t, b, b, clampi(b + 30, 0, 255));
 	}
-	spr_draw(Z_SKY - 1, SPR_MOON, 404, 14, 46, 29, RGB(118, 118, 122), 0);
-	spr_draw(Z_SKY, SPR_GLOW, 351, -20, 152, 98, RGB(34, 38, 58), F_ADD);
+	spr_draw(Z_SKY - 1, SPR_MOON, PX(404), PX(14), PX(46), PX(29), RGB(118, 118, 122), 0);
+	spr_draw(Z_SKY, SPR_GLOW, PX(351), PX(-20), PX(152), PX(98), RGB(34, 38, 58), F_ADD);
 }
 
 #define SECT 16
@@ -148,7 +144,7 @@ static void ground(void) {
 	// Base do horizonte: o breu além do alcance da luz.
 	DVECTOR h;
 	project(0, 0, 9000, &h);
-	DVECTOR q[4] = {{0, h.vy}, {SCR_W, h.vy}, {0, SCR_H}, {SCR_W, SCR_H}};
+	DVECTOR q[4] = {{0, h.vy}, {PX(SCR_W), h.vy}, {0, PX(SCR_H)}, {PX(SCR_W), PX(SCR_H)}};
 	Rgb     k[4] = {RGB(7, 8, 16), RGB(7, 8, 16), RGB(9, 7, 9), RGB(9, 7, 9)};
 	quad_g(Z_GROUND + 1, q, k, 0);
 }
@@ -205,14 +201,14 @@ static void bonfire(void) {
 		DVECTOR a, b;
 		int sz = project(logs[i][0], -8, FIRE_Z + logs[i][1], &a);
 		project(logs[i][2], -58, FIRE_Z + logs[i][3], &b);
-		DVECTOR q[4] = {{a.vx, a.vy - 2}, {b.vx, b.vy - 2}, {a.vx, a.vy + 2}, {b.vx, b.vy + 2}};
+		DVECTOR q[4] = {{a.vx, a.vy - PX(2)}, {b.vx, b.vy - PX(2)}, {a.vx, a.vy + PX(2)}, {b.vx, b.vy + PX(2)}};
 		Rgb c = S->dead ? RGB(60, 34, 30) : lit(RGB(130, 70, 36), 3600, 900);
 		quad_f(depth(sz) + 1, q, c, 0);
 	}
 	for (int i = 0; i < 9; i++) {
 		DVECTOR a;
 		int sz = project(icos(i * 455) * 170 >> 12, 0, FIRE_Z + (isin(i * 455) * 170 >> 12), &a);
-		rect_f(depth(sz), a.vx - 5, a.vy - 4, 10, 5, lit(RGB(120, 110, 110), 2400 + (i & 1) * 600, 600), 0);
+		rect_f(depth(sz), a.vx - PX(5), a.vy - PX(4), PX(10), PX(5), lit(RGB(120, 110, 110), 2400 + (i & 1) * 600, 600), 0);
 	}
 
 	for (int i = 0; i < NSPARK; i++) {
@@ -235,8 +231,6 @@ static void bonfire(void) {
 }
 
 /* ---------------------------------------------------------------- banda low-poly */
-
-typedef struct { int16_t x, y, z; } P3;
 
 typedef struct {
 	int16_t x, z, scale, yaw;      // yaw 4096 = volta completa
@@ -286,7 +280,7 @@ static struct {                    // pose do ator neste quadro
 	P3  el, hl;                    // para onde vai o braço livre; o outro espelha
 } P;
 
-static int rise(int t, int len, int in) {      // 0 -> 4096 em `in` quadros, fica, e volta: sai e chega devagar
+int rise(int t, int len, int in) {      // 0 -> 4096 em `in` quadros, fica, e volta: sai e chega devagar
 	int k = clampi((t < len / 2 ? t : len - t) * 4096 / in, 0, 4096);
 	return (k * k >> 12) * (12288 - 2 * k) >> 12;
 }
@@ -363,6 +357,7 @@ static void tic_pose(int kind, int t, int side) {
 
 static void act_step(void) {
 	if (S->dead || S->scared || S->split) { act.kind = -1; act.wait = 180; return; }
+	if (act.kind < 0 && (pets_omen() || pets_tug())) return;
 	if (act.kind < 0) {
 		if (tic[1].kind >= 0 || (act.next == GOLE_GUITARRA && (loose || tic[0].kind >= 0))) { act.wait -= act.wait > frame_dt ? frame_dt : 0; return; }
 		if ((act.wait -= frame_dt) <= 0) { act.kind = act.next; act.t = 0; act.next = (act.next + 1) % NACT; act.pair += !act.next; }
@@ -410,6 +405,18 @@ static void pose(int i, int inst, int ph) {
 	if (S->solo && i == 0) { P.nod -= 420; P.z = 60; P.dip += 8; }
 	for (int j = 0; j < 2; j++) if (tic[j].kind >= 0 && tic[j].who == i) tic_pose(tic[j].kind, tic[j].t, i == 0 || i == 2 || i == 4 || i == 7 ? 1 : -1);
 	act_pose(i);
+	int t = pets_omen();
+	if (t && t < 330 && i >= 4 && i < 7) {     // passou a rasga-mortalha: testa, peito, ombro, ombro
+		static const P3 cross[5] = {{-20, -352, -96}, {-20, -352, -96}, {-10, -220, -96}, {52, -262, -84}, {-52, -262, -84}};
+		int u = clampi(t - 60, 0, 219), k = u / 55, m = clampi((u % 55) * 150, 0, 4096);
+		P.arm = rise(t, 330, 50); P.both = P.sip = 0; P.el = (P3) {-112, -236, -52};
+		P.hl = (P3) {cross[k].x + ((cross[k + 1].x - cross[k].x) * m >> 12), cross[k].y + ((cross[k + 1].y - cross[k].y) * m >> 12), cross[k].z};
+		P.nod += (t < 70 ? 500 : -260) * P.arm >> 12;
+	}
+	if (i == 3 && (t = pets_tug())) {          // o bode puxa o chapéu do sanfoneiro: "oxe, bicho!"
+		P.dip += 58 * t >> 12; P.look += 640 * t >> 12;
+		P.nod += (260 + (isin(tm * 90) * 160 >> 12)) * t >> 12;
+	}
 	P.nod = soft(i, 0, P.nod) + beat; P.look = soft(i, 1, P.look);
 }
 
@@ -450,6 +457,8 @@ static void act_pose(int i) {
 		else if (t < 235) P.look = isin(t * 130) * 200 >> 12;
 	}
 }
+
+P3 shoulder[8];
 
 static struct {                    // contexto do ator em desenho
 	int x, y, z, s, sn, cs, k, side;
@@ -660,6 +669,10 @@ static void actor(const Actor *a, int idx) {
 	A.x += hx; A.y += P.dip;
 	A.sn = isin(yaw + sway); A.cs = icos(yaw + sway);
 	actor_matrix();
+	{                                          // ombro de fora, para quem pousa
+		int sx = a->x < 0 ? -58 : 58, c = A.s * 285 >> 12;
+		shoulder[idx] = (P3) {A.x + ((sx * A.cs >> 12) * A.s >> 12), A.y - c, A.z - ((sx * A.sn >> 12) * A.s >> 12)};
+	}
 	// tronco (mais largo no ombro)
 	skin_tex = SPR_CLOTH;
 	box(0, (hip + sh) / 2, 0, 50, (hip - sh) / 2 + 4, 34, 80, a->shirt, 1);
@@ -802,7 +815,7 @@ static void actor(const Actor *a, int idx) {
 		if (sz > NEAR) {
 			spr_quad(A.d - 4, SPR_TRIANG, q, lit(RGB(170, 170, 176), 3700 * A.k >> 12, 1200), 0);
 			if (S->playing && hit < -9)            // tinido
-				spr_draw(A.d - 6, SPR_SPARK, (q[2].vx + q[3].vx) / 2 - 7, q[2].vy - 7, 14, 10, RGB(170, 160, 130), F_ADD);
+				spr_draw(A.d - 6, SPR_SPARK, (q[2].vx + q[3].vx) / 2 - PX(7), q[2].vy - PX(7), PX(14), PX(10), RGB(170, 160, 130), F_ADD);
 		}
 		P3 el = {-88, sh + 86, -46}, hl = {-14, ty + 82 + hit, -104};
 		P3 er = {104, sh + 74, -40}, hr = {74, ty - 12, -100};
@@ -906,6 +919,7 @@ void scene_reset(int zoom) {
 	act.kind = tic[0].kind = tic[1].kind = -1;
 	act.wait = 240; tic[0].wait = 100; tic[1].wait = 160;
 	loose = turns = 0; loose_t = 900;
+	pets_reset();
 }
 
 static int ease(int cur, int to, int shift) {
@@ -951,4 +965,5 @@ void scene_draw(const SceneState *s) {
 	} else
 		for (int i = 0; i < (int) (sizeof(band) / sizeof(band[0])); i++)
 			actor(&band[i], i);
+	pets_draw(s);
 }

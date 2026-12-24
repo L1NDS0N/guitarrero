@@ -13,7 +13,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from common import LEADIN_MS, ROOT
 from sculpt import Layers, blur, face, fire_rgba, lathe, light, noise, strands
-from render3d import menu_picture
+
 from tim import Vram, rgb555
 
 INK = (26, 16, 14)
@@ -133,6 +133,7 @@ class Sculpt(Pen):
         return finish(self.L.image(), self.w, self.h)
 
 
+HD = 1                      # hd_atlas.py aumenta: os desenhos da web saem maiores que os do disco
 V = Vram()
 MANIFEST = {}
 
@@ -240,11 +241,11 @@ def tile_noise(h, w, cells, seed):
 
 
 def make_highway():
-    H = 128
+    H = 128 * HD
     a = tile_noise(H, H, [(2, 26), (4, 52), (8, 90)], 3)          # veio ao comprido
     m = tile_noise(H, H, [(4, 4), (9, 9), (20, 20)], 5)           # queimado
     f = tile_noise(H, H, [(3, 64), (6, 127)], 9)                  # fibras
-    y, x = np.mgrid[0:H, 0:H].astype(float)
+    y, x = np.mgrid[0:H, 0:H] / HD
     hgt = a * 2.2 + f * 1.6 + np.minimum(1, np.minimum(x % 32, 32 - x % 32) / 2.2) * 3.2
     for cx, cy, r in ((10, 34, 4), (75, 90, 5), (106, 20, 3.4), (46, 70, 3)):       # nós da madeira
         d = np.hypot((x - cx), (y - cy) * .55)
@@ -253,10 +254,10 @@ def make_highway():
     tone = (.42 + .55 * a - .42 * m + .12 * f).clip(.04, 1.1)[..., None]
     alb = np.array([14, 8, 7]) + tone * np.array([112, 66, 38])
     for k in range(4):
-        alb[:, k * 32:(k + 1) * 32] *= (1.0, .86, 1.08, .92)[k]
-    img = light(alb, hgt, .55, gloss=.10, amb=.42, moon=.6, shin=14)
-    for k in range(0, 128, 32):
-        img[:, k] *= .22
+        alb[:, k * H // 4:(k + 1) * H // 4] *= (1.0, .86, 1.08, .92)[k]
+    img = light(alb, hgt * HD, .55, gloss=.10, amb=.42, moon=.6, shin=14)
+    for k in range(0, H, H // 4):
+        img[:, k:k + HD] *= .22
     add("WOOD", Image.fromarray(img.clip(0, 255).astype(np.uint8)).convert("RGBA"), dither=True)
     p = Pen(64, 8)                                                # traste de cobre
     for i, c in enumerate([(70, 32, 14), (150, 78, 34), (255, 206, 140), (228, 140, 74), (150, 74, 32), (86, 38, 18), (30, 14, 8)]):
@@ -264,21 +265,22 @@ def make_highway():
     add("FRET", p.done())
 
     # Texturas cinzentas que a luz do cenário colore: tecido com dobras, couro e terra batida
-    y, x = np.mgrid[0:64, 0:64].astype(float)
-    fold = tile_noise(64, 64, [(3, 5), (6, 11)], 41)
+    T = 64 * HD
+    y, x = np.mgrid[0:T, 0:T] / HD
+    fold = tile_noise(T, T, [(3, 5), (6, 11)], 41)
     weave = .5 + .25 * (np.sin(x * math.pi) + np.sin(y * math.pi))
-    gy, gx = np.gradient(blur(np.pad(fold, 8, mode="wrap"), 2)[8:72, 8:72] * 26)
-    cl = 186 + (gx * -34 + gy * -20) + weave * 10 + (tile_noise(64, 64, [(32, 32)], 4) - .5) * 26
+    gy, gx = np.gradient(blur(np.pad(fold, 8 * HD, mode="wrap"), 2 * HD)[8 * HD:72 * HD, 8 * HD:72 * HD] * 26 * HD)
+    cl = 186 + (gx * -34 + gy * -20) + weave * 10 + (tile_noise(T, T, [(32, 32)], 4) - .5) * 26
     add("CLOTH", gray(cl))
-    k = tile_noise(64, 64, [(13, 13), (29, 29)], 43)
-    gy, gx = np.gradient(k * 9)
+    k = tile_noise(T, T, [(13, 13), (29, 29)], 43)
+    gy, gx = np.gradient(k * 9 * HD)
     lt = 178 + (gx + gy) * -26 - (abs(k - .5) < .05) * 42
-    lt[:, 3:5] -= 50
-    lt[::4, 2:6] += 60
+    lt[:, 3 * HD:5 * HD] -= 50
+    lt[(y % 4 < 1) & (x >= 2) & (x < 6)] += 60
     add("LEATHER", gray(lt))
-    k = tile_noise(64, 64, [(5, 5), (16, 16), (40, 40)], 45)
-    st = (tile_noise(64, 64, [(21, 21)], 46) > .80) * 1.
-    gy, gx = np.gradient(k * 10 + st * 2.2)
+    k = tile_noise(T, T, [(5, 5), (16, 16), (40, 40)], 45)
+    st = (tile_noise(T, T, [(21, 21)], 46) > .80) * 1.
+    gy, gx = np.gradient((k * 10 + st * 2.2) * HD)
     add("DIRT", gray(172 + (gx * -20 - gy * 30) + (k - .5) * 74 + st * 22))
 
 
@@ -300,7 +302,8 @@ VIOLET = ramp([(0, 0, 0), (50, 8, 96), (130, 30, 200), (200, 80, 255), (236, 170
 GREEN = ramp([(0, 0, 0), (0, 44, 14), (8, 130, 30), (70, 220, 50), (190, 255, 130), (250, 255, 232)])
 
 
-def flame_frames(name, w, h, frames, seed, width=.40, base=.03):
+def flame(w, h, frames, seed, width=.40, base=.03):
+    """Quadros da labareda, de 0 a 1."""
     noise = tile_noise(h * 2, w, [(6, 4), (12, 8), (24, 14)], seed)
     y = np.linspace(1, 0, h)[:, None]                             # 1 = topo
     x = np.linspace(-1, 1, w)[None]
@@ -311,7 +314,12 @@ def flame_frames(name, w, h, frames, seed, width=.40, base=.03):
         body = 1 - ((x - sway) / wid) ** 2
         v = body * 1.25 - y * .55 - (n - .35) * (0.55 + 1.5 * y)
         v = (v * (1 - np.exp(-(1 - y) * 14)) * np.minimum(1, (y + base) * 14)).clip(0, 1)
-        idx = np.round(v ** .8 * 15).astype(np.uint8)
+        yield v ** .8
+
+
+def flame_frames(name, w, h, frames, seed, **kw):
+    for f, v in enumerate(flame(w, h, frames, seed, **kw)):
+        idx = np.round(v * 15).astype(np.uint8)
         V.add_indexed(f"{name}{f}", idx, ORANGE, 4)
         MANIFEST[f"{name}{f}"] = idx_img(idx, ORANGE)
     for f in range(frames):
@@ -336,6 +344,10 @@ def make_fire():
     V.add_indexed("GLOW", np.floor(g * 15 + np.random.default_rng(1).random(g.shape) * (g > .004)).astype(np.uint8), gray, 4)
     y, x = np.mgrid[-1:1:8j, -1:1:8j]
     V.add_indexed("SPARK", np.round((1 - np.sqrt(x * x + y * y)).clip(0, 1) ** .8 * 15).astype(np.uint8), gray, 4)
+    make_eyes()
+
+
+def make_eyes():
     p = Pen(48, 12, 96, 24)                                       # par de olhos
     for cx in (26, 70):
         p.blob([(cx - 18, 14), (cx, 3), (cx + 18, 10), (cx, 21)], (255, 190, 40))
@@ -593,6 +605,11 @@ GHOSTS = {"MULA": mula, "BOITATA": boitata, "LOBO": lobisomem, "CURUPIRA": curup
 
 def make_ghost(name, f):
     add(f"{name}{f}", GHOSTS[name](f if name == "BOITATA" else f / GAIT[name]), dither=True)
+
+
+def make_animal(name, i):
+    import animals
+    add(f"{name}{i}", animals.draw(name, i, animals.HI if HD > 1 else animals.BICHOS[name][0]), dither=True, small=True)
 
 
 # ---------------------------------------------------------------- quintal
@@ -1035,14 +1052,14 @@ def make_faces():
             im = ImageOps.exif_transpose(Image.open(src)).convert("RGBA")
             bg = Image.new("RGBA", im.size, (120, 78, 52, 255))
             im = Image.alpha_composite(bg, im).convert("RGB")
-            im = ImageOps.fit(im, (64, 64), Image.Resampling.LANCZOS)
+            im = ImageOps.fit(im, (64 * HD, 64 * HD), Image.Resampling.LANCZOS)
             im = ImageOps.autocontrast(im, 1)
             print(f"  rosto {key}: {src.name}")
         else:
             sk, hr, bd, ex, age = FACES[key]
-            im = face(sk, hr, bd, ex, age, seed=len(key))
+            im = face(sk, hr, bd, ex, age, seed=len(key), size=64 * HD)
         a = np.asarray(im).astype(float)                          # reflexo quente da fogueira
-        glow = np.linspace(.10, .30, 64)[:, None, None]
+        glow = np.linspace(.10, .30, im.height)[:, None, None]
         if src:                                                   # o rosto esculpido já vem iluminado
             a = a * np.array([1.08, .93, .76])
             a = a * (1 - glow) + np.array([255, 128, 36]) * (a.mean(-1, keepdims=True) / 200) * glow
@@ -1052,11 +1069,12 @@ def make_faces():
 
 # ---------------------------------------------------------------- HUD de cordel
 def make_hud():
-    n = tile_noise(112, 112, [(5, 5), (14, 14), (56, 56)], 12)
-    f = tile_noise(112, 112, [(56, 7), (112, 14)], 13)
-    st = tile_noise(112, 112, [(3, 3), (7, 7), (17, 17)], 19)       # manchas de umidade e café
-    sp = tile_noise(112, 112, [(60, 60)], 23) > .90
-    gy, gx = np.gradient(tile_noise(112, 112, [(9, 9), (30, 30), (80, 80)], 27) * 5)
+    T = 112 * HD
+    n = tile_noise(T, T, [(5, 5), (14, 14), (56, 56)], 12)
+    f = tile_noise(T, T, [(56, 7), (112, 14)], 13)
+    st = tile_noise(T, T, [(3, 3), (7, 7), (17, 17)], 19)       # manchas de umidade e café
+    sp = tile_noise(T, T, [(60, 60)], 23) > .90
+    gy, gx = np.gradient(tile_noise(T, T, [(9, 9), (30, 30), (80, 80)], 27) * 5 * HD)
     img = np.array(CREAM) * (.84 + .10 * n + .07 * f + (gx + gy) * .10)[..., None]
     img = img * (1 - np.array([.10, .20, .34]) * ((st - .52) * 2.4).clip(0, 1)[..., None]) * (1 - .16 * sp[..., None])
     add("PAPER", Image.fromarray(img.clip(0, 255).astype(np.uint8)).convert("RGBA"), bpp=8)
@@ -1208,7 +1226,7 @@ def make_props():
     p.ell(cx, cy, 7, 7, (190, 112, 62))
     p.flush(2.4, gloss=1, k=1.4)
     g = np.asarray(p.done()).astype(float)                       # reflexos no vidro
-    y, x = np.mgrid[0:80, 0:124].astype(float)
+    y, x = np.mgrid[0:80 * HD, 0:124 * HD] / HD
     x, y = (x - cx) / 44.5, (y * 1.6 - cy) / 44.5
     d = np.hypot(x, y)
     k = ((d < .96) * (np.exp(-((np.hypot(x + .25, y + .32) - .62) / .09) ** 2) * (y < -.25) * (x < .4) * 70 + np.exp(-((x - .5) ** 2 + (y - .62) ** 2) / .03) * 60))
@@ -1231,8 +1249,8 @@ def make_props():
         p.limb([(9.6, y), (15, y + 1.2), (20.4, y)], 2.6, 2.6, (214, 176, 112))
     p.flush(1, grain=p.grain(4, .9, 1.4, 4), bump=2)
     add("BOTTLE", p.done(), bpp=8)
-    y, x = np.mgrid[0:104, 0:30].astype(float)
-    hw = np.array([prof(v * 1.6) - 1 for v in range(104)])[:, None]
+    y, x = np.mgrid[0:104 * HD, 0:30 * HD] / HD
+    hw = np.array([prof(v / HD * 1.6) - 1 for v in range(104 * HD)])[:, None]
     u = (x + .5 - 15) / hw
     v = np.exp(-((u + .58) / .13) ** 2) * .95 + np.exp(-((u - .72) / .10) ** 2) * .45 + np.exp(-((abs(u) - .97) / .10) ** 2) * .35
     v = v * (abs(u) < 1.02) * ((y > 13) & (y < 99)) * (.7 + .3 * np.sin(y * .11 + 1))
@@ -1302,7 +1320,7 @@ def make_powers():
 
 
 def make_picture():
-    im = menu_picture(152, 124).convert("RGBA")                  # duas metades: página de 8 bits tem 128 px
+    im = Image.open(ROOT / "assets/raw/turma.png").resize((152, 124), Image.Resampling.LANCZOS).convert("RGBA")   # duas metades: página de 8 bits tem 128 px
     add("PIC_L", im.crop((0, 0, 76, 124)), bpp=8, dither=True)
     add("PIC_R", im.crop((76, 0, 152, 124)), bpp=8, dither=True)
 
@@ -1366,6 +1384,11 @@ def web_atlas(outdir):
     (outdir / "atlas.json").write_text(json.dumps(pos, separators=(",", ":")) + "\n")
 
 
+def animal_jobs():
+    import animals
+    return [("make_animal", n, i) for n in animals.BICHOS for i in range(animals.frames(n))]
+
+
 def main(outdir):
     outdir.mkdir(parents=True, exist_ok=True)
     make_fire()
@@ -1375,10 +1398,11 @@ def main(outdir):
     jobs = [("make_yard",), ("make_band",)] + [("make_ghost", n, f) for n, k in GAIT.items() for f in range(k)]
     jobs += [("make_notes",), ("make_highway",), ("make_faces",), ("make_hud",), ("make_powers",)]
     jobs.insert(0, ("make_picture",))
+    jobs += animal_jobs()
     with ProcessPoolExecutor() as ex:
         todo = [r for rec in ex.map(section, jobs) for r in rec]
     first = len(V.items)
-    for name, img, kw in sorted(todo, key=lambda r: -r[1].height):   # os altos primeiro: sobra menos VRAM vazia
+    for name, img, kw in sorted(todo, key=lambda r: ("small" in r[2], -r[1].height)):   # os altos primeiro: sobra menos VRAM vazia
         add(name, img, **kw)
     order = {r[0]: i for i, r in enumerate(todo)}                 # o enum em C conta com quadros consecutivos
     V.items[first:] = sorted(V.items[first:], key=lambda it: order[it[0]])
@@ -1389,10 +1413,10 @@ def main(outdir):
     pak = b""
     for name, data in V.tims.items():
         (tdir / f"{name.lower()}.tim").write_bytes(data)
-        data += b"\0" * (-len(data) % 4)
-        pak += data
+        pak += data + b"\0" * (-len(data) % 4)
     # TEX.PAK: 'TEXP', qtd, depois os TIMs em sequência (cada bloco informa o próprio tamanho)
     (outdir / "TEX.PAK").write_bytes(b"TEXP" + struct.pack("<I", len(V.tims)) + pak)
+    assert len(pak) + 8 <= 512 << 10, "TEX.PAK não cabe em io[] (IO_BYTES, main.c)"
 
     L = ["// Gerado por tools/generate_assets.py. Não edite.", "#pragma once", "#include <stdint.h>",
          f"#define LEADIN_MS {LEADIN_MS}", f"#define TEXPAK_BYTES {len(pak) + 8}",
@@ -1426,7 +1450,7 @@ def main(outdir):
     web_atlas(outdir)
     used = sum(p["bpp"] > 0 for p in V.pages)
     print(f"  {len(V.tims)} TIMs, {len(pak) // 1024} KB, {used}/16 páginas de textura, "
-          f"{sum(255 - p['top'] for p in V.pages) * 100 // 4080}% de sobra")
+          f"{sum((~p['busy']).mean() for p in V.pages) * 100 // 16:.0f}% de sobra")
 
 
 if __name__ == "__main__":

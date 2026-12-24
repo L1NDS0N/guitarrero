@@ -1,10 +1,11 @@
 // "GPU" e GTE do PS1 em software: o bastante para src/scene.c rodar fora do console.
+// As posições vêm em 1/SUB de ponto. list() entrega a lista de desenho para o WebGL; paint() pinta aqui mesmo, em 683x240.
 #include "gfx.h"
 #define FW 683
 #define FH 240
 #define OX ((FW - 512) / 2)
 #define MAXP 3000
-typedef struct { TILE t; int8_t kind; uint8_t flags; uint16_t tpage, clut; int16_t x[4], y[4], u[4], v[4]; Rgb c[4]; int next; } Prim;   // kind 0 tile, 1 cor, 2 textura
+typedef struct { TILE t; int8_t kind; uint8_t flags; int16_t id; uint16_t tpage, clut; int16_t x[4], y[4], u[4], v[4]; Rgb c[4]; int next; } Prim;   // kind 0 tile, 1 cor, 2 textura
 static uint16_t vram[512][1024], fb[FH][FW];
 static Prim pr[MAXP]; static int np, ot[OTN];
 uint32_t out[FH * FW];
@@ -19,13 +20,14 @@ void gte_SetTransMatrix(const MATRIX *m) { for (int i = 0; i < 3; i++) tr[i] = m
 void gte_SetGeomOffset(int x, int y) { ofx = x; ofy = y; }
 void gte_SetGeomScreen(int h) { H = h; }
 void gte_ldv0(const SVECTOR *v) { v0 = *v; }
-void gte_rtps(void) {
-	int32_t r[3];
-	for (int i = 0; i < 3; i++) r[i] = tr[i] + ((rm.m[i][0] * v0.vx + rm.m[i][1] * v0.vy + rm.m[i][2] * v0.vz) >> 12);
-	sz = clampi(r[2], 0, 65535);
-	int64_t q = sz * 2 > H ? (((int64_t) H * 0x20000 / sz) + 1) / 2 : 0x1ffff;
-	sxy.vx = clampi(ofx + (int) (clampi(r[0], -32768, 32767) * q >> 16), -1024, 1023);
-	sxy.vy = clampi(ofy + (int) (clampi(r[1], -32768, 32767) * q >> 16), -1024, 1023);
+static int lim(double v) { return v < -1024 * SUB ? -1024 * SUB : v > 1023 * SUB ? 1023 * SUB : (int) (v < 0 ? v - .5 : v + .5); }
+void gte_rtps(void) {                                     // conta inteira do GTE, mas com a fração que ele joga fora
+	double r[3];
+	for (int i = 0; i < 3; i++) r[i] = tr[i] + (rm.m[i][0] * v0.vx + rm.m[i][1] * v0.vy + rm.m[i][2] * v0.vz) / 4096.;
+	sz = clampi((int) r[2], 0, 65535);
+	double q = r[2] * 2 > H ? H / r[2] : 2;
+	sxy.vx = lim((ofx + r[0] * q) * SUB);
+	sxy.vy = lim((ofy + r[1] * q) * SUB);
 }
 void gte_stsxy(DVECTOR *o) { *o = sxy; }
 void gte_stsz(int32_t *o) { *o = sz; }
@@ -43,13 +45,13 @@ static Prim *quad(int z, const DVECTOR *p, int flags) {
 	Prim *q = add(z); q->kind = 1; q->flags = flags;
 	for (int i = 0; i < 4; i++) {
 		int x = p[i].vx;
-		if (z >= Z_GROUND + 1) x = x <= 0 ? -OX : x >= 512 ? 512 + OX : x;     // céu e horizonte vão até a borda da tela larga
-		q->x[i] = x + OX; q->y[i] = p[i].vy;
+		if (z >= Z_GROUND + 1) x = x <= 0 ? -OX * SUB : x >= 512 * SUB ? (512 + OX) * SUB : x;     // céu e horizonte vão até a borda da tela larga
+		q->x[i] = x + OX * SUB; q->y[i] = p[i].vy;
 	}
 	return q;
 }
 static void tex(Prim *q, int id, int u0, int v0, int u1, int v1) {
-	const Sprite *s = &spr[id]; q->kind = 2; q->tpage = s->tpage; q->clut = s->clut;
+	const Sprite *s = &spr[id]; q->kind = 2; q->id = id; q->tpage = s->tpage; q->clut = s->clut;
 	for (int i = 0; i < 4; i++) { q->u[i] = i & 1 ? u1 : u0; q->v[i] = i & 2 ? v1 : v0; }
 }
 void quad_f(int z, const DVECTOR *p, Rgb c, int f) { Prim *q = quad(z, p, f); for (int i = 0; i < 4; i++) q->c[i] = c; }
@@ -64,10 +66,10 @@ void spr_quad(int z, int id, const DVECTOR *p, Rgb c, int f) {
 	tex(q, id, u0, s->v, u1, s->v + s->h);
 }
 void spr_draw(int z, int id, int x, int y, int w, int h, Rgb c, int f) {
-	if (x >= 512 + OX || x + w <= -OX || y >= FH || y + h <= 0) return;
+	if (x >= (512 + OX) * SUB || x + w <= -OX * SUB || y >= FH * SUB || y + h <= 0) return;
 	DVECTOR p[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
 	Prim *q = add(z); q->kind = 1; q->flags = f | 128;
-	for (int i = 0; i < 4; i++) { q->x[i] = p[i].vx + OX; q->y[i] = p[i].vy; q->c[i] = c; }
+	for (int i = 0; i < 4; i++) { q->x[i] = p[i].vx + OX * SUB; q->y[i] = p[i].vy; q->c[i] = c; }
 	const Sprite *s = &spr[id]; int u0 = s->u, u1 = s->u + s->w; if (f & F_FLIP) { int t = u0; u0 = u1 - 1; u1 = t - 1; }
 	tex(q, id, u0, s->v, u1, s->v + s->h);
 }
@@ -77,7 +79,7 @@ static const int8_t dit[4][4] = {{-4, 0, -3, 1}, {2, -2, 3, -1}, {-3, 1, -4, 0},
 static inline int c8(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 // Uma linha por vez, com as contas em 16.16: cor e textura só somam de um ponto para o outro.
 static void tri(const Prim *q, int a, int b, int c) {
-	int x0 = q->x[a], y0 = q->y[a], x1 = q->x[b], y1 = q->y[b], x2 = q->x[c], y2 = q->y[c];
+	int x0 = q->x[a] / SUB, y0 = q->y[a] / SUB, x1 = q->x[b] / SUB, y1 = q->y[b] / SUB, x2 = q->x[c] / SUB, y2 = q->y[c] / SUB;
 	int area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
 	if (!area) return;
 	int ly = y0 < y1 ? y0 : y1, hy = y0 > y1 ? y0 : y1;
@@ -134,6 +136,34 @@ static void tri(const Prim *q, int a, int b, int c) {
 			*o = R | G << 5 | B << 10;
 		}
 	}
+}
+
+// Lista pronta para a placa de vídeo, do fundo para a frente: 4 vértices por figura.
+// rect[id] diz onde cada desenho está no atlas em alta (x, y, largura, altura, de 0 a 1); o último é um ponto branco.
+// a: 1 cobre, 0 soma, 0.5 meio a meio (a cor já vai pela metade); a figura entra com a cor multiplicada pela transparência.
+typedef struct { float x, y, u, v, r, g, b, a; } Vtx;
+Vtx vtx[MAXP * 4];
+float rect[SPR_COUNT + 1][4];
+int gfx_list(void) {
+	Vtx *o = vtx;
+	for (int z = OTN - 1; z >= 0; z--) for (int i = ot[z]; i >= 0; i = pr[i].next) {
+		const Prim *q = &pr[i];
+		const float *w = rect[q->kind == 2 ? q->id : SPR_COUNT];
+		float m = q->flags & F_ADD ? 0 : q->flags & F_HALF ? .5f : 1, k = (q->flags & F_HALF ? .5f : 1) / (q->kind == 2 ? 128 : 255);
+		for (int j = 0; j < 4; j++, o++) {
+			o->a = m;
+			o->u = w[0] + w[2] / 2; o->v = w[1] + w[3] / 2;
+			if (!q->kind) {                              // estrela
+				o->x = q->t.x * FW / 512 + (j & 1 ? q->t.w : 0); o->y = q->t.y + (j & 2 ? q->t.h : 0);
+				o->r = q->t.r * k; o->g = q->t.g * k; o->b = q->t.b * k;
+				continue;
+			}
+			o->x = q->x[j] / (float) SUB; o->y = q->y[j] / (float) SUB;
+			o->r = q->c[j].r * k; o->g = q->c[j].g * k; o->b = q->c[j].b * k;
+			if (q->kind == 2) { const Sprite *s = &spr[q->id]; o->u = w[0] + w[2] * (q->u[j] - s->u + (q->flags & F_FLIP ? 1 : 0)) / s->w; o->v = w[1] + w[3] * (q->v[j] - s->v) / s->h; }
+		}
+	}
+	return (o - vtx) / 4;
 }
 void gfx_end(void) {
 	for (int y = 0; y < FH; y++) for (int x = 0; x < FW; x++) fb[y][x] = 0;

@@ -1,11 +1,14 @@
 #include "scene.h"
+#include "assets_gen.h"
 void gfx_begin(void); void gfx_end(void);
-uint32_t pak[105000];
+uint32_t pak[TEXPAK_BYTES / 4];
 void *memset(void *d, int c, unsigned long n) { uint8_t *p = d; while (n--) *p++ = c; return d; }
 void *memcpy(void *d, const void *s, unsigned long n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
-extern uint32_t out[];
+extern uint32_t out[]; extern float vtx[], rect[]; int gfx_list(void);
 void *pak_at(void) { return pak; }
 void *out_at(void) { return out; }
+void *vtx_at(void) { return vtx; }
+void *rect_at(void) { return rect; }
 // A web chama uma vez por quadro. flags: 1 star, 2 susto, 4 tocando, 8 fim, 16 solo, 32 canto, 64 lendas
 void init(void) { gfx_upload_pak(pak); scene_reset(0); }
 void draw(int dt, int mult, int beat, int f) {
@@ -13,5 +16,6 @@ void draw(int dt, int mult, int beat, int f) {
 	frame_dt = dt;
 	gfx_begin();
 	scene_draw(&s);
-	gfx_end();
 }
+int list(void) { return gfx_list(); }      // figuras do quadro, para o WebGL
+void paint(void) { gfx_end(); }           // ou o quadro pintado, em out

@@ -6,7 +6,7 @@ export PSN00BSDK_LIBS := $(TOOLCHAINS)/psn00bsdk/lib/libpsn00b
 B := build
 PY := python3
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-ART := $(wildcard tools/generate_assets.py tools/sculpt.py tools/render3d.py tools/tim.py tools/common.py assets/raw/*) $(shell find assets/faces -type f)
+ART := $(wildcard tools/generate_assets.py tools/animals.py tools/sculpt.py tools/tim.py tools/common.py assets/raw/*) $(shell find assets/faces -type f)
 SND := $(wildcard tools/build_sfx.py tools/common.py) $(shell find assets/sfx -type f)
 
 .PHONY: all setup assets build disc discs disc-auto import missing web web-serve test-web server server-url test-server test-online apk apk-songs test-android test-e2e clean
@@ -57,6 +57,7 @@ missing:
 # Versão web: notas em shared/ e web/data, áudio e arte em web/ (SONGS=pasta troca as músicas próprias pelas suas)
 web: assets
 	tools/build_cena.sh
+	$(PY) tools/hd_atlas.py $(B)/gen web/assets
 	$(PY) tools/pipeline/export_web.py $(if $(filter command line,$(origin SONGS)),--songs "$(SONGS)")
 web-serve:
 	cd web && $(PY) -m http.server 8080

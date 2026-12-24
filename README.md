@@ -58,11 +58,12 @@ Triângulo escolhe quem é o segundo jogador. No Co-op, os dois apertam Select j
 ## No navegador
 
 A pasta `web/` é um site estático, com 2, 4, 5 ou 6 trilhas, teclado, controle e toque. Cada música só é baixada
-quando você a escolhe.
+quando você a escolhe. O menu, o cenário e a banda são os do PS1, com os desenhos em alta: a placa de vídeo do aparelho
+pinta tudo, e a nitidez baixa sozinha se ele não der conta.
 
-| Menu | Star Power com 6 trilhas |
+| Menu | Música com acordes e letra |
 |---|---|
-| <img src="docs/web-menu.png" alt="Menu da versão web"> | <img src="docs/web.png" alt="Versão web com seis trilhas"> |
+| <img src="docs/web-menu.png" alt="Menu da versão web"> | <img src="docs/web.png" alt="Versão web em alta, com acordes, letra e barra de notas"> |
 
 ```sh
 make web-serve   # http://localhost:8080

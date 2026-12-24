@@ -15,12 +15,24 @@ def rgb555(c):
 
 class Vram:
     def __init__(self):
-        self.pages = [{"x": 512 + 64 * (i % 8), "y": 256 * (i // 8), "bpp": 0, "shelves": [], "top": 0}
+        self.pages = [{"x": 512 + 64 * (i % 8), "y": 256 * (i // 8), "bpp": 0, "shelves": [], "top": 0, "busy": np.zeros((256, 64), bool)}
                       for i in range(16)]
         self.clut4 = 0              # 32 CLUTs de 16 cores por linha, linhas 480..487
         self.clut8 = 0              # 2 CLUTs de 256 cores por linha, linhas 488..511
         self.items = []             # (nome, dict)
         self.tims = {}
+
+    def _gap(self, w, h, shapes):
+        """Para os miúdos de 4 bits: o primeiro buraco que sirva, até no meio das prateleiras."""
+        for ww, rows in sorted(shapes, key=lambda s: s[0] * s[1]):
+            for p in reversed(self.pages):
+                f = np.pad((~p["busy"][:255]).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+                ys, xs = np.nonzero(f[rows:, ww:] - f[:-rows, ww:] - f[rows:, :-ww] + f[:-rows, :-ww] == ww * rows)
+                ok = xs * 4 + w < 256
+                if ok.any():
+                    p["bpp"] = p["bpp"] or 4
+                    return p, int(xs[ok][0]) * 4, int(ys[ok][0]), ww * 4, rows
+        raise SystemExit(f"VRAM cheia: não coube {w}x{h}")
 
     def _alloc(self, w, h, bpp):
         maxw, al = (252, 4) if bpp == 4 else (128, 2)
@@ -50,17 +62,21 @@ class Vram:
         assert i < 48, "CLUTs de 256 cores esgotadas"
         return (i % 2) * 256, 488 + i // 2
 
-    def add_indexed(self, name, idx, pal, bpp):
+    def add_indexed(self, name, idx, pal, bpp, small=False):
         """idx: matriz uint8; pal: lista de u16 (índice 0 = transparente)."""
         h, w = idx.shape
         al = 4 if bpp == 4 else 2
         gw = w + 1 if bpp == 4 and w < 252 else w   # coluna e linha vazias: a vizinha não vaza na borda
         r0, w0, top = min(h + (bpp == 4), 254), (gw + al - 1) // al, 63 if bpp == 4 else 64
         # O DMA do SDK só envia blocos de 32 pixels de 16 bits: procura o retângulo de menor área.
-        _, ww, rows = min((a * b, a, b) for a in range(w0, max(w0, min(w0 + 8, top)) + 1)
-                          for b in range(r0, r0 + 32) if a * b % 32 == 0)
-        gw = ww * al
-        p, u, v, aw = self._alloc(gw, rows, bpp)
+        shapes = [(a, b) for a in range(w0, max(w0, min(w0 + 8, top)) + 1) for b in range(r0, r0 + 32) if a * b % 32 == 0]
+        if small:
+            p, u, v, aw, rows = self._gap(w, h, shapes)
+            ww = aw // al
+        else:
+            _, ww, rows = min((a * b, a, b) for a, b in shapes)
+            p, u, v, aw = self._alloc(ww * al, rows, bpp)
+        p["busy"][v:v + rows, u // al:u // al + ww] = True
         cx, cy = self._clut(bpp)
         full = np.zeros((rows, aw), np.uint8)
         full[:h, :w] = idx
@@ -94,7 +110,7 @@ class Vram:
         it["clut"] = cy << 6 | cx >> 4
         self.items.append((name, it))
 
-    def add(self, name, img, bpp=4, additive=False, dither=False):
+    def add(self, name, img, bpp=4, additive=False, dither=False, small=False):
         """Quantiza uma imagem RGBA. additive: preto vira transparente."""
         a = np.asarray(img.convert("RGBA")).astype(int)
         rgb, al = a[..., :3], a[..., 3]
@@ -119,4 +135,4 @@ class Vram:
                 idx[mask] = np.asarray(q)[0] + 1
             p = q.getpalette()
             pal += [rgb555(p[i * 3:i * 3 + 3]) for i in range(min(n, len(p) // 3))]
-        return self.add_indexed(name, idx, pal, bpp)
+        return self.add_indexed(name, idx, pal, bpp, small)

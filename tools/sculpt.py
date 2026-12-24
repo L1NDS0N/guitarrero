@@ -150,7 +150,7 @@ def lathe(w, h, bands, tilt=.46, ss=6):
 
 # ------------------------------------------------------------------ rosto esculpido
 
-def face(skin, hair, beard=None, extra=None, age=0, seed=1, S=6):
+def face(skin, hair, beard=None, extra=None, age=0, seed=1, S=6, size=64):
     """Relevo analítico de um rosto de frente (64x64), iluminado pela fogueira."""
     N, extra = 64 * S, extra or ""
     fem = "batom" in extra
@@ -251,4 +251,4 @@ def face(skin, hair, beard=None, extra=None, age=0, seed=1, S=6):
         teeth = np.where(((y < 51.6) & (abs(x - 34.5) > 1.7) & ((x * .62) % 1 > .12))[..., None], np.array([238, 226, 200]), np.array([44, 12, 14]))
         c = np.where(m[..., None], teeth, c)
     im = Image.fromarray(c.clip(0, 255).astype(np.uint8))
-    return im.resize((64, 64), Image.Resampling.LANCZOS)
+    return im.resize((size, size), Image.Resampling.LANCZOS)

@@ -20,7 +20,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - **Velocidade da esteira** só estica a distância Z das notas; janela de ±110 ms e relógio não mudam.
 - **Nada de áudio comercial:** o repositório não baixa nem publica gravações de terceiros; `songs_input/` e `raw_downloads/`
   ficam fora do Git, e o site publica só as músicas próprias do projeto. Vale para letras: só as do projeto (`assets/lyrics/`).
-- **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje até ~241). Acima disso cai para 30 fps.
+- **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje até ~250). Acima disso cai para 30 fps.
 - **Issue antes de código:** feature nova ou lote de correções começa com uma issue no GitHub com o planejamento
   (ou o levantamento dos defeitos); os commits e o PR citam a issue.
 - Commits atômicos ao concluir cada etapa validada.
@@ -36,7 +36,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 
 ## Mapa
 - `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h` (`sculpt.py` relevo 2D, `render3d.py` CG do menu, `tim.py` VRAM)
-- `shared/phrases.json` frases sorteadas das três versões, só ASCII; `tools/build_phrases.py` gera o C e recusa a que não cabe em 512x240
+- `shared/phrases.json` moldes das frases das três versões, só ASCII (`^` abertura, `*` intensidade, `@` chamamento); `tools/build_phrases.py` gera o C e recusa a que não cabe em 512x240
 - `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
 - `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `scene` cenário, `save` Memory Card
@@ -49,8 +49,10 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   `Clock` relógio da música, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses três últimos usam Android fora de `android.graphics`,
   e `tests/android/stubs` imita esse pacote. Compila com a API 23: o que é mais novo vai por reflexão
 - Jogar sem ouvir (pulso na borda, "IUUUH!" escrito, vibração): `web/js/feel.js` = `Feel.java`; no PS1, `draw_silent` em `hud.c`. No máximo 3 pulsos por segundo
+- Cordas da esteira: `web/js/strings.js` (vibra no acerto, engrossa na nota segurada, afrouxa no erro, arrebenta ao perder 30 ou mais seguidas); falta no Android
 - `shared/` formato comum das notas (ver README); `web/` site estático da Vercel: `game.js` regras (iguais a `play.c`),
-  `view.js` esteira e HUD, `yard.js` cenário, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
+  `view.js` esteira e HUD, `yard.js` mostra o cenário, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
+- Cenário da web = `src/scene.c` em WebAssembly (`shared/cena/`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android ainda é o desenho antigo (`Yard.java`)
 - `server/` salas e ranking (protocolo no README de lá): `index.js` WebSocket, `rooms.js` salas, `songs.js` confere placar, `db.js` Turso.
   Clientes: `web/js/net.js` e `Online.java`; mensagem nova muda os três. Endereço em `shared/server.json`; chaves só no painel do Render
 - `tests/run_e2e.sh` autoplay + `human.py` (aperta botões), `card.py` (Memory Card), `pipeline_test.py` + RetroArch; `tests/mosaic.py` junta fotos

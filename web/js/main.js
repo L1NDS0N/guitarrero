@@ -1,7 +1,7 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, cut, W, H } from './art.js';
-import { drawYard } from './yard.js';
-import { drawBoard, drawHud, laneAt, say, saying, setLyrics, lyricAt, resetView } from './view.js';
+import { drawYard, loadYard, yardCost } from './yard.js';
+import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, lyricAt, resetView } from './view.js';
 import { Play } from './game.js';
 import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
@@ -219,7 +219,7 @@ function frame(t) {
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);
     feel.step(bi, chart.beats[bi], chart.barSet.has(bi), now);
-    drawYard(c, t, { beat, mult: play.mult, star: play.spOn, scared: play.rock < 333 });
+    drawYard(c, t, { beat, mult: play.mult, star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now) });
     drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
     feel.draw(c, now, play.spOn);
     const len = (match?.song ?? sel).length_ms;
@@ -559,7 +559,7 @@ c.imageSmoothingEnabled = false;
 try {
   const server = fetch(`${DATA}server.json`).then(r => r.json()).catch(() => ({}));
   const words = fetch(`${DATA}phrases.json`).then(r => r.json()).then(setPhrases);
-  [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(),
+  [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(), loadYard(),
     ...['Germania One', 'Sancreek'].map(f => document.fonts.load(`20px "${f}"`))]);
   await words;
   setup();
@@ -572,4 +572,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { get screen() { return screen; }, get play() { return play; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { yardCost, get screen() { return screen; }, get play() { return play; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };

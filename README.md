@@ -37,7 +37,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 - **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo cria as notas
 - **Jogar sem ouvir:** luz na borda e vibração na batida, erro escrito na tela
 - **Letra sincronizada** na tela, com o verso atual e o próximo
-- 65 frases sorteadas com fala nordestina, do combo à Barraca do Seu Zé, para mudar em `shared/phrases.json`
+- Mais de 4 mil frases com fala nordestina, montadas de 67 moldes com abertura, intensidade e chamamento sorteados, para mudar em `shared/phrases.json`
 
 ## Como jogar
 

@@ -6,6 +6,7 @@ typedef struct {
 	int mult;            // 1..4: tamanho da fogueira e alcance da luz
 	int star;            // Fogo Assombrado ativo
 	int solo;
+	int sing;            // tem verso sendo cantado
 	int scared;          // Medidor de Rock no vermelho
 	int playing;         // 0 = banda parada
 	int beat;            // fase da batida, 4.12 acumulado

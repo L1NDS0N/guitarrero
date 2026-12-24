@@ -1,0 +1,17 @@
+#include "scene.h"
+void gfx_begin(void); void gfx_end(void);
+uint32_t pak[105000];
+void *memset(void *d, int c, unsigned long n) { uint8_t *p = d; while (n--) *p++ = c; return d; }
+void *memcpy(void *d, const void *s, unsigned long n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
+extern uint32_t out[];
+void *pak_at(void) { return pak; }
+void *out_at(void) { return out; }
+// A web chama uma vez por quadro. flags: 1 star, 2 susto, 4 tocando, 8 fim, 16 solo, 32 canto, 64 lendas
+void init(void) { gfx_upload_pak(pak); scene_reset(0); }
+void draw(int dt, int mult, int beat, int f) {
+	SceneState s = {.mult = mult, .beat = beat, .star = f & 1, .scared = f >> 1 & 1, .playing = f >> 2 & 1, .dead = f >> 3 & 1, .solo = f >> 4 & 1, .sing = f >> 5 & 1, .haunt = f >> 6 & 1};
+	frame_dt = dt;
+	gfx_begin();
+	scene_draw(&s);
+	gfx_end();
+}

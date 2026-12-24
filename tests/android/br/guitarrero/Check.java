@@ -350,7 +350,20 @@ public final class Check {
     }
 
     static void said(String kind, String s) throws Exception {
-        must(new JSONObject(Library.text(new FileInputStream(new File(assets, "phrases.json")))).getJSONArray(kind).toList().contains(s), "frase de " + kind + ": " + s);
+        JSONObject all = new JSONObject(Library.text(new FileInputStream(new File(assets, "phrases.json"))));
+        String open = "(?:(?:" + any(all, "open") + "|" + any(all, "hail") + "), )?", voc = "(?:, (?:" + any(all, "voc") + "))?";
+        boolean ok = false;
+        for (Object t : all.getJSONArray(kind).toList()) {
+            StringBuilder re = new StringBuilder();
+            for (char c : ((String) t).toCharArray()) re.append(c == '^' ? open : c == '*' ? "(?:" + any(all, "punch") + ")" : c == '@' ? voc : java.util.regex.Pattern.quote("" + c));
+            ok |= s.matches(re.toString());
+        }
+        must(ok, "frase de " + kind + ": " + s);
+    }
+    static String any(JSONObject all, String k) throws Exception {
+        StringBuilder o = new StringBuilder();
+        for (Object t : all.getJSONArray(k).toList()) o.append(o.length() > 0 ? "|" : "").append(java.util.regex.Pattern.quote((String) t));
+        return o.toString();
     }
     static void screens(float vw) throws Exception {
         Map<String, String> prefs = new HashMap<>();

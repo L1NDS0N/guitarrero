@@ -25,6 +25,7 @@ final class Game implements Rules.Events {
         void ask(String title, String now, int max, Answer to);     // abre o teclado do aparelho
         void pick(Picked to);                                       // escolhe músicas do aparelho; responde uma vez por arquivo, fora do laço
         Studio.Decoder decoder();
+        void buzz(int ms, float force);                             // vibra o controle em uso ou o aparelho
     }
 
     private static final float[] SPEED = {1, 1.25f, 1.5f};
@@ -41,7 +42,7 @@ final class Game implements Rules.Events {
     private float vw = 640;
     volatile Screen screen = Screen.MENU;
     volatile Rules rules;
-    private volatile Library.Chart chart;
+    volatile Library.Chart chart;
     Library.Song song;
     private int diff, lanes, speed, offset, pausedAt, beatAt;
     private String tab = "";
@@ -75,6 +76,7 @@ final class Game implements Rules.Events {
 
     private static final class Button { float x, y, w, h; Runnable go; }
     private final List<Button> buttons = new ArrayList<>();
+    final Feel feel;                                        // jogar sem ouvir
     private int focus = -1;
     private String focusLabel = "";
     private boolean moved;
@@ -89,6 +91,8 @@ final class Game implements Rules.Events {
         this.a = a; this.lib = lib; this.snd = snd; this.host = host;
         yard = new Yard(a);
         board = new Board(a);
+        feel = new Feel(host::buzz);
+        feel.on = host.load("silent", "0").equals("1");
         diff = num("diff", 1, 3); lanes = num("lanes", 4, 6); speed = num("speed", 0, 2);
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         if (lanes != 2 && lanes < 4) lanes = 4;
@@ -162,7 +166,7 @@ final class Game implements Rules.Events {
     /* ---------------------------------------------- fluxo */
 
     @Override public void hit() { snd.duck(false); }
-    @Override public void miss() { snd.duck(true); snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, 0.6f); }
+    @Override public void miss() { snd.duck(true); snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, 0.6f); feel.miss(rules.now); }
     @Override public void star() { snd.fx("starpower", 1, 0.7f); }
     @Override public void say(String s) { board.say(s, frameT); }
     @Override public void phrase(String kind) { say(words.pick(kind)); }
@@ -233,6 +237,7 @@ final class Game implements Rules.Events {
         showLyrics();
         board.size(vw, n);
         board.reset();
+        feel.reset();
         beatAt = 0;
         clearInput();
         if (!match) { startAt = 0; snd.start(0); }
@@ -313,6 +318,8 @@ final class Game implements Rules.Events {
             yard.mult = rules.mult(); yard.starOn = rules.spOn; yard.scared = rules.rock < 333; yard.menu = yard.fail = false;
             yard.draw(t);
             board.draw(rules, chart, now, SPEED[speed]);
+            feel.step(beatAt, b0, chart.bar[beatAt], now);
+            feel.draw(a, vw, now, rules.spOn);
             board.hud(rules, now, song.length, t, !usePad);
             a.circle(vw - 167, 27, 17, 0x99140806);
             a.rect(vw - 173, 20, 4, 14, Art.CREAM); a.rect(vw - 165, 20, 4, 14, Art.CREAM);
@@ -450,7 +457,8 @@ final class Game implements Rules.Events {
         options("Velocidade", SPEED_NAME, null, speed, x, y0 + 142, w, i -> set("speed", speed = i));
         if (song != null) {
             a.text(a.fit(song.title + ": " + song.notes[diff] + " notas", 14, w), x, y0 + 219, 14, Art.INK, -1, false, false);
-            button("Tocar", x, y0 + 233, w, 46, true, true, this::begin);
+            button("Sem ouvir", x, y0 + 233, 98, 46, feel.on, false, this::silent);
+            button("Tocar", x + 106, y0 + 233, w - 106, 46, true, true, this::begin);
         }
     }
 
@@ -575,6 +583,7 @@ final class Game implements Rules.Events {
         else { a.rect(x, y + 66, 360, 18, Art.INK); a.rect(x + 2, y + 68, 356, 14, 0xfff3deab); a.rect(x + 2, y + 68, 356 * (song.bundled != null ? 1 : progress), 14, Art.RED); }
         button("Voltar", vw / 2 - 70, y + 110, 140, 38, false, false, () -> { if (match) leaveRoom(); else menu(); });
     }
+    private void silent() { feel.on = !feel.on; host.save("silent", feel.on ? "1" : "0"); if (feel.on) host.buzz(120, 0.8f); }
     private void drawPause() {
         float x = vw / 2 - 190, y = card(420, 286, headline) + 14;
         options("Velocidade", SPEED_NAME, null, speed, x, y + 50, 380, i -> set("speed", speed = i));
@@ -582,7 +591,8 @@ final class Game implements Rules.Events {
         button("-", x + 160, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.max(-150, offset - 5)));
         a.text(offset + " ms", x + 270, y + 136, 16, Art.INK, 0, false, false);
         button("+", x + 330, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.min(300, offset + 5)));
-        button("Letras na tela: " + (lyricsOn ? "ligada" : "desligada"), x, y + 162, 380, 32, false, false, () -> { lyricsOn = !lyricsOn; host.save("lyrics", lyricsOn ? "1" : "0"); showLyrics(); });
+        button("Sem ouvir: " + (feel.on ? "ligado" : "desligado"), x + 194, y + 162, 186, 32, false, false, this::silent);
+        button("Letras: " + (lyricsOn ? "ligadas" : "desligadas"), x, y + 162, 186, 32, false, false, () -> { lyricsOn = !lyricsOn; host.save("lyrics", lyricsOn ? "1" : "0"); showLyrics(); });
         button("Recomeçar", x, y + 208, 110, 40, false, false, this::restart);
         button("Sair", x + 120, y + 208, 80, 40, false, false, this::menu);
         button("Continuar", x + 210, y + 202, 170, 48, true, true, this::resume);

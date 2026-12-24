@@ -157,6 +157,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return true;
     }
     private void finger(MotionEvent e, int i, int kind) {
+        padId = -1;
         game.touch(e.getPointerId(i), (e.getX(i) - padX) / touchScale, (e.getY(i) - padY) / touchScale, kind);
     }
 
@@ -174,6 +175,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode(), b = padButton(code);
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0;
+        if (b >= 0) padId = e.getDeviceId();
         if (b >= 0 && (first || !down)) game.pad(b, down);
         Game.Key k = null;
         switch (code) {
@@ -200,6 +202,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         float l = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)), r = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
         int m = (l > 0.4f ? 1 : 0) | (r > 0.4f ? 2 : 0) | (y < -0.5f ? 4 : 0) | (y > 0.5f ? 8 : 0) | (x < -0.5f ? 16 : 0) | (x > 0.5f ? 32 : 0), ch = m ^ axes;
         axes = m;
+        if (ch != 0) padId = e.getDeviceId();
         if ((ch & 1) != 0) game.pad(0, (m & 1) != 0);
         if ((ch & 2) != 0) game.pad(3, (m & 2) != 0);
         Game.Key[] k = {Game.Key.UP, Game.Key.DOWN, Game.Key.LEFT, Game.Key.RIGHT};
@@ -217,6 +220,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public String load(String k, String def) { return prefs.getString(k, def); }
     @Override public void save(String k, String v) { prefs.edit().putString(k, v).apply(); }
     @Override public void quit() { runOnUiThread(this::finish); }
+    private volatile int padId = -1;                        // controle em uso; -1: toque
+    @SuppressWarnings("deprecation")
+    @Override public void buzz(int ms, float force) {
+        try {
+            InputDevice d = padId < 0 ? null : InputDevice.getDevice(padId);
+            android.os.Vibrator v = d == null ? null : d.getVibrator();
+            boolean pad = v != null && v.hasVibrator();
+            if (!pad) v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) v.vibrate(pad ? Math.max(60, ms) : ms);       // motor de controle demora a girar
+        } catch (RuntimeException e) { Log.w(TAG, "vibrar: " + e); }
+    }
     @Override public Studio.Decoder decoder() { return new DeviceDecoder(); }
 
     private volatile Game.Picked picked;

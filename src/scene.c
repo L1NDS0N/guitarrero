@@ -169,7 +169,7 @@ static void yard(void) {
 			c = rgb_scale(RGB(100, 92, 104), 2200 + reveal / 3);
 		billboard(props[i].id, props[i].x, 0, props[i].z, props[i].w, props[i].h, c, 0, 0);
 	}
-	for (int i = -5 - WIDE * 4; i < 6 + WIDE * 4; i++) {
+	for (int i = -5 - WIDE * 7; i < 6 + WIDE * 7; i++) {
 		if (i == 3 || i == 4)
 			continue;                    // porteira aberta na frente da casa
 		int x = i * 520 + 260;
@@ -617,6 +617,141 @@ static void mic(void) {
 	box(30, -296, -108, 11, 11, 11, 50, RGB(176, 178, 190), -9);
 }
 
+// zabumba a tiracolo
+static void zabumba(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
+	int mid = hip + 6;
+	P3 v[2][8];
+	DVECTOR rim[8];
+	int sz = 0;
+	for (int i = 0; i < 8; i++) {
+		int x = icos(i * 512 + 256) * 80 >> 12, y = isin(i * 512 + 256) * 80 >> 12;
+		v[0][i] = (P3) {x, mid + y, -112};
+		v[1][i] = (P3) {x, mid + y, -44};
+		av(x, mid + y, -112, &rim[i]);
+	}
+	for (int i = 0; i < 8; i++) {
+		int j = (i + 1) & 7;
+		DVECTOR q[4] = {rim[i], rim[j]};
+		sz = av(v[1][i].x, v[1][i].y, -44, &q[2]);
+		av(v[1][j].x, v[1][j].y, -44, &q[3]);
+		if (sz > NEAR)
+			quad_f(A.d - 3, q, lit(RGB(170, 44, 30), (1500 + (i & 3) * 700) * A.k >> 12, 600), 0);
+	}
+	DVECTOR q[4];
+	av(-82, mid - 82, -113, &q[0]); av(82, mid - 82, -113, &q[1]);
+	av(-82, mid + 82, -113, &q[2]); sz = av(82, mid + 82, -113, &q[3]);
+	if (sz > NEAR)
+		spr_quad(A.d - 4, SPR_DRUM, q, lit(RGB(146, 140, 132), 3500 * A.k >> 12, 900), 0);
+	int hit = S->playing ? (isin(ph) > 0 ? isin(ph) * 60 >> 12 : 0) : 20;
+	P3 el = {-104, mid - 40, -50}, hl = {-70, mid - 30 - hit, -124};
+	P3 er = {104, mid - 40, -50}, hr = {70, mid - 90 + hit, -124};
+	skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 14, a->skin, -5);
+	skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 14, a->skin, -5);
+	limb(hl, (P3) {-20, mid - 6 - hit / 2, -128}, 5, RGB(210, 170, 110), -6);
+}
+
+// sanfona: o fole abre e fecha em leque
+static void sanfona(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
+	int mid = (hip + sh) / 2 + 14;
+	int op  = S->playing ? (isin(ph / 2) + 4096) * 34 >> 13 : 6;
+	int in  = 14 + op / 3, fan = op * 5;       // fole mais aberto em cima
+	int sn = isin(fan), cs = icos(fan);
+	static const int16_t kx[4] = {-46, 0, -46, 0}, bx[4] = {0, 40, 0, 40};
+	P3 t[8], b[8], f[8];
+	for (int i = 0; i < 8; i++) {
+		int y = i < 4 ? -62 : 62, z = (i & 2) ? -40 : -96;
+		int u = kx[i & 1], v = bx[i & 1];
+		t[i] = (P3) {-in + ((u * cs + y * sn) >> 12), mid + ((y * cs - u * sn) >> 12), z};
+		b[i] = (P3) {in + op / 2 + ((v * cs - y * sn) >> 12), mid + ((y * cs + v * sn) >> 12), z};
+	}
+	for (int i = 0; i < 8; i++) {
+		f[i] = (i & 1) ? b[i - 1] : t[i + 1];
+		f[i].z += (i & 2) ? 0 : 6;
+	}
+	skin_tex = SPR_LEATHER;
+	hexa(f, RGB(150, 36, 34), SPR_SANF_F, -4);
+	skin_tex = -1;
+	hexa(t, RGB(160, 26, 28), SPR_SANF_T, -4);
+	hexa(b, RGB(160, 26, 28), SPR_SANF_B, -4);
+	int key = S->playing ? isin(ph * 4) * 10 >> 12 : 0;
+	P3 el = {-104, mid + 26, -34}, hl = {t[0].x + 14, mid + 4 + key, -108};
+	P3 er = {108 + op / 2, mid + 30, -34}, hr = {b[1].x + 4, mid + 2, -90};
+	skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 13, a->skin, -5);
+	skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 13, a->skin, -5);
+}
+
+// triângulo: uma mão segura, a outra malha o ferro
+static void triangulo(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
+	int hit = S->playing ? isin(ph * 4) * 16 >> 12 : 14;
+	int swing = S->playing ? isin(ph * 2) * 5 >> 12 : 0, ty = sh + 26;
+	DVECTOR q[4];
+	av(14 + swing, ty - 4, -100, &q[0]);  av(134 + swing, ty - 4, -100, &q[1]);
+	av(14 - swing, ty + 116, -100, &q[2]);
+	int sz = av(134 - swing, ty + 116, -100, &q[3]);
+	if (sz > NEAR) {
+		spr_quad(A.d - 4, SPR_TRIANG, q, lit(RGB(170, 170, 176), 3700 * A.k >> 12, 1200), 0);
+		if (S->playing && hit < -9)            // tinido
+			spr_draw(A.d - 6, SPR_SPARK, (q[2].vx + q[3].vx) / 2 - PX(7), q[2].vy - PX(7), PX(14), PX(10), RGB(170, 160, 130), F_ADD);
+	}
+	P3 el = {-88, sh + 86, -46}, hl = {-14, ty + 82 + hit, -104};
+	P3 er = {104, sh + 74, -40}, hr = {74, ty - 12, -100};
+	skin_tex = -1;
+	if (P.sip | P.arm) arms(&el, &hl, &er, &hr, sh);
+	else limb(hl, (P3) {62, ty + 92 + hit / 2, -108}, 4, RGB(200, 204, 214), -5);
+	skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 14, a->skin, -5);
+	skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 14, a->skin, -5);
+}
+
+// cabeça com o rosto; no medo, vira para o mato
+static void head(const Actor *a, int idx, int sh, int ph, int tm, int sway) {
+	int look = S->scared ? 1500 + (isin(tm * 40 + idx * 900) * 420 >> 12) : (isin(ph / 4 + idx * 999) * 120 >> 12) + P.look - sway / 2;
+	if (a->x > 0 && S->scared) look = -look;
+	int hs = isin(look), hc = icos(look), oy = sh - 68;
+	P3 h[8];
+	skin_tex = -1;
+	for (int i = 0; i < 8; i++)
+		h[i] = rot((i & 1) ? 58 : -58, i < 4 ? -62 : 62, (i & 2) ? 50 : -50, hs, hc, oy);
+	hexa(h, a->hat ? RGB(50, 32, 24) : a->skin, a->face, -1);
+	if (P.mouth > 700 && A.z < 2800) {         // boca aberta por cima do rosto
+		DVECTOR m[4];
+		int mh = 3 + (P.mouth * 13 >> 12), sz = 0;
+		for (int i = 0; i < 4; i++) {
+			P3 v = rot((i & 1) ? 13 : -13, 37 + ((i & 2) ? mh : -mh / 3), -52, hs, hc, oy);
+			sz = av(v.x, v.y, v.z, &m[i]);
+		}
+		if (sz > NEAR && face_out(m) > 0) quad_f(A.d - 2, m, lit(RGB(70, 18, 18), 2400, 500), 0);
+	}
+	int hat = a->hat && equip.hat ? own_hat[equip.hat] : a->hat;
+	if (hat) {
+		for (int i = 0; i < 8; i++)
+			h[i] = rot((i & 1) ? (i < 4 ? 44 : 60) : (i < 4 ? -44 : -60), i < 4 ? -104 : -58, (i & 2) ? 52 : -52, hs, hc, oy);
+		skin_tex = SPR_LEATHER;
+		hexa(h, equip.hat ? hat_top[hat] : a->top, -1, -2);
+		static const struct { int16_t spr, w, y0, y1; } hats[] = {
+			{SPR_HAT, 94, -124, -36}, {SPR_HAT_PALHA, 108, -128, -40}, {SPR_HAT_COWBOY, 104, -134, -40}, {SPR_HAT_QUENGA, 88, -122, -34},
+			{SPR_HAT_CARTOLA, 92, -150, -44}, {SPR_HAT_COROA, 84, -148, -44}};
+		int k = hat - 1;
+		head_quad(hats[k].spr, -hats[k].w, hats[k].y0, hats[k].w, hats[k].y1, -56, hs, hc, oy, 0, RGB(136, 130, 124), -3);
+	} else {                                   // lenço da vó, cabelo do menino
+		for (int i = 0; i < 8; i++)
+			h[i] = rot((i & 1) ? (i < 4 ? 44 : 62) : (i < 4 ? -44 : -62), i < 4 ? -86 : -44, (i & 2) ? 58 : (i < 4 ? -40 : -52), hs, hc, oy);
+		skin_tex = a->hair ? SPR_LEATHER : a->inst == -1 ? SPR_CLOTH : -1;
+		hexa(h, a->top, -1, -2);
+	}
+	if (a->hair) {
+		int sw = sway / 7 + (isin(tm * 40 + idx * 600) * 5 >> 12);
+		if (a->hair == 2) {
+			head_quad(SPR_CHIQUINHA, -112, -26, -52, 100, 0, hs, hc, oy, sw - 14, a->hcol, -2);
+			head_quad(SPR_CHIQUINHA, 52, -26, 112, 100, 0, hs, hc, oy, sw + 14, a->hcol, -2);
+		} else {                               // atrás da cabeça e mechas por cima dos ombros
+			int len = a->hair == 3 ? 270 : 150, w = a->hair == 3 ? 100 : 90;
+			head_quad(SPR_HAIR, -w, -70, w, len, 40, hs, hc, oy, sw, a->hcol, 3);
+			head_quad(SPR_HAIR, -84, -40, -46, len - 40, -46, hs, hc, oy, sw, a->hcol, -2);
+			head_quad(SPR_HAIR, 46, -40, 84, len - 40, -46, hs, hc, oy, sw, a->hcol, -2);
+		}
+	}
+}
+
 static void actor(const Actor *a, int idx) {
 	int ph   = S->beat + idx * 512;
 	pose(idx, a->inst, ph);
@@ -681,53 +816,7 @@ static void actor(const Actor *a, int idx) {
 		box(0, (hip + sh) / 2 - 4, 8, 55, (hip - sh) / 2 - 12, 34, 80, a->top, 1);
 	}
 
-	// cabeça com o rosto; no medo, vira para o mato
-	int look = S->scared ? 1500 + (isin(tm * 40 + idx * 900) * 420 >> 12) : (isin(ph / 4 + idx * 999) * 120 >> 12) + P.look - sway / 2;
-	if (a->x > 0 && S->scared) look = -look;
-	int hs = isin(look), hc = icos(look), oy = sh - 68;
-	P3 h[8];
-	skin_tex = -1;
-	for (int i = 0; i < 8; i++)
-		h[i] = rot((i & 1) ? 58 : -58, i < 4 ? -62 : 62, (i & 2) ? 50 : -50, hs, hc, oy);
-	hexa(h, a->hat ? RGB(50, 32, 24) : a->skin, a->face, -1);
-	if (P.mouth > 700 && A.z < 2800) {         // boca aberta por cima do rosto
-		DVECTOR m[4];
-		int mh = 3 + (P.mouth * 13 >> 12), sz = 0;
-		for (int i = 0; i < 4; i++) {
-			P3 v = rot((i & 1) ? 13 : -13, 37 + ((i & 2) ? mh : -mh / 3), -52, hs, hc, oy);
-			sz = av(v.x, v.y, v.z, &m[i]);
-		}
-		if (sz > NEAR && face_out(m) > 0) quad_f(A.d - 2, m, lit(RGB(70, 18, 18), 2400, 500), 0);
-	}
-	int hat = a->hat && equip.hat ? own_hat[equip.hat] : a->hat;
-	if (hat) {
-		for (int i = 0; i < 8; i++)
-			h[i] = rot((i & 1) ? (i < 4 ? 44 : 60) : (i < 4 ? -44 : -60), i < 4 ? -104 : -58, (i & 2) ? 52 : -52, hs, hc, oy);
-		skin_tex = SPR_LEATHER;
-		hexa(h, equip.hat ? hat_top[hat] : a->top, -1, -2);
-		static const struct { int16_t spr, w, y0, y1; } hats[] = {
-			{SPR_HAT, 94, -124, -36}, {SPR_HAT_PALHA, 108, -128, -40}, {SPR_HAT_COWBOY, 104, -134, -40}, {SPR_HAT_QUENGA, 88, -122, -34},
-			{SPR_HAT_CARTOLA, 92, -150, -44}, {SPR_HAT_COROA, 84, -148, -44}};
-		int k = hat - 1;
-		head_quad(hats[k].spr, -hats[k].w, hats[k].y0, hats[k].w, hats[k].y1, -56, hs, hc, oy, 0, RGB(136, 130, 124), -3);
-	} else {                                   // lenço da vó, cabelo do menino
-		for (int i = 0; i < 8; i++)
-			h[i] = rot((i & 1) ? (i < 4 ? 44 : 62) : (i < 4 ? -44 : -62), i < 4 ? -86 : -44, (i & 2) ? 58 : (i < 4 ? -40 : -52), hs, hc, oy);
-		skin_tex = a->hair ? SPR_LEATHER : a->inst == -1 ? SPR_CLOTH : -1;
-		hexa(h, a->top, -1, -2);
-	}
-	if (a->hair) {
-		int sw = sway / 7 + (isin(tm * 40 + idx * 600) * 5 >> 12);
-		if (a->hair == 2) {
-			head_quad(SPR_CHIQUINHA, -112, -26, -52, 100, 0, hs, hc, oy, sw - 14, a->hcol, -2);
-			head_quad(SPR_CHIQUINHA, 52, -26, 112, 100, 0, hs, hc, oy, sw + 14, a->hcol, -2);
-		} else {                               // atrás da cabeça e mechas por cima dos ombros
-			int len = a->hair == 3 ? 270 : 150, w = a->hair == 3 ? 100 : 90;
-			head_quad(SPR_HAIR, -w, -70, w, len, 40, hs, hc, oy, sw, a->hcol, 3);
-			head_quad(SPR_HAIR, -84, -40, -46, len - 40, -46, hs, hc, oy, sw, a->hcol, -2);
-			head_quad(SPR_HAIR, 46, -40, 84, len - 40, -46, hs, hc, oy, sw, a->hcol, -2);
-		}
-	}
+	head(a, idx, sh, ph, tm, sway);
 
 	// braços e instrumento
 	P3 sl = {-66, sh + 14, 0}, sr = {66, sh + 14, 0};
@@ -748,83 +837,13 @@ static void actor(const Actor *a, int idx) {
 		limb(el, hl, 14, a->skin, -5);
 		skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1;
 		limb(er, hr, 14, a->skin, -5);
-	} else if (a->inst == -2) {                // zabumba a tiracolo
-		int mid = hip + 6;
-		P3 v[2][8];
-		DVECTOR rim[8];
-		int sz = 0;
-		for (int i = 0; i < 8; i++) {
-			int x = icos(i * 512 + 256) * 80 >> 12, y = isin(i * 512 + 256) * 80 >> 12;
-			v[0][i] = (P3) {x, mid + y, -112};
-			v[1][i] = (P3) {x, mid + y, -44};
-			av(x, mid + y, -112, &rim[i]);
-		}
-		for (int i = 0; i < 8; i++) {
-			int j = (i + 1) & 7;
-			DVECTOR q[4] = {rim[i], rim[j]};
-			sz = av(v[1][i].x, v[1][i].y, -44, &q[2]);
-			av(v[1][j].x, v[1][j].y, -44, &q[3]);
-			if (sz > NEAR)
-				quad_f(A.d - 3, q, lit(RGB(170, 44, 30), (1500 + (i & 3) * 700) * A.k >> 12, 600), 0);
-		}
-		DVECTOR q[4];
-		av(-82, mid - 82, -113, &q[0]); av(82, mid - 82, -113, &q[1]);
-		av(-82, mid + 82, -113, &q[2]); sz = av(82, mid + 82, -113, &q[3]);
-		if (sz > NEAR)
-			spr_quad(A.d - 4, SPR_DRUM, q, lit(RGB(146, 140, 132), 3500 * A.k >> 12, 900), 0);
-		int hit = S->playing ? (isin(ph) > 0 ? isin(ph) * 60 >> 12 : 0) : 20;
-		P3 el = {-104, mid - 40, -50}, hl = {-70, mid - 30 - hit, -124};
-		P3 er = {104, mid - 40, -50}, hr = {70, mid - 90 + hit, -124};
-		skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 14, a->skin, -5);
-		skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 14, a->skin, -5);
-		limb(hl, (P3) {-20, mid - 6 - hit / 2, -128}, 5, RGB(210, 170, 110), -6);
-	} else if (a->inst == -3) {                // sanfona: o fole abre e fecha em leque
-		int mid = (hip + sh) / 2 + 14;
-		int op  = S->playing ? (isin(ph / 2) + 4096) * 34 >> 13 : 6;
-		int in  = 14 + op / 3, fan = op * 5;       // fole mais aberto em cima
-		int sn = isin(fan), cs = icos(fan);
-		static const int16_t kx[4] = {-46, 0, -46, 0}, bx[4] = {0, 40, 0, 40};
-		P3 t[8], b[8], f[8];
-		for (int i = 0; i < 8; i++) {
-			int y = i < 4 ? -62 : 62, z = (i & 2) ? -40 : -96;
-			int u = kx[i & 1], v = bx[i & 1];
-			t[i] = (P3) {-in + ((u * cs + y * sn) >> 12), mid + ((y * cs - u * sn) >> 12), z};
-			b[i] = (P3) {in + op / 2 + ((v * cs - y * sn) >> 12), mid + ((y * cs + v * sn) >> 12), z};
-		}
-		for (int i = 0; i < 8; i++) {
-			f[i] = (i & 1) ? b[i - 1] : t[i + 1];
-			f[i].z += (i & 2) ? 0 : 6;
-		}
-		skin_tex = SPR_LEATHER;
-		hexa(f, RGB(150, 36, 34), SPR_SANF_F, -4);
-		skin_tex = -1;
-		hexa(t, RGB(160, 26, 28), SPR_SANF_T, -4);
-		hexa(b, RGB(160, 26, 28), SPR_SANF_B, -4);
-		int key = S->playing ? isin(ph * 4) * 10 >> 12 : 0;
-		P3 el = {-104, mid + 26, -34}, hl = {t[0].x + 14, mid + 4 + key, -108};
-		P3 er = {108 + op / 2, mid + 30, -34}, hr = {b[1].x + 4, mid + 2, -90};
-		skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 13, a->skin, -5);
-		skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 13, a->skin, -5);
-	} else if (a->inst == -4) {                // triângulo: uma mão segura, a outra malha o ferro
-		int hit = S->playing ? isin(ph * 4) * 16 >> 12 : 14;
-		int swing = S->playing ? isin(ph * 2) * 5 >> 12 : 0, ty = sh + 26;
-		DVECTOR q[4];
-		av(14 + swing, ty - 4, -100, &q[0]);  av(134 + swing, ty - 4, -100, &q[1]);
-		av(14 - swing, ty + 116, -100, &q[2]);
-		int sz = av(134 - swing, ty + 116, -100, &q[3]);
-		if (sz > NEAR) {
-			spr_quad(A.d - 4, SPR_TRIANG, q, lit(RGB(170, 170, 176), 3700 * A.k >> 12, 1200), 0);
-			if (S->playing && hit < -9)            // tinido
-				spr_draw(A.d - 6, SPR_SPARK, (q[2].vx + q[3].vx) / 2 - PX(7), q[2].vy - PX(7), PX(14), PX(10), RGB(170, 160, 130), F_ADD);
-		}
-		P3 el = {-88, sh + 86, -46}, hl = {-14, ty + 82 + hit, -104};
-		P3 er = {104, sh + 74, -40}, hr = {74, ty - 12, -100};
-		skin_tex = -1;
-		if (P.sip | P.arm) arms(&el, &hl, &er, &hr, sh);
-		else limb(hl, (P3) {62, ty + 92 + hit / 2, -108}, 4, RGB(200, 204, 214), -5);
-		skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 14, a->skin, -5);
-		skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 14, a->skin, -5);
-	} else {                                   // vó batendo palma
+	} else if (a->inst == -2)
+		zabumba(a, hip, sh, ph, sl, sr);
+	else if (a->inst == -3)
+		sanfona(a, hip, sh, ph, sl, sr);
+	else if (a->inst == -4)
+		triangulo(a, hip, sh, ph, sl, sr);
+	else {                                   // vó batendo palma
 		int clap = S->playing ? (isin(ph) + 4096) * 34 >> 13 : 30;
 		P3 el = {-88, sh + 80, -40}, hl = {-8 - clap, sh + 50, -88};
 		P3 er = {88, sh + 80, -40}, hr = {8 + clap, sh + 50, -88};
@@ -857,7 +876,7 @@ static const struct { int16_t spr, frames, w, h, speed, cycle, base; } leg[] = {
 	{SPR_CAIPORA0,  4, 640, 530, 10, 223, 0},
 };
 static struct { int on, kind, x, dir, next, wait; } gh;
-#define EDGE (WIDE ? 3000 : 2250)          // beira da tela na distância delas: só nascem e somem do lado de fora
+#define EDGE (WIDE ? 3000 * view_w / 683 : 2250)          // beira da tela na distância delas: só nascem e somem do lado de fora
 
 static void legends(void) {
 	int want = S->star || S->solo || S->haunt || (S->mult >= 4 && S->playing);

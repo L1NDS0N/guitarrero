@@ -44,10 +44,15 @@ MARCA='^PLAY baiao'
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu
 read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')
 [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
-adb shell input tap $((W * 3 / 4)) $((H * 86 / 100))
+toque() { # ponto do menu do PS1 (512x240) -> tela
+  adb shell input tap $(awk -v w="$W" -v h="$H" -v x="$1" -v y="$2" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; print int(w / 2 + (x - 256) * .9375 * s), int(h / 2 + (y - 120) * 1.5 * s) }')
+}
+toque 100 68; sleep 2; foto musicas                       # Jogo Rápido
+toque 370 222                                             # Tocar
 espera '^PLAY ' 15 && ok "menu: Tocar começa a partida" || no "o toque em Tocar não abriu a partida"
 sleep 2; adb shell input keyevent HOME; sleep 2
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
+adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen|placa de v' && no "a placa de vídeo não pintou o quintal"
 if adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -A12 $P; then no "exceção"; fi
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

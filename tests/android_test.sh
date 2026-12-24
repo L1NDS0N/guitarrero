@@ -12,8 +12,9 @@ if [ ! -f "$J" ]; then
   echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet
   mv "$J.new" "$J"
 fi
+python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma')]"      # o Java2D não lê WebP
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|DeviceSound|DeviceDecoder')
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|DeviceSound|DeviceDecoder|GlStage') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play } from './web/js/game.js';
 import fs from 'node:fs';
@@ -35,7 +36,7 @@ for (const f of fs.readdirSync('shared/charts')) for (const lanes of LANES) for 
     steps.push([t, held, down, star]);
     p.step(t, held, down);
     if (star) p.star();
-    if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars]);
+    if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars, p.cord.reduce((a, c) => a * 3 + c.kind + c.t / 1000, 0)]);
   }
   out.push({ diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
@@ -48,13 +49,19 @@ const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n, out = ['
 for (let i = 0; i < 60; i++) out.push(Array.from({ length: 1 + rnd(30) }, () => `[0${rnd(3)}:${10 + rnd(50)}.${10 + rnd(90)}]` + Array.from({ length: rnd(24) }, () => 'çaãeio'.slice(rnd(6)).repeat([1, 1, 2, 9][rnd(4)])).join(' ')).join('\n'));
 console.log(JSON.stringify(out.map(lrc => ({ lrc, want: cut(parseLrc(lrc, 2000)) }))));
 JS
+node --input-type=module - >"$T/acordes.json" <<'JS'
+import { chordColor, boardColor } from './web/js/chords.js';
+const n = [...'ABCDEFG'].flatMap(k => ['', '#', 'b'].flatMap(a => ['', 'm', '7', 'm7', 'dim', 'maj7'].map(q => k + a + q))).concat('N.C.', 'H'), l = n.map((x, i) => [500 + i * 300, x]);
+const pack = c => c[0] << 16 | c[1] << 8 | c[2];
+console.log(JSON.stringify([l, n.map(x => pack(chordColor(x))), Array.from({ length: 900 }, (_, i) => { const c = boardColor(l, i * 37); return c ? pack(c.split(',').map(Number)) : -1; })]));
+JS
 for f in coco-do-lobisomem baiao-do-quintal; do ffmpeg -v error -y -i web/songs/$f.mp3 -ac 1 -ar 22050 -f s16le "$T/$f.raw"; done
 node --input-type=module - "$T" <<'JS'
 import fs from 'node:fs';
 import { transcribe } from './web/js/transcribe.js';
 for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
   const b = fs.readFileSync(`${process.argv[2]}/${f}.raw`), r = transcribe(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), 2000);
-  fs.writeFileSync(`${process.argv[2]}/${f}.web`, JSON.stringify([r.beats, r.bars, r.notes]));
+  fs.writeFileSync(`${process.argv[2]}/${f}.web`, JSON.stringify([r.beats, r.bars, r.notes, r.chords]));
 }
 JS
 [ "${1:-}" = compila ] && exit 0

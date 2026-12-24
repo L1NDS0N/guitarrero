@@ -41,6 +41,8 @@ final class Library {
         int[] beats;
         boolean[] bar;
         JSONArray notes;
+        Chords chords = Chords.NONE;
+        int[][] solos = {};
         volatile List<Lyrics.Line> lyrics;                           // null: não veio com a música
 
         Rules.Note[] notes(int diff, int lanes) throws JSONException {
@@ -115,6 +117,17 @@ final class Library {
         c.bar = new boolean[c.beats.length];
         for (int b : ints(o.getJSONArray("bars"))) if (b >= 0 && b < c.bar.length) c.bar[b] = true;
         c.notes = o.getJSONArray("notes");
+        JSONArray h = o.optJSONArray("chords"), s2 = o.optJSONArray("solos");
+        if (h != null) {
+            int[] ms = new int[h.length()];
+            String[] n = new String[ms.length];
+            for (int i = 0; i < n.length; i++) { ms[i] = h.getJSONArray(i).getInt(0); n[i] = h.getJSONArray(i).getString(1); }
+            c.chords = new Chords(ms, n);
+        }
+        if (s2 != null) {
+            c.solos = new int[s2.length()][];
+            for (int i = 0; i < s2.length(); i++) c.solos[i] = ints(s2.getJSONArray(i));
+        }
         if (o.has("lyrics")) c.lyrics = Lyrics.fromChart(o.getJSONArray("lyrics"));
         return c;
     }

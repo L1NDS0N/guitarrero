@@ -17,7 +17,7 @@ static void put(int id, int x, int y, int z, int w, int h, int flip) {
 	quad_f(Z_GROUND - 1, p, RGB(4, 3, 6), F_HALF);
 }
 
-static int edge(int z, int w) { return z * (WIDE ? 27 : 20) / 32 + w; }   // fora da tela, com folga para o zoom
+static int edge(int z, int w) { return z * (WIDE ? 27 * view_w / 683 : 20) / 32 + w; }   // fora da tela, com folga para o zoom
 
 /* ---------------------------------------------------------------- pelo chão */
 

@@ -15,12 +15,17 @@ adb install "$APK" >/dev/null || { no "instalar"; exit 1; }
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -G 4M 2>/dev/null
 
+cena() { # o quintal tem de ser pintado pela placa de vídeo em toda partida, e não só na última
+  adb logcat -d -v raw -s Guitarrero:V | tr -d '\r' | grep -E 'placa de v|mais leve' | sed 's/^/       /' | tail -8
+  log | grep '^FPS.*PLAY' | tail -1 | grep -q 'leve [0-9]' || no "$1: a placa de vídeo não pintou o quintal"
+}
 robo() { # música, trilhas, segundos até a foto
   MARCA="^PLAY $1 "
   adb logcat -c; adb shell am force-stop $P
   adb shell am start -n $P/.MainActivity --es song "$1" --ez auto true --ei lanes "$2" >/dev/null
   espera '^PLAY ' 40 || { no "$1 não começou"; adb logcat -d -v raw -s Guitarrero:I | grep ERRO | tail -3; return; }
   sleep "$3"; foto "$2-trilhas"
+  cena "$1"
   espera "^END $1 " 90 || { no "$1 não terminou"; return; }
   log | grep -E "^END $1 ([0-9]+)/\\1 misses 0 " >/dev/null && ok "$1 em $2 trilhas: $(log | grep ^END)" || no "$(log | grep ^END)"
   log | grep '^FPS.*PLAY' | sed 's/^/       /'
@@ -53,6 +58,6 @@ espera '^PLAY ' 15 && ok "menu: Tocar começa a partida" || no "o toque em Tocar
 sleep 2; adb shell input keyevent HOME; sleep 2
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
-adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen|placa de v' && no "a placa de vídeo não pintou o quintal"
+adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen' && no "a placa de vídeo não pintou o quintal"
 if adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -A12 $P; then no "exceção"; fi
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

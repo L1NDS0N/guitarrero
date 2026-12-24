@@ -273,9 +273,9 @@ final class Board {
         if (age >= life) return;
         float room = vw - 300;                              // entre a placa e o ponteiro
         if (msgLines == null) msgLines = a.wrap(msg, 18, room);
-        float size = a.shrink(msgLines, 18, room);
+        float size = a.shrink(msgLines, 18, room), big = Math.min(a.shrink(msgLines, 28, room), size + Math.max(0, 160 - age) / 16f);        // entra maior, mas não passa da largura
         for (int i = 0; i < msgLines.length; i++)
-            a.text(msgLines[i], cx, (five ? lyrics.isEmpty() ? 48 : 86 : sing ? 64 : 46) + top - Math.max(0, age - life + 400) / (sing || five ? 80f : 20f) + i * size * 1.05f, size + Math.max(0, 160 - age) / 16f, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
+            a.text(msgLines[i], cx, (five ? lyrics.isEmpty() ? 48 : 86 : sing ? 64 : 46) + top - Math.max(0, age - life + 400) / (sing || five ? 80f : 20f) + i * size * 1.05f, big, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
     }
 
     static Lyrics.Line at(java.util.List<Lyrics.Line> l, double now) { for (Lyrics.Line x : l) if (now < x.end) return x; return null; }

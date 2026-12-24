@@ -47,7 +47,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Estúdio (música da pessoa -> notas, no aparelho): `web/js/transcribe.js` = `Transcriber.java` (resultado idêntico, conferido) = `mp3_transpiler.py` + `chart_reducer.py`; os acordes, em `harmony.js` = `Harmony.java` = `chord_finder.py`;
   mudou um, mude os três. Guardado por `web/js/studio.js` (IndexedDB) e `Studio.java`; nada é enviado
 - `android/src/br/guitarrero/`: `Rules` (igual a `web/js/game.js`, conferido por roteiro), `Game` telas, `Board`, `Yard`, `Library`,
-  `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas, `Clock` relógio da música, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses quatro últimos usam Android fora de `android.graphics`,
+  `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas (abaixo de 40 fps fica mais leve: `SHARP` em `MainActivity`), `Clock` relógio da música, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses quatro últimos usam Android fora de `android.graphics`,
   e `tests/android/stubs` imita esse pacote. Compila com a API 23: o que é mais novo vai por reflexão
 - Jogar sem ouvir (pulso na borda, "IUUUH!" escrito, vibração): `web/js/feel.js` = `Feel.java`; no PS1, `draw_silent` em `hud.c`. No máximo 3 pulsos por segundo
 - Acordes: `chords` no JSON das notas, tirado de `E "chord X"` no `notes.chart` ou achado no som pelo Estúdio; `web/js/chords.js` dá a cor de cada um. Android: `Chords.java`. Barra de notas, acordes, cor e cordas ligam e desligam em Opções (`OPTIONS` em `main.js` e em `Game.java`)

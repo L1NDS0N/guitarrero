@@ -34,12 +34,12 @@ final class GlStage implements Yard.Stage {
     private static void must(boolean ok, String what) { if (!ok) throw new IllegalStateException(what + ": " + EGL14.eglGetError() + " " + GLES20.glGetError()); }
 
     /** Falha com IllegalStateException se o aparelho não tem o que é preciso; close() limpa o que ficou. */
-    void open(Surface s, Bitmap atlas, Rect plankAt) {
+    void open(Surface s, Bitmap atlas, Rect plankAt, boolean smooth) {
         dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
         int[] v = new int[2], n = new int[1];
         must(EGL14.eglInitialize(dpy, v, 0, v, 1), "EGL");
         EGLConfig[] cfg = new EGLConfig[1];
-        for (int samples : new int[] {4, 0}) {              // suaviza as beiradas quando dá
+        for (int samples : new int[] {smooth ? 4 : 0, 0}) { // suaviza as beiradas quando dá
             int[] want = {EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SAMPLES, samples, EGL14.EGL_NONE};
             if (cfg[0] == null) EGL14.eglChooseConfig(dpy, want, 0, cfg, 0, 1, n, 0);
         }

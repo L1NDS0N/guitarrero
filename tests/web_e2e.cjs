@@ -290,8 +290,18 @@ const cases = {
     await p.evaluate(() => { guitarrero.play.auto = false; }); await p.waitForFunction(() => guitarrero.play.misses > 2); await p.evaluate(() => { guitarrero.play.auto = true; });
     await p.waitForTimeout(1500);
     await shot(p, 'acordes');
-    const gray = await p.evaluate(() => { const d = document.querySelector('#jogo').getContext('2d').getImageData(7, 7, 592, 1).data; let color = 0, gray = 0; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]), k = m - Math.min(d[i], d[i + 1], d[i + 2]); if (m > 140 && k > 90) color++; else if (m > 70 && m < 130 && k < 20) gray++; } return [color, gray]; });
-    assert(gray[0] > 20 && gray[1] > 0, `barra: ${gray}`);
+    // Em cada nota que passou, a cor da barra naquele ponto: viva no acerto, apagada no erro (o fundo atravessa um pouco)
+    const sat = await p.evaluate(len => {
+      const { play } = guitarrero, d = document.querySelector('#jogo').getContext('2d').getImageData(0, 5, 640, 1).data, r = { hit: [], miss: [] };
+      for (const o of play.notes.slice(0, play.first)) {
+        const x = Math.round(7 + o.ms / len * (592 - 6) + 3), v = [-1, 0, 1].map(k => { const c = [...d.slice((x + k) * 4, (x + k) * 4 + 3)]; return Math.max(...c) - Math.min(...c); });
+        if (play.notes.some(q => q !== o && Math.abs(q.ms - o.ms) / len * 592 < 4)) continue;   // coladas: uma cobre a outra
+        r[o.st === 1 ? 'hit' : 'miss'].push(o.st === 1 ? Math.max(...v) : Math.min(...v));
+      }
+      return r;
+    }, JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/catalog.json'))).songs.find(s => s.id === ch.id).length_ms);
+    const mid = a => a.sort((x, y) => x - y)[a.length >> 1];
+    assert(sat.hit.length > 5 && sat.miss.length > 0 && mid(sat.hit) > 90 && mid(sat.miss) < 45, `barra: ${JSON.stringify(sat)}`);
     await p.keyboard.press('Escape');
     await p.locator('[data-in=pausa] .abrir-opcoes').click();
     await shot(p, 'opcoes');

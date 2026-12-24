@@ -75,44 +75,63 @@ void rect_f(int z, int x, int y, int w, int h, Rgb c, int f) { DVECTOR p[4] = {{
 
 static const int8_t dit[4][4] = {{-4, 0, -3, 1}, {2, -2, 3, -1}, {-3, 1, -4, 0}, {3, -1, 2, -2}};
 static inline int c8(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
-static inline void put(int x, int y, int r, int g, int b, int d, int semi, int mode) {
-	if (d) { int k = dit[y & 3][x & 3]; r += k; g += k; b += k; }
-	r = c8(r) >> 3; g = c8(g) >> 3; b = c8(b) >> 3;
-	uint16_t *o = &fb[y][x];
-	if (semi) {
-		int R = *o & 31, G = *o >> 5 & 31, B = *o >> 10 & 31;
-		if (mode) { r += R; g += G; b += B; if (r > 31) r = 31; if (g > 31) g = 31; if (b > 31) b = 31; }
-		else { r = (r + R) >> 1; g = (g + G) >> 1; b = (b + B) >> 1; }
-	}
-	*o = r | g << 5 | b << 10;
-}
+// Uma linha por vez, com as contas em 16.16: cor e textura só somam de um ponto para o outro.
 static void tri(const Prim *q, int a, int b, int c) {
 	int x0 = q->x[a], y0 = q->y[a], x1 = q->x[b], y1 = q->y[b], x2 = q->x[c], y2 = q->y[c];
 	int area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
 	if (!area) return;
-	if (area < 0) { int t = b; b = c; c = t; t = x1; x1 = x2; x2 = t; t = y1; y1 = y2; y2 = t; area = -area; }
-	int lx = x0 < x1 ? x0 : x1, hx = x0 > x1 ? x0 : x1, ly = y0 < y1 ? y0 : y1, hy = y0 > y1 ? y0 : y1;
-	if (x2 < lx) lx = x2; if (x2 > hx) hx = x2; if (y2 < ly) ly = y2; if (y2 > hy) hy = y2;
-	if (lx < 0) lx = 0; if (ly < 0) ly = 0; if (hx > FW) hx = FW; if (hy > FH) hy = FH;
-	int A0 = y1 - y2, B0 = x2 - x1, A1 = y2 - y0, B1 = x0 - x2, A2 = y0 - y1, B2 = x1 - x0;
-	int e0 = (A0 < 0 || (!A0 && B0 > 0)) ? 1 : 0, e1 = (A1 < 0 || (!A1 && B1 > 0)) ? 1 : 0, e2 = (A2 < 0 || (!A2 && B2 > 0)) ? 1 : 0;
-	int tx = (q->tpage & 15) * 64, ty = (q->tpage >> 4 & 1) * 256, bpp = q->tpage >> 7 & 3, cx = (q->clut & 63) * 16, cy = q->clut >> 6;
-	int mode = q->flags & F_ADD, semi = q->flags & (F_ADD | F_HALF);
-	double ia = 1.0 / area;
-#define AT(f, w0, w1, w2) ((q->f[a] * (w0) + q->f[b] * (w1) + q->f[c] * (w2)) * ia)
-#define CO(k, w0, w1, w2) ((q->c[a].k * (w0) + q->c[b].k * (w1) + q->c[c].k * (w2)) * ia)
+	int ly = y0 < y1 ? y0 : y1, hy = y0 > y1 ? y0 : y1;
+	if (y2 < ly) ly = y2;
+	if (y2 > hy) hy = y2;
+	if (ly < 0) ly = 0;
+	if (hy > FH) hy = FH;
+	const int ex[4] = {x0, x1, x2, x0}, ey[4] = {y0, y1, y2, y0};
+	double ia = 65536.0 / area, ax = (y2 - y0) * ia, bx = -(y1 - y0) * ia, ay = -(x2 - x0) * ia, by = (x1 - x0) * ia;
+	int tx = (q->tpage & 15) * 64, ty = (q->tpage >> 4 & 1) * 256, bpp = q->tpage >> 7 & 3, tex = q->kind == 2;
+	int mode = q->flags & F_ADD, semi = q->flags & (F_ADD | F_HALF), dith = q->flags & 128;
+	const uint16_t *pal = vram[q->clut >> 6] + (q->clut & 63) * 16;
+	int val[5][3] = {{q->c[a].r, q->c[b].r, q->c[c].r}, {q->c[a].g, q->c[b].g, q->c[c].g}, {q->c[a].b, q->c[b].b, q->c[c].b}, {q->u[a], q->u[b], q->u[c]}, {q->v[a], q->v[b], q->v[c]}};
+	int dx[5], dy[5];
+	for (int i = 0; i < 5; i++) {
+		int d1 = val[i][1] - val[i][0], d2 = val[i][2] - val[i][0];
+		dx[i] = (int) (d1 * ax + d2 * bx); dy[i] = (int) (d1 * ay + d2 * by);
+	}
 	for (int y = ly; y < hy; y++) {
-		int w0 = A0 * (lx - x1) + B0 * (y - y1), w1 = A1 * (lx - x2) + B1 * (y - y2), w2 = A2 * (lx - x0) + B2 * (y - y0);
-		for (int x = lx; x < hx; x++, w0 += A0, w1 += A1, w2 += A2) {
-			if (w0 < e0 || w1 < e1 || w2 < e2) continue;
-			int r = CO(r, (double) w0, (double) w1, (double) w2), g = CO(g, (double) w0, (double) w1, (double) w2), bl = CO(b, (double) w0, (double) w1, (double) w2);
-			if (q->kind == 2) {
-				int u = (int) (AT(u, (double) w0, (double) w1, (double) w2) + .001) & 255, v = (int) (AT(v, (double) w0, (double) w1, (double) w2) + .001) & 255;
-				const uint16_t *row = vram[(ty + v) & 511];
-				uint16_t t = bpp == 0 ? vram[cy][cx + (row[tx + (u >> 2)] >> ((u & 3) * 4) & 15)] : bpp == 1 ? vram[cy][(cx + (row[(tx + (u >> 1)) & 1023] >> ((u & 1) * 8) & 255)) & 1023] : row[(tx + u) & 1023];
+		int l = 1 << 20, r = -(1 << 20);
+		for (int i = 0; i < 3; i++) {                        // onde a linha corta cada lado; vale do teto da esquerda ao teto da direita
+			int ya = ey[i], yb = ey[i + 1], xa = ex[i], xb = ex[i + 1];
+			if (ya == yb) continue;
+			if (ya > yb) { int t = ya; ya = yb; yb = t; t = xa; xa = xb; xb = t; }
+			if (y < ya || y >= yb) continue;
+			int n = (xb - xa) * (y - ya), d = yb - ya, x = xa + (n > 0 ? (n + d - 1) / d : -(-n / d));
+			if (x < l) l = x;
+			if (x > r) r = x;
+		}
+		if (l < 0) l = 0;
+		if (r > FW) r = FW;
+		if (l >= r) continue;
+		int v[5];
+		for (int i = 0; i < 5; i++) v[i] = (val[i][0] << 16) + dx[i] * (l - x0) + dy[i] * (y - y0) + 64;
+		uint16_t *o = &fb[y][l];
+		const int8_t *dt = dit[y & 3];
+		for (int x = l; x < r; x++, o++, v[0] += dx[0], v[1] += dx[1], v[2] += dx[2], v[3] += dx[3], v[4] += dx[4]) {
+			int R = v[0] >> 16, G = v[1] >> 16, B = v[2] >> 16, sm = semi;
+			if (tex) {
+				int u = v[3] >> 16 & 255;
+				const uint16_t *row = vram[(ty + (v[4] >> 16 & 255)) & 511] + tx;
+				uint16_t t = bpp == 0 ? pal[row[u >> 2] >> ((u & 3) * 4) & 15] : bpp == 1 ? pal[row[u >> 1] >> ((u & 1) * 8) & 255] : row[u];
 				if (!t) continue;
-				put(x, y, (t & 31) * 8 * r >> 7, (t >> 5 & 31) * 8 * g >> 7, (t >> 10 & 31) * 8 * bl >> 7, 1, semi && t >> 15, mode);
-			} else put(x, y, r, g, bl, q->flags & 128, semi, mode);
+				R = (t & 31) * R >> 4; G = (t >> 5 & 31) * G >> 4; B = (t >> 10 & 31) * B >> 4;
+				sm = semi && t >> 15;
+			}
+			if (tex || dith) { int k = dt[x & 3]; R += k; G += k; B += k; }
+			R = c8(R) >> 3; G = c8(G) >> 3; B = c8(B) >> 3;
+			if (sm) {
+				int r0 = *o & 31, g0 = *o >> 5 & 31, b0 = *o >> 10 & 31;
+				if (mode) { R += r0; G += g0; B += b0; if (R > 31) R = 31; if (G > 31) G = 31; if (B > 31) B = 31; }
+				else { R = (R + r0) >> 1; G = (G + g0) >> 1; B = (B + b0) >> 1; }
+			}
+			*o = R | G << 5 | B << 10;
 		}
 	}
 }
@@ -122,10 +141,11 @@ void gfx_end(void) {
 		const Prim *q = &pr[i];
 		if (!q->kind) {
 			int X = q->t.x * FW / 512;
-			for (int y = q->t.y; y < q->t.y + q->t.h; y++) for (int x = X; x < X + q->t.w; x++) if (x >= 0 && x < FW && y >= 0 && y < FH) put(x, y, q->t.r, q->t.g, q->t.b, 0, 0, 0);
+			for (int y = q->t.y; y < q->t.y + q->t.h; y++) for (int x = X; x < X + q->t.w; x++) if (x >= 0 && x < FW && y >= 0 && y < FH) fb[y][x] = q->t.r >> 3 | q->t.g >> 3 << 5 | q->t.b >> 3 << 10;
 		} else { tri(q, 0, 1, 2); tri(q, 1, 3, 2); }
 	}
-	for (int i = 0; i < FW * FH; i++) { uint16_t c = fb[i / FW][i % FW]; int r = c & 31, g = c >> 5 & 31, b = c >> 10 & 31; out[i] = 0xff000000u | (b << 3 | b >> 2) << 16 | (g << 3 | g >> 2) << 8 | (r << 3 | r >> 2); }
+	const uint16_t *f = fb[0];
+	for (int i = 0; i < FW * FH; i++) { uint16_t c = f[i]; int r = c & 31, g = c >> 5 & 31, b = c >> 10 & 31; out[i] = 0xff000000u | (b << 3 | b >> 2) << 16 | (g << 3 | g >> 2) << 8 | (r << 3 | r >> 2); }
 }
 static void load(const uint32_t *p) {                      // bloco TIM: tamanho, x, y, w, h, dados
 	const uint16_t *h = (const uint16_t *) (p + 1), *d = h + 4;

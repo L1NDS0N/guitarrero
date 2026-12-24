@@ -347,20 +347,41 @@ def make_fire():
 FUR, HIDE = (78, 56, 46), (58, 42, 38)
 
 
-def mula(f):
+GAIT = {"MULA": 4, "BOITATA": 4, "LOBO": 6, "CURUPIRA": 4, "CAIPORA": 4}   # quadros por ciclo de passos (o que cabe na VRAM)
+
+
+def foot(t, phase, reach, lift, duty):
+    """Pé no ciclo: apoiado, recua por igual com o chão; no ar, volta à frente num arco. (dx, altura)"""
+    u = (t + phase) % 1
+    if u < duty:
+        return reach * (1 - 2 * u / duty), 0
+    v = (u - duty) / (1 - duty)
+    return reach * (1 - 2 * (v * v * (3 - 2 * v))) * -1, lift * math.sin(math.pi * v)
+
+
+def knee(a, c, l1, l2, side):
+    """Joelho entre o quadril e o pé (dois ossos); side = para que lado dobra."""
+    dx, dy = c[0] - a[0], c[1] - a[1]
+    d = min(math.hypot(dx, dy), l1 + l2 - .3)
+    k = (d * d + l1 * l1 - l2 * l2) / (2 * d)
+    h = math.sqrt(max(0, l1 * l1 - k * k)) * side
+    d0 = math.hypot(dx, dy)
+    return a[0] + (dx * k + dy * h) / d0, a[1] + (dy * k - dx * h) / d0
+
+
+def mula(t):
     p = Sculpt(124, 92)
-    b = [0, -4, -2, 2][f]
-    legs = [  # (quadril, joelho, casco) por quadro do galope
-        [((36, 56), (22, 66), (8, 74)), ((40, 56), (30, 70), (18, 82)), ((82, 54), (100, 58), (114, 66)), ((78, 56), (96, 66), (108, 78))],
-        [((36, 56), (32, 72), (18, 82)), ((40, 56), (44, 70), (34, 84)), ((82, 54), (98, 66), (94, 82)), ((78, 56), (88, 70), (80, 84))],
-        [((36, 56), (50, 66), (58, 80)), ((40, 56), (54, 70), (66, 84)), ((82, 54), (78, 68), (66, 78)), ((78, 56), (72, 70), (58, 76))],
-        [((36, 56), (44, 70), (36, 86)), ((40, 56), (36, 72), (24, 84)), ((82, 54), (96, 60), (98, 76)), ((78, 56), (90, 68), (100, 82))],
-    ][f]
+    b = -2.5 + 2.5 * math.cos((t - .25) * 2 * math.pi)
+    legs = []                                                     # galope: as de trás quase juntas, depois as da frente
+    for hx, hy, ph, sd in ((36, 56, 0, -1), (41, 56, .10, -1), (82, 55, .48, 1), (78, 56, .58, 1)):
+        dx, up = foot(t, ph, 20, 13, .40)
+        c = (hx + dx, 84 - up)
+        legs.append(((hx, hy), knee((hx, hy + b), c, 17, 19, sd), c))
     gr = p.grain(5, .25, 1.8, 9)
 
     def leg(i, col):
         a, k, c = legs[i]
-        a, k = (a[0], a[1] + b), (k[0], k[1] + b * .5)
+        a, k = (a[0], a[1] + b), k
         p.limb([a, k], 15 if i < 2 else 13, 7, col)
         p.limb([k, c], 6.6, 4.2, col)
         p.ell(k[0], k[1], 4, 4, col)
@@ -370,7 +391,7 @@ def mula(f):
         p.flush(1.6, gloss=.4)
     for i in (0, 2):
         leg(i, HIDE)
-    p.fire(15, 47 + b, 22, 34, 40, f / 4, 0, 62)                  # rabo de fogo
+    p.fire(15, 47 + b, 22, 34, 40, t, 0, 62)                  # rabo de fogo
     p.blob([(22, 45 + b), (38, 36 + b), (60, 41 + b), (82, 37 + b), (93, 46 + b), (86, 61 + b), (64, 61 + b), (40, 65 + b), (24, 58 + b)], FUR)
     p.flush(8, grain=gr, bump=2, gloss=.12)
     p.ell(35, 50 + b, 13, 13, FUR)                                # garupa e paleta
@@ -384,7 +405,7 @@ def mula(f):
     p.ell(102, 25 + b, 7.6, 3.6, (190, 30, 10))                   # corte do pescoço em brasa
     p.ell(102, 24.6 + b, 6, 2.4, (255, 190, 70))
     p.flush(1, lit=False, contact=0)
-    p.fire(100, 9 + b, 34, 36, 7, f / 4, -.55, 18)
+    p.fire(100, 9 + b, 34, 36, 7, t, -.55, 18)
     return p.done()
 
 
@@ -417,9 +438,10 @@ def boitata(f):
     return p.done()
 
 
-def lobisomem(f):
+def lobisomem(t):
     p = Sculpt(76, 108)
-    h = f * 2
+    w = t * 2 * math.pi
+    h = 1.5 + 1.5 * math.cos(2 * w - .9)                          # o peso cai a cada passo
     g1, g2 = p.grain(8, 1.3, 1.9, 12), p.grain(9, .7, 1.9, 12)
     kw = dict(grain=g1, bump=4)
 
@@ -430,11 +452,17 @@ def lobisomem(f):
         for k in (-4, -1.3, 1.3, 4):
             p.poly([(x + k * 1.2 - 1, y + 3), (x + k * 1.2 + 1, y + 3), (x + k * 1.5, y + 10)], (222, 208, 180))
         p.flush(.8, amb=.4)
-    p.limb([(46, 36 + h), (62, 52 + h), (60, 70 + h * 2)], 13, 7, HIDE)
-    p.flush(4, **kw); claw(60, 72 + h * 2)
-    for a, k, c, col in (((44, 62), (54, 80), (46, 102), HIDE), ((29, 60), (19, 80), (27, 102), FUR)):
+    sw = math.cos(w)                                              # os braços pendem e vão ao contrário das pernas
+    hand = (55 + 9 * sw, 73 + h - 3 * abs(sw))
+    p.limb([(46, 36 + h), (58 + 4 * sw, 53 + h), hand], 13, 7, HIDE)
+    p.flush(4, **kw); claw(hand[0], hand[1] + 2)
+    for a, ph, col in (((41, 60 + h), .5, HIDE), ((32, 60 + h), 0, FUR)):
+        dx, up = foot(t, ph, 15, 9, .6)
+        c = (36 + dx, 102 - up)
+        k = knee(a, (c[0] - 5, c[1] - 11), 21, 19, -1)
         p.limb([a, k], 21, 11, col)
-        p.limb([k, c], 10, 6.5, col)
+        p.limb([k, (c[0] - 5, c[1] - 11)], 10, 7, col)            # jarrete alto, de bicho
+        p.limb([(c[0] - 5, c[1] - 11), c], 7, 6, col)
         p.flush(5, **kw)
         p.blob([(c[0] - 7, c[1] + 5), (c[0] - 4, c[1] - 2), (c[0] + 5, c[1] - 1), (c[0] + 12, c[1] + 5)], col)
         p.flush(2, **kw)
@@ -447,8 +475,9 @@ def lobisomem(f):
     p.flush(8, **kw)
     p.blob([(36, 34 + h), (52, 36 + h), (50, 52), (42, 62), (33, 52)], (120, 84, 62))    # peito
     p.flush(5, grain=g2, bump=3, contact=.1)
-    p.limb([(26, 38 + h), (12, 58 + h), (16, 77 - h * 2)], 15, 8, FUR)
-    p.flush(4, **kw); claw(16, 80 - h * 2)
+    hand = (20 - 9 * sw, 77 + h - 3 * abs(sw))
+    p.limb([(26, 38 + h), (15 - 4 * sw, 58 + h), hand], 15, 8, FUR)
+    p.flush(4, **kw); claw(hand[0], hand[1] + 3)
     p.poly([(41, 16 + h), (38, -1 + h), (51, 10 + h)], HIDE)
     p.poly([(51, 11 + h), (55, -2 + h), (60, 13 + h)], HIDE)
     p.flush(2, **kw)
@@ -468,18 +497,20 @@ def lobisomem(f):
     return p.done()
 
 
-def curupira(f):
+def curupira(t):
     p = Sculpt(56, 68)
-    s = f * 2 - 1
+    w = t * 2 * math.pi
+    s, b = math.sin(w), 1.6 * math.cos(2 * w) - 1
     sk, dk = (150, 84, 48), (120, 66, 38)
     kw = dict(grain=noise(68 * SS, 56 * SS, [(20, 18), (60, 50)], 3), bump=1.2, gloss=.18)
-    p.limb([(23, 46), (19, 56), (21, 63)], 9, 5.4, dk)
-    p.limb([(32, 46), (36, 56), (35, 63)], 9, 5.4, sk)
-    p.flush(3, **kw)
-    for x in (21, 35):                                            # pés virados para trás
-        p.blob([(x + 3, 61), (x + 3, 67), (x - 12, 67.4), (x - 13, 65), (x - 4, 62)], sk)
-    p.flush(2, **kw)
-    p.limb([(20, 36), (10, 43), (12, 51 + f * 2)], 6, 4.6, dk)
+    for hx, ph, col in ((30, .5, dk), (25, 0, sk)):               # pés virados para trás
+        dx, up = foot(t, ph, 9, 7, .5)
+        x, y = 30 + dx, 63 - up
+        p.limb([(hx, 46), knee((hx, 46), (x, y), 10, 10, -1), (x, y)], 9, 5.4, col)
+        p.flush(3, **kw)
+        p.blob([(x + 3, y - 2), (x + 3, y + 4), (x - 12, y + 4.4), (x - 13, y + 2), (x - 4, y - 1)], col)
+        p.flush(2, **kw)
+    p.limb([(20, 36), (11 - 3 * s, 43), (13 + 5 * s, 50 - 2 * abs(s))], 6, 4.6, dk)
     p.flush(2, **kw)
     p.blob([(18, 35), (27, 31), (37, 35), (35, 47), (27, 52), (19, 47)], sk)
     p.flush(4.5, **kw)
@@ -488,10 +519,10 @@ def curupira(f):
         x = 18 + i * 1.2
         p.poly([(x - 1.6, 46), (x + 1.6, 46), (x + r.uniform(-2, 2), 56 + r.uniform(-2, 1))], mix((58, 96, 40), (96, 110, 44), r.random()))
     p.flush(1.5)
-    p.limb([(35, 37), (46, 35 - f * 4), (47, 24 - f * 4)], 6, 4.6, sk)
-    p.ell(47, 22 - f * 4, 3, 3.4, sk)
+    p.limb([(35, 37), (46, 34 - 2 * s), (47, 23 - 3 * s)], 6, 4.6, sk)
+    p.ell(47, 21 - 3 * s, 3, 3.4, sk)
     p.flush(2.2, **kw)
-    p.fire(27, 10, 40, 36, 70, f / 2, .3 * s)                     # cabelo de fogo
+    p.fire(27, 10, 40, 36, 70, t, .3 * s)                     # cabelo de fogo
     p.ell(16.5, 26, 3, 4, dk); p.ell(38, 26, 3, 4, dk)
     p.flush(1.5, **kw)
     p.blob([(17, 24), (20, 16), (27, 14), (35, 16), (38, 24), (34, 33), (27, 36.5), (20, 33)], sk)
@@ -508,12 +539,15 @@ def curupira(f):
     return p.done()
 
 
-def caipora(f):
+def caipora(t):
     p = Sculpt(92, 76)
-    b = f * 2
+    b = 1.2 + 1.2 * math.cos(t * 4 * math.pi)
     gr = p.grain(12, .3, 1.8, 8)
-    legs = ([((24, 54), (18, 62), (12, 72)), ((32, 56), (36, 64), (34, 74)), ((58, 54), (64, 62), (72, 70)), ((52, 56), (50, 64), (44, 72))] if f == 0 else
-            [((24, 54), (28, 62), (30, 74)), ((32, 56), (28, 64), (20, 72)), ((58, 54), (56, 64), (54, 74)), ((52, 56), (58, 64), (66, 72))])
+    legs = []                                                     # trote: as patas andam em diagonal
+    for hx, hy, ph, sd in ((30, 56, .5, -1), (24, 55, 0, -1), (58, 55, 0, 1), (53, 56, .5, 1)):
+        dx, up = foot(t, ph, 8, 6, .5)
+        c = (hx + dx, 74 - up)
+        legs.append(((hx, hy), knee((hx, hy), c, 10, 11, sd), c))
     boar, sk = (104, 82, 66), (138, 78, 46)
     for i, (a, k, c) in enumerate(legs):
         p.limb([a, k, c], 9, 4, boar)
@@ -544,7 +578,7 @@ def caipora(f):
     p.limb([(43, 40 - b), (55, 45 - b), (53, 55 - b)], 8, 5, sk)
     p.limb([(47, 26 - b), (58, 30 - b), (62, 24 - b)], 5.6, 4.4, sk)
     p.flush(2.4, **kw)
-    p.fire(39, 5 - b, 32, 25, 90, f / 2, -.6)
+    p.fire(39, 5 - b, 32, 25, 90, t, -.6)
     p.ell(42, 14 - b, 8, 8.6, sk)
     p.flush(4, **kw)
     for x in (40, 46.4):
@@ -554,11 +588,11 @@ def caipora(f):
     return p.done()
 
 
-GHOSTS = {"MULA": (mula, 4), "BOITATA": (boitata, 4), "LOBO": (lobisomem, 2), "CURUPIRA": (curupira, 2), "CAIPORA": (caipora, 2)}
+GHOSTS = {"MULA": mula, "BOITATA": boitata, "LOBO": lobisomem, "CURUPIRA": curupira, "CAIPORA": caipora}
 
 
 def make_ghost(name, f):
-    add(f"{name}{f}", GHOSTS[name][0](f), dither=True)
+    add(f"{name}{f}", GHOSTS[name](f if name == "BOITATA" else f / GAIT[name]), dither=True)
 
 
 # ---------------------------------------------------------------- quintal
@@ -1338,7 +1372,7 @@ def main(outdir):
     latin = "".join(chr(c) for c in range(33, 127)) + "ÀÁÂÃÄÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜàáâãäçèéêëìíîïñòóôõöùúûüºª"
     big = "0123456789!%():.,-+?ABCDEFGHIJKLMNOPQRSTUVWXYZÁÂÃÇÉÊÍÓÔÕÚabcdefghijklmnopqrstuvwxyzáãçéêíóôõú"
     fonts = [make_font("FONT_S", FONT_TEXT, 13, 1.30, latin, True), make_font("FONT_L", FONT, 19, 1.55, big, True)]
-    jobs = [("make_yard",), ("make_band",)] + [("make_ghost", n, f) for n, (_, k) in GHOSTS.items() for f in range(k)]
+    jobs = [("make_yard",), ("make_band",)] + [("make_ghost", n, f) for n, k in GAIT.items() for f in range(k)]
     jobs += [("make_notes",), ("make_highway",), ("make_faces",), ("make_hud",), ("make_powers",)]
     jobs.insert(0, ("make_picture",))
     with ProcessPoolExecutor() as ex:

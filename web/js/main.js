@@ -1,7 +1,7 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, cut, W, H } from './art.js';
 import { drawYard, loadYard, yardCost } from './yard.js';
-import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, lyricAt, resetView } from './view.js';
+import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView } from './view.js';
 import { Play } from './game.js';
 import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
@@ -18,7 +18,7 @@ const input = new Input(), feel = new Feel((ms, force) => input.buzz(ms, force))
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, ...saved };
+const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, ...saved };
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0;
@@ -122,11 +122,36 @@ async function findLyrics(song) {
   lyrics = found;
   setLyrics(opt.lyrics ? found : []);
 }
-function drawLyricsButton() { $('#letras').textContent = `Letras na tela: ${opt.lyrics ? 'ligada' : 'desligada'}`; $('#letras').setAttribute('aria-pressed', opt.lyrics); }
 
-function drawSilent() {
+/* ------------------------------------------------ opções */
+
+const OPTIONS = [                                           // chave, nome, explicação
+  ['bar', 'Barra de notas', 'O que você já tocou, no topo'], ['lyrics', 'Letra', 'Os versos no tempo da música'],
+  ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
+  ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['silent', 'Jogar sem ouvir', 'Luz na borda e vibração na batida'],
+];
+function drawOptions() {
   feel.on = opt.silent;
-  document.querySelectorAll('.sem-ouvir').forEach(b => { b.textContent = `Jogar sem ouvir: ${opt.silent ? 'ligado' : 'desligado'}`; b.setAttribute('aria-pressed', opt.silent); });
+  for (const k in shown) shown[k] = opt[k];
+  document.querySelectorAll('#opcoes-lista button').forEach(b => { const on = opt[b.dataset.opt]; b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'Ligado' : 'Desligado'; });
+}
+function setupOptions() {
+  $('#opcoes-lista').replaceChildren(...OPTIONS.map(([k, name, help]) => {
+    const b = document.createElement('button'), t = document.createElement('span'), h = document.createElement('small'), v = document.createElement('b');
+    b.type = 'button'; b.dataset.opt = k; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', name); b.title = help;
+    t.textContent = name; h.textContent = help; t.append(h); b.append(t, v);
+    b.onclick = () => {
+      opt[k] = !opt[k];
+      store();
+      drawOptions();
+      if (k === 'silent' && opt.silent) input.buzz(120, 0.8);
+      if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []); }
+    };
+    return b;
+  }));
+  document.querySelectorAll('.abrir-opcoes').forEach(b => { b.onclick = () => $('#opcoes').showModal(); });
+  $('#fechar-opcoes').onclick = () => $('#opcoes').close();
+  drawOptions();
 }
 
 function restart(delay = 0) {
@@ -141,6 +166,7 @@ function restart(delay = 0) {
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
   setLyrics(opt.lyrics && lyrics || []);
+  setChords(chart.chords);
   chart.beatI = 0;
   over = 0;
   resetView();
@@ -205,8 +231,8 @@ function menuPad() {
   if (down & (1 << 13 | 1 << 15)) all[(i + 1) % all.length]?.focus();
   if (down & (1 << 12 | 1 << 14)) all[(i - 1 + all.length) % all.length]?.focus();
   if (down & 1) document.activeElement?.click();
-  if (down & 1 << 9 && screen === 'pausa') resume();
-  if (down & 2 && $('#rom').open) $('#rom').close();
+  if (down & 1 << 9 && screen === 'pausa' && !document.querySelector('dialog[open]')) resume();
+  if (down & 2) document.querySelector('dialog[open]')?.close();
 }
 
 function frame(t) {
@@ -530,15 +556,7 @@ function setup() {
   $('#tocar').onclick = begin;
   $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else show('menu'); };
   $('#voltar').onclick = resume;
-  drawSilent();
-  document.querySelectorAll('.sem-ouvir').forEach(b => { b.onclick = () => { opt.silent = !opt.silent; store(); drawSilent(); if (opt.silent) input.buzz(120, 0.8); }; });
-  drawLyricsButton();
-  $('#letras').onclick = () => {
-    opt.lyrics = !opt.lyrics;
-    store();
-    drawLyricsButton();
-    if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []);
-  };
+  setupOptions();
   $('#botao-pausa').onclick = () => { if (match) input.cmds.push('pause'); else pause(); };
   document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => restart(); });
   document.querySelectorAll('.sair').forEach(b => { b.onclick = toMenu; });
@@ -549,7 +567,7 @@ function setup() {
   const label = () => { $('#atraso-valor').textContent = `${opt.offset} ms`; };
   off.oninput = () => { opt.offset = +off.value; label(); store(); };
   label();
-  addEventListener('keydown', e => { if (e.code === 'Escape' && screen === 'pausa' && !e.repeat) resume(); });
+  addEventListener('keydown', e => { if (e.code === 'Escape' && screen === 'pausa' && !e.repeat && !document.querySelector('dialog[open]')) resume(); });
   addEventListener('pointerdown', () => snd.wake().then(() => screen === 'menu' && snd.ambience(true)), { once: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 }

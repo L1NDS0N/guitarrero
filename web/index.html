@@ -29,7 +29,7 @@
     <h2>Dificuldade</h2><div class="opcoes op-diff" role="group" aria-label="Dificuldade"></div>
     <h2>Trilhas</h2><div class="opcoes op-lanes" role="group" aria-label="Trilhas"></div>
     <h2>Velocidade</h2><div class="opcoes op-speed" role="group" aria-label="Velocidade da esteira"></div>
-    <button type="button" class="sem-ouvir" title="Luz na borda e vibração no tempo da música"></button>
+    <button type="button" class="abrir-opcoes" aria-haspopup="dialog">Opções</button>
     <p id="resumo" aria-live="polite"></p>
     <button type="button" id="tocar" class="principal" data-foco>Tocar</button>
     <div class="botoes precisa-rede" hidden><button type="button" id="abrir-online">Jogar com alguém</button><button type="button" id="abrir-ranking">Ranking</button></div>
@@ -49,8 +49,7 @@
 <section class="papel cartaz" data-in="pausa" hidden>
   <h2 id="pausa-frase" class="frase"></h2>
   <h3>Velocidade da esteira</h3><div class="opcoes op-speed" role="group" aria-label="Velocidade da esteira"></div>
-  <button type="button" id="letras"></button>
-  <button type="button" class="sem-ouvir"></button>
+  <button type="button" class="abrir-opcoes" aria-haspopup="dialog">Opções</button>
   <label for="atraso">Atraso do som <output id="atraso-valor"></output></label>
   <input type="range" id="atraso" min="-150" max="300" step="5">
   <div class="botoes">
@@ -116,6 +115,12 @@
   <p id="estudio-aviso" role="status"></p>
   <ul id="estudio-lista"></ul>
   <button type="button" id="fechar-estudio">Fechar</button>
+</dialog>
+
+<dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
+  <h2 id="opcoes-titulo">Opções</h2>
+  <div id="opcoes-lista"></div>
+  <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
 </dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">

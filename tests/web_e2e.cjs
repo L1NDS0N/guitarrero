@@ -40,6 +40,7 @@ function data() {                                           // notas válidas e 
 }
 
 const PHRASES = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/phrases.json')));
+const option = async (p, where, name) => { await p.locator(`${where} .abrir-opcoes`).click(); await p.getByRole('switch', { name, exact: true }).click(); await p.click('#fechar-opcoes'); };
 const said = (kinds, s) => {                                // a frase saiu de um molde de um destes grupos
   const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), any = k => PHRASES[k].map(esc).join('|');
   return kinds.some(k => PHRASES[k].some(t => new RegExp(`^${t.split(/([\^*@])/).map(x => x === '^' ? `(?:(?:${any('open')}|${any('hail')}), )?` : x === '*' ? `(?:${any('punch')})` : x === '@' ? `(?:, (?:${any('voc')}))?` : esc(x)).join('')}$`).test(s)));
@@ -265,10 +266,58 @@ const cases = {
     await p.evaluate(() => { guitarrero.play.auto = false; }); await when(3, 150, 'corda-arrebenta');
     return [p, 'vibra, engrossa na nota segurada, afrouxa e arrebenta na hora certa, sem passar da pista'];
   },
+  async acordes() {                                         // acordes, cor da esteira, barra de notas e a tela de opções
+    const p = await open('?auto'), ch = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/charts/coco-do-lobisomem.json')));
+    const pure = await p.evaluate(async () => {
+      const { chordColor, chordAt, boardColor } = await import('./js/chords.js'), L = [[1000, 'C'], [2000, 'Gm'], [3000, 'Bbdim']];
+      const all = 'C C# D Eb E F F# G Ab A Bb B'.split(' ').flatMap(n => [n, n + 'm', n + 'dim']).map(n => String(chordColor(n)));
+      return { at: [999, 1000, 2500, 9e9].map(t => chordAt(L, t)), none: boardColor(L, 0), fade: boardColor(L, 2000) === String(chordColor('C')), full: boardColor(L, 2200) === String(chordColor('Gm')), n: new Set(all).size, same: String(chordColor('C')) === String(chordColor('C7')) && String(chordColor('Eb')) === String(chordColor('D#')) };
+    });
+    assert.deepStrictEqual(pure, { at: [-1, 0, 1, 2], none: null, fade: true, full: true, n: 36, same: true });
+    assert(ch.chords.length > 5 && ch.chords.every(([t, n], i) => /^[A-G][b#]?(m7|m|7M|7|dim)?$/.test(n) && (!i || t > ch.chords[i - 1][0])));
+    await begin(p, 'Coco do Lobisomem', 'Difícil', 5);
+    const rail = want => p.evaluate(want => {              // o ponto da borda esquerda, no meio da esteira, mais perto da cor pedida
+      const d = document.querySelector('#jogo').getContext('2d').getImageData(212, 230, 10, 1).data;
+      return [...Array(10).keys()].map(x => [...d.slice(x * 4, x * 4 + 3)]).sort((a, b) => Math.hypot(...a.map((v, i) => v - want[i])) - Math.hypot(...b.map((v, i) => v - want[i])))[0];
+    }, want);
+    const seen = new Set();
+    for (const [t, n] of ch.chords.slice(0, 4)) {
+      await at(p, t + 350);
+      const want = await p.evaluate(async n => (await import('./js/chords.js')).chordColor(n), n), got = await rail(want);
+      assert(want.every((v, i) => Math.abs(v - got[i]) < 40), `borda em ${n}: ${got}, esperado ${want}`);
+      seen.add(n);
+    }
+    await p.evaluate(() => { guitarrero.play.auto = false; }); await p.waitForFunction(() => guitarrero.play.misses > 2); await p.evaluate(() => { guitarrero.play.auto = true; });
+    await p.waitForTimeout(1500);
+    await shot(p, 'acordes');
+    // Em cada nota que passou, a cor da barra naquele ponto: viva no acerto, apagada no erro (o fundo atravessa um pouco)
+    const sat = await p.evaluate(len => {
+      const { play } = guitarrero, d = document.querySelector('#jogo').getContext('2d').getImageData(0, 5, 640, 1).data, r = { hit: [], miss: [] };
+      for (const o of play.notes.slice(0, play.first)) {
+        const x = Math.round(7 + o.ms / len * (592 - 6) + 3), v = [-1, 0, 1].map(k => { const c = [...d.slice((x + k) * 4, (x + k) * 4 + 3)]; return Math.max(...c) - Math.min(...c); });
+        if (play.notes.some(q => q !== o && Math.abs(q.ms - o.ms) / len * 592 < 4)) continue;   // coladas: uma cobre a outra
+        r[o.st === 1 ? 'hit' : 'miss'].push(o.st === 1 ? Math.max(...v) : Math.min(...v));
+      }
+      return r;
+    }, JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/catalog.json'))).songs.find(s => s.id === ch.id).length_ms);
+    const mid = a => a.sort((x, y) => x - y)[a.length >> 1];
+    assert(sat.hit.length > 5 && sat.miss.length > 0 && mid(sat.hit) > 90 && mid(sat.miss) < 45, `barra: ${JSON.stringify(sat)}`);
+    await p.keyboard.press('Escape');
+    await p.locator('[data-in=pausa] .abrir-opcoes').click();
+    await shot(p, 'opcoes');
+    for (const name of ['Barra de notas', 'Acordes', 'Cor do acorde', 'Cordas vibrando']) await p.getByRole('switch', { name, exact: true }).click();
+    await p.keyboard.press('Escape');                       // fecha as opções, não a pausa
+    assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'pausa');
+    const kept = await p.evaluate(() => JSON.parse(localStorage.guitarrero)); assert.deepStrictEqual([kept.bar, kept.chords, kept.tint, kept.strings], [false, false, false, false]);
+    await p.click('#voltar'); await p.waitForTimeout(1200);
+    await shot(p, 'acordes-desligados');
+    const wood = await p.evaluate(() => guitarrero.play.spOn) ? [80, 200, 255] : [226, 140, 70], got = await rail(wood); assert(wood.every((v, i) => Math.abs(v - got[i]) < 40), `borda de madeira: ${got}`);
+    return [p, `cor certa em ${seen.size} acordes, barra com acerto e erro, opções guardadas`];
+  },
   async semouvir() {                                        // luz e vibração na batida, palavra e vibração longa no erro
     const p = await open('?');
     await p.evaluate(() => { window.buzzes = []; Object.defineProperty(navigator, 'vibrate', { value: ms => { buzzes.push([Math.round(guitarrero.now()), ms]); return true; } }); });
-    await p.locator('#menu .sem-ouvir').click();
+    await option(p, '#menu', 'Jogar sem ouvir');
     await p.evaluate(() => { buzzes.length = 0; });
     await shot(p, 'sem-ouvir-menu');
     await begin(p, 'Coco do Lobisomem', 'Fácil', 5);
@@ -290,7 +339,7 @@ const cases = {
       return n;
     });
     assert(fast > 15 && fast <= 30, `pulsos em 10 s: ${fast}`);
-    await p.locator('[data-in=pausa] .sem-ouvir').click();
+    await option(p, '[data-in=pausa]', 'Jogar sem ouvir');
     assert.strictEqual(await p.evaluate(() => { buzzes.length = 0; return JSON.parse(localStorage.guitarrero).silent; }), false);
     await p.click('#voltar');
     await at(p, 9500);
@@ -312,9 +361,9 @@ const cases = {
     await shot(p, 'letra-lrclib');
     assert.strictEqual(asked.length, 2, asked.join());
     await p.keyboard.press('Escape');
-    await p.getByRole('button', { name: 'Letras na tela: ligada' }).click();
+    await option(p, '[data-in=pausa]', 'Letra');
     assert.strictEqual(await p.evaluate(() => guitarrero.lyric), '');
-    await p.getByRole('button', { name: 'Letras na tela: desligada' }).click();
+    await option(p, '[data-in=pausa]', 'Letra');
     await p.locator('[data-in=pausa] .sair').click();
     await p.unroute('https://lrclib.net/**');
     await p.route('https://lrclib.net/**', r => { asked.push('de novo'); return r.abort(); });

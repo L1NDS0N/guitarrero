@@ -137,11 +137,26 @@ def lane_of(g):
     return [0, 1, 2, 3, 4][(g + 1) % 5] if g >= -1 else 0
 
 
-def make_chart(name, bpm, ev, bs, sp, solos):
+NOTES = "C C# D Eb E F F# G Ab A Bb B".split()
+
+
+def chord_events(root, form):
+    """Os acordes que a sanfona faz: [Events] do notes.chart, só quando muda."""
+    out, last = [], None
+    for b, part in enumerate(form):
+        deg = CHORDS[b % 4] if part in "CS" else 0
+        name = NOTES[midi(deg, root) % 12] + ("dim" if deg == 3 else "")
+        if name != last:
+            out.append(f'  {b * RES * 4} = E "chord {name}"')
+        last = name
+    return out
+
+
+def make_chart(name, bpm, ev, bs, sp, solos, chords=()):
     q = RES // 4
     L = ["[Song]", "{", f'  Name = "{name}"', '  Artist = "Trio Fogueira"', "  Offset = 0",
          f"  Resolution = {RES}", "}", "[SyncTrack]", "{", "  0 = TS 4", f"  0 = B {int(bpm * 1000)}", "}",
-         "[Events]", "{", "}"]
+         "[Events]", "{", *chords, "}"]
     for inst, diff, step, lanes in ((i, *d) for i in ("Single", "DoubleBass") for d in
                                     (("Expert", 1, 5), ("Hard", 2, 5), ("Medium", 4, 4), ("Easy", 8, 3))):
         L += [f"[{diff}{inst}]", "{"]
@@ -180,7 +195,7 @@ def make_song(dest, name, bpm, root, form, seed):
         lrc = Path(__file__).resolve().parent.parent / "assets/lyrics" / f"{name}.lrc"
         if lrc.exists():
             (d / "lyrics.lrc").write_bytes(lrc.read_bytes())
-        (d / "notes.chart").write_text(make_chart(name, bpm, ev, bs, sp, solos), encoding="utf-8")
+        (d / "notes.chart").write_text(make_chart(name, bpm, ev, bs, sp, solos, chord_events(root, form)), encoding="utf-8")
         with wave.open(str(d / "song.wav"), "wb") as w:
             w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
             w.writeframes((pcm.clip(-1, 1) * 32767).astype("<i2").tobytes())

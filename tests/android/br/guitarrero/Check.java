@@ -176,7 +176,25 @@ public final class Check {
             }
             must(worst <= 200 && off <= 25 + step / 2, "relógio, degrau " + step + ", salto " + jump + ": " + worst + " ms fora, desvio " + off);
         }
-        System.out.println("  ok   relógio: 40 engasgos, saltos e leituras ruins, no máximo 200 ms fora");
+        // Som que para de andar uma ou duas vezes, também em aparelho lento
+        int[][] stalls = {{0, 180, 0, 0}, {0, 470, 0, 0}, {0, 240, 500, 740}};
+        int runs = 0;
+        for (int frame : new int[] {16, 45, 85}) for (int step : new int[] {1, 23, 46}) for (int[] s : stalls) for (int seed = 0; seed < 40; seed++, runs++) {
+            Random r = new Random(seed);
+            Clock c = new Clock();
+            long t = 5000;
+            double music = -90;
+            c.start(0, t);
+            while (t < 12000) {
+                int dt = frame - frame / 4 + r.nextInt(frame / 2 + 1);
+                t += dt;
+                long k = t - 6400;
+                if (!(k > s[0] && k < s[1] || k > s[2] && k < s[3])) music += dt;
+                c.read((int) Math.max(0, Math.floor(music / step) * step), t);
+            }
+            must(c.longest <= 250 && Math.abs(c.at(t) - music) < 50, "relógio engasgado, quadro " + frame + ", degrau " + step + ", paradas " + s[1] + "/" + s[3] + ": " + c.longest + " ms fora, no fim " + (int) (c.at(t) - music));
+        }
+        System.out.println("  ok   relógio: 40 engasgos, saltos e leituras ruins, no máximo 200 ms fora; " + runs + " paradas do som, no máximo 250");
     }
 
     /** Vibra na batida e no erro, escreve o "IUUUH!" e desliga na pausa. */

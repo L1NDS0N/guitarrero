@@ -65,7 +65,7 @@ final class DeviceSound implements Sound {
     @Override public synchronized double position() {
         long t = SystemClock.elapsedRealtime();
         if (mp != null && playing && waiting && clock.at(t) >= silence) { mp.start(); waiting = false; clock.settle(t); }
-        else if (mp != null && playing && !waiting) clock.read(mp.getCurrentPosition() + silence, t);
+        else if (mp != null && playing && !waiting && mp.isPlaying()) clock.read(mp.getCurrentPosition() + silence, t);
         return clock.at(t);
     }
 

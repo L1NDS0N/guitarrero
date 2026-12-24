@@ -6,15 +6,15 @@ SUDO=""; [ "$(id -u)" = 0 ] || SUDO=sudo
 need=()
 command -v retroarch >/dev/null || need+=(retroarch)
 command -v chdman    >/dev/null || need+=(mame-tools)
-command -v xvfb-run  >/dev/null || need+=(xvfb)
+command -v xvfb-run  >/dev/null || need+=(xvfb libgl1-mesa-dri dbus-daemon)
 command -v ffmpeg    >/dev/null || need+=(ffmpeg)
 command -v cmake     >/dev/null || need+=(cmake)
 command -v ninja     >/dev/null || need+=(ninja-build)
 command -v unzip     >/dev/null || need+=(unzip)
 command -v g++       >/dev/null || need+=(build-essential)
-if [ ${#need[@]} -gt 0 ]; then 
+if [ ${#need[@]} -gt 0 ]; then   # sem os recomendados: o RetroArch puxaria o MAME inteiro
   net=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)   # espelho mudo não trava a instalação
-  $SUDO apt-get "${net[@]}" update -q; $SUDO apt-get "${net[@]}" install -y -q "${need[@]}"
+  $SUDO apt-get "${net[@]}" update -q; $SUDO apt-get "${net[@]}" install -y -q --no-install-recommends "${need[@]}"
 fi
 python3 -c "import PIL, numpy" 2>/dev/null || python3 -m pip install -q -r "$(dirname "$0")/../requirements.txt" \
   || $SUDO apt-get install -y -q python3-pil python3-numpy

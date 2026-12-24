@@ -1,10 +1,12 @@
 // Estúdio: músicas da própria pessoa, convertidas e guardadas só neste navegador (IndexedDB). Nada é enviado.
 import { RATE } from './transcribe.js';
+import { zip, unzip } from './disc.js';
 
 const MAX_MB = 100, MIN_S = 15, MAX_S = 720;
 const WHY = {
   curta: 'A música precisa ter pelo menos 15 segundos.', longa: 'A música passa de 12 minutos.', grande: `O arquivo passa de ${MAX_MB} MB.`,
   muda: 'Não achei batidas nesta gravação.', formato: 'O navegador não abriu este arquivo. Tente MP3, M4A, OGG ou WAV.', espaco: 'Não coube no espaço do navegador. Apague alguma música e tente de novo.',
+  copia: 'Este arquivo não é uma cópia das Minhas Músicas.',
 };
 export const why = code => WHY[code] ?? 'A conversão falhou. Tente de novo.';
 const fail = code => Object.assign(new Error(code), { code });
@@ -29,6 +31,7 @@ export const list = async () => (await store('readonly', s => done(s.getAll())).
 export const save = (...songs) => store('readwrite', s => Promise.all(songs.map(x => done(s.put(x)))));
 export const remove = id => store('readwrite', (s, f) => Promise.all([done(s.delete(id)), done(f.delete(id))]));
 export const open = id => store('readonly', (_, f) => done(f.get(id)));      // { audio: Blob, chart }
+export const saveChords = (id, chords) => store('readwrite', async (_, f) => { const v = await done(f.get(id)); v.chart.chords = chords; await done(f.put(v, id)); });
 
 /* ------------------------------------------------ nome e artista */
 
@@ -85,4 +88,34 @@ export async function convert(file, meta, lead, step) {
   } catch { throw fail('espaco'); }
   navigator.storage?.persist?.().catch(() => {});           // pede ao navegador para não apagar sozinho
   return song;
+}
+
+/* ------------------------------------------------ cópia de segurança */
+
+/** Tudo do estúdio num arquivo só, para guardar ou levar para outro navegador. */
+export async function backup(songs) {
+  const files = [{ name: 'musicas.json', blob: new Blob([JSON.stringify({ guitarrero: 1, songs })]) }];
+  for (const s of songs) {
+    const f = await open(s.id);
+    if (f) files.push({ name: `${s.id}.json`, blob: new Blob([JSON.stringify(f.chart)]) }, { name: `${s.id}.som`, blob: f.audio });
+  }
+  return zip(files);
+}
+/** Põe de volta as músicas que ainda não estão em now. Devolve as novas. */
+export async function restore(file, now) {
+  let all, list;
+  try { all = await unzip(file); list = JSON.parse(await all['musicas.json'].text()); } catch { throw fail('copia'); }
+  if (list.guitarrero !== 1 || !Array.isArray(list.songs)) throw fail('copia');
+  const out = [];
+  let order = now.length ? now[now.length - 1].order + 1 : 0;
+  for (const s of list.songs) {
+    const audio = all[`${s.id}.som`], notes = all[`${s.id}.json`];
+    if (!/^meu-\w+$/.test(s.id) || !audio || !notes || now.some(x => x.id === s.id || x.src === s.src)) continue;
+    const chart = JSON.parse(await notes.text()), text = (v, n) => String(v ?? '').slice(0, n);
+    const song = { id: s.id, own: true, src: text(s.src, 300), length_ms: Number(s.length_ms) || 0, notes: chart.notes.map(d => d.length), title: text(s.title, 60) || 'Sem nome', artist: text(s.artist, 60), tab: text(s.tab, 30) || 'Minhas músicas', order: order++ };
+    const sound = new Blob([await audio.arrayBuffer()]);     // solta do arquivo da cópia, que a pessoa pode apagar
+    try { await store('readwrite', (a, f) => Promise.all([done(a.put(song)), done(f.put({ audio: sound, chart }, s.id))])); } catch { throw fail('espaco'); }
+    out.push(song);
+  }
+  return out;
 }

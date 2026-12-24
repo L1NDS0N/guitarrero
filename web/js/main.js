@@ -8,7 +8,10 @@ import * as snd from './sound.js';
 import { Net } from './net.js';
 import { lyricsFor } from './lyrics.js';
 import { Feel } from './feel.js';
+import { chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
+import * as burner from './burn.js';
+import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
 import { phrase, rate, setPhrases } from './phrases.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
@@ -207,7 +210,7 @@ function restart(delay = 0) {
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
   setLyrics(opt.lyrics && lyrics || []);
-  setChords(chart.chords);
+  setChords(merged(chart.chords ?? []));
   chart.beatI = 0;
   over = 0;
   resetView();
@@ -225,7 +228,41 @@ function pause() {
   pausedAt = Math.max(0, snd.position());
   snd.stop();
   $('#pausa-frase').textContent = phrase('pause');
+  wrong = null;
+  fixing = Math.max(0, chordAt(chart.chords ?? [], pausedAt));
+  $('#acerto').open = false;
+  drawFix();
   show('pausa');
+}
+// Na pausa, a pessoa troca o acorde que ouviu errado. Só nas músicas dela
+let fixing = 0, wrong = null;                               // wrong: a última troca, [de, para], para repetir nos iguais
+function drawFix() {
+  const l = chart.chords ?? [];
+  $('#acerto').hidden = !sel.own || !opt.chords || !l.length;
+  if ($('#acerto').hidden) return;
+  $('#acerto-qual').textContent = `${l[fixing][1]} (${mmss(Math.max(0, l[fixing][0] - cat.lead_ms))})`;
+  $('#acerto-antes').disabled = !fixing; $('#acerto-depois').disabled = fixing === l.length - 1;
+  $('#acerto-palpites').replaceChildren(...guesses(l, fixing).map(n => { const b = node('button', n); b.type = 'button'; b.onclick = () => fix(n); return b; }));
+  $('#acerto-outro').value = '';
+  const same = wrong ? l.filter(x => x[1] === wrong[0]).length : 0, all = $('#acerto-todos');
+  all.hidden = !same;
+  if (same) all.textContent = `Trocar também ${same === 1 ? 'o outro' : `os outros ${same}`} ${wrong[0]} por ${wrong[1]}`;
+}
+async function fix(name, all = false) {
+  const l = chart.chords;
+  if (all) for (const x of l) { if (x[1] === wrong[0]) x[1] = name; }
+  else { if (l[fixing][1] === name) return; wrong = [l[fixing][1], name]; l[fixing][1] = name; }
+  setChords(merged(l));
+  drawFix();
+  try { await studio.saveChords(sel.id, l); } catch { $('#acerto-qual').textContent = studio.why('espaco'); }
+}
+function setupFix() {
+  const step = d => () => { fixing += d; wrong = null; drawFix(); }, more = $('#acerto-outro');
+  $('#acerto-antes').onclick = step(-1);
+  $('#acerto-depois').onclick = step(1);
+  $('#acerto-todos').onclick = () => fix(wrong[1], true);
+  more.replaceChildren(new Option('Outro acorde...', ''), ...NOTES.flatMap(n => KINDS.map(k => new Option(n + k))));
+  more.onchange = () => { if (more.value) fix(more.value); };
 }
 function resume() {
   input.reset(opt.lanes);
@@ -560,8 +597,94 @@ async function setupStudio() {
   $('#fechar-estudio').onclick = () => $('#estudio').close();
   $('#estudio-escolher').onclick = () => $('#estudio-arquivos').click();
   $('#estudio-arquivos').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
+  $('#estudio-guardar').onclick = async () => {
+    const say = t => { $('#estudio-aviso').textContent = t; };
+    say('Juntando as músicas...');
+    try { save(await studio.backup(own), 'minhas-musicas-guitarrero.zip'); say('Cópia pronta: guarde o arquivo baixado.'); } catch (e) { say(studio.why(e.code)); }
+  };
+  $('#estudio-trazer').onclick = () => $('#estudio-copia').click();
+  $('#estudio-copia').onchange = async e => {
+    const f = e.target.files[0], say = t => { $('#estudio-aviso').textContent = t; };
+    e.target.value = '';
+    if (!f) return;
+    say('Abrindo a cópia...');
+    try {
+      const got = await studio.restore(f, own);
+      own.push(...got);
+      mergeOwn();
+      say(got.length ? `${got.length === 1 ? '1 música voltou' : `${got.length} músicas voltaram`} para a lista.` : 'As músicas desta cópia já estão na lista.');
+    } catch (x) { own = await studio.list(); mergeOwn(); say(studio.why(x.code)); }
+  };
+  setupDisc();
+  setupFix();
   own = await studio.list();
   mergeOwn();
+}
+
+/* ------------------------------------------------ disco de PS1 */
+
+function save(blob, name) {
+  const a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+let burning = false, burnt = '';
+function dropDisc() {                                        // mudou a escolha: o disco pronto não vale mais
+  if (burnt) URL.revokeObjectURL(burnt);
+  burnt = '';
+  $('#disco-baixar').hidden = true; $('#disco-fazer').hidden = false;
+}
+const discSongs = () => [...own, ...cat.songs.filter(s => !s.own)].filter(s => document.getElementById(`disco-${s.id}`)?.checked);
+function sumDisc() {
+  const l = discSongs(), { ms, bytes } = burner.measure(l, cat.lead_ms), over = ms > MAX_MS || l.length > MAX_SONGS;
+  $('#disco-soma').textContent = !l.length ? 'Escolha pelo menos uma música.' : `${l.length === 1 ? '1 música' : `${l.length} músicas`}, ${mmss(ms)} de som, cerca de ${Math.round(bytes / 1e6)} MB. ${
+    over ? `Passou do limite: ${MAX_SONGS} músicas ou ${MAX_MS / 60000} minutos.` : ms > CDR_MS ? 'Passa de 74 minutos: roda em emulador, mas não cabe num CD gravado.' : ''}`;
+  $('#disco-fazer').disabled = burning || !l.length || over;
+}
+function drawDisc() {
+  const box = $('#disco-lista'), groups = [own, cat.songs.filter(s => !s.own)];
+  box.replaceChildren(node('legend', 'Músicas'), ...groups.flatMap((l, g) => l.map(s => {
+    const row = node('label', ''), c = document.createElement('input');
+    c.type = 'checkbox'; c.id = `disco-${s.id}`; c.checked = !g || !own.length;
+    c.onchange = () => { dropDisc(); sumDisc(); };
+    row.append(c, node('span', s.title), node('small', `${g ? 'do jogo, ' : ''}${mmss(s.length_ms - cat.lead_ms)}`));
+    return row;
+  })));
+  $('#disco-nome').value ||= opt.disc || 'Meu Guitarrêro';
+  sumDisc();
+}
+async function makeDisc() {
+  const say = t => { $('#disco-aviso').textContent = t; }, bar = $('#disco-barra'), name = $('#disco-nome').value.trim() || 'Meu Guitarrêro';
+  const names = Object.fromEntries(cat.categories.map(k => [k.id, k.name])), list = discSongs().map(s => ({ ...s, tab: names[s.category] ?? '' }));
+  const lock = on => { burning = on; bar.hidden = !on; $('#disco-nome').disabled = $('#disco-lista').disabled = on; sumDisc(); };
+  opt.disc = name; store();
+  dropDisc();
+  lock(true);
+  try {
+    const open = async s => {
+      const f = s.own && await studio.open(s.id);
+      if (s.own && !f) throw Object.assign(new Error('sumiu'), { code: 'sumiu' });
+      const load = async u => { const r = await fetch(u).catch(() => null); if (!r?.ok) throw Object.assign(new Error('rede'), { code: 'rede' }); return r; };
+      const audio = s.own ? await f.audio.arrayBuffer() : await (await load(AUDIO + s.audio)).arrayBuffer(), chart = s.own ? f.chart : await (await load(DATA + s.chart)).json();
+      return { audio, chart, verses: await lyricsFor(lyricsApi, s, chart, cat.lead_ms), silent: s.own ? 0 : cat.lead_ms };
+    };
+    const { blob, name: file } = await burner.burn(list, name, cat.lead_ms, open, (t, v) => { say(`${t}...`); bar.value = v; }), a = $('#disco-baixar');
+    a.href = burnt = URL.createObjectURL(blob);
+    a.download = file;
+    a.textContent = `Baixar o disco (${Math.round(blob.size / 1e6)} MB)`;
+    a.hidden = false; $('#disco-fazer').hidden = true;
+    say('Disco pronto.');
+    a.focus();
+  } catch (e) { say(burner.why(e.code)); }
+  lock(false);
+}
+function setupDisc() {
+  $('#abrir-disco').onclick = () => { $('#estudio').close(); if (!burning && !burnt) { drawDisc(); $('#disco-aviso').textContent = ''; } $('#disco').showModal(); };
+  $('#fechar-disco').onclick = () => { $('#disco').close(); drawStudio(); $('#estudio').showModal(); };
+  $('#disco-nome').oninput = dropDisc;
+  $('#disco-fazer').onclick = makeDisc;
+  burner.clean();                                           // sobra de um disco de outra visita
 }
 
 /* ------------------------------------------------ toque */

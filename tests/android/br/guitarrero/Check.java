@@ -128,6 +128,8 @@ public final class Check {
         }
         Chords c = new Chords(ms, n);
         for (int i = 0; i < seen.length(); i++) must(c.board(i * 37) == seen.getInt(i), "cor da esteira em " + i * 37 + " ms");
+        JSONArray tips = all.getJSONArray(4);
+        for (int i = 0; i < tips.length(); i++) must(new JSONArray(c.guesses(i)).toString().equals(tips.getJSONArray(i).toString()), "palpites de " + n[i] + ": " + c.guesses(i) + " x " + tips.getJSONArray(i));
         System.out.println("  ok   acordes: " + ms.length + " cores iguais às da web");
     }
 
@@ -174,7 +176,46 @@ public final class Check {
             }
             must(worst <= 200 && off <= 25 + step / 2, "relógio, degrau " + step + ", salto " + jump + ": " + worst + " ms fora, desvio " + off);
         }
-        System.out.println("  ok   relógio: 40 engasgos, saltos e leituras ruins, no máximo 200 ms fora");
+        // Som que para de andar uma ou duas vezes, também em aparelho lento
+        int[][] stalls = {{0, 180, 0, 0}, {0, 470, 0, 0}, {0, 240, 500, 740}};
+        int runs = 0;
+        for (int frame : new int[] {16, 45, 85}) for (int step : new int[] {1, 23, 46}) for (int[] s : stalls) for (int seed = 0; seed < 40; seed++, runs++) {
+            Random r = new Random(seed);
+            Clock c = new Clock();
+            long t = 5000;
+            double music = -90;
+            c.start(0, t);
+            while (t < 12000) {
+                int dt = frame - frame / 4 + r.nextInt(frame / 2 + 1);
+                t += dt;
+                long k = t - 6400;
+                if (!(k > s[0] && k < s[1] || k > s[2] && k < s[3])) music += dt;
+                c.read((int) Math.max(0, Math.floor(music / step) * step), t);
+            }
+            must(c.longest <= 250 && Math.abs(c.at(t) - music) < 50, "relógio engasgado, quadro " + frame + ", degrau " + step + ", paradas " + s[1] + "/" + s[3] + ": " + c.longest + " ms fora, no fim " + (int) (c.at(t) - music));
+        }
+        // A tela para no meio da largada, quando o jogo troca de qualidade, e o som pode parar junto
+        for (int frame : new int[] {16, 45, 85}) for (int gap : new int[] {300, 600, 1100}) for (int lost : new int[] {0, 60, 200, 600}) for (int early : new int[] {0, 60}) for (int seed = 0; seed < 20; seed++, runs++) {
+            Random r = new Random(seed);
+            Clock c = new Clock();
+            long t = 5000, since = -1, off = 0;
+            double music = -90;
+            boolean done = false;
+            c.start(0, t);
+            while (t < 9000) {
+                int dt = frame - frame / 4 + r.nextInt(frame / 2 + 1);
+                boolean stop = !done && t > 6500;
+                if (stop) { dt = gap; done = true; }
+                t += dt;
+                music += stop ? dt - Math.min(lost, gap) : dt;
+                if (!done && t > 6500) music -= early;      // já vinha saindo do lugar quando a tela parou
+                c.read((int) Math.max(0, Math.floor(music / 23) * 23), t);
+                if (t < 6400) continue;
+                if (Math.abs(c.at(t) - music) > 60) { if (since < 0) since = t; off = Math.max(off, t - since); } else since = -1;
+            }
+            must(c.longest <= 250 && off <= 250, "relógio depois da tela parada, quadro " + frame + ", parada " + gap + ", som perdeu " + lost + ": " + c.longest + " e " + off + " ms fora");
+        }
+        System.out.println("  ok   relógio: 40 engasgos, saltos e leituras ruins, no máximo 200 ms fora; " + runs + " paradas do som ou da tela, no máximo 250");
     }
 
     /** Vibra na batida e no erro, escreve o "IUUUH!" e desliga na pausa. */
@@ -274,7 +315,26 @@ public final class Check {
         w.tap(700, 260);                                    // Tocar
         w.until(() -> w.g.screen == Game.Screen.PLAY, 16, "tocar a música do estúdio");
         must(w.snd.silence == 2000 && w.g.song.title.equals("Baião Novo") && w.snd.loaded.startsWith("meu-"), "áudio do estúdio");
-        while (w.g.screen == Game.Screen.PLAY) { w.step(33); if (w.snd.pos > 9000 && w.snd.pos < 9034) w.shot("estudio-jogo"); }
+        while (w.g.screen == Game.Screen.PLAY) {
+            w.step(33);
+            if (w.snd.pos <= 9000 || w.snd.pos >= 9034) continue;
+            w.shot("estudio-jogo");
+            w.g.pause(); w.step(16);                        // corrige o acorde de agora e continua
+            int k = Math.max(0, w.g.chart.raw.at(9000));
+            String was = w.g.chart.raw.name[k], to = w.g.chart.raw.guesses(k).get(0);
+            w.tap(400 + 100, 37 + 14 + 178); w.step(16);
+            w.tap(400 - 190 + 30, 37 + 14 + 128); w.step(16);
+            must(!was.equals(to) && w.g.chart.raw.name[k].equals(to), "acorde corrigido: " + was + " por " + w.g.chart.raw.name[k]);
+            w.shot("acorde");
+            w.tap(400, 37 + 14 + 174); w.step(16);          // e nos outros iguais
+            must(!java.util.Arrays.asList(w.g.chart.raw.name).contains(was), "todos os " + was);
+            w.tap(400 + 100, 37 + 14 + 226); w.step(16);
+            w.tap(400 + 100, 37 + 14 + 226); w.step(16);
+            must(w.g.screen == Game.Screen.PLAY, "continuar depois de corrigir");
+            Library.Song mine = null;
+            for (Library.Song z : w.g.lib.songs) if (z.id.equals(w.g.song.id)) mine = z;
+            must(w.g.lib.chart(mine).raw.name[k].equals(to), "acorde guardado");
+        }
         must(w.g.rules.hits == w.g.rules.notes.length && w.g.rules.notes.length > 80, "robô: " + w.g.rules.hits + "/" + w.g.rules.notes.length);
 
         Files.write(new File(dir, "sobra.tmp").toPath(), new byte[10]);
@@ -290,6 +350,38 @@ public final class Check {
     }
     private static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;
+
+    /** Servidor ocupado: o download insiste. Música que não existe: desiste logo. */
+    static void download() throws Exception {
+        final int[] asked = {0, 0};
+        com.sun.net.httpserver.HttpServer s = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/", x -> {
+            boolean none = x.getRequestURI().getPath().contains("nada");
+            int n = ++asked[none ? 1 : 0];
+            byte[] b = "som".getBytes("UTF-8");
+            x.sendResponseHeaders(none ? 404 : n < 3 ? 503 : 200, b.length);
+            x.getResponseBody().write(b);
+            x.close();
+        });
+        s.start();
+        String was = Library.REMOTE;
+        Library.REMOTE = "http://127.0.0.1:" + s.getAddress().getPort() + "/";
+        Library.pause = 20;
+        try {
+            Library lib = new Phone(800, new HashMap<>(), null, true).g.lib;
+            Library.Song a = new Library.Song();
+            a.id = "teste-baixa"; a.audio = "tem.mp3";
+            new File(out, "cache").mkdirs();
+            new File(out, "cache/teste-baixa.mp3").delete();
+            must(lib.audio(a, v -> true).length() == 3 && asked[0] == 3, "insistir no download: " + asked[0]);
+            a.id = "teste-nada"; a.audio = "nada.mp3";
+            try { lib.audio(a, v -> true); must(false, "música que não existe"); } catch (java.io.IOException e) { must(asked[1] == 1, "404 repetido " + asked[1] + " vezes"); }
+            asked[0] = 0;
+            a.id = "teste-sai"; a.audio = "tem.mp3";
+            try { lib.audio(a, v -> false); must(false, "cancelar"); } catch (java.io.IOException e) { must(asked[0] == 1, "pediu de novo depois de cancelar"); }
+        } finally { Library.REMOTE = was; s.stop(0); }
+        System.out.println("  ok   download: insiste com o servidor ocupado, desiste do que não existe e para ao cancelar");
+    }
 
     /** Leitura igual à da web; busca, cache e tela com um LRCLIB de mentira. */
     static void lyrics(File cases) throws Exception {
@@ -512,6 +604,7 @@ public final class Check {
                 case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "relogio": clock(); break;
+                case "download": download(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;

@@ -91,6 +91,9 @@ input[type="range"] { width: 100%; accent-color: var(--urucum); }
 #fim-dados { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; text-align: left; }
 #fim-dados dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
+#acerto:not([hidden]) { display: block; }
+#acerto > * { margin-bottom: 8px; }
+#acerto-qual { flex: 2 1 auto; align-self: center; font-size: 1.3rem; }
 dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px 22px; }
 #online, #ranking { width: min(460px, calc(100vw - 24px)); }
 #online[open], #entrar { display: grid; gap: 10px; }
@@ -101,6 +104,14 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #estudio-lista li { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; padding-top: 14px; border-top: 1px solid rgba(42, 21, 16, .35); }
 #estudio-lista small, #estudio-lista .botoes { grid-column: 1 / -1; }
 #estudio-lista .botoes button { min-height: 44px; }
+#disco[open] { display: grid; gap: 10px; }
+#disco p { margin: 0; }
+#disco-aviso { min-height: 1.35em; color: #7a1f12; }
+#disco-lista { margin: 0; padding: 4px 12px; border: 2px solid var(--tinta); border-radius: 3px; max-height: 40dvh; overflow: auto; }
+#disco-lista label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+#disco-lista input { flex: none; width: 24px; height: 24px; accent-color: var(--urucum); }
+#disco-lista span { flex: 1; overflow-wrap: anywhere; }
+#disco-baixar { padding: 10px 16px; border-radius: 3px; background: var(--urucum); color: var(--cal); text-align: center; }
 #opcoes { width: min(560px, calc(100vw - 24px)); }
 #opcoes[open] { display: grid; gap: 12px; }
 #opcoes-lista { display: grid; gap: 6px; }

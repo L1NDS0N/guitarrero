@@ -53,6 +53,7 @@ LISTA
 make -s import FROM="$OUT/colecao" SONGS="$T" >"$OUT/import.log" 2>&1 || bad "make import"
 has import '^8 músicas importadas' 'Vol5: 4 músicas' 'Vol6: 3 músicas' 'Vol_Extras: 1 músicas'
 spawn letras python3 tests/lyrics_test.py "$SONGS" "$OUT/letras"
+spawn discoweb sh -c 'node tests/disc_test.mjs build/guitar_auto.exe build/disc dist/guitarrero.bin "$0/web" && python3 tests/headless.py "$0/web.cue" --frames 5300 --shot 380,1500 --press 300:x,400:x --out "$0/discoweb" --stamp' "$OUT"
 spawn pipeline python3 tests/pipeline_test.py "$SONGS" "$OUT/pipeline"
 make -s discs SONGS="$T" >"$OUT/discs.log" 2>&1 || { bad "make discs"; tail -5 "$OUT/discs.log"; }
 
@@ -93,7 +94,8 @@ has mula 'TELA\] carreira dupla' 'FIM2\] modo=2 .*vencedor=0' 'SAVE\] gravado'
 has cordas 'inicio .*dif=4 .*vel=1.5x' '\[FIM\] fim=0 .*pct=100 '
 has cordas2 'inicio .*dif=4 modo=1 vel=1.5x' '\[P2\]'
 grep -E '\] t=.* miss=[1-9]' "$OUT/cordas2.log" && bad "cordas2: errou notas"
-for n in carreira coop lobo mula cordas cordas2; do
+has discoweb 'setores e notas iguais' '5 musicas, 2 categorias' '\[LETRA\] versos=17' '\[FIM\] fim=0 .*pct=100 '
+for n in carreira coop lobo mula cordas cordas2 discoweb; do
   grep -E '\[CLK\]|\[ERRO\]' "$OUT/$n.log" && bad "$n: relógio saltou ou houve erro"
   awk -F'maxerr=' '/\[FIM\]/ && $2+0 > 25 {exit 1}' "$OUT/$n.log" || bad "$n: erro do relógio acima de 25 ms"
   low=$(grep -oE '\] t=[0-9]+ .*fps=[0-9]+' "$OUT/$n.log" | awk '{split($2,t,"="); split($NF,f,"="); if (t[2]>2000 && f[2]<55) n++} END{print n+0}')

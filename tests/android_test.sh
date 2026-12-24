@@ -50,10 +50,10 @@ for (let i = 0; i < 60; i++) out.push(Array.from({ length: 1 + rnd(30) }, () => 
 console.log(JSON.stringify(out.map(lrc => ({ lrc, want: cut(parseLrc(lrc, 2000)) }))));
 JS
 node --input-type=module - >"$T/acordes.json" <<'JS'
-import { chordColor, boardColor } from './web/js/chords.js';
+import { chordColor, boardColor, guesses, merged } from './web/js/chords.js';
 const n = [...'ABCDEFG'].flatMap(k => ['', '#', 'b'].flatMap(a => ['', 'm', '7', 'm7', 'dim', 'maj7'].map(q => k + a + q))).concat('N.C.', 'H'), l = n.map((x, i) => [500 + i * 300, x]);
 const pack = c => c[0] << 16 | c[1] << 8 | c[2];
-console.log(JSON.stringify([l, n.map(x => pack(chordColor(x))), Array.from({ length: 900 }, (_, i) => { const c = boardColor(l, i * 37); return c ? pack(c.split(',').map(Number)) : -1; })]));
+console.log(JSON.stringify([l, n.map(x => pack(chordColor(x))), Array.from({ length: 900 }, (_, i) => { const c = boardColor(l, i * 37); return c ? pack(c.split(',').map(Number)) : -1; }), guesses([...l, ...l.slice(9, 20)].filter(x => !/maj/.test(x[1])), 5), l.filter(x => x[1] !== 'N.C.' && x[1] !== 'H').map((_, i) => guesses(l, i))]));
 JS
 for f in coco-do-lobisomem baiao-do-quintal; do ffmpeg -v error -y -i web/songs/$f.mp3 -ac 1 -ar 22050 -f s16le "$T/$f.raw"; done
 node --input-type=module - "$T" <<'JS'
@@ -66,6 +66,6 @@ for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
 JS
 [ "${1:-}" = compila ] && exit 0
 bad=0; pids=()
-for k in relogio estudio semouvir letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$B/assets" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in relogio download estudio semouvir letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$B/assets" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

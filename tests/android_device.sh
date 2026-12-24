@@ -15,9 +15,13 @@ adb install "$APK" >/dev/null || { no "instalar"; exit 1; }
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -G 4M 2>/dev/null
 
+nosso() { # a queda desta linha é do jogo? No Android 5, o próprio comando am às vezes cai ao se encerrar
+  local n; n=$(echo "$1" | sed -nE 's/^[^(]*\( *([0-9]+)\):.*/\1/p')
+  [ -z "$n" ] || adb logcat -d -v time | tr -d '\r' | grep -E "Start proc $n:$P/|Start proc $P .*pid=$n |Process $P \(pid $n\)|Guitarrero *\( *$n\)|pid $n \($P\)|pid: $n, .*>>> $P <<<|\( *$n\): Process: $P," >/dev/null
+}
 caiu() { # o aplicativo fechou com erro? Mostra onde, antes que o próximo passo limpe o registro
   local e; e=$(adb logcat -d -v time | tr -d '\r' | grep -E 'AndroidRuntime.*(FATAL|Process|Exception|Error|Caused|at )|Fatal signal|/DEBUG|/libc|Force finishing|has died' | grep -vE 'AndroidRuntime START|Calling main' | cut -c7-240)
-  local q; q=$(echo "$e" | grep -E "FATAL EXCEPTION|Fatal signal" | tail -1)
+  local q= l; while IFS= read -r l; do [ -z "$l" ] || { nosso "$l" && q=$l || echo "       queda de outro processo: $l"; }; done < <(echo "$e" | grep -E "FATAL EXCEPTION|Fatal signal")
   [ -n "$q" ] && [ "$q" != "${visto:-}" ] || return 0        # no Android 5 o registro antigo volta: conta uma vez só
   visto=$q
   no "$1: o aplicativo fechou com erro"; echo "$e" | head -60 | sed 's/^/       /'

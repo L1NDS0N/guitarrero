@@ -256,6 +256,8 @@ final class Game implements Rules.Events {
         if (screen != Screen.PLAY) return;
         headline = words.pick("pause");
         pausedAt = (int) Math.max(0, snd.position());
+        fixing = false; wrong = null;
+        fixAt = Math.max(0, chart.raw.at(pausedAt));
         snd.stop();
         screen = Screen.PAUSE;
         clearInput();
@@ -599,7 +601,7 @@ final class Game implements Rules.Events {
             catch (IOException e) { bad.append(" ").append(n[0]).append(": não coube no aparelho."); host.log("ERRO estudio " + e); }
             catch (OutOfMemoryError e) { bad.append(" ").append(n[0]).append(": é grande demais para a memória deste aparelho."); }
             catch (RuntimeException e) { bad.append(" ").append(n[0]).append(": a conversão falhou."); host.log("ERRO estudio " + e); }
-            synchronized (this) { if (--waiting == 0) { studio.busy = false; studio.status = ((good == 0 ? "" : good == 1 ? "1 música pronta para tocar." : good + " músicas prontas para tocar.") + bad).trim(); } }
+            synchronized (this) { if (--waiting == 0) { studio.status = ((good == 0 ? "" : good == 1 ? "1 música pronta para tocar." : good + " músicas prontas para tocar.") + bad).trim(); studio.busy = false; } }
         });
     }
     private interface Change { void go() throws IOException; }
@@ -682,14 +684,44 @@ final class Game implements Rules.Events {
         else { a.rect(x, y + 66, 360, 18, Art.INK); a.rect(x + 2, y + 68, 356, 14, 0xfff3deab); a.rect(x + 2, y + 68, 356 * (song.bundled != null ? 1 : progress), 14, Art.RED); }
         button("Voltar", vw / 2 - 70, y + 110, 140, 38, false, false, () -> { if (match) leaveRoom(); else again(); });
     }
+    // Na pausa, a pessoa troca o acorde que ouviu errado. Só nas músicas dela
+    private boolean fixing;
+    private int fixAt;
+    private String[] wrong;                                 // a última troca, {de, para}, para repetir nos iguais
+    private void fix(String to, boolean all) {
+        String[] n = chart.raw.name;
+        if (all) { for (int i = 0; i < n.length; i++) if (n[i].equals(wrong[0])) n[i] = to; }
+        else { if (n[fixAt].equals(to)) return; wrong = new String[] {n[fixAt], to}; n[fixAt] = to; }
+        chart.chords = chart.raw.merged();
+        change(() -> studio.chords(song.id, chart.raw));
+    }
+    private void drawFix() {
+        final Chords c = chart.raw;
+        float x = vw / 2 - 190, y = card(420, 286, "Acorde errado?") + 14;
+        button("<", x, y + 40, 60, 38, false, false, () -> { fixAt = Math.max(0, fixAt - 1); wrong = null; });
+        int s = Math.max(0, c.ms[fixAt] - Studio.LEAD) / 1000;
+        a.text(c.name[fixAt] + " (" + s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60 + ")", vw / 2, y + 59, 22, Art.INK, 0, true, false);
+        button(">", x + 320, y + 40, 60, 38, false, false, () -> { fixAt = Math.min(c.ms.length - 1, fixAt + 1); wrong = null; });
+        a.text("Trocar por", x, y + 96, 15, Art.RED, -1, true, false);
+        List<String> g = c.guesses(fixAt);
+        for (int i = 0; i < g.size(); i++) { final String n = g.get(i); button(n, x + i * 64, y + 108, 60, 40, false, false, () -> fix(n, false)); }
+        int same = 0;
+        if (wrong != null) for (String n : c.name) if (n.equals(wrong[0])) same++;
+        if (same > 0) button("Trocar também " + (same == 1 ? "o outro " : "os outros " + same + " ") + wrong[0] + " por " + wrong[1], x, y + 156, 380, 36, false, false, () -> fix(wrong[1], true));
+        button("Outro acorde", x, y + 208, 170, 40, false, false, () -> host.ask("Acorde, como C, F#m ou Bb7", c.name[fixAt], 6, v -> { if (Chords.valid(v.trim())) fix(v.trim(), false); }));
+        button("Pronto", x + 210, y + 202, 170, 48, true, true, () -> fixing = false);
+    }
     private void drawPause() {
+        if (fixing) { drawFix(); return; }
+        boolean can = board.showChords && chart.raw.ms.length > 0 && studio.mine(song.id);
         float x = vw / 2 - 190, y = card(420, 286, headline) + 14;
         options("Velocidade", SPEED_NAME, null, speed, x, y + 50, 380, i -> set("speed", speed = i));
         a.text("Atraso do som", x, y + 136, 15, Art.RED, -1, true, false);
         button("-", x + 160, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.max(-150, offset - 5)));
         a.text(offset + " ms", x + 270, y + 136, 16, Art.INK, 0, false, false);
         button("+", x + 330, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.min(300, offset + 5)));
-        button("Opções: letra, acordes, cordas", x, y + 162, 380, 32, false, false, this::openOptions);
+        button(can ? "Opções" : "Opções: letra, acordes, cordas", x, y + 162, can ? 187 : 380, 32, false, false, this::openOptions);
+        if (can) button("Acorde errado?", x + 193, y + 162, 187, 32, false, false, () -> fixing = true);
         button("Recomeçar", x, y + 208, 110, 40, false, false, this::restart);
         button("Sair", x + 120, y + 208, 80, 40, false, false, this::again);
         button("Continuar", x + 210, y + 202, 170, 48, true, true, this::resume);

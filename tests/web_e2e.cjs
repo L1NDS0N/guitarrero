@@ -37,6 +37,9 @@ function data() {                                           // notas válidas e 
   const sum = require('node:crypto').createHash('sha256');
   for (const f of ['src/scene.c', 'src/pets.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c']) sum.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/cena.sum'), 'utf8').trim(), sum.digest('hex'), 'cenário da web velho: rode tools/build_cena.sh');
+  const ls = d => fs.readdirSync(path.join(ROOT, d)).sort().map(f => `${d}/${f}`), pak = require('node:crypto').createHash('sha256');
+  for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_sfx.py', ...ls('assets/sfx'), 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));
+  assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/ps1.sum'), 'utf8').trim(), pak.digest('hex'), 'molde do disco de PS1 velho: rode tools/build_molde.sh');
   return `${cat.songs.length} músicas com notas válidas em 2, 4, 5 e 6 trilhas`;
 }
 
@@ -452,13 +455,28 @@ const cases = {
     assert.deepStrictEqual(await p.locator('#lista span').allTextContents(), ['Frevo Novo']);
     await pick(p, '#op-aba', 'Todas');
     await shot(p, 'estudio-menu');
+    let fixed, before;
     for (const lanes of [2, 6]) {                           // o robô acerta todas: notas possíveis, na ordem e a tempo
       await begin(p, 'Forró da Vó', 'Expert', lanes);
       await at(p, 9000);
+      before ??= await p.evaluate(() => structuredClone(guitarrero.chart.chords));
       const s = await stat(p);
       assert(s.total > 100 && s.hits > 10 && s.misses === 0, JSON.stringify(s));
       if (lanes === 6) await shot(p, 'estudio-jogo');
-      await p.keyboard.press('Escape'); await p.locator('[data-in=pausa] .sair').click();
+      await p.keyboard.press('Escape');
+      if (lanes === 2) {                                    // corrige o acorde de agora, e nos outros iguais, na pausa; o jogo seguinte abre corrigido
+        const name = () => p.textContent('#acerto-qual'), was = (await p.click('#acerto summary'), await name()).split(' ')[0], b = p.locator('#acerto-palpites button').first(), to = await b.textContent();
+        await b.click();
+        assert.strictEqual((await name()).split(' ')[0], to);
+        await shot(p, 'acorde-errado');
+        if (await p.locator('#acerto-todos').isVisible()) await p.click('#acerto-todos');
+        fixed = [was, to];
+        assert(await p.evaluate(([a, b]) => !guitarrero.chart.chords.some(x => x[1] === a) && guitarrero.chart.chords.some(x => x[1] === b), fixed));
+      } else {
+        assert(await p.evaluate(([a]) => !guitarrero.chart.chords.some(x => x[1] === a), fixed), 'correção guardada');
+        // volta ao que era para medir os acordes achados
+        await p.evaluate(async was => { guitarrero.chart.chords.splice(0, 1e6, ...was); }, before);
+      } await p.locator('[data-in=pausa] .sair').click();
     }
     // O que se ouve bate com as notas: as batidas achadas ficam perto das do chart verdadeiro
     const near = await p.evaluate(async () => {
@@ -474,6 +492,34 @@ const cases = {
     assert(tone > 0.8, `acordes certos: ${tone}`);
     await p.click('#voltar-menu');
     await p.getByRole('button', { name: 'Minhas Músicas' }).click();
+    // Cópia de segurança: guarda, apaga e traz de volta com notas, som e aba
+    const save = async (sel, name) => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(sel)]), f = path.join(OUT, name); await d.saveAs(f); return [f, d.suggestedFilename()]; };
+    const [copy] = await save('#estudio-guardar', 'copia.zip');
+    for (const again of ['Apagar', 'Apagar mesmo?']) await p.locator('#estudio-lista li').first().getByText(again, { exact: true }).click();
+    await p.waitForFunction(() => document.querySelectorAll('#estudio-lista li').length === 1);
+    await p.setInputFiles('#estudio-copia', copy);
+    await p.waitForFunction(() => /1 música voltou/.test(document.querySelector('#estudio-aviso').textContent));
+    assert.deepStrictEqual(await fields(), ['Forró da Vó/Zé do Quintal/Forró do Quintal', 'Frevo Novo/Trio/Festa']);
+    await p.setInputFiles('#estudio-copia', { name: 'x.zip', mimeType: 'application/zip', buffer: Buffer.from('não é cópia nenhuma, só um texto') });
+    await p.waitForFunction(() => /não é uma cópia/.test(document.querySelector('#estudio-aviso').textContent));
+    // Disco de PS1 com as duas músicas da pessoa e uma do jogo
+    await p.click('#abrir-disco');
+    assert.match(await p.textContent('#disco-soma'), /^2 músicas, /);
+    await p.getByLabel('Xote da Lua Cheia').check();
+    await p.getByLabel('Nome do disco').fill('Forró da Família');
+    await shot(p, 'disco');
+    await p.click('#disco-fazer');
+    await p.waitForSelector('#disco-baixar:not([hidden])', { timeout: 60000 });
+    await shot(p, 'disco-pronto');
+    const [zip, name] = await save('#disco-baixar', 'disco.zip'), dir = path.join(OUT, 'disco');
+    assert.strictEqual(name, 'Forro_da_Familia.zip');
+    fs.rmSync(dir, { recursive: true, force: true });
+    require('node:child_process').execFileSync('unzip', ['-q', zip, '-d', dir]);          // confere também a soma do .zip
+    const bin = fs.readFileSync(path.join(dir, 'Forro_da_Familia.bin')), cue = fs.readFileSync(path.join(dir, 'Forro_da_Familia.cue'), 'utf8');
+    assert.strictEqual(bin.length % 2352, 0);
+    assert.strictEqual(cue.match(/AUDIO/g).length, 3);
+    for (const t of ['GUITAR.EXE;1', 'SONG02.LYR;1', 'Forr\xF3 da Fam\xEDlia', 'Forr\xF3 da V\xF3', 'Festa', 'Xote da Lua Cheia']) assert(bin.includes(Buffer.from(t, 'latin1')), `faltou ${t} no disco`);
+    await p.click('#fechar-disco');
     for (let i = 2; i--;) for (const again of ['Apagar', 'Apagar mesmo?']) await p.locator('#estudio-lista li').first().getByText(again, { exact: true }).click();
     await p.waitForFunction(() => !document.querySelector('#estudio-lista li'));
     await p.locator('#fechar-estudio').click();

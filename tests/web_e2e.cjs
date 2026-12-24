@@ -455,13 +455,28 @@ const cases = {
     assert.deepStrictEqual(await p.locator('#lista span').allTextContents(), ['Frevo Novo']);
     await pick(p, '#op-aba', 'Todas');
     await shot(p, 'estudio-menu');
+    let fixed, before;
     for (const lanes of [2, 6]) {                           // o robô acerta todas: notas possíveis, na ordem e a tempo
       await begin(p, 'Forró da Vó', 'Expert', lanes);
       await at(p, 9000);
+      before ??= await p.evaluate(() => structuredClone(guitarrero.chart.chords));
       const s = await stat(p);
       assert(s.total > 100 && s.hits > 10 && s.misses === 0, JSON.stringify(s));
       if (lanes === 6) await shot(p, 'estudio-jogo');
-      await p.keyboard.press('Escape'); await p.locator('[data-in=pausa] .sair').click();
+      await p.keyboard.press('Escape');
+      if (lanes === 2) {                                    // corrige o acorde de agora, e nos outros iguais, na pausa; o jogo seguinte abre corrigido
+        const name = () => p.textContent('#acerto-qual'), was = (await p.click('#acerto summary'), await name()).split(' ')[0], b = p.locator('#acerto-palpites button').first(), to = await b.textContent();
+        await b.click();
+        assert.strictEqual((await name()).split(' ')[0], to);
+        await shot(p, 'acorde-errado');
+        if (await p.locator('#acerto-todos').isVisible()) await p.click('#acerto-todos');
+        fixed = [was, to];
+        assert(await p.evaluate(([a, b]) => !guitarrero.chart.chords.some(x => x[1] === a) && guitarrero.chart.chords.some(x => x[1] === b), fixed));
+      } else {
+        assert(await p.evaluate(([a]) => !guitarrero.chart.chords.some(x => x[1] === a), fixed), 'correção guardada');
+        // volta ao que era para medir os acordes achados
+        await p.evaluate(async was => { guitarrero.chart.chords.splice(0, 1e6, ...was); }, before);
+      } await p.locator('[data-in=pausa] .sair').click();
     }
     // O que se ouve bate com as notas: as batidas achadas ficam perto das do chart verdadeiro
     const near = await p.evaluate(async () => {

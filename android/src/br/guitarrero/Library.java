@@ -41,7 +41,7 @@ final class Library {
         int[] beats;
         boolean[] bar;
         JSONArray notes;
-        Chords chords = Chords.NONE;
+        Chords chords = Chords.NONE, raw = Chords.NONE;     // raw: com os vizinhos iguais, como no arquivo
         int[][] solos = {};
         volatile List<Lyrics.Line> lyrics;                           // null: não veio com a música
 
@@ -122,7 +122,8 @@ final class Library {
             int[] ms = new int[h.length()];
             String[] n = new String[ms.length];
             for (int i = 0; i < n.length; i++) { ms[i] = h.getJSONArray(i).getInt(0); n[i] = h.getJSONArray(i).getString(1); }
-            c.chords = new Chords(ms, n);
+            c.raw = new Chords(ms, n);
+            c.chords = c.raw.merged();
         }
         if (s2 != null) {
             c.solos = new int[s2.length()][];

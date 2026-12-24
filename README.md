@@ -118,7 +118,7 @@ make test-online   # web e Android na mesma sala
 
 ### No navegador e no Android
 
-Toque em **Pôr minhas músicas**, escolha um ou vários arquivos e espere. O jogo escuta cada gravação e cria sozinho as
+Toque em **Minhas Músicas**, escolha um ou vários arquivos e espere. O jogo escuta cada gravação e cria sozinho as
 quatro dificuldades, com 2, 4, 5 e 6 trilhas. Depois, mude o nome, o artista, a aba em que a música aparece e a ordem.
 
 | Na web | No Android |
@@ -126,7 +126,12 @@ quatro dificuldades, com 2, 4, 5 e 6 trilhas. Depois, mude o nome, o artista, a 
 | <img src="docs/estudio-web.png" alt="Estúdio na web, com duas músicas e a aba de cada uma"> | <img src="docs/estudio-android.png" alt="Estúdio no Android, com a lista e os botões de nome, artista, aba e ordem"> |
 
 - A música não sai do aparelho: nada é enviado. Limpar os dados do navegador ou do app apaga as músicas.
+- Acorde errado? Pause a música na hora em que ele toca, abra "Acorde errado?" e escolha o certo.
+- **Disco de PS1:** na web, "Baixar para PS1" monta a imagem com as músicas que você marcar, até 98 minutos. Vem um `.zip` com `.bin` e `.cue`. O disco ocupa uns 10 MB por minuto; para os cheios, use um computador.
+- "Guardar cópia" põe tudo num arquivo só, e "Abrir cópia" traz de volta, até em outro navegador.
 - Aceita MP3, M4A, OGG e WAV, de 15 segundos a 12 minutos e até 100 MB.
+<img src="docs/disco-web.png" alt="Tela Baixar para PS1, com o nome do disco e as músicas marcadas" width="600">
+
 - O acerto depende da gravação: batida marcada sai melhor que voz e violão.
 - Essas músicas ficam fora das salas e do ranking, porque a outra pessoa não tem o arquivo.
 

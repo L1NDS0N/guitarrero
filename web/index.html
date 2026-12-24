@@ -55,6 +55,12 @@
   <h2 id="pausa-frase" class="frase"></h2>
   <h3>Velocidade da esteira</h3><div class="opcoes op-speed" role="group" aria-label="Velocidade da esteira"></div>
   <button type="button" class="abrir-opcoes" aria-haspopup="dialog">Opções</button>
+  <details id="acerto" hidden><summary>Acorde errado?</summary>
+    <div class="botoes"><button type="button" id="acerto-antes" aria-label="Acorde anterior">‹</button><output id="acerto-qual"></output><button type="button" id="acerto-depois" aria-label="Próximo acorde">›</button></div>
+    <div id="acerto-palpites" class="opcoes" role="group" aria-label="Trocar por"></div>
+    <select id="acerto-outro" aria-label="Trocar por outro acorde"></select>
+    <button type="button" id="acerto-todos" hidden></button>
+  </details>
   <label for="atraso">Atraso do som <output id="atraso-valor"></output></label>
   <input type="range" id="atraso" min="-150" max="300" step="5">
   <div class="botoes">

@@ -88,6 +88,16 @@ final class Studio {
         finally { in.delete(); }
     }
 
+    boolean mine(String id) { for (Item x : list()) if (x.id.equals(id)) return true; return false; }
+    /** Guarda os acordes corrigidos pela pessoa. */
+    synchronized void chords(String id, Chords c) throws IOException {
+        for (Item x : items) if (x.id.equals(id)) try {
+            JSONArray l = new JSONArray();
+            for (int i = 0; i < c.ms.length; i++) l.put(new JSONArray().put(c.ms[i]).put(c.name[i]));
+            write(chart(x), new JSONObject(Library.text(new FileInputStream(chart(x)))).put("chords", l).toString());
+        } catch (JSONException e) { throw new IOException(e); }
+    }
+
     synchronized void remove(Item x) throws IOException { items.remove(x); save(); audio(x).delete(); chart(x).delete(); }
     synchronized void move(Item x, int by) throws IOException {
         int i = items.indexOf(x), j = i + by;

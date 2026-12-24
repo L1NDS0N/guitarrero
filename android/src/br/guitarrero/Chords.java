@@ -1,6 +1,8 @@
 package br.guitarrero;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Acordes da música e a cor de cada um. Igual a web/js/chords.js, conferido nos testes. */
@@ -33,6 +35,37 @@ final class Chords {
         }
         return out;
     }
+    private static final String[] NOTE = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
+    static boolean valid(String n) { return n.matches("[A-G][#b]?(m7|m|7M|7|dim)?"); }
+
+    /** Vizinhos iguais viram um só: é o que a tela mostra depois de uma correção. */
+    Chords merged() {
+        int[] t = new int[ms.length]; String[] n = new String[ms.length]; int k = 0;
+        for (int i = 0; i < ms.length; i++) if (i == 0 || !name[i].equals(name[i - 1])) { t[k] = ms[i]; n[k++] = name[i]; }
+        return new Chords(java.util.Arrays.copyOf(t, k), java.util.Arrays.copyOf(n, k));
+    }
+
+    /** Os seis palpites para corrigir o acorde i, iguais aos da web. */
+    List<String> guesses(int i) {
+        List<String> out = new ArrayList<>();
+        String now = name[i];
+        if (now.isEmpty() || now.charAt(0) < 'A' || now.charAt(0) > 'G') return out;
+        char k = now.length() > 1 ? now.charAt(1) : ' ';
+        int root = (PC[now.charAt(0) - 'A'] + (k == '#' ? 1 : k == 'b' ? 11 : 0)) % 12;
+        boolean minor = now.substring(k == '#' || k == 'b' ? 2 : 1).startsWith("m");
+        final Map<String, Integer> count = new java.util.LinkedHashMap<>();
+        for (String n : name) count.put(n, count.containsKey(n) ? count.get(n) + 1 : 1);
+        List<String> used = new ArrayList<>(count.keySet());
+        java.util.Collections.sort(used, (a, b) -> count.get(b) - count.get(a));
+        java.util.Set<String> all = new java.util.LinkedHashSet<>();
+        String tail = minor ? "m" : "";
+        all.add(NOTE[root] + (minor ? "" : "m")); all.add(minor ? NOTE[(root + 3) % 12] : NOTE[(root + 9) % 12] + "m"); all.addAll(used);
+        all.add(NOTE[(root + 7) % 12] + tail); all.add(NOTE[(root + 5) % 12] + tail); all.add(NOTE[(root + 2) % 12] + "m"); all.add(NOTE[(root + 10) % 12]); all.add(NOTE[root] + "7");
+        all.remove(now);
+        for (String n : all) if (out.size() < 6) out.add(n);
+        return out;
+    }
+
     /** Posição do acorde de agora na lista, ou -1 antes do primeiro. */
     int at(double now) {
         int a = 0, b = ms.length;

@@ -91,6 +91,9 @@ input[type="range"] { width: 100%; accent-color: var(--urucum); }
 #fim-dados { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; text-align: left; }
 #fim-dados dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
+#acerto:not([hidden]) { display: block; }
+#acerto > * { margin-bottom: 8px; }
+#acerto-qual { flex: 2 1 auto; align-self: center; font-size: 1.3rem; }
 dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px 22px; }
 #online, #ranking { width: min(460px, calc(100vw - 24px)); }
 #online[open], #entrar { display: grid; gap: 10px; }

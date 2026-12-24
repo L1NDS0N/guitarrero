@@ -31,6 +31,7 @@ export const list = async () => (await store('readonly', s => done(s.getAll())).
 export const save = (...songs) => store('readwrite', s => Promise.all(songs.map(x => done(s.put(x)))));
 export const remove = id => store('readwrite', (s, f) => Promise.all([done(s.delete(id)), done(f.delete(id))]));
 export const open = id => store('readonly', (_, f) => done(f.get(id)));      // { audio: Blob, chart }
+export const saveChords = (id, chords) => store('readwrite', async (_, f) => { const v = await done(f.get(id)); v.chart.chords = chords; await done(f.put(v, id)); });
 
 /* ------------------------------------------------ nome e artista */
 

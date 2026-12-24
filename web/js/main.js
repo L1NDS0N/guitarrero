@@ -8,6 +8,7 @@ import * as snd from './sound.js';
 import { Net } from './net.js';
 import { lyricsFor } from './lyrics.js';
 import { Feel } from './feel.js';
+import { chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
 import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
@@ -209,7 +210,7 @@ function restart(delay = 0) {
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
   setLyrics(opt.lyrics && lyrics || []);
-  setChords(chart.chords);
+  setChords(merged(chart.chords ?? []));
   chart.beatI = 0;
   over = 0;
   resetView();
@@ -227,7 +228,41 @@ function pause() {
   pausedAt = Math.max(0, snd.position());
   snd.stop();
   $('#pausa-frase').textContent = phrase('pause');
+  wrong = null;
+  fixing = Math.max(0, chordAt(chart.chords ?? [], pausedAt));
+  $('#acerto').open = false;
+  drawFix();
   show('pausa');
+}
+// Na pausa, a pessoa troca o acorde que ouviu errado. Só nas músicas dela
+let fixing = 0, wrong = null;                               // wrong: a última troca, [de, para], para repetir nos iguais
+function drawFix() {
+  const l = chart.chords ?? [];
+  $('#acerto').hidden = !sel.own || !opt.chords || !l.length;
+  if ($('#acerto').hidden) return;
+  $('#acerto-qual').textContent = `${l[fixing][1]} (${mmss(Math.max(0, l[fixing][0] - cat.lead_ms))})`;
+  $('#acerto-antes').disabled = !fixing; $('#acerto-depois').disabled = fixing === l.length - 1;
+  $('#acerto-palpites').replaceChildren(...guesses(l, fixing).map(n => { const b = node('button', n); b.type = 'button'; b.onclick = () => fix(n); return b; }));
+  $('#acerto-outro').value = '';
+  const same = wrong ? l.filter(x => x[1] === wrong[0]).length : 0, all = $('#acerto-todos');
+  all.hidden = !same;
+  if (same) all.textContent = `Trocar também ${same === 1 ? 'o outro' : `os outros ${same}`} ${wrong[0]} por ${wrong[1]}`;
+}
+async function fix(name, all = false) {
+  const l = chart.chords;
+  if (all) for (const x of l) { if (x[1] === wrong[0]) x[1] = name; }
+  else { if (l[fixing][1] === name) return; wrong = [l[fixing][1], name]; l[fixing][1] = name; }
+  setChords(merged(l));
+  drawFix();
+  try { await studio.saveChords(sel.id, l); } catch { $('#acerto-qual').textContent = studio.why('espaco'); }
+}
+function setupFix() {
+  const step = d => () => { fixing += d; wrong = null; drawFix(); }, more = $('#acerto-outro');
+  $('#acerto-antes').onclick = step(-1);
+  $('#acerto-depois').onclick = step(1);
+  $('#acerto-todos').onclick = () => fix(wrong[1], true);
+  more.replaceChildren(new Option('Outro acorde...', ''), ...NOTES.flatMap(n => KINDS.map(k => new Option(n + k))));
+  more.onchange = () => { if (more.value) fix(more.value); };
 }
 function resume() {
   input.reset(opt.lanes);
@@ -581,6 +616,7 @@ async function setupStudio() {
     } catch (x) { own = await studio.list(); mergeOwn(); say(studio.why(x.code)); }
   };
   setupDisc();
+  setupFix();
   own = await studio.list();
   mergeOwn();
 }

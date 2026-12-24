@@ -50,10 +50,10 @@ for (let i = 0; i < 60; i++) out.push(Array.from({ length: 1 + rnd(30) }, () => 
 console.log(JSON.stringify(out.map(lrc => ({ lrc, want: cut(parseLrc(lrc, 2000)) }))));
 JS
 node --input-type=module - >"$T/acordes.json" <<'JS'
-import { chordColor, boardColor } from './web/js/chords.js';
+import { chordColor, boardColor, guesses, merged } from './web/js/chords.js';
 const n = [...'ABCDEFG'].flatMap(k => ['', '#', 'b'].flatMap(a => ['', 'm', '7', 'm7', 'dim', 'maj7'].map(q => k + a + q))).concat('N.C.', 'H'), l = n.map((x, i) => [500 + i * 300, x]);
 const pack = c => c[0] << 16 | c[1] << 8 | c[2];
-console.log(JSON.stringify([l, n.map(x => pack(chordColor(x))), Array.from({ length: 900 }, (_, i) => { const c = boardColor(l, i * 37); return c ? pack(c.split(',').map(Number)) : -1; })]));
+console.log(JSON.stringify([l, n.map(x => pack(chordColor(x))), Array.from({ length: 900 }, (_, i) => { const c = boardColor(l, i * 37); return c ? pack(c.split(',').map(Number)) : -1; }), guesses([...l, ...l.slice(9, 20)].filter(x => !/maj/.test(x[1])), 5), l.filter(x => x[1] !== 'N.C.' && x[1] !== 'H').map((_, i) => guesses(l, i))]));
 JS
 for f in coco-do-lobisomem baiao-do-quintal; do ffmpeg -v error -y -i web/songs/$f.mp3 -ac 1 -ar 22050 -f s16le "$T/$f.raw"; done
 node --input-type=module - "$T" <<'JS'

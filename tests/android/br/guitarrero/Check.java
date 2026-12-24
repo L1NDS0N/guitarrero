@@ -128,6 +128,8 @@ public final class Check {
         }
         Chords c = new Chords(ms, n);
         for (int i = 0; i < seen.length(); i++) must(c.board(i * 37) == seen.getInt(i), "cor da esteira em " + i * 37 + " ms");
+        JSONArray tips = all.getJSONArray(4);
+        for (int i = 0; i < tips.length(); i++) must(new JSONArray(c.guesses(i)).toString().equals(tips.getJSONArray(i).toString()), "palpites de " + n[i] + ": " + c.guesses(i) + " x " + tips.getJSONArray(i));
         System.out.println("  ok   acordes: " + ms.length + " cores iguais às da web");
     }
 
@@ -274,7 +276,26 @@ public final class Check {
         w.tap(700, 260);                                    // Tocar
         w.until(() -> w.g.screen == Game.Screen.PLAY, 16, "tocar a música do estúdio");
         must(w.snd.silence == 2000 && w.g.song.title.equals("Baião Novo") && w.snd.loaded.startsWith("meu-"), "áudio do estúdio");
-        while (w.g.screen == Game.Screen.PLAY) { w.step(33); if (w.snd.pos > 9000 && w.snd.pos < 9034) w.shot("estudio-jogo"); }
+        while (w.g.screen == Game.Screen.PLAY) {
+            w.step(33);
+            if (w.snd.pos <= 9000 || w.snd.pos >= 9034) continue;
+            w.shot("estudio-jogo");
+            w.g.pause(); w.step(16);                        // corrige o acorde de agora e continua
+            int k = Math.max(0, w.g.chart.raw.at(9000));
+            String was = w.g.chart.raw.name[k], to = w.g.chart.raw.guesses(k).get(0);
+            w.tap(400 + 100, 37 + 14 + 178); w.step(16);
+            w.tap(400 - 190 + 30, 37 + 14 + 128); w.step(16);
+            must(!was.equals(to) && w.g.chart.raw.name[k].equals(to), "acorde corrigido: " + was + " por " + w.g.chart.raw.name[k]);
+            w.shot("acorde");
+            w.tap(400, 37 + 14 + 174); w.step(16);          // e nos outros iguais
+            must(!java.util.Arrays.asList(w.g.chart.raw.name).contains(was), "todos os " + was);
+            w.tap(400 + 100, 37 + 14 + 226); w.step(16);
+            w.tap(400 + 100, 37 + 14 + 226); w.step(16);
+            must(w.g.screen == Game.Screen.PLAY, "continuar depois de corrigir");
+            Library.Song mine = null;
+            for (Library.Song z : w.g.lib.songs) if (z.id.equals(w.g.song.id)) mine = z;
+            must(w.g.lib.chart(mine).raw.name[k].equals(to), "acorde guardado");
+        }
         must(w.g.rules.hits == w.g.rules.notes.length && w.g.rules.notes.length > 80, "robô: " + w.g.rules.hits + "/" + w.g.rules.notes.length);
 
         Files.write(new File(dir, "sobra.tmp").toPath(), new byte[10]);

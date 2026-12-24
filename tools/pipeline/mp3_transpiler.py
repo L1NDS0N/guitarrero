@@ -154,15 +154,14 @@ def notes_only(at, fr, left, tone):
     return keep
 
 
-def big_chords(at, tempo, force, spread):
+def big_chords(at, force, spread):
     """Quantas notas juntas em cada ataque: 3 nos fortes e cheios, 4 nos mais fortes da cabeça do compasso, 5 no fecho.
-    Zero: a regra comum. Depois de 4 compassos, no máximo uma por compasso e com 300 ms livres dos dois lados: é o
-    tempo de armar a mão."""
+    Zero: a regra comum. Depois de 4 compassos, no máximo uma por compasso."""
     third, fourth, half, wide = np.percentile(force, 90), np.percentile(force, 97), np.percentile(force, 50), np.percentile(spread, 50)
-    out, was, ms = [], 0, [tempo.at(q) for q in at]
+    out, was = [], 0
     for i, q in enumerate(at):
         last = i == len(at) - 1
-        free = q >= RES * 16 and q - was >= RES * 4 and ms[i] - ms[i - 1] >= 300 and (last or ms[i + 1] - ms[i] >= 300)
+        free = q >= RES * 16 and q - was >= RES * 4
         if last and force[i] >= half:
             out.append(5)
         elif free and q % RES == 0 and spread[i] > wide and force[i] > third:
@@ -241,9 +240,14 @@ def transcribe(paths):
     at, born = [at[i] for i in keep], [born[i] for i in keep]
     fr = np.array([best[q] for q in at])
     alt = np.array([pitch(w) for w in born])
-    bars = np.array(at) // (RES * 4)
-    big = big_chords(at, tempo, hit[fr], [w.sum() ** 2 / ((w ** 2).sum() + 1e-12) for w in born])
+    big = big_chords(at, hit[fr], [w.sum() ** 2 / ((w ** 2).sum() + 1e-12) for w in born])
     strong = hit[fr] > np.percentile(hit[fr], 78)
+    # 300 ms livres em volta da combinação: é o tempo de armar a mão
+    when = np.array([tempo.at(q) for q in at])
+    clear = [i for i in range(len(at)) if big[i] or not any(big[j] and abs(when[j] - when[i]) < 300 for j in range(max(0, i - 4), min(len(at), i + 5)))]
+    at, born, big = ([v[i] for i in clear] for v in (at, born, big))
+    fr, alt, strong = fr[clear], alt[clear], strong[clear]
+    bars = np.array(at) // (RES * 4)
 
     def track(width):
         lane, out = to_lanes(alt, bars, width), []

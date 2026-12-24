@@ -195,13 +195,13 @@ function notesOnly(at, fr, born) {                          // tira a bateria; a
   return keep.length < 8 ? at.map((_, i) => i) : keep;      // só percussão: melhor a batida do que nada
 }
 // Quantas notas juntas em cada ataque: 3 nos fortes e cheios, 4 nos mais fortes da cabeça do compasso, 5 no fecho; zero é a regra comum.
-// Depois de 4 compassos, no máximo uma por compasso e com 300 ms livres dos dois lados: é o tempo de armar a mão.
-function bigChords(at, ms, force, born) {
+// Depois de 4 compassos, no máximo uma por compasso.
+function bigChords(at, force, born) {
   const spread = born.map(w => { let a = 0, b = 0; for (const x of w) { a += x; b += x * x; } return a * a / (b + 1e-12); });
-  const third = percentile(force, 90), fourth = percentile(force, 97), half = percentile(force, 50), wide = percentile(spread, 50), when = at.map(q => timeAt(ms, q));
+  const third = percentile(force, 90), fourth = percentile(force, 97), half = percentile(force, 50), wide = percentile(spread, 50);
   let was = 0;
   return at.map((q, i) => {
-    const last = i === at.length - 1, free = i && q >= RES * 16 && q - was >= RES * 4 && when[i] - when[i - 1] >= 300 && (last || when[i + 1] - when[i] >= 300);
+    const last = i === at.length - 1, free = q >= RES * 16 && q - was >= RES * 4;
     if (last && force[i] >= half) return 5;
     if (!(free && q % RES === 0 && spread[i] > wide && force[i] > third)) return 0;
     was = q;
@@ -230,8 +230,12 @@ function expertOf(s, hit, peaks, ms) {
   }
   const all = [...best.keys()].sort((a, b) => a - b);
   if (all.length < 8) return null;
-  const sounds = all.map(q => attack(s, best.get(q))), keep = notesOnly(all, all.map(q => best.get(q)), sounds), at = keep.map(i => all[i]);
-  const fr = at.map(q => best.get(q)), born = keep.map(i => sounds[i].w), alt = born.map(pitch), force = fr.map(t => hit[t]), strong = percentile(force, 78), big = bigChords(at, ms, force, born);
+  const sounds = all.map(q => attack(s, best.get(q))), keep = notesOnly(all, all.map(q => best.get(q)), sounds);
+  let at = keep.map(i => all[i]);
+  let fr = at.map(q => best.get(q)), born = keep.map(i => sounds[i].w), alt = born.map(pitch), force = fr.map(t => hit[t]), big = bigChords(at, force, born);
+  const strong = percentile(force, 78), when = at.map(q => timeAt(ms, q)), clear = v => v.filter((_, i) => free[i]);       // 300 ms livres em volta da combinação: é o tempo de armar a mão
+  const free = at.map((_, i) => big[i] || !big.some((b, j) => b && Math.abs(j - i) < 5 && Math.abs(when[j] - when[i]) < 300));
+  [at, fr, born, alt, force, big] = [at, fr, born, alt, force, big].map(clear);
   let from = 0, to = 0;
   return at.map((q, i) => {
     const bar = Math.floor(q / (RES * 4));

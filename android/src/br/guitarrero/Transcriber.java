@@ -268,7 +268,7 @@ final class Transcriber {
         return keep;
     }
     /** Quantas notas juntas em cada ataque: 3 nos fortes e cheios, 4 nos mais fortes da cabeça do compasso, 5 no fecho; zero é a
-     *  regra comum. Depois de 4 compassos, no máximo uma por compasso e com 300 ms livres dos dois lados: é o tempo de armar a mão. */
+     *  regra comum. Depois de 4 compassos, no máximo uma por compasso. */
     private int[] bigChords(int[] at, double[] force, double[][] born) {
         double[] spread = new double[at.length];
         for (int i = 0; i < at.length; i++) { double a = 0, b = 0; for (int k = 0; k < BINS; k++) { double x = born[i][k]; a += x; b += x * x; } spread[i] = a * a / (b + 1e-12); }
@@ -277,7 +277,7 @@ final class Transcriber {
         int was = 0;
         for (int i = 0; i < at.length; i++) {
             int q = at[i];
-            boolean last = i == at.length - 1, free = i > 0 && q >= RES * 16 && q - was >= RES * 4 && timeAt(q) - timeAt(at[i - 1]) >= 300 && (last || timeAt(at[i + 1]) - timeAt(q) >= 300);
+            boolean last = i == at.length - 1, free = q >= RES * 16 && q - was >= RES * 4;
             if (last && force[i] >= half) out[i] = 5;
             else if (free && q % RES == 0 && spread[i] > wide && force[i] > third) { out[i] = force[i] > fourth && q % (RES * 4) == 0 ? 4 : 3; was = q; }
         }
@@ -317,6 +317,11 @@ final class Transcriber {
         for (int i = 0; i < size; i++) { at[i] = all[keep.get(i)]; fr[i] = best.get(at[i]); born[i] = sounds[keep.get(i)]; alt[i] = pitch(born[i]); force[i] = hit[fr[i]]; }
         double strong = percentile(force, 78);
         int[] big = bigChords(at, force, born);
+        boolean[] near = new boolean[size];                 // 300 ms livres em volta da combinação: é o tempo de armar a mão
+        for (int i = 0; i < size; i++) for (int j = Math.max(0, i - 4); j < Math.min(size, i + 5); j++) near[i] |= big[i] == 0 && big[j] > 0 && Math.abs(timeAt(at[j]) - timeAt(at[i])) < 300;
+        int left = 0;
+        for (int i = 0; i < size; i++) if (!near[i]) { at[left] = at[i]; fr[left] = fr[i]; alt[left] = alt[i]; force[left] = force[i]; born[left] = born[i]; big[left++] = big[i]; }
+        size = left;
         int[][] out = new int[size][];
         int from = 0, to = 0;
         for (int i = 0; i < size; i++) {

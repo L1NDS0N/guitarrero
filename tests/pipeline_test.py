@@ -155,6 +155,8 @@ def crowded():
         finally:
             mp3_transpiler.decode = decode
         d = chart.parse(out)["diffs"][3]
+        big = [n[0] for n in d if bin(n[2]).count("1") > 2]             # em volta destas o gerador abre 300 ms de propósito (issue 42)
+        true = [t for t in true if not any(20 < abs(t - b) < 320 for b in big)]
         hit, right = near(true, [n[0] for n in d]), near([n[0] for n in d], true)
         hole = max(b[0] - a[0] - a[1] for a, b in zip(d, d[1:]))
         long = max(n[1] for n in d)

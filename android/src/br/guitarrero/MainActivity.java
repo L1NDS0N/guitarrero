@@ -7,7 +7,6 @@ import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.media.AudioManager;
 import android.os.Build;
@@ -35,7 +34,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Game game;
     private DeviceSound sound;
     private SharedPreferences prefs;
-    private SurfaceView view;
+    private SurfaceView view, under;                        // under: o quintal, na placa de vídeo; view: notas e textos, por cima
+    private Art art;
+    private float size;                                     // tela virtual -> Surface de baixo
     private Thread loop;
     private volatile boolean running;
     private float touchScale = 1, padX, padY;               // pixel da tela -> tela virtual
@@ -51,6 +52,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             getWindow().setAttributes(p);
         } catch (ReflectiveOperationException e) { Log.i(TAG, "recorte: " + e); }
         prefs = getPreferences(MODE_PRIVATE);
+        level = Math.max(0, Math.min(SHARP.length, prefs.getInt("leve", 0)) - 1);           // cada abertura tenta um passo melhor que o da última
+        prefs.edit().putInt("leve", level).apply();
         if (Build.VERSION.SDK_INT < 25) try { Net.trustAlso(asset("isrg-root-x1.pem")); }
         catch (IOException | java.security.GeneralSecurityException e) { Log.w(TAG, "certificados: " + e); }
         try {
@@ -58,16 +61,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Typeface plain = Typeface.createFromAsset(getAssets(), "GermaniaOne-Regular.ttf"), fancy = Typeface.createFromAsset(getAssets(), "Sancreek-Regular.ttf");
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inScaled = false;
-            Art art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), Library.text(asset("atlas.json")), plain, fancy);
+            org.json.JSONObject where = new org.json.JSONObject(Library.text(asset("atlas.json")));
+            art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), BitmapFactory.decodeStream(asset("turma.webp"), null, o), where, plain, fancy);
+            Yard.load(bytes(asset("cena.bin")), where);
             String server = new org.json.JSONObject(Library.text(asset("server.json"))).optString("url"), test = getIntent().getStringExtra("servidor");
             if (test != null && test.matches("http://(127\\.0\\.0\\.1|10\\.0\\.2\\.2):\\d+")) server = test;       // só servidor local, para testes
             game = new Game(art, new Library(this), sound, this, server, new Phrases(Library.text(asset("phrases.json"))));
         } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
         view = new SurfaceView(this);
         view.getHolder().addCallback(this);
+        view.getHolder().setFormat(android.graphics.PixelFormat.TRANSLUCENT);
+        view.setZOrderMediaOverlay(true);
+        view.addOnLayoutChangeListener((v, l, t, r, m, ol, ot, or, om) -> { if (r - l != seenW || m - t != seenH) view.post(this::layout); });      // as barras do sistema saíram
+        under = new SurfaceView(this);
+        under.getHolder().addCallback(this);
         view.setOnTouchListener((v, e) -> touch(e));
         view.setFocusable(true);
-        setContentView(view);
+        android.widget.FrameLayout both = new android.widget.FrameLayout(this);
+        both.addView(under);
+        both.addView(view);
+        setContentView(both);
         Intent i = getIntent();
         if (i.getStringExtra("song") != null) {             // demonstração: am start ... --es song <id> --ez auto true
             game.auto = i.getBooleanExtra("auto", false);
@@ -77,6 +90,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (test != null && test.matches("[a-z-]+")) new Thread(() -> {
             try { game.bring(copy(asset("songs/" + test + ".ogg")), "Teste - " + test + ".ogg", null, null); } catch (IOException e) { Log.w(TAG, "ERRO " + e); }
         }).start();
+    }
+    private static byte[] bytes(InputStream from) throws IOException {
+        try (InputStream in = from; java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream()) {
+            byte[] b = new byte[4096];
+            for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+            return o.toByteArray();
+        }
     }
     private static int lanes(int n) { return n == 2 || n == 4 || n == 5 ? n : 6; }
 
@@ -92,32 +112,78 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /* ---------------------------------------------- desenho */
 
     @Override public void surfaceCreated(SurfaceHolder h) { }
+    private final int[] topSize = new int[2], underSize = new int[2];        // o que o sistema avisou: no Android 5, getSurfaceFrame dá o tamanho da janela
     @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hgt) {
         stopLoop();
-        // Android 6 em diante desenha na GPU, em até 720 linhas. Antes, a CPU desenha 360. O sistema amplia para a tela.
+        int[] now = h == view.getHolder() ? topSize : underSize;
+        now[0] = w; now[1] = hgt;
+        layout();
+    }
+    /** Mede a tela, acerta as duas Surfaces e, com elas no tamanho, começa a desenhar. */
+    private void layout() {
+        stopLoop();
+        // Por cima, o Android 6 em diante desenha na GPU, em até 720 linhas; antes, a CPU desenha 360. O sistema amplia para a tela.
         final boolean gpu = Build.VERSION.SDK_INT >= 23;
         int sw = view.getWidth(), sh = view.getHeight();
-        if (sw < sh) return;                                // ainda girando para deitar
+        seenW = sw; seenH = sh;
+        if (sw < sh || sw == 0) return;                     // ainda girando para deitar
         final float s = Math.min(sw / 640f, sh / 360f), vw = Math.max(640, sw / s);
-        final float ds = gpu ? Math.min(s, 2) : 1;           // tela virtual -> Surface
-        final int cw = (int) (sw * ds / s), ch = (int) (sh * ds / s);
-        if (w != cw || hgt != ch) { h.setFixedSize(cw, ch); return; }
+        final float ds = gpu ? Math.min(s, level == SHARP.length - 1 ? 1 : 2) : 1, us = Math.min(s, SHARP[level]);      // tela virtual -> cada Surface
+        boolean a = fit(view.getHolder(), topSize, (int) (sw * ds / s), (int) (sh * ds / s)), b = fit(under.getHolder(), underSize, (int) (sw * us / s), (int) (sh * us / s));
+        if (!a || !b) return;                               // muda de tamanho e volta aqui
         touchScale = s;
         padX = (sw - vw * s) / 2; padY = (sh - 360 * s) / 2;
-        final float ox = padX * ds / s, oy = padY * ds / s;
+        final float ox = padX / s, oy = padY / s;
         running = true;
-        loop = new Thread(() -> draw(h, gpu, ds, ox, oy, vw), "desenho");
+        loop = new Thread(() -> draw(gpu, ds, us, ox, oy, vw), "desenho");
         loop.start();
     }
-    @Override public void surfaceDestroyed(SurfaceHolder h) { stopLoop(); }
+    private int seenW, seenH;                               // tamanho da tela na última medida
+    // Quintal por passo de leveza: pontos por ponto da tela virtual. As beiradas só são suavizadas no primeiro; no último, as notas também ficam em 1.
+    private static final float[] SHARP = {2, 1.5f, 1, 1};
+    private volatile int level;
+    /** A placa de vídeo não deu conta: quintal mais leve, já nesta partida. */
+    private void lighter(int to) {
+        level = to;
+        prefs.edit().putInt("leve", to).apply();
+        Log.i(TAG, "quintal mais leve: " + to);
+        again();
+    }
+    private static boolean fit(SurfaceHolder h, int[] now, int w, int hgt) {
+        if (now[0] == w && now[1] == hgt) return h.getSurface().isValid();
+        h.setFixedSize(w, hgt);
+        return false;
+    }
+    @Override public void surfaceDestroyed(SurfaceHolder h) { stopLoop(); (h == view.getHolder() ? topSize : underSize)[0] = 0; }
     private void stopLoop() {
         running = false;
         if (loop != null) try { loop.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         loop = null;
     }
 
-    private void draw(SurfaceHolder h, boolean gpu, float s, float ox, float oy, float vw) {
-        game.size(vw, gpu ? 2 : 1);
+    private static final int TRIES = 12;
+    private volatile int tries;                             // vezes que a placa de vídeo não abriu
+    /** A placa de vídeo pronta para pintar, ou null. */
+    private GlStage stage() {
+        GlStage gl = new GlStage();
+        try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("WOOD"), level == 0); return gl; }
+        catch (RuntimeException e) {
+            gl.close();
+            Log.w(TAG, (++tries < TRIES ? "placa de vídeo, tentativa " + tries + ": " : "ERRO cenário sem placa de vídeo: ") + e);
+            return null;
+        }
+    }
+    /** Mede de novo e recomeça o desenho. */
+    private void again() { runOnUiThread(this::layout); }
+
+    private void draw(boolean gpu, float s, float us, float ox, float oy, float vw) {
+        SurfaceHolder h = view.getHolder();
+        game.size(vw);
+        GlStage gl = stage();
+        if (gl == null && tries < 5) { SystemClock.sleep(60); again(); return; }       // depois disso, joga sem o quintal e tenta de novo a cada 5 s
+        game.stage(gl);
+        long from = SystemClock.elapsedRealtime() + 500;                             // os primeiros quadros são lentos em qualquer aparelho
+        int seen = 0;
         long mark = SystemClock.elapsedRealtime(), busy = 0;
         int n = 0;
         while (running) {
@@ -127,23 +193,39 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             catch (IllegalStateException e) { c = null; }       // a Surface está sendo trocada
             if (c == null) { SystemClock.sleep(8); continue; }
             try {
-                c.drawColor(Color.BLACK);
+                if (gl != null) gl.begin(Math.round(ox * us), Math.round(oy * us), Math.round(vw * us), Math.round(360 * us));
+                c.drawColor(gl != null ? 0 : 0xff0b0a18, android.graphics.PorterDuff.Mode.SRC);
                 c.save();
-                c.translate(ox, oy);
                 c.scale(s, s);
+                c.translate(ox, oy);
                 c.clipRect(0, 0, vw, 360);
                 game.frame(c, t);
                 c.restore();
                 busy += System.nanoTime() - n0;
             } finally { if (gpu) h.getSurface().unlockCanvasAndPost(c); else h.unlockCanvasAndPost(c); }
+            if (gl != null && !gl.end()) {                  // a placa caiu (o aparelho trocou de aplicativo): refaz
+                Log.w(TAG, "placa de vídeo perdida");
+                break;
+            }
+            long end = SystemClock.elapsedRealtime();
+            if (gl != null && level < SHARP.length - 1 && end > from && ++seen > 0 && end - from >= 700) {
+                long fps = seen * 1000 / (end - from);
+                if (fps < 15) lighter(SHARP.length - 1);    // engasgando: não espera a medida completa, senão a música engasga junto
+                else if (end - from >= 1500 && fps < (level < 2 ? 40 : 25)) lighter(fps < 25 ? Math.max(2, level + 1) : level + 1);
+                if (end - from >= 1500 || fps < 15) { from = end + 300; seen = 0; }
+            }
             long spare = 15 - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
             if (spare > 0) SystemClock.sleep(spare);
             n++;
             if (t - mark >= 5000) {
-                Log.i(TAG, "FPS " + n * 1000 / (t - mark) + " cpu " + busy / n / 1000 + " us drift " + (int) sound.clock.worst + " ms fora " + sound.clock.longest + " ms " + game.screen);
+                Log.i(TAG, "FPS " + n * 1000 / (t - mark) + " cpu " + busy / n / 1000 + " us cena " + (int) (game.yardCost() * 1000) + " us drift " + (int) sound.clock.worst + " ms fora " + sound.clock.longest + " ms leve " + (gl == null ? "sem placa" : level) + " " + game.screen);
                 mark = t; n = 0; busy = 0;
+                if (gl == null && tries < TRIES) again();
             }
         }
+        game.stage(null);
+        if (gl != null) gl.close();
+        if (running) again();                               // saiu porque a placa caiu
     }
 
     /* ---------------------------------------------- toque e controle */

@@ -1,5 +1,9 @@
 package br.guitarrero;
 
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+
 /** Esteira, notas, painel e os botões das laterais. Mesma projeção de web/js/view.js. */
 final class Board {
     private static final int H = Art.H, HY = 85, SY = 300, FAR = SY - HY;
@@ -21,10 +25,17 @@ final class Board {
     volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
     float[][] pads = {};                                    // x, y, raio, um por pista
 
-    Board(Art a) { this.a = a; }
+    // O que a pessoa liga e desliga na tela Opções
+    boolean showBar = true, showChords = true, tint = true, strings = true;
+    Yard.Stage stage;
+    private final Cords cords;
+    private Chords chords = Chords.NONE;
+    private final float[] plank = new float[36];
+
+    Board(Art a) { this.a = a; cords = new Cords(a); }
 
     private static int idx(int lanes) { return lanes == 2 ? 0 : lanes - 3; }
-    void reset() { scroll = lastNow = 0; needle = 500; msgAt = -9999; beat = 0; }
+    void reset() { scroll = lastNow = 0; needle = 500; msgAt = -9999; beat = 0; barAt = -1; }
     void say(String s, long t) { msg = s; msgAt = t; msgLines = null; }
     String saying() { return msg; }
 
@@ -55,7 +66,7 @@ final class Board {
     }
 
     private static float zAt(double d) { return (float) (1 + d * DEPTH); }
-    private static float yAt(float z) { return HY + FAR / z; }
+    static float yAt(float z) { return HY + FAR / z; }
     private void trap(float x0, float x1, float za, float zb, int color) {
         a.quad(cx + x0 / za, yAt(za), cx + x1 / za, yAt(za), cx + x1 / zb, yAt(zb), cx + x0 / zb, yAt(zb), color);
     }
@@ -67,16 +78,24 @@ final class Board {
         double appr = Rules.APPROACH[p.diff] / speed;
         scroll += Math.max(0, now - lastNow) / appr * 443;
         lastNow = now;
-        for (int y = (int) yAt(zFar); y < H; y++) {         // madeira, uma linha de textura por linha
+        chords = ch.chords;
+        int tone = tint ? chords.board(now) : -1;            // cor do acorde, nas bordas e nas cordas
+        if (!wood(half, zNear, zFar)) for (int y = (int) yAt(zFar); y < H; y++) {      // sem placa de vídeo, uma linha de textura por linha
             float z = FAR / (y + 0.5f - HY);
             int v = 127 - (int) (((z - 1) / DEPTH * 443 + scroll) % 128 + 128) % 128;
             a.strip("WOOD", v, cx - half / z, y, half * 2 / z);
         }
         for (int i = 0; i < 6; i++) { float za = zFar - (zFar - 1.5f) * (i + 1) / 6, zb = zFar - (zFar - 1.5f) * i / 6; trap(-half, half, za, zb, Art.alpha(0x0a0508, 0.85f - i * 0.14f)); }
         if (p.spOn) trap(-half, half, zNear, zFar, 0x382878ff);
+        if (tone >= 0) trap(-half, half, zNear, zFar, Art.alpha(tone, 0.08f));
         if (p.missFlash > 0) trap(-half, half, zNear, zFar, Art.alpha(0xff1e0a, (float) p.missFlash / 800));
-        for (int l = 0; l < n; l++) { float x = (l - (n - 1) / 2f) * lw; trap(x - 1, x + 1, zNear, zFar, p.spOn ? 0x9978beff : 0x80d6aa78); }
-        int rail = p.spOn ? 0xff50c8ff : 0xffe28c46;
+        cords.cx = cx;
+        for (int l = 0; l < n; l++) {
+            float x = (l - (n - 1) / 2f) * lw;
+            if (l == p.dead || !strings || !cords.draw(p.cord[l], now - p.cordAt[l], l / (n - 1.0), x, tone >= 0 ? tone : p.spOn ? 0x6edcff : COLOR[pick[l]]))
+                trap(x - 1, x + 1, zNear, zFar, p.spOn && tone < 0 ? 0x9978beff : 0x80d6aa78);
+        }
+        int rail = tone >= 0 ? 0xff000000 | tone : p.spOn ? 0xff50c8ff : 0xffe28c46;
         trap(-half - 5, -half, zNear, zFar, rail); trap(half, half + 5, zNear, zFar, rail);
         for (int i = beat; i < ch.beats.length; i++) {
             float z = zAt((ch.beats[i] - now) / appr);
@@ -88,13 +107,14 @@ final class Board {
         for (int l = 0; l < n; l++) {
             float mid = (l - (n - 1) / 2f) * lw, w = lw * 1.02f;
             boolean on = (p.held >> l & 1) != 0;
-            if (on) trap(mid - lw * 0.44f, mid + lw * 0.44f, 1, 2.1f, Art.alpha(COLOR[pick[l]], 0.22f));
+            if (on && p.hold[l] == null) trap(mid - lw * 0.44f, mid + lw * 0.44f, 1, 2.1f, Art.alpha(COLOR[pick[l]], 0.22f));
             a.spr((on ? "TARGET_ON" : "TARGET") + pick[l], cx + mid - w / 2, SY - w / 4, w, w / 2);
             Rules.Note h = p.hold[l];
             if (h == null) continue;
-            float ze = Math.min(zFar, Math.max(1, zAt((h.ms + h.sus - now) / appr))), k = (float) (9 + Math.sin(now / 25) * 3);
-            trap(mid - k, mid + k, 1, ze, p.spOn ? 0xff6edcff : 0xff000000 | COLOR[pick[l]]);
-            trap(mid - 3, mid + 3, 1, ze, 0xffffffff);
+            float ze = Math.min(zFar, Math.max(1, zAt((h.ms + h.sus - now) / appr)));
+            int rgb = tone >= 0 ? tone : p.spOn ? 0x6edcff : COLOR[pick[l]];
+            if (strings) cords.held(now - p.cordAt[l], l / (n - 1.0), mid, rgb, ze);
+            else trap(mid - 5.6f, mid + 5.6f, 1, ze, 0xff000000 | rgb);
         }
         int end = p.first;
         while (end < p.notes.length && zAt((p.notes[end].ms - now) / appr) <= zFar) end++;
@@ -136,9 +156,12 @@ final class Board {
     }
 
     void hud(Rules p, double now, int len, long t, boolean touch) {
-        float w = (float) (vw * Math.min(1, Math.max(0, now / len)));                          // pavio: andamento da música
-        a.rect(w, 1, vw - w, 2, 0xff8a6a44); a.rect(0, 1, w, 2, 0xcc281a16);
-        a.glow(w, 2, 12, 0xff9632, 0.9f);
+        if (showBar) bar(p, now, len);
+        else {                                              // só o pavio: andamento da música
+            float w = (float) (vw * Math.min(1, Math.max(0, now / len)));
+            a.rect(w, 1, vw - w, 2, 0xff8a6a44); a.rect(0, 1, w, 2, 0xcc281a16);
+            a.glow(w, 2, 12, 0xff9632, 0.9f);
+        }
 
         a.spr("SIGN", 6, 8, 130, 80);
         a.text(String.format(java.util.Locale.GERMANY, "%,d", p.score), 124, 25, 15, 0xffffe6b0, 1, false, true);
@@ -174,6 +197,51 @@ final class Board {
         controls(p, now, t, touch);
     }
 
+    /** Madeira deitada em perspectiva de verdade, na placa de vídeo. */
+    private boolean wood(float half, float near, float far) {
+        if (stage == null) return false;
+        for (int i = 0; i < 4; i++) {
+            float x = i % 2 == 0 ? -half : half, z = i < 2 ? far : near;
+            float[] v = {cx + x / z, yAt(z), i % 2, (float) (1 - ((z - 1) / DEPTH * 443 + scroll % 128) / 128), 1, 1, 1, 1, z};
+            System.arraycopy(v, 0, plank, i * 9, 9);
+        }
+        return stage.wood(plank, vw);
+    }
+
+    // Barra de notas: cada uma aparece depois de tocada, na cor da pista ou cinza se errou. Só desenha o que é novo.
+    private static final int BH = 18;
+    private Bitmap strip;
+    private Canvas pen;
+    private final Paint ink = new Paint();
+    private int barAt = -1;
+    private void bar(Rules p, double now, int len) {
+        float x = 142, w = vw - 332;                        // entre a placa e o botão de pausa
+        if (barAt < 0) { strip = Bitmap.createBitmap((int) w * 2, BH, Bitmap.Config.ARGB_8888); pen = new Canvas(strip); barAt = 0; }
+        for (; barAt < p.first; barAt++) {
+            Rules.Note o = p.notes[barAt];
+            int on = Integer.bitCount(o.mask), j = 0;
+            float px = 6 + (float) Math.min(1, Math.max(0, (double) o.ms / len)) * (strip.getWidth() - 12), h = (BH - 6f) / on;
+            for (int l = 0; l < p.lanes; l++) if ((o.mask >> l & 1) != 0) {
+                ink.setColor(0xff000000 | (o.st == 1 ? COLOR[PICK[idx(p.lanes)][l]] : 0x77706f));
+                pen.drawRect(px - 1.5f, 3 + j * h, px + 1.5f, 3 + ++j * h - (on > 1 ? 1 : 0), ink);
+            }
+        }
+        a.rect(x, 3, w, 9, 0x6b0e0914); a.rect(x, 3, w, 0.75f, 0x57d6bea0); a.rect(x, 11.25f, w, 0.75f, 0x57d6bea0);
+        a.image(strip, x, 3, w, 9, 204);
+        a.circle(x + 3 + (float) Math.min(1, Math.max(0, now / len)) * (w - 6), 7.5f, 3, 0xfffff1cf);
+    }
+
+    // Cinco acordes: dois que passaram, sem cor; o de agora, maior; os dois próximos, já coloridos
+    private static final float[][] FIVE = {{-2, -78, 11, 0.45f}, {-1, -45, 12, 0.7f}, {0, 0, 23, 1}, {1, 49, 14, 1}, {2, 84, 13, 0.85f}};
+    private void five(double now, float y) {
+        int i = chords.at(now);
+        for (float[] f : FIVE) {
+            int k = i + (int) f[0];
+            if (k < 0 || k >= chords.ms.length || i < 0 && f[0] < 1) continue;
+            a.text(chords.name[k], cx + f[1], y, f[2], Art.alpha(f[0] < 0 ? 0xb5aaa2 : Chords.color(chords.name[k]), f[3]), 0, false, true);
+        }
+    }
+
     private void bottle(Rules p, long t) {
         float x = vw - 40, y = 112, lv = (float) p.sp / Rules.SP_MAX * 57;                      // garrafa de cachaça
         boolean ready = p.sp >= Rules.SP_MIN || p.spOn;
@@ -198,26 +266,28 @@ final class Board {
             a.spr((on ? "TARGET_ON" : "TARGET") + k, b[0] - r, b[1] - r, r * 2, r * 2, on ? 255 : 205);
             if (on) a.glow(b[0], b[1], r * 1.5f, COLOR[k], 0.5f);
         }
-        boolean sing = lyrics(now);
+        float top = showBar ? 9 : 0;
+        boolean sing = lyrics(now, top), five = showChords && chords.ms.length > 0;
+        if (five) five(now, (lyrics.isEmpty() ? 20 : 58) + top);
         long age = t - msgAt, life = 1300 + msg.length() * 32;              // frase comprida fica mais tempo
         if (age >= life) return;
         float room = vw - 300;                              // entre a placa e o ponteiro
         if (msgLines == null) msgLines = a.wrap(msg, 18, room);
-        float size = a.shrink(msgLines, 18, room);
+        float size = a.shrink(msgLines, 18, room), big = Math.min(a.shrink(msgLines, 28, room), size + Math.max(0, 160 - age) / 16f);        // entra maior, mas não passa da largura
         for (int i = 0; i < msgLines.length; i++)
-            a.text(msgLines[i], cx, (sing ? 64 : 46) - Math.max(0, age - life + 400) / (sing ? 80f : 20f) + i * size * 1.05f, size + Math.max(0, 160 - age) / 16f, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
+            a.text(msgLines[i], cx, (five ? lyrics.isEmpty() ? 48 : 86 : sing ? 64 : 46) + top - Math.max(0, age - life + 400) / (sing || five ? 80f : 20f) + i * size * 1.05f, big, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
     }
 
     static Lyrics.Line at(java.util.List<Lyrics.Line> l, double now) { for (Lyrics.Line x : l) if (now < x.end) return x; return null; }
     /** Verso atual e, em tom suave, o próximo. */
-    private boolean lyrics(double now) {
+    private boolean lyrics(double now, float top) {
         java.util.List<Lyrics.Line> l = lyrics;
         Lyrics.Line cur = at(l, now);
         if (cur == null) return false;
         boolean on = now >= cur.start;
         int i = l.indexOf(cur) + (on ? 1 : 0);
-        if (on) sing(cur.text, 20, 18, 0xfffff3cf);
-        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, 39, 14.5f, 0xffb9aca0);
+        if (on) sing(cur.text, 20 + top, 18, 0xfffff3cf);
+        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, 39 + top, 14.5f, 0xffb9aca0);
         return true;
     }
     private void sing(String s, float y, float size, int color) {

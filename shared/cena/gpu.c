@@ -1,14 +1,16 @@
 // "GPU" e GTE do PS1 em software: o bastante para src/scene.c rodar fora do console.
-// As posições vêm em 1/SUB de ponto. list() entrega a lista de desenho para o WebGL; paint() pinta aqui mesmo, em 683x240.
+// As posições vêm em 1/SUB de ponto. list() entrega a lista de desenho para o WebGL; paint() pinta aqui mesmo, em 683x240 ou na largura de width().
 #include "gfx.h"
-#define FW 683
+#define MAXW 1000
+#define FW view_w
 #define FH 240
 #define OX ((FW - 512) / 2)
 #define MAXP 3000
 typedef struct { TILE t; int8_t kind; uint8_t flags; int16_t id; uint16_t tpage, clut; int16_t x[4], y[4], u[4], v[4]; Rgb c[4]; int next; } Prim;   // kind 0 tile, 1 cor, 2 textura
-static uint16_t vram[512][1024], fb[FH][FW];
+int view_w = 683;
+static uint16_t vram[512][1024], fb[FH][MAXW];
 static Prim pr[MAXP]; static int np, ot[OTN];
-uint32_t out[FH * FW];
+uint32_t out[FH * MAXW];
 int frame_dt = 1, frame_no;
 uint32_t rnd(void) { static uint32_t s = 0x2545F491; s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
 static int16_t sn[4096];
@@ -76,7 +78,7 @@ void spr_draw(int z, int id, int x, int y, int w, int h, Rgb c, int f) {
 void rect_f(int z, int x, int y, int w, int h, Rgb c, int f) { DVECTOR p[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}}; quad_f(z, p, c, f); }
 
 static const int8_t dit[4][4] = {{-4, 0, -3, 1}, {2, -2, 3, -1}, {-3, 1, -4, 0}, {3, -1, 2, -2}};
-static inline int c8(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+__attribute__((always_inline)) static inline int c8(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 // Uma linha por vez, com as contas em 16.16: cor e textura só somam de um ponto para o outro.
 static void tri(const Prim *q, int a, int b, int c) {
 	int x0 = q->x[a] / SUB, y0 = q->y[a] / SUB, x1 = q->x[b] / SUB, y1 = q->y[b] / SUB, x2 = q->x[c] / SUB, y2 = q->y[c] / SUB;
@@ -174,8 +176,8 @@ void gfx_end(void) {
 			for (int y = q->t.y; y < q->t.y + q->t.h; y++) for (int x = X; x < X + q->t.w; x++) if (x >= 0 && x < FW && y >= 0 && y < FH) fb[y][x] = q->t.r >> 3 | q->t.g >> 3 << 5 | q->t.b >> 3 << 10;
 		} else { tri(q, 0, 1, 2); tri(q, 1, 3, 2); }
 	}
-	const uint16_t *f = fb[0];
-	for (int i = 0; i < FW * FH; i++) { uint16_t c = f[i]; int r = c & 31, g = c >> 5 & 31, b = c >> 10 & 31; out[i] = 0xff000000u | (b << 3 | b >> 2) << 16 | (g << 3 | g >> 2) << 8 | (r << 3 | r >> 2); }
+	uint32_t *o = out;
+	for (int y = 0; y < FH; y++) for (int x = 0; x < FW; x++) { uint16_t c = fb[y][x]; int r = c & 31, g = c >> 5 & 31, b = c >> 10 & 31; *o++ = 0xff000000u | (b << 3 | b >> 2) << 16 | (g << 3 | g >> 2) << 8 | (r << 3 | r >> 2); }
 }
 static void load(const uint32_t *p) {                      // bloco TIM: tamanho, x, y, w, h, dados
 	const uint16_t *h = (const uint16_t *) (p + 1), *d = h + 4;

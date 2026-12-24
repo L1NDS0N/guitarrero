@@ -1,5 +1,7 @@
 // Escuta uma gravação e cria as notas das quatro dificuldades. É tools/pipeline/mp3_transpiler.py e chart_reducer.py
 // no navegador; Transcriber.java dá o mesmo resultado (conferido em tests/android_test.sh).
+import { harmony, changes } from './harmony.js';
+
 export const RATE = 22050;
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, RES = 192, LO = 5, HI = 120, BINS = HI - LO;
 
@@ -257,5 +259,6 @@ export function transcribe(pcm, lead = 0, step = () => {}) {
   });
   const beats = [];
   for (let t = 0; t <= end + RES * 8; t += RES) beats.push(time(t));
-  return { v: 1, beats, bars: beats.map((_, i) => i).filter(i => i % 4 === 0), solos: [], notes };
+  const chords = changes(harmony(pcm, beats.map(b => b - lead)), beats);
+  return { v: 1, beats, bars: beats.map((_, i) => i).filter(i => i % 4 === 0), solos: [], notes, chords };
 }

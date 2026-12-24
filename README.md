@@ -34,7 +34,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 - Mula sem cabeça, boitatá, lobisomem, curupira e caipora aparecem quando você toca bem
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
 - Aceita as suas músicas no formato do Clone Hero
-- **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo cria as notas
+- **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo cria as notas e acha os acordes
 - **Jogar sem ouvir:** luz na borda e vibração na batida, erro escrito na tela
 - **Letra sincronizada** na tela, com o verso atual e o próximo
 - Mais de 4 mil frases com fala nordestina, montadas de 67 moldes com abertura, intensidade e chamamento sorteados, para mudar em `shared/phrases.json`
@@ -78,6 +78,8 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 
 `dist/guitarrero.apk` tem menos de 2 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
 (1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power.
+O menu e o quintal são os do PS1, com os desenhos em alta. Três músicas vão no APK; as outras baixam na primeira vez.
+Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
 
 ```sh
 make apk            # monta o APK, sem Gradle; o script diz o que falta instalar
@@ -172,7 +174,7 @@ título, o artista e a duração. As letras do Baião do Quintal e do Coco do Lo
 
 ### Jogar sem ouvir
 
-Ligue em **Jogar sem ouvir** na pausa (na web e no Android, também no menu). A borda da tela acende na batida, mais forte
+Ligue **Jogar sem ouvir** na pausa; na web e no Android, fica em **Opções**, no menu ou na pausa. A borda da tela acende na batida, mais forte
 no começo do compasso, e o "IUUUH!" do erro aparece escrito. A luz pisca no máximo três vezes por segundo.
 
 <img src="docs/sem-ouvir.png" width="512" alt="Borda da tela acesa em dourado na batida, no PS1">

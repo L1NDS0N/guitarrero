@@ -3,8 +3,9 @@
 # Precisa de clang com wasm-ld e de `make assets`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-clang --target=wasm32 -O3 -w -fwrapv -ffreestanding -fno-builtin -nostdlib -DWIDE=1 -DSUB=8 -Ishared/cena/inc -Isrc -Ibuild/gen \
-  -Wl,--no-entry,--strip-all,--export=pak_at,--export=out_at,--export=init,--export=draw,--export=list,--export=paint,--export=vtx_at,--export=rect_at \
+# Sem juntar funções: o Android converte esta mesma cena para Java, que não compila método gigante
+clang --target=wasm32 -O2 -fno-inline -w -fwrapv -ffreestanding -fno-builtin -nostdlib -DWIDE=1 -DSUB=8 -Ishared/cena/inc -Isrc -Ibuild/gen \
+  -Wl,--no-entry,--strip-all,--export=pak_at,--export=out_at,--export=init,--export=width,--export=draw,--export=list,--export=paint,--export=vtx_at,--export=rect_at \
   -o web/assets/cena.wasm shared/cena/web.c shared/cena/gpu.c src/scene.c src/pets.c build/gen/assets_gen.c
 cp build/gen/TEX.PAK web/assets/
 cat src/scene.c src/pets.c src/scene_int.h src/scene.h shared/cena/gpu.c shared/cena/web.c | sha256sum | cut -c1-64 >web/assets/cena.sum

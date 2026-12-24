@@ -42,13 +42,31 @@ public final class Check {
         final Map<String, String> prefs; final Fake snd = new Fake(); final Game g; final BufferedImage img;      // miniatura: rápido, e passa por todo o desenho
         final float vw; final File own;
         long t = 1000; boolean quit;
-        final int k;
+        int figures, planks;
+        boolean snap;                                       // só a foto pinta o quintal
         Phone(float vw, Map<String, String> prefs, File own, boolean photo) throws Exception {
-            this.vw = vw; this.prefs = prefs; this.own = own; k = photo ? 2 : 1;
-            Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../../../web/assets/atlas.png"))), Library.text(asset("atlas.json")),
+            this.vw = vw; this.prefs = prefs; this.own = own;
+            JSONObject where = new JSONObject(Library.text(asset("atlas.json")));
+            Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../teste/atlas.png"))), new Bitmap(ImageIO.read(new File(assets, "../teste/turma.png"))), where,
                 new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
-            g.size(vw, k);
+            if (Cena.pak_at() > 0) {                        // aqui quem pinta o quintal é a CPU, com as texturas do disco
+                byte[] pak = Files.readAllBytes(new File(assets, "../../../web/assets/TEX.PAK").toPath());
+                for (int i = 0; i < pak.length; i++) Cena.M.put(Cena.pak_at() + i, pak[i]);
+                Yard.load(Files.readAllBytes(new File(assets, "cena.bin").toPath()), where);
+            }
+            g.stage(new Yard.Stage() {
+                public void yard(int n, int w) {
+                    figures = n;
+                    if (!snap) return;
+                    Cena.paint();
+                    BufferedImage b = new BufferedImage(w, 240, BufferedImage.TYPE_INT_ARGB);
+                    for (int i = 0, at = Cena.out_at(); i < w * 240; i++, at += 4) { int q = Cena.M.getInt(at); b.setRGB(i % w, i / w, q & 0xff00ff00 | (q & 255) << 16 | q >> 16 & 255); }
+                    a.image(new Bitmap(b), 0, 0, vw, 360, 255);
+                }
+                public boolean wood(float[] v, float w) { planks++; return !snap; }                // na miniatura não se vê a madeira
+            });
+            g.size(vw);
             img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
         }
         public InputStream asset(String n) throws IOException { return new FileInputStream(new File(assets, n)); }
@@ -92,9 +110,25 @@ public final class Check {
         void until(BooleanSupplier ok, int ms, String what) throws Exception { for (int i = 0; i < 400 && !ok.getAsBoolean(); i++) { step(ms); Thread.sleep(3); } must(ok.getAsBoolean(), what + ", ficou em " + g.screen); }
         void shot(String n) throws IOException {
             BufferedImage i = new BufferedImage((int) (vw * 2), 720, BufferedImage.TYPE_INT_ARGB);
+            snap = true;
             draw(i, 2);
+            snap = false;
             ImageIO.write(i, "png", new File(out, n + ".png"));
         }
+    }
+
+    /** Cores dos acordes iguais às da web. */
+    static void chords(File f) throws Exception {
+        JSONArray all = new JSONArray(new String(Files.readAllBytes(f.toPath()), "UTF-8"));
+        JSONArray l = all.getJSONArray(0), want = all.getJSONArray(1), seen = all.getJSONArray(2);
+        int[] ms = new int[l.length()]; String[] n = new String[ms.length];
+        for (int i = 0; i < ms.length; i++) {
+            ms[i] = l.getJSONArray(i).getInt(0); n[i] = l.getJSONArray(i).getString(1);
+            must(Chords.color(n[i]) == want.getInt(i), n[i] + ": " + Integer.toHexString(Chords.color(n[i])) + " x " + Integer.toHexString(want.getInt(i)));
+        }
+        Chords c = new Chords(ms, n);
+        for (int i = 0; i < seen.length(); i++) must(c.board(i * 37) == seen.getInt(i), "cor da esteira em " + i * 37 + " ms");
+        System.out.println("  ok   acordes: " + ms.length + " cores iguais às da web");
     }
 
     static void rules(File script) throws Exception {        // mesmo roteiro de toques na versão web e aqui
@@ -111,7 +145,9 @@ public final class Check {
                 if (s.getInt(3) != 0) r.star();
                 if (k % 50 != 49) continue;
                 JSONArray e = want.getJSONArray(w++);
-                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars()};
+                double cords = 0;
+                for (int l = 0; l < r.lanes; l++) cords = cords * 3 + r.cord[l] + r.cordAt[l] / 1000;
+                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), cords};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
             }
         }
@@ -145,10 +181,17 @@ public final class Check {
     static void silent() throws Exception {
         Phone p = new Phone(800, new HashMap<>(), null, true);
         p.step(16);
-        p.tap(470, 310);                                    // Sem ouvir
+        p.tap(300, 87 + 33 * p.g.optionsLine() + 15);         // Opções
+        must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções");
+        p.tap(400 + 100, 49 + 52 + 100 + 20);                  // Jogar sem ouvir
         must("1".equals(p.prefs.get("silent")) && p.buzz.size() == 1, "ligar no menu");
         p.step(16);
-        p.shot("sem-ouvir-menu");
+        p.shot("opcoes");
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 49 + 52 + i / 2 * 50 + 20);
+        for (String k : new String[] {"bar", "lyrics", "chords", "tint", "strings"}) must("0".equals(p.prefs.get(k)), "desligar " + k);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 49 + 52 + i / 2 * 50 + 20);
+        p.tap(400, 49 + 206 + 20);
+        must(p.g.screen == Game.Screen.MENU, "fechar as opções");
         p.buzz.clear();
         for (Library.Song x : p.g.lib.songs) if (x.id.equals("coco-do-lobisomem")) p.g.song = x;
         p.g.begin();
@@ -172,7 +215,10 @@ public final class Check {
         p.g.pause();
         p.step(16);
         p.shot("sem-ouvir-pausa");
-        p.tap(500, (360 - 286) / 2f + 14 + 178);
+        p.tap(400, (360 - 286) / 2f + 14 + 178);
+        p.tap(400 + 100, 49 + 52 + 100 + 20);
+        p.tap(400, 49 + 206 + 20);
+        must(p.g.screen == Game.Screen.PAUSE, "voltar das opções para a pausa");
         must("0".equals(p.prefs.get("silent")) && !p.g.feel.on, "desligar na pausa");
         int[] n = {0};
         Feel f = new Feel((ms, k) -> n[0]++);
@@ -189,7 +235,7 @@ public final class Check {
             short[] s = new short[b.length / 2];
             java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(s);
             JSONObject o = Transcriber.run(s, s.length, 2000, v -> true);
-            must(new JSONArray().put(o.get("beats")).put(o.get("bars")).put(o.get("notes")).toString().equals(new String(Files.readAllBytes(new File(raw, f + ".web").toPath()), "UTF-8")), f + ": notas diferentes da web");
+            must(new JSONArray().put(o.get("beats")).put(o.get("bars")).put(o.get("notes")).put(o.get("chords")).toString().equals(new String(Files.readAllBytes(new File(raw, f + ".web").toPath()), "UTF-8")), f + ": notas diferentes da web");
         }
         for (int rate : new int[] {8000, 22050, 44100, 48000}) {
             Transcriber.Mono m = new Transcriber.Mono(10, 1 << 24);
@@ -209,7 +255,7 @@ public final class Check {
         q.files.add(new Object[] {copies[1], "x.mp3", "Baião Novo", "Trio"});
         q.files.add(new Object[] {copies[2], "ruim.mp3", null, null});
         q.step(16);
-        q.tap(200, 322);                                    // Pôr minhas músicas
+        q.tap(300, 87 + 33 + 15);                                   // Pôr minhas músicas
         must(q.g.screen == Game.Screen.STUDIO, "abrir o estúdio");
         q.shot("estudio-vazio");
         q.tap(200, 324);                                    // Escolher músicas
@@ -237,7 +283,7 @@ public final class Check {
         must(new ArrayList<>(r.g.lib.categories.values()).equals(java.util.Arrays.asList("Forró do Quintal", "Festa", "Minhas músicas")), "abas: " + r.g.lib.categories);
         must(r.g.lib.songs.size() == 7 && r.g.lib.songs.get(5).title.equals("Baião Novo"), "ordem no catálogo");
         r.step(16);
-        r.tap(200, 322);
+        r.tap(300, 87 + 33 + 15);
         for (int i = 0; i < 4; i++) { r.tap(480, 260); r.step(16); }        // Apagar, Apagar mesmo?
         must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
         System.out.println("  ok   estúdio: notas iguais às da web; escolher, converter, organizar, tocar, reabrir e apagar");
@@ -288,7 +334,8 @@ public final class Check {
         must(Board.at(p.g.board.lyrics, p.snd.pos).text.startsWith("Vó fechou") && asked.size() == 2, "letra que vem com a música");
         p.shot("letra");
         p.tap(800 - 167, 27);
-        p.tap(300, (360 - 286) / 2f + 14 + 178);
+        p.tap(400, (360 - 286) / 2f + 14 + 178);
+        p.tap(500, 49 + 52 + 20);                            // Letra
         must("0".equals(p.prefs.get("lyrics")) && p.g.board.lyrics.isEmpty(), "desligar a letra na pausa");
         p.shot("pausa-letra");
         s.stop(0);
@@ -369,11 +416,14 @@ public final class Check {
         Map<String, String> prefs = new HashMap<>();
         Phone p = new Phone(vw, prefs, null, true);
         p.step(16); p.shot("menu");
-        float ox = Math.max(12, (vw - 720) / 2), full = vw - ox * 2, rx = ox + full * 0.53f + 10 + 18, rw = full - full * 0.53f - 10 - 36;
-        p.tap(ox + 60, 54 + 14 + 44 + 20);                                                      // Coco do Lobisomem
-        p.tap(rx + rw * 0.35f, 54 + 78 + 38);                                                    // 4 trilhas
-        must("4".equals(prefs.get("lanes")), "trilhas: " + prefs);
-        p.tap(rx + rw / 2, 54 + 255);                                                            // Tocar
+        float x = (vw - 480) / 2 + 12 * 0.9375f + 11.25f, side = (vw - 480) / 2 + 332 * 0.9375f;
+        p.tap(x + 60, 87 + 15);                                                                 // Jogo Rápido
+        must(p.g.screen == Game.Screen.SONGS, "abrir as músicas");
+        p.tap(x + 60, 87 + 33 + 15);                                                            // Coco do Lobisomem
+        for (int i = 0; i < 4; i++) p.tap(x + 90, 87 + 198 + 35);                                // 4 -> 5 -> 6 -> 2 -> 4 cordas
+        must("4".equals(prefs.get("lanes")), "cordas: " + prefs);
+        p.shot("musicas");
+        p.tap(side + 40, 333);                                                                   // Tocar
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar");
         must("songs/coco-do-lobisomem.ogg".equals(p.snd.loaded), "áudio " + p.snd.loaded);
         for (int i = 0; i < 100; i++) p.step(33);
@@ -390,8 +440,20 @@ public final class Check {
         p.step(16); p.shot("fim-de-jogo");
         said("over", p.g.headline); said("danger", p.g.saying());
         p.g.key(Game.Key.BACK); p.step(16);
+        must(p.g.screen == Game.Screen.SONGS, "voltar às músicas");
+        String was = p.g.song.id;
+        for (int i = 0; i < 2; i++) { p.g.key(Game.Key.DOWN); p.step(16); }                      // controle anda na lista
+        must(!was.equals(p.g.song.id), "o controle não mudou a música");
+        for (int i = 0; i < 12; i++) { p.g.key(Game.Key.DOWN); p.step(16); }
+        p.g.key(Game.Key.OK); p.step(16);
+        must(prefs.containsKey("speed"), "o controle não chegou nos ajustes: " + prefs);
+        p.g.key(Game.Key.BACK); p.step(16);
         must(p.g.screen == Game.Screen.MENU, "voltar ao menu");
-        for (int i = 0; i < 12; i++) { p.g.key(Game.Key.LEFT); p.step(16); }                     // controle chega na lista
+        for (int i = 0; i < 9; i++) { p.g.key(Game.Key.DOWN); p.step(16); }
+        p.g.key(Game.Key.OK); p.step(16);
+        must(p.g.screen == Game.Screen.OPTIONS, "o controle não chegou nas opções");
+        p.g.key(Game.Key.BACK); p.step(16);
+        must(p.figures > 200 && p.planks > 50, "quintal vazio: " + p.figures + " figuras, madeira " + p.planks);
         p.g.key(Game.Key.BACK); p.step(16);
         must(p.quit, "sair do app");
         System.out.println("  ok   telas: menu, pausa, fim de jogo e saída por toque e controle, tela " + (int) vw + "x360");
@@ -407,8 +469,8 @@ public final class Check {
         Phone p = new Phone(800, new HashMap<>(), d, true);
         must(p.g != null && new Library(p).songs.size() == 6, "a música da pasta devia entrar e a maliciosa não");
         p.step(16);
-        p.tap(700, 28); p.tap(700, 28); p.step(16); p.shot("propria");
-        p.tap(600, 54 + 255);
+        p.tap(300, 87 + 15); p.tap(400, 87 + 198 + 35); p.tap(400, 87 + 198 + 35); p.step(16); p.shot("propria");
+        p.tap(511, 333);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar a própria");
         must("a.mp3".equals(p.snd.loaded), "áudio da pasta");
         Files.write(new File(d, "catalog.json").toPath(), "{quebrado".getBytes());
@@ -422,7 +484,7 @@ public final class Check {
         p.step(16);
         p.g.auto = play;
         p.shot("menu-online");
-        p.tap(620, 28); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
+        p.tap(300, 87 + 33 * (play ? 1 : 2) + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
         p.typed = "Chico"; p.tap(400, 35 + 90);
         p.shot("online");
         p.typed = code.toLowerCase(); p.tap(500, 35 + 146);
@@ -447,7 +509,7 @@ public final class Check {
         assets = new File(a[1]); out = new File(a[2]); out.mkdirs();
         try {
             switch (a[0]) {
-                case "regras": rules(new File(a[3])); break;
+                case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "relogio": clock(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;

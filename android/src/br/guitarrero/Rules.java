@@ -37,11 +37,13 @@ final class Rules {
     boolean spOn, phraseOk = true;
     final double[] fresh, flame;
     final Note[] hold;
+    final int[] cord;                                       // o que aconteceu por último em cada corda (Cords) e quando
+    final double[] cordAt;
 
     Rules(Note[] notes, int diff, int lanes, boolean auto, String mode, Events on) {
         team = "dupla".equals(mode); duel = "duelo".equals(mode);
         this.notes = notes; this.diff = diff; this.lanes = lanes; this.auto = auto; this.on = on;
-        fresh = new double[lanes]; flame = new double[lanes]; hold = new Note[lanes];
+        fresh = new double[lanes]; flame = new double[lanes]; hold = new Note[lanes]; cord = new int[lanes]; cordAt = new double[lanes];
         java.util.Arrays.fill(fresh, -1);
     }
 
@@ -55,7 +57,12 @@ final class Rules {
 
     /** Na dupla o ponteiro é do servidor: aqui só se anota quanto cada um puxou. */
     private void rock(double d) { swing += d; if (!team) rock = Math.min(ROCK_MAX, Math.max(0, rock + d)); }
-    private void drop() { combo = 0; missFlash = 230; on.miss(); }
+    private void pluck(int l) { cord[l] = Cords.PLUCK; cordAt[l] = now; }
+    private void drop(int mask) {
+        int kind = combo >= 30 ? Cords.SNAP : Cords.LIMP;   // sequência grande que acaba arrebenta a corda
+        for (int l = 0; l < lanes; l++) if ((mask >> l & 1) != 0 && !(cord[l] == Cords.SNAP && now - cordAt[l] < Cords.SNAP_MS)) { cord[l] = kind; cordAt[l] = now; }
+        combo = 0; missFlash = 230; on.miss();
+    }
 
     private void hit(Note n) {
         n.st = 1;
@@ -66,6 +73,7 @@ final class Rules {
             chord++;
             fresh[l] = -1;
             flame[l] = 300;
+            pluck(l);
             hold[l] = n.sus > 0 ? n : null;
         }
         score += 50L * chord * mult();
@@ -84,7 +92,7 @@ final class Rules {
         misses++;
         if ((n.flags & SP) != 0) phraseOk = (n.flags & SP_END) != 0;
         rock(-ROCK_MISS[diff]);
-        drop();
+        drop(n.mask);
     }
 
     /** Feitiço que chegou da outra pessoa. */
@@ -144,13 +152,13 @@ final class Rules {
         for (int l = 0; l < lanes; l++) if (fresh[l] >= 0) {
             if ((covered >> l & 1) == 0) {                  // aperto sem nota por perto
                 fresh[l] = -1;
-                if (first < notes.length || combo > 0) { rock(-ROCK_MISS[diff] / 2.0); drop(); }
+                if (first < notes.length || combo > 0) { rock(-ROCK_MISS[diff] / 2.0); drop(1 << l); }
             } else if (t - fresh[l] > WINDOW) fresh[l] = -1;
         }
         for (int l = 0; l < lanes; l++) {
             Note n = hold[l];
             if (n == null) continue;
-            if (t >= n.ms + n.sus || (heldMask >> l & 1) == 0) { hold[l] = null; continue; }
+            if (t >= n.ms + n.sus || (heldMask >> l & 1) == 0) { hold[l] = null; pluck(l); continue; }
             frac += dt * 50 * mult();
             flame[l] = Math.max(flame[l], 100);
         }

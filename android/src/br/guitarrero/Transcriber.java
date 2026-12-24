@@ -306,10 +306,10 @@ final class Transcriber {
         if (peaks.size() >= 8) { x.grid(x.findBeats()); e = x.expert(peaks); }
         if (e == null) throw new Refused("Não achei batidas nesta gravação.");
         if (!p.at(0.97f)) throw new Refused("cancelada");
-        return x.result(new int[][][] {x.reduce(e, 650, 3, 1), x.reduce(e, 340, 4, 2), x.reduce(e, 170, 5, 2), e}, lead);
+        return x.result(new int[][][] {x.reduce(e, 650, 3, 1), x.reduce(e, 340, 4, 2), x.reduce(e, 170, 5, 2), e}, lead, pcm, len);
     }
 
-    private JSONObject result(int[][][] sets, int lead) throws JSONException {
+    private JSONObject result(int[][][] sets, int lead, short[] pcm, int len) throws JSONException {
         int last = sets[3][sets[3].length - 1][0], end = 0;
         JSONArray notes = new JSONArray(), beats = new JSONArray(), bars = new JSONArray();
         for (int[][] set : sets) {
@@ -331,6 +331,12 @@ final class Transcriber {
             notes.put(d);
         }
         for (int t = 0, i = 0; t <= end + RES * 8; t += RES, i++) { beats.put(Math.round(timeAt(t)) + lead); if (i % 4 == 0) bars.put(i); }
-        return new JSONObject().put("v", 1).put("beats", beats).put("bars", bars).put("solos", new JSONArray()).put("notes", notes);
+        double[] own = new double[beats.length()];
+        for (int i = 0; i < own.length; i++) own[i] = beats.getLong(i) - lead;
+        String[] names = Harmony.run(pcm, len, own);
+        JSONArray chords = new JSONArray();                 // só as trocas
+        String was = "";
+        for (int i = 0; i < names.length; i++) if (!names[i].isEmpty() && !names[i].equals(was)) chords.put(new JSONArray().put(beats.getLong(i)).put(was = names[i]));
+        return new JSONObject().put("v", 1).put("beats", beats).put("bars", bars).put("solos", new JSONArray()).put("notes", notes).put("chords", chords);
     }
 }

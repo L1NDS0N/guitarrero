@@ -44,21 +44,21 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `tools/pipeline/`: `chart_reducer.py` dificuldades, `mp3_transpiler.py` áudio -> chart, `import_library.py` `raw_downloads/` -> `songs_input/<Disco>/<Categoria>/`,
   `lyrics_baker.py` letra (`.lrc`, chart ou LRCLIB) -> `.PSXLYRIC`, no disco `SONGnn.LYR`; a leitura é igual em `web/js/lyrics.js` e `Lyrics.java`,
   `export_web.py` músicas -> `shared/` e `web/`, `catalog_manifest.json` artista -> disco (`more_artists`, `aliases`)
-- Estúdio (música da pessoa -> notas, no aparelho): `web/js/transcribe.js` = `Transcriber.java` (resultado idêntico, conferido) = `mp3_transpiler.py` + `chart_reducer.py`;
+- Estúdio (música da pessoa -> notas, no aparelho): `web/js/transcribe.js` = `Transcriber.java` (resultado idêntico, conferido) = `mp3_transpiler.py` + `chart_reducer.py`; os acordes, em `harmony.js` = `Harmony.java` = `chord_finder.py`;
   mudou um, mude os três. Guardado por `web/js/studio.js` (IndexedDB) e `Studio.java`; nada é enviado
 - `android/src/br/guitarrero/`: `Rules` (igual a `web/js/game.js`, conferido por roteiro), `Game` telas, `Board`, `Yard`, `Library`,
-  `Clock` relógio da música, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses três últimos usam Android fora de `android.graphics`,
+  `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas (abaixo de 40 fps fica mais leve: `SHARP` em `MainActivity`), `Clock` relógio da música, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses quatro últimos usam Android fora de `android.graphics`,
   e `tests/android/stubs` imita esse pacote. Compila com a API 23: o que é mais novo vai por reflexão
 - Jogar sem ouvir (pulso na borda, "IUUUH!" escrito, vibração): `web/js/feel.js` = `Feel.java`; no PS1, `draw_silent` em `hud.c`. No máximo 3 pulsos por segundo
-- Acordes: `chords` no JSON das notas, tirado de `E "chord X"` no `notes.chart`; `web/js/chords.js` dá a cor de cada um. Barra de notas, acordes, cor e cordas ligam e desligam em Opções (`OPTIONS` em `main.js`); falta no Android
-- Cordas da esteira: `web/js/strings.js` (vibra no acerto, engrossa na nota segurada, afrouxa no erro, arrebenta ao perder 30 ou mais seguidas); falta no Android
+- Acordes: `chords` no JSON das notas, tirado de `E "chord X"` no `notes.chart` ou achado no som pelo Estúdio; `web/js/chords.js` dá a cor de cada um. Android: `Chords.java`. Barra de notas, acordes, cor e cordas ligam e desligam em Opções (`OPTIONS` em `main.js` e em `Game.java`)
+- Cordas da esteira: `web/js/strings.js` (vibra no acerto, engrossa na nota segurada, afrouxa no erro, arrebenta ao perder 30 ou mais seguidas); `Cords.java` é igual
 - `shared/` formato comum das notas (ver README); `web/` site estático da Vercel: `game.js` regras (iguais a `play.c`),
   `view.js` esteira e HUD, `yard.js` pinta o cenário e a madeira com WebGL 2 (sem placa de vídeo, o WebAssembly pinta como no console), `art.js` desenhos em alta e nitidez conforme o aparelho, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
 - Lendas ao fundo: quadros por ciclo em `GAIT` (`generate_assets.py`); `cycle` em `scene.c` é quanto se anda por ciclo. Mudou o alcance do passo, mude os dois, senão o pé escorrega
 - Bichos: desenho e quadros em `tools/animals.py` (tamanho no disco por bicho; a folha sai com `python3 tools/animals.py folha.png`), comportamento em `src/pets.c`: visita pelo chão, visita pelo ar e moradores.
   Lugar livre na tela é o chão entre a esteira e a banda; o resto fica coberto. `_gap` em `tim.py` encaixa os miúdos nos buracos da VRAM
-- Menu da web = menu do PS1, com as medidas de `menu.c` em `--x`/`--y` no CSS: `#itens` (principal) e `#lista` (músicas). `?nitido` (só local) força a alta nos testes
-- Cenário da web = `src/scene.c` em WebAssembly (`shared/cena/`), com posições em 1/8 de ponto (`SUB`; medida fixa de tela em `scene.c` vai em `PX()`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android ainda é o desenho antigo (`Yard.java`)
+- Menu da web e do Android = menu do PS1, com as medidas de `menu.c` em `--x`/`--y` no CSS e em `mx()` no `Game.java`: `#itens` (principal) e `#lista` (músicas). `?nitido` (só local) força a alta nos testes
+- Cenário da web = `src/scene.c` em WebAssembly (`shared/cena/`), com posições em 1/8 de ponto (`SUB`; medida fixa de tela em `scene.c` vai em `PX()`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android é a mesma cena: `tools/wasm2java.py` converte `cena.wasm` em `Cena.java` no build, e a largura acompanha a tela (`view_w`). Função de C muito grande vira método que o Java não compila: `javap` acima de 8000 bytes, divida
 - `server/` salas e ranking (protocolo no README de lá): `index.js` WebSocket, `rooms.js` salas, `songs.js` confere placar, `db.js` Turso.
   Clientes: `web/js/net.js` e `Online.java`; mensagem nova muda os três. Endereço em `shared/server.json`; chaves só no painel do Render
 - `tests/run_e2e.sh` autoplay + `human.py` (aperta botões), `card.py` (Memory Card), `pipeline_test.py` + RetroArch; `tests/mosaic.py` junta fotos

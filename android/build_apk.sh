@@ -33,7 +33,7 @@ n=$(grep -oE '^v?[0-9]+\.[0-9]+\.[0-9]+' <<<"$VERSION" | tr -d v || true); IFS=.
 aapt2 compile --dir "$B/res" -o "$B/res.zip"
 aapt2 link -o "$B/base.apk" -I "$JAR" --manifest android/AndroidManifest.xml --java "$B/gen" -A "$B/assets" -0 ogg \
   --min-sdk-version 21 --target-sdk-version 34 --version-code $((a * 10000 + b * 100 + c)) --version-name "${VERSION#v}" "$B/res.zip"
-javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR" -d "$B/classes" android/src/br/guitarrero/*.java
+javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR" -d "$B/classes" android/src/br/guitarrero/*.java "$B/gen/br/guitarrero/Cena.java"
 "${D8[@]}" --release --min-api 21 --lib "$JAR" --output "$B/dex" $(find "$B/classes" -name '*.class')
 (cd "$B/dex" && python3 -c "import zipfile; zipfile.ZipFile('../base.apk', 'a', zipfile.ZIP_DEFLATED).write('classes.dex')")
 zipalign -f -p 4 "$B/base.apk" "$B/aligned.apk"

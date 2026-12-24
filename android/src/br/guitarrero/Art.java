@@ -2,7 +2,6 @@ package br.guitarrero;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
@@ -17,13 +16,12 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Atlas de sprites do PS1 e os pincéis. As medidas são da tela virtual, com 360 de altura. */
+/** Os desenhos do PS1 com o dobro dos pontos e os pincéis. As medidas são da tela virtual, com 360 de altura. */
 final class Art {
     static final int H = 360, INK = 0xff2a1510, RED = 0xffa32a16, CREAM = 0xffffe9c0;
-    final Bitmap atlas;
+    final Bitmap atlas, crew;                               // crew: a foto da turma, no menu
     final Typeface plain, fancy;
     private final Map<String, Rect> pos = new HashMap<>();
-    private final Map<String, Bitmap> tint = new HashMap<>();
     private final Map<Integer, Bitmap> glows = new HashMap<>();
     private final Paint img = new Paint(), add = new Paint(), fill = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF dst = new RectF();
@@ -31,9 +29,9 @@ final class Art {
     private final Path path = new Path();
     Canvas c;
 
-    Art(Bitmap atlas, String json, Typeface plain, Typeface fancy) throws JSONException {
-        this.atlas = atlas; this.plain = plain; this.fancy = fancy;
-        JSONObject o = new JSONObject(json);
+    Art(Bitmap atlas, Bitmap crew, JSONObject json, Typeface plain, Typeface fancy) throws JSONException {
+        this.atlas = atlas; this.crew = crew; this.plain = plain; this.fancy = fancy;
+        JSONObject o = json.getJSONObject("pos");
         for (Iterator<String> k = o.keys(); k.hasNext(); ) {
             String n = k.next();
             JSONArray r = o.getJSONArray(n);
@@ -41,33 +39,20 @@ final class Art {
         }
         add.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
         add.setFilterBitmap(true);
-        for (int f = 0; f < 6; f++) recolor("BONFIRE", "SP", f);
-        for (int f = 0; f < 4; f++) { recolor("HIT", "SP", f); recolor("HIT", "RX", f); }
+        img.setFilterBitmap(true);
     }
-
-    private void recolor(String name, String to, int f) {   // fogo azul do Star Power e roxo da 6ª pista
-        Rect r = pos.get(name + f);
-        int w = r.width(), h = r.height();
-        int[] px = new int[w * h];
-        atlas.getPixels(px, 0, w, r.left, r.top, w, h);
-        for (int i = 0; i < px.length; i++) {
-            int a = px[i] & 0xff000000, R = px[i] >> 16 & 255, G = px[i] >> 8 & 255, B = px[i] & 255;
-            px[i] = a | (to.equals("SP") ? B << 16 | (G + R >> 1) << 8 | R : (R * 3 + B >> 2) << 16 | (G >> 2) << 8 | R);
-        }
-        tint.put(name + "_" + to + f, Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888));
-    }
+    Rect at(String n) { return pos.get(n); }
 
     void spr(String n, float x, float y, float w, float h) { spr(n, x, y, w, h, 255); }
     void spr(String n, float x, float y, float w, float h, int alpha) {
-        Bitmap t = tint.get(n);
         img.setAlpha(alpha);
         dst.set(x, y, x + w, y + h);
-        c.drawBitmap(t != null ? t : atlas, t != null ? null : pos.get(n), dst, img);
+        c.drawBitmap(atlas, pos.get(n), dst, img);
     }
-    void flip(String n, float x, float y, float w, float h, int alpha) {
-        c.save(); c.translate(x + w, y); c.scale(-1, 1);
-        spr(n, 0, 0, w, h, alpha);
-        c.restore();
+    void image(Bitmap b, float x, float y, float w, float h, int alpha) {
+        img.setAlpha(alpha);
+        dst.set(x, y, x + w, y + h);
+        c.drawBitmap(b, null, dst, img);
     }
     void light(String n, float x, float y, float w, float h) {
         add.setAlpha(255);
@@ -76,7 +61,8 @@ final class Art {
     }
     void strip(String n, int v, float x, float y, float w) {
         Rect p = pos.get(n);
-        row.set(p.left, p.top + v, p.right, p.top + v + 1);
+        int k = p.height() / 128;
+        row.set(p.left, p.top + v * k, p.right, p.top + (v + 1) * k);
         dst.set(x, y, x + w, y + 1.2f);
         img.setAlpha(255);
         c.drawBitmap(atlas, row, dst, img);
@@ -113,6 +99,15 @@ final class Art {
     void quad(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, int color) {
         path.reset();
         path.moveTo(x0, y0); path.lineTo(x1, y1); path.lineTo(x2, y2); path.lineTo(x3, y3); path.close();
+        fill.setStyle(Paint.Style.FILL); fill.setColor(color);
+        c.drawPath(path, fill);
+    }
+
+    void poly(float[] xy, int n, int color) {
+        path.reset();
+        path.moveTo(xy[0], xy[1]);
+        for (int i = 1; i < n; i++) path.lineTo(xy[i * 2], xy[i * 2 + 1]);
+        path.close();
         fill.setStyle(Paint.Style.FILL); fill.setColor(color);
         c.drawPath(path, fill);
     }
@@ -165,8 +160,21 @@ final class Art {
         c.restore();
     }
 
-    static int alpha(int rgb, float a) { return (int) (255 * Math.min(1, Math.max(0, a))) << 24 | rgb & 0xffffff; }
-    static int shade(int rgb, float k) {
-        return Color.rgb(Math.min(255, (int) ((rgb >> 16 & 255) * k)), Math.min(255, (int) ((rgb >> 8 & 255) * k)), Math.min(255, (int) ((rgb & 255) * k)));
+    /** Quadro do menu do PS1: moldura de 12 pontos dele. */
+    void frame(float x, float y, float w, float h, boolean photo) {
+        rect(x + 5, y + 7, w, h, 0x80000000);
+        c.save(); c.clipRect(x, y, x + w, y + h);
+        if (photo) {                                        // enche o quadro sem esticar
+            float k = Math.max((w - 22) / crew.getWidth(), (h - 36) / crew.getHeight()), pw = crew.getWidth() * k, ph = crew.getHeight() * k;
+            img.setAlpha(255);
+            dst.set(x + (w - pw) / 2, y + (h - ph) / 2, x + (w + pw) / 2, y + (h + ph) / 2);
+            c.drawBitmap(crew, null, dst, img);
+        } else for (float j = y; j < y + h; j += 168) for (float i = x; i < x + w; i += 105) spr("PAPER", i, j, 105.6f, 168.6f);
+        float bw = w / Math.max(1, Math.round(w / 45)), bh = h / Math.max(1, Math.round(h / 72));
+        for (float j = y; j < y + h - 1; j += bh) { spr("BORDER_V", x, j, 11.25f, bh); spr("BORDER_V", x + w - 11.25f, j, 11.25f, bh); }
+        for (float i = x; i < x + w - 1; i += bw) { spr("BORDER_H", i, y, bw, 18); spr("BORDER_H", i, y + h - 18, bw, 18); }
+        c.restore();
     }
+
+    static int alpha(int rgb, float a) { return (int) (255 * Math.min(1, Math.max(0, a))) << 24 | rgb & 0xffffff; }
 }

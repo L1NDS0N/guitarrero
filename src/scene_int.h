@@ -2,7 +2,12 @@
 // O que scene.c empresta a pets.c. Fora dos dois, ninguém usa.
 #include "scene.h"
 #ifndef WIDE
-#define WIDE 0                     // 1 = tela larga, na web (tools/build_cena.sh)
+#define WIDE 0                     // 1 = tela larga, na web e no Android (tools/build_cena.sh)
+#endif
+#if WIDE
+extern int view_w;                    // largura da tela, na conta de 240 linhas: 683 em 16:9, 854 em 20:9
+#else
+#define view_w 683
 #endif
 #ifndef SUB
 #define SUB 1                      // partes de cada ponto da tela: na web, 8, para o movimento não andar aos pulinhos

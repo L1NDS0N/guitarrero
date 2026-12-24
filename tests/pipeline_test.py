@@ -52,7 +52,12 @@ def heard(path):
     a, b = ([n[0] for n in c["diffs"][3]] for c in (true, got))
     grid = [x & 0x7FFFFFFF for x in true["beats"] if x & 0x7FFFFFFF < true["end_ms"]]
     assert all(got["diffs"]) and any(n[2] & 32 for n in got["diffs"][4])
-    return near(a, b), near(grid, [x & 0x7FFFFFFF for x in got["beats"]]), len(b)
+    def chord(c, t):
+        return ([""] + [n for m, n in c["chords"] if m <= t])[-1]
+
+    mids = [(x + y) / 2 for x, y in zip(grid, grid[1:])]
+    same = sum(chord(true, t)[:2].rstrip("dm") == chord(got, t)[:2].rstrip("dm") for t in mids) / len(mids)      # só a raiz: C, C# ou Db
+    return near(a, b), near(grid, [x & 0x7FFFFFFF for x in got["beats"]]), len(b), same
 
 
 def artists():
@@ -118,8 +123,8 @@ if __name__ == "__main__":
     imported(Path(sys.argv[1]))
     bad = 0
     with ProcessPoolExecutor() as ex:
-        for p, n, (hit, beat, total) in zip(paths, ex.map(reduced, paths), ex.map(heard, paths)):
-            ok = hit >= 0.85 and beat >= 0.9
+        for p, n, (hit, beat, total, tone) in zip(paths, ex.map(reduced, paths), ex.map(heard, paths)):
+            ok = hit >= 0.85 and beat >= 0.9 and tone >= 0.8
             bad += not ok
-            print(f"  {'ok ' if ok else 'RUIM'} {p.parent.name}: redutor {n}; transpilador achou {hit:.0%} das notas e {beat:.0%} das batidas ({total} notas)")
+            print(f"  {'ok ' if ok else 'RUIM'} {p.parent.name}: redutor {n}; transpilador achou {hit:.0%} das notas e {beat:.0%} das batidas ({total} notas), e {tone:.0%} dos acordes")
     sys.exit(bool(bad))

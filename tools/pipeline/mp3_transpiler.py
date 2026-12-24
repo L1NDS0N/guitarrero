@@ -14,9 +14,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from pipeline import chart_reducer                # noqa: E402
+from pipeline import chart_reducer, chord_finder  # noqa: E402
 
-VERSION = 1                                       # muda quando o resultado muda: refaz os charts em cache
+VERSION = 2                                       # muda quando o resultado muda: refaz os charts em cache
 SR, HOP, WIN, RES = 22050, 256, 1024, 192
 FPS = SR / HOP
 
@@ -185,17 +185,17 @@ def transcribe(paths):
     expert = track(5)
     sets = {d: chart_reducer.reduce(expert, tempo, d) for d in ("Easy", "Medium", "Hard")}
     sets |= {"Expert": expert, "Expert6": track(6)}      # as mais agudas caem direto na sexta corda
-    return ticks, ms, sets
+    return ticks, ms, sets, chord_finder.changes(chord_finder.harmony(x, ms), ticks)
 
 
-def write(dst, title, artist, ticks, ms, sets):
+def write(dst, title, artist, ticks, ms, sets, chords=()):
     rows = [f'[Song]\n{{\n  Name = "{title}"\n  Artist = "{artist}"\n  Offset = 0\n  Resolution = {RES}\n}}\n[SyncTrack]\n{{\n  0 = TS 4']
     clock = 0.0                                   # soma o que o chart de fato marca: arredondar não acumula erro
     for t, a in zip(ticks[:-1], ms[1:]):
         bpm = max(1000, min(999000, round(60e6 / max(60.0, a - clock))))
         rows.append(f"  {t} = B {bpm}")
         clock += 60e6 / bpm
-    rows.append("}\n[Events]\n{\n}")
+    rows += ["}\n[Events]\n{", *(f'  {t} = E "chord {n}"' for t, n in chords), "}"]
     last = sets["Expert"][-1][0]
     phrases = [(s, RES * 8) for s in range(RES * 32, last - RES * 8, RES * 48)]       # 2 compassos a cada 12
     for d, notes in sets.items():

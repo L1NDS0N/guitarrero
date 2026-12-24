@@ -15,12 +15,25 @@ adb install "$APK" >/dev/null || { no "instalar"; exit 1; }
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -G 4M 2>/dev/null
 
+caiu() { # o aplicativo fechou com erro? Mostra onde, antes que o próximo passo limpe o registro
+  local e; e=$(adb logcat -d -v time | tr -d '\r' | grep -E 'AndroidRuntime.*(FATAL|Process|Exception|Error|Caused|at )|Fatal signal|/DEBUG|/libc|Force finishing|has died' | grep -vE 'AndroidRuntime START|Calling main' | cut -c7-240)
+  local q; q=$(echo "$e" | grep -E "FATAL EXCEPTION|Fatal signal" | tail -1)
+  [ -n "$q" ] && [ "$q" != "${visto:-}" ] || return 0        # no Android 5 o registro antigo volta: conta uma vez só
+  visto=$q
+  no "$1: o aplicativo fechou com erro"; echo "$e" | head -60 | sed 's/^/       /'
+  adb logcat -d -v time | tr -d '\r' | grep -E 'Guitarrero|EGL|eglCodec|GLES' | cut -c7-200 | tail -30 | sed 's/^/       /'
+}
+cena() { # o quintal tem de ser pintado pela placa de vídeo em toda partida, e não só na última
+  adb logcat -d -v time -s Guitarrero:V | tr -d '\r' | grep -E 'placa de v|mais leve' | cut -c7-200 | sed 's/^/       /' | tail -12
+  log | grep '^FPS.*PLAY' | tail -1 | grep -q 'leve [0-9]' || no "$1: a placa de vídeo não pintou o quintal"
+}
 robo() { # música, trilhas, segundos até a foto
   MARCA="^PLAY $1 "
   adb logcat -c; adb shell am force-stop $P
   adb shell am start -n $P/.MainActivity --es song "$1" --ez auto true --ei lanes "$2" >/dev/null
-  espera '^PLAY ' 40 || { no "$1 não começou"; adb logcat -d -v raw -s Guitarrero:I | grep ERRO | tail -3; return; }
+  espera '^PLAY ' 40 || { no "$1 não começou"; caiu "$1"; adb logcat -d -v time -s Guitarrero:V | cut -c7-200 | tail -15; adb logcat -d -v raw -s Guitarrero:I | grep ERRO | tail -3; return; }
   sleep "$3"; foto "$2-trilhas"
+  cena "$1"; caiu "$1"
   espera "^END $1 " 90 || { no "$1 não terminou"; return; }
   log | grep -E "^END $1 ([0-9]+)/\\1 misses 0 " >/dev/null && ok "$1 em $2 trilhas: $(log | grep ^END)" || no "$(log | grep ^END)"
   log | grep '^FPS.*PLAY' | sed 's/^/       /'
@@ -40,14 +53,29 @@ if espera '^ESTUDIO ' 60; then
   robo "$id" 5 14
 else no "estúdio não converteu"; adb logcat -d -v raw -s Guitarrero:V | tail -5; fi
 
+# A placa de vídeo já falhou numa abertura e não na outra: abre várias vezes seguidas
+abriu=0
+for i in 1 2 3 4 5 6; do
+  caiu "abertura $i"; adb shell am force-stop $P; adb logcat -c; sleep 1; adb shell am start -n $P/.MainActivity >/dev/null
+  pid=; for _ in $(seq 20); do pid=$(adb shell ps | tr -d '\r' | awk -v p=$P '$NF == p { print $2 }'); [ -n "$pid" ] && break; sleep 0.5; done
+  [ -n "$pid" ] || pid=$(adb shell pidof $P | tr -d '\r')
+  for _ in $(seq 15); do adb logcat -d -v threadtime | tr -d '\r' | grep -E "^[^ ]+ +[^ ]+ +$pid .*FPS.*leve [0-9]" >/dev/null && { abriu=$((abriu + 1)); break; }; sleep 1; done
+done
+[ $abriu = 6 ] && ok "quintal pintado nas 6 aberturas seguidas" || { no "quintal pintado em $abriu de 6 aberturas"; adb logcat -d -v time -s Guitarrero:V | tail -20; }
+
 MARCA='^PLAY baiao'
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu
 read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')
 [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
-adb shell input tap $((W * 3 / 4)) $((H * 86 / 100))
+toque() { # ponto do menu do PS1 (512x240) -> tela
+  adb shell input tap $(awk -v w="$W" -v h="$H" -v x="$1" -v y="$2" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; print int(w / 2 + (x - 256) * .9375 * s), int(h / 2 + (y - 120) * 1.5 * s) }')
+}
+toque 100 68; sleep 2; foto musicas                       # Jogo Rápido
+toque 370 222                                             # Tocar
 espera '^PLAY ' 15 && ok "menu: Tocar começa a partida" || no "o toque em Tocar não abriu a partida"
 sleep 2; adb shell input keyevent HOME; sleep 2
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
-if adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -A12 $P; then no "exceção"; fi
+adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen' && no "a placa de vídeo não pintou o quintal"
+caiu 'sair e voltar'
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

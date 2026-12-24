@@ -61,6 +61,8 @@ def song(item, cat, private=False):
     data = {"v": 1, "id": sid, "beats": [b & 0x7FFFFFFF for b in ch["beats"]],
             "bars": [i for i, b in enumerate(ch["beats"]) if b >> 31], "solos": ch["solos"],
             "notes": [[[ms, sus, fl, *w] for (ms, sus, _, fl), w in zip(d, ws)] for d, ws in zip(ch["diffs"][:4], ch["by_lanes"])]}
+    if ch["chords"]:
+        data["chords"] = ch["chords"]
     if cat == DEMO or private:                    # letra de terceiros não vai para o site: o jogo busca na hora
         lines, _ = lyrics_baker.find(audio, ch, artist, title, build_disc.seconds(audio), LEAD, folder=cpath.parent == audio[0].parent, net=private)
         if lines:

@@ -131,6 +131,9 @@ def _widths(notes, tempo):
                     (n[2] for n in chart_reducer.six(notes, tempo))))
 
 
+CHORD = re.compile(r'E "chord ([A-G][b#]?(?:m7|m|7M|7|dim)?)"')
+
+
 def parse(path, extra_delay_ms=0, shift_ms=0):
     """Devolve dict com metadados e trilhas em ms já deslocadas por shift_ms."""
     sec = sections(read_text(path))
@@ -140,6 +143,7 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
     base = shift_ms - float(meta.get("Offset", 0) or 0) * 1000 - extra_delay_ms
     ms = lambda t: max(0, int(round(tempo.at(t) + base)))
 
+    chords = [[ms(int(k)), m[1]] for k, v in sec.get("Events", []) if (m := CHORD.match(v))]
     solos, last_tick = [], 0
 
     def instrument(names, phrases_from=()):
@@ -199,7 +203,7 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
         measure_beat = (measure_beat + 1) % num
         t += max(1, res * 4 // den)
     events = [(ms(int(k)), v[1:].strip().strip('"').strip()) for k, v in sec.get("Events", []) if v[:1] == "E"]
-    return {"meta": meta, "events": events, "diffs": diffs, "by_lanes": by_lanes, "bass": bass, "beats": beats,
+    return {"chords": chords, "meta": meta, "events": events, "diffs": diffs, "by_lanes": by_lanes, "bass": bass, "beats": beats,
             "solos": [(ms(a), ms(b)) for a, b in solos], "end_ms": ms(last_tick)}
 
 

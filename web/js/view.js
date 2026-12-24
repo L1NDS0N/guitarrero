@@ -1,6 +1,6 @@
 // Esteira em perspectiva, notas e painel (placa, garrafa e manômetro).
 import { spr, strip, glow, W, H } from './art.js';
-import { drawString } from './strings.js';
+import { drawString, drawHeld } from './strings.js';
 import { APPROACH, SP, HOPO, SP_MIN, SP_MAX, ROCK_MAX } from './game.js';
 
 const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
@@ -68,7 +68,7 @@ export function drawBoard(c, p, chart, now, speed) {
   if (p.spOn) trap(c, -half, half, zNear, zFar, 'rgba(40,120,255,.22)');
   if (p.missFlash) trap(c, -half, half, zNear, zFar, `rgba(255,30,10,${p.missFlash / 800})`);
   const at = (x, z) => [W / 2 + x / z, yAt(z)];
-  for (let l = 0; l < n; l++) if (l === p.dead || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), p.hold[l], p.spOn ? '110,220,255' : COLOR[pick[l]])) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
+  for (let l = 0; l < n; l++) if (l === p.dead || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), p.spOn ? '110,220,255' : COLOR[pick[l]])) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
   const rail = p.spOn ? '#50c8ff' : '#e28c46';
   trap(c, -half - 5, -half, zNear, zFar, rail); trap(c, half, half + 5, zNear, zFar, rail);
 
@@ -83,14 +83,13 @@ export function drawBoard(c, p, chart, now, speed) {
 
   for (let l = 0; l < n; l++) {
     const on = p.held >> l & 1, w = lw * 1.02, x = laneX(l, n);
-    if (on) trap(c, X(l) - lw * 0.44, X(l) + lw * 0.44, 1, 2.1, `rgba(${COLOR[pick[l]]},.22)`);
+    if (on && !p.hold[l]) trap(c, X(l) - lw * 0.44, X(l) + lw * 0.44, 1, 2.1, `rgba(${COLOR[pick[l]]},.22)`);
     spr(c, `${on ? 'TARGET_ON' : 'TARGET'}${pick[l]}`, x - w / 2, SY - w / 4, w, w / 2);
   }
   p.hold.forEach((h, l) => {                                // rastro da nota segurada
     if (!h) return;
-    const ze = Math.min(zFar, Math.max(1, zAt(D(h.ms + h.sus)))), k = 11 + Math.sin(now / 25) * 3;
-    trap(c, X(l) - k, X(l) + k, 1, ze, p.spOn ? 'rgb(110,220,255)' : `rgb(${COLOR[pick[l]]})`);
-    trap(c, X(l) - 4, X(l) + 4, 1, ze, '#fff');
+    const ze = Math.min(zFar, Math.max(1, zAt(D(h.ms + h.sus))));
+    drawHeld(c, at, X(l), p.cord[l], now, l / (n - 1), p.spOn ? '110,220,255' : COLOR[pick[l]], ze);
   });
 
   let end = p.first;
@@ -102,7 +101,7 @@ export function drawBoard(c, p, chart, now, speed) {
       const col = dead ? '90,84,88' : p.spOn ? '90,210,255' : COLOR[pick[l]];
       if (o.sus) {
         const ze = Math.min(zFar, zAt(D(o.ms + o.sus))), za = Math.max(zNear, z);
-        if (ze > za) trap(c, X(l) - 7, X(l) + 7, za, ze, `rgba(${col},.85)`);
+        if (ze > za) trap(c, X(l) - 5.6, X(l) + 5.6, za, ze, `rgba(${col},.85)`);
       }
       if (z < zNear) continue;
       const w = lw * 1.02 / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);

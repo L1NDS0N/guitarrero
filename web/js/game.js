@@ -128,7 +128,7 @@ export class Play {
     for (let l = 0; l < this.lanes; l++) {
       const n = this.hold[l];
       if (!n) continue;
-      if (now >= n.ms + n.sus || !(held >> l & 1)) { this.hold[l] = null; continue; }
+      if (now >= n.ms + n.sus || !(held >> l & 1)) { this.hold[l] = null; Object.assign(this.cord[l], { kind: PLUCK, t: now }); continue; }
       this.frac += dt * 50 * this.mult;
       this.flame[l] = Math.max(this.flame[l], 100);
     }

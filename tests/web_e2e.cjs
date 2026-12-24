@@ -229,6 +229,31 @@ const cases = {
     assert.deepStrictEqual(b.errors, []);
     return [a, 'três feitiços chegam; quem não toca perde'];
   },
+  async cordas() {                                          // vibra no acerto, afrouxa no erro, arrebenta depois de uma sequência grande
+    const p = await open('?auto');
+    const pure = await p.evaluate(async () => {
+      const { Play } = await import('./js/game.js'), { shape } = await import('./js/strings.js'), out = {};
+      const notes = Array.from({ length: 40 }, (_, i) => { const m = 1 << i % 5; return [1000 + i * 500, 0, 0, m, m, m, m]; });
+      const g = new Play({ notes: [notes] }, 0, 5, { auto: true });
+      const run = (a, b) => { for (let t = a; t < b; t += 10) g.step(t, 0, 0); };
+      run(0, 1010); out.hit = g.cord[0].kind; out.rest = g.cord[1].kind;
+      g.auto = false; run(1010, 1700); out.miss = g.cord[1].kind;
+      g.auto = true; run(1700, 17600); out.combo = g.combo;
+      g.auto = false; run(17600, 18200); out.snap = g.cord[g.notes.find(n => n.st === 2 && n.ms > 10000).mask.toString(2).length - 1].kind;
+      out.wide = Math.max(...[0, 1].flatMap(tom => Array.from({ length: 90 }, (_, i) => shape(1, i * 5, tom, false)?.blur ?? 0)));
+      out.ends = [1, 2, 3].map(k => shape(k, 5000, 0, false)); out.gone = shape(1, 600, 0, false);
+      return out;
+    });
+    assert.deepStrictEqual([pure.hit, pure.rest, pure.miss, pure.snap], [1, 0, 2, 3], JSON.stringify(pure));
+    assert(pure.combo >= 30 && pure.wide <= 7, JSON.stringify(pure)); assert.deepStrictEqual(pure.ends, [null, null, null]); assert.strictEqual(pure.gone, null);
+    await begin(p, 'Coco do Lobisomem', 'Difícil', 5);
+    const when = async (k, ms, name) => { await p.waitForFunction(([k, ms]) => guitarrero.play?.cord.some((s, l) => s.kind === k && !guitarrero.play.hold[l] && guitarrero.now() - s.t > ms && guitarrero.now() - s.t < ms + 120), [k, ms], { timeout: 40000 }); await shot(p, name); };
+    await when(1, 40, 'corda-vibra');
+    await p.evaluate(() => { guitarrero.play.auto = false; }); await when(2, 90, 'corda-frouxa'); await p.evaluate(() => { guitarrero.play.auto = true; });
+    await p.waitForFunction(() => guitarrero.play.combo >= 32, null, { timeout: 40000 });
+    await p.evaluate(() => { guitarrero.play.auto = false; }); await when(3, 150, 'corda-arrebenta');
+    return [p, 'vibra, afrouxa e arrebenta na hora certa, sem passar da pista'];
+  },
   async semouvir() {                                        // luz e vibração na batida, palavra e vibração longa no erro
     const p = await open('?');
     await p.evaluate(() => { window.buzzes = []; Object.defineProperty(navigator, 'vibrate', { value: ms => { buzzes.push([Math.round(guitarrero.now()), ms]); return true; } }); });

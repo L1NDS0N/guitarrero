@@ -1,5 +1,6 @@
 // Esteira em perspectiva, notas e painel (placa, garrafa e manômetro).
 import { spr, strip, glow, W, H } from './art.js';
+import { drawString } from './strings.js';
 import { APPROACH, SP, HOPO, SP_MIN, SP_MAX, ROCK_MAX } from './game.js';
 
 const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
@@ -66,7 +67,8 @@ export function drawBoard(c, p, chart, now, speed) {
   trap(c, -half, half, zNear, zFar, dark);
   if (p.spOn) trap(c, -half, half, zNear, zFar, 'rgba(40,120,255,.22)');
   if (p.missFlash) trap(c, -half, half, zNear, zFar, `rgba(255,30,10,${p.missFlash / 800})`);
-  for (let l = 0; l < n; l++) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
+  const at = (x, z) => [W / 2 + x / z, yAt(z)];
+  for (let l = 0; l < n; l++) if (l === p.dead || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), p.hold[l], p.spOn ? '110,220,255' : COLOR[pick[l]])) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
   const rail = p.spOn ? '#50c8ff' : '#e28c46';
   trap(c, -half - 5, -half, zNear, zFar, rail); trap(c, half, half + 5, zNear, zFar, rail);
 

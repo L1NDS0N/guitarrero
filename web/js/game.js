@@ -1,5 +1,6 @@
 // Regras da partida, iguais às do PS1 (src/play.c). Sem DOM: roda também no Node, nos testes.
 export const WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048;
+const PLUCK = 1, LIMP = 2, SNAP = 3, BIG = 30;                // cordas (strings.js); sequência que arrebenta a corda ao acabar
 export const LANES = [2, 4, 5, 6];
 export const APPROACH = [2100, 1800, 1500, 1250];
 export const POWERS = ['breu', 'corda', 'susto'];
@@ -16,6 +17,7 @@ export class Play {
     this.fresh = Array(lanes).fill(-1);
     this.hold = Array(lanes).fill(null);
     this.flame = Array(lanes).fill(0);
+    this.cord = Array.from({ length: lanes }, () => ({ kind: 0, t: 0 }));
   }
 
   get mult() {
@@ -28,7 +30,11 @@ export class Play {
 
   // Na dupla o ponteiro é do servidor: aqui só se anota quanto cada um puxou
   #rock(d) { this.swing += d; if (this.mode !== 'dupla') this.rock = clamp(this.rock + d, 0, ROCK_MAX); }
-  #drop() { this.combo = 0; this.missFlash = 230; this.on('miss'); }
+  #drop(mask) {
+    const kind = this.combo >= BIG ? SNAP : LIMP;
+    this.cord.forEach((s, l) => { if (mask >> l & 1 && !(s.kind === SNAP && this.now - s.t < 620)) Object.assign(s, { kind, t: this.now }); });
+    this.combo = 0; this.missFlash = 230; this.on('miss');
+  }
 
   #hit(n) {
     n.st = 1;
@@ -39,6 +45,7 @@ export class Play {
       chord++;
       this.fresh[l] = -1;
       this.flame[l] = 300;
+      Object.assign(this.cord[l], { kind: PLUCK, t: this.now });
       this.hold[l] = n.sus ? n : null;
     }
     this.score += 50 * chord * this.mult;
@@ -57,7 +64,7 @@ export class Play {
     this.misses++;
     if (n.flags & SP) this.phraseOk = !!(n.flags & SP_END);
     this.#rock(-ROCK_MISS[this.diff]);
-    this.#drop();
+    this.#drop(n.mask);
   }
 
   // Feitiço que chegou da outra pessoa
@@ -115,7 +122,7 @@ export class Play {
     for (let l = 0; l < this.lanes; l++) if (this.fresh[l] >= 0) {
       if (!(covered >> l & 1)) {                 // aperto sem nota por perto
         this.fresh[l] = -1;
-        if (this.first < N.length || this.combo) { this.#rock(-ROCK_MISS[this.diff] / 2); this.#drop(); }
+        if (this.first < N.length || this.combo) { this.#rock(-ROCK_MISS[this.diff] / 2); this.#drop(1 << l); }
       } else if (now - this.fresh[l] > WINDOW) this.fresh[l] = -1;
     }
     for (let l = 0; l < this.lanes; l++) {

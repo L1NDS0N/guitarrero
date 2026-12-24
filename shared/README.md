@@ -10,6 +10,7 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `v` | versão do formato (1) |
 | `lead_ms` | silêncio no começo de cada áudio; os tempos das notas já contam com ele |
 | `difficulties`, `lanes` | nomes das dificuldades e números de trilhas, na ordem usada nas notas |
+| `silence_ms` | opcional: silêncio que o jogo faz antes da música, quando o áudio não o traz (estúdio do Android) |
 | `categories[]` | `id` e `name`; só entram as que têm música |
 | `songs[]` | `id`, `title`, `artist`, `category`, `length_ms`, `notes` (total por dificuldade), `chart`, `audio` |
 

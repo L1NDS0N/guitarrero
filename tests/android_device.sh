@@ -31,6 +31,15 @@ robo() { # música, trilhas, segundos até a foto
 robo coco-do-lobisomem 6 14
 robo rock-da-mula-sem-cabeca 4 14
 
+# Estúdio: uma música do APK entra como arquivo da pessoa, passa pelo decodificador do aparelho e é tocada
+MARCA=.
+adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es estudio coco-do-lobisomem >/dev/null
+if espera '^ESTUDIO ' 60; then
+  read -r _ id facil _ _ expert ms < <(log | grep '^ESTUDIO ' | tail -1)
+  [ "$expert" -ge 170 ] && [ "$expert" -le 215 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 45000 ] && [ "$ms" -le 52000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
+  robo "$id" 5 14
+else no "estúdio não converteu"; adb logcat -d -v raw -s Guitarrero:V | tail -5; fi
+
 MARCA='^PLAY baiao'
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu
 read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')

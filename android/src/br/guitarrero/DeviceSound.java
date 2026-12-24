@@ -17,7 +17,8 @@ final class DeviceSound implements Sound {
     private final SoundPool pool;
     private final Map<String, Integer> fx = new HashMap<>();
     private MediaPlayer mp;
-    private boolean playing, ducked;
+    private boolean playing, ducked, waiting;               // waiting: no silêncio da largada, a música ainda vai começar
+    private int silence;
     private int amb, missStream;
     private long missAt;
     final Clock clock = new Clock();
@@ -30,8 +31,9 @@ final class DeviceSound implements Sound {
             try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
     }
 
-    @Override public synchronized void load(String asset, File file) throws IOException {
+    @Override public synchronized void load(String asset, File file, int silence) throws IOException {
         free();
+        this.silence = silence;
         MediaPlayer m = new MediaPlayer();
         try {
             m.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
@@ -51,17 +53,19 @@ final class DeviceSound implements Sound {
     @Override public synchronized void start(int ms) {
         if (mp == null) return;
         duck(false);
-        mp.seekTo(ms);
-        mp.start();
+        mp.seekTo(Math.max(0, ms - silence));
+        waiting = ms < silence;
+        if (!waiting) mp.start();
         playing = true;
         clock.start(ms, SystemClock.elapsedRealtime());
     }
-    @Override public synchronized void stop() { if (mp != null && playing) mp.pause(); playing = false; }
+    @Override public synchronized void stop() { if (mp != null && playing && !waiting) mp.pause(); playing = false; }
     @Override public synchronized boolean playing() { return playing; }
 
     @Override public synchronized double position() {
         long t = SystemClock.elapsedRealtime();
-        if (mp != null && playing) clock.read(mp.getCurrentPosition(), t);
+        if (mp != null && playing && waiting && clock.at(t) >= silence) { mp.start(); waiting = false; clock.settle(t); }
+        else if (mp != null && playing && !waiting) clock.read(mp.getCurrentPosition() + silence, t);
         return clock.at(t);
     }
 

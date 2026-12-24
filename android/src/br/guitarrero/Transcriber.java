@@ -1,0 +1,336 @@
+package br.guitarrero;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.TreeMap;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Escuta uma gravação e cria as notas das quatro dificuldades. Mesmas contas de web/js/transcribe.js, função por função. */
+final class Transcriber {
+    static final int RATE = 22050;
+    private static final int HOP = 256, WIN = 1024, RES = 192, LO = 5, BINS = 115;
+    private static final double FPS = (double) RATE / HOP;
+
+    static final class Refused extends Exception { Refused(String why) { super(why); } }
+
+    /** Junta canais e muda a taxa para 22050 Hz pela média, à medida que o som é decodificado. */
+    static final class Mono {
+        short[] out; int n;
+        private final int max;
+        private double sum, seen; private int count; private long in;
+        Mono(int guess, int max) { this.max = max; out = new short[Math.max(RATE, Math.min(guess, max))]; }
+        void add(short[] pcm, int len, int channels, int rate) throws Refused {
+            for (int i = 0; i + channels <= len; i += channels) {
+                int s = 0;
+                for (int c = 0; c < channels; c++) s += pcm[i + c];
+                sum += (double) s / channels; count++; in++;
+                for (seen += RATE; seen >= rate; seen -= rate) {
+                    if (n == max) throw new Refused("A música passa de " + max / RATE / 60 + " minutos.");
+                    if (n == out.length) out = Arrays.copyOf(out, Math.min(max, n + n / 2));
+                    if (count > 0) last = (short) Math.round(sum / count);
+                    out[n++] = last;
+                    sum = count = 0;
+                }
+            }
+        }
+        private short last;
+    }
+
+    private int n;
+    private double[] sum, env, flux;
+    private float[] low;
+    private double[] ms;
+
+    /* ---------------------------------------------- som */
+
+    private void spectrum(short[] pcm, int len, Library.Progress p) throws Refused {
+        n = (len + WIN / 2) / HOP;
+        sum = new double[n]; env = new double[n]; flux = new double[n]; low = new float[n * BINS];
+        double[] win = new double[WIN], co = new double[WIN / 2], si = new double[WIN / 2];
+        int[] rev = new int[WIN];
+        for (int i = 0; i < WIN; i++) { win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WIN - 1)); rev[i] = rev[i >> 1] >> 1 | ((i & 1) != 0 ? WIN / 2 : 0); }
+        for (int i = 0; i < WIN / 2; i++) { co[i] = Math.cos(2 * Math.PI * i / WIN); si[i] = -Math.sin(2 * Math.PI * i / WIN); }
+        double peak = 1e-9;
+        for (int i = 0; i < len; i++) peak = Math.max(peak, Math.abs((int) pcm[i]));
+        double[] re = new double[WIN], im = new double[WIN], mag = new double[WIN / 2 + 1], old = new double[190];
+        for (int t = 0; t < n; t += 2) {                    // dois quadros por transformada: um na parte real, outro na imaginária
+            for (int i = 0; i < WIN; i++) {
+                int a = t * HOP - WIN / 2 + i, b = a + HOP, r = rev[i];
+                re[r] = a >= 0 && a < len ? pcm[a] / peak * win[i] : 0;
+                im[r] = b >= 0 && b < len ? pcm[b] / peak * win[i] : 0;
+            }
+            for (int size = 2; size <= WIN; size *= 2) {
+                int half = size / 2, by = WIN / size;
+                for (int s = 0; s < WIN; s += size) for (int k = 0; k < half; k++) {
+                    int x = s + k, q = x + half;
+                    double wr = co[k * by], wi = si[k * by], xr = re[q] * wr - im[q] * wi, xi = re[q] * wi + im[q] * wr;
+                    re[q] = re[x] - xr; im[q] = im[x] - xi; re[x] += xr; im[x] += xi;
+                }
+            }
+            for (int f = 0; f < 2 && t + f < n; f++) {
+                int at = t + f;
+                double all = 0, mid = 0, up = 0;
+                for (int k = 0; k <= WIN / 2; k++) {
+                    int j = (WIN - k) % WIN;
+                    double a = f == 1 ? im[k] + im[j] : re[k] + re[j], b = f == 1 ? re[j] - re[k] : im[k] - im[j], m = Math.sqrt(a * a + b * b) / 2;
+                    mag[k] = m;
+                    all += m;
+                    if (k >= 5 && k < 190) mid += m;
+                    if (k >= 4 && k < 190) { double l = Math.log(1 + m * 10); if (at > 0) up += Math.max(0, l - old[k]); old[k] = l; }
+                }
+                for (int k = 0; k < BINS; k++) low[at * BINS + k] = (float) mag[k + LO];
+                sum[at] = all; env[at] = mid; flux[at] = up;
+            }
+            if (t % 512 == 0 && !p.at(0.9f * t / n)) throw new Refused("cancelada");
+        }
+    }
+
+    private static double[] smooth(double[] v, int w) {
+        w = Math.min(w, v.length);
+        double[] out = new double[v.length], acc = new double[v.length + 1];
+        int left = w >> 1;
+        for (int i = 0; i < v.length; i++) acc[i + 1] = acc[i] + v[i];
+        for (int i = 0; i < v.length; i++) out[i] = (acc[Math.min(v.length, i - left + w)] - acc[Math.max(0, i - left)]) / w;
+        return out;
+    }
+    private static double percentile(double[] v, double p) {
+        double[] s = v.clone();
+        Arrays.sort(s);
+        double at = (s.length - 1) * p / 100;
+        int i = (int) at;
+        return s[i] + (s[Math.min(s.length - 1, i + 1)] - s[i]) * (at - i);
+    }
+
+    private List<Integer> onsets() {
+        flux = smooth(flux, 3);
+        double top = 0;
+        for (double x : flux) top = Math.max(top, x);
+        double[] wide = smooth(flux, (int) (FPS * 8));      // o volume da música não importa
+        for (int i = 0; i < n; i++) flux[i] /= wide[i] + 1e-3 * top + 1e-9;
+        double gate = 0.03 * percentile(sum, 95);
+        double[] floor = smooth(flux, 25);
+        List<Integer> peaks = new ArrayList<>();
+        for (int t = 0; t < n; t++) {
+            if (!(sum[t] > gate && flux[t] > floor[t] * 1.25 + 0.25)) continue;
+            boolean best = true;
+            for (int k = Math.max(0, t - 4); k <= Math.min(n - 1, t + 4); k++) if (flux[k] > flux[t]) best = false;
+            if (best) peaks.add(t);
+        }
+        return peaks;
+    }
+
+    /* ---------------------------------------------- andamento */
+
+    private double ac(double[] f, int lag) {
+        if (lag >= n) return 0;
+        double s = 0;
+        for (int i = 0; i + lag < n; i++) s += f[i] * f[i + lag];
+        return s / (n - lag);
+    }
+    private double[] findBeats() {
+        double[] f = new double[n];
+        double mean = 0, period = 0, top = Double.NEGATIVE_INFINITY;
+        for (double x : flux) mean += x / n;
+        for (int i = 0; i < n; i++) f[i] = flux[i] - mean;
+        for (int lag = (int) (FPS * 60 / 200); lag <= (int) FPS; lag++) {
+            double e = Math.log(lag / (FPS / 2)) / Math.log(2) / 0.7, v = (ac(f, lag) + ac(f, lag * 2) / 2 + ac(f, lag * 4) / 4) * Math.exp(-0.5 * e * e);
+            if (v > top) { top = v; period = lag; }
+        }
+        if (FPS * 60 / period < 95) period /= 2;            // balada ou meio tempo: a colcheia vira batida
+        int lo = (int) (period * 0.75), hi = (int) (period * 1.33);
+        double[] cost = new double[hi - lo + 1], score = new double[n];
+        for (int d = lo; d <= hi; d++) { double l = Math.log(d / period); cost[d - lo] = -600 * l * l; }
+        int[] back = new int[n];
+        Arrays.fill(back, -1);
+        for (int t = 0; t < n; t++) {
+            score[t] = flux[t];
+            if (t <= hi) continue;
+            int k = 0;
+            double best = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < cost.length; i++) { double c = score[t - lo - i] + cost[i]; if (c > best) { best = c; k = i; } }
+            score[t] += best;
+            back[t] = t - lo - k;
+        }
+        int t = n - hi;
+        for (int i = n - hi; i < n; i++) if (score[i] > score[t]) t = i;
+        List<Integer> b = new ArrayList<>();
+        for (; t >= 0; t = back[t]) b.add(t);
+        Collections.reverse(b);
+        double[] out = new double[b.size()];
+        for (int i = 0; i < out.length; i++) {              // refine: tira o tremor de um quadro sem perder a variação real
+            if (out.length < 17) { out[i] = b.get(i); continue; }
+            double m = 0, x = 0, y = 0, xx = 0, xy = 0;
+            for (int j = Math.max(0, i - 8); j <= Math.min(out.length - 1, i + 8); j++) { int d = j - i; m++; x += d; y += b.get(j); xx += d * d; xy += (double) d * b.get(j); }
+            out[i] = (y * xx - x * xy) / (m * xx - x * x);
+        }
+        return out;
+    }
+
+    private void grid(double[] b) {                         // instante de cada batida em ms; a primeira fica no zero
+        double[] gaps = new double[b.length - 1];
+        for (int i = 0; i < gaps.length; i++) gaps[i] = b[i + 1] - b[i];
+        double per = percentile(gaps, 50);
+        List<Double> all = new ArrayList<>();
+        for (double x = b[0] - per; x > -per / 2; x -= per) all.add(0, x);
+        for (double x : b) all.add(x);
+        int extra = Math.max(0, all.get(0) * 1000 / FPS) > 1 ? 1 : 0;
+        ms = new double[all.size() + extra];
+        for (int i = 0; i < all.size(); i++) ms[i + extra] = Math.max(0, all.get(i) * 1000 / FPS);
+    }
+    private double timeAt(int tick) {
+        int i = tick / RES, last = ms.length - 1;
+        return i >= last ? ms[last] + (tick - last * RES) * 500.0 / RES : ms[i] + (ms[i + 1] - ms[i]) * ((double) tick / RES - i);
+    }
+    private double tickAt(double x) {
+        if (x >= ms[ms.length - 1]) return (ms.length - 1) * RES;
+        int a = 0, b = ms.length - 1;
+        while (b - a > 1) { int m = a + b >> 1; if (ms[m] <= x) a = m; else b = m; }
+        return ms[b] > ms[a] ? (a + Math.max(0, x - ms[a]) / (ms[b] - ms[a])) * RES : a * RES;
+    }
+
+    /* ---------------------------------------------- notas: {tick, duração, máscara de 5 trilhas} */
+
+    private double mean(int a, int b, int k) { double x = 0; for (int i = a; i < b; i++) x += low[i * BINS + k]; return x / (b - a); }
+    private double pitch(int t) {                           // altura do que acabou de soar (log2 Hz)
+        double s = 0, w = 0;
+        for (int k = 0; k < BINS; k++) {
+            double after = t + 6 < n ? mean(t + 1, t + 6, k) : low[t * BINS + k], x = Math.max(0, after - mean(Math.max(0, t - 4), Math.max(1, t - 1), k));
+            s += Math.log((k + LO) * (double) RATE / WIN) / Math.log(2) * x * x;
+            w += x * x;
+        }
+        return w > 0 ? s / w : 8;
+    }
+
+    private int[][] expert(List<Integer> peaks) {
+        TreeMap<Integer, Integer> best = new TreeMap<>();   // ataques -> semicolcheias; na mesma casa fica o mais forte
+        for (int p : peaks) {
+            int q = (int) Math.round(tickAt(p * 1000 / FPS) / 48) * 48;
+            if (q >= RES && (!best.containsKey(q) || flux[p] > flux[best.get(q)])) best.put(q, p);
+        }
+        int size = best.size();
+        if (size < 8) return null;
+        int[] at = new int[size], fr = new int[size];
+        double[] alt = new double[size], hit = new double[size];
+        int c = 0;
+        for (java.util.Map.Entry<Integer, Integer> e : best.entrySet()) { at[c] = e.getKey(); fr[c] = e.getValue(); alt[c] = pitch(fr[c]); hit[c] = flux[fr[c]]; c++; }
+        double strong = percentile(hit, 78);
+        double[] env = smooth(this.env, 5);
+        int[][] out = new int[size][];
+        int from = 0, to = 0;
+        for (int i = 0; i < size; i++) {
+            int q = at[i], bar = q / (RES * 4);
+            while (at[from] / (RES * 4) < bar - 2) from++;
+            while (to < size && at[to] / (RES * 4) <= bar + 2) to++;
+            int below = 0;                                  // posição na altura do trecho: quanto mais agudo, mais à direita
+            for (int j = from; j < to; j++) if (alt[j] < alt[i]) below++;
+            int lane = Math.min(4, below * 5 / (to - from)), gap = (i + 1 < size ? at[i + 1] : q + RES * 2) - q, len = 0;
+            if (gap >= RES) {                               // sustenta enquanto o som não cai à metade
+                int a = fr[i] + 3, end = Math.min(n - 1, (int) (timeAt(q + gap) * FPS / 1000)), j = a;
+                while (j < end && env[j] >= 0.45 * env[a]) j++;
+                len = (int) Math.floor((double) gap * Math.max(0, j - a) / Math.max(1, end - fr[i]) / 24) * 24 - 24;
+                if (len < RES / 2) len = 0;
+            }
+            out[i] = new int[] {q, len, 1 << lane | (hit[i] > strong && q % RES == 0 ? 1 << (lane + 2 < 5 ? lane + 2 : lane - 2) : 0)};
+        }
+        return out;
+    }
+
+    /* ---------------------------------------------- dificuldades (chart_reducer.py) */
+
+    private int gapAt(int tick, int minMs) {
+        for (int g : new int[] {48, 96, 192, 384}) if (timeAt(tick + g) - timeAt(tick) >= minMs) return g;
+        return 768;
+    }
+    private int[][] reduce(int[][] expert, int minMs, int width, int chord) {
+        int tol = RES / 12, last = -1;
+        List<int[]> kept = new ArrayList<>();
+        for (int i = 0; i < expert.length; i++) {
+            int t = expert[i][0], gap = gapAt(t, minMs), rest = t % gap;
+            if (last >= 0 && t - last < gap - tol) continue;
+            boolean soon = false;                           // a da cabeça do tempo vem logo
+            if (Math.min(rest, gap - rest) > tol) for (int j = i + 1; j < Math.min(expert.length, i + 9); j++) soon |= expert[j][0] % gap <= tol && expert[j][0] - t < gap - tol;
+            if (soon) continue;
+            kept.add(expert[i]);
+            last = t;
+        }
+        int[] masks = new int[kept.size()];
+        for (int i = 0; i < masks.length; i++) masks[i] = kept.get(i)[2];
+        masks = squeeze(masks, width, chord);
+        int[][] out = new int[masks.length][];
+        for (int i = 0; i < out.length; i++) {
+            int[] k = kept.get(i);
+            out[i] = new int[] {k[0], i + 1 < out.length ? Math.min(k[1], Math.max(0, kept.get(i + 1)[0] - k[0] - RES / 8)) : k[1], masks[i]};
+        }
+        return out;
+    }
+
+    private static int[] squeeze(int[] masks, int width, int chord) {       // menos trilhas com o mesmo desenho da melodia
+        int[] out = new int[masks.length];
+        int was = -1, now = -1;                             // trilha da nota simples anterior; -1 se era acorde
+        for (int i = 0; i < out.length; i++) {
+            int a = Integer.numberOfTrailingZeros(masks[i]), b = 31 - Integer.numberOfLeadingZeros(masks[i]);
+            boolean one = chord == 1 || a == b;
+            int x = (a * (width - 1) * 2 + 4) / 8, y = (b * (width - 1) * 2 + 4) / 8;
+            if (!one && x == y) { if (y > 0) x--; else y++; }
+            if (one && was >= 0 && a != was && x == now) { int up = a > was ? 1 : -1; x = x + up >= 0 && x + up < width ? x + up : x - up; }
+            out[i] = one ? 1 << x : 1 << x | 1 << y;
+            was = one ? a : -1; now = one ? x : -1;
+        }
+        return out;
+    }
+
+    private static boolean close(int[][] v, int j, int step) { return j >= 0 && j < v.length && Math.abs(v[j][0] - v[j - step][0]) <= RES; }
+    private static int six(int[][] v, int i) {              // o laranja sobe para a roxa, e o azul vizinho dele para o laranja
+        int mask = v[i][2], near = mask >> 4 & 1;
+        for (int step = -1; step < 2; step += 2) {
+            int j = i + step;
+            while (close(v, j, step) && v[j][2] == mask) j += step;
+            if (close(v, j, step)) near |= v[j][2] >> 4 & 1;
+        }
+        return mask & 7 | ((mask & 8) != 0 ? near != 0 ? 16 : 8 : 0) | ((mask & 16) != 0 ? 32 : 0);
+    }
+
+    /* ---------------------------------------------- resultado no formato de shared/README.md */
+
+    /** pcm: mono a 22050 Hz. lead: silêncio antes da música, em ms. */
+    static JSONObject run(short[] pcm, int len, int lead, Library.Progress p) throws Refused, JSONException {
+        if (len < RATE * 15) throw new Refused("A música precisa ter pelo menos 15 segundos.");
+        Transcriber x = new Transcriber();
+        x.spectrum(pcm, len, p);
+        List<Integer> peaks = x.onsets();
+        int[][] e = null;
+        if (peaks.size() >= 8) { x.grid(x.findBeats()); e = x.expert(peaks); }
+        if (e == null) throw new Refused("Não achei batidas nesta gravação.");
+        if (!p.at(0.97f)) throw new Refused("cancelada");
+        return x.result(new int[][][] {x.reduce(e, 650, 3, 1), x.reduce(e, 340, 4, 2), x.reduce(e, 170, 5, 2), e}, lead);
+    }
+
+    private JSONObject result(int[][][] sets, int lead) throws JSONException {
+        int last = sets[3][sets[3].length - 1][0], end = 0;
+        JSONArray notes = new JSONArray(), beats = new JSONArray(), bars = new JSONArray();
+        for (int[][] set : sets) {
+            int[] five = new int[set.length];
+            for (int i = 0; i < five.length; i++) five[i] = set[i][2];
+            int[] two = squeeze(five, 2, 2), four = squeeze(five, 4, 2);
+            JSONArray d = new JSONArray();
+            for (int i = 0; i < set.length; i++) {
+                int t = set[i][0], m = five[i], fl = 0;     // 1 HO-PO; 2 e 4 frase de Star Power: 2 compassos a cada 12
+                if (i > 0 && t - set[i - 1][0] <= 65 && m != five[i - 1] && (m & m - 1) == 0) fl = 1;
+                if (t >= RES * 32) {
+                    int p = (t - RES * 32) / (RES * 48) * RES * 48 + RES * 32;
+                    if (p < last - RES * 8 && t < p + RES * 8) fl |= i + 1 == set.length || set[i + 1][0] >= p + RES * 8 ? 6 : 2;
+                }
+                long a = Math.round(timeAt(t)) + lead, dur = set[i][1] > 0 ? Math.round(timeAt(t + set[i][1])) + lead - a : 0;
+                end = Math.max(end, t + set[i][1]);
+                d.put(new JSONArray().put(a).put(dur >= 120 ? dur : 0).put(fl).put(two[i]).put(four[i]).put(five[i]).put(six(set, i)));
+            }
+            notes.put(d);
+        }
+        for (int t = 0, i = 0; t <= end + RES * 8; t += RES, i++) { beats.put(Math.round(timeAt(t)) + lead); if (i % 4 == 0) bars.put(i); }
+        return new JSONObject().put("v", 1).put("beats", beats).put("bars", bars).put("solos", new JSONArray()).put("notes", notes);
+    }
+}

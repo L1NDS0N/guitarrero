@@ -26,12 +26,13 @@ final class Library {
         boolean hasAsset(String name);
         File own();                                         // pasta de músicas da pessoa, ou null
         File cache();
+        File studio();                                      // músicas convertidas aqui, fora do backup do sistema
     }
     interface Progress { boolean at(float v); }             // false cancela
 
     static final class Song {
         String id, title, artist, category, chart, audio, bundled;
-        int length;
+        int length, silence;
         int[] notes;
         int lead;
         File root;                                          // null: do projeto
@@ -62,12 +63,22 @@ final class Library {
 
     Library(Files files) throws IOException, JSONException {
         this.files = files;
+        load();
+    }
+
+    /** Relê tudo; chamado de novo quando o estúdio muda. */
+    void load() throws IOException, JSONException {
+        songs.clear();
+        categories.clear();
         add(new JSONObject(text(files.asset("catalog.json"))), null);
         File own = files.own(), cat = own == null ? null : new File(own, "catalog.json");
         if (cat != null && cat.isFile()) {
             try { add(new JSONObject(text(new FileInputStream(cat))), own); }
             catch (IOException | JSONException | SecurityException e) { System.err.println("Guitarrero: catálogo da pasta ignorado: " + e); }
         }
+        File mine = new File(files.studio(), "catalog.json");
+        if (mine.isFile()) try { add(new JSONObject(text(new FileInputStream(mine))), files.studio()); }
+        catch (IOException | JSONException e) { System.err.println("Guitarrero: estúdio ignorado: " + e); }
     }
 
     private void add(JSONObject c, File root) throws JSONException {
@@ -78,7 +89,7 @@ final class Library {
             JSONObject o = s.getJSONObject(i);
             Song x = new Song();
             x.id = o.getString("id"); x.title = o.getString("title"); x.artist = o.getString("artist"); x.category = o.getString("category");
-            x.chart = o.getString("chart"); x.audio = o.getString("audio"); x.length = o.getInt("length_ms"); x.root = root; x.lead = c.optInt("lead_ms", 2000);
+            x.chart = o.getString("chart"); x.audio = o.getString("audio"); x.length = o.getInt("length_ms"); x.root = root; x.lead = c.optInt("lead_ms", 2000); x.silence = c.optInt("silence_ms");
             x.notes = ints(o.getJSONArray("notes"));
             String ogg = x.audio.replace(".mp3", ".ogg");
             if (root == null && files.hasAsset(ogg)) x.bundled = ogg;
@@ -86,6 +97,10 @@ final class Library {
         }
         JSONArray k = c.getJSONArray("categories");
         for (int i = 0; i < k.length(); i++) categories.put(k.getJSONObject(i).getString("id"), k.getJSONObject(i).getString("name"));
+        for (Song x : found) if (!categories.containsKey(x.category)) {     // no estúdio, a aba é um nome: entra na que já existe ou cria outra
+            for (Map.Entry<String, String> e : categories.entrySet()) if (e.getValue().equalsIgnoreCase(x.category)) x.category = e.getKey();
+            if (!categories.containsKey(x.category)) categories.put(x.category, x.category);
+        }
         songs.addAll(found);
     }
 

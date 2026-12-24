@@ -23,22 +23,24 @@ static int pause_screen(SceneState *sc) {
 		if (pad_down & (BTN_START | BTN_CROSS)) { song_resume(); return -1; }
 		if (pad_down & BTN_TRI) return END_RESTART;
 		if (pad_down & BTN_SEL) return END_QUIT;
-		if (pad_down & BTN_UP)   row = (row + 2) % 3;
-		if (pad_down & BTN_DOWN) row = (row + 1) % 3;
+		if (pad_down & BTN_UP)   row = (row + 3) % 4;
+		if (pad_down & BTN_DOWN) row = (row + 1) % 4;
 		if (d && row == 0) speed_sel = (speed_sel + 3 + d) % 3;
 		if (d && row == 1) av_offset_ms = clampi(av_offset_ms + d * 5, -200, 300);
 		if (d && row == 2) printf("[LETRA] ligada=%d\n", !(save.no_lyrics ^= 1));
+		if (d && row == 3) printf("[SEMOUVIR] ligado=%d\n", save.silent ^= 1);
 		gfx_begin();
 		scene_draw(sc);
 		panel(Z_PANEL, 36, 34, 440, 168);
-		lines_draw(&why, Z_UI, FONT_INK, 256, why.n > 1 ? 46 : 58, TXT_CENTER, 22, RGB(200, 70, 50), 256);
-		for (int i = 0; i < 3; i++) {
-			static const char *const lab[3] = {"Velocidade da esteira", "Atraso da TV", "Letras na tela"};
-			int y = 102 + i * 16, on = i == row;
+		lines_draw(&why, Z_UI, FONT_INK, 256, why.n > 1 ? 43 : 54, TXT_CENTER, 22, RGB(200, 70, 50), 256);
+		for (int i = 0; i < 4; i++) {
+			static const char *const lab[4] = {"Velocidade da esteira", "Atraso da TV", "Letras na tela", "Jogar sem ouvir"};
+			int y = 90 + i * 16, on = i == row;
 			if (on) rect_f(Z_PANEL - 1, 90, y - 1, 332, 15, RGB(178, 52, 28), 0);
 			if (i == 0) sprintf(t, "< %s >", speed_name[speed_sel]);
 			if (i == 1) sprintf(t, "< %d ms >", av_offset_ms);
 			if (i == 2) sprintf(t, "< %s >", save.no_lyrics ? "DESLIGADA" : "LIGADA");
+			if (i == 3) sprintf(t, "< %s >", save.silent ? "LIGADO" : "DESLIGADO");
 			text(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 98, y, TXT_LEFT, lab[i], on ? RGB(128, 120, 100) : INKC);
 			text(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 414, y, TXT_RIGHT, t, on ? RGB(128, 120, 100) : INKC);
 		}

@@ -35,6 +35,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
 - Aceita as suas músicas no formato do Clone Hero
 - **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo cria as notas
+- **Jogar sem ouvir:** luz na borda e vibração na batida, erro escrito na tela
 - **Letra sincronizada** na tela, com o verso atual e o próximo
 - 65 frases sorteadas com fala nordestina, do combo à Barraca do Seu Zé, para mudar em `shared/phrases.json`
 
@@ -49,7 +50,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 | L2, L1, R1, R2, X | verde, vermelho, amarelo, azul, laranja (sem palhetada) |
 | Quadrado | roxo, só no modo 6 CORDAS |
 | Select ou Cima | Star Power, quando a garrafa de cachaça pega fogo; no duelo, solta o feitiço |
-| Start | pausa, com velocidade da esteira, atraso da TV e letras na tela |
+| Start | pausa, com velocidade da esteira, atraso da TV, letras na tela e jogar sem ouvir |
 
 No menu: Esquerda e Direita mudam a dificuldade, Quadrado muda a velocidade, L1 e R1 trocam a categoria do disco e
 Triângulo escolhe quem é o segundo jogador. No Co-op, os dois apertam Select juntos para o Star Power.
@@ -167,6 +168,16 @@ python3 tools/pipeline/lyrics_baker.py songs_input/MinhaMusica    # mostra os ve
 
 Na **web** e no **Android**, o jogo busca no LRCLIB quando a música começa e guarda no aparelho. A busca envia só o
 título, o artista e a duração. As letras do Baião do Quintal e do Coco do Lobisomem são do projeto, em `assets/lyrics/`.
+
+### Jogar sem ouvir
+
+Ligue em **Jogar sem ouvir** na pausa (na web e no Android, também no menu). A borda da tela acende na batida, mais forte
+no começo do compasso, e o "IUUUH!" do erro aparece escrito. A luz pisca no máximo três vezes por segundo.
+
+<img src="docs/sem-ouvir.png" width="512" alt="Borda da tela acesa em dourado na batida, no PS1">
+
+O Android vibra o celular ou o controle: um toque curto na batida e um longo no erro. A web também, no Chrome do Android
+e com controle que vibra; o Safari do iPhone não deixa sites vibrarem. O PS1 não vibra.
 
 Para pôr o rosto da sua família na banda, veja [assets/faces/README.md](assets/faces/README.md).
 

@@ -30,6 +30,16 @@ export class Input {
     else { this.touch.set(id, lane); this.edge |= 1 << lane; }
   }
 
+  /** Vibra os controles ligados; sem controle, o celular. */
+  buzz(ms, force) {
+    let pad = false;
+    for (const p of navigator.getGamepads?.() ?? []) if (p?.vibrationActuator?.playEffect) {
+      pad = true;
+      p.vibrationActuator.playEffect('dual-rumble', { duration: Math.max(60, ms), strongMagnitude: force, weakMagnitude: force }).catch(() => {});     // motor de controle demora a girar
+    }
+    if (!pad) navigator.vibrate?.(ms);
+  }
+
   pads() {
     let m = 0;
     for (const p of navigator.getGamepads?.() ?? []) if (p) {

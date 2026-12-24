@@ -126,6 +126,32 @@ static void draw_msg(Player *p) {
 	lines_draw(&p->msg, Z_TOP, 0, g.split ? p->side ? 408 : 104 : 256, y, TXT_CENTER, dy, p->sp_on ? RGB(90, 126, 140) : RGB(140, 112, 48), s);
 }
 
+// Jogar sem ouvir: a borda acende na batida, mais forte no compasso, e o erro aparece escrito.
+static void draw_silent(void) {
+	static int beat, at, strong;
+	int ms = g.beats[g.beat_i] & 0x7fffffff;
+	if (g.now < at) at = -1000;                // música nova
+	if (g.beat_i != beat) {
+		beat = g.beat_i;
+		if (g.now - ms < 150 && ms - at >= 334) {  // no máximo 3 por segundo (fotossensibilidade)
+			at = ms;
+			strong = g.beats[beat] >> 31;
+			printf("[PULSO] t=%d forte=%d\n", g.now, strong);
+		}
+	}
+	int k = 4096 - (g.now - at) * 4096 / 320;
+	if (k > 0 && k <= 4096) {
+		Rgb c = rgb_scale(pl[0].sp_on ? RGB(60, 130, 200) : RGB(200, 125, 40), strong ? k : k * 9 >> 4), o = RGB(0, 0, 0);
+		DVECTOR l[4] = {{0, 0}, {38, 0}, {0, SCR_H}, {38, SCR_H}}, r[4] = {{SCR_W - 38, 0}, {SCR_W, 0}, {SCR_W - 38, SCR_H}, {SCR_W, SCR_H}};
+		DVECTOR t[4] = {{0, 0}, {SCR_W, 0}, {0, 18}, {SCR_W, 18}}, b[4] = {{0, SCR_H - 18}, {SCR_W, SCR_H - 18}, {0, SCR_H}, {SCR_W, SCR_H}};
+		Rgb cl[4] = {c, o, c, o}, cr[4] = {o, c, o, c}, ct[4] = {c, c, o, o}, cb[4] = {o, o, c, c};
+		quad_g(Z_PANEL, l, cl, F_ADD); quad_g(Z_PANEL, r, cr, F_ADD);
+		quad_g(Z_PANEL, t, ct, F_ADD); quad_g(Z_PANEL, b, cb, F_ADD);
+	}
+	for (int i = 0; i <= g.split; i++)
+		if (pl[i].iuh) text(Z_UI, g.split ? FONT_S : FONT_L, g.split ? i ? 408 : 104 : 92, g.split ? 148 : 128, TXT_CENTER, "IUUUH!", rgb_scale(RGB(150, 76, 56), clampi(pl[i].iuh * 300, 0, 4096)));
+}
+
 static const char *side_name(int i) {
 	if (!i) return "J1";
 	if (!pl[1].cpu) return "J2";
@@ -136,6 +162,7 @@ void hud_draw(void) {
 	char t[32];
 	int now = g.now;
 	draw_fuse();
+	if (save.silent) draw_silent();
 	if (!g.split) {
 		K = 4096;
 		draw_sign(&pl[0], 6, 164);

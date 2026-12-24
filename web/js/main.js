@@ -7,17 +7,18 @@ import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
 import { Net } from './net.js';
 import { lyricsFor } from './lyrics.js';
+import { Feel } from './feel.js';
 import * as studio from './studio.js';
 import { phrase, rate, setPhrases } from './phrases.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo'), c = canvas.getContext('2d', { alpha: false });
 const auto = new URLSearchParams(location.search).has('auto');       // o robô joga: usado no teste e como demonstração
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-const input = new Input();
+const input = new Input(), feel = new Feel((ms, force) => input.buzz(ms, force));
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, ...saved };
+const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, ...saved };
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0;
@@ -123,11 +124,16 @@ async function findLyrics(song) {
 }
 function drawLyricsButton() { $('#letras').textContent = `Letras na tela: ${opt.lyrics ? 'ligada' : 'desligada'}`; $('#letras').setAttribute('aria-pressed', opt.lyrics); }
 
+function drawSilent() {
+  feel.on = opt.silent;
+  document.querySelectorAll('.sem-ouvir').forEach(b => { b.textContent = `Jogar sem ouvir: ${opt.silent ? 'ligado' : 'desligado'}`; b.setAttribute('aria-pressed', opt.silent); });
+}
+
 function restart(delay = 0) {
   if (typeof delay !== 'number') delay = 0;
   const lanes = match?.lanes ?? opt.lanes;
   play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, on: (ev, x) => {
-    if (ev === 'miss') snd.miss();
+    if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.play('starpower', 1, 0.7);
     else if (ev === 'msg') say(x, performance.now());
@@ -138,6 +144,7 @@ function restart(delay = 0) {
   chart.beatI = 0;
   over = 0;
   resetView();
+  feel.reset();
   input.reset(lanes);
   snd.ambience(false);
   snd.start(Math.max(0, -delay), delay);
@@ -209,8 +216,12 @@ function frame(t) {
     if (!snd.running() && !match) return pause();
     play.step(now, held, down);
     if (cmds.includes('star')) play.star();
-    drawYard(c, t, { beat: beatOf(now), mult: play.mult, star: play.spOn, scared: play.rock < 333 });
+    const beat = beatOf(now), bi = chart.sceneI;
+    chart.barSet ??= new Set(chart.bars);
+    feel.step(bi, chart.beats[bi], chart.barSet.has(bi), now);
+    drawYard(c, t, { beat, mult: play.mult, star: play.spOn, scared: play.rock < 333 });
     drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
+    feel.draw(c, now, play.spOn);
     const len = (match?.song ?? sel).length_ms;
     drawHud(c, play, now, len, touch ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate);
     if (match) netFrame(t, cmds.includes('pause'));
@@ -519,6 +530,8 @@ function setup() {
   $('#tocar').onclick = begin;
   $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else show('menu'); };
   $('#voltar').onclick = resume;
+  drawSilent();
+  document.querySelectorAll('.sem-ouvir').forEach(b => { b.onclick = () => { opt.silent = !opt.silent; store(); drawSilent(); if (opt.silent) input.buzz(120, 0.8); }; });
   drawLyricsButton();
   $('#letras').onclick = () => {
     opt.lyrics = !opt.lyrics;

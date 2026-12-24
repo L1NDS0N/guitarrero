@@ -73,6 +73,8 @@ public final class Check {
         public void save(String k, String v) { prefs.put(k, v); }
         public void quit() { quit = true; }
         public void log(String s) { }
+        final List<int[]> buzz = new ArrayList<>();
+        public void buzz(int ms, float force) { buzz.add(new int[] {(int) snd.pos, ms}); }
         String typed = "";
         public void ask(String title, String now, int max, Game.Answer to) { to.got(typed); }
         void step(int ms) {
@@ -137,6 +139,47 @@ public final class Check {
             must(worst <= 200 && off <= 25 + step / 2, "relógio, degrau " + step + ", salto " + jump + ": " + worst + " ms fora, desvio " + off);
         }
         System.out.println("  ok   relógio: 40 engasgos, saltos e leituras ruins, no máximo 200 ms fora");
+    }
+
+    /** Vibra na batida e no erro, escreve o "IUUUH!" e desliga na pausa. */
+    static void silent() throws Exception {
+        Phone p = new Phone(800, new HashMap<>(), null, true);
+        p.step(16);
+        p.tap(470, 310);                                    // Sem ouvir
+        must("1".equals(p.prefs.get("silent")) && p.buzz.size() == 1, "ligar no menu");
+        p.step(16);
+        p.shot("sem-ouvir-menu");
+        p.buzz.clear();
+        for (Library.Song x : p.g.lib.songs) if (x.id.equals("coco-do-lobisomem")) p.g.song = x;
+        p.g.begin();
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 1, "tocar");
+        int[] beats = p.g.chart.beats;
+        while (p.snd.pos < 2700) p.step(16);
+        p.g.pad(0, true); p.step(16); p.g.pad(0, false);
+        do p.step(16); while (p.g.feel.light(p.snd.pos) < 0.5f && p.snd.pos < 7000);
+        p.shot("sem-ouvir");
+        while (p.snd.pos < 7000) p.step(16);
+        int pulse = 0, strong = 0, miss = 0;
+        for (int[] b : p.buzz) {
+            if (b[1] == 200) { miss++; continue; }
+            pulse++;
+            if (b[1] == 45) strong++;
+            boolean ok = false;
+            for (int t : beats) ok |= b[0] >= t - 20 && b[0] - t <= 170;
+            must(ok, "vibração em " + b[0] + " fora da batida");
+        }
+        must(pulse >= 8 && strong > 0 && strong < pulse && miss > 0, pulse + " batidas, " + strong + " fortes, " + miss + " erros");
+        p.g.pause();
+        p.step(16);
+        p.shot("sem-ouvir-pausa");
+        p.tap(500, (360 - 286) / 2f + 14 + 178);
+        must("0".equals(p.prefs.get("silent")) && !p.g.feel.on, "desligar na pausa");
+        int[] n = {0};
+        Feel f = new Feel((ms, k) -> n[0]++);
+        f.on = true;
+        for (int t = 0; t < 10000; t += 16) f.step(t / 250, t / 250 * 250, t / 250 % 4 == 0, t);
+        must(n[0] > 15 && n[0] <= 30, "pulsos em 10 s: " + n[0]);
+        System.out.println("  ok   sem ouvir: " + pulse + " batidas no tempo, erro escrito e desliga na pausa");
     }
 
     /** Mesmas notas da web, e o caminho inteiro: escolher, converter, organizar, tocar, reabrir e apagar. */
@@ -245,7 +288,7 @@ public final class Check {
         must(Board.at(p.g.board.lyrics, p.snd.pos).text.startsWith("Vó fechou") && asked.size() == 2, "letra que vem com a música");
         p.shot("letra");
         p.tap(800 - 167, 27);
-        p.tap(400, (360 - 286) / 2f + 14 + 178);
+        p.tap(300, (360 - 286) / 2f + 14 + 178);
         must("0".equals(p.prefs.get("lyrics")) && p.g.board.lyrics.isEmpty(), "desligar a letra na pausa");
         p.shot("pausa-letra");
         s.stop(0);
@@ -395,6 +438,7 @@ public final class Check {
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "relogio": clock(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
+                case "semouvir": silent(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

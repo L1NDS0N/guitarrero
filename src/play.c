@@ -46,7 +46,7 @@ static void mute(Player *p, int on) {
 static void drop_combo(Player *p) {
 	p->combo = 0;
 	p->miss_flash = 14;
-	if (!p->side || !p->cpu) sfx_miss();
+	if (!p->side || !p->cpu) { sfx_miss(); p->iuh = 54; }
 	mute(p, 1);
 }
 
@@ -281,4 +281,5 @@ void play_step(Player *p, uint32_t held, uint32_t down) {
 	p->msg_t      = clampi(p->msg_t - frame_dt, 0, 999);
 	p->sp_flash   = clampi(p->sp_flash - frame_dt, 0, 999);
 	p->miss_flash = clampi(p->miss_flash - frame_dt, 0, 999);
+	p->iuh        = clampi(p->iuh - frame_dt, 0, 999);
 }

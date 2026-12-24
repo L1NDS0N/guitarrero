@@ -229,6 +229,38 @@ const cases = {
     assert.deepStrictEqual(b.errors, []);
     return [a, 'três feitiços chegam; quem não toca perde'];
   },
+  async semouvir() {                                        // luz e vibração na batida, palavra e vibração longa no erro
+    const p = await open('?');
+    await p.evaluate(() => { window.buzzes = []; Object.defineProperty(navigator, 'vibrate', { value: ms => { buzzes.push([Math.round(guitarrero.now()), ms]); return true; } }); });
+    await p.locator('#menu .sem-ouvir').click();
+    await p.evaluate(() => { buzzes.length = 0; });
+    await shot(p, 'sem-ouvir-menu');
+    await begin(p, 'Coco do Lobisomem', 'Fácil', 5);
+    await at(p, 2600);
+    await p.keyboard.press('a');                            // aperto sem nota
+    await at(p, JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/charts/coco-do-lobisomem.json'))).beats.find(b => b > 2700));
+    await shot(p, 'sem-ouvir');
+    await at(p, 7000);
+    await p.keyboard.press('Escape');
+    const all = await p.evaluate(() => buzzes), beats = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/charts/coco-do-lobisomem.json'))).beats;
+    const pulse = all.filter(b => b[1] < 100), miss = all.filter(b => b[1] === 200);
+    assert(pulse.length >= 8 && miss.length >= 1, JSON.stringify(all));
+    for (const [t] of pulse) assert(beats.some(b => t >= b - 5 && t - b <= 160), `vibração em ${t} fora da batida`);
+    for (let i = 1; i < pulse.length; i++) assert(pulse[i][0] - pulse[i - 1][0] > 180, 'pulsos demais');
+    assert(pulse.some(b => b[1] === 45) && pulse.some(b => b[1] === 22), 'compasso igual à batida');
+    const fast = await p.evaluate(async () => {             // 240 batidas por minuto: no máximo 3 pulsos por segundo
+      const { Feel } = await import('./js/feel.js'); let n = 0; const f = new Feel(() => n++); f.on = true;
+      for (let t = 0; t < 10000; t += 16) { const i = Math.floor(t / 250); f.step(i, i * 250, i % 4 === 0, t); }
+      return n;
+    });
+    assert(fast > 15 && fast <= 30, `pulsos em 10 s: ${fast}`);
+    await p.locator('[data-in=pausa] .sem-ouvir').click();
+    assert.strictEqual(await p.evaluate(() => { buzzes.length = 0; return JSON.parse(localStorage.guitarrero).silent; }), false);
+    await p.click('#voltar');
+    await at(p, 9500);
+    assert.deepStrictEqual(await p.evaluate(() => buzzes), [], 'vibrou desligado');
+    return [p, `${pulse.length} batidas no tempo, erro escrito e desliga na pausa`];
+  },
   async letra() {                                           // do LRCLIB, guardada para depois, e a que vem com a música
     const asked = [], head = { 'access-control-allow-origin': '*' }, lrc = '[00:01.00]Olha o saci na cerca\n[00:03.00]Um verso comprido, com mais de quarenta e quatro letras, para quebrar\n[00:09.00]\n';
     const hit = { trackName: 'Frevo do Saci', artistName: 'Trio Fogueira', duration: 46, syncedLyrics: lrc };

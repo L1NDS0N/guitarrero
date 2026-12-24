@@ -147,7 +147,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         level = to;
         prefs.edit().putInt("leve", to).apply();
         Log.i(TAG, "quintal mais leve: " + to);
-        runOnUiThread(this::layout);
+        again();
     }
     private static boolean fit(SurfaceHolder h, int[] now, int w, int hgt) {
         if (now[0] == w && now[1] == hgt) return h.getSurface().isValid();
@@ -161,25 +161,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         loop = null;
     }
 
-    /** A placa de vídeo pronta para pintar, ou null. Logo depois de trocar de tamanho, a Surface pode ainda estar ocupada. */
+    private static final int TRIES = 12;
+    private volatile int tries;                             // vezes que a placa de vídeo não abriu
+    /** A placa de vídeo pronta para pintar, ou null. */
     private GlStage stage() {
-        for (int i = 1; running; i++) {
-            GlStage gl = new GlStage();
-            try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("WOOD"), level == 0); return gl; }
-            catch (RuntimeException e) {
-                gl.close();
-                Log.w(TAG, (i < 8 ? "placa de vídeo ocupada: " : "ERRO cenário sem placa de vídeo: ") + e);
-                if (i == 8) return null;
-            }
-            SystemClock.sleep(60);
+        GlStage gl = new GlStage();
+        try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("WOOD"), level == 0); return gl; }
+        catch (RuntimeException e) {
+            gl.close();
+            Log.w(TAG, (++tries < TRIES ? "placa de vídeo, tentativa " + tries + ": " : "ERRO cenário sem placa de vídeo: ") + e);
+            return null;
         }
-        return null;
     }
+    /** Recomeça o desenho em outra thread: no Android 5, a que não conseguiu a placa de vídeo uma vez não consegue mais. */
+    private void again() { runOnUiThread(this::layout); }
 
     private void draw(boolean gpu, float s, float us, float ox, float oy, float vw) {
         SurfaceHolder h = view.getHolder();
         game.size(vw);
         GlStage gl = stage();
+        if (gl == null && tries < 5) { SystemClock.sleep(60); again(); return; }       // depois disso, joga sem o quintal e tenta de novo a cada 5 s
         game.stage(gl);
         long from = SystemClock.elapsedRealtime() + 500;                             // os primeiros quadros são lentos em qualquer aparelho
         int seen = 0;
@@ -204,8 +205,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } finally { if (gpu) h.getSurface().unlockCanvasAndPost(c); else h.unlockCanvasAndPost(c); }
             if (gl != null && !gl.end()) {                  // a placa caiu (o aparelho trocou de aplicativo): refaz
                 Log.w(TAG, "placa de vídeo perdida");
-                gl.close();
-                game.stage(gl = stage());
+                break;
             }
             long end = SystemClock.elapsedRealtime();
             if (gl != null && level < SHARP.length - 1 && end > from && ++seen > 0 && end - from >= 1500) {
@@ -219,10 +219,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (t - mark >= 5000) {
                 Log.i(TAG, "FPS " + n * 1000 / (t - mark) + " cpu " + busy / n / 1000 + " us cena " + (int) (game.yardCost() * 1000) + " us drift " + (int) sound.clock.worst + " ms fora " + sound.clock.longest + " ms leve " + (gl == null ? "sem placa" : level) + " " + game.screen);
                 mark = t; n = 0; busy = 0;
+                if (gl == null && tries < TRIES) again();
             }
         }
         game.stage(null);
         if (gl != null) gl.close();
+        if (running) again();                               // saiu porque a placa caiu
     }
 
     /* ---------------------------------------------- toque e controle */

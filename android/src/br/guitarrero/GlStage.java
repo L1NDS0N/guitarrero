@@ -50,6 +50,7 @@ final class GlStage implements Yard.Stage {
         must(ctx != EGL14.EGL_NO_CONTEXT, "contexto");
         out = EGL14.eglCreateWindowSurface(dpy, cfg[0], s, new int[] {EGL14.EGL_NONE}, 0);
         must(out != EGL14.EGL_NO_SURFACE && EGL14.eglMakeCurrent(dpy, out, out, ctx), "superfície");
+        must(ctx.equals(EGL14.eglGetCurrentContext()) && GLES20.glGetString(GLES20.GL_VERSION) != null, "contexto sem efeito");
         EGL14.eglSwapInterval(dpy, 0);                      // quem marca o passo é o laço do jogo
 
         int prog = GLES20.glCreateProgram();
@@ -69,6 +70,7 @@ final class GlStage implements Yard.Stage {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
         GLES20.glEnable(GLES20.GL_BLEND);
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        v[0] = 0;
         GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, v, 0);
         must(v[0] >= Math.max(atlas.getWidth(), atlas.getHeight()), "textura até " + v[0]);
         art = texture(atlas, three, false);

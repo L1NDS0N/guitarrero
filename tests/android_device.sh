@@ -16,7 +16,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -G 4M 2>/dev/null
 
 cena() { # o quintal tem de ser pintado pela placa de vídeo em toda partida, e não só na última
-  adb logcat -d -v raw -s Guitarrero:V | tr -d '\r' | grep -E 'placa de v|mais leve' | sed 's/^/       /' | tail -8
+  adb logcat -d -v time -s Guitarrero:V | tr -d '\r' | grep -E 'placa de v|mais leve' | cut -c7-200 | sed 's/^/       /' | tail -12
   log | grep '^FPS.*PLAY' | tail -1 | grep -q 'leve [0-9]' || no "$1: a placa de vídeo não pintou o quintal"
 }
 robo() { # música, trilhas, segundos até a foto
@@ -44,6 +44,16 @@ if espera '^ESTUDIO ' 60; then
   [ "$expert" -ge 170 ] && [ "$expert" -le 215 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 45000 ] && [ "$ms" -le 52000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
   robo "$id" 5 14
 else no "estúdio não converteu"; adb logcat -d -v raw -s Guitarrero:V | tail -5; fi
+
+# A placa de vídeo já falhou numa abertura e não na outra: abre várias vezes seguidas
+abriu=0
+for i in 1 2 3 4 5 6; do
+  adb shell am force-stop $P; adb logcat -c; sleep 1; adb shell am start -n $P/.MainActivity >/dev/null
+  pid=; for _ in $(seq 20); do pid=$(adb shell ps | tr -d '\r' | awk -v p=$P '$NF == p { print $2 }'); [ -n "$pid" ] && break; sleep 0.5; done
+  [ -n "$pid" ] || pid=$(adb shell pidof $P | tr -d '\r')
+  for _ in $(seq 15); do adb logcat -d -v threadtime | tr -d '\r' | grep -E "^[^ ]+ +[^ ]+ +$pid .*FPS.*leve [0-9]" >/dev/null && { abriu=$((abriu + 1)); break; }; sleep 1; done
+done
+[ $abriu = 6 ] && ok "quintal pintado nas 6 aberturas seguidas" || { no "quintal pintado em $abriu de 6 aberturas"; adb logcat -d -v time -s Guitarrero:V | tail -20; }
 
 MARCA='^PLAY baiao'
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu

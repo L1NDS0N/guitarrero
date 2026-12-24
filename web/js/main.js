@@ -9,6 +9,8 @@ import { Net } from './net.js';
 import { lyricsFor } from './lyrics.js';
 import { Feel } from './feel.js';
 import * as studio from './studio.js';
+import * as burner from './burn.js';
+import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
 import { phrase, rate, setPhrases } from './phrases.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
@@ -560,8 +562,93 @@ async function setupStudio() {
   $('#fechar-estudio').onclick = () => $('#estudio').close();
   $('#estudio-escolher').onclick = () => $('#estudio-arquivos').click();
   $('#estudio-arquivos').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
+  $('#estudio-guardar').onclick = async () => {
+    const say = t => { $('#estudio-aviso').textContent = t; };
+    say('Juntando as músicas...');
+    try { save(await studio.backup(own), 'minhas-musicas-guitarrero.zip'); say('Cópia pronta: guarde o arquivo baixado.'); } catch (e) { say(studio.why(e.code)); }
+  };
+  $('#estudio-trazer').onclick = () => $('#estudio-copia').click();
+  $('#estudio-copia').onchange = async e => {
+    const f = e.target.files[0], say = t => { $('#estudio-aviso').textContent = t; };
+    e.target.value = '';
+    if (!f) return;
+    say('Abrindo a cópia...');
+    try {
+      const got = await studio.restore(f, own);
+      own.push(...got);
+      mergeOwn();
+      say(got.length ? `${got.length === 1 ? '1 música voltou' : `${got.length} músicas voltaram`} para a lista.` : 'As músicas desta cópia já estão na lista.');
+    } catch (x) { own = await studio.list(); mergeOwn(); say(studio.why(x.code)); }
+  };
+  setupDisc();
   own = await studio.list();
   mergeOwn();
+}
+
+/* ------------------------------------------------ disco de PS1 */
+
+function save(blob, name) {
+  const a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+let burning = false, burnt = '';
+function dropDisc() {                                        // mudou a escolha: o disco pronto não vale mais
+  if (burnt) URL.revokeObjectURL(burnt);
+  burnt = '';
+  $('#disco-baixar').hidden = true; $('#disco-fazer').hidden = false;
+}
+const discSongs = () => [...own, ...cat.songs.filter(s => !s.own)].filter(s => document.getElementById(`disco-${s.id}`)?.checked);
+function sumDisc() {
+  const l = discSongs(), { ms, bytes } = burner.measure(l, cat.lead_ms), over = ms > MAX_MS || l.length > MAX_SONGS;
+  $('#disco-soma').textContent = !l.length ? 'Escolha pelo menos uma música.' : `${l.length === 1 ? '1 música' : `${l.length} músicas`}, ${mmss(ms)} de som, cerca de ${Math.round(bytes / 1e6)} MB. ${
+    over ? `Passou do limite: ${MAX_SONGS} músicas ou ${MAX_MS / 60000} minutos.` : ms > CDR_MS ? 'Passa de 74 minutos: roda em emulador, mas não cabe num CD gravado.' : ''}`;
+  $('#disco-fazer').disabled = burning || !l.length || over;
+}
+function drawDisc() {
+  const box = $('#disco-lista'), groups = [own, cat.songs.filter(s => !s.own)];
+  box.replaceChildren(node('legend', 'Músicas'), ...groups.flatMap((l, g) => l.map(s => {
+    const row = node('label', ''), c = document.createElement('input');
+    c.type = 'checkbox'; c.id = `disco-${s.id}`; c.checked = !g || !own.length;
+    c.onchange = () => { dropDisc(); sumDisc(); };
+    row.append(c, node('span', s.title), node('small', `${g ? 'do jogo, ' : ''}${mmss(s.length_ms - cat.lead_ms)}`));
+    return row;
+  })));
+  $('#disco-nome').value ||= opt.disc || 'Meu Guitarrêro';
+  sumDisc();
+}
+async function makeDisc() {
+  const say = t => { $('#disco-aviso').textContent = t; }, bar = $('#disco-barra'), name = $('#disco-nome').value.trim() || 'Meu Guitarrêro';
+  const names = Object.fromEntries(cat.categories.map(k => [k.id, k.name])), list = discSongs().map(s => ({ ...s, tab: names[s.category] ?? '' }));
+  const lock = on => { burning = on; bar.hidden = !on; $('#disco-nome').disabled = $('#disco-lista').disabled = on; sumDisc(); };
+  opt.disc = name; store();
+  dropDisc();
+  lock(true);
+  try {
+    const open = async s => {
+      const f = s.own && await studio.open(s.id);
+      if (s.own && !f) throw Object.assign(new Error('sumiu'), { code: 'sumiu' });
+      const load = async u => { const r = await fetch(u).catch(() => null); if (!r?.ok) throw Object.assign(new Error('rede'), { code: 'rede' }); return r; };
+      const audio = s.own ? await f.audio.arrayBuffer() : await (await load(AUDIO + s.audio)).arrayBuffer(), chart = s.own ? f.chart : await (await load(DATA + s.chart)).json();
+      return { audio, chart, verses: await lyricsFor(lyricsApi, s, chart, cat.lead_ms), silent: s.own ? 0 : cat.lead_ms };
+    };
+    const { blob, name: file } = await burner.burn(list, name, cat.lead_ms, open, (t, v) => { say(`${t}...`); bar.value = v; }), a = $('#disco-baixar');
+    a.href = burnt = URL.createObjectURL(blob);
+    a.download = file;
+    a.textContent = `Baixar o disco (${Math.round(blob.size / 1e6)} MB)`;
+    a.hidden = false; $('#disco-fazer').hidden = true;
+    say('Disco pronto.');
+    a.focus();
+  } catch (e) { say(burner.why(e.code)); }
+  lock(false);
+}
+function setupDisc() {
+  $('#abrir-disco').onclick = () => { $('#estudio').close(); if (!burning && !burnt) { drawDisc(); $('#disco-aviso').textContent = ''; } $('#disco').showModal(); };
+  $('#fechar-disco').onclick = () => { $('#disco').close(); drawStudio(); $('#estudio').showModal(); };
+  $('#disco-nome').oninput = dropDisc;
+  $('#disco-fazer').onclick = makeDisc;
+  burner.clean();                                           // sobra de um disco de outra visita
 }
 
 /* ------------------------------------------------ toque */

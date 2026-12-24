@@ -35,6 +35,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
 - Aceita as suas músicas no formato do Clone Hero
 - **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo cria as notas e acha os acordes
+- **Disco de PS1 com as suas músicas**: na web, em Minhas Músicas, "Baixar para PS1" monta a imagem no próprio aparelho, sem enviar nada
 - **Jogar sem ouvir:** luz na borda e vibração na batida, erro escrito na tela
 - **Letra sincronizada** na tela, com o verso atual e o próximo
 - Mais de 4 mil frases com fala nordestina, montadas de 67 moldes com abertura, intensidade e chamamento sorteados, para mudar em `shared/phrases.json`

@@ -121,7 +121,26 @@
   <button type="button" id="estudio-escolher" class="principal">Escolher músicas</button>
   <p id="estudio-aviso" role="status"></p>
   <ul id="estudio-lista"></ul>
+  <div class="botoes">
+    <button type="button" id="abrir-disco" aria-haspopup="dialog">Baixar para PS1</button>
+    <button type="button" id="estudio-guardar">Guardar cópia</button>
+    <button type="button" id="estudio-trazer">Abrir cópia</button>
+  </div>
+  <input type="file" id="estudio-copia" accept=".zip,application/zip" hidden>
   <button type="button" id="fechar-estudio">Fechar</button>
+</dialog>
+
+<dialog id="disco" class="papel" aria-labelledby="disco-titulo">
+  <h2 id="disco-titulo">Baixar para PS1</h2>
+  <p>O jogo de PlayStation com as suas músicas dentro, num disco feito aqui neste aparelho. Descompacte e abra o arquivo .cue no emulador.</p>
+  <label for="disco-nome">Nome do disco</label><input id="disco-nome" maxlength="31" autocomplete="off" spellcheck="false">
+  <fieldset id="disco-lista"><legend>Músicas</legend></fieldset>
+  <p id="disco-soma"></p>
+  <progress id="disco-barra" max="1" value="0" hidden aria-label="Disco"></progress>
+  <p id="disco-aviso" role="status"></p>
+  <button type="button" id="disco-fazer" class="principal">Montar o disco</button>
+  <a id="disco-baixar" class="botao" hidden></a>
+  <button type="button" id="fechar-disco">Fechar</button>
 </dialog>
 
 <dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">

@@ -13,6 +13,7 @@ import org.json.JSONObject;
 final class Transcriber {
     static final int RATE = 22050;
     private static final int HOP = 256, WIN = 1024, RES = 192, LO = 5, BINS = 115;
+    private static final int[] EDGES = {4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190};     // limites das faixas, de 86 Hz a 4 kHz
     private static final double FPS = (double) RATE / HOP;
 
     static final class Refused extends Exception { Refused(String why) { super(why); } }
@@ -41,7 +42,7 @@ final class Transcriber {
     }
 
     private int n;
-    private double[] sum, env, flux;
+    private double[] sum, wide, flux, hit;
     private float[] low;
     private double[] ms;
 
@@ -49,7 +50,7 @@ final class Transcriber {
 
     private void spectrum(short[] pcm, int len, Library.Progress p) throws Refused {
         n = (len + WIN / 2) / HOP;
-        sum = new double[n]; env = new double[n]; flux = new double[n]; low = new float[n * BINS];
+        sum = new double[n]; wide = new double[n]; flux = new double[n]; low = new float[n * BINS];
         double[] win = new double[WIN], co = new double[WIN / 2], si = new double[WIN / 2];
         int[] rev = new int[WIN];
         for (int i = 0; i < WIN; i++) { win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WIN - 1)); rev[i] = rev[i >> 1] >> 1 | ((i & 1) != 0 ? WIN / 2 : 0); }
@@ -57,6 +58,9 @@ final class Transcriber {
         double peak = 1e-9;
         for (int i = 0; i < len; i++) peak = Math.max(peak, Math.abs((int) pcm[i]));
         double[] re = new double[WIN], im = new double[WIN], mag = new double[WIN / 2 + 1], old = new double[190];
+        int B = EDGES.length - 1;
+        double[] now = new double[B];
+        double[][] was = new double[2][B];                  // faixas dos dois quadros anteriores
         for (int t = 0; t < n; t += 2) {                    // dois quadros por transformada: um na parte real, outro na imaginária
             for (int i = 0; i < WIN; i++) {
                 int a = t * HOP - WIN / 2 + i, b = a + HOP, r = rev[i];
@@ -73,17 +77,24 @@ final class Transcriber {
             }
             for (int f = 0; f < 2 && t + f < n; f++) {
                 int at = t + f;
-                double all = 0, mid = 0, up = 0;
+                double all = 0, up = 0, rise = 0;
                 for (int k = 0; k <= WIN / 2; k++) {
                     int j = (WIN - k) % WIN;
                     double a = f == 1 ? im[k] + im[j] : re[k] + re[j], b = f == 1 ? re[j] - re[k] : im[k] - im[j], m = Math.sqrt(a * a + b * b) / 2;
                     mag[k] = m;
                     all += m;
-                    if (k >= 5 && k < 190) mid += m;
                     if (k >= 4 && k < 190) { double l = Math.log(1 + m * 10); if (at > 0) up += Math.max(0, l - old[k]); old[k] = l; }
                 }
                 for (int k = 0; k < BINS; k++) low[at * BINS + k] = (float) mag[k + LO];
-                sum[at] = all; env[at] = mid; flux[at] = up;
+                double[] w = was[at & 1];                   // o de dois quadros atrás; a faixa vizinha entra por causa do vibrato
+                for (int b = 0; b < B; b++) {
+                    double x = 0;
+                    for (int k = EDGES[b]; k < EDGES[b + 1]; k++) x += mag[k];
+                    now[b] = Math.log(1 + x * 10);
+                    rise += Math.max(0, now[b] - Math.max(w[b], Math.max(b > 0 ? w[b - 1] : 0, b + 1 < B ? w[b + 1] : 0)));
+                }
+                System.arraycopy(now, 0, w, 0, B);
+                sum[at] = all; flux[at] = up; wide[at] = at > 1 ? rise : 0;
             }
             if (t % 512 == 0 && !p.at(0.9f * t / n)) throw new Refused("cancelada");
         }
@@ -105,21 +116,39 @@ final class Transcriber {
         return s[i] + (s[Math.min(s.length - 1, i + 1)] - s[i]) * (at - i);
     }
 
-    private List<Integer> onsets() {
-        flux = smooth(flux, 3);
+    private double[] even(double[] v) {                     // alisa e tira o volume da música da conta
+        v = smooth(v, 3);
         double top = 0;
-        for (double x : flux) top = Math.max(top, x);
-        double[] wide = smooth(flux, (int) (FPS * 8));      // o volume da música não importa
-        for (int i = 0; i < n; i++) flux[i] /= wide[i] + 1e-3 * top + 1e-9;
-        double gate = 0.03 * percentile(sum, 95);
-        double[] floor = smooth(flux, 25);
-        List<Integer> peaks = new ArrayList<>();
+        for (double x : v) top = Math.max(top, x);
+        double[] wide = smooth(v, (int) (FPS * 8));
+        for (int i = 0; i < n; i++) v[i] /= wide[i] + 1e-3 * top + 1e-9;
+        return v;
+    }
+    private List<Integer> tops(double[] f, double[] near, double least) {
+        double[] floor = smooth(f, 25);
+        List<Integer> out = new ArrayList<>();
         for (int t = 0; t < n; t++) {
-            if (!(sum[t] > gate && flux[t] > floor[t] * 1.25 + 0.25)) continue;
+            if (!(sum[t] > Math.max(0.03 * near[t], least) && f[t] > floor[t] * 1.25 + 0.25)) continue;     // silêncio se mede pelo volume do trecho
             boolean best = true;
-            for (int k = Math.max(0, t - 4); k <= Math.min(n - 1, t + 4); k++) if (flux[k] > flux[t]) best = false;
-            if (best) peaks.add(t);
+            for (int k = Math.max(0, t - 4); k <= Math.min(n - 1, t + 4); k++) if (f[k] > f[t]) best = false;
+            if (best) out.add(t);
         }
+        return out;
+    }
+    /** Frequência por frequência (flux) ouve a nota delicada, mas ensurdece quando o som enche. Somado em faixas (wide), o chiado
+     *  e a base sustentada se anulam, e aparecem os ataques que faltavam. */
+    private List<Integer> onsets() {
+        flux = even(flux);
+        wide = even(wide);
+        hit = new double[n];
+        for (int i = 0; i < n; i++) hit[i] = flux[i] + wide[i];
+        double[] near = smooth(sum, (int) (FPS * 8));
+        double least = 0.004 * percentile(sum, 95);
+        List<Integer> peaks = tops(flux, near, least);
+        boolean[] has = new boolean[n + 11];
+        for (int t : peaks) Arrays.fill(has, t, t + 11, true);     // cinco quadros para cada lado
+        for (int t : tops(wide, near, least)) if (!has[t + 5]) peaks.add(t);
+        Collections.sort(peaks);
         return peaks;
     }
 
@@ -195,30 +224,43 @@ final class Transcriber {
     /* ---------------------------------------------- notas: {tick, duração, máscara de 5 trilhas} */
 
     private double mean(int a, int b, int k) { double x = 0; for (int i = a; i < b; i++) x += low[i * BINS + k]; return x / (b - a); }
-    private double pitch(int t) {                           // altura do que acabou de soar (log2 Hz)
-        double s = 0, w = 0;
+    private double[] attack(int t) {                        // o que surgiu no ataque: peso de cada parcial
+        double[] w = new double[BINS];
         for (int k = 0; k < BINS; k++) {
             double after = t + 6 < n ? mean(t + 1, t + 6, k) : low[t * BINS + k], x = Math.max(0, after - mean(Math.max(0, t - 4), Math.max(1, t - 1), k));
-            s += Math.log((k + LO) * (double) RATE / WIN) / Math.log(2) * x * x;
-            w += x * x;
+            w[k] = x * x;
         }
-        return w > 0 ? s / w : 8;
+        return w;
+    }
+    private static double pitch(double[] w) {               // altura (log2 Hz)
+        double s = 0, all = 0;
+        for (int k = 0; k < BINS; k++) { s += Math.log((k + LO) * (double) RATE / WIN) / Math.log(2) * w[k]; all += w[k]; }
+        return all > 0 ? s / all : 8;
+    }
+    private static double mean(double[] v, int a, int b) { double x = 0; for (int i = a; i < b; i++) x += v[i]; return x / (b - a); }
+    private int ring(double[] w, int a, int end) {          // quadros em que as parciais do ataque continuam soando: o resto da banda não segura a nota
+        double[] own = new double[Math.max(0, end - a)];
+        for (int i = 0; i < own.length; i++) for (int k = 0; k < BINS; k++) own[i] += low[(a + i) * BINS + k] * w[k];
+        double first = mean(own, 0, Math.min(3, own.length));
+        int i = 0;
+        while (i < own.length && mean(own, Math.max(0, i - 2), Math.min(own.length, i + 3)) >= 0.45 * first) i++;
+        return i;
     }
 
     private int[][] expert(List<Integer> peaks) {
         TreeMap<Integer, Integer> best = new TreeMap<>();   // ataques -> semicolcheias; na mesma casa fica o mais forte
         for (int p : peaks) {
             int q = (int) Math.round(tickAt(p * 1000 / FPS) / 48) * 48;
-            if (q >= RES && (!best.containsKey(q) || flux[p] > flux[best.get(q)])) best.put(q, p);
+            if (q >= RES && (!best.containsKey(q) || hit[p] > hit[best.get(q)])) best.put(q, p);
         }
         int size = best.size();
         if (size < 8) return null;
         int[] at = new int[size], fr = new int[size];
-        double[] alt = new double[size], hit = new double[size];
+        double[] alt = new double[size], force = new double[size];
+        double[][] born = new double[size][];
         int c = 0;
-        for (java.util.Map.Entry<Integer, Integer> e : best.entrySet()) { at[c] = e.getKey(); fr[c] = e.getValue(); alt[c] = pitch(fr[c]); hit[c] = flux[fr[c]]; c++; }
-        double strong = percentile(hit, 78);
-        double[] env = smooth(this.env, 5);
+        for (java.util.Map.Entry<Integer, Integer> e : best.entrySet()) { at[c] = e.getKey(); fr[c] = e.getValue(); born[c] = attack(fr[c]); alt[c] = pitch(born[c]); force[c] = hit[fr[c]]; c++; }
+        double strong = percentile(force, 78);
         int[][] out = new int[size][];
         int from = 0, to = 0;
         for (int i = 0; i < size; i++) {
@@ -228,13 +270,12 @@ final class Transcriber {
             int below = 0;                                  // posição na altura do trecho: quanto mais agudo, mais à direita
             for (int j = from; j < to; j++) if (alt[j] < alt[i]) below++;
             int lane = Math.min(4, below * 5 / (to - from)), gap = (i + 1 < size ? at[i + 1] : q + RES * 2) - q, len = 0;
-            if (gap >= RES) {                               // sustenta enquanto o som não cai à metade
-                int a = fr[i] + 3, end = Math.min(n - 1, (int) (timeAt(q + gap) * FPS / 1000)), j = a;
-                while (j < end && env[j] >= 0.45 * env[a]) j++;
-                len = (int) Math.floor((double) gap * Math.max(0, j - a) / Math.max(1, end - fr[i]) / 24) * 24 - 24;
+            if (gap >= RES) {                               // sustenta enquanto a própria nota soa, no máximo um compasso
+                int span = Math.min(gap, RES * 4), end = Math.min(n - 1, (int) (timeAt(q + span) * FPS / 1000));
+                len = (int) Math.floor((double) span * ring(born[i], fr[i] + 3, end) / Math.max(1, end - fr[i]) / 24) * 24 - 24;
                 if (len < RES / 2) len = 0;
             }
-            out[i] = new int[] {q, len, 1 << lane | (hit[i] > strong && q % RES == 0 ? 1 << (lane + 2 < 5 ? lane + 2 : lane - 2) : 0)};
+            out[i] = new int[] {q, len, 1 << lane | (force[i] > strong && q % RES == 0 ? 1 << (lane + 2 < 5 ? lane + 2 : lane - 2) : 0)};
         }
         return out;
     }

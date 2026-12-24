@@ -4,17 +4,19 @@ import { harmony, changes } from './harmony.js';
 
 export const RATE = 22050;
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, RES = 192, LO = 5, HI = 120, BINS = HI - LO;
+const EDGES = [4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190];     // limites das faixas, de 86 Hz a 4 kHz
 
 /* ------------------------------------------------ som */
 
 function spectrum(pcm, step) {
-  const n = Math.floor((pcm.length + WIN / 2) / HOP), sum = new Float64Array(n), env = new Float64Array(n), flux = new Float64Array(n), low = new Float32Array(n * BINS);
+  const n = Math.floor((pcm.length + WIN / 2) / HOP), sum = new Float64Array(n), wide = new Float64Array(n), flux = new Float64Array(n), low = new Float32Array(n * BINS);
   const win = new Float64Array(WIN), rev = new Uint16Array(WIN), co = new Float64Array(WIN / 2), si = new Float64Array(WIN / 2);
   for (let i = 0; i < WIN; i++) { win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WIN - 1)); rev[i] = rev[i >> 1] >> 1 | (i & 1 ? WIN / 2 : 0); }
   for (let i = 0; i < WIN / 2; i++) { co[i] = Math.cos(2 * Math.PI * i / WIN); si[i] = -Math.sin(2 * Math.PI * i / WIN); }
   let peak = 1e-9;
   for (let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));
   const re = new Float64Array(WIN), im = new Float64Array(WIN), mag = new Float64Array(WIN / 2 + 1), log = new Float64Array(190), old = new Float64Array(190);
+  const B = EDGES.length - 1, now = new Float64Array(B), was = [new Float64Array(B), new Float64Array(B)];      // faixas deste quadro e dos dois anteriores
   for (let t = 0; t < n; t += 2) {                          // dois quadros por transformada: um na parte real, outro na imaginária
     for (let i = 0; i < WIN; i++) {
       const a = t * HOP - WIN / 2 + i, b = a + HOP, r = rev[i];
@@ -30,20 +32,27 @@ function spectrum(pcm, step) {
     }
     for (let f = 0; f < 2 && t + f < n; f++) {
       const at = t + f;
-      let all = 0, mid = 0, up = 0;
+      let all = 0, up = 0, rise = 0;
       for (let k = 0; k <= WIN / 2; k++) {
         const j = (WIN - k) % WIN, a = f ? im[k] + im[j] : re[k] + re[j], b = f ? re[j] - re[k] : im[k] - im[j], m = Math.sqrt(a * a + b * b) / 2;
         mag[k] = m;
         all += m;
-        if (k >= 5 && k < 190) mid += m;
         if (k >= 4 && k < 190) { log[k] = Math.log(1 + m * 10); if (at) up += Math.max(0, log[k] - old[k]); old[k] = log[k]; }
       }
       for (let k = 0; k < BINS; k++) low[at * BINS + k] = mag[k + LO];
-      sum[at] = all; env[at] = mid; flux[at] = up;
+      for (let b = 0; b < B; b++) {
+        let x = 0;
+        for (let k = EDGES[b]; k < EDGES[b + 1]; k++) x += mag[k];
+        now[b] = Math.log(1 + x * 10);
+        const w = was[at & 1];                              // o de dois quadros atrás; a faixa vizinha entra por causa do vibrato
+        rise += Math.max(0, now[b] - Math.max(w[b], b ? w[b - 1] : 0, b + 1 < B ? w[b + 1] : 0));
+      }
+      was[at & 1].set(now);
+      sum[at] = all; flux[at] = up; wide[at] = at > 1 ? rise : 0;
     }
     if (t % 512 === 0) step(0.9 * t / n);
   }
-  return { n, sum, env, flux, low };
+  return { n, sum, flux, wide, low };
 }
 
 function smooth(v, n) {
@@ -58,19 +67,32 @@ function percentile(v, p) {
   return s[i] + (s[Math.min(s.length - 1, i + 1)] - s[i]) * (at - i);
 }
 
+function even(v) {                                          // alisa e tira o volume da música da conta
+  v = smooth(v, 3);
+  let top = 0;
+  for (const x of v) top = Math.max(top, x);
+  const wide = smooth(v, Math.floor(FPS * 8));
+  return v.map((x, i) => x / (wide[i] + 1e-3 * top + 1e-9));
+}
+
+// Frequência por frequência (flux) ouve a nota delicada, mas ensurdece quando o som enche. Somado em faixas (wide), o chiado
+// e a base sustentada se anulam, e aparecem os ataques que faltavam.
 function onsets(s) {
-  let flux = smooth(s.flux, 3), top = 0;
-  for (const x of flux) top = Math.max(top, x);
-  const wide = smooth(flux, Math.floor(FPS * 8));           // o volume da música não importa
-  flux = flux.map((x, i) => x / (wide[i] + 1e-3 * top + 1e-9));
-  const gate = 0.03 * percentile(s.sum, 95), floor = smooth(flux, 25), peaks = [];
-  for (let t = 0; t < s.n; t++) {
-    if (!(s.sum[t] > gate && flux[t] > floor[t] * 1.25 + 0.25)) continue;
-    let best = true;
-    for (let k = Math.max(0, t - 4); k <= Math.min(s.n - 1, t + 4); k++) if (flux[k] > flux[t]) best = false;
-    if (best) peaks.push(t);
-  }
-  return { flux, peaks };
+  const flux = even(s.flux), wide = even(s.wide), near = smooth(s.sum, Math.floor(FPS * 8)), least = 0.004 * percentile(s.sum, 95);
+  const tops = f => {
+    const floor = smooth(f, 25), out = [];
+    for (let t = 0; t < s.n; t++) {
+      if (!(s.sum[t] > Math.max(0.03 * near[t], least) && f[t] > floor[t] * 1.25 + 0.25)) continue;     // silêncio se mede pelo volume do trecho
+      let best = true;
+      for (let k = Math.max(0, t - 4); k <= Math.min(s.n - 1, t + 4); k++) if (f[k] > f[t]) best = false;
+      if (best) out.push(t);
+    }
+    return out;
+  };
+  const first = tops(flux), has = new Uint8Array(s.n + 11);
+  for (const t of first) has.fill(1, t, t + 11);            // cinco quadros para cada lado
+  const peaks = [...first, ...tops(wide).filter(t => !has[t + 5])].sort((a, b) => a - b);
+  return { flux, hit: flux.map((x, i) => x + wide[i]), peaks };
 }
 
 /* ------------------------------------------------ andamento */
@@ -140,26 +162,37 @@ function tickAt(ms, x) {
 
 /* ------------------------------------------------ notas: [tick, duração, máscara de 5 trilhas] */
 
-function pitch(s, t) {                                      // altura do que acabou de soar (log2 Hz)
-  const mean = (a, b, k) => { let x = 0; for (let i = a; i < b; i++) x += s.low[i * BINS + k]; return x / (b - a); };
-  let sum = 0, w = 0;
+function attack(s, t) {                                     // o que surgiu no ataque: peso de cada parcial
+  const mean = (a, b, k) => { let x = 0; for (let i = a; i < b; i++) x += s.low[i * BINS + k]; return x / (b - a); }, w = new Float64Array(BINS);
   for (let k = 0; k < BINS; k++) {
     const after = t + 6 < s.n ? mean(t + 1, t + 6, k) : s.low[t * BINS + k], x = Math.max(0, after - mean(Math.max(0, t - 4), Math.max(1, t - 1), k));
-    sum += Math.log2((k + LO) * RATE / WIN) * x * x;
-    w += x * x;
+    w[k] = x * x;
   }
-  return w > 0 ? sum / w : 8;
+  return w;
+}
+function pitch(w) {                                         // altura (log2 Hz)
+  let sum = 0, all = 0;
+  for (let k = 0; k < BINS; k++) { sum += Math.log2((k + LO) * RATE / WIN) * w[k]; all += w[k]; }
+  return all > 0 ? sum / all : 8;
+}
+function ring(s, w, a, end) {                               // quadros em que as parciais do ataque continuam soando: o resto da banda não segura a nota
+  const own = new Float64Array(Math.max(0, end - a)), mean = (i, j) => { let x = 0; for (let k = i; k < j; k++) x += own[k]; return x / (j - i); };
+  for (let i = 0; i < own.length; i++) for (let k = 0; k < BINS; k++) own[i] += s.low[(a + i) * BINS + k] * w[k];
+  const first = mean(0, Math.min(3, own.length));
+  let i = 0;
+  while (i < own.length && mean(Math.max(0, i - 2), Math.min(own.length, i + 3)) >= 0.45 * first) i++;
+  return i;
 }
 
-function expertOf(s, flux, peaks, ms) {
+function expertOf(s, hit, peaks, ms) {
   const best = new Map();                                   // ataques -> semicolcheias; na mesma casa fica o mais forte
   for (const p of peaks) {
     const q = Math.round(tickAt(ms, p * 1000 / FPS) / 48) * 48;
-    if (q >= RES && (!best.has(q) || flux[p] > flux[best.get(q)])) best.set(q, p);
+    if (q >= RES && (!best.has(q) || hit[p] > hit[best.get(q)])) best.set(q, p);
   }
   const at = [...best.keys()].sort((a, b) => a - b);
   if (at.length < 8) return null;
-  const fr = at.map(q => best.get(q)), alt = fr.map(t => pitch(s, t)), strong = percentile(fr.map(t => flux[t]), 78), env = smooth(s.env, 5);
+  const fr = at.map(q => best.get(q)), born = fr.map(t => attack(s, t)), alt = born.map(pitch), strong = percentile(fr.map(t => hit[t]), 78);
   let from = 0, to = 0;
   return at.map((q, i) => {
     const bar = Math.floor(q / (RES * 4));
@@ -169,14 +202,12 @@ function expertOf(s, flux, peaks, ms) {
     for (let j = from; j < to; j++) if (alt[j] < alt[i]) below++;
     const lane = Math.min(4, Math.floor(below * 5 / (to - from))), gap = (i + 1 < at.length ? at[i + 1] : q + RES * 2) - q;
     let len = 0;
-    if (gap >= RES) {                                       // sustenta enquanto o som não cai à metade
-      const a = fr[i] + 3, end = Math.min(s.n - 1, Math.floor(timeAt(ms, q + gap) * FPS / 1000));
-      let j = a;
-      while (j < end && env[j] >= 0.45 * env[a]) j++;
-      len = Math.floor(gap * Math.max(0, j - a) / Math.max(1, end - fr[i]) / 24) * 24 - 24;
+    if (gap >= RES) {                                       // sustenta enquanto a própria nota soa, no máximo um compasso
+      const span = Math.min(gap, RES * 4), end = Math.min(s.n - 1, Math.floor(timeAt(ms, q + span) * FPS / 1000));
+      len = Math.floor(span * ring(s, born[i], fr[i] + 3, end) / Math.max(1, end - fr[i]) / 24) * 24 - 24;
       if (len < RES / 2) len = 0;
     }
-    return [q, len, 1 << lane | (flux[fr[i]] > strong && q % RES === 0 ? 1 << (lane + 2 < 5 ? lane + 2 : lane - 2) : 0)];
+    return [q, len, 1 << lane | (hit[fr[i]] > strong && q % RES === 0 ? 1 << (lane + 2 < 5 ? lane + 2 : lane - 2) : 0)];
   });
 }
 
@@ -236,9 +267,9 @@ function six(notes) {                                       // o laranja sobe pa
 export function transcribe(pcm, lead = 0, step = () => {}) {
   const fail = code => Object.assign(new Error(code), { code });
   if (pcm.length < RATE * 15) throw fail('curta');
-  const s = spectrum(pcm, step), { flux, peaks } = onsets(s);
+  const s = spectrum(pcm, step), { flux, hit, peaks } = onsets(s);
   if (peaks.length < 8) throw fail('muda');
-  const ms = grid(findBeats(flux)), expert = expertOf(s, flux, peaks, ms);
+  const ms = grid(findBeats(flux)), expert = expertOf(s, hit, peaks, ms);
   if (!expert) throw fail('muda');
   step(0.97);
   const sets = [reduce(expert, ms, 650, 3, 1), reduce(expert, ms, 340, 4, 2), reduce(expert, ms, 170, 5, 2), expert];

@@ -16,9 +16,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pipeline import chart_reducer, chord_finder  # noqa: E402
 
-VERSION = 2                                       # muda quando o resultado muda: refaz os charts em cache
+VERSION = 3                                       # muda quando o resultado muda: refaz os charts em cache
 SR, HOP, WIN, RES = 22050, 256, 1024, 192
 FPS = SR / HOP
+EDGES = (4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190)      # limites das faixas, de 86 Hz a 4 kHz
 
 
 def decode(paths):
@@ -49,18 +50,37 @@ def smooth(v, n):
     return np.convolve(v, np.ones(n) / n, "same")
 
 
-def onsets(mag):
-    """Curva de ataques e quadros de pico."""
-    log = np.log1p(mag * 10)
-    flux = np.zeros(len(mag))
-    flux[1:] = np.maximum(0, log[1:, 4:190] - log[:-1, 4:190]).sum(1)     # 86 Hz a 4 kHz
+def even(flux):
+    """Alisa e tira o volume da música da conta."""
     flux = smooth(flux, 3)
-    flux /= smooth(flux, int(FPS * 8)) + 1e-3 * flux.max() + 1e-9          # volume da música não importa
+    return flux / (smooth(flux, int(FPS * 8)) + 1e-3 * flux.max() + 1e-9)
+
+
+def onsets(mag):
+    """Curva do andamento, força de cada quadro e quadros de ataque.
+
+    Frequência por frequência ouve a nota delicada, mas ensurdece quando o som enche. Somado em faixas, o chiado e a
+    base sustentada se anulam, e aparecem os ataques que faltavam; a faixa vizinha entra na conta por causa do vibrato."""
+    log = np.log1p(mag[:, 4:190] * 10)                                     # 86 Hz a 4 kHz
+    fine = np.zeros(len(mag))
+    fine[1:] = np.maximum(0, log[1:] - log[:-1]).sum(1)
+    log = np.log1p(10 * np.stack([mag[:, a:b].sum(1) for a, b in zip(EDGES, EDGES[1:])], 1))
+    near = np.pad(log, ((0, 0), (1, 1)))
+    near = np.maximum(np.maximum(near[:, :-2], near[:, 2:]), log)
+    wide = np.zeros(len(mag))
+    wide[2:] = np.maximum(0, log[2:] - near[:-2]).sum(1)
+    fine, wide = even(fine), even(wide)
+    # Silêncio se mede pelo volume do trecho: parte baixa também tem nota
     loud = mag.sum(1)
-    gate = loud > 0.03 * np.percentile(loud, 95)
-    r, floor = 4, smooth(flux, 25)
-    wide = np.lib.stride_tricks.sliding_window_view(np.pad(flux, r), 2 * r + 1).max(1)
-    return flux, np.flatnonzero((flux == wide) & (flux > floor * 1.25 + 0.25) & gate)
+    gate = loud > np.maximum(0.03 * smooth(loud, int(FPS * 8)), 0.004 * np.percentile(loud, 95))
+
+    def tops(f, r=4):
+        top = np.lib.stride_tricks.sliding_window_view(np.pad(f, r), 2 * r + 1).max(1)
+        return np.flatnonzero((f == top) & (f > smooth(f, 25) * 1.25 + 0.25) & gate)
+
+    first = tops(fine)
+    more = [t for t in tops(wide) if not len(first) or np.abs(first - t).min() > 5]
+    return fine, fine + wide, np.sort(np.concatenate([first, np.array(more, int)]))
 
 
 def beats(flux):
@@ -105,13 +125,26 @@ def refine(b):
     return out
 
 
-def pitch(mag, t):
-    """Altura percebida (log2 Hz) logo depois do ataque: média das parciais fortes que surgiram nele."""
+def attack(mag, t):
+    """O que surgiu no ataque, de 107 Hz a 2,6 kHz: peso de cada parcial."""
     after = mag[t + 1:t + 6].mean(0) if t + 6 < len(mag) else mag[t]
-    new = np.maximum(0, after - mag[max(0, t - 4):max(1, t - 1)].mean(0))[5:120]      # 107 Hz a 2,6 kHz
-    hz = np.arange(5, 120) * SR / WIN
-    w = new ** 2
-    return float((np.log2(hz) * w).sum() / w.sum()) if w.sum() > 0 else 8.0
+    return np.maximum(0, after - mag[max(0, t - 4):max(1, t - 1)].mean(0))[5:120] ** 2
+
+
+def pitch(w):
+    """Altura percebida (log2 Hz): média das parciais fortes."""
+    return float((np.log2(np.arange(5, 120) * SR / WIN) * w).sum() / w.sum()) if w.sum() > 0 else 8.0
+
+
+def ring(mag, w, a, end):
+    """Quadros, a partir de a, em que as parciais do ataque continuam soando: o resto da banda não segura a nota."""
+    if end <= a:
+        return 0
+    own = mag[a:end, 5:120] @ w
+    first = own[:3].mean()
+    own = np.array([own[max(0, i - 2):i + 3].mean() for i in range(len(own))])
+    low = np.flatnonzero(own < 0.45 * first)
+    return int(low[0]) if len(low) else len(own)
 
 
 def to_lanes(p, bars, width):
@@ -139,7 +172,7 @@ def transcribe(paths):
     if len(x) < SR * 10:
         raise SystemExit(f"ERRO: {paths[0]} tem menos de 10 segundos")
     mag = spectrum(x / (np.abs(x).max() + 1e-9))
-    flux, peaks = onsets(mag)
+    flux, hit, peaks = onsets(mag)
     b = refine(beats(flux))
     per = np.median(np.diff(b))
     b = np.concatenate([np.arange(b[0] - per, -per / 2, -per)[::-1], b])             # batidas até o começo
@@ -153,28 +186,27 @@ def transcribe(paths):
     best = {}
     for p in peaks:
         q = int(round(np.interp(p * 1000 / FPS, ms, ticks) / (RES // 4))) * (RES // 4)
-        if q >= RES and (q not in best or flux[p] > flux[best[q]]):
+        if q >= RES and (q not in best or hit[p] > hit[best[q]]):
             best[q] = p
     at = sorted(best)
     if len(at) < 8:
         raise SystemExit(f"ERRO: quase nenhum ataque em {paths[0]}")
     fr = np.array([best[q] for q in at])
-    alt = np.array([pitch(mag, t) for t in fr])
+    born = [attack(mag, t) for t in fr]
+    alt = np.array([pitch(w) for w in born])
     bars = np.array(at) // (RES * 4)
-    strong = flux[fr] > np.percentile(flux[fr], 78)
-    env = smooth(mag[:, 5:190].sum(1), 5)
+    strong = hit[fr] > np.percentile(hit[fr], 78)
 
     def track(width):
         lane, out = to_lanes(alt, bars, width), []
         for i, q in enumerate(at):
             gap = (at[i + 1] if i + 1 < len(at) else q + RES * 2) - q
             ln = 0
-            if gap >= RES:                        # sustenta enquanto o som não cai à metade
-                end = min(len(env) - 1, int(tempo.at(q + gap) * FPS / 1000))
-                seg = env[fr[i] + 3:end]
-                low = np.flatnonzero(seg < 0.45 * env[fr[i] + 3]) if len(seg) else []
-                frac = (low[0] if len(low) else len(seg)) / max(1, end - fr[i])
-                ln = int(gap * frac) // 24 * 24 - 24
+            if gap >= RES:                        # sustenta enquanto a própria nota soa, no máximo um compasso
+                span = min(gap, RES * 4)
+                end = min(len(mag) - 1, int(tempo.at(q + span) * FPS / 1000))
+                frac = ring(mag, born[i], fr[i] + 3, end) / max(1, end - fr[i])
+                ln = int(span * frac) // 24 * 24 - 24
                 ln = ln if ln >= RES // 2 else 0
             mask = 1 << int(lane[i])
             if strong[i] and q % RES == 0:        # ataque forte na cabeça do tempo vira acorde

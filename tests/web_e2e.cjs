@@ -2,6 +2,7 @@
 // Versão web no Chromium: node tests/web_e2e.cjs [pasta das fotos]
 // CASO=letra roda só esse caso. Com --android, só as salas entre a web e o aplicativo (rode antes tests/android_test.sh)
 const { chromium } = require('playwright');
+const mine = new (require('node:async_hooks').AsyncLocalStorage)();        // janelas abertas por cada caso
 const assert = require('node:assert');
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
 const ROOT = path.join(__dirname, '..'), WEB = path.join(ROOT, 'web'), ANDROID = process.argv.includes('--android'), OUT = process.argv.slice(2).find(a => a[0] !== '-') || path.join(ROOT, 'build/shots/web');
@@ -34,7 +35,7 @@ function data() {                                           // notas válidas e 
     cat.lanes.forEach((w, k) => { for (let l = 0; l < w; l++) assert(ch.notes[3].some(n => n[3 + k] >> l & 1), `${s.id}: pista ${l + 1} de ${w} nunca usada`); });
   }
   const sum = require('node:crypto').createHash('sha256');
-  for (const f of ['src/scene.c', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c']) sum.update(fs.readFileSync(path.join(ROOT, f)));
+  for (const f of ['src/scene.c', 'src/pets.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c']) sum.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/cena.sum'), 'utf8').trim(), sum.digest('hex'), 'cenário da web velho: rode tools/build_cena.sh');
   return `${cat.songs.length} músicas com notas válidas em 2, 4, 5 e 6 trilhas`;
 }
@@ -48,6 +49,7 @@ const said = (kinds, s) => {                                // a frase saiu de u
 let browser, base, srv;
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
+  mine.getStore()?.push(ctx);
   p.errors = []; p.urls = [];
   p.on('console', m => m.type() === 'error' && !m.location().url.startsWith('https://lrclib.net') && p.errors.push(m.text()));
   p.on('pageerror', e => p.errors.push(e.message));
@@ -315,8 +317,8 @@ const cases = {
     assert(ch.chords.length > 5 && ch.chords.every(([t, n], i) => /^[A-G][b#]?(m7|m|7M|7|dim)?$/.test(n) && (!i || t > ch.chords[i - 1][0])));
     await begin(p, 'Coco do Lobisomem', 'Difícil', 5);
     const rail = want => p.evaluate(want => {              // o ponto da borda esquerda, no meio da esteira, mais perto da cor pedida
-      const d = document.querySelector('#jogo').getContext('2d').getImageData(212, 230, 10, 1).data;
-      return [...Array(10).keys()].map(x => [...d.slice(x * 4, x * 4 + 3)]).sort((a, b) => Math.hypot(...a.map((v, i) => v - want[i])) - Math.hypot(...b.map((v, i) => v - want[i])))[0];
+      const d = document.querySelector('#jogo').getContext('2d').getImageData(208, 226, 14, 10).data;     // várias linhas: o traço do compasso pode cruzar uma delas
+      return [...Array(140).keys()].map(x => [...d.slice(x * 4, x * 4 + 3)]).sort((a, b) => Math.hypot(...a.map((v, i) => v - want[i])) - Math.hypot(...b.map((v, i) => v - want[i])))[0];
     }, want);
     const seen = new Set();
     for (const [t, n] of ch.chords.slice(0, 4)) {
@@ -539,13 +541,14 @@ const online = {
   const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
   srv = await start({ port: 0, db: await openDb('file::memory:') });
   browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = async ([name, f]) => {
+  const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = job => mine.run([], async ([name, f]) => {
     try {
       const [p, text] = await f();
       assert.deepStrictEqual(p.errors, [], 'erros no console');
       console.log(`  ok   ${name}: ${text}`);
     } catch (e) { bad++; console.log(`  FALHOU ${name}: ${e.message}`); }
-  };
+    await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
+  }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas
   if (list[0]?.[0] === 'menu') await run(list.shift());      // desenha em alta sem placa de vídeo: pesado, vai sozinho
   const lane = async () => { while (list.length) await run(list.shift()); };

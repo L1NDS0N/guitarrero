@@ -16,7 +16,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pipeline import chart_reducer, chord_finder  # noqa: E402
 
-VERSION = 3                                       # muda quando o resultado muda: refaz os charts em cache
+VERSION = 4                                       # muda quando o resultado muda: refaz os charts em cache
 SR, HOP, WIN, RES = 22050, 256, 1024, 192
 FPS = SR / HOP
 EDGES = (4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190)      # limites das faixas, de 86 Hz a 4 kHz
@@ -154,6 +154,25 @@ def notes_only(at, fr, left, tone):
     return keep
 
 
+def big_chords(at, tempo, force, spread):
+    """Quantas notas juntas em cada ataque: 3 nos fortes e cheios, 4 nos mais fortes da cabeça do compasso, 5 no fecho.
+    Zero: a regra comum. Depois de 4 compassos, no máximo uma por compasso e com 300 ms livres dos dois lados: é o
+    tempo de armar a mão."""
+    third, fourth, half, wide = np.percentile(force, 90), np.percentile(force, 97), np.percentile(force, 50), np.percentile(spread, 50)
+    out, was, ms = [], 0, [tempo.at(q) for q in at]
+    for i, q in enumerate(at):
+        last = i == len(at) - 1
+        free = q >= RES * 16 and q - was >= RES * 4 and ms[i] - ms[i - 1] >= 300 and (last or ms[i + 1] - ms[i] >= 300)
+        if last and force[i] >= half:
+            out.append(5)
+        elif free and q % RES == 0 and spread[i] > wide and force[i] > third:
+            out.append(4 if force[i] > fourth and q % (RES * 4) == 0 else 3)
+            was = q
+        else:
+            out.append(0)
+    return out
+
+
 def pitch(w):
     """Altura percebida (log2 Hz): média das parciais fortes."""
     return float((np.log2(np.arange(5, 120) * SR / WIN) * w).sum() / w.sum()) if w.sum() > 0 else 8.0
@@ -223,6 +242,7 @@ def transcribe(paths):
     fr = np.array([best[q] for q in at])
     alt = np.array([pitch(w) for w in born])
     bars = np.array(at) // (RES * 4)
+    big = big_chords(at, tempo, hit[fr], [w.sum() ** 2 / ((w ** 2).sum() + 1e-12) for w in born])
     strong = hit[fr] > np.percentile(hit[fr], 78)
 
     def track(width):
@@ -239,6 +259,8 @@ def transcribe(paths):
             mask = 1 << int(lane[i])
             if strong[i] and q % RES == 0:        # ataque forte na cabeça do tempo vira acorde
                 mask |= 1 << int(lane[i] + 2 if lane[i] + 2 < width else lane[i] - 2)
+            if big[i]:                            # seguidas, a partir da pista da nota
+                mask = (1 << big[i]) - 1 << min(int(lane[i]), width - big[i])
             out.append([q, max(0, ln), mask, 0])
         return out
 

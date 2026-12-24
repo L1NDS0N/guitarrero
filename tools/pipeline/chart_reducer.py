@@ -5,7 +5,7 @@ As notas são listas [tick, duração, máscara, flags]. O espaçamento mínimo 
 SyncTrack, então uma música rápida perde mais notas que uma lenta na mesma dificuldade.
 """
 # dificuldade -> (ms entre notas, pistas, notas por acorde)
-RULES = {"Hard": (170, 5, 2), "Medium": (340, 4, 2), "Easy": (650, 3, 1)}
+RULES = {"Hard": (170, 5, 3), "Medium": (340, 4, 2), "Easy": (650, 3, 1)}
 
 
 def lanes(mask):
@@ -39,7 +39,15 @@ def _thin(notes, tempo, min_ms):
 def reduce(expert, tempo, diff):
     min_ms, width, chord = RULES[diff]
     kept, out = _thin(expert, tempo, min_ms), []
-    dst = squeeze([n[2] for n in kept], width, chord)
+    masks, last = [n[2] for n in kept], -tempo.res * 16
+    for i, n in enumerate(kept):                 # no Difícil, combinação de 3 é rara: uma a cada 4 compassos, e a do fecho
+        ls = lanes(n[2])
+        if chord > 2 and len(ls) > 2:
+            if n[0] - last >= tempo.res * 16 or i == len(kept) - 1:
+                last = n[0]
+            else:
+                masks[i] = 1 << ls[0] | 1 << ls[-1]
+    dst = squeeze(masks, width, chord)
     for i, (t, ln, _, fl) in enumerate(kept):
         if i + 1 < len(kept):
             ln = min(ln, max(0, kept[i + 1][0] - t - tempo.res // 8))
@@ -54,6 +62,11 @@ def squeeze(masks, width, chord=2):
     out, prev_src, prev_dst = [], None, None
     for mask in masks:
         ls = lanes(mask)
+        if chord > 2 and len(ls) > 2:            # combinação grande: seguidas, quantas couberem
+            n = min(len(ls), chord, width)
+            out.append((1 << n) - 1 << min(ls[0], width - n))
+            prev_src, prev_dst = ls, None
+            continue
         ls = [ls[0]] if chord == 1 or len(ls) == 1 else [ls[0], ls[-1]]
         dst = [(l * (width - 1) * 2 + 4) // 8 for l in ls]
         if len(dst) == 2 and dst[0] == dst[1]:

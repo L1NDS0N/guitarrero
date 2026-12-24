@@ -194,6 +194,20 @@ function notesOnly(at, fr, born) {                          // tira a bateria; a
   }
   return keep.length < 8 ? at.map((_, i) => i) : keep;      // só percussão: melhor a batida do que nada
 }
+// Quantas notas juntas em cada ataque: 3 nos fortes e cheios, 4 nos mais fortes da cabeça do compasso, 5 no fecho; zero é a regra comum.
+// Depois de 4 compassos, no máximo uma por compasso e com 300 ms livres dos dois lados: é o tempo de armar a mão.
+function bigChords(at, ms, force, born) {
+  const spread = born.map(w => { let a = 0, b = 0; for (const x of w) { a += x; b += x * x; } return a * a / (b + 1e-12); });
+  const third = percentile(force, 90), fourth = percentile(force, 97), half = percentile(force, 50), wide = percentile(spread, 50), when = at.map(q => timeAt(ms, q));
+  let was = 0;
+  return at.map((q, i) => {
+    const last = i === at.length - 1, free = i && q >= RES * 16 && q - was >= RES * 4 && when[i] - when[i - 1] >= 300 && (last || when[i + 1] - when[i] >= 300);
+    if (last && force[i] >= half) return 5;
+    if (!(free && q % RES === 0 && spread[i] > wide && force[i] > third)) return 0;
+    was = q;
+    return force[i] > fourth && q % (RES * 4) === 0 ? 4 : 3;
+  });
+}
 function pitch(w) {                                         // altura (log2 Hz)
   let sum = 0, all = 0;
   for (let k = 0; k < BINS; k++) { sum += Math.log2((k + LO) * RATE / WIN) * w[k]; all += w[k]; }
@@ -217,7 +231,7 @@ function expertOf(s, hit, peaks, ms) {
   const all = [...best.keys()].sort((a, b) => a - b);
   if (all.length < 8) return null;
   const sounds = all.map(q => attack(s, best.get(q))), keep = notesOnly(all, all.map(q => best.get(q)), sounds), at = keep.map(i => all[i]);
-  const fr = at.map(q => best.get(q)), born = keep.map(i => sounds[i].w), alt = born.map(pitch), strong = percentile(fr.map(t => hit[t]), 78);
+  const fr = at.map(q => best.get(q)), born = keep.map(i => sounds[i].w), alt = born.map(pitch), force = fr.map(t => hit[t]), strong = percentile(force, 78), big = bigChords(at, ms, force, born);
   let from = 0, to = 0;
   return at.map((q, i) => {
     const bar = Math.floor(q / (RES * 4));
@@ -232,6 +246,7 @@ function expertOf(s, hit, peaks, ms) {
       len = Math.floor(span * ring(s, born[i], fr[i] + 3, end) / Math.max(1, end - fr[i]) / 24) * 24 - 24;
       if (len < RES / 2) len = 0;
     }
+    if (big[i]) return [q, len, (1 << big[i]) - 1 << Math.min(lane, 5 - big[i])];      // seguidas, a partir da pista da nota
     return [q, len, 1 << lane | (hit[fr[i]] > strong && q % RES === 0 ? 1 << (lane + 2 < 5 ? lane + 2 : lane - 2) : 0)];
   });
 }
@@ -254,17 +269,29 @@ function reduce(expert, ms, minMs, width, chord) {
     kept.push(n);
     last = n[0];
   });
-  const masks = squeeze(kept.map(n => n[2]), width, chord);
+  let big = -RES * 16;
+  const masks = squeeze(kept.map(([t, , m], i) => {         // no Difícil, combinação de 3 é rara: uma a cada 4 compassos, e a do fecho
+    const ls = lanes(m);
+    if (chord < 3 || ls.length < 3) return m;
+    if (t - big >= RES * 16 || i === kept.length - 1) { big = t; return m; }
+    return 1 << ls[0] | 1 << ls[ls.length - 1];
+  }), width, chord);
   return kept.map(([t, len], i) => [t, i + 1 < kept.length ? Math.min(len, Math.max(0, kept[i + 1][0] - t - RES / 8)) : len, masks[i]]);
 }
 
 function squeeze(masks, width, chord = 2) {                 // menos trilhas com o mesmo desenho da melodia
   let was = null, now = null;
   return masks.map(mask => {
-    const all = lanes(mask), ls = chord === 1 || all.length === 1 ? [all[0]] : [all[0], all[all.length - 1]];
+    const all = lanes(mask);
+    if (chord > 2 && all.length > 2) {                      // combinação grande: seguidas, quantas couberem
+      const n = Math.min(all.length, chord, width);
+      was = all; now = null;
+      return (1 << n) - 1 << Math.min(all[0], width - n);
+    }
+    const ls = chord === 1 || all.length === 1 ? [all[0]] : [all[0], all[all.length - 1]];
     let dst = ls.map(l => Math.floor((l * (width - 1) * 2 + 4) / 8));
     if (dst.length === 2 && dst[0] === dst[1]) { if (dst[1]) dst[0]--; else dst[1]++; }
-    if (dst.length === 1 && was?.length === 1 && ls[0] !== was[0] && now.length === 1 && dst[0] === now[0]) {
+    if (dst.length === 1 && was?.length === 1 && ls[0] !== was[0] && now?.length === 1 && dst[0] === now[0]) {
       const up = ls[0] > was[0] ? 1 : -1;
       dst = [dst[0] + up >= 0 && dst[0] + up < width ? dst[0] + up : dst[0] - up];
     }
@@ -297,11 +324,11 @@ export function transcribe(pcm, lead = 0, step = () => {}) {
   const ms = grid(findBeats(flux)), expert = expertOf(s, hit, peaks, ms);
   if (!expert) throw fail('muda');
   step(0.97);
-  const sets = [reduce(expert, ms, 650, 3, 1), reduce(expert, ms, 340, 4, 2), reduce(expert, ms, 170, 5, 2), expert];
+  const sets = [reduce(expert, ms, 650, 3, 1), reduce(expert, ms, 340, 4, 2), reduce(expert, ms, 170, 5, 3), expert];
   const last = expert[expert.length - 1][0], time = tick => Math.round(timeAt(ms, tick)) + lead;
   let end = 0;
   const notes = sets.map(set => {
-    const five = set.map(n => n[2]), two = squeeze(five, 2), four = squeeze(five, 4), sixth = six(set);
+    const five = set.map(n => n[2]), two = squeeze(five, 2), four = squeeze(five, 4, 5), sixth = six(set);
     const flags = set.map(([t, , m], i) => {                // 1 HO-PO; 2 e 4 frase de Star Power: 2 compassos a cada 12
       const p = Math.floor((t - RES * 32) / (RES * 48)) * RES * 48 + RES * 32, star = t >= RES * 32 && p < last - RES * 8 && t < p + RES * 8;
       const hopo = i && t - set[i - 1][0] <= 65 && m !== set[i - 1][2] && (m & m - 1) === 0;

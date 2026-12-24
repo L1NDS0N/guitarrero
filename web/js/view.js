@@ -36,7 +36,7 @@ function drawMsg(c, star) {
     if (width(msg.text) > 330) for (let i = 1, best = Infinity; i < w.length; i++) { const m = Math.max(...cut(i).map(width)); if (m < best) { best = m; msg.lines = cut(i); } }
     msg.fit = Math.min(1, 360 / Math.max(...msg.lines.map(width)));
   }
-  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = (lyrics.length ? 62 : 44) - Math.max(0, age - life + 400) / 20;
+  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = (lyrics.length ? 62 : 44) - Math.max(0, age - life + 400) / (lyrics.length ? 80 : 20);
   msg.lines.forEach((s, i) => text(c, s, W / 2, y + i * 21 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
 }
 const zAt = d => 1 + d * DEPTH;

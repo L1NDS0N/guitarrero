@@ -205,7 +205,7 @@ final class Board {
         if (msgLines == null) msgLines = a.wrap(msg, 18, room);
         float size = a.shrink(msgLines, 18, room);
         for (int i = 0; i < msgLines.length; i++)
-            a.text(msgLines[i], cx, (sing ? 64 : 46) - Math.max(0, age - life + 400) / 20f + i * size * 1.05f, size + Math.max(0, 160 - age) / 16f, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
+            a.text(msgLines[i], cx, (sing ? 64 : 46) - Math.max(0, age - life + 400) / (sing ? 80f : 20f) + i * size * 1.05f, size + Math.max(0, 160 - age) / 16f, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
     }
 
     static Lyrics.Line at(java.util.List<Lyrics.Line> l, double now) { for (Lyrics.Line x : l) if (now < x.end) return x; return null; }

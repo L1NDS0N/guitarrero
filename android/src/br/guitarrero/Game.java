@@ -91,7 +91,7 @@ final class Game implements Rules.Events {
         yard = new Yard();
         board = new Board(a);
         feel = new Feel(host::buzz);
-        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i > 4 ? "0" : "1").equals("1"));
+        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 ? "0" : "1").equals("1"));
         diff = num("diff", 1, 3); lanes = num("lanes", 4, 6); speed = num("speed", 0, 2);
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         if (lanes != 2 && lanes < 4) lanes = 4;
@@ -259,6 +259,7 @@ final class Game implements Rules.Events {
     void restart() { try { play(chart.notes(diff, lanes)); } catch (org.json.JSONException e) { menu(); } }
     private volatile boolean left;
     void pause() {
+        feel.stop();
         if (match || room != null) { left = true; return; }  // na sala não há pausa: sair do app é sair da sala
         if (screen != Screen.PLAY) return;
         headline = words.pick("pause");
@@ -270,12 +271,13 @@ final class Game implements Rules.Events {
         clearInput();
     }
     private void resume() { clearInput(); snd.start(pausedAt); screen = Screen.PLAY; }
-    private void menu() { job++; notice = ""; snd.stop(); screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
+    private void menu() { job++; feel.stop(); notice = ""; snd.stop(); screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
     private void again() { menu(); songs(); }
     private String bestKey(Library.Song s) { return "best/" + s.id + "/" + diff + "/" + lanes; }
 
     private JSONObject result() { return Online.msg("score", "name", name, "score", rules.score, "hits", rules.hits, "misses", rules.misses, "best", rules.best, "failed", rules.failed()); }
     private void finish() {
+        if (rules.failed()) feel.fail(rules.now); else feel.stop();
         snd.stop();
         if (match) {
             try { net.send(result().put("t", "end")); } catch (JSONException e) { throw new IllegalStateException(e); }
@@ -331,10 +333,14 @@ final class Game implements Rules.Events {
             Lyrics.Line verse = Board.at(board.lyrics, now);
             yard.sing = verse != null && now >= verse.start;
             for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
+            feel.step(beatAt, b0, chart.bar[beatAt], now, rules);
+            int glow = rules.spOn ? 0x5abeff : chart.chords.board(now);
+            if (glow < 0) glow = 0xffaa3c;
+            yard.lamp = feel.lamp(now, glow);
             yard.draw(t);
+            yard.lamp = 0;
             board.draw(rules, chart, now, SPEED[speed]);
-            feel.step(beatAt, b0, chart.bar[beatAt], now);
-            feel.draw(a, vw, now, rules.spOn);
+            feel.draw(a, vw, now, glow);
             board.hud(rules, now, song.length, t, !usePad);
             a.circle(vw - 167, 27, 17, 0x99140806);
             a.rect(vw - 173, 20, 4, 14, Art.CREAM); a.rect(vw - 165, 20, 4, 14, Art.CREAM);
@@ -538,40 +544,44 @@ final class Game implements Rules.Events {
     private static final String[][] OPTIONS = {             // chave, nome, explicação: iguais às da web
         {"bar", "Barra de notas", "O que você já tocou, no topo"}, {"lyrics", "Letra", "Os versos no tempo da música"},
         {"chords", "Acordes", "O de agora e os próximos"}, {"tint", "Cor do acorde", "Bordas e cordas da esteira"},
-        {"strings", "Cordas vibrando", "As linhas da esteira se mexem"}, {"silent", "Jogar sem ouvir", "Luz na borda e vibração na batida"},
-        {"thumbs", "Só com os polegares", "Duas notas juntas, uma de cada lado"}, {"pulls", "Notas de arrastar", "No Fácil e no Médio, siga a seta"}};
+        {"strings", "Cordas vibrando", "As linhas da esteira se mexem"}, {"silent", "Luzes na batida", "Na cor do acorde, e o erro escrito"},
+        {"buzz", "Vibração", "Na batida, no erro e nas viradas"}, {"hum", "Vibração na cachaça", "Sem parar enquanto o fogo está azul"},
+        {"split", "Só com os polegares", "Duas notas juntas, uma de cada lado"}, {"pulls", "Notas de arrastar", "No Fácil e no Médio, siga a seta"}};
     private boolean thumbs, pulls;
     private Screen before = Screen.MENU;
     private void openOptions() { before = screen; screen = Screen.OPTIONS; focus = -1; }
-    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.on : i == 6 ? thumbs : pulls; }
+    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : pulls; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
         else if (i == 2) board.showChords = v;
         else if (i == 3) board.tint = v;
         else if (i == 4) board.strings = v;
-        else if (i == 5) feel.on = v;
-        else if (i == 6) thumbs = v;
+        else if (i == 5) feel.lights = v;
+        else if (i == 6) feel.on = v;
+        else if (i == 7) feel.hum = v;
+        else if (i == 8) thumbs = v;
         else pulls = v;
     }
     private void drawOptions() {
-        float x = vw / 2 - 270, y = card(572, 300, "Opções");
+        float x = vw / 2 - 270, y = card(572, 336, "Opções");
         for (int i = 0; i < OPTIONS.length; i++) {
             final int k = i;
             final boolean on = opt(i);
-            float bx = x + i % 2 * 274, by = y + 52 + i / 2 * 48;
+            float bx = x + i % 2 * 274, by = y + 52 + i / 2 * 47;
             button(null, bx, by, 266, 43, false, false, () -> {
                 opt(k, !on);
                 host.save(OPTIONS[k][0], on ? "0" : "1");
                 if (k == 1 && chart != null) showLyrics();
-                if (k == 5 && !on) host.buzz(120, 0.8f);
+                if (k == 6 && !on) host.buzz(120, 0.8f);
+                if (k == 7 && !on && feel.on) host.buzz(600, Feel.HUM);
             });
             a.text(OPTIONS[i][1], bx + 9, by + 14, 16, Art.INK, -1, false, false);
             a.text(OPTIONS[i][2], bx + 9, by + 32, 11.5f, 0xcc2a1510, -1, false, false);
             a.rect(bx + 186, by + 8, 72, 27, on ? Art.RED : 0x332a1510);
             a.text(on ? "Ligado" : "Desligado", bx + 222, by + 21.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
         }
-        button("Pronto", vw / 2 - 80, y + 247, 160, 40, true, true, () -> screen = before);
+        button("Pronto", vw / 2 - 80, y + 288, 160, 36, true, true, () -> screen = before);
     }
 
     /* ---------------------------------------------- estúdio */

@@ -60,3 +60,4 @@ void say(Player *p, const char *s);
 
 void board_draw(Player *p);
 void hud_draw(void);
+extern Rgb hud_light;               // luz da batida neste quadro; preto = nenhuma

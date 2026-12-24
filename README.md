@@ -36,7 +36,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 - Aceita as suas músicas no formato do Clone Hero
 - **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo cria as notas e acha os acordes
 - **Disco de PS1 com as suas músicas**: na web, em Minhas Músicas, "Baixar para PS1" monta a imagem no próprio aparelho, sem enviar nada
-- **Jogar sem ouvir:** luz na borda e vibração na batida, erro escrito na tela
+- **Vibração e luzes:** a batida, o erro e o fogo azul na mão; clarão no horizonte na cor do acorde. Dá para jogar sem ouvir
 - **Letra sincronizada** na tela, com o verso atual e o próximo
 - Mais de 4 mil frases com fala nordestina, montadas de 67 moldes com abertura, intensidade e chamamento sorteados, para mudar em `shared/phrases.json`
 
@@ -190,18 +190,28 @@ Combinação de 3, 4 ou 5 notas vira **dois botões, um de cada lado, e uma seta
 | 4 | Os dois botões e os dois arrastam |
 | 5, no fecho | Os dois botões e os dois para cima |
 
-Em **Opções**, desligados de fábrica: **Só com os polegares** põe toda dupla de notas uma de cada lado, e **Notas de arrastar** traz
-setas de vez em quando no Fácil e no Médio, sem castigo para quem não arrastar. Com teclado ou controle, a combinação é tocada inteira.
+**Só com os polegares** vem ligado e põe toda dupla de notas uma de cada lado. **Notas de arrastar**, desligado, traz setas de vez em
+quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
 
-### Jogar sem ouvir
+### Vibração e luzes: também para jogar sem ouvir
 
-Ligue **Jogar sem ouvir** na pausa; na web e no Android, fica em **Opções**, no menu ou na pausa. A borda da tela acende na batida, mais forte
-no começo do compasso, e o "IUUUH!" do erro aparece escrito. A luz pisca no máximo três vezes por segundo.
+Na web e no Android, a **vibração** já vem ligada, no celular ou no controle:
 
-<img src="docs/sem-ouvir.png" width="512" alt="Borda da tela acesa em dourado na batida, no PS1">
+| Momento | O que se sente |
+|---|---|
+| Batida | toque curto, mais forte no começo do compasso |
+| Erro | vibração longa |
+| Cachaça ganha ou multiplicador novo | dois toques |
+| Combinação de 3 notas ou mais | golpe cheio |
+| Fogo azul | zumbido fraco, sem parar, até a cachaça acabar |
+| Corda arrebentada, fim de jogo | as mais fortes |
 
-O Android vibra o celular ou o controle: um toque curto na batida e um longo no erro. A web também, no Chrome do Android
-e com controle que vibra; o Safari do iPhone não deixa sites vibrarem. O PS1 não vibra.
+**Luzes na batida** vem desligada. Na cor do acorde que está soando, um clarão discreto acende no horizonte e na borda da tela;
+o "IUUUH!" do erro aparece escrito. Pisca no máximo três vezes por segundo. As três ficam em **Opções**, no menu ou na pausa.
+
+<img src="docs/luzes.png" width="640" alt="Clarão avermelhado no horizonte, no acorde de dó, com o erro escrito">
+
+No PS1, **Jogar sem ouvir** fica na pausa: as mesmas luzes, em dourado, sem vibração. O navegador do iPhone não deixa sites vibrarem.
 
 Para pôr o rosto da sua família na banda, veja [assets/faces/README.md](assets/faces/README.md).
 

@@ -18,6 +18,7 @@ javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.jav
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play } from './web/js/game.js';
 import { thumbs } from './web/js/thumbs.js';
+import { Feel } from './web/js/feel.js';
 import fs from 'node:fs';
 const out = [], LANES = [2, 4, 5, 6];
 let seed = 7;
@@ -30,7 +31,8 @@ for (const f of fs.readdirSync('shared/charts')) for (const lanes of LANES) for 
   const p = new Play(chart, diff, lanes, { auto: mode === 'auto', touch });
   if (touch && lanes > 2 && p.notes.some(n => n.pull?.some(d => d)) === false) throw new Error('nenhuma nota de arrastar');
   const press = p.notes.map(n => n.mask);
-  let i = 0, held = 0, up = [], pulls = [];
+  let i = 0, held = 0, up = [], pulls = [], now = 0, beat = 0;
+  const felt = [], feel = new Feel(ms => felt.push(Math.floor(now), ms));
   const late = notes.map(() => /ruim/.test(mode) ? rnd() * 300 - 150 : rnd() * 120 - 60);
   for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
     let down = 0;
@@ -44,10 +46,13 @@ for (const f of fs.readdirSync('shared/charts')) for (const lanes of LANES) for 
     steps.push([t, held, down, star, swipes]);
     p.step(t, held, down, swipes);
     if (star) p.star();
+    now = t;
+    while (beat + 1 < chart.beats.length && chart.beats[beat + 1] <= t) beat++;
+    feel.step(beat, chart.beats[beat], chart.bars.includes(beat), t, p);
     if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars, p.cord.reduce((a, c) => a * 3 + c.kind + c.t / 1000, 0)]);
   }
   if (mode === 'dedos' && p.hits < p.first * 0.9) throw new Error(`dedos: ${p.hits} de ${p.first}`);
-  out.push({ touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
+  out.push({ felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
 console.log(JSON.stringify(out));
 JS

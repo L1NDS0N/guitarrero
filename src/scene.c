@@ -5,6 +5,20 @@
 // descarta as escritas em v/m por parecerem inúteis.
 #define GTE_BARRIER() __asm__ volatile("" ::: "memory")
 
+// Carrega giro e posição no GTE. As macros do SDK estragam $t0 e $t1 sem avisar o compilador: a lista no fim avisa. Precisa
+// ser função à parte, para m não cair num deles.
+#ifdef __mips__
+#define GTE_SPOILS "$8", "$9", "$10", "memory"
+#else
+#define GTE_SPOILS "memory"
+#endif
+static void __attribute__((noinline)) gte_matrix(const MATRIX *m) {
+	GTE_BARRIER();
+	gte_SetRotMatrix(m);
+	gte_SetTransMatrix(m);
+	__asm__ volatile("" ::: GTE_SPOILS);
+}
+
 int view_h = 256;
 static MATRIX cam;                 // câmera atual, base das matrizes dos atores
 static int fire_lvl = 1400, zoom_cur, flick = 4096, star_mix, reveal, tm;
@@ -21,9 +35,7 @@ void geom_view_x(int cx, int cy, int cz, int ofx, int ofy, int h, int kx) {
 	m.t[0] = -cx * kx >> 12;
 	m.t[1] = -cy;
 	m.t[2] = -cz;
-	GTE_BARRIER();
-	gte_SetRotMatrix(&m);
-	gte_SetTransMatrix(&m);
+	gte_matrix(&m);
 	gte_SetGeomOffset(ofx, ofy);
 	gte_SetGeomScreen(h);
 	view_h = PX(h);
@@ -97,6 +109,15 @@ static void sky(int hor) {
 	DVECTOR p[4] = {{0, 0}, {PX(SCR_W), 0}, {0, PX(hor + 40)}, {PX(SCR_W), PX(hor + 40)}};
 	Rgb c[4] = {top, top, low, low};
 	quad_g(Z_SKY + 1, p, c, 0);
+	// Luz da batida: um clarão baixo no horizonte, vindo dos lados. Fica atrás de tudo: o quintal continua no escuro.
+	if (S->lamp.r | S->lamp.g | S->lamp.b)
+		for (int i = 0; i < 2; i++) {
+			int a = i ? SCR_W / 2 : 0, z = a + SCR_W / 2;
+			Rgb o = RGB(0, 0, 0), side = rgb_scale(S->lamp, 1100), mid = rgb_scale(S->lamp, 300);
+			DVECTOR q[4] = {{PX(a), PX(hor - 40)}, {PX(z), PX(hor - 40)}, {PX(a), PX(hor + 14)}, {PX(z), PX(hor + 14)}};
+			Rgb     k[4] = {o, o, i ? mid : side, i ? side : mid};
+			quad_g(Z_SKY - 1, q, k, F_ADD);
+		}
 	uint32_t s = 12345;
 	for (int i = 0; i < 64; i++) {
 		s = s * 1103515245 + 12345;
@@ -475,9 +496,7 @@ static void actor_matrix(void) {
 	m.m[1][1] = A.s;
 	m.m[2][0] = -sn;             m.m[2][2] = cs;
 	m.t[0] += A.x * 6554 >> 12; m.t[1] += A.y; m.t[2] += A.z;
-	GTE_BARRIER();
-	gte_SetRotMatrix(&m);
-	gte_SetTransMatrix(&m);
+	gte_matrix(&m);
 	for (int i = 0; i < 8; i++) {
 		int k = 2500 + ((i & 2) ? -900 : 700) + ((i & 1) ? -A.side : A.side) + (i < 4 ? 350 : -450);
 		k = clampi(k, 350, 5200) * A.k >> 12;
@@ -851,9 +870,7 @@ static void actor(const Actor *a, int idx) {
 		skin_tex = SPR_CLOTH; limb(sl, el, 16, a->shirt, 0); skin_tex = -1; limb(el, hl, 13, a->skin, -5);
 		skin_tex = SPR_CLOTH; limb(sr, er, 16, a->shirt, 0); skin_tex = -1; limb(er, hr, 13, a->skin, -5);
 	}
-	GTE_BARRIER();
-	gte_SetRotMatrix(&cam);
-	gte_SetTransMatrix(&cam);
+	gte_matrix(&cam);
 	// sombra que a fogueira joga para fora da roda
 	DVECTOR q[4];
 	int ax = A.x - hx, dx = ax / 5, dz = (A.z - FIRE_Z) / 5;

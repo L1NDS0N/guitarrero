@@ -4,12 +4,13 @@ import { harmony, changes } from './harmony.js';
 
 export const RATE = 22050;
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, RES = 192, LO = 5, HI = 120, BINS = HI - LO;
+const TONE = 0.08, LEFT = 0.2, NEAR = 344;                  // nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s
 const EDGES = [4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190];     // limites das faixas, de 86 Hz a 4 kHz
 
 /* ------------------------------------------------ som */
 
 function spectrum(pcm, step) {
-  const n = Math.floor((pcm.length + WIN / 2) / HOP), sum = new Float64Array(n), wide = new Float64Array(n), flux = new Float64Array(n), low = new Float32Array(n * BINS);
+  const n = Math.floor((pcm.length + WIN / 2) / HOP), sum = new Float64Array(n), wide = new Float64Array(n), high = new Float64Array(n), flux = new Float64Array(n), low = new Float32Array(n * BINS);
   const win = new Float64Array(WIN), rev = new Uint16Array(WIN), co = new Float64Array(WIN / 2), si = new Float64Array(WIN / 2);
   for (let i = 0; i < WIN; i++) { win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WIN - 1)); rev[i] = rev[i >> 1] >> 1 | (i & 1 ? WIN / 2 : 0); }
   for (let i = 0; i < WIN / 2; i++) { co[i] = Math.cos(2 * Math.PI * i / WIN); si[i] = -Math.sin(2 * Math.PI * i / WIN); }
@@ -32,11 +33,12 @@ function spectrum(pcm, step) {
     }
     for (let f = 0; f < 2 && t + f < n; f++) {
       const at = t + f;
-      let all = 0, up = 0, rise = 0;
+      let all = 0, up = 0, rise = 0, top = 0;
       for (let k = 0; k <= WIN / 2; k++) {
         const j = (WIN - k) % WIN, a = f ? im[k] + im[j] : re[k] + re[j], b = f ? re[j] - re[k] : im[k] - im[j], m = Math.sqrt(a * a + b * b) / 2;
         mag[k] = m;
         all += m;
+        if (k >= 190) top += m;
         if (k >= 4 && k < 190) { log[k] = Math.log(1 + m * 10); if (at) up += Math.max(0, log[k] - old[k]); old[k] = log[k]; }
       }
       for (let k = 0; k < BINS; k++) low[at * BINS + k] = mag[k + LO];
@@ -48,11 +50,11 @@ function spectrum(pcm, step) {
         rise += Math.max(0, now[b] - Math.max(w[b], b ? w[b - 1] : 0, b + 1 < B ? w[b + 1] : 0));
       }
       was[at & 1].set(now);
-      sum[at] = all; flux[at] = up; wide[at] = at > 1 ? rise : 0;
+      sum[at] = all; high[at] = top; flux[at] = up; wide[at] = at > 1 ? rise : 0;
     }
     if (t % 512 === 0) step(0.9 * t / n);
   }
-  return { n, sum, flux, wide, low };
+  return { n, sum, high, flux, wide, low };
 }
 
 function smooth(v, n) {
@@ -162,13 +164,35 @@ function tickAt(ms, x) {
 
 /* ------------------------------------------------ notas: [tick, duração, máscara de 5 trilhas] */
 
-function attack(s, t) {                                     // o que surgiu no ataque: peso de cada parcial
-  const mean = (a, b, k) => { let x = 0; for (let i = a; i < b; i++) x += s.low[i * BINS + k]; return x / (b - a); }, w = new Float64Array(BINS);
+// O que surgiu no ataque: peso de cada parcial (w), som que sobra (left) e que parte ele é (tone). Nota continua soando 100 ms depois;
+// batida de bateria some logo e espalha chiado pelos agudos. A nota que cai junto com a batida fica: o que sobra é som de nota.
+function attack(s, t) {
+  const mean = (v, a, b, by, k) => { let x = 0; for (let i = a; i < b; i++) x += v[i * by + k]; return x / (b - a); }, w = new Float64Array(BINS);
+  const a = Math.max(0, t - 4), b = Math.max(1, t - 1), [c, d] = t + 6 < s.n ? [t + 1, t + 6] : [t, t + 1], [e, f] = t + 13 < s.n ? [t + 6, t + 13] : [c, d];
+  let all = 0, kept = 0;
   for (let k = 0; k < BINS; k++) {
-    const after = t + 6 < s.n ? mean(t + 1, t + 6, k) : s.low[t * BINS + k], x = Math.max(0, after - mean(Math.max(0, t - 4), Math.max(1, t - 1), k));
+    const old = mean(s.low, a, b, BINS, k), x = Math.max(0, mean(s.low, c, d, BINS, k) - old);
     w[k] = x * x;
+    all += x;
+    kept += Math.min(x, Math.max(0, mean(s.low, e, f, BINS, k) - old));
   }
-  return w;
+  return { w, left: kept, tone: kept / (all + Math.max(0, mean(s.high, c, d, 1, 0) - mean(s.high, a, b, 1, 0)) + 1e-9) };
+}
+function notesOnly(at, fr, born) {                          // tira a bateria; acima de dois tempos vazios voltam as notas fracas; a batida, só na cabeça do tempo e acima de um compasso
+  const last = at.length - 1;
+  const note = i => born[i].tone > TONE && born[i].left > LEFT * percentile(born.filter((_, j) => Math.abs(fr[j] - fr[i]) <= NEAR).map(b => b.left), 50);
+  let keep = at.map((_, i) => i).filter(note);
+  for (const [room, fits] of [[2, i => born[i].tone > TONE], [4, i => at[i] % RES === 0]]) {
+    const out = [];
+    let a = -1;
+    for (const b of [...keep, at.length]) {
+      if (at[Math.min(b, last)] - at[Math.max(a, 0)] > RES * room) for (let i = a + 1; i < b; i++) if (fits(i)) out.push(i);
+      if (b <= last) out.push(b);
+      a = b;
+    }
+    keep = out;
+  }
+  return keep.length < 8 ? at.map((_, i) => i) : keep;      // só percussão: melhor a batida do que nada
 }
 function pitch(w) {                                         // altura (log2 Hz)
   let sum = 0, all = 0;
@@ -190,9 +214,10 @@ function expertOf(s, hit, peaks, ms) {
     const q = Math.round(tickAt(ms, p * 1000 / FPS) / 48) * 48;
     if (q >= RES && (!best.has(q) || hit[p] > hit[best.get(q)])) best.set(q, p);
   }
-  const at = [...best.keys()].sort((a, b) => a - b);
-  if (at.length < 8) return null;
-  const fr = at.map(q => best.get(q)), born = fr.map(t => attack(s, t)), alt = born.map(pitch), strong = percentile(fr.map(t => hit[t]), 78);
+  const all = [...best.keys()].sort((a, b) => a - b);
+  if (all.length < 8) return null;
+  const sounds = all.map(q => attack(s, best.get(q))), keep = notesOnly(all, all.map(q => best.get(q)), sounds), at = keep.map(i => all[i]);
+  const fr = at.map(q => best.get(q)), born = keep.map(i => sounds[i].w), alt = born.map(pitch), strong = percentile(fr.map(t => hit[t]), 78);
   let from = 0, to = 0;
   return at.map((q, i) => {
     const bar = Math.floor(q / (RES * 4));

@@ -20,6 +20,7 @@ VERSION = 3                                       # muda quando o resultado muda
 SR, HOP, WIN, RES = 22050, 256, 1024, 192
 FPS = SR / HOP
 EDGES = (4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190)      # limites das faixas, de 86 Hz a 4 kHz
+TONE, LEFT, NEAR = 0.08, 0.2, 344                 # nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s
 
 
 def decode(paths):
@@ -125,10 +126,32 @@ def refine(b):
     return out
 
 
-def attack(mag, t):
-    """O que surgiu no ataque, de 107 Hz a 2,6 kHz: peso de cada parcial."""
-    after = mag[t + 1:t + 6].mean(0) if t + 6 < len(mag) else mag[t]
-    return np.maximum(0, after - mag[max(0, t - 4):max(1, t - 1)].mean(0))[5:120] ** 2
+def attack(mag, high, t):
+    """O que surgiu no ataque, de 107 Hz a 2,6 kHz: peso de cada parcial, som que sobra e que parte ele é.
+
+    Nota continua soando 100 ms depois; batida de bateria some logo e espalha chiado pelos agudos.
+    A nota que cai junto com a batida fica: o que sobra depois dela é som de nota."""
+    a, b = max(0, t - 4), max(1, t - 1)
+    c, d = (t + 1, t + 6) if t + 6 < len(mag) else (t, t + 1)
+    e, f = (t + 6, t + 13) if t + 13 < len(mag) else (c, d)
+    low = mag[:, 5:120]
+    old = low[a:b].mean(0)
+    new = np.maximum(0, low[c:d].mean(0) - old)
+    kept = np.minimum(new, np.maximum(0, low[e:f].mean(0) - old)).sum()
+    return new ** 2, kept, kept / (new.sum() + max(0, high[c:d].mean() - high[a:b].mean()) + 1e-9)
+
+
+def notes_only(at, fr, left, tone):
+    """Tira a bateria. Acima de dois tempos vazios voltam as notas fracas; a batida, só na cabeça do tempo e acima de um compasso."""
+    fr, left = np.array(fr), np.array(left)
+    keep = [i for i in range(len(at)) if tone[i] > TONE and left[i] > LEFT * np.median(left[np.abs(fr - fr[i]) <= NEAR])]
+    for room, fits in ((2, lambda i: tone[i] > TONE), (4, lambda i: at[i] % RES == 0)):
+        ends = [-1, *keep, len(at)]
+        for a, b in zip(ends, ends[1:]):
+            if at[min(b, len(at) - 1)] - at[max(a, 0)] > RES * room:
+                keep += [i for i in range(a + 1, b) if fits(i)]
+        keep.sort()
+    return keep
 
 
 def pitch(w):
@@ -191,8 +214,13 @@ def transcribe(paths):
     at = sorted(best)
     if len(at) < 8:
         raise SystemExit(f"ERRO: quase nenhum ataque em {paths[0]}")
+    high = mag[:, 190:].sum(1)
+    born, left, tone = zip(*(attack(mag, high, best[q]) for q in at))
+    keep = notes_only(at, [best[q] for q in at], left, tone)
+    if len(keep) < 8:                             # só percussão: melhor a batida do que nada
+        keep = range(len(at))
+    at, born = [at[i] for i in keep], [born[i] for i in keep]
     fr = np.array([best[q] for q in at])
-    born = [attack(mag, t) for t in fr]
     alt = np.array([pitch(w) for w in born])
     bars = np.array(at) // (RES * 4)
     strong = hit[fr] > np.percentile(hit[fr], 78)

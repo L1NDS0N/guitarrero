@@ -13,6 +13,8 @@ import org.json.JSONObject;
 final class Transcriber {
     static final int RATE = 22050;
     private static final int HOP = 256, WIN = 1024, RES = 192, LO = 5, BINS = 115;
+    private static final double TONE = 0.08, LEFT = 0.2;    // nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s
+    private static final int NEAR = 344;
     private static final int[] EDGES = {4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190};     // limites das faixas, de 86 Hz a 4 kHz
     private static final double FPS = (double) RATE / HOP;
 
@@ -42,7 +44,7 @@ final class Transcriber {
     }
 
     private int n;
-    private double[] sum, wide, flux, hit;
+    private double[] sum, wide, high, flux, hit;
     private float[] low;
     private double[] ms;
 
@@ -50,7 +52,7 @@ final class Transcriber {
 
     private void spectrum(short[] pcm, int len, Library.Progress p) throws Refused {
         n = (len + WIN / 2) / HOP;
-        sum = new double[n]; wide = new double[n]; flux = new double[n]; low = new float[n * BINS];
+        sum = new double[n]; wide = new double[n]; high = new double[n]; flux = new double[n]; low = new float[n * BINS];
         double[] win = new double[WIN], co = new double[WIN / 2], si = new double[WIN / 2];
         int[] rev = new int[WIN];
         for (int i = 0; i < WIN; i++) { win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WIN - 1)); rev[i] = rev[i >> 1] >> 1 | ((i & 1) != 0 ? WIN / 2 : 0); }
@@ -77,12 +79,13 @@ final class Transcriber {
             }
             for (int f = 0; f < 2 && t + f < n; f++) {
                 int at = t + f;
-                double all = 0, up = 0, rise = 0;
+                double all = 0, up = 0, rise = 0, top = 0;
                 for (int k = 0; k <= WIN / 2; k++) {
                     int j = (WIN - k) % WIN;
                     double a = f == 1 ? im[k] + im[j] : re[k] + re[j], b = f == 1 ? re[j] - re[k] : im[k] - im[j], m = Math.sqrt(a * a + b * b) / 2;
                     mag[k] = m;
                     all += m;
+                    if (k >= 190) top += m;
                     if (k >= 4 && k < 190) { double l = Math.log(1 + m * 10); if (at > 0) up += Math.max(0, l - old[k]); old[k] = l; }
                 }
                 for (int k = 0; k < BINS; k++) low[at * BINS + k] = (float) mag[k + LO];
@@ -94,7 +97,7 @@ final class Transcriber {
                     rise += Math.max(0, now[b] - Math.max(w[b], Math.max(b > 0 ? w[b - 1] : 0, b + 1 < B ? w[b + 1] : 0)));
                 }
                 System.arraycopy(now, 0, w, 0, B);
-                sum[at] = all; flux[at] = up; wide[at] = at > 1 ? rise : 0;
+                sum[at] = all; high[at] = top; flux[at] = up; wide[at] = at > 1 ? rise : 0;
             }
             if (t % 512 == 0 && !p.at(0.9f * t / n)) throw new Refused("cancelada");
         }
@@ -224,13 +227,45 @@ final class Transcriber {
     /* ---------------------------------------------- notas: {tick, duração, máscara de 5 trilhas} */
 
     private double mean(int a, int b, int k) { double x = 0; for (int i = a; i < b; i++) x += low[i * BINS + k]; return x / (b - a); }
-    private double[] attack(int t) {                        // o que surgiu no ataque: peso de cada parcial
-        double[] w = new double[BINS];
+    /** O que surgiu no ataque: peso de cada parcial e, no fim, o som que sobra e que parte ele é. Nota continua soando 100 ms
+     *  depois; batida de bateria some logo e espalha chiado pelos agudos. A nota que cai junto com a batida fica. */
+    private double[] attack(int t) {
+        double[] w = new double[BINS + 2];
+        int a = Math.max(0, t - 4), b = Math.max(1, t - 1), c = t + 6 < n ? t + 1 : t, d = t + 6 < n ? t + 6 : t + 1, e = t + 13 < n ? t + 6 : c, f = t + 13 < n ? t + 13 : d;
+        double all = 0, kept = 0;
         for (int k = 0; k < BINS; k++) {
-            double after = t + 6 < n ? mean(t + 1, t + 6, k) : low[t * BINS + k], x = Math.max(0, after - mean(Math.max(0, t - 4), Math.max(1, t - 1), k));
+            double old = mean(a, b, k), x = Math.max(0, mean(c, d, k) - old);
             w[k] = x * x;
+            all += x;
+            kept += Math.min(x, Math.max(0, mean(e, f, k) - old));
         }
+        w[BINS] = kept;
+        w[BINS + 1] = kept / (all + Math.max(0, mean(high, c, d) - mean(high, a, b)) + 1e-9);
         return w;
+    }
+    private static boolean note(int[] fr, double[][] born, int i) {
+        double[] near = new double[fr.length];
+        int c = 0;
+        for (int j = 0; j < fr.length; j++) if (Math.abs(fr[j] - fr[i]) <= NEAR) near[c++] = born[j][BINS];
+        return born[i][BINS + 1] > TONE && born[i][BINS] > LEFT * percentile(Arrays.copyOf(near, c), 50);
+    }
+    private static List<Integer> notesOnly(int[] at, int[] fr, double[][] born) {     // tira a bateria; acima de dois tempos vazios voltam as notas fracas; a batida, só na cabeça do tempo e acima de um compasso
+        List<Integer> keep = new ArrayList<>();
+        int last = at.length - 1;
+        for (int i = 0; i <= last; i++) if (note(fr, born, i)) keep.add(i);
+        for (int room = 2; room <= 4; room += 2) {
+            List<Integer> out = new ArrayList<>();
+            int a = -1;
+            keep.add(at.length);
+            for (int b : keep) {
+                if (at[Math.min(b, last)] - at[Math.max(a, 0)] > RES * room) for (int i = a + 1; i < b; i++) if (room == 2 ? born[i][BINS + 1] > TONE : at[i] % RES == 0) out.add(i);
+                if (b <= last) out.add(b);
+                a = b;
+            }
+            keep = out;
+        }
+        if (keep.size() < 8) { keep.clear(); for (int i = 0; i <= last; i++) keep.add(i); }     // só percussão: melhor a batida do que nada
+        return keep;
     }
     private static double pitch(double[] w) {               // altura (log2 Hz)
         double s = 0, all = 0;
@@ -253,13 +288,17 @@ final class Transcriber {
             int q = (int) Math.round(tickAt(p * 1000 / FPS) / 48) * 48;
             if (q >= RES && (!best.containsKey(q) || hit[p] > hit[best.get(q)])) best.put(q, p);
         }
-        int size = best.size();
+        int size = best.size(), c = 0;
         if (size < 8) return null;
+        int[] all = new int[size], when = new int[size];
+        double[][] sounds = new double[size][];
+        for (java.util.Map.Entry<Integer, Integer> e : best.entrySet()) { all[c] = e.getKey(); when[c] = e.getValue(); sounds[c++] = attack(e.getValue()); }
+        List<Integer> keep = notesOnly(all, when, sounds);
+        size = keep.size();
         int[] at = new int[size], fr = new int[size];
         double[] alt = new double[size], force = new double[size];
         double[][] born = new double[size][];
-        int c = 0;
-        for (java.util.Map.Entry<Integer, Integer> e : best.entrySet()) { at[c] = e.getKey(); fr[c] = e.getValue(); born[c] = attack(fr[c]); alt[c] = pitch(born[c]); force[c] = hit[fr[c]]; c++; }
+        for (int i = 0; i < size; i++) { at[i] = all[keep.get(i)]; fr[i] = best.get(at[i]); born[i] = sounds[keep.get(i)]; alt[i] = pitch(born[i]); force[i] = hit[fr[i]]; }
         double strong = percentile(force, 78);
         int[][] out = new int[size][];
         int from = 0, to = 0;

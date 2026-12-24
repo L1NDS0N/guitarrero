@@ -11,6 +11,8 @@ import zipfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import chart                                      # noqa: E402
@@ -113,6 +115,53 @@ def imported(songs):
     print("  ok  importador: zip, pasta e áudio solto nos discos certos; repetir não duplica")
 
 
+def crowded():
+    """Som cheio, trecho baixinho e bateria sozinha: sem nota esticada, sem vazio e sem nota de tambor (issue 40)."""
+    rate, rng, scale = mp3_transpiler.SR, np.random.default_rng(1), (220, 247, 262, 294, 330, 349, 392, 440)
+
+    def song(kind):
+        x, true = np.zeros(rate * 40), []
+
+        def add(t, y):
+            i = int(t * rate)
+            x[i:i + len(y)] += y[:len(x) - i]
+
+        def tone(t, hz, dur, vol):
+            k = np.arange(int(dur * rate)) / rate
+            add(t, vol * np.minimum(1, k / .005) * np.exp(-1.5 * k) * sum(np.sin(2 * np.pi * hz * h * k) / h for h in (1, 2, 3)))
+
+        for b in range(78):
+            t, mid = b / 2, 12 <= b / 2 < 26
+            if kind != "baixinho" or not mid:                       # bumbo no tempo, caixa entre as notas
+                k = np.arange(int(.12 * rate)) / rate
+                add(t, .6 * np.exp(-30 * k) * np.sin(2 * np.pi * 70 * k) + .1 * np.exp(-200 * k) * rng.normal(0, 1, len(k)))      # corpo grave e estalo
+            if kind == "bateria":
+                add(t + .125, .4 * np.exp(-40 * k) * np.diff(rng.normal(0, .5, len(k) + 1)) + .2 * np.exp(-40 * k) * np.sin(2 * np.pi * 190 * k))
+            if kind == "cheio" and b % 4 == 0:
+                for hz in (110, 165, 220, 277, 330):
+                    tone(t, hz, 2.1, .18)
+            for h in (0, .25):
+                tone(t + h, scale[rng.integers(8)] * 2, .3, .012 if kind == "baixinho" and mid else .25)
+                true.append(int((t + h) * 1000))
+        return (x + rng.normal(0, .12, len(x)) if kind == "cheio" else x).astype(np.float32), true
+
+    decode = mp3_transpiler.decode
+    for kind in ("cheio", "baixinho", "bateria"):
+        x, true = song(kind)
+        mp3_transpiler.decode = lambda _: x
+        try:
+            out = OUT / f"{kind}.chart"
+            mp3_transpiler.write(out, kind, "", *mp3_transpiler.transcribe([Path(kind)]))
+        finally:
+            mp3_transpiler.decode = decode
+        d = chart.parse(out)["diffs"][3]
+        hit, right = near(true, [n[0] for n in d]), near([n[0] for n in d], true)
+        hole = max(b[0] - a[0] - a[1] for a, b in zip(d, d[1:]))
+        long = max(n[1] for n in d)
+        assert hit >= .8 and right >= .9 and hole <= 1000 and long <= 1000, f"{kind}: achou {hit:.0%}, certas {right:.0%}, vazio {hole} ms, nota de {long} ms"
+        print(f"  ok  som {kind}: {hit:.0%} das notas achadas, {right:.0%} certas, maior vazio {hole} ms, maior nota {long} ms")
+
+
 OUT = Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -120,6 +169,7 @@ if __name__ == "__main__":
     paths = sorted(Path(sys.argv[1]).glob("*/notes.chart"))
     assert paths, "nenhuma música"
     artists()
+    crowded()
     imported(Path(sys.argv[1]))
     bad = 0
     with ProcessPoolExecutor() as ex:

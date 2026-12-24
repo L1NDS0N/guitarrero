@@ -71,6 +71,16 @@ final class Board {
         a.quad(cx + x0 / za, yAt(za), cx + x1 / za, yAt(za), cx + x1 / zb, yAt(zb), cx + x0 / zb, yAt(zb), color);
     }
 
+    /** Seta de arrastar: dir 1 para o meio, 2 para cima (Thumbs). */
+    private void arrow(float x, float y, float r, int dir, int side) {
+        for (int k = 0; k < 2; k++) {                       // contorno e miolo
+            float g = k == 0 ? r * 0.2f : 0, h = r * 0.32f + g, w = r * 0.85f + g * 1.6f, s = side == 1 ? -1 : 1;
+            int c = k == 0 ? 0xe6140806 : 0xfffff3cf;
+            if (dir == Thumbs.UP) { a.quad(x - h, y + r + g, x + h, y + r + g, x + h, y, x - h, y, c); a.quad(x - w, y + g, x + w, y + g, x, y - r - g * 2, x, y - r - g * 2, c); }
+            else { a.quad(x - s * (r + g), y - h, x, y - h, x, y + h, x - s * (r + g), y + h, c); a.quad(x - s * g, y - w, x - s * g, y + w, x + s * (r + g * 2), y, x + s * (r + g * 2), y, c); }
+        }
+    }
+
     void draw(Rules p, Library.Chart ch, double now, float speed) {
         int n = p.lanes, lw = WIDTH[idx(n)];
         int[] pick = PICK[idx(n)];
@@ -120,7 +130,7 @@ final class Board {
         while (end < p.notes.length && zAt((p.notes[end].ms - now) / appr) <= zFar) end++;
         for (int i = end - 1; i >= p.first; i--) {          // de trás para a frente
             Rules.Note o = p.notes[i];
-            if (o.st == 1) continue;
+            if (o.st == 1 || o.st == 3) continue;
             float z = zAt((o.ms - now) / appr), al = Math.min(1, (zFar - z) * 1.6f);
             boolean dead = o.st == 2, hopo = (o.flags & Rules.HOPO) != 0, sp = (o.flags & Rules.SP) != 0;
             for (int l = 0; l < n; l++) if ((o.mask >> l & 1) != 0) {
@@ -134,7 +144,14 @@ final class Board {
                 float w = lw * 1.04f / z, x = cx + mid / z + (p.susto > 0 ? (float) Math.sin(now / 45 + i * 2) * 8 / z : 0), y = yAt(z) + (p.susto > 0 ? (float) Math.cos(now / 38 + i) * 5 / z : 0);
                 if (sp && !dead) a.glow(x, y, w * 0.8f, col, 0.35f);
                 a.spr(p.spOn ? hopo ? "HOPO_SP" : "GEM_SP" : (sp ? "STARGEM" : hopo ? "HOPO" : "GEM") + pick[l], x - w / 2, y - w * 0.32f, w, w / 2, (int) (255 * (dead ? 0.35f : al)));
+                int s = Thumbs.side(l, n);
+                if (!dead && o.pull != null && o.pull[s] != 0) arrow(x, y - w * 0.42f, w * 0.24f, o.pull[s], s);
             }
+        }
+        for (int l = 0; l < n; l++) {                       // na mão: arraste agora
+            int s = Thumbs.side(l, n), dir = p.armed == null || (p.armed.mask >> l & 1) == 0 ? 0 : p.armed.pull[s];
+            float k = p.armed == null ? 0 : (float) Math.min(1, (now - p.armed.at) / 200) * 12, x = cx + (l - (n - 1) / 2f) * lw;
+            if (dir != 0) arrow(x + (dir == Thumbs.UP ? 0 : s == 1 ? -k : k), SY - 34 - (dir == Thumbs.UP ? k : 0), 17, dir, s);
         }
         if (p.susto > 0) a.spr("LOBO" + ((long) (now / 160) & 1), cx - 65 + (float) Math.sin(now / 420) * 60, 96, 130, 165, (int) Math.min(190, p.susto / 4));
         if (p.breu > 0) {                                   // Breu no Quintal: só se enxerga rente aos alvos
@@ -265,6 +282,10 @@ final class Board {
             a.circle(b[0], b[1] + 3, b[2], 0x66000000);
             a.spr((on ? "TARGET_ON" : "TARGET") + k, b[0] - r, b[1] - r, r * 2, r * 2, on ? 255 : 205);
             if (on) a.glow(b[0], b[1], r * 1.5f, COLOR[k], 0.5f);
+            int s = Thumbs.side(l, p.lanes);
+            Rules.Note o = p.armed;
+            for (int i = p.first; o == null && i < Math.min(p.notes.length, p.first + 3); i++) if (p.notes[i].pull != null && p.notes[i].st == 0 && p.notes[i].ms - now < 700) o = p.notes[i];
+            if (o != null && (o.mask >> l & 1) != 0 && o.pull[s] != 0) arrow(b[0], b[1], b[2] * 0.5f, o.pull[s], s);      // aqui e para lá
         }
         float top = showBar ? 9 : 0;
         boolean sing = lyrics(now, top), five = showChords && chords.ms.length > 0;

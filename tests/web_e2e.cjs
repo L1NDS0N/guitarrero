@@ -238,6 +238,33 @@ const cases = {
     assert.deepStrictEqual(q.errors, []);
     return [p, 'toque acerta a nota; menu cabe deitado e em pé'];
   },
+  async arrastar() {                                        // combinações com dois dedos de verdade: aperta e arrasta
+    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    await p.evaluate(() => { const parse = Response.prototype.json; Response.prototype.json = async function () {      // as músicas do projeto não têm combinação grande
+      const j = await parse.call(this);
+      if (/charts\//.test(this.url) && j.notes) { let last = 0; j.notes[3] = j.notes[3].filter(n => n[0] - last >= 1500 && (last = n[0])).map((n, i) => [n[0], 0, 0, 3, 15, (8 << i % 3) - 1, 63]); }
+      return j;
+    }; });
+    await begin(p, 'Baião do Quintal', 'Expert', 5);
+    const dev = await p.context().newCDPSession(p), send = (type, pts) => dev.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    const got = [];
+    for (let i = 0; i < 6; i++) {
+      const [ms, pts, pull] = await p.evaluate(() => {
+        const n = guitarrero.play.notes.find(n => n.ms > guitarrero.now() + 400), k = Math.min(innerWidth / 640, innerHeight / 360);
+        return [n.ms, [0, 1, 2, 3, 4].filter(l => n.mask >> l & 1).map(l => [innerWidth / 2 + (l - 2) * 60 * k, 325]), n.pull];
+      });
+      await p.waitForFunction(t => guitarrero.now() >= t - 40, ms, { polling: 5 });
+      await send('touchStart', pts);
+      if (!i) await shot(p, 'arrastar');
+      for (const d of [15, 40]) await send('touchMove', pts.map(([x, y], s) => [x + (pull[s] === 1 ? s ? -d : d : 0), y - (pull[s] === 2 ? d : 0)]));
+      await send('touchEnd', []);
+      await p.waitForFunction(t => guitarrero.play.notes.find(n => n.ms === t).st % 3, ms);
+      got.push(await p.evaluate(t => { const n = guitarrero.play.notes.find(n => n.ms === t); return [n.worth, n.st]; }, ms));
+    }
+    assert.deepStrictEqual(new Set(got.map(g => g[0])), new Set([3, 4, 5]));
+    assert(got.filter(g => g[1] === 1).length >= 5, JSON.stringify(got));       // uma pode escapar numa máquina ocupada
+    return [p, `${got.length} combinações de 3 a 5 notas com dois dedos`];
+  },
   async dupla() {                                           // duas janelas na mesma sala, com queda de conexão no meio
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]);
     await together(a, b, 'dupla', 'Frevo do Saci');

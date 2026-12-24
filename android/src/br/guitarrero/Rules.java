@@ -3,14 +3,18 @@ package br.guitarrero;
 /** Regras da partida: as mesmas de web/js/game.js e src/play.c. Sem nada de Android, para rodar nos testes. */
 final class Rules {
     static final int WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048, SP_MS = 16000;
-    static final int HOPO = 1, SP = 2, SP_END = 4;
+    static final int HOPO = 1, SP = 2, SP_END = 4, DRAG = 400;      // DRAG: tempo para arrastar depois de apertar os dois
     static final int[] LANES = {2, 4, 5, 6}, APPROACH = {2100, 1800, 1500, 1250};
     static final String[] POWERS = {"breu", "corda", "susto"}, POWER_NAME = {"Breu no Quintal!", "Corda Arrebentada!", "Susto do Lobisomem!"};
     private static final int[] ROCK_MISS = {24, 30, 36, 40};
 
     static final class Note {
-        final int ms, sus, flags, mask;
-        int st;                                             // 0 na esteira, 1 acertada, 2 perdida
+        final int ms, flags;
+        int sus, mask, worth;                               // worth: quantas notas vale; 0, as da máscara
+        int st;                                             // 0 na esteira, 1 acertada, 2 perdida, 3 apertada, falta arrastar
+        int[] pull;                                         // para onde arrastar, esquerdo e direito (Thumbs)
+        boolean soft;                                       // não arrastar não custa nada
+        double at;
         Note(int ms, int sus, int flags, int mask) { this.ms = ms; this.sus = sus; this.flags = flags; this.mask = mask; }
     }
 
@@ -39,6 +43,9 @@ final class Rules {
     final Note[] hold;
     final int[] cord;                                       // o que aconteceu por último em cada corda (Cords) e quando
     final double[] cordAt;
+    Note armed;
+    private final double[] swiped = {-1e9, -1e9, -1e9, -1e9};
+    private double pulled = -1e9;
 
     Rules(Note[] notes, int diff, int lanes, boolean auto, String mode, Events on) {
         team = "dupla".equals(mode); duel = "duelo".equals(mode);
@@ -76,7 +83,7 @@ final class Rules {
             pluck(l);
             hold[l] = n.sus > 0 ? n : null;
         }
-        score += 50L * chord * mult();
+        score += 50L * (n.worth > 0 ? n.worth : chord) * mult();
         rock(spOn ? 24 : 11);
         on.hit();
         if ((n.flags & SP_END) != 0) {
@@ -85,6 +92,30 @@ final class Rules {
             phraseOk = true;
         }
         if (combo == 50 || combo == 100 || combo == 200) on.phrase("combo");
+    }
+
+    /** Apertou os dois: falta arrastar. */
+    private void arm(Note n) {
+        if (n.soft) hit(n);
+        else { n.st = 3; for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) fresh[l] = -1; }
+        if (armed != null && !armed.soft) miss(armed);
+        armed = n; n.at = now;
+    }
+    private void drag(double t) {
+        Note n = armed;
+        if (n == null) return;
+        boolean ok = true;
+        for (int s = 0; s < 2; s++) if (n.pull[s] != 0 && swiped[s * 2 + n.pull[s] - 1] < n.at - 250) ok = false;
+        if (ok) {
+            armed = null; pulled = t;
+            if (n.soft) sp = Math.min(SP_MAX, sp + SP_MAX / 16.0); else hit(n);
+        } else if (t - n.at > DRAG) { armed = null; if (!n.soft) miss(n); }
+    }
+    /** Tem nota de arrastar na mão ou chegando: escorregar o dedo não é apertar outro botão. */
+    boolean dragging() {
+        if (armed != null || now - pulled < 300) return true;
+        for (int i = first; i < Math.min(notes.length, first + 3); i++) if (notes[i].pull != null && notes[i].ms - now < 250) return true;
+        return false;
     }
 
     private void miss(Note n) {
@@ -119,7 +150,8 @@ final class Rules {
     }
 
     /** t em ms; heldMask e down são máscaras de pistas. */
-    void step(double t, int heldMask, int down) {
+    void step(double t, int heldMask, int down) { step(t, heldMask, down, 0); }
+    void step(double t, int heldMask, int down, int swipes) {
         double dt = Math.min(100, Math.max(0, t - now));
         now = t;
         if (auto) {
@@ -127,6 +159,7 @@ final class Rules {
             for (int i = first; i < notes.length && notes[i].ms <= t; i++) if (notes[i].st == 0) down |= notes[i].mask;
             for (int l = 0; l < lanes; l++) if (hold[l] != null) heldMask |= 1 << l;
             heldMask |= down;
+            if (armed != null) swipes = 15;
             if (sp >= SP_MIN || !powers.isEmpty()) star();
             if (dead >= 0) down |= 1 << dead;
         }
@@ -138,6 +171,8 @@ final class Rules {
         held = heldMask;
         for (int l = 0; l < lanes; l++) if ((down >> l & 1) != 0) fresh[l] = t;
 
+        for (int k = 0; k < 4; k++) if ((swipes >> k & 1) != 0) swiped[k] = t;
+
         int covered = 0;
         for (int i = first; i < notes.length && notes[i].ms <= t + WINDOW; i++) {
             Note n = notes[i];
@@ -145,8 +180,9 @@ final class Rules {
             if (n.ms < t - WINDOW) { miss(n); continue; }
             boolean ok = true;
             for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0 && fresh[l] < 0) ok = false;
-            if (ok) hit(n); else covered |= n.mask;
+            if (ok && n.pull != null) arm(n); else if (ok) hit(n); else covered |= n.mask;
         }
+        drag(t);
         while (first < notes.length && notes[first].st != 0) first++;
 
         for (int l = 0; l < lanes; l++) if (fresh[l] >= 0) {

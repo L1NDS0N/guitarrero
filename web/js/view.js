@@ -1,4 +1,5 @@
 // Esteira em perspectiva, notas e painel (placa, garrafa e manômetro).
+import { UP, sideOf } from './thumbs.js';
 import { spr, strip, glow, W, H } from './art.js';
 import { drawWood } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
@@ -87,6 +88,19 @@ function trap(c, x0, x1, za, zb, color) {                   // faixa deitada na 
   c.beginPath(); c.moveTo(...p(x0, za)); c.lineTo(...p(x1, za)); c.lineTo(...p(x1, zb)); c.lineTo(...p(x0, zb)); c.fill();
 }
 
+/** Seta de arrastar: dir 1 para o meio, 2 para cima (thumbs.js). */
+function arrow(c, x, y, r, dir, side) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(dir === UP ? -Math.PI / 2 : side ? Math.PI : 0);
+  c.beginPath();
+  for (const [a, b] of [[-1, -0.32], [0.1, -0.32], [0.1, -0.85], [1.1, 0], [0.1, 0.85], [0.1, 0.32], [-1, 0.32]]) c.lineTo(a * r, b * r);
+  c.closePath();
+  c.lineJoin = 'round'; c.lineWidth = Math.max(1.5, r * 0.4); c.strokeStyle = 'rgba(20,8,6,.9)'; c.stroke();
+  c.fillStyle = '#fff3cf'; c.fill();
+  c.restore();
+}
+
 export function drawBoard(c, p, chart, now, speed) {
   const tint = shown.tint ? boardColor(chords, now) : null;
   const n = p.lanes, lw = LANE_W[n], half = lw * n / 2, appr = APPROACH[p.diff] / speed, pick = PICK[n];
@@ -134,7 +148,7 @@ export function drawBoard(c, p, chart, now, speed) {
   while (end < p.notes.length && zAt(D(p.notes[end].ms)) <= zFar) end++;
   for (let i = end - 1; i >= p.first; i--) {                // de trás para a frente
     const o = p.notes[i], z = zAt(D(o.ms)), dead = o.st === 2, a = Math.min(1, (zFar - z) * 1.6);
-    if (o.st === 1) continue;
+    if (o.st === 1 || o.st === 3) continue;
     for (let l = 0; l < n; l++) if (o.mask >> l & 1) {
       const col = dead ? '90,84,88' : p.spOn ? '90,210,255' : COLOR[pick[l]];
       if (o.sus) {
@@ -147,8 +161,14 @@ export function drawBoard(c, p, chart, now, speed) {
       c.globalAlpha = dead ? 0.35 : a;
       if (o.flags & SP && !dead) { c.globalCompositeOperation = 'lighter'; glow(c, x, y, w * 0.8, col, 0.35); c.globalCompositeOperation = 'source-over'; }
       spr(c, id, x - w / 2, y - w * 0.32, w, w / 2);
+      const dir = !dead && o.pull?.[sideOf(l, n)];
+      if (dir) arrow(c, x, y - w * 0.42, w * 0.24, dir, sideOf(l, n));
       c.globalAlpha = 1;
     }
+  }
+  if (p.armed) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1 && p.armed.pull[sideOf(l, n)]) {       // na mão: arraste agora
+    const s = sideOf(l, n), dir = p.armed.pull[s], k = Math.min(1, (now - p.armed.at) / 200) * 12;
+    arrow(c, laneX(l, n) + (dir === UP ? 0 : s ? -k : k), SY - 34 - (dir === UP ? k : 0), 17, dir, s);
   }
   if (p.susto) {                                            // o Lobisomem atravessa a esteira
     c.globalAlpha = Math.min(0.75, p.susto / 900);

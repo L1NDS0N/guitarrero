@@ -49,6 +49,8 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `android/src/br/guitarrero/`: `Rules` (igual a `web/js/game.js`, conferido por roteiro), `Game` telas, `Board`, `Yard`, `Library`,
   `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas (abaixo de 40 fps fica mais leve: `SHARP` em `MainActivity`), `Clock` relógio da música, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses quatro últimos usam Android fora de `android.graphics`,
   e `tests/android/stubs` imita esse pacote. Compila com a API 23: o que é mais novo vai por reflexão
+- Tocar na tela: `web/js/thumbs.js` = `Thumbs.java`, aplicado às notas ao começar, só para quem toca. De 3 notas em diante são dois botões, um de cada lado, e o resto é arrastar (para o meio ou para cima; `pull`), sempre;
+  "Só com os polegares" e "Notas de arrastar" (Fácil e Médio, sem castigo) são opções desligadas. Vale o número original de notas (`worth`), então placar e ranking comparam. Teclado, controle e PS1 tocam a combinação inteira
 - Jogar sem ouvir (pulso na borda, "IUUUH!" escrito, vibração): `web/js/feel.js` = `Feel.java`; no PS1, `draw_silent` em `hud.c`. No máximo 3 pulsos por segundo
 - Disco de PS1 feito no navegador: `web/js/disc.js` (setores, ISO 9660, `.CHT`, `.LYR`, `SONGS.BIN`, `.cue`; mesmos formatos de `chart.py` e `build_disc.py`), `burn.js` som e `.zip`. O jogo vem pronto em
   `web/assets/ps1.pak`: mudou `src/`, efeitos, arte ou frases, rode `tools/build_molde.sh`, que o teste da web confere. `tests/disc_test.mjs` compara setor a setor com o mkpsxiso e o E2E joga o disco

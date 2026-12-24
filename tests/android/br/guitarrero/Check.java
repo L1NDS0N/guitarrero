@@ -140,10 +140,11 @@ public final class Check {
             JSONArray n = o.getJSONArray("notes"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
             Rules.Note[] notes = new Rules.Note[n.length()];
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
+            if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"));
             Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
-                r.step(s.getDouble(0), s.getInt(1), s.getInt(2));
+                r.step(s.getDouble(0), s.getInt(1), s.getInt(2), s.getInt(4));
                 if (s.getInt(3) != 0) r.star();
                 if (k % 50 != 49) continue;
                 JSONArray e = want.getJSONArray(w++);
@@ -224,14 +225,14 @@ public final class Check {
         p.step(16);
         p.tap(300, 87 + 33 * p.g.optionsLine() + 15);         // Opções
         must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções");
-        p.tap(400 + 100, 49 + 52 + 100 + 20);                  // Jogar sem ouvir
+        p.tap(400 + 100, 30 + 52 + 96 + 20);                  // Jogar sem ouvir
         must("1".equals(p.prefs.get("silent")) && p.buzz.size() == 1, "ligar no menu");
         p.step(16);
         p.shot("opcoes");
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 49 + 52 + i / 2 * 50 + 20);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 30 + 52 + i / 2 * 48 + 20);
         for (String k : new String[] {"bar", "lyrics", "chords", "tint", "strings"}) must("0".equals(p.prefs.get(k)), "desligar " + k);
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 49 + 52 + i / 2 * 50 + 20);
-        p.tap(400, 49 + 206 + 20);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 30 + 52 + i / 2 * 48 + 20);
+        p.tap(400, 30 + 247 + 20);
         must(p.g.screen == Game.Screen.MENU, "fechar as opções");
         p.buzz.clear();
         for (Library.Song x : p.g.lib.songs) if (x.id.equals("coco-do-lobisomem")) p.g.song = x;
@@ -257,8 +258,8 @@ public final class Check {
         p.step(16);
         p.shot("sem-ouvir-pausa");
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(400 + 100, 49 + 52 + 100 + 20);
-        p.tap(400, 49 + 206 + 20);
+        p.tap(400 + 100, 30 + 52 + 96 + 20);
+        p.tap(400, 30 + 247 + 20);
         must(p.g.screen == Game.Screen.PAUSE, "voltar das opções para a pausa");
         must("0".equals(p.prefs.get("silent")) && !p.g.feel.on, "desligar na pausa");
         int[] n = {0};
@@ -465,6 +466,51 @@ public final class Check {
         System.out.println("  ok   dedos: " + r.hits + " notas em " + lanes + " trilhas, tela " + (int) vw + "x360");
     }
 
+    /** Combinações de 3 a 5 notas: aperta os dois botões e arrasta, passando por cima dos vizinhos. */
+    static void drags() throws Exception {
+        Phone p = new Phone(800, new HashMap<>(Map.of("thumbs", "1")), null, true);
+        p.step(16);
+        p.g.open("coco-do-lobisomem", 3, 5, 1);
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+        JSONArray all = p.g.chart.notes.getJSONArray(3), few = new JSONArray();
+        int last = 0;
+        for (int i = 0; i < all.length(); i++) {            // uma a cada 700 ms, de 1 a 5 notas
+            JSONArray n = all.getJSONArray(i);
+            if (n.getInt(0) - last < 700) continue;
+            last = n.getInt(0);
+            few.put(n.put(1, 0).put(5, (1 << few.length() % 5 + 1) - 1));
+        }
+        p.g.chart.notes.put(3, few);
+        p.g.restart();
+        Rules r = p.g.rules;
+        Board b = new Board(null);
+        b.size(800, 5);
+        int pulls = 0; boolean seen = false;
+        for (int k = 0; k < 40; k++) {
+            Rules.Note n = r.notes[k];
+            p.until(() -> p.snd.pos >= n.ms, 16, "nota");
+            must(Integer.bitCount(n.mask) == (k % 5 == 0 ? 1 : 2), "botões na nota " + k);
+            for (int l = 0; l < 5; l++) if ((n.mask >> l & 1) != 0) p.g.touch(l, b.pads[l][0], b.pads[l][1], 0);
+            p.step(16);
+            if (n.pull != null) {
+                must(n.st == 3, "acertou sem arrastar");
+                if (!seen && k % 5 == 4) { p.step(60); p.shot("arrastar"); seen = true; }
+                for (int d = 10; d <= 60; d += 10) {
+                    for (int l = 0; l < 5; l++) if ((n.mask >> l & 1) != 0) {
+                        int s = Thumbs.side(l, 5), dir = n.pull[s];
+                        p.g.touch(l, b.pads[l][0] + (dir == Thumbs.IN ? s == 1 ? -d : d : 0), b.pads[l][1] - (dir == Thumbs.UP ? d : 0), 1);
+                    }
+                    p.step(8);
+                }
+                pulls++;
+            }
+            for (int l = 0; l < 5; l++) p.g.touch(l, 0, 0, 2);
+            p.step(16);
+            must(n.st == 1 && r.misses == 0, "nota " + k + ": " + n.st + ", " + r.misses + " erros");
+        }
+        System.out.println("  ok   arrastar: " + pulls + " combinações com dois polegares");
+    }
+
     /** Aparelho lento: 8 quadros por segundo, toques até 60 ms fora do tempo. A hora do toque é que vale. */
     static void slow() throws Exception {
         Phone p = new Phone(800, new HashMap<>(), null, false);
@@ -611,7 +657,7 @@ public final class Check {
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;
                 case "4": fingers(4, 800, "4-trilhas"); break;
-                case "5": fingers(5, 711, null); slow(); break;
+                case "5": fingers(5, 711, null); slow(); drags(); break;
                 default: fingers(6, 800, "6-trilhas"); fingers(6, 640, "so-6-trilhas-16x9");
             }
         } catch (Throwable e) { System.out.println("  FALHOU " + a[0] + ": " + e); e.printStackTrace(); System.exit(1); }

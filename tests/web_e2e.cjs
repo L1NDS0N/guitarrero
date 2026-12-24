@@ -325,8 +325,9 @@ const cases = {
       assert(want.every((v, i) => Math.abs(v - got[i]) < 40), `borda em ${n}: ${got}, esperado ${want}`);
       seen.add(n);
     }
-    await p.evaluate(() => { guitarrero.play.auto = false; }); await p.waitForFunction(() => guitarrero.play.misses > 2); await p.evaluate(() => { guitarrero.play.auto = true; });
-    await p.waitForTimeout(1500);
+    await p.evaluate(() => { guitarrero.play.auto = false; }); 
+    await p.waitForFunction(() => { const n = guitarrero.play.notes; return n.filter((o, i) => o.st === 2 && n[i + 1]?.ms - o.ms > 320 && o.ms - n[i - 1]?.ms > 320).length > 1; }, null, { timeout: 30000 });   // erros longe de outra nota, para ler a cor na barra
+    await p.evaluate(() => { guitarrero.play.auto = true; }); await p.waitForTimeout(1500);
     await shot(p, 'acordes');
     // Em cada nota que passou, a cor da barra naquele ponto: viva no acerto, apagada no erro (o fundo atravessa um pouco)
     const sat = await p.evaluate(len => {
@@ -351,7 +352,8 @@ const cases = {
     await shot(p, 'acordes-desligados');
     let wood, got, sp;                                      // o Star Power pode começar entre uma leitura e outra
     do { sp = await p.evaluate(() => guitarrero.play.spOn); wood = sp ? [80, 200, 255] : [226, 140, 70]; got = await rail(wood); } while (sp !== await p.evaluate(() => guitarrero.play.spOn));
-    assert(wood.every((v, i) => Math.abs(v - got[i]) < 40), `borda de madeira: ${got}`);
+    const lit = Math.max(...got) / Math.max(...wood);         // a borda pulsa: vale a cor, não o brilho
+    assert(lit > .5 && wood.every((v, i) => Math.abs(v * lit - got[i]) < 40), `borda de madeira: ${got}, Star Power: ${sp}`);
     return [p, `cor certa em ${seen.size} acordes, barra com acerto e erro, opções guardadas`];
   },
   async semouvir() {                                        // luz e vibração na batida, palavra e vibração longa no erro
@@ -547,7 +549,7 @@ const online = {
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas
   if (list[0]?.[0] === 'menu') await run(list.shift());      // desenha em alta sem placa de vídeo: pesado, vai sozinho
   const lane = async () => { while (list.length) await run(list.shift()); };
-  await Promise.all([lane(), lane(), lane()]);
+  await Promise.all(Array.from({ length: process.env.CI ? 2 : 3 }, lane));      // a máquina do GitHub engasga com três
   await browser.close();
   server.close();
   await srv.close();

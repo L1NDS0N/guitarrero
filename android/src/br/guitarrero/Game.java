@@ -601,7 +601,7 @@ final class Game implements Rules.Events {
             catch (IOException e) { bad.append(" ").append(n[0]).append(": não coube no aparelho."); host.log("ERRO estudio " + e); }
             catch (OutOfMemoryError e) { bad.append(" ").append(n[0]).append(": é grande demais para a memória deste aparelho."); }
             catch (RuntimeException e) { bad.append(" ").append(n[0]).append(": a conversão falhou."); host.log("ERRO estudio " + e); }
-            synchronized (this) { if (--waiting == 0) { studio.busy = false; studio.status = ((good == 0 ? "" : good == 1 ? "1 música pronta para tocar." : good + " músicas prontas para tocar.") + bad).trim(); } }
+            synchronized (this) { if (--waiting == 0) { studio.status = ((good == 0 ? "" : good == 1 ? "1 música pronta para tocar." : good + " músicas prontas para tocar.") + bad).trim(); studio.busy = false; } }
         });
     }
     private interface Change { void go() throws IOException; }

@@ -49,9 +49,11 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   `Clock` relógio da música, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses três últimos usam Android fora de `android.graphics`,
   e `tests/android/stubs` imita esse pacote. Compila com a API 23: o que é mais novo vai por reflexão
 - Jogar sem ouvir (pulso na borda, "IUUUH!" escrito, vibração): `web/js/feel.js` = `Feel.java`; no PS1, `draw_silent` em `hud.c`. No máximo 3 pulsos por segundo
+- Acordes: `chords` no JSON das notas, tirado de `E "chord X"` no `notes.chart`; `web/js/chords.js` dá a cor de cada um. Barra de notas, acordes, cor e cordas ligam e desligam em Opções (`OPTIONS` em `main.js`); falta no Android
 - Cordas da esteira: `web/js/strings.js` (vibra no acerto, engrossa na nota segurada, afrouxa no erro, arrebenta ao perder 30 ou mais seguidas); falta no Android
 - `shared/` formato comum das notas (ver README); `web/` site estático da Vercel: `game.js` regras (iguais a `play.c`),
   `view.js` esteira e HUD, `yard.js` mostra o cenário, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
+- Lendas ao fundo: quadros por ciclo em `GAIT` (`generate_assets.py`); `cycle` em `scene.c` é quanto se anda por ciclo. Mudou o alcance do passo, mude os dois, senão o pé escorrega
 - Cenário da web = `src/scene.c` em WebAssembly (`shared/cena/`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android ainda é o desenho antigo (`Yard.java`)
 - `server/` salas e ranking (protocolo no README de lá): `index.js` WebSocket, `rooms.js` salas, `songs.js` confere placar, `db.js` Turso.
   Clientes: `web/js/net.js` e `Online.java`; mensagem nova muda os três. Endereço em `shared/server.json`; chaves só no painel do Render

@@ -16,7 +16,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pipeline import chart_reducer, chord_finder  # noqa: E402
 
-VERSION = 3                                       # muda quando o resultado muda: refaz os charts em cache
+VERSION = 5                                       # muda quando o resultado muda: refaz os charts em cache
 SR, HOP, WIN, RES = 22050, 256, 1024, 192
 FPS = SR / HOP
 EDGES = (4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190)      # limites das faixas, de 86 Hz a 4 kHz
@@ -57,6 +57,24 @@ def even(flux):
     return flux / (smooth(flux, int(FPS * 8)) + 1e-3 * flux.max() + 1e-9)
 
 
+def held(mag, width=12, new=0.27, least=2):
+    """Quadros em que nada novo começa, por dois segundos ou mais: acorde parado ou sumindo. Compara os 140 ms depois com os
+    140 ms antes; sem isto, o tremor do próprio acorde vira nota, porque even() se ajusta ao trecho."""
+    n = len(mag)
+    acc = np.concatenate([np.zeros((1, 115)), np.cumsum(mag[:, 5:120], 0, dtype=float)])
+    t = np.arange(n)
+    now = acc[np.minimum(n, t + width + 1)] - acc[t + 1]
+    was = acc[t] - acc[np.maximum(0, t - width)]
+    moves = np.flatnonzero(np.maximum(0, now - was).sum(1) >= new * now.sum(1) + 1e-6)
+    out, a, b = np.zeros(n, bool), -1, -1
+    for i, j in zip(np.concatenate([[0], moves + 1]), np.append(moves, n)):
+        if j - i >= FPS * least:
+            a = i if a < 0 or i - b >= FPS else a                           # um solavanco no meio não divide o trecho
+            b = j
+            out[a:b] = True
+    return out
+
+
 def onsets(mag):
     """Curva do andamento, força de cada quadro e quadros de ataque.
 
@@ -73,7 +91,8 @@ def onsets(mag):
     fine, wide = even(fine), even(wide)
     # Silêncio se mede pelo volume do trecho: parte baixa também tem nota
     loud = mag.sum(1)
-    gate = loud > np.maximum(0.03 * smooth(loud, int(FPS * 8)), 0.004 * np.percentile(loud, 95))
+    still = held(mag)
+    gate = (loud > np.maximum(0.03 * smooth(loud, int(FPS * 8)), 0.004 * np.percentile(loud, 95))) & ~still
 
     def tops(f, r=4):
         top = np.lib.stride_tricks.sliding_window_view(np.pad(f, r), 2 * r + 1).max(1)
@@ -81,7 +100,7 @@ def onsets(mag):
 
     first = tops(fine)
     more = [t for t in tops(wide) if not len(first) or np.abs(first - t).min() > 5]
-    return fine, fine + wide, np.sort(np.concatenate([first, np.array(more, int)]))
+    return fine, fine + wide, np.sort(np.concatenate([first, np.array(more, int)])), still
 
 
 def beats(flux):
@@ -154,6 +173,24 @@ def notes_only(at, fr, left, tone):
     return keep
 
 
+def big_chords(at, force, spread):
+    """Quantas notas juntas em cada ataque: 3 nos fortes e cheios, 4 nos mais fortes da cabeça do compasso, 5 no fecho.
+    Zero: a regra comum. Depois de 4 compassos, no máximo uma por compasso."""
+    third, fourth, half, wide = np.percentile(force, 90), np.percentile(force, 97), np.percentile(force, 50), np.percentile(spread, 50)
+    out, was = [], 0
+    for i, q in enumerate(at):
+        last = i == len(at) - 1
+        free = q >= RES * 16 and q - was >= RES * 4
+        if last and force[i] >= half:
+            out.append(5)
+        elif free and q % RES == 0 and spread[i] > wide and force[i] > third:
+            out.append(4 if force[i] > fourth and q % (RES * 4) == 0 else 3)
+            was = q
+        else:
+            out.append(0)
+    return out
+
+
 def pitch(w):
     """Altura percebida (log2 Hz): média das parciais fortes."""
     return float((np.log2(np.arange(5, 120) * SR / WIN) * w).sum() / w.sum()) if w.sum() > 0 else 8.0
@@ -195,7 +232,7 @@ def transcribe(paths):
     if len(x) < SR * 10:
         raise SystemExit(f"ERRO: {paths[0]} tem menos de 10 segundos")
     mag = spectrum(x / (np.abs(x).max() + 1e-9))
-    flux, hit, peaks = onsets(mag)
+    flux, hit, peaks, still = onsets(mag)
     b = refine(beats(flux))
     per = np.median(np.diff(b))
     b = np.concatenate([np.arange(b[0] - per, -per / 2, -per)[::-1], b])             # batidas até o começo
@@ -222,16 +259,23 @@ def transcribe(paths):
     at, born = [at[i] for i in keep], [born[i] for i in keep]
     fr = np.array([best[q] for q in at])
     alt = np.array([pitch(w) for w in born])
-    bars = np.array(at) // (RES * 4)
+    big = big_chords(at, hit[fr], [w.sum() ** 2 / ((w ** 2).sum() + 1e-12) for w in born])
     strong = hit[fr] > np.percentile(hit[fr], 78)
+    # 300 ms livres em volta da combinação: é o tempo de armar a mão
+    when = np.array([tempo.at(q) for q in at])
+    clear = [i for i in range(len(at)) if big[i] or not any(big[j] and abs(when[j] - when[i]) < 300 for j in range(max(0, i - 4), min(len(at), i + 5)))]
+    at, born, big = ([v[i] for i in clear] for v in (at, born, big))
+    fr, alt, strong = fr[clear], alt[clear], strong[clear]
+    bars = np.array(at) // (RES * 4)
 
     def track(width):
         lane, out = to_lanes(alt, bars, width), []
         for i, q in enumerate(at):
-            gap = (at[i + 1] if i + 1 < len(at) else q + RES * 2) - q
+            alone = still[min(len(mag) - 1, fr[i] + 24)]
+            gap = (at[i + 1] if i + 1 < len(at) else q + RES * (16 if alone else 2)) - q
             ln = 0
-            if gap >= RES:                        # sustenta enquanto a própria nota soa, no máximo um compasso
-                span = min(gap, RES * 4)
+            if gap >= RES:                        # sustenta enquanto a própria nota soa, no máximo um compasso; sozinha, quatro
+                span = min(gap, RES * (16 if alone else 4))
                 end = min(len(mag) - 1, int(tempo.at(q + span) * FPS / 1000))
                 frac = ring(mag, born[i], fr[i] + 3, end) / max(1, end - fr[i])
                 ln = int(span * frac) // 24 * 24 - 24
@@ -239,6 +283,8 @@ def transcribe(paths):
             mask = 1 << int(lane[i])
             if strong[i] and q % RES == 0:        # ataque forte na cabeça do tempo vira acorde
                 mask |= 1 << int(lane[i] + 2 if lane[i] + 2 < width else lane[i] - 2)
+            if big[i]:                            # seguidas, a partir da pista da nota
+                mask = (1 << big[i]) - 1 << min(int(lane[i]), width - big[i])
             out.append([q, max(0, ln), mask, 0])
         return out
 

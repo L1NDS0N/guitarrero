@@ -69,7 +69,7 @@ final class Game implements Rules.Events {
     private final Map<Integer, float[]> fingers = new HashMap<>();
     private final List<float[]> taps = new ArrayList<>();
     private final List<Key> keys = new ArrayList<>();
-    private final List<double[]> edges = new ArrayList<>();             // instante na música, apertos novos, pistas seguradas
+    private final List<double[]> edges = new ArrayList<>();             // instante na música, apertos novos, pistas seguradas, arrastos (Thumbs)
     private int padHeld, prevHeld;
     private float dragY, scroll;
     private boolean dragged;
@@ -91,7 +91,7 @@ final class Game implements Rules.Events {
         yard = new Yard();
         board = new Board(a);
         feel = new Feel(host::buzz);
-        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 ? "0" : "1").equals("1"));
+        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i > 4 ? "0" : "1").equals("1"));
         diff = num("diff", 1, 3); lanes = num("lanes", 4, 6); speed = num("speed", 0, 2);
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         if (lanes != 2 && lanes < 4) lanes = 4;
@@ -117,9 +117,14 @@ final class Game implements Rules.Events {
             if (kind == 0) {
                 if (x > vw - 190 && x < vw - 144 && y < 50) { taps.add(new float[] {x, y}); return; }
                 if (m == 0) { if (y > 50) keys.add(Key.STAR); return; }
-            } else if (old == null || m == 0) return;
+            } else if (old == null) return;
+            else {
+                int s = Thumbs.swipe(Thumbs.side(Integer.numberOfTrailingZeros((int) old[0]), nowLanes()), x - old[1], y - old[2]);
+                if (s != 0) { old[1] = x; old[2] = y; edge(0, s); }
+                if (m == 0 || rules.dragging()) return;     // na nota de arrastar, passar por cima de outro botão não é apertar
+            }
             if (old != null && (int) old[0] == m) return;
-            fingers.put(id, new float[] {m});
+            fingers.put(id, new float[] {m, x, y});
             edge(m & ~(old == null ? 0 : (int) old[0]));     // escorregar para outro botão também conta
             return;
         }
@@ -145,11 +150,12 @@ final class Game implements Rules.Events {
     synchronized void key(Key k) { keys.add(k); if (screen != Screen.PLAY) usePad = true; }
 
     /** Guarda a hora do toque: num aparelho lento, a nota é julgada por ela, e não pelo quadro seguinte. */
-    private void edge(int down) { edges.add(new double[] {pos() - offset, down, held()}); }
-    private void advance(double t, int h, int down) {
+    private void edge(int down) { edge(down, 0); }
+    private void edge(int down, int swipes) { edges.add(new double[] {pos() - offset, down, held(), swipes}); }
+    private void advance(double t, int h, int down, int swipes) {
         t = Math.max(t, rules.now);
         while (t - rules.now > 40) rules.step(rules.now + 40, prevHeld, 0);
-        rules.step(t, h | down, down);
+        rules.step(t, h | down, down, swipes);
         prevHeld = h;
     }
     private synchronized void clearInput() { fingers.clear(); taps.clear(); keys.clear(); edges.clear(); prevHeld = held(); }
@@ -234,6 +240,7 @@ final class Game implements Rules.Events {
 
     private void play(Rules.Note[] notes) {
         int n = nowLanes();
+        if (!usePad) Thumbs.fit(notes, n, match ? mDiff : diff, thumbs, pulls);
         rules = new Rules(notes, match ? mDiff : diff, n, auto, match ? mMode : null, this);
         if (!match) board.mate = null;
         showLyrics();
@@ -249,7 +256,7 @@ final class Game implements Rules.Events {
         screen = Screen.PLAY;
         host.log("PLAY " + song.id + " " + notes.length);
     }
-    private void restart() { try { play(chart.notes(diff, lanes)); } catch (org.json.JSONException e) { menu(); } }
+    void restart() { try { play(chart.notes(diff, lanes)); } catch (org.json.JSONException e) { menu(); } }
     private volatile boolean left;
     void pause() {
         if (match || room != null) { left = true; return; }  // na sala não há pausa: sair do app é sair da sala
@@ -314,8 +321,8 @@ final class Game implements Rules.Events {
                 stop |= !taps.isEmpty();
                 keys.clear(); taps.clear();
             }
-            for (double[] e : es) advance(Math.min(e[0], now), (int) e[2], (int) e[1]);
-            advance(now, h, 0);
+            for (double[] e : es) advance(Math.min(e[0], now), (int) e[2], (int) e[1], (int) e[3]);
+            advance(now, h, 0, 0);
             if (star) rules.star();
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
@@ -531,24 +538,28 @@ final class Game implements Rules.Events {
     private static final String[][] OPTIONS = {             // chave, nome, explicação: iguais às da web
         {"bar", "Barra de notas", "O que você já tocou, no topo"}, {"lyrics", "Letra", "Os versos no tempo da música"},
         {"chords", "Acordes", "O de agora e os próximos"}, {"tint", "Cor do acorde", "Bordas e cordas da esteira"},
-        {"strings", "Cordas vibrando", "As linhas da esteira se mexem"}, {"silent", "Jogar sem ouvir", "Luz na borda e vibração na batida"}};
+        {"strings", "Cordas vibrando", "As linhas da esteira se mexem"}, {"silent", "Jogar sem ouvir", "Luz na borda e vibração na batida"},
+        {"thumbs", "Só com os polegares", "Duas notas juntas, uma de cada lado"}, {"pulls", "Notas de arrastar", "No Fácil e no Médio, siga a seta"}};
+    private boolean thumbs, pulls;
     private Screen before = Screen.MENU;
     private void openOptions() { before = screen; screen = Screen.OPTIONS; focus = -1; }
-    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : feel.on; }
+    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.on : i == 6 ? thumbs : pulls; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
         else if (i == 2) board.showChords = v;
         else if (i == 3) board.tint = v;
         else if (i == 4) board.strings = v;
-        else feel.on = v;
+        else if (i == 5) feel.on = v;
+        else if (i == 6) thumbs = v;
+        else pulls = v;
     }
     private void drawOptions() {
-        float x = vw / 2 - 270, y = card(572, 262, "Opções");
+        float x = vw / 2 - 270, y = card(572, 300, "Opções");
         for (int i = 0; i < OPTIONS.length; i++) {
             final int k = i;
             final boolean on = opt(i);
-            float bx = x + i % 2 * 274, by = y + 52 + i / 2 * 50;
+            float bx = x + i % 2 * 274, by = y + 52 + i / 2 * 48;
             button(null, bx, by, 266, 43, false, false, () -> {
                 opt(k, !on);
                 host.save(OPTIONS[k][0], on ? "0" : "1");
@@ -560,7 +571,7 @@ final class Game implements Rules.Events {
             a.rect(bx + 186, by + 8, 72, 27, on ? Art.RED : 0x332a1510);
             a.text(on ? "Ligado" : "Desligado", bx + 222, by + 21.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
         }
-        button("Pronto", vw / 2 - 80, y + 206, 160, 40, true, true, () -> screen = before);
+        button("Pronto", vw / 2 - 80, y + 247, 160, 40, true, true, () -> screen = before);
     }
 
     /* ---------------------------------------------- estúdio */

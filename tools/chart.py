@@ -127,7 +127,7 @@ def mark_sp(out, sp):
 def _widths(notes, tempo):
     """Máscaras das mesmas notas em 2, 4, 5 e 6 pistas (versões web e Android)."""
     five = [n[2] for n in notes]
-    return list(zip(chart_reducer.squeeze(five, 2), chart_reducer.squeeze(five, 4), five,
+    return list(zip(chart_reducer.squeeze(five, 2), chart_reducer.squeeze(five, 4, 5), five,
                     (n[2] for n in chart_reducer.six(notes, tempo))))
 
 

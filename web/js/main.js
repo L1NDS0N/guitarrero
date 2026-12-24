@@ -23,7 +23,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, ...saved };
+const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, thumbs: false, pulls: false, ...saved };
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0;
@@ -173,6 +173,7 @@ const OPTIONS = [                                           // chave, nome, expl
   ['bar', 'Barra de notas', 'O que você já tocou, no topo'], ['lyrics', 'Letra', 'Os versos no tempo da música'],
   ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
   ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['silent', 'Jogar sem ouvir', 'Luz na borda e vibração na batida'],
+  ...touch ? [['thumbs', 'Só com os polegares', 'Duas notas juntas, uma de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
 function drawOptions() {
   feel.on = opt.silent;
@@ -201,7 +202,7 @@ function setupOptions() {
 function restart(delay = 0) {
   if (typeof delay !== 'number') delay = 0;
   const lanes = match?.lanes ?? opt.lanes;
-  play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, on: (ev, x) => {
+  play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.thumbs, easy: opt.pulls }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.play('starpower', 1, 0.7);
@@ -326,9 +327,9 @@ function frame(t) {
   c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   c.imageSmoothingEnabled = yardGL();
   if (screen === 'jogo') {
-    const now = snd.position() - opt.offset, { held, down, cmds } = input.read();
+    const now = snd.position() - opt.offset, { held, down, cmds, swipes } = input.read();
     if (!snd.running() && !match) return pause();
-    play.step(now, held, down);
+    play.step(now, held, down, swipes);
     if (cmds.includes('star')) play.star();
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);
@@ -698,9 +699,10 @@ canvas.addEventListener('pointerdown', e => {
   const [x, y] = toCanvas(e);
   if (x > 555 && y > 120 && y < 272) return input.cmds.push('star');
   const l = y > 150 ? laneAt(x, play.lanes) : null;
-  if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l); }
+  if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
   e.preventDefault();
 });
+canvas.addEventListener('pointermove', e => { if (screen === 'jogo') input.drag(e.pointerId, ...toCanvas(e)); });
 for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => input.finger(e.pointerId, null));
 
 /* ------------------------------------------------ ROM */

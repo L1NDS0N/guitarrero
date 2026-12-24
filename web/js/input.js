@@ -1,4 +1,5 @@
 // Teclado, controle (Gamepad API, layout padrão) e toque viram máscaras de pistas.
+import { sideOf, swipe } from './thumbs.js';
 export const KEYS = { 2: ['KeyF', 'KeyJ'], 4: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'], 5: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK'],
   6: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL'] };
 // L2 6, L1 4, R1 5, R2 7, X 0, Quadrado 2: a mesma ordem do PS1
@@ -9,6 +10,8 @@ export class Input {
     this.lanes = 5;
     this.codes = new Set();
     this.touch = new Map();       // dedo -> pista
+    this.from = new Map();        // dedo -> onde encostou
+    this.swipes = 0;
     this.prev = 0;
     this.prevPad = 0;
     this.edge = 0;                // apertos que começaram e terminaram entre dois quadros
@@ -25,9 +28,14 @@ export class Input {
     addEventListener('blur', () => { this.codes.clear(); this.touch.clear(); if (this.active) this.cmds.push('blur'); });
   }
 
-  finger(id, lane) {
-    if (lane === null) this.touch.delete(id);
-    else { this.touch.set(id, lane); this.edge |= 1 << lane; }
+  finger(id, lane, x, y) {
+    if (lane === null) { this.touch.delete(id); this.from.delete(id); }
+    else { this.from.set(id, [x, y]); this.touch.set(id, lane); this.edge |= 1 << lane; }
+  }
+
+  drag(id, x, y) {
+    const o = this.from.get(id), bit = o ? swipe(sideOf(this.touch.get(id), this.lanes), x - o[0], y - o[1]) : 0;
+    if (bit) { this.swipes |= bit; this.from.set(id, [x, y]); }
   }
 
   /** Vibra os controles ligados; sem controle, o celular. */
@@ -56,7 +64,7 @@ export class Input {
   reset(lanes) {
     this.lanes = lanes;
     this.codes.clear(); this.touch.clear();
-    this.cmds = []; this.edge = 0;
+    this.cmds = []; this.edge = this.swipes = 0; this.from.clear();
     this.pads();
     this.prev = this.mask();
   }
@@ -73,8 +81,9 @@ export class Input {
     const pad = this.pads();
     if (pad.down & (1 << 8 | 1 << 12)) this.cmds.push('star');
     if (pad.down & 1 << 9) this.cmds.push('pause');
-    const held = this.mask(), down = (held & ~this.prev) | this.edge, cmds = this.cmds;
+    const held = this.mask(), down = (held & ~this.prev) | this.edge, cmds = this.cmds, swipes = this.swipes;
+    this.swipes = 0;
     this.prev = held; this.edge = 0; this.cmds = [];
-    return { held: held | down, down, cmds };
+    return { held: held | down, down, cmds, swipes };
   }
 }

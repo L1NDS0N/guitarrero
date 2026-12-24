@@ -4,6 +4,7 @@ import { harmony, changes } from './harmony.js';
 
 export const RATE = 22050;
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, RES = 192, LO = 5, HI = 120, BINS = HI - LO;
+const STILL = 0.27, HOLD = 2;                               // acorde parado: menos de 27% de som novo, por dois segundos
 const TONE = 0.08, LEFT = 0.2, NEAR = 344;                  // nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s
 const EDGES = [4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190];     // limites das faixas, de 86 Hz a 4 kHz
 
@@ -77,14 +78,41 @@ function even(v) {                                          // alisa e tira o vo
   return v.map((x, i) => x / (wide[i] + 1e-3 * top + 1e-9));
 }
 
+// Trechos em que nada novo começa: acorde parado ou sumindo. Compara os 140 ms depois com os 140 ms antes; sem isto, o tremor
+// do próprio acorde vira nota, porque even() se ajusta ao trecho.
+function held(s) {
+  const W = 12, was = new Float64Array(BINS), now = new Float64Array(BINS), out = new Uint8Array(s.n);
+  let from = 0, a = -1, b = -1;
+  for (let t = 0; t <= s.n; t++) {
+    let up = 0, all = 0;
+    if (t < s.n) for (let k = 0; k < BINS; k++) {
+      if (t < s.n - W) now[k] += s.low[(t + W) * BINS + k];
+      now[k] = Math.max(0, now[k] - s.low[t * BINS + k]);
+      if (t) was[k] += s.low[(t - 1) * BINS + k];
+      if (t > W) was[k] = Math.max(0, was[k] - s.low[(t - W - 1) * BINS + k]);
+      up += Math.max(0, now[k] - was[k]);
+      all += now[k];
+    }
+    if (t < s.n && up < STILL * all + 1e-6) continue;
+    if (t - from >= FPS * HOLD) {
+      if (a < 0 || from - b >= FPS) a = from;               // um solavanco no meio não divide o trecho
+      b = t;
+      out.fill(1, a, b);
+    }
+    from = t + 1;
+  }
+  return out;
+}
+
 // Frequência por frequência (flux) ouve a nota delicada, mas ensurdece quando o som enche. Somado em faixas (wide), o chiado
 // e a base sustentada se anulam, e aparecem os ataques que faltavam.
 function onsets(s) {
+  const still = held(s);
   const flux = even(s.flux), wide = even(s.wide), near = smooth(s.sum, Math.floor(FPS * 8)), least = 0.004 * percentile(s.sum, 95);
   const tops = f => {
     const floor = smooth(f, 25), out = [];
     for (let t = 0; t < s.n; t++) {
-      if (!(s.sum[t] > Math.max(0.03 * near[t], least) && f[t] > floor[t] * 1.25 + 0.25)) continue;     // silêncio se mede pelo volume do trecho
+      if (still[t] || !(s.sum[t] > Math.max(0.03 * near[t], least) && f[t] > floor[t] * 1.25 + 0.25)) continue;     // silêncio se mede pelo volume do trecho
       let best = true;
       for (let k = Math.max(0, t - 4); k <= Math.min(s.n - 1, t + 4); k++) if (f[k] > f[t]) best = false;
       if (best) out.push(t);
@@ -94,7 +122,7 @@ function onsets(s) {
   const first = tops(flux), has = new Uint8Array(s.n + 11);
   for (const t of first) has.fill(1, t, t + 11);            // cinco quadros para cada lado
   const peaks = [...first, ...tops(wide).filter(t => !has[t + 5])].sort((a, b) => a - b);
-  return { flux, hit: flux.map((x, i) => x + wide[i]), peaks };
+  return { flux, hit: flux.map((x, i) => x + wide[i]), peaks, still };
 }
 
 /* ------------------------------------------------ andamento */
@@ -194,6 +222,20 @@ function notesOnly(at, fr, born) {                          // tira a bateria; a
   }
   return keep.length < 8 ? at.map((_, i) => i) : keep;      // só percussão: melhor a batida do que nada
 }
+// Quantas notas juntas em cada ataque: 3 nos fortes e cheios, 4 nos mais fortes da cabeça do compasso, 5 no fecho; zero é a regra comum.
+// Depois de 4 compassos, no máximo uma por compasso.
+function bigChords(at, force, born) {
+  const spread = born.map(w => { let a = 0, b = 0; for (const x of w) { a += x; b += x * x; } return a * a / (b + 1e-12); });
+  const third = percentile(force, 90), fourth = percentile(force, 97), half = percentile(force, 50), wide = percentile(spread, 50);
+  let was = 0;
+  return at.map((q, i) => {
+    const last = i === at.length - 1, free = q >= RES * 16 && q - was >= RES * 4;
+    if (last && force[i] >= half) return 5;
+    if (!(free && q % RES === 0 && spread[i] > wide && force[i] > third)) return 0;
+    was = q;
+    return force[i] > fourth && q % (RES * 4) === 0 ? 4 : 3;
+  });
+}
 function pitch(w) {                                         // altura (log2 Hz)
   let sum = 0, all = 0;
   for (let k = 0; k < BINS; k++) { sum += Math.log2((k + LO) * RATE / WIN) * w[k]; all += w[k]; }
@@ -208,7 +250,7 @@ function ring(s, w, a, end) {                               // quadros em que as
   return i;
 }
 
-function expertOf(s, hit, peaks, ms) {
+function expertOf(s, hit, peaks, ms, still) {
   const best = new Map();                                   // ataques -> semicolcheias; na mesma casa fica o mais forte
   for (const p of peaks) {
     const q = Math.round(tickAt(ms, p * 1000 / FPS) / 48) * 48;
@@ -216,8 +258,12 @@ function expertOf(s, hit, peaks, ms) {
   }
   const all = [...best.keys()].sort((a, b) => a - b);
   if (all.length < 8) return null;
-  const sounds = all.map(q => attack(s, best.get(q))), keep = notesOnly(all, all.map(q => best.get(q)), sounds), at = keep.map(i => all[i]);
-  const fr = at.map(q => best.get(q)), born = keep.map(i => sounds[i].w), alt = born.map(pitch), strong = percentile(fr.map(t => hit[t]), 78);
+  const sounds = all.map(q => attack(s, best.get(q))), keep = notesOnly(all, all.map(q => best.get(q)), sounds);
+  let at = keep.map(i => all[i]);
+  let fr = at.map(q => best.get(q)), born = keep.map(i => sounds[i].w), alt = born.map(pitch), force = fr.map(t => hit[t]), big = bigChords(at, force, born);
+  const strong = percentile(force, 78), when = at.map(q => timeAt(ms, q)), clear = v => v.filter((_, i) => free[i]);       // 300 ms livres em volta da combinação: é o tempo de armar a mão
+  const free = at.map((_, i) => big[i] || !big.some((b, j) => b && Math.abs(j - i) < 5 && Math.abs(when[j] - when[i]) < 300));
+  [at, fr, born, alt, force, big] = [at, fr, born, alt, force, big].map(clear);
   let from = 0, to = 0;
   return at.map((q, i) => {
     const bar = Math.floor(q / (RES * 4));
@@ -225,13 +271,15 @@ function expertOf(s, hit, peaks, ms) {
     while (to < at.length && Math.floor(at[to] / (RES * 4)) <= bar + 2) to++;
     let below = 0;                                          // posição na altura do trecho: quanto mais agudo, mais à direita
     for (let j = from; j < to; j++) if (alt[j] < alt[i]) below++;
-    const lane = Math.min(4, Math.floor(below * 5 / (to - from))), gap = (i + 1 < at.length ? at[i + 1] : q + RES * 2) - q;
+    const lane = Math.min(4, Math.floor(below * 5 / (to - from))), alone = still[Math.min(s.n - 1, fr[i] + 24)];
+    const gap = (i + 1 < at.length ? at[i + 1] : q + RES * (alone ? 16 : 2)) - q;
     let len = 0;
-    if (gap >= RES) {                                       // sustenta enquanto a própria nota soa, no máximo um compasso
-      const span = Math.min(gap, RES * 4), end = Math.min(s.n - 1, Math.floor(timeAt(ms, q + span) * FPS / 1000));
+    if (gap >= RES) {                                       // sustenta enquanto a própria nota soa, no máximo um compasso; sozinha, quatro
+      const span = Math.min(gap, RES * (alone ? 16 : 4)), end = Math.min(s.n - 1, Math.floor(timeAt(ms, q + span) * FPS / 1000));
       len = Math.floor(span * ring(s, born[i], fr[i] + 3, end) / Math.max(1, end - fr[i]) / 24) * 24 - 24;
       if (len < RES / 2) len = 0;
     }
+    if (big[i]) return [q, len, (1 << big[i]) - 1 << Math.min(lane, 5 - big[i])];      // seguidas, a partir da pista da nota
     return [q, len, 1 << lane | (hit[fr[i]] > strong && q % RES === 0 ? 1 << (lane + 2 < 5 ? lane + 2 : lane - 2) : 0)];
   });
 }
@@ -254,17 +302,29 @@ function reduce(expert, ms, minMs, width, chord) {
     kept.push(n);
     last = n[0];
   });
-  const masks = squeeze(kept.map(n => n[2]), width, chord);
+  let big = -RES * 16;
+  const masks = squeeze(kept.map(([t, , m], i) => {         // no Difícil, combinação de 3 é rara: uma a cada 4 compassos, e a do fecho
+    const ls = lanes(m);
+    if (chord < 3 || ls.length < 3) return m;
+    if (t - big >= RES * 16 || i === kept.length - 1) { big = t; return m; }
+    return 1 << ls[0] | 1 << ls[ls.length - 1];
+  }), width, chord);
   return kept.map(([t, len], i) => [t, i + 1 < kept.length ? Math.min(len, Math.max(0, kept[i + 1][0] - t - RES / 8)) : len, masks[i]]);
 }
 
 function squeeze(masks, width, chord = 2) {                 // menos trilhas com o mesmo desenho da melodia
   let was = null, now = null;
   return masks.map(mask => {
-    const all = lanes(mask), ls = chord === 1 || all.length === 1 ? [all[0]] : [all[0], all[all.length - 1]];
+    const all = lanes(mask);
+    if (chord > 2 && all.length > 2) {                      // combinação grande: seguidas, quantas couberem
+      const n = Math.min(all.length, chord, width);
+      was = all; now = null;
+      return (1 << n) - 1 << Math.min(all[0], width - n);
+    }
+    const ls = chord === 1 || all.length === 1 ? [all[0]] : [all[0], all[all.length - 1]];
     let dst = ls.map(l => Math.floor((l * (width - 1) * 2 + 4) / 8));
     if (dst.length === 2 && dst[0] === dst[1]) { if (dst[1]) dst[0]--; else dst[1]++; }
-    if (dst.length === 1 && was?.length === 1 && ls[0] !== was[0] && now.length === 1 && dst[0] === now[0]) {
+    if (dst.length === 1 && was?.length === 1 && ls[0] !== was[0] && now?.length === 1 && dst[0] === now[0]) {
       const up = ls[0] > was[0] ? 1 : -1;
       dst = [dst[0] + up >= 0 && dst[0] + up < width ? dst[0] + up : dst[0] - up];
     }
@@ -292,16 +352,16 @@ function six(notes) {                                       // o laranja sobe pa
 export function transcribe(pcm, lead = 0, step = () => {}) {
   const fail = code => Object.assign(new Error(code), { code });
   if (pcm.length < RATE * 15) throw fail('curta');
-  const s = spectrum(pcm, step), { flux, hit, peaks } = onsets(s);
+  const s = spectrum(pcm, step), { flux, hit, peaks, still } = onsets(s);
   if (peaks.length < 8) throw fail('muda');
-  const ms = grid(findBeats(flux)), expert = expertOf(s, hit, peaks, ms);
+  const ms = grid(findBeats(flux)), expert = expertOf(s, hit, peaks, ms, still);
   if (!expert) throw fail('muda');
   step(0.97);
-  const sets = [reduce(expert, ms, 650, 3, 1), reduce(expert, ms, 340, 4, 2), reduce(expert, ms, 170, 5, 2), expert];
+  const sets = [reduce(expert, ms, 650, 3, 1), reduce(expert, ms, 340, 4, 2), reduce(expert, ms, 170, 5, 3), expert];
   const last = expert[expert.length - 1][0], time = tick => Math.round(timeAt(ms, tick)) + lead;
   let end = 0;
   const notes = sets.map(set => {
-    const five = set.map(n => n[2]), two = squeeze(five, 2), four = squeeze(five, 4), sixth = six(set);
+    const five = set.map(n => n[2]), two = squeeze(five, 2), four = squeeze(five, 4, 5), sixth = six(set);
     const flags = set.map(([t, , m], i) => {                // 1 HO-PO; 2 e 4 frase de Star Power: 2 compassos a cada 12
       const p = Math.floor((t - RES * 32) / (RES * 48)) * RES * 48 + RES * 32, star = t >= RES * 32 && p < last - RES * 8 && t < p + RES * 8;
       const hopo = i && t - set[i - 1][0] <= 65 && m !== set[i - 1][2] && (m & m - 1) === 0;

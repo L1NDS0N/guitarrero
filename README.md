@@ -178,6 +178,21 @@ python3 tools/pipeline/lyrics_baker.py songs_input/MinhaMusica    # mostra os ve
 Na **web** e no **Android**, o jogo busca no LRCLIB quando a música começa e guarda no aparelho. A busca envia só o
 título, o artista e a duração. As letras do Baião do Quintal e do Coco do Lobisomem são do projeto, em `assets/lyrics/`.
 
+### Tocar na tela, com dois polegares
+
+Combinação de 3, 4 ou 5 notas vira **dois botões, um de cada lado, e uma seta**: aperte os dois e arraste para onde ela aponta.
+
+<img src="docs/arrastar.png" width="640" alt="Dois botões acesos no celular, cada um com uma seta para cima">
+
+| Notas juntas | O que fazer |
+|---|---|
+| 3 | Os dois botões e um polegar arrasta |
+| 4 | Os dois botões e os dois arrastam |
+| 5, no fecho | Os dois botões e os dois para cima |
+
+Em **Opções**, desligados de fábrica: **Só com os polegares** põe toda dupla de notas uma de cada lado, e **Notas de arrastar** traz
+setas de vez em quando no Fácil e no Médio, sem castigo para quem não arrastar. Com teclado ou controle, a combinação é tocada inteira.
+
 ### Jogar sem ouvir
 
 Ligue **Jogar sem ouvir** na pausa; na web e no Android, fica em **Opções**, no menu ou na pausa. A borda da tela acende na batida, mais forte

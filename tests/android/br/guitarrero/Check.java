@@ -194,7 +194,28 @@ public final class Check {
             }
             must(c.longest <= 250 && Math.abs(c.at(t) - music) < 50, "relógio engasgado, quadro " + frame + ", degrau " + step + ", paradas " + s[1] + "/" + s[3] + ": " + c.longest + " ms fora, no fim " + (int) (c.at(t) - music));
         }
-        System.out.println("  ok   relógio: 40 engasgos, saltos e leituras ruins, no máximo 200 ms fora; " + runs + " paradas do som, no máximo 250");
+        // A tela para no meio da largada, quando o jogo troca de qualidade, e o som pode parar junto
+        for (int frame : new int[] {16, 45, 85}) for (int gap : new int[] {300, 600, 1100}) for (int lost : new int[] {0, 60, 200, 600}) for (int early : new int[] {0, 60}) for (int seed = 0; seed < 20; seed++, runs++) {
+            Random r = new Random(seed);
+            Clock c = new Clock();
+            long t = 5000, since = -1, off = 0;
+            double music = -90;
+            boolean done = false;
+            c.start(0, t);
+            while (t < 9000) {
+                int dt = frame - frame / 4 + r.nextInt(frame / 2 + 1);
+                boolean stop = !done && t > 6500;
+                if (stop) { dt = gap; done = true; }
+                t += dt;
+                music += stop ? dt - Math.min(lost, gap) : dt;
+                if (!done && t > 6500) music -= early;      // já vinha saindo do lugar quando a tela parou
+                c.read((int) Math.max(0, Math.floor(music / 23) * 23), t);
+                if (t < 6400) continue;
+                if (Math.abs(c.at(t) - music) > 60) { if (since < 0) since = t; off = Math.max(off, t - since); } else since = -1;
+            }
+            must(c.longest <= 250 && off <= 250, "relógio depois da tela parada, quadro " + frame + ", parada " + gap + ", som perdeu " + lost + ": " + c.longest + " e " + off + " ms fora");
+        }
+        System.out.println("  ok   relógio: 40 engasgos, saltos e leituras ruins, no máximo 200 ms fora; " + runs + " paradas do som ou da tela, no máximo 250");
     }
 
     /** Vibra na batida e no erro, escreve o "IUUUH!" e desliga na pausa. */

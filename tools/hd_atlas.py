@@ -52,6 +52,7 @@ def main(gen, outdir):
     jobs = [(f"make_{n}",) for n in ("eyes", "yard", "band", "notes", "highway", "faces", "hud", "powers")]
     jobs += [("make_ghost", n, f) for n, k in g.GAIT.items() for f in range(k)]
     jobs += g.animal_jobs()
+    g.CROPS = json.loads((gen / "crops.json").read_text())
     art = fire()
     with ProcessPoolExecutor(3) as ex:
         for part in ex.map(big, jobs):

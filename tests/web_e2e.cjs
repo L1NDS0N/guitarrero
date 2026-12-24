@@ -466,6 +466,12 @@ const cases = {
       return b.filter(x => x > 4000 && a.some(y => Math.abs(y - 2000 - x) < 50)).length / b.filter(x => x > 4000).length;
     });
     assert(near > 0.9, `batidas no lugar: ${near}`);
+    const tone = await p.evaluate(async () => {              // e os acordes têm a raiz certa quase sempre
+      const got = guitarrero.chart.chords, c = await (await fetch('data/charts/coco-do-lobisomem.json')).json(), b = c.beats.filter(x => x > 4000);
+      const root = (l, t) => l.findLast(x => x[0] <= t)?.[1].match(/^[A-G][#b]?/)[0];
+      return b.filter(x => root(got, x + 2150) === root(c.chords, x + 150)).length / b.length;
+    });
+    assert(tone > 0.8, `acordes certos: ${tone}`);
     await p.click('#voltar-menu');
     await p.getByRole('button', { name: 'Minhas Músicas' }).click();
     for (let i = 2; i--;) for (const again of ['Apagar', 'Apagar mesmo?']) await p.locator('#estudio-lista li').first().getByText(again, { exact: true }).click();

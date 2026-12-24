@@ -1,12 +1,20 @@
 // Bichos do quintal: visitas pelo chão, visitas pelo ar e quem mora ali. Só figuras prontas (tools/animals.py), nada de 3D.
 #include "scene_int.h"
+#include "assets_gen.h"
 
 static int tm;
+
+// Os quadros vêm sem as bordas vazias (crop): devolve cada um ao seu lugar no desenho inteiro, de tamanho w por h
+static void figure(int id, int x, int y, int z, int w, int h, Rgb c, int flags, int bias) {
+	const Crop *k = &crop[id - CROP_FIRST];
+	int dx = w * (2 * k->x + k->w - k->fw) / (2 * k->fw);
+	billboard(id, x + (flags & F_FLIP ? -dx : dx), y - h * (k->fh - k->y - k->h) / k->fh, z, w * k->w / k->fw, h * k->h / k->fh, c, flags, bias);
+}
 
 // Figura com sombra no chão. y negativo = no ar.
 static void put(int id, int x, int y, int z, int w, int h, int flip) {
 	Rgb c = lit(RGB(156, 150, 142), 1350 + light_at(x, z), 800);
-	billboard(id, x, y, z, w, h, c, flip ? F_FLIP : 0, 0);
+	figure(id, x, y, z, w, h, c, flip ? F_FLIP : 0, 0);
 	DVECTOR q[4];
 	int k = w * 3 / 8, dx = x / 12, lift = -y / 6;
 	if (lift > k * 2 / 3) return;
@@ -32,17 +40,19 @@ static const struct {
 	int16_t gap, at[2], dur[2];            // distância entre eles; onde param (do lado de fora para dentro) e por quanto tempo
 } pet[NWALK] = {
 	[JUMENTO]    = {SPR_JUMENTO0,    6, 4, 22, 425, 330,  3, 139, 1560, 1,  1, 1,   0, {610, 430}, {420, 1500}},
-	[PREA]       = {SPR_PREA0,       4, 0,  1, 140,  84, 12, 105, 1780, 4,  0, 0, 210, {440, -420}, {70, 90}},
-	[BODE]       = {SPR_BODE0,       4, 2, 16, 330, 295,  4, 116, 1960, 1,  1, 1,   0, {470,    0}, {330, 0}},
+	[PREA]       = {SPR_PREA0,       6, 0,  1, 140,  84, 12, 105, 1780, 4,  0, 0, 210, {440, -420}, {70, 90}},
+	[BODE]       = {SPR_BODE0,       6, 2, 16, 330, 295,  4, 116, 1960, 1,  1, 1,   0, {470,    0}, {330, 0}},
 	[CORAL]      = {SPR_CORAL0,      4, 0,  1, 300,  72,  4, 120, 1500, 1,  0, 0,   0, {  0,    0}, {0, 0}},
-	[GUINE]      = {SPR_GUINE0,      4, 2, 11, 150, 143,  3,  54, 1700, 3,  0, 0, 170, {330, -640}, {200, 200}},
-	[TATU]       = {SPR_TATU0,       4, 2,  7, 190, 108,  3,  58, 1500, 1,  0, 1,   0, {400,    0}, {300, 0}},
-	[CALANGO]    = {SPR_CALANGO0,    2, 4,  9, 180,  77, 10,  51, 1330, 1,  0, 1,   0, {345,    0}, {700, 0}},
+	[GUINE]      = {SPR_GUINE0,      6, 2, 11, 150, 143,  3,  54, 1700, 3,  0, 0, 170, {330, -640}, {200, 200}},
+	[TATU]       = {SPR_TATU0,       6, 2,  7, 190, 108,  3,  58, 1500, 1,  0, 1,   0, {400,    0}, {300, 0}},
+	[CALANGO]    = {SPR_CALANGO0,    4, 4,  9, 180,  77, 10,  51, 1330, 1,  0, 1,   0, {345,    0}, {700, 0}},
 	[CORRECAMPO] = {SPR_CORRECAMPO0, 4, 0,  1, 380,  90, 11, 155, 1850, 1,  0, 0,   0, {  0,    0}, {0, 0}},
 	[SAPO]       = {SPR_SAPO0,       1, 2, 38, 120, 102,  5,   1, 1360, 1,  0, 1,   0, {360,    0}, {600, 0}},
 };
 // x = distância andada para dentro (na volta, para fora); os outros do bando vêm gap atrás
 static struct { int on, kind, side, x, stop, t, out, wait, turn; } g;
+static int pace, turned;                     // embalo do passo (0..4096) e quanto falta da meia-volta
+#define TURN 18
 
 static void walk_step(int upset) {
 	if (!g.on) {
@@ -50,11 +60,18 @@ static void walk_step(int upset) {
 		static const uint8_t queue[] = {JUMENTO, PREA, CORAL, BODE, GUINE, CALANGO, CORRECAMPO, SAPO, TATU};
 		g.kind = queue[g.turn++ % sizeof(queue)];
 		g.side = pet[g.kind].side ? pet[g.kind].side : (rnd() & 1) ? 1 : -1;
-		g.on = 1; g.stop = g.t = g.out = 0;
+		g.on = 1; g.stop = g.t = g.out = turned = 0; pace = 4096;
 		g.x = edge(pet[g.kind].z, pet[g.kind].w);
 		return;
 	}
-	int k = g.kind, v = pet[k].speed * frame_dt;
+	int k = g.kind, v, was = g.out || (k == BODE && g.t);
+	// ninguém arranca nem para de estalo: embala ao sair e freia ao chegar
+	int left = !g.out && g.stop < 2 && pet[k].dur[g.stop] ? g.x - pet[k].at[g.stop] : 9999, room = pet[k].speed * 14;
+	pace = g.t ? 0 : clampi(pace + 160 * frame_dt, 0, left < room ? 900 + left * 3196 / room : 4096);
+	if (turned > 0) { turned -= frame_dt; pace = 0; }
+	static int rest;
+	rest += k == SAPO ? pet[k].speed * frame_dt << 12 : pet[k].speed * frame_dt * pace;
+	v = rest >> 12; rest &= 4095;
 	if (upset && pet[k].back && !g.out) { g.out = 1; g.t = 0; }     // susto: vai embora
 	if (k == SAPO && !g.t) {                     // aos pulos
 		int c = tm % 54;
@@ -69,6 +86,7 @@ static void walk_step(int upset) {
 		if (g.stop < 2 && pet[k].dur[g.stop] && g.x <= pet[k].at[g.stop]) { g.x = pet[k].at[g.stop]; g.t = pet[k].dur[g.stop]; }
 		if (g.x + (pet[k].count - 1) * pet[k].gap < -edge(pet[k].z, pet[k].w)) g.on = 0;
 	}
+	if ((g.out || (k == BODE && g.t)) != was) turned = TURN;
 	if (!g.on) g.wait = 150 + rnd() % 150;
 }
 
@@ -99,7 +117,13 @@ static void walk_draw(void) {
 			f = step % pet[k].cycle * n / pet[k].cycle;
 			if (k == PREA) y = -(isin(step % pet[k].cycle * 2048 / pet[k].cycle) * 16 >> 12);
 		}
-		put(pet[k].spr + f, g.side * x, y, z, w, hh, flip);
+		int ww = w, ff = flip;
+		if (turned > 0) {                        // meia-volta: a figura estreita, vira e abre
+			int c = icos((TURN - turned) * 2048 / TURN);
+			ff ^= c > 0; ww = w * (c < 0 ? -c : c) >> 12;
+			if (ww < w / 6) ww = w / 6;
+		}
+		put(pet[k].spr + f, g.side * x, y, z, ww, hh, ff);
 	}
 }
 
@@ -112,57 +136,70 @@ static struct { int on, kind, t, side, host, wait, turn; } a;
 #define IN  200                                // pousar e ir embora sem pressa
 #define OUT 170
 
+// Quadros (animals.py): 6 do bater de asas, depois os de frear e os de pousado
+#define BRAKE 6
+#define PERCH 8
+
 static void fly_step(int upset) {
-	static const int16_t stay[NFLY] = {1000, 620, 1000, 0};
+	static const int16_t stay[NFLY] = {1000, 620, 1000, 330};
 	if (!a.on) {
 		if ((a.wait -= frame_dt) > 0 || upset) return;
 		static const uint8_t hosts[2][3] = {{3, 1, 4}, {6, 5, 2}};
 		a.kind = a.turn % NFLY;
 		a.host = hosts[a.kind == PERIQUITO][a.turn / NFLY % 3];
-		a.side = a.kind <= PERIQUITO && a.kind != RIBACA ? (shoulder[a.host].x < 0 ? -1 : 1) : (rnd() & 1) ? 1 : -1;
+		a.side = a.kind == PAPAGAIO || a.kind == PERIQUITO ? (shoulder[a.host].x < 0 ? -1 : 1) : (rnd() & 1) ? 1 : -1;
 		a.turn++;
 		a.on = 1; a.t = 0;
 		return;
 	}
 	a.t += frame_dt;
 	int leave = IN + stay[a.kind];
-	if (upset && a.kind != CORUJA && a.t > IN && a.t < leave) a.t = leave;
-	if (a.kind == CORUJA ? a.t * 9 > 2 * edge(3000, 330) : a.t >= leave + OUT + 60) { a.on = 0; a.wait = 200 + rnd() % 200; }
+	if (upset && a.t > IN + 60 && a.t < leave) a.t = leave;
+	if (a.t >= leave + OUT + 60) { a.on = 0; a.wait = 200 + rnd() % 200; }
 }
 
-// Voo entre a beira da tela (k = 0) e o pouso (k = 4096), num arco que freia ao chegar
-static P3 path(P3 to, int side, int k, int i) {
-	int e = 4096 - k, far = side * edge(to.z, 160) + side * i * 60;
+// Voo entre a beira da tela (k = 0) e o pouso (k = 4096), num arco que freia ao chegar. near: distância da câmera na beira
+static P3 path(P3 to, int side, int k, int i, int near) {
+	int e = 4096 - k, far = side * edge(near, 260) + side * i * 60, up = near * 11 / 32 + i * 40;
 	k = 4096 - (e * e >> 12);
-	return (P3) {far + ((to.x - far) * k >> 12), -720 - i * 40 + ((to.y + 720 + i * 40) * (k * k >> 12) >> 12), to.z};
+	return (P3) {far + ((to.x - far) * k >> 12), -up + ((to.y + up) * (k * k >> 12) >> 12), near + ((to.z - near) * k >> 12)};
 }
 
-static void bird(int spr, int w, int h, P3 to, int i, int t, int leave, int perch, int bias) {
-	int late = i * 14, flip = a.side > 0;
-	Rgb c;
-	if (t < IN + late || t > leave + late) {
-		int k = t < IN + late ? (t - late) * 4096 / IN : 4096 - (t - leave - late) * 4096 / OUT;
-		if (k <= 0) return;
-		P3 p = path(to, a.side, k, i);
-		c = lit(RGB(156, 150, 142), 1900 + light_at(p.x, p.z), 900);
-		billboard(spr + (tm / 4 + i * 3) % 4, p.x, p.y, p.z, w, h, c, t > IN + late ? !flip : flip, bias);
-		return;
-	}
-	c = lit(RGB(156, 150, 142), 1900 + light_at(to.x, to.z), 900);
-	billboard(spr + 4 + perch, to.x, to.y, to.z, w, h, c, flip ^ (i & 1), bias);
+static Rgb plume = RGB(156, 150, 142);
+static void bird(int spr, int w, int h, P3 to, int i, int t, int leave, int perch, int bias, int beat, int over) {
+	int near = over ? 1700 : to.z, late = i * 14, flip = a.side > 0, f = perch;
+	P3 p = to;
+	t -= late;
+	if (t < IN) {
+		if (t <= 0) return;
+		p = path(to, a.side, t * 4096 / IN, i, near);
+		int c = (t / beat + i * 2) % 30;       // quatro batidas e um respiro, planando
+		f = t > IN - 34 ? BRAKE + over + (t / 7 & 1) : c >= 24 && over ? BRAKE : c % 6;
+	} else if (t > leave) {
+		int u = t - leave;
+		if (u >= OUT) return;
+		p = path(to, over ? -a.side : a.side, 4096 - u * 4096 / OUT, i, near);
+		if (!over) flip = !flip;
+		f = u < 10 ? BRAKE + over : (u / (beat > 2 ? beat - 1 : beat) + i * 2) % 6;    // na saída bate mais depressa
+	} else flip ^= i & 1;
+	figure(spr + f, p.x, p.y, p.z, w, h, lit(plume, 1900 + light_at(p.x, p.z), 900), flip ? F_FLIP : 0, bias);
 }
 
 static void fly_draw(void) {
 	if (!a.on) return;
-	if (a.kind == CORUJA) {                      // atravessa o céu, e o povo se benze
-		int x = a.side * (edge(3000, 330) - a.t * 9);
-		static const uint8_t flap[8] = {0, 1, 2, 3, 0, 0, 0, 0};       // bate as asas e plana
-		billboard(SPR_CORUJA0 + flap[tm / 6 & 7], x, -640 + (isin(tm * 22) * 40 >> 12), 3000, 330, 220, lit(RGB(170, 168, 168), 2600 + light_at(x, 3000), 1500), 0, -10);
+	if (a.kind == CORUJA) {                      // pousa na cerca, encara, e o povo se benze
+		P3 to = {815, -160, 3900};
+		int u = a.t - IN, f = 9;
+		plume = RGB(172, 176, 190);              // branca, mesmo na luz do fogo
+		if (u > 50 && u < 290) f = 10;
+		if (u > 314) f = 11;                     // agacha e toma impulso
+		bird(SPR_CORUJA0, 500, 476, to, 0, a.t, IN + 330, f, -4, 5, 1);
+		plume = RGB(156, 150, 142);
 	} else if (a.kind == RIBACA) {
 		for (int i = 0; i < 4; i++) {
 			P3 to = {a.side * (290 + i * 85), 0, 1520 + (i * 7 % 4) * 80};
 			int c = (tm + i * 41) % 130;
-			bird(SPR_RIBACA0, 110, 86, to, i, a.t, IN + 620, c > 70 && (c / 9 & 1), 0);
+			bird(SPR_RIBACA0, 153, 135, to, i, a.t, IN + 620, PERCH + (c > 70 && (c / 9 & 1)), 0, 3, 0);
 		}
 	} else {
 		P3 to = shoulder[a.host];
@@ -170,11 +207,13 @@ static void fly_draw(void) {
 		int small = a.kind == PERIQUITO;
 		to.y += 6;
 		// de tempos em tempos balança a cabeça com a música; no resto, sossega
-		bird(small ? SPR_PERIQUITO0 : SPR_PAPAGAIO0, small ? 115 : 145, small ? 115 : 145, to, 0, a.t, IN + 1000, tm % 420 > 300 && (tm / 14 & 1), -14);
+		if (small) plume = RGB(196, 184, 96);   // o periquito é o papagaio menor e mais claro
+		bird(SPR_PAPAGAIO0, small ? 157 : 198, small ? 157 : 198, to, 0, a.t, IN + 1000, PERCH + (tm % 420 > 300 && (tm / 14 & 1)), -14, 3, 0);
+		plume = RGB(156, 150, 142);
 	}
 }
 
-int pets_omen(void) { int t = a.on && a.kind == CORUJA ? a.t - 40 : 0; return t > 0 ? t : 0; }
+int pets_omen(void) { int t = a.on && a.kind == CORUJA ? a.t - IN - 40 : 0; return t > 0 ? t : 0; }
 
 /* ---------------------------------------------------------------- moradores */
 
@@ -183,7 +222,7 @@ static void locals(const SceneState *s) {
 	int awake = s->star || s->solo || g.on || s->scared, f = awake ? 2 + (tm / 9 & 3) : tm / 50 & 1;
 	put(SPR_CACHORRO0 + f, -400, 0, 2330, 250, 139, 0);
 	// Soim em cima da cerca
-	billboard(SPR_SAGUI0 + (tm / 16 & 3), 300, -120, 3930, 215, 293, lit(RGB(156, 150, 142), 2300, 900), F_FLIP, -2);
+	figure(SPR_SAGUI0 + (tm / 16 & 3), 300, -120, 3930, 215, 293, lit(RGB(156, 150, 142), 2300, 900), F_FLIP, -2);
 	// Vaga-lumes: acendem e apagam devagar, cada um no seu tempo
 	for (int i = 0; i < 6; i++) {
 		int b = isin(tm * 11 + i * 1700);

@@ -98,7 +98,7 @@ def donkey(kind, t):
             n, a = (88, 55 + 1.4 * math.sin(t * TAU)), 62
             mid = (82, 46)
         else:
-            n, a = (84, 24 + b + 1.6 * math.sin(t * 2 * TAU)), 28
+            n, a = (84 + 1.4 * math.cos(t * 2 * TAU), 27 + b + 2.2 * math.sin(t * 2 * TAU)), 28 + 4 * math.sin(t * 2 * TAU + .6)
             mid = (78, 30 + b)
         p.limb([(66, 38 + b), mid, n], 21, 11, GREY)
         p.flush(4.6, **kw)
@@ -120,7 +120,8 @@ def goat(kind, t):
     kw = fur(p, 11)
     coat, dark, white = (176, 126, 84), (92, 60, 42), (236, 224, 202)
     walk = kind == "anda"
-    b = .9 * math.cos(t * 2 * TAU) if walk else 0
+    b = 1.3 * math.cos(t * 2 * TAU) if walk else 0
+    nod = 1.8 * math.sin(t * 2 * TAU) if walk else 0              # a cabeça vai e vem com o passo
     spec = [(20, 42, .5, -1), (46, 42, .25, 1)], [(16, 42, 0, -1), (42, 42, .75, 1)]
     legs(p, spec[0], t, 63, 8 * walk, 4, .6, 11, 13, 7, dark, (40, 32, 30), kw)
     p.poly([(9, 31 + b), (4, 21 + b), (12, 26 + b)], white)
@@ -131,7 +132,7 @@ def goat(kind, t):
     p.flush(3, contact=.08, **kw)
     legs(p, spec[1], t, 64, 8 * walk, 4, .6, 11, 13, 8, coat, (40, 32, 30), kw)
     up = kind == "puxa"                                           # pescoço esticado para o chapéu
-    n = (62, 9 + 1.4 * math.sin(t * TAU)) if up else (58, 17 + b)
+    n = (62, 9 + 1.4 * math.sin(t * TAU)) if up else (58 + nod, 17 - b * .8)
     p.limb([(47, 34 + b), (54, 26 + b), n], 14, 9, coat)
     p.flush(3.4, **kw)
     x, y, k = n[0], n[1], -.45 if up else .32
@@ -194,6 +195,8 @@ def armadillo(kind, t):
     tilt = 5 if dig else 0
     p.limb([(10, 24 - tilt), (4, 27 - tilt), (0, 29)], 4, 1.4, d); p.flush(1.2, **kw)
     legs(p, [(18, 24, .5, -1), (38, 24, 0, 1)], t, 31, 0 if dig else 5, 3, .55, 4, 5, 5, d, None, kw)
+    if not dig:
+        tilt = 1.2 * math.sin(t * 2 * TAU)                        # gingado
     p.blob([(8, 26 - tilt), (11, 14 - tilt), (24, 7 - tilt * .5), (38, 10 + tilt * .4), (45, 20 + tilt), (42, 28), (12, 29)], c)
     p.flush(5, **(kw | {"gloss": .3}))
     for i in range(9):                                            # cintas da carapaça
@@ -201,7 +204,7 @@ def armadillo(kind, t):
         p.limb([(x + 2, 8.6 + abs(i - 4) * .7 - tilt * (1 - i / 8)), (x - .6, 18), (x, 28)], 1, 1, d)
     p.flush(.8, contact=.3)
     legs(p, [(15, 25, 0, -1), (36, 25, .5, 1)], t, 32, 0 if dig else 5, 3, .55, 4, 5, 5, c, None, kw)
-    hy = 27 if dig else 21
+    hy = 27 if dig else 21 + 1.4 * math.sin(t * 2 * TAU + 1)
     p.blob([(40, hy - 6), (47, hy - 5), (57, hy + 3), (56, hy + 5), (46, hy + 5), (40, hy + 3)], d); p.flush(2, **kw)
     p.poly([(41, hy - 4), (41, hy - 11), (45, hy - 5)], c); p.flush(1, **kw)
     eye(p, 48, hy - 1, 1)
@@ -230,88 +233,168 @@ def cavy(t):
 
 
 # ------------------------------------------------------------ aves
-def wing(p, x, y, up, span, cols, kw, w=9):
-    """Asa vista de lado: up de -1 (embaixo) a 1 (em cima); penas em leque."""
-    for i in range(6):
-        k = i / 5
-        ang = up * 1.15 + (k - .3) * .7
-        ln = span * (1 - .42 * k)
-        p.limb([(x - k * w, y), (x - k * w - ln * .5, y - math.sin(ang) * ln * .55), (x - k * w * 1.4 - ln * .86, y - math.sin(ang) * ln)], 5.4, 1.6, cols[min(i // 2, len(cols) - 1)])
-        p.flush(1.3, **kw)
+def wing(p, x, y, t, side, arm, hand, chord, cols, kw, brake=False):
+    """Asa articulada, em três dimensões: braço e mão. Na descida abre inteira; na subida a mão atrasa e dobra para trás.
+
+    side: 1 a de cá, -1 a de lá. cols: mão, braço, penas de cima."""
+    a = t * TAU
+    if brake:                                                     # freando: asas altas e abertas, contra o vento
+        e1, e2, fold = .75 + .25 * math.sin(a), 1.0 + .3 * math.sin(a), 0
+    else:
+        e1, fold = .06 + .8 * math.sin(a), max(0, math.cos(a))
+        e2 = e1 + .75 * math.sin(a - 1.25) - .2 * fold
+    q = lambda v: (x + v[0] + .06 * v[2], y - v[1] + side * v[2] * .42)
+    E = (arm * .16, arm * math.sin(e1), arm * math.cos(e1))
+    ln = hand * (1 - .22 * fold)
+    H = (-.25 - .8 * fold, math.sin(e2), math.cos(e2))
+    W = tuple(E[k] + ln * H[k] for k in range(3))
+    dark = .74 if side < 0 else 1
+    tone = lambda c: tuple(int(v * dark) for v in c)
+    line = lambda a_, b_, u: tuple(a_[k] + (b_[k] - a_[k]) * u for k in range(3))
+    for i in range(5):                                            # penas do braço
+        b = line((0, 0, 0), E, i / 4)
+        p.limb([q(b), q((b[0] - chord, b[1] - chord * .12, b[2]))], chord * .42, chord * .32, tone(cols[1]))
+        p.flush(1.2, **kw)
+    for i in range(7):                                            # penas da mão, em leque até a ponta
+        u = i / 6
+        b = line(E, W, .15 + .75 * u)
+        d = [(-1 * (1 - u) + H[0] * u * .7), (-.1 * (1 - u) + H[1] * u), H[2] * u]
+        n = math.sqrt(sum(v * v for v in d)) or 1
+        ln2 = chord * (1.02 + .1 * math.sin(u * 3)) if u < .95 else chord * .5
+        p.limb([q(b), q(tuple(b[k] + d[k] / n * ln2 for k in range(3)))], chord * .42, chord * .24, tone(mix(cols[1], cols[0], .35 + .65 * u)))
+        p.flush(1.2, **kw)
+    p.limb([q((-chord * .16, 0, 0)), q((E[0] - chord * .16, E[1], E[2])), q((W[0] * .94 - chord * .06, W[1] * .97, W[2] * .97))], chord * .5, chord * .2, tone(cols[2]))
+    p.flush(2, **kw)
 
 
-def parrot(kind, t, small=False):
-    p = Sculpt(44, 44)
-    g, dk = ((120, 206, 60), (54, 140, 50)) if small else ((52, 164, 62), (26, 104, 56))
-    top, blue = ((236, 150, 40), (60, 130, 200)) if small else ((246, 206, 56), (56, 120, 214))
+def lift(t):
+    """O corpo sobe quando a asa desce."""
+    return 1.6 * math.sin(t * TAU + .5)
+
+
+def parrot(kind, t):
+    """Papagaio; menor e mais claro, é o periquito (src/pets.c)."""
+    p = Sculpt(60, 60)
+    g, dk = (52, 164, 62), (26, 104, 56)
+    top, blue = (246, 206, 56), (56, 120, 214)
     kw = dict(grain=p.grain(19, 1.2, 1.3, 4), bump=1.2, gloss=.2)
+    cols = (blue, (190, 40, 34), dk)
     if kind == "voa":
-        up = math.sin(t * TAU)
-        wing(p, 25, 21, up * .8, 17, (dk, blue, (190, 40, 34)), kw)
-        p.limb([(20, 24), (10, 27), (1, 28)], 7, 2.4, dk); p.flush(1.6, **kw)
-        p.blob([(14, 22), (24, 17), (34, 17), (36, 23), (27, 28), (17, 27)], g); p.flush(3, **kw)
-        hx, hy = 36, 17
+        y = lift(t)
+        wing(p, 32, 27 + y, t, -1, 8, 11, 11, cols, kw)
+        p.limb([(26, 30 + y), (15, 32 + y * .6), (3, 32 - y * .5)], 7, 2.2, dk); p.flush(1.6, **kw)
+        p.blob([(20, 28 + y), (30, 24 + y), (40, 24 + y), (42, 29 + y), (33, 34 + y), (23, 33 + y)], g); p.flush(3, **kw)
+        hx, hy = 43, 24 + y * .6
+        front = lambda: wing(p, 33, 28 + y, t, 1, 8, 11, 11, cols, kw)
+    elif kind == "freia":                                         # corpo em pé, pés para a frente
+        wing(p, 28, 27, t, -1, 8, 11, 11, cols, kw, True)
+        p.limb([(25, 38), (17, 45), (11, 52)], 8, 5, dk); p.flush(1.6, **kw)
+        p.limb([(31, 40), (37, 44)], 1.8, 1.8, (90, 84, 84)); p.limb([(28, 41), (33, 46)], 1.8, 1.8, (90, 84, 84)); p.flush(.7)
+        p.blob([(24, 27), (31, 21), (37, 25), (35, 36), (27, 42), (22, 37)], g); p.flush(3.2, **kw)
+        hx, hy = 36, 20
+        front = lambda: wing(p, 28, 29, t, 1, 8, 11, 11, cols, kw, True)
     else:
         b = 1.2 * math.sin(t * TAU)
-        p.limb([(18, 30), (15, 38), (13, 43)], 6, 3, dk); p.flush(1.6, **kw)
-        p.blob([(17, 18 + b), (24, 14 + b), (30, 19 + b), (29, 31), (22, 36), (16, 30)], g); p.flush(3.4, **kw)
-        p.blob([(15, 20 + b), (22, 19 + b), (23, 30), (17, 38), (14, 30)], dk); p.flush(1.8, **kw)
-        p.limb([(16, 29), (16, 37)], 3, 2, blue); p.flush(1, **kw)
-        p.limb([(24, 35), (24, 38)], 1.8, 1.8, (90, 84, 84)); p.limb([(27, 34), (28, 38)], 1.8, 1.8, (90, 84, 84)); p.flush(.7)
-        hx, hy = 27, 12 + b
+        p.limb([(26, 46), (23, 54), (21, 59)], 6, 3, dk); p.flush(1.6, **kw)
+        p.blob([(25, 34 + b), (32, 30 + b), (38, 35 + b), (37, 47), (30, 52), (24, 46)], g); p.flush(3.4, **kw)
+        p.blob([(23, 36 + b), (30, 35 + b), (31, 46), (25, 54), (22, 46)], dk); p.flush(1.8, **kw)
+        p.limb([(24, 45), (24, 53)], 3, 2, blue); p.flush(1, **kw)
+        p.limb([(32, 51), (32, 54)], 1.8, 1.8, (90, 84, 84)); p.limb([(35, 50), (36, 54)], 1.8, 1.8, (90, 84, 84)); p.flush(.7)
+        hx, hy, front = 35, 28 + b, None
     p.ell(hx, hy, 6.4, 6.6, g); p.flush(2.6, **kw)
     p.blob([(hx - 3, hy - 5.6), (hx + 2, hy - 6.6), (hx + 6, hy - 2), (hx + 3, hy + 3), (hx - 1, hy)], top); p.flush(1.6, contact=.1, **kw)
     p.blob([(hx + 3.6, hy - 2.6), (hx + 9, hy - .6), (hx + 8.6, hy + 4.4), (hx + 6.4, hy + 2), (hx + 3.4, hy + 2.4)], (64, 58, 60)); p.flush(1.2, gloss=.6)
     eye(p, hx + 1.4, hy - 1, 1.2, ring=(240, 232, 214))
+    if front:
+        front()
     return p.done()
 
 
 def dove(kind, t):
-    p = Sculpt(36, 28)
+    p = Sculpt(50, 44)
     c, d, w = (172, 142, 122), (116, 94, 86), (224, 196, 180)
     kw = dict(grain=p.grain(23, .3, 1.2, 4), bump=1)
+    cols, front = (d, c, c), None
     if kind == "voa":
-        up = math.sin(t * TAU)
-        wing(p, 20, 14, up * .85, 13, (d, c, w), kw, 7)
-        p.limb([(14, 16), (6, 18), (1, 18)], 5, 2.6, d); p.flush(1.2, **kw)
-        p.blob([(9, 15), (18, 11), (27, 12), (28, 16), (20, 19), (12, 18)], c); p.flush(2.4, **kw)
-        hx, hy = 29, 11
+        y = lift(t) * .8
+        wing(p, 28, 20 + y, t, -1, 6, 9, 8.6, cols, kw)
+        p.limb([(21, 23 + y), (13, 24 + y), (5, 24 - y * .4)], 5, 3.4, d); p.flush(1.2, **kw)
+        p.blob([(16, 22 + y), (25, 18 + y), (34, 19 + y), (35, 23 + y), (27, 26 + y), (19, 25 + y)], c); p.flush(2.4, **kw)
+        hx, hy = 36, 18 + y * .7
+        front = lambda: wing(p, 28, 21 + y, t, 1, 6, 9, 8.6, cols, kw)
+    elif kind == "freia":
+        wing(p, 25, 21, t, -1, 6, 9, 8.6, cols, kw, True)
+        p.limb([(21, 28), (15, 33), (10, 38)], 6, 6, d); p.flush(1.2, **kw)
+        p.limb([(26, 29), (30, 34)], 1.2, 1.2, (190, 80, 70)); p.limb([(24, 30), (27, 36)], 1.2, 1.2, (190, 80, 70)); p.flush(.6)
+        p.blob([(20, 24), (26, 16), (32, 18), (31, 26), (24, 32), (19, 30)], c); p.flush(2.6, **kw)
+        hx, hy = 31, 14
+        front = lambda: wing(p, 25, 22, t, 1, 6, 9, 8.6, cols, kw, True)
     else:
         peck = t >= .5                                            # um quadro de cabeça em pé, outro bicando
-        p.limb([(17, 20), (17, 26)], 1.2, 1.2, (190, 80, 70)); p.limb([(20, 20), (21, 26)], 1.2, 1.2, (190, 80, 70)); p.flush(.6)
-        p.limb([(12, 15), (5, 17), (1, 18)], 5, 2.6, d); p.flush(1.2, **kw)
-        p.blob([(7, 15), (15, 9), (25, 11), (27, 17), (19, 22), (10, 20)], c); p.flush(2.8, **kw)
-        p.blob([(6, 16), (14, 11), (20, 14), (14, 19), (8, 18)], d); p.flush(1.4, **kw)
-        hx, hy = (30, 21) if peck else (28, 7)
-        p.limb([(24, 13), (hx - 1, hy)], 7, 5, w); p.flush(1.8, **kw)
-    p.ell(hx, hy, 3.7, 3.6, w if kind != "voa" else c); p.flush(1.6, **kw)
-    down = kind != "voa" and t >= .5
+        p.limb([(24, 36), (24, 42)], 1.2, 1.2, (190, 80, 70)); p.limb([(27, 36), (28, 42)], 1.2, 1.2, (190, 80, 70)); p.flush(.6)
+        p.limb([(19, 31), (12, 33), (8, 34)], 5, 2.6, d); p.flush(1.2, **kw)
+        p.blob([(14, 31), (22, 25), (32, 27), (34, 33), (26, 38), (17, 36)], c); p.flush(2.8, **kw)
+        p.blob([(13, 32), (21, 27), (27, 30), (21, 35), (15, 34)], d); p.flush(1.4, **kw)
+        hx, hy = (37, 37) if peck else (35, 23)
+        p.limb([(31, 29), (hx - 1, hy)], 7, 5, w); p.flush(1.8, **kw)
+    p.ell(hx, hy, 3.7, 3.6, c if front else w); p.flush(1.6, **kw)
+    down = not front and t >= .5
     p.poly([(hx + 3, hy - 1), (hx + (4 if down else 7.4), hy + (6.6 if down else .8)), (hx + (0 if down else 3), hy + (3 if down else 1.6))], (60, 48, 48)); p.flush(.6)
     eye(p, hx + 1, hy - .7, .9)
     p.ell(hx - 3.4, hy + 2.6, 1.4, .7, (40, 34, 40)); p.flush(.5, contact=0)
+    if front:
+        front()
     return p.done()
 
 
-def owl(t):
-    """Rasga-mortalha: coruja branca, de frente para quem olha enquanto passa."""
-    p = Sculpt(72, 48)
+def owl(kind, t):
+    """Rasga-mortalha: coruja branca. Voa de lado, com a cara virada para o quintal; freia, pousa e encara."""
+    p = Sculpt(84, 80)
     kw = dict(grain=p.grain(29, 1.2, 1.4, 5), bump=1.2)
-    up, cream, tan = math.sin(t * TAU), (246, 238, 220), (206, 160, 100)
-    for s in (-1, 1):
-        for i in range(7):
-            k = i / 6
-            ln = 31 * (1 - .5 * k)
-            ang = up * .75 - k * 1.05
-            x, y = 36 + s * 6, 20 + k * 6
-            p.limb([(x, y), (x + s * ln * .55 * math.cos(ang * .6), y - math.sin(ang) * ln * .62), (x + s * ln * math.cos(ang), y - math.sin(ang) * ln)], 6.4, 2.4, mix(cream, tan, .75 - k * .5))
-            p.flush(1.5, **kw)
-    p.poly([(31, 32), (41, 32), (43, 45), (36, 47), (29, 45)], tan); p.flush(1.6, **kw)
-    p.blob([(28, 20), (36, 14), (44, 20), (43, 32), (36, 39), (29, 32)], cream); p.flush(4, **kw)
-    p.ell(36, 14, 9, 8.6, tan); p.flush(2.6, **kw)
-    p.blob([(28.6, 11), (33, 8), (36, 11), (39, 8), (43.4, 11), (42, 18), (36, 23), (30, 18)], (255, 250, 238)); p.flush(1.8, contact=.4, **kw)
-    for s in (-1, 1):
-        eye(p, 36 + s * 3.6, 14, 1.9, (16, 10, 12))
-    p.poly([(34.8, 15.6), (37.2, 15.6), (36, 20)], (226, 178, 130)); p.flush(.8)
+    cream, tan, brown = (246, 238, 220), (206, 160, 100), (150, 108, 66)
+    cols, front = (tan, mix(cream, tan, .45), mix(tan, brown, .35)), None
+
+    def face(x, y, turn):                                         # turn: 0 de perfil, 1 de frente
+        p.ell(x, y, 9.4, 9, tan); p.flush(2.8, **kw)
+        o = 3.4 * (1 - turn)
+        p.blob([(x - 7.6 + o * 1.4, y - 2), (x - 3 + o, y - 6), (x + o, y - 3.4), (x + 3 + o * .8, y - 6), (x + 7.6 + o * .3, y - 2), (x + 6 + o * .4, y + 4), (x + o, y + 8), (x - 6 + o * 1.4, y + 4)], (255, 250, 238)); p.flush(1.8, contact=.4, **kw)
+        eye(p, x - 3.6 + o * 1.2, y, 1.9 - .5 * (1 - turn), (16, 10, 12)); eye(p, x + 3.6 + o * .7, y, 1.9, (16, 10, 12))
+        p.poly([(x - 1.2 + o, y + 1.6), (x + 1.2 + o, y + 1.6), (x + o * 1.2, y + 5.6)], (226, 178, 130)); p.flush(.8)
+
+    if kind in ("voa", "plana"):
+        y = 4 + (lift(t) * 1.3 if kind == "voa" else 0)
+        t = t if kind == "voa" else .03
+        wing(p, 46, 34 + y, t, -1, 12, 17, 15, cols, kw)
+        p.poly([(24, 34 + y), (24, 41 + y), (8, 43 - y * .5), (7, 36 - y * .5)], tan); p.flush(1.8, **kw)
+        p.limb([(28, 42 + y), (18, 44 + y)], 3.4, 2.4, cream); p.flush(1.2, **kw)           # pés recolhidos
+        p.blob([(20, 36 + y), (34, 29 + y), (52, 29 + y), (56, 37 + y), (46, 44 + y), (28, 44 + y)], cream); p.flush(4.4, **kw)
+        p.blob([(21, 35 + y), (34, 28.6 + y), (51, 29 + y), (48, 34 + y), (30, 37 + y)], tan); p.flush(2, contact=.1, **kw)
+        face(59, 32 + y * .6, .35)
+        front = lambda: wing(p, 46, 35 + y, t, 1, 12, 17, 15, cols, kw)
+    elif kind == "freia":
+        wing(p, 38, 41, t, -1, 12, 17, 15, cols, kw, True)
+        p.poly([(28, 52), (36, 56), (24, 70), (14, 64)], tan); p.flush(1.8, **kw)
+        for x in (40, 45):
+            p.limb([(x - 3, 53), (x + 5, 60)], 3.6, 2.4, cream); p.limb([(x + 5, 60), (x + 8, 62)], 1.6, .8, (120, 100, 90)); p.flush(1.2, **kw)
+        p.blob([(31, 38), (40, 29), (50, 32), (50, 46), (41, 57), (30, 53)], cream); p.flush(4.4, **kw)
+        face(47, 27, .5)
+        front = lambda: wing(p, 37, 43, t, 1, 12, 17, 15, cols, kw, True)
+    else:                                                         # pousada; "olha" encara, "agacha" toma impulso
+        low = 5 if kind == "agacha" else 0
+        p.poly([(36, 60), (48, 60), (46, 75), (38, 75)], tan); p.flush(1.6, **kw)
+        for x in (39, 45):
+            p.limb([(x, 64), (x, 70)], 4, 2.6, cream); p.limb([(x - 2, 70.6), (x + 2.6, 70.6)], 1.8, 1.4, (120, 100, 90)); p.flush(1, **kw)
+        p.blob([(31, 40 + low), (42, 33 + low), (53, 40 + low), (52, 56), (42, 67), (32, 56)], cream); p.flush(4.6, **kw)
+        for k in (-1, 1):                                         # asas fechadas, abraçando o corpo
+            o = 3 if low else 0
+            p.blob([(42 + k * 7, 38 + low), (42 + k * (12.5 + o), 42 + low), (42 + k * (12 + o), 56), (42 + k * 6, 69 - o), (42 + k * 6.6, 54)], mix(tan, brown, .25)); p.flush(2.2, **kw)
+        r = random.Random(4)
+        for _ in range(16):
+            p.ell(42 + r.uniform(-5, 5), r.uniform(47, 60), .7, .7, brown)
+        p.flush(.5, contact=.1)
+        face(42 + (3 if kind == "pousa" else 0), 29 + low, 1 if kind != "pousa" else .2)
+    if front:
+        front()
     return p.done()
 
 
@@ -334,7 +417,7 @@ def guinea(kind, t):
         if ((x - 18) / 14) ** 2 + ((y - 23) / 10.4) ** 2 < 1:
             p.ell(x, y + b, .75, .7, (240, 238, 232))
     p.flush(.5, contact=.1)
-    n = (34, 7 + 1.5 * math.sin(t * TAU)) if yell else (35, 11 + b)
+    n = (34, 7 + 1.5 * math.sin(t * TAU)) if yell else (34 + 3 * math.sin(t * 2 * TAU), 11 - b)
     p.limb([(28, 18 + b), (32, 13 + b), n], 8, 4.4, (96, 98, 126)); p.flush(1.8, **kw)
     p.ell(n[0] + 1, n[1], 4, 3.8, (206, 222, 232)); p.flush(1.6)
     p.poly([(n[0] - 2, n[1] - 3), (n[0], n[1] - 8), (n[0] + 3, n[1] - 3)], (190, 110, 60)); p.flush(.9)
@@ -450,18 +533,17 @@ def marmoset(t):
 HI = 3
 BICHOS = {
     "JUMENTO": (.6, [(donkey, ("anda",), 6), (donkey, ("come",), 2), (donkey, ("deita",), 2)]),
-    "BODE": (.58, [(goat, ("anda",), 4), (goat, ("puxa",), 2)]),
-    "TATU": (.6, [(armadillo, ("anda",), 4), (armadillo, ("cava",), 2)]),
-    "PREA": (.6, [(cavy, (), 4)]),
-    "GUINE": (.56, [(guinea, ("anda",), 4), (guinea, ("grita",), 2)]),
+    "BODE": (.58, [(goat, ("anda",), 6), (goat, ("puxa",), 2)]),
+    "TATU": (.6, [(armadillo, ("anda",), 6), (armadillo, ("cava",), 2)]),
+    "PREA": (.6, [(cavy, (), 6)]),
+    "GUINE": (.56, [(guinea, ("anda",), 6), (guinea, ("grita",), 2)]),
     "CORAL": (.68, [(snake, ("coral",), 4)]),
     "CORRECAMPO": (.62, [(snake, ("campo",), 4)]),
-    "CALANGO": (.75, [(lizard, ("corre",), 2), (lizard, ("diz",), 4)]),
+    "CALANGO": (.75, [(lizard, ("corre",), 4), (lizard, ("diz",), 4)]),
     "SAPO": (.56, [(toad, ("pula",), 1), (toad, ("papo",), 2)]),
-    "PAPAGAIO": (.6, [(parrot, ("voa",), 4), (parrot, ("pousa",), 2)]),
-    "PERIQUITO": (.56, [(parrot, ("voa", True), 4), (parrot, ("pousa", True), 2)]),
-    "RIBACA": (.62, [(dove, ("voa",), 4), (dove, ("cisca",), 2)]),
-    "CORUJA": (.66, [(owl, (), 4)]),
+    "PAPAGAIO": (.6, [(parrot, ("voa",), 6), (parrot, ("freia",), 2), (parrot, ("pousa",), 2)]),
+    "RIBACA": (.62, [(dove, ("voa",), 6), (dove, ("freia",), 2), (dove, ("cisca",), 2)]),
+    "CORUJA": (.62, [(owl, ("voa",), 6), (owl, ("plana",), 1), (owl, ("freia",), 2), (owl, ("pousa",), 1), (owl, ("olha",), 1), (owl, ("agacha",), 1)]),
     "CACHORRO": (.6, [(dog, ("dorme",), 2), (dog, ("olha",), 4)]),
     "SAGUI": (.5, [(marmoset, (), 4)]),
 }

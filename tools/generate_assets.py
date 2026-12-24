@@ -133,6 +133,7 @@ class Sculpt(Pen):
         return finish(self.L.image(), self.w, self.h)
 
 
+CROPS = {}                  # bicho -> (x, y, w, h do recorte, largura e altura do desenho inteiro)
 HD = 1                      # hd_atlas.py aumenta: os desenhos da web saem maiores que os do disco
 V = Vram()
 MANIFEST = {}
@@ -154,6 +155,8 @@ def add(name, img, **kw):
         RECORD.append((name, img, kw))
         return
     MANIFEST[name] = img
+    if "crop" in kw:
+        CROPS[name] = kw.pop("crop")
     V.add(name, img, **kw)
 
 
@@ -609,7 +612,15 @@ def make_ghost(name, f):
 
 def make_animal(name, i):
     import animals
-    add(f"{name}{i}", animals.draw(name, i, animals.HI if HD > 1 else animals.BICHOS[name][0]), dither=True, small=True)
+    im = animals.draw(name, i, animals.HI if HD > 1 else animals.BICHOS[name][0])
+    if HD > 1:                                                    # o mesmo recorte do disco, na proporção
+        x, y, w, h, fw, fh = CROPS[f"{name}{i}"]
+        box = [round(v * n / f) for v, n, f in ((x, im.width, fw), (y, im.height, fh), (x + w, im.width, fw), (y + h, im.height, fh))]
+        return add(f"{name}{i}", im.crop(box))
+    a = np.asarray(im)[..., 3] >= 128                             # sem as bordas vazias; o C devolve ao lugar (figure, pets.c)
+    ys, xs = np.nonzero(a.any(1))[0], np.nonzero(a.any(0))[0]
+    x, y, w, h = int(xs[0]), int(ys[0]), int(xs[-1] - xs[0] + 1), int(ys[-1] - ys[0] + 1)
+    add(f"{name}{i}", im.crop((x, y, x + w, y + h)), dither=True, small=True, crop=(x, y, w, h, *im.size))
 
 
 # ---------------------------------------------------------------- quintal
@@ -1406,6 +1417,8 @@ def main(outdir):
         add(name, img, **kw)
     order = {r[0]: i for i, r in enumerate(todo)}                 # o enum em C conta com quadros consecutivos
     V.items[first:] = sorted(V.items[first:], key=lambda it: order[it[0]])
+    for n in sorted(CROPS, key=order.get):
+        CROPS[n] = CROPS.pop(n)
 
     tdir = ROOT / "assets/tim"
     for old in tdir.glob("*.tim"):
@@ -1423,11 +1436,15 @@ def main(outdir):
          "typedef struct { uint8_t u, v, w, h; uint16_t tpage, clut; } Sprite;",
          "typedef struct { uint8_t u, v, w, adv; } Glyph;", "enum {"]
     L += [f"\tSPR_{n}," for n, _ in V.items] + ["\tSPR_COUNT", "};", "extern const Sprite spr[SPR_COUNT];",
-          "extern const Glyph glyphs[2][256];"]
+          "extern const Glyph glyphs[2][256];",
+          "typedef struct { uint8_t x, y, w, h, fw, fh; } Crop;      // recorte dos bichos dentro do desenho inteiro",
+          f"#define CROP_FIRST SPR_{next(iter(CROPS))}", f"extern const Crop crop[{len(CROPS)}];"]
     L += [f"#define FONT_{'SL'[i]}_H {h}" for i, (h, _) in enumerate(fonts)]
     (outdir / "assets_gen.h").write_text("\n".join(L) + "\n")
     C = ['#include "assets_gen.h"', "const Sprite spr[SPR_COUNT] = {"]
     C += [f"\t{{{i['u']}, {i['v']}, {i['w']}, {i['h']}, 0x{i['tpage']:x}, 0x{i['clut']:x}}}, // {n}" for n, i in V.items]
+    C += ["};", f"const Crop crop[{len(CROPS)}] = {{"] + [f"\t{{{', '.join(map(str, c))}}}, // {n}" for n, c in CROPS.items()]
+    (outdir / "crops.json").write_text(json.dumps(CROPS))
     C += ["};", "const Glyph glyphs[2][256] = {"]
     items = dict(V.items)
     for i, (h, g) in enumerate(fonts):

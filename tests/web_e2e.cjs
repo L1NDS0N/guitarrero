@@ -261,6 +261,55 @@ const cases = {
     assert.strictEqual(asked.length, 2, 'buscou letra que já tinha');
     return [p, 'busca, guarda, desliga na pausa e usa a que vem com a música'];
   },
+  async estudio() {                                         // escolhe arquivos, converte, organiza, toca, recarrega e apaga
+    const demo = path.join(ROOT, 'web/songs'), raw = fs.readFileSync(path.join(demo, 'coco-do-lobisomem.mp3'));
+    const t = s => Buffer.concat([Buffer.from([3]), Buffer.from(s)]), tag = (id, s) => { const b = t(s), h = Buffer.alloc(10); h.write(id); h.writeUInt32BE(b.length, 4); return Buffer.concat([h, b]); };
+    const body = Buffer.concat([tag('TIT2', 'Forró da Vó'), tag('TPE1', 'Zé do Quintal')]), n = body.length;
+    const tagged = Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, n >> 7, n & 127]), body, raw]);
+    const p = await open('?auto');
+    await p.getByRole('button', { name: 'Pôr minhas músicas' }).click();
+    await p.setInputFiles('#estudio-arquivos', [{ name: 'faixa 1.mp3', mimeType: 'audio/mpeg', buffer: tagged }, { name: 'Trio - Frevo_Novo.mp3', mimeType: 'audio/mpeg', buffer: fs.readFileSync(path.join(demo, 'frevo-do-saci.mp3')) },
+      { name: 'texto.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('isto não é som') }]);
+    await p.waitForFunction(() => /2 músicas prontas/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
+    assert.match(await p.textContent('#estudio-aviso'), /texto: O navegador não abriu/);
+    const fields = () => p.locator('#estudio-lista li').evaluateAll(l => l.map(e => [...e.querySelectorAll('input, select')].map(f => f.value).join('/')));
+    assert.deepStrictEqual(await fields(), ['Forró da Vó/Zé do Quintal/Minhas músicas', 'Frevo Novo/Trio/Minhas músicas']);
+    await p.getByLabel('Aba de Forró da Vó').selectOption('Forró do Quintal');
+    await p.getByLabel('Aba de Frevo Novo').selectOption('+');
+    await p.getByLabel('Nome da aba nova').fill('Festa');
+    await p.keyboard.press('Enter');
+    await p.getByRole('button', { name: 'Subir Frevo Novo' }).click();
+    await p.waitForFunction(() => document.querySelector('#estudio-lista input').value === 'Frevo Novo');
+    await shot(p, 'estudio');
+    await p.reload();
+    await p.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    assert.deepStrictEqual(await p.locator('#abas button').allTextContents(), ['Todas as faixas', 'Forró do Quintal', 'Festa']);
+    await p.getByRole('button', { name: 'Festa', exact: true }).click();
+    assert.deepStrictEqual(await p.locator('#lista span').allTextContents(), ['Frevo Novo']);
+    await p.getByRole('button', { name: 'Todas as faixas' }).click();
+    await shot(p, 'estudio-menu');
+    for (const lanes of [2, 6]) {                           // o robô acerta todas: notas possíveis, na ordem e a tempo
+      await begin(p, 'Forró da Vó', 'Expert', lanes);
+      await at(p, 9000);
+      const s = await stat(p);
+      assert(s.total > 100 && s.hits > 10 && s.misses === 0, JSON.stringify(s));
+      if (lanes === 6) await shot(p, 'estudio-jogo');
+      await p.keyboard.press('Escape'); await p.locator('[data-in=pausa] .sair').click();
+    }
+    // O que se ouve bate com as notas: as batidas achadas ficam perto das do chart verdadeiro
+    const near = await p.evaluate(async () => {
+      const a = guitarrero.chart.beats, b = (await (await fetch('data/charts/coco-do-lobisomem.json')).json()).beats;
+      return b.filter(x => x > 4000 && a.some(y => Math.abs(y - 2000 - x) < 50)).length / b.filter(x => x > 4000).length;
+    });
+    assert(near > 0.9, `batidas no lugar: ${near}`);
+    await p.getByRole('button', { name: 'Pôr minhas músicas' }).click();
+    for (let i = 2; i--;) for (const again of ['Apagar', 'Apagar mesmo?']) await p.locator('#estudio-lista li').first().getByText(again, { exact: true }).click();
+    await p.waitForFunction(() => !document.querySelector('#estudio-lista li'));
+    await p.locator('#fechar-estudio').click();
+    assert.strictEqual(await p.locator('#lista button').count(), 5);
+    assert.strictEqual(await p.evaluate(() => new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => { o.result.transaction('files').objectStore('files').count().onsuccess = e => r(e.target.result); }; })), 0);
+    return [p, `tags, nome do arquivo, abas, ordem, jogo e apagar; ${Math.round(near * 100)}% das batidas no lugar`];
+  },
   async rom() {                                             // central de download, com e sem a API do GitHub
     const api = '**/repos/L1NDS0N/guitarrero/releases/latest', url = 'https://github.com/L1NDS0N/guitarrero/releases/download/v9/';
     const p = await open('', { before: q => q.route(api, r => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { tag_name: 'v9.9.9', assets: [

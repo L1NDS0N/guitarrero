@@ -36,7 +36,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 
 ## Mapa
 - `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h` (`sculpt.py` relevo 2D, `render3d.py` CG do menu, `tim.py` VRAM)
-- `shared/phrases.json` frases sorteadas das três versões, só ASCII; `tools/build_phrases.py` gera o C e recusa a que não cabe em 512x240
+- `shared/phrases.json` moldes das frases das três versões, só ASCII (`^` abertura, `*` intensidade, `@` chamamento); `tools/build_phrases.py` gera o C e recusa a que não cabe em 512x240
 - `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
 - `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `scene` cenário, `save` Memory Card

@@ -28,15 +28,15 @@ function drawLyrics(c, now) {                               // verso atual e, em
 function drawMsg(c, star) {
   const age = performance.now() - msg.t, life = 1300 + msg.text.length * 32;
   if (age >= life) return;
-  c.font = '30px "Sancreek"';
-  if (!msg.lines) {                                         // até 440 numa linha só; senão, as duas mais parelhas
+  c.font = '19px "Sancreek"';
+  if (!msg.lines) {                                         // até 330 numa linha só; senão, as duas mais parelhas
     const w = msg.text.split(' '), width = s => c.measureText(s).width, cut = i => [w.slice(0, i).join(' '), w.slice(i).join(' ')];
     msg.lines = [msg.text];
-    if (width(msg.text) > 440) for (let i = 1, best = Infinity; i < w.length; i++) { const m = Math.max(...cut(i).map(width)); if (m < best) { best = m; msg.lines = cut(i); } }
-    msg.fit = Math.min(1, 460 / Math.max(...msg.lines.map(width)));
+    if (width(msg.text) > 330) for (let i = 1, best = Infinity; i < w.length; i++) { const m = Math.max(...cut(i).map(width)); if (m < best) { best = m; msg.lines = cut(i); } }
+    msg.fit = Math.min(1, 360 / Math.max(...msg.lines.map(width)));
   }
-  const size = 30 * msg.fit + Math.max(0, 160 - age) / 8, y = (lyrics.length ? 72 : msg.lines.length > 1 ? 56 : 70) - Math.max(0, age - life + 400) / 20;
-  msg.lines.forEach((s, i) => text(c, s, W / 2, y + i * 31 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
+  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = (lyrics.length ? 62 : 44) - Math.max(0, age - life + 400) / 20;
+  msg.lines.forEach((s, i) => text(c, s, W / 2, y + i * 21 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
 }
 const zAt = d => 1 + d * DEPTH;
 const yAt = z => HY + FAR / z;

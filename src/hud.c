@@ -120,9 +120,9 @@ static void draw_lyrics(void) {
 
 static void draw_msg(Player *p) {
 	if (p->msg_t <= 0) return;
-	int pop = p->msg_t - p->msg_t0 + 10, s = pop > 0 ? 256 + pop * (g.split ? 10 : 26) : 256;
-	int dy = g.split ? 15 : 24, y = (g.split ? 120 : lyrics_on() ? 58 : 44) - (p->msg_t < 20 ? 20 - p->msg_t : 0);
-	if (p->msg.n > 1) y -= dy / 2;
+	int pop = p->msg_t - p->msg_t0 + 10, s = pop > 0 ? 256 + pop * 10 : 256;
+	int dy = 15, y = (g.split ? 120 : lyrics_on() ? 48 : 36) - (p->msg_t < 20 ? 20 - p->msg_t : 0);
+	if (p->msg.n > 1 && g.split) y -= dy / 2;
 	lines_draw(&p->msg, Z_TOP, 0, g.split ? p->side ? 408 : 104 : 256, y, TXT_CENTER, dy, p->sp_on ? RGB(90, 126, 140) : RGB(140, 112, 48), s);
 }
 

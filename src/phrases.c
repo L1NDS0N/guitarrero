@@ -4,17 +4,47 @@
 #define PHRASES_DATA
 #include "phrases.h"
 
-// Sorteio próprio, para as frases não mudarem o que a CPU faz; nunca repete a última do grupo
-const char *phrase(int kind) {
+// Sorteio próprio, para as frases não mudarem o que a CPU faz
+static uint32_t dice(void) {
 	static uint32_t s = 0x9E3779B9;
-	static uint8_t last[PH_COUNT];             // 1 + índice; 0 = nenhuma ainda
-	int n = phrases[kind].n, l = last[kind];
 	s = (s ^ frame_no) * 1103515245 + 12345;
-	int i = (s >> 16) % (l ? n - 1 : n);
-	if (l && i >= l - 1) i++;
-	last[kind] = i + 1;
-	printf("[FRASE] %d %s\n", kind, phrases[kind].s[i]);
-	return phrases[kind].s[i];
+	return s >> 16;
+}
+
+// Baralho: nenhuma volta antes de saírem todas do grupo, e a última não abre a rodada seguinte
+static const char *draw(int kind) {
+	static uint32_t used[PH_COUNT];
+	int n = phrases[kind].n, left = 0;
+	for (int i = 0; i < n; i++) left += !(used[kind] >> i & 1);
+	for (int k = dice() % left, i = 0; i < n; i++)
+		if (!(used[kind] >> i & 1) && !k--) {
+			used[kind] = left == 1 ? 1u << i : used[kind] | 1u << i;
+			return phrases[kind].s[i];
+		}
+	return "";
+}
+
+// Molde -> frase: ^ abertura, * intensidade, @ chamamento. Os três são comuns a todos os grupos.
+const char *phrase(int kind) {
+	static char buf[6][96];                    // cada jogador e cada tela guardam o ponteiro da sua
+	static int turn;
+	char *o = buf[turn++ % 6], *w = o;
+	int named = 0;
+	for (const char *t = draw(kind); *t; t++) {
+		const char *add = "", *pre = "", *post = "";
+		if (*t == '^') {
+			int d = dice() % 8;                // 2 em 8 sem abertura, 2 em 8 já chamando a pessoa
+			if (d > 1) { named = d > 5; add = draw(named ? PH_HAIL : PH_OPEN); post = ", "; }
+		} else if (*t == '*') add = draw(PH_PUNCH);
+		else if (*t == '@') { if (!named && dice() % 3) { pre = ", "; add = draw(PH_VOC); } }
+		else { *w++ = *t; continue; }
+		while (*pre) *w++ = *pre++;
+		while (*add) *w++ = *add++;
+		while (*post) *w++ = *post++;
+	}
+	*w = 0;
+	printf("[FRASE] %d %s\n", kind, o);
+	return o;
 }
 
 // Quebra gulosa com largura máxima w; devolve quantas linhas deu (4 = não coube)

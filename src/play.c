@@ -21,7 +21,7 @@ void say(Player *p, const char *s) {           // frase comprida fica mais tempo
 	int n = 0;
 	while (s[n]) n++;
 	if (g.split) lines_fit(&p->msg, FONT_S, s, 198);   // cada um lê sobre a própria esteira
-	else         lines_fit(&p->msg, FONT_L, s, 440);
+	else         lines_fit(&p->msg, FONT_S, s, 330);
 	p->msg_t = p->msg_t0 = 90 + n * 2;
 }
 

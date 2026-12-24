@@ -10,7 +10,7 @@
 #include "scene.h"
 #include "audio.h"
 
-#define IO_BYTES  (448 * 1024)
+#define IO_BYTES  (512 * 1024)
 
 static uint32_t  io[IO_BYTES / 4];           // texturas, sons e depois o chart
 static uint32_t  songs_raw[(sizeof(SongsHeader) + MAX_SONGS * 96 + 2048) / 4];

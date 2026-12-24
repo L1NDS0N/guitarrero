@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import animals  # antes de trocar g.finish: ele guarda o original
 import generate_assets as g
 
 K, PAD, W = 4, 4, 4096
@@ -50,6 +51,7 @@ def main(gen, outdir):
     names = [n for n in re.findall(r"SPR_(\w+),", (gen / "assets_gen.h").read_text()) if n != "COUNT"]
     jobs = [(f"make_{n}",) for n in ("eyes", "yard", "band", "notes", "highway", "faces", "hud", "powers")]
     jobs += [("make_ghost", n, f) for n, k in g.GAIT.items() for f in range(k)]
+    jobs += g.animal_jobs()
     art = fire()
     with ProcessPoolExecutor(3) as ex:
         for part in ex.map(big, jobs):

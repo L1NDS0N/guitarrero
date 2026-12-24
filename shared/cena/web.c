@@ -1,6 +1,7 @@
 #include "scene.h"
+#include "assets_gen.h"
 void gfx_begin(void); void gfx_end(void);
-uint32_t pak[105000];
+uint32_t pak[TEXPAK_BYTES / 4];
 void *memset(void *d, int c, unsigned long n) { uint8_t *p = d; while (n--) *p++ = c; return d; }
 void *memcpy(void *d, const void *s, unsigned long n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
 extern uint32_t out[]; extern float vtx[], rect[]; int gfx_list(void);

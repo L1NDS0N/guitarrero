@@ -607,6 +607,11 @@ def make_ghost(name, f):
     add(f"{name}{f}", GHOSTS[name](f if name == "BOITATA" else f / GAIT[name]), dither=True)
 
 
+def make_animal(name, i):
+    import animals
+    add(f"{name}{i}", animals.draw(name, i, animals.HI if HD > 1 else animals.BICHOS[name][0]), dither=True, small=True)
+
+
 # ---------------------------------------------------------------- quintal
 def make_yard():
     def tree(seed, w, h, spread):
@@ -1379,6 +1384,11 @@ def web_atlas(outdir):
     (outdir / "atlas.json").write_text(json.dumps(pos, separators=(",", ":")) + "\n")
 
 
+def animal_jobs():
+    import animals
+    return [("make_animal", n, i) for n in animals.BICHOS for i in range(animals.frames(n))]
+
+
 def main(outdir):
     outdir.mkdir(parents=True, exist_ok=True)
     make_fire()
@@ -1388,10 +1398,11 @@ def main(outdir):
     jobs = [("make_yard",), ("make_band",)] + [("make_ghost", n, f) for n, k in GAIT.items() for f in range(k)]
     jobs += [("make_notes",), ("make_highway",), ("make_faces",), ("make_hud",), ("make_powers",)]
     jobs.insert(0, ("make_picture",))
+    jobs += animal_jobs()
     with ProcessPoolExecutor() as ex:
         todo = [r for rec in ex.map(section, jobs) for r in rec]
     first = len(V.items)
-    for name, img, kw in sorted(todo, key=lambda r: -r[1].height):   # os altos primeiro: sobra menos VRAM vazia
+    for name, img, kw in sorted(todo, key=lambda r: ("small" in r[2], -r[1].height)):   # os altos primeiro: sobra menos VRAM vazia
         add(name, img, **kw)
     order = {r[0]: i for i, r in enumerate(todo)}                 # o enum em C conta com quadros consecutivos
     V.items[first:] = sorted(V.items[first:], key=lambda it: order[it[0]])
@@ -1402,10 +1413,10 @@ def main(outdir):
     pak = b""
     for name, data in V.tims.items():
         (tdir / f"{name.lower()}.tim").write_bytes(data)
-        data += b"\0" * (-len(data) % 4)
-        pak += data
+        pak += data + b"\0" * (-len(data) % 4)
     # TEX.PAK: 'TEXP', qtd, depois os TIMs em sequência (cada bloco informa o próprio tamanho)
     (outdir / "TEX.PAK").write_bytes(b"TEXP" + struct.pack("<I", len(V.tims)) + pak)
+    assert len(pak) + 8 <= 512 << 10, "TEX.PAK não cabe em io[] (IO_BYTES, main.c)"
 
     L = ["// Gerado por tools/generate_assets.py. Não edite.", "#pragma once", "#include <stdint.h>",
          f"#define LEADIN_MS {LEADIN_MS}", f"#define TEXPAK_BYTES {len(pak) + 8}",
@@ -1439,7 +1450,7 @@ def main(outdir):
     web_atlas(outdir)
     used = sum(p["bpp"] > 0 for p in V.pages)
     print(f"  {len(V.tims)} TIMs, {len(pak) // 1024} KB, {used}/16 páginas de textura, "
-          f"{sum(255 - p['top'] for p in V.pages) * 100 // 4080}% de sobra")
+          f"{sum((~p['busy']).mean() for p in V.pages) * 100 // 16:.0f}% de sobra")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ export const saying = () => msg.text;
 
 let lyrics = [], lyrI = 0;
 export const setLyrics = l => { lyrics = l; lyrI = 0; };
+export const singing = now => !!lyrics[lyrI] && now >= lyrics[lyrI][0] && now < lyrics[lyrI][1];
 export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?? '';
 
 function drawLyrics(c, now) {                               // verso atual e, em tom suave, o próximo

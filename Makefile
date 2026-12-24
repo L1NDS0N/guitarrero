@@ -56,6 +56,7 @@ missing:
 
 # Versão web: notas em shared/ e web/data, áudio e arte em web/ (SONGS=pasta troca as músicas próprias pelas suas)
 web: assets
+	tools/build_cena.sh
 	$(PY) tools/pipeline/export_web.py $(if $(filter command line,$(origin SONGS)),--songs "$(SONGS)")
 web-serve:
 	cd web && $(PY) -m http.server 8080

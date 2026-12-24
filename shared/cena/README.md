@@ -1,11 +1,11 @@
-# Cenário do PS1 fora do console (protótipo, issue #23)
+# Cenário do PS1 fora do console
 
-`src/scene.c` compilado sem alterações para WebAssembly. `gpu.c` imita o que ele usa do GTE e da GPU
-(textura afim, luz por vértice, 15 bits com granulado) numa tela de 683x240, que é o 16:9 do console.
-Ainda não entra no jogo da web nem no `make`. Depois de `make build`:
+`src/scene.c`, o mesmo arquivo do jogo de PS1, compilado para WebAssembly. O cenário da web é este.
 
-```sh
-clang --target=wasm32 -O3 -w -fwrapv -ffreestanding -fno-builtin -nostdlib -Ishared/cena/inc -Isrc -Ibuild/gen \
-  -Wl,--no-entry,--export=pak_at,--export=out_at,--export=init,--export=draw \
-  -o build/cena.wasm shared/cena/web.c shared/cena/gpu.c src/scene.c build/gen/assets_gen.c
-```
+- `gpu.c`: o que a cena usa do GTE e da GPU, feito em C: polígonos com textura sem correção de perspectiva, 15 bits de cor e pontilhado
+- `web.c`: as quatro funções que `web/js/yard.js` chama
+- `inc/`: cabeçalhos mínimos no lugar dos do PSn00bSDK
+
+A imagem tem 683x240 (16:9 com a densidade de pontos do PS1). `WIDE=1` completa a cerca e o chão nas laterais e afasta os dois músicos da frente.
+
+Mexeu em `src/scene.c` ou aqui? Rode `tools/build_cena.sh` (precisa de clang com `wasm-ld`) e guarde os arquivos `web/assets/cena.*`; os testes da web acusam se ficarem velhos.

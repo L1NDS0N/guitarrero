@@ -11,7 +11,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const conf = JSON.parse(fs.readFileSync(path.join(WEB, 'vercel.json')));
 conf.headers[0].headers.forEach(h => { h.value = h.value.replace('wss://*.onrender.com', 'wss://*.onrender.com ws://127.0.0.1:*'); });
 const headers = Object.fromEntries(conf.headers[0].headers.map(h => [h.key, h.value]));
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.wasm': 'application/wasm' };
 const server = http.createServer((q, r) => {
   let f = path.normalize(path.join(WEB, decodeURIComponent(q.url.split('?')[0])));
   if (f.endsWith(path.sep)) f += 'index.html';
@@ -33,6 +33,9 @@ function data() {                                           // notas válidas e 
     });
     cat.lanes.forEach((w, k) => { for (let l = 0; l < w; l++) assert(ch.notes[3].some(n => n[3 + k] >> l & 1), `${s.id}: pista ${l + 1} de ${w} nunca usada`); });
   }
+  const sum = require('node:crypto').createHash('sha256');
+  for (const f of ['src/scene.c', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c']) sum.update(fs.readFileSync(path.join(ROOT, f)));
+  assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/cena.sum'), 'utf8').trim(), sum.digest('hex'), 'cenário da web velho: rode tools/build_cena.sh');
   return `${cat.songs.length} músicas com notas válidas em 2, 4, 5 e 6 trilhas`;
 }
 

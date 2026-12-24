@@ -1,5 +1,8 @@
 // Quintal escuro: fogueira reativa, banda da família e lendas no breu.
 #include "scene.h"
+#ifndef WIDE
+#define WIDE 0                     // 1 = tela larga, na web (tools/build_cena.sh)
+#endif
 
 // As macros do GTE não avisam o compilador de que leem a memória; sem isto o GCC
 // descarta as escritas em v/m por parecerem inúteis.
@@ -119,7 +122,7 @@ static void sky(int hor) {
 #define SECT 16
 #define RINGS 7
 static void ground(void) {
-	static const int16_t rad[RINGS] = {0, 260, 560, 950, 1450, 2100, 3000};
+	static const int16_t rad[RINGS] = {0, 260, 560, 950, 1450, 2100, WIDE ? 4300 : 3000};
 	DVECTOR p[RINGS][SECT];
 	Rgb     c[RINGS][SECT];
 	int16_t z[RINGS][SECT];
@@ -170,7 +173,7 @@ static void yard(void) {
 			c = rgb_scale(RGB(100, 92, 104), 2200 + reveal / 3);
 		billboard(props[i].id, props[i].x, 0, props[i].z, props[i].w, props[i].h, c, 0, 0);
 	}
-	for (int i = -5; i < 6; i++) {
+	for (int i = -5 - WIDE * 4; i < 6 + WIDE * 4; i++) {
 		if (i == 3 || i == 4)
 			continue;                    // porteira aberta na frente da casa
 		int x = i * 520 + 260;
@@ -477,7 +480,8 @@ static void actor(const Actor *a, int idx) {
 	if (S->scared)
 		sway = (int) (rnd() % 40) - 20;        // tremedeira
 	int yaw = a->yaw + P.yaw;
-	A.x = a->x + P.x; A.z = a->z + P.z; A.y = -P.hop; A.s = a->scale;
+	A.x = a->x + P.x; if (WIDE && idx < 2) A.x += a->x < 0 ? -95 : 110;   // sobra lado: longe da esteira
+	A.z = a->z + P.z; A.y = -P.hop; A.s = a->scale;
 	A.sn = isin(yaw); A.cs = icos(yaw);
 	DVECTOR o;
 	A.d = depth(project(A.x, -200, A.z, &o));

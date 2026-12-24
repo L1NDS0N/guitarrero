@@ -17,7 +17,9 @@ adb logcat -G 4M 2>/dev/null
 
 caiu() { # o aplicativo fechou com erro? Mostra onde, antes que o próximo passo limpe o registro
   local e; e=$(adb logcat -d -v time | tr -d '\r' | grep -E 'AndroidRuntime.*(FATAL|Process|Exception|Error|Caused|at )|Fatal signal|/DEBUG|/libc|Force finishing|has died' | grep -vE 'AndroidRuntime START|Calling main' | cut -c7-240)
-  echo "$e" | grep -qE "FATAL EXCEPTION|Fatal signal" || return 0
+  local q; q=$(echo "$e" | grep -E "FATAL EXCEPTION|Fatal signal" | tail -1)
+  [ -n "$q" ] && [ "$q" != "${visto:-}" ] || return 0        # no Android 5 o registro antigo volta: conta uma vez só
+  visto=$q
   no "$1: o aplicativo fechou com erro"; echo "$e" | head -60 | sed 's/^/       /'
   adb logcat -d -v time | tr -d '\r' | grep -E 'Guitarrero|EGL|eglCodec|GLES' | cut -c7-200 | tail -30 | sed 's/^/       /'
 }

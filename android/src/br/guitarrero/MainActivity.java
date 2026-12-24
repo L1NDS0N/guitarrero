@@ -128,7 +128,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         seenW = sw; seenH = sh;
         if (sw < sh || sw == 0) return;                     // ainda girando para deitar
         final float s = Math.min(sw / 640f, sh / 360f), vw = Math.max(640, sw / s);
-        final float ds = gpu ? Math.min(s, 2) : 1, us = Math.min(s, SHARP[level]);      // tela virtual -> cada Surface
+        final float ds = gpu ? Math.min(s, level == SHARP.length - 1 ? 1 : 2) : 1, us = Math.min(s, SHARP[level]);      // tela virtual -> cada Surface
         boolean a = fit(view.getHolder(), topSize, (int) (sw * ds / s), (int) (sh * ds / s)), b = fit(under.getHolder(), underSize, (int) (sw * us / s), (int) (sh * us / s));
         if (!a || !b) return;                               // muda de tamanho e volta aqui
         touchScale = s;
@@ -139,8 +139,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         loop.start();
     }
     private int seenW, seenH;                               // tamanho da tela na última medida
-    // Quintal por passo de leveza: pontos por ponto da tela virtual. As beiradas só são suavizadas no primeiro.
-    private static final float[] SHARP = {2, 1.5f, 1};
+    // Quintal por passo de leveza: pontos por ponto da tela virtual. As beiradas só são suavizadas no primeiro; no último, as notas também ficam em 1.
+    private static final float[] SHARP = {2, 1.5f, 1, 1};
     private volatile int level;
     /** A placa de vídeo não deu conta: quintal mais leve, já nesta partida. */
     private void lighter(int to) {
@@ -173,7 +173,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return null;
         }
     }
-    /** Recomeça o desenho em outra thread: no Android 5, a que não conseguiu a placa de vídeo uma vez não consegue mais. */
+    /** Mede de novo e recomeça o desenho. */
     private void again() { runOnUiThread(this::layout); }
 
     private void draw(boolean gpu, float s, float us, float ox, float oy, float vw) {
@@ -208,10 +208,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 break;
             }
             long end = SystemClock.elapsedRealtime();
-            if (gl != null && level < SHARP.length - 1 && end > from && ++seen > 0 && end - from >= 1500) {
+            if (gl != null && level < SHARP.length - 1 && end > from && ++seen > 0 && end - from >= 700) {
                 long fps = seen * 1000 / (end - from);
-                from = end; seen = 0;
-                if (fps < 40) lighter(fps < 20 ? SHARP.length - 1 : level + 1);
+                if (fps < 15) lighter(SHARP.length - 1);    // engasgando: não espera a medida completa, senão a música engasga junto
+                else if (end - from >= 1500 && fps < (level < 2 ? 40 : 25)) lighter(fps < 25 ? Math.max(2, level + 1) : level + 1);
+                if (end - from >= 1500 || fps < 15) { from = end + 300; seen = 0; }
             }
             long spare = 15 - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
             if (spare > 0) SystemClock.sleep(spare);

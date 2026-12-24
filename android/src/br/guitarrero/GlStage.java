@@ -31,7 +31,7 @@ final class GlStage implements Yard.Stage {
     private int size, art, wood, buffer;
     private final FloatBuffer plank = ByteBuffer.allocateDirect(4 * 36).order(ByteOrder.nativeOrder()).asFloatBuffer();
 
-    private static void must(boolean ok, String what) { if (!ok) throw new IllegalStateException(what + ": " + EGL14.eglGetError() + " " + GLES20.glGetError()); }
+    private static void must(boolean ok, String what) { if (!ok) throw new IllegalStateException(what + ": " + EGL14.eglGetError()); }
 
     /** Falha com IllegalStateException se o aparelho não tem o que é preciso; close() limpa o que ficou. */
     void open(Surface s, Bitmap atlas, Rect plankAt, boolean smooth) {
@@ -41,16 +41,15 @@ final class GlStage implements Yard.Stage {
         EGLConfig[] cfg = new EGLConfig[1];
         for (int samples : new int[] {smooth ? 4 : 0, 0}) { // suaviza as beiradas quando dá
             int[] want = {EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SAMPLES, samples, EGL14.EGL_NONE};
-            if (cfg[0] == null) EGL14.eglChooseConfig(dpy, want, 0, cfg, 0, 1, n, 0);
+            if (n[0] == 0 && !EGL14.eglChooseConfig(dpy, want, 0, cfg, 0, 1, n, 0)) n[0] = 0;      // só n diz se achou: sem nenhuma, cfg[0] vem com lixo
         }
-        must(cfg[0] != null, "configuração");
+        must(n[0] > 0 && cfg[0] != null, "configuração");
         EGL14.eglGetConfigAttrib(dpy, cfg[0], EGL14.EGL_RENDERABLE_TYPE, v, 0);
         boolean three = (v[0] & ES3) != 0;
         ctx = EGL14.eglCreateContext(dpy, cfg[0], EGL14.EGL_NO_CONTEXT, new int[] {EGL14.EGL_CONTEXT_CLIENT_VERSION, three ? 3 : 2, EGL14.EGL_NONE}, 0);
-        must(ctx != EGL14.EGL_NO_CONTEXT, "contexto");
+        must(!EGL14.EGL_NO_CONTEXT.equals(ctx), "contexto");          // equals: o objeto é novo mesmo quando falha
         out = EGL14.eglCreateWindowSurface(dpy, cfg[0], s, new int[] {EGL14.EGL_NONE}, 0);
-        must(out != EGL14.EGL_NO_SURFACE && EGL14.eglMakeCurrent(dpy, out, out, ctx), "superfície");
-        must(ctx.equals(EGL14.eglGetCurrentContext()) && GLES20.glGetString(GLES20.GL_VERSION) != null, "contexto sem efeito");
+        must(!EGL14.EGL_NO_SURFACE.equals(out) && EGL14.eglMakeCurrent(dpy, out, out, ctx), "superfície");
         EGL14.eglSwapInterval(dpy, 0);                      // quem marca o passo é o laço do jogo
 
         int prog = GLES20.glCreateProgram();
@@ -144,8 +143,8 @@ final class GlStage implements Yard.Stage {
     void close() {
         if (dpy == EGL14.EGL_NO_DISPLAY) return;
         EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
-        if (out != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(dpy, out);
-        if (ctx != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(dpy, ctx);
+        if (!EGL14.EGL_NO_SURFACE.equals(out)) EGL14.eglDestroySurface(dpy, out);
+        if (!EGL14.EGL_NO_CONTEXT.equals(ctx)) EGL14.eglDestroyContext(dpy, ctx);
         EGL14.eglReleaseThread();
         dpy = EGL14.EGL_NO_DISPLAY; out = EGL14.EGL_NO_SURFACE; ctx = EGL14.EGL_NO_CONTEXT;
     }

@@ -310,8 +310,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             android.os.Vibrator v = d == null ? null : d.getVibrator();
             boolean pad = v != null && v.hasVibrator();
             if (!pad) v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
-            if (v != null && v.hasVibrator()) v.vibrate(pad ? Math.max(60, ms) : ms);       // motor de controle demora a girar
-        } catch (RuntimeException e) { Log.w(TAG, "vibrar: " + e); }
+            if (v == null || !v.hasVibrator()) return;
+            if (ms == 0) { v.cancel(); return; }
+            if (pad) ms = Math.max(60, ms);                 // motor de controle demora a girar
+            if (Build.VERSION.SDK_INT >= 26 && (boolean) android.os.Vibrator.class.getMethod("hasAmplitudeControl").invoke(v)) {
+                Class<?> e = Class.forName("android.os.VibrationEffect");
+                Object one = e.getMethod("createOneShot", long.class, int.class).invoke(null, (long) ms, Math.max(1, Math.round(force * 255)));
+                android.os.Vibrator.class.getMethod("vibrate", e).invoke(v, one);
+            } else if (force < 0.3f) {                      // só liga e desliga: fraco é picotado
+                long[] p = new long[ms / 24 * 2];
+                java.util.Arrays.fill(p, 12);
+                p[0] = 0;
+                v.vibrate(p, -1);
+            } else v.vibrate(ms);
+        } catch (RuntimeException | ReflectiveOperationException e) { Log.w(TAG, "vibrar: " + e); }
     }
     @Override public Studio.Decoder decoder() { return new DeviceDecoder(); }
 

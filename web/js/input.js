@@ -38,14 +38,15 @@ export class Input {
     if (bit) { this.swipes |= bit; this.from.set(id, [x, y]); }
   }
 
-  /** Vibra os controles ligados; sem controle, o celular. */
+  /** Vibra os controles ligados; sem controle, o celular. ms 0 para. */
   buzz(ms, force) {
     let pad = false;
     for (const p of navigator.getGamepads?.() ?? []) if (p?.vibrationActuator?.playEffect) {
       pad = true;
+      if (!ms) { p.vibrationActuator.reset?.(); continue; }
       p.vibrationActuator.playEffect('dual-rumble', { duration: Math.max(60, ms), strongMagnitude: force, weakMagnitude: force }).catch(() => {});     // motor de controle demora a girar
     }
-    if (!pad) navigator.vibrate?.(ms);
+    if (!pad) navigator.vibrate?.(force > 0 && force < 0.3 ? Array(Math.floor(ms / 24) * 2 - 1).fill(12) : ms);     // o navegador só liga e desliga: fraco é picotado
   }
 
   pads() {

@@ -7,8 +7,8 @@ import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
 import { Net } from './net.js';
 import { lyricsFor } from './lyrics.js';
-import { Feel } from './feel.js';
-import { chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
+import { Feel, HUM } from './feel.js';
+import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
 import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
@@ -23,16 +23,17 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, thumbs: false, pulls: false, ...saved };
+const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, buzz: true, hum: true, ...saved };
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
-let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0;
+let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
 let net = null, room = null, match = null, mate = null, sentAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
 /* ------------------------------------------------ telas */
 
 function show(name) {
   screen = name;
+  if (name !== 'jogo') feel.stop();
   document.body.dataset.tela = name;
   document.querySelectorAll('[data-in]').forEach(e => { e.hidden = !e.dataset.in.split(' ').includes(name); });
   input.active = name === 'jogo';
@@ -172,11 +173,13 @@ async function findLyrics(song) {
 const OPTIONS = [                                           // chave, nome, explicação
   ['bar', 'Barra de notas', 'O que você já tocou, no topo'], ['lyrics', 'Letra', 'Os versos no tempo da música'],
   ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
-  ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['silent', 'Jogar sem ouvir', 'Luz na borda e vibração na batida'],
-  ...touch ? [['thumbs', 'Só com os polegares', 'Duas notas juntas, uma de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
+  ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', 'Na batida, no erro e nas viradas'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
+  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'],
+  ...touch ? [['split', 'Só com os polegares', 'Duas notas juntas, uma de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
 function drawOptions() {
-  feel.on = opt.silent;
+  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent;
+  if (!feel.on || !feel.hum) feel.stop();
   for (const k in shown) shown[k] = opt[k];
   document.querySelectorAll('#opcoes-lista button').forEach(b => { const on = opt[b.dataset.opt]; b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'Ligado' : 'Desligado'; });
 }
@@ -189,7 +192,8 @@ function setupOptions() {
       opt[k] = !opt[k];
       store();
       drawOptions();
-      if (k === 'silent' && opt.silent) input.buzz(120, 0.8);
+      if (k === 'buzz' && opt.buzz) input.buzz(120, 0.8);
+      if (k === 'hum' && opt.hum && opt.buzz) input.buzz(600, HUM);
       if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []); }
     };
     return b;
@@ -202,7 +206,7 @@ function setupOptions() {
 function restart(delay = 0) {
   if (typeof delay !== 'number') delay = 0;
   const lanes = match?.lanes ?? opt.lanes;
-  play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.thumbs, easy: opt.pulls }, on: (ev, x) => {
+  play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.split, easy: opt.pulls }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.play('starpower', 1, 0.7);
@@ -211,7 +215,7 @@ function restart(delay = 0) {
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
   setLyrics(opt.lyrics && lyrics || []);
-  setChords(merged(chart.chords ?? []));
+  setChords(mended = merged(chart.chords ?? []));
   chart.beatI = 0;
   over = 0;
   resetView();
@@ -226,6 +230,7 @@ function restart(delay = 0) {
 let pausedAt = 0;
 function pause() {
   if (screen !== 'jogo' || match) return;
+  feel.stop();
   pausedAt = Math.max(0, snd.position());
   snd.stop();
   $('#pausa-frase').textContent = phrase('pause');
@@ -253,7 +258,7 @@ async function fix(name, all = false) {
   const l = chart.chords;
   if (all) for (const x of l) { if (x[1] === wrong[0]) x[1] = name; }
   else { if (l[fixing][1] === name) return; wrong = [l[fixing][1], name]; l[fixing][1] = name; }
-  setChords(merged(l));
+  setChords(mended = merged(l));
   drawFix();
   try { await studio.saveChords(sel.id, l); } catch { $('#acerto-qual').textContent = studio.why('espaco'); }
 }
@@ -273,6 +278,7 @@ function resume() {
 function toMenu(name) { snd.stop(); play = null; snd.ambience(true); drawList(); show(name === 'menu' ? name : 'musicas'); }
 
 function finish(failed) {
+  if (failed) feel.fail(play.now); else feel.stop();
   snd.stop();
   $('#fim-ranking').textContent = '';
   if (match) return netEnd(failed);
@@ -333,10 +339,11 @@ function frame(t) {
     if (cmds.includes('star')) play.star();
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);
-    feel.step(bi, chart.beats[bi], chart.barSet.has(bi), now);
-    drawYard(c, t, { beat, mult: play.mult, star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now) });
+    feel.step(bi, chart.beats[bi], chart.barSet.has(bi), now, play);
+    const glow = play.spOn ? [90, 190, 255] : boardColor(mended, now)?.split(',').map(Number) ?? [255, 170, 60];
+    drawYard(c, t, { beat, mult: play.mult, star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
     drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
-    feel.draw(c, now, play.spOn);
+    feel.draw(c, now, glow);
     const len = (match?.song ?? sel).length_ms;
     drawHud(c, play, now, len, touch ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate);
     if (match) netFrame(t, cmds.includes('pause'));

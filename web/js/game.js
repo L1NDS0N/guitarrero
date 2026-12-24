@@ -15,7 +15,7 @@ export class Play {
     const col = 3 + LANES.indexOf(lanes);
     this.notes = chart.notes[diff].map(n => ({ ms: n[0], sus: n[1], flags: n[2], mask: n[col], st: 0 }));
     if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy }, só para quem toca na tela
-    this.armed = null; this.swiped = Array(4).fill(-1e9); this.pulled = -1e9;
+    this.armed = null; this.swiped = Array(4).fill(-1e9); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
     Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
       rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, spFlash: 0, held: 0, warned: false });
     this.fresh = Array(lanes).fill(-1);
@@ -53,6 +53,7 @@ export class Play {
       this.hold[l] = n.sus ? n : null;
     }
     this.score += 50 * (n.worth ?? chord) * this.mult;
+    if ((n.worth ?? chord) > 2) this.bigAt = this.now;
     this.#rock(this.spOn ? 24 : 11);
     this.on('hit');
     if (n.flags & SP_END) {

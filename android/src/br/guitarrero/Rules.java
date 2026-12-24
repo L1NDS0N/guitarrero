@@ -45,7 +45,7 @@ final class Rules {
     final double[] cordAt;
     Note armed;
     private final double[] swiped = {-1e9, -1e9, -1e9, -1e9};
-    private double pulled = -1e9;
+    double pulled = -1e9, bigAt = -1e9;                     // último arrastar completo; último acerto de 3 notas ou mais
 
     Rules(Note[] notes, int diff, int lanes, boolean auto, String mode, Events on) {
         team = "dupla".equals(mode); duel = "duelo".equals(mode);
@@ -84,6 +84,7 @@ final class Rules {
             hold[l] = n.sus > 0 ? n : null;
         }
         score += 50L * (n.worth > 0 ? n.worth : chord) * mult();
+        if (n.worth > 2 || chord > 2) bigAt = now;
         rock(spOn ? 24 : 11);
         on.hit();
         if ((n.flags & SP_END) != 0) {

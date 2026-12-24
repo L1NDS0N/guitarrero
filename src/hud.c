@@ -127,6 +127,7 @@ static void draw_msg(Player *p) {
 }
 
 // Jogar sem ouvir: a borda acende na batida, mais forte no compasso, e o erro aparece escrito.
+Rgb hud_light;
 static void draw_silent(void) {
 	static int beat, at, strong;
 	int ms = g.beats[g.beat_i] & 0x7fffffff;
@@ -140,8 +141,10 @@ static void draw_silent(void) {
 		}
 	}
 	int k = 4096 - (g.now - at) * 4096 / 320;
+	hud_light = RGB(0, 0, 0);
 	if (k > 0 && k <= 4096) {
-		Rgb c = rgb_scale(pl[0].sp_on ? RGB(60, 130, 200) : RGB(200, 125, 40), strong ? k : k * 9 >> 4), o = RGB(0, 0, 0);
+		Rgb c = rgb_scale(pl[0].sp_on ? RGB(24, 52, 80) : RGB(80, 50, 16), strong ? k : k * 9 >> 4), o = RGB(0, 0, 0);
+		hud_light = rgb_scale(c, 10000);
 		DVECTOR l[4] = {{0, 0}, {38, 0}, {0, SCR_H}, {38, SCR_H}}, r[4] = {{SCR_W - 38, 0}, {SCR_W, 0}, {SCR_W - 38, SCR_H}, {SCR_W, SCR_H}};
 		DVECTOR t[4] = {{0, 0}, {SCR_W, 0}, {0, 18}, {SCR_W, 18}}, b[4] = {{0, SCR_H - 18}, {SCR_W, SCR_H - 18}, {0, SCR_H}, {SCR_W, SCR_H}};
 		Rgb cl[4] = {c, o, c, o}, cr[4] = {o, c, o, c}, ct[4] = {c, c, o, o}, cb[4] = {o, o, c, c};
@@ -162,7 +165,7 @@ void hud_draw(void) {
 	char t[32];
 	int now = g.now;
 	draw_fuse();
-	if (save.silent) draw_silent();
+	if (save.silent) draw_silent(); else hud_light = RGB(0, 0, 0);
 	if (!g.split) {
 		K = 4096;
 		draw_sign(&pl[0], 6, 164);

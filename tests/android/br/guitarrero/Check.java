@@ -141,11 +141,19 @@ public final class Check {
             Rules.Note[] notes = new Rules.Note[n.length()];
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
             if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"));
+            List<Integer> felt = new ArrayList<>();
+            JSONArray beats = o.getJSONArray("beats"), bars = o.getJSONArray("bars"), wantFelt = o.getJSONArray("felt");
+            double[] now = {0};
+            Feel feel = new Feel((ms, k) -> { felt.add((int) now[0]); felt.add(ms); });
+            int beat = 0;
             Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
                 r.step(s.getDouble(0), s.getInt(1), s.getInt(2), s.getInt(4));
                 if (s.getInt(3) != 0) r.star();
+                now[0] = s.getDouble(0);
+                while (beat + 1 < beats.length() && beats.getInt(beat + 1) <= now[0]) beat++;
+                feel.step(beat, beats.getInt(beat), bars.toList().contains(beat), now[0], r);
                 if (k % 50 != 49) continue;
                 JSONArray e = want.getJSONArray(w++);
                 double cords = 0;
@@ -153,6 +161,7 @@ public final class Check {
                 double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), cords};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
             }
+            must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");
         }
         System.out.println("  ok   regras: iguais às da web em " + all.length() + " roteiros");
     }
@@ -225,14 +234,14 @@ public final class Check {
         p.step(16);
         p.tap(300, 87 + 33 * p.g.optionsLine() + 15);         // Opções
         must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções");
-        p.tap(400 + 100, 30 + 52 + 96 + 20);                  // Jogar sem ouvir
-        must("1".equals(p.prefs.get("silent")) && p.buzz.size() == 1, "ligar no menu");
+        p.tap(400 + 100, 12 + 52 + 94 + 20);                  // Jogar sem ouvir
+        must("1".equals(p.prefs.get("silent")) && p.buzz.isEmpty() && p.g.feel.on && p.g.feel.hum, "ligar no menu");
         p.step(16);
         p.shot("opcoes");
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 30 + 52 + i / 2 * 48 + 20);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 12 + 52 + i / 2 * 47 + 20);
         for (String k : new String[] {"bar", "lyrics", "chords", "tint", "strings"}) must("0".equals(p.prefs.get(k)), "desligar " + k);
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 30 + 52 + i / 2 * 48 + 20);
-        p.tap(400, 30 + 247 + 20);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 12 + 52 + i / 2 * 47 + 20);
+        p.tap(400, 12 + 288 + 18);
         must(p.g.screen == Game.Screen.MENU, "fechar as opções");
         p.buzz.clear();
         for (Library.Song x : p.g.lib.songs) if (x.id.equals("coco-do-lobisomem")) p.g.song = x;
@@ -247,6 +256,7 @@ public final class Check {
         int pulse = 0, strong = 0, miss = 0;
         for (int[] b : p.buzz) {
             if (b[1] == 200) { miss++; continue; }
+            if (b[1] != 45 && b[1] != 22) continue;
             pulse++;
             if (b[1] == 45) strong++;
             boolean ok = false;
@@ -258,14 +268,14 @@ public final class Check {
         p.step(16);
         p.shot("sem-ouvir-pausa");
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(400 + 100, 30 + 52 + 96 + 20);
-        p.tap(400, 30 + 247 + 20);
+        p.tap(400 - 270 + 100, 12 + 52 + 141 + 20);               // Vibração
+        p.tap(400, 12 + 288 + 18);
         must(p.g.screen == Game.Screen.PAUSE, "voltar das opções para a pausa");
-        must("0".equals(p.prefs.get("silent")) && !p.g.feel.on, "desligar na pausa");
+        must("0".equals(p.prefs.get("buzz")) && !p.g.feel.on, "desligar na pausa");
         int[] n = {0};
         Feel f = new Feel((ms, k) -> n[0]++);
         f.on = true;
-        for (int t = 0; t < 10000; t += 16) f.step(t / 250, t / 250 * 250, t / 250 % 4 == 0, t);
+        for (int t = 0; t < 10000; t += 16) f.step(t / 250, t / 250 * 250, t / 250 % 4 == 0, t, null);
         must(n[0] > 15 && n[0] <= 30, "pulsos em 10 s: " + n[0]);
         System.out.println("  ok   sem ouvir: " + pulse + " batidas no tempo, erro escrito e desliga na pausa");
     }
@@ -428,7 +438,7 @@ public final class Check {
         p.shot("letra");
         p.tap(800 - 167, 27);
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(500, 49 + 52 + 20);                            // Letra
+        p.tap(500, 12 + 52 + 20);                            // Letra
         must("0".equals(p.prefs.get("lyrics")) && p.g.board.lyrics.isEmpty(), "desligar a letra na pausa");
         p.shot("pausa-letra");
         s.stop(0);

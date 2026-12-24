@@ -391,7 +391,8 @@ const cases = {
   async semouvir() {                                        // luz e vibração na batida, palavra e vibração longa no erro
     const p = await open('?');
     await p.evaluate(() => { window.buzzes = []; Object.defineProperty(navigator, 'vibrate', { value: ms => { buzzes.push([Math.round(guitarrero.now()), ms]); return true; } }); });
-    await option(p, '#menu', 'Jogar sem ouvir');
+    await option(p, '#menu', 'Luzes na batida');
+    assert.strictEqual(await p.evaluate(() => { const o = JSON.parse(localStorage.guitarrero); return [o.buzz, o.hum, o.silent].join(); }), 'true,true,true');
     await p.evaluate(() => { buzzes.length = 0; });
     await shot(p, 'sem-ouvir-menu');
     await begin(p, 'Coco do Lobisomem', 'Fácil', 5);
@@ -402,19 +403,28 @@ const cases = {
     await at(p, 7000);
     await p.keyboard.press('Escape');
     const all = await p.evaluate(() => buzzes), beats = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/charts/coco-do-lobisomem.json'))).beats;
-    const pulse = all.filter(b => b[1] < 100), miss = all.filter(b => b[1] === 200);
+    const pulse = all.filter(b => b[1] === 45 || b[1] === 22), miss = all.filter(b => b[1] === 200);
     assert(pulse.length >= 8 && miss.length >= 1, JSON.stringify(all));
     for (const [t] of pulse) assert(beats.some(b => t >= b - 5 && t - b <= 160), `vibração em ${t} fora da batida`);
     for (let i = 1; i < pulse.length; i++) assert(pulse[i][0] - pulse[i - 1][0] > 180, 'pulsos demais');
     assert(pulse.some(b => b[1] === 45) && pulse.some(b => b[1] === 22), 'compasso igual à batida');
     const fast = await p.evaluate(async () => {             // 240 batidas por minuto: no máximo 3 pulsos por segundo
-      const { Feel } = await import('./js/feel.js'); let n = 0; const f = new Feel(() => n++); f.on = true;
+      const { Feel } = await import('./js/feel.js'); let n = 0; const f = new Feel(() => n++);
       for (let t = 0; t < 10000; t += 16) { const i = Math.floor(t / 250); f.step(i, i * 250, i % 4 === 0, t); }
       return n;
     });
     assert(fast > 15 && fast <= 30, `pulsos em 10 s: ${fast}`);
-    await option(p, '[data-in=pausa]', 'Jogar sem ouvir');
-    assert.strictEqual(await p.evaluate(() => { buzzes.length = 0; return JSON.parse(localStorage.guitarrero).silent; }), false);
+    const blue = await p.evaluate(async () => {             // no fogo azul, sem buraco maior que um toque; e nada depois dele
+      const { Feel } = await import('./js/feel.js'), l = []; let now = 0; const f = new Feel((ms, k) => l.push([now, ms, k]));
+      const play = { spOn: false, mult: 1, sp: 2048, cord: [{ kind: 0, t: 0 }], pulled: -1e9, bigAt: -1e9 };
+      for (; now < 12000; now += 16) { const on = now > 2000 && now < 9000; Object.assign(play, { spOn: on, mult: on ? 2 : 1, sp: on ? 2000 : 0 }); const i = Math.floor(now / 500); f.step(i, i * 500, i % 4 === 0, now, play); }
+      const hum = l.filter(b => b[2] > 0 && b[2] < 0.3); let end = 0, hole = 0;
+      for (const [t, ms] of l) if (t > 2000 && t < 9000) { if (end) hole = Math.max(hole, t - end); end = t + ms; }
+      return [hum.length, hole, l.filter(b => b[1] === 0).length, hum.some(b => b[0] > 9000)];
+    });
+    assert(blue[0] > 10 && blue[1] <= 32 && blue[2] === 1 && !blue[3], `zumbido: ${blue}`);
+    await option(p, '[data-in=pausa]', 'Vibração');
+    assert.strictEqual(await p.evaluate(() => { buzzes.length = 0; return JSON.parse(localStorage.guitarrero).buzz; }), false);
     await p.click('#voltar');
     await at(p, 9500);
     assert.deepStrictEqual(await p.evaluate(() => buzzes), [], 'vibrou desligado');

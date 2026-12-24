@@ -14,6 +14,7 @@ typedef struct {
 	int dead;            // fogueira apagada (Game Over)
 	int haunt;           // força assombrações (menu)
 	int split;           // tela dividida: banda enxuta entre as duas esteiras
+	Rgb lamp;            // clarão no horizonte, na batida; preto = nenhum
 	int boss, hurt;      // BOSS_* no centro da Batalha; hurt = levando a pior
 } SceneState;
 

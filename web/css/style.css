@@ -84,6 +84,13 @@ input[type="range"] { width: 100%; accent-color: var(--urucum); }
 dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px 22px; }
 #online, #ranking { width: min(460px, calc(100vw - 24px)); }
 #online[open], #entrar { display: grid; gap: 10px; }
+#estudio[open] { display: grid; gap: 10px; }
+#estudio p { margin: 0; }
+#estudio-aviso { color: #7a1f12; min-height: 1.35em; }
+#estudio-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+#estudio-lista li { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; padding-top: 14px; border-top: 1px solid rgba(42, 21, 16, .35); }
+#estudio-lista small, #estudio-lista .botoes { grid-column: 1 / -1; }
+#estudio-lista .botoes button { min-height: 44px; }
 dialog::backdrop { background: rgba(5, 4, 12, .72); }
 dialog h2 { font-size: 1.7rem; }
 #rom ul { list-style: none; padding: 0; display: grid; gap: 8px; }

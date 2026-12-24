@@ -7,6 +7,7 @@ import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
 import { Net } from './net.js';
 import { lyricsFor } from './lyrics.js';
+import * as studio from './studio.js';
 import { phrase, rate, setPhrases } from './phrases.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo'), c = canvas.getContext('2d', { alpha: false });
@@ -94,7 +95,7 @@ async function load(song) {
   $('#carga-erro').hidden = true;
   try {
     await snd.wake();
-    const [ch] = await Promise.all([
+    const [ch] = song.own ? await openOwn(song) : await Promise.all([
       fetch(DATA + song.chart, { signal: loading.signal }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
       snd.load(AUDIO + song.audio, v => { $('#carga').value = v; }, loading.signal),
     ]);
@@ -106,7 +107,7 @@ async function load(song) {
     loading = null;
     if (e.name === 'AbortError') { show(room ? 'sala' : 'menu'); return false; }
     $('#carga-erro').hidden = false;
-    $('#carga-erro').textContent = 'A música não chegou. Confira a internet e tente de novo.';
+    $('#carga-erro').textContent = song.own ? 'Este navegador apagou a música. Ponha o arquivo de novo.' : 'A música não chegou. Confira a internet e tente de novo.';
     return false;
   }
 }
@@ -225,7 +226,7 @@ function frame(t) {
 
 /* ------------------------------------------------ on-line */
 
-const ranked = () => net?.open && opt.name && (!auto || local);
+const ranked = () => net?.open && opt.name && !sel?.own && (!auto || local);
 const result = failed => ({ score: play.score, hits: play.hits, misses: play.misses, best: play.best, failed });
 const node = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 function warn(text) { $('#online-aviso').textContent = $('#sala-aviso').textContent = text; }
@@ -311,7 +312,7 @@ function drawRoom() {
     return node('li', p ? `${p.name}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : 'Esperando alguém entrar com o código...', p?.ready ? 'pronto' : '');
   }));
   const song = $('#sala-musica');
-  if (!song.options.length) song.append(...cat.songs.map(s => new Option(s.title, s.id)));
+  if (!song.options.length) song.append(...cat.songs.filter(s => !s.own).map(s => new Option(s.title, s.id)));
   song.value = room.song; song.disabled = !host;
   const row = (box, list, now, key, off) => $(box).replaceChildren(...list.map(([v, label]) => {
     const b = node('button', label);
@@ -333,6 +334,7 @@ function openRanking() {
   $('#ranking-lista').replaceChildren();
   $('#ranking-vazio').textContent = 'Buscando... Se o servidor estava dormindo, leva até um minuto.';
   $('#ranking').showModal();
+  if (sel.own) { $('#ranking-vazio').textContent = 'O ranking vale só para as músicas do projeto.'; return; }
   net.ask({ t: 'top', song: sel.id, diff: opt.diff, lanes: opt.lanes });
 }
 
@@ -361,6 +363,101 @@ function setupNet(url) {
   $('#sala-sair').onclick = $('#fim-sair-sala').onclick = leaveRoom;
   $('#fim-voltar').onclick = () => { if (room && !match) { show('sala'); drawRoom(); } };
   if (opt.name) net.connect();                     // já deixa o servidor acordado para o ranking
+}
+
+/* ------------------------------------------------ estúdio */
+
+const NEW_TAB = '+';
+let own = [], working = 0;
+async function openOwn(song) {
+  const f = await studio.open(song.id);
+  if (!f) throw new Error('sumiu');
+  await snd.loadFile(f.audio, cat.lead_ms);
+  return [f.chart];
+}
+// A aba da música é um nome: igual ao de uma aba do projeto, entra nela; senão, cria outra
+function mergeOwn() {
+  const base = cat.categories.filter(k => !k.own), extra = [];
+  cat.songs = [...cat.songs.filter(s => !s.own), ...own];
+  for (const s of own) {
+    let k = [...base, ...extra].find(k => k.name.toLowerCase() === s.tab.toLowerCase());
+    if (!k) extra.push(k = { id: `minha-${s.tab.toLowerCase()}`, name: s.tab, own: true });
+    s.category = k.id;
+  }
+  cat.categories = [...base, ...extra];
+  if (tab !== 'todas' && !cat.categories.some(k => k.id === tab)) tab = 'todas';
+  sel = cat.songs.find(s => s.id === sel?.id) ?? songs()[0] ?? null;
+  drawTabs(); drawList(); drawStudio();
+}
+function tabPicker(select, now, change) {
+  const tabs = [...new Set([now, ...cat.categories.map(k => k.name), 'Minhas músicas'].filter(Boolean))];
+  select.replaceChildren(...tabs.map(t => new Option(t, t)), new Option('Nova aba...', NEW_TAB));
+  select.value = now;
+  select.onchange = () => {
+    if (select.value !== NEW_TAB) return change(select.value);
+    const f = document.createElement('input');                 // o próprio campo vira o nome da aba
+    f.maxLength = 30; f.setAttribute('aria-label', 'Nome da aba nova');
+    f.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); f.blur(); } };
+    f.onblur = () => { f.replaceWith(select); change(f.value.trim() || now); };
+    select.replaceWith(f);
+    f.focus();
+  };
+}
+function drawStudio() {
+  const last = opt.tab || 'Minhas músicas';
+  tabPicker($('#estudio-aba'), last, v => { opt.tab = v; store(); drawStudio(); });
+  const act = (text, label, go, off) => { const b = node('button', text); b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label); b.onclick = go; return b; };
+  $('#estudio-lista').replaceChildren(...own.map((s, i) => {
+    const li = node('li', ''), field = (key, label) => {
+      const f = document.createElement('input');
+      f.value = s[key]; f.maxLength = 60; f.setAttribute('aria-label', `${label} de ${s.title}`); f.placeholder = label;
+      f.onchange = async () => { s[key] = f.value.trim() || (key === 'title' ? s.title : ''); await studio.save(s); mergeOwn(); };
+      return f;
+    };
+    const where = document.createElement('select');
+    where.setAttribute('aria-label', `Aba de ${s.title}`);
+    tabPicker(where, s.tab, async v => { s.tab = v; await studio.save(s); mergeOwn(); });
+    const swap = d => async () => { [own[i], own[i + d]] = [own[i + d], own[i]]; own.forEach((x, k) => { x.order = k; }); await studio.save(...own); mergeOwn(); };
+    const kill = act('Apagar', `Apagar ${s.title}`, async () => {
+      if (kill.textContent === 'Apagar') { kill.textContent = 'Apagar mesmo?'; return; }
+      await studio.remove(s.id);
+      for (const k of Object.keys(opt.best)) if (k.startsWith(`${s.id}/`)) delete opt.best[k];
+      store();
+      try { localStorage.removeItem(`letra:${s.id}`); } catch { /* sem letra guardada */ }
+      own = own.filter(x => x !== s);
+      mergeOwn();
+    });
+    const bar = node('div', '', 'botoes');
+    bar.append(act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
+    li.append(field('title', 'Nome'), field('artist', 'Artista'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}`), bar);
+    return li;
+  }));
+}
+async function addFiles(files) {
+  const say = t => { $('#estudio-aviso').textContent = t; }, bad = [];
+  let good = 0;
+  working++;
+  $('#estudio-escolher').disabled = true;
+  for (const [i, f] of files.entries()) {
+    const meta = await studio.names(f), which = files.length > 1 ? ` (${i + 1} de ${files.length})` : '';
+    if (own.some(s => s.src === `${f.name}|${f.size}`)) { bad.push(`${meta.title}: já está na lista.`); continue; }
+    try {
+      say(`Abrindo ${meta.title}${which}...`);
+      const s = await studio.convert(f, { ...meta, tab: opt.tab || 'Minhas músicas', order: own.length ? own[own.length - 1].order + 1 : 0 }, cat.lead_ms, v => say(`Escutando ${meta.title}${which}: ${Math.round(v * 100)}%`));
+      own.push(s); good++;
+      mergeOwn();
+    } catch (e) { bad.push(`${meta.title}: ${studio.why(e.code)}`); }
+  }
+  if (!--working) $('#estudio-escolher').disabled = false;
+  say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para tocar.`, ...bad].filter(Boolean).join(' '));
+}
+async function setupStudio() {
+  $('#abrir-estudio').onclick = () => { drawStudio(); $('#estudio').showModal(); };
+  $('#fechar-estudio').onclick = () => $('#estudio').close();
+  $('#estudio-escolher').onclick = () => $('#estudio-arquivos').click();
+  $('#estudio-arquivos').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
+  own = await studio.list();
+  mergeOwn();
 }
 
 /* ------------------------------------------------ toque */
@@ -453,6 +550,7 @@ try {
     ...['Germania One', 'Sancreek'].map(f => document.fonts.load(`20px "${f}"`))]);
   await words;
   setup();
+  await setupStudio();
   setupNet((local && new URLSearchParams(location.search).get('servidor')) || (await server).url || (local ? 'http://localhost:8787' : ''));
   show('menu');
   requestAnimationFrame(frame);

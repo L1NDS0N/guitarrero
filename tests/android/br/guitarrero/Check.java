@@ -27,7 +27,7 @@ public final class Check {
 
     static final class Fake implements Sound {
         double pos; boolean on; int misses; String loaded; final List<String> fx = new ArrayList<>();
-        public void load(String asset, File f) throws IOException { loaded = asset != null ? asset : f.getName(); }
+        int silence; public void load(String asset, File f, int s) throws IOException { loaded = asset != null ? asset : f.getName(); silence = s; }
         public void start(int ms) { pos = ms; on = true; }
         public void stop() { on = false; }
         public boolean playing() { return on; }
@@ -54,6 +54,20 @@ public final class Check {
         public InputStream asset(String n) throws IOException { return new FileInputStream(new File(assets, n)); }
         public boolean hasAsset(String n) { return new File(assets, n).isFile(); }
         public File own() { return own; }
+        final File studio = studioDir != null ? studioDir : new File(out, "estudio-vazio");
+        public File studio() { return studio; }
+        List<Object[]> files = new ArrayList<>();
+        public void pick(Game.Picked to) { for (Object[] f : files) to.got((File) f[0], (String) f[1], (String) f[2], (String) f[3]); }
+        public Studio.Decoder decoder() { return (f, p) -> {           // de mentira: o arquivo já é PCM
+            byte[] b = Files.readAllBytes(f.toPath());
+            if (b.length < 1000) throw new Transcriber.Refused("O aparelho não abriu este arquivo.");
+            short[] s = new short[b.length / 2], st = new short[s.length * 4];
+            java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(s);
+            for (int i = 0; i < st.length; i++) st[i] = s[i / 4];         // estéreo a 44100, para passar pela conversão de taxa
+            Transcriber.Mono m = new Transcriber.Mono(10, Studio.MAX_SECONDS * Transcriber.RATE);
+            for (int i = 0; i < st.length; i += 4608) m.add(java.util.Arrays.copyOfRange(st, i, Math.min(st.length, i + 4608)), Math.min(4608, st.length - i), 2, 44100);
+            return m;
+        }; }
         public File cache() { return new File(out, "cache"); }
         public String load(String k, String d) { return prefs.getOrDefault(k, d); }
         public void save(String k, String v) { prefs.put(k, v); }
@@ -124,6 +138,69 @@ public final class Check {
         }
         System.out.println("  ok   relógio: 40 engasgos, saltos e leituras ruins, no máximo 200 ms fora");
     }
+
+    /** Mesmas notas da web, e o caminho inteiro: escolher, converter, organizar, tocar, reabrir e apagar. */
+    static void studio(File raw) throws Exception {
+        for (String f : new String[] {"coco-do-lobisomem", "baiao-do-quintal"}) {
+            byte[] b = Files.readAllBytes(new File(raw, f + ".raw").toPath());
+            short[] s = new short[b.length / 2];
+            java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(s);
+            JSONObject o = Transcriber.run(s, s.length, 2000, v -> true);
+            must(new JSONArray().put(o.get("beats")).put(o.get("bars")).put(o.get("notes")).toString().equals(new String(Files.readAllBytes(new File(raw, f + ".web").toPath()), "UTF-8")), f + ": notas diferentes da web");
+        }
+        for (int rate : new int[] {8000, 22050, 44100, 48000}) {
+            Transcriber.Mono m = new Transcriber.Mono(10, 1 << 24);
+            m.add(new short[rate * 2 * 3], rate * 2 * 3, 2, rate);
+            must(Math.abs(m.n - 22050 * 3) < 3, "taxa " + rate + ": " + m.n);
+        }
+        File dir = new File(out, "estudio");
+        if (dir.exists()) { for (File d : new File[] {new File(dir, "charts"), dir}) for (File f : d.listFiles()) f.delete(); }
+        Map<String, String> prefs = new HashMap<>();
+        Phone q = phone(dir, prefs);
+        File[] copies = new File[3];
+        for (int i = 0; i < 3; i++) copies[i] = new File(dir, "entra" + i + ".tmp");
+        Files.copy(new File(raw, "coco-do-lobisomem.raw").toPath(), copies[0].toPath());
+        Files.copy(new File(raw, "baiao-do-quintal.raw").toPath(), copies[1].toPath());
+        Files.write(copies[2].toPath(), new byte[10]);
+        q.files.add(new Object[] {copies[0], "Zé - Forró_da Vó.mp3", null, null});
+        q.files.add(new Object[] {copies[1], "x.mp3", "Baião Novo", "Trio"});
+        q.files.add(new Object[] {copies[2], "ruim.mp3", null, null});
+        q.step(16);
+        q.tap(200, 322);                                    // Pôr minhas músicas
+        must(q.g.screen == Game.Screen.STUDIO, "abrir o estúdio");
+        q.shot("estudio-vazio");
+        q.tap(200, 324);                                    // Escolher músicas
+        final Phone w = q;
+        w.until(() -> !w.g.studio.busy, 16, "converter");
+        must(w.g.studio.status.equals("2 músicas prontas para tocar. ruim: O aparelho não abriu este arquivo."), w.g.studio.status);
+        w.typed = "Festa";
+        w.tap(710, 158);                                    // Nova aba, na última música
+        w.step(16);
+        w.tap(480, 195);                                    // Subir
+        w.step(16);
+        List<Studio.Item> l = w.g.studio.list();
+        must(l.get(0).title.equals("Baião Novo") && l.get(0).tab.equals("Festa") && l.get(1).title.equals("Forró da Vó") && l.get(1).artist.equals("Zé"), "organizar");
+        w.shot("estudio");
+        w.g.auto = true;
+        w.tap(700, 260);                                    // Tocar
+        w.until(() -> w.g.screen == Game.Screen.PLAY, 16, "tocar a música do estúdio");
+        must(w.snd.silence == 2000 && w.g.song.title.equals("Baião Novo") && w.snd.loaded.startsWith("meu-"), "áudio do estúdio");
+        while (w.g.screen == Game.Screen.PLAY) { w.step(33); if (w.snd.pos > 9000 && w.snd.pos < 9034) w.shot("estudio-jogo"); }
+        must(w.g.rules.hits == w.g.rules.notes.length && w.g.rules.notes.length > 80, "robô: " + w.g.rules.hits + "/" + w.g.rules.notes.length);
+
+        Files.write(new File(dir, "sobra.tmp").toPath(), new byte[10]);
+        Phone r = phone(dir, prefs);                        // app aberto de novo
+        must(!new File(dir, "sobra.tmp").exists(), "sobra de conversão ficou");
+        must(new ArrayList<>(r.g.lib.categories.values()).equals(java.util.Arrays.asList("Forró do Quintal", "Festa", "Minhas músicas")), "abas: " + r.g.lib.categories);
+        must(r.g.lib.songs.size() == 7 && r.g.lib.songs.get(5).title.equals("Baião Novo"), "ordem no catálogo");
+        r.step(16);
+        r.tap(200, 322);
+        for (int i = 0; i < 4; i++) { r.tap(480, 260); r.step(16); }        // Apagar, Apagar mesmo?
+        must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
+        System.out.println("  ok   estúdio: notas iguais às da web; escolher, converter, organizar, tocar, reabrir e apagar");
+    }
+    private static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
+    static File studioDir;
 
     /** Leitura igual à da web; busca, cache e tela com um LRCLIB de mentira. */
     static void lyrics(File cases) throws Exception {
@@ -317,6 +394,7 @@ public final class Check {
                 case "regras": rules(new File(a[3])); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "relogio": clock(); break;
+                case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

@@ -13,7 +13,7 @@ if [ ! -f "$J" ]; then
   mv "$J.new" "$J"
 fi
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|DeviceSound')
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|DeviceSound|DeviceDecoder')
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play } from './web/js/game.js';
 import fs from 'node:fs';
@@ -48,8 +48,17 @@ const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n, out = ['
 for (let i = 0; i < 60; i++) out.push(Array.from({ length: 1 + rnd(30) }, () => `[0${rnd(3)}:${10 + rnd(50)}.${10 + rnd(90)}]` + Array.from({ length: rnd(24) }, () => 'çaãeio'.slice(rnd(6)).repeat([1, 1, 2, 9][rnd(4)])).join(' ')).join('\n'));
 console.log(JSON.stringify(out.map(lrc => ({ lrc, want: cut(parseLrc(lrc, 2000)) }))));
 JS
+for f in coco-do-lobisomem baiao-do-quintal; do ffmpeg -v error -y -i web/songs/$f.mp3 -ac 1 -ar 22050 -f s16le "$T/$f.raw"; done
+node --input-type=module - "$T" <<'JS'
+import fs from 'node:fs';
+import { transcribe } from './web/js/transcribe.js';
+for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
+  const b = fs.readFileSync(`${process.argv[2]}/${f}.raw`), r = transcribe(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), 2000);
+  fs.writeFileSync(`${process.argv[2]}/${f}.web`, JSON.stringify([r.beats, r.bars, r.notes]));
+}
+JS
 [ "${1:-}" = compila ] && exit 0
 bad=0; pids=()
-for k in relogio letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$B/assets" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in relogio estudio letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$B/assets" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

@@ -23,6 +23,7 @@
   <section class="papel musicas" aria-label="Músicas">
     <div id="abas" class="opcoes" role="group" aria-label="Categorias"></div>
     <ul id="lista"></ul>
+    <button type="button" id="abrir-estudio">Pôr minhas músicas</button>
   </section>
   <section class="papel ajustes" aria-label="Partida">
     <h2>Dificuldade</h2><div class="opcoes op-diff" role="group" aria-label="Dificuldade"></div>
@@ -102,6 +103,17 @@
   <table id="ranking-lista"></table>
   <p id="ranking-vazio" role="status"></p>
   <button type="button" id="fechar-ranking">Fechar</button>
+</dialog>
+
+<dialog id="estudio" class="papel" aria-labelledby="estudio-titulo">
+  <h2 id="estudio-titulo">Minhas músicas</h2>
+  <p>Escolha músicas deste aparelho. O jogo escuta cada uma e cria as notas de todas as dificuldades e trilhas. Nada é enviado: tudo fica neste navegador.</p>
+  <label for="estudio-aba">Aba das músicas novas</label><select id="estudio-aba"></select>
+  <input type="file" id="estudio-arquivos" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" multiple hidden>
+  <button type="button" id="estudio-escolher" class="principal">Escolher músicas</button>
+  <p id="estudio-aviso" role="status"></p>
+  <ul id="estudio-lista"></ul>
+  <button type="button" id="fechar-estudio">Fechar</button>
 </dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">

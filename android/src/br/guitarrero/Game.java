@@ -2,6 +2,7 @@ package br.guitarrero;
 
 import android.graphics.Canvas;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -12,15 +13,18 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, ROOM, RANK }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, ROOM, RANK, STUDIO }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
+    interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
     interface Host {
         String load(String key, String def);
         void save(String key, String value);
         void quit();
         void log(String s);
         void ask(String title, String now, int max, Answer to);     // abre o teclado do aparelho
+        void pick(Picked to);                                       // escolhe músicas do aparelho; responde uma vez por arquivo, fora do laço
+        Studio.Decoder decoder();
     }
 
     private static final float[] SPEED = {1, 1.25f, 1.5f};
@@ -81,6 +85,7 @@ final class Game implements Rules.Events {
         net = server == null || server.isEmpty() ? null : new Online(server);
         name = host.load("name", "");
         if (net != null && !name.isEmpty()) net.connect();  // já deixa o servidor acordado para o ranking
+        studio = new Studio(lib.files.studio());
         this.a = a; this.lib = lib; this.snd = snd; this.host = host;
         yard = new Yard(a);
         board = new Board(a);
@@ -184,7 +189,7 @@ final class Game implements Rules.Events {
                 Rules.Note[] notes = c.notes(d, n);
                 File f = lib.audio(s, v -> { if (me == job) progress = v; return me == job; });
                 if (me != job) return;
-                snd.load(s.bundled, f);
+                snd.load(s.bundled, f, s.silence);
                 synchronized (this) { if (me == job) ready = () -> { chart = c; if (room) { pending = notes; net.send(Online.msg("loaded")); } else play(notes); }; }
             } catch (Exception e) {
                 host.log("ERRO " + e);
@@ -281,6 +286,7 @@ final class Game implements Rules.Events {
         frameT = t;
         a.c = c;
         if (net != null) network(t);
+        if (stale) reload();
         Runnable r;
         synchronized (this) { r = ready; ready = null; }
         if (r != null && screen == Screen.LOADING) r.run();
@@ -330,6 +336,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.ONLINE) drawOnline();
         else if (screen == Screen.ROOM) drawRoom();
         else if (screen == Screen.RANK) drawRank();
+        else if (screen == Screen.STUDIO) drawStudio();
         else if (match || over != null) drawTogether();
         else drawEnd();
         uiInput();
@@ -403,7 +410,7 @@ final class Game implements Rules.Events {
         a.paper(ox, y0, lw, h);
         List<Library.Song> list = new ArrayList<>();
         for (Library.Song s : lib.songs) if (tab.isEmpty() || s.category.equals(tab)) list.add(s);
-        float top = y0 + 14, room = h - 28, rh = 44;
+        float top = y0 + 14, room = h - 66, rh = 44;
         int first = buttons.size();
         if (usePad && focus >= first && focus < first + list.size()) {
             float y = (focus - first) * rh;
@@ -434,6 +441,7 @@ final class Game implements Rules.Events {
             a.text(String.format(java.util.Locale.ROOT, "%d:%02d", s.length / 60000, s.length / 1000 % 60) + (s.root == null && s.bundled == null ? ", baixa ao tocar" : ""), x + w - 8, y + 32, 12, ink, 1, false, false);
         }
         a.c.restore();
+        button(studio.busy ? "Minhas músicas (escutando...)" : "Pôr minhas músicas", ox + 14, y0 + h - 46, lw - 28, 32, false, false, () -> { kill = null; screen = Screen.STUDIO; });
 
         a.paper(rx, y0, rw, h);
         float x = rx + 18, w = rw - 36;
@@ -445,6 +453,104 @@ final class Game implements Rules.Events {
             button("Tocar", x, y0 + 233, w, 46, true, true, this::begin);
         }
     }
+
+    /* ---------------------------------------------- estúdio */
+
+    final Studio studio;
+    private volatile boolean stale;                         // o estúdio mudou: o catálogo é relido no laço
+    private Studio.Item mine, kill;
+    private int page;
+    private final java.util.concurrent.ExecutorService work = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "estudio"); t.setDaemon(true); return t; });
+    private volatile int waiting, good;
+    private final StringBuffer bad = new StringBuffer();
+
+    private void reload() {
+        if (screen != Screen.MENU && screen != Screen.STUDIO) return;       // a partida usa a música antiga até acabar
+        stale = false;
+        String id = song == null ? "" : song.id;
+        try { lib.load(); } catch (Exception e) { throw new IllegalStateException(e); }
+        if (!lib.categories.containsKey(tab)) tab = "";
+        song = null;
+        for (Library.Song s : lib.songs) if (s.id.equals(id)) song = s;
+        for (Library.Song s : lib.songs) if (song == null && (tab.isEmpty() || s.category.equals(tab))) song = s;
+    }
+
+    /** Uma música escolhida no aparelho entra na fila; a conversão segue com a pessoa no menu ou jogando. */
+    void bring(File copy, String file, String title, String artist) {
+        String[] n = Studio.names(file, title, artist);
+        String src = file + "|" + (copy == null ? 0 : copy.length()), to = host.load("aba", Studio.TAB);
+        synchronized (this) { if (waiting++ == 0) { good = 0; bad.setLength(0); } }
+        studio.busy = true;
+        work.execute(() -> {
+            try {
+                if (copy == null) throw new Transcriber.Refused("não deu para ler o arquivo.");
+                if (studio.has(src)) { copy.delete(); throw new Transcriber.Refused("já está na lista."); }
+                Studio.Item x = studio.add(copy, n[0], n[1], to, src, host.decoder(), v -> { studio.status = "Escutando " + n[0] + ": " + Math.round(v * 100) + "%" + (waiting > 1 ? ", faltam " + (waiting - 1) : ""); return true; });
+                mine = x; good++; stale = true;
+                host.log("ESTUDIO " + x.id + " " + x.notes[0] + " " + x.notes[1] + " " + x.notes[2] + " " + x.notes[3] + " " + x.length);
+            } catch (Transcriber.Refused e) { bad.append(" ").append(n[0]).append(": ").append(e.getMessage()); }
+            catch (IOException e) { bad.append(" ").append(n[0]).append(": não coube no aparelho."); host.log("ERRO estudio " + e); }
+            catch (OutOfMemoryError e) { bad.append(" ").append(n[0]).append(": é grande demais para a memória deste aparelho."); }
+            catch (RuntimeException e) { bad.append(" ").append(n[0]).append(": a conversão falhou."); host.log("ERRO estudio " + e); }
+            synchronized (this) { if (--waiting == 0) { studio.busy = false; studio.status = ((good == 0 ? "" : good == 1 ? "1 música pronta para tocar." : good + " músicas prontas para tocar.") + bad).trim(); } }
+        });
+    }
+    private interface Change { void go() throws IOException; }
+    private void change(Change c) { try { c.go(); } catch (IOException e) { studio.status = "Não deu para guardar. Confira o espaço do aparelho."; host.log("ERRO estudio " + e); } stale = true; }
+
+    private String nextTab(String now) {                    // volta das abas que existem
+        List<String> all = new ArrayList<>(lib.categories.values());
+        if (!all.contains(Studio.TAB)) all.add(Studio.TAB);
+        return all.get((all.indexOf(now) + 1) % all.size());
+    }
+
+    private void drawStudio() {
+        float ox = Math.max(12, (vw - 720) / 2), full = vw - ox * 2, lw = full * 0.5f, rx = ox + lw + 10, rw = full - lw - 10, y0 = 54, h = 298, x = ox + 14, w = lw - 28;
+        a.text("Minhas músicas", ox + 6, 28, 28, Art.CREAM, -1, true, true);
+        button("Voltar", ox + full - 110, 11, 110, 34, false, false, this::menu);
+        a.paper(ox, y0, lw, h);
+        List<Studio.Item> all = studio.list();
+        if (!all.contains(mine)) mine = all.isEmpty() ? null : all.get(0);
+        int rows = 5, pages = Math.max(1, (all.size() + rows - 1) / rows);
+        page = Math.min(page, pages - 1);
+        for (int i = page * rows; i < Math.min(all.size(), (page + 1) * rows); i++) {
+            Studio.Item s = all.get(i);
+            float y = y0 + 14 + (i - page * rows) * 41;
+            boolean on = s == mine;
+            button(null, x, y, w, 37, on, false, () -> { mine = s; kill = null; });
+            a.text(a.fit(s.title, 15.5f, w - 20), x + 10, y + 12, 15.5f, on ? Art.CREAM : Art.INK, -1, false, false);
+            a.text(a.fit((s.artist.isEmpty() ? "" : s.artist + ", ") + s.tab, 11.5f, w - 20), x + 10, y + 28, 11.5f, on ? Art.CREAM : Art.INK, -1, false, false);
+        }
+        if (all.isEmpty()) {
+            String[] t = {"Escolha músicas deste aparelho.", "O jogo escuta cada uma e cria as notas", "de todas as dificuldades e trilhas.", "Nada é enviado para a internet."};
+            for (int i = 0; i < t.length; i++) a.text(t[i], ox + lw / 2, y0 + 70 + i * 24, 14.5f, Art.INK, 0, false, false);
+        }
+        if (pages > 1) {
+            button("<", x, y0 + 222, 44, 30, false, false, () -> page = Math.max(0, page - 1));
+            a.text(page + 1 + " de " + pages, ox + lw / 2, y0 + 237, 13, Art.INK, 0, false, false);
+            button(">", x + w - 44, y0 + 222, 44, 30, false, false, () -> page = Math.min(pages - 1, page + 1));
+        }
+        button("Escolher músicas", x, y0 + h - 44, w, 32, true, false, () -> host.pick(this::bring));
+
+        a.paper(rx, y0, rw, h);
+        float px = rx + 16, pw = rw - 32, half = (pw - 6) / 2;
+        if (mine != null) {
+            final Studio.Item s = mine;
+            int at = all.indexOf(s);
+            button(a.fit("Nome: " + s.title, 14.5f, pw - 16), px, y0 + 14, pw, 32, false, false, () -> host.ask("Nome da música", s.title, 60, v -> change(() -> { if (!v.trim().isEmpty()) s.title = v.trim(); studio.save(); })));
+            button(a.fit("Artista: " + s.artist, 14.5f, pw - 16), px, y0 + 51, pw, 32, false, false, () -> host.ask("Artista", s.artist, 60, v -> change(() -> { s.artist = v.trim(); studio.save(); })));
+            button(a.fit("Aba: " + s.tab, 14.5f, pw - 120) + "  >", px, y0 + 88, pw - 100, 32, false, false, () -> change(() -> { s.tab = nextTab(s.tab); host.save("aba", s.tab); studio.save(); }));
+            button("Nova aba", px + pw - 94, y0 + 88, 94, 32, false, false, () -> host.ask("Nome da aba nova", "", 30, v -> change(() -> { if (!v.trim().isEmpty()) { s.tab = v.trim(); host.save("aba", s.tab); studio.save(); } })));
+            button("Subir", px, y0 + 125, half, 32, false, false, () -> change(() -> { studio.move(s, -1); page = Math.max(0, at - 1) / rows; }));
+            button("Descer", px + half + 6, y0 + 125, half, 32, false, false, () -> change(() -> { studio.move(s, 1); page = Math.min(all.size() - 1, at + 1) / rows; }));
+            a.text("Notas: " + s.notes[0] + " no Fácil, " + s.notes[3] + " no Expert", px, y0 + 174, 13, Art.INK, -1, false, false);
+            button(kill == s ? "Apagar mesmo?" : "Apagar", px, y0 + 188, half, 36, kill == s, false, () -> { if (kill != s) kill = s; else { kill = null; change(() -> studio.remove(s)); } });
+            button("Tocar", px + half + 6, y0 + 188, half, 36, true, false, () -> { if (stale) reload(); for (Library.Song q : lib.songs) if (q.id.equals(s.id)) { song = q; begin(); return; } });
+        }
+        String[] st = a.wrap(studio.status, 12.5f, pw);
+        for (int i = 0; i < Math.min(3, st.length); i++) a.text(a.fit(st[i], 12.5f, pw), rx + rw / 2, y0 + 240 + i * 16, 12.5f, 0xff7a1f12, 0, false, false);
+    }
+
     private interface Pick { void at(int v); }
     private void options(String title, String[] names, int[] values, int now, float x, float y, float w, Pick go) {
         a.text(title, x, y + 9, 15, Art.RED, -1, true, false);

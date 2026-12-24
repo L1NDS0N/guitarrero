@@ -25,6 +25,9 @@ final class Clock {
         worst = 0;
     }
 
+    /** O tocador começou agora: ele ainda vai achar o passo. */
+    void settle(long t) { startAt = t; last = -1; n = 0; }
+
     double at(long t) { return base + t; }
 
     /** pos: o que o tocador diz agora. */

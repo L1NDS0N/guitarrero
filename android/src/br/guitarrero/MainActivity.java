@@ -73,6 +73,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             game.auto = i.getBooleanExtra("auto", false);
             game.open(i.getStringExtra("song"), i.getIntExtra("diff", 3) & 3, lanes(i.getIntExtra("lanes", 6)), 1);
         }
+        String test = i.getStringExtra("estudio");          // teste: uma música do APK entra no estúdio como se viesse do aparelho
+        if (test != null && test.matches("[a-z-]+")) new Thread(() -> {
+            try { game.bring(copy(asset("songs/" + test + ".ogg")), "Teste - " + test + ".ogg", null, null); } catch (IOException e) { Log.w(TAG, "ERRO " + e); }
+        }).start();
     }
     private static int lanes(int n) { return n == 2 || n == 4 || n == 5 ? n : 6; }
 
@@ -208,10 +212,62 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public InputStream asset(String n) throws IOException { return getAssets().open(n, AssetManager.ACCESS_BUFFER); }
     @Override public boolean hasAsset(String n) { try { asset(n).close(); return true; } catch (IOException e) { return false; } }
     @Override public File own() { return getExternalFilesDir(null); }
+    @Override public File studio() { File f = new File(getNoBackupFilesDir(), "estudio"); f.mkdirs(); return f; }
     @Override public File cache() { return getCacheDir(); }
     @Override public String load(String k, String def) { return prefs.getString(k, def); }
     @Override public void save(String k, String v) { prefs.edit().putString(k, v).apply(); }
     @Override public void quit() { runOnUiThread(this::finish); }
+    @Override public Studio.Decoder decoder() { return new DeviceDecoder(); }
+
+    private volatile Game.Picked picked;
+    private static final int PICK = 7;
+    @Override public void pick(Game.Picked to) {
+        picked = to;
+        runOnUiThread(() -> {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            try { startActivityForResult(i, PICK); }
+            catch (android.content.ActivityNotFoundException e) { game.studio.status = "Este aparelho não tem um seletor de arquivos."; }
+        });
+    }
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != PICK || result != RESULT_OK || data == null) return;
+        final java.util.List<android.net.Uri> all = new java.util.ArrayList<>();
+        if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) all.add(data.getClipData().getItemAt(i).getUri());
+        else if (data.getData() != null) all.add(data.getData());
+        final Game.Picked to = picked != null ? picked : game::bring;       // o Android pode ter refeito a tela enquanto a pessoa escolhia
+        game.studio.status = "Copiando...";
+        new Thread(() -> { for (android.net.Uri u : all) take(u, to); }, "copia").start();
+    }
+    private File copy(InputStream from) throws IOException {
+        File out = File.createTempFile("entra", ".tmp", studio());
+        try (InputStream in = from; java.io.FileOutputStream f = new java.io.FileOutputStream(out)) {
+            byte[] b = new byte[65536];
+            long all = 0;
+            for (int n; (n = in.read(b)) > 0 && all <= Studio.MAX_BYTES; all += n) f.write(b, 0, n);        // o que passa do limite é recusado depois
+            return out;
+        } catch (IOException | RuntimeException e) { out.delete(); throw e; }
+    }
+    private void take(android.net.Uri u, Game.Picked to) {
+        String name = "música", title = null, artist = null;
+        File f = null;
+        try (android.database.Cursor c = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
+        } catch (RuntimeException e) { Log.w(TAG, "nome: " + e); }
+        try {
+            InputStream in = getContentResolver().openInputStream(u);
+            if (in == null) throw new IOException("vazio");
+            f = copy(in);
+            android.media.MediaMetadataRetriever m = new android.media.MediaMetadataRetriever();
+            try {
+                m.setDataSource(f.getPath());
+                title = m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE);
+                artist = m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST);
+            } catch (RuntimeException e) { Log.w(TAG, "tags: " + e); }
+            finally { try { m.release(); } catch (Exception e) { Log.w(TAG, "tags: " + e); } }
+        } catch (IOException | RuntimeException e) { Log.w(TAG, "ERRO copiar " + e); }
+        to.got(f, name, title, artist);
+    }
     @Override public void log(String s) { Log.i(TAG, s); }
     private boolean asking;                                 // o teclado tira o foco da tela, mas não é sair do jogo
     @Override public void ask(String title, String now, int max, Game.Answer to) {

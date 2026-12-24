@@ -34,6 +34,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 - Mula sem cabeça, boitatá, lobisomem, curupira e caipora aparecem quando você toca bem
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
 - Aceita as suas músicas no formato do Clone Hero
+- **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo cria as notas
 - **Letra sincronizada** na tela, com o verso atual e o próximo
 - 65 frases sorteadas com fala nordestina, do combo à Barraca do Seu Zé, para mudar em `shared/phrases.json`
 
@@ -109,6 +110,22 @@ make test-online   # web e Android na mesma sala
 ```
 
 ## Suas músicas
+
+### No navegador e no Android
+
+Toque em **Pôr minhas músicas**, escolha um ou vários arquivos e espere. O jogo escuta cada gravação e cria sozinho as
+quatro dificuldades, com 2, 4, 5 e 6 trilhas. Depois, mude o nome, o artista, a aba em que a música aparece e a ordem.
+
+| Na web | No Android |
+|---|---|
+| <img src="docs/estudio-web.png" alt="Estúdio na web, com duas músicas e a aba de cada uma"> | <img src="docs/estudio-android.png" alt="Estúdio no Android, com a lista e os botões de nome, artista, aba e ordem"> |
+
+- A música não sai do aparelho: nada é enviado. Limpar os dados do navegador ou do app apaga as músicas.
+- Aceita MP3, M4A, OGG e WAV, de 15 segundos a 12 minutos e até 100 MB.
+- O acerto depende da gravação: batida marcada sai melhor que voz e violão.
+- Essas músicas ficam fora das salas e do ranking, porque a outra pessoa não tem o arquivo.
+
+### No PlayStation 1
 
 Coloque cada pasta de música do Clone Hero (`notes.chart` e o áudio) em `songs_input/` e rode `make disc`.
 Um MP3 solto também serve: o build escuta a gravação e cria as notas das cinco dificuldades. Um chart que só tem

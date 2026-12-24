@@ -35,7 +35,8 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Saída: `dist/guitarrero.{bin,cue,chd}`
 
 ## Mapa
-- `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h` (`sculpt.py` relevo 2D, `render3d.py` CG do menu, `tim.py` VRAM)
+- `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h` (`sculpt.py` relevo 2D, `tim.py` VRAM); `troupe.py` (com `render3d.py`) faz a foto da turma, `assets/raw/turma.png`, à mão;
+  `hd_atlas.py` roda o mesmo gerador 4x maior para a web (`web/assets/hd.webp`): medida em pixels de textura nova no gerador leva `* HD`
 - `shared/phrases.json` moldes das frases das três versões, só ASCII (`^` abertura, `*` intensidade, `@` chamamento); `tools/build_phrases.py` gera o C e recusa a que não cabe em 512x240
 - `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
@@ -52,9 +53,10 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Acordes: `chords` no JSON das notas, tirado de `E "chord X"` no `notes.chart`; `web/js/chords.js` dá a cor de cada um. Barra de notas, acordes, cor e cordas ligam e desligam em Opções (`OPTIONS` em `main.js`); falta no Android
 - Cordas da esteira: `web/js/strings.js` (vibra no acerto, engrossa na nota segurada, afrouxa no erro, arrebenta ao perder 30 ou mais seguidas); falta no Android
 - `shared/` formato comum das notas (ver README); `web/` site estático da Vercel: `game.js` regras (iguais a `play.c`),
-  `view.js` esteira e HUD, `yard.js` mostra o cenário, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
+  `view.js` esteira e HUD, `yard.js` pinta o cenário e a madeira com WebGL 2 (sem placa de vídeo, o WebAssembly pinta como no console), `art.js` desenhos em alta e nitidez conforme o aparelho, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
 - Lendas ao fundo: quadros por ciclo em `GAIT` (`generate_assets.py`); `cycle` em `scene.c` é quanto se anda por ciclo. Mudou o alcance do passo, mude os dois, senão o pé escorrega
-- Cenário da web = `src/scene.c` em WebAssembly (`shared/cena/`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android ainda é o desenho antigo (`Yard.java`)
+- Menu da web = menu do PS1, com as medidas de `menu.c` em `--x`/`--y` no CSS: `#itens` (principal) e `#lista` (músicas). `?nitido` (só local) força a alta nos testes
+- Cenário da web = `src/scene.c` em WebAssembly (`shared/cena/`), com posições em 1/8 de ponto (`SUB`; medida fixa de tela em `scene.c` vai em `PX()`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android ainda é o desenho antigo (`Yard.java`)
 - `server/` salas e ranking (protocolo no README de lá): `index.js` WebSocket, `rooms.js` salas, `songs.js` confere placar, `db.js` Turso.
   Clientes: `web/js/net.js` e `Online.java`; mensagem nova muda os três. Endereço em `shared/server.json`; chaves só no painel do Render
 - `tests/run_e2e.sh` autoplay + `human.py` (aperta botões), `card.py` (Memory Card), `pipeline_test.py` + RetroArch; `tests/mosaic.py` junta fotos

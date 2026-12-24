@@ -19,7 +19,7 @@ import org.json.JSONObject;
 /** Catálogo: as músicas do APK e as que a pessoa pôs na pasta do aparelho (formato em shared/README.md). */
 final class Library {
     /** Músicas do projeto que não cabem no APK vêm do repositório quando são escolhidas. */
-    static final String REMOTE = "https://raw.githubusercontent.com/L1NDS0N/guitarrero/main/web/";
+    static String REMOTE = "https://raw.githubusercontent.com/L1NDS0N/guitarrero/main/web/";
 
     interface Files {
         InputStream asset(String name) throws IOException;
@@ -133,29 +133,44 @@ final class Library {
         return c;
     }
 
+    private static final class Gone extends IOException { Gone(String s) { super(s); } }        // insistir não adianta
+    static int pause = 1000;                                // ms até a segunda tentativa; dobra a cada uma
+
     /** Arquivo de áudio da música, baixado agora se for preciso; null quando já está no APK. */
     File audio(Song s, Progress p) throws IOException {
         if (s.root != null) return new File(s.root, s.audio);
         if (s.bundled != null) return null;
         File out = new File(files.cache(), s.id + ".mp3"), part = new File(files.cache(), s.id + ".part");
         if (out.isFile()) return out;
+        for (int i = 0; ; i++) {                            // servidor ocupado ou rede que piscou: tenta quatro vezes
+            try { return download(s, out, part, p); }
+            catch (Gone e) { throw e; }
+            catch (IOException e) {
+                if (i == 3) throw e;
+                try { Thread.sleep((long) pause << i); } catch (InterruptedException x) { throw e; }
+                if (!p.at(0)) throw e;
+            }
+        }
+    }
+    private static File download(Song s, File out, File part, Progress p) throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL(REMOTE + s.audio).openConnection();
         if (h instanceof javax.net.ssl.HttpsURLConnection) ((javax.net.ssl.HttpsURLConnection) h).setSSLSocketFactory(Net.ssl());
         h.setConnectTimeout(10000);
         h.setReadTimeout(15000);
         try {
-            if (h.getResponseCode() != 200) throw new IOException("HTTP " + h.getResponseCode());
+            int code = h.getResponseCode();
+            if (code != 200) { String e = "HTTP " + code; throw code >= 500 || code == 408 || code == 429 ? new IOException(e) : new Gone(e); }
             int total = h.getContentLength(), got = 0;
             try (InputStream in = h.getInputStream(); FileOutputStream f = new FileOutputStream(part)) {
                 byte[] b = new byte[16384];
                 for (int n; (n = in.read(b)) > 0; ) {
                     f.write(b, 0, n);
                     got += n;
-                    if (!p.at(total > 0 ? (float) got / total : 0)) throw new IOException("cancelado");
+                    if (!p.at(total > 0 ? (float) got / total : 0)) throw new Gone("cancelado");
                 }
             }
             if (total > 0 && got != total) throw new IOException("incompleto");
-            if (!part.renameTo(out)) throw new IOException("sem espaço");
+            if (!part.renameTo(out)) throw new Gone("sem espaço");
             return out;
         } finally {
             h.disconnect();

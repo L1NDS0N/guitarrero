@@ -330,6 +330,38 @@ public final class Check {
     private static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;
 
+    /** Servidor ocupado: o download insiste. Música que não existe: desiste logo. */
+    static void download() throws Exception {
+        final int[] asked = {0, 0};
+        com.sun.net.httpserver.HttpServer s = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/", x -> {
+            boolean none = x.getRequestURI().getPath().contains("nada");
+            int n = ++asked[none ? 1 : 0];
+            byte[] b = "som".getBytes("UTF-8");
+            x.sendResponseHeaders(none ? 404 : n < 3 ? 503 : 200, b.length);
+            x.getResponseBody().write(b);
+            x.close();
+        });
+        s.start();
+        String was = Library.REMOTE;
+        Library.REMOTE = "http://127.0.0.1:" + s.getAddress().getPort() + "/";
+        Library.pause = 20;
+        try {
+            Library lib = new Phone(800, new HashMap<>(), null, true).g.lib;
+            Library.Song a = new Library.Song();
+            a.id = "teste-baixa"; a.audio = "tem.mp3";
+            new File(out, "cache").mkdirs();
+            new File(out, "cache/teste-baixa.mp3").delete();
+            must(lib.audio(a, v -> true).length() == 3 && asked[0] == 3, "insistir no download: " + asked[0]);
+            a.id = "teste-nada"; a.audio = "nada.mp3";
+            try { lib.audio(a, v -> true); must(false, "música que não existe"); } catch (java.io.IOException e) { must(asked[1] == 1, "404 repetido " + asked[1] + " vezes"); }
+            asked[0] = 0;
+            a.id = "teste-sai"; a.audio = "tem.mp3";
+            try { lib.audio(a, v -> false); must(false, "cancelar"); } catch (java.io.IOException e) { must(asked[0] == 1, "pediu de novo depois de cancelar"); }
+        } finally { Library.REMOTE = was; s.stop(0); }
+        System.out.println("  ok   download: insiste com o servidor ocupado, desiste do que não existe e para ao cancelar");
+    }
+
     /** Leitura igual à da web; busca, cache e tela com um LRCLIB de mentira. */
     static void lyrics(File cases) throws Exception {
         JSONArray all = new JSONArray(new String(Files.readAllBytes(cases.toPath()), "UTF-8"));
@@ -551,6 +583,7 @@ public final class Check {
                 case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "relogio": clock(); break;
+                case "download": download(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;

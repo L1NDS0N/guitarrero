@@ -261,6 +261,90 @@ static const Actor duo[] = {
 	{-460, 2700, 4000,  -300, SPR_FACE_DRUMMER,   -2,         {212, 180, 96}, {60, 44, 36}, {222, 160, 114}, {112, 70, 42}, 4, 2, {128, 128, 128}},
 };
 
+// Cenas curtas da banda, uma por vez. Quem não está nelas segue tocando.
+enum { PROSA_FOLE, GOLE_BAIXO, PROSA_COCO, RODOPIO, GOLE_GUITARRA, BRINDE, NACT };
+static const int16_t act_len[NACT] = {420, 260, 420, 300, 260, 260};
+static struct { int kind, t, wait, next; } act = {-1, 0, 240, 0};
+
+static struct {                    // pose do ator neste quadro
+	int x, z, yaw;                 // passeio, somado à posição de sempre
+	int shift, dip, twist, nod;    // peso no pé, joelho, giro do tronco, cabeça
+	int footl, footr, stride;      // pés: altura e passada
+	int look, mouth, sip, hop;
+} P;
+
+static int ramp(int t, int len) {              // 0 -> 4096 em um segundo, fica, e volta
+	int k = clampi((t < len / 2 ? t : len - t) * 4096 / 56, 0, 4096);
+	return (k * k >> 12) * (12288 - 2 * k) >> 12;
+}
+
+static void act_step(void) {
+	if (S->dead || S->scared || S->split) { act.kind = -1; act.wait = 180; return; }
+	if (act.kind < 0) {
+		if ((act.wait -= frame_dt) <= 0) { act.kind = act.next; act.t = 0; act.next = (act.next + 1) % NACT; }
+	} else if ((act.t += frame_dt) >= act_len[act.kind]) { act.kind = -1; act.wait = 200 + rnd() % 160; }
+}
+
+static void go(int k, int dx, int dz, int dyaw) {   // vai até lá e volta, com passos
+	P.x = dx * k >> 12; P.z = dz * k >> 12; P.yaw = dyaw * k >> 12;
+	if ((dx || dz) && k > 0 && k < 4096) {
+		int w = isin(act.t * 230);
+		P.stride = w * 38 >> 12;
+		P.footl = w > 0 ? w * 18 >> 12 : 0; P.footr = w < 0 ? -w * 18 >> 12 : 0;
+	}
+}
+
+static void talk(int mine, int k) {            // um fala, o outro concorda com a cabeça
+	if (k < 3600) return;
+	if (((act.t / 70) & 1) == mine) P.mouth = 1600 + (isin(act.t * 400) + isin(act.t * 610)) / 2;
+	else P.nod += isin(act.t * 150) * 260 >> 12;
+}
+
+static void pose(int i, int inst, int ph) {
+	// swing, joelho, giro, cabeça: cada um dança do seu jeito
+	static const int16_t feel[8][4] = {{11, 9, 130, 200}, {9, 7, 90, 260}, {15, 12, 170, 160}, {17, 9, 210, 150}, {13, 13, 120, 220}, {20, 10, 260, 120}, {13, 7, 150, 130}, {22, 16, 240, 280}};
+	int e = S->playing ? 2300 + S->mult * 450 + (S->star ? 900 : 0) : 1300;
+	int q = S->playing ? ph : tm * 34 + i * 900, half = isin(q / 2), full = isin(q);
+	const int16_t *f = feel[i & 7];
+	__builtin_memset(&P, 0, sizeof(P));
+	P.shift = (f[0] * half >> 12) * e >> 12;
+	P.dip   = (f[1] * (4096 + full) >> 13) * e >> 12;
+	P.twist = (f[2] * isin(q / 2 + 500) >> 12) * e >> 12;
+	P.nod   = (f[3] * full >> 12) * e >> 12;
+	if (S->playing) {                          // o pé sem peso sai do chão
+		int up = clampi(isin(q / 2) - 1400, 0, 4096), dn = clampi(-isin(q / 2) - 1400, 0, 4096);
+		P.footr = up * f[1] >> 11; P.footl = dn * f[1] >> 11;
+	}
+	if (S->sing && S->playing && i != 4 && i != 7)     // quem canta; o menino e o triângulo só olham
+		P.mouth = clampi(1500 + isin(q * 2 + i * 200) + isin(q * 3) / 2, 0, 4096);
+	if (S->solo && i == 0) { P.nod -= 420; P.z = 60; P.dip += 8; }
+	if (act.kind < 0) return;
+
+	int t = act.t, len = act_len[act.kind], k = ramp(t, len), who = -1;
+	switch (act.kind) {
+	case PROSA_FOLE:
+		if (i == 5) { go(k, -150, -430, -1010); talk(0, k); }
+		if (i == 3) { go(k, 0, 0, 470); talk(1, k); }
+		break;
+	case PROSA_COCO:
+		if (i == 4) { go(k, 60, -470, 860); talk(0, k); }
+		if (i == 2) { go(k, 0, 0, -380); talk(1, k); }
+		break;
+	case RODOPIO:
+		if (i == 6) { P.yaw = 8192 * clampi(t * 4096 / len, 0, 4096) >> 12; P.dip += 4; }
+		if (i == 7) P.hop = isin(t * 41) < 0 ? -(isin(t * 41) * 50 >> 12) : isin(t * 41) * 50 >> 12;
+		break;
+	case GOLE_BAIXO:    who = 1; break;
+	case GOLE_GUITARRA: who = 0; break;
+	case BRINDE:        who = i == 5 ? 5 : 4; break;
+	}
+	if (who == i) {                            // sobe o copo, vira, sacode a cabeça
+		P.sip = ramp(t, 170);
+		if (t < 170) P.nod = -(P.sip * 620 >> 12);
+		else if (t < 235) P.look = isin(t * 420) * 300 >> 12;
+	}
+}
+
 static struct {                    // contexto do ator em desenho
 	int x, y, z, s, sn, cs, k, side;
 	int d;                         // posição na OT; as peças usam d + bias (pintor)
@@ -355,6 +439,8 @@ static void limb(P3 a, P3 b, int t, Rgb c, int bias) {
 }
 
 static P3 rot(int x, int y, int z, int sn, int cs, int oy) {
+	z -= y * P.nod >> 12;
+	y += z * P.nod >> 12;
 	return (P3) {(x * cs + z * sn) >> 12, y + oy, (z * cs - x * sn) >> 12};
 }
 
@@ -375,33 +461,46 @@ static const uint8_t own_hat[] = {0, 1, 2, 5, 6};
 static const Rgb hat_top[7] = {{0, 0, 0}, {120, 66, 32}, {222, 184, 96}, {128, 82, 54}, {112, 70, 42}, {60, 50, 58}, {60, 40, 30}};
 static const int16_t guitars[] = {SPR_VIOLAO, SPR_GUITAR, SPR_VIOLA, SPR_OSSO};
 
+// A mão larga o que faz e leva o copo à boca
+static void sip(P3 *el, P3 *hl, int sh) {
+	if (!P.sip) return;
+	const P3 e = {-104, sh + 44, -66}, h = {-18, sh - 22, -96};
+	el->x += (e.x - el->x) * P.sip >> 12; el->y += (e.y - el->y) * P.sip >> 12; el->z += (e.z - el->z) * P.sip >> 12;
+	hl->x += (h.x - hl->x) * P.sip >> 12; hl->y += (h.y - hl->y) * P.sip >> 12; hl->z += (h.z - hl->z) * P.sip >> 12;
+	box(hl->x + 6, hl->y - 14, hl->z - 6, 12, 15, 12, 76, RGB(190, 200, 190), -7);
+}
+
 static void actor(const Actor *a, int idx) {
 	int ph   = S->beat + idx * 512;
-	int bob  = S->playing ? (isin(ph) * 9 >> 12) : (isin(tm * 24 + idx * 800) * 4 >> 12);
-	int sway = S->playing ? (isin(ph / 2) * 110 >> 12) : 0;
+	pose(idx, a->inst, ph);
+	int sway = P.twist;
 	if (S->scared)
 		sway = (int) (rnd() % 40) - 20;        // tremedeira
-	int yaw = a->yaw + sway;
-	A.x = a->x; A.z = a->z; A.y = 0; A.s = a->scale;
+	int yaw = a->yaw + P.yaw;
+	A.x = a->x + P.x; A.z = a->z + P.z; A.y = -P.hop; A.s = a->scale;
 	A.sn = isin(yaw); A.cs = icos(yaw);
 	DVECTOR o;
 	A.d = depth(project(A.x, -200, A.z, &o));
-	A.k = 1500 + light_at(a->x, a->z) + fire_lvl / 4;
+	A.k = 1500 + light_at(A.x, A.z) + fire_lvl / 4;
 	if (S->dead) A.k = 700;
 	A.side = a->x < 0 ? -1100 : 1100;          // fogueira à direita/esquerda do ator
 	actor_matrix();
 
-	int hip = -165, sh = -285 + bob, tap = S->playing ? (isin(ph) > 2000 ? -10 : 0) : 0;
+	int hip = -165, sh = -285, hx = P.shift, hy = hip + P.dip, z1 = P.stride, z2 = -P.stride;
 	skin_tex = SPR_CLOTH;
 	if (a->inst == -1) {                       // vó: saia rodada
-		box(0, -85, 0, 76, 85, 60, 36, a->pants, 2);
+		box(hx / 2, -85 + P.dip / 2, 0, 76, 85 - P.dip / 2, 60, 36, a->pants, 2);
 	} else {
-		limb((P3) {-30, hip, 0}, (P3) {-34, -14, 0}, 23, a->pants, 2);
-		limb((P3) {30, hip, 0}, (P3) {36, -14 + tap, -6}, 23, a->pants, 2);
+		limb((P3) {-30 + hx, hy, 0}, (P3) {-34, -14 - P.footl, z1}, 23, a->pants, 2);
+		limb((P3) {30 + hx, hy, 0}, (P3) {36, -14 - P.footr, -6 + z2}, 23, a->pants, 2);
 		skin_tex = SPR_LEATHER;
-		box(-35, -8, -14, 22, 9, 36, 60, RGB(110, 62, 34), 2);
-		box(38, -8 + tap, -20, 22, 9, 36, 60, RGB(110, 62, 34), 2);
+		box(-35, -8 - P.footl, -14 + z1, 22, 9, 36, 60, RGB(110, 62, 34), 2);
+		box(38, -8 - P.footr, -20 + z2, 22, 9, 36, 60, RGB(110, 62, 34), 2);
 	}
+	// da cintura para cima, o corpo vai no balanço: muda a matriz, não os vértices
+	A.x += hx; A.y += P.dip;
+	A.sn = isin(yaw + sway); A.cs = icos(yaw + sway);
+	actor_matrix();
 	// tronco (mais largo no ombro)
 	skin_tex = SPR_CLOTH;
 	box(0, (hip + sh) / 2, 0, 50, (hip - sh) / 2 + 4, 34, 80, a->shirt, 1);
@@ -411,7 +510,7 @@ static void actor(const Actor *a, int idx) {
 	}
 
 	// cabeça com o rosto; no medo, vira para o mato
-	int look = S->scared ? 1500 + (isin(tm * 40 + idx * 900) * 420 >> 12) : (isin(ph / 4 + idx * 999) * 120 >> 12);
+	int look = S->scared ? 1500 + (isin(tm * 40 + idx * 900) * 420 >> 12) : (isin(ph / 4 + idx * 999) * 120 >> 12) + P.look - sway / 2;
 	if (a->x > 0 && S->scared) look = -look;
 	int hs = isin(look), hc = icos(look), oy = sh - 68;
 	P3 h[8];
@@ -419,6 +518,15 @@ static void actor(const Actor *a, int idx) {
 	for (int i = 0; i < 8; i++)
 		h[i] = rot((i & 1) ? 58 : -58, i < 4 ? -62 : 62, (i & 2) ? 50 : -50, hs, hc, oy);
 	hexa(h, a->hat ? RGB(50, 32, 24) : a->skin, a->face, -1);
+	if (P.mouth > 700 && A.z < 2800) {         // boca aberta por cima do rosto
+		DVECTOR m[4];
+		int mh = 3 + (P.mouth * 13 >> 12), sz = 0;
+		for (int i = 0; i < 4; i++) {
+			P3 v = rot((i & 1) ? 13 : -13, 37 + ((i & 2) ? mh : -mh / 3), -52, hs, hc, oy);
+			sz = av(v.x, v.y, v.z, &m[i]);
+		}
+		if (sz > NEAR && face_out(m) > 0) quad_f(A.d - 2, m, lit(RGB(70, 18, 18), 2400, 500), 0);
+	}
 	int hat = a->hat && equip.hat ? own_hat[equip.hat] : a->hat;
 	if (hat) {
 		for (int i = 0; i < 8; i++)
@@ -451,7 +559,7 @@ static void actor(const Actor *a, int idx) {
 
 	// braços e instrumento
 	P3 sl = {-66, sh + 14, 0}, sr = {66, sh + 14, 0};
-	int strum = S->playing ? isin(ph * 2) * 24 >> 12 : 0;
+	int strum = S->playing && !P.sip ? isin(ph * 2) * 24 >> 12 : 0;
 	if (a->inst >= 0) {
 		int mid = (hip + sh) / 2 + 22, tilt = 330 + (isin(ph / 2) * 60 >> 12);
 		int s = isin(tilt), c = icos(tilt);
@@ -470,6 +578,7 @@ static void actor(const Actor *a, int idx) {
 			spr_quad(A.d - 5, inst, q, lit(RGB(150, 144, 136), 3500 * A.k >> 12, 900), 0);
 		P3 el = {-92, mid + 6, -34}, hl = {-34, mid + strum, -66};
 		P3 er = {100, mid + 4, -40}, hr = {112 + (isin(ph / 2) * 14 >> 12), mid - 52, -68};
+		skin_tex = -1; sip(&el, &hl, sh);
 		skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1;
 		limb(el, hl, 14, a->skin, -5);
 		skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1;
@@ -545,13 +654,16 @@ static void actor(const Actor *a, int idx) {
 		}
 		P3 el = {-88, sh + 86, -46}, hl = {-14, ty + 82 + hit, -104};
 		P3 er = {104, sh + 74, -40}, hr = {74, ty - 12, -100};
-		limb(hl, (P3) {62, ty + 92 + hit / 2, -108}, 4, RGB(200, 204, 214), -5);
+		skin_tex = -1;
+		if (P.sip) sip(&el, &hl, sh);
+		else limb(hl, (P3) {62, ty + 92 + hit / 2, -108}, 4, RGB(200, 204, 214), -5);
 		skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 14, a->skin, -5);
 		skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 14, a->skin, -5);
 	} else {                                   // vó batendo palma
 		int clap = S->playing ? (isin(ph) + 4096) * 34 >> 13 : 30;
 		P3 el = {-88, sh + 80, -40}, hl = {-8 - clap, sh + 50, -88};
 		P3 er = {88, sh + 80, -40}, hr = {8 + clap, sh + 50, -88};
+		skin_tex = -1; sip(&el, &hl, sh);
 		skin_tex = SPR_CLOTH; limb(sl, el, 16, a->shirt, 0); skin_tex = -1; limb(el, hl, 13, a->skin, -5);
 		skin_tex = SPR_CLOTH; limb(sr, er, 16, a->shirt, 0); skin_tex = -1; limb(er, hr, 13, a->skin, -5);
 	}
@@ -560,12 +672,12 @@ static void actor(const Actor *a, int idx) {
 	gte_SetTransMatrix(&cam);
 	// sombra que a fogueira joga para fora da roda
 	DVECTOR q[4];
-	int dx = a->x / 5, dz = (a->z - FIRE_Z) / 5;
-	int z0 = project(a->x - 70, 0, a->z, &q[0]);
-	project(a->x + 70, 0, a->z, &q[1]);
-	int z1 = project(a->x - 80 + dx * 2, 0, a->z + dz, &q[2]);
-	project(a->x + 80 + dx * 2, 0, a->z + dz, &q[3]);
-	if (z0 > NEAR && z1 > NEAR)
+	int ax = A.x - hx, dx = ax / 5, dz = (A.z - FIRE_Z) / 5;
+	int s0 = project(ax - 70, 0, A.z, &q[0]);
+	project(ax + 70, 0, A.z, &q[1]);
+	int s1 = project(ax - 80 + dx * 2, 0, A.z + dz, &q[2]);
+	project(ax + 80 + dx * 2, 0, A.z + dz, &q[3]);
+	if (s0 > NEAR && s1 > NEAR)
 		quad_f(Z_GROUND - 1, q, RGB(4, 3, 6), F_HALF);
 }
 
@@ -637,6 +749,8 @@ void scene_reset(int zoom) {
 	star_mix = reveal = 0;
 	gh.on = 0;
 	gh.wait = 90;
+	act.kind = -1;
+	act.wait = 240;
 }
 
 static int ease(int cur, int to, int shift) {
@@ -673,10 +787,11 @@ void scene_draw(const SceneState *s) {
 	yard();
 	legends();
 	bonfire();
+	act_step();
 	if (s->split) {
 		if (s->boss) boss(s->boss);
 		for (int i = s->boss ? 2 : 0; i < (int) (sizeof(duo) / sizeof(duo[0])); i++)
-			actor(&duo[i], i);
+			actor(&duo[i], i == 2 ? 3 : i == 3 ? 2 : i);
 	} else
 		for (int i = 0; i < (int) (sizeof(band) / sizeof(band[0])); i++)
 			actor(&band[i], i);

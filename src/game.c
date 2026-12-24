@@ -158,6 +158,7 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 		sc.mult   = g.now < 3000 ? 2 : combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
 		sc.star   = pl[0].sp_on || (g.split && pl[1].sp_on);
 		sc.solo   = in_solo(g.now);
+		sc.sing   = g.lyr_i < lyrics->count && g.now >= (int) lyrics->line[g.lyr_i].start;
 		sc.scared = pl[0].rock < ROCK_RED;
 		sc.hurt   = battle && (pl[1].miss_flash || pl[1].cut_n || pl[1].fx[POW_BREU] || pl[1].fx[POW_SACI] || pl[1].fx[POW_DOBRO]);
 		sc.zoom   = g.split ? 0 : g.now < 3300 ? 4096 : sc.star ? 900 : 0;

@@ -177,6 +177,9 @@ def make_song(dest, name, bpm, root, form, seed):
     if not wav.exists() or wav.stat().st_mtime < Path(__file__).stat().st_mtime:
         d.mkdir(parents=True, exist_ok=True)
         pcm, ev, bs, sp, solos = compose(name, bpm, root, form, seed)
+        lrc = Path(__file__).resolve().parent.parent / "assets/lyrics" / f"{name}.lrc"
+        if lrc.exists():
+            (d / "lyrics.lrc").write_bytes(lrc.read_bytes())
         (d / "notes.chart").write_text(make_chart(name, bpm, ev, bs, sp, solos), encoding="utf-8")
         with wave.open(str(d / "song.wav"), "wb") as w:
             w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)

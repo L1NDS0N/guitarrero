@@ -1,0 +1,84 @@
+// Guitarrêro on-line: WebSocket para salas e ranking. Protocolo em server/README.md.
+import http from 'node:http';
+import { pathToFileURL } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { openDb } from './db.js';
+import { Rooms } from './rooms.js';
+import { songs, validSong, validResult, LEAD } from './songs.js';
+
+const PER_IP = 20, RATE = 40;                         // conexões por endereço; mensagens por segundo
+const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) : '';
+
+export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ...room } = {}) {
+  db ??= await openDb();
+  const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map();
+  const server = http.createServer((q, r) => {
+    const ok = q.url === '/health' || q.url === '/';
+    r.writeHead(ok ? 200 : 404, { 'Content-Type': 'application/json' });
+    r.end(JSON.stringify(ok ? { ok: true, name: 'guitarrero', rooms: rooms.all.size, songs: songs.size } : { ok: false }));
+  });
+  const wss = new WebSocketServer({ server, maxPayload: 2048, perMessageDeflate: false });
+
+  wss.on('connection', (ws, req) => {
+    const ip = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress;
+    const n = (ips.get(ip) ?? 0) + 1;
+    ips.set(ip, n);
+    const conn = {
+      room: null, player: null, solo: null, count: 0, since: Date.now(),
+      send: m => { if (ws.readyState === 1 && ws.bufferedAmount < 1e5) ws.send(JSON.stringify(m)); },
+      err: (code, text) => conn.send({ t: 'err', code, text }),
+      close: () => ws.close(4000, 'outra conexão'),
+    };
+    ws.alive = true;
+    ws.on('pong', () => { ws.alive = true; });
+    ws.on('error', () => {});
+    ws.on('close', () => { rooms.drop(conn); const k = ips.get(ip) - 1; if (k > 0) ips.set(ip, k); else ips.delete(ip); });
+    if (n > PER_IP) return ws.close(4008, 'conexões demais');
+    ws.on('message', async raw => {
+      const now = Date.now();
+      if (now - conn.since > 1000) { conn.since = now; conn.count = 0; }
+      if (++conn.count > RATE) return ws.close(4008, 'mensagens demais');
+      let m;
+      try { m = JSON.parse(raw); } catch { return ws.close(4007, 'mensagem inválida'); }
+      if (!m || typeof m !== 'object' || typeof m.t !== 'string') return ws.close(4007, 'mensagem inválida');
+      try { await receive(conn, m, now); } catch (e) { console.error(m.t, e); conn.err('erro', 'O servidor tropeçou. Tente de novo.'); }
+    });
+  });
+
+  async function receive(conn, m, now) {
+    switch (m.t) {
+      case 'ping': return conn.send({ t: 'pong', c: m.c, s: now });
+      case 'create': case 'join': {
+        const name = cleanName(m.name);
+        if (name.length < 2) return conn.err('nome', 'O apelido precisa ter de 2 a 14 letras.');
+        rooms.leave(conn);
+        return m.t === 'create' ? rooms.create(conn, name) : rooms.join(conn, name, m.room, m.key);
+      }
+      case 'leave': return rooms.leave(conn);
+      case 'top': return validSong(m) ? conn.send({ t: 'top', song: m.song, diff: m.diff, lanes: m.lanes, list: await db.top(m.song, m.diff, m.lanes) }) : undefined;
+      case 'begin':                                   // partida solo que quer entrar no ranking
+        conn.solo = validSong(m) ? { song: m.song, diff: m.diff, lanes: m.lanes, at: now } : null;
+        return;
+      case 'score': {
+        const s = conn.solo, name = cleanName(m.name);
+        conn.solo = null;
+        if (!s || name.length < 2 || m.failed || !validResult(m, s) || now - s.at < songs.get(s.song).length_ms - LEAD) return conn.err('placar', 'Esse placar não entrou no ranking.');
+        return conn.send({ t: 'rank', place: await db.save({ song: s.song, diff: s.diff, lanes: s.lanes, name, score: m.score, hits: m.hits, best: m.best }) });
+      }
+      default: return rooms.handle(conn, m);
+    }
+  }
+
+  const timer = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, beat);
+  await new Promise((ok, no) => { server.once('error', no); server.listen(port, ok); });
+  return {
+    port: server.address().port, rooms,
+    async close() { clearInterval(timer); rooms.close(); for (const ws of wss.clients) ws.terminate(); wss.close(); await new Promise(ok => server.close(ok)); db.close(); },
+  };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const s = await start();
+  console.log(`Guitarrêro on-line na porta ${s.port}, ranking em ${process.env.TURSO_DATABASE_URL ? 'Turso' : 'arquivo local'}`);
+  process.on('SIGTERM', () => s.close().then(() => process.exit(0)));
+}

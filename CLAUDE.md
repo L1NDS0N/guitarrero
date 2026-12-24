@@ -19,8 +19,8 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   Quadrado roxo (6ª pista, só na dificuldade 6 CORDAS), Select/Cima = Star Power ou feitiço, Start = pausa.
 - **Velocidade da esteira** só estica a distância Z das notas; janela de ±110 ms e relógio não mudam.
 - **Nada de áudio comercial:** o repositório não baixa nem publica gravações de terceiros; `songs_input/` e `raw_downloads/`
-  ficam fora do Git, e o site publica só as músicas próprias do projeto.
-- **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje ~230). Acima disso cai para 30 fps.
+  ficam fora do Git, e o site publica só as músicas próprias do projeto. Vale para letras: só as do projeto (`assets/lyrics/`).
+- **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje até ~241). Acima disso cai para 30 fps.
 - **Issue antes de código:** feature nova ou lote de correções começa com uma issue no GitHub com o planejamento
   (ou o levantamento dos defeitos); os commits e o PR citam a issue.
 - Commits atômicos ao concluir cada etapa validada.
@@ -30,21 +30,26 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `make import` (organiza `raw_downloads/`) -> `make missing` -> `make discs` ou `make disc DISC=Vol2`: discos temáticos em `build/discs/`
 - `make apk` (sem Gradle, < 2 MB) | `make test-android` (JVM) | `tests/android_device.sh` (adb; o CI roda em API 21 e 34)
 - `make web` exporta notas, áudio e arte | `make web-serve` | `make test-web` (Chromium, tempo real, ~80 s)
+- `make server` | `make test-server` | `make test-online` (web e Android na mesma sala) | `make server-url URL=...` liga os jogos ao servidor
 - `make build` | `make disc` | `make test-e2e` | `make clean`
 - Saída: `dist/guitarrero.{bin,cue,chd}`
 
 ## Mapa
 - `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h` (`sculpt.py` relevo 2D, `render3d.py` CG do menu, `tim.py` VRAM)
+- `shared/phrases.json` frases sorteadas das três versões, só ASCII; `tools/build_phrases.py` gera o C e recusa a que não cabe em 512x240
 - `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
 - `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `scene` cenário, `save` Memory Card
 - `tools/pipeline/`: `chart_reducer.py` dificuldades, `mp3_transpiler.py` áudio -> chart, `import_library.py` `raw_downloads/` -> `songs_input/<Disco>/<Categoria>/`,
+  `lyrics_baker.py` letra (`.lrc`, chart ou LRCLIB) -> `.PSXLYRIC`, no disco `SONGnn.LYR`; a leitura é igual em `web/js/lyrics.js` e `Lyrics.java`,
   `export_web.py` músicas -> `shared/` e `web/`, `catalog_manifest.json` artista -> disco (`more_artists`, `aliases`)
 - `android/src/br/guitarrero/`: `Rules` (igual a `web/js/game.js`, conferido por roteiro), `Game` telas, `Board`, `Yard`, `Library`,
-  `DeviceSound` relógio e efeitos, `MainActivity`; só `MainActivity` e `DeviceSound` usam Android fora de `android.graphics`,
+  `Clock` relógio da música, `DeviceSound` som, `MainActivity`; só `MainActivity` e `DeviceSound` usam Android fora de `android.graphics`,
   e `tests/android/stubs` imita esse pacote. Compila com a API 23: o que é mais novo vai por reflexão
 - `shared/` formato comum das notas (ver README); `web/` site estático da Vercel: `game.js` regras (iguais a `play.c`),
   `view.js` esteira e HUD, `yard.js` cenário, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
+- `server/` salas e ranking (protocolo no README de lá): `index.js` WebSocket, `rooms.js` salas, `songs.js` confere placar, `db.js` Turso.
+  Clientes: `web/js/net.js` e `Online.java`; mensagem nova muda os três. Endereço em `shared/server.json`; chaves só no painel do Render
 - `tests/run_e2e.sh` autoplay + `human.py` (aperta botões), `card.py` (Memory Card), `pipeline_test.py` + RetroArch; `tests/mosaic.py` junta fotos
 - `.github/workflows/build.yml` + `tools/next_version.sh`: release automática na `main` pelos prefixos dos commits
 - `tests/headless.py` frontend libretro mínimo: roteiro de botões, screenshots, TTY

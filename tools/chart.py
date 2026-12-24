@@ -198,7 +198,8 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
         beats.append(ms(t) | (0x80000000 if measure_beat == 0 else 0))
         measure_beat = (measure_beat + 1) % num
         t += max(1, res * 4 // den)
-    return {"meta": meta, "diffs": diffs, "by_lanes": by_lanes, "bass": bass, "beats": beats,
+    events = [(ms(int(k)), v[1:].strip().strip('"').strip()) for k, v in sec.get("Events", []) if v[:1] == "E"]
+    return {"meta": meta, "events": events, "diffs": diffs, "by_lanes": by_lanes, "bass": bass, "beats": beats,
             "solos": [(ms(a), ms(b)) for a, b in solos], "end_ms": ms(last_tick)}
 
 

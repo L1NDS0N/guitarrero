@@ -4,6 +4,7 @@
 #include "gfx.h"
 #include "scene.h"
 #include "audio.h"
+#include "phrases.h"
 
 #define RED  RGB(170, 110, 90)
 #define BLOOD RGB(200, 70, 50)
@@ -12,6 +13,8 @@ int game_over(const Outcome *o) {
 	SceneState sc = {.mult = 0, .dead = 1, .scared = 1, .zoom = 900};
 	int slam = 0, hits = o->p[0].hits, total = o->p[0].total;
 	char t[48];
+	Lines why;
+	lines_fit(&why, FONT_L, phrase(PH_OVER), 430);
 	screen_begin("game over");
 	sfx_boo();
 	for (;;) {
@@ -24,8 +27,7 @@ int game_over(const Outcome *o) {
 		scene_draw(&sc);
 		if (slam) {
 			panel(Z_PANEL, 20, 70 + sh, 472, 122);
-			text(Z_UI, FONT_L | FONT_INK, 256, 90 + sh, TXT_CENTER, "CORREU PRA DENTRO", BLOOD);
-			text(Z_UI, FONT_L | FONT_INK, 256, 114 + sh, TXT_CENTER, "DE CASA!", BLOOD);
+			lines_draw(&why, Z_UI, FONT_INK, 256, (why.n > 1 ? 88 : 100) + sh, TXT_CENTER, 24, BLOOD, 256);
 			sprintf(t, "Aguentou %d de %d notas", hits, total);
 			text(Z_UI, FONT_S | FONT_INK, 256, 142, TXT_CENTER, t, INKC);
 			text(Z_UI, FONT_S | FONT_INK, 256, 158, TXT_CENTER, "X: tentar de novo    Bola: sair", INKC);
@@ -57,7 +59,7 @@ static const char *title_for(const Setup *su, const Outcome *o) {
 		return su->boss == BOSS_LOBO ? "O Lobisomem te pegou" : su->boss == BOSS_MULA ? "A Mula te atropelou" : su->cpu2 ? "A CPU levou" : "J2 levou o duelo!";
 	}
 	int pct = su->mode == M_COOP ? (o->p[0].pct + o->p[1].pct) / 2 : o->p[0].pct;
-	return pct >= 95 ? "Lenda do Sert\xE3o" : pct >= 80 ? "Cabra da Peste" : pct >= 60 ? "Tocador de Viola" : "Assombrou at\xE9 os cachorro";
+	return phrase(pct >= 95 ? PH_LEGEND : pct >= 80 ? PH_GOOD : pct >= 60 ? PH_FAIR : PH_BAD);
 }
 
 void results(const SongEntry *s, const Setup *su, const Outcome *o, int contos) {
@@ -65,6 +67,8 @@ void results(const SongEntry *s, const Setup *su, const Outcome *o, int contos) 
 	int two = su->mode != M_SOLO, stars = o->p[0].stars;
 	char t[64];
 	if (su->mode == M_COOP) stars = (o->p[0].stars + o->p[1].stars) / 2;
+	Lines title;
+	lines_fit(&title, FONT_L, title_for(su, o), 480);
 	screen_begin("resultado");
 	sfx_ambience(1);
 	while (!auto_done(BTN_CROSS | BTN_START)) {
@@ -82,9 +86,10 @@ void results(const SongEntry *s, const Setup *su, const Outcome *o, int contos) 
 			for (int i = 0; i < 5; i++) {
 				int t0 = frames_since - 20 - i * 14, on = i < stars && t0 > 0;
 				int g = on && t0 < 10 ? 10 - t0 : 0;
-				spr_draw(Z_UI, on ? SPR_STAR_ON : SPR_STAR_OFF, 126 + i * 54 - g, 58 - g / 2, 48 + g * 2, 30 + g, WHITE, 0);
+				spr_draw(Z_UI, on ? SPR_STAR_ON : SPR_STAR_OFF, 126 + i * 54 - g, 53 - g / 2, 48 + g * 2, 30 + g, WHITE, 0);
 			}
-		text(Z_UI, FONT_L | FONT_INK, 256, su->mode == M_BATTLE ? 66 : 94, TXT_CENTER, title_for(su, o), BLOOD);
+		if (su->mode == M_BATTLE) lines_draw(&title, Z_UI, FONT_INK, 256, 66, TXT_CENTER, 24, BLOOD, 256);
+		else lines_draw(&title, Z_UI, FONT_INK, 256, title.n > 1 ? 85 : 94, TXT_CENTER, 17, BLOOD, 205);   // 80%
 		rect_f(Z_PANEL - 1, 70, 121, 372, 1, RGB(26, 16, 14), 0);
 		static const char *const lab[4] = {"Pontos", "Acertos", "Precis\xE3o", "Maior sequ\xEAncia"};
 		if (two) {

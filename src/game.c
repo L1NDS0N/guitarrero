@@ -3,6 +3,7 @@
 #include "play.h"
 #include "scene.h"
 #include "audio.h"
+#include "save.h"
 
 const char *const diff_names[NDIFF] = {"F\xE1" "cil", "M\xE9" "dio", "Dif\xED" "cil", "Expert", "6 CORDAS"};
 const char *const speed_name[3] = {"1.0x", "1.25x", "1.5x"};
@@ -12,6 +13,8 @@ Game g;
 static int pause_screen(SceneState *sc) {
 	int row = 0;
 	char t[48];
+	Lines why;
+	lines_fit(&why, FONT_L, phrase(PH_PAUSE), 400);
 	song_pause();
 	printf("[TELA] pausa\n");
 	for (;;) {
@@ -20,27 +23,38 @@ static int pause_screen(SceneState *sc) {
 		if (pad_down & (BTN_START | BTN_CROSS)) { song_resume(); return -1; }
 		if (pad_down & BTN_TRI) return END_RESTART;
 		if (pad_down & BTN_SEL) return END_QUIT;
-		if (pad_down & (BTN_UP | BTN_DOWN)) row ^= 1;
-		if (d && !row) speed_sel = (speed_sel + 3 + d) % 3;
-		if (d && row)  av_offset_ms = clampi(av_offset_ms + d * 5, -200, 300);
+		if (pad_down & BTN_UP)   row = (row + 2) % 3;
+		if (pad_down & BTN_DOWN) row = (row + 1) % 3;
+		if (d && row == 0) speed_sel = (speed_sel + 3 + d) % 3;
+		if (d && row == 1) av_offset_ms = clampi(av_offset_ms + d * 5, -200, 300);
+		if (d && row == 2) printf("[LETRA] ligada=%d\n", !(save.no_lyrics ^= 1));
 		gfx_begin();
 		scene_draw(sc);
-		panel(Z_PANEL, 36, 48, 440, 148);
-		text(Z_UI, FONT_L | FONT_INK, 256, 62, TXT_CENTER, "PAUSA PRO CAF\xC9", INKC);
-		text(Z_UI, FONT_S | FONT_INK, 256, 86, TXT_CENTER, "V\xF3 mandou baixar o som", RGB(190, 90, 70));
-		for (int i = 0; i < 2; i++) {
-			int y = 106 + i * 16, on = i == row;
+		panel(Z_PANEL, 36, 34, 440, 168);
+		lines_draw(&why, Z_UI, FONT_INK, 256, why.n > 1 ? 46 : 58, TXT_CENTER, 22, RGB(200, 70, 50), 256);
+		for (int i = 0; i < 3; i++) {
+			static const char *const lab[3] = {"Velocidade da esteira", "Atraso da TV", "Letras na tela"};
+			int y = 102 + i * 16, on = i == row;
 			if (on) rect_f(Z_PANEL - 1, 90, y - 1, 332, 15, RGB(178, 52, 28), 0);
-			if (i) sprintf(t, "< %d ms >", av_offset_ms);
-			else   sprintf(t, "< %s >", speed_name[speed_sel]);
-			text(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 98, y, TXT_LEFT, i ? "Atraso da TV" : "Velocidade da esteira", on ? RGB(128, 120, 100) : INKC);
+			if (i == 0) sprintf(t, "< %s >", speed_name[speed_sel]);
+			if (i == 1) sprintf(t, "< %d ms >", av_offset_ms);
+			if (i == 2) sprintf(t, "< %s >", save.no_lyrics ? "DESLIGADA" : "LIGADA");
+			text(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 98, y, TXT_LEFT, lab[i], on ? RGB(128, 120, 100) : INKC);
 			text(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 414, y, TXT_RIGHT, t, on ? RGB(128, 120, 100) : INKC);
 		}
-		text(Z_UI, FONT_S | FONT_INK, 256, 148, TXT_CENTER, "Start: voltar pra fogueira", INKC);
-		text(Z_UI, FONT_S | FONT_INK, 256, 164, TXT_CENTER, "Tri\xE2ngulo: recome\xE7" "ar    Select: sair", INKC);
+		text(Z_UI, FONT_S | FONT_INK, 256, 155, TXT_CENTER, "Start: voltar pra fogueira", INKC);
+		text(Z_UI, FONT_S | FONT_INK, 256, 170, TXT_CENTER, "Tri\xE2ngulo: recome\xE7" "ar    Select: sair", INKC);
 		gfx_end();
 		sfx_update();
 	}
+}
+
+static void lyric_step(void) {
+	int i = g.lyr_i;
+	while (i < lyrics->count && g.now >= (int) lyrics->line[i].end) i++;
+	if (i == g.lyr_i) return;
+	g.lyr_i = i;
+	if (i < lyrics->count) printf("[LETRA] t=%d ini=%d %s\n", g.now, (int) lyrics->line[i].start, lyrics->line[i].text);
 }
 
 static void solo_step(void) {
@@ -83,7 +97,7 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 	g.solos  = (const uint32_t *) (chart + h->solos.off);
 	g.nsolos = battle ? 0 : h->solos.count;
 	g.split  = g.su.mode != M_SOLO;
-	g.beat_i = g.now = g.solo_i = g.solo_hit = g.solo_tot = g.solo_msg = 0;
+	g.beat_i = g.lyr_i = g.now = g.solo_i = g.solo_hit = g.solo_tot = g.solo_msg = 0;
 	play_init(&pl[0], 0, chart, g.su.diff[0], 0);
 	play_init(&pl[1], 1, chart, g.su.diff[1], g.su.mode == M_COOP);
 	if (g.su.cpu2) {                           // chefes tocam melhor nas dificuldades altas
@@ -126,6 +140,7 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 		while (g.beat_i + 1 < g.nbeats && (int) (g.beats[g.beat_i + 1] & 0x7fffffff) <= g.now)
 			g.beat_i++;
 		solo_step();
+		lyric_step();
 		g.solo_msg = clampi(g.solo_msg - frame_dt, 0, 999);
 
 		if (battle ? pl[0].rock <= 0 || pl[1].rock <= 0 : pl[0].rock <= 0) {

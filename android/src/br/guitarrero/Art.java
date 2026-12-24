@@ -131,6 +131,25 @@ final class Art {
         c.drawText(s, x, y, text);
     }
     float width(String s, float size) { text.setTypeface(plain); text.setTextSize(size); return text.measureText(s); }
+    /** Uma linha se couber em w; senão, as duas mais parelhas. */
+    String[] wrap(String s, float size, float w) {
+        text.setTypeface(fancy); text.setTextSize(size);
+        String[] best = {s};
+        if (text.measureText(s) <= w) return best;
+        float min = Float.MAX_VALUE;
+        for (int i = s.indexOf(' '); i > 0; i = s.indexOf(' ', i + 1)) {
+            float m = Math.max(text.measureText(s.substring(0, i)), text.measureText(s.substring(i + 1)));
+            if (m < min) { min = m; best = new String[] {s.substring(0, i), s.substring(i + 1)}; }
+        }
+        return best;
+    }
+    /** Maior tamanho até size em que todas as linhas cabem em w. */
+    float shrink(String[] lines, float size, float w) {
+        text.setTypeface(fancy); text.setTextSize(size);
+        float m = 1;
+        for (String s : lines) m = Math.max(m, text.measureText(s));
+        return Math.min(size, size * w / m);
+    }
     String fit(String s, float size, float w) {
         if (width(s, size) <= w) return s;
         while (s.length() > 1 && width(s + "...", size) > w) s = s.substring(0, s.length() - 1);

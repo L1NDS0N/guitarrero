@@ -6,7 +6,7 @@
 
 Cada música vai para <destino>/<Disco>/<Categoria>/<Artista - Música>/. Quem não está nas regras de
 catalog_manifest.json vai para Vol_Extras/<Gênero>/. Os originais não são alterados, e rodar de novo só
-acrescenta o que for novo. Nada é baixado da internet.
+acrescenta o que for novo. Da internet só vem a letra sincronizada (LRCLIB), e LYRICS=off dispensa até isso.
 """
 import argparse
 import configparser
@@ -24,7 +24,7 @@ from pathlib import Path, PurePosixPath
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import chart                                      # noqa: E402
 from common import AUDIO_EXT, LEADIN_MS, ROOT     # noqa: E402
-from pipeline import mp3_transpiler               # noqa: E402
+from pipeline import lyrics_baker, mp3_transpiler               # noqa: E402
 
 MANIFEST = json.loads(Path(__file__).with_name("catalog_manifest.json").read_text(encoding="utf-8"))
 EXTRAS = "Vol_Extras"
@@ -78,7 +78,7 @@ def clean(s):
 
 def wanted(name):
     n = name.lower()
-    return n in ("notes.chart", "notes.mid", "song.ini") or (Path(n).suffix in AUDIO_EXT and not n.startswith(SKIP))
+    return n in ("notes.chart", "notes.mid", "song.ini") or n.endswith(".lrc") or (Path(n).suffix in AUDIO_EXT and not n.startswith(SKIP))
 
 
 def split(label, files):
@@ -91,7 +91,7 @@ def split(label, files):
         return []
     if low & {"notes.chart", "notes.mid", "song.ini"} or {Path(n).stem.lower() for n in audio} & {"song", "guitar"}:
         return [(label, files)]
-    return [(Path(n).stem, {n: files[n]}) for n in audio]
+    return [(Path(n).stem, {m: files[m] for m in files if m == n or m.lower() == f"{Path(n).stem.lower()}.lrc"}) for n in audio]
 
 
 def from_dir(src):
@@ -169,7 +169,7 @@ def install(job):
         for n, p in files.items():
             if n.lower() != "notes.mid":
                 put = shutil.move if p.is_relative_to(unzipped) else shutil.copyfile      # os originais ficam intactos
-                put(p, tmp / (n.lower() if n.lower() in ("notes.chart", "song.ini") else safe(n)))
+                put(p, tmp / (n.lower() if n.lower() in ("notes.chart", "song.ini") else "lyrics.lrc" if n.lower().endswith(".lrc") else safe(n)))
         audio = sorted(p for p in tmp.iterdir() if p.suffix.lower() in AUDIO_EXT)
         cht, made = tmp / "notes.chart", False
         if not cht.exists():
@@ -181,6 +181,7 @@ def install(job):
         ch = chart.parse(cht, 0, LEADIN_MS)       # completa dificuldades e pistas
         assert all(len(m) == 4 and all(m) for d in ch["by_lanes"] for m in d), "pistas incompletas"
         info = {"artist": artist, "title": title, "genre": genre, "notes": [len(d) for d in ch["diffs"]], "transcribed": made}
+        info["lyrics"] = lyrics_baker.find(audio, ch, artist, title, seconds(tmp), LEADIN_MS)[1]
         (tmp / "import.json").write_text(json.dumps(info, ensure_ascii=False) + "\n", encoding="utf-8")
         tmp.rename(dst)
         return info, None
@@ -254,7 +255,7 @@ def run(src, dest):
                     print(f"  AVISO: {artist} - {title} ficou de fora ({err})")
                     continue
                 ok += 1
-                print(f"  {dst.parent.parent.name} / {dst.parent.name}: {artist} - {title}  notas {info['notes']}{'  (notas criadas do áudio)' if info['transcribed'] else ''}")
+                print(f"  {dst.parent.parent.name} / {dst.parent.name}: {artist} - {title}  notas {info['notes']}{'  (notas criadas do áudio)' if info['transcribed'] else ''}{'  + letra' if info['lyrics'] else ''}")
     print(f"{ok} músicas importadas, {old} já estavam no lugar")
     inventory(dest)
 

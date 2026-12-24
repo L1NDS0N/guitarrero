@@ -4,6 +4,7 @@
 #include "version.h"
 #include "ui.h"
 #include "gfx.h"
+#include "phrases.h"
 #include "scene.h"
 #include "audio.h"
 #include "save.h"
@@ -303,6 +304,7 @@ void shop(void) {
 	uint8_t *eq = (uint8_t *) &save.equip, *show = (uint8_t *) &equip;
 	int row = 0, deny = 0, beat = 0;
 	char t[32];
+	Lines no = {0};
 	screen_begin("loja");
 	scene_reset(0);
 	for (;;) {
@@ -324,19 +326,19 @@ void shop(void) {
 				printf("[LOJA] comprou %d/%d por %d\n", row, show[row], it->price);
 			}
 			if (own) { eq[row] = show[row]; save_store(); }
-			else { deny = 70; sfx_miss(); }
+			else { deny = 170; lines_fit(&no, FONT_S, phrase(PH_BROKE), 258); sfx_miss(); }
 		}
 		if (pad_down & BTN_CIRC) {                 // o que não foi comprado volta para a prateleira
 			equip = save.equip;
 			return;
 		}
-		deny = clampi(deny - frame_dt, 0, 99);
+		deny = clampi(deny - frame_dt, 0, 999);
 		gfx_begin();
 		scene_draw(&sc);
 		panel(Z_PANEL, 214, 14, 290, 196);
 		text(Z_UI, FONT_L | FONT_INK, 359, 25, TXT_CENTER, "Barraca do Seu Z\xE9", RGB(200, 70, 50));
 		for (int i = 0; i < 3; i++) {
-			int y = 52 + i * 44, own = save.own[i] >> show[i] & 1;
+			int y = 48 + i * 41, own = save.own[i] >> show[i] & 1;
 			const Item *it = &goods[i][show[i]];
 			text(Z_UI, FONT_S | FONT_INK, 230, y, TXT_LEFT, cat[i], RED);
 			if (i == row) bar(y + 16, 224, 270);
@@ -347,10 +349,13 @@ void shop(void) {
 			else                  sprintf(t, "%d", it->price);
 			text(Z_UI, i == row ? FONT_S : FONT_S | FONT_INK, 488, y + 16, TXT_RIGHT, t, i == row ? RGB(128, 120, 100) : INKC);
 		}
-		text(Z_UI, FONT_S | FONT_INK, 230, 176, TXT_LEFT, deny ? "Fiado, s\xF3 amanh\xE3!" : "Contos no bolso:", deny ? RGB(200, 70, 50) : INKC);
-		sprintf(t, "%d", (int) save.contos);
-		text(Z_UI, FONT_S | FONT_INK, 488, 176, TXT_RIGHT, t, INKC);
-		spr_draw(Z_UI, SPR_CONTO, 488 - text_w(FONT_S, t, 256) - 21, 177, 16, 10, WHITE, 0);
+		if (deny) lines_draw(&no, Z_UI, FONT_INK, 359, no.n > 1 ? 163 : 170, TXT_CENTER, 14, RGB(200, 70, 50), 256);
+		else {
+			text(Z_UI, FONT_S | FONT_INK, 230, 172, TXT_LEFT, "Contos no bolso:", INKC);
+			sprintf(t, "%d", (int) save.contos);
+			text(Z_UI, FONT_S | FONT_INK, 488, 172, TXT_RIGHT, t, INKC);
+			spr_draw(Z_UI, SPR_CONTO, 488 - text_w(FONT_S, t, 256) - 21, 173, 16, 10, WHITE, 0);
+		}
 		text(Z_UI, FONT_S, 256, 221, TXT_CENTER, "X: comprar ou usar    Setas: ver na banda    Bola: voltar", DIM);
 		idle_frame();
 	}

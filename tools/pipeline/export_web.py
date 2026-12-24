@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import build_disc                                 # noqa: E402
 import chart                                      # noqa: E402
 import demo_songs                                 # noqa: E402
+from pipeline import lyrics_baker                 # noqa: E402
 from common import ROOT, find_audio, run          # noqa: E402
 
 SHARED, WEB, GEN = ROOT / "shared", ROOT / "web", ROOT / "build/gen"
@@ -50,7 +51,7 @@ def length_ms(path):
     return round(float(r.stdout) * 1000)
 
 
-def song(item, cat):
+def song(item, cat, private=False):
     name, cpath, audio, _, ini = item
     ch = chart.parse(cpath, float(ini.get("delay", 0) or 0), LEAD)
     title = ini.get("name") or ch["meta"].get("Name") or name
@@ -60,6 +61,10 @@ def song(item, cat):
     data = {"v": 1, "id": sid, "beats": [b & 0x7FFFFFFF for b in ch["beats"]],
             "bars": [i for i, b in enumerate(ch["beats"]) if b >> 31], "solos": ch["solos"],
             "notes": [[[ms, sus, fl, *w] for (ms, sus, _, fl), w in zip(d, ws)] for d, ws in zip(ch["diffs"][:4], ch["by_lanes"])]}
+    if cat == DEMO or private:                    # letra de terceiros não vai para o site: o jogo busca na hora
+        lines, _ = lyrics_baker.find(audio, ch, artist, title, build_disc.seconds(audio), LEAD, folder=cpath.parent == audio[0].parent, net=private)
+        if lines:
+            data["lyrics"] = lines
     (SHARED / "charts" / f"{sid}.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
     return {"id": sid, "title": title, "artist": artist, "category": cat, "length_ms": length_ms(WEB / "songs" / f"{sid}.mp3"),
             "notes": [len(d) for d in ch["diffs"][:4]], "chart": f"charts/{sid}.json", "audio": f"songs/{sid}.mp3"}
@@ -85,7 +90,7 @@ def main():
     for old in (SHARED / "charts").glob("*.json"):
         old.unlink()
     with ThreadPoolExecutor(4) as ex:
-        songs = list(ex.map(lambda t: song(*t), todo))
+        songs = list(ex.map(lambda t: song(*t, private=bool(a.pack)), todo))
     used = {s["category"] for s in songs}
     cat = {"v": 1, "lead_ms": LEAD, "difficulties": ["Fácil", "Médio", "Difícil", "Expert"], "lanes": [2, 4, 5, 6],
            "categories": [{"id": k, "name": v} for k, v in CATS.items() if k in used], "songs": songs}
@@ -95,7 +100,8 @@ def main():
         return
     shutil.rmtree(WEB / "data")
     (WEB / "data").mkdir()
-    shutil.copy(SHARED / "catalog.json", WEB / "data")
+    for f in ("catalog.json", "server.json", "phrases.json"):
+        shutil.copy(SHARED / f, WEB / "data")
     shutil.copytree(SHARED / "charts", WEB / "data/charts")
 
     for f in ("atlas.png", "atlas.json"):

@@ -17,7 +17,13 @@ int play_mult(const Player *p) {
 	return p->sp_on ? m * 2 : m;
 }
 
-void say(Player *p, const char *s) { p->msg = s; p->msg_t = 110; }
+void say(Player *p, const char *s) {           // frase comprida fica mais tempo na tela
+	int n = 0;
+	while (s[n]) n++;
+	if (g.split) lines_fit(&p->msg, FONT_S, s, 198);   // cada um lê sobre a própria esteira
+	else         lines_fit(&p->msg, FONT_L, s, 440);
+	p->msg_t = p->msg_t0 = 90 + n * 2;
+}
 
 int in_solo(int ms) {
 	return g.solo_i < g.nsolos && ms >= (int) g.solos[g.solo_i * 2] && ms < (int) g.solos[g.solo_i * 2 + 1];
@@ -75,9 +81,7 @@ static void hit_note(Player *p, int i) {
 		}
 		p->phrase_ok = 1;
 	}
-	if (p->combo == 50)       say(p, "ARRETADO! (50)");
-	else if (p->combo == 100) say(p, "VIXE MARIA! (100)");
-	else if (p->combo == 200) say(p, "CORAGEM DA PESTE! (200)");
+	if (p->combo == 50 || p->combo == 100 || p->combo == 200) say(p, phrase(PH_COMBO));
 }
 
 static void miss_note(Player *p, int i) {
@@ -95,7 +99,7 @@ static void ignite(Player *p) {
 	p->sp_on = 1;
 	p->sp_want = 0;
 	printf("[SP] J%d\n", p->side + 1);
-	say(p, "FOGO ASSOMBRADO!");
+	say(p, phrase(PH_STAR));
 }
 
 static void fire_power(Player *p) {
@@ -255,6 +259,12 @@ void play_step(Player *p, uint32_t held, uint32_t down) {
 	} else
 		p->held = held;
 	if (g.now > 0) judge(p, held, down);
+	int rock = *rock_of(p);
+	if (rock > ROCK_RED + 150) p->warned = 0;  // só avisa de novo depois de se recuperar
+	else if (rock < ROCK_RED && rock > 0 && !p->warned) {
+		p->warned = 1;
+		say(p, phrase(PH_DANGER));
+	}
 	if (!p->cpu && (down & BTN_SP)) press_sp(p);
 	if (p->sp_on && (p->sp -= g.dt * SP_MAX / SP_DRAIN_MS) <= 0) p->sp = p->sp_on = 0;
 	p->sp_want = clampi(p->sp_want - g.dt, 0, 9999);

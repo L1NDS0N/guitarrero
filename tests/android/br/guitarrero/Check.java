@@ -22,6 +22,7 @@ import org.json.JSONObject;
 /** App Android na JVM, com relógio e som de mentira: Check regras|jogo PASTA_ASSETS PASTA_FOTOS. */
 public final class Check {
     static File assets, out;
+    static String server;
     static void must(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
 
     static final class Fake implements Sound {
@@ -46,7 +47,7 @@ public final class Check {
             this.vw = vw; this.prefs = prefs; this.own = own; k = photo ? 2 : 1;
             Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../../../web/assets/atlas.png"))), Library.text(asset("atlas.json")),
                 new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
-            g = new Game(a, new Library(this), snd, this);
+            g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
             g.size(vw, k);
             img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
         }
@@ -58,6 +59,8 @@ public final class Check {
         public void save(String k, String v) { prefs.put(k, v); }
         public void quit() { quit = true; }
         public void log(String s) { }
+        String typed = "";
+        public void ask(String title, String now, int max, Game.Answer to) { to.got(typed); }
         void step(int ms) {
             t += ms;
             if (snd.on) snd.pos += ms;
@@ -85,7 +88,7 @@ public final class Check {
             JSONArray n = o.getJSONArray("notes"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
             Rules.Note[] notes = new Rules.Note[n.length()];
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
-            Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } });
+            Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
                 r.step(s.getDouble(0), s.getInt(1), s.getInt(2));
@@ -97,6 +100,79 @@ public final class Check {
             }
         }
         System.out.println("  ok   regras: iguais às da web em " + all.length() + " roteiros");
+    }
+
+    /** Tocador de mentira a 20 quadros por segundo: leitura em degraus, engasgos, saltos e leituras ruins. */
+    static void clock() {
+        for (int step : new int[] {1, 20, 23, 46}) for (int jump : new int[] {0, 30, 45, 60, 79, 81, 320, -45, -60, -320}) {
+            Random r = new Random(step * 1000 + jump);
+            Clock c = new Clock();
+            long t = 5000, off = 0, worst = 0, since = -1;
+            c.start(0, t);
+            for (int i = 0; i < 700; i++) {
+                t += 40 + r.nextInt(21);
+                double music = t - 5000 - 90 + (i > 200 ? jump : 0);        // sai do lugar no quadro 200
+                int said = (int) (Math.floor(music / step) * step);
+                if (i > 300 && i % 97 == 0) said += r.nextBoolean() ? 400 : -400;       // leitura ruim, sozinha
+                c.read(Math.max(0, said), t);
+                double e = Math.abs(c.at(t) - music);
+                if (i < 40) continue;
+                if (e > 40) { if (since < 0) since = t; worst = Math.max(worst, t - since); } else since = -1;
+                if (i > 215) off = Math.max(off, (long) e);
+            }
+            must(worst <= 200 && off <= 25 + step / 2, "relógio, degrau " + step + ", salto " + jump + ": " + worst + " ms fora, desvio " + off);
+        }
+        System.out.println("  ok   relógio: 40 engasgos, saltos e leituras ruins, no máximo 200 ms fora");
+    }
+
+    /** Leitura igual à da web; busca, cache e tela com um LRCLIB de mentira. */
+    static void lyrics(File cases) throws Exception {
+        JSONArray all = new JSONArray(new String(Files.readAllBytes(cases.toPath()), "UTF-8"));
+        for (int i = 0; i < all.length(); i++) {
+            JSONArray got = new JSONArray();
+            for (Lyrics.Line l : Lyrics.cut(Lyrics.parse(all.getJSONObject(i).getString("lrc"), 2000))) got.put(new JSONArray().put(l.start).put(l.end).put(l.text));
+            must(got.toString().equals(all.getJSONObject(i).getJSONArray("want").toString()), "letra " + i + ": " + got + " x " + all.getJSONObject(i).getJSONArray("want"));
+        }
+        List<String> asked = java.util.Collections.synchronizedList(new ArrayList<>());
+        com.sun.net.httpserver.HttpServer s = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/", x -> {
+            asked.add(x.getRequestURI().toString() + " " + x.getRequestHeaders().getFirst("User-Agent"));
+            boolean find = x.getRequestURI().getPath().equals("/api/search");
+            byte[] b = (find ? "[{\"trackName\":\"Frevo do Saci\",\"artistName\":\"Outra\",\"duration\":46,\"syncedLyrics\":\"[00:01.00]Errada\"},{\"trackName\":\"FREVO DO SACI (Ao Vivo)\",\"artistName\":\"Trio Fogueira\",\"duration\":46,\"syncedLyrics\":\"[00:01.00]Olha o saci na cerca\\n[00:20.00]Fim\"}]" : "{}").getBytes("UTF-8");
+            x.sendResponseHeaders(find ? 200 : 404, b.length);
+            x.getResponseBody().write(b);
+            x.close();
+        });
+        s.start();
+        Lyrics.api = "http://127.0.0.1:" + s.getAddress().getPort();
+        for (File f : new File(out, "cache").listFiles() == null ? new File[0] : new File(out, "cache").listFiles()) if (f.getName().startsWith("letra-")) f.delete();
+        new File(out, "cache").mkdirs();
+        for (int turn = 0; turn < 2; turn++) {              // a segunda vez sai do aparelho
+            Phone p = new Phone(800, new HashMap<>(), null, false);
+            p.g.auto = true;
+            p.step(16);
+            for (Library.Song x : p.g.lib.songs) if (x.id.equals("frevo-do-saci")) p.g.song = x;
+            p.g.begin();
+            p.until(() -> p.g.screen == Game.Screen.PLAY && !p.g.board.lyrics.isEmpty(), 1, "letra do LRCLIB");
+            while (p.snd.pos < 3500) p.step(33);
+            must("Olha o saci na cerca".equals(Board.at(p.g.board.lyrics, p.snd.pos).text), "verso atual");
+            must(asked.size() == 2 && asked.get(0).endsWith("rhythm-game-lyrics/1.0") && asked.get(0).contains("duration=4"), "pedidos: " + asked);
+        }
+        Phone p = new Phone(800, new HashMap<>(), null, true);
+        p.g.auto = true;
+        p.step(16);
+        for (Library.Song x : p.g.lib.songs) if (x.id.equals("coco-do-lobisomem")) p.g.song = x;
+        p.g.begin();
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 1, "tocar");
+        while (p.snd.pos < 9500) p.step(33);
+        must(Board.at(p.g.board.lyrics, p.snd.pos).text.startsWith("Vó fechou") && asked.size() == 2, "letra que vem com a música");
+        p.shot("letra");
+        p.tap(800 - 167, 27);
+        p.tap(400, (360 - 286) / 2f + 14 + 178);
+        must("0".equals(p.prefs.get("lyrics")) && p.g.board.lyrics.isEmpty(), "desligar a letra na pausa");
+        p.shot("pausa-letra");
+        s.stop(0);
+        System.out.println("  ok   letras: " + all.length() + " iguais às da web; busca, cache e botão da pausa");
     }
 
     /** Dedos de verdade nos botões das laterais. */
@@ -153,6 +229,9 @@ public final class Check {
         System.out.println("  ok   aparelho lento: " + r.hits + " notas a 8 quadros por segundo");
     }
 
+    static void said(String kind, String s) throws Exception {
+        must(new JSONObject(Library.text(new FileInputStream(new File(assets, "phrases.json")))).getJSONArray(kind).toList().contains(s), "frase de " + kind + ": " + s);
+    }
     static void screens(float vw) throws Exception {
         Map<String, String> prefs = new HashMap<>();
         Phone p = new Phone(vw, prefs, null, true);
@@ -169,12 +248,14 @@ public final class Check {
         p.tap(vw - 167, 27);
         must(p.g.screen == Game.Screen.PAUSE && !p.snd.on, "pausa");
         p.shot("pausa");
+        said("pause", p.g.headline);
         for (int i = 0; i < 20; i++) p.step(33);
-        p.tap(vw / 2 + 100, (360 - 270) / 2f + 226);
+        p.tap(vw / 2 + 100, (360 - 286) / 2f + 240);
         must(p.g.screen == Game.Screen.PLAY && Math.abs(p.snd.pos - at) < 60, "voltar da pausa: " + at + " -> " + p.snd.pos);
         while (p.g.screen == Game.Screen.PLAY) p.step(33);                                       // ninguém toca
         must(p.g.rules.failed() && p.snd.fx.contains("miss") && p.snd.fx.contains("gameover"), "fim de jogo: " + p.snd.fx);
         p.step(16); p.shot("fim-de-jogo");
+        said("over", p.g.headline); said("danger", p.g.saying());
         p.g.key(Game.Key.BACK); p.step(16);
         must(p.g.screen == Game.Screen.MENU, "voltar ao menu");
         for (int i = 0; i < 12; i++) { p.g.key(Game.Key.LEFT); p.step(16); }                     // controle chega na lista
@@ -202,11 +283,41 @@ public final class Check {
         System.out.println("  ok   músicas próprias: pasta lida, caminho de fora recusado, catálogo quebrado ignorado");
     }
 
+    /** Entra numa sala de verdade: tests/online_test.cjs põe a versão web do outro lado. */
+    static void room(String code, boolean play) throws Exception {
+        Phone p = new Phone(800, new HashMap<>(), null, true);
+        p.step(16);
+        p.g.auto = play;
+        p.shot("menu-online");
+        p.tap(620, 28); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
+        p.typed = "Chico"; p.tap(400, 35 + 90);
+        p.shot("online");
+        p.typed = code.toLowerCase(); p.tap(500, 35 + 146);
+        p.until(() -> p.g.roomCode() != null, 16, "entrar na sala");
+        must(code.equals(p.g.roomCode()), "sala " + p.g.roomCode());
+        p.step(16); p.shot("sala");
+        p.tap(500, 6 + 302);                                 // Pronto
+        long last = System.nanoTime(), t0 = last;
+        boolean shot = false;
+        while (p.g.resultText() == null && last - t0 < 80e9) {
+            Thread.sleep(12);
+            long now = System.nanoTime();
+            p.step((int) ((now - last) / 1000000));
+            last += (now - last) / 1000000 * 1000000;
+            if (!shot && p.snd.pos > (play ? 15000 : 6500)) { p.shot(play ? "dupla" : "duelo"); shot = true; }
+        }
+        p.step(16); p.shot(play ? "dupla-fim" : "duelo-fim");
+        System.out.println(p.g.resultText());
+    }
+
     public static void main(String[] a) throws Exception {
         assets = new File(a[1]); out = new File(a[2]); out.mkdirs();
         try {
             switch (a[0]) {
                 case "regras": rules(new File(a[3])); break;
+                case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
+                case "relogio": clock(); break;
+                case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;
                 case "4": fingers(4, 800, "4-trilhas"); break;

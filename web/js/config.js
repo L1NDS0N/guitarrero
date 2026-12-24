@@ -7,3 +7,4 @@ export const ROM = {
 };
 export const DATA = 'data/';                                     // catálogo e notas
 export const AUDIO = '';                                         // prefixo do áudio (CDN, se houver)
+export const LYRICS = 'https://lrclib.net';            // letras sincronizadas, API aberta

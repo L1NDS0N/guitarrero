@@ -2,15 +2,17 @@
 export const WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048;
 export const LANES = [2, 4, 5, 6];
 export const APPROACH = [2100, 1800, 1500, 1250];
+export const POWERS = ['breu', 'corda', 'susto'];
+export const POWER_NAME = { breu: 'Breu no Quintal!', corda: 'Corda Arrebentada!', susto: 'Susto do Lobisomem!' };
 const ROCK_MISS = [24, 30, 36, 40], SP_MS = 16000, HOPO = 1, SP = 2, SP_END = 4;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Play {
-  constructor(chart, diff, lanes, { auto = false, on = () => {} } = {}) {
+  constructor(chart, diff, lanes, { auto = false, mode = null, on = () => {} } = {}) {
     const col = 3 + LANES.indexOf(lanes);
     this.notes = chart.notes[diff].map(n => ({ ms: n[0], sus: n[1], flags: n[2], mask: n[col], st: 0 }));
-    Object.assign(this, { diff, lanes, auto, on, first: 0, combo: 0, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
-      rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, spFlash: 0, held: 0 });
+    Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
+      rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, spFlash: 0, held: 0, warned: false });
     this.fresh = Array(lanes).fill(-1);
     this.hold = Array(lanes).fill(null);
     this.flame = Array(lanes).fill(0);
@@ -20,11 +22,12 @@ export class Play {
     const m = this.combo >= 30 ? 4 : this.combo >= 20 ? 3 : this.combo >= 10 ? 2 : 1;
     return this.spOn ? m * 2 : m;
   }
-  get failed() { return this.rock <= 0; }
+  get failed() { return this.mode !== 'dupla' && this.rock <= 0; }
   get pct() { return this.notes.length ? Math.floor(this.hits * 100 / this.notes.length) : 0; }
   get stars() { const p = this.pct; return p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1; }
 
-  #rock(d) { this.rock = clamp(this.rock + d, 0, ROCK_MAX); }
+  // Na dupla o ponteiro é do servidor: aqui só se anota quanto cada um puxou
+  #rock(d) { this.swing += d; if (this.mode !== 'dupla') this.rock = clamp(this.rock + d, 0, ROCK_MAX); }
   #drop() { this.combo = 0; this.missFlash = 230; this.on('miss'); }
 
   #hit(n) {
@@ -42,11 +45,11 @@ export class Play {
     this.#rock(this.spOn ? 24 : 11);
     this.on('hit');
     if (n.flags & SP_END) {
-      if (this.phraseOk) { this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 4); this.spFlash = 500; }
+      if (this.phraseOk && this.mode === 'duelo') { if (this.powers.length < 3) this.powers.push(POWERS[Math.random() * 3 | 0]); this.spFlash = 500; }
+      else if (this.phraseOk) { this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 4); this.spFlash = 500; }
       this.phraseOk = true;
     }
-    const cheer = { 50: 'Arretado! (50)', 100: 'Vixe Maria! (100)', 200: 'Coragem da peste! (200)' }[this.combo];
-    if (cheer) this.on('msg', cheer);
+    if ([50, 100, 200].includes(this.combo)) this.on('phrase', 'combo');
   }
 
   #miss(n) {
@@ -57,11 +60,24 @@ export class Play {
     this.#drop();
   }
 
+  // Feitiço que chegou da outra pessoa
+  hurt(power) {
+    if (power === 'breu') this.breu = 6000;
+    if (power === 'susto') this.susto = 5000;
+    if (power === 'corda') { this.dead = Math.random() * this.lanes | 0; this.deadHits = 5; this.hold[this.dead] = null; }
+    this.on('msg', POWER_NAME[power]);
+  }
+
   star() {
+    if (this.mode === 'duelo') {
+      if (!this.powers.length) return false;
+      this.on('cast', this.powers.shift());
+      return true;
+    }
     if (this.spOn || this.sp < SP_MIN) return false;
     this.spOn = true;
     this.on('star');
-    this.on('msg', 'Fogo assombrado!');
+    this.on('phrase', 'star');
     return true;
   }
 
@@ -74,7 +90,13 @@ export class Play {
       for (let i = this.first; i < N.length && N[i].ms <= now; i++) if (!N[i].st) down |= N[i].mask;
       this.hold.forEach((h, l) => { if (h) held |= 1 << l; });
       held |= down;
-      if (this.sp >= SP_MIN) this.star();
+      if (this.sp >= SP_MIN || this.powers.length) this.star();
+      if (this.dead >= 0) down |= 1 << this.dead;
+    }
+    if (this.dead >= 0) {                        // corda arrebentada: bater nela conserta
+      const bit = 1 << this.dead;
+      if (down & bit && --this.deadHits <= 0) this.dead = -1;
+      down &= ~bit; held &= ~bit;
     }
     this.held = held;
     for (let l = 0; l < this.lanes; l++) if (down >> l & 1) this.fresh[l] = now;
@@ -107,6 +129,10 @@ export class Play {
     this.frac %= 1000;
     if (this.spOn && (this.sp -= dt * SP_MAX / SP_MS) <= 0) { this.sp = 0; this.spOn = false; }
     for (let l = 0; l < this.lanes; l++) this.flame[l] = Math.max(0, this.flame[l] - dt);
+    if (this.rock > 483) this.warned = false;     // só avisa de novo depois de se recuperar
+    else if (this.rock < 333 && this.rock > 0 && !this.warned) { this.warned = true; this.on('phrase', 'danger'); }
+    this.breu = Math.max(0, this.breu - dt);
+    this.susto = Math.max(0, this.susto - dt);
     this.missFlash = Math.max(0, this.missFlash - dt);
     this.spFlash = Math.max(0, this.spFlash - dt);
   }

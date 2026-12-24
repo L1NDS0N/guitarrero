@@ -8,7 +8,35 @@ const PICK = { 2: [0, 3], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4
 const LANE_W = { 2: 88, 4: 66, 5: 60, 6: 55 };
 let needle = 500, msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
 
-export const say = (text, t) => { msg = { text, t }; };
+export const say = (text, t) => { msg = { text, t, lines: null }; };          // frase comprida fica mais tempo
+export const saying = () => msg.text;
+
+let lyrics = [], lyrI = 0;
+export const setLyrics = l => { lyrics = l; lyrI = 0; };
+export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?? '';
+
+function drawLyrics(c, now) {                               // verso atual e, em tom suave, o próximo
+  if (lyrics[lyrI - 1]?.[1] > now) lyrI = 0;
+  while (lyrI < lyrics.length && now >= lyrics[lyrI][1]) lyrI++;
+  const cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
+  const line = (s, y, size, color) => { c.font = `${size}px "Germania One"`; text(c, s, W / 2, y, size * Math.min(1, 470 / c.measureText(s).width), color, 'center'); };
+  if (on) line(cur[2], 18, 19, '#fff3cf');
+  if (next && next[0] - now < 6000) line(next[2], 38, 15, '#b9aca0');
+}
+
+function drawMsg(c, star) {
+  const age = performance.now() - msg.t, life = 1300 + msg.text.length * 32;
+  if (age >= life) return;
+  c.font = '30px "Sancreek"';
+  if (!msg.lines) {                                         // até 440 numa linha só; senão, as duas mais parelhas
+    const w = msg.text.split(' '), width = s => c.measureText(s).width, cut = i => [w.slice(0, i).join(' '), w.slice(i).join(' ')];
+    msg.lines = [msg.text];
+    if (width(msg.text) > 440) for (let i = 1, best = Infinity; i < w.length; i++) { const m = Math.max(...cut(i).map(width)); if (m < best) { best = m; msg.lines = cut(i); } }
+    msg.fit = Math.min(1, 460 / Math.max(...msg.lines.map(width)));
+  }
+  const size = 30 * msg.fit + Math.max(0, 160 - age) / 8, y = (lyrics.length ? 72 : msg.lines.length > 1 ? 56 : 70) - Math.max(0, age - life + 400) / 20;
+  msg.lines.forEach((s, i) => text(c, s, W / 2, y + i * 31 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
+}
 const zAt = d => 1 + d * DEPTH;
 const yAt = z => HY + FAR / z;
 export const laneX = (l, n) => W / 2 + (l - (n - 1) / 2) * LANE_W[n];
@@ -75,13 +103,29 @@ export function drawBoard(c, p, chart, now, speed) {
         if (ze > za) trap(c, X(l) - 7, X(l) + 7, za, ze, `rgba(${col},.85)`);
       }
       if (z < zNear) continue;
-      const w = lw * 1.02 / z, x = W / 2 + X(l) / z, y = yAt(z);
+      const w = lw * 1.02 / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);
       const id = p.spOn ? (o.flags & HOPO ? 'HOPO_SP' : 'GEM_SP') : (o.flags & SP ? 'STARGEM' : o.flags & HOPO ? 'HOPO' : 'GEM') + pick[l];
       c.globalAlpha = dead ? 0.35 : a;
       if (o.flags & SP && !dead) { c.globalCompositeOperation = 'lighter'; glow(c, x, y, w * 0.8, col, 0.35); c.globalCompositeOperation = 'source-over'; }
       spr(c, id, x - w / 2, y - w * 0.32, w, w / 2);
       c.globalAlpha = 1;
     }
+  }
+  if (p.susto) {                                            // o Lobisomem atravessa a esteira
+    c.globalAlpha = Math.min(0.75, p.susto / 900);
+    spr(c, `LOBO${(now / 160 | 0) & 1}`, W / 2 - 70 + Math.sin(now / 420) * 70, 96, 140, 170);
+    c.globalAlpha = 1;
+  }
+  if (p.breu) {                                             // Breu no Quintal: só se enxerga rente aos alvos
+    const k = Math.min(1, p.breu / 500, (6000 - p.breu) / 250 + 0.1), g = c.createLinearGradient(0, yAt(zFar), 0, 262);
+    g.addColorStop(0, `rgba(2,2,8,${k})`); g.addColorStop(0.8, `rgba(2,2,8,${0.97 * k})`); g.addColorStop(1, 'rgba(2,2,8,0)');
+    trap(c, -half, half, 1.22, zFar, g);
+  }
+  if (p.dead >= 0) {
+    const l = p.dead, x = laneX(l, n);
+    trap(c, X(l) - lw * 0.46, X(l) + lw * 0.46, zNear, zFar, 'rgba(8,4,6,.8)');
+    spr(c, 'POW_CORDA', x - 28, SY - 62, 56, 40);
+    text(c, `Bata! ${p.deadHits}`, x, SY - 74, 15, '#ffd36a', 'center');
   }
   c.globalCompositeOperation = 'lighter';
   p.flame.forEach((f, l) => {
@@ -102,7 +146,19 @@ export function text(c, s, x, y, size, color, align = 'left', font = 'Germania O
   c.fillStyle = color; c.fillText(s, x, y);
 }
 
-export function drawHud(c, p, now, len, keys) {
+export const POWER_ART = { breu: 'POW_BREU', corda: 'POW_CORDA', susto: 'LOBO0' };
+
+// Placar da outra pessoa da sala
+function drawMate(c, p, mate) {
+  spr(c, 'SIGN', 4, 196, 130, 74);
+  text(c, mate.name, 14, 211, 13, mate.online ? '#ffe6b0' : '#a89a8a');
+  text(c, mate.score.toLocaleString('pt-BR'), 122, 238, 14, '#ffe6b0', 'right');
+  text(c, mate.online ? `${mate.mult}x` : 'caiu', 14, 240, mate.online ? 18 : 13, '#d8c4ae', 'left');
+  if (p.mode === 'dupla') text(c, `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`, 16, 190, 13, '#ffd36a');
+  else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(14, 252, 108, 6); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(14, 252, 108 * mate.rock / ROCK_MAX, 6); }
+}
+
+export function drawHud(c, p, now, len, keys, mate) {
   const w = W * Math.min(1, Math.max(0, now / len));        // pavio: andamento da música
   c.fillStyle = '#8a6a44'; c.fillRect(w, 2, W - w, 2);
   c.fillStyle = 'rgba(40,26,22,.8)'; c.fillRect(0, 2, w, 2);
@@ -126,6 +182,15 @@ export function drawHud(c, p, now, len, keys) {
   c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * 38, cy - Math.sin(a) * 26); c.stroke();
   c.fillStyle = '#20100c'; c.beginPath(); c.arc(cx, cy, 5, 0, 7); c.fill();
 
+  if (mate) drawMate(c, p, mate);
+  if (p.mode === 'duelo') p.powers.forEach((k, i) => {        // feitiços guardados no lugar da garrafa
+    const s = i ? 36 : 50;
+    c.fillStyle = 'rgba(20,8,6,.7)'; c.fillRect(632 - s, 214 - i * 42 - (i ? 0 : 8), s, s);
+    spr(c, POWER_ART[k], 634 - s, 216 - i * 42 - (i ? 0 : 8), s - 4, s - 4);
+  });
+  if (p.mode === 'duelo' && p.powers.length && now % 900 < 600) text(c, 'Solta!', 576, 232, 14, '#ffd36a', 'right');
+  if (p.mode === 'duelo') return drawTail(c, p, now, keys);
+
   const x = 596, y = 158, ready = p.sp >= SP_MIN || p.spOn, lv = p.sp / SP_MAX * 84;     // garrafa
   if (ready || p.spFlash) { c.globalCompositeOperation = 'lighter'; glow(c, x + 16, y + 60, 62, '60,150,255', 0.45 + 0.2 * Math.sin(now / 110)); c.globalCompositeOperation = 'source-over'; }
   spr(c, 'BOTTLE', x, y, 32, 110);
@@ -137,8 +202,13 @@ export function drawHud(c, p, now, len, keys) {
   spr(c, 'BICA', x + 1, y - 16, 34, 22);
   if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) text(c, 'Solta!', x + 38, y - 24, 14, '#9fe2ff', 'right');
 
+  drawTail(c, p, now, keys);
+}
+
+function drawTail(c, p, now, keys) {
+  if (now < 0) text(c, Math.min(3, Math.ceil(-now / 1000)), W / 2, 160, 72, '#ffd36a', 'center', 'Sancreek');
   if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center'));
-  const age = performance.now() - msg.t;
-  if (age < 1700) text(c, msg.text, W / 2, 70 - Math.max(0, age - 1300) / 20, 30 + Math.max(0, 160 - age) / 8, p.spOn ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek');
+  if (lyrics.length) drawLyrics(c, now);
+  drawMsg(c, p.spOn);
 }
 export function resetView() { scroll = 0; lastNow = 0; needle = ROCK_MAX / 2; msg.t = -9999; }

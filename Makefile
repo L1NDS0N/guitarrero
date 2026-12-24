@@ -9,7 +9,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 ART := $(wildcard tools/generate_assets.py tools/sculpt.py tools/render3d.py tools/tim.py tools/common.py assets/raw/*) $(shell find assets/faces -type f)
 SND := $(wildcard tools/build_sfx.py tools/common.py) $(shell find assets/sfx -type f)
 
-.PHONY: all setup assets build disc discs disc-auto import missing web web-serve test-web apk apk-songs test-android test-e2e clean
+.PHONY: all setup assets build disc discs disc-auto import missing web web-serve test-web server server-url test-server test-online apk apk-songs test-android test-e2e clean
 all: disc
 
 setup:
@@ -19,7 +19,9 @@ $(B)/gen/assets_gen.h: $(ART)
 	$(PY) tools/generate_assets.py $(B)/gen
 $(B)/gen/SFX.PAK: $(SND)
 	$(PY) tools/build_sfx.py $(B)/gen
-assets: $(B)/gen/assets_gen.h $(B)/gen/SFX.PAK
+$(B)/gen/phrases_gen.h: shared/phrases.json tools/build_phrases.py $(B)/gen/assets_gen.h
+	$(PY) tools/build_phrases.py $(B)/gen
+assets: $(B)/gen/assets_gen.h $(B)/gen/phrases_gen.h $(B)/gen/SFX.PAK
 
 build: assets
 	@echo '#define VERSION "$(VERSION)"' >$(B)/gen/version.new; cmp -s $(B)/gen/version.new $(B)/gen/version.h || cp $(B)/gen/version.new $(B)/gen/version.h
@@ -57,8 +59,21 @@ web: assets
 	$(PY) tools/pipeline/export_web.py $(if $(filter command line,$(origin SONGS)),--songs "$(SONGS)")
 web-serve:
 	cd web && $(PY) -m http.server 8080
-test-web:
+test-web: server/node_modules
 	node tests/web_e2e.cjs
+
+# Servidor das salas e do ranking; test-online põe a web e o aplicativo na mesma sala
+server/node_modules: server/package-lock.json
+	cd server && npm ci --silent && touch node_modules
+server: server/node_modules
+	cd server && npm start
+# make server-url URL=https://xxxx.onrender.com: endereço que a web e o aplicativo usam (vazio esconde o on-line)
+server-url:
+	@echo '{ "url": "$(URL)" }' > shared/server.json && cp shared/server.json web/data/ && cat shared/server.json
+test-server: server/node_modules
+	cd server && npm test
+test-online: test-android server/node_modules
+	node tests/web_e2e.cjs --android
 
 # Android: dist/guitarrero.apk; apk-songs prepara as músicas de songs_input para copiar para o celular
 apk:

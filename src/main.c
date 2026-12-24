@@ -79,6 +79,9 @@ static void halt(const char *s) {
 }
 
 // Toca uma música (ou o duelo final, sel == nsongs), paga os contos e grava o progresso.
+static uint32_t lyr_buf[2048];                // 8 KB
+const Lyrics *lyrics = (const Lyrics *) lyr_buf;
+
 static void play(int item, int career, int sel, Setup su) {
 	int duel = career >= 0 && sel == nsongs, s = duel ? nsongs - 1 : sel;
 	if (duel) {
@@ -94,6 +97,11 @@ static void play(int item, int career, int sel, Setup su) {
 	sprintf(path, "\\CHARTS\\SONG%02d.CHT;1", s);
 	if (!cd_load(path, io, sizeof(io)) || memcmp(io, "PSXC", 4) || ((const uint16_t *) io)[2] != 3)
 		return;
+	path[14] = 0;                              // \\CHARTS\\SONGnn
+	strcat(path, ".LYR;1");
+	int n = cd_load(path, lyr_buf, sizeof(lyr_buf));
+	if (n < 2 || lyrics->count > 146 || n < 2 + lyrics->count * 56) lyr_buf[0] = 0;
+	printf("[LETRA] versos=%d\n", lyrics->count);
 	Outcome o;
 	int end;
 	do {
@@ -161,6 +169,7 @@ int main(void) {
 	av_offset_ms = save.av_offset;
 	speed_sel = save.speed % 3;
 
+	int lyr_was = save.no_lyrics;
 	int item = MI_QUICK, sel[MI_COUNT] = {0};
 	Setup base[MI_COUNT];
 	memset(base, 0, sizeof(base));
@@ -181,9 +190,10 @@ int main(void) {
 			play(item, career, sel[item], base[item]);
 			sfx_ambience(1);
 		}
-		if (save.av_offset != av_offset_ms || save.speed != speed_sel) {
+		if (save.av_offset != av_offset_ms || save.speed != speed_sel || lyr_was != save.no_lyrics) {
 			save.av_offset = av_offset_ms;
 			save.speed = speed_sel;
+			lyr_was = save.no_lyrics;
 			save_store();
 		}
 	}

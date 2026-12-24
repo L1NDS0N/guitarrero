@@ -30,6 +30,7 @@
     <h2>Velocidade</h2><div class="opcoes op-speed" role="group" aria-label="Velocidade da esteira"></div>
     <p id="resumo" aria-live="polite"></p>
     <button type="button" id="tocar" class="principal" data-foco>Tocar</button>
+    <div class="botoes precisa-rede" hidden><button type="button" id="abrir-online">Jogar com alguém</button><button type="button" id="abrir-ranking">Ranking</button></div>
     <p id="teclas"></p>
   </section>
 </main>
@@ -44,8 +45,9 @@
 </section>
 
 <section class="papel cartaz" data-in="pausa" hidden>
-  <h2>Pausa pro café</h2>
+  <h2 id="pausa-frase" class="frase"></h2>
   <h3>Velocidade da esteira</h3><div class="opcoes op-speed" role="group" aria-label="Velocidade da esteira"></div>
+  <button type="button" id="letras"></button>
   <label for="atraso">Atraso do som <output id="atraso-valor"></output></label>
   <input type="range" id="atraso" min="-150" max="300" step="5">
   <div class="botoes">
@@ -56,14 +58,51 @@
 </section>
 
 <section class="papel cartaz" data-in="fim" hidden>
-  <h2 id="fim-titulo"></h2>
+  <h2 id="fim-titulo" class="frase"></h2>
   <p id="fim-estrelas" role="img"></p>
   <dl id="fim-dados"></dl>
-  <div class="botoes">
+  <table id="fim-dupla"></table>
+  <p id="fim-ranking" role="status"></p>
+  <div class="botoes" id="fim-sala" hidden>
+    <button type="button" id="fim-voltar" class="principal">Voltar pra sala</button>
+    <button type="button" id="fim-sair-sala">Sair</button>
+  </div>
+  <div class="botoes" id="fim-solo">
     <button type="button" class="recomecar principal" data-foco>Tocar de novo</button>
     <button type="button" class="sair">Escolher outra</button>
   </div>
 </section>
+
+<section class="papel cartaz" id="sala" data-in="sala" hidden>
+  <h2>Sala <span id="sala-codigo"></span></h2>
+  <ul id="sala-gente" aria-live="polite"></ul>
+  <label for="sala-musica">Música</label><select id="sala-musica"></select>
+  <span>Modo</span><div id="sala-modo" class="opcoes" role="group" aria-label="Modo"></div>
+  <span>Trilhas</span><div id="sala-trilhas" class="opcoes" role="group" aria-label="Trilhas"></div>
+  <span>Sua dificuldade</span><div id="sala-diff" class="opcoes" role="group" aria-label="Sua dificuldade"></div>
+  <p id="sala-dica"></p>
+  <p id="sala-aviso" role="status"></p>
+  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="sala-sair">Sair</button></div>
+</section>
+
+<dialog id="online" class="papel" aria-labelledby="online-titulo">
+  <h2 id="online-titulo">Jogar com alguém</h2>
+  <label for="apelido">Seu apelido (aparece para os outros e no ranking)</label>
+  <input id="apelido" maxlength="14" autocomplete="nickname" spellcheck="false">
+  <button type="button" id="criar" class="principal">Criar sala</button>
+  <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
+    <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button></div></form>
+  <p id="online-aviso" role="status"></p>
+  <button type="button" id="fechar-online">Fechar</button>
+</dialog>
+
+<dialog id="ranking" class="papel" aria-labelledby="ranking-titulo">
+  <h2 id="ranking-titulo">Ranking</h2>
+  <p id="ranking-qual"></p>
+  <table id="ranking-lista"></table>
+  <p id="ranking-vazio" role="status"></p>
+  <button type="button" id="fechar-ranking">Fechar</button>
+</dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">
   <h2 id="rom-titulo">Guitarrêro para PlayStation 1</h2>

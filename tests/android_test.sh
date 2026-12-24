@@ -6,7 +6,9 @@ cd "$(dirname "$0")/.."
 B=build/android; T=$B/teste; OUT=build/shots/android; J="${TOOLCHAINS:-$HOME/toolchains}/json-20240303.jar"
 rm -rf "$T"; mkdir -p "$T" "$OUT" "$(dirname "$J")"
 if [ ! -f "$J" ]; then
-  curl -fsSL -o "$J.new" https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+  for site in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do   # o segundo é o espelho do Google
+    curl -fsSL --retry 2 --connect-timeout 20 --speed-limit 1000 --speed-time 30 -o "$J.new" $site/org/json/json/20240303/json-20240303.jar && break
+  done
   echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet
   mv "$J.new" "$J"
 fi
@@ -39,7 +41,15 @@ for (const f of fs.readdirSync('shared/charts')) for (const lanes of LANES) for 
 }
 console.log(JSON.stringify(out));
 JS
+node --input-type=module - >"$T/letras.json" <<'JS'
+import { cut, parseLrc } from './web/js/lyrics.js';
+let seed = 11;
+const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n, out = ['', '[offset:+250]\r\n[00:01.5][00:04.25] Dois <00:02.00>tempos \r\n[00:03]x\r\nlixo'];
+for (let i = 0; i < 60; i++) out.push(Array.from({ length: 1 + rnd(30) }, () => `[0${rnd(3)}:${10 + rnd(50)}.${10 + rnd(90)}]` + Array.from({ length: rnd(24) }, () => 'çaãeio'.slice(rnd(6)).repeat([1, 1, 2, 9][rnd(4)])).join(' ')).join('\n'));
+console.log(JSON.stringify(out.map(lrc => ({ lrc, want: cut(parseLrc(lrc, 2000)) }))));
+JS
+[ "${1:-}" = compila ] && exit 0
 bad=0; pids=()
-for k in regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$B/assets" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in relogio letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$B/assets" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

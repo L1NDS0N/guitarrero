@@ -32,6 +32,8 @@ def main(out):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
     shutil.copy(SHARED / "catalog.json", a)
+    for f in ("server.json", "phrases.json"):
+        shutil.copy(SHARED / f, a)
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
     jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "ambience", "starpower", "gameover")]

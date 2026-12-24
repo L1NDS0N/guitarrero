@@ -12,7 +12,7 @@ typedef struct {               // gravado no Memory Card, múltiplo de 128 bytes
 	Equip    equip;
 	int16_t  av_offset;
 	uint8_t  boss[2];          // duelo final vencido: solo, dupla
-	uint8_t  speed, pad;
+	uint8_t  speed, no_lyrics;   // no_lyrics: era enchimento, 0 nos cartões antigos
 	struct { uint16_t hash; uint8_t stars[2]; } rec[SAVE_RECS];   // estrelas: 0 = não venceu
 	uint8_t  pad2[68];
 	uint32_t sum;

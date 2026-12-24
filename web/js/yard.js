@@ -1,15 +1,92 @@
-// O quintal é o cenário do PS1 (src/scene.c) em WebAssembly, numa tela de 683x240: ver shared/cena.
-import { W, H } from './art.js';
+// O quintal é o cenário do PS1 (src/scene.c) em WebAssembly: ele diz onde fica cada figura e a placa de vídeo pinta
+// com os desenhos em alta. Sem WebGL 2, o próprio WebAssembly pinta como no console, em 683x240. Ver shared/cena.
+import { W, H, sheet, atlas, cut, small } from './art.js';
 
-const SW = 683, SH = 240, TICK = 1000 / 60;
-let cena, view, back, image, last = 0, owed = 0, cost = 0;
+const SW = 683, SH = 240, TICK = 1000 / 60, MAXP = 3000;
+let cena, view, back, image, gl, main, wood, uvs, last = 0, owed = 0, cost = 0;
 
-export async function loadYard() {
+const VS = `#version 300 es
+in vec2 pos; in vec2 uv; in vec4 tone; in float deep; uniform vec2 size; out vec2 t; out vec4 k;
+void main() { t = uv; k = tone; gl_Position = vec4((pos / size * 2. - 1.) * vec2(1, -1) * deep, 0, deep); }`;
+// tone.a: 1 cobre, 0 soma, .5 meio a meio. O ruído de meio tom evita faixas no céu.
+const FS = `#version 300 es
+precision mediump float; precision highp int; in highp vec2 t; in vec4 k; uniform sampler2D art; out vec4 o;
+void main() { vec4 c = texture(art, t); float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5) - .5;
+  o = vec4(c.rgb * k.rgb + n * c.a * k.a / 170., c.a * k.a); }`;
+
+function texture(img, repeat) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  if (repeat) {
+    const far = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (far) gl.texParameterf(gl.TEXTURE_2D, far.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  } else {
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2);          // a folga entre os desenhos só cobre duas reduções
+    for (const s of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, s, gl.CLAMP_TO_EDGE);
+  }
+  return t;
+}
+
+function setupGL() {
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(prog, s);
+  }
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const size = gl.getUniformLocation(prog, 'size'), at = n => gl.getAttribLocation(prog, n);
+  // Um conjunto de vértices para o cenário (8 números: x, y, u, v, cor) e outro para a madeira (mais a distância)
+  const mesh = (floats, deep, quads) => {
+    const vao = gl.createVertexArray(), buf = gl.createBuffer(), idx = new Uint16Array(quads * 6), b = floats * 4;
+    for (let i = 0; i < quads; i++) idx.set([0, 1, 2, 1, 3, 2].map(j => i * 4 + j), i * 6);
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, quads * 4 * b, gl.DYNAMIC_DRAW);
+    [['pos', 2, 0], ['uv', 2, 8], ['tone', 4, 16]].forEach(([n, k, o]) => { gl.enableVertexAttribArray(at(n)); gl.vertexAttribPointer(at(n), k, gl.FLOAT, false, b, o); });
+    if (deep) { gl.enableVertexAttribArray(at('deep')); gl.vertexAttribPointer(at('deep'), 1, gl.FLOAT, false, b, 32); }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    return { vao, buf };
+  };
+  main = { ...mesh(8, false, MAXP), tex: texture(sheet), size };
+  wood = { ...mesh(9, true, 1), tex: texture(cut('WOOD'), true) };
+  gl.vertexAttrib1f(at('deep'), 1);
+}
+
+// Há placa de vídeo? force: usa a placa mesmo quando o navegador só tem uma de mentira, feita em software e lenta (nas fotos dos testes)
+export function gpu(canvas, force) {
+  gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !force });
+  if (gl && !force) {
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) gl = null;
+  }
+  if (gl?.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) gl = null;
+  if (!gl) small();
+  return !!gl;
+}
+
+export async function loadYard(canvas) {
   const get = f => fetch(`assets/${f}`).then(r => r.arrayBuffer());
-  const [code, pak] = await Promise.all([get('cena.wasm'), get('TEX.PAK')]);
+  const [code, pak] = await Promise.all([get('cena.wasm'), gl ? null : get('TEX.PAK')]);      // as texturas do disco só servem a quem pinta como ele
   cena = (await WebAssembly.instantiate(code)).instance.exports;
-  new Uint8Array(cena.memory.buffer).set(new Uint8Array(pak), cena.pak_at());
+  if (pak) new Uint8Array(cena.memory.buffer).set(new Uint8Array(pak), cena.pak_at());
   cena.init();
+  if (gl) {
+    uvs = new Float32Array(cena.memory.buffer, cena.rect_at(), (atlas.ids.length + 1) * 4);
+    [...atlas.ids, 'WHITE'].forEach((n, i) => { const p = atlas.pos[n]; if (p) uvs.set([p[0] / atlas.w, p[1] / atlas.h, p[2] / atlas.w, p[3] / atlas.h], i * 4); });
+    setupGL();
+    canvas.addEventListener('webglcontextlost', e => e.preventDefault());         // celular que troca de aplicativo perde a placa e devolve depois
+    canvas.addEventListener('webglcontextrestored', setupGL);
+    return;
+  }
+  canvas.remove();
   back = new OffscreenCanvas(SW, SH);
   view = back.getContext('2d', { alpha: false });
   image = new ImageData(new Uint8ClampedArray(cena.memory.buffer, cena.out_at(), SW * SH * 4), SW, SH);
@@ -24,9 +101,34 @@ export function drawYard(c, t, s) {
     const dt = Math.max(1, Math.round(owed)), t0 = performance.now();
     owed -= dt;
     cena.draw(dt, s.fail ? 0 : s.mult, Math.round(s.beat * 4096) & 0xffffff, !!s.star | !!s.scared << 1 | !s.menu << 2 | !!s.fail << 3 | !!s.solo << 4 | !!s.sing << 5 | !!s.menu << 6);
-    view.putImageData(image, 0, 0);
+    if (gl) {
+      main.n = cena.list();
+      gl.bindBuffer(gl.ARRAY_BUFFER, main.buf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(cena.memory.buffer, cena.vtx_at(), main.n * 32));
+    } else { cena.paint(); view.putImageData(image, 0, 0); }
     cost += (performance.now() - t0 - cost) / 30;
   }
-  c.drawImage(back, 0, 0, W, H);
+  if (!gl) return c.drawImage(back, 0, 0, W, H);
+  c.clearRect(0, 0, W, H);
+  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+  gl.uniform2f(main.size, SW, SH);
+  gl.bindVertexArray(main.vao);
+  gl.bindTexture(gl.TEXTURE_2D, main.tex);
+  gl.drawElements(gl.TRIANGLES, main.n * 6, gl.UNSIGNED_SHORT, 0);
+}
+
+// Tábuas da esteira, deitadas em perspectiva de verdade. at(x, z) -> ponto na tela; falso sem WebGL.
+export function drawWood(at, half, near, far, v) {
+  if (!gl) return false;
+  const d = new Float32Array(36);
+  [[-half, far, 0], [half, far, 1], [-half, near, 0], [half, near, 1]].forEach(([x, z, u], i) => d.set([...at(x, z), u, v(z), 1, 1, 1, 1, z], i * 9));
+  gl.uniform2f(main.size, W, H);
+  gl.bindVertexArray(wood.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, wood.buf);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);
+  gl.bindTexture(gl.TEXTURE_2D, wood.tex);
+  gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+  return true;
 }
 export const yardCost = () => cost;
+export const yardGL = () => !!gl;

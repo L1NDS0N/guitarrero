@@ -1,63 +1,68 @@
-// Atlas de sprites do PS1 e as variações de cor do fogo.
-export const W = 640, H = 360;
-let img, pos;
-const tinted = {};
+// Desenhos em alta (tools/hd_atlas.py) e o tamanho das telas onde eles entram.
+export const W = 640, H = 360;                  // medida das telas: 16:9, seja qual for o aparelho
+let k = 1, pos;
+export let logo;
+export let sheet = null, atlas = null;          // imagem e onde está cada desenho
 
-const swap = { SP: (r, g, b) => [b, (g + r) >> 1, r], RX: (r, g, b) => [(r * 3 + b) >> 2, g >> 2, r] };
-
-function recolor(name, f) {
-  const [x, y, w, h] = pos[name], c = new OffscreenCanvas(w, h), t = c.getContext('2d');
-  t.drawImage(img, x, y, w, h, 0, 0, w, h);
-  const d = t.getImageData(0, 0, w, h);
-  for (let i = 0; i < d.data.length; i += 4) [d.data[i], d.data[i + 1], d.data[i + 2]] = f(d.data[i], d.data[i + 1], d.data[i + 2]);
-  t.putImageData(d, 0, 0);
-  return c;
-}
-
-export async function loadArt() {
-  const i = new Image();
-  i.src = 'assets/atlas.png';
-  [pos] = await Promise.all([fetch('assets/atlas.json').then(r => r.json()), i.decode()]);
-  img = i;
-  for (let f = 0; f < 6; f++) tinted[`BONFIRE_SP${f}`] = recolor(`BONFIRE${f}`, swap.SP);
-  for (let f = 0; f < 4; f++) for (const k in swap) tinted[`HIT_${k}${f}`] = recolor(`HIT${f}`, swap[k]);
+export async function loadArt(high) {
+  const get = f => fetch(`assets/${f}`).then(r => { if (!r.ok) throw new Error(f); return r; });
+  [atlas, sheet] = await Promise.all([get('hd.json').then(r => r.json()), get(high ? 'hd.webp' : 'sd.webp').then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'premultiply' }))]);
+  ({ k, pos } = atlas);
+  if (!high) { for (const n in pos) pos[n] = pos[n].map(v => v / k); k = 1; }
+  logo = cut('LOGO');
   // O papel e a moldura de cordel também vestem o HTML
   const css = document.documentElement.style;
-  css.setProperty('--papel', `url(${cut('PAPER', 1).toDataURL()})`);
-  css.setProperty('--madeira', `url(${cut('WOOD', 1).toDataURL()})`);
+  css.setProperty('--papel', `url(${cut('PAPER').toDataURL()})`);
+  css.setProperty('--madeira', `url(${cut('WOOD').toDataURL()})`);
   css.setProperty('--moldura', `url(${frame().toDataURL()})`);
 }
 
-export function cut(name, k = 1) {
+export function cut(name) {
   const [x, y, w, h] = pos[name], c = document.createElement('canvas');
-  c.width = w * k; c.height = h * k;
-  const t = c.getContext('2d');
-  t.imageSmoothingEnabled = false;
-  t.drawImage(img, x, y, w, h, 0, 0, w * k, h * k);
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(sheet, x, y, w, h, 0, 0, w, h);
   return c;
 }
 
-function frame() {                               // 12 px de borda em volta de um miolo vazio
-  const c = document.createElement('canvas'), t = c.getContext('2d');
-  c.width = c.height = 88;
+function frame() {                               // borda de 12 pontos do PS1 em volta de um miolo vazio; o ponto de lá é estreito (0,625)
+  const c = document.createElement('canvas'), t = c.getContext('2d'), b = 48, m = 256;
+  c.width = (m + 2 * b) * 0.625; c.height = m + 2 * b;
+  t.scale(0.625, 1);
   const [hx, hy, hw, hh] = pos.BORDER_H, [vx, vy, vw, vh] = pos.BORDER_V;
-  for (const y of [0, 76]) t.drawImage(img, hx, hy, hw, hh, 12, y, 64, 12);
-  for (const x of [0, 76]) t.drawImage(img, vx, vy, vw, vh, x, 12, 12, 64);
-  t.fillStyle = '#7a1f12';
-  for (const x of [0, 76]) for (const y of [0, 76]) t.fillRect(x, y, 12, 12);
+  for (const x of [0, b + m]) t.drawImage(sheet, vx, vy, vw, vh, x, b, b, m);
+  for (const y of [0, b + m]) for (const x of [b - m, b, b + m]) t.drawImage(sheet, hx, hy, hw, hh, x, y, m, b);
   return c;
 }
 
-export function spr(c, name, x, y, w, h, flip) {
-  const t = tinted[name], p = pos[name];
-  if (flip) { c.save(); c.translate(x + w, y); c.scale(-1, 1); x = y = 0; }
-  if (t) c.drawImage(t, x, y, w, h); else c.drawImage(img, p[0], p[1], p[2], p[3], x, y, w, h);
-  if (flip) c.restore();
+export function spr(c, name, x, y, w, h) {
+  const p = pos[name];
+  c.drawImage(sheet, p[0], p[1], p[2], p[3], x, y, w, h);
 }
-export const strip = (c, name, v, x, y, w) => { const p = pos[name]; c.drawImage(img, p[0], p[1] + v, p[2], 1, x, y, w, 1.5); };
+export const strip = (c, name, v, x, y, w) => { const p = pos[name]; c.drawImage(sheet, p[0], p[1] + v * p[3] / 128, p[2], p[3] / 128, x, y, w, 1.5); };
 export function glow(c, x, y, r, color, a) {
   const g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, `rgba(${color},${a})`); g.addColorStop(1, `rgba(${color},0)`);
   c.fillStyle = g;
   c.fillRect(x - r, y - r, r * 2, r * 2);
 }
+
+// As telas têm os pontos do aparelho, até 1920 de largura. Se ele não dá conta, menos pontos; se menos não ajudar, volta.
+let scale = 1, sum = 0, n = 0, before = 0, stuck = false, last = 0;
+export const keepSharp = () => { stuck = true; };       // para as fotos dos testes
+export const small = () => { stuck = true; scale = 0; };          // sem placa de vídeo: a menor tela
+export function fit(canvases, cover) {
+  const f = cover ? Math.max : Math.min, w = f(innerWidth, innerHeight * W / H) * devicePixelRatio;
+  const cw = Math.round(Math.max(W, Math.min(1920, w) * scale)), ch = Math.round(cw * H / W);
+  for (const cv of canvases) if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+}
+export function pace(t) {                        // um quadro passou; devolve se mudou de tamanho
+  const dt = t - last;
+  last = t;
+  if (stuck || dt > 120 || dt <= 0) return;
+  sum += dt;
+  if (++n < 100) return;
+  const avg = sum / n;
+  sum = n = 0;
+  if (before && avg > before * 0.9) { scale /= 0.75; stuck = true; } else if (avg > 21 && scale > 0.45) { before = avg; scale *= 0.75; } else before = 0;
+}
+export const sharpness = () => scale;

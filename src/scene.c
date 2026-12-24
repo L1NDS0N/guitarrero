@@ -3,6 +3,10 @@
 #ifndef WIDE
 #define WIDE 0                     // 1 = tela larga, na web (tools/build_cena.sh)
 #endif
+#ifndef SUB
+#define SUB 1                      // partes de cada ponto da tela: na web, 8, para o movimento não andar aos pulinhos
+#endif
+#define PX(n) ((n) * SUB)          // medida fixa na tela
 
 // As macros do GTE não avisam o compilador de que leem a memória; sem isto o GCC
 // descarta as escritas em v/m por parecerem inúteis.
@@ -29,7 +33,7 @@ void geom_view_x(int cx, int cy, int cz, int ofx, int ofy, int h, int kx) {
 	gte_SetTransMatrix(&m);
 	gte_SetGeomOffset(ofx, ofy);
 	gte_SetGeomScreen(h);
-	view_h = h;
+	view_h = PX(h);
 	cam = m;
 }
 
@@ -98,7 +102,7 @@ static Rgb lit(Rgb base, int k, int amb) {
 
 static void sky(int hor) {
 	Rgb top = RGB(2, 3, 14), low = RGB(18 + star_mix / 512, 22 + star_mix / 256, 54 + star_mix / 150);
-	DVECTOR p[4] = {{0, 0}, {SCR_W, 0}, {0, hor + 40}, {SCR_W, hor + 40}};
+	DVECTOR p[4] = {{0, 0}, {PX(SCR_W), 0}, {0, PX(hor + 40)}, {PX(SCR_W), PX(hor + 40)}};
 	Rgb c[4] = {top, top, low, low};
 	quad_g(Z_SKY + 1, p, c, 0);
 	uint32_t s = 12345;
@@ -115,8 +119,8 @@ static void sky(int hor) {
 		b = clampi(b, 0, 255);
 		setRGB0(t, b, b, clampi(b + 30, 0, 255));
 	}
-	spr_draw(Z_SKY - 1, SPR_MOON, 404, 14, 46, 29, RGB(118, 118, 122), 0);
-	spr_draw(Z_SKY, SPR_GLOW, 351, -20, 152, 98, RGB(34, 38, 58), F_ADD);
+	spr_draw(Z_SKY - 1, SPR_MOON, PX(404), PX(14), PX(46), PX(29), RGB(118, 118, 122), 0);
+	spr_draw(Z_SKY, SPR_GLOW, PX(351), PX(-20), PX(152), PX(98), RGB(34, 38, 58), F_ADD);
 }
 
 #define SECT 16
@@ -148,7 +152,7 @@ static void ground(void) {
 	// Base do horizonte: o breu além do alcance da luz.
 	DVECTOR h;
 	project(0, 0, 9000, &h);
-	DVECTOR q[4] = {{0, h.vy}, {SCR_W, h.vy}, {0, SCR_H}, {SCR_W, SCR_H}};
+	DVECTOR q[4] = {{0, h.vy}, {PX(SCR_W), h.vy}, {0, PX(SCR_H)}, {PX(SCR_W), PX(SCR_H)}};
 	Rgb     k[4] = {RGB(7, 8, 16), RGB(7, 8, 16), RGB(9, 7, 9), RGB(9, 7, 9)};
 	quad_g(Z_GROUND + 1, q, k, 0);
 }
@@ -205,14 +209,14 @@ static void bonfire(void) {
 		DVECTOR a, b;
 		int sz = project(logs[i][0], -8, FIRE_Z + logs[i][1], &a);
 		project(logs[i][2], -58, FIRE_Z + logs[i][3], &b);
-		DVECTOR q[4] = {{a.vx, a.vy - 2}, {b.vx, b.vy - 2}, {a.vx, a.vy + 2}, {b.vx, b.vy + 2}};
+		DVECTOR q[4] = {{a.vx, a.vy - PX(2)}, {b.vx, b.vy - PX(2)}, {a.vx, a.vy + PX(2)}, {b.vx, b.vy + PX(2)}};
 		Rgb c = S->dead ? RGB(60, 34, 30) : lit(RGB(130, 70, 36), 3600, 900);
 		quad_f(depth(sz) + 1, q, c, 0);
 	}
 	for (int i = 0; i < 9; i++) {
 		DVECTOR a;
 		int sz = project(icos(i * 455) * 170 >> 12, 0, FIRE_Z + (isin(i * 455) * 170 >> 12), &a);
-		rect_f(depth(sz), a.vx - 5, a.vy - 4, 10, 5, lit(RGB(120, 110, 110), 2400 + (i & 1) * 600, 600), 0);
+		rect_f(depth(sz), a.vx - PX(5), a.vy - PX(4), PX(10), PX(5), lit(RGB(120, 110, 110), 2400 + (i & 1) * 600, 600), 0);
 	}
 
 	for (int i = 0; i < NSPARK; i++) {
@@ -802,7 +806,7 @@ static void actor(const Actor *a, int idx) {
 		if (sz > NEAR) {
 			spr_quad(A.d - 4, SPR_TRIANG, q, lit(RGB(170, 170, 176), 3700 * A.k >> 12, 1200), 0);
 			if (S->playing && hit < -9)            // tinido
-				spr_draw(A.d - 6, SPR_SPARK, (q[2].vx + q[3].vx) / 2 - 7, q[2].vy - 7, 14, 10, RGB(170, 160, 130), F_ADD);
+				spr_draw(A.d - 6, SPR_SPARK, (q[2].vx + q[3].vx) / 2 - PX(7), q[2].vy - PX(7), PX(14), PX(10), RGB(170, 160, 130), F_ADD);
 		}
 		P3 el = {-88, sh + 86, -46}, hl = {-14, ty + 82 + hit, -104};
 		P3 er = {104, sh + 74, -40}, hr = {74, ty - 12, -100};

@@ -1,5 +1,6 @@
 // Esteira em perspectiva, notas e painel (placa, garrafa e manômetro).
 import { spr, strip, glow, W, H } from './art.js';
+import { drawWood } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { chordAt, chordColor, boardColor } from './chords.js';
 import { APPROACH, SP, HOPO, SP_MIN, SP_MAX, ROCK_MAX } from './game.js';
@@ -92,9 +93,10 @@ export function drawBoard(c, p, chart, now, speed) {
   const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
   scroll += Math.max(0, now - lastNow) / appr * 443;
   lastNow = now;
-  for (let y = Math.floor(yAt(zFar)); y < H; y++) {         // madeira, uma linha de textura por linha da tela
-    const z = FAR / (y + 0.5 - HY), v = 127 - ((((z - 1) / DEPTH * 443 + scroll) % 128) + 128) % 128;
-    strip(c, 'WOOD', v | 0, W / 2 - half / z, y, half * 2 / z);
+  const at = (x, z) => [W / 2 + x / z, yAt(z)], row = z => 1 - ((z - 1) / DEPTH * 443 + scroll) / 128;
+  if (!drawWood(at, half, zNear, zFar, row)) for (let y = Math.floor(yAt(zFar)); y < H; y++) {      // sem WebGL, uma linha de textura por linha da tela
+    const z = FAR / (y + 0.5 - HY);
+    strip(c, 'WOOD', ((row(z) % 1 + 1) % 1) * 128 | 0, W / 2 - half / z, y, half * 2 / z);
   }
   const dark = c.createLinearGradient(0, yAt(zFar), 0, H);
   dark.addColorStop(0, 'rgba(10,5,8,.95)'); dark.addColorStop(0.35, 'rgba(10,5,8,.25)'); dark.addColorStop(1, 'rgba(10,5,8,.12)');
@@ -102,7 +104,6 @@ export function drawBoard(c, p, chart, now, speed) {
   if (p.spOn) trap(c, -half, half, zNear, zFar, 'rgba(40,120,255,.22)');
   if (tint) trap(c, -half, half, zNear, zFar, `rgba(${tint},.08)`);
   if (p.missFlash) trap(c, -half, half, zNear, zFar, `rgba(255,30,10,${p.missFlash / 800})`);
-  const at = (x, z) => [W / 2 + x / z, yAt(z)];
   for (let l = 0; l < n; l++) if (l === p.dead || !shown.strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]))) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
   const rail = tint ? `rgb(${tint})` : p.spOn ? '#50c8ff' : '#e28c46';
   trap(c, -half - 5, -half, zNear, zFar, rail); trap(c, half, half + 5, zNear, zFar, rail);

@@ -115,6 +115,28 @@ def imported(songs):
     print("  ok  importador: zip, pasta e áudio solto nos discos certos; repetir não duplica")
 
 
+def fade():
+    """Melodia e, no fim, um acorde só que some em 15 s, com coro e chiado: uma nota longa e nada depois dela (issue 40)."""
+    rate, rng, scale = mp3_transpiler.SR, np.random.default_rng(2), (220, 262, 330, 392, 440, 349)
+    x, k = np.zeros(rate * 45), np.arange(int(rate * .3)) / rate
+    for b in range(56):
+        hz, i = scale[rng.integers(6)] * 2, int(b * rate / 2)
+        x[i:i + len(k)] += .4 * np.minimum(1, k / .005) * np.exp(-4 * k) * sum(np.sin(2 * np.pi * hz * h * k) / h for h in (1, 2, 3))
+    k = np.arange(rate * 15) / rate
+    for hz in (110, 165, 220, 277, 330, 440):                       # três vozes quase afinadas: treme como o fim de uma gravação de verdade
+        x[28 * rate:43 * rate] += .1 * np.exp(-k / 5) * np.minimum(1, (15 - k) / 3) * sum(v * np.sin(2 * np.pi * hz * d * h * k + rng.uniform(0, 6)) / h for d, v in ((1, 1), (1.004, .45), (.997, .45)) for h in (1, 2, 3))
+    x[28 * rate:43 * rate] += .02 * np.exp(-k / 5) * rng.normal(0, 1, len(k))
+    decode, mp3_transpiler.decode = mp3_transpiler.decode, lambda _: x.astype(np.float32)
+    try:
+        out = OUT / "sumindo.chart"
+        mp3_transpiler.write(out, "sumindo", "", *mp3_transpiler.transcribe([Path("sumindo")]))
+    finally:
+        mp3_transpiler.decode = decode
+    end = [n for n in chart.parse(out)["diffs"][3] if n[0] > 27900]
+    assert len(end) == 1 and abs(end[0][0] - 28000) < 80 and end[0][1] > 2000, f"fim: {end}"
+    print(f"  ok  som sumindo: uma nota só, de {end[0][1]} ms")
+
+
 def crowded():
     """Som cheio, trecho baixinho e bateria sozinha: sem nota esticada, sem vazio e sem nota de tambor (issue 40)."""
     rate, rng, scale = mp3_transpiler.SR, np.random.default_rng(1), (220, 247, 262, 294, 330, 349, 392, 440)
@@ -172,6 +194,7 @@ if __name__ == "__main__":
     assert paths, "nenhuma música"
     artists()
     crowded()
+    fade()
     imported(Path(sys.argv[1]))
     bad = 0
     with ProcessPoolExecutor() as ex:

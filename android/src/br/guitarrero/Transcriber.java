@@ -13,6 +13,7 @@ import org.json.JSONObject;
 final class Transcriber {
     static final int RATE = 22050;
     private static final int HOP = 256, WIN = 1024, RES = 192, LO = 5, BINS = 115;
+    private static final double STILL = 0.27, HOLD = 2;      // acorde parado: menos de 27% de som novo, por dois segundos
     private static final double TONE = 0.08, LEFT = 0.2;    // nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s
     private static final int NEAR = 344;
     private static final int[] EDGES = {4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190};     // limites das faixas, de 86 Hz a 4 kHz
@@ -131,7 +132,7 @@ final class Transcriber {
         double[] floor = smooth(f, 25);
         List<Integer> out = new ArrayList<>();
         for (int t = 0; t < n; t++) {
-            if (!(sum[t] > Math.max(0.03 * near[t], least) && f[t] > floor[t] * 1.25 + 0.25)) continue;     // silêncio se mede pelo volume do trecho
+            if (still[t] || !(sum[t] > Math.max(0.03 * near[t], least) && f[t] > floor[t] * 1.25 + 0.25)) continue;     // silêncio se mede pelo volume do trecho
             boolean best = true;
             for (int k = Math.max(0, t - 4); k <= Math.min(n - 1, t + 4); k++) if (f[k] > f[t]) best = false;
             if (best) out.add(t);
@@ -140,7 +141,37 @@ final class Transcriber {
     }
     /** Frequência por frequência (flux) ouve a nota delicada, mas ensurdece quando o som enche. Somado em faixas (wide), o chiado
      *  e a base sustentada se anulam, e aparecem os ataques que faltavam. */
+    /** Trechos em que nada novo começa: acorde parado ou sumindo. Compara os 140 ms depois com os 140 ms antes; sem isto, o
+     *  tremor do próprio acorde vira nota, porque even() se ajusta ao trecho. */
+    private boolean[] held() {
+        final int w = 12;
+        double[] was = new double[BINS], now = new double[BINS];
+        boolean[] out = new boolean[n];
+        int from = 0, a = -1, b = -1;
+        for (int t = 0; t <= n; t++) {
+            double up = 0, all = 0;
+            if (t < n) for (int k = 0; k < BINS; k++) {
+                if (t < n - w) now[k] += low[(t + w) * BINS + k];
+                now[k] = Math.max(0, now[k] - low[t * BINS + k]);
+                if (t > 0) was[k] += low[(t - 1) * BINS + k];
+                if (t > w) was[k] = Math.max(0, was[k] - low[(t - w - 1) * BINS + k]);
+                up += Math.max(0, now[k] - was[k]);
+                all += now[k];
+            }
+            if (t < n && up < STILL * all + 1e-6) continue;
+            if (t - from >= FPS * HOLD) {
+                if (a < 0 || from - b >= FPS) a = from;     // um solavanco no meio não divide o trecho
+                b = t;
+                Arrays.fill(out, a, b, true);
+            }
+            from = t + 1;
+        }
+        return out;
+    }
+
+    private boolean[] still;
     private List<Integer> onsets() {
+        still = held();
         flux = even(flux);
         wide = even(wide);
         hit = new double[n];
@@ -330,9 +361,11 @@ final class Transcriber {
             while (to < size && at[to] / (RES * 4) <= bar + 2) to++;
             int below = 0;                                  // posição na altura do trecho: quanto mais agudo, mais à direita
             for (int j = from; j < to; j++) if (alt[j] < alt[i]) below++;
-            int lane = Math.min(4, below * 5 / (to - from)), gap = (i + 1 < size ? at[i + 1] : q + RES * 2) - q, len = 0;
-            if (gap >= RES) {                               // sustenta enquanto a própria nota soa, no máximo um compasso
-                int span = Math.min(gap, RES * 4), end = Math.min(n - 1, (int) (timeAt(q + span) * FPS / 1000));
+            int lane = Math.min(4, below * 5 / (to - from)), len = 0;
+            boolean alone = still[Math.min(n - 1, fr[i] + 24)];
+            int gap = (i + 1 < size ? at[i + 1] : q + RES * (alone ? 16 : 2)) - q;
+            if (gap >= RES) {                               // sustenta enquanto a própria nota soa, no máximo um compasso; sozinha, quatro
+                int span = Math.min(gap, RES * (alone ? 16 : 4)), end = Math.min(n - 1, (int) (timeAt(q + span) * FPS / 1000));
                 len = (int) Math.floor((double) span * ring(born[i], fr[i] + 3, end) / Math.max(1, end - fr[i]) / 24) * 24 - 24;
                 if (len < RES / 2) len = 0;
             }

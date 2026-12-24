@@ -23,7 +23,7 @@ typedef struct {
 	int     sp, sp_on, phrase_ok, sp_want;
 	int     fresh[NLANES];                         // instante do aperto ainda não usado (-1 = nenhum)
 	int     hold[NLANES];                          // nota longa presa em cada pista (-1 = nenhuma)
-	int     flame[NLANES], sp_flash, miss_flash, muted;
+	int     flame[NLANES], sp_flash, miss_flash, iuh, muted;
 	uint32_t held;
 	Lines   msg;
 	int     msg_t, msg_t0, warned;            // quadros que faltam e o total; já avisou do vermelho

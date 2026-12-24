@@ -74,7 +74,7 @@ spawn morte python3 tests/human.py morte "$GAME" "$SONGS"
 robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
   --press "270:down,280:down,290:down,300:x,350:right,370:x,390:down,400:left,420:x,440:down,450:left,470:x,560:circle,620:up,640:x"
 robo liso "$GAME" --frames 620 --shot 480 --card "$OUT/liso.mcr" --press "270:down,280:down,290:down,300:x,350:right,440:x"
-robo pausa "$GAME" --frames 1300 --shot 1290 --press "300:x,400:x,1200:start,1220:down,1230:down,1250:right"
+robo pausa "$GAME" --frames 1100 --shot 790,834 --press "300:x,400:x,700:start,720:down,730:down,750:right,760:down,770:right,800:start"
 robo parado "$GAME" --frames 3000 --shot 1500,1700,2900 --press "300:x,400:x"
 for v in 2 5 6; do
   robo vol$v build/discs/GH3_Sertao_Vol${v}_*.cue --frames 900 --shot 380 --press "300:x,340:r1,360:r1,400:x"
@@ -109,7 +109,7 @@ has pausa '\[FRASE\] 3 '
 has liso '\[FRASE\] 9 '                                       # loja sem dinheiro
 echo "== letras"; cat "$OUT/letras.log"
 has carreira '\[LETRA\] versos=17' 'Vo botou lenha|chamou o povo pra perto' 'sobra cafe no fogao'
-has pausa '\[LETRA\] ligada=0'
+has pausa '\[LETRA\] ligada=0' '\[SEMOUVIR\] ligado=1' '\[PULSO\].*forte=0' '\[PULSO\].*forte=1'
 awk '/\[LETRA\] t=/ {split($3,t,"="); split($4,i,"="); if (t[2]-i[2] > 60) bad=1} END {exit bad}' "$OUT/carreira.log" || bad "carreira: verso atrasado"
 echo "== loja"; grep -h 'LOJA' "$OUT/loja.log"
 has loja 'SAVE\] lido contos=5000' 'comprou 0/1 por 300' 'comprou 1/4 por 900' 'comprou 2/2 por 700' 'TELA\] duelo'

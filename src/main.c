@@ -169,7 +169,7 @@ int main(void) {
 	av_offset_ms = save.av_offset;
 	speed_sel = save.speed % 3;
 
-	int lyr_was = save.no_lyrics;
+	int show_was = save.no_lyrics | save.silent << 1;
 	int item = MI_QUICK, sel[MI_COUNT] = {0};
 	Setup base[MI_COUNT];
 	memset(base, 0, sizeof(base));
@@ -190,10 +190,10 @@ int main(void) {
 			play(item, career, sel[item], base[item]);
 			sfx_ambience(1);
 		}
-		if (save.av_offset != av_offset_ms || save.speed != speed_sel || lyr_was != save.no_lyrics) {
+		if (save.av_offset != av_offset_ms || save.speed != speed_sel || show_was != (save.no_lyrics | save.silent << 1)) {
 			save.av_offset = av_offset_ms;
 			save.speed = speed_sel;
-			lyr_was = save.no_lyrics;
+			show_was = save.no_lyrics | save.silent << 1;
 			save_store();
 		}
 	}

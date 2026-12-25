@@ -1,4 +1,4 @@
-"""Foto da turma no quadro do menu, em assets/raw/turma.png: python3 tools/troupe.py assets/raw/turma.png 620 806 2 (uns minutos)."""
+"""Foto da turma de mamulengo no quadro do menu, em assets/raw/turma.png: python3 tools/troupe.py assets/raw/turma.png 620 806 2 (uns minutos)."""
 
 import sys, math
 import numpy as np
@@ -809,6 +809,43 @@ PLACE = dict(
 CAST = [(n, f, *PLACE[n][:4], dict(C, up=PLACE[n][4]), b) for n, f, _, _, _, _, C, b in CAST]
 
 
+GRAIN = np.random.default_rng(7).random((64, 64, 64))
+
+
+def lump(p, f):
+    """Ruído em volume; f diz quantas ondas por unidade em cada eixo."""
+    q = p * V(*f)
+    i = np.floor(q).astype(int)
+    t = q - i
+    t = t * t * (3 - 2 * t)
+    return sum(
+        GRAIN[(i[:, 0] + a) & 63, (i[:, 1] + b) & 63, (i[:, 2] + c) & 63]
+        * np.where(a, t[:, 0], 1 - t[:, 0])
+        * np.where(b, t[:, 1], 1 - t[:, 1])
+        * np.where(c, t[:, 2], 1 - t[:, 2])
+        for a in (0, 1)
+        for b in (0, 1)
+        for c in (0, 1)
+    )
+
+
+def knife(p, size):
+    """Cortes de faca: o centro do plano a que cada ponto pertence."""
+    q = p / size
+    i = np.floor(q).astype(int)
+    best, at = np.full(len(p), 9e9), q.copy()
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            for c in (-1, 0, 1):
+                j = i + (a, b, c)
+                g = np.stack([GRAIN[(j[:, 0] + k * 17) & 63, (j[:, 1] + k * 5) & 63, (j[:, 2] + k * 29) & 63] for k in (0, 1, 2)], -1)
+                o = j + 0.15 + 0.7 * g
+                d = ((o - q) ** 2).sum(-1)
+                m = d < best
+                best[m], at[m] = d[m], o[m]
+    return at * size
+
+
 def cam(W, H):
     f = LOOK - CAM
     f /= np.linalg.norm(f)
@@ -907,6 +944,23 @@ def actor(a):
     wp = (p * sc) @ R.T + T
     wn = n @ R.T
     wd = lambda q: dist(((q - T) @ R) / sc) * sc
+    # madeira: planos de faca no lugar das curvas, veio comprido e a tinta gasta mostrando o pau
+    size = V(0.085, 0.15, 0.085) * (1.8 if big else 1)
+    ctr = knife(p, size)
+    grad = lambda q: np.stack([dist(q + V(*(0.02 if j == k else 0 for j in range(3)))) - dist(q - V(*(0.02 if j == k else 0 for j in range(3)))) for k in range(3)], -1)
+    fn_ = grad(ctr)
+    fn_ /= mx(length(fn_), 1e-9)[:, None]
+    ok = ((fn_ * n).sum(-1) > 0.72)[:, None]                 # peça miúda (dedo, corda, dente) fica como está
+    n = np.where(ok, 0.22 * n + 0.78 * fn_, n)
+    n /= length(n)[:, None]
+    wn = n @ R.T
+    v = 0.55 * lump(p, (46, 3.2, 46)) + 0.45 * lump(p, (120, 7, 120))
+    glow_ = alb.max(-1) > 2
+    chip = lump(p, (16, 5, 16)) * 0.7 + v * 0.45
+    worn = ((chip - np.where(p[:, 1] > 1.66 - C.get("dip", 0), 0.76, 0.70)) * 14).clip(0, 1) * (alb.mean(-1) > 0.035) * ~glow_
+    raw = V(0.44, 0.25, 0.115) * (0.5 + 0.9 * v)[:, None]
+    alb = np.where(glow_[:, None], alb, alb * (0.62 + 0.72 * v)[:, None] * (1 - worn[:, None]) + raw * worn[:, None])
+    gl = gl * (1 - 0.7 * worn)
     c = shade(wp, wn, -d[hit], alb, gl, ao, wd, nm == "mula")
     fg = (1 - np.exp(-(wp[:, 2] - 0.8).clip(0) * 0.20))[:, None]
     c = c * (1 - fg) + V(0.05, 0.055, 0.12) * fg * (alb.max(-1) < 2)[:, None] + c * fg * (alb.max(-1) > 2)[:, None]
@@ -1021,6 +1075,17 @@ def scene(w, h, ss=2, only=None):
             flame(a[0], a[1] - 0.075, H * 0.17, H * 0.25, 3, 0.6)
             a = proj((R @ V(0.92, 1.3, 0)) * sc + V(x, C.get("up", 0), z))
             flame(a[0] + 0.06, a[1] - 0.10, H * 0.09, H * 0.17, 9, 0.55)
+        if nm_ := {"vo": 0.3, "cantora": 0.3}.get(CAST[i][0], 0.52) if CAST[i][1] is person else 0:       # as cordas: cabeça e mãos
+            nm, fn, x, z_, yaw, sc, C, _ = CAST[i]
+            R, T = rot("y", yaw), V(x, C.get("up", 0), z_)
+            arms = C.get("arms") or ((0, 0, 0), (-nm_, 1.1, -0.35), (0, 0, 0), (nm_, 1.1, -0.35))
+            for q in (V(0, 2.30 - C.get("dip", 0), -0.02), V(*arms[1]), V(*arms[3])):
+                a = proj(R @ q * sc + T)
+                b = (a[0] + (a[0] - u[0, W // 2]) * 0.05, 1.05)
+                t_ = ((v - a[1]) / (b[1] - a[1])).clip(0, 1)
+                sway = 0.010 * np.sin(t_ * math.pi) * (1 if q[0] > 0 else -1)
+                on = (1 - (abs(u - a[0] - (b[0] - a[0]) * t_ - sway) - 0.0007) / 0.0016).clip(0, 1) * (v > a[1]) * (0.34 - 0.30 * t_)
+                col = col * (1 - on[..., None]) + V(0.50, 0.36, 0.20) * on[..., None]
     # lenha e fogueira na frente
     a = proj(FIRE * V(1, 0, 1))
     cx, cy = a

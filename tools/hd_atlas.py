@@ -16,6 +16,7 @@ import fire
 import generate_assets as g
 import motifs
 import pins
+import wood
 
 K, PAD, W = 4, 4, 4096
 small = g.finish
@@ -56,6 +57,11 @@ def main(gen, outdir):
         for part in ex.map(fire.make, fire.JOBS):
             art.update(part)
         art.update(ex.map(pins.make, pins.jobs()))                # pinos, setas e tábua próprios: aqui a memória não aperta
+    beasts = tuple({n.rstrip("0123456789") for n in names if n.startswith(("MULA", "BOITATA", "LOBO", "CURUPIRA", "CAIPORA"))} | {j[1].upper() for j in g.animal_jobs()})
+    for n in art:                                                 # a turma e o quintal viram mamulengo
+        k = n[5:].lower()
+        photo = any((g.ROOT / "assets/faces" / f"{k}.{e}").exists() for e in ("png", "jpg", "jpeg", "webp"))
+        art[n] = wood.face(*g.FACES[k], seed=len(k)) if n.startswith("FACE_") and not photo else wood.work(n, art[n], beasts)
     for n in art:                                                 # luz: transparente onde é preto, para somar também por cima de uma tela vazia
         if n.startswith(("BONFIRE", "FLAME", "WAVE", "GLOW", "SPARK", "GLASS", "EYES")):
             c = np.asarray(art[n]).astype(float)

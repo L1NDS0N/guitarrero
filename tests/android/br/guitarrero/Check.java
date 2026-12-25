@@ -763,6 +763,11 @@ public final class Check {
         p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.ROOM && p.g.talk.other == 1, "voltar para a sala");
         p.shot("sala-filtro");
         must(new Talk(p, m -> { }).filter == 4, "o filtro não ficou guardado");
+        Phone off = new Phone(800, new HashMap<>(), null, true);        // o mesmo ajuste, em Opções, para desligar antes da primeira sala
+        off.step(16); off.tap(300, 87 + 33 * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
+        off.shot("opcoes-online");
+        off.tap(230, 7 + 52 + 5 * 41 + 18); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
+        off.tap(400, 7 + 300 + 18); must(off.g.screen == Game.Screen.MENU, "fechar as opções");
         p.g.pause(); must(p.shut, "sair do aplicativo não fechou o microfone");
         p.shut = false; p.said.clear();
         List<JSONObject> net = new ArrayList<>();

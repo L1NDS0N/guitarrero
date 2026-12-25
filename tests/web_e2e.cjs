@@ -1151,7 +1151,10 @@ const online = {
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
   }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas
-  if (list[0]?.[0] === 'menu') await run(list.shift());      // desenha em alta sem placa de vídeo: pesado, vai sozinho
+  for (const solo of ['menu', 'filtros de voz']) {           // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
+    const i = list.findIndex(([n]) => n === solo);
+    if (i >= 0) await run(list.splice(i, 1)[0]);
+  }
   const lane = async () => { while (list.length) await run(list.shift()); };
   await Promise.all(Array.from({ length: process.env.CI ? 2 : 3 }, lane));      // a máquina do GitHub engasga com três
   await browser.close();

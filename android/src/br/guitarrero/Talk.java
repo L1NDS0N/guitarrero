@@ -27,6 +27,7 @@ final class Talk {
     float meter;
     int level, volume;
     boolean mute, lower, clean;
+    boolean served;                                         // quem cuida da sala sabe ligar os dois
     private boolean stuck, ending;
     private long downAt;
 
@@ -49,7 +50,7 @@ final class Talk {
     synchronized void close() {
         Wire w = wire;
         wire = null;
-        you = -1; ok = on = hear = stuck = false; mode = "off"; how = want = ask = text = mic = ""; meter = 0;
+        you = -1; served = ok = on = hear = stuck = false; mode = "off"; how = want = ask = text = mic = ""; meter = 0;
         if (w != null) w.close();
     }
 

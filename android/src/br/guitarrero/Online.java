@@ -174,6 +174,7 @@ final class Online {
                 }
                 if (t.equals("err") && m.getString("code").equals("sala")) code = null;
             }
+            if (inbox.size() > 500) throw new JSONException("mensagens demais");
             inbox.add(m);
         }
     }

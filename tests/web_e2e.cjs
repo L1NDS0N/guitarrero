@@ -374,23 +374,7 @@ const cases = {
     const a = await open('?auto');
     await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
     await a.waitForFunction(() => guitarrero.screen === 'sala');
-    const ctx = await browser.newContext(), p = await ctx.newPage(), said = [], lost = [], ORIGIN = 'https://appassets.androidplatform.net';
-    mine.getStore().push(ctx);
-    p.on('console', m => m.type() === 'error' && lost.push(m.text())); p.on('pageerror', e => lost.push(e.message));
-    await p.route('**/*', r => {
-      const f = new URL(r.request().url()).pathname.slice(1);
-      if (!/^voz\/[a-z]+\.(js|html)$/.test(f)) return r.fulfill({ status: 200, body: '' });
-      r.fulfill({ contentType: f.endsWith('js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(f === 'voz/rtc.js' ? path.join(WEB, 'js/rtc.js') : path.join(ROOT, 'android', f)) });
-    });
-    const WebSocket = require(path.join(ROOT, 'server/node_modules/ws')), ws = new WebSocket(`ws://127.0.0.1:${srv.port}`), run = c => p.evaluate(c => { run(c); }, c);      // no lugar de Online.java
-    await new Promise(ok => ws.once('open', ok));
-    await p.exposeFunction('disse', s => { const m = JSON.parse(s); said.push(m); if (m.t === 'send') ws.send(JSON.stringify(m.m)); });
-    await p.addInitScript(() => { window.app = { say: s => window.disse(s) }; });
-    await p.goto(`${ORIGIN}/voz/voz.html`);
-    const got = async (what, ok, from = 0) => { for (let i = 0; i < 400; i++) { const m = said.slice(from).find(ok); if (m) return m; await p.waitForTimeout(25); } throw new Error(`não veio ${what}: ${JSON.stringify(said.filter(m => m.t !== 'meter').slice(-8))}`); };
-    assert((await got('pronto', m => m.t === 'pronto')).ok);
-    ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'ice' || m.t === 'rtc') run({ k: 'signal', m }); if (m.t === 'room') run({ k: 'peer', you: m.players.length > 1 ? m.you : null }); });
-    ws.send(JSON.stringify({ t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') }));
+    const { said, lost, ws, run, got } = await talker(`ws://127.0.0.1:${srv.port}`, { t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') });
     await got('fechada', m => m.how === 'fechada');
     await run({ k: 'set', o: { mode: 'auto', level: -60 } });
     assert.strictEqual((await got('aviso', m => m.t === 'ask')).mode, 'auto');
@@ -696,10 +680,34 @@ const cases = {
 };
 
 // O aplicativo roda na JVM, com a rede de verdade (Online.java)
-function app(code, how) {
+/** A página da voz do aplicativo, na origem e com os arquivos que o Android serve, falando com a sala em url. */
+async function talker(url, hello, lan = false) {
+  const ctx = await browser.newContext(), p = await ctx.newPage(), said = [], heard = [], lost = [], ORIGIN = 'https://appassets.androidplatform.net';
+  mine.getStore().push(ctx);
+  p.on('console', m => m.type() === 'error' && lost.push(m.text())); p.on('pageerror', e => lost.push(e.message));
+  await p.route('**/*', r => {
+    const f = new URL(r.request().url()).pathname.slice(1);
+    if (!/^voz\/[a-z]+\.(js|html)$/.test(f)) return r.fulfill({ status: 200, body: '' });
+    r.fulfill({ contentType: f.endsWith('js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(f === 'voz/rtc.js' ? path.join(WEB, 'js/rtc.js') : path.join(ROOT, 'android', f)) });
+  });
+  const WebSocket = require(path.join(ROOT, 'server/node_modules/ws')), ws = new WebSocket(url), run = c => p.evaluate(c => { run(c); }, c);      // no lugar de Online.java
+  await new Promise(ok => ws.once('open', ok));
+  await p.exposeFunction('disse', s => { const m = JSON.parse(s); said.push(m); if (m.t === 'send') ws.send(JSON.stringify(m.m)); });
+  await p.addInitScript(() => { window.app = { say: s => window.disse(s) }; });
+  await p.goto(`${ORIGIN}/voz/voz.html`);
+  const got = async (what, ok, from = 0) => { for (let i = 0; i < 400; i++) { const m = said.slice(from).find(ok); if (m) return m; await p.waitForTimeout(25); } throw new Error(`não veio ${what}: ${JSON.stringify(said.filter(m => m.t !== 'meter').slice(-8))}`); };
+  assert((await got('pronto', m => m.t === 'pronto')).ok);
+  ws.on('message', d => { const m = JSON.parse(d); heard.push(m); if (m.t === 'ice' || m.t === 'rtc') run({ k: 'signal', m: m.t === 'ice' && lan ? { ...m, lan } : m }); if (m.t === 'room') run({ k: 'peer', you: m.players.length > 1 ? m.you : null }); });
+  ws.send(JSON.stringify(hello));
+  return { p, said, heard, lost, ws, run, got };
+}
+function java(...args) {
   const T = path.join(ROOT, 'build/android/teste'), jar = path.join(process.env.TOOLCHAINS || path.join(require('node:os').homedir(), 'toolchains'), 'json-20240303.jar');
-  const j = require('node:child_process').spawn('java', ['-Djava.awt.headless=true', '-Dstdout.encoding=UTF-8', '-cp', `${T}:${jar}`, 'br.guitarrero.Check', 'sala',
-    path.join(ROOT, 'build/android/assets-teste'), path.join(ROOT, 'build/shots/android'), `http://127.0.0.1:${srv.port}`, code, how]);
+  return require('node:child_process').spawn('java', ['-Djava.awt.headless=true', '-Dstdout.encoding=UTF-8', '-cp', `${T}:${jar}`, 'br.guitarrero.Check', args[0],
+    path.join(ROOT, 'build/android/assets-teste'), path.join(ROOT, 'build/shots/android'), ...args.slice(1)]);
+}
+function app(code, how) {
+  const j = java('sala', `http://127.0.0.1:${srv.port}`, code, how);
   let text = '';
   j.stdout.on('data', d => { text += d; }); j.stderr.on('data', d => { text += d; });
   return new Promise((ok, no) => j.on('close', c => c ? no(new Error(text)) : ok(JSON.parse(text.trim().split('\n').pop()))));
@@ -718,6 +726,30 @@ async function mixed(mode, how) {
   return [a, phone];
 }
 const online = {
+  async 'voz na sala da Wi-Fi'() {                            // LanHost de verdade no lugar do servidor; ninguém procura endereço fora da rede
+    const j = java('anfitriao'), port = await new Promise((ok, no) => { j.stdout.on('data', d => /porta (\d+)/.test(d) && ok(RegExp.$1)); j.on('close', c => no(new Error(`o anfitrião saiu: ${c}`))); });
+    try {
+      const url = `ws://127.0.0.1:${port}`, a = await talker(url, { t: 'create', name: 'Ana' }, true);
+      let code;
+      for (; !(code = a.heard.find(m => m.t === 'room')?.room); ) await a.p.waitForTimeout(25);
+      const b = await talker(url, { t: 'join', name: 'Bia', room: code }, true);
+      await a.got('fechada', m => m.how === 'fechada'); await b.got('fechada', m => m.how === 'fechada');
+      await a.run({ k: 'set', o: { mode: 'ptt' } });
+      await b.got('convite', m => m.how === 'convite');
+      await b.run({ k: 'set', o: { mode: 'auto', level: -60 } });
+      for (const x of [a, b]) { await x.got('direta', m => m.how === 'direta'); assert(!x.said.some(m => m.t === 'ask')); }
+      await a.got('fala', m => m.t === 'hear' && m.on);
+      assert(!b.said.some(m => m.t === 'hear' && m.on));
+      await a.run({ k: 'press', on: true }); await b.got('fala', m => m.t === 'hear' && m.on);
+      await a.run({ k: 'state', s: '7,100,200,3,1,500' });
+      assert.strictEqual((await b.got('placar', m => m.t === 'state')).s, '7,100,200,3,1,500');
+      const c = [a, b].flatMap(x => x.heard.filter(m => m.k === 'ice').flatMap(m => m.c.map(c => c.candidate)));
+      assert(c.length && c.every(x => / typ host/.test(x)), c.join('\n'));
+      a.ws.close(); b.ws.close();
+      a.p.errors = [...a.lost, ...b.lost];
+      return [a.p, `anfitrião do aplicativo: liga sem STUN, só com ${c.length} endereços da própria rede`];
+    } finally { j.stdin.end(); }
+  },
   async 'dupla com o aplicativo'() {
     const [a, phone] = await mixed('Dupla', 'toca');
     await at(a, 20000);

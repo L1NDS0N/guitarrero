@@ -41,19 +41,20 @@ export class Talk {
 
   /**
    * Muda ajustes. Ligar a voz (mode) é o que pede o microfone e o que aceita a ligação entre os aparelhos. Sem retransmissão, ela mostra
-   * o endereço de um ao outro: na primeira vez, sem agreed, só avisa 'ask', e quem chama repete com agreed depois do sim.
+   * o endereço de um ao outro: na primeira vez, sem agreed, só avisa 'ask', e quem chama repete com agreed depois do sim. Na sala da Wi-Fi
+   * (lan) não há o que avisar: nada sai de casa. O microfone vem antes da ligação: sem ele, o navegador esconde o endereço da rede local.
    */
   async set(o) {
     const old = this.conf, c = this.conf = { ...old, ...o };
     if (o.mode && o.mode !== 'off' && !this.ice) { c.mode = 'off'; this.#mic('sozinho'); }
-    if (c.mode !== 'off' && !this.ice.turn && !c.agreed) { c.mode = 'off'; this.on('ask', { mode: o.mode, text: ASK }); }
+    if (c.mode !== 'off' && !this.ice.turn && !this.ice.lan && !c.agreed) { c.mode = 'off'; this.on('ask', { mode: o.mode, text: ASK }); }
     c.direct = c.mode !== 'off' && !this.ice.turn;
     if (this.audio) { this.audio.volume = c.volume; this.audio.muted = c.muted || c.mode === 'off'; }
     if (c.mode !== 'ptt') this.pressed = false;
     this.on('conf', { mode: c.mode });
-    if (this.you !== null && old.direct !== c.direct) this.#fresh();
     if (c.mode === 'off') this.#micOff();
     else if (!this.mic && !this.turn || old.clean !== c.clean) await this.#micOn();
+    if (this.you !== null && this.direct !== this.conf.direct && (this.mic || !this.conf.direct)) { this.direct = this.conf.direct; this.#fresh(); }
     if (old.mode !== this.conf.mode && this.said) this.#hello();
   }
   #mic(why) { this.on('mic', { ok: !why, text: WHY[why] ?? '' }); }
@@ -64,7 +65,7 @@ export class Talk {
     if (this.you !== null) this.#hang();
     this.you = you;
     this.theirs = this.ice = null; this.said = false;
-    this.conf.direct = false;
+    this.conf.direct = this.direct = false;
     this.set({ mode: 'off' });
     if (you !== null) this.#fresh(); else this.#say('link', { how: '' });
   }
@@ -77,7 +78,7 @@ export class Talk {
     this.send({ t: 'ice' });
   }
   /** Com retransmissão, sempre por ela, que não mostra o endereço de ninguém; sem ela, só depois do sim. */
-  get can() { return !!this.ice && (this.conf.direct || this.ice.turn); }
+  get can() { return !!this.ice && (this.direct || this.ice.turn); }
   #sig(k, o = {}) { this.send({ t: 'rtc', k, id: this.id, ...o }); }
   #hello() { if (this.can) { this.said = true; this.#sig('oi', { on: this.conf.mode !== 'off' }); } }
 
@@ -267,6 +268,7 @@ export class Talk {
     if (t === 'link') this.on('link', { ...o, text: this.text(o) }); else this.on(t, o);
   }
   text({ how, ms, turn }) {
+    if (how === 'falhou' && this.ice?.lan) return 'Esta Wi-Fi não deixou ligar a voz. A partida segue normal, sem ela.';
     return { '': 'Falta alguém na sala.', fechada: 'Voz desligada.', convite: 'A outra pessoa ligou a voz. Ligue a sua para conversar.', espera: 'Esperando a outra pessoa ligar a voz dela.',
       ligando: 'Ligando os dois aparelhos...', direta: `Ligação direta, ${ms} ms.`, retransmitida: `Ligação retransmitida, ${ms} ms.`, caiu: 'A ligação caiu. Tentando de novo...',
       falhou: `Não deu para ligar os dois aparelhos. O placar segue pelo servidor, sem voz.${turn ? '' : ' Algumas redes, como a de celular, pedem uma retransmissão que este servidor não tem.'}` }[how];

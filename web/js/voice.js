@@ -1,16 +1,17 @@
-// Menu "Voz e ligação" da sala e botão de falar. A ligação em si está em rtc.js, que o Android também usa.
+// Menu "Voz" da sala e botão de falar. A ligação em si está em rtc.js, que o Android também usa.
 import { Talk, able } from './rtc.js';
 const $ = s => document.querySelector(s), MODES = [['off', 'Desligada'], ['ptt', 'Aperte para falar'], ['auto', 'Automática']];
 const TAP = 300;                    // toque curto no botão trava a fala; segurar fala só enquanto segura
 
 export class Voice {
-  constructor({ opt, store, send, state, hear }) {
+  constructor({ opt, store, send, state, hear, seen }) {
     Object.assign(this, { opt, store });
     opt.vlevel ??= -45; opt.vvol ??= 100; opt.vmute ??= false; opt.vduck ??= false; opt.vclean ??= true;
-    this.conf = { direct: false, mode: 'off' };
+    this.conf = { mode: 'off' };
     this.talk = able() ? new Talk({ send, on: (t, m) => ({
       state: () => state(m), hear: () => hear(m.on), conf: () => { this.conf = m; this.draw(); },
-      link: () => { this.how = m.how; $('#voz-ligacao').textContent = m.text; },
+      link: () => { this.how = m.how; $('#voz-ligacao').textContent = m.text; seen(); },
+      ask: () => { this.want = m.mode; $('#voz-pede').hidden = false; $('#voz-pede p').textContent = m.text; $('#voz-sim').focus(); },
       mic: () => { $('#voz-aviso').textContent = m.text; }, meter: () => { $('#voz-nivel i').style.transform = `scaleX(${Math.max(0, Math.min(1, (m.db + 70) / 55))})`; },
       talk: () => $('#falar').classList.toggle('fala', m.on), log: () => console.warn(m),
     })[t]?.() }) : null;
@@ -19,10 +20,12 @@ export class Voice {
     this.apply();
     $('#abrir-voz').onclick = () => { this.draw(); $('#voz').showModal(); };
     $('#fechar-voz').onclick = () => $('#voz').close();
-    $('#voz-modo').replaceChildren(...MODES.map(([v, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.dataset.modo = v; b.onclick = () => { $('#voz-aviso').textContent = ''; this.talk.set({ mode: v }); }; return b; }));
+    $('#voz-modo').replaceChildren(...MODES.map(([v, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.dataset.modo = v; b.onclick = () => { $('#voz-aviso').textContent = ''; $('#voz-pede').hidden = true; this.talk.set({ mode: v, agreed: !!opt.vseen }); }; return b; }));
     document.querySelectorAll('[data-voz]').forEach(b => {
-      b.onclick = () => { const k = b.dataset.voz; if (k === 'direct') this.talk.set({ direct: !this.conf.direct }); else { opt[k] = !opt[k]; this.apply(); } };
+      b.onclick = () => { const k = b.dataset.voz; opt[k] = !opt[k]; this.apply(); };
     });
+    $('#voz-sim').onclick = () => { opt.vseen = true; store(); $('#voz-pede').hidden = true; this.talk.set({ mode: this.want, agreed: true }); };
+    $('#voz-nao').onclick = () => { $('#voz-pede').hidden = true; };
     $('#voz-limiar').oninput = e => { opt.vlevel = +e.target.value; this.apply(); };
     $('#voz-volume').oninput = e => { opt.vvol = +e.target.value; this.apply(); };
     const f = $('#falar');
@@ -40,7 +43,7 @@ export class Voice {
     this.draw();
   }
   draw() {
-    const o = { ...this.opt, direct: this.conf.direct };
+    const o = this.opt;
     document.querySelectorAll('[data-voz]').forEach(b => { const on = o[b.dataset.voz]; b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'Ligado' : 'Desligado'; });
     document.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === this.conf.mode));
     $('#voz-limiar').value = o.vlevel; $('#voz-volume').value = o.vvol;
@@ -50,7 +53,7 @@ export class Voice {
   }
 
   /** Quem está na sala agora; null: saí dela. */
-  room(r) { this.talk?.peer(r && r.players.length > 1 ? r.you : null); if (!r) $('#voz').close(); }
+  room(r) { this.talk?.peer(r && r.players.length > 1 ? r.you : null); if (!r || r.players.length < 2) { $('#voz').close(); $('#voz-pede').hidden = true; } }
   pad(down) { if (!!down !== !!this.padDown) { this.padDown = down; this.stuck = false; this.talk?.press(!!down); } }
   signal(m) { this.talk?.signal(m); }
   state(s) { return !!this.talk?.state(s); }

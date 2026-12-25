@@ -3,8 +3,9 @@
 const KBPS = 28, HANG = 350, GAP = 6, WAIT = 15000;
 const WHY = {
   negado: 'O microfone foi negado. Libere nas permissões e ligue a voz de novo.', falta: 'Não achei um microfone livre neste aparelho.',
-  sozinho: 'Espere a outra pessoa entrar na sala.', fechada: 'Para conversar, ligue antes a ligação direta.',
+  sozinho: 'Espere a outra pessoa entrar na sala.',
 };
+const ASK = 'Para falar direto, a outra pessoa pode ver o endereço da sua internet.';
 const MIC = clean => ({ channelCount: 1, echoCancellation: clean, noiseSuppression: clean, autoGainControl: clean });
 
 /** O navegador serve para isto? */
@@ -32,19 +33,24 @@ export class Gate {
 export class Talk {
   constructor({ send, on }) {
     this.send = send; this.on = on;
-    this.conf = { direct: false, mode: 'off', level: -45, volume: 1, muted: false, clean: true };   // mode: off, ptt, auto
+    this.conf = { agreed: false, direct: false, mode: 'off', level: -45, volume: 1, muted: false, clean: true };   // mode: off, ptt, auto
     this.you = null;                // 0 ou 1; null: ninguém do outro lado
     this.gate = new Gate();
     this.link = ''; this.says = {};
   }
 
-  /** Muda ajustes. Ligar a voz é o que pede o microfone, e só com a outra pessoa ao alcance. */
+  /**
+   * Muda ajustes. Ligar a voz (mode) é o que pede o microfone e o que aceita a ligação entre os aparelhos. Sem retransmissão, ela mostra
+   * o endereço de um ao outro: na primeira vez, sem agreed, só avisa 'ask', e quem chama repete com agreed depois do sim.
+   */
   async set(o) {
     const old = this.conf, c = this.conf = { ...old, ...o };
-    if (!c.direct && !this.ice?.turn && c.mode !== 'off') { c.mode = 'off'; if (o.mode) this.#mic(this.you === null ? 'sozinho' : 'fechada'); }
+    if (o.mode && o.mode !== 'off' && !this.ice) { c.mode = 'off'; this.#mic('sozinho'); }
+    if (c.mode !== 'off' && !this.ice.turn && !c.agreed) { c.mode = 'off'; this.on('ask', { mode: o.mode, text: ASK }); }
+    c.direct = c.mode !== 'off' && !this.ice.turn;
     if (this.audio) { this.audio.volume = c.volume; this.audio.muted = c.muted || c.mode === 'off'; }
     if (c.mode !== 'ptt') this.pressed = false;
-    this.on('conf', { direct: c.direct, mode: c.mode });
+    this.on('conf', { mode: c.mode });
     if (this.you !== null && old.direct !== c.direct) this.#fresh();
     if (c.mode === 'off') this.#micOff();
     else if (!this.mic && !this.turn || old.clean !== c.clean) await this.#micOn();
@@ -52,14 +58,14 @@ export class Talk {
   }
   #mic(why) { this.on('mic', { ok: !why, text: WHY[why] ?? '' }); }
 
-  /** A outra pessoa chegou (0: criei a sala; 1: entrei) ou saiu (null). Com gente nova, ligação direta e voz voltam desligadas. */
+  /** A outra pessoa chegou (0: criei a sala; 1: entrei) ou saiu (null). Com gente nova, a voz volta desligada. */
   peer(you) {
     if (you === this.you) return;
     if (this.you !== null) this.#hang();
     this.you = you;
     this.theirs = this.ice = null; this.said = false;
     this.conf.direct = false;
-    this.set({ direct: false, mode: 'off' });
+    this.set({ mode: 'off' });
     if (you !== null) this.#fresh(); else this.#say('link', { how: '' });
   }
 
@@ -67,10 +73,10 @@ export class Talk {
     if (this.pc || this.said) this.#sig('bye');
     this.#hang();
     this.id = Math.random().toString(36).slice(2, 12);
-    this.said = false;
+    this.said = false; this.theirs = null;
     this.send({ t: 'ice' });
   }
-  /** Sem a pessoa aceitar a ligação direta, só com retransmissão, que não mostra o endereço dela. */
+  /** Com retransmissão, sempre por ela, que não mostra o endereço de ninguém; sem ela, só depois do sim. */
   get can() { return !!this.ice && (this.conf.direct || this.ice.turn); }
   #sig(k, o = {}) { this.send({ t: 'rtc', k, id: this.id, ...o }); }
   #hello() { if (this.can) { this.said = true; this.#sig('oi', { on: this.conf.mode !== 'off' }); } }
@@ -88,7 +94,7 @@ export class Talk {
       this.#say('link', { how: this.can ? 'espera' : 'fechada' });
       return this.#hello();
     }
-    if (!this.can) return;
+    if (!this.can) { if (m.k === 'oi' || m.k === 'bye') this.#say('link', { how: m.k === 'oi' && m.on ? 'convite' : 'fechada' }); return; }
     if (m.k === 'bye') { if (this.theirs?.id === m.id) { this.theirs = null; this.#hang(); this.#say('link', { how: 'espera' }); } return; }
     if (m.k === 'oi') {
       const fresh = this.theirs?.id !== m.id;
@@ -114,7 +120,7 @@ export class Talk {
     if (this.pc?.remoteDescription) for (const c of this.early.splice(0)) await this.pc.addIceCandidate(c).catch(e => this.on('log', `endereço: ${e.message}`));
   }
 
-  #rtc() { return { iceServers: this.ice.servers, iceTransportPolicy: this.conf.direct ? 'all' : 'relay', bundlePolicy: 'max-bundle' }; }
+  #rtc() { return { iceServers: this.ice.servers, iceTransportPolicy: this.ice.turn ? 'relay' : 'all', bundlePolicy: 'max-bundle' }; }
   #open() {
     const pc = this.pc = new RTCPeerConnection(this.#rtc());
     // Sem ordem nem retransmissão: um placar atrasado já não serve
@@ -261,7 +267,7 @@ export class Talk {
     if (t === 'link') this.on('link', { ...o, text: this.text(o) }); else this.on(t, o);
   }
   text({ how, ms, turn }) {
-    return { '': 'Falta alguém na sala.', fechada: 'Sem ligação direta: o placar vai pelo servidor e não há voz.', espera: 'Esperando a outra pessoa aceitar a ligação.',
+    return { '': 'Falta alguém na sala.', fechada: 'Voz desligada.', convite: 'A outra pessoa ligou a voz. Ligue a sua para conversar.', espera: 'Esperando a outra pessoa ligar a voz dela.',
       ligando: 'Ligando os dois aparelhos...', direta: `Ligação direta, ${ms} ms.`, retransmitida: `Ligação retransmitida, ${ms} ms.`, caiu: 'A ligação caiu. Tentando de novo...',
       falhou: `Não deu para ligar os dois aparelhos. O placar segue pelo servidor, sem voz.${turn ? '' : ' Algumas redes, como a de celular, pedem uma retransmissão que este servidor não tem.'}` }[how];
   }

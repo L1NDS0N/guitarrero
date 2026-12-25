@@ -21,8 +21,8 @@ final class Talk {
     volatile boolean ok;                                    // o WebView serve para isto
     volatile boolean on, hear;                              // falando daqui; a outra pessoa falando
     volatile String mode = "off";
-    boolean direct;
     private String how = "";
+    String want = "", ask = "";                             // modo pedido, à espera do sim, e o aviso a mostrar
     String text = "", mic = "";
     float meter;
     int level, volume;
@@ -49,7 +49,7 @@ final class Talk {
     synchronized void close() {
         Wire w = wire;
         wire = null;
-        you = -1; ok = on = hear = direct = stuck = false; mode = "off"; how = text = mic = ""; meter = 0;
+        you = -1; ok = on = hear = stuck = false; mode = "off"; how = want = ask = text = mic = ""; meter = 0;
         if (w != null) w.close();
     }
 
@@ -73,8 +73,10 @@ final class Talk {
         tune();
     }
     private void tune() { set("level", level, "volume", volume / 100.0, "muted", mute, "clean", clean); }
-    void mode(String m) { mic = ""; set("mode", m); }
-    void direct(boolean d) { set("direct", d); }
+    /** Ligar a voz aceita a ligação entre os aparelhos; na primeira vez, a página pede para avisar antes (ask). */
+    void mode(String m) { mic = ask = ""; set("mode", m, "agreed", host.load("vseen", "0").equals("1")); }
+    void agree(boolean yes) { if (yes) { host.save("vseen", "1"); mode(want); } ask = ""; }
+    boolean called() { return how.equals("convite"); }
     void signal(JSONObject m) { run("signal", "m", m); }
     /** Placar pela ligação direta; false: ela não está de pé. */
     boolean state(String s) {
@@ -104,8 +106,9 @@ final class Talk {
                 case "pronto": synchronized (this) { ok = m.getBoolean("ok"); if (ok) { tune(); peer(); } } break;
                 case "send": net.send(m.getJSONObject("m")); break;
                 case "state": { long[] v = Sync.unpack(m.getString("s")); if (v != null) states.add(v); break; }
-                case "conf": direct = m.getBoolean("direct"); mode = m.getString("mode"); if (mode.equals("off")) { stuck = false; meter = 0; } break;
+                case "conf": mode = m.getString("mode"); if (mode.equals("off")) { stuck = false; meter = 0; } break;
                 case "link": how = m.getString("how"); text = m.getString("text"); break;
+                case "ask": want = m.getString("mode"); ask = m.getString("text"); break;
                 case "mic": mic = m.optString("text"); break;
                 case "meter": meter = Math.max(0, Math.min(1, (m.getInt("db") - LOW) / (float) (HIGH - LOW))); break;
                 case "talk": on = m.getBoolean("on"); break;

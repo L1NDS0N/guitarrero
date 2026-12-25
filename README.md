@@ -107,8 +107,9 @@ própria dificuldade.
 |---|---|
 | <img src="docs/online-web.png" alt="Dupla na versão web, com o placar da outra pessoa"> | <img src="docs/online-android.png" alt="Duelo no Android, com três feitiços ao mesmo tempo"> |
 
-Em **Voz e ligação**, na sala, dá para conversar: aperte para falar (`V`, L3 ou o botão da tela) ou deixe a voz automática. Vem
-desligada, nada é gravado, e pede a ligação direta, que mostra o endereço IP de um aparelho ao outro. Use fone de ouvido.
+Em **Voz**, na sala, dá para conversar: aperte para falar (`V`, L3 ou o botão da tela) ou deixe a voz automática. Vem
+desligada, nada é gravado, e só começa quando as duas pessoas ligam. Use fone de ouvido. Os aparelhos falam direto um com o outro, então cada pessoa
+pode ver o endereço de internet da outra; com um servidor de retransmissão configurado, isso não acontece.
 
 Os botões aparecem quando o jogo sabe o endereço do servidor. Para pôr o seu no ar no Render, com o ranking no Turso,
 siga [server/README.md](server/README.md).

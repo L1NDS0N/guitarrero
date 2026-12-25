@@ -78,7 +78,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `server/` salas e ranking (protocolo no README de lá): `index.js` WebSocket, `rooms.js` salas, `songs.js` confere placar, `db.js` Turso.
   Clientes: `web/js/net.js` e `Online.java`; mensagem nova muda os três. Endereço em `shared/server.json`; chaves só no painel do Render
 - Voz e ligação direta: `web/js/rtc.js` é um só; o Android o abre num WebView de um ponto (`WebVoice.java`, página em `android/voz/`), e `Talk.java` guarda os ajustes. Menu: `voice.js` = `drawVoice` em `Game.java`.
-  Ligação direta mostra o IP: começa desligada, com o sim dos dois, e volta a desligar com gente nova. O placar vai pelos dois caminhos, vale o de `n` maior. `sync.js` = `Sync.java` (relógio e placar previsto), por roteiro; números em `tests/net_sim.mjs`.
+  Ligar a voz é aceitar a ligação, que sem TURN mostra o IP (aviso na primeira vez); precisa dos dois e volta a desligar com gente nova. Com TURN, sempre por ele, sem aviso. O placar vai pelos dois caminhos, vale o de `n` maior. `sync.js` = `Sync.java` (relógio e placar previsto), por roteiro; números em `tests/net_sim.mjs`.
   `signal.js` limita a sinalização; `ice.js` faz a credencial do TURN com chaves só no Render
 - `tests/run_e2e.sh` autoplay + `human.py` (aperta botões), `card.py` (Memory Card), `pipeline_test.py` + RetroArch; `tests/mosaic.py` junta fotos
 - `.github/workflows/build.yml` + `tools/next_version.sh`: release automática na `main` pelos prefixos dos commits

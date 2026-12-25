@@ -1034,7 +1034,7 @@ final class Game implements Rules.Events {
             a.text(a.fit(notice.isEmpty() ? room.getString("mode").equals("dupla") ? "O ponteiro ROCHEDA é dos dois: um segura as pontas do outro." : "Acerte as frases de estrela, ganhe feitiços e toque neles para soltar." : notice, 13.5f, w), vw / 2, y + 264, 13.5f, 0xff7a1f12, 0, false, false);
             button("Sair", x, y + 284, talk.ok ? 90 : 120, 42, false, false, this::leaveRoom);
             float px = talk.ok ? 256 : 130;
-            if (talk.ok) button("Voz e ligação", x + 98, y + 284, 150, 42, false, false, () -> { screen = Screen.VOICE; focus = -1; });
+            if (talk.ok) button(talk.called() ? "Voz: estão chamando" : "Voz", x + 98, y + 284, 150, 42, false, false, () -> { screen = Screen.VOICE; focus = -1; });
             boolean ok = me.getBoolean("ready");
             if (p.length() > 1) button(ok ? "Esperar" : "Pronto", x + px, y + 280, w - px, 48, true, true, () -> net.send(Online.msg("ready", "on", !ok)));
         } catch (JSONException e) { leaveRoom(); }
@@ -1043,12 +1043,17 @@ final class Game implements Rules.Events {
     private interface Turn { void by(int d); }
     /** Mesmos ajustes e textos do menu #voz da web. */
     private void drawVoice() {
-        float w = 560, x = vw / 2 - w / 2, y = card(w + 36, 352, "Voz e ligação") + 46;
-        a.text(a.fit(talk.mic.isEmpty() ? talk.text : talk.mic, 13, w), vw / 2, y + 5, 13, 0xff7a1f12, 0, false, false);
-        flip("Ligação direta", "Mostra o endereço IP de um aparelho ao outro. Ligue só com quem você conhece.", talk.direct, x, y + 17, w, () -> talk.direct(!talk.direct));
-        a.text("Voz", x + 9, y + 76, 16, Art.INK, -1, false, false);
+        float w = 560, x = vw / 2 - w / 2, y = card(w + 36, 322, "Voz") + 46;
+        if (!talk.ask.isEmpty()) {
+            lines(talk.ask, y + 70, w);
+            button("Tudo bem", x + 60, y + 120, 210, 46, true, true, () -> talk.agree(true));
+            button("Agora não", x + 290, y + 120, 210, 46, false, false, () -> talk.agree(false));
+            return;
+        }
+        a.text(a.fit(talk.mic.isEmpty() ? talk.text : talk.mic, 14, w), vw / 2, y + 8, 14, 0xff7a1f12, 0, false, false);
         String[][] m = {{"off", "Desligada"}, {"ptt", "Aperte para falar"}, {"auto", "Automática"}};
-        for (int i = 0; i < 3; i++) { final String k = m[i][0]; button(m[i][1], x + 60 + i * 167, y + 60, 163, 34, talk.mode.equals(k), false, () -> talk.mode(k)); }
+        for (int i = 0; i < 3; i++) { final String k = m[i][0]; button(m[i][1], x + i * 188, y + 24, 184, 40, talk.mode.equals(k), false, () -> talk.mode(k)); }
+        y -= 26;
         a.text("Use fone de ouvido: sem ele, a música volta pelo microfone. Nada é gravado.", vw / 2, y + 104, 12, 0xcc2a1510, 0, false, false);
         a.text("Limiar da voz automática", x + 9, y + 128, 16, Art.INK, -1, false, false);
         a.rect(x + 280, y + 122, 180, 12, 0x332a1510); a.rect(x + 280, y + 122, 180 * talk.meter, 12, 0xff3c7828);

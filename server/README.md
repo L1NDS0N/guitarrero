@@ -35,16 +35,15 @@ de um processo só, então não aumente o número de instâncias.
 
 ## Ligação direta e voz
 
-Na sala, em **Voz e ligação**, os dois podem ligar os aparelhos um ao outro por WebRTC. O placar passa a ir por ali, 20 vezes
-por segundo, e a voz também, em Opus. O servidor só apresenta um ao outro: não ouve nem guarda nada. Continua recebendo o
-placar e decidindo o resultado, e assume sozinho se a ligação cair.
+Quando as duas pessoas ligam a **Voz** na sala, os aparelhos se ligam por WebRTC. A voz vai por ali, em Opus, e o placar também,
+20 vezes por segundo. O servidor só apresenta um ao outro: não ouve nem guarda nada. Continua recebendo o placar e decidindo
+o resultado, e assume sozinho se a ligação cair. Quando entra outra pessoa, a voz volta desligada.
 
-- **Endereço IP.** A ligação direta mostra o IP de um aparelho ao outro. Por isso começa desligada, precisa do sim dos dois e volta
-  a desligar quando entra outra pessoa.
-- **Sem TURN**, o servidor só indica o STUN, que ajuda os aparelhos a se acharem. Em algumas redes, como muitas de celular, isso não
-  basta: o jogo avisa, segue pelo servidor e fica sem voz.
-- **Com TURN**, a ligação é retransmitida quando a direta não passa. E, com a ligação direta desligada, tudo vai pela
-  retransmissão, com voz e sem mostrar o IP.
+- **Sem TURN**, os aparelhos falam direto, e cada pessoa pode ver o endereço IP da outra. O jogo avisa na primeira vez. O servidor só
+  indica o STUN, que ajuda os aparelhos a se acharem. Em algumas redes, como muitas de celular, isso não basta: o jogo
+  avisa, segue pelo servidor e fica sem voz.
+- **Com TURN**, tudo passa sempre pela retransmissão, cifrado de ponta a ponta entre os aparelhos. O IP não aparece, e o
+  placar vai por ela mesmo com a voz desligada.
 
 Para ligar o TURN da Cloudflare: no painel dela, abra **Realtime > TURN Server**, crie uma chave e cole o identificador e o
 token em `CLOUDFLARE_TURN_KEY_ID` e `CLOUDFLARE_TURN_API_TOKEN`, no Render. Há uma cota mensal gratuita e o excedente é cobrado:

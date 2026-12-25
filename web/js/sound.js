@@ -121,6 +121,8 @@ export function stop() {
   wide(false);
   if (node) { node.onended = null; try { node.stop(); } catch { /* ainda não tinha começado */ } node.disconnect(); node = null; }
 }
+/** Atraso da caixa de som, em ms. */
+export const latency = () => (ctx.outputLatency || ctx.baseLatency || 0) * 1000;
 export const running = () => ctx?.state === 'running';
 
 // Posição que está saindo na caixa de som agora, em ms

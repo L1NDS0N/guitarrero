@@ -207,8 +207,7 @@ function setupOptions() {
   drawOptions();
 }
 
-function restart(delay = 0) {
-  if (typeof delay !== 'number') delay = 0;
+function restart() {
   const lanes = match?.lanes ?? opt.lanes;
   play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.split, easy: opt.pulls }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
@@ -226,7 +225,10 @@ function restart(delay = 0) {
   feel.reset();
   input.reset(lanes);
   snd.ambience(false);
-  snd.start(Math.max(0, -delay), delay);
+  if (match) {                                              // medido só agora: preparar a partida também leva tempo
+    const wait = match.at - net.now() - snd.latency();
+    snd.start(Math.max(0, 80 - wait), wait);
+  } else snd.start();
   if (!match && ranked()) net.send({ t: 'begin', song: sel.id, diff: opt.diff, lanes });
   show('jogo');
 }
@@ -440,7 +442,7 @@ const onNet = {
     ghost = new Ghost(); sentN = 0;
     if (await load(song) && match === me) { $('#carga-nome').textContent = `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
   },
-  go: m => { if (match && chart) { quitAt = 0; match.at = m.at; restart(m.at - net.now()); } },
+  go: m => { if (match && chart) { quitAt = 0; match.at = m.at; restart(); } },
   ice: m => voice.signal(m), rtc: m => voice.signal(m),
   state: m => { mateState(m); if (match && play && m.team !== undefined) play.rock = m.team; },
   team: m => { if (match && play) play.rock = m.rock; },
@@ -515,7 +517,7 @@ function openOnline(mode) {
 function setupNet(url) {
   if (!url || (auto && !local)) return;                                // sem servidor configurado, o jogo segue só no aparelho
   net = new Net(url, (t, m) => onNet[t]?.(m));
-  voice = new Voice({ opt, store, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) mate.talking = on; snd.lower(on && opt.vduck); drawTalk(on); } });
+  voice = new Voice({ opt, store, send: m => net.send(m), state: s => mateState(unpack(s)), seen: () => $('#abrir-voz').textContent = voice.how === 'convite' ? 'Voz: estão chamando' : 'Voz', hear: on => { if (mate) mate.talking = on; snd.lower(on && opt.vduck); drawTalk(on); } });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   const name = $('#apelido');
   name.value = opt.name;

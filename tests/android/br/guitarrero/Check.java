@@ -727,12 +727,16 @@ public final class Check {
         p.step(16); p.step(16);
         must(p.g.screen == Game.Screen.ROOM && !p.g.talk.ok, "sala");
         p.tap(300, 310); must(p.g.screen == Game.Screen.ROOM, "sem WebView que sirva, o botão da voz não existe");
-        for (String s : new String[] {"{\"t\":\"pronto\",\"ok\":true}", "{\"t\":\"link\",\"how\":\"direta\",\"text\":\"Ligação direta, 23 ms.\"}", "{\"t\":\"conf\",\"direct\":true,\"mode\":\"auto\"}", "{\"t\":\"meter\",\"db\":-38}", "{\"t\":\"hear\",\"on\":true}"}) p.g.talk.said(s);
+        for (String s : new String[] {"{\"t\":\"pronto\",\"ok\":true}", "{\"t\":\"link\",\"how\":\"direta\",\"text\":\"Ligação direta, 23 ms.\"}", "{\"t\":\"conf\",\"mode\":\"auto\"}", "{\"t\":\"meter\",\"db\":-38}", "{\"t\":\"hear\",\"on\":true}"}) p.g.talk.said(s);
         p.step(16); p.shot("sala-voz");
         p.tap(300, 310); must(p.g.screen == Game.Screen.VOICE, "menu da voz: " + p.g.screen);
         p.shot("voz");
         p.said.clear();
         p.tap(430, 130); must(p.said.get(p.said.size() - 1).getJSONObject("o").getString("mode").equals("ptt"), "modo: " + p.said);
+        p.g.talk.said("{\"t\":\"ask\",\"mode\":\"ptt\",\"text\":\"Para falar direto, a outra pessoa pode ver o endereço da sua internet.\"}"); p.step(16); p.shot("voz-aviso");
+        p.tap(520, 200); must(!p.prefs.containsKey("vseen"), "agora não");
+        p.g.talk.said("{\"t\":\"ask\",\"mode\":\"ptt\",\"text\":\"x\"}"); p.step(16); p.tap(280, 200);
+        must(p.said.get(p.said.size() - 1).getJSONObject("o").getBoolean("agreed") && p.prefs.get("vseen").equals("1"), "aceite: " + p.said);
         p.tap(200, 260); must(p.prefs.get("vmute").equals("1"), "silenciar");
         p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.ROOM, "voltar para a sala");
         p.g.pause(); must(p.shut, "sair do aplicativo não fechou o microfone");
@@ -769,7 +773,7 @@ public final class Check {
         p.until(() -> p.g.roomCode() != null, 16, "entrar na sala");
         must(code.equals(p.g.roomCode()), "sala " + p.g.roomCode());
         p.step(16); p.shot("sala");
-        if (play) { p.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); p.g.talk.said("{\"t\":\"conf\",\"direct\":true,\"mode\":\"ptt\"}"); p.g.talk.said("{\"t\":\"hear\",\"on\":true}"); p.step(16); }
+        if (play) { p.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); p.g.talk.said("{\"t\":\"conf\",\"mode\":\"ptt\"}"); p.g.talk.said("{\"t\":\"hear\",\"on\":true}"); p.step(16); }
         p.tap(500, 6 + 302);                                 // Pronto
         long last = System.nanoTime(), t0 = last;
         boolean shot = false;

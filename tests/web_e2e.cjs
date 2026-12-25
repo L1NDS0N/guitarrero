@@ -316,16 +316,22 @@ const cases = {
     await together(a, b, 'duelo', 'Frevo do Saci', async () => {
       for (const p of [a, b]) await p.click('#abrir-voz');
       await link(a, 'fechada');
-      await tap(a, '[data-modo=ptt]');                      // sem ligação direta aceita, nem pede o microfone
-      assert.match(await a.textContent('#voz-aviso'), /ligue antes a ligação direta/);
-      assert.strictEqual(await a.evaluate(() => asked), 0);
-      await tap(a, '[data-voz=direct]');
-      await link(a, 'espera');                              // um só não basta: o endereço do outro não é pedido
-      assert.strictEqual(await b.evaluate(() => !!guitarrero.voice.talk.pc), false);
-      await tap(b, '[data-voz=direct]');
+      await tap(a, '[data-modo=ptt]');                      // a primeira vez avisa; dizer não deixa tudo como estava
+      assert.match(await a.textContent('#voz-pede p'), /a outra pessoa pode ver o endereço da sua internet/);
+      await a.click('#voz-nao');
+      assert.deepStrictEqual(await a.evaluate(() => [asked, guitarrero.voice.conf.mode, !!guitarrero.voice.talk.pc]), [0, 'off', false]);
+      await tap(a, '[data-modo=ptt]'); await a.click('#voz-sim');
+      await link(a, 'espera'); await link(b, 'convite');    // um só não basta: o endereço de ninguém é usado
+      assert.match(await b.textContent('#abrir-voz'), /estão chamando/);
+      await b.waitForTimeout(500);
+      assert.deepStrictEqual(await Promise.all([a, b].map(p => p.evaluate(() => [asked, !!guitarrero.voice.talk.pc]))), [[1, false], [0, false]]);
+      await tap(b, '[data-modo=ptt]'); await b.click('#voz-sim');
       await Promise.all([link(a, 'direta'), link(b, 'direta')]);
-      assert.deepStrictEqual(await Promise.all([a, b].map(p => p.evaluate(() => asked))), [0, 0], 'microfone pedido sem a pessoa ligar a voz');
-      for (const p of [a, b]) { await tap(p, '[data-modo=ptt]'); await p.waitForFunction(() => guitarrero.voice.talk.mic); }
+      for (const p of [a, b]) await p.waitForFunction(() => guitarrero.voice.talk.mic);
+      await tap(a, '[data-modo=off]'); await link(b, 'espera');         // desligar desfaz a ligação; ligar de novo não avisa outra vez
+      assert.strictEqual(await a.evaluate(() => guitarrero.voice.talk.mic), null);
+      await tap(a, '[data-modo=ptt]'); assert(await a.locator('#voz-pede').isHidden());
+      await Promise.all([link(a, 'direta'), link(b, 'direta')]);
       const says = (p, on) => p.waitForFunction(v => guitarrero.voice.talk.says.hear?.includes(v), String(on), { timeout: 5000 });
       await b.waitForTimeout(1500);
       assert.strictEqual(await b.evaluate(() => /true/.test(guitarrero.voice.talk.says.hear ?? '')), false, 'som passou sem apertar para falar');
@@ -360,7 +366,7 @@ const cases = {
     await a.waitForTimeout(1500);
     assert(await a.evaluate(() => guitarrero.ghost.n) > n + 5, 'sem a ligação direta, o servidor não assumiu');
     await b.evaluate(() => guitarrero.net.leave());
-    await a.waitForFunction(() => !guitarrero.voice.talk.mic && guitarrero.voice.conf.mode === 'off' && !guitarrero.voice.conf.direct, null, { timeout: 5000 });    // com gente nova, tudo desligado
+    await a.waitForFunction(() => !guitarrero.voice.talk.mic && guitarrero.voice.conf.mode === 'off' && !guitarrero.voice.talk.conf.direct, null, { timeout: 5000 });    // com gente nova, tudo desligado
     assert.deepStrictEqual(b.errors, []);
     return [a, `ligação direta, três modos, ${use.toFixed(0)} kbps falando, músicas a ${Math.abs(m[3] - slipB).toFixed(0)} ms, e o servidor assume na queda`];
   },
@@ -386,11 +392,12 @@ const cases = {
     ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'ice' || m.t === 'rtc') run({ k: 'signal', m }); if (m.t === 'room') run({ k: 'peer', you: m.players.length > 1 ? m.you : null }); });
     ws.send(JSON.stringify({ t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') }));
     await got('fechada', m => m.how === 'fechada');
-    await run({ k: 'set', o: { direct: true } });
-    await a.click('#abrir-voz'); await a.locator('#voz [data-voz=direct]').click();
-    await got('direta', m => m.how === 'direta');
     await run({ k: 'set', o: { mode: 'auto', level: -60 } });
-    await a.locator('#voz [data-modo=ptt]').click();
+    assert.strictEqual((await got('aviso', m => m.t === 'ask')).mode, 'auto');
+    await run({ k: 'set', o: { mode: 'auto', agreed: true } });
+    await a.waitForFunction(() => guitarrero.voice.how === 'convite');
+    await a.click('#abrir-voz'); await a.locator('#voz [data-modo=ptt]').click(); await a.click('#voz-sim');
+    await got('direta', m => m.how === 'direta');
     await a.waitForFunction(() => guitarrero.voice.talk.says.hear?.includes('true'), null, { timeout: 8000 });
     await a.click('#fechar-voz');
     assert(!said.some(m => m.t === 'hear' && m.on));
@@ -744,7 +751,7 @@ const online = {
       const [p, text] = await f();
       assert.deepStrictEqual(p.errors, [], 'erros no console');
       console.log(`  ok   ${name}: ${text}`);
-    } catch (e) { bad++; console.log(`  FALHOU ${name}: ${e.message}`); }
+    } catch (e) { bad++; console.log(`  FALHOU ${name}: ${process.env.CASO ? e.stack : e.message}`); }
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
   }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas

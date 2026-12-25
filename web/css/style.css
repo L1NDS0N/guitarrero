@@ -122,6 +122,8 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #voz-nivel { position: relative; }
 #voz-nivel i { position: absolute; inset: 40% 0; background: #3c7828; transform-origin: left; transform: scaleX(0); opacity: .6; }
 #voz-nivel input, #voz-volume { width: 100%; }
+#voz-pede { padding: 8px 14px; background: rgba(163, 42, 22, .14); }
+#voz-pede[hidden] { display: none; }
 #voz p { margin: 0; min-height: 1.35em; }
 #sala-gente .fala::after { content: " falando"; color: #2f6a1c; font-weight: 700; }
 #falar { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); right: max(12px, env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 10px; opacity: .8; touch-action: none; }

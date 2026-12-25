@@ -1,25 +1,35 @@
 <h1 align="center">Guitarrêro</h1>
 
-<p align="center"><b>Jogo de ritmo estilo Guitar Hero para PlayStation 1, com fogueira, sanfona e folclore brasileiro.</b><br>
-Feito em C puro, roda no PCSX ReARMed, no RetroArch e em consoles retrô como o Game Stick Lite M8.</p>
+<p align="center"><b>Jogo de ritmo brasileiro, estilo Guitar Hero, para Android, navegador e PlayStation 1.</b><br>
+Uma banda de mamulengo toca na beira da fogueira, com sanfona, zabumba e guitarra, e o folclore do Nordeste vem escutar.<br>
+Gratuito, sem anúncio, e toca <b>as suas músicas</b>.</p>
 
 <p align="center">
-<a href="https://github.com/L1NDS0N/guitarrero/actions/workflows/build.yml"><img alt="build" src="https://github.com/L1NDS0N/guitarrero/actions/workflows/build.yml/badge.svg"></a>
-<a href="https://github.com/L1NDS0N/guitarrero/releases/latest"><img alt="Baixar" src="https://img.shields.io/github/v/release/L1NDS0N/guitarrero?label=baixar&color=e8742c"></a>
+<a href="https://github.com/L1NDS0N/guitarrero/releases/latest"><img alt="Baixar a última versão" src="https://img.shields.io/github/v/release/L1NDS0N/guitarrero?label=baixar&color=e8742c"></a>
+<a href="https://github.com/L1NDS0N/guitarrero/actions/workflows/build.yml"><img alt="Testes" src="https://github.com/L1NDS0N/guitarrero/actions/workflows/build.yml/badge.svg"></a>
+<img alt="Android 5 ou mais novo" src="https://img.shields.io/badge/Android-5%2B-3ddc84">
+<img alt="PlayStation 1" src="https://img.shields.io/badge/PlayStation-1-4a5fa5">
 </p>
 
-<p align="center"><img src="docs/gameplay.png" width="640" alt="Esteira de notas em frente à fogueira, com sanfoneiro, zabumbeira, triângulo e guitarra"></p>
+<p align="center"><img src="docs/capa.jpg" width="860" alt="Menu do Guitarrêro no celular: a banda de mamulengo, o lobisomem ao fundo e o cartaz com a turma"></p>
 
-| Menu em papel de cordel | Star Power: a fogueira fica assombrada |
+<p align="center"><b><a href="https://github.com/L1NDS0N/guitarrero/releases/latest">Baixar para Android (menos de 2 MB) ou PS1</a></b> · <a href="#como-jogar">Como jogar</a> · <a href="#suas-músicas">Suas músicas</a> · <a href="#jogar-com-alguém">Jogar com alguém</a> · <a href="#english">English</a></p>
+
+| Na beira da fogueira | No Fogo Assombrado, com seis cordas |
 |---|---|
-| <img src="docs/menu.png" alt="Menu de músicas do Guitarrêro"> | <img src="docs/star-power.png" alt="Star Power com fogueira azul e lobisomem no fundo"> |
+| <img src="docs/jogo.jpg" alt="Esteira de notas em frente à fogueira, com letra, acordes e a banda de mamulengo tocando"> | <img src="docs/fogo-assombrado.jpg" alt="Star Power: fogueira azul, boitatá voando e multiplicador de 16 vezes"> |
 
-| Co-op | Duelo com o Lobisomem | 6 CORDAS |
-|---|---|---|
-| <img src="docs/co-op.png" alt="Tela dividida com guitarra e baixo"> | <img src="docs/duelo.png" alt="Batalha contra o Lobisomem"> | <img src="docs/6-cordas.png" alt="Esteira com seis pistas"> |
+## A turma é de mamulengo
 
-*English: Guitarrêro is a homebrew Guitar Hero–style rhythm game for the original PlayStation (PS1/PSX), written in C with
-PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` songs as CD audio.*
+Bonecos de madeira pendurados em cordinhas, inspirados no mamulengo, o teatro popular de bonecos do Nordeste. Toque bem, e aparecem o lobisomem, a mula sem cabeça, o boitatá, o curupira e a caipora.
+
+<p align="center"><img src="docs/mamulengo.webp" width="400" alt="Animação: o violeiro toca, o sanfoneiro conversa com a cantora, o lobisomem e a mula sem cabeça passam pelo quintal"></p>
+
+## Vem aí: o filme
+
+Piloto das cenas que vão contar a história do jogo. Ainda em produção, fora da versão para baixar.
+
+<p align="center"><img src="docs/filme.webp" width="640" alt="Animação: lobisomem uiva na lua, praça em noite de festa, a cortina do teatro abre e duas vizinhas fofocam na janela"></p>
 
 ## O que tem
 
@@ -43,9 +53,19 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 
 ## Como jogar
 
+**No Android:** baixe o `.apk` na [página de releases](https://github.com/L1NDS0N/guitarrero/releases/latest) e abra. O Android pede para permitir a instalação.
+
+**No PlayStation 1** (PCSX ReARMed, RetroArch e consoles retrô como o Game Stick Lite M8):
+
 1. Baixe o `.chd` na [página de releases](https://github.com/L1NDS0N/guitarrero/releases/latest).
 2. Copie para a pasta de jogos de PS1 do cartão SD. Se o aparelho não abrir `.chd`, use o zip com `.bin` e `.cue`.
 3. Abra com o PCSX ReARMed. Não precisa de BIOS.
+
+<p align="center"><img src="docs/gameplay.png" width="512" alt="Versão de PlayStation 1: esteira de notas em frente à fogueira"></p>
+
+| Co-op | Duelo com o Lobisomem | 6 CORDAS |
+|---|---|---|
+| <img src="docs/co-op.png" alt="Tela dividida com guitarra e baixo, no PS1"> | <img src="docs/duelo.png" alt="Batalha contra o Lobisomem, no PS1"> | <img src="docs/6-cordas.png" alt="Esteira com seis pistas, no PS1"> |
 
 | Botão | Ação |
 |---|---|
@@ -62,10 +82,6 @@ Triângulo escolhe quem é o segundo jogador. No Co-op, os dois apertam Select j
 A pasta `web/` é um site estático, com 2, 4, 5 ou 6 trilhas, teclado, controle e toque. Cada música só é baixada
 quando você a escolhe. O menu, o cenário e a banda são os do PS1, com os desenhos em alta: a placa de vídeo do aparelho
 pinta tudo, e a nitidez baixa sozinha se ele não der conta.
-
-| Menu | Música com acordes e letra |
-|---|---|
-| <img src="docs/web-menu.png" alt="Menu da versão web"> | <img src="docs/web.png" alt="Versão web em alta, com acordes, letra e barra de notas"> |
 
 ```sh
 make web-serve   # http://localhost:8080
@@ -84,6 +100,10 @@ O menu e o quintal são os do PS1, com os desenhos em alta: a turma é de mamule
 versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
 Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
 
+| No celular, com os dois polegares | Sala na mesma Wi-Fi |
+|---|---|
+| <img src="docs/celular.jpg" alt="Jogo no celular, com botões entalhados nas laterais"> | <img src="docs/sala-wifi.jpg" alt="Sala na Wi-Fi com duas pessoas, música, modo, trilhas e dificuldade"> |
+
 ```sh
 make apk            # monta o APK, sem Gradle; o script diz o que falta instalar
 make test-android   # confere regras, telas e toques
@@ -93,7 +113,11 @@ make apk-songs      # prepara os discos de songs_input em build/celular
 Para tocar as suas músicas, copie o conteúdo de `build/celular` por USB para
 `Android/data/br.guitarrero/files` no aparelho e abra o jogo de novo.
 
-## Jogar com alguém pela internet
+## Jogar com alguém
+
+**Na mesma Wi-Fi, no Android:** um celular abre a sala, o outro a encontra sozinho. Não precisa de internet.
+
+**Pela internet:** precisa do servidor no ar; veja o fim desta parte.
 
 A web e o Android entram na mesma sala, com um código de quatro letras como FOGO ou SACI. Cada pessoa escolhe a
 própria dificuldade.
@@ -103,9 +127,9 @@ própria dificuldade.
   você bater nela cinco vezes, e o Susto do Lobisomem sacode as notas
 - **Ranking:** os dez melhores de cada música, dificuldade e número de trilhas
 
-| Dupla na web | Duelo no Android |
+| Dupla | Duelo |
 |---|---|
-| <img src="docs/online-web.png" alt="Dupla na versão web, com o placar da outra pessoa"> | <img src="docs/online-android.png" alt="Duelo no Android, com três feitiços ao mesmo tempo"> |
+| <img src="docs/online-dupla.jpg" alt="Dupla: os dois no Fogo Assombrado, com o placar de cada um"> | <img src="docs/online-duelo.jpg" alt="Duelo: a esteira no escuro e uma corda arrebentada"> |
 
 Em **Voz**, na sala, dá para conversar: aperte para falar (`V`, L3 ou o botão da tela) ou deixe a voz automática. Vem
 desligada, nada é gravado, e só começa quando as duas pessoas ligam. Use fone de ouvido. Os aparelhos falam direto um com o outro, então cada pessoa
@@ -236,6 +260,19 @@ make test-e2e   # joga todos os modos sozinho e confere acertos, sincronia, fps 
 
 Todo push na `main` compila, testa e publica uma release. O número segue os commits: `feat:` sobe o segundo
 dígito, `fix:` e os demais sobem o terceiro. Commits só de `docs:`, `ci:`, `test:` ou `chore:` não geram release.
+
+## English
+
+**Guitarrêro** is a free Brazilian rhythm game in the style of Guitar Hero, for **Android**, the **web browser** and the original
+**PlayStation** (PS1/PSX homebrew, written in C with PSn00bSDK). A band of wooden puppets, inspired by *mamulengo*, the popular puppet
+theatre of Northeastern Brazil, plays around a bonfire while folklore creatures come to listen.
+
+- Turn your own songs into note charts on the device, or load Clone Hero `.chart` songs; nothing is uploaded
+- Build a playable PS1 disc image from your songs, right in the browser
+- Co-op and duel on the same Wi-Fi, with voice chat
+- Playable without hearing: vibration, lights and synced lyrics
+
+[Download the latest release](https://github.com/L1NDS0N/guitarrero/releases/latest) (`.apk` for Android, `.chd` for PS1 emulators). The game is in Portuguese.
 
 ## Aviso
 

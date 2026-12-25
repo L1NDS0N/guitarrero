@@ -182,6 +182,10 @@ test('ligação direta: sinal passa limpo, só para a outra pessoa, com teto de 
   a.say({ t: 'rtc', k: 'ice', id: 'x1', c: [{ candidate: 'candidate:1', sdpMid: '0', sdpMLineIndex: 0, z: 1 }, { candidate: 5 }, null] });
   assert.deepStrictEqual((await b.get('rtc')).c, [{ candidate: 'candidate:1', sdpMid: '0', sdpMLineIndex: 0 }]);
   for (const bad of [{ k: 'offer', sdp: 'x' }, { k: 'offer', sdp: 'v=0' + 'a'.repeat(12500) }, { k: 'answer' }, { k: 'ice', c: 'x' }, { k: 'ice', c: Array(25).fill({}) }, { k: 'outro' }, { k: 'oi', id: 'x'.repeat(17) }, { k: 'oi', id: 3 }]) a.say({ t: 'rtc', id: 'x1', ...bad });
+  for (const [f, want] of [[4, { f: 4 }], ['4', {}], [-1, {}], [32, {}], [1.5, {}]]) {      // filtro de voz: vai junto do oi, se for um número da lista
+    a.say({ t: 'rtc', k: 'oi', id: 'x1', on: true, f });
+    assert.deepStrictEqual(await b.get('rtc'), { t: 'rtc', k: 'oi', id: 'x1', on: true, ...want });
+  }
   c.say({ t: 'rtc', k: 'oi', id: 'fora' });                     // quem não está na sala
   a.say(st({ n: 7, at: 1234 }));
   const s = await b.get('state');

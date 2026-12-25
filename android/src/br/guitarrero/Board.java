@@ -20,9 +20,10 @@ final class Board {
     private long msgAt = -9999;
     private int beat;
     /** Placar da outra pessoa da sala. */
-    static final class Mate { String name = "", pic = ""; boolean online = true; long score; int mult = 1, rock = 500; boolean talking; }
+    static final class Mate { String name = "", pic = ""; boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = ""; }
     Boolean talk;                                           // botão de falar: null some; true, falando
-    static final int TALK_X = 167, TALK_Y = 77;            // a contar da direita, debaixo da pausa
+    static final int TALK_X = 167, TALK_Y = 77, MASK_Y = 123;            // a contar da direita, debaixo da pausa; embaixo, o filtro da voz
+    String mask = "";                                       // rosto do filtro de agora
     Mate mate;
     volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
     float[][] pads = {};                                    // x, y, raio, um por pista
@@ -271,15 +272,16 @@ final class Board {
 
         if (mate != null) {
             a.spr("SIGN", 6, 92, 130, 84);
-            a.text(a.fit(mate.name, 13, 108), 16, 107, 13, mate.online ? 0xffffe6b0 : 0xffa89a8a, -1, false, true);
-            a.face(mate.pic, 14, 117, 37);
+            boolean dressed = mate.talking && !mate.voice.isEmpty();     // falando com filtro: o rosto e o nome dele
+            a.text(a.fit(dressed ? mate.voice : mate.name, 13, 108), 16, 107, 13, dressed ? 0xff9fe06a : mate.online ? 0xffffe6b0 : 0xffa89a8a, -1, false, true);
+            a.face(dressed ? mate.mask : mate.pic, 14, 117, 37);
             if (mate.talking) for (int i = 0; i < 3; i++) { float h = 5 + 4 * (float) Math.abs(Math.sin(t / 90.0 + i * 1.7)); a.rect(108 + i * 5, 147 - h / 2, 3, h, 0xff9fe06a); }
             a.text(mate.online ? mate.mult + "x" : "caiu", 56, 147, 14, 0xffd8c4ae, -1, false, true);
             a.text(String.format(java.util.Locale.GERMANY, "%,d", mate.score), 124, 132, 14, 0xffffe6b0, 1, false, true);
             if (p.team) a.text(String.format(java.util.Locale.GERMANY, "Dupla %,d", p.score + mate.score), 16, 170, 14, 0xffffd36a, -1, false, true);
             else { a.rect(16, 156, 108, 4, 0x80000000); a.rect(16, 156, 108 * mate.rock / 1000f, 4, mate.rock < 333 ? 0xffe0402a : 0xffe8b83a); }
         }
-        if (talk != null) { a.circle(vw - TALK_X, TALK_Y, 21, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", vw - TALK_X, TALK_Y, 13, Art.CREAM, 0, false, false); }
+        if (talk != null) { a.circle(vw - TALK_X, TALK_Y, 21, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", vw - TALK_X, TALK_Y, 13, Art.CREAM, 0, false, false); a.face(mask, vw - TALK_X - 19, MASK_Y - 19, 38); }
         if (now < 0) a.text("" + Math.min(3, (int) Math.ceil(-now / 1000)), cx, 160, 72, 0xffffd36a, 0, true, true);
         if (p.duel) for (int i = 0; i < p.powers.size(); i++) {             // feitiços guardados no lugar da garrafa
             String k = p.powers.get(i);

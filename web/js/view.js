@@ -274,11 +274,12 @@ export const POWER_ART = { breu: 'POW_BREU', corda: 'POW_CORDA', susto: 'LOBO0' 
 function drawMate(c, p, mate) {
   spr(c, 'SIGN', 4, 184, 130, 86);
   c.font = '13px "Germania One"';
-  let name = mate.name;
+  const dressed = mate.talking && mate.voice;             // falando com filtro: o rosto e o nome dele
+  let name = dressed || mate.name;
   while (c.measureText(name).width > 108) name = `${name.replace(/\.{3}$/, '').slice(0, -1).trim()}...`;
-  text(c, name, 14, 200, 13, mate.online ? '#ffe6b0' : '#a89a8a');
+  text(c, name, 14, 200, 13, dressed ? '#9fe06a' : mate.online ? '#ffe6b0' : '#a89a8a');
   if (!mate.online) c.globalAlpha = 0.45;
-  face(c, mate.pic, 12, 209, 38);
+  face(c, dressed ? mate.mask : mate.pic, 12, 209, 38);
   c.globalAlpha = 1;
   if (mate.talking) for (let i = 0; i < 3; i++) { const h = 5 + 4 * Math.abs(Math.sin(performance.now() / 90 + i * 1.7)); c.fillStyle = '#9fe06a'; c.fillRect(108 + i * 5, 241 - h / 2, 3, h); }
   text(c, mate.score.toLocaleString('pt-BR'), 122, 226, 14, '#ffe6b0', 'right');

@@ -43,8 +43,9 @@ def main(out):
     shutil.copy(SHARED / "catalog.json", a)
     for f in ("server.json", "phrases.json", "nomes.json"):
         shutil.copy(SHARED / f, a)
-    shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com o mesmo rtc.js da web
-    shutil.copy(WEB / "js/rtc.js", a / "voz")
+    shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js e filters.js da web
+    for f in ("rtc.js", "filters.js"):
+        shutil.copy(WEB / "js" / f, a / "voz")
     shutil.rmtree(a / "charts")                    # sobra de quando a lista era outra
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)
     for f in (a / "songs").glob("*.ogg"):

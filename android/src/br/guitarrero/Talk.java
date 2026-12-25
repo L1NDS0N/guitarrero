@@ -7,6 +7,10 @@ import org.json.JSONObject;
 
 /** Voz e ligação direta da sala: guarda os ajustes e conversa com web/js/rtc.js, que roda no WebView do sistema (WebVoice). */
 final class Talk {
+    /** Filtros de voz: chave (a do rosto na folha), nome e explicação, na ordem de web/js/filters.js; o teste confere. */
+    static final String[][] FILTERS = {{"normal", "Normal", "A sua voz, sem efeito"}, {"lobisomem", "Lobisomem", "Bem grave, com rosnado"}, {"saci", "Saci", "Fininha, num sopro de redemoinho"},
+        {"papagaio", "Papagaio", "Aguda e rachada"}, {"alma", "Alma penada", "Eco comprido e arrepio"}, {"et", "ET de Quixadá", "Metálica, de outro planeta"},
+        {"boitata", "Boitatá", "Grave, ondulando como fogo"}, {"radio", "Rádio de pilha", "Abafada e chiada"}};
     interface Wire { void run(String json); void close(); }
     interface Out { void send(JSONObject m); }
     static final int LOW = -70, HIGH = -15;
@@ -22,7 +26,10 @@ final class Talk {
     volatile boolean on, hear;                              // falando daqui; a outra pessoa falando
     volatile String mode = "off";
     private String how = "";
-    String want = "", ask = "";                             // modo pedido, à espera do sim, e o aviso a mostrar
+    int filter, other;                                      // o meu e o da outra pessoa
+    boolean rooms;                                          // ligar-se aos aparelhos das salas
+    boolean shown = true;                                   // a outra pessoa pode ver o endereço de internet daqui
+    String trial = "";                                      // "ouvir como fico": grava, toca ou nada
     String text = "", mic = "";
     float meter;
     int level, volume;
@@ -35,6 +42,9 @@ final class Talk {
         this.host = host; this.net = net;
         level = Math.max(LOW, Math.min(HIGH, Integer.parseInt(host.load("vlevel", "-45"))));
         volume = Math.max(0, Math.min(100, Integer.parseInt(host.load("vvol", "100"))));
+        rooms = host.load("vroom", "1").equals("1");
+        String f = host.load("vfx", "");
+        for (int i = 0; i < FILTERS.length; i++) if (FILTERS[i][0].equals(f)) filter = i;
         mute = host.load("vmute", "0").equals("1"); lower = host.load("vduck", "0").equals("1"); clean = host.load("vclean", "1").equals("1");
     }
 
@@ -50,7 +60,7 @@ final class Talk {
     synchronized void close() {
         Wire w = wire;
         wire = null;
-        you = -1; served = ok = on = hear = stuck = false; mode = "off"; how = want = ask = text = mic = ""; meter = 0;
+        you = -1; served = ok = on = hear = stuck = false; mode = "off"; how = text = mic = trial = ""; meter = other = 0; shown = true;
         if (w != null) w.close();
     }
 
@@ -71,13 +81,16 @@ final class Talk {
     void apply() {
         host.save("vlevel", "" + level); host.save("vvol", "" + volume);
         host.save("vmute", mute ? "1" : "0"); host.save("vduck", lower ? "1" : "0"); host.save("vclean", clean ? "1" : "0");
+        host.save("vroom", rooms ? "1" : "0"); host.save("vfx", FILTERS[filter][0]);
         tune();
     }
-    private void tune() { set("level", level, "volume", volume / 100.0, "muted", mute, "clean", clean); }
-    /** Ligar a voz aceita a ligação entre os aparelhos; na primeira vez, a página pede para avisar antes (ask). */
-    void mode(String m) { mic = ask = ""; set("mode", m, "agreed", host.load("vseen", "0").equals("1")); }
-    void agree(boolean yes) { if (yes) { host.save("vseen", "1"); mode(want); } ask = ""; }
-    boolean called() { return how.equals("convite"); }
+    private void tune() { set("level", level, "volume", volume / 100.0, "muted", mute, "clean", clean, "rooms", rooms, "filter", filter); }
+    /** O microfone: só abre por aqui e por trial, com a pessoa tocando no botão. */
+    void mode(String m) { mic = ""; set("mode", m); }
+    void pick(int f) { filter = f; apply(); }
+    void next() { pick((filter + 1) % FILTERS.length); }
+    /** "Ouvir como fico": grava e toca só aqui. */
+    void trial(boolean go) { mic = go ? "" : mic; if (go || !trial.isEmpty()) run("hear", "on", go); }
     void signal(JSONObject m) { run("signal", "m", m); }
     /** Placar pela ligação direta; false: ela não está de pé. */
     boolean state(String s) {
@@ -109,7 +122,9 @@ final class Talk {
                 case "state": { long[] v = Sync.unpack(m.getString("s")); if (v != null) states.add(v); break; }
                 case "conf": mode = m.getString("mode"); if (mode.equals("off")) { stuck = false; meter = 0; } break;
                 case "link": how = m.getString("how"); text = m.getString("text"); break;
-                case "ask": want = m.getString("mode"); ask = m.getString("text"); break;
+                case "addr": shown = m.getBoolean("shown"); break;
+                case "other": { int f = m.optInt("f"); other = f > 0 && f < FILTERS.length ? f : 0; break; }
+                case "trial": trial = m.getString("how"); break;
                 case "mic": mic = m.optString("text"); break;
                 case "meter": meter = Math.max(0, Math.min(1, (m.getInt("db") - LOW) / (float) (HIGH - LOW))); break;
                 case "talk": on = m.getBoolean("on"); break;

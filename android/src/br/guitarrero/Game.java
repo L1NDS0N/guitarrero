@@ -327,6 +327,7 @@ final class Game implements Rules.Events {
         record = !rules.failed() && !auto && rules.score > Long.parseLong(old[0]);
         if (record) host.save(bestKey(song), rules.score + " " + Math.max(rules.stars(), Integer.parseInt(old[1])));
         headline = rules.failed() ? words.pick("over") : words.rate(rules.pct());
+        goAt = 0;
         if (rules.failed()) { snd.fx("gameover", 1, 0.9f); goAt = frameT + 1000; }   // depois da tranca: "taca o pau, doido!"
         clearInput();
         screen = Screen.END;

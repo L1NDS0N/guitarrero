@@ -108,7 +108,6 @@ export async function load(url, onProgress, signal) {
 
 export function start(at = 0, delay = 0) {                      // delay em ms: largada combinada das salas
   stop();
-  try { goNode?.s.stop(); } catch { /* já tinha acabado */ } goNode = null;   // "de novo" antes do grito: não entra na música
   node = ctx.createBufferSource();
   node.buffer = buf;
   node.connect(duck);
@@ -120,6 +119,7 @@ export function start(at = 0, delay = 0) {                      // delay em ms: 
 }
 export function stop() {
   wide(false);
+  try { goNode?.s.stop(); } catch { /* já tinha acabado */ } goNode = null;   // "de novo" ou sair antes do grito: ele não vem atrás
   if (node) { node.onended = null; try { node.stop(); } catch { /* ainda não tinha começado */ } node.disconnect(); node = null; }
 }
 export const running = () => ctx?.state === 'running';

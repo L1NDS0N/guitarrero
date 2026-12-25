@@ -705,6 +705,13 @@ const cases = {
     await shot(p, 'refazer-antiga');
     const save = async name => { const [d] = await Promise.all([p.waitForEvent('download'), p.click('#estudio-guardar')]), f = path.join(OUT, name); await d.saveAs(f); return f; };
     const oldCopy = await save('copia-antiga.zip');          // igual à que a 0.20 fazia: sem número e sem versão anterior
+    // A conversão anda de verdade, mas a resposta só chega quando o teste deixa: o meio dela não depende da pressa da máquina
+    const hold = () => p.evaluate(() => {
+      window.late = [];
+      const Real = window.RealWorker ??= Worker;
+      window.Worker = class extends Real { set onmessage(f) { super.onmessage = e => { if (window.late && e.data.chart) window.late.push(() => f(e)); else f(e); }; } };
+    });
+    const release = () => p.evaluate(async () => { while (!window.late.length) await new Promise(r => { setTimeout(r, 20); }); const l = window.late; window.late = null; l.forEach(f => f()); });
     // O aviso vem antes, e desistir não muda nada
     await press('Refazer as notas: Coco');
     assert.match(await notas.textContent(), /recordes desta música são apagados/);
@@ -712,6 +719,7 @@ const cases = {
     await press('Deixar como está: Coco');
     assert.strictEqual(await kept(), old);
     // Parar no meio, fechar a página no meio, e falta de espaço em cada gravação: tudo como estava
+    await hold();
     await ask('Refazer as notas');
     await p.waitForFunction(() => document.querySelector('.notas progress')?.value > 0.1);
     await shot(p, 'refazer-andando');
@@ -719,6 +727,7 @@ const cases = {
     await press('Parar: Coco');
     await told('Parado');
     assert.strictEqual(await kept(), old, 'parar mudou alguma coisa');
+    await hold();
     await ask('Refazer as notas');
     await p.waitForFunction(() => document.querySelector('.notas progress')?.value > 0.1);
     await p.reload(); await studio();
@@ -740,9 +749,11 @@ const cases = {
       assert.strictEqual((await best()).length, 2, 'recorde apagado sem trocar as notas');
     }
     // Com o nome mudado enquanto refaz, valem os dois
+    await hold();
     await ask('Refazer as notas');
     await p.waitForSelector('.notas progress');
     await p.evaluate(async () => { const s = await import('/js/studio.js'), [x] = await s.list(); await s.save({ ...x, artist: 'Zé' }); });
+    await release();
     await told('Notas novas prontas');
     await shot(p, 'refazer-pronta');
     const got = JSON.parse(await kept());

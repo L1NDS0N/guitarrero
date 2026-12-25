@@ -236,9 +236,14 @@ void sfx_play(int id) {
 	voice(id == SFX_STARPOWER ? V_SP : V_OVER, id, sfx_pitch[id], 0x3a00, 0x3a00);
 }
 
+void sfx_go(int on) {
+	if (on) voice(V_GO, SFX_GO, sfx_pitch[SFX_GO], 0x3a00, 0x3a00);
+	else    SpuSetKey(0, 1 << V_GO);
+}
+
 void sfx_star(void) {
 	sfx_play(SFX_STARPOWER);
-	voice(V_GO, SFX_GO, sfx_pitch[SFX_GO], 0x3a00, 0x3a00);
+	sfx_go(1);
 }
 
 void sfx_ambience(int on) {

@@ -5,10 +5,10 @@ import { WebSocket } from 'ws';
 import { openDb } from './db.js';
 
 process.env.GUITARRERO_SONGS = '../tests/songs/';
-const { start } = await import('./index.js'), { LANES, songs, limit } = await import('./songs.js');
+const { Ice } = await import('./ice.js'), { start } = await import('./index.js'), { LANES, songs, limit } = await import('./songs.js');
 let srv;
 const SONG = 'coco-do-lobisomem', real = songs.get(SONG).length_ms;
-before(async () => { srv = await start({ port: 0, db: await openDb('file::memory:'), grace: 400, countdown: 50, loadMs: 500 }); });
+before(async () => { srv = await start({ port: 0, db: await openDb('file::memory:'), grace: 400, countdown: 50, loadMs: 500, ice: new Ice({ env: {} }) }); });
 after(() => srv.close());
 
 async function client() {
@@ -138,6 +138,53 @@ test('mensagem inválida ou em excesso derruba a conexão', async () => {
   a.ws.send('lixo'); assert.strictEqual((await new Promise(ok => a.ws.once('close', ok))), 4007);
   for (let i = 0; i < 60; i++) b.say({ t: 'ping', c: i });
   assert.strictEqual((await new Promise(ok => b.ws.once('close', ok))), 4008);
+});
+
+test('ligação direta: sinal passa limpo, só para a outra pessoa, com teto de tamanho e de taxa', async () => {
+  const { a, b } = await playing('duelo'), c = await client(), sdp = 'v=0\r\n' + 'a'.repeat(9000);
+  a.say({ t: 'rtc', k: 'offer', id: 'x1', sdp, extra: 1 });
+  assert.deepStrictEqual(await b.get('rtc'), { t: 'rtc', k: 'offer', id: 'x1', sdp });
+  a.say({ t: 'rtc', k: 'ice', id: 'x1', c: [{ candidate: 'candidate:1', sdpMid: '0', sdpMLineIndex: 0, z: 1 }, { candidate: 5 }, null] });
+  assert.deepStrictEqual((await b.get('rtc')).c, [{ candidate: 'candidate:1', sdpMid: '0', sdpMLineIndex: 0 }]);
+  for (const bad of [{ k: 'offer', sdp: 'x' }, { k: 'offer', sdp: 'v=0' + 'a'.repeat(12500) }, { k: 'answer' }, { k: 'ice', c: 'x' }, { k: 'ice', c: Array(25).fill({}) }, { k: 'outro' }, { k: 'oi', id: 'x'.repeat(17) }, { k: 'oi', id: 3 }]) a.say({ t: 'rtc', id: 'x1', ...bad });
+  c.say({ t: 'rtc', k: 'oi', id: 'fora' });                     // quem não está na sala
+  a.say(st({ n: 7, at: 1234 }));
+  const s = await b.get('state');
+  assert.deepStrictEqual([s.n, s.at], [7, 1234]);
+  assert(![...a.box, ...b.box, ...c.box].some(m => m.t === 'rtc'), 'sinal que não devia passar');
+  for (let i = 0; i < 12; i++) a.say({ t: 'rtc', k: 'offer', id: 'x1', sdp });
+  a.say({ t: 'ping', c: 1 }); await a.get('pong'); await new Promise(ok => setTimeout(ok, 50));
+  const passed = b.box.filter(m => m.t === 'rtc').length;
+  assert(passed >= 6 && passed < 10, `passaram ${passed}`);
+  assert.strictEqual(a.ws.readyState, 1);                         // o excesso some, a partida segue
+  c.say({ t: 'top', lixo: 'a'.repeat(3000) });
+  assert.strictEqual((await new Promise(ok => c.ws.once('close', ok))), 1009);
+  a.ws.close(); b.ws.close();
+});
+
+test('STUN e TURN: credencial só para sala com duas pessoas; sem chave ou com defeito, só STUN', async () => {
+  const a = await client();
+  a.say({ t: 'create', name: 'Zé' }); const { room } = await a.get('room');
+  a.say({ t: 'ice' }); a.say({ t: 'ping', c: 1 }); await a.get('pong');
+  assert(!a.box.some(m => m.t === 'ice'));
+  const b = await client(); b.say({ t: 'join', name: 'Maria', room }); await b.get('room');
+  a.say({ t: 'ice' });
+  assert.deepStrictEqual(await a.get('ice'), { t: 'ice', turn: false, servers: [{ urls: ['stun:stun.cloudflare.com:3478'] }] });
+  a.ws.close(); b.ws.close();
+  let calls = 0, ok = true;
+  const env = { CLOUDFLARE_TURN_KEY_ID: 'id', CLOUDFLARE_TURN_API_TOKEN: 'segredo' };
+  const i = new Ice({ env, get: async (url, o) => {
+    calls++;
+    assert.strictEqual(url, 'https://rtc.live.cloudflare.com/v1/turn/keys/id/credentials/generate-ice-servers');
+    assert.strictEqual(o.headers.Authorization, 'Bearer segredo');
+    return { ok, status: 500, json: async () => ({ iceServers: [{ urls: ['stun:s:3478', 'stun:s:53'] }, { urls: ['turn:t:3478?transport=udp', 'turn:t:53?transport=udp'], username: 'u', credential: 'c' }] }) };
+  } });
+  const r = {}, want = { turn: true, servers: [{ urls: ['stun:s:3478'] }, { urls: ['turn:t:3478?transport=udp'], username: 'u', credential: 'c' }] };
+  assert.deepStrictEqual(await Promise.all([i.for(r), i.for(r)]), [want, want]);
+  assert.strictEqual(calls, 1);
+  assert(!JSON.stringify(want).includes('segredo'));
+  ok = false;
+  assert.strictEqual((await i.for({})).turn, false);
 });
 
 test('multiplicador: cada dobra pede o dobro de notas, e o teto aceita a partida perfeita de toda música', async () => {

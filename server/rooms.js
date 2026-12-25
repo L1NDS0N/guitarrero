@@ -86,6 +86,9 @@ export class Rooms {
     for (const p of r.players) p.ready = p.loaded = false;
   }
 
+  /** Sinalização já conferida, só para a outra pessoa da sala. */
+  relay(conn, m) { this.#other(conn.room, conn.player)?.conn?.send(m); }
+
   handle(conn, m) {
     const { room: r, player: p } = conn;
     if (!r) return conn.err('fora', 'Você não está em uma sala.');
@@ -145,12 +148,13 @@ export class Rooms {
     const top = limit(r.song, p.diff, r.lanes);
     if (!int(m.score, 0, top.score) || !int(m.combo, 0, top.notes) || !int(m.mult, 1, top.mult) || !int(m.rock, 0, 1000) || !Number.isFinite(m.swing)) return;
     p.state = { score: m.score, combo: m.combo, mult: m.mult, rock: m.rock };
+    const mark = int(m.n, 0, 1e6) && int(m.at, -10000, 1e7) ? { n: m.n, at: m.at } : {};      // ordem e tempo da música, iguais aos da ligação direta
     if (r.mode === 'dupla') {                         // um ponteiro só para a dupla
       r.team = Math.min(1000, Math.max(0, r.team + Math.min(500, Math.max(-500, m.swing - p.swing))));
       p.swing = m.swing;
       p.conn?.send({ t: 'team', rock: Math.round(r.team) });
     }
-    this.#other(r, p)?.conn?.send({ t: 'state', ...p.state, ...(r.mode === 'dupla' && { team: Math.round(r.team) }) });
+    this.#other(r, p)?.conn?.send({ t: 'state', ...p.state, ...mark, ...(r.mode === 'dupla' && { team: Math.round(r.team) }) });
     if (r.mode === 'dupla' && r.team <= 0) this.#finish(r, true);
   }
 

@@ -364,6 +364,43 @@ const cases = {
     assert.deepStrictEqual(b.errors, []);
     return [a, `ligação direta, três modos, ${use.toFixed(0)} kbps falando, músicas a ${Math.abs(m[3] - slipB).toFixed(0)} ms, e o servidor assume na queda`];
   },
+  async 'voz do aplicativo'() {                               // a página que o Android abre no WebView, na origem e com a política dela, conversando com a web
+    const a = await open('?auto');
+    await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
+    await a.waitForFunction(() => guitarrero.screen === 'sala');
+    const ctx = await browser.newContext(), p = await ctx.newPage(), said = [], lost = [], ORIGIN = 'https://appassets.androidplatform.net';
+    mine.getStore().push(ctx);
+    p.on('console', m => m.type() === 'error' && lost.push(m.text())); p.on('pageerror', e => lost.push(e.message));
+    await p.route('**/*', r => {
+      const f = new URL(r.request().url()).pathname.slice(1);
+      if (!/^voz\/[a-z]+\.(js|html)$/.test(f)) return r.fulfill({ status: 200, body: '' });
+      r.fulfill({ contentType: f.endsWith('js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(f === 'voz/rtc.js' ? path.join(WEB, 'js/rtc.js') : path.join(ROOT, 'android', f)) });
+    });
+    const WebSocket = require(path.join(ROOT, 'server/node_modules/ws')), ws = new WebSocket(`ws://127.0.0.1:${srv.port}`), run = c => p.evaluate(c => { run(c); }, c);      // no lugar de Online.java
+    await new Promise(ok => ws.once('open', ok));
+    await p.exposeFunction('disse', s => { const m = JSON.parse(s); said.push(m); if (m.t === 'send') ws.send(JSON.stringify(m.m)); });
+    await p.addInitScript(() => { window.app = { say: s => window.disse(s) }; });
+    await p.goto(`${ORIGIN}/voz/voz.html`);
+    const got = async (what, ok, from = 0) => { for (let i = 0; i < 400; i++) { const m = said.slice(from).find(ok); if (m) return m; await p.waitForTimeout(25); } throw new Error(`não veio ${what}: ${JSON.stringify(said.filter(m => m.t !== 'meter').slice(-8))}`); };
+    assert((await got('pronto', m => m.t === 'pronto')).ok);
+    ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'ice' || m.t === 'rtc') run({ k: 'signal', m }); if (m.t === 'room') run({ k: 'peer', you: m.players.length > 1 ? m.you : null }); });
+    ws.send(JSON.stringify({ t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') }));
+    await got('fechada', m => m.how === 'fechada');
+    await run({ k: 'set', o: { direct: true } });
+    await a.click('#abrir-voz'); await a.locator('#voz [data-voz=direct]').click();
+    await got('direta', m => m.how === 'direta');
+    await run({ k: 'set', o: { mode: 'auto', level: -60 } });
+    await a.locator('#voz [data-modo=ptt]').click();
+    await a.waitForFunction(() => guitarrero.voice.talk.says.hear?.includes('true'), null, { timeout: 8000 });
+    await a.click('#fechar-voz');
+    assert(!said.some(m => m.t === 'hear' && m.on));
+    await a.keyboard.down('v'); await got('fala', m => m.t === 'hear' && m.on); await a.keyboard.up('v');
+    await a.evaluate(() => guitarrero.voice.state('7,100,200,3,1,500'));
+    assert.strictEqual((await got('placar', m => m.t === 'state')).s, '7,100,200,3,1,500');
+    ws.close();
+    assert.deepStrictEqual(lost, []);
+    return [a, 'abre na origem do WebView, liga, fala e escuta, e passa o placar'];
+  },
   async duelo() {                                           // feitiços, e quem para de tocar perde
     const [a, b] = await Promise.all([open('?auto'), open('')]);
     await together(a, b, 'duelo', 'Coco do Lobisomem', async () => shot(b, 'sala'));

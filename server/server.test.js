@@ -187,6 +187,8 @@ test('STUN e TURN: credencial só para sala com duas pessoas; sem chave ou com d
   assert.strictEqual((await i.for({})).turn, false);
 });
 
+test('atraso, variação e perda simulados: largada e placar melhores que antes', () => import('../tests/net_sim.mjs'));
+
 test('multiplicador: cada dobra pede o dobro de notas, e o teto aceita a partida perfeita de toda música', async () => {
   const { Play, need } = await import('../web/js/game.js');
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(need), [0, 10, 30, 70, 150, 310, 630]);

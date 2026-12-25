@@ -21,14 +21,14 @@ export class Rooms {
     }
   }
 
-  create(conn, name) {
+  create(conn, name, pic) {
     if (this.all.size >= MAX_ROOMS) return conn.err('cheio', 'O quintal está lotado. Tente daqui a pouco.');
     const r = { code: this.#code(), phase: 'sala', song: songs.keys().next().value, mode: 'dupla', lanes: 5, players: [], timer: null };
     this.all.set(r.code, r);
-    this.#enter(r, conn, name);
+    this.#enter(r, conn, name, pic);
   }
 
-  join(conn, name, code, key) {
+  join(conn, name, code, key, pic) {
     const r = this.all.get(String(code).toUpperCase());
     if (!r) return conn.err('sala', 'Não achei essa sala. Confira as quatro letras.');
     const old = key && r.players.find(p => p.key === key);
@@ -41,11 +41,11 @@ export class Rooms {
     }
     if (r.players.length >= 2) return conn.err('cheia', 'Essa sala já tem duas pessoas.');
     if (r.phase !== 'sala') return conn.err('tocando', 'A música já começou. Espere terminar.');
-    this.#enter(r, conn, name);
+    this.#enter(r, conn, name, pic);
   }
 
-  #enter(r, conn, name) {
-    const p = { name, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null };
+  #enter(r, conn, name, pic) {
+    const p = { name, pic, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null };
     r.players.push(p);
     conn.room = r; conn.player = p;
     this.#update(r);
@@ -53,7 +53,7 @@ export class Rooms {
 
   #update(r) {
     r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.song, mode: r.mode, lanes: r.lanes,
-      players: r.players.map(q => ({ name: q.name, diff: q.diff, ready: q.ready, online: !!q.conn })) }));
+      players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, ready: q.ready, online: !!q.conn })) }));
   }
   #other(r, p) { return r.players.find(q => q !== p); }
 
@@ -179,7 +179,7 @@ export class Rooms {
   #finish(r, teamFailed = false) {
     if (r.phase !== 'tocando') return;
     const all = [...r.players, ...(r.left ? [r.left] : [])];
-    const list = all.map(p => ({ name: p.name, left: p === r.left, ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
+    const list = all.map(p => ({ name: p.name, pic: p.pic, left: p === r.left, ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
     let winner = null;
     if (r.mode === 'duelo' && all.length === 2) {
       const lost = list.findIndex(p => p.left || p.failed);

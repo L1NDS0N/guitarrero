@@ -132,7 +132,7 @@ final class Lan {
         void close() { on = false; socket.close(); }
     }
 
-    private static boolean nick(String s) { return s.length() >= 2 && s.length() <= 14 && s.matches("[\\p{L}\\p{N} ._-]+"); }
+    private static boolean nick(String s) { return s.length() >= 2 && s.length() <= Names.MAX && s.matches("[\\p{L}\\p{N} ._-]+"); }
     private static boolean in(JSONObject o, String k, long a, long b) {
         Object v = o.opt(k);
         double d = v instanceof Number ? ((Number) v).doubleValue() : Double.NaN;

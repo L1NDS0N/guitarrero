@@ -43,7 +43,7 @@ if [ -n "${ANDROID_KEYSTORE_B64:-}" ]; then
 else
   KEY=$B/teste.keystore; export KEY_PASS=guitarrero
   [ -f "$KEY" ] || keytool -genkeypair -keystore "$KEY" -storepass "$KEY_PASS" -alias guitarrero -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Guitarrero teste" 2>/dev/null
-  echo "Assinado com chave de teste: para atualizar o app, vai ser preciso desinstalar antes"
+  echo "${GITHUB_ACTIONS:+::warning::}Assinado com chave de teste: para atualizar o app, vai ser preciso desinstalar antes"
 fi
 apksigner sign --ks "$KEY" --ks-pass env:KEY_PASS --min-sdk-version 21 --out "$OUT" "$B/aligned.apk"
 rm -f "$OUT.idsig"

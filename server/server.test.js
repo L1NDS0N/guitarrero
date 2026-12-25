@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert';
 import { test, before, after } from 'node:test';
 import { WebSocket } from 'ws';
 import { openDb } from './db.js';
 import { start } from './index.js';
-import { songs, limit } from './songs.js';
+import { LANES, songs, limit } from './songs.js';
 
 let srv;
 const SONG = 'coco-do-lobisomem', real = songs.get(SONG).length_ms;
@@ -137,4 +138,17 @@ test('mensagem inválida ou em excesso derruba a conexão', async () => {
   a.ws.send('lixo'); assert.strictEqual((await new Promise(ok => a.ws.once('close', ok))), 4007);
   for (let i = 0; i < 60; i++) b.say({ t: 'ping', c: i });
   assert.strictEqual((await new Promise(ok => b.ws.once('close', ok))), 4008);
+});
+
+test('multiplicador: cada dobra pede o dobro de notas, e o teto aceita a partida perfeita de toda música', async () => {
+  const { Play, need } = await import('../web/js/game.js');
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(need), [0, 10, 30, 70, 150, 310, 630]);
+  for (const s of songs.values()) for (let diff = 0; diff < 4; diff++) for (const lanes of LANES) {
+    const p = new Play(JSON.parse(readFileSync(new URL(`../shared/${s.chart}`, import.meta.url))), diff, lanes, { auto: true });
+    let top = 1;
+    for (let t = 0; t < s.length_ms; t += 16) { p.step(t, 0, 0); top = Math.max(top, p.mult); }
+    const max = limit(s.id, diff, lanes);
+    assert.equal(p.misses, 0);
+    assert.ok(p.score <= max.score && top <= max.mult, `${s.id} ${diff} ${lanes}: ${p.score} de ${max.score}, ${top}x de ${max.mult}x`);
+  }
 });

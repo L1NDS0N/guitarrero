@@ -19,11 +19,11 @@ typedef struct {
 	int     nnotes, diff, side, lanes;        // side: 0 esquerda, 1 direita; lanes: 5 ou 6
 	int     cpu;                              // 0 = pessoa; senão, chance de acerto em 4.12
 	uint8_t state[MAX_NOTES];                 // 0 pendente, 1 acerto, 2 erro
-	int     first, combo, best, hits, misses, score, score_frac, rock;
+	int     first, combo, chain, level, best, hits, misses, score, score_frac, rock;
 	int     sp, sp_on, phrase_ok, sp_want;
 	int     fresh[NLANES];                         // instante do aperto ainda não usado (-1 = nenhum)
 	int     hold[NLANES];                          // nota longa presa em cada pista (-1 = nenhuma)
-	int     flame[NLANES], sp_flash, miss_flash, iuh, muted;
+	int     flame[NLANES], sp_flash, up_flash, miss_flash, iuh, muted;
 	uint32_t held;
 	Lines   msg;
 	int     msg_t, msg_t0, warned;            // quadros que faltam e o total; já avisou do vermelho
@@ -55,6 +55,7 @@ static inline int *rock_of(Player *p) { return g.su.mode == M_COOP ? &pl[0].rock
 void play_init(Player *p, int side, const uint8_t *chart, int diff, int bass);
 void play_step(Player *p, uint32_t held, uint32_t down);
 int  play_mult(const Player *p);
+int  play_leds(const Player *p);              // 0..10: caminho até a próxima dobra
 int  in_solo(int ms);
 void say(Player *p, const char *s);
 

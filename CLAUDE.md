@@ -17,6 +17,8 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   deslocados. O valor existe em `tools/common.py` e chega ao C por `assets_gen.h`.
 - **Controles (sem palhetada):** L2 verde, L1 vermelho, R1 amarelo, R2 azul, X laranja,
   Quadrado roxo (6ª pista, só na dificuldade 6 CORDAS), Select/Cima = Star Power ou feitiço, Start = pausa.
+- **Multiplicador sem teto:** dobra com 10, 30, 70, 150, 310... seguidas (`need`); no Fogo Assombrado (modo azul) vale o dobro e cada nota conta por duas. Mesma conta em `play.c`, `game.js` e `Rules.java`,
+  e o limite em `server/songs.js`. Mudou a regra, recorde e ranking ganham chave nova (`/2`, `best2/`, `scores2`): pontos de regras diferentes não se comparam.
 - **Velocidade da esteira** só estica a distância Z das notas; janela de ±110 ms e relógio não mudam.
 - **Nada de áudio comercial:** o repositório não baixa nem publica gravações de terceiros; `songs_input/` e `raw_downloads/`
   ficam fora do Git, e o site publica só as músicas próprias do projeto. Vale para letras: só as do projeto (`assets/lyrics/`).
@@ -58,6 +60,8 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   `web/assets/ps1.pak`: mudou `src/`, efeitos, arte ou frases, rode `tools/build_molde.sh`, que o teste da web confere. `tests/disc_test.mjs` compara setor a setor com o mkpsxiso e o E2E joga o disco
 - Acordes: `chords` no JSON das notas, tirado de `E "chord X"` no `notes.chart` ou achado no som pelo Estúdio; `web/js/chords.js` dá a cor de cada um e os palpites para corrigir na pausa (`guesses`). Android: `Chords.java`. Barra de notas, acordes, cor e cordas ligam e desligam em Opções (`OPTIONS` em `main.js` e em `Game.java`)
 - Cordas da esteira: `web/js/strings.js` (vibra no acerto, engrossa na nota segurada, afrouxa no erro, arrebenta ao perder 30 ou mais seguidas); `Cords.java` é igual
+- Atualização do app: `Update.java` procura na última release, baixa e confere a soma; `install` em `MainActivity` entrega ao Android e `Installed` recebe a resposta. Tela Sobre em `Game.drawAbout`.
+  Só funciona entre versões com a mesma assinatura: os segredos `ANDROID_KEYSTORE_B64` e `ANDROID_KEYSTORE_PASS` do repositório. Sem eles, cada versão sai com uma chave nova
 - `shared/` formato comum das notas (ver README); `web/` site estático da Vercel: `game.js` regras (iguais a `play.c`),
   `view.js` esteira e HUD, `yard.js` pinta o cenário e a madeira com WebGL 2 (sem placa de vídeo, o WebAssembly pinta como no console), `art.js` desenhos em alta e nitidez conforme o aparelho, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
 - Lendas ao fundo: quadros por ciclo em `GAIT` (`generate_assets.py`); `cycle` em `scene.c` é quanto se anda por ciclo. Mudou o alcance do passo, mude os dois, senão o pé escorrega

@@ -30,6 +30,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 - Quatro dificuldades de 5 pistas e o modo **6 CORDAS**, com uma sexta pista roxa
 - Velocidade da esteira: 1.0x, 1.25x e 1.5x
 - Notas longas, HO-PO, acordes, solos, Star Power e progresso gravado no Memory Card
+- Multiplicador sem teto: dobra com 10, 30, 70, 150, 310... notas seguidas. No Fogo Assombrado (o Star Power) vale o dobro, e cada nota conta por duas
 - Banda 3D na roda da fogueira: guitarra, baixo, zabumba, sanfona, triângulo, violão, cantora e a vó batendo palma
 - Mula sem cabeça, boitatá, lobisomem, curupira e caipora aparecem quando você toca bem
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
@@ -79,7 +80,8 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 
 `dist/guitarrero.apk` tem menos de 2 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
 (1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power.
-O menu e o quintal são os do PS1, com os desenhos em alta. Três músicas vão no APK; as outras baixam na primeira vez.
+O menu e o quintal são os do PS1, com os desenhos em alta. Três músicas vão no APK; as outras baixam na primeira vez. O app avisa quando sai
+versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
 Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
 
 ```sh

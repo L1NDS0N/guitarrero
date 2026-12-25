@@ -212,7 +212,7 @@ function drawMate(c, p, mate) {
   spr(c, 'SIGN', 4, 196, 130, 74);
   text(c, mate.name, 14, 211, 13, mate.online ? '#ffe6b0' : '#a89a8a');
   text(c, mate.score.toLocaleString('pt-BR'), 122, 238, 14, '#ffe6b0', 'right');
-  text(c, mate.online ? `${mate.mult}x` : 'caiu', 14, 240, mate.online ? 18 : 13, '#d8c4ae', 'left');
+  text(c, mate.online ? `${mate.mult}x` : 'caiu', 14, 240, mate.online && mate.mult < 100 ? 18 : 13, '#d8c4ae', 'left');
   if (p.mode === 'dupla') text(c, `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`, 16, 190, 13, '#ffd36a');
   else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(14, 252, 108, 6); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(14, 252, 108 * mate.rock / ROCK_MAX, 6); }
 }
@@ -228,8 +228,11 @@ export function drawHud(c, p, now, len, keys, mate) {
 
   spr(c, 'SIGN', 4, 276, 130, 80);
   text(c, p.score.toLocaleString('pt-BR'), 122, 293, 15, '#ffe6b0', 'right');
-  text(c, `${p.mult}x`, 14, 326, 26, p.spOn ? '#8fe0ff' : ['', '#d8c4ae', '#ffe45a', '#8ff078', '#ff9a3c'][Math.min(4, p.mult)], 'left', 'Sancreek');
-  const led = p.combo >= 30 ? 10 : p.combo % 10;
+  const m = `${p.mult}x`, cheer = 1 - (now - p.doubled) / 700;
+  if (cheer > 0 && cheer <= 1) { c.globalCompositeOperation = 'lighter'; glow(c, 34, 318, 46, p.spOn ? '90,180,255' : '255,150,50', cheer * 0.8); c.globalCompositeOperation = 'source-over'; }
+  text(c, m, 14, 326, [26, 26, 26, 22, 17, 14][Math.min(5, m.length)], p.spOn ? '#8fe0ff' : ['#d8c4ae', '#ffe45a', '#8ff078', '#ff9a3c'][Math.min(3, p.level)], 'left', 'Sancreek');
+  if (p.spOn) text(c, 'Fogo Assombrado', 69, 272, 14, '#8fe0ff', 'center');
+  const led = p.leds;
   for (let i = 0; i < 10; i++) {
     c.fillStyle = i < led ? (p.spOn ? '#6cc8ff' : '#ff8a2a') : 'rgba(0,0,0,.45)';
     c.fillRect(66 + i * 5.6, 315, 4, 4);

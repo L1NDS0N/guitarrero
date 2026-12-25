@@ -91,6 +91,10 @@ public final class Check {
         public String load(String k, String d) { return prefs.getOrDefault(k, d); }
         public void save(String k, String v) { prefs.put(k, v); }
         public void quit() { quit = true; }
+        String version = "dev", page = "", refuse; byte[] installed;
+        public String version() { return version; }
+        public void browse(String u) { page = u; }
+        public String install(File f) { try { installed = Files.readAllBytes(f.toPath()); } catch (IOException e) { throw new RuntimeException(e); } f.delete(); return refuse; }
         public void log(String s) { }
         final List<int[]> buzz = new ArrayList<>();
         public void buzz(int ms, float force) { buzz.add(new int[] {(int) snd.pos, ms}); }
@@ -654,6 +658,65 @@ public final class Check {
         System.out.println(p.g.resultText());
     }
 
+    /** Versão nova: compara, avisa, baixa, confere e só então entrega ao Android. */
+    static void update() throws Exception {
+        String[][] pairs = {{"v0.15.0", "0.14.0", "1"}, {"v0.14.0", "0.14.0", ""}, {"v0.9.9", "0.14.0", ""}, {"v0.14.10", "0.14.9", "1"}, {"v1.0.0", "0.99.99", "1"}, {"v0.14.0", "0.14.0-3-gabc1234", ""}, {"v9.0.0", "b7daf22", ""}, {"v9", "0.14.0", ""}};
+        for (String[] p : pairs) must(Update.newer(p[0], p[1]) == !p[2].isEmpty(), p[0] + " x " + p[1]);
+        String body = "Baixe o `.chd`\n\n## What's Changed\n* feat(som): uivo de verdade (#50) by @L1NDS0N in https://github.com/x/y/pull/54\n* @x made their first contribution in https://z\n\n**Full Changelog**: https://w";
+        must(Update.tidy(body).equals(java.util.Collections.singletonList("Uivo de verdade")), "novidades: " + Update.tidy(body));
+        byte[] apk = new byte[300000];
+        new java.util.Random(7).nextBytes(apk);
+        StringBuilder sum = new StringBuilder();
+        for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(apk)) sum.append(String.format("%02x", b));
+        com.sun.net.httpserver.HttpServer s = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        String root = "http://127.0.0.1:" + s.getAddress().getPort() + "/";
+        String[] tag = {"v0.14.0"}, link = {root + "f/"}; boolean[] spoil = {false}, down = {false};
+        s.createContext("/", e -> {
+            boolean f = e.getRequestURI().getPath().startsWith("/f/");
+            byte[] b = apk.clone();
+            if (spoil[0]) b[1234] ^= 1;
+            if (!f) b = new JSONObject().put("tag_name", tag[0]).put("body", body).put("assets", new JSONArray().put(new JSONObject().put("browser_download_url", link[0] + "guitarrero.chd").put("digest", "sha256:" + sum))
+                .put(new JSONObject().put("browser_download_url", link[0] + "guitarrero.apk").put("digest", "sha256:" + sum))).toString().getBytes("UTF-8");
+            e.sendResponseHeaders(down[0] ? 503 : 200, b.length);
+            try (java.io.OutputStream o = e.getResponseBody()) { o.write(b); } catch (IOException x) { }
+        });
+        s.start();
+        Update.api = root + "latest"; Update.from = root + "f/";
+        Map<String, String> prefs = new HashMap<>();
+        prefs.put("update", "0");
+        Phone p = new Phone(640, prefs, out, false);
+        p.step(16);
+        java.lang.reflect.Field here = Update.class.getDeclaredField("here");
+        here.setAccessible(true);
+        here.set(p.g.up, "0.14.0");
+        p.tap(420, 333);                                     // Sobre
+        must(p.g.screen == Game.Screen.ABOUT, "tela Sobre: " + p.g.screen);
+        p.shot("sobre");
+        p.tap(450, 317); p.until(() -> p.g.up.status.startsWith("Você já tem"), 16, "igual");
+        down[0] = true;
+        p.tap(450, 317); p.until(() -> p.g.up.status.startsWith("Não deu"), 16, "GitHub fora do ar");
+        down[0] = false; tag[0] = "v0.15.0"; link[0] = "http://outro.lugar/";
+        p.tap(450, 317); p.until(() -> p.g.up.status.startsWith("A versão nova ainda"), 16, "endereço de fora do projeto");
+        link[0] = root + "f/";
+        p.tap(450, 317); p.until(() -> p.g.up.version.equals("0.15.0"), 16, "versão nova");
+        p.shot("atualizar");
+        spoil[0] = true;
+        p.tap(450, 317); p.until(() -> p.g.up.status.startsWith("O arquivo chegou com defeito"), 16, "arquivo adulterado");
+        must(p.installed == null && !new File(p.cache(), "guitarrero.apk").exists(), "arquivo adulterado não pode ser instalado");
+        spoil[0] = false; p.refuse = Game.Host.OTHER_KEY;
+        p.tap(450, 317); p.until(() -> p.g.up.status.equals(Game.Host.OTHER_KEY), 16, "outra assinatura");
+        p.refuse = null; p.installed = null;
+        p.tap(450, 317); p.until(() -> p.installed != null, 16, "instalar");
+        must(java.util.Arrays.equals(p.installed, apk), "arquivo entregue ao Android");
+        p.tap(400, 270); must(p.page.endsWith("/releases/latest"), "página: " + p.page);
+        p.tap(140, 317); must(p.g.screen == Game.Screen.MENU, "Depois volta ao menu");
+        p.shot("menu-atualizar");
+        for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.RIGHT, Game.Key.OK}) { p.g.key(k); p.step(16); }
+        must(p.g.screen == Game.Screen.ABOUT, "o controle não chegou nas tábuas do menu");
+        s.stop(0);
+        System.out.println("  ok   atualização: compara versões, confere o arquivo e recusa o adulterado");
+    }
+
     public static void main(String[] a) throws Exception {
         assets = new File(a[1]); out = new File(a[2]); out.mkdirs();
         try {
@@ -661,7 +724,7 @@ public final class Check {
                 case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "relogio": clock(); break;
-                case "download": download(); break;
+                case "download": download(); update(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;

@@ -86,6 +86,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             game.auto = i.getBooleanExtra("auto", false);
             game.open(i.getStringExtra("song"), i.getIntExtra("diff", 3) & 3, lanes(i.getIntExtra("lanes", 6)), 1);
         }
+        if (i.getBooleanExtra("reinstalar", false)) new Thread(() -> {      // teste: instala a si mesmo, com a confirmação do Android
+            File f = new File(getCacheDir(), "reinstalar.apk");
+            try (InputStream in = new java.io.FileInputStream(getPackageCodePath()); java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(bytes(in)); }
+            catch (IOException e) { Log.w(TAG, "ERRO " + e); return; }
+            Log.i(TAG, "REINSTALAR " + install(f));
+        }).start();
         String test = i.getStringExtra("estudio");          // teste: uma música do APK entra no estúdio como se viesse do aparelho
         if (test != null && test.matches("[a-z-]+")) new Thread(() -> {
             try { game.bring(copy(asset("songs/" + test + ".ogg")), "Teste - " + test + ".ogg", null, null); } catch (IOException e) { Log.w(TAG, "ERRO " + e); }
@@ -324,6 +330,46 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 v.vibrate(p, -1);
             } else v.vibrate(ms);
         } catch (RuntimeException | ReflectiveOperationException e) { Log.w(TAG, "vibrar: " + e); }
+    }
+    @Override public String version() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
+    }
+    @Override public void browse(String url) {
+        runOnUiThread(() -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))); }
+            catch (android.content.ActivityNotFoundException e) { Log.w(TAG, "navegador: " + e); }
+        });
+    }
+    /** Entrega ao Android o APK já conferido. Devolve o que houve de errado, ou null. */
+    @SuppressWarnings("deprecation")
+    @Override public String install(File apk) {
+        android.content.pm.PackageManager pm = getPackageManager();
+        try {
+            int what = android.content.pm.PackageManager.GET_SIGNATURES;
+            android.content.pm.PackageInfo now = pm.getPackageInfo(getPackageName(), what), next = pm.getPackageArchiveInfo(apk.getPath(), what);
+            if (next == null || !getPackageName().equals(next.packageName)) return "O arquivo não é o Guitarrêro.";
+            if (next.signatures == null || !java.util.Arrays.equals(now.signatures, next.signatures)) return OTHER_KEY;
+            android.content.pm.PackageInstaller.SessionParams p = new android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            p.setAppPackageName(getPackageName());
+            if (Build.VERSION.SDK_INT >= 31) try { p.getClass().getMethod("setRequireUserAction", int.class).invoke(p, 2); }      // 2: se puder, sem perguntar
+            catch (ReflectiveOperationException e) { Log.w(TAG, "instalar: " + e); }
+            android.content.pm.PackageInstaller all = pm.getPackageInstaller();
+            int id = all.createSession(p);
+            try (android.content.pm.PackageInstaller.Session s = all.openSession(id)) {
+                try (InputStream in = new java.io.FileInputStream(apk); java.io.OutputStream o = s.openWrite("jogo", 0, apk.length())) {
+                    byte[] b = new byte[65536];
+                    for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+                    s.fsync(o);
+                }
+                int mutable = Build.VERSION.SDK_INT >= 31 ? 1 << 25 : 0;           // o Android põe a resposta dentro deste aviso
+                s.commit(android.app.PendingIntent.getBroadcast(this, id, new Intent(this, Installed.class), android.app.PendingIntent.FLAG_UPDATE_CURRENT | mutable).getIntentSender());
+            }
+            return null;
+        } catch (IOException | RuntimeException | android.content.pm.PackageManager.NameNotFoundException e) {
+            Log.w(TAG, "ERRO instalar: " + e);
+            return "Não deu para instalar.";
+        } finally { apk.delete(); }
     }
     @Override public Studio.Decoder decoder() { return new DeviceDecoder(); }
 

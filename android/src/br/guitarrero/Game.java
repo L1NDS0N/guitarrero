@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -29,6 +29,7 @@ final class Game implements Rules.Events {
         String OTHER_KEY = "Esta cópia tem outra assinatura. Desinstale e instale pela página.";
         Talk.Wire wire(Talk t);                                     // página da ligação direta; null: este aparelho não tem
         String version();
+        default boolean midi() { return false; }                    // o aparelho aceita instrumento MIDI
         default Lan.Wifi wifi() { return null; }                    // null: sem Wi-Fi ou sem como usar; some a opção de sala na Wi-Fi
         String install(File apk);                                   // null: o Android assumiu
         void browse(String url);
@@ -88,7 +89,17 @@ final class Game implements Rules.Events {
     private final List<double[]> edges = new ArrayList<>();             // instante na música, apertos novos, pistas seguradas, arrastos (Thumbs)
     private final Map<Integer, java.util.ArrayDeque<float[]>> paths = new HashMap<>();      // por onde cada dedo passou, com a hora
     private final int[] lastFinger = {-1, -1};
-    private int padHeld, prevHeld;
+    private int padHeld, colorHeld, prevHeld;               // colorHeld: guitarra e MIDI, pela cor da pista
+    final Pads.Out colors = new Pads.Out() {
+        public void color(int c, boolean down) { Game.this.color(c, down); }
+        public void key(Key k) { Game.this.key(k); }
+        public boolean playing() { return screen == Screen.PLAY; }
+        public boolean trying() { return screen == Screen.PADS; }
+        public void clear() { synchronized (Game.this) { padHeld = colorHeld = 0; } }
+    };
+    final Pads pads;                                        // guitarrinhas: um mapa por aparelho
+    final Midi midi;
+    private final PadScreen padScreen;
     private float dragY, scroll;
     private boolean dragged;
 
@@ -114,6 +125,8 @@ final class Game implements Rules.Events {
         yard = new Yard();
         board = new Board(a);
         feel = new Feel(host::buzz);
+        pads = new Pads(host, colors); midi = new Midi(host, colors);
+        padScreen = new PadScreen(this, a, host.midi());
         for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 ? "0" : "1").equals("1"));
         diff = num("diff", 1, 3); lanes = num("lanes", 4, 6); speed = num("speed", 0, 2);
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
@@ -189,6 +202,19 @@ final class Game implements Rules.Events {
             edge(down ? m : 0);
         }
     }
+    /** Cor apertada: vale na pista daquela cor, em qualquer número de cordas. */
+    private synchronized void color(int c, boolean down) {
+        int old = colorHeld;
+        colorHeld = down ? colorHeld | 1 << c : colorHeld & ~(1 << c);
+        if (down) usePad = true;
+        if (screen == Screen.PLAY && colorHeld != old) edge(down ? lanesOf(1 << c) : 0);
+    }
+    private int lanesOf(int colors) {
+        int m = 0, n = nowLanes();
+        for (int l = 0; l < n; l++) if ((colors >> Board.PICK[Board.idx(n)][l] & 1) != 0) m |= 1 << l;
+        return m;
+    }
+    synchronized boolean pressed(int c) { return (colorHeld >> c & 1) != 0; }
     /** Falar pelo teclado ou controle. */
     void speak(boolean down) { if (talk != null) talk.press(down); }
     synchronized void key(Key k) { keys.add(k); if (screen != Screen.PLAY) usePad = true; }
@@ -212,7 +238,7 @@ final class Game implements Rules.Events {
         int n = nowLanes();
         int[] map = PAD[n == 2 ? 0 : n - 3];
         for (int l = 0; l < n; l++) if ((padHeld >> map[l] & 1) != 0) m |= 1 << l;
-        return m;
+        return m | lanesOf(colorHeld);
     }
 
     /* ---------------------------------------------- fluxo */
@@ -357,6 +383,7 @@ final class Game implements Rules.Events {
     void frame(Canvas c, long t) {
         frameT = t;
         a.c = c;
+        midi.tick(t);
         network(t);
         if (stale) reload();
         Runnable r;
@@ -425,6 +452,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.SONGS) drawSongs();
         else if (screen == Screen.OPTIONS) drawOptions();
         else if (screen == Screen.ABOUT) drawAbout();
+        else if (screen == Screen.PADS) padScreen.draw(vw);
         else if (screen == Screen.LOADING) drawLoading();
         else if (screen == Screen.PAUSE) drawPause();
         else if (screen == Screen.ONLINE) drawOnline();
@@ -458,6 +486,7 @@ final class Game implements Rules.Events {
         if (screen == Screen.MENU) host.quit();
         else if (screen == Screen.PAUSE) resume();
         else if (screen == Screen.OPTIONS) screen = before;
+        else if (screen == Screen.PADS) padScreen.back();
         else if (screen == Screen.VOICE) screen = Screen.ROOM;
         else if (screen == Screen.FACES) { screen = Screen.ONLINE; focus = -1; }
         else if (screen == Screen.FIND) { stopFind(); screen = Screen.ONLINE; focus = -1; }
@@ -480,7 +509,7 @@ final class Game implements Rules.Events {
         moved = true;
     }
 
-    private boolean button(String s, float x, float y, float w, float h, boolean on, boolean big, Runnable go) {
+    boolean button(String s, float x, float y, float w, float h, boolean on, boolean big, Runnable go) {
         Button b = new Button();
         b.x = x; b.y = y; b.w = w; b.h = h; b.go = go;
         boolean f = usePad && focus == buttons.size();
@@ -642,6 +671,7 @@ final class Game implements Rules.Events {
         else if (i == 8) thumbs = v;
         else pulls = v;
     }
+    void go(Screen s) { screen = s; focus = -1; }
     private void drawOptions() {
         float x = vw / 2 - 270, y = card(572, 336, "Opções");
         for (int i = 0; i < OPTIONS.length; i++) {
@@ -660,6 +690,7 @@ final class Game implements Rules.Events {
             a.rect(bx + 186, by + 8, 72, 27, on ? Art.RED : 0x332a1510);
             a.text(on ? "Ligado" : "Desligado", bx + 222, by + 21.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
         }
+        button("Configurar controle", x, y + 288, 178, 36, false, false, () -> go(Screen.PADS));
         button("Pronto", vw / 2 - 80, y + 288, 160, 36, true, true, () -> screen = before);
     }
 
@@ -807,7 +838,7 @@ final class Game implements Rules.Events {
         }
     }
 
-    private float card(float w, float h, String title) {
+    float card(float w, float h, String title) {
         float y = (Art.H - h) / 2;
         a.paper((vw - w) / 2, y, w, h);
         String[] t = a.wrap(title, 25, w - 36);

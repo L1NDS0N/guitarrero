@@ -9,7 +9,7 @@ final class Board {
     private static final int H = Art.H, HY = 85, SY = 300, FAR = SY - HY;
     private static final float DEPTH = 3.2f;
     static final int[] COLOR = {0x28e650, 0xff3232, 0xffdc28, 0x3c82ff, 0xff911e, 0xba46ff};
-    private static final int[][] PICK = {{0, 3}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
+    static final int[][] PICK = {{0, 3}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
     private static final int[] WIDTH = {74, 54, 47, 42};
     private static final int[] MULT = {0xffd8c4ae, 0xffd8c4ae, 0xffffe45a, 0xff8ff078, 0xffff9a3c};
     private final Art a;
@@ -36,7 +36,7 @@ final class Board {
 
     Board(Art a) { this.a = a; cords = new Cords(a); }
 
-    private static int idx(int lanes) { return lanes == 2 ? 0 : lanes - 3; }
+    static int idx(int lanes) { return lanes == 2 ? 0 : lanes - 3; }
     void reset() { scroll = lastNow = 0; needle = 500; msgAt = -9999; beat = 0; barAt = -1; }
     void say(String s, long t) { msg = s; msgAt = t; msgLines = null; }
     String saying() { return msg; }

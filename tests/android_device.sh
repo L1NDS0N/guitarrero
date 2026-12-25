@@ -89,4 +89,9 @@ adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
 adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen' && no "a placa de vídeo não pintou o quintal"
 caiu 'sair e voltar'
+# Tela "Configurar controle", só para a foto. Opções é a quinta linha, ou a sexta com o Ranking, que só existe com servidor (Game.optionsLine)
+adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
+grep -q '"url": *""' "$(dirname "$0")/../shared/server.json" && Y=157 || Y=179
+toque 100 $Y; sleep 2; foto opcoes; toque 63 212; sleep 2; foto controle
+caiu 'configurar controle'
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

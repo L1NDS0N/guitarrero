@@ -683,7 +683,8 @@ const cases = {
 /** A página da voz do aplicativo, na origem e com os arquivos que o Android serve, falando com a sala em url. */
 async function talker(url, hello, lan = false) {
   const ctx = await browser.newContext(), p = await ctx.newPage(), said = [], heard = [], lost = [], ORIGIN = 'https://appassets.androidplatform.net';
-  mine.getStore().push(ctx);
+  let quit = () => {};
+  mine.getStore().push({ close: async () => { await quit(); await ctx.close(); } });       // primeiro a rede: recado atrasado não acha a página fechada
   p.on('console', m => m.type() === 'error' && lost.push(m.text())); p.on('pageerror', e => lost.push(e.message));
   await p.route('**/*', r => {
     const f = new URL(r.request().url()).pathname.slice(1);
@@ -697,7 +698,13 @@ async function talker(url, hello, lan = false) {
   await p.goto(`${ORIGIN}/voz/voz.html`);
   const got = async (what, ok, from = 0) => { for (let i = 0; i < 400; i++) { const m = said.slice(from).find(ok); if (m) return m; await p.waitForTimeout(25); } throw new Error(`não veio ${what}: ${JSON.stringify(said.filter(m => m.t !== 'meter').slice(-8))}`); };
   assert((await got('pronto', m => m.t === 'pronto')).ok);
-  ws.on('message', d => { const m = JSON.parse(d); heard.push(m); if (m.t === 'ice' || m.t === 'rtc') run({ k: 'signal', m: m.t === 'ice' && lan ? { ...m, lan } : m }); if (m.t === 'room') run({ k: 'peer', you: m.players.length > 1 ? m.you : null }); });
+  const calls = [], take = d => {
+    const m = JSON.parse(d); heard.push(m);
+    if (m.t === 'ice' || m.t === 'rtc') calls.push(run({ k: 'signal', m: m.t === 'ice' && lan ? { ...m, lan } : m }));
+    if (m.t === 'room') calls.push(run({ k: 'peer', you: m.players.length > 1 ? m.you : null }));
+  };
+  ws.on('message', take);
+  quit = async () => { ws.off('message', take); ws.close(); await Promise.all(calls); };
   ws.send(JSON.stringify(hello));
   return { p, said, heard, lost, ws, run, got };
 }
@@ -745,7 +752,6 @@ const online = {
       assert.strictEqual((await b.got('placar', m => m.t === 'state')).s, '7,100,200,3,1,500');
       const c = [a, b].flatMap(x => x.heard.filter(m => m.k === 'ice').flatMap(m => m.c.map(c => c.candidate)));
       assert(c.length && c.every(x => / typ host/.test(x)), c.join('\n'));
-      a.ws.close(); b.ws.close();
       a.p.errors = [...a.lost, ...b.lost];
       return [a.p, `anfitrião do aplicativo: liga sem STUN, só com ${c.length} endereços da própria rede`];
     } finally { j.stdin.end(); }

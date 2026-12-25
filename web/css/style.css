@@ -78,7 +78,10 @@ input:not([type]), select { font: inherit; width: 100%; min-height: 44px; paddin
 button.rosto { min-height: 0; padding: 0; border: 0; border-radius: 22%; }
 button.rosto:hover { filter: brightness(1.15); }
 #rosto { width: 64px; }
-#rostos { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+#rostos { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 9px; }
+#galeria[open] { display: grid; gap: 14px; }
+#galeria h2 { text-align: center; }
+#fechar-galeria { justify-self: center; min-width: 200px; }
 #rostos button { width: 100%; }
 #rostos button[aria-pressed="true"] { outline: 4px solid var(--urucum); }
 #online-aviso, #sala-aviso { margin: 0; min-height: 1.35em; color: #7a1f12; }
@@ -195,5 +198,8 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   body { font-size: 15px; }
   .papel { border-width: 12px 8px; border-image-width: 12px 8px; }
   .principal { min-height: 44px; }
+  #online[open] { gap: 6px; padding-block: 6px; }
+  #online p { margin: 0; }
+  #rostos { grid-template-columns: repeat(10, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

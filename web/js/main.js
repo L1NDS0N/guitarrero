@@ -330,6 +330,7 @@ function menuPad() {
     else if (down & 2) back();
     return;
   }
+  if ($('#galeria').open && down & 0xf << 12) return walkFaces((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
   const box = document.querySelector(`dialog[open]`) || document, all = [...box.querySelectorAll('button:not(:disabled), a[href], summary')].filter(e => e.offsetParent);
   let i = all.indexOf(document.activeElement);
   if (down & (1 << 13 | 1 << 15)) all[(i + 1) % all.length]?.focus();
@@ -417,7 +418,7 @@ const onNet = {
   open: () => warn(''),
   back: () => match && say('Você voltou!', performance.now()),
   lost: () => {
-    const was = room || match || $('#online').open;
+    const was = room || match || $('#online').open || $('#galeria').open;
     voice?.room(null);
     if (room || match) { room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu'); openOnline(); }
     if (was) warn('Sem conexão com o servidor. Tente de novo.');
@@ -431,7 +432,7 @@ const onNet = {
     const fresh = !room;
     room = m;
     voice.room(m);
-    $('#online').close();
+    $('#online').close(); $('#galeria').close();
     if (fresh && m.you === 0 && wanted && m.mode !== wanted) net.send({ t: 'set', mode: wanted });
     const other = m.players[1 - m.you];
     if (mate && other) mate.online = other.online;
@@ -516,11 +517,18 @@ function askRanking() {
   net.ask({ t: 'top', song: $('#ranking-musica').value, diff: opt.diff, lanes: opt.lanes });
 }
 
+/** Setas e direcional na galeria: para os lados, de rosto em rosto; para cima e para baixo, de linha em linha, até o Pronto. */
+function walkFaces(dx, dy) {
+  const all = [...$('#rostos').children], end = $('#fechar-galeria'), i = all.indexOf(document.activeElement), cols = all.filter(b => b.offsetTop === all[0].offsetTop).length;
+  if (i < 0) return (dx + dy < 0 ? all[all.length - 1] : all[0]).focus();
+  (all[i + dx + dy * cols] ?? (dx + dy > 0 ? end : all[i])).focus();
+}
 /** Nome e rosto de quem joga daqui: na primeira vez já vêm sorteados. O nome só vale depois de entrar numa sala; até lá, nada vai para o ranking. */
 function setupProfile() {
   const name = $('#apelido'), box = $('#rostos'), draw = () => {
     perfil.wear($('#rosto'), opt.pic);
     $('#rosto').setAttribute('aria-label', `Seu rosto: ${perfil.label(opt.pic)}. Trocar`);
+    $('#galeria-titulo').textContent = `Seu rosto: ${perfil.label(opt.pic)}`;
     for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.rosto === opt.pic);
   };
   const first = perfil.draw();
@@ -532,7 +540,14 @@ function setupProfile() {
     b.onclick = () => { opt.pic = k; store(); draw(); };
     return b;
   }));
-  $('#rosto').onclick = () => { box.hidden = !box.hidden; $('#rosto').setAttribute('aria-expanded', !box.hidden); };
+  // Uma tela só dela, como no Android: aberta na de entrar, empurraria os botões para fora de um celular deitado
+  $('#rosto').onclick = () => { $('#online').close(); $('#galeria').showModal(); box.querySelector('[aria-pressed=true]').focus(); };
+  $('#fechar-galeria').onclick = () => $('#galeria').close();
+  $('#galeria').addEventListener('close', () => { if (!room) { openOnline(); $('#rosto').focus(); } });
+  $('#galeria').addEventListener('keydown', e => {
+    const go = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    if (go) { e.preventDefault(); walkFaces(...go); }
+  });
   $('#sortear').onclick = () => { const p = perfil.draw(name.value); name.value = p.name; opt.pic = p.pic; store(); draw(); };
   draw();
 }

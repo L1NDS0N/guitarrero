@@ -1045,6 +1045,7 @@ final class Game implements Rules.Events {
             notice = "Não consegui escutar a rede: " + e.getMessage();
         }
     }
+    int lanFound() { Lan.Finder f = finder; return f == null ? 0 : f.rooms().size(); }
     int lanPort() { return lanHost == null ? 0 : lanHost.port(); }       // para os testes
     private void lanJoin(Lan.Seen s) {
         stopFind();

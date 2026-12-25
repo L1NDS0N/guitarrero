@@ -745,13 +745,19 @@ public final class Check {
         b.g.pause(); b.step(16);
         must(b.g.screen == Game.Screen.ONLINE && !b.locked, "sair do app solta a escuta");
         b.tap(500, 35 + 146);
-        try (java.net.DatagramSocket d = new java.net.DatagramSocket()) {      // o broadcast não anda em toda máquina de teste
-            byte[] m = Lan.beacon(a.g.roomCode(), "Ana", port[0], 1, "sala");
-            d.send(new java.net.DatagramPacket(m, m.length, java.net.InetAddress.getByName("127.0.0.1"), Lan.PORT));
-        }
-        Thread.sleep(200);
+        byte[] m = Lan.beacon(a.g.roomCode(), "Ana", port[0], 1, "sala");
+        Thread cry = new Thread(() -> {                     // o broadcast não anda em toda máquina de teste: repete o anúncio, como quem abriu
+            try (java.net.DatagramSocket d = new java.net.DatagramSocket()) {
+                for (;; Thread.sleep(200)) d.send(new java.net.DatagramPacket(m, m.length, java.net.InetAddress.getByName("127.0.0.1"), Lan.PORT));
+            } catch (IOException | InterruptedException e) { /* acabou */ }
+        });
+        cry.setDaemon(true);
+        cry.start();
+        for (long end = System.currentTimeMillis() + 10000; b.g.lanFound() == 0 && System.currentTimeMillis() < end; ) Thread.sleep(50);
+        must(b.g.lanFound() > 0, "o anúncio não chegou");
         b.step(16); b.shot("wifi-salas");
         b.tap(400, 15 + 73);
+        cry.interrupt();
         must(!b.locked, "entrou na sala e ainda segura o MulticastLock");
         b.until(() -> b.g.screen == Game.Screen.ROOM, 16, "entrar na sala achada");
         a.step(16); a.shot("wifi-sala");

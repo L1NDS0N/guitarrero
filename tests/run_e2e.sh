@@ -78,6 +78,7 @@ robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
 robo liso "$GAME" --frames 620 --shot 480 --card "$OUT/liso.mcr" --press "270:down,280:down,290:down,300:x,350:right,440:x"
 robo pausa "$GAME" --frames 1100 --shot 790,834 --press "300:x,400:x,700:start,720:down,730:down,750:right,760:down,770:right,800:start"
 robo parado "$GAME" --frames 3000 --shot 1500,1700,2900 --press "300:x,400:x"
+spawn grito python3 tests/human.py grito "$GAME" "$SONGS"
 for v in 2 5 6; do
   robo vol$v build/discs/GH3_Sertao_Vol${v}_*.cue --frames 900 --shot 380 --press "300:x,340:r1,360:r1,400:x"
 done
@@ -122,7 +123,7 @@ echo "== discos temáticos"; cat "$OUT/pipeline.log"; grep -h '\[ABA\]' "$OUT"/v
 has vol2 'BOOT\] 5 musicas, 2 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=3' '\[SOM\] t='
 has vol5 'BOOT\] 4 musicas, 3 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=1' '\[SOM\] t='
 has vol6 'BOOT\] 3 musicas, 3 categorias' '\[ABA\] 1 musicas=1' '\[ABA\] 2 musicas=1' '\[SOM\] t='
-echo "== controle"; cat "$OUT"/{solo,dupla,morte}.log
+echo "== controle"; cat "$OUT"/{solo,dupla,morte,grito}.log
 echo "== RetroArch"; grep -o '\[BOOT\].*' "$OUT/ra.log" || bad "o jogo não deu boot no RetroArch"
 [ -s "$OUT/ra/menu.png" ] || bad "RetroArch não gerou a foto"
 python3 tests/mosaic.py "$OUT/mosaico.png" "$OUT"/{carreira,coop,lobo,mula,loja,dupla,morte,cordas,cordas2,vol2,vol5,vol6}/*.png || bad "mosaico"

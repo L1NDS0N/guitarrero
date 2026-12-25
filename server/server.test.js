@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import { openDb } from './db.js';
 
 process.env.GUITARRERO_SONGS = '../tests/songs/';
-const { Ice } = await import('./ice.js'), { start } = await import('./index.js'), { LANES, songs, limit } = await import('./songs.js');
+const { Ice } = await import('./ice.js'), { start, cleanName } = await import('./index.js'), { LANES, songs, limit } = await import('./songs.js');
 let srv;
 const SONG = 'coco-do-lobisomem', real = songs.get(SONG).length_ms;
 before(async () => { srv = await start({ port: 0, db: await openDb('file::memory:'), grace: 400, countdown: 50, loadMs: 500, ice: new Ice({ env: {} }) }); });
@@ -108,6 +108,41 @@ test('entradas recusadas: sala, terceira pessoa, apelido, quem não criou', asyn
   const u = await b.get('room', m => m.players[1].diff === 3);
   assert.strictEqual(u.mode, 'dupla');
   for (const x of [a, b, c]) x.ws.close();
+});
+
+test('nome de até 20 letras e rosto: chegam à outra pessoa, na sala e no resultado; rosto inválido some e quem não manda joga igual', async () => {
+  const a = await client(), b = await client(), c = await client();
+  a.say({ t: 'create', name: 'Guitarrista Arretado da Silva', pic: 'saci' });
+  const { room } = await a.get('room');
+  b.say({ t: 'join', name: 'Maria', room });
+  const [x, y] = (await b.get('room')).players;
+  assert.deepStrictEqual([x.name, x.pic], ['Guitarrista Arretado', 'saci']);
+  assert(!('pic' in y));
+  b.say({ t: 'leave' }); await a.get('left');
+  for (const pic of ['../saci', 'S', 'a'.repeat(17), 7, ['saci'], { a: 1 }, null]) {
+    c.say({ t: 'join', name: 'Bia', room, pic });
+    assert(!('pic' in (await c.get('room', m => m.players.length === 2)).players[1]), JSON.stringify(pic));
+    c.say({ t: 'leave' }); await a.get('left');
+  }
+  b.say({ t: 'join', name: 'Maria', room, pic: 'mula' }); await b.get('room', m => m.players.length === 2);
+  a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true }); await a.get('load');
+  a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await a.get('go');
+  for (const p of [a, b]) p.say({ t: 'end', score: 0, hits: 0, misses: 5, best: 0, failed: true });
+  assert.deepStrictEqual((await a.get('result')).players.map(p => p.pic), ['saci', 'mula']);
+  for (const p of [a, b, c]) p.ws.close();
+});
+
+test('todo nome sorteado passa inteiro pelo servidor', async () => {
+  const perfil = await import('../web/js/perfil.js'), a = await client();
+  perfil.setNames(JSON.parse(readFileSync(new URL('../shared/nomes.json', import.meta.url))));
+  for (let i = 0; i < 500; i++) {
+    const { name, pic } = perfil.draw();
+    assert(name.length >= 2 && name.length <= 20 && perfil.clean(name) === name && cleanName(name) === name, name);
+    assert(perfil.faces().includes(pic) && /^[a-z]{2,16}$/.test(pic), pic);
+  }
+  const { name } = perfil.draw();
+  a.say({ t: 'create', name }); assert.strictEqual((await a.get('room')).players[0].name, name);
+  a.ws.close();
 });
 
 test('carga que não termina devolve os dois para a sala', async () => {

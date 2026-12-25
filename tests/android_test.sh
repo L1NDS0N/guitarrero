@@ -17,7 +17,7 @@ python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('R
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage|WebVoice') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage|WebVoice|DeviceMidi') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play } from './web/js/game.js';
 import { thumbs } from './web/js/thumbs.js';
@@ -95,13 +95,22 @@ for f in coco-do-lobisomem baiao-do-quintal; do ffmpeg -v error -y -i tests/song
 node --input-type=module - "$T" <<'JS'
 import fs from 'node:fs';
 import { transcribe } from './web/js/transcribe.js';
+import { close, ease, open } from './web/js/edit.js';
 for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
   const b = fs.readFileSync(`${process.argv[2]}/${f}.raw`), r = transcribe(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), 2000);
+  if (JSON.stringify(close(ease(open(r)), r)) !== JSON.stringify(r)) throw new Error(`${f}: reduzir do Expert no editor não dá as notas do gerador`);
   fs.writeFileSync(`${process.argv[2]}/${f}.web`, JSON.stringify([r.beats, r.bars, r.notes, r.chords]));
 }
 JS
+node tests/edit_test.mjs "$T/edicao.json"
 [ "${1:-}" = compila ] && exit 0
+# O Android 5 não tem android.media.midi: só a DeviceMidi pode citar esse pacote, e só a MainActivity, com a versão conferida, a chama
+for c in "$B"/classes/br/guitarrero/*.class; do
+  n=$(basename "$c" .class)
+  case "$n" in DeviceMidi*) continue ;; esac
+  if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
+done
 bad=0; pids=()
-for k in sincronismo publicada relogio lan download estudio semouvir letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in sincronismo publicada relogio lan download estudio edicao refazer semouvir controle letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

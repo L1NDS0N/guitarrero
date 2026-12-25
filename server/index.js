@@ -9,7 +9,8 @@ import { MAX_SIGNAL, clean, fits } from './signal.js';
 import { songs, validSong, validResult, LEAD } from './songs.js';
 
 const PER_IP = 20, RATE = 40, MAX = 2048;             // conexões por endereço; mensagens por segundo; bytes de cada uma, fora a sinalização
-const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) : '';
+export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim() : '';
+const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : undefined;      // chave de um rosto do jogo; quem recebe troca a desconhecida pelo primeiro
 
 export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), ...room } = {}) {
   db ??= await openDb();
@@ -53,10 +54,10 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     switch (m.t) {
       case 'ping': return conn.send({ t: 'pong', c: m.c, s: now });
       case 'create': case 'join': {
-        const name = cleanName(m.name);
-        if (name.length < 2) return conn.err('nome', 'O apelido precisa ter de 2 a 14 letras.');
+        const name = cleanName(m.name), pic = cleanPic(m.pic);
+        if (name.length < 2) return conn.err('nome', 'O nome precisa ter de 2 a 20 letras.');
         rooms.leave(conn);
-        return m.t === 'create' ? rooms.create(conn, name) : rooms.join(conn, name, m.room, m.key);
+        return m.t === 'create' ? rooms.create(conn, name, pic) : rooms.join(conn, name, m.room, m.key, pic);
       }
       case 'leave': return rooms.leave(conn);
       case 'top': return validSong(m) ? conn.send({ t: 'top', song: m.song, diff: m.diff, lanes: m.lanes, list: await db.top(m.song, m.diff, m.lanes) }) : undefined;

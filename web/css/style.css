@@ -57,7 +57,7 @@ button:disabled { opacity: .5; cursor: default; }
 #menu footer button:hover { color: var(--brasa); }
 .dedo { display: none; }
 
-.rosto { flex: none; display: inline-block; width: 48px; aspect-ratio: 1; background: url(../assets/retratos.webp) 0 0 / 500% 400%; }
+.rosto { flex: none; display: inline-block; width: 48px; aspect-ratio: 1; background-image: url(../assets/retratos.webp) !important; background-size: 500% 400% !important; }
 .opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .opcoes button { flex: 1 0 auto; padding: 4px 10px; }
 #botao-pausa { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 48px; min-height: 48px; padding: 0; opacity: .8; }
@@ -73,6 +73,14 @@ progress::-webkit-progress-value { background: var(--urucum); }
 progress::-moz-progress-bar { background: var(--urucum); }
 input:not([type]), select { font: inherit; width: 100%; min-height: 44px; padding: 6px 12px; color: var(--tinta); background: #fff3d0; border: 2px solid var(--tinta); border-radius: 3px; }
 #codigo { flex: 1 1 120px; font-size: 1.5rem; text-transform: uppercase; letter-spacing: .3em; }
+#perfil { display: flex; align-items: center; gap: 8px; }
+#perfil input { flex: 1 1 120px; min-width: 0; }
+button.rosto { min-height: 0; padding: 0; border: 0; border-radius: 22%; }
+button.rosto:hover { filter: brightness(1.15); }
+#rosto { width: 64px; }
+#rostos { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+#rostos button { width: 100%; }
+#rostos button[aria-pressed="true"] { outline: 4px solid var(--urucum); }
 #online-aviso, #sala-aviso { margin: 0; min-height: 1.35em; color: #7a1f12; }
 #sala { width: min(620px, calc(100vw - 24px)); grid-template-columns: auto 1fr; align-items: center; gap: 8px 14px; text-align: left; }
 #sala h2, #sala ul, #sala p, #sala .botoes { grid-column: 1 / -1; }
@@ -80,7 +88,9 @@ input:not([type]), select { font: inherit; width: 100%; min-height: 44px; paddin
 #sala-codigo { letter-spacing: .15em; font-size: 2.6rem; }
 #sala p { margin: 0; }
 #sala-gente { list-style: none; margin: 0; padding: 0; }
-#sala-gente li { padding: 6px 12px; border-bottom: 1px solid rgba(42, 21, 16, .35); }
+#sala-gente li { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 3px 12px; border-bottom: 1px solid rgba(42, 21, 16, .35); }
+#sala-gente .rosto { width: 40px; }
+#fim-dupla .rosto { width: 36px; margin-right: 10px; vertical-align: middle; }
 #sala-gente .pronto { background: rgba(60, 120, 40, .25); }
 table { width: 100%; border-collapse: collapse; font-size: 1.15rem; }
 table:empty { display: none; }
@@ -104,7 +114,10 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #estudio-aviso { color: #7a1f12; min-height: 1.35em; }
 #estudio-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 #estudio-lista li { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; padding-top: 14px; border-top: 1px solid rgba(42, 21, 16, .35); }
-#estudio-lista small, #estudio-lista .botoes { grid-column: 1 / -1; }
+#estudio-lista small, #estudio-lista .botoes, #estudio-lista .notas { grid-column: 1 / -1; }
+.notas { display: grid; gap: 6px; }
+.notas progress { width: 100%; }
+.notas .aviso { padding: 8px 12px; border: 2px solid #7a1f12; border-radius: 3px; }
 #estudio-lista .botoes button { min-height: 44px; }
 #disco[open] { display: grid; gap: 10px; }
 #disco p { margin: 0; }
@@ -134,7 +147,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #filtro { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 110px); right: max(12px, env(safe-area-inset-right)); display: grid; justify-items: center; min-width: 48px; min-height: 48px; padding: 2px 6px; font-size: .75rem; line-height: 1.1; opacity: .85; touch-action: none; }
 #filtro .rosto { width: 40px; }
 #voz p { margin: 0; min-height: 1.35em; }
-#sala-gente .fala::after { content: " falando"; color: #2f6a1c; font-weight: 700; }
+#sala-gente .fala::after { content: "falando"; color: #2f6a1c; font-weight: 700; }
 #falar { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); right: max(12px, env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 10px; opacity: .8; touch-action: none; }
 #falar.fala { background: #3c7828; color: #ffe6b0; opacity: 1; }
 :is(#opcoes-lista, #voz-lista) > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }

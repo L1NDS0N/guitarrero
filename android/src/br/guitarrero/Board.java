@@ -9,7 +9,7 @@ final class Board {
     private static final int H = Art.H, HY = 85, SY = 300, FAR = SY - HY;
     private static final float DEPTH = 3.2f;
     static final int[] COLOR = {0x28e650, 0xff3232, 0xffdc28, 0x3c82ff, 0xff911e, 0xba46ff};
-    private static final int[][] PICK = {{0, 3}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
+    static final int[][] PICK = {{0, 3}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
     private static final int[] WIDTH = {74, 54, 47, 42};
     private static final int[] MULT = {0xffd8c4ae, 0xffd8c4ae, 0xffffe45a, 0xff8ff078, 0xffff9a3c};
     private final Art a;
@@ -20,7 +20,7 @@ final class Board {
     private long msgAt = -9999;
     private int beat;
     /** Placar da outra pessoa da sala. */
-    static final class Mate { String name = ""; boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = ""; }
+    static final class Mate { String name = "", pic = ""; boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = ""; }
     Boolean talk;                                           // botão de falar: null some; true, falando
     static final int TALK_X = 167, TALK_Y = 77, MASK_Y = 123;            // a contar da direita, debaixo da pausa; embaixo, o filtro da voz
     String mask = "";                                       // rosto do filtro de agora
@@ -37,7 +37,7 @@ final class Board {
 
     Board(Art a) { this.a = a; cords = new Cords(a); }
 
-    private static int idx(int lanes) { return lanes == 2 ? 0 : lanes - 3; }
+    static int idx(int lanes) { return lanes == 2 ? 0 : lanes - 3; }
     void reset() { scroll = lastNow = 0; needle = 500; msgAt = -9999; beat = 0; barAt = -1; }
     void say(String s, long t) { msg = s; msgAt = t; msgLines = null; }
     String saying() { return msg; }
@@ -271,14 +271,15 @@ final class Board {
         a.circle(gx, gy, 5, 0xff20100c);
 
         if (mate != null) {
-            a.spr("SIGN", 6, 92, 130, 68);
-            a.text(a.fit(mate.name, 13, 104), 16, 106, 13, mate.online ? 0xffffe6b0 : 0xffa89a8a, -1, false, true);
-            if (mate.talking) for (int i = 0; i < 3; i++) { float h = 5 + 4 * (float) Math.abs(Math.sin(t / 90.0 + i * 1.7)); a.rect(106 + i * 5, 106 - h / 2, 3, h, 0xff9fe06a); }
-            if (mate.talking && !mate.voice.isEmpty()) a.text(mate.voice, 124, 118, 10, 0xff9fe06a, 1, false, true);
-            a.text(mate.online ? mate.mult + "x" : "caiu", 16, 131, mate.online && mate.mult < 100 ? 17 : 13, 0xffd8c4ae, -1, false, true);
-            a.text(String.format(java.util.Locale.GERMANY, "%,d", mate.score), 124, 131, 14, 0xffffe6b0, 1, false, true);
-            if (p.team) a.text(String.format(java.util.Locale.GERMANY, "Dupla %,d", p.score + mate.score), 16, 172, 14, 0xffffd36a, -1, false, true);
-            else { a.rect(16, 144, 106, 5, 0x80000000); a.rect(16, 144, 106 * mate.rock / 1000f, 5, mate.rock < 333 ? 0xffe0402a : 0xffe8b83a); }
+            a.spr("SIGN", 6, 92, 130, 84);
+            boolean dressed = mate.talking && !mate.voice.isEmpty();     // falando com filtro: o rosto e o nome dele
+            a.text(a.fit(dressed ? mate.voice : mate.name, 13, 108), 16, 107, 13, dressed ? 0xff9fe06a : mate.online ? 0xffffe6b0 : 0xffa89a8a, -1, false, true);
+            a.face(dressed ? mate.mask : mate.pic, 14, 117, 37);
+            if (mate.talking) for (int i = 0; i < 3; i++) { float h = 5 + 4 * (float) Math.abs(Math.sin(t / 90.0 + i * 1.7)); a.rect(108 + i * 5, 147 - h / 2, 3, h, 0xff9fe06a); }
+            a.text(mate.online ? mate.mult + "x" : "caiu", 56, 147, 14, 0xffd8c4ae, -1, false, true);
+            a.text(String.format(java.util.Locale.GERMANY, "%,d", mate.score), 124, 132, 14, 0xffffe6b0, 1, false, true);
+            if (p.team) a.text(String.format(java.util.Locale.GERMANY, "Dupla %,d", p.score + mate.score), 16, 170, 14, 0xffffd36a, -1, false, true);
+            else { a.rect(16, 156, 108, 4, 0x80000000); a.rect(16, 156, 108 * mate.rock / 1000f, 4, mate.rock < 333 ? 0xffe0402a : 0xffe8b83a); }
         }
         if (talk != null) { a.circle(vw - TALK_X, TALK_Y, 21, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", vw - TALK_X, TALK_Y, 13, Art.CREAM, 0, false, false); a.face(mask, vw - TALK_X - 19, MASK_Y - 19, 38); }
         if (now < 0) a.text("" + Math.min(3, (int) Math.ceil(-now / 1000)), cx, 160, 72, 0xffffd36a, 0, true, true);

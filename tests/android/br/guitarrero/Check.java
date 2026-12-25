@@ -127,6 +127,7 @@ public final class Check {
         }
         String version = "dev", page = "", refuse; byte[] installed;
         public String version() { return version; }
+        public boolean midi() { return !prefs.containsKey("semmidi"); }
         public void browse(String u) { page = u; }
         public String install(File f) { try { installed = Files.readAllBytes(f.toPath()); } catch (IOException e) { throw new RuntimeException(e); } f.delete(); return refuse; }
         public void log(String s) { }
@@ -398,7 +399,7 @@ public final class Check {
         must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
         System.out.println("  ok   estúdio: notas iguais às da web; escolher, converter, organizar, tocar, reabrir e apagar");
     }
-    private static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
+    static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;
 
     /** Servidor ocupado: o download insiste. Música que não existe: desiste logo. */
@@ -820,7 +821,17 @@ public final class Check {
         for (Phone p : new Phone[] {a, b}) {
             p.join(); p.web = p == b; p.step(16);
             p.tap(300, 87 + 33 + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela da Wi-Fi, ficou em " + p.g.screen);
-            p.typed = p == a ? "Ana" : "Bia"; p.tap(400, 35 + 90);
+            if (p == a) {
+                String drawn = p.prefs.get("pic");
+                must(drawn != null && p.prefs.get("name") == null, "o rosto já vem sorteado, e o nome só vale depois de entrar");
+                p.shot("nome");
+                p.tap(240, 35 + 80); must(p.g.screen == Game.Screen.FACES, "abrir os rostos: " + p.g.screen);
+                p.tap(400 - 246 + 2 * 72 + 30, 6 + 54 + 72 + 30); must("lobisomem".equals(p.prefs.get("pic")), "escolher o rosto: " + p.prefs);
+                p.shot("rostos");
+                p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.ONLINE, "voltar dos rostos");
+                p.tap(545, 35 + 90);                         // Sortear
+            }
+            p.typed = "Guitarrista Arretado"; p.tap(400, 35 + 90);       // os dois com o mesmo nome, no tamanho máximo
         }
         a.shot("wifi");
         a.tap(300, 35 + 146);
@@ -981,7 +992,7 @@ public final class Check {
         try {
             Thread.sleep(1300);
             must(f.rooms().isEmpty(), "sem sala não há beacon");
-            a.enter(Online.msg("create", "name", "Ana"), "Ana");
+            a.enter(Online.msg("create", "name", "Ana", "pic", "saci"), "Ana");
             String code = next(a, "room", 5000).getString("room");
             Lan.Seen s = null;
             for (long end = System.currentTimeMillis() + 4000; s == null && System.currentTimeMillis() < end; Thread.sleep(50)) for (Lan.Seen q : f.rooms()) s = q;
@@ -991,6 +1002,7 @@ public final class Check {
             must(next(c, "err", 5000).getString("code").equals("sala"), "sala que não existe");
             b.enter(Online.msg("join", "name", "Bia", "room", code.toLowerCase()), "Bia");
             JSONObject r = full(b);
+            must(r.getJSONArray("players").getJSONObject(0).getString("pic").equals("saci") && !r.getJSONArray("players").getJSONObject(1).has("pic"), "rosto na sala: " + r);
             must(r.getInt("you") == 1 && r.getString("song").equals("a"), "Bia na sala: " + r);
             full(a);
             for (long end = System.currentTimeMillis() + 4000; s.players < 2 && System.currentTimeMillis() < end; Thread.sleep(50)) for (Lan.Seen q : f.rooms()) s = q;
@@ -1036,6 +1048,7 @@ public final class Check {
             JSONObject ra = next(a, "result", 5000), rb = next(b, "result", 5000);
             must(ra.getLong("team") == 1600 && ra.getInt("you") == 0 && rb.getInt("you") == 1 && ra.getJSONArray("players").length() == 2 && ra.isNull("winner"), "resultado da dupla: " + ra);
             must(ra.getJSONArray("players").getJSONObject(0).getInt("pct") == 100, "pct");
+            must(ra.getJSONArray("players").getJSONObject(0).getString("pic").equals("saci"), "rosto no resultado");
 
             // duelo: feitiço chega no outro e quem apaga perde
             a.send(Online.msg("set", "mode", "duelo"));
@@ -1066,8 +1079,10 @@ public final class Check {
             do again = next(a, "room", 5000); while (!again.getString("mode").equals("dupla"));
 
             // fechou a sala: quem entrou é avisado na hora, e não sobra linha nenhuma
-            b.enter(Online.msg("join", "name", "Bia", "room", code), "Bia");
-            full(b);
+            b.enter(Online.msg("join", "name", "Guitarrista Arretado da Silva", "pic", "../saci", "room", code), "Bia");
+            JSONObject last;
+            do last = full(b).getJSONArray("players").getJSONObject(1); while (last.getString("name").equals("Bia"));     // recados da vez anterior
+            must(last.getString("name").equals("Guitarrista Arretado") && !last.has("pic"), "nome cortado em 20 e rosto inválido fora: " + last);
             long t0 = System.currentTimeMillis();
             h.close();
             next(b, "lost", 5000);
@@ -1104,7 +1119,10 @@ public final class Check {
                 }
                 case "download": download(); update(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
+                case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
+                case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
+                case "controle": PadsCheck.all(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

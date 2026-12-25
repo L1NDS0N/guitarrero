@@ -122,8 +122,10 @@
 <dialog id="online" class="papel" aria-labelledby="online-titulo">
   <h2 id="online-titulo"></h2>
   <p id="online-modo"></p>
-  <label for="apelido">Seu apelido (aparece para os outros e no ranking)</label>
-  <input id="apelido" maxlength="14" autocomplete="nickname" spellcheck="false">
+  <label for="apelido">Seu nome (aparece para os outros e no ranking)</label>
+  <div id="perfil"><button type="button" id="rosto" aria-expanded="false" aria-controls="rostos"></button>
+    <input id="apelido" maxlength="20" autocomplete="nickname" spellcheck="false"><button type="button" id="sortear">Sortear</button></div>
+  <div id="rostos" role="group" aria-label="Escolha um rosto" hidden></div>
   <button type="button" id="criar" class="principal">Criar sala</button>
   <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
     <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button></div></form>

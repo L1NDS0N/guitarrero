@@ -58,7 +58,7 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | Do jogo | Para quê |
 |---|---|
 | `ping {c}` | acertar o relógio, seis vezes ao conectar e a cada 2 s na sala; volta `pong {c, s}`, com `s` em ms desde 1970 |
-| `create {name}`, `join {name, room, key?}`, `leave` | sala; `key` devolve o lugar de quem caiu há menos de 20 s |
+| `create {name, pic?}`, `join {name, room, key?, pic?}`, `leave` | sala; `name` tem de 2 a 20 letras; `pic` é a chave de um rosto do jogo (`shared/nomes.json`), nunca uma imagem, e volta em cada pessoa de `players`; desconhecida ou ausente, a tela mostra o primeiro; `key` devolve o lugar de quem caiu há menos de 20 s |
 | `set {song?, mode?, lanes?}` | só quem criou; `mode` é `dupla` ou `duelo` |
 | `diff {diff}`, `ready {on}`, `loaded` | dificuldade de cada um, pronto, música carregada |
 | `state {n, at, score, combo, mult, rock, swing}` | 10 vezes por segundo, ou 5 com a ligação direta; `n` é a ordem, `at` o tempo da música em ms (os dois opcionais) e `swing` é quanto a pessoa puxou o ponteiro até agora |
@@ -87,4 +87,4 @@ ordem nem retransmissão, em uma linha: `n,at,score,combo,mult,rock`.
 
 Só entram músicas do projeto. O placar precisa caber nas notas da música, com o multiplicador que a sequência permite, e a partida
 precisa ter durado o tempo da música. Isso barra número inventado, mas não um programa que jogue sozinho: o placar é
-calculado no aparelho. Guarda apelido e pontos, mais nada, e apelido não tem senha: outra pessoa pode usar o mesmo.
+calculado no aparelho. Guarda nome e pontos, mais nada (o rosto não vai), e nome não tem senha: outra pessoa pode usar o mesmo.

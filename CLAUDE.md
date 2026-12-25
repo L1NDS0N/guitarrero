@@ -38,7 +38,8 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h` (`sculpt.py` relevo 2D, `tim.py` VRAM); `troupe.py` (com `render3d.py`) faz a foto da turma, `assets/raw/turma.png`, à mão;
   `hd_atlas.py` roda o mesmo gerador 4x maior para a web (`web/assets/hd.webp`): medida em pixels de textura nova no gerador leva `* HD`
 - `shared/phrases.json` moldes das frases das três versões, só ASCII (`^` abertura, `*` intensidade, `@` chamamento); `tools/build_phrases.py` gera o C e recusa a que não cabe em 512x240
-- `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`
+- `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`; origem e licença de cada som em `assets/sfx/ORIGENS.md` (só da casa, domínio público ou CC0). No modo azul a música se abre: `wide` em `sound.js` e
+  `DeviceSound`, e a reverberação da SPU em `audio.c`, que ocupa o fim da memória de som. O som original segue inteiro, para o relógio não mudar. Som de bicho, só no menu
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
 - `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `scene` cenário, `pets` bichos (`scene_int.h` liga os dois), `save` Memory Card
 - `tools/pipeline/`: `chart_reducer.py` dificuldades, `mp3_transpiler.py` áudio -> chart, `import_library.py` `raw_downloads/` -> `songs_input/<Disco>/<Categoria>/`,

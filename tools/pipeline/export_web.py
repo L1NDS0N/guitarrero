@@ -110,8 +110,8 @@ def main():
         shutil.copy(GEN / f, WEB / "assets")
     for f in ("Sancreek-Regular", "NewRocker-Regular", "GermaniaOne-Regular"):
         shutil.copy(ROOT / f"assets/raw/{f}.ttf", WEB / "assets")
-    for n in ("miss", "ambience", "starpower", "gameover"):
-        mp3([find_audio(ROOT / "assets/sfx", n) or GEN / f"{n.upper()}.VAG"], WEB / "assets" / f"{n}.mp3", "anull", "80k", "1")
+    for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover"):
+        mp3([find_audio(ROOT / "assets/sfx", n) or GEN / f"{n.upper()}.VAG"], WEB / "assets" / f"{n}.mp3", "anull", "80k", "2" if n == "starpower" else "1")          # o uivo se espalha nos dois ouvidos
     for s in songs:
         print(f"  {s['category']:8s} {s['title']} - {s['artist']}  notas {s['notes']}")
 

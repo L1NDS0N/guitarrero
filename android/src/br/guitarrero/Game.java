@@ -175,7 +175,7 @@ final class Game implements Rules.Events {
 
     @Override public void hit() { snd.duck(false); }
     @Override public void miss() { snd.duck(true); snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, 0.6f); feel.miss(rules.now); }
-    @Override public void star() { snd.fx("starpower", 1, 0.7f); }
+    @Override public void star() { snd.fx("starpower", 1, 0.6f); snd.fx("go", 1, 0.8f); }
     @Override public void say(String s) { board.say(s, frameT); }
     @Override public void phrase(String kind) { say(words.pick(kind)); }
     String saying() { return board.saying(); }
@@ -329,7 +329,7 @@ final class Game implements Rules.Events {
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
             yard.beat = beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)));
-            yard.mult = rules.mult(); yard.starOn = rules.spOn; yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
+            yard.mult = rules.mult(); yard.starOn = rules.spOn; snd.wide(rules.spOn); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
             Lyrics.Line verse = Board.at(board.lyrics, now);
             yard.sing = verse != null && now >= verse.start;
             for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];

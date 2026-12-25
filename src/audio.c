@@ -156,8 +156,36 @@ static int      off_timer[5], miss_voice, miss_gap;
 #define V_AMB  5
 #define V_SP   6
 #define V_OVER 7
+#define V_GO   8
+
+/* Reverberação da própria SPU, no som do CD: o "salão" da tabela da Sony. Ocupa o fim da memória de som. */
+#define HALL_BYTES 0xade0
+static const uint16_t hall[32] = {
+	0x01a5, 0x0139, 0x6000, 0x5000, 0x4c00, 0xb800, 0xbc00, 0xc000, 0x6000, 0x5c00, 0x15ba, 0x11bb, 0x14c2, 0x10bd, 0x11bc, 0x0dc1,
+	0x11c0, 0x0dc3, 0x0dc0, 0x09c1, 0x0bc4, 0x07c1, 0x0a00, 0x06cd, 0x09c2, 0x05c1, 0x05c0, 0x041a, 0x0274, 0x013a, 0x8000, 0x8000
+};
+static int wide, wide_vol;
+
+static void wide_init(void) {
+	static const uint32_t zero[256];
+	SPU_REVERB_VOL_L = SPU_REVERB_VOL_R = 0;
+	SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
+	for (uint32_t a = 0x80000 - HALL_BYTES; a < 0x80000; a += sizeof(zero)) {   // sem isto, sai o lixo que estava lá
+		uint32_t n = 0x80000 - a < sizeof(zero) ? 0x80000 - a : sizeof(zero);
+		SpuSetTransferStartAddr(a);
+		SpuWrite(zero, n);
+		SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
+	}
+	for (int i = 0; i < 32; i++) ((volatile uint16_t *) 0x1f801dc0)[i] = hall[i];
+	SpuSetReverbAddr(0x80000 - HALL_BYTES);
+	SPU_REVERB_ON1 = SPU_REVERB_ON2 = 0;       // os efeitos saem secos; só a música entra
+	SPU_CTRL |= 0x0080;
+}
+
+void sfx_wide(int on) { wide = on; }
 
 void sfx_upload(const uint32_t *pak) {
+	wide_init();
 	const SfxEntry *e = (const SfxEntry *) (pak + 4);
 	uint32_t addr = 0x1040;
 	SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
@@ -189,18 +217,24 @@ void sfx_miss(void) {
 		return;
 	int pitch = sfx_pitch[SFX_MISS] * (3350 + (int) (rnd() % 1800)) >> 12;
 	int pan   = rnd() % 0x1800;
-	voice(V_MISS + miss_voice, SFX_MISS, pitch, 0x3600 - pan, 0x1e00 + pan);
+	static int other;                          // os dois gritos se revezam
+	voice(V_MISS + miss_voice, (other ^= 1) ? SFX_MISS : SFX_MISS2, pitch, 0x3600 - pan, 0x1e00 + pan);
 	off_timer[miss_voice] = 50 + rnd() % 25;
 	miss_voice = (miss_voice + 1) & 3;
 	miss_gap = 20;
 }
 
 void sfx_boo(void) {
-	voice(V_BOO, SFX_MISS, sfx_pitch[SFX_MISS], 0x3000, 0x3000);
+	voice(V_BOO, SFX_MISS2, sfx_pitch[SFX_MISS2], 0x3000, 0x3000);
 }
 
 void sfx_play(int id) {
 	voice(id == SFX_STARPOWER ? V_SP : V_OVER, id, sfx_pitch[id], 0x3a00, 0x3a00);
+}
+
+void sfx_star(void) {
+	sfx_play(SFX_STARPOWER);
+	voice(V_GO, SFX_GO, sfx_pitch[SFX_GO], 0x3a00, 0x3a00);
 }
 
 void sfx_ambience(int on) {
@@ -215,6 +249,13 @@ void sfx_ambience(int on) {
 }
 
 void sfx_update(void) {
+	int to = wide ? 0x3000 : 0, step = 0x140 * frame_dt;
+	if (wide_vol != to) {                      // entra e sai de mansinho
+		if (!wide_vol) SpuSetCommonCDReverb(1);
+		wide_vol = wide_vol < to ? (wide_vol + step > to ? to : wide_vol + step) : (wide_vol - step < to ? to : wide_vol - step);
+		SPU_REVERB_VOL_L = SPU_REVERB_VOL_R = wide_vol;
+		if (!wide_vol) SpuSetCommonCDReverb(0);
+	}
 	miss_gap -= frame_dt;
 	for (int i = 0; i < 4; i++)
 		if (off_timer[i] > 0 && (off_timer[i] -= frame_dt) <= 0)

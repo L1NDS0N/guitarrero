@@ -5,6 +5,7 @@ import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.media.SoundPool;
+import android.media.audiofx.EnvironmentalReverb;
 import android.os.SystemClock;
 import java.io.File;
 import java.io.IOException;
@@ -19,6 +20,8 @@ final class DeviceSound implements Sound {
     private MediaPlayer mp;
     private boolean playing, ducked, waiting;               // waiting: no silêncio da largada, a música ainda vai começar
     private int silence;
+    private boolean other, open;                            // os dois gritos se revezam; a música está aberta
+    private EnvironmentalReverb hall;
     private int amb, missStream;
     private long missAt;
     final Clock clock = new Clock();
@@ -27,7 +30,7 @@ final class DeviceSound implements Sound {
         this.ctx = ctx;
         AudioAttributes game = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         pool = new SoundPool.Builder().setMaxStreams(6).setAudioAttributes(game).build();
-        for (String n : new String[] {"miss", "ambience", "starpower", "gameover"})
+        for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover"})
             try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
     }
 
@@ -47,8 +50,8 @@ final class DeviceSound implements Sound {
         }
     }
 
-    private void free() { playing = false; if (mp != null) mp.release(); mp = null; }
-    synchronized void release() { free(); pool.release(); }
+    private void free() { playing = open = false; if (mp != null) mp.release(); mp = null; }
+    synchronized void release() { free(); if (hall != null) hall.release(); pool.release(); }
 
     @Override public synchronized void start(int ms) {
         if (mp == null) return;
@@ -59,7 +62,7 @@ final class DeviceSound implements Sound {
         playing = true;
         clock.start(ms, SystemClock.elapsedRealtime());
     }
-    @Override public synchronized void stop() { if (mp != null && playing && !waiting) mp.pause(); playing = false; }
+    @Override public synchronized void stop() { wide(false); if (mp != null && playing && !waiting) mp.pause(); playing = false; }
     @Override public synchronized boolean playing() { return playing; }
 
     @Override public synchronized double position() {
@@ -83,8 +86,27 @@ final class DeviceSound implements Sound {
             missAt = t;
             pool.stop(missStream);
         }
-        int s = pool.play(fx.get(name), vol, vol, 1, 0, rate);
+        int s = pool.play(fx.get(name.equals("miss") && (other = !other) ? "miss2" : name), vol, vol, 1, 0, rate);
         if (name.equals("miss")) missStream = s;
+    }
+
+    /** A reverberação do aparelho entra por cima da música, que segue inteira e no tempo. Nem todo aparelho tem. */
+    @Override public synchronized void wide(boolean on) {
+        if (on == open) return;
+        open = on;
+        if (mp == null) return;
+        try {
+            if (hall == null) {
+                hall = new EnvironmentalReverb(0, 0);
+                hall.setRoomLevel((short) -300); hall.setRoomHFLevel((short) -500);
+                hall.setDecayTime(1700); hall.setDecayHFRatio((short) 700);
+                hall.setReflectionsLevel((short) -1800); hall.setReverbLevel((short) 200); hall.setReverbDelay(20);
+                hall.setDiffusion((short) 1000); hall.setDensity((short) 1000);
+                hall.setEnabled(true);
+            }
+            if (on) mp.attachAuxEffect(hall.getId());
+            mp.setAuxEffectSendLevel(on ? 0.8f : 0);
+        } catch (RuntimeException e) { hall = null; }
     }
 
     @Override public synchronized void ambience(boolean on) {

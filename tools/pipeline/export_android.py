@@ -46,7 +46,7 @@ def main(out):
         if f.stem not in BUNDLE:
             f.unlink()
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
-    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "ambience", "starpower", "gameover")]
+    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n == "starpower" else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover")]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     x, y, w, h = pos["BONFIRE1"]                   # ícone: a fogueira na noite

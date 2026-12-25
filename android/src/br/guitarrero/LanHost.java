@@ -15,6 +15,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -40,6 +41,8 @@ final class LanHost {
     private static final String[] MODES = {"dupla", "duelo"}, POWERS = {"breu", "corda", "susto"};
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
+    private static final int MAX_CONNS = 8;                 // duas pessoas, quem está voltando e uma folga
+
     private final Songs songs;
     private final int beaconPort, grace, loadMs, countdown;
     private final List<InetAddress> targets;
@@ -56,6 +59,7 @@ final class LanHost {
     LanHost(Songs songs, int beaconPort, List<InetAddress> targets, int grace, int loadMs, int countdown) {
         this.songs = songs; this.beaconPort = beaconPort; this.targets = targets; this.grace = grace; this.loadMs = loadMs; this.countdown = countdown;
         clock.setRemoveOnCancelPolicy(true);
+        clock.setRejectedExecutionHandler((r, e) -> { });    // a sala fechou no meio de uma queda: nada a agendar
     }
 
     private static final class Player {
@@ -103,7 +107,7 @@ final class LanHost {
         List<Conn> all;
         synchronized (this) { all = new ArrayList<>(conns); if (room != null && room.timer != null) room.timer.cancel(false); }
         clock.shutdownNow();
-        for (Conn c : all) c.shut();
+        for (Conn c : all) c.close();                       // avisa quem ficou, em vez de deixar tentando voltar
     }
 
     /** Um beacon, se há sala; o relógio chama a cada segundo. */
@@ -115,7 +119,7 @@ final class LanHost {
             b = Lan.beacon(room.code, first == null ? "" : first.name, port(), room.players.size(), room.phase);
         }
         for (InetAddress a : targets != null ? targets : Lan.broadcasts()) {
-            try { udp.send(new DatagramPacket(b, b.length, a, beaconPort)); } catch (IOException e) { /* esta rede não deixa */ }
+            try { udp.send(new DatagramPacket(b, b.length, a, beaconPort)); } catch (IOException | RuntimeException e) { /* esta rede não deixa */ }
         }
     }
 
@@ -129,10 +133,17 @@ final class LanHost {
         while (on) {
             try {
                 Socket s = server.accept();
-                Thread t = new Thread(() -> new Conn(s).run(), "lan-conexao");
+                Conn c = new Conn(s);
+                boolean ok;                                 // só gente da rede local, e poucas de cada vez
+                synchronized (this) { ok = on && Lan.near(s.getInetAddress()) && conns.size() < MAX_CONNS && conns.add(c); }
+                if (!ok) { c.shut(); continue; }
+                Thread t = new Thread(c::run, "lan-conexao");
                 t.setDaemon(true);
                 t.start();
-            } catch (IOException e) { if (!on) return; }
+            } catch (IOException e) {
+                if (!on) return;
+                try { Thread.sleep(100); } catch (InterruptedException i) { return; }      // sem descritores: não gira à toa
+            }
         }
     }
 
@@ -140,7 +151,9 @@ final class LanHost {
 
     private final class Conn {
         final Socket s;
-        OutputStream out;
+        /** Quem escreve é uma linha própria: um aparelho que parou de ler não pode travar a sala inteira. */
+        private final ArrayBlockingQueue<byte[]> out = new ArrayBlockingQueue<>(64);
+        private volatile boolean closing;
         Room room;
         Player player;
         long since;
@@ -151,26 +164,34 @@ final class LanHost {
         void shut() { try { s.close(); } catch (IOException e) { /* já estava fechado */ } }
 
         void run() {
+            Thread w = null;
             try {
                 s.setTcpNoDelay(true);
                 s.setSoTimeout(10000);
                 DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
-                out = s.getOutputStream();
-                handshake(in);
+                handshake(in, s.getOutputStream());
                 s.setSoTimeout(50000);                      // o anfitrião manda um ping a cada 20 s
-                synchronized (LanHost.this) { conns.add(this); }
+                w = new Thread(this::drain, "lan-envio");
+                w.setDaemon(true);
+                w.start();
                 read(in);
             } catch (IOException | NoSuchAlgorithmException e) {
                 /* caiu ou falou errado: segue para o fim */
             } finally {
                 synchronized (LanHost.this) { conns.remove(this); drop(this); }
+                if (w != null) {
+                    if (closing) try { w.join(1000); } catch (InterruptedException e) { /* segue e fecha */ }     // dá tempo do aviso sair
+                    w.interrupt();
+                }
                 shut();
             }
         }
 
-        private void handshake(DataInputStream in) throws IOException, NoSuchAlgorithmException {
+        private void handshake(DataInputStream in, OutputStream out) throws IOException, NoSuchAlgorithmException {
             String key = null, first = line(in);
-            for (String l; !(l = line(in)).isEmpty(); ) if (l.toLowerCase(Locale.ROOT).startsWith("sec-websocket-key:")) key = l.substring(18).trim();
+            int lines = 0;
+            for (String l; !(l = line(in)).isEmpty(); ) if (++lines > 40) throw new IOException("cabeçalho grande demais");
+            else if (l.toLowerCase(Locale.ROOT).startsWith("sec-websocket-key:")) key = l.substring(18).trim();
             if (key == null || !first.startsWith("GET ")) {
                 out.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n".getBytes("US-ASCII"));
                 throw new IOException("não é WebSocket");
@@ -189,6 +210,9 @@ final class LanHost {
                 byte[] mask = new byte[4], d = new byte[len];
                 in.readFully(mask);
                 in.readFully(d);
+                long now = System.currentTimeMillis();      // ping também conta: resposta custa
+                if (now - since > 1000) { since = now; count = 0; }
+                if (++count > 40) throw new IOException("mensagens demais");
                 for (int i = 0; i < len; i++) d[i] ^= mask[i & 3];
                 if (op == 8) return;
                 if (op == 9) write(10, d);
@@ -198,8 +222,6 @@ final class LanHost {
 
         private void text(String raw) throws IOException {
             long now = System.currentTimeMillis();
-            if (now - since > 1000) { since = now; count = 0; }
-            if (++count > 40) throw new IOException("mensagens demais");
             JSONObject m;
             try { m = new JSONObject(raw); } catch (org.json.JSONException e) { throw new IOException("mensagem inválida"); }
             String t = m.optString("t");
@@ -213,20 +235,29 @@ final class LanHost {
         void err(String code, String text) { send(Online.msg("err", "code", code, "text", text)); }
 
         void write(int op, byte[] d) {
-            OutputStream o = out;
-            if (o == null) return;
             byte[] f = new byte[d.length + (d.length < 126 ? 2 : 4)];
             int p = 0;
             f[p++] = (byte) (0x80 | op);
             if (d.length < 126) f[p++] = (byte) d.length;
             else { f[p++] = 126; f[p++] = (byte) (d.length >> 8); f[p++] = (byte) d.length; }
             System.arraycopy(d, 0, f, p, d.length);
-            try { synchronized (o) { o.write(f); o.flush(); } } catch (IOException e) { shut(); }
+            if (!out.offer(f)) shut();                      // não está lendo: cai
+        }
+        private void drain() {
+            try {
+                OutputStream o = s.getOutputStream();
+                for (;;) {
+                    byte[] f = out.take();
+                    o.write(f);
+                    if (out.isEmpty()) o.flush();
+                    if (f.length > 0 && (f[0] & 15) == 8) return;
+                }
+            } catch (IOException | InterruptedException e) { /* caiu */ } finally { shut(); }
         }
 
         void close() {                                      // 4000: quem foi trocado não tenta voltar sozinho
+            closing = true;
             write(8, new byte[] {(byte) (4000 >> 8), (byte) 4000});
-            shut();
         }
     }
 
@@ -271,6 +302,7 @@ final class LanHost {
     private String code() { return WORDS[rnd.nextInt(WORDS.length)]; }
 
     private void create(Conn c, String name) {
+        if (!c.s.getInetAddress().isLoopbackAddress()) { c.err("fora", "Só quem abriu a Wi-Fi cria a sala."); return; }
         if (room != null) { c.err("cheio", "Esta Wi-Fi já tem uma sala aberta neste aparelho."); return; }
         room = new Room();
         room.code = code();
@@ -326,7 +358,7 @@ final class LanHost {
     private void drop(Conn c) {                             // conexão caiu: guarda o lugar por um tempo
         Room r = c.room;
         Player p = c.player;
-        if (r == null || p == null || p.conn != c) return;
+        if (!on || r == null || p == null || p.conn != c) return;
         p.conn = null;
         p.ready = false;
         p.gone = clock.schedule(() -> { synchronized (this) { remove(r, p); } }, grace, TimeUnit.MILLISECONDS);

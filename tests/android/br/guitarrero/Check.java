@@ -809,6 +809,16 @@ public final class Check {
         Lan.Seen z = Lan.parse(ok, ok.length, "10.0.0.7", 5);
         must(z != null && z.room.equals("FOGO") && z.name.equals("Ana") && z.port == 4321 && z.players == 1 && z.open() && z.ip.equals("10.0.0.7"), "beacon lido");
 
+        for (String bad : new String[] {"\"room\":\"fogo!\",\"port\":4321,\"players\":1", "\"room\":\"FOGO\",\"port\":80,\"players\":1", "\"room\":\"FOGO\",\"port\":4321,\"players\":9"}) {
+            byte[] d = ("{\"g\":\"guitarrero\",\"v\":1,\"name\":\"Ana\",\"phase\":\"sala\"," + bad + "}").getBytes();
+            must(Lan.parse(d, d.length, "1.2.3.4", 0) == null, "anúncio falso aceito: " + bad);
+        }
+        must(Lan.near(java.net.InetAddress.getByName("192.168.0.9")) && !Lan.near(java.net.InetAddress.getByName("8.8.8.8")), "só a rede local");
+        String me = "{\"name\":\"Ana\",\"diff\":%s,\"ready\":false,\"online\":true}", sala = "{\"t\":\"room\",\"room\":\"FOGO\",\"you\":%s,\"phase\":\"sala\",\"mode\":\"dupla\",\"lanes\":5,\"song\":\"a\",\"players\":[%s]}";
+        must(Lan.sane(new JSONObject(String.format(sala, "0", String.format(me, "1"))), null, 0), "sala boa recusada");
+        must(!Lan.sane(new JSONObject(String.format(sala, "0", String.format(me, "77"))), null, 0) && !Lan.sane(new JSONObject(String.format(sala, "5", String.format(me, "1"))), null, 0), "sala que derrubaria a tela");
+        must(!Lan.sane(new JSONObject("{\"t\":\"load\",\"diff\":1,\"lanes\":5,\"mode\":\"dupla\"}"), null, 0) && !Lan.sane(new JSONObject("{\"t\":\"go\",\"at\":9e15}"), null, 0), "largada sem sala ou fora de hora");
+
         LanHost.Songs songs = new LanHost.Songs() {
             public String first() { return "a"; }
             public boolean has(String id) { return id.equals("a") || id.equals("b"); }
@@ -876,9 +886,34 @@ public final class Check {
 
             b.leave();
             must(next(a, "left", 5000).getString("name").equals("Bia"), "saída avisada");
+
+            // lixo, enxurrada e conexões demais não derrubam a sala nem quem está nela
+            List<java.net.Socket> junk = new ArrayList<>();
+            for (int i = 0; i < 30; i++) { java.net.Socket k = new java.net.Socket("127.0.0.1", port); k.getOutputStream().write("lixo\n\n".getBytes()); junk.add(k); }
+            for (java.net.Socket k : junk) k.close();
+            for (int i = 0; i < 200; i++) c.send(Online.msg("ping", "c", i));
+            Thread.sleep(300);
+            a.send(Online.msg("set", "mode", "dupla"));
+            JSONObject again;
+            do again = next(a, "room", 5000); while (!again.getString("mode").equals("dupla"));
+
+            // fechou a sala: quem entrou é avisado na hora, e não sobra linha nenhuma
+            b.enter(Online.msg("join", "name", "Bia", "room", code), "Bia");
+            full(b);
+            long t0 = System.currentTimeMillis();
+            h.close();
+            next(b, "lost", 5000);
+            must(System.currentTimeMillis() - t0 < 2000, "quem ficou esperou demais: " + (System.currentTimeMillis() - t0) + " ms");
         } finally {
             a.close(); b.close(); c.close(); f.close(); h.close();
         }
+        String stay = "";
+        for (long end = System.currentTimeMillis() + 4000; System.currentTimeMillis() < end; Thread.sleep(50)) {
+            stay = "";
+            for (Thread x : Thread.getAllStackTraces().keySet()) if (x.getName().startsWith("lan-")) stay += x.getName() + " ";
+            if (stay.isEmpty()) break;
+        }
+        must(stay.isEmpty(), "linhas que ficaram: " + stay);
         System.out.println("  ok   sala na Wi-Fi: anfitrião, beacon, largada e resultado");
     }
 

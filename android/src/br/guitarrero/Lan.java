@@ -21,6 +21,14 @@ final class Lan {
     static final int PORT = 47862;                          // porta fixa do beacon
     static final int SEEN_MS = 3000;                        // sala vista há mais tempo que isto some da lista
 
+    private static final int MAX_SEEN = 32;                 // anúncios falsos não enchem a memória
+
+    /** Endereço da própria rede: a sala não atende nem procura gente de fora dela. */
+    static boolean near(InetAddress a) {
+        byte[] b = a.getAddress();
+        return a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress() || b.length == 16 && (b[0] & 0xfe) == 0xfc;
+    }
+
     /** O que só o Android sabe: o endereço da Wi-Fi e o MulticastLock (vários aparelhos descartam broadcast sem ele). */
     interface Wifi {
         String ip();                                        // null: sem Wi-Fi
@@ -49,7 +57,7 @@ final class Lan {
             if (!"guitarrero".equals(o.optString("g")) || o.optInt("v") != 1) return null;
             Seen s = new Seen();
             s.room = o.getString("room"); s.name = o.optString("name"); s.phase = o.optString("phase"); s.port = o.getInt("port"); s.players = o.optInt("players");
-            if (s.room.isEmpty() || s.port < 1 || s.port > 65535) return null;
+            if (!s.room.matches("[A-Z]{4}") || !nick(s.name) || s.port < 1024 || s.port > 65535 || s.players < 1 || s.players > 2) return null;
             s.ip = ip; s.at = now;
             return s;
         } catch (JSONException e) { return null; }
@@ -87,8 +95,10 @@ final class Lan {
 
         Finder(int port) throws IOException {
             socket = new DatagramSocket(null);
-            socket.setReuseAddress(true);
-            socket.bind(new InetSocketAddress(port));
+            try {
+                socket.setReuseAddress(true);
+                socket.bind(new InetSocketAddress(port));
+            } catch (IOException e) { socket.close(); throw e; }
             Thread t = new Thread(this::run, "lan-busca");
             t.setDaemon(true);
             t.start();
@@ -101,8 +111,15 @@ final class Lan {
                     DatagramPacket p = new DatagramPacket(b, b.length);
                     socket.receive(p);
                     Seen s = parse(b, p.getLength(), p.getAddress().getHostAddress(), System.currentTimeMillis());
-                    if (s != null) synchronized (this) { seen.put(s.ip + ":" + s.port, s); }
-                } catch (IOException e) { if (!on) return; }
+                    if (s == null || !near(p.getAddress())) continue;
+                    synchronized (this) {
+                        rooms();                            // solta as vencidas antes de contar
+                        if (seen.size() < MAX_SEEN || seen.containsKey(s.ip + ":" + s.port)) seen.put(s.ip + ":" + s.port, s);
+                    }
+                } catch (IOException e) {
+                    if (!on) return;
+                    try { Thread.sleep(100); } catch (InterruptedException i) { return; }
+                }
             }
         }
 
@@ -113,6 +130,50 @@ final class Lan {
         }
 
         void close() { on = false; socket.close(); }
+    }
+
+    private static boolean nick(String s) { return s.length() >= 2 && s.length() <= 14 && s.matches("[\\p{L}\\p{N} ._-]+"); }
+    private static boolean in(JSONObject o, String k, long a, long b) {
+        Object v = o.opt(k);
+        double d = v instanceof Number ? ((Number) v).doubleValue() : Double.NaN;
+        return d == Math.rint(d) && d >= a && d <= b;
+    }
+    private static boolean word(JSONObject o, String k, String all) { String s = o.optString(k); return !s.isEmpty() && (" " + all + " ").contains(" " + s + " "); }
+    private static boolean lanes(JSONObject o) { return in(o, "lanes", 2, 6) && o.optInt("lanes") != 3; }
+
+    /** O anfitrião é o aparelho de outra pessoa, não o nosso servidor: mensagem fora do combinado não chega às telas. */
+    static boolean sane(JSONObject m, JSONObject room, double now) {
+        switch (m.optString("t")) {
+            case "room": {
+                org.json.JSONArray p = m.optJSONArray("players");
+                if (p == null || p.length() < 1 || p.length() > 2 || !in(m, "you", 0, p.length() - 1) || !m.optString("room").matches("[A-Z]{4}")
+                    || !word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || !lanes(m) || m.optString("song").length() > 80) return false;
+                for (int i = 0; i < p.length(); i++) {
+                    JSONObject q = p.optJSONObject(i);
+                    if (q == null || !nick(q.optString("name")) || !in(q, "diff", 0, 3) || !(q.opt("ready") instanceof Boolean) || !(q.opt("online") instanceof Boolean)) return false;
+                }
+                return true;
+            }
+            case "load": return room != null && room.optJSONArray("players").length() == 2 && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo");
+            case "go": return m.opt("at") instanceof Number && Math.abs(m.optDouble("at") - now) < 30000;
+            case "state": return in(m, "score", 0, 1000000000000L) && in(m, "mult", 1, 1 << 20) && in(m, "rock", 0, 1000) && (!m.has("team") || in(m, "team", 0, 1000));
+            case "team": return in(m, "rock", 0, 1000);
+            case "hurt": return word(m, "power", "breu corda susto");
+            case "left": return nick(m.optString("name"));
+            case "err": return m.has("code") && m.optString("text").length() <= 160;
+            case "result": {
+                org.json.JSONArray p = m.optJSONArray("players");
+                if (room == null || p == null || p.length() < 1 || p.length() > 2 || !in(m, "you", 0, p.length() - 1) || !word(m, "mode", "dupla duelo") || !in(m, "team", 0, 2000000000000L)) return false;
+                for (int i = 0; i < p.length(); i++) {
+                    JSONObject q = p.optJSONObject(i);
+                    if (q == null || !nick(q.optString("name")) || !in(q, "score", 0, 1000000000000L)) return false;
+                    for (String k : new String[] {"hits", "best", "pct"}) if (!q.isNull(k) && !in(q, k, 0, 100000)) return false;
+                }
+                return true;
+            }
+            case "lost": case "back": return true;          // estas são do próprio aparelho
+            default: return false;
+        }
     }
 
     private Lan() { }

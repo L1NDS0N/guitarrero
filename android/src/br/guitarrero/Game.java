@@ -65,8 +65,8 @@ final class Game implements Rules.Events {
     private final Online wan;                               // o servidor da internet (ou null)
     private Online net;                                     // a conexão em uso: wan ou a sala da Wi-Fi
     private boolean lan;
-    private LanHost lanHost;
-    private Lan.Finder finder;
+    private volatile LanHost lanHost;
+    private volatile Lan.Finder finder;
     private JSONObject room, over;                          // sala atual e resultado da partida em rede
     private boolean match;
     private int mDiff, mLanes;
@@ -288,6 +288,9 @@ final class Game implements Rules.Events {
     private volatile boolean left;
     void pause() {
         feel.stop();
+        stopFind();                                         // fora da tela, não escuta a rede nem segura o MulticastLock
+        LanHost h = lanHost;
+        if (h != null) { left = true; h.close(); }          // o desenho pode parar já: a sala não fica anunciada sem dono
         if (match || room != null) { left = true; return; }  // na sala não há pausa: sair do app é sair da sala
         if (screen != Screen.PLAY) return;
         headline = words.pick("pause");
@@ -876,8 +879,12 @@ final class Game implements Rules.Events {
     String resultText() { JSONObject o = over; return o == null ? null : o.toString(); }
 
     private void network(long t) {
-        if (left) { left = false; if (room != null || match) leaveRoom(); }
-        for (JSONObject m; net != null && (m = net.inbox.poll()) != null; ) try { message(m, t); }
+        if (left) { left = false; if (room != null || match) leaveRoom(); else closeLan(); }
+        if (screen == Screen.FIND && finder == null) { screen = Screen.ONLINE; focus = -1; }       // saiu do app procurando
+        for (JSONObject m; net != null && (m = net.inbox.poll()) != null; ) try {
+            if (!lan || Lan.sane(m, room, net.now())) message(m, t);
+            else host.log("LAN mensagem recusada " + m.optString("t"));
+        }
         catch (JSONException e) { host.log("ERRO mensagem " + m); }
     }
 
@@ -991,7 +998,7 @@ final class Game implements Rules.Events {
         if (lanHost != null) lanHost.close();
         lanHost = null;
     }
-    private void stopFind() {
+    private synchronized void stopFind() {                  // o pause vem da linha da interface; o resto, da do desenho
         if (finder == null) return;
         finder.close();
         finder = null;
@@ -1010,8 +1017,10 @@ final class Game implements Rules.Events {
         if (!nick()) return;
         closeLan();
         try {
-            lanHost = new LanHost(catalog());
-            int port = lanHost.start();
+            LanHost h = new LanHost(catalog());
+            int port;
+            try { port = h.start(); } catch (IOException e) { h.close(); throw e; }
+            lanHost = h;
             useLan("ws://127.0.0.1:" + port);
             notice = "Abrindo a sala...";
             net.enter(Online.msg("create", "name", name), name);
@@ -1024,8 +1033,7 @@ final class Game implements Rules.Events {
         if (!nick()) return;
         closeLan();
         try {
-            host.wifi().lock(true);
-            finder = new Lan.Finder(Lan.PORT);
+            synchronized (this) { finder = new Lan.Finder(Lan.PORT); host.wifi().lock(true); }
             notice = "";
             screen = Screen.FIND;
             focus = -1;
@@ -1043,7 +1051,8 @@ final class Game implements Rules.Events {
     }
     private void drawFind() {
         List<Lan.Seen> l = new ArrayList<>();
-        if (finder != null) for (Lan.Seen s : finder.rooms()) if (s.open()) l.add(s);
+        Lan.Finder f = finder;
+        if (f != null) for (Lan.Seen s : f.rooms()) if (s.open()) l.add(s);
         float x = vw / 2 - 190, y = card(430, 330, "Na mesma Wi-Fi");
         if (l.isEmpty()) a.text("Procurando salas... Peça para abrirem uma.", vw / 2, y + 100, 14, Art.INK, 0, false, false);
         for (int i = 0; i < l.size() && i < 4; i++) {

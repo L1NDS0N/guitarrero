@@ -28,7 +28,7 @@ const server = http.createServer((q, r) => {
 
 function data() {                                           // notas válidas e cópia igual à fonte
   const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/catalog.json')));
-  for (const f of ['catalog.json', 'server.json', 'phrases.json', ...cat.songs.map(s => s.chart)])
+  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', ...cat.songs.map(s => s.chart)])
     assert.deepStrictEqual(fs.readFileSync(path.join(ROOT, 'shared', f)), fs.readFileSync(path.join(WEB, 'data', f)), `${f}: web/data diferente de shared`);
   for (const s of cat.songs) {
     const ch = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared', s.chart)));

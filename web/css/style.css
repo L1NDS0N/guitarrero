@@ -57,6 +57,7 @@ button:disabled { opacity: .5; cursor: default; }
 #menu footer button:hover { color: var(--brasa); }
 .dedo { display: none; }
 
+.rosto { flex: none; display: inline-block; width: 48px; aspect-ratio: 1; background: url(../assets/retratos.webp) 0 0 / 500% 400%; }
 .opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .opcoes button { flex: 1 0 auto; padding: 4px 10px; }
 #botao-pausa { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 48px; min-height: 48px; padding: 0; opacity: .8; }

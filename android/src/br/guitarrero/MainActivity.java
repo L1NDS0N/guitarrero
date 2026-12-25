@@ -64,6 +64,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             o.inScaled = false;
             org.json.JSONObject where = new org.json.JSONObject(Library.text(asset("atlas.json")));
             art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), BitmapFactory.decodeStream(asset("turma.webp"), null, o), where, plain, fancy);
+            art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
+            art.names = new Names(Library.text(asset("nomes.json")));
             Yard.load(bytes(asset("cena.bin")), where);
             String server = new org.json.JSONObject(Library.text(asset("server.json"))).optString("url"), test = getIntent().getStringExtra("servidor");
             if (test != null && test.matches("http://(127\\.0\\.0\\.1|10\\.0\\.2\\.2):\\d+")) server = test;       // só servidor local, para testes

@@ -28,6 +28,8 @@ final class Art {
     private final Rect row = new Rect();
     private final Path path = new Path();
     Canvas c;
+    Names names;                                            // e a folha dos rostos, na ordem deles
+    Bitmap faces;
 
     Art(Bitmap atlas, Bitmap crew, JSONObject json, Typeface plain, Typeface fancy) throws JSONException {
         this.atlas = atlas; this.crew = crew; this.plain = plain; this.fancy = fancy;
@@ -65,6 +67,14 @@ final class Art {
         img.setAlpha(alpha);
         dst.set(x, y, x + w, y + h);
         c.drawBitmap(b, null, dst, img);
+    }
+    /** Rosto de quem joga em rede; o desconhecido vira o primeiro. */
+    void face(String pic, float x, float y, float size) {
+        int i = names.at(pic), s = faces.getWidth() / Names.COLS;
+        row.set(i % Names.COLS * s, i / Names.COLS * s, (i % Names.COLS + 1) * s, (i / Names.COLS + 1) * s);
+        dst.set(x, y, x + size, y + size);
+        img.setAlpha(255);
+        c.drawBitmap(faces, row, dst, img);
     }
     void light(String n, float x, float y, float w, float h) { light(n, x, y, w, h, 1); }
     void light(String n, float x, float y, float w, float h, float a) {

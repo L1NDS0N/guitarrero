@@ -1,5 +1,5 @@
 // Teclado, controle (Gamepad API, layout padrão) e toque viram máscaras de pistas.
-import { sideOf, swipe } from './thumbs.js';
+import { sideOf, swipe, HOLD } from './thumbs.js';
 export const KEYS = { 2: ['KeyF', 'KeyJ'], 4: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'], 5: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK'],
   6: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL'] };
 // L2 6, L1 4, R1 5, R2 7, X 0, Quadrado 2: a mesma ordem do PS1
@@ -10,7 +10,8 @@ export class Input {
     this.lanes = 5;
     this.codes = new Set();
     this.touch = new Map();       // dedo -> pista
-    this.from = new Map();        // dedo -> onde encostou
+    this.from = new Map();        // dedo -> por onde passou, com a hora
+    this.last = [];
     this.swipes = 0;
     this.prev = 0;
     this.prevPad = 0;
@@ -29,13 +30,23 @@ export class Input {
   }
 
   finger(id, lane, x, y) {
-    if (lane === null) { this.touch.delete(id); this.from.delete(id); }
-    else { this.from.set(id, [x, y]); this.touch.set(id, lane); this.edge |= 1 << lane; }
+    if (lane === null) { this.touch.delete(id); this.from.delete(id); return; }
+    const s = sideOf(lane, this.lanes);
+    this.from.set(id, [[x, y, performance.now()]]);
+    this.touch.set(id, lane);
+    this.last[s] = id;                                       // só o último dedo de cada lado arrasta
+    this.swipes &= ~(3 << s * 2);
+    this.edge |= 1 << lane;
   }
 
-  drag(id, x, y) {
-    const o = this.from.get(id), bit = o ? swipe(sideOf(this.touch.get(id), this.lanes), x - o[0], y - o[1]) : 0;
-    if (bit) { this.swipes |= bit; this.from.set(id, [x, y]); }
+  drag(id, x, y, t = performance.now()) {
+    const path = this.from.get(id);
+    if (!path) return;
+    const s = sideOf(this.touch.get(id), this.lanes);
+    path.push([x, y, t]);
+    while (path[1][2] < t - HOLD) path.shift();              // descansar o dedo e escorregar devagar não é arrastar
+    const bits = this.last[s] === id ? swipe(s, x - path[0][0], y - path[0][1]) : 0;
+    if (bits) { this.swipes |= bits; path.splice(0, path.length - 1); }
   }
 
   /** Vibra os controles ligados; sem controle, o celular. ms 0 para. */

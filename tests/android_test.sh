@@ -37,7 +37,7 @@ for (const f of fs.readdirSync('shared/charts')) for (const lanes of LANES) for 
   for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
     let down = 0;
     up = up.filter(u => u[0] > t || (held &= ~u[1], false));
-    while (i < notes.length && notes[i][0] + late[i] <= t) { down |= press[i]; up.push([t + 40 + notes[i][1] * rnd() * 1.2, press[i]]); if (p.notes[i].pull) pulls.push([t + rnd() * (mode === 'dedos' ? 300 : 700), p.notes[i].pull]); i++; }
+    while (i < notes.length && notes[i][0] + late[i] <= t) { down |= press[i]; const n = p.notes[i], drag = n.pull ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && 3 - d)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + 30 : 0), press[i]]); i++; }
     if (mode === 'ruim' && rnd() < 0.004) down |= 1 << Math.floor(rnd() * lanes);
     held |= down;
     let swipes = 0;
@@ -49,7 +49,7 @@ for (const f of fs.readdirSync('shared/charts')) for (const lanes of LANES) for 
     now = t;
     while (beat + 1 < chart.beats.length && chart.beats[beat + 1] <= t) beat++;
     feel.step(beat, chart.beats[beat], chart.bars.includes(beat), t, p);
-    if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars, p.cord.reduce((a, c) => a * 3 + c.kind + c.t / 1000, 0)]);
+    if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars, p.gone.length, p.slipFlash, p.cord.reduce((a, c) => a * 3 + c.kind + c.t / 1000, 0)]);
   }
   if (mode === 'dedos' && p.hits < p.first * 0.9) throw new Error(`dedos: ${p.hits} de ${p.first}`);
   out.push({ felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });

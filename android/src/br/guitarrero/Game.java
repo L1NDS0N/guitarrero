@@ -74,6 +74,8 @@ final class Game implements Rules.Events {
     private final List<float[]> taps = new ArrayList<>();
     private final List<Key> keys = new ArrayList<>();
     private final List<double[]> edges = new ArrayList<>();             // instante na música, apertos novos, pistas seguradas, arrastos (Thumbs)
+    private final Map<Integer, java.util.ArrayDeque<float[]>> paths = new HashMap<>();      // por onde cada dedo passou, com a hora
+    private final int[] lastFinger = {-1, -1};
     private int padHeld, prevHeld;
     private float dragY, scroll;
     private boolean dragged;
@@ -126,12 +128,21 @@ final class Game implements Rules.Events {
                 if (m == 0) { if (y > 50) keys.add(Key.STAR); return; }
             } else if (old == null) return;
             else {
-                int s = Thumbs.swipe(Thumbs.side(Integer.numberOfTrailingZeros((int) old[0]), nowLanes()), x - old[1], y - old[2]);
-                if (s != 0) { old[1] = x; old[2] = y; edge(0, s); }
+                java.util.ArrayDeque<float[]> way = paths.get(id);
+                float t = (float) pos();
+                way.add(new float[] {x, y, t});
+                while (second(way)[2] < t - Thumbs.HOLD) way.poll();      // descansar o dedo e escorregar devagar não é arrastar
+                int side = Thumbs.side(Integer.numberOfTrailingZeros((int) old[0]), nowLanes());
+                int s = lastFinger[side] == id ? Thumbs.swipe(side, x - way.peek()[0], y - way.peek()[1]) : 0;
+                if (s != 0) { while (way.size() > 1) way.poll(); edge(0, s); }
                 if (m == 0 || rules.dragging()) return;     // na nota de arrastar, passar por cima de outro botão não é apertar
             }
             if (old != null && (int) old[0] == m) return;
             fingers.put(id, new float[] {m, x, y});
+            java.util.ArrayDeque<float[]> way = new java.util.ArrayDeque<>();
+            way.add(new float[] {x, y, (float) pos()});
+            paths.put(id, way);
+            lastFinger[Thumbs.side(Integer.numberOfTrailingZeros(m), nowLanes())] = id;        // só o último dedo de cada lado arrasta
             edge(m & ~(old == null ? 0 : (int) old[0]));     // escorregar para outro botão também conta
             return;
         }
@@ -143,6 +154,11 @@ final class Game implements Rules.Events {
         } else { fingers.remove(id); if (!dragged) taps.add(new float[] {x, y}); }
     }
 
+    private static float[] second(java.util.ArrayDeque<float[]> way) {
+        java.util.Iterator<float[]> i = way.iterator();
+        i.next();
+        return i.next();
+    }
     synchronized void pad(int button, boolean down) {
         int bit = 1 << button, old = padHeld;
         padHeld = down ? padHeld | bit : padHeld & ~bit;

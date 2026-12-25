@@ -163,7 +163,7 @@ public final class Check {
                 JSONArray e = want.getJSONArray(w++);
                 double cords = 0;
                 for (int l = 0; l < r.lanes; l++) cords = cords * 3 + r.cord[l] + r.cordAt[l] / 1000;
-                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), cords};
+                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
             }
             must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");
@@ -501,7 +501,7 @@ public final class Check {
         Board b = new Board(null);
         b.size(800, 5);
         int pulls = 0; boolean seen = false;
-        for (int k = 0; k < 40; k++) {
+        for (int k = 0; k < 24; k++) {
             Rules.Note n = r.notes[k];
             p.until(() -> p.snd.pos >= n.ms, 16, "nota");
             must(Integer.bitCount(n.mask) == (k % 5 == 0 ? 1 : 2), "botões na nota " + k);
@@ -522,6 +522,28 @@ public final class Check {
             for (int l = 0; l < 5; l++) p.g.touch(l, 0, 0, 2);
             p.step(16);
             must(n.st == 1 && r.misses == 0, "nota " + k + ": " + n.st + ", " + r.misses + " erros");
+        }
+        // o que não é arrastar: ficar parado, deslizar devagar, deslizar antes de tocar, ir para o lado errado
+        for (int bad = 0; bad < 4; bad++) {
+            int k = -1;
+            for (int i = r.first; i < r.notes.length && k < 0; i++) if (r.notes[i].pull != null && r.notes[i].ms > p.snd.pos + 500) k = i;
+            Rules.Note n = r.notes[k];
+            for (int i = r.first; i < k; i++) r.notes[i].st = 1;
+            p.until(() -> p.snd.pos >= n.ms - 40, 16, "nota do teste " + k);
+            int was = r.misses;
+            if (bad == 2) { for (int l = 0; l < 5; l++) if ((n.mask >> l & 1) != 0) p.g.touch(l, b.pads[l][0], b.pads[l][1] , 0); for (int l = 0; l < 5; l++) p.g.touch(l, 0, 0, 2); }
+            else for (int l = 0; l < 5; l++) if ((n.mask >> l & 1) != 0) p.g.touch(l, b.pads[l][0], b.pads[l][1], 0);
+            for (int step = 1; step <= 30 && n.st != 2; step++) {
+                p.step(16);
+                if (bad == 1 || bad == 3) for (int l = 0; l < 5; l++) if ((n.mask >> l & 1) != 0) {
+                    int s = Thumbs.side(l, 5), d = bad == 1 ? step : step * 8;
+                    boolean in = (n.pull[s] == Thumbs.IN) == (bad == 1);
+                    p.g.touch(l, b.pads[l][0] + (in ? s == 1 ? -d : d : 0), b.pads[l][1] - (in ? 0 : d), 1);
+                }
+            }
+            must(n.st == 2 && r.misses > was && r.slipFlash > 0, "não arrastou de verdade e valeu, caso " + bad + ": " + n.st);
+            for (int l = 0; l < 5; l++) p.g.touch(l, 0, 0, 2);
+            p.step(16);
         }
         System.out.println("  ok   arrastar: " + pulls + " combinações com dois polegares");
     }

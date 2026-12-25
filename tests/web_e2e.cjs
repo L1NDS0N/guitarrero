@@ -404,9 +404,23 @@ const cases = {
     assert.strictEqual(await a.locator('#rostos [aria-pressed=true]').count(), 1);
     assert.match(await a.locator('[data-rosto=saci]').evaluate(e => getComputedStyle(e).backgroundImage), /retratos/);
     await shot(a, 'rostos');
+    await a.click('#fechar-galeria');
     await a.fill('#apelido', 'Guitarrista Arretado'); await a.click('#criar');
     await a.waitForFunction(() => guitarrero.screen === 'sala');
-    await b.click('#abrir-duelo'); await b.click('#rosto'); await b.click('[data-rosto=mula]'); await shot(b, 'rostos-celular');
+    const seen = l => b.evaluate(l => l.filter(s => { const r = document.querySelector(s).getBoundingClientRect(); const d = document.querySelector(s).closest('dialog').getBoundingClientRect(); return !r.height || r.top < d.top + 8 || r.bottom > d.bottom - 8; }), l);
+    await b.click('#abrir-duelo'); await shot(b, 'nome-celular');
+    assert.deepStrictEqual(await seen(['#rosto', '#apelido', '#criar', '#codigo', '#entrar button']), [], 'fora da tela sem rolar');
+    await b.focus('#rosto'); await b.keyboard.press('Enter');
+    const face = () => b.evaluate(() => document.activeElement.dataset.rosto ?? document.activeElement.id);
+    await b.focus('[data-rosto=guitarrista]'); await b.keyboard.press('ArrowRight'); assert.strictEqual(await face(), 'baixista');
+    await b.keyboard.press('ArrowDown'); assert(!['baixista', 'zabumbeira', 'fechar-galeria'].includes(await face()), await face());
+    await b.evaluate(() => { window.held = 0; navigator.getGamepads = () => [{ index: 0, mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!(window.held >> i & 1), value: window.held >> i & 1 })) }]; });
+    const press = async i => { for (const v of [1 << i, 0]) { await b.evaluate(v => { window.held = v; }, v); await b.waitForTimeout(120); } };       // o mesmo, no controle
+    await b.focus('[data-rosto=lobisomem]'); await press(13); await press(12); await press(15); assert.strictEqual(await face(), 'mula');
+    await press(0); assert.strictEqual(await b.locator('[data-rosto=mula]').getAttribute('aria-pressed'), 'true');
+    await shot(b, 'rostos-celular');
+    assert.deepStrictEqual(await seen(['#galeria-titulo', '[data-rosto=radio]', '#fechar-galeria']), [], 'galeria fora da tela');
+    await press(1); await b.waitForFunction(() => document.querySelector('#online').open && document.activeElement.id === 'rosto');
     await b.fill('#apelido', 'Guitarrista Arretado'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
     await b.waitForFunction(() => guitarrero.screen === 'sala');
     assert.match(await b.textContent('#sala-gente li:nth-child(2)'), /^Guitarrista Arretado 2 \(você\)/);

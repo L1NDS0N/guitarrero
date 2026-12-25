@@ -5,6 +5,7 @@ import { drawWood, RAIL } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { chordAt, chordColor, boardColor } from './chords.js';
 import { APPROACH, SP, HOPO, SP_MIN, SP_MAX, ROCK_MAX } from './game.js';
+import { face } from './perfil.js';
 
 const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
 const COLOR = ['40,230,80', '255,50,50', '255,220,40', '60,130,255', '255,145,30', '186,70,255'];
@@ -271,13 +272,19 @@ export const POWER_ART = { breu: 'POW_BREU', corda: 'POW_CORDA', susto: 'LOBO0' 
 
 // Placar da outra pessoa da sala
 function drawMate(c, p, mate) {
-  spr(c, 'SIGN', 4, 196, 130, 74);
-  text(c, mate.name, 14, 211, 13, mate.online ? '#ffe6b0' : '#a89a8a');
-  if (mate.talking) for (let i = 0; i < 3; i++) { const h = 5 + 4 * Math.abs(Math.sin(performance.now() / 90 + i * 1.7)); c.fillStyle = '#9fe06a'; c.fillRect(108 + i * 5, 211 - h / 2, 3, h); }
-  text(c, mate.score.toLocaleString('pt-BR'), 122, 238, 14, '#ffe6b0', 'right');
-  text(c, mate.online ? `${mate.mult}x` : 'caiu', 14, 240, mate.online && mate.mult < 100 ? 18 : 13, '#d8c4ae', 'left');
-  if (p.mode === 'dupla') text(c, `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`, 16, 190, 13, '#ffd36a');
-  else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(14, 252, 108, 6); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(14, 252, 108 * mate.rock / ROCK_MAX, 6); }
+  spr(c, 'SIGN', 4, 184, 130, 86);
+  c.font = '13px "Germania One"';
+  let name = mate.name;
+  while (c.measureText(name).width > 108) name = `${name.replace(/\.{3}$/, '').slice(0, -1).trim()}...`;
+  text(c, name, 14, 200, 13, mate.online ? '#ffe6b0' : '#a89a8a');
+  if (!mate.online) c.globalAlpha = 0.45;
+  face(c, mate.pic, 12, 209, 38);
+  c.globalAlpha = 1;
+  if (mate.talking) for (let i = 0; i < 3; i++) { const h = 5 + 4 * Math.abs(Math.sin(performance.now() / 90 + i * 1.7)); c.fillStyle = '#9fe06a'; c.fillRect(108 + i * 5, 241 - h / 2, 3, h); }
+  text(c, mate.score.toLocaleString('pt-BR'), 122, 226, 14, '#ffe6b0', 'right');
+  text(c, mate.online ? `${mate.mult}x` : 'caiu', 56, 241, 14, '#d8c4ae', 'left');
+  if (p.mode === 'dupla') text(c, `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`, 16, 177, 13, '#ffd36a');
+  else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(14, 250, 108, 4); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(14, 250, 108 * mate.rock / ROCK_MAX, 4); }
 }
 
 export function drawHud(c, p, now, len, keys, mate) {

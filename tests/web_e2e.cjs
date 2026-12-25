@@ -392,6 +392,38 @@ const cases = {
     assert.deepStrictEqual(lost, []);
     return [a, 'abre na origem do WebView, liga, fala e escuta, e passa o placar'];
   },
+  async 'nome e rosto'() {                                    // sorteio, galeria, sala e partida, com o nome mais comprido num celular de 640
+    const a = await open('?auto'), b = await open('');
+    await b.setViewportSize({ width: 640, height: 360 });
+    await a.click('#abrir-duelo');
+    const drawn = await a.inputValue('#apelido');
+    assert(drawn.length > 2 && drawn.length <= 20, drawn);
+    assert(await a.evaluate(() => !JSON.stringify(localStorage).includes(document.querySelector('#apelido').value)), 'nome só vale depois de entrar numa sala');
+    await a.click('#sortear'); assert.notStrictEqual(await a.inputValue('#apelido'), drawn);
+    await a.click('#rosto'); await a.click('[data-rosto=saci]');
+    assert.strictEqual(await a.locator('#rostos [aria-pressed=true]').count(), 1);
+    assert.match(await a.locator('[data-rosto=saci]').evaluate(e => getComputedStyle(e).backgroundImage), /retratos/);
+    await shot(a, 'rostos');
+    await a.fill('#apelido', 'Guitarrista Arretado'); await a.click('#criar');
+    await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await b.click('#abrir-duelo'); await b.click('#rosto'); await b.click('[data-rosto=mula]'); await shot(b, 'rostos-celular');
+    await b.fill('#apelido', 'Guitarrista Arretado'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
+    await b.waitForFunction(() => guitarrero.screen === 'sala');
+    assert.match(await b.textContent('#sala-gente li:nth-child(2)'), /^Guitarrista Arretado 2 \(você\)/);
+    assert.notStrictEqual(await b.evaluate(() => getComputedStyle(document.querySelector('#sala-gente li:nth-child(1) .rosto')).backgroundPosition), await b.evaluate(() => getComputedStyle(document.querySelector('#sala-gente li:nth-child(2) .rosto')).backgroundPosition));
+    await shot(b, 'rostos-sala');
+    await a.selectOption('#sala-musica', { label: 'Coco do Lobisomem' });
+    await a.click('#sala-pronto'); await b.click('#sala-pronto');
+    for (const p of [a, b]) await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    await at(b, 4000); await shot(b, 'rostos-jogo');
+    await a.waitForFunction(() => /venceu o duelo/.test(document.querySelector('#fim-titulo').textContent), null, { timeout: 90000 });
+    await b.waitForFunction(() => /Guitarrista Arretado venceu/.test(document.querySelector('#fim-titulo').textContent));
+    assert.strictEqual(await a.locator('#fim-dupla .rosto').count(), 2);
+    await shot(b, 'rostos-fim');
+    await a.reload(); await a.click('#abrir-duelo');
+    assert.strictEqual(await a.inputValue('#apelido'), 'Guitarrista Arretado');       // da outra vez é só confirmar
+    return [a, 'sorteia, troca, guarda, e aparece na sala, na partida e no resultado'];
+  },
   async duelo() {                                           // feitiços, e quem para de tocar perde
     const [a, b] = await Promise.all([open('?auto'), open('')]);
     await together(a, b, 'duelo', 'Coco do Lobisomem', async () => shot(b, 'sala'));

@@ -15,6 +15,7 @@ import * as studio from './studio.js';
 import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
 import { phrase, rate, setPhrases } from './phrases.js';
+import * as perfil from './perfil.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -438,7 +439,7 @@ const onNet = {
     $('#voz').close();
     snd.stop();
     const song = cat.songs.find(s => s.id === m.song), other = room.players[1 - room.you], me = match = { ...m, song };
-    mate = { name: other.name, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
+    mate = { name: perfil.shown(room.players, 1 - room.you), pic: other.pic, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
     ghost = new Ghost(); sentN = 0;
     if (await load(song) && match === me) { $('#carga-nome').textContent = `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
   },
@@ -451,11 +452,11 @@ const onNet = {
     snd.stop();
     match = mate = null;
     const tie = m.mode === 'duelo' && !m.winner;
-    $('#fim-titulo').textContent = m.failed ? phrase('over') : m.mode === 'dupla' ? 'Eita dupla arretada!' : tie ? 'Empate!' : m.won ? 'Você venceu o duelo!' : `${m.winner} venceu o duelo`;
+    $('#fim-titulo').textContent = m.failed ? phrase('over') : m.mode === 'dupla' ? 'Eita dupla arretada!' : tie ? 'Empate!' : m.won ? 'Você venceu o duelo!' : `${perfil.shown(m.players, 1 - m.you)} venceu o duelo`;
     $('#fim-estrelas').textContent = m.mode === 'dupla' ? `${m.team.toLocaleString('pt-BR')} pontos` : '';
     $('#fim-dados').hidden = true;
     const t = $('#fim-dupla');
-    t.replaceChildren(...m.players.map(p => { const r = document.createElement('tr'); r.append(node('th', p.name), node('td', p.score.toLocaleString('pt-BR')), node('td', p.left ? 'saiu' : p.failed ? 'apagou' : p.pct === null ? '' : `${p.pct}%`)); return r; }));
+    t.replaceChildren(...m.players.map((p, i) => { const r = document.createElement('tr'), who = node('th', ''); who.append(perfil.wear(node('span', ''), p.pic), perfil.shown(m.players, i)); r.append(who, node('td', p.score.toLocaleString('pt-BR')), node('td', p.left ? 'saiu' : p.failed ? 'apagou' : p.pct === null ? '' : `${p.pct}%`)); return r; }));
     $('#fim-solo').hidden = true; $('#fim-sala').hidden = false;
     show('fim');
   },
@@ -473,7 +474,10 @@ function drawRoom() {
   $('#sala-codigo').textContent = room.room;
   $('#sala-gente').replaceChildren(...[0, 1].map(i => {
     const p = room.players[i];
-    return node('li', p ? `${p.name}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : 'Esperando alguém entrar com o código...', p?.ready ? 'pronto' : '');
+    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : 'Esperando alguém entrar com o código...');
+    if (p) li.append(perfil.wear(node('span', ''), p.pic));
+    li.append(say);
+    return li;
   }));
   const song = $('#sala-musica');
   if (!song.options.length) song.append(...cat.songs.filter(s => !s.own).map(s => new Option(s.title, s.id)));
@@ -506,6 +510,27 @@ function askRanking() {
   net.ask({ t: 'top', song: $('#ranking-musica').value, diff: opt.diff, lanes: opt.lanes });
 }
 
+/** Nome e rosto de quem joga daqui: na primeira vez já vêm sorteados. O nome só vale depois de entrar numa sala; até lá, nada vai para o ranking. */
+function setupProfile() {
+  const name = $('#apelido'), box = $('#rostos'), draw = () => {
+    perfil.wear($('#rosto'), opt.pic);
+    $('#rosto').setAttribute('aria-label', `Seu rosto: ${perfil.label(opt.pic)}. Trocar`);
+    for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.rosto === opt.pic);
+  };
+  const first = perfil.draw();
+  name.value = opt.name || first.name;
+  if (!perfil.faces().includes(opt.pic)) { opt.pic = first.pic; store(); }
+  box.replaceChildren(...perfil.faces().map(k => {
+    const b = perfil.wear(node('button', ''), k);
+    b.type = 'button'; b.dataset.rosto = k; b.title = perfil.label(k); b.setAttribute('aria-label', b.title);
+    b.onclick = () => { opt.pic = k; store(); draw(); };
+    return b;
+  }));
+  $('#rosto').onclick = () => { box.hidden = !box.hidden; $('#rosto').setAttribute('aria-expanded', !box.hidden); };
+  $('#sortear').onclick = () => { const p = perfil.draw(name.value); name.value = p.name; opt.pic = p.pic; store(); draw(); };
+  draw();
+}
+
 let wanted = null;                                         // modo escolhido no menu, para a sala que a pessoa criar
 function openOnline(mode) {
   if (mode) wanted = mode;
@@ -520,14 +545,15 @@ function setupNet(url) {
   voice = new Voice({ opt, store, send: m => net.send(m), state: s => mateState(unpack(s)), seen: () => $('#abrir-voz').textContent = voice.how === 'convite' ? 'Voz: estão chamando' : 'Voz', hear: on => { if (mate) mate.talking = on; snd.lower(on && opt.vduck); drawTalk(on); } });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   const name = $('#apelido');
-  name.value = opt.name;
+  setupProfile();
   const go = m => {
-    opt.name = name.value.trim();
-    if (opt.name.length < 2) return warn('Escolha um apelido de 2 a 14 letras.');
+    const nick = perfil.clean(name.value);
+    if (nick.length < 2) return warn('Escolha um nome de 2 a 20 letras.');
+    opt.name = nick;
     store();
     snd.wake();
     warn('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
-    net.enter({ ...m, name: opt.name });
+    net.enter({ ...m, name: opt.name, pic: opt.pic });
   };
   $('#abrir-dupla').onclick = () => { warn(''); openOnline('dupla'); };
   $('#abrir-duelo').onclick = () => { warn(''); openOnline('duelo'); };
@@ -808,9 +834,10 @@ function setup() {
 try {
   const server = fetch(`${DATA}server.json`).then(r => r.json()).catch(() => ({}));
   const words = fetch(`${DATA}phrases.json`).then(r => r.json()).then(setPhrases);
+  const nicks = fetch(`${DATA}nomes.json`).then(r => r.json()).then(perfil.setNames);
   [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(gpu($('#quintal'), sharp)).then(() => loadYard($('#quintal'))),
     ...['Germania One', 'Sancreek'].map(f => document.fonts.load(`20px "${f}"`))]);
-  await words;
+  await words; await nicks;
   c = canvas.getContext('2d', { alpha: yardGL() });
   if (sharp) keepSharp();
   setup();

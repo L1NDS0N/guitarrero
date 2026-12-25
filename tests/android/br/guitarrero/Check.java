@@ -35,6 +35,7 @@ public final class Check {
         public void duck(boolean d) { }
         public void fx(String n, float r, float v) { fx.add(n); }
         public void ambience(boolean a) { }
+        boolean wide; public void wide(boolean w) { wide = w; }
     }
 
     /** Um aparelho: tela virtual de largura vw. */

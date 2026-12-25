@@ -129,7 +129,7 @@ static void press_sp(Player *p) {
 		ignite(o);
 	}
 	ignite(p);
-	sfx_play(SFX_STARPOWER);
+	sfx_star();
 }
 
 /* ---------------------------------------------------------------- CPU */

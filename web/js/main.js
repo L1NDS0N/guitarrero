@@ -209,7 +209,7 @@ function restart(delay = 0) {
   play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.split, easy: opt.pulls }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
-    else if (ev === 'star') snd.play('starpower', 1, 0.7);
+    else if (ev === 'star') snd.star();
     else if (ev === 'msg') say(x, performance.now());
     else if (ev === 'phrase') say(phrase(x), performance.now());
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
@@ -337,6 +337,7 @@ function frame(t) {
     if (!snd.running() && !match) return pause();
     play.step(now, held, down, swipes);
     if (cmds.includes('star')) play.star();
+    snd.wide(play.spOn);
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);
     feel.step(bi, chart.beats[bi], chart.barSet.has(bi), now, play);

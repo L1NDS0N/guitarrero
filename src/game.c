@@ -113,6 +113,7 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 
 	SceneState sc = {.mult = 2, .playing = 1, .zoom = g.split ? 0 : 4096, .split = g.split, .boss = battle ? g.su.boss : 0};
 	scene_reset(sc.zoom);
+	sfx_wide(0);
 	sfx_ambience(0);
 	song_duck(0);
 	song_start(song->track);
@@ -158,6 +159,7 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 		sc.mult   = g.now < 3000 ? 2 : combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
 		sc.lamp   = hud_light;                    // a luz da batida alcança o horizonte; a do quadro anterior
 		sc.star   = pl[0].sp_on || (g.split && pl[1].sp_on);
+		sfx_wide(sc.star);
 		sc.solo   = in_solo(g.now);
 		sc.sing   = g.lyr_i < lyrics->count && g.now >= (int) lyrics->line[g.lyr_i].start;
 		sc.scared = pl[0].rock < ROCK_RED;

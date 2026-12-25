@@ -14,7 +14,7 @@ import numpy as np
 from common import ROOT, find_audio
 
 SR = 22050
-NAMES = ["miss", "ambience", "starpower", "gameover"]
+NAMES = ["miss", "ambience", "starpower", "gameover", "miss2", "go"]
 FILT = np.array([(0, 0), (60, 0), (115, -52), (98, -55), (122, -60)])
 
 
@@ -139,7 +139,7 @@ def main(outdir):
             pcm = (np.sin(ph) + .5 * np.sin(2 * ph) + .3 * np.sin(3 * ph)) * np.sin(np.pi * t / .9) ** .5
         else:
             pcm = globals()["syn_" + name](rng)
-        pcm = pcm[:SR * 6 if name == "miss" else SR * 9]
+        pcm = pcm[:SR * 9]
         pcm = pcm / max(1e-6, np.abs(pcm).max()) * (.5 if name == "ambience" else .95)
         data = adpcm(pcm, loop=name == "ambience")
         vag = struct.pack(">4sIIII", b"VAGp", 32, 0, len(data), SR).ljust(32, b"\0") + name.encode().ljust(16, b"\0") + data
@@ -149,8 +149,8 @@ def main(outdir):
         blobs.append(data)
         off += len(data)
         print(f"  sfx {name:10s} {len(pcm) / SR:5.2f}s {len(data) // 1024:4d} KB  <- {src.name if src else 'síntese'}")
-    if off > 500 * 1024:
-        raise SystemExit(f"ERRO: efeitos somam {off // 1024} KB e não cabem nos 512 KB da SPU")
+    if off > 460 * 1024:                                         # o fim da memória é da reverberação (audio.c)
+        raise SystemExit(f"ERRO: efeitos somam {off // 1024} KB e não cabem na SPU, com a reverberação")
     head = struct.pack("<4I", len(NAMES), 0, 0, 0) + b"".join(struct.pack("<4I", *e) for e in entries)
     (outdir / "SFX.PAK").write_bytes(head.ljust(base, b"\0") + b"".join(blobs))
 

@@ -13,4 +13,5 @@ interface Sound {
     void duck(boolean on);
     void fx(String name, float rate, float vol);
     void ambience(boolean on);
+    void wide(boolean on);                                                  // a música se abre no modo azul
 }

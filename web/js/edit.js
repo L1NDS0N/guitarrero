@@ -15,11 +15,13 @@ function tickOf(beats, ms) {
   return Math.abs(t - g) <= 2 ? g : t;
 }
 export const open = chart => ({ beats: chart.beats, notes: chart.notes.map(d => tidy(d.map(n => { const t = tickOf(chart.beats, n[0]); return [t, n[1] ? tickOf(chart.beats, n[0] + n[1]) - t : 0, n[5]]; }), endOf(chart.beats))) });
-/** O chart com as notas do doc. Dificuldade em que ninguém mexeu sai igual, número por número. */
+/** O chart com as notas do doc. Dificuldade em que ninguém mexeu sai igual, número por número, e o que não é nota de guitarra (parts, letra...) passa intacto. */
 export function close(doc, chart) {
-  const was = open(chart).notes, last = Math.max(0, ...doc.notes.map(d => (d.length ? d[d.length - 1][0] : 0)));
-  return { ...chart, notes: doc.notes.map((d, i) => (same(d, was[i]) ? chart.notes[i] : rows(d, last, t => Math.round(timeAt(doc.beats, t))))) };
+  const was = open(chart).notes, last = lastOf(doc);
+  return { ...chart, notes: doc.notes.map((d, i) => (same(d, was[i]) ? chart.notes[i] : toRows(doc, d, last))) };
 }
+const lastOf = doc => Math.max(0, ...doc.notes.map(d => (d.length ? d[d.length - 1][0] : 0)));
+const toRows = (doc, d, last) => rows(d, last, t => Math.round(timeAt(doc.beats, t)));
 /** Só batidas e acordes: as notas são da pessoa. */
 export const blank = chart => ({ ...chart, notes: [[], [], [], []] });
 /** Total por dificuldade, para a ficha da música. */
@@ -84,3 +86,34 @@ export function stretch(doc, d, tick, len) {
 }
 /** Refaz Fácil, Médio e Difícil a partir do Expert. */
 export const ease = doc => ({ ...doc, notes: [...easier(doc.notes[3], doc.beats), doc.notes[3]] });
+
+/* ------------------------------------------------ ajuda da tela (desk.js) */
+
+/** A nota encostada em tick, ou null. */
+export const at = (doc, d, tick) => doc.notes[d][find(doc, d, tick)] ?? null;
+/** Onde cai um toque: na nota mais perto, até near ticks, primeiro nas que têm mask; longe de todas, na grade. */
+export function aim(doc, d, tick, mask, near, div) {
+  let best = null, far = Infinity;
+  for (const [t, , m] of doc.notes[d]) {
+    const off = Math.abs(t - tick), far2 = m & mask ? off : off + near + 1;
+    if (off <= near && far2 < far) { best = t; far = far2; }
+  }
+  return best ?? Math.min(endOf(doc.beats), snap(tick, div));
+}
+/** Próxima linha da grade para um lado (by 1 ou -1). */
+export function step(tick, div, by) {
+  const w = RES * 4 / div;
+  return by > 0 ? Math.floor(tick / w) * w + w : Math.max(0, Math.ceil(tick / w) * w - w);
+}
+/** Começo do compasso de antes ou do seguinte. Quem acabou de passar de um vai para o de trás dele. bars: índices de batida. */
+export function leap(bars, tick, by) {
+  if (by > 0) return (bars.find(b => b * RES > tick) ?? tick / RES) * RES;
+  return bars.reduce((a, b) => (b * RES < tick - RES / 2 ? b * RES : a), 0);
+}
+/** O chart com as notas de ms em diante, para testar dali. */
+export const since = (chart, ms) => ({ ...chart, notes: chart.notes.map(d => d.filter(n => n[0] >= ms)) });
+/** As notas que iriam para o arquivo são outras? was: open(chart), para não refazer a conta. */
+export function changed(doc, chart, was = open(chart)) {
+  const last = lastOf(doc);
+  return doc.notes.some((d, i) => !same(d, was.notes[i]) && !same(toRows(doc, d, last), chart.notes[i]));
+}

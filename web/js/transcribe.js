@@ -3,7 +3,9 @@
 import { harmony, changes } from './harmony.js';
 
 export const RATE = 22050;
-const HOP = 256, WIN = 1024, FPS = RATE / HOP, RES = 192, LO = 5, HI = 120, BINS = HI - LO;
+export const GEN = 1;                                     // número do gerador, igual em Transcriber.java: mudou o mapa que sai daqui, some 1, e o Estúdio oferece refazer
+export const RES = 192;                                     // partes de uma batida
+const HOP = 256, WIN = 1024, FPS = RATE / HOP, LO = 5, HI = 120, BINS = HI - LO;
 const STILL = 0.27, HOLD = 2;                               // acorde parado: menos de 27% de som novo, por dois segundos
 const TONE = 0.08, LEFT = 0.2, NEAR = 344;                  // nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s
 const EDGES = [4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190];     // limites das faixas, de 86 Hz a 4 kHz
@@ -179,11 +181,11 @@ function grid(b) {                                          // instante de cada 
   if (ms[0] > 1) ms.unshift(0);
   return ms;
 }
-function timeAt(ms, tick) {
+export function timeAt(ms, tick) {
   const i = Math.floor(tick / RES), last = ms.length - 1;
   return i >= last ? ms[last] + (tick - last * RES) * 500 / RES : ms[i] + (ms[i + 1] - ms[i]) * (tick / RES - i);
 }
-function tickAt(ms, x) {
+export function tickAt(ms, x) {
   if (x >= ms[ms.length - 1]) return (ms.length - 1) * RES;
   let a = 0, b = ms.length - 1;
   while (b - a > 1) { const m = a + b >> 1; if (ms[m] <= x) a = m; else b = m; }
@@ -312,6 +314,9 @@ function reduce(expert, ms, minMs, width, chord) {
   return kept.map(([t, len], i) => [t, i + 1 < kept.length ? Math.min(len, Math.max(0, kept[i + 1][0] - t - RES / 8)) : len, masks[i]]);
 }
 
+/** Fácil, Médio e Difícil a partir do Expert. ms: instante de cada batida. */
+export const easier = (expert, ms) => [reduce(expert, ms, 650, 3, 1), reduce(expert, ms, 340, 4, 2), reduce(expert, ms, 170, 5, 3)];
+
 function squeeze(masks, width, chord = 2) {                 // menos trilhas com o mesmo desenho da melodia
   let was = null, now = null;
   return masks.map(mask => {
@@ -348,6 +353,20 @@ function six(notes) {                                       // o laranja sobe pa
 
 /* ------------------------------------------------ resultado no formato de shared/README.md */
 
+/** Uma dificuldade, de [tick, duração, máscara de 5 trilhas] para as linhas do arquivo. last: tick da última nota da música; time: tick -> ms. */
+export function rows(set, last, time) {
+  const five = set.map(n => n[2]), two = squeeze(five, 2), four = squeeze(five, 4, 5), sixth = six(set);
+  const flags = set.map(([t, , m], i) => {                  // 1 HO-PO; 2 e 4 frase de Star Power: 2 compassos a cada 12
+    const p = Math.floor((t - RES * 32) / (RES * 48)) * RES * 48 + RES * 32, star = t >= RES * 32 && p < last - RES * 8 && t < p + RES * 8;
+    const hopo = i && t - set[i - 1][0] <= 65 && m !== set[i - 1][2] && (m & m - 1) === 0;
+    return (hopo ? 1 : 0) | (star ? 2 | (i + 1 === set.length || set[i + 1][0] >= p + RES * 8 ? 4 : 0) : 0);
+  });
+  return set.map(([t, len], i) => {
+    const a = time(t), d = len ? time(t + len) - a : 0;
+    return [a, d >= 120 ? d : 0, flags[i], two[i], four[i], five[i], sixth[i]];
+  });
+}
+
 /** pcm: mono a 22050 Hz, em qualquer escala. lead: silêncio antes da música, em ms. Erro com .code 'curta' ou 'muda'. */
 export function transcribe(pcm, lead = 0, step = () => {}) {
   const fail = code => Object.assign(new Error(code), { code });
@@ -357,22 +376,8 @@ export function transcribe(pcm, lead = 0, step = () => {}) {
   const ms = grid(findBeats(flux)), expert = expertOf(s, hit, peaks, ms, still);
   if (!expert) throw fail('muda');
   step(0.97);
-  const sets = [reduce(expert, ms, 650, 3, 1), reduce(expert, ms, 340, 4, 2), reduce(expert, ms, 170, 5, 3), expert];
-  const last = expert[expert.length - 1][0], time = tick => Math.round(timeAt(ms, tick)) + lead;
-  let end = 0;
-  const notes = sets.map(set => {
-    const five = set.map(n => n[2]), two = squeeze(five, 2), four = squeeze(five, 4, 5), sixth = six(set);
-    const flags = set.map(([t, , m], i) => {                // 1 HO-PO; 2 e 4 frase de Star Power: 2 compassos a cada 12
-      const p = Math.floor((t - RES * 32) / (RES * 48)) * RES * 48 + RES * 32, star = t >= RES * 32 && p < last - RES * 8 && t < p + RES * 8;
-      const hopo = i && t - set[i - 1][0] <= 65 && m !== set[i - 1][2] && (m & m - 1) === 0;
-      return (hopo ? 1 : 0) | (star ? 2 | (i + 1 === set.length || set[i + 1][0] >= p + RES * 8 ? 4 : 0) : 0);
-    });
-    return set.map(([t, len], i) => {
-      const a = time(t), d = len ? time(t + len) - a : 0;
-      end = Math.max(end, t + len);
-      return [a, d >= 120 ? d : 0, flags[i], two[i], four[i], five[i], sixth[i]];
-    });
-  });
+  const sets = [...easier(expert, ms), expert], last = expert[expert.length - 1][0], time = tick => Math.round(timeAt(ms, tick)) + lead;
+  const notes = sets.map(set => rows(set, last, time)), end = sets.flat().reduce((n, [t, len]) => Math.max(n, t + len), 0);
   const beats = [];
   for (let t = 0; t <= end + RES * 8; t += RES) beats.push(time(t));
   const chords = changes(harmony(pcm, beats.map(b => b - lead)), beats);

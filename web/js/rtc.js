@@ -1,12 +1,23 @@
 // Ligação direta entre as duas pessoas da sala: placar e voz por WebRTC. O Android usa este mesmo arquivo dentro do
 // WebView do sistema (voz.html). Quem está fora daqui só vê comandos e avisos: send(mensagem para o servidor) e on(tipo, dados).
+import { FILTERS, TRIAL } from './filters.js';
 const KBPS = 28, HANG = 350, GAP = 6, WAIT = 15000;
 const WHY = {
   negado: 'O microfone foi negado. Libere nas permissões e ligue a voz de novo.', falta: 'Não achei um microfone livre neste aparelho.',
-  sozinho: 'Espere a outra pessoa entrar na sala.',
+  plano: 'Este aparelho não faz os filtros. A sua voz vai normal.', sozinho: 'Espere a outra pessoa entrar na sala.', fechada: 'Ligue antes a voz nas salas.',
 };
-const ASK = 'Para falar direto, a outra pessoa pode ver o endereço da sua internet.';
 const MIC = clean => ({ channelCount: 1, echoCancellation: clean, noiseSuppression: clean, autoGainControl: clean });
+
+/** De onde vem o código dos filtros; a página do Android troca por uma cópia já lida. */
+export const from = { filters: new URL('filters.js', import.meta.url) };
+const wait = ms => new Promise(ok => setTimeout(ok, ms));
+/** Contexto de som já andando, com os filtros carregados, ou erro: parado, ele calaria a voz em vez de mudá-la. */
+async function ready(ctx) {
+  await Promise.race([ctx.resume(), wait(1500)]);
+  if (ctx.state !== 'running') throw new Error(`som ${ctx.state}`);
+  await ctx.audioWorklet.addModule(await from.filters);
+}
+const mask = ctx => new AudioWorkletNode(ctx, 'voz', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] });
 
 /** O navegador serve para isto? */
 export const able = () => !!(globalThis.isSecureContext && globalThis.RTCPeerConnection && RTCPeerConnection.prototype.addTransceiver && navigator.mediaDevices?.getUserMedia);
@@ -33,54 +44,64 @@ export class Gate {
 export class Talk {
   constructor({ send, on }) {
     this.send = send; this.on = on;
-    this.conf = { agreed: false, direct: false, mode: 'off', level: -45, volume: 1, muted: false, clean: true };   // mode: off, ptt, auto
+    // rooms: ligar-se aos aparelhos das salas e ouvir; mode, o microfone: off, ptt, auto; filter: posição em FILTERS
+    this.conf = { rooms: true, mode: 'off', level: -45, volume: 1, muted: false, clean: true, filter: 0 };
+    this.using = 0;                 // filtro que está valendo de verdade; 0 com o microfone fechado
     this.you = null;                // 0 ou 1; null: ninguém do outro lado
     this.gate = new Gate();
     this.link = ''; this.says = {};
   }
 
   /**
-   * Muda ajustes. Ligar a voz (mode) é o que pede o microfone e o que aceita a ligação entre os aparelhos. Sem retransmissão, ela mostra
-   * o endereço de um ao outro: na primeira vez, sem agreed, só avisa 'ask', e quem chama repete com agreed depois do sim. Na sala da Wi-Fi
-   * (lan) não há o que avisar: nada sai de casa. O microfone vem antes da ligação: sem ele, o navegador esconde o endereço da rede local.
+   * Muda ajustes. A ligação abre sozinha com gente na sala; o microfone, só quando a pessoa pede (mode), nunca por conta própria.
+   * Quem não abriu o microfone só ouve. Com rooms desligado, este aparelho não se anuncia, não liga e não recebe.
    */
   async set(o) {
     const old = this.conf, c = this.conf = { ...old, ...o };
-    if (o.mode && o.mode !== 'off' && !this.ice) { c.mode = 'off'; this.#mic('sozinho'); }
-    if (c.mode !== 'off' && !this.ice.turn && !this.ice.lan && !c.agreed) { c.mode = 'off'; this.on('ask', { mode: o.mode, text: ASK }); }
-    c.direct = c.mode !== 'off' && !this.ice.turn;
-    if (this.audio) { this.audio.volume = c.volume; this.audio.muted = c.muted || c.mode === 'off'; }
+    if (c.mode !== 'off' && (!c.rooms || this.you === null)) { c.mode = 'off'; if (o.mode && o.mode !== 'off') this.#mic(c.rooms ? 'sozinho' : 'fechada'); }
+    if (this.audio) { this.audio.volume = c.volume; this.audio.muted = c.muted; }
     if (c.mode !== 'ptt') this.pressed = false;
+    this.trial?.node?.port.postMessage({ f: c.filter });
+    if (old.rooms !== c.rooms && this.you !== null) { if (c.rooms) this.#fresh(); else { this.#leave(); this.#say('link', { how: 'fechada' }); } }
+    this.#show();
     this.on('conf', { mode: c.mode });
     if (c.mode === 'off') this.#micOff();
     else if (!this.mic && !this.turn || old.clean !== c.clean) await this.#micOn();
-    if (this.you !== null && this.direct !== this.conf.direct && (this.mic || !this.conf.direct)) { this.direct = this.conf.direct; this.#fresh(); }
-    if (old.mode !== this.conf.mode && this.said) this.#hello();
+    else if (old.filter !== c.filter) await this.#route();
   }
   #mic(why) { this.on('mic', { ok: !why, text: WHY[why] ?? '' }); }
 
-  /** A outra pessoa chegou (0: criei a sala; 1: entrei) ou saiu (null). Com gente nova, a voz volta desligada. */
+  /** O endereço de internet deste aparelho pode aparecer para a outra pessoa? Com retransmissão, não; na Wi-Fi, nada sai de casa. */
+  get exposed() { return this.conf.rooms && !this.ice?.turn && !this.ice?.lan; }
+  #show() { this.#say('addr', { shown: this.exposed }); }
+
+  /** A outra pessoa chegou (0: criei a sala; 1: entrei) ou saiu (null). Com gente nova, o microfone volta fechado. */
   peer(you) {
     if (you === this.you) return;
     if (this.you !== null) this.#hang();
     this.you = you;
     this.theirs = this.ice = null; this.said = false;
-    this.conf.direct = this.direct = false;
     this.set({ mode: 'off' });
-    if (you !== null) this.#fresh(); else this.#say('link', { how: '' });
+    if (you === null) this.#say('link', { how: '' }); else if (this.conf.rooms) this.#fresh(); else this.#say('link', { how: 'fechada' });
   }
 
-  #fresh() {                        // começa do zero: endereço novo, ligação nova
+  #leave() {                        // avisa e desfaz
     if (this.pc || this.said) this.#sig('bye');
     this.#hang();
-    this.id = Math.random().toString(36).slice(2, 12);
     this.said = false; this.theirs = null;
+  }
+  #fresh() {                        // começa do zero: endereço novo, ligação nova
+    this.#leave();
+    this.id = Math.random().toString(36).slice(2, 12);
     this.send({ t: 'ice' });
   }
-  /** Com retransmissão, sempre por ela, que não mostra o endereço de ninguém; sem ela, só depois do sim. */
-  get can() { return !!this.ice && (this.direct || this.ice.turn); }
   #sig(k, o = {}) { this.send({ t: 'rtc', k, id: this.id, ...o }); }
-  #hello() { if (this.can) { this.said = true; this.#sig('oi', { on: this.conf.mode !== 'off' }); } }
+  /** on: eu ouço. A 0.20 só abre a ligação com ele, e só com ele manda som. f: o filtro de agora; versão antiga ignora. */
+  #hello() { if (this.ice && this.conf.rooms) { this.said = true; this.told = this.using; this.#sig('oi', { on: true, f: this.using }); } }
+  #tell() {                         // trocar de filtro várias vezes seguidas dá um aviso só
+    clearTimeout(this.telling);
+    if (this.said && this.told !== this.using) this.telling = setTimeout(() => this.said && this.told !== this.using && this.#hello(), 200);
+  }
 
   /** Mensagem ice ou rtc que veio do servidor. */
   async signal(m) {
@@ -88,20 +109,22 @@ export class Talk {
     return this.chain;
   }
   async #take(m) {
-    if (this.you === null) return;
+    if (this.you === null || !this.conf.rooms) return;
     if (m.t === 'ice') {
       this.ice = m;
+      this.#show();
       if (this.pc) return this.pc.setConfiguration(this.#rtc());
-      this.#say('link', { how: this.can ? 'espera' : 'fechada' });
+      this.#say('link', { how: 'espera' });
       return this.#hello();
     }
-    if (!this.can) { if (m.k === 'oi' || m.k === 'bye') this.#say('link', { how: m.k === 'oi' && m.on ? 'convite' : 'fechada' }); return; }
+    if (!this.ice) return;          // o nosso oi, daqui a pouco, faz a outra pessoa repetir o dela
     if (m.k === 'bye') { if (this.theirs?.id === m.id) { this.theirs = null; this.#hang(); this.#say('link', { how: 'espera' }); } return; }
     if (m.k === 'oi') {
       const fresh = this.theirs?.id !== m.id;
       this.theirs = { id: m.id, on: m.on };
-      this.#say('other', { on: m.on });
-      if (fresh) { this.#hang(); this.#hello(); if (this.you === 0) await this.#offer(); }
+      if (fresh) { this.#hang(); this.#hello(); }
+      this.#say('other', { on: m.on, f: FILTERS[m.f] ? m.f : 0 });
+      if (fresh && this.you === 0) await this.#offer();
       this.#speak();
       return;
     }
@@ -136,9 +159,9 @@ export class Talk {
     pc.ontrack = e => {
       if (e.track.kind !== 'audio') return;
       const a = this.audio = new Audio();
-      a.autoplay = true; a.volume = this.conf.volume; a.muted = this.conf.muted || this.conf.mode === 'off';
+      a.autoplay = true; a.volume = this.conf.volume; a.muted = this.conf.muted;
       a.srcObject = new MediaStream([e.track]);
-      a.play().catch(() => {});
+      a.play().catch(() => addEventListener('pointerdown', () => a.play().catch(() => {}), { once: true }));      // navegador que só toca depois de um toque
       this.receiver = e.receiver;
     };
     pc.onconnectionstatechange = () => {
@@ -176,7 +199,7 @@ export class Talk {
     this.pc?.close();
     if (this.audio) this.audio.srcObject = null;
     this.pc = this.ch = this.audio = this.receiver = this.sender = null;
-    this.#say('hear', { on: false });
+    this.#say('hear', { on: false }); this.#say('other', { on: false, f: 0 });
   }
 
   /** Placar pela ligação direta. false: ela não está de pé, use o servidor. */
@@ -192,6 +215,7 @@ export class Talk {
     this.#micOff();
     const turn = this.turn = {};
     let got;
+    const had = this.pc, how = this.link;
     try { got = await navigator.mediaDevices.getUserMedia({ audio: MIC(this.conf.clean) }); }
     catch (e) { if (turn === this.turn) this.#fail(e.name === 'NotAllowedError' ? 'negado' : 'falta'); return; }
     if (turn !== this.turn || this.conf.mode === 'off') { got.getTracks().forEach(t => t.stop()); return; }        // desistiu enquanto o aparelho perguntava
@@ -206,8 +230,40 @@ export class Talk {
     this.buf = new Float32Array(this.meter.fftSize);
     this.ear = setInterval(() => this.#speak(), 25);
     got.getAudioTracks()[0].onended = () => { if (this.mic === got) this.#fail('falta') };
-    await this.#track();
+    this.ctx.onstatechange = () => this.ctx?.state !== 'closed' && this.conf.filter && this.#route();
     this.#mic();
+    await this.#route();
+    if (turn !== this.turn) return;
+    // Sem microfone, o navegador esconde o endereço da rede local, e há rede em que assim os aparelhos não se acham: com ele, tenta de novo
+    if (['falhou', 'caiu'].includes(how) && had && had === this.pc && had.connectionState !== 'connected') this.#fresh();
+  }
+  /** Qual trilha vai: a do microfone, direta, ou a que passou pelo filtro. Trocar não negocia nada de novo. */
+  async #route() {
+    const ctx = this.ctx, f = this.conf.filter;
+    let ok = !!f, box = this.box;
+    if (ctx && f && !box) {
+      try {
+        await (this.loading ??= ready(ctx));
+        if (ctx !== this.ctx) return;
+        if (!(box = this.box)) {
+          const node = mask(ctx), out = ctx.createMediaStreamDestination(), src = ctx.createMediaStreamSource(this.mic);
+          out.channelCount = 1;
+          src.connect(node).connect(out);
+          node.onprocessorerror = () => { this.broken = true; if (ctx === this.ctx) this.#route(); };
+          box = this.box = { node, src, track: out.stream.getAudioTracks()[0], open: false, until: 0 };
+          box.track.enabled = false;
+        }
+      } catch (e) { this.loading = null; ok = false; this.on('log', `filtro: ${e.message}`); }
+    }
+    if (ctx !== this.ctx || f !== this.conf.filter) return;             // trocaram no meio: a chamada mais nova resolve
+    if (f && (this.broken || ctx && ctx.state !== 'running')) ok = false;
+    if (ctx && f && !ok) this.#mic('plano');
+    this.using = ctx && ok ? f : 0;
+    this.box?.node.port.postMessage({ f: this.using });
+    this.on('filter', { f: this.using, ok: ok || !f || !ctx });
+    this.#speak();
+    this.#tell();
+    await this.#track();
   }
   #fail(why) { this.set({ mode: 'off' }); this.#mic(why); }
   #micOff() {
@@ -215,15 +271,18 @@ export class Talk {
     clearInterval(this.ear);
     this.mic?.getTracks().forEach(t => t.stop());
     this.track?.stop();
+    this.box?.node.port.postMessage({ done: true });
     this.ctx?.close();
-    this.mic = this.track = this.ctx = this.meter = null;
+    this.mic = this.track = this.ctx = this.meter = this.box = this.loading = null;
+    this.broken = false;
+    this.using = 0; this.#tell();
     this.gate = new Gate();
     this.sender?.replaceTrack(null).catch(() => {});
     this.#say('talk', { on: false });
   }
   async #track() {
     if (!this.sender) return;
-    await this.sender.replaceTrack(this.track ?? null);
+    await this.sender.replaceTrack((this.using ? this.box.track : this.track) ?? null);
     const p = this.sender.getParameters();
     if (p.encodings?.length) { p.encodings[0].maxBitrate = KBPS * 1000; p.encodings[0].priority = p.encodings[0].networkPriority = 'high'; await this.sender.setParameters(p).catch(() => {}); }
   }
@@ -235,17 +294,55 @@ export class Talk {
     let sum = 0;
     for (const v of this.buf) sum += v * v;
     const t = performance.now(), db = Math.max(-90, 10 * Math.log10(sum / this.buf.length + 1e-9));
-    const open = this.gate.step(db, this.conf.level, t), on = this.conf.mode === 'auto' ? open : !!this.pressed;
-    this.track.enabled = on && !!this.theirs?.on;        // com a voz desligada do outro lado, nada é enviado
+    const open = this.gate.step(db, this.conf.level, t), on = !this.trial && (this.conf.mode === 'auto' ? open : !!this.pressed);
+    const go = on && !!this.theirs?.on, box = this.box;  // para quem não ouve, nada é enviado
+    this.track.enabled = go && !this.using;
+    if (box) {                      // a porta fica antes do filtro, e a trilha espera o eco acabar
+      if (box.open !== (box.open = go && !!this.using)) box.node.port.postMessage({ open: box.open });
+      if (box.open) box.until = t + 1000 * FILTERS[this.using].tail + 60;
+      box.track.enabled = !!this.theirs?.on && !!this.using && t < box.until;
+    }
     this.#say('talk', { on });
     if (!(t - this.metered < 100)) { this.metered = t; this.on('meter', { db: Math.round(db) }); }
+  }
+
+  /**
+   * "Ouvir como fico": grava TRIAL segundos e toca só aqui, com o filtro de agora. O som não sai deste aparelho nem da thread do filtro;
+   * enquanto isso, nada vai para a outra pessoa, e o microfone já está solto quando a voz toca, para não realimentar.
+   */
+  async hear(on = true) {
+    if (this.trial) { const { ctx, got } = this.trial; got?.getTracks().forEach(t => t.stop()); ctx?.close(); this.trial = null; this.#say('trial', { how: '' }); return; }
+    if (!on) return;
+    const me = this.trial = {}, mine = () => me === this.trial;
+    this.#speak();
+    const stop = why => { if (mine()) { this.hear(false); if (why) this.#mic(why); } };
+    this.on('mic', { ok: true, text: '' });
+    try {
+      const got = me.got = this.mic ? this.mic.clone() : await navigator.mediaDevices.getUserMedia({ audio: MIC(this.conf.clean) });
+      if (!mine()) return got.getTracks().forEach(t => t.stop());
+      const ctx = me.ctx = new AudioContext();
+      try { await ready(ctx); } catch (e) { this.on('log', `ouvir: ${e.message}`); return stop('plano'); }
+      if (!mine()) return;
+      const node = me.node = mask(ctx), src = ctx.createMediaStreamSource(got);
+      node.port.onmessage = ({ data }) => {
+        if (!mine()) return;
+        if (data === 'fim') return stop();
+        src.disconnect(); got.getTracks().forEach(t => t.stop());
+        this.#say('trial', { how: 'toca' });
+        node.port.postMessage({ play: true });
+      };
+      node.onprocessorerror = () => stop('plano');
+      node.port.postMessage({ f: this.conf.filter, rec: TRIAL });
+      src.connect(node).connect(ctx.destination);
+      this.#say('trial', { how: 'grava' });
+    } catch (e) { stop(e.name === 'NotAllowedError' ? 'negado' : 'falta'); }
   }
 
   /* ------------------------------------------ do outro lado */
 
   #tick() {
     const s = this.receiver?.getSynchronizationSources?.()[0];
-    const loud = !!s && !this.conf.muted && this.conf.mode !== 'off' && (s.audioLevel ?? 0) > 0.003 && performance.timeOrigin + performance.now() - s.timestamp < 250;
+    const loud = !!s && (s.audioLevel ?? 0) > 0.003 && performance.timeOrigin + performance.now() - s.timestamp < 250;
     if (loud) this.heard = performance.now();
     this.#say('hear', { on: loud || performance.now() - this.heard < 300 });
     if (!(performance.now() - this.asked < 2000)) this.#stats();
@@ -263,15 +360,15 @@ export class Talk {
   #say(t, o) {                      // avisa só o que mudou
     const s = JSON.stringify(o);
     if (t === 'link') this.link = o.how;
-    if (this.says[t] === s || !this.says[t] && o.on === false) return;
+    if (this.says[t] === s || !this.says[t] && (o.on === false || o.how === '' && t === 'trial')) return;
     this.says[t] = s;
     if (t === 'link') this.on('link', { ...o, text: this.text(o) }); else this.on(t, o);
   }
   text({ how, ms, turn }) {
     if (how === 'falhou' && this.ice?.lan) return 'Esta Wi-Fi não deixou ligar a voz. A partida segue normal, sem ela.';
-    return { '': 'Falta alguém na sala.', fechada: 'Voz desligada.', convite: 'A outra pessoa ligou a voz. Ligue a sua para conversar.', espera: 'Esperando a outra pessoa ligar a voz dela.',
+    return { '': 'Falta alguém na sala.', fechada: 'Voz nas salas desligada: este aparelho não se liga ao da outra pessoa.', espera: 'Procurando o aparelho da outra pessoa. A voz dela pode estar desligada.',
       ligando: 'Ligando os dois aparelhos...', direta: `Ligação direta, ${ms} ms.`, retransmitida: `Ligação retransmitida, ${ms} ms.`, caiu: 'A ligação caiu. Tentando de novo...',
       falhou: `Não deu para ligar os dois aparelhos. O placar segue pelo servidor, sem voz.${turn ? '' : ' Algumas redes, como a de celular, pedem uma retransmissão que este servidor não tem.'}` }[how];
   }
-  close() { this.peer(null); }
+  close() { this.hear(false); this.peer(null); }
 }

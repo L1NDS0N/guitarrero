@@ -107,6 +107,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     private static int lanes(int n) { return n == 2 || n == 4 || n == 5 ? n : 6; }
 
+    /** Instrumento MIDI: a DeviceMidi só é tocada do Android 6 em diante, senão o 5 não acharia as classes dela. */
+    @Override public boolean midi() { return Build.VERSION.SDK_INT >= 23 && getPackageManager().hasSystemFeature("android.software.midi"); }
+    private Runnable midiOff;
+    @Override protected void onStart() { super.onStart(); if (midi()) midiOff = DeviceMidi.start(this, game.midi); }
+    @Override protected void onStop() { super.onStop(); if (midiOff != null) midiOff.run(); midiOff = null; }      // fora do jogo, o instrumento fica livre para os outros
     @Override protected void onPause() { super.onPause(); if (micTo == null) game.pause(); sound.ambience(false); }
     @Override protected void onDestroy() { super.onDestroy(); stopLoop(); game.close(); sound.release(); }
     @Override public void onWindowFocusChanged(boolean on) {

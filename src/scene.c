@@ -519,10 +519,11 @@ static int skin_tex;               // textura do corpo: SPR_CLOTH, SPR_LEATHER o
 // Caixa de 8 vértices: 0..3 em cima (fe, fd, te, td), 4..7 embaixo. Frente = -Z.
 // A luz é por vértice, como se os cantos fossem arredondados.
 static void hexa(const P3 *v, Rgb col, int tex, int bias) {
+	int wood = WIDE && skin_tex < 0 ? SPR_CLOTH : skin_tex;   // na web e no Android a pele também é madeira
 	static const uint8_t f[6][4] = {{0, 1, 4, 5}, {3, 2, 7, 6}, {2, 0, 6, 4}, {1, 3, 5, 7}, {2, 3, 0, 1}, {4, 5, 6, 7}};
 	DVECTOR p[8];
 	Rgb c8[8];
-	if (skin_tex >= 0 && tex < 0)
+	if (wood >= 0 && tex < 0)
 		col = rgb_scale(col, 2900);            // a textura já clareia 1,4x
 	for (int i = 0; i < 8; i++) {
 		int d = av(v[i].x, v[i].y, v[i].z, &p[i]);
@@ -540,8 +541,8 @@ static void hexa(const P3 *v, Rgb col, int tex, int bias) {
 			continue;
 		}
 		Rgb c[4] = {c8[f[i][0]], c8[f[i][1]], c8[f[i][2]], c8[f[i][3]]};
-		if (skin_tex >= 0 && tex < 0)
-			quad_gt(A.d + bias, skin_tex, (i & 1) * 16, 0, 48, 64, q, c);
+		if (wood >= 0 && tex < 0)
+			quad_gt(A.d + bias, wood, (i & 1) * 16, 0, 48, 64, q, c);
 		else
 			quad_g(A.d + bias, q, c, 0);
 	}
@@ -593,6 +594,8 @@ static const uint8_t own_hat[] = {0, 1, 2, 5, 6};
 static const Rgb hat_top[7] = {{0, 0, 0}, {120, 66, 32}, {222, 184, 96}, {128, 82, 54}, {112, 70, 42}, {60, 50, 58}, {60, 40, 30}};
 static const int16_t guitars[] = {SPR_VIOLAO, SPR_GUITAR, SPR_VIOLA, SPR_OSSO};
 
+static int fall;                   // 0 de pé .. 4096 caído
+static P3 hold[2];                 // onde as mãos estão, para as cordas
 static void to(P3 *a, P3 b, int k) {
 	a->x += (b.x - a->x) * k >> 12; a->y += (b.y - a->y) * k >> 12; a->z += (b.z - a->z) * k >> 12;
 }
@@ -664,8 +667,10 @@ static void zabumba(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
 	int hit = S->playing ? (isin(ph) > 0 ? isin(ph) * 60 >> 12 : 0) : 20;
 	P3 el = {-104, mid - 40, -50}, hl = {-70, mid - 30 - hit, -124};
 	P3 er = {104, mid - 40, -50}, hr = {70, mid - 90 + hit, -124};
+	if (fall) arms(&el, &hl, &er, &hr, sh);
 	skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 14, a->skin, -5);
 	skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 14, a->skin, -5);
+	hold[0] = hl; hold[1] = hr;
 	limb(hl, (P3) {-20, mid - 6 - hit / 2, -128}, 5, RGB(210, 170, 110), -6);
 }
 
@@ -695,8 +700,10 @@ static void sanfona(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
 	int key = S->playing ? isin(ph * 4) * 10 >> 12 : 0;
 	P3 el = {-104, mid + 26, -34}, hl = {t[0].x + 14, mid + 4 + key, -108};
 	P3 er = {108 + op / 2, mid + 30, -34}, hr = {b[1].x + 4, mid + 2, -90};
+	if (fall) arms(&el, &hl, &er, &hr, sh);
 	skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 13, a->skin, -5);
 	skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 13, a->skin, -5);
+	hold[0] = hl; hold[1] = hr;
 }
 
 // triângulo: uma mão segura, a outra malha o ferro
@@ -719,6 +726,7 @@ static void triangulo(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
 	else limb(hl, (P3) {62, ty + 92 + hit / 2, -108}, 4, RGB(200, 204, 214), -5);
 	skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 14, a->skin, -5);
 	skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 14, a->skin, -5);
+	hold[0] = hl; hold[1] = hr;
 }
 
 // cabeça com o rosto; no medo, vira para o mato
@@ -771,6 +779,27 @@ static void head(const Actor *a, int idx, int sh, int ph, int tm, int sway) {
 	}
 }
 
+// Mamulengo: a corda sai da cabeça ou da mão, sobe até sumir no escuro e treme na batida. No fim de jogo afrouxa e o boneco desaba.
+static void string(P3 p, int k) {
+	DVECTOR a, b, q[4];
+	int sz = av(p.x, p.y, p.z, &a), n = WIDE ? 9 : 1;
+	if (sz <= NEAR) return;
+	av(p.x + (k ? p.x / 6 : 0), -2300 + fall / 8, p.z + 20, &b);
+	int w = clampi(900 * SUB / sz, WIDE ? 4 : 1, WIDE ? 8 : 1), bow = (isin(tm * 130 + p.x * 9 + A.x) * (S->playing ? 22 : 6) >> 12) + (isin(p.x * 31 + A.x) * fall >> 12) / 16;
+	bow = bow * view_h / sz;
+	DVECTOR o = a;
+	Rgb c0 = lit(RGB(74, 62, 46), 3300 * A.k >> 12, 1100), l[4];
+	l[0] = l[1] = c0;
+	for (int i = 1; i <= n; i++) {
+		int t = (i << 12) / n;
+		DVECTOR e = {a.vx + ((b.vx - a.vx) * t >> 12) + (bow * isin(t / 2) >> 12), a.vy + ((b.vy - a.vy) * t >> 12)};
+		q[0] = o; q[1] = (DVECTOR) {o.vx + w, o.vy}; q[2] = e; q[3] = (DVECTOR) {e.vx + w, e.vy};
+		l[2] = l[3] = rgb_scale(c0, 4096 - t * 7 / 8);
+		quad_g(A.d - 8, q, l, F_ADD);          // um fio de luz, para não riscar a cena
+		o = e; l[0] = l[1] = l[2];
+	}
+}
+
 static void actor(const Actor *a, int idx) {
 	int ph   = S->beat + idx * 512;
 	pose(idx, a->inst, ph);
@@ -779,6 +808,10 @@ static void actor(const Actor *a, int idx) {
 		sway = (int) (rnd() % 40) - 20;        // tremedeira
 	int yaw = a->yaw + P.yaw;
 	A.x = a->x + P.x; if (WIDE && idx < 2) A.x += a->x < 0 ? -95 : 110;   // sobra lado: longe da esteira
+	if (fall) {                                // sem corda, senta no chão e tomba a cabeça
+		P.dip += fall * 96 >> 12; P.nod += fall * 1000 >> 12; P.twist += (idx & 1 ? fall : -fall) * 90 >> 12;
+		P.arm = P.both = fall; P.el = (P3) {-84, -205, -30}; P.hl = (P3) {-92, -128, -70};
+	}
 	A.z = a->z + P.z; A.y = -P.hop; A.s = a->scale;
 	A.sn = isin(yaw); A.cs = icos(yaw);
 	DVECTOR o;
@@ -788,7 +821,7 @@ static void actor(const Actor *a, int idx) {
 	A.side = a->x < 0 ? -1100 : 1100;          // fogueira à direita/esquerda do ator
 	actor_matrix();
 
-	int hip = -165, sh = -285, hx = P.shift, hy = hip + P.dip, z1 = P.stride, z2 = -P.stride;
+	int hip = -165, sh = -285, hx = P.shift, hy = hip + P.dip, z1 = P.stride - (fall * 130 >> 12), z2 = -P.stride - (fall * 112 >> 12);
 	skin_tex = SPR_CLOTH;
 	if (a->inst == -1) {                       // vó: saia rodada
 		box(hx / 2, -85 + P.dip / 2, 0, 76, 85 - P.dip / 2, 60, 36, a->pants, 2);
@@ -856,6 +889,7 @@ static void actor(const Actor *a, int idx) {
 		limb(el, hl, 14, a->skin, -5);
 		skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1;
 		limb(er, hr, 14, a->skin, -5);
+		hold[0] = hl; hold[1] = hr;
 	} else if (a->inst == -2)
 		zabumba(a, hip, sh, ph, sl, sr);
 	else if (a->inst == -3)
@@ -869,6 +903,10 @@ static void actor(const Actor *a, int idx) {
 		skin_tex = -1; arms(&el, &hl, &er, &hr, sh);
 		skin_tex = SPR_CLOTH; limb(sl, el, 16, a->shirt, 0); skin_tex = -1; limb(el, hl, 13, a->skin, -5);
 		skin_tex = SPR_CLOTH; limb(sr, er, 16, a->shirt, 0); skin_tex = -1; limb(er, hr, 13, a->skin, -5);
+		hold[0] = hl; hold[1] = hr;
+	}
+	if (WIDE || idx < 2) {                     // no PS1, só os dois da frente: o quadro é apertado
+		string((P3) {0, sh - 150 + (P.nod >> 5), -(P.nod >> 5)}, 0); string(hold[0], 1); string(hold[1], 1);
 	}
 	gte_matrix(&cam);
 	// sombra que a fogueira joga para fora da roda
@@ -972,6 +1010,7 @@ void scene_draw(const SceneState *s) {
 	tm += frame_dt;
 	int to = s->dead ? 0 : lv[clampi(s->mult, 0, 4)] + (s->star ? 700 : 0);
 	fire_lvl = ease(fire_lvl, to, to < fire_lvl ? 4 : 5);
+	fall = ease(fall, s->dead && !s->split ? 4096 : 0, 4);
 	star_mix = ease(star_mix, s->star ? 4096 : 0, 3);
 	int rv = s->star ? 4096 : s->solo ? 3400 : s->haunt ? 2400 : (clampi(s->mult, 1, 4) - 1) * 1300;
 	reveal   = ease(reveal, rv, 5);

@@ -874,6 +874,32 @@ const cases = {
     assert(await p.evaluate(() => { const d = document.querySelector('#estudio'); return d.scrollWidth <= d.clientWidth; }), 'a lista passa da largura');
     return [p, 'igual a importar de novo; volta inteira; parar, fechar e faltar espaço não mudam nada; cópias antiga e nova abrem'];
   },
+  async 'notas trocadas no meio da partida'() {             // o recorde é do mapa que foi tocado, e não do que entrou no lugar dele
+    const p = await open(''), row = p.locator('#estudio-lista li').first();
+    await p.getByRole('button', { name: 'Minhas Músicas' }).click();
+    await p.setInputFiles('#estudio-arquivos', [{ name: 'Coco.mp3', mimeType: 'audio/mpeg', buffer: fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')) }]);
+    await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
+    const id = await p.evaluate(async () => { const s = await import('/js/studio.js'), [x] = await s.list(), { chart } = await s.open(x.id); await s.saveNotes(x.id, { ...chart, notes: chart.notes.map(d => d.slice(0, 30)) }); return x.id; });
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    await p.getByRole('button', { name: 'Minhas Músicas' }).click();
+    await row.getByRole('button', { name: 'Tocar Coco' }).click();
+    await p.waitForFunction(() => guitarrero.screen === 'jogo');
+    await p.evaluate(() => { guitarrero.play.auto = true; });       // mãos de robô, com o recorde valendo
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => document.querySelector('#abrir-estudio').click());
+    await row.getByRole('button', { name: 'Voltar às notas de antes: Coco' }).click();
+    await row.getByRole('button', { name: 'Voltar e apagar os recordes: Coco' }).click();
+    await p.waitForFunction(() => /antes voltaram/.test(document.querySelector('#estudio-lista .notas').textContent));
+    await p.click('#fechar-estudio'); await p.click('#voltar');
+    await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 90000 });
+    const { hits, score } = await stat(p), best = await p.evaluate(() => JSON.parse(localStorage.guitarrero).best);
+    assert.strictEqual(hits, 30, 'a partida seguiu com outras notas');
+    assert.deepStrictEqual(Object.keys(best), [`${id}~1/1/5/2`]);
+    assert.strictEqual(best[`${id}~1/1/5/2`].score, score);
+    await p.locator('[data-in=fim] .sair').click();
+    assert.doesNotMatch(await p.textContent('#resumo'), /Recorde/, 'o recorde do mapa velho apareceu no novo');
+    return [p, 'o recorde fica com o mapa tocado; o novo começa sem recorde'];
+  },
   async rom() {                                             // central de download, com e sem a API do GitHub
     const api = '**/repos/L1NDS0N/guitarrero/releases/latest', url = 'https://github.com/L1NDS0N/guitarrero/releases/download/v9/';
     const p = await open('', { before: q => q.route(api, r => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { tag_name: 'v9.9.9', assets: [

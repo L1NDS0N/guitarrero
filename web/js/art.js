@@ -14,6 +14,7 @@ export async function loadArt(high) {
   const css = document.documentElement.style;
   css.setProperty('--papel', `url(${cut('PAPER').toDataURL()})`);
   css.setProperty('--madeira', `url(${cut('WOOD').toDataURL()})`);
+  for (const [k, n] of [['--tabua', 'PLATE'], ['--tabua-viva', 'PLATE_ON'], ['--tira', 'BAR'], ['--flecha', 'ARROW_R']]) css.setProperty(k, `url(${cut(n).toDataURL()})`);
   css.setProperty('--moldura', `url(${frame().toDataURL()})`);
 }
 
@@ -31,12 +32,21 @@ function frame() {                               // borda de 12 pontos do PS1 em
   const [hx, hy, hw, hh] = pos.BORDER_H, [vx, vy, vw, vh] = pos.BORDER_V;
   for (const x of [0, b + m]) t.drawImage(sheet, vx, vy, vw, vh, x, b, b, m);
   for (const y of [0, b + m]) for (const x of [b - m, b, b + m]) t.drawImage(sheet, hx, hy, hw, hh, x, y, m, b);
+  const [cx, cy, cw, ch] = pos.CORNER;
+  for (const x of [0, b + m]) for (const y of [0, b + m]) t.drawImage(sheet, cx, cy, cw, ch, x, y, b, b);
   return c;
 }
 
 export function spr(c, name, x, y, w, h) {
   const p = pos[name];
   c.drawImage(sheet, p[0], p[1], p[2], p[3], x, y, w, h);
+}
+/** Desenho girado em volta de (x, y); half: 0 inteiro, -1 metade esquerda, 1 metade direita. */
+export function turn(c, name, x, y, w, h, angle, half = 0) {
+  const [px, py, pw, ph] = pos[name], q = half ? 0.5 : 1, o = half > 0 ? 0.5 : 0;
+  c.save(); c.translate(x, y); c.rotate(angle);
+  c.drawImage(sheet, px + pw * o, py, pw * q, ph, -w / 2 + w * o, -h / 2, w * q, h);
+  c.restore();
 }
 export const strip = (c, name, v, x, y, w) => { const p = pos[name]; c.drawImage(sheet, p[0], p[1] + v * p[3] / 128, p[2], p[3] / 128, x, y, w, 1.5); };
 export function glow(c, x, y, r, color, a) {

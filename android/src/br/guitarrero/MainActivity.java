@@ -172,7 +172,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** A placa de vídeo pronta para pintar, ou null. */
     private GlStage stage() {
         GlStage gl = new GlStage();
-        try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("WOOD"), level == 0); return gl; }
+        try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("DECK"), level == 0); return gl; }
         catch (RuntimeException e) {
             gl.close();
             Log.w(TAG, (++tries < TRIES ? "placa de vídeo, tentativa " + tries + ": " : "ERRO cenário sem placa de vídeo: ") + e);

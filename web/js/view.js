@@ -1,7 +1,7 @@
 // Esteira em perspectiva, notas e painel (placa, garrafa e manômetro).
 import { UP, sideOf } from './thumbs.js';
-import { spr, strip, glow, W, H } from './art.js';
-import { drawWood } from './yard.js';
+import { spr, turn, strip, glow, W, H } from './art.js';
+import { drawWood, RAIL } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { chordAt, chordColor, boardColor } from './chords.js';
 import { APPROACH, SP, HOPO, SP_MIN, SP_MAX, ROCK_MAX } from './game.js';
@@ -89,16 +89,46 @@ function trap(c, x0, x1, za, zb, color) {                   // faixa deitada na 
 }
 
 /** Seta de arrastar: dir 1 para o meio, 2 para cima (thumbs.js). */
-function arrow(c, x, y, r, dir, side) {
-  c.save();
-  c.translate(x, y);
-  c.rotate(dir === UP ? -Math.PI / 2 : side ? Math.PI : 0);
-  c.beginPath();
-  for (const [a, b] of [[-1, -0.32], [0.1, -0.32], [0.1, -0.85], [1.1, 0], [0.1, 0.85], [0.1, 0.32], [-1, 0.32]]) c.lineTo(a * r, b * r);
-  c.closePath();
-  c.lineJoin = 'round'; c.lineWidth = Math.max(1.5, r * 0.4); c.strokeStyle = 'rgba(20,8,6,.9)'; c.stroke();
-  c.fillStyle = '#fff3cf'; c.fill();
-  c.restore();
+const HEAD = (dir, side) => dir === UP ? 'ARROW_U' : side ? 'ARROW_L' : 'ARROW_R';
+function arrow(c, x, y, r, dir, side) { if (dir === UP) turn(c, 'ARROW_U', x, y, r * 2, r, -Math.PI / 2); else spr(c, HEAD(dir, side), x - r, y - r / 2, r * 2, r); }
+/** Pino em pé na mesa: (x, y) é o centro da base. */
+const pin = (c, id, x, y, w) => spr(c, id, x - w / 2, y - w * 0.492, w, w * 0.75);
+const PIN = 1.14;                                           // largura do desenho, com a sombra, em pistas
+
+/** Pinos arrastados: o que valeu sai na direção da seta, com rastro; o que escapou tomba, e a seta se parte. */
+function drawGone(c, p, n, pick, w, now) {
+  for (const g of p.gone) {
+    const s = sideOf(g.l, n), x = laneX(g.l, n), rgb = p.spOn ? '110,220,255' : COLOR[pick[g.l]], id = `GEM${p.spOn ? '_SP' : ''}${pick[g.l]}`;
+    const k = (now - g.t) / (g.ok ? 480 : 640), vx = g.dir === UP ? 0 : s ? -1 : 1, vy = g.dir === UP ? -1 : -0.16;
+    if (k < 0 || k >= 1) continue;
+    if (g.ok) {
+      const go = q => 190 * q * (0.45 + 0.55 * q), d = go(k);
+      c.globalCompositeOperation = 'lighter';
+      for (let j = 1; j < 7; j++) { const e = go(Math.max(0, k - j * 0.055)); glow(c, x + vx * e, SY - 12 + vy * e, w * (0.62 - j * 0.07), rgb, (1 - k) * (0.5 - j * 0.06)); }
+      for (let j = 0; j < 6; j++) { const a = j * 2.4 + g.l, r = 10 + k * 34; spr(c, 'SPARK', x + vx * d * 0.55 + Math.cos(a) * r - 4, SY - 14 + vy * d * 0.55 + Math.sin(a) * r * 0.6 - 4 + k * k * 26, 8 * (1 - k) + 1, 8 * (1 - k) + 1); }
+      c.globalCompositeOperation = 'source-over';
+      for (let j = 2; j >= 0; j--) {
+        const e = go(Math.max(0, k - j * 0.075)), z = w * (1 - 0.3 * k);
+        c.globalAlpha = (1 - k) ** 1.3 * [1, 0.35, 0.16][j];
+        pin(c, id, x + vx * e, SY - 6 + vy * e, z);
+        if (!j) arrow(c, x + vx * (e + 20), SY - 22 + vy * (e + 20), w * 0.31, g.dir, s);
+      }
+    } else {
+      const fall = 74 * k * k, a = (1 - k) ** 0.8;
+      for (let j = 0; j < 5; j++) { const q = j * 1.9 + g.l; glow(c, x + Math.cos(q) * (14 + 30 * k), SY - 8 - k * 26 + Math.sin(q) * 10, 14 + 20 * k, '128,116,138', a * 0.34); }      // poeira
+      c.globalAlpha = a;
+      turn(c, `TARGET${pick[g.l]}`, x - vx * 26 * k, SY - 12 + fall, w * 0.94, w * 0.7, (vx || 1) * -1.5 * k);
+      for (const h of [-1, 1]) turn(c, HEAD(g.dir, s), x + (g.dir === UP ? 0 : h * 8) + h * 22 * k, SY - 34 - (g.dir === UP ? h * 8 : 0) - 26 * k + 96 * k * k, w * 0.62, w * 0.31, (g.dir === UP ? -Math.PI / 2 : 0) + h * 1.9 * k, h);
+    }
+    c.globalAlpha = 1;
+  }
+}
+
+/** Nota segurada que vem vindo: fita com beira escura e luz no meio. */
+function ribbon(c, x, za, zb, col, a) {
+  trap(c, x - 6.6, x + 6.6, za, zb, `rgba(16,8,10,${a * 0.75})`);
+  trap(c, x - 5, x + 5, za, zb, `rgba(${col},${a})`);
+  trap(c, x - 1.6, x + 1.2, za, zb, `rgba(255,255,255,${a * 0.42})`);
 }
 
 export function drawBoard(c, p, chart, now, speed) {
@@ -107,34 +137,46 @@ export function drawBoard(c, p, chart, now, speed) {
   const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
   scroll += Math.max(0, now - lastNow) / appr * 443;
   lastNow = now;
-  const at = (x, z) => [W / 2 + x / z, yAt(z)], row = z => 1 - ((z - 1) / DEPTH * 443 + scroll) / 128;
-  if (!drawWood(at, half, zNear, zFar, row)) for (let y = Math.floor(yAt(zFar)); y < H; y++) {      // sem WebGL, uma linha de textura por linha da tela
+  const at = (x, z, up = 0) => [W / 2 + x / z, yAt(z) - up / z], row = z => 1 - ((z - 1) / DEPTH * 443 + scroll) / 128;
+  const deck = drawWood(at, half, zNear, zFar, row);
+  if (!deck) for (let y = Math.floor(yAt(zFar)); y < H; y++) {      // sem WebGL, uma linha de textura por linha da tela
     const z = FAR / (y + 0.5 - HY);
     strip(c, 'WOOD', ((row(z) % 1 + 1) % 1) * 128 | 0, W / 2 - half / z, y, half * 2 / z);
   }
   const dark = c.createLinearGradient(0, yAt(zFar), 0, H);
   dark.addColorStop(0, 'rgba(10,5,8,.95)'); dark.addColorStop(0.35, 'rgba(10,5,8,.25)'); dark.addColorStop(1, 'rgba(10,5,8,.12)');
   trap(c, -half, half, zNear, zFar, dark);
+  const warm = c.createRadialGradient(W / 2, yAt(zFar) + 26, 0, W / 2, yAt(zFar) + 26, 150), beat = 0.8 + 0.2 * Math.sin(now / 90) * Math.sin(now / 37);
+  warm.addColorStop(0, `rgba(${p.spOn ? '70,150,255' : '255,140,50'},${0.30 * beat})`); warm.addColorStop(1, 'rgba(255,120,40,0)');
+  c.globalCompositeOperation = 'lighter'; trap(c, -half, half, zNear, zFar, warm); c.globalCompositeOperation = 'source-over';       // a fogueira, lá no fundo, clareia as tábuas
   if (p.spOn) trap(c, -half, half, zNear, zFar, 'rgba(40,120,255,.22)');
   if (tint) trap(c, -half, half, zNear, zFar, `rgba(${tint},.08)`);
   if (p.missFlash) trap(c, -half, half, zNear, zFar, `rgba(255,30,10,${p.missFlash / 800})`);
+  if (p.slipFlash) { const a = p.slipFlash / 420; trap(c, -half, half, zNear, zFar, `rgba(18,10,34,${a * 0.5})`); trap(c, -half, half, 0.98, 1.03, `rgba(176,140,226,${a * 0.8})`); }      // arrasto errado: a esteira apaga, em vez de ficar vermelha
   for (let l = 0; l < n; l++) if (l === p.dead || !shown.strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]))) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
   const rail = tint ? `rgb(${tint})` : p.spOn ? '#50c8ff' : '#e28c46';
-  trap(c, -half - 5, -half, zNear, zFar, rail); trap(c, half, half + 5, zNear, zFar, rail);
+  if (!deck) { trap(c, -half - 5, -half, zNear, zFar, rail); trap(c, half, half + 5, zNear, zFar, rail); }
+  else for (const s of [-1, 1]) {                           // filete aceso na quina do trilho e, por fora, a queda da sombra
+    const side = (x0, x1, color) => { c.fillStyle = color; c.beginPath(); c.moveTo(...at(s * x0, zNear, RAIL[1])); c.lineTo(...at(s * x1, zNear, RAIL[1])); c.lineTo(...at(s * x1, zFar, RAIL[1])); c.lineTo(...at(s * x0, zFar, RAIL[1])); c.fill(); };
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.22; side(half - 3, half + 5, rail); c.globalAlpha = 0.8; side(half - 0.4, half + 1.6, rail); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    trap(c, s * half, s * (half - 7), zNear, zFar, 'rgba(6,3,6,.42)');
+  }
 
   const bars = chart.barSet ??= new Set(chart.bars);
   for (let i = chart.beatI ?? 0; i < chart.beats.length; i++) {
     const z = zAt(D(chart.beats[i]));
     if (z > zFar) break;
     if (z < zNear) { chart.beatI = i; continue; }
-    const t = bars.has(i) ? 0.022 : 0.009;
-    trap(c, -half, half, z - t * z, z + t * z, `rgba(235,190,130,${(bars.has(i) ? 0.75 : 0.35) * Math.min(1, (zFar - z) * 1.5)})`);
+    const big = bars.has(i), t = (big ? 0.02 : 0.008) * z, a = (big ? 0.9 : 0.42) * Math.min(1, (zFar - z) * 1.5);      // traste de latão: sombra, corpo e fio de luz
+    trap(c, -half, half, z - t * 2.1, z, `rgba(8,4,6,${a * 0.6})`);
+    trap(c, -half, half, z - t, z + t, `rgba(168,104,46,${a})`);
+    trap(c, -half, half, z, z + t * 0.8, `rgba(255,222,160,${a * 0.85})`);
   }
 
   for (let l = 0; l < n; l++) {
-    const on = p.held >> l & 1, w = lw * 1.02, x = laneX(l, n);
+    const on = p.held >> l & 1, w = lw * PIN, x = laneX(l, n);
     if (on && !p.hold[l]) trap(c, X(l) - lw * 0.44, X(l) + lw * 0.44, 1, 2.1, `rgba(${COLOR[pick[l]]},.22)`);
-    spr(c, `${on ? 'TARGET_ON' : 'TARGET'}${pick[l]}`, x - w / 2, SY - w / 4, w, w / 2);
+    pin(c, `${on ? 'TARGET_ON' : 'TARGET'}${pick[l]}`, x, SY, w);
   }
   p.hold.forEach((h, l) => {                                // rastro da nota segurada
     if (!h) return;
@@ -153,22 +195,30 @@ export function drawBoard(c, p, chart, now, speed) {
       const col = dead ? '90,84,88' : p.spOn ? '90,210,255' : COLOR[pick[l]];
       if (o.sus) {
         const ze = Math.min(zFar, zAt(D(o.ms + o.sus))), za = Math.max(zNear, z);
-        if (ze > za) trap(c, X(l) - 5.6, X(l) + 5.6, za, ze, `rgba(${col},.85)`);
+        if (ze > za) ribbon(c, X(l), za, ze, col, 0.9);
       }
       if (z < zNear) continue;
-      const w = lw * 1.02 / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);
-      const id = p.spOn ? (o.flags & HOPO ? 'HOPO_SP' : 'GEM_SP') : (o.flags & SP ? 'STARGEM' : o.flags & HOPO ? 'HOPO' : 'GEM') + pick[l];
+      const w = lw * PIN / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);
+      const id = p.spOn ? (o.flags & HOPO ? 'HOPO_SP' : `GEM_SP${pick[l]}`) : (o.flags & SP ? 'STARGEM' : o.flags & HOPO ? 'HOPO' : 'GEM') + pick[l];
       c.globalAlpha = dead ? 0.35 : a;
       if (o.flags & SP && !dead) { c.globalCompositeOperation = 'lighter'; glow(c, x, y, w * 0.8, col, 0.35); c.globalCompositeOperation = 'source-over'; }
-      spr(c, id, x - w / 2, y - w * 0.32, w, w / 2);
+      pin(c, id, x, y, w);
       const dir = !dead && o.pull?.[sideOf(l, n)];
-      if (dir) arrow(c, x, y - w * 0.42, w * 0.24, dir, sideOf(l, n));
+      if (dir) { c.globalCompositeOperation = 'lighter'; glow(c, x, y - w * 0.58, w * 0.48, col, 0.7 * a); c.globalCompositeOperation = 'source-over'; }
+      if (dir) arrow(c, x, y - w * ((dir === UP ? 0.72 : 0.56) + 0.03 * Math.sin(now / 110)), w * 0.31, dir, sideOf(l, n));
       c.globalAlpha = 1;
     }
   }
   if (p.armed) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1 && p.armed.pull[sideOf(l, n)]) {       // na mão: arraste agora
-    const s = sideOf(l, n), dir = p.armed.pull[s], k = Math.min(1, (now - p.armed.at) / 200) * 12;
-    arrow(c, laneX(l, n) + (dir === UP ? 0 : s ? -k : k), SY - 34 - (dir === UP ? k : 0), 17, dir, s);
+    const s = sideOf(l, n), dir = p.armed.pull[s], x = laneX(l, n), w = lw * PIN;
+    pin(c, p.spOn ? 'HOPO_SP' : `HOPO${pick[l]}`, x, SY - 5, w);
+    c.globalCompositeOperation = 'lighter'; glow(c, x, SY - 30, w * 0.8, p.spOn ? '110,220,255' : COLOR[pick[l]], 0.6); c.globalCompositeOperation = 'source-over';
+    for (let j = 0; j < 3; j++) {                           // três setas em fila, correndo para onde o dedo deve ir
+      const k = ((now - p.armed.at) / 330 + j / 3) % 1;
+      c.globalAlpha = Math.min(1, 1.7 * Math.sin(Math.PI * k));
+      arrow(c, x + (dir === UP ? 0 : (s ? -1 : 1) * k * 46), SY - 32 - (dir === UP ? k * 46 : 0), w * 0.33, dir, s);
+    }
+    c.globalAlpha = 1;
   }
   if (p.susto) {                                            // o Lobisomem atravessa a esteira
     c.globalAlpha = Math.min(0.75, p.susto / 900);
@@ -187,12 +237,24 @@ export function drawBoard(c, p, chart, now, speed) {
     text(c, `Bata! ${p.deadHits}`, x, SY - 74, 15, '#ffd36a', 'center');
   }
   c.globalCompositeOperation = 'lighter';
+  c.globalCompositeOperation = 'source-over';
+  drawGone(c, p, n, pick, lw * PIN, now);
+  c.globalCompositeOperation = 'lighter';
   p.flame.forEach((f, l) => {
     if (!f) return;
-    const k = Math.min(1, f / 220), h = 46 + k * 40, x = laneX(l, n), sfx = p.spOn ? '_SP' : pick[l] === 5 ? '_RX' : '';
-    glow(c, x, SY, 44, COLOR[pick[l]], 0.5 * k);
+    const long = !!p.hold[l], age = 300 - f, k = long ? 0.8 : Math.min(1, f / 220), x = laneX(l, n), sfx = p.spOn ? '_SP' : pick[l] === 5 ? '_RX' : '', w = lw * (0.95 + 0.25 * k), h = w * 1.5 * (0.7 + 0.45 * k);
+    glow(c, x, SY - 6, lw * 0.95, COLOR[pick[l]], 0.55 * k);
     c.globalAlpha = k;
-    spr(c, `HIT${sfx}${(now / 50 + l | 0) & 3}`, x - 27, SY - h + 10, 54, h);
+    spr(c, `FLAME${sfx}${(now / 42 + l * 3 | 0) & 7}`, x - w / 2, SY - h + 9, w, h);
+    if (!long) {                                            // a onda leva a gravura do pino, por cima do fogo, e some no fim
+      const q = 1 - (1 - age / 300) ** 2, r = lw * (0.5 + 0.9 * q);
+      c.globalAlpha = 1 - (age / 300) ** 3; spr(c, `WAVE${p.spOn ? '_SP' : ''}${pick[l]}`, x - r, SY - r / 2, r * 2, r);
+    }
+    for (let i = 0; i < 7; i++) {                           // brasas: cada uma com seu rumo, sempre o mesmo
+      const t = long ? (now / 520 + i * 0.37 + l * 0.2) % 1 : age / 300 * (0.8 + i % 3 * 0.1), a = i * 2.4 + l * 1.3, z = (1 - t) * (i % 2 ? 7 : 5) + 1.5;
+      c.globalAlpha = (1 - t) * 0.95;
+      spr(c, 'SPARK', x + Math.cos(a) * lw * (0.15 + 0.62 * t) - z / 2, SY - 10 - (26 + i * 9) * t + 22 * t * t - z / 2, z, z);
+    }
     c.globalAlpha = 1;
   });
   c.globalCompositeOperation = 'source-over';

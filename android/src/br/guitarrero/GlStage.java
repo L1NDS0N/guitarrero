@@ -29,7 +29,7 @@ final class GlStage implements Yard.Stage {
     private EGLContext ctx = EGL14.EGL_NO_CONTEXT;
     private EGLSurface out = EGL14.EGL_NO_SURFACE;
     private int size, art, wood, buffer;
-    private final FloatBuffer plank = ByteBuffer.allocateDirect(4 * 36).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    private final FloatBuffer plank = ByteBuffer.allocateDirect(4 * 180).order(ByteOrder.nativeOrder()).asFloatBuffer();
 
     private static void must(boolean ok, String what) { if (!ok) throw new IllegalStateException(what + ": " + EGL14.eglGetError()); }
 
@@ -131,11 +131,11 @@ final class GlStage implements Yard.Stage {
         plank.put(v).position(0);
         GLES20.glUniform2f(size, vw, Art.H);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wood);
-        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, 144, plank, GLES20.GL_STREAM_DRAW);
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, 720, plank, GLES20.GL_STREAM_DRAW);
         pointers(36);
         GLES20.glEnableVertexAttribArray(3);
         GLES20.glVertexAttribPointer(3, 1, GLES20.GL_FLOAT, false, 36, 32);
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, 6, GLES20.GL_UNSIGNED_SHORT, 0);
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, 30, GLES20.GL_UNSIGNED_SHORT, 0);
         return true;
     }
     boolean end() { return EGL14.eglSwapBuffers(dpy, out); }

@@ -10,7 +10,7 @@ final class Yard {
     /** Quem pinta por baixo das notas: a placa de vídeo no aparelho (GlStage), a CPU nos testes. */
     interface Stage {
         void yard(int figures, int width);                  // figuras em Cena.vtx_at(), numa tela de width x 240
-        boolean wood(float[] v, float vw);                  // madeira da esteira: 4 cantos de x, y, u, v, cor e distância; falso: não sabe
+        boolean wood(float[] v, float vw);                  // tábua e trilhos da esteira: 5 peças de 4 cantos, com x, y, u, v, cor e distância; falso: não sabe
     }
 
     Stage stage;

@@ -386,6 +386,7 @@ final class Game implements Rules.Events {
         yard.draw(t);
         buttons.clear();
         moved = false;
+        now = t;
         if (screen == Screen.MENU) drawMenu();
         else if (screen == Screen.SONGS) drawSongs();
         else if (screen == Screen.OPTIONS) drawOptions();
@@ -398,8 +399,12 @@ final class Game implements Rules.Events {
         else if (screen == Screen.STUDIO) drawStudio();
         else if (match || over != null) drawTogether();
         else drawEnd();
+        // a fogueira clareia os papéis, tremendo
+        float lit = 0.10f + 0.03f * (float) (Math.sin(t / 90.0) + Math.sin(t / 37.0));
+        a.glow(vw / 2, 372, vw * 0.62f, 250, 0xff7a28, lit); a.glow(vw / 2, 372, vw * 0.36f, 120, 0xffa040, lit);
         uiInput();
     }
+    private long now;                                       // hora do quadro, para o que se mexe no menu
 
     private void uiInput() {
         List<float[]> tap; List<Key> key;
@@ -460,7 +465,7 @@ final class Game implements Rules.Events {
         boolean cur = usePad ? focus == buttons.size() : on;
         buttons.add(b);
         if (b.h <= 0) return;
-        if (cur) a.rect(x, y, w, ROW, 0xffb2341c);
+        if (cur) { a.spr("BAR", x - 3, y - 1, w + 6, ROW + 2); a.spr("ARROW_R", x - 40 + (float) Math.sin(now / 160.0) * 2, y + ROW / 2f - 11, 44, 22); }
         int ink = cur ? Art.CREAM : Art.INK;
         float room = w - 14 - (stars > 0 ? stars * 15 + 6 : right.isEmpty() ? 0 : a.width(right, 13) + 8);
         a.text(a.fit(s, 19, room), x + 5, y + ROW / 2f, 19, ink, -1, false, cur);
@@ -472,8 +477,9 @@ final class Game implements Rules.Events {
         b.x = x; b.y = y; b.w = w; b.h = h; b.go = go;
         boolean f = usePad && focus == buttons.size();
         buttons.add(b);
-        a.rect(x - 2, y - 2, w + 4, h + 4, f ? 0xffff9a3c : 0xff1d0d06);
-        if (red) a.rect(x, y, w, h, Art.RED); else { a.spr("WOOD", x, y, w, h); a.rect(x, y, w, h, 0x40000000); }
+        if (f) a.rect(x - 3, y - 3, w + 6, h + 6, 0xffff9a3c);
+        a.rect(x + 2, y + 3, w, h, 0x80000000);
+        a.spr(red ? "PLATE_ON" : "PLATE", x - 1, y - 1, w + 2, h + 2);
         a.text(s, x + w / 2, y + h / 2, 17, Art.CREAM, 0, false, true);
     }
     private float menuFrame() {                             // devolve o alto das linhas
@@ -530,7 +536,7 @@ final class Game implements Rules.Events {
         }
         scroll = Math.max(0, Math.min(scroll, list.size() * ROW - room));
         a.c.save();
-        a.c.clipRect(x, y, x + 270, y + room);
+        a.c.clipRect(x - 45, y, x + 270, y + room);
         for (int i = 0; i < list.size(); i++) {
             Library.Song s = list.get(i);
             int stars = Integer.parseInt(best(s)[1]);

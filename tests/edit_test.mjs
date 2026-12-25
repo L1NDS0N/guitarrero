@@ -53,12 +53,21 @@ export function check() {
     const easy = E.close(E.ease(E.open(c)), c);              // do Expert saem dificuldades cada vez mais cheias, e tocáveis
     assert(E.check(easy) && easy.notes[0].length > 5 && easy.notes.every((l, i) => !i || l.length >= easy.notes[i - 1].length), `${c.id}: ${E.counts(easy)}`);
   }
+  // Partes: o baixo atravessa a edição da guitarra; em branco sai sem ele; estragado, não derruba a guitarra
+  const low = { bass: { notes: [1, 2, 3, 4].map(n => Array.from({ length: n }, (_, i) => [2000 + i * 500, 0, 0, 1, 1, 1, 1])) } }, two = { ...empty, parts: low };
+  assert.deepStrictEqual([E.close(E.put(E.open(two), X, 192, 1), two).parts, E.blank(two), E.extra(two), E.extra(empty)], [low, empty, { parts: { bass: [1, 2, 3, 4] } }, {}]);
+  assert.deepStrictEqual([E.keep(empty, two).parts, E.keep(two, empty).parts, E.keep(empty, empty).parts], [low, low, undefined]);
+  assert(charts.every(c => E.bass(c)), 'as músicas de teste têm baixo');
   return `${charts.length} músicas, pôr, tirar, mover, esticar, grade e reduzir`;
 }
 
 const BAD = c => [null, {}, { ...c, beats: [] }, { ...c, beats: [5, 3] }, { ...c, bars: [9999] }, { ...c, bars: null }, { ...c, notes: [[], [], []] }, { ...c, notes: [[], [], [], [[1, 0, 0, 1, 1, 1]]] },
   { ...c, notes: [[], [], [], [[1, 0, 0, 4, 1, 1, 1]]] }, { ...c, notes: [[], [], [], [[1, 0, 0, 1, 1, 0, 1]]] }, { ...c, notes: [[], [], [], [[9, 0, 0, 1, 1, 1, 1], [8, 0, 0, 1, 1, 1, 1]]] },
   { ...c, notes: [[], [], [], [['1', 0, 0, 1, 1, 1, 1]]] }, { ...c, chords: [[1]] }, { ...c, chords: 'C' }];
+
+// O que o chart diz do baixo: total por dificuldade, ou null; o mapa da guitarra vale do mesmo jeito
+const LOW = c => { const l = c.parts.bass.notes; return [c, empty, null, {}, { ...c, parts: undefined }, ...[null, 5, [], {}, { bass: null }, { bass: {} }, { bass: { notes: [] } }, { bass: { notes: l.slice(1) } }, { bass: { notes: [[], l[1], l[2], l[3]] } },
+  { bass: { notes: [l[0], l[1], l[2], [[1, 0, 0, 4, 1, 1, 1]]] } }, { bass: { notes: [l[0], l[1], l[2], [[9, 0, 0, 1, 1, 1, 1], [8, 0, 0, 1, 1, 1, 1]]] } }, { bass: { ...c.parts.bass, rough: true } }].map(parts => ({ ...c, parts }))]; };
 
 /** Muitas edições ao acaso, sempre as mesmas, com o que tem de dar depois de cada dezena. */
 export function script() {
@@ -78,12 +87,14 @@ export function script() {
     assert(E.check(out), 'edição deixou um mapa que não se toca');
     all.push({ chart, open: E.open(chart).notes, steps, want, out: out.notes, counts: E.counts(out) });
   }
-  return { gen: GEN, all, check: [...charts, empty, ...BAD(charts[0])].map(c => [c, E.check(c)]) };
+  return { gen: GEN, all, check: [...charts, empty, ...BAD(charts[0])].map(c => [c, E.check(c)]), low: LOW(charts[0]).map(c => [c, E.bass(c) ? E.counts(E.bass(c)) : null, E.check(c)]) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`  ok   edição: ${check()}`);
   const s = script();
   assert.strictEqual(s.check.filter(c => !c[1]).length, 14);
+  assert.deepStrictEqual(s.low.map(c => +!!c[1]), [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+  assert.strictEqual(s.low.filter(c => !c[2]).length, 2, 'baixo estragado derrubou a guitarra');
   if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(s));
 }

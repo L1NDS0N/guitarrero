@@ -1,4 +1,5 @@
 // Edição das notas do Estúdio: contas puras, sem tela nem arquivo. Edit.java dá o mesmo resultado (tests/edit_test.mjs faz o roteiro).
+//   Só a guitarra: as outras partes do chart (parts, em shared/README.md) atravessam open e close sem mudar.
 //   doc: { beats, notes: [Fácil, Médio, Difícil, Expert] }, cada nota [tick, duração, máscara de 5 trilhas], 192 ticks por batida.
 // Nenhuma função muda o que recebe: devolve um doc novo, ou o mesmo quando nada mudou. Desfazer é guardar o anterior.
 import { RES, easier, rows, tickAt, timeAt } from './transcribe.js';
@@ -21,16 +22,23 @@ export function close(doc, chart) {
   return { ...chart, notes: doc.notes.map((d, i) => (same(d, was[i]) ? chart.notes[i] : rows(d, last, t => Math.round(timeAt(doc.beats, t))))) };
 }
 /** Só batidas e acordes: as notas são da pessoa. */
-export const blank = chart => ({ ...chart, notes: [[], [], [], []] });
+export const blank = ({ parts, ...chart }) => ({ ...chart, notes: [[], [], [], []] });
 /** Total por dificuldade, para a ficha da música. */
 export const counts = chart => chart.notes.map(d => d.length);
+/** A parte do baixo ({ notes }), se houver e der para tocar. */
+export const bass = chart => { const b = chart?.parts?.bass; return playable(b?.notes) && b.notes.every(d => d.length) ? b : undefined; };
+/** O que vai na ficha além de counts: { parts: { bass: total por dificuldade } }, ou nada. */
+export const extra = chart => (bass(chart) ? { parts: { bass: counts(bass(chart)) } } : {});
+/** Quem troca uma parte não apaga a outra: o chart novo que veio sem o baixo fica com o que havia. */
+export const keep = (chart, was) => (chart.parts || !bass(was) ? chart : { ...chart, parts: was.parts });
 
 const int = x => Number.isInteger(x);
-/** O chart pode ser tocado e editado? Vale também para um sem notas. */
+const playable = n => Array.isArray(n) && n.length === 4 && n.every(d => Array.isArray(d) && d.every((r, i) => Array.isArray(r) && r.length === 7 && r.every(int) && r[0] >= (i ? d[i - 1][0] : 0) && r[1] >= 0 && [2, 4, 5, 6].every((w, k) => r[3 + k] > 0 && r[3 + k] < 1 << w)));
+/** O chart pode ser tocado e editado? Vale também para um sem notas. Do baixo quem fala é bass(). */
 export function check(chart) {
-  const b = chart?.beats, n = chart?.notes, c = chart?.chords ?? [];
+  const b = chart?.beats, c = chart?.chords ?? [];
   return Array.isArray(b) && b.length > 1 && b.every((x, i) => int(x) && x >= (i ? b[i - 1] : 0)) && Array.isArray(chart.bars) && chart.bars.every(x => int(x) && x >= 0 && x < b.length)
-    && Array.isArray(n) && n.length === 4 && n.every(d => Array.isArray(d) && d.every((r, i) => Array.isArray(r) && r.length === 7 && r.every(int) && r[0] >= (i ? d[i - 1][0] : 0) && r[1] >= 0 && [2, 4, 5, 6].every((w, k) => r[3 + k] > 0 && r[3 + k] < 1 << w)))
+    && playable(chart.notes)
     && Array.isArray(c) && c.every(x => Array.isArray(x) && x.length === 2 && int(x[0]) && typeof x[1] === 'string');
 }
 

@@ -51,6 +51,12 @@ final class StudioCheck {
         }
         JSONArray c = o.getJSONArray("check");
         for (int i = 0; i < c.length(); i++) must(Edit.check(c.getJSONArray(i).optJSONObject(0)) == c.getJSONArray(i).getBoolean(1), "conferir o mapa " + i);
+        c = o.getJSONArray("low");
+        for (int i = 0; i < c.length(); i++) {
+            JSONArray r = c.getJSONArray(i);
+            int[] n2 = Edit.bassCounts(r.optJSONObject(0));
+            must((n2 == null ? "null" : new JSONArray(n2).toString()).equals(r.get(1).toString()) && Edit.check(r.optJSONObject(0)) == r.getBoolean(2), "baixo do mapa " + i);
+        }
         System.out.println("  ok   edição: " + n + " passos iguais aos da web, " + c.length() + " mapas conferidos");
     }
 
@@ -173,6 +179,7 @@ final class StudioCheck {
 
         broken(old, cut, id, ear, fresh);
         blank(raw, ear);
+        parts(old, cut, ear);
         System.out.println("  ok   refazer: igual a importar de novo, volta byte a byte, recorde por mapa, falha e interrupção não perdem nada");
     }
 
@@ -250,6 +257,40 @@ final class StudioCheck {
         failed = false;
         try { second.redo(x, ear, v -> { if (v > 0.7f && !once[0]) { once[0] = true; try { second.remove(x); } catch (IOException e) { throw new RuntimeException(e); } } return true; }); } catch (IOException e) { failed = true; }
         must(failed && second.list().isEmpty() && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "música apagada voltou");
+    }
+
+    /** O baixo guardado não some quando a guitarra é refeita, desfeita ou editada; e um estragado não derruba a música. */
+    private static void parts(File old, File dir, Studio.Decoder ear) throws Exception {
+        copy(old, dir);
+        String file = song(dir).getString("chart");
+        JSONObject c = new JSONObject(chart(dir)), low = new JSONObject().put("bass", new JSONObject().put("notes", new JSONArray(c.getJSONArray("notes").toString()))), list = new JSONObject(text(new File(dir, "catalog.json")));
+        write(new File(dir, file), c.put("parts", low).toString());
+        list.getJSONArray("songs").getJSONObject(0).put("parts", new JSONObject("{\"bass\":[20,21,22,23]}"));
+        write(new File(dir, "catalog.json"), list.toString());
+        String want = low.toString();
+        Studio s = new Studio(dir);
+        Studio.Item x = s.list().get(0);
+        must(x.bass != null && x.bass[3] == 23, "a ficha lê o baixo");
+        String[] did = {"refazer", "voltar", "editar", "voltar da edição"};
+        for (int k = 0; k < 4; k++) {
+            if (k == 0) s.redo(x, ear, v -> true);
+            else if (k == 2) { JSONObject now = new JSONObject(chart(dir)); s.notes(x, Edit.open(now).put(3, 200, 1, 0).close(now)); }
+            else s.undo(x);
+            must(new JSONObject(chart(dir)).getJSONObject("parts").toString().equals(want) && x.bass[3] == 23 && song(dir).getJSONObject("parts").getJSONArray("bass").getInt(0) == 20, did[k] + " apagou o baixo");
+            s = new Studio(dir); x = s.list().get(0);
+            must(x.bass != null && x.bass[0] == 20, did[k] + ": reaberto sem o baixo");
+        }
+        // Refeita quando ainda não havia baixo; ele chega depois, e voltar às notas de antes o mantém
+        copy(old, dir);
+        s = new Studio(dir); x = s.list().get(0);
+        s.redo(x, ear, v -> true);
+        write(new File(dir, x.chart), new JSONObject(chart(dir)).put("parts", low).toString());
+        x.bass = new int[] {20, 21, 22, 23}; s.save();
+        s.undo(x);
+        must(new JSONObject(chart(dir)).getJSONObject("parts").toString().equals(want) && x.notes[3] == 23 && x.bass != null, "voltar às notas sem baixo o apagou");
+        // Estragado: a música abre, só com a guitarra
+        write(new File(dir, x.chart), new JSONObject(chart(dir)).put("parts", new JSONObject("{\"bass\":{\"notes\":[[],[1]]}}")).toString());
+        must(Edit.check(new JSONObject(chart(dir))) && Edit.bass(new JSONObject(chart(dir))) == null, "baixo estragado");
     }
 
     /** Em branco: guardada, mas fora da partida; ao ganhar notas, entra. */

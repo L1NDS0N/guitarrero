@@ -1010,6 +1010,30 @@ const cases = {
     assert(await p.evaluate(() => { const d = document.querySelector('#estudio'); return d.scrollWidth <= d.clientWidth; }), 'a lista passa da largura');
     return [p, 'igual a importar de novo; volta inteira; parar, fechar e faltar espaço não mudam nada; cópias antiga e nova abrem'];
   },
+  async 'baixo guardado'() {                                // mexer na guitarra não apaga o baixo; ele vai e volta na cópia; estragado, não derruba a música
+    const p = await open('');
+    const r = await p.evaluate(async mp3 => {
+      const s = await import('/js/studio.js'), E = await import('/js/edit.js'), { zip, unzip } = await import('/js/disc.js');
+      const x = await s.convert(new File([await (await fetch(mp3)).blob()], 'Coco.mp3'), { title: 'Coco', artist: '', tab: 'Dela', order: 0 }, 2000, () => {}), { chart } = await s.open(x.id);
+      const parts = { bass: { notes: chart.notes.map(d => d.slice(0, 9)) } }, out = {}, low = parts.bass.notes.map(d => d.length);
+      const look = async name => { const [song] = await s.list(), f = await s.open(x.id); out[name] = [JSON.stringify(f.chart.parts) === JSON.stringify(parts), JSON.stringify(song.parts?.bass) === JSON.stringify(low)]; };
+      await s.saveNotes(x.id, { ...chart, parts }); await look('chegou');
+      const now = (await s.open(x.id)).chart;
+      await s.saveNotes(x.id, E.close(E.put(E.open(now), 3, 200, 1), now)); await look('editar');
+      await s.redo(x.id, 2000, () => {}); await look('refazer');
+      await s.undo(x.id); await look('voltar');
+      await s.undo(x.id); await look('mudar de ideia');
+      const [song] = await s.list(), copy = await s.backup([song]);
+      const back = await s.restore(new File([copy], 'c.zip'), []); await look('cópia');
+      out.ficha = back[0].parts.bass.join() === low.join();
+      const z = await unzip(copy), bad = await zip(Object.keys(z).map(k => ({ name: k, blob: k === `${x.id}.json` ? new Blob([JSON.stringify({ ...now, parts: { bass: { notes: [[], [1]] } } })]) : z[k] })));
+      const [one] = await s.restore(new File([bad], 'c.zip'), []);
+      out.bad = [one.parts === undefined, (await s.open(x.id)).chart.parts === undefined, one.notes.join() === E.counts(now).join()];
+      return out;
+    }, '/songs/coco-do-lobisomem.mp3');
+    for (const [k, v] of Object.entries(r)) if (Array.isArray(v)) assert(v.every(Boolean), `${k}: ${v}`); else assert(v, k);
+    return [p, 'editar, refazer, voltar e a cópia guardam o baixo; um estragado não derruba a música'];
+  },
   async 'notas trocadas no meio da partida'() {             // o recorde é do mapa que foi tocado, e não do que entrou no lugar dele
     const p = await open(''), row = p.locator('#estudio-lista li').first();
     await p.getByRole('button', { name: 'Minhas Músicas' }).click();

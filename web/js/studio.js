@@ -1,6 +1,6 @@
 // Estúdio: músicas da própria pessoa, convertidas e guardadas só neste navegador (IndexedDB). Nada é enviado.
 import { RATE, GEN } from './transcribe.js';
-import { blank, check, counts } from './edit.js';
+import { bass, blank, check, counts, extra, keep } from './edit.js';
 import { zip, unzip } from './disc.js';
 
 const MAX_MB = 100, MIN_S = 15, MAX_S = 720;
@@ -32,7 +32,8 @@ async function store(mode, go) {
 /**
  * Músicas do estúdio, na ordem escolhida. Cada uma: catálogo + aba (tab: nome da aba) + own, e as notas:
  * gen: número do gerador que as fez (sem ele, são de antes de haver número); hand: a pessoa mexeu nelas;
- * rev: quantas vezes já trocaram, e com isso o recorde é de um mapa só; back: há notas de antes guardadas.
+ * rev: quantas vezes já trocaram, e com isso o recorde é de um mapa só; back: há notas de antes guardadas;
+ * parts: { bass: total por dificuldade }, se a música tem a parte do baixo.
  */
 export const list = async () => (await store('readonly', s => done(s.getAll())).catch(() => [])).sort((a, b) => a.order - b.order);
 /** Guarda nome, artista, aba e ordem. O resto da ficha é das notas, que podem ter mudado em outra janela. */
@@ -45,14 +46,14 @@ export const saveChords = (id, chords) => store('readwrite', async (_, f) => { c
 /* ------------------------------------------------ trocar as notas */
 
 // make(ficha, guardado) diz o que entra: { chart, gen, hand, prev }. Tudo numa transação só: ou troca inteiro, ou nada muda.
-// Devolve o que mudou na ficha.
+// O baixo que havia fica, se as notas novas vierem sem ele. Devolve o que mudou na ficha.
 async function change(id, make) {
   try {
     return await store('readwrite', async (s, f) => {
       const [song, v] = await Promise.all([done(s.get(id)), done(f.get(id))]);
       if (!song || !v) throw fail('sumiu');
-      const now = make(song, v), diff = { gen: now.gen, hand: now.hand, rev: (song.rev ?? 0) + 1, back: !!now.prev, notes: counts(now.chart) };
-      await done(f.put({ audio: v.audio, chart: now.chart, ...now.prev && { prev: now.prev } }, id));
+      const now = make(song, v), chart = keep(now.chart, v.chart), diff = { gen: now.gen, hand: now.hand, rev: (song.rev ?? 0) + 1, back: !!now.prev, notes: counts(chart), parts: extra(chart).parts };
+      await done(f.put({ audio: v.audio, chart, ...now.prev && { prev: now.prev } }, id));
       await done(s.put({ ...song, ...diff }));
       return diff;
     });
@@ -125,7 +126,7 @@ export async function convert(file, meta, lead, step, empty = false) {
   if (file.size > MAX_MB * 1e6) throw fail('grande');
   const { pcm, ms } = await listen(file), full = await hear(pcm, lead, step), chart = empty ? blank(full) : full;
   const id = `meu-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const song = { id, own: true, src: `${file.name}|${file.size}`, length_ms: ms + lead, gen: GEN, notes: counts(chart), ...meta };
+  const song = { id, own: true, src: `${file.name}|${file.size}`, length_ms: ms + lead, gen: GEN, notes: counts(chart), ...extra(chart), ...meta };
   try {
     await store('readwrite', (s, f) => Promise.all([done(s.put(song)), done(f.put({ audio: file, chart: { ...chart, id } }, id))]));
   } catch { throw fail('espaco'); }
@@ -146,6 +147,7 @@ export async function backup(songs) {
   return zip(files);
 }
 const parsed = async blob => { try { return JSON.parse(await blob.text()); } catch { return null; } };
+const clean = ({ parts, ...chart }) => (bass({ parts }) ? { ...chart, parts: { bass: parts.bass } } : chart);        // baixo estragado não derruba a música
 const whole = x => (Number.isInteger(x) && x > 0 ? x : undefined);
 /** Põe de volta as músicas que ainda não estão em now. Devolve as novas. */
 export async function restore(file, now) {
@@ -157,10 +159,10 @@ export async function restore(file, now) {
   for (const s of list.songs) {
     const audio = all[`${s.id}.som`], notes = all[`${s.id}.json`];
     if (!/^meu-\w+$/.test(s.id) || !audio || !notes || now.some(x => x.id === s.id || x.src === s.src)) continue;
-    const got = await parsed(notes), good = check(got), old = await parsed(all[`${s.id}.antes.json`] ?? new Blob()), prev = check(old?.chart) ? { chart: old.chart, gen: whole(old.gen), hand: !!old.hand } : undefined;
-    const chart = good ? got : { v: 1, id: s.id, beats: [], bars: [], solos: [], notes: [[], [], [], []] };          // notas estragadas: a música volta sem elas, e dá para refazer
+    const got = await parsed(notes), good = check(got), old = await parsed(all[`${s.id}.antes.json`] ?? new Blob()), prev = check(old?.chart) ? { chart: clean(old.chart), gen: whole(old.gen), hand: !!old.hand } : undefined;
+    const chart = good ? clean(got) : { v: 1, id: s.id, beats: [], bars: [], solos: [], notes: [[], [], [], []] };          // notas estragadas: a música volta sem elas, e dá para refazer
     const text = (v, n) => String(v ?? '').slice(0, n);
-    const song = { id: s.id, own: true, src: text(s.src, 300), length_ms: Number(s.length_ms) || 0, gen: whole(s.gen), rev: whole(s.rev), hand: !!s.hand, back: !!prev, notes: counts(chart), title: text(s.title, 60) || 'Sem nome', artist: text(s.artist, 60), tab: text(s.tab, 30) || 'Minhas músicas', order: order++ };
+    const song = { id: s.id, own: true, src: text(s.src, 300), length_ms: Number(s.length_ms) || 0, gen: whole(s.gen), rev: whole(s.rev), hand: !!s.hand, back: !!prev, notes: counts(chart), ...extra(chart), title: text(s.title, 60) || 'Sem nome', artist: text(s.artist, 60), tab: text(s.tab, 30) || 'Minhas músicas', order: order++ };
     const sound = new Blob([await audio.arrayBuffer()]);     // solta do arquivo da cópia, que a pessoa pode apagar
     try { await store('readwrite', (a, f) => Promise.all([done(a.put(song)), done(f.put({ audio: sound, chart, ...prev && { prev } }, s.id))])); } catch { throw fail('espaco'); }
     out.push(song);

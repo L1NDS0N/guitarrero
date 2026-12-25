@@ -11,6 +11,7 @@ import org.json.JSONObject;
  * Edição das notas do Estúdio: contas puras, iguais às de web/js/edit.js função por função (o roteiro dos testes confere).
  * Cada nota é {tick, duração, máscara de 5 trilhas}, com 192 ticks por batida. Nada muda aqui dentro: toda operação devolve
  * um Edit novo, ou este mesmo quando nada mudou. Desfazer é guardar o anterior.
+ * Só a guitarra: as outras partes do chart (parts, em shared/README.md) atravessam open e close sem mudar.
  */
 final class Edit {
     private static final int RES = Transcriber.RES;
@@ -57,7 +58,9 @@ final class Edit {
     }
     /** Só batidas e acordes: as notas são da pessoa. */
     static JSONObject blank(JSONObject chart) throws JSONException {
-        return new JSONObject(chart.toString()).put("notes", new JSONArray().put(new JSONArray()).put(new JSONArray()).put(new JSONArray()).put(new JSONArray()));
+        JSONObject c = new JSONObject(chart.toString()).put("notes", new JSONArray().put(new JSONArray()).put(new JSONArray()).put(new JSONArray()).put(new JSONArray()));
+        c.remove("parts");
+        return c;
     }
     /** Total por dificuldade, para a ficha da música. */
     static int[] counts(JSONObject chart) throws JSONException {
@@ -66,16 +69,45 @@ final class Edit {
         return n;
     }
 
+    /** A parte do baixo ({ notes }), se houver e der para tocar; senão, null. */
+    static JSONObject bass(JSONObject chart) {
+        JSONObject p = chart == null ? null : chart.optJSONObject("parts"), b = p == null ? null : p.optJSONObject("bass");
+        JSONArray n = b == null ? null : b.optJSONArray("notes");
+        if (!playable(n)) return null;
+        for (int d = 0; d < 4; d++) if (n.optJSONArray(d).length() == 0) return null;
+        return b;
+    }
+    /** Total do baixo por dificuldade, para a ficha da música; null: não tem. */
+    static int[] bassCounts(JSONObject chart) throws JSONException { JSONObject b = bass(chart); return b == null ? null : counts(b); }
+    /** Quem troca uma parte não apaga a outra: o chart novo que veio sem o baixo fica com o que havia. Devolve se mudou. */
+    static boolean keep(JSONObject chart, JSONObject was) throws JSONException {
+        if (chart.has("parts") || bass(was) == null) return false;
+        chart.put("parts", was.get("parts"));
+        return true;
+    }
+
     private static boolean ints(JSONArray a) {
         for (int i = 0; i < a.length(); i++) if (!(a.opt(i) instanceof Integer) && !(a.opt(i) instanceof Long)) return false;
         return true;
     }
-    /** O chart pode ser tocado e editado? Vale também para um sem notas. */
+    /** O chart pode ser tocado e editado? Vale também para um sem notas. Do baixo quem fala é bass(). */
     static boolean check(JSONObject chart) {
-        JSONArray b = chart == null ? null : chart.optJSONArray("beats"), bars = b == null ? null : chart.optJSONArray("bars"), n = b == null ? null : chart.optJSONArray("notes");
-        if (bars == null || n == null || b.length() < 2 || !ints(b) || !ints(bars) || n.length() != 4) return false;
+        JSONArray b = chart == null ? null : chart.optJSONArray("beats"), bars = b == null ? null : chart.optJSONArray("bars");
+        if (bars == null || b.length() < 2 || !ints(b) || !ints(bars) || !playable(chart.optJSONArray("notes"))) return false;
         for (int i = 0; i < b.length(); i++) if (b.optInt(i) < (i > 0 ? b.optInt(i - 1) : 0)) return false;
         for (int i = 0; i < bars.length(); i++) if (bars.optInt(i) < 0 || bars.optInt(i) >= b.length()) return false;
+        if (chart.isNull("chords")) return true;
+        JSONArray c = chart.optJSONArray("chords");
+        if (c == null) return false;
+        for (int i = 0; i < c.length(); i++) {
+            JSONArray x = c.optJSONArray(i);
+            if (x == null || x.length() != 2 || !(x.opt(0) instanceof Integer) && !(x.opt(0) instanceof Long) || !(x.opt(1) instanceof String)) return false;
+        }
+        return true;
+    }
+
+    private static boolean playable(JSONArray n) {
+        if (n == null || n.length() != 4) return false;
         for (int d = 0; d < 4; d++) {
             JSONArray l = n.optJSONArray(d);
             if (l == null) return false;
@@ -85,13 +117,6 @@ final class Edit {
                 for (int k = 0; k < 4; k++) if (r.optInt(3 + k) <= 0 || r.optInt(3 + k) >= 1 << Rules.LANES[k]) return false;
                 was = r.optInt(0);
             }
-        }
-        if (chart.isNull("chords")) return true;
-        JSONArray c = chart.optJSONArray("chords");
-        if (c == null) return false;
-        for (int i = 0; i < c.length(); i++) {
-            JSONArray x = c.optJSONArray(i);
-            if (x == null || x.length() != 2 || !(x.opt(0) instanceof Integer) && !(x.opt(0) instanceof Long) || !(x.opt(1) instanceof String)) return false;
         }
         return true;
     }

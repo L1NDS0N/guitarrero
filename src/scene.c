@@ -610,14 +610,36 @@ static void arms(P3 *el, P3 *hl, P3 *er, P3 *hr, int sh) {
 	else box(hl->x + 6, hl->y - 14, hl->z - 6, 12, 15, 12, 76, RGB(190, 200, 190), -7);
 }
 
+// Dedos por cima do instrumento: quatro na web e no Android; no PS1, uma peça só, e só nos dois da frente
+static void fingers(P3 a, P3 b, int dx, int dy, Rgb skin) {
+	skin_tex = -1;
+	if (!WIDE) {
+		DVECTOR q[4];
+		av(a.x, a.y, a.z, &q[0]); av(a.x + dx * 3, a.y + dy * 3, a.z, &q[1]); av(b.x, b.y, b.z, &q[2]);
+		if (av(b.x + dx * 3, b.y + dy * 3, b.z, &q[3]) > NEAR) quad_f(A.d - 6, q, lit(skin, 3000 * A.k >> 12, 700), 0);
+		return;
+	}
+	for (int i = 0; i < 4; i++) {
+		limb(a, b, 4, skin, -6);
+		a.x += dx; b.x += dx; a.y += dy; b.y += dy;
+	}
+}
+
+static struct { int s, c, x, y, z; } neck_at;  // giro e lugar do violão neste quadro
+// Ponto no tampo: u corre do pé (-104) à mão do instrumento (186), v atravessa as cordas
+static P3 on(int u, int v, int z) {
+	return (P3) {neck_at.x + ((u * neck_at.c + v * neck_at.s) >> 12), neck_at.y + ((v * neck_at.c - u * neck_at.s) >> 12), z + neck_at.z};
+}
+
 // Violão, viola, baixo... na mão ou encostado
 static void axe(const Actor *a, int kx, int mid, int tilt, int dz, int bias) {
 	int s = isin(tilt), c = icos(tilt), sz = 0;
+	neck_at.s = s; neck_at.c = c; neck_at.x = kx; neck_at.y = mid; neck_at.z = dz;
 	DVECTOR q[4];
 	static const int16_t g[4][2] = {{-104, -52}, {186, -52}, {-104, 52}, {186, 52}};
 	int inst = a->inst == SPR_GUITAR ? guitars[equip.inst] : a->inst;
 	// Volume: fatias escuras atrás do tampo dão a espessura da caixa
-	for (int z = a->z < 2000 ? -34 : -58; z >= -58; z -= 8) {
+	for (int z = a->z < 2000 ? -34 : -58; z >= -58; z -= WIDE ? 8 : 24) {
 		for (int i = 0; i < 4; i++)
 			sz = av(kx + ((g[i][0] * c + g[i][1] * s) >> 12), mid + ((g[i][1] * c - g[i][0] * s) >> 12), z + dz, &q[i]);
 		if (sz > NEAR && z > -58)
@@ -666,12 +688,13 @@ static void zabumba(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
 		spr_quad(A.d - 4, SPR_DRUM, q, lit(RGB(146, 140, 132), 3500 * A.k >> 12, 900), 0);
 	int hit = S->playing ? (isin(ph) > 0 ? isin(ph) * 60 >> 12 : 0) : 20;
 	P3 el = {-104, mid - 40, -50}, hl = {-70, mid - 30 - hit, -124};
-	P3 er = {104, mid - 40, -50}, hr = {70, mid - 90 + hit, -124};
+	P3 er = {104, mid - 40, -50}, hr = {58, mid - 76 + hit / 2, -128};
 	if (fall) arms(&el, &hl, &er, &hr, sh);
 	skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 14, a->skin, -5);
 	skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 14, a->skin, -5);
 	hold[0] = hl; hold[1] = hr;
 	limb(hl, (P3) {-20, mid - 6 - hit / 2, -128}, 5, RGB(210, 170, 110), -6);
+	if (WIDE && !fall) limb(hr, (P3) {22, mid - 30 + hit / 2, -132}, 3, RGB(210, 170, 110), -6);
 }
 
 // sanfona: o fole abre e fecha em leque
@@ -698,11 +721,15 @@ static void sanfona(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
 	hexa(t, RGB(160, 26, 28), SPR_SANF_T, -4);
 	hexa(b, RGB(160, 26, 28), SPR_SANF_B, -4);
 	int key = S->playing ? isin(ph * 4) * 10 >> 12 : 0;
-	P3 el = {-104, mid + 26, -34}, hl = {t[0].x + 14, mid + 4 + key, -108};
-	P3 er = {108 + op / 2, mid + 30, -34}, hr = {b[1].x + 4, mid + 2, -90};
+	P3 el = {-112, mid + 22, -60}, hl = {t[0].x + 14, mid - 6 + key, -112};
+	P3 er = {114 + op / 2, mid + 22, -60}, hr = {b[1].x - 10, mid - 6, -112};
 	if (fall) arms(&el, &hl, &er, &hr, sh);
 	skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1; limb(el, hl, 13, a->skin, -5);
 	skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1; limb(er, hr, 13, a->skin, -5);
+	if (WIDE && !fall) {
+		fingers((P3) {hl.x, hl.y - 12, -114}, (P3) {hl.x + 20, hl.y - 12, -114}, 0, 9, a->skin);
+		fingers((P3) {hr.x - 20, hr.y - 12, -114}, (P3) {hr.x, hr.y - 12, -114}, 0, 9, a->skin);
+	}
 	hold[0] = hl; hold[1] = hr;
 }
 
@@ -877,8 +904,10 @@ static void actor(const Actor *a, int idx) {
 		int mid = (hip + sh) / 2 + 22, tilt = 330 + (isin(ph / 2) * 60 >> 12);
 		int k = idx ? 0 : loose;               // tirando o violão, os braços vão com ele até o chão
 		if (k < 4096) axe(a, -92 * k >> 12, mid + ((-104 - mid) * k >> 12), tilt + ((930 - tilt) * k >> 12), 96 * k >> 12, k > 2000 ? 3 : -5);
-		P3 el = {-92, mid + 6, -34}, hl = {-34, mid + strum, -66};
-		P3 er = {100, mid + 4, -40}, hr = {112 + (isin(ph / 2) * 14 >> 12), mid - 52, -68};
+		// A mão da batida vai por cima da caixa; a outra vem por trás do braço e fecha os dedos na frente
+		int fret = 92 + (isin(ph / 2) * 16 >> 12), hit = !(P.sip | P.arm | k), grip = !(P.both | k);
+		P3 el = {-108, mid - 46, -46}, hl = on(-30, strum * 2 / 3, -74);
+		P3 er = {110, mid + 34, -30}, hr = on(fret, 12, -52);
 		if (k) {                               // só no microfone: mãos perto do pedestal, no balanço
 			int w = isin(ph / 2) * 14 >> 12;
 			to(&el, (P3) {-92, sh + 72, -40}, k); to(&hl, (P3) {-46 + w, sh + 62 + w, -92}, k);
@@ -886,9 +915,12 @@ static void actor(const Actor *a, int idx) {
 		}
 		skin_tex = -1; arms(&el, &hl, &er, &hr, sh);
 		skin_tex = SPR_CLOTH; limb(sl, el, 17, a->shirt, 0); skin_tex = -1;
-		limb(el, hl, 14, a->skin, -5);
+		limb(el, hl, 12, a->skin, -6);
 		skin_tex = SPR_CLOTH; limb(sr, er, 17, a->shirt, 0); skin_tex = -1;
-		limb(er, hr, 14, a->skin, -5);
+		int near = WIDE || idx < 2;
+		limb(er, hr, 14, a->skin, grip && near ? -4 : -6);
+		if (grip && near) { hr = on(fret - 16, -15, -68); fingers(hr, on(fret - 18, 13, -68), 10 * neck_at.c >> 12, -10 * neck_at.s >> 12, a->skin); }
+		if (WIDE && hit) fingers((P3) {hl.x + 2, hl.y - 12, -78}, (P3) {hl.x + 24, hl.y - 6, -78}, 0, 8, a->skin);
 		hold[0] = hl; hold[1] = hr;
 	} else if (a->inst == -2)
 		zabumba(a, hip, sh, ph, sl, sr);

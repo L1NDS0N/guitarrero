@@ -1,17 +1,19 @@
 // Conexão com o servidor das salas e do ranking (protocolo em server/README.md).
+import { SyncClock } from './sync.js';
 export class Net {
   constructor(url, on) {
     this.url = url.replace(/^http/, 'ws');
     this.on = on;                 // on(tipo, mensagem); além das do servidor: 'open', 'lost' e 'back'
-    this.offset = 0;              // relógio do servidor - Date.now()
-    this.rtt = Infinity;
+    this.clock = new SyncClock();
     this.room = null;             // {room, key} para voltar depois de uma queda
     this.name = '';
     this.queue = [];
   }
 
   get open() { return this.ws?.readyState === 1; }
-  now() { return Date.now() + this.offset; }
+  /** Hora do servidor; hold: durante a partida, corrigida aos poucos. */
+  now(hold) { return this.clock.now(performance.now(), hold); }
+  ping() { this.send({ t: 'ping', c: performance.now() }); }
 
   connect() {
     if (this.ws && this.ws.readyState < 2) return;
@@ -19,17 +21,15 @@ export class Net {
     ws.onopen = () => {
       if (this.room) this.send({ t: 'join', name: this.name, room: this.room.room, key: this.room.key });
       this.queue.splice(0).forEach(m => this.send(m));
-      this.rtt = Infinity;
-      for (let i = 0; i < 6; i++) setTimeout(() => ws === this.ws && this.send({ t: 'ping', c: Date.now() }), i * 150);
+      if (!this.room) this.clock.clear();
+      for (let i = 0; i < 6; i++) setTimeout(() => ws === this.ws && this.ping(), i * 150);
+      clearInterval(this.beat);
+      this.beat = setInterval(() => this.room && this.ping(), 2000);     // na sala, o relógio segue sendo conferido
       this.on('open');
     };
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
-      if (m.t === 'pong') {       // a resposta mais rápida é a que melhor acerta o relógio
-        const rtt = Date.now() - m.c;
-        if (rtt < this.rtt) { this.rtt = rtt; this.offset = m.s + rtt / 2 - Date.now(); }
-        return;
-      }
+      if (m.t === 'pong') return this.clock.add(m.c, m.s, performance.now());
       if (m.t === 'room') { if (this.lostAt) { this.lostAt = 0; this.on('back'); } this.room = { room: m.room, key: m.key }; }
       if (m.t === 'err' && m.code === 'sala') this.room = null;
       this.on(m.t, m);
@@ -37,6 +37,7 @@ export class Net {
     ws.onclose = e => {
       if (ws !== this.ws) return;
       this.ws = null;
+      clearInterval(this.beat);
       const failed = !this.room || e.code >= 4000;
       if (failed) { this.room = null; this.lostAt = 0; this.queue = []; return this.on('lost'); }
       this.lostAt ||= Date.now();

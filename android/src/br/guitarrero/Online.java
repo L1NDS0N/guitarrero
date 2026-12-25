@@ -27,9 +27,9 @@ final class Online {
     private final SecureRandom rnd = new SecureRandom();
     private volatile boolean open;
     private volatile Link link;
-    private volatile double offset;                         // relógio do servidor - relógio do aparelho
-    private volatile long rtt = Long.MAX_VALUE;
-    private String code, key, name = "";
+    private final Sync.Clock clock = new Sync.Clock();
+    private volatile String code;
+    private String key, name = "";
     private long lostAt;
 
     Online(String url) {
@@ -38,7 +38,9 @@ final class Online {
     }
 
     boolean open() { return open; }
-    double now() { return System.currentTimeMillis() + offset; }
+    /** Hora do servidor; hold: durante a partida, corrigida aos poucos. */
+    double now(boolean hold) { return clock.now(here(), hold); }
+    private static double here() { return System.nanoTime() / 1e6; }
 
     static JSONObject msg(String t, Object... kv) {
         try {
@@ -89,7 +91,7 @@ final class Online {
                     if (link != this) return;
                     if (code != null) { out.clear(); frame(o, 1, msg("join", "name", name, "room", code, "key", key).toString().getBytes("UTF-8")); }
                     open = true;
-                    rtt = Long.MAX_VALUE;
+                    if (code == null) clock.clear();
                 }
                 w = new Thread(() -> write(o), "rede-envio");
                 w.setDaemon(true);
@@ -134,10 +136,13 @@ final class Online {
 
         private void write(OutputStream o) {
             try {
-                for (int i = 0; ; ) {                       // no começo, seis pings para acertar o relógio
-                    String m = i < 6 ? out.poll(150, java.util.concurrent.TimeUnit.MILLISECONDS) : out.take();
-                    if (m == null) { i++; m = msg("ping", "c", System.currentTimeMillis()).toString(); }
-                    frame(o, 1, m.getBytes("UTF-8"));
+                double next = here();
+                for (int i = 0; ; ) {                       // seis pings para acertar o relógio e, na sala, mais um a cada 2 s
+                    String m = out.poll((long) Math.max(0, next - here()), java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (m != null) frame(o, 1, m.getBytes("UTF-8"));
+                    if (here() < next) continue;
+                    next = here() + (++i < 6 ? 150 : 2000);
+                    if (i <= 6 || code != null) frame(o, 1, msg("ping", "c", here()).toString().getBytes("UTF-8"));
                 }
             } catch (IOException e) { shut(); } catch (InterruptedException e) { /* conexão encerrada */ }
         }
@@ -158,9 +163,8 @@ final class Online {
 
         private void got(JSONObject m) throws JSONException {
             String t = m.getString("t");
-            if (t.equals("pong")) {                         // a resposta mais rápida é a que melhor acerta o relógio
-                long now = System.currentTimeMillis(), r = now - m.getLong("c");
-                if (r < rtt) { rtt = r; offset = m.getLong("s") + r / 2.0 - now; }
+            if (t.equals("pong")) {
+                clock.add(m.getDouble("c"), m.getDouble("s"), here());
                 return;
             }
             synchronized (Online.this) {
@@ -170,6 +174,7 @@ final class Online {
                 }
                 if (t.equals("err") && m.getString("code").equals("sala")) code = null;
             }
+            if (inbox.size() > 500) throw new JSONException("mensagens demais");
             inbox.add(m);
         }
     }

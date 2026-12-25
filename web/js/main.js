@@ -6,6 +6,8 @@ import { Play } from './game.js';
 import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
 import { Net } from './net.js';
+import { Ghost, pack, unpack } from './sync.js';
+import { Voice } from './voice.js';
 import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
@@ -27,7 +29,7 @@ const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
-let net = null, room = null, match = null, mate = null, sentAt = 0, quitAt = 0;   // match: partida on-line em andamento
+let net = null, room = null, match = null, mate = null, ghost = null, voice = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
 /* ------------------------------------------------ telas */
 
@@ -205,8 +207,7 @@ function setupOptions() {
   drawOptions();
 }
 
-function restart(delay = 0) {
-  if (typeof delay !== 'number') delay = 0;
+function restart() {
   const lanes = match?.lanes ?? opt.lanes;
   play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.split, easy: opt.pulls }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
@@ -224,7 +225,10 @@ function restart(delay = 0) {
   feel.reset();
   input.reset(lanes);
   snd.ambience(false);
-  snd.start(Math.max(0, -delay), delay);
+  if (match) {                                              // medido só agora: preparar a partida também leva tempo
+    const wait = match.at - net.now() - snd.latency();
+    snd.start(Math.max(0, 80 - wait), wait);
+  } else snd.start();
   if (!match && ranked()) net.send({ t: 'begin', song: sel.id, diff: opt.diff, lanes });
   show('jogo');
 }
@@ -295,7 +299,7 @@ function finish(failed) {
   $('#fim-estrelas').setAttribute('aria-label', failed ? '' : `${play.stars} de 5 estrelas`);
   const rows = [['Pontos', play.score.toLocaleString('pt-BR') + (record ? ' (recorde)' : '')], ['Acertos', `${play.hits} de ${play.notes.length}`], ['Precisão', `${play.pct}%`], ['Maior sequência', play.best]];
   $('#fim-dados').replaceChildren(...rows.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
-  if (failed) snd.play('gameover', 1, 0.9);
+  if (failed) snd.over();
   show('fim');
 }
 
@@ -368,7 +372,17 @@ const node = (tag, text, cls) => { const e = document.createElement(tag); e.text
 function warn(text) { $('#online-aviso').textContent = $('#sala-aviso').textContent = text; }
 
 function netFrame(t, quit) {
-  if (t - sentAt > 200) { sentAt = t; net.send({ t: 'state', score: play.score, combo: play.combo, mult: play.mult, rock: Math.round(play.rock), swing: play.swing }); }
+  // Pela ligação direta, 20 vezes por segundo; o servidor recebe sempre, e mais vezes quando é o único caminho
+  const now = Math.round(snd.position());
+  let direct = t - directAt < 200;
+  if (t - directAt >= 50 || !direct) {
+    const m = { n: ++sentN, at: now, score: play.score, combo: play.combo, mult: play.mult, rock: Math.round(play.rock) };
+    if (voice.state(pack(m))) { directAt = t; direct = true; }
+  }
+  if (t - sentAt >= (direct ? 200 : 100)) { sentAt = t; net.send({ t: 'state', n: ++sentN, at: now, score: play.score, combo: play.combo, mult: play.mult, rock: Math.round(play.rock), swing: play.swing }); }
+  mate.score = ghost.look(now);
+  match.slip = now - (net.now(true) - match.at);           // quanto a música daqui fugiu da hora combinada
+  voice.pad(input.prevPad >> 10 & 1);                     // L3 do controle
   if (!quit) return;
   if (t - quitAt < 2500) return leaveRoom();
   quitAt = t;
@@ -384,24 +398,32 @@ function netEnd(failed) {
   $('#fim-solo').hidden = true; $('#fim-sala').hidden = false;
   show('fim');
 }
-function leaveRoom() { net?.leave(); room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu'); }
+/** Placar da outra pessoa, de qualquer um dos dois caminhos: vale o mais novo. */
+function mateState(m) {
+  if (!mate || !m) return;
+  if (m.n === undefined) m = { ...m, n: ghost.n + 1, at: Math.round(snd.position()) };        // servidor antigo ou sala da mesma Wi-Fi
+  if (ghost.push(m)) Object.assign(mate, { mult: m.mult, combo: m.combo, rock: m.rock });
+}
+function leaveRoom() { net?.leave(); voice?.room(null); room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu'); }
 
 const onNet = {
   open: () => warn(''),
   back: () => match && say('Você voltou!', performance.now()),
   lost: () => {
     const was = room || match || $('#online').open;
+    voice?.room(null);
     if (room || match) { room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu'); openOnline(); }
     if (was) warn('Sem conexão com o servidor. Tente de novo.');
   },
   err: m => {
     warn(m.text);
-    if (m.code === 'sala' && room) { room = match = mate = null; toMenu('menu'); openOnline(); }
+    if (m.code === 'sala' && room) { voice?.room(null); room = match = mate = null; toMenu('menu'); openOnline(); }
     if (m.code === 'placar' && screen === 'fim') $('#fim-ranking').textContent = m.text;
   },
   room: m => {
     const fresh = !room;
     room = m;
+    voice.room(m);
     $('#online').close();
     if (fresh && m.you === 0 && wanted && m.mode !== wanted) net.send({ t: 'set', mode: wanted });
     const other = m.players[1 - m.you];
@@ -413,13 +435,16 @@ const onNet = {
   left: m => warn(`${m.name} saiu da sala.`),
   load: async m => {
     warn('');
+    $('#voz').close();
     snd.stop();
     const song = cat.songs.find(s => s.id === m.song), other = room.players[1 - room.you], me = match = { ...m, song };
     mate = { name: other.name, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
+    ghost = new Ghost(); sentN = 0;
     if (await load(song) && match === me) { $('#carga-nome').textContent = `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
   },
-  go: m => { if (match && chart) { quitAt = 0; restart(m.at - net.now()); } },
-  state: m => { if (mate) Object.assign(mate, m); if (match && play && m.team !== undefined) play.rock = m.team; },
+  go: m => { if (match && chart) { quitAt = 0; match.at = m.at; restart(); } },
+  ice: m => voice.signal(m), rtc: m => voice.signal(m),
+  state: m => { mateState(m); if (match && play && m.team !== undefined) play.rock = m.team; },
   team: m => { if (match && play) play.rock = m.rock; },
   hurt: m => { if (match && screen === 'jogo') { play.hurt(m.power); snd.play('starpower', 0.6, 0.7); } },
   result: m => {
@@ -442,6 +467,7 @@ const onNet = {
   },
 };
 
+function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('fala', on); }
 function drawRoom() {
   const host = room.you === 0, me = room.players[room.you];
   $('#sala-codigo').textContent = room.room;
@@ -491,6 +517,7 @@ function openOnline(mode) {
 function setupNet(url) {
   if (!url || (auto && !local)) return;                                // sem servidor configurado, o jogo segue só no aparelho
   net = new Net(url, (t, m) => onNet[t]?.(m));
+  voice = new Voice({ opt, store, send: m => net.send(m), state: s => mateState(unpack(s)), seen: () => $('#abrir-voz').textContent = voice.how === 'convite' ? 'Voz: estão chamando' : 'Voz', hear: on => { if (mate) mate.talking = on; snd.lower(on && opt.vduck); drawTalk(on); } });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   const name = $('#apelido');
   name.value = opt.name;
@@ -796,4 +823,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };

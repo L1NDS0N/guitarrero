@@ -1,6 +1,6 @@
 """Foto da turma de mamulengo no quadro do menu, em assets/raw/turma.png: python3 tools/troupe.py assets/raw/turma.png 620 806 2 (uns minutos)."""
 
-import sys, math
+import functools, math, sys
 import numpy as np
 from PIL import Image
 from concurrent.futures import ProcessPoolExecutor
@@ -36,203 +36,145 @@ def cyl(p, c, ax, r, h, k=0.02):
     return d.max(-1).clip(None, 0) + length(d.clip(0)) - k
 
 
+def beam(p, a, b, w, w2=None):
+    """Membro de seção quadrada entre dois pontos, como as peças do jogo."""
+    w2 = w if w2 is None else w2
+    a, b = np.array(a, float), np.array(b, float)
+    ax = b - a
+    n = np.linalg.norm(ax)
+    ax = ax / n
+    sx = np.cross(ax, V(0, 0, 1) if abs(ax[2]) < 0.9 else V(0, 1, 0))
+    sx /= np.linalg.norm(sx)
+    q = (p - a) @ np.stack([sx, ax, np.cross(sx, ax)], -1)
+    k = w + (w2 - w) * (q[:, 1] / n).clip(0, 1)
+    d = np.stack([abs(q[:, 0]) - k, abs(q[:, 1] - n / 2) - n / 2 - w * 0.5, abs(q[:, 2]) - k], -1) + EDGE
+    return (length(d.clip(0)) + d.max(-1).clip(None, 0) - EDGE) * 0.92
+
+
+def slab(p, c, b, tap=0.0, r=None):
+    """Bloco; tap > 0 estreita em cima."""
+    r = EDGE if r is None else r
+    q = p - V(*c)
+    k = 1 - tap * (q[:, 1] / b[1]).clip(-1, 1)
+    d = np.stack([abs(q[:, 0]) / k, abs(q[:, 1]), abs(q[:, 2]) / k], -1) - V(*b) + r
+    return (length(d.clip(0)) + d.max(-1).clip(None, 0) - r) * 0.86
+
+
+EDGE = 0.018                                                # quina quase viva, de peça cortada a facão
+HW, HH, HD_ = 0.235, 0.250, 0.215                           # cabeça: meia largura, meia altura, meia fundura
+WHO = dict(cantor="guitarist", baixista="bassist", zabumba="drummer", sanfoneiro="sanfoneiro", triangulo="triangulo", cantora="cantora", vo="vo", menino="menino")
+
+
+@functools.lru_cache(None)
+def portrait(who):
+    """O mesmo rosto esculpido do jogo (wood.py)."""
+    from generate_assets import FACES
+    import wood
+
+    k = WHO.get(who)
+    look = FACES[k] if k else ((96, 56, 38), (18, 13, 12), None, None, 0)
+    return (np.asarray(wood.face(*look, seed=len(k or who)))[..., :3] / 255.0) ** 1.7
+
+
 def person(p, C):
-    """[(cor, brilho, desenho, distancia)] ; pes em y=0, frente -z"""
+    """[(cor, brilho, desenho, distancia)] ; pes em y=0, frente -z. Boneco de blocos, com as proporções do jogo."""
     o = []
     add = lambda c, g, d, pat=None: o.append((c, g, pat, d))
     sk = C["skin"]
-    dip = C.get("dip", 0)
+    dip, fat = C.get("dip", 0), C.get("fat", 1.0)
     hr = C.get("hc", (0.035, 0.025, 0.022))
     b = p.copy()
     b[:, 0] -= C.get("lean", 0) * b[:, 1].clip(0, 2) / 1.5
-    H = V(C.get("hx", 0), 1.90 - dip, -0.05)
-    R = rot("y", C.get("look", 0)) @ rot("z", C.get("tilt", 0)) @ rot("x", C.get("nod", 4))
-    s = 1.22
+    H = V(C.get("hx", 0), 1.88 - dip, -0.05)
+    R = rot("y", C.get("look", 0)) @ rot("z", C.get("tilt", 0)) @ rot("x", C.get("nod", 4) * 0.5)
+    s = 1.36
     h = ((b - H) @ R) / s
-    fat = C.get("fat", 1.0)
-    w = C.get("wide", 1.0)
-    hd = smin(ellipsoid(h, V(0, 0.03, 0), V(0.195, 0.245, 0.215)), ellipsoid(h, V(0, -0.13, -0.045), V(0.15 * w, 0.125, 0.15)), 0.07)
-    hd = smin(hd, capsule(h, V(0, 0.04, -0.20), V(0, -0.045, -0.262), 0.022, 0.040 * C.get("nose", 1)), 0.03)
-    for q in (-1, 1):
-        hd = smin(hd, ellipsoid(h, V(q * 0.10, -0.055, -0.15), V(0.065, 0.05, 0.055)), 0.05)
-        hd = smin(hd, ellipsoid(h, V(q * 0.2, -0.01, 0.01), V(0.028, 0.06, 0.042)), 0.02)
-        hd = mx(hd, -ellipsoid(h, V(q * 0.078, 0.05, -0.235), V(0.05, 0.034, 0.036)))
-        hd = smin(hd, capsule(h, V(q * 0.035, 0.092, -0.212), V(q * 0.125, 0.09, -0.178), 0.014, 0.012), 0.02)
+    add(sk, 0.18, slab(b, (0, 1.52 - dip, 0), (0.10, 0.10, 0.10)))
+    pt = ("rosto", H, R, s, C["who"])
+    hd = slab(h, (0, 0, 0), (HW, HH, HD_), -0.05)
+    hd = mn(hd, slab(h, (0, -0.025, -HD_ - 0.012), (0.036, 0.055, 0.040), 0.35, 0.008))                     # nariz
+    if C.get("mous"):
+        for q in (-1, 1):
+            hd = mn(hd, slab((h - V(q * 0.045, -0.094, -HD_ - 0.004)) @ rot("z", q * -14), (0, 0, 0), (0.046, 0.017, 0.024), 0, 0.006))
+    add(sk, 0.20, hd * s, pt)
     op = C.get("sing", 0)
-    if op:
-        hd = mx(hd, -ellipsoid(h, V(0, -0.142, -0.20), V(0.045, 0.012 + 0.034 * op, 0.08)))
-    neck = capsule(b, V(0, 1.48 - dip, 0.02), V(0, 1.72 - dip, -0.01), 0.095)
-    add(sk, 0.18, smin(hd * s * 0.9, neck, 0.05), "pele")
-    if op:
-        add((0.09, 0.015, 0.015), 0.1, ellipsoid(h, V(0, -0.142, -0.13), V(0.055, 0.05, 0.05)) * s)
-    if op:
-        add((0.9, 0.86, 0.76), 0.6, box(h, V(0, -0.112, -0.178), V(0.034, 0.010, 0.012), 0.006) * s)
-    if C.get("oculos"):
-        g = mn(*[ellipsoid(h, V(q * 0.082, 0.047, -0.215), V(0.066, 0.046, 0.022)) for q in (-1, 1)])
-        g = mn(g, capsule(h, V(-0.19, 0.062, -0.13), V(-0.12, 0.062, -0.215), 0.009))
-        g = mn(g, capsule(h, V(0.19, 0.062, -0.13), V(0.12, 0.062, -0.215), 0.009))
-        add((0.012, 0.012, 0.016), 2.2, mn(g, capsule(h, V(-0.03, 0.06, -0.236), V(0.03, 0.06, -0.236), 0.009)) * s)
-    else:
-        add(
-            (0.92, 0.88, 0.80),
-            1.2,
-            mn(*[ellipsoid(h, V(q * 0.079, 0.044, -0.188), V(0.036, 0.021, 0.026)) for q in (-1, 1)]) * s,
-            ("olho", H, R, s, C.get("iris", (0.10, 0.045, 0.02)), C.get("eyex", 0)),
-        )
-    f = 9.0 * np.ones(len(p))
-    if not C.get("oculos"):
-        add(
-            tuple(np.array(sk) * 0.80),
-            0.18,
-            mn(
-                *[
-                    mx(
-                        ellipsoid(h, V(q * 0.079, 0.047, -0.185), V(0.045, 0.033, 0.032)),
-                        -(h[:, 1] - 0.056 - C.get("lid", 0) + 0.08 * abs(h[:, 0] - q * 0.075)),
-                    )
-                    for q in (-1, 1)
-                ]
-            )
-            * s,
-        )
-    for q in (-1, 1):
-        f = mn(
-            f,
-            smin(
-                capsule(h, V(q * 0.034, 0.122, -0.222), V(q * 0.085, 0.138, -0.212), C.get("brow", 0.016), C.get("brow", 0.016) * 0.9),
-                capsule(h, V(q * 0.085, 0.138, -0.212), V(q * 0.138, 0.106, -0.178), C.get("brow", 0.016) * 0.9, 0.007),
-                0.01,
-            ),
-        )
-    m = C.get("mous", 0)
-    if m:
-        for q in (-1, 1):
-            f = mn(f, capsule(h, V(q * 0.012, -0.092, -0.236), V(q * 0.115, -0.12 - 0.02 * m, -0.182), 0.026 * m, 0.011))
+    if op > 0.45:                                           # queixo aberto
+        add((0.045, 0.008, 0.008), 0.2, slab(h, (0, -0.135, -HD_), (0.048, 0.010 + 0.020 * op, 0.010), 0, 0.003) * s)
     if C.get("beard"):
-        bd = smin(ellipsoid(h, V(0, -0.20, -0.10), V(0.165, 0.15, 0.125)), ellipsoid(h, V(0, -0.36, -0.12), V(0.11, 0.17, 0.08)), 0.08)
-        bd = mx(bd, -ellipsoid(h, V(0, -0.10, -0.2), V(0.075, 0.045, 0.12)))
-        f = mn(f, bd + 0.008 * np.sin(h[:, 0] * 95 + 3 * np.sin(h[:, 1] * 20)))
-        for q in (-1, 1):
-            f = mn(f, capsule(h, V(q * 0.01, -0.085, -0.24), V(q * 0.12, -0.17, -0.18), 0.03, 0.02))
-    add(hr, 0.35, f * s * 0.8)
-    if C.get("lips"):
-        add(
-            C["lips"],
-            0.8,
-            mn(
-                capsule(h, V(-0.052, -0.108, -0.192), V(0.052, -0.108, -0.192), 0.011),
-                capsule(h, V(-0.038, -0.170 if op else -0.137, -0.19), V(0.038, -0.170 if op else -0.137, -0.19), 0.012),
-            )
-            * s,
-        )
-    elif not m:
-        add(
-            tuple(np.array(sk) * (0.62, 0.42, 0.42)),
-            0.3,
-            capsule(h, V(-0.05, -0.168 if op else -0.135, -0.186), V(0.05, -0.168 if op else -0.135, -0.186), 0.010) * s,
-        )
+        add(hr, 0.35, slab(h, (0, -0.33, -0.10), (0.15, 0.14, 0.09), -0.35) * s, "fio")
     # cabelo
     L = C.get("hair", 0)
-    cap = mx(ellipsoid(h, V(0, 0.055, 0.022), V(0.212, 0.245, 0.225)), -(h[:, 2] * 0.75 + h[:, 1] * 0.62 - 0.035))
     if L != 9:
-        add(hr, 0.4, (cap + 0.006 * np.sin(h[:, 0] * 80)) * s * 0.85, "fio")
-    if L == 1:  # longo
+        k = slab(h, (0, 0.17, 0.035), (HW + 0.012, 0.10, HD_), 0.04)
+        add(hr, 0.35, mn(k, slab(h, (0, 0.02, 0.16), (HW + 0.012, 0.20, 0.07))) * s, "fio")
+    if L == 1:                                              # longo: duas tábuas na frente e uma nas costas
+        k = slab(h, (0, -0.26, 0.17), (HW + 0.03, 0.42, 0.05), -0.10)
+        for q in (-1, 1):
+            k = mn(k, slab(h, (q * (HW + 0.010), -0.24, -0.06), (0.040, 0.38, 0.10), 0.12))
+        add(hr, 0.40, k * s, "fio")
+    if L == 2:                                              # chiquinhas
         k = 9.0
         for q in (-1, 1):
-            k = mn(
-                k,
-                smin(
-                    capsule(h, V(q * 0.19, 0.05, 0.03), V(q * 0.24, -0.40, -0.05), 0.075, 0.085),
-                    capsule(h, V(q * 0.24, -0.40, -0.05), V(q * 0.20, -0.72, -0.13), 0.085, 0.035),
-                    0.05,
-                ),
-            )
-        k = smin(k, ellipsoid(h, V(0, -0.25, 0.13), V(0.24, 0.42, 0.12)), 0.06)
-        add(hr, 0.45, (k + 0.010 * np.sin(h[:, 0] * 70 + 4 * np.sin(h[:, 1] * 9))) * s * 0.8, "fio")
-    if L == 2:
-        k = 9.0
-        for q in (-1, 1):
-            k = mn(
-                k,
-                smin(
-                    ellipsoid(h, V(q * 0.25, -0.06, 0.02), V(0.085, 0.09, 0.08)),
-                    capsule(h, V(q * 0.28, -0.12, 0.0), V(q * 0.31, -0.40, -0.03), 0.07, 0.03),
-                    0.04,
-                ),
-            )
-        add(hr, 0.4, (k + 0.008 * np.sin(h[:, 1] * 60 + h[:, 0] * 40)) * s * 0.8, "fio")
-        add((0.75, 0.06, 0.05), 0.6, mn(*[ellipsoid(h, V(q * 0.225, 0.02, -0.02), V(0.05, 0.035, 0.05)) for q in (-1, 1)]) * s)
+            k = mn(k, slab((h - V(q * (HW + 0.085), -0.14, 0)) @ rot("z", q * 10), (0, 0, 0), (0.052, 0.17, 0.052), 0.30))
+        add(hr, 0.35, k * s, "fio")
+        add((0.75, 0.06, 0.05), 0.5, mn(*[slab(h, (q * (HW + 0.055), 0.045, 0), (0.050, 0.028, 0.045)) for q in (-1, 1)]) * s)
     # chapeu
     t = C.get("hat")
     if t in ("cangaco", "couro"):
-        cr = ellipsoid(h, V(0, 0.19, 0.02), V(0.232, 0.19, 0.235))
-        q = h - V(0, 0.235, -0.16)
+        cr = slab(h, (0, 0.235, 0.01), (HW + 0.02, 0.10, HD_ + 0.02), 0.10)
+        q = h - V(0, 0.255, -0.215)
         W, E = (0.44, 0.62) if t == "cangaco" else (0.37, 0.55)
         br = mx((np.hypot(q[:, 0], q[:, 1] / E) - W) * 0.62, abs(q[:, 2] - 0.10 * (q[:, 0] / 0.44) ** 2) - 0.012) - 0.012
-        br = mx(br, -(h[:, 1] - 0.115 - 0.10 * (h[:, 0] / 0.3) ** 2 * (abs(h[:, 0]) > 0.2)))
+        br = mx(br, -(h[:, 1] - 0.165))
         add((0.50, 0.27, 0.11), 0.35, mn(cr, br) * s * 0.9, ("cangaco", H, R, s, W, E))
     if t == "cowboy":
-        cr = smin(ellipsoid(h, V(-0.07, 0.28, 0.02), V(0.15, 0.17, 0.20)), ellipsoid(h, V(0.07, 0.28, 0.02), V(0.15, 0.17, 0.20)), 0.05)
-        rr = np.hypot(h[:, 0] / 1.35, h[:, 2] - 0.0) - 0.29
-        y = h[:, 1] - 0.150 - 0.55 * h[:, 0] ** 2 + 0.5 * (h[:, 2]) ** 2 * (h[:, 2] < 0)
+        cr = mn(slab(h, (-0.10, 0.33, 0.01), (0.115, 0.13, 0.19), 0.12), slab(h, (0.10, 0.33, 0.01), (0.115, 0.13, 0.19), 0.12))
+        cr = mn(cr, slab(h, (0, 0.29, 0.01), (0.20, 0.09, 0.19)))
+        rr = mx(abs(h[:, 0]) / 1.35, abs(h[:, 2])) - 0.29
+        y = h[:, 1] - 0.200 - 0.55 * h[:, 0] ** 2 + 0.5 * (h[:, 2]) ** 2 * (h[:, 2] < 0)
         br = mx(rr * 0.8, abs(y) * 0.8 - 0.012) - 0.010
         add((0.30, 0.14, 0.07), 0.35, mn(cr, br) * s * 0.8, ("faixa", H, R, s, (0.85, 0.78, 0.62)))
         hn = 9.0
         for q in (-1, 1):
             hn = mn(
                 hn,
-                smin(
-                    capsule(h, V(q * 0.19, 0.24, 0.0), V(q * 0.36, 0.28, -0.02), 0.045, 0.036),
-                    capsule(h, V(q * 0.36, 0.28, -0.02), V(q * 0.43, 0.47, -0.03), 0.036, 0.006),
-                    0.03,
-                ),
+                mn(beam(h, V(q * 0.20, 0.30, 0.0), V(q * 0.38, 0.33, -0.02), 0.040, 0.032), beam(h, V(q * 0.39, 0.32, -0.02), V(q * 0.45, 0.50, -0.03), 0.032, 0.008)),
             )
         add((0.82, 0.74, 0.58), 0.7, hn * s)
     if t == "palha":
-        cr = mx(ellipsoid(h, V(0, 0.17, 0.02), V(0.215, 0.23, 0.23)), h[:, 1] - 0.33)
-        rr = np.hypot(h[:, 0], h[:, 2] - 0.01) - 0.40
-        br = mx(rr * 0.9, abs(h[:, 1] - 0.145 + 0.10 * (np.hypot(h[:, 0], h[:, 2]) - 0.2).clip(0)) - 0.010) - 0.008
+        cr = slab(h, (0, 0.30, 0.01), (0.20, 0.12, 0.19), 0.12)
+        a_ = np.arctan2(h[:, 2], h[:, 0])
+        rr = np.hypot(h[:, 0], h[:, 2] - 0.01) * np.cos((a_ + math.pi / 8) % (math.pi / 4) - math.pi / 8) - 0.41
+        br = mx(rr * 0.9, abs(h[:, 1] - 0.205 + 0.10 * (np.hypot(h[:, 0], h[:, 2]) - 0.2).clip(0)) - 0.010) - 0.008
         add(STRAW, 0.12, mn(cr, br) * s * 0.9, ("palha", H, R, s))
     if t == "quenga":
         add(
             (0.30, 0.16, 0.07),
             0.5,
-            (mx(ellipsoid(h, V(0, 0.10, 0.02), V(0.235, 0.25, 0.25)), -(h[:, 1] - 0.125)) + 0.005 * np.sin(h[:, 0] * 60) * np.sin(h[:, 1] * 50))
+            (slab(h, (0, 0.24, 0.01), (HW + 0.03, 0.12, HD_ + 0.03), 0.20, 0.05) + 0.005 * np.sin(h[:, 0] * 60) * np.sin(h[:, 1] * 50))
             * s
             * 0.9,
             "fio",
         )
     if t == "lenco":
-        k = mx(ellipsoid(h, V(0, 0.04, 0.03), V(0.225, 0.262, 0.24)), -(h[:, 2] * 0.8 - h[:, 1] * 0.5 + 0.165))
-        k = smin(k, ellipsoid(h, V(0, -0.215, -0.09), V(0.06, 0.035, 0.05)), 0.03)
+        k = mn(slab(h, (0, 0.215, 0.01), (HW + 0.02, 0.085, HD_ + 0.02), 0.08), slab(h, (0, 0.0, 0.17), (HW + 0.02, 0.25, 0.07)))
+        k = mn(k, mn(*[slab(h, (q * (HW + 0.005), 0.02, 0.06), (0.022, 0.24, 0.11)) for q in (-1, 1)]))
         add((0.70, 0.10, 0.08), 0.2, k * s * 0.85, ("bolinha", H, R, s))
     if t == "gorro":
         add(
             (0.75, 0.04, 0.03),
             0.3,
-            smin(
-                ellipsoid(h, V(0, 0.16, 0.02), V(0.225, 0.15, 0.235)),
-                smin(
-                    capsule(h, V(0, 0.25, 0.05), V(0.16, 0.42, 0.06), 0.13, 0.07),
-                    capsule(h, V(0.16, 0.42, 0.06), V(0.30, 0.33, 0.02), 0.07, 0.04),
-                    0.05,
-                ),
-                0.06,
-            )
+            mn(slab(h, (0, 0.25, 0.01), (HW + 0.02, 0.10, HD_ + 0.02), 0.15), mn(beam(h, V(0, 0.33, 0.03), V(0.15, 0.46, 0.04), 0.13, 0.08), beam(h, V(0.17, 0.45, 0.04), V(0.31, 0.35, 0.0), 0.07, 0.035)))
             * s
             * 0.9,
         )
     # tronco
-    wr = 0.007 * np.sin(b[:, 1] * 36 + 4 * b[:, 0]) * np.sin(b[:, 0] * 17 + b[:, 1] * 9)
+    wr = 0.0 * np.sin(b[:, 1] * 36 + 4 * b[:, 0]) * np.sin(b[:, 0] * 17 + b[:, 1] * 9)
     top = C["shirt"]
     el1, ha1, el2, ha2 = [V(*v) for v in C["arms"]]
     sh = 0.34 * fat**0.5 * C.get("sh", 1)
     y = 1.42 - dip
-    t1 = smin(
-        ellipsoid(b, V(0, 1.28 - dip, 0.03), V(0.33 * fat * C.get("sh", 1), 0.30, 0.205 * fat)),
-        ellipsoid(b, V(0, 0.98 - dip, 0.03), V(0.265 * fat, 0.28, 0.20 * fat)),
-        0.12,
-    )
+    t1 = slab(b, (0, 1.17 - dip, 0.03), (0.285 * fat * C.get("sh", 1), 0.29, 0.185 * fat), -0.14)
     sl = C.get("sleeve", 1)
     a1, a2 = V(-sh, y, 0.03), V(sh, y, 0.03)
     e1 = a1 + (el1 - a1) * sl
@@ -241,7 +183,7 @@ def person(p, C):
         top,
         0.08,
         mx(
-            smin(t1, mn(capsule(b, a1, e1, 0.112, 0.095), capsule(b, a2, e2, 0.112, 0.095)), 0.06) + wr,
+            mn(t1, mn(beam(b, a1, e1, 0.098, 0.090), beam(b, a2, e2, 0.098, 0.090))) + wr,
             (-9 if C.get("skirt") else 0.93 - dip) - b[:, 1],
         )
         * 0.9,
@@ -255,43 +197,29 @@ def person(p, C):
             "costura",
         )
     arm = mn(
-        mn(capsule(b, a1, el1, 0.072, 0.066), capsule(b, el1, ha1, 0.066, 0.05)),
-        mn(capsule(b, a2, el2, 0.072, 0.066), capsule(b, el2, ha2, 0.066, 0.05)),
+        mn(beam(b, a1, el1, 0.070, 0.066), beam(b, el1, ha1, 0.068, 0.062)),
+        mn(beam(b, a2, el2, 0.070, 0.066), beam(b, el2, ha2, 0.068, 0.062)),
     )
-    for hnd, q in ((ha1, -1), (ha2, 1)):
-        arm = smin(arm, ellipsoid(b, hnd, V(0.075, 0.07, 0.06)), 0.03)
-        for k in range(4):
-            arm = smin(
-                arm, capsule(b, hnd + V((k - 1.5) * 0.032, 0.03, -0.045), hnd + V((k - 1.5) * 0.034, 0.085 * C.get("grip", 1), -0.03), 0.019), 0.014
-            )
+    for hnd in (ha1, ha2):
+        arm = mn(arm, slab(b, hnd, (0.080, 0.075, 0.070)))
     add(sk, 0.16, arm, "pele")
     # pernas
     if C.get("skirt"):
-        r = 0.20 + (1.0 - dip - b[:, 1]).clip(0, 1) * 0.42
-        a = np.arctan2(b[:, 0], b[:, 2])
-        k = np.hypot(b[:, 0], b[:, 2] - 0.03) - r - 0.022 * np.sin(a * 11)
+        k = slab(b, (0, 0.55 - dip, 0.03), (0.36, 0.44, 0.30), 0.34) / 0.72
         add(C["skirt"], 0.08, mx(k * 0.72, mx(b[:, 1] - 1.02 + dip, 0.16 - b[:, 1])), C.get("spat"))
-        add(LEATH, 0.3, mn(*[ellipsoid(b, V(q * 0.14, 0.06, -0.08), V(0.075, 0.06, 0.15)) for q in (-1, 1)]))
+        add(LEATH, 0.3, mn(*[slab(b, (q * 0.14, 0.055, -0.12), (0.075, 0.055, 0.17)) for q in (-1, 1)]))
     else:
         lg = bt = 9.0
         for q in (1,) if C.get("oneleg") else (-1, 1):
-            fx = q * C.get("st", 0.19)
-            kn = V(q * (0.16 + 0.03), 0.52 - dip * 0.4, -0.05 - dip * 0.5)
-            lg = mn(lg, smin(capsule(b, V(q * 0.125, 0.92 - dip, 0.03), kn, 0.135 * fat, 0.105), capsule(b, kn, V(fx, 0.14, 0.0), 0.10, 0.088), 0.05))
-            bt = mn(
-                bt,
-                smin(
-                    capsule(b, V(fx, 0.16, 0.0), V(fx, 0.08, 0), 0.092, 0.088),
-                    ellipsoid(b, V(fx + q * 0.02, 0.06, -0.11), V(0.085, 0.065, 0.17)),
-                    0.05,
-                ),
-            )
-        lg = smin(lg, mx(ellipsoid(b, V(0, 0.92 - dip, 0.03), V(0.272 * fat, 0.20, 0.205 * fat)), b[:, 1] - 0.95 + dip), 0.05)
+            fx = q * C.get("st", 0.165)
+            lg = mn(lg, slab(b, (fx, 0.53, 0.02), (0.128 * fat, 0.41, 0.125), -0.05))
+            bt = mn(bt, slab(b, (fx, 0.075, -0.05), (0.118 * fat, 0.075, 0.20), 0.10))
+        lg = mn(lg, slab(b, (0, 0.88 - dip, 0.03), (0.27 * fat, 0.09, 0.175 * fat)))
         add(C["pants"], 0.06, lg + wr, "jeans" if C["pants"] == JEANS else None)
         add(C.get("boot", LEATH), 0.45, bt)
     if not C.get("skirt") and not C.get("nobelt"):
-        add((0.10, 0.05, 0.03), 0.5, mx(ellipsoid(b, V(0, 0.95 - dip, 0.03), V(0.285 * fat, 0.30, 0.215 * fat)), abs(b[:, 1] - 0.94 + dip) - 0.03))
-        add((0.85, 0.62, 0.2), 1.6, box(b, V(0, 0.94 - dip, -0.195 * fat), V(0.05, 0.035, 0.016), 0.01))
+        add((0.10, 0.05, 0.03), 0.5, slab(b, (0, 0.925 - dip, 0.03), (0.285 * fat, 0.035, 0.190 * fat)))
+        add((0.85, 0.62, 0.2), 1.6, box(b, V(0, 0.925 - dip, -0.165 * fat), V(0.05, 0.035, 0.016), 0.01))
     # instrumentos
     I = C.get("inst")
     if I in ("violao", "baixo"):
@@ -366,11 +294,11 @@ def person(p, C):
         )
     if C.get("mic"):
         X = V(0.20, 0, -0.62)
-        add((0.14, 0.14, 0.16), 1.0, mn(capsule(b, X, V(0.13, 1.60, -0.52), 0.016), cyl(b, X + V(0, 0.02, 0), 1, 0.17, 0.02, 0.01)))
+        add((0.14, 0.14, 0.16), 1.0, mn(capsule(b, X, V(0.17, 1.50, -0.54), 0.016), cyl(b, X + V(0, 0.02, 0), 1, 0.17, 0.02, 0.01)))
         add(
             (0.42, 0.43, 0.47),
             1.4,
-            smin(capsule(b, V(0.13, 1.60, -0.52), V(0.08, 1.69, -0.44), 0.03), ellipsoid(b, V(0.075, 1.70, -0.43), V(0.058, 0.058, 0.058)), 0.01),
+            smin(capsule(b, V(0.17, 1.50, -0.54), V(0.13, 1.585, -0.47), 0.03), ellipsoid(b, V(0.125, 1.60, -0.46), V(0.058, 0.058, 0.058)), 0.01),
             "tela",
         )
     if C.get("pipe"):
@@ -382,30 +310,35 @@ def person(p, C):
     return o
 
 
+def lump_(p, c, r):
+    """Bloco no lugar de uma bola do mesmo tamanho."""
+    return slab(p, c, tuple(np.array(r) * 0.90), 0, 0.05 if min(r) > 0.1 else 0.012)
+
+
 def wolf(p, C):
     o = []
-    fur = 0.011 * np.sin(p[:, 0] * 96 + 7 * np.sin(p[:, 1] * 5.3 + p[:, 0] * 3) + p[:, 2] * 40) * (
+    fur = 0.005 * np.sin(p[:, 0] * 96 + 7 * np.sin(p[:, 1] * 5.3 + p[:, 0] * 3) + p[:, 2] * 40) * (
         0.55 + 0.45 * np.sin(p[:, 1] * 23 + 5 * np.sin(p[:, 0] * 11))
-    ) + 0.013 * np.sin(p[:, 1] * 13 + 6 * np.sin(p[:, 0] * 9 + p[:, 2] * 7))
+    ) + 0.004 * np.sin(p[:, 1] * 13 + 6 * np.sin(p[:, 0] * 9 + p[:, 2] * 7))
     H = V(0, 2.62, -0.50)
     h = (p - H) @ rot("y", C.get("look", 0)) @ rot("x", 8)
-    bd = smin(ellipsoid(p, V(0, 1.95, -0.02), V(0.66, 0.52, 0.42)), ellipsoid(p, V(0, 1.25, 0.05), V(0.42, 0.55, 0.34)), 0.2)
-    bd = smin(bd, ellipsoid(p, V(0, 2.35, -0.22), V(0.34, 0.30, 0.34)), 0.15)
-    hd = smin(ellipsoid(h, V(0, 0.05, 0.02), V(0.27, 0.25, 0.28)), capsule(h, V(0, -0.02, -0.18), V(0, -0.05, -0.52), 0.15, 0.085), 0.10)
-    hd = mx(hd, -ellipsoid(h, V(0, -0.155, -0.46), V(0.085, 0.06, 0.24)))
-    jaw = capsule(h, V(0, -0.17, -0.12), V(0, -0.245, -0.44), 0.09, 0.055)
+    bd = smin(lump_(p, V(0, 1.95, -0.02), V(0.66, 0.52, 0.42)), lump_(p, V(0, 1.25, 0.05), V(0.42, 0.55, 0.34)), 0.2)
+    bd = smin(bd, lump_(p, V(0, 2.35, -0.22), V(0.34, 0.30, 0.34)), 0.15)
+    hd = smin(lump_(h, V(0, 0.05, 0.02), V(0.27, 0.25, 0.28)), beam(h, V(0, -0.02, -0.18), V(0, -0.05, -0.52), 0.15, 0.085), 0.10)
+    hd = mx(hd, -lump_(h, V(0, -0.155, -0.46), V(0.085, 0.06, 0.24)))
+    jaw = beam(h, V(0, -0.17, -0.12), V(0, -0.245, -0.44), 0.09, 0.055)
     hd = smin(hd, jaw, 0.03)
     for q in (-1, 1):
-        hd = smin(hd, capsule(h, V(q * 0.15, 0.20, 0.05), V(q * 0.23, 0.50, 0.06), 0.09, 0.012), 0.05)
-        hd = smin(hd, ellipsoid(h, V(q * 0.11, 0.14, -0.17), V(0.09, 0.04, 0.09)), 0.04)
+        hd = smin(hd, beam(h, V(q * 0.15, 0.20, 0.05), V(q * 0.23, 0.50, 0.06), 0.09, 0.012), 0.05)
+        hd = smin(hd, lump_(h, V(q * 0.13, 0.262, -0.19), V(0.11, 0.035, 0.09)), 0.04)
         el, ha = V(q * 1.02, 1.95, -0.35), V(q * 0.98, 2.60, -0.62)
-        bd = smin(bd, smin(capsule(p, V(q * 0.56, 2.12, -0.05), el, 0.20, 0.15), capsule(p, el, ha, 0.14, 0.11), 0.08), 0.12)
-        bd = smin(bd, ellipsoid(p, ha + V(0, 0.06, 0), V(0.14, 0.12, 0.09)), 0.06)
+        bd = smin(bd, smin(beam(p, V(q * 0.56, 2.12, -0.05), el, 0.20, 0.15), beam(p, el, ha, 0.14, 0.11), 0.08), 0.12)
+        bd = smin(bd, lump_(p, ha + V(0, 0.06, 0), V(0.14, 0.12, 0.09)), 0.06)
         bd = smin(
             bd,
             smin(
-                capsule(p, V(q * 0.22, 1.0, 0.05), V(q * 0.34, 0.62, -0.18), 0.21, 0.14),
-                capsule(p, V(q * 0.34, 0.62, -0.18), V(q * 0.32, 0.1, 0.05), 0.13, 0.10),
+                beam(p, V(q * 0.22, 1.0, 0.05), V(q * 0.34, 0.62, -0.18), 0.21, 0.14),
+                beam(p, V(q * 0.34, 0.62, -0.18), V(q * 0.32, 0.1, 0.05), 0.13, 0.10),
                 0.08,
             ),
             0.1,
@@ -415,26 +348,26 @@ def wolf(p, C):
     for q in (-1, 1):
         for k in range(4):
             b0 = V(q * 0.98 + (k - 1.5) * 0.065, 2.72, -0.66)
-            cl = mn(cl, mn(capsule(p, b0, b0 + V((k - 1.5) * 0.03, 0.13, -0.03), 0.036, 0.026) + 0.0, 9))
+            cl = mn(cl, mn(beam(p, b0, b0 + V((k - 1.5) * 0.03, 0.13, -0.03), 0.036, 0.026) + 0.0, 9))
     o.append(((0.13, 0.09, 0.08), 0.4, None, cl))
     cl = 9.0
     for q in (-1, 1):
         for k in range(4):
             b0 = V(q * 0.98 + (k - 1.5) * 0.095, 2.85, -0.69)
-            cl = mn(cl, capsule(p, b0, b0 + V((k - 1.5) * 0.015, 0.12, -0.07), 0.022, 0.003))
+            cl = mn(cl, beam(p, b0, b0 + V((k - 1.5) * 0.015, 0.12, -0.07), 0.022, 0.003))
     te = 9.0
     for q in (-1, 1):
-        te = mn(te, capsule(h, V(q * 0.055, -0.10, -0.52), V(q * 0.055, -0.185, -0.525), 0.018, 0.003))
-        te = mn(te, capsule(h, V(q * 0.045, -0.225, -0.42), V(q * 0.045, -0.14, -0.44), 0.016, 0.003))
+        te = mn(te, beam(h, V(q * 0.055, -0.10, -0.52), V(q * 0.055, -0.185, -0.525), 0.018, 0.003))
+        te = mn(te, beam(h, V(q * 0.045, -0.225, -0.42), V(q * 0.045, -0.14, -0.44), 0.016, 0.003))
         for k in range(3):
-            te = mn(te, capsule(h, V(q * 0.075, -0.105, -0.42 + k * 0.075), V(q * 0.075, -0.15, -0.42 + k * 0.075), 0.013, 0.003))
+            te = mn(te, beam(h, V(q * 0.075, -0.105, -0.42 + k * 0.075), V(q * 0.075, -0.15, -0.42 + k * 0.075), 0.013, 0.003))
     o.append(((0.92, 0.88, 0.74), 0.9, None, mn(cl, te)))
-    o.append(((0.30, 0.03, 0.03), 0.4, None, ellipsoid(h, V(0, -0.19, -0.32), V(0.05, 0.02, 0.16))))
-    o.append(((0.02, 0.015, 0.015), 1.6, None, ellipsoid(h, V(0, -0.01, -0.60), V(0.055, 0.04, 0.045))))
-    o.append(((5.0, 2.9, 0.12), 0, None, mn(*[ellipsoid(h, V(q * 0.112, 0.105, -0.262), V(0.044, 0.026, 0.03)) for q in (-1, 1)])))
+    o.append(((0.30, 0.03, 0.03), 0.4, None, lump_(h, V(0, -0.19, -0.32), V(0.05, 0.02, 0.16))))
+    o.append(((0.02, 0.015, 0.015), 1.6, None, lump_(h, V(0, -0.01, -0.60), V(0.055, 0.04, 0.045))))
+    o.append(((5.0, 2.9, 0.12), 0, None, mn(*[beam(h, V(q * 0.105, 0.180, -0.25), V(q * 0.180, 0.210, -0.25), 0.028, 0.022) for q in (-1, 1)])))
     pt = mx(
         smin(
-            capsule(p, V(-0.2, 1.0, 0.05), V(-0.34, 0.62, -0.17), 0.235, 0.17), capsule(p, V(0.2, 1.0, 0.05), V(0.34, 0.62, -0.17), 0.235, 0.17), 0.1
+            beam(p, V(-0.2, 1.0, 0.05), V(-0.34, 0.62, -0.17), 0.235, 0.17), beam(p, V(0.2, 1.0, 0.05), V(0.34, 0.62, -0.17), 0.235, 0.17), 0.1
         ),
         0.62 + 0.05 * np.sin(p[:, 0] * 40) - p[:, 1],
     )
@@ -446,12 +379,12 @@ def mula(p, C):
     o = []
     q0 = p @ rot("y", C.get("yaw2", 0))
     p = q0
-    bd = smin(ellipsoid(p, V(0, 1.25, 0), V(0.72, 0.38, 0.33)), ellipsoid(p, V(0.55, 1.32, 0), V(0.34, 0.36, 0.29)), 0.2)
-    bd = smin(bd, ellipsoid(p, V(-0.55, 1.30, 0), V(0.34, 0.38, 0.31)), 0.2)
-    nk = smin(capsule(p, V(-0.72, 1.40, 0), V(-1.02, 1.98, 0), 0.24, 0.155), bd, 0.15)
+    bd = smin(lump_(p, V(0, 1.25, 0), V(0.72, 0.38, 0.33)), lump_(p, V(0.55, 1.32, 0), V(0.34, 0.36, 0.29)), 0.2)
+    bd = smin(bd, lump_(p, V(-0.55, 1.30, 0), V(0.34, 0.38, 0.31)), 0.2)
+    nk = smin(beam(p, V(-0.72, 1.40, 0), V(-1.02, 1.98, 0), 0.24, 0.155), bd, 0.15)
     for x, z, f, y0 in ((-0.62, -0.16, -0.42, 0.45), (-0.55, 0.16, 0.0, 0), (0.62, -0.16, 0.06, 0), (0.70, 0.16, 0.04, 0)):
         kn = V(x + f * 0.8 - 0.04, 0.68 + y0 * 0.45, z)
-        nk = smin(nk, smin(capsule(p, V(x, 1.15, z), kn, 0.15, 0.085), capsule(p, kn, V(x + f * 0.6, 0.12 + y0, z), 0.07, 0.055), 0.05), 0.10)
+        nk = smin(nk, smin(beam(p, V(x, 1.15, z), kn, 0.15, 0.085), beam(p, kn, V(x + f * 0.6, 0.12 + y0, z), 0.07, 0.055), 0.05), 0.10)
     o.append(((0.24, 0.11, 0.06), 0.7, None, nk))
     ho = np.minimum.reduce(
         [
@@ -460,7 +393,7 @@ def mula(p, C):
         ]
     )
     o.append(((0.05, 0.04, 0.04), 0.8, None, ho))
-    o.append(((6.0, 2.2, 0.3), 0, None, ellipsoid(p, V(-1.04, 2.03, 0), V(0.13, 0.07, 0.13))))
+    o.append(((6.0, 2.2, 0.3), 0, None, lump_(p, V(-1.04, 2.03, 0), V(0.13, 0.07, 0.13))))
     return o
 
 
@@ -468,6 +401,11 @@ def paint(c, pat, p, b):
     if pat is None:
         return c
     k = pat if isinstance(pat, str) else pat[0]
+    if k == "rosto":
+        q = (p - pat[1]) @ pat[2] / pat[3]
+        t = portrait(pat[4])
+        n = len(t)
+        return t[((0.5 - q[:, 1] / HH / 2) * n).astype(int).clip(0, n - 1), ((0.5 + q[:, 0] / HW / 2) * n).astype(int).clip(2, n - 3)]
     if k == "pele":
         return c * (1 + 0.05 * np.sin(p[:, :1] * 60) * np.sin(p[:, 1:2] * 70))
     if k == "fio":
@@ -806,7 +744,7 @@ PLACE = dict(
     baixista=(0.92, 0.0, 6, 1.0, 0.66),
     cantor=(0.14, -1.05, 1, 1.02, -0.05),
 )
-CAST = [(n, f, *PLACE[n][:4], dict(C, up=PLACE[n][4]), b) for n, f, _, _, _, _, C, b in CAST]
+CAST = [(n, f, *PLACE[n][:4], dict(C, up=PLACE[n][4], who=n), b) for n, f, _, _, _, _, C, b in CAST]
 
 
 GRAIN = np.random.default_rng(7).random((64, 64, 64))
@@ -932,11 +870,13 @@ def actor(a):
     m = D.argmin(0)
     alb = np.zeros((len(p), 3))
     gl = np.zeros(len(p))
+    done = np.zeros(len(p), bool)                            # o rosto já vem pintado e gasto
     for k, (c, g, pat, _) in enumerate(ps):
         s = m == k
         if s.any():
             alb[s] = paint(np.tile(np.array(c, float), (s.sum(), 1)), pat, p[s], None)
             gl[s] = g
+            done[s] = isinstance(pat, tuple) and pat[0] == "rosto"
     e = 0.004
     n = np.stack([dist(p + V(*(e if j == k else 0 for j in range(3)))) - dist(p - V(*(e if j == k else 0 for j in range(3)))) for k in range(3)], -1)
     n /= mx(length(n), 1e-9)[:, None]
@@ -951,15 +891,15 @@ def actor(a):
     fn_ = grad(ctr)
     fn_ /= mx(length(fn_), 1e-9)[:, None]
     ok = ((fn_ * n).sum(-1) > 0.72)[:, None]                 # peça miúda (dedo, corda, dente) fica como está
-    n = np.where(ok, 0.22 * n + 0.78 * fn_, n)
+    n = np.where(ok, 0.70 * n + 0.30 * fn_, n)
     n /= length(n)[:, None]
     wn = n @ R.T
     v = 0.55 * lump(p, (46, 3.2, 46)) + 0.45 * lump(p, (120, 7, 120))
     glow_ = alb.max(-1) > 2
     chip = lump(p, (16, 5, 16)) * 0.7 + v * 0.45
-    worn = ((chip - np.where(p[:, 1] > 1.66 - C.get("dip", 0), 0.76, 0.70)) * 14).clip(0, 1) * (alb.mean(-1) > 0.035) * ~glow_
+    worn = ((chip - np.where(p[:, 1] > 1.66 - C.get("dip", 0), 0.76, 0.70)) * 14).clip(0, 1) * (alb.mean(-1) > 0.035) * ~glow_ * ~done
     raw = V(0.44, 0.25, 0.115) * (0.5 + 0.9 * v)[:, None]
-    alb = np.where(glow_[:, None], alb, alb * (0.62 + 0.72 * v)[:, None] * (1 - worn[:, None]) + raw * worn[:, None])
+    alb = np.where((glow_ | done)[:, None], alb, alb * (0.62 + 0.72 * v)[:, None] * (1 - worn[:, None]) + raw * worn[:, None])
     gl = gl * (1 - 0.7 * worn)
     c = shade(wp, wn, -d[hit], alb, gl, ao, wd, nm == "mula")
     fg = (1 - np.exp(-(wp[:, 2] - 0.8).clip(0) * 0.20))[:, None]
@@ -1079,7 +1019,7 @@ def scene(w, h, ss=2, only=None):
             nm, fn, x, z_, yaw, sc, C, _ = CAST[i]
             R, T = rot("y", yaw), V(x, C.get("up", 0), z_)
             arms = C.get("arms") or ((0, 0, 0), (-nm_, 1.1, -0.35), (0, 0, 0), (nm_, 1.1, -0.35))
-            for q in (V(0, 2.30 - C.get("dip", 0), -0.02), V(*arms[1]), V(*arms[3])):
+            for q in (V(0, 2.32 - C.get("dip", 0), -0.02), V(*arms[1]), V(*arms[3])):
                 a = proj(R @ q * sc + T)
                 b = (a[0] + (a[0] - u[0, W // 2]) * 0.05, 1.05)
                 t_ = ((v - a[1]) / (b[1] - a[1])).clip(0, 1)

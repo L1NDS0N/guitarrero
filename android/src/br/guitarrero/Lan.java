@@ -1,0 +1,183 @@
+package br.guitarrero;
+
+import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Sala na mesma Wi-Fi: o beacon UDP do anfitrião e a escuta de quem procura. Sem Android aqui; o que o sistema dá entra por {@link Wifi}. */
+final class Lan {
+    static final int PORT = 47862;                          // porta fixa do beacon
+    static final int SEEN_MS = 3000;                        // sala vista há mais tempo que isto some da lista
+
+    private static final int MAX_SEEN = 32;                 // anúncios falsos não enchem a memória
+
+    /** Endereço da própria rede: a sala não atende nem procura gente de fora dela. */
+    static boolean near(InetAddress a) {
+        byte[] b = a.getAddress();
+        return a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress() || b.length == 16 && (b[0] & 0xfe) == 0xfc;
+    }
+
+    /** O que só o Android sabe: o endereço da Wi-Fi e o MulticastLock (vários aparelhos descartam broadcast sem ele). */
+    interface Wifi {
+        String ip();                                        // null: sem Wi-Fi
+        void lock(boolean on);
+    }
+
+    /** Uma sala vista na rede. */
+    static final class Seen {
+        String room, name, phase, ip;
+        int port, players;
+        long at;
+        boolean open() { return players < 2 && "sala".equals(phase); }
+    }
+
+    static byte[] beacon(String room, String name, int port, int players, String phase) {
+        try {
+            return new JSONObject().put("g", "guitarrero").put("v", 1).put("room", room).put("name", name).put("port", port)
+                .put("players", players).put("phase", phase).toString().getBytes(StandardCharsets.UTF_8);
+        } catch (JSONException e) { throw new IllegalArgumentException(e); }
+    }
+
+    /** Null para o que não é beacon do jogo. */
+    static Seen parse(byte[] d, int len, String ip, long now) {
+        try {
+            JSONObject o = new JSONObject(new String(d, 0, len, StandardCharsets.UTF_8));
+            if (!"guitarrero".equals(o.optString("g")) || o.optInt("v") != 1) return null;
+            Seen s = new Seen();
+            s.room = o.getString("room"); s.name = o.optString("name"); s.phase = o.optString("phase"); s.port = o.getInt("port"); s.players = o.optInt("players");
+            if (!s.room.matches("[A-Z]{4}") || !nick(s.name) || s.port < 1024 || s.port > 65535 || s.players < 1 || s.players > 2) return null;
+            s.ip = ip; s.at = now;
+            return s;
+        } catch (JSONException e) { return null; }
+    }
+
+    /** 255.255.255.255 e o broadcast de cada rede em que o aparelho está. */
+    static List<InetAddress> broadcasts() {
+        List<InetAddress> l = new ArrayList<>();
+        try { l.add(InetAddress.getByName("255.255.255.255")); } catch (IOException e) { throw new IllegalStateException(e); }
+        try {
+            for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!n.isUp() || n.isLoopback()) continue;
+                for (InterfaceAddress a : n.getInterfaceAddresses()) if (a.getBroadcast() != null && !l.contains(a.getBroadcast())) l.add(a.getBroadcast());
+            }
+        } catch (IOException e) { /* fica com o geral */ }
+        return l;
+    }
+
+    /** Primeiro endereço IPv4 de rede local do aparelho, ou null. */
+    static String localIp() {
+        try {
+            for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!n.isUp() || n.isLoopback()) continue;
+                for (InetAddress a : Collections.list(n.getInetAddresses())) if (a.getAddress().length == 4 && a.isSiteLocalAddress()) return a.getHostAddress();
+            }
+        } catch (IOException e) { /* sem rede */ }
+        return null;
+    }
+
+    /** Escuta beacons na porta; {@link #rooms} dá as salas vistas nos últimos 3 s. */
+    static final class Finder {
+        private final Map<String, Seen> seen = new LinkedHashMap<>();
+        private final DatagramSocket socket;
+        private volatile boolean on = true;
+
+        Finder(int port) throws IOException {
+            socket = new DatagramSocket(null);
+            try {
+                socket.setReuseAddress(true);
+                socket.bind(new InetSocketAddress(port));
+            } catch (IOException e) { socket.close(); throw e; }
+            Thread t = new Thread(this::run, "lan-busca");
+            t.setDaemon(true);
+            t.start();
+        }
+
+        private void run() {
+            byte[] b = new byte[512];
+            while (on) {
+                try {
+                    DatagramPacket p = new DatagramPacket(b, b.length);
+                    socket.receive(p);
+                    Seen s = parse(b, p.getLength(), p.getAddress().getHostAddress(), System.currentTimeMillis());
+                    if (s == null || !near(p.getAddress())) continue;
+                    synchronized (this) {
+                        rooms();                            // solta as vencidas antes de contar
+                        if (seen.size() < MAX_SEEN || seen.containsKey(s.ip + ":" + s.port)) seen.put(s.ip + ":" + s.port, s);
+                    }
+                } catch (IOException e) {
+                    if (!on) return;
+                    try { Thread.sleep(100); } catch (InterruptedException i) { return; }
+                }
+            }
+        }
+
+        synchronized List<Seen> rooms() {
+            long now = System.currentTimeMillis();
+            for (java.util.Iterator<Seen> i = seen.values().iterator(); i.hasNext(); ) if (now - i.next().at > SEEN_MS) i.remove();
+            return new ArrayList<>(seen.values());
+        }
+
+        void close() { on = false; socket.close(); }
+    }
+
+    private static boolean nick(String s) { return s.length() >= 2 && s.length() <= 14 && s.matches("[\\p{L}\\p{N} ._-]+"); }
+    private static boolean in(JSONObject o, String k, long a, long b) {
+        Object v = o.opt(k);
+        double d = v instanceof Number ? ((Number) v).doubleValue() : Double.NaN;
+        return d == Math.rint(d) && d >= a && d <= b;
+    }
+    private static boolean word(JSONObject o, String k, String all) { String s = o.optString(k); return !s.isEmpty() && (" " + all + " ").contains(" " + s + " "); }
+    private static boolean lanes(JSONObject o) { return in(o, "lanes", 2, 6) && o.optInt("lanes") != 3; }
+
+    /** O anfitrião é o aparelho de outra pessoa, não o nosso servidor: mensagem fora do combinado não chega às telas. */
+    static boolean sane(JSONObject m, JSONObject room, double now) {
+        switch (m.optString("t")) {
+            case "room": {
+                org.json.JSONArray p = m.optJSONArray("players");
+                if (p == null || p.length() < 1 || p.length() > 2 || !in(m, "you", 0, p.length() - 1) || !m.optString("room").matches("[A-Z]{4}")
+                    || !word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || !lanes(m) || m.optString("song").length() > 80) return false;
+                for (int i = 0; i < p.length(); i++) {
+                    JSONObject q = p.optJSONObject(i);
+                    if (q == null || !nick(q.optString("name")) || !in(q, "diff", 0, 3) || !(q.opt("ready") instanceof Boolean) || !(q.opt("online") instanceof Boolean)) return false;
+                }
+                return true;
+            }
+            case "load": return room != null && room.optJSONArray("players").length() == 2 && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo");
+            case "go": return m.opt("at") instanceof Number && Math.abs(m.optDouble("at") - now) < 30000;
+            case "state": return in(m, "score", 0, 1000000000000L) && in(m, "mult", 1, 1 << 20) && in(m, "rock", 0, 1000) && (!m.has("team") || in(m, "team", 0, 1000))
+                && (!m.has("n") || in(m, "n", 0, 1000000)) && (!m.has("at") || in(m, "at", -10000, 10000000));
+            case "ice": return m.opt("turn") == Boolean.FALSE && m.optJSONArray("servers") != null && m.optJSONArray("servers").length() == 0;     // ninguém manda a voz para outro endereço
+            case "rtc": return Signal.clean(m) != null;
+            case "team": return in(m, "rock", 0, 1000);
+            case "hurt": return word(m, "power", "breu corda susto");
+            case "left": return nick(m.optString("name"));
+            case "err": return m.has("code") && m.optString("text").length() <= 160;
+            case "result": {
+                org.json.JSONArray p = m.optJSONArray("players");
+                if (room == null || p == null || p.length() < 1 || p.length() > 2 || !in(m, "you", 0, p.length() - 1) || !word(m, "mode", "dupla duelo") || !in(m, "team", 0, 2000000000000L)) return false;
+                for (int i = 0; i < p.length(); i++) {
+                    JSONObject q = p.optJSONObject(i);
+                    if (q == null || !nick(q.optString("name")) || !in(q, "score", 0, 1000000000000L)) return false;
+                    for (String k : new String[] {"hits", "best", "pct"}) if (!q.isNull(k) && !in(q, k, 0, 100000)) return false;
+                }
+                return true;
+            }
+            case "lost": case "back": return true;          // estas são do próprio aparelho
+            default: return false;
+        }
+    }
+
+    private Lan() { }
+}

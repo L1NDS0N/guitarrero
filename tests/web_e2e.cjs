@@ -309,6 +309,89 @@ const cases = {
     assert.deepStrictEqual(b.errors, []);
     return [a, `mesma música nas duas janelas (${diff.toFixed(0)} ms de diferença), queda e volta, ranking com os dois`];
   },
+  async voz() {                                             // ligação direta entre duas páginas, com microfone falso (um bipe por segundo)
+    const [a, b] = await Promise.all([open('?auto'), open('?auto')]), tap = (p, sel) => p.locator('#voz ' + sel).click();
+    const link = (p, how) => p.waitForFunction(h => guitarrero.voice.how === h, how, { timeout: 20000 });
+    for (const p of [a, b]) await p.evaluate(() => { const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); window.asked = 0; navigator.mediaDevices.getUserMedia = o => { asked++; return g(o); }; });
+    await together(a, b, 'duelo', 'Frevo do Saci', async () => {
+      for (const p of [a, b]) await p.click('#abrir-voz');
+      await link(a, 'fechada');
+      await tap(a, '[data-modo=ptt]');                      // a primeira vez avisa; dizer não deixa tudo como estava
+      assert.match(await a.textContent('#voz-pede p'), /a outra pessoa pode ver o endereço da sua internet/);
+      await a.click('#voz-nao');
+      assert.deepStrictEqual(await a.evaluate(() => [asked, guitarrero.voice.conf.mode, !!guitarrero.voice.talk.pc]), [0, 'off', false]);
+      await tap(a, '[data-modo=ptt]'); await a.click('#voz-sim');
+      await link(a, 'espera'); await link(b, 'convite');    // um só não basta: o endereço de ninguém é usado
+      assert.match(await b.textContent('#abrir-voz'), /estão chamando/);
+      await b.waitForTimeout(500);
+      assert.deepStrictEqual(await Promise.all([a, b].map(p => p.evaluate(() => [asked, !!guitarrero.voice.talk.pc]))), [[1, false], [0, false]]);
+      await tap(b, '[data-modo=ptt]'); await b.click('#voz-sim');
+      await Promise.all([link(a, 'direta'), link(b, 'direta')]);
+      for (const p of [a, b]) await p.waitForFunction(() => guitarrero.voice.talk.mic);
+      await tap(a, '[data-modo=off]'); await link(b, 'espera');         // desligar desfaz a ligação; ligar de novo não avisa outra vez
+      assert.strictEqual(await a.evaluate(() => guitarrero.voice.talk.mic), null);
+      await tap(a, '[data-modo=ptt]'); assert(await a.locator('#voz-pede').isHidden());
+      await Promise.all([link(a, 'direta'), link(b, 'direta')]);
+      const says = (p, on) => p.waitForFunction(v => guitarrero.voice.talk.says.hear?.includes(v), String(on), { timeout: 5000 });
+      await b.waitForTimeout(1500);
+      assert.strictEqual(await b.evaluate(() => /true/.test(guitarrero.voice.talk.says.hear ?? '')), false, 'som passou sem apertar para falar');
+      await shot(a, 'voz');
+      for (const p of [a, b]) await p.click('#fechar-voz');
+      await a.keyboard.down('v'); await says(b, true);
+      await b.locator('#sala-gente .fala').waitFor();
+      await a.keyboard.up('v'); await says(b, false);
+      await a.click('#abrir-voz');
+      await tap(a, '[data-modo=auto]');
+      await a.waitForFunction(() => guitarrero.voice.talk.gate.open); await says(b, true);
+      await a.locator('#voz-limiar').fill('-15');           // o bipe falso fica abaixo do limiar mais alto?
+      const loud = await a.evaluate(async () => { let m = -90; const t = guitarrero.voice.talk; for (let i = 0; i < 100; i++) { t.meter.getFloatTimeDomainData(t.buf); m = Math.max(m, 10 * Math.log10(t.buf.reduce((s, v) => s + v * v, 0) / t.buf.length + 1e-9)); await new Promise(r => setTimeout(r, 20)); } return m; });
+      if (loud < -15) { await says(b, false); await b.waitForTimeout(1300); assert(!await b.evaluate(() => /true/.test(guitarrero.voice.talk.says.hear)), 'abaixo do limiar, não passa'); }
+      await a.locator('#voz-limiar').fill('-60');
+      await says(b, true);
+      const sdp = await b.evaluate(() => guitarrero.voice.talk.pc.remoteDescription.sdp);
+      for (const x of ['usedtx=1', 'useinbandfec=1', 'maxaveragebitrate=28000']) assert(sdp.includes(x), x);
+      await b.click('#abrir-voz'); await tap(b, '[data-voz=vmute]');
+      await b.waitForFunction(() => guitarrero.voice.talk.audio.muted);
+      await b.click('#fechar-voz'); await a.click('#fechar-voz');
+    });
+    await Promise.all([at(a, 9000), at(b, 9000)]);
+    const m = await a.evaluate(() => [guitarrero.ghost.n, guitarrero.now() - guitarrero.ghost.at, guitarrero.mate.score, guitarrero.match.slip]), slipB = await b.evaluate(() => guitarrero.match.slip);
+    assert(m[2] > 500 && m[1] < 400, `placar pela ligação direta: ${m}`);
+    assert(Math.abs(m[3] - slipB) < 60, `músicas separadas por ${m[3] - slipB} ms`);
+    await shot(a, 'voz-partida');
+    const use = await a.evaluate(async () => { const f = async () => { const s = [...(await guitarrero.voice.talk.pc.getStats()).values()], o = s.find(x => x.type === 'outbound-rtp'); return [o.bytesSent + o.headerBytesSent, performance.now()]; }; const x = await f(); await new Promise(r => setTimeout(r, 4000)); const y = await f(); return (y[0] - x[0]) * 8 / (y[1] - x[1]); });
+    assert(use < 45, `voz gastando ${use} kbps`);
+    await b.evaluate(() => guitarrero.voice.talk.pc.close());                          // cai a ligação: o servidor segura o placar
+    const n = await a.evaluate(() => guitarrero.ghost.n);
+    await a.waitForTimeout(1500);
+    assert(await a.evaluate(() => guitarrero.ghost.n) > n + 5, 'sem a ligação direta, o servidor não assumiu');
+    await b.evaluate(() => guitarrero.net.leave());
+    await a.waitForFunction(() => !guitarrero.voice.talk.mic && guitarrero.voice.conf.mode === 'off' && !guitarrero.voice.talk.conf.direct, null, { timeout: 5000 });    // com gente nova, tudo desligado
+    assert.deepStrictEqual(b.errors, []);
+    return [a, `ligação direta, três modos, ${use.toFixed(0)} kbps falando, músicas a ${Math.abs(m[3] - slipB).toFixed(0)} ms, e o servidor assume na queda`];
+  },
+  async 'voz do aplicativo'() {                               // a página que o Android abre no WebView, na origem e com a política dela, conversando com a web
+    const a = await open('?auto');
+    await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
+    await a.waitForFunction(() => guitarrero.screen === 'sala');
+    const { said, lost, ws, run, got } = await talker(`ws://127.0.0.1:${srv.port}`, { t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') });
+    await got('fechada', m => m.how === 'fechada');
+    await run({ k: 'set', o: { mode: 'auto', level: -60 } });
+    assert.strictEqual((await got('aviso', m => m.t === 'ask')).mode, 'auto');
+    await run({ k: 'set', o: { mode: 'auto', agreed: true } });
+    await a.waitForFunction(() => guitarrero.voice.how === 'convite');
+    await a.click('#abrir-voz'); await a.locator('#voz [data-modo=ptt]').click(); await a.click('#voz-sim');
+    await got('direta', m => m.how === 'direta');
+    await a.waitForFunction(() => guitarrero.voice.talk.says.hear?.includes('true'), null, { timeout: 8000 });
+    await a.click('#fechar-voz');
+    assert(!said.some(m => m.t === 'hear' && m.on));
+    await a.keyboard.down('v'); await got('fala', m => m.t === 'hear' && m.on); await a.keyboard.up('v');
+    await a.evaluate(() => guitarrero.voice.state('7,100,200,3,1,500'));
+    assert.strictEqual((await got('placar', m => m.t === 'state')).s, '7,100,200,3,1,500');
+    ws.close();
+    assert.deepStrictEqual(lost, []);
+    return [a, 'abre na origem do WebView, liga, fala e escuta, e passa o placar'];
+  },
   async duelo() {                                           // feitiços, e quem para de tocar perde
     const [a, b] = await Promise.all([open('?auto'), open('')]);
     await together(a, b, 'duelo', 'Coco do Lobisomem', async () => shot(b, 'sala'));
@@ -597,10 +680,41 @@ const cases = {
 };
 
 // O aplicativo roda na JVM, com a rede de verdade (Online.java)
-function app(code, how) {
+/** A página da voz do aplicativo, na origem e com os arquivos que o Android serve, falando com a sala em url. */
+async function talker(url, hello, lan = false) {
+  const ctx = await browser.newContext(), p = await ctx.newPage(), said = [], heard = [], lost = [], ORIGIN = 'https://appassets.androidplatform.net';
+  let quit = () => {};
+  mine.getStore().push({ close: async () => { await quit(); await ctx.close(); } });       // primeiro a rede: recado atrasado não acha a página fechada
+  p.on('console', m => m.type() === 'error' && lost.push(m.text())); p.on('pageerror', e => lost.push(e.message));
+  await p.route('**/*', r => {
+    const f = new URL(r.request().url()).pathname.slice(1);
+    if (!/^voz\/[a-z]+\.(js|html)$/.test(f)) return r.fulfill({ status: 200, body: '' });
+    r.fulfill({ contentType: f.endsWith('js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(f === 'voz/rtc.js' ? path.join(WEB, 'js/rtc.js') : path.join(ROOT, 'android', f)) });
+  });
+  const WebSocket = require(path.join(ROOT, 'server/node_modules/ws')), ws = new WebSocket(url), run = c => p.evaluate(c => { run(c); }, c);      // no lugar de Online.java
+  await new Promise(ok => ws.once('open', ok));
+  await p.exposeFunction('disse', s => { const m = JSON.parse(s); said.push(m); if (m.t === 'send') ws.send(JSON.stringify(m.m)); });
+  await p.addInitScript(() => { window.app = { say: s => window.disse(s) }; });
+  await p.goto(`${ORIGIN}/voz/voz.html`);
+  const got = async (what, ok, from = 0) => { for (let i = 0; i < 400; i++) { const m = said.slice(from).find(ok); if (m) return m; await p.waitForTimeout(25); } throw new Error(`não veio ${what}: ${JSON.stringify(said.filter(m => m.t !== 'meter').slice(-8))}`); };
+  assert((await got('pronto', m => m.t === 'pronto')).ok);
+  const calls = [], take = d => {
+    const m = JSON.parse(d); heard.push(m);
+    if (m.t === 'ice' || m.t === 'rtc') calls.push(run({ k: 'signal', m: m.t === 'ice' && lan ? { ...m, lan } : m }));
+    if (m.t === 'room') calls.push(run({ k: 'peer', you: m.players.length > 1 ? m.you : null }));
+  };
+  ws.on('message', take);
+  quit = async () => { ws.off('message', take); ws.close(); await Promise.all(calls); };
+  ws.send(JSON.stringify(hello));
+  return { p, said, heard, lost, ws, run, got };
+}
+function java(...args) {
   const T = path.join(ROOT, 'build/android/teste'), jar = path.join(process.env.TOOLCHAINS || path.join(require('node:os').homedir(), 'toolchains'), 'json-20240303.jar');
-  const j = require('node:child_process').spawn('java', ['-Djava.awt.headless=true', '-Dstdout.encoding=UTF-8', '-cp', `${T}:${jar}`, 'br.guitarrero.Check', 'sala',
-    path.join(ROOT, 'build/android/assets-teste'), path.join(ROOT, 'build/shots/android'), `http://127.0.0.1:${srv.port}`, code, how]);
+  return require('node:child_process').spawn('java', ['-Djava.awt.headless=true', '-Dstdout.encoding=UTF-8', '-cp', `${T}:${jar}`, 'br.guitarrero.Check', args[0],
+    path.join(ROOT, 'build/android/assets-teste'), path.join(ROOT, 'build/shots/android'), ...args.slice(1)]);
+}
+function app(code, how) {
+  const j = java('sala', `http://127.0.0.1:${srv.port}`, code, how);
   let text = '';
   j.stdout.on('data', d => { text += d; }); j.stderr.on('data', d => { text += d; });
   return new Promise((ok, no) => j.on('close', c => c ? no(new Error(text)) : ok(JSON.parse(text.trim().split('\n').pop()))));
@@ -619,6 +733,29 @@ async function mixed(mode, how) {
   return [a, phone];
 }
 const online = {
+  async 'voz na sala da Wi-Fi'() {                            // LanHost de verdade no lugar do servidor; ninguém procura endereço fora da rede
+    const j = java('anfitriao'), port = await new Promise((ok, no) => { j.stdout.on('data', d => /porta (\d+)/.test(d) && ok(RegExp.$1)); j.on('close', c => no(new Error(`o anfitrião saiu: ${c}`))); });
+    try {
+      const url = `ws://127.0.0.1:${port}`, a = await talker(url, { t: 'create', name: 'Ana' }, true);
+      let code;
+      for (; !(code = a.heard.find(m => m.t === 'room')?.room); ) await a.p.waitForTimeout(25);
+      const b = await talker(url, { t: 'join', name: 'Bia', room: code }, true);
+      await a.got('fechada', m => m.how === 'fechada'); await b.got('fechada', m => m.how === 'fechada');
+      await a.run({ k: 'set', o: { mode: 'ptt' } });
+      await b.got('convite', m => m.how === 'convite');
+      await b.run({ k: 'set', o: { mode: 'auto', level: -60 } });
+      for (const x of [a, b]) { await x.got('direta', m => m.how === 'direta'); assert(!x.said.some(m => m.t === 'ask')); }
+      await a.got('fala', m => m.t === 'hear' && m.on);
+      assert(!b.said.some(m => m.t === 'hear' && m.on));
+      await a.run({ k: 'press', on: true }); await b.got('fala', m => m.t === 'hear' && m.on);
+      await a.run({ k: 'state', s: '7,100,200,3,1,500' });
+      assert.strictEqual((await b.got('placar', m => m.t === 'state')).s, '7,100,200,3,1,500');
+      const c = [a, b].flatMap(x => x.heard.filter(m => m.k === 'ice').flatMap(m => m.c.map(c => c.candidate)));
+      assert(c.length && c.every(x => / typ host/.test(x)), c.join('\n'));
+      a.p.errors = [...a.lost, ...b.lost];
+      return [a.p, `anfitrião do aplicativo: liga sem STUN, só com ${c.length} endereços da própria rede`];
+    } finally { j.stdin.end(); }
+  },
   async 'dupla com o aplicativo'() {
     const [a, phone] = await mixed('Dupla', 'toca');
     await at(a, 20000);
@@ -646,13 +783,13 @@ const online = {
   base = `http://127.0.0.1:${server.address().port}/`;
   const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
   srv = await start({ port: 0, db: await openDb('file::memory:') });
-  browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = job => mine.run([], async ([name, f]) => {
     try {
       const [p, text] = await f();
       assert.deepStrictEqual(p.errors, [], 'erros no console');
       console.log(`  ok   ${name}: ${text}`);
-    } catch (e) { bad++; console.log(`  FALHOU ${name}: ${e.message}`); }
+    } catch (e) { bad++; console.log(`  FALHOU ${name}: ${process.env.CASO ? e.stack : e.message}`); }
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
   }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas

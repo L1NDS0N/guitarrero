@@ -19,6 +19,7 @@ final class DeviceSound implements Sound {
     private final Map<String, Integer> fx = new HashMap<>();
     private MediaPlayer mp;
     private boolean playing, ducked, waiting;               // waiting: no silêncio da largada, a música ainda vai começar
+    private float under = 1;                                // volume da música com alguém falando
     private int silence;
     private boolean other, open;                            // os dois gritos se revezam; a música está aberta
     private EnvironmentalReverb hall;
@@ -56,6 +57,7 @@ final class DeviceSound implements Sound {
     @Override public synchronized void start(int ms) {
         if (mp == null) return;
         duck(false);
+        volume();
         mp.seekTo(Math.max(0, ms - silence));
         waiting = ms < silence;
         if (!waiting) mp.start();
@@ -75,9 +77,10 @@ final class DeviceSound implements Sound {
     @Override public synchronized void duck(boolean on) {
         if (mp == null || (on == ducked && playing)) return;
         ducked = on;
-        float v = on ? 0.2f : 1;
-        mp.setVolume(v, v);
+        volume();
     }
+    private void volume() { float v = (ducked ? 0.2f : 1) * under; mp.setVolume(v, v); }
+    @Override public synchronized void lower(boolean on) { under = on ? 0.45f : 1; if (mp != null) volume(); }
 
     @Override public synchronized void fx(String name, float rate, float vol) {
         long t = SystemClock.elapsedRealtime();

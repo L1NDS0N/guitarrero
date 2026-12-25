@@ -1,5 +1,5 @@
 // Filtros de voz (web/js/filters.js) sem navegador: tom, volume, atraso, eco que acaba e custo, com o código que vai no jogo.
-// Tabela: node tests/filters_test.mjs. Com uma pasta, grava nela uma amostra de cada filtro, a partir da voz da casa (assets/sfx/go.mp3).
+// Tabela: node tests/filters_test.mjs. Com -, lê a voz da entrada (f32, 48 kHz), sem precisar do ffmpeg. Com uma pasta, grava nela uma amostra de cada filtro, a partir da voz da casa (assets/sfx/go.mp3).
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -127,6 +127,7 @@ delete globalThis.registerProcessor;
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const dir = process.argv[2];
+  if (dir === '-') { const b = fs.readFileSync(0); check({ voice: new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }); process.exit(0); }
   if (dir) fs.mkdirSync(dir, { recursive: true });
   console.table(check({ dir }));
 }

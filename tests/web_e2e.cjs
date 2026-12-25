@@ -416,8 +416,11 @@ const cases = {
   },
   async 'filtros de voz'() {                                  // o código do filtro fora do navegador e, nele, com um tom conhecido no lugar do microfone
     const a = await open('?auto', { before: tone }), b = await open('?auto', { before: tone });
-    const { check } = await import('./filters_test.mjs'), pcm = await a.evaluate(async () => { const c = new OfflineAudioContext(1, 48000, 48000), d = await c.decodeAudioData(await (await fetch('assets/go.mp3')).arrayBuffer()); return [...d.getChannelData(0)]; });
-    check({ voice: Float32Array.from(pcm) });
+    const pcm = await a.evaluate(async () => { const c = new OfflineAudioContext(1, 48000, 48000), d = await c.decodeAudioData(await (await fetch('assets/go.mp3')).arrayBuffer()); return [...d.getChannelData(0)]; });
+    await new Promise((ok, no) => {                          // noutro processo: são segundos de conta, e o servidor das salas mora neste
+      const j = require('node:child_process').spawn(process.execPath, [path.join(__dirname, 'filters_test.mjs'), '-'], { stdio: ['pipe', 'ignore', 'pipe'] });
+      let bad = ''; j.stderr.on('data', d => { bad += d; }); j.on('close', c => c ? no(new Error(bad)) : ok()); j.stdin.end(Buffer.from(Float32Array.from(pcm).buffer));
+    });
     await names(a);
     await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
     await a.waitForFunction(() => guitarrero.screen === 'sala');

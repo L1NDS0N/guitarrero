@@ -399,7 +399,7 @@ public final class Check {
         must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
         System.out.println("  ok   estúdio: notas iguais às da web; escolher, converter, organizar, tocar, reabrir e apagar");
     }
-    private static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
+    static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;
 
     /** Servidor ocupado: o download insiste. Música que não existe: desiste logo. */
@@ -1099,6 +1099,8 @@ public final class Check {
                 }
                 case "download": download(); update(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
+                case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
+                case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;

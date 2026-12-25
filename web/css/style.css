@@ -114,7 +114,10 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #estudio-aviso { color: #7a1f12; min-height: 1.35em; }
 #estudio-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 #estudio-lista li { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; padding-top: 14px; border-top: 1px solid rgba(42, 21, 16, .35); }
-#estudio-lista small, #estudio-lista .botoes { grid-column: 1 / -1; }
+#estudio-lista small, #estudio-lista .botoes, #estudio-lista .notas { grid-column: 1 / -1; }
+.notas { display: grid; gap: 6px; }
+.notas progress { width: 100%; }
+.notas .aviso { padding: 8px 12px; border: 2px solid #7a1f12; border-radius: 3px; }
 #estudio-lista .botoes button { min-height: 44px; }
 #disco[open] { display: grid; gap: 10px; }
 #disco p { margin: 0; }

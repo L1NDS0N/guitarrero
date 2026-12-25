@@ -11,8 +11,9 @@ import org.json.JSONObject;
 
 /** Escuta uma gravação e cria as notas das quatro dificuldades. Mesmas contas de web/js/transcribe.js, função por função. */
 final class Transcriber {
-    static final int RATE = 22050;
-    private static final int HOP = 256, WIN = 1024, RES = 192, LO = 5, BINS = 115;
+    static final int RATE = 22050, RES = 192;                // RES: partes de uma batida
+    static final int GEN = 1;                               // número do gerador, igual em transcribe.js: mudou o mapa que sai daqui, some 1
+    private static final int HOP = 256, WIN = 1024, LO = 5, BINS = 115;
     private static final double STILL = 0.27, HOLD = 2;      // acorde parado: menos de 27% de som novo, por dois segundos
     private static final double TONE = 0.08, LEFT = 0.2;    // nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s
     private static final int NEAR = 344;
@@ -48,6 +49,9 @@ final class Transcriber {
     private double[] sum, wide, high, flux, hit;
     private float[] low;
     private double[] ms;
+    private Transcriber() { }
+    /** Só a grade de batidas, para as contas do editor (Edit). */
+    Transcriber(double[] beats) { ms = beats; }
 
     /* ---------------------------------------------- som */
 
@@ -244,11 +248,11 @@ final class Transcriber {
         ms = new double[all.size() + extra];
         for (int i = 0; i < all.size(); i++) ms[i + extra] = Math.max(0, all.get(i) * 1000 / FPS);
     }
-    private double timeAt(int tick) {
+    double timeAt(int tick) {
         int i = tick / RES, last = ms.length - 1;
         return i >= last ? ms[last] + (tick - last * RES) * 500.0 / RES : ms[i] + (ms[i + 1] - ms[i]) * ((double) tick / RES - i);
     }
-    private double tickAt(double x) {
+    double tickAt(double x) {
         if (x >= ms[ms.length - 1]) return (ms.length - 1) * RES;
         int a = 0, b = ms.length - 1;
         while (b - a > 1) { int m = a + b >> 1; if (ms[m] <= x) a = m; else b = m; }
@@ -408,6 +412,9 @@ final class Transcriber {
         return out;
     }
 
+    /** Fácil, Médio e Difícil a partir do Expert. */
+    int[][][] easier(int[][] e) { return new int[][][] {reduce(e, 650, 3, 1), reduce(e, 340, 4, 2), reduce(e, 170, 5, 3)}; }
+
     private static int[] squeeze(int[] masks, int width, int chord) {       // menos trilhas com o mesmo desenho da melodia
         int[] out = new int[masks.length];
         int was = -1, now = -1;                             // trilha da nota simples anterior; -1 se era acorde
@@ -452,29 +459,36 @@ final class Transcriber {
         if (peaks.size() >= 8) { x.grid(x.findBeats()); e = x.expert(peaks); }
         if (e == null) throw new Refused("Não achei batidas nesta gravação.");
         if (!p.at(0.97f)) throw new Refused("cancelada");
-        return x.result(new int[][][] {x.reduce(e, 650, 3, 1), x.reduce(e, 340, 4, 2), x.reduce(e, 170, 5, 3), e}, lead, pcm, len);
+        int[][][] sets = Arrays.copyOf(x.easier(e), 4);
+        sets[3] = e;
+        return x.result(sets, lead, pcm, len);
+    }
+
+    /** Uma dificuldade, de {tick, duração, máscara de 5 trilhas} para as linhas do arquivo. last: tick da última nota da música. */
+    JSONArray rows(int[][] set, int last, int lead) {
+        int[] five = new int[set.length];
+        for (int i = 0; i < five.length; i++) five[i] = set[i][2];
+        int[] two = squeeze(five, 2, 2), four = squeeze(five, 4, 5);
+        JSONArray d = new JSONArray();
+        for (int i = 0; i < set.length; i++) {
+            int t = set[i][0], m = five[i], fl = 0;         // 1 HO-PO; 2 e 4 frase de Star Power: 2 compassos a cada 12
+            if (i > 0 && t - set[i - 1][0] <= 65 && m != five[i - 1] && (m & m - 1) == 0) fl = 1;
+            if (t >= RES * 32) {
+                int p = (t - RES * 32) / (RES * 48) * RES * 48 + RES * 32;
+                if (p < last - RES * 8 && t < p + RES * 8) fl |= i + 1 == set.length || set[i + 1][0] >= p + RES * 8 ? 6 : 2;
+            }
+            long a = Math.round(timeAt(t)) + lead, dur = set[i][1] > 0 ? Math.round(timeAt(t + set[i][1])) + lead - a : 0;
+            d.put(new JSONArray().put(a).put(dur >= 120 ? dur : 0).put(fl).put(two[i]).put(four[i]).put(five[i]).put(six(set, i)));
+        }
+        return d;
     }
 
     private JSONObject result(int[][][] sets, int lead, short[] pcm, int len) throws JSONException {
         int last = sets[3][sets[3].length - 1][0], end = 0;
         JSONArray notes = new JSONArray(), beats = new JSONArray(), bars = new JSONArray();
         for (int[][] set : sets) {
-            int[] five = new int[set.length];
-            for (int i = 0; i < five.length; i++) five[i] = set[i][2];
-            int[] two = squeeze(five, 2, 2), four = squeeze(five, 4, 5);
-            JSONArray d = new JSONArray();
-            for (int i = 0; i < set.length; i++) {
-                int t = set[i][0], m = five[i], fl = 0;     // 1 HO-PO; 2 e 4 frase de Star Power: 2 compassos a cada 12
-                if (i > 0 && t - set[i - 1][0] <= 65 && m != five[i - 1] && (m & m - 1) == 0) fl = 1;
-                if (t >= RES * 32) {
-                    int p = (t - RES * 32) / (RES * 48) * RES * 48 + RES * 32;
-                    if (p < last - RES * 8 && t < p + RES * 8) fl |= i + 1 == set.length || set[i + 1][0] >= p + RES * 8 ? 6 : 2;
-                }
-                long a = Math.round(timeAt(t)) + lead, dur = set[i][1] > 0 ? Math.round(timeAt(t + set[i][1])) + lead - a : 0;
-                end = Math.max(end, t + set[i][1]);
-                d.put(new JSONArray().put(a).put(dur >= 120 ? dur : 0).put(fl).put(two[i]).put(four[i]).put(five[i]).put(six(set, i)));
-            }
-            notes.put(d);
+            notes.put(rows(set, last, lead));
+            for (int[] n : set) end = Math.max(end, n[0] + n[1]);
         }
         for (int t = 0, i = 0; t <= end + RES * 8; t += RES, i++) { beats.put(Math.round(timeAt(t)) + lead); if (i % 4 == 0) bars.put(i); }
         double[] own = new double[beats.length()];

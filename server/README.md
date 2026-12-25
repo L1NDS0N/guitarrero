@@ -35,15 +35,15 @@ de um processo só, então não aumente o número de instâncias.
 
 ## Ligação direta e voz
 
-Quando as duas pessoas ligam a **Voz** na sala, os aparelhos se ligam por WebRTC. A voz vai por ali, em Opus, e o placar também,
+Com duas pessoas na sala, os aparelhos se ligam por WebRTC, sem ninguém aceitar; quem desligou **Voz nas salas** não se anuncia. A voz vai por ali, em Opus, e o placar também,
 20 vezes por segundo. O servidor só apresenta um ao outro: não ouve nem guarda nada. Continua recebendo o placar e decidindo
-o resultado, e assume sozinho se a ligação cair. Quando entra outra pessoa, a voz volta desligada.
+o resultado, e assume sozinho se a ligação cair. Quando entra outra pessoa, o microfone volta fechado.
 
-- **Sem TURN**, os aparelhos falam direto, e cada pessoa pode ver o endereço IP da outra. O jogo avisa na primeira vez. O servidor só
+- **Sem TURN**, os aparelhos falam direto, e cada pessoa pode ver o endereço IP da outra. A sala avisa numa linha. O servidor só
   indica o STUN, que ajuda os aparelhos a se acharem. Em algumas redes, como muitas de celular, isso não basta: o jogo
   avisa, segue pelo servidor e fica sem voz.
 - **Com TURN**, tudo passa sempre pela retransmissão, cifrado de ponta a ponta entre os aparelhos. O IP não aparece, e o
-  placar vai por ela mesmo com a voz desligada.
+  placar vai por ela mesmo com o microfone fechado.
 
 Para ligar o TURN da Cloudflare: no painel dela, abra **Realtime > TURN Server**, crie uma chave e cole o identificador e o
 token em `CLOUDFLARE_TURN_KEY_ID` e `CLOUDFLARE_TURN_API_TOKEN`, no Render. Há uma cota mensal gratuita e o excedente é cobrado:
@@ -65,7 +65,7 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `cast {power}` | `breu`, `corda` ou `susto`, só no duelo |
 | `end {score, hits, misses, best, failed}` | fim da música |
 | `ice` | pede os endereços de STUN e TURN; só com duas pessoas na sala |
-| `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`) |
+| `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`). `oi {on, f}`: `on`, este aparelho ouve; `f`, filtro de voz (0 a 31, opcional) |
 | `begin {song, diff, lanes}`, `score {name, ...}` | partida solo para o ranking |
 | `top {song, diff, lanes}` | dez primeiros lugares |
 

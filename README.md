@@ -110,9 +110,10 @@ sorteados, e dá para trocar: são vinte rostos da turma, das assombrações e d
 |---|---|
 | <img src="docs/online-web.png" alt="Dupla na versão web, com o placar da outra pessoa"> | <img src="docs/online-android.png" alt="Duelo no Android, com três feitiços ao mesmo tempo"> |
 
-Em **Voz**, na sala, dá para conversar: aperte para falar (`V`, L3 ou o botão da tela) ou deixe a voz automática. Vem
-desligada, nada é gravado, e só começa quando as duas pessoas ligam. Use fone de ouvido. Os aparelhos falam direto um com o outro, então cada pessoa
-pode ver o endereço de internet da outra; com um servidor de retransmissão configurado, isso não acontece.
+Os aparelhos se ligam sozinhos quando a segunda pessoa entra na sala, e já dá para ouvir. O microfone começa desligado e só abre quando você toca nele, em **Voz**:
+aperte para falar (`V`, L3 ou o botão da tela) ou deixe no automático. Dá para falar como Lobisomem, Saci, Papagaio, Alma penada, ET de Quixadá, Boitatá ou Rádio de pilha;
+"Ouvir como fico" grava 3 segundos e toca só no seu aparelho. Use fone de ouvido. A ligação é direta, então uma pessoa pode ver o endereço de internet da outra; com um servidor de
+retransmissão configurado, não. Quem não quiser desliga **Voz nas salas**, em Voz ou em Opções.
 Na sala da mesma Wi-Fi a voz funciona sem internet e não sai de casa.
 
 Os botões aparecem quando o jogo sabe o endereço do servidor. Para pôr o seu no ar no Render, com o ranking no Turso,

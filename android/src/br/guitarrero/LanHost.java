@@ -1,0 +1,549 @@
+package br.guitarrero;
+
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Servidor de uma sala de duas pessoas dentro do próprio aparelho: o protocolo de server/rooms.js em WebSocket, sem biblioteca.
+ * Enquanto a sala existe, manda um beacon UDP por segundo para os outros aparelhos da Wi-Fi acharem. Partida daqui não vai para o ranking.
+ */
+final class LanHost {
+    /** As músicas do app: o que a sala precisa saber para conferir o que chega. */
+    interface Songs {
+        String first();
+        boolean has(String id);
+        int length(String id);                              // ms
+        int notes(String id, int diff);
+    }
+
+    private static final String[] WORDS = ("FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE ONCA TATU SAPO CIPO MATA RODA " +
+        "CAJU PIPA REDE BICA VOVO LAJE JUCA ZECA CHAO POTE MITO GIBI CEIA TOCO FITA CORO SINO TREM").split(" ");
+    private static final int[] LANES = {2, 4, 5, 6};
+    private static final String[] MODES = {"dupla", "duelo"}, POWERS = {"breu", "corda", "susto"};
+    private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+
+    private static final int MAX_CONNS = 8;                 // duas pessoas, quem está voltando e uma folga
+
+    private final Songs songs;
+    private final int beaconPort, grace, loadMs, countdown;
+    private final List<InetAddress> targets;
+    private final SecureRandom rnd = new SecureRandom();
+    private final ScheduledThreadPoolExecutor clock = new ScheduledThreadPoolExecutor(1, r -> { Thread t = new Thread(r, "lan-relogio"); t.setDaemon(true); return t; });
+    private final List<Conn> conns = new ArrayList<>();
+    private ServerSocket server;
+    private DatagramSocket udp;
+    private volatile boolean on;
+    private Room room;
+
+    LanHost(Songs songs) { this(songs, Lan.PORT, null, 20000, 60000, 3500); }
+    /** Com tempos e destino do beacon à escolha, para os testes. */
+    LanHost(Songs songs, int beaconPort, List<InetAddress> targets, int grace, int loadMs, int countdown) {
+        this.songs = songs; this.beaconPort = beaconPort; this.targets = targets; this.grace = grace; this.loadMs = loadMs; this.countdown = countdown;
+        clock.setRemoveOnCancelPolicy(true);
+        clock.setRejectedExecutionHandler((r, e) -> { });    // a sala fechou no meio de uma queda: nada a agendar
+    }
+
+    private static final class Player {
+        String name, key;
+        Conn conn;
+        int diff = 1;
+        boolean ready, loaded;
+        long score, combo, mult, rock, hits, best;
+        boolean hasState;
+        JSONObject result;
+        int casts;
+        long lastCast;
+        double swing;
+        ScheduledFuture<?> gone;
+    }
+    private static final class Room {
+        String code, phase = "sala", song, mode = "dupla";
+        int lanes = 5;
+        final List<Player> players = new ArrayList<>();
+        ScheduledFuture<?> timer;
+        double team;
+        long at;
+        Player left;
+    }
+
+    /** Abre a porta e começa o beacon; devolve a porta TCP. */
+    int start() throws IOException {
+        server = new ServerSocket(0);
+        udp = new DatagramSocket();
+        udp.setBroadcast(true);
+        on = true;
+        Thread t = new Thread(this::accept, "lan-aceita");
+        t.setDaemon(true);
+        t.start();
+        clock.scheduleWithFixedDelay(this::beat, 1000, 1000, TimeUnit.MILLISECONDS);
+        clock.scheduleWithFixedDelay(this::pings, 20, 20, TimeUnit.SECONDS);
+        return server.getLocalPort();
+    }
+    int port() { return server.getLocalPort(); }
+
+    void close() {
+        on = false;
+        try { if (server != null) server.close(); } catch (IOException e) { /* já fechado */ }
+        if (udp != null) udp.close();
+        List<Conn> all;
+        synchronized (this) { all = new ArrayList<>(conns); if (room != null && room.timer != null) room.timer.cancel(false); }
+        clock.shutdownNow();
+        for (Conn c : all) c.close();                       // avisa quem ficou, em vez de deixar tentando voltar
+    }
+
+    /** Um beacon, se há sala; o relógio chama a cada segundo. */
+    void beat() {
+        byte[] b;
+        synchronized (this) {
+            if (room == null || !on) return;
+            Player first = room.players.isEmpty() ? null : room.players.get(0);
+            b = Lan.beacon(room.code, first == null ? "" : first.name, port(), room.players.size(), room.phase);
+        }
+        for (InetAddress a : targets != null ? targets : Lan.broadcasts()) {
+            try { udp.send(new DatagramPacket(b, b.length, a, beaconPort)); } catch (IOException | RuntimeException e) { /* esta rede não deixa */ }
+        }
+    }
+
+    private void pings() {
+        List<Conn> all;
+        synchronized (this) { all = new ArrayList<>(conns); }
+        for (Conn c : all) c.write(9, new byte[0]);
+    }
+
+    private void accept() {
+        while (on) {
+            try {
+                Socket s = server.accept();
+                Conn c = new Conn(s);
+                boolean ok;                                 // só gente da rede local, e poucas de cada vez
+                synchronized (this) { ok = on && Lan.near(s.getInetAddress()) && conns.size() < MAX_CONNS && conns.add(c); }
+                if (!ok) { c.shut(); continue; }
+                Thread t = new Thread(c::run, "lan-conexao");
+                t.setDaemon(true);
+                t.start();
+            } catch (IOException e) {
+                if (!on) return;
+                try { Thread.sleep(100); } catch (InterruptedException i) { return; }      // sem descritores: não gira à toa
+            }
+        }
+    }
+
+    /* ---------------------------------------------- conexão WebSocket */
+
+    private final class Conn {
+        final Socket s;
+        /** Quem escreve é uma linha própria: um aparelho que parou de ler não pode travar a sala inteira. */
+        private final ArrayBlockingQueue<byte[]> out = new ArrayBlockingQueue<>(64);
+        private volatile boolean closing;
+        Room room;
+        Player player;
+        long since;
+        int count;
+
+        Conn(Socket s) { this.s = s; }
+
+        void shut() { try { s.close(); } catch (IOException e) { /* já estava fechado */ } }
+
+        void run() {
+            Thread w = null;
+            try {
+                s.setTcpNoDelay(true);
+                s.setSoTimeout(10000);
+                DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
+                handshake(in, s.getOutputStream());
+                s.setSoTimeout(50000);                      // o anfitrião manda um ping a cada 20 s
+                w = new Thread(this::drain, "lan-envio");
+                w.setDaemon(true);
+                w.start();
+                read(in);
+            } catch (IOException | NoSuchAlgorithmException e) {
+                /* caiu ou falou errado: segue para o fim */
+            } finally {
+                synchronized (LanHost.this) { conns.remove(this); drop(this); }
+                if (w != null) {
+                    if (closing) try { w.join(1000); } catch (InterruptedException e) { /* segue e fecha */ }     // dá tempo do aviso sair
+                    w.interrupt();
+                }
+                shut();
+            }
+        }
+
+        private void handshake(DataInputStream in, OutputStream out) throws IOException, NoSuchAlgorithmException {
+            String key = null, first = line(in);
+            int lines = 0;
+            for (String l; !(l = line(in)).isEmpty(); ) if (++lines > 40) throw new IOException("cabeçalho grande demais");
+            else if (l.toLowerCase(Locale.ROOT).startsWith("sec-websocket-key:")) key = l.substring(18).trim();
+            if (key == null || !first.startsWith("GET ")) {
+                out.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n".getBytes("US-ASCII"));
+                throw new IOException("não é WebSocket");
+            }
+            String accept = Online.base64(MessageDigest.getInstance("SHA-1").digest((key + GUID).getBytes("US-ASCII")));
+            out.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n").getBytes("US-ASCII"));
+            out.flush();
+        }
+
+        private void read(DataInputStream in) throws IOException {
+            for (;;) {
+                int b0 = in.readUnsignedByte(), b1 = in.readUnsignedByte(), len = b1 & 127, op = b0 & 15;
+                if (len == 126) len = in.readUnsignedShort();
+                else if (len == 127 || (b1 & 128) == 0) throw new IOException("quadro inválido");
+                if (len > 2048) throw new IOException("quadro grande demais");
+                byte[] mask = new byte[4], d = new byte[len];
+                in.readFully(mask);
+                in.readFully(d);
+                long now = System.currentTimeMillis();      // ping também conta: resposta custa
+                if (now - since > 1000) { since = now; count = 0; }
+                if (++count > 40) throw new IOException("mensagens demais");
+                for (int i = 0; i < len; i++) d[i] ^= mask[i & 3];
+                if (op == 8) return;
+                if (op == 9) write(10, d);
+                else if (op == 1) text(new String(d, "UTF-8"));
+            }
+        }
+
+        private void text(String raw) throws IOException {
+            long now = System.currentTimeMillis();
+            JSONObject m;
+            try { m = new JSONObject(raw); } catch (org.json.JSONException e) { throw new IOException("mensagem inválida"); }
+            String t = m.optString("t");
+            if (t.isEmpty()) throw new IOException("mensagem inválida");
+            synchronized (LanHost.this) {
+                try { receive(this, m, t, now); } catch (RuntimeException e) { err("erro", "A sala tropeçou. Tente de novo."); }
+            }
+        }
+
+        void send(JSONObject m) { write(1, utf8(m.toString())); }
+        void err(String code, String text) { send(Online.msg("err", "code", code, "text", text)); }
+
+        void write(int op, byte[] d) {
+            byte[] f = new byte[d.length + (d.length < 126 ? 2 : 4)];
+            int p = 0;
+            f[p++] = (byte) (0x80 | op);
+            if (d.length < 126) f[p++] = (byte) d.length;
+            else { f[p++] = 126; f[p++] = (byte) (d.length >> 8); f[p++] = (byte) d.length; }
+            System.arraycopy(d, 0, f, p, d.length);
+            if (!out.offer(f)) shut();                      // não está lendo: cai
+        }
+        private void drain() {
+            try {
+                OutputStream o = s.getOutputStream();
+                for (;;) {
+                    byte[] f = out.take();
+                    o.write(f);
+                    if (out.isEmpty()) o.flush();
+                    if (f.length > 0 && (f[0] & 15) == 8) return;
+                }
+            } catch (IOException | InterruptedException e) { /* caiu */ } finally { shut(); }
+        }
+
+        void close() {                                      // 4000: quem foi trocado não tenta voltar sozinho
+            closing = true;
+            write(8, new byte[] {(byte) (4000 >> 8), (byte) 4000});
+        }
+    }
+
+    private static byte[] utf8(String s) { try { return s.getBytes("UTF-8"); } catch (IOException e) { throw new IllegalStateException(e); } }
+    private static String line(DataInputStream in) throws IOException {
+        StringBuilder b = new StringBuilder();
+        for (int c; (c = in.readUnsignedByte()) != '\n'; ) { if (c != '\r') b.append((char) c); if (b.length() > 4096) throw new IOException("cabeçalho grande demais"); }
+        return b.toString();
+    }
+
+    /* ---------------------------------------------- salas: o mesmo que server/rooms.js */
+
+    private static String clean(String s) {
+        if (s == null) return "";
+        s = s.replaceAll("[^\\p{L}\\p{N} ._-]", "").replaceAll("\\s+", " ").trim();
+        return s.length() > 14 ? s.substring(0, 14).trim() : s;
+    }
+    private static boolean in(JSONObject m, String k, long a, long b) {
+        Object v = m.opt(k);
+        if (!(v instanceof Number)) return false;
+        double d = ((Number) v).doubleValue();
+        return d == Math.rint(d) && d >= a && d <= b;
+    }
+
+    private void receive(Conn c, JSONObject m, String t, long now) {
+        switch (t) {
+            case "ping": c.send(Online.msg("pong", "c", m.opt("c"), "s", now)); return;
+            case "create": case "join": {
+                String name = clean(m.optString("name"));
+                if (name.length() < 2) { c.err("nome", "O apelido precisa ter de 2 a 14 letras."); return; }
+                leave(c);
+                if (t.equals("create")) create(c, name);
+                else join(c, name, m.optString("room"), m.optString("key"));
+                return;
+            }
+            case "leave": leave(c); return;
+            case "top": case "begin": case "score": return;        // ranking não existe aqui
+            default: handle(c, m, t);
+        }
+    }
+
+    private String code() { return WORDS[rnd.nextInt(WORDS.length)]; }
+
+    private void create(Conn c, String name) {
+        if (!c.s.getInetAddress().isLoopbackAddress()) { c.err("fora", "Só quem abriu a Wi-Fi cria a sala."); return; }
+        if (room != null) { c.err("cheio", "Esta Wi-Fi já tem uma sala aberta neste aparelho."); return; }
+        room = new Room();
+        room.code = code();
+        room.song = songs.first();
+        enter(room, c, name);
+    }
+
+    private void join(Conn c, String name, String code, String key) {
+        Room r = room;
+        if (r == null || !r.code.equalsIgnoreCase(code)) { c.err("sala", "Não achei essa sala. Confira as quatro letras."); return; }
+        Player old = null;
+        if (!key.isEmpty()) for (Player p : r.players) if (p.key.equals(key)) old = p;
+        if (old != null) {                                  // voltou depois de cair
+            if (old.gone != null) old.gone.cancel(false);
+            if (old.conn != null && old.conn != c) { old.conn.room = null; old.conn.player = null; old.conn.close(); }
+            old.conn = c; c.room = r; c.player = old;
+            update(r);
+            return;
+        }
+        if (r.players.size() >= 2) { c.err("cheia", "Essa sala já tem duas pessoas."); return; }
+        if (!r.phase.equals("sala")) { c.err("tocando", "A música já começou. Espere terminar."); return; }
+        enter(r, c, name);
+    }
+
+    private void enter(Room r, Conn c, String name) {
+        Player p = new Player();
+        byte[] k = new byte[12];
+        rnd.nextBytes(k);
+        StringBuilder hex = new StringBuilder();
+        for (byte b : k) hex.append(String.format("%02x", b));
+        p.name = name; p.key = hex.toString(); p.conn = c;
+        r.players.add(p);
+        c.room = r; c.player = p;
+        update(r);
+    }
+
+    private void update(Room r) {
+        for (int i = 0; i < r.players.size(); i++) {
+            Player p = r.players.get(i);
+            if (p.conn == null) continue;
+            JSONArray ps = new JSONArray();
+            for (Player q : r.players) ps.put(player(q));
+            p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song, "mode", r.mode, "lanes", r.lanes, "players", ps));
+        }
+    }
+    private static JSONObject player(Player q) {
+        JSONObject o = Online.msg("p", "name", q.name, "diff", q.diff, "ready", q.ready, "online", q.conn != null);
+        o.remove("t");
+        return o;
+    }
+    private static Player other(Room r, Player p) { for (Player q : r.players) if (q != p) return q; return null; }
+
+    private void drop(Conn c) {                             // conexão caiu: guarda o lugar por um tempo
+        Room r = c.room;
+        Player p = c.player;
+        if (!on || r == null || p == null || p.conn != c) return;
+        p.conn = null;
+        p.ready = false;
+        p.gone = clock.schedule(() -> { synchronized (this) { remove(r, p); } }, grace, TimeUnit.MILLISECONDS);
+        update(r);
+    }
+    private void leave(Conn c) {
+        if (c.room != null && c.player != null) remove(c.room, c.player);
+    }
+    private void remove(Room r, Player p) {
+        if (!r.players.contains(p)) return;
+        if (p.gone != null) p.gone.cancel(false);
+        if (p.conn != null) { p.conn.room = null; p.conn.player = null; }
+        r.players.remove(p);
+        if (r.players.isEmpty()) {
+            if (r.timer != null) r.timer.cancel(false);
+            if (room == r) room = null;
+            return;
+        }
+        Player rest = r.players.get(0);
+        if (rest.conn != null) rest.conn.send(Online.msg("left", "name", p.name));
+        if (r.phase.equals("carregando")) lobby(r);
+        else if (r.phase.equals("tocando")) { r.left = p; finish(r, false); }
+        update(r);
+    }
+
+    private void lobby(Room r) {
+        if (r.timer != null) r.timer.cancel(false);
+        r.phase = "sala";
+        for (Player p : r.players) p.ready = p.loaded = false;
+    }
+
+    private void handle(Conn c, JSONObject m, String t) {
+        Room r = c.room;
+        Player p = c.player;
+        if (r == null || p == null) { c.err("fora", "Você não está em uma sala."); return; }
+        switch (t) {
+            case "set":
+                if (!r.phase.equals("sala") || r.players.get(0) != p) return;
+                if (songs.has(m.optString("song"))) r.song = m.optString("song");
+                for (String s : MODES) if (s.equals(m.optString("mode"))) r.mode = s;
+                for (int l : LANES) if (in(m, "lanes", l, l)) r.lanes = l;
+                for (Player q : r.players) q.ready = false;     // mudou o combinado: todo mundo confirma de novo
+                update(r);
+                return;
+            case "diff":
+                if (!r.phase.equals("sala") || !in(m, "diff", 0, 3)) return;
+                p.diff = m.optInt("diff"); p.ready = false;
+                update(r);
+                return;
+            case "ready": {
+                if (!r.phase.equals("sala")) return;
+                p.ready = m.optBoolean("on");
+                update(r);
+                boolean all = r.players.size() == 2;
+                for (Player q : r.players) all &= q.ready && q.conn != null;
+                if (all) load(r);
+                return;
+            }
+            case "loaded": {
+                if (!r.phase.equals("carregando")) return;
+                p.loaded = true;
+                boolean all = true;
+                for (Player q : r.players) all &= q.loaded;
+                if (all) go(r);
+                return;
+            }
+            case "state": state(r, p, m); return;
+            case "cast": cast(r, p, m); return;
+            case "end": end(r, p, m); return;
+            default:
+        }
+    }
+
+    private void load(Room r) {
+        r.phase = "carregando";
+        r.left = null;
+        r.team = 500;
+        for (Player p : r.players) { p.loaded = false; p.hasState = false; p.result = null; p.casts = 0; p.lastCast = 0; p.swing = 0; }
+        update(r);
+        for (Player p : r.players) if (p.conn != null) p.conn.send(Online.msg("load", "song", r.song, "diff", p.diff, "lanes", r.lanes, "mode", r.mode));
+        r.timer = clock.schedule(() -> {
+            synchronized (this) {
+                if (room != r || !r.phase.equals("carregando")) return;
+                lobby(r);
+                for (Player p : r.players) if (p.conn != null) p.conn.err("demora", "A música demorou demais para carregar em um dos aparelhos.");
+                update(r);
+            }
+        }, loadMs, TimeUnit.MILLISECONDS);
+    }
+
+    private void go(Room r) {
+        if (r.timer != null) r.timer.cancel(false);
+        r.phase = "tocando";
+        r.at = System.currentTimeMillis() + countdown;
+        update(r);
+        for (Player p : r.players) if (p.conn != null) p.conn.send(Online.msg("go", "at", r.at));
+        r.timer = clock.schedule(() -> { synchronized (this) { if (room == r) finish(r, false); } }, countdown + songs.length(r.song) + 15000L, TimeUnit.MILLISECONDS);
+    }
+
+    private void state(Room r, Player p, JSONObject m) {
+        if (!r.phase.equals("tocando") || p.result != null) return;
+        int notes = songs.notes(r.song, p.diff);
+        Object sw = m.opt("swing");
+        if (!in(m, "score", 0, 1000000000000L) || !in(m, "combo", 0, notes) || !in(m, "mult", 1, 1 << 20) || !in(m, "rock", 0, 1000)
+            || !(sw instanceof Number) || Double.isNaN(((Number) sw).doubleValue()) || Double.isInfinite(((Number) sw).doubleValue())) return;
+        p.score = m.optLong("score"); p.combo = m.optLong("combo"); p.mult = m.optLong("mult"); p.rock = m.optLong("rock"); p.hasState = true;
+        JSONObject st = Online.msg("state", "score", p.score, "combo", p.combo, "mult", p.mult, "rock", p.rock);
+        if (r.mode.equals("dupla")) {                       // um ponteiro só para a dupla
+            double swing = ((Number) sw).doubleValue();
+            r.team = Math.min(1000, Math.max(0, r.team + Math.min(500, Math.max(-500, swing - p.swing))));
+            p.swing = swing;
+            if (p.conn != null) p.conn.send(Online.msg("team", "rock", Math.round(r.team)));
+            try { st.put("team", Math.round(r.team)); } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
+        }
+        Player o = other(r, p);
+        if (o != null && o.conn != null) o.conn.send(st);
+        if (r.mode.equals("dupla") && r.team <= 0) finish(r, true);
+    }
+
+    private void cast(Room r, Player p, JSONObject m) {
+        if (!r.phase.equals("tocando") || !r.mode.equals("duelo") || p.result != null) return;
+        boolean ok = false;
+        for (String s : POWERS) ok |= s.equals(m.optString("power"));
+        long now = System.currentTimeMillis();
+        if (!ok || now - p.lastCast < 400 || ++p.casts > 40) return;
+        p.lastCast = now;
+        Player o = other(r, p);
+        if (o != null && o.conn != null) o.conn.send(Online.msg("hurt", "power", m.optString("power")));
+    }
+
+    private void end(Room r, Player p, JSONObject m) {
+        if (!r.phase.equals("tocando") || p.result != null) return;
+        int notes = songs.notes(r.song, p.diff);
+        boolean failed = m.optBoolean("failed");
+        boolean ok = in(m, "hits", 0, notes) && in(m, "misses", 0, 100000) && in(m, "best", 0, m.optLong("hits")) && in(m, "score", 0, 1000000000000L);
+        if (ok) {
+            long hits = m.optLong("hits"), misses = m.optLong("misses"), score = m.optLong("score");
+            ok = (failed || hits + misses == notes) && score >= hits * 50 && (hits > 0 || score == 0);
+        }
+        if (!ok || (!failed && System.currentTimeMillis() < r.at + songs.length(r.song) - 2500)) {
+            if (p.conn != null) p.conn.err("placar", "O placar não bate com a música.");
+            return;
+        }
+        long hits = m.optLong("hits");
+        p.score = m.optLong("score"); p.hits = hits; p.best = m.optLong("best");
+        p.result = Online.msg("r", "score", p.score, "hits", hits, "best", p.best, "pct", notes == 0 ? 0 : hits * 100 / notes, "failed", failed);
+        if (r.mode.equals("duelo") && failed) { finish(r, false); return; }
+        boolean all = true;
+        for (Player q : r.players) all &= q.result != null;
+        if (all) finish(r, false);
+    }
+
+    private void finish(Room r, boolean teamFailed) {
+        if (!r.phase.equals("tocando")) return;
+        List<Player> all = new ArrayList<>(r.players);
+        if (r.left != null) all.add(r.left);
+        JSONArray list = new JSONArray();
+        long team = 0;
+        for (Player p : all) {
+            JSONObject o = Online.msg("p", "name", p.name, "left", p == r.left);
+            o.remove("t");
+            try {
+                if (p.result != null) for (String k : new String[] {"score", "hits", "best", "pct", "failed"}) o.put(k, p.result.get(k));
+                else o.put("score", p.hasState ? p.score : 0).put("hits", JSONObject.NULL).put("best", JSONObject.NULL).put("pct", JSONObject.NULL).put("failed", false);
+                team += o.getLong("score");
+            } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
+            list.put(o);
+        }
+        int winner = -1;
+        boolean tie = false;
+        if (r.mode.equals("duelo") && all.size() == 2) {
+            int lost = -1;
+            for (int i = 0; i < 2; i++) if (lost < 0 && (all.get(i) == r.left || list.optJSONObject(i).optBoolean("failed"))) lost = i;
+            if (lost >= 0) winner = 1 - lost;
+            else if (list.optJSONObject(0).optLong("score") == list.optJSONObject(1).optLong("score")) tie = true;
+            else winner = list.optJSONObject(1).optLong("score") > list.optJSONObject(0).optLong("score") ? 1 : 0;
+        }
+        lobby(r);
+        String mode = r.mode;
+        for (Player p : new ArrayList<>(r.players)) {
+            if (p.conn == null) continue;
+            JSONObject o = Online.msg("result", "mode", mode, "players", list, "winner", winner < 0 || tie ? JSONObject.NULL : all.get(winner).name,
+                "you", all.indexOf(p), "won", winner < 0 ? JSONObject.NULL : (Object) (all.get(winner) == p), "failed", teamFailed, "team", team);
+            p.conn.send(o);
+        }
+        update(r);
+    }
+}

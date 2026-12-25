@@ -392,6 +392,42 @@ const cases = {
     assert.deepStrictEqual(lost, []);
     return [a, 'abre na origem do WebView, liga, fala e escuta, e passa o placar'];
   },
+  async 'bloco com o aplicativo'() {                         // a página do Android recebe da web e envia para ela; os arquivos passam pelo aplicativo
+    const a = await open('?auto'), raw = fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')), disk = {};
+    await a.getByRole('button', { name: 'Minhas Músicas' }).click();
+    await a.setInputFiles('#estudio-arquivos', [{ name: 'Trio - Coco.mp3', mimeType: 'audio/mpeg', buffer: raw.subarray(0, Math.floor(raw.length * 0.4)) }]);
+    await a.waitForFunction(() => /pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
+    await a.click('#fechar-estudio'); await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
+    await a.waitForFunction(() => guitarrero.screen === 'sala');
+    const { said, heard, lost, ws, run, got } = await talker(`ws://127.0.0.1:${srv.port}`, { t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') }, false, disk);
+    await a.waitForFunction(() => document.querySelectorAll('#sala-gente li')[1].textContent.includes('Chico'));
+    await a.click('#abrir-bloco'); await a.selectOption('#bloco-qual', { label: 'Coco' }); await a.click('#bloco-por'); await a.click('#bloco-sim');
+    let card;
+    for (let i = 0; i < 200 && !(card = heard.filter(m => m.t === 'room').at(-1)?.list.find(c => c.file)); i++) await a.waitForTimeout(25);
+    const files = c => [{ f: `n${c.chart}`, size: 0 }, { f: `a${c.file}`, size: c.size }];
+    await run({ k: 'set', o: { share: true } }); await run({ k: 'want', files: files(card), cards: [card] });
+    await got('áudio', m => m.t === 'files' && m.e === 'got' && m.f[0] === 'a');
+    assert.strictEqual(disk[`a${card.file}`].length, card.size);
+    const chart = JSON.parse(disk[`n${card.chart}`]);
+    assert.strictEqual(chart.notes[3].length, card.notes[3]);
+    const late = { ...chart, chords: [], beats: chart.beats.map(t => t + 400), notes: chart.notes.map(d => d.map(n => [n[0] + 400, ...n.slice(1)])) }, key = `n${'e'.repeat(64)}`;
+    disk[key] = Buffer.from(JSON.stringify(late));            // "tenho a minha gravação", que começa 400 ms depois
+    await run({ k: 'fit', f: `n${card.chart}`, mine: key, ms: card.ms + 400 });
+    assert.strictEqual((await got('encaixe', m => m.e === 'fit')).off, 400);
+    assert.strictEqual(JSON.parse(disk[key]).notes[3][0][0], chart.notes[3][0][0] + 400);
+    ws.send(JSON.stringify({ t: 'have', ids: [card.id] }));
+    await a.waitForFunction(() => /pronta/.test(document.querySelector('#bloco-lista').textContent));
+    // e a volta: uma do aplicativo, sugerida
+    const sum = b => require('node:crypto').createHash('sha256').update(b).digest('hex'), sound = raw.subarray(0, Math.floor(raw.length * 0.38)), back = { v: 1, id: 'y', beats: late.beats, bars: late.bars, solos: [], chords: [], notes: late.notes };
+    const file = sum(sound), print = sum(JSON.stringify([back.beats, back.bars, back.notes])), mine = { ...card, id: `x${file.slice(0, 12)}${print.slice(0, 12)}`, title: 'Do Chico', ms: card.ms + 400, size: sound.length, file, chart: print };
+    disk[`a${file}`] = sound; disk[`n${print}`] = Buffer.from(JSON.stringify(back));
+    await run({ k: 'offer', files: [`a${file}`, `n${print}`] }); ws.send(JSON.stringify({ t: 'suggest', song: mine }));
+    await a.getByRole('button', { name: 'Pôr no bloco' }).first().click(); await a.click('#bloco-receber');
+    await a.waitForFunction(id => guitarrero.block.local.has(id), mine.id, { timeout: 15000 });
+    await run({ k: 'drop' });
+    assert.deepStrictEqual([...lost, ...a.errors], []);
+    return [a, `música vai e volta, conferida dos dois lados; a gravação do aparelho encaixa em ${said.find(m => m.e === 'fit').off} ms`];
+  },
   async bloco() {                                           // duas músicas que só uma pessoa tem: aceite, envio, queda no meio, partida e fim
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]), raw = fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3'));
     const wav = Buffer.alloc(44 + 20 * 176400);              // 3,5 MB: chimbal e bumbo, para o envio passar por dentro da partida
@@ -768,20 +804,27 @@ const cases = {
 
 // O aplicativo roda na JVM, com a rede de verdade (Online.java)
 /** A página da voz do aplicativo, na origem e com os arquivos que o Android serve, falando com a sala em url. */
-async function talker(url, hello, lan = false) {
+async function talker(url, hello, lan = false, disk = {}) {      // disk: no lugar de Block.java
   const ctx = await browser.newContext(), p = await ctx.newPage(), said = [], heard = [], lost = [], ORIGIN = 'https://appassets.androidplatform.net';
   let quit = () => {};
   mine.getStore().push({ close: async () => { await quit(); await ctx.close(); } });       // primeiro a rede: recado atrasado não acha a página fechada
   p.on('console', m => m.type() === 'error' && lost.push(m.text())); p.on('pageerror', e => lost.push(e.message));
   await p.route('**/*', r => {
     const f = new URL(r.request().url()).pathname.slice(1);
+    const own = /^voz\/arquivo\/(\w+)\/(\w+)$/.exec(f);
+    if (own) { const b = disk[own[1]] ?? Buffer.alloc(0), i = own[2] === 'tudo' ? 0 : own[2] * 262144; return r.fulfill({ contentType: 'application/octet-stream', body: own[2] === 'tudo' ? b : b.subarray(i, i + 262144) }); }
     if (!/^voz\/[a-z]+\.(js|html)$/.test(f)) return r.fulfill({ status: 200, body: '' });
-    r.fulfill({ contentType: f.endsWith('js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(f === 'voz/rtc.js' ? path.join(WEB, 'js/rtc.js') : path.join(ROOT, 'android', f)) });
+    r.fulfill({ contentType: f.endsWith('js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(/rtc|share/.test(f) ? path.join(WEB, 'js', path.basename(f)) : path.join(ROOT, 'android', f)) });
   });
   const WebSocket = require(path.join(ROOT, 'server/node_modules/ws')), ws = new WebSocket(url), run = c => p.evaluate(c => { run(c); }, c);      // no lugar de Online.java
   await new Promise(ok => ws.once('open', ok));
   await p.exposeFunction('disse', s => { const m = JSON.parse(s); said.push(m); if (m.t === 'send') ws.send(JSON.stringify(m.m)); });
-  await p.addInitScript(() => { window.app = { say: s => window.disse(s) }; });
+  const parts = {}, sum = b => require('node:crypto').createHash('sha256').update(b).digest('hex');
+  await p.exposeFunction('disco', (what, f, a, b) => ({
+    size: () => disk[f]?.length ?? 0, write: () => { (parts[f] ??= [])[a] = Buffer.from(b, 'base64'); return true; },
+    finish: () => { const all = Buffer.concat(parts[f]); if (sum(all) !== f.slice(1)) return false; disk[f] = all; return true; }, notes: () => { disk[f] = Buffer.from(a); return true; },
+  })[what]());
+  await p.addInitScript(() => { window.app = { say: s => window.disse(s) }; for (const k of ['size', 'write', 'finish', 'notes']) window.app[k] = (...a) => window.disco(k, ...a); });
   await p.goto(`${ORIGIN}/voz/voz.html`);
   const got = async (what, ok, from = 0) => { for (let i = 0; i < 400; i++) { const m = said.slice(from).find(ok); if (m) return m; await p.waitForTimeout(25); } throw new Error(`não veio ${what}: ${JSON.stringify(said.filter(m => m.t !== 'meter').slice(-8))}`); };
   assert((await got('pronto', m => m.t === 'pronto')).ok);

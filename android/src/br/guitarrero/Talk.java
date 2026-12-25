@@ -8,6 +8,8 @@ import org.json.JSONObject;
 /** Voz e ligação direta da sala: guarda os ajustes e conversa com web/js/rtc.js, que roda no WebView do sistema (WebVoice). */
 final class Talk {
     interface Wire { void run(String json); void close(); }
+    /** Arquivos do bloco, para a página do envio; chamado em outra linha. */
+    interface Files { double size(String f); byte[] read(String f, int i); boolean write(String f, int i, byte[] b); boolean finish(String f); boolean notes(String f, String json); }
     interface Out { void send(JSONObject m); }
     static final int LOW = -70, HIGH = -15;
     private static final long TAP = 300;                    // toque curto trava a fala; segurar fala só enquanto segura
@@ -27,6 +29,10 @@ final class Talk {
     float meter;
     int level, volume;
     boolean mute, lower, clean;
+    Files files;
+    final Queue<JSONObject> news = new ConcurrentLinkedQueue<>();    // do envio de músicas
+    boolean relay, lan;                                     // com retransmissão ou na Wi-Fi, ninguém vê o endereço de ninguém
+    private boolean sharing;
     boolean served;                                         // quem cuida da sala sabe ligar os dois
     private boolean stuck, ending;
     private long downAt;
@@ -49,12 +55,14 @@ final class Talk {
     /** Fecha tudo já, microfone inclusive. */
     synchronized void close() {
         Wire w = wire;
+        run("drop");
         wire = null;
-        you = -1; served = ok = on = hear = stuck = false; mode = "off"; how = want = ask = text = mic = ""; meter = 0;
+        you = -1; sharing = relay = lan = false; news.clear(); served = ok = on = hear = stuck = false; mode = "off"; how = want = ask = text = mic = ""; meter = 0;
         if (w != null) w.close();
     }
 
-    private void run(String k, Object... kv) {
+    void share(boolean on) { sharing = on; set("share", on); }
+    void run(String k, Object... kv) {
         Wire w = wire;
         if (w == null || !ok) return;
         try {
@@ -78,7 +86,9 @@ final class Talk {
     void mode(String m) { mic = ask = ""; set("mode", m, "agreed", host.load("vseen", "0").equals("1")); }
     void agree(boolean yes) { if (yes) { host.save("vseen", "1"); mode(want); } ask = ""; }
     boolean called() { return how.equals("convite"); }
-    void signal(JSONObject m) { run("signal", "m", m); }
+    void signal(JSONObject m) {
+        if (m.optString("t").equals("ice")) { served = true; relay = m.optBoolean("turn"); lan = m.optBoolean("lan"); }
+        run("signal", "m", m); }
     /** Placar pela ligação direta; false: ela não está de pé. */
     boolean state(String s) {
         if (!how.equals("direta") && !how.equals("retransmitida")) return false;
@@ -114,6 +124,7 @@ final class Talk {
                 case "meter": meter = Math.max(0, Math.min(1, (m.getInt("db") - LOW) / (float) (HIGH - LOW))); break;
                 case "talk": on = m.getBoolean("on"); break;
                 case "hear": hear = m.getBoolean("on"); break;
+                case "files": news.add(m); break;
                 case "log": host.log("VOZ " + m.optString("s")); break;
                 default:
             }

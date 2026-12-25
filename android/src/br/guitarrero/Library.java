@@ -36,6 +36,7 @@ final class Library {
         int[] notes;
         int lead;
         File root;                                          // null: do projeto
+        File sound;                                         // no bloco da sala, o áudio pode estar em outra pasta
     }
     static final class Chart {
         int[] beats;
@@ -138,6 +139,7 @@ final class Library {
 
     /** Arquivo de áudio da música, baixado agora se for preciso; null quando já está no APK. */
     File audio(Song s, Progress p) throws IOException {
+        if (s.sound != null) return s.sound;
         if (s.root != null) return new File(s.root, s.audio);
         if (s.bundled != null) return null;
         File out = new File(files.cache(), s.id + ".mp3"), part = new File(files.cache(), s.id + ".part");

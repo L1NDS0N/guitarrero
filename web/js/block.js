@@ -73,7 +73,7 @@ export class Block {
       this.#add(card);
     };
     if (this.agreed) return go();
-    $('#bloco-pede p').textContent = `Envie só o que você pode compartilhar. A música vai direto para o aparelho da outra pessoa e some de lá no fim da sala.${this.sees}`;
+    $('#bloco-pede p').textContent = `Envie só o que você pode compartilhar. A música vai direto para o aparelho de quem estiver na sala com você e some de lá no fim.${this.sees}`;
     $('#bloco-sim').onclick = go;
     $('#bloco-pede').hidden = false;
     $('#bloco-sim').focus();
@@ -154,7 +154,9 @@ export class Block {
       $('#bloco').close();
       return;
     }
-    if (this.room && this.room.players.length > r.players.length) { this.wanted.clear(); this.agreed = false; this.link()?.set({ share: false }); }     // gente nova pede outro sim
+    const was = this.room?.players.length ?? 0, many = r.players.length;
+    if (was > many) this.wanted.clear();                      // de gente nova, só recebe com outro sim; o de enviar vale para a sala
+    if (was !== many && many > 1) this.link()?.set({ share: this.given.size + this.wanted.size > 0 });
     this.room = r;
     this.share.slow = r.phase !== 'sala';
     if (!r.list?.length) return;                              // servidor antigo

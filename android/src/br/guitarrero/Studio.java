@@ -10,7 +10,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Músicas da própria pessoa, convertidas e guardadas só no aparelho: catalog.json, charts/ e o áudio como veio. */
+/** Músicas da própria pessoa, convertidas e guardadas no aparelho; só sai a que a pessoa puser no bloco de uma sala (Block.java): catalog.json, charts/ e o áudio como veio. */
 final class Studio {
     static final int LEAD = 2000, MAX_SECONDS = 720;
     static final long MAX_BYTES = 100_000_000L;
@@ -48,7 +48,7 @@ final class Studio {
     }
     private boolean used(File f) { for (Item x : items) if (audio(x).equals(f)) return true; return false; }
     File audio(Item x) { return new File(dir, x.id + ".som"); }
-    private File chart(Item x) { return new File(dir, "charts/" + x.id + ".json"); }
+    File chart(Item x) { return new File(dir, "charts/" + x.id + ".json"); }
 
     synchronized boolean has(String src) { for (Item x : items) if (x.src.equals(src)) return true; return false; }
     synchronized List<Item> list() { return new ArrayList<>(items); }

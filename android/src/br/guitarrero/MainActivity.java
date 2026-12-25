@@ -29,7 +29,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /** Tela cheia deitada: liga a Surface, os toques e o controle ao Game. */
-public final class MainActivity extends Activity implements SurfaceHolder.Callback, Game.Host, Library.Files {
+public final class MainActivity extends Activity implements SurfaceHolder.Callback, Game.Host, Library.Files, Lan.Wifi {
     private static final String TAG = "Guitarrero";
     private Game game;
     private DeviceSound sound;
@@ -334,6 +334,32 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public String version() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
+    }
+    /* Sala na mesma Wi-Fi: o endereço do aparelho e o MulticastLock para o broadcast chegar */
+    private android.net.wifi.WifiManager.MulticastLock multicast;
+    @Override public Lan.Wifi wifi() { return this; }
+    @SuppressWarnings("deprecation")
+    @Override public String ip() {
+        try {
+            android.net.wifi.WifiManager w = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            int a = w == null ? 0 : w.getConnectionInfo().getIpAddress();
+            if (a != 0) return (a & 255) + "." + (a >> 8 & 255) + "." + (a >> 16 & 255) + "." + (a >> 24 & 255);
+        } catch (RuntimeException e) { Log.w(TAG, "wifi: " + e); }
+        return Lan.localIp();                               // por exemplo, o aparelho que divide a própria conexão
+    }
+    @Override public synchronized void lock(boolean on) {
+        try {
+            if (on && multicast == null) {
+                android.net.wifi.WifiManager w = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (w == null) return;
+                multicast = w.createMulticastLock("guitarrero");
+                multicast.setReferenceCounted(false);
+                multicast.acquire();
+            } else if (!on && multicast != null) {
+                multicast.release();
+                multicast = null;
+            }
+        } catch (RuntimeException e) { Log.w(TAG, "multicast: " + e); }
     }
     @Override public void browse(String url) {
         runOnUiThread(() -> {

@@ -781,6 +781,107 @@ public final class Check {
         System.out.println("  ok   atualização: compara versões, confere o arquivo e recusa o adulterado");
     }
 
+    /** Próxima mensagem do tipo pedido; as outras passam. */
+    static JSONObject next(Online o, String t, long ms) throws Exception {
+        for (long end = System.currentTimeMillis() + ms; System.currentTimeMillis() < end; ) {
+            JSONObject m = o.inbox.poll();
+            if (m == null) { Thread.sleep(5); continue; }
+            if (m.getString("t").equals(t)) return m;
+            must(!m.getString("t").equals("err"), "erro do anfitrião: " + m);
+        }
+        throw new AssertionError("não chegou " + t);
+    }
+    /** Sala com os dois dentro. */
+    static JSONObject full(Online o) throws Exception {
+        for (long end = System.currentTimeMillis() + 5000; System.currentTimeMillis() < end; ) {
+            JSONObject m = next(o, "room", 5000);
+            if (m.getJSONArray("players").length() == 2) return m;
+        }
+        throw new AssertionError("a sala não encheu");
+    }
+
+    /** Sala na Wi-Fi: LanHost com dois Online no mesmo processo (sala, largada, resultado) e o beacon ida e volta em loopback. */
+    static void lan() throws Exception {
+        must(Lan.parse("lixo".getBytes(), 4, "1.2.3.4", 0) == null, "beacon que não é JSON");
+        byte[] other = "{\"g\":\"outro\",\"v\":1,\"room\":\"FOGO\",\"port\":9}".getBytes();
+        must(Lan.parse(other, other.length, "1.2.3.4", 0) == null, "beacon de outro jogo");
+        byte[] ok = Lan.beacon("FOGO", "Ana", 4321, 1, "sala");
+        Lan.Seen z = Lan.parse(ok, ok.length, "10.0.0.7", 5);
+        must(z != null && z.room.equals("FOGO") && z.name.equals("Ana") && z.port == 4321 && z.players == 1 && z.open() && z.ip.equals("10.0.0.7"), "beacon lido");
+
+        LanHost.Songs songs = new LanHost.Songs() {
+            public String first() { return "a"; }
+            public boolean has(String id) { return id.equals("a") || id.equals("b"); }
+            public int length(String id) { return 3000; }
+            public int notes(String id, int diff) { return 10; }
+        };
+        int bp;
+        try (java.net.DatagramSocket d = new java.net.DatagramSocket(0)) { bp = d.getLocalPort(); }
+        LanHost h = new LanHost(songs, bp, java.util.Collections.singletonList(java.net.InetAddress.getByName("127.0.0.1")), 20000, 5000, 200);
+        int port = h.start();
+        Lan.Finder f = new Lan.Finder(bp);
+        Online a = new Online("ws://127.0.0.1:" + port), b = new Online("ws://127.0.0.1:" + port), c = new Online("ws://127.0.0.1:" + port);
+        try {
+            Thread.sleep(1300);
+            must(f.rooms().isEmpty(), "sem sala não há beacon");
+            a.enter(Online.msg("create", "name", "Ana"), "Ana");
+            String code = next(a, "room", 5000).getString("room");
+            Lan.Seen s = null;
+            for (long end = System.currentTimeMillis() + 4000; s == null && System.currentTimeMillis() < end; Thread.sleep(50)) for (Lan.Seen q : f.rooms()) s = q;
+            must(s != null, "o beacon não chegou");
+            must(s.room.equals(code) && s.name.equals("Ana") && s.port == port && s.players == 1 && s.open() && s.ip.equals("127.0.0.1"), "beacon: " + s.room + " " + s.name + " " + s.port);
+            c.enter(Online.msg("join", "name", "Zé", "room", "XXXX"), "Zé");
+            must(next(c, "err", 5000).getString("code").equals("sala"), "sala que não existe");
+            b.enter(Online.msg("join", "name", "Bia", "room", code.toLowerCase()), "Bia");
+            JSONObject r = full(b);
+            must(r.getInt("you") == 1 && r.getString("song").equals("a"), "Bia na sala: " + r);
+            full(a);
+            for (long end = System.currentTimeMillis() + 4000; s.players < 2 && System.currentTimeMillis() < end; Thread.sleep(50)) for (Lan.Seen q : f.rooms()) s = q;
+            must(s.players == 2 && !s.open(), "beacon com a sala cheia");
+
+            // dupla: sala, largada, placar do outro, ponteiro único e resultado
+            a.send(Online.msg("diff", "diff", 2)); b.send(Online.msg("ready", "on", true)); a.send(Online.msg("ready", "on", true));
+            JSONObject la = next(a, "load", 5000), lb = next(b, "load", 5000);
+            must(la.getString("song").equals("a") && la.getInt("diff") == 2 && lb.getInt("diff") == 1 && la.getString("mode").equals("dupla"), "load " + la + lb);
+            a.send(Online.msg("loaded")); b.send(Online.msg("loaded"));
+            long at = next(a, "go", 5000).getLong("at");
+            must(next(b, "go", 5000).getLong("at") == at && at - System.currentTimeMillis() < 1000, "go combinado");
+            a.send(Online.msg("state", "score", -5, "combo", 1, "mult", 1, "rock", 500, "swing", 0));         // recusado
+            a.send(Online.msg("state", "score", 100, "combo", 1, "mult", 1, "rock", 500, "swing", 20));
+            JSONObject st = next(b, "state", 5000);
+            must(st.getInt("score") == 100 && st.getInt("team") == 520 && next(a, "team", 5000).getInt("rock") == 520, "placar do outro: " + st);
+            a.send(Online.msg("end", "score", 1000, "hits", 10, "misses", 0, "best", 10, "failed", false));
+            must(next(a, "err", 5000).getString("code").equals("placar"), "fim antes da música acabar");
+            Thread.sleep(Math.max(0, at + 700 - System.currentTimeMillis()));
+            a.send(Online.msg("end", "score", 1000, "hits", 10, "misses", 0, "best", 10, "failed", false));
+            b.send(Online.msg("end", "score", 600, "hits", 10, "misses", 0, "best", 10, "failed", false));
+            JSONObject ra = next(a, "result", 5000), rb = next(b, "result", 5000);
+            must(ra.getLong("team") == 1600 && ra.getInt("you") == 0 && rb.getInt("you") == 1 && ra.getJSONArray("players").length() == 2 && ra.isNull("winner"), "resultado da dupla: " + ra);
+            must(ra.getJSONArray("players").getJSONObject(0).getInt("pct") == 100, "pct");
+
+            // duelo: feitiço chega no outro e quem apaga perde
+            a.send(Online.msg("set", "mode", "duelo"));
+            JSONObject mode;
+            do mode = next(b, "room", 5000); while (!mode.getString("mode").equals("duelo"));
+            must(mode.getJSONArray("players").length() == 2, "modo do duelo");
+            a.send(Online.msg("ready", "on", true)); b.send(Online.msg("ready", "on", true));
+            must(next(a, "load", 5000).getString("mode").equals("duelo") && next(b, "load", 5000).getString("mode").equals("duelo"), "load do duelo");
+            a.send(Online.msg("loaded")); b.send(Online.msg("loaded"));
+            next(a, "go", 5000); next(b, "go", 5000);
+            a.send(Online.msg("cast", "power", "susto"));
+            must(next(b, "hurt", 5000).getString("power").equals("susto"), "feitiço");
+            a.send(Online.msg("end", "score", 150, "hits", 3, "misses", 2, "best", 3, "failed", true));
+            JSONObject d = next(b, "result", 5000);
+            must(d.getString("winner").equals("Bia") && d.getBoolean("won") && !next(a, "result", 5000).getBoolean("won"), "quem apagou perdeu: " + d);
+
+            b.leave();
+            must(next(a, "left", 5000).getString("name").equals("Bia"), "saída avisada");
+        } finally {
+            a.close(); b.close(); c.close(); f.close(); h.close();
+        }
+        System.out.println("  ok   sala na Wi-Fi: anfitrião, beacon, largada e resultado");
+    }
+
     public static void main(String[] a) throws Exception {
         assets = new File(a[1]); out = new File(a[2]); out.mkdirs();
         try {
@@ -789,6 +890,7 @@ public final class Check {
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
                 case "relogio": clock(); break;
+                case "lan": lan(); break;
                 case "download": download(); update(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;

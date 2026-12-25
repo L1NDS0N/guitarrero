@@ -40,12 +40,16 @@ assert(count > 400, `só ${count} setores de dados`);
 const ref = fs.readdirSync(work).filter(f => f.endsWith('.CHT') || f.endsWith('.cht'));
 assert(ref.length >= cat.songs.length, `notas do disco do computador em ${work}: ${ref}`);
 const same = JSON.parse(fs.readFileSync(root + 'tests/songs/catalog.json')).songs.map((s, i) => {
-  const mine = Buffer.from(disc.chartFile(songs[i].chart, 0, disc.LEAD - cat.lead_ms)), sizes = [0, 1, 2, 3, 4].map(k => mine.readUInt32LE(16 + k * 8));
+  const mine = Buffer.from(disc.chartFile(songs[i].chart, 0, disc.LEAD - cat.lead_ms)), SETS = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11], sizes = SETS.map(k => mine.readUInt32LE(16 + k * 8));      // guitarra; batidas e solos no meio; baixo
+  assert(mine[108] && sizes[5] && mine.readUInt32LE(12 + 7 * 8) !== mine.readUInt32LE(12), `${s.title}: sem a parte do baixo`);
+  const plain = { ...songs[i].chart }; delete plain.parts;
+  const alone = Buffer.from(disc.chartFile(plain, 0, disc.LEAD - cat.lead_ms));
+  assert(!alone[108] && alone.readUInt32LE(12 + 7 * 8) === alone.readUInt32LE(12) && alone.length === mine.length - 8 * sizes.slice(5).reduce((a, n) => a + n), `${s.title}: sem baixo, a segunda pessoa toca a guitarra`);
   return ref.some(f => {
     const his = fs.readFileSync(`${work}/${f}`);
-    if (sizes.some((n, k) => his.readUInt32LE(16 + k * 8) !== n)) return false;
-    for (let k = 0; k < 5; k++) for (let n = 0; n < sizes[k]; n++) {
-      const a = mine.readUInt32LE(12 + k * 8) + n * 8, b = his.readUInt32LE(12 + k * 8) + n * 8;
+    if (!his[108] || sizes.some((n, k) => his.readUInt32LE(16 + SETS[k] * 8) !== n)) return false;
+    for (let k = 0; k < 10; k++) for (let n = 0; n < sizes[k]; n++) {
+      const a = mine.readUInt32LE(12 + SETS[k] * 8) + n * 8, b = his.readUInt32LE(12 + SETS[k] * 8) + n * 8;
       if (Math.abs(mine.readUInt32LE(a) - his.readUInt32LE(b)) > 1 || Math.abs(mine.readUInt16LE(a + 4) - his.readUInt16LE(b + 4)) > 1 || mine.readUInt16LE(a + 6) !== his.readUInt16LE(b + 6)) return false;
     }
     return true;

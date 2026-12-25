@@ -1,6 +1,7 @@
 // Disco de PS1 feito no aparelho: junta o molde do jogo (assets/ps1.pak) com as músicas escolhidas. O programa não muda: ele lê do
 // disco a lista (SONGS.BIN), as notas (.CHT), a letra (.LYR) e o som (faixas de CD). Os formatos são os de tools/build_disc.py e tools/chart.py.
 import { cut } from './lyrics.js';
+import { bass } from './edit.js';
 
 export const LEAD = 3000, TAIL = 1000, SECTOR = 2352, MAX_SONGS = 98, CDR_MS = 74 * 60000, MAX_MS = 98 * 60000;     // LEAD: LEADIN_MS em tools/common.py
 const MAX_CHART = 384 * 1024, MAX_VERSES = 146, GAP = 150, DUMMY = 300;
@@ -128,24 +129,30 @@ export function latin(s, n) {                                // texto do menu: L
   return o;
 }
 
+const six = notes => [...notes.map(d => d.map(n => [n[0], n[1], n[5], n[2]])), notes[3].map(n => [n[0], n[1], n[6], n[2]])];       // as quatro dificuldades e a de seis cordas
+
 /** Notas da web -> .CHT. shift: quanto o silêncio da largada do PS1 é maior que o das notas. */
 export function chartFile(ch, length, shift) {
-  const five = ch.notes.map(d => d.map(n => [n[0], n[1], n[5], n[2]])), sets = [...five, ch.notes[3].map(n => [n[0], n[1], n[6], n[2]])];
-  const size = 112 + sets.reduce((n, s) => n + s.length * 8, 0) + ch.beats.length * 4 + ch.solos.length * 8;
+  const sets = six(ch.notes), weigh = l => l.reduce((n, s) => n + s.length * 8, 0), rest = 112 + weigh(sets) + ch.beats.length * 4 + ch.solos.length * 8;
+  let low = bass(ch) ? six(bass(ch).notes) : [];
+  if (rest + weigh(low) > MAX_CHART) low = [];              // a guitarra vem primeiro
+  const size = rest + weigh(low);
   if (size > MAX_CHART) throw fail('notas');
   const o = new Uint8Array(size), d = new DataView(o.buffer), bars = new Set(ch.bars), t = x => Math.max(0, x + shift);
   o.set(ascii('PSXC', 4)); d.setUint16(4, 3, true); d.setUint32(8, length, true);
   let at = 112, slot = 12;
   const head = (n, where = at) => { d.setUint32(slot, where, true); d.setUint32(slot + 4, n, true); slot += 8; }, starts = [];
-  for (const s of sets) {
+  const put = s => {
     starts.push(at); head(s.length);
     for (const [ms, sus, mask, fl] of s) { d.setUint32(at, t(ms), true); d.setUint16(at + 4, Math.min(65535, sus), true); o[at + 6] = mask; o[at + 7] = fl; at += 8; }
-  }
+  };
+  sets.forEach(put);
   head(ch.beats.length);
   ch.beats.forEach((b, i) => { d.setUint32(at, (t(b) | (bars.has(i) ? 0x80000000 : 0)) >>> 0, true); at += 4; });
   head(ch.solos.length);
   for (const [a, b] of ch.solos) { d.setUint32(at, t(a), true); d.setUint32(at + 4, t(b), true); at += 8; }
-  sets.forEach((s, i) => head(s.length, starts[i]));         // sem baixo próprio: a segunda pessoa toca a guitarra
+  if (low.length) { low.forEach(put); d.setUint32(108, 1, true); }
+  else sets.forEach((s, i) => head(s.length, starts[i]));    // sem baixo próprio: a segunda pessoa toca a guitarra
   return o;
 }
 
@@ -156,7 +163,7 @@ export function lyricFile(lines, shift) {
   return o;
 }
 
-/** songs: { title, artist, tab, length, counts[5] } na ordem do disco. As seis primeiras abas viram abas do menu. */
+/** songs: { title, artist, tab, length, counts[5], bass: tem baixo próprio } na ordem do disco. As seis primeiras abas viram abas do menu. */
 export function listFile(songs, title) {
   const tabs = [...new Set(songs.map(s => s.tab).filter(Boolean))].slice(0, 6), o = new Uint8Array(240 + songs.length * 96), d = new DataView(o.buffer);
   o.set(ascii('GSNG', 4)); d.setUint32(4, songs.length, true); o[8] = tabs.length;
@@ -166,6 +173,7 @@ export function listFile(songs, title) {
     const at = 240 + i * 96;
     o.set(latin(s.title, 40), at); o.set(latin(s.artist, 32), at + 40);
     o[at + 72] = i + 2; o[at + 73] = s.counts.reduce((m, n, k) => m | (n ? 1 << k : 0), 0);
+    d.setUint16(at + 74, s.bass ? 1 : 0, true);
     d.setUint32(at + 76, s.length, true);
     s.counts.forEach((n, k) => d.setUint16(at + 80 + k * 2, n, true));
     const k = tabs.indexOf(s.tab);
@@ -237,10 +245,11 @@ export const gapBytes = () => new Uint8Array(GAP * SECTOR);
 /** songs: { title, artist, tab, chart, verses, lead (silêncio que as notas já contam), track (setores da faixa) }. */
 export function gameFiles(pak, songs, title) {
   const charts = [], list = songs.map((s, i) => {
-    const audio = Math.floor(s.track * SECTOR / 4 * 1000 / 44100), last = Math.max(...s.chart.notes.flatMap(d => d.slice(-1).map(n => n[0] + n[1]))), shift = LEAD - s.lead;
+    const audio = Math.floor(s.track * SECTOR / 4 * 1000 / 44100), last = Math.max(...[...s.chart.notes, ...bass(s.chart)?.notes ?? []].flatMap(d => d.slice(-1).map(n => n[0] + n[1]))), shift = LEAD - s.lead;
     const length = Math.min(audio, Math.max(last + shift + 2500, audio - 1500));
-    charts.push({ name: `SONG${two(i)}.CHT`, data: chartFile(s.chart, length, shift) }, { name: `SONG${two(i)}.LYR`, data: lyricFile(s.verses, shift) });
-    return { ...s, length, counts: [...s.chart.notes.map(d => d.length), s.chart.notes[3].length] };
+    const notes = chartFile(s.chart, length, shift);
+    charts.push({ name: `SONG${two(i)}.CHT`, data: notes }, { name: `SONG${two(i)}.LYR`, data: lyricFile(s.verses, shift) });
+    return { ...s, length, bass: !!notes[108], counts: [...s.chart.notes.map(d => d.length), s.chart.notes[3].length] };
   });
   const boot = 'BOOT=cdrom:\\GUITAR.EXE;1\r\nTCB=4\r\nEVENT=10\r\nSTACK=801FFFF0\r\n';
   const files = [{ name: 'SYSTEM.CNF', data: ascii(boot, boot.length) }, { name: 'GUITAR.EXE', data: pak['GUITAR.EXE'] }, { name: 'SONGS.BIN', data: listFile(list, title) }, { name: 'TEX.PAK', data: pak['TEX.PAK'] }, { name: 'SFX.PAK', data: pak['SFX.PAK'] }];

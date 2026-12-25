@@ -1,4 +1,4 @@
-# Render: New > Blueprint, escolha este repositório e preencha as duas variáveis do Turso.
+# Render: New > Blueprint, escolha este repositório e preencha as variáveis do Turso. As do TURN são opcionais (server/README.md).
 services:
   - type: web
     name: guitarrero
@@ -15,4 +15,8 @@ services:
       - key: TURSO_DATABASE_URL
         sync: false
       - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: CLOUDFLARE_TURN_KEY_ID
+        sync: false
+      - key: CLOUDFLARE_TURN_API_TOKEN
         sync: false

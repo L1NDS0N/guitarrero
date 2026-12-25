@@ -154,6 +154,7 @@ final class LanHost {
         /** Quem escreve é uma linha própria: um aparelho que parou de ler não pode travar a sala inteira. */
         private final ArrayBlockingQueue<byte[]> out = new ArrayBlockingQueue<>(64);
         private volatile boolean closing;
+        private final Signal quota = new Signal();
         Room room;
         Player player;
         long since;
@@ -206,7 +207,7 @@ final class LanHost {
                 int b0 = in.readUnsignedByte(), b1 = in.readUnsignedByte(), len = b1 & 127, op = b0 & 15;
                 if (len == 126) len = in.readUnsignedShort();
                 else if (len == 127 || (b1 & 128) == 0) throw new IOException("quadro inválido");
-                if (len > 2048) throw new IOException("quadro grande demais");
+                if (len > Signal.MAX) throw new IOException("quadro grande demais");
                 byte[] mask = new byte[4], d = new byte[len];
                 in.readFully(mask);
                 in.readFully(d);
@@ -226,8 +227,12 @@ final class LanHost {
             try { m = new JSONObject(raw); } catch (org.json.JSONException e) { throw new IOException("mensagem inválida"); }
             String t = m.optString("t");
             if (t.isEmpty()) throw new IOException("mensagem inválida");
+            boolean rtc = t.equals("rtc");                  // só a sinalização da voz pode ser grande
+            if (!rtc && raw.length() > 2048) throw new IOException("mensagem grande demais");
+            JSONObject signal = rtc && quota.fits(raw.length(), now) ? Signal.clean(m) : null;
+            if (rtc && signal == null) return;
             synchronized (LanHost.this) {
-                try { receive(this, m, t, now); } catch (RuntimeException e) { err("erro", "A sala tropeçou. Tente de novo."); }
+                try { receive(this, rtc ? signal : m, t, now); } catch (RuntimeException e) { err("erro", "A sala tropeçou. Tente de novo."); }
             }
         }
 
@@ -284,7 +289,7 @@ final class LanHost {
 
     private void receive(Conn c, JSONObject m, String t, long now) {
         switch (t) {
-            case "ping": c.send(Online.msg("pong", "c", m.opt("c"), "s", now)); return;
+            case "ping": c.send(Online.msg("pong", "c", m.opt("c"), "s", time())); return;
             case "create": case "join": {
                 String name = clean(m.optString("name"));
                 if (name.length() < 2) { c.err("nome", "O apelido precisa ter de 2 a 14 letras."); return; }
@@ -348,6 +353,9 @@ final class LanHost {
             p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song, "mode", r.mode, "lanes", r.lanes, "players", ps));
         }
     }
+    /** Relógio da sala: a hora do aparelho ao abrir e, daí em diante, só o tempo que passou. Acertar a hora do celular não dá salto. */
+    private final long zero = System.currentTimeMillis(), born = System.nanoTime();
+    private long time() { return zero + (System.nanoTime() - born) / 1000000; }
     private static JSONObject player(Player q) {
         JSONObject o = Online.msg("p", "name", q.name, "diff", q.diff, "ready", q.ready, "online", q.conn != null);
         o.remove("t");
@@ -427,6 +435,10 @@ final class LanHost {
             }
             case "state": state(r, p, m); return;
             case "cast": cast(r, p, m); return;
+            case "ice":                                     // na mesma rede os aparelhos se acham sozinhos, sem STUN nem internet
+                if (r.players.size() == 2) c.send(Online.msg("ice", "turn", false, "servers", new JSONArray()));
+                return;
+            case "rtc": { Player o = other(r, p); if (o != null && o.conn != null) o.conn.send(Signal.place(m, c.s.getInetAddress().isLoopbackAddress() ? null : c.s.getInetAddress().getHostAddress())); return; }
             case "end": end(r, p, m); return;
             default:
         }
@@ -452,7 +464,7 @@ final class LanHost {
     private void go(Room r) {
         if (r.timer != null) r.timer.cancel(false);
         r.phase = "tocando";
-        r.at = System.currentTimeMillis() + countdown;
+        r.at = time() + countdown;
         update(r);
         for (Player p : r.players) if (p.conn != null) p.conn.send(Online.msg("go", "at", r.at));
         r.timer = clock.schedule(() -> { synchronized (this) { if (room == r) finish(r, false); } }, countdown + songs.length(r.song) + 15000L, TimeUnit.MILLISECONDS);
@@ -466,6 +478,7 @@ final class LanHost {
             || !(sw instanceof Number) || Double.isNaN(((Number) sw).doubleValue()) || Double.isInfinite(((Number) sw).doubleValue())) return;
         p.score = m.optLong("score"); p.combo = m.optLong("combo"); p.mult = m.optLong("mult"); p.rock = m.optLong("rock"); p.hasState = true;
         JSONObject st = Online.msg("state", "score", p.score, "combo", p.combo, "mult", p.mult, "rock", p.rock);
+        if (in(m, "n", 0, 1000000) && in(m, "at", -10000, 10000000)) try { st.put("n", m.opt("n")).put("at", m.opt("at")); } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
         if (r.mode.equals("dupla")) {                       // um ponteiro só para a dupla
             double swing = ((Number) sw).doubleValue();
             r.team = Math.min(1000, Math.max(0, r.team + Math.min(500, Math.max(-500, swing - p.swing))));
@@ -498,7 +511,7 @@ final class LanHost {
             long hits = m.optLong("hits"), misses = m.optLong("misses"), score = m.optLong("score");
             ok = (failed || hits + misses == notes) && score >= hits * 50 && (hits > 0 || score == 0);
         }
-        if (!ok || (!failed && System.currentTimeMillis() < r.at + songs.length(r.song) - 2500)) {
+        if (!ok || (!failed && time() < r.at + songs.length(r.song) - 2500)) {
             if (p.conn != null) p.conn.err("placar", "O placar não bate com a música.");
             return;
         }

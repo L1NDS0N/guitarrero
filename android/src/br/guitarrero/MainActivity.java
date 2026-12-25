@@ -34,6 +34,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Game game;
     private DeviceSound sound;
     private SharedPreferences prefs;
+    private android.widget.FrameLayout both;
     private SurfaceView view, under;                        // under: o quintal, na placa de vídeo; view: notas e textos, por cima
     private Art art;
     private float size;                                     // tela virtual -> Surface de baixo
@@ -77,7 +78,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         under.getHolder().addCallback(this);
         view.setOnTouchListener((v, e) -> touch(e));
         view.setFocusable(true);
-        android.widget.FrameLayout both = new android.widget.FrameLayout(this);
+        both = new android.widget.FrameLayout(this);
         both.addView(under);
         both.addView(view);
         setContentView(both);
@@ -106,13 +107,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     private static int lanes(int n) { return n == 2 || n == 4 || n == 5 ? n : 6; }
 
-    @Override protected void onPause() { super.onPause(); game.pause(); sound.ambience(false); }
+    @Override protected void onPause() { super.onPause(); if (micTo == null) game.pause(); sound.ambience(false); }
     @Override protected void onDestroy() { super.onDestroy(); stopLoop(); game.close(); sound.release(); }
     @Override public void onWindowFocusChanged(boolean on) {
         super.onWindowFocusChanged(on);
         if (on) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-        else if (!asking) game.pause();
+        else if (!asking && micTo == null) game.pause();
     }
 
     /* ---------------------------------------------- desenho */
@@ -265,6 +266,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0;
         if (b >= 0) padId = e.getDeviceId();
         if (b >= 0 && (first || !down)) game.pad(b, down);
+        if (code == KeyEvent.KEYCODE_BUTTON_THUMBL || code == KeyEvent.KEYCODE_V) { if (first || !down) game.speak(down); return true; }
         Game.Key k = null;
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP: k = Game.Key.UP; break;
@@ -397,6 +399,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return "Não deu para instalar.";
         } finally { apk.delete(); }
     }
+    /* ---------------------------------------------- voz */
+
+    @Override public Talk.Wire wire(Talk t) { return new WebVoice(this, both, t, this::mic); }
+    private static final int MIC = 8;
+    private WebVoice.Answer micTo;                          // quem espera a resposta; a janela do Android tira o foco, mas não é sair da sala
+    private void mic(WebVoice.Answer to) {
+        if (WebVoice.allowed(this) || !WebVoice.asks()) { to.got(WebVoice.allowed(this)); return; }
+        micTo = to;
+        requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, MIC);
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] what, int[] how) {
+        if (code != MIC || micTo == null) return;
+        WebVoice.Answer to = micTo;
+        micTo = null;
+        to.got(WebVoice.allowed(this));
+    }
+
     @Override public Studio.Decoder decoder() { return new DeviceDecoder(); }
 
     private volatile Game.Picked picked;

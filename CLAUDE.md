@@ -54,7 +54,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Estúdio (música da pessoa -> notas, no aparelho): `web/js/transcribe.js` = `Transcriber.java` (resultado idêntico, conferido) = `mp3_transpiler.py` + `chart_reducer.py`; os acordes, em `harmony.js` = `Harmony.java` = `chord_finder.py`;
   mudou um, mude os três. Guardado por `web/js/studio.js` (IndexedDB) e `Studio.java`; nada é enviado
 - `android/src/br/guitarrero/`: `Rules` (igual a `web/js/game.js`, conferido por roteiro), `Game` telas, `Board`, `Yard`, `Library`,
-  `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas (abaixo de 40 fps fica mais leve: `SHARP` em `MainActivity`), `Clock` relógio da música, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses quatro últimos usam Android fora de `android.graphics`,
+  `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas (abaixo de 40 fps fica mais leve: `SHARP` em `MainActivity`), `Clock` relógio da música, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses quatro últimos e `WebVoice` usam Android fora de `android.graphics`,
   e `tests/android/stubs` imita esse pacote. Compila com a API 23: o que é mais novo vai por reflexão
 - Tocar na tela: `web/js/thumbs.js` = `Thumbs.java`, aplicado às notas ao começar, só para quem toca. De 3 notas em diante são dois botões, um de cada lado, e o resto é arrastar (para o meio ou para cima; `pull`), sempre;
   Só vale o arrasto do dedo que apertou aquela nota, depois de apertar, em até `HOLD` ms e na direção da flecha; soltar ou ir para o outro lado erra na hora (`slip`: a esteira apaga e a flecha se parte; acerto: o pino voa, `gone`).
@@ -78,6 +78,10 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Cenário da web = `src/scene.c` em WebAssembly (`shared/cena/`), com posições em 1/8 de ponto (`SUB`; medida fixa de tela em `scene.c` vai em `PX()`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android é a mesma cena: `tools/wasm2java.py` converte `cena.wasm` em `Cena.java` no build, e a largura acompanha a tela (`view_w`). Função de C muito grande vira método que o Java não compila: `javap` acima de 8000 bytes, divida
 - `server/` salas e ranking (protocolo no README de lá): `index.js` WebSocket, `rooms.js` salas, `songs.js` confere placar, `db.js` Turso.
   Clientes: `web/js/net.js` e `Online.java`; mensagem nova muda os três. Endereço em `shared/server.json`; chaves só no painel do Render
+- Voz e ligação direta: `web/js/rtc.js` é um só; o Android o abre num WebView de um ponto (`WebVoice.java`, página em `android/voz/`), e `Talk.java` guarda os ajustes. Menu: `voice.js` = `drawVoice` em `Game.java`.
+  Ligar a voz é aceitar a ligação, que sem TURN mostra o IP (aviso na primeira vez); precisa dos dois e volta a desligar com gente nova. Com TURN, sempre por ele, sem aviso. O placar vai pelos dois caminhos, vale o de `n` maior. `sync.js` = `Sync.java` (relógio e placar previsto), por roteiro; números em `tests/net_sim.mjs`.
+  Na sala da Wi-Fi é igual, sem STUN, sem internet e sem aviso: `LanHost` repassa a sinalização e `Signal.java` = `server/signal.js` confere na ida e na volta. Endereço `.local`, que o WebView às vezes manda, vira o IP da pessoa (`Signal.place`).
+  `signal.js` limita a sinalização; `ice.js` faz a credencial do TURN com chaves só no Render
 - `tests/run_e2e.sh` autoplay + `human.py` (aperta botões), `card.py` (Memory Card), `pipeline_test.py` + RetroArch; `tests/mosaic.py` junta fotos
 - `.github/workflows/build.yml` + `tools/next_version.sh`: release automática na `main` pelos prefixos dos commits
 - `tests/headless.py` frontend libretro mínimo: roteiro de botões, screenshots, TTY

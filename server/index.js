@@ -3,13 +3,15 @@ import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { openDb } from './db.js';
+import { Ice } from './ice.js';
 import { Rooms } from './rooms.js';
+import { MAX_SIGNAL, clean, fits } from './signal.js';
 import { songs, validSong, validResult, LEAD } from './songs.js';
 
-const PER_IP = 20, RATE = 40;                         // conexões por endereço; mensagens por segundo
+const PER_IP = 20, RATE = 40, MAX = 2048;             // conexões por endereço; mensagens por segundo; bytes de cada uma, fora a sinalização
 const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) : '';
 
-export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ...room } = {}) {
+export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), ...room } = {}) {
   db ??= await openDb();
   const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map();
   const server = http.createServer((q, r) => {
@@ -17,7 +19,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     r.writeHead(ok ? 200 : 404, { 'Content-Type': 'application/json' });
     r.end(JSON.stringify(ok ? { ok: true, name: 'guitarrero', rooms: rooms.all.size, songs: songs.size } : { ok: false }));
   });
-  const wss = new WebSocketServer({ server, maxPayload: 2048, perMessageDeflate: false });
+  const wss = new WebSocketServer({ server, maxPayload: MAX_SIGNAL, perMessageDeflate: false });
 
   wss.on('connection', (ws, req) => {
     const ip = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress;
@@ -41,6 +43,8 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       let m;
       try { m = JSON.parse(raw); } catch { return ws.close(4007, 'mensagem inválida'); }
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return ws.close(4007, 'mensagem inválida');
+      if (raw.length > MAX && m.t !== 'rtc') return ws.close(1009, 'mensagem grande demais');
+      if (m.t === 'rtc') { const s = conn.room && fits(conn, raw.length, now) && clean(m); if (s) rooms.relay(conn, s); return; }
       try { await receive(conn, m, now); } catch (e) { console.error(m.t, e); conn.err('erro', 'O servidor tropeçou. Tente de novo.'); }
     });
   });
@@ -64,6 +68,11 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
         conn.solo = null;
         if (!s || name.length < 2 || m.failed || !validResult(m, s) || now - s.at < songs.get(s.song).length_ms - LEAD) return conn.err('placar', 'Esse placar não entrou no ranking.');
         return conn.send({ t: 'rank', place: await db.save({ song: s.song, diff: s.diff, lanes: s.lanes, name, score: m.score, hits: m.hits, best: m.best }) });
+      }
+      case 'ice': {                                   // só com duas pessoas na sala: a credencial custa
+        const r = conn.room;
+        if (r?.players.length === 2) conn.send({ t: 'ice', ...await ice.for(r) });
+        return;
       }
       default: return rooms.handle(conn, m);
     }

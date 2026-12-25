@@ -43,7 +43,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       let m;
       try { m = JSON.parse(raw); } catch { return ws.close(4007, 'mensagem inválida'); }
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return ws.close(4007, 'mensagem inválida');
-      if (raw.length > MAX && m.t !== 'rtc') return ws.close(1009, 'mensagem grande demais');
+      if (raw.length > MAX && m.t !== 'rtc' && m.t !== 'list') return ws.close(1009, 'mensagem grande demais');
       if (m.t === 'rtc') { const s = conn.room && fits(conn, raw.length, now) && clean(m); if (s) rooms.relay(conn, s); return; }
       try { await receive(conn, m, now); } catch (e) { console.error(m.t, e); conn.err('erro', 'O servidor tropeçou. Tente de novo.'); }
     });

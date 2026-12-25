@@ -27,10 +27,30 @@ export function limit(song, diff, lanes) {
   return limits.get(k);
 }
 
+/**
+ * Ficha de uma música que o servidor não conhece (Estúdio): cópia limpa, ou null. Uma do projeto é só { id }. A música nunca passa por aqui:
+ * file e chart são as somas SHA-256 do áudio e das notas, e a id sai delas.
+ */
+export const LIST = 12, MAX_SIZE = 40e6;
+const line = s => typeof s === 'string' ? s.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 60) : '';
+export function card(c) {
+  if (!c || typeof c !== 'object') return null;
+  if (songs.has(c.id)) return { id: c.id };
+  const sum = s => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
+  if (!sum(c.file) || !sum(c.chart) || c.id !== `x${c.file.slice(0, 12)}${c.chart.slice(0, 12)}` || !int(c.ms, 15000, 730000) || !int(c.size, 1, MAX_SIZE)
+    || !Array.isArray(c.notes) || c.notes.length !== 4 || !c.notes.every(n => int(n, 1, 9999)) || !line(c.title)) return null;
+  return { id: c.id, title: line(c.title), artist: line(c.artist), ms: c.ms, size: c.size, notes: [...c.notes], file: c.file, chart: c.chart };
+}
+/** Teto do placar de uma ficha. Sem as notas à mão, supõe todas cheias e longas: folgado, mas esse placar só vale na sala. */
+export function cardLimit(c, diff, lanes) {
+  let score = c.ms / 1000 * 50 * lanes * multAt(c.notes[diff]);
+  for (let i = 1; i <= c.notes[diff]; i++) score += 55 * lanes * multAt(i);
+  return { score: Math.ceil(score), notes: c.notes[diff], mult: multAt(c.notes[diff]) };
+}
+
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 export const validSong = m => songs.has(m.song) && int(m.diff, 0, 3) && LANES.includes(m.lanes);
-export function validResult(m, where) {
-  const top = limit(where.song, where.diff, where.lanes);
+export function validResult(m, where, top = limit(where.song, where.diff, where.lanes)) {
   return int(m.hits, 0, top.notes) && int(m.misses, 0, 1e5) && int(m.best, 0, m.hits) && int(m.score, 0, top.score)
     && (m.failed === true || m.hits + m.misses === top.notes) && m.score >= m.hits * 50 && (m.hits > 0 || m.score === 0);
 }

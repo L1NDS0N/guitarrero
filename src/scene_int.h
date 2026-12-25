@@ -22,6 +22,13 @@ int  light_at(int x, int z);
 Rgb  lit(Rgb base, int k, int amb);
 int  rise(int t, int len, int in);
 void billboard(int id, int x, int y, int z, int w, int h, Rgb c, int flags, int bias);
+void puppet_board(int id, int x, int y, int z, int ox, int oy, int w, int h, Rgb c, int flags, int bias, int tilt);
+
+// Movimento de mamulengo: quem se mexe é a corda
+int  tug(int ph);                  // senoide de boneco: puxa seco, passa do ponto, assenta e espera o próximo puxão
+typedef struct { int d, up, rock, slack; } Hop;   // quanto falta ou sobra no avanço, altura, inclinação (frente, depois trás) e folga da corda
+Hop  hop_at(int x, int len);       // andar aos pulinhos: só avança no ar; no chão, parado
+void wire(int x, int y, int z, int slack);        // cordinha de bicho e de lenda, só na web e no Android
 
 void pets_reset(void);
 void pets_draw(const SceneState *s);

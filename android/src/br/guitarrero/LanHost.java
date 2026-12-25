@@ -268,12 +268,7 @@ final class LanHost {
         }
     }
 
-    private String code() {
-        for (;;) {
-            String w = WORDS[rnd.nextInt(WORDS.length)];
-            if (room == null || !room.code.equals(w)) return w;
-        }
-    }
+    private String code() { return WORDS[rnd.nextInt(WORDS.length)]; }
 
     private void create(Conn c, String name) {
         if (room != null) { c.err("cheio", "Esta Wi-Fi já tem uma sala aberta neste aparelho."); return; }

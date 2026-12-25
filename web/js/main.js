@@ -433,6 +433,7 @@ const onNet = {
   left: m => warn(`${m.name} saiu da sala.`),
   load: async m => {
     warn('');
+    $('#voz').close();
     snd.stop();
     const song = cat.songs.find(s => s.id === m.song), other = room.players[1 - room.you], me = match = { ...m, song };
     mate = { name: other.name, online: true, score: 0, mult: 1, combo: 0, rock: 500 };

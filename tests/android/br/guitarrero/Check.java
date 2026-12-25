@@ -55,6 +55,7 @@ public final class Check {
         public boolean playing() { return on; }
         public double position() { return pos; }
         public void duck(boolean d) { }
+        boolean low; public void lower(boolean l) { low = l; }
         public void fx(String n, float r, float v) { fx.add(n); }
         public void ambience(boolean a) { }
         boolean wide; public void wide(boolean w) { wide = w; }
@@ -113,6 +114,12 @@ public final class Check {
         public String load(String k, String d) { return prefs.getOrDefault(k, d); }
         public void save(String k, String v) { prefs.put(k, v); }
         public void quit() { quit = true; }
+        final List<JSONObject> said = new ArrayList<>(); boolean web, shut;
+        public Talk.Wire wire(Talk t) {
+            if (!web) return null;
+            shut = false;
+            return new Talk.Wire() { public void run(String s) { said.add(new JSONObject(s)); } public void close() { shut = true; } };
+        }
         String version = "dev", page = "", refuse; byte[] installed;
         public String version() { return version; }
         public void browse(String u) { page = u; }
@@ -695,10 +702,64 @@ public final class Check {
         System.out.println("  ok   músicas próprias: pasta lida, caminho de fora recusado, catálogo quebrado ignorado");
     }
 
+    /** Relógio e placar iguais aos da web, e a conversa com a página da voz. */
+    static void sync(File f) throws Exception {
+        JSONObject o = new JSONObject(new String(Files.readAllBytes(f.toPath()), "UTF-8"));
+        Sync.Clock c = new Sync.Clock();
+        for (Object x : o.getJSONArray("clock")) {
+            JSONArray q = (JSONArray) x;
+            c.add(q.getDouble(0), q.getDouble(1), q.getDouble(2));
+            must(Math.abs(c.now(q.getDouble(0) + 250, q.getInt(3) == 1) - q.getDouble(4)) < 1e-6, "relógio diferente da web em " + q);
+        }
+        Sync.Ghost g = new Sync.Ghost();
+        for (Object x : o.getJSONArray("ghost")) {
+            JSONArray q = (JSONArray) x;
+            if (!q.isNull(1)) g.push(Sync.unpack(q.getJSONArray(1).join(",")));
+            must(g.look(q.getDouble(0)) == q.getLong(2), "placar diferente da web em " + q);
+        }
+        for (Object x : o.getJSONArray("bad")) must(Sync.unpack(((JSONArray) x).getString(0)) == null && ((JSONArray) x).isNull(1), "placar inválido aceito: " + x);
+
+        server = "http://127.0.0.1:9";                       // ninguém atende: as mensagens entram à mão
+        Phone p = new Phone(800, new HashMap<>(), null, true);
+        p.web = true;
+        String people = "[{\"name\":\"Zeca\",\"diff\":1,\"ready\":false,\"online\":true},{\"name\":\"Chico\",\"diff\":1,\"ready\":false,\"online\":true}]", song = p.g.lib.songs.get(0).id;
+        p.g.net.inbox.add(new JSONObject("{\"t\":\"room\",\"room\":\"FOGO\",\"you\":1,\"key\":\"k\",\"phase\":\"sala\",\"song\":\"" + song + "\",\"mode\":\"dupla\",\"lanes\":5,\"players\":" + people + "}"));
+        p.step(16); p.step(16);
+        must(p.g.screen == Game.Screen.ROOM && !p.g.talk.ok, "sala");
+        p.tap(300, 310); must(p.g.screen == Game.Screen.ROOM, "sem WebView que sirva, o botão da voz não existe");
+        for (String s : new String[] {"{\"t\":\"pronto\",\"ok\":true}", "{\"t\":\"link\",\"how\":\"direta\",\"text\":\"Ligação direta, 23 ms.\"}", "{\"t\":\"conf\",\"direct\":true,\"mode\":\"auto\"}", "{\"t\":\"meter\",\"db\":-38}", "{\"t\":\"hear\",\"on\":true}"}) p.g.talk.said(s);
+        p.step(16); p.shot("sala-voz");
+        p.tap(300, 310); must(p.g.screen == Game.Screen.VOICE, "menu da voz: " + p.g.screen);
+        p.shot("voz");
+        p.said.clear();
+        p.tap(430, 130); must(p.said.get(p.said.size() - 1).getJSONObject("o").getString("mode").equals("ptt"), "modo: " + p.said);
+        p.tap(200, 260); must(p.prefs.get("vmute").equals("1"), "silenciar");
+        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.ROOM, "voltar para a sala");
+        p.g.pause(); must(p.shut, "sair do aplicativo não fechou o microfone");
+        p.shut = false; p.said.clear();
+        List<JSONObject> net = new ArrayList<>();
+        Talk t = new Talk(p, net::add);
+        t.room(-1); t.room(1);
+        must(p.said.isEmpty(), "falou com a página antes de ela abrir");
+        t.said("{\"t\":\"pronto\",\"ok\":true}"); t.said("lixo"); t.poll();
+        must(t.ok && p.said.size() == 2 && p.said.get(1).getInt("you") == 1, "abertura: " + p.said);
+        must(!t.state("1,2,3,4,1,5"), "placar sem ligação de pé");
+        t.said("{\"t\":\"link\",\"how\":\"direta\",\"text\":\"Ligação direta, 20 ms.\"}"); t.said("{\"t\":\"send\",\"m\":{\"t\":\"ice\"}}"); t.said("{\"t\":\"state\",\"s\":\"5,100,200,3,1,500\"}"); t.said("{\"t\":\"state\",\"s\":\"lixo\"}");
+        t.poll();
+        must(t.state("1,2,3,4,1,5") && net.size() == 1 && t.states.size() == 1, "ligação de pé");
+        p.said.clear();
+        t.finger(true, 1000); t.finger(false, 1100); must(p.said.size() == 1, "toque curto trava a fala");
+        t.finger(true, 3000); t.finger(false, 3100); must(p.said.size() == 2 && !p.said.get(1).getBoolean("on"), "o toque seguinte destrava");
+        t.finger(true, 5000); t.finger(false, 6000); must(p.said.size() == 4 && !p.said.get(3).getBoolean("on"), "segurar e soltar");
+        t.close(); must(p.shut && !t.ok && t.mode.equals("off"), "fechar solta o microfone");
+        System.out.println("  ok   sincronismo: relógio e placar iguais aos da web; página da voz: comandos, avisos, falar e fechar");
+    }
+
     /** Entra numa sala de verdade: tests/online_test.cjs põe a versão web do outro lado. */
     static void room(String code, boolean play) throws Exception {
         Phone p = new Phone(800, new HashMap<>(), null, true);
         p.step(16);
+        p.web = play;                                       // numa das salas, com o botão de falar à vista
         p.g.auto = play;
         p.shot("menu-online");
         p.tap(300, 87 + 33 * (play ? 1 : 2) + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
@@ -708,6 +769,7 @@ public final class Check {
         p.until(() -> p.g.roomCode() != null, 16, "entrar na sala");
         must(code.equals(p.g.roomCode()), "sala " + p.g.roomCode());
         p.step(16); p.shot("sala");
+        if (play) { p.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); p.g.talk.said("{\"t\":\"conf\",\"direct\":true,\"mode\":\"ptt\"}"); p.g.talk.said("{\"t\":\"hear\",\"on\":true}"); p.step(16); }
         p.tap(500, 6 + 302);                                 // Pronto
         long last = System.nanoTime(), t0 = last;
         boolean shot = false;
@@ -786,6 +848,7 @@ public final class Check {
         try {
             switch (a[0]) {
                 case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); break;
+                case "sincronismo": sync(new File(new File(a[3]).getParentFile(), "sincronismo.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
                 case "relogio": clock(); break;

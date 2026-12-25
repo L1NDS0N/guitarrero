@@ -17,7 +17,7 @@ python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('R
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage|WebVoice') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play } from './web/js/game.js';
 import { thumbs } from './web/js/thumbs.js';
@@ -59,6 +59,24 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
 }
 console.log(JSON.stringify(out));
 JS
+node --input-type=module - >"$T/sincronismo.json" <<'JS'
+import { SyncClock, Ghost, unpack } from './web/js/sync.js';
+let seed = 5;
+const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, c = new SyncClock(), g = new Ghost(), clock = [], ghost = [];
+for (let i = 0, t = 1000; i < 400; i++, t += 100 + rnd() * 2500) {
+  const up = 20 + rnd() * 90, down = 20 + rnd() * 90, s = Math.floor(t * 1.00005 + 777000 + up);
+  c.add(t, s, t + up + down);
+  const hold = i > 40 && rnd() < 0.8;
+  clock.push([t, s, t + up + down, hold ? 1 : 0, c.now(t + 250, hold)]);
+}
+for (let i = 0, t = -500, score = 0; i < 2000; i++, t += 16) {
+  if (rnd() < 0.3) score += Math.floor(rnd() * 200);
+  const m = rnd() < 0.4 ? [Math.max(0, i - Math.floor(rnd() * 4)), Math.round(t - rnd() * 90), score, rnd() < 0.05 ? 0 : i, 2, 500] : null;
+  if (m) g.push(unpack(m.join()));
+  ghost.push([t, m, g.look(t)]);
+}
+console.log(JSON.stringify({ clock, ghost, bad: ['', 'x', '1,2,3,4,5', '1,2,3,4,0,5', '1,2,3,4,1,1001', '1,2,3,4,1,-1', '12345678,1,1,1,1,1', '1,2,3,4,1,1000,7'].map(s => [s, unpack(s)]) }));
+JS
 node --input-type=module - >"$T/letras.json" <<'JS'
 import { cut, parseLrc } from './web/js/lyrics.js';
 let seed = 11;
@@ -83,6 +101,6 @@ for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
 JS
 [ "${1:-}" = compila ] && exit 0
 bad=0; pids=()
-for k in publicada relogio download estudio semouvir letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in sincronismo publicada relogio download estudio semouvir letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

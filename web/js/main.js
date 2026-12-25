@@ -43,7 +43,9 @@ function show(name) {
 
 const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab);
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
-const bestKey = s => `${s.id}/${opt.diff}/${opt.lanes}`;
+const oldKey = s => `${s.id}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2`;
+// Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
+const bestOf = s => opt.best[bestKey(s)] ?? (opt.best[oldKey(s)] && { ...opt.best[oldKey(s)], score: 0 });
 
 const tabs = () => [{ id: 'todas', name: 'Todas' }, ...cat.categories];
 
@@ -52,8 +54,8 @@ function drawList() {
     const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), d = document.createElement('small');
     b.type = 'button'; b.className = 'linha'; b.dataset.id = s.id; b.setAttribute('aria-current', s === sel);
     n.textContent = s.title;
-    const best = opt.best[bestKey(s)];
-    if (best) { d.textContent = '★'.repeat(best.stars); d.setAttribute('aria-label', `recorde ${best.score.toLocaleString('pt-BR')}, ${best.stars} estrelas`); }
+    const best = bestOf(s);
+    if (best) { d.textContent = '★'.repeat(best.stars); d.setAttribute('aria-label', `${best.score ? `recorde ${best.score.toLocaleString('pt-BR')}, ` : ''}${best.stars} estrelas`); }
     b.append(n, d);
     let was = false;                                       // o primeiro toque escolhe, o segundo na mesma música toca
     b.onpointerdown = () => { was = s === sel; };
@@ -69,8 +71,8 @@ function drawList() {
 function drawChoice() {
   document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', b.dataset.id === sel?.id));
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
-  const best = sel && opt.best[bestKey(sel)];
-  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${best ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
+  const best = sel && bestOf(sel);
+  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
   $('#tocar').disabled = !sel;
   for (const [id, text] of [['diff', cat.difficulties[opt.diff]], ['lanes', `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
     const b = $(`#op-${id}`);
@@ -286,8 +288,8 @@ function finish(failed) {
   $('#fim-dupla').replaceChildren();
   $('#fim-solo').hidden = false; $('#fim-sala').hidden = true;
   if (!failed && ranked()) net.send({ t: 'score', name: opt.name, ...result(failed) });
-  const k = bestKey(sel), record = !failed && !auto && play.score > (opt.best[k]?.score ?? 0);
-  if (record) { opt.best[k] = { score: play.score, stars: play.stars, pct: play.pct }; store(); }
+  const k = bestKey(sel), old = bestOf(sel), record = !failed && !auto && play.score > (old?.score ?? 0);
+  if (record) { opt.best[k] = { score: play.score, stars: Math.max(play.stars, old?.stars ?? 0), pct: play.pct }; store(); }
   $('#fim-titulo').textContent = failed ? phrase('over') : rate(play.pct);
   $('#fim-estrelas').textContent = failed ? '' : '★'.repeat(play.stars) + '☆'.repeat(5 - play.stars);
   $('#fim-estrelas').setAttribute('aria-label', failed ? '' : `${play.stars} de 5 estrelas`);
@@ -342,7 +344,7 @@ function frame(t) {
     chart.barSet ??= new Set(chart.bars);
     feel.step(bi, chart.beats[bi], chart.barSet.has(bi), now, play);
     const glow = play.spOn ? [90, 190, 255] : boardColor(mended, now)?.split(',').map(Number) ?? [255, 170, 60];
-    drawYard(c, t, { beat, mult: play.mult, star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
+    drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
     drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
     feel.draw(c, now, glow);
     const len = (match?.song ?? sel).length_ms;

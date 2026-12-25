@@ -12,9 +12,14 @@ static const int8_t  rock_miss[NDIFF] = {24, 30, 36, 40, 40};
 
 Player pl[2];
 
-int play_mult(const Player *p) {
-	int m = p->combo >= 30 ? 4 : p->combo >= 20 ? 3 : p->combo >= 10 ? 2 : 1;
-	return p->sp_on ? m * 2 : m;
+// Seguidas para cada dobra: 10, 30, 70, 150, 310... Cada uma pede o dobro da anterior, sem teto
+static int need(int level) { return 10 * ((1 << level) - 1); }
+
+int play_mult(const Player *p) { return 1 << (p->level + (p->sp_on ? 1 : 0)); }
+
+int play_leds(const Player *p) {
+	int a = need(p->level);
+	return (p->chain - a) * 10 / (need(p->level + 1) - a);
 }
 
 void say(Player *p, const char *s) {           // frase comprida fica mais tempo na tela
@@ -44,7 +49,7 @@ static void mute(Player *p, int on) {
 }
 
 static void drop_combo(Player *p) {
-	p->combo = 0;
+	p->combo = p->chain = p->level = 0;
 	p->miss_flash = 14;
 	if (!p->side || !p->cpu) { sfx_miss(); p->iuh = 54; }
 	mute(p, 1);
@@ -62,6 +67,9 @@ static void hit_note(Player *p, int i) {
 	p->state[i] = 1;
 	p->hits++;
 	if (++p->combo > p->best) p->best = p->combo;
+	p->chain += p->sp_on ? 2 : 1;              // no Fogo Assombrado cada nota conta por duas
+	int doubled = p->chain >= need(p->level + 1);
+	if (doubled) { p->level++; p->up_flash = 40; }
 	for (int l = 0; l < NLANES; l++)
 		if (n->mask >> l & 1) {
 			chord++;
@@ -81,7 +89,7 @@ static void hit_note(Player *p, int i) {
 		}
 		p->phrase_ok = 1;
 	}
-	if (p->combo == 50 || p->combo == 100 || p->combo == 200) say(p, phrase(PH_COMBO));
+	if (doubled && p->level > 2) say(p, phrase(PH_COMBO));
 }
 
 static void miss_note(Player *p, int i) {

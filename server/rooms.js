@@ -143,7 +143,7 @@ export class Rooms {
   #state(r, p, m) {
     if (r.phase !== 'tocando' || p.result) return;
     const top = limit(r.song, p.diff, r.lanes);
-    if (!int(m.score, 0, top.score) || !int(m.combo, 0, top.notes) || !int(m.mult, 1, 8) || !int(m.rock, 0, 1000) || !Number.isFinite(m.swing)) return;
+    if (!int(m.score, 0, top.score) || !int(m.combo, 0, top.notes) || !int(m.mult, 1, top.mult) || !int(m.rock, 0, 1000) || !Number.isFinite(m.swing)) return;
     p.state = { score: m.score, combo: m.combo, mult: m.mult, rock: m.rock };
     if (r.mode === 'dupla') {                         // um ponteiro só para a dupla
       r.team = Math.min(1000, Math.max(0, r.team + Math.min(500, Math.max(-500, m.swing - p.swing))));

@@ -51,6 +51,6 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo.
 
 ## O que o ranking confere
 
-Só entram músicas do projeto. O placar precisa caber nas notas da música, com o teto do multiplicador, e a partida
+Só entram músicas do projeto. O placar precisa caber nas notas da música, com o multiplicador que a sequência permite, e a partida
 precisa ter durado o tempo da música. Isso barra número inventado, mas não um programa que jogue sozinho: o placar é
 calculado no aparelho. Guarda apelido e pontos, mais nada, e apelido não tem senha: outra pessoa pode usar o mesmo.

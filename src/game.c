@@ -154,9 +154,9 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 
 		int b0 = g.beats[g.beat_i] & 0x7fffffff;
 		int b1 = g.beat_i + 1 < g.nbeats ? (int) (g.beats[g.beat_i + 1] & 0x7fffffff) : b0 + 500;
-		int combo = g.split && pl[1].combo > pl[0].combo ? pl[1].combo : pl[0].combo;
+		int level = g.split && pl[1].level > pl[0].level ? pl[1].level : pl[0].level;
 		sc.beat   = ((g.beat_i * 4096 + clampi((g.now - b0) * 4096 / (b1 > b0 ? b1 - b0 : 1), 0, 4095)) & 0xffffff);
-		sc.mult   = g.now < 3000 ? 2 : combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
+		sc.mult   = g.now < 3000 ? 2 : clampi(level + 1, 1, 4);
 		sc.lamp   = hud_light;                    // a luz da batida alcança o horizonte; a do quadro anterior
 		sc.star   = pl[0].sp_on || (g.split && pl[1].sp_on);
 		sfx_wide(sc.star);

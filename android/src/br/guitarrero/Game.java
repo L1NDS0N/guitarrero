@@ -273,7 +273,12 @@ final class Game implements Rules.Events {
     private void resume() { clearInput(); snd.start(pausedAt); screen = Screen.PLAY; }
     private void menu() { job++; feel.stop(); notice = ""; snd.stop(); screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
     private void again() { menu(); songs(); }
-    private String bestKey(Library.Song s) { return "best/" + s.id + "/" + diff + "/" + lanes; }
+    private String bestKey(Library.Song s) { return "best2/" + s.id + "/" + diff + "/" + lanes; }
+    /** Pontos e estrelas. Do recorde da regra antiga (multiplicador até 4x) valem só as estrelas: os pontos não se comparam. */
+    private String[] best(Library.Song s) {
+        String now = host.load(bestKey(s), "");
+        return now.isEmpty() ? new String[] {"0", host.load("best/" + s.id + "/" + diff + "/" + lanes, "0 0").split(" ")[1]} : now.split(" ");
+    }
 
     private JSONObject result() { return Online.msg("score", "name", name, "score", rules.score, "hits", rules.hits, "misses", rules.misses, "best", rules.best, "failed", rules.failed()); }
     private void finish() {
@@ -287,9 +292,9 @@ final class Game implements Rules.Events {
             return;
         }
         if (!rules.failed() && ranked()) net.send(result());
-        String[] old = host.load(bestKey(song), "0 0").split(" ");
+        String[] old = best(song);
         record = !rules.failed() && !auto && rules.score > Long.parseLong(old[0]);
-        if (record) host.save(bestKey(song), rules.score + " " + rules.stars());
+        if (record) host.save(bestKey(song), rules.score + " " + Math.max(rules.stars(), Integer.parseInt(old[1])));
         headline = rules.failed() ? words.pick("over") : words.rate(rules.pct());
         if (rules.failed()) snd.fx("gameover", 1, 0.9f);
         clearInput();
@@ -329,7 +334,7 @@ final class Game implements Rules.Events {
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
             yard.beat = beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)));
-            yard.mult = rules.mult(); yard.starOn = rules.spOn; snd.wide(rules.spOn); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
+            yard.mult = Math.min(4, rules.level + 1); yard.starOn = rules.spOn; snd.wide(rules.spOn); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
             Lyrics.Line verse = Board.at(board.lyrics, now);
             yard.sing = verse != null && now >= verse.start;
             for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
@@ -501,7 +506,7 @@ final class Game implements Rules.Events {
         a.c.clipRect(x, y, x + 270, y + room);
         for (int i = 0; i < list.size(); i++) {
             Library.Song s = list.get(i);
-            int stars = Integer.parseInt(host.load(bestKey(s), "0 0").split(" ")[1]);
+            int stars = Integer.parseInt(best(s)[1]);
             String far = s.root == null && s.bundled == null ? "baixar" : "";
             line(s.title, far, stars, x, y + i * ROW - scroll, 270, y, y + room, s == song, () -> { if (song == s) begin(); else song = s; });
         }
@@ -509,7 +514,7 @@ final class Game implements Rules.Events {
         if (list.size() > SHOW) a.rect(x + 267, y + scroll / ROW / list.size() * room, 3, room * SHOW / list.size(), 0xffa32a16);      // onde a lista está
         String info = "Nenhuma música nesta aba.";
         if (song != null) {
-            long best = Long.parseLong(host.load(bestKey(song), "0 0").split(" ")[0]);
+            long best = Long.parseLong(best(song)[0]);
             info = song.artist + String.format(java.util.Locale.ROOT, "   %d:%02d   ", song.length / 60000, song.length / 1000 % 60)
                 + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
         }

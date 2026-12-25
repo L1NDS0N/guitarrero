@@ -7,17 +7,21 @@ const charts = new Map(cat.songs.map(s => [s.id, read(s.chart)])), limits = new 
 export const songs = new Map(cat.songs.map(s => [s.id, s]));
 export const LEAD = cat.lead_ms;
 
-// Teto: tudo certo, com o multiplicador do combo sempre dobrado pelo Star Power
+// Teto: tudo certo e sempre no Fogo Assombrado, em que cada nota conta por duas e o multiplicador dobra (web/js/game.js)
+const multAt = hits => { let k = 0; while (hits * 2 >= 10 * (2 ** (k + 1) - 1)) k++; return 2 ** (k + 1); };
 export function limit(song, diff, lanes) {
   const k = `${song}/${diff}/${lanes}`;
   if (!limits.has(k)) {
     const col = 3 + LANES.indexOf(lanes);
+    const notes = charts.get(song).notes[diff];
     let score = 0;
-    charts.get(song).notes[diff].forEach((n, i) => {
-      const chord = n[col].toString(2).replaceAll('0', '').length, mult = (i + 1 >= 30 ? 4 : i + 1 >= 20 ? 3 : i + 1 >= 10 ? 2 : 1) * 2;
-      score += 50 * chord * mult + (n[1] + 100) / 1000 * 50 * chord * 8;
+    notes.forEach((n, i) => {
+      const chord = n[col].toString(2).replaceAll('0', '').length;
+      let j = i;                                           // enquanto a nota longa soa, as que vêm no meio ainda dobram
+      while (j + 1 < notes.length && notes[j + 1][0] <= n[0] + n[1] + 220) j++;
+      score += 50 * chord * multAt(i + 1) + (n[1] + 100) / 1000 * 50 * chord * multAt(j + 1);
     });
-    limits.set(k, { score: Math.ceil(score), notes: charts.get(song).notes[diff].length });
+    limits.set(k, { score: Math.ceil(score), notes: notes.length, mult: multAt(notes.length) });
   }
   return limits.get(k);
 }

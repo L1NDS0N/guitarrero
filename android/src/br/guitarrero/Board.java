@@ -182,8 +182,12 @@ final class Board {
 
         a.spr("SIGN", 6, 8, 130, 80);
         a.text(String.format(java.util.Locale.GERMANY, "%,d", p.score), 124, 25, 15, 0xffffe6b0, 1, false, true);
-        a.text(p.mult() + "x", 16, 58, 26, p.spOn ? 0xff8fe0ff : MULT[Math.min(4, p.mult())], -1, true, true);
-        int led = p.combo >= 30 ? 10 : p.combo % 10;
+        String m = p.mult() + "x";
+        float cheer = (float) (1 - (p.now - p.doubled) / 700);
+        if (cheer > 0 && cheer <= 1) a.glow(36, 50, 46, p.spOn ? 0x5ab4ff : 0xff9632, cheer * 0.8f);
+        a.text(m, 16, 58, m.length() < 3 ? 26 : m.length() == 3 ? 22 : m.length() == 4 ? 17 : 14, p.spOn ? 0xff8fe0ff : MULT[Math.min(4, p.level + 1)], -1, true, true);
+        if (p.spOn) a.text("Fogo Assombrado", mate == null ? 71 : 142, mate == null ? 100 : 20, 14, 0xff8fe0ff, mate == null ? 0 : -1, false, true);
+        int led = p.leds();
         for (int i = 0; i < 10; i++) a.rect(68 + i * 5.6f, 47, 4, 4, i < led ? p.spOn ? 0xff6cc8ff : 0xffff8a2a : 0x73000000);
         a.text("" + p.combo, 124, 64, 15, p.combo >= 50 ? 0xffffd24a : 0xffe8d8c4, 1, false, true);
 
@@ -198,7 +202,7 @@ final class Board {
         if (mate != null) {
             a.spr("SIGN", 6, 92, 130, 68);
             a.text(a.fit(mate.name, 13, 104), 16, 106, 13, mate.online ? 0xffffe6b0 : 0xffa89a8a, -1, false, true);
-            a.text(mate.online ? mate.mult + "x" : "caiu", 16, 131, mate.online ? 17 : 13, 0xffd8c4ae, -1, false, true);
+            a.text(mate.online ? mate.mult + "x" : "caiu", 16, 131, mate.online && mate.mult < 100 ? 17 : 13, 0xffd8c4ae, -1, false, true);
             a.text(String.format(java.util.Locale.GERMANY, "%,d", mate.score), 124, 131, 14, 0xffffe6b0, 1, false, true);
             if (p.team) a.text(String.format(java.util.Locale.GERMANY, "Dupla %,d", p.score + mate.score), 16, 172, 14, 0xffffd36a, -1, false, true);
             else { a.rect(16, 144, 106, 5, 0x80000000); a.rect(16, 144, 106 * mate.rock / 1000f, 5, mate.rock < 333 ? 0xffe0402a : 0xffe8b83a); }

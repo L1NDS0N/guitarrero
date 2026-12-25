@@ -30,6 +30,7 @@ PSn00bSDK and themed after Brazilian folklore. It plays Clone Hero `.chart` song
 - Quatro dificuldades de 5 pistas e o modo **6 CORDAS**, com uma sexta pista roxa
 - Velocidade da esteira: 1.0x, 1.25x e 1.5x
 - Notas longas, HO-PO, acordes, solos, Star Power e progresso gravado no Memory Card
+- Multiplicador sem teto: dobra com 10, 30, 70, 150, 310... notas seguidas. No Fogo Assombrado (o Star Power) vale o dobro, e cada nota conta por duas
 - Banda 3D na roda da fogueira: guitarra, baixo, zabumba, sanfona, triângulo, violão, cantora e a vó batendo palma
 - Mula sem cabeça, boitatá, lobisomem, curupira e caipora aparecem quando você toca bem
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo

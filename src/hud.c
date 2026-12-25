@@ -14,8 +14,14 @@ static void draw_sign(Player *p, int x, int y) {
 	sprintf(t, "%d", p->score);
 	text_ex(Z_UI, FONT_S, x + S(108), y + S(8), TXT_RIGHT, t, RGB(128, 116, 92), fs, 0);
 	sprintf(t, "%dx", m);
-	text_ex(Z_UI, FONT_L, x + S(11), y + S(33), TXT_LEFT, t, p->sp_on ? RGB(70, 120, 150) : mc[clampi(m, 0, 4)], S(300), 0);
-	int leds = p->combo >= 30 ? 10 : p->combo % 10;
+	int fit = m < 10 ? 300 : m < 100 ? 235 : m < 1000 ? 185 : 150;   // 128x não pode cobrir as luzinhas
+	text_ex(Z_UI, FONT_L, x + S(11), y + S(33) + S((300 - fit) / 28), TXT_LEFT, t, p->sp_on ? RGB(70, 120, 150) : mc[clampi(p->level + 1, 0, 4)], S(fit), 0);
+	if (p->sp_on) text_ex(Z_UI, FONT_S, x + S(61), y < 20 ? y + S(74) : y - S(12), TXT_CENTER, "Fogo Assombrado", RGB(70, 120, 150), K < 4096 ? 165 : 256, 0);
+	if (p->up_flash > 0) {                      // dobrou: clarão atrás do número
+		spr_draw(Z_UI + 1, SPR_SPARK, x - S(2), y + S(22), S(62), S(48), rgb_scale(p->sp_on ? RGB(24, 80, 190) : RGB(200, 90, 20), p->up_flash * 100), F_ADD);
+		p->up_flash -= frame_dt;
+	}
+	int leds = play_leds(p);
 	for (int i = 0; i < 10; i++) {
 		int lx = x + S(57 + i * 5), ly = y + S(36);
 		if (i >= leds || K == 4096)

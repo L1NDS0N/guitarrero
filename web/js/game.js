@@ -2,6 +2,8 @@
 import { thumbs } from './thumbs.js';
 export const WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048;
 const PLUCK = 1, LIMP = 2, SNAP = 3, BIG = 30;                // cordas (strings.js); sequência que arrebenta a corda ao acabar
+/** Seguidas para cada dobra: 10, 30, 70, 150, 310... Cada uma pede o dobro da anterior, sem teto. */
+export const need = level => 10 * (2 ** level - 1);
 const DRAG = 400;                                            // tempo para arrastar depois de apertar os dois
 export const LANES = [2, 4, 5, 6];
 export const APPROACH = [2100, 1800, 1500, 1250];
@@ -16,7 +18,7 @@ export class Play {
     this.notes = chart.notes[diff].map(n => ({ ms: n[0], sus: n[1], flags: n[2], mask: n[col], st: 0 }));
     if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy }, só para quem toca na tela
     this.armed = null; this.swiped = Array(4).fill(-1e9); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
-    Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
+    Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
       rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, spFlash: 0, held: 0, warned: false });
     this.fresh = Array(lanes).fill(-1);
     this.hold = Array(lanes).fill(null);
@@ -25,9 +27,11 @@ export class Play {
   }
 
   get mult() {
-    const m = this.combo >= 30 ? 4 : this.combo >= 20 ? 3 : this.combo >= 10 ? 2 : 1;
+    const m = 2 ** this.level;
     return this.spOn ? m * 2 : m;
   }
+  /** Quantas das 10 luzes acender no caminho até a próxima dobra. */
+  get leds() { const a = need(this.level); return Math.floor((this.chain - a) * 10 / (need(this.level + 1) - a)); }
   get failed() { return this.mode !== 'dupla' && this.rock <= 0; }
   get pct() { return this.notes.length ? Math.floor(this.hits * 100 / this.notes.length) : 0; }
   get stars() { const p = this.pct; return p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1; }
@@ -37,13 +41,16 @@ export class Play {
   #drop(mask) {
     const kind = this.combo >= BIG ? SNAP : LIMP;
     this.cord.forEach((s, l) => { if (mask >> l & 1 && !(s.kind === SNAP && this.now - s.t < 620)) Object.assign(s, { kind, t: this.now }); });
-    this.combo = 0; this.missFlash = 230; this.on('miss');
+    this.combo = this.chain = this.level = 0; this.missFlash = 230; this.on('miss');
   }
 
   #hit(n) {
     n.st = 1;
     this.hits++;
     this.best = Math.max(this.best, ++this.combo);
+    this.chain += this.spOn ? 2 : 1;                         // no Fogo Assombrado cada nota conta por duas
+    const doubled = this.chain >= need(this.level + 1);
+    if (doubled) { this.level++; this.doubled = this.now; }
     let chord = 0;
     for (let l = 0; l < this.lanes; l++) if (n.mask >> l & 1) {
       chord++;
@@ -61,7 +68,7 @@ export class Play {
       else if (this.phraseOk) { this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 4); this.spFlash = 500; }
       this.phraseOk = true;
     }
-    if ([50, 100, 200].includes(this.combo)) this.on('phrase', 'combo');
+    if (doubled && this.level > 2) this.on('phrase', 'combo');
   }
 
   // Apertou os dois: falta arrastar

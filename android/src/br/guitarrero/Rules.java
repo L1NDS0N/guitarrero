@@ -35,7 +35,8 @@ final class Rules {
     private boolean warned;
     double swing, breu, susto;
     private final Events on;
-    int first, combo, best, hits, misses, held;
+    double doubled = -1e9;                                   // quando o multiplicador dobrou
+    int first, combo, chain, level, best, hits, misses, held;
     long score;
     double frac, rock = ROCK_MAX / 2.0, sp, now, missFlash, spFlash;
     boolean spOn, phraseOk = true;
@@ -54,8 +55,12 @@ final class Rules {
         java.util.Arrays.fill(fresh, -1);
     }
 
+    /** Seguidas para cada dobra: 10, 30, 70, 150, 310... Cada uma pede o dobro da anterior, sem teto. */
+    static int need(int level) { return 10 * ((1 << level) - 1); }
+    /** Quantas das 10 luzes acender no caminho até a próxima dobra. */
+    int leds() { int a = need(level); return (int) ((chain - a) * 10L / (need(level + 1) - a)); }
     int mult() {
-        int m = combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1;
+        int m = 1 << level;
         return spOn ? m * 2 : m;
     }
     boolean failed() { return !team && rock <= 0; }
@@ -68,13 +73,16 @@ final class Rules {
     private void drop(int mask) {
         int kind = combo >= 30 ? Cords.SNAP : Cords.LIMP;   // sequência grande que acaba arrebenta a corda
         for (int l = 0; l < lanes; l++) if ((mask >> l & 1) != 0 && !(cord[l] == Cords.SNAP && now - cordAt[l] < Cords.SNAP_MS)) { cord[l] = kind; cordAt[l] = now; }
-        combo = 0; missFlash = 230; on.miss();
+        combo = chain = level = 0; missFlash = 230; on.miss();
     }
 
     private void hit(Note n) {
         n.st = 1;
         hits++;
         best = Math.max(best, ++combo);
+        chain += spOn ? 2 : 1;                               // no Fogo Assombrado cada nota conta por duas
+        boolean up = chain >= need(level + 1);
+        if (up) { level++; doubled = now; }
         int chord = 0;
         for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) {
             chord++;
@@ -92,7 +100,7 @@ final class Rules {
             else if (phraseOk) { sp = Math.min(SP_MAX, sp + SP_MAX / 4.0); spFlash = 500; }
             phraseOk = true;
         }
-        if (combo == 50 || combo == 100 || combo == 200) on.phrase("combo");
+        if (up && level > 2) on.phrase("combo");
     }
 
     /** Apertou os dois: falta arrastar. */

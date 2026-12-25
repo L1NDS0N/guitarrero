@@ -17,6 +17,8 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   deslocados. O valor existe em `tools/common.py` e chega ao C por `assets_gen.h`.
 - **Controles (sem palhetada):** L2 verde, L1 vermelho, R1 amarelo, R2 azul, X laranja,
   Quadrado roxo (6ª pista, só na dificuldade 6 CORDAS), Select/Cima = Star Power ou feitiço, Start = pausa.
+- **Multiplicador sem teto:** dobra com 10, 30, 70, 150, 310... seguidas (`need`); no Fogo Assombrado (modo azul) vale o dobro e cada nota conta por duas. Mesma conta em `play.c`, `game.js` e `Rules.java`,
+  e o limite em `server/songs.js`. Mudou a regra, recorde e ranking ganham chave nova (`/2`, `best2/`, `scores2`): pontos de regras diferentes não se comparam.
 - **Velocidade da esteira** só estica a distância Z das notas; janela de ±110 ms e relógio não mudam.
 - **Nada de áudio comercial:** o repositório não baixa nem publica gravações de terceiros; `songs_input/` e `raw_downloads/`
   ficam fora do Git, e o site publica só as músicas próprias do projeto. Vale para letras: só as do projeto (`assets/lyrics/`).

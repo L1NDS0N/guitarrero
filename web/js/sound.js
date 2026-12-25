@@ -1,11 +1,12 @@
 // Web Audio: a música é o relógio da partida; os efeitos ficam prontos na memória.
-let ctx, music, duck, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, lastMiss = 0, amb = null, missNode = null, other = false, open = null, isOpen = false;
+let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, lastMiss = 0, amb = null, missNode = null, other = false, open = null, isOpen = false;
 
 export async function wake() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     duck = ctx.createGain();
-    duck.connect(ctx.destination);
+    under = ctx.createGain();     // a música, para baixar quando alguém fala
+    duck.connect(under).connect(ctx.destination);
     for (const n of ['miss', 'miss2', 'go', 'ambience', 'starpower', 'gameover'])
       fetch(`assets/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { fx[n] = b; }).catch(() => {});
   }
@@ -58,7 +59,7 @@ function opener() {
   neg.gain.value = -1; l.gain.value = 0.45; rr.gain.value = -0.45;
   split.connect(side, 0); split.connect(neg, 1); neg.connect(side);
   side.connect(l).connect(join, 0, 0); side.connect(rr).connect(join, 0, 1); join.connect(out);
-  out.connect(ctx.destination);
+  out.connect(under);
   return { ins: [cut, split], out };
 }
 export function wide(on) {
@@ -71,6 +72,9 @@ export function wide(on) {
   } else open.off = setTimeout(() => { open.on = false; open.ins.forEach(n => duck.disconnect(n)); }, 3000);     // parado não gasta bateria
   open.out.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, on ? 0.12 : 0.5);
 }
+
+/** Música mais baixa enquanto a outra pessoa fala. */
+export function lower(on) { under?.gain.setTargetAtTime(on ? 0.45 : 1, ctx.currentTime, on ? 0.06 : 0.35); }
 
 export function ambience(on) {
   if (on && !amb && fx.ambience) amb = shot('ambience', 1, 0.35, true);

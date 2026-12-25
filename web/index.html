@@ -96,8 +96,25 @@
   <span>Sua dificuldade</span><div id="sala-diff" class="opcoes" role="group" aria-label="Sua dificuldade"></div>
   <p id="sala-dica"></p>
   <p id="sala-aviso" role="status"></p>
-  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="sala-sair">Sair</button></div>
+  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz e ligação</button><button type="button" id="sala-sair">Sair</button></div>
 </section>
+<button type="button" id="falar" hidden>Falar</button>
+
+<dialog id="voz" class="papel" aria-labelledby="voz-titulo">
+  <h2 id="voz-titulo">Voz e ligação</h2>
+  <p id="voz-ligacao" role="status"></p>
+  <div id="voz-lista">
+    <button type="button" role="switch" data-voz="direct" aria-label="Ligação direta"><span>Ligação direta<small>Mais rápida, mas mostra o endereço IP de um aparelho ao outro. Ligue só com quem você conhece.</small></span><b></b></button>
+    <div class="linha"><span>Voz<small>Use fone de ouvido: sem ele, a música volta pelo microfone. Nada é gravado.</small></span><div id="voz-modo" class="opcoes" role="group" aria-label="Voz"></div></div>
+    <div class="linha"><label for="voz-limiar">Limiar da voz automática<small>A barra é o seu microfone agora: ela deve passar da marca só quando você fala.</small></label><div id="voz-nivel"><i></i><input type="range" id="voz-limiar" min="-70" max="-15" step="1"></div></div>
+    <div class="linha"><label for="voz-volume">Volume da voz</label><input type="range" id="voz-volume" min="0" max="100" step="5"></div>
+    <button type="button" role="switch" data-voz="vmute" aria-label="Silenciar a outra pessoa"><span>Silenciar a outra pessoa<small>Só para você</small></span><b></b></button>
+    <button type="button" role="switch" data-voz="vduck" aria-label="Baixar a música"><span>Baixar a música<small>Enquanto a outra pessoa fala</small></span><b></b></button>
+    <button type="button" role="switch" data-voz="vclean" aria-label="Limpar o som"><span>Limpar o som<small>Tira ruído e eco e acerta o volume do microfone</small></span><b></b></button>
+  </div>
+  <p id="voz-aviso" role="status"></p>
+  <button type="button" id="fechar-voz" class="principal">Pronto</button>
+</dialog>
 
 <dialog id="online" class="papel" aria-labelledby="online-titulo">
   <h2 id="online-titulo"></h2>

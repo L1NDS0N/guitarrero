@@ -273,6 +273,7 @@ export const POWER_ART = { breu: 'POW_BREU', corda: 'POW_CORDA', susto: 'LOBO0' 
 function drawMate(c, p, mate) {
   spr(c, 'SIGN', 4, 196, 130, 74);
   text(c, mate.name, 14, 211, 13, mate.online ? '#ffe6b0' : '#a89a8a');
+  if (mate.talking) for (let i = 0; i < 3; i++) { const h = 5 + 4 * Math.abs(Math.sin(performance.now() / 90 + i * 1.7)); c.fillStyle = '#9fe06a'; c.fillRect(108 + i * 5, 211 - h / 2, 3, h); }
   text(c, mate.score.toLocaleString('pt-BR'), 122, 238, 14, '#ffe6b0', 'right');
   text(c, mate.online ? `${mate.mult}x` : 'caiu', 14, 240, mate.online && mate.mult < 100 ? 18 : 13, '#d8c4ae', 'left');
   if (p.mode === 'dupla') text(c, `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`, 16, 190, 13, '#ffd36a');

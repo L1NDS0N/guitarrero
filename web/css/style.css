@@ -115,10 +115,20 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #disco-baixar { padding: 10px 16px; border-radius: 3px; background: var(--urucum); color: var(--cal); text-align: center; }
 #opcoes { width: min(560px, calc(100vw - 24px)); }
 #opcoes[open] { display: grid; gap: 12px; }
-#opcoes-lista { display: grid; gap: 6px; }
-#opcoes-lista button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }
-#opcoes-lista small { display: block; font-size: .85em; opacity: .8; }
-#opcoes-lista b { flex: none; font-weight: inherit; }
+:is(#opcoes-lista, #voz-lista) { display: grid; gap: 6px; }
+#voz-lista .linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding: 5px 14px; }
+#voz-lista .linha > :first-child { flex: 1 1 200px; }
+#voz-lista .linha > :last-child { flex: 1 1 220px; }
+#voz-nivel { position: relative; }
+#voz-nivel i { position: absolute; inset: 40% 0; background: #3c7828; transform-origin: left; transform: scaleX(0); opacity: .6; }
+#voz-nivel input, #voz-volume { width: 100%; }
+#voz p { margin: 0; min-height: 1.35em; }
+#sala-gente .fala::after { content: " falando"; color: #2f6a1c; font-weight: 700; }
+#falar { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); right: max(12px, env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 10px; opacity: .8; touch-action: none; }
+#falar.fala { background: #3c7828; color: #ffe6b0; opacity: 1; }
+:is(#opcoes-lista, #voz-lista) > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }
+:is(#opcoes-lista, #voz-lista) small { display: block; font-size: .85em; opacity: .8; }
+:is(#opcoes-lista, #voz-lista) b { flex: none; font-weight: inherit; }
 dialog::backdrop { background: rgba(5, 4, 12, .72); }
 dialog h2 { font-size: 1.7rem; }
 #rom ul { list-style: none; padding: 0; display: grid; gap: 8px; }

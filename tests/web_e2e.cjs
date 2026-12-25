@@ -309,6 +309,61 @@ const cases = {
     assert.deepStrictEqual(b.errors, []);
     return [a, `mesma música nas duas janelas (${diff.toFixed(0)} ms de diferença), queda e volta, ranking com os dois`];
   },
+  async voz() {                                             // ligação direta entre duas páginas, com microfone falso (um bipe por segundo)
+    const [a, b] = await Promise.all([open('?auto'), open('?auto')]), tap = (p, sel) => p.locator('#voz ' + sel).click();
+    const link = (p, how) => p.waitForFunction(h => guitarrero.voice.how === h, how, { timeout: 20000 });
+    for (const p of [a, b]) await p.evaluate(() => { const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); window.asked = 0; navigator.mediaDevices.getUserMedia = o => { asked++; return g(o); }; });
+    await together(a, b, 'duelo', 'Frevo do Saci', async () => {
+      for (const p of [a, b]) await p.click('#abrir-voz');
+      await link(a, 'fechada');
+      await tap(a, '[data-modo=ptt]');                      // sem ligação direta aceita, nem pede o microfone
+      assert.match(await a.textContent('#voz-aviso'), /ligue antes a ligação direta/);
+      assert.strictEqual(await a.evaluate(() => asked), 0);
+      await tap(a, '[data-voz=direct]');
+      await link(a, 'espera');                              // um só não basta: o endereço do outro não é pedido
+      assert.strictEqual(await b.evaluate(() => !!guitarrero.voice.talk.pc), false);
+      await tap(b, '[data-voz=direct]');
+      await Promise.all([link(a, 'direta'), link(b, 'direta')]);
+      assert.deepStrictEqual(await Promise.all([a, b].map(p => p.evaluate(() => asked))), [0, 0], 'microfone pedido sem a pessoa ligar a voz');
+      for (const p of [a, b]) { await tap(p, '[data-modo=ptt]'); await p.waitForFunction(() => guitarrero.voice.talk.mic); }
+      const says = (p, on) => p.waitForFunction(v => guitarrero.voice.talk.says.hear?.includes(v), String(on), { timeout: 5000 });
+      await b.waitForTimeout(1500);
+      assert.strictEqual(await b.evaluate(() => /true/.test(guitarrero.voice.talk.says.hear ?? '')), false, 'som passou sem apertar para falar');
+      await shot(a, 'voz');
+      for (const p of [a, b]) await p.click('#fechar-voz');
+      await a.keyboard.down('v'); await says(b, true);
+      await b.locator('#sala-gente .fala').waitFor();
+      await a.keyboard.up('v'); await says(b, false);
+      await a.click('#abrir-voz');
+      await tap(a, '[data-modo=auto]');
+      await a.waitForFunction(() => guitarrero.voice.talk.gate.open); await says(b, true);
+      await a.locator('#voz-limiar').fill('-15');           // o bipe falso fica abaixo do limiar mais alto?
+      const loud = await a.evaluate(async () => { let m = -90; const t = guitarrero.voice.talk; for (let i = 0; i < 100; i++) { t.meter.getFloatTimeDomainData(t.buf); m = Math.max(m, 10 * Math.log10(t.buf.reduce((s, v) => s + v * v, 0) / t.buf.length + 1e-9)); await new Promise(r => setTimeout(r, 20)); } return m; });
+      if (loud < -15) { await says(b, false); await b.waitForTimeout(1300); assert(!await b.evaluate(() => /true/.test(guitarrero.voice.talk.says.hear)), 'abaixo do limiar, não passa'); }
+      await a.locator('#voz-limiar').fill('-60');
+      await says(b, true);
+      const sdp = await b.evaluate(() => guitarrero.voice.talk.pc.remoteDescription.sdp);
+      for (const x of ['usedtx=1', 'useinbandfec=1', 'maxaveragebitrate=28000']) assert(sdp.includes(x), x);
+      await b.click('#abrir-voz'); await tap(b, '[data-voz=vmute]');
+      await b.waitForFunction(() => guitarrero.voice.talk.audio.muted);
+      await b.click('#fechar-voz'); await a.click('#fechar-voz');
+    });
+    await Promise.all([at(a, 9000), at(b, 9000)]);
+    const m = await a.evaluate(() => [guitarrero.ghost.n, guitarrero.now() - guitarrero.ghost.at, guitarrero.mate.score, guitarrero.match.slip]), slipB = await b.evaluate(() => guitarrero.match.slip);
+    assert(m[2] > 500 && m[1] < 400, `placar pela ligação direta: ${m}`);
+    assert(Math.abs(m[3] - slipB) < 60, `músicas separadas por ${m[3] - slipB} ms`);
+    await shot(a, 'voz-partida');
+    const use = await a.evaluate(async () => { const f = async () => { const s = [...(await guitarrero.voice.talk.pc.getStats()).values()], o = s.find(x => x.type === 'outbound-rtp'); return [o.bytesSent + o.headerBytesSent, performance.now()]; }; const x = await f(); await new Promise(r => setTimeout(r, 4000)); const y = await f(); return (y[0] - x[0]) * 8 / (y[1] - x[1]); });
+    assert(use < 45, `voz gastando ${use} kbps`);
+    await b.evaluate(() => guitarrero.voice.talk.pc.close());                          // cai a ligação: o servidor segura o placar
+    const n = await a.evaluate(() => guitarrero.ghost.n);
+    await a.waitForTimeout(1500);
+    assert(await a.evaluate(() => guitarrero.ghost.n) > n + 5, 'sem a ligação direta, o servidor não assumiu');
+    await b.evaluate(() => guitarrero.net.leave());
+    await a.waitForFunction(() => !guitarrero.voice.talk.mic && guitarrero.voice.conf.mode === 'off' && !guitarrero.voice.conf.direct, null, { timeout: 5000 });    // com gente nova, tudo desligado
+    assert.deepStrictEqual(b.errors, []);
+    return [a, `ligação direta, três modos, ${use.toFixed(0)} kbps falando, músicas a ${Math.abs(m[3] - slipB).toFixed(0)} ms, e o servidor assume na queda`];
+  },
   async duelo() {                                           // feitiços, e quem para de tocar perde
     const [a, b] = await Promise.all([open('?auto'), open('')]);
     await together(a, b, 'duelo', 'Coco do Lobisomem', async () => shot(b, 'sala'));
@@ -646,7 +701,7 @@ const online = {
   base = `http://127.0.0.1:${server.address().port}/`;
   const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
   srv = await start({ port: 0, db: await openDb('file::memory:') });
-  browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = job => mine.run([], async ([name, f]) => {
     try {
       const [p, text] = await f();

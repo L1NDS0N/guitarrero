@@ -46,11 +46,15 @@ final class Edit {
         int t = (int) Math.max(0, Math.round(grid.tickAt(ms))), g = (int) Math.round((double) t / LEAST) * LEAST;
         return Math.abs(t - g) <= 2 ? g : t;
     }
-    /** O chart com estas notas. Dificuldade em que ninguém mexeu sai igual, número por número. */
-    JSONObject close(JSONObject chart) throws JSONException {
-        Edit was = open(chart);
+    private int last() {
         int last = 0;
         for (int[][] d : notes) if (d.length > 0) last = Math.max(last, d[d.length - 1][0]);
+        return last;
+    }
+    /** O chart com estas notas. Dificuldade em que ninguém mexeu sai igual, número por número, e o que não é nota de guitarra (parts, letra...) passa intacto. */
+    JSONObject close(JSONObject chart) throws JSONException {
+        Edit was = open(chart);
+        int last = last();
         JSONArray all = new JSONArray();
         for (int d = 0; d < 4; d++) all.put(Arrays.deepEquals(notes[d], was.notes[d]) ? chart.getJSONArray("notes").getJSONArray(d) : grid.rows(notes[d], last, 0));
         return new JSONObject(chart.toString()).put("notes", all);
@@ -172,5 +176,50 @@ final class Edit {
         int[][][] all = Arrays.copyOf(grid.easier(notes[3]), 4);
         all[3] = notes[3];
         return new Edit(grid, end, all);
+    }
+
+    /* ---------------------------------------------- ajuda da tela (Desk) */
+
+    int end() { return end; }
+    double ms(int tick) { return grid.timeAt(tick); }
+    double tick(double ms) { return grid.tickAt(ms); }
+
+    /** A nota encostada em tick, ou null. */
+    int[] at(int d, int tick) { int i = find(d, tick); return i < 0 ? null : notes[d][i]; }
+    /** Onde cai um toque: na nota mais perto, até near ticks, primeiro nas que têm mask; longe de todas, na grade. */
+    int aim(int d, int tick, int mask, int near, int div) {
+        int best = -1, far = Integer.MAX_VALUE;
+        for (int[] n : notes[d]) {
+            int off = Math.abs(n[0] - tick), far2 = (n[2] & mask) != 0 ? off : off + near + 1;
+            if (off <= near && far2 < far) { best = n[0]; far = far2; }
+        }
+        return best >= 0 ? best : Math.min(end, snap(tick, div));
+    }
+    /** Próxima linha da grade para um lado (by 1 ou -1). */
+    static int step(int tick, int div, int by) {
+        int w = RES * 4 / div;
+        return by > 0 ? tick / w * w + w : Math.max(0, (tick + w - 1) / w * w - w);
+    }
+    /** Começo do compasso de antes ou do seguinte. Quem acabou de passar de um vai para o de trás dele. bars: índices de batida. */
+    static int leap(int[] bars, int tick, int by) {
+        if (by > 0) { for (int b : bars) if (b * RES > tick) return b * RES; return tick; }
+        int at = 0;
+        for (int b : bars) if (b * RES < tick - RES / 2) at = b * RES;
+        return at;
+    }
+    /** O chart com as notas de ms em diante, para testar dali. */
+    static JSONObject since(JSONObject chart, int ms) throws JSONException {
+        JSONArray all = new JSONArray();
+        for (int d = 0; d < 4; d++) {
+            JSONArray l = chart.getJSONArray("notes").getJSONArray(d), out = new JSONArray();
+            for (int i = 0; i < l.length(); i++) if (l.getJSONArray(i).getInt(0) >= ms) out.put(l.getJSONArray(i));
+            all.put(out);
+        }
+        return new JSONObject(chart.toString()).put("notes", all);
+    }
+    /** As notas que iriam para o arquivo são outras? was: open(chart), para não refazer a conta. */
+    boolean changed(JSONObject chart, Edit was) throws JSONException {
+        for (int d = 0; d < 4; d++) if (!Arrays.deepEquals(notes[d], was.notes[d]) && !grid.rows(notes[d], last(), 0).toString().equals(chart.getJSONArray("notes").getJSONArray(d).toString())) return true;
+        return false;
     }
 }

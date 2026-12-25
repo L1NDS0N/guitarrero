@@ -51,7 +51,53 @@ final class StudioCheck {
         }
         JSONArray c = o.getJSONArray("check");
         for (int i = 0; i < c.length(); i++) must(Edit.check(c.getJSONArray(i).optJSONObject(0)) == c.getJSONArray(i).getBoolean(1), "conferir o mapa " + i);
+        JSONArray desks = o.getJSONArray("desks");
+        for (int i = 0; i < desks.length(); i++) n += desk(desks.getJSONObject(i), i);
+        // O que o editor não conhece (baixo, letra, o que vier) atravessa sem mudar
+        JSONObject more = new JSONObject(all.getJSONObject(1).getJSONObject("chart").toString()).put("parts", new JSONObject("{\"bass\":{\"notes\":[[],[],[],[[2500,0,0,1,1,1,1]]],\"outra\":1}}")).put("futuro", new JSONObject("{\"x\":[1.5,null,\"é\"]}"));
+        Desk m = new Desk(more);
+        must((m.tap(5 * 192, 2, 10) || m.erase()) && m.dirty, "editar");
+        JSONObject kept = m.out();
+        must(kept.length() == more.length(), "campos a mais ou a menos");
+        for (String k : more.keySet()) must(kept.get(k).toString().equals(more.get(k).toString()) == !k.equals("notes"), "editar a guitarra mexeu em " + k);
         System.out.println("  ok   edição: " + n + " passos iguais aos da web, " + c.length() + " mapas conferidos");
+    }
+
+    /** A mesa, gesto por gesto: mesma escolha, mesma resposta e, no fim, o mesmo arquivo. */
+    private static int desk(JSONObject x, int i) throws Exception {
+        JSONObject chart = x.getJSONObject("chart");
+        Desk d = new Desk(chart);
+        JSONArray steps = x.getJSONArray("steps");
+        for (int k = 0; k < steps.length(); k++) {
+            JSONArray s = steps.getJSONArray(k);
+            boolean r = true;
+            switch (s.getString(0)) {
+                case "tap": r = d.tap(s.getDouble(1), s.getInt(2), s.getInt(3)); break;
+                case "flip": r = d.flip(); break;
+                case "erase": r = d.erase(); break;
+                case "go": r = d.go(s.getInt(1), s.getInt(2)); break;
+                case "nudge": r = d.nudge(s.getInt(1), s.getInt(2)); break;
+                case "grow": r = d.grow(s.getInt(1)); break;
+                case "pull": d.pull(s.getDouble(1), s.getInt(2)); break;
+                case "rub": d.rub(s.getDouble(1)); break;
+                case "drop": r = d.drop(); break;
+                case "undo": r = d.undo(); break;
+                case "redo": r = d.redo(); break;
+                case "pick": d.pick(s.getInt(1)); break;
+                case "ease": r = d.ease(); break;
+                case "div": d.div = s.getInt(1); break;
+                default: d.saved(d.out());
+            }
+            JSONArray now = new JSONArray().put(r).put(d.dirty).put(d.d).put(d.tick).put(d.lane).put(d.atTick()).put(d.atLane()).put(d.note() == null ? JSONObject.NULL : new JSONArray(d.note())).put(d.on()), want = new JSONArray();
+            for (int j = s.length() - 9; j < s.length(); j++) want.put(s.get(j));
+            must(now.toString().equals(want.toString()), "mesa " + i + ", gesto " + k + " " + s + ": " + now);
+        }
+        JSONObject out = d.out();
+        must(new JSONArray(d.doc.notes).toString().equals(x.getJSONArray("notes").toString()) && out.getJSONArray("notes").toString().equals(x.getJSONArray("out").toString()), "mapa da mesa " + i + " diferente do da web");
+        must(Edit.since(out, 9000).getJSONArray("notes").toString().equals(x.getJSONArray("since").toString()) && d.past.size() == x.getInt("past"), "testar daqui " + i);
+        JSONArray l = x.getJSONArray("leaps");
+        for (int j = 0; j < l.length(); j++) must(Edit.leap(Library.ints(chart.getJSONArray("bars")), l.getJSONArray(j).getInt(0), l.getJSONArray(j).getInt(1)) == l.getJSONArray(j).getInt(2), "compasso " + l.getJSONArray(j));
+        return steps.length();
     }
 
     private static void clean(File d) { File[] l = d.listFiles(); if (l != null) for (File f : l) { clean(f); f.delete(); } }

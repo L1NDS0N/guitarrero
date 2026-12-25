@@ -243,6 +243,7 @@ export class Talk {
     let ok = !!f, box = this.box;
     if (ctx && f && !box) {
       try {
+        this.wiring = true;         // até o filtro entrar, nada vai: a voz normal não escapa
         await (this.loading ??= ready(ctx));
         if (ctx !== this.ctx) return;
         if (!(box = this.box)) {
@@ -256,8 +257,10 @@ export class Talk {
       } catch (e) { this.loading = null; ok = false; this.on('log', `filtro: ${e.message}`); }
     }
     if (ctx !== this.ctx || f !== this.conf.filter) return;             // trocaram no meio: a chamada mais nova resolve
+    this.wiring = false;
     if (f && (this.broken || ctx && ctx.state !== 'running')) ok = false;
-    if (ctx && f && !ok) this.#mic('plano');
+    if (ctx && f && !ok) this.#mic('plano'); else if (this.flat) this.#mic();
+    this.flat = !!ctx && !!f && !ok;
     this.using = ctx && ok ? f : 0;
     this.box?.node.port.postMessage({ f: this.using });
     this.on('filter', { f: this.using, ok: ok || !f || !ctx });
@@ -274,7 +277,7 @@ export class Talk {
     this.box?.node.port.postMessage({ done: true });
     this.ctx?.close();
     this.mic = this.track = this.ctx = this.meter = this.box = this.loading = null;
-    this.broken = false;
+    this.broken = this.wiring = this.flat = false;
     this.using = 0; this.#tell();
     this.gate = new Gate();
     this.sender?.replaceTrack(null).catch(() => {});
@@ -295,7 +298,7 @@ export class Talk {
     for (const v of this.buf) sum += v * v;
     const t = performance.now(), db = Math.max(-90, 10 * Math.log10(sum / this.buf.length + 1e-9));
     const open = this.gate.step(db, this.conf.level, t), on = !this.trial && (this.conf.mode === 'auto' ? open : !!this.pressed);
-    const go = on && !!this.theirs?.on, box = this.box;  // para quem não ouve, nada é enviado
+    const go = on && !!this.theirs?.on && !this.wiring, box = this.box;  // para quem não ouve, nada é enviado
     this.track.enabled = go && !this.using;
     if (box) {                      // a porta fica antes do filtro, e a trilha espera o eco acabar
       if (box.open !== (box.open = go && !!this.using)) box.node.port.postMessage({ open: box.open });

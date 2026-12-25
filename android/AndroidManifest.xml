@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.guitarrero" android:installLocation="auto">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Salas na mesma Wi-Fi: ver o endereço da rede e receber o broadcast que acha as salas. Nenhuma pede confirmação -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Atualizar o próprio jogo: do Android 12 em diante, sem perguntar de novo depois da primeira vez -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

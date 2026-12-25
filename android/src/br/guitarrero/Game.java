@@ -303,7 +303,7 @@ final class Game implements Rules.Events {
         record = !rules.failed() && !auto && rules.score > Long.parseLong(old[0]);
         if (record) host.save(bestKey(song), rules.score + " " + Math.max(rules.stars(), Integer.parseInt(old[1])));
         headline = rules.failed() ? words.pick("over") : words.rate(rules.pct());
-        if (rules.failed()) snd.fx("gameover", 1, 0.9f);
+        if (rules.failed()) { snd.fx("gameover", 1, 0.9f); goAt = frameT + 1000; }   // depois da tranca: "taca o pau, doido!"
         clearInput();
         screen = Screen.END;
         host.log("END " + song.id + " " + rules.hits + "/" + rules.notes.length + " misses " + rules.misses + " score " + rules.score);
@@ -311,7 +311,7 @@ final class Game implements Rules.Events {
 
     /* ---------------------------------------------- quadro */
 
-    private long frameT;
+    private long frameT, goAt;                       // goAt: hora do "taca o pau" no game over (0 = nada)
 
     void frame(Canvas c, long t) {
         frameT = t;
@@ -367,6 +367,8 @@ final class Game implements Rules.Events {
         }
         yard.beat = t / 520.0; yard.mult = 3; yard.starOn = yard.scared = yard.solo = yard.sing = false; yard.menu = true;
         yard.fail = screen == Screen.END && (rules.failed() || over != null && over.optBoolean("failed"));
+        if (screen != Screen.END) goAt = 0;
+        else if (goAt != 0 && t >= goAt) { goAt = 0; snd.fx("go", 1, 0.8f); }
         yard.draw(t);
         buttons.clear();
         moved = false;

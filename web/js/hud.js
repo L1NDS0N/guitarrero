@@ -1,0 +1,300 @@
+// A HUD: boca de teatro com cortina, botija de moedas, balança com o galo e Seu Zé no trapézio (tools/hud_art.py). O que cada peça faz se decide em props.js.
+import { spr, glow, piece, bit, hudMarks, W, H, HUD_K, side } from './art.js';
+import { chordAt, chordColor } from './chords.js';
+import { SP_MIN } from './game.js';
+import { Props, tall, drop, FIRE, EMBER, COAL, WOOD, SING, OFFER, PULL } from './props.js';
+
+export const INK = ['40,230,80', '255,50,50', '255,220,40', '60,130,255', '255,145,30', '186,70,255'];
+export const PICK = { 2: [0, 3], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5] };   // cor de cada pista
+export const SCROLL = 15000, BAR = { w: 521, h: 28 };       // a barra mostra os últimos 15 s
+const LEFT = 0, RIGHT = 1, TAU = Math.PI * 2;
+export const props = new Props();
+let drape = null, song = null;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+
+export function resetHud() { props.reset(); song = null; }
+
+/** Número ou palavra pintada na madeira: uma sombra funda e a tinta por cima. */
+export function painted(c, s, x, y, size, color, align = 'center', font = 'Germania One') {
+  c.font = `${size}px "${font}"`; c.textAlign = align; c.textBaseline = 'middle';
+  c.fillStyle = 'rgba(18,6,3,.85)'; c.fillText(s, x + size * 0.03, y + size * 0.075 + 0.5);
+  c.fillStyle = color; c.fillText(s, x, y);
+}
+const fitted = (c, s, size, room, font = 'Germania One') => { c.font = `${size}px "${font}"`; return size * Math.min(1, room / c.measureText(s).width); };
+function rope(c, x0, y0, x1, y1, w = 1.6) {
+  c.lineCap = 'butt';
+  for (const [d, s] of [[w + 1.2, '#26140c'], [w, '#ba8648']]) { c.lineWidth = d; c.strokeStyle = s; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }
+}
+
+/* ------------------------------------------------ moldura */
+
+// O pano é pintado uma vez só, com cinco repetições das pregas, e depois só se estica
+function cloth() {
+  const w = 160, h = 332, k = 2, cv = new OffscreenCanvas(w * k, h * k), g = cv.getContext('2d');
+  g.scale(k, k);
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0);
+  for (let i = 0; i <= 24; i++) g.lineTo(w * (0.86 + 0.14 * Math.cos(i / 24 * 3.3)), h * i / 24);
+  g.lineTo(0, h); g.clip();
+  for (let i = 0; i < 5; i++) { bit(g, 'CURTAIN', i * 32, 0, 32.3, h); bit(g, 'HEM', i * 32, h - 15, 32.3, 15); }
+  const s = g.createLinearGradient(0, 0, 0, h);
+  s.addColorStop(0, 'rgba(8,0,4,.72)'); s.addColorStop(0.14, 'rgba(8,0,4,.12)'); s.addColorStop(0.7, 'rgba(8,0,4,0)'); s.addColorStop(1, 'rgba(8,0,4,.35)');
+  g.fillStyle = s; g.fillRect(0, 0, w, h);
+  return cv;
+}
+/** Uma banda da cortina, presa na beirada da tela; w é quanto ela cobre. */
+export function curtain(c, s, w) {
+  drape ??= cloth();
+  c.save(); c.translate(s === RIGHT ? W + side() : -side(), 28); if (s === RIGHT) c.scale(-1, 1);
+  c.drawImage(drape, 0, 0, w, H - 28);
+  c.restore();
+}
+/** Sem faixa vazia ao lado, a cortina encolhe até a franja. */
+export const openWidth = () => clamp(side(), 14, 66);
+
+function lintel(c) {
+  const n = 96;
+  for (let x = -Math.ceil(side() / n + 0.5) * n; x < W + side(); x += n) bit(c, 'LINTEL', x, 0, n + 0.3, 31);
+}
+
+function frame(c, x, w) {                                   // as pontas da moldura ficam; o meio estica
+  bit(c, 'FRAME', x, 0, 12, BAR.h, 0, 12);
+  bit(c, 'FRAME', x + 12, 0, w - 24, BAR.h, 12, 52);
+  bit(c, 'FRAME', x + w - 12, 0, 12, BAR.h, 64, 12);
+}
+
+/** Os últimos 15 s, cada nota com a altura da duração dela, e embaixo a música inteira, com falhas nos erros. */
+function drawBar(c, p, now, len) {
+  const x = W / 2 - BAR.w / 2, x0 = x + 7, x1 = x + BAR.w - 7, y = 21.4, h = 17.6, lw = 4.4;
+  frame(c, x, BAR.w);
+  c.fillStyle = 'rgba(190,120,70,.20)'; c.fillRect(x0, y - h * tall(300), x1 - x0, 0.5); c.fillRect(x0, y - h, x1 - x0, 0.5);
+  const at = ms => x1 - (now - ms) / SCROLL * (x1 - x0);
+  let i = p.first;
+  while (i < p.notes.length && p.notes[i].ms <= now + 110) i++;
+  for (i--; i >= 0 && at(p.notes[i].ms) >= x0; i--) {
+    const n = p.notes[i];
+    if (n.st !== 1 && n.st !== 2) continue;
+    let k = 0;
+    for (let l = 0; l < p.lanes; l++) if (n.mask >> l & 1) {
+      const u = Math.min(x1 - lw, at(n.ms) + k++ * (lw + 0.9)), on = p.hold[l] === n, got = on ? now - n.ms : (n.end?.[l] ?? n.ms) - n.ms, rgb = `rgb(${INK[PICK[p.lanes][l]]})`;
+      if (n.st === 2) stick(c, u, y, tall(n.sus) * h, lw, '#62544e');
+      else if (on || !n.sus || got >= n.sus - 120) stick(c, u, y, tall(on ? got : n.sus) * h, lw, rgb);
+      else {                                                // soltou no meio: a barra se parte ali
+        const a = tall(got) * h, b = tall(n.sus) * h;
+        stick(c, u, y - a - 1.2, Math.max(1, b - a - 1.2), lw, '#62544e'); stick(c, u, y, a, lw, rgb);
+      }
+    }
+  }
+  c.fillStyle = '#ffe8aa'; c.fillRect(x1 - 0.5, 3, 1.2, 19);
+  whole(c, p, now, len, x0, x1);
+}
+function stick(c, x, y, h, w, color) {
+  c.fillStyle = 'rgba(10,4,2,.75)'; c.fillRect(x - 0.4, y - h - 0.4, w + 0.8, h + 0.8);
+  c.fillStyle = color; c.fillRect(x, y - h, w, h);
+  c.fillStyle = 'rgba(255,255,255,.34)'; c.fillRect(x + 0.4, y - h + 0.4, 0.8, Math.max(0, h - 0.8));
+}
+function whole(c, p, now, len, x0, x1) {
+  const w = x1 - x0, k = 2, at = ms => clamp(ms / len, 0, 1) * w;
+  if (song?.p !== p) { const cv = new OffscreenCanvas(w * k, 2 * k); song = { p, cv, g: cv.getContext('2d'), i: 0 }; }
+  for (; song.i < p.first; song.i++) if (p.notes[song.i].st === 2) { song.g.fillStyle = '#5a4438'; song.g.fillRect(at(p.notes[song.i].ms) * k - 1.5, 0, 4, 2 * k); }
+  const u = at(now);
+  c.fillStyle = '#eeb04e'; c.fillRect(x0, 23.7, u, 1.8);
+  c.drawImage(song.cv, x0, 23.7, w, 1.8);
+  c.fillStyle = '#fff4ce'; c.fillRect(x0 + u - 1, 22.9, 2, 3.4);
+}
+/** Sem a barra, só o pavio: o andamento da música. */
+function fuse(c, now, len) {
+  const w = BAR.w * clamp(now / len, 0, 1), x = W / 2 - BAR.w / 2;
+  c.fillStyle = '#3c2014'; c.fillRect(x, 13, w, 3);
+  c.fillStyle = '#d8b070'; c.fillRect(x + w, 13, BAR.w - w, 3);
+  c.globalCompositeOperation = 'lighter'; glow(c, x + w, 14.5, 12, '255,150,50', 0.9); c.globalCompositeOperation = 'source-over';
+}
+
+/** Cinco medalhões: dois acordes que passaram, sem cor; o de agora, maior; os dois próximos. */
+export function medals(c, list, now, x, y) {
+  const i = chordAt(list, now);
+  [[-2, -46, 8.8, 0.7], [-1, -25.5, 8.8, 0.85], [0, 0, 12.6, 1], [1, 25.5, 8.8, 1], [2, 46, 8.8, 0.9]].forEach(([d, dx, r, a]) => {
+    const h = list[i + d];
+    if (!h || (i < 0 && d < 1)) return;
+    const rgb = `rgb(${chordColor(h[1])})`;
+    c.globalAlpha = a;
+    bit(c, d ? 'DISC' : 'DISC_ON', x + dx - r * 14 / 13, y - r * 14 / 13, r * 28 / 13, r * 28 / 13);
+    if (d >= 0) { c.lineWidth = d ? 1 : 1.5; c.strokeStyle = rgb; c.beginPath(); c.arc(x + dx, y, r * 0.88, 0, TAU); c.stroke(); }
+    painted(c, h[1], x + dx, y + 0.4, fitted(c, h[1], r * 1.12, r * 1.5), d < 0 ? '#b5aaa2' : d ? rgb : '#fff0d0');
+    c.globalAlpha = 1;
+  });
+}
+
+/* ------------------------------------------------ peças: x, y é onde cai o canto da imagem do conjunto; s, pontos da tela por ponto da folha */
+
+const smoke = (c, x, y, s, now, a) => { for (let i = 0; i < 4; i++) { const k = (now / 2600 + i / 4) % 1; glow(c, x + Math.sin(k * 5 + i * 2) * 8 * s, y - k * 110 * s, (14 + 34 * k) * s, '150,142,140', a * Math.sin(Math.PI * k)); } };
+
+export function drawScale(c, p, x, y, s, now) {
+  const m = hudMarks.S, r = props.needle, t = (r - 0.5) * 0.62, at = (q, dy = 0) => [x + q[0] * s, y + (q[1] + dy) * s], put = (n, dx = 0, dy = 0) => piece(c, n, x + dx * s, y + dy * s, s);
+  const down = t * 45.6, tilt = -t * 0.45, lift = Math.abs(t) * 0;
+  put('S_PLATE0', 0, down); put('S_PLATE1', 0, -down);
+  const kind = props.fire, step = [m.log_x[0] - m.log[0], m.log_z[1] - m.log[1]], [px, py] = at(m.fire, down);
+  if (kind === FIRE && !props.out) { c.globalCompositeOperation = 'lighter'; glow(c, px, py, 105 * s, p.spOn ? '40,120,255' : '255,120,30', 0.42); c.globalCompositeOperation = 'source-over'; }
+  [[0, -1], [0, 0], [0, 1], [1, -0.5], [1, 0.5], [2, 0]].slice(0, props.logs).forEach(([row, col]) => put(`S_LOG${props.out ? COAL : kind}`, col * step[0], down + row * step[1]));
+  if (props.out || kind === COAL) smoke(c, px, py, s, now, 0.30);
+  if (kind === EMBER && !props.out) { smoke(c, px, py, s, now, 0.10); c.globalCompositeOperation = 'lighter'; glow(c, px, py + 14 * s, 66 * s, '255,70,16', 0.26 + 0.08 * Math.sin(now / 420)); c.globalCompositeOperation = 'source-over'; }
+  if (kind === FIRE && !props.out) {
+    const f = now / 90 | 0, id = `BONFIRE${p.spOn ? '_SP' : ''}`;
+    c.globalCompositeOperation = 'lighter';
+    spr(c, `${id}${f % 6}`, px - 68 * s, py - 132 * s, 136 * s, 170 * s);
+    c.globalAlpha = 0.7; spr(c, `${id}${(f + 3) % 6}`, px - 62 * s, py - 72 * s, 104 * s, 116 * s); c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+  }
+  put('S_BASE');
+  c.save();
+  c.translate(...at(m.pivot)); c.rotate(tilt);
+  const [ox, oy] = [-m.pivot[0] * s, (-m.pivot[1] + lift) * s];
+  piece(c, 'S_BEAM', ox, oy, s);
+  if (props.out) c.rotate(1.25);                            // perdeu: o galo tomba
+  else if (props.cock === SING) c.translate(0, -Math.abs(Math.sin(now / 130)) * 3 * s);
+  piece(c, `S_COCK${props.out ? 3 : props.cock}`, ox, oy, s);
+  c.restore();
+  c.save();
+  c.translate(...at(m.needle)); c.rotate(clamp((r - 0.5) * Math.PI + Math.sin(now / 60) * 0.02, -1.5, 1.5));
+  piece(c, 'S_NEEDLE', -m.needle[0] * s, -m.needle[1] * s, s);
+  c.restore();
+  if (p.rock < 333 && !props.out && now % 700 < 350) { c.globalCompositeOperation = 'lighter'; glow(c, x + m.needle[0] * s, y + (m.needle[1] - 40) * s, 110 * s, '255,40,10', 0.42); c.globalCompositeOperation = 'source-over'; }
+}
+
+/** from: de que altura as moedas caem. */
+export function drawJar(c, p, x, y, s, now, from) {
+  const m = hudMarks.J, mx = x + m.mouth[0] * s, my = y + m.mouth[1] * s;
+  piece(c, 'J_POT', x, y, s);
+  if (props.gold === 5) { c.globalCompositeOperation = 'lighter'; glow(c, mx, my - 20 * s, 130 * s, '255,170,50', 0.22 + 0.06 * Math.sin(now / 500)); c.globalCompositeOperation = 'source-over'; }
+  for (const o of props.coins) {
+    const k = drop(o, now), z = [40, 60, 48][o.size] * s, cx = mx + [-22, 20, -4][o.side] * s, cy = from + (my - from) * k;
+    for (let i = 0; i < (o.size === 2 ? 4 : 1); i++) piece(c, `J_COIN${(now / 60 + i + o.side | 0) % 3}`, cx + [0, 26, -24, 6][i] * s - z / 2, cy - [0, 22, 30, 52][i] * s - z / 2, z / 120);
+  }
+  if (props.gold) piece(c, `J_GOLD${props.gold}`, x, y, s);
+}
+
+/** A cachaça vai até o nível; lá em cima, o menisco. */
+function liquor(c, id, lv, x, y, s) {
+  const m = hudMarks.Z, z = 0.07 + 1.52 * lv, top = m.bottom[1] + (m.full[1] - m.bottom[1]) * lv;
+  piece(c, id, x, y, s, top);
+  return [top, (z < 1.08 ? 0.385 : z < 1.32 ? 0.385 - (z - 1.08) * 0.21 : z < 1.56 ? 0.335 - (z - 1.32) * 0.75 : 0.15) * 70];
+}
+
+/** Um pêndulo só, preso na verga: tábua, Seu Zé, alambique e garrafa. As pernas repetem com atraso. */
+export function drawZe(c, p, x, y, s, now) {
+  const m = hudMarks.Z, a = props.swing * Math.PI / 180, ang = a * Math.sin(props.phase), arm = props.arm, live = props.glow(p), ready = p.sp >= SP_MIN || p.spOn, put = n => piece(c, n, 0, 0, 1);
+  c.save();
+  c.translate(x + m.top[0] * s, y + m.top[1] * s); c.scale(s, s); c.rotate(-ang); c.translate(-m.top[0], -m.top[1]);
+  const line = (q, dx) => { c.lineWidth = 2.6; c.strokeStyle = 'rgba(222,196,150,.62)'; c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(q[0] + dx, m.top[1]); c.stroke(); };
+  for (const q of [m.rope0, m.rope1]) rope(c, q[0], q[1], q[0], m.top[1], 5);
+  line(m.crown, -6);
+  put('Z_STILL');
+  c.globalCompositeOperation = 'lighter'; spr(c, `BONFIRE${(now / 110 | 0) % 6}`, m.fire[0] - 19, m.fire[1] - 38, 38, 46); c.globalCompositeOperation = 'source-over';
+  put('Z_BODY');
+  [0.7, 1].forEach((late, i) => {                          // o joelho fica na beirada da tábua; a canela é que balança
+    const dx = i * (m.legs[0] - m.knee[0]) * 2;
+    c.save(); c.translate(m.knee[0] + dx, m.knee[1]); c.rotate(ang - a * 2.1 * Math.sin(props.phase - late)); c.translate(-m.knee[0], -m.knee[1]);
+    put('Z_LEG'); c.restore();
+  });
+  c.save();                                                 // a cabeça acompanha; com raiva, treme
+  c.translate(m.neck[0], m.neck[1]); c.rotate(Math.sin(props.phase - 1.2) * a * 0.7 + (props.face === 0 ? Math.sin(now / 45) * 0.018 : props.face === 5 ? Math.sin(now / 150) * 0.05 : 0)); c.translate(-m.neck[0], -m.neck[1]);
+  put(`Z_HEAD${props.face}`); c.restore();
+  c.save();
+  if (arm === OFFER) c.translate(4, -17);
+  if (live) { const k = live * (0.92 + 0.08 * Math.sin(now / 320)); c.globalCompositeOperation = 'lighter'; glow(c, m.bottom[0], m.bottom[1] - 70, 130, '255,150,40', 0.34 * k); c.globalCompositeOperation = 'source-over'; }
+  const lv = clamp(props.level, 0, 1);
+  if (lv > 0.012) {
+    const [top, r] = liquor(c, 'Z_LIQUID', lv, 0, 0, 1);
+    if (live) { c.globalAlpha = live; liquor(c, 'Z_SHINE', lv, 0, 0, 1); c.globalAlpha = 1; }
+    c.fillStyle = `rgba(255,${190 + 40 * live | 0},${90 + 60 * live | 0},.85)`; c.beginPath(); c.ellipse(m.bottom[0], top, r, r * 0.13, 0, 0, TAU); c.fill();
+    if (arm === PULL) { c.fillStyle = 'rgba(255,176,60,.86)'; c.fillRect(m.spout[0] - 4.5, m.spout[1], 9, top - m.spout[1]); c.fillStyle = 'rgba(255,240,190,.7)'; c.fillRect(m.spout[0] - 2.5, m.spout[1], 2, top - m.spout[1]); }
+  }
+  put('Z_GLASS');
+  if (live) { c.globalAlpha = live; put('Z_LIT'); c.globalAlpha = 1; }
+  if (ready) {                                              // foguinho azul rente ao vidro
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.45 + 0.4 * live;
+    [[-34, 30, 58], [-17, 24, 40], [2, 26, 34], [20, 24, 42], [35, 30, 60]].forEach(([dx, w, h], i) => spr(c, `FLAME_SP${(now / 80 + i * 3 | 0) & 7}`, m.bottom[0] + dx - w / 2, m.bottom[1] + 8 - h * (0.6 + 0.4 * live), w, h * (0.6 + 0.4 * live)));
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  }
+  c.restore();
+  if (arm !== PULL && arm !== OFFER && !p.spOn) { const k = now / 1900 % 1; if (k < 0.5) { c.fillStyle = '#ffb63c'; c.beginPath(); c.ellipse(m.spout[0], m.spout[1] + 6 + (m.bottom[1] - 14 - m.spout[1]) * (k * 2) ** 2, 3, 5, 0, 0, TAU); c.fill(); } }
+  c.save(); c.translate(m.lever[0], m.lever[1]); c.rotate(arm === PULL ? -2.35 : 0); c.translate(-m.lever[0], -m.lever[1]); put('Z_LEVER'); c.restore();
+  put(`Z_ARM${arm}`);
+  line(m[`hand${arm}`], 110);                               // por fora da aba do chapéu: não raspa no rosto
+  c.restore();
+}
+
+/** Medalhão do multiplicador: os dez cravos acendem até dobrar. w: largura. */
+export function drawWheel(c, p, x, y, w, now) {
+  const u = w / 60, cx = x + w / 2, cy = y + w / 2, cheer = 1 - (now - p.doubled) / 700, m = `${p.mult}x`;
+  if (cheer > 0 && cheer <= 1) { c.globalCompositeOperation = 'lighter'; glow(c, cx, cy, w * 0.95, '255,160,60', cheer * 0.8); c.globalCompositeOperation = 'source-over'; }
+  bit(c, 'WHEEL', x, y, w, w);
+  for (let i = 0; i < p.leds; i++) { const a = -Math.PI / 2 + i * Math.PI / 5; bit(c, 'STUD', cx + (Math.cos(a) * 22.2 - 4) * u, cy + (Math.sin(a) * 22.2 - 4) * u, 8 * u, 8 * u); }
+  painted(c, m, cx, cy + 0.6, fitted(c, m, 21 * u, 29 * u, 'Sancreek'), ['#ffecc4', '#ffe45a', '#a8f090', '#ffb05c'][Math.min(3, p.level)], 'center', 'Sancreek');
+}
+export function drawRow(c, p, x, y, w) {
+  bit(c, 'ROW', x, y, w, w * 28 / 58);
+  painted(c, p.combo, x + w / 2, y + w * 0.175, w * 0.27, p.combo >= 50 ? '#ffd24a' : '#ffecc4');
+}
+export function drawScore(c, p, x, y, w) {
+  const s = p.score.toLocaleString('pt-BR');
+  bit(c, 'SCORE', x, y, w, w * 22 / 76);
+  painted(c, s, x + w / 2, y + w * 0.148, fitted(c, s, w * 0.225, w * 0.84), '#ffecc4');
+}
+
+export const POWER_ART = { breu: 'POW_BREU', corda: 'POW_CORDA', susto: 'LOBO0' };
+/** No duelo, os feitiços guardados ficam pendurados no lugar do trapézio. */
+function slots(c, p, x, y, now) {
+  p.powers.forEach((k, i) => {
+    const s = i ? 34 : 50, u = x - (i ? 14 + i * 38 : 0) - s, v = y;
+    for (const q of [0.2, 0.8]) rope(c, u + s * q, 28, u + s * q, v + 3);
+    bit(c, 'SLOT', u, v, s, s); spr(c, POWER_ART[k], u + s * 0.13, v + s * 0.13, s * 0.74, s * 0.74);
+  });
+  if (p.powers.length && now % 900 < 600) bit(c, 'USE', x - 52, y + 53, 54, 20);
+}
+
+/** Placar da outra pessoa da sala. */
+export function drawMate(c, p, mate, x, y, w) {
+  const u = w / 112;
+  bit(c, 'MATE', x, y, w, 46 * u);
+  painted(c, mate.name, x + 9 * u, y + 12 * u, fitted(c, mate.name, 11.5 * u, 76 * u), mate.online ? '#ffe6b0' : '#a89a8a', 'left');
+  if (mate.talking) for (let i = 0; i < 3; i++) { const h = (5 + 4 * Math.abs(Math.sin(performance.now() / 90 + i * 1.7))) * u; c.fillStyle = '#9fe06a'; c.fillRect(x + (90 + i * 5) * u, y + 12 * u - h / 2, 3 * u, h); }
+  const s = mate.score.toLocaleString('pt-BR'), k = mate.online ? `${mate.mult}x` : 'caiu';
+  painted(c, k, x + 9 * u, y + 28 * u, fitted(c, k, 14 * u, 26 * u), '#ffd8a0', 'left');
+  painted(c, s, x + 103 * u, y + 28 * u, fitted(c, s, 14 * u, 64 * u), '#ffe6b0', 'right');
+  if (p.mode === 'dupla') painted(c, `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`, x + 9 * u, y + 39 * u, 8.5 * u, '#ffd36a', 'left');
+  else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x + 9 * u, y + 37 * u, 94 * u, 4 * u); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(x + 9 * u, y + 37 * u, 94 * u * mate.rock / 1000, 4 * u); }
+}
+
+/* ------------------------------------------------ tudo junto */
+
+/** Escala e canto de cada conjunto. s: pontos da tela por ponto da folha de peças. */
+export const ZE = 0.2585, SCALE = 0.257, JAR = 0.271;
+/** fall: 0 as peças estão fora da tela, 1 no lugar; open: 0 cortina fechada, 1 aberta. */
+export function drawStage(c, p, now, len, mate, { bar, fall = 1, open = 1 }) {
+  const x0 = -side(), x1 = W + side(), up = -(1 - soft(fall)) * 260, low = (1 - soft(fall)) * 130, w = openWidth();
+  const pull = w + (Math.min(w + 46, W * 0.16) - w) * soft(props.drape) * +(p.rock < 333 || props.drape > 0.02);
+  if (open >= 1) for (const s of [LEFT, RIGHT]) curtain(c, s, pull);
+  if (fall > 0) {
+    for (const x of [21, 47]) rope(c, x0 + x, 20, x0 + x, 100 + up);
+    drawWheel(c, p, x0 + 5, 33 + up, 58, now); drawRow(c, p, x0 + 6, 90 + up, 57);
+    drawJar(c, p, x0 - 16, 248 + low, JAR, now, 118);
+    drawScore(c, p, x0 + 6, 336 + low, 76);
+    drawScale(c, p, x1 - 129, 249 + low, SCALE, now);
+    if (p.mode === 'duelo') slots(c, p, x1 - 8, 92 + up, now);
+    else {
+      drawZe(c, p, x1 - 140, 17.5 + up, ZE, now);
+      if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) { c.globalCompositeOperation = 'lighter'; glow(c, x1 - 80, 186 + up, 44, '20,90,220', 0.6); c.globalCompositeOperation = 'source-over'; bit(c, 'USE', x1 - 107, 176 + up, 54, 20); }
+    }
+    if (mate) drawMate(c, p, mate, x0 + 5, 122 + up, 100);
+  }
+  if (open < 1) shut(c, open);
+  lintel(c);
+  if (bar) drawBar(c, p, now, len); else fuse(c, now, len);
+}
+/** Cortina correndo: 0 fechada, 1 aberta. */
+export function shut(c, open) {
+  const w = openWidth(), all = (W / 2 + side()) * 1.17;
+  for (const s of [LEFT, RIGHT]) curtain(c, s, all + (w - all) * open);
+}
+export { lintel, SP_MIN as READY };
+export const hudScale = () => HUD_K;

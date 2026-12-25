@@ -1,5 +1,5 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
-import { loadArt, logo, fit, pace, sharpness, keepSharp, W, H } from './art.js';
+import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
 import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView } from './view.js';
 import { Play } from './game.js';
@@ -336,7 +336,9 @@ function frame(t) {
   requestAnimationFrame(frame);
   pace(t);
   fit(yardGL() ? [$('#quintal'), canvas] : [canvas], screen !== 'jogo');
-  c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  const u = canvas.height / H;
+  c.setTransform(u, 0, 0, u, side() * u, 0);
+  c.clearRect(-side(), 0, W + 2 * side(), H);
   c.imageSmoothingEnabled = yardGL();
   if (screen === 'jogo') {
     const now = snd.position() - opt.offset, { held, down, cmds, swipes } = input.read();
@@ -728,13 +730,13 @@ function setupDisc() {
 /* ------------------------------------------------ toque */
 
 function toCanvas(e) {
-  const r = canvas.getBoundingClientRect(), k = Math.min(r.width / W, r.height / H);
+  const r = canvas.getBoundingClientRect(), k = Math.min(r.width / (W + 2 * side()), r.height / H);
   return [(e.clientX - r.left - (r.width - W * k) / 2) / k, (e.clientY - r.top - (r.height - H * k) / 2) / k];
 }
 canvas.addEventListener('pointerdown', e => {
   if (screen !== 'jogo') return;
   const [x, y] = toCanvas(e);
-  if (x > 555 && y > 120 && y < 272) return input.cmds.push('star');
+  if (x > Math.max(555, W + side() - 140) && y > 66 && y < 215) return input.cmds.push('star');
   const l = y > 150 ? laneAt(x, play.lanes) : null;
   if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
   e.preventDefault();

@@ -109,7 +109,6 @@ export function drawYard(c, t, s) {
     cost += (performance.now() - t0 - cost) / 30;
   }
   if (!gl) return c.drawImage(back, 0, 0, W, H);
-  c.clearRect(0, 0, W, H);
   gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
   gl.uniform2f(main.size, SW, SH);
   gl.bindVertexArray(main.vao);

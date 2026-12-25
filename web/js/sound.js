@@ -12,18 +12,22 @@ export async function wake() {
   if (ctx.state !== 'running') await ctx.resume();
 }
 
-function shot(name, rate = 1, vol = 1, loop = false) {
+function shot(name, rate = 1, vol = 1, loop = false, delay = 0) {
   if (!ctx || !fx[name]) return null;
   const s = ctx.createBufferSource(), g = ctx.createGain();
   s.buffer = fx[name]; s.playbackRate.value = rate; s.loop = loop; g.gain.value = vol;
   s.connect(g).connect(ctx.destination);
-  s.start();
+  s.start(ctx.currentTime + delay);
   return { s, g };
 }
 export const play = shot;
 
 // Uivo e "taca o pau, doido!", quando a garrafa quebra
 export function star() { shot('starpower', 1, 0.6); shot('go', 1, 0.75); }
+
+// Game over: a pancada e, passada a tranca, o "taca o pau, doido!"
+let goNode = null;
+export function over() { shot('gameover', 1, 0.9); goNode = shot('go', 1, 0.8, false, 1.0); }
 
 // O "IUUUH!" muda de tom a cada erro e não atropela o anterior
 export function miss() {
@@ -104,6 +108,7 @@ export async function load(url, onProgress, signal) {
 
 export function start(at = 0, delay = 0) {                      // delay em ms: largada combinada das salas
   stop();
+  try { goNode?.s.stop(); } catch { /* já tinha acabado */ } goNode = null;   // "de novo" antes do grito: não entra na música
   node = ctx.createBufferSource();
   node.buffer = buf;
   node.connect(duck);

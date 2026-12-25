@@ -657,6 +657,8 @@ public final class Check {
         must(p.g.screen == Game.Screen.PLAY && Math.abs(p.snd.pos - at) < 60, "voltar da pausa: " + at + " -> " + p.snd.pos);
         while (p.g.screen == Game.Screen.PLAY) p.step(33);                                       // ninguém toca
         must(p.g.rules.failed() && p.snd.fx.contains("miss") && p.snd.fx.contains("gameover"), "fim de jogo: " + p.snd.fx);
+        for (int i = 0; i < 70; i++) p.step(16);                                                // passada a tranca, o "taca o pau"
+        must(p.snd.fx.lastIndexOf("go") > p.snd.fx.indexOf("gameover"), "taca o pau no fim de jogo: " + p.snd.fx);
         p.step(16); p.shot("fim-de-jogo");
         said("over", p.g.headline); said("danger", p.g.saying());
         p.g.key(Game.Key.BACK); p.step(16);

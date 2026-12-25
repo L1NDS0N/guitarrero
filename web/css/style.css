@@ -36,14 +36,15 @@ button:disabled { opacity: .5; cursor: default; }
 .retrato { left: calc(var(--x) * 332); width: calc(var(--x) * 172); }
 .retrato img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #itens, #lista { height: calc(var(--y) * (var(--linha) * 6 + 1)); }
-#lista { list-style: none; margin: 0; padding: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--urucum) transparent; }
+#lista { list-style: none; margin: 0; padding: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--urucum) transparent; margin-left: calc(var(--x) * -40); padding-left: calc(var(--x) * 40); }
 #menu button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; min-height: 0; white-space: nowrap; }
 #menu button:active { transform: none; }
-#menu .linha { display: flex; align-items: center; justify-content: space-between; width: 100%; height: calc(var(--y) * var(--linha)); padding: 0 calc(var(--x) * 6) 0 calc(var(--x) * 4); text-align: left; }
+#menu .linha { position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; height: calc(var(--y) * var(--linha)); padding: 0 calc(var(--x) * 6) 0 calc(var(--x) * 4); text-align: left; }
 #menu .linha :is(span, small), #resumo, #dica { transform: scaleX(.8125); transform-origin: 0 50%; }
+#menu .linha[aria-current="true"]::before { content: ""; position: absolute; left: calc(var(--x) * -38); width: calc(var(--x) * 46); height: calc(var(--y) * 15); background: var(--flecha) 50% / 100% 100%; pointer-events: none; }
 #menu .linha small { font-size: .8em; transform-origin: 100% 50%; }
 /* a linha escolhida é a barra de urucum, com letra clara de contorno preto, como no console */
-#menu .linha[aria-current="true"], #ajustes button:focus-visible { color: var(--cal); background: #b2341c; outline: 0; paint-order: stroke fill; -webkit-text-stroke: calc(var(--y) * 1.8) #140a0c; }
+#menu .linha[aria-current="true"], #ajustes button:focus-visible { color: var(--cal); background: var(--tira) 50% / 100% 100%; outline: 0; paint-order: stroke fill; -webkit-text-stroke: calc(var(--y) * 1.8) #140a0c; }
 .nota { height: calc(var(--y) * var(--pe)); border-top: calc(var(--y)) solid #1a100e; }
 #dica { margin: calc(var(--y) * 7) 0 0 calc(var(--x) * 4); border: 0; color: #96221a; white-space: nowrap; }
 #menu > .escolha::after { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--y) * (var(--linha) * 6 + 2)); height: var(--y); background: #1a100e; }
@@ -126,6 +127,12 @@ dialog h2 { font-size: 1.7rem; }
 summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px solid rgba(42, 21, 16, .35); }
 #rom ol { margin: 0 0 10px; padding-left: 24px; }
 
+/* A fogueira clareia os papéis de baixo, tremendo */
+.retrato::after, .escolha::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; mix-blend-mode: soft-light;
+  background: radial-gradient(120% 80% at 60% 112%, rgba(255, 150, 50, .95), rgba(255, 110, 30, .25) 55%, rgba(20, 6, 20, .45)); animation: fogueira 1.7s steps(9) infinite; }
+@keyframes fogueira { 0%, 100% { opacity: .75; } 22% { opacity: 1; } 41% { opacity: .68; } 63% { opacity: .92; } 80% { opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .retrato::after, .escolha::before { animation: none; } }
+
 /* Dedo: linhas mais altas, e os botões no lugar das dicas de teclado */
 @media (pointer: coarse), (max-aspect-ratio: 1/1) {
   #menu { --linha: 22; --topo: 46; --pe: 36; }
@@ -137,8 +144,8 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #dica { margin-top: calc(var(--y) * 12); }
   .retrato { height: calc(var(--y) * 156); }
   #menu footer { left: calc(var(--x) * 332); right: calc(var(--x) * 8); top: calc(var(--y) * 208); gap: calc(var(--x) * 8); text-shadow: none; }
-  #menu footer button { flex: 1; font-size: calc(var(--y) * 9.6); height: calc(var(--y) * 28); color: var(--cal); background: #5b3016 var(--madeira) 0 0 / 160px; box-shadow: inset 0 0 0 2px #1d0d06; text-shadow: 0 2px 2px #000; }
-  #menu #tocar { background: var(--urucum); }
+  #menu footer button { flex: 1; font-size: calc(var(--y) * 9.6); height: calc(var(--y) * 28); color: var(--cal); background: var(--tabua) 50% / 100% 100%; filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, .5)); text-shadow: 0 2px 2px #000; }
+  #menu #tocar { background-image: var(--tabua-viva); }
 }
 /* Em pé: a mesma folha, uma parte embaixo da outra */
 @media (max-aspect-ratio: 1/1) {

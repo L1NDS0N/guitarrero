@@ -85,8 +85,11 @@ apk-songs:
 test-android: apk
 	tests/android_test.sh
 
+# Discos dos testes: o robô na música de fábrica e as cinco de demo_songs.py
 disc-auto: build
-	$(PY) tools/build_disc.py --exe $(B)/guitar_auto.exe --assets $(B)/gen --work $(B)/disc_auto --out $(B)/auto/guitarrero_auto --no-chd
+	$(PY) tools/build_disc.py --exe $(B)/guitar_auto.exe --assets $(B)/gen --work $(B)/disc_casa --out $(B)/auto/casa_auto --no-chd
+	$(PY) tools/build_disc.py --demo --exe $(B)/guitar.exe --assets $(B)/gen --work $(B)/disc_demo --out $(B)/teste/guitarrero
+	$(PY) tools/build_disc.py --demo --exe $(B)/guitar_auto.exe --assets $(B)/gen --work $(B)/disc_auto --out $(B)/auto/guitarrero_auto --no-chd
 
 test-e2e: disc disc-auto
 	tests/run_e2e.sh

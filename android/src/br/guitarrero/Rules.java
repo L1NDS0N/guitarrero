@@ -45,7 +45,11 @@ final class Rules {
     final int[] cord;                                       // o que aconteceu por último em cada corda (Cords) e quando
     final double[] cordAt;
     Note armed;
-    private final double[] swiped = {-1e9, -1e9, -1e9, -1e9};
+    private final boolean[] swiped = new boolean[4];       // por lado: para o meio, para cima; só depois de apertar
+    /** Pino que saiu da esteira arrastado (ok) ou que escapou da mão: só para desenhar. */
+    static final class Gone { int l, dir; boolean ok; double t; }
+    final java.util.ArrayDeque<Gone> gone = new java.util.ArrayDeque<>();
+    double slipFlash;
     double pulled = -1e9, bigAt = -1e9;                     // último arrastar completo; último acerto de 3 notas ou mais
 
     Rules(Note[] notes, int diff, int lanes, boolean auto, String mode, Events on) {
@@ -93,6 +97,7 @@ final class Rules {
         }
         score += 50L * (n.worth > 0 ? n.worth : chord) * mult();
         if (n.worth > 2 || chord > 2) bigAt = now;
+        if (n.pull != null && !n.soft) fly(n, true);
         rock(spOn ? 24 : 11);
         on.hit();
         if ((n.flags & SP_END) != 0) {
@@ -107,18 +112,35 @@ final class Rules {
     private void arm(Note n) {
         if (n.soft) hit(n);
         else { n.st = 3; for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) fresh[l] = -1; }
-        if (armed != null && !armed.soft) miss(armed);
+        if (armed != null && !armed.soft) slip(armed);
         armed = n; n.at = now;
     }
     private void drag(double t) {
         Note n = armed;
         if (n == null) return;
         boolean ok = true;
-        for (int s = 0; s < 2; s++) if (n.pull[s] != 0 && swiped[s * 2 + n.pull[s] - 1] < n.at - 250) ok = false;
+        boolean bad = false;
+        int down = 0;
+        for (int l = 0; l < lanes; l++) if ((held >> l & 1) != 0) down |= 1 << Thumbs.side(l, lanes);
+        for (int s = 0; s < 2; s++) {
+            int d = n.pull[s];
+            if (d == 0 || swiped[s * 2 + d - 1]) continue;
+            ok = false;
+            if (swiped[s * 2 + 2 - d] || (down >> s & 1) == 0) bad = true;      // outro lado, ou soltou sem arrastar
+        }
         if (ok) {
-            armed = null; pulled = t;
-            if (n.soft) sp = Math.min(SP_MAX, sp + SP_MAX / 16.0); else hit(n);
-        } else if (t - n.at > DRAG) { armed = null; if (!n.soft) miss(n); }
+            armed = null; pulled = t; java.util.Arrays.fill(swiped, false);
+            if (n.soft) { sp = Math.min(SP_MAX, sp + SP_MAX / 16.0); fly(n, true); } else hit(n);
+        } else if (bad || t - n.at > DRAG) { armed = null; java.util.Arrays.fill(swiped, false); if (!n.soft) slip(n); }
+    }
+    private void slip(Note n) { miss(n); missFlash = 0; slipFlash = 420; fly(n, false); }
+    private void fly(Note n, boolean ok) {
+        for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0 && n.pull[Thumbs.side(l, lanes)] != 0) {
+            Gone g = new Gone();
+            g.l = l; g.dir = n.pull[Thumbs.side(l, lanes)]; g.ok = ok; g.t = now;
+            gone.add(g);
+        }
+        while (gone.size() > 8) gone.poll();
     }
     /** Tem nota de arrastar na mão ou chegando: escorregar o dedo não é apertar outro botão. */
     boolean dragging() {
@@ -178,9 +200,9 @@ final class Rules {
             down &= ~bit; heldMask &= ~bit;
         }
         held = heldMask;
-        for (int l = 0; l < lanes; l++) if ((down >> l & 1) != 0) fresh[l] = t;
+        for (int l = 0; l < lanes; l++) if ((down >> l & 1) != 0) { fresh[l] = t; int s = Thumbs.side(l, lanes) * 2; swiped[s] = swiped[s + 1] = false; }      // o arrasto de antes não serve
 
-        for (int k = 0; k < 4; k++) if ((swipes >> k & 1) != 0) swiped[k] = t;
+        for (int k = 0; k < 4; k++) if ((swipes >> k & 1) != 0) swiped[k] = true;
 
         int covered = 0;
         for (int i = first; i < notes.length && notes[i].ms <= t + WINDOW; i++) {
@@ -216,6 +238,7 @@ final class Rules {
         breu = Math.max(0, breu - dt);
         susto = Math.max(0, susto - dt);
         missFlash = Math.max(0, missFlash - dt);
+        slipFlash = Math.max(0, slipFlash - dt);
         spFlash = Math.max(0, spFlash - dt);
     }
 }

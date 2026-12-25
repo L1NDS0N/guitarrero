@@ -49,13 +49,26 @@ final class Art {
         dst.set(x, y, x + w, y + h);
         c.drawBitmap(atlas, pos.get(n), dst, img);
     }
+    /** Desenho girado em volta de (x, y), em graus; half: 0 inteiro, -1 metade esquerda, 1 metade direita. */
+    void turn(String n, float x, float y, float w, float h, float angle, int half, int alpha) {
+        Rect p = pos.get(n);
+        row.set(p.left, p.top, p.right, p.bottom);
+        int mid = (row.left + row.right) / 2;
+        dst.set(-w / 2, -h / 2, w / 2, h / 2);
+        if (half < 0) { row.right = mid; dst.right = 0; } else if (half > 0) { row.left = mid; dst.left = 0; }
+        img.setAlpha(alpha);
+        c.save(); c.translate(x, y); c.rotate(angle);
+        c.drawBitmap(atlas, row, dst, img);
+        c.restore();
+    }
     void image(Bitmap b, float x, float y, float w, float h, int alpha) {
         img.setAlpha(alpha);
         dst.set(x, y, x + w, y + h);
         c.drawBitmap(b, null, dst, img);
     }
-    void light(String n, float x, float y, float w, float h) {
-        add.setAlpha(255);
+    void light(String n, float x, float y, float w, float h) { light(n, x, y, w, h, 1); }
+    void light(String n, float x, float y, float w, float h, float a) {
+        add.setAlpha((int) (255 * Math.min(1, Math.max(0, a))));
         dst.set(x, y, x + w, y + h);
         c.drawBitmap(atlas, pos.get(n), dst, add);
     }
@@ -156,7 +169,7 @@ final class Art {
         for (float j = y; j < y + h; j += 112) for (float i = x; i < x + w; i += 112) spr("PAPER", i, j, 112.6f, 112.6f);
         for (float i = x; i < x + w; i += 48) { spr("BORDER_H", i, y, 48, 9); spr("BORDER_H", i, y + h - 9, 48, 9); }
         for (float j = y; j < y + h; j += 48) { spr("BORDER_V", x, j, 9, 48); spr("BORDER_V", x + w - 9, j, 9, 48); }
-        for (int k = 0; k < 4; k++) rect(k % 2 == 0 ? x : x + w - 9, k < 2 ? y : y + h - 9, 9, 9, 0xff7a1f12);
+        corners(x, y, w, h, 10, 10);
         c.restore();
     }
 
@@ -173,8 +186,12 @@ final class Art {
         float bw = w / Math.max(1, Math.round(w / 45)), bh = h / Math.max(1, Math.round(h / 72));
         for (float j = y; j < y + h - 1; j += bh) { spr("BORDER_V", x, j, 11.25f, bh); spr("BORDER_V", x + w - 11.25f, j, 11.25f, bh); }
         for (float i = x; i < x + w - 1; i += bw) { spr("BORDER_H", i, y, bw, 18); spr("BORDER_H", i, y + h - 18, bw, 18); }
+        corners(x, y, w, h, 15, 20);
         c.restore();
     }
 
+    private void corners(float x, float y, float w, float h, float cw, float ch) {
+        for (int i = 0; i < 4; i++) spr("CORNER", i % 2 == 0 ? x - 1 : x + w - cw + 1, i < 2 ? y - 1 : y + h - ch + 1, cw, ch);
+    }
     static int alpha(int rgb, float a) { return (int) (255 * Math.min(1, Math.max(0, a))) << 24 | rgb & 0xffffff; }
 }

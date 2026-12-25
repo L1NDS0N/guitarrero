@@ -80,7 +80,7 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 
 `dist/guitarrero.apk` tem menos de 2 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
 (1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power.
-O menu e o quintal são os do PS1, com os desenhos em alta. Três músicas vão no APK; as outras baixam na primeira vez. O app avisa quando sai
+O menu e o quintal são os do PS1, com os desenhos em alta. A música de fábrica, Na Gruta do Rei da Montanha (Grieg, 1875), vai no APK, num arranjo da casa. O app avisa quando sai
 versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
 Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
 
@@ -178,7 +178,7 @@ python3 tools/pipeline/lyrics_baker.py songs_input/MinhaMusica    # mostra os ve
 ```
 
 Na **web** e no **Android**, o jogo busca no LRCLIB quando a música começa e guarda no aparelho. A busca envia só o
-título, o artista e a duração. As letras do Baião do Quintal e do Coco do Lobisomem são do projeto, em `assets/lyrics/`.
+título, o artista e a duração. A letra de Na Gruta do Rei da Montanha é do projeto, em `assets/lyrics/`.
 
 ### Tocar na tela, com dois polegares
 

@@ -39,9 +39,12 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 ## Mapa
 - `tools/generate_assets.py` arte -> `.TIM` + `TEX.PAK` + `assets_gen.h` (`sculpt.py` relevo 2D, `tim.py` VRAM); `troupe.py` (com `render3d.py`) faz a foto da turma, `assets/raw/turma.png`, à mão;
   `hd_atlas.py` roda o mesmo gerador 4x maior para a web (`web/assets/hd.webp`): medida em pixels de textura nova no gerador leva `* HD`
+- Arte só da web e do Android (o PS1 fica com a dele): `tools/pins.py` pinos, alvos, flechas, tábua da esteira e moldura do menu, em relevo 3D; `motifs.py` a gravura de cada cor (figuras; padrões no Fogo Assombrado);
+  `fire.py` fogo simulado; `icon.py` ícone com a turma, à mão. Os três primeiros têm folha: `python3 tools/pins.py folha.png`
 - `shared/phrases.json` moldes das frases das três versões, só ASCII (`^` abertura, `*` intensidade, `@` chamamento); `tools/build_phrases.py` gera o C e recusa a que não cabe em 512x240
 - `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`; origem e licença de cada som em `assets/sfx/ORIGENS.md` (só da casa, domínio público ou CC0). No modo azul a música se abre: `wide` em `sound.js` e
   `DeviceSound`, e a reverberação da SPU em `audio.c`, que ocupa o fim da memória de som. O som original segue inteiro, para o relógio não mudar. Som de bicho, só no menu
+- Música de fábrica: `tools/house_song.py` (Grieg, 1875, arranjo e letra da casa), a única que vai para o site, o APK e o disco. As cinco de `demo_songs.py` são só dos testes: `tests/songs/` na web e no Android, `build_disc.py --demo` no PS1
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
 - `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `scene` cenário, `pets` bichos (`scene_int.h` liga os dois), `save` Memory Card
 - `tools/pipeline/`: `chart_reducer.py` dificuldades, `mp3_transpiler.py` áudio -> chart, `import_library.py` `raw_downloads/` -> `songs_input/<Disco>/<Categoria>/`,
@@ -53,6 +56,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas (abaixo de 40 fps fica mais leve: `SHARP` em `MainActivity`), `Clock` relógio da música, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses quatro últimos usam Android fora de `android.graphics`,
   e `tests/android/stubs` imita esse pacote. Compila com a API 23: o que é mais novo vai por reflexão
 - Tocar na tela: `web/js/thumbs.js` = `Thumbs.java`, aplicado às notas ao começar, só para quem toca. De 3 notas em diante são dois botões, um de cada lado, e o resto é arrastar (para o meio ou para cima; `pull`), sempre;
+  Só vale o arrasto do dedo que apertou aquela nota, depois de apertar, em até `HOLD` ms e na direção da flecha; soltar ou ir para o outro lado erra na hora (`slip`: a esteira apaga e a flecha se parte; acerto: o pino voa, `gone`).
   "Só com os polegares" (`split`) vem ligado; "Notas de arrastar" (Fácil e Médio, sem castigo), desligado. Vale o número original de notas (`worth`), então placar e ranking comparam. Teclado, controle e PS1 tocam a combinação inteira
 - Vibração (ligada; zumbido no fogo azul) e luzes na batida (desligadas): `web/js/feel.js` = `Feel.java`, conferido por roteiro; no PS1, só luz, `draw_silent` em `hud.c`. No máximo 3 pulsos por segundo.
   O clarão no horizonte é `lamp` em `scene.c`, na cor do acorde; discreto, o quintal fica no escuro. Vibração nova: escolha o nível em `tap`, que uma fraca não corte uma forte

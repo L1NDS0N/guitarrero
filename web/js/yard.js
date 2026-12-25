@@ -56,7 +56,7 @@ function setupGL() {
     return { vao, buf };
   };
   main = { ...mesh(8, false, MAXP), tex: texture(sheet), size };
-  wood = { ...mesh(9, true, 1), tex: texture(cut('WOOD'), true) };
+  wood = { ...mesh(9, true, 5), tex: texture(cut('DECK'), true) };
   gl.vertexAttrib1f(at('deep'), 1);
 }
 
@@ -117,17 +117,20 @@ export function drawYard(c, t, s) {
   gl.drawElements(gl.TRIANGLES, main.n * 6, gl.UNSIGNED_SHORT, 0);
 }
 
-// Tábuas da esteira, deitadas em perspectiva de verdade. at(x, z) -> ponto na tela; falso sem WebGL.
+// Tábuas da esteira e os dois trilhos, em perspectiva de verdade. at(x, z, altura) -> ponto na tela; falso sem WebGL.
+export const RAIL = [13, 7];                                // largura e altura do trilho
 export function drawWood(at, half, near, far, v) {
   if (!gl) return false;
-  const d = new Float32Array(36);
-  [[-half, far, 0], [half, far, 1], [-half, near, 0], [half, near, 1]].forEach(([x, z, u], i) => d.set([...at(x, z), u, v(z), 1, 1, 1, 1, z], i * 9));
+  const d = new Float32Array(180), e = half + RAIL[0], h = RAIL[1];      // [x, altura, x, altura, u, u, luz]: tábua, lado de dentro e topo de cada trilho
+  [[-half, 0, half, 0, 0.002, 0.873, 1], [-half, h, -half, 0, 0.92, 0.88, 0.4], [half, 0, half, h, 0.88, 0.92, 0.55], [-e, h, -half, h, 0.88, 0.995, 1], [half, h, e, h, 0.88, 0.995, 1]].forEach(([x0, h0, x1, h1, u0, u1, k], i) => {
+    [[x0, far, u0, h0], [x1, far, u1, h1], [x0, near, u0, h0], [x1, near, u1, h1]].forEach(([x, z, u, y], j) => d.set([...at(x, z, y), u, v(z), k, k, k, 1, z], (i * 4 + j) * 9));
+  });
   gl.uniform2f(main.size, W, H);
   gl.bindVertexArray(wood.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, wood.buf);
   gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);
   gl.bindTexture(gl.TEXTURE_2D, wood.tex);
-  gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+  gl.drawElements(gl.TRIANGLES, 30, gl.UNSIGNED_SHORT, 0);
   return true;
 }
 export const yardCost = () => cost;

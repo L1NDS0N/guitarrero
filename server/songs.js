@@ -1,7 +1,8 @@
 // Músicas do projeto e a maior pontuação possível de cada uma, para recusar resultado impossível.
 import { readFileSync } from 'node:fs';
 
-const shared = new URL('../shared/', import.meta.url), read = f => JSON.parse(readFileSync(new URL(f, shared)));
+// GUITARRERO_SONGS é dos testes, que jogam com as músicas de tests/songs
+const shared = new URL(process.env.GUITARRERO_SONGS ?? '../shared/', import.meta.url), read = f => JSON.parse(readFileSync(new URL(f, shared)));
 const cat = read('catalog.json'), LANES = cat.lanes;
 const charts = new Map(cat.songs.map(s => [s.id, read(s.chart)])), limits = new Map();
 export const songs = new Map(cat.songs.map(s => [s.id, s]));

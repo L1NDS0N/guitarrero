@@ -36,9 +36,10 @@ export function thumbs(notes, lanes, diff, { split = false, easy = false } = {})
   });
   return notes;
 }
-/** Arrastar de um dedo -> bit para Play.step; 0 se ainda não valeu. */
+/** Arrastar de um dedo nos últimos HOLD ms -> bits para Play.step; 0 se ainda não valeu. Na diagonal valem as duas direções. */
+export const HOLD = 300;
 export function swipe(side, dx, dy) {
-  if (Math.hypot(dx, dy) < 22) return 0;
-  const dir = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? UP : 0) : (side ? dx < 0 : dx > 0) ? IN : 0;
-  return dir && 1 << side * 2 + dir - 1;
+  const across = side ? -dx : dx, up = -dy;
+  if (Math.hypot(dx, dy) < 30) return 0;
+  return ((across > 0 && across > Math.abs(up) * 0.6 ? IN : 0) | (up > 0 && up > Math.abs(across) * 0.6 ? UP : 0)) << side * 2;
 }

@@ -14,6 +14,7 @@ from xml.sax.saxutils import quoteattr
 
 import chart
 import demo_songs
+import house_song
 from pipeline import lyrics_baker, mp3_transpiler
 from common import AUDIO_EXT, LEADIN_MS, MAX_CHART_BYTES, ROOT, SDK_BIN, run
 
@@ -108,6 +109,7 @@ def main():
     ap.add_argument("--title", default="", help="nome do disco, mostrado no menu")
     ap.add_argument("--max-min", type=float, default=98, help="minutos de áudio; o que passar fica de fora")
     ap.add_argument("--no-chd", action="store_true")
+    ap.add_argument("--demo", action="store_true", help="disco de teste, com as músicas de demo_songs.py")
     a = ap.parse_args()
     if a.disc:
         v = VOLUMES[a.disc]
@@ -120,13 +122,14 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    songs = find_songs(a.songs.resolve(), work)
+    songs = [] if a.demo else find_songs(a.songs.resolve(), work)
     if not songs and a.disc:
         raise SystemExit(f"ERRO: nenhuma música em {a.songs}")
     demo = not songs
     if demo:
-        print("  songs_input vazia: usando as músicas de demonstração")
-        songs = find_songs(demo_songs.generate(work / "demo")[0].parent)
+        if not a.demo:
+            print("  songs_input vazia: o disco sai com a música de fábrica")
+        songs = find_songs(demo_songs.generate(work / "demo")[0].parent if a.demo else house_song.generate(work / "casa").parent)
     if len(songs) > 98:
         raise SystemExit(f"ERRO: {len(songs)} músicas; o CD aceita no máximo 98 faixas de áudio")
 

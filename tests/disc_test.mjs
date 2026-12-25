@@ -11,17 +11,17 @@ const read = f => { const b = fs.readFileSync(root + f); return b.buffer.slice(b
 const pak = { ...disc.unpack(read('web/assets/ps1.pak')), 'TEX.PAK': new Uint8Array(read('web/assets/TEX.PAK')) };
 assert.strictEqual(String.fromCharCode(...pak['GUITAR.EXE'].slice(0, 8)), 'PS-X EXE');
 if (exe) pak['GUITAR.EXE'] = new Uint8Array(fs.readFileSync(exe));
-const cat = JSON.parse(fs.readFileSync(root + 'shared/catalog.json')), tracks = [];
+const cat = JSON.parse(fs.readFileSync(root + 'tests/songs/catalog.json')), tracks = [];
 const songs = cat.songs.map((s, i) => {
-  const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', `${root}web/${s.audio}`, '-f', 'f32le', '-ac', '2', '-ar', '44100', '-'], { maxBuffer: 1 << 30 });
+  const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', `${root}tests/songs/${s.audio}`, '-f', 'f32le', '-ac', '2', '-ar', '44100', '-'], { maxBuffer: 1 << 30 });
   const all = new Float32Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length)), n = all.length / 2, L = new Float32Array(n), R = new Float32Array(n);
   for (let k = 0; k < n; k++) { L[k] = all[2 * k]; R[k] = all[2 * k + 1]; }
   if (!i) {                                                  // volume medido igual ao do ffmpeg
-    const said = execFileSync('sh', ['-c', `ffmpeg -hide_banner -i "$1" -af ebur128 -f null - 2>&1`, 'sh', `${root}web/${s.audio}`]).toString(), want = +said.split('Summary:')[1].match(/I:\s+(-?[\d.]+)/)[1], got = disc.loudness(L, R).lufs;
+    const said = execFileSync('sh', ['-c', `ffmpeg -hide_banner -i "$1" -af ebur128 -f null - 2>&1`, 'sh', `${root}tests/songs/${s.audio}`]).toString(), want = +said.split('Summary:')[1].match(/I:\s+(-?[\d.]+)/)[1], got = disc.loudness(L, R).lufs;
     assert(Math.abs(want - got) < 0.5, `volume: ${got} e o ffmpeg diz ${want}`);
   }
   tracks.push(disc.cdTrack(L, R, disc.LEAD - cat.lead_ms));
-  const chart = JSON.parse(fs.readFileSync(`${root}shared/${s.chart}`));
+  const chart = JSON.parse(fs.readFileSync(`${root}tests/songs/${s.chart}`));
   return { title: s.title, artist: s.artist, tab: i < 3 ? 'Forró do Quintal' : 'Minhas músicas', chart, verses: chart.lyrics ?? [], lead: cat.lead_ms, track: tracks[i].length / disc.SECTOR };
 });
 const data = disc.gameFiles(pak, songs, 'Meu Disco'), bin = Buffer.concat([data, ...tracks.flatMap(t => [disc.gapBytes(), t])]);
@@ -39,7 +39,7 @@ for (; his.readUIntBE(count * disc.SECTOR + 1, 6) === 0xffffffffffff; count++) {
 assert(count > 400, `só ${count} setores de dados`);
 const ref = fs.readdirSync(work).filter(f => f.endsWith('.CHT') || f.endsWith('.cht'));
 assert(ref.length >= cat.songs.length, `notas do disco do computador em ${work}: ${ref}`);
-const same = JSON.parse(fs.readFileSync(root + 'shared/catalog.json')).songs.map((s, i) => {
+const same = JSON.parse(fs.readFileSync(root + 'tests/songs/catalog.json')).songs.map((s, i) => {
   const mine = Buffer.from(disc.chartFile(songs[i].chart, 0, disc.LEAD - cat.lead_ms)), sizes = [0, 1, 2, 3, 4].map(k => mine.readUInt32LE(16 + k * 8));
   return ref.some(f => {
     const his = fs.readFileSync(`${work}/${f}`);

@@ -31,9 +31,10 @@ export class Gate {
 }
 
 export class Talk {
-  constructor({ send, on }) {
-    this.send = send; this.on = on;
-    this.conf = { agreed: false, direct: false, mode: 'off', level: -45, volume: 1, muted: false, clean: true };   // mode: off, ptt, auto
+  /** share: envio de músicas (share.js), que usa o canal "arquivos". */
+  constructor({ send, on, share }) {
+    this.send = send; this.on = on; this.share = share;
+    this.conf = { agreed: false, share: false, direct: false, mode: 'off', level: -45, volume: 1, muted: false, clean: true };   // mode: off, ptt, auto
     this.you = null;                // 0 ou 1; null: ninguém do outro lado
     this.gate = new Gate();
     this.link = ''; this.says = {};
@@ -48,13 +49,13 @@ export class Talk {
     const old = this.conf, c = this.conf = { ...old, ...o };
     if (o.mode && o.mode !== 'off' && !this.ice) { c.mode = 'off'; this.#mic('sozinho'); }
     if (c.mode !== 'off' && !this.ice.turn && !this.ice.lan && !c.agreed) { c.mode = 'off'; this.on('ask', { mode: o.mode, text: ASK }); }
-    c.direct = c.mode !== 'off' && !this.ice.turn;
+    c.direct = (c.mode !== 'off' || c.share) && !this.ice?.turn;            // receber ou oferecer música também aceita a ligação
     if (this.audio) { this.audio.volume = c.volume; this.audio.muted = c.muted || c.mode === 'off'; }
     if (c.mode !== 'ptt') this.pressed = false;
     this.on('conf', { mode: c.mode });
     if (c.mode === 'off') this.#micOff();
     else if (!this.mic && !this.turn || old.clean !== c.clean) await this.#micOn();
-    if (this.you !== null && this.direct !== this.conf.direct && (this.mic || !this.conf.direct)) { this.direct = this.conf.direct; this.#fresh(); }
+    if (this.you !== null && this.direct !== this.conf.direct && (this.mic || this.conf.mode === 'off')) { this.direct = this.conf.direct; this.#fresh(); }
     if (old.mode !== this.conf.mode && this.said) this.#hello();
   }
   #mic(why) { this.on('mic', { ok: !why, text: WHY[why] ?? '' }); }
@@ -65,7 +66,7 @@ export class Talk {
     if (this.you !== null) this.#hang();
     this.you = you;
     this.theirs = this.ice = null; this.said = false;
-    this.conf.direct = this.direct = false;
+    this.conf.direct = this.direct = this.conf.share = false;
     this.set({ mode: 'off' });
     if (you !== null) this.#fresh(); else this.#say('link', { how: '' });
   }
@@ -127,6 +128,8 @@ export class Talk {
     // Sem ordem nem retransmissão: um placar atrasado já não serve
     const ch = this.ch = pc.createDataChannel('placar', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
     ch.onmessage = e => { if (typeof e.data === 'string' && e.data.length < 200) this.on('state', e.data); };
+    const files = pc.createDataChannel('arquivos', { negotiated: true, id: 1 });
+    files.onopen = () => { if (pc === this.pc) this.share?.open(files); };
     let box = [];
     pc.onicecandidate = ({ candidate: c }) => {
       if (!c?.candidate) return;
@@ -173,6 +176,7 @@ export class Talk {
   #hang() {
     clearTimeout(this.late); clearInterval(this.timer);
     this.early = [];
+    this.share?.close();
     this.pc?.close();
     if (this.audio) this.audio.srcObject = null;
     this.pc = this.ch = this.audio = this.receiver = this.sender = null;
@@ -269,7 +273,7 @@ export class Talk {
   }
   text({ how, ms, turn }) {
     if (how === 'falhou' && this.ice?.lan) return 'Esta Wi-Fi não deixou ligar a voz. A partida segue normal, sem ela.';
-    return { '': 'Falta alguém na sala.', fechada: 'Voz desligada.', convite: 'A outra pessoa ligou a voz. Ligue a sua para conversar.', espera: 'Esperando a outra pessoa ligar a voz dela.',
+    return { '': 'Falta alguém na sala.', fechada: 'Voz desligada.', convite: 'A outra pessoa ligou a voz. Ligue a sua para conversar.', espera: this.conf.mode === 'off' ? 'Esperando a outra pessoa.' : 'Esperando a outra pessoa ligar a voz dela.',
       ligando: 'Ligando os dois aparelhos...', direta: `Ligação direta, ${ms} ms.`, retransmitida: `Ligação retransmitida, ${ms} ms.`, caiu: 'A ligação caiu. Tentando de novo...',
       falhou: `Não deu para ligar os dois aparelhos. O placar segue pelo servidor, sem voz.${turn ? '' : ' Algumas redes, como a de celular, pedem uma retransmissão que este servidor não tem.'}` }[how];
   }

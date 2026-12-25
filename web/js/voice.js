@@ -4,13 +4,13 @@ const $ = s => document.querySelector(s), MODES = [['off', 'Desligada'], ['ptt',
 const TAP = 300;                    // toque curto no botão trava a fala; segurar fala só enquanto segura
 
 export class Voice {
-  constructor({ opt, store, send, state, hear, seen }) {
+  constructor({ opt, store, send, state, hear, seen, share }) {
     Object.assign(this, { opt, store });
     opt.vlevel ??= -45; opt.vvol ??= 100; opt.vmute ??= false; opt.vduck ??= false; opt.vclean ??= true;
     this.conf = { mode: 'off' };
-    this.talk = able() ? new Talk({ send, on: (t, m) => ({
+    this.talk = able() ? new Talk({ send, share, on: (t, m) => ({
       state: () => state(m), hear: () => hear(m.on), conf: () => { this.conf = m; this.draw(); },
-      link: () => { this.how = m.how; $('#voz-ligacao').textContent = m.text; seen(); },
+      link: () => { this.link = m; this.how = m.how; $('#voz-ligacao').textContent = m.text; seen(); },
       ask: () => { this.want = m.mode; $('#voz-pede').hidden = false; $('#voz-pede p').textContent = m.text; $('#voz-sim').focus(); },
       mic: () => { $('#voz-aviso').textContent = m.text; }, meter: () => { $('#voz-nivel i').style.transform = `scaleX(${Math.max(0, Math.min(1, (m.db + 70) / 55))})`; },
       talk: () => $('#falar').classList.toggle('fala', m.on), log: () => console.warn(m),

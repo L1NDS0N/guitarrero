@@ -709,6 +709,7 @@ public final class Check {
         System.out.println("  ok   músicas próprias: pasta lida, caminho de fora recusado, catálogo quebrado ignorado");
     }
 
+    private static JSONObject last(Phone p) { JSONObject o = p.said.get(p.said.size() - 1); return o.has("o") ? o.getJSONObject("o") : o; }
     /** Relógio e placar iguais aos da web, e a conversa com a página da voz. */
     static void sync(File f) throws Exception {
         JSONObject o = new JSONObject(new String(Files.readAllBytes(f.toPath()), "UTF-8"));
@@ -739,13 +740,28 @@ public final class Check {
         p.tap(300, 310); must(p.g.screen == Game.Screen.VOICE, "menu da voz: " + p.g.screen);
         p.shot("voz");
         p.said.clear();
-        p.tap(430, 108); must(p.said.get(p.said.size() - 1).getJSONObject("o").getString("mode").equals("ptt"), "modo: " + p.said);
-        p.g.talk.said("{\"t\":\"ask\",\"mode\":\"ptt\",\"text\":\"Para falar direto, a outra pessoa pode ver o endereço da sua internet.\"}"); p.step(16); p.shot("voz-aviso");
-        p.tap(520, 200); must(!p.prefs.containsKey("vseen"), "agora não");
-        p.g.talk.said("{\"t\":\"ask\",\"mode\":\"ptt\",\"text\":\"x\"}"); p.step(16); p.tap(280, 200);
-        must(p.said.get(p.said.size() - 1).getJSONObject("o").getBoolean("agreed") && p.prefs.get("vseen").equals("1"), "aceite: " + p.said);
-        p.tap(200, 260); must(p.prefs.get("vmute").equals("1"), "silenciar");
-        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.ROOM, "voltar para a sala");
+        p.tap(400, 6 + 2 + 46 + 38); must(last(p).getString("mode").equals("ptt") && !last(p).has("agreed"), "modo: " + p.said);
+        p.tap(200, 8 + 46 + 165); must(p.prefs.get("vroom").equals("0") && !last(p).getBoolean("rooms"), "voz nas salas desligada: " + p.said);
+        int n = p.said.size();
+        p.tap(400, 8 + 46 + 38); must(p.said.size() == n, "com a voz nas salas desligada, o microfone não abre");
+        p.shot("voz-desligada");
+        p.tap(200, 8 + 46 + 165); must(last(p).getBoolean("rooms"), "religar");
+        p.tap(600, 8 + 46 + 165); must(p.prefs.get("vmute").equals("1") && last(p).getBoolean("muted"), "silenciar");
+        // Filtros: a mesma lista da web, com rosto, escolha, "ouvir como fico" e o nome do da outra pessoa
+        JSONArray want = o.getJSONArray("filters");
+        must(want.length() == Talk.FILTERS.length, "filtros: " + want);
+        for (int i = 0; i < want.length(); i++) for (int k = 0; k < 3; k++) must(want.getJSONArray(i).getString(k).equals(Talk.FILTERS[i][k]), "filtro diferente da web: " + want.getJSONArray(i));
+        p.tap(200, 8 + 46 + 258); p.shot("voz-filtros");
+        p.tap(190, 15 + 46 + 40 + 88); must(p.prefs.get("vfx").equals("alma") && last(p).getInt("filter") == 4, "escolher a Alma penada: " + p.said);
+        p.tap(200, 15 + 46 + 233); must(p.said.get(p.said.size() - 1).getString("k").equals("hear") && p.said.get(p.said.size() - 1).getBoolean("on"), "ouvir como fico: " + p.said);
+        p.g.talk.said("{\"t\":\"trial\",\"how\":\"grava\"}"); p.step(16); p.shot("voz-ouvir");
+        p.g.key(Game.Key.BACK); p.step(16);
+        must(p.g.screen == Game.Screen.VOICE && !p.said.get(p.said.size() - 1).getBoolean("on"), "voltar para a tela da voz para a gravação");
+        p.g.talk.said("{\"t\":\"trial\",\"how\":\"\"}"); p.g.talk.said("{\"t\":\"other\",\"on\":true,\"f\":99}"); p.step(16); must(p.g.talk.other == 0, "filtro que este aparelho não conhece");
+        p.g.talk.said("{\"t\":\"other\",\"on\":true,\"f\":1}"); p.g.talk.said("{\"t\":\"addr\",\"shown\":true}"); p.step(16);
+        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.ROOM && p.g.talk.other == 1, "voltar para a sala");
+        p.shot("sala-filtro");
+        must(new Talk(p, m -> { }).filter == 4, "o filtro não ficou guardado");
         p.g.pause(); must(p.shut, "sair do aplicativo não fechou o microfone");
         p.shut = false; p.said.clear();
         List<JSONObject> net = new ArrayList<>();
@@ -780,7 +796,7 @@ public final class Check {
         p.until(() -> p.g.roomCode() != null, 16, "entrar na sala");
         must(code.equals(p.g.roomCode()), "sala " + p.g.roomCode());
         p.step(16); p.shot("sala");
-        if (play) { p.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); p.g.talk.said("{\"t\":\"conf\",\"mode\":\"ptt\"}"); p.g.talk.said("{\"t\":\"hear\",\"on\":true}"); p.step(16); }
+        if (play) { p.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); p.g.talk.said("{\"t\":\"conf\",\"mode\":\"ptt\"}"); p.g.talk.said("{\"t\":\"hear\",\"on\":true}"); p.g.talk.said("{\"t\":\"other\",\"on\":true,\"f\":5}"); p.step(16); }
         p.tap(500, 6 + 302);                                 // Pronto
         long last = System.nanoTime(), t0 = last;
         boolean shot = false;
@@ -789,7 +805,9 @@ public final class Check {
             long now = System.nanoTime();
             p.step((int) ((now - last) / 1000000));
             last += (now - last) / 1000000 * 1000000;
-            if (!shot && p.snd.pos > (play ? 15000 : 6500)) { p.shot(play ? "dupla" : "duelo"); shot = true; }
+            if (!shot && p.snd.pos > (play ? 15000 : 6500)) {
+                if (play) { p.tap(800 - Board.TALK_X, Board.MASK_Y); p.tap(800 - Board.TALK_X, Board.MASK_Y); must("saci".equals(p.prefs.get("vfx")), "trocar o filtro tocando: " + p.prefs.get("vfx")); }
+                p.shot(play ? "dupla" : "duelo"); shot = true; }
         }
         p.step(16); p.shot(play ? "dupla-fim" : "duelo-fim");
         System.out.println(p.g.resultText());
@@ -989,6 +1007,8 @@ public final class Check {
             must(so.getString("sdp").contentEquals(sdp) && !so.has("outro"), "oferta");
             b.send(Online.msg("rtc", "k", "ice", "id", "abc", "c", new JSONArray("[{\"candidate\":\"a\",\"sdpMid\":\"0\",\"sdpMLineIndex\":0},{\"candidate\":7},{\"candidate\":\"b\",\"sdpMid\":null,\"sdpMLineIndex\":99}]")));
             must(next(a, "rtc", 5000).getJSONArray("c").length() == 1, "endereços");
+            a.send(Online.msg("rtc", "k", "oi", "id", "abc", "on", true, "f", 4)); must(next(b, "rtc", 5000).getInt("f") == 4, "filtro no oi");
+            for (Object bad : new Object[] {"4", -1, 32, 1.5}) { a.send(Online.msg("rtc", "k", "oi", "id", "abc", "on", true, "f", bad)); must(!next(b, "rtc", 5000).has("f"), "filtro inválido: " + bad); }
             must(Signal.place(new JSONObject("{\"c\":[{\"candidate\":\"candidate:1 1 udp 9 7c84-fb.local 60355 typ host\"}]}"), "192.168.0.9").getJSONArray("c").getJSONObject(0).getString("candidate").equals("candidate:1 1 udp 9 192.168.0.9 60355 typ host"), "nome .local");
             Signal quota = new Signal();
             int pass = 0;

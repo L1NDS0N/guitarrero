@@ -99,6 +99,39 @@ async function together(a, b, mode, song, before) {
   await b.click('#sala-pronto');
   await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 })));
 }
+/** Um tom de 300 Hz no lugar do microfone, e como ouvi-lo: live() microfones abertos, heard(trilha) o tom, behind(som, trilha) o atraso em ms. */
+const tone = p => p.addInitScript(() => {
+  let osc; const open = [];
+  window.asked = 0; window.live = () => open.filter(t => t.readyState === 'live').length;
+  navigator.mediaDevices.getUserMedia = async () => {
+    asked++;
+    osc ??= (() => { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 300; g.gain.value = 0.15; o.connect(g); o.start(); window.voz = { c, g, o }; return { c, g }; })();
+    const d = osc.c.createMediaStreamDestination(); osc.g.connect(d); open.push(d.stream.getAudioTracks()[0]);
+    return d.stream;
+  };
+  window.heard = async (track, first) => {                 // first: o rádio abafa o grave, e a terceira harmônica pode passar dele
+    const c = new AudioContext(), a = c.createAnalyser(), f = new Float32Array(16384), sum = new Float64Array(8192); a.fftSize = 16384; a.smoothingTimeConstant = 0;
+    c.createMediaStreamSource(new MediaStream([track])).connect(a);
+    for (let i = 0; i < 8; i++) { await new Promise(r => setTimeout(r, i ? 90 : 450)); a.getFloatFrequencyData(f); for (let k = 0; k < 8192; k++) sum[k] += 10 ** (f[k] / 10) || 0; }
+    let best = 0, at = 0; for (let k = 20; k < 400; k++) if (sum[k] > best) { best = sum[k]; at = k; }
+    if (first) at = sum.findIndex((v, k) => k >= 20 && v > best * 0.1 && v >= sum[k + 1] && v >= sum[k - 1]);
+    const hz = Math.round(at * c.sampleRate / 16384); c.close(); return hz;
+  };
+  window.behind = async (one, two) => {                       // o tom liga e desliga; compara quando cada caminho sobe
+    const c = new AudioContext(), m = c.createChannelMerger(2), rec = c.createScriptProcessor(1024, 2, 1), x = [[], []];
+    c.createMediaStreamSource(one).connect(m, 0, 0); c.createMediaStreamSource(new MediaStream([two])).connect(m, 0, 1);
+    rec.onaudioprocess = e => { for (const k of [0, 1]) x[k].push(...e.inputBuffer.getChannelData(k)); }; m.connect(rec).connect(c.destination);
+    const t0 = voz.c.currentTime + 0.3;
+    for (let i = 0; i < 4; i++) { voz.g.gain.setValueAtTime(0, t0 + i * 0.9); voz.g.gain.setValueAtTime(0.15, t0 + i * 0.9 + 0.7); }
+    await new Promise(r => setTimeout(r, 4000));
+    const step = c.sampleRate / 1000, env = x.map(v => { const r = []; for (let i = 0; i + step <= v.length; i += step) { let s = 0; for (let k = i | 0; k < i + step; k++) s = Math.max(s, Math.abs(v[k])); r.push(s); } return r; });
+    const ups = env.map(e => { const top = [...e].sort((a, b) => b - a)[e.length >> 3] * 0.3, r = []; let low = 0; e.forEach((v, i) => { if (v < top) low++; else { if (low > 250) r.push(i); low = 0; } }); return r; });
+    c.close();
+    const d = ups[1].map(t => t - Math.max(...ups[0].filter(u => u <= t + 5))).filter(Number.isFinite).sort((a, b) => a - b);
+    return d[d.length >> 1] ?? NaN;
+  };
+});
+const names = p => p.evaluate(async () => (await import('./js/perfil.js')).setNames(await (await fetch('data/nomes.json')).json()));      // os rostos
 const stat = p => p.evaluate(() => { const g = guitarrero.play; return { hits: g.hits, misses: g.misses, total: g.notes.length, score: g.score, rock: g.rock, combo: g.combo, travadas: gaps.slice(-4) }; });
 
 const cases = {
@@ -312,35 +345,28 @@ const cases = {
   async voz() {                                             // ligação direta entre duas páginas, com microfone falso (um bipe por segundo)
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]), tap = (p, sel) => p.locator('#voz ' + sel).click();
     const link = (p, how) => p.waitForFunction(h => guitarrero.voice.how === h, how, { timeout: 20000 });
-    for (const p of [a, b]) await p.evaluate(() => { const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); window.asked = 0; navigator.mediaDevices.getUserMedia = o => { asked++; return g(o); }; });
+    const says = (p, on) => p.waitForFunction(v => guitarrero.voice.talk.says.hear?.includes(v), String(on), { timeout: 5000 });
+    for (const p of [a, b]) { await names(p); await p.evaluate(() => { const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); window.asked = 0; navigator.mediaDevices.getUserMedia = o => { asked++; return g(o); }; }); }
     await together(a, b, 'duelo', 'Frevo do Saci', async () => {
-      for (const p of [a, b]) await p.click('#abrir-voz');
-      await link(a, 'fechada');
-      await tap(a, '[data-modo=ptt]');                      // a primeira vez avisa; dizer não deixa tudo como estava
-      assert.match(await a.textContent('#voz-pede p'), /a outra pessoa pode ver o endereço da sua internet/);
-      await a.click('#voz-nao');
-      assert.deepStrictEqual(await a.evaluate(() => [asked, guitarrero.voice.conf.mode, !!guitarrero.voice.talk.pc]), [0, 'off', false]);
-      await tap(a, '[data-modo=ptt]'); await a.click('#voz-sim');
-      await link(a, 'espera'); await link(b, 'convite');    // um só não basta: o endereço de ninguém é usado
-      assert.match(await b.textContent('#abrir-voz'), /estão chamando/);
-      await b.waitForTimeout(500);
-      assert.deepStrictEqual(await Promise.all([a, b].map(p => p.evaluate(() => [asked, !!guitarrero.voice.talk.pc]))), [[1, false], [0, false]]);
-      await tap(b, '[data-modo=ptt]'); await b.click('#voz-sim');
-      await Promise.all([link(a, 'direta'), link(b, 'direta')]);
-      for (const p of [a, b]) await p.waitForFunction(() => guitarrero.voice.talk.mic);
-      await tap(a, '[data-modo=off]'); await link(b, 'espera');         // desligar desfaz a ligação; ligar de novo não avisa outra vez
-      assert.strictEqual(await a.evaluate(() => guitarrero.voice.talk.mic), null);
-      await tap(a, '[data-modo=ptt]'); assert(await a.locator('#voz-pede').isHidden());
-      await Promise.all([link(a, 'direta'), link(b, 'direta')]);
-      const says = (p, on) => p.waitForFunction(v => guitarrero.voice.talk.says.hear?.includes(v), String(on), { timeout: 5000 });
+      await Promise.all([link(a, 'direta'), link(b, 'direta')]);        // ninguém clicou em nada de voz, e o microfone não foi pedido
+      for (const p of [a, b]) assert.deepStrictEqual(await p.evaluate(() => [asked, guitarrero.voice.conf.mode, guitarrero.voice.talk.mic ?? null, document.querySelector('#falar').hidden]), [0, 'off', null, true]);
+      assert.match(await a.textContent('#sala-voz'), /a outra pessoa pode ver o endereço da sua internet/);
+      await shot(a, 'sala-voz');
+      await a.click('#abrir-voz');
+      await tap(a, '[data-modo=ptt]');
+      await a.waitForFunction(() => guitarrero.voice.talk.mic);
       await b.waitForTimeout(1500);
       assert.strictEqual(await b.evaluate(() => /true/.test(guitarrero.voice.talk.says.hear ?? '')), false, 'som passou sem apertar para falar');
       await shot(a, 'voz');
-      for (const p of [a, b]) await p.click('#fechar-voz');
-      await a.keyboard.down('v'); await says(b, true);
+      await a.click('#fechar-voz');
+      await a.keyboard.down('v'); await says(b, true);      // b ouve sem nunca ter aberto o microfone
+      assert.deepStrictEqual(await b.evaluate(() => [asked, guitarrero.voice.talk.audio.muted, guitarrero.voice.talk.audio.paused]), [0, false, false]);
       await b.locator('#sala-gente .fala').waitFor();
       await a.keyboard.up('v'); await says(b, false);
-      await a.click('#abrir-voz');
+      // Desligar só fecha o microfone: a ligação fica de pé, e ligar de novo não a refaz
+      await a.evaluate(() => { window.first = guitarrero.voice.talk.pc; });
+      await a.click('#abrir-voz'); await tap(a, '[data-modo=off]');
+      assert.deepStrictEqual(await a.evaluate(() => [guitarrero.voice.talk.mic, guitarrero.voice.how, first === guitarrero.voice.talk.pc]), [null, 'direta', true]);
       await tap(a, '[data-modo=auto]');
       await a.waitForFunction(() => guitarrero.voice.talk.gate.open); await says(b, true);
       await a.locator('#voz-limiar').fill('-15');           // o bipe falso fica abaixo do limiar mais alto?
@@ -352,45 +378,138 @@ const cases = {
       for (const x of ['usedtx=1', 'useinbandfec=1', 'maxaveragebitrate=28000']) assert(sdp.includes(x), x);
       await b.click('#abrir-voz'); await tap(b, '[data-voz=vmute]');
       await b.waitForFunction(() => guitarrero.voice.talk.audio.muted);
+      await says(b, false); await says(b, true);            // silenciada, o sinal de quem fala continua
+      // "Voz nas salas" desligada: nada de ligação dos dois lados, e o microfone não abre; religada, volta sozinha
+      await tap(b, '[data-voz=vroom]');
+      await b.waitForFunction(() => !guitarrero.voice.talk.pc && guitarrero.voice.how === 'fechada'); await link(a, 'espera');
+      assert(await b.locator('#voz [data-modo=ptt]').isDisabled() && !await a.evaluate(() => guitarrero.voice.talk.pc));
+      await shot(b, 'voz-desligada');
+      await tap(b, '[data-voz=vroom]');
+      await Promise.all([link(a, 'direta'), link(b, 'direta')]);
+      assert.strictEqual(await b.evaluate(() => asked), 0);
+      await a.locator('[data-filtro=lobisomem]').click();   // a partida segue com o filtro ligado
+      await b.waitForFunction(() => /voz de Lobisomem/.test(document.querySelector('#sala-voz').textContent));
       await b.click('#fechar-voz'); await a.click('#fechar-voz');
     });
     await Promise.all([at(a, 9000), at(b, 9000)]);
     const m = await a.evaluate(() => [guitarrero.ghost.n, guitarrero.now() - guitarrero.ghost.at, guitarrero.mate.score, guitarrero.match.slip]), slipB = await b.evaluate(() => guitarrero.match.slip);
     assert(m[2] > 500 && m[1] < 400, `placar pela ligação direta: ${m}`);
     assert(Math.abs(m[3] - slipB) < 60, `músicas separadas por ${m[3] - slipB} ms`);
-    await shot(a, 'voz-partida');
+    await b.waitForFunction(() => guitarrero.mate.talking && guitarrero.mate.voice === 'Lobisomem', null, { timeout: 5000 });
+    await shot(b, 'voz-partida-quem-ouve'); await shot(a, 'voz-partida');
+    await a.click('#filtro'); await b.waitForFunction(() => guitarrero.voice.mask === 'Saci');         // trocar sem sair da música
     const use = await a.evaluate(async () => { const f = async () => { const s = [...(await guitarrero.voice.talk.pc.getStats()).values()], o = s.find(x => x.type === 'outbound-rtp'); return [o.bytesSent + o.headerBytesSent, performance.now()]; }; const x = await f(); await new Promise(r => setTimeout(r, 4000)); const y = await f(); return (y[0] - x[0]) * 8 / (y[1] - x[1]); });
     assert(use < 45, `voz gastando ${use} kbps`);
+    // Quadros por segundo com o filtro ligado e com o microfone fechado, na mesma partida
+    const fps = () => a.evaluate(() => new Promise(ok => { const t0 = performance.now(); let n = 0; const f = t => { n++; if (t - t0 < 3000) requestAnimationFrame(f); else ok(n * 1000 / (t - t0)); }; requestAnimationFrame(f); }));
+    const heavy = await fps(); await a.evaluate(() => guitarrero.voice.talk.set({ mode: 'off' })); const light = await fps();
+    assert(heavy > light * 0.8, `a voz com filtro derrubou os quadros: ${heavy.toFixed(0)} contra ${light.toFixed(0)}`);
     await b.evaluate(() => guitarrero.voice.talk.pc.close());                          // cai a ligação: o servidor segura o placar
     const n = await a.evaluate(() => guitarrero.ghost.n);
     await a.waitForTimeout(1500);
     assert(await a.evaluate(() => guitarrero.ghost.n) > n + 5, 'sem a ligação direta, o servidor não assumiu');
+    await a.evaluate(() => guitarrero.voice.talk.set({ mode: 'ptt' })); await a.waitForFunction(() => guitarrero.voice.talk.mic);
     await b.evaluate(() => guitarrero.net.leave());
-    await a.waitForFunction(() => !guitarrero.voice.talk.mic && guitarrero.voice.conf.mode === 'off' && !guitarrero.voice.talk.conf.direct, null, { timeout: 5000 });    // com gente nova, tudo desligado
+    await a.waitForFunction(() => !guitarrero.voice.talk.mic && guitarrero.voice.conf.mode === 'off' && !guitarrero.voice.talk.pc, null, { timeout: 5000 });    // sem a outra pessoa, o microfone fecha
     assert.deepStrictEqual(b.errors, []);
-    return [a, `ligação direta, três modos, ${use.toFixed(0)} kbps falando, músicas a ${Math.abs(m[3] - slipB).toFixed(0)} ms, e o servidor assume na queda`];
+    return [a, `liga sem clique e sem microfone, silenciar e desligar, ${use.toFixed(0)} kbps falando, ${heavy.toFixed(0)} quadros/s com filtro e ${light.toFixed(0)} sem voz, músicas a ${Math.abs(m[3] - slipB).toFixed(0)} ms, e o servidor assume na queda`];
+  },
+  async 'filtros de voz'() {                                  // o código do filtro fora do navegador e, nele, com um tom conhecido no lugar do microfone
+    const a = await open('?auto', { before: tone }), b = await open('?auto', { before: tone });
+    const { check } = await import('./filters_test.mjs'), pcm = await a.evaluate(async () => { const c = new OfflineAudioContext(1, 48000, 48000), d = await c.decodeAudioData(await (await fetch('assets/go.mp3')).arrayBuffer()); return [...d.getChannelData(0)]; });
+    check({ voice: Float32Array.from(pcm) });
+    await names(a);
+    await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
+    await a.waitForFunction(() => guitarrero.screen === 'sala');
+    // "Ouvir como fico", ainda sozinho na sala: abre o microfone, solta, toca só aqui
+    await a.click('#abrir-voz'); await a.click('[data-filtro=saci]');
+    assert.strictEqual(await a.evaluate(() => asked), 0);
+    await a.click('#voz-ouvir'); await a.waitForFunction(() => /Fale agora/.test(document.querySelector('#voz-ouvir').textContent));
+    await shot(a, 'voz-ouvir');
+    await a.waitForFunction(() => /Você fica assim/.test(document.querySelector('#voz-ouvir').textContent), null, { timeout: 6000 });
+    assert.deepStrictEqual(await a.evaluate(() => [asked, live(), guitarrero.voice.talk.pc ?? null]), [1, 0, null], 'o microfone tinha de estar solto quando a voz toca');
+    await a.waitForFunction(() => /Ouvir como fico/.test(document.querySelector('#voz-ouvir').textContent), null, { timeout: 6000 });
+    await a.click('#voz-ouvir'); await a.waitForFunction(() => live() === 1); await a.click('#fechar-voz');          // fechar a tela para a gravação
+    await a.waitForFunction(() => live() === 0 && !guitarrero.voice.talk.trial);
+    await b.click('#abrir-dupla'); await b.fill('#apelido', 'Maria'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
+    for (const p of [a, b]) await p.waitForFunction(() => guitarrero.voice.how === 'direta', null, { timeout: 20000 });
+    await a.click('#abrir-voz'); await a.click('#voz [data-modo=ptt]');
+    await a.waitForFunction(() => guitarrero.voice.talk.box);
+    await a.evaluate(() => { const t = guitarrero.voice.talk; t.press(true); window.sdp = t.pc.localDescription.sdp; window.first = t.pc; t.pc.onsignalingstatechange = () => { window.again = true; }; });
+    // Do outro lado da ligação, com Opus e tudo: 300 Hz viram o tom de cada filtro. E o atraso a mais até a trilha que é enviada
+    const seen = {}, late = {};
+    for (const [id, want] of [['normal', 300], ['lobisomem', 198], ['saci', 450], ['papagaio', 396], ['alma', 300], ['et', 336], ['boitata', 240], ['radio', 300]]) {
+      await a.click(`[data-filtro=${id}]`);
+      await b.waitForFunction(n => (guitarrero.voice.mask || 'normal') === n, id === 'normal' ? id : await a.textContent(`[data-filtro=${id}] span`));
+      await b.waitForTimeout(700);
+      seen[id] = await b.evaluate(first => heard(guitarrero.voice.talk.receiver.track, first), id === 'radio');
+      assert(Math.abs(seen[id] / want - 1) < 0.08, `${id}: do outro lado chegou ${seen[id]} Hz, esperava ${want}`);
+      if (id !== 'normal') { late[id] = await a.evaluate(() => behind(guitarrero.voice.talk.mic, guitarrero.voice.talk.box.track)); assert(late[id] > -5 && late[id] <= 40, `${id}: ${late[id]} ms a mais`); }
+    }
+    assert(await a.evaluate(() => first === guitarrero.voice.talk.pc && !window.again && sdp === guitarrero.voice.talk.pc.localDescription.sdp), 'trocar de filtro renegociou a ligação');
+    await shot(a, 'voz-filtros');
+    await a.setViewportSize({ width: 780, height: 360 }); await shot(a, 'voz-celular'); await a.setViewportSize({ width: 1280, height: 720 });
+    // Soltou o botão: a Alma penada ainda ecoa, e depois a trilha cala
+    await a.click('[data-filtro=alma]'); await a.waitForTimeout(400); await a.evaluate(() => guitarrero.voice.talk.press(false)); await a.waitForTimeout(500);
+    assert(await a.evaluate(() => guitarrero.voice.talk.box.track.enabled), 'o eco foi cortado'); await a.waitForFunction(() => !guitarrero.voice.talk.box.track.enabled, null, { timeout: 3000 });
+    // Gravando para ouvir, nada vai para a outra pessoa
+    await a.evaluate(() => guitarrero.voice.talk.press(true)); await b.waitForFunction(() => /true/.test(guitarrero.voice.talk.says.hear));
+    await a.click('#voz-ouvir'); await b.waitForFunction(() => /false/.test(guitarrero.voice.talk.says.hear), null, { timeout: 4000 });
+    await b.waitForTimeout(3000); assert(/false/.test(await b.evaluate(() => guitarrero.voice.talk.says.hear)), 'a gravação de teste foi parar no outro lado'); await a.click('#voz-ouvir');
+    // O filtro quebra no meio: a voz segue, normal, e a pessoa é avisada
+    await a.evaluate(() => guitarrero.voice.talk.box.node.onprocessorerror());
+    await a.waitForFunction(() => guitarrero.voice.talk.using === 0 && /não faz os filtros/.test(document.querySelector('#voz-aviso').textContent));
+    await b.waitForFunction(() => !guitarrero.voice.mask); await b.waitForTimeout(500);
+    assert(Math.abs(await b.evaluate(() => heard(guitarrero.voice.talk.receiver.track)) - 300) < 10);
+    // Aparelho sem AudioWorklet: só a voz normal, sem filtro à vista
+    const c = await open('?auto', { before: async p => { await tone(p); await p.addInitScript(() => { delete window.AudioWorkletNode; localStorage.guitarrero = JSON.stringify({ vfx: 'saci' }); }); } });
+    await b.click('#sala-sair'); await a.waitForFunction(() => guitarrero.voice.conf.mode === 'off');
+    await c.click('#abrir-dupla'); await c.fill('#apelido', 'Bento'); await c.fill('#codigo', await a.textContent('#sala-codigo')); await c.getByRole('button', { name: 'Entrar' }).click();
+    await c.waitForFunction(() => guitarrero.voice.how === 'direta', null, { timeout: 20000 });
+    await c.click('#abrir-voz'); assert(!await c.locator('#voz-filtros').isVisible() && !await c.locator('#voz-ouvir').isVisible());
+    await c.click('#voz [data-modo=ptt]'); await c.waitForFunction(() => guitarrero.voice.talk.mic); await c.evaluate(() => guitarrero.voice.talk.press(true)); await a.waitForTimeout(700);
+    assert(Math.abs(await a.evaluate(() => heard(guitarrero.voice.talk.receiver.track)) - 300) < 10);
+    assert.deepStrictEqual([...b.errors, ...c.errors], []);
+    a.errors = a.errors.filter(e => !/filtro/.test(e));
+    return [a, `300 Hz chegam como ${Object.values(seen).join(', ')}; no navegador, até ${Math.max(...Object.values(late))} ms a mais (${Object.entries(late).map(x => x.join(' ')).join(', ')}); ouvir como fico só aqui; sem suporte, voz normal`];
   },
   async 'voz do aplicativo'() {                               // a página que o Android abre no WebView, na origem e com a política dela, conversando com a web
     const a = await open('?auto');
     await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
     await a.waitForFunction(() => guitarrero.screen === 'sala');
     const { said, lost, ws, run, got } = await talker(`ws://127.0.0.1:${srv.port}`, { t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') });
-    await got('fechada', m => m.how === 'fechada');
-    await run({ k: 'set', o: { mode: 'auto', level: -60 } });
-    assert.strictEqual((await got('aviso', m => m.t === 'ask')).mode, 'auto');
-    await run({ k: 'set', o: { mode: 'auto', agreed: true } });
-    await a.waitForFunction(() => guitarrero.voice.how === 'convite');
-    await a.click('#abrir-voz'); await a.locator('#voz [data-modo=ptt]').click(); await a.click('#voz-sim');
     await got('direta', m => m.how === 'direta');
-    await a.waitForFunction(() => guitarrero.voice.talk.says.hear?.includes('true'), null, { timeout: 8000 });
-    await a.click('#fechar-voz');
+    assert((await got('endereço', m => m.t === 'addr')).shown);
+    await run({ k: 'set', o: { mode: 'auto', level: -60, filter: 1 } });
+    await a.waitForFunction(() => guitarrero.voice.talk.says.hear?.includes('true') && guitarrero.voice.mask === 'Lobisomem', null, { timeout: 8000 });      // o filtro também carrega ali
+    await run({ k: 'hear', on: true }); await got('gravando', m => m.t === 'trial' && m.how === 'grava'); await run({ k: 'hear', on: false }); await got('parou', m => m.t === 'trial' && m.how === '');
     assert(!said.some(m => m.t === 'hear' && m.on));
+    await a.click('#abrir-voz'); await a.locator('#voz [data-modo=ptt]').click(); await a.waitForFunction(() => guitarrero.voice.talk.mic); await a.click('#fechar-voz');
     await a.keyboard.down('v'); await got('fala', m => m.t === 'hear' && m.on); await a.keyboard.up('v');
     await a.evaluate(() => guitarrero.voice.state('7,100,200,3,1,500'));
     assert.strictEqual((await got('placar', m => m.t === 'state')).s, '7,100,200,3,1,500');
     ws.close();
     assert.deepStrictEqual(lost, []);
-    return [a, 'abre na origem do WebView, liga, fala e escuta, e passa o placar'];
+    return [a, 'abre na origem do WebView, liga sozinha, fala com filtro, escuta e passa o placar'];
+  },
+  async 'voz com a versão 0.20'() {                           // quem ainda não atualizou: lá, a ligação só abre quando a pessoa liga a voz
+    const a = await open('?auto');
+    await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
+    await a.waitForFunction(() => guitarrero.screen === 'sala');
+    const { lost, run, got, said } = await talker(`ws://127.0.0.1:${srv.port}`, { t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') }, false, true);
+    await got('convite', m => m.how === 'convite');          // o aparelho antigo vê que a outra pessoa está disponível
+    assert.deepStrictEqual(await a.evaluate(() => [guitarrero.voice.how, !!guitarrero.voice.talk.pc]), ['espera', false]);
+    await run({ k: 'set', o: { mode: 'auto', level: -60, agreed: true } });
+    await got('direta', m => m.how === 'direta');
+    await a.waitForFunction(() => guitarrero.voice.talk.says.hear?.includes('true'), null, { timeout: 8000 });        // ouve sem abrir o microfone
+    assert.strictEqual(await a.evaluate(() => guitarrero.voice.talk.mic ?? null), null);
+    await a.click('#abrir-voz'); await a.click('[data-filtro=alma]'); await a.click('#voz [data-modo=ptt]'); await a.waitForFunction(() => guitarrero.voice.talk.using === 4); await a.click('#fechar-voz');
+    await a.keyboard.down('v'); await got('fala', m => m.t === 'hear' && m.on); await a.keyboard.up('v');
+    const from = said.length;
+    await run({ k: 'set', o: { mode: 'off' } }); await a.waitForFunction(() => guitarrero.voice.how === 'espera');
+    await run({ k: 'set', o: { mode: 'ptt', agreed: true } }); await got('de novo', m => m.how === 'direta', from);
+    assert.deepStrictEqual(lost, []);
+    return [a, 'convite, ligação, fala com filtro, desligar e ligar de novo'];
   },
   async duelo() {                                           // feitiços, e quem para de tocar perde
     const [a, b] = await Promise.all([open('?auto'), open('')]);
@@ -680,8 +799,8 @@ const cases = {
 };
 
 // O aplicativo roda na JVM, com a rede de verdade (Online.java)
-/** A página da voz do aplicativo, na origem e com os arquivos que o Android serve, falando com a sala em url. */
-async function talker(url, hello, lan = false) {
+/** A página da voz do aplicativo, na origem e com os arquivos que o Android serve, falando com a sala em url. old: a da versão 0.20, em tests/antigo. */
+async function talker(url, hello, lan = false, old = false) {
   const ctx = await browser.newContext(), p = await ctx.newPage(), said = [], heard = [], lost = [], ORIGIN = 'https://appassets.androidplatform.net';
   let quit = () => {};
   mine.getStore().push({ close: async () => { await quit(); await ctx.close(); } });       // primeiro a rede: recado atrasado não acha a página fechada
@@ -689,7 +808,7 @@ async function talker(url, hello, lan = false) {
   await p.route('**/*', r => {
     const f = new URL(r.request().url()).pathname.slice(1);
     if (!/^voz\/[a-z]+\.(js|html)$/.test(f)) return r.fulfill({ status: 200, body: '' });
-    r.fulfill({ contentType: f.endsWith('js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(f === 'voz/rtc.js' ? path.join(WEB, 'js/rtc.js') : path.join(ROOT, 'android', f)) });
+    r.fulfill({ contentType: f.endsWith('js') ? 'text/javascript' : 'text/html', body: fs.readFileSync(old ? path.join(__dirname, 'antigo', path.basename(f)) : /(rtc|filters)\.js$/.test(f) ? path.join(WEB, 'js', path.basename(f)) : path.join(ROOT, 'android', f)) });
   });
   const WebSocket = require(path.join(ROOT, 'server/node_modules/ws')), ws = new WebSocket(url), run = c => p.evaluate(c => { run(c); }, c);      // no lugar de Online.java
   await new Promise(ok => ws.once('open', ok));
@@ -740,11 +859,11 @@ const online = {
       let code;
       for (; !(code = a.heard.find(m => m.t === 'room')?.room); ) await a.p.waitForTimeout(25);
       const b = await talker(url, { t: 'join', name: 'Bia', room: code }, true);
-      await a.got('fechada', m => m.how === 'fechada'); await b.got('fechada', m => m.how === 'fechada');
+      // Antes de alguém abrir o microfone, o navegador pode esconder o endereço da rede; o anfitrião o completa
+      for (const x of [a, b]) { await x.got('direta', m => m.how === 'direta'); assert.strictEqual(x.said.filter(m => m.t === 'addr').pop()?.shown ?? false, false, 'na Wi-Fi não há o que avisar'); }
       await a.run({ k: 'set', o: { mode: 'ptt' } });
-      await b.got('convite', m => m.how === 'convite');
-      await b.run({ k: 'set', o: { mode: 'auto', level: -60 } });
-      for (const x of [a, b]) { await x.got('direta', m => m.how === 'direta'); assert(!x.said.some(m => m.t === 'ask')); }
+      await b.run({ k: 'set', o: { mode: 'auto', level: -60, filter: 7 } });
+      assert.strictEqual((await a.got('filtro', m => m.t === 'other' && m.f)).f, 7);
       await a.got('fala', m => m.t === 'hear' && m.on);
       assert(!b.said.some(m => m.t === 'hear' && m.on));
       await a.run({ k: 'press', on: true }); await b.got('fala', m => m.t === 'hear' && m.on);

@@ -53,7 +53,7 @@ LISTA
 make -s import FROM="$OUT/colecao" SONGS="$T" >"$OUT/import.log" 2>&1 || bad "make import"
 has import '^8 músicas importadas' 'Vol5: 4 músicas' 'Vol6: 3 músicas' 'Vol_Extras: 1 músicas'
 spawn letras python3 tests/lyrics_test.py "$SONGS" "$OUT/letras"
-spawn discoweb sh -c 'node tests/disc_test.mjs build/guitar_auto.exe build/disc_demo build/teste/guitarrero.bin "$0/web" && python3 tests/headless.py "$0/web.cue" --frames 5300 --shot 380,1500 --press 300:x,400:x --out "$0/discoweb" --stamp' "$OUT"
+spawn discoweb sh -c 'node tests/disc_test.mjs build/guitar_auto.exe build/disc_demo build/teste/guitarrero.bin "$0/web" && python3 tests/headless.py "$0/web.cue" --frames 5300 --shot 380,1500 --press 300:x,360:x,400:x --out "$0/discoweb" --stamp' "$OUT"
 spawn pipeline python3 tests/pipeline_test.py "$SONGS" "$OUT/pipeline"
 make -s discs SONGS="$T" >"$OUT/discs.log" 2>&1 || { bad "make discs"; tail -5 "$OUT/discs.log"; }
 
@@ -65,26 +65,27 @@ python3 tests/card.py "$OUT/base.mcr" --songs "$SONGS" --contos 5000 || bad "car
 cp "$OUT/base.mcr" "$OUT/loja.mcr"; cp "$OUT/base.mcr" "$OUT/lobo.mcr"; cp "$OUT/base.mcr" "$OUT/mula.mcr"
 
 # Robô (AUTOPLAY) e disco final pelo controle
-robo carreira "$AUTO" --frames 6000 --shot 350,1000,1700,1890,2150,3300,4850,5250,5700 --card "$OUT/novo.mcr" --press "270:up,280:up,300:x,400:x"
+robo carreira "$AUTO" --frames 6000 --shot 350,1000,1700,1890,2150,3300,4850,5250,5700 --card "$OUT/novo.mcr" --press "270:down,285:x,310:x,360:x,400:x"
 spawn solo python3 tests/human.py solo "$GAME" "$SONGS"
 spawn dupla python3 tests/human.py dupla "$GAME" "$SONGS"
-robo coop "$AUTO" --frames 5300 --shot 1100,1500,3000 --press "270:down,300:x,400:x"
-robo lobo "$AUTO" --frames 4700 --shot 370,1500,2200,3000,4250 --card "$OUT/lobo.mcr" --press "270:up,280:up,300:x,350:up,400:x"
-robo mula "$AUTO" --frames 4700 --shot 370,1500,2500,3300 --card "$OUT/mula.mcr" --press "270:up,300:x,350:up,400:x"
+robo coop "$AUTO" --frames 5300 --shot 1100,1500,3000 --press "270:down,280:down,290:x,310:x,360:x,400:x"
+robo lobo "$AUTO" --frames 4700 --shot 370,1500,2200,3000,4250 --card "$OUT/lobo.mcr" --press "270:down,285:x,310:x,340:up,360:x,400:x"
+robo mula "$AUTO" --frames 4700 --shot 370,1500,2500,3300 --card "$OUT/mula.mcr" --press "270:down,285:x,300:down,315:x,345:up,360:x,400:x"
 spawn morte python3 tests/human.py morte "$GAME" "$SONGS"
-robo casa build/auto/casa_auto.cue --frames 10500 --shot 380,1300,4000,8000 --card "$OUT/casa.mcr" --press "270:up,280:up,300:x,400:x"      # o disco publicado, com uma música só, pela carreira
+robo casa build/auto/casa_auto.cue --frames 10500 --shot 380,1300,4000,8000 --card "$OUT/casa.mcr" --press "270:down,285:x,310:x,360:x,400:x"      # o disco publicado, com uma música só, pela carreira
 robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
-  --press "270:down,280:down,290:down,300:x,350:right,370:x,390:down,400:left,420:x,440:down,450:left,470:x,560:circle,620:up,640:x"
+  --press "270:down,280:down,290:down,300:x,350:right,370:x,390:down,400:left,420:x,440:down,450:left,470:x,560:circle,620:up,640:x,660:down,680:x"
 robo liso "$GAME" --frames 620 --shot 480 --card "$OUT/liso.mcr" --press "270:down,280:down,290:down,300:x,350:right,440:x"
-robo pausa "$GAME" --frames 1100 --shot 790,834 --press "300:x,400:x,700:start,720:down,730:down,750:right,760:down,770:right,800:start"
-robo parado "$GAME" --frames 3000 --shot 1500,1700,2900 --press "300:x,400:x"
+robo pausa "$GAME" --frames 1100 --shot 790,834 --press "300:x,360:x,400:x,700:start,720:down,730:down,750:right,760:down,770:right,800:start"
+robo parado "$GAME" --frames 3000 --shot 1500,1700,2900 --press "300:x,360:x,400:x"
+spawn menus python3 tests/human.py menus "$GAME" "$SONGS"
 spawn grito python3 tests/human.py grito "$GAME" "$SONGS"
 for v in 2 5 6; do
-  robo vol$v build/discs/GH3_Sertao_Vol${v}_*.cue --frames 900 --shot 380 --press "300:x,340:r1,360:r1,400:x"
+  robo vol$v build/discs/GH3_Sertao_Vol${v}_*.cue --frames 900 --shot 380 --press "300:x,325:r1,345:r1,370:x,400:x"
 done
-robo extras build/discs/GH3_Sertao_Extras.cue --frames 900 --shot 380 --press "300:x,400:x"
-robo cordas "$AUTO" --frames 5300 --shot 390,1300,1900 --press "300:x,340:square,350:square,360:right,400:x"
-robo cordas2 "$AUTO" --frames 2600 --shot 1300,2200 --press "270:down,300:x,340:square,350:square,360:right,370:2.right,400:x"
+robo extras build/discs/GH3_Sertao_Extras.cue --frames 900 --shot 380 --press "300:x,360:x,400:x"
+robo cordas "$AUTO" --frames 5300 --shot 395,1300,1900 --press "300:x,340:x,352:square,360:square,368:down,376:right,384:up,400:x"
+robo cordas2 "$AUTO" --frames 2600 --shot 1300,2200 --press "270:down,280:down,290:x,310:x,330:x,342:square,350:square,358:down,366:right,374:up,382:2.right,400:x"
 wait "$ra" || bad "RetroArch saiu com erro"
 for n in "${!pid[@]}"; do wait "${pid[$n]}" || { bad "$n saiu com erro"; tail -5 "$OUT/$n.log"; }; done
 
@@ -123,7 +124,7 @@ echo "== discos temáticos"; cat "$OUT/pipeline.log"; grep -h '\[ABA\]' "$OUT"/v
 has vol2 'BOOT\] 5 musicas, 2 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=3' '\[SOM\] t='
 has vol5 'BOOT\] 4 musicas, 3 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=1' '\[SOM\] t='
 has vol6 'BOOT\] 3 musicas, 3 categorias' '\[ABA\] 1 musicas=1' '\[ABA\] 2 musicas=1' '\[SOM\] t='
-echo "== controle"; cat "$OUT"/{solo,dupla,morte,grito}.log
+echo "== controle"; cat "$OUT"/{solo,dupla,morte,menus,grito}.log
 echo "== RetroArch"; grep -o '\[BOOT\].*' "$OUT/ra.log" || bad "o jogo não deu boot no RetroArch"
 [ -s "$OUT/ra/menu.png" ] || bad "RetroArch não gerou a foto"
 python3 tests/mosaic.py "$OUT/mosaico.png" "$OUT"/{carreira,coop,lobo,mula,loja,dupla,morte,cordas,cordas2,vol2,vol5,vol6}/*.png || bad "mosaico"

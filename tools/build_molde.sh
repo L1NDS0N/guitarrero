@@ -13,5 +13,5 @@ Path("web/assets/ps1.pak").write_bytes(struct.pack("<I", len(files)) + b"".join(
 P
 cp build/gen/TEX.PAK web/assets/
 export LC_ALL=C
-cat src/*.c src/*.h CMakeLists.txt shared/phrases.json tools/common.py tools/build_phrases.py tools/build_sfx.py assets/sfx/* web/assets/TEX.PAK | sha256sum | cut -c1-64 >web/assets/ps1.sum
+cat src/*.c src/*.h CMakeLists.txt shared/phrases.json shared/menus.json tools/common.py tools/build_phrases.py tools/build_menus.py tools/build_sfx.py assets/sfx/* web/assets/TEX.PAK | sha256sum | cut -c1-64 >web/assets/ps1.sum
 echo "molde do disco: $(stat -c %s web/assets/ps1.pak) bytes"

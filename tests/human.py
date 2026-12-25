@@ -4,8 +4,10 @@
   human.py solo  jogo.cue pasta_das_musicas   acertos, erro proposital, pausa, recomeço e saída
   human.py dupla jogo.cue pasta_das_musicas   Co-op com dois controles e Star Power junto
   human.py morte jogo.cue pasta_das_musicas   duelo entre duas pessoas paradas: empate e Morte Súbita
+  human.py menus jogo.cue pasta_das_musicas   todo item do menu em árvore, a volta de um nível e a última escolha
   human.py grito jogo.cue pasta_das_musicas   fim de jogo: "taca o pau, doido!" 1 s depois da pancada, menos para quem já saiu
 """
+import json
 import re
 import subprocess
 import sys
@@ -22,9 +24,10 @@ from common import LEADIN_MS                      # noqa: E402
 LANE = ["l2", "l1", "r1", "r2", "x"]
 FRAME_MS = 1000 / 60                              # o core roda a 60 Hz cravados (o console, a 59,83)
 MEDIUM = 1                                        # dificuldade inicial do menu
-QUICK = ["300:x", "400:x"]                        # Jogo Rápido já vem marcado; primeira música
-COOP = ["270:down", "300:x", "370:down", "400:x"]   # segunda música
-DUEL = ["265:down", "280:down", "300:x", "350:triangle", "365:triangle", "400:x"]   # rival: J2
+QUICK = ["300:x", "360:x", "400:x"]               # Tocar já vem marcado; primeira música; Começar
+JUNTO = ["265:down", "275:down", "285:x"]
+COOP = JUNTO + ["305:x", "340:down", "360:x", "400:x"]   # segunda música
+DUEL = JUNTO + ["305:down", "320:x", "360:x", "375:triangle", "387:triangle", "400:x"]   # rival: J2
 
 
 def play(cue, frames, press, shots="", *more):
@@ -69,7 +72,7 @@ def solo(cue, songs):
     assert "[FIM] fim=0" in tty and total == len(notes) and hits == total - len(skip), tty
 
     a = f0 + 60
-    tty = play(cue, a + 2000, QUICK + [f"{a}:start", f"{a + 60}:triangle", f"{a + 700}:start", f"{a + 760}:select", f"{a + 1000}:x"])
+    tty = play(cue, a + 2000, QUICK + [f"{a}:start", f"{a + 60}:triangle", f"{a + 700}:start", f"{a + 760}:select", f"{a + 1000}:x", f"{a + 1040}:x"])
     n = len(som(tty))
     print(f"  pausa -> recomeçar, pausa -> sair, tocar de novo: a música começou {n} vezes")
     assert n == 3, tty
@@ -117,4 +120,42 @@ def grito(cue, songs):
     assert cut < heard * 0.6, (heard, cut)
 
 
-{"solo": solo, "dupla": dupla, "morte": morte, "grito": grito}[sys.argv[1]](*sys.argv[2:4])
+def screens(cue, keys, card=None):
+    """Aperta uma tecla a cada 16 quadros a partir do menu; devolve o que o jogo escreveu desde ali."""
+    tty = play(cue, 330 + 16 * len(keys), [f"{300 + 16 * i}:{k}" for i, k in enumerate(keys)], "", *(["--card", card] if card else []))
+    return re.findall(r"\[(?:TELA|LETRA|SEMOUVIR|SAVE)\] ([^\n]*)", tty)
+
+
+def menus(cue, songs):
+    tree = json.loads((ROOT / "shared/menus.json").read_text())["telas"]
+    opens = {"tocar": "jogo rapido", "solo": "carreira solo", "cdupla": "carreira dupla", "coop": "coop", "duelo": "duelo", "barraca": "loja"}
+    n = 0
+    for i, item in enumerate(tree["principal"]["ps1"]):
+        down = ["down"] * i + ["x"]
+        if item not in tree:                       # abre a tela, volta e cai no mesmo item
+            got = screens(cue, down + ["circle", "x"])
+            assert got[-3:] == [opens[item], "menu", opens[item]], (item, got)
+            n += 1
+            continue
+        for k, sub in enumerate(tree[item]["ps1"]):
+            n += 1
+            if sub not in opens:
+                continue                           # os ajustes vêm logo abaixo
+            # entra, volta um nível por vez até a raiz e refaz o caminho só com X: a última escolha ficou marcada
+            got = screens(cue, down + ["down"] * k + ["x", "circle", "circle", "x", "x"])
+            assert got[-6:] == ["menu " + item, opens[sub], "menu " + item, "menu", "menu " + item, opens[sub]], (sub, got)
+    # Opções muda com as setas e com o X, e grava no cartão ao voltar
+    card = ROOT / "build/shots/menus.mcr"
+    card.unlink(missing_ok=True)
+    at = tree["principal"]["ps1"].index("opcoes")
+    got = screens(cue, ["down"] * at + ["x", "right", "down", "left", "left", "down", "x", "down", "right", "circle"] + ["left"] * 20, card)
+    assert "ligada=0" in got and "ligado=1" in got and got[-2].startswith("gravado"), got
+    got = screens(cue, ["down"] * at + ["x", "down", "down", "x"], card)
+    assert "ligada=1" in got, ("o cartão não guardou a letra desligada", got)
+    # Da tela da música, a volta é para a lista, e dela para onde a pessoa estava
+    got = screens(cue, ["x", "x", "down", "right", "circle", "circle"])
+    assert got[-4:] == ["jogo rapido", "musica", "jogo rapido", "menu"], got
+    print(f"  {n} itens abertos pelo controle; a volta sobe um nível e a última escolha fica marcada; ajustes gravados")
+
+
+{"solo": solo, "menus": menus, "dupla": dupla, "morte": morte, "grito": grito}[sys.argv[1]](*sys.argv[2:4])

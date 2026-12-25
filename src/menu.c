@@ -1,7 +1,6 @@
-// Menus em folheto de cordel: principal, músicas, carreira e a Barraca do Seu Zé.
+// Folhetos de cordel depois do menu (tree.c): lista de músicas, a tela da música, carreira e a Barraca do Seu Zé.
 #include <stdio.h>
 #include <string.h>
-#include "version.h"
 #include "ui.h"
 #include "gfx.h"
 #include "phrases.h"
@@ -9,65 +8,11 @@
 #include "audio.h"
 #include "save.h"
 
-#define RED  RGB(170, 110, 90)
-#define DIM  RGB(120, 104, 84)
+#define RED  MENU_RED
 
-static const SceneState menu_scene = {.mult = 2, .zoom = 600, .haunt = 1};
+extern const SceneState menu_scene;
 
-static void picture(void) {
-	panel(Z_PANEL, 332, 70, 172, 148);
-	spr_draw(Z_UI, SPR_PIC_L, 342, 82, 76, 124, WHITE, 0);
-	spr_draw(Z_UI, SPR_PIC_R, 418, 82, 76, 124, WHITE, 0);
-}
-
-static void logo(void) {
-	spr_draw(Z_UI, SPR_LOGO, 132, 6 + (isin(frame_no * 20) * 2 >> 12), 248, 60, WHITE, 0);
-}
-
-static void purse(int x, int y) {
-	char t[16];
-	sprintf(t, "%d", (int) save.contos);
-	text(Z_UI, FONT_S, x, y, TXT_RIGHT, t, RGB(128, 112, 60));
-	spr_draw(Z_UI, SPR_CONTO, x - text_w(FONT_S, t, 256) - 21, y + 1, 16, 10, WHITE, 0);
-}
-
-static void bar(int y, int x0, int w) { rect_f(Z_PANEL - 1, x0, y - 1, w, 15, RGB(178, 52, 28), 0); }
-
-static void line(int on, int y, const char *s, int maxw) {
-	if (on) bar(y, 22, 292);
-	text_ex(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 28, y, TXT_LEFT, s, on ? RGB(128, 120, 100) : INKC, 256, maxw);
-}
-
-int main_menu(int *sel) {
-	static const char *const item[MI_COUNT] = {"Carreira Solo", "Carreira em Dupla", "Jogo R\xE1pido", "Co-op na Fogueira", "Duelo de Viola", "Barraca do Seu Z\xE9"};
-	static const char *const hint[MI_COUNT] = {
-		"Uma noite de cada vez, at\xE9 o Lobisomem", "Guitarra e baixo contra a Mula sem Cabe\xE7" "a",
-		"Todas as m\xFAsicas, sem compromisso", "J1 na guitarra, J2 no baixo, mesmo medidor",
-		"Um contra o outro, com feiti\xE7o do mato", "Viola, chap\xE9u e lenha colorida"};
-	screen_begin("menu");
-	scene_reset(600);
-	sfx_ambience(1);
-	for (;;) {
-		pad_update();
-		if (pad_down & BTN_UP)   *sel = (*sel + MI_COUNT - 1) % MI_COUNT;
-		if (pad_down & BTN_DOWN) *sel = (*sel + 1) % MI_COUNT;
-		if (frames_since > 10 && (pad_down & (BTN_CROSS | BTN_START))) return 1;
-		gfx_begin();
-		scene_draw(&menu_scene);
-		logo();
-		panel(Z_PANEL, 12, 70, 312, 148);
-		for (int i = 0; i < MI_COUNT; i++) line(i == *sel, 82 + i * 16, item[i], 280);
-		rect_f(Z_PANEL - 1, 24, 181, 288, 1, RGB(26, 16, 14), 0);
-		text_ex(Z_UI, FONT_S | FONT_INK, 28, 187, TXT_LEFT, hint[*sel], RED, 236, 284);
-		picture();
-		text(Z_UI, FONT_S, 506, 4, TXT_RIGHT, VERSION, RGB(70, 66, 72));
-		purse(506, 20);
-		text(Z_UI, FONT_S, 256, 221, TXT_CENTER, "X: entrar    Setas: escolher", DIM);
-		idle_frame();
-	}
-}
-
-/* ---------------------------------------------------------------- dificuldade e jogador 2 */
+/* ---------------------------------------------------------------- a tela da música: dificuldade, parceiro e velocidade */
 
 static int step_diff(const SongEntry *s, int d, int dir) {
 	if (!(s->diffs & 31)) return d;
@@ -75,39 +20,80 @@ static int step_diff(const SongEntry *s, int d, int dir) {
 	return d;
 }
 
-// Setas mudam a própria dificuldade; Triângulo troca quem é o jogador 2.
-static void setup_input(const SongEntry *s, int mode, Setup *su) {
-	int two = mode != M_SOLO;
-	if (pad_down & BTN_SQ) speed_sel = (speed_sel + 1) % 3;
-	for (int i = 0; i < 2; i++) {
-		uint32_t d = two ? pads_down[i] : i ? 0 : pad_down;
-		if (d & BTN_LEFT)  su->diff[i] = step_diff(s, su->diff[i], NDIFF - 1);
-		if (d & BTN_RIGHT) su->diff[i] = step_diff(s, su->diff[i], 1);
-		if (!(s->diffs >> su->diff[i] & 1)) su->diff[i] = step_diff(s, su->diff[i], NDIFF - 1);
-	}
-	if (mode == M_COOP && (pad_down & BTN_TRI)) su->cpu2 ^= 1;
-	if (mode == M_BATTLE && (pad_down & BTN_TRI)) {
-		su->boss = (su->boss + 1) % 3;
-		su->cpu2 = su->boss != BOSS_NONE;
-	}
-	if (two && su->cpu2) su->diff[1] = su->diff[0];
+// Linhas da música na legenda; q: por onde seguir escrevendo
+static char *about(char *q, const SongEntry *s) {
+	return q + sprintf(q, "%s\n%d:%02d", s->artist, (int) s->length_ms / 60000, (int) s->length_ms / 1000 % 60);
 }
 
-static void setup_line(const SongEntry *s, int mode, const Setup *su, int y) {
-	char t[64];
-	if (mode == M_SOLO) {
-		sprintf(t, "< %s >  %d notas", diff_names[su->diff[0]], s->notes[su->diff[0]]);
-		text(Z_UI, FONT_S | FONT_INK, 28, y, TXT_LEFT, t, INKC);
-		text(Z_UI, FONT_S | FONT_INK, 307, y, TXT_RIGHT, speed_name[speed_sel], RED);
-		return;
+int song_setup(int sel, int career, Setup *su) {
+	static const char *const rival[3] = {"Gente", "Lobisomem", "Mula"};
+	int duel = career >= 0 && sel == nsongs, mode = su->mode, two = mode != M_SOLO, row = 0;
+	const SongEntry *s = &songs[duel ? nsongs - 1 : sel];
+	char t[128];
+	screen_begin("musica");
+	for (;;) {
+		// O que se pode mudar aqui: quem toca com a CPU não escolhe a dificuldade do J2, e no duelo final o rival já vem marcado
+		uint8_t it[8];
+		int n = 0;
+		it[n++] = MN_COMECAR;
+		it[n++] = MN_DIFF;
+		if (two && !su->cpu2 && !duel) it[n++] = MN_DIFF2;
+		if (mode == M_COOP && !duel) it[n++] = MN_J2;
+		if (mode == M_BATTLE) it[n++] = MN_RIVAL;
+		it[n++] = MN_SPEED;
+		pad_update();
+		if (pad_down & BTN_UP)   row = (row + n - 1) % n;
+		if (pad_down & BTN_DOWN) row = (row + 1) % n;
+		int item = it[row], d = !!(pads_down[0] & BTN_RIGHT) - !!(pads_down[0] & BTN_LEFT), d2 = !!(pads_down[1] & BTN_RIGHT) - !!(pads_down[1] & BTN_LEFT);
+		int go = frames_since > 10 && (pad_down & (BTN_CROSS | BTN_START));
+		if (go && item == MN_COMECAR) return 1;
+		if (pad_down & BTN_CIRC) return 0;
+		if (go) d = 1;
+		if (!two || su->cpu2) { d = d ? d : d2; d2 = 0; }      // sozinho, qualquer um dos controles serve
+		// Atalhos de sempre: Quadrado na velocidade, Triângulo no parceiro, e o J2 muda a própria dificuldade
+		int swap = (pad_down & BTN_TRI) || (d && (item == MN_J2 || item == MN_RIVAL));
+		if (pad_down & BTN_SQ) setting_change(MN_SPEED, 1);
+		if (d && item == MN_SPEED) setting_change(MN_SPEED, d);
+		if (swap && mode == M_COOP && !duel) su->cpu2 ^= 1;
+		if (swap && mode == M_BATTLE) {
+			su->boss = (su->boss + (d < 0 ? 2 : 1)) % 3;
+			su->cpu2 = su->boss != BOSS_NONE;
+		}
+		if (item == MN_DIFF2 && d) { d2 = d; d = 0; }
+		if (item != MN_COMECAR && item != MN_DIFF) d = 0;
+		for (int i = 0; i < 2; i++) {
+			int k = i ? d2 : d;
+			if (k) su->diff[i] = step_diff(s, su->diff[i], k > 0 ? 1 : NDIFF - 1);
+			if (!(s->diffs >> su->diff[i] & 1)) su->diff[i] = step_diff(s, su->diff[i], NDIFF - 1);
+		}
+		if (two && su->cpu2) su->diff[1] = su->diff[0];
+
+		gfx_begin();
+		scene_draw(&menu_scene);
+		menu_logo();
+		panel(Z_PANEL, 12, 70, 312, 148);
+		menu_title(duel ? "Duelo Final" : s->title);
+		for (int i = 0; i < n; i++) {
+			int k = it[i];
+			const char *v = k == MN_DIFF ? diff_names[su->diff[0]] : k == MN_DIFF2 ? diff_names[su->diff[1]] : k == MN_J2 ? su->cpu2 ? "CPU" : "Gente"
+				: k == MN_RIVAL ? rival[su->boss] : setting_value(k);
+			if (v) sprintf(t, "< %s >", v);
+			menu_line(i == row, MENU_Y + i * 16, menu_item[k].name, v ? t : 0, v ? 170 : 280);
+		}
+		if (item == MN_COMECAR) {
+			char *q = about(t, s);
+			q += sprintf(q, "\n%d notas", s->notes[su->diff[0]]);
+			if (mode == M_COOP && !s->has_bass) sprintf(q, "\nSem trilha de baixo");
+			else if (duel) sprintf(q, "\n%s", career ? "A Mula sem Cabe\xE7" "a" : "O Lobisomem");
+			menu_legend(t, 0);
+		} else
+			menu_legend(menu_item[item].help, 0);
+		menu_help(item == MN_COMECAR ? "X: tocar    Setas: escolher    Bola: voltar" : "Setas: mudar    Bola: voltar");
+		idle_frame();
 	}
-	static const char *const rival[3] = {"J2", "Lobisomem", "Mula"};
-	sprintf(t, "J1 < %s >", diff_names[su->diff[0]]);
-	text(Z_UI, FONT_S | FONT_INK, 28, y, TXT_LEFT, t, INKC);
-	if (su->cpu2) sprintf(t, "%s", mode == M_COOP ? "J2: CPU" : rival[su->boss]);
-	else          sprintf(t, "J2 < %s >", diff_names[su->diff[1]]);
-	text(Z_UI, FONT_S | FONT_INK, 307, y, TXT_RIGHT, t, INKC);
 }
+
+/* ---------------------------------------------------------------- lista de músicas */
 
 // Abas do disco: 0 = todas as faixas; 1.. = categorias do SONGS.BIN. L1/R1 trocam.
 static int tab;
@@ -123,21 +109,22 @@ static int next_song(int s, int dir) {
 static void draw_tabs(void) {
 	int n = songs_head->ncat + 1, w = 272 / n;
 	for (int i = 0; i < n; i++)                // as orelhas do folheto; a da frente acende
-		rect_f(Z_PANEL - 1, 32 + i * w, 79, w - 3, 2, i == tab ? RGB(178, 52, 28) : RGB(120, 96, 70), 0);
-	rect_f(Z_PANEL - 1, 22, 82, 292, 15, RGB(44, 26, 22), 0);
-	text(Z_UI, FONT_S, 27, 83, TXT_LEFT, "L1", RGB(128, 100, 50));
-	text(Z_UI, FONT_S, 309, 83, TXT_RIGHT, "R1", RGB(128, 100, 50));
-	text_ex(Z_UI, FONT_S, 168, 83, TXT_CENTER, tab_name(tab), RGB(128, 120, 100), 256, 230);
+		rect_f(Z_PANEL - 1, 32 + i * w, 77, w - 3, 2, i == tab ? RGB(178, 52, 28) : RGB(120, 96, 70), 0);
+	rect_f(Z_PANEL - 1, 22, 80, 292, 15, RGB(44, 26, 22), 0);
+	text(Z_UI, FONT_S, 27, 81, TXT_LEFT, "L1", RGB(128, 100, 50));
+	text(Z_UI, FONT_S, 309, 81, TXT_RIGHT, "R1", RGB(128, 100, 50));
+	text_ex(Z_UI, FONT_S, 168, 81, TXT_CENTER, tab_name(tab), RGB(128, 120, 100), 256, 230);
 }
 
-int song_select(int mode, int *sel, Setup *su) {
-	static const char *const title[] = {"jogo rapido", "coop", "duelo"};
-	int tabs = songs_head->ncat > 0, rows = tabs ? 5 : 6, y0 = tabs ? 99 : 82, top = 0;
+int song_select(int mode, int *sel) {
+	static const char *const id[] = {"jogo rapido", "coop", "duelo"};
+	static const uint8_t from[] = {MN_TOCAR, MN_COOP, MN_DUELO};
+	int tabs = songs_head->ncat > 0, rows = 6, top = 0;
 	char t[96];
-	screen_begin(title[mode]);
+	screen_begin(id[mode]);
 	for (;;) {
 		pad_update();
-		int turn = tabs ? !!(pad_down & BTN_R1) - !!(pad_down & BTN_L1) : 0;
+		int turn = tabs ? !!(pad_down & (BTN_R1 | BTN_RIGHT)) - !!(pad_down & (BTN_L1 | BTN_LEFT)) : 0;
 		if (turn) {
 			int n = songs_head->ncat + 1, count = 0;
 			tab = (tab + n + turn) % n;
@@ -149,8 +136,6 @@ int song_select(int mode, int *sel, Setup *su) {
 		}
 		if (pad_down & BTN_UP)   *sel = next_song(*sel, -1);
 		if (pad_down & BTN_DOWN) *sel = next_song(*sel, 1);
-		const SongEntry *s = &songs[*sel];
-		setup_input(s, mode, su);
 		if (pad_down & BTN_CIRC) return 0;
 		if (frames_since > 10 && (pad_down & (BTN_CROSS | BTN_START))) return 1;
 
@@ -164,27 +149,22 @@ int song_select(int mode, int *sel, Setup *su) {
 
 		gfx_begin();
 		scene_draw(&menu_scene);
-		logo();
+		menu_logo();
 		panel(Z_PANEL, 12, 70, 312, 148);
 		if (tabs) draw_tabs();
+		else menu_title(menu_item[from[mode]].name);
 		for (int i = 0, k = 0; i < nsongs; i++) {
 			if (!in_tab(i)) continue;
-			if (k >= top && k < top + rows) line(i == *sel, y0 + (k - top) * 15, songs[i].title, 276);
+			if (k >= top && k < top + rows) menu_line(i == *sel, MENU_Y + (k - top) * 16, songs[i].title, 0, 270);
 			k++;
 		}
-		if (top > 0) text(Z_UI, FONT_S | FONT_INK, 312, y0, TXT_RIGHT, "^", INKC);
-		if (top + rows < n) text(Z_UI, FONT_S | FONT_INK, 312, y0 + rows * 15 - 15, TXT_RIGHT, "v", INKC);
-		rect_f(Z_PANEL - 1, 24, 174, 288, 1, RGB(26, 16, 14), 0);
-		sprintf(t, "%s  %d:%02d%s", s->artist, (int) s->length_ms / 60000, (int) s->length_ms / 1000 % 60,
-			mode == M_COOP && !s->has_bass ? "  (sem trilha de baixo)" : "");
-		text_ex(Z_UI, FONT_S | FONT_INK, 28, 175, TXT_LEFT, t, RED, 256, 284);
-		setup_line(s, mode, su, 188);
-		picture();
+		if (top > 0) text(Z_UI, FONT_S | FONT_INK, 312, MENU_Y, TXT_RIGHT, "^", INKC);
+		if (top + rows < n) text(Z_UI, FONT_S | FONT_INK, 312, MENU_Y + rows * 16 - 16, TXT_RIGHT, "v", INKC);
+		about(t, &songs[*sel]);
+		menu_legend(t, 0);
 		int dw = text_w(FONT_S, songs_head->disc, 256);
 		if (dw) text_ex(Z_UI, FONT_S, 506, 4, TXT_RIGHT, songs_head->disc, RGB(100, 90, 80), dw > 122 ? 256 * 122 / dw : 256, 0);
-		if (mode == M_SOLO) sprintf(t, "X: tocar    Bola: voltar    Quadrado: velocidade %s", speed_name[speed_sel]);
-		else sprintf(t, "Quadrado: velocidade %s    Tri\xE2ngulo: %s", speed_name[speed_sel], mode == M_COOP ? "gente ou CPU no baixo" : "trocar o rival");
-		text(Z_UI, FONT_S, 256, 221, TXT_CENTER, t, DIM);
+		menu_help(tabs ? "X: escolher    L1 e R1: aba    Bola: voltar" : "X: escolher    Bola: voltar");
 		idle_frame();
 	}
 }
@@ -226,13 +206,12 @@ int career_song_open(int career, int s) {
 
 int career_boss_open(int career) { return nsongs && *song_stars(nsongs - 1, career) != 0; }
 
-int career_select(int career, int *sel, Setup *su) {
+int career_select(int career, int *sel) {
 	static const char *const night[8] = {"Quintal de V\xF3", "Beira da Fogueira", "Encruzilhada", "Sert\xE3o Assombrado",
 		"Casa de Farinha", "Cemit\xE9rio Velho", "Serra da Lua", "Fim do Mundo"};
-	#define LINES 8
+	#define LINES 9
 	int nl = nsongs + career_nights() + 2, top = 0;   // músicas, títulos das noites, título e linha do duelo
-	int mode = career ? M_COOP : M_SOLO;
-	char t[64];
+	char t[96];
 	screen_begin(career ? "carreira dupla" : "carreira solo");
 	*sel = clampi(*sel, 0, nsongs);
 	for (;;) {
@@ -241,7 +220,6 @@ int career_select(int career, int *sel, Setup *su) {
 		if (pad_down & BTN_DOWN) *sel = (*sel + 1) % (nsongs + 1);
 		int duel = *sel == nsongs, open = duel ? career_boss_open(career) : career_song_open(career, *sel);
 		const SongEntry *s = &songs[duel ? nsongs - 1 : *sel];
-		setup_input(s, mode, su);
 		if (pad_down & BTN_CIRC) return 0;
 		if (frames_since > 10 && (pad_down & (BTN_CROSS | BTN_START)) && open) return 1;
 
@@ -251,7 +229,7 @@ int career_select(int career, int *sel, Setup *su) {
 		gfx_begin();
 		scene_draw(&menu_scene);
 		panel(Z_PANEL, 12, 20, 312, 198);
-		text(Z_UI, FONT_L | FONT_INK, 168, 31, TXT_CENTER, career ? "Carreira em Dupla" : "Carreira Solo", RGB(200, 70, 50));
+		text(Z_UI, FONT_L | FONT_INK, 168, 31, TXT_CENTER, menu_item[career ? MN_CDUPLA : MN_SOLO].name, RGB(200, 70, 50));
 		int l = 0;
 		for (int n = 0; n <= career_nights(); n++) {
 			int a = n < career_nights() ? night_start(n) : nsongs, b = n < career_nights() ? night_start(n + 1) : nsongs + 1;
@@ -269,21 +247,16 @@ int career_select(int career, int *sel, Setup *su) {
 				int st = boss ? save.boss[career] * 5 : *song_stars(i, career);
 				const char *name = boss ? (career ? "A Mula sem Cabe\xE7" "a" : "O Lobisomem") : songs[i].title;
 				if (!ok) name = boss ? "? ? ?" : career_is_encore(i) ? "BIS: ven\xE7" "a a noite" : "...";
-				if (i == *sel) bar(y, 22, 292);
+				if (i == *sel) menu_bar(y, 22, 292);
 				text_ex(Z_UI, i == *sel ? FONT_S : FONT_S | FONT_INK, 38, y, TXT_LEFT, name,
 					i == *sel ? RGB(128, 120, 100) : ok ? INKC : RGB(200, 170, 150), 256, 190);
 				for (int k = 0; k < st; k++) spr_draw(Z_UI, SPR_STAR_ON, 232 + k * 16, y, 18, 12, WHITE, 0);
 			}
 		}
-		rect_f(Z_PANEL - 1, 24, 180, 288, 1, RGB(26, 16, 14), 0);
-		setup_line(s, mode, su, 188);
-		picture();
-		purse(500, 50);
-		char help[96];
-		if (!open)       sprintf(help, "Ainda trancada: ven\xE7" "a as de cima");
-		else if (career) sprintf(help, "Quadrado: velocidade %s    Tri\xE2ngulo: gente ou CPU no baixo", speed_name[speed_sel]);
-		else             sprintf(help, "X: tocar    Setas: dificuldade    Quadrado: velocidade %s", speed_name[speed_sel]);
-		text(Z_UI, FONT_S, 256, 221, TXT_CENTER, help, DIM);
+		if (open) about(t, s);
+		menu_legend(open ? t : "Ainda trancada:\nven\xE7" "a as de cima.", 0);
+		menu_purse(500, 50);
+		menu_help(open ? "X: escolher    Bola: voltar" : "Bola: voltar");
 		idle_frame();
 	}
 }
@@ -341,7 +314,7 @@ void shop(void) {
 			int y = 48 + i * 41, own = save.own[i] >> show[i] & 1;
 			const Item *it = &goods[i][show[i]];
 			text(Z_UI, FONT_S | FONT_INK, 230, y, TXT_LEFT, cat[i], RED);
-			if (i == row) bar(y + 16, 224, 270);
+			if (i == row) menu_bar(y + 16, 224, 270);
 			sprintf(t, "< %s >", it->name);
 			text_ex(Z_UI, i == row ? FONT_S : FONT_S | FONT_INK, 230, y + 16, TXT_LEFT, t, i == row ? RGB(128, 120, 100) : INKC, 256, 180);
 			if (eq[i] == show[i]) sprintf(t, "em uso");
@@ -356,7 +329,7 @@ void shop(void) {
 			text(Z_UI, FONT_S | FONT_INK, 488, 172, TXT_RIGHT, t, INKC);
 			spr_draw(Z_UI, SPR_CONTO, 488 - text_w(FONT_S, t, 256) - 21, 173, 16, 10, WHITE, 0);
 		}
-		text(Z_UI, FONT_S, 256, 221, TXT_CENTER, "X: comprar ou usar    Setas: ver na banda    Bola: voltar", DIM);
+		menu_help("X: comprar ou usar    Setas: ver na banda    Bola: voltar");
 		idle_frame();
 	}
 }

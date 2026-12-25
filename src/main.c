@@ -73,6 +73,17 @@ int auto_done(uint32_t mask) {
 	return frames_since > 30 && (pad_down & mask);
 }
 
+void settings_store(void) {
+	static int was[4] = {-1000};
+	int now[4] = {av_offset_ms, speed_sel, save.no_lyrics, save.silent};
+	int first = was[0] == -1000, same = !memcmp(was, now, sizeof(was));
+	memcpy(was, now, sizeof(was));
+	if (first || same) return;
+	save.av_offset = av_offset_ms;
+	save.speed = speed_sel;
+	save_store();
+}
+
 static void halt(const char *s) {
 	printf("[ERRO] %s\n", s);
 	for (;;) loading(s);
@@ -82,7 +93,7 @@ static void halt(const char *s) {
 static uint32_t lyr_buf[2048];                // 8 KB
 const Lyrics *lyrics = (const Lyrics *) lyr_buf;
 
-static void play(int item, int career, int sel, Setup su) {
+static void play(int career, int sel, Setup su) {
 	int duel = career >= 0 && sel == nsongs, s = duel ? nsongs - 1 : sel;
 	if (duel) {
 		su.mode  = M_BATTLE;
@@ -169,32 +180,28 @@ int main(void) {
 	av_offset_ms = save.av_offset;
 	speed_sel = save.speed % 3;
 
-	int show_was = save.no_lyrics | save.silent << 1;
-	int item = MI_QUICK, sel[MI_COUNT] = {0};
-	Setup base[MI_COUNT];
+	settings_store();                          // só anota o que veio do cartão
+	int sel[MN_COUNT] = {0};
+	Setup base[MN_COUNT];
 	memset(base, 0, sizeof(base));
-	for (int i = 0; i < MI_COUNT; i++) {
+	for (int i = 0; i < MN_COUNT; i++) {
 #ifdef AUTOPLAY
 		base[i].diff[0] = base[i].diff[1] = 3;
 #else
 		base[i].diff[0] = base[i].diff[1] = 1;
 #endif
 	}
-	base[MI_DUPLA].mode = base[MI_COOP].mode = M_COOP;
-	base[MI_BATTLE] = (Setup) {.mode = M_BATTLE, .diff = {base[0].diff[0], base[0].diff[0]}, .cpu2 = 1, .boss = BOSS_LOBO};
+	base[MN_CDUPLA].mode = base[MN_COOP].mode = M_COOP;
+	base[MN_DUELO] = (Setup) {.mode = M_BATTLE, .diff = {base[0].diff[0], base[0].diff[0]}, .cpu2 = 1, .boss = BOSS_LOBO};
 	for (;;) {
-		main_menu(&item);
-		if (item == MI_SHOP) { shop(); continue; }
-		int career = item == MI_SOLO ? 0 : item == MI_DUPLA ? 1 : -1;
-		while (career >= 0 ? career_select(career, &sel[item], &base[item]) : song_select(base[item].mode, &sel[item], &base[item])) {
-			play(item, career, sel[item], base[item]);
-			sfx_ambience(1);
-		}
-		if (save.av_offset != av_offset_ms || save.speed != speed_sel || show_was != (save.no_lyrics | save.silent << 1)) {
-			save.av_offset = av_offset_ms;
-			save.speed = speed_sel;
-			show_was = save.no_lyrics | save.silent << 1;
-			save_store();
-		}
+		int item = menu_tree();
+		if (item == MN_BARRACA) { shop(); continue; }
+		int career = item == MN_SOLO ? 0 : item == MN_CDUPLA ? 1 : -1;
+		while (career >= 0 ? career_select(career, &sel[item]) : song_select(base[item].mode, &sel[item]))
+			if (song_setup(sel[item], career, &base[item])) {
+				play(career, sel[item], base[item]);
+				sfx_ambience(1);
+			}
+		settings_store();
 	}
 }

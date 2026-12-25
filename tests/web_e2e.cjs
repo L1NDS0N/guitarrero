@@ -42,7 +42,7 @@ function data() {                                           // notas válidas e 
   for (const f of ['src/scene.c', 'src/pets.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c']) sum.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/cena.sum'), 'utf8').trim(), sum.digest('hex'), 'cenário da web velho: rode tools/build_cena.sh');
   const ls = d => fs.readdirSync(path.join(ROOT, d)).sort().map(f => `${d}/${f}`), pak = require('node:crypto').createHash('sha256');
-  for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_sfx.py', ...ls('assets/sfx'), 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));
+  for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'shared/menus.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_menus.py', 'tools/build_sfx.py', ...ls('assets/sfx'), 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/ps1.sum'), 'utf8').trim(), pak.digest('hex'), 'molde do disco de PS1 velho: rode tools/build_molde.sh');
   return `${cat.songs.length} músicas com notas válidas em 2, 4, 5 e 6 trilhas`;
 }

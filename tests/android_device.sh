@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# APK num aparelho ou emulador ligado ao adb: toca duas músicas sozinho (uma do APK, outra baixada), abre pelo menu,
+# APK num aparelho ou emulador ligado ao adb: toca a música de fábrica sozinho, em 6 e 4 trilhas, abre pelo menu,
 # sai para a tela inicial e volta. tests/android_device.sh [apk] [pasta das fotos]
 set -uo pipefail
 APK=${1:-dist/guitarrero.apk}; OUT=${2:-build/shots/android-aparelho}; P=br.guitarrero; bad=0
@@ -45,15 +45,15 @@ robo() { # música, trilhas, segundos até a foto
   # O som do emulador engasga; o que não pode é o relógio demorar a acompanhar. O maior desvio fica no log, em drift
   [ "${d:-9999}" -le 300 ] && ok "relógio da música: no máximo ${d} ms seguidos a mais de 40 ms do som" || no "relógio da música: ${d:-?} ms seguidos a mais de 40 ms do som"
 }
-robo coco-do-lobisomem 6 14
-robo rock-da-mula-sem-cabeca 4 14
+robo na-gruta-do-rei-da-montanha 6 14
+robo na-gruta-do-rei-da-montanha 4 14
 
 # Estúdio: uma música do APK entra como arquivo da pessoa, passa pelo decodificador do aparelho e é tocada
 MARCA=.
-adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es estudio coco-do-lobisomem >/dev/null
+adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es estudio na-gruta-do-rei-da-montanha >/dev/null
 if espera '^ESTUDIO ' 60; then
   read -r _ id facil _ _ expert ms < <(log | grep '^ESTUDIO ' | tail -1)
-  [ "$expert" -ge 170 ] && [ "$expert" -le 215 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 45000 ] && [ "$ms" -le 52000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
+  [ "$expert" -ge 260 ] && [ "$expert" -le 330 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 70000 ] && [ "$ms" -le 78000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
   robo "$id" 5 14
 else no "estúdio não converteu"; adb logcat -d -v raw -s Guitarrero:V | tail -5; fi
 
@@ -74,7 +74,7 @@ espera '^INSTALAR -1 ' 30 && log | grep -q '^REINSTALAR null' && ok "atualizaç�
 sleep 3; foto instalar; caiu 'atualização'
 adb shell input keyevent BACK; sleep 1
 
-MARCA='^PLAY baiao'
+MARCA='^PLAY na-gruta'
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu
 read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')
 [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }

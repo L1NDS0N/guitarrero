@@ -17,11 +17,7 @@ __pycache__/
 /raw_downloads/
 # Só as músicas próprias do projeto vão para o site
 /web/songs/*
-!/web/songs/baiao-do-quintal.mp3
-!/web/songs/coco-do-lobisomem.mp3
-!/web/songs/frevo-do-saci.mp3
-!/web/songs/rock-da-mula-sem-cabeca.mp3
-!/web/songs/xote-da-lua-cheia.mp3
+!/web/songs/na-gruta-do-rei-da-montanha.mp3
 node_modules/
 /server/*.db*
 *.db

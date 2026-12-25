@@ -2,6 +2,7 @@ package br.guitarrero;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -21,6 +22,27 @@ import org.json.JSONObject;
 
 /** App Android na JVM, com relógio e som de mentira: Check regras|jogo PASTA_ASSETS PASTA_FOTOS. */
 public final class Check {
+    /** O que GlStage faz com a tábua e os trilhos, ponto por ponto: cada peça tem cantos de x, y, u, v, cor e distância. */
+    static void planks(Art a, float[] v, float vw) {
+        Rect r = a.at("DECK");
+        int k = 2, w = (int) vw * k, h = 720;
+        BufferedImage b = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int q = 0; q < v.length; q += 36) for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            float px = (x + 0.5f) / k, py = (y + 0.5f) / k;
+            for (int[] t : new int[][] {{0, 9, 18}, {9, 27, 18}}) {
+                float x0 = v[q + t[0]], y0 = v[q + t[0] + 1], x1 = v[q + t[1]], y1 = v[q + t[1] + 1], x2 = v[q + t[2]], y2 = v[q + t[2] + 1], d = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+                float c1 = ((px - x0) * (y2 - y0) - (x2 - x0) * (py - y0)) / d, c2 = ((x1 - x0) * (py - y0) - (px - x0) * (y1 - y0)) / d, c0 = 1 - c1 - c2;
+                if (d == 0 || c0 < 0 || c1 < 0 || c2 < 0) continue;
+                c0 /= v[q + t[0] + 8]; c1 /= v[q + t[1] + 8]; c2 /= v[q + t[2] + 8];
+                float z = c0 + c1 + c2, tu = (c0 * v[q + t[0] + 2] + c1 * v[q + t[1] + 2] + c2 * v[q + t[2] + 2]) / z, tv = (c0 * v[q + t[0] + 3] + c1 * v[q + t[1] + 3] + c2 * v[q + t[2] + 3]) / z;
+                int p = a.atlas.img.getRGB(r.left + Math.min(r.width() - 1, (int) (tu * r.width())), r.top + (int) ((tv - Math.floor(tv)) * r.height()) % r.height()), o = 0xff;
+                for (int s = 16; s >= 0; s -= 8) o = o << 8 | (int) ((p >> s & 255) * v[q + 4]);
+                b.setRGB(x, y, o);
+            }
+        }
+        a.image(new Bitmap(b), 0, 0, vw, 360, 255);
+    }
+
     static File assets, out;
     static String server;
     static void must(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
@@ -65,7 +87,7 @@ public final class Check {
                     for (int i = 0, at = Cena.out_at(); i < w * 240; i++, at += 4) { int q = Cena.M.getInt(at); b.setRGB(i % w, i / w, q & 0xff00ff00 | (q & 255) << 16 | q >> 16 & 255); }
                     a.image(new Bitmap(b), 0, 0, vw, 360, 255);
                 }
-                public boolean wood(float[] v, float w) { planks++; return !snap; }                // na miniatura não se vê a madeira
+                public boolean wood(float[] v, float w) { planks++; if (snap) planks(a, v, w); return true; }
             });
             g.size(vw);
             img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
@@ -482,6 +504,26 @@ public final class Check {
     }
 
     /** Combinações de 3 a 5 notas: aperta os dois botões e arrasta, passando por cima dos vizinhos. */
+    /** O que vai no APK: uma música só, tocada do começo ao fim pelo robô. */
+    static void published() throws Exception {
+        String id = "na-gruta-do-rei-da-montanha";
+        Phone p = new Phone(800, new HashMap<>(Map.of("thumbs", "1")), null, true);
+        p.step(16);
+        must(p.g.lib.songs.size() == 1 && p.g.lib.songs.get(0).id.equals(id) && p.hasAsset("songs/" + id + ".ogg"), "músicas do APK: " + p.g.lib.songs.size());
+        p.g.auto = true;
+        p.g.open(id, 3, 5, 1);
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+        Rules r = p.g.rules;
+        int drag = 0;
+        for (Rules.Note n : r.notes) if (n.worth > 2) drag++;
+        while (p.snd.pos < 48000) p.step(16);
+        p.shot("gruta");
+        for (int i = 0; i < 2500 && p.g.screen == Game.Screen.PLAY; i++) p.step(16);
+        must(p.g.screen == Game.Screen.END, "não terminou");
+        must(r.hits == r.notes.length && r.misses == 0 && drag >= 10, r.hits + "/" + r.notes.length + ", de arrastar " + drag);
+        System.out.println("  ok   publicada: " + r.hits + " notas, " + drag + " combinações de arrastar");
+    }
+
     static void drags() throws Exception {
         Phone p = new Phone(800, new HashMap<>(Map.of("thumbs", "1")), null, true);
         p.step(16);
@@ -745,6 +787,7 @@ public final class Check {
             switch (a[0]) {
                 case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
+                case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
                 case "relogio": clock(); break;
                 case "download": download(); update(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;

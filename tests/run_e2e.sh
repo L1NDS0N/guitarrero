@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 TC="${TOOLCHAINS:-$HOME/toolchains}"
-OUT=build/shots; AUTO=build/auto/guitarrero_auto.cue; GAME=dist/guitarrero.cue; SONGS=build/disc/demo
+OUT=build/shots; AUTO=build/auto/guitarrero_auto.cue; GAME=build/teste/guitarrero.cue; SONGS=build/disc_demo/demo
 export LYRICS=off                              # o teste não depende da internet
 rm -rf "$OUT"; mkdir -p "$OUT/ra"
 fail=0; bad() { echo "FALHOU: $*"; fail=1; }
@@ -53,7 +53,7 @@ LISTA
 make -s import FROM="$OUT/colecao" SONGS="$T" >"$OUT/import.log" 2>&1 || bad "make import"
 has import '^8 músicas importadas' 'Vol5: 4 músicas' 'Vol6: 3 músicas' 'Vol_Extras: 1 músicas'
 spawn letras python3 tests/lyrics_test.py "$SONGS" "$OUT/letras"
-spawn discoweb sh -c 'node tests/disc_test.mjs build/guitar_auto.exe build/disc dist/guitarrero.bin "$0/web" && python3 tests/headless.py "$0/web.cue" --frames 5300 --shot 380,1500 --press 300:x,400:x --out "$0/discoweb" --stamp' "$OUT"
+spawn discoweb sh -c 'node tests/disc_test.mjs build/guitar_auto.exe build/disc_demo build/teste/guitarrero.bin "$0/web" && python3 tests/headless.py "$0/web.cue" --frames 5300 --shot 380,1500 --press 300:x,400:x --out "$0/discoweb" --stamp' "$OUT"
 spawn pipeline python3 tests/pipeline_test.py "$SONGS" "$OUT/pipeline"
 make -s discs SONGS="$T" >"$OUT/discs.log" 2>&1 || { bad "make discs"; tail -5 "$OUT/discs.log"; }
 
@@ -72,6 +72,7 @@ robo coop "$AUTO" --frames 5300 --shot 1100,1500,3000 --press "270:down,300:x,40
 robo lobo "$AUTO" --frames 4700 --shot 370,1500,2200,3000,4250 --card "$OUT/lobo.mcr" --press "270:up,280:up,300:x,350:up,400:x"
 robo mula "$AUTO" --frames 4700 --shot 370,1500,2500,3300 --card "$OUT/mula.mcr" --press "270:up,300:x,350:up,400:x"
 spawn morte python3 tests/human.py morte "$GAME" "$SONGS"
+robo casa build/auto/casa_auto.cue --frames 10500 --shot 380,1300,4000,8000 --card "$OUT/casa.mcr" --press "270:up,280:up,300:x,400:x"      # o disco publicado, com uma música só, pela carreira
 robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
   --press "270:down,280:down,290:down,300:x,350:right,370:x,390:down,400:left,420:x,440:down,450:left,470:x,560:circle,620:up,640:x"
 robo liso "$GAME" --frames 620 --shot 480 --card "$OUT/liso.mcr" --press "270:down,280:down,290:down,300:x,350:right,440:x"
@@ -88,6 +89,7 @@ for n in "${!pid[@]}"; do wait "${pid[$n]}" || { bad "$n saiu com erro"; tail -5
 
 echo "== robô"; grep -hE '\[FIM2?\]' "$OUT"/{carreira,coop,lobo,mula}.log
 has carreira 'TELA\] carreira solo' '\[FIM\] fim=0 .*pct=100 ' 'SAVE\] gravado' 'TELA\] aviso'
+has casa 'BOOT\] 1 musicas' 'TELA\] carreira solo' '\[FIM\] fim=0 .*pct=100 ' 'SAVE\] gravado'
 has coop 'TELA\] coop' '\[FIM\] fim=0 .*pct=100 ' 'FIM2\] modo=1' 'SP\] J1' 'SP\] J2'
 has lobo 'TELA\] carreira solo' 'FIM2\] modo=2 .*vencedor=0' 'SAVE\] gravado' 'TELA\] aviso'
 has mula 'TELA\] carreira dupla' 'FIM2\] modo=2 .*vencedor=0' 'SAVE\] gravado'
@@ -95,7 +97,7 @@ has cordas 'inicio .*dif=4 .*vel=1.5x' '\[FIM\] fim=0 .*pct=100 '
 has cordas2 'inicio .*dif=4 modo=1 vel=1.5x' '\[P2\]'
 grep -E '\] t=.* miss=[1-9]' "$OUT/cordas2.log" && bad "cordas2: errou notas"
 has discoweb 'setores e notas iguais' '5 musicas, 2 categorias' '\[LETRA\] versos=17' '\[FIM\] fim=0 .*pct=100 '
-for n in carreira coop lobo mula cordas cordas2 discoweb; do
+for n in casa carreira coop lobo mula cordas cordas2 discoweb; do
   grep -E '\[CLK\]|\[ERRO\]' "$OUT/$n.log" && bad "$n: relógio saltou ou houve erro"
   awk -F'maxerr=' '/\[FIM\]/ && $2+0 > 25 {exit 1}' "$OUT/$n.log" || bad "$n: erro do relógio acima de 25 ms"
   low=$(grep -oE '\] t=[0-9]+ .*fps=[0-9]+' "$OUT/$n.log" | awk '{split($2,t,"="); split($NF,f,"="); if (t[2]>2000 && f[2]<55) n++} END{print n+0}')

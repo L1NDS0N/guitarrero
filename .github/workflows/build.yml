@@ -220,4 +220,4 @@ jobs:
         run: |
           gh release create "$TAG" pkg/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Guitarrêro $TAG" --generate-notes --notes "Baixe o \`.chd\`, copie para a pasta de jogos de PS1 do console e toque.
-          O disco vem com duas músicas de demonstração; para pôr as suas, veja o README."
+          O disco vem com a música de fábrica, Na Gruta do Rei da Montanha (Grieg, 1875); para pôr as suas, veja o README."

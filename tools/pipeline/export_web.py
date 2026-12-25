@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gera os dados das versões web e Android: catálogo, notas, sprites, sons e áudio.
 
-  export_web.py                  músicas de demonstração (as que vão para o site)
+  export_web.py                  a música de fábrica (a que vai para o site)
   export_web.py --songs PASTA    também as de PASTA: use só músicas que você pode publicar
 
 shared/ é a fonte (catalog.json e charts/); web/data recebe uma cópia, para o deploy ser só estático.
@@ -20,14 +20,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import build_disc                                 # noqa: E402
 import chart                                      # noqa: E402
-import demo_songs                                 # noqa: E402
+import house_song                                 # noqa: E402
 from pipeline import lyrics_baker                 # noqa: E402
 from common import ROOT, find_audio, run          # noqa: E402
 
 SHARED, WEB, GEN = ROOT / "shared", ROOT / "web", ROOT / "build/gen"
 LEAD = 2000                                       # ms de silêncio no começo de cada áudio
 DEMO = "quintal"
-CATS = {DEMO: "Forró do Quintal", "Vol1": "Rock Clássico", "Vol2": "Grunge e Alternativo", "Vol3": "Metal e Hardcore",
+CATS = {DEMO: "Da Casa", "Vol1": "Rock Clássico", "Vol2": "Grunge e Alternativo", "Vol3": "Metal e Hardcore",
         "Vol4": "Rock Brasil", "Vol5": "Gospel Brasil", "Vol6": "Gospel Internacional", "Vol_Extras": "Extras"}
 
 
@@ -83,7 +83,7 @@ def main():
     for d in (SHARED / "charts", WEB / "songs", *(() if a.pack else (WEB / "data", WEB / "assets"))):
         d.mkdir(parents=True, exist_ok=True)
     work = ROOT / "build/web"
-    demo = demo_songs.generate(work / "demo")[0].parent
+    demo = house_song.generate(work / "casa").parent
     todo = [] if a.pack else [(s, DEMO) for s in build_disc.find_songs(demo)]
     if a.songs:
         for vol in list(CATS)[1:]:

@@ -33,6 +33,8 @@ final class Library {
     static final class Song {
         String id, title, artist, category, chart, audio, bundled;
         int length, silence;
+        int rev;                                            // música do estúdio com notas refeitas: outro mapa, outro recorde
+        String map() { return rev == 0 ? id : id + "~" + rev; }
         int[] notes;
         int lead;
         File root;                                          // null: do projeto
@@ -93,6 +95,10 @@ final class Library {
             x.id = o.getString("id"); x.title = o.getString("title"); x.artist = o.getString("artist"); x.category = o.getString("category");
             x.chart = o.getString("chart"); x.audio = o.getString("audio"); x.length = o.getInt("length_ms"); x.root = root; x.lead = c.optInt("lead_ms", 2000); x.silence = c.optInt("silence_ms");
             x.notes = ints(o.getJSONArray("notes"));
+            x.rev = o.optInt("rev");
+            boolean any = false;
+            for (int n : x.notes) any |= n > 0;
+            if (!any) continue;                             // sem notas, aparece só no estúdio
             String ogg = x.audio.replace(".mp3", ".ogg");
             if (root == null && files.hasAsset(ogg)) x.bundled = ogg;
             if (root == null || (inside(root, x.chart) && inside(root, x.audio))) found.add(x);

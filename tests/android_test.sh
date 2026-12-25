@@ -94,13 +94,16 @@ for f in coco-do-lobisomem baiao-do-quintal; do ffmpeg -v error -y -i tests/song
 node --input-type=module - "$T" <<'JS'
 import fs from 'node:fs';
 import { transcribe } from './web/js/transcribe.js';
+import { close, ease, open } from './web/js/edit.js';
 for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
   const b = fs.readFileSync(`${process.argv[2]}/${f}.raw`), r = transcribe(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), 2000);
+  if (JSON.stringify(close(ease(open(r)), r)) !== JSON.stringify(r)) throw new Error(`${f}: reduzir do Expert no editor não dá as notas do gerador`);
   fs.writeFileSync(`${process.argv[2]}/${f}.web`, JSON.stringify([r.beats, r.bars, r.notes, r.chords]));
 }
 JS
+node tests/edit_test.mjs "$T/edicao.json"
 [ "${1:-}" = compila ] && exit 0
 bad=0; pids=()
-for k in sincronismo publicada relogio lan download estudio semouvir letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in sincronismo publicada relogio lan download estudio edicao refazer semouvir letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

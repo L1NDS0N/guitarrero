@@ -32,6 +32,14 @@
     233,
     260
    ],
+   "parts": {
+    "bass": [
+     64,
+     129,
+     201,
+     234
+    ]
+   },
    "chart": "charts/na-gruta-do-rei-da-montanha.json",
    "audio": "songs/na-gruta-do-rei-da-montanha.mp3"
   }

@@ -190,7 +190,8 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
         raise ValueError("nenhuma trilha de guitarra (Easy/Medium/Hard/Expert Single)")
     lead = next(i for i in INSTR if any(sec.get(d + i) for d in DIFFS))
     keep = solos
-    bass = [convert(t) for t in instrument([i for i in BASS if i != lead], src)[0]]
+    low = instrument([i for i in BASS if i != lead], src)[0]
+    bass = [convert(t) for t in low]
     solos = keep
 
     beats, t, measure_beat = [], 0, 0
@@ -203,7 +204,7 @@ def parse(path, extra_delay_ms=0, shift_ms=0):
         measure_beat = (measure_beat + 1) % num
         t += max(1, res * 4 // den)
     events = [(ms(int(k)), v[1:].strip().strip('"').strip()) for k, v in sec.get("Events", []) if v[:1] == "E"]
-    return {"chords": chords, "meta": meta, "events": events, "diffs": diffs, "by_lanes": by_lanes, "bass": bass, "beats": beats,
+    return {"chords": chords, "meta": meta, "events": events, "diffs": diffs, "by_lanes": by_lanes, "bass": bass, "bass_lanes": [_widths(t, tempo) for t in low[:4]], "beats": beats,
             "solos": [(ms(a), ms(b)) for a, b in solos], "end_ms": ms(last_tick)}
 
 

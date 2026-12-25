@@ -2,7 +2,7 @@
 """A música de fábrica: Na Gruta do Rei da Montanha, de Edvard Grieg (1875, domínio público).
 
 Arranjo (guitarra, baixo, bateria e sanfona), som, notas e letra são da casa; nada vem de gravação de outra pessoa.
-Três andamentos, cada um mais rápido, como no original. As de demo_songs.py ficaram só para os testes.
+Três andamentos, cada um mais rápido, como no original. Notas de guitarra e de baixo. As de demo_songs.py ficaram só para os testes.
 """
 import sys
 import wave
@@ -13,6 +13,7 @@ import numpy as np
 from common import ROOT
 from demo_songs import RES, SR, Mix, accordion, tone
 
+LANE = {0: 0, 3: 1, 5: 2, 6: 3, 7: 4}                         # baixo: a fundamental de cada acorde, do grave para o agudo
 CHORD = {0: "Bm", 3: "D", 5: "Em", 6: "F", 7: "F#"}       # semitons acima de si
 NAME = "Na Gruta do Rei da Montanha"
 
@@ -38,7 +39,7 @@ def generate(dest):
     def env(n,k): return np.exp(-np.arange(n)/k)
     t=np.arange(int(.3*SR))/SR; kick=np.sin(2*np.pi*(48*t+7*(1-np.exp(-t*34))))*np.exp(-t*13)
     sn=nz[3000:12000]*env(9000,1900)*.7+np.sin(2*np.pi*185*np.arange(9000)/SR)*env(9000,1100); hh=np.diff(nz[:2401])*env(2400,380); oh=np.diff(nz[:9001])*env(9000,2600); cr=np.diff(nz[:44100])*env(44099,11000)
-    rows=[];tri=[];chords=[];tempo=[];t0=0.;tick=0;last=-1;lr=[];hold=[]
+    rows=[];tri=[];low=[];chords=[];tempo=[];t0=0.;tick=0;last=-1;lr=[];hold=[]
     for i,((mel,ch),p) in enumerate(form):
         e=30/bpm[p]
         if p!=last: tempo.append((tick,bpm[p])); m.add(t0,cr,.16 if p else .05); 
@@ -47,6 +48,7 @@ def generate(dest):
             if not chords or chords[-1][1]!=root: chords.append((tick+h*384,root))
         for q in range(8):
             root=ch[q//4]
+            if q in ((0,2,4,6) if p==0 and not fill else range(8) if fill else (0,2,3,4,6,7)): low.append((tick+q*96,f"N {LANE[root]} 0"))      # o som toca as oito; aqui, o galope, e as oito só na virada
             if p==0:
                 if q%4==0: m.add(t0+q*e,kick,.55)
                 m.add(t0+q*e,hh,.05,.3)
@@ -76,7 +78,7 @@ def generate(dest):
     e=30/bpm[2]; 
     for q,d in ((0,1),(2,1),(4,1),(6,12)):
         for iv in (0,7,12): rh.add(t0+q*e,tone(hz(R-12+iv),d*e*(1 if d>1 else .7),12,1),.34)
-        m.add(t0+q*e,kick,.8); m.add(t0+q*e,sn,.3); m.add(t0+q*e,cr,.14); rows+=[(tick+q*96,f"N 0 {900 if d>1 else 0}"),(tick+q*96,f"N 2 {900 if d>1 else 0}")]; tri+=[(tick+q*96,f"N 1 {900 if d>1 else 0}")]+([(tick+q*96,"N 3 900")] if d>1 else [])
+        m.add(t0+q*e,kick,.8); m.add(t0+q*e,sn,.3); m.add(t0+q*e,cr,.14); low.append((tick+q*96,f"N 0 {900 if d>1 else 0}")); rows+=[(tick+q*96,f"N 0 {900 if d>1 else 0}"),(tick+q*96,f"N 2 {900 if d>1 else 0}")]; tri+=[(tick+q*96,f"N 1 {900 if d>1 else 0}")]+([(tick+q*96,"N 3 900")] if d>1 else [])
     k=np.hanning(9);k/=k.sum(); cab=lambda x:np.stack([np.convolve(x[:,j],k,"same") for j in(0,1)],1)
     g=cab(np.tanh(rh.b*3.5))*.30; dl=int(.017*SR); g[dl:,1]=g[dl:,1]*.6+g[:-dl,0]*.6; l=cab(np.tanh(lead.b*3))*.36; dd=int(.24*SR); l[dd:]+=l[:-dd]*.22
     out=np.tanh((m.b+g+l)*.95)*.9
@@ -87,6 +89,7 @@ def generate(dest):
     for df,st in(("Expert",1),("Hard",1),("Medium",192),("Easy",384)):
         use=sorted(rows+(tri if st==1 else []),key=lambda x:x[0])
         X+=[f"[{df}Single]","{"]+[f"  {a} = {r}" for a,r in use if r[0]!='N' or a%st==0 and not (df=="Hard" and quick(a))]+["}"]
+    X+=["[ExpertDoubleBass]","{"]+[f"  {a} = {r}" for a,r in low]+["}"]        # as outras dificuldades do baixo saem desta (chart_reducer.py)
     (D/'notes.chart').write_text("\r\n".join(X)+"\r\n",encoding='utf-8')
     W=(ROOT/"assets/lyrics/Na Gruta do Rei da Montanha.txt").read_text(encoding="utf-8").splitlines()
     f=lambda t:f"[{int(t//60):02d}:{t%60:05.2f}]"

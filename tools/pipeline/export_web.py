@@ -51,6 +51,11 @@ def length_ms(path):
     return round(float(r.stdout) * 1000)
 
 
+def web_notes(diffs, by_lanes):
+    """[ms, duração, marcas, m2, m4, m5, m6] das quatro dificuldades."""
+    return [[[ms, sus, fl, *w] for (ms, sus, _, fl), w in zip(d, ws)] for d, ws in zip(diffs[:4], by_lanes)]
+
+
 def song(item, cat, private=False):
     name, cpath, audio, _, ini = item
     ch = chart.parse(cpath, float(ini.get("delay", 0) or 0), LEAD)
@@ -60,7 +65,10 @@ def song(item, cat, private=False):
     mp3(audio, WEB / "songs" / f"{sid}.mp3", f"loudnorm=I=-15:TP=-1.5:LRA=11,adelay={LEAD}:all=1")
     data = {"v": 1, "id": sid, "beats": [b & 0x7FFFFFFF for b in ch["beats"]],
             "bars": [i for i, b in enumerate(ch["beats"]) if b >> 31], "solos": ch["solos"],
-            "notes": [[[ms, sus, fl, *w] for (ms, sus, _, fl), w in zip(d, ws)] for d, ws in zip(ch["diffs"][:4], ch["by_lanes"])]}
+            "notes": web_notes(ch["diffs"], ch["by_lanes"])}
+    low = web_notes(ch["bass"], ch["bass_lanes"])
+    if all(low):
+        data["parts"] = {"bass": {"notes": low}}
     if ch["chords"]:
         data["chords"] = ch["chords"]
     if cat == DEMO or private:                    # letra de terceiros não vai para o site: o jogo busca na hora
@@ -69,7 +77,7 @@ def song(item, cat, private=False):
             data["lyrics"] = lines
     (SHARED / "charts" / f"{sid}.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
     return {"id": sid, "title": title, "artist": artist, "category": cat, "length_ms": length_ms(WEB / "songs" / f"{sid}.mp3"),
-            "notes": [len(d) for d in ch["diffs"][:4]], "chart": f"charts/{sid}.json", "audio": f"songs/{sid}.mp3"}
+            "notes": [len(d) for d in ch["diffs"][:4]], **({"parts": {"bass": [len(d) for d in low]}} if all(low) else {}), "chart": f"charts/{sid}.json", "audio": f"songs/{sid}.mp3"}
 
 
 def main():

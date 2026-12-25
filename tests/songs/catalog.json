@@ -32,6 +32,14 @@
     212,
     240
    ],
+   "parts": {
+    "bass": [
+     68,
+     68,
+     204,
+     204
+    ]
+   },
    "chart": "charts/baiao-do-quintal.json",
    "audio": "songs/baiao-do-quintal.mp3"
   },
@@ -47,6 +55,14 @@
     144,
     158
    ],
+   "parts": {
+    "bass": [
+     48,
+     48,
+     144,
+     144
+    ]
+   },
    "chart": "charts/coco-do-lobisomem.json",
    "audio": "songs/coco-do-lobisomem.mp3"
   },
@@ -62,6 +78,14 @@
     180,
     208
    ],
+   "parts": {
+    "bass": [
+     56,
+     56,
+     168,
+     168
+    ]
+   },
    "chart": "charts/frevo-do-saci.json",
    "audio": "songs/frevo-do-saci.mp3"
   },
@@ -77,6 +101,14 @@
     254,
     289
    ],
+   "parts": {
+    "bass": [
+     80,
+     80,
+     240,
+     240
+    ]
+   },
    "chart": "charts/rock-da-mula-sem-cabeca.json",
    "audio": "songs/rock-da-mula-sem-cabeca.mp3"
   },
@@ -92,6 +124,14 @@
     128,
     142
    ],
+   "parts": {
+    "bass": [
+     40,
+     40,
+     120,
+     120
+    ]
+   },
    "chart": "charts/xote-da-lua-cheia.json",
    "audio": "songs/xote-da-lua-cheia.mp3"
   }

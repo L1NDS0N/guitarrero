@@ -261,7 +261,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             default: return -1;
         }
     }
+    /** O mapa do aparelho de onde veio; null: tecla sem aparelho, como a do adb. */
+    private Pads.Pad mapped(InputDevice d) {
+        return d == null || d.isVirtual() ? null : game.pads.get(d.getDescriptor(), d.getName(), d.getVendorId(), d.getProductId());
+    }
+    private final float[] axisNow = new float[Pads.AXES.length];
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        Pads.Pad p = mapped(e.getDevice());
+        if (p != null && game.pads.key(p, e.getKeyCode(), e.getScanCode(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount() > 0)) { padId = e.getDeviceId(); return true; }
         int code = e.getKeyCode(), b = padButton(code);
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0;
         if (b >= 0) padId = e.getDeviceId();
@@ -288,6 +295,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Gatilhos e direcional que chegam como eixo, e não como botão. */
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        Pads.Pad p = mapped(e.getDevice());
+        for (int i = 0; i < axisNow.length; i++) axisNow[i] = e.getAxisValue(Pads.AXES[i]);
+        if (p != null && game.pads.axes(p, axisNow)) { padId = e.getDeviceId(); return true; }
         float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
         float l = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)), r = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
         int m = (l > 0.4f ? 1 : 0) | (r > 0.4f ? 2 : 0) | (y < -0.5f ? 4 : 0) | (y > 0.5f ? 8 : 0) | (x < -0.5f ? 16 : 0) | (x > 0.5f ? 32 : 0), ch = m ^ axes;

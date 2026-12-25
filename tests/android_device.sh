@@ -89,4 +89,8 @@ adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
 adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen' && no "a placa de vídeo não pintou o quintal"
 caiu 'sair e voltar'
+# Tela "Configurar controle", só para a foto. A linha das Opções é a quinta, sem servidor da internet (Game.optionsLine)
+adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
+toque 100 157; sleep 2; foto opcoes; toque 63 212; sleep 2; foto controle
+caiu 'configurar controle'
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

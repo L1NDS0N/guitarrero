@@ -92,6 +92,9 @@ public final class Check {
             g.size(vw);
             img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
         }
+        boolean locked; Lan.Wifi wifi;                      // com ela, aparece a sala na Wi-Fi
+        public Lan.Wifi wifi() { return wifi; }
+        void join() { wifi = new Lan.Wifi() { public String ip() { return "127.0.0.1"; } public void lock(boolean on) { locked = on; } }; }
         public InputStream asset(String n) throws IOException { return new FileInputStream(new File(assets, n)); }
         public boolean hasAsset(String n) { return new File(assets, n).isFile(); }
         public File own() { return own; }
@@ -722,6 +725,45 @@ public final class Check {
         System.out.println(p.g.resultText());
     }
 
+    /** As telas da sala na Wi-Fi em dois aparelhos: abrir, achar, entrar, começar e sair do app. */
+    static void lanScreens() throws Exception {
+        Phone a = new Phone(800, new HashMap<>(), null, true), b = new Phone(800, new HashMap<>(), null, true);
+        int[] port = {0};
+        for (Phone p : new Phone[] {a, b}) {
+            p.join(); p.step(16);
+            p.tap(300, 87 + 33 + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela da Wi-Fi, ficou em " + p.g.screen);
+            p.typed = p == a ? "Ana" : "Bia"; p.tap(400, 35 + 90);
+        }
+        a.shot("wifi");
+        a.tap(300, 35 + 146);
+        a.until(() -> a.g.roomCode() != null, 16, "abrir a sala na Wi-Fi");
+        port[0] = a.g.lanPort();
+        b.tap(500, 35 + 146);
+        must(b.g.screen == Game.Screen.FIND && b.locked, "procurar salas, ficou em " + b.g.screen + ": " + b.locked);
+        b.g.pause(); b.step(16);
+        must(b.g.screen == Game.Screen.ONLINE && !b.locked, "sair do app solta a escuta");
+        b.tap(500, 35 + 146);
+        try (java.net.DatagramSocket d = new java.net.DatagramSocket()) {      // o broadcast não anda em toda máquina de teste
+            byte[] m = Lan.beacon(a.g.roomCode(), "Ana", port[0], 1, "sala");
+            d.send(new java.net.DatagramPacket(m, m.length, java.net.InetAddress.getByName("127.0.0.1"), Lan.PORT));
+        }
+        Thread.sleep(200);
+        b.step(16); b.shot("wifi-salas");
+        b.tap(400, 15 + 73);
+        must(!b.locked, "entrou na sala e ainda segura o MulticastLock");
+        b.until(() -> b.g.screen == Game.Screen.ROOM, 16, "entrar na sala achada");
+        a.step(16); a.shot("wifi-sala");
+        a.tap(500, 6 + 302); b.tap(500, 6 + 302);
+        for (long end = System.currentTimeMillis() + 20000; (a.g.screen != Game.Screen.PLAY || b.g.screen != Game.Screen.PLAY) && System.currentTimeMillis() < end; Thread.sleep(12)) { a.step(12); b.step(12); }
+        must(a.g.screen == Game.Screen.PLAY && b.g.screen == Game.Screen.PLAY, "começar junto: " + a.g.screen + " " + b.g.screen);
+        a.g.pause();                                        // quem abriu saiu do app, e o desenho dele parou
+        for (long end = System.currentTimeMillis() + 3000; b.g.screen == Game.Screen.PLAY && System.currentTimeMillis() < end; Thread.sleep(12)) b.step(12);
+        must(b.g.screen == Game.Screen.ONLINE, "quem ficou não soube que a sala fechou: " + b.g.screen);
+        b.shot("wifi-acabou");
+        a.step(16); a.g.close(); b.g.close();
+        System.out.println("  ok   telas da Wi-Fi: abrir, achar, entrar, começar junto e avisar quando a sala fecha");
+    }
+
     /** Versão nova: compara, avisa, baixa, confere e só então entrega ao Android. */
     static void update() throws Exception {
         String[][] pairs = {{"v0.15.0", "0.14.0", "1"}, {"v0.14.0", "0.14.0", ""}, {"v0.9.9", "0.14.0", ""}, {"v0.14.10", "0.14.9", "1"}, {"v1.0.0", "0.99.99", "1"}, {"v0.14.0", "0.14.0-3-gabc1234", ""}, {"v9.0.0", "b7daf22", ""}, {"v9", "0.14.0", ""}};
@@ -925,7 +967,7 @@ public final class Check {
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
                 case "relogio": clock(); break;
-                case "lan": lan(); break;
+                case "lan": lan(); lanScreens(); break;
                 case "download": download(); update(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;

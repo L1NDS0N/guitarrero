@@ -340,7 +340,7 @@ final class Game implements Rules.Events {
     void frame(Canvas c, long t) {
         frameT = t;
         a.c = c;
-        if (net != null) network(t);
+        network(t);
         if (stale) reload();
         Runnable r;
         synchronized (this) { r = ready; ready = null; }
@@ -1042,6 +1042,7 @@ final class Game implements Rules.Events {
             notice = "Não consegui escutar a rede: " + e.getMessage();
         }
     }
+    int lanPort() { return lanHost == null ? 0 : lanHost.port(); }       // para os testes
     private void lanJoin(Lan.Seen s) {
         stopFind();
         useLan("ws://" + s.ip + ":" + s.port);

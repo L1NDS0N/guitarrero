@@ -12,6 +12,7 @@ import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
+import { Redo } from './redo.js';
 import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
 import { phrase, rate, setPhrases } from './phrases.js';
@@ -45,7 +46,8 @@ function show(name) {
 
 const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab);
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
-const oldKey = s => `${s.id}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2`;
+const mapOf = s => (s.rev ? `${s.id}~${s.rev}` : s.id);                 // música do estúdio com notas refeitas: outro mapa, outro recorde
+const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2`;
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
 const bestOf = s => opt.best[bestKey(s)] ?? (opt.best[oldKey(s)] && { ...opt.best[oldKey(s)], score: 0 });
 
@@ -75,7 +77,7 @@ function drawChoice() {
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const best = sel && bestOf(sel);
   $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
-  $('#tocar').disabled = !sel;
+  $('#tocar').disabled = !sel?.notes[opt.diff];
   for (const [id, text] of [['diff', cat.difficulties[opt.diff]], ['lanes', `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
     const b = $(`#op-${id}`);
     b.textContent = `‹ ${text} ›`;
@@ -130,13 +132,15 @@ function choices(box, names, key, after) {
 /* ------------------------------------------------ partida */
 
 async function begin() {
-  if (!sel || loading) return;
+  if (!sel?.notes[opt.diff] || loading) return;
   await load(sel);
   if (chart && screen === 'carregando' && !loading && $('#carga-erro').hidden) restart();
 }
 
 // Baixa notas e áudio; devolve true quando a música está pronta
+let tune = null;                                            // a música da partida como estava ao abrir: as notas dela podem ser refeitas no meio
 async function load(song) {
+  tune = { ...song };
   chart = lyrics = null;
   loading = new AbortController();
   show('carregando');
@@ -292,7 +296,7 @@ function finish(failed) {
   $('#fim-dupla').replaceChildren();
   $('#fim-solo').hidden = false; $('#fim-sala').hidden = true;
   if (!failed && ranked()) net.send({ t: 'score', name: opt.name, ...result(failed) });
-  const k = bestKey(sel), old = bestOf(sel), record = !failed && !auto && play.score > (old?.score ?? 0);
+  const k = bestKey(tune), old = bestOf(tune), record = !failed && !auto && play.score > (old?.score ?? 0);
   if (record) { opt.best[k] = { score: play.score, stars: Math.max(play.stars, old?.stars ?? 0), pct: play.pct }; store(); }
   $('#fim-titulo').textContent = failed ? phrase('over') : rate(play.pct);
   $('#fim-estrelas').textContent = failed ? '' : '★'.repeat(play.stars) + '☆'.repeat(5 - play.stars);
@@ -555,10 +559,11 @@ async function openOwn(song) {
   return [f.chart];
 }
 // A aba da música é um nome: igual ao de uma aba do projeto, entra nela; senão, cria outra
+// Música sem notas aparece só no estúdio
 function mergeOwn() {
-  const base = cat.categories.filter(k => !k.own), extra = [];
-  cat.songs = [...cat.songs.filter(s => !s.own), ...own];
-  for (const s of own) {
+  const base = cat.categories.filter(k => !k.own), extra = [], ready = own.filter(s => s.notes.some(n => n));
+  cat.songs = [...cat.songs.filter(s => !s.own), ...ready];
+  for (const s of ready) {
     let k = [...base, ...extra].find(k => k.name.toLowerCase() === s.tab.toLowerCase());
     if (!k) extra.push(k = { id: `minha-${s.tab.toLowerCase()}`, name: s.tab, own: true });
     s.category = k.id;
@@ -582,6 +587,12 @@ function tabPicker(select, now, change) {
     f.focus();
   };
 }
+const forget = (id, but) => { for (const k of Object.keys(opt.best)) if ((k.startsWith(`${id}/`) || k.startsWith(`${id}~`)) && !(but && k.startsWith(`${but}/`))) delete opt.best[k]; store(); };
+const redo = new Redo({
+  redraw: () => drawStudio(),
+  lead: () => cat.lead_ms, lock: on => { if (on && working) return false; working += on ? 1 : -1; $('#estudio-escolher').disabled = !!working; return true; },
+  done: (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); forget(id, mapOf(s)); mergeOwn(); },
+});
 function drawStudio() {
   const last = opt.tab || 'Minhas músicas';
   tabPicker($('#estudio-aba'), last, v => { opt.tab = v; store(); drawStudio(); });
@@ -600,15 +611,14 @@ function drawStudio() {
     const kill = act('Apagar', `Apagar ${s.title}`, async () => {
       if (kill.textContent === 'Apagar') { kill.textContent = 'Apagar mesmo?'; return; }
       await studio.remove(s.id);
-      for (const k of Object.keys(opt.best)) if (k.startsWith(`${s.id}/`)) delete opt.best[k];
-      store();
+      forget(s.id); redo.drop(s.id);
       try { localStorage.removeItem(`letra:${s.id}`); } catch { /* sem letra guardada */ }
       own = own.filter(x => x !== s);
       mergeOwn();
     });
     const bar = node('div', '', 'botoes');
-    bar.append(act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
-    li.append(field('title', 'Nome'), field('artist', 'Artista'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}`), bar);
+    bar.append(act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
+    li.append(field('title', 'Nome'), field('artist', 'Artista'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), redo.row(s), bar);
     return li;
   }));
 }
@@ -627,7 +637,7 @@ async function addFiles(files) {
       mergeOwn();
     } catch (e) { bad.push(`${meta.title}: ${studio.why(e.code)}`); }
   }
-  if (!--working) $('#estudio-escolher').disabled = false;
+  $('#estudio-escolher').disabled = !!--working;
   say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para tocar.`, ...bad].filter(Boolean).join(' '));
 }
 async function setupStudio() {
@@ -673,7 +683,8 @@ function dropDisc() {                                        // mudou a escolha:
   burnt = '';
   $('#disco-baixar').hidden = true; $('#disco-fazer').hidden = false;
 }
-const discSongs = () => [...own, ...cat.songs.filter(s => !s.own)].filter(s => document.getElementById(`disco-${s.id}`)?.checked);
+const forDisc = () => own.filter(s => s.notes.every(n => n));   // o PS1 toca as quatro dificuldades: vazia, não entra
+const discSongs = () => [...forDisc(), ...cat.songs.filter(s => !s.own)].filter(s => document.getElementById(`disco-${s.id}`)?.checked);
 function sumDisc() {
   const l = discSongs(), { ms, bytes } = burner.measure(l, cat.lead_ms), over = ms > MAX_MS || l.length > MAX_SONGS;
   $('#disco-soma').textContent = !l.length ? 'Escolha pelo menos uma música.' : `${l.length === 1 ? '1 música' : `${l.length} músicas`}, ${mmss(ms)} de som, cerca de ${Math.round(bytes / 1e6)} MB. ${
@@ -681,10 +692,10 @@ function sumDisc() {
   $('#disco-fazer').disabled = burning || !l.length || over;
 }
 function drawDisc() {
-  const box = $('#disco-lista'), groups = [own, cat.songs.filter(s => !s.own)];
+  const box = $('#disco-lista'), mine = forDisc(), groups = [mine, cat.songs.filter(s => !s.own)];
   box.replaceChildren(node('legend', 'Músicas'), ...groups.flatMap((l, g) => l.map(s => {
     const row = node('label', ''), c = document.createElement('input');
-    c.type = 'checkbox'; c.id = `disco-${s.id}`; c.checked = !g || !own.length;
+    c.type = 'checkbox'; c.id = `disco-${s.id}`; c.checked = !g || !mine.length;
     c.onchange = () => { dropDisc(); sumDisc(); };
     row.append(c, node('span', s.title), node('small', `${g ? 'do jogo, ' : ''}${mmss(s.length_ms - cat.lead_ms)}`));
     return row;
@@ -791,7 +802,7 @@ function setup() {
   $('#voltar').onclick = resume;
   setupOptions();
   $('#botao-pausa').onclick = () => { if (match) input.cmds.push('pause'); else pause(); };
-  document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => restart(); });
+  document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => { if (sel && !match && mapOf(sel) !== mapOf(tune)) begin(); else restart(); }; });
   document.querySelectorAll('.sair').forEach(b => { b.onclick = toMenu; });
   $('#abrir-rom').onclick = openRom;
   $('#fechar-rom').onclick = () => $('#rom').close();

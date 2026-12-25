@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, ROOM, RANK, STUDIO, SONGS, OPTIONS }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -26,6 +26,10 @@ final class Game implements Rules.Events {
         void pick(Picked to);                                       // escolhe músicas do aparelho; responde uma vez por arquivo, fora do laço
         Studio.Decoder decoder();
         void buzz(int ms, float force);                             // vibra o controle em uso ou o aparelho
+        String OTHER_KEY = "Esta cópia tem outra assinatura. Desinstale e instale pela página.";
+        String version();
+        String install(File apk);                                   // null: o Android assumiu
+        void browse(String url);
     }
 
     private static final float[] SPEED = {1, 1.25f, 1.5f};
@@ -96,6 +100,9 @@ final class Game implements Rules.Events {
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         if (lanes != 2 && lanes < 4) lanes = 4;
         song = lib.songs.isEmpty() ? null : lib.songs.get(0);
+        up = new Update(host.version());
+        upAuto = host.load("update", "1").equals("1");
+        if (upAuto && Update.parse(up.here) != null) later(() -> up.check(false));
     }
     private int num(String k, int def, int max) { return Math.max(0, Math.min(max, Integer.parseInt(host.load(k, "" + def)))); }
 
@@ -366,6 +373,7 @@ final class Game implements Rules.Events {
         if (screen == Screen.MENU) drawMenu();
         else if (screen == Screen.SONGS) drawSongs();
         else if (screen == Screen.OPTIONS) drawOptions();
+        else if (screen == Screen.ABOUT) drawAbout();
         else if (screen == Screen.LOADING) drawLoading();
         else if (screen == Screen.PAUSE) drawPause();
         else if (screen == Screen.ONLINE) drawOnline();
@@ -404,6 +412,7 @@ final class Game implements Rules.Events {
         for (int i = 0; i < buttons.size(); i++) {
             Button b = buttons.get(i);
             float x = b.x + b.w / 2 - f.x - f.w / 2, y = b.y + b.h / 2 - f.y - f.h / 2, along = x * dx + y * dy, off = Math.abs(x * dy) + Math.abs(y * dx);
+            if (screen == Screen.MENU && dy != 0 && b.x > f.x) continue;       // para baixo, a lista acaba na última linha; as tábuas ficam à direita
             if (along > 4 && off < along * 6 && along + off * 2.5f < best) { best = along + off * 2.5f; to = i; }
         }
         focus = to;
@@ -479,6 +488,8 @@ final class Game implements Rules.Events {
             line(l.get(i)[0], "", 0, x, y + i * ROW, 270, 0, Art.H, i == mainAt, () -> { mainAt = k; go.get(k).run(); });
         }
         a.text(studio.busy ? a.fit(studio.status, 15, 258) : l.get(mainAt)[1], x + 5, y + ROW * SHOW + 28, 15, 0xff96221a, -1, false, false);
+        plate("Sobre", mx(332), 312, 58, 42, false, this::openAbout);
+        if (!up.version.isEmpty()) plate("Atualizar", mx(332) + 63, 312, 98, 42, true, this::openAbout);
     }
     private void online(String mode) { wish = mode; notice = ""; screen = Screen.ONLINE; focus = -1; }
     private void openStudio() { kill = null; screen = Screen.STUDIO; focus = -1; }
@@ -587,6 +598,43 @@ final class Game implements Rules.Events {
             a.text(on ? "Ligado" : "Desligado", bx + 222, by + 21.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
         }
         button("Pronto", vw / 2 - 80, y + 288, 160, 36, true, true, () -> screen = before);
+    }
+
+    /* ---------------------------------------------- sobre e atualização */
+
+    private static final String PAGE = "https://github.com/L1NDS0N/guitarrero";
+    final Update up;
+    private boolean upAuto;
+    private static void later(Runnable r) { Thread t = new Thread(r, "atualizar"); t.setDaemon(true); t.start(); }
+    private void openAbout() { screen = Screen.ABOUT; focus = -1; }
+    private void update() {
+        Update.said = null;
+        later(() -> {
+            File f = new File(lib.files.cache(), "guitarrero.apk");
+            if (!up.download(f)) return;
+            String bad = host.install(f);
+            if (bad != null) up.status = bad;
+        });
+    }
+    private void drawAbout() {
+        boolean fresh = !up.version.isEmpty();
+        float x = vw / 2 - 250, y = card(532, 336, fresh ? "Saiu a versão " + up.version : "Guitarrêro");
+        String said = Update.said != null ? Update.said : up.status;
+        if (fresh) {
+            a.text("Você está na " + up.here + ". O que há de novo:", x, y + 62, 15, Art.INK, -1, false, false);
+            List<String> n = up.news;
+            for (int i = 0; i < Math.min(5, n.size()); i++) a.text(a.fit("- " + n.get(i), 14.5f, 500), x, y + 88 + i * 21, 14.5f, Art.INK, -1, false, false);
+            if (up.busy) { a.rect(x, y + 200, 500, 12, Art.INK); a.rect(x + 2, y + 202, 496, 8, 0xfff3deab); a.rect(x + 2, y + 202, 496 * up.progress, 8, Art.RED); }
+        } else {
+            String[] l = {"Versão " + up.here, "Criado por L1NDS0N", "Uma família, uma fogueira e as assombrações do folclore brasileiro.",
+                "Uivo: National Park Service (EUA). Grilos: ianjuby e adneonlux.", "Vidro: dasebr. Fontes: Sancreek e Germania One.", "As letras das músicas vêm do LRCLIB."};
+            for (int i = 0; i < l.length; i++) a.text(a.fit(l[i], i < 2 ? 18 : 14, 500), x, y + 66 + i * 23 + (i > 1 ? 4 : 0), i < 2 ? 18 : 14, Art.INK, -1, false, false);
+        }
+        a.text(a.fit(said, 14.5f, 500), x, y + 226, 14.5f, Art.RED, -1, false, false);
+        button("Procurar sozinho: " + (upAuto ? "ligado" : "desligado"), x, y + 242, 245, 36, false, false, () -> { upAuto = !upAuto; host.save("update", upAuto ? "1" : "0"); });
+        button("Página do projeto", x + 255, y + 242, 245, 36, false, false, () -> host.browse(PAGE + (fresh ? "/releases/latest" : "")));
+        button(fresh ? "Depois" : "Voltar", x, y + 286, 150, 38, false, false, this::menu);
+        if (!up.busy) button(fresh ? "Atualizar agora" : "Procurar atualização", x + 160, y + 286, 340, 38, true, true, fresh ? this::update : () -> later(() -> up.check(true)));
     }
 
     /* ---------------------------------------------- estúdio */

@@ -67,6 +67,13 @@ for i in 1 2 3 4 5 6; do
 done
 [ $abriu = 6 ] && ok "quintal pintado nas 6 aberturas seguidas" || { no "quintal pintado em $abriu de 6 aberturas"; adb logcat -d -v time -s Guitarrero:V | tail -20; }
 
+# O jogo instala uma cópia de si mesmo: o Android tem de chegar à janela de confirmação
+MARCA=.
+adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --ez reinstalar true >/dev/null
+espera '^INSTALAR -1 ' 30 && log | grep -q '^REINSTALAR null' && ok "atualização: o Android pede a confirmação" || { no "a atualização não chegou ao Android"; adb logcat -d -v raw -s Guitarrero:V | grep -E 'INSTALAR|instalar|ERRO' | tail -5; }
+sleep 3; foto instalar; caiu 'atualização'
+adb shell input keyevent BACK; sleep 1
+
 MARCA='^PLAY baiao'
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu
 read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')

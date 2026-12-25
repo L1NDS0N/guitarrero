@@ -1,17 +1,21 @@
 // Menu "Voz" da sala e botão de falar. A ligação em si está em rtc.js, que o Android também usa.
 import { Talk, able } from './rtc.js';
-const $ = s => document.querySelector(s), MODES = [['off', 'Desligada'], ['ptt', 'Aperte para falar'], ['auto', 'Automática']];
+import { FILTERS, TRIAL } from './filters.js';
+import { wear } from './perfil.js';
+const $ = s => document.querySelector(s), MODES = [['off', 'Desligado'], ['ptt', 'Aperte para falar'], ['auto', 'Automático']];
 const TAP = 300;                    // toque curto no botão trava a fala; segurar fala só enquanto segura
 
+const masks = !!(globalThis.AudioWorkletNode && globalThis.AudioContext && AudioContext.prototype.createMediaStreamDestination);      // sem isto, só a voz normal
+
 export class Voice {
-  constructor({ opt, store, send, state, hear, seen }) {
+  constructor({ opt, store, send, state, hear }) {
     Object.assign(this, { opt, store });
-    opt.vlevel ??= -45; opt.vvol ??= 100; opt.vmute ??= false; opt.vduck ??= false; opt.vclean ??= true;
-    this.conf = { mode: 'off' };
+    opt.vroom ??= true; opt.vfx ??= 'normal'; opt.vlevel ??= -45; opt.vvol ??= 100; opt.vmute ??= false; opt.vduck ??= false; opt.vclean ??= true;
+    this.conf = { mode: 'off' }; this.shown = true; this.other = 0;
     this.talk = able() ? new Talk({ send, on: (t, m) => ({
-      state: () => state(m), hear: () => hear(m.on), conf: () => { this.conf = m; this.draw(); },
-      link: () => { this.how = m.how; $('#voz-ligacao').textContent = m.text; seen(); },
-      ask: () => { this.want = m.mode; $('#voz-pede').hidden = false; $('#voz-pede p').textContent = m.text; $('#voz-sim').focus(); },
+      state: () => state(m), hear: () => { this.hearing = m.on; hear(m.on); }, conf: () => { this.conf = m; this.draw(); },
+      link: () => { this.how = m.how; $('#voz-ligacao').textContent = m.text; },
+      addr: () => { this.shown = m.shown; this.line(); }, other: () => { this.other = m.f; this.line(); hear(!!this.hearing); }, trial: () => this.trying(m.how),
       mic: () => { $('#voz-aviso').textContent = m.text; }, meter: () => { $('#voz-nivel i').style.transform = `scaleX(${Math.max(0, Math.min(1, (m.db + 70) / 55))})`; },
       talk: () => $('#falar').classList.toggle('fala', m.on), log: () => console.warn(m),
     })[t]?.() }) : null;
@@ -20,12 +24,20 @@ export class Voice {
     this.apply();
     $('#abrir-voz').onclick = () => { this.draw(); $('#voz').showModal(); };
     $('#fechar-voz').onclick = () => $('#voz').close();
-    $('#voz-modo').replaceChildren(...MODES.map(([v, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.dataset.modo = v; b.onclick = () => { $('#voz-aviso').textContent = ''; $('#voz-pede').hidden = true; this.talk.set({ mode: v, agreed: !!opt.vseen }); }; return b; }));
+    $('#voz-modo').replaceChildren(...MODES.map(([v, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.dataset.modo = v; b.onclick = () => { $('#voz-aviso').textContent = ''; this.talk.set({ mode: v }); }; return b; }));
     document.querySelectorAll('[data-voz]').forEach(b => {
       b.onclick = () => { const k = b.dataset.voz; opt[k] = !opt[k]; this.apply(); };
     });
-    $('#voz-sim').onclick = () => { opt.vseen = true; store(); $('#voz-pede').hidden = true; this.talk.set({ mode: this.want, agreed: true }); };
-    $('#voz-nao').onclick = () => { $('#voz-pede').hidden = true; };
+    $('#voz').addEventListener('close', () => this.talk.hear(false));
+    $('#voz-ouvir').onclick = () => { $('#voz-aviso').textContent = ''; this.talk.hear(!this.busy); };
+    $('#voz-filtros').replaceChildren(...FILTERS.map(({ id, name, about }) => {
+      const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span');
+      b.type = 'button'; b.dataset.filtro = id; b.title = about; i.setAttribute('aria-hidden', 'true'); s.textContent = name; b.append(i, s);
+      b.onclick = () => this.pick(id);
+      return b;
+    }));
+    document.querySelectorAll('.so-filtro').forEach(e => { e.hidden = !masks; });
+    $('#filtro').onclick = () => this.pick(FILTERS[(FILTERS.findIndex(f => f.id === opt.vfx) + 1) % FILTERS.length].id);
     $('#voz-limiar').oninput = e => { opt.vlevel = +e.target.value; this.apply(); };
     $('#voz-volume').oninput = e => { opt.vvol = +e.target.value; this.apply(); };
     const f = $('#falar');
@@ -36,16 +48,37 @@ export class Voice {
     addEventListener('blur', () => { this.stuck = false; this.talk.press(false); });
   }
 
+  /** Único lugar que escolhe o rosto de cada filtro: na voz normal, é o da própria pessoa. */
+  face(el, id) { wear(el, id === 'normal' ? this.opt.pic : id); }
+  /** Filtro da outra pessoa, para o placar da partida; vazio na voz normal. */
+  get mask() { return this.other ? FILTERS[this.other].name : ''; }
+  pick(id) { this.opt.vfx = id; this.apply(); }
+  /** Linha curta na sala: o filtro da outra pessoa e o que ela pode ver. */
+  line() {
+    $('#sala-voz').textContent = [this.other && `Do outro lado: voz de ${FILTERS[this.other].name}.`, this.shown && 'Ligação direta: a outra pessoa pode ver o endereço da sua internet.'].filter(Boolean).join(' ');
+  }
+  trying(how) {
+    this.busy = !!how;
+    $('#voz-ouvir').textContent = how === 'grava' ? 'Fale agora...' : how === 'toca' ? 'Você fica assim' : `Ouvir como fico (${TRIAL} s)`;
+    $('#voz-ouvir').setAttribute('aria-pressed', this.busy);
+  }
+
   apply() {
     const o = this.opt;
     this.store();
-    this.talk.set({ level: o.vlevel, volume: o.vvol / 100, muted: o.vmute, clean: o.vclean });
+    document.querySelectorAll('[data-opt=vroom]').forEach(b => { b.hidden = false; b.setAttribute('aria-checked', o.vroom); b.lastChild.textContent = o.vroom ? 'Ligado' : 'Desligado'; });       // o mesmo ajuste, em Opções
+    this.talk.set({ level: o.vlevel, volume: o.vvol / 100, muted: o.vmute, clean: o.vclean, rooms: o.vroom, filter: masks ? Math.max(0, FILTERS.findIndex(f => f.id === o.vfx)) : 0 });
     this.draw();
   }
   draw() {
     const o = this.opt;
     document.querySelectorAll('[data-voz]').forEach(b => { const on = o[b.dataset.voz]; b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'Ligado' : 'Desligado'; });
     document.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === this.conf.mode));
+    document.querySelectorAll('[data-modo]').forEach(b => { b.disabled = !o.vroom; });
+    document.querySelectorAll('[data-filtro]').forEach(b => { this.face(b.firstChild, b.dataset.filtro); b.setAttribute('aria-pressed', b.dataset.filtro === o.vfx); });
+    const now = FILTERS.find(f => f.id === o.vfx) ?? FILTERS[0];
+    this.face($('#filtro i'), now.id); $('#filtro').title = $('#filtro span').textContent = now.name;
+    $('#filtro').hidden = this.conf.mode === 'off' || !masks;
     $('#voz-limiar').value = o.vlevel; $('#voz-volume').value = o.vvol;
     $('#falar').hidden = this.conf.mode === 'off';
     $('#falar').textContent = this.conf.mode === 'auto' ? 'Voz' : matchMedia('(pointer: coarse)').matches ? 'Falar' : 'Falar (V)';
@@ -53,7 +86,7 @@ export class Voice {
   }
 
   /** Quem está na sala agora; null: saí dela. */
-  room(r) { this.talk?.peer(r && r.players.length > 1 ? r.you : null); if (!r || r.players.length < 2) { $('#voz').close(); $('#voz-pede').hidden = true; } }
+  room(r) { this.line(); this.talk?.peer(r && r.players.length > 1 ? r.you : null); if (!r) $('#voz').close(); }
   pad(down) { if (!!down !== !!this.padDown) { this.padDown = down; this.stuck = false; this.talk?.press(!!down); } }
   signal(m) { this.talk?.signal(m); }
   state(s) { return !!this.talk?.state(s); }

@@ -1,5 +1,6 @@
 // A HUD: boca de teatro com cortina, botija de moedas, balança com o galo e Seu Zé no trapézio (tools/hud_art.py). O que cada peça faz se decide em props.js.
-import { spr, glow, piece, bit, hudMarks, W, H, HUD_K, side } from './art.js';
+import { spr, glow, piece, bit, hudMarks, W, H, side } from './art.js';
+import { face } from './perfil.js';
 import { chordAt, chordColor } from './chords.js';
 import { SP_MIN } from './game.js';
 import { Props, tall, drop, FIRE, EMBER, COAL, WOOD, SING, OFFER, PULL } from './props.js';
@@ -210,9 +211,9 @@ export function drawZe(c, p, x, y, s, now) {
   }
   put('Z_GLASS');
   if (live) { c.globalAlpha = live; put('Z_LIT'); c.globalAlpha = 1; }
-  if (ready) {                                              // foguinho azul rente ao vidro
-    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.45 + 0.4 * live;
-    [[-34, 30, 58], [-17, 24, 40], [2, 26, 34], [20, 24, 42], [35, 30, 60]].forEach(([dx, w, h], i) => spr(c, `FLAME_SP${(now / 80 + i * 3 | 0) & 7}`, m.bottom[0] + dx - w / 2, m.bottom[1] + 8 - h * (0.6 + 0.4 * live), w, h * (0.6 + 0.4 * live)));
+  if (ready) {                                              // uma chama azul só, baixinha, na base
+    const h = 26 + 10 * live;
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.5 + 0.3 * live; spr(c, `FLAME_SP${now / 90 & 7}`, m.bottom[0] - 13, m.bottom[1] + 10 - h, 26, h);
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   }
   c.restore();
@@ -252,17 +253,20 @@ function slots(c, p, x, y, now) {
   if (p.powers.length && now % 900 < 600) bit(c, 'USE', x - 52, y + 53, 54, 20);
 }
 
-/** Placar da outra pessoa da sala. */
+/** Placar da outra pessoa da sala. Falando com filtro, valem o rosto e o nome dele. */
 export function drawMate(c, p, mate, x, y, w) {
-  const u = w / 112;
-  bit(c, 'MATE', x, y, w, 46 * u);
-  painted(c, mate.name, x + 9 * u, y + 12 * u, fitted(c, mate.name, 11.5 * u, 76 * u), mate.online ? '#ffe6b0' : '#a89a8a', 'left');
-  if (mate.talking) for (let i = 0; i < 3; i++) { const h = (5 + 4 * Math.abs(Math.sin(performance.now() / 90 + i * 1.7))) * u; c.fillStyle = '#9fe06a'; c.fillRect(x + (90 + i * 5) * u, y + 12 * u - h / 2, 3 * u, h); }
+  const u = w / 112, dressed = mate.talking && mate.voice, name = dressed || mate.name;
+  bit(c, 'MATE', x, y, w, 52 * u);
+  if (!mate.online) c.globalAlpha = 0.45;
+  face(c, dressed ? mate.mask : mate.pic, x + 8 * u, y + 8 * u, 30 * u);
+  c.globalAlpha = 1;
+  painted(c, name, x + 42 * u, y + 13 * u, fitted(c, name, 12 * u, (mate.talking ? 46 : 62) * u), dressed ? '#9fe06a' : mate.online ? '#ffe6b0' : '#a89a8a', 'left');
+  if (mate.talking) for (let i = 0; i < 3; i++) { const h = (5 + 4 * Math.abs(Math.sin(performance.now() / 90 + i * 1.7))) * u; c.fillStyle = '#9fe06a'; c.fillRect(x + (91 + i * 5) * u, y + 13 * u - h / 2, 3 * u, h); }
   const s = mate.score.toLocaleString('pt-BR'), k = mate.online ? `${mate.mult}x` : 'caiu';
-  painted(c, k, x + 9 * u, y + 28 * u, fitted(c, k, 14 * u, 26 * u), '#ffd8a0', 'left');
-  painted(c, s, x + 103 * u, y + 28 * u, fitted(c, s, 14 * u, 64 * u), '#ffe6b0', 'right');
-  if (p.mode === 'dupla') painted(c, `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`, x + 9 * u, y + 39 * u, 8.5 * u, '#ffd36a', 'left');
-  else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x + 9 * u, y + 37 * u, 94 * u, 4 * u); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(x + 9 * u, y + 37 * u, 94 * u * mate.rock / 1000, 4 * u); }
+  painted(c, k, x + 42 * u, y + 29 * u, fitted(c, k, 13 * u, 22 * u), '#ffd8a0', 'left');
+  painted(c, s, x + 104 * u, y + 29 * u, fitted(c, s, 13 * u, 38 * u), '#ffe6b0', 'right');
+  if (p.mode === 'dupla') { const t = `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`; painted(c, t, x + 56 * u, y + 43 * u, fitted(c, t, 10.5 * u, 96 * u), '#ffd36a'); }
+  else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x + 8 * u, y + 42 * u, 96 * u, 4 * u); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(x + 8 * u, y + 42 * u, 96 * u * mate.rock / 1000, 4 * u); }
 }
 
 /* ------------------------------------------------ tudo junto */
@@ -296,5 +300,3 @@ export function shut(c, open) {
   const w = openWidth(), all = (W / 2 + side()) * 1.17;
   for (const s of [LEFT, RIGHT]) curtain(c, s, all + (w - all) * open);
 }
-export { lintel, SP_MIN as READY };
-export const hudScale = () => HUD_K;

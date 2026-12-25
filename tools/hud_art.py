@@ -130,7 +130,7 @@ def pieces():
     out["ROW"] = carve(plank(w, h, 8), (140, 78, 42), 1.6, [(words(w, h, ("SEGUIDAS", w / 2, 21.6, "g", 9)), 3, CREAM)], 8, True)
     w, h = 54, 20
     out["USE"] = carve(plank(w, h, 3), (28, 52, 104), 1.4, [(words(w, h, ("USE!", w / 2, 10.4, "g", 15)), -3, (200, 240, 255))], 5, True)
-    w, h = 112, 46
+    w, h = 112, 52
     out["MATE"] = carve(plank(w, h, 12), (124, 68, 38), 1.7, [(mask(w, h, lambda d, k: d.rounded_rectangle((4 * k, 4 * k, (w - 4) * k, (h - 4) * k), 3 * k, outline=255, width=int(.9 * k))), 3, None)], 9, True)
     s = 38
     bars = mask(s, s, lambda d, k: [d.rounded_rectangle((s * a * k, s * .30 * k, s * (a + .12) * k, s * .70 * k), k, fill=255) for a in (.32, .56)])

@@ -80,6 +80,9 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 
 `dist/guitarrero.apk` tem menos de 2 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
 (1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power.
+Dá também para tocar com guitarrinha de videogame e, do Android 6 em diante, com teclado ou bateria MIDI no USB: em **Opções > Configurar controle**,
+aperte cada cor na ordem pedida, e o jogo guarda o mapa de cada aparelho. As guitarras com fio de Xbox 360 (X-plorer e Rock Band) já vêm prontas. Não precisa palhetar;
+incline a guitarra ou aperte Select para o Star Power.
 O menu e o quintal são os do PS1, com os desenhos em alta: a turma é de mamulengo, em madeira talhada e pendurada em cordinhas. A música de fábrica, Na Gruta do Rei da Montanha (Grieg, 1875), vai no APK, num arranjo da casa. O app avisa quando sai
 versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
 Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
@@ -95,8 +98,8 @@ Para tocar as suas músicas, copie o conteúdo de `build/celular` por USB para
 
 ## Jogar com alguém pela internet
 
-A web e o Android entram na mesma sala, com um código de quatro letras como FOGO ou SACI. Cada pessoa escolhe a
-própria dificuldade.
+A web e o Android entram na mesma sala, com um código de quatro letras como FOGO ou SACI. O nome e o rosto já vêm
+sorteados, e dá para trocar: são vinte rostos da turma, das assombrações e dos bichos. Cada pessoa escolhe a própria dificuldade.
 
 - **Dupla:** os dois dividem o ponteiro ROCHEDA e somam os pontos
 - **Duelo:** cada frase de estrela vira feitiço: Breu no Quintal esconde a esteira, Corda Arrebentada mata uma trilha até
@@ -107,9 +110,10 @@ própria dificuldade.
 |---|---|
 | <img src="docs/online-web.png" alt="Dupla na versão web, com o placar da outra pessoa"> | <img src="docs/online-android.png" alt="Duelo no Android, com três feitiços ao mesmo tempo"> |
 
-Em **Voz**, na sala, dá para conversar: aperte para falar (`V`, L3 ou o botão da tela) ou deixe a voz automática. Vem
-desligada, nada é gravado, e só começa quando as duas pessoas ligam. Use fone de ouvido. Os aparelhos falam direto um com o outro, então cada pessoa
-pode ver o endereço de internet da outra; com um servidor de retransmissão configurado, isso não acontece.
+Os aparelhos se ligam sozinhos quando a segunda pessoa entra na sala, e já dá para ouvir. O microfone começa desligado e só abre quando você toca nele, em **Voz**:
+aperte para falar (`V`, L3 ou o botão da tela) ou deixe no automático. Dá para falar como Lobisomem, Saci, Papagaio, Alma penada, ET de Quixadá, Boitatá ou Rádio de pilha;
+"Ouvir como fico" grava 3 segundos e toca só no seu aparelho. Use fone de ouvido. A ligação é direta, então uma pessoa pode ver o endereço de internet da outra; com um servidor de
+retransmissão configurado, não. Quem não quiser desliga **Voz nas salas**, em Voz ou em Opções.
 Na sala da mesma Wi-Fi a voz funciona sem internet e não sai de casa.
 
 Os botões aparecem quando o jogo sabe o endereço do servidor. Para pôr o seu no ar no Render, com o ranking no Turso,
@@ -133,6 +137,7 @@ quatro dificuldades, com 2, 4, 5 e 6 trilhas. Depois, mude o nome, o artista, a 
 | <img src="docs/estudio-web.png" alt="Estúdio na web, com duas músicas e a aba de cada uma"> | <img src="docs/estudio-android.png" alt="Estúdio no Android, com a lista e os botões de nome, artista, aba e ordem"> |
 
 - A música não sai do aparelho: nada é enviado. Limpar os dados do navegador ou do app apaga as músicas.
+- Música guardada por uma versão antiga do jogo? **Refazer as notas** escuta de novo com o gerador de agora, sem perder as de antes: **Voltar às notas de antes** traz tudo como estava. Os dois zeram os recordes da música.
 - Acorde errado? Pause a música na hora em que ele toca, abra "Acorde errado?" e escolha o certo.
 - **Disco de PS1:** na web, "Baixar para PS1" monta a imagem com as músicas que você marcar, até 98 minutos. Vem um `.zip` com `.bin` e `.cue`. O disco ocupa uns 10 MB por minuto; para os cheios, use um computador.
 - "Guardar cópia" põe tudo num arquivo só, e "Abrir cópia" traz de volta, até em outro navegador.

@@ -12,12 +12,12 @@ if [ ! -f "$J" ]; then
   echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet
   mv "$J.new" "$J"
 fi
-python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma')]"      # o Java2D não lê WebP
+python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma', 'retratos')]"      # o Java2D não lê WebP
 # Os testes tocam as músicas de tests/songs; a que vai no APK é conferida à parte (publicada)
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage|WebVoice') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage|WebVoice|DeviceMidi') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play } from './web/js/game.js';
 import { thumbs } from './web/js/thumbs.js';
@@ -61,6 +61,7 @@ console.log(JSON.stringify(out));
 JS
 node --input-type=module - >"$T/sincronismo.json" <<'JS'
 import { SyncClock, Ghost, unpack } from './web/js/sync.js';
+import { FILTERS } from './web/js/filters.js';
 let seed = 5;
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, c = new SyncClock(), g = new Ghost(), clock = [], ghost = [];
 for (let i = 0, t = 1000; i < 400; i++, t += 100 + rnd() * 2500) {
@@ -75,7 +76,7 @@ for (let i = 0, t = -500, score = 0; i < 2000; i++, t += 16) {
   if (m) g.push(unpack(m.join()));
   ghost.push([t, m, g.look(t)]);
 }
-console.log(JSON.stringify({ clock, ghost, bad: ['', 'x', '1,2,3,4,5', '1,2,3,4,0,5', '1,2,3,4,1,1001', '1,2,3,4,1,-1', '12345678,1,1,1,1,1', '1,2,3,4,1,1000,7'].map(s => [s, unpack(s)]) }));
+console.log(JSON.stringify({ filters: FILTERS.map(f => [f.id, f.name, f.about]), clock, ghost, bad: ['', 'x', '1,2,3,4,5', '1,2,3,4,0,5', '1,2,3,4,1,1001', '1,2,3,4,1,-1', '12345678,1,1,1,1,1', '1,2,3,4,1,1000,7'].map(s => [s, unpack(s)]) }));
 JS
 node --input-type=module - >"$T/letras.json" <<'JS'
 import { cut, parseLrc } from './web/js/lyrics.js';
@@ -94,13 +95,22 @@ for f in coco-do-lobisomem baiao-do-quintal; do ffmpeg -v error -y -i tests/song
 node --input-type=module - "$T" <<'JS'
 import fs from 'node:fs';
 import { transcribe } from './web/js/transcribe.js';
+import { close, ease, open } from './web/js/edit.js';
 for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
   const b = fs.readFileSync(`${process.argv[2]}/${f}.raw`), r = transcribe(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), 2000);
+  if (JSON.stringify(close(ease(open(r)), r)) !== JSON.stringify(r)) throw new Error(`${f}: reduzir do Expert no editor não dá as notas do gerador`);
   fs.writeFileSync(`${process.argv[2]}/${f}.web`, JSON.stringify([r.beats, r.bars, r.notes, r.chords]));
 }
 JS
+node tests/edit_test.mjs "$T/edicao.json"
 [ "${1:-}" = compila ] && exit 0
+# O Android 5 não tem android.media.midi: só a DeviceMidi pode citar esse pacote, e só a MainActivity, com a versão conferida, a chama
+for c in "$B"/classes/br/guitarrero/*.class; do
+  n=$(basename "$c" .class)
+  case "$n" in DeviceMidi*) continue ;; esac
+  if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
+done
 bad=0; pids=()
-for k in sincronismo publicada relogio lan download estudio semouvir letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in sincronismo publicada relogio lan download estudio edicao refazer semouvir controle letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

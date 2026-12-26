@@ -26,8 +26,10 @@ const join = (p, spoil) => { const [x, y] = wire(spoil); p.from.open(x); p.to.op
   p.to.want([{ f, size: audio.length }]); await until(() => p.last('got'), 'pedaço repetido'); assert(n > 100);
   const q = pair(); join(q, b => { new Uint8Array(b)[500] ^= 1; return b; }); q.to.want([{ f, size: audio.length }]); await until(() => q.last('bad'), 'desistir'); assert(!q.last('got')); }
 { // pausa e queda: continua de onde parou
-  const p = pair(), [x, y] = join(p); p.to.want([{ f, size: audio.length }]);
-  await until(() => p.last('part')?.done >= PIECE, 'primeiro pedaço'); p.to.pause(true); await wait(80);
+  const p = pair(), on = p.to.on;                             // para no aviso do primeiro pedaço: olhando de fora, o arquivo podia já ter chegado inteiro
+  p.to.on = (t, m) => { on(t, m); if (t === 'part') { p.to.on = on; p.to.pause(true); } };
+  const [x, y] = join(p); p.to.want([{ f, size: audio.length }]);
+  await until(() => p.last('part')?.done >= PIECE, 'primeiro pedaço'); await wait(80);
   const n = p.log.length, had = p.got.filter(Boolean).length; await wait(80); assert.strictEqual(p.log.length, n, 'andou parado'); assert(had < 6);
   x.readyState = y.readyState = 'closed'; p.from.close(); p.to.close();
   const [x2] = join(p); p.to.pause(false); await until(() => p.last('got'), 'retomada'); assert(x2.sent <= 1 + (6 - had) * 17, `mandou de novo o que já tinha: ${x2.sent}`); }

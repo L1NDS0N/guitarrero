@@ -179,6 +179,7 @@ export class Stands {
 
   #final(m) {
     this.over = m;
+    if (this.run) { this.run.now = 1e9; this.run.plays.forEach((p, i) => this.round.feeds[i].step(p, 1e9)); }      // o que faltava, se o som daqui vinha uns milissegundos atrás
     this.#halt();
     this.draw();
     if (this.screen() === 'assistindo') { snd.ambience(true); this.show('plateia'); }

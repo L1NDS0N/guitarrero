@@ -181,6 +181,8 @@ final class Stands {
         if (t >= pingAt) { pingAt = t + 4000; g.net.ping(); }        // o relógio segue sendo conferido
         if (last != null && t >= lastAt) {
             over = last; last = null;
+            now = 1e9;
+            if (running) for (int i = 0; i < 2; i++) if (round.plays[i] != null) round.feeds[i].step(round.plays[i], now);      // o que faltava, se o som daqui vinha uns milissegundos atrás
             halt();
             if (g.screen == Game.Screen.WATCH) { g.snd.ambience(true); g.go(Game.Screen.SEAT); }
         }

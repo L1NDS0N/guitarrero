@@ -1,4 +1,4 @@
-// HUD: medalhão, botija e placas, barra da música na verga, balança de feira com o galo, garrafa de cachaça, ataques e mensagens. A arte vem de tools/ps1_hud.py.
+// HUD: medalhão, botija e placas, barra da música na verga, balança de feira com o galo, Seu Zé no trapézio com a garrafa, ataques e mensagens. A arte vem de tools/ps1_hud.py.
 #include <stdio.h>
 #include "play.h"
 #include "save.h"
@@ -31,6 +31,8 @@ static void glow(int z, int x, int y, int w, int h, Rgb c) {   // centro e taman
 
 enum { WOOD, FIRE, EMBER, COAL };            // o que há no prato
 enum { CALM, PROUD, SING, LOW };             // galo
+enum { ANGRY, SULKY, WARY, HAPPY, LIVELY, LAUGH };   // caras de Seu Zé
+enum { REST, PULL, OFFER, SULK };            // braço dele
 #define UPPER 620
 #define LIGHT 900
 #define SING_MS 1400
@@ -42,12 +44,13 @@ typedef struct {
 	int lit, coal, fire, logs, cock, sang_at;
 	int gold, hits, misses;
 	struct { int t, big, dx; } coin[2];
+	int sp, level, anger, missed, pour_at, face, face_at, arm, swing, phase;   // level: SP em 4 bits de fração
 	uint32_t gap[2];                         // 64 trechos da música: 1 = teve erro
 } Hud;
 static Hud hud[2];
 
 void hud_reset(void) {
-	for (int i = 0; i < 2; i++) hud[i] = (Hud) {.needle = ROCK_MAX * 8, .logs = 3, .sang_at = -SING_GAP, .coin = {{-FALL}, {-FALL}}};
+	for (int i = 0; i < 2; i++) hud[i] = (Hud) {.needle = ROCK_MAX * 8, .logs = 3, .sang_at = -SING_GAP, .coin = {{-FALL}, {-FALL}}, .pour_at = -9999, .face = SULKY, .arm = SULK};
 }
 
 static int ease(int ms) { return g.dt * 8192 / (2 * ms + g.dt); }   // fração do caminho andada neste quadro, 4.12
@@ -231,41 +234,91 @@ static void draw_bar(Player *p, Hud *h, int x, int w) {
 	}
 }
 
-// Garrafa de cachaça: âmbar enquanto enche; no ponto de usar, pega fogo-fátuo.
-static void draw_bottle(Player *p, int x, int y) {
-	int h = p->sp * 80 / SP_MAX, ready = p->sp >= SP_MIN || p->sp_on;
-	int pul = ready ? 3400 + (isin(frame_no * 160) * 690 >> 12) : 3300;
-	Rgb e0 = rgb_scale(ready ? RGB(120, 230, 255) : RGB(255, 190, 70), pul), e1 = rgb_scale(ready ? RGB(10, 60, 220) : RGB(200, 84, 10), pul);
-	if (p->sp > p->last_sp) p->pour = 40;
-	p->last_sp = p->sp;
-	p->pour = clampi(p->pour - frame_dt, 0, 40);
-	spr_draw(Z_UI + 1, SPR_BICA, x, y - S(13), S(34), S(22), WHITE, 0);
-	int lvl = 98 - h, drip = (frame_no * 3) % 150;
-	if (p->pour) {                             // fio de cachaça caindo da bica
-		rect_f(Z_UI + 2, x + S(14), y + S(6), 2, S(lvl - 6), RGB(190, 130, 50), F_ADD);
-		spr_draw(Z_UI + 2, SPR_SPARK, x + S(9) + (frame_no & 3), y + S(lvl - 4), S(9), S(7), RGB(150, 110, 60), F_ADD);
-	} else if (6 + drip < lvl)
-		rect_f(Z_UI + 2, x + S(14), y + S(6 + drip), 2, 3, RGB(220, 160, 80), F_ADD);
-	spr_draw(Z_UI + 3, SPR_ROTULO, x + S(7), y + S(38), S(16), S(58), RGB(92, 86, 78), 0);
-	spr_draw(Z_UI + 3, SPR_BOTTLE, x, y, S(30), S(104), WHITE, 0);
-	if (h) {
-		int bot = y + S(98), lv = y + S(lvl), sho = y + S(37), wob = isin(frame_no * 90) >> 11;
-		int neck = lv < sho, bt = neck ? sho : lv;   // corpo largo; acima do ombro, o gargalo
-		DVECTOR q[4] = {{x + S(5), bt + (neck ? 0 : wob)}, {x + S(25), bt - (neck ? 0 : wob)}, {x + S(5), bot}, {x + S(25), bot}};
-		Rgb c[4] = {e0, e0, e1, e1};
-		quad_g(Z_UI + 2, q, c, F_ADD);
-		if (neck) {
-			DVECTOR n[4] = {{x + S(13), lv}, {x + S(17), lv}, {x + S(5), sho}, {x + S(25), sho}};
-			Rgb g4[4] = {e0, e0, e0, e0};
-			quad_g(Z_UI + 2, n, g4, F_ADD);
-		}
-		rect_f(Z_UI + 2, x + S(neck ? 12 : 5), lv, S(neck ? 6 : 20), 1, RGB(120, 160, 160), F_ADD);
-		int fh = clampi(S(h), S(12), S(60));
-		if (ready) spr_draw(Z_UI + 2, SPR_HIT_SP0 + (frame_no / 4 & 3), x + S(4), bot - fh, S(22), fh, rgb_scale(RGB(90, 90, 90), pul), F_ADD);
+/* ---------------------------------------------------------------- Seu Zé no trapézio, com o alambique e a garrafa */
+
+static void ze_step(Hud *h, const Player *p, int rock) {
+	static const int16_t swing[6] = {50, 57, 114, 214, 250, 250};      // força do balanço em cada cara: até 3,5 graus
+	if (p->sp > h->sp && !p->sp_on) h->pour_at = g.now;
+	h->sp = p->sp;
+	h->level += ((p->sp << 4) - h->level) * ease(260) >> 12;
+	h->anger = clampi(h->anger - g.dt * 4096 / 5000 + (p->misses - h->missed) * 1390, 0, 4096);
+	h->missed = p->misses;
+	int pour = g.now - h->pour_at < 900;
+	int want = p->sp_on || (p->sp >= SP_MAX && !pour) ? LAUGH : pour ? LIVELY : h->anger > 2450 ? ANGRY
+		: p->sp >= SP_MIN || (p->combo >= 30 && rock > 500) ? HAPPY : p->combo >= 10 ? WARY : SULKY;
+	if (want != h->face && (g.now - h->face_at >= 500 || want == LIVELY)) { h->face = want; h->face_at = g.now; }
+	h->arm = h->face == LAUGH ? OFFER : pour ? PULL : h->face <= SULKY ? SULK : REST;
+	h->swing += (swing[h->face] * 16 - h->swing) * ease(900) >> 12;
+	h->phase += g.dt * 4096 / 25;                                // uma volta a cada 2,5 s, com fração de 100
+	if (h->phase >= 409600) h->phase -= 409600;
+}
+
+static DVECTOR at_set(int x, int y) {        // ponto do conjunto -> tela, com o giro
+	x = S(x); y = S(y);
+	return (DVECTOR) {ox + x - (y * (sn * 13 >> 3) >> 12), oy + y + (x * (sn * 5 >> 3) >> 12)};
+}
+
+static void line(int z, DVECTOR a, DVECTOR b, int w, Rgb c) {   // corda quase em pé: w pontos de largura
+	DVECTOR q[4] = {{a.vx, a.vy}, {a.vx + w, a.vy}, {b.vx, b.vy}, {b.vx + w, b.vy}};
+	quad_f(z, q, c, 0);
+}
+
+// (x, y): onde a tábua fica parada. A cachaça é sempre âmbar; o azul é só o contorno do vidro e o foguinho.
+static void draw_ze(Player *p, Hud *h, int x, int y) {
+	static const int8_t hand[4][2] = {{M_Z_HAND0_X, M_Z_HAND0_Y}, {M_Z_HAND1_X, M_Z_HAND1_Y}, {M_Z_HAND2_X, M_Z_HAND2_Y}, {M_Z_HAND3_X, M_Z_HAND3_Y}};
+	int z = Z_UI + 3, ph = h->phase / 100, amp = h->swing >> 4, a = amp * isin(ph) >> 12, lv = clampi(h->level >> 4, 0, SP_MAX);
+	int ready = p->sp >= SP_MIN || p->sp_on, up = h->arm == OFFER ? -3 : 0, dx = h->arm == OFFER;
+	int live = !ready ? 0 : clampi(1200 + (lv - (p->sp_on ? 0 : SP_MIN)) * (p->sp_on ? 1 : 2) * 2896 / SP_MAX, 0, 4096);
+	live = live * (3770 + (isin(frame_no * 40) * 326 >> 12)) >> 12;   // pulso lento, menos de um por segundo
+	sn = a;
+	ox = x + (S(70) * a * 13 >> 15);
+	oy = y;
+	// Da frente para trás: cada peça entra por baixo da anterior
+	line(z, (DVECTOR) {x + S(hand[h->arm][0]) + 2, 19}, at_set(hand[h->arm][0], hand[h->arm][1]), 1, RGB(120, 100, 72));
+	part(z, H_ARM0 + h->arm, 0, 0, WHITE, 0);
+	part(z, H_LEVER0 + (h->arm == PULL), 0, 0, WHITE, 0);
+	int top = M_Z_BOTTOM_Y - 1 - (18 * lv >> 12) + up, bot = M_Z_BOTTOM_Y - 1 + up, mx = M_Z_BOTTOM_X + dx, wide = M_Z_BOTTOM_Y - 12 + up;
+	if (ready) {
+		int f = SPR_HIT_SP0 + (frame_no / 5 & 3);
+		DVECTOR b = at_set(mx - 9, bot + 2);
+		spr_draw(z, f, b.vx - S(5), b.vy - S(14), S(12), S(14), rgb_scale(RGB(120, 120, 120), 2600 + live / 3), F_ADD);
+		part(z, H_LIT, dx, up, rgb_scale(WHITE, live), F_ADD);
 	}
-	spr_draw(Z_UI + 1, SPR_GLASS, x, y, S(30), S(104), WHITE, F_ADD);
-	if (ready || p->sp_flash)
-		spr_draw(Z_UI + 3, SPR_GLOW, x - S(35), y - S(12), S(100), S(130), rgb_scale(RGB(30, 90, 160), pul), F_ADD);
+	if (h->arm == PULL) {                      // a cachaça cai em fio grosso
+		DVECTOR s = at_set(M_Z_SPOUT_X, M_Z_SPOUT_Y);
+		rect_f(z, s.vx - 1, s.vy, 3, S(top - M_Z_SPOUT_Y), RGB(210, 130, 40), F_ADD);
+	} else if (h->arm != OFFER) {
+		int d = frame_no % 114;
+		DVECTOR s = at_set(M_Z_SPOUT_X, M_Z_SPOUT_Y + (d < 40 ? d * d / 80 : 0));
+		if (d < 40 && s.vy < y + S(top)) rect_f(z, s.vx, s.vy, 2, 2, RGB(255, 182, 60), 0);
+	}
+	if (lv > 60) {
+		Rgb e = rgb_scale(RGB(255, 176, 60), 2300 + live * 3 / 8), d = rgb_scale(RGB(200, 84, 10), 2300 + live * 3 / 8), c[4] = {e, e, d, d};
+		if (top < wide) {                      // acima do ombro a garrafa afina
+			int r = 6 - (wide - top) * 3 / 7;
+			DVECTOR n[4] = {at_set(mx - r, top), at_set(mx + r + 1, top), at_set(mx - 6, wide), at_set(mx + 7, wide)};
+			Rgb ce[4] = {e, e, e, e};
+			quad_g(z, n, ce, F_ADD);
+		}
+		int t = top < wide ? wide : top;
+		DVECTOR q[4] = {at_set(mx - 6, t), at_set(mx + 7, t), at_set(mx - 6, bot), at_set(mx + 7, bot)};
+		quad_g(z, q, c, F_ADD);
+	}
+	part(z, H_FLASK, dx, up, WHITE, 0);
+	if (live) glow(z, mx, bot - 8, 56, 40, rgb_scale(RGB(170, 92, 22), live));   // a luz âmbar bate nele, no cobre e na tábua
+	int nod = amp * isin(ph - 800) >> 13, shake = h->face == ANGRY && (frame_no & 4) ? 1 : 0;
+	const Sprite *hs = &hud_spr[H_HEAD0 + h->face].s;
+	DVECTOR n = at_set(M_Z_NECK_X, M_Z_NECK_Y);
+	turned(z, hs, n.vx + shake, n.vy, hud_spr[H_HEAD0 + h->face].x - M_Z_NECK_X, hud_spr[H_HEAD0 + h->face].y - M_Z_NECK_Y, a + nod, WHITE, 0);
+	for (int i = 1; i >= 0; i--) {             // o joelho fica na beirada; a canela balança atrasada
+		DVECTOR k = at_set(M_Z_KNEE_X + i * 2 * (M_Z_LEGS_X - M_Z_KNEE_X), M_Z_KNEE_Y);
+		turned(z, &hud_spr[H_LEG].s, k.vx, k.vy, hud_spr[H_LEG].x - M_Z_KNEE_X, hud_spr[H_LEG].y - M_Z_KNEE_Y, a - (amp * 3 * isin(ph - (i ? 650 : 456)) >> 12), WHITE, 0);
+	}
+	DVECTOR f = at_set(M_Z_FIRE_X, M_Z_FIRE_Y);
+	spr_draw(z, SPR_HIT0 + (frame_no / 6 & 3), f.vx - S(6), f.vy - S(7), S(12), S(9), WHITE, F_ADD);
+	part(z, H_ZE, 0, 0, WHITE, 0);
+	line(z, (DVECTOR) {x + S(M_Z_ROPE0_X), 19}, at_set(M_Z_ROPE0_X, M_Z_ROPE0_Y), 2, RGB(150, 108, 60));
+	line(z, (DVECTOR) {x + S(M_Z_ROPE1_X), 19}, at_set(M_Z_ROPE1_X, M_Z_ROPE1_Y), 2, RGB(150, 108, 60));
 }
 
 // Três ganchos com os ataques guardados; o de baixo é o próximo a sair.
@@ -353,6 +406,7 @@ void hud_draw(void) {
 	for (int i = 0; i <= g.split; i++) {
 		scale_step(&hud[i], &pl[i], *rock_of(&pl[i]));
 		jar_step(&hud[i], &pl[i]);
+		ze_step(&hud[i], &pl[i], *rock_of(&pl[i]));
 	}
 	if (g.split) {
 		draw_bar(&pl[0], &hud[0], 24, 212); draw_bar(&pl[1], &hud[1], 276, 212);
@@ -366,9 +420,9 @@ void hud_draw(void) {
 		K = 4096;
 		draw_wheel(&pl[0], 14, 19);
 		draw_jar(&pl[0], &hud[0]);
-		draw_bottle(&pl[0], 474, 78);
+		draw_ze(&pl[0], &hud[0], 447, 155);
 		if (pl[0].sp >= SP_MIN && !pl[0].sp_on && (frame_no & 32))
-			text(Z_UI, FONT_S, 508, 48, TXT_RIGHT, "Select!", RGB(80, 120, 140));
+			text(Z_UI, FONT_S, 396, 120, TXT_RIGHT, "Select!", RGB(80, 120, 140));
 		K = 4096;
 		draw_scale(&pl[0], &hud[0], 446, 202);
 	} else {
@@ -378,8 +432,8 @@ void hud_draw(void) {
 			draw_side(p, i ? 408 : 14, 20);
 			text_ex(Z_UI, FONT_S, i ? 508 : 4, 66, i ? TXT_RIGHT : TXT_LEFT, side_name(i), i ? RGB(128, 84, 60) : RGB(70, 116, 128), 230, 0);
 			if (coop) {
-				K = 2900;
-				draw_bottle(p, i ? 384 : 106, 16);
+				K = 2700;
+				draw_ze(p, &hud[i], i ? 370 : 142, 66);
 				if (p->sp_want && (frame_no & 8)) text(Z_UI, FONT_S, i ? 398 : 114, 92, TXT_CENTER, "BORA!", RGB(80, 124, 140));
 			} else {
 				K = 2900;

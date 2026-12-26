@@ -15,7 +15,7 @@ import hud_art as art
 from common import ROOT
 from tim import Vram
 
-GONE = ("SIGN", "METER")
+GONE = ("SIGN", "METER", "BOTTLE", "GLASS", "ROTULO", "BICA")
 RAW = json.loads((ROOT / "assets/raw/hud3d.json").read_text())
 SHEET = Image.open(ROOT / "assets/raw/hud3d.webp").convert("RGBA")
 # Cada conjunto: pontos da tela por ponto da folha (o pixel é estreito: 1,6 na horizontal) e o ponto da folha que é a origem no jogo
@@ -93,6 +93,30 @@ def _box(name):
     return x, y, x + w, y + h
 
 
+def lever(on):
+    x, y, w, h = RAW["pos"]["Z_LEVER"]
+    ax, ay = RAW["at"]["Z_LEVER"]
+    mx, my = RAW["marks"]["Z"]["lever"]
+    big = Image.new("RGBA", (160, 160))
+    big.paste(SHEET.crop((x, y, x + w, y + h)), (round(80 + ax - mx), round(80 + ay - my)))
+    if on:
+        big = big.rotate(math.degrees(2.35), Image.Resampling.BICUBIC, center=(80, 80))
+    sx, sy, _ = SETS["Z"]
+    im = shrink(big, round(160 * sx), round(160 * sy))
+    b = im.getchannel("A").point(lambda v: 255 * (v > 100)).getbbox()
+    m = mark("Z", "lever")
+    return im.crop(b), (m[0] - round(80 * sx) + b[0], m[1] - round(80 * sy) + b[1])
+
+
+def bottle():
+    """Garrafa vazia: o vidro por cima do escuro. A cachaça é polígono, somado por cima."""
+    im, at = layers("Z", "Z_GLASS")
+    a = np.asarray(im).astype(float)
+    k = a[..., 3:] / 255
+    rgb = a[..., :3] * k * 1.25 + np.array([20, 34, 34]) * (1 - k)
+    return Image.fromarray(np.dstack([rgb.clip(0, 255), (a[..., 3] > 40) * 255]).astype(np.uint8), "RGBA"), at
+
+
 def pieces():
     """nome -> (imagem, canto, opções de cor)"""
     big = {"bpp": 8}
@@ -121,6 +145,18 @@ def pieces():
     out["LINTEL"] = shrink(wood["LINTEL"], 96, 20, (0, 2, 384, 124)), (0, 0), {}
     f = wood["FRAME"]
     out["FRAME"] = shrink(f, 72, 19, (0, 0, f.width, 27 * K)), (0, 0), {}
+    # Seu Zé no trapézio
+    out["ZE"] = *layers("Z", "Z_STILL", "Z_BODY"), big
+    out["LEG"] = *layers("Z", "Z_LEG"), {}
+    for i in range(6):
+        out[f"HEAD{i}"] = *layers("Z", f"Z_HEAD{i}"), {}
+    for i in range(4):
+        out[f"ARM{i}"] = *layers("Z", f"Z_ARM{i}"), {}
+    for i in range(2):
+        out[f"LEVER{i}"] = *lever(i), {}
+    out["FLASK"] = *bottle(), {}
+    lit, at = layers("Z", "Z_LIT")
+    out["LIT"] = lit, at, {"additive": True}
     return out
 
 
@@ -224,4 +260,4 @@ def build(V, outdir):
     print(f"  HUD do PS1: {len(tims)} peças, {hole.used / 1024:.1f} KB de VRAM, sobram {free:.1f} KB, {len(hole.free4)} paletas de 16 cores e {len(hole.free8)} de 256; {len(pak) // 1024} KB no executável")
 
 
-MARKS = {"S": ["log", "log_x", "log_z", "fire"]}
+MARKS = {"S": ["log", "log_x", "log_z", "fire"], "Z": ["rope0", "rope1", "knee", "legs", "neck", "spout", "bottom", "full", "fire", "hand0", "hand1", "hand2", "hand3"]}

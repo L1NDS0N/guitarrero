@@ -434,7 +434,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         to.got(WebVoice.allowed(this));
     }
 
-    @Override public Studio.Decoder decoder() { return new DeviceDecoder(); }
+    @Override public Studio.Decoder decoder() {
+        return new Studio.Decoder() {
+            @Override public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused { return new DeviceDecoder().decode(f, p); }
+            @Override public java.util.Map<String, org.json.JSONObject> band(File f, java.util.List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
+                if (Build.VERSION.SDK_INT < 26 || !WebEar.able(MainActivity.this)) return null;
+                return WebEar.hear(MainActivity.this, both, f, new File(getNoBackupFilesDir(), "ouvido"), want, p);
+            }
+        };
+    }
 
     private volatile Game.Picked picked;
     private static final int PICK = 7;

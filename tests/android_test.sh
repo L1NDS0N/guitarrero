@@ -17,7 +17,7 @@ python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('R
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage|WebVoice|DeviceMidi') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage|WebVoice|WebEar|DeviceMidi') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play } from './web/js/game.js';
 import { thumbs } from './web/js/thumbs.js';

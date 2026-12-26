@@ -110,7 +110,18 @@ public final class Check {
         List<Object[]> files = new ArrayList<>();
         public void pick(Game.Picked to) { for (Object[] f : files) to.got((File) f[0], (String) f[1], (String) f[2], (String) f[3]); }
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
-        public Studio.Decoder decoder() { return (f, p) -> {           // de mentira: o arquivo já é PCM
+        volatile boolean offline;                             // sem internet para baixar o separador
+        final List<String> heard = new ArrayList<>();
+        public Studio.Decoder decoder() { return new Studio.Decoder() { // de mentira: o arquivo já é PCM, e cada instrumento sai com as notas da banda toda; voz, com nada
+            public Map<String, JSONObject> band(File f, List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
+                heard.addAll(want);
+                if (offline) return null;
+                Transcriber.Mono m = decode(f, v -> p.at(v * 0.6f, "Separando os instrumentos"));
+                Map<String, JSONObject> all = new HashMap<>();
+                for (String k : want) if (!k.equals("voz")) all.put(k, Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD));
+                return all;
+            }
+            public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused {
             while (hold) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); }
             byte[] b = Files.readAllBytes(f.toPath());
             if (b.length < 1000) throw new Transcriber.Refused("O aparelho não abriu este arquivo.");
@@ -120,7 +131,7 @@ public final class Check {
             Transcriber.Mono m = new Transcriber.Mono(10, Studio.MAX_SECONDS * Transcriber.RATE);
             for (int i = 0; i < st.length; i += 4608) m.add(java.util.Arrays.copyOfRange(st, i, Math.min(st.length, i + 4608)), Math.min(4608, st.length - i), 2, 44100);
             return m;
-        }; }
+        } }; }
         public File cache() { return new File(out, cache); }
         public String load(String k, String d) { return prefs.getOrDefault(k, d); }
         public void save(String k, String v) { prefs.put(k, v); }
@@ -360,17 +371,25 @@ public final class Check {
         must(q.g.screen == Game.Screen.STUDIO, "abrir o estúdio");
         q.shot("estudio-vazio");
         q.tap(200, 324);                                    // Escolher músicas
+        q.step(16);
+        must(q.g.parts.asking() && !q.g.studio.busy, "perguntar os instrumentos antes de escutar");
+        q.tap(400 + 100, 30 + 79); q.step(16);              // Baixo também
+        q.tap(400 - 100, 30 + 60 + 88 + 19); q.step(16);    // e voz, que nestas músicas não toca
+        q.shot("estudio-instrumentos");
+        q.tap(400 + 100, 30 + 262);                         // Escutar
         final Phone w = q;
         w.until(() -> !w.g.studio.busy, 16, "converter");
         must(w.g.studio.status.equals("2 músicas prontas para tocar. ruim: O aparelho não abriu este arquivo."), w.g.studio.status);
         w.typed = "Festa";
         w.tap(710, 158);                                    // Nova aba, na última música
         w.step(16);
-        w.tap(480, 195);                                    // Subir
+        w.tap(620, 195);                                    // Subir
         w.step(16);
         List<Studio.Item> l = w.g.studio.list();
         must(l.get(0).title.equals("Baião Novo") && l.get(0).tab.equals("Festa") && l.get(1).title.equals("Forró da Vó") && l.get(1).artist.equals("Zé"), "organizar");
         w.shot("estudio");
+        must(w.heard.size() == 9 && "guitarra,baixo,voz".equals(prefs.get("partes")), "instrumentos pedidos: " + w.heard + prefs);
+        parts(w, dir, l.get(0));
         w.g.auto = true;
         w.tap(700, 260);                                    // Tocar
         w.until(() -> w.g.screen == Game.Screen.PLAY, 16, "tocar a música do estúdio");
@@ -407,6 +426,43 @@ public final class Check {
         for (int i = 0; i < 4; i++) { r.tap(480, 260); r.step(16); }        // Apagar, Apagar mesmo?
         must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
         System.out.println("  ok   estúdio: notas iguais às da web; escolher, converter, organizar, tocar, reabrir e apagar");
+    }
+    /** Trocar de instrumento e fazer um que ficou para depois, pela tela; cada um com o próprio recorde. */
+    private static void parts(Phone w, File dir, Studio.Item x) throws Exception {
+        must(x.part.equals("guitarra") && x.others.keySet().toString().equals("[baixo]") && x.left().toString().equals("[bateria, teclado, voz]") && !x.stale(), "guitarra e baixo prontos, o resto para depois: " + x.others.keySet());
+        String guitar = x.chart, bass = x.others.get("baixo").chart;
+        w.g.auto = false;
+        w.tap(480, 54 + 125 + 16); w.step(16);              // Instrumento
+        must(w.g.parts.of == x, "abrir o cartão dos instrumentos");
+        w.shot("instrumentos");
+        w.tap(400 + 100, 30 + 76 + 18); w.step(16);         // Baixo
+        must(x.part.equals("baixo") && x.chart.equals(bass) && x.others.get("guitarra").chart.equals(guitar), "trocar para o baixo");
+        must(w.g.lib.songs.get(5).map().equals(x.id + "~0.baixo"), "recorde do baixo é outro: " + w.g.lib.songs.get(5).map());
+        w.tap(400 - 100, 30 + 76 + 42 + 18);                // Fazer bateria
+        w.until(() -> x.has("bateria"), 16, "fazer a bateria"); w.step(16);
+        must(x.part.equals("baixo") && x.left().toString().equals("[teclado, voz]"), "as notas de agora continuam valendo");
+        w.offline = true;
+        w.until(() -> { w.tap(400 + 100, 30 + 76 + 42 + 18); return w.heard.contains("teclado"); }, 16, "pedir o teclado sem internet");
+        w.step(50); w.shot("instrumentos-sem-internet");
+        must(!x.has("teclado"), "sem internet não inventa notas");
+        w.offline = false;
+        File dir2 = new File(out, "instrumentos");          // reaberto: tudo continua lá
+        StudioCheck.copy(dir, dir2);
+        Studio again = new Studio(dir2);
+        Studio.Item y = again.list().get(0);
+        must(y.part.equals("baixo") && y.others.keySet().toString().equals("[guitarra, bateria]") && new File(dir2, "charts").list().length == 5, "reabrir: " + y.others.keySet() + java.util.Arrays.toString(new File(dir2, "charts").list()));
+        Phone r = phone(dir2, new HashMap<>(w.prefs));
+        Studio.Item z = r.g.studio.list().get(0);
+        r.g.studio.redo(z, r.decoder(), v -> true);
+        must(z.rev == 1 && z.chart.endsWith(".baixo.1.json") && z.others.get("guitarra").rev == 0, "refazer mexe só no instrumento de agora: " + z.chart);
+        r.g.studio.undo(z); r.g.studio.use(z, "guitarra");
+        must(z.rev == 0 && z.chart.equals(guitar), "a guitarra volta como estava");
+        r.offline = true;
+        File in = new File(dir2, "semrede.tmp");
+        Files.copy(r.g.studio.audio(z).toPath(), in.toPath());
+        Studio.Item o = r.g.studio.add(in, "Sem rede", "", "Festa", "s|1", r.decoder(), v -> true);
+        must(o.stale() && o.gen == Transcriber.WHOLE && !o.empty(), "sem internet sai do jeito antigo e oferece refazer");
+        w.g.parts.back(); w.g.studio.use(x, "guitarra"); w.g.changed(); w.step(16);
     }
     static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;

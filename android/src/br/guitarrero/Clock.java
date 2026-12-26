@@ -18,6 +18,7 @@ final class Clock {
     private final double[] near = new double[5];            // desvios das últimas leituras
     private int n, last;
     private boolean launch;
+    final StringBuilder first = new StringBuilder();        // as primeiras leituras da largada, para o registro
     double slid;                                            // quanto a largada corrigiu: negativo, o som saiu tarde
     private long startAt, offAt, movedAt, readAt;
     private final StringBuilder seen = new StringBuilder(); // leituras fora do lugar em sequência, para o teste
@@ -35,7 +36,7 @@ final class Clock {
     }
 
     /** O tocador começou agora: ele ainda vai achar o passo. */
-    void settle(long t) { startAt = movedAt = readAt = t; last = -1; n = 0; slid = 0; launch = true; }
+    void settle(long t) { startAt = movedAt = readAt = t; last = -1; n = 0; slid = 0; launch = true; first.setLength(0); }
     boolean launching() { return launch; }
 
     double at(long t) { return base + t; }
@@ -47,6 +48,7 @@ final class Clock {
         double d = pos - (base + t), room = (t - readAt) * SLOW;
         boolean back = t - readAt > BLIND;
         readAt = t;
+        if (launch && first.length() < 160) first.append(t - startAt).append(':').append(Math.round(d)).append(' ');
         if (last < 0) { last = pos; movedAt = t; return; }  // ainda não se sabe se o som já anda
         if (back) {                                         // nada foi desenhado nesse tempo: o que valia antes não vale mais
             if (Math.abs(d) > FAR) base += d;

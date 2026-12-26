@@ -80,7 +80,7 @@ final class DeviceSound implements Sound {
             learned = true;
             late = (int) Math.max(0, Math.min(400, late - clock.slid * 0.7));
             kept().edit().putInt("largada", late).apply();
-            Log.i("Guitarrero", "SOM largada corrigida em " + Math.round(clock.slid) + " ms, atraso " + late + " ms");
+            Log.i("Guitarrero", "SOM largada corrigida em " + Math.round(clock.slid) + " ms, atraso " + late + " ms (" + clock.first.toString().trim() + ")");
         }
         return clock.at(t);
     }

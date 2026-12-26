@@ -675,7 +675,7 @@ const cases = {
     const file = sum(sound), print = sum(JSON.stringify([back.beats, back.bars, back.notes])), mine = { ...card, id: `x${file.slice(0, 12)}${print.slice(0, 12)}`, title: 'Do Chico', ms: card.ms + 400, size: sound.length, file, chart: print };
     disk[`a${file}`] = sound; disk[`n${print}`] = Buffer.from(JSON.stringify(back));
     await run({ k: 'offer', files: [`a${file}`, `n${print}`] }); ws.send(JSON.stringify({ t: 'suggest', song: mine }));
-    await a.getByRole('button', { name: 'Pôr no bloco' }).first().click(); await a.click('#bloco-receber');
+    await a.click('#bloco-ideia button:has-text("Pôr no bloco")'); await a.click('#bloco-receber');      // o botão de baixo da lista tem o mesmo nome, e a sugestão pode demorar
     await a.waitForFunction(id => guitarrero.block.local.has(id), mine.id, { timeout: 15000 });
     await a.waitForFunction(async () => { const s = await import('./js/studio.js'), l = await s.list(); return l.length === 2 && l[1].tab === 'Recebidas' && (await s.open(l[1].id)).chart.notes[3].length === l[1].notes[3]; });
     await run({ k: 'drop' });
@@ -788,7 +788,7 @@ const cases = {
     await b.click('#abrir-bloco');                         // quem entrou sugere, quem criou aceita e usa a própria gravação
     await b.selectOption('#bloco-qual', { label: 'Coco' }); await b.click('#bloco-por'); await b.click('#bloco-sim');
     await a.click('#abrir-bloco');
-    await a.getByRole('button', { name: 'Pôr no bloco' }).first().click();
+    await a.click('#bloco-ideia button:has-text("Pôr no bloco")');
     await a.getByLabel('Tenho a minha gravação de Coco').selectOption('Coco');
     await a.waitForFunction(() => guitarrero.block.local.size === 1, null, { timeout: 20000 });
     assert.strictEqual(await a.evaluate(() => [...guitarrero.block.files.keys()].filter(f => f[0] === 'a').length), 0, 'o áudio não devia vir');

@@ -64,7 +64,7 @@ final class LifeScreen {
     void badge(float x, float y, float w) {                 // no menu: quem está jogando
         g.button(null, x, y, w, 46, false, false, () -> open(0));
         face(g.pic, x + 4, y + 4, 38, prize.wear);
-        a.text(a.fit(g.who(), 16, w - 56), x + 50, y + 23, 16, Art.INK, -1, false, false);
+        if (w > 60) a.text(a.fit(g.who(), 16, w - 56), x + 50, y + 23, 16, Art.INK, -1, false, false);
     }
     void open(int tab) { this.tab = tab; page = 0; shown = -1; g.go(Game.Screen.LIFE); }
 

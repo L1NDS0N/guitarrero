@@ -879,7 +879,8 @@ final class Game implements Rules.Events {
         a.text(studio.busy ? a.fit(studio.status, 15, 258) : l.get(mainAt)[1], x + 5, y + ROW * SHOW + 28, 15, 0xff96221a, -1, false, false);
         foot("Sobre", 0, 58, false, this::openAbout);
         if (!up.version.isEmpty()) foot("Atualizar", 63, 98, true, this::openAbout);
-        person.badge(tall() ? vw - 158 : vw - 164, tall() ? 8 - lift : 9, 150);          // por último, para o número dos outros botões não mudar
+        float top = tall() ? 8 - lift : 9, wide = tall() && foot - 380 < top + 48 ? 46 : 150;       // em pé, numa tela curta, só o rosto, para não cobrir o nome do jogo
+        person.badge(vw - wide - (tall() ? 8 : 14), top, wide);        // por último, para o número dos outros botões não mudar
     }
     private void online(String mode) { wish = mode; notice = ""; screen = Screen.ONLINE; focus = -1; tips.offer(wifi() ? "wifi" : "letras"); }
     private void openStudio() { kill = null; redo.of = null; screen = Screen.STUDIO; focus = -1; queue(() -> { try { if (studio.fill()) stale = true; } catch (IOException e) { host.log("ERRO etiquetas " + e); } }); if (heard) tips.offer("acorde"); }

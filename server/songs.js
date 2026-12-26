@@ -3,21 +3,35 @@ import { readFileSync } from 'node:fs';
 
 // GUITARRERO_SONGS é dos testes, que jogam com as músicas de tests/songs
 const shared = new URL(process.env.GUITARRERO_SONGS ?? '../shared/', import.meta.url), read = f => JSON.parse(readFileSync(new URL(f, shared)));
-const cat = read('catalog.json'), LANES = cat.lanes;
+const cat = read('catalog.json'), COLS = cat.lanes, LANES = [2, 3, 4, 5, 6];
 const charts = new Map(cat.songs.map(s => [s.id, read(s.chart)])), limits = new Map();
 export const songs = new Map(cat.songs.map(s => [s.id, s]));
 export const LEAD = cat.lead_ms;
 
 // Teto: tudo certo e sempre no Fogo Assombrado, em que cada nota conta por duas e o multiplicador dobra (web/js/game.js)
+/** Máscaras de uma dificuldade. A de 3 pistas não está no arquivo, sai da de 5: a mesma conta de web/js/game.js, conferida no teste. */
+export function masks(notes, lanes) {
+  if (lanes !== 3) return notes.map(n => n[3 + COLS.indexOf(lanes)]);
+  const five = notes.map(n => n[5]);
+  if (five.every(m => m < 8)) return five;
+  let was = -1, now = -1;
+  return five.map(m => {
+    const a = 31 - Math.clz32(m & -m), b = 31 - Math.clz32(m), many = (m & m - 1 & (m & m - 1) - 1) !== 0;
+    let x = a + 1 >> 1, y = b + 1 >> 1;
+    if (a !== b) { was = now = -1; if (many) return 7; if (x === y) { if (y) x--; else y++; } return 1 << x | 1 << y; }
+    if (was >= 0 && a !== was && x === now) { const up = a > was ? 1 : -1; x = x + up >= 0 && x + up < 3 ? x + up : x - up; }
+    was = a; now = x;
+    return 1 << x;
+  });
+}
 const multAt = hits => { let k = 0; while (hits * 2 >= 10 * (2 ** (k + 1) - 1)) k++; return 2 ** (k + 1); };
 export function limit(song, diff, lanes) {
   const k = `${song}/${diff}/${lanes}`;
   if (!limits.has(k)) {
-    const col = 3 + LANES.indexOf(lanes);
-    const notes = charts.get(song).notes[diff];
+    const notes = charts.get(song).notes[diff], mask = masks(notes, lanes);
     let score = 0;
     notes.forEach((n, i) => {
-      const chord = n[col].toString(2).replaceAll('0', '').length;
+      const chord = mask[i].toString(2).replaceAll('0', '').length;
       let j = i;                                           // enquanto a nota longa soa, as que vêm no meio ainda dobram
       while (j + 1 < notes.length && notes[j + 1][0] <= n[0] + n[1] + 220) j++;
       score += 50 * chord * multAt(i + 1) + (n[1] + 100) / 1000 * 50 * chord * multAt(j + 1);

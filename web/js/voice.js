@@ -9,7 +9,7 @@ const masks = !!(globalThis.AudioWorkletNode && globalThis.AudioContext && Audio
 
 export class Voice {
   constructor({ opt, store, send, state, hear, share }) {
-    Object.assign(this, { opt, store });
+    Object.assign(this, { opt, store, send });
     opt.vroom ??= true; opt.vfx ??= 'normal'; opt.vlevel ??= -45; opt.vvol ??= 100; opt.vmute ??= false; opt.vduck ??= false; opt.vclean ??= true;
     this.conf = { mode: 'off' }; this.shown = true; this.other = 0;
     this.talk = able() ? new Talk({ send, share, on: (t, m) => ({
@@ -22,7 +22,7 @@ export class Voice {
     $('#abrir-voz').hidden = !this.talk;
     if (!this.talk) return;
     this.apply();
-    $('#abrir-voz').onclick = () => { this.draw(); $('#voz').showModal(); };
+    $('#abrir-voz').onclick = () => { if (this.far && opt.vroom) send({ t: 'near', on: true }); this.draw(); $('#voz').showModal(); };
     $('#fechar-voz').onclick = () => $('#voz').close();
     $('#voz-modo').replaceChildren(...MODES.map(([v, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.dataset.modo = v; b.onclick = () => { $('#voz-aviso').textContent = ''; this.talk.set({ mode: v }); }; return b; }));
     document.querySelectorAll('[data-voz]').forEach(b => {
@@ -55,6 +55,11 @@ export class Voice {
   pick(id) { this.opt.vfx = id; this.apply(); }
   /** Linha curta na sala: o filtro da outra pessoa e o que ela pode ver. */
   line() {
+    if (this.far) {
+      const [me, other] = this.far;
+      $('#sala-voz').textContent = me ? 'Você aceitou a voz. Falta a outra pessoa tocar em Voz.' : `${other ? 'A outra pessoa quer ligar a voz. ' : ''}Toque em Voz para ligar a conversa e o envio de músicas: a outra pessoa pode ver o endereço da sua internet.`;
+      return;
+    }
     $('#sala-voz').textContent = [this.other && `Do outro lado: voz de ${FILTERS[this.other].name}.`, this.shown && 'Ligação direta: a outra pessoa pode ver o endereço da sua internet.'].filter(Boolean).join(' ');
   }
   trying(how) {
@@ -86,7 +91,13 @@ export class Voice {
   }
 
   /** Quem está na sala agora; null: saí dela. */
-  room(r) { this.line(); this.talk?.peer(r && r.players.length > 1 ? r.you : null); if (!r) $('#voz').close(); }
+  /** Quem se achou pela lista de salas pode não se conhecer: a ligação direta espera o sim dos dois. */
+  linked(r) { return !r.met || r.players.every(p => p.near); }
+  room(r) {
+    this.far = r && r.players.length > 1 && !this.linked(r) ? [r.players[r.you].near, r.players[1 - r.you].near] : null;
+    this.line(); this.talk?.peer(r && r.players.length > 1 && !this.far ? r.you : null);
+    if (!r) $('#voz').close();
+  }
   pad(down) { if (!!down !== !!this.padDown) { this.padDown = down; this.stuck = false; this.talk?.press(!!down); } }
   signal(m) { this.talk?.signal(m); }
   state(s) { return !!this.talk?.state(s); }

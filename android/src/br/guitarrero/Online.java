@@ -31,8 +31,8 @@ final class Online {
     private volatile String code;
     private String key, name = "";
     private long lostAt;
-    volatile boolean watch;                                 // com a tela dos torneios aberta
-    volatile JSONObject cup;                                // o pedido que devolve o lugar no torneio, depois de uma queda
+    volatile JSONObject watch;                              // o pedido que acompanha o torneio da semana, com a tela dele aberta ou uma tentativa em andamento
+    volatile JSONObject cup;                                // o pedido que devolve o lugar no torneio entre amigos, depois de uma queda
 
     Online(String url) {
         uri = URI.create(url.replaceFirst("^http", "ws"));
@@ -59,16 +59,16 @@ final class Online {
     synchronized void over() { code = null; }
     synchronized void leave() { if (code != null) send(msg("leave")); code = null; }
     synchronized void connect() { if (link == null) { link = new Link(); link.start(); } }
-    synchronized void close() { code = null; Link l = link; link = null; open = false; if (l != null) l.shut(); }
+    synchronized void close() { code = null; Link l = link; link = null; open = false; if (l != null) l.last(); }
 
     private synchronized void ended(Link l, boolean kicked) {
         if (l != link) return;
         link = null;
         open = false;
         if (lostAt == 0) lostAt = System.currentTimeMillis();
-        boolean cups = cup != null || watch;                // no torneio, dá tempo de o servidor reiniciar
+        boolean cups = cup != null || watch != null;                // no torneio, dá tempo de o servidor reiniciar
         if (code == null && !cups || kicked || System.currentTimeMillis() - lostAt > (cups ? 120000 : 20000)) {
-            code = null; cup = null; watch = false; lostAt = 0; out.clear();
+            code = null; cup = null; watch = null; lostAt = 0; out.clear();
             inbox.add(msg("lost"));
             return;
         }
@@ -86,6 +86,14 @@ final class Online {
 
         void shut() { try { if (s != null) s.close(); } catch (IOException e) { /* já estava fechado */ } interrupt(); }
 
+        /** Fecha depois de dar tempo ao que já estava na fila: "saí" precisa chegar, senão a outra pessoa espera à toa. */
+        void last() {
+            if (out.isEmpty()) { shut(); return; }
+            Thread t = new Thread(() -> { try { sleep(300); } catch (InterruptedException e) { /* fecha já */ } shut(); }, "rede-fim");
+            t.setDaemon(true);
+            t.start();
+        }
+
         @Override public void run() {
             Thread w = null;
             try {
@@ -97,8 +105,7 @@ final class Online {
                     if (code != null) { out.clear(); frame(o, 1, msg("join", "name", name, "room", code, "key", key).toString().getBytes("UTF-8")); }
                     open = true;
                     if (code == null) clock.clear();
-                    JSONObject back = cup != null ? cup : watch ? msg("cups") : null;
-                    if (back != null) frame(o, 1, back.toString().getBytes("UTF-8"));
+                    for (JSONObject back : new JSONObject[] {cup, watch}) if (back != null) frame(o, 1, back.toString().getBytes("UTF-8"));
                 }
                 w = new Thread(() -> write(o), "rede-envio");
                 w.setDaemon(true);
@@ -179,7 +186,7 @@ final class Online {
                     if (lostAt != 0) { lostAt = 0; inbox.add(msg("back")); }
                     code = m.getString("room"); key = m.getString("key");
                 }
-                if (t.equals("cup") || t.equals("cups")) lostAt = 0;
+                if (t.equals("cup") || t.equals("week")) lostAt = 0;
                 if (t.equals("err") && m.getString("code").equals("sala")) code = null;
             }
             if (inbox.size() > 500) throw new JSONException("mensagens demais");

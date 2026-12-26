@@ -183,7 +183,8 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #abrir-vida { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 10px; max-width: min(230px, 26vw); min-height: 48px; padding: 2px 12px 2px 2px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
 #abrir-vida:hover { background: rgba(80, 30, 20, .8); }
 #abrir-vida span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#fim > .botoes { position: sticky; bottom: 0; z-index: 1; margin: 0 -22px -18px; padding: 4px 22px 14px; background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; }      /* sempre à vista, mesmo com o resumo comprido */
+#fim { display: flex; flex-direction: column; } #fim > * { flex: none; }      /* numa grade, os botões só andariam dentro da linha deles */
+#fim > .botoes { position: sticky; bottom: -18px; z-index: 1; margin: 0 -22px -18px; padding: 4px 22px 14px; background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; }      /* sempre à vista, mesmo com o resumo comprido */
 #fim-quem { display: flex; align-items: center; justify-content: center; gap: 12px; }
 #fim-quem strong { font-weight: 400; font-size: 1.25rem; }
 #fim-mais { display: grid; gap: 12px; }
@@ -246,7 +247,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 .rostos button { width: 100%; }
 .rostos button[aria-pressed="true"] { outline: 4px solid var(--urucum); }
 @media (min-aspect-ratio: 3/2) and (min-width: 600px) {      /* deitado, o resumo cabe em duas colunas, sem rolar */
-  #fim:has(#fim-mais > *) { width: min(780px, calc(100vw - 24px)); grid-template-columns: 1fr 1fr; gap: 8px 26px; align-items: start; }
+  #fim:has(#fim-mais > *) { display: grid; width: min(780px, calc(100vw - 24px)); grid-template-columns: 1fr 1fr; gap: 8px 26px; align-items: start; }
   #fim:has(#fim-mais > *) > :is(#fim-titulo, #fim-ganhos, .botoes) { grid-column: 1 / -1; }
   #fim #fim-ganhos { grid-row: 7; } #fim .ganhos { grid-auto-flow: column; grid-auto-columns: 1fr; }
   #fim:has(#fim-mais > *) > .botoes { grid-row: 8; }
@@ -402,7 +403,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #fim #fim-estrelas { grid-row: 2; justify-self: end; align-self: center; font-size: 1.15rem; }
   #fim #fim-dados { gap: 0 12px; line-height: 1.25; }
   #fim .ganhos li { padding: 2px 8px; gap: 6px; line-height: 1.2; } #fim .ganhos small { display: none; } #fim .ganhos .peca { width: 26px !important; height: 26px !important; }
-  #fim > .botoes { margin-bottom: -5px; padding: 0 22px 5px; } #fim .botoes button { min-height: 42px; padding-block: 2px; }
+  #fim > .botoes { bottom: -5px; margin-bottom: -5px; padding: 0 22px 5px; } #fim .botoes button { min-height: 42px; padding-block: 2px; }
   #fim .cores .barra, #fim .trechos { height: 26px; }
   #fim-mais { gap: 7px; }
 }

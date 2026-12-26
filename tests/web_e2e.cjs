@@ -459,7 +459,7 @@ const cases = {
       assert(wide >= 48, `${name}: pino de ${wide} pontos`);
       said.push(`${name} ${s.hits} de ${near[2]}`);
       if (name === 'em-pe-pequeno') {                      // o alto da tela solta o Star Power; entre ele e os pinos, nada
-        const high = y => p.evaluate(y => { const p = guitarrero.play; p.sp = 1000; p.spOn = false; document.querySelector('#jogo').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 900, clientX: innerWidth / 2, clientY: y, bubbles: true })); return new Promise(r => setTimeout(() => r(guitarrero.play.spOn), 150)); }, y);
+        const high = y => p.evaluate(y => { const p = guitarrero.play; p.sp = 4096; p.spOn = false; document.querySelector('#jogo').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 900, clientX: innerWidth / 2, clientY: y, bubbles: true })); return new Promise(r => setTimeout(() => r(guitarrero.play.spOn), 150)); }, y);
         assert.strictEqual(await high(340), false, 'o meio da esteira soltou o Star Power'); assert.strictEqual(await high(120), true, 'o cenário não soltou o Star Power');
       }
       return p;

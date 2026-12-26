@@ -185,7 +185,8 @@ final class CupCheck {
         p.until(() -> g.screen == Game.Screen.PLAY, 16, "largar a tentativa");
         must(g.rules.diff == 2 && g.rules.lanes == 5, "dificuldade e notas do torneio: " + g.rules.diff + ", " + g.rules.lanes);
         back(p); must(g.screen == Game.Screen.PLAY && g.saying().contains("perder a tentativa"), "sem pausa, e avisa: " + g.saying());
-        p.until(() -> g.screen == Game.Screen.END, 16, "acabar a música");
+        for (int i = 0; i < 9000 && g.screen == Game.Screen.PLAY; i++) p.step(33);      // conta quadros, não segundos: a máquina do teste pode estar ocupada
+        must(g.screen == Game.Screen.END, "acabar a música: " + g.screen);
         must(g.cups.sent != null && g.cups.sent.getString("t").equals("week-end") && g.cups.sent.getString("id").equals("t1") && g.cups.sent.getLong("score") > 0, "o fim vai para o servidor: " + g.cups.sent);
         g.cups.lost(false); must(g.cups.sent != null, "sem conexão, o placar espera"); say(p, days(2, -1, 5));
         say(p, Online.msg("week-done", "id", "outra", "ok", true)); must(g.cups.sent != null, "resposta de outra tentativa");

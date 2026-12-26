@@ -2,6 +2,7 @@
 // com os desenhos em alta. Sem WebGL 2, o próprio WebAssembly pinta como no console, em 240 linhas.
 // A largura acompanha a tela: 683 pontos em 16:9, mais em celular comprido, até a cortina. Ver shared/cena.
 import { W, H, side, sheet, atlas, cut, small } from './art.js';
+import { PARTS } from './band.js';
 
 const SH = 240, TICK = 1000 / 60, MAXP = 3000;
 let sw = 0, cena, view, back, image, gl, main, wood, uvs, last = 0, owed = 0, cost = 0;
@@ -143,6 +144,9 @@ export function drawWood(at, half, near, far, v) {
 }
 export const yardCost = () => cost;
 export const yardGL = () => !!gl;
+
+// Quem vai para o microfone: o músico do instrumento (os nomes de PARTS). calm: já no lugar, sem ir aos pulinhos. Vale até a próxima chamada.
+export const front = (part, calm) => cena.lead(Math.max(0, Object.keys(PARTS).indexOf(part)), calm ? 1 : 0);
 
 // Quem está onde (shared/cena/web.c), na medida da tela de W x H: o número é o lugar do nome em shared/quintal.json
 const across = () => (W + 2 * side()) / (sw || 683), down = H / SH;

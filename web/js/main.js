@@ -1,6 +1,6 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
-import { drawYard, loadYard, gpu, yardCost, yardGL, crowd } from './yard.js';
+import { drawYard, loadYard, gpu, yardCost, yardGL, crowd, front } from './yard.js';
 import { Folk } from './folk.js';
 import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
@@ -492,6 +492,7 @@ function frame(t) {
     const glow = play.spOn ? [90, 190, 255] : boardColor(mended, now)?.split(',').map(Number) ?? [255, 170, 60];
     const len = (match?.song ?? sel).length_ms;
     if (st.plaza < 1) {
+      if (st.open >= 0.5) front(studio.partOf(tune ?? sel), opt.calm);       // com a cortina abrindo, para a troca ser vista
       drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
@@ -516,6 +517,7 @@ function frame(t) {
   } else {
     menuPad();
     if (screen === 'plateia') stands.tick(t);
+    if (screen !== 'pausa' && screen !== 'fim') front('guitarra', opt.calm);
     drawYard(c, t, { beat: t / 520, mult: 3, star: false, menu: true, fail: screen === 'fim' && play?.failed });
     const k = (t - ended) / 700;                            // depois do resultado, a cortina abre de novo por trás
     if (screen === 'fim' && !match && !opt.calm && k < 1) { shut(c, Math.max(0, k) ** 2 * 1.3 - 0.0001); lintel(c); }

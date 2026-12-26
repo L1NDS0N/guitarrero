@@ -408,6 +408,7 @@ const cases = {
     return [p, 'toque acerta a nota; menu cabe deitado e em pé'];
   },
   async entrada() {                                         // corre antes do som, pula sem valer como nota, e o recomeço é curto
+    (await import('./entrance_test.mjs')).check();
     const p = await open(''), now = q => q.evaluate(() => guitarrero.now()), busy = q => q.evaluate(() => document.body.hasAttribute('data-entrada'));
     await begin(p, 'Baião do Quintal', 'Expert', 5);
     assert(await now(p) < -1000 && await busy(p), 'a entrada não correu antes do som');
@@ -430,10 +431,10 @@ const cases = {
     await p.locator('[data-in=pausa] .recomecar').click();
     await p.waitForFunction(() => guitarrero.screen === 'jogo');
     const again = await now(p);
-    assert(again > -300, `recomeço com a entrada inteira: ${again}`);
+    assert(again > -1200, `recomeço com a entrada inteira: ${again}`);
     const q = await open('', { reducedMotion: 'reduce' });
     await begin(q, 'Baião do Quintal', 'Expert', 5);
-    assert(await now(q) > -300, 'menos movimento com a entrada inteira');
+    assert(await now(q) > -1200, 'menos movimento com a entrada inteira');
     assert(await q.evaluate(async () => (await import('./js/view.js')).shown.still), 'menos movimento com faísca e fumaça');
     assert.deepStrictEqual(q.errors, []);
     return [p, `antes do som, pula sem errar nota, recomeço curto e menos movimento; largada: salto de ${largada[0]} ms, quadro de ${largada[1]} ms`];

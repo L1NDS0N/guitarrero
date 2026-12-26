@@ -1,0 +1,208 @@
+package br.guitarrero;
+
+import java.io.File;
+import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Quem joga pela internet: o mesmo estado e as mesmas falas da web (tests/folk_test.mjs) e as telas, com as mensagens do servidor entrando à mão. */
+final class FolkCheck {
+    static void must(boolean ok, String what) { Check.must(ok, what); }
+    private static Object or(Object o) { return o == null ? JSONObject.NULL : o; }
+    private static JSONArray row(Object... l) { JSONArray a = new JSONArray(); for (Object o : l) a.put(or(o)); return a; }
+
+    /** O estado em texto, na mesma ordem da web. */
+    static JSONArray dump(Folk f) {
+        JSONArray list = new JSONArray(), friends = new JSONArray(), blocked = new JSONArray(), said = new JSONArray(), wait = new JSONArray();
+        if (f.list == null) list.put("-"); else for (JSONObject p : f.list) list.put(row(p.optString("id"), Folk.line(p)));
+        for (JSONObject p : f.friends) friends.put(row(p.optString("id"), p.optString("state"), p.optBoolean("online"), p.optBoolean("busy"), p.optInt("news"), Folk.friend(p)));
+        for (JSONObject p : f.blocked) blocked.put(p.optString("name"));
+        if (f.talk != null) { for (JSONObject m : f.talk.list) said.put(row(m.optLong("n"), m.optBoolean("me"), m.optString("text"))); for (JSONObject w : f.talk.wait) wait.put(row(w.optString("text"), w.optLong("c"))); }
+        return row(f.id, f.show, f.chat, f.total, f.news(), list, friends, blocked,
+            f.who == null ? null : row(f.who.optString("id"), f.who.optString("friend"), Folk.button(f.who.optString("friend")), Folk.record(f.who), Folk.status(f.who)),
+            f.talk == null ? null : row(f.talk.id, f.talk.off, said, wait),
+            f.dare == null ? null : row(f.dare.id, f.dare.name, f.dare.diff, f.dare.until), f.mine == null ? null : row(f.mine.id, f.mine.name, f.mine.until), Folk.people(f.total, f.show));
+    }
+    static void run(File script) throws Exception {
+        JSONArray all = new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
+        Folk f = new Folk();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject o = all.getJSONObject(i);
+            String text = "";
+            if (o.has("tick")) f.tick(o.getLong("tick"));
+            else if (o.has("write")) f.write(o.getJSONArray("write").getString(0), o.getJSONArray("write").getLong(1));
+            else text = f.got(o.getJSONObject("m"), o.getLong("now"));
+            must(text.equals(o.optString("text")), "fala " + i + ": " + text + " x " + o.optString("text"));
+            must(dump(f).toString().equals(o.getJSONArray("want").toString()), "passo " + i + " " + o.opt("m") + "\n" + dump(f) + "\n" + o.getJSONArray("want"));
+        }
+        must(Folk.secs(1).equals("1 s") && Folk.secs(59001).equals("60 s") && Folk.secs(-5).equals("0 s"), "contagem");
+        System.out.println("  ok   jogadores: " + all.length() + " passos iguais aos da web");
+    }
+
+    /* ---------------------------------------------- telas, com as mensagens entrando à mão */
+
+    private static void account(String who, String pic) throws Exception {
+        File f = new File(Check.out, "jogadores-" + who.hashCode() + "-conta.json");
+        Files.write(f.toPath(), Online.msg("", "key", (who.replaceAll("[^A-Za-z]", "") + "0123456789012345678901234567890123456789abcd").substring(0, 43), "dev", "abcdef", "rev", 1, "at", System.currentTimeMillis(), "pack", Pack.empty(), "last", new JSONObject()).toString().getBytes("UTF-8"));
+        Check.vault = f;
+    }
+    private static void say(Check.Phone p, JSONObject m) { p.g.net.inbox.add(new JSONObject(m.toString())); p.step(16); }
+    private static void back(Check.Phone p) { p.g.key(Game.Key.BACK); p.step(16); }
+    private static JSONObject who(String id, String name, String pic) { return Online.msg("", "id", id, "name", name, "pic", pic); }
+    private static final String[][] CROWD = {{"Maria Bonita", "cantora"}, {"Seu Tonho", "vo"}, {"Rosa", "saci"}, {"Chico do Pandeiro Afinado", "curupira"}, {"Lia", "lobisomem"}, {"Cícero", "radio"}, {"Dadá", "cantora"}, {"Zumira", "vo"}, {"Bento", "saci"}, {"Tião", "curupira"}, {"Nena", "lobisomem"}};
+    private static JSONObject people(int n) {
+        JSONArray l = new JSONArray();
+        for (int i = 0; i < n; i++) l.put(who("p" + i, CROWD[i][0], CROWD[i][1]).put("busy", i % 4 == 3).put("friend", i == 0 ? "yes" : i == 2 ? "asks" : i == 5 ? "asked" : "no"));
+        return Online.msg("people", "at", 0, "total", n, "list", l);
+    }
+    private static JSONObject friends(int news) {
+        return Online.msg("friends", "list", new JSONArray().put(who("p0", "Maria Bonita", "cantora").put("state", "yes").put("online", true).put("busy", false).put("news", news)).put(who("p2", "Rosa", "saci").put("state", "asks").put("online", false).put("busy", false).put("news", 0))
+            .put(who("p5", "Cícero", "radio").put("state", "asked").put("online", false).put("busy", false).put("news", 0)).put(who("p9", "Tião", "curupira").put("state", "yes").put("online", false).put("busy", false).put("news", 0)), "blocked", new JSONArray().put(who("p7", "Zumira", "vo")));
+    }
+    private static JSONObject profile(boolean online, String friend, boolean blocked) {
+        return who("p0", "Maria Bonita", "cantora").put("t", "who").put("busy", false).put("online", online).put("friend", friend).put("blocked", blocked).put("wins", 7).put("games", 12)
+            .put("got", new JSONArray("[\"estreia\",\"cem\",\"torneio\",\"campeao\"]")).put("best", new JSONArray("[{\"song\":\"coco-do-lobisomem\",\"diff\":2,\"lanes\":4,\"score\":123456,\"stars\":5,\"pct\":98},{\"song\":\"baiao-do-quintal\",\"diff\":1,\"lanes\":5,\"score\":45678,\"stars\":4,\"pct\":91}]"));
+    }
+    static void screens() throws Exception {
+        try (ServerSocket mute = new ServerSocket(0)) {      // atende e não responde: a conexão fica esperando, e as mensagens entram à mão
+            Check.server = "http://127.0.0.1:" + mute.getLocalPort();
+            for (float vw : new float[] {640, 800}) one(vw);
+        } finally { Check.server = null; Check.vault = null; }
+        System.out.println("  ok   jogadores: aviso, lista, perfil, desafio, amigos, conversa e convite");
+    }
+    private static void one(float vw) throws Exception {
+        String size = "-" + (int) vw;
+        float x = vw / 2 - 284, c = vw / 2;
+        Map<String, String> prefs = new HashMap<>(Map.of("name", "Zé do Pífano", "pic", "vo"));
+        Check.vault = new File(Check.out, "jogadores-sem-conta.json"); Check.vault.delete();
+        Check.Phone p = new Check.Phone(vw, prefs, null, true);
+        p.step(16); p.shot("jogadores-menu" + size);
+        p.tap(180, 30); must(p.g.screen == Game.Screen.FOLK && p.g.net.me == null, "sem conta, a tela explica e o servidor não sabe de nada: " + p.g.screen); p.shot("jogadores-sem-conta" + size);
+        p.tap(c + 100, 55 + 210); must(p.g.screen == Game.Screen.CLOUD, "fazer a conta daqui: " + p.g.screen); back(p); must(p.g.screen == Game.Screen.FOLK, "e voltar para cá");
+        back(p); must(p.g.screen == Game.Screen.MENU, "voltar ao menu"); p.g.close();
+
+        account("Ze", "vo");
+        p = new Check.Phone(vw, prefs, null, true);
+        Game g = p.g;
+        FolkScreen f = g.folks;
+        p.step(16); p.step(16); must(g.screen == Game.Screen.FOLK && g.net.me == null, "quem já tem conta lê o aviso antes de aparecer"); p.shot("jogadores-aviso" + size);
+        back(p); p.step(16); must(g.screen == Game.Screen.MENU && g.net.me == null, "voltar sem escolher: fica fora, e o aviso não insiste");
+        p.tap(180, 30); p.tap(x + 100, 45 + 228);
+        must(prefs.get("folk").equals("1") && g.net.me != null && !g.net.me.getBoolean("show") && g.net.me.getString("name").equals("Zé do Pífano") && g.net.me.getString("key").length() == 43, "ficar fora da lista já vai no cumprimento: " + g.net.me);
+        p.shot("jogadores-chamando" + size);
+        for (String k : prefs.values()) must(!k.contains(g.net.me.getString("key")), "a chave não vai para as preferências");
+        say(p, Online.msg("me", "id", "eu", "show", false, "chat", true)); must(!g.net.me.has("show"), "a escolha vale uma vez");
+        say(p, people(0)); p.shot("jogadores-ninguem" + size);
+        say(p, Online.msg("me", "id", "eu", "show", true, "chat", true)); say(p, people(11)); p.shot("jogadores-lista" + size);
+        p.tap(x + 540, 6 + 312); p.shot("jogadores-pagina-2" + size); p.tap(x + 540, 6 + 312);
+        p.tap(x + 100, 6 + 47 + 80); say(p, profile(true, "yes", false)); must(f.folk.who.getString("name").equals("Maria Bonita"), "perfil"); p.shot("jogadores-perfil" + size);
+        p.tap(x + 400, 6 + 58 + 48 + 37 + 37 + 38 + 20);
+        say(p, Online.msg("daring", "id", "p0", "name", "Maria Bonita", "ms", 60000)); p.shot("jogadores-esperando" + size);
+        say(p, Online.msg("dare-end", "id", "p0", "name", "Maria Bonita", "why", "recusou")); p.shot("jogadores-recusou" + size);
+        say(p, profile(false, "asks", false)); p.shot("jogadores-perfil-fora" + size); say(p, profile(false, "no", true)); p.shot("jogadores-bloqueado" + size); say(p, profile(true, "yes", false));
+        // conversa: palavra sem fim, emoji, o que falta ir, recusa e o rolar
+        p.tap(x + 60, 6 + 52 + 70 + 19);
+        long now = System.currentTimeMillis();
+        JSONArray l = new JSONArray();
+        String[] talk = {"Oi! Bora um desafio hoje de noite?", "Bora 🎸 mas pega leve comigo, que eu ainda tô aprendendo aquela parte do meio, com as três notas juntas.", "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk", "Combinado"};
+        for (int i = 0; i < 4; i++) l.put(Online.msg("", "n", i + 1, "me", i % 2 == 1, "text", talk[i], "at", i == 0 ? now - 3 * 86400000L : now - 600000 + i * 60000));
+        say(p, Online.msg("chat", "id", "p0", "name", "Maria Bonita", "pic", "cantora", "off", false, "list", l)); p.shot("jogadores-conversa" + size);
+        must(f.folk.talk != null && f.folk.talk.list.size() == 4, "conversa");
+        p.typed = "  Escrito sem conexão  "; p.tap(x + 460, 6 + 310); p.step(16); must(f.folk.talk.wait.isEmpty(), "sem conexão não finge que foi"); p.shot("jogadores-sem-conexao" + size);
+        for (int i = 5; i < 30; i++) say(p, Online.msg("said", "id", "p0", "name", "Maria Bonita", "n", i, "me", i % 3 == 0, "text", "Mensagem " + i, "at", now));
+        p.step(16); p.shot("jogadores-conversa-longa" + size);
+        g.touch(0, c, 150, 0); for (int i = 0; i < 12; i++) { g.touch(0, c, 150 + i * 10, 1); p.step(16); } g.touch(0, c, 260, 2); p.step(16); must(f.scroll > 60, "arrastar a conversa: " + f.scroll); p.shot("jogadores-conversa-acima" + size);
+        say(p, Online.msg("me", "id", "eu", "show", true, "chat", false)); p.shot("jogadores-chat-desligado" + size); say(p, Online.msg("me", "id", "eu", "show", true, "chat", true));
+        back(p); must(f.folk.who != null && f.folk.talk == null, "da conversa ao perfil"); back(p); must(f.folk.who == null && g.screen == Game.Screen.FOLK, "do perfil à lista");
+        say(p, friends(3)); p.tap(x + 240, 6 + 47 + 16); say(p, friends(3)); p.shot("jogadores-amigos" + size); must(f.folk.news() == 4, "novidades");
+        back(p); must(g.screen == Game.Screen.MENU, "da lista ao menu"); p.step(16); p.shot("jogadores-menu-novas" + size);
+        // convite: aparece por cima, e o toque que já vinha não conta
+        JSONObject dared = who("p0", "Maria Bonita", "cantora").put("t", "dared").put("friend", true).put("song", "coco-do-lobisomem").put("diff", 2).put("lanes", 4).put("ms", 60000);
+        say(p, dared); p.shot("jogadores-convite" + size); p.tap(c + 80, 62 + 184); must(f.calling(), "toque de antes do convite");
+        Thread.sleep(520); p.tap(c + 80, 62 + 184); must(!f.calling() && g.screen == Game.Screen.MENU, "aceitar");
+        say(p, dared); back(p); must(!f.calling() && g.screen == Game.Screen.MENU, "voltar recusa, e não sai do jogo");
+        say(p, dared.put("song", "nova-demais")); must(!f.calling(), "música que este jogo não tem");
+        // a sala do desafio, o resultado e a revanche
+        JSONArray two = new JSONArray().put(who("eu", "Zé do Pífano", "vo").put("ready", false).put("online", true).put("diff", 1)).put(who("p0", "Maria Bonita", "cantora").put("ready", true).put("online", true).put("diff", 1));
+        JSONObject room = Online.msg("room", "room", "SACI", "key", "k", "you", 0, "players", two, "mode", "desafio", "song", "coco-do-lobisomem", "lanes", 4, "three", true, "same", true, "open", false, "phase", "sala");
+        g.auto = true;
+        say(p, new JSONObject(room.toString()).put("phase", "carregando")); must(g.screen == Game.Screen.MENU, "sem sala de espera");
+        say(p, Online.msg("load", "song", "coco-do-lobisomem", "diff", 1, "lanes", 4, "mode", "desafio"));
+        for (int i = 0; i < 400 && !g.waiting(); i++) { Thread.sleep(5); p.step(16); }
+        say(p, Online.msg("go", "at", System.currentTimeMillis() + 200)); p.until(() -> g.screen == Game.Screen.PLAY, 16, "largar o desafio");
+        say(p, dared.put("song", "coco-do-lobisomem")); must(g.screen == Game.Screen.PLAY && f.calling(), "convite não interrompe a música"); f.refuse();
+        say(p, Online.msg("result", "tie", false, "more", false, "total", JSONObject.NULL, "mode", "desafio", "winner", "Maria Bonita", "you", 0, "won", false, "failed", false, "team", 0,
+            "players", new JSONArray("[{\"name\":\"Zé do Pífano\",\"pic\":\"vo\",\"left\":false,\"score\":4200,\"pct\":80,\"failed\":false},{\"name\":\"Maria Bonita\",\"pic\":\"cantora\",\"left\":false,\"score\":5200,\"pct\":88,\"failed\":false}]")));
+        say(p, room); must(g.screen == Game.Screen.END, "resultado"); p.shot("jogadores-resultado" + size);
+        p.tap(c - 190 + 88 + 40, 50 + 210); must(g.screen == Game.Screen.FOLK, "ver o perfil de quem jogou"); say(p, profile(true, "yes", false)); say(p, room); must(g.screen == Game.Screen.FOLK, "a sala não tira do perfil"); back(p); must(g.screen == Game.Screen.END, "do perfil ao resultado: " + g.screen);
+        p.tap(c + 80, 50 + 210); must(g.screen == Game.Screen.ROOM, "revanche"); p.shot("jogadores-sala" + size);
+        p.tap(c + 4 + 266 - 34, 6 + 54 + 17); must(g.screen == Game.Screen.FOLK, "perfil pela sala"); say(p, profile(true, "yes", false)); back(p); must(g.screen == Game.Screen.ROOM, "do perfil à sala"); back(p);
+        // some da lista ao sair do aplicativo, e volta sozinho
+        g.pause(); must(!g.net.open(), "fora da tela, desliga"); p.step(16); must(f.folk.id == null && g.net.me != null, "e se apresenta de novo");
+        say(p, Online.msg("me", "id", JSONObject.NULL)); must(f.folk.id == null, "conta não reconhecida");
+        g.close();
+    }
+
+    /* ---------------------------------------------- dois aparelhos no servidor de verdade: tests/folk_online.mjs */
+
+    static void online(String url) throws Exception {
+        Check.server = url; Cloud.soon = 60;
+        Check.Phone a = phone("Ana", "cantora"), b = phone("Bento", "saci");
+        Check.Phone[] two = {a, b};
+        Folk fa = a.g.folks.folk, fb = b.g.folks.folk;
+        must(!fa.id.equals(fb.id) && fa.id.matches("[0-9a-f]{16}"), "número público");
+        String hers = fb.id;
+        both(two, () -> fa.list != null && fa.list.size() == 1 && fa.list.get(0).optString("name").equals("Bento"), "a lista");
+        a.tap(400 - 184, 6 + 47 + 80); both(two, () -> fa.who != null, "o perfil"); a.shot("online-perfil");
+        must(fa.who.getString("id").equals(hers) && fa.who.getBoolean("online"), "perfil: " + fa.who);
+        a.tap(400 - 184, 6 + 52 + 70 + 19); both(two, () -> fb.news() == 1, "o pedido de amizade");
+        b.tap(400 - 284 + 240, 6 + 47 + 16); b.tap(400 - 184, 6 + 47 + 80); both(two, () -> fb.who != null, "perfil de quem pediu"); b.tap(400 - 284 + 80, 6 + 52 + 70 + 19);
+        both(two, () -> fa.who != null && fa.who.optString("friend").equals("yes") && fb.who.optString("friend").equals("yes"), "amizade");
+        a.tap(400 - 284 + 60, 6 + 52 + 70 + 19); both(two, () -> fa.talk != null, "abrir a conversa");
+        a.typed = "Oi, Bento! Bora?"; a.tap(400 + 176, 6 + 310); both(two, () -> fb.news() == 1 && fa.talk.wait.isEmpty() && fa.talk.list.size() == 1, "a mensagem chega e some do Enviando");
+        b.tap(400 - 284 + 60, 6 + 52 + 70 + 19); both(two, () -> fb.talk != null && fb.talk.list.size() == 1 && fb.news() == 0, "ler");
+        must(fb.talk.list.get(0).getString("text").equals("Oi, Bento! Bora?"), "texto: " + fb.talk.list); b.typed = "Bora 🎸"; b.tap(400 + 176, 6 + 310); both(two, () -> fa.talk.list.size() == 2, "a resposta");
+        b.g.key(Game.Key.BACK); b.step(16); b.tap(400 + 260, 6 + 312);
+        a.g.key(Game.Key.BACK); a.step(16);
+        // desafio: aceita, toca, resultado, revanche
+        a.g.auto = b.g.auto = true;
+        for (int k = 0; k < 2; k++) {
+            if (k == 0) {
+                a.tap(400 + 142, 6 + 58 + 48 + 16);          // a mais curta
+                a.tap(400 + 142, 6 + 58 + 48 + 37 + 37 + 38 + 20); both(two, () -> fa.mine != null && fb.dare != null, "o convite"); b.step(16); b.shot("online-convite");
+                Thread.sleep(520); b.tap(400 + 80, 62 + 184);
+            } else { a.tap(400 + 80, 50 + 210); must(a.g.screen == Game.Screen.ROOM, "revanche: " + a.g.screen); b.tap(400 + 80, 50 + 210); }
+            both(two, () -> a.g.screen == Game.Screen.PLAY && b.g.screen == Game.Screen.PLAY, "largar o desafio");
+            if (k == 1) { for (int i = 0; i < 2; i++) { a.g.key(Game.Key.BACK); a.step(16); } break; }       // a segunda só até começar
+            must(a.g.rules.powers == null || a.g.rules.powers.isEmpty(), "sem feitiço");
+            long last = System.nanoTime(), end = last + 70_000_000_000L;
+            while ((a.g.resultText() == null || b.g.resultText() == null) && System.nanoTime() < end) { Thread.sleep(8); long now = System.nanoTime(); int ms = (int) ((now - last) / 1000000); for (Check.Phone p : two) p.step(ms); last += ms * 1000000L; }
+            must(a.g.resultText() != null && a.g.resultText().contains("desafio"), "resultado: " + a.g.resultText()); for (Check.Phone p : two) p.step(16); a.shot("online-resultado"); must(!a.g.resultText().equals(b.g.resultText()), "cada um vê o seu");
+        }
+        must(a.g.screen == Game.Screen.MENU, "sair do desafio: " + a.g.screen); both(two, () -> b.g.screen == Game.Screen.END, "quem fica vê o resultado"); b.g.key(Game.Key.BACK); b.step(16);
+        // some da lista, sai do aplicativo, bloqueia
+        a.tap(180, 30); both(two, () -> fa.list != null && fa.list.size() == 1, "de volta à lista"); a.tap(400 - 184, 6 + 47 + 80); both(two, () -> fa.who != null && fa.who.optInt("games") >= 1, "vitórias contadas: " + fa.who);
+        b.g.pause(); a.g.key(Game.Key.BACK); a.step(16);
+        a.until(() -> fa.list != null && fa.list.isEmpty(), 60, "quem sai do aplicativo sai da lista");
+        both(two, () -> fb.id != null && fa.list.size() == 1, "e volta com ele");
+        a.tap(400 - 184, 6 + 47 + 80); both(two, () -> fa.who != null, "perfil de novo"); a.tap(400 - 284 + 150, 6 + 296 + 19); a.tap(400 - 284 + 150, 6 + 296 + 19); both(two, () -> fa.blocked.size() == 1 && fb.friends.isEmpty(), "bloquear desfaz a amizade");
+        for (Check.Phone p : two) for (String l : p.logs) must(!l.contains(p.g.cloud.secret()), "chave no registro");
+        for (Check.Phone p : two) p.g.close();
+        System.out.println("  ok   jogadores: dois aparelhos no servidor, da conta ao desafio, com chat, revanche e bloqueio");
+    }
+    private static Check.Phone phone(String name, String pic) throws Exception {
+        Check.vault = new File(Check.out, "online-" + name + "-conta.json"); Check.vault.delete();
+        Check.Phone p = new Check.Phone(800, new HashMap<>(Map.of("name", name, "pic", pic)), null, true);
+        p.step(16); p.g.cloud.create(); p.until(() -> p.g.cloud.on() && !p.g.cloud.asking, 16, "conta: " + p.g.cloud.notice);
+        p.until(() -> p.g.screen == Game.Screen.FOLK, 16, "o aviso"); p.tap(400 + 100, 45 + 228); p.until(() -> p.g.folks.folk.id != null, 16, "apresentar-se");
+        return p;
+    }
+    private static void both(Check.Phone[] l, java.util.function.BooleanSupplier ok, String what) throws Exception {
+        for (int i = 0; i < 1500 && !ok.getAsBoolean(); i++) { for (Check.Phone p : l) p.step(5); Thread.sleep(5); }
+        must(ok.getAsBoolean(), what + ", ficaram em " + l[0].g.screen + " e " + l[1].g.screen + ": " + l[0].g.folks.folk.talk + " " + dump(l[0].g.folks.folk) + " " + dump(l[1].g.folks.folk));
+        for (Check.Phone p : l) p.step(5);
+    }
+}

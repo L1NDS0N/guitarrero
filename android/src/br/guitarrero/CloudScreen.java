@@ -10,8 +10,9 @@ final class CloudScreen {
     private String sure = "";                               // o que não tem volta pede dois toques
     CloudScreen(Game g, Art a, Cloud cloud) { this.g = g; this.a = a; this.cloud = cloud; }
 
-    void open() { cloud.notice = ""; sure = ""; hide(); g.go(Game.Screen.CLOUD); }
-    void back() { if (!value.isEmpty()) hide(); else { sure = ""; g.go(Game.Screen.OPTIONS); } }
+    private Game.Screen from;
+    void open(Game.Screen from) { this.from = from; cloud.notice = ""; sure = ""; hide(); g.go(Game.Screen.CLOUD); }
+    void back() { if (!value.isEmpty()) hide(); else { sure = ""; g.go(from); } }
     private void hide() { value = about = ""; until = 0; }
 
     static String ago(long ms) {

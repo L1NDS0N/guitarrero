@@ -32,6 +32,7 @@ final class Online {
     private String key, name = "";
     private long lostAt;
     volatile JSONObject watch;                              // o pedido que acompanha o torneio da semana, com a tela dele aberta ou uma tentativa em andamento
+    volatile JSONObject me;                                 // quem é a pessoa na lista de quem joga pela internet (FolkScreen): vai antes de tudo, a cada conexão
     volatile JSONObject cup;                                // o pedido que devolve o lugar no torneio entre amigos, depois de uma queda
 
     Online(String url) {
@@ -102,6 +103,8 @@ final class Online {
                 OutputStream o = s.getOutputStream();
                 synchronized (Online.this) {
                     if (link != this) return;
+                    JSONObject who = me;
+                    if (who != null) frame(o, 1, who.toString().getBytes("UTF-8"));
                     if (code != null) { out.clear(); frame(o, 1, msg("join", "name", name, "room", code, "key", key).toString().getBytes("UTF-8")); }
                     open = true;
                     if (code == null) clock.clear();

@@ -107,7 +107,7 @@ Recusas: `{err}` com `chave`, `codigo`, `revisao`, `aparelhos`, `calma`, `cheio`
 |---|---|---|
 | `set` | ajustes, nome e rosto, com a hora da mudança | o mais recente, campo a campo |
 | `best` | `música/dificuldade/cordas` -> pontos, estrelas, % | maior placar e mais estrelas |
-| `fav`, `car`, `seen`, `got` | favoritos, carreira, dicas vistas, conquistas e suvenires (só `seen` já é usada) | mais recente; maior; união; primeira vez |
+| `fav`, `car`, `seen`, `got` | favoritos, carreira, dicas vistas, conquistas (só `seen` e `got` já são usadas) | mais recente; maior; união; primeira vez |
 | `sum` | contadores: `{nome: {aparelho: [números]}}`; `d/20261226` por dia, `s/musica` por música (ainda sem uso) | maior por aparelho; o total é a soma, e nada conta duas vezes |
 
 Cada seção tem um teto próprio, e o pacote inteiro cabe em 32 KB. Se encher, saem os dias mais velhos e os recordes menores das músicas da pessoa.
@@ -119,6 +119,7 @@ Contador ou conquista nova não pede mudança aqui; ajuste novo entra em `SETTIN
 | Partida | `diff`, `lanes`, `speed` | iguais, em texto | sim |
 | Opções | `bar`, `lyrics`, `chords`, `tint`, `strings`, `silent`, `buzz`, `hum`, `split`, `pulls`, `vroom`, `vduck`, `vvol` | iguais, `"0"` ou `"1"` | sim |
 | Recorde | `best["id/1/5/2"] = {score, stars, pct}`; da regra antiga, `best["id/1/5"]` | `best2/id/1/5` e `best/id/1/5` = `"pontos estrelas"` | sim; da regra antiga, só as estrelas |
+| Conquistas, que liberam os adornos | `localStorage.vida`, em `prize.got` | `prize` | sim; números, histórico e fragmentos, não |
 | Dicas e apresentação | `tips` (lista), `intro` | `tips` (texto), `intro` | sim |
 | Atraso do som, microfone, "Menos movimento" | `offset`, `vlevel`, `vclean`, `vmute`, `calm` | iguais | não: são do aparelho |
 | Controles, nitidez, atualização | | `pad/...`, `midi/...`, `leve`, `update` | não |

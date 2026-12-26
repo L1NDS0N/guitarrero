@@ -150,6 +150,10 @@ final class UprightCheck {
             while (p.g.screen == Game.Screen.PLAY) p.step(33);
             for (int i = 0; i < 80; i++) p.step(16);
             p.shot(to + "fim");
+            must(p.g.screen == Game.Screen.END, "resumo em pé: " + p.g.screen);
+            p.g.toMenu(); p.step(16); p.step(16);
+            p.tap(440 - 100 * p.g.zoom, 30 * p.g.zoom); must(p.g.screen == Game.Screen.LIFE, "o rosto do menu abre a página: " + p.g.screen);
+            for (int i = 0; i < 5; i++) { tap(p, -198 + i * 80 + 38, 180 - LifeScreen.UP_H / 2 + 94); must(p.g.person.tab == i, "aba " + i + " em pé"); p.shot(to + "vida-" + i); }
         }
         Check.fresh = true;
         Phone p = phone(440, 978, prefs());

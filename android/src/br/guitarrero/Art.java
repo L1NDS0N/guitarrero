@@ -142,6 +142,23 @@ final class Art {
         img.setAlpha(255);
         c.drawBitmap(faces, row, dst, img);
     }
+    Bitmap moons;                                           // luas do manche: tools/moons.py, quatro quadros quadrados
+    /** Um pedaço de uma folha à parte: do alto, a partir de left, com a altura da folha de largura e h de altura. */
+    void cut(Bitmap b, int left, int h, float x, float y, float w, float tall, int alpha) {
+        row.set(left, 0, left + b.getHeight(), h);
+        dst.set(x, y, x + w, y + tall);
+        img.setAlpha(alpha);
+        c.drawBitmap(b, row, dst, img);
+    }
+    volatile Bitmap cover;                                  // capa da música escolhida, no lugar da turma
+    Bitmap keeps;                                           // suvenires e adornos: tools/vida_art.py, seis por linha
+    void keep(int i, float x, float y, float size) {
+        int s = keeps.getWidth() / 6;
+        row.set(i % 6 * s, i / 6 * s, (i % 6 + 1) * s, (i / 6 + 1) * s);
+        dst.set(x, y, x + size, y + size);
+        img.setAlpha(255);
+        c.drawBitmap(keeps, row, dst, img);
+    }
     void light(String n, float x, float y, float w, float h) { light(n, x, y, w, h, 1); }
     void light(String n, float x, float y, float w, float h, float a) {
         add.setAlpha((int) (255 * Math.min(1, Math.max(0, a))));
@@ -263,10 +280,12 @@ final class Art {
         rect(x + 5, y + 7, w, h, 0x80000000);
         c.save(); c.clipRect(x, y, x + w, y + h);
         if (photo) {                                        // enche o quadro sem esticar
-            float k = Math.max((w - 22) / crew.getWidth(), (h - 36) / crew.getHeight()), pw = crew.getWidth() * k, ph = crew.getHeight() * k;
+            Bitmap b = cover != null ? cover : crew;
+            float kx = (w - 22) / b.getWidth(), ky = (h - 36) / b.getHeight(), k = b == crew ? Math.max(kx, ky) : Math.min(kx, ky), pw = b.getWidth() * k, ph = b.getHeight() * k;      // a capa aparece inteira
+            if (b != crew) rect(x, y, w, h, 0xff1a100e);
             img.setAlpha(255);
             dst.set(x + (w - pw) / 2, y + (h - ph) / 2, x + (w + pw) / 2, y + (h + ph) / 2);
-            c.drawBitmap(crew, null, dst, img);
+            c.drawBitmap(b, null, dst, img);
         } else for (float j = y; j < y + h; j += 168) for (float i = x; i < x + w; i += 105) spr("PAPER", i, j, 105.6f, 168.6f);
         float bw = w / Math.max(1, Math.round(w / 45)), bh = h / Math.max(1, Math.round(h / 72));
         for (float j = y; j < y + h - 1; j += bh) { spr("BORDER_V", x, j, 11.25f, bh); spr("BORDER_V", x + w - 11.25f, j, 11.25f, bh); }

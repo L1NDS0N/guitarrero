@@ -106,18 +106,21 @@
   <span>Sua dificuldade</span><div id="sala-diff" class="opcoes" role="group" aria-label="Sua dificuldade"></div>
   <p id="sala-dica"></p>
   <p id="sala-aviso" role="status"></p>
+  <p id="sala-voz" role="status"></p>
   <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="sala-sair">Sair</button></div>
 </section>
 <button type="button" id="falar" hidden>Falar</button>
+<button type="button" id="filtro" aria-label="Trocar o filtro da voz" hidden><i aria-hidden="true"></i><span></span></button>
 
 <dialog id="voz" class="papel" aria-labelledby="voz-titulo">
   <h2 id="voz-titulo">Voz</h2>
-  <p id="voz-ligacao" role="status"></p>
+  <p id="voz-ligacao" role="status">Falta alguém na sala.</p>
   <div id="voz-lista">
-    <div class="linha"><span>Voz<small>Use fone de ouvido: sem ele, a música volta pelo microfone. Nada é gravado.</small></span><div id="voz-modo" class="opcoes" role="group" aria-label="Voz"></div></div>
-    <div id="voz-pede" hidden><p role="status"></p><div class="botoes"><button type="button" id="voz-sim" class="principal">Tudo bem</button><button type="button" id="voz-nao">Agora não</button></div></div>
+    <div class="linha"><span>Microfone<small>Use fone de ouvido: sem ele, a música volta pelo microfone. Nada é gravado.</small></span><div id="voz-modo" class="opcoes" role="group" aria-label="Microfone"></div></div>
+    <div class="so-filtro"><div id="voz-filtros" role="group" aria-label="Filtro da voz"></div><div class="botoes"><button type="button" id="voz-ouvir">Ouvir como fico (3 s)</button><small>Grava e toca só aqui, sem sair do aparelho.</small></div></div>
     <div class="linha"><label for="voz-limiar">Limiar da voz automática<small>A barra é o seu microfone agora: ela deve passar da marca só quando você fala.</small></label><div id="voz-nivel"><i></i><input type="range" id="voz-limiar" min="-70" max="-15" step="1"></div></div>
     <div class="linha"><label for="voz-volume">Volume da voz</label><input type="range" id="voz-volume" min="0" max="100" step="5"></div>
+    <button type="button" role="switch" data-voz="vroom" aria-label="Voz nas salas"><span>Voz nas salas<small>Desligada, este aparelho não se liga ao da outra pessoa: nem ouve, nem fala</small></span><b></b></button>
     <button type="button" role="switch" data-voz="vmute" aria-label="Silenciar a outra pessoa"><span>Silenciar a outra pessoa<small>Só para você</small></span><b></b></button>
     <button type="button" role="switch" data-voz="vduck" aria-label="Baixar a música"><span>Baixar a música<small>Enquanto a outra pessoa fala</small></span><b></b></button>
     <button type="button" role="switch" data-voz="vclean" aria-label="Limpar o som"><span>Limpar o som<small>Tira ruído e eco e acerta o volume do microfone</small></span><b></b></button>
@@ -129,13 +132,20 @@
 <dialog id="online" class="papel" aria-labelledby="online-titulo">
   <h2 id="online-titulo"></h2>
   <p id="online-modo"></p>
-  <label for="apelido">Seu apelido (aparece para os outros e no ranking)</label>
-  <input id="apelido" maxlength="14" autocomplete="nickname" spellcheck="false">
+  <label for="apelido">Seu nome (aparece para os outros e no ranking)</label>
+  <div id="perfil"><button type="button" id="rosto" aria-haspopup="dialog"></button>
+    <input id="apelido" maxlength="20" autocomplete="nickname" spellcheck="false"><button type="button" id="sortear">Sortear</button></div>
   <button type="button" id="criar" class="principal">Criar sala</button>
   <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
     <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button></div></form>
   <p id="online-aviso" role="status"></p>
   <button type="button" id="fechar-online">Fechar</button>
+</dialog>
+
+<dialog id="galeria" class="papel" aria-labelledby="galeria-titulo">
+  <h2 id="galeria-titulo"></h2>
+  <div id="rostos" role="group" aria-labelledby="galeria-titulo"></div>
+  <button type="button" id="fechar-galeria" class="principal">Pronto</button>
 </dialog>
 
 <dialog id="ranking" class="papel" aria-labelledby="ranking-titulo">

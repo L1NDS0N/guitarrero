@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common import ROOT, run                       # noqa: E402
 
 BUNDLE = {"na-gruta-do-rei-da-montanha"}          # vai no APK; as que não couberem nos 2 MB são baixadas ao tocar
+ONLY_PS1 = ("SIGN", "METER", "ROTULO", "BICA")      # painel do disco: aqui a HUD é outra, e o lugar deles vai vazio
 WEB, SHARED = ROOT / "web", ROOT / "shared"
 
 
@@ -19,6 +20,22 @@ def ogg(job):
     src, dst, opts = job
     if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:
         run(["ffmpeg", "-v", "error", "-y", "-i", src, "-map_metadata", "-1", "-fflags", "+bitexact", "-c:a", "libvorbis", *opts, dst])
+
+
+def hud(a):
+    """Peças da HUD pela metade, uma a uma, para a cor da vizinha não entrar na beirada."""
+    o = json.loads((WEB / "assets/hud.json").read_text())
+    sheet = Image.open(WEB / "assets/hud.webp").convert("RGBA")
+    out, x, y, row, pos = Image.new("RGBA", (1024, 2048)), 0, 0, 0, {}
+    for n, (l, t, w, h) in o["pos"].items():
+        w2, h2 = round(w / 2), round(h / 2)
+        if x + w2 > out.width:
+            x, y, row = 0, y + row + 2, 0
+        out.paste(sheet.crop((l, t, l + w, t + h)).convert("RGBa").resize((w2, h2), Image.Resampling.LANCZOS).convert("RGBA"), (x, y))
+        pos[n] = [x, y, w2, h2]
+        x, row = x + w2 + 2, max(row, h2)
+    out.crop((0, 0, out.width, y + row)).save(a / "hud.webp", quality=74, alpha_quality=88, method=6)
+    (a / "hud.json").write_text(json.dumps(o | {"k": o["k"] / 2, "s": o["s"] / 2, "pos": pos}, separators=(",", ":")))
 
 
 def main(out):
@@ -29,20 +46,27 @@ def main(out):
     hd = json.loads((WEB / "assets/hd.json").read_text())
     atlas = Image.open(WEB / "assets/hd.webp").convert("RGBA")
     atlas = atlas.convert("RGBa").resize((hd["w"] // 2, hd["h"] // 2), Image.Resampling.BOX).convert("RGBA")
-    atlas.save(a / "atlas.webp", quality=84, alpha_quality=88, method=6)
+    for n in ONLY_PS1:
+        x, y, w, h = [v // 2 for v in hd["pos"][n]]
+        atlas.paste((0, 0, 0, 0), (x, y, x + w, y + h))
+    atlas.save(a / "atlas.webp", quality=82, alpha_quality=88, method=6)
     pos = {n: [v // 2 for v in r] for n, r in hd["pos"].items()}
     (a / "atlas.json").write_text(json.dumps({"w": hd["w"] // 2, "h": hd["h"] // 2, "ids": hd["ids"], "pos": pos}, separators=(",", ":")))
+    hud(a)
     Image.open(WEB / "assets/turma.webp").resize((320, 416), Image.Resampling.LANCZOS).save(a / "turma.webp", quality=80, method=6)
+    faces = Image.open(WEB / "assets/retratos.webp").convert("RGBA")
+    faces.resize((faces.width * 3 // 4, faces.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "retratos.webp", quality=74, alpha_quality=60, method=6)
     run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/cena.wasm", out / "gen/br/guitarrero/Cena.java", "br.guitarrero"])
     (out / "gen/br/guitarrero/Cena.bin").replace(a / "cena.bin")
     for f in ("GermaniaOne-Regular.ttf", "Sancreek-Regular.ttf"):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
     shutil.copy(SHARED / "catalog.json", a)
-    for f in ("server.json", "phrases.json"):
+    for f in ("server.json", "phrases.json", "nomes.json"):
         shutil.copy(SHARED / f, a)
-    shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com o mesmo rtc.js da web
-    shutil.copy(WEB / "js/rtc.js", a / "voz")
+    shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js e filters.js da web
+    for f in ("rtc.js", "filters.js"):
+        shutil.copy(WEB / "js" / f, a / "voz")
     shutil.rmtree(a / "charts")                    # sobra de quando a lista era outra
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)
     for f in (a / "songs").glob("*.ogg"):

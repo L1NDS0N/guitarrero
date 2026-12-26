@@ -20,7 +20,11 @@ final class Signal {
         JSONObject o = Online.msg("rtc", "k", k, "id", m.opt("id"));
         try {
             switch (k) {
-                case "oi": return o.put("on", m.opt("on") == Boolean.TRUE);
+                case "oi": {
+                    o.put("on", m.opt("on") == Boolean.TRUE);
+                    if (m.opt("f") instanceof Integer && m.getInt("f") >= 0 && m.getInt("f") <= 31) o.put("f", m.getInt("f"));       // filtro de voz; a lista está em filters.js
+                    return o;
+                }
                 case "offer": case "answer": return text(m.opt("sdp"), SDP) && m.optString("sdp").startsWith("v=0") ? o.put("sdp", m.opt("sdp")) : null;
                 case "ice": {
                     JSONArray c = m.optJSONArray("c"), l = new JSONArray();

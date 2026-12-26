@@ -18,7 +18,7 @@ public class Canvas {
     public boolean clipRect(float l, float t, float r, float b) { g.clip(new Rectangle2D.Float(l, t, r - l, b - t)); return true; }
     private void ink(Paint p) { g.setComposite(AlphaComposite.SrcOver); g.setColor(new java.awt.Color(p.color, true)); g.setStroke(new BasicStroke(p.stroke, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND)); }
     public void drawRect(float l, float t, float r, float b, Paint p) { ink(p); g.fill(new Rectangle2D.Float(l, t, r - l, b - t)); }
-    public void drawCircle(float x, float y, float r, Paint p) { ink(p); g.fill(new Ellipse2D.Float(x - r, y - r, r * 2, r * 2)); }
+    public void drawCircle(float x, float y, float r, Paint p) { ink(p); Shape s = new Ellipse2D.Float(x - r, y - r, r * 2, r * 2); if (p.style == Paint.Style.STROKE) g.draw(s); else g.fill(s); }
     public void drawLine(float a, float b, float c, float d, Paint p) { ink(p); g.draw(new Line2D.Float(a, b, c, d)); }
     public void drawPath(Path s, Paint p) { ink(p); g.fill(s.p); }
     public void drawText(String s, float x, float y, Paint p) {

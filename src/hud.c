@@ -344,12 +344,18 @@ static void draw_lyrics(void) {
 		text(Z_TOP, FONT_S, 256, 37, TXT_CENTER, lyrics->line[nx].text, RGB(88, 84, 92));
 }
 
+// Em tela dividida o lugar livre é o vão entre as duas esteiras: uma frase por vez, a mais nova, na cor do nome de quem a levou.
+static int said(const Player *p) { return p->msg_t > 0 ? p->msg_t0 - p->msg_t : 9999; }   // há quantos quadros
 static void draw_msg(Player *p) {
 	if (p->msg_t <= 0) return;
 	int pop = p->msg_t - p->msg_t0 + 10, s = pop > 0 ? 256 + pop * 10 : 256;
-	int dy = 15, y = (g.split ? 120 : lyrics_on() ? 56 : 40) - (p->msg_t < 20 ? (20 - p->msg_t) >> (lyrics_on() ? 2 : 0) : 0);
-	if (p->msg.n > 1 && g.split) y -= dy / 2;
-	lines_draw(&p->msg, Z_TOP, 0, g.split ? p->side ? 408 : 104 : 256, y, TXT_CENTER, dy, p->sp_on ? RGB(90, 126, 140) : RGB(140, 112, 48), s);
+	if (g.split) {
+		if (said(&pl[!p->side]) < said(p) + p->side) return;
+		lines_draw(&p->msg, Z_TOP, 0, 256, 118 - p->msg.n * 7, TXT_CENTER, 15, p->side ? RGB(150, 100, 66) : RGB(90, 136, 148), s > 256 ? 256 + (s - 256) / 4 : 256);
+		return;
+	}
+	int y = (lyrics_on() ? 56 : 40) - (p->msg_t < 20 ? (20 - p->msg_t) >> (lyrics_on() ? 2 : 0) : 0);
+	lines_draw(&p->msg, Z_TOP, 0, 256, y, TXT_CENTER, 15, p->sp_on ? RGB(90, 126, 140) : RGB(140, 112, 48), s);
 }
 
 // Jogar sem ouvir: a borda acende na batida, mais forte no compasso, e o erro aparece escrito.
@@ -378,7 +384,11 @@ static void draw_silent(void) {
 		quad_g(Z_PANEL, t, ct, F_ADD); quad_g(Z_PANEL, b, cb, F_ADD);
 	}
 	for (int i = 0; i <= g.split; i++)
-		if (pl[i].iuh) text(Z_UI, g.split ? FONT_S : FONT_L, g.split ? i ? 408 : 104 : 92, g.split ? 148 : 128, TXT_CENTER, "IUUUH!", rgb_scale(RGB(150, 76, 56), clampi(pl[i].iuh * 300, 0, 4096)));
+		if (pl[i].iuh) {
+			Rgb c = rgb_scale(RGB(150, 76, 56), clampi(pl[i].iuh * 300, 0, 4096));
+			if (g.split) text(Z_UI, FONT_S, i ? 498 : 14, 80, i ? TXT_RIGHT : TXT_LEFT, "IUUUH!", c);   // ao lado da esteira, debaixo do nome
+			else text(Z_UI, FONT_L, 92, 128, TXT_CENTER, "IUUUH!", c);
+		}
 }
 
 static const char *side_name(int i) {
@@ -467,22 +477,22 @@ void hud_draw(void) {
 		for (int i = 0; i < 2; i++) {
 			Player *p = &pl[i];
 			draw_side(p, i ? 408 : 14, 20 + up);
-			text_ex(Z_UI, FONT_S, i ? 508 : 4, 66 + up, i ? TXT_RIGHT : TXT_LEFT, side_name(i), i ? RGB(128, 84, 60) : RGB(70, 116, 128), 230, 0);
+			text_ex(Z_UI, FONT_S, i ? 498 : 14, 66 + up, i ? TXT_RIGHT : TXT_LEFT, side_name(i), i ? RGB(128, 84, 60) : RGB(70, 116, 128), 230, 0);
 			if (coop) {
 				K = 2700;
 				draw_ze(p, &hud[i], i ? 370 : 142, 66 + up);
-				if (p->sp_want && (frame_no & 8)) text(Z_UI, FONT_S, i ? 398 : 114, 92, TXT_CENTER, "BORA!", RGB(80, 124, 140));
+				if (p->sp_want && (frame_no & 8)) text(Z_UI, FONT_S, i ? 498 : 14, 80, i ? TXT_RIGHT : TXT_LEFT, "BORA!", RGB(80, 124, 140));
 			} else {
 				K = 2900;
-				draw_scale(p, &hud[i], i ? 370 : 142, 40 + up);
+				draw_scale(p, &hud[i], i ? 370 : 142, 47 + up);
 				if (g.fall >= 4096) draw_powers(p, i ? 281 : 203);
 			}
 		}
 		if (coop) {
 			K = 4096;
 			draw_scale(&pl[0], &hud[0], 256, 180 + low);   // acima da letra, que fica no rodapé
-			if (pl[0].sp >= SP_MIN && pl[1].sp >= SP_MIN && !pl[0].sp_on && (frame_no & 32))
-				text(Z_UI, FONT_S, 256, 130, TXT_CENTER, "Select juntos!", RGB(80, 120, 140));
+			if (pl[0].sp >= SP_MIN && pl[1].sp >= SP_MIN && !pl[0].sp_on && (frame_no & 32) && pl[0].msg_t <= 0 && pl[1].msg_t <= 0)
+				text(Z_UI, FONT_S, 256, 126, TXT_CENTER, "Select juntos!", RGB(80, 120, 140));
 		}
 	}
 

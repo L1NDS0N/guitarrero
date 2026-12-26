@@ -25,7 +25,7 @@ int play_leds(const Player *p) {
 void say(Player *p, const char *s) {           // frase comprida fica mais tempo na tela
 	int n = 0;
 	while (s[n]) n++;
-	if (g.split) lines_fit(&p->msg, FONT_S, s, 198);   // cada um lê sobre a própria esteira
+	if (g.split) lines_fit(&p->msg, FONT_S, s, 198);   // o vão entre as duas esteiras (draw_msg em hud.c)
 	else         lines_fit(&p->msg, FONT_S, s, 330);
 	p->msg_t = p->msg_t0 = 90 + n * 2;
 }

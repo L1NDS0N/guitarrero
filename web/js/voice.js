@@ -55,6 +55,7 @@ export class Voice {
   pick(id) { this.opt.vfx = id; this.apply(); }
   /** Linha curta na sala: o filtro da outra pessoa e o que ela pode ver. */
   line() {
+    if (this.many) { $('#sala-voz').textContent = 'Sala grande: sem voz e sem envio de músicas.'; return; }
     if (this.far) {
       const [me, other] = this.far;
       $('#sala-voz').textContent = me ? 'Você aceitou a voz. Falta a outra pessoa tocar em Voz.' : `${other ? 'A outra pessoa quer ligar a voz. ' : ''}Toque em Voz para ligar a conversa e o envio de músicas: a outra pessoa pode ver o endereço da sua internet.`;
@@ -93,10 +94,12 @@ export class Voice {
 
   /** Quem está na sala agora; null: saí dela. */
   /** Quem se achou pela lista de salas pode não se conhecer: a ligação direta espera o sim dos dois. */
-  linked(r) { return !r.met || r.players.every(p => p.near); }
+  linked(r) { return !(r.size > 2) && (!r.met || r.players.every(p => p.near)); }
   room(r) {
-    this.far = r && r.players.length > 1 && !this.linked(r) ? [r.players[r.you].near, r.players[1 - r.you].near] : null;
-    this.line(); this.talk?.peer(r && r.players.length > 1 && !this.far ? r.you : null);
+    this.many = r?.size > 2;                               // a ligação direta é de um para um
+    $('#abrir-voz').hidden = !this.talk || this.many;
+    this.far = r && !this.many && r.players.length > 1 && !this.linked(r) ? [r.players[r.you].near, r.players[1 - r.you].near] : null;
+    this.line(); this.talk?.peer(r && r.players.length > 1 && this.linked(r) ? r.you : null);
     if (!r) $('#voz').close();
   }
   pad(down) { if (!!down !== !!this.padDown) { this.padDown = down; this.stuck = false; this.talk?.press(!!down); } }

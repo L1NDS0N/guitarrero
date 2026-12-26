@@ -30,7 +30,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 ## Comandos
 - `tools/setup_toolchain.sh` instala SDK, core e dependências em `~/toolchains`
 - `make import` (organiza `raw_downloads/`) -> `make missing` -> `make discs` ou `make disc DISC=Vol2`: discos temáticos em `build/discs/`
-- `make apk` (sem Gradle, < 2 MB) | `make test-android` (JVM) | `tests/android_device.sh` (adb; o CI roda em API 21 e 34)
+- `make apk` (sem Gradle, < 4 MB) | `make test-android` (JVM) | `tests/android_device.sh` (adb; o CI roda em API 21 e 34)
 - `make web` exporta notas, áudio e arte | `make web-serve` | `make test-web` (Chromium, tempo real, ~80 s)
 - `make server` | `make test-server` | `make test-online` (web e Android na mesma sala) | `make server-url URL=...` liga os jogos ao servidor
 - `make build` | `make disc` | `make test-e2e` | `make clean`

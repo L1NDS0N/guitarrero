@@ -16,6 +16,7 @@ import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
+import { choose, partRow } from './parts.js';
 import { Redo } from './redo.js';
 import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
@@ -57,7 +58,8 @@ function show(name) {
 
 const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab);
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
-const mapOf = s => (s.rev ? `${s.id}~${s.rev}` : s.id);                 // música do estúdio com notas refeitas: outro mapa, outro recorde
+const other = s => (s.part && s.part !== 'guitarra' ? `.${s.part}` : '');
+const mapOf = s => (s.rev || other(s) ? `${s.id}~${s.rev ?? 0}${other(s)}` : s.id);       // música do estúdio com notas refeitas, ou de outro instrumento: outro mapa, outro recorde
 const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2`;
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
 const bestOf = s => opt.best[bestKey(s)] ?? (opt.best[oldKey(s)] && { ...opt.best[oldKey(s)], score: 0 });
@@ -722,12 +724,18 @@ function tabPicker(select, now, change) {
     f.focus();
   };
 }
-const forget = (id, but) => { for (const k of Object.keys(opt.best)) if ((k.startsWith(`${id}/`) || k.startsWith(`${id}~`)) && !(but && k.startsWith(`${but}/`))) delete opt.best[k]; store(); };
+// Apaga os recordes de uma música; com now, só os das notas antigas do instrumento que ela toca agora
+const forget = (id, now) => {
+  for (const k of Object.keys(opt.best)) if ((k.startsWith(`${id}/`) || k.startsWith(`${id}~`)) && !(now && (k.startsWith(`${mapOf(now)}/`) || (/^[^/.]*(\.\w+)?/.exec(k)[1] ?? '') !== other(now)))) delete opt.best[k];
+  store();
+};
+const lock = on => { if (on && working) return false; working += on ? 1 : -1; $('#estudio-escolher').disabled = !!working; return true; };
 const redo = new Redo({
   redraw: () => drawStudio(),
-  lead: () => cat.lead_ms, lock: on => { if (on && working) return false; working += on ? 1 : -1; $('#estudio-escolher').disabled = !!working; return true; },
-  done: (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); forget(id, mapOf(s)); mergeOwn(); },
+  lead: () => cat.lead_ms, lock,
+  done: (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); forget(id, s); mergeOwn(); },
 });
+const band = { lock, lead: () => cat.lead_ms, say: t => { $('#estudio-aviso').textContent = t; }, done: (id, diff) => { const s = own.find(x => x.id === id); if (s) { Object.assign(s, diff); mergeOwn(); } } };
 function drawStudio() {
   const last = opt.tab || 'Minhas músicas';
   tabPicker($('#estudio-aba'), last, v => { opt.tab = v; store(); drawStudio(); });
@@ -753,19 +761,19 @@ function drawStudio() {
     });
     const bar = node('div', '', 'botoes');
     bar.append(act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
-    li.append(field('title', 'Nome'), field('artist', 'Artista'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), redo.row(s), bar);
+    li.append(field('title', 'Nome'), field('artist', 'Artista'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), partRow(s, band), redo.row(s), bar);
     return li;
   }));
 }
 /** Um arquivo do aparelho entra nas músicas da pessoa. Se já estava, devolve a que está. O erro vem com o texto pronto. */
-async function takeIn(f, step, signal, meta) {
+async function takeIn(f, step, signal, meta, want) {
   const old = own.find(s => s.src === `${f.name}|${f.size}`);
   if (old) return old;
   meta ??= await studio.names(f);
   working++;
   $('#estudio-escolher').disabled = true;
   try {
-    const s = await studio.convert(f, { ...meta, tab: opt.tab || 'Minhas músicas', order: own.length ? own[own.length - 1].order + 1 : 0 }, cat.lead_ms, step, false, signal);
+    const s = await studio.convert(f, { ...meta, tab: opt.tab || 'Minhas músicas', order: own.length ? own[own.length - 1].order + 1 : 0 }, cat.lead_ms, step, false, signal, want);
     own.push(s);
     mergeOwn();
     return s;
@@ -773,20 +781,24 @@ async function takeIn(f, step, signal, meta) {
 }
 async function addFiles(files) {
   const say = t => { $('#estudio-aviso').textContent = t; }, bad = [];
-  let good = 0;
+  let good = 0, plain = 0;
   working++;
   $('#estudio-escolher').disabled = true;
+  const want = await choose($('#estudio-instrumentos'), files.length, opt.parts ?? ['guitarra']);
+  if (!want) { $('#estudio-escolher').disabled = !!--working; return; }
+  opt.parts = want; store();
   for (const [i, f] of files.entries()) {
     const meta = await studio.names(f), which = files.length > 1 ? ` (${i + 1} de ${files.length})` : '';
     if (own.some(s => s.src === `${f.name}|${f.size}`)) { bad.push(`${meta.title}: já está na lista.`); continue; }
     try {
       say(`Abrindo ${meta.title}${which}...`);
-      await takeIn(f, v => say(`Escutando ${meta.title}${which}: ${Math.round(v * 100)}%`), undefined, meta);
+      const s = await takeIn(f, (v, what) => say(`${what || 'Escutando'}: ${meta.title}${which}, ${Math.round(v * 100)}%`), undefined, meta, want);
       good++;
+      if (s.gen === 1) plain++;
     } catch (e) { bad.push(`${meta.title}: ${e.message}`); }
   }
   $('#estudio-escolher').disabled = !!--working;
-  say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para tocar.`, ...bad].filter(Boolean).join(' '));
+  say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para tocar.`, plain && 'Não consegui separar os instrumentos desta vez, e as notas seguem a banda inteira. Com internet, toque em Refazer as notas.', ...bad].filter(Boolean).join(' '));
 }
 async function setupStudio() {
   $('#abrir-estudio').onclick = () => { drawStudio(); $('#estudio').showModal(); tips.offer($('#estudio'), [...heard ? ['acorde'] : [], ...forDisc().length > 2 ? ['disco'] : []]); };

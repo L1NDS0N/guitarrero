@@ -1,0 +1,88 @@
+// Separação e ouvido: uma banda inventada aqui mesmo, com a resposta conhecida, passa pelas redes de verdade e vira notas.
+// Mede quantas notas da guitarra são da guitarra, quantas ela perdeu, se as longas ficaram longas, e o quanto isso é melhor que o jeito antigo.
+//   node tests/ear_test.mjs [pasta para gravar as faixas em .f32]
+import assert from 'node:assert';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Engine, NETS, Sound } from '../web/js/separa.js';
+import { listen } from '../web/js/ear.js';
+import { transcribe } from '../web/js/transcribe.js';
+
+const root = fileURLToPath(new URL('..', import.meta.url)), at = `${root}web/assets/ouvido/`, SR = 44100;
+const read = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+
+/** Uma banda de rock sem voz: guitarra distorcida de corda dedilhada (Karplus-Strong), baixo e bateria.
+ * Voz inventada não entra: as redes aprenderam com gente cantando, não a reconhecem e a deixam na faixa da guitarra. Voz só se mede com gravação de verdade. */
+export function band(bpm, seconds) {
+  let seed = 5;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, n = SR * seconds, beat = 60 / bpm, S = { guitarra: new Float32Array(n), baixo: new Float32Array(n), bateria: new Float32Array(n) }, want = { guitarra: [], baixo: [], bateria: [] };
+  const pluck = (out, t, len, midi, gain, dull) => {
+    const p = SR / (440 * 2 ** ((midi - 69) / 12)), size = Math.round(p), d = Float32Array.from({ length: size }, () => rnd() * 2 - 1), a = Math.round(t * SR), m = Math.round(len * SR);
+    for (let k = 0; k < dull; k++) for (let i = 0; i < size; i++) d[i] = (d[i] + d[(i + 1) % size]) / 2;
+    for (let i = 0; i < m && a + i < n; i++) { const j = i % size, v = d[j]; d[j] = 0.998 * (v + d[(j + 1) % size]) / 2; out[a + i] += v * gain * Math.min(1, (m - i) / 900); }
+  };
+  const bass = (t, len, midi) => {                          // dedo na corda: harmônicos que somem do agudo para o grave
+    const f = 440 * 2 ** ((midi - 69) / 12), a = Math.round(t * SR), m = Math.round(len * SR);
+    for (let i = 0; i < m && a + i < n; i++) { const x = i / SR; let v = 0; for (let k = 1; k <= 8; k++) v += Math.sin(2 * Math.PI * f * k * x) / k ** 1.1 * Math.exp(-x * (1.5 + k * 1.2)); S.baixo[a + i] += v * 0.3 * Math.min(1, i / 150, (m - i) / 900); }
+  };
+  const chords = [40, 43, 45, 38], bars = Math.floor(seconds / beat / 4) - 1;
+  for (let b = 0; b < bars; b++) {
+    const root = chords[b % 4], o = b * 4 * beat;
+    if (b !== 6) for (const [q, l] of b % 2 ? [[0, 4]] : [[0, 1], [1.5, 0.5], [2, 2]]) {        // no compasso 6 a guitarra se cala
+      for (const k of [0, 7, 12]) pluck(S.guitarra, o + q * beat, l * beat * 0.93, root + k, 0.5, 1);
+      want.guitarra.push([(o + q * beat) * 1000, l * beat * 930]);
+    }
+    for (const q of [0, 1, 2, 3]) { bass(o + q * beat, beat * 0.8, root - 12); want.baixo.push([(o + q * beat) * 1000, beat * 800]); }
+    for (let q = 0; q < 8; q++) {
+      const a = Math.round((o + q * beat / 2) * SR), hit = (len, f) => { for (let i = 0; i < len && a + i < n; i++) S.bateria[a + i] += f(i / SR); };
+      let last = 0;
+      hit(2500, t => { const x = rnd() * 2 - 1, y = x - last; last = x; return y * 0.12 * Math.exp(-t * 90); });
+      if (q % 4 === 0 || q === 5) hit(9000, t => 0.9 * Math.sin(2 * Math.PI * (48 * t + 6 * (1 - Math.exp(-t * 30)))) * Math.exp(-t * 18));
+      if (q % 4 === 2) hit(8000, t => ((rnd() * 2 - 1) * 0.5 + 0.4 * Math.sin(2 * Math.PI * 190 * t)) * Math.exp(-t * 22));
+      want.bateria.push([(o + q * beat / 2) * 1000, 0]);
+    }
+  }
+  for (let i = 0; i < n; i++) S.guitarra[i] = Math.tanh(S.guitarra[i] * 3) * 0.28;
+  return { S, want };
+}
+const half = v => Float32Array.from({ length: v.length >> 1 }, (_, i) => (v[2 * i] + v[2 * i + 1]) / 2);
+/** Certas, achadas e longas sem cauda, em %. */
+export function score(notes, want) {
+  const near = (t, l) => l.find(x => Math.abs(x[0] - t) <= 60), good = notes.map(n => [n, near(n[0], want)]).filter(([, w]) => w), long = good.filter(([, w]) => w[1] >= 900);
+  return { certas: Math.round(100 * good.length / Math.max(1, notes.length)), acha: Math.round(100 * want.filter(w => near(w[0], notes)).length / want.length), curtas: Math.round(100 * long.filter(([n, w]) => n[1] < w[1] * 0.6).length / Math.max(1, long.length)) };
+}
+
+export function check(out) {
+  assert.strictEqual(fs.readFileSync(`${at}motor.sum`, 'utf8').trim(), crypto.createHash('sha256').update(fs.readFileSync(`${root}shared/ouvido/ouvido.c`)).digest('hex'), 'ouvido.c mudou: rode tools/build_ouvido.sh');
+  const list = JSON.parse(fs.readFileSync(`${at}redes.json`));
+  for (const [k, { size, sha }] of Object.entries(list)) { const b = fs.readFileSync(`${at}${k}.net`); assert(b.length === size && crypto.createHash('sha256').update(b).digest('hex') === sha, `${k}.net diferente de redes.json`); }
+  const { S, want } = band(126, 34), n = S.baixo.length, mix = new Float32Array(n);
+  for (const v of Object.values(S)) for (let i = 0; i < n; i++) mix[i] += v[i] * 0.6;
+  const files = Object.fromEntries(NETS.map(k => [k, read(`${at}${k}.net`)])), run = name => {
+    const module = new WebAssembly.Module(fs.readFileSync(`${at}${name}.wasm`)), engine = new Engine(module), sound = new Sound(module, mix, mix), stems = NETS.map(() => new Float32Array(n >> 1));
+    for (const k of NETS) engine.load(k, files[k]);
+    const last = name === 'rapido' ? 1 : sound.count;        // o motor rápido tem de dar o mesmo som: basta um trecho
+    for (let s = 0; s < last; s++) { const mag = sound.piece(s); sound.give(s, NETS.map(k => engine.run(k, mag)), stems); }
+    return Object.fromEntries(NETS.map((k, i) => [k, stems[i]]));
+  };
+  const stems = run('motor'), quick = run('rapido'), mono = half(mix), part = 5 * 22050;
+  for (const k of NETS) for (let i = 0; i < part; i += 7) assert(Math.abs(stems[k][i] - quick[k][i]) < 1e-3, `${k}: os dois motores não concordam`);
+  let all = 0, one = 0;                                     // as faixas somadas são a gravação (até 11 kHz)
+  for (let i = part; i < 2 * part; i++) { const v = NETS.reduce((a, k) => a + stems[k][i], 0); all += mono[i] ** 2; one += (mono[i] - v) ** 2; }
+  assert(one < all * 0.05, `as faixas não somam a gravação: sobra ${(100 * one / all).toFixed(1)}%`);
+  if (out) for (const k of NETS) fs.writeFileSync(`${out}/${k}.f32`, stems[k]);
+  // Só o ouvido, com as faixas que uma separação perfeita daria: aqui não há desculpa
+  const own = Object.fromEntries(NETS.map(k => [k, S[k] ? half(S[k]).map(x => x * 0.6) : new Float32Array(n >> 1)])), pure = listen(mono, own, ['guitarra', 'voz'], 0), best = score(pure.guitarra.notes[3], want.guitarra);
+  assert(best.certas >= 95 && best.acha >= 95 && best.curtas === 0, `só o ouvido: ${JSON.stringify(best)}`);
+  assert.strictEqual(pure.voz, null, 'instrumento que não toca não ganha notas');
+  const got = listen(mono, stems, ['guitarra', 'baixo', 'bateria'], 0), old = score(transcribe(mono, 0).notes[3], want.guitarra), res = Object.fromEntries(Object.keys(got).map(k => [k, got[k] && score(got[k].notes[3], want[k])])), g = res.guitarra;
+  const said = `só o ouvido ${JSON.stringify(best)}; guitarra ${JSON.stringify(g)}, antes ${JSON.stringify(old)}; baixo ${JSON.stringify(res.baixo)}; bateria ${JSON.stringify(res.bateria)}`;
+  assert(g && g.certas >= 75 && g.acha >= 80 && g.curtas <= 25 && g.certas > old.certas + 20, said);
+  assert(res.bateria?.certas >= 90 && res.bateria.acha >= 65, said);
+  assert(res.baixo?.certas >= 65, said);
+  const tempo = got.guitarra.beats, b = (tempo[24] - tempo[8]) / 16;
+  assert([1, 2, 0.5].some(k => Math.abs(b / (60000 / 126) - k) < 0.02), `andamento: ${60000 / b}`);
+  return said.replace(/[{}"]/g, '').replaceAll(':', ' ').replaceAll(',', ', ');
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(`  ok   ouvido: ${check(process.argv[2])}`);

@@ -1,5 +1,6 @@
 // Estúdio: músicas da própria pessoa, convertidas e guardadas só neste navegador (IndexedDB). Só sai daqui a que a pessoa puser no bloco de uma sala (block.js).
 import { RATE, GEN } from './transcribe.js';
+import { hearBand, PARTS } from './band.js';
 import { blank, check, counts } from './edit.js';
 import { zip, unzip } from './disc.js';
 
@@ -7,7 +8,7 @@ const MAX_MB = 100, MIN_S = 15, MAX_S = 720;
 const WHY = {
   curta: 'A música precisa ter pelo menos 15 segundos.', longa: 'A música passa de 12 minutos.', grande: `O arquivo passa de ${MAX_MB} MB.`,
   muda: 'Não achei batidas nesta gravação.', formato: 'O navegador não abriu este arquivo. Tente MP3, M4A, OGG ou WAV.', espaco: 'Não coube no espaço do navegador. Apague alguma música e tente de novo.',
-  copia: 'Este arquivo não é uma cópia das Minhas Músicas.', sumiu: 'O navegador apagou o som desta música. Ponha o arquivo de novo.', cancelada: 'Parado. As notas continuam as de antes.',
+  copia: 'Este arquivo não é uma cópia das Minhas Músicas.', rede: 'Não consegui baixar o separador de instrumentos. Confira a internet e tente de novo.', ausente: 'Este instrumento quase não toca nesta gravação.', sumiu: 'O navegador apagou o som desta música. Ponha o arquivo de novo.', cancelada: 'Parado. As notas continuam as de antes.',
 };
 export const why = code => WHY[code] ?? 'A conversão falhou. Tente de novo.';
 const fail = code => Object.assign(new Error(code), { code });
@@ -33,6 +34,8 @@ async function store(mode, go) {
  * Músicas do estúdio, na ordem escolhida. Cada uma: catálogo + aba (tab: nome da aba) + own, e as notas:
  * gen: número do gerador que as fez (sem ele, são de antes de haver número); hand: a pessoa mexeu nelas;
  * rev: quantas vezes já trocaram, e com isso o recorde é de um mapa só; back: há notas de antes guardadas.
+ * part: o instrumento das notas de agora (sem ele, guitarra); parts: todos os que já têm notas. As dos outros ficam em
+ * files, em parts: { baixo: { chart, gen, hand, rev, prev } }.
  */
 export const list = async () => (await store('readonly', s => done(s.getAll())).catch(() => [])).sort((a, b) => a.order - b.order);
 /** Guarda nome, artista, aba e ordem. O resto da ficha é das notas, que podem ter mudado em outra janela. */
@@ -40,7 +43,7 @@ export const save = (...songs) => store('readwrite', s => Promise.all(songs.map(
 export const remove = id => store('readwrite', (s, f) => Promise.all([done(s.delete(id)), done(f.delete(id))]));
 export const open = id => store('readonly', (_, f) => done(f.get(id)));      // { audio: Blob, chart, prev: { chart, gen, hand } }
 /** Os acordes corrigidos valem também para as notas guardadas: voltar a elas não desfaz a correção. */
-export const saveChords = (id, chords) => store('readwrite', async (_, f) => { const v = await done(f.get(id)); v.chart.chords = chords; if (v.prev) v.prev.chart.chords = chords; await done(f.put(v, id)); });
+export const saveChords = (id, chords) => store('readwrite', async (_, f) => { const v = await done(f.get(id)); v.chart.chords = chords; if (v.prev) v.prev.chart.chords = chords; for (const p of Object.values(v.parts ?? {})) { p.chart.chords = chords; if (p.prev) p.prev.chart.chords = chords; } await done(f.put(v, id)); });
 
 /* ------------------------------------------------ trocar as notas */
 
@@ -52,19 +55,54 @@ async function change(id, make) {
       const [song, v] = await Promise.all([done(s.get(id)), done(f.get(id))]);
       if (!song || !v) throw fail('sumiu');
       const now = make(song, v), diff = { gen: now.gen, hand: now.hand, rev: (song.rev ?? 0) + 1, back: !!now.prev, notes: counts(now.chart) };
-      await done(f.put({ audio: v.audio, chart: now.chart, ...now.prev && { prev: now.prev } }, id));
+      await done(f.put({ audio: v.audio, chart: now.chart, ...now.prev && { prev: now.prev }, ...v.parts && { parts: v.parts } }, id));
       await done(s.put({ ...song, ...diff }));
       return diff;
     });
   } catch (e) { throw e.code === 'sumiu' ? e : fail('espaco'); }
 }
 const current = (song, v) => (song.notes.some(n => n) ? { chart: v.chart, gen: song.gen, hand: song.hand } : v.prev);     // sem notas, não há o que guardar
-/** Escuta a música de novo com o gerador de agora. Os acordes guardados ficam: a pessoa pode ter corrigido. */
+/** Escuta a música de novo com o gerador de agora, no mesmo instrumento. Os acordes guardados ficam: a pessoa pode ter corrigido. */
 export async function redo(id, lead, step, signal) {
+  const f = await open(id).catch(() => null), part = (await list()).find(s => s.id === id)?.part ?? 'guitarra';
+  if (!f) throw fail('sumiu');
+  const { charts } = await hearFile(f.audio, [part], lead, step, signal, false);
+  return change(id, (song, v) => ({ chart: { ...charts[part], id, ...v.chart.chords?.length && { chords: v.chart.chords } }, gen: GEN, hand: false, prev: current(song, v) }));
+}
+export const partOf = song => song.part ?? 'guitarra';
+export const partsOf = song => song.parts ?? (song.notes.some(n => n) ? [partOf(song)] : []);
+/** Notas de mais instrumentos na mesma música. As de agora continuam valendo. Devolve o que mudou na ficha; missing: os que quase não tocam. */
+export async function addParts(id, want, lead, step, signal) {
   const f = await open(id).catch(() => null);
   if (!f) throw fail('sumiu');
-  const { pcm } = await listen(f.audio), chart = await hear(pcm, lead, step, signal);
-  return change(id, (song, v) => ({ chart: { ...chart, id, ...v.chart.chords?.length && { chords: v.chart.chords } }, gen: GEN, hand: false, prev: current(song, v) }));
+  const { charts } = await hearFile(f.audio, want, lead, step, signal, false), good = want.filter(k => charts[k]);
+  if (!good.length) throw fail('ausente');
+  const diff = await write(id, (song, v) => {
+    const now = partsOf(song), fresh = good.filter(k => !now.includes(k)), parts = { ...v.parts };
+    for (const k of fresh) parts[k] = { chart: { ...charts[k], id, ...v.chart.chords?.length && { chords: v.chart.chords } }, gen: GEN };
+    return [{ ...v, parts }, { part: partOf(song), parts: Object.keys(PARTS).filter(k => now.includes(k) || fresh.includes(k)) }];
+  });
+  return { ...diff, missing: want.filter(k => !charts[k]) };
+}
+/** Troca o instrumento que se toca. As notas do outro ficam guardadas, com o recorde delas. */
+export const usePart = (id, part) => write(id, (song, v) => {
+  const was = partOf(song), { [part]: next, ...rest } = v.parts ?? {};
+  if (part === was) return [v, {}];
+  if (!next) throw fail('sumiu');
+  if (song.notes.some(n => n)) rest[was] = { chart: v.chart, gen: song.gen, hand: song.hand, rev: song.rev, prev: v.prev };
+  return [{ audio: v.audio, chart: next.chart, ...next.prev && { prev: next.prev }, parts: rest }, { part, parts: partsOf(song), gen: next.gen, hand: !!next.hand, rev: next.rev ?? 0, back: !!next.prev, notes: counts(next.chart) }];
+});
+async function write(id, make) {                            // troca ficha e notas juntas; make devolve [guardado, o que muda na ficha]
+  try {
+    return await store('readwrite', async (s, f) => {
+      const [song, v] = await Promise.all([done(s.get(id)), done(f.get(id))]);
+      if (!song || !v) throw fail('sumiu');
+      const [now, diff] = make(song, v);
+      await done(f.put(now, id));
+      await done(s.put({ ...song, ...diff }));
+      return diff;
+    });
+  } catch (e) { throw e.code === 'sumiu' ? e : fail('espaco'); }
 }
 /** Volta às notas de antes, como estavam. As de agora ficam no lugar delas: dá para mudar de ideia. */
 export const undo = id => change(id, (song, v) => { if (!v.prev) throw fail('sumiu'); return { ...v.prev, prev: song.notes.some(n => n) ? current(song, v) : undefined }; });
@@ -99,16 +137,31 @@ export async function names(file) {
 
 /* ------------------------------------------------ conversão */
 
-async function listen(file) {                               // arquivo -> mono a 22050 Hz
+async function listen(file) {                               // arquivo -> os dois canais a 44100 Hz, e mono a 22050 Hz
   let full;
-  try { full = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer()); } catch { throw fail('formato'); }
+  try { full = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await file.arrayBuffer()); } catch { throw fail('formato'); }
   if (full.duration < MIN_S) throw fail('curta');
   if (full.duration > MAX_S) throw fail('longa');
   const ctx = new OfflineAudioContext(1, Math.ceil(full.duration * RATE), RATE), src = ctx.createBufferSource();
   src.buffer = full;
   src.connect(ctx.destination);
   src.start();
-  return { pcm: (await ctx.startRendering()).getChannelData(0), ms: Math.round(full.duration * 1000) };
+  const pcm = (await ctx.startRendering()).getChannelData(0), side = c => full.getChannelData(Math.min(c, full.numberOfChannels - 1)).slice();
+  return { pcm, left: side(0), right: side(1), ms: Math.round(full.duration * 1000) };
+}
+/**
+ * Arquivo -> { charts: { instrumento: notas ou null }, ms, gen }. Se o separador não puder rodar e old for verdade, vale o jeito antigo,
+ * que ouve a banda inteira junta: as notas saem com o número do gerador velho, e o Estúdio oferece refazer. O mesmo jeito serve quando
+ * nenhum dos instrumentos pedidos toca; aí não há o que refazer.
+ */
+async function hearFile(file, want, lead, step, signal, old = true) {
+  const { pcm, left, right, ms } = await listen(file);
+  let gen = GEN;
+  try {
+    const charts = await hearBand({ mix: pcm.slice(), left, right }, want, lead, step, signal);
+    if (!old || want.some(k => charts[k])) return { charts, ms, gen: GEN };
+  } catch (e) { if (!old || e.code !== 'rede') throw e.code ? e : fail('trabalhador'); console.warn(`separador: ${e.message}`); gen = 1; }
+  return { charts: { [want[0]]: await hear(pcm, lead, step, signal) }, ms, gen };
 }
 
 const hear = (pcm, lead, step, signal) => new Promise((ok, no) => {          // som -> chart
@@ -120,14 +173,14 @@ const hear = (pcm, lead, step, signal) => new Promise((ok, no) => {          // 
   w.postMessage({ pcm, lead }, [pcm.buffer]);
 });
 
-/** Converte e guarda. meta: { title, artist, tab, order }. empty: só batidas e acordes, sem notas. Devolve a música do catálogo; erro traz .code. */
-export async function convert(file, meta, lead, step, empty = false, signal) {
+/** Converte e guarda. meta: { title, artist, tab, order }. want: instrumentos; vale o primeiro que tocar. empty: só batidas e acordes, sem notas. Devolve a música do catálogo; erro traz .code. */
+export async function convert(file, meta, lead, step, empty = false, signal, want = ['guitarra']) {
   if (file.size > MAX_MB * 1e6) throw fail('grande');
-  const { pcm, ms } = await listen(file), full = await hear(pcm, lead, step, signal), chart = empty ? blank(full) : full;
+  const { charts, ms, gen } = await hearFile(file, want, lead, step, signal), have = want.filter(k => charts[k]), part = have[0], chart = empty ? blank(charts[part]) : charts[part];
   const id = `meu-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const song = { id, own: true, src: `${file.name}|${file.size}`, length_ms: ms + lead, gen: GEN, notes: counts(chart), ...meta };
+  const song = { id, own: true, src: `${file.name}|${file.size}`, length_ms: ms + lead, gen, part, parts: have, notes: counts(chart), ...meta }, parts = Object.fromEntries(have.slice(1).map(k => [k, { chart: { ...charts[k], id }, gen }]));
   try {
-    await store('readwrite', (s, f) => Promise.all([done(s.put(song)), done(f.put({ audio: file, chart: { ...chart, id } }, id))]));
+    await store('readwrite', (s, f) => Promise.all([done(s.put(song)), done(f.put({ audio: file, chart: { ...chart, id }, parts }, id))]));
   } catch { throw fail('espaco'); }
   navigator.storage?.persist?.().catch(() => {});           // pede ao navegador para não apagar sozinho
   return song;
@@ -150,6 +203,7 @@ export async function backup(songs) {
   for (const s of songs) {
     const f = await open(s.id);
     if (f) files.push({ name: `${s.id}.json`, blob: new Blob([JSON.stringify(f.chart)]) }, { name: `${s.id}.som`, blob: f.audio });
+    if (f?.parts && Object.keys(f.parts).length) files.push({ name: `${s.id}.partes.json`, blob: new Blob([JSON.stringify(f.parts)]) });
     if (f?.prev) files.push({ name: `${s.id}.antes.json`, blob: new Blob([JSON.stringify(f.prev)]) });
   }
   return zip(files);
@@ -168,10 +222,12 @@ export async function restore(file, now) {
     if (!/^meu-\w+$/.test(s.id) || !audio || !notes || now.some(x => x.id === s.id || x.src === s.src)) continue;
     const got = await parsed(notes), good = check(got), old = await parsed(all[`${s.id}.antes.json`] ?? new Blob()), prev = check(old?.chart) ? { chart: old.chart, gen: whole(old.gen), hand: !!old.hand } : undefined;
     const chart = good ? got : { v: 1, id: s.id, beats: [], bars: [], solos: [], notes: [[], [], [], []] };          // notas estragadas: a música volta sem elas, e dá para refazer
+    const parts = {}, own = PARTS[s.part] ? s.part : 'guitarra';
+    for (const [k, p] of Object.entries(await parsed(all[`${s.id}.partes.json`] ?? new Blob()) ?? {})) if (PARTS[k] && k !== own && check(p?.chart)) parts[k] = { chart: p.chart, gen: whole(p.gen), rev: whole(p.rev), hand: !!p.hand, ...check(p.prev?.chart) && { prev: { chart: p.prev.chart, gen: whole(p.prev.gen), hand: !!p.prev.hand } } };
     const text = (v, n) => String(v ?? '').slice(0, n);
-    const song = { id: s.id, own: true, src: text(s.src, 300), length_ms: Number(s.length_ms) || 0, gen: whole(s.gen), rev: whole(s.rev), hand: !!s.hand, back: !!prev, notes: counts(chart), title: text(s.title, 60) || 'Sem nome', artist: text(s.artist, 60), tab: text(s.tab, 30) || 'Minhas músicas', order: order++ };
+    const song = { id: s.id, own: true, src: text(s.src, 300), length_ms: Number(s.length_ms) || 0, gen: whole(s.gen), rev: whole(s.rev), hand: !!s.hand, back: !!prev, part: own, parts: Object.keys(PARTS).filter(k => parts[k] || k === own && good), notes: counts(chart), title: text(s.title, 60) || 'Sem nome', artist: text(s.artist, 60), tab: text(s.tab, 30) || 'Minhas músicas', order: order++ };
     const sound = new Blob([await audio.arrayBuffer()]);     // solta do arquivo da cópia, que a pessoa pode apagar
-    try { await store('readwrite', (a, f) => Promise.all([done(a.put(song)), done(f.put({ audio: sound, chart, ...prev && { prev } }, s.id))])); } catch { throw fail('espaco'); }
+    try { await store('readwrite', (a, f) => Promise.all([done(a.put(song)), done(f.put({ audio: sound, chart, ...prev && { prev }, parts }, s.id))])); } catch { throw fail('espaco'); }
     out.push(song);
   }
   return out;

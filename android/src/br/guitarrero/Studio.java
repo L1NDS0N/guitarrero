@@ -333,13 +333,24 @@ final class Studio {
         to.notes = x.notes; to.chart = x.chart; to.back = x.back; to.gen = x.gen; to.backGen = x.backGen; to.hand = x.hand; to.backHand = x.backHand; to.rev = x.rev;
     }
 
-    synchronized void remove(Item x) throws IOException {
-        int i = items.indexOf(x);
-        if (i < 0) return;
-        items.remove(i);
-        try { save(); } catch (IOException e) { items.add(i, x); throw e; }
-        audio(x).delete(); drop(x);
+    synchronized void remove(Item x) throws IOException { remove(java.util.Collections.singletonList(x)); }
+    /** Tira várias de uma vez. O catálogo é trocado antes de os arquivos saírem: cair no meio deixa sobra, que a próxima abertura limpa, e nunca uma música sem som. */
+    synchronized void remove(List<Item> gone) throws IOException {
+        List<Item> was = new ArrayList<>(items);
+        if (!items.removeAll(gone)) return;
+        try { save(); } catch (IOException e) { items.clear(); items.addAll(was); throw e; }
+        for (Item x : was) if (!items.contains(x)) for (File f : files(x)) if (inside(f)) f.delete();
     }
+    /** Tudo o que é de uma música: o som, as notas de agora e as de antes, de cada instrumento. */
+    synchronized List<File> files(Item x) {
+        List<File> l = new ArrayList<>();
+        l.add(audio(x)); notes(x, l);
+        for (Item y : x.others.values()) notes(y, l);
+        return l;
+    }
+    private void notes(Item x, List<File> l) { l.add(file(x.chart)); if (!x.back.isEmpty()) l.add(file(x.back)); }
+    /** Só se apaga dentro da pasta do estúdio, mesmo que o catálogo diga outra coisa. */
+    private boolean inside(File f) throws IOException { File up = f.getCanonicalFile().getParentFile(); return up.equals(dir.getCanonicalFile()) || up.equals(file("charts").getCanonicalFile()); }
     synchronized void move(Item x, int by) throws IOException {
         int i = items.indexOf(x), j = i + by;
         if (i < 0 || j < 0 || j >= items.size()) return;

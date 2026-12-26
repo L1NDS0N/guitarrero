@@ -3,6 +3,8 @@
 export const PARTS = { guitarra: 'Guitarra', baixo: 'Baixo', bateria: 'Bateria', teclado: 'Teclado', voz: 'Voz' };
 /** O que a página do Android troca: endereço do trabalhador, a gaveta do navegador e quantos trabalhadores. */
 export const from = { worker: null, box: true, crew: 0 };
+/** Nome da gaveta do navegador onde as redes ficam. */
+export const BOX = 'guitarrero-ouvido';
 const NETS = ['voz', 'bateria', 'baixo', 'guitarra'], HOME = new URL('../assets/ouvido/', import.meta.url);
 const fail = code => Object.assign(new Error(code), { code });
 // Dois módulos vazios, só para perguntar se o navegador entende SIMD e SIMD com soma e multiplicação juntas
@@ -12,7 +14,7 @@ export const able = () => typeof WebAssembly === 'object' && WebAssembly.validat
 
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 async function fetchNet(name, { size, sha }, got, signal) { // da gaveta do navegador ou do site, sempre conferida
-  const url = new URL(`${name}.net?${sha.slice(0, 12)}`, HOME), box = from.box ? await globalThis.caches?.open('guitarrero-ouvido').catch(() => null) : null, good = async b => b.byteLength === size && (!crypto.subtle || hex(await crypto.subtle.digest('SHA-256', b)) === sha);
+  const url = new URL(`${name}.net?${sha.slice(0, 12)}`, HOME), box = from.box ? await globalThis.caches?.open(BOX).catch(() => null) : null, good = async b => b.byteLength === size && (!crypto.subtle || hex(await crypto.subtle.digest('SHA-256', b)) === sha);
   const kept = await box?.match(url).then(r => r?.arrayBuffer()).catch(() => null);
   if (kept && await good(kept)) { got(size); return kept; }
   const r = await fetch(url, { signal });

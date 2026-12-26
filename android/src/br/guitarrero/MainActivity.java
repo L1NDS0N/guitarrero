@@ -350,6 +350,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public File cache() { return getCacheDir(); }
     @Override public Burn.Place place() { return new DeviceDisc(this); }
     @Override public File vault() { return new File(getNoBackupFilesDir(), "conta.json"); }        // a chave da conta não entra na cópia automática
+    @Override public File ears() { return new File(getNoBackupFilesDir(), "ouvido"); }
     @Override public void copy(String s) {
         runOnUiThread(() -> {
             android.content.ClipData d = android.content.ClipData.newPlainText("", s);
@@ -363,6 +364,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     @Override public String load(String k, String def) { return prefs.getString(k, def); }
     @Override public void save(String k, String v) { prefs.edit().putString(k, v).apply(); }
+    @Override public java.util.Map<String, ?> all() { return prefs.getAll(); }
+    @Override public void drop(java.util.Collection<String> keys) { SharedPreferences.Editor e = prefs.edit(); for (String k : keys) e.remove(k); e.apply(); }
     @Override public void quit() { runOnUiThread(this::finish); }
     private volatile int padId = -1;                        // controle em uso; -1: toque
     @SuppressWarnings("deprecation")
@@ -477,7 +480,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             @Override public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { new DeviceDecoder().pcm(f, p, to); }
             @Override public java.util.Map<String, org.json.JSONObject> band(File f, java.util.List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
                 if (Build.VERSION.SDK_INT < 26 || !WebEar.able(MainActivity.this)) return null;
-                return WebEar.hear(MainActivity.this, both, f, new File(getNoBackupFilesDir(), "ouvido"), want, p);
+                return WebEar.hear(MainActivity.this, both, f, ears(), want, p);
             }
         };
     }

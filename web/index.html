@@ -197,6 +197,7 @@
     <button type="button" id="abrir-disco" aria-haspopup="dialog">Baixar para PS1</button>
     <button type="button" id="estudio-guardar">Guardar cópia</button>
     <button type="button" id="estudio-trazer">Abrir cópia</button>
+    <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button>
   </div>
   <input type="file" id="estudio-copia" accept=".zip,application/zip" hidden>
   <button type="button" id="fechar-estudio">Fechar</button>
@@ -221,6 +222,7 @@
   <h2 id="opcoes-titulo">Opções</h2>
   <div id="opcoes-lista"></div>
   <button type="button" id="abrir-nuvem" aria-haspopup="dialog" hidden></button>
+  <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button>
   <button type="button" id="rever"></button>
   <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
 </dialog>
@@ -246,6 +248,8 @@
   <p id="nuvem-aviso" role="status"></p>
   <button type="button" id="fechar-nuvem" class="principal">Pronto</button>
 </dialog>
+
+<dialog id="limpeza" class="papel" aria-labelledby="limpeza-titulo"></dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">
   <h2 id="rom-titulo">Guitarrêro para PlayStation 1</h2>

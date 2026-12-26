@@ -75,7 +75,7 @@ final class Redo {
             g.button("Fechar", x + in / 2 - 70, y + 242, 140, 40, false, false, () -> of = null);
         }
     }
-    private float text(String t, float x, float y, float w, float size, int color) {       // quebra em quantas linhas precisar; devolve onde acaba
+    float text(String t, float x, float y, float w, float size, int color) {       // quebra em quantas linhas precisar; devolve onde acaba
         StringBuilder l = new StringBuilder();
         for (String p : t.split(" ")) {
             if (l.length() > 0 && g.a.width(l + " " + p, size) > w) { g.a.text(l.toString(), x + w / 2, y, size, color, 0, false, false); y += size + 5; l.setLength(0); }

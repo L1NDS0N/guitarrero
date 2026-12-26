@@ -161,6 +161,9 @@ public final class Check {
         final List<String> logs = new ArrayList<>(); String copied = "";
         public void log(String s) { logs.add(s); }
         final File safe = vault; public File vault() { return safe; }
+        File ears; public File ears() { return ears; }
+        public Map<String, ?> all() { return prefs; }
+        public void drop(java.util.Collection<String> keys) { prefs.keySet().removeAll(keys); }
         public void copy(String s) { copied = s; }
         final List<int[]> buzz = new ArrayList<>();
         public void buzz(int ms, float force) { buzz.add(new int[] {(int) snd.pos, ms}); }
@@ -1506,6 +1509,7 @@ public final class Check {
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;
+                case "limpeza": CleanCheck.all(new File(new File(a[3]).getParentFile(), "limpeza.json")); break;
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;

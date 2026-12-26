@@ -42,7 +42,8 @@ async function store(mode, go) {
 export const list = async () => (await store('readonly', s => done(s.getAll())).catch(() => [])).sort((a, b) => a.order - b.order);
 /** Guarda nome, artista, álbum, gênero, ano, aba e ordem. O resto da ficha é das notas, que podem ter mudado em outra janela. */
 export const save = (...songs) => store('readwrite', s => Promise.all(songs.map(async ({ id, title, artist, album, genre, year, tab, order }) => { const now = await done(s.get(id)); if (now) await done(s.put({ ...now, title, artist, album, genre, year, tab, order })); })));
-export const remove = id => store('readwrite', (s, f) => Promise.all([done(s.delete(id)), done(f.delete(id))]));
+/** Uma ou várias, numa transação só: ou saem todas, ou nenhuma. */
+export const remove = (...ids) => store('readwrite', (s, f) => Promise.all(ids.flatMap(id => [done(s.delete(id)), done(f.delete(id))])));
 export const open = id => store('readonly', (_, f) => done(f.get(id)));      // { audio: Blob, chart, prev: { chart, gen, hand } }
 /** Ficha e notas lidas juntas: outra janela pode ter trocado de instrumento. */
 export const both = id => store('readonly', async (s, f) => ({ song: await done(s.get(id)), ...await done(f.get(id)) }));

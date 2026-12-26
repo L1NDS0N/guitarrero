@@ -26,6 +26,7 @@ import { Intro } from './intro.js';
 import { Tips } from './tips.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
+import { cleanScreen } from './clean.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -849,7 +850,9 @@ async function setupStudio() {
   $('#estudio-guardar').onclick = async () => {
     const say = t => { $('#estudio-aviso').textContent = t; };
     say('Juntando as músicas...');
+    working++;                                              // apagar no meio deixaria a cópia sem a música
     try { save(await studio.backup(own), 'minhas-musicas-guitarrero.zip'); say('Cópia pronta: guarde o arquivo baixado.'); } catch (e) { say(studio.why(e.code)); }
+    $('#estudio-escolher').disabled = !!--working;
   };
   $('#estudio-trazer').onclick = () => $('#estudio-copia').click();
   $('#estudio-copia').onchange = async e => {
@@ -865,6 +868,7 @@ async function setupStudio() {
     } catch (x) { own = await studio.list(); mergeOwn(); say(studio.why(x.code)); }
   };
   setupDisc();
+  setupClean();
   setupFix();
   own = await studio.list();
   mergeOwn();
@@ -935,6 +939,30 @@ function setupDisc() {
   $('#disco-nome').oninput = dropDisc;
   $('#disco-fazer').onclick = makeDisc;
   burner.clean();                                           // sobra de um disco de outra visita
+}
+
+/* ------------------------------------------------ espaço e limpeza */
+
+function setupClean() {
+  cleanScreen({
+    own: () => own, cloud: () => cloud, ready: () => !!burnt, drop: dropDisc,
+    held: () => (match || room || loading || !['menu', 'musicas'].includes(screen) ? 'Saia da partida ou da sala para apagar.' : burning ? 'Espere o disco de PS1 ficar pronto.'
+      : working ? 'Espere acabar o que está andando em Minhas músicas.' : cloud?.entering ? 'Espere a conta responder.' : ''),
+    gone: ids => {
+      for (const id of ids) { forget(id); redo.drop(id); try { localStorage.removeItem(`letra:${id}`); } catch { /* sem letra guardada */ } }
+      own = own.filter(s => !ids.includes(s.id));
+      mergeOwn();
+    },
+    wipe: () => { opt.best = {}; cloud?.forget(); store(); drawList(); },
+    reset: base => {
+      Object.assign(opt, base); store();
+      choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
+      $('#atraso').value = opt.offset; $('#atraso-valor').textContent = `${opt.offset} ms`;
+      drawOptions(); drawList();
+      if (voice?.talk) voice.apply();
+    },
+  });
+  for (const b of document.querySelectorAll('.abrir-opcoes')) b.addEventListener('click', () => { $('#opcoes .abrir-limpeza').hidden = screen !== 'menu'; });
 }
 
 /* ------------------------------------------------ toque */

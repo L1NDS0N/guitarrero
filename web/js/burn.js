@@ -12,6 +12,12 @@ const RATE = 44100;
 // As faixas prontas vão para o disco do aparelho; sem isso (navegação privada, navegador antigo), ficam na memória
 const drawer = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('disco-ps1', { create: true });
 export async function clean() { try { await (await navigator.storage.getDirectory()).removeEntry('disco-ps1', { recursive: true }); } catch { /* não havia */ } }
+/** Quantos bytes ocupam as faixas que ficaram de um disco. */
+export async function left() {
+  let n = 0;
+  try { for await (const f of (await (await navigator.storage.getDirectory()).getDirectoryHandle('disco-ps1')).values()) n += (await f.getFile()).size; } catch { /* não há */ }
+  return n;
+}
 async function keep(name, bytes) {
   let w;
   try { w = await (await (await drawer()).getFileHandle(name, { create: true })).createWritable(); } catch { return new Blob([bytes]); }

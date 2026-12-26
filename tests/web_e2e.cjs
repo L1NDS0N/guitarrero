@@ -1045,7 +1045,7 @@ const cases = {
     await p.waitForFunction(() => /2 músicas prontas/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
     assert.match(await p.textContent('#estudio-aviso'), /texto: O navegador não abriu/);
     const fields = () => p.locator('#estudio-lista li').evaluateAll(l => l.map(e => [...e.querySelectorAll('input, select')].map(f => f.value).join('/')));
-    assert.deepStrictEqual(await fields(), ['Forró da Vó/Zé do Quintal/Minhas músicas', 'Frevo Novo/Trio/Minhas músicas']);
+    assert.deepStrictEqual(await fields(), ['Forró da Vó/Zé do Quintal//Minhas músicas', 'Frevo Novo/Trio//Minhas músicas']);
     await p.getByLabel('Aba de Forró da Vó').selectOption('Forró do Quintal');
     await p.getByLabel('Aba de Frevo Novo').selectOption('+');
     await p.getByLabel('Nome da aba nova').fill('Festa');

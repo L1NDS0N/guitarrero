@@ -264,11 +264,16 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #torneio p:empty, #torneio :is(ol, ul, div):empty { display: none; }
 #torneio-fala { font-size: 1.35rem; line-height: 1.2; font-variant-numeric: tabular-nums; text-wrap: balance; }
 #torneio-aviso { color: #7a1f12; }
-#torneio-horas { display: flex; justify-content: center; gap: 8px; }
-#torneio-horas li { flex: 0 1 130px; padding: 4px 8px; border: 2px solid rgba(42, 21, 16, .45); border-radius: 3px; }
-#torneio-horas b { font-weight: 400; font-size: 1.25rem; } #torneio-horas small { display: block; font-size: .85em; }
-#torneio-horas .agora { background: var(--urucum); color: var(--cal); border-color: var(--tinta); } #torneio-horas .passou { opacity: .55; }
-#torneio-perfil { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; text-align: left; }
+#torneio-abas button { flex: 1; min-height: 44px; }
+#torneio-dia { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 8px; }
+#torneio-dia > li { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 10px; border: 2px solid rgba(42, 21, 16, .45); border-radius: 3px; background: rgba(255, 240, 200, .35); }
+#torneio-dia h3 { font-size: 1.25rem; } #torneio-dia small { font-size: .85em; } #torneio-dia button { margin-top: auto; min-height: 44px; }
+#torneio-dia ol li { display: flex; gap: 8px; text-align: left; } #torneio-dia .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #torneio-dia b { font-weight: 400; font-variant-numeric: tabular-nums; }
+#torneio-vagas { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 12px; } #torneio-vagas > span { display: flex; align-items: center; gap: 5px; } #torneio-vagas .rosto { width: 26px; }
+#torneio-codigo:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: 10px; } #torneio-codigo label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; } #torneio-codigo input { text-transform: uppercase; letter-spacing: .2em; text-align: center; min-width: 0; }
+#torneio-ajuste { display: grid; gap: 6px; } #torneio-ajuste button { min-height: 44px; }
+#torneio-fases small { font-size: .8em; }
+#torneio-perfil:not([hidden]) { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; text-align: left; }
 #torneio .rosto { width: 32px; }
 #torneio-gente { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; }
 #torneio-gente li { display: flex; align-items: center; gap: 6px; } #torneio-gente .caiu { opacity: .5; }
@@ -288,6 +293,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #torneio-chave .venceu { background: rgba(60, 120, 40, .28); } #torneio-chave .perdeu { opacity: .6; } #torneio-chave .direto { opacity: .6; }
 #torneio-chave .ponteiro { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; } #torneio-chave .ponteiro i { display: block; height: 100%; background: var(--urucum); transform-origin: left; }
 #torneio > .botoes { position: sticky; bottom: -18px; z-index: 1; margin: 0 -22px -18px; padding: 4px 22px 14px; background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; }
+#regras { width: min(560px, calc(100vw - 24px)); } #regras[open] { display: grid; gap: 10px; } #regras ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; text-align: left; }
 #campeoes { width: min(460px, calc(100vw - 24px)); } #campeoes[open] { display: grid; gap: 10px; }
 #campeoes .opcoes button { flex: 1; min-height: 44px; } #campeoes p { margin: 0; } #campeoes p:empty { display: none; }
 @media (max-aspect-ratio: 1/1) { #abrir-vida { padding: 2px; border-radius: 50%; } #abrir-vida span { display: none; } }

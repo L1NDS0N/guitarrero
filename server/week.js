@@ -129,7 +129,7 @@ export class Week {
   #show(conn) {
     const now = this.clock(), w = this.#week(weekOf(now, this.rules).id), me = conn.week, { tries, spots, star, daily, spare } = this.rules;
     const phase = now < w.sunday ? 'dias' : now < w.id ? 'final' : 'fim', day = Math.floor((now - w.start) / DAY), face = p => w.people.get(p);
-    const m = { t: 'week', now, phase, day, tries, spots, star, end: w.id, next: w.next, last: this.last, ...(conn.crown && { crown: true }) };
+    const m = { t: 'week', now, phase, day, tries, spots, star, count: daily.length, midnight: w.start + DAY, end: w.id, next: w.next, last: this.last, ...(conn.crown && { crown: true }) };
     const len = s => songs.get(s).length_ms + spare;
     if (phase === 'dias') {
       m.until = w.start + (day + 1) * DAY;

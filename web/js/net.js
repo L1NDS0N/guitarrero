@@ -8,8 +8,8 @@ export class Net {
     this.room = null;             // {room, key} para voltar depois de uma queda
     this.name = '';
     this.queue = [];
-    this.watch = false;           // com a tela dos torneios aberta
-    this.cup = null;              // {name, pic, key}: o lugar no torneio, para voltar depois de uma queda
+    this.watch = null;            // o pedido que acompanha o torneio da semana, com a tela dele aberta ou uma tentativa em andamento
+    this.cup = null;              // {name, pic, code, key}: o lugar no torneio entre amigos, para voltar depois de uma queda
   }
 
   get open() { return this.ws?.readyState === 1; }
@@ -23,7 +23,7 @@ export class Net {
     ws.onopen = () => {
       if (this.room) this.send({ t: 'join', name: this.name, room: this.room.room, key: this.room.key });
       if (this.cup) this.send({ t: 'cup-enter', ...this.cup });
-      else if (this.watch) this.send({ t: 'cups' });
+      if (this.watch) this.send(this.watch);
       this.queue.splice(0).forEach(m => this.send(m));
       if (!this.room) this.clock.clear();
       for (let i = 0; i < 6; i++) setTimeout(() => ws === this.ws && this.ping(), i * 150);
@@ -35,7 +35,7 @@ export class Net {
       const m = JSON.parse(e.data);
       if (m.t === 'pong') return this.clock.add(m.c, m.s, performance.now());
       if (m.t === 'room') { if (this.lostAt) { this.lostAt = 0; this.on('back'); } this.room = { room: m.room, key: m.key }; }
-      if (m.t === 'cup' || m.t === 'cups') this.lostAt = 0;
+      if (m.t === 'cup' || m.t === 'week') this.lostAt = 0;
       if (m.t === 'err' && m.code === 'sala') this.room = null;
       this.on(m.t, m);
     };
@@ -44,9 +44,9 @@ export class Net {
       this.ws = null;
       clearInterval(this.beat);
       const cup = this.cup || this.watch, failed = !this.room && !cup || e.code >= 4000, patience = cup ? 120000 : 20000;      // no torneio, dá tempo de o servidor reiniciar
-      if (failed) { this.room = this.cup = null; this.watch = false; this.lostAt = 0; this.queue = []; return this.on('lost'); }
+      if (failed) { this.room = this.cup = null; this.watch = null; this.lostAt = 0; this.queue = []; return this.on('lost'); }
       this.lostAt ||= Date.now();
-      if (Date.now() - this.lostAt > patience) { this.room = this.cup = null; this.watch = false; this.lostAt = 0; return this.on('lost'); }
+      if (Date.now() - this.lostAt > patience) { this.room = this.cup = null; this.watch = null; this.lostAt = 0; return this.on('lost'); }
       setTimeout(() => (this.room || this.cup || this.watch) && this.connect(), 1200);
     };
   }

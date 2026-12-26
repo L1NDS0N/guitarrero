@@ -38,7 +38,7 @@ export class Cloud {
     const got = this.read(), before = text(s.pack), now = Date.now() + s.skew, set = s.pack.set ??= {};
     // Sem lembrança do ajuste mas com ele na conta (jogo recém-atualizado): vale o da conta
     for (const k of SETTINGS) if (got.set[k] !== undefined && got.set[k] !== s.last[k] && (k in s.last || !set[k])) { s.last[k] = got.set[k]; set[k] = [got.set[k], Math.max(now, (set[k]?.[1] ?? 0) + 1)]; }
-    s.pack = merge(s.pack, { v: 1, best: got.best, seen: got.seen });
+    s.pack = merge(s.pack, { v: 1, best: got.best, seen: got.seen, got: got.got });
     if (text(s.pack) !== before) { s.dirty = true; return true; }
     return false;
   }

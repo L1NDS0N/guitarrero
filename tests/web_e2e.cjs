@@ -28,7 +28,7 @@ const server = http.createServer((q, r) => {
 
 function data() {                                           // notas válidas e cópia igual à fonte
   const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/catalog.json')));
-  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', 'apresenta.json', ...cat.songs.map(s => s.chart)])
+  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', 'apresenta.json', 'vida.json', ...cat.songs.map(s => s.chart)])
     assert.deepStrictEqual(fs.readFileSync(path.join(ROOT, 'shared', f)), fs.readFileSync(path.join(WEB, 'data', f)), `${f}: web/data diferente de shared`);
   for (const s of cat.songs) {
     const ch = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared', s.chart)));
@@ -91,6 +91,21 @@ async function begin(p, title, diff, lanes, speed = '1.0x') {
 }
 const part = (id, x) => { const raw = fs.readFileSync(path.join(SONGS, `songs/${id}.mp3`)); return raw.subarray(0, Math.floor(raw.length * x)); };      // só o começo: converte mais depressa
 const at = (p, ms) => p.waitForFunction(t => guitarrero.now() > t, ms, { timeout: 70000 });
+/** Cada texto dentro da largura e inteiro, e nada por cima de nada: o que a foto mostraria. */
+const tidy = (p, root) => p.evaluate(root => {
+  const top = document.querySelector(root), bad = [], box = e => e.getBoundingClientRect(), who = e => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : e.className ? `.${e.className}` : ''} "${e.textContent.trim().slice(0, 24)}"`, r = box(top);
+  const seen = [...top.querySelectorAll('*')].filter(e => e.checkVisibility() && box(e).width && box(e).height);
+  for (const e of seen) {
+    const b = box(e);
+    if (b.left < r.left - 2 || b.right > r.right + 2) bad.push(`sai da largura: ${who(e)}`);
+    if (!e.children.length && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).textOverflow !== 'ellipsis') bad.push(`texto cortado: ${who(e)}`);
+  }
+  for (const e of [top, ...seen]) {
+    const kids = [...e.children].filter(k => seen.includes(k) && k.tagName !== 'I' && !['absolute', 'fixed'].includes(getComputedStyle(k).position) && getComputedStyle(k).display !== 'inline');
+    kids.forEach((a, i) => kids.slice(i + 1).forEach(c => { const x = box(a), y = box(c), w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top); if (w > 3 && h > 3 && a.tagName !== 'CANVAS' && c.tagName !== 'CANVAS') bad.push(`em cima: ${who(a)} e ${who(c)}`); }));
+  }
+  return bad.slice(0, 8);
+}, root);
 const shot = (p, n) => p.screenshot({ path: path.join(OUT, `${n}.png`) });
 // Segura a conversão no começo, para o teste agir durante ela; free() deixa seguir. Sem isso, numa máquina rápida ela acaba antes
 const hold = p => p.evaluate(() => { const W = Worker, wait = []; window.Worker = class extends W { postMessage(...a) { wait.push(() => super.postMessage(...a)); } }; window.free = () => { window.Worker = W; for (const go of wait) go(); }; });
@@ -147,8 +162,8 @@ const stat = p => p.evaluate(() => { const g = guitarrero.play; return { hits: g
 
 const cases = {
   async 'meu progresso'() {
-    const song = 'coco-do-lobisomem', own = { score: 10, stars: 1, pct: 5 };
-    const a = await open('', { kept: { ...SEEN, speed: 2, offset: 120, tab: 'Minha aba', best: { [`${song}/1/5/2`]: { score: 9000, stars: 3, pct: 81 }, [`${song}/0/5`]: { score: 700, stars: 4, pct: 70 }, 'meu-abc1/1/5/2': own } } });
+    const song = 'coco-do-lobisomem', own = { score: 10, stars: 1, pct: 5 }, prized = (id, frag) => JSON.stringify({ prize: { v: 1, frag, got: [id], day: 0, met: [], wear: [] } }), prize = p => p.evaluate(() => { const { got, frag } = guitarrero.vida.prize; return [...got].sort().concat(frag); });
+    const a = await open('', { kept: { ...SEEN, speed: 2, offset: 120, tab: 'Minha aba', best: { [`${song}/1/5/2`]: { score: 9000, stars: 3, pct: 81 }, [`${song}/0/5`]: { score: 700, stars: 4, pct: 70 }, 'meu-abc1/1/5/2': own } }, before: p => p.addInitScript(o => { localStorage.vida ??= o; }, prized('estreia', 3)) });
     const sent = []; a.on('request', r => { if (r.url().includes('/conta/')) sent.push({ url: r.url(), key: r.headers().authorization, body: r.postData() }); });
     assert.strictEqual((await kept(a)).conta, null, 'só liga quem quer');
     await vault(a); await shot(a, 'conta-fora'); await a.click('#nuvem-ligar'); await told(a, /Pronto/); await shot(a, 'conta-dentro');
@@ -159,12 +174,13 @@ const cases = {
     // Outro aparelho entra com o código digitado de qualquer jeito: recorde maior de cada lado, ajuste da conta, atraso dele
     await a.click('#nuvem-outro');
     const code = await reading(a); await shot(a, 'conta-codigo');
-    const b = await open('', { viewport: { width: 780, height: 360 }, kept: { ...SEEN, name: 'Outra', speed: 0, offset: -30, best: { [`${song}/1/5/2`]: { score: 8000, stars: 5, pct: 78 }, [`${song}/3/5/2`]: { score: 50, stars: 1, pct: 20 } } } });
+    const b = await open('', { viewport: { width: 780, height: 360 }, kept: { ...SEEN, name: 'Outra', speed: 0, offset: -30, best: { [`${song}/1/5/2`]: { score: 8000, stars: 5, pct: 78 }, [`${song}/3/5/2`]: { score: 50, stars: 1, pct: 20 } } }, before: p => p.addInitScript(o => { localStorage.vida ??= o; }, prized('cem', 7)) });
     await vault(b); await b.fill('#nuvem-codigo', 'AAAA-AAAA'); await b.click('#nuvem-entrar button'); await told(b, /não vale/); await shot(b, 'conta-celular-fora');
     await b.fill('#nuvem-codigo', ` ${code.toLowerCase().replace('-', ' ')}`); await b.click('#nuvem-entrar button'); await told(b, /Pronto/); await shot(b, 'conta-celular');
     const two = (await kept(b)).opt;
     assert.deepStrictEqual([two.name, two.speed, two.offset, two.best[`${song}/1/5/2`], two.best[`${song}/3/5/2`].score, two.best[`${song}/0/5`].stars], [one.opt.name, 2, -30, { score: 9000, stars: 5, pct: 81 }, 50, 4]);
     assert(!('meu-abc1/1/5/2' in two.best), 'recorde de música que este aparelho não tem espera na conta');
+    assert.deepStrictEqual(await prize(b), ['cem', 'estreia', 7], 'conquista da conta chega, e os fragmentos são de cada aparelho');
     await quiet(b);
     // Os dois mudam sem se ver: ajuste diferente em cada um, e nada se perde
     await b.click('#fechar-nuvem'); await option(b, '#menu', 'Cor do acorde'); await b.evaluate(() => dispatchEvent(new Event('visibilitychange')));
@@ -174,6 +190,7 @@ const cases = {
     await option(a, '#menu', 'Letra');
     await b.reload(); await b.waitForFunction(() => window.guitarrero?.screen === 'menu'); await b.waitForTimeout(2500); await quiet(b);
     await a.reload(); await a.waitForFunction(() => window.guitarrero?.screen === 'menu' && !JSON.parse(localStorage.guitarrero).tint, null, { timeout: 20000 }); await quiet(a);
+    assert.deepStrictEqual(await prize(a), ['cem', 'estreia', 3]);
     assert.strictEqual((await kept(a)).opt.lyrics, false); assert.strictEqual((await kept(a)).opt.best[`${song}/3/5/2`].score, 50);
     // Mudou e fechou antes de o jogo olhar: ao abrir, vale o que a pessoa fez, e não o que estava na conta
     await a.evaluate(() => { addEventListener('pagehide', () => { const o = JSON.parse(localStorage.guitarrero); o.strings = false; localStorage.guitarrero = JSON.stringify(o); }); }); await a.reload(); await a.waitForFunction(() => window.guitarrero?.screen === 'menu'); await a.waitForTimeout(2500);
@@ -248,6 +265,10 @@ const cases = {
     assert(said(['legend'], await p.textContent('#fim-titulo')), 'frase de lenda');
     assert(said(['star', 'combo'], await p.evaluate(() => guitarrero.saying)), 'frase de fogo ou combo');
     assert.strictEqual(s.hits, s.total); assert.strictEqual(s.misses, 0);
+    assert.deepStrictEqual(await p.locator('#fim .cores b').allTextContents(), Array(6).fill('100%'));
+    assert.match(await p.textContent('#fim .caminho'), /Nenhum trecho deu trabalho/); assert(await p.textContent('#fim-quem strong'));
+    assert(p.urls.includes('/assets/cem.mp3'), 'som dos 100%');
+    assert.strictEqual(await p.evaluate(() => localStorage.vida), undefined, 'o robô não conta nas estatísticas');
     return [p, `${s.hits}/${s.total} notas em 6 trilhas a 1.5x, ${fps.toFixed(0)} fps`];
   },
   async teclado() {                                         // teclas de verdade, com três notas puladas; pausa no meio
@@ -293,6 +314,9 @@ const cases = {
     await shot(p, 'fim-de-jogo');
     assert(said(['over'], await p.textContent('#fim-titulo')), 'frase de fim de jogo');
     assert(said(['danger'], await p.evaluate(() => guitarrero.saying)), 'frase do vermelho');
+    const kept = await p.evaluate(() => JSON.parse(localStorage.vida));
+    assert(kept.life.n === 1 && !kept.life.done && !kept.life.hits && kept.life.notes > 5 && kept.last[0][2] === 'Rock da Mula sem Cabeça', JSON.stringify(kept));
+    assert.match(await p.textContent('#fim .caminho'), /Trecho mais difícil: 0:0\d a/);
     await p.getByRole('button', { name: 'Escolher outra' }).click();
     assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'musicas');
     return [p, 'sem tocar, fim de jogo e volta à lista'];
@@ -324,6 +348,40 @@ const cases = {
     const s = await stat(p);
     assert(s.hits >= 8 && s.misses === 0, JSON.stringify(s));
     return [p, `${s.hits} notas com L1 e R1, sem erro`];
+  },
+  async luas() {                                            // controle de manche: meia-lua com meio giro, a que passa não custa nada, e para cima no giro não é Star Power
+    (await import('./moons_test.mjs')).check();
+    const p = await open('', { before: q => q.addInitScript(() => {
+      window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      const lying = { ...pad, axes: [0, 0, 0, 0], buttons: pad.buttons.map(() => ({ pressed: false, value: 0 })) };
+      navigator.getGamepads = () => [window.on ? window.rest ? lying : pad : null];
+    }) });
+    await begin(p, 'Baião do Quintal', 'Fácil', 5);
+    assert.strictEqual(await p.evaluate(() => { const m = guitarrero.moons; return m.list.length === 4 && m.list.every(x => m.of(x.n) === 0); }), true, 'sem controle, as notas são as de sempre');
+    await p.evaluate(() => {
+      window.on = true; pad.buttons[6].pressed = true; setTimeout(() => { pad.buttons[6].pressed = false; }, 40);
+      const g = guitarrero, done = new Set(), real = g.play.star.bind(g.play);
+      window.stars = 0; g.play.star = () => { stars++; return real(); };
+      setInterval(() => {
+        const now = g.now(), m = g.moons, w = m.next;
+        for (const n of g.play.notes) if (!done.has(n) && n.ms <= now) { done.add(n); [6, 4, 5, 7, 0].forEach((k, l) => { if (n.mask >> l & 1) { pad.buttons[k].pressed = true; setTimeout(() => { pad.buttons[k].pressed = false; }, 60); } }); }
+        const k = w && m.i !== 1 ? (now - w.n.ms - 60) / 400 : -1;      // a segunda passa sem giro
+        pad.axes = k > 0 && k < 1.4 ? [Math.sin(Math.min(1, k) * Math.PI), -Math.cos(Math.min(1, k) * Math.PI), 0, 0] : [0, 0, 0, 0];
+      }, 4);
+    });
+    await p.waitForFunction(() => { const m = guitarrero.moons; return m.next && m.next.n.ms - guitarrero.now() < 350; }, null, { timeout: 40000 }); await shot(p, 'lua-vem');
+    assert.match(await p.evaluate(() => guitarrero.saying), /Gire o manche/);
+    await p.waitForFunction(() => guitarrero.moons.hand && guitarrero.moons.part > 0.3, null, { polling: 5 }); await shot(p, 'lua-giro');
+    await p.waitForFunction(() => guitarrero.moons.count === 1); await shot(p, 'lua-valeu');
+    await p.waitForFunction(() => guitarrero.moons.i === 3, null, { timeout: 60000 });
+    const s = await stat(p), m = await p.evaluate(() => ({ count: guitarrero.moons.count, stars }));
+    assert.deepStrictEqual(m, { count: 2, stars: 0 }); assert(s.misses === 0 && s.hits > 40, JSON.stringify(s));
+    assert(p.urls.some(u => /luas\.webp$/.test(u)), 'desenho da lua');
+    const moons = on => p.waitForFunction(on => guitarrero.moons.on === on, on, { timeout: 5000 });
+    await p.evaluate(() => { window.on = false; }); await moons(false);        // o controle saiu
+    await p.evaluate(() => { window.on = true; }); await moons(true);
+    await p.evaluate(() => { window.rest = true; }); await p.keyboard.press('KeyS'); await moons(false);      // no teclado, com o controle largado
+    return [p, `duas de três, ${s.hits} notas sem erro`];
   },
   async celular() {                                         // toque na esteira, tela de celular deitada e em pé
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -604,7 +662,7 @@ const cases = {
     await a.click('#abrir-duelo');
     const drawn = await a.inputValue('#apelido');
     assert(drawn.length > 2 && drawn.length <= 20, drawn);
-    assert(await a.evaluate(() => !JSON.stringify(localStorage).includes(document.querySelector('#apelido').value)), 'nome só vale depois de entrar numa sala');
+    assert(await a.evaluate(() => { const o = JSON.parse(localStorage.guitarrero); return !o.name && o.nick === document.querySelector('#apelido').value; }), 'o sorteado fica guardado, mas só vale lá fora depois de entrar numa sala');
     await a.click('#sortear'); assert.notStrictEqual(await a.inputValue('#apelido'), drawn);
     await a.click('#rosto'); await a.click('[data-rosto=saci]');
     assert.strictEqual(await a.locator('#rostos [aria-pressed=true]').count(), 1);
@@ -1108,7 +1166,7 @@ const cases = {
     await p.waitForFunction(() => /2 músicas prontas/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
     assert.match(await p.textContent('#estudio-aviso'), /texto: O navegador não abriu/);
     const fields = () => p.locator('#estudio-lista li').evaluateAll(l => l.map(e => [...e.querySelectorAll('input, select')].map(f => f.value).join('/')));
-    assert.deepStrictEqual(await fields(), ['Forró da Vó/Zé do Quintal/Minhas músicas', 'Frevo Novo/Trio/Minhas músicas']);
+    assert.deepStrictEqual(await fields(), ['Forró da Vó/Zé do Quintal//Minhas músicas', 'Frevo Novo/Trio//Minhas músicas']);
     await p.getByLabel('Aba de Forró da Vó').selectOption('Forró do Quintal');
     await p.getByLabel('Aba de Frevo Novo').selectOption('+');
     await p.getByLabel('Nome da aba nova').fill('Festa');
@@ -1170,7 +1228,7 @@ const cases = {
     await p.waitForFunction(() => document.querySelectorAll('#estudio-lista li').length === 1);
     await p.setInputFiles('#estudio-copia', copy);
     await p.waitForFunction(() => /1 música voltou/.test(document.querySelector('#estudio-aviso').textContent));
-    assert.deepStrictEqual(await fields(), ['Forró da Vó/Zé do Quintal/Forró do Quintal', 'Frevo Novo/Trio/Festa']);
+    assert.deepStrictEqual(await fields(), ['Forró da Vó/Zé do Quintal//Forró do Quintal', 'Frevo Novo/Trio//Festa']);
     await p.setInputFiles('#estudio-copia', { name: 'x.zip', mimeType: 'application/zip', buffer: Buffer.from('não é cópia nenhuma, só um texto') });
     await p.waitForFunction(() => /não é uma cópia/.test(document.querySelector('#estudio-aviso').textContent));
     // Disco de PS1 com as duas músicas da pessoa e uma do jogo
@@ -1201,6 +1259,110 @@ const cases = {
   async 'edição'() {                                        // contas do editor, sem tela; Edit.java repete o roteiro
     const p = await open();
     return [p, (await import('./edit_test.mjs')).check()];
+  },
+  async 'por artista'() {                                   // músicas que chegaram sem gênero: lê do som guardado, e cada uma cai na aba sozinha
+    (await import('./tags_test.mjs')).check();
+    const p = await open(''), names = () => p.evaluate(() => { return [...document.querySelectorAll('#estudio-lista select')].map(s => s.selectedOptions[0].textContent); });
+    await p.evaluate(async chart => {
+      const s = await import('/js/studio.js'), f = (id, t) => [...new TextEncoder().encode(id), 0, 0, 0, t.length + 1, 0, 0, 0, ...new TextEncoder().encode(t)];
+      for (const [i, [artist, genre, tab]] of [['OS PARALAMAS', 'Hard Rock'], ['Os Paralamas', 'Forró'], ['Outra', 'Grunge'], ['Os Paralamas', 'Rock', 'Festa']].entries()) {
+        const body = [...f('TPE1', artist), ...f('TCON', genre.replace('ó', 'o'))], x = await s.receive({ file: `${i}.mp3|1`, ms: 50000, title: `Música ${i}`, artist: '' }, new Blob([new Uint8Array([73, 68, 51, 3, 0, 0, 0, 0, 0, body.length, ...body, ...Array(20).fill(0)])]), chart, i);
+        await s.save({ ...x, tab: tab ?? 'Minhas músicas' });
+      }
+    }, JSON.parse(fs.readFileSync(path.join(SONGS, 'charts/coco-do-lobisomem.json'))));
+    await p.reload(); await p.getByRole('button', { name: 'Minhas Músicas' }).click();
+    const want = async w => { for (const end = Date.now() + 15000; JSON.stringify(await names()) !== JSON.stringify(w);) { assert(Date.now() < end, JSON.stringify(await names())); await p.waitForTimeout(100); } };
+    await want(['OS PARALAMAS (sozinha)', 'OS PARALAMAS (sozinha)', 'Minhas músicas', 'Festa']);
+    await shot(p, 'por-artista');
+    await p.selectOption('#estudio-ordem', 'genero');
+    await want(['Rock (sozinha)', 'Minhas músicas', 'Rock (sozinha)', 'Festa']);
+    await p.getByLabel('Gênero de Música 1').fill('Punk Rock'); await p.getByLabel('Gênero de Música 0').fill('Punk'); await p.getByLabel('Gênero de Música 0').press('Enter');
+    await want(['Punk (sozinha)', 'Punk (sozinha)', 'Minhas músicas', 'Festa']);
+    await p.reload(); await p.getByRole('button', { name: 'Minhas Músicas' }).click();
+    await want(['Punk (sozinha)', 'Punk (sozinha)', 'Minhas músicas', 'Festa']);
+    await p.selectOption('#estudio-ordem', 'aba');
+    await want(['Minhas músicas', 'Minhas músicas', 'Minhas músicas', 'Festa']);
+    await p.evaluate(async chart => {                        // a capa que veio no arquivo aparece no lugar da turma
+      const s = await import('/js/studio.js'), c = Object.assign(document.createElement('canvas'), { width: 300, height: 300 }), g = c.getContext('2d'), word = n => [n >>> 24, n >> 16 & 255, n >> 8 & 255, n & 255];
+      g.fillStyle = '#c22'; g.fillRect(0, 0, 300, 300); g.fillStyle = '#fff'; g.fillRect(100, 100, 100, 100);
+      const pic = new Uint8Array(await (await new Promise(ok => c.toBlob(ok))).arrayBuffer()), n = pic.length + 13, all = n + 10;
+      await s.receive({ file: 'capa.mp3|9', ms: 50000, title: 'Com Capa', artist: 'Alguém' }, new Blob([new Uint8Array([73, 68, 51, 3, 0, 0, all >> 21 & 127, all >> 14 & 127, all >> 7 & 127, all & 127, ...new TextEncoder().encode('APIC'), ...word(n), 0, 0, 0, ...new TextEncoder().encode('image/png'), 0, 3, 0, ...pic])]), chart, 9);
+    }, JSON.parse(fs.readFileSync(path.join(SONGS, 'charts/coco-do-lobisomem.json'))));
+    await p.reload(); await p.getByRole('button', { name: 'Jogo Rápido' }).click();
+    assert.match(await p.getAttribute('.retrato img', 'src'), /turma/);
+    await p.locator('#lista').getByRole('button', { name: /Com Capa/ }).click();
+    await p.waitForFunction(() => { const i = document.querySelector('.retrato.capa img'); return i?.src.startsWith('data:image/png') && i.naturalWidth === 300; });
+    assert.strictEqual(await p.getAttribute('.retrato img', 'alt'), 'Capa de Com Capa'); await shot(p, 'capa');
+    await p.locator('#lista').getByRole('button', { name: /Música 1/ }).click();
+    await p.waitForFunction(() => /turma/.test(document.querySelector('.retrato:not(.capa) img')?.src));
+    return [p, 'artista, gênero, correção à mão, sem organizar; a aba da pessoa não muda; a capa do arquivo no quadro'];
+  },
+  async 'página da pessoa'() {                               // com meses de jogo guardados: números, treino, conquistas, estante e rosto
+    const { steps } = (await import('./life_test.mjs')).check(), k = steps.filter(s => s.want).length - 1, all = steps.slice(0, k + 1).map(s => s.last).reverse().slice(0, 100);
+    const now = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000), life = JSON.parse(steps[k].want.life), by = now - steps[k].today, had = JSON.parse(steps[k].want.prize);
+    for (const d of life.days) d[0] += by;
+    for (const s of life.songs) s[6] += by;
+    all.forEach((x, i) => { x[0] = Math.floor(Date.now() / 1000) - i * 20000; });
+    const seed = JSON.stringify({ life, last: all, prize: { ...had, frag: 23, day: now, met: [], wear: [] } });
+    const p = await open('', { before: p => p.addInitScript(s => { localStorage.vida ??= s; }, seed) }), who = await p.textContent('#abrir-vida span');
+    await shot(p, 'menu-rosto');
+    await p.keyboard.press('ArrowRight'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'abrir-vida');
+    await p.keyboard.press('Enter');
+    assert.strictEqual(await p.inputValue('#vida input'), who);
+    assert.strictEqual(await p.locator('#vida .metas li').count(), 3); assert.strictEqual(await p.locator('#vida .recentes li').count(), 8);
+    assert.match(await p.textContent('#vida .fatos'), new RegExp(`Partidas${life.n}`));
+    await shot(p, 'vida-jornada'); assert.deepStrictEqual(await tidy(p, '#vida'), [], 'jornada');
+    const tab = n => p.getByRole('tab', { name: n }).click();
+    await tab('Treino'); assert.strictEqual(await p.locator('#vida .dias i').count(), 28); await shot(p, 'vida-treino'); assert.deepStrictEqual(await tidy(p, '#vida'), [], 'treino');
+    await tab('Conquistas'); assert.strictEqual(await p.locator('#vida .metas .feita').count(), had.got.length); await shot(p, 'vida-conquistas'); assert.deepStrictEqual(await tidy(p, '#vida'), [], 'conquistas');
+    await tab('Estante'); assert.strictEqual(await p.locator('#vida .estante li:not(.falta)').count(), 4); assert.match(await p.textContent('#vida .estante'), /3 de 5/); await shot(p, 'vida-estante'); assert.deepStrictEqual(await tidy(p, '#vida'), [], 'estante');
+    await tab('Rosto');
+    await p.locator('[data-adorno=palha]').click(); await p.locator('[data-adorno=couro]').click(); await p.locator('[data-adorno=escuros]').click();       // um chapéu só
+    assert.deepStrictEqual(await p.evaluate(() => JSON.parse(localStorage.vida).prize.wear), ['couro', 'escuros']);
+    await p.locator('[data-cara=coruja]').click(); await shot(p, 'vida-rosto'); assert.deepStrictEqual(await tidy(p, '#vida'), [], 'rosto');
+    assert.match(await p.locator('#abrir-vida canvas').getAttribute('aria-label'), /Coruja, Chapéu de couro, Óculos escuros/);
+    await p.fill('#vida input', 'Zé  da<b> Viola'); await p.keyboard.press('Tab');
+    assert.strictEqual(await p.textContent('#abrir-vida span'), 'Zé dab Viola'); assert.strictEqual(await p.inputValue('#apelido'), 'Zé dab Viola');
+    assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.guitarrero).name ?? ''), '', 'trocar o nome aqui não o manda para fora');
+    await p.click('#fechar-vida'); await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    assert.match(await p.locator('#abrir-vida canvas').getAttribute('aria-label'), /Coruja, Chapéu/);
+    for (const [name, width, height] of [['deitado', 640, 360], ['em-pe', 390, 844]]) {
+      await p.setViewportSize({ width, height }); await shot(p, `menu-rosto-${name}`);
+      const on = await p.evaluate(() => { const a = document.querySelector('#abrir-vida').getBoundingClientRect(); return ['#itens', '#logo', '#menu h1', '#menu img', '#menu .linha'].flatMap(q => [...document.querySelectorAll(q)]).filter(e => { const b = e.getBoundingClientRect(); return b.width && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top; }).map(e => e.id || e.className || e.tagName); });
+      assert.deepStrictEqual(on, [], `${name}: o rosto no menu cobre outra coisa`);
+      await p.click('#abrir-vida');
+      for (const t of ['Jornada', 'Treino', 'Conquistas', 'Estante', 'Rosto']) { await tab(t); await shot(p, `vida-${t.toLowerCase()}-${name}`); assert.deepStrictEqual(await tidy(p, '#vida'), [], `${name}, ${t}`); }
+      const wide = await p.evaluate(() => { const m = document.querySelector('#vida .miolo'), d = document.querySelector('#vida'); return m.scrollWidth > m.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1 || m.clientHeight < 120; });
+      assert(!wide, `${name}: a página não cabe`);
+      await p.click('#fechar-vida');
+    }
+    return [p, `${life.n} partidas guardadas, ${had.got.length} conquistas, 4 suvenires, um adorno por lugar, e o nome não sai do aparelho`];
+  },
+  async 'resumo da partida'() {                              // a mão erra o roxo e atrasa: o resumo diz, a vida guarda e a meta cumpre
+    const p = await open('', { kept: { ...SEEN, name: '', nick: 'Bode Arretado', pic: 'saci' } });
+    await begin(p, 'Coco do Lobisomem', 'Difícil', 6);
+    await p.evaluate(() => { const g = guitarrero, real = g.play.step.bind(g.play); g.play.step = (now, h, d, s) => { let down = 0; for (const n of g.play.notes) if (!n.st && n.ms + 45 <= now && !(n.mask >> 5 & 1)) down |= n.mask; real(now, h | down, d | down, s); }; });
+    await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 70000 });
+    await p.waitForTimeout(400);
+    await shot(p, 'resumo');
+    assert.deepStrictEqual(await tidy(p, '#fim'), [], 'resumo');
+    assert.deepStrictEqual(await p.evaluate(() => { const f = document.querySelector('#fim'); return [f.scrollHeight - f.clientHeight > 1, f.clientHeight, f.scrollHeight]; }).then(l => l[0] ? l : []), [], 'na tela cheia cabe sem rolar');
+    const got = await p.evaluate(() => ({ hits: guitarrero.play.hits, all: guitarrero.play.notes.length, failed: guitarrero.play.failed, o: JSON.parse(localStorage.vida), worst: document.querySelector('#fim .cores .pior small')?.textContent, text: document.querySelector('#fim').textContent }));
+    assert(!got.failed && got.hits < got.all, JSON.stringify(got));
+    assert.strictEqual(got.worst, 'roxo'); assert.match(got.text, /Bode Arretado/); assert.match(got.text, /Tarde [1-9]/); assert.match(got.text, /Trecho mais difícil/);
+    assert.match(got.text, /Conquista: Primeira lenha/); assert.strictEqual(got.o.life.done, 1); assert(got.o.last[0][9] >= 40 && got.o.last[0][9] < 90, `fora da hora: ${got.o.last[0][9]}`);
+    for (const [name, width, height] of [['deitado', 640, 360], ['em-pe', 390, 844]]) {
+      await p.setViewportSize({ width, height }); await shot(p, `resumo-${name}`);
+      const out = await p.evaluate(() => { const b = document.querySelector('#fim .recomecar').getBoundingClientRect(), f = document.querySelector('#fim'); return [f.scrollWidth - f.clientWidth, b.bottom - innerHeight, f.scrollHeight - f.clientHeight, ...[...f.children].filter(e => e.offsetHeight).map(e => `${e.id} ${Math.round(e.getBoundingClientRect().top)}+${e.offsetHeight}`)]; });
+      assert(out[0] <= 1 && (name !== 'deitado' || out[1] <= 0 && out[2] <= 1), `${name}: não cabe: ${out}`);
+      const [low, hit] = await p.evaluate(() => { const b = document.querySelector('#fim-solo .recomecar').getBoundingClientRect(), f = document.querySelector('#fim').getBoundingClientRect(); return [b.bottom - Math.min(innerHeight, f.bottom), document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)?.className]; });
+      assert(low <= 0 && /recomecar/.test(hit), `${name}: Tocar de novo cortado: ${low}, ${hit}`);
+      await p.evaluate(() => { document.querySelector('#fim').scrollTop = 1e6; });       // no fim, os botões não cobrem nada
+      assert.deepStrictEqual(await tidy(p, '#fim'), [], name);
+    }
+    await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#fim-solo .recomecar');
+    await p.waitForFunction(() => guitarrero.screen === 'jogo');
+    return [p, `${got.hits} de ${got.all}, roxo é o pior, ${got.o.last[0][9]} ms atrasado; conquista e meta na hora`];
   },
   async 'instrumentos'() {                                  // a pergunta ao trazer, a troca, o que ficou para depois, a falta de internet e a cópia
     const p = await open(''), row = p.locator('#estudio-lista li').first(), told = t => p.waitForFunction(t => new RegExp(t).test(document.querySelector('#estudio-aviso').textContent), t, { timeout: 90000 });

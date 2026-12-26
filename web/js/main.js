@@ -33,6 +33,7 @@ import { Vida } from './vida.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
 import { cleanScreen } from './clean.js';
+import { able as hears, tunerScreen } from './tuner.js';
 import { Motion } from './motion.js';
 import { drawCue } from './cue.js';
 
@@ -953,6 +954,7 @@ async function setupStudio() {
   };
   setupDisc();
   setupClean();
+  setupTuner();
   setupFix();
   own = await studio.list();
   studio.fill(own).then(n => { if (n && !document.activeElement?.closest('#estudio-lista')) mergeOwn(); });
@@ -1049,6 +1051,12 @@ function setupClean() {
     },
   });
   for (const b of document.querySelectorAll('.abrir-opcoes')) b.addEventListener('click', () => { $('#opcoes .abrir-limpeza').hidden = screen !== 'menu'; });
+}
+/** Afinar a voz (#76): só pelo menu, para nunca disputar o microfone com a voz da sala. */
+function setupTuner() {
+  const held = () => (match || room || loading || screen !== 'menu' ? 'Saia da partida ou da sala para afinar a voz.' : '');
+  if (hears()) tunerScreen({ opt, store, held, quiet: on => snd.ambience(!on && onMenu()) });
+  for (const b of document.querySelectorAll('.abrir-opcoes')) b.addEventListener('click', () => { $('#abrir-afinar').hidden = !hears() || !!held(); });
 }
 
 /* ------------------------------------------------ toque */

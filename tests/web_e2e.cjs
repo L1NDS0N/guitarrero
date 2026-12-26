@@ -650,7 +650,7 @@ const cases = {
     await b.waitForFunction(() => /Guitarrista Arretado venceu/.test(document.querySelector('#fim-titulo').textContent));
     assert.strictEqual(await a.locator('#fim-dupla .rosto').count(), 2);
     await shot(b, 'rostos-fim');
-    await a.reload(); await menu(a, 'duelo');
+    await a.reload(); await a.waitForFunction(() => window.guitarrero?.screen === 'menu'); await menu(a, 'duelo');
     assert.strictEqual(await a.inputValue('#apelido'), 'Guitarrista Arretado');       // da outra vez é só confirmar
     return [a, 'sorteia, troca, guarda, e aparece na sala, na partida e no resultado'];
   },
@@ -942,7 +942,7 @@ const cases = {
       return JSON.stringify({ song, chart: f.chart, prev: f.prev, audio: [...h] });
     });
     const best = () => p.evaluate(() => Object.keys(JSON.parse(localStorage.guitarrero).best).filter(k => k.startsWith('meu-')));
-    const list = async () => { await p.waitForFunction(() => window.guitarrero?.screen === 'menu'); await studio(p, 'organizar'); };
+    const list = async () => { await p.waitForFunction(() => ['menu', 'musicas'].includes(window.guitarrero?.screen)); await studio(p, 'organizar'); };
     await studio(p, 'colocar');
     await p.setInputFiles('#estudio-arquivos', [{ name: 'Coco.mp3', mimeType: 'audio/mpeg', buffer: fs.readFileSync(path.join(demo, 'coco-do-lobisomem.mp3')) }]);
     await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });

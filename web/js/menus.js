@@ -37,7 +37,7 @@ export class Menus {
     if (act.turn) b.append(v);
     if (act.on) { b.setAttribute('role', 'switch'); b.setAttribute('aria-label', this.name(k)); }
     let was = false;                                       // com o dedo, tocar no nome mostra a legenda; no valor, ou de novo no nome, muda
-    b.onpointerdown = () => { was = this.now === k; };
+    b.onpointerdown = e => { was = this.now === k || e.pointerType === 'mouse'; };
     b.onfocus = () => this.pick(k);
     b.onpointermove = e => {                                // só o mouse que andou: a tela trocada debaixo de um mouse parado não rouba o foco do teclado
       const at = `${e.screenX},${e.screenY}`;

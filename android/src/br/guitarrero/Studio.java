@@ -28,7 +28,10 @@ final class Studio {
         Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused;
         /** Notas de cada instrumento pedido, com a banda separada antes; falta o que quase não toca. null: não dá neste aparelho, ou sem internet para baixar o separador. */
         default Map<String, JSONObject> band(File f, List<String> want, Says p) throws IOException, Transcriber.Refused { return null; }
+        /** O som inteiro, aos pedaços, com os canais e a taxa do arquivo: para o disco de PS1 (Burn). */
+        default void pcm(File f, Library.Progress p, Pcm to) throws IOException, Transcriber.Refused { throw new Transcriber.Refused("Este aparelho não abre o som."); }
     }
+    interface Pcm { void add(short[] pcm, int len, int channels, int rate) throws Transcriber.Refused; }
     static Map<String, JSONObject> charts(JSONObject o) { Map<String, JSONObject> m = new HashMap<>(); for (String k : PARTS) if (o.optJSONObject(k) != null) m.put(k, o.optJSONObject(k)); return m; }
 
     static final class Item {

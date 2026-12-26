@@ -331,6 +331,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public File own() { return getExternalFilesDir(null); }
     @Override public File studio() { File f = new File(getNoBackupFilesDir(), "estudio"); f.mkdirs(); return f; }
     @Override public File cache() { return getCacheDir(); }
+    @Override public Burn.Place place() { return new DeviceDisc(this); }
     @Override public File vault() { return new File(getNoBackupFilesDir(), "conta.json"); }        // a chave da conta não entra na cópia automática
     @Override public void copy(String s) {
         runOnUiThread(() -> {
@@ -456,6 +457,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public Studio.Decoder decoder() {
         return new Studio.Decoder() {
             @Override public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused { return new DeviceDecoder().decode(f, p); }
+            @Override public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { new DeviceDecoder().pcm(f, p, to); }
             @Override public java.util.Map<String, org.json.JSONObject> band(File f, java.util.List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
                 if (Build.VERSION.SDK_INT < 26 || !WebEar.able(MainActivity.this)) return null;
                 return WebEar.hear(MainActivity.this, both, f, new File(getNoBackupFilesDir(), "ouvido"), want, p);

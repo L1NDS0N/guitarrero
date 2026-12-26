@@ -7,7 +7,7 @@ const DAY = 864e5, MIN = 6e4, BODY = 49152;                                   //
 export const KEEP = 400, DEVICES = 8, CODE_MS = 5 * MIN, WRONG = 5;           // dias sem uso; aparelhos por conta; validade do código e erros que ele aguenta
 export const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';                  // sem I, L, O e U
 const KEY = /^[A-Za-z0-9_-]{43}$/, RESCUE = /^[0-9A-HJKMNP-TV-Z]{28}$/, CODE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
-const SITE = ['https://guitarrero-web.vercel.app', ...(process.env.SITE_ORIGINS ?? '').split(',').map(s => s.trim()).filter(Boolean)];
+const SITE = ['https://guitarrero-web.vercel.app', 'https://play-guitarrero.vercel.app', ...(process.env.SITE_ORIGINS ?? '').split(',').map(s => s.trim()).filter(Boolean)];
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 const digest = s => createHash('sha256').update(s).digest('hex'), tag = h => h.slice(0, 16);

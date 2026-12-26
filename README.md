@@ -264,7 +264,8 @@ Na web e no Android, a **vibração** já vem ligada, no celular ou no controle:
 | Corda arrebentada, fim de jogo | as mais fortes |
 
 **Luzes na batida** vem desligada. Na cor do acorde que está soando, um clarão discreto acende no horizonte e na borda da tela;
-o "IUUUH!" do erro aparece escrito. Pisca no máximo três vezes por segundo. As três ficam em **Opções**, no menu ou na pausa.
+o "IUUUH!" do erro aparece escrito. Pisca no máximo três vezes por segundo. As três ficam em **Opções**, no menu ou na pausa,
+junto de **Som aberto no fogo azul**, que desliga o eco da música enquanto a cachaça dura.
 
 <img src="docs/luzes.png" width="640" alt="Clarão avermelhado no horizonte, no acorde de dó, com o erro escrito">
 

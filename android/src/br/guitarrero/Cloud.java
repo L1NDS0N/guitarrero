@@ -29,7 +29,7 @@ final class Cloud {
     interface Done { void got(JSONObject r) throws JSONException, Refused; }
     static final class Refused extends Exception { Refused(String code) { super(code); } }
 
-    private static final String WORDS = "name pic vfx", NUMBERS = "diff lanes speed vvol", SWITCHES = "bar lyrics chords tint strings silent buzz hum split pulls vroom vduck";      // conferidos com server/pack.js
+    private static final String WORDS = "name pic vfx", NUMBERS = "diff lanes speed vvol", SWITCHES = "bar lyrics chords tint strings silent buzz hum wide split pulls vroom vduck";      // conferidos com server/pack.js
     private static final String ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     private static final int WAIT = 75000;                  // o servidor gratuito leva até um minuto para acordar
     static long soon = 20000;

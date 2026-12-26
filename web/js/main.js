@@ -49,7 +49,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
@@ -252,8 +252,8 @@ async function findLyrics(song) {
 const OPTIONS = [                                           // chave, nome, explicação
   ['bar', 'Barra de notas', 'O que você já tocou, no topo'], ['lyrics', 'Letra', 'Os versos no tempo da música'],
   ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
-  ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', 'Na batida, no erro e nas viradas'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
-  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'],
+  ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', navigator.vibrate ? 'Na batida, no erro e nas viradas' : 'Aqui, só em controle que vibra'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
+  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['wide', 'Som aberto no fogo azul', 'A música se espalha, com eco'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'],
   ...touch ? [['split', 'Só com os polegares', 'Duas notas juntas, uma de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
 function drawOptions() {
@@ -485,7 +485,7 @@ function frame(t) {
     moons.on = input.stick; input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
     play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
     if (!told && moons.busy(now)) { told = true; say('Gire o manche com a lua!', performance.now()); }
-    snd.wide(play.spOn);
+    snd.wide(play.spOn && opt.wide);
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);
     feel.step(bi, chart.beats[bi], chart.barSet.has(bi), now, play);

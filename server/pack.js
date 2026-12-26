@@ -7,7 +7,7 @@ const name = v => typeof v === 'string' && v.length >= 2 && v.length <= 20 && v 
 // Ajustes que sobem. Ficam no aparelho: atraso do som, microfone, nitidez, controles, "menos movimento" e as abas do Estúdio
 export const SETTINGS = new Map(Object.entries({
   name, pic: word, vfx: word, diff: one([0, 1, 2, 3]), lanes: one([2, 3, 4, 5, 6]), speed: one([0, 1, 2]), vvol: v => whole(v, 0, 100),
-  bar: bool, lyrics: bool, chords: bool, tint: bool, strings: bool, silent: bool, buzz: bool, hum: bool, split: bool, pulls: bool, vroom: bool, vduck: bool,
+  bar: bool, lyrics: bool, chords: bool, tint: bool, strings: bool, silent: bool, buzz: bool, hum: bool, wide: bool, split: bool, pulls: bool, vroom: bool, vduck: bool,
 }));
 const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
 const PART = /^([a-z0-9-]{1,48})~0[.]([a-z]{3,10})$/;                          // música do jogo em outro instrumento

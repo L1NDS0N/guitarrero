@@ -143,10 +143,10 @@ final class TiltCheck {
         p.step(16);
         p.tap(300, 87 + 33 * p.g.optionsLine() + 15);
         must(p.g.screen == Game.Screen.OPTIONS, "opções: " + p.g.screen);
-        for (int want : new int[] {3, 0, 1, 2}) { p.tap(400 - 270 + 274 + 100, 7 + 52 + 5 * 41 + 18); must(p.g.tilt.sense == want && ("" + want).equals(p.prefs.get("shake")), "sacudir em Opções: " + p.g.tilt.sense); }
+        for (int want : new int[] {3, 0, 1, 2}) { p.tap(200, 7 + 52 + 6 * 35 + 16); must(p.g.tilt.sense == want && ("" + want).equals(p.prefs.get("shake")), "sacudir em Opções: " + p.g.tilt.sense); }
         p.step(16); p.shot("gestos-opcoes");
-        p.join(); p.step(16); p.shot("gestos-opcoes-cheia");      // com sala à vista são 13
-        p.tap(504, 7 + 52 + 5 * 35 + 16); must("0".equals(p.prefs.get("vroom")), "voz nas salas ao lado: " + p.prefs);
-        p.tap(200, 7 + 52 + 6 * 35 + 16); must(p.g.tilt.sense == 3, "sacudir na sétima linha");
+        p.join(); p.step(16); p.shot("gestos-opcoes-cheia");      // com sala à vista são 14
+        p.tap(200, 7 + 52 + 6 * 35 + 16); must("0".equals(p.prefs.get("vroom")), "voz nas salas ao lado: " + p.prefs);
+        p.tap(504, 7 + 52 + 6 * 35 + 16); must(p.g.tilt.sense == 3, "sacudir na sétima linha");
     }
 }

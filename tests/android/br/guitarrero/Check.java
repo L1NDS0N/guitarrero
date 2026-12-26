@@ -500,6 +500,13 @@ public final class Check {
         w.tap(400 + 100, 30 + 76 + 18); w.step(16);         // Baixo
         must(x.part.equals("baixo") && x.chart.equals(bass) && x.others.get("guitarra").chart.equals(guitar), "trocar para o baixo");
         must(w.g.lib.songs.get(5).map().equals(x.id + "~0.baixo"), "recorde do baixo é outro: " + w.g.lib.songs.get(5).map());
+        w.g.song = w.g.lib.songs.get(5); w.g.go(Game.Screen.SONGS); w.step(16); w.shot("instrumento-na-lista");
+        w.tap(182.5f + 27, 87 + 198 + 35); w.step(16);      // o mesmo botão das músicas da casa
+        must(x.part.equals("guitarra") && x.chart.equals(guitar) && w.g.song.id.equals(x.id) && w.g.song.part.isEmpty(), "trocar na lista: " + x.part);
+        Library.Chart two = w.g.lib.both(w.g.song);
+        must(two.all.get("guitarra").toString().equals(two.notes.toString()) && two.all.get("baixo").toString().equals(new JSONObject(Library.text(new FileInputStream(new File(dir, bass)))).getJSONArray("notes").toString()), "o disco leva os dois");
+        w.tap(182.5f + 27, 87 + 198 + 35); w.step(16); must(x.part.equals("baixo") && w.g.song.part.equals("baixo"), "e de volta: " + x.part);
+        w.g.go(Game.Screen.STUDIO); w.step(16);
         w.tap(400 - 100, 30 + 76 + 42 + 18);                // Fazer bateria
         w.until(() -> x.has("bateria"), 16, "fazer a bateria"); w.step(16);
         must(x.part.equals("baixo") && x.left().toString().equals("[teclado, voz]"), "as notas de agora continuam valendo");
@@ -899,7 +906,8 @@ public final class Check {
         String was = p.g.song.id;
         for (int i = 0; i < 2; i++) { p.g.key(Game.Key.DOWN); p.step(16); }                      // controle anda na lista
         must(!was.equals(p.g.song.id), "o controle não mudou a música");
-        for (int i = 0; i < 14; i++) { p.g.key(Game.Key.DOWN); p.step(16); }
+        for (int i = 0; i < 12; i++) { p.g.key(Game.Key.DOWN); p.step(16); }
+        p.g.key(Game.Key.RIGHT); p.step(16);                                                     // das cordas para a velocidade
         p.g.key(Game.Key.OK); p.step(16);
         must(prefs.containsKey("speed"), "o controle não chegou nos ajustes: " + prefs);
         p.g.key(Game.Key.BACK); p.step(16);

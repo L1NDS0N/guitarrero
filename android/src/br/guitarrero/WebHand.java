@@ -102,7 +102,7 @@ final class WebHand implements Hand.Wire {
         if (how == Hand.FULL) p.width = p.height = ViewGroup.LayoutParams.MATCH_PARENT;
         else if (how == Hand.SMALL) { int[] r = act.pixels(Hand.X, Hand.Y, Hand.W, Hand.H); p.leftMargin = r[0]; p.topMargin = r[1]; p.width = r[2]; p.height = r[3]; }
         web.setLayoutParams(p);
-        web.setFocusable(how == Hand.FULL);
+        web.setFocusable(how == Hand.FULL); web.setFocusableInTouchMode(how == Hand.FULL);      // sem isso, quem abre a tela com o dedo fica sem teclado e controle nela
         if (how == Hand.FULL) web.requestFocus(); else web.clearFocus();
     }
     /** No ajuste as teclas são da página; Voltar sai dela. */

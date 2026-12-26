@@ -534,6 +534,7 @@ const onNet = {
     if (was) warn('Sem conexão com o servidor. Tente de novo.');
   },
   err: m => {
+    if (m.code === 'sala' && room?.cup) { room = match = mate = null; snd.stop(); loading?.abort(); return cups.open(); }      // o servidor reiniciou no meio, ou a queda foi longa: a chave diz o que houve
     warn(m.text);
     if (m.code === 'sala' && room) { voice?.room(null); block?.update(null); room = match = mate = null; toMenu('menu'); openOnline(); }
     if (m.code === 'placar' && screen === 'fim') $('#fim-ranking').textContent = m.text;
@@ -571,7 +572,7 @@ const onNet = {
   team: m => { if (match && play) play.rock = m.rock; },
   hurt: m => { if (match && screen === 'jogo') { play.hurt(m.power); snd.play('starpower', 0.6, 0.7); } },
   result: m => {
-    if (m.cup) { room = net.room = null; if (!match) return; }        // já tinha desistido
+    if (m.cup) { room = net.room = null; if (!match) return; loading?.abort(); }        // sem partida: já tinha desistido
     snd.stop();
     match = mate = null;
     const tie = m.mode === 'duelo' && !m.winner;

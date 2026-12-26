@@ -1372,6 +1372,7 @@ final class Game implements Rules.Events {
             case "top": top = m.getJSONArray("list"); break;
             case "back": say("Você voltou!"); break;
             case "err":
+                if (m.getString("code").equals("sala") && room != null && room.optBoolean("cup")) { job++; endMatch(); room = over = null; cups.open(); break; }      // o servidor reiniciou no meio, ou a queda foi longa: a chave diz o que houve
                 notice = place = m.getString("text");
                 if (m.getString("code").equals("sala") && room != null) { hang(); closeLan(); endMatch(); room = null; menu(); screen = Screen.ONLINE; }
                 break;

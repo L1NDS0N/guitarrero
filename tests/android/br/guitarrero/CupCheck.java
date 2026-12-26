@@ -96,6 +96,11 @@ final class CupCheck {
             p.shot("torneio-ranking-" + (int) vw);
             g.key(Game.Key.BACK); p.step(16); g.key(Game.Key.BACK); p.step(16);
             must(g.screen == Game.Screen.MENU, "voltar: do ranking para a chave, e dela para o menu");
+            // o servidor reiniciou no meio da partida: a sala não existe mais, e a chave volta
+            say(p, cup(at, "jogando", 0, 0, 4, null, "0 1 -1,2 3 -1")); say(p, room("carregando"));
+            say(p, Online.msg("load", "song", "coco-do-lobisomem", "diff", 1, "lanes", 4, "mode", "duelo"));
+            say(p, Online.msg("err", "code", "sala", "text", "Não achei essa sala."));
+            must(g.screen == Game.Screen.CUP && g.cups.inside() && g.cups.net().cup != null, "sala sumiu: " + g.screen);
             // sair da partida é desistir, e volta para a chave como plateia
             say(p, cup(at, "jogando", 0, 0, 4, null, "0 1 -1,2 3 -1")); say(p, room("carregando"));
             say(p, Online.msg("load", "song", "coco-do-lobisomem", "diff", 1, "lanes", 4, "mode", "duelo"));

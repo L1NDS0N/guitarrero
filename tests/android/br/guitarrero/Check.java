@@ -1493,7 +1493,8 @@ public final class Check {
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
                 case "bloco": block(new File(a[3]).getParentFile()); break;
                 case "relogio": clock(); break;
-                case "lan": lan(); lanScreens(); break;
+                case "lan": lan(); lanScreens(); CrowdCheck.lan(); break;
+                case "assistir": CrowdCheck.screens(); break;
                 case "anfitriao": {                         // só o anfitrião, até fecharem a entrada: tests/web_e2e.cjs liga a voz por ele
                     LanHost h = new LanHost(SONGS, 9, new ArrayList<>(), 20000, 5000, 200);
                     System.out.println("porta " + h.start());

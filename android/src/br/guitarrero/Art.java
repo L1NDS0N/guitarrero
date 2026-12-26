@@ -74,6 +74,12 @@ final class Art {
         c.drawBitmap(hud, row, dst, img);
     }
     void bit(String n, float x, float y, float w, float h) { bit(n, x, y, w, h, 0, 0); }
+    /** Luz da folha da HUD, somada ao que está embaixo. */
+    void lit(String n, float x, float y, float w, float h, float al) {
+        add.setAlpha((int) (255 * Math.min(1, Math.max(0, al))));
+        dst.set(x, y, x + w, y + h);
+        c.drawBitmap(hud, hudPos.get(n), dst, add);
+    }
     /** Cores de uma peça da HUD: devolve largura e altura em size. */
     int[] pixels(String n, int[] size) {
         Rect p = hudPos.get(n);

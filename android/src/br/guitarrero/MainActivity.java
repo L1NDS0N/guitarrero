@@ -351,6 +351,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } else v.vibrate(ms);
         } catch (RuntimeException | ReflectiveOperationException e) { Log.w(TAG, "vibrar: " + e); }
     }
+    @Override public boolean weak() { return level >= 2; }
     @Override public String version() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }

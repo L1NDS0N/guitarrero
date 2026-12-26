@@ -384,6 +384,7 @@ function frame(t) {
   c.setTransform(u, 0, 0, u, side() * u, 0);
   c.clearRect(-side(), 0, W + 2 * side(), H);
   c.imageSmoothingEnabled = yardGL();
+  shown.still = opt.calm || sharpness() < 1;                // menos movimento ou aparelho fraco: fogo parado
   if (screen === 'jogo') {
     const now = snd.position() - opt.offset, { held, down, cmds, swipes } = input.read();
     if (ending) return drawEnd(t);

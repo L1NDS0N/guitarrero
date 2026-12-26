@@ -3,6 +3,7 @@ import { spr, glow, piece, bit, hudMarks, W, H, side } from './art.js';
 import { face } from './perfil.js';
 import { chordAt, chordColor } from './chords.js';
 import { SP_MIN } from './game.js';
+import { burst, plate } from './ember.js';
 import { Past, COLS } from './past.js';
 import { Props, drop, FIRE, EMBER, COAL, WOOD, SING, OFFER, PULL } from './props.js';
 
@@ -210,7 +211,7 @@ export function drawZe(c, p, x, y, s, now) {
 /** Medalhão do multiplicador: os dez cravos acendem até dobrar. w: largura. */
 export function drawWheel(c, p, x, y, w, now) {
   const u = w / 60, cx = x + w / 2, cy = y + w / 2, cheer = 1 - (now - p.doubled) / 700, m = `${p.mult}x`;
-  if (cheer > 0 && cheer <= 1) { c.globalCompositeOperation = 'lighter'; glow(c, cx, cy, w * 0.95, '255,160,60', cheer * 0.8); c.globalCompositeOperation = 'source-over'; }
+  burst(c, cx, cy, w * 0.95, 1 - cheer, p.spOn);
   bit(c, 'WHEEL', x, y, w, w);
   for (let i = 0; i < p.leds; i++) { const a = -Math.PI / 2 + i * Math.PI / 5; const x = cx + Math.cos(a) * 22.2 * u, y = cy + Math.sin(a) * 22.2 * u; c.globalCompositeOperation = 'lighter'; glow(c, x, y, 8 * u, '255,150,40', 0.7); c.globalCompositeOperation = 'source-over'; bit(c, 'STUD', x - 4 * u, y - 4 * u, 8 * u, 8 * u); }
   painted(c, m, cx, cy + 0.6, fitted(c, m, 21 * u, 29 * u, 'Sancreek'), ['#ffecc4', '#ffe45a', '#a8f090', '#ffb05c'][Math.min(3, p.level)], 'center', 'Sancreek');
@@ -257,7 +258,7 @@ export function drawMate(c, p, mate, x, y, w) {
 /** Escala e canto de cada conjunto. s: pontos da tela por ponto da folha de peças. */
 export const ZE = 0.2585, SCALE = 0.257, JAR = 0.271;
 /** fall: 0 as peças estão fora da tela, 1 no lugar; open: 0 cortina fechada, 1 aberta. */
-export function drawStage(c, p, now, len, mate, bar, { fall, open }) {
+export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = false) {
   const x0 = -side(), x1 = W + side(), up = -(1 - soft(fall)) * 260, low = (1 - soft(fall)) * 130, w = openWidth();
   const pull = w + (Math.min(w + 46, W * 0.16) - w) * soft(props.drape) * +(p.rock < 333 || props.drape > 0.02);
   if (open >= 1) for (const s of [LEFT, RIGHT]) curtain(c, s, pull);
@@ -270,7 +271,7 @@ export function drawStage(c, p, now, len, mate, bar, { fall, open }) {
     if (p.mode === 'duelo') slots(c, p, x1 - 8, 92 + up, now);
     else {
       drawZe(c, p, x1 - 140, 17.5 + up, ZE, now);
-      if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) { c.globalCompositeOperation = 'lighter'; glow(c, x1 - 80, 186 + up, 44, '20,90,220', 0.6); c.globalCompositeOperation = 'source-over'; bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
+      if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) { plate(c, x1 - 107, 176 + up, 54, now, still); bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
     }
     if (mate) drawMate(c, p, mate, x0 + 5, 122 + up, 100);
   }

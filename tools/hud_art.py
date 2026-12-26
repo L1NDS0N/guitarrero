@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pins import arrow                                          # noqa: E402
 from sculpt import noise                                        # noqa: E402
 from wood import blur, shine, vein                              # noqa: E402
 
@@ -117,8 +118,43 @@ def stud():
     return Image.fromarray(np.dstack([c, (1 - ((r - .72) / .12).clip(0, 1)) * 255]).clip(0, 255).astype(np.uint8), "RGBA")
 
 
+FLAME = {"": ((255, 232, 150), (255, 118, 24), (190, 34, 6)), "_SP": ((226, 250, 255), (70, 170, 255), (20, 60, 220))}      # do miolo para fora: fogueira e chama azul
+
+
+def halo(style, colors):
+    """Luz da fogueira em volta da flecha de arrastar: um fio aceso rente ao desenho e, por fora, fuligem, que separa a flecha do pino de qualquer cor. Uma vez e meia a caixa da flecha."""
+    k, w, h = 2, 192, 96                                        # a flecha tem 128x64 aqui
+    a = np.asarray(arrow(style).resize((128 * k, 64 * k), Image.Resampling.LANCZOS).getchannel("A")) / 255.
+    a = np.pad((a > .8).astype(float), ((16 * k, 16 * k), (32 * k, 32 * k)))
+    near, mid, far = [(blur(a, r * k) * g).clip(0, 1) for r, g in ((2.4, 3.2), (4.6, 4.0), (8, 3.0))]
+    hot, warm, _ = [np.array(c, float) for c in colors]
+    fire = (near ** 1.5)[..., None]
+    c = (warm * (1 - fire) + hot * fire) * mid[..., None] + np.array([12, 5, 8]) * (1 - mid[..., None])
+    im = np.dstack([c, np.maximum(mid, far * .75) * 255]).clip(0, 255).astype(np.uint8)
+    return Image.fromarray(im, "RGBA").resize((w, h), Image.Resampling.LANCZOS)
+
+
+def ember(colors, n=64, core=.10):
+    """Clarão de brasa: o miolo claro, a cor da chama e o vermelho que some."""
+    y, x = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    r = np.hypot(x, y)[..., None].clip(0, 1)
+    hot, warm, deep = [np.array(c, float) for c in colors]
+    k, q = np.exp(-(r / core) ** 2), r ** .7
+    c = (warm * (1 - q) + deep * q) * (1 - k) + hot * k
+    return Image.fromarray(np.dstack([c, ((1 - r) ** 1.4 * 255)]).clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def puff(n=48):
+    y, x = np.mgrid[-1:1:n * 1j, -1:1:n * 1j]
+    a = (1 - np.hypot(x, y)).clip(0, 1) * (.75 + .5 * blur(np.random.default_rng(3).uniform(0, 1, (n, n)), 5))
+    return Image.fromarray(np.dstack([np.full((n, n, 3), (150, 138, 132)), a * 255]).clip(0, 255).astype(np.uint8), "RGBA")
+
+
 def pieces():
     out = {"LINTEL": lintel(), "CURTAIN": curtain(), "HEM": hem(), "WHEEL": wheel(), "STUD": stud()}
+    for n, c in FLAME.items():
+        out |= {f"HALO_R{n}": halo("cangaco", c), f"HALO_U{n}": halo("indigena", c), f"EMBER{n}": ember(c), f"FAISCA{n}": ember(c, 24, .5)}
+    out["PUFF"] = puff()
     w, h = 76, 28                                               # moldura da barra: as pontas ficam, o meio estica
     hole = mask(w, h, lambda d, k: d.rounded_rectangle((5 * k, 2.6 * k, (w - 5) * k, 22 * k), 2.4 * k, fill=255))
     slot = mask(w, h, lambda d, k: d.rectangle((5 * k, 23.6 * k, (w - 5) * k, 25.6 * k), fill=255))

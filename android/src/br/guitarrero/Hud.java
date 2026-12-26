@@ -8,11 +8,13 @@ final class Hud {
     private static final float BAR_W = 521, BAR_H = 28, TAU = (float) (Math.PI * 2);
     private static final java.util.Locale BR = java.util.Locale.GERMANY;
     final Art a;
+    private final Ember ember;
+    boolean still;                                          // fogo parado (Board)
     Props props = new Props();
     float vw = 640;
     private Bitmap cloth;
 
-    Hud(Art a) { this.a = a; }
+    Hud(Art a) { this.a = a; ember = new Ember(a); }
     void reset() { props = new Props(); past = null; }
 
     static float clamp(double v, double lo, double hi) { return (float) Math.min(hi, Math.max(lo, v)); }
@@ -223,7 +225,7 @@ final class Hud {
     /** Medalhão do multiplicador: os dez cravos acendem até dobrar. */
     private void wheel(Rules p, float x, float y, float w, double now) {
         float u = w / 60, cx = x + w / 2, cy = y + w / 2, cheer = (float) (1 - (now - p.doubled) / 700);
-        if (cheer > 0 && cheer <= 1) a.glow(cx, cy, w * 0.95f, 0xffa03c, cheer * 0.8f);
+        ember.burst(cx, cy, w * 0.95f, 1 - cheer, p.spOn);
         a.bit("WHEEL", x, y, w, w);
         for (int i = 0; i < p.leds(); i++) {
             double q = -Math.PI / 2 + i * Math.PI / 5;
@@ -276,8 +278,8 @@ final class Hud {
             else { jar(-16, 248 + low, 0.271f, now, 118); score(p, 6, 336 + low, 76); scale(p, vw - 129, 249 + low, 0.257f, now); }
             boolean use = p.sp >= Rules.SP_MIN && !p.spOn && t % 900 < 600;
             if (p.duel) slots(p, vw - 8, (thumbs ? 74 : 92) + up, t);
-            else if (thumbs) { ze(p, vw - 114, 17.5f + up, 0.19f, now); if (use) use(vw - 146, 128 + up); }
-            else { ze(p, vw - 140, 17.5f + up, 0.2585f, now); if (use) use(vw - 107, 176 + up); }
+            else if (thumbs) { ze(p, vw - 114, 17.5f + up, 0.19f, now); if (use) use(vw - 146, 128 + up, now); }
+            else { ze(p, vw - 140, 17.5f + up, 0.2585f, now); if (use) use(vw - 107, 176 + up, now); }
             if (mate != null) mate(p, mate, thumbs ? 60 : 5, (thumbs ? 34 : 122) + up, 100, t);
         }
         if (open < 1) shut(open);
@@ -285,7 +287,7 @@ final class Hud {
         if (bar) bar(p, now, len); else fuse(now, len);
         if (fall >= 1 && open >= 1) a.bit("PAUSE", vw - PAUSE_X - 19, PAUSE_Y - 19, 38, 38);
     }
-    private void use(float x, float y) { a.glow(x + 27, y + 10, 44, 0x145adc, 0.6f); a.bit("DALE", x, y, 54, 20); }
+    private void use(float x, float y, double now) { ember.plate(x, y, 54, now, still); a.bit("DALE", x, y, 54, 20); }
     private void score(Rules p, float x, float y, float w) {
         a.bit("SCORE", x, y, w, w * 22 / 76);
         a.painted(String.format(BR, "%,d", p.score), x + w / 2, y + w * 0.148f, w * 0.225f, w * 0.84f, 0xffffecc4, 0, false);

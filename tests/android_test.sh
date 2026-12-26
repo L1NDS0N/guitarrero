@@ -98,6 +98,10 @@ const n = [...'ABCDEFG'].flatMap(k => ['', '#', 'b'].flatMap(a => ['', 'm', '7',
 const pack = c => c[0] << 16 | c[1] << 8 | c[2];
 console.log(JSON.stringify([l, n.map(x => pack(chordColor(x))), Array.from({ length: 900 }, (_, i) => { const c = boardColor(l, i * 37); return c ? pack(c.split(',').map(Number)) : -1; }), guesses([...l, ...l.slice(9, 20)].filter(x => !/maj/.test(x[1])), 5), l.filter(x => x[1] !== 'N.C.' && x[1] !== 'H').map((_, i) => guesses(l, i))]));
 JS
+node --input-type=module - >"$T/brasas.json" <<'JS'
+import { push, spark, rise, flicker } from './web/js/ember.js';
+console.log(JSON.stringify(Array.from({ length: 400 }, (_, k) => { const t = k * 37.7 - 900; return [t, push(t), flicker(t), ...[0, 1, 2, 3, 5, 6].flatMap(i => [...spark(t, i), ...rise(t, i)])]; })));
+JS
 for f in coco-do-lobisomem baiao-do-quintal; do ffmpeg -v error -y -i tests/songs/songs/$f.mp3 -ac 1 -ar 22050 -f s16le "$T/$f.raw"; done
 node --input-type=module - "$T" <<'JS'
 import fs from 'node:fs';

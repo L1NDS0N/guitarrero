@@ -315,6 +315,7 @@ const cases = {
     const q = await open('', { reducedMotion: 'reduce' });
     await begin(q, 'Baião do Quintal', 'Expert', 5);
     assert(await now(q) > -300, 'menos movimento com a entrada inteira');
+    assert(await q.evaluate(async () => (await import('./js/view.js')).shown.still), 'menos movimento com faísca e fumaça');
     assert.deepStrictEqual(q.errors, []);
     return [p, 'antes do som, pula sem errar nota, recomeço curto e menos movimento'];
   },

@@ -43,7 +43,7 @@ function drawMsg(c, star) {
     if (width(msg.text) > 330) for (let i = 1, best = Infinity; i < w.length; i++) { const m = Math.max(...cut(i).map(width)); if (m < best) { best = m; msg.lines = cut(i); } }
     msg.fit = Math.min(1, 360 / Math.max(...msg.lines.map(width)));
   }
-  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = 54 + (lyrics.length ? 28 : hasChords() ? 24 : 0) - Math.max(0, age - life + 400) / (lyrics.length ? 80 : 20);
+  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = 54 + (lyrics.length ? 33 : hasChords() ? 24 : 0) - Math.max(0, age - life + 400) / (lyrics.length ? 80 : 20);
   msg.lines.forEach((s, i) => text(c, s, W / 2, y + i * 21 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
 }
 const zAt = d => 1 + d * DEPTH;
@@ -240,15 +240,14 @@ export function text(c, s, x, y, size, color, align = 'left', font = 'Germania O
   c.fillStyle = color; c.fillText(s, x, y);
 }
 
-export function drawHud(c, p, now, len, keys, mate, calm, stage) {
-  props.step(now, p, calm);
-  drawStage(c, p, now, len, mate, { bar: shown.bar, ...stage });
-  if (stage?.quiet) return;
-  drawTail(c, p, now, keys);
+/** stage: fall, quanto as peças já desceram; open, quanto a cortina já abriu; words, se já há letra, acordes e recados. */
+export function drawHud(c, p, now, len, keys, mate, stage) {
+  props.step(now, p, stage.calm);
+  drawStage(c, p, now, len, mate, shown.bar, stage);
+  if (stage.words) drawTail(c, p, now, keys);
 }
 
 function drawTail(c, p, now, keys) {
-  if (now < 0) text(c, Math.min(3, Math.ceil(-now / 1000)), W / 2, 160, 72, '#ffd36a', 'center', 'Sancreek');
   if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center'));
   if (lyrics.length) drawLyrics(c, now);
   if (hasChords()) medals(c, chords, now, lyrics.length ? 145 : W / 2, 47);

@@ -93,8 +93,8 @@ def hem():
     """Barra dourada do pano, com as mesmas pregas."""
     w, h = 40 * HD, 12 * HD
     x, y = np.arange(w) / w * 2 * np.pi, np.arange(h)[:, None] / h
-    v = (.62 + .30 * np.cos(x * 2) + .10 * np.cos(x * 4 + .6))[None] * (.75 + .35 * np.sin(y * 9).clip(-.4, 1)) * (.8 + .2 * np.cos(np.arange(w)[None] * .8))
-    return Image.fromarray(np.dstack([np.array([226, 158, 48]) * v[..., None], np.full((h, w), 255)]).clip(0, 255).astype(np.uint8), "RGBA")
+    v = (.84 + .20 * np.cos(x * 2) + .08 * np.cos(x * 4 + .6))[None] * (.92 + .16 * np.sin(y * 9).clip(-.6, 1)) * (.9 + .1 * np.cos(np.arange(w)[None] * .8))
+    return Image.fromarray(np.dstack([np.array([244, 166, 44]) * v[..., None], np.full((h, w), 255)]).clip(0, 255).astype(np.uint8), "RGBA")
 
 
 def wheel():
@@ -146,10 +146,11 @@ def pieces():
 
 def crowd():
     """Plateia de costas, em silhueta, com um fio de luz da tolda na beirada."""
-    def seat(w, h, draw):
+    def seat(w, h, draw, shirt, hair, stripe=0):
         m = np.asarray(mask(w, h, draw).resize((w * 2, h * 2), Image.Resampling.LANCZOS)) / 255.
         top = (m - np.roll(m, 3, 0)).clip(0, 1) + .5 * abs(m - np.roll(m, 2, 1)) * m
-        c = np.array([16, 10, 16])[None, None] + np.array([235, 128, 52])[None, None] * blur(top, 1.2)[..., None] * .75
+        y = np.linspace(0, 1, h * 2)[:, None, None]
+        c = np.where(y > .60, np.array(shirt) * (1 + .5 * (np.sin(y * h * 1.5) > .3) * stripe), hair) * (1.25 - .75 * y) + np.array([235, 128, 52])[None, None] * blur(top, 1.2)[..., None] * .75
         return Image.fromarray(np.dstack([c, m * 255]).clip(0, 255).astype(np.uint8), "RGBA")
 
     def body(d, k, w, h):
@@ -172,7 +173,7 @@ def crowd():
         d.ellipse((10 * k, 8 * k, 38 * k, 36 * k), fill=255)
         for x in (4, 34):
             d.ellipse((x * k, 14 * k, (x + 10) * k, 28 * k), fill=255)
-    return {"CROWD0": seat(70, 80, straw), "CROWD1": seat(64, 80, bun), "CROWD2": seat(48, 60, child)}
+    return {"CROWD0": seat(70, 80, straw, (66, 56, 54), (62, 42, 24)), "CROWD1": seat(64, 80, bun, (62, 24, 46), (20, 13, 16)), "CROWD2": seat(48, 60, child, (30, 42, 62), (20, 13, 16), 1)}
 
 
 def main(out):
@@ -180,6 +181,16 @@ def main(out):
     sheet3d = Image.open(ROOT / "assets/raw/hud3d.webp").convert("RGBA")
     art = pieces()
     art |= {n: sheet3d.crop((x, y, x + w, y + h)) for n, (x, y, w, h) in raw["pos"].items()}
+    tx, ty = raw["at"].pop("T_TENT")                            # a tolda sai menor e com a luz da noite; o vão da cortina vai em frações dela
+    im = art["T_TENT"]
+    raw["marks"]["T"] = {k: [round((a - tx) / im.width, 4), round((b - ty) / im.height, 4)] for k, (a, b) in raw["marks"]["T"].items()} | {"tall": round(im.height / im.width, 4)}
+    im = im.resize((round(im.width * .72), round(im.height * .72)), Image.Resampling.LANCZOS)
+    a = np.asarray(im).astype(float) * [.80, .72, .70, 1]
+    art["T_TENT"] = Image.fromarray(a.astype(np.uint8), "RGBA")
+    a = np.array(art["Z_LIT"]).astype(float)                      # o clarão azulado é só o contorno: o miolo deixa ver a cachaça
+    core = (blur((a[..., 3] > 20).astype(float), 7) - .62).clip(0, .3) / .3
+    a[..., 3] *= 1 - .92 * core
+    art["Z_LIT"] = Image.fromarray(a.astype(np.uint8), "RGBA")
     pos, x, y, row, pad = {}, 0, 0, 0, 3
     sheet = np.zeros((4096, W, 4), np.uint8)
     for n, im in sorted(art.items(), key=lambda r: -r[1].height):

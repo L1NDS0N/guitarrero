@@ -38,7 +38,7 @@ function cloth() {
   g.lineTo(0, h); g.clip();
   for (let i = 0; i < 5; i++) { bit(g, 'CURTAIN', i * 32, 0, 32.3, h); bit(g, 'HEM', i * 32, h - 15, 32.3, 15); }
   const s = g.createLinearGradient(0, 0, 0, h);
-  s.addColorStop(0, 'rgba(8,0,4,.72)'); s.addColorStop(0.14, 'rgba(8,0,4,.12)'); s.addColorStop(0.7, 'rgba(8,0,4,0)'); s.addColorStop(1, 'rgba(8,0,4,.35)');
+  s.addColorStop(0, 'rgba(8,0,4,.72)'); s.addColorStop(0.14, 'rgba(8,0,4,.12)'); s.addColorStop(0.7, 'rgba(8,0,4,0)'); s.addColorStop(1, 'rgba(8,0,4,.08)');
   g.fillStyle = s; g.fillRect(0, 0, w, h);
   return cv;
 }
@@ -52,7 +52,7 @@ export function curtain(c, s, w) {
 /** Sem faixa vazia ao lado, a cortina encolhe até a franja. */
 export const openWidth = () => clamp(side(), 14, 66);
 
-function lintel(c) {
+export function lintel(c) {
   const n = 96;
   for (let x = -Math.ceil(side() / n + 0.5) * n; x < W + side(); x += n) bit(c, 'LINTEL', x, 0, n + 0.3, 31);
 }
@@ -62,6 +62,9 @@ function frame(c, x, w) {                                   // as pontas da mold
   bit(c, 'FRAME', x + 12, 0, w - 24, BAR.h, 12, 52);
   bit(c, 'FRAME', x + w - 12, 0, 12, BAR.h, 64, 12);
 }
+
+/** A verga, com a barra ainda vazia. */
+export function mouth(c, bar) { lintel(c); if (bar) frame(c, W / 2 - BAR.w / 2, BAR.w); }
 
 /** Os últimos 15 s, cada nota com a altura da duração dela, e embaixo a música inteira, com falhas nos erros. */
 function drawBar(c, p, now, len) {
@@ -210,11 +213,14 @@ export function drawZe(c, p, x, y, s, now) {
     if (arm === PULL) { c.fillStyle = 'rgba(255,176,60,.86)'; c.fillRect(m.spout[0] - 4.5, m.spout[1], 9, top - m.spout[1]); c.fillStyle = 'rgba(255,240,190,.7)'; c.fillRect(m.spout[0] - 2.5, m.spout[1], 2, top - m.spout[1]); }
   }
   put('Z_GLASS');
-  if (live) { c.globalAlpha = live; put('Z_LIT'); c.globalAlpha = 1; }
+  if (live) {                                               // a luz nasce na cachaça e atravessa o vidro; o azul fica no contorno
+    if (lv > 0.012) { c.globalAlpha = 0.55 * live; liquor(c, 'Z_SHINE', lv, 0, 0, 1); }
+    c.globalAlpha = live; put('Z_LIT'); c.globalAlpha = 1;
+    c.globalCompositeOperation = 'lighter'; glow(c, m.bottom[0], m.bottom[1] - 20 - 60 * lv, 62, '255,120,10', 0.38 * live); c.globalCompositeOperation = 'source-over';
+  }
   if (ready) {                                              // uma chama azul só, baixinha, na base
-    const h = 26 + 10 * live;
-    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.5 + 0.3 * live; spr(c, `FLAME_SP${now / 90 & 7}`, m.bottom[0] - 13, m.bottom[1] + 10 - h, 26, h);
-    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    const h = 40 + 14 * live;
+    c.globalAlpha = 0.65 + 0.3 * live; spr(c, `FLAME_SP${now / 90 & 7}`, m.bottom[0] - 42, m.bottom[1] + 12 - h, 34, h); c.globalAlpha = 1;
   }
   c.restore();
   if (arm !== PULL && arm !== OFFER && !p.spOn) { const k = now / 1900 % 1; if (k < 0.5) { c.fillStyle = '#ffb63c'; c.beginPath(); c.ellipse(m.spout[0], m.spout[1] + 6 + (m.bottom[1] - 14 - m.spout[1]) * (k * 2) ** 2, 3, 5, 0, 0, TAU); c.fill(); } }
@@ -229,7 +235,7 @@ export function drawWheel(c, p, x, y, w, now) {
   const u = w / 60, cx = x + w / 2, cy = y + w / 2, cheer = 1 - (now - p.doubled) / 700, m = `${p.mult}x`;
   if (cheer > 0 && cheer <= 1) { c.globalCompositeOperation = 'lighter'; glow(c, cx, cy, w * 0.95, '255,160,60', cheer * 0.8); c.globalCompositeOperation = 'source-over'; }
   bit(c, 'WHEEL', x, y, w, w);
-  for (let i = 0; i < p.leds; i++) { const a = -Math.PI / 2 + i * Math.PI / 5; bit(c, 'STUD', cx + (Math.cos(a) * 22.2 - 4) * u, cy + (Math.sin(a) * 22.2 - 4) * u, 8 * u, 8 * u); }
+  for (let i = 0; i < p.leds; i++) { const a = -Math.PI / 2 + i * Math.PI / 5; const x = cx + Math.cos(a) * 22.2 * u, y = cy + Math.sin(a) * 22.2 * u; c.globalCompositeOperation = 'lighter'; glow(c, x, y, 8 * u, '255,150,40', 0.7); c.globalCompositeOperation = 'source-over'; bit(c, 'STUD', x - 4 * u, y - 4 * u, 8 * u, 8 * u); }
   painted(c, m, cx, cy + 0.6, fitted(c, m, 21 * u, 29 * u, 'Sancreek'), ['#ffecc4', '#ffe45a', '#a8f090', '#ffb05c'][Math.min(3, p.level)], 'center', 'Sancreek');
 }
 export function drawRow(c, p, x, y, w) {
@@ -274,7 +280,7 @@ export function drawMate(c, p, mate, x, y, w) {
 /** Escala e canto de cada conjunto. s: pontos da tela por ponto da folha de peças. */
 export const ZE = 0.2585, SCALE = 0.257, JAR = 0.271;
 /** fall: 0 as peças estão fora da tela, 1 no lugar; open: 0 cortina fechada, 1 aberta. */
-export function drawStage(c, p, now, len, mate, { bar, fall = 1, open = 1 }) {
+export function drawStage(c, p, now, len, mate, bar, { fall, open }) {
   const x0 = -side(), x1 = W + side(), up = -(1 - soft(fall)) * 260, low = (1 - soft(fall)) * 130, w = openWidth();
   const pull = w + (Math.min(w + 46, W * 0.16) - w) * soft(props.drape) * +(p.rock < 333 || props.drape > 0.02);
   if (open >= 1) for (const s of [LEFT, RIGHT]) curtain(c, s, pull);

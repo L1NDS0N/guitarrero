@@ -693,6 +693,71 @@ def paper():
     d.text((400, 104), "CACHAÇA", font=ImageFont.truetype(str(ROOT / "web/assets/Sancreek-Regular.ttf"), 150), anchor="mm", fill=(96, 14, 12))
     return im
 
+# ------------------------------------------------ a tolda, para a entrada da música
+
+
+def cloth(g, x0, x1, z0, z1, y, folds, m, seed=0):
+    """Pano franzido de x0 a x1."""
+    n, rows = folds * 10 + 1, 9
+    x, k = np.linspace(x0, x1, n), np.random.default_rng(seed).uniform(-.5, .5, folds + 2)
+    ph = np.linspace(0, folds, n)
+    wave = np.cos(ph * 2 * PI + np.interp(ph, np.arange(folds + 2), k) * 2)
+    v = [(a, y + .075 * w * (.55 + .45 * r / (rows - 1)), z1 + (z0 - z1) * r / (rows - 1)) for r in range(rows) for a, w in zip(x, wave)]
+    return mesh(v, [[r * n + i, r * n + i + 1, (r + 1) * n + i + 1, (r + 1) * n + i] for r in range(rows - 1) for i in range(n - 1)], m, g)
+
+
+def sign():
+    from PIL import ImageDraw, ImageFont
+    im = Image.new("RGB", (1520, 380), (150, 96, 50))
+    grain = np.asarray(im).astype(float) * (.86 + .14 * np.sin(np.arange(380) * .21 + 3 * np.sin(np.arange(380) * .013))[:, None, None])
+    im = Image.fromarray(grain.astype(np.uint8))
+    font = ImageFont.truetype(str(ROOT / "web/assets/Sancreek-Regular.ttf"), 268)
+    m = Image.new("L", im.size)
+    ImageDraw.Draw(m).text((760, 200), "GUITARRÊRO", font=font, anchor="mm", fill=255)
+    ImageDraw.Draw(im).text((760, 200), "GUITARRÊRO", font=font, anchor="mm", fill=(24, 10, 6), stroke_width=16, stroke_fill=(24, 10, 6))
+    t = ((np.arange(380) - 90) / 220).clip(0, 1)[:, None]
+    c = np.array([255, 232, 96]) * (1 - t) + np.array([236, 84, 20]) * t
+    im.paste(Image.fromarray(np.repeat(c[:, None], 1520, 1).astype(np.uint8)), (0, 0), m)
+    return im
+
+
+def tent(g):
+    """Tolda de mamulengo com a cortina fechada, a chita embaixo e o letreiro."""
+    post, tile = wood((.40, .19, .08), .55, .7), painted((.30, .05, .03), .60)
+    red = flat((.50, .010, .008), .8)
+    for s in (-1, 1):
+        box(.20, .24, 5.9, post, (s * 2.02, 0, 2.95), g, .04)
+    box(4.7, .5, .20, post, (0, -.10, 2.36), g, .05)
+    box(4.24, .26, .18, post, (0, 0, 4.82), g, .04)
+    box(4.24, .26, .18, post, (0, 0, 6.0), g, .04)
+    cloth(g, -1.94, 1.94, 2.40, 4.80, .20, 15, red, 1)
+    cloth(g, -1.94, 1.94, 4.36, 4.78, -.02, 9, red, 2)
+    cloth(g, -1.94, 1.94, 0, 2.30, .06, 9, red, 3)
+
+    def board(nt, b):
+        t = node(nt, "TexImage")
+        t.image = picture("sign", sign)
+        wire(nt, (t.outputs[0], b.inputs["Base Color"]), (t.outputs[0], b.inputs["Emission Color"]))
+        b.inputs["Emission Strength"].default_value, b.inputs["Roughness"].default_value = .25, .6
+    panel(3.90, 1.02, material("sign", board), (0, -.08, 5.41), g)
+    for i in range(15):                                         # telhas
+        turned([(.17, -.34), (.19, .34)], tile, (-2.32 + i * .331, -.12, 6.20), g, 14).rotation_euler = (-1.02, 0, 0)
+    rd, leaf = np.random.default_rng(7), flat((.02, .13, .03))
+    for i in range(23):                                         # chita: flores pintadas no pano
+        row, col = divmod(i, 6)
+        x, z = -1.62 + col * .65 + (row % 2) * .30, 2.0 - row * .52
+        if x > 1.8:
+            continue
+        r = .20 + .05 * rd.random()
+        e = empty((x, -.12, z), g)
+        petal = flat([(.72, .30, .03), (.78, .62, .40), (.66, .05, .12)][i % 3])
+        for a in (.5, 2.6, 4.4):
+            slab(oval(math.cos(a) * r * 1.25, math.sin(a) * r * 1.25, r * .42, r * .30), .01, leaf, (0, .03, 0), e, 0)
+        for k in range(6):
+            a = k * PI / 3 + i
+            slab(oval(math.cos(a) * r * .62, math.sin(a) * r * .62, r * .40, r * .40, n=12), .02, petal, (0, 0, 0), e, 0)
+        slab(oval(0, 0, r * .28, r * .28, n=12), .02, flat((.10, .03, .01)), (0, -.02, 0), e, 0)
+
 # ------------------------------------------------ câmeras e folha
 
 
@@ -700,6 +765,7 @@ SCALE = dict(size=(560, 480), eye=(0, -10, 3.4), at=(0, 0, 1.95), mm=54)
 JAR = dict(size=(440, 440), eye=(0, -9, 5.0), at=(0, 0, 1.36), mm=72)
 COIN = dict(size=(120, 120), eye=(0, -9, 2.5), at=(0, 0, 0), mm=130)
 ZE = dict(size=(580, 620), eye=(.09, -13, 2.6), at=(.09, 0, 1.62), mm=71, extra=True)
+TENT = dict(size=(640, 860), eye=(0, -17, 3.3), at=(0, 0, 3.12), mm=88)
 PARTS = {"S_BASE": (SCALE, scale_base), "S_NEEDLE": (SCALE, scale_needle), "S_BEAM": (SCALE, scale_beam), "S_PLATE0": (SCALE, scale_plate, -1), "S_PLATE1": (SCALE, scale_plate, 1)}
 PARTS |= {f"S_LOG{i}": (SCALE, scale_log, k) for i, k in enumerate(("wood", "fire", "ember", "coal"))}
 PARTS |= {f"S_COCK{i}": (SCALE, rooster, k) for i, k in enumerate(("calm", "proud", "sing", "low"))}
@@ -708,9 +774,11 @@ PARTS |= {f"J_COIN{i}": (COIN, lambda g, r: coin((0, 0, 0), r, g, 1), r) for i, 
 PARTS |= {"Z_STILL": (ZE, ze_still), "Z_BODY": (ZE, ze_body), "Z_LEG": (ZE, ze_leg), "Z_LEVER": (ZE, ze_lever)}
 PARTS |= {f"Z_HEAD{i}": (ZE, ze_head, k) for i, k in enumerate(FACES)} | {f"Z_ARM{i}": (ZE, ze_arm, k) for i, k in enumerate(TIP)}
 PARTS |= {f"Z_{k.upper()}": (ZE, ze_bottle, k) for k in ("glass", "lit", "liquid", "shine")}
+PARTS |= {"T_TENT": (TENT, tent)}
 # Pontos que o jogo precisa: eixos, assento das achas, boca da torneira, mãos e a ponta dos fios, em pontos da folha
 MARKS = {"S": (SCALE, {"needle": (0, -.88, .17), "pivot": (0, 0, PIVOT), "left": (-1.45, 0, LEVEL), "right": (1.45, 0, LEVEL), "log": (-1.45, -.6, LEVEL + .33), "log_x": (-1.45 + .55, -.6, LEVEL + .33), "log_z": (-1.45, -.6, LEVEL + .80), "foot": (0, -.7, -.04), "fire": (-1.45, -.6, LEVEL + .5)}),
          "J": (JAR, {"mouth": (0, -.3, 2.2), "foot": (0, -.6, 0)}),
+         "T": (TENT, {"left": (-1.92, .1, 2.46), "right": (1.92, .1, 4.72)}),
          "Z": (ZE, {"top": (.09, 0, TOP), "rope0": (.09 - 1.845, 0, .1), "rope1": (.09 + 1.845, 0, .1), "knee": (SEAT, -.66, -.02), "legs": (SEAT + .245, -.66, -.02), "neck": (SEAT, .06, 1.15), "crown": (SEAT - .05, .05, 2.42), "lever": (BIC[0], BIC[1], 1.96),
                     "spout": (BIC[0], -.10, 1.83), "bottom": (BIC[0], BIC[1], .056), "full": (BIC[0], BIC[1], FULL * .8), "wide": (BIC[0] + .316, BIC[1], .4), "fire": (1.116, -.4, .16), "shoulder": (SEAT + .42, -.08, .98),
                     **{f"hand{i}": (p[0], p[1], p[2] + .14) for i, p in enumerate(TIP.values())}})}

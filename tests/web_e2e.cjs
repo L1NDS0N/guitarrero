@@ -87,6 +87,21 @@ async function begin(p, title, diff, lanes, speed = '1.0x') {
 }
 const part = (id, x) => { const raw = fs.readFileSync(path.join(SONGS, `songs/${id}.mp3`)); return raw.subarray(0, Math.floor(raw.length * x)); };      // só o começo: converte mais depressa
 const at = (p, ms) => p.waitForFunction(t => guitarrero.now() > t, ms, { timeout: 70000 });
+/** Cada texto dentro da largura e inteiro, e nada por cima de nada: o que a foto mostraria. */
+const tidy = (p, root) => p.evaluate(root => {
+  const top = document.querySelector(root), bad = [], box = e => e.getBoundingClientRect(), who = e => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : e.className ? `.${e.className}` : ''} "${e.textContent.trim().slice(0, 24)}"`, r = box(top);
+  const seen = [...top.querySelectorAll('*')].filter(e => e.checkVisibility() && box(e).width && box(e).height);
+  for (const e of seen) {
+    const b = box(e);
+    if (b.left < r.left - 2 || b.right > r.right + 2) bad.push(`sai da largura: ${who(e)}`);
+    if (!e.children.length && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).textOverflow !== 'ellipsis') bad.push(`texto cortado: ${who(e)}`);
+  }
+  for (const e of [top, ...seen]) {
+    const kids = [...e.children].filter(k => seen.includes(k) && k.tagName !== 'I' && !['absolute', 'fixed'].includes(getComputedStyle(k).position) && getComputedStyle(k).display !== 'inline');
+    kids.forEach((a, i) => kids.slice(i + 1).forEach(c => { const x = box(a), y = box(c), w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top); if (w > 3 && h > 3 && a.tagName !== 'CANVAS' && c.tagName !== 'CANVAS') bad.push(`em cima: ${who(a)} e ${who(c)}`); }));
+  }
+  return bad.slice(0, 8);
+}, root);
 const shot = (p, n) => p.screenshot({ path: path.join(OUT, `${n}.png`) });
 // Segura a conversão no começo, para o teste agir durante ela; free() deixa seguir. Sem isso, numa máquina rápida ela acaba antes
 const hold = p => p.evaluate(() => { const W = Worker, wait = []; window.Worker = class extends W { postMessage(...a) { wait.push(() => super.postMessage(...a)); } }; window.free = () => { window.Worker = W; for (const go of wait) go(); }; });
@@ -1114,7 +1129,7 @@ const cases = {
     await p.waitForFunction(() => document.querySelectorAll('#estudio-lista li').length === 1);
     await p.setInputFiles('#estudio-copia', copy);
     await p.waitForFunction(() => /1 música voltou/.test(document.querySelector('#estudio-aviso').textContent));
-    assert.deepStrictEqual(await fields(), ['Forró da Vó/Zé do Quintal/Forró do Quintal', 'Frevo Novo/Trio/Festa']);
+    assert.deepStrictEqual(await fields(), ['Forró da Vó/Zé do Quintal//Forró do Quintal', 'Frevo Novo/Trio//Festa']);
     await p.setInputFiles('#estudio-copia', { name: 'x.zip', mimeType: 'application/zip', buffer: Buffer.from('não é cópia nenhuma, só um texto') });
     await p.waitForFunction(() => /não é uma cópia/.test(document.querySelector('#estudio-aviso').textContent));
     // Disco de PS1 com as duas músicas da pessoa e uma do jogo
@@ -1184,15 +1199,15 @@ const cases = {
     assert.strictEqual(await p.inputValue('#vida input'), who);
     assert.strictEqual(await p.locator('#vida .metas li').count(), 3); assert.strictEqual(await p.locator('#vida .recentes li').count(), 8);
     assert.match(await p.textContent('#vida .fatos'), new RegExp(`Partidas${life.n}`));
-    await shot(p, 'vida-jornada');
+    await shot(p, 'vida-jornada'); assert.deepStrictEqual(await tidy(p, '#vida'), [], 'jornada');
     const tab = n => p.getByRole('tab', { name: n }).click();
-    await tab('Treino'); assert.strictEqual(await p.locator('#vida .dias i').count(), 28); await shot(p, 'vida-treino');
-    await tab('Conquistas'); assert.strictEqual(await p.locator('#vida .metas .feita').count(), had.got.length); await shot(p, 'vida-conquistas');
-    await tab('Estante'); assert.strictEqual(await p.locator('#vida .estante li:not(.falta)').count(), 4); assert.match(await p.textContent('#vida .estante'), /3 de 5/); await shot(p, 'vida-estante');
+    await tab('Treino'); assert.strictEqual(await p.locator('#vida .dias i').count(), 28); await shot(p, 'vida-treino'); assert.deepStrictEqual(await tidy(p, '#vida'), [], 'treino');
+    await tab('Conquistas'); assert.strictEqual(await p.locator('#vida .metas .feita').count(), had.got.length); await shot(p, 'vida-conquistas'); assert.deepStrictEqual(await tidy(p, '#vida'), [], 'conquistas');
+    await tab('Estante'); assert.strictEqual(await p.locator('#vida .estante li:not(.falta)').count(), 4); assert.match(await p.textContent('#vida .estante'), /3 de 5/); await shot(p, 'vida-estante'); assert.deepStrictEqual(await tidy(p, '#vida'), [], 'estante');
     await tab('Rosto');
     await p.locator('[data-adorno=palha]').click(); await p.locator('[data-adorno=couro]').click(); await p.locator('[data-adorno=escuros]').click();       // um chapéu só
     assert.deepStrictEqual(await p.evaluate(() => JSON.parse(localStorage.vida).prize.wear), ['couro', 'escuros']);
-    await p.locator('[data-cara=coruja]').click(); await shot(p, 'vida-rosto');
+    await p.locator('[data-cara=coruja]').click(); await shot(p, 'vida-rosto'); assert.deepStrictEqual(await tidy(p, '#vida'), [], 'rosto');
     assert.match(await p.locator('#abrir-vida canvas').getAttribute('aria-label'), /Coruja, Chapéu de couro, Óculos escuros/);
     await p.fill('#vida input', 'Zé  da<b> Viola'); await p.keyboard.press('Tab');
     assert.strictEqual(await p.textContent('#abrir-vida span'), 'Zé dab Viola'); assert.strictEqual(await p.inputValue('#apelido'), 'Zé dab Viola');
@@ -1201,8 +1216,10 @@ const cases = {
     assert.match(await p.locator('#abrir-vida canvas').getAttribute('aria-label'), /Coruja, Chapéu/);
     for (const [name, width, height] of [['deitado', 640, 360], ['em-pe', 390, 844]]) {
       await p.setViewportSize({ width, height }); await shot(p, `menu-rosto-${name}`);
+      const on = await p.evaluate(() => { const a = document.querySelector('#abrir-vida').getBoundingClientRect(); return ['#itens', '#logo', '#menu h1', '#menu img', '#menu .linha'].flatMap(q => [...document.querySelectorAll(q)]).filter(e => { const b = e.getBoundingClientRect(); return b.width && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top; }).map(e => e.id || e.className || e.tagName); });
+      assert.deepStrictEqual(on, [], `${name}: o rosto no menu cobre outra coisa`);
       await p.click('#abrir-vida');
-      for (const t of ['Jornada', 'Treino', 'Estante', 'Rosto']) { await tab(t); await shot(p, `vida-${t.toLowerCase()}-${name}`); }
+      for (const t of ['Jornada', 'Treino', 'Conquistas', 'Estante', 'Rosto']) { await tab(t); await shot(p, `vida-${t.toLowerCase()}-${name}`); assert.deepStrictEqual(await tidy(p, '#vida'), [], `${name}, ${t}`); }
       const wide = await p.evaluate(() => { const m = document.querySelector('#vida .miolo'), d = document.querySelector('#vida'); return m.scrollWidth > m.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1 || m.clientHeight < 120; });
       assert(!wide, `${name}: a página não cabe`);
       await p.click('#fechar-vida');
@@ -1216,6 +1233,7 @@ const cases = {
     await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 70000 });
     await p.waitForTimeout(400);
     await shot(p, 'resumo');
+    assert.deepStrictEqual(await tidy(p, '#fim'), [], 'resumo');
     const got = await p.evaluate(() => ({ hits: guitarrero.play.hits, all: guitarrero.play.notes.length, failed: guitarrero.play.failed, o: JSON.parse(localStorage.vida), worst: document.querySelector('#fim .cores .pior small')?.textContent, text: document.querySelector('#fim').textContent }));
     assert(!got.failed && got.hits < got.all, JSON.stringify(got));
     assert.strictEqual(got.worst, 'roxo'); assert.match(got.text, /Bode Arretado/); assert.match(got.text, /Tarde [1-9]/); assert.match(got.text, /Trecho mais difícil/);
@@ -1223,7 +1241,8 @@ const cases = {
     for (const [name, width, height] of [['deitado', 640, 360], ['em-pe', 390, 844]]) {
       await p.setViewportSize({ width, height }); await shot(p, `resumo-${name}`);
       const out = await p.evaluate(() => { const b = document.querySelector('#fim .recomecar').getBoundingClientRect(), f = document.querySelector('#fim'); return [f.scrollWidth - f.clientWidth, b.bottom - innerHeight]; });
-      assert(out[0] <= 1, `${name}: passou da largura`);
+      assert(out[0] <= 1 && (name !== 'deitado' || out[1] <= 0), `${name}: não cabe: ${out}`);
+      assert.deepStrictEqual(await tidy(p, '#fim'), [], name);
     }
     await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#fim-solo .recomecar');
     await p.waitForFunction(() => guitarrero.screen === 'jogo');

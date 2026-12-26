@@ -68,6 +68,17 @@ if espera '^ESTUDIO ' 60; then
   robo "$id" 5 14
 else no "estúdio não converteu"; adb logcat -d -v raw -s Guitarrero:V | tail -5; fi
 
+# Disco de PS1 com essa música: Minhas músicas, Baixar para PS1, Montar. O .zip fica em Downloads (Android 10+) ou na pasta do jogo, e abre num computador
+MARCA=.
+adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
+canto -100 135; sleep 2; canto 140 28; sleep 2; foto disco; canto 152 308
+if espera '^DISCO 1 ' 120; then
+  rm -rf build/disco; mkdir -p build/disco; foto disco-pronto
+  adb pull /sdcard/Download/Guitarrero/Meu_Guitarrero.zip build/disco/ >/dev/null 2>&1 || adb pull /sdcard/Android/data/$P/files/discos/Meu_Guitarrero.zip build/disco/ >/dev/null 2>&1
+  python3 -c "import zipfile; z = zipfile.ZipFile('build/disco/Meu_Guitarrero.zip'); assert z.testzip() is None; n = z.namelist(); assert [x[-4:] for x in n] == ['.bin', '.cue'] and z.getinfo(n[0]).file_size % 2352 == 0 and z.getinfo(n[0]).file_size > 12e6" && ok "disco de PS1: $(stat -c %s build/disco/*.zip) bytes, inteiro" || no "disco de PS1 estragado ou fora do lugar"
+else no "o disco de PS1 não ficou pronto"; foto disco-pronto; adb logcat -d -v raw -s Guitarrero:V | tail -5; fi
+caiu 'disco de PS1'
+
 # A placa de vídeo já falhou numa abertura e não na outra: abre várias vezes seguidas
 abriu=0
 for i in 1 2 3 4 5 6; do

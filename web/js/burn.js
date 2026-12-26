@@ -43,7 +43,7 @@ export function measure(songs, lead) {
   return { ms, bytes: Math.round(ms * 0.075 * disc.SECTOR) + 2e6 };
 }
 
-const plain = (s, n) => s.normalize('NFKD').replace(/[^\w ]/g, '').trim().replace(/ +/g, '_').slice(0, n) || 'Meu_Disco';
+export const plain = (s, n) => s.normalize('NFKD').replace(/[^\w ]/g, '').trim().replace(/ +/g, '_').slice(0, n) || 'Meu_Disco';
 
 /**
  * songs: do catálogo, na ordem do disco. open(song): { audio: ArrayBuffer, chart, verses, silent (ms de silêncio que o som já traz) }.

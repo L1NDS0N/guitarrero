@@ -110,6 +110,8 @@ public final class Check {
         public File studio() { return studio; }
         List<Object[]> files = new ArrayList<>();
         public void pick(Game.Picked to) { for (Object[] f : files) to.got((File) f[0], (String) f[1], (String) f[2], (String) f[3]); }
+        final Burn.Place disc = place; public Burn.Place place() { return disc; }
+        volatile boolean holdPcm;                             // segura o disco de PS1 no meio de uma música
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         volatile boolean offline;                             // sem internet para baixar o separador
         final List<String> heard = new ArrayList<>();
@@ -122,6 +124,7 @@ public final class Check {
                 for (String k : want) if (!k.equals("voz")) all.put(k, Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD));
                 return all;
             }
+            public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { while (holdPcm) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); } DiscCheck.pcm(f, p, to); }
             public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused {
             while (hold) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); }
             byte[] b = Files.readAllBytes(f.toPath());
@@ -498,6 +501,7 @@ public final class Check {
     }
     static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;
+    static Burn.Place place;                                // null: aparelho sem onde guardar o disco de PS1
 
     /** As redes que separam os instrumentos: baixa uma vez, confere a soma, não guarda a que veio errada ou pela metade. */
     static void nets() throws Exception {
@@ -1472,6 +1476,7 @@ public final class Check {
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
+                case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;

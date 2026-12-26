@@ -33,7 +33,7 @@ export function check() {
       const k = (t - 5000 - late) / ms;
       if (t >= 5000 && !n.st) n.st = hit ? 1 : 2;
       m.turn(stick, ...(k < 0 || k > 1 ? [0, 0] : [r * Math.sin(k * spin * T * way), -r * Math.cos(k * spin * T)]));
-      m.step(t);
+      if (m.step(t)) assert(m.busy(t + 499) && !m.busy(t + 501), 'o resto do giro não solta o Star Power');
     }
     assert.strictEqual(m.i, 1, 'a lua ficou presa');
     return m.count;

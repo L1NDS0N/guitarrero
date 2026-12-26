@@ -7,7 +7,7 @@ import java.util.List;
  *  Só enfeitam: a nota vale o mesmo, o placar não muda, e errar o giro não custa nada. Igual a web/js/moons.js, conferido por tests/moons_test.mjs. */
 final class Moons {
     static final int HALF = 1, FULL = 2;
-    private static final int OPEN = 400, BARS = 8, APART = 4000;             // ms antes da nota em que o giro já vale; compassos de uma frase; ms entre duas luas
+    private static final int OPEN = 400, REST = 500, BARS = 8, APART = 4000;             // ms antes da nota em que o giro já vale; compassos de uma frase; ms entre duas luas
     private static final int[] SHUT = {0, 700, 1000}, GAP = {0, 300, 500};   // ms depois da nota; folga até a seguinte
     private static final double[] NEED = {0, Math.PI * 0.8, Math.PI * 1.7};  // quanto girar, com folga
 
@@ -53,8 +53,8 @@ final class Moons {
         if (on) for (int k = i; k < list.size(); k++) if (list.get(k).n == n) return list.get(k).kind;
         return 0;
     }
-    /** Lua na linha. */
-    boolean busy(double now) { Moon m = next(); return m != null && now > m.n.ms - OPEN - 300 && now < m.n.ms + SHUT[m.kind]; }
+    /** Lua na linha, ou o resto do giro que acabou de valer. */
+    boolean busy(double now) { Moon m = next(); return on && now - wonAt < REST || m != null && now > m.n.ms - OPEN - 300 && now < m.n.ms + SHUT[m.kind]; }
     /** Nota já tocada, à espera do giro. */
     Moon hand() { Moon m = next(); return m != null && m.n.st == 1 ? m : null; }
     /** O que girou mais; negativo: para o outro lado. */

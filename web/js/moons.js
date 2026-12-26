@@ -2,7 +2,7 @@
 // Só enfeitam: a nota vale o mesmo, o placar não muda, e errar o giro não custa nada. Contas puras; Moons.java é igual, conferido por tests/moons_test.mjs.
 export const HALF = 1, FULL = 2;
 const OPEN = 400, SHUT = [0, 700, 1000], NEED = [0, Math.PI * 0.8, Math.PI * 1.7];     // ms antes e depois da nota em que o giro vale; quanto girar, com folga
-const GAP = [0, 300, 500], BARS = 8, APART = 4000;           // folga até a nota seguinte; compassos de uma frase; ms entre duas luas
+const REST = 500, GAP = [0, 300, 500], BARS = 8, APART = 4000;           // folga até a nota seguinte; compassos de uma frase; ms entre duas luas
 
 /** Uma lua no fim de cada frase de 8 compassos, na última nota solta com folga em volta; depois de três meias, a cheia. -> [{ n, kind }] */
 export function pick(notes, beats, bars) {
@@ -32,8 +32,8 @@ export class Moons {
   get next() { return this.on ? this.list[this.i] ?? null : null; }
   /** A lua desta nota, para a esteira; 0: nota comum. */
   of(n) { return this.on ? this.list.find((m, k) => k >= this.i && m.n === n)?.kind ?? 0 : 0; }
-  /** Lua na linha: o manche para cima é do giro, e não do Star Power. */
-  busy(now) { const m = this.next; return !!m && now > m.n.ms - OPEN - 300 && now < m.n.ms + SHUT[m.kind]; }
+  /** Lua na linha, ou o resto do giro que acabou de valer: o manche para cima é da lua, e não do Star Power. */
+  busy(now) { const m = this.next; return this.on && !!this.won && now - this.won.t < REST || !!m && now > m.n.ms - OPEN - 300 && now < m.n.ms + SHUT[m.kind]; }
   /** Nota já tocada, à espera do giro. */
   get hand() { const m = this.next; return m && m.n.st === 1 ? m : null; }
   /** O que girou mais; negativo: para o outro lado. */

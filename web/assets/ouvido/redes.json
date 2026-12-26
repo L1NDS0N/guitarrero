@@ -1,0 +1,22 @@
+{
+ "voz": {
+  "size": 5838160,
+  "sha": "450a1b49cb86548a9a80647c32135e3a91ad8e036aea26afad194f500b4326da"
+ },
+ "bateria": {
+  "size": 5838160,
+  "sha": "7e2c5e8115ba250c4df0f91a4a3a6bd241f334781638fd1839987a6857f3268d"
+ },
+ "baixo": {
+  "size": 5838160,
+  "sha": "758c282dec7be80503b9926a148dc7d4c5227edd82709151a135ada4f272459c"
+ },
+ "guitarra": {
+  "size": 5838160,
+  "sha": "9ba2a5201ab9d3de08869cf22c96a5bbbaacc717c765e3dd45e04aefa59f2d68"
+ },
+ "teclado": {
+  "size": 5838160,
+  "sha": "17397f3628c64c6abad88401aef1d0f2a4829a1e7f2a772b929721ca22bdd23a"
+ }
+}

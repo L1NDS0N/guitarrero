@@ -298,7 +298,7 @@ test('plateia: vê a sala sem código nem chave, recebe os eventos na ordem, ent
   const s = await c.get('seat');
   assert.deepStrictEqual(Object.keys(s).sort(), ['at', 'lanes', 'mode', 'n', 'phase', 'players', 'song', 't']);
   assert(s.at === p.at && s.n === 1 && s.phase === 'tocando' && !JSON.stringify(s).includes(room), JSON.stringify(s));
-  assert.deepStrictEqual(s.players.map(q => Object.keys(q).filter(k => k !== 'pic').sort()), Array(2).fill(['diff', 'name', 'online']));
+  assert.deepStrictEqual(s.players.map(q => Object.keys(q).filter(k => k !== 'pic').sort()), Array(2).fill(['diff', 'name', 'online', 'part']));
   assert.deepStrictEqual([(await a.get('crowd', m => m.n === 1)).next, (await b.get('crowd', m => m.n === 1)).next], [0, 0]);
   b.say(ev(0, -50, 13, 500, 10, 0, 0)); b.say(ev(1, 10, 0, 0, 20, 1, 1));      // o segundo lote repete o fim do primeiro
   const got = [];

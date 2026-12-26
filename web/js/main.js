@@ -1018,7 +1018,7 @@ async function makeDisc() {
       const f = s.own && await studio.open(s.id);
       if (s.own && !f) throw Object.assign(new Error('sumiu'), { code: 'sumiu' });
       const load = async u => { const r = await fetch(u).catch(() => null); if (!r?.ok) throw Object.assign(new Error('rede'), { code: 'rede' }); return r; };
-      const audio = s.own ? await f.audio.arrayBuffer() : await (await load(AUDIO + s.audio)).arrayBuffer(), chart = s.own ? f.chart : await (await load(DATA + s.chart)).json();
+      const audio = s.own ? await f.audio.arrayBuffer() : await (await load(AUDIO + s.audio)).arrayBuffer(), low = f?.parts?.baixo?.chart, chart = s.own ? { ...f.chart, ...low && { parts: { baixo: low } } } : await (await load(DATA + s.chart)).json();
       return { audio, chart, verses: await lyricsFor(lyricsApi, s, chart, cat.lead_ms), silent: s.own ? 0 : cat.lead_ms };
     };
     const { blob, name: file } = await burner.burn(list, name, cat.lead_ms, open, (t, v) => { say(`${t}...`); bar.value = v; }), a = $('#disco-baixar');

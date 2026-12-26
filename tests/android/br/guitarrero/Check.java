@@ -873,7 +873,7 @@ public final class Check {
         p.tap(x + 60, 87 + 15);                                                                 // Jogo Rápido
         must(p.g.screen == Game.Screen.SONGS, "abrir as músicas");
         p.tap(x + 60, 87 + 33 + 15);                                                            // Coco do Lobisomem
-        for (int i = 0; i < 4; i++) p.tap(x + 90, 87 + 198 + 35);                                // 4 -> 5 -> 6 -> 2 -> 4 cordas
+        for (int i = 0; i < 4; i++) p.tap(x + 140, 87 + 198 + 35);                               // 4 -> 5 -> 6 -> 2 -> 4 cordas
         must("4".equals(prefs.get("lanes")), "cordas: " + prefs);
         p.shot("musicas");
         p.tap(side + 40, 333);                                                                   // Tocar
@@ -899,7 +899,7 @@ public final class Check {
         String was = p.g.song.id;
         for (int i = 0; i < 2; i++) { p.g.key(Game.Key.DOWN); p.step(16); }                      // controle anda na lista
         must(!was.equals(p.g.song.id), "o controle não mudou a música");
-        for (int i = 0; i < 12; i++) { p.g.key(Game.Key.DOWN); p.step(16); }
+        for (int i = 0; i < 14; i++) { p.g.key(Game.Key.DOWN); p.step(16); }
         p.g.key(Game.Key.OK); p.step(16);
         must(prefs.containsKey("speed"), "o controle não chegou nos ajustes: " + prefs);
         p.g.key(Game.Key.BACK); p.step(16);
@@ -1087,6 +1087,9 @@ public final class Check {
         must(!b.locked, "entrou na sala e ainda segura o MulticastLock");
         b.until(() -> b.g.screen == Game.Screen.ROOM, 16, "entrar na sala achada");
         a.step(16); a.shot("wifi-sala");
+        b.step(16); b.shot("wifi-sala-baixo");
+        b.tap(400 - 270 + 274 + 266 - 45, 6 + 71); b.until(() -> PartsCheck.parts(b.g.room).equals("guitarra guitarra"), 16, "trocar para a guitarra: " + b.g.room);
+        b.tap(400 - 270 + 274 + 266 - 45, 6 + 71); b.until(() -> PartsCheck.parts(b.g.room).equals("guitarra baixo"), 16, "e de volta ao baixo: " + b.g.room);
         ScoresCheck.met(a, b);
         b.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); b.step(16);
         b.tap(300, 310); must(b.g.screen == Game.Screen.ROOM, "anfitrião que não sabe ligar a voz: sem botão");
@@ -1099,6 +1102,7 @@ public final class Check {
         a.tap(500, 6 + 302); b.tap(500, 6 + 302);
         for (long end = System.currentTimeMillis() + 20000; (a.g.screen != Game.Screen.PLAY || b.g.screen != Game.Screen.PLAY) && System.currentTimeMillis() < end; Thread.sleep(12)) { a.step(12); b.step(12); }
         must(a.g.screen == Game.Screen.PLAY && b.g.screen == Game.Screen.PLAY, "começar junto: " + a.g.screen + " " + b.g.screen);
+        must(a.g.rules.notes.length == a.g.song.parts.get("guitarra")[1] && b.g.rules.notes.length == b.g.song.parts.get("baixo")[1] && a.g.rules.notes.length != b.g.rules.notes.length, "cada um com o seu instrumento: " + a.g.rules.notes.length + " e " + b.g.rules.notes.length);
         a.g.pause();                                        // quem abriu saiu do app, e o desenho dele parou
         for (long end = System.currentTimeMillis() + 3000; b.g.screen == Game.Screen.PLAY && System.currentTimeMillis() < end; Thread.sleep(12)) b.step(12);
         must(b.g.screen == Game.Screen.ONLINE, "quem ficou não soube que a sala fechou: " + b.g.screen);
@@ -1197,7 +1201,8 @@ public final class Check {
         public String first() { return "a"; }
         public boolean has(String id) { return id.equals("a") || id.equals("b"); }
         public int length(String id) { return 3000; }
-        public int notes(String id, int diff) { return 10; }
+        public int notes(String id, int diff, String part) { return part.equals("baixo") ? 6 : 10; }
+        public boolean plays(String id, String part) { return part.equals("guitarra") || id.equals("b") && part.equals("baixo"); }
     };
 
     /** Sala na Wi-Fi: LanHost com dois Online no mesmo processo (sala, largada, resultado) e o beacon ida e volta em loopback. */
@@ -1230,7 +1235,7 @@ public final class Check {
         try {
             Thread.sleep(1300);
             must(f.rooms().isEmpty(), "sem sala não há beacon");
-            a.enter(Online.msg("create", "name", "Ana", "pic", "saci"), "Ana");
+            a.enter(Online.msg("create", "name", "Ana", "pic", "saci", "part", "auto"), "Ana");
             String code = next(a, "room", 5000).getString("room");
             Lan.Seen s = null;
             for (long end = System.currentTimeMillis() + 4000; s == null && System.currentTimeMillis() < end; Thread.sleep(50)) for (Lan.Seen q : f.rooms()) s = q;
@@ -1238,7 +1243,7 @@ public final class Check {
             must(s.room.equals(code) && s.name.equals("Ana") && s.port == port && s.players == 1 && s.open() && s.ip.equals("127.0.0.1"), "beacon: " + s.room + " " + s.name + " " + s.port);
             c.enter(Online.msg("join", "name", "Zé", "room", "XXXX"), "Zé");
             must(next(c, "err", 5000).getString("code").equals("sala"), "sala que não existe");
-            b.enter(Online.msg("join", "name", "Bia", "room", code.toLowerCase()), "Bia");
+            b.enter(Online.msg("join", "name", "Bia", "room", code.toLowerCase(), "part", "auto"), "Bia");
             JSONObject r = full(b);
             must(r.getJSONArray("players").getJSONObject(0).getString("pic").equals("saci") && !r.getJSONArray("players").getJSONObject(1).has("pic"), "rosto na sala: " + r);
             must(r.getInt("you") == 1 && r.getString("song").equals("a"), "Bia na sala: " + r);
@@ -1307,6 +1312,8 @@ public final class Check {
             a.send(Online.msg("end", "score", 150, "hits", 3, "misses", 2, "best", 3, "failed", true));
             JSONObject d = next(b, "result", 5000);
             must(d.getString("winner").equals("Bia") && d.getBoolean("won") && !next(a, "result", 5000).getBoolean("won"), "quem apagou perdeu: " + d);
+
+            PartsCheck.room(a, b);
 
             b.leave();
             must(next(a, "left", 5000).getString("name").equals("Bia"), "saída avisada");
@@ -1505,6 +1512,8 @@ public final class Check {
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;
                 case "conta": CloudCheck.screens(); break;
+                case "partes": PartsCheck.all(); break;
+                case "ranking": PartsCheck.rank(a[3]); break;
                 case "marcas": ScoresCheck.rules(new File(new File(a[3]).getParentFile(), "marcas.json"), new File("tests/songs/charts")); ScoresCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;

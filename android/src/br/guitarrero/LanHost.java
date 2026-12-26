@@ -32,7 +32,8 @@ final class LanHost {
         String first();
         boolean has(String id);
         int length(String id);                              // ms
-        int notes(String id, int diff);
+        int notes(String id, int diff, String part);
+        boolean plays(String id, String part);              // tem notas deste instrumento
     }
 
     private static final String[] WORDS = ("FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE ONCA TATU SAPO CIPO MATA RODA " +
@@ -63,7 +64,7 @@ final class LanHost {
     }
 
     private static final class Player {
-        String name, key, pic;
+        String name, key, pic, part;
         Conn conn;
         int diff = 1;
         boolean ready, loaded;
@@ -295,11 +296,11 @@ final class LanHost {
         switch (t) {
             case "ping": c.send(Online.msg("pong", "c", m.opt("c"), "s", time())); return;
             case "create": case "join": {
-                String name = clean(m.optString("name")), pic = Names.pic(m.optString("pic")) ? m.optString("pic") : null;
+                String name = clean(m.optString("name")), pic = Names.pic(m.optString("pic")) ? m.optString("pic") : null, part = m.optString("part");
                 if (name.length() < 2) { c.err("nome", "O nome precisa ter de 2 a 20 letras."); return; }
                 leave(c);
-                if (t.equals("create")) create(c, name, pic);
-                else join(c, name, m.optString("room"), m.optString("key"), pic);
+                if (t.equals("create")) create(c, name, pic, part);
+                else join(c, name, m.optString("room"), m.optString("key"), pic, part);
                 return;
             }
             case "leave": leave(c); return;
@@ -310,16 +311,16 @@ final class LanHost {
 
     private String code() { return WORDS[rnd.nextInt(WORDS.length)]; }
 
-    private void create(Conn c, String name, String pic) {
+    private void create(Conn c, String name, String pic, String part) {
         if (!c.s.getInetAddress().isLoopbackAddress()) { c.err("fora", "Só quem abriu a Wi-Fi cria a sala."); return; }
         if (room != null) { c.err("cheio", "Esta Wi-Fi já tem uma sala aberta neste aparelho."); return; }
         room = new Room();
         room.code = code();
         room.list.add(card(Online.msg("song", "id", songs.first())));
-        enter(room, c, name, pic);
+        enter(room, c, name, pic, part);
     }
 
-    private void join(Conn c, String name, String code, String key, String pic) {
+    private void join(Conn c, String name, String code, String key, String pic, String part) {
         Room r = room;
         if (r == null || !r.code.equalsIgnoreCase(code)) { c.err("sala", "Não achei essa sala. Confira as quatro letras."); return; }
         Player old = null;
@@ -333,15 +334,18 @@ final class LanHost {
         }
         if (r.players.size() >= 2) { c.err("cheia", "Essa sala já tem duas pessoas."); return; }
         if (!r.phase.equals("sala")) { c.err("tocando", "A música já começou. Espere terminar."); return; }
-        enter(r, c, name, pic);
+        enter(r, c, name, pic, part);
     }
 
-    private void enter(Room r, Conn c, String name, String pic) {
+    /** part: um instrumento, ou "auto": guitarra para quem abre a sala, e quem entra fica com o baixo, ou com a guitarra se o baixo já tem dono. Sem ele, guitarra. */
+    private void enter(Room r, Conn c, String name, String pic, String part) {
         Player p = new Player();
         byte[] k = new byte[12];
         rnd.nextBytes(k);
         StringBuilder hex = new StringBuilder();
         for (byte b : k) hex.append(String.format("%02x", b));
+        if (part.equals("auto")) part = !r.players.isEmpty() && !r.players.get(0).part.equals("baixo") ? "baixo" : "guitarra";
+        p.part = java.util.Arrays.asList(Studio.PARTS).contains(part) ? part : "guitarra";
         p.name = name; p.pic = pic; p.key = hex.toString(); p.conn = c;
         r.players.add(p);
         c.room = r; c.player = p;
@@ -354,7 +358,7 @@ final class LanHost {
             Player p = r.players.get(i);
             if (p.conn == null) continue;
             JSONArray ps = new JSONArray();
-            for (Player q : r.players) ps.put(player(q));
+            for (Player q : r.players) ps.put(player(r, q));
             p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song(), "list", new JSONArray(r.list), "pos", r.pos, "mode", r.mode, "lanes", r.lanes, "same", r.same, "players", ps));
         }
     }
@@ -363,15 +367,17 @@ final class LanHost {
     private long time() { return zero + (System.nanoTime() - born) / 1000000; }
     private JSONObject card(JSONObject c) { return c == null ? null : Card.clean(c, songs.has(c.optString("id"))); }
     private int length(Room r) { return Card.own(r.now()) ? r.now().optInt("ms") : songs.length(r.song()); }
-    private int notes(Room r, Player p) { return Card.own(r.now()) ? r.now().optJSONArray("notes").optInt(p.diff) : songs.notes(r.song(), p.diff); }
+    private int notes(Room r, Player p) { return Card.own(r.now()) ? r.now().optJSONArray("notes").optInt(p.diff) : songs.notes(r.song(), p.diff, part(r, p)); }
+    /** O que a pessoa toca nesta música: a escolha dela fica guardada para a próxima que tiver aquele instrumento. */
+    private String part(Room r, Player p) { return !Card.own(r.now()) && songs.plays(r.song(), p.part) ? p.part : "guitarra"; }
     private void list(Room r, List<JSONObject> l, int pos) {
         r.list = l; r.pos = pos;
         java.util.Set<String> ids = new java.util.HashSet<>();
         for (JSONObject c : l) ids.add(c.optString("id"));
         for (Player q : r.players) { q.have.retainAll(ids); q.total = 0; }
     }
-    private static JSONObject player(Player q) {
-        JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic, "diff", q.diff, "ready", q.ready, "online", q.conn != null, "have", new JSONArray(q.have), "total", q.total);
+    private JSONObject player(Room r, Player q) {
+        JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic, "diff", q.diff, "part", part(r, q), "ready", q.ready, "online", q.conn != null, "have", new JSONArray(q.have), "total", q.total);
         o.remove("t");
         return o;
     }
@@ -472,6 +478,11 @@ final class LanHost {
                 if (r.same) for (Player q : r.players) q.ready = false;
                 update(r);
                 return;
+            case "part":                                    // cada pessoa troca só o dela, e só ela confirma de novo
+                if (!r.phase.equals("sala") || !java.util.Arrays.asList(Studio.PARTS).contains(m.optString("part"))) return;
+                p.part = m.optString("part"); p.ready = false;
+                update(r);
+                return;
             case "ready": {
                 if (!r.phase.equals("sala")) return;
                 if (m.optBoolean("on") && Card.own(r.now())) for (Player q : r.players) if (!q.have.contains(r.song())) { c.err("falta", "A música ainda não está nos dois aparelhos."); return; }
@@ -507,7 +518,7 @@ final class LanHost {
         r.team = 500;
         for (Player p : r.players) { p.loaded = false; p.hasState = false; p.result = null; p.casts = 0; p.lastCast = 0; p.swing = 0; }
         update(r);
-        for (Player p : r.players) if (p.conn != null) p.conn.send(Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode));
+        for (Player p : r.players) if (p.conn != null) p.conn.send(Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode, "part", part(r, p)));
         r.timer = clock.schedule(() -> {
             synchronized (this) {
                 if (room != r || !r.phase.equals("carregando")) return;
@@ -588,7 +599,7 @@ final class LanHost {
         JSONArray list = new JSONArray();
         long team = 0;
         for (Player p : all) {
-            JSONObject o = Online.msg("p", "name", p.name, "pic", p.pic, "left", p == r.left);
+            JSONObject o = Online.msg("p", "name", p.name, "pic", p.pic, "part", part(r, p), "left", p == r.left);
             o.remove("t");
             try {
                 if (p.result != null) for (String k : new String[] {"score", "hits", "best", "pct", "failed"}) o.put(k, p.result.get(k));

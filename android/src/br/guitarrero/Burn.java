@@ -236,7 +236,7 @@ final class Burn {
         for (Library.Song s : songs) {
             if (!says.at(0.05f * list.size() / songs.size(), "Preparando " + s.title)) throw new Transcriber.Refused("cancelada");
             try {
-                Library.Chart c = lib.chart(s);
+                Library.Chart c = lib.both(s);
                 String tab = tabs.get(s.category);
                 list.add(Disc.song(s.title, s.artist, tab == null ? "" : tab, c, c.lyrics != null ? c.lyrics : Lyrics.online(s, lib.files.cache(), s.lead), Disc.LEAD - s.lead));
             } catch (IOException | JSONException e) { throw new Transcriber.Refused(s.title + ": as notas sumiram do aparelho."); }

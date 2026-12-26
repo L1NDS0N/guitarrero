@@ -110,6 +110,7 @@ final class DiscScreen {
         boolean over = sum[0] > Disc.MAX_MS || in.size() > Disc.MAX_SONGS, room = sum[1] < free;
         at = text(in.isEmpty() ? "Escolha pelo menos uma música." : (in.size() == 1 ? "1 música" : in.size() + " músicas") + ", " + clock(sum[0]) + " de som, cerca de " + Math.round(sum[1] / 1e6) + " MB.", rx, at, 15, rw, Art.INK) + 4;
         String bad = !said.isEmpty() ? said : in.isEmpty() ? "" : over ? "Passou do limite: " + Disc.MAX_SONGS + " músicas ou " + Disc.MAX_MS / 60000 + " minutos."
+            : free == 0 ? "O armazenamento deste aparelho não está disponível agora. Confira o cartão de memória e abra esta tela de novo."
             : !room ? "Não cabe: há " + Math.round(free / 1e6) + " MB livres neste aparelho." : sum[0] > Disc.CDR_MS ? "Passa de 74 minutos: roda em emulador, mas não cabe num CD gravado." : "";
         text(bad, rx, at, 13.5f, rw, Art.RED);
         g.button("Fechar", x, foot, 140, 36, false, false, this::close);

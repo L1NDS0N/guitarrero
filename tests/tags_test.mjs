@@ -3,10 +3,10 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { family, fold, lead, places, read } from '../web/js/tags.js';
+import { cover, family, fold, lead, places, read } from '../web/js/tags.js';
 
 const B = (...x) => Buffer.concat(x.map(v => (typeof v === 'string' ? Buffer.from(v, 'latin1') : Buffer.from(v)))), be = n => [n >>> 24, n >>> 16 & 255, n >>> 8 & 255, n & 255], le = n => be(n).reverse(), safe = n => [n >> 21 & 127, n >> 14 & 127, n >> 7 & 127, n & 127];
-const u8 = s => Buffer.from(s, 'utf8'), u16 = s => B([255, 254], Buffer.from(s, 'utf16le')), noise = Buffer.from(Array.from({ length: 400 }, (_, i) => i * 73 & 255));
+const u8 = s => Buffer.from(s, 'utf8'), u16 = s => B([255, 254], Buffer.from(s, 'utf16le')), noise = Buffer.from(Array.from({ length: 400 }, (_, i) => i * 73 & 255)), PIC = B([0x89], 'PNG', noise);
 const tag = (v, frames, flags = 0) => { const body = B(...frames); return B('ID3', [v, 0, flags], safe(body.length), body, noise); };
 const f3 = (id, enc, s) => B(id, be(s.length + 1), [0, 0, enc], s), f4 = (id, enc, s) => B(id, safe(s.length + 1), [0, 0, enc], s), f2 = (id, enc, s) => B(id, be(s.length + 1).slice(1), [enc], s);
 const vorbis = l => B(le(4), 'casa', le(l.length), ...l.map(s => B(le(u8(s).length), u8(s))));
@@ -28,10 +28,18 @@ export function check() {
     ['g.m4a', m4a([item('\xa9nam', u8('Pão')), item('\xa9ART', u8('Ana feat. Bia')), item('\xa9alb', u8('Mesa')), item('\xa9day', '2020-01-01T00:00:00Z'), item('gnre', [0, 18])]), ['Pão', 'Ana feat. Bia', 'Mesa', 'Rock', '2020']],
     ['A - B - C.wav', B('RIFF', noise), ['B - C', 'A', '', '', '']],
     ['longo.mp3', tag(3, [f3('TIT2', 0, 'a'.repeat(90))]), ['a'.repeat(60), '', '', '', '']],
+    ['capa.mp3', tag(3, [f3('TIT2', 0, 'Capa'), B('APIC', be(PIC.length + 13), [0, 0], [0], 'image/png', [0, 3, 0], PIC)]), ['Capa', '', '', '', '']],
+    ['capa16.mp3', tag(4, [B('APIC', safe(PIC.length + 18), [0, 1], safe(PIC.length + 14), [1], 'x', [0, 3, 255, 254, 65, 0, 66, 1, 0, 0], [], PIC, [0, 0])]), ['capa16', '', '', '', '']],
+    ['capa2.mp3', tag(2, [B('PIC', be(PIC.length + 7).slice(1), [0], 'PNG', [3, 65, 0], PIC)]), ['capa2', '', '', '', '']],
+    ['depois.flac', B('fLaC', ((v, x) => B([4], be(v.length).slice(1), v, [134], be(x.length).slice(1), x))(vorbis(['TITLE=Antes']), B(be(3), be(9), 'image/png', be(2), 'oi', be(1), be(1), be(24), be(0), be(PIC.length), PIC)), noise), ['Antes', '', '', '', '']],
+    ['capa.m4a', m4a([item('\xa9nam', u8('Capa')), item('covr', PIC)]), ['Capa', '', '', '', '']],
+    ['falsa.mp3', tag(3, [B('APIC', be(300), [0, 0], [0], 'image/gif', [0, 3, 0], Buffer.alloc(288, 7))]), ['falsa', '', '', '', '']],
   ], files = FILES.map(([name, data, want]) => {
     const got = Object.values(read(data, name)), o = read(data, name);
     assert.deepStrictEqual([o.title, o.artist, o.album, o.genre, o.year], want, `${name}: ${got}`);
-    return { name, data: data.toString('base64'), want };
+    const at = cover(data), pic = /^capa|^depois/.test(name);
+    assert(pic ? at && data.subarray(...at).subarray(0, PIC.length).equals(PIC) : !at, `${name}: capa ${at}`);
+    return { name, data: data.toString('base64'), want, cover: at };
   });
   let seed = 9;                                             // cortados e estragados: nunca quebra, e os dois lados leem o mesmo
   const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
@@ -39,7 +47,7 @@ export function check() {
     const b = Buffer.from(data.subarray(0, k % 3 ? data.length : rnd(data.length)));
     if (k % 3) for (let j = 0; j < 3 && b.length; j++) b[rnd(Math.min(b.length, 120))] = rnd(128);
     const o = read(b, name);
-    files.push({ name, data: b.toString('base64'), want: [o.title, o.artist, o.album, o.genre, o.year] });
+    files.push({ name, data: b.toString('base64'), want: [o.title, o.artist, o.album, o.genre, o.year], cover: cover(b) });
   }
   const words = ['Os Paralamas', 'OS PARALAMAS', 'The Doors', 'Doors', 'AC/DC', 'ACDC', 'Zé Ramalho feat. Elba', 'Ze Ramalho', '', 'Sandy (ft. Lucas)', 'Hard Rock', 'Rock/Pop', 'Forró Universitário', 'Death Metal', 'Hip-Hop', 'R&B', 'Outros', 'Chorinho', 'Sertanejo', 'Trap', 'Violão Clássico', '米津玄師', 'Funk', '!!!'];
   assert.strictEqual(fold('The Doors'), fold('doors')); assert.strictEqual(fold('AC/DC'), 'acdc'); assert.strictEqual(lead('Zé Ramalho feat. Elba'), 'Zé Ramalho');

@@ -52,6 +52,7 @@ function show(name) {
   document.querySelectorAll('[data-in]').forEach(e => { e.hidden = !e.dataset.in.split(' ').includes(name); });
   input.active = name === 'jogo';
   if (name !== 'intro') intro?.close();
+  if (cat) drawCover();
   tips?.close();
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
   if (focus) focus.focus({ preventScroll: true });
@@ -95,8 +96,24 @@ function invite() {
   return li;
 }
 
+/** No quadro da direita: a capa da música da pessoa, se o arquivo traz uma; senão, a turma. */
+let covered = null;
+function drawCover() {
+  const s = screen === 'musicas' && sel?.own ? sel : null, box = $('.retrato'), img = $('.retrato img');
+  if (covered?.id === s?.id) return;
+  covered = s;
+  const put = url => {
+    img.dataset.alt ??= img.alt;
+    img.src = url ?? 'assets/turma.webp'; img.alt = url ? `Capa de ${s.title}` : img.dataset.alt;
+    box.classList.toggle('capa', !!url);
+  };
+  img.onerror = () => { if (box.classList.contains('capa')) put(null); };      // imagem estragada
+  if (!s) return put(null);
+  studio.picture(s.id).then(url => { if (covered === s) put(url); });
+}
 // Só o que muda ao trocar de música ou de ajuste
 function drawChoice() {
+  drawCover();
   document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', !!sel && b.dataset.id === sel.id));
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const best = sel && bestOf(sel);

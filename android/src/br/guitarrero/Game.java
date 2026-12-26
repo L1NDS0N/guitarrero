@@ -34,6 +34,7 @@ final class Game implements Rules.Events {
         default Lan.Wifi wifi() { return null; }                    // null: sem Wi-Fi ou sem como usar; some a opção de sala na Wi-Fi
         String install(File apk);                                   // null: o Android assumiu
         void browse(String url);
+        default android.graphics.Bitmap picture(File f, long at, int bytes) { return null; }      // a capa que está dentro do arquivo
     }
 
     private static final float[] SPEED = {1, 1.25f, 1.5f};
@@ -729,6 +730,7 @@ final class Game implements Rules.Events {
     private boolean wifi() { return host.wifi() != null; }
     int optionsLine() { return 2 + (wan != null || wifi() ? 2 : 0) + (wan != null ? 1 : 0); }
     private void drawMenu() {
+        synchronized (this) { cover(null); }
         float x = mx(12) + 11.25f, y = menuFrame();
         List<String[]> l = new ArrayList<>();
         List<Runnable> go = new ArrayList<>();
@@ -766,7 +768,25 @@ final class Game implements Rules.Events {
         scroll = Math.max(0, focus - 2) * ROW;
     }
     private int inviteAt = -1;
+    private Library.Song covered;                           // de quem é a capa à vista; null: ninguém, e aparece a turma
+    /** No quadro da direita: a capa da música da pessoa, se o arquivo traz uma; senão, a turma. */
+    private void cover(final Library.Song s) {
+        if (covered == null ? s == null : s != null && covered.id.equals(s.id)) return;
+        covered = s;
+        a.cover = null;
+        if (s == null) return;
+        for (final Studio.Item x : studio.list()) if (x.id.equals(s.id)) {
+            Thread t = new Thread(() -> {
+                File f = studio.audio(x);
+                long[] at = Tags.cover(f);
+                android.graphics.Bitmap b = at == null ? null : host.picture(f, at[0], (int) (at[1] - at[0]));
+                synchronized (Game.this) { if (covered == s) a.cover = b; }
+            }, "capa");
+            t.setDaemon(true); t.start();
+        }
+    }
     private void drawSongs() {
+        synchronized (this) { cover(song); }
         float x = mx(12) + 11.25f, y = menuFrame(), room = ROW * SHOW;
         List<Library.Song> list = shown();
         if (usePad && focus >= 0 && focus < list.size()) {

@@ -1183,7 +1183,20 @@ const cases = {
     await want(['Punk (sozinha)', 'Punk (sozinha)', 'Minhas músicas', 'Festa']);
     await p.selectOption('#estudio-ordem', 'aba');
     await want(['Minhas músicas', 'Minhas músicas', 'Minhas músicas', 'Festa']);
-    return [p, 'artista, gênero, correção à mão, sem organizar; a aba da pessoa não muda'];
+    await p.evaluate(async chart => {                        // a capa que veio no arquivo aparece no lugar da turma
+      const s = await import('/js/studio.js'), c = Object.assign(document.createElement('canvas'), { width: 300, height: 300 }), g = c.getContext('2d'), word = n => [n >>> 24, n >> 16 & 255, n >> 8 & 255, n & 255];
+      g.fillStyle = '#c22'; g.fillRect(0, 0, 300, 300); g.fillStyle = '#fff'; g.fillRect(100, 100, 100, 100);
+      const pic = new Uint8Array(await (await new Promise(ok => c.toBlob(ok))).arrayBuffer()), n = pic.length + 13, all = n + 10;
+      await s.receive({ file: 'capa.mp3|9', ms: 50000, title: 'Com Capa', artist: 'Alguém' }, new Blob([new Uint8Array([73, 68, 51, 3, 0, 0, all >> 21 & 127, all >> 14 & 127, all >> 7 & 127, all & 127, ...new TextEncoder().encode('APIC'), ...word(n), 0, 0, 0, ...new TextEncoder().encode('image/png'), 0, 3, 0, ...pic])]), chart, 9);
+    }, JSON.parse(fs.readFileSync(path.join(SONGS, 'charts/coco-do-lobisomem.json'))));
+    await p.reload(); await p.getByRole('button', { name: 'Jogo Rápido' }).click();
+    assert.match(await p.getAttribute('.retrato img', 'src'), /turma/);
+    await p.locator('#lista').getByRole('button', { name: /Com Capa/ }).click();
+    await p.waitForFunction(() => { const i = document.querySelector('.retrato.capa img'); return i?.src.startsWith('data:image/png') && i.naturalWidth === 300; });
+    assert.strictEqual(await p.getAttribute('.retrato img', 'alt'), 'Capa de Com Capa'); await shot(p, 'capa');
+    await p.locator('#lista').getByRole('button', { name: /Música 1/ }).click();
+    await p.waitForFunction(() => /turma/.test(document.querySelector('.retrato:not(.capa) img')?.src));
+    return [p, 'artista, gênero, correção à mão, sem organizar; a aba da pessoa não muda; a capa do arquivo no quadro'];
   },
   async 'página da pessoa'() {                               // com meses de jogo guardados: números, treino, conquistas, estante e rosto
     const { steps } = (await import('./life_test.mjs')).check(), k = steps.filter(s => s.want).length - 1, all = steps.slice(0, k + 1).map(s => s.last).reverse().slice(0, 100);

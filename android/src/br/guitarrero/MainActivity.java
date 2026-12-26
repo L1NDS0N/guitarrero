@@ -487,6 +487,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         to.got(f, name, title, artist);
     }
     @Override public void log(String s) { Log.i(TAG, s); }
+    @Override public android.graphics.Bitmap picture(File f, long at, int bytes) {
+        byte[] d = new byte[bytes];
+        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) { r.seek(at); r.readFully(d); } catch (IOException e) { return null; }
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(d, 0, bytes, o);
+        if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+        o.inJustDecodeBounds = false;
+        while (Math.max(o.outWidth, o.outHeight) / (Math.max(1, o.inSampleSize) * 2) >= 480) o.inSampleSize = Math.max(1, o.inSampleSize) * 2;      // capa enorme não enche a memória
+        return BitmapFactory.decodeByteArray(d, 0, bytes, o);
+    }
     private boolean asking;                                 // o teclado tira o foco da tela, mas não é sair do jogo
     @Override public void ask(String title, String now, int max, Game.Answer to) {
         runOnUiThread(() -> {

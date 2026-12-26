@@ -20,6 +20,13 @@ function put(out, key, s) {
   if (key === 'genre') { const n = /^\(?(\d+)\)?/.exec(s); if (n) s = s.slice(n[0].length).trim() || ID3[n[1]] || ''; }
   if (s && !out[key]) out[key] = s;
 }
+/** A capa no quadro do MP3: depois do tipo e da descrição, que acaba em zero (em dois, no UTF-16). */
+function drawing(b, a, z, old) {
+  const e = b[a++], wide = e === 1 || e === 2 ? 2 : 1;
+  if (old) a += 3; else { while (a < z && b[a]) a++; a++; }
+  for (a++; a < z && (b[a] || wide === 2 && b[a + 1]);) a += wide;
+  return [a + wide, z];
+}
 function id3(b, out) {
   const v = b[3], end = Math.min(b.length, 10 + seven(b, 6)), size = v === 2 ? 6 : 10;
   let i = 10;
@@ -28,6 +35,8 @@ function id3(b, out) {
     const id = word(b, i, v === 2 ? 3 : 4), n = v === 2 ? b[i + 3] << 16 | b[i + 4] << 8 | b[i + 5] : v === 4 ? seven(b, i + 4) : big(b, i + 4), a = i + size;
     const key = { TIT2: 'title', TT2: 'title', TPE1: 'artist', TP1: 'artist', TALB: 'album', TAL: 'album', TCON: 'genre', TCO: 'genre', TYER: 'year', TYE: 'year', TDRC: 'year' }[id];
     if (a + n > end) break;
+    const odd = v === 4 ? b[i + 9] & 15 : v === 3 ? b[i + 9] & 192 : 0, skip = v === 4 && odd === 1 ? 4 : 0;       // quadro comprimido ou com bytes trocados: sem capa
+    if (id === (v === 2 ? 'PIC' : 'APIC') && !(b[5] & 128) && (!odd || skip)) out.pic ??= drawing(b, a + skip, a + n, v === 2);
     if (key && n > 1) { const e = b[a]; put(out, key, text(b, a + 1, a + n, e === 3 ? 'utf-8' : e === 0 ? 'windows-1252' : e === 2 || b[a + 1] === 0xfe ? 'utf-16be' : 'utf-16le')); }
     i = a + n;
   }
@@ -62,7 +71,8 @@ function ogg(b, out) {                                      // o segundo pacote,
 function flac(b, i, out) {
   for (i += 4; i + 4 < b.length;) {
     const kind = b[i], n = b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3];
-    if ((kind & 127) === 4) return notes(b, i + 4, Math.min(b.length, i + 4 + n), out);
+    if ((kind & 127) === 4) notes(b, i + 4, Math.min(b.length, i + 4 + n), out);
+    if ((kind & 127) === 6) { let a = i + 8; a += 4 + big(b, a); a += 4 + big(b, a) + 16; out.pic ??= [a + 4, a + 4 + big(b, a)]; }       // tipo, formato, descrição, medidas e a imagem
     if (kind & 128) return;
     i += 4 + n;
   }
@@ -80,15 +90,27 @@ function mp4(b, i, end, out, path) {
     else if (path === 'ilst' && word(b, a + 4, 4) === 'data') {
       const key = { '\xa9nam': 'title', '\xa9ART': 'artist', '\xa9alb': 'album', '\xa9gen': 'genre', '\xa9day': 'year' }[id];
       if (key) put(out, key, text(b, a + 16, Math.min(z, a + big(b, a)), 'utf-8'));
+      if (id === 'covr') out.pic ??= [a + 16, a + big(b, a)];
       if (id === 'gnre' && b[a + 17]) put(out, 'genre', ID3[b[a + 17] - 1] ?? '');
     }
     i = z;
   }
 }
 
+/** Onde está a imagem da capa no arquivo, [começo, fim], ou null. Só JPEG e PNG, até 8 MB; a do OGG, que vem em texto, não. */
+export function cover(b) {
+  const [a, z] = walk(b).pic ?? [0, 0], id = big(b, a);
+  return z <= b.length && z - a > 100 && z - a < 8e6 && (id >>> 8 === 0xffd8ff || id === 0x89504e47) ? [a, z] : null;
+}
 /** bytes: o arquivo inteiro; name: o nome dele, que vale quando faltam as etiquetas ("Artista - Música"). */
 export function read(b, name) {
-  const out = { title: '', artist: '', album: '', genre: '', year: '' }, [a, ...rest] = name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').split(' - ');
+  const { pic, ...out } = walk(b), [a, ...rest] = name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').split(' - ');
+  put(out, 'title', rest.length ? rest.join(' - ') : a);
+  if (rest.length) put(out, 'artist', a);
+  return out;
+}
+function walk(b) {
+  const out = { title: '', artist: '', album: '', genre: '', year: '' };
   try {
     let i = word(b, 0, 3) === 'ID3' ? id3(b, out) : 0;
     if (word(b, i, 4) === 'fLaC') flac(b, i, out);
@@ -97,8 +119,6 @@ export function read(b, name) {
     i = b.length - 128;
     if (i > 0 && word(b, i, 3) === 'TAG') { [['title', 3, 30], ['artist', 33, 30], ['album', 63, 30], ['year', 93, 4]].forEach(([k, at, n]) => put(out, k, text(b, i + at, i + at + n, 'windows-1252'))); put(out, 'genre', ID3[b[i + 127]] ?? ''); }
   } catch { /* etiqueta estragada: fica o que deu para ler */ }
-  put(out, 'title', rest.length ? rest.join(' - ') : a);
-  if (rest.length) put(out, 'artist', a);
   return out;
 }
 

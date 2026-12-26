@@ -30,11 +30,25 @@ final class Tags {
     private final ByteBuffer b;
     private final int size;
     private final String[] out = {"", "", "", "", ""};
+    private long[] pic;                                     // onde está a capa
     private Tags(ByteBuffer b) { this.b = b; size = b.limit(); }
 
     static String[] read(File f, String name) {
-        try (RandomAccessFile r = new RandomAccessFile(f, "r")) { return read(r.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, Math.min(r.length(), Integer.MAX_VALUE)), name); }
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) { return read(map(r), name); }
         catch (IOException | RuntimeException e) { return read(ByteBuffer.allocate(0), name); }
+    }
+    private static ByteBuffer map(RandomAccessFile r) throws IOException { return r.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, Math.min(r.length(), Integer.MAX_VALUE)); }
+    /** Onde está a imagem da capa no arquivo, {começo, fim}, ou null. Só JPEG e PNG, até 8 MB; a do OGG, que vem em texto, não. */
+    static long[] cover(File f) {
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) { return cover(map(r)); }
+        catch (IOException | RuntimeException e) { return null; }
+    }
+    static long[] cover(ByteBuffer b) {
+        Tags t = new Tags(b);
+        try { t.file(); } catch (RuntimeException e) { /* etiqueta estragada: fica o que deu para ler */ }
+        if (t.pic == null) return null;
+        long n = t.pic[1] - t.pic[0], id = t.big(t.pic[0]);
+        return t.pic[1] <= t.size && n > 100 && n < 8000000 && (id >> 8 == 0xffd8ff || id == 0x89504e47L) ? t.pic : null;
     }
     static String[] read(ByteBuffer b, String name) {
         Tags t = new Tags(b);
@@ -87,6 +101,13 @@ final class Tags {
             put(TITLE, text(i + 3, i + 33, LATIN)); put(ARTIST, text(i + 33, i + 63, LATIN)); put(ALBUM, text(i + 63, i + 93, LATIN)); put(YEAR, text(i + 93, i + 97, LATIN)); put(GENRE, id3(at(i + 127)));
         }
     }
+    /** A capa no quadro do MP3: depois do tipo e da descrição, que acaba em zero (em dois, no UTF-16). */
+    private long[] drawing(long a, long z, boolean old) {
+        int e = at(a++), wide = e == 1 || e == 2 ? 2 : 1;
+        if (old) a += 3; else { while (a < z && at(a) != 0) a++; a++; }
+        for (a++; a < z && (at(a) != 0 || wide == 2 && at(a + 1) != 0);) a += wide;
+        return new long[] {a + wide, z};
+    }
     private long head() {
         int v = at(3), head = v == 2 ? 6 : 10;
         long end = Math.min(size, 10L + seven(6)), i = 10;
@@ -104,6 +125,8 @@ final class Tags {
                 default: key = -1;
             }
             if (a + n > end) break;
+            int odd = v == 4 ? at(i + 9) & 15 : v == 3 ? at(i + 9) & 192 : 0, skip = v == 4 && odd == 1 ? 4 : 0;       // quadro comprimido ou com bytes trocados: sem capa
+            if (pic == null && id.equals(v == 2 ? "PIC" : "APIC") && (at(5) & 128) == 0 && (odd == 0 || skip > 0)) pic = drawing(a + skip, a + n, v == 2);
             if (key >= 0 && n > 1) { int e = at(a); put(key, text(a + 1, a + n, e == 3 ? UTF8 : e == 0 ? LATIN : Charset.forName(e == 2 || at(a + 1) == 0xfe ? "UTF-16BE" : "UTF-16LE"))); }
             i = a + n;
         }
@@ -145,7 +168,8 @@ final class Tags {
     private void flac(long i) {
         for (i += 4; i + 4 < size;) {
             int kind = at(i), n = at(i + 1) << 16 | at(i + 2) << 8 | at(i + 3);
-            if ((kind & 127) == 4) { notes(i + 4, Math.min(size, i + 4 + n)); return; }
+            if ((kind & 127) == 4) notes(i + 4, Math.min(size, i + 4 + n));
+            if ((kind & 127) == 6 && pic == null) { long a = i + 8; a += 4 + big(a); a += 4 + big(a) + 16; pic = new long[] {a + 4, a + 4 + big(a)}; }       // tipo, formato, descrição, medidas e a imagem
             if ((kind & 128) != 0) return;
             i += 4 + n;
         }
@@ -164,6 +188,7 @@ final class Tags {
             else if (path.equals("ilst") && word(a + 4, 4).equals("data")) {
                 int key = id.equals("\u00a9nam") ? TITLE : id.equals("\u00a9ART") ? ARTIST : id.equals("\u00a9alb") ? ALBUM : id.equals("\u00a9gen") ? GENRE : id.equals("\u00a9day") ? YEAR : -1;
                 if (key >= 0) put(key, text(a + 16, Math.min(z, a + big(a)), UTF8));
+                if (id.equals("covr") && pic == null) pic = new long[] {a + 16, a + big(a)};
                 if (id.equals("gnre") && at(a + 17) > 0) put(GENRE, id3(at(a + 17) - 1));
             }
             i = z;

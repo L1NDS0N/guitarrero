@@ -136,6 +136,9 @@ public final class Check {
         public String version() { return version; }
         public boolean midi() { return !prefs.containsKey("semmidi"); }
         public void browse(String u) { page = u; }
+        public Bitmap picture(File f, long at, int n) {
+            try { byte[] all = Files.readAllBytes(f.toPath()); BufferedImage i = ImageIO.read(new java.io.ByteArrayInputStream(all, (int) at, n)); return i == null ? null : new Bitmap(i); } catch (IOException e) { throw new RuntimeException(e); }
+        }
         public String install(File f) { try { installed = Files.readAllBytes(f.toPath()); } catch (IOException e) { throw new RuntimeException(e); } f.delete(); return refuse; }
         public void log(String s) { }
         final List<int[]> buzz = new ArrayList<>();

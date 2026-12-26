@@ -1,7 +1,7 @@
 // Estúdio: músicas da própria pessoa, convertidas e guardadas só neste navegador (IndexedDB). Só sai daqui a que a pessoa puser no bloco de uma sala (block.js).
 import { RATE, GEN } from './transcribe.js';
 import { blank, check, counts } from './edit.js';
-import { read } from './tags.js';
+import { cover, read } from './tags.js';
 import { zip, unzip } from './disc.js';
 
 const MAX_MB = 100, MIN_S = 15, MAX_S = 720;
@@ -78,6 +78,14 @@ export const stale = song => !song.notes.some(n => n) || (song.gen ?? 0) < GEN;
 
 /** { title, artist, album, genre, year } do arquivo; sem etiquetas, "Artista - Música" no nome dele. */
 export const names = async (file, name = file.name) => read(new Uint8Array(file.size > MAX_MB * 1e6 ? 0 : await file.arrayBuffer().catch(() => 0)), name);
+/** A capa que veio no arquivo, como endereço data:, ou null. Não se guarda à parte: o som guardado é o arquivo inteiro. */
+export async function picture(id) {
+  const f = await open(id).catch(() => null), b = f && new Uint8Array(await f.audio.arrayBuffer().catch(() => 0)), at = b && cover(b);
+  if (!at) return null;
+  const r = new FileReader();
+  r.readAsDataURL(new Blob([b.subarray(...at)], { type: b[at[0]] === 0x89 ? 'image/png' : 'image/jpeg' }));
+  return new Promise(ok => { r.onload = () => ok(r.result); r.onerror = () => ok(null); });
+}
 /** Músicas de antes de haver gênero, ou que vieram de outra pessoa: lê do som guardado, uma por vez. Nome e artista já escritos ficam. Devolve quantas mudaram. */
 export async function fill(songs) {
   let n = 0;

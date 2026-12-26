@@ -368,7 +368,7 @@ function frame(t) {
     if (!snd.running() && !match) return pause();
     const st = { ...stageAt(entry, now, skipped), calm: opt.calm };
     document.body.toggleAttribute('data-entrada', !st.words);
-    if (st.plaza && st.e < OPENS && (down || cmds.some(k => k !== 'blur'))) {     // pular: direto à cortina abrindo; o toque não vale como nota
+    if (st.plaza && st.e < OPENS && (down || cmds.some(k => k === 'star'))) {     // pular: direto à cortina abrindo; o toque não vale como nota
       input.reset(play.lanes);
       if (match) skipped = now; else snd.start(0, PRE - OPENS);
       return;

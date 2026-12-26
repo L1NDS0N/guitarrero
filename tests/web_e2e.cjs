@@ -59,7 +59,7 @@ async function open(query = '', opts = {}) {
   mine.getStore()?.push(ctx);
   p.errors = []; p.urls = [];
   p.on('console', m => m.type() === 'error' && !m.location().url.startsWith('https://lrclib.net') && p.errors.push(m.text()));
-  p.on('pageerror', e => p.errors.push(e.message));
+  p.on('pageerror', e => p.errors.push(process.env.CASO ? e.stack : e.message));
   p.on('request', r => p.urls.push(new URL(r.url()).pathname));
   await p.route('https://lrclib.net/**', r => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, json: {} }));     // nenhum teste usa a internet
   // Travadas da tela ou do relógio da música, para explicar uma nota perdida: [momento, tela parou, relógio pulou]
@@ -286,6 +286,27 @@ const cases = {
     assert(await q.evaluate(() => { const e = document.querySelector('.escolha'); return document.querySelector('#lista').getBoundingClientRect().bottom <= e.getBoundingClientRect().bottom; }), 'lista passa do quadro');
     assert.deepStrictEqual(q.errors, []);
     return [p, 'toque acerta a nota; menu cabe deitado e em pé'];
+  },
+  async entrada() {                                         // corre antes do som, pula sem valer como nota, e o recomeço é curto
+    const p = await open(''), now = q => q.evaluate(() => guitarrero.now()), busy = q => q.evaluate(() => document.body.hasAttribute('data-entrada'));
+    await begin(p, 'Baião do Quintal', 'Expert', 5);
+    assert(await now(p) < -1000 && await busy(p), 'a entrada não correu antes do som');
+    await shot(p, 'entrada');
+    await p.keyboard.press('KeyF');
+    await p.waitForFunction(() => guitarrero.now() > -700);
+    assert.strictEqual((await stat(p)).misses, 0);
+    await at(p, 800);
+    assert(!await busy(p), 'os botões não voltaram antes da primeira nota');
+    await p.keyboard.press('Escape');
+    await p.locator('[data-in=pausa] .recomecar').click();
+    await p.waitForFunction(() => guitarrero.screen === 'jogo');
+    const again = await now(p);
+    assert(again > -300, `recomeço com a entrada inteira: ${again}`);
+    const q = await open('', { reducedMotion: 'reduce' });
+    await begin(q, 'Baião do Quintal', 'Expert', 5);
+    assert(await now(q) > -300, 'menos movimento com a entrada inteira');
+    assert.deepStrictEqual(q.errors, []);
+    return [p, 'antes do som, pula sem errar nota, recomeço curto e menos movimento'];
   },
   async arrastar() {                                        // combinações com dois dedos de verdade: aperta e arrasta
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });

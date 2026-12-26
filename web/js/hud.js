@@ -142,7 +142,7 @@ export function drawScale(c, p, x, y, s, now) {
   if (props.out || kind === COAL) smoke(c, px, py, s, now, 0.30);
   if (kind === EMBER && !props.out) { smoke(c, px, py, s, now, 0.10); c.globalCompositeOperation = 'lighter'; glow(c, px, py + 14 * s, 66 * s, '255,70,16', 0.26 + 0.08 * Math.sin(now / 420)); c.globalCompositeOperation = 'source-over'; }
   if (kind === FIRE && !props.out) {
-    const f = now / 90 | 0, id = `BONFIRE${p.spOn ? '_SP' : ''}`;
+    const f = Math.abs(now / 90 | 0), id = `BONFIRE${p.spOn ? '_SP' : ''}`;
     c.globalCompositeOperation = 'lighter';
     spr(c, `${id}${f % 6}`, px - 68 * s, py - 132 * s, 136 * s, 170 * s);
     c.globalAlpha = 0.7; spr(c, `${id}${(f + 3) % 6}`, px - 62 * s, py - 72 * s, 104 * s, 116 * s); c.globalAlpha = 1;
@@ -192,7 +192,7 @@ export function drawZe(c, p, x, y, s, now) {
   for (const q of [m.rope0, m.rope1]) rope(c, q[0], q[1], q[0], m.top[1], 5);
   line(m.crown, -6);
   put('Z_STILL');
-  c.globalCompositeOperation = 'lighter'; spr(c, `BONFIRE${(now / 110 | 0) % 6}`, m.fire[0] - 19, m.fire[1] - 38, 38, 46); c.globalCompositeOperation = 'source-over';
+  c.globalCompositeOperation = 'lighter'; spr(c, `BONFIRE${Math.abs(now / 110 | 0) % 6}`, m.fire[0] - 19, m.fire[1] - 38, 38, 46); c.globalCompositeOperation = 'source-over';
   put('Z_BODY');
   [0.7, 1].forEach((late, i) => {                          // o joelho fica na beirada da tábua; a canela é que balança
     const dx = i * (m.legs[0] - m.knee[0]) * 2;

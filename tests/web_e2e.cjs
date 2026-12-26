@@ -458,6 +458,10 @@ const cases = {
       const wide = await p.evaluate(async () => { const v = await import('./js/view.js'), a = await import('./js/art.js'); return (v.laneX(1, guitarrero.play.lanes) - v.laneX(0, guitarrero.play.lanes)) * Math.min(innerWidth / a.W, innerHeight / a.H); });
       assert(wide >= 48, `${name}: pino de ${wide} pontos`);
       said.push(`${name} ${s.hits} de ${near[2]}`);
+      if (name === 'em-pe-pequeno') {                      // o alto da tela solta o Star Power; entre ele e os pinos, nada
+        const high = y => p.evaluate(y => { const p = guitarrero.play; p.sp = 1000; p.spOn = false; document.querySelector('#jogo').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 900, clientX: innerWidth / 2, clientY: y, bubbles: true })); return new Promise(r => setTimeout(() => r(guitarrero.play.spOn), 150)); }, y);
+        assert.strictEqual(await high(340), false, 'o meio da esteira soltou o Star Power'); assert.strictEqual(await high(120), true, 'o cenário não soltou o Star Power');
+      }
       return p;
     };
     const list = [['em-pe', 390, 844, 5], ['em-pe-pequeno', 360, 640, 6], ['deitado', 844, 390, 5, true], ['deitado-pequeno', 640, 360, 4, true]], all = await Promise.all(list.slice(0, 2).map(run));
@@ -471,10 +475,6 @@ const cases = {
     await p.click('[data-in=pausa] [data-foco]');
     await p.waitForFunction(() => guitarrero.screen === 'jogo'); await p.evaluate(() => { window.halt = false; });
     await p.waitForFunction(h => guitarrero.play.hits > h + 2, was[1], { timeout: 15000 });
-    // o alto da tela solta o Star Power; entre ele e os pinos, nada
-    const q = all[1], high = y => q.evaluate(y => { const p = guitarrero.play; p.sp = 1000; p.spOn = false; document.querySelector('#jogo').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 900, clientX: innerWidth / 2, clientY: y, bubbles: true })); return new Promise(r => setTimeout(() => r(guitarrero.play.spOn), 120)); }, y);
-    await q.evaluate(() => { window.halt = true; });
-    assert.strictEqual(await high(340), false, 'o meio da esteira soltou o Star Power'); assert.strictEqual(await high(120), true, 'o cenário não soltou o Star Power');
     for (const x of all) assert.deepStrictEqual(x.errors, []);
     return [p, said.join('; ') + '; girar pausa sem perder nada'];
   },

@@ -387,7 +387,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   .fala .grande .rosto { width: calc(var(--t) * 54); }
   .fala :is(.cofre, .ruim) { font-size: calc(var(--t) * 16); }
   #intro .logo { top: calc(var(--u) * 60); width: calc(var(--u) * 250); }
-  .licao { left: 12px; right: 12px; translate: none; min-width: 0; top: calc(var(--u) * 62); padding: 4px 6px; gap: 10px; }
+  .licao { left: 12px; right: 12px; translate: none; min-width: 0; top: calc(var(--u) * 71); padding: 4px 6px; gap: 10px; }
   .ordem { font-size: calc(var(--u) * 17); line-height: 1.15; white-space: normal; text-wrap: balance; min-height: 2.3em; display: grid; align-content: center; }
 }
 @media (max-height: 520px) and (min-width: 600px) {

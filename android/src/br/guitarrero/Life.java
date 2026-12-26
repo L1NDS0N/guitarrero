@@ -45,8 +45,9 @@ final class Life {
 
     static final class Song { String id, title; final long[] v = new long[6]; }          // n, ms, hits, notes, dia, top
     static final class Part { String name; final long[] v = new long[3]; }
+    static final int[] CORDS = {2, 4, 5, 6, 3};             // o 3 chegou depois: no fim, para valer o que já estava guardado
     final long[] all = new long[7];
-    final long[][] diff = new long[4][4], cords = new long[4][4], lane = new long[6][2];
+    final long[][] diff = new long[4][4], cords = new long[5][4], lane = new long[6][2];
     final List<Part> part = new ArrayList<>();
     final List<long[]> days = new ArrayList<>();            // dia, ms, n, hits, notes, best, done, top, full
     final List<Song> songs = new ArrayList<>();
@@ -65,7 +66,7 @@ final class Life {
         add(all, 0, m.ms, 1, done, full, h, t);
         all[BEST] = Math.max(all[BEST], m.best);
         add(diff[m.diff], 0, 1, h, t, done);
-        for (int i = 0; i < 4; i++) if (Rules.LANES[i] == m.lanes) add(cords[i], 0, 1, h, t, done);
+        for (int i = 0; i < 5; i++) if (CORDS[i] == m.lanes) add(cords[i], 0, 1, h, t, done);
         for (int i = 0; i < 6; i++) add(lane[i], 0, m.sum.lane[i][0], m.sum.lane[i][1]);
         Part p = null;
         for (Part x : part) if (x.name.equals(m.part)) p = x;
@@ -124,7 +125,9 @@ final class Life {
             JSONObject o = new JSONObject(text);
             if (o.getInt("v") != 1) return l;
             for (int i = 0; i < 7; i++) l.all[i] = num(o.getLong(TOTAL[i]));
-            fill(l.diff, o.getJSONArray("diff")); fill(l.cords, o.getJSONArray("cords")); fill(l.lane, o.getJSONArray("lane"));
+            fill(l.diff, o.getJSONArray("diff")); JSONArray c = o.getJSONArray("cords");
+            if (c.length() == 4) c.put(new JSONArray("[0,0,0,0]"));                // de antes das 3 trilhas
+            fill(l.cords, c); fill(l.lane, o.getJSONArray("lane"));
             JSONArray a = o.getJSONArray("part");
             for (int i = 0; i < a.length(); i++) { Part p = new Part(); p.name = a.getJSONArray(i).getString(0); row(p.v, a.getJSONArray(i), 1); l.part.add(p); }
             a = o.getJSONArray("days");

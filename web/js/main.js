@@ -4,7 +4,7 @@ import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
 import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
 import { still } from './moonview.js';
-import { Play } from './game.js';
+import { LANES, Play } from './game.js';
 import { PRE, OPENS, FULL, AGAIN, NONE, FADE, stageAt, countAt, drawCount, drawPlaza, drawDark } from './entrance.js';
 import { shut, lintel } from './hud.js';
 import { Input, KEYS } from './input.js';
@@ -40,7 +40,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
 
@@ -138,7 +138,7 @@ function drawChoice() {
 const speedName = i => `${SPEEDS[i] === 1 ? '1.0' : SPEEDS[i]}x`;
 const ADJUST = {                                            // ajuste -> [valores, atual, pôr]
   diff: () => [cat.difficulties.map((d, i) => i), opt.diff, v => { opt.diff = v; }],
-  lanes: () => [cat.lanes, opt.lanes, v => { opt.lanes = v; }],
+  lanes: () => [LANES, opt.lanes, v => { opt.lanes = v; }],
   speed: () => [SPEEDS.map((x, i) => i), opt.speed, v => { opt.speed = v; choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice); }],
   aba: () => [tabs().map(k => k.id), tab, v => { tab = v; if (!songs().includes(sel)) sel = songs()[0] ?? null; }],
 };
@@ -480,7 +480,7 @@ function drawEnd(t) {
 const ranked = () => net?.open && opt.name && !sel?.own && (!auto || local);
 const result = failed => ({ score: play.score, hits: play.hits, misses: play.misses, best: play.best, failed });
 const node = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
-function warn(text) { $('#online-aviso').textContent = $('#sala-aviso').textContent = text; }
+function warn(text) { $('#online-aviso').textContent = $('#salas-aviso').textContent = $('#sala-aviso').textContent = text; }
 
 function netFrame(t, quit) {
   // Pela ligação direta, 20 vezes por segundo; o servidor recebe sempre, e mais vezes quando é o único caminho
@@ -536,7 +536,7 @@ const onNet = {
     room = m;
     voice.room(m);
     block.update(m).then(() => room && drawRoom());
-    $('#online').close(); $('#galeria').close();
+    $('#online').close(); $('#galeria').close(); $('#salas').close();
     if (fresh && m.you === 0 && wanted && m.mode !== wanted) net.send({ t: 'set', mode: wanted });
     const other = m.players[1 - m.you];
     if (mate && other) mate.online = other.online;
@@ -557,6 +557,7 @@ const onNet = {
   },
   go: m => { if (match && chart) { quitAt = 0; match.at = m.at - match.off; restart(FULL); } },
   suggest: m => block.suggested(m),
+  rooms: m => drawLobby(m.list),
   ice: m => voice.signal(m), rtc: m => voice.signal(m),
   state: m => { mateState(m); if (match && play && m.team !== undefined) play.rock = m.team; },
   team: m => { if (match && play) play.rock = m.rock; },
@@ -589,13 +590,13 @@ function drawRoom() {
   $('#sala-codigo').textContent = room.room;
   $('#sala-gente').replaceChildren(...[0, 1].map(i => {
     const p = room.players[i];
-    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : 'Esperando alguém entrar com o código...');
+    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
     if (p) li.append(perfil.wear(node('span', ''), p.pic));
     li.append(say);
     return li;
   }));
   const song = $('#sala-musica');
-  const free = room.list && voice.talk, mine = free ? cat.songs.filter(s => s.own) : [], key = mine.map(s => s.id + s.title).join('|'), now = block.from.get(room.song);
+  const free = room.list && voice.talk && voice.linked(room), mine = free ? cat.songs.filter(s => s.own) : [], key = mine.map(s => s.id + s.title).join('|'), now = block.from.get(room.song);
   if (!song.options.length || song.dataset.own !== key) {     // as do jogo e, em seguida, as da pessoa
     song.replaceChildren(...cat.songs.filter(s => !s.own).map(s => new Option(s.title, s.id)));
     if (mine.length) { const g = node('optgroup', ''); g.label = 'Minhas Músicas'; g.append(...mine.map(s => new Option(s.title, s.id))); song.append(g); }
@@ -605,7 +606,7 @@ function drawRoom() {
   const listed = mine.some(s => s.id === now);
   if (block.card(room.song) && !listed) { const o = new Option(block.card(room.song).title, room.song); o.dataset.bloco = 1; song.append(o); }
   song.value = listed ? now : room.song; song.disabled = !host || room.list?.length > 1;
-  $('#abrir-bloco').hidden = !room.list || !voice.talk;      // servidor antigo, ou navegador sem ligação direta
+  $('#abrir-bloco').hidden = !free;      // servidor antigo, ou navegador sem ligação direta
   const row = (box, list, now, key, off) => $(box).replaceChildren(...list.map(([v, label]) => {
     const b = node('button', label);
     b.type = 'button'; b.disabled = off && v !== now; b.setAttribute('aria-pressed', v === now);
@@ -613,7 +614,9 @@ function drawRoom() {
     return b;
   }));
   row('#sala-modo', [['dupla', 'Dupla'], ['duelo', 'Duelo']], room.mode, 'mode', !host);
-  row('#sala-trilhas', cat.lanes.map(l => [l, l]), room.lanes, 'lanes', !host);
+  $('#sala-entrada').hidden = $('#sala-entrada-nome').hidden = typeof room.open !== 'boolean' || room.players.length > 1;      // cheia, tanto faz
+  row('#sala-entrada', [[false, 'Só com o código'], [true, 'Qualquer pessoa']], room.open, 'open', !host);
+  row('#sala-trilhas', LANES.filter(l => l !== 3 || room.three).map(l => [l, l]), room.lanes, 'lanes', !host);
   row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', room.same && !host);
   if (typeof room.same === 'boolean' && (host || room.same)) {        // servidor antigo não manda
     const b = node('button', 'Iguais');
@@ -626,6 +629,23 @@ function drawRoom() {
   if (ask.length) $('#sala-dica').textContent = `Vem direto do aparelho da outra pessoa e fica em Minhas Músicas.${block.sees}`;
   $('#sala-pronto').textContent = ask.length ? `Receber ${ask.length === 1 ? 'a música' : `${ask.length} músicas`}, ${block.size(ask)}` : me.ready ? 'Esperar' : 'Pronto';
   $('#sala-pronto').disabled = room.players.length < 2;
+}
+
+/** Salas esperando gente: a pública abre com um toque; a privada pede as letras. */
+function drawLobby(list) {
+  if (!$('#salas').open) return;
+  const at = [...$('#salas-lista').querySelectorAll('button')].indexOf(document.activeElement);
+  $('#salas-lista').replaceChildren(...list.map(r => {
+    const li = node('li', ''), b = node('button', ''), who = node('span', r.name), song = cat.songs.find(s => s.id === r.song)?.title ?? 'Música da pessoa';
+    b.type = 'button'; b.dataset.dono = r.name;
+    if (r.open) b.dataset.sala = r.id;
+    who.append(node('small', `${song}, ${r.mode === 'dupla' ? 'dupla' : 'duelo'}, ${r.lanes} trilhas`));
+    b.append(perfil.wear(node('span', ''), r.pic), who, node('b', r.open ? 'Pública: entrar' : 'Privada: com código'));
+    li.append(b);
+    return li;
+  }));
+  $('#salas-lista').querySelectorAll('button')[at]?.focus();
+  $('#salas-aviso').textContent = list.length ? '' : 'Ninguém esperando agora. Crie uma sala pública e quem chegar entra com você.';
 }
 
 function openRanking() {
@@ -702,13 +722,29 @@ function setupNet(url) {
     store();
     snd.wake();
     warn('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
-    net.enter({ ...m, name: opt.name, pic: opt.pic });
+    net.enter({ ...m, v: 2, name: opt.name, pic: opt.pic });
   };
   $('#abrir-dupla').onclick = () => { warn(''); openOnline('dupla'); };
   $('#abrir-duelo').onclick = () => { warn(''); openOnline('duelo'); };
   $('#ranking-musica').onchange = askRanking;
   $('#criar').onclick = () => go({ t: 'create' });
   $('#entrar').onsubmit = e => { e.preventDefault(); go({ t: 'join', room: $('#codigo').value.trim().toUpperCase() }); };
+  let looking = 0, aim = false;                            // aim: volta direto para o campo das letras
+  $('#ver-salas').onclick = () => {
+    $('#online').close(); $('#salas-lista').replaceChildren(); $('#salas-aviso').textContent = 'Procurando...'; $('#salas').showModal();
+    const look = () => net.ask({ t: 'rooms' });
+    look(); clearInterval(looking);
+    looking = setInterval(() => { if (!document.hidden) { if (net.open) look(); else net.connect(); } }, 4000);
+  };
+  $('#salas').addEventListener('close', () => { clearInterval(looking); if (room) return; openOnline(); if (aim) $('#codigo').focus(); aim = false; });
+  $('#fechar-salas').onclick = () => $('#salas').close();
+  $('#salas-criar').onclick = () => go({ t: 'create', open: true });
+  $('#salas-lista').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.sala) return go({ t: 'join', id: b.dataset.sala });
+    aim = true; $('#salas').close(); warn(`A sala de ${b.dataset.dono} é privada: peça as quatro letras.`);
+  };
   $('#fechar-online').onclick = () => $('#online').close();
   $('#abrir-ranking').onclick = openRanking;
   $('#fechar-ranking').onclick = () => $('#ranking').close();

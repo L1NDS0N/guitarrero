@@ -10,7 +10,7 @@ import { APPROACH, SP, HOPO } from './game.js';
 import { moonNote, drawMoons } from './moonview.js';
 
 const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
-const LANE_W = { 2: 88, 4: 66, 5: 60, 6: 55 };
+const LANE_W = { 2: 88, 3: 76, 4: 66, 5: 60, 6: 55 };
 // O que a pessoa liga e desliga na tela Opções
 export const shown = { bar: true, chords: true, tint: true, strings: true, still: false };       // still: menos movimento ou aparelho fraco, sem faísca nem fumaça
 let chords = [];

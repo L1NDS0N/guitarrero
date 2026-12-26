@@ -64,12 +64,14 @@ export class Input {
 
   pads() {
     let m = 0;
+    let any = false;                                        // o controle saiu: as luas também
     this.tilt = [[0, 0], [0, 0]]; this.up = false;
     for (const p of navigator.getGamepads?.() ?? []) if (p) {
       let own = 0;
       p.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.4) own |= 1 << i; });
       const [x = 0, y = 0, rx = 0, ry = 0] = p.axes;
       if (p.mapping === 'standard' && p.axes.length > 1) {     // guitarra não diz que é padrão
+        any = true;
         if (own || Math.hypot(x, y) > 0.6 || Math.hypot(rx, ry) > 0.6) this.stick = true;
         [[x, y], [rx, ry]].forEach((v, k) => { if (Math.hypot(...v) > Math.hypot(...this.tilt[k])) this.tilt[k] = v; });
       }
@@ -78,6 +80,7 @@ export class Input {
       if (y < -0.6) m |= 1 << 12; if (y > 0.6) m |= 1 << 13;
       if (x < -0.6) m |= 1 << 14; if (x > 0.6) m |= 1 << 15;
     }
+    this.stick &&= any;
     const down = m & ~this.prevPad;
     this.prevPad = m;
     return { held: m, down };

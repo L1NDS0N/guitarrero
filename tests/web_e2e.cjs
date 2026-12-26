@@ -353,7 +353,8 @@ const cases = {
     (await import('./moons_test.mjs')).check();
     const p = await open('', { before: q => q.addInitScript(() => {
       window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-      navigator.getGamepads = () => [window.on ? pad : null];
+      const lying = { ...pad, axes: [0, 0, 0, 0], buttons: pad.buttons.map(() => ({ pressed: false, value: 0 })) };
+      navigator.getGamepads = () => [window.on ? window.rest ? lying : pad : null];
     }) });
     await begin(p, 'Baião do Quintal', 'Fácil', 5);
     assert.strictEqual(await p.evaluate(() => { const m = guitarrero.moons; return m.list.length === 4 && m.list.every(x => m.of(x.n) === 0); }), true, 'sem controle, as notas são as de sempre');
@@ -376,8 +377,10 @@ const cases = {
     const s = await stat(p), m = await p.evaluate(() => ({ count: guitarrero.moons.count, stars }));
     assert.deepStrictEqual(m, { count: 2, stars: 0 }); assert(s.misses === 0 && s.hits > 40, JSON.stringify(s));
     assert(p.urls.some(u => /luas\.webp$/.test(u)), 'desenho da lua');
-    await p.keyboard.press('KeyF');
-    assert.strictEqual(await p.evaluate(() => new Promise(ok => { window.on = false; requestAnimationFrame(() => requestAnimationFrame(() => ok(guitarrero.moons.on))); })), false, 'no teclado elas somem');
+    const moons = on => p.waitForFunction(on => guitarrero.moons.on === on, on, { timeout: 5000 });
+    await p.evaluate(() => { window.on = false; }); await moons(false);        // o controle saiu
+    await p.evaluate(() => { window.on = true; }); await moons(true);
+    await p.evaluate(() => { window.rest = true; }); await p.keyboard.press('KeyF'); await moons(false);      // no teclado, com o controle largado
     return [p, `duas de três, ${s.hits} notas sem erro`];
   },
   async celular() {                                         // toque na esteira, tela de celular deitada e em pé

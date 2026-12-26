@@ -709,6 +709,7 @@ final class Game implements Rules.Events {
             int glow = rules.spOn ? 0x5abeff : chart.chords.board(now);
             if (glow < 0) glow = 0xffaa3c;
             yard.lamp = feel.lamp(now, glow);
+            if (enter.open >= 0.5f) yard.front(song.playing(), calm);         // com a cortina abrindo, para a troca ser vista
             yard.draw(t);
             yard.lamp = 0;
             if (enter.plaza < 1) {
@@ -744,6 +745,7 @@ final class Game implements Rules.Events {
         if (screen == Screen.EDITOR) { buttons.clear(); moved = false; this.now = t; editor.draw(vw); uiInput(); return; }      // cobre a tela toda: o quintal descansa
         yard.beat = t / 520.0; yard.mult = 3; yard.starOn = yard.scared = yard.solo = yard.sing = false; yard.menu = true;
         yard.fail = screen == Screen.END && (rules.failed() || over != null && over.optBoolean("failed"));
+        if (screen != Screen.PAUSE && screen != Screen.END) yard.front(Studio.PARTS[0], calm);
         if (screen != Screen.END) goAt = 0;
         else if (goAt != 0 && t >= goAt) { goAt = 0; snd.fx("go", 1, 0.8f); }
         yard.draw(t);
@@ -1489,12 +1491,13 @@ final class Game implements Rules.Events {
         clearInput();
         snd.ambience(false);
     }
-    void watch(Rules p, double now, long t, double beat) {
+    void watch(Rules p, double now, long t, double beat, String part) {
         Lyrics.Line verse = Board.at(board.lyrics, now);
         yard.beat = beat; yard.mult = Math.min(4, p.level + 1); yard.starOn = p.spOn; yard.scared = p.rock < 333; yard.menu = yard.fail = yard.solo = false; yard.lamp = 0;
         yard.sing = verse != null && now >= verse.start;
         for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
         snd.wide(p.spOn);
+        yard.front(part, calm);
         yard.draw(t);
         board.draw(p, chart, now, SPEED[speed]);
         board.hud(p, now, song.length, t, false, 0.9999f, 1, true, calm);      // por um triz não chegou: sem o botão de pausa, que é de quem joga

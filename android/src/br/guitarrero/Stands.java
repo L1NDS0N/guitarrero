@@ -246,7 +246,7 @@ final class Stands {
             int[] b = g.chart.beats;
             while (beat + 1 < b.length && b[beat + 1] <= now) beat++;
             double b1 = beat + 1 < b.length ? b[beat + 1] : b[beat] + 500;
-            g.watch(p, now, t, beat + Math.min(1, Math.max(0, (now - b[beat]) / (b1 - b[beat]))));
+            g.watch(p, now, t, beat + Math.min(1, Math.max(0, (now - b[beat]) / (b1 - b[beat]))), g.song.root != null ? g.song.playing() : r.players.getJSONObject(eye).optString("part"));
             float w = 128, x = vw / 2 - (r.players.length() * (w + 6) + 70) / 2;
             for (int i = 0; i < r.players.length(); i++) { final int k = i; g.button(a.fit(Names.shown(r.players, i), 15, w - 12), x + i * (w + 6), 318, w, 36, i == eye, false, () -> look(k)); }
             g.button("Sair", x + r.players.length() * (w + 6), 318, 70, 36, false, false, () -> leave(""));

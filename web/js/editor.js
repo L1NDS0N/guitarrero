@@ -170,6 +170,24 @@ export class Editor {
     this.#ask('Dificuldade', '', [...this.home.names.map((t, i) => [t, () => this.pick(i), false, { now: i === desk.d, note: n[i] === 1 ? '1 nota' : `${n[i]} notas` }]),
       ['Refazer as outras três do Expert', () => { if (this.#do(d => d.ease(), false)) this.#draw('Fácil, Médio e Difícil refeitos do Expert. Desfazer volta.'); else this.#draw('As outras já são as do Expert.'); }, false, { off: !n[3] }]]);
   }
+  #clip() {
+    if (this.#halt()) this.#here();
+    const { desk } = this, n = desk.clip?.notes.length, bars = k => (k === 1 ? '1 compasso' : `${k} compassos`);
+    this.#ask('Copiar e colar', `Do compasso ${this.#bar(desk.tick)} em diante, no ${this.home.names[desk.d]}. Colar troca as notas que estão no lugar.`, [
+      ...[1, 2, 4, 8].map(k => [`Copiar ${bars(k)}`, () => this.#copy(k), false, {}]),
+      [n ? `Colar ${n === 1 ? '1 nota' : `${n} notas`} aqui` : 'Colar aqui', () => this.#paste(), !!n, { off: !n }]]);
+  }
+  #copy(k = 1) {
+    if (this.#halt()) this.#here();
+    const n = this.desk.copy(k);
+    this.#draw(n ? `${n === 1 ? 'Copiada 1 nota' : `Copiadas ${n} notas`}. Vá até outro compasso e cole.` : 'Não há notas neste trecho.');
+  }
+  #paste() {
+    if (this.#halt()) this.#here();
+    if (!this.desk.clip) return this.#draw('Copie um trecho antes.');
+    const did = this.#do(d => d.paste());
+    this.#draw(did ? `Colado no compasso ${this.#bar(this.desk.tick)}. Desfazer volta.` : 'Já está igual ao que foi copiado.');
+  }
   #grid() {
     this.#ask('Prender na batida', 'De quanto em quanto as notas param.', GRID.map(([v, t, help]) => [t, () => this.#do(d => { d.div = v; }, false), false, { now: v === this.desk.div, note: help }]));
   }
@@ -181,7 +199,7 @@ export class Editor {
     const b = (key, text, label, go) => { const e = this.#b[key] = el('button', text); e.type = 'button'; e.dataset.ed = key; e.title = label; e.setAttribute('aria-label', label); e.onclick = ev => { go(); if (ev.detail && !document.querySelector('dialog[open]') && this.#on) c.focus({ preventScroll: true }); }; return e; };
     const row = (...l) => { const r = el('div', '', 'fila'); r.append(...l); return r; };
     c.tabIndex = 0; c.dataset.foco = ''; c.setAttribute('role', 'application'); c.setAttribute('aria-describedby', 'editor-diz');
-    c.setAttribute('aria-label', 'Linha do tempo. Setas: andar. Enter: pôr ou tirar. Espaço: tocar. 1 a 5: pôr ou tirar em cada corda. Shift e setas: mover. Mais e menos: esticar e encurtar.');
+    c.setAttribute('aria-label', 'Linha do tempo. Setas: andar. Enter: pôr ou tirar. Espaço: tocar. 1 a 5: pôr ou tirar em cada corda. Shift e setas: mover. Mais e menos: esticar e encurtar. Ctrl C e Ctrl V: copiar e colar o compasso.');
     const who = el('div', '', 'quem'), say = this.#b.say = el('p');
     say.id = 'editor-diz'; say.setAttribute('role', 'status');
     who.append(this.#b.name = el('b'), this.#b.time = el('span'));
@@ -194,7 +212,8 @@ export class Editor {
         b('rate', '', 'Velocidade do som (V)', () => this.slow()), b('grid', '', 'Prender na batida (G)', () => this.desk && this.#grid()), b('level', '', 'Dificuldade (D)', () => this.desk && this.#levels())),
       row(b('erase', 'Tirar', 'Tirar a nota (Delete)', () => this.#edit(d => d.erase())), b('left', '‹ Mover', 'Mover a nota para antes (Shift e seta)', () => this.#edit(d => d.nudge(-1))), b('right', 'Mover ›', 'Mover a nota para depois (Shift e seta)', () => this.#edit(d => d.nudge(1))),
         b('up', 'Subir', 'Mover a nota para a corda de cima (Shift e seta)', () => this.#edit(d => d.nudge(0, -1))), b('down', 'Descer', 'Mover a nota para a corda de baixo (Shift e seta)', () => this.#edit(d => d.nudge(0, 1))),
-        b('less', 'Encurtar', 'Encurtar a nota (tecla menos)', () => this.#edit(d => d.grow(-1))), b('more', 'Esticar', 'Esticar a nota (tecla mais)', () => this.#edit(d => d.grow(1)))),
+        b('less', 'Encurtar', 'Encurtar a nota (tecla menos)', () => this.#edit(d => d.grow(-1))), b('more', 'Esticar', 'Esticar a nota (tecla mais)', () => this.#edit(d => d.grow(1))),
+        b('clip', 'Copiar', 'Copiar e colar compassos (Ctrl+C e Ctrl+V)', () => this.desk && this.#clip())),
       this.#b.box);
     c.addEventListener('pointerdown', e => this.#down(e));
     c.addEventListener('pointermove', e => this.#move(e));
@@ -271,7 +290,7 @@ export class Editor {
     if (!this.#on || document.querySelector('dialog[open]')) return;
     const k = e.key, ctrl = e.ctrlKey || e.metaKey, line = document.activeElement === this.#b.line || document.activeElement === document.body, go = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k];
     let act;
-    if (ctrl) act = { z: () => this.#edit(d => (e.shiftKey ? d.redo() : d.undo())), y: () => this.#edit(d => d.redo()), s: () => this.save() }[k.toLowerCase()];
+    if (ctrl) act = { z: () => this.#edit(d => (e.shiftKey ? d.redo() : d.undo())), y: () => this.#edit(d => d.redo()), s: () => this.save(), c: () => this.#copy(), v: () => this.#paste() }[k.toLowerCase()];
     else if (e.altKey) return;
     else if (go && e.shiftKey) act = () => this.#edit(d => d.nudge(...go));
     else if (go) act = () => this.#steer(...go);

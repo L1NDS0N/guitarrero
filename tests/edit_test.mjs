@@ -32,6 +32,13 @@ export function check() {
   // tirar uma trilha, a nota inteira, e o que não existe
   step(d => E.take(d, X, 192, 2), N([192, 0, 1], [384, 168, 10], [768, 96, 16]), 'tirar uma trilha');
   step(d => E.take(d, X, 384), N([192, 0, 1], [768, 96, 16]), 'tirar a nota');
+  // copiar um trecho e colar: fica no lugar do que havia, a longa para no fim do trecho, e o que passa da música cai fora
+  assert.deepStrictEqual(E.copy(d, X, 192, 800), [[0, 0, 1], [576, 32, 16]]);
+  const clip = [[0, 0, 1], [576, 192, 16]];
+  assert.deepStrictEqual(E.paste(d, X, 768, 768, clip).notes[X], N([192, 0, 1], [768, 0, 1], [1344, 192, 16]), 'colar');
+  assert.deepStrictEqual(E.paste(d, 0, 40 * 192, 768, clip).notes, [N([7680, 0, 1]), [], [], d.notes[X]], 'colar no fim, noutra dificuldade');
+  assert.deepStrictEqual(E.paste(d, X, 0, 768, []).notes[X], N([768, 96, 16]), 'colar um trecho vazio limpa');
+  still(d => E.paste(d, X, 192, 24, [[0, 0, 1]]), 'colar por cima do mesmo');
   still(d => E.take(d, X, 384), 'tirar onde não há');
   still(d => E.put(d, X, 192, 1), 'pôr a mesma');
   still(d => E.put(d, X, 200, 32), 'trilha que não existe');
@@ -103,6 +110,13 @@ function desk() {
   assert(d.flip() && d.on && d.flip() && !d.on);
   assert(d.ease() && d.doc.notes[0].length === 1 && !d.ease());
   assert.deepStrictEqual([[0, 1], [0, -1], [768, 1], [768, -1], [900, -1], [800, -1], [99999, 1]].map(([t, by]) => E.leap([0, 4, 8], t, by)), [768, 0, 1536, 0, 768, 0, 99999]);
+  const c = new Desk(empty);
+  assert(c.copy(1) === 0 && !c.clip && !c.paste(), 'nada a copiar');
+  c.tap(192, 0, 5); c.tap(576, 4, 5); assert(c.copy(1) === 2 && c.copy(2) === 2);
+  c.tick = 700; assert(!c.paste(), 'colar no mesmo compasso não muda nada');
+  c.tick = 900; assert(c.copy(1) === 0 && c.paste() && c.tick === 768 && c.undo() && c.redo());
+  assert.deepStrictEqual(c.doc.notes[3], N([192, 0, 1], [576, 0, 16], [960, 0, 1], [1344, 0, 16]), 'copiar e colar');
+  c.pick(0); c.tick = 40; assert(c.paste() && c.doc.notes[0].length === 2 && c.tick === 0, 'cola em outra dificuldade');
   const one = E.since({ ...empty, notes: [[], [], [], [[10, 0, 0, 1, 1, 1, 1], [20, 0, 0, 1, 1, 1, 1]]] }, 20);
   assert.deepStrictEqual([one.notes[3].length, one.beats], [1, empty.beats]);
 }
@@ -135,7 +149,8 @@ export function script() {
     for (let i = 0; i < 500; i++) {
       const by = rnd(2) * 2 - 1, t = rnd(span * 4) / 4;
       const s = [['tap', t, rnd(5), 5 + rnd(60)], ['tap', t, rnd(5), 5 + rnd(60)], ['tap', d.tick + rnd(200) - 100, rnd(5), 30], ['flip'], ['erase'], ['go', by, 0], ['go', 0, by], ['nudge', by, 0], ['nudge', rnd(2) * by, by], ['grow', by], ['grow', 1],
-        ['pull', t, rnd(5)], ['pull', d.tick + rnd(400) - 200, rnd(5)], ['rub', d.tick + rnd(900) - 100], ['drop'], ['undo'], ['undo'], ['redo'], ['pick', rnd(4)], ['ease'], ['div', [0, 1, 2, 4, 8, 16][rnd(6)]], ['saved']][rnd(22)];
+        ['copy', 1 + rnd(4)], ['paste'],
+        ['pull', t, rnd(5)], ['pull', d.tick + rnd(400) - 200, rnd(5)], ['rub', d.tick + rnd(900) - 100], ['drop'], ['undo'], ['undo'], ['redo'], ['pick', rnd(4)], ['ease'], ['div', [0, 1, 2, 4, 8, 16][rnd(6)]], ['saved']][rnd(24)];
       let r = true;
       if (s[0] === 'div') d.div = s[1]; else if (s[0] === 'saved') { if (i % 5) continue; d.saved(d.out()); } else if (s[0] === 'ease' && i % 4) continue; else r = d[s[0]](...s.slice(1)) ?? true;
       steps.push([...s, r, d.dirty, d.d, d.tick, d.lane, d.shown.tick, d.shown.lane, d.note, d.on]);

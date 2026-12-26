@@ -1302,6 +1302,16 @@ const cases = {
     await tap(1200, 0);
     assert.strictEqual((await notes(0)).length, easy.length + 1);
     assert.strictEqual((await notes(3)).length, 4, 'uma dificuldade não mexe na outra');
+    // Copiar o compasso 2 e colar no 4: fica no lugar do que havia, e desfazer volta
+    const clip = 'Copiar e colar compassos (Ctrl+C e Ctrl+V)', put = await p.evaluate(() => { const e = guitarrero.editor; e.pick(3); e.at = e.desk.tick = 768; return JSON.stringify(e.desk.doc.notes); });
+    await hit(clip); await p.waitForTimeout(100); await shot(p, 'editor-copiar-640'); await box('Copiar 1 compasso');
+    await p.evaluate(() => { guitarrero.editor.bar(1); guitarrero.editor.bar(1); });
+    await hit(clip); await box(/^Colar \d+ notas? aqui/);
+    const two = await notes(), part = from => two.filter(n => n[0] >= from && n[0] < from + 768).map(([t, ...x]) => [t - from, ...x]);
+    assert.deepStrictEqual([part(2304), part(2304).length > 1], [part(768), true]);
+    assert.strictEqual(await says(), 'Colado no compasso 4. Desfazer volta.');
+    await hit('Desfazer (Ctrl+Z)');
+    assert.strictEqual(await p.evaluate(() => JSON.stringify(guitarrero.editor.desk.doc.notes)), put);
     // Tocar, devagar, parar e voltar um compasso
     const speed = async () => { const [a, b] = await p.evaluate(async () => { const e = guitarrero.editor, look = () => [performance.now(), e.at]; await new Promise(r => { setTimeout(r, 500); }); const a = look(); await new Promise(r => { setTimeout(r, 1200); }); return [a, look()]; }); return (b[1] - a[1]) / (b[0] - a[0]); };
     await hit('Tocar (Espaço)');

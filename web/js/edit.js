@@ -84,6 +84,10 @@ export function stretch(doc, d, tick, len) {
   const i = find(doc, d, tick);
   return i < 0 || len < 0 ? doc : put1(doc, d, doc.notes[d].map((n, k) => (k === i ? [n[0], len, n[2]] : n)));
 }
+/** As notas de from até antes de to, contadas de from; a longa não passa do fim do trecho. */
+export const copy = (doc, d, from, to) => doc.notes[d].filter(n => n[0] >= from && n[0] < to).map(([t, len, m]) => [t - from, Math.min(len, to - t), m]);
+/** Põe o trecho copiado em tick, no lugar do que havia nos len ticks dali em diante. */
+export const paste = (doc, d, tick, len, clip) => put1(doc, d, [...doc.notes[d].filter(n => n[0] < tick || n[0] >= tick + len), ...clip.map(([t, l, m]) => [tick + t, l, m]).filter(n => n[0] <= endOf(doc.beats))]);
 /** Refaz Fácil, Médio e Difícil a partir do Expert. */
 export const ease = doc => ({ ...doc, notes: [...easier(doc.notes[3], doc.beats), doc.notes[3]] });
 

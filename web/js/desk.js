@@ -1,6 +1,6 @@
 // A mesa do editor: as notas, a escolha de agora e a volta atrás. Sem tela, som nem arquivo; Desk.java faz o mesmo, passo a passo (tests/edit_test.mjs).
 //   A escolha é um instante (tick) e uma corda (lane), 0 a 4. Quem mexe é a tela (editor.js), pelo dedo ou pelas teclas.
-import { LEAST, aim, at, changed, close, ease, move, open, put, snap, step, stretch, take } from './edit.js';
+import { LEAST, aim, at, changed, close, copy, ease, move, open, paste, put, snap, step, stretch, take } from './edit.js';
 import { RES, timeAt } from './transcribe.js';
 
 const FINE = 4, KEEP = 300, SHORT = 120;                     // passo do "livre", em ticks; quantas voltas atrás; nota longa com menos ms que isto o arquivo guarda como curta
@@ -9,6 +9,7 @@ export class Desk {
   constructor(chart) {
     this.d = 3; this.tick = 0; this.lane = 0; this.div = 4;
     this.doc = open(chart); this.past = []; this.future = [];
+    this.clip = null;                                       // o trecho copiado: { len, notes }, cola em qualquer dificuldade
     this.live = null;                                       // o que o dedo está arrastando: { doc, tick, lane }
     this.saved(chart);
   }
@@ -67,8 +68,8 @@ export class Desk {
     const n = this.note;
     if (!n) return false;
     const to = by ? this.#in(this.div ? step(n[0], this.div, by) : n[0] + by * FINE) : n[0], next = move(this.doc, this.d, n[0], to, down);
-    if (next === this.doc) return false;
-    this.#to(next); this.tick = at(next, this.d, to)[0]; this.lane += down;
+    if (!this.#to(next)) return false;
+    this.tick = at(next, this.d, to)[0]; this.lane += down;
     return true;
   }
   /** Um passo a mais ou a menos na duração. */
@@ -103,6 +104,23 @@ export class Desk {
     if (!l) return false;
     this.#to(l.doc);
     this.tick = l.tick; this.lane = l.lane;
+    return true;
+  }
+
+  // Quantos compassos já começaram na escolha, e onde começou o de agora
+  #bar() { const k = this.chart.bars.filter(b => b * RES <= this.tick).length; return [k, k ? this.chart.bars[k - 1] * RES : 0]; }
+  /** Copia n compassos, do que tem a escolha em diante. Devolve quantas notas; sem nenhuma, fica a cópia de antes. */
+  copy(n) {
+    const [k, from] = this.#bar(), to = (this.chart.bars[k + n - 1] ?? this.end / RES) * RES, notes = copy(this.doc, this.d, from, to);
+    if (notes.length) this.clip = { len: to - from, notes };
+    return notes.length;
+  }
+  /** Cola do começo deste compasso em diante, no lugar do que havia. */
+  paste() {
+    if (!this.clip) return false;
+    const [, from] = this.#bar();
+    if (!this.#to(paste(this.doc, this.d, from, this.clip.len, this.clip.notes))) return false;
+    this.tick = from;
     return true;
   }
 

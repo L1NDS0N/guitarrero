@@ -204,10 +204,11 @@ public final class Check {
                 props.step(now[0], r, s.getInt(5) == 1);
                 if (k % 50 != 49) continue;
                 JSONArray e = want.getJSONArray(w++);
-                double cords = 0, ends = 0;
+                double cords = 0, ends = 0, offs = 0;
+                for (Rules.Note q : notes) offs += q.off * (q.ms % 7 + 1);
                 for (Rules.Note q : notes) if (q.end != null) for (double x : q.end) ends += Math.max(0, x);
                 for (int l = 0; l < r.lanes; l++) cords = cords * 3 + r.cord[l] + r.cordAt[l] / 1000;
-                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends};
+                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends, offs};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
             }
             must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");
@@ -1339,6 +1340,7 @@ public final class Check {
                     break;
                 }
                 case "download": download(); update(); break;
+                case "vida": LifeCheck.run(new File(new File(a[3]).getParentFile(), "vida.json")); break;
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;

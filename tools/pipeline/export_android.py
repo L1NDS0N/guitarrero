@@ -68,7 +68,7 @@ def main(out):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
     shutil.copy(SHARED / "catalog.json", a)
-    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json"):
+    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json"):
         shutil.copy(SHARED / f, a)
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web
     for f in ("rtc.js", "filters.js", "share.js"):
@@ -79,7 +79,7 @@ def main(out):
         if f.stem not in BUNDLE:
             f.unlink()
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
-    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n == "starpower" else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover")]
+    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n == "starpower" else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover", "fim", "cem")]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     icon = Image.open(ROOT / "assets/raw/icone.png").convert("RGB").resize((192, 192), Image.Resampling.LANCZOS)      # a turma: tools/icon.py

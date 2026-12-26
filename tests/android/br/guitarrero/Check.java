@@ -109,7 +109,9 @@ public final class Check {
         public File studio() { return studio; }
         List<Object[]> files = new ArrayList<>();
         public void pick(Game.Picked to) { for (Object[] f : files) to.got((File) f[0], (String) f[1], (String) f[2], (String) f[3]); }
+        volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         public Studio.Decoder decoder() { return (f, p) -> {           // de mentira: o arquivo já é PCM
+            while (hold) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); }
             byte[] b = Files.readAllBytes(f.toPath());
             if (b.length < 1000) throw new Transcriber.Refused("O aparelho não abriu este arquivo.");
             short[] s = new short[b.length / 2], st = new short[s.length * 4];

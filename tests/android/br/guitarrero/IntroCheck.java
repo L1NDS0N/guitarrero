@@ -78,8 +78,8 @@ final class IntroCheck {
         p.tap(mid, 259); p.until(() -> p.g.intro.bad.contains("não abriu este arquivo"), 16, "aviso do arquivo ruim: " + p.g.intro.bad);
         p.shot("intro-ruim");
         p.files = Arrays.asList(new Object[][] {song("Trio - Coco Novo.mp3")});
-        p.tap(mid, 259); press(p, "espera"); p.shot("intro-espera");
-        p.g.key(Game.Key.OK); p.step(16);                     // Cancelar, que é o botão da tela
+        p.hold = true; p.tap(mid, 259); press(p, "espera"); p.shot("intro-espera");
+        p.g.key(Game.Key.OK); p.step(16); p.hold = false;                     // Cancelar, que é o botão da tela
         must(p.g.intro.page.equals("musica") && p.g.intro.bad.isEmpty(), "cancelar: " + p.g.intro.page + " " + p.g.intro.bad);
         p.until(() -> !p.g.studio.busy, 16, "a conversão parar");
         must(p.g.studio.list().isEmpty() && p.g.studio.status.isEmpty(), "cancelada não entra na lista: " + p.g.studio.status);
@@ -100,8 +100,8 @@ final class IntroCheck {
         p.tap(vw - 60, 30);                                 // três toques: Vamos tocar, Pular treino, Escolher
         must(p.g.intro.page.equals("musica"), "pular o treino: " + p.g.intro.page);
         p.files = Arrays.asList(new Object[][] {song("Trio - Coco Novo.mp3")});
-        p.tap(mid, 259); press(p, "espera");
-        p.g.key(Game.Key.BACK); p.step(16);                 // o voltar do Android pula, e a conversão segue
+        p.hold = true; p.tap(mid, 259); press(p, "espera");
+        p.g.key(Game.Key.BACK); p.step(16); p.hold = false;                 // o voltar do Android pula, e a conversão segue
         must(p.g.screen == Game.Screen.MENU, "voltar pula: " + p.g.screen);
         Check.Phone q = p;
         p.until(() -> q.g.tips.showing().equals("aviso"), 16, "aviso de que ficou pronta");

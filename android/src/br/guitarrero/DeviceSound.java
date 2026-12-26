@@ -22,7 +22,7 @@ final class DeviceSound implements Sound {
     private boolean playing, ducked, waiting;               // waiting: no silêncio da largada, a música ainda vai começar
     private float under = 1;                                // volume da música com alguém falando
     private int silence;
-    private int late;                                       // ms entre mandar tocar e o som andar, medido a cada largada
+    private int late;                                       // ms entre mandar tocar e o som andar, medido a cada largada; negativo: já começa adiante
     private boolean learned;
     private boolean other, open;                            // os dois gritos se revezam; a música está aberta
     private EnvironmentalReverb hall;
@@ -78,7 +78,7 @@ final class DeviceSound implements Sound {
         else if (mp != null && playing && !waiting && mp.isPlaying()) clock.read(mp.getCurrentPosition() + silence, t);
         if (playing && !waiting && !learned && !clock.launching()) {
             learned = true;
-            late = (int) Math.max(0, Math.min(400, late - clock.slid * 0.7));
+            late = (int) Math.max(-1500, Math.min(500, late - clock.slid));
             kept().edit().putInt("largada", late).apply();
             Log.i("Guitarrero", "SOM largada corrigida em " + Math.round(clock.slid) + " ms, atraso " + late + " ms (" + clock.first.toString().trim() + ")");
         }

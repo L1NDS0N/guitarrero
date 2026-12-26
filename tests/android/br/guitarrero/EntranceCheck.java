@@ -51,6 +51,21 @@ final class EntranceCheck {
             Check.must(!c.launching() && Math.abs(was - music) <= 25, "largada: no fim, o relógio ficou a " + Math.round(was - music) + " ms do som");
             Check.must(Math.abs(known - c.slid - late) <= 25, "largada: o atraso era " + late + " e o jogo mediu " + Math.round(known - c.slid));
         }
+        // Aparelho que já começa 950 ms adiante, e a posição velha que o tocador ainda diz logo depois de voltar ao começo
+        for (int known : new int[] {80, -950}) {
+            Clock c = new Clock();
+            long t = 5000;
+            int jumps = 0;
+            c.start(-known, t);
+            double was = -known;
+            while (t < 9000) {
+                t += 16;
+                c.read(t < 5080 ? 30000 : (int) (t - 5000 + 950), t);
+                if (Math.abs(c.at(t) - was - 16) > 5) jumps++;
+                was = c.at(t);
+            }
+            Check.must(jumps == (known == 80 ? 1 : 0) && Math.abs(was - (t - 5000 + 950)) <= 25 && Math.abs(known - c.slid + 950) <= 25, "largada adiantada, contando com " + known + ": " + jumps + " saltos, no fim em " + was);
+        }
         return "som até 260 ms atrasado, relógio sem saltos (no máximo " + Math.round(worst) + " ms num quadro)";
     }
 }

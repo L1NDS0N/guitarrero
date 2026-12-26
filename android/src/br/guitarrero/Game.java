@@ -584,6 +584,15 @@ final class Game implements Rules.Events {
 
     /* ---------------------------------------------- quadro */
 
+    private double wasNow, leap;                            // largada, para o teste: posição no quadro anterior e o maior pulo do relógio
+    private long wasT, hole;                                // e o maior intervalo entre dois quadros
+    /** Mede os primeiros segundos com notas na esteira. */
+    private void launch(long t, double now) {
+        if (now < 0) { leap = hole = 0; wasT = 0; }
+        else if (wasT != 0 && now < 6000) { leap = Math.max(leap, Math.abs(now - wasNow - (t - wasT))); hole = Math.max(hole, t - wasT); }
+        else if (wasT != 0 && wasNow < 6000) host.log("LARGADA salto " + Math.round(leap) + " ms quadro " + hole + " ms");
+        wasNow = now; wasT = t;
+    }
     private long frameT, goAt;                       // goAt: hora do "taca o pau" no game over (0 = nada)
 
     void frame(Canvas c, long t) {
@@ -612,6 +621,7 @@ final class Game implements Rules.Events {
                 tap = !taps.isEmpty();
                 keys.clear(); taps.clear();
             }
+            launch(t, now);
             enter.at(now);
             if (enter.canSkip() && !(stop && !match)) {                          // pular: direto à cortina abrindo; o toque não vale como nota
                 boolean go = star || tap;

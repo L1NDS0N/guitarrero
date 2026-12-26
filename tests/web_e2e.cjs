@@ -415,6 +415,15 @@ const cases = {
     await p.keyboard.press('KeyF');
     await p.waitForFunction(() => guitarrero.now() > -700);
     assert.strictEqual((await stat(p)).misses, 0);
+    const largada = await p.evaluate(() => new Promise(done => {     // quanto o relógio da música pula de um quadro para o outro
+      let t0 = 0, n0 = 0, leap = 0, hole = 0;
+      requestAnimationFrame(function f(t) {
+        const n = guitarrero.now();
+        if (t0) { leap = Math.max(leap, Math.abs(n - n0 - (t - t0))); hole = Math.max(hole, t - t0); }
+        t0 = t; n0 = n;
+        if (n < 4000) requestAnimationFrame(f); else done([Math.round(leap), Math.round(hole)]);
+      });
+    }));
     await at(p, 800);
     assert(!await busy(p), 'os botões não voltaram antes da primeira nota');
     await p.keyboard.press('Escape');
@@ -427,7 +436,7 @@ const cases = {
     assert(await now(q) > -300, 'menos movimento com a entrada inteira');
     assert(await q.evaluate(async () => (await import('./js/view.js')).shown.still), 'menos movimento com faísca e fumaça');
     assert.deepStrictEqual(q.errors, []);
-    return [p, 'antes do som, pula sem errar nota, recomeço curto e menos movimento'];
+    return [p, `antes do som, pula sem errar nota, recomeço curto e menos movimento; largada: salto de ${largada[0]} ms, quadro de ${largada[1]} ms`];
   },
   async arrastar() {                                        // combinações com dois dedos de verdade: aperta e arrasta
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });

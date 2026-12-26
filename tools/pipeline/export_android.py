@@ -11,7 +11,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common import ROOT, run                       # noqa: E402
 
-BUNDLE = {"na-gruta-do-rei-da-montanha"}          # vai no APK; as que não couberem nos 2 MB são baixadas ao tocar
+BUNDLE = {"na-gruta-do-rei-da-montanha"}          # vai no APK; as que não couberem nos 4 MB são baixadas ao tocar
 ONLY_PS1 = ("SIGN", "METER", "ROTULO", "BICA")      # painel do disco: aqui a HUD é outra, e o lugar deles vai vazio
 WEB, SHARED = ROOT / "web", ROOT / "shared"
 

@@ -10,7 +10,7 @@ export function clean(m) {
   if (!text(m.id, 16)) return null;
   const o = { t: 'rtc', k: m.k, id: m.id };
   switch (m.k) {
-    case 'oi': return { ...o, on: m.on === true };        // disponível para ligar; on: com a voz ligada
+    case 'oi': return { ...o, on: m.on === true, ...(int(m.f, 0, 31) && { f: m.f }) };        // disponível para ligar; on: ouve; f: filtro de voz, se houver
     case 'offer': case 'answer': return text(m.sdp, SDP) && m.sdp.startsWith('v=0') ? { ...o, sdp: m.sdp } : null;
     case 'ice': {
       if (!Array.isArray(m.c) || m.c.length > CANDIDATES) return null;

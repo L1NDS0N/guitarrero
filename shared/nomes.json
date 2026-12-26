@@ -1,0 +1,15 @@
+{
+  "retratos": [
+    ["guitarrista", "Violeiro"], ["baixista", "Baixista"], ["zabumbeira", "Zabumbeira"], ["sanfoneiro", "Sanfoneiro"], ["triangulo", "Tocador de triângulo"],
+    ["cantora", "Cantora"], ["vo", "Vó"], ["menino", "Menino"], ["saci", "Saci"], ["lobisomem", "Lobisomem"],
+    ["mula", "Mula sem Cabeça"], ["curupira", "Curupira"], ["caipora", "Caipora"], ["boitata", "Boitatá"], ["alma", "Alma penada"],
+    ["et", "ET de Quixadá"], ["papagaio", "Papagaio"], ["coruja", "Coruja"], ["jumento", "Jumento"], ["radio", "Rádio de pilha"]
+  ],
+  "ele": ["Jumento", "Lobisomem", "Saci", "Curupira", "Papagaio", "Tatu", "Bode", "Calango", "Sapo", "Vaqueiro", "Violeiro", "Sanfoneiro", "Baião", "Xote", "Forró", "Triângulo", "Candeeiro", "Cabrito"],
+  "ela": ["Caipora", "Zabumba", "Sanfona", "Viola", "Rabeca", "Coruja", "Mula", "Cabra", "Ribaçã", "Rapadura", "Fogueira", "Alma", "Jangada", "Carranca", "Macaxeira", "Jandaia", "Cigarra", "Moringa"],
+  "jeitos": [
+    ["Ligeiro", "Ligeira"], ["Brabo", "Braba"], ["Afinado", "Afinada"], ["Arretado", "Arretada"], ["Avexado", "Avexada"], ["Aperreado", "Aperreada"], ["Manhoso", "Manhosa"],
+    ["Danado", "Danada"], ["Dengoso", "Dengosa"], ["Teimoso", "Teimosa"], ["Invocado", "Invocada"], ["Enluarado", "Enluarada"], ["Dorminhoco", "Dorminhoca"], ["Animado", "Animada"], ["Valente", "Valente"],
+    ["Elétrico", "Elétrica"], ["Assanhado", "Assanhada"], ["Cheiroso", "Cheirosa"], ["Folgado", "Folgada"], ["Rouco", "Rouca"]
+  ]
+}

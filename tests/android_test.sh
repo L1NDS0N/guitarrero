@@ -12,16 +12,17 @@ if [ ! -f "$J" ]; then
   echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet
   mv "$J.new" "$J"
 fi
-python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma')]"      # o Java2D não lê WebP
+python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma', 'retratos', 'hud')]"      # o Java2D não lê WebP
 # Os testes tocam as músicas de tests/songs; a que vai no APK é conferida à parte (publicada)
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage|WebVoice') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage|WebVoice|DeviceMidi') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play } from './web/js/game.js';
 import { thumbs } from './web/js/thumbs.js';
 import { Feel } from './web/js/feel.js';
+import { Props } from './web/js/props.js';
 import fs from 'node:fs';
 const out = [], LANES = [2, 4, 5, 6];
 let seed = 7;
@@ -35,7 +36,7 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
   if (touch && lanes > 2 && p.notes.some(n => n.pull?.some(d => d)) === false) throw new Error('nenhuma nota de arrastar');
   const press = p.notes.map(n => n.mask);
   let i = 0, held = 0, up = [], pulls = [], now = 0, beat = 0;
-  const felt = [], feel = new Feel(ms => felt.push(Math.floor(now), ms));
+  const felt = [], feel = new Feel(ms => felt.push(Math.floor(now), ms)), props = new Props();
   const late = notes.map(() => /ruim/.test(mode) ? rnd() * 300 - 150 : rnd() * 120 - 60);
   for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
     let down = 0;
@@ -52,7 +53,10 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
     now = t;
     while (beat + 1 < chart.beats.length && chart.beats[beat + 1] <= t) beat++;
     feel.step(beat, chart.beats[beat], chart.bars.includes(beat), t, p);
-    if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars, p.gone.length, p.slipFlash, p.cord.reduce((a, c) => a * 3 + c.kind + c.t / 1000, 0)]);
+    props.step(t, p, seed % 97 === 0);
+    steps.at(-1).push(seed % 97 === 0 ? 1 : 0);
+    if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars, p.gone.length, p.slipFlash, p.cord.reduce((a, c) => a * 3 + c.kind + c.t / 1000, 0), props.fire, props.logs, props.cock, props.gold, props.coins.length, props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(p),
+      p.notes.reduce((a, n) => a + (n.end ?? []).reduce((b, e) => b + e, 0), 0)]);
   }
   if (mode === 'dedos' && p.hits < p.first * 0.9) throw new Error(`dedos: ${p.hits} de ${p.first}`);
   out.push({ felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
@@ -61,6 +65,7 @@ console.log(JSON.stringify(out));
 JS
 node --input-type=module - >"$T/sincronismo.json" <<'JS'
 import { SyncClock, Ghost, unpack } from './web/js/sync.js';
+import { FILTERS } from './web/js/filters.js';
 let seed = 5;
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, c = new SyncClock(), g = new Ghost(), clock = [], ghost = [];
 for (let i = 0, t = 1000; i < 400; i++, t += 100 + rnd() * 2500) {
@@ -75,7 +80,7 @@ for (let i = 0, t = -500, score = 0; i < 2000; i++, t += 16) {
   if (m) g.push(unpack(m.join()));
   ghost.push([t, m, g.look(t)]);
 }
-console.log(JSON.stringify({ clock, ghost, bad: ['', 'x', '1,2,3,4,5', '1,2,3,4,0,5', '1,2,3,4,1,1001', '1,2,3,4,1,-1', '12345678,1,1,1,1,1', '1,2,3,4,1,1000,7'].map(s => [s, unpack(s)]) }));
+console.log(JSON.stringify({ filters: FILTERS.map(f => [f.id, f.name, f.about]), clock, ghost, bad: ['', 'x', '1,2,3,4,5', '1,2,3,4,0,5', '1,2,3,4,1,1001', '1,2,3,4,1,-1', '12345678,1,1,1,1,1', '1,2,3,4,1,1000,7'].map(s => [s, unpack(s)]) }));
 JS
 node --input-type=module - >"$T/letras.json" <<'JS'
 import { cut, parseLrc } from './web/js/lyrics.js';
@@ -94,13 +99,22 @@ for f in coco-do-lobisomem baiao-do-quintal; do ffmpeg -v error -y -i tests/song
 node --input-type=module - "$T" <<'JS'
 import fs from 'node:fs';
 import { transcribe } from './web/js/transcribe.js';
+import { close, ease, open } from './web/js/edit.js';
 for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
   const b = fs.readFileSync(`${process.argv[2]}/${f}.raw`), r = transcribe(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), 2000);
+  if (JSON.stringify(close(ease(open(r)), r)) !== JSON.stringify(r)) throw new Error(`${f}: reduzir do Expert no editor não dá as notas do gerador`);
   fs.writeFileSync(`${process.argv[2]}/${f}.web`, JSON.stringify([r.beats, r.bars, r.notes, r.chords]));
 }
 JS
+node tests/edit_test.mjs "$T/edicao.json"
 [ "${1:-}" = compila ] && exit 0
+# O Android 5 não tem android.media.midi: só a DeviceMidi pode citar esse pacote, e só a MainActivity, com a versão conferida, a chama
+for c in "$B"/classes/br/guitarrero/*.class; do
+  n=$(basename "$c" .class)
+  case "$n" in DeviceMidi*) continue ;; esac
+  if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
+done
 bad=0; pids=()
-for k in sincronismo publicada relogio lan download estudio semouvir letras regras telas 2 4 5 6; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-sincronismo publicada relogio lan download estudio edicao refazer semouvir entrada controle letras regras telas 2 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

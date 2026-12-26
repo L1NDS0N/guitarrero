@@ -64,6 +64,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             o.inScaled = false;
             org.json.JSONObject where = new org.json.JSONObject(Library.text(asset("atlas.json")));
             art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), BitmapFactory.decodeStream(asset("turma.webp"), null, o), where, plain, fancy);
+            art.hud(BitmapFactory.decodeStream(asset("hud.webp"), null, o), new org.json.JSONObject(Library.text(asset("hud.json"))));
+            art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
+            art.names = new Names(Library.text(asset("nomes.json")));
             Yard.load(bytes(asset("cena.bin")), where);
             String server = new org.json.JSONObject(Library.text(asset("server.json"))).optString("url"), test = getIntent().getStringExtra("servidor");
             if (test != null && test.matches("http://(127\\.0\\.0\\.1|10\\.0\\.2\\.2):\\d+")) server = test;       // só servidor local, para testes
@@ -107,6 +110,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     private static int lanes(int n) { return n == 2 || n == 4 || n == 5 ? n : 6; }
 
+    /** Instrumento MIDI: a DeviceMidi só é tocada do Android 6 em diante, senão o 5 não acharia as classes dela. */
+    @Override public boolean midi() { return Build.VERSION.SDK_INT >= 23 && getPackageManager().hasSystemFeature("android.software.midi"); }
+    private Runnable midiOff;
+    @Override protected void onStart() { super.onStart(); if (midi()) midiOff = DeviceMidi.start(this, game.midi); }
+    @Override protected void onStop() { super.onStop(); if (midiOff != null) midiOff.run(); midiOff = null; }      // fora do jogo, o instrumento fica livre para os outros
     @Override protected void onPause() { super.onPause(); if (micTo == null) game.pause(); sound.ambience(false); }
     @Override protected void onDestroy() { super.onDestroy(); stopLoop(); game.close(); sound.release(); }
     @Override public void onWindowFocusChanged(boolean on) {
@@ -261,7 +269,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             default: return -1;
         }
     }
+    /** O mapa do aparelho de onde veio; null: tecla sem aparelho, como a do adb. */
+    private Pads.Pad mapped(InputDevice d) {
+        return d == null || d.isVirtual() ? null : game.pads.get(d.getDescriptor(), d.getName(), d.getVendorId(), d.getProductId());
+    }
+    private final float[] axisNow = new float[Pads.AXES.length];
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        Pads.Pad p = mapped(e.getDevice());
+        if (p != null && game.pads.key(p, e.getKeyCode(), e.getScanCode(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount() > 0)) { padId = e.getDeviceId(); return true; }
         int code = e.getKeyCode(), b = padButton(code);
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0;
         if (b >= 0) padId = e.getDeviceId();
@@ -288,6 +303,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Gatilhos e direcional que chegam como eixo, e não como botão. */
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        Pads.Pad p = mapped(e.getDevice());
+        for (int i = 0; i < axisNow.length; i++) axisNow[i] = e.getAxisValue(Pads.AXES[i]);
+        if (p != null && game.pads.axes(p, axisNow)) { padId = e.getDeviceId(); return true; }
         float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
         float l = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)), r = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
         int m = (l > 0.4f ? 1 : 0) | (r > 0.4f ? 2 : 0) | (y < -0.5f ? 4 : 0) | (y > 0.5f ? 8 : 0) | (x < -0.5f ? 16 : 0) | (x > 0.5f ? 32 : 0), ch = m ^ axes;

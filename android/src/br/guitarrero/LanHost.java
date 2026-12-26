@@ -63,7 +63,7 @@ final class LanHost {
     }
 
     private static final class Player {
-        String name, key;
+        String name, key, pic;
         Conn conn;
         int diff = 1;
         boolean ready, loaded;
@@ -276,9 +276,7 @@ final class LanHost {
     /* ---------------------------------------------- salas: o mesmo que server/rooms.js */
 
     private static String clean(String s) {
-        if (s == null) return "";
-        s = s.replaceAll("[^\\p{L}\\p{N} ._-]", "").replaceAll("\\s+", " ").trim();
-        return s.length() > 14 ? s.substring(0, 14).trim() : s;
+        return s == null ? "" : Names.clean(s);
     }
     private static boolean in(JSONObject m, String k, long a, long b) {
         Object v = m.opt(k);
@@ -291,11 +289,11 @@ final class LanHost {
         switch (t) {
             case "ping": c.send(Online.msg("pong", "c", m.opt("c"), "s", time())); return;
             case "create": case "join": {
-                String name = clean(m.optString("name"));
-                if (name.length() < 2) { c.err("nome", "O apelido precisa ter de 2 a 14 letras."); return; }
+                String name = clean(m.optString("name")), pic = Names.pic(m.optString("pic")) ? m.optString("pic") : null;
+                if (name.length() < 2) { c.err("nome", "O nome precisa ter de 2 a 20 letras."); return; }
                 leave(c);
-                if (t.equals("create")) create(c, name);
-                else join(c, name, m.optString("room"), m.optString("key"));
+                if (t.equals("create")) create(c, name, pic);
+                else join(c, name, m.optString("room"), m.optString("key"), pic);
                 return;
             }
             case "leave": leave(c); return;
@@ -306,16 +304,16 @@ final class LanHost {
 
     private String code() { return WORDS[rnd.nextInt(WORDS.length)]; }
 
-    private void create(Conn c, String name) {
+    private void create(Conn c, String name, String pic) {
         if (!c.s.getInetAddress().isLoopbackAddress()) { c.err("fora", "Só quem abriu a Wi-Fi cria a sala."); return; }
         if (room != null) { c.err("cheio", "Esta Wi-Fi já tem uma sala aberta neste aparelho."); return; }
         room = new Room();
         room.code = code();
         room.song = songs.first();
-        enter(room, c, name);
+        enter(room, c, name, pic);
     }
 
-    private void join(Conn c, String name, String code, String key) {
+    private void join(Conn c, String name, String code, String key, String pic) {
         Room r = room;
         if (r == null || !r.code.equalsIgnoreCase(code)) { c.err("sala", "Não achei essa sala. Confira as quatro letras."); return; }
         Player old = null;
@@ -329,16 +327,16 @@ final class LanHost {
         }
         if (r.players.size() >= 2) { c.err("cheia", "Essa sala já tem duas pessoas."); return; }
         if (!r.phase.equals("sala")) { c.err("tocando", "A música já começou. Espere terminar."); return; }
-        enter(r, c, name);
+        enter(r, c, name, pic);
     }
 
-    private void enter(Room r, Conn c, String name) {
+    private void enter(Room r, Conn c, String name, String pic) {
         Player p = new Player();
         byte[] k = new byte[12];
         rnd.nextBytes(k);
         StringBuilder hex = new StringBuilder();
         for (byte b : k) hex.append(String.format("%02x", b));
-        p.name = name; p.key = hex.toString(); p.conn = c;
+        p.name = name; p.pic = pic; p.key = hex.toString(); p.conn = c;
         r.players.add(p);
         c.room = r; c.player = p;
         update(r);
@@ -357,7 +355,7 @@ final class LanHost {
     private final long zero = System.currentTimeMillis(), born = System.nanoTime();
     private long time() { return zero + (System.nanoTime() - born) / 1000000; }
     private static JSONObject player(Player q) {
-        JSONObject o = Online.msg("p", "name", q.name, "diff", q.diff, "ready", q.ready, "online", q.conn != null);
+        JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic, "diff", q.diff, "ready", q.ready, "online", q.conn != null);
         o.remove("t");
         return o;
     }
@@ -531,7 +529,7 @@ final class LanHost {
         JSONArray list = new JSONArray();
         long team = 0;
         for (Player p : all) {
-            JSONObject o = Online.msg("p", "name", p.name, "left", p == r.left);
+            JSONObject o = Online.msg("p", "name", p.name, "pic", p.pic, "left", p == r.left);
             o.remove("t");
             try {
                 if (p.result != null) for (String k : new String[] {"score", "hits", "best", "pct", "failed"}) o.put(k, p.result.get(k));

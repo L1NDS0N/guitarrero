@@ -73,6 +73,9 @@ public final class Check {
             JSONObject where = new JSONObject(Library.text(asset("atlas.json")));
             Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../teste/atlas.png"))), new Bitmap(ImageIO.read(new File(assets, "../teste/turma.png"))), where,
                 new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
+            a.hud(new Bitmap(ImageIO.read(new File(assets, "../teste/hud.png"))), new JSONObject(Library.text(asset("hud.json"))));
+            a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
+            a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
             if (Cena.pak_at() > 0) {                        // aqui quem pinta o quintal é a CPU, com as texturas do disco
                 byte[] pak = Files.readAllBytes(new File(assets, "../../../web/assets/TEX.PAK").toPath());
@@ -125,6 +128,7 @@ public final class Check {
         }
         String version = "dev", page = "", refuse; byte[] installed;
         public String version() { return version; }
+        public boolean midi() { return !prefs.containsKey("semmidi"); }
         public void browse(String u) { page = u; }
         public String install(File f) { try { installed = Files.readAllBytes(f.toPath()); } catch (IOException e) { throw new RuntimeException(e); } f.delete(); return refuse; }
         public void log(String s) { }
@@ -183,6 +187,7 @@ public final class Check {
             double[] now = {0};
             Feel feel = new Feel((ms, k) -> { felt.add((int) now[0]); felt.add(ms); });
             int beat = 0;
+            Props props = new Props();
             Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
@@ -191,11 +196,13 @@ public final class Check {
                 now[0] = s.getDouble(0);
                 while (beat + 1 < beats.length() && beats.getInt(beat + 1) <= now[0]) beat++;
                 feel.step(beat, beats.getInt(beat), bars.toList().contains(beat), now[0], r);
+                props.step(now[0], r, s.getInt(5) == 1);
                 if (k % 50 != 49) continue;
                 JSONArray e = want.getJSONArray(w++);
-                double cords = 0;
+                double cords = 0, ends = 0;
+                for (Rules.Note q : notes) if (q.end != null) for (double x : q.end) ends += Math.max(0, x);
                 for (int l = 0; l < r.lanes; l++) cords = cords * 3 + r.cord[l] + r.cordAt[l] / 1000;
-                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords};
+                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
             }
             must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");
@@ -271,14 +278,14 @@ public final class Check {
         p.step(16);
         p.tap(300, 87 + 33 * p.g.optionsLine() + 15);         // Opções
         must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções");
-        p.tap(400 + 100, 12 + 52 + 94 + 20);                  // Jogar sem ouvir
+        p.tap(400 + 100, 7 + 52 + 2 * 41 + 18);                  // Jogar sem ouvir
         must("1".equals(p.prefs.get("silent")) && p.buzz.isEmpty() && p.g.feel.on && p.g.feel.hum, "ligar no menu");
         p.step(16);
         p.shot("opcoes");
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 12 + 52 + i / 2 * 47 + 20);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 7 + 52 + i / 2 * 41 + 18);
         for (String k : new String[] {"bar", "lyrics", "chords", "tint", "strings"}) must("0".equals(p.prefs.get(k)), "desligar " + k);
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 12 + 52 + i / 2 * 47 + 20);
-        p.tap(400, 12 + 288 + 18);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 7 + 52 + i / 2 * 41 + 18);
+        p.tap(400, 7 + 300 + 18);
         must(p.g.screen == Game.Screen.MENU, "fechar as opções");
         p.buzz.clear();
         for (Library.Song x : p.g.lib.songs) if (x.id.equals("coco-do-lobisomem")) p.g.song = x;
@@ -305,8 +312,8 @@ public final class Check {
         p.step(16);
         p.shot("sem-ouvir-pausa");
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(400 - 270 + 100, 12 + 52 + 141 + 20);               // Vibração
-        p.tap(400, 12 + 288 + 18);
+        p.tap(400 - 270 + 100, 7 + 52 + 3 * 41 + 18);               // Vibração
+        p.tap(400, 7 + 300 + 18);
         must(p.g.screen == Game.Screen.PAUSE, "voltar das opções para a pausa");
         must("0".equals(p.prefs.get("buzz")) && !p.g.feel.on, "desligar na pausa");
         int[] n = {0};
@@ -396,7 +403,7 @@ public final class Check {
         must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
         System.out.println("  ok   estúdio: notas iguais às da web; escolher, converter, organizar, tocar, reabrir e apagar");
     }
-    private static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
+    static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;
 
     /** Servidor ocupado: o download insiste. Música que não existe: desiste logo. */
@@ -473,9 +480,9 @@ public final class Check {
         while (p.snd.pos < 9500) p.step(33);
         must(Board.at(p.g.board.lyrics, p.snd.pos).text.startsWith("Vó fechou") && asked.size() == 2, "letra que vem com a música");
         p.shot("letra");
-        p.tap(800 - 167, 27);
+        p.until(() -> p.snd.on, 16, "entrada"); p.tap(800 - Hud.PAUSE_X, Hud.PAUSE_Y);
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(500, 12 + 52 + 20);                            // Letra
+        p.tap(500, 7 + 52 + 18);                            // Letra
         must("0".equals(p.prefs.get("lyrics")) && p.g.board.lyrics.isEmpty(), "desligar a letra na pausa");
         p.shot("pausa-letra");
         s.stop(0);
@@ -600,12 +607,66 @@ public final class Check {
         System.out.println("  ok   arrastar: " + pulls + " combinações com dois polegares");
     }
 
+    /** A entrada corre antes do som, sem mexer no relógio; o toque pula sem valer como nota; recomeçar e "Menos movimento" não têm praça. */
+    static void entrance() throws Exception {
+        Phone p = new Phone(800, new HashMap<>(), null, true);
+        p.step(16);
+        p.g.open("coco-do-lobisomem", 3, 5, 1);
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+        long t0 = p.t;
+        must(!p.snd.on && p.g.enter.kind == Entrance.FULL && p.g.enter.canSkip(), "a entrada não começou");
+        while (p.t < t0 + 800) p.step(16);
+        p.shot("entrada-praca");
+        while (p.t < t0 + 1980) p.step(16);
+        p.shot("entrada-tolda");
+        while (p.t < t0 + 2350) p.step(16);
+        p.shot("entrada-cortina");
+        while (!p.snd.on) p.step(16);
+        must(Math.abs(p.t - t0 - Entrance.PRE) < 60, "o som começou " + (p.t - t0) + " ms depois, e não " + Entrance.PRE);
+        while (p.snd.pos < 1000) p.step(16);
+        p.shot("entrada-tres");
+        must(p.g.enter.fall == 1 && p.g.enter.open == 1 && p.g.enter.words, "as peças não chegaram ao lugar antes da primeira nota");
+        p.g.restart(); p.step(16);
+        must(p.snd.on && p.g.enter.kind == Entrance.AGAIN && p.g.enter.plaza == 0 && p.g.enter.open < 1, "recomeço com a praça");
+        p.shot("entrada-recomeco");
+        for (int i = 0; i < 45; i++) p.step(16);
+        must(p.g.enter.open == 1, "a cortina do recomeço passou de 0,6 s");
+
+        Phone q = new Phone(800, new HashMap<>(), null, false);
+        q.step(16);
+        q.g.open("coco-do-lobisomem", 3, 5, 1);
+        q.until(() -> q.g.screen == Game.Screen.PLAY, 16, "abrir");
+        q.step(400);
+        long t1 = q.t;
+        q.tap(q.vw - Hud.PAUSE_X, Hud.PAUSE_Y);             // sem botão de pausa ainda: o toque ali também pula
+        must(q.g.screen == Game.Screen.PLAY && !q.g.enter.canSkip() && q.g.enter.plaza == 0 && q.g.rules.misses == 0, "o toque não pulou a entrada");
+        while (!q.snd.on) q.step(16);
+        must(q.t - t1 < Entrance.PRE - Entrance.OPENS + 80, "depois de pular, o som demorou " + (q.t - t1) + " ms");
+
+        Phone c = new Phone(800, new HashMap<>(Map.of("calm", "1")), null, false);
+        c.step(16);
+        c.g.open("coco-do-lobisomem", 3, 5, 1);
+        c.until(() -> c.g.screen == Game.Screen.PLAY, 16, "abrir");
+        must(c.snd.on && c.g.enter.kind == Entrance.FADE && c.g.enter.plaza == 0, "Menos movimento com a entrada inteira");
+        c.g.restart(); c.step(16);
+        Phone b = new Phone(800, new HashMap<>(), null, false);
+        b.step(16);
+        b.g.open("coco-do-lobisomem", 3, 5, 1);
+        b.until(() -> b.g.screen == Game.Screen.PLAY, 16, "abrir");
+        b.step(300); b.g.key(Game.Key.BACK); b.step(16);
+        must(b.g.screen == Game.Screen.PAUSE && !b.snd.on, "voltar na entrada tem de pausar");
+        b.g.key(Game.Key.BACK); b.step(16); b.step(16);
+        must(b.g.screen == Game.Screen.PLAY && b.snd.on && b.g.enter.kind == Entrance.NONE, "a pausa na entrada não voltou à música");
+        System.out.println("  ok   entrada: som " + Entrance.PRE + " ms depois, pula no toque, recomeço curto e menos movimento");
+    }
+
     /** Aparelho lento: 8 quadros por segundo, toques até 60 ms fora do tempo. A hora do toque é que vale. */
     static void slow() throws Exception {
         Phone p = new Phone(800, new HashMap<>(), null, false);
         p.step(16);
         p.g.open("frevo-do-saci", 3, 6, 1);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+        p.until(() -> p.snd.on, 16, "entrada");
         Board b = new Board(null);
         b.size(800, 6);
         Rules r = p.g.rules;
@@ -655,7 +716,7 @@ public final class Check {
         must("songs/coco-do-lobisomem.ogg".equals(p.snd.loaded), "áudio " + p.snd.loaded);
         for (int i = 0; i < 100; i++) p.step(33);
         double at = p.snd.pos;
-        p.tap(vw - 167, 27);
+        p.tap(vw - Hud.PAUSE_X, Hud.PAUSE_Y);
         must(p.g.screen == Game.Screen.PAUSE && !p.snd.on, "pausa");
         p.shot("pausa");
         said("pause", p.g.headline);
@@ -707,6 +768,7 @@ public final class Check {
         System.out.println("  ok   músicas próprias: pasta lida, caminho de fora recusado, catálogo quebrado ignorado");
     }
 
+    private static JSONObject last(Phone p) { JSONObject o = p.said.get(p.said.size() - 1); return o.has("o") ? o.getJSONObject("o") : o; }
     /** Relógio e placar iguais aos da web, e a conversa com a página da voz. */
     static void sync(File f) throws Exception {
         JSONObject o = new JSONObject(new String(Files.readAllBytes(f.toPath()), "UTF-8"));
@@ -737,13 +799,33 @@ public final class Check {
         p.tap(300, 310); must(p.g.screen == Game.Screen.VOICE, "menu da voz: " + p.g.screen);
         p.shot("voz");
         p.said.clear();
-        p.tap(430, 108); must(p.said.get(p.said.size() - 1).getJSONObject("o").getString("mode").equals("ptt"), "modo: " + p.said);
-        p.g.talk.said("{\"t\":\"ask\",\"mode\":\"ptt\",\"text\":\"Para falar direto, a outra pessoa pode ver o endereço da sua internet.\"}"); p.step(16); p.shot("voz-aviso");
-        p.tap(520, 200); must(!p.prefs.containsKey("vseen"), "agora não");
-        p.g.talk.said("{\"t\":\"ask\",\"mode\":\"ptt\",\"text\":\"x\"}"); p.step(16); p.tap(280, 200);
-        must(p.said.get(p.said.size() - 1).getJSONObject("o").getBoolean("agreed") && p.prefs.get("vseen").equals("1"), "aceite: " + p.said);
-        p.tap(200, 260); must(p.prefs.get("vmute").equals("1"), "silenciar");
-        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.ROOM, "voltar para a sala");
+        p.tap(400, 6 + 2 + 46 + 38); must(last(p).getString("mode").equals("ptt") && !last(p).has("agreed"), "modo: " + p.said);
+        p.tap(200, 8 + 46 + 165); must(p.prefs.get("vroom").equals("0") && !last(p).getBoolean("rooms"), "voz nas salas desligada: " + p.said);
+        int n = p.said.size();
+        p.tap(400, 8 + 46 + 38); must(p.said.size() == n, "com a voz nas salas desligada, o microfone não abre");
+        p.shot("voz-desligada");
+        p.tap(200, 8 + 46 + 165); must(last(p).getBoolean("rooms"), "religar");
+        p.tap(600, 8 + 46 + 165); must(p.prefs.get("vmute").equals("1") && last(p).getBoolean("muted"), "silenciar");
+        // Filtros: a mesma lista da web, com rosto, escolha, "ouvir como fico" e o nome do da outra pessoa
+        JSONArray want = o.getJSONArray("filters");
+        must(want.length() == Talk.FILTERS.length, "filtros: " + want);
+        for (int i = 0; i < want.length(); i++) for (int k = 0; k < 3; k++) must(want.getJSONArray(i).getString(k).equals(Talk.FILTERS[i][k]), "filtro diferente da web: " + want.getJSONArray(i));
+        p.tap(200, 8 + 46 + 258); p.shot("voz-filtros");
+        p.tap(190, 15 + 46 + 40 + 88); must(p.prefs.get("vfx").equals("alma") && last(p).getInt("filter") == 4, "escolher a Alma penada: " + p.said);
+        p.tap(200, 15 + 46 + 233); must(p.said.get(p.said.size() - 1).getString("k").equals("hear") && p.said.get(p.said.size() - 1).getBoolean("on"), "ouvir como fico: " + p.said);
+        p.g.talk.said("{\"t\":\"trial\",\"how\":\"grava\"}"); p.step(16); p.shot("voz-ouvir");
+        p.g.key(Game.Key.BACK); p.step(16);
+        must(p.g.screen == Game.Screen.VOICE && !p.said.get(p.said.size() - 1).getBoolean("on"), "voltar para a tela da voz para a gravação");
+        p.g.talk.said("{\"t\":\"trial\",\"how\":\"\"}"); p.g.talk.said("{\"t\":\"other\",\"on\":true,\"f\":99}"); p.step(16); must(p.g.talk.other == 0, "filtro que este aparelho não conhece");
+        p.g.talk.said("{\"t\":\"other\",\"on\":true,\"f\":1}"); p.g.talk.said("{\"t\":\"addr\",\"shown\":true}"); p.step(16);
+        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.ROOM && p.g.talk.other == 1, "voltar para a sala");
+        p.shot("sala-filtro");
+        must(new Talk(p, m -> { }).filter == 4, "o filtro não ficou guardado");
+        Phone off = new Phone(800, new HashMap<>(), null, true);        // o mesmo ajuste, em Opções, para desligar antes da primeira sala
+        off.step(16); off.tap(300, 87 + 33 * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
+        off.shot("opcoes-online");
+        off.tap(504, 7 + 52 + 5 * 41 + 18); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
+        off.tap(400, 7 + 300 + 18); must(off.g.screen == Game.Screen.MENU, "fechar as opções");
         p.g.pause(); must(p.shut, "sair do aplicativo não fechou o microfone");
         p.shut = false; p.said.clear();
         List<JSONObject> net = new ArrayList<>();
@@ -778,7 +860,7 @@ public final class Check {
         p.until(() -> p.g.roomCode() != null, 16, "entrar na sala");
         must(code.equals(p.g.roomCode()), "sala " + p.g.roomCode());
         p.step(16); p.shot("sala");
-        if (play) { p.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); p.g.talk.said("{\"t\":\"conf\",\"mode\":\"ptt\"}"); p.g.talk.said("{\"t\":\"hear\",\"on\":true}"); p.step(16); }
+        if (play) { p.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); p.g.talk.said("{\"t\":\"conf\",\"mode\":\"ptt\"}"); p.g.talk.said("{\"t\":\"hear\",\"on\":true}"); p.g.talk.said("{\"t\":\"other\",\"on\":true,\"f\":5}"); p.step(16); }
         p.tap(500, 6 + 302);                                 // Pronto
         long last = System.nanoTime(), t0 = last;
         boolean shot = false;
@@ -787,7 +869,9 @@ public final class Check {
             long now = System.nanoTime();
             p.step((int) ((now - last) / 1000000));
             last += (now - last) / 1000000 * 1000000;
-            if (!shot && p.snd.pos > (play ? 15000 : 6500)) { p.shot(play ? "dupla" : "duelo"); shot = true; }
+            if (!shot && p.snd.pos > (play ? 15000 : 6500)) {
+                if (play) { p.tap(800 - Board.TALK_X, Board.MASK_Y); p.tap(800 - Board.TALK_X, Board.MASK_Y); must("saci".equals(p.prefs.get("vfx")), "trocar o filtro tocando: " + p.prefs.get("vfx")); }
+                p.shot(play ? "dupla" : "duelo"); shot = true; }
         }
         p.step(16); p.shot(play ? "dupla-fim" : "duelo-fim");
         System.out.println(p.g.resultText());
@@ -800,7 +884,17 @@ public final class Check {
         for (Phone p : new Phone[] {a, b}) {
             p.join(); p.web = p == b; p.step(16);
             p.tap(300, 87 + 33 + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela da Wi-Fi, ficou em " + p.g.screen);
-            p.typed = p == a ? "Ana" : "Bia"; p.tap(400, 35 + 90);
+            if (p == a) {
+                String drawn = p.prefs.get("pic");
+                must(drawn != null && p.prefs.get("name") == null, "o rosto já vem sorteado, e o nome só vale depois de entrar");
+                p.shot("nome");
+                p.tap(240, 35 + 80); must(p.g.screen == Game.Screen.FACES, "abrir os rostos: " + p.g.screen);
+                p.tap(400 - 246 + 2 * 72 + 30, 6 + 54 + 72 + 30); must("lobisomem".equals(p.prefs.get("pic")), "escolher o rosto: " + p.prefs);
+                p.shot("rostos");
+                p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.ONLINE, "voltar dos rostos");
+                p.tap(545, 35 + 90);                         // Sortear
+            }
+            p.typed = "Guitarrista Arretado"; p.tap(400, 35 + 90);       // os dois com o mesmo nome, no tamanho máximo
         }
         a.shot("wifi");
         a.tap(300, 35 + 146);
@@ -961,7 +1055,7 @@ public final class Check {
         try {
             Thread.sleep(1300);
             must(f.rooms().isEmpty(), "sem sala não há beacon");
-            a.enter(Online.msg("create", "name", "Ana"), "Ana");
+            a.enter(Online.msg("create", "name", "Ana", "pic", "saci"), "Ana");
             String code = next(a, "room", 5000).getString("room");
             Lan.Seen s = null;
             for (long end = System.currentTimeMillis() + 4000; s == null && System.currentTimeMillis() < end; Thread.sleep(50)) for (Lan.Seen q : f.rooms()) s = q;
@@ -971,6 +1065,7 @@ public final class Check {
             must(next(c, "err", 5000).getString("code").equals("sala"), "sala que não existe");
             b.enter(Online.msg("join", "name", "Bia", "room", code.toLowerCase()), "Bia");
             JSONObject r = full(b);
+            must(r.getJSONArray("players").getJSONObject(0).getString("pic").equals("saci") && !r.getJSONArray("players").getJSONObject(1).has("pic"), "rosto na sala: " + r);
             must(r.getInt("you") == 1 && r.getString("song").equals("a"), "Bia na sala: " + r);
             full(a);
             for (long end = System.currentTimeMillis() + 4000; s.players < 2 && System.currentTimeMillis() < end; Thread.sleep(50)) for (Lan.Seen q : f.rooms()) s = q;
@@ -987,6 +1082,8 @@ public final class Check {
             must(so.getString("sdp").contentEquals(sdp) && !so.has("outro"), "oferta");
             b.send(Online.msg("rtc", "k", "ice", "id", "abc", "c", new JSONArray("[{\"candidate\":\"a\",\"sdpMid\":\"0\",\"sdpMLineIndex\":0},{\"candidate\":7},{\"candidate\":\"b\",\"sdpMid\":null,\"sdpMLineIndex\":99}]")));
             must(next(a, "rtc", 5000).getJSONArray("c").length() == 1, "endereços");
+            a.send(Online.msg("rtc", "k", "oi", "id", "abc", "on", true, "f", 4)); must(next(b, "rtc", 5000).getInt("f") == 4, "filtro no oi");
+            for (Object bad : new Object[] {"4", -1, 32, 1.5}) { a.send(Online.msg("rtc", "k", "oi", "id", "abc", "on", true, "f", bad)); must(!next(b, "rtc", 5000).has("f"), "filtro inválido: " + bad); }
             must(Signal.place(new JSONObject("{\"c\":[{\"candidate\":\"candidate:1 1 udp 9 7c84-fb.local 60355 typ host\"}]}"), "192.168.0.9").getJSONArray("c").getJSONObject(0).getString("candidate").equals("candidate:1 1 udp 9 192.168.0.9 60355 typ host"), "nome .local");
             Signal quota = new Signal();
             int pass = 0;
@@ -1014,6 +1111,7 @@ public final class Check {
             JSONObject ra = next(a, "result", 5000), rb = next(b, "result", 5000);
             must(ra.getLong("team") == 1600 && ra.getInt("you") == 0 && rb.getInt("you") == 1 && ra.getJSONArray("players").length() == 2 && ra.isNull("winner"), "resultado da dupla: " + ra);
             must(ra.getJSONArray("players").getJSONObject(0).getInt("pct") == 100, "pct");
+            must(ra.getJSONArray("players").getJSONObject(0).getString("pic").equals("saci"), "rosto no resultado");
 
             // duelo: feitiço chega no outro e quem apaga perde
             a.send(Online.msg("set", "mode", "duelo"));
@@ -1044,8 +1142,10 @@ public final class Check {
             do again = next(a, "room", 5000); while (!again.getString("mode").equals("dupla"));
 
             // fechou a sala: quem entrou é avisado na hora, e não sobra linha nenhuma
-            b.enter(Online.msg("join", "name", "Bia", "room", code), "Bia");
-            full(b);
+            b.enter(Online.msg("join", "name", "Guitarrista Arretado da Silva", "pic", "../saci", "room", code), "Bia");
+            JSONObject last;
+            do last = full(b).getJSONArray("players").getJSONObject(1); while (last.getString("name").equals("Bia"));     // recados da vez anterior
+            must(last.getString("name").equals("Guitarrista Arretado") && !last.has("pic"), "nome cortado em 20 e rosto inválido fora: " + last);
             long t0 = System.currentTimeMillis();
             h.close();
             next(b, "lost", 5000);
@@ -1082,7 +1182,11 @@ public final class Check {
                 }
                 case "download": download(); update(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
+                case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
+                case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
+                case "entrada": entrance(); break;
                 case "semouvir": silent(); break;
+                case "controle": PadsCheck.all(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

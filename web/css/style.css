@@ -26,33 +26,34 @@ button:disabled { opacity: .5; cursor: default; }
 .principal { font-family: Sancreek, Georgia, serif; font-size: 1.5rem; min-height: 54px; }
 
 /* O menu do PS1, medida por medida: a tela de lá tem 240 pontos de altura (--y) e, na largura, pontos mais estreitos (--x). */
-#menu { --y: min(100dvh / 240, 100vw / 426.7); --x: calc(var(--y) * .625); --linha: 16; --topo: 70; --pe: 26; position: fixed; inset: 0; margin: auto; width: calc(var(--x) * 512); height: calc(var(--y) * 240); font-size: calc(var(--y) * 13); line-height: 1; }
+#menu { --y: min(100dvh / 240, 100vw / 426.7); --x: calc(var(--y) * .625); --linha: 16; --topo: 70; --titulo: 19; --foto: 41; position: fixed; inset: 0; margin: auto; width: calc(var(--x) * 512); height: calc(var(--y) * 240); font-size: calc(var(--y) * 13); line-height: 1; }
 #logo { position: absolute; margin: 0; left: calc(var(--x) * 132); top: calc(var(--y) * 6); width: calc(var(--x) * 248); height: calc(var(--y) * 60); }
 #logo canvas { display: block; width: 100%; height: 100%; }
-.quadro { position: absolute; top: calc(var(--y) * var(--topo)); height: calc(var(--y) * (var(--linha) * 6 + var(--pe) + 26)); color: var(--tinta);
+.quadro { position: absolute; top: calc(var(--y) * var(--topo)); height: calc(var(--y) * (var(--linha) * 6 + var(--titulo) + 33)); color: var(--tinta);
   background: var(--papel-cor) var(--papel) 0 0 / calc(var(--x) * 112) calc(var(--y) * 112); border: solid var(--urucum); border-width: calc(var(--y) * 12) calc(var(--x) * 12);
   border-image: var(--moldura) 48 30 / calc(var(--y) * 12) calc(var(--x) * 12) round; box-shadow: calc(var(--x) * 5) calc(var(--y) * 5) 0 rgba(0, 0, 0, .5); }
 .escolha { left: calc(var(--x) * 12); width: calc(var(--x) * 312); }
 .retrato { left: calc(var(--x) * 332); width: calc(var(--x) * 172); }
-.retrato img { display: block; width: 100%; height: 100%; object-fit: cover; }
-#itens, #lista { height: calc(var(--y) * (var(--linha) * 6 + 1)); }
+.retrato img { display: block; width: 100%; height: calc(var(--y) * var(--foto)); object-fit: cover; object-position: 50% 28%; }
+#folha-titulo, #menu #op-aba { display: block; width: 100%; height: calc(var(--y) * var(--titulo)); margin: 0; padding: 0; font: inherit; line-height: calc(var(--y) * (var(--titulo) - 2)); text-align: center; color: #96221a; border-bottom: var(--y) solid #1a100e; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#menu #op-aba { color: var(--cal); background: #2c1a16; }
+#menu #op-aba:hover { background: #4a2a20; }
+#menu #op-aba:focus-visible { outline: calc(var(--y) * 1.5) solid var(--brasa); outline-offset: calc(var(--y) * -1.5); }
+#itens, #lista { height: calc(var(--y) * var(--linha) * 6 + 1px); }
+body[data-menu="principal"][data-tela="menu"] #itens { display: grid; align-content: center; gap: calc(var(--y) * 5); height: 100%; }
+#legenda, #agora { margin: 0; white-space: pre-line; line-height: calc(var(--y) * 15); }
+#legenda { position: absolute; left: calc(var(--x) * 6); top: calc(var(--y) * (var(--foto) + 5)); width: calc(var(--x) * 142 / .8125); transform: scaleX(.8125); transform-origin: 0 0; }
+#agora { position: absolute; left: calc(var(--x) * 6); bottom: calc(var(--y) * 1); color: #96221a; transform: scaleX(.8125); transform-origin: 0 0; white-space: nowrap; }
 #lista { list-style: none; margin: 0; padding: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--urucum) transparent; margin-left: calc(var(--x) * -40); padding-left: calc(var(--x) * 40); }
 #menu button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; min-height: 0; white-space: nowrap; }
 #menu button:active { transform: none; }
 #menu .linha { position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; height: calc(var(--y) * var(--linha)); padding: 0 calc(var(--x) * 6) 0 calc(var(--x) * 4); text-align: left; }
-#menu .linha :is(span, small), #resumo, #dica { transform: scaleX(.8125); transform-origin: 0 50%; }
+#menu .linha :is(span, small, b) { transform: scaleX(.8125); transform-origin: 0 50%; }
 #menu .linha[aria-current="true"]::before { content: ""; position: absolute; left: calc(var(--x) * -38); width: calc(var(--x) * 46); height: calc(var(--y) * 15); background: var(--flecha) 50% / 100% 100%; pointer-events: none; }
-#menu .linha small { font-size: .8em; transform-origin: 100% 50%; }
+#menu .linha small, #menu .linha b { font-size: .8em; transform-origin: 100% 50%; }
+#menu .linha b { font-size: inherit; font-weight: 400; flex: none; height: 100%; display: flex; align-items: center; padding-left: calc(var(--x) * 10); }
 /* a linha escolhida é a barra de urucum, com letra clara de contorno preto, como no console */
-#menu .linha[aria-current="true"], #ajustes button:focus-visible { color: var(--cal); background: var(--tira) 50% / 100% 100%; outline: 0; paint-order: stroke fill; -webkit-text-stroke: calc(var(--y) * 1.8) #140a0c; }
-.nota { height: calc(var(--y) * var(--pe)); border-top: calc(var(--y)) solid #1a100e; }
-#dica { margin: calc(var(--y) * 7) 0 0 calc(var(--x) * 4); border: 0; color: #96221a; white-space: nowrap; }
-#menu > .escolha::after { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--y) * (var(--linha) * 6 + 2)); height: var(--y); background: #1a100e; }
-.nota { border: 0; padding-top: calc(var(--y) * 1.5); }
-#resumo { margin: 0 0 0 calc(var(--x) * 4); height: calc(var(--y) * 12); line-height: calc(var(--y) * 13); font-size: .8em; white-space: pre; }
-#ajustes { display: flex; justify-content: space-between; height: calc(var(--y) * (var(--pe) - 14)); }
-#menu #ajustes button { flex: 1 1 auto; font-size: .85em; }
-#menu #ajustes button:hover { color: #96221a; }
+#menu .linha[aria-current="true"] { color: var(--cal); background: var(--tira) 50% / 100% 100%; outline: 0; paint-order: stroke fill; -webkit-text-stroke: calc(var(--y) * 1.8) #140a0c; }
 #menu footer { position: absolute; left: -10%; right: -10%; top: calc(var(--y) * 222); display: flex; justify-content: center; gap: calc(var(--x) * 18); font-size: calc(var(--y) * 12); color: #d6c4a6; text-shadow: 0 0 calc(var(--y) * 1.5) #000, 0 var(--y) 0 #000; }
 #menu footer button:hover { color: var(--brasa); }
 .dedo { display: none; }
@@ -130,9 +131,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #disco-lista input { flex: none; width: 24px; height: 24px; accent-color: var(--urucum); }
 #disco-lista span { flex: 1; overflow-wrap: anywhere; }
 #disco-baixar { padding: 10px 16px; border-radius: 3px; background: var(--urucum); color: var(--cal); text-align: center; }
-#opcoes { width: min(560px, calc(100vw - 24px)); }
-#opcoes[open] { display: grid; gap: 12px; }
-:is(#opcoes-lista, #voz-lista) { display: grid; gap: 6px; }
+#voz-lista { display: grid; gap: 6px; }
 #voz-lista .linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding: 5px 14px; }
 #voz-lista .linha > :first-child { flex: 1 1 200px; }
 #voz-lista .linha > :last-child { flex: 1 1 220px; }
@@ -153,9 +152,9 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #sala-gente .fala::after { content: "falando"; color: #2f6a1c; font-weight: 700; }
 #falar { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); right: max(12px, env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 10px; opacity: .8; touch-action: none; }
 #falar.fala { background: #3c7828; color: #ffe6b0; opacity: 1; }
-:is(#opcoes-lista, #voz-lista) > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }
-:is(#opcoes-lista, #voz-lista) small { display: block; font-size: .85em; opacity: .8; }
-:is(#opcoes-lista, #voz-lista) b { flex: none; font-weight: inherit; }
+#voz-lista > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }
+#voz-lista small { display: block; font-size: .85em; opacity: .8; }
+#voz-lista b { flex: none; font-weight: inherit; }
 dialog::backdrop { background: rgba(5, 4, 12, .72); }
 dialog h2 { font-size: 1.7rem; }
 #rom ul { list-style: none; padding: 0; display: grid; gap: 8px; }
@@ -172,24 +171,26 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 
 /* Dedo: linhas mais altas, e os botões no lugar das dicas de teclado */
 @media (pointer: coarse), (max-aspect-ratio: 1/1) {
-  #menu { --linha: 22; --topo: 46; --pe: 36; }
-  #menu { font-size: calc(var(--y) * 16); }
-  #menu .nota { font-size: calc(var(--y) * 14); }
+  #menu { --linha: 22; --topo: 46; --titulo: 26; --foto: 46; font-size: calc(var(--y) * 16); }
+  #menu .linha b { padding-left: calc(var(--x) * 24); }
+  body[data-menu="principal"][data-tela="menu"] #itens { --linha: 26; }
+  .retrato { font-size: calc(var(--y) * 13); }
   .tecla { display: none; }
   .dedo { display: inline; }
   #logo { top: calc(var(--y) * 2); left: calc(var(--x) * 166); width: calc(var(--x) * 180); height: calc(var(--y) * 43); }
-  #dica { margin-top: calc(var(--y) * 12); }
   .retrato { height: calc(var(--y) * 156); }
   #menu footer { left: calc(var(--x) * 332); right: calc(var(--x) * 8); top: calc(var(--y) * 208); gap: calc(var(--x) * 8); text-shadow: none; }
   #menu footer button { flex: 1; font-size: calc(var(--y) * 9.6); height: calc(var(--y) * 28); color: var(--cal); background: var(--tabua) 50% / 100% 100%; filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, .5)); text-shadow: 0 2px 2px #000; }
-  #menu #tocar { background-image: var(--tabua-viva); }
 }
 /* Em pé: a mesma folha, uma parte embaixo da outra */
 @media (max-aspect-ratio: 1/1) {
-  #menu { --y: min(100vw / 205, 100dvh / 420); --linha: 22; --pe: 36; height: auto; max-height: 100dvh; width: calc(var(--x) * 312); inset: 0; margin: auto; display: grid; align-content: center; justify-items: center; gap: calc(var(--y) * 7); }
+  #menu { --y: min(100vw / 205, 100dvh / 420); height: auto; max-height: 100dvh; width: calc(var(--x) * 312); inset: 0; margin: auto; display: grid; align-content: center; justify-items: center; gap: calc(var(--y) * 7); }
   #logo, .quadro, #menu footer { position: relative; inset: auto; }
   #logo { width: calc(var(--x) * 260); height: calc(var(--y) * 62); }
-  .retrato { height: calc(var(--y) * 118); width: calc(var(--x) * 160); order: 1; }
+  .retrato { height: calc(var(--y) * 106); width: 100%; order: 1; }
+  .retrato img { width: 44%; height: 100%; }
+  #legenda, #agora { left: calc(var(--x) * 136); }
+  #legenda { top: calc(var(--y) * 3); width: calc(var(--x) * 150 / .8125); }
   .escolha { order: 2; }
   #menu footer { order: 3; width: 100%; }
   #menu footer button { font-size: calc(var(--y) * 14); }

@@ -41,7 +41,7 @@ def main(out):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
     shutil.copy(SHARED / "catalog.json", a)
-    for f in ("server.json", "phrases.json", "nomes.json"):
+    for f in ("server.json", "phrases.json", "menus.json", "nomes.json"):
         shutil.copy(SHARED / f, a)
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js e filters.js da web
     for f in ("rtc.js", "filters.js"):

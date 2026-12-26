@@ -8,6 +8,7 @@ import * as snd from './sound.js';
 import { Net } from './net.js';
 import { Ghost, pack, unpack } from './sync.js';
 import { Voice } from './voice.js';
+import { Menus } from './menus.js';
 import { FILTERS } from './filters.js';
 import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
@@ -32,6 +33,7 @@ const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
+let menus = null;
 let net = null, room = null, match = null, mate = null, ghost = null, voice = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
 /* ------------------------------------------------ telas */
@@ -42,6 +44,10 @@ function show(name) {
   document.body.dataset.tela = name;
   document.querySelectorAll('[data-in]').forEach(e => { e.hidden = !e.dataset.in.split(' ').includes(name); });
   input.active = name === 'jogo';
+  if (name === 'menu') menus.draw();
+  if (name === 'musica') menus.draw('musica', sel.title, true);
+  if (name === 'musicas') drawChoice();
+  $('#voltar-menu').hidden = name === 'menu' && menus.tree === 'principal';
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
   if (focus) focus.focus({ preventScroll: true });
 }
@@ -63,61 +69,88 @@ function drawList() {
     const best = bestOf(s);
     if (best) { d.textContent = '★'.repeat(best.stars); d.setAttribute('aria-label', `${best.score ? `recorde ${best.score.toLocaleString('pt-BR')}, ` : ''}${best.stars} estrelas`); }
     b.append(n, d);
-    let was = false;                                       // o primeiro toque escolhe, o segundo na mesma música toca
-    b.onpointerdown = () => { was = s === sel; };
     b.onfocus = () => { if (sel !== s) { sel = s; drawChoice(); } };
-    b.onclick = e => { if (e.detail === 0 || was) begin(); else b.focus(); };
+    b.onclick = () => { sel = s; show('musica'); };
     li.append(b);
     return li;
   }));
   drawChoice();
 }
 
-// Só o que muda ao trocar de música ou de ajuste
+// Só o que muda ao trocar de música
 function drawChoice() {
   document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', b.dataset.id === sel?.id));
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
-  const best = sel && bestOf(sel);
-  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
-  $('#tocar').disabled = !sel?.notes[opt.diff];
-  for (const [id, text] of [['diff', cat.difficulties[opt.diff]], ['lanes', `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
-    const b = $(`#op-${id}`);
-    b.textContent = `‹ ${text} ›`;
-    b.setAttribute('aria-label', `${b.title}: ${text}`);
-  }
+  const name = tabs().find(k => k.id === tab).name;
+  $('#op-aba').textContent = `‹ ${name} ›`;
+  $('#op-aba').setAttribute('aria-label', `Aba: ${name}`);
+  if (screen !== 'musicas') return;
+  if (sel && opt.song !== sel.id) { opt.song = sel.id; store(); }
+  menus.say(sel ? about(sel) : 'Nenhuma música nesta aba.');
+}
+function about(s) {
+  const best = bestOf(s);
+  return [s.artist, mmss(s.length_ms), s.notes[opt.diff] ? `${s.notes[opt.diff]} notas no ${cat.difficulties[opt.diff]}` : `Sem notas no ${cat.difficulties[opt.diff]}`, best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : best ? '★'.repeat(best.stars) : ''].filter(Boolean).join('\n');
 }
 
 const speedName = i => `${SPEEDS[i] === 1 ? '1.0' : SPEEDS[i]}x`;
-const ADJUST = {                                            // ajuste -> [valores, atual, pôr]
-  diff: () => [cat.difficulties.map((d, i) => i), opt.diff, v => { opt.diff = v; }],
-  lanes: () => [cat.lanes, opt.lanes, v => { opt.lanes = v; }],
-  speed: () => [SPEEDS.map((x, i) => i), opt.speed, v => { opt.speed = v; choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice); }],
-  aba: () => [tabs().map(k => k.id), tab, v => { tab = v; if (!songs().includes(sel)) sel = songs()[0] ?? null; }],
-};
-function adjust(key, by) {
-  const [list, now, set] = ADJUST[key]();
-  set(list[(list.indexOf(now) + by + list.length) % list.length]);
-  store();
-  drawList();                                              // as estrelas são de cada dificuldade
+const step = (list, now, by) => list[(list.indexOf(now) + by + list.length) % list.length];
+function turnTab(by) {
+  tab = step(tabs().map(k => k.id), tab, by);
+  if (!songs().includes(sel)) sel = songs()[0] ?? null;
+  opt.aba = tab; store();
+  drawList();
+  $('#lista [aria-current=true]')?.focus({ preventScroll: true });
 }
 
-// Setas do teclado e do controle no menu e na lista de músicas
-function walk(dx, dy) {
-  const now = document.activeElement, list = [...document.querySelectorAll('#menu :is(.linha, #ajustes button)')].filter(e => e.offsetParent), i = list.indexOf(now);
-  if (dy) (list[(i + dy + list.length) % list.length] ?? list[0])?.focus();
-  else if (screen === 'musicas') {
-    const key = now?.id.startsWith('op-') ? now.id.slice(3) : 'diff', id = now?.dataset?.id;
-    adjust(key, dx);
-    if (id) $(`[data-id="${id}"]`)?.focus({ preventScroll: true });
-  }
+/* O que faz cada item de shared/menus.json (o contrato está em menus.js) */
+const flag = (key, after) => ({ on: () => opt[key], turn: () => { opt[key] = !opt[key]; apply(); after?.(); } });
+const online = () => !!net;
+const acts = {
+  tocar: { go: () => show('musicas') },
+  coop: { can: online, go: () => { warn(''); openOnline('dupla'); } }, duelo: { can: online, go: () => { warn(''); openOnline('duelo'); } }, ranking: { can: online, go: () => openRanking() },
+  colocar: { go: () => openStudio('colocar') }, organizar: { go: () => openStudio('organizar') }, copia: { go: () => openStudio('copia') }, disco: { go: () => openDisc() },
+  baixar: { go: () => openRom() },
+  comecar: { go: () => begin(), about: () => about(sel) },
+  diff: { get: () => cat.difficulties[opt.diff], turn: d => { opt.diff = step(cat.difficulties.map((x, i) => i), opt.diff, d); drawList(); } },      // as estrelas são de cada dificuldade
+  lanes: { get: () => opt.lanes, turn: d => { opt.lanes = step(cat.lanes, opt.lanes, d); drawList(); } },
+  speed: { get: () => speedName(opt.speed), turn: d => { opt.speed = step(SPEEDS.map((x, i) => i), opt.speed, d); drawSpeed(); } },
+  offset: { arrows: true, get: () => `${opt.offset} ms`, turn: d => { opt.offset = Math.max(-150, Math.min(300, opt.offset + d * 5)); drawOffset(); } },
+  split: { can: () => touch, ...flag('split') }, pulls: { can: () => touch, ...flag('pulls') },
+  bar: flag('bar'), chords: flag('chords'), tint: flag('tint'), strings: flag('strings'), silent: flag('silent'),
+  lyrics: flag('lyrics', () => { if (!play) return; if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []); }),
+  buzz: flag('buzz', () => { if (opt.buzz) input.buzz(120, 0.8); }), hum: flag('hum', () => { if (opt.hum && opt.buzz) input.buzz(600, HUM); }),
+  vroom: { can: online, ...flag('vroom', () => voice.apply()) },
+};
+function apply() {                                          // leva os ajustes a quem os usa
+  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent;
+  if (!feel.on || !feel.hum) feel.stop();
+  for (const k in shown) shown[k] = opt[k];
 }
-function back() { if (screen === 'musicas') show('menu'); }
-const onMenu = () => (screen === 'menu' || screen === 'musicas') && !document.querySelector('dialog[open]');
+const drawSpeed = () => choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed');
+function drawOffset() { $('#atraso').value = opt.offset; $('#atraso-valor').textContent = `${opt.offset} ms`; }
+/** Opções a partir da pausa: a mesma árvore, e a volta é para a pausa. */
+function pauseOptions() { menus.path = ['opcoes']; show('menu'); }
+
+// Setas do teclado e do controle nos menus
+function walk(dx, dy) {
+  const list = [...document.querySelectorAll('#menu .linha')].filter(e => e.offsetParent), i = list.indexOf(document.activeElement);
+  if (dy) (list[(i + dy + list.length) % list.length] ?? list[0])?.focus();
+  else if (screen === 'musicas') turnTab(dx);
+  else menus.turn(menus.now, dx);
+}
+function back() {                                           // sempre um nível
+  if (screen === 'musica') return show('musicas');
+  if (screen === 'musicas') return show('menu');
+  if (menus.up()) $('#voltar-menu').hidden = menus.tree === 'principal';
+  else if (play) { menus.path = ['principal']; drawFix(); show('pausa'); }
+}
+const onMenu = () => ['menu', 'musicas', 'musica'].includes(screen) && !document.querySelector('dialog[open]');
 addEventListener('keydown', e => {
   if (!onMenu() || e.ctrlKey || e.metaKey || e.altKey) return;
   const go = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
   if (go) { walk(...go); e.preventDefault(); }
-  if (e.key === 'Escape') back();
+  if (e.key === 'Escape') { e.stopImmediatePropagation(); back(); }        // o mesmo Esc não sai também da pausa
 });
 
 function choices(box, names, key, after) {
@@ -161,7 +194,7 @@ async function load(song) {
     return true;
   } catch (e) {
     loading = null;
-    if (e.name === 'AbortError') { show(room ? 'sala' : 'musicas'); return false; }
+    if (e.name === 'AbortError') { show(room ? 'sala' : 'musica'); return false; }
     $('#carga-erro').hidden = false;
     $('#carga-erro').textContent = song.own ? 'Este navegador apagou a música. Ponha o arquivo de novo.' : 'A música não chegou. Confira a internet e tente de novo.';
     return false;
@@ -176,42 +209,6 @@ async function findLyrics(song) {
   if (ch !== chart) return;
   lyrics = found;
   setLyrics(opt.lyrics ? found : []);
-}
-
-/* ------------------------------------------------ opções */
-
-const OPTIONS = [                                           // chave, nome, explicação
-  ['bar', 'Barra de notas', 'O que você já tocou, no topo'], ['lyrics', 'Letra', 'Os versos no tempo da música'],
-  ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
-  ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', 'Na batida, no erro e nas viradas'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
-  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'],
-  ...touch ? [['split', 'Só com os polegares', 'Duas notas juntas, uma de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
-];
-function drawOptions() {
-  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent;
-  if (!feel.on || !feel.hum) feel.stop();
-  for (const k in shown) shown[k] = opt[k];
-  document.querySelectorAll('#opcoes-lista button').forEach(b => { const on = opt[b.dataset.opt]; b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'Ligado' : 'Desligado'; });
-}
-function setupOptions() {
-  $('#opcoes-lista').replaceChildren(...OPTIONS.map(([k, name, help]) => {
-    const b = document.createElement('button'), t = document.createElement('span'), h = document.createElement('small'), v = document.createElement('b');
-    b.type = 'button'; b.dataset.opt = k; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', name); b.title = help;
-    t.textContent = name; h.textContent = help; t.append(h); b.append(t, v); b.hidden = k === 'vroom';      // aparece com o on-line (voice.js)
-    b.onclick = () => {
-      opt[k] = !opt[k];
-      store();
-      drawOptions();
-      if (k === 'vroom') voice.apply();
-      if (k === 'buzz' && opt.buzz) input.buzz(120, 0.8);
-      if (k === 'hum' && opt.hum && opt.buzz) input.buzz(600, HUM);
-      if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []); }
-    };
-    return b;
-  }));
-  document.querySelectorAll('.abrir-opcoes').forEach(b => { b.onclick = () => $('#opcoes').showModal(); });
-  $('#fechar-opcoes').onclick = () => $('#opcoes').close();
-  drawOptions();
 }
 
 function restart() {
@@ -328,6 +325,7 @@ function menuPad() {
     if (down & 0xf << 12) walk((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
     else if (down & (1 | 1 << 9)) document.activeElement?.click();
     else if (down & 2) back();
+    else if (screen === 'musicas' && down & 0x30) turnTab(down & 0x20 ? 1 : -1);        // L1 e R1
     return;
   }
   if ($('#galeria').open && down & 0xf << 12) return walkFaces((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
@@ -437,7 +435,7 @@ const onNet = {
     const other = m.players[1 - m.you];
     if (mate && other) mate.online = other.online;
     if (m.phase === 'sala' && match && screen !== 'fim') { match = null; snd.stop(); loading?.abort(); }
-    if (['menu', 'musicas', 'carregando', 'jogo'].includes(screen) && m.phase === 'sala') show('sala');
+    if (['menu', 'musicas', 'musica', 'carregando', 'jogo'].includes(screen) && m.phase === 'sala') show('sala');
     drawRoom();
   },
   left: m => warn(`${m.name} saiu da sala.`),
@@ -563,8 +561,7 @@ function openOnline(mode) {
 function setupNet(url) {
   if (!url || (auto && !local)) return;                                // sem servidor configurado, o jogo segue só no aparelho
   net = new Net(url, (t, m) => onNet[t]?.(m));
-  voice = new Voice({ opt, store, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
-  document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
+  voice = new Voice({ opt, store, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); }, changed: () => menus.refresh() });
   const name = $('#apelido');
   setupProfile();
   const go = m => {
@@ -576,13 +573,10 @@ function setupNet(url) {
     warn('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
     net.enter({ ...m, name: opt.name, pic: opt.pic });
   };
-  $('#abrir-dupla').onclick = () => { warn(''); openOnline('dupla'); };
-  $('#abrir-duelo').onclick = () => { warn(''); openOnline('duelo'); };
   $('#ranking-musica').onchange = askRanking;
   $('#criar').onclick = () => go({ t: 'create' });
   $('#entrar').onsubmit = e => { e.preventDefault(); go({ t: 'join', room: $('#codigo').value.trim().toUpperCase() }); };
   $('#fechar-online').onclick = () => $('#online').close();
-  $('#abrir-ranking').onclick = openRanking;
   $('#fechar-ranking').onclick = () => $('#ranking').close();
   $('#sala-musica').onchange = e => net.send({ t: 'set', song: e.target.value });
   $('#sala-pronto').onclick = () => { snd.wake(); net.send({ t: 'ready', on: !room.players[room.you].ready }); };
@@ -637,6 +631,8 @@ const redo = new Redo({
   done: (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); forget(id, mapOf(s)); mergeOwn(); },
 });
 function drawStudio() {
+  $('#estudio-ver').hidden = $('#estudio').dataset.parte !== 'colocar' || !own.length;
+  $('#estudio-vazio').hidden = $('#estudio').dataset.parte !== 'organizar' || !!own.length;
   const last = opt.tab || 'Minhas músicas';
   tabPicker($('#estudio-aba'), last, v => { opt.tab = v; store(); drawStudio(); });
   const act = (text, label, go, off) => { const b = node('button', text); b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label); b.onclick = go; return b; };
@@ -683,8 +679,18 @@ async function addFiles(files) {
   $('#estudio-escolher').disabled = !!--working;
   say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para tocar.`, ...bad].filter(Boolean).join(' '));
 }
+/** Minhas Músicas, uma parte por vez: colocar, organizar ou copia (data-parte no HTML). */
+function openStudio(part) {
+  const box = $('#estudio');
+  box.dataset.parte = part;
+  $('#estudio-titulo').textContent = menus.name(part);
+  box.querySelectorAll('[data-parte]').forEach(e => { e.hidden = e.dataset.parte !== part; });
+  if (!working) $('#estudio-aviso').textContent = '';
+  drawStudio();
+  if (!box.open) box.showModal();
+}
 async function setupStudio() {
-  $('#abrir-estudio').onclick = () => { drawStudio(); $('#estudio').showModal(); };
+  $('#estudio-ver').onclick = () => openStudio('organizar');
   $('#fechar-estudio').onclick = () => $('#estudio').close();
   $('#estudio-escolher').onclick = () => $('#estudio-arquivos').click();
   $('#estudio-arquivos').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
@@ -710,6 +716,9 @@ async function setupStudio() {
   setupFix();
   own = await studio.list();
   mergeOwn();
+  if (tabs().some(k => k.id === opt.aba)) tab = opt.aba;      // onde a pessoa parou
+  sel = songs().find(s => s.id === opt.song) ?? songs()[0] ?? null;
+  drawList();
 }
 
 /* ------------------------------------------------ disco de PS1 */
@@ -771,9 +780,9 @@ async function makeDisc() {
   } catch (e) { say(burner.why(e.code)); }
   lock(false);
 }
+function openDisc() { if (!burning && !burnt) { drawDisc(); $('#disco-aviso').textContent = ''; } $('#disco').showModal(); }
 function setupDisc() {
-  $('#abrir-disco').onclick = () => { $('#estudio').close(); if (!burning && !burnt) { drawDisc(); $('#disco-aviso').textContent = ''; } $('#disco').showModal(); };
-  $('#fechar-disco').onclick = () => { $('#disco').close(); drawStudio(); $('#estudio').showModal(); };
+  $('#fechar-disco').onclick = () => $('#disco').close();
   $('#disco-nome').oninput = dropDisc;
   $('#disco-fazer').onclick = makeDisc;
   burner.clean();                                           // sobra de um disco de outra visita
@@ -830,30 +839,19 @@ async function openRom() {
 function setup() {
   logo.setAttribute('role', 'img'); logo.setAttribute('aria-label', 'Guitarrêro');
   $('#logo').replaceChildren(logo);
-  choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
   sel = songs()[0] ?? null;
+  drawSpeed(); drawOffset(); apply();
   drawList();
-  for (const key in ADJUST) $(`#op-${key}`).onclick = () => adjust(key, 1);
-  document.querySelectorAll('#itens .linha').forEach(b => {
-    b.onfocus = () => { document.querySelectorAll('#itens .linha').forEach(x => x.setAttribute('aria-current', x === b)); $('#dica').textContent = b.dataset.dica; };
-    b.onpointerenter = e => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); };
-  });
-  $('#abrir-musicas').onclick = () => show('musicas');
+  $('#op-aba').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); turnTab(e.detail && e.clientX < r.left + r.width / 3 ? -1 : 1); };
   $('#voltar-menu').onclick = back;
-  $('#tocar').onclick = begin;
-  $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else show('musicas'); };
+  $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else show('musica'); };
   $('#voltar').onclick = resume;
-  setupOptions();
+  document.querySelector('.abrir-opcoes').onclick = pauseOptions;
   $('#botao-pausa').onclick = () => { if (match) input.cmds.push('pause'); else pause(); };
   document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => { if (sel && !match && mapOf(sel) !== mapOf(tune)) begin(); else restart(); }; });
   document.querySelectorAll('.sair').forEach(b => { b.onclick = toMenu; });
-  $('#abrir-rom').onclick = openRom;
   $('#fechar-rom').onclick = () => $('#rom').close();
-  const off = $('#atraso');
-  off.value = opt.offset;
-  const label = () => { $('#atraso-valor').textContent = `${opt.offset} ms`; };
-  off.oninput = () => { opt.offset = +off.value; label(); store(); };
-  label();
+  $('#atraso').oninput = e => { opt.offset = +e.target.value; drawOffset(); store(); };
   addEventListener('keydown', e => { if (e.code === 'Escape' && screen === 'pausa' && !e.repeat && !document.querySelector('dialog[open]')) resume(); });
   addEventListener('pointerdown', () => snd.wake().then(() => onMenu() && snd.ambience(true)), { once: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
@@ -866,6 +864,7 @@ try {
   [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(gpu($('#quintal'), sharp)).then(() => loadYard($('#quintal'))),
     ...['Germania One', 'Sancreek'].map(f => document.fonts.load(`20px "${f}"`))]);
   await words; await nicks;
+  menus = new Menus(await (await fetch(`${DATA}menus.json`)).json(), acts, opt.menu ??= {}, store);
   c = canvas.getContext('2d', { alpha: yardGL() });
   if (sharp) keepSharp();
   setup();
@@ -878,4 +877,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { openStudio, get menus() { return menus; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };

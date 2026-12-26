@@ -8,8 +8,8 @@ const TAP = 300;                    // toque curto no botão trava a fala; segur
 const masks = !!(globalThis.AudioWorkletNode && globalThis.AudioContext && AudioContext.prototype.createMediaStreamDestination);      // sem isto, só a voz normal
 
 export class Voice {
-  constructor({ opt, store, send, state, hear }) {
-    Object.assign(this, { opt, store });
+  constructor({ opt, store, send, state, hear, changed }) {
+    Object.assign(this, { opt, store, changed });
     opt.vroom ??= true; opt.vfx ??= 'normal'; opt.vlevel ??= -45; opt.vvol ??= 100; opt.vmute ??= false; opt.vduck ??= false; opt.vclean ??= true;
     this.conf = { mode: 'off' }; this.shown = true; this.other = 0;
     this.talk = able() ? new Talk({ send, on: (t, m) => ({
@@ -66,7 +66,7 @@ export class Voice {
   apply() {
     const o = this.opt;
     this.store();
-    document.querySelectorAll('[data-opt=vroom]').forEach(b => { b.hidden = false; b.setAttribute('aria-checked', o.vroom); b.lastChild.textContent = o.vroom ? 'Ligado' : 'Desligado'; });       // o mesmo ajuste, em Opções
+    this.changed?.();                                       // Voz nas salas também fica em Opções
     this.talk.set({ level: o.vlevel, volume: o.vvol / 100, muted: o.vmute, clean: o.vclean, rooms: o.vroom, filter: masks ? Math.max(0, FILTERS.findIndex(f => f.id === o.vfx)) : 0 });
     this.draw();
   }

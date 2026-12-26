@@ -17,30 +17,17 @@
 <canvas id="jogo" aria-label="Esteira de notas do jogo"></canvas>
 <p id="abertura" data-in="abertura" role="status">Acendendo a fogueira...</p>
 
-<main id="menu" data-in="menu musicas" hidden>
+<main id="menu" data-in="menu musicas musica" hidden>
   <h1 id="logo">Guitarrêro</h1>
   <section class="quadro escolha">
-    <div id="itens" data-in="menu" hidden>
-      <button type="button" class="linha" id="abrir-musicas" data-foco data-dica="Todas as músicas, sem compromisso"><span>Jogo Rápido</span></button>
-      <button type="button" class="linha precisa-rede" id="abrir-dupla" aria-haspopup="dialog" data-dica="Dois aparelhos, a mesma fogueira" hidden><span>Co-op na Fogueira</span></button>
-      <button type="button" class="linha precisa-rede" id="abrir-duelo" aria-haspopup="dialog" data-dica="Um contra o outro, com feitiço" hidden><span>Duelo de Viola</span></button>
-      <button type="button" class="linha" id="abrir-estudio" aria-haspopup="dialog" data-dica="Ponha as suas e toque aqui mesmo"><span>Minhas Músicas</span></button>
-      <button type="button" class="linha precisa-rede" id="abrir-ranking" aria-haspopup="dialog" data-dica="Quem tá rocheda em cada música" hidden><span>Ranking</span></button>
-      <button type="button" class="linha abrir-opcoes" aria-haspopup="dialog" data-dica="Letra, acordes, cordas e som"><span>Opções</span></button>
-    </div>
+    <h2 id="folha-titulo" data-in="menu musica" hidden></h2>
+    <div id="itens" data-in="menu musica" hidden></div>
+    <button type="button" id="op-aba" data-in="musicas" hidden></button>
     <ul id="lista" data-in="musicas" aria-label="Músicas" hidden></ul>
-    <p id="dica" class="nota" data-in="menu" hidden></p>
-    <div class="nota" data-in="musicas" hidden>
-      <p id="resumo" aria-live="polite"></p>
-      <div id="ajustes" role="group" aria-label="Partida">
-        <button type="button" id="op-diff" title="Dificuldade"></button><button type="button" id="op-lanes" title="Cordas"></button>
-        <button type="button" id="op-speed" title="Velocidade da esteira"></button><button type="button" id="op-aba" title="Aba"></button>
-      </div>
-    </div>
   </section>
-  <div class="quadro retrato"><img src="assets/turma.webp" width="620" height="806" alt="A turma toda em volta da fogueira: o cantor de violão, sanfona, zabumba, triângulo, baixo, a cantora, a vó, o menino, o Saci e o Lobisomem."></div>
-  <footer data-in="menu" hidden><span class="tecla">Enter: entrar</span><span class="tecla">Setas: escolher</span><button type="button" id="abrir-rom" aria-haspopup="dialog">Baixar para PS1 e Android</button></footer>
-  <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
+  <div class="quadro retrato"><img src="assets/turma.webp" width="620" height="806" alt="A turma toda em volta da fogueira: o cantor de violão, sanfona, zabumba, triângulo, baixo, a cantora, a vó, o menino, o Saci e o Lobisomem.">
+    <div aria-live="polite"><p id="legenda"></p><p id="agora"></p></div></div>
+  <footer><span class="tecla">Enter: escolher</span><span class="tecla" id="dica-lados" data-in="musicas" hidden>Setas: aba</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
 
 <button type="button" id="botao-pausa" data-in="jogo" aria-label="Pausar" hidden>II</button>
@@ -55,7 +42,7 @@
 <section class="papel cartaz" data-in="pausa" hidden>
   <h2 id="pausa-frase" class="frase"></h2>
   <h3>Velocidade da esteira</h3><div class="opcoes op-speed" role="group" aria-label="Velocidade da esteira"></div>
-  <button type="button" class="abrir-opcoes" aria-haspopup="dialog">Opções</button>
+  <button type="button" class="abrir-opcoes">Opções</button>
   <details id="acerto" hidden><summary>Acorde errado?</summary>
     <div class="botoes"><button type="button" id="acerto-antes" aria-label="Acorde anterior">‹</button><output id="acerto-qual"></output><button type="button" id="acerto-depois" aria-label="Próximo acorde">›</button></div>
     <div id="acerto-palpites" class="opcoes" role="group" aria-label="Trocar por"></div>
@@ -129,7 +116,7 @@
   <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
     <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button></div></form>
   <p id="online-aviso" role="status"></p>
-  <button type="button" id="fechar-online">Fechar</button>
+  <button type="button" id="fechar-online">Voltar</button>
 </dialog>
 
 <dialog id="galeria" class="papel" aria-labelledby="galeria-titulo">
@@ -144,28 +131,30 @@
   <p id="ranking-qual"></p>
   <table id="ranking-lista"></table>
   <p id="ranking-vazio" role="status"></p>
-  <button type="button" id="fechar-ranking">Fechar</button>
+  <button type="button" id="fechar-ranking">Voltar</button>
 </dialog>
 
 <dialog id="estudio" class="papel" aria-labelledby="estudio-titulo">
-  <h2 id="estudio-titulo">Minhas músicas</h2>
-  <p>Escolha músicas deste aparelho. O jogo escuta cada uma e cria as notas de todas as dificuldades e trilhas. Nada é enviado: tudo fica neste navegador.</p>
-  <label for="estudio-aba">Aba das músicas novas</label><select id="estudio-aba"></select>
+  <h2 id="estudio-titulo"></h2>
+  <p data-parte="colocar">Escolha músicas deste aparelho. O jogo escuta cada uma e cria as notas de todas as dificuldades e trilhas. Nada é enviado: tudo fica neste navegador.</p>
+  <label for="estudio-aba" data-parte="colocar">Aba das músicas novas</label><div data-parte="colocar"><select id="estudio-aba"></select></div>
   <input type="file" id="estudio-arquivos" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" multiple hidden>
-  <button type="button" id="estudio-escolher" class="principal">Escolher músicas</button>
+  <button type="button" id="estudio-escolher" class="principal" data-parte="colocar">Escolher músicas</button>
+  <p data-parte="copia">A cópia é um arquivo com as suas músicas e as notas delas. Serve para trocar de aparelho ou de navegador.</p>
   <p id="estudio-aviso" role="status"></p>
-  <ul id="estudio-lista"></ul>
-  <div class="botoes">
-    <button type="button" id="abrir-disco" aria-haspopup="dialog">Baixar para PS1</button>
+  <p id="estudio-vazio" data-parte="organizar">Nenhuma música sua ainda. Comece por Colocar músicas.</p>
+  <ul id="estudio-lista" data-parte="organizar"></ul>
+  <div class="botoes" data-parte="copia">
     <button type="button" id="estudio-guardar">Guardar cópia</button>
     <button type="button" id="estudio-trazer">Abrir cópia</button>
   </div>
   <input type="file" id="estudio-copia" accept=".zip,application/zip" hidden>
-  <button type="button" id="fechar-estudio">Fechar</button>
+  <button type="button" id="estudio-ver" data-parte="colocar">Organizar as músicas</button>
+  <button type="button" id="fechar-estudio">Voltar</button>
 </dialog>
 
 <dialog id="disco" class="papel" aria-labelledby="disco-titulo">
-  <h2 id="disco-titulo">Baixar para PS1</h2>
+  <h2 id="disco-titulo">Disco de PS1</h2>
   <p>O jogo de PlayStation com as suas músicas dentro, num disco feito aqui neste aparelho. Descompacte e abra o arquivo .cue no emulador.</p>
   <label for="disco-nome">Nome do disco</label><input id="disco-nome" maxlength="31" autocomplete="off" spellcheck="false">
   <fieldset id="disco-lista"><legend>Músicas</legend></fieldset>
@@ -174,13 +163,7 @@
   <p id="disco-aviso" role="status"></p>
   <button type="button" id="disco-fazer" class="principal">Montar o disco</button>
   <a id="disco-baixar" class="botao" hidden></a>
-  <button type="button" id="fechar-disco">Fechar</button>
-</dialog>
-
-<dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
-  <h2 id="opcoes-titulo">Opções</h2>
-  <div id="opcoes-lista"></div>
-  <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
+  <button type="button" id="fechar-disco">Voltar</button>
 </dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">
@@ -197,7 +180,7 @@
   <details name="guia"><summary>DuckStation</summary>
     <ol><li>Configure a BIOS do seu console: o DuckStation não funciona sem uma.</li>
     <li>Arraste o <code>.chd</code> para a janela.</li></ol></details>
-  <button type="button" id="fechar-rom">Fechar</button>
+  <button type="button" id="fechar-rom">Voltar</button>
 </dialog>
 <noscript>O Guitarrêro precisa de JavaScript para funcionar.</noscript>
 </body>

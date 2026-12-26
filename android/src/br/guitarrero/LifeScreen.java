@@ -100,7 +100,7 @@ final class LifeScreen {
         for (String[] s : rows) { a.text(s[0], x, ry, 16, Art.INK, -1, false, false); a.text(s[1], x + 280, ry, 16, Art.INK, 1, false, false); ry += 22; }
         gains(x, ry - 6, 280, y + 289);
         face(g.pic, rx, y + 58, 40, prize.wear);
-        a.text(a.fit(g.who(), 17, rw - 50), rx + 50, y + 78, 17, Art.INK, -1, false, false);
+        a.text(a.fit(g.who(), 17, rw - 128), rx + 50, y + 78, 17, Art.INK, -1, false, false);
         long[][] lane = new long[6][2];
         for (int i = 0; i < 6; i++) for (int k = 0; k < 2; k++) lane[i][k] = sum.lane[i][k];
         colors(lane, lanes, rx, y + 109, rw, 42);

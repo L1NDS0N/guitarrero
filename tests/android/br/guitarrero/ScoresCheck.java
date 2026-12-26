@@ -114,7 +114,7 @@ final class ScoresCheck {
         play(p, true);
         must(p.g.records.cheer.startsWith("Recorde novo: ") && p.g.records.cheer.endsWith("E o primeiro lugar da turma é seu!"), "festa: " + p.g.records.cheer);
         p.shot("marca-festa");
-        p.tap(400 + 236, 38);
+        p.tap(400 + 236, 86);
         must(p.g.screen == Game.Screen.RANK, "abrir os recordes no fim, ficou em " + p.g.screen);
         seen(p, "marcas-meu");
         must(p.g.records.book.find(id).mine.size() == 2 && p.g.records.book.find(id).mine.get(1).day == 0, "o recorde sem data continua valendo: " + p.g.records.book);

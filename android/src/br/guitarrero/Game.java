@@ -1292,7 +1292,7 @@ final class Game implements Rules.Events {
     private void drawEnd() {
         person.drawEnd(vw, rules, song, headline, record, was, "", lib.difficulties[diff]);
         float x = vw / 2 + 300 - 16, y = (Art.H - 344) / 2 + 290;
-        records.end(vw / 2 - 173, (Art.H - 344) / 2 + 311, 222, place, vw / 2 + 200, (Art.H - 344) / 2 + 14, song, diff, lanes);
+        records.end(vw / 2 - 173, (Art.H - 344) / 2 + 311, 222, place, vw / 2 + 200, (Art.H - 344) / 2 + 62, song, diff, lanes);
         button("Escolher outra", x - 340, y, 140, 42, false, false, this::again);
         button("Tocar de novo", x - 190, y - 2, 190, 46, true, true, this::restart);
     }

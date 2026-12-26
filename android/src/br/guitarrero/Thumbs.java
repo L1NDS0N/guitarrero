@@ -42,6 +42,12 @@ final class Thumbs {
         return notes;
     }
 
+    /** Com a mão na frente da câmera: no máximo uma nota de cada lado, e nada de arrastar. */
+    static Rules.Note[] air(Rules.Note[] notes, int lanes, int diff) {
+        for (Rules.Note n : fit(notes, lanes, diff, true, false)) n.pull = null;
+        return notes;
+    }
+
     /** Arrastar de um dedo nos últimos HOLD ms -> bits para Rules.step; 0 se ainda não valeu. Na diagonal valem as duas direções. */
     static final int HOLD = 300;
     static int swipe(int side, float dx, float dy) {

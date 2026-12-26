@@ -45,7 +45,9 @@ final class Studio {
         int rev;                                            // quantas vezes já trocaram: o recorde é de um mapa só
         String part = PARTS[0];                             // instrumento das notas de agora
         final Map<String, Item> others = new LinkedHashMap<>();        // notas dos outros já feitos: só os campos das notas
-        boolean has(String p) { return p.equals(part) && !empty() || others.containsKey(p); }
+        boolean has(String p) { return p.equals(part) || others.containsKey(p); }
+        /** O mapa de que é o recorde: o mesmo nome de Library.Song.map(). */
+        String map() { return rev == 0 && part.equals(PARTS[0]) ? id : id + "~" + rev + (part.equals(PARTS[0]) ? "" : "." + part); }
         List<String> left() { List<String> l = new ArrayList<>(); for (String p : PARTS) if (!has(p)) l.add(p); return l; }
         boolean empty() { for (int n : notes) if (n > 0) return false; return true; }
         /** As notas são de um gerador mais velho que o de agora, ou não há nenhuma. */
@@ -104,6 +106,8 @@ final class Studio {
     private File file(String name) { return new File(dir, name); }
     private JSONObject read(String name) throws IOException, JSONException { return new JSONObject(Library.text(new FileInputStream(file(name)))); }
     File chart(Item x) { return file(x.chart); }
+    /** As notas de agora, do instrumento em uso. */
+    synchronized JSONObject now(Item x) throws IOException, JSONException { return read(x.chart); }
 
     synchronized boolean has(String src) { for (Item x : items) if (x.src.equals(src)) return true; return false; }
     synchronized List<Item> list() { return new ArrayList<>(items); }
@@ -156,11 +160,12 @@ final class Studio {
         try {
             if (in.length() > MAX_BYTES) throw new Transcriber.Refused("O arquivo passa de 100 MB.");
             final Item x = new Item();
-            Map<String, JSONObject> all = d.band(in, want, p);
+            Map<String, JSONObject> all = blank ? null : d.band(in, want, p);       // só para as batidas e os acordes não é preciso separar a banda
             x.gen = Transcriber.GEN;
             if (all == null || all.isEmpty()) {             // do jeito antigo, com a banda inteira junta; o número do gerador velho faz a tela oferecer refazer
                 Transcriber.Mono m = d.decode(in, v -> p.at(v * 0.6f, ""));
-                if (all == null) x.gen = Transcriber.WHOLE;
+                x.length = (int) (m.n * 1000L / Transcriber.RATE) + LEAD;
+                if (all == null && !blank) x.gen = Transcriber.WHOLE;
                 all = new HashMap<>();
                 all.put(want.get(0), Transcriber.run(m.out, m.n, LEAD, v -> p.at(0.6f + v * 0.4f, "")));
                 x.length = (int) (m.n * 1000L / Transcriber.RATE) + LEAD;
@@ -226,7 +231,7 @@ final class Studio {
         if (y == null) return;
         String old = x.part;
         x.others.remove(part);
-        if (!was.empty()) x.others.put(old, was);
+        if (file(was.chart).isFile()) x.others.put(old, was);       // também a que ainda está em branco
         put(x, y); x.part = part;
         try { save(); } catch (IOException e) { x.others.remove(old); x.others.put(part, y); put(x, was); x.part = old; throw e; }
     }

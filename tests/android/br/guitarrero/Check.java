@@ -51,7 +51,9 @@ public final class Check {
     static final class Fake implements Sound {
         double pos; boolean on; int misses; String loaded; final List<String> fx = new ArrayList<>();
         int silence; public void load(String asset, File f, int s) throws IOException { loaded = asset != null ? asset : f.getName(); silence = s; }
-        public void start(int ms) { pos = ms; on = true; }
+        public void start(int ms) { start(ms, 1); }
+        float rate = 1; boolean slows = true; public void start(int ms, float r) { pos = ms; rate = r; on = true; }
+        public boolean slows() { return slows; }
         public void stop() { on = false; }
         public boolean playing() { return on; }
         public double position() { return pos; }
@@ -166,7 +168,7 @@ public final class Check {
         public void ask(String title, String now, int max, Game.Answer to) { to.got(typed); }
         void step(int ms) {
             t += ms;
-            if (snd.on) snd.pos += ms;
+            if (snd.on) snd.pos += ms * snd.rate;
             draw(img, 0.125f);
         }
         void draw(BufferedImage i, float k) {
@@ -518,9 +520,11 @@ public final class Check {
         Files.copy(r.g.studio.audio(z).toPath(), in.toPath());
         Studio.Item o = r.g.studio.add(in, "Sem rede", "", "Festa", "s|1", r.decoder(), v -> true);
         must(o.stale() && o.gen == Transcriber.WHOLE && !o.empty(), "sem internet sai do jeito antigo e oferece refazer");
+        must(o.length == z.length, "duração sem internet: " + o.length + ", e não " + z.length);
         w.g.parts.back(); w.g.studio.use(x, "guitarra"); w.g.changed(); w.step(16);
     }
-    static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
+    static Phone phone(File dir, Map<String, String> prefs) throws Exception { return phone(dir, prefs, 800); }
+    static Phone phone(File dir, Map<String, String> prefs, int vw) throws Exception { studioDir = dir; try { return new Phone(vw, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;
     static Burn.Place place;                                // null: aparelho sem onde guardar o disco de PS1
 
@@ -1498,6 +1502,7 @@ public final class Check {
                 case "download": download(); update(); nets(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
+                case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;

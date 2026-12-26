@@ -67,6 +67,8 @@
   <button type="button" id="cancelar" data-foco>Voltar</button>
 </section>
 
+<section id="editor" data-in="editor" aria-label="Editor de notas" hidden></section>
+
 <section class="papel cartaz" data-in="pausa" hidden>
   <h2 id="pausa-frase" class="frase"></h2>
   <h3>Velocidade da esteira</h3><div class="opcoes op-speed" role="group" aria-label="Velocidade da esteira"></div>
@@ -182,11 +184,12 @@
 
 <dialog id="estudio" class="papel" aria-labelledby="estudio-titulo">
   <h2 id="estudio-titulo">Minhas músicas</h2>
-  <p>Escolha músicas deste aparelho. O jogo escuta cada uma, separa os instrumentos e cria as notas de todas as dificuldades e trilhas. Tudo fica neste navegador. Uma música só sai daqui se você a puser no bloco de uma sala: aí vai direto para o aparelho de quem está com você.</p>
+  <p>Escolha músicas deste aparelho. O jogo escuta cada uma, separa os instrumentos e cria as notas de todas as dificuldades e trilhas. Ou comece em branco e ponha as suas. Tudo fica neste navegador. Uma música só sai daqui se você a puser no bloco de uma sala: aí vai direto para o aparelho de quem está com você.</p>
   <label for="estudio-aba">Aba das músicas novas</label><select id="estudio-aba"></select>
   <label for="estudio-ordem">Organizar por</label><select id="estudio-ordem"><option value="artista">Artista</option><option value="genero">Gênero</option><option value="aba">Não organizar</option></select>
   <input type="file" id="estudio-arquivos" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" multiple hidden>
   <button type="button" id="estudio-escolher" class="principal">Escolher músicas</button>
+  <button type="button" id="estudio-branco" title="Só a música, com as batidas e os acordes achados: as notas são suas">Começar em branco</button>
   <div id="estudio-instrumentos" hidden></div>
   <p id="estudio-aviso" role="status"></p>
   <ul id="estudio-lista"></ul>

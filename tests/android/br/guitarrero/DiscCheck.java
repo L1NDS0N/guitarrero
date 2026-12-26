@@ -66,7 +66,7 @@ final class DiscCheck {
         p.tap(300, 87 + 33 + 15);                           // Minhas músicas
         p.shot("disco-estudio");
         p.typed = "Forró da Vó: São João";
-        p.tap(600, 28);                                     // Baixar para PS1
+        p.tap(533, 28);                                     // Baixar para PS1
         must(p.g.disc.open && p.g.disc.mine() == 3, "abrir o cartão, sem a que não tem notas no Fácil: " + p.g.disc.mine());
         p.tap(550, 10 + 72);                                // Nome
         p.tap(250, 10 + 72 + 3 * 37);                       // e mais uma, do jogo
@@ -98,7 +98,7 @@ final class DiscCheck {
         p.shot("disco-gravando");
         p.g.key(Game.Key.BACK); p.step(16);
         must(!p.g.disc.open && p.g.screen == Game.Screen.STUDIO && p.g.disc.busy(), "voltar fecha só o cartão, e o disco segue");
-        p.tap(600, 28); p.tap(180, 10 + 308);               // Parar
+        p.tap(533, 28); p.tap(180, 10 + 308);               // Parar
         p.holdPcm = false;
         p.until(() -> !p.g.disc.busy(), 16, "parar");
         must(p.g.disc.said().startsWith("Parado") && to.dir.list().length == 0, "parar deixou " + java.util.Arrays.toString(to.dir.list()));

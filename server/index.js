@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { openDb } from './db.js';
 import { Ice } from './ice.js';
+import { Memes } from './memes.js';
 import { Rooms } from './rooms.js';
 import { MAX_SIGNAL, clean, fits } from './signal.js';
 import { songs, validSong, validResult, LEAD } from './songs.js';
@@ -12,7 +13,7 @@ const PER_IP = 20, RATE = 40, MAX = 2048;             // conexões por endereço
 export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim() : '';
 const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : undefined;      // chave de um rosto do jogo; quem recebe troca a desconhecida pelo primeiro
 
-export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), ...room } = {}) {
+export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), memes = new Memes(), ...room } = {}) {
   db ??= await openDb();
   const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map();
   const server = http.createServer((q, r) => {
@@ -27,7 +28,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     const n = (ips.get(ip) ?? 0) + 1;
     ips.set(ip, n);
     const conn = {
-      room: null, player: null, solo: null, count: 0, since: Date.now(),
+      ip, room: null, player: null, solo: null, count: 0, since: Date.now(),
       send: m => { if (ws.readyState === 1 && ws.bufferedAmount < 1e5) ws.send(JSON.stringify(m)); },
       err: (code, text) => conn.send({ t: 'err', code, text }),
       close: () => ws.close(4000, 'outra conexão'),
@@ -75,6 +76,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
         if (r?.players.length === 2) conn.send({ t: 'ice', ...await ice.for(r) });
         return;
       }
+      case 'memes': return conn.send(await memes.find(conn.ip, m.q));
       default: return rooms.handle(conn, m);
     }
   }

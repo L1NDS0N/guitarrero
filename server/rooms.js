@@ -1,5 +1,6 @@
 // Salas de duas pessoas. Cada aparelho julga os próprios toques; aqui passam o placar, os feitiços e a largada.
 import { randomBytes, randomInt } from 'node:crypto';
+import { GAP, clean } from './memes.js';
 import { songs, validSong, validResult, limit, LANES, int } from './songs.js';
 
 const WORDS = ('FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE ONCA TATU SAPO CIPO MATA RODA ' +
@@ -45,14 +46,14 @@ export class Rooms {
   }
 
   #enter(r, conn, name, pic) {
-    const p = { name, pic, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null };
+    const p = { name, pic, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, lastMeme: 0, gone: null };
     r.players.push(p);
     conn.room = r; conn.player = p;
     this.#update(r);
   }
 
   #update(r) {
-    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.song, mode: r.mode, lanes: r.lanes,
+    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.song, mode: r.mode, lanes: r.lanes, memes: true,
       players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, ready: q.ready, online: !!q.conn })) }));
   }
   #other(r, p) { return r.players.find(q => q !== p); }
@@ -118,7 +119,16 @@ export class Rooms {
       case 'state': return this.#state(r, p, m);
       case 'cast': return this.#cast(r, p, m);
       case 'end': return this.#end(r, p, m);
+      case 'meme': return this.#meme(conn, r, p, m);
     }
+  }
+
+  /** Meme de áudio: nome do arquivo e título, só para a outra pessoa. Sair e voltar não zera a espera. */
+  #meme(conn, r, p, m) {
+    const o = this.#other(r, p), x = clean(m), now = Date.now();
+    if (!x || !o?.conn || now - Math.max(p.lastMeme, conn.lastMeme ?? 0) < GAP) return;
+    p.lastMeme = conn.lastMeme = now;
+    o.conn.send(x);
   }
 
   #load(r) {

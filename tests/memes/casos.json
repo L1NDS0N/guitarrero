@@ -1,0 +1,188 @@
+{
+ "files": [
+  [
+   "bode.mp3",
+   1
+  ],
+  [
+   "1000-bits_troll.v2.mp3",
+   1
+  ],
+  [
+   "_-0ocjh9ff_tm.mp3",
+   1
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3",
+   1
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3",
+   0
+  ],
+  [
+   "",
+   0
+  ],
+  [
+   ".mp3",
+   0
+  ],
+  [
+   "..mp3",
+   0
+  ],
+  [
+   "a..mp3",
+   0
+  ],
+  [
+   "a/b.mp3",
+   0
+  ],
+  [
+   "../a.mp3",
+   0
+  ],
+  [
+   "a\\b.mp3",
+   0
+  ],
+  [
+   "a%2fb.mp3",
+   0
+  ],
+  [
+   "a.mp3?x=1",
+   0
+  ],
+  [
+   "a.mp3#x",
+   0
+  ],
+  [
+   "a.ogg",
+   0
+  ],
+  [
+   "a.MP3",
+   0
+  ],
+  [
+   "a.mp3\n",
+   0
+  ],
+  [
+   "a\n.mp3",
+   0
+  ],
+  [
+   "a b.mp3",
+   0
+  ],
+  [
+   "\u00e9.mp3",
+   0
+  ],
+  [
+   "https://outro.example/a.mp3",
+   0
+  ],
+  [
+   "//outro.example/a.mp3",
+   0
+  ],
+  [
+   "a@b.mp3",
+   0
+  ],
+  [
+   "a:b.mp3",
+   0
+  ],
+  [
+   " a.mp3",
+   0
+  ]
+ ],
+ "titles": [
+  [
+   "Bode gritando",
+   "Bode gritando"
+  ],
+  [
+   "  muito \t\r\n espa\u00e7o\u00a0\u3000aqui  ",
+   "muito espa\u00e7o aqui"
+  ],
+  [
+   "<b>oi</b> &amp;",
+   "<b>oi</b> &amp;"
+  ],
+  [
+   "a\u0000b\u0007c\u009fd",
+   "abcd"
+  ],
+  [
+   "\u202egnip\u202c x",
+   "gnip x"
+  ],
+  [
+   "a \u200b b",
+   "a b"
+  ],
+  [
+   "\ud800solto\udc00",
+   "solto"
+  ],
+  [
+   "z\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301w",
+   "\u017a\u0301\u0301w"
+  ],
+  [
+   "e\u0301",
+   "\u00e9"
+  ],
+  [
+   "\u0441\u043c\u0435\u0445 \ud83d\ude02 \u7b11",
+   "\u0441\u043c\u0435\u0445 \ud83d\ude02 \u7b11"
+  ],
+  [
+   "\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02",
+   "\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02\ud83d\ude02"
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ],
+  [
+   "\udb40\udc67a",
+   "a"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   " \u200b ",
+   ""
+  ]
+ ],
+ "list": [
+  [
+   "bode-gritando.mp3",
+   "Bode gritando & \"correndo\""
+  ],
+  [
+   "risada_da_vo-2.mp3",
+   "D'a v&oacute; \ud83d\ude02 <img src=x onerror=alert(1)>"
+  ],
+  [
+   "sem-nome.mp3",
+   "sem-nome"
+  ]
+ ]
+}

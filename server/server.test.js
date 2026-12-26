@@ -226,6 +226,107 @@ test('STUN e TURN: credencial só para sala com duas pessoas; sem chave ou com d
   assert.strictEqual((await i.for({})).turn, false);
 });
 
+const CASES = JSON.parse(readFileSync(new URL('../tests/memes/casos.json', import.meta.url))), PAGE = readFileSync(new URL('../tests/memes/pagina.html', import.meta.url), 'utf8');
+test('memes: nome de arquivo, título e página, aqui e na web', async () => {
+  for (const M of [await import('./memes.js'), await import('../web/js/memes.js')]) {
+    for (const [f, ok] of CASES.files) {
+      assert.strictEqual(M.file(f), !!ok, JSON.stringify(f));
+      assert.deepStrictEqual(M.clean({ t: 'meme', f, n: 'x', extra: 1 }), ok ? { t: 'meme', f, n: 'x' } : null, JSON.stringify(f));
+    }
+    for (const f of [7, null, undefined, ['a.mp3'], { a: 1 }]) assert(!M.file(f));
+    for (const [n, want] of CASES.titles) assert.strictEqual(M.title(n), want, JSON.stringify(n));
+    for (const n of [7, null, undefined, ['x']]) assert.strictEqual(M.clean({ f: 'a.mp3', n }), null);
+    assert.strictEqual(M.clean({ f: 'bode.mp3', n: '\u202e' }).n, 'bode');
+  }
+  const { parse } = await import('./memes.js');
+  assert.deepStrictEqual(parse(PAGE), CASES.list);
+  assert.strictEqual(parse('<html>Um momento...</html>'), null);
+  assert.strictEqual(parse(PAGE.replace('<div class="instants', Array.from({ length: 90 }, (_, i) => `<div class="instant"><button onclick="play('/media/sounds/s${i}.mp3', 'x')"></button><a class="instant-link">S</a></div>`).join('') + '<div class="instants')).length, 40);
+});
+
+test('memes: chega limpo só na outra pessoa, um a cada 5 s, em qualquer fase, e não volta no mesmo lugar por sair e entrar', async () => {
+  const real = Date.now, a = await client(), b = await client(), c = await client(), meme = (o = {}) => ({ t: 'meme', f: 'bode.mp3', n: 'Bode', ...o });
+  const sync = async x => { x.say({ t: 'ping', c: 9 }); await x.get('pong'); await new Promise(ok => setTimeout(ok, 40)); };
+  try {
+    a.say(meme()); assert.strictEqual((await a.get('err')).code, 'fora');
+    a.say({ t: 'create', name: 'Zé' }); const r = await a.get('room');
+    assert.strictEqual(r.memes, true);
+    a.say(meme()); await sync(a);                             // sozinho: não gasta a vez
+    b.say({ t: 'join', name: 'Maria', room: r.room }); const mine = await b.get('room');
+    for (const f of CASES.files.filter(x => !x[1]).map(x => x[0]).concat([7, null])) a.say(meme({ f }));
+    a.say(meme({ n: 5 })); a.say(meme({ n: 'Bo\u202ede  <b>', x: 'segredo' }));
+    assert.deepStrictEqual(await b.get('meme'), { t: 'meme', f: 'bode.mp3', n: 'Bode <b>' });
+    a.say(meme({ n: 'cedo' })); b.say(meme({ n: 'da Maria' }));
+    assert.strictEqual((await a.get('meme')).n, 'da Maria');      // cada pessoa tem a sua vez
+    a.say({ t: 'leave' }); await b.get('left');
+    a.say({ t: 'join', name: 'Zé', room: r.room }); await b.get('room', m => m.players.length === 2);
+    a.say(meme({ n: 'saiu e voltou' }));
+    b.ws.terminate(); await a.get('room', m => m.players.some(p => !p.online));
+    c.say({ t: 'join', name: 'Maria', room: r.room, key: mine.key }); await c.get('room');
+    c.say(meme({ n: 'caiu e voltou' }));
+    await sync(a); await sync(c);
+    assert(![...a.box, ...b.box, ...c.box].some(m => m.t === 'meme'), 'passou antes dos 5 s');
+    Date.now = () => real() + 4500; a.say(meme({ n: 'ainda cedo' })); await sync(a);
+    Date.now = () => real() + 5100; a.say(meme({ n: 'agora sim' }));
+    assert.strictEqual((await c.get('meme')).n, 'agora sim');
+    assert.strictEqual(a.ws.readyState, 1);
+  } finally { Date.now = real; for (const x of [a, b, c]) x.ws.close(); }
+  const p = await playing('duelo');
+  p.a.say(meme()); assert.strictEqual((await p.b.get('meme')).f, 'bode.mp3');       // com a música tocando
+  p.a.ws.close(); p.b.ws.close();
+});
+
+test('memes: a busca só vai aos dois endereços, sem seguir desvio, com memória e tetos', async () => {
+  const { Memes } = await import('./memes.js'), asked = [], body = s => new Response(s).body;
+  let answer = () => ({ status: 200, body: body(PAGE) });
+  const get = async (url, o) => { asked.push(url); assert.strictEqual(o.redirect, 'error'); assert(o.signal instanceof AbortSignal); assert.strictEqual(o.headers['User-Agent'], 'rhythm-game/1.0'); return answer(url, o); };
+  const quiet = console.error; console.error = () => {};
+  try {
+    let m = new Memes({ get });
+    assert.deepStrictEqual(await m.find('1', '', 0), { t: 'memes', q: '', list: CASES.list });
+    assert.deepStrictEqual((await m.find('1', '  Bode &name=/../?x#', 0)).q, 'Bode &name=/../?x#');
+    assert.deepStrictEqual(asked, ['https://www.myinstants.com/pt/index/br/', 'https://www.myinstants.com/en/search/?name=bode%20%26name%3D%2F..%2F%3Fx%23']);
+    await Promise.all([m.find('1', 'BODE &name=/../?x#', 1000), m.find('2', '', 1000), m.find('3', 'vó', 1000), m.find('4', 'VÓ', 1000)]);
+    assert.strictEqual(asked.length, 3, 'pediu de novo o que já tinha');
+    await m.find('2', '', 700000); assert.strictEqual(asked.length, 4);
+    for (const q of [5, null, {}, 'x'.repeat(900)]) assert((await m.find('9', q, 0)).q.length <= 40);
+    // por pessoa, e somando todo mundo
+    m = new Memes({ get, each: 3, all: 5 }); asked.length = 0;
+    for (let i = 0; i < 3; i++) assert((await m.find('a', `q${i}`, 100000)).list);
+    assert.strictEqual((await m.find('a', 'q0', 100000)).err, 'muitas');
+    for (let i = 0; i < 9; i++) await m.find(`p${i}`, `z${i}`, 100000);
+    assert.strictEqual(asked.length, 5);
+    assert((await m.find('a', 'outra', 161000)).list);
+    m = new Memes({ get, size: 3, all: 99 }); for (let i = 0; i < 9; i++) await m.find('a', `q${i}`, 0);
+    assert.strictEqual(m.pages.size, 3);
+    // sem resultado, fora do ar, bloqueado, mudado, grande demais, desvio
+    m = new Memes({ get, bytes: 20000 });
+    answer = () => ({ status: 404, body: body('<div id="instants_container"><h2>No results</h2></div>') }); assert.deepStrictEqual((await m.find('b', 'nada', 0)).list, []);
+    let n = 0;
+    for (const f of [() => ({ status: 403, body: body('bloqueado') }), () => ({ status: 200, body: body('<html>outra coisa</html>') }), () => ({ status: 200, body: body(PAGE + 'x'.repeat(30000)) }), () => { throw new TypeError('unexpected redirect'); }]) {
+      answer = f; assert.strictEqual((await m.find('b', `mal${++n}`, 0)).err, 'fora');
+    }
+    const k = asked.length; await m.find('b', 'mal1', 10000); assert.strictEqual(asked.length, k, 'insistiu no site fora do ar');
+    answer = () => ({ status: 200, body: body(PAGE) }); assert((await m.find('b', 'mal1', 40000)).list, 'não voltou');
+    // de verdade: um servidor que desvia e outro que não responde
+    const http = await import('node:http'), slow = http.createServer((q, r) => { if (q.url === '/desvio') { r.writeHead(302, { Location: 'http://127.0.0.1:1/' }); r.end(); } });
+    await new Promise(ok => slow.listen(0, '127.0.0.1', ok));
+    for (const at of ['/desvio', '/calado']) {
+      const t = Date.now(); m = new Memes({ get: (u, o) => fetch(`http://127.0.0.1:${slow.address().port}${at}`, o), wait: 300 });
+      assert.strictEqual((await m.find('c', 'x')).err, 'fora'); assert(Date.now() - t < 2000);
+    }
+    slow.closeAllConnections(); slow.close();
+  } finally { console.error = quiet; }
+});
+
+test('memes: a busca pelo WebSocket, sem abrir rota nova', async () => {
+  const { Memes } = await import('./memes.js'), other = await start({ port: 0, db: await openDb('file::memory:'), memes: new Memes({ get: async () => new Response(PAGE) }) }), ws = new WebSocket(`ws://127.0.0.1:${other.port}`);
+  await new Promise(ok => ws.once('open', ok));
+  ws.send(JSON.stringify({ t: 'memes', q: 'bode' }));
+  assert.deepStrictEqual(JSON.parse(await new Promise(ok => ws.once('message', ok))), { t: 'memes', q: 'bode', list: CASES.list });
+  ws.close(); await other.close();
+});
+
 test('atraso, variação e perda simulados: largada e placar melhores que antes', () => import('../tests/net_sim.mjs'));
 
 test('multiplicador: cada dobra pede o dobro de notas, e o teto aceita a partida perfeita de toda música', async () => {

@@ -160,6 +160,7 @@ final class Lan {
                 && (!m.has("n") || in(m, "n", 0, 1000000)) && (!m.has("at") || in(m, "at", -10000, 10000000));
             case "ice": return m.opt("turn") == Boolean.FALSE && m.optJSONArray("servers") != null && m.optJSONArray("servers").length() == 0;     // ninguém manda a voz para outro endereço
             case "rtc": return Signal.clean(m) != null;
+            case "meme": return Memes.clean(m) != null;
             case "team": return in(m, "rock", 0, 1000);
             case "hurt": return word(m, "power", "breu corda susto");
             case "left": return nick(m.optString("name"));

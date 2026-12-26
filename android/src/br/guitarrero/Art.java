@@ -239,7 +239,7 @@ final class Art {
     }
     String fit(String s, float size, float w) {
         if (width(s, size) <= w) return s;
-        while (s.length() > 1 && width(s + "...", size) > w) s = s.substring(0, s.length() - 1);
+        while (s.length() > 1 && width(s + "...", size) > w) s = s.substring(0, s.offsetByCodePoints(s.length(), -1));
         return s.trim() + "...";
     }
 

@@ -59,6 +59,10 @@ public final class Check {
         public void fx(String n, float r, float v) { fx.add(n); }
         public void ambience(boolean a) { }
         boolean wide; public void wide(boolean w) { wide = w; }
+        volatile File memeFile; volatile float memeVol; volatile int memes; volatile boolean memeOn;
+        public synchronized void meme(File f, float v, Sound.Alive a) throws IOException { if (f.length() < 100) throw new IOException("não é som"); if (a.yes()) { memeFile = f; memeVol = v; memes++; memeOn = true; } }
+        public boolean memeOn() { return memeOn; }
+        public synchronized void memeStop() { memeOn = false; }
     }
 
     /** Um aparelho: tela virtual de largura vw. */
@@ -1180,6 +1184,8 @@ public final class Check {
                     h.close();
                     break;
                 }
+                case "memes": MemeCheck.all(null); break;
+                case "memes-sala": MemeCheck.web(a[3], a[4]); break;
                 case "download": download(); update(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;

@@ -14,5 +14,9 @@ interface Sound {
     void fx(String name, float rate, float vol);
     void ambience(boolean on);
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
+    interface Alive { boolean yes(); }
+    void meme(File f, float vol, Alive a) throws IOException;                // toca por cima, num tocador à parte; espera o arquivo abrir, então chame fora da linha do desenho
+    boolean memeOn();
+    void memeStop();
     void wide(boolean on);                                                  // a música se abre no modo azul
 }

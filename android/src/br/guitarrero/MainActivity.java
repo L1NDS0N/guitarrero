@@ -282,6 +282,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (b >= 0) padId = e.getDeviceId();
         if (b >= 0 && (first || !down)) game.pad(b, down);
         if (code == KeyEvent.KEYCODE_BUTTON_THUMBL || code == KeyEvent.KEYCODE_V) { if (first || !down) game.speak(down); return true; }
+        if (code == KeyEvent.KEYCODE_BUTTON_THUMBR || code == KeyEvent.KEYCODE_M) { if (first) game.meme(0); return true; }
+        if (game.screen == Game.Screen.PLAY && code >= KeyEvent.KEYCODE_1 && code <= KeyEvent.KEYCODE_4) { if (first) game.meme(code - KeyEvent.KEYCODE_0); return true; }
         Game.Key k = null;
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP: k = Game.Key.UP; break;

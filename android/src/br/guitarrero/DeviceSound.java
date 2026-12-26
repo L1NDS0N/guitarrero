@@ -52,7 +52,7 @@ final class DeviceSound implements Sound {
     }
 
     private void free() { playing = open = false; if (mp != null) mp.release(); mp = null; }
-    synchronized void release() { free(); if (hall != null) hall.release(); pool.release(); }
+    synchronized void release() { free(); memeStop(); if (hall != null) hall.release(); pool.release(); }
 
     @Override public synchronized void start(int ms) {
         if (mp == null) return;
@@ -111,6 +111,27 @@ final class DeviceSound implements Sound {
             mp.setAuxEffectSendLevel(on ? 0.8f : 0);
         } catch (RuntimeException e) { hall = null; }
     }
+
+    // O meme tem tocador e tranca próprios: nada dele segura o relógio da música, nem pede o foco de áudio
+    private final Object memeLock = new Object();
+    private MediaPlayer meme;
+    @Override public void meme(File f, float vol, Alive a) throws IOException {
+        MediaPlayer m = new MediaPlayer();
+        try {
+            m.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            m.setDataSource(f.getPath());
+            m.setVolume(vol, vol);
+            m.prepare();
+            synchronized (memeLock) {
+                if (!a.yes()) { m.release(); return; }
+                memeStop();
+                m.start();
+                meme = m;
+            }
+        } catch (IOException | RuntimeException e) { m.release(); throw new IOException(e); }
+    }
+    @Override public boolean memeOn() { synchronized (memeLock) { try { return meme != null && meme.isPlaying(); } catch (IllegalStateException e) { return false; } } }
+    @Override public void memeStop() { synchronized (memeLock) { if (meme != null) meme.release(); meme = null; } }
 
     @Override public synchronized void ambience(boolean on) {
         if (on && amb == 0) amb = pool.play(fx.get("ambience"), 0.35f, 0.35f, 0, -1, 1);

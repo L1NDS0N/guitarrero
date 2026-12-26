@@ -71,7 +71,8 @@ final class LanHost {
         boolean hasState;
         JSONObject result;
         int casts;
-        long lastCast;
+        long lastCast, lastMeme;
+        boolean memed;
         double swing;
         ScheduledFuture<?> gone;
     }
@@ -157,8 +158,9 @@ final class LanHost {
         private final Signal quota = new Signal();
         Room room;
         Player player;
-        long since;
+        long since, lastMeme;
         int count;
+        boolean memed;
 
         Conn(Socket s) { this.s = s; }
 
@@ -348,7 +350,7 @@ final class LanHost {
             if (p.conn == null) continue;
             JSONArray ps = new JSONArray();
             for (Player q : r.players) ps.put(player(q));
-            p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song, "mode", r.mode, "lanes", r.lanes, "players", ps));
+            p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song, "mode", r.mode, "lanes", r.lanes, "memes", true, "players", ps));
         }
     }
     /** Relógio da sala: a hora do aparelho ao abrir e, daí em diante, só o tempo que passou. Acertar a hora do celular não dá salto. */
@@ -433,6 +435,7 @@ final class LanHost {
             }
             case "state": state(r, p, m); return;
             case "cast": cast(r, p, m); return;
+            case "meme": meme(c, r, p, m); return;
             case "ice":                                     // na mesma rede os aparelhos se acham sozinhos, sem STUN nem internet
                 if (r.players.size() == 2) c.send(Online.msg("ice", "turn", false, "servers", new JSONArray()));
                 return;
@@ -487,6 +490,16 @@ final class LanHost {
         Player o = other(r, p);
         if (o != null && o.conn != null) o.conn.send(st);
         if (r.mode.equals("dupla") && r.team <= 0) finish(r, true);
+    }
+
+    /** Meme de áudio: nome do arquivo e título, só para a outra pessoa. Sair e voltar não zera a espera. */
+    private void meme(Conn c, Room r, Player p, JSONObject m) {
+        Player o = other(r, p);
+        JSONObject x = Memes.clean(m);
+        long now = System.nanoTime() / 1000000;
+        if (x == null || o == null || o.conn == null || p.memed && now - p.lastMeme < Memes.GAP || c.memed && now - c.lastMeme < Memes.GAP) return;
+        p.memed = c.memed = true; p.lastMeme = c.lastMeme = now;
+        o.conn.send(x);
     }
 
     private void cast(Room r, Player p, JSONObject m) {

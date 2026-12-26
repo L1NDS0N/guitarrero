@@ -11,17 +11,18 @@
 
 int game_over(const Outcome *o) {
 	SceneState sc = {.mult = 0, .dead = 1, .scared = 1, .zoom = 900};
-	int slam = 0, hits = o->p[0].hits, total = o->p[0].total;
+	int slam = 0, cry = 0, again = -1, hits = o->p[0].hits, total = o->p[0].total;
 	char t[48];
 	Lines why;
 	lines_fit(&why, FONT_L, phrase(PH_OVER), 430);
 	screen_begin("game over");
 	sfx_boo();
-	for (;;) {
+	while (again < 0) {
 		pad_update();
-		if (frames_since > 30 && (pad_down & BTN_CIRC)) return 0;
-		if (auto_done(BTN_CROSS | BTN_START)) return 1;
+		if (frames_since > 30 && (pad_down & BTN_CIRC)) again = 0;
+		else if (auto_done(BTN_CROSS | BTN_START)) again = 1;
 		if (!slam && frames_since > 40) { slam = 1; sfx_play(SFX_GAMEOVER); }
+		if (!cry && again < 0 && frames_since > 100) { cry = 1; sfx_go(1); printf("[GRITO] %d\n", frames_since); }   // 1 s depois da pancada: chama para tentar de novo
 		int sh = slam && frames_since < 56 ? (frames_since & 2 ? 3 : -3) : 0;
 		gfx_begin();
 		scene_draw(&sc);
@@ -34,6 +35,8 @@ int game_over(const Outcome *o) {
 		}
 		idle_frame();
 	}
+	sfx_go(0);                                 // saiu ou vai tentar de novo: o grito para ali
+	return again;
 }
 
 void notice(const char *title, const char *s) {

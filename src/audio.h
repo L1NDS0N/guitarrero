@@ -23,6 +23,7 @@ void sfx_miss(void);
 void sfx_boo(void);          // a vaia inteira
 void sfx_play(int id);
 void sfx_ambience(int on);
+void sfx_go(int on);         // "taca o pau, doido!"; 0 cala
 void sfx_star(void);         // uivo e "taca o pau, doido!"
 void sfx_wide(int on);       // a música se abre no modo azul
 void sfx_update(void);

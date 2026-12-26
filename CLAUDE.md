@@ -22,7 +22,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - **Velocidade da esteira** só estica a distância Z das notas; janela de ±110 ms e relógio não mudam.
 - **Nada de áudio comercial:** o repositório não baixa nem publica gravações de terceiros; `songs_input/` e `raw_downloads/`
   ficam fora do Git, e o site publica só as músicas próprias do projeto. Vale para letras: só as do projeto (`assets/lyrics/`).
-- **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje até ~257). Acima disso cai para 30 fps.
+- **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje até ~247). Acima disso cai para 30 fps.
 - **Issue antes de código:** feature nova ou lote de correções começa com uma issue no GitHub com o planejamento
   (ou o levantamento dos defeitos); os commits e o PR citam a issue.
 - Commits atômicos ao concluir cada etapa validada.
@@ -42,7 +42,9 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Arte só da web e do Android (o PS1 fica com a dele): `tools/pins.py` pinos, alvos, flechas, tábua da esteira e moldura do menu, em relevo 3D; `motifs.py` a gravura de cada cor (figuras; padrões no Fogo Assombrado);
   `fire.py` fogo simulado; `icon.py` ícone com a turma, à mão (rode depois de `troupe.py`).
   `wood.py` faz da turma, dos bichos e do quintal mamulengos: rosto esculpido (`face`), o resto com veio e tinta gasta (`WEAR`). Os três primeiros têm folha: `python3 tools/pins.py folha.png`
-- HUD da web e do Android (o PS1 tem a dele): `tools/hud3d.py`, à mão com Blender (`bpy`), esculpe balança, botija, Seu Zé, tolda, casario e plateia em `assets/raw/hud3d.webp`; `tools/hud_art.py web/assets` junta verga,
+- HUD do PS1: as mesmas peças reduzidas por `tools/ps1_hud.py`, dentro do executável (`hud_gen.c`) e não no `TEX.PAK`, que é também o cenário da web e do Android. São dois pacotes no mesmo lugar da VRAM, por cima da HUD antiga: `plaza_pak`, a praça de `entrance.c`,
+  e `hud_pak`, que volta com a cortina fechada. Desenho em `hud.c`; `g.shut` é a cortina e `g.fall`, as peças descendo. A soma `ps1.sum` não olha `ps1_hud.py`: mudou, rode `tools/build_molde.sh`
+- HUD da web e do Android: `tools/hud3d.py`, à mão com Blender (`bpy`), esculpe balança, botija, Seu Zé, tolda, casario e plateia em `assets/raw/hud3d.webp`; `tools/hud_art.py web/assets` junta verga,
   cortina, medalhões, placas e o calçamento e grava `hud.webp` e `hud.json` (peças em `pos`, canto em `at`, eixos em `marks`); o Android recebe a mesma folha pela metade (`export_android.py`)
 - `web/js/props.js` = `Props.java` (o que cada peça faz: lenha, galo, ouro, cara e braço de Seu Zé, balanço, cortina; conferido por roteiro), `hud.js` = `Hud.java` (desenho e medidas), `entrance.js` = `Entrance.java`
   (entrada). A entrada corre `PRE` ms antes de o som começar, com o relógio negativo: a música e a janela de acerto não mudam. Toque pula e não vale como nota; na sala só pula a imagem. "Menos movimento" (`calm`) tira entrada, cortina
@@ -52,7 +54,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   `DeviceSound`, e a reverberação da SPU em `audio.c`, que ocupa o fim da memória de som. O som original segue inteiro, para o relógio não mudar. Som de bicho, só no menu
 - Música de fábrica: `tools/house_song.py` (Grieg, 1875, arranjo e letra da casa), a única que vai para o site, o APK e o disco. As cinco de `demo_songs.py` são só dos testes: `tests/songs/` na web e no Android, `build_disc.py --demo` no PS1
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
-- `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `scene` cenário, `pets` bichos (`scene_int.h` liga os dois), `save` Memory Card
+- `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `entrance` praça antes da música, `scene` cenário, `pets` bichos (`scene_int.h` liga os dois), `save` Memory Card
 - `tools/pipeline/`: `chart_reducer.py` dificuldades, `mp3_transpiler.py` áudio -> chart, `import_library.py` `raw_downloads/` -> `songs_input/<Disco>/<Categoria>/`,
   `lyrics_baker.py` letra (`.lrc`, chart ou LRCLIB) -> `.PSXLYRIC`, no disco `SONGnn.LYR`; a leitura é igual em `web/js/lyrics.js` e `Lyrics.java`,
   `export_web.py` músicas -> `shared/` e `web/`, `catalog_manifest.json` artista -> disco (`more_artists`, `aliases`)

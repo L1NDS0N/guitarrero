@@ -41,6 +41,7 @@ void  gfx_upload_pak(const uint32_t *pak);
 
 void spr_draw(int z, int id, int x, int y, int w, int h, Rgb c, int flags);
 void spr_quad(int z, int id, const DVECTOR *p, Rgb c, int flags);  // p: se, sd, ie, id
+void quad_spr(int z, const Sprite *s, const DVECTOR *p, Rgb c, int flags);   // desenho fora da lista spr[], como os da HUD
 void quad_f(int z, const DVECTOR *p, Rgb c, int flags);
 void quad_g(int z, const DVECTOR *p, const Rgb *c, int flags);
 // Quadrilátero texturizado com luz por vértice; (u, v, w, h) é um recorte do sprite

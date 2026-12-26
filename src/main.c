@@ -7,6 +7,7 @@
 #include "ui.h"
 #include "save.h"
 #include "gfx.h"
+#include "hud_gen.h"
 #include "scene.h"
 #include "audio.h"
 
@@ -103,9 +104,9 @@ static void play(int item, int career, int sel, Setup su) {
 	if (n < 2 || lyrics->count > 146 || n < 2 + lyrics->count * 56) lyr_buf[0] = 0;
 	printf("[LETRA] versos=%d\n", lyrics->count);
 	Outcome o;
-	int end;
+	int end = END_FINISHED;
 	do {
-		end = game_play(&songs[s], (const uint8_t *) io, &su, &o);
+		end = game_play(&songs[s], (const uint8_t *) io, &su, &o, end == END_RESTART);
 		const Result *a = &o.p[0], *b = &o.p[1];
 		printf("[FIM] fim=%d acertos=%d/%d pct=%d estrelas=%d pontos=%d maxerr=%d\n",
 			end, a->hits, a->total, a->pct, a->stars, a->score, clock_max_err_ms);
@@ -155,6 +156,7 @@ int main(void) {
 
 	if (!cd_load("\\TEX.PAK;1", io, sizeof(io))) for (;;) printf("[ERRO] TEX.PAK\n"), VSync(0);
 	gfx_upload_pak(io);
+	gfx_upload_pak(hud_pak);                   // depois: a HUD nova entra por cima da antiga
 	loading("CATANDO LENHA...");
 	if (!cd_load("\\SFX.PAK;1", io, sizeof(io))) halt("SEM SFX.PAK");
 	sfx_upload(io);

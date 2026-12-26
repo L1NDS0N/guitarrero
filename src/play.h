@@ -19,6 +19,7 @@ typedef struct {
 	int     nnotes, diff, side, lanes;        // side: 0 esquerda, 1 direita; lanes: 5 ou 6
 	int     cpu;                              // 0 = pessoa; senão, chance de acerto em 4.12
 	uint8_t state[MAX_NOTES];                 // 0 pendente, 1 acerto, 2 erro
+	uint8_t got[MAX_NOTES];                   // quanto da nota longa soou, em 1/255 (só para a barra)
 	int     first, combo, chain, level, best, hits, misses, score, score_frac, rock;
 	int     sp, sp_on, phrase_ok, sp_want;
 	int     fresh[NLANES];                         // instante do aperto ainda não usado (-1 = nenhum)
@@ -27,7 +28,6 @@ typedef struct {
 	uint32_t held;
 	Lines   msg;
 	int     msg_t, msg_t0, warned;            // quadros que faltam e o total; já avisou do vermelho
-	int     needle, last_sp, pour;            // animação da HUD
 	// Esteira
 	int     appr, scroll, dark, mirror;       // aproximação em ms; rolagem x256; breu e espelho em 4.12
 	// Batalha
@@ -41,6 +41,7 @@ typedef struct {
 	const uint32_t *beats, *solos;
 	int     nbeats, nsolos, beat_i;
 	int     now, dt, split, slide;
+	int     shut, fall, ending;               // cortina: 4096 fechada; peças da HUD: 4096 no lugar; a música acabou
 	int     lyr_i;                            // verso atual ou o próximo a entrar
 	int     solo_i, solo_hit, solo_tot, solo_msg, last_solo_pct;
 } Game;
@@ -50,6 +51,7 @@ extern Game   g;
 extern const char *const pow_names[POW_COUNT];
 extern const Rgb lane_rgb[NLANES];
 
+static inline int soft(int k) { k = clampi(k, 0, 4096); return (k * k >> 12) * (12288 - 2 * k) >> 12; }   // sobe e assenta
 static inline int *rock_of(Player *p) { return g.su.mode == M_COOP ? &pl[0].rock : &p->rock; }
 
 void play_init(Player *p, int side, const uint8_t *chart, int diff, int bass);
@@ -60,5 +62,8 @@ int  in_solo(int ms);
 void say(Player *p, const char *s);
 
 void board_draw(Player *p);
+void hud_reset(void);               // música nova
 void hud_draw(void);
+void hud_curtain(int z, int side, int w);     // banda de w pontos presa na beirada: 0 esquerda, 1 direita
+void entrance(void);                // a praça antes da música; qualquer botão pula
 extern Rgb hud_light;               // luz da batida neste quadro; preto = nenhuma

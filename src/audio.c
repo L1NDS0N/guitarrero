@@ -166,15 +166,21 @@ static const uint16_t hall[32] = {
 };
 static int wide, wide_vol;
 
+// Espera também o canal de DMA soltar: só pelo sinal da SPU, o PCSX ReARMed ignorava a remessa seguinte e o jogo ficava sem efeitos
+static void spu_put(uint32_t addr, const uint32_t *data, int n) {
+	SpuSetTransferStartAddr(addr);
+	SpuWrite(data, n);
+	SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
+	for (int i = 0; i < 0x100000 && (DMA_CHCR(4) >> 24 & 1); i++);
+}
+
 static void wide_init(void) {
 	static const uint32_t zero[256];
 	SPU_REVERB_VOL_L = SPU_REVERB_VOL_R = 0;
 	SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
 	for (uint32_t a = 0x80000 - HALL_BYTES; a < 0x80000; a += sizeof(zero)) {   // sem isto, sai o lixo que estava lá
 		uint32_t n = 0x80000 - a < sizeof(zero) ? 0x80000 - a : sizeof(zero);
-		SpuSetTransferStartAddr(a);
-		SpuWrite(zero, n);
-		SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
+		spu_put(a, zero, n);
 	}
 	for (int i = 0; i < 32; i++) ((volatile uint16_t *) 0x1f801dc0)[i] = hall[i];
 	SpuSetReverbAddr(0x80000 - HALL_BYTES);
@@ -191,9 +197,7 @@ void sfx_upload(const uint32_t *pak) {
 	SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
 	for (int i = 0; i < SFX_COUNT; i++) {
 		int size = (e[i].size + 63) & ~63;
-		SpuSetTransferStartAddr(addr);
-		SpuWrite((const uint32_t *) ((const uint8_t *) pak + e[i].off), size);
-		SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
+		spu_put(addr, (const uint32_t *) ((const uint8_t *) pak + e[i].off), size);
 		sfx_addr[i]  = addr;
 		sfx_pitch[i] = getSPUSampleRate(e[i].rate);
 		addr += size;
@@ -232,9 +236,14 @@ void sfx_play(int id) {
 	voice(id == SFX_STARPOWER ? V_SP : V_OVER, id, sfx_pitch[id], 0x3a00, 0x3a00);
 }
 
+void sfx_go(int on) {
+	if (on) voice(V_GO, SFX_GO, sfx_pitch[SFX_GO], 0x3a00, 0x3a00);
+	else    SpuSetKey(0, 1 << V_GO);
+}
+
 void sfx_star(void) {
 	sfx_play(SFX_STARPOWER);
-	voice(V_GO, SFX_GO, sfx_pitch[SFX_GO], 0x3a00, 0x3a00);
+	sfx_go(1);
 }
 
 void sfx_ambience(int on) {

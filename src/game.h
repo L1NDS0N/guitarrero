@@ -50,6 +50,7 @@ typedef struct {               // o que as telas pedem para a partida
 	int boss;                  // BOSS_*: quem aparece no centro da Batalha
 	int merge;                 // os dois controles tocam o braço 1 (duelo final da dupla)
 	int sudden;                // Morte Súbita
+	int bass;                  // solo no baixo; música sem baixo próprio é na guitarra
 } Setup;
 
 typedef struct __attribute__((packed)) {   // .LYR (PSXLYRIC), feito por tools/pipeline/lyrics_baker.py

@@ -67,7 +67,9 @@ cp "$OUT/base.mcr" "$OUT/loja.mcr"; cp "$OUT/base.mcr" "$OUT/lobo.mcr"; cp "$OUT
 # Robô (AUTOPLAY) e disco final pelo controle
 robo carreira "$AUTO" --frames 6000 --shot 350,1000,1700,1890,2150,3300,4850,5250,5700 --card "$OUT/novo.mcr" --press "270:up,280:up,300:x,400:x"
 spawn solo python3 tests/human.py solo "$GAME" "$SONGS"
+spawn baixo python3 tests/human.py baixo "$GAME" "$SONGS"
 spawn dupla python3 tests/human.py dupla "$GAME" "$SONGS"
+robo baixo_robo "$AUTO" --frames 5300 --shot 1500 --press "300:x,370:triangle,400:x"
 robo coop "$AUTO" --frames 5300 --shot 1100,1500,3000 --press "270:down,300:x,400:x"
 robo lobo "$AUTO" --frames 4700 --shot 370,1500,2200,3000,4250 --card "$OUT/lobo.mcr" --press "270:up,280:up,300:x,350:up,400:x"
 robo mula "$AUTO" --frames 4700 --shot 370,1500,2500,3300 --card "$OUT/mula.mcr" --press "270:up,300:x,350:up,400:x"
@@ -90,6 +92,7 @@ for n in "${!pid[@]}"; do wait "${pid[$n]}" || { bad "$n saiu com erro"; tail -5
 echo "== robô"; grep -hE '\[FIM2?\]' "$OUT"/{carreira,coop,lobo,mula}.log
 has carreira 'TELA\] carreira solo' '\[FIM\] fim=0 .*pct=100 ' 'SAVE\] gravado' 'TELA\] aviso'
 has casa 'BOOT\] 1 musicas' 'TELA\] carreira solo' '\[FIM\] fim=0 .*pct=100 ' 'SAVE\] gravado'
+has baixo_robo '\[FIM\] fim=0 acertos=204/204 pct=100 '
 has coop 'TELA\] coop' '\[FIM\] fim=0 .*pct=100 ' 'FIM2\] modo=1' 'SP\] J1' 'SP\] J2'
 has lobo 'TELA\] carreira solo' 'FIM2\] modo=2 .*vencedor=0' 'SAVE\] gravado' 'TELA\] aviso'
 has mula 'TELA\] carreira dupla' 'FIM2\] modo=2 .*vencedor=0' 'SAVE\] gravado'
@@ -97,7 +100,7 @@ has cordas 'inicio .*dif=4 .*vel=1.5x' '\[FIM\] fim=0 .*pct=100 '
 has cordas2 'inicio .*dif=4 modo=1 vel=1.5x' '\[P2\]'
 grep -E '\] t=.* miss=[1-9]' "$OUT/cordas2.log" && bad "cordas2: errou notas"
 has discoweb 'setores e notas iguais' '5 musicas, 2 categorias' '\[LETRA\] versos=17' '\[FIM\] fim=0 .*pct=100 '
-for n in casa carreira coop lobo mula cordas cordas2 discoweb; do
+for n in casa carreira baixo_robo coop lobo mula cordas cordas2 discoweb; do
   grep -E '\[CLK\]|\[ERRO\]' "$OUT/$n.log" && bad "$n: relógio saltou ou houve erro"
   awk -F'maxerr=' '/\[FIM\]/ && $2+0 > 25 {exit 1}' "$OUT/$n.log" || bad "$n: erro do relógio acima de 25 ms"
   low=$(grep -oE '\] t=[0-9]+ .*fps=[0-9]+' "$OUT/$n.log" | awk '{split($2,t,"="); split($NF,f,"="); if (t[2]>2000 && f[2]<55) n++} END{print n+0}')
@@ -122,7 +125,7 @@ echo "== discos temáticos"; cat "$OUT/pipeline.log"; grep -h '\[ABA\]' "$OUT"/v
 has vol2 'BOOT\] 5 musicas, 2 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=3' '\[SOM\] t='
 has vol5 'BOOT\] 4 musicas, 3 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=1' '\[SOM\] t='
 has vol6 'BOOT\] 3 musicas, 3 categorias' '\[ABA\] 1 musicas=1' '\[ABA\] 2 musicas=1' '\[SOM\] t='
-echo "== controle"; cat "$OUT"/{solo,dupla,morte}.log
+echo "== controle"; cat "$OUT"/{solo,baixo,dupla,morte}.log
 echo "== RetroArch"; grep -o '\[BOOT\].*' "$OUT/ra.log" || bad "o jogo não deu boot no RetroArch"
 [ -s "$OUT/ra/menu.png" ] || bad "RetroArch não gerou a foto"
 python3 tests/mosaic.py "$OUT/mosaico.png" "$OUT"/{carreira,coop,lobo,mula,loja,dupla,morte,cordas,cordas2,vol2,vol5,vol6}/*.png || bad "mosaico"

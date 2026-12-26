@@ -3,6 +3,7 @@
 
   human.py solo  jogo.cue pasta_das_musicas   acertos, erro proposital, pausa, recomeço e saída
   human.py dupla jogo.cue pasta_das_musicas   Co-op com dois controles e Star Power junto
+  human.py baixo jogo.cue pasta_das_musicas   solo no baixo, escolhido com o Triângulo
   human.py morte jogo.cue pasta_das_musicas   duelo entre duas pessoas paradas: empate e Morte Súbita
 """
 import re
@@ -85,10 +86,23 @@ def dupla(cue, songs):
     assert {"J1", "J2"} <= set(re.findall(r"\[SP\] (J.)", tty)), tty
 
 
+def baixo(cue, songs):
+    pick = QUICK[:1] + ["370:triangle"] + QUICK[1:]
+    c = load(songs, "Bai")
+    guitar, bass = c["diffs"][MEDIUM], c["bass"][MEDIUM]
+    assert len(guitar) != len(bass)
+    f0, t0 = som(play(cue, 900, pick, "390"))[0]
+    skip = {7, 8}
+    b = result(play(cue, f0 + 4500, pick + notes_press(bass, f0, t0, skip), f"{f0 + 900}"))
+    twice = result(play(cue, f0 + 4500, QUICK[:1] + ["350:triangle", "370:triangle"] + QUICK[1:] + notes_press(guitar, f0, t0)))
+    print(f"  no baixo {b[0]}/{b[1]} (esperado {len(bass) - len(skip)}); de volta à guitarra {twice[0]}/{twice[1]}")
+    assert b == (len(bass) - len(skip), len(bass)) and twice == (len(guitar), len(guitar))
+
+
 def morte(cue, songs):
     tty = play(cue, 4200, DUEL, "2200,3000")
     assert "[TELA] morte subita" in tty and "vencedor=-1" in tty, tty
     print("  duas pessoas paradas: empate, Morte Súbita e novo empate")
 
 
-{"solo": solo, "dupla": dupla, "morte": morte}[sys.argv[1]](*sys.argv[2:4])
+{"solo": solo, "dupla": dupla, "baixo": baixo, "morte": morte}[sys.argv[1]](*sys.argv[2:4])

@@ -96,7 +96,8 @@ static void setup_input(const SongEntry *s, int mode, Setup *su) {
 static void setup_line(const SongEntry *s, int mode, const Setup *su, int y) {
 	char t[64];
 	if (mode == M_SOLO) {
-		sprintf(t, "< %s >  %d notas", diff_names[su->diff[0]], s->notes[su->diff[0]]);
+		if (su->bass && s->has_bass) sprintf(t, "< %s >  Baixo", diff_names[su->diff[0]]);
+		else sprintf(t, "< %s >  %d notas", diff_names[su->diff[0]], s->notes[su->diff[0]]);
 		text(Z_UI, FONT_S | FONT_INK, 28, y, TXT_LEFT, t, INKC);
 		text(Z_UI, FONT_S | FONT_INK, 307, y, TXT_RIGHT, speed_name[speed_sel], RED);
 		return;
@@ -151,6 +152,7 @@ int song_select(int mode, int *sel, Setup *su) {
 		if (pad_down & BTN_DOWN) *sel = next_song(*sel, 1);
 		const SongEntry *s = &songs[*sel];
 		setup_input(s, mode, su);
+		if (mode == M_SOLO && s->has_bass && (pad_down & BTN_TRI)) su->bass ^= 1;      // só no jogo rápido: na carreira o solo é a guitarra
 		if (pad_down & BTN_CIRC) return 0;
 		if (frames_since > 10 && (pad_down & (BTN_CROSS | BTN_START))) return 1;
 
@@ -182,7 +184,8 @@ int song_select(int mode, int *sel, Setup *su) {
 		picture();
 		int dw = text_w(FONT_S, songs_head->disc, 256);
 		if (dw) text_ex(Z_UI, FONT_S, 506, 4, TXT_RIGHT, songs_head->disc, RGB(100, 90, 80), dw > 122 ? 256 * 122 / dw : 256, 0);
-		if (mode == M_SOLO) sprintf(t, "X: tocar    Bola: voltar    Quadrado: velocidade %s", speed_name[speed_sel]);
+		if (mode == M_SOLO && s->has_bass) sprintf(t, "X: tocar    Tri\xE2ngulo: %s    Quadrado: velocidade %s", su->bass ? "guitarra" : "baixo", speed_name[speed_sel]);
+		else if (mode == M_SOLO) sprintf(t, "X: tocar    Bola: voltar    Quadrado: velocidade %s", speed_name[speed_sel]);
 		else sprintf(t, "Quadrado: velocidade %s    Tri\xE2ngulo: %s", speed_name[speed_sel], mode == M_COOP ? "gente ou CPU no baixo" : "trocar o rival");
 		text(Z_UI, FONT_S, 256, 221, TXT_CENTER, t, DIM);
 		idle_frame();

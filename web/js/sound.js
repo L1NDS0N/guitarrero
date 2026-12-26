@@ -1,5 +1,5 @@
 // Web Audio: a música é o relógio da partida; os efeitos ficam prontos na memória.
-let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, lastMiss = 0, amb = null, missNode = null, other = false, open = null, isOpen = false;
+let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, missNode = null, other = false, open = null, isOpen = false;
 
 export async function wake() {
   if (!ctx) {
@@ -110,16 +110,17 @@ export async function load(url, onProgress, signal) {
   silence = 0;
 }
 
-export function start(at = 0, delay = 0) {                      // delay em ms: largada combinada das salas
+export function start(at = 0, delay = 0, speed = 1) {           // delay em ms: largada combinada das salas; speed: devagar, no editor (o som desce de tom)
   stop();
   node = ctx.createBufferSource();
   node.buffer = buf;
+  node.playbackRate.value = rate = speed;
   node.connect(duck);
   duck.gain.cancelScheduledValues(0);
   duck.gain.value = 1;
   startAt = ctx.currentTime + Math.max(0.08, delay / 1000);
   offset = at;
-  node.start(startAt + Math.max(0, silence - at) / 1000, Math.max(0, at - silence) / 1000);
+  node.start(startAt + Math.max(0, silence - at) / 1000 / rate, Math.max(0, at - silence) / 1000);
 }
 export function stop() {
   wide(false);
@@ -133,5 +134,5 @@ export const running = () => ctx?.state === 'running';
 // Posição que está saindo na caixa de som agora, em ms
 export function position() {
   const t = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
-  return offset + (t - startAt) * 1000;
+  return offset + (t - startAt) * 1000 * rate;
 }

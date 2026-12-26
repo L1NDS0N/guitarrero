@@ -164,6 +164,24 @@ dialog h2 { font-size: 1.7rem; }
 summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px solid rgba(42, 21, 16, .35); }
 #rom ol { margin: 0 0 10px; padding-left: 24px; }
 
+/* Editor de notas (editor.js): cabe em 640x360 com os botões do tamanho de um dedo */
+#editor { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(150px, 1fr) auto auto auto; gap: 5px; overflow: auto;
+  padding: max(5px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: #2a1a12 var(--madeira) 0 0 / 160px; user-select: none; -webkit-user-select: none; }
+#editor .fila { display: flex; flex-wrap: wrap; gap: 5px; }
+#editor .fila button { flex: 1 1 auto; min-width: 78px; min-height: 40px; padding: 2px 6px; font: inherit; line-height: 1.1; white-space: nowrap; }
+#editor .fila button.principal { color: var(--cal); }
+#editor .quem { flex: 2 1 130px; min-width: 0; align-self: center; line-height: 1.2; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+#editor .quem :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+#editor .quem span { font-size: .87em; color: #f0d6a8; font-variant-numeric: tabular-nums; }
+#editor canvas { display: block; width: 100%; height: 100%; min-height: 0; border-radius: 3px; touch-action: none; cursor: pointer; }
+#editor canvas:focus-visible { outline-offset: 0; }
+#editor > p { margin: 0; min-height: 1.3em; line-height: 1.3; text-align: center; text-shadow: 0 0 3px #000, 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#editor-caixa { text-align: center; }
+#editor-caixa[open] { display: grid; gap: 10px; }
+#editor-caixa p { margin: 0; }
+#editor-caixa .botoes button { flex: 1 1 28%; min-height: 48px; font-size: 1.1rem; font-family: inherit; }
+#editor-caixa small { display: block; font-size: .8em; opacity: .85; }
+
 /* A fogueira clareia os papéis de baixo, tremendo */
 .retrato::after, .escolha::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; mix-blend-mode: soft-light;
   background: radial-gradient(120% 80% at 60% 112%, rgba(255, 150, 50, .95), rgba(255, 110, 30, .25) 55%, rgba(20, 6, 20, .45)); animation: fogueira 1.7s steps(9) infinite; }
@@ -201,5 +219,8 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #online[open] { gap: 6px; padding-block: 6px; }
   #online p { margin: 0; }
   #rostos { grid-template-columns: repeat(10, 1fr); }
+  #editor { gap: 3px; padding-block: 3px; }
+  #editor .fila { gap: 4px; }
+  #editor > p { font-size: 14px; line-height: 18px; min-height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

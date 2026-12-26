@@ -8,6 +8,7 @@ const WHY = {
   curta: 'A música precisa ter pelo menos 15 segundos.', longa: 'A música passa de 12 minutos.', grande: `O arquivo passa de ${MAX_MB} MB.`,
   muda: 'Não achei batidas nesta gravação.', formato: 'O navegador não abriu este arquivo. Tente MP3, M4A, OGG ou WAV.', espaco: 'Não coube no espaço do navegador. Apague alguma música e tente de novo.',
   copia: 'Este arquivo não é uma cópia das Minhas Músicas.', sumiu: 'O navegador apagou o som desta música. Ponha o arquivo de novo.', cancelada: 'Parado. As notas continuam as de antes.',
+  mudou: 'Outra janela trocou as notas desta música.',
 };
 export const why = code => WHY[code] ?? 'A conversão falhou. Tente de novo.';
 const fail = code => Object.assign(new Error(code), { code });
@@ -56,7 +57,7 @@ async function change(id, make) {
       await done(s.put({ ...song, ...diff }));
       return diff;
     });
-  } catch (e) { throw e.code === 'sumiu' ? e : fail('espaco'); }
+  } catch (e) { throw WHY[e.code] ? e : fail('espaco'); }
 }
 const current = (song, v) => (song.notes.some(n => n) ? { chart: v.chart, gen: song.gen, hand: song.hand } : v.prev);     // sem notas, não há o que guardar
 /** Escuta a música de novo com o gerador de agora. Os acordes guardados ficam: a pessoa pode ter corrigido. */
@@ -68,8 +69,15 @@ export async function redo(id, lead, step, signal) {
 }
 /** Volta às notas de antes, como estavam. As de agora ficam no lugar delas: dá para mudar de ideia. */
 export const undo = id => change(id, (song, v) => { if (!v.prev) throw fail('sumiu'); return { ...v.prev, prev: song.notes.some(n => n) ? current(song, v) : undefined }; });
-/** Notas mudadas pela pessoa (edit.js). A versão guardada para voltar é a última que não era dela. */
-export const saveNotes = (id, chart) => change(id, (song, v) => ({ chart, gen: song.gen, hand: true, prev: song.hand ? v.prev : current(song, v) }));
+/**
+ * Notas mudadas pela pessoa (edit.js). A versão guardada para voltar é a última que não era dela.
+ * rev: o da ficha quando as notas foram abertas. Com ele só as notas são trocadas, por cima do que houver de novo no resto, e se outra
+ * janela já as tiver trocado, nada muda e o erro é 'mudou'.
+ */
+export const saveNotes = (id, chart, rev) => change(id, (song, v) => {
+  if (rev !== undefined && rev !== (song.rev ?? 0)) throw fail('mudou');
+  return { chart: rev === undefined ? chart : { ...v.chart, notes: chart.notes }, gen: song.gen, hand: true, prev: song.hand ? v.prev : current(song, v) };
+});
 /** As notas são de um gerador mais velho que o de agora, ou não há nenhuma. */
 export const stale = song => !song.notes.some(n => n) || (song.gen ?? 0) < GEN;
 

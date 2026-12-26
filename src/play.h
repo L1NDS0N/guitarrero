@@ -27,7 +27,7 @@ typedef struct {
 	uint32_t held;
 	Lines   msg;
 	int     msg_t, msg_t0, warned;            // quadros que faltam e o total; já avisou do vermelho
-	int     needle, last_sp, pour;            // animação da HUD
+	int     last_sp, pour;                    // animação da HUD
 	// Esteira
 	int     appr, scroll, dark, mirror;       // aproximação em ms; rolagem x256; breu e espelho em 4.12
 	// Batalha
@@ -60,5 +60,6 @@ int  in_solo(int ms);
 void say(Player *p, const char *s);
 
 void board_draw(Player *p);
+void hud_reset(void);               // música nova
 void hud_draw(void);
 extern Rgb hud_light;               // luz da batida neste quadro; preto = nenhuma

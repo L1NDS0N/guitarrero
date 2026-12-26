@@ -7,6 +7,7 @@
 #include "ui.h"
 #include "save.h"
 #include "gfx.h"
+#include "hud_gen.h"
 #include "scene.h"
 #include "audio.h"
 
@@ -155,6 +156,7 @@ int main(void) {
 
 	if (!cd_load("\\TEX.PAK;1", io, sizeof(io))) for (;;) printf("[ERRO] TEX.PAK\n"), VSync(0);
 	gfx_upload_pak(io);
+	gfx_upload_pak(hud_pak);                   // depois: a HUD nova entra por cima da antiga
 	loading("CATANDO LENHA...");
 	if (!cd_load("\\SFX.PAK;1", io, sizeof(io))) halt("SEM SFX.PAK");
 	sfx_upload(io);

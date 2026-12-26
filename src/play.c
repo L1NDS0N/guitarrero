@@ -244,7 +244,6 @@ void play_init(Player *p, int side, const uint8_t *chart, int diff, int bass) {
 	p->nnotes = clampi(bass ? h->bass[diff].count : h->diff[diff].count, 0, MAX_NOTES);
 	p->phrase_ok = 1;
 	p->rock   = g.su.sudden ? ROCK_MAX : ROCK_MAX / 2;
-	p->needle = ROCK_MAX / 2;
 	p->lanes  = diff == D_SIX ? 6 : 5;
 	p->appr   = approach(p);
 	p->mirror = 4096;

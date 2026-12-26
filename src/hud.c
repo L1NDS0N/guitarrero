@@ -1,7 +1,8 @@
-// HUD: placa de tábuas, manômetro no barril, garrafa de cachaça, ataques e mensagens.
+// HUD: placa de tábuas, balança de feira com o galo, garrafa de cachaça, ataques e mensagens. A arte vem de tools/ps1_hud.py.
 #include <stdio.h>
 #include "play.h"
 #include "save.h"
+#include "hud_gen.h"
 
 static int K;                                // escala dos objetos em 4.12
 #define S(v) ((v) * K >> 12)
@@ -36,21 +37,96 @@ static void draw_sign(Player *p, int x, int y) {
 	text_ex(Z_UI, FONT_S, x + S(108), y + S(44), TXT_RIGHT, t, p->combo >= 50 ? RGB(128, 106, 40) : RGB(110, 100, 92), fs, 0);
 }
 
-// Manômetro no barril: o ponteiro vai de 180 (vermelho) a 0 graus (verde)
-static void draw_meter(Player *p, int x, int y) {
-	int rock = *rock_of(p);
-	p->needle += clampi(rock - p->needle, -14 * frame_dt, 14 * frame_dt);
-	Rgb c = rock < ROCK_RED && (frame_no & 8) ? RGB(190, 90, 80) : WHITE;
-	spr_draw(Z_UI + 3, SPR_METER, x, y, S(124), S(80), c, 0);
-	int a = 2048 - p->needle * 2048 / ROCK_MAX;
-	a = clampi(a + (isin(frame_no * 300) * 20 >> 12), 40, 2008);
-	int cx = x + S(62), cy = y + S(42), tx = cx + (icos(a) * S(38) >> 12), ty = cy - (isin(a) * S(24) >> 12);
-	int nx = isin(a) * S(4) / 4096, ny = icos(a) * (S(3) + 1) / 4096;
-	DVECTOR q[4] = {{tx, ty}, {tx + 1, ty}, {cx - nx - 1, cy - ny}, {cx + nx + 1, cy + ny}};
-	Rgb nc[4] = {{150, 24, 16}, {90, 12, 8}, {40, 16, 12}, {16, 8, 8}};
-	quad_g(Z_UI, q, nc, 0);
-	DVECTOR p2[4] = {{tx + 2, ty + 2}, {tx + 4, ty + 2}, {cx - nx + 1, cy - ny + 2}, {cx + nx + 4, cy + ny + 2}};
-	quad_f(Z_UI + 1, p2, RGB(0, 0, 0), F_HALF);
+/* ---------------------------------------------------------------- peças em conjunto: giram juntas em torno de uma origem */
+
+static int ox, oy, sn;                       // origem do conjunto na tela e seno do giro (4.12, positivo no sentido do relógio)
+
+// Peça girada de sn em torno de (ax, ay), com o canto em (x, y) contado dali. O pixel é estreito: 1,6 em X = 1 em Y
+static void turned(int z, const Sprite *s, int ax, int ay, int x, int y, int sn, Rgb c, int flags) {
+	int x0 = S(x), y0 = S(y), x1 = S(x + s->w), y1 = S(y + s->h);
+	int kx = sn * 13 >> 3, ky = sn * 5 >> 3;
+	int a0 = y0 * kx >> 12, a1 = y1 * kx >> 12, b0 = x0 * ky >> 12, b1 = x1 * ky >> 12;
+	DVECTOR p[4] = {{ax + x0 - a0, ay + y0 + b0}, {ax + x1 - a0, ay + y0 + b1}, {ax + x0 - a1, ay + y1 + b0}, {ax + x1 - a1, ay + y1 + b1}};
+	quad_spr(z, s, p, c, flags);
+}
+static void part(int z, int id, int dx, int dy, Rgb c, int flags) {
+	const HudSpr *h = &hud_spr[id];
+	turned(z, &h->s, ox, oy, h->x + dx, h->y + dy, sn, c, flags);
+}
+static void glow(int z, int x, int y, int w, int h, Rgb c) {   // centro e tamanho, já na escala do conjunto
+	spr_draw(z, SPR_GLOW, ox + S(x) - S(w) / 2, oy + S(y) - S(h) / 2, S(w), S(h), c, F_ADD);
+}
+
+/* ---------------------------------------------------------------- estado: o que cada peça faz (o mesmo de web/js/props.js) */
+
+enum { WOOD, FIRE, EMBER, COAL };            // o que há no prato
+enum { CALM, PROUD, SING, LOW };             // galo
+#define UPPER 620
+#define LIGHT 900
+#define SING_MS 1400
+#define SING_GAP 20000
+
+typedef struct {
+	int needle;                              // 0..ROCK_MAX em 4 bits de fração
+	int lit, coal, fire, logs, cock, sang_at;
+} Hud;
+static Hud hud[2];
+
+void hud_reset(void) {
+	for (int i = 0; i < 2; i++) hud[i] = (Hud) {.needle = ROCK_MAX * 8, .logs = 3, .sang_at = -SING_GAP};
+}
+
+static int ease(int ms) { return g.dt * 8192 / (2 * ms + g.dt); }   // fração do caminho andada neste quadro, 4.12
+
+static void scale_step(Hud *h, const Player *p, int rock) {
+	h->needle += (rock * 16 - h->needle) * ease(130) >> 12;
+	if (!h->lit && rock >= LIGHT) {
+		h->lit = 1;
+		if (g.now - h->sang_at >= SING_GAP) h->sang_at = g.now;
+	}
+	if (h->lit && rock < ROCK_RED) h->coal = 1;
+	if (h->coal && rock >= ROCK_RED) h->lit = h->coal = 0;       // lenha nova
+	h->fire = !h->lit ? WOOD : h->coal ? COAL : rock > UPPER ? FIRE : EMBER;
+	h->logs = clampi((rock * 6 + ROCK_MAX - 1) / ROCK_MAX, 1, 6);
+	h->cock = g.now - h->sang_at < SING_MS ? SING : h->fire == FIRE ? PROUD : rock < ROCK_RED ? LOW : CALM;
+}
+
+/* ---------------------------------------------------------------- balança de feira: o ponteiro é a leitura exata; lenha e galo reforçam */
+
+#define NEEDLE_Y 32                          // o pino do ponteiro, contado do eixo do travessão
+static void draw_scale(Player *p, Hud *h, int x, int y) {
+	static const int8_t at[6][2] = {{0, -2}, {0, 0}, {0, 2}, {1, -1}, {1, 1}, {2, 0}};   // andar e meio passo para o lado de cada acha
+	int rock = *rock_of(p), r = h->needle >> 4, down = (r - 500) / 100, blue = p->sp_on, z = Z_UI + 3;
+	ox = x; oy = y; sn = 0;
+	if (rock < ROCK_RED && (frame_no & 16)) glow(z, 0, NEEDLE_Y - 8, 84, 40, RGB(150, 24, 8));
+	part(z, H_STUD, -4, NEEDLE_Y - 2, WHITE, 0);
+	int a = clampi((r - 500) * 2048 / ROCK_MAX, -860, 860) + (isin(frame_no * 300) * 14 >> 12), s = isin(a), c = icos(a);
+	int cx = x, cy = y + S(NEEDLE_Y), tx = cx + (s * S(33) >> 12), ty = cy - (c * S(20) >> 12), nx = c * S(3) >> 12, ny = s * S(2) >> 12;
+	int ux = c >> 12, uy = s >> 11;            // na ponta, um ponto de grossura
+	DVECTOR q[4] = {{tx - ux, ty - uy}, {tx + ux + 1, ty + 1}, {cx - nx, cy - ny}, {cx + nx + 1, cy + ny + 1}};
+	quad_f(z, q, RGB(24, 10, 8), 0);
+	DVECTOR q2[4] = {{tx + 2, ty + 1}, {tx + 4, ty + 2}, {cx - nx + 2, cy - ny + 1}, {cx + nx + 3, cy + ny + 2}};
+	quad_f(z, q2, RGB(0, 0, 0), F_HALF);
+	sn = -down * 205;                        // o travessão desce o que o prato desce
+	part(z, H_COCK0 + h->cock, 0, h->cock == SING && (frame_no & 8) ? -2 : 0, WHITE, 0);
+	part(z, H_BEAM, 0, 0, WHITE, 0);
+	sn = 0;
+	part(z, H_BASE, 0, 0, WHITE, 0);
+	int fx = M_S_FIRE_X, fy = M_S_FIRE_Y + down;
+	if (h->fire == FIRE) {
+		int f = (frame_no / 5 + p->side * 2) % 6;
+		spr_draw(z, (blue ? SPR_BONFIRE_SP0 : SPR_BONFIRE0) + f, x + S(fx - 18), y + S(fy - 26), S(36), S(33), RGB(150, 150, 150), F_ADD);
+	} else if (h->fire == EMBER)
+		glow(z, fx, fy + 2, 36, 18, rgb_scale(RGB(150, 44, 10), 3300 + (isin(frame_no * 26) * 700 >> 12)));
+	else if (h->fire == COAL)                // fumaça
+		for (int i = 0; i < 2; i++) {
+			int k = (frame_no * 2 + i * 48) % 96;
+			glow(z, fx + (isin(k * 60) * 3 >> 12), fy - k / 4, 12 + k / 6, 8 + k / 9, rgb_scale(RGB(70, 66, 64), isin(k * 21)));
+		}
+	for (int i = h->logs - 1; i >= 0; i--)
+		part(z, H_LOG0 + h->fire, at[i][1] * (M_S_LOG_X_X - M_S_LOG_X) / 2, down + at[i][0] * (M_S_LOG_Z_Y - M_S_LOG_Y), WHITE, 0);
+	part(z, H_PLATE1, 0, -down, WHITE, 0);
+	part(z, H_PLATE0, 0, down, WHITE, 0);
 }
 
 // Garrafa de cachaça: âmbar enquanto enche; no ponto de usar, pega fogo-fátuo.
@@ -170,6 +246,7 @@ static const char *side_name(int i) {
 void hud_draw(void) {
 	char t[32];
 	int now = g.now;
+	for (int i = 0; i <= g.split; i++) scale_step(&hud[i], &pl[i], *rock_of(&pl[i]));
 	draw_fuse();
 	if (save.silent) draw_silent(); else hud_light = RGB(0, 0, 0);
 	if (!g.split) {
@@ -178,7 +255,8 @@ void hud_draw(void) {
 		draw_bottle(&pl[0], 474, 78);
 		if (pl[0].sp >= SP_MIN && !pl[0].sp_on && (frame_no & 32))
 			text(Z_UI, FONT_S, 508, 48, TXT_RIGHT, "Select!", RGB(80, 120, 140));
-		draw_meter(&pl[0], 386, 159);
+		K = 4096;
+		draw_scale(&pl[0], &hud[0], 446, 202);
 	} else {
 		int coop = g.su.mode == M_COOP;
 		for (int i = 0; i < 2; i++) {
@@ -191,14 +269,14 @@ void hud_draw(void) {
 				draw_bottle(p, i ? 384 : 106, 16);
 				if (p->sp_want && (frame_no & 8)) text(Z_UI, FONT_S, i ? 398 : 114, 92, TXT_CENTER, "BORA!", RGB(80, 124, 140));
 			} else {
-				K = 2580;
-				draw_meter(p, i ? 332 : 102, 12);
+				K = 2900;
+				draw_scale(p, &hud[i], i ? 370 : 142, 40);
 				draw_powers(p, i ? 281 : 203);
 			}
 		}
 		if (coop) {
-			K = 3300;
-			draw_meter(&pl[0], 206, 174);
+			K = 4096;
+			draw_scale(&pl[0], &hud[0], 256, 196);
 			if (pl[0].sp >= SP_MIN && pl[1].sp >= SP_MIN && !pl[0].sp_on && (frame_no & 32))
 				text(Z_UI, FONT_S, 256, 160, TXT_CENTER, "Select juntos!", RGB(80, 120, 140));
 		}

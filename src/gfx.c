@@ -133,6 +133,8 @@ void spr_quad(int z, int id, const DVECTOR *p, Rgb c, int flags) {
 	ft4(z, &spr[id], spr[id].clut, p, c, flags);
 }
 
+void quad_spr(int z, const Sprite *s, const DVECTOR *p, Rgb c, int flags) { ft4(z, s, s->clut, p, c, flags); }
+
 void spr_draw(int z, int id, int x, int y, int w, int h, Rgb c, int flags) {
 	if (x >= SCR_W || y >= SCR_H || x + w <= 0 || y + h <= 0)
 		return;
@@ -176,6 +178,14 @@ void quad_gt(int z, int id, int u, int v, int w, int h, const DVECTOR *p, const 
 }
 
 void rect_f(int z, int x, int y, int w, int h, Rgb c, int flags) {
+	if (!flags && w > 0 && h > 0) {            // cor cheia: o TILE é a peça mais barata da GPU
+		uint32_t *q = prim(z, sizeof(TILE));
+		((uint8_t *) q)[3] = 3;
+		q[1] = rgbc(c, 0x60);
+		q[2] = (x & 0xffff) | (uint32_t) y << 16;
+		q[3] = w | (uint32_t) h << 16;
+		return;
+	}
 	DVECTOR p[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
 	quad_f(z, p, c, flags);
 }

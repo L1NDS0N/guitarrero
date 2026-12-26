@@ -113,6 +113,7 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 
 	SceneState sc = {.mult = 2, .playing = 1, .zoom = g.split ? 0 : 4096, .split = g.split, .boss = battle ? g.su.boss : 0};
 	scene_reset(sc.zoom);
+	hud_reset();
 	sfx_wide(0);
 	sfx_ambience(0);
 	song_duck(0);

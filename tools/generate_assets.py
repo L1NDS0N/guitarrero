@@ -1465,6 +1465,8 @@ def main(outdir):
         x, rowh = x + im.width + 4, max(rowh, im.height)
     sheet.crop((0, 0, 1040, y + rowh)).save(outdir / "contact_sheet.png")
     web_atlas(outdir)
+    import ps1_hud
+    ps1_hud.build(V, outdir)
     used = sum(p["bpp"] > 0 for p in V.pages)
     print(f"  {len(V.tims)} TIMs, {len(pak) // 1024} KB, {used}/16 páginas de textura, "
           f"{sum((~p['busy']).mean() for p in V.pages) * 100 // 16:.0f}% de sobra")

@@ -853,7 +853,7 @@ const cases = {
     await a.setInputFiles('#estudio-arquivos', { name: 'Trio - Coco Novo.mp3', mimeType: 'audio/mpeg', buffer: part('coco-do-lobisomem', 0.4) });
     await a.waitForFunction(() => /pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
     await a.click('#fechar-estudio'); await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
-    await a.waitForSelector('#sala .folheto'); assert.match(await a.textContent('.folheto'), /Toquem a sua música.*Bloco/); await shot(a, 'dica-bloco');
+    await a.waitForSelector('#sala .folheto'); assert.match(await a.textContent('.folheto'), /Toquem a sua música.*Em Música/); await shot(a, 'dica-bloco');
     await b.click('#abrir-dupla'); await b.fill('#apelido', 'Maria'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
     await b.waitForFunction(() => guitarrero.screen === 'sala'); await a.click('.folheto button'); await a.waitForTimeout(300);
     assert.strictEqual(await a.locator('.folheto').count(), 0); assert.strictEqual(await b.locator('.folheto').count(), 0);

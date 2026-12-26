@@ -758,6 +758,127 @@ def tent(g):
             slab(oval(math.cos(a) * r * .62, math.sin(a) * r * .62, r * .40, r * .40, n=12), .02, petal, (0, 0, 0), e, 0)
         slab(oval(0, 0, r * .28, r * .28, n=12), .02, flat((.10, .03, .01)), (0, -.02, 0), e, 0)
 
+# ------------------------------------------------ a praça: casario de porta e janela e a plateia de costas
+
+
+def plaster(color):
+    """Parede caiada: tinta gasta, mancha de umidade e reboco irregular."""
+    def f(nt, b):
+        at = shifted(nt, (1, 1, 1))
+        n, r = node(nt, "TexNoise", _Scale=1.7, _Detail=9, _Roughness=.68), ramp(nt, (.36, [c * .42 for c in color]), (.60, color))
+        q, k, m = node(nt, "TexNoise", _Scale=3.4, _Detail=8, _Roughness=.7), ramp(nt, (.66, (0, 0, 0)), (.69, (1, 1, 1))), node(nt, "MixRGB")
+        z, bp, bq = node(nt, "TexNoise", _Scale=16, _Detail=5), node(nt, "Bump", _Strength=.7, _Distance=.03), node(nt, "Bump", _Strength=.8, _Distance=-.05)
+        m.inputs[2].default_value = (.17, .105, .07, 1)         # onde o reboco caiu aparece o barro
+        wire(nt, (at, n.inputs["Vector"]), (at, q.inputs["Vector"]), (at, z.inputs["Vector"]), (n.outputs["Fac"], r.inputs[0]), (q.outputs["Fac"], k.inputs[0]), (k.outputs[0], m.inputs[0]), (r.outputs[0], m.inputs[1]), (m.outputs[0], b.inputs["Base Color"]),
+             (z.outputs["Fac"], bp.inputs["Height"]), (k.outputs[0], bq.inputs["Height"]), (bp.outputs[0], bq.inputs["Normal"]), (bq.outputs[0], b.inputs["Normal"]))
+        b.inputs["Roughness"].default_value = .92
+    return material(f"plaster{color}", f)
+
+
+def house(g, w, h, wall, trim, holes, tiles):
+    """holes: (x, "porta", "acesa" ou "janela"); tiles: beiral de telhas; sem ele, platibanda."""
+    pw, pt, dark, glow = plaster(wall), plaster(trim), wood((.10, .055, .03), .7), enamel((.95, .46, .10), .55)
+    box(w, 1.4, h, pw, (0, .7, h / 2), g, .03)
+    box(w + .02, 1.5, .34, plaster(tuple(c * .5 for c in wall)), (0, .7, .17), g, .02)       # rodapé
+    for s in (-1, 1):
+        box(.16, .12, h, pt, (s * (w / 2 - .08), -.02, h / 2), g, .02)
+    if tiles:
+        clay_, n = painted((.34, .085, .035), .56), round(w / .21)
+        box(w + .14, .5, .08, dark, (0, -.05, h - .02), g, .02)
+        for row in range(3):
+            for i in range(n):
+                turned([(.115, -.30), (.10, .30)], clay_, ((i + .5 - n / 2) * w / n, -.20 + row * .36, h + .10 + row * .21), g, 12).rotation_euler = (-1.03, 0, 0)
+    else:
+        box(w + .10, .34, .10, pt, (0, -.04, h - .02), g, .03)
+        box(w + .06, .26, .07, pt, (0, -.02, h - .62), g, .02)
+        for i in range(round(w / .42)):
+            box(.20, .10, .24, pt, ((i + .5 - round(w / .42) / 2) * w / round(w / .42), -.01, h - .34), g, .03)
+        slab(oval(0, 0, w * .23, .34, 0, PI, 20), .2, pt, (0, .06, h + .02), g, .03)
+    for x, kind in holes:
+        hw, hh, z = (.72, 1.72, .86) if kind == "porta" else (.70, .92, 1.36)
+        e = empty((x, 0, z), g)
+        box(hw + .26, .12, hh + .26, pt, (0, -.02, .03), e, .03)
+        box(hw + .02, .10, hh + .02, dark, (0, -.05, 0), e, 0)
+        if kind == "acesa":
+            box(hw - .06, .04, hh - .06, glow, (0, -.09, 0), e, 0)
+            for a, b in ((hw, .05), (.05, hh)):
+                box(a, .05, b, dark, (0, -.12, 0), e, .01)
+            for s in (-1, 1):                                   # folhas abertas
+                box(.30, .04, hh, painted((.05, .12, .13), .62), (s * (hw / 2 + .24), -.12, 0), e, .01)
+            lamp("AREA", (0, -.35, .1), 9, (1, .55, .18), .7, (0, -3, -1.6), e)
+            lamp("POINT", (0, -.7, 0), 16, (1, .50, .15), .2, None, e)
+        else:
+            leaf = painted((.05, .12, .13) if kind == "janela" else (.20, .06, .03), .60)
+            for s in (-1, 1):
+                box(hw / 2 - .03, .06, hh - .04, leaf, (s * hw / 4, -.10, 0), e, .015)
+                for q in (-.25, .25):
+                    box(hw / 2 - .16, .03, hh * .36, leaf, (s * hw / 4, -.14, q * hh), e, .02)
+    box(w + .1, .9, .10, plaster((.20, .17, .16)), (0, -.35, .03), g, .03)                   # calçada
+
+
+def dusk(view):
+    """Noite na praça: luar frio por cima e a luz quente da tolda, que nas casas vem da direita e na plateia vem da frente dela."""
+    w = bpy.data.worlds.new("w")
+    bpy.context.scene.world = w
+    w.use_nodes = True
+    bg = w.node_tree.nodes["Background"]
+    bg.inputs[0].default_value, bg.inputs[1].default_value = (.10, .13, .26, 1), .42
+    if view == "casa":
+        lamp("AREA", (6.5, -4.5, 1.6), 560, (1, .42, .13), 1.2, (0, 0, 1.4))
+        lamp("AREA", (-5, -5, 8), 150, (.42, .56, 1), 2.5, (0, 0, 1.5))
+    else:
+        lamp("AREA", (0, 3.6, 3.0), 1300, (1, .46, .14), 3.4, (0, 0, .9))
+        for s in (-1, 1):                                       # o varal de lâmpadas, por cima e um pouco atrás
+            lamp("AREA", (s * 3.4, .5, 3.4), 260, (1, .52, .20), .7, (0, 0, 1))
+        lamp("AREA", (-3, -5, 3), 20, (.45, .58, 1), 2.5, (0, 0, 1))
+
+
+def person(g, kind):
+    """Boneco de costas para nós: tronco e ombros de pano, cabeça de madeira, cabelo ou chapéu de palha."""
+    shirt = {"chapeu": (.30, .235, .16), "coque": (.26, .035, .11), "menina": (.05, .13, .30)}[kind]
+    skin, hair = wood((.27, .115, .045), .5), wood((.030, .017, .012), .6, 2.2)
+
+    def weave(nt, b):
+        t, n, m = node(nt, "TexWave", _Scale=3.2, _Distortion=.4), node(nt, "TexNoise", _Scale=60, _Detail=3), node(nt, "MixRGB", blend_type="MULTIPLY", _0=.6 if kind == "menina" else .22)
+        t.bands_direction = "Z" if kind == "menina" else "X"
+        r, bp, at = ramp(nt, (.45, (.35, .5, .8)), (.55, (1, 1, 1))), node(nt, "Bump", _Strength=.4, _Distance=.02), node(nt, "TexCoord").outputs["Object"]
+        m.inputs[1].default_value = (*shirt, 1)
+        wire(nt, (at, t.inputs["Vector"]), (at, n.inputs["Vector"]), (t.outputs["Fac"], r.inputs[0]), (r.outputs[0], m.inputs[2]), (m.outputs[0], b.inputs["Base Color"]), (n.outputs["Fac"], bp.inputs["Height"]), (bp.outputs[0], b.inputs["Normal"]))
+        b.inputs["Roughness"].default_value = .95
+    cloth_ = material(f"weave{kind}", weave)
+    body = turned(smooth([(.02, 1.02), (.22, 1.01), (.62, .90), (.74, .62), (.70, .1), (.74, -.9)]), cloth_, (0, 0, 0), g)
+    body.scale = (1, .62, 1)
+    for s in (-1, 1):
+        a = turned(smooth([(.01, .14), (.17, .10), (.20, -.2), (.17, -1.2)]), cloth_, (s * .72, .02, .72), g, 24)
+        a.rotation_euler = (0, -s * .13, 0)
+    turned([(.17, .9), (.15, 1.25)], skin, (0, 0, 0), g, 24)
+    turned(smooth([(.27, 0), (.23, .06), (.19, .10)]), cloth_, (0, 0, .95), g, 24)            # gola
+    head = turned(smooth([(.01, -.42), (.22, -.40), (.36, -.16), (.37, .14), (.26, .36), (.01, .42)]), skin if kind == "chapeu" else hair, (0, 0, 1.56), g)
+    head.scale = (1, .95, 1)
+    for s in (-1, 1):
+        o = turned(smooth([(.01, -.10), (.07, 0), (.01, .10)]), skin, (s * .37, .02, 1.50), g, 16)
+        o.scale = (.6, 1, 1)
+    if kind == "chapeu":
+        turned(smooth([(.385, -.10), (.39, .06), (.30, .24)]), hair, (0, -.012, 1.50), g)
+
+        def straw(nt, b):
+            t, n, m, bp = node(nt, "TexWave", _Scale=9, _Distortion=1.2, _Detail=2), node(nt, "TexNoise", _Scale=26, _Detail=4), node(nt, "Math", operation="MULTIPLY"), node(nt, "Bump", _Strength=.9, _Distance=.03)
+            t.wave_type, t.rings_direction = "RINGS", "Z"
+            r, at = ramp(nt, (.12, (.26, .13, .035)), (.42, (.72, .46, .17))), node(nt, "TexCoord").outputs["Object"]
+            wire(nt, (at, t.inputs["Vector"]), (at, n.inputs["Vector"]), (t.outputs["Fac"], m.inputs[0]), (n.outputs["Fac"], m.inputs[1]), (m.outputs[0], r.inputs[0]), (r.outputs[0], b.inputs["Base Color"]), (m.outputs[0], bp.inputs["Height"]), (bp.outputs[0], b.inputs["Normal"]))
+            b.inputs["Roughness"].default_value = .8
+        hat = empty((0, 0, 1.70), g)
+        turned(smooth([(.01, .44), (.24, .45), (.34, .34), (.39, .03), (.60, -.03), (.82, .05), (.83, .03), (.60, -.06), (.38, -.02)]), material("straw", straw), (0, 0, 0), hat)
+        turned([(.385, .02), (.372, .13)], enamel((.24, .02, .02)), (0, 0, .01), hat)
+        hat.rotation_euler = (.05, .04, 0)
+    elif kind == "coque":
+        turned(smooth([(.01, -.18), (.17, -.14), (.20, 0), (.16, .14), (.01, .18)]), hair, (0, -.02, 2.08), g)
+        turned([(.13, -.03), (.14, 0), (.13, .03)], enamel((.55, .05, .06)), (0, -.02, 1.95), g)
+    else:
+        for s in (-1, 1):
+            turned(smooth([(.01, .16), (.13, .12), (.15, -.02), (.10, -.18), (.01, -.24)]), hair, (s * .45, -.02, 1.58), g, 24).rotation_euler = (0, -s * .3, 0)
+            turned([(.08, -.03), (.10, 0), (.08, .03)], enamel((.80, .08, .06)), (s * .37, -.02, 1.70), g, 16).rotation_euler = (0, s * 1.2, 0)
+
 # ------------------------------------------------ câmeras e folha
 
 
@@ -775,6 +896,13 @@ PARTS |= {"Z_STILL": (ZE, ze_still), "Z_BODY": (ZE, ze_body), "Z_LEG": (ZE, ze_l
 PARTS |= {f"Z_HEAD{i}": (ZE, ze_head, k) for i, k in enumerate(FACES)} | {f"Z_ARM{i}": (ZE, ze_arm, k) for i, k in enumerate(TIP)}
 PARTS |= {f"Z_{k.upper()}": (ZE, ze_bottle, k) for k in ("glass", "lit", "liquid", "shine")}
 PARTS |= {"T_TENT": (TENT, tent)}
+HOUSE = dict(size=(330, 330), eye=(0, -26, 2.6), at=(0, 0, 1.72), mm=196, night="casa")
+CROWD = dict(size=(200, 236), eye=(0, -12, 2.5), at=(0, 0, 1.12), mm=152, night="gente")
+PARTS |= {"T_HOUSE0": (HOUSE, house, 3.9, 2.9, (.10, .27, .20), (.62, .56, .44), ((-1.15, "acesa"), (.95, "porta")), False),
+          "T_HOUSE1": (HOUSE, house, 3.6, 2.6, (.46, .10, .055), (.60, .52, .40), ((-1.05, "porta"), (.95, "janela")), True),
+          "T_HOUSE2": (HOUSE, house, 3.3, 3.3, (.13, .22, .42), (.64, .58, .48), ((-.85, "porta"), (.85, "acesa")), False),
+          "T_HOUSE3": (HOUSE, house, 4.1, 2.5, (.58, .34, .08), (.62, .56, .46), ((-1.4, "janela"), (0, "porta"), (1.4, "acesa")), True)}
+PARTS |= {f"T_CROWD{i}": (CROWD, person, k) for i, k in enumerate(("chapeu", "coque", "menina"))}
 # Pontos que o jogo precisa: eixos, assento das achas, boca da torneira, mãos e a ponta dos fios, em pontos da folha
 MARKS = {"S": (SCALE, {"needle": (0, -.88, .17), "pivot": (0, 0, PIVOT), "left": (-1.45, 0, LEVEL), "right": (1.45, 0, LEVEL), "log": (-1.45, -.6, LEVEL + .33), "log_x": (-1.45 + .55, -.6, LEVEL + .33), "log_z": (-1.45, -.6, LEVEL + .80), "foot": (0, -.7, -.04), "fire": (-1.45, -.6, LEVEL + .5)}),
          "J": (JAR, {"mouth": (0, -.3, 2.2), "foot": (0, -.6, 0)}),
@@ -796,7 +924,7 @@ def camera(eye, at, mm, size, **_):
 
 
 def shoot(path, spp=32, **view):
-    lights(view.get("extra"))
+    dusk(view["night"]) if "night" in view else lights(view.get("extra"))
     sc, _ = camera(**view)
     sc.render.engine = "CYCLES"
     for k, v in dict(samples=spp, use_adaptive_sampling=True, adaptive_threshold=.035, use_denoising=True, denoiser="OPENIMAGEDENOISE", max_bounces=3, diffuse_bounces=2, glossy_bounces=2, transparent_max_bounces=40, caustics_reflective=False,

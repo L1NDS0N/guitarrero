@@ -24,11 +24,11 @@ export function drawCount(c, n, now, lead) {
   painted(c, n, x, y + 2, s * 0.62, '#ffecc4', 'center', 'Sancreek');
 }
 
-const HOUSES = [[-440, 112, 84, '#241a2a', 30, 78], [-330, 96, 92, '#182a22', 22, 62], [-236, 104, 80, '#401a18', 0, 40], [-134, 74, 104, '#2a1c1a', 14, 44], [70, 88, 98, '#26201e', 0, 50], [156, 110, 84, '#1a2c24', 60, 22], [264, 104, 94, '#3a1c20', 24, 66], [366, 110, 82, '#1c2434', 58, 20]];   // x, largura, altura, cor, janela acesa, porta
+const HOUSES = [[-486, 2], [-388, 3], [-268, 1], [-162, 0], [44, 3], [164, 2], [262, 1], [368, 0]], HOUSE = [[112, 92], [104, 94.5], [96, 103], [118, 92]];   // x e casa; largura e altura de cada uma
 const CROWD = [[0, -118, 1, 0.92, 2], [1, -46, 0.95, 0.94, 2], [2, 40, 1, 0.9, 2], [0, 122, 0.9, 0.93, 2],                      // figura, x, tamanho, altura, fila
   [1, -212, 1.7, 1.12, 1], [0, -96, 1.75, 1.18, 1], [2, 12, 1.7, 1.2, 1], [1, 104, 1.7, 1.17, 1], [0, 216, 1.7, 1.12, 1],
   [0, -196, 3.1, 1.62, 0], [1, 178, 3.2, 1.6, 0]];
-const SIZE = [[70, 80], [64, 80], [48, 60]];
+const SIZE = [[72, 87], [66, 83], [54, 60]], SHIRT = ['#0c0b0d', '#0a0409', '#040811'];
 
 function plaza(c, e) {
   const t = hudMarks.T, x0 = -side(), w = W + 2 * side(), k = soft(e, 0, 1650), into = soft(e, 1500, 2100), tw = mix(mix(176, 372, k), 1500, into * into);
@@ -41,21 +41,23 @@ function plaza(c, e) {
   const floor = mix(236, 262, k) + into * 60;
   c.fillStyle = '#161226';                                   // a igreja, ao fundo
   c.beginPath(); for (const [x, y] of [[-96, 0], [-96, 150], [-70, 176], [-44, 150], [-44, 128], [0, 158], [44, 128], [44, 0]]) c.lineTo(cx + (x + 30) * far, floor - y * far); c.fill();
-  for (const [x, wide, tall, color, win, door] of HOUSES) {
-    const u = cx + x * far, y = floor - tall * far, box = (tint, a, b, p, q) => { c.fillStyle = tint; c.fillRect(u + a * far, y + b * far, p * far, q * far); };
-    box(color, 0, 0, wide, tall);
-    box('rgba(0,0,0,.4)', 0, 0, wide, 4); box('rgba(190,150,130,.22)', 0, 8, wide, 1.5); box('rgba(190,150,130,.12)', 0, 22, wide, 1);
-    for (let i = 5; i < wide - 8; i += 11) box('rgba(210,170,140,.10)', i, 12, 6, 6);
-    box('rgba(40,60,120,.35)', 0, tall - 12, wide, 12);
-    box('rgba(150,170,220,.20)', door - 1.5, tall - 47, 21, 47); box('#0e0b14', door, tall - 45, 18, 45);
-    if (win) {
-      box('rgba(120,90,70,.9)', win - 2, 30, 19, 25); box('#ffd890', win, 32, 15, 21); box('#50281a', win + 7, 32, 1.2, 21); box('#50281a', win, 42, 15, 1.2);
-      c.globalCompositeOperation = 'lighter'; glow(c, u + (win + 7) * far, y + 42 * far, 34 * far, '255,170,70', 0.3); c.globalCompositeOperation = 'source-over';
-    }
+  for (const [x, id] of HOUSES) {                            // a luz da tolda bate na quina mais perto dela
+    const [wide, tall] = HOUSE[id];
+    c.save(); c.translate(cx + (x + wide / 2) * far, floor - (tall - 3) * far); if (x > 0) c.scale(-1, 1);
+    bit(c, `T_HOUSE${id}`, -wide / 2 * far, 0, wide * far, tall * far);
+    c.restore();
   }
   const f = c.createLinearGradient(0, floor, 0, H);
   f.addColorStop(0, '#2a1a1a'); f.addColorStop(1, '#0a0608');
   c.fillStyle = f; c.fillRect(x0, floor, w, H - floor);
+  for (let r = 0; r < 9; r++) {                             // calçamento de pedra, mais claro perto da tolda
+    const z = r / 9, y = floor + 5 + (H - floor) * z * (0.45 + 0.55 * z), a = (5 + 15 * z) * far;
+    for (let x = cx - Math.ceil((cx - x0) / a / 2.3) * a * 2.3 + (r & 1) * a * 1.15; x < x0 + w + a; x += a * 2.3) {
+      const near = Math.max(0, 1 - Math.abs(x - cx) / (tw * 1.3)), l = near * near;
+      c.fillStyle = `rgb(${34 + 74 * l | 0},${25 + 32 * l | 0},${30 + 4 * l | 0})`;
+      c.beginPath(); c.ellipse(x, y, a, a * 0.3, 0, 0, 7); c.fill();
+    }
+  }
   c.globalCompositeOperation = 'lighter';
   glow(c, cx, ground, tw * 0.9, '255,120,40', 0.20);
   for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {      // varal de lâmpadas
@@ -67,8 +69,8 @@ function plaza(c, e) {
   for (const [id, x, size, y, row] of CROWD) {               // quem está mais perto passa mais depressa e some por baixo
     const near = [2.3, 1.35, 0.8][row], z = 1 + (tw / 176 - 1) * near * 0.62, [a, b] = SIZE[id], s = size * z * 0.92, u = cx + x * z * (row === 0 ? 1.12 : 1), v = 190 + (y - 0.62) * 150 + (z - 1) * [78, 62, 40][row];
     if (v > H + 6) continue;
-    bit(c, `CROWD${id}`, u - a * s / 2, v, a * s, b * s);
-    if (v + b * s < H) { c.fillStyle = '#100a10'; c.fillRect(u - a * s * 0.46, v + b * s - 1, a * s * 0.92, H - v - b * s + 1); }
+    bit(c, `T_CROWD${id}`, u - a * s / 2, v, a * s, b * s);
+    if (v + b * s < H) { c.fillStyle = SHIRT[id]; c.fillRect(u - a * s * 0.49, v + b * s - 1, a * s * 0.98, H - v - b * s + 1); }
   }
 }
 

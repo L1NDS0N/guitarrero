@@ -158,7 +158,7 @@ export function drawScale(c, p, x, y, s, now) {
   piece(c, `S_COCK${props.out ? 3 : props.cock}`, ox, oy, s);
   c.restore();
   c.save();
-  c.translate(...at(m.needle)); c.rotate(clamp((r - 0.5) * Math.PI + Math.sin(now / 60) * 0.02, -1.5, 1.5));
+  c.translate(...at(m.needle)); c.rotate(clamp((r - 0.5) * Math.PI, -1.32, 1.32) + Math.sin(now / 60) * 0.02);
   piece(c, 'S_NEEDLE', -m.needle[0] * s, -m.needle[1] * s, s);
   c.restore();
   if (p.rock < 333 && !props.out && now % 700 < 350) { c.globalCompositeOperation = 'lighter'; glow(c, x + m.needle[0] * s, y + (m.needle[1] - 40) * s, 110 * s, '255,40,10', 0.42); c.globalCompositeOperation = 'source-over'; }

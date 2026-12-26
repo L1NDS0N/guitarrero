@@ -140,43 +140,11 @@ def pieces():
         out[n] = carve(disc(s, 13), c, 1.3, [(ring(s, 11.4, 1.2), 3, None)], 20)
     s = 44
     out["SLOT"] = carve(plank(s, s, 6), (112, 60, 34), 1.7, [(mask(s, s, lambda d, k: d.rounded_rectangle((5 * k, 5 * k, (s - 5) * k, (s - 5) * k), 3 * k, fill=255)), 5, DARK)], 14)
-    out |= crowd()
     return out
 
 
-def crowd():
-    """Plateia de costas, em silhueta, com um fio de luz da tolda na beirada."""
-    def seat(w, h, draw, shirt, hair, stripe=0):
-        m = np.asarray(mask(w, h, draw).resize((w * 2, h * 2), Image.Resampling.LANCZOS)) / 255.
-        top = (m - np.roll(m, 3, 0)).clip(0, 1) + .5 * abs(m - np.roll(m, 2, 1)) * m
-        y = np.linspace(0, 1, h * 2)[:, None, None]
-        c = np.where(y > .60, np.array(shirt) * (1 + .5 * (np.sin(y * h * 1.5) > .3) * stripe), hair) * (1.25 - .75 * y) + np.array([235, 128, 52])[None, None] * blur(top, 1.2)[..., None] * .75
-        return Image.fromarray(np.dstack([c, m * 255]).clip(0, 255).astype(np.uint8), "RGBA")
-
-    def body(d, k, w, h):
-        d.rounded_rectangle((w * .04 * k, h * .60 * k, w * .96 * k, h * 1.4 * k), w * .22 * k, fill=255)
-        d.rectangle((w * .41 * k, h * .42 * k, w * .59 * k, h * .66 * k), fill=255)
-
-    def straw(d, k, w=70, h=80):
-        body(d, k, w, h)
-        d.rounded_rectangle((21 * k, 16 * k, 49 * k, 47 * k), 9 * k, fill=255)
-        d.ellipse((6 * k, 20 * k, 64 * k, 32 * k), fill=255)
-        d.rounded_rectangle((20 * k, 6 * k, 50 * k, 28 * k), 8 * k, fill=255)
-
-    def bun(d, k, w=64, h=80):
-        body(d, k, w, h)
-        d.ellipse((16 * k, 14 * k, 48 * k, 50 * k), fill=255)
-        d.ellipse((23 * k, 3 * k, 41 * k, 20 * k), fill=255)
-
-    def child(d, k, w=48, h=60):
-        body(d, k, w, h)
-        d.ellipse((10 * k, 8 * k, 38 * k, 36 * k), fill=255)
-        for x in (4, 34):
-            d.ellipse((x * k, 14 * k, (x + 10) * k, 28 * k), fill=255)
-    return {"CROWD0": seat(70, 80, straw, (66, 56, 54), (62, 42, 24)), "CROWD1": seat(64, 80, bun, (62, 24, 46), (20, 13, 16)), "CROWD2": seat(48, 60, child, (30, 42, 62), (20, 13, 16), 1)}
-
-
-def main(out):
+def main(out, small=1, quality=86):
+    """small: divide os pontos (o Android usa 2)."""
     raw = json.loads((ROOT / "assets/raw/hud3d.json").read_text())
     sheet3d = Image.open(ROOT / "assets/raw/hud3d.webp").convert("RGBA")
     art = pieces()
@@ -187,23 +155,34 @@ def main(out):
     im = im.resize((round(im.width * .72), round(im.height * .72)), Image.Resampling.LANCZOS)
     a = np.asarray(im).astype(float) * [.80, .72, .70, 1]
     art["T_TENT"] = Image.fromarray(a.astype(np.uint8), "RGBA")
+    for n in [n for n in art if n.startswith(("T_HOUSE", "T_CROWD"))]:      # o casario some na noite, menos perto da tolda; a plateia escurece para baixo
+        raw["at"].pop(n)
+        a = np.asarray(art[n]).astype(float)
+        if n.startswith("T_HOUSE"):
+            hot = ((a[..., 0] - 205) / 40).clip(0, 1)[..., None]           # a janela acesa não perde a luz
+            a[..., :3] *= np.array([.62, .60, .72]) * (1 - hot) + hot
+        else:
+            a[..., :3] *= (1.12 - .80 * np.linspace(0, 1, a.shape[0]) ** 1.5)[:, None, None]
+        art[n] = Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
     a = np.array(art["Z_LIT"]).astype(float)                      # o clarão azulado é só o contorno: o miolo deixa ver a cachaça
     core = (blur((a[..., 3] > 20).astype(float), 7) - .62).clip(0, .3) / .3
     a[..., 3] *= 1 - .92 * core
     art["Z_LIT"] = Image.fromarray(a.astype(np.uint8), "RGBA")
+    if small > 1:                                               # multiplicado pela cobertura: a cor do que é transparente não vaza para a beirada
+        art = {n: im.convert("RGBa").resize((round(im.width / small), round(im.height / small)), Image.Resampling.LANCZOS).convert("RGBA") for n, im in art.items()}
     pos, x, y, row, pad = {}, 0, 0, 0, 3
-    sheet = np.zeros((4096, W, 4), np.uint8)
+    sheet = np.zeros((4096, W // small, 4), np.uint8)
     for n, im in sorted(art.items(), key=lambda r: -r[1].height):
         a = np.pad(np.asarray(im), ((pad, pad), (pad, pad), (0, 0)), "edge")      # borda repetida: o filtro não puxa o vizinho
         h, w = a.shape[:2]
-        if x + w > W:
+        if x + w > W // small:
             x, y, row = 0, y + row, 0
         sheet[y:y + h, x:x + w] = a
         pos[n] = [x + pad, y + pad, im.width, im.height]
         x, row = x + w, max(row, h)
     full = Image.fromarray(sheet[:y + row + (y + row) % 2])
-    full.save(out / "hud.webp", quality=86, alpha_quality=88, method=6)
-    (out / "hud.json").write_text(json.dumps({"k": HD, "pos": pos, "at": raw["at"], "marks": raw["marks"]}, separators=(",", ":")) + "\n")
+    full.save(out / "hud.webp", quality=quality, alpha_quality=88, method=6)
+    (out / "hud.json").write_text(json.dumps({"k": HD / small, "s": 1 / small, "pos": pos, "at": raw["at"], "marks": raw["marks"]}, separators=(",", ":")) + "\n")
     print(f"  HUD: {len(pos)} desenhos, {full.width}x{full.height}, {(out / 'hud.webp').stat().st_size // 1024} KB")
 
 

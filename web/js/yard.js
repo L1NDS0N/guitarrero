@@ -1,9 +1,10 @@
 // O quintal é o cenário do PS1 (src/scene.c) em WebAssembly: ele diz onde fica cada figura e a placa de vídeo pinta
-// com os desenhos em alta. Sem WebGL 2, o próprio WebAssembly pinta como no console, em 683x240. Ver shared/cena.
-import { W, H, sheet, atlas, cut, small } from './art.js';
+// com os desenhos em alta. Sem WebGL 2, o próprio WebAssembly pinta como no console, em 240 linhas.
+// A largura acompanha a tela: 683 pontos em 16:9, mais em celular comprido, até a cortina. Ver shared/cena.
+import { W, H, side, sheet, atlas, cut, small } from './art.js';
 
-const SW = 683, SH = 240, TICK = 1000 / 60, MAXP = 3000;
-let cena, view, back, image, gl, main, wood, uvs, last = 0, owed = 0, cost = 0;
+const SH = 240, TICK = 1000 / 60, MAXP = 3000;
+let sw = 0, cena, view, back, image, gl, main, wood, uvs, last = 0, owed = 0, cost = 0;
 
 const VS = `#version 300 es
 in vec2 pos; in vec2 uv; in vec4 tone; in float deep; uniform vec2 size; out vec2 t; out vec4 k;
@@ -87,15 +88,23 @@ export async function loadYard(canvas) {
     return;
   }
   canvas.remove();
-  back = new OffscreenCanvas(SW, SH);
+  back = new OffscreenCanvas(683, SH);
   view = back.getContext('2d', { alpha: false });
-  image = new ImageData(new Uint8ClampedArray(cena.memory.buffer, cena.out_at(), SW * SH * 4), SW, SH);
+}
+function widen(w) {
+  sw = w;
+  cena.width(w);
+  if (gl) return;
+  back.width = w;
+  image = new ImageData(new Uint8ClampedArray(cena.memory.buffer, cena.out_at(), w * SH * 4), w, SH);
 }
 
 // s: {beat, mult, star, scared, menu, fail, solo, sing, lamp}
 export function drawYard(c, t, s) {
   owed = Math.min(6, owed + Math.max(0, t - last) / TICK);
   last = t;
+  const wide = Math.round(683 * (1 + 2 * side() / W));
+  if (wide !== sw) { widen(wide); owed = Math.max(1, owed); }
   const every = cost > 7 ? 2 : 1;                           // aparelho lento: o cenário a 30 por segundo, as notas a 60
   if (owed >= every - 0.2) {
     const dt = Math.max(1, Math.round(owed)), t0 = performance.now();
@@ -108,9 +117,9 @@ export function drawYard(c, t, s) {
     } else { cena.paint(); view.putImageData(image, 0, 0); }
     cost += (performance.now() - t0 - cost) / 30;
   }
-  if (!gl) return c.drawImage(back, 0, 0, W, H);
+  if (!gl) return c.drawImage(back, -side(), 0, W + 2 * side(), H);
   gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-  gl.uniform2f(main.size, SW, SH);
+  gl.uniform2f(main.size, sw, SH);
   gl.bindVertexArray(main.vao);
   gl.bindTexture(gl.TEXTURE_2D, main.tex);
   gl.drawElements(gl.TRIANGLES, main.n * 6, gl.UNSIGNED_SHORT, 0);
@@ -122,9 +131,9 @@ export function drawWood(at, half, near, far, v) {
   if (!gl) return false;
   const d = new Float32Array(180), e = half + RAIL[0], h = RAIL[1];      // [x, altura, x, altura, u, u, luz]: tábua, lado de dentro e topo de cada trilho
   [[-half, 0, half, 0, 0.002, 0.873, 1], [-half, h, -half, 0, 0.92, 0.88, 0.4], [half, 0, half, h, 0.88, 0.92, 0.55], [-e, h, -half, h, 0.88, 0.995, 1], [half, h, e, h, 0.88, 0.995, 1]].forEach(([x0, h0, x1, h1, u0, u1, k], i) => {
-    [[x0, far, u0, h0], [x1, far, u1, h1], [x0, near, u0, h0], [x1, near, u1, h1]].forEach(([x, z, u, y], j) => d.set([...at(x, z, y), u, v(z), k, k, k, 1, z], (i * 4 + j) * 9));
+    [[x0, far, u0, h0], [x1, far, u1, h1], [x0, near, u0, h0], [x1, near, u1, h1]].forEach(([x, z, u, y], j) => { const [px, py] = at(x, z, y); d.set([px + side(), py, u, v(z), k, k, k, 1, z], (i * 4 + j) * 9); });
   });
-  gl.uniform2f(main.size, W, H);
+  gl.uniform2f(main.size, W + 2 * side(), H);
   gl.bindVertexArray(wood.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, wood.buf);
   gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);

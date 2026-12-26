@@ -80,10 +80,8 @@ export function fit(canvases, cover) {
   const f = cover ? Math.max : Math.min, w = f(innerWidth, innerHeight * W / H) * devicePixelRatio;
   const cw = Math.round(Math.max(W, Math.min(1920, w) * scale)), ch = Math.round(cw * H / W);
   lateral = cover ? 0 : Math.max(0, Math.min(110, (innerWidth / innerHeight * H - W) / 2));
-  canvases.forEach((cv, i) => {                             // a última é a das notas, que vai até as beiradas
-    const w = i === canvases.length - 1 ? Math.round(ch * (W + 2 * lateral) / H) : cw;
-    if (cv.width !== w || cv.height !== ch) { cv.width = w; cv.height = ch; }
-  });
+  const wide = lateral ? Math.round(ch * (W + 2 * lateral) / H) : cw;        // cenário e notas vão até as beiradas
+  for (const cv of canvases) if (cv.width !== wide || cv.height !== ch) { cv.width = wide; cv.height = ch; }
 }
 export function pace(t) {                        // um quadro passou; devolve se mudou de tamanho
   const dt = t - last;

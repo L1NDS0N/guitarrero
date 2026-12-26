@@ -79,6 +79,7 @@ public final class Check {
             a.hud(new Bitmap(ImageIO.read(new File(assets, "../teste/hud.png"))), new JSONObject(Library.text(asset("hud.json"))));
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
             a.keeps = new Bitmap(ImageIO.read(new File(assets, "../teste/vida.png")));
+            a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
             if (Cena.pak_at() > 0) {                        // aqui quem pinta o quintal é a CPU, com as texturas do disco
@@ -1353,6 +1354,7 @@ public final class Check {
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
+                case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

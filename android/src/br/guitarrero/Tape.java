@@ -73,7 +73,9 @@ final class Tape {
     /** O lado de quem assiste: os eventos de uma pessoa, na ordem. */
     static final class Feed {
         final Longs l = new Longs();
-        private int i;
+        private int i, j;
+        int combo;
+        long score;
         /** false: falta um pedaço antes deste; é preciso pedir de novo. */
         boolean push(int n, JSONArray e) {
             int have = l.n;
@@ -81,6 +83,16 @@ final class Tape {
             for (int j = have - n * 3; j < e.length(); j++) l.add(e.optLong(j));
             return true;
         }
+        /** Só o placar no tempo now, para quem não tem a música: anda à parte do resto. */
+        Feed sum(double now) {
+            for (; j < l.n && l.a[j] <= now; j += 3) {
+                int kind = (int) l.a[j + 1];
+                if (kind == HIT) combo++; else if (kind == MISS || kind == SLIP || kind == STRAY) combo = 0; else if (kind == SCORE) score = l.a[j + 2];
+            }
+            return this;
+        }
+        /** Do começo outra vez: a partida será refeita por outra Rules. */
+        void rewind() { i = 0; }
         /** Leva p até o tempo now, sem passar do que já chegou. */
         void step(Rules p, double now) { i = p.replay(now, l, i); }
     }

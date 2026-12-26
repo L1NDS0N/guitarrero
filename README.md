@@ -35,6 +35,7 @@ Piloto das cenas que vão contar a história do jogo. Ainda em produção, fora 
 
 - **Carreira** solo ou em dupla: noites com bis e duelo final contra o Lobisomem ou a Mula sem Cabeça
 - **Co-op** (guitarra e baixo) e **Duelo de Viola** em tela dividida, contra outra pessoa ou a CPU
+- **Guitarra ou baixo** nas músicas da casa, na web e no Android: escolha na lista; na sala, cada pessoa fica com um, e cada um tem o seu recorde e o seu ranking
 - **Feitiços** no duelo: Breu no Quintal, Corda Arrebentada, Feitiço do Saci e Dificuldade Dobrada
 - **Barraca do Seu Zé**: instrumentos, chapéus e cor da fogueira, pagos com os contos ganhos tocando
 - Quatro dificuldades de 5 pistas e o modo **6 CORDAS**, com uma sexta pista roxa

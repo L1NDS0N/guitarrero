@@ -23,9 +23,11 @@ import { Play } from './web/js/game.js';
 import { thumbs } from './web/js/thumbs.js';
 import { Feel } from './web/js/feel.js';
 import { Props } from './web/js/props.js';
+import { Past, COLS } from './web/js/past.js';
 import fs from 'node:fs';
 const out = [], LANES = [2, 4, 5, 6];
 let seed = 7;
+const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, parts } = past.sum(c); a = a * 0.9 + tall; for (const [l, till] of parts) a += (l + 2) * till; } return a; };       // o que está pintado na barra do topo
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim']) {
   const chart = JSON.parse(fs.readFileSync('tests/songs/charts/' + f)), diff = Math.floor(rnd() * 4), col = 3 + LANES.indexOf(lanes);
@@ -36,7 +38,7 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
   if (touch && lanes > 2 && p.notes.some(n => n.pull?.some(d => d)) === false) throw new Error('nenhuma nota de arrastar');
   const press = p.notes.map(n => n.mask);
   let i = 0, held = 0, up = [], pulls = [], now = 0, beat = 0;
-  const felt = [], feel = new Feel(ms => felt.push(Math.floor(now), ms)), props = new Props();
+  const len = notes.length % 2 ? 47000 : 400000, felt = [], feel = new Feel(ms => felt.push(Math.floor(now), ms)), props = new Props(), past = new Past(p, len), fresh = [];
   const late = notes.map(() => /ruim/.test(mode) ? rnd() * 300 - 150 : rnd() * 120 - 60);
   for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
     let down = 0;
@@ -55,11 +57,12 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
     feel.step(beat, chart.beats[beat], chart.bars.includes(beat), t, p);
     props.step(t, p, seed % 97 === 0);
     steps.at(-1).push(seed % 97 === 0 ? 1 : 0);
+    for (const c of [...past.step()].sort((a, b) => a - b)) fresh.push(c);
     if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars, p.gone.length, p.slipFlash, p.cord.reduce((a, c) => a * 3 + c.kind + c.t / 1000, 0), props.fire, props.logs, props.cock, props.gold, props.coins.length, props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(p),
-      p.notes.reduce((a, n) => a + (n.end ?? []).reduce((b, e) => b + e, 0), 0)]);
+      p.notes.reduce((a, n) => a + (n.end ?? []).reduce((b, e) => b + e, 0), 0), fresh.reduce((a, c) => (a * 31 + c + 1) % 1000003, 7), bar(past)]);
   }
   if (mode === 'dedos' && p.hits < p.first * 0.9) throw new Error(`dedos: ${p.hits} de ${p.first}`);
-  out.push({ felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
+  out.push({ len, felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
 console.log(JSON.stringify(out));
 JS

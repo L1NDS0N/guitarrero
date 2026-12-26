@@ -21,7 +21,7 @@ final class Props {
     final java.util.ArrayList<Coin> coins = new java.util.ArrayList<>();
 
     /** Altura da nota na barra, de 0 a 1: raiz, para 100 ms e 300 ms não ficarem iguais. */
-    static float tall(double ms) { return (float) Math.pow(Math.min(1000, Math.max(60, ms)) / 1000, 0.6); }
+    static double tall(double ms) { return Math.pow(Math.min(1000, Math.max(60, ms)) / 1000, 0.6); }
     /** Queda da moeda, de 0 a 1. */
     static float drop(Coin c, double now) { return (float) Math.pow(Math.min(1, Math.max(0, (now - c.t) / FALL)), 1.7); }
 

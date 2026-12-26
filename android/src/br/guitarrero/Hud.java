@@ -5,7 +5,7 @@ import android.graphics.Bitmap;
 /** A HUD: boca de teatro com cortina, botija de moedas, balança com o galo e Seu Zé no trapézio. Mesmos desenhos e medidas de web/js/hud.js; o que cada peça faz se decide em Props. */
 final class Hud {
     private static final int H = Art.H;
-    private static final float BAR_W = 521, BAR_H = 28, SCROLL = 15000, TAU = (float) (Math.PI * 2);
+    private static final float BAR_W = 521, BAR_H = 28, TAU = (float) (Math.PI * 2);
     private static final java.util.Locale BR = java.util.Locale.GERMANY;
     final Art a;
     Props props = new Props();
@@ -13,7 +13,7 @@ final class Hud {
     private Bitmap cloth;
 
     Hud(Art a) { this.a = a; }
-    void reset() { props = new Props(); missed = 0; gaps.clear(); }
+    void reset() { props = new Props(); past = null; }
 
     static float clamp(double v, double lo, double hi) { return (float) Math.min(hi, Math.max(lo, v)); }
     static float soft(double k) { float q = clamp(k, 0, 1); return q * q * (3 - 2 * q); }
@@ -61,45 +61,34 @@ final class Hud {
     /** A verga, com a barra ainda vazia. */
     void mouth(boolean bar) { lintel(); if (bar) frame(); }
 
-    private final java.util.ArrayList<Integer> gaps = new java.util.ArrayList<>();     // instantes dos erros, para a linha da música inteira
-    private int missed;
-    /** Os últimos 15 s, cada nota com a altura da duração dela, e embaixo a música inteira, com falhas nos erros. */
+    private static final float COL = 3, MID = 12.4f, HALF = 8.8f;      // barra: largura da coluna, linha do meio e até onde ela cresce
+    private static final int LOST = 0xff75655d, K = 2;
+    private Past past;
+    private Bitmap trail;
+    /** A música inteira: cada coluna nasce na linha do meio quando a nota passa e cresce igual para cima e para baixo; o que falta fica vazio (Past). */
     private void bar(Rules p, double now, int len) {
-        float x0 = vw / 2 - BAR_W / 2 + 7, x1 = vw / 2 + BAR_W / 2 - 7, w = x1 - x0, y = 21.4f, h = 17.6f, lw = 4.4f;
+        float x0 = vw / 2 - BAR_W / 2 + 7, w = Past.COLS * COL, u = w * clamp(now / len, 0, 1);
         frame();
-        a.rect(x0, y - h * Props.tall(300), w, 0.5f, 0x33be7846); a.rect(x0, y - h, w, 0.5f, 0x33be7846);
-        int i = p.first, grey = 0xff62544e;
-        while (i < p.notes.length && p.notes[i].ms <= now + 110) i++;
-        for (i--; i >= 0; i--) {
-            Rules.Note n = p.notes[i];
-            float at = (float) (x1 - (now - n.ms) / SCROLL * w);
-            if (at < x0) break;
-            if (n.st != 1 && n.st != 2) continue;
-            int k = 0;
-            for (int l = 0; l < p.lanes; l++) if ((n.mask >> l & 1) != 0) {
-                float u = Math.min(x1 - lw, at + k++ * (lw + 0.9f));
-                boolean on = p.hold[l] == n;
-                double got = on ? now - n.ms : n.end == null || n.end[l] < 0 ? 0 : n.end[l] - n.ms;
-                int rgb = 0xff000000 | Board.COLOR[Board.PICK[Board.idx(p.lanes)][l]];
-                if (n.st == 2) stick(u, y, Props.tall(n.sus) * h, lw, grey);
-                else if (on || n.sus == 0 || got >= n.sus - 120) stick(u, y, Props.tall(on ? got : n.sus) * h, lw, rgb);
-                else {                                      // soltou no meio: a barra se parte ali
-                    float q = Props.tall(got) * h, b = Props.tall(n.sus) * h;
-                    stick(u, y - q - 1.2f, Math.max(1, b - q - 1.2f), lw, grey); stick(u, y, q, lw, rgb);
+        if (past == null || past.p != p) { past = new Past(p, len); trail = Bitmap.createBitmap((int) (w * K), (int) (HALF * 2 * K) + 1, Bitmap.Config.ARGB_8888); }
+        past.step();
+        if (!past.dirty.isEmpty()) {                        // cada coluna é pintada uma vez, e de novo só enquanto a nota soa
+            android.graphics.Canvas screen = a.c;
+            a.c = new android.graphics.Canvas(trail); a.c.scale(K, K);
+            for (int i : past.dirty) {
+                past.sum(i);
+                float h = Math.max(1.6f, (float) past.tall * HALF);
+                for (int j = past.parts - 1; j >= 0; j--) {
+                    float e = h * (float) past.till[j];
+                    a.rect(i * COL, HALF - e, COL - 0.5f, e * 2, past.lane[j] < 0 ? LOST : 0xff000000 | Board.COLOR[Board.PICK[Board.idx(p.lanes)][past.lane[j]]]);
                 }
             }
+            a.c = screen;
         }
-        a.rect(x1 - 0.5f, 3, 1.2f, 19, 0xffffe8aa);
-        for (; missed < p.first; missed++) if (p.notes[missed].st == 2) gaps.add(p.notes[missed].ms);
-        float u = w * clamp(now / len, 0, 1);
+        a.rect(x0, MID - 0.25f, w, 0.5f, 0x47be7846);
+        a.image(trail, x0, MID - HALF, w, trail.getHeight() / (float) K, 255);
         a.rect(x0, 23.7f, u, 1.8f, 0xffeeb04e);
-        for (int ms : gaps) a.rect(x0 + w * clamp((double) ms / len, 0, 1) - 0.7f, 23.7f, 2, 1.8f, 0xff5a4438);
+        a.rect(x0 + u - 0.6f, 3, 1.2f, 19, 0xffffe8aa);
         a.rect(x0 + u - 1, 22.9f, 2, 3.4f, 0xfffff4ce);
-    }
-    private void stick(float x, float y, float h, float w, int color) {
-        a.rect(x - 0.4f, y - h - 0.4f, w + 0.8f, h + 0.8f, 0xbf0a0402);
-        a.rect(x, y - h, w, h, color);
-        a.rect(x + 0.4f, y - h + 0.4f, 0.8f, Math.max(0, h - 0.8f), 0x57ffffff);
     }
     /** Sem a barra, só o pavio: o andamento da música. */
     private void fuse(double now, int len) {

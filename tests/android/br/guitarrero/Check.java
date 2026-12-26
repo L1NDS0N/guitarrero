@@ -179,6 +179,12 @@ public final class Check {
         System.out.println("  ok   acordes: " + ms.length + " cores iguais às da web");
     }
 
+    /** O que está pintado na barra do topo, num número só. */
+    static double bar(Past b) {
+        double a = 0;
+        for (int c = 0; c < Past.COLS; c++) { b.sum(c); a = a * 0.9 + b.tall; for (int k = 0; k < b.parts; k++) a += (b.lane[k] + 2) * b.till[k]; }
+        return a;
+    }
     static void rules(File script) throws Exception {        // mesmo roteiro de toques na versão web e aqui
         JSONArray all = new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
         for (int i = 0; i < all.length(); i++) {
@@ -193,7 +199,9 @@ public final class Check {
             Feel feel = new Feel((ms, k) -> { felt.add((int) now[0]); felt.add(ms); });
             int beat = 0;
             Props props = new Props();
+            long fresh = 7;
             Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
+            Past past = new Past(r, o.getInt("len"));
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
                 r.step(s.getDouble(0), s.getInt(1), s.getInt(2), s.getInt(4));
@@ -202,12 +210,14 @@ public final class Check {
                 while (beat + 1 < beats.length() && beats.getInt(beat + 1) <= now[0]) beat++;
                 feel.step(beat, beats.getInt(beat), bars.toList().contains(beat), now[0], r);
                 props.step(now[0], r, s.getInt(5) == 1);
+                past.step();
+                for (int c : past.dirty) fresh = (fresh * 31 + c + 1) % 1000003;
                 if (k % 50 != 49) continue;
                 JSONArray e = want.getJSONArray(w++);
                 double cords = 0, ends = 0;
                 for (Rules.Note q : notes) if (q.end != null) for (double x : q.end) ends += Math.max(0, x);
                 for (int l = 0; l < r.lanes; l++) cords = cords * 3 + r.cord[l] + r.cordAt[l] / 1000;
-                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends};
+                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends, fresh, bar(past)};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
             }
             must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");

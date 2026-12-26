@@ -31,7 +31,7 @@
     <ul id="lista" data-in="musicas" aria-label="Músicas" hidden></ul>
     <p id="dica" class="nota" data-in="menu" hidden></p>
     <div class="nota" data-in="musicas" hidden>
-      <p id="resumo" aria-live="polite"></p>
+      <div id="ficha"><p id="resumo" aria-live="polite"></p><button type="button" id="op-part" title="Parte"></button></div>
       <div id="ajustes" role="group" aria-label="Partida">
         <button type="button" id="op-diff" title="Dificuldade"></button><button type="button" id="op-lanes" title="Cordas"></button>
         <button type="button" id="op-speed" title="Velocidade da esteira"></button><button type="button" id="op-aba" title="Aba"></button>
@@ -93,6 +93,7 @@
   <label for="sala-musica">Música</label><select id="sala-musica"></select>
   <span>Modo</span><div id="sala-modo" class="opcoes" role="group" aria-label="Modo"></div>
   <span>Trilhas</span><div id="sala-trilhas" class="opcoes" role="group" aria-label="Trilhas"></div>
+  <span id="sala-parte-nome">Sua parte</span><div id="sala-parte" class="opcoes" role="group" aria-labelledby="sala-parte-nome"></div>
   <span>Sua dificuldade</span><div id="sala-diff" class="opcoes" role="group" aria-label="Sua dificuldade"></div>
   <p id="sala-dica"></p>
   <p id="sala-aviso" role="status"></p>
@@ -141,6 +142,7 @@
 <dialog id="ranking" class="papel" aria-labelledby="ranking-titulo">
   <h2 id="ranking-titulo">Ranking</h2>
   <label for="ranking-musica">Música</label><select id="ranking-musica"></select>
+  <div id="ranking-parte" class="opcoes" role="group" aria-label="Parte"></div>
   <p id="ranking-qual"></p>
   <table id="ranking-lista"></table>
   <p id="ranking-vazio" role="status"></p>

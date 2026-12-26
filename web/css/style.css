@@ -44,12 +44,17 @@ button:disabled { opacity: .5; cursor: default; }
 #menu .linha[aria-current="true"]::before { content: ""; position: absolute; left: calc(var(--x) * -38); width: calc(var(--x) * 46); height: calc(var(--y) * 15); background: var(--flecha) 50% / 100% 100%; pointer-events: none; }
 #menu .linha small { font-size: .8em; transform-origin: 100% 50%; }
 /* a linha escolhida é a barra de urucum, com letra clara de contorno preto, como no console */
-#menu .linha[aria-current="true"], #ajustes button:focus-visible { color: var(--cal); background: var(--tira) 50% / 100% 100%; outline: 0; paint-order: stroke fill; -webkit-text-stroke: calc(var(--y) * 1.8) #140a0c; }
+#menu .linha[aria-current="true"], :is(#ajustes, #ficha) button:focus-visible { color: var(--cal); background: var(--tira) 50% / 100% 100%; outline: 0; paint-order: stroke fill; -webkit-text-stroke: calc(var(--y) * 1.8) #140a0c; }
 .nota { height: calc(var(--y) * var(--pe)); border-top: calc(var(--y)) solid #1a100e; }
 #dica { margin: calc(var(--y) * 7) 0 0 calc(var(--x) * 4); border: 0; color: #96221a; white-space: nowrap; }
 #menu > .escolha::after { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--y) * (var(--linha) * 6 + 2)); height: var(--y); background: #1a100e; }
 .nota { border: 0; padding-top: calc(var(--y) * 1.5); }
 #resumo { margin: 0 0 0 calc(var(--x) * 4); height: calc(var(--y) * 12); line-height: calc(var(--y) * 13); font-size: .8em; white-space: pre; }
+#ficha { display: flex; align-items: center; height: calc(var(--y) * 12); }
+#ficha #resumo { flex: 1; min-width: 0; margin-right: calc(var(--x) * -20); overflow: hidden; overflow: clip visible; text-overflow: ellipsis; }
+#menu #op-part { position: relative; flex: none; margin-left: calc(var(--x) * 6); font-size: .85em; line-height: 1; }
+#op-part::before { content: ""; position: absolute; inset: calc(var(--y) * -4) 0; }     /* o dedo é maior que a letra */
+#menu #op-part:hover { color: #96221a; }
 #ajustes { display: flex; justify-content: space-between; height: calc(var(--y) * (var(--pe) - 14)); }
 #menu #ajustes button { flex: 1 1 auto; font-size: .85em; }
 #menu #ajustes button:hover { color: #96221a; }

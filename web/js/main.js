@@ -18,6 +18,7 @@ import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
 import { phrase, rate, setPhrases } from './phrases.js';
 import * as perfil from './perfil.js';
+import { PARTS, chartIn, hasBass, nameOf, notesIn, partIn, partKey } from './parts.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -28,7 +29,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, buzz: true, hum: true, ...saved };
+const opt = { part: 'guitar', diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, buzz: true, hum: true, ...saved };
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
@@ -49,9 +50,10 @@ function show(name) {
 const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab);
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const mapOf = s => (s.rev ? `${s.id}~${s.rev}` : s.id);                 // música do estúdio com notas refeitas: outro mapa, outro recorde
-const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2`;
+const partOf = s => partIn(s, opt.part), notesOf = s => notesIn(s, opt.part);
+const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => partKey(`${oldKey(s)}/2`, partOf(s));
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
-const bestOf = s => opt.best[bestKey(s)] ?? (opt.best[oldKey(s)] && { ...opt.best[oldKey(s)], score: 0 });
+const bestOf = s => opt.best[bestKey(s)] ?? (partOf(s) === 'guitar' && opt.best[oldKey(s)] && { ...opt.best[oldKey(s)], score: 0 });
 
 const tabs = () => [{ id: 'todas', name: 'Todas' }, ...cat.categories];
 
@@ -78,9 +80,10 @@ function drawChoice() {
   document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', b.dataset.id === sel?.id));
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const best = sel && bestOf(sel);
-  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
-  $('#tocar').disabled = !sel?.notes[opt.diff];
-  for (const [id, text] of [['diff', cat.difficulties[opt.diff]], ['lanes', `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
+  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${notesOf(sel)[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
+  $('#tocar').disabled = !sel || !notesOf(sel)[opt.diff];
+  $('#op-part').hidden = !hasBass(sel);
+  for (const [id, text] of [['part', nameOf(opt.part)], ['diff', cat.difficulties[opt.diff]], ['lanes', `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
     const b = $(`#op-${id}`);
     b.textContent = `‹ ${text} ›`;
     b.setAttribute('aria-label', `${b.title}: ${text}`);
@@ -89,6 +92,7 @@ function drawChoice() {
 
 const speedName = i => `${SPEEDS[i] === 1 ? '1.0' : SPEEDS[i]}x`;
 const ADJUST = {                                            // ajuste -> [valores, atual, pôr]
+  part: () => [PARTS.map(p => p[0]), opt.part, v => { opt.part = v; }],
   diff: () => [cat.difficulties.map((d, i) => i), opt.diff, v => { opt.diff = v; }],
   lanes: () => [cat.lanes, opt.lanes, v => { opt.lanes = v; }],
   speed: () => [SPEEDS.map((x, i) => i), opt.speed, v => { opt.speed = v; choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice); }],
@@ -103,7 +107,7 @@ function adjust(key, by) {
 
 // Setas do teclado e do controle no menu e na lista de músicas
 function walk(dx, dy) {
-  const now = document.activeElement, list = [...document.querySelectorAll('#menu :is(.linha, #ajustes button)')].filter(e => e.offsetParent), i = list.indexOf(now);
+  const now = document.activeElement, list = [...document.querySelectorAll('#menu :is(.linha, #ficha button, #ajustes button)')].filter(e => e.offsetParent), i = list.indexOf(now);
   if (dy) (list[(i + dy + list.length) % list.length] ?? list[0])?.focus();
   else if (screen === 'musicas') {
     const key = now?.id.startsWith('op-') ? now.id.slice(3) : 'diff', id = now?.dataset?.id;
@@ -134,14 +138,14 @@ function choices(box, names, key, after) {
 /* ------------------------------------------------ partida */
 
 async function begin() {
-  if (!sel?.notes[opt.diff] || loading) return;
+  if (!sel || !notesOf(sel)[opt.diff] || loading) return;
   await load(sel);
   if (chart && screen === 'carregando' && !loading && $('#carga-erro').hidden) restart();
 }
 
 // Baixa notas e áudio; devolve true quando a música está pronta
 let tune = null;                                            // a música da partida como estava ao abrir: as notas dela podem ser refeitas no meio
-async function load(song) {
+async function load(song, part = partOf(song)) {
   tune = { ...song };
   chart = lyrics = null;
   loading = new AbortController();
@@ -155,7 +159,7 @@ async function load(song) {
       fetch(DATA + song.chart, { signal: loading.signal }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
       snd.load(AUDIO + song.audio, v => { $('#carga').value = v; }, loading.signal),
     ]);
-    chart = ch;
+    chart = chartIn(ch, part);
     loading = null;
     if (opt.lyrics) findLyrics(song);
     return true;
@@ -236,7 +240,8 @@ function restart() {
     const wait = match.at - net.now() - snd.latency();
     snd.start(Math.max(0, 80 - wait), wait);
   } else snd.start();
-  if (!match && ranked()) net.send({ t: 'begin', song: sel.id, diff: opt.diff, lanes });
+  bassRank = false;
+  if (!match && ranked()) net.send({ t: 'begin', song: sel.id, diff: opt.diff, lanes, ...partOf(tune) === 'bass' && { part: 'bass' } });
   show('jogo');
 }
 
@@ -298,7 +303,7 @@ function finish(failed) {
   $('#fim-dados').hidden = false;
   $('#fim-dupla').replaceChildren();
   $('#fim-solo').hidden = false; $('#fim-sala').hidden = true;
-  if (!failed && ranked()) net.send({ t: 'score', name: opt.name, ...result(failed) });
+  if (!failed && ranked() && (partOf(tune) === 'guitar' || bassRank)) net.send({ t: 'score', name: opt.name, ...result(failed) });
   const k = bestKey(tune), old = bestOf(tune), record = !failed && !auto && play.score > (old?.score ?? 0);
   if (record) { opt.best[k] = { score: play.score, stars: Math.max(play.stars, old?.stars ?? 0), pct: play.pct }; store(); }
   $('#fim-titulo').textContent = failed ? phrase('over') : rate(play.pct);
@@ -374,6 +379,7 @@ function frame(t) {
 
 /* ------------------------------------------------ on-line */
 
+let bassRank = false;                                       // o servidor confirmou que esta partida é no baixo
 const ranked = () => net?.open && opt.name && !sel?.own && (!auto || local);
 const result = failed => ({ score: play.score, hits: play.hits, misses: play.misses, best: play.best, failed });
 const node = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
@@ -448,7 +454,7 @@ const onNet = {
     const song = cat.songs.find(s => s.id === m.song), other = room.players[1 - room.you], me = match = { ...m, song };
     mate = { name: perfil.shown(room.players, 1 - room.you), pic: other.pic, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
     ghost = new Ghost(); sentN = 0;
-    if (await load(song) && match === me) { $('#carga-nome').textContent = `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
+    if (await load(song, m.part ?? 'guitar') && match === me) { $('#carga-nome').textContent = `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
   },
   go: m => { if (match && chart) { quitAt = 0; match.at = m.at; restart(); } },
   ice: m => voice.signal(m), rtc: m => voice.signal(m),
@@ -463,12 +469,14 @@ const onNet = {
     $('#fim-estrelas').textContent = m.mode === 'dupla' ? `${m.team.toLocaleString('pt-BR')} pontos` : '';
     $('#fim-dados').hidden = true;
     const t = $('#fim-dupla');
-    t.replaceChildren(...m.players.map((p, i) => { const r = document.createElement('tr'), who = node('th', ''); who.append(perfil.wear(node('span', ''), p.pic), perfil.shown(m.players, i)); r.append(who, node('td', p.score.toLocaleString('pt-BR')), node('td', p.left ? 'saiu' : p.failed ? 'apagou' : p.pct === null ? '' : `${p.pct}%`)); return r; }));
+    t.replaceChildren(...m.players.map((p, i) => { const r = document.createElement('tr'), who = node('th', ''); who.append(perfil.wear(node('span', ''), p.pic), `${perfil.shown(m.players, i)}${p.part === 'bass' ? ', no baixo' : ''}`); r.append(who, node('td', p.score.toLocaleString('pt-BR')), node('td', p.left ? 'saiu' : p.failed ? 'apagou' : p.pct === null ? '' : `${p.pct}%`)); return r; }));
     $('#fim-solo').hidden = true; $('#fim-sala').hidden = false;
     show('fim');
   },
   rank: m => { if (screen === 'fim') $('#fim-ranking').textContent = `${m.place}º lugar no ranking`; },
+  begin: m => { bassRank = m.part === 'bass'; },
   top: m => {
+    if (asked !== (m.part ?? 'guitar')) { $('#ranking-vazio').textContent = 'O servidor ainda não tem ranking do baixo. Tente mais tarde.'; return; }
     const rows = m.list.map((p, i) => { const r = document.createElement('tr'); r.append(node('td', `${i + 1}º`), node('th', p.name), node('td', p.score.toLocaleString('pt-BR'))); return r; });
     $('#ranking-lista').replaceChildren(...rows);
     $('#ranking-vazio').textContent = rows.length ? '' : 'Ninguém tocou assim ainda. O primeiro lugar está livre!';
@@ -477,11 +485,11 @@ const onNet = {
 
 function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('fala', on); }
 function drawRoom() {
-  const host = room.you === 0, me = room.players[room.you];
+  const host = room.you === 0, me = room.players[room.you], two = me.part && hasBass(cat.songs.find(s => s.id === room.song));      // servidor antigo não manda part
   $('#sala-codigo').textContent = room.room;
   $('#sala-gente').replaceChildren(...[0, 1].map(i => {
     const p = room.players[i];
-    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : 'Esperando alguém entrar com o código...');
+    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${two ? `${nameOf(p.part)}, ` : ''}${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : 'Esperando alguém entrar com o código...');
     if (p) li.append(perfil.wear(node('span', ''), p.pic));
     li.append(say);
     return li;
@@ -492,11 +500,13 @@ function drawRoom() {
   const row = (box, list, now, key, off) => $(box).replaceChildren(...list.map(([v, label]) => {
     const b = node('button', label);
     b.type = 'button'; b.disabled = off && v !== now; b.setAttribute('aria-pressed', v === now);
-    b.onclick = () => !off && net.send({ t: key === 'diff' ? 'diff' : 'set', [key]: v });
+    b.onclick = () => !off && net.send({ t: key === 'diff' || key === 'part' ? key : 'set', [key]: v });
     return b;
   }));
   row('#sala-modo', [['dupla', 'Dupla'], ['duelo', 'Duelo']], room.mode, 'mode', !host);
   row('#sala-trilhas', cat.lanes.map(l => [l, l]), room.lanes, 'lanes', !host);
+  $('#sala-parte').hidden = $('#sala-parte-nome').hidden = !two;
+  row('#sala-parte', PARTS, me.part, 'part', false);
   row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', false);
   $('#sala-dica').textContent = room.mode === 'dupla' ? 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : 'Acerte as frases de estrela para ganhar feitiços e solte com Espaço.';
   $('#sala-pronto').textContent = me.ready ? 'Esperar' : 'Pronto';
@@ -507,14 +517,20 @@ function openRanking() {
   const pick = $('#ranking-musica');
   pick.replaceChildren(...cat.songs.filter(s => !s.own).map(s => new Option(s.title, s.id)));
   if (sel && !sel.own) pick.value = sel.id;
+  rankPart = opt.part;
   $('#ranking').showModal();
   askRanking();
 }
+let rankPart = 'guitar', asked = 'guitar';                  // a parte escolhida na tela e a da última pergunta
 function askRanking() {
+  const s = cat.songs.find(x => x.id === $('#ranking-musica').value), box = $('#ranking-parte');
+  asked = partIn(s, rankPart);
+  box.hidden = !hasBass(s);
+  box.replaceChildren(...PARTS.map(([v, label]) => { const b = node('button', label); b.type = 'button'; b.setAttribute('aria-pressed', v === asked); b.onclick = () => { rankPart = v; askRanking(); box.children[+(v === 'bass')].focus(); }; return b; }));
   $('#ranking-qual').textContent = `${cat.difficulties[opt.diff]}, ${opt.lanes} cordas`;
   $('#ranking-lista').replaceChildren();
   $('#ranking-vazio').textContent = 'Buscando... Se o servidor estava dormindo, leva até um minuto.';
-  net.ask({ t: 'top', song: $('#ranking-musica').value, diff: opt.diff, lanes: opt.lanes });
+  net.ask({ t: 'top', song: s.id, diff: opt.diff, lanes: opt.lanes, ...asked === 'bass' && { part: 'bass' } });
 }
 
 /** Setas e direcional na galeria: para os lados, de rosto em rosto; para cima e para baixo, de linha em linha, até o Pronto. */
@@ -574,7 +590,7 @@ function setupNet(url) {
     store();
     snd.wake();
     warn('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
-    net.enter({ ...m, name: opt.name, pic: opt.pic });
+    net.enter({ ...m, name: opt.name, pic: opt.pic, part: 'auto' });
   };
   $('#abrir-dupla').onclick = () => { warn(''); openOnline('dupla'); };
   $('#abrir-duelo').onclick = () => { warn(''); openOnline('duelo'); };
@@ -660,7 +676,7 @@ function drawStudio() {
       mergeOwn();
     });
     const bar = node('div', '', 'botoes');
-    bar.append(act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
+    bar.append(act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !notesOf(s)[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
     li.append(field('title', 'Nome'), field('artist', 'Artista'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), redo.row(s), bar);
     return li;
   }));

@@ -30,7 +30,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 ## Comandos
 - `tools/setup_toolchain.sh` instala SDK, core e dependências em `~/toolchains`
 - `make import` (organiza `raw_downloads/`) -> `make missing` -> `make discs` ou `make disc DISC=Vol2`: discos temáticos em `build/discs/`
-- `make apk` (sem Gradle, < 2 MB) | `make test-android` (JVM) | `tests/android_device.sh` (adb; o CI roda em API 21 e 34)
+- `make apk` (sem Gradle, < 4 MB) | `make test-android` (JVM) | `tests/android_device.sh` (adb; o CI roda em API 21 e 34)
 - `make web` exporta notas, áudio e arte | `make web-serve` | `make test-web` (Chromium, tempo real, ~80 s)
 - `make server` | `make test-server` | `make test-online` (web e Android na mesma sala) | `make server-url URL=...` liga os jogos ao servidor
 - `make test-cena` (visitas dos bichos e das lendas, no computador) | `make build` | `make disc` | `make test-e2e` | `make clean`
@@ -62,10 +62,14 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   `export_web.py` músicas -> `shared/` e `web/`, `catalog_manifest.json` artista -> disco (`more_artists`, `aliases`)
 - Estúdio (música da pessoa -> notas, no aparelho): `web/js/transcribe.js` = `Transcriber.java` (resultado idêntico, conferido) = `mp3_transpiler.py` + `chart_reducer.py`; os acordes, em `harmony.js` = `Harmony.java` = `chord_finder.py`;
   mudou um, mude os três. Guardado por `web/js/studio.js` (IndexedDB) e `Studio.java`; nada é enviado
+- Instrumentos separados (issue 96): `web/js/band.js` (rede, trabalhadores) -> `separa.js` + `shared/ouvido/ouvido.c` (redes do Spleeter em WebAssembly; mudou o C, rode `tools/build_ouvido.sh`) -> `ear.js` (faixa -> notas de guitarra, baixo, bateria, teclado ou voz; pesos em `ear-fit.js`).
+  Um código só: o Android abre o mesmo JS num WebView de um ponto (`WebEar.java`, página em `android/ouvido/`; do Android 8 em diante) e o computador o roda com Node (`tools/pipeline/ouvido.mjs`, em `listen` do `mp3_transpiler.py`). As redes (`web/assets/ouvido/*.net`, 6 MB cada) não vão no APK: `Nets.java` baixa e confere.
+  Sem internet, memória ou SIMD, vale o gerador antigo (`transcribe.js` = `Transcriber.java`), que ouve a banda toda junta: a música fica com `gen` 1 e a tela oferece refazer. Pergunta e troca em `parts.js` = `Parts.java`; as notas dos outros ficam em `parts`, com recorde próprio (`id~rev.instrumento`).
+  Medir ou ajustar: `python3 tools/pipeline/ear_fit.py pasta`; teste rápido: `node tests/ear_test.mjs`. Voz inventada não serve de teste: as redes só conhecem gente cantando
 - Notas do Estúdio: `web/js/edit.js` = `Edit.java` (contas puras, roteiro em `tests/edit_test.mjs`); refazer e voltar em `redo.js` = `Redo.java`, guardados por `studio.js` e `Studio.java`. Mudou o mapa que o gerador faz, some 1 em `GEN` (`transcribe.js` e `Transcriber.java`): as músicas guardadas passam a oferecer refazer.
   A ficha tem `gen`, `rev` (entra na chave do recorde), `hand` e `back`. No Android, quem diz qual arquivo de notas vale é o `catalog.json`: grave o arquivo novo antes e troque o catálogo por último
 - `android/src/br/guitarrero/`: `Rules` (igual a `web/js/game.js`, conferido por roteiro), `Game` telas, `Board`, `Yard`, `Library`,
-  `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas (abaixo de 40 fps fica mais leve: `SHARP` em `MainActivity`), `Clock` relógio da música, `DeviceMidi` MIDI, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses cinco últimos e `WebVoice` usam Android fora de `android.graphics`,
+  `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas (abaixo de 40 fps fica mais leve: `SHARP` em `MainActivity`), `Clock` relógio da música, `DeviceMidi` MIDI, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses cinco últimos e `WebVoice` e `WebEar` usam Android fora de `android.graphics`,
   e `tests/android/stubs` imita esse pacote. Compila com a API 23: o que é mais novo vai por reflexão
 - Guitarrinha e MIDI no Android: `Pads.java` (mapa por aparelho em `pad/<descriptor>`; sem mapa é controle comum e segue o caminho antigo da `MainActivity`), `Midi.java` (bytes -> cores, `midi/<id>`), tela em `PadScreen.java`. Os apertos chegam por cor (`color` em `Game`), não por botão.
   Em aparelho com mapa, o direcional é palheta: só vale no menu. Modelo novo em `KNOWN` só com fonte citável. `DeviceMidi.java` é a única que usa `android.media.midi`: o Android 5 não pode carregá-la, e `tests/android_test.sh` confere

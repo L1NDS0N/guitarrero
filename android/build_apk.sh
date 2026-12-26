@@ -5,9 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export LC_ALL=C.UTF-8
-B=build/android; OUT=dist/guitarrero.apk; MAX=2000000
+B=build/android; OUT=dist/guitarrero.apk; MAX=4000000
 VERSION=${VERSION:-$(git describe --tags --always 2>/dev/null || echo dev)}
-rm -rf "$B/classes" "$B/dex" "$B/res" "$B/gen"; mkdir -p "$B"/{classes,dex,res/drawable-nodpi,gen} dist
+rm -rf "$B/classes" "$B/dex" "$B/res" "$B/gen"; mkdir -p "$B"/{classes,stubs,dex,res/drawable-nodpi,gen} dist
 
 bt=$(ls -d "${ANDROID_HOME:-/nada}"/build-tools/* 2>/dev/null | sort -V | tail -1 || true)
 [ -n "$bt" ] && PATH="$bt:$PATH"
@@ -33,8 +33,9 @@ n=$(grep -oE '^v?[0-9]+\.[0-9]+\.[0-9]+' <<<"$VERSION" | tr -d v || true); IFS=.
 aapt2 compile --dir "$B/res" -o "$B/res.zip"
 aapt2 link -o "$B/base.apk" -I "$JAR" --manifest android/AndroidManifest.xml --java "$B/gen" -A "$B/assets" -0 ogg \
   --min-sdk-version 21 --target-sdk-version 34 --version-code $((a * 10000 + b * 100 + c)) --version-name "${VERSION#v}" "$B/res.zip"
-javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR" -d "$B/classes" android/src/br/guitarrero/*.java "$B/gen/br/guitarrero/Cena.java"
-"${D8[@]}" --release --min-api 21 --lib "$JAR" --output "$B/dex" $(find "$B/classes" -name '*.class')
+javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR" -d "$B/stubs" $(find android/stubs -name "*.java")       # só para compilar: não vão no APK
+javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR:$B/stubs" -d "$B/classes" android/src/br/guitarrero/*.java "$B/gen/br/guitarrero/Cena.java"
+"${D8[@]}" --release --min-api 21 --lib "$JAR" --classpath "$B/stubs" --output "$B/dex" $(find "$B/classes" -name '*.class')
 (cd "$B/dex" && python3 -c "import zipfile; zipfile.ZipFile('../base.apk', 'a', zipfile.ZIP_DEFLATED).write('classes.dex')")
 zipalign -f -p 4 "$B/base.apk" "$B/aligned.apk"
 
@@ -50,4 +51,4 @@ rm -f "$OUT.idsig"
 apksigner verify --min-sdk-version 21 "$OUT"
 size=$(stat -c %s "$OUT")
 echo "$OUT: $size bytes, versão $VERSION"
-[ "$size" -lt $MAX ] || { echo "ERRO: passou de 2 MB"; exit 1; }
+[ "$size" -lt $MAX ] || { echo "ERRO: passou de 4 MB"; exit 1; }

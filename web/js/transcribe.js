@@ -3,7 +3,7 @@
 import { harmony, changes } from './harmony.js';
 
 export const RATE = 22050;
-export const GEN = 1;                                     // número do gerador, igual em Transcriber.java: mudou o mapa que sai daqui, some 1, e o Estúdio oferece refazer
+export const GEN = 2;                                     // número do gerador, igual em Transcriber.java: 1 ouve a banda toda junta (este arquivo), 2 separa os instrumentos antes (ear.js). Mudou o mapa que sai, some 1, e o Estúdio oferece refazer
 export const RES = 192;                                     // partes de uma batida
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, LO = 5, HI = 120, BINS = HI - LO;
 const STILL = 0.27, HOLD = 2;                               // acorde parado: menos de 27% de som novo, por dois segundos
@@ -12,7 +12,7 @@ const EDGES = [4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62,
 
 /* ------------------------------------------------ som */
 
-function spectrum(pcm, step) {
+export function spectrum(pcm, step) {
   const n = Math.floor((pcm.length + WIN / 2) / HOP), sum = new Float64Array(n), wide = new Float64Array(n), high = new Float64Array(n), flux = new Float64Array(n), low = new Float32Array(n * BINS);
   const win = new Float64Array(WIN), rev = new Uint16Array(WIN), co = new Float64Array(WIN / 2), si = new Float64Array(WIN / 2);
   for (let i = 0; i < WIN; i++) { win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WIN - 1)); rev[i] = rev[i >> 1] >> 1 | (i & 1 ? WIN / 2 : 0); }
@@ -60,14 +60,14 @@ function spectrum(pcm, step) {
   return { n, sum, high, flux, wide, low };
 }
 
-function smooth(v, n) {
+export function smooth(v, n) {
   n = Math.min(n, v.length);
   const out = new Float64Array(v.length), acc = new Float64Array(v.length + 1), left = n >> 1;
   for (let i = 0; i < v.length; i++) acc[i + 1] = acc[i] + v[i];
   for (let i = 0; i < v.length; i++) out[i] = (acc[Math.min(v.length, i - left + n)] - acc[Math.max(0, i - left)]) / n;
   return out;
 }
-function percentile(v, p) {
+export function percentile(v, p) {
   const s = Float64Array.from(v).sort(), at = (s.length - 1) * p / 100, i = Math.floor(at);
   return s[i] + (s[Math.min(s.length - 1, i + 1)] - s[i]) * (at - i);
 }
@@ -108,7 +108,7 @@ function held(s) {
 
 // Frequência por frequência (flux) ouve a nota delicada, mas ensurdece quando o som enche. Somado em faixas (wide), o chiado
 // e a base sustentada se anulam, e aparecem os ataques que faltavam.
-function onsets(s) {
+export function onsets(s) {
   const still = held(s);
   const flux = even(s.flux), wide = even(s.wide), near = smooth(s.sum, Math.floor(FPS * 8)), least = 0.004 * percentile(s.sum, 95);
   const tops = f => {
@@ -129,7 +129,7 @@ function onsets(s) {
 
 /* ------------------------------------------------ andamento */
 
-function findBeats(flux) {
+export function findBeats(flux, check = p => p) {          // check: outra opinião sobre o período, em quadros
   const n = flux.length, f = new Float64Array(n);
   let mean = 0;
   for (const x of flux) mean += x / n;
@@ -146,6 +146,7 @@ function findBeats(flux) {
     if (v > top) { top = v; period = lag; }
   }
   if (FPS * 60 / period < 95) period /= 2;                  // balada ou meio tempo: a colcheia vira batida
+  period = check(period);
   const lo = Math.floor(period * 0.75), hi = Math.floor(period * 1.33), cost = [];
   for (let d = lo; d <= hi; d++) cost.push(-600 * Math.log(d / period) ** 2);
   const score = new Float64Array(n), back = new Int32Array(n).fill(-1);
@@ -174,7 +175,7 @@ function refine(b) {                                        // tira o tremor de 
   });
 }
 
-function grid(b) {                                          // instante de cada batida em ms; a primeira fica no zero
+export function grid(b) {                                          // instante de cada batida em ms; a primeira fica no zero
   const gaps = b.slice(1).map((x, i) => x - b[i]), per = percentile(gaps, 50), first = [];
   for (let x = b[0] - per; x > -per / 2; x -= per) first.unshift(x);
   const ms = [...first, ...b].map(x => Math.max(0, x * 1000 / FPS));

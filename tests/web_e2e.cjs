@@ -88,6 +88,9 @@ async function begin(p, title, diff, lanes, speed = '1.0x') {
 const part = (id, x) => { const raw = fs.readFileSync(path.join(SONGS, `songs/${id}.mp3`)); return raw.subarray(0, Math.floor(raw.length * x)); };      // só o começo: converte mais depressa
 const at = (p, ms) => p.waitForFunction(t => guitarrero.now() > t, ms, { timeout: 70000 });
 const shot = (p, n) => p.screenshot({ path: path.join(OUT, `${n}.png`) });
+// Segura a conversão no começo, para o teste agir durante ela; free() deixa seguir. Sem isso, numa máquina rápida ela acaba antes
+const hold = p => p.evaluate(() => { const W = Worker, wait = []; window.Worker = class extends W { postMessage(...a) { wait.push(() => super.postMessage(...a)); } }; window.free = () => { window.Worker = W; for (const go of wait) go(); }; });
+const free = p => p.evaluate(() => window.free());
 async function together(a, b, mode, song, before) {
   const name = (p, n) => p.click(`#abrir-${mode}`).then(() => p.fill('#apelido', n));
   await name(a, 'Zeca'); await a.click('#criar');
@@ -763,10 +766,10 @@ const cases = {
     await file('nada.mp3', Buffer.from('isto não é música'));
     await p.waitForSelector('#intro [role=alert]');
     assert.match(await p.textContent('#intro [role=alert]'), /não abriu este arquivo/); await shot(p, 'intro-ruim');
-    await file('Trio - Coco Novo.mp3', raw);
+    await hold(p); await file('Trio - Coco Novo.mp3', raw);
     await p.waitForFunction(() => guitarrero.intro.page === 'espera'); await shot(p, 'intro-espera');
     await p.getByRole('button', { name: 'Cancelar' }).click();
-    await p.waitForFunction(() => guitarrero.intro.page === 'musica');
+    await p.waitForFunction(() => guitarrero.intro.page === 'musica'); await free(p);
     assert.strictEqual(await p.locator('#intro [role=alert]').count(), 0, 'cancelar não é erro');
     await p.waitForFunction(() => !document.querySelector('#estudio-escolher').disabled, null, { timeout: 30000 });
     assert.strictEqual(await p.locator('#estudio-lista li').count(), 0, 'cancelada não entra na lista');
@@ -786,12 +789,12 @@ const cases = {
     const phone = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, fresh: true }, p = await open('', phone);
     await p.tap('text=Vamos tocar'); await p.waitForFunction(() => guitarrero.intro.lesson?.now > 2300);
     assert.strictEqual(await p.locator('.licao li').count(), 3); await shot(p, 'intro-treino-dedo');
-    await p.tap('text=Pular treino');
+    await p.tap('text=Pular treino'); await hold(p);
     const [box] = await Promise.all([p.waitForEvent('filechooser'), p.tap('text=Escolher a música')]);
     await box.setFiles({ name: 'Trio - Coco Novo.mp3', mimeType: 'audio/mpeg', buffer: part('coco-do-lobisomem', 0.4) });
     await p.waitForFunction(() => guitarrero.intro.page === 'espera');
     await p.getByRole('button', { name: 'Pular' }).tap();     // no meio da conversão: ela segue sozinha, e o jogo avisa
-    assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'menu');
+    assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'menu'); await free(p);
     await p.waitForSelector('.folheto', { timeout: 60000 }); assert.match(await p.textContent('.folheto'), /Tá pronta!.*Coco Novo/); await shot(p, 'intro-aviso');
     await p.tap('.folheto button'); assert.strictEqual(await p.locator('.folheto').count(), 0);
     const q = await open('', phone);

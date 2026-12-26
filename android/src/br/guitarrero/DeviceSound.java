@@ -31,7 +31,7 @@ final class DeviceSound implements Sound {
         this.ctx = ctx;
         AudioAttributes game = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         pool = new SoundPool.Builder().setMaxStreams(6).setAudioAttributes(game).build();
-        for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover"})
+        for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "fim", "cem"})
             try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
     }
 

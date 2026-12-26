@@ -1,7 +1,9 @@
-"""Proposta das luas da #22, só para escolher: python3 tools/moons.py -> docs/propostas/luas.png e luas.webp
+"""As luas do manche (#22), com o relevo e a luz de pins.py: python3 tools/moons.py -> web/assets/luas.webp
 
-Três desenhos de meia-lua e lua cheia, com o relevo e a luz de pins.py. Nada daqui entra no jogo antes de o dono decidir.
+Quatro quadros de 256x256: meia-lua e lua cheia deitadas na esteira, e as duas de frente, para a hora do giro. O dono escolheu a prata cravejada;
+as outras duas da proposta (docs/propostas/) saem com: python3 tools/moons.py proposta
 """
+import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -110,7 +112,16 @@ def sheet(art, k):
     return o.convert("RGB")
 
 
-if __name__ == "__main__":
+def game():
+    """A folha que o jogo usa. A meia-lua deitada tem 192 de altura e fica no alto do quadro."""
+    o = Image.new("RGBA", (1024, 256))
+    with ProcessPoolExecutor(4) as ex:
+        for i, im in enumerate(ex.map(make, [("prata", f, u) for u in (False, True) for f in (False, True)])):
+            o.paste(im, (i * 256, 0))
+    o.save(F / "luas.webp", quality=88, alpha_quality=90, method=6)
+
+
+def proposal():
     j = [(s, f, u) for s, _ in STYLES for f in (False, True) for u in (False, True)]
     with ProcessPoolExecutor(4) as ex:
         art = dict(zip(j, ex.map(make, j)))
@@ -119,3 +130,7 @@ if __name__ == "__main__":
     sheet(art, .8).quantize(200, dither=Image.Dither.FLOYDSTEINBERG).save(out / "luas.png", optimize=True)
     fr = [sheet(art, k).resize((840, 758), Image.Resampling.LANCZOS) for k in [*np.linspace(.03, 1, 18), 1, 1, 1]]
     fr[0].save(out / "luas.webp", save_all=True, append_images=fr[1:], duration=55, loop=0, quality=72, method=6)
+
+
+if __name__ == "__main__":
+    proposal() if sys.argv[1:] == ["proposta"] else game()

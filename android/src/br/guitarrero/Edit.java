@@ -171,6 +171,19 @@ final class Edit {
         l.set(i, new int[] {l.get(i)[0], len, l.get(i)[2]});
         return with(d, l);
     }
+    /** As notas de from até antes de to, contadas de from; a longa não passa do fim do trecho. */
+    List<int[]> copy(int d, int from, int to) {
+        List<int[]> l = new ArrayList<>();
+        for (int[] n : notes[d]) if (n[0] >= from && n[0] < to) l.add(new int[] {n[0] - from, Math.min(n[1], to - n[0]), n[2]});
+        return l;
+    }
+    /** Põe o trecho copiado em tick, no lugar do que havia nos len ticks dali em diante. */
+    Edit paste(int d, int tick, int len, List<int[]> clip) {
+        List<int[]> l = new ArrayList<>();
+        for (int[] n : notes[d]) if (n[0] < tick || n[0] >= tick + len) l.add(n);
+        for (int[] n : clip) if (tick + n[0] <= end) l.add(new int[] {tick + n[0], n[1], n[2]});
+        return with(d, l);
+    }
     /** Refaz Fácil, Médio e Difícil a partir do Expert. */
     Edit ease() {
         int[][][] all = Arrays.copyOf(grid.easier(notes[3]), 4);
@@ -181,7 +194,7 @@ final class Edit {
     /* ---------------------------------------------- ajuda da tela (Desk) */
 
     int end() { return end; }
-    double ms(int tick) { return grid.timeAt(tick); }
+    double ms(double tick) { return grid.timeAt(tick); }
     double tick(double ms) { return grid.tickAt(ms); }
 
     /** A nota encostada em tick, ou null. */

@@ -2,6 +2,7 @@ package br.guitarrero;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.List;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -18,6 +19,8 @@ final class Desk {
     JSONObject chart;                                       // o que está guardado
     boolean dirty;
     private Edit was;
+    List<int[]> clip;                                       // o trecho copiado, e quantos ticks ele ocupa; cola em qualquer dificuldade
+    private int clipLen;
     private Step live;                                      // o que o dedo está arrastando
     final ArrayDeque<Step> past = new ArrayDeque<>(), future = new ArrayDeque<>();
 
@@ -118,6 +121,29 @@ final class Desk {
         return true;
     }
 
+    // Quantos compassos já começaram na escolha, e onde começou o de agora
+    private int[] bars() throws JSONException { return Library.ints(chart.getJSONArray("bars")); }
+    private static int begun(int[] bars, int tick) { int k = 0; for (int b : bars) if (b * Transcriber.RES <= tick) k++; return k; }
+    /** Copia n compassos, do que tem a escolha em diante. Devolve quantas notas; sem nenhuma, fica a cópia de antes. */
+    int copy(int n) throws JSONException {
+        int[] b = bars();
+        int k = begun(b, tick), from = k > 0 ? b[k - 1] * Transcriber.RES : 0, to = k + n - 1 < b.length ? b[k + n - 1] * Transcriber.RES : doc.end();
+        List<int[]> l = doc.copy(d, from, to);
+        if (!l.isEmpty()) { clip = l; clipLen = to - from; }
+        return l.size();
+    }
+    /** Cola do começo deste compasso em diante, no lugar do que havia. */
+    boolean paste() throws JSONException {
+        if (clip == null) return false;
+        int[] b = bars();
+        int k = begun(b, tick), from = k > 0 ? b[k - 1] * Transcriber.RES : 0;
+        if (!to(doc.paste(d, from, clipLen, clip))) return false;
+        tick = from;
+        return true;
+    }
+
+    /** O dedo se perdeu no meio do arrasto: nada muda. */
+    void let() { live = null; }
     void pick(int d) { this.d = d; live = null; }
     /** Fácil, Médio e Difícil saem do Expert. */
     boolean ease() { Edit next = doc.ease(); return to(Arrays.deepEquals(next.notes, doc.notes) ? doc : next); }

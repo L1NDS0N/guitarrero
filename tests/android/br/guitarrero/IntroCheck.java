@@ -30,7 +30,7 @@ final class IntroCheck {
     private static void press(Check.Phone p, String page) throws Exception { p.until(() -> p.g.intro.page.equals(page), 16, "tela " + page + ", ficou em " + p.g.intro.page); }
 
     /** Toca o passo certo: aperta na hora, segura as compridas e arrasta para onde a seta aponta. */
-    private static void lesson(Check.Phone p, int at, boolean pad) {
+    static void lesson(Check.Phone p, int at, boolean pad) {
         int[] button = {0, 1, 2, 3, 4};
         for (int i = 0; i < 2000 && p.g.intro.lesson != null && p.g.intro.lesson.at == at; i++) {
             Intro.Lesson l = p.g.intro.lesson;

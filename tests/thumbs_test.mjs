@@ -4,11 +4,11 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { thumbs, sideOf, swipe, toward, IN, UP, OUT, DOWN } from '../web/js/thumbs.js';
-import { Play, LANES } from '../web/js/game.js';
+import { Play, LANES, masks } from '../web/js/game.js';
 
 const load = f => JSON.parse(fs.readFileSync(new URL(f, import.meta.url))), DIR = new URL('songs/charts/', import.meta.url);
 const SONGS = [['gruta', load('../shared/charts/na-gruta-do-rei-da-montanha.json')], ...fs.readdirSync(DIR).map(f => [f, load('songs/charts/' + f)])];
-const fit = (c, d, lanes, touch, late = 0) => thumbs(c.notes[d].map(n => ({ ms: n[0] + late, sus: n[1], mask: n[3 + LANES.indexOf(lanes)] })), lanes, d, touch);
+const fit = (c, d, lanes, touch, late = 0) => { const m = masks(c.notes[d], lanes); return thumbs(c.notes[d].map((n, i) => ({ ms: n[0] + late, sus: n[1], mask: m[i] })), lanes, d, touch); };
 const arrows = l => l.filter(n => n.pull).map(n => [n.pull, !!n.soft]), dirs = l => l.flatMap(n => n.pull?.filter(d => d) ?? []);
 
 export function check() {

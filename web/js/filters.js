@@ -149,14 +149,19 @@ const VOICES = {
       return flame.step(low.step(s.step(x, 0.8 + 0.045 * w))) * (1 + 0.25 * w) + now * pop * rnd();
     };
   },
-  radio(rate) {
-    const e = [new Eq(rate, 'high', 420), new Eq(rate, 'high', 420), new Eq(rate, 'low', 2700), new Eq(rate, 'low', 2700)], horn = new Eq(rate, 'peak', 1500, 1.2, 5);
-    let pop = 0;
+  radio(rate) {                                                                      // o rádio no fundo da água: abafado, com corpo de caixa e a sintonia ondulando devagar
+    const cut = new Eq(rate, 'high', 180), box = new Eq(rate, 'peak', 420, 1.3, 6), water = new Delay(rate, 0.01), dial = new Eq(rate, 'band', 1900, 1.4);
+    const deep = [new Eq(rate, 'low', 1300, 0.6), new Eq(rate, 'low', 1300, 1.2)];
+    let t = 0, pop = 0;
     return (x, env, rnd, now) => {
-      pop = rnd() > 1 - 10 / rate ? 1.2 : pop * (1 - 2500 / rate);
-      let y = Math.tanh(x / env * 1.8) + 0.14 * rnd() + pop * rnd();                 // o chiado só existe enquanto o botão está apertado
-      for (const f of e) y = f.step(y);
-      return now * Math.tanh(horn.step(y) * 1.2);
+      const w = 0.7 * Math.sin(TAU * 0.7 * t / rate) + 0.3 * Math.sin(TAU * 1.9 * t / rate);
+      if (t++ % 64 === 0) { deep[1].tune('low', 1300 + 250 * w, 1.2); dial.tune('band', 1900 + 500 * w, 1.4); }
+      pop = rnd() > 1 - 8 / rate ? 1 : pop * (1 - 2500 / rate);
+      water.push(cut.step(Math.tanh(x / env * 1.3)));
+      let y = box.step(water.at(rate * (0.0002 + 0.0008 * (1 + w))));
+      for (const f of deep) y = f.step(y);
+      const hiss = dial.step(rnd() + 3 * pop * rnd()) * 0.14 * (1.2 - 0.6 * w);      // o chiado só existe enquanto alguém fala, e cresce quando a voz afunda
+      return now * (Math.tanh(y * 0.9) * (1 + 0.12 * w) + hiss);
     };
   },
 };

@@ -29,6 +29,7 @@ final class PadsCheck {
         p.g.pad(0, true); p.g.pad(0, false);                // já com o controle na mão: as notas não viram as do dedo
         p.g.open("coco-do-lobisomem", 3, lanes, 1);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+        p.until(() -> p.snd.on, 16, "entrada");              // antes disso, qualquer botão só pula a entrada
     }
     interface Fret { void go(int color, boolean down); }
     /** Toca a música inteira pelas cores. A cada nota, antes, extra. */

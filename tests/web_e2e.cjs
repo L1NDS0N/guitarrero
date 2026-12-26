@@ -59,7 +59,7 @@ async function open(query = '', opts = {}) {
   mine.getStore()?.push(ctx);
   p.errors = []; p.urls = [];
   p.on('console', m => m.type() === 'error' && !m.location().url.startsWith('https://lrclib.net') && p.errors.push(m.text()));
-  p.on('pageerror', e => p.errors.push(e.message));
+  p.on('pageerror', e => p.errors.push(process.env.CASO ? e.stack : e.message));
   p.on('request', r => p.urls.push(new URL(r.url()).pathname));
   await p.route('https://lrclib.net/**', r => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, json: {} }));     // nenhum teste usa a internet
   // Travadas da tela ou do relógio da música, para explicar uma nota perdida: [momento, tela parou, relógio pulou]
@@ -286,6 +286,27 @@ const cases = {
     assert(await q.evaluate(() => { const e = document.querySelector('.escolha'); return document.querySelector('#lista').getBoundingClientRect().bottom <= e.getBoundingClientRect().bottom; }), 'lista passa do quadro');
     assert.deepStrictEqual(q.errors, []);
     return [p, 'toque acerta a nota; menu cabe deitado e em pé'];
+  },
+  async entrada() {                                         // corre antes do som, pula sem valer como nota, e o recomeço é curto
+    const p = await open(''), now = q => q.evaluate(() => guitarrero.now()), busy = q => q.evaluate(() => document.body.hasAttribute('data-entrada'));
+    await begin(p, 'Baião do Quintal', 'Expert', 5);
+    assert(await now(p) < -1000 && await busy(p), 'a entrada não correu antes do som');
+    await shot(p, 'entrada');
+    await p.keyboard.press('KeyF');
+    await p.waitForFunction(() => guitarrero.now() > -700);
+    assert.strictEqual((await stat(p)).misses, 0);
+    await at(p, 800);
+    assert(!await busy(p), 'os botões não voltaram antes da primeira nota');
+    await p.keyboard.press('Escape');
+    await p.locator('[data-in=pausa] .recomecar').click();
+    await p.waitForFunction(() => guitarrero.screen === 'jogo');
+    const again = await now(p);
+    assert(again > -300, `recomeço com a entrada inteira: ${again}`);
+    const q = await open('', { reducedMotion: 'reduce' });
+    await begin(q, 'Baião do Quintal', 'Expert', 5);
+    assert(await now(q) > -300, 'menos movimento com a entrada inteira');
+    assert.deepStrictEqual(q.errors, []);
+    return [p, 'antes do som, pula sem errar nota, recomeço curto e menos movimento'];
   },
   async arrastar() {                                        // combinações com dois dedos de verdade: aperta e arrasta
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -629,16 +650,16 @@ const cases = {
     await p.waitForFunction(() => { const n = guitarrero.play.notes; return n.filter((o, i) => o.st === 2 && n[i + 1]?.ms - o.ms > 320 && o.ms - n[i - 1]?.ms > 320).length > 1; }, null, { timeout: 30000 });   // erros longe de outra nota, para ler a cor na barra
     await p.evaluate(() => { guitarrero.play.auto = true; }); await p.waitForTimeout(1500);
     await shot(p, 'acordes');
-    // Em cada nota que passou, a cor da barra naquele ponto: viva no acerto, apagada no erro (o fundo atravessa um pouco)
-    const sat = await p.evaluate(len => {
-      const { play } = guitarrero, d = document.querySelector('#jogo').getContext('2d').getImageData(0, 5, 640, 1).data, r = { hit: [], miss: [] };
+    // Em cada nota dos últimos segundos, a cor da barra que corre naquele ponto: viva no acerto, apagada no erro. A medida é a de drawBar, em hud.js
+    const sat = await p.evaluate(() => {
+      const { play } = guitarrero, d = document.querySelector('#jogo').getContext('2d').getImageData(0, 20, 640, 1).data, r = { hit: [], miss: [] };
       for (const o of play.notes.slice(0, play.first)) {
-        const x = Math.round(7 + o.ms / len * (592 - 6) + 3), v = [-1, 0, 1].map(k => { const c = [...d.slice((x + k) * 4, (x + k) * 4 + 3)]; return Math.max(...c) - Math.min(...c); });
-        if (play.notes.some(q => q !== o && Math.abs(q.ms - o.ms) / len * 592 < 4)) continue;   // coladas: uma cobre a outra
+        const x = Math.round(320 + 521 / 2 - 7 - (play.now - o.ms) / 15000 * 507 + 1.7), v = [-1, 0, 1].map(k => { const c = [...d.slice((x + k) * 4, (x + k) * 4 + 3)]; return Math.max(...c) - Math.min(...c); });
+        if (x < 70 || play.notes.some(q => q !== o && Math.abs(q.ms - o.ms) / 15000 * 507 < 10)) continue;   // já saiu da barra, ou coladas: uma cobre a outra
         r[o.st === 1 ? 'hit' : 'miss'].push(o.st === 1 ? Math.max(...v) : Math.min(...v));
       }
       return r;
-    }, JSON.parse(fs.readFileSync(path.join(SONGS, 'catalog.json'))).songs.find(s => s.id === ch.id).length_ms);
+    });
     const mid = a => a.sort((x, y) => x - y)[a.length >> 1];
     assert(sat.hit.length > 5 && sat.miss.length > 0 && mid(sat.hit) > 90 && mid(sat.miss) < 45, `barra: ${JSON.stringify(sat)}`);
     await p.keyboard.press('Escape');
@@ -945,7 +966,7 @@ const cases = {
     assert.strictEqual(JSON.stringify((await kept()).chart), JSON.stringify(k.chart), 'sair sem salvar não guarda');
     // Tocada como as outras, com as notas dela; e no disco, o mesmo mapa
     await p.click('#abrir-disco');
-    assert(await p.getByLabel('Coco', { exact: false }).first().isChecked());
+    assert(await p.locator('#disco-lista input').first().isChecked());
     await p.click('#disco-fazer');
     await p.waitForSelector('#disco-baixar:not([hidden])', { timeout: 60000 });
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('#disco-baixar')]), zip = path.join(OUT, 'editado.zip'), dir = path.join(OUT, 'editado');

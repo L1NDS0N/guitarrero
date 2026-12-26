@@ -1,8 +1,10 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
-import { loadArt, logo, fit, pace, sharpness, keepSharp, W, H } from './art.js';
+import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
 import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView } from './view.js';
 import { Play } from './game.js';
+import { PRE, OPENS, FULL, AGAIN, NONE, FADE, stageAt, countAt, drawCount, drawPlaza, drawDark } from './entrance.js';
+import { shut, lintel } from './hud.js';
 import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
 import { Net } from './net.js';
@@ -29,10 +31,11 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, buzz: true, hum: true, ...saved };
+const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, ...saved };
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
+let entry = NONE, skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let net = null, room = null, match = null, mate = null, ghost = null, voice = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
 /* ------------------------------------------------ telas */
@@ -137,7 +140,7 @@ function choices(box, names, key, after) {
 async function begin() {
   if (!sel?.notes[opt.diff] || loading) return;
   await load(sel);
-  if (chart && screen === 'carregando' && !loading && $('#carga-erro').hidden) restart();
+  if (chart && screen === 'carregando' && !loading && $('#carga-erro').hidden) restart(FULL);
 }
 
 // Baixa notas e áudio; devolve true quando a música está pronta
@@ -185,7 +188,7 @@ const OPTIONS = [                                           // chave, nome, expl
   ['bar', 'Barra de notas', 'O que você já tocou, no topo'], ['lyrics', 'Letra', 'Os versos no tempo da música'],
   ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
   ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', 'Na batida, no erro e nas viradas'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
-  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'],
+  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'],
   ...touch ? [['split', 'Só com os polegares', 'Duas notas juntas, uma de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
 function drawOptions() {
@@ -216,7 +219,8 @@ function setupOptions() {
 }
 
 let trial = null;                                           // teste do editor: { diff, start, end, sel }, dali em diante e sem recorde
-function restart() {
+function restart(how = AGAIN) {
+  entry = trial ? NONE : opt.calm ? FADE : how; skipped = ending = null;
   const lanes = match?.lanes ?? opt.lanes;
   play = new Play(chart, match?.diff ?? trial?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.split, easy: opt.pulls }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
@@ -237,14 +241,14 @@ function restart() {
   if (match) {                                              // medido só agora: preparar a partida também leva tempo
     const wait = match.at - net.now() - snd.latency();
     snd.start(Math.max(0, 80 - wait), wait);
-  } else snd.start(trial?.start ?? 0);
+  } else snd.start(trial?.start ?? 0, entry === FULL ? PRE : 0);
   if (!match && ranked()) net.send({ t: 'begin', song: sel.id, diff: opt.diff, lanes });
   show('jogo');
 }
 
 let pausedAt = 0;
 function pause() {
-  if (screen !== 'jogo' || match) return;
+  if (screen !== 'jogo' || match || ending) return;
   feel.stop();
   pausedAt = Math.max(0, snd.position());
   snd.stop();
@@ -287,12 +291,22 @@ function setupFix() {
 }
 function resume() {
   input.reset(opt.lanes);
+  entry = NONE;
   snd.start(pausedAt);
   show('jogo');
 }
 function toMenu(name) { if (trial) return endTrial('Teste parado.'); snd.stop(); play = null; snd.ambience(true); drawList(); show(name === 'menu' ? name : 'musicas'); }
 
+/** Acabou a música: a cortina fecha (depressa, se perdeu) e vem o resultado. Na sala o resultado não espera. */
+function close(failed) {
+  if (match || trial || opt.calm) return finish(failed);
+  feel.stop(); snd.stop();
+  document.body.setAttribute('data-entrada', '');
+  ending = { failed, t: performance.now(), now: play.now, ms: failed ? 500 : 1200 };
+}
 function finish(failed) {
+  document.body.removeAttribute('data-entrada');
+  ending = null; ended = performance.now();
   if (failed) feel.fail(play.now); else feel.stop();
   snd.stop();
   if (trial) return endTrial(`Teste: ${play.hits} de ${play.hits + play.misses} notas${failed ? ', e a fogueira apagou' : ''}.`);
@@ -367,11 +381,21 @@ function frame(t) {
   }
   pace(t);
   fit(yardGL() ? [$('#quintal'), canvas] : [canvas], screen !== 'jogo');
-  c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  const u = canvas.height / H;
+  c.setTransform(u, 0, 0, u, side() * u, 0);
+  c.clearRect(-side(), 0, W + 2 * side(), H);
   c.imageSmoothingEnabled = yardGL();
   if (screen === 'jogo') {
     const now = snd.position() - opt.offset, { held, down, cmds, swipes } = input.read();
+    if (ending) return drawEnd(t);
     if (!snd.running() && !match) return pause();
+    const st = { ...stageAt(entry, now, skipped), calm: opt.calm };
+    document.body.toggleAttribute('data-entrada', !st.words);
+    if (st.plaza && st.e < OPENS && (down || cmds.some(k => k === 'star'))) {     // pular: direto à cortina abrindo; o toque não vale como nota
+      input.reset(play.lanes);
+      if (match) skipped = now; else snd.start(0, PRE - OPENS);
+      return;
+    }
     play.step(now, held, down, swipes);
     if (cmds.includes('star')) play.star();
     snd.wide(play.spOn);
@@ -379,20 +403,35 @@ function frame(t) {
     chart.barSet ??= new Set(chart.bars);
     feel.step(bi, chart.beats[bi], chart.barSet.has(bi), now, play);
     const glow = play.spOn ? [90, 190, 255] : boardColor(mended, now)?.split(',').map(Number) ?? [255, 170, 60];
-    drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
-    drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
-    feel.draw(c, now, glow);
     const len = (match?.song ?? sel).length_ms;
-    drawHud(c, play, now, len, touch ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate);
+    if (st.plaza < 1) {
+      drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
+      drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
+      feel.draw(c, now, glow);
+      drawHud(c, play, now, len, touch ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
+      const n = countAt(now, cat.lead_ms);
+      if (n && entry !== NONE) drawCount(c, n, now, cat.lead_ms);
+    }
+    if (st.plaza) drawPlaza(c, st, touch, shown.bar);
+    if (st.dark) drawDark(c, st.dark);
     if (match) netFrame(t, cmds.includes('pause'));
     if (screen !== 'jogo') return;
-    if (play.failed) finish(true);
-    else if (now >= Math.min(len - 300, trial?.end ?? Infinity)) finish(false);
+    if (play.failed) close(true);
+    else if (now >= Math.min(len - 300, trial?.end ?? Infinity)) close(false);
     else if (cmds.includes('pause') || cmds.includes('blur')) pause();
   } else {
     menuPad();
     drawYard(c, t, { beat: t / 520, mult: 3, star: false, menu: true, fail: screen === 'fim' && play?.failed });
+    const k = (t - ended) / 700;                            // depois do resultado, a cortina abre de novo por trás
+    if (screen === 'fim' && !match && !opt.calm && k < 1) { shut(c, Math.max(0, k) ** 2 * 1.3 - 0.0001); lintel(c); }
   }
+}
+function drawEnd(t) {
+  const { failed, now, ms } = ending, k = Math.min(1, (t - ending.t) / ms), len = (tune ?? sel).length_ms;
+  drawYard(c, t, { beat: beatOf(now), mult: 1, star: false, scared: failed, sing: false });
+  drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
+  drawHud(c, play, now, len, null, null, { calm: false, fall: 1, open: 1 - k * k * (3 - 2 * k), words: false });
+  if (k >= 1) finish(failed);
 }
 
 /* ------------------------------------------------ on-line */
@@ -473,7 +512,7 @@ const onNet = {
     ghost = new Ghost(); sentN = 0;
     if (await load(song) && match === me) { $('#carga-nome').textContent = `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
   },
-  go: m => { if (match && chart) { quitAt = 0; match.at = m.at; restart(); } },
+  go: m => { if (match && chart) { quitAt = 0; match.at = m.at; restart(FULL); } },
   ice: m => voice.signal(m), rtc: m => voice.signal(m),
   state: m => { mateState(m); if (match && play && m.team !== undefined) play.rock = m.team; },
   team: m => { if (match && play) play.rock = m.rock; },
@@ -826,13 +865,14 @@ function setupDisc() {
 /* ------------------------------------------------ toque */
 
 function toCanvas(e) {
-  const r = canvas.getBoundingClientRect(), k = Math.min(r.width / W, r.height / H);
+  const r = canvas.getBoundingClientRect(), k = Math.min(r.width / (W + 2 * side()), r.height / H);
   return [(e.clientX - r.left - (r.width - W * k) / 2) / k, (e.clientY - r.top - (r.height - H * k) / 2) / k];
 }
 canvas.addEventListener('pointerdown', e => {
   if (screen !== 'jogo') return;
   const [x, y] = toCanvas(e);
-  if (x > 555 && y > 120 && y < 272) return input.cmds.push('star');
+  if (document.body.hasAttribute('data-entrada')) return input.cmds.push('star');
+  if (x > Math.max(555, W + side() - 140) && y > 66 && y < 215) return input.cmds.push('star');
   const l = y > 150 ? laneAt(x, play.lanes) : null;
   if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
   e.preventDefault();

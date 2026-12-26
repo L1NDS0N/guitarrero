@@ -1,22 +1,20 @@
-// Esteira em perspectiva, notas e painel (placa, garrafa e manômetro).
+// Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
 import { UP, sideOf } from './thumbs.js';
 import { spr, turn, strip, glow, W, H } from './art.js';
 import { drawWood, RAIL } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
-import { chordAt, chordColor, boardColor } from './chords.js';
-import { APPROACH, SP, HOPO, SP_MIN, SP_MAX, ROCK_MAX } from './game.js';
-import { face } from './perfil.js';
+import { boardColor } from './chords.js';
+import { drawStage, medals, props, resetHud, INK as COLOR, PICK } from './hud.js';
+import { APPROACH, SP, HOPO } from './game.js';
 
 const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
-const COLOR = ['40,230,80', '255,50,50', '255,220,40', '60,130,255', '255,145,30', '186,70,255'];
-const PICK = { 2: [0, 3], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5] };   // cor de cada pista
 const LANE_W = { 2: 88, 4: 66, 5: 60, 6: 55 };
 // O que a pessoa liga e desliga na tela Opções
 export const shown = { bar: true, chords: true, tint: true, strings: true };
-let chords = [], bar = null;
+let chords = [];
 export const setChords = l => { chords = l ?? []; };
-const top = () => shown.bar ? 9 : 0, hasChords = () => shown.chords && chords.length > 0;
-let needle = 500, msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
+const hasChords = () => shown.chords && chords.length > 0;
+let msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
 
 export const say = (text, t) => { msg = { text, t, lines: null }; };          // frase comprida fica mais tempo
 export const saying = () => msg.text;
@@ -29,10 +27,10 @@ export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?
 function drawLyrics(c, now) {                               // verso atual e, em tom suave, o próximo
   if (lyrics[lyrI - 1]?.[1] > now) lyrI = 0;
   while (lyrI < lyrics.length && now >= lyrics[lyrI][1]) lyrI++;
-  const cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
-  const line = (s, y, size, color) => { c.font = `${size}px "Germania One"`; text(c, s, W / 2, y, size * Math.min(1, 470 / c.measureText(s).width), color, 'center'); };
-  if (on) line(cur[2], 18 + top(), 19, '#fff3cf');
-  if (next && next[0] - now < 6000) line(next[2], 37 + top(), 15, '#b9aca0');
+  const x = W / 2 + (hasChords() ? 41 : 0), room = hasChords() ? 310 : 400, cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
+  const line = (s, y, size, color) => { c.font = `${size}px "Germania One"`; text(c, s, x, y, size * Math.min(1, room / c.measureText(s).width), color, 'center'); };
+  if (on) line(cur[2], 43, 19, '#fff3cf');
+  if (next && next[0] - now < 6000) line(next[2], 60, 15, '#b9aca0');
 }
 
 function drawMsg(c, star) {
@@ -45,34 +43,8 @@ function drawMsg(c, star) {
     if (width(msg.text) > 330) for (let i = 1, best = Infinity; i < w.length; i++) { const m = Math.max(...cut(i).map(width)); if (m < best) { best = m; msg.lines = cut(i); } }
     msg.fit = Math.min(1, 360 / Math.max(...msg.lines.map(width)));
   }
-  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = 44 + top() + (lyrics.length ? 18 : 0) + (hasChords() ? 24 : 0) - Math.max(0, age - life + 400) / (lyrics.length ? 80 : 20);
+  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = 54 + (lyrics.length ? 33 : hasChords() ? 24 : 0) - Math.max(0, age - life + 400) / (lyrics.length ? 80 : 20);
   msg.lines.forEach((s, i) => text(c, s, W / 2, y + i * 21 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
-}
-// Cinco acordes: dois que passaram, sem cor; o de agora, maior; os dois próximos, já coloridos
-function drawChords(c, now) {
-  const i = chordAt(chords, now), y = (lyrics.length ? 58 : 20) + top();
-  [[-2, -78, 11, 0.45], [-1, -45, 12, 0.7], [0, 0, 23, 1], [1, 49, 14, 1], [2, 84, 13, 0.85]].forEach(([d, x, size, a]) => {
-    const h = chords[i + d];
-    if (!h || (i < 0 && d < 1)) return;
-    c.globalAlpha = a;
-    text(c, h[1], W / 2 + x, y, size, d < 0 ? '#b5aaa2' : `rgb(${chordColor(h[1])})`, 'center');
-    c.globalAlpha = 1;
-  });
-}
-
-// Barra de notas: cada uma aparece depois de tocada, na cor da pista ou cinza se errou. Só desenha o que é novo.
-const BAR = { x: 7, y: 3, w: 592, h: 9, k: 2 };
-function drawBar(c, p, now, len) {
-  if (bar?.p !== p) { const cv = new OffscreenCanvas(BAR.w * BAR.k, BAR.h * BAR.k); bar = { p, cv, g: cv.getContext('2d'), i: 0 }; }
-  const { g, cv } = bar, at = ms => Math.min(1, Math.max(0, ms / len)) * (BAR.w - 6) + 3;
-  for (; bar.i < p.first; bar.i++) {
-    const o = p.notes[bar.i], on = [...Array(p.lanes).keys()].filter(l => o.mask >> l & 1), h = (cv.height - 6) / on.length;
-    on.forEach((l, j) => { g.fillStyle = o.st === 1 ? `rgb(${COLOR[PICK[p.lanes][l]]})` : '#77706f'; g.fillRect(at(o.ms) * BAR.k - 1.5, 3 + j * h, 3, h - (on.length > 1 ? 1 : 0)); });
-  }
-  c.fillStyle = 'rgba(14,9,20,.42)'; c.strokeStyle = 'rgba(214,190,160,.34)'; c.lineWidth = 0.75;
-  c.beginPath(); c.roundRect(BAR.x, BAR.y, BAR.w, BAR.h, BAR.h / 2); c.fill(); c.stroke();
-  c.globalAlpha = 0.8; c.drawImage(cv, BAR.x, BAR.y, BAR.w, BAR.h); c.globalAlpha = 1;
-  c.fillStyle = '#fff1cf'; c.beginPath(); c.arc(BAR.x + at(now), BAR.y + BAR.h / 2, 3, 0, 7); c.fill();
 }
 const zAt = d => 1 + d * DEPTH;
 const yAt = z => HY + FAR / z;
@@ -268,84 +240,17 @@ export function text(c, s, x, y, size, color, align = 'left', font = 'Germania O
   c.fillStyle = color; c.fillText(s, x, y);
 }
 
-export const POWER_ART = { breu: 'POW_BREU', corda: 'POW_CORDA', susto: 'LOBO0' };
-
-// Placar da outra pessoa da sala
-function drawMate(c, p, mate) {
-  spr(c, 'SIGN', 4, 184, 130, 86);
-  c.font = '13px "Germania One"';
-  const dressed = mate.talking && mate.voice;             // falando com filtro: o rosto e o nome dele
-  let name = dressed || mate.name;
-  while (c.measureText(name).width > 108) name = `${name.replace(/\.{3}$/, '').slice(0, -1).trim()}...`;
-  text(c, name, 14, 200, 13, dressed ? '#9fe06a' : mate.online ? '#ffe6b0' : '#a89a8a');
-  if (!mate.online) c.globalAlpha = 0.45;
-  face(c, dressed ? mate.mask : mate.pic, 12, 209, 38);
-  c.globalAlpha = 1;
-  if (mate.talking) for (let i = 0; i < 3; i++) { const h = 5 + 4 * Math.abs(Math.sin(performance.now() / 90 + i * 1.7)); c.fillStyle = '#9fe06a'; c.fillRect(108 + i * 5, 241 - h / 2, 3, h); }
-  text(c, mate.score.toLocaleString('pt-BR'), 122, 226, 14, '#ffe6b0', 'right');
-  text(c, mate.online ? `${mate.mult}x` : 'caiu', 56, 241, 14, '#d8c4ae', 'left');
-  if (p.mode === 'dupla') text(c, `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`, 16, 177, 13, '#ffd36a');
-  else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(14, 250, 108, 4); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(14, 250, 108 * mate.rock / ROCK_MAX, 4); }
-}
-
-export function drawHud(c, p, now, len, keys, mate) {
-  if (shown.bar) drawBar(c, p, now, len);
-  else {                                                    // só o pavio: andamento da música
-    const w = W * Math.min(1, Math.max(0, now / len));
-    c.fillStyle = '#8a6a44'; c.fillRect(w, 2, W - w, 2);
-    c.fillStyle = 'rgba(40,26,22,.8)'; c.fillRect(0, 2, w, 2);
-    c.globalCompositeOperation = 'lighter'; glow(c, w, 3, 12, '255,150,50', 0.9); c.globalCompositeOperation = 'source-over';
-  }
-
-  spr(c, 'SIGN', 4, 276, 130, 80);
-  text(c, p.score.toLocaleString('pt-BR'), 122, 293, 15, '#ffe6b0', 'right');
-  const m = `${p.mult}x`, cheer = 1 - (now - p.doubled) / 700;
-  if (cheer > 0 && cheer <= 1) { c.globalCompositeOperation = 'lighter'; glow(c, 34, 318, 46, p.spOn ? '90,180,255' : '255,150,50', cheer * 0.8); c.globalCompositeOperation = 'source-over'; }
-  text(c, m, 14, 326, [26, 26, 26, 22, 17, 14][Math.min(5, m.length)], p.spOn ? '#8fe0ff' : ['#d8c4ae', '#ffe45a', '#8ff078', '#ff9a3c'][Math.min(3, p.level)], 'left', 'Sancreek');
-  if (p.spOn) text(c, 'Fogo Assombrado', 69, 272, 14, '#8fe0ff', 'center');
-  const led = p.leds;
-  for (let i = 0; i < 10; i++) {
-    c.fillStyle = i < led ? (p.spOn ? '#6cc8ff' : '#ff8a2a') : 'rgba(0,0,0,.45)';
-    c.fillRect(66 + i * 5.6, 315, 4, 4);
-  }
-  text(c, p.combo, 122, 332, 15, p.combo >= 50 ? '#ffd24a' : '#e8d8c4', 'right');
-
-  needle += (p.rock - needle) * 0.12;                       // manômetro no barril
-  spr(c, 'METER', 504, 272, 132, 86);
-  if (p.rock < 333 && now % 500 < 250) { c.globalCompositeOperation = 'lighter'; glow(c, 570, 315, 60, '255,40,10', 0.5); c.globalCompositeOperation = 'source-over'; }
-  const a = Math.PI * (1 - needle / ROCK_MAX) + Math.sin(now / 60) * 0.02, cx = 570, cy = 317;
-  c.strokeStyle = '#6a120c'; c.lineWidth = 3.4; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * 38, cy - Math.sin(a) * 26); c.stroke();
-  c.fillStyle = '#20100c'; c.beginPath(); c.arc(cx, cy, 5, 0, 7); c.fill();
-
-  if (mate) drawMate(c, p, mate);
-  if (p.mode === 'duelo') p.powers.forEach((k, i) => {        // feitiços guardados no lugar da garrafa
-    const s = i ? 36 : 50;
-    c.fillStyle = 'rgba(20,8,6,.7)'; c.fillRect(632 - s, 214 - i * 42 - (i ? 0 : 8), s, s);
-    spr(c, POWER_ART[k], 634 - s, 216 - i * 42 - (i ? 0 : 8), s - 4, s - 4);
-  });
-  if (p.mode === 'duelo' && p.powers.length && now % 900 < 600) text(c, 'Solta!', 576, 232, 14, '#ffd36a', 'right');
-  if (p.mode === 'duelo') return drawTail(c, p, now, keys);
-
-  const x = 596, y = 158, ready = p.sp >= SP_MIN || p.spOn, lv = p.sp / SP_MAX * 84;     // garrafa
-  if (ready || p.spFlash) { c.globalCompositeOperation = 'lighter'; glow(c, x + 16, y + 60, 62, '60,150,255', 0.45 + 0.2 * Math.sin(now / 110)); c.globalCompositeOperation = 'source-over'; }
-  spr(c, 'BOTTLE', x, y, 32, 110);
-  c.fillStyle = ready ? 'rgba(90,190,255,.85)' : 'rgba(240,160,50,.85)';
-  c.fillRect(x + 6, y + 104 - Math.min(lv, 64), 20, Math.min(lv, 64));
-  if (lv > 64) c.fillRect(x + 13, y + 104 - lv, 6, lv - 64);
-  c.globalAlpha = 0.72; spr(c, 'ROTULO', x + 7, y + 42, 18, 60); c.globalAlpha = 1;
-  c.globalCompositeOperation = 'lighter'; spr(c, 'GLASS', x, y, 32, 110); c.globalCompositeOperation = 'source-over';
-  spr(c, 'BICA', x + 1, y - 16, 34, 22);
-  if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) text(c, 'Solta!', x + 38, y - 24, 14, '#9fe2ff', 'right');
-
-  drawTail(c, p, now, keys);
+/** stage: fall, quanto as peças já desceram; open, quanto a cortina já abriu; words, se já há letra, acordes e recados. */
+export function drawHud(c, p, now, len, keys, mate, stage) {
+  props.step(now, p, stage.calm);
+  drawStage(c, p, now, len, mate, shown.bar, stage);
+  if (stage.words) drawTail(c, p, now, keys);
 }
 
 function drawTail(c, p, now, keys) {
-  if (now < 0) text(c, Math.min(3, Math.ceil(-now / 1000)), W / 2, 160, 72, '#ffd36a', 'center', 'Sancreek');
   if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center'));
   if (lyrics.length) drawLyrics(c, now);
-  if (hasChords()) drawChords(c, now);
+  if (hasChords()) medals(c, chords, now, lyrics.length ? 145 : W / 2, 47);
   drawMsg(c, p.spOn);
 }
-export function resetView() { bar = null; scroll = 0; lastNow = 0; needle = ROCK_MAX / 2; msg.t = -9999; }
+export function resetView() { resetHud(); scroll = 0; lastNow = 0; msg.t = -9999; }

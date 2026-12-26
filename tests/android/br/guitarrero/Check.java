@@ -73,6 +73,7 @@ public final class Check {
             JSONObject where = new JSONObject(Library.text(asset("atlas.json")));
             Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../teste/atlas.png"))), new Bitmap(ImageIO.read(new File(assets, "../teste/turma.png"))), where,
                 new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
+            a.hud(new Bitmap(ImageIO.read(new File(assets, "../teste/hud.png"))), new JSONObject(Library.text(asset("hud.json"))));
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
@@ -186,6 +187,7 @@ public final class Check {
             double[] now = {0};
             Feel feel = new Feel((ms, k) -> { felt.add((int) now[0]); felt.add(ms); });
             int beat = 0;
+            Props props = new Props();
             Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
@@ -194,11 +196,13 @@ public final class Check {
                 now[0] = s.getDouble(0);
                 while (beat + 1 < beats.length() && beats.getInt(beat + 1) <= now[0]) beat++;
                 feel.step(beat, beats.getInt(beat), bars.toList().contains(beat), now[0], r);
+                props.step(now[0], r, s.getInt(5) == 1);
                 if (k % 50 != 49) continue;
                 JSONArray e = want.getJSONArray(w++);
-                double cords = 0;
+                double cords = 0, ends = 0;
+                for (Rules.Note q : notes) if (q.end != null) for (double x : q.end) ends += Math.max(0, x);
                 for (int l = 0; l < r.lanes; l++) cords = cords * 3 + r.cord[l] + r.cordAt[l] / 1000;
-                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords};
+                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
             }
             must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");
@@ -274,14 +278,14 @@ public final class Check {
         p.step(16);
         p.tap(300, 87 + 33 * p.g.optionsLine() + 15);         // Opções
         must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções");
-        p.tap(400 + 100, 12 + 52 + 94 + 20);                  // Jogar sem ouvir
+        p.tap(400 + 100, 7 + 52 + 2 * 41 + 18);                  // Jogar sem ouvir
         must("1".equals(p.prefs.get("silent")) && p.buzz.isEmpty() && p.g.feel.on && p.g.feel.hum, "ligar no menu");
         p.step(16);
         p.shot("opcoes");
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 12 + 52 + i / 2 * 47 + 20);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 7 + 52 + i / 2 * 41 + 18);
         for (String k : new String[] {"bar", "lyrics", "chords", "tint", "strings"}) must("0".equals(p.prefs.get(k)), "desligar " + k);
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 12 + 52 + i / 2 * 47 + 20);
-        p.tap(400, 12 + 288 + 18);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 7 + 52 + i / 2 * 41 + 18);
+        p.tap(400, 7 + 300 + 18);
         must(p.g.screen == Game.Screen.MENU, "fechar as opções");
         p.buzz.clear();
         for (Library.Song x : p.g.lib.songs) if (x.id.equals("coco-do-lobisomem")) p.g.song = x;
@@ -308,8 +312,8 @@ public final class Check {
         p.step(16);
         p.shot("sem-ouvir-pausa");
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(400 - 270 + 100, 12 + 52 + 141 + 20);               // Vibração
-        p.tap(400, 12 + 288 + 18);
+        p.tap(400 - 270 + 100, 7 + 52 + 3 * 41 + 18);               // Vibração
+        p.tap(400, 7 + 300 + 18);
         must(p.g.screen == Game.Screen.PAUSE, "voltar das opções para a pausa");
         must("0".equals(p.prefs.get("buzz")) && !p.g.feel.on, "desligar na pausa");
         int[] n = {0};
@@ -476,9 +480,9 @@ public final class Check {
         while (p.snd.pos < 9500) p.step(33);
         must(Board.at(p.g.board.lyrics, p.snd.pos).text.startsWith("Vó fechou") && asked.size() == 2, "letra que vem com a música");
         p.shot("letra");
-        p.tap(800 - 167, 27);
+        p.until(() -> p.snd.on, 16, "entrada"); p.tap(800 - Hud.PAUSE_X, Hud.PAUSE_Y);
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(500, 12 + 52 + 20);                            // Letra
+        p.tap(500, 7 + 52 + 18);                            // Letra
         must("0".equals(p.prefs.get("lyrics")) && p.g.board.lyrics.isEmpty(), "desligar a letra na pausa");
         p.shot("pausa-letra");
         s.stop(0);
@@ -603,12 +607,66 @@ public final class Check {
         System.out.println("  ok   arrastar: " + pulls + " combinações com dois polegares");
     }
 
+    /** A entrada corre antes do som, sem mexer no relógio; o toque pula sem valer como nota; recomeçar e "Menos movimento" não têm praça. */
+    static void entrance() throws Exception {
+        Phone p = new Phone(800, new HashMap<>(), null, true);
+        p.step(16);
+        p.g.open("coco-do-lobisomem", 3, 5, 1);
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+        long t0 = p.t;
+        must(!p.snd.on && p.g.enter.kind == Entrance.FULL && p.g.enter.canSkip(), "a entrada não começou");
+        while (p.t < t0 + 800) p.step(16);
+        p.shot("entrada-praca");
+        while (p.t < t0 + 1980) p.step(16);
+        p.shot("entrada-tolda");
+        while (p.t < t0 + 2350) p.step(16);
+        p.shot("entrada-cortina");
+        while (!p.snd.on) p.step(16);
+        must(Math.abs(p.t - t0 - Entrance.PRE) < 60, "o som começou " + (p.t - t0) + " ms depois, e não " + Entrance.PRE);
+        while (p.snd.pos < 1000) p.step(16);
+        p.shot("entrada-tres");
+        must(p.g.enter.fall == 1 && p.g.enter.open == 1 && p.g.enter.words, "as peças não chegaram ao lugar antes da primeira nota");
+        p.g.restart(); p.step(16);
+        must(p.snd.on && p.g.enter.kind == Entrance.AGAIN && p.g.enter.plaza == 0 && p.g.enter.open < 1, "recomeço com a praça");
+        p.shot("entrada-recomeco");
+        for (int i = 0; i < 45; i++) p.step(16);
+        must(p.g.enter.open == 1, "a cortina do recomeço passou de 0,6 s");
+
+        Phone q = new Phone(800, new HashMap<>(), null, false);
+        q.step(16);
+        q.g.open("coco-do-lobisomem", 3, 5, 1);
+        q.until(() -> q.g.screen == Game.Screen.PLAY, 16, "abrir");
+        q.step(400);
+        long t1 = q.t;
+        q.tap(q.vw - Hud.PAUSE_X, Hud.PAUSE_Y);             // sem botão de pausa ainda: o toque ali também pula
+        must(q.g.screen == Game.Screen.PLAY && !q.g.enter.canSkip() && q.g.enter.plaza == 0 && q.g.rules.misses == 0, "o toque não pulou a entrada");
+        while (!q.snd.on) q.step(16);
+        must(q.t - t1 < Entrance.PRE - Entrance.OPENS + 80, "depois de pular, o som demorou " + (q.t - t1) + " ms");
+
+        Phone c = new Phone(800, new HashMap<>(Map.of("calm", "1")), null, false);
+        c.step(16);
+        c.g.open("coco-do-lobisomem", 3, 5, 1);
+        c.until(() -> c.g.screen == Game.Screen.PLAY, 16, "abrir");
+        must(c.snd.on && c.g.enter.kind == Entrance.FADE && c.g.enter.plaza == 0, "Menos movimento com a entrada inteira");
+        c.g.restart(); c.step(16);
+        Phone b = new Phone(800, new HashMap<>(), null, false);
+        b.step(16);
+        b.g.open("coco-do-lobisomem", 3, 5, 1);
+        b.until(() -> b.g.screen == Game.Screen.PLAY, 16, "abrir");
+        b.step(300); b.g.key(Game.Key.BACK); b.step(16);
+        must(b.g.screen == Game.Screen.PAUSE && !b.snd.on, "voltar na entrada tem de pausar");
+        b.g.key(Game.Key.BACK); b.step(16); b.step(16);
+        must(b.g.screen == Game.Screen.PLAY && b.snd.on && b.g.enter.kind == Entrance.NONE, "a pausa na entrada não voltou à música");
+        System.out.println("  ok   entrada: som " + Entrance.PRE + " ms depois, pula no toque, recomeço curto e menos movimento");
+    }
+
     /** Aparelho lento: 8 quadros por segundo, toques até 60 ms fora do tempo. A hora do toque é que vale. */
     static void slow() throws Exception {
         Phone p = new Phone(800, new HashMap<>(), null, false);
         p.step(16);
         p.g.open("frevo-do-saci", 3, 6, 1);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+        p.until(() -> p.snd.on, 16, "entrada");
         Board b = new Board(null);
         b.size(800, 6);
         Rules r = p.g.rules;
@@ -658,7 +716,7 @@ public final class Check {
         must("songs/coco-do-lobisomem.ogg".equals(p.snd.loaded), "áudio " + p.snd.loaded);
         for (int i = 0; i < 100; i++) p.step(33);
         double at = p.snd.pos;
-        p.tap(vw - 167, 27);
+        p.tap(vw - Hud.PAUSE_X, Hud.PAUSE_Y);
         must(p.g.screen == Game.Screen.PAUSE && !p.snd.on, "pausa");
         p.shot("pausa");
         said("pause", p.g.headline);
@@ -766,7 +824,7 @@ public final class Check {
         Phone off = new Phone(800, new HashMap<>(), null, true);        // o mesmo ajuste, em Opções, para desligar antes da primeira sala
         off.step(16); off.tap(300, 87 + 33 * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
         off.shot("opcoes-online");
-        off.tap(230, 7 + 52 + 5 * 41 + 18); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
+        off.tap(504, 7 + 52 + 5 * 41 + 18); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
         off.tap(400, 7 + 300 + 18); must(off.g.screen == Game.Screen.MENU, "fechar as opções");
         p.g.pause(); must(p.shut, "sair do aplicativo não fechou o microfone");
         p.shut = false; p.said.clear();
@@ -1126,6 +1184,7 @@ public final class Check {
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
+                case "entrada": entrance(); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;

@@ -1998,6 +1998,41 @@ const cases = {
     p.errors.push(...q.errors, ...no.errors, ...yes.errors);
     return [p, 'inclinar e setas ondulam, sacudir e tocar quebram a garrafa, e o iPhone pergunta num toque'];
   },
+  async 'afinar a voz'() {                                  // a sala de mentira: o que o jogo toca volta pelo microfone 200 ms depois, com uma voz de 220 Hz por cima quando se pede
+    const nums = (await import('./pitch_test.mjs')).check();
+    const p = await open('', { before: q => q.addInitScript(() => {
+      const all = [], got = [], plug = AudioNode.prototype.connect;
+      window.asked = 0; window.live = () => got.filter(t => t.readyState === 'live').length;
+      window.AudioContext = class extends AudioContext {
+        constructor(o) {
+          super(o);
+          const d = this.createDelay(1), m = this.createMediaStreamDestination(), v = this.createOscillator(), g = this.createGain();
+          d.delayTime.value = 0.2; v.frequency.value = 220; g.gain.value = 0; plug.call(d, m); plug.call(v, g); plug.call(g, m); v.start();
+          this.room = { d, m, g }; all.push(this);
+        }
+      };
+      AudioNode.prototype.connect = function (to, ...a) { if (to === this.context.destination && this.context.room) plug.call(this, this.context.room.d); return plug.call(this, to, ...a); };
+      navigator.mediaDevices.getUserMedia = async () => { asked++; const r = all.at(-1).room; window.voice = r.g; const s = r.m.stream.clone(); got.push(...s.getTracks()); return s; };
+    }) });
+    const text = id => p.textContent(`#afinar-${id}`), live = () => p.evaluate(() => live()), ms = () => p.evaluate(() => Object.values(JSON.parse(localStorage.guitarrero).sing ?? {})[0]);
+    await p.click('#menu .abrir-opcoes'); await p.click('#abrir-afinar'); assert.strictEqual(await p.evaluate(() => asked), 0, 'abrir a tela não abre o microfone');
+    await p.click('#afinar-ligar'); await p.waitForFunction(() => window.voice); await p.evaluate(() => { voice.gain.value = 0.3; });
+    await p.waitForFunction(() => document.querySelector('#afinar-recado').textContent === 'Na nota!', null, { timeout: 8000 }); assert.strictEqual(await text('nota'), 'Lá');
+    await p.click('#afinar-depois'); await p.waitForFunction(() => document.querySelector('#afinar-recado').textContent === 'Suba um pouco'); await p.waitForTimeout(1500); await shot(p, 'afinar');
+    await p.evaluate(() => { voice.gain.value = 0; });
+    await p.click('#afinar-medir'); await p.waitForFunction(() => /^Medido/.test(document.querySelector('#afinar-aviso').textContent), null, { timeout: 15000 });
+    const one = await ms(); assert(one >= 200 && one < 330, `atraso medido: ${one}`); assert.strictEqual(await live(), 1, 'medir desligou o microfone'); await shot(p, 'afinar-medido');
+    await p.click('#afinar-fechar'); assert.strictEqual(await live(), 0, 'sair não fechou o microfone');
+    // Medir com o microfone desligado abre e fecha; sem ouvir, não muda
+    await p.click('#menu .abrir-opcoes'); await p.click('#abrir-afinar'); await p.click('#afinar-medir'); await p.waitForFunction(() => /^Medido/.test(document.querySelector('#afinar-aviso').textContent), null, { timeout: 15000 });
+    assert.strictEqual(await live(), 0); assert(Math.abs(await ms() - one) < 25, `duas medidas: ${one} e ${await ms()}`);
+    await p.click('#afinar-ligar'); await p.waitForFunction(() => live() === 1);
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }); assert.strictEqual(await live(), 0, 'em segundo plano');
+    await p.click('#afinar-fechar');
+    // Na partida, a tela não abre
+    await begin(p, 'Coco do Lobisomem', 'Médio', 5); await p.click('#botao-pausa'); await p.click('[data-in=pausa] .abrir-opcoes'); assert(!await p.isVisible('#abrir-afinar'), 'o microfone é só pelo menu');
+    return [p, nums];
+  },
 };
 
 // O aplicativo roda na JVM, com a rede de verdade (Online.java)

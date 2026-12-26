@@ -17,7 +17,7 @@ python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('R
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|DeviceMidi|DeviceMotion') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|DeviceMidi|DeviceMotion|DeviceMic') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play } from './web/js/game.js';
 import { thumbs } from './web/js/thumbs.js';
@@ -122,10 +122,12 @@ node tests/disc_android.mjs "$T/disco"
 node tests/clean_test.mjs "$T/limpeza.json"
 node tests/tilt_test.mjs "$T/gestos.json"
 node tests/scores_test.mjs "$T/marcas.json"
+node tests/pitch_test.mjs "$T/voz.json"
 [ "${1:-}" = compila ] && exit 0
 # A velocidade do som é da API 23: só a classe que o Android 5 nunca abre pode citar PlaybackParams
 for c in "$B"/classes/br/guitarrero/*.class; do
   if grep -q 'android/media/PlaybackParams' "$c" && [ "$(basename "$c" .class)" != 'DeviceSound$Slow' ]; then echo "  FALHOU $c carrega PlaybackParams no Android 5"; exit 1; fi
+  if grep -q 'android/media/AudioDeviceInfo' "$c" && [ "$(basename "$c" .class)" != 'DeviceMic$Which' ]; then echo "  FALHOU $c carrega AudioDeviceInfo no Android 5"; exit 1; fi
 done
 # O Android 5 não tem android.media.midi: só a DeviceMidi pode citar esse pacote, e só a MainActivity, com a versão conferida, a chama
 for c in "$B"/classes/br/guitarrero/*.class; do
@@ -134,6 +136,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
 bad=0; pids=()
-for k in ${CASO:-marcas gestos limpeza editor disco luas vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir entrada apresenta controle letras regras telas 2 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-voz marcas gestos limpeza editor disco luas vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir entrada apresenta controle letras regras telas 2 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

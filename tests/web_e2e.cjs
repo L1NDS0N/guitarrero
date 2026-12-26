@@ -650,16 +650,16 @@ const cases = {
     await p.waitForFunction(() => { const n = guitarrero.play.notes; return n.filter((o, i) => o.st === 2 && n[i + 1]?.ms - o.ms > 320 && o.ms - n[i - 1]?.ms > 320).length > 1; }, null, { timeout: 30000 });   // erros longe de outra nota, para ler a cor na barra
     await p.evaluate(() => { guitarrero.play.auto = true; }); await p.waitForTimeout(1500);
     await shot(p, 'acordes');
-    // Em cada nota que passou, a cor da barra naquele ponto: viva no acerto, apagada no erro (o fundo atravessa um pouco)
-    const sat = await p.evaluate(len => {
-      const { play } = guitarrero, d = document.querySelector('#jogo').getContext('2d').getImageData(0, 5, 640, 1).data, r = { hit: [], miss: [] };
+    // Em cada nota dos últimos segundos, a cor da barra que corre naquele ponto: viva no acerto, apagada no erro. A medida é a de drawBar, em hud.js
+    const sat = await p.evaluate(() => {
+      const { play } = guitarrero, d = document.querySelector('#jogo').getContext('2d').getImageData(0, 20, 640, 1).data, r = { hit: [], miss: [] };
       for (const o of play.notes.slice(0, play.first)) {
-        const x = Math.round(7 + o.ms / len * (592 - 6) + 3), v = [-1, 0, 1].map(k => { const c = [...d.slice((x + k) * 4, (x + k) * 4 + 3)]; return Math.max(...c) - Math.min(...c); });
-        if (play.notes.some(q => q !== o && Math.abs(q.ms - o.ms) / len * 592 < 4)) continue;   // coladas: uma cobre a outra
+        const x = Math.round(320 + 521 / 2 - 7 - (play.now - o.ms) / 15000 * 507 + 1.7), v = [-1, 0, 1].map(k => { const c = [...d.slice((x + k) * 4, (x + k) * 4 + 3)]; return Math.max(...c) - Math.min(...c); });
+        if (x < 70 || play.notes.some(q => q !== o && Math.abs(q.ms - o.ms) / 15000 * 507 < 10)) continue;   // já saiu da barra, ou coladas: uma cobre a outra
         r[o.st === 1 ? 'hit' : 'miss'].push(o.st === 1 ? Math.max(...v) : Math.min(...v));
       }
       return r;
-    }, JSON.parse(fs.readFileSync(path.join(SONGS, 'catalog.json'))).songs.find(s => s.id === ch.id).length_ms);
+    });
     const mid = a => a.sort((x, y) => x - y)[a.length >> 1];
     assert(sat.hit.length > 5 && sat.miss.length > 0 && mid(sat.hit) > 90 && mid(sat.miss) < 45, `barra: ${JSON.stringify(sat)}`);
     await p.keyboard.press('Escape');

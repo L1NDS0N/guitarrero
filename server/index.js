@@ -2,6 +2,7 @@
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { Accounts } from './accounts.js';
 import { openDb } from './db.js';
 import { Ice } from './ice.js';
 import { Rooms } from './rooms.js';
@@ -12,10 +13,11 @@ const PER_IP = 20, RATE = 40, MAX = 2048;             // conexões por endereço
 export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim() : '';
 const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : undefined;      // chave de um rosto do jogo; quem recebe troca a desconhecida pelo primeiro
 
-export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), ...room } = {}) {
+export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, ...room } = {}) {
   db ??= await openDb();
-  const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map();
-  const server = http.createServer((q, r) => {
+  const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map(), accounts = new Accounts(db.raw, limits);
+  const server = http.createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (q, r) => {
+    if (q.url.startsWith('/conta/')) return accounts.handle(q, r);
     const ok = q.url === '/health' || q.url === '/';
     r.writeHead(ok ? 200 : 404, { 'Content-Type': 'application/json' });
     r.end(JSON.stringify(ok ? { ok: true, name: 'guitarrero', rooms: rooms.all.size, songs: songs.size } : { ok: false }));
@@ -82,8 +84,8 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
   const timer = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, beat);
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, ok); });
   return {
-    port: server.address().port, rooms,
-    async close() { clearInterval(timer); rooms.close(); for (const ws of wss.clients) ws.terminate(); wss.close(); await new Promise(ok => server.close(ok)); db.close(); },
+    port: server.address().port, rooms, accounts,
+    async close() { clearInterval(timer); accounts.close(); rooms.close(); for (const ws of wss.clients) ws.terminate(); wss.close(); await new Promise(ok => server.close(ok)); db.close(); },
   };
 }
 

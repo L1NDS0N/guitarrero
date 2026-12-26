@@ -23,6 +23,8 @@ import { phrase, rate, setPhrases } from './phrases.js';
 import * as perfil from './perfil.js';
 import { Intro } from './intro.js';
 import { Tips } from './tips.js';
+import { Cloud, SETTINGS } from './cloud.js';
+import { vaultScreen } from './vault.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -34,7 +36,8 @@ const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
 const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
-const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
+let cloud = null;                                           // conta sem senha, se a pessoa quis
+const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
 let intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
@@ -53,6 +56,7 @@ function show(name) {
   tips?.close();
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
   if (focus) focus.focus({ preventScroll: true });
+  cloud?.touch(name === 'fim');
 }
 
 const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab);
@@ -636,7 +640,9 @@ function setupProfile() {
   });
   $('#sortear').onclick = () => { const p = perfil.draw(name.value); name.value = p.name; opt.pic = p.pic; store(); draw(); };
   draw();
+  drawProfile = () => { if (opt.name) name.value = opt.name; draw(); };
 }
+let drawProfile = () => {};
 
 let wanted = null;                                         // modo escolhido no menu, para a sala que a pessoa criar
 function openOnline(mode) {
@@ -681,6 +687,40 @@ function setupNet(url) {
   $('#sala-sair').onclick = $('#fim-sair-sala').onclick = leaveRoom;
   $('#fim-voltar').onclick = () => { if (room && !match) { show('sala'); drawRoom(); } };
   if (opt.name) net.connect();                     // já deixa o servidor acordado para o ranking
+  setupCloud(url);
+}
+
+/* ------------------------------------------------ meu progresso */
+
+/** Liga cloud.js aos dados do jogo. Recorde vai só com o número da música: título e notas ficam aqui. */
+function setupCloud(url) {
+  const whole = n => Math.max(0, Math.round(n) || 0);
+  let draw = () => {};
+  cloud = new Cloud({
+    url, busy: () => !!match || !!ending || !!loading || ['jogo', 'pausa', 'carregando'].includes(screen) || !!intro?.training, change: () => draw(),
+    read: () => {
+      const best = {};
+      for (const [k, b] of Object.entries(opt.best)) { const now = k.endsWith('/2') && k.split('/').length === 4, id = now ? k.slice(0, -2) : k; if (now || !best[id]) best[id] = [now ? whole(b.score) : 0, Math.max(whole(b.stars), best[id]?.[1] ?? 0), now ? whole(b.pct) : 0]; else best[id][1] = Math.max(best[id][1], whole(b.stars)); }
+      return { set: Object.fromEntries(SETTINGS.filter(k => opt[k] !== undefined && opt[k] !== '').map(k => [k, opt[k]])), best, seen: Object.fromEntries([...opt.intro ? ['intro'] : [], ...opt.tips].map(k => [k, 1])) };
+    },
+    write: p => {
+      for (const [k, [v]] of Object.entries(p.set ?? {})) if (SETTINGS.includes(k) && typeof v === typeof ({ name: '', pic: '', vfx: '', vvol: 0, vroom: true, vduck: true }[k] ?? opt[k]) && (k !== 'pic' || perfil.faces().includes(v))) opt[k] = v;
+      for (const [k, [score, stars, pct]] of Object.entries(p.best ?? {})) {
+        if (k.startsWith('meu-') && !own.some(s => k.startsWith(`${mapOf(s)}/`))) continue;       // música que este aparelho não tem
+        const at = score ? `${k}/2` : k, old = opt.best[at];
+        if (!old || score > old.score || stars > old.stars) opt.best[at] = { score: Math.max(score, old?.score ?? 0), stars: Math.max(stars, old?.stars ?? 0), pct: score > (old?.score ?? 0) ? pct : old?.pct ?? pct };
+      }
+      opt.intro ||= !!p.seen?.intro;
+      opt.tips = [...new Set([...opt.tips, ...Object.keys(p.seen ?? {}).filter(k => k in cat.texts.tips)])];
+      store();
+      if (!SPEEDS[opt.speed]) opt.speed = 0;
+      choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
+      drawOptions(); drawProfile(); drawList();
+      if (voice?.talk) voice.apply();
+    },
+  });
+  draw = vaultScreen(cloud, () => { opt.name ||= perfil.clean($('#apelido').value); store(); net.connect(); });
+  $('#abrir-nuvem').hidden = false;
 }
 
 /* ------------------------------------------------ estúdio */

@@ -1,4 +1,4 @@
-// Ranking no Turso; sem TURSO_DATABASE_URL, num arquivo local (que o Render gratuito apaga a cada reinício).
+// Ranking e contas no Turso; sem TURSO_DATABASE_URL, num arquivo local (que o Render gratuito apaga a cada reinício).
 import { createClient } from '@libsql/client';
 import { readFile } from 'node:fs/promises';
 
@@ -8,6 +8,7 @@ export async function openDb(url = process.env.TURSO_DATABASE_URL || 'file:guita
   const db = createClient({ url, authToken });
   await db.executeMultiple(await readFile(new URL('schema.sql', import.meta.url), 'utf8'));
   return {
+    raw: db,                                             // contas: accounts.js
     async save({ song, diff, lanes, name, score, hits, best }) {
       await db.execute({
         sql: `INSERT INTO scores2 (song, diff, lanes, name_key, name, score, hits, best, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)

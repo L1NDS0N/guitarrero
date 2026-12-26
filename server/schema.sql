@@ -15,3 +15,22 @@ CREATE TABLE IF NOT EXISTS scores2 (
   PRIMARY KEY (song, diff, lanes, name_key)
 );
 CREATE INDEX IF NOT EXISTS scores2_top ON scores2 (song, diff, lanes, score DESC, created_at);
+
+-- Conta sem senha (#97): uma linha por pessoa, sempre regravada no lugar. Nada de e-mail, telefone, endereço ou aparelho.
+CREATE TABLE IF NOT EXISTS contas (
+  id    TEXT    PRIMARY KEY,     -- sorteado; não sai do servidor
+  rev   INTEGER NOT NULL,        -- sobe a cada gravação: quem grava diz a que leu
+  pack  TEXT    NOT NULL,        -- JSON de até 32 KB, conferido campo a campo em pack.js
+  born  INTEGER NOT NULL,        -- dia em que nasceu, desde 1970
+  seen  INTEGER NOT NULL         -- último dia de uso: parada demais, é apagada
+);
+CREATE INDEX IF NOT EXISTS contas_born ON contas (born);
+CREATE INDEX IF NOT EXISTS contas_seen ON contas (seen);
+-- As chaves de cada conta: uma por aparelho (kind 0) e, se a pessoa pediu, a de recuperação (kind 1). Só o resumo SHA-256.
+CREATE TABLE IF NOT EXISTS chaves (
+  tag   TEXT    PRIMARY KEY,     -- começo do resumo, para achar a linha; quem decide é a comparação do resumo inteiro
+  hash  TEXT    NOT NULL,
+  conta TEXT    NOT NULL,
+  kind  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chaves_conta ON chaves (conta);

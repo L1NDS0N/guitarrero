@@ -816,11 +816,13 @@ function drawStudio() {
   tabPicker($('#estudio-aba'), last, v => { opt.tab = v; store(); drawStudio(); });
   $('#estudio-ordem').value = opt.order;
   const act = (text, label, go, off) => { const b = node('button', text); b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label); b.onclick = go; return b; };
+  const fields = () => [...document.querySelectorAll('#estudio-lista input')], busy = document.activeElement, at = fields().indexOf(busy);     // o que a pessoa já escrevia noutro campo quando a lista se refaz
   $('#estudio-lista').replaceChildren(...own.map((s, i) => {
     const li = node('li', ''), field = (key, label) => {
       const f = document.createElement('input');
       f.value = s[key] ?? ''; f.maxLength = key === 'genre' ? 30 : 60; f.setAttribute('aria-label', `${label} de ${s.title}`); f.placeholder = label;
       f.onchange = async () => { s[key] = f.value.trim() || (key === 'title' ? s.title : ''); await studio.save(s); mergeOwn(); };
+      f.onkeydown = e => { if (e.key === 'Enter') f.blur(); };
       return f;
     };
     const where = document.createElement('select');
@@ -841,6 +843,10 @@ function drawStudio() {
     li.append(field('title', 'Nome'), field('artist', 'Artista'), field('genre', 'Gênero'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), partRow(s, band), redo.row(s), bar);
     return li;
   }));
+  const f = at < 0 ? null : fields()[at];
+  if (!f) return;
+  f.focus();
+  if (f.value !== busy.value) { f.value = busy.value; f.onblur = f.onchange; }       // valor posto daqui não dispara o change
 }
 /** Um arquivo do aparelho entra nas músicas da pessoa. Se já estava, devolve a que está. O erro vem com o texto pronto. */
 async function takeIn(f, step, signal, meta, want) {

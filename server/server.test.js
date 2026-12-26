@@ -11,8 +11,8 @@ const SONG = 'coco-do-lobisomem', real = songs.get(SONG).length_ms;
 before(async () => { srv = await start({ port: 0, db: await openDb('file::memory:'), grace: 400, countdown: 50, loadMs: 500, ice: new Ice({ env: {} }) }); });
 after(() => srv.close());
 
-async function client() {
-  const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`), box = [], wait = [];
+async function client(ip) {
+  const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`, ip ? { headers: { 'x-forwarded-for': ip } } : {}), box = [], wait = [];
   ws.on('message', d => { const m = JSON.parse(d); const i = wait.findIndex(w => w.ok(m)); if (i >= 0) wait.splice(i, 1)[0].go(m); else box.push(m); });
   await new Promise(ok => ws.once('open', ok));
   return {
@@ -275,6 +275,108 @@ test('STUN e TURN: credencial só para sala com duas pessoas; sem chave ou com d
   assert(!JSON.stringify(want).includes('segredo'));
   ok = false;
   assert.strictEqual((await i.for({})).turn, false);
+});
+
+/** Dupla que sabe da plateia, tocando ou ainda na sala, e alguém assistindo. */
+async function staged(mode = 'dupla', go = true) {
+  const p = await pair(mode, false);
+  for (const c of [p.a, p.b]) c.say({ t: 'crowd', on: true });
+  await p.a.get('crowd', m => m.open);
+  if (go) {
+    p.a.say({ t: 'ready', on: true }); p.b.say({ t: 'ready', on: true });
+    await Promise.all([p.a.get('load'), p.b.get('load')]);
+    p.a.say({ t: 'loaded' }); p.b.say({ t: 'loaded' });
+    p.at = (await p.a.get('go')).at;
+  }
+  return p;
+}
+const seat = async (room, ip) => { const c = await client(ip); c.say({ t: 'watch', room }); return c; };
+const ev = (n, ...e) => ({ t: 'ev', n, k: 0, e });
+
+test('plateia: vê a sala sem código nem chave, recebe os eventos na ordem, entra no meio, e no fim vê o resultado', async () => {
+  const p = await staged(), { a, b, room } = p, c = await seat(room);
+  const s = await c.get('seat');
+  assert.deepStrictEqual(Object.keys(s).sort(), ['at', 'lanes', 'mode', 'n', 'phase', 'players', 'song', 't']);
+  assert(s.at === p.at && s.n === 1 && s.phase === 'tocando' && !JSON.stringify(s).includes(room), JSON.stringify(s));
+  assert.deepStrictEqual(s.players.map(q => Object.keys(q).filter(k => k !== 'pic').sort()), Array(2).fill(['diff', 'name', 'online']));
+  assert.deepStrictEqual([(await a.get('crowd', m => m.n === 1)).next, (await b.get('crowd', m => m.n === 1)).next], [0, 0]);
+  b.say(ev(0, -50, 13, 500, 10, 0, 0)); b.say(ev(1, 10, 0, 0, 20, 1, 1));      // o segundo lote repete o fim do primeiro
+  const got = [];
+  while (got.length < 9) got.push(...(await c.get('tape', m => m.who === 1 && m.n * 3 === got.length)).e);
+  assert.deepStrictEqual(got, [-50, 13, 500, 10, 0, 0, 20, 1, 1]);
+  b.say(ev(9, 30, 0, 2));                                         // perdeu-se um pedaço: a sala pede de novo a partir do que tem
+  assert.strictEqual((await b.get('crowd', m => m.next === 3)).n, 1);
+  for (const bad of [[25, 0, 1], [25, 0, N], [5, 0, 3], [9e6, 0, 3], [25, 99, 0]]) b.say(ev(3, ...bad));
+  a.say(ev(0, 0, 13, 510));
+  assert.deepStrictEqual((await c.get('tape', m => m.who === 0)).e, [0, 13, 510]);
+  const d = await seat(room.toLowerCase(), '2.2.2.2');               // entrou no meio: vem tudo desde o começo
+  assert.deepStrictEqual((await d.get('tape', m => m.who === 1)).e, got);
+  assert.strictEqual((await c.get('seat', m => m.n === 2)).n, 2);
+  // da plateia não sai nada: nem placar, nem feitiço, nem sinal da voz
+  for (const m of [st({ score: 999 }), { t: 'cast', power: 'breu' }, { t: 'rtc', k: 'oi', id: 'x' }, { t: 'set', mode: 'duelo' }, { t: 'crowd', on: false }, ev(0, 0, 13, 1)]) c.say(m);
+  a.say(st({ score: 700 }));
+  assert.strictEqual((await b.get('state')).score, 700);
+  past(p);
+  for (const x of [a, b]) x.say({ t: 'end', score: N * 50, hits: N, misses: 0, best: N });
+  const f = await c.get('final');
+  assert(f.players.length === 2 && f.players[0].pct === 100 && f.win === null && !('you' in f), JSON.stringify(f));
+  assert.strictEqual((await c.get('seat', m => m.phase === 'sala')).n, 2);
+  c.ws.close();
+  assert.strictEqual((await a.get('crowd', m => m.n === 1)).open, true);
+  a.say({ t: 'leave' }); b.say({ t: 'leave' });
+  assert.strictEqual((await d.get('out')).why, 'fim');
+  assert.strictEqual(srv.rooms.seats, 0);
+  for (const x of [a, b, d]) x.ws.close();
+});
+
+test('plateia: qualquer um dos dois fecha, versão antiga não tem, código errado cansa e a sala enche', async () => {
+  const { a, b, room } = await staged('duelo', false), c = await seat(room);
+  assert.strictEqual((await c.get('seat')).phase, 'sala');
+  b.say({ t: 'crowd', on: false });
+  assert.strictEqual((await c.get('out')).why, 'fechada');
+  const now = await a.get('crowd', m => !m.open);
+  assert(now.on && now.n === 0);
+  c.say({ t: 'watch', room }); assert.strictEqual((await c.get('err')).code, 'plateia');
+  b.say({ t: 'crowd', on: true }); await a.get('crowd', m => m.open);
+  c.say({ t: 'watch', room }); await c.get('seat');
+  // saiu gente e entrou alguém com aplicativo antigo: quem assistia sai antes de a música começar, e a partida segue como sempre
+  b.say({ t: 'leave' }); await a.get('left');
+  const old = await client(); old.say({ t: 'join', name: 'Bia', room }); await old.get('room');
+  const e = await seat(room, '3.3.3.3'); assert.match((await e.get('err')).text, /versão antiga/);
+  a.say({ t: 'ready', on: true }); old.say({ t: 'ready', on: true });
+  assert.strictEqual((await c.get('out')).why, 'fechada');
+  await old.get('load'); a.say({ t: 'loaded' }); old.say({ t: 'loaded' }); await old.get('go');
+  assert(!old.box.some(m => m.t === 'crowd'), 'aplicativo antigo não recebe recado que não conhece');
+  for (let i = 0; i < 4; i++) { e.say({ t: 'watch', room: 'QQQQ' }); assert.strictEqual((await e.get('err')).code, 'sala'); }
+  e.say({ t: 'watch', room: 'QQQQ' }); assert.strictEqual((await new Promise(ok => e.ws.once('close', ok))), 4000);
+  for (const x of [a, b, c, old]) x.ws.close();
+
+  const p = await staged('dupla'), all = [];
+  for (let i = 0; i < 20; i++) { all.push(await seat(p.room, `4.4.4.${i}`)); await all[i].get('seat'); }
+  const late = await seat(p.room, '5.5.5.5'); assert.strictEqual((await late.get('err')).code, 'lotada');
+  const third = await client(); third.say({ t: 'join', name: 'Ana', room: p.room }); assert.strictEqual((await third.get('err')).code, 'cheia');
+  // com a plateia cheia, o placar entre quem joga não espera
+  p.a.say(ev(0, 0, 13, 500)); const t0 = performance.now();
+  p.b.say(st({ score: 300 })); await p.a.get('state', m => m.score === 300);
+  assert(performance.now() - t0 < 150, `placar em ${performance.now() - t0} ms`);
+  await Promise.all(all.map(c => c.get('tape')));
+  for (let i = 0; i < 20; i++) all[0].say({ t: 'ping', c: i });
+  assert.strictEqual((await new Promise(ok => all[0].ws.once('close', ok))), 4008);       // cota própria, menor que a de quem joga
+  for (const x of [p.a, p.b, late, third, ...all]) x.ws.close();
+});
+
+test('plateia: quem joga cai e volta, e a sala diz de onde continuar; partida refeita com o jogo de verdade', async () => {
+  const { a, b, room, key } = await staged('duelo'), c = await seat(room);
+  await b.get('crowd', m => m.n === 1);
+  b.say(ev(0, 0, 13, 500, 5, 0, 0)); await c.get('tape');
+  b.ws.terminate();
+  await c.get('seat', m => !m.players[1].online);
+  const back = await client(); back.say({ t: 'join', name: 'Maria', room, key });
+  const m = await back.get('crowd');
+  assert(m.next === 2 && m.on && m.n === 1, JSON.stringify(m));
+  back.say(ev(2, 10, 0, 1)); assert.deepStrictEqual((await c.get('tape', x => x.n === 2)).e, [10, 0, 1]);
+  for (const x of [a, back, c]) x.ws.close();
+  await import('../tests/tape_test.mjs');
 });
 
 test('atraso, variação e perda simulados: largada e placar melhores que antes', () => import('../tests/net_sim.mjs'));

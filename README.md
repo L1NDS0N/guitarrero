@@ -217,6 +217,12 @@ python3 tools/pipeline/lyrics_baker.py songs_input/MinhaMusica    # mostra os ve
 Na **web** e no **Android**, o jogo busca no LRCLIB quando a música começa e guarda no aparelho. A busca envia só o
 título, o artista e a duração. A letra de Na Gruta do Rei da Montanha é do projeto, em `assets/lyrics/`.
 
+### A primeira vez
+
+Quem abre o jogo pela primeira vez, na web ou no Android, é recebido por quem canta: um treino curto (apertar, segurar e arrastar; no teclado e no controle, só os dois primeiros), o convite para pôr a própria música e a primeira partida, no Fácil.
+O treino repete cada passo até sair, e ninguém perde. Dá para pular em qualquer tela; em **Opções** há "Ver a apresentação de novo". Enquanto o jogo converte a música, pular não a interrompe: um aviso no menu diz quando ficou pronta.
+Depois, as dicas aparecem uma por visita, perto da coisa de que falam, e não se repetem. Quem já tem recorde ou música própria não vê a apresentação.
+
 ### Tocar na tela, com dois polegares
 
 Combinação de 3, 4 ou 5 notas vira **dois botões, um de cada lado, e uma seta**: aperte os dois e arraste para onde ela aponta.

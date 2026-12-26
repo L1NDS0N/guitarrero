@@ -67,7 +67,7 @@ public final class Check {
 
     /** Um aparelho: tela virtual de largura vw. */
     static boolean fresh;                                   // aparelho que nunca abriu o jogo
-    static final String TIPS = "wifi letras bloco voz acorde disco opcoes controle";
+    static final String TIPS = "wifi letras bloco voz acorde notas disco opcoes controle midi";
     static final class Phone implements Game.Host, Library.Files {
         final Map<String, String> prefs; final Fake snd = new Fake(); final Game g; final BufferedImage img;      // miniatura: rápido, e passa por todo o desenho
         final float vw; final File own;

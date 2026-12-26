@@ -250,6 +250,9 @@ final class PadsCheck {
         for (float vw : new float[] {640, 800}) {
             Check.Phone p = phone(new HashMap<>(), vw);
             Midi.Port m = p.g.midi.open("t", "Teclado de Nome Muito Comprido da Marca Qualquer USB MIDI 1");
+            p.prefs.put("tips", "controle"); p.step(16); p.step(16);
+            must(p.g.tips.showing().equals("midi"), "dica do instrumento: " + p.g.tips.showing());
+            p.shot("dica-midi-" + (int) vw);
             openScreen(p);
             Stick s = new Stick(p, "RedOctane Guitar Hero X-plorer com nome bem comprido", 0x1430, 0x4748);
             s.down(A); m.bytes(hex("90 45 40"), 0, 3); p.step(16);

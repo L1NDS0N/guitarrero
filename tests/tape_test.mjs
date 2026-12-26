@@ -90,6 +90,7 @@ for (const f of fs.readdirSync(dir)) for (const lanes of LANES) for (const [how,
   for (let i = 0; i < 400; i++) watchers(t += 30);
   assert.strictEqual(seats.length, 3);
   if (off) for (const n of p.notes) if (n.end) n.end = n.end.map(v => v - off);
+  for (const s of seats) { const q = s.f.sum(t); assert.deepStrictEqual([q.score, q.combo], [p.score, p.combo], 'só o placar'); }
   for (const s of seats) same(p, s.play, `${f} ${lanes} ${how} ${mode} desde ${Math.round(s.since)}`);
   games++; most = Math.max(most, tape.count);
   // para o Java: grava os mesmos eventos a partir dos mesmos apertos (sem sorteio) e refaz a partida igual

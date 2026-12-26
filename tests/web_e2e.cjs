@@ -705,6 +705,45 @@ const cases = {
     assert.strictEqual(await a.inputValue('#apelido'), 'Guitarrista Arretado');       // da outra vez é só confirmar
     return [a, 'sorteia, troca, guarda, e aparece na sala, na partida e no resultado'];
   },
+  async 'plateia'() {                                         // alguém entra no meio com o código, vê os dois, e a partida refeita bate nota por nota
+    const [a, b, c] = [await open('?auto'), await open('?auto'), await open('')];
+    await together(a, b, 'dupla', 'Coco do Lobisomem', () => shot(a, 'plateia-sala'));
+    assert.strictEqual(await a.evaluate(() => { const k = document.querySelector('#publico'); return k.hidden; }), true, 'sem ninguém assistindo, nada aparece');
+    await at(a, 6000);
+    await c.setViewportSize({ width: 800, height: 360 });
+    await c.click('#abrir-dupla'); await c.fill('#codigo', 'QQQQ'); await c.click('#assistir');
+    await c.waitForFunction(() => /Não achei/.test(document.querySelector('#online-aviso').textContent));
+    const code = await a.textContent('#sala-codigo');
+    await c.fill('#codigo', code); await c.click('#assistir');
+    await c.waitForFunction(() => guitarrero.screen === 'plateia');
+    assert.match(await c.textContent('#plateia'), /Zeca.*Maria.*Coco do Lobisomem.*Tocando agora.*Você tem esta música/s);
+    assert(!(await c.textContent('body')).includes(`Sala ${code}`), 'o código não aparece para quem assiste');
+    await c.waitForFunction(() => /[1-9]/.test(document.querySelector('#plateia-gente b').textContent));       // já com o placar ao vivo
+    assert.deepStrictEqual(await tidy(c, '#plateia'), []); await shot(c, 'plateia-folha');
+    await c.click('#plateia-ver'); await c.waitForFunction(() => guitarrero.screen === 'assistindo', null, { timeout: 20000 });
+    await c.evaluate(() => { window.seen = guitarrero.stands.run; });
+    for (const p of [a, b]) await p.waitForFunction(() => document.querySelector('#publico').textContent === '1 assistindo' && !document.querySelector('#publico').hidden);
+    await b.evaluate(() => { guitarrero.play.auto = false; setTimeout(() => { guitarrero.play.auto = true; }, 1500); });      // Maria erra umas
+    await c.waitForFunction(() => seen.plays[0]?.hits > 15 && seen.plays[1]?.misses > 0, null, { timeout: 15000 });
+    const late = await a.evaluate(() => guitarrero.net.now() - guitarrero.match.at) - await c.evaluate(() => seen.now);
+    assert(late > 1700 && late < 2600, `atraso de ${late} ms`);
+    await shot(c, 'plateia-esteira');
+    await c.click('#palco-1'); assert.strictEqual(await c.getAttribute('#palco-1', 'aria-pressed'), 'true');
+    await c.waitForTimeout(300); await shot(c, 'plateia-outra');
+    await c.evaluate(() => guitarrero.net.ws.close());        // cai e volta sozinha, sem perder nada
+    await c.waitForTimeout(2500); assert.strictEqual(await c.evaluate(() => guitarrero.screen), 'assistindo');
+    assert((await a.evaluate(() => Math.abs(guitarrero.match.slip))) < 60, 'a plateia mexeu no relógio de quem joga');
+    await c.waitForFunction(() => guitarrero.screen === 'plateia', null, { timeout: 70000 });
+    const notes = p => p.evaluate(() => [guitarrero.play.notes.map(n => n.st).join(''), guitarrero.play.score]);
+    for (const [i, p] of [a, b].entries()) assert.deepStrictEqual(await c.evaluate(i => [seen.plays[i].notes.map(n => n.st).join(''), seen.plays[i].score], i), await notes(p), `partida ${i}`);
+    assert.match(await c.textContent('#plateia'), /100%.*Esperando a próxima/s); await shot(c, 'plateia-fim');
+    await a.click('#fim-voltar'); await a.click('#sala-plateia');
+    await c.waitForFunction(() => guitarrero.screen === 'menu' && /fechou a plateia/.test(document.querySelector('#online-aviso').textContent));
+    await b.click('#fim-voltar'); await b.waitForFunction(() => document.querySelector('#sala-plateia').textContent === 'Plateia fechada');
+    await c.click('#assistir'); await c.waitForFunction(() => /está fechada/.test(document.querySelector('#online-aviso').textContent));
+    assert.deepStrictEqual([...b.errors, ...c.errors], []);
+    return [a, `entra no meio, vê os dois ${Math.round(late)} ms atrás, cai e volta, e a partida refeita bate nota por nota`];
+  },
   async 'bloco com o aplicativo'() {                         // a página do Android recebe da web e envia para ela; os arquivos passam pelo aplicativo
     const a = await open('?auto'), raw = fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')), disk = {};
     await a.getByRole('button', { name: 'Minhas Músicas' }).click();

@@ -43,13 +43,21 @@ export class Tape {
 
 /** O lado de quem assiste: os eventos de uma pessoa, na ordem. */
 export class Feed {
-  constructor() { this.l = []; this.i = 0; }
+  constructor() { this.l = []; this.i = this.j = this.score = this.combo = 0; }
   /** false: falta um pedaço antes deste; é preciso pedir de novo. */
   push(n, e) {
     const have = this.l.length;
     if (n * 3 > have) return false;
     for (let i = have - n * 3; i < e.length; i++) this.l.push(e[i]);
     return true;
+  }
+  /** Só o placar no tempo now, para quem não tem a música: anda à parte do resto. */
+  sum(now) {
+    for (const l = this.l; this.j < l.length && l[this.j] <= now; this.j += 3) {
+      const kind = l[this.j + 1];
+      if (kind === HIT) this.combo++; else if (kind === MISS || kind === SLIP || kind === STRAY) this.combo = 0; else if (kind === SCORE) this.score = l[this.j + 2];
+    }
+    return this;
   }
   /** Leva p até o tempo now, sem passar do que já chegou. */
   step(p, now) { this.i = p.replay(now, this.l, this.i); }

@@ -66,6 +66,7 @@ final class LanHost {
 
     private static final class Player {
         String name, key, pic, part;
+        List<String> wear;                                  // adornos do rosto, só as chaves
         Conn conn;
         int diff = 1;
         boolean ready, loaded;
@@ -175,6 +176,7 @@ final class LanHost {
         Room seat;                                          // sala a que assiste
         final java.util.Map<Player, Integer> at = new java.util.HashMap<>();       // até onde recebeu a partida de cada pessoa
         int tries;
+        List<String> wear;
         long since;
         int count;
 
@@ -312,6 +314,7 @@ final class LanHost {
                 String name = clean(m.optString("name")), pic = Names.pic(m.optString("pic")) ? m.optString("pic") : null, part = m.optString("part");
                 if (name.length() < 2) { c.err("nome", "O nome precisa ter de 2 a 20 letras."); return; }
                 leave(c);
+                c.wear = Names.wear(m.optJSONArray("wear"));
                 int v = in(m, "v", 1, 1 << 20) ? m.optInt("v") : 1;       // 2: sabe de 3 trilhas
                 if (t.equals("create")) create(c, name, pic, v, part);
                 else join(c, name, m.optString("room"), m.optString("key"), pic, v, part);
@@ -363,7 +366,7 @@ final class LanHost {
         for (byte b : k) hex.append(String.format("%02x", b));
         if (part.equals("auto")) part = !r.players.isEmpty() && !r.players.get(0).part.equals("baixo") ? "baixo" : "guitarra";
         p.part = java.util.Arrays.asList(Studio.PARTS).contains(part) ? part : "guitarra";
-        p.name = name; p.pic = pic; p.key = hex.toString(); p.conn = c; p.v = v;
+        p.name = name; p.pic = pic; p.wear = c.wear; p.key = hex.toString(); p.conn = c; p.v = v;
         r.players.add(p);
         if (r.lanes == 3 && !three(r)) r.lanes = 4;
         c.room = r; c.player = p;
@@ -396,7 +399,7 @@ final class LanHost {
         for (Player q : r.players) { q.have.retainAll(ids); q.total = 0; }
     }
     private JSONObject player(Room r, Player q) {
-        JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic, "diff", q.diff, "part", part(r, q), "ready", q.ready, "online", q.conn != null, "have", new JSONArray(q.have), "total", q.total);
+        JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic, "wear", q.wear.isEmpty() ? null : new JSONArray(q.wear), "diff", q.diff, "part", part(r, q), "ready", q.ready, "online", q.conn != null, "have", new JSONArray(q.have), "total", q.total);
         o.remove("t");
         return o;
     }
@@ -716,7 +719,7 @@ final class LanHost {
         JSONArray list = new JSONArray();
         long team = 0;
         for (Player p : all) {
-            JSONObject o = Online.msg("p", "name", p.name, "pic", p.pic, "part", part(r, p), "left", p == r.left);
+            JSONObject o = Online.msg("p", "name", p.name, "pic", p.pic, "wear", p.wear.isEmpty() ? null : new JSONArray(p.wear), "part", part(r, p), "left", p == r.left);
             o.remove("t");
             try {
                 if (p.result != null) for (String k : new String[] {"score", "hits", "best", "pct", "failed"}) o.put(k, p.result.get(k));

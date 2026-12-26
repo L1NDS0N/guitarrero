@@ -121,6 +121,7 @@ button.rosto:hover { filter: brightness(1.15); }
 #palco .rosto { width: 34px; }
 #publico { position: fixed; top: calc(50dvh - var(--u) * 104); left: calc(var(--u) * 70 + env(safe-area-inset-left)); min-height: 48px; max-width: calc(var(--u) * 80); padding: 2px 8px; font-size: .8rem; line-height: 1.1; opacity: .8; }
 #fim-dupla .rosto { width: 36px; margin-right: 10px; vertical-align: middle; }
+#fim-dupla .retratinho { margin-right: 6px !important; }
 #sala-gente .pronto { background: rgba(60, 120, 40, .25); }
 table { width: 100%; border-collapse: collapse; font-size: 1.15rem; }
 table:empty { display: none; }

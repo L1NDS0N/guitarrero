@@ -1417,7 +1417,7 @@ final class Game implements Rules.Events {
         this.nick = nick;
         if (!named()) return;
         notice = "Chamando o servidor... Se ele estava dormindo, leva até um minuto.";
-        net.enter(code == null ? Online.msg("create", "v", 2, "name", name, "pic", pic, "part", "auto") : Online.msg("join", "v", 2, "name", name, "pic", pic, "part", "auto", "room", code), name);
+        net.enter(code == null ? Online.msg("create", "v", 2, "name", name, "pic", pic, "wear", person.worn(), "part", "auto") : Online.msg("join", "v", 2, "name", name, "pic", pic, "wear", person.worn(), "part", "auto", "room", code), name);
     }
     final Lobby lobby;
     Online wan() { return wan; }
@@ -1428,7 +1428,7 @@ final class Game implements Rules.Events {
     void meet(String id) {
         if (wan == null || !named()) return;
         notice = "Entrando...";
-        net.enter(id == null ? Online.msg("create", "v", 2, "open", true, "name", name, "pic", pic, "part", "auto") : Online.msg("join", "v", 2, "id", id, "name", name, "pic", pic, "part", "auto"), name);
+        net.enter(id == null ? Online.msg("create", "v", 2, "open", true, "name", name, "pic", pic, "wear", person.worn(), "part", "auto") : Online.msg("join", "v", 2, "id", id, "name", name, "pic", pic, "wear", person.worn(), "part", "auto"), name);
     }
     /** Quem se achou pela lista pode não se conhecer: a ligação direta espera o sim dos dois. */
     private boolean linked() {
@@ -1545,6 +1545,7 @@ final class Game implements Rules.Events {
                 ghost = new Sync.Ghost(); sentN = 0;
                 board.mate.name = Names.shown(p, 1 - room.getInt("you"));
                 board.mate.pic = p.getJSONObject(1 - room.getInt("you")).optString("pic");
+                board.mate.wear = Names.wear(p.getJSONObject(1 - room.getInt("you")).optJSONArray("wear"));
                 begin();
                 break;
             }
@@ -1694,7 +1695,7 @@ final class Game implements Rules.Events {
             useLan("ws://127.0.0.1:" + port);
             hostIp = null;
             notice = "Abrindo a sala...";
-            net.enter(Online.msg("create", "v", 2, "name", name, "pic", pic, "part", "auto"), name);
+            net.enter(Online.msg("create", "v", 2, "name", name, "pic", pic, "wear", person.worn(), "part", "auto"), name);
         } catch (IOException e) {
             closeLan();
             notice = "Não consegui abrir a sala: " + e.getMessage();
@@ -1722,7 +1723,7 @@ final class Game implements Rules.Events {
         hostIp = s.ip;
         notice = "Entrando na sala " + s.room + "...";
         screen = Screen.ONLINE;
-        net.enter(Online.msg("join", "v", 2, "name", name, "pic", pic, "part", "auto", "room", s.room), name);
+        net.enter(Online.msg("join", "v", 2, "name", name, "pic", pic, "wear", person.worn(), "part", "auto", "room", s.room), name);
     }
     private void drawFind() {
         List<Lan.Seen> l = new ArrayList<>();
@@ -1787,7 +1788,7 @@ final class Game implements Rules.Events {
                 JSONObject q = p.getJSONObject(i);
                 boolean go = q.getBoolean("ready"), speaks = i != you && talk.hear;
                 a.rect(bx, y + 48, bw, 46, go ? 0x553c7828 : 0x222a1510);
-                a.face(q.optString("pic"), bx + 2, y + 50, 42);
+                a.face(q.optString("pic"), bx + 2, y + 50, 42, Names.wear(q.optJSONArray("wear")));
                 final String plays = q.optString("part", Studio.PARTS[0]);
                 float tw = bw - (two && i == you ? 142 : 56);
                 if (two && i == you) button("< " + Studio.name(plays) + " >", bx + bw - 86, y + 51, 83, 40, false, false, () -> net.send(Online.msg("part", "part", kinds.get((kinds.indexOf(plays) + 1) % kinds.size()))));
@@ -1998,7 +1999,7 @@ final class Game implements Rules.Events {
         for (int i = 0; p != null && i < p.length(); i++) {
             JSONObject q = p.optJSONObject(i);
             float ry = y + 108 + i * 40;
-            a.face(q.optString("pic"), x, ry - 17, 34);
+            a.face(q.optString("pic"), x, ry - 17, 34, Names.wear(q.optJSONArray("wear")));
             a.text(a.fit(Names.shown(p, i), 17, 170), x + 42, own ? ry - 7 : ry, 17, Art.INK, -1, false, false);
             if (own) a.text(Studio.name(q.optString("part")), x + 42, ry + 10, 12, 0xcc2a1510, -1, false, false);
             a.text(String.format(java.util.Locale.GERMANY, "%,d", q.optLong("score")), x + 290, ry, 17, Art.INK, 1, false, false);

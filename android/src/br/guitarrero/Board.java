@@ -16,7 +16,7 @@ final class Board {
     private long msgAt = -9999;
     private int beat;
     /** Placar da outra pessoa da sala. */
-    static final class Mate { String name = "", pic = ""; boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = ""; }
+    static final class Mate { String name = "", pic = ""; java.util.List<String> wear = java.util.Collections.emptyList(); boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = ""; }
     Boolean talk;                                           // botão de falar: null some; true, falando
     static final int TALK_X = 167, TALK_Y = 77, MASK_Y = 123;            // a contar da direita, ao lado do trapézio; embaixo, o filtro da voz
     String mask = "";                                       // rosto do filtro de agora

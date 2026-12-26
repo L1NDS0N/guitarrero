@@ -1,6 +1,7 @@
 // A HUD: boca de teatro com cortina, botija de moedas, balança com o galo e Seu Zé no trapézio (tools/hud_art.py). O que cada peça faz se decide em props.js.
 import { spr, glow, piece, bit, hudMarks, W, H, side } from './art.js';
 import { face } from './perfil.js';
+import { dress } from './vida.js';
 import { chordAt, chordColor } from './chords.js';
 import { SP_MIN } from './game.js';
 import { burst, plate } from './ember.js';
@@ -245,6 +246,7 @@ export function drawMate(c, p, mate, x, y, w) {
   bit(c, 'MATE', x, y, w, 52 * u);
   if (!mate.online) c.globalAlpha = 0.45;
   face(c, dressed ? mate.mask : mate.pic, x + 8 * u, y + 8 * u, 30 * u);
+  if (!dressed && mate.wear) dress(c, mate.pic, x + 8 * u, y + 8 * u, 30 * u, mate.wear);
   c.globalAlpha = 1;
   painted(c, name, x + 42 * u, y + 13 * u, fitted(c, name, 12 * u, (mate.talking ? 46 : 62) * u), dressed ? '#9fe06a' : mate.online ? '#ffe6b0' : '#a89a8a', 'left');
   if (mate.talking) for (let i = 0; i < 3; i++) { const h = (5 + 4 * Math.abs(Math.sin(performance.now() / 90 + i * 1.7))) * u; c.fillStyle = '#9fe06a'; c.fillRect(x + (91 + i * 5) * u, y + 13 * u - h / 2, 3 * u, h); }

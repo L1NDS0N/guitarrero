@@ -252,7 +252,7 @@ final class Hud {
         float u = w / 112;
         boolean dressed = m.talking && !m.voice.isEmpty();
         a.bit("MATE", x, y, w, 52 * u);
-        a.face(dressed ? m.mask : m.pic, x + 8 * u, y + 8 * u, 30 * u);
+        a.face(dressed ? m.mask : m.pic, x + 8 * u, y + 8 * u, 30 * u, dressed ? java.util.Collections.<String>emptyList() : m.wear);
         a.painted(dressed ? m.voice : m.name, x + 42 * u, y + 13 * u, 12 * u, (m.talking ? 46 : 62) * u, dressed ? 0xff9fe06a : m.online ? 0xffffe6b0 : 0xffa89a8a, -1, false);
         if (m.talking) for (int i = 0; i < 3; i++) { float h = (5 + 4 * (float) Math.abs(Math.sin(t / 90.0 + i * 1.7))) * u; a.rect(x + (91 + i * 5) * u, y + 13 * u - h / 2, 3 * u, h, 0xff9fe06a); }
         a.painted(m.online ? m.mult + "x" : "caiu", x + 42 * u, y + 29 * u, 13 * u, 22 * u, 0xffffd8a0, -1, false);

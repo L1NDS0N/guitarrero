@@ -142,6 +142,25 @@ final class Art {
         img.setAlpha(255);
         c.drawBitmap(faces, row, dst, img);
     }
+    Prize.Table life;                                       // âncoras e ordem dos adornos na folha: vida.json
+    private static final String[] SLOTS = {"aura", "pescoco", "orelha", "rosto", "cabeca"};
+    /** O rosto com os adornos; a aura passa um pouco da moldura. Chave desconhecida, de um jogo mais novo, não aparece. */
+    void face(String pic, float x, float y, float size, java.util.List<String> wear) {
+        face(pic, x, y, size);
+        if (keeps == null || wear.isEmpty()) return;
+        org.json.JSONArray at = life.raw.optJSONObject("ancoras").optJSONArray(pic);
+        for (String slot : SLOTS) for (String id : wear) {
+            Prize.Worn w = life.worn(id);
+            if (w == null || !w.slot.equals(slot)) continue;
+            boolean aura = slot.equals("aura") || at == null;
+            float u = size / 100, k = aura ? 1 : (float) at.optDouble(2), half = 62.5f * u * k;
+            c.save();
+            c.translate(x + (aura ? 50 : (float) at.optDouble(0)) * u, y + (aura ? 50 : (float) at.optDouble(1)) * u);
+            if (!aura) c.rotate((float) at.optDouble(3));
+            keep(life.keeps.size() + life.worn.indexOf(w), -half, -half, half * 2);
+            c.restore();
+        }
+    }
     Bitmap moons;                                           // luas do manche: tools/moons.py, quatro quadros quadrados
     /** Um pedaço de uma folha à parte: do alto, a partir de left, com a altura da folha de largura e h de altura. */
     void cut(Bitmap b, int left, int h, float x, float y, float w, float tall, int alpha) {

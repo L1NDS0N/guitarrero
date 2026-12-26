@@ -8,7 +8,7 @@ import { Past, COLS } from './past.js';
 import { Props, drop, FIRE, EMBER, COAL, WOOD, SING, OFFER, PULL } from './props.js';
 
 export const INK = ['40,230,80', '255,50,50', '255,220,40', '60,130,255', '255,145,30', '186,70,255'];
-export const PICK = { 2: [0, 3], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5] };   // cor de cada pista
+export const PICK = { 2: [0, 3], 3: [0, 1, 2], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5] };   // cor de cada pista
 export const BAR = { w: 521, h: 28 };
 const COL = 3, MID = 12.4, HALF = 8.8, LOST = '#75655d';      // barra: largura da coluna, linha do meio, até onde ela cresce e a cor do erro
 const LEFT = 0, RIGHT = 1, TAU = Math.PI * 2;

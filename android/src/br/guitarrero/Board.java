@@ -4,9 +4,9 @@ package br.guitarrero;
 final class Board {
     private static final float DEPTH = 3.2f;
     static final int[] COLOR = {0x28e650, 0xff3232, 0xffdc28, 0x3c82ff, 0xff911e, 0xba46ff};
-    static final int[][] PICK = {{0, 3}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
+    static final int[][] PICK = {{0, 3}, {0, 1, 2}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
     // Largura da pista na linha dos alvos: com os botões, tocando nos pinos e com a tela em pé
-    private static final int[][] WIDTH = {{74, 54, 47, 42}, {130, 100, 88, 76}, {130, 100, 82, 68}};
+    private static final int[][] WIDTH = {{74, 62, 54, 47, 42}, {130, 112, 100, 88, 76}, {130, 120, 100, 82, 68}};
     private float H = Art.H, HY = 85, SY = 300, FAR = 215;  // alto da tela, horizonte, linha dos alvos e a distância entre os dois
     private int form;                                       // linha de WIDTH
     boolean pins;                                           // o dedo aperta o próprio pino: não há botões
@@ -45,7 +45,7 @@ final class Board {
 
     Board(Art a) { this.a = a; cords = new Cords(a, this); ember = new Ember(a); hud = new Hud(a); moonView = new MoonView(a); }
 
-    static int idx(int lanes) { return lanes == 2 ? 0 : lanes - 3; }
+    static int idx(int lanes) { return lanes - 2; }
     void reset() { scroll = lastNow = 0; msgAt = -9999; beat = 0; hud.reset(); }
     void say(String s, long t) { msg = s; msgAt = t; msgLines = null; }
     String saying() { return msg; }

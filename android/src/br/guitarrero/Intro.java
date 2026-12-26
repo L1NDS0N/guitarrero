@@ -7,9 +7,9 @@ import org.json.JSONObject;
 /** A apresentação, na primeira vez (#86): boas-vindas, treino, a música da pessoa e a primeira partida. Igual a web/js/intro.js.
  *  Textos e notas do treino em shared/apresenta.json. Quem decide se ela aparece é Game, pelo que está guardado em "intro". */
 final class Intro {
-    private static final int LANES = 5, FROM = 400;         // FROM: a primeira nota já aponta no fundo da esteira
-    private static final int[] PINS = {0, 1, 4};
-    private static final String[] PADS = {"L2", "L1", "R1", "R2", "X"};
+    private static final int LANES = 4, FROM = 400;         // FROM: a primeira nota já aponta no fundo da esteira
+    private static final int[] PINS = {0, 1, 3};
+    private static final String[] PADS = {"L2", "L1", "R1", "R2"};
 
     /** O treino: as regras da partida em poucas notas. Cada passo se repete até sair; o ponteiro não anda, e ninguém perde. */
     static final class Lesson {

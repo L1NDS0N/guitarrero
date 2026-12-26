@@ -3,11 +3,11 @@
  "train": {
   "beat": 500, "skip": "Pular treino", "good": "Isso!", "again": "Quase! Vamos de novo",
   "steps": [
-   {"name": "Apertar", "need": 3, "notes": [[2500, 0, 1], [3500, 0, 16], [4500, 0, 2], [5500, 0, 8]],
+   {"name": "Apertar", "need": 3, "notes": [[2500, 0, 1], [3500, 0, 8], [4500, 0, 2], [5500, 0, 4]],
     "touch": "Aperte quando a nota chegar no aro", "keys": "Aperte a letra quando a nota chegar no aro", "pad": "Aperte a cor quando a nota chegar no aro"},
-   {"name": "Segurar", "need": 1, "notes": [[2500, 1200, 2], [4750, 1200, 8]],
+   {"name": "Segurar", "need": 1, "notes": [[2500, 1200, 2], [4750, 1200, 4]],
     "touch": "Nota comprida: segure até a fita acabar", "keys": "Nota comprida: segure até a fita acabar", "pad": "Nota comprida: segure até a fita acabar"},
-   {"name": "Arrastar", "need": 1, "notes": [[2500, 0, 19], [4750, 0, 25]], "touch": "Aperte e arraste para onde a seta aponta"}
+   {"name": "Arrastar", "need": 1, "notes": [[2500, 0, 7], [4750, 0, 14]], "touch": "Aperte e arraste para onde a seta aponta"}
   ]
  },
  "song": {"title": "Ponha a sua música", "text": "O jogo escuta e cria as notas para você tocar.", "go": "Escolher a música", "safe": "O arquivo não sai deste aparelho.", "house": "Tocar a da casa", "other": "Tente outra."},

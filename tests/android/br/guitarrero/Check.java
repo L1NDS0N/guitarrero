@@ -73,7 +73,7 @@ public final class Check {
         int figures, planks;
         boolean snap;                                       // só a foto pinta o quintal
         Phone(float vw, Map<String, String> prefs, File own, boolean photo) throws Exception {
-            if (!fresh) { prefs.putIfAbsent("intro", "1"); prefs.putIfAbsent("tips", TIPS); prefs.putIfAbsent("diff", "1"); }      // o que fica guardado de quem já viu a apresentação e as dicas
+            if (!fresh) { prefs.putIfAbsent("intro", "1"); prefs.putIfAbsent("tips", TIPS); prefs.putIfAbsent("diff", "1"); prefs.putIfAbsent("lanes", "4"); }      // o que fica guardado de quem já viu a apresentação e as dicas
             this.vw = vw; vh = high; this.prefs = prefs; this.own = own;
             JSONObject where = new JSONObject(Library.text(asset("atlas.json")));
             Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../teste/atlas.png"))), new Bitmap(ImageIO.read(new File(assets, "../teste/turma.png"))), where,
@@ -870,7 +870,7 @@ public final class Check {
         p.tap(x + 60, 87 + 15);                                                                 // Jogo Rápido
         must(p.g.screen == Game.Screen.SONGS, "abrir as músicas");
         p.tap(x + 60, 87 + 33 + 15);                                                            // Coco do Lobisomem
-        for (int i = 0; i < 4; i++) p.tap(x + 90, 87 + 198 + 35);                                // 4 -> 5 -> 6 -> 2 -> 4 cordas
+        for (int i = 0; i < 5; i++) p.tap(x + 90, 87 + 198 + 35);                                // 4 -> 5 -> 6 -> 2 -> 3 -> 4 cordas
         must("4".equals(prefs.get("lanes")), "cordas: " + prefs);
         p.shot("musicas");
         p.tap(side + 40, 333);                                                                   // Tocar
@@ -1037,6 +1037,33 @@ public final class Check {
         }
         p.step(16); p.shot(play ? "dupla-fim" : "duelo-fim");
         System.out.println(p.g.resultText());
+    }
+
+    /** Lista de salas (#107) no servidor de verdade: vê a privada da web, entra nela com as letras, e a pública num toque. */
+    static void lobby(String code) throws Exception {
+        for (float vw : new float[] {640, 800}) {               // a primeira volta acha a sala privada; a segunda, já pública
+            Phone p = new Phone(vw, new HashMap<>(), null, true);
+            float c = vw / 2;
+            p.web = true; p.step(16); p.tap(c - 100, 87 + 33 + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
+            p.typed = "Chico"; p.tap(c, 35 + 90); p.shot("online-" + (int) vw);
+            p.tap(c, 35 + 146); must(p.g.screen == Game.Screen.LOBBY, "abrir a lista, ficou em " + p.g.screen);
+            p.until(() -> p.g.lobby.list != null && p.g.lobby.list.length() > 0 && p.g.lobby.list.optJSONObject(0).optBoolean("open") == (vw > 700), 16, "a lista"); p.step(16);
+            JSONObject r = p.g.lobby.list.getJSONObject(0);
+            boolean open = r.getBoolean("open");
+            must(r.getString("name").equals("Zeca") && r.has("id") == open && !p.g.lobby.list.toString().contains(code), "lista: " + p.g.lobby.list);
+            p.shot(open ? "salas-publica" : "salas-privada");
+            if (!open) { p.typed = ""; p.tap(c, 10 + 74); must(p.g.roomCode() == null, "privada não abre sem as letras"); p.typed = code; }
+            p.tap(c, 10 + 74); p.until(() -> p.g.roomCode() != null, 16, "entrar"); p.step(16); p.shot("sala-pelo-codigo");
+            must(code.equals(p.g.roomCode()), "sala " + p.g.roomCode());
+            System.out.println("entrou"); System.in.read(); System.in.read();
+            if (open) { p.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); p.step(16); p.shot("sala-encontro"); p.tap(c - 270 + 98 + 60, 6 + 300); must(p.g.screen == Game.Screen.VOICE, "voz, ficou em " + p.g.screen); }
+            System.in.read(); System.in.read();
+            p.g.close();
+        }
+        Phone p = new Phone(800, new HashMap<>(), null, true);     // e cria uma pública
+        p.step(16); p.tap(300, 87 + 33 + 15); p.typed = "Chico"; p.tap(400, 35 + 90); p.tap(400, 35 + 146); p.step(16);
+        p.tap(600, 10 + 303); p.until(() -> p.g.roomCode() != null, 16, "criar pública"); p.step(16); p.shot("sala-publica");
+        System.out.println("criou " + p.g.roomCode()); System.in.read();
     }
 
     /** As telas da sala na Wi-Fi em dois aparelhos: abrir, achar, entrar, começar e sair do app. */
@@ -1484,6 +1511,7 @@ public final class Check {
                 case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); embers(new File(new File(a[3]).getParentFile(), "brasas.json")); break;
                 case "sincronismo": sync(new File(new File(a[3]).getParentFile(), "sincronismo.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
+                case "salas": server = a[3]; lobby(a[4]); break;
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
                 case "bloco": block(new File(a[3]).getParentFile()); break;
                 case "pinos": UprightCheck.pins(); break;
@@ -1514,6 +1542,7 @@ public final class Check {
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;
+                case "3": fingers(3, 640, "3-trilhas"); break;
                 case "4": fingers(4, 800, "4-trilhas"); break;
                 case "5": fingers(5, 711, null); slow(); drags(); break;
                 default: fingers(6, 800, "6-trilhas"); fingers(6, 640, "so-6-trilhas-16x9");

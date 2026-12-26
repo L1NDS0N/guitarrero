@@ -12,7 +12,7 @@ import { moonNote, drawMoons } from './moonview.js';
 const DEPTH = 3.2;
 let HY = 85, SY = 300, FAR = SY - HY;                       // horizonte, linha dos alvos e a distância entre os dois
 // Largura da pista na linha dos alvos: a de sempre, tocando nos pinos e com a tela em pé
-const LANE_W = [{ 2: 88, 4: 66, 5: 60, 6: 55 }, { 2: 130, 4: 100, 5: 88, 6: 76 }, { 2: 130, 4: 100, 5: 82, 6: 68 }];
+const LANE_W = [{ 2: 88, 3: 76, 4: 66, 5: 60, 6: 55 }, { 2: 130, 3: 112, 4: 100, 5: 88, 6: 76 }, { 2: 130, 3: 120, 4: 100, 5: 82, 6: 68 }];
 /** O dedo aperta o próprio pino, numa esteira que toma a tela: em pé, sempre; deitado, se a pessoa quis. */
 export const pins = () => shown.pins || innerHeight > innerWidth;
 const laneW = n => LANE_W[tall() ? 2 : shown.pins ? 1 : 0][n];

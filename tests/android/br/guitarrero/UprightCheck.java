@@ -186,6 +186,22 @@ final class UprightCheck {
         p.g.go(Game.Screen.ROOM); p.step(16);
         must(p.g.hold() == 0, "na sala ainda gira");
         p.g.close();
-        System.out.println("  ok   sala em pé");
+        Check.server = "http://127.0.0.1:9";                // ninguém atende: as mensagens entram à mão
+        Phone w = phone(440, 978, prefs("name", "Ana"));
+        w.web = true;
+        w.g.go(Game.Screen.ONLINE); w.step(16); w.shot("em-pe-online");
+        w.g.lobby.open(); w.step(16); w.shot("em-pe-salas-vazia");
+        String some = "{\"id\":\"%d\",\"name\":\"Mamulengo Cismado\",\"pic\":\"saci\",\"open\":%s,\"song\":\"coco-do-lobisomem\",\"mode\":\"dupla\",\"lanes\":3}";
+        w.g.lobby.list = new org.json.JSONArray("[" + String.format(some, 1, "true") + "," + String.format(some, 2, "false") + "," + String.format(some, 3, "true") + "," + String.format(some, 4, "true") + "," + String.format(some, 5, "true") + "]");
+        w.step(16); w.shot("em-pe-salas");
+        String who = "{\"name\":\"%s\",\"diff\":1,\"ready\":false,\"online\":true}";
+        for (String l : new String[] {String.format(who, "Ana"), String.format(who, "Ana") + "," + String.format(who, "Zeca")}) {
+            w.g.net.inbox.add(new org.json.JSONObject("{\"t\":\"room\",\"room\":\"FOGO\",\"you\":0,\"key\":\"k\",\"phase\":\"sala\",\"open\":true,\"met\":true,\"three\":true,\"song\":\"" + w.g.lib.songs.get(0).id + "\",\"mode\":\"dupla\",\"lanes\":3,\"players\":[" + l + "]}"));
+            w.step(16); w.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); w.step(16);
+            must(w.g.screen == Game.Screen.ROOM, "sala pública em pé: " + w.g.screen);
+            w.shot("em-pe-sala-" + l.split("name").length);
+        }
+        w.g.close();
+        System.out.println("  ok   salas em pé: a lista, a pública e a de dois");
     }
 }

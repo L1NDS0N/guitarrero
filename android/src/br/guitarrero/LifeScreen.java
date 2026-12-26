@@ -250,10 +250,8 @@ final class LifeScreen {
         if (tall) y += 164;
         if (life.notes() == 0) { a.text("Aqui entram o acerto em cada cor e a precisão", rx, y + 90, 14, Art.INK, -1, false, false); a.text("em cada dificuldade.", rx, y + 107, 14, Art.INK, -1, false, false); return; }
         colors(life.lane, 0, rx, y + 60, rw, 34);
-        for (int i = 0; i < 4; i++) {
-            row(g.lib.difficulties[i], life.diff[i], rx, y + 150 + i * 18);
-            row(Rules.LANES[i] + " cordas", life.cords[i], rx + (tall ? in - 130 : 142), y + 150 + i * 18);
-        }
+        for (int i = 0; i < 4; i++) row(g.lib.difficulties[i], life.diff[i], rx, y + 150 + i * 18);
+        for (int i = 0; i < 5; i++) row(Rules.LANES[i] + " cordas", life.cords[i == 0 ? 0 : i == 1 ? 4 : i - 1], rx + (tall ? in - 130 : 142), y + 150 + i * 16);
     }
     private void row(String name, long[] v, float x, float y) {
         a.text(name, x, y, 14, v[0] > 0 ? Art.INK : 0x772a1510, -1, false, false);

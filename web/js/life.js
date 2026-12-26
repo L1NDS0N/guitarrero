@@ -38,9 +38,9 @@ export function sum(notes, lanes) {
  * days, do mais novo ao mais velho: [dia, ms, n, hits, notes, best, done, top, full]; songs, da última tocada em diante: [id, nome, n, ms, hits, notes, dia, top].
  * top: a melhor precisão de uma partida terminada. dia: dias desde 1970, no fuso da pessoa.
  */
-export const fresh = () => ({ v: 1, ms: 0, n: 0, done: 0, full: 0, hits: 0, notes: 0, best: 0, diff: grid(4, 4), cords: grid(4, 4), lane: grid(6, 2), part: [], days: [], songs: [] });
+export const fresh = () => ({ v: 1, ms: 0, n: 0, done: 0, full: 0, hits: 0, notes: 0, best: 0, diff: grid(4, 4), cords: grid(5, 4), lane: grid(6, 2), part: [], days: [], songs: [] });
 export const dayOf = (ms, offset) => Math.floor((ms - offset * 60000) / 86400000);     // offset: Date.getTimezoneOffset()
-const CORDS = [2, 4, 5, 6];
+export const CORDS = [2, 4, 5, 6, 3];                       // o 3 chegou depois: no fim, para valer o que já estava guardado
 const add = (t, i, ...v) => v.forEach((x, k) => { t[i + k] += x; });
 
 /** m: { id, title, part, diff, lanes, day, ms, all, hits, seen, lane, best, done }; all: notas da música; seen: as que passaram. */
@@ -63,8 +63,9 @@ export function record(l, m) {
 }
 /** O que veio guardado; estragado ou de outro formato, começa de novo. */
 export function read(o) {
+  if (Array.isArray(o?.cords) && o.cords.length === 4) o = { ...o, cords: [...o.cords, [0, 0, 0, 0]] };       // de antes das 3 trilhas
   const l = fresh(), nums = (a, n) => Array.isArray(a) && a.length === n && a.every(x => Number.isInteger(x) && x >= 0), list = (a, ok) => Array.isArray(a) && a.every(ok);
-  const good = o?.v === 1 && nums([o.ms, o.n, o.done, o.full, o.hits, o.notes, o.best], 7) && list(o.diff, x => nums(x, 4)) && o.diff.length === 4 && list(o.cords, x => nums(x, 4)) && o.cords.length === 4
+  const good = o?.v === 1 && nums([o.ms, o.n, o.done, o.full, o.hits, o.notes, o.best], 7) && list(o.diff, x => nums(x, 4)) && o.diff.length === 4 && list(o.cords, x => nums(x, 4)) && o.cords.length === 5
     && list(o.lane, x => nums(x, 2)) && o.lane.length === 6 && list(o.part, x => typeof x?.[0] === 'string' && nums(x.slice(1), 3)) && list(o.days, x => nums(x, 9)) && list(o.songs, x => typeof x?.[0] === 'string' && typeof x[1] === 'string' && nums(x.slice(2), 6));
   if (good) for (const k in l) l[k] = o[k];
   return l;

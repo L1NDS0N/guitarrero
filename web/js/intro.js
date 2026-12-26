@@ -7,7 +7,7 @@ import { cut, tall, H, W } from './art.js';
 import { sideOf } from './thumbs.js';
 import * as perfil from './perfil.js';
 
-const LANES = 5, PADS = ['L2', 'L1', 'R1', 'R2', 'X'], PINS = [0, 1, 4], FROM = 400;      // FROM: a primeira nota já aponta no fundo da esteira
+const LANES = 4, PADS = ['L2', 'L1', 'R1', 'R2'], PINS = [0, 1, 3], FROM = 400;      // FROM: a primeira nota já aponta no fundo da esteira
 const MOUTH = [-214, 126];                                 // boca de quem canta, a contar do meio e do alto da tela de 640x360
 
 /** O treino: as regras da partida em poucas notas. Cada passo se repete até sair; o ponteiro não anda, e ninguém perde. */
@@ -43,7 +43,7 @@ export class Lesson {
   hand(side) {
     if (this.mode !== 'touch' || this.tried || this.end) return null;
     for (const n of this.play.notes) {
-      const l = [0, 1, 2, 3, 4].find(i => n.mask >> i & 1 && sideOf(i, LANES) === side), t = this.now - n.ms;
+      const l = [0, 1, 2, 3].find(i => n.mask >> i & 1 && sideOf(i, LANES) === side), t = this.now - n.ms;
       if (l === undefined || t > n.sus + 420) continue;
       const pull = n.pull?.[side];
       return { lane: l, down: t >= -40 && t < Math.max(n.sus, pull ? 380 : 140), drag: pull ? Math.min(1, Math.max(0, (t - 60) / 260)) : 0 };

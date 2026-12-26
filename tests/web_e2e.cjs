@@ -171,6 +171,9 @@ const cases = {
     await b.reload(); await b.waitForFunction(() => window.guitarrero?.screen === 'menu'); await b.waitForTimeout(2500); await quiet(b);
     await a.reload(); await a.waitForFunction(() => window.guitarrero?.screen === 'menu' && !JSON.parse(localStorage.guitarrero).tint, null, { timeout: 20000 }); await quiet(a);
     assert.strictEqual((await kept(a)).opt.lyrics, false); assert.strictEqual((await kept(a)).opt.best[`${song}/3/5/2`].score, 50);
+    // Mudou e fechou antes de o jogo olhar: ao abrir, vale o que a pessoa fez, e não o que estava na conta
+    await a.evaluate(() => { addEventListener('pagehide', () => { const o = JSON.parse(localStorage.guitarrero); o.strings = false; localStorage.guitarrero = JSON.stringify(o); }); }); await a.reload(); await a.waitForFunction(() => window.guitarrero?.screen === 'menu'); await a.waitForTimeout(2500);
+    assert.strictEqual((await kept(a)).opt.strings, false);
     // Sem servidor o jogo segue e avisa; o recorde da partida vai quando ele volta
     await a.route('**/conta/**', r => r.abort());
     await option(a, '#menu', 'Acordes'); await a.evaluate(() => dispatchEvent(new Event('visibilitychange')));
@@ -1475,7 +1478,7 @@ const online = {
     let text = '';
     j.stdout.on('data', d => { text += d; }); j.stderr.on('data', d => { text += d; });
     await new Promise((ok, no) => j.on('close', c => (c ? no(new Error(text)) : ok())));
-    const got = JSON.parse(text.trim().split('\n').pop());
+    const got = JSON.parse(text.split('\n').find(l => l.startsWith('{')));
     assert.deepStrictEqual([got.name, got.pic, got.speed, got.offset, got['best2/coco-do-lobisomem/1/5'], got['best2/baiao-do-quintal/2/4']], ['Zeca', 'saci', '1', '40', '777777 5', '4321 2'], text);
     await a.reload(); await a.waitForFunction(() => window.guitarrero?.screen === 'menu' && JSON.parse(localStorage.guitarrero).speed === 2, null, { timeout: 20000 });
     const { opt } = await kept(a);

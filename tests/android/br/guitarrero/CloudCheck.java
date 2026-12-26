@@ -113,8 +113,9 @@ final class CloudCheck {
         must(prefs.get(COCO).equals("9000 4") && prefs.get("best2/coco-do-lobisomem/0/5").equals("10 1") && prefs.get("tint").equals("0"), "junção: " + prefs);
         // Voltou mais tarde: a conta é a mesma, guardada em arquivo próprio
         p.g.close();
+        prefs.put("hum", "0");                              // mudou e fechou antes de o jogo olhar: vale o que a pessoa fez
         Check.Phone q = new Check.Phone(800, prefs, null, true);
-        q.step(16); must(q.g.cloud.on(), "reabrir");
+        q.step(16); must(q.g.cloud.on() && prefs.get("hum").equals("0"), "reabrir");
         // Desligado por outro aparelho: sai da conta e fica com tudo
         reply[0] = "{\"err\":\"chave\"}"; code[0] = 403; prefs.put("strings", "0"); q.step(1100);
         q.until(() -> !q.g.cloud.on(), 16, "desligado de longe: " + q.g.cloud.said + q.g.cloud.dirty() + seen.subList(seen.size() - 2, seen.size()));

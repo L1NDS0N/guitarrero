@@ -36,12 +36,14 @@ export class Cloud {
   /** Compara os ajustes com os da última vez: o que mudou leva a hora de agora. Recorde e dica já vista só somam. */
   #collect(s = this.s) {
     const got = this.read(), before = text(s.pack), now = Date.now() + s.skew, set = s.pack.set ??= {};
-    for (const k of SETTINGS) if (got.set[k] !== undefined && got.set[k] !== s.last[k]) { s.last[k] = got.set[k]; set[k] = [got.set[k], Math.max(now, (set[k]?.[1] ?? 0) + 1)]; }
+    // Sem lembrança do ajuste mas com ele na conta (jogo recém-atualizado): vale o da conta
+    for (const k of SETTINGS) if (got.set[k] !== undefined && got.set[k] !== s.last[k] && (k in s.last || !set[k])) { s.last[k] = got.set[k]; set[k] = [got.set[k], Math.max(now, (set[k]?.[1] ?? 0) + 1)]; }
     s.pack = merge(s.pack, { v: 1, best: got.best, seen: got.seen });
     if (text(s.pack) !== before) { s.dirty = true; return true; }
     return false;
   }
   #put() {
+    this.#collect();                                       // o que mudou aqui e ainda não foi visto, antes de escrever por cima
     this.late = false; this.putting = true;
     try { this.write(this.s.pack); } finally { this.putting = false; }
     Object.assign(this.s.last, this.read().set);
@@ -62,7 +64,7 @@ export class Cloud {
     this.timer = setTimeout(() => { this.timer = 0; if (this.busy()) return this.#plan(30000); this.touch(); this.sync(); }, ms);
   }
   /** A página está saindo: vai o que falta, sem esperar. */
-  flush() { if (!this.s) return; if (!this.busy() && !this.late && this.#collect()) this.#save(); if (this.s.dirty) this.sync(true); }
+  flush() { if (!this.s) return; if (this.#collect()) this.#save(); if (this.s.dirty) this.sync(true); }
 
   /* ------------------------------------------------ rede */
 
@@ -80,7 +82,7 @@ export class Cloud {
     return { ...m, ok: r.ok };
   }
   #take(s, r) {
-    if (!this.busy() && !this.late) this.#collect(s);
+    this.#collect(s);
     s.rev = r.rev; s.skew = r.now - Date.now();
     s.pack = merge(s.pack, r.pack);
     s.dirty = text(s.pack) !== text(r.pack);

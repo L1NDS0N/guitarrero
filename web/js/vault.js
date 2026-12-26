@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 
 export function vaultScreen(cloud, prepare) {
   let left = 0, clock = 0;
-  const say = t => { $('#nuvem-aviso').textContent = t; };
+  const say = t => { $('#nuvem-aviso').textContent = t; if (t) $('#nuvem-aviso').scrollIntoView({ block: 'nearest' }); };
   const ago = ms => (ms < 90000 ? 'agora há pouco' : ms < 5400000 ? `há ${Math.round(ms / 60000)} minutos` : ms < 129600000 ? `há ${Math.round(ms / 3600000)} horas` : `há ${Math.round(ms / 86400000)} dias`);
   const hide = () => { clearInterval(clock); $('#nuvem-mostra').hidden = true; $('#nuvem-valor').textContent = ''; };       // o código e a chave não ficam na página
   const calm = () => { for (const b of document.querySelectorAll('#nuvem [data-certeza]')) b.textContent = b.dataset.nome; };

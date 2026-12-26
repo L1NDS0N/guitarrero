@@ -149,7 +149,7 @@ siga [server/README.md](server/README.md).
 
 ```sh
 make server        # servidor local; a web em localhost já o encontra
-make test-server   # salas e ranking
+make test-server   # salas, ranking e conta
 make test-online   # web e Android na mesma sala
 ```
 

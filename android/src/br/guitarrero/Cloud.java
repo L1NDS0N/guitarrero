@@ -128,7 +128,7 @@ final class Cloud {
             if (set == null) s.pack.put("set", set = new JSONObject());
             for (String k : Pack.keys(now)) {
                 Object v = now.get(k);
-                if (s.last.has(k) && s.last.get(k).toString().equals(v.toString())) continue;
+                if (s.last.has(k) ? s.last.get(k).toString().equals(v.toString()) : set.has(k)) continue;       // sem lembrança do ajuste mas com ele na conta (jogo recém-atualizado): vale o da conta
                 s.last.put(k, v);
                 long old = set.has(k) ? set.getJSONArray(k).getLong(1) + 1 : 0;
                 set.put(k, new JSONArray().put(v).put(Math.max(System.currentTimeMillis() + s.skew, old)));
@@ -143,6 +143,7 @@ final class Cloud {
     }
     /** Põe no jogo o que veio de fora; só no laço do desenho, e fora de partida. */
     private synchronized void put() {
+        collect(s);                                         // o que mudou aqui e ainda não foi visto, antes de escrever por cima
         late = false;
         try {
             JSONObject set = s.pack.optJSONObject("set");
@@ -188,7 +189,7 @@ final class Cloud {
     }
     /** O jogo saiu da frente: vai o que falta. Chamado da linha da interface. */
     synchronized void flush() {
-        if (s == null || late || busy) return;
+        if (s == null) return;
         if (collect(s)) later(this::save);
         if (s.dirty) later(this::sync);
     }
@@ -197,7 +198,7 @@ final class Cloud {
 
     /** O pacote volta para o jogo por aqui: junta agora, e tick põe no jogo. */
     private synchronized void take(State s, JSONObject r) throws JSONException {
-        if (!busy && !late) collect(s);
+        collect(s);
         s.rev = r.getInt("rev"); s.skew = r.getLong("now") - System.currentTimeMillis();
         JSONObject p = r.getJSONObject("pack");
         s.pack = Pack.merge(s.pack, p);
@@ -249,7 +250,7 @@ final class Cloud {
                         if (this.s != s) return;
                         met = true;
                         if (r.has("pack")) take(s, r); else s.skew = r.getLong("now") - System.currentTimeMillis();
-                        if (!busy && !late) collect(s);
+                        collect(s);
                     }
                 }
                 String sent;

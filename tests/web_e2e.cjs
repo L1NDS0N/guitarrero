@@ -982,6 +982,110 @@ const cases = {
     assert.strictEqual((await stat(p)).misses, 0);
     return [p, `só com o dedo a 640x360: ${k.notes[3].length} notas no Expert, som a ${Math.round(slow / fast * 100)}%, testada, tocada e no disco`];
   },
+  async 'editor: teclado, controle e recorde'() {           // música com notas do gerador, um recorde e campos que esta versão não conhece
+    const p = await open('?auto'), id = () => p.evaluate(async () => (await (await import('/js/studio.js')).list())[0].id);
+    const kept = () => p.evaluate(async () => { const s = await import('/js/studio.js'), [song] = await s.list(), f = await s.open(song.id); return { song, chart: f.chart, prev: f.prev }; });
+    const best = () => p.evaluate(() => Object.keys(JSON.parse(localStorage.guitarrero).best).filter(k => k.startsWith('meu-')));
+    const desk = () => p.evaluate(() => { const { d, tick, lane, doc, dirty, past } = guitarrero.editor.desk; return { d, tick, lane, dirty, past: past.length, notes: doc.notes[d], json: JSON.stringify(doc.notes) }; });
+    const says = t => p.waitForFunction(t => document.querySelector('#editor-diz').textContent.startsWith(t), t);
+    const box = name => p.locator('#editor-caixa').getByRole('button', { name, exact: true }).click(), quiet = () => p.waitForFunction(() => !document.querySelector('dialog[open]'));
+    const enter = async () => { await p.getByRole('button', { name: 'Editar as notas de Coco' }).click(); await p.waitForFunction(() => guitarrero.editor.desk); };
+    await p.getByRole('button', { name: 'Minhas Músicas' }).click();
+    await p.setInputFiles('#estudio-arquivos', [{ name: 'Coco.mp3', mimeType: 'audio/mpeg', buffer: fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')) }]);
+    await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
+    const song = await id(), bass = [[[900, 0, 1]], [[900, 0, 1], [1400, 300, 2]], [], [[900, 0, 5]]];
+    await p.evaluate(async ([id, bass]) => {
+      const db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); }), t = db.transaction('files', 'readwrite'), s = t.objectStore('files');
+      await new Promise(r => { t.oncomplete = r; s.get(id).onsuccess = e => { const f = e.target.result; Object.assign(f.chart, { parts: { bass }, novo: { a: [1, 'dois'] } }); s.put(f, id); }; });
+      db.close();
+      const o = JSON.parse(localStorage.guitarrero);
+      o.best = { [`${id}/1/5/2`]: { score: 5000, stars: 4, pct: 90 } };
+      localStorage.guitarrero = JSON.stringify(o);
+    }, [song, bass]);
+    await p.reload();
+    await p.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    await p.getByRole('button', { name: 'Minhas Músicas' }).click();
+    const first = await kept();
+    await enter();
+    // Abrir e salvar sem mexer não muda nada; pôr e tirar a mesma nota também não
+    await p.keyboard.press('Control+s'); await says('Está tudo salvo');
+    await p.keyboard.press('Home');
+    const free = await p.evaluate(() => { const { doc, d } = guitarrero.editor.desk, had = new Set(doc.notes[d].map(n => n[0])); let t = 0; while (had.has(t) || had.has(t + 192) || had.has(t + 384)) t += 192; return t; });
+    await p.evaluate(t => { const e = guitarrero.editor; e.at = e.desk.tick = t; e.desk.lane = 0; }, free);
+    const zero = await desk();
+    await p.keyboard.press('Enter');
+    assert.deepStrictEqual((await desk()).notes.find(n => n[0] === free), [free, 0, 1]);
+    await p.keyboard.press('Enter');
+    assert.deepStrictEqual([(await desk()).json, (await desk()).dirty], [zero.json, false]);
+    assert.deepStrictEqual([JSON.stringify(await kept()), (await best()).length], [JSON.stringify(first), 1]);
+    // Teclado: cordas de 1 a 5, combinação, mover, esticar, desfazer e refazer
+    const here = async t => (await desk()).notes.find(n => n[0] === t);
+    await p.keyboard.press('2'); await p.keyboard.press('4');
+    assert.deepStrictEqual(await here(free), [free, 0, 10]);
+    await p.keyboard.press('2'); await p.keyboard.press('Shift+ArrowDown');
+    assert.deepStrictEqual(await here(free), [free, 0, 16]);
+    await p.keyboard.press('Shift+ArrowRight');
+    assert.deepStrictEqual([await here(free), await here(free + 192)], [undefined, [free + 192, 0, 16]]);
+    await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z');
+    assert.deepStrictEqual(await here(free), [free, 0, 8]);
+    await p.keyboard.press('Control+y');
+    assert.deepStrictEqual(await here(free), [free, 0, 16]);
+    await p.keyboard.press('ArrowRight');
+    assert.strictEqual((await desk()).tick, free + 192);
+    await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Delete');
+    assert.strictEqual(await here(free), undefined);
+    await p.keyboard.press(' ');
+    await p.waitForFunction(t => guitarrero.editor.at > t + 100, free);
+    await p.keyboard.press(' ');
+    // Controle: um aperto por vez, na ordem padrão dos botões
+    await p.evaluate(() => { window.held = 0; navigator.getGamepads = () => [{ index: 0, mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!(window.held >> i & 1), value: window.held >> i & 1 })) }]; });
+    const push = async (...l) => { for (const b of l) await p.evaluate(b => new Promise(r => { window.held = 1 << b; requestAnimationFrame(() => requestAnimationFrame(() => { window.held = 0; requestAnimationFrame(() => requestAnimationFrame(r)); })); }), b); };
+    await p.evaluate(t => { const e = guitarrero.editor; e.at = e.desk.tick = t; e.desk.lane = 0; }, free);
+    await push(0, 13);
+    assert.deepStrictEqual([(await desk()).lane, await here(free)], [1, [free, 0, 1]]);
+    await push(0);
+    assert.deepStrictEqual(await here(free), [free, 0, 3]);
+    await push(2);
+    assert.deepStrictEqual(await here(free), [free, 0, 1]);
+    await push(7);
+    const ahead = await p.evaluate(() => guitarrero.editor.at);
+    await push(6);
+    assert(ahead > free && await p.evaluate(() => guitarrero.editor.at) < ahead, 'L2 e R2 andam um compasso');
+    await push(13, 13, 13, 13, 13, 13);                      // passa da última corda e chega aos botões
+    assert.strictEqual(await p.evaluate(() => document.activeElement.tagName), 'BUTTON');
+    await push(1);
+    assert.strictEqual(await p.evaluate(() => document.activeElement.tagName), 'CANVAS');
+    await p.setViewportSize({ width: 1280, height: 720 }); await p.waitForTimeout(150); await shot(p, 'editor-1280');
+    await p.setViewportSize({ width: 390, height: 780 }); await p.waitForTimeout(150); await shot(p, 'editor-em-pe');
+    assert.strictEqual(await p.evaluate(() => document.querySelector('#editor').scrollWidth <= innerWidth), true, 'em pé, nada passa da largura');
+    await p.setViewportSize({ width: 1280, height: 720 });
+    // Com recorde, salvar avisa antes; desistir não muda nada
+    await p.keyboard.press('Control+s'); await p.waitForTimeout(100); await shot(p, 'editor-recorde'); await box('Continuar editando'); await quiet();
+    assert.deepStrictEqual([JSON.stringify(await kept()), (await best()).length], [JSON.stringify(first), 1]);
+    await p.keyboard.press('Control+s'); await box('Salvar e zerar os recordes'); await says('Salvo');
+    const now = await kept();
+    assert.deepStrictEqual([now.chart.parts, now.chart.novo, now.chart.chords, now.chart.beats], [{ bass }, first.chart.novo, first.chart.chords, first.chart.beats]);
+    assert.notDeepStrictEqual(now.chart.notes, first.chart.notes);
+    assert.deepStrictEqual([now.song.rev, now.song.hand, now.song.back, await best()], [(first.song.rev ?? 0) + 1, true, true, []]);
+    // Outra janela trocou as notas: nada é pisado sem perguntar
+    await p.keyboard.press('Home'); await p.keyboard.press('5');
+    await p.evaluate(async id => { const s = await import('/js/studio.js'), f = await s.open(id), chart = structuredClone(f.chart); chart.notes[0].pop(); await s.saveNotes(id, chart); }, song);
+    const other = JSON.stringify(await kept());
+    await p.keyboard.press('Control+s');
+    await p.locator('#editor-caixa').getByRole('button', { name: 'Valem as minhas' }).waitFor();
+    assert.strictEqual(JSON.stringify(await kept()), other);
+    const mine = JSON.parse((await desk()).json);
+    await box('Valem as minhas'); await says('Salvo'); await quiet(); await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'menu');
+    const last = await kept();
+    assert.strictEqual(JSON.stringify(await p.evaluate(async c => (await import('/js/edit.js')).open(c).notes, last.chart)), JSON.stringify(mine));
+    assert.deepStrictEqual(last.chart.parts, { bass });
+    // As do gerador seguem guardadas: voltar traz todas
+    await p.locator('#estudio-lista').getByRole('button', { name: /^Voltar às notas de antes/ }).first().click();
+    const sure = p.locator('#estudio-lista').getByRole('button', { name: /^Voltar e apagar os recordes/ });
+    if (await sure.count()) await sure.click();
+    await p.waitForFunction(async was => { const s = await import('/js/studio.js'), [x] = await s.list(); return JSON.stringify((await s.open(x.id)).chart.notes) === was; }, JSON.stringify(first.chart.notes));
+    return [p, 'editada só com teclado e só com controle; recorde, outra janela, baixo e notas do gerador guardados'];
+  },
   async 'refazer as notas'() {                              // música guardada por uma versão antiga: refazer, voltar, e nada se perde se falhar no meio
     const demo = path.join(SONGS, 'songs'), p = await open('?auto'), row = p.locator('#estudio-lista li').first(), notas = row.locator('.notas');
     const press = (name, where = row) => where.getByRole('button', { name, exact: true }).click();

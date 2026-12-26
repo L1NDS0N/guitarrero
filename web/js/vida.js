@@ -1,6 +1,6 @@
 // O resumo da partida e a página da pessoa: números, treino, conquistas, estante e adornos do rosto. As contas estão em life.js e prize.js;
 // aqui é só a tela e onde se guarda. Tudo fica em localStorage.vida: { life, last, prize }. Igual a LifeScreen.java no Android.
-// Ponto de ligação com a conta (#97): life e prize são os dois objetos que vão para a linha da pessoa; last fica só no aparelho.
+// Na conta (#97) vão as conquistas, e com elas os adornos; números, histórico e estante são de cada aparelho.
 import * as life from './life.js';
 import * as prize from './prize.js';
 import * as perfil from './perfil.js';
@@ -34,6 +34,12 @@ export class Vida {
     }
   }
   #save() { try { localStorage.vida = JSON.stringify({ life: this.life, last: this.last, prize: this.prize }); } catch { /* navegação privada */ } }
+  /** Conquistas de outro aparelho da mesma conta: valem aqui também, sem fragmentos, que ficam com quem ganhou. */
+  join(ids) {
+    const more = this.#T.conquistas.map(c => c.id).filter(id => ids.includes(id) && !this.prize.got.includes(id));
+    if (!more.length) return;
+    this.prize.got.push(...more); this.#save(); this.changed?.();
+  }
   get name() { return this.#opt.name || this.#opt.nick; }
 
   /** O rosto com os adornos, num quadro de size pontos; a aura passa um pouco da moldura. */

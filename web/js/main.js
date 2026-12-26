@@ -736,7 +736,7 @@ function setupCloud(url) {
     read: () => {
       const best = {};
       for (const [k, b] of Object.entries(opt.best)) { const now = k.endsWith('/2') && k.split('/').length === 4, id = now ? k.slice(0, -2) : k; if (now || !best[id]) best[id] = [now ? whole(b.score) : 0, Math.max(whole(b.stars), best[id]?.[1] ?? 0), now ? whole(b.pct) : 0]; else best[id][1] = Math.max(best[id][1], whole(b.stars)); }
-      return { set: Object.fromEntries(SETTINGS.filter(k => opt[k] !== undefined && opt[k] !== '').map(k => [k, opt[k]])), best, seen: Object.fromEntries([...opt.intro ? ['intro'] : [], ...opt.tips].map(k => [k, 1])) };
+      return { set: Object.fromEntries(SETTINGS.filter(k => opt[k] !== undefined && opt[k] !== '').map(k => [k, opt[k]])), best, seen: Object.fromEntries([...opt.intro ? ['intro'] : [], ...opt.tips].map(k => [k, 1])), got: Object.fromEntries((vida?.prize.got ?? []).map(k => [k, Date.now()])) };
     },
     write: p => {
       for (const [k, [v]] of Object.entries(p.set ?? {})) if (SETTINGS.includes(k) && typeof v === typeof ({ name: '', pic: '', vfx: '', vvol: 0, vroom: true, vduck: true }[k] ?? opt[k]) && (k !== 'pic' || perfil.faces().includes(v))) opt[k] = v;
@@ -750,6 +750,7 @@ function setupCloud(url) {
       store();
       if (!SPEEDS[opt.speed]) opt.speed = 0;
       choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
+      vida?.join(Object.keys(p.got ?? {}));
       drawOptions(); drawProfile(); drawList();
       if (voice?.talk) voice.apply();
     },

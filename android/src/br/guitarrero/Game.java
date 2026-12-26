@@ -206,6 +206,7 @@ final class Game implements Rules.Events {
                     String[] was = host.load(at, "0 0").split(" ");
                     if (b.optLong(0) > Long.parseLong(was[0]) || b.optInt(1) > Integer.parseInt(was[1])) host.save(at, Math.max(b.optLong(0), Long.parseLong(was[0])) + " " + Math.max(b.optInt(1), Integer.parseInt(was[1])));
                 }
+                person.join(pack.optJSONObject("got"));
                 settings();
                 talk.reload();
                 if (!host.load("name", "").isEmpty()) name = nick = host.load("name", "");

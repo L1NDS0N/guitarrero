@@ -5,10 +5,11 @@ import java.util.List;
 import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 /** O resumo da partida e a página da pessoa: números, treino, conquistas, estante e adornos do rosto. As contas estão em Life e Prize; aqui é só a tela
  *  e onde se guarda. Fica em "life", "prize" e "last". Igual a web/js/vida.js.
- *  Ponto de ligação com a conta (#97): life e prize são os dois textos que vão para a linha da pessoa; last fica só no aparelho. */
+ *  Na conta (#97) vão as conquistas, e com elas os adornos; números, histórico e estante são de cada aparelho. */
 final class LifeScreen {
     private static final String[] TABS = {"Jornada", "Treino", "Conquistas", "Estante", "Rosto"}, SLOTS = {"aura", "pescoco", "orelha", "rosto", "cabeca"};
     private static final int[] RGB = {0xff28e650, 0xffff3232, 0xffffdc28, 0xff3c82ff, 0xffff911e, 0xffba46ff};
@@ -29,6 +30,12 @@ final class LifeScreen {
     LifeScreen(Game g, Art a, Prize.Table table) {
         this.g = g; this.a = a; this.table = table;
         life = Life.read(g.host.load("life", "")); prize = Prize.read(g.host.load("prize", "")); last = Life.past(g.host.load("last", ""));
+    }
+    /** Conquistas de outro aparelho da mesma conta: valem aqui também, sem fragmentos, que ficam com quem ganhou. */
+    void join(JSONObject got) {
+        boolean any = false;
+        for (Prize.Mark m : table.marks) if (got != null && got.has(m.id) && !prize.got.contains(m.id)) any = prize.got.add(m.id);
+        if (any) g.host.save("prize", prize.toString());
     }
     private static String num(long n) { return String.format(Locale.GERMANY, "%,d", n); }
     private static String clock(long ms) { return ms / 60000 + ":" + (ms / 1000 % 60 < 10 ? "0" : "") + ms / 1000 % 60; }
@@ -67,7 +74,7 @@ final class LifeScreen {
         sum = new Life.Sum(r.notes, lanes = r.lanes); mean = life.mean(r.diff); news = null;
         if (!keep || sum.seen == 0) return;
         Life.Match m = new Life.Match();
-        m.id = song.id; m.title = song.title; m.diff = r.diff; m.lanes = r.lanes; m.day = day; m.all = r.notes.length; m.best = r.best; m.done = done == 1; m.sum = sum;
+        m.id = song.id; m.title = song.title; if (!song.part.isEmpty()) m.part = song.part; m.diff = r.diff; m.lanes = r.lanes; m.day = day; m.all = r.notes.length; m.best = r.best; m.done = done == 1; m.sum = sum;
         m.ms = (int) Math.round(Math.max(0, Math.min(now, song.length) - song.lead));
         life.record(m);
         Life.Past p = new Life.Past();

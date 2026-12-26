@@ -92,6 +92,14 @@ export class Vida {
     this.#news = news;
     return { sum, mean, news };
   }
+  /** Prêmios de torneio: guarda e devolve os que são novos, já desenhados. */
+  award(ids) {
+    const old = prize.whole(this.prize, this.#T), got = prize.award(this.prize, this.#T, ids), made = [];
+    if (!got.length) return [];
+    for (let i = old; i < prize.whole(this.prize, this.#T); i++) made.push(i);
+    this.#save(); this.changed?.();
+    return this.#gains({ got, met: [], made });
+  }
   /** Preenche a tela de fim: quem tocou, em who; barras, em more; novidades, em gains. */
   drawEnd({ who, more, gains }, { sum, news }, lanes) {
     who.replaceChildren(this.face(46), el('strong', '', this.name));

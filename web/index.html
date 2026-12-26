@@ -56,6 +56,7 @@
   <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
 
+<div id="canto" data-in="menu" hidden><button type="button" id="abrir-torneio" class="precisa-rede" hidden>Torneios</button></div>
 <button type="button" id="abrir-vida" data-in="menu" aria-haspopup="dialog" hidden></button>
 
 <button type="button" id="botao-pausa" data-in="jogo" aria-label="Pausar" hidden>II</button>
@@ -103,6 +104,21 @@
     <button type="button" class="recomecar principal" data-foco>Tocar de novo</button>
     <button type="button" class="sair">Escolher outra</button>
   </div>
+</section>
+
+<section class="papel cartaz" id="torneio" data-in="torneio" hidden>
+  <h2 id="torneio-titulo">Torneios</h2>
+  <p id="torneio-fala"></p>
+  <p id="torneio-mais"></p>
+  <ol id="torneio-podio"></ol>
+  <div id="torneio-ganhos"></div>
+  <ul id="torneio-horas" aria-label="Horários"></ul>
+  <label id="torneio-perfil" hidden>Seu nome no torneio<input id="torneio-nome" maxlength="20" autocomplete="nickname"></label>
+  <ul id="torneio-gente" aria-label="Quem já entrou"></ul>
+  <div id="torneio-fases" class="opcoes" role="group" aria-label="Fases"></div>
+  <ol id="torneio-chave" aria-label="Partidas"></ol>
+  <p id="torneio-aviso" role="status"></p>
+  <div class="botoes"><button type="button" id="torneio-entrar" class="principal" hidden>Entrar no torneio</button><button type="button" id="torneio-sair" hidden>Desistir</button><button type="button" id="torneio-ranking" aria-haspopup="dialog">Ranking dos torneios</button><button type="button" id="torneio-voltar" data-foco>Voltar</button></div>
 </section>
 
 <section class="papel cartaz" id="sala" data-in="sala" hidden>
@@ -169,6 +185,14 @@
   <h2 id="galeria-titulo"></h2>
   <div id="rostos" role="group" aria-labelledby="galeria-titulo"></div>
   <button type="button" id="fechar-galeria" class="principal">Pronto</button>
+</dialog>
+
+<dialog id="campeoes" class="papel" aria-labelledby="campeoes-titulo">
+  <h2 id="campeoes-titulo">Ranking dos torneios</h2>
+  <div class="opcoes" role="group" aria-label="Período"><button type="button" id="campeoes-mes">Este mês</button><button type="button" id="campeoes-sempre">Desde sempre</button></div>
+  <table id="campeoes-lista"></table>
+  <p id="campeoes-vazio" role="status"></p>
+  <button type="button" id="fechar-campeoes">Fechar</button>
 </dialog>
 
 <dialog id="ranking" class="papel" aria-labelledby="ranking-titulo">

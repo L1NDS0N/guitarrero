@@ -31,6 +31,8 @@ final class Online {
     private volatile String code;
     private String key, name = "";
     private long lostAt;
+    volatile boolean watch;                                 // com a tela dos torneios aberta
+    volatile JSONObject cup;                                // o pedido que devolve o lugar no torneio, depois de uma queda
 
     Online(String url) {
         uri = URI.create(url.replaceFirst("^http", "ws"));
@@ -53,6 +55,8 @@ final class Online {
     /** Conecta se for preciso; a mensagem espera o servidor acordar. */
     synchronized void ask(JSONObject m) { out.add(m.toString()); connect(); }
     synchronized void enter(JSONObject m, String name) { leave(); this.name = name; ask(m); }
+    /** A partida de torneio acabou: não há sala para onde voltar. */
+    synchronized void over() { code = null; }
     synchronized void leave() { if (code != null) send(msg("leave")); code = null; }
     synchronized void connect() { if (link == null) { link = new Link(); link.start(); } }
     synchronized void close() { code = null; Link l = link; link = null; open = false; if (l != null) l.shut(); }
@@ -62,8 +66,9 @@ final class Online {
         link = null;
         open = false;
         if (lostAt == 0) lostAt = System.currentTimeMillis();
-        if (code == null || kicked || System.currentTimeMillis() - lostAt > 20000) {
-            code = null; lostAt = 0; out.clear();
+        boolean cups = cup != null || watch;                // no torneio, dá tempo de o servidor reiniciar
+        if (code == null && !cups || kicked || System.currentTimeMillis() - lostAt > (cups ? 120000 : 20000)) {
+            code = null; cup = null; watch = false; lostAt = 0; out.clear();
             inbox.add(msg("lost"));
             return;
         }
@@ -92,6 +97,8 @@ final class Online {
                     if (code != null) { out.clear(); frame(o, 1, msg("join", "name", name, "room", code, "key", key).toString().getBytes("UTF-8")); }
                     open = true;
                     if (code == null) clock.clear();
+                    JSONObject back = cup != null ? cup : watch ? msg("cups") : null;
+                    if (back != null) frame(o, 1, back.toString().getBytes("UTF-8"));
                 }
                 w = new Thread(() -> write(o), "rede-envio");
                 w.setDaemon(true);
@@ -142,7 +149,7 @@ final class Online {
                     if (m != null) frame(o, 1, m.getBytes("UTF-8"));
                     if (here() < next) continue;
                     next = here() + (++i < 6 ? 150 : 2000);
-                    if (i <= 6 || code != null) frame(o, 1, msg("ping", "c", here()).toString().getBytes("UTF-8"));
+                    if (i <= 6 || code != null || cup != null) frame(o, 1, msg("ping", "c", here()).toString().getBytes("UTF-8"));
                 }
             } catch (IOException e) { shut(); } catch (InterruptedException e) { /* conexão encerrada */ }
         }
@@ -172,6 +179,7 @@ final class Online {
                     if (lostAt != 0) { lostAt = 0; inbox.add(msg("back")); }
                     code = m.getString("room"); key = m.getString("key");
                 }
+                if (t.equals("cup") || t.equals("cups")) lostAt = 0;
                 if (t.equals("err") && m.getString("code").equals("sala")) code = null;
             }
             if (inbox.size() > 500) throw new JSONException("mensagens demais");

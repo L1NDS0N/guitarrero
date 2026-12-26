@@ -255,6 +255,41 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
   #fim:has(#fim-mais > *) > :is(#fim-quem, #fim-estrelas, #fim-dados, #fim-dupla, #fim-ranking) { grid-column: 1; }
   #fim #fim-titulo { grid-row: 1; }
 }
+/* Torneios (torneio.js) */
+#canto { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
+#abrir-torneio { min-height: 48px; max-width: 26vw; padding: 2px 14px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
+#abrir-torneio:hover { background: rgba(80, 30, 20, .8); }
+#torneio { width: min(760px, calc(100vw - 24px)); gap: 8px; }
+#torneio p, #torneio ol, #torneio ul { margin: 0; padding: 0; list-style: none; }
+#torneio p:empty, #torneio :is(ol, ul, div):empty { display: none; }
+#torneio-fala { font-size: 1.35rem; line-height: 1.2; font-variant-numeric: tabular-nums; text-wrap: balance; }
+#torneio-aviso { color: #7a1f12; }
+#torneio-horas { display: flex; justify-content: center; gap: 8px; }
+#torneio-horas li { flex: 0 1 130px; padding: 4px 8px; border: 2px solid rgba(42, 21, 16, .45); border-radius: 3px; }
+#torneio-horas b { font-weight: 400; font-size: 1.25rem; } #torneio-horas small { display: block; font-size: .85em; }
+#torneio-horas .agora { background: var(--urucum); color: var(--cal); border-color: var(--tinta); } #torneio-horas .passou { opacity: .55; }
+#torneio-perfil { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; text-align: left; }
+#torneio .rosto { width: 32px; }
+#torneio-gente { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; }
+#torneio-gente li { display: flex; align-items: center; gap: 6px; } #torneio-gente .caiu { opacity: .5; }
+#torneio .eu { color: #14376e; }
+.estrela { color: #9a5b00; white-space: nowrap; }
+#torneio-podio { display: flex; justify-content: center; align-items: flex-end; gap: 14px; }
+#torneio-podio li { display: grid; justify-items: center; max-width: 160px; line-height: 1.1; overflow-wrap: anywhere; } #torneio-podio .rosto { width: 52px; } #torneio-podio .lugar1 { order: 0; } #torneio-podio .lugar1 .rosto { width: 76px; }
+#torneio-podio b { font: 400 1.2rem Sancreek; color: var(--urucum); }
+#torneio-chave { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 6px; text-align: left; }
+#torneio-chave li { min-height: 76px; border: 2px solid rgba(42, 21, 16, .45); border-radius: 3px; background: rgba(255, 240, 200, .35); display: grid; align-content: center; }
+#torneio-chave .valendo { border-color: var(--urucum); }
+#torneio-chave .vazia { text-align: center; opacity: .6; }
+#torneio-chave div { position: relative; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 1px 8px; }
+#torneio-chave div + div { border-top: 1px solid rgba(42, 21, 16, .35); }
+#torneio-chave .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#torneio-chave b { font-weight: 400; font-variant-numeric: tabular-nums; } #torneio-chave small { min-width: 2.2em; text-align: right; }
+#torneio-chave .venceu { background: rgba(60, 120, 40, .28); } #torneio-chave .perdeu { opacity: .6; } #torneio-chave .direto { opacity: .6; }
+#torneio-chave .ponteiro { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; } #torneio-chave .ponteiro i { display: block; height: 100%; background: var(--urucum); transform-origin: left; }
+#torneio > .botoes { position: sticky; bottom: -18px; z-index: 1; margin: 0 -22px -18px; padding: 4px 22px 14px; background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; }
+#campeoes { width: min(460px, calc(100vw - 24px)); } #campeoes[open] { display: grid; gap: 10px; }
+#campeoes .opcoes button { flex: 1; min-height: 44px; } #campeoes p { margin: 0; } #campeoes p:empty { display: none; }
 @media (max-aspect-ratio: 1/1) { #abrir-vida { padding: 2px; border-radius: 50%; } #abrir-vida span { display: none; } }
 
 #nuvem { width: min(560px, calc(100vw - 24px)); }

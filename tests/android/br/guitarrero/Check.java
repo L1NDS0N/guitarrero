@@ -45,6 +45,7 @@ public final class Check {
 
     static File assets, out;
     static String server;
+    static File vault;                                      // arquivo da conta; null: aparelho sem ela
     static void must(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
 
     static final class Fake implements Sound {
@@ -147,7 +148,10 @@ public final class Check {
         public boolean midi() { return !prefs.containsKey("semmidi"); }
         public void browse(String u) { page = u; }
         public String install(File f) { try { installed = Files.readAllBytes(f.toPath()); } catch (IOException e) { throw new RuntimeException(e); } f.delete(); return refuse; }
-        public void log(String s) { }
+        final List<String> logs = new ArrayList<>(); String copied = "";
+        public void log(String s) { logs.add(s); }
+        final File safe = vault; public File vault() { return safe; }
+        public void copy(String s) { copied = s; }
         final List<int[]> buzz = new ArrayList<>();
         public void buzz(int ms, float force) { buzz.add(new int[] {(int) snd.pos, ms}); }
         String typed = "";
@@ -1461,6 +1465,9 @@ public final class Check {
                     h.close();
                     break;
                 }
+                case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;
+                case "conta": CloudCheck.screens(); break;
+                case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;

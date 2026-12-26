@@ -325,6 +325,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public File own() { return getExternalFilesDir(null); }
     @Override public File studio() { File f = new File(getNoBackupFilesDir(), "estudio"); f.mkdirs(); return f; }
     @Override public File cache() { return getCacheDir(); }
+    @Override public File vault() { return new File(getNoBackupFilesDir(), "conta.json"); }        // a chave da conta não entra na cópia automática
+    @Override public void copy(String s) {
+        runOnUiThread(() -> {
+            android.content.ClipData d = android.content.ClipData.newPlainText("", s);
+            if (Build.VERSION.SDK_INT >= 24) try {           // o Android 13 mostra na tela o que foi copiado, menos o que se diz sensível
+                android.os.PersistableBundle b = new android.os.PersistableBundle();
+                b.getClass().getMethod("putBoolean", String.class, boolean.class).invoke(b, "android.content.extra.IS_SENSITIVE", true);
+                android.content.ClipDescription.class.getMethod("setExtras", android.os.PersistableBundle.class).invoke(d.getDescription(), b);
+            } catch (ReflectiveOperationException e) { Log.i(TAG, "copiar: " + e); }
+            ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(d);
+        });
+    }
     @Override public String load(String k, String def) { return prefs.getString(k, def); }
     @Override public void save(String k, String v) { prefs.edit().putString(k, v).apply(); }
     @Override public void quit() { runOnUiThread(this::finish); }

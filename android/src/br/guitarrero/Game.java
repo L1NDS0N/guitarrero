@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, CLOUD }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -33,6 +33,8 @@ final class Game implements Rules.Events {
         default boolean weak() { return false; }                    // a placa de vídeo não deu conta do quadro inteiro
         default boolean midi() { return false; }                    // o aparelho aceita instrumento MIDI
         default Lan.Wifi wifi() { return null; }                    // null: sem Wi-Fi ou sem como usar; some a opção de sala na Wi-Fi
+        default File vault() { return null; }                       // arquivo da conta, fora da cópia automática do Android; null: sem conta
+        default void copy(String s) { }                             // área de transferência
         String install(File apk);                                   // null: o Android assumiu
         void browse(String url);
     }
@@ -141,10 +143,8 @@ final class Game implements Rules.Events {
         feel = new Feel(host::buzz);
         pads = new Pads(host, colors); midi = new Midi(host, colors);
         padScreen = new PadScreen(this, a, host.midi());
-        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 || i == 10 ? "0" : "1").equals("1"));
-        diff = num("diff", 0, 3); lanes = num("lanes", 4, 6); speed = num("speed", 0, 2);
+        settings();
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
-        if (lanes != 2 && lanes < 4) lanes = 4;
         song = lib.songs.isEmpty() ? null : lib.songs.get(0);
         up = new Update(host.version());
         upAuto = host.load("update", "1").equals("1");
@@ -153,6 +153,58 @@ final class Game implements Rules.Events {
         try { texts = new JSONObject(Library.text(lib.files.asset("apresenta.json"))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         intro = new Intro(this, a, texts); tips = new Tips(this, a, texts);
         if (host.load("intro", "").isEmpty()) { if (plays()) seen(); else intro.start(); }
+        File vault = host.vault();
+        if (vault != null && wan != null && Cloud.safe(server)) cloudScreen = new CloudScreen(this, a, cloud = new Cloud(host, server, vault, progress()));
+    }
+    private void settings() {
+        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 || i == 10 ? "0" : "1").equals("1"));
+        diff = num("diff", 0, 3); lanes = num("lanes", 4, 6); speed = num("speed", 0, 2);
+        if (lanes != 2 && lanes < 4) lanes = 4;
+    }
+
+    /* ---------------------------------------------- meu progresso */
+
+    Cloud cloud;                                            // conta sem senha; null: sem servidor
+    private CloudScreen cloudScreen;
+    private boolean ended;                                  // acabou uma música: o progresso vai já
+    private Cloud.Data progress() {
+        return new Cloud.Data() {
+            public JSONObject best() throws JSONException {
+                JSONObject all = new JSONObject();
+                for (Library.Song s : lib.songs) if (shared(s)) for (int d = 0; d < 4; d++) for (int n : Rules.LANES) {
+                    String k = s.map() + "/" + d + "/" + n, now = host.load("best2/" + k, ""), old = host.load("best/" + k, "");
+                    if (now.isEmpty() && old.isEmpty()) continue;
+                    String[] x = (now.isEmpty() ? "0 0" : now).split(" "), y = (old.isEmpty() ? "0 0" : old).split(" ");
+                    all.put(k, new JSONArray().put(Long.parseLong(x[0])).put(Math.max(Integer.parseInt(x[1]), Integer.parseInt(y[1]))).put(0));
+                }
+                return all;
+            }
+            public void apply(JSONObject pack) {
+                JSONObject all = pack.optJSONObject("best");
+                if (all != null) for (Library.Song s : lib.songs) if (shared(s)) for (int d = 0; d < 4; d++) for (int n : Rules.LANES) {
+                    String k = s.map() + "/" + d + "/" + n;
+                    JSONArray b = all.optJSONArray(k);
+                    if (b == null) continue;
+                    String at = (b.optLong(0) > 0 ? "best2/" : "best/") + k;
+                    String[] was = host.load(at, "0 0").split(" ");
+                    if (b.optLong(0) > Long.parseLong(was[0]) || b.optInt(1) > Integer.parseInt(was[1])) host.save(at, Math.max(b.optLong(0), Long.parseLong(was[0])) + " " + Math.max(b.optInt(1), Integer.parseInt(was[1])));
+                }
+                settings();
+                talk.reload();
+                if (!host.load("name", "").isEmpty()) name = nick = host.load("name", "");
+                pic = host.load("pic", pic);
+            }
+        };
+    }
+    /** Do jogo, ou da pessoa com número sorteado. Pasta de músicas no aparelho tem o título no nome: não vai. */
+    private static boolean shared(Library.Song s) { return s.root == null || s.id.startsWith("meu-"); }
+    /** Quem liga a conta ganha o nome que estava sorteado. */
+    void baptize() {
+        if (!name.isEmpty()) return;
+        nick = Names.clean(nick);
+        if (nick.length() < 2) nick = a.names.draw("")[0];
+        host.save("name", name = nick);
+        if (wan != null) wan.connect();
     }
     /** Quem já jogou: tem recorde, música própria ou nome. A apresentação não o interrompe. */
     private boolean plays() {
@@ -433,6 +485,7 @@ final class Game implements Rules.Events {
     }
     private volatile boolean left;
     void pause() {
+        if (cloud != null) cloud.flush();
         feel.stop();
         stopFind();                                         // fora da tela, não escuta a rede nem segura o MulticastLock
         LanHost h = lanHost;
@@ -488,6 +541,7 @@ final class Game implements Rules.Events {
         if (!rules.failed() && ranked()) net.send(result());
         String[] old = best(song);
         record = !rules.failed() && !auto && rules.score > Long.parseLong(old[0]);
+        ended = true;
         if (record) host.save(bestKey(song), rules.score + " " + Math.max(rules.stars(), Integer.parseInt(old[1])));
         headline = rules.failed() ? words.pick("over") : words.rate(rules.pct());
         heard |= song.root != null && chart.raw.ms.length > 0;
@@ -576,6 +630,7 @@ final class Game implements Rules.Events {
             return;
         }
         if (screen == Screen.TRAIN) { drawTrain(t); return; }
+        if (cloud != null) { cloud.busy = match || screen == Screen.LOADING || screen == Screen.PAUSE; cloud.tick(t, ended); ended = false; }
         yard.beat = t / 520.0; yard.mult = 3; yard.starOn = yard.scared = yard.solo = yard.sing = false; yard.menu = true;
         yard.fail = screen == Screen.END && (rules.failed() || over != null && over.optBoolean("failed"));
         if (screen != Screen.END) goAt = 0;
@@ -595,6 +650,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.OPTIONS) drawOptions();
         else if (screen == Screen.ABOUT) drawAbout();
         else if (screen == Screen.PADS) padScreen.draw(vw);
+        else if (screen == Screen.CLOUD) cloudScreen.draw(vw);
         else if (screen == Screen.LOADING) drawLoading();
         else if (screen == Screen.PAUSE) drawPause();
         else if (screen == Screen.ONLINE) drawOnline();
@@ -636,6 +692,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.STUDIO && parts.open()) parts.back();
         else if (screen == Screen.OPTIONS) screen = before;
         else if (screen == Screen.PADS) padScreen.back();
+        else if (screen == Screen.CLOUD) cloudScreen.back();
         else if (screen == Screen.VOICE) { if (masks) masks = false; else screen = Screen.ROOM; talk.trial(false); }
         else if (screen == Screen.FACES) { screen = Screen.ONLINE; focus = -1; }
         else if (screen == Screen.BLOCK) { if (choose != null) choose = null; else screen = Screen.ROOM; }
@@ -870,9 +927,12 @@ final class Game implements Rules.Events {
             a.text(on ? "Ligado" : "Desligado", bx + 222, by + step / 2 - 1.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
         }
         float by = y + (n > 10 ? 300 : 288);
-        button("Configurar controle", x, by, 178, 36, false, false, () -> go(Screen.PADS));
+        boolean four = cloud != null && before == Screen.MENU;     // na pausa, a conta não abre
+        button("Configurar controle", x, by, four ? 142 : 178, 36, false, false, () -> go(Screen.PADS));
+        if (four) button(cloud.on() ? "Meu progresso" : "Guardar progresso", x + 148, by, 128, 36, false, false, () -> cloudScreen.open());
         if (before == Screen.MENU) button(intro.texts.optString("option"), x + 358, by, 182, 36, false, false, () -> { host.save("intro", ""); intro.start(); });
-        button("Pronto", vw / 2 - 80, by, 160, 36, true, true, () -> screen = before);
+        if (four) button("Pronto", x + 282, by, 70, 36, true, false, () -> screen = before);
+        else button("Pronto", vw / 2 - 80, by, 160, 36, true, true, () -> screen = before);
     }
 
     /* ---------------------------------------------- sobre e atualização */
@@ -1114,7 +1174,7 @@ final class Game implements Rules.Events {
     @Override public void cast(String power) { net.send(Online.msg("cast", "power", power)); snd.fx("starpower", 1.3f, 0.6f); say("Lá vai feitiço!"); }
     private boolean ranked() { return net != null && net.open() && !name.isEmpty() && song.root == null && !lan && (!auto || net.local); }
 
-    void close() { hang(); closeLan(); if (wan != null) wan.close(); }
+    void close() { if (cloud != null) cloud.close(); hang(); closeLan(); if (wan != null) wan.close(); }
 
     /** Fecha a voz e a ligação e apaga os provisórios do que veio da outra pessoa. */
     private void hang() { talk.close(); block.purge(); gone = true; }

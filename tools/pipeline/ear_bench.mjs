@@ -1,0 +1,26 @@
+// Separa as músicas de ear_fit.py (guarda as faixas na pasta de cada uma) e mede as notas de cada instrumento contra a resposta. Uma linha de JSON por instrumento.
+//   node ear_bench.mjs pasta...
+import fs from 'node:fs';
+import path from 'node:path';
+import { bands, doubts, listen } from '../../web/js/ear.js';
+import { Engine, NETS, Sound } from '../../web/js/separa.js';
+
+const at = new URL('../../web/assets/ouvido/', import.meta.url), read = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+const module = new WebAssembly.Module(read(new URL('motor.wasm', at))), engine = new Engine(module);
+for (const k of NETS) engine.load(k, read(new URL(`${k}.net`, at)));
+for (const dir of process.argv.slice(2)) {
+  const all = new Float32Array(read(`${dir}/mix.f32`)), n = all.length >> 1, left = Float32Array.from({ length: n }, (_, i) => all[2 * i]), right = Float32Array.from({ length: n }, (_, i) => all[2 * i + 1]);
+  const mix = Float32Array.from({ length: n >> 1 }, (_, i) => (left[2 * i] + left[2 * i + 1] + right[2 * i] + right[2 * i + 1]) / 4), files = NETS.map(k => `${dir}/faixa_${k}.f32`);
+  if (!files.every(f => fs.existsSync(f))) {
+    const sound = new Sound(module, left, right), out = NETS.map(() => new Float32Array(n >> 1));
+    for (let s = 0; s < sound.count; s++) { const mag = sound.piece(s); sound.give(s, NETS.map(k => engine.run(k, mag)), out); }
+    files.forEach((f, i) => fs.writeFileSync(f, out[i]));
+  }
+  const stems = Object.fromEntries(NETS.map((k, i) => [k, new Float32Array(read(files[i]))])), want = JSON.parse(fs.readFileSync(`${dir}/partes.json`)), parts = Object.keys(want), got = listen(mix, stems, parts), heard = Object.fromEntries(NETS.map(k => [k, bands(stems[k])]));
+  for (const part of parts) {
+    const notes = got[part]?.notes[3] ?? [], true_ = want[part], near = t => true_.reduce((b, g) => (Math.abs(g[0] - t) <= 60 && (!b || Math.abs(g[0] - t) < Math.abs(b[0] - t)) ? g : b), null), hit = notes.map(x => near(x[0])), long = hit.flatMap((g, i) => (g?.[1] >= 450 ? [notes[i][1]] : []));
+    const score = { notes: notes.length, true: true_.length, right: hit.filter(Boolean).length, found: true_.filter(g => notes.some(x => Math.abs(g[0] - x[0]) <= 60)).length, long: long.length, cut: long.filter(v => !v).length };
+    const list = part === 'bateria' ? null : doubts(heard[part], NETS.filter(k => k !== part).map(k => heard[k]), heard.bateria).map(d => [d.t * 256 / 22.05, ...d.x]);
+    console.log(JSON.stringify({ song: path.basename(dir), part, score, true: true_.map(g => g[0]), doubts: list }));
+  }
+}

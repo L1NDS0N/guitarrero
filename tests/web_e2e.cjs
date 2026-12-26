@@ -1211,7 +1211,7 @@ const cases = {
   },
   async 'resumo da partida'() {                              // a mão erra o roxo e atrasa: o resumo diz, a vida guarda e a meta cumpre
     const p = await open('', { kept: { ...SEEN, name: '', nick: 'Bode Arretado', pic: 'saci' } });
-    await begin(p, 'Coco do Lobisomem', 'Médio', 6);
+    await begin(p, 'Coco do Lobisomem', 'Difícil', 6);
     await p.evaluate(() => { const g = guitarrero, real = g.play.step.bind(g.play); g.play.step = (now, h, d, s) => { let down = 0; for (const n of g.play.notes) if (!n.st && n.ms + 45 <= now && !(n.mask >> 5 & 1)) down |= n.mask; real(now, h | down, d | down, s); }; });
     await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 70000 });
     await p.waitForTimeout(400);

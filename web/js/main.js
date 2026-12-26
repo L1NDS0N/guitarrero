@@ -1,7 +1,7 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
-import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
+import { loadArt, logo, fit, pace, sharpness, keepSharp, side, tall, W, H } from './art.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
-import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
+import { singing, drawBoard, drawHud, laneAt, starAt, pins, place, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
 import { still } from './moonview.js';
 import { Play } from './game.js';
@@ -40,7 +40,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, pins: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
 
@@ -233,7 +233,7 @@ const OPTIONS = [                                           // chave, nome, expl
   ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
   ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', 'Na batida, no erro e nas viradas'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
   ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'],
-  ...touch ? [['split', 'Só com os polegares', 'Nos botões, uma nota de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
+  ...touch ? [['pins', 'Tocar nos pinos', 'Deitado, a esteira cresce. Em pé, sempre'], ['split', 'Só com os polegares', 'Nos botões, uma nota de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
 function drawOptions() {
   feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent;
@@ -267,7 +267,7 @@ function setupOptions() {
 function restart(how = AGAIN) {
   entry = opt.calm ? FADE : how; skipped = ending = null;
   const lanes = match?.lanes ?? opt.lanes;
-  play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.split, easy: opt.pulls }, on: (ev, x) => {
+  play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.split && !pins(), easy: opt.pulls }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.star();
@@ -410,10 +410,15 @@ function menuPad() {
   if (down & 2) document.querySelector('dialog[open]')?.close();
 }
 
+let stood = null;                                           // como a tela estava no quadro de antes: em pé ou deitada
 function frame(t) {
   requestAnimationFrame(frame);
   pace(t);
   fit(yardGL() ? [$('#quintal'), canvas] : [canvas], screen !== 'jogo' && screen !== 'intro');
+  place();
+  if (screen !== 'jogo') stood = null;
+  else if (stood !== null && stood !== tall()) { input.touch.clear(); stood = null; if (!match && !ending) return pause(); }      // girou o aparelho no meio da música: os pinos mudaram de lugar
+  else stood = tall();
   const u = canvas.height / H;
   c.setTransform(u, 0, 0, u, side() * u, 0);
   c.clearRect(-side(), 0, W + 2 * side(), H);
@@ -991,8 +996,8 @@ canvas.addEventListener('pointerdown', e => {
   if (screen !== 'jogo' && !intro.training) return;
   const [x, y] = toCanvas(e);
   if (document.body.hasAttribute('data-entrada')) return input.cmds.push('star');
-  if (screen === 'jogo' && x > Math.max(555, W + side() - 140) && y > 66 && y < 215) return input.cmds.push('star');
-  const l = y > 150 ? laneAt(x, screen === 'jogo' ? play.lanes : input.lanes) : null;
+  if (screen === 'jogo' && starAt(x, y, play)) return input.cmds.push('star');
+  const l = laneAt(x, y, screen === 'jogo' ? play.lanes : input.lanes);
   if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
   e.preventDefault();
 });

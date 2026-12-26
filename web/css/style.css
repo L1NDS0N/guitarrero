@@ -306,7 +306,6 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 .licao ol { list-style: none; margin: 0; padding: 0; display: flex; gap: calc(var(--u) * 3); }
 .licao li { opacity: .5; } .licao .ja { opacity: .8; } .licao .agora { opacity: 1; }
 .licao canvas { display: block; width: calc(var(--u) * 27); }
-.vire { display: none; }
 
 /* Convite na lista de músicas */
 #menu .convite { display: grid; grid-template: auto auto auto / auto 1fr; align-content: center; align-items: center; justify-content: stretch; gap: calc(var(--y) * 1.5) calc(var(--x) * 12); height: calc(var(--y) * 74); margin: calc(var(--y) * 3) 0; padding: 0 calc(var(--x) * 10); border: calc(var(--y) * .8) dashed rgba(42, 21, 16, .6); }
@@ -366,6 +365,13 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #menu footer { order: 3; width: 100%; }
   #menu footer button { font-size: calc(var(--y) * 14); }
 }
+/* Partida em pé: a tela tem 440 de largura (art.js), e as medidas são as dela */
+@media (max-aspect-ratio: 1/1) {
+  body:is([data-tela="jogo"], [data-tela="intro"]) { --u: min(100vw / 440, 100dvh / 560); }
+  #botao-pausa { top: calc(var(--u) * 30); }
+  #falar { top: calc(var(--u) * 188); right: calc(var(--u) * 6); }
+  #filtro { top: calc(var(--u) * 188 + 56px); right: calc(var(--u) * 6); }
+}
 @media (max-aspect-ratio: 1/1) {                               /* apresentação em pé: a cena no meio, a aula em cima e a fala embaixo dela */
   #intro { --t: min(100vw / 390, 100dvh / 700); }
   #intro .tabua { top: calc(12px + env(safe-area-inset-top)); min-width: 120px; font-size: 17px; }
@@ -373,18 +379,16 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #intro .principal { font-size: calc(var(--t) * 23); min-height: 54px; }
   .fala > :is(.principal, .outra) { min-width: 60%; }
   #intro .papel { border-width: 14px 9px; border-image-width: 14px 9px; }
-  .fala { left: 12px; right: 12px; width: auto; bottom: auto; top: calc(50dvh + var(--u) * 96); padding: calc(var(--t) * 8) 14px calc(var(--t) * 12); gap: calc(var(--t) * 8); max-height: calc(50dvh - var(--u) * 96 - 8px); overflow: auto; }
+  .fala { left: 12px; right: 12px; width: auto; bottom: auto; top: calc(var(--u) * 300); padding: calc(var(--t) * 8) 14px calc(var(--t) * 12); gap: calc(var(--t) * 8); max-height: calc(100dvh - var(--u) * 300 - 8px); overflow: auto; }
   .fala h2 { font-size: calc(var(--t) * 29); }
   .fala p { font-size: calc(var(--t) * 18); }
   .fala .nome { font-size: calc(var(--t) * 21); }
   .fala .grande { min-height: calc(var(--t) * 72); }
   .fala .grande .rosto { width: calc(var(--t) * 54); }
   .fala :is(.cofre, .ruim) { font-size: calc(var(--t) * 16); }
-  #intro .logo { top: calc(50dvh - var(--u) * 180 - var(--t) * 140); width: calc(var(--t) * 300); }
-  .licao { left: 12px; right: 12px; translate: none; min-width: 0; top: auto; bottom: calc(50dvh + var(--u) * 186); padding: 10px 6px; display: grid; justify-items: center; }
-  .ordem { font-size: calc(var(--t) * 22); white-space: normal; text-align: center; text-wrap: balance; min-height: 2.6em; display: grid; align-content: center; }
-  .licao canvas { width: calc(var(--t) * 48); }
-  .vire { display: block; position: fixed; left: 24px; right: 24px; top: calc(50dvh + var(--u) * 190); margin: 0; text-align: center; font-size: calc(var(--t) * 18); }
+  #intro .logo { top: calc(var(--u) * 60); width: calc(var(--u) * 250); }
+  .licao { left: 12px; right: 12px; translate: none; min-width: 0; top: calc(var(--u) * 62); padding: 4px 6px; gap: 10px; }
+  .ordem { font-size: calc(var(--u) * 17); line-height: 1.15; white-space: normal; text-wrap: balance; min-height: 2.3em; display: grid; align-content: center; }
 }
 @media (max-height: 520px) and (min-width: 600px) {
   body { font-size: 15px; }

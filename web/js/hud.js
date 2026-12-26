@@ -1,5 +1,5 @@
 // A HUD: boca de teatro com cortina, botija de moedas, balança com o galo e Seu Zé no trapézio (tools/hud_art.py). O que cada peça faz se decide em props.js.
-import { spr, glow, piece, bit, hudMarks, W, H, side } from './art.js';
+import { spr, glow, piece, bit, hudMarks, W, H, side, tall } from './art.js';
 import { face } from './perfil.js';
 import { chordAt, chordColor } from './chords.js';
 import { SP_MIN } from './game.js';
@@ -67,7 +67,9 @@ function frame(c, x, w) {                                   // as pontas da mold
 }
 
 /** A verga, com a barra ainda vazia. */
-export function mouth(c, bar) { lintel(c); if (bar) frame(c, W / 2 - BAR.w / 2, BAR.w); }
+export function mouth(c, bar) { lintel(c); if (bar) squeeze(c, () => frame(c, W / 2 - BAR.w / 2, BAR.w)); }
+/** Em pé a barra não cabe inteira: encolhe. */
+function squeeze(c, draw) { const k = Math.min(1, (W + 2 * side() - 12) / BAR.w); c.save(); c.translate(W / 2, 3 * (1 - k)); c.scale(k, k); c.translate(-W / 2, 0); draw(); c.restore(); }
 
 /** A música inteira: cada coluna nasce na linha do meio quando a nota passa e cresce igual para cima e para baixo; o que falta fica vazio (past.js). */
 function drawBar(c, p, now, len) {
@@ -257,27 +259,34 @@ export function drawMate(c, p, mate, x, y, w) {
 
 /** Escala e canto de cada conjunto. s: pontos da tela por ponto da folha de peças. */
 export const ZE = 0.2585, SCALE = 0.257, JAR = 0.271;
-/** fall: 0 as peças estão fora da tela, 1 no lugar; open: 0 cortina fechada, 1 aberta. */
-export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = false) {
-  const x0 = -side(), x1 = W + side(), up = -(1 - soft(fall)) * 260, low = (1 - soft(fall)) * 130, w = openWidth();
+export const DALE_X = 36, DALE_Y = 392;                     // em pé, a plaquinha da garrafa desce para perto do polegar: a contar da direita e de baixo
+/** Há garrafa ou feitiço para soltar. */
+export const ready = p => (p.mode === 'duelo' ? p.powers.length > 0 : p.sp >= SP_MIN && !p.spOn);
+/** few: a esteira larga toma os cantos de baixo, e as peças sobem, menores. fall: 0 as peças estão fora da tela, 1 no lugar; open: 0 cortina fechada, 1 aberta. */
+export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = false, few = false) {
+  const x0 = -side(), x1 = W + side(), up = -(1 - soft(fall)) * 260, low = few ? up : (1 - soft(fall)) * 130, w = openWidth();
   const pull = w + (Math.min(w + 46, W * 0.16) - w) * soft(props.drape) * +(p.rock < 333 || props.drape > 0.02);
   if (open >= 1) for (const s of [LEFT, RIGHT]) curtain(c, s, pull);
   if (fall > 0) {
-    for (const x of [21, 47]) rope(c, x0 + x, 20, x0 + x, 100 + up);
-    drawWheel(c, p, x0 + 5, 33 + up, 58, now); drawRow(c, p, x0 + 6, 90 + up, 57);
-    drawJar(c, p, x0 - 16, 248 + low, JAR, now, 118);
-    drawScore(c, p, x0 + 6, 336 + low, 76);
-    drawScale(c, p, x1 - 129, 249 + low, SCALE, now);
-    if (p.mode === 'duelo') slots(c, p, x1 - 8, 92 + up, now);
-    else {
+    const wheel = few ? 50 : 58, row = few ? 80 : 90, use = p.sp >= SP_MIN && !p.spOn && now % 900 < 600, near = tall() && ready(p);
+    for (const x of [0.27, 0.73]) rope(c, x0 + 5 + wheel * x, 20, x0 + 5 + wheel * x, row + 10 + up);
+    drawWheel(c, p, x0 + 5, (few ? 32 : 33) + up, wheel, now); drawRow(c, p, x0 + 6, row + up, wheel - 1);
+    if (few) { drawJar(c, p, x0 - 3, 97 + low, 0.165, now, 104); drawScore(c, p, x0 + 3, 155 + low, 62); drawScale(c, p, x1 - 84, 103 + low, 0.158, now); }
+    else { drawJar(c, p, x0 - 16, 248 + low, JAR, now, 118); drawScore(c, p, x0 + 6, 336 + low, 76); drawScale(c, p, x1 - 129, 249 + low, SCALE, now); }
+    if (near) { const x = x1 - DALE_X - 31, y = H - DALE_Y - 11.5; plate(c, x, y, 62, now, still); bit(c, 'DALE', x, y, 62, 23); }
+    if (p.mode === 'duelo') slots(c, p, x1 - 8, (few ? 74 : 92) + up, now);
+    else if (few) {
+      drawZe(c, p, x1 - 114, 17.5 + up, 0.19, now);
+      if (use && !near) { plate(c, x1 - 146, 128 + up, 54, now, still); bit(c, 'DALE', x1 - 146, 128 + up, 54, 20); }
+    } else {
       drawZe(c, p, x1 - 140, 17.5 + up, ZE, now);
-      if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) { plate(c, x1 - 107, 176 + up, 54, now, still); bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
+      if (use) { plate(c, x1 - 107, 176 + up, 54, now, still); bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
     }
-    if (mate) drawMate(c, p, mate, x0 + 5, 122 + up, 100);
+    if (mate) drawMate(c, p, mate, x0 + (few ? 60 : 5), (few ? 34 : 122) + up, 100);
   }
   if (open < 1) shut(c, open);
   lintel(c);
-  if (bar) drawBar(c, p, now, len); else fuse(c, now, len);
+  squeeze(c, () => { if (bar) drawBar(c, p, now, len); else fuse(c, now, len); });
 }
 /** Cortina correndo: 0 fechada, 1 aberta. */
 export function shut(c, open) {

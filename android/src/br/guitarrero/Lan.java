@@ -140,6 +140,8 @@ final class Lan {
     }
     private static boolean word(JSONObject o, String k, String all) { String s = o.optString(k); return !s.isEmpty() && (" " + all + " ").contains(" " + s + " "); }
     private static boolean lanes(JSONObject o) { return in(o, "lanes", 2, 6) && o.optInt("lanes") != 3; }
+    /** Guitarra ou baixo; quem é de antes do baixo não manda. */
+    private static boolean part(JSONObject m) { return !m.has("part") || word(m, "part", "guitar bass"); }
 
     /** O anfitrião é o aparelho de outra pessoa, não o nosso servidor: mensagem fora do combinado não chega às telas. */
     static boolean sane(JSONObject m, JSONObject room, double now) {
@@ -150,11 +152,11 @@ final class Lan {
                     || !word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || !lanes(m) || m.optString("song").length() > 80) return false;
                 for (int i = 0; i < p.length(); i++) {
                     JSONObject q = p.optJSONObject(i);
-                    if (q == null || !nick(q.optString("name")) || !in(q, "diff", 0, 3) || !(q.opt("ready") instanceof Boolean) || !(q.opt("online") instanceof Boolean)) return false;
+                    if (q == null || !nick(q.optString("name")) || !in(q, "diff", 0, 3) || !(q.opt("ready") instanceof Boolean) || !(q.opt("online") instanceof Boolean) || !part(q)) return false;
                 }
                 return true;
             }
-            case "load": return room != null && room.optJSONArray("players").length() == 2 && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo");
+            case "load": return room != null && room.optJSONArray("players").length() == 2 && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo") && part(m);
             case "go": return m.opt("at") instanceof Number && Math.abs(m.optDouble("at") - now) < 30000;
             case "state": return in(m, "score", 0, 1000000000000L) && in(m, "mult", 1, 1 << 20) && in(m, "rock", 0, 1000) && (!m.has("team") || in(m, "team", 0, 1000))
                 && (!m.has("n") || in(m, "n", 0, 1000000)) && (!m.has("at") || in(m, "at", -10000, 10000000));
@@ -169,7 +171,7 @@ final class Lan {
                 if (room == null || p == null || p.length() < 1 || p.length() > 2 || !in(m, "you", 0, p.length() - 1) || !word(m, "mode", "dupla duelo") || !in(m, "team", 0, 2000000000000L)) return false;
                 for (int i = 0; i < p.length(); i++) {
                     JSONObject q = p.optJSONObject(i);
-                    if (q == null || !nick(q.optString("name")) || !in(q, "score", 0, 1000000000000L)) return false;
+                    if (q == null || !nick(q.optString("name")) || !in(q, "score", 0, 1000000000000L) || !part(q)) return false;
                     for (String k : new String[] {"hits", "best", "pct"}) if (!q.isNull(k) && !in(q, k, 0, 100000)) return false;
                 }
                 return true;

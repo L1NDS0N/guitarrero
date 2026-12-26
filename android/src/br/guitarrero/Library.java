@@ -35,7 +35,8 @@ final class Library {
         int length, silence;
         int rev;                                            // música do estúdio com notas refeitas: outro mapa, outro recorde
         String map() { return rev == 0 ? id : id + "~" + rev; }
-        int[] notes;
+        int[] notes, bass;                                  // total por dificuldade; bass null: só tem guitarra
+        int[] notes(boolean low) { return low && bass != null ? bass : notes; }
         int lead;
         File root;                                          // null: do projeto
     }
@@ -95,6 +96,9 @@ final class Library {
             x.id = o.getString("id"); x.title = o.getString("title"); x.artist = o.getString("artist"); x.category = o.getString("category");
             x.chart = o.getString("chart"); x.audio = o.getString("audio"); x.length = o.getInt("length_ms"); x.root = root; x.lead = c.optInt("lead_ms", 2000); x.silence = c.optInt("silence_ms");
             x.notes = ints(o.getJSONArray("notes"));
+            JSONObject parts = o.optJSONObject("parts");
+            JSONArray low = parts == null ? null : parts.optJSONArray("bass");
+            if (low != null && low.length() == 4) x.bass = ints(low);
             x.rev = o.optInt("rev");
             boolean any = false;
             for (int n : x.notes) any |= n > 0;
@@ -116,13 +120,15 @@ final class Library {
         return !name.contains("..") && !name.startsWith("/") && new File(root, name).isFile();
     }
 
-    Chart chart(Song s) throws IOException, JSONException {
+    Chart chart(Song s) throws IOException, JSONException { return chart(s, false); }
+    /** low: com as notas do baixo no lugar de sempre; daí em diante o jogo não precisa saber qual é. */
+    Chart chart(Song s, boolean low) throws IOException, JSONException {
         JSONObject o = new JSONObject(text(s.root == null ? files.asset(s.chart) : new FileInputStream(new File(s.root, s.chart))));
         Chart c = new Chart();
         c.beats = ints(o.getJSONArray("beats"));
         c.bar = new boolean[c.beats.length];
         for (int b : ints(o.getJSONArray("bars"))) if (b >= 0 && b < c.bar.length) c.bar[b] = true;
-        c.notes = o.getJSONArray("notes");
+        c.notes = (low ? o.getJSONObject("parts").getJSONObject("bass") : o).getJSONArray("notes");
         JSONArray h = o.optJSONArray("chords"), s2 = o.optJSONArray("solos");
         if (h != null) {
             int[] ms = new int[h.length()];

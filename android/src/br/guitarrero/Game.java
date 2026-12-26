@@ -75,11 +75,12 @@ final class Game implements Rules.Events {
     private double serverAt;                                // hora combinada da largada, no relógio do servidor
     double slip;                                            // quanto a música daqui fugiu dela
     private int talkId = -1;                                // dedo no botão de falar
-    private JSONObject room, over;                          // sala atual e resultado da partida em rede
+    JSONObject room, over;                                  // sala atual e resultado da partida em rede
     private boolean match;
     private int mDiff, mLanes;
-    private String mMode, name, nick, pic, notice = "", place = "";
-    private JSONArray top;
+    private String mMode, name, nick, pic, notice = "";
+    String place = "";
+    JSONArray top;
     private long startAt, sentAt, quitAt;                   // startAt: hora combinada da largada, no relógio dos quadros
 
     // Entrada: chega de outra thread
@@ -128,7 +129,7 @@ final class Game implements Rules.Events {
         pads = new Pads(host, colors); midi = new Midi(host, colors);
         padScreen = new PadScreen(this, a, host.midi());
         for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 ? "0" : "1").equals("1"));
-        diff = num("diff", 1, 3); lanes = num("lanes", 4, 6); speed = num("speed", 0, 2);
+        bass = num("part", 0, 1) == 1; diff = num("diff", 1, 3); lanes = num("lanes", 4, 6); speed = num("speed", 0, 2);
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         if (lanes != 2 && lanes < 4) lanes = 4;
         song = lib.songs.isEmpty() ? null : lib.songs.get(0);
@@ -262,14 +263,15 @@ final class Game implements Rules.Events {
         if (song == null) return;
         final Library.Song s = song;
         final int me = ++job, d = match ? mDiff : diff, n = nowLanes();
-        if (s.notes[d] == 0) return;                        // dificuldade vazia: nada a tocar
+        final boolean low = low(s);
+        if (s.notes(low)[d] == 0) return;                        // dificuldade vazia: nada a tocar
         final boolean room = match;
         progress = 0; error = null; ready = null;
         screen = Screen.LOADING;
         snd.ambience(false);
         Thread t = new Thread(() -> {
             try {
-                Library.Chart c = lib.chart(s);
+                Library.Chart c = lib.chart(s, low);
                 Rules.Note[] notes = c.notes(d, n);
                 File f = lib.audio(s, v -> { if (me == job) progress = v; return me == job; });
                 if (me != job) return;
@@ -322,7 +324,8 @@ final class Game implements Rules.Events {
         beatAt = 0;
         clearInput();
         if (!match) { startAt = 0; snd.start(0); }
-        if (!match && ranked()) net.send(Online.msg("begin", "song", song.id, "diff", diff, "lanes", lanes));
+        bassRank = false;
+        if (!match && ranked()) net.send(asked("begin", low(song)));
         place = "";
         over = null;
         screen = Screen.PLAY;
@@ -351,11 +354,21 @@ final class Game implements Rules.Events {
     private void resume() { clearInput(); snd.start(pausedAt); screen = Screen.PLAY; }
     private void menu() { stopFind(); job++; feel.stop(); notice = ""; snd.stop(); screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
     private void again() { menu(); songs(); }
-    private String bestKey(Library.Song s) { return "best2/" + s.map() + "/" + diff + "/" + lanes; }
+    /** Guitarra ou baixo: a escolha da pessoa e, na sala, a que o servidor mandou tocar. Música sem baixo próprio é sempre guitarra. */
+    private boolean bass, mBass, bassRank, rankBass;        // bassRank: o servidor confirmou que a partida é no baixo; rankBass: a lista que está na tela
+    private static final String[] PART = {"Guitarra", "Baixo"};
+    private boolean low(Library.Song s) { return (match ? mBass : bass) && s.bass != null; }
+    /** Pedido sobre a música escolhida; o servidor antigo não conhece part, e a guitarra segue sem ele. */
+    private JSONObject asked(String t, boolean low) {
+        JSONObject m = Online.msg(t, "song", song.id, "diff", diff, "lanes", lanes);
+        if (low) try { m.put("part", "bass"); } catch (JSONException e) { throw new IllegalStateException(e); }
+        return m;
+    }
+    private String bestKey(Library.Song s) { return "best2/" + s.map() + "/" + diff + "/" + lanes + (low(s) ? "/bass" : ""); }
     /** Pontos e estrelas. Do recorde da regra antiga (multiplicador até 4x) valem só as estrelas: os pontos não se comparam. */
     private String[] best(Library.Song s) {
         String now = host.load(bestKey(s), "");
-        return now.isEmpty() ? new String[] {"0", host.load("best/" + s.map() + "/" + diff + "/" + lanes, "0 0").split(" ")[1]} : now.split(" ");
+        return now.isEmpty() ? new String[] {"0", (low(s) ? "0 0" : host.load("best/" + s.map() + "/" + diff + "/" + lanes, "0 0")).split(" ")[1]} : now.split(" ");
     }
 
     private JSONObject result() { return Online.msg("score", "name", name, "score", rules.score, "hits", rules.hits, "misses", rules.misses, "best", rules.best, "failed", rules.failed()); }
@@ -369,7 +382,7 @@ final class Game implements Rules.Events {
             host.log("END " + song.id + " " + rules.hits + "/" + rules.notes.length + " misses " + rules.misses + " score " + rules.score);
             return;
         }
-        if (!rules.failed() && ranked()) net.send(result());
+        if (!rules.failed() && ranked() && (!low(song) || bassRank)) net.send(result());
         String[] old = best(song);
         record = !rules.failed() && !auto && rules.score > Long.parseLong(old[0]);
         if (record) host.save(bestKey(song), rules.score + " " + Math.max(rules.stars(), Integer.parseInt(old[1])));
@@ -626,21 +639,25 @@ final class Game implements Rules.Events {
         if (song != null) {
             long best = Long.parseLong(best(song)[0]);
             info = song.artist + String.format(java.util.Locale.ROOT, "   %d:%02d   ", song.length / 60000, song.length / 1000 % 60)
-                + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
+                + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes(low(song))[diff] + " notas");
         }
         a.text(a.fit(info, 13, 262), x + 5, y + room + 14, 13, Art.INK, -1, false, false);
         List<String> tabs = new ArrayList<>(lib.categories.keySet());
         float by = y + room + 24;
-        chip(lib.difficulties[diff], x, by, 58, () -> set("diff", diff = (diff + 1) % 4));
-        chip(lanes + " cordas", x + 61, by, 66, () -> { int i = 0; while (Rules.LANES[i] != lanes) i++; set("lanes", lanes = Rules.LANES[(i + 1) % 4]); board.size(vw, lanes); });
-        chip(SPEED_NAME[speed], x + 130, by, 46, () -> set("speed", speed = (speed + 1) % 3));
-        chip(tab.isEmpty() ? "Todas" : lib.categories.get(tab), x + 179, by, 91, () -> {
+        final boolean two = song != null && song.bass != null;      // com a escolha da parte são cinco, mais estreitos
+        float[] cw = two ? new float[] {54, 52, 58, 38, 56} : new float[] {-3, 58, 66, 46, 91}, cx = new float[5];
+        for (int i = 1; i < 5; i++) cx[i] = cx[i - 1] + cw[i - 1] + 3;
+        if (two) chip(PART[bass ? 1 : 0], x, by, cw[0], () -> { bass = !bass; set("part", bass ? 1 : 0); });
+        chip(lib.difficulties[diff], x + cx[1], by, cw[1], () -> set("diff", diff = (diff + 1) % 4));
+        chip(lanes + " cordas", x + cx[2], by, cw[2], () -> { int i = 0; while (Rules.LANES[i] != lanes) i++; set("lanes", lanes = Rules.LANES[(i + 1) % 4]); board.size(vw, lanes); });
+        chip(SPEED_NAME[speed], x + cx[3], by, cw[3], () -> set("speed", speed = (speed + 1) % 3));
+        chip(tab.isEmpty() ? "Todas" : lib.categories.get(tab), x + cx[4], by, cw[4], () -> {
             int i = tabs.indexOf(tab) + 1;
             tab = i < tabs.size() ? tabs.get(i) : "";
             scroll = 0;
             List<Library.Song> l = shown();
             song = l.isEmpty() ? null : l.get(0);
-            focus = l.size() + 3;                           // o controle continua na aba
+            focus = l.size() + (song != null && song.bass != null ? 4 : 3);                           // o controle continua na aba
         });
         plate("Tocar", mx(332), 312, 78, 42, true, this::begin);
         plate("Voltar", mx(332) + 83, 312, 78, 42, false, this::menu);
@@ -952,7 +969,7 @@ final class Game implements Rules.Events {
         this.nick = nick;
         if (!named()) return;
         notice = "Chamando o servidor... Se ele estava dormindo, leva até um minuto.";
-        net.enter(code == null ? Online.msg("create", "name", name, "pic", pic) : Online.msg("join", "name", name, "pic", pic, "room", code), name);
+        net.enter(code == null ? Online.msg("create", "name", name, "pic", pic, "part", "auto") : Online.msg("join", "name", name, "pic", pic, "part", "auto", "room", code), name);
     }
     void ready() { net.send(Online.msg("ready", "on", true)); }
     String roomCode() { JSONObject r = room; return r == null ? null : r.optString("room"); }
@@ -1000,9 +1017,10 @@ final class Game implements Rules.Events {
                 JSONArray p = room.getJSONArray("players");
                 Library.Song s = null;
                 for (Library.Song x : lib.songs) if (x.root == null && x.id.equals(m.getString("song"))) s = x;
-                if (s == null) { leaveRoom(); notice = "Atualize o jogo: esta música é nova."; screen = Screen.ONLINE; break; }
+                boolean low = m.optString("part").equals("bass");
+                if (s == null || low && s.bass == null) { leaveRoom(); notice = "Atualize o jogo: esta música é nova."; screen = Screen.ONLINE; break; }
                 song = s; tab = "";
-                match = true; over = null; pending = null; notice = "";
+                match = true; mBass = low; over = null; pending = null; notice = "";
                 mDiff = m.getInt("diff"); mLanes = m.getInt("lanes"); mMode = m.getString("mode");
                 board.mate = new Board.Mate();
                 ghost = new Sync.Ghost(); sentN = 0;
@@ -1038,7 +1056,11 @@ final class Game implements Rules.Events {
                 host.log("RESULTADO " + m);
                 break;
             case "rank": place = m.getInt("place") + "º lugar no ranking"; break;
-            case "top": top = m.getJSONArray("list"); break;
+            case "begin": bassRank = m.optString("part").equals("bass"); break;
+            case "top":
+                if (rankBass != m.optString("part").equals("bass")) notice = "O servidor ainda não tem ranking do baixo. Tente mais tarde.";
+                else top = m.getJSONArray("list");
+                break;
             case "back": say("Você voltou!"); break;
             case "err":
                 notice = place = m.getString("text");
@@ -1102,7 +1124,8 @@ final class Game implements Rules.Events {
             public String first() { return all.get(0).id; }
             public boolean has(String id) { return get(id) != null; }
             public int length(String id) { Library.Song s = get(id); return s == null ? 0 : s.length; }
-            public int notes(String id, int diff) { Library.Song s = get(id); return s == null || diff < 0 || diff >= s.notes.length ? 0 : s.notes[diff]; }
+            public int notes(String id, int diff, boolean bass) { Library.Song s = get(id); return s == null || diff < 0 || diff >= s.notes.length ? 0 : s.notes(bass)[diff]; }
+            public boolean bass(String id) { Library.Song s = get(id); return s != null && s.bass != null; }
         };
     }
     private String hostIp;                                  // de quem abriu a sala, visto por quem entrou
@@ -1148,7 +1171,7 @@ final class Game implements Rules.Events {
             useLan("ws://127.0.0.1:" + port);
             hostIp = null;
             notice = "Abrindo a sala...";
-            net.enter(Online.msg("create", "name", name, "pic", pic), name);
+            net.enter(Online.msg("create", "name", name, "pic", pic, "part", "auto"), name);
         } catch (IOException e) {
             closeLan();
             notice = "Não consegui abrir a sala: " + e.getMessage();
@@ -1176,7 +1199,7 @@ final class Game implements Rules.Events {
         hostIp = s.ip;
         notice = "Entrando na sala " + s.room + "...";
         screen = Screen.ONLINE;
-        net.enter(Online.msg("join", "name", name, "pic", pic, "room", s.room), name);
+        net.enter(Online.msg("join", "name", name, "pic", pic, "part", "auto", "room", s.room), name);
     }
     private void drawFind() {
         List<Lan.Seen> l = new ArrayList<>();
@@ -1215,6 +1238,9 @@ final class Game implements Rules.Events {
             boolean mine = you == 0;
             JSONObject me = p.getJSONObject(you);
             float w = 540, x = vw / 2 - w / 2, y = card(w + 50, 348, "Sala " + room.getString("room"));
+            Library.Song now = null;
+            for (Library.Song s : lib.songs) if (s.root == null && s.id.equals(room.getString("song"))) now = s;
+            boolean two = now != null && now.bass != null && me.has("part");         // servidor antigo não manda part
             for (int i = 0; i < 2; i++) {
                 float bx = x + i * (w / 2 + 4), bw = w / 2 - 4;                                  // plaquinha de cada um, lado a lado
                 if (i >= p.length()) {
@@ -1226,9 +1252,12 @@ final class Game implements Rules.Events {
                 boolean go = q.getBoolean("ready"), speaks = i != you && talk.hear;
                 a.rect(bx, y + 48, bw, 46, go ? 0x553c7828 : 0x222a1510);
                 a.face(q.optString("pic"), bx + 2, y + 50, 42);
-                a.text(a.fit(Names.shown(p, i), 16, bw - 56), bx + 51, y + 61, 16, Art.INK, -1, false, false);
-                String s = !q.getBoolean("online") ? "caiu, esperando voltar" : lib.difficulties[q.getInt("diff")] + ", " + (go ? "pronto" : "escolhendo");
-                a.text((i == you ? "Você: " : "") + (speaks ? "falando" : s), bx + 51, y + 82, 13, speaks ? 0xff2f6a1c : 0xe62a1510, -1, false, false);
+                final boolean low = q.optString("part").equals("bass");
+                float tw = bw - (two && i == you ? 142 : 56);
+                if (two && i == you) button("< " + PART[low ? 1 : 0] + " >", bx + bw - 86, y + 51, 83, 40, false, false, () -> net.send(Online.msg("part", "part", low ? "guitar" : "bass")));
+                a.text(a.fit(Names.shown(p, i), 16, tw), bx + 51, y + 61, 16, Art.INK, -1, false, false);
+                String s = !q.getBoolean("online") ? "caiu, esperando voltar" : (two && i != you ? PART[low ? 1 : 0] + ", " : "") + lib.difficulties[q.getInt("diff")] + ", " + (go ? "pronto" : "escolhendo");
+                a.text(a.fit((i == you && !two ? "Você: " : "") + (speaks ? "falando" : s), 13, tw), bx + 51, y + 82, 13, speaks ? 0xff2f6a1c : 0xe62a1510, -1, false, false);
             }
             List<Library.Song> all = new ArrayList<>();
             int at = 0;
@@ -1327,7 +1356,9 @@ final class Game implements Rules.Events {
             JSONObject q = p.optJSONObject(i);
             float ry = y + 108 + i * 40;
             a.face(q.optString("pic"), x, ry - 17, 34);
-            a.text(a.fit(Names.shown(p, i), 17, 170), x + 42, ry, 17, Art.INK, -1, false, false);
+            boolean low = q.optString("part").equals("bass");
+            a.text(a.fit(Names.shown(p, i), 17, 170), x + 42, low ? ry - 7 : ry, 17, Art.INK, -1, false, false);
+            if (low) a.text("no baixo", x + 42, ry + 10, 12, 0xcc2a1510, -1, false, false);
             a.text(String.format(java.util.Locale.GERMANY, "%,d", q.optLong("score")), x + 290, ry, 17, Art.INK, 1, false, false);
             a.text(q.optBoolean("left") ? "saiu" : q.optBoolean("failed") ? "apagou" : q.isNull("pct") ? "" : q.optInt("pct") + "%", x + 380, ry, 17, Art.INK, 1, false, false);
         }
@@ -1335,17 +1366,18 @@ final class Game implements Rules.Events {
         if (room != null) button("Voltar pra sala", x + 130, y + 188, 250, 48, true, true, () -> { over = null; screen = Screen.ROOM; });
     }
 
-    private void openRank() {
-        if (song == null) return;
+    private void openRank() { if (song != null) rank(low(song)); }
+    void rank(boolean low) {
+        rankBass = low;
         top = null;
         notice = "Buscando... Se o servidor estava dormindo, leva até um minuto.";
         screen = Screen.RANK;
-        if (song.root == null) wan.ask(Online.msg("top", "song", song.id, "diff", diff, "lanes", lanes));
+        if (song.root == null) wan.ask(asked("top", low));
         else notice = "O ranking vale só para as músicas do projeto.";
     }
     private void drawRank() {
         float x = vw / 2 - 190, y = card(430, 340, "Ranking");
-        a.text(a.fit(song.title + ", " + lib.difficulties[diff] + ", " + lanes + " trilhas", 14.5f, 390), vw / 2, y + 60, 14.5f, Art.INK, 0, false, false);
+        a.text(a.fit(song.title + ", " + lib.difficulties[diff] + ", " + lanes + " trilhas" + (song.bass == null ? "" : rankBass ? ", baixo" : ", guitarra"), 14.5f, 390), vw / 2, y + 60, 14.5f, Art.INK, 0, false, false);
         if (top == null) lines(notice, y + 150, 380);
         else if (top.length() == 0) lines("Ninguém tocou assim ainda. O primeiro lugar está livre!", y + 150, 380);
         else for (int i = 0; i < top.length(); i++) {
@@ -1355,6 +1387,8 @@ final class Game implements Rules.Events {
             a.text(q.optString("name"), x + 40, ry, 15, Art.INK, -1, false, false);
             a.text(String.format(java.util.Locale.GERMANY, "%,d", q.optLong("score")), x + 380, ry, 15, Art.INK, 1, false, false);
         }
-        button("Voltar", vw / 2 - 60, y + 290, 120, 34, false, false, this::menu);
+        boolean two = song.bass != null && song.root == null;
+        if (two) button(rankBass ? "Ver a guitarra" : "Ver o baixo", vw / 2 + 5, y + 290, 150, 34, false, false, () -> rank(!rankBass));
+        button("Voltar", vw / 2 - (two ? 155 : 60), y + 290, two ? 150 : 120, 34, false, false, this::menu);
     }
 }

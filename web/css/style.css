@@ -183,7 +183,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #abrir-vida { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 10px; max-width: min(230px, 26vw); min-height: 48px; padding: 2px 12px 2px 2px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
 #abrir-vida:hover { background: rgba(80, 30, 20, .8); }
 #abrir-vida span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#fim > .botoes { position: sticky; bottom: 0; z-index: 1; margin: 0 -22px -18px; padding: 8px 22px 14px; background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; }      /* sempre à vista, mesmo com o resumo comprido */
+#fim > .botoes { position: sticky; bottom: 0; z-index: 1; margin: 0 -22px -18px; padding: 4px 22px 14px; background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; }      /* sempre à vista, mesmo com o resumo comprido */
 #fim-quem { display: flex; align-items: center; justify-content: center; gap: 12px; }
 #fim-quem strong { font-weight: 400; font-size: 1.25rem; }
 #fim-mais { display: grid; gap: 12px; }

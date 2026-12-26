@@ -55,7 +55,7 @@ final class StudioCheck {
     }
 
     private static void clean(File d) { File[] l = d.listFiles(); if (l != null) for (File f : l) { clean(f); f.delete(); } }
-    private static void copy(File from, File to) throws IOException {
+    static void copy(File from, File to) throws IOException {
         clean(to); to.mkdirs();
         for (File f : from.listFiles()) if (f.isDirectory()) copy(f, new File(to, f.getName())); else Files.copy(f.toPath(), new File(to, f.getName()).toPath());
     }

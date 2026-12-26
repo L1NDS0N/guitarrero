@@ -15,7 +15,8 @@ typedef struct {
 
 static Buffer   buf[2];
 static int      cur;
-static uint8_t *next;
+static uint8_t *next, *limit;       // peças deste quadro: a próxima e o fim do espaço
+static uint32_t *ot;
 static int      last_vsync;
 int frame_dt = 1, frame_no;
 int prof_cpu, prof_gpu;            // pior quadro desde o último log, em linhas de vídeo (263 = 1 quadro)
@@ -51,6 +52,8 @@ void gfx_init(void) {
 void gfx_begin(void) {
 	ClearOTagR(buf[cur].ot, OTN);
 	next = buf[cur].prim;
+	limit = next + PRIM_BYTES;
+	ot = buf[cur].ot;
 }
 
 void gfx_end(void) {
@@ -71,15 +74,19 @@ void gfx_end(void) {
 	cur ^= 1;
 }
 
-void *gfx_prim(int z, int size) {
+// Dentro deste arquivo entra direto em quem chama: são centenas por quadro
+static inline __attribute__((always_inline)) void *prim(int z, int size) {
 	static uint8_t spill[64];
-	if (next + size > buf[cur].prim + PRIM_BYTES)
-		return spill;                    // estourou: descarta sem corromper
 	uint8_t *p = next;
-	next += size;
-	addPrim(&buf[cur].ot[clampi(z, 0, OTN - 1)], p);
+	if (p + size > limit)
+		return spill;                    // estourou: descarta sem corromper
+	next = p + size;
+	uint32_t *t = &ot[clampi(z, 0, OTN - 1)];   // elo da lista numa palavra só; o tamanho entra depois, no byte de cima
+	*(uint32_t *) p = *t & 0xffffff;
+	*t = (uint32_t) p & 0xffffff;
 	return p;
 }
+void *gfx_prim(int z, int size) { return prim(z, size); }
 
 void gfx_upload_pak(const uint32_t *pak) {
 	int n = pak[1];
@@ -98,31 +105,35 @@ void gfx_upload_pak(const uint32_t *pak) {
 
 static void semi_mode(int z, int flags) {
 	// Vai depois na lista (LIFO), então a GPU o executa antes do polígono.
-	DR_TPAGE *t = gfx_prim(z, sizeof(DR_TPAGE));
+	DR_TPAGE *t = prim(z, sizeof(DR_TPAGE));
 	setDrawTPage(t, 0, 1, getTPage(0, (flags & F_ADD) ? 1 : 0, 960, 0));
 }
 
-static void ft4(int z, const Sprite *s, uint16_t clut, const DVECTOR *p, Rgb c, int flags) {
-	POLY_FT4 *q = gfx_prim(z, sizeof(POLY_FT4));
-	setPolyFT4(q);
-	setRGB0(q, c.r, c.g, c.b);
-	setXY4(q, p[0].vx, p[0].vy, p[1].vx, p[1].vy, p[2].vx, p[2].vy, p[3].vx, p[3].vy);
-	int u0 = s->u, u1 = s->u + s->w;
+static inline uint32_t rgbc(Rgb c, int code) { return c.r | c.g << 8 | c.b << 16 | (uint32_t) code << 24; }
+#define XY(p) (*(const uint32_t *) (p))        // DVECTOR: x e y juntos, como a GPU lê
+
+// Escreve o POLY_FT4 em palavras inteiras: em bytes e meias palavras custa quase o dobro
+static inline void ft4(int z, const Sprite *s, uint16_t clut, const DVECTOR *p, Rgb c, int flags) {
+	uint32_t *q = prim(z, sizeof(POLY_FT4));
+	int u0 = s->u, u1 = s->u + s->w, v0 = s->v << 8, v1 = (s->v + s->h) << 8;
 	if (flags & F_FLIP) {
 		int t = u0;
 		u0 = u1 - 1;
 		u1 = t > 0 ? t - 1 : 0;
 	}
-	setUV4(q, u0, s->v, u1, s->v, u0, s->v + s->h, u1, s->v + s->h);
-	q->clut  = clut;
-	q->tpage = s->tpage | ((flags & F_ADD) ? 1 << 5 : 0);
-	if (flags & (F_ADD | F_HALF))
-		setSemiTrans(q, 1);
+	((uint8_t *) q)[3] = 9;
+	q[1] = rgbc(c, flags & (F_ADD | F_HALF) ? 0x2e : 0x2c);
+	q[2] = XY(p);     q[3] = u0 | v0 | (uint32_t) clut << 16;
+	q[4] = XY(p + 1); q[5] = u1 | v0 | (uint32_t) (s->tpage | (flags & F_ADD ? 1 << 5 : 0)) << 16;
+	q[6] = XY(p + 2); q[7] = u0 | v1;
+	q[8] = XY(p + 3); q[9] = u1 | v1;
 }
 
 void spr_quad(int z, int id, const DVECTOR *p, Rgb c, int flags) {
 	ft4(z, &spr[id], spr[id].clut, p, c, flags);
 }
+
+void quad_spr(int z, const Sprite *s, const DVECTOR *p, Rgb c, int flags) { ft4(z, s, s->clut, p, c, flags); }
 
 void spr_draw(int z, int id, int x, int y, int w, int h, Rgb c, int flags) {
 	if (x >= SCR_W || y >= SCR_H || x + w <= 0 || y + h <= 0)
@@ -132,33 +143,28 @@ void spr_draw(int z, int id, int x, int y, int w, int h, Rgb c, int flags) {
 }
 
 void quad_f(int z, const DVECTOR *p, Rgb c, int flags) {
-	POLY_F4 *q = gfx_prim(z, sizeof(POLY_F4));
-	setPolyF4(q);
-	setRGB0(q, c.r, c.g, c.b);
-	setXY4(q, p[0].vx, p[0].vy, p[1].vx, p[1].vy, p[2].vx, p[2].vy, p[3].vx, p[3].vy);
-	if (flags & (F_ADD | F_HALF)) {
-		setSemiTrans(q, 1);
-		semi_mode(z, flags);
-	}
+	uint32_t *q = prim(z, sizeof(POLY_F4));
+	int semi = flags & (F_ADD | F_HALF);
+	((uint8_t *) q)[3] = 5;
+	q[1] = rgbc(c, semi ? 0x2a : 0x28);
+	for (int i = 0; i < 4; i++) q[2 + i] = XY(p + i);
+	if (semi) semi_mode(z, flags);
 }
 
 void quad_g(int z, const DVECTOR *p, const Rgb *c, int flags) {
-	POLY_G4 *q = gfx_prim(z, sizeof(POLY_G4));
-	setPolyG4(q);
-	setRGB0(q, c[0].r, c[0].g, c[0].b);
-	setRGB1(q, c[1].r, c[1].g, c[1].b);
-	setRGB2(q, c[2].r, c[2].g, c[2].b);
-	setRGB3(q, c[3].r, c[3].g, c[3].b);
-	setXY4(q, p[0].vx, p[0].vy, p[1].vx, p[1].vy, p[2].vx, p[2].vy, p[3].vx, p[3].vy);
-	if (flags & (F_ADD | F_HALF)) {
-		setSemiTrans(q, 1);
-		semi_mode(z, flags);
-	}
+	uint32_t *q = prim(z, sizeof(POLY_G4));
+	int semi = flags & (F_ADD | F_HALF);
+	((uint8_t *) q)[3] = 8;
+	q[1] = rgbc(c[0], semi ? 0x3a : 0x38); q[2] = XY(p);
+	q[3] = rgbc(c[1], 0); q[4] = XY(p + 1);
+	q[5] = rgbc(c[2], 0); q[6] = XY(p + 2);
+	q[7] = rgbc(c[3], 0); q[8] = XY(p + 3);
+	if (semi) semi_mode(z, flags);
 }
 
 void quad_gt(int z, int id, int u, int v, int w, int h, const DVECTOR *p, const Rgb *c) {
 	const Sprite *s = &spr[id];
-	POLY_GT4 *q = gfx_prim(z, sizeof(POLY_GT4));
+	POLY_GT4 *q = prim(z, sizeof(POLY_GT4));
 	setPolyGT4(q);
 	setRGB0(q, c[0].r, c[0].g, c[0].b);
 	setRGB1(q, c[1].r, c[1].g, c[1].b);
@@ -172,6 +178,14 @@ void quad_gt(int z, int id, int u, int v, int w, int h, const DVECTOR *p, const 
 }
 
 void rect_f(int z, int x, int y, int w, int h, Rgb c, int flags) {
+	if (!flags && w > 0 && h > 0) {            // cor cheia: o TILE é a peça mais barata da GPU
+		uint32_t *q = prim(z, sizeof(TILE));
+		((uint8_t *) q)[3] = 3;
+		q[1] = rgbc(c, 0x60);
+		q[2] = (x & 0xffff) | (uint32_t) y << 16;
+		q[3] = w | (uint32_t) h << 16;
+		return;
+	}
 	DVECTOR p[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
 	quad_f(z, p, c, flags);
 }
@@ -219,7 +233,7 @@ void text_ex(int z, int font, int x, int y, int align, const char *s, Rgb c, int
 		for (; *s; s++) {
 			const Glyph *g = &glyphs[f][(uint8_t) *s];
 			if (g->w) {
-				SPRT *q = gfx_prim(z, sizeof(SPRT));
+				SPRT *q = prim(z, sizeof(SPRT));
 				setSprt(q);
 				setRGB0(q, c.r, c.g, c.b);
 				setXY0(q, x, y);
@@ -231,7 +245,7 @@ void text_ex(int z, int font, int x, int y, int align, const char *s, Rgb c, int
 			x += g->adv;
 		}
 		if (any) {                             // entra por último, então a GPU o executa primeiro
-			DR_TPAGE *t = gfx_prim(z, sizeof(DR_TPAGE));
+			DR_TPAGE *t = prim(z, sizeof(DR_TPAGE));
 			setDrawTPage(t, 0, 1, spr[id].tpage);
 		}
 		return;

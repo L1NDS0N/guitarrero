@@ -325,6 +325,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public File own() { return getExternalFilesDir(null); }
     @Override public File studio() { File f = new File(getNoBackupFilesDir(), "estudio"); f.mkdirs(); return f; }
     @Override public File cache() { return getCacheDir(); }
+    @Override public File vault() { return new File(getNoBackupFilesDir(), "conta.json"); }        // a chave da conta não entra na cópia automática
+    @Override public void copy(String s) {
+        runOnUiThread(() -> {
+            android.content.ClipData d = android.content.ClipData.newPlainText("", s);
+            if (Build.VERSION.SDK_INT >= 24) try {           // o Android 13 mostra na tela o que foi copiado, menos o que se diz sensível
+                android.os.PersistableBundle b = new android.os.PersistableBundle();
+                b.getClass().getMethod("putBoolean", String.class, boolean.class).invoke(b, "android.content.extra.IS_SENSITIVE", true);
+                android.content.ClipDescription.class.getMethod("setExtras", android.os.PersistableBundle.class).invoke(d.getDescription(), b);
+            } catch (ReflectiveOperationException e) { Log.i(TAG, "copiar: " + e); }
+            ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(d);
+        });
+    }
     @Override public String load(String k, String def) { return prefs.getString(k, def); }
     @Override public void save(String k, String v) { prefs.edit().putString(k, v).apply(); }
     @Override public void quit() { runOnUiThread(this::finish); }
@@ -351,6 +363,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } else v.vibrate(ms);
         } catch (RuntimeException | ReflectiveOperationException e) { Log.w(TAG, "vibrar: " + e); }
     }
+    @Override public boolean weak() { return level >= 2; }
     @Override public String version() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
@@ -434,7 +447,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         to.got(WebVoice.allowed(this));
     }
 
-    @Override public Studio.Decoder decoder() { return new DeviceDecoder(); }
+    @Override public Studio.Decoder decoder() {
+        return new Studio.Decoder() {
+            @Override public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused { return new DeviceDecoder().decode(f, p); }
+            @Override public java.util.Map<String, org.json.JSONObject> band(File f, java.util.List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
+                if (Build.VERSION.SDK_INT < 26 || !WebEar.able(MainActivity.this)) return null;
+                return WebEar.hear(MainActivity.this, both, f, new File(getNoBackupFilesDir(), "ouvido"), want, p);
+            }
+        };
+    }
 
     private volatile Game.Picked picked;
     private static final int PICK = 7;

@@ -16,6 +16,7 @@ import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
+import { choose, partRow } from './parts.js';
 import { Redo } from './redo.js';
 import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
@@ -23,6 +24,8 @@ import { phrase, rate, setPhrases } from './phrases.js';
 import * as perfil from './perfil.js';
 import { Intro } from './intro.js';
 import { Tips } from './tips.js';
+import { Cloud, SETTINGS } from './cloud.js';
+import { vaultScreen } from './vault.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -34,7 +37,8 @@ const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
 const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
-const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
+let cloud = null;                                           // conta sem senha, se a pessoa quis
+const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
 let intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
@@ -53,11 +57,13 @@ function show(name) {
   tips?.close();
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
   if (focus) focus.focus({ preventScroll: true });
+  cloud?.touch(name === 'fim');
 }
 
 const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab);
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
-const mapOf = s => (s.rev ? `${s.id}~${s.rev}` : s.id);                 // música do estúdio com notas refeitas: outro mapa, outro recorde
+const other = s => (s.part && s.part !== 'guitarra' ? `.${s.part}` : '');
+const mapOf = s => (s.rev || other(s) ? `${s.id}~${s.rev ?? 0}${other(s)}` : s.id);       // música do estúdio com notas refeitas, ou de outro instrumento: outro mapa, outro recorde
 const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2`;
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
 const bestOf = s => opt.best[bestKey(s)] ?? (opt.best[oldKey(s)] && { ...opt.best[oldKey(s)], score: 0 });
@@ -384,6 +390,7 @@ function frame(t) {
   c.setTransform(u, 0, 0, u, side() * u, 0);
   c.clearRect(-side(), 0, W + 2 * side(), H);
   c.imageSmoothingEnabled = yardGL();
+  shown.still = opt.calm || sharpness() < 1;                // menos movimento ou aparelho fraco: fogo parado
   if (screen === 'jogo') {
     const now = snd.position() - opt.offset, { held, down, cmds, swipes } = input.read();
     if (ending) return drawEnd(t);
@@ -636,7 +643,9 @@ function setupProfile() {
   });
   $('#sortear').onclick = () => { const p = perfil.draw(name.value); name.value = p.name; opt.pic = p.pic; store(); draw(); };
   draw();
+  drawProfile = () => { if (opt.name) name.value = opt.name; draw(); };
 }
+let drawProfile = () => {};
 
 let wanted = null;                                         // modo escolhido no menu, para a sala que a pessoa criar
 function openOnline(mode) {
@@ -681,6 +690,40 @@ function setupNet(url) {
   $('#sala-sair').onclick = $('#fim-sair-sala').onclick = leaveRoom;
   $('#fim-voltar').onclick = () => { if (room && !match) { show('sala'); drawRoom(); } };
   if (opt.name) net.connect();                     // já deixa o servidor acordado para o ranking
+  setupCloud(url);
+}
+
+/* ------------------------------------------------ meu progresso */
+
+/** Liga cloud.js aos dados do jogo. Recorde vai só com o número da música: título e notas ficam aqui. */
+function setupCloud(url) {
+  const whole = n => Math.max(0, Math.round(n) || 0);
+  let draw = () => {};
+  cloud = new Cloud({
+    url, busy: () => !!match || !!ending || !!loading || ['jogo', 'pausa', 'carregando'].includes(screen) || !!intro?.training, change: () => draw(),
+    read: () => {
+      const best = {};
+      for (const [k, b] of Object.entries(opt.best)) { const now = k.endsWith('/2') && k.split('/').length === 4, id = now ? k.slice(0, -2) : k; if (now || !best[id]) best[id] = [now ? whole(b.score) : 0, Math.max(whole(b.stars), best[id]?.[1] ?? 0), now ? whole(b.pct) : 0]; else best[id][1] = Math.max(best[id][1], whole(b.stars)); }
+      return { set: Object.fromEntries(SETTINGS.filter(k => opt[k] !== undefined && opt[k] !== '').map(k => [k, opt[k]])), best, seen: Object.fromEntries([...opt.intro ? ['intro'] : [], ...opt.tips].map(k => [k, 1])) };
+    },
+    write: p => {
+      for (const [k, [v]] of Object.entries(p.set ?? {})) if (SETTINGS.includes(k) && typeof v === typeof ({ name: '', pic: '', vfx: '', vvol: 0, vroom: true, vduck: true }[k] ?? opt[k]) && (k !== 'pic' || perfil.faces().includes(v))) opt[k] = v;
+      for (const [k, [score, stars, pct]] of Object.entries(p.best ?? {})) {
+        if (k.startsWith('meu-') && !own.some(s => k.startsWith(`${mapOf(s)}/`))) continue;       // música que este aparelho não tem
+        const at = score ? `${k}/2` : k, old = opt.best[at];
+        if (!old || score > old.score || stars > old.stars) opt.best[at] = { score: Math.max(score, old?.score ?? 0), stars: Math.max(stars, old?.stars ?? 0), pct: score > (old?.score ?? 0) ? pct : old?.pct ?? pct };
+      }
+      opt.intro ||= !!p.seen?.intro;
+      opt.tips = [...new Set([...opt.tips, ...Object.keys(p.seen ?? {}).filter(k => k in cat.texts.tips)])];
+      store();
+      if (!SPEEDS[opt.speed]) opt.speed = 0;
+      choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
+      drawOptions(); drawProfile(); drawList();
+      if (voice?.talk) voice.apply();
+    },
+  });
+  draw = vaultScreen(cloud, () => { opt.name ||= perfil.clean($('#apelido').value); store(); net.connect(); });
+  $('#abrir-nuvem').hidden = false;
 }
 
 /* ------------------------------------------------ estúdio */
@@ -722,12 +765,18 @@ function tabPicker(select, now, change) {
     f.focus();
   };
 }
-const forget = (id, but) => { for (const k of Object.keys(opt.best)) if ((k.startsWith(`${id}/`) || k.startsWith(`${id}~`)) && !(but && k.startsWith(`${but}/`))) delete opt.best[k]; store(); };
+// Apaga os recordes de uma música; com now, só os das notas antigas do instrumento que ela toca agora
+const forget = (id, now) => {
+  for (const k of Object.keys(opt.best)) if ((k.startsWith(`${id}/`) || k.startsWith(`${id}~`)) && !(now && (k.startsWith(`${mapOf(now)}/`) || (/^[^/.]*(\.\w+)?/.exec(k)[1] ?? '') !== other(now)))) delete opt.best[k];
+  store();
+};
+const lock = on => { if (on && working) return false; working += on ? 1 : -1; $('#estudio-escolher').disabled = !!working; return true; };
 const redo = new Redo({
   redraw: () => drawStudio(),
-  lead: () => cat.lead_ms, lock: on => { if (on && working) return false; working += on ? 1 : -1; $('#estudio-escolher').disabled = !!working; return true; },
-  done: (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); forget(id, mapOf(s)); mergeOwn(); },
+  lead: () => cat.lead_ms, lock,
+  done: (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); forget(id, s); mergeOwn(); },
 });
+const band = { lock, lead: () => cat.lead_ms, say: t => { $('#estudio-aviso').textContent = t; }, done: (id, diff) => { const s = own.find(x => x.id === id); if (s) { Object.assign(s, diff); mergeOwn(); } } };
 function drawStudio() {
   const last = opt.tab || 'Minhas músicas';
   tabPicker($('#estudio-aba'), last, v => { opt.tab = v; store(); drawStudio(); });
@@ -753,19 +802,19 @@ function drawStudio() {
     });
     const bar = node('div', '', 'botoes');
     bar.append(act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
-    li.append(field('title', 'Nome'), field('artist', 'Artista'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), redo.row(s), bar);
+    li.append(field('title', 'Nome'), field('artist', 'Artista'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), partRow(s, band), redo.row(s), bar);
     return li;
   }));
 }
 /** Um arquivo do aparelho entra nas músicas da pessoa. Se já estava, devolve a que está. O erro vem com o texto pronto. */
-async function takeIn(f, step, signal, meta) {
+async function takeIn(f, step, signal, meta, want) {
   const old = own.find(s => s.src === `${f.name}|${f.size}`);
   if (old) return old;
   meta ??= await studio.names(f);
   working++;
   $('#estudio-escolher').disabled = true;
   try {
-    const s = await studio.convert(f, { ...meta, tab: opt.tab || 'Minhas músicas', order: own.length ? own[own.length - 1].order + 1 : 0 }, cat.lead_ms, step, false, signal);
+    const s = await studio.convert(f, { ...meta, tab: opt.tab || 'Minhas músicas', order: own.length ? own[own.length - 1].order + 1 : 0 }, cat.lead_ms, step, false, signal, want);
     own.push(s);
     mergeOwn();
     return s;
@@ -773,20 +822,24 @@ async function takeIn(f, step, signal, meta) {
 }
 async function addFiles(files) {
   const say = t => { $('#estudio-aviso').textContent = t; }, bad = [];
-  let good = 0;
+  let good = 0, plain = 0;
   working++;
   $('#estudio-escolher').disabled = true;
+  const want = await choose($('#estudio-instrumentos'), files.length, opt.parts ?? ['guitarra']);
+  if (!want) { $('#estudio-escolher').disabled = !!--working; return; }
+  opt.parts = want; store();
   for (const [i, f] of files.entries()) {
     const meta = await studio.names(f), which = files.length > 1 ? ` (${i + 1} de ${files.length})` : '';
     if (own.some(s => s.src === `${f.name}|${f.size}`)) { bad.push(`${meta.title}: já está na lista.`); continue; }
     try {
       say(`Abrindo ${meta.title}${which}...`);
-      await takeIn(f, v => say(`Escutando ${meta.title}${which}: ${Math.round(v * 100)}%`), undefined, meta);
+      const s = await takeIn(f, (v, what) => say(`${what || 'Escutando'}: ${meta.title}${which}, ${Math.round(v * 100)}%`), undefined, meta, want);
       good++;
+      if (s.gen === 1) plain++;
     } catch (e) { bad.push(`${meta.title}: ${e.message}`); }
   }
   $('#estudio-escolher').disabled = !!--working;
-  say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para tocar.`, ...bad].filter(Boolean).join(' '));
+  say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para tocar.`, plain && 'Não consegui separar os instrumentos desta vez, e as notas seguem a banda inteira. Com internet, toque em Refazer as notas.', ...bad].filter(Boolean).join(' '));
 }
 async function setupStudio() {
   $('#abrir-estudio').onclick = () => { drawStudio(); $('#estudio').showModal(); tips.offer($('#estudio'), [...heard ? ['acorde'] : [], ...forDisc().length > 2 ? ['disco'] : []]); };

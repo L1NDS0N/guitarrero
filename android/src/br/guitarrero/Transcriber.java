@@ -12,7 +12,7 @@ import org.json.JSONObject;
 /** Escuta uma gravação e cria as notas das quatro dificuldades. Mesmas contas de web/js/transcribe.js, função por função. */
 final class Transcriber {
     static final int RATE = 22050, RES = 192;                // RES: partes de uma batida
-    static final int GEN = 1;                               // número do gerador, igual em transcribe.js: mudou o mapa que sai daqui, some 1
+    static final int GEN = 2, WHOLE = 1;                    // número do gerador, igual em transcribe.js: 1 (WHOLE) ouve a banda toda junta, aqui; 2 separa os instrumentos antes (WebEar). Mudou o mapa que sai, some 1
     private static final int HOP = 256, WIN = 1024, LO = 5, BINS = 115;
     private static final double STILL = 0.27, HOLD = 2;      // acorde parado: menos de 27% de som novo, por dois segundos
     private static final double TONE = 0.08, LEFT = 0.2;    // nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s

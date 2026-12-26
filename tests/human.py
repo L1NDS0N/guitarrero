@@ -4,11 +4,15 @@
   human.py solo  jogo.cue pasta_das_musicas   acertos, erro proposital, pausa, recomeço e saída
   human.py dupla jogo.cue pasta_das_musicas   Co-op com dois controles e Star Power junto
   human.py morte jogo.cue pasta_das_musicas   duelo entre duas pessoas paradas: empate e Morte Súbita
+  human.py grito jogo.cue pasta_das_musicas   fim de jogo: "taca o pau, doido!" 1 s depois da pancada, menos para quem já saiu
 """
 import re
 import subprocess
 import sys
+import wave
 from pathlib import Path
+
+import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -23,9 +27,9 @@ COOP = ["270:down", "300:x", "370:down", "400:x"]   # segunda música
 DUEL = ["265:down", "280:down", "300:x", "350:triangle", "365:triangle", "400:x"]   # rival: J2
 
 
-def play(cue, frames, press, shots=""):
+def play(cue, frames, press, shots="", *more):
     r = subprocess.run([sys.executable, ROOT / "tests/headless.py", cue, "--frames", str(frames), "--stamp", "--shot", shots,
-                        "--out", ROOT / f"build/shots/{sys.argv[1]}", "--press", ",".join(press)], capture_output=True, text=True, timeout=300)
+                        "--out", ROOT / f"build/shots/{sys.argv[1]}", "--press", ",".join(press), *map(str, more)], capture_output=True, text=True, timeout=300)
     return r.stdout
 
 
@@ -91,4 +95,26 @@ def morte(cue, songs):
     print("  duas pessoas paradas: empate, Morte Súbita e novo empate")
 
 
-{"solo": solo, "dupla": dupla, "morte": morte}[sys.argv[1]](*sys.argv[2:4])
+def loud(wav, frame, n=45):
+    """Volume (RMS) de n quadros a partir de um quadro."""
+    with wave.open(str(wav)) as w:
+        w.setpos(frame * 735)
+        return float(np.sqrt(np.mean(np.frombuffer(w.readframes(n * 735), np.int16).astype(float) ** 2)))
+
+
+def grito(cue, songs):
+    wav = ROOT / "build/shots/grito.wav"
+    tty = play(cue, 3000, QUICK, "", "--wav", wav)
+    over, cry = (int(re.search(rf"@(\d+) \[{k}", tty)[1]) for k in (r"TELA\] game over", r"GRITO\]"))
+    assert 95 <= cry - over <= 110, f"grito {cry - over} quadros depois do fim"
+    heard = loud(wav, cry + 5)
+    for key, at in (("circle", over + 70), ("x", over + 70)):        # depois da pancada (40) e antes do grito (100)
+        quiet = play(cue, over + 200, QUICK + [f"{at}:{key}"], "", "--wav", wav)
+        assert "[GRITO]" not in quiet, quiet
+    play(cue, cry + 70, QUICK + [f"{cry + 10}:circle"], "", "--wav", wav)        # saiu no meio: cala
+    cut = loud(wav, cry + 25, 40)
+    print(f"  grito {cry - over} quadros depois do fim, volume {heard:.0f}; saindo no meio cai para {cut:.0f}; saindo antes, não toca")
+    assert cut < heard * 0.6, (heard, cut)
+
+
+{"solo": solo, "dupla": dupla, "morte": morte, "grito": grito}[sys.argv[1]](*sys.argv[2:4])

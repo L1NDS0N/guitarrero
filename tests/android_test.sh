@@ -43,11 +43,11 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
   for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
     let down = 0;
     up = up.filter(u => u[0] > t || (held &= ~u[1], false));
-    while (i < notes.length && notes[i][0] + late[i] <= t) { down |= press[i]; const n = p.notes[i], drag = n.pull ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && 3 - d)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + 30 : 0), press[i]]); i++; }
+    while (i < notes.length && notes[i][0] + late[i] <= t) { down |= press[i]; const n = p.notes[i], drag = n.pull ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && d % 4 + 1)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + 30 : 0), press[i]]); i++; }
     if (mode === 'ruim' && rnd() < 0.004) down |= 1 << Math.floor(rnd() * lanes);
     held |= down;
     let swipes = 0;
-    pulls = pulls.filter(([at, d]) => at > t || (d.forEach((v, s) => { if (v) swipes |= 1 << s * 2 + v - 1; }), false));
+    pulls = pulls.filter(([at, d]) => at > t || (d.forEach((v, s) => { if (v) swipes |= 1 << s * 4 + v - 1; }), false));
     const star = rnd() < 0.01 ? 1 : 0;
     steps.push([t, held, down, star, swipes]);
     p.step(t, held, down, swipes);
@@ -117,6 +117,7 @@ node tests/edit_test.mjs "$T/edicao.json"
 node tests/tags_test.mjs "$T/etiquetas.json"
 node tests/life_test.mjs "$T/vida.json"
 node tests/moons_test.mjs "$T/luas.json"
+node tests/thumbs_test.mjs
 node tests/pack_test.mjs "$T/pacote.json"
 [ "${1:-}" = compila ] && exit 0
 # O Android 5 não tem android.media.midi: só a DeviceMidi pode citar esse pacote, e só a MainActivity, com a versão conferida, a chama

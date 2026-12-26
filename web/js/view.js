@@ -1,5 +1,5 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
-import { UP, sideOf } from './thumbs.js';
+import { UP, DOWN, sideOf, toward } from './thumbs.js';
 import { spr, turn, strip, glow, W, H } from './art.js';
 import { drawWood, RAIL } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
@@ -65,13 +65,13 @@ function trap(c, x0, x1, za, zb, color) {                   // faixa deitada na 
   c.beginPath(); c.moveTo(...p(x0, za)); c.lineTo(...p(x1, za)); c.lineTo(...p(x1, zb)); c.lineTo(...p(x0, zb)); c.fill();
 }
 
-/** Seta de arrastar: dir 1 para o meio, 2 para cima (thumbs.js). */
-const HEAD = (dir, side) => dir === UP ? 'ARROW_U' : side ? 'ARROW_L' : 'ARROW_R';
-function arrow(c, x, y, r, dir, side) { if (dir === UP) turn(c, 'ARROW_U', x, y, r * 2, r, -Math.PI / 2); else spr(c, HEAD(dir, side), x - r, y - r / 2, r * 2, r); }
+/** Seta de arrastar, na direção de thumbs.js: a de cima e a de baixo são o mesmo desenho, virado. */
+const HEAD = ([vx, vy]) => vy ? 'ARROW_U' : vx < 0 ? 'ARROW_L' : 'ARROW_R';
+function arrow(c, x, y, r, v) { if (v[1]) turn(c, 'ARROW_U', x, y, r * 2, r, v[1] * Math.PI / 2); else spr(c, HEAD(v), x - r, y - r / 2, r * 2, r); }
 /** Seta com a luz da fogueira em volta, fazendo o gesto. near: já dá para ver faísca e fumaça. */
 function point(c, x, y, r, dir, side, now, o) {
-  const up = dir === UP, [ox, oy] = aim(c, x, y, r, up ? -Math.PI / 2 : side ? Math.PI : 0, now, { halo: up ? 'HALO_U' : 'HALO_R', still: shown.still, ...o });
-  arrow(c, x + ox, y + oy, r, dir, side);
+  const v = toward(dir, side), [ox, oy] = aim(c, x, y, r, Math.atan2(v[1], v[0]), now, { halo: v[1] ? 'HALO_U' : 'HALO_R', still: shown.still, ...o });
+  arrow(c, x + ox, y + oy, r, v);
 }
 /** Pino em pé na mesa: (x, y) é o centro da base. */
 const pin = (c, id, x, y, w) => spr(c, id, x - w / 2, y - w * 0.492, w, w * 0.75);
@@ -81,7 +81,7 @@ const PIN = 1.14;                                           // largura do desenh
 function drawGone(c, p, n, pick, w, now) {
   for (const g of p.gone) {
     const s = sideOf(g.l, n), x = laneX(g.l, n), id = `GEM${p.spOn ? '_SP' : ''}${pick[g.l]}`;
-    const k = (now - g.t) / (g.ok ? 480 : 640), vx = g.dir === UP ? 0 : s ? -1 : 1, vy = g.dir === UP ? -1 : -0.16;
+    const k = (now - g.t) / (g.ok ? 480 : 640), v = toward(g.dir, s), vx = v[0], vy = v[1] || -0.16;
     if (k < 0 || k >= 1) continue;
     if (g.ok) {
       const go = q => 190 * q * (0.45 + 0.55 * q), d = go(k);
@@ -93,14 +93,14 @@ function drawGone(c, p, n, pick, w, now) {
         const e = go(Math.max(0, k - j * 0.075)), z = w * (1 - 0.3 * k);
         c.globalAlpha = (1 - k) ** 1.3 * [1, 0.35, 0.16][j];
         pin(c, id, x + vx * e, SY - 6 + vy * e, z);
-        if (!j) arrow(c, x + vx * (e + 20), SY - 22 + vy * (e + 20), w * 0.31, g.dir, s);
+        if (!j) arrow(c, x + vx * (e + 20), SY - 22 + vy * (e + 20), w * 0.31, v);
       }
     } else {
       const fall = 74 * k * k, a = (1 - k) ** 0.8;
       for (let j = 0; j < 5; j++) { const q = j * 1.9 + g.l; glow(c, x + Math.cos(q) * (14 + 30 * k), SY - 8 - k * 26 + Math.sin(q) * 10, 14 + 20 * k, '128,116,138', a * 0.34); }      // poeira
       c.globalAlpha = a;
       turn(c, `TARGET${pick[g.l]}`, x - vx * 26 * k, SY - 12 + fall, w * 0.94, w * 0.7, (vx || 1) * -1.5 * k);
-      for (const h of [-1, 1]) turn(c, HEAD(g.dir, s), x + (g.dir === UP ? 0 : h * 8) + h * 22 * k, SY - 34 - (g.dir === UP ? h * 8 : 0) - 26 * k + 96 * k * k, w * 0.62, w * 0.31, (g.dir === UP ? -Math.PI / 2 : 0) + h * 1.9 * k, h);
+      for (const h of [-1, 1]) turn(c, HEAD(v), x + (v[1] ? 0 : h * 8) + h * 22 * k, SY - 34 - (v[1] ? h * 8 : 0) - 26 * k + 96 * k * k, w * 0.62, w * 0.31, v[1] * Math.PI / 2 + h * 1.9 * k, h);
     }
     c.globalAlpha = 1;
   }
@@ -187,18 +187,18 @@ export function drawBoard(c, p, chart, now, speed) {
       const moon = !dead && moons?.notes === p.notes && moons.of(o);
       if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a); else pin(c, id, x, y, w);
       const dir = !dead && o.pull?.[sideOf(l, n)];
-      if (dir) point(c, x, y - w * (dir === UP ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
+      if (dir) point(c, x, y - w * (dir === UP || dir === DOWN ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
       c.globalAlpha = 1;
     }
   }
   if (p.armed) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1 && p.armed.pull[sideOf(l, n)]) {       // na mão: arraste agora
-    const s = sideOf(l, n), dir = p.armed.pull[s], x = laneX(l, n), w = lw * PIN;
+    const s = sideOf(l, n), dir = p.armed.pull[s], [vx, vy] = toward(dir, s), x = laneX(l, n), w = lw * PIN;
     pin(c, p.spOn ? 'HOPO_SP' : `HOPO${pick[l]}`, x, SY - 5, w);
     fire(c, x, SY - 26, w * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });
     for (let j = 0; j < 3; j++) {                           // três setas em fila, correndo para onde o dedo deve ir
       const k = ((now - p.armed.at) / 330 + j / 3) % 1;
       c.globalAlpha = Math.min(1, 1.7 * Math.sin(Math.PI * k));
-      point(c, x + (dir === UP ? 0 : (s ? -1 : 1) * k * 46), SY - 32 - (dir === UP ? k * 46 : 0), w * 0.33, dir, s, now, { blue: p.spOn, still: true });
+      point(c, x + vx * k * 46, SY - 32 + vy * k * 46, w * 0.33, dir, s, now, { blue: p.spOn, still: true });
     }
     c.globalAlpha = 1;
   }

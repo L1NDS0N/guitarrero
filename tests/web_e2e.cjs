@@ -351,6 +351,7 @@ const cases = {
   },
   async luas() {                                            // controle de manche: meia-lua com meio giro, a que passa não custa nada, e para cima no giro não é Star Power
     (await import('./moons_test.mjs')).check();
+    (await import('./thumbs_test.mjs')).check();
     const p = await open('', { before: q => q.addInitScript(() => {
       window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
       const lying = { ...pad, axes: [0, 0, 0, 0], buttons: pad.buttons.map(() => ({ pressed: false, value: 0 })) };
@@ -447,7 +448,7 @@ const cases = {
       await p.waitForFunction(t => guitarrero.now() >= t - 40, ms, { polling: 5 });
       await send('touchStart', pts);
       if (!i) await shot(p, 'arrastar');
-      for (const d of i < 6 ? [15, 40] : [4, 9]) await send('touchMove', pts.map(([x, y], s) => [x + (pull[s] === 1 ? s ? -d : d : 0), y - (pull[s] === 2 ? d : 0)]));
+      for (const d of i < 6 ? [15, 40] : [4, 9]) await send('touchMove', pts.map(([x, y], s) => [x + (pull[s] === 1 ? d : pull[s] === 3 ? -d : 0) * (s ? -1 : 1), y + (pull[s] === 4 ? d : pull[s] === 2 ? -d : 0)]));
       await send('touchEnd', []);
       await p.waitForFunction(t => guitarrero.play.notes.find(n => n.ms === t).st % 3, ms);
       got.push(await p.evaluate(t => { const n = guitarrero.play.notes.find(n => n.ms === t); return [n.worth, n.st]; }, ms));

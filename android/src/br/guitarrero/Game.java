@@ -305,6 +305,11 @@ final class Game implements Rules.Events {
 
     /* ---------------------------------------------- entrada */
 
+    /** Alguma destas pistas está com a nota longa segurada: o dedo que arrastou fica nela, onde quer que tenha parado. */
+    private boolean holding(int mask) {
+        for (int l = 0; l < rules.lanes; l++) if ((mask >> l & 1) != 0 && rules.hold[l] != null) return true;
+        return false;
+    }
     synchronized void touch(int id, float x, float y, int kind) {      // 0 encosta, 1 arrasta, 2 solta, 3 cancela tudo
         if (kind == 3) { fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
         usePad = sticky = false;
@@ -327,12 +332,12 @@ final class Game implements Rules.Events {
                 way.add(new float[] {x, y, t});
                 while (second(way)[2] < t - Thumbs.HOLD) way.poll();      // descansar o dedo e escorregar devagar não é arrastar
                 int side = Thumbs.side(Integer.numberOfTrailingZeros((int) old[0]), nowLanes());
-                int s = lastFinger[side] == id ? Thumbs.swipe(side, x - way.peek()[0], y - way.peek()[1]) : 0;
-                if (s != 0) { while (way.size() > 1) way.poll(); edge(0, s); }
-                if (m == 0 || rules.dragging()) return;     // na nota de arrastar, passar por cima de outro botão não é apertar
+                int s = lastFinger[side] == id ? Thumbs.swipe(side, x - way.peek()[0], y - way.peek()[1], x < 8 || x > vw - 8, y > 352) : 0;
+                if (s != 0) { while (way.size() > 1) way.poll(); edge(0, s); old[3] = 1; }
+                if (m == 0 || rules.dragging() || old[3] != 0 && holding((int) old[0])) return;     // na nota de arrastar, passar por cima de outro botão não é apertar
             }
             if (old != null && (int) old[0] == m) return;
-            fingers.put(id, new float[] {m, x, y});
+            fingers.put(id, new float[] {m, x, y, 0});
             java.util.ArrayDeque<float[]> way = new java.util.ArrayDeque<>();
             way.add(new float[] {x, y, (float) pos()});
             paths.put(id, way);

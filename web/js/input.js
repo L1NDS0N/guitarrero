@@ -37,17 +37,18 @@ export class Input {
     this.from.set(id, [[x, y, performance.now()]]);
     this.touch.set(id, lane);
     this.last[s] = id;                                       // só o último dedo de cada lado arrasta
-    this.swipes &= ~(3 << s * 2);
+    this.swipes &= ~(15 << s * 4);
     this.edge |= 1 << lane;
   }
 
-  drag(id, x, y, t = performance.now()) {
+  /** brink: o dedo chegou à beira da tela, do lado e embaixo (thumbs.js). */
+  drag(id, x, y, brink, t = performance.now()) {
     const path = this.from.get(id);
     if (!path) return;
     const s = sideOf(this.touch.get(id), this.lanes);
     path.push([x, y, t]);
     while (path[1][2] < t - HOLD) path.shift();              // descansar o dedo e escorregar devagar não é arrastar
-    const bits = this.last[s] === id ? swipe(s, x - path[0][0], y - path[0][1]) : 0;
+    const bits = this.last[s] === id ? swipe(s, x - path[0][0], y - path[0][1], brink) : 0;
     if (bits) { this.swipes |= bits; path.splice(0, path.length - 1); }
   }
 

@@ -17,7 +17,7 @@ export class Play {
     const col = 3 + LANES.indexOf(lanes);
     this.notes = chart.notes[diff].map(n => ({ ms: n[0], sus: n[1], flags: n[2], mask: n[col], st: 0 }));
     if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy }, só para quem toca na tela
-    this.armed = null; this.swiped = Array(4).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
+    this.armed = null; this.swiped = Array(8).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
     Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
       rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, slipFlash: 0, gone: [], spFlash: 0, held: 0, warned: false });
     this.fresh = Array(lanes).fill(-1);
@@ -91,15 +91,17 @@ export class Play {
   #drag(now) {
     const n = this.armed;
     if (!n) return;
-    const did = (d, s) => this.swiped[s * 2 + d - 1] > 0;       // para o lado certo, depois de apertar
+    const did = (d, s) => this.swiped[s * 4 + d - 1] > 0;       // para o lado certo, depois de apertar
     if (n.pull.every((d, s) => !d || did(d, s))) {
       this.armed = null; this.pulled = now; this.swiped.fill(0);
-      if (n.soft) { this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 16); this.#fly(n, true); } else this.#hit(n);
+      if (!n.soft) { this.#hit(n); return; }
+      if (this.diff < 2) this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 16);       // no Difícil e no Expert é só enfeite, para o ranking não dar vantagem a quem toca na tela
+      this.#fly(n, true);
       return;
     }
     let down = 0;
     for (let l = 0; l < this.lanes; l++) if (this.held >> l & 1) down |= 1 << sideOf(l, this.lanes);
-    const bad = n.pull.some((d, s) => d && !did(d, s) && (did(3 - d, s) || !(down >> s & 1)));      // outro lado, ou soltou sem arrastar
+    const bad = n.pull.some((d, s) => d && !did(d, s) && ([1, 2, 3, 4].some(o => did(o, s)) || !(down >> s & 1)));      // outro lado, ou soltou sem arrastar
     if (bad || now - n.at > DRAG) { this.armed = null; this.swiped.fill(0); if (!n.soft) this.#slip(n); }
   }
   #slip(n) { this.#miss(n); this.missFlash = 0; this.slipFlash = 420; this.#fly(n, false); }
@@ -149,7 +151,7 @@ export class Play {
       for (let i = this.first; i < N.length && N[i].ms <= now; i++) if (!N[i].st) down |= N[i].mask;
       this.hold.forEach((h, l) => { if (h) held |= 1 << l; });
       held |= down;
-      if (this.armed) swipes = 15;
+      if (this.armed) swipes = 255;
       if (this.sp >= SP_MIN || this.powers.length) this.star();
       if (this.dead >= 0) down |= 1 << this.dead;
     }
@@ -159,9 +161,9 @@ export class Play {
       down &= ~bit; held &= ~bit;
     }
     this.held = held;
-    for (let l = 0; l < this.lanes; l++) if (down >> l & 1) { this.fresh[l] = now; this.swiped.fill(0, sideOf(l, this.lanes) * 2, sideOf(l, this.lanes) * 2 + 2); }      // o arrasto de antes não serve
+    for (let l = 0; l < this.lanes; l++) if (down >> l & 1) { this.fresh[l] = now; this.swiped.fill(0, sideOf(l, this.lanes) * 4, sideOf(l, this.lanes) * 4 + 4); }      // o arrasto de antes não serve
 
-    for (let k = 0; k < 4; k++) if (swipes >> k & 1) this.swiped[k] = 1;
+    for (let k = 0; k < 8; k++) if (swipes >> k & 1) this.swiped[k] = 1;
 
     let covered = 0;
     for (let i = this.first; i < N.length && N[i].ms <= now + WINDOW; i++) {

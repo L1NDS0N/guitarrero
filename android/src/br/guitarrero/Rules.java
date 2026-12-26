@@ -47,7 +47,7 @@ final class Rules {
     final int[] cord;                                       // o que aconteceu por último em cada corda (Cords) e quando
     final double[] cordAt;
     Note armed;
-    private final boolean[] swiped = new boolean[4];       // por lado: para o meio, para cima; só depois de apertar
+    private final boolean[] swiped = new boolean[8];       // por lado, as quatro direções de Thumbs; só depois de apertar
     /** Pino que saiu da esteira arrastado (ok) ou que escapou da mão: só para desenhar. */
     static final class Gone { int l, dir; boolean ok; double t; }
     final java.util.ArrayDeque<Gone> gone = new java.util.ArrayDeque<>();
@@ -137,13 +137,15 @@ final class Rules {
         for (int l = 0; l < lanes; l++) if ((held >> l & 1) != 0) down |= 1 << Thumbs.side(l, lanes);
         for (int s = 0; s < 2; s++) {
             int d = n.pull[s];
-            if (d == 0 || swiped[s * 2 + d - 1]) continue;
+            if (d == 0 || swiped[s * 4 + d - 1]) continue;
             ok = false;
-            if (swiped[s * 2 + 2 - d] || (down >> s & 1) == 0) bad = true;      // outro lado, ou soltou sem arrastar
+            if ((down >> s & 1) == 0) bad = true;           // soltou sem arrastar
+            for (int o = 0; o < 4; o++) bad |= swiped[s * 4 + o];      // foi para outro lado
         }
         if (ok) {
             armed = null; pulled = t; java.util.Arrays.fill(swiped, false);
-            if (n.soft) { sp = Math.min(SP_MAX, sp + SP_MAX / 16.0); fly(n, true); } else hit(n);
+            if (!n.soft) hit(n);
+            else { if (diff < 2) sp = Math.min(SP_MAX, sp + SP_MAX / 16.0); fly(n, true); }      // no Difícil e no Expert é só enfeite, para o ranking não dar vantagem a quem toca na tela
         } else if (bad || t - n.at > DRAG) { armed = null; java.util.Arrays.fill(swiped, false); if (!n.soft) slip(n); }
     }
     private void slip(Note n) { miss(n); missFlash = 0; slipFlash = 420; fly(n, false); }
@@ -203,7 +205,7 @@ final class Rules {
             for (int i = first; i < notes.length && notes[i].ms <= t; i++) if (notes[i].st == 0) down |= notes[i].mask;
             for (int l = 0; l < lanes; l++) if (hold[l] != null) heldMask |= 1 << l;
             heldMask |= down;
-            if (armed != null) swipes = 15;
+            if (armed != null) swipes = 255;
             if (sp >= SP_MIN || !powers.isEmpty()) star();
             if (dead >= 0) down |= 1 << dead;
         }
@@ -213,9 +215,9 @@ final class Rules {
             down &= ~bit; heldMask &= ~bit;
         }
         held = heldMask;
-        for (int l = 0; l < lanes; l++) if ((down >> l & 1) != 0) { fresh[l] = t; int s = Thumbs.side(l, lanes) * 2; swiped[s] = swiped[s + 1] = false; }      // o arrasto de antes não serve
+        for (int l = 0; l < lanes; l++) if ((down >> l & 1) != 0) { fresh[l] = t; int s = Thumbs.side(l, lanes) * 4; java.util.Arrays.fill(swiped, s, s + 4, false); }      // o arrasto de antes não serve
 
-        for (int k = 0; k < 4; k++) if ((swipes >> k & 1) != 0) swiped[k] = true;
+        for (int k = 0; k < 8; k++) if ((swipes >> k & 1) != 0) swiped[k] = true;
 
         int covered = 0;
         for (int i = first; i < notes.length && notes[i].ms <= t + WINDOW; i++) {

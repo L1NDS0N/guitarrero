@@ -215,7 +215,7 @@ final class Board {
             if (dir == 0) continue;
             float x = cx + (l - (n - 1) / 2f) * lw, w = lw * PIN;
             pin(p.spOn ? "HOPO_SP" : "HOPO" + pick[l], x, SY - 5, w, 1);
-            ember.fire(x, SY - 26, w * 0.85f, now, p.spOn, still, 1, 4);
+            ember.fire(x, SY - 26, w * 0.72f, now, p.spOn, still, 1, 4);
             for (int j = 0; j < 3; j++) row(x, SY - 32, w * 0.33f, 40, dir, s, (now - p.armed.at) / 330 + j / 3.0, p.spOn);
         }
         if (p.susto > 0) a.spr("LOBO" + ((long) (now / 160) & 1), cx - 65 + (float) Math.sin(now / 420) * 60, 96, 130, 165, (int) Math.min(190, p.susto / 4));

@@ -28,7 +28,7 @@ const dot = (c, id, x, y, r) => bit(c, id, x - r, y - r, r * 2, r * 2);
 /** Clarão de raio r. blue: chama azul; still: parado, sem faísca nem fumaça; n: quantas faíscas. */
 export function fire(c, x, y, r, now, { blue = false, still = false, a = 1, n = 3 } = {}) {
   const f = blue ? '_SP' : '', was = c.globalAlpha;
-  if (!still && n) for (let i = 0; i < 2; i++) { const [u, v, z] = rise(now * 0.6, i + 5); c.globalAlpha = was * a * 0.30 * z; dot(c, 'PUFF', x + u * r * 0.6, y - (0.35 + v) * r, r * (0.25 + 0.3 * v)); }
+  if (!still && n) { const [u, v, z] = rise(now * 0.6, 5); c.globalAlpha = was * a * 0.40 * z; dot(c, 'PUFF', x + u * r * 0.6, y - (0.35 + v) * r, r * (0.25 + 0.3 * v)); }
   lit(c, () => {
     c.globalAlpha = was * a * (still ? 0.9 : flicker(now)); dot(c, `EMBER${f}`, x, y, r);
     if (!still) for (let i = 0; i < n; i++) { const [u, v, z] = rise(now, i); c.globalAlpha = was * a * Math.min(1, z * 1.4); dot(c, `FAISCA${f}`, x + u * r * 0.8, y - v * r, 1 + r * 0.07 * z); }
@@ -47,7 +47,7 @@ export function aim(c, x, y, r, ang, now, { halo = 'HALO_R', blue = false, still
   c.save(); c.translate(x + ox, y + oy); c.rotate(ang); bit(c, halo + f, -r * 1.5, -r * 0.75, r * 3, r * 1.5); c.restore();
   if (near && !still) lit(c, () => {
     c.globalAlpha = was * a * 0.75 * push(now); dot(c, `EMBER${f}`, x + ox + dx * r * 0.7, y + oy + dy * r * 0.7, r * 0.8);      // a ponta esquenta quando arranca
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       const [d, v, z] = spark(now, i);
       if (!z) continue;
       c.globalAlpha = was * a * Math.min(1, z * 1.6);
@@ -62,7 +62,7 @@ export function aim(c, x, y, r, ang, now, { halo = 'HALO_R', blue = false, still
 /** Chama azul por trás da plaquinha da garrafa. */
 export function plate(c, x, y, w, now, still) {
   fire(c, x + w / 2, y + 6, w * 0.75, now, { blue: true, still, a: 0.8 });
-  lit(c, () => { for (let i = 0; i < 4; i++) { const h = w * (i % 3 ? 0.62 : 0.46); spr(c, `FLAME_SP${still ? i * 2 : Math.floor(Math.abs(now) / 80 + i * 3) & 7}`, x + w * (0.02 + i * 0.235), y + 8 - h, w * 0.26, h); } });
+  lit(c, () => { for (let i = 0; i < 4; i++) { const h = w * (i % 3 ? 0.62 : 0.46); spr(c, `FLAME_SP${still ? i * 2 : Math.floor(Math.abs(now) / 80 + i * 3) & 7}`, x + w * (-0.06 + i * 0.235), y + 8 - h, w * 0.42, h); } });
 }
 /** Punhado de faíscas que se espalha; k vai de 0 a 1. */
 export function burst(c, x, y, r, k, blue = false) {

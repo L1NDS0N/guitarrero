@@ -190,7 +190,7 @@ export function drawBoard(c, p, chart, now, speed) {
   if (p.armed) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1 && p.armed.pull[sideOf(l, n)]) {       // na mão: arraste agora
     const s = sideOf(l, n), dir = p.armed.pull[s], x = laneX(l, n), w = lw * PIN;
     pin(c, p.spOn ? 'HOPO_SP' : `HOPO${pick[l]}`, x, SY - 5, w);
-    fire(c, x, SY - 26, w * 0.85, now, { blue: p.spOn, still: shown.still, n: 4 });
+    fire(c, x, SY - 26, w * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });
     for (let j = 0; j < 3; j++) {                           // três setas em fila, correndo para onde o dedo deve ir
       const k = ((now - p.armed.at) / 330 + j / 3) % 1;
       c.globalAlpha = Math.min(1, 1.7 * Math.sin(Math.PI * k));

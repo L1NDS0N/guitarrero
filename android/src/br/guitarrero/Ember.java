@@ -38,7 +38,7 @@ final class Ember {
     /** Clarão de raio r. blue: chama azul; still: parado, sem faísca nem fumaça; n: quantas faíscas. */
     void fire(double x, double y, double r, double now, boolean blue, boolean still, double al, int n) {
         String f = blue ? "_SP" : "";
-        if (!still && n > 0) for (int i = 0; i < 2; i++) { rise(now * 0.6, i + 5, b); puff(x + b.x * r * 0.6, y - (0.35 + b.y) * r, r * (0.25 + 0.3 * b.y), al * 0.30 * b.size); }
+        if (!still && n > 0) { rise(now * 0.6, 5, b); puff(x + b.x * r * 0.6, y - (0.35 + b.y) * r, r * (0.25 + 0.3 * b.y), al * 0.40 * b.size); }
         lit("EMBER" + f, x, y, r, al * (still ? 0.9 : flicker(now)));
         if (!still) for (int i = 0; i < n; i++) { rise(now, i, b); lit("FAISCA" + f, x + b.x * r * 0.8, y - b.y * r, 1 + r * 0.07 * b.size, al * Math.min(1, b.size * 1.4)); }
     }
@@ -54,7 +54,7 @@ final class Ember {
         a.c.restore();
         if (!near || still) return;
         lit("EMBER" + f, x + ox + dx * r * 0.7, y + oy + dy * r * 0.7, r * 0.8, al * 0.75 * push);      // a ponta esquenta quando arranca
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 3; i++) {
             spark(now, i, b);
             if (b.size == 0) continue;
             double q = r * (0.7 + b.x * 1.1), w = r * b.y * 0.7;
@@ -65,7 +65,7 @@ final class Ember {
     /** Chama azul por trás da plaquinha da garrafa. */
     void plate(float x, float y, float w, double now, boolean still) {
         fire(x + w / 2, y + 6, w * 0.75, now, true, still, 0.8, 3);
-        for (int i = 0; i < 4; i++) { float h = w * (i % 3 != 0 ? 0.62f : 0.46f); a.light("FLAME_SP" + (still ? i * 2 : (int) Math.floor(Math.abs(now) / 80 + i * 3) & 7), x + w * (0.02f + i * 0.235f), y + 8 - h, w * 0.26f, h); }
+        for (int i = 0; i < 4; i++) { float h = w * (i % 3 != 0 ? 0.62f : 0.46f); a.light("FLAME_SP" + (still ? i * 2 : (int) Math.floor(Math.abs(now) / 80 + i * 3) & 7), x + w * (-0.06f + i * 0.235f), y + 8 - h, w * 0.42f, h); }
     }
     /** Punhado de faíscas que se espalha; k vai de 0 a 1. */
     void burst(double x, double y, double r, double k, boolean blue) {

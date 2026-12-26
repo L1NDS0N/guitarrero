@@ -221,6 +221,7 @@ static void judge(Player *p, uint32_t held, uint32_t down) {
 		if (p->hold[l] >= 0) {
 			const Note *n = &p->notes[p->hold[l]];
 			if (now >= (int) (n->ms + n->sustain) || !(held >> l & 1)) {
+				p->got[p->hold[l]] = clampi((now - (int) n->ms) * 255 / n->sustain, 0, 255);
 				p->hold[l] = -1;
 				continue;
 			}

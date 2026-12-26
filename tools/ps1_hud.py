@@ -15,7 +15,7 @@ import hud_art as art
 from common import ROOT
 from tim import Vram
 
-GONE = ("METER",)
+GONE = ("SIGN", "METER")
 RAW = json.loads((ROOT / "assets/raw/hud3d.json").read_text())
 SHEET = Image.open(ROOT / "assets/raw/hud3d.webp").convert("RGBA")
 # Cada conjunto: pontos da tela por ponto da folha (o pixel é estreito: 1,6 na horizontal) e o ponto da folha que é a origem no jogo
@@ -78,10 +78,26 @@ def base():
     return shrink(im, 94, h)
 
 
+def plate(w, h, seed, text=None):
+    """Plaquinha de tábua com filete dourado; text: letreiro entalhado à direita."""
+    u = round(w / 1.6)
+    gild = art.mask(u, h, lambda d, k: d.rounded_rectangle((2 * k, 2 * k, (u - 2) * k, (h - 2) * k), 1.6 * k, outline=255, width=int(1.1 * k)))
+    cuts = [(gild, 3, art.GOLD)]
+    if text:
+        cuts.append((art.words(u, h, (text, u * .70, h / 2 + .4, "g", 7.8)), 0, art.CREAM))
+    return shrink(art.carve(art.plank(u, h, seed, .7), (104, 54, 30), 1.2, cuts, seed + 2, True), w, h)
+
+
+def _box(name):
+    x, y, w, h = RAW["pos"][name]
+    return x, y, x + w, y + h
+
+
 def pieces():
     """nome -> (imagem, canto, opções de cor)"""
     big = {"bpp": 8}
     out = {}
+    wood = art.pieces()
     # balança
     out["BASE"] = base(), (-47, 3), big
     for i in range(4):
@@ -91,7 +107,20 @@ def pieces():
     out["PLATE0"] = *layers("S", "S_PLATE0"), {}
     out["PLATE1"] = *layers("S", "S_PLATE1"), {}
     out["BEAM"] = *layers("S", "S_BEAM"), {}
-    out["STUD"] = shrink(art.stud(), 8, 5), (0, 0), {}
+    out["STUD"] = shrink(wood["STUD"], 8, 5), (0, 0), {}
+    # botija, placas e medalhão
+    out["POT"] = *layers("J", "J_POT"), {"dither": True}
+    for i in range(1, 6):
+        out[f"GOLD{i}"] = *layers("J", f"J_GOLD{i}"), {}
+    for i in range(2):
+        out[f"COIN{i}"] = shrink(SHEET.crop(_box(f"J_COIN{(0, 2)[i]}")).point(lambda v: min(255, v * 7 // 4)), 12, (8, 6)[i]), (0, 0), {}
+    out["SCORE"] = plate(94, 17, 3), (0, 0), {}
+    out["ROW"] = plate(94, 17, 8, "SEGUIDAS"), (0, 0), {}
+    out["WHEEL"] = shrink(wood["WHEEL"], 58, 36), (0, 0), {}
+    # verga e moldura da barra
+    out["LINTEL"] = shrink(wood["LINTEL"], 96, 20, (0, 2, 384, 124)), (0, 0), {}
+    f = wood["FRAME"]
+    out["FRAME"] = shrink(f, 72, 19, (0, 0, f.width, 27 * K)), (0, 0), {}
     return out
 
 

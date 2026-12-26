@@ -1,4 +1,4 @@
-// HUD: placa de tábuas, balança de feira com o galo, garrafa de cachaça, ataques e mensagens. A arte vem de tools/ps1_hud.py.
+// HUD: medalhão, botija e placas, barra da música na verga, balança de feira com o galo, garrafa de cachaça, ataques e mensagens. A arte vem de tools/ps1_hud.py.
 #include <stdio.h>
 #include "play.h"
 #include "save.h"
@@ -6,36 +6,6 @@
 
 static int K;                                // escala dos objetos em 4.12
 #define S(v) ((v) * K >> 12)
-
-static void draw_sign(Player *p, int x, int y) {
-	char t[16];
-	int m = play_mult(p), fs = K < 4096 ? 215 : 256;
-	static const Rgb mc[5] = {{110, 96, 84}, {110, 96, 84}, {128, 116, 40}, {70, 128, 60}, {138, 74, 30}};
-	spr_draw(Z_UI + 3, SPR_SIGN, x, y, S(122), S(74), WHITE, 0);
-	sprintf(t, "%d", p->score);
-	text_ex(Z_UI, FONT_S, x + S(108), y + S(8), TXT_RIGHT, t, RGB(128, 116, 92), fs, 0);
-	sprintf(t, "%dx", m);
-	int fit = m < 10 ? 300 : m < 100 ? 235 : m < 1000 ? 185 : 150;   // 128x não pode cobrir as luzinhas
-	text_ex(Z_UI, FONT_L, x + S(11), y + S(33) + S((300 - fit) / 28), TXT_LEFT, t, p->sp_on ? RGB(70, 120, 150) : mc[clampi(p->level + 1, 0, 4)], S(fit), 0);
-	if (p->sp_on) text_ex(Z_UI, FONT_S, x + S(61), y < 20 ? y + S(74) : y - S(12), TXT_CENTER, "Fogo Assombrado", RGB(70, 120, 150), K < 4096 ? 165 : 256, 0);
-	if (p->up_flash > 0) {                      // dobrou: clarão atrás do número
-		spr_draw(Z_UI + 1, SPR_SPARK, x - S(2), y + S(22), S(62), S(48), rgb_scale(p->sp_on ? RGB(24, 80, 190) : RGB(200, 90, 20), p->up_flash * 100), F_ADD);
-		p->up_flash -= frame_dt;
-	}
-	int leds = play_leds(p);
-	for (int i = 0; i < 10; i++) {
-		int lx = x + S(57 + i * 5), ly = y + S(36);
-		if (i >= leds || K == 4096)
-			spr_draw(Z_UI + 1, SPR_SPARK, lx, ly, S(7), S(6), i < leds ? RGB(60, 40, 34) : RGB(70, 50, 44), F_ADD);
-		if (i < leds) {
-			int k = 3300 + (isin(frame_no * 140 + i * 900) * 700 >> 12);
-			spr_draw(Z_UI, SPR_SPARK, lx - 1, ly - 1, S(9), S(8), rgb_scale(p->sp_on ? RGB(24, 80, 190) : RGB(200, 60, 8), k), F_ADD);
-			spr_draw(Z_UI, SPR_SPARK, lx + 1, ly + 1, S(5), S(4), rgb_scale(RGB(170, 130, 70), k), F_ADD);
-		}
-	}
-	sprintf(t, "%d", p->combo);
-	text_ex(Z_UI, FONT_S, x + S(108), y + S(44), TXT_RIGHT, t, p->combo >= 50 ? RGB(128, 106, 40) : RGB(110, 100, 92), fs, 0);
-}
 
 /* ---------------------------------------------------------------- peças em conjunto: giram juntas em torno de uma origem */
 
@@ -65,15 +35,19 @@ enum { CALM, PROUD, SING, LOW };             // galo
 #define LIGHT 900
 #define SING_MS 1400
 #define SING_GAP 20000
+#define FALL 520                             // ms da queda da moeda
 
 typedef struct {
 	int needle;                              // 0..ROCK_MAX em 4 bits de fração
 	int lit, coal, fire, logs, cock, sang_at;
+	int gold, hits, misses;
+	struct { int t, big, dx; } coin[2];
+	uint32_t gap[2];                         // 64 trechos da música: 1 = teve erro
 } Hud;
 static Hud hud[2];
 
 void hud_reset(void) {
-	for (int i = 0; i < 2; i++) hud[i] = (Hud) {.needle = ROCK_MAX * 8, .logs = 3, .sang_at = -SING_GAP};
+	for (int i = 0; i < 2; i++) hud[i] = (Hud) {.needle = ROCK_MAX * 8, .logs = 3, .sang_at = -SING_GAP, .coin = {{-FALL}, {-FALL}}};
 }
 
 static int ease(int ms) { return g.dt * 8192 / (2 * ms + g.dt); }   // fração do caminho andada neste quadro, 4.12
@@ -129,6 +103,134 @@ static void draw_scale(Player *p, Hud *h, int x, int y) {
 	part(z, H_PLATE0, 0, down, WHITE, 0);
 }
 
+/* ---------------------------------------------------------------- medalhão do multiplicador, botija e placas */
+
+static void spr_at(int z, int id, int x, int y, int w, int h, Rgb c) {
+	DVECTOR p[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
+	quad_spr(z, &hud_spr[id].s, p, c, 0);
+}
+
+static void jar_step(Hud *h, const Player *p) {
+	static const uint8_t star[5] = {0, 50, 70, 85, 95};          // ouro pelas notas acertadas, nos degraus das estrelas
+	int pct = p->nnotes ? p->hits * 100 / p->nnotes : 0;
+	h->gold = 0;
+	if (p->hits) while (h->gold < 5 && pct >= star[h->gold]) h->gold++;
+	for (int i = 0; i < 2; i++)
+		if (p->hits > h->hits && g.now - h->coin[i].t >= FALL) {   // no máximo duas no ar
+			h->coin[i].t = g.now;
+			h->coin[i].big = p->level >= 3;
+			h->coin[i].dx = p->hits % 3 * 8 - 8;
+			break;
+		}
+	h->hits = p->hits;
+}
+
+static void draw_wheel(Player *p, int x, int y) {
+	static const int8_t at[10][2] = {{0, -13}, {13, -11}, {20, -4}, {20, 4}, {13, 11}, {0, 13}, {-13, 11}, {-20, 4}, {-20, -4}, {-13, -11}};
+	static const Rgb mc[4] = {{128, 118, 98}, {150, 134, 50}, {92, 150, 78}, {170, 112, 52}};
+	char t[16];
+	int cx = x + S(29), cy = y + S(18), z = Z_UI + 3;
+	sprintf(t, "%dx", play_mult(p));
+	int w = text_w(FONT_L, t, 256), fit = w > 45 ? 36 * 256 / w : 205;
+	fit = S(fit);
+	text_ex(Z_UI, FONT_L, cx + 1, cy - (FONT_L_H * fit >> 9), TXT_CENTER, t, mc[clampi(p->level, 0, 3)], fit, 0);
+	for (int i = play_leds(p) - 1; i >= 0; i--)
+		if (i < 10) spr_at(z, H_STUD, cx + S(at[i][0]) - S(4), cy + S(at[i][1]) - S(2), S(8), S(5), RGB(168, 132, 70));
+	spr_at(z, H_WHEEL, x, y, S(58), S(36), WHITE);
+	if (p->up_flash > 0) {                     // dobrou: clarão atrás do medalhão
+		spr_draw(z, SPR_GLOW, x - S(16), y - S(10), S(90), S(56), rgb_scale(RGB(200, 100, 30), p->up_flash * 100), F_ADD);
+		p->up_flash -= frame_dt;
+	}
+}
+
+static Rgb row_rgb(const Player *p) { return p->combo >= 50 ? RGB(128, 106, 40) : RGB(128, 118, 98); }
+static void draw_jar(Player *p, Hud *h) {        // só no solo: placas, pote, ouro e moedas caindo
+	char t[16];
+	int z = Z_UI + 3;
+	sprintf(t, "%d", p->score);
+	text(Z_UI, FONT_S, 61, 221, TXT_CENTER, t, RGB(128, 118, 98));
+	sprintf(t, "%d", p->combo);
+	text_ex(Z_UI, FONT_S, 34, 203, TXT_CENTER, t, row_rgb(p), p->combo > 999 ? 200 : 256, 0);
+	spr_at(z, H_SCORE, 14, 221, 94, 17, WHITE);
+	spr_at(z, H_ROW, 14, 203, 94, 17, WHITE);
+	K = 4096; ox = 61; oy = 169; sn = 0;
+	if (h->gold) part(z, H_GOLD1 + h->gold - 1, 0, 0, WHITE, 0);
+	for (int i = 0; i < 2; i++) {
+		int k = g.now - h->coin[i].t;
+		if (k < 0 || k >= FALL) continue;
+		k = k * 4096 / FALL;
+		int w = h->coin[i].big ? 18 : 12, f = (frame_no / 3 + i) & 1, hh = (f ? 6 : 8) * w / 12;
+		spr_at(z, H_COIN0 + f, ox + h->coin[i].dx - w / 2, 124 + ((oy - 124) * (k * k >> 12) >> 12) - hh / 2, w, hh, WHITE);
+	}
+	part(z, H_POT, 0, 0, WHITE, 0);
+}
+
+/* ---------------------------------------------------------------- verga e barra: a altura é a duração da nota */
+
+#define BAR_RATE 1713                        // pontos da tela por ms, em 16 bits de fração: 392 pontos = 15 s
+#define BAR_MAX  48                          // barrinhas por quadro
+
+static void lintel(int x0, int x1) {
+	for (int x = x0; x < x1;) {
+		Sprite s = hud_spr[H_LINTEL].s;
+		int u = x % s.w, w = clampi(s.w - u, 0, x1 - x);
+		s.u += u; s.w = w;
+		DVECTOR p[4] = {{x, 0}, {x + w, 0}, {x, s.h}, {x + w, s.h}};
+		quad_spr(Z_UI + 2, &s, p, WHITE, 0);
+		x += w;
+	}
+}
+
+static int tall(int ms) {                    // 13 * (ms / 1000) ^ 0,6: curta e longa se distinguem sem as curtas sumirem
+	static const uint8_t h[17] = {2, 3, 4, 5, 6, 7, 7, 8, 9, 9, 10, 11, 11, 12, 12, 13, 13};
+	return h[clampi((ms + 32) >> 6, 0, 16)];
+}
+
+static void draw_bar(Player *p, Hud *h, int x, int w) {
+	static const uint8_t cut[4] = {0, 11, 61, 72};               // as pontas da moldura ficam; o meio estica
+	int x0 = x + 7, x1 = x + w - 7, base = 15, z = Z_UI + 1, left = BAR_MAX, i = p->first;
+	rect_f(z, x1 - 1, 3, 1, 12, RGB(255, 232, 170), 0);
+	while (i < p->nnotes && (int) p->notes[i].ms <= g.now + WINDOW) i++;
+	for (i--; i >= 0 && left > 0; i--) {
+		const Note *n = &p->notes[i];
+		int u = x1 - 5 - ((g.now - (int) n->ms) * BAR_RATE >> 16);
+		if (u < x0) break;
+		if (!p->state[i]) continue;
+		if (u > x1 - 5) u = x1 - 5;
+		for (int l = 0; l < p->lanes; l++) {
+			if (!(n->mask >> l & 1)) continue;
+			int full = tall(n->sustain), top = full;
+			if (p->state[i] == 1 && n->sustain) top = p->hold[l] == i ? tall(g.now - (int) n->ms) : p->got[i] > 220 ? full : tall(n->sustain * p->got[i] >> 8);
+			if (p->state[i] == 2) rect_f(z, u, base - full, 4, full, RGB(98, 84, 78), 0);
+			else {
+				rect_f(z, u, base - top, 4, top, lane_rgb[l], 0);
+				if (top < full - 1 && p->hold[l] != i) rect_f(z, u, base - full, 4, full - top - 1, RGB(98, 84, 78), 0);   // soltou antes: o resto fica apagado
+			}
+			u += 5; left--;
+			if (u > x1 - 4) break;
+		}
+	}
+	// A música inteira, numa linha fina com falhas onde houve erro
+	int len = g.song->length_ms, all = x1 - x0, at = clampi(g.now, 0, len) / 64 * all / (len / 64 + 1);
+	rect_f(z, x0 + at - 1, 16, 2, 3, RGB(255, 244, 206), 0);
+	if (p->misses > h->misses) h->gap[clampi(at * 64 / all, 0, 63) >> 5] |= 1u << (at * 64 / all & 31);
+	h->misses = p->misses;
+	for (int a = 0, b; a < 64; a = b) {
+		int bad = h->gap[a >> 5] >> (a & 31) & 1;
+		for (b = a + 1; b < 64 && (int) (h->gap[b >> 5] >> (b & 31) & 1) == bad; b++);
+		int xa = a * all / 64, xb = b * all / 64;
+		if (xa >= at) break;
+		rect_f(z, x0 + xa, 17, (xb < at ? xb : at) - xa, 1, bad ? RGB(90, 60, 48) : RGB(238, 176, 78), 0);
+	}
+	for (int k = 0; k < 3; k++) {
+		Sprite s = hud_spr[H_FRAME].s;
+		int a = k == 0 ? x : k == 1 ? x + 11 : x + w - 11, b = k == 0 ? x + 11 : k == 1 ? x + w - 11 : x + w;
+		s.u += cut[k]; s.w = cut[k + 1] - cut[k];
+		DVECTOR q[4] = {{a, 0}, {b, 0}, {a, s.h}, {b, s.h}};
+		quad_spr(Z_UI + 2, &s, q, WHITE, 0);
+	}
+}
+
 // Garrafa de cachaça: âmbar enquanto enche; no ponto de usar, pega fogo-fátuo.
 static void draw_bottle(Player *p, int x, int y) {
 	int h = p->sp * 80 / SP_MAX, ready = p->sp >= SP_MIN || p->sp_on;
@@ -178,32 +280,21 @@ static void draw_powers(Player *p, int x) {
 	}
 }
 
-static void draw_fuse(void) {                // andamento da música: pavio queimando
-	int len = g.song->length_ms, w = clampi(g.now, 0, len) / 64 * 512 / (len / 64 + 1);
-	for (int x = w & ~7; x < SCR_W; x += 8) {
-		int x0 = x < w ? w : x;
-		rect_f(Z_UI + 1, x0, 2, x + 8 - x0, 2, (x & 8) ? RGB(150, 116, 74) : RGB(104, 76, 48), 0);
-	}
-	rect_f(Z_UI + 1, 0, 3, w, 1, RGB(40, 26, 22), 0);
-	spr_draw(Z_UI, SPR_GLOW, w - 16, -8, 32, 22, RGB(230, 120, 30), F_ADD);
-	spr_draw(Z_UI, SPR_SPARK, w - 5, -1, 10, 8, WHITE, F_ADD);
-}
-
 // Letra: verso atual e, em tom suave, o próximo. Em tela dividida o topo é das placas; vai só o atual, no rodapé.
 static int lyrics_on(void) { return lyrics->count && !save.no_lyrics; }
 static void draw_lyrics(void) {
 	int i = g.lyr_i, n = lyrics->count;
 	if (i >= n) return;
 	int on = g.now >= (int) lyrics->line[i].start, nx = on ? i + 1 : i;
-	if (on) text(Z_TOP, FONT_S, 256, g.split ? 219 : 7, TXT_CENTER, lyrics->line[i].text, RGB(150, 136, 92));
+	if (on) text(Z_TOP, FONT_S, 256, g.split ? 221 : 22, TXT_CENTER, lyrics->line[i].text, RGB(150, 136, 92));
 	if (!g.split && nx < n && (int) lyrics->line[nx].start - g.now < 6000)
-		text(Z_TOP, FONT_S, 256, 22, TXT_CENTER, lyrics->line[nx].text, RGB(88, 84, 92));
+		text(Z_TOP, FONT_S, 256, 37, TXT_CENTER, lyrics->line[nx].text, RGB(88, 84, 92));
 }
 
 static void draw_msg(Player *p) {
 	if (p->msg_t <= 0) return;
 	int pop = p->msg_t - p->msg_t0 + 10, s = pop > 0 ? 256 + pop * 10 : 256;
-	int dy = 15, y = (g.split ? 120 : lyrics_on() ? 48 : 36) - (p->msg_t < 20 ? (20 - p->msg_t) >> (lyrics_on() ? 2 : 0) : 0);
+	int dy = 15, y = (g.split ? 120 : lyrics_on() ? 56 : 40) - (p->msg_t < 20 ? (20 - p->msg_t) >> (lyrics_on() ? 2 : 0) : 0);
 	if (p->msg.n > 1 && g.split) y -= dy / 2;
 	lines_draw(&p->msg, Z_TOP, 0, g.split ? p->side ? 408 : 104 : 256, y, TXT_CENTER, dy, p->sp_on ? RGB(90, 126, 140) : RGB(140, 112, 48), s);
 }
@@ -243,15 +334,38 @@ static const char *side_name(int i) {
 	return g.su.boss == BOSS_LOBO ? "LOBISOMEM" : g.su.boss == BOSS_MULA ? "MULA" : "CPU";
 }
 
+// Tela dividida: medalhão, seguidas e pontos num bloco de 90 por 45
+static void draw_side(Player *p, int x, int y) {
+	char t[16];
+	K = 3072;
+	draw_wheel(p, x, y);
+	sprintf(t, "%d", p->combo);
+	text(Z_UI, FONT_S, x + 67, y + 6, TXT_CENTER, t, row_rgb(p));
+	spr_at(Z_UI + 3, H_SCORE, x + 45, y + 6, 45, 16, WHITE);
+	sprintf(t, "%d", p->score);
+	text(Z_UI, FONT_S, x + 45, y + 28, TXT_CENTER, t, RGB(128, 118, 98));
+	spr_at(Z_UI + 3, H_SCORE, x, y + 28, 90, 16, WHITE);
+}
+
 void hud_draw(void) {
 	char t[32];
 	int now = g.now;
-	for (int i = 0; i <= g.split; i++) scale_step(&hud[i], &pl[i], *rock_of(&pl[i]));
-	draw_fuse();
+	for (int i = 0; i <= g.split; i++) {
+		scale_step(&hud[i], &pl[i], *rock_of(&pl[i]));
+		jar_step(&hud[i], &pl[i]);
+	}
+	if (g.split) {
+		draw_bar(&pl[0], &hud[0], 24, 212); draw_bar(&pl[1], &hud[1], 276, 212);
+		lintel(0, 24); lintel(236, 276); lintel(488, SCR_W);
+	} else {
+		draw_bar(&pl[0], &hud[0], 56, 400);
+		lintel(0, 56); lintel(456, SCR_W);
+	}
 	if (save.silent) draw_silent(); else hud_light = RGB(0, 0, 0);
 	if (!g.split) {
 		K = 4096;
-		draw_sign(&pl[0], 6, 164);
+		draw_wheel(&pl[0], 14, 19);
+		draw_jar(&pl[0], &hud[0]);
 		draw_bottle(&pl[0], 474, 78);
 		if (pl[0].sp >= SP_MIN && !pl[0].sp_on && (frame_no & 32))
 			text(Z_UI, FONT_S, 508, 48, TXT_RIGHT, "Select!", RGB(80, 120, 140));
@@ -261,8 +375,7 @@ void hud_draw(void) {
 		int coop = g.su.mode == M_COOP;
 		for (int i = 0; i < 2; i++) {
 			Player *p = &pl[i];
-			K = 3140;
-			draw_sign(p, i ? 414 : 4, 9);
+			draw_side(p, i ? 408 : 14, 20);
 			text_ex(Z_UI, FONT_S, i ? 508 : 4, 66, i ? TXT_RIGHT : TXT_LEFT, side_name(i), i ? RGB(128, 84, 60) : RGB(70, 116, 128), 230, 0);
 			if (coop) {
 				K = 2900;
@@ -276,14 +389,14 @@ void hud_draw(void) {
 		}
 		if (coop) {
 			K = 4096;
-			draw_scale(&pl[0], &hud[0], 256, 196);
+			draw_scale(&pl[0], &hud[0], 256, 180);   // acima da letra, que fica no rodapé
 			if (pl[0].sp >= SP_MIN && pl[1].sp >= SP_MIN && !pl[0].sp_on && (frame_no & 32))
-				text(Z_UI, FONT_S, 256, 160, TXT_CENTER, "Select juntos!", RGB(80, 120, 140));
+				text(Z_UI, FONT_S, 256, 130, TXT_CENTER, "Select juntos!", RGB(80, 120, 140));
 		}
 	}
 
 	if (now < 4200 && now > 0) {               // apresentação da música
-		int y = now > 3700 ? -(now - 3700) / 8 : 8;
+		int y = now > 3700 ? 22 - (now - 3700) / 6 : 22;
 		panel(Z_PANEL - 6, 116, y, 280, 60);
 		text_ex(Z_TOP, FONT_S | FONT_INK, 256, y + 11, TXT_CENTER, g.su.sudden ? "MORTE S\xDA" "BITA: tr\xEAs erros e j\xE1 era" : g.song->title, INKC, 256, 252);
 		text_ex(Z_TOP, FONT_S | FONT_INK, 256, y + 29, TXT_CENTER, g.song->artist, RGB(170, 110, 90), 256, 252);
@@ -291,10 +404,10 @@ void hud_draw(void) {
 		int lyr = lyrics_on();
 		if (in_solo(now) && g.solo_tot) {
 			sprintf(t, "SOLO %d%%", g.solo_hit * 100 / g.solo_tot);
-			text(Z_UI, lyr ? FONT_S : FONT_L, 256, lyr ? 38 : 8, TXT_CENTER, t, RGB(128, 110, 60));
+			text(Z_UI, lyr ? FONT_S : FONT_L, 256, lyr ? 52 : 24, TXT_CENTER, t, RGB(128, 110, 60));
 		} else if (g.solo_msg > 0) {
 			sprintf(t, "SOLO: %d%%!", g.last_solo_pct);
-			text(Z_UI, lyr ? FONT_S : FONT_L, 256, lyr ? 38 : 8, TXT_CENTER, t, RGB(128, 128, 90));
+			text(Z_UI, lyr ? FONT_S : FONT_L, 256, lyr ? 52 : 24, TXT_CENTER, t, RGB(128, 128, 90));
 		}
 	}
 	if (lyrics_on() && (now >= 4200 || g.split)) draw_lyrics();

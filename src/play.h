@@ -19,6 +19,7 @@ typedef struct {
 	int     nnotes, diff, side, lanes;        // side: 0 esquerda, 1 direita; lanes: 5 ou 6
 	int     cpu;                              // 0 = pessoa; senão, chance de acerto em 4.12
 	uint8_t state[MAX_NOTES];                 // 0 pendente, 1 acerto, 2 erro
+	uint8_t got[MAX_NOTES];                   // quanto da nota longa soou, em 1/255 (só para a barra)
 	int     first, combo, chain, level, best, hits, misses, score, score_frac, rock;
 	int     sp, sp_on, phrase_ok, sp_want;
 	int     fresh[NLANES];                         // instante do aperto ainda não usado (-1 = nenhum)

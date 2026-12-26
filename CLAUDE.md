@@ -114,5 +114,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   `signal.js` limita a sinalização; `ice.js` faz a credencial do TURN com chaves só no Render
 - `tests/run_e2e.sh` autoplay + `human.py` (aperta botões), `card.py` (Memory Card), `pipeline_test.py` + RetroArch; `tests/mosaic.py` junta fotos
 - `.github/workflows/build.yml` + `tools/next_version.sh`: release automática na `main` pelos prefixos dos commits
+- Recordes da música (Meu, Da turma, Global): contas em `web/js/scores.js` = `Scores.java` (roteiro em `tests/scores_test.mjs`), tela e troca em `records.js` = `RecordsScreen.java`. A chave é `print`, o resumo das notas (dificuldade, cordas e tempos desde a primeira nota): mudou o que entra nele, todas as marcas recomeçam.
+  O recorde do jogo (`best`) continua sendo o que vale; a lista só guarda as marcas com data e traz o recorde antigo sem data. Na sala vão só as minhas, na mensagem `turma`: pela Wi-Fi, por `LanHost`; na internet, só pela ligação direta (`tell` em `share.js`), nunca pelo servidor
 - `tests/headless.py` frontend libretro mínimo: roteiro de botões, screenshots, TTY
 - Textos em C usam Latin-1 (`\xEA` = ê), igual à fonte e ao `SONGS.BIN`.

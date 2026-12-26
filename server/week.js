@@ -124,7 +124,7 @@ export class Week {
   /* ---------------------------------------------- mensagens */
 
   watch(conn, key) { conn.week = this.#person(key); this.eyes.add(conn); return this.#prize(conn).then(() => this.#show(conn)); }
-  unwatch(conn) { this.eyes.delete(conn); }
+  unwatch(conn) { this.eyes.delete(conn); conn.week = null; }
   /** Quem é: o resumo de uma chave que o aparelho sorteou. */
   #person(key) { return typeof key === 'string' && /^[0-9a-f]{32}$/.test(key) ? createHash('sha256').update(key).digest('hex').slice(0, 32) : null; }
   async #prize(conn) { conn.crown = !!conn.week && await this.db.weekStar(conn.week).catch(e => { console.error('semana:', e.message); return false; }); }

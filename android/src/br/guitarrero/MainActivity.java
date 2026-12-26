@@ -64,6 +64,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             o.inScaled = false;
             org.json.JSONObject where = new org.json.JSONObject(Library.text(asset("atlas.json")));
             art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), BitmapFactory.decodeStream(asset("turma.webp"), null, o), where, plain, fancy);
+            art.hud(BitmapFactory.decodeStream(asset("hud.webp"), null, o), new org.json.JSONObject(Library.text(asset("hud.json"))));
             art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
             art.names = new Names(Library.text(asset("nomes.json")));
             Yard.load(bytes(asset("cena.bin")), where);

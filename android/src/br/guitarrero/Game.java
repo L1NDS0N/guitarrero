@@ -43,6 +43,10 @@ final class Game implements Rules.Events {
     final Art a;
     private final Yard yard;
     final Board board;
+    final Entrance enter;
+    private long endAt, endedAt;                            // a cortina fechando no fim, e quando ela fechou
+    private double endNow;
+    private boolean calm;                                   // menos movimento
     final Library lib;
     private final Sound snd;
     final Host host;
@@ -124,10 +128,11 @@ final class Game implements Rules.Events {
         this.a = a; this.lib = lib; this.snd = snd; this.host = host;
         yard = new Yard();
         board = new Board(a);
+        enter = new Entrance(a, board.hud);
         feel = new Feel(host::buzz);
         pads = new Pads(host, colors); midi = new Midi(host, colors);
         padScreen = new PadScreen(this, a, host.midi());
-        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 ? "0" : "1").equals("1"));
+        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 || i == 10 ? "0" : "1").equals("1"));
         diff = num("diff", 1, 3); lanes = num("lanes", 4, 6); speed = num("speed", 0, 2);
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         if (lanes != 2 && lanes < 4) lanes = 4;
@@ -157,7 +162,7 @@ final class Game implements Rules.Events {
             int m = board.touch(x, y);
             float[] old = fingers.get(id);
             if (kind == 0) {
-                if (x > vw - 190 && x < vw - 144 && y < 50) { taps.add(new float[] {x, y}); return; }
+                if (Math.abs(x - vw + Hud.PAUSE_X) < 27 && Math.abs(y - Hud.PAUSE_Y) < 27 || enter.canSkip()) { taps.add(new float[] {x, y}); return; }
                 if (m == 0) { if (y > 50) keys.add(Key.STAR); return; }
             } else if (old == null) return;
             else {
@@ -310,7 +315,11 @@ final class Game implements Rules.Events {
         board.lyrics = lyricsOn && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
     }
 
+    private boolean again;                                  // recomeço: só a cortina
     private void play(Rules.Note[] notes) {
+        enter.kind = calm ? Entrance.FADE : again && !match ? Entrance.AGAIN : Entrance.FULL;
+        enter.skipped = Double.NaN;
+        again = false; endAt = 0;
         int n = nowLanes();
         if (!usePad) Thumbs.fit(notes, n, match ? mDiff : diff, thumbs, pulls);
         rules = new Rules(notes, match ? mDiff : diff, n, auto, match ? mMode : null, this);
@@ -321,7 +330,10 @@ final class Game implements Rules.Events {
         feel.reset();
         beatAt = 0;
         clearInput();
-        if (!match) { startAt = 0; snd.start(0); }
+        if (!match) {                                       // a entrada corre antes de o som começar, com o relógio ainda negativo
+            startAt = enter.kind == Entrance.FULL ? frameT + Entrance.PRE : 0;
+            if (startAt == 0) snd.start(0); else snd.stop();
+        }
         if (!match && ranked()) net.send(Online.msg("begin", "song", song.id, "diff", diff, "lanes", lanes));
         place = "";
         over = null;
@@ -329,6 +341,7 @@ final class Game implements Rules.Events {
         host.log("PLAY " + song.id + " " + notes.length);
     }
     void restart() {
+        again = true;
         for (Studio.Item x : studio.list()) if (!match && x.id.equals(song.id) && x.rev != song.rev) { screen = Screen.MENU; reload(); begin(); return; }      // as notas mudaram no meio
         try { play(chart.notes(diff, lanes)); } catch (org.json.JSONException e) { menu(); }
     }
@@ -339,16 +352,17 @@ final class Game implements Rules.Events {
         LanHost h = lanHost;
         if (h != null) { left = true; h.close(); }          // o desenho pode parar já: a sala não fica anunciada sem dono
         if (match || room != null) { left = true; talk.close(); return; }  // na sala não há pausa: sair do app é sair da sala
-        if (screen != Screen.PLAY) return;
+        if (screen != Screen.PLAY || endAt != 0) return;
         headline = words.pick("pause");
-        pausedAt = (int) Math.max(0, snd.position());
+        pausedAt = (int) Math.max(0, pos());
+        startAt = 0;
         fixing = false; wrong = null;
         fixAt = Math.max(0, chart.raw.at(pausedAt));
         snd.stop();
         screen = Screen.PAUSE;
         clearInput();
     }
-    private void resume() { clearInput(); snd.start(pausedAt); screen = Screen.PLAY; }
+    private void resume() { clearInput(); enter.kind = Entrance.NONE; snd.start(pausedAt); screen = Screen.PLAY; }
     private void menu() { stopFind(); job++; feel.stop(); notice = ""; snd.stop(); screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
     private void again() { menu(); songs(); }
     private String bestKey(Library.Song s) { return "best2/" + s.map() + "/" + diff + "/" + lanes; }
@@ -359,7 +373,23 @@ final class Game implements Rules.Events {
     }
 
     private JSONObject result() { return Online.msg("score", "name", name, "score", rules.score, "hits", rules.hits, "misses", rules.misses, "best", rules.best, "failed", rules.failed()); }
+    /** Acabou a música: a cortina fecha (depressa, se perdeu) e vem o resultado. Na sala o resultado não espera. */
+    private void close(double now) {
+        if (match || calm) { finish(); return; }
+        feel.stop(); snd.stop();
+        endAt = frameT; endNow = now;
+    }
+    private void drawEnding(long t) {
+        float k = Math.min(1, (t - endAt) / (rules.failed() ? 500f : 1200f));
+        yard.starOn = yard.sing = false;
+        yard.draw(t);
+        board.draw(rules, chart, endNow, SPEED[speed]);
+        board.hud(rules, endNow, song.length, t, !usePad, 1, 1 - Hud.soft(k), false, false);
+        clearInput();
+        if (k >= 1) finish();
+    }
     private void finish() {
+        endAt = 0; endedAt = frameT;
         if (rules.failed()) feel.fail(rules.now); else feel.stop();
         snd.stop();
         if (match) {
@@ -395,19 +425,28 @@ final class Game implements Rules.Events {
         synchronized (this) { r = ready; ready = null; }
         if (r != null && screen == Screen.LOADING) r.run();
         if (screen == Screen.PLAY) {
+            if (endAt != 0) { drawEnding(t); return; }
             if (startAt != 0 && t >= startAt) { snd.start((int) (t - startAt)); startAt = 0; }
             double now = pos() - offset;
             int h;
             List<double[]> es;
-            boolean star = false, stop = false;
+            boolean star = false, stop = false, tap;
             synchronized (this) {
                 h = held();
                 es = new ArrayList<>(edges);
                 edges.clear();
                 for (Key k : keys) { star |= k == Key.STAR || k == Key.UP; stop |= k == Key.START || k == Key.BACK; }
-                stop |= !taps.isEmpty();
+                tap = !taps.isEmpty();
                 keys.clear(); taps.clear();
             }
+            enter.at(now);
+            if (enter.canSkip() && !(stop && !match)) {                          // pular: direto à cortina abrindo; o toque não vale como nota
+                boolean go = star || tap;
+                for (double[] e : es) go |= e[1] != 0;
+                es.clear(); star = tap = false; h = 0;
+                if (go) { clearInput(); if (match) enter.skipped = now; else { startAt = t + Entrance.PRE - Entrance.OPENS; now = pos() - offset; } enter.at(now); }
+            }
+            stop |= tap;
             for (double[] e : es) advance(Math.min(e[0], now), (int) e[2], (int) e[1], (int) e[3]);
             advance(now, h, 0, 0);
             if (star) rules.star();
@@ -424,11 +463,13 @@ final class Game implements Rules.Events {
             yard.lamp = feel.lamp(now, glow);
             yard.draw(t);
             yard.lamp = 0;
-            board.draw(rules, chart, now, SPEED[speed]);
-            feel.draw(a, vw, now, glow);
-            board.hud(rules, now, song.length, t, !usePad);
-            a.circle(vw - 167, 27, 17, 0x99140806);
-            a.rect(vw - 173, 20, 4, 14, Art.CREAM); a.rect(vw - 165, 20, 4, 14, Art.CREAM);
+            if (enter.plaza < 1) {
+                board.draw(rules, chart, now, SPEED[speed]);
+                feel.draw(a, vw, now, glow);
+                board.hud(rules, now, song.length, t, !usePad, enter.fall, enter.open, enter.words, calm);
+                enter.count(now, song.lead);
+            }
+            enter.draw(board.showBar, !usePad);
             if (match) {                                    // pela ligação direta, 20 vezes por segundo; o servidor recebe sempre, e mais vezes quando é o único caminho
                 long at = Math.round(pos()), rock = (int) rules.rock;
                 if (t - directAt >= 50 && talk.state(Sync.pack(++sentN, at, rules.score, rules.combo, rules.mult(), rock))) directAt = t;
@@ -441,7 +482,7 @@ final class Game implements Rules.Events {
                 sentAt = t;
                 net.send(Online.msg("state", "n", ++sentN, "at", Math.round(pos()), "score", rules.score, "combo", rules.combo, "mult", rules.mult(), "rock", (int) rules.rock, "swing", rules.swing));
             }
-            if (rules.failed() || now >= song.length - 300) finish();
+            if (rules.failed() || now >= song.length - 300) close(now);
             else if (stop && match) { if (t - quitAt < 2500) leaveRoom(); else { quitAt = t; say("De novo para sair"); } }
             else if (stop) pause();
             return;
@@ -451,6 +492,8 @@ final class Game implements Rules.Events {
         if (screen != Screen.END) goAt = 0;
         else if (goAt != 0 && t >= goAt) { goAt = 0; snd.fx("go", 1, 0.8f); }
         yard.draw(t);
+        float gone = (t - endedAt) / 700f;                  // depois do resultado, a cortina abre de novo por trás
+        if (screen == Screen.END && !match && !calm && gone < 1) { board.hud.shut(gone * gone); board.hud.mouth(false); }
         buttons.clear();
         moved = false;
         now = t;
@@ -662,11 +705,12 @@ final class Game implements Rules.Events {
         {"strings", "Cordas vibrando", "As linhas da esteira se mexem"}, {"silent", "Luzes na batida", "Na cor do acorde, e o erro escrito"},
         {"buzz", "Vibração", "Na batida, no erro e nas viradas"}, {"hum", "Vibração na cachaça", "Sem parar enquanto o fogo está azul"},
         {"split", "Só com os polegares", "Duas notas juntas, uma de cada lado"}, {"pulls", "Notas de arrastar", "No Fácil e no Médio, siga a seta"},
+        {"calm", "Menos movimento", "Sem a entrada, a cortina e o balanço"},
         {"vroom", "Voz nas salas", "Ligar-se à outra pessoa e ouvir"}};      // a última só com sala à vista
     private boolean thumbs, pulls;
     private Screen before = Screen.MENU;
     private void openOptions() { before = screen; screen = Screen.OPTIONS; focus = -1; }
-    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : talk.rooms; }
+    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : talk.rooms; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -678,6 +722,7 @@ final class Game implements Rules.Events {
         else if (i == 7) feel.hum = v;
         else if (i == 8) thumbs = v;
         else if (i == 9) pulls = v;
+        else if (i == 10) calm = v;
         else talk.rooms = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
@@ -694,7 +739,7 @@ final class Game implements Rules.Events {
                 host.save(OPTIONS[k][0], on ? "0" : "1");
                 if (k == 1 && chart != null) showLyrics();
                 if (k == 6 && !on) host.buzz(120, 0.8f);
-                if (k == 10) talk.apply();
+                if (k == 11) talk.apply();
                 if (k == 7 && !on && feel.on) host.buzz(600, Feel.HUM);
             });
             a.text(OPTIONS[i][1], bx + 9, by + step / 2 - 9, 16, Art.INK, -1, false, false);

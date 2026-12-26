@@ -42,6 +42,11 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Arte só da web e do Android (o PS1 fica com a dele): `tools/pins.py` pinos, alvos, flechas, tábua da esteira e moldura do menu, em relevo 3D; `motifs.py` a gravura de cada cor (figuras; padrões no Fogo Assombrado);
   `fire.py` fogo simulado; `icon.py` ícone com a turma, à mão (rode depois de `troupe.py`).
   `wood.py` faz da turma, dos bichos e do quintal mamulengos: rosto esculpido (`face`), o resto com veio e tinta gasta (`WEAR`). Os três primeiros têm folha: `python3 tools/pins.py folha.png`
+- HUD da web e do Android (o PS1 tem a dele): `tools/hud3d.py`, à mão com Blender (`bpy`), esculpe balança, botija, Seu Zé, tolda, casario e plateia em `assets/raw/hud3d.webp`; `tools/hud_art.py web/assets` junta verga,
+  cortina, medalhões, placas e o calçamento e grava `hud.webp` e `hud.json` (peças em `pos`, canto em `at`, eixos em `marks`); o Android recebe a mesma folha pela metade (`export_android.py`)
+- `web/js/props.js` = `Props.java` (o que cada peça faz: lenha, galo, ouro, cara e braço de Seu Zé, balanço, cortina; conferido por roteiro), `hud.js` = `Hud.java` (desenho e medidas), `entrance.js` = `Entrance.java`
+  (entrada). A entrada corre `PRE` ms antes de o som começar, com o relógio negativo: a música e a janela de acerto não mudam. Toque pula e não vale como nota; na sala só pula a imagem. "Menos movimento" (`calm`) tira entrada, cortina
+  e balanço. No Android com os botões na tela, as peças de baixo sobem, menores. Na HUD o azul fica só no fogo
 - `shared/phrases.json` moldes das frases das três versões, só ASCII (`^` abertura, `*` intensidade, `@` chamamento); `tools/build_phrases.py` gera o C e recusa a que não cabe em 512x240
 - `tools/build_sfx.py` `assets/sfx/*` ou síntese -> `.VAG` + `SFX.PAK`; origem e licença de cada som em `assets/sfx/ORIGENS.md` (só da casa, domínio público ou CC0). No modo azul a música se abre: `wide` em `sound.js` e
   `DeviceSound`, e a reverberação da SPU em `audio.c`, que ocupa o fim da memória de som. O som original segue inteiro, para o relógio não mudar. Som de bicho, só no menu
@@ -73,9 +78,11 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Atualização do app: `Update.java` procura na última release, baixa e confere a soma; `install` em `MainActivity` entrega ao Android e `Installed` recebe a resposta. Tela Sobre em `Game.drawAbout`.
   Só funciona entre versões com a mesma assinatura: os segredos `ANDROID_KEYSTORE_B64` e `ANDROID_KEYSTORE_PASS` do repositório. Sem eles, cada versão sai com uma chave nova
 - `shared/` formato comum das notas (ver README); `web/` site estático da Vercel: `game.js` regras (iguais a `play.c`),
-  `view.js` esteira e HUD, `yard.js` pinta o cenário e a madeira com WebGL 2 (sem placa de vídeo, o WebAssembly pinta como no console), `art.js` desenhos em alta e nitidez conforme o aparelho, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
+  `view.js` esteira, letra e recados, `yard.js` pinta o cenário e a madeira com WebGL 2 (sem placa de vídeo, o WebAssembly pinta como no console), `art.js` desenhos em alta e nitidez conforme o aparelho, `sound.js` relógio e efeitos, `input.js`, `main.js` telas, `config.js` endereços
 - Lendas ao fundo: quadros por ciclo em `GAIT` (`generate_assets.py`); `cycle` em `scene.c` é quanto se anda por ciclo. Mudou o alcance do passo, mude os dois, senão o pé escorrega
 - Cordas do mamulengo: `string` em `scene.c`, da cabeça e das mãos (`hold`) até sumir no escuro, bem sutis; no PS1 só nos dois da frente, por causa da CPU. No fim de jogo (`fall`) afrouxam e a turma senta
+- Movimento de mamulengo (`scene.c`): quem se mexe é a corda. `tug` troca a senoide por puxão, repique e parada; `pend` é o peso pendurado (cabeça, mãos e, atrasado, o cotovelo: `lift`);
+  `hop_at` é o pulinho, que só avança no ar e só troca de quadro ali. Altura e inclinação: `leg[]` nas lendas, `jig[]` nos bichos, `swing` nas aves. `wire` é a cordinha deles, só na web e no Android
 - Bichos: desenho e quadros em `tools/animals.py` (tamanho no disco por bicho; a folha sai com `python3 tools/animals.py folha.png`), comportamento em `src/pets.c`: visita pelo chão, visita pelo ar e moradores.
   Lugar livre na tela é o chão entre a esteira e a banda; o resto fica coberto. `_gap` em `tim.py` encaixa os miúdos nos buracos da VRAM. Os quadros vão sem as bordas vazias: o recorte sai em `crop[]` e `figure`, em `pets.c`, devolve cada um ao lugar. Asa é `wing` (braço e mão, em 3D)
 - Menu da web e do Android = menu do PS1, com as medidas de `menu.c` em `--x`/`--y` no CSS e em `mx()` no `Game.java`: `#itens` (principal) e `#lista` (músicas). `?nitido` (só local) força a alta nos testes

@@ -46,7 +46,7 @@ export class Rooms {
   }
 
   #enter(r, conn, name, pic) {
-    const p = { name, pic, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, lastMeme: 0, gone: null };
+    const p = { name, pic, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null };
     r.players.push(p);
     conn.room = r; conn.player = p;
     this.#update(r);
@@ -126,7 +126,7 @@ export class Rooms {
   /** Meme de áudio: nome do arquivo e título, só para a outra pessoa. Sair e voltar não zera a espera. */
   #meme(conn, r, p, m) {
     const o = this.#other(r, p), x = clean(m), now = Date.now();
-    if (!x || !o?.conn || now - Math.max(p.lastMeme, conn.lastMeme ?? 0) < GAP) return;
+    if (!x || !o?.conn || now - Math.max(p.lastMeme ?? 0, conn.lastMeme ?? 0) < GAP) return;
     p.lastMeme = conn.lastMeme = now;
     o.conn.send(x);
   }

@@ -1,12 +1,17 @@
 // Desenhos em alta (tools/hd_atlas.py) e o tamanho das telas onde eles entram.
 export const W = 640, H = 360;                  // medida das telas: 16:9, seja qual for o aparelho
-let k = 1, pos;
+let k = 1, pos, hud, hudSheet, lateral = 0;
+export let hudMarks = null;                    // eixos das peças da HUD, em pontos da folha delas
+/** Quanto a tela da partida passa das 640 medidas, de cada lado: aparelho comprido ganha as cortinas. */
+export const side = () => lateral;
 export let logo;
 export let sheet = null, atlas = null;          // imagem e onde está cada desenho
 
 export async function loadArt(high) {
   const get = f => fetch(`assets/${f}`).then(r => { if (!r.ok) throw new Error(f); return r; });
-  [atlas, sheet] = await Promise.all([get('hd.json').then(r => r.json()), get(high ? 'hd.webp' : 'sd.webp').then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'premultiply' }))]);
+  [atlas, sheet, hud, hudSheet] = await Promise.all([get('hd.json').then(r => r.json()), get(high ? 'hd.webp' : 'sd.webp').then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'premultiply' })),
+    get('hud.json').then(r => r.json()), get('hud.webp').then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'premultiply' }))]);
+  hudMarks = hud.marks;
   ({ k, pos } = atlas);
   if (!high) { for (const n in pos) pos[n] = pos[n].map(v => v / k); k = 1; }
   logo = cut('LOGO');
@@ -15,13 +20,14 @@ export async function loadArt(high) {
   css.setProperty('--papel', `url(${cut('PAPER').toDataURL()})`);
   css.setProperty('--madeira', `url(${cut('WOOD').toDataURL()})`);
   for (const [k, n] of [['--tabua', 'PLATE'], ['--tabua-viva', 'PLATE_ON'], ['--tira', 'BAR'], ['--flecha', 'ARROW_R']]) css.setProperty(k, `url(${cut(n).toDataURL()})`);
+  css.setProperty('--pausa', `url(${cut('PAUSE', hud.pos, hudSheet).toDataURL()})`);
   css.setProperty('--moldura', `url(${frame().toDataURL()})`);
 }
 
-export function cut(name) {
-  const [x, y, w, h] = pos[name], c = document.createElement('canvas');
+export function cut(name, at = pos, img = sheet) {
+  const [x, y, w, h] = at[name], c = document.createElement('canvas');
   c.width = w; c.height = h;
-  c.getContext('2d').drawImage(sheet, x, y, w, h, 0, 0, w, h);
+  c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
   return c;
 }
 
@@ -40,6 +46,16 @@ function frame() {                               // borda de 12 pontos do PS1 em
 export function spr(c, name, x, y, w, h) {
   const p = pos[name];
   c.drawImage(sheet, p[0], p[1], p[2], p[3], x, y, w, h);
+}
+/** Camada esculpida da HUD: (x, y) é o canto do conjunto e s, o tamanho; top corta o que fica acima, em pontos do conjunto. */
+export function piece(c, name, x, y, s, top) {
+  const [px, py, w, h] = hud.pos[name], [ax, ay] = hud.at[name], o = top === undefined ? 0 : Math.min(h - 1, Math.max(0, top - ay));
+  c.drawImage(hudSheet, px, py + o, w, h - o, x + ax * s, y + (ay + o) * s, w * s, (h - o) * s);
+}
+/** Placa da HUD; sx e sw escolhem uma fatia na largura, em pontos da tela. */
+export function bit(c, name, x, y, w, h, sx = 0, sw = 0) {
+  const p = hud.pos[name];
+  c.drawImage(hudSheet, p[0] + sx * hud.k, p[1], sw ? sw * hud.k : p[2], p[3], x, y, w, h);
 }
 /** Desenho girado em volta de (x, y); half: 0 inteiro, -1 metade esquerda, 1 metade direita. */
 export function turn(c, name, x, y, w, h, angle, half = 0) {
@@ -63,7 +79,9 @@ export const small = () => { stuck = true; scale = 0; };          // sem placa d
 export function fit(canvases, cover) {
   const f = cover ? Math.max : Math.min, w = f(innerWidth, innerHeight * W / H) * devicePixelRatio;
   const cw = Math.round(Math.max(W, Math.min(1920, w) * scale)), ch = Math.round(cw * H / W);
-  for (const cv of canvases) if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  lateral = cover ? 0 : Math.max(0, Math.min(110, (innerWidth / innerHeight * H - W) / 2));
+  const wide = lateral ? Math.round(ch * (W + 2 * lateral) / H) : cw;        // cenário e notas vão até as beiradas
+  for (const cv of canvases) if (cv.width !== wide || cv.height !== ch) { cv.width = wide; cv.height = ch; }
 }
 export function pace(t) {                        // um quadro passou; devolve se mudou de tamanho
   const dt = t - last;

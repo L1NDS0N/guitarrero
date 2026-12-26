@@ -136,7 +136,7 @@ final class HandCheck {
         for (String k : prefs.keySet()) if (k.startsWith("best")) kept.add(k);
         must(kept.size() == 1 && kept.get(0).endsWith("/5/mao"), "recorde à parte: " + kept);
         p.step(16);
-        p.tap(vw / 2 + 80, 35 + 246);                        // Tocar de novo
+        p.tap(vw / 2 + 189, 319);                           // Tocar de novo
         w.open(); p.step(16);
         must(p.g.screen == Game.Screen.PLAY && p.g.rules.score == 0, "de novo: " + p.g.screen);
         p.g.pause(); p.g.hand.close(); p.step(16);           // o que a MainActivity faz ao sair do aplicativo

@@ -5,16 +5,20 @@
 static int tm;
 
 // Os quadros vêm sem as bordas vazias (crop): devolve cada um ao seu lugar no desenho inteiro, de tamanho w por h
-static void figure(int id, int x, int y, int z, int w, int h, Rgb c, int flags, int bias) {
+static void figure(int id, int x, int y, int z, int w, int h, Rgb c, int flags, int bias, int tilt) {
 	const Crop *k = &crop[id - CROP_FIRST];
 	int dx = w * (2 * k->x + k->w - k->fw) / (2 * k->fw);
-	billboard(id, x + (flags & F_FLIP ? -dx : dx), y - h * (k->fh - k->y - k->h) / k->fh, z, w * k->w / k->fw, h * k->h / k->fh, c, flags, bias);
+	int oy = -h * (k->fh - k->y - k->h) / k->fh;
+	if (flags & F_FLIP) dx = -dx;
+	w = w * k->w / k->fw; h = h * k->h / k->fh;
+	if (tilt) puppet_board(id, x, y, z, dx, oy, w, h, c, flags, bias, tilt);
+	else billboard(id, x + dx, y + oy, z, w, h, c, flags, bias);
 }
 
 // Figura com sombra no chão. y negativo = no ar.
-static void put(int id, int x, int y, int z, int w, int h, int flip) {
+static void put(int id, int x, int y, int z, int w, int h, int flip, int tilt) {
 	Rgb c = lit(RGB(156, 150, 142), 1350 + light_at(x, z), 800);
-	figure(id, x, y, z, w, h, c, flip ? F_FLIP : 0, 0);
+	figure(id, x, y, z, w, h, c, flip ? F_FLIP : 0, 0, tilt);
 	DVECTOR q[4];
 	int k = w * 3 / 8, dx = x / 12, lift = -y / 6;
 	if (lift > k * 2 / 3) return;
@@ -48,6 +52,11 @@ static const struct {
 	[CALANGO]    = {SPR_CALANGO0,    4, 4,  9, 180,  77, 10,  51, 1330, 1,  0, 1,   0, {345,    0}, {700, 0}},
 	[CORRECAMPO] = {SPR_CORRECAMPO0, 4, 0,  1, 380,  90, 11, 155, 1850, 1,  0, 0,   0, {  0,    0}, {0, 0}},
 	[SAPO]       = {SPR_SAPO0,       1, 2, 38, 120, 102,  5,   1, 1360, 1,  0, 1,   0, {360,    0}, {600, 0}},
+};
+// Pulinho de cada um: duração em quadros, altura e inclinação (a frente sobe, depois a traseira). As cobras não saltam: são arrastadas aos puxões
+static const struct { uint8_t len, up, rock; } jig[NWALK] = {
+	[JUMENTO] = {26, 24, 80}, [PREA] = {13, 22, 90}, [BODE] = {21, 34, 100}, [CORAL] = {24, 0, 16}, [GUINE] = {16, 20, 60},
+	[TATU] = {18, 12, 70}, [CALANGO] = {11, 8, 50}, [CORRECAMPO] = {15, 0, 12}, [SAPO] = {54, 0, 0},
 };
 // x = distância andada para dentro (na volta, para fora); os outros do bando vêm gap atrás
 static struct { int on, kind, side, x, stop, t, out, wait, turn; } g;
@@ -96,7 +105,7 @@ static void walk_draw(void) {
 	// de frente para onde vai: quem entra pela direita (+1) anda para a esquerda, e o desenho olha para a direita
 	int flip = (g.side > 0) ^ (g.out || (k == BODE && g.t));   // o bode passa e se vira para o sanfoneiro
 	for (int i = 0; i < pet[k].count; i++) {
-		int x = g.x + i * pet[k].gap, z = pet[k].z + (i * 5 % 3) * 70, y = 0, f, hh = h;
+		int x = g.x + i * pet[k].gap, z = pet[k].z + (i * 5 % 3) * 70, y = 0, f, hh = h, tilt = 0, up = 0, slack = 0;
 		if (x > edge(z, w) || x < -edge(z, w)) continue;
 		if (g.t && pet[k].pose) {
 			int c = tm / pet[k].tempo + i;
@@ -112,10 +121,15 @@ static void walk_draw(void) {
 			int c = tm % 54;
 			f = c < 24 ? 0 : 1;
 			y = c < 24 ? -(isin(c * 85) * 80 >> 12) : 0;
+			tilt = c < 24 ? isin(c * 170) * 90 >> 12 : 0;
 		} else {
 			int step = (g.out ? x : 20000 - x) + i * 37;
-			f = step % pet[k].cycle * n / pet[k].cycle;
-			if (k == PREA) y = -(isin(step % pet[k].cycle * 2048 / pet[k].cycle) * 16 >> 12);
+			Hop hp = hop_at(step, pet[k].speed * jig[k].len);
+			int d = hp.d * pace >> 12;           // ao frear, o puxão encurta e ele para no lugar certo
+			f = (step + d) % pet[k].cycle * n / pet[k].cycle;
+			x += g.out ? d : -d;
+			up = hp.up; slack = hp.slack;
+			y = -((up * jig[k].up >> 12) * pace >> 12); tilt = (hp.rock * jig[k].rock >> 12) * pace >> 12;
 		}
 		int ww = w, ff = flip;
 		if (turned > 0) {                        // meia-volta: a figura estreita, vira e abre
@@ -123,7 +137,8 @@ static void walk_draw(void) {
 			ff ^= c > 0; ww = w * (c < 0 ? -c : c) >> 12;
 			if (ww < w / 6) ww = w / 6;
 		}
-		put(pet[k].spr + f, g.side * x, y, z, ww, hh, ff);
+		put(pet[k].spr + f, g.side * x, y, z, ww, hh, ff, ff ? tilt : -tilt);
+		if (h > 130 && !g.t) for (int j = -1; j < 2; j += 2) wire(g.side * x + j * ww / 4, y - hh * 5 / 8, z, slack);
 	}
 }
 
@@ -165,24 +180,39 @@ static P3 path(P3 to, int side, int k, int i, int near) {
 	return (P3) {far + ((to.x - far) * k >> 12), -up + ((to.y + up) * (k * k >> 12) >> 12), near + ((to.z - near) * k >> 12)};
 }
 
+// Pendurada: a cada FLAP quadros a corda puxa duas vezes, a ave sobe e avança; depois plana, desce e balança
+#define FLAP 44
+static int roll, lax;
+static int swoop(int t) { return t + hop_at(t, FLAP).d / 2; }
+static int flap(int t, int over) { int c = t % FLAP; return c < 24 ? c / 2 % 6 : over ? BRAKE : 1; }
+static void swing(P3 *p, int t, int far) {
+	int c = t % FLAP, k = clampi(far * 60, 0, 4096), up = c < 24 ? isin(c * 1024 / 24) : icos((c - 24) * 1024 / (FLAP - 24));
+	p->y -= (up * 46 >> 12) * k >> 12;
+	roll = (tug(t * 4096 / (FLAP * 2)) * 70 >> 12) * k >> 12;
+	lax = c < 24 ? 0 : isin((c - 24) * 2048 / (FLAP - 24)) * k >> 12;
+}
+
 static Rgb plume = RGB(156, 150, 142);
-static void bird(int spr, int w, int h, P3 to, int i, int t, int leave, int perch, int bias, int beat, int over) {
+static void bird(int spr, int w, int h, P3 to, int i, int t, int leave, int perch, int bias, int over) {
 	int near = over ? 1700 : to.z, late = i * 14, flip = a.side > 0, f = perch;
 	P3 p = to;
+	roll = lax = 0;
 	t -= late;
 	if (t < IN) {
 		if (t <= 0) return;
-		p = path(to, a.side, t * 4096 / IN, i, near);
-		int c = (t / beat + i * 2) % 30;       // quatro batidas e um respiro, planando
-		f = t > IN - 34 ? BRAKE + over + (t / 7 & 1) : c >= 24 && over ? BRAKE : c % 6;
+		p = path(to, a.side, swoop(t) * 4096 / IN, i, near);
+		f = t > IN - 30 ? BRAKE + over + (t / 7 & 1) : flap(t + i * 11, over);
+		swing(&p, t + i * 11, IN - t);
 	} else if (t > leave) {
 		int u = t - leave;
 		if (u >= OUT) return;
-		p = path(to, over ? -a.side : a.side, 4096 - u * 4096 / OUT, i, near);
+		p = path(to, over ? -a.side : a.side, 4096 - swoop(u) * 4096 / OUT, i, near);
 		if (!over) flip = !flip;
-		f = u < 10 ? BRAKE + over : (u / (beat > 2 ? beat - 1 : beat) + i * 2) % 6;    // na saída bate mais depressa
+		f = u < 10 ? BRAKE + over : flap(u + i * 11, over);
+		swing(&p, u + i * 11, u);
 	} else flip ^= i & 1;
-	figure(spr + f, p.x, p.y, p.z, w, h, lit(plume, 1900 + light_at(p.x, p.z), 900), flip ? F_FLIP : 0, bias);
+	figure(spr + f, p.x, p.y, p.z, w, h, lit(plume, 1900 + light_at(p.x, p.z), 900), flip ? F_FLIP : 0, bias, roll);
+	if (p.x != to.x) wire(p.x, p.y - h * 3 / 5, p.z, lax);
 }
 
 static void fly_draw(void) {
@@ -193,13 +223,13 @@ static void fly_draw(void) {
 		plume = RGB(172, 176, 190);              // branca, mesmo na luz do fogo
 		if (u > 50 && u < 290) f = 10;
 		if (u > 314) f = 11;                     // agacha e toma impulso
-		bird(SPR_CORUJA0, 500, 476, to, 0, a.t, IN + 330, f, -4, 5, 1);
+		bird(SPR_CORUJA0, 500, 476, to, 0, a.t, IN + 330, f, -4, 1);
 		plume = RGB(156, 150, 142);
 	} else if (a.kind == RIBACA) {
 		for (int i = 0; i < 4; i++) {
 			P3 to = {a.side * (290 + i * 85), 0, 1520 + (i * 7 % 4) * 80};
 			int c = (tm + i * 41) % 130;
-			bird(SPR_RIBACA0, 153, 135, to, i, a.t, IN + 620, PERCH + (c > 70 && (c / 9 & 1)), 0, 3, 0);
+			bird(SPR_RIBACA0, 153, 135, to, i, a.t, IN + 620, PERCH + (c > 70 && (c / 9 & 1)), 0, 0);
 		}
 	} else {
 		P3 to = shoulder[a.host];
@@ -208,7 +238,7 @@ static void fly_draw(void) {
 		to.y += 6;
 		// de tempos em tempos balança a cabeça com a música; no resto, sossega
 		if (small) plume = RGB(196, 184, 96);   // o periquito é o papagaio menor e mais claro
-		bird(SPR_PAPAGAIO0, small ? 157 : 198, small ? 157 : 198, to, 0, a.t, IN + 1000, PERCH + (tm % 420 > 300 && (tm / 14 & 1)), -14, 3, 0);
+		bird(SPR_PAPAGAIO0, small ? 157 : 198, small ? 157 : 198, to, 0, a.t, IN + 1000, PERCH + (tm % 420 > 300 && (tm / 14 & 1)), -14, 0);
 		plume = RGB(156, 150, 142);
 	}
 }
@@ -220,9 +250,9 @@ int pets_omen(void) { int t = a.on && a.kind == CORUJA ? a.t - IN - 40 : 0; retu
 static void locals(const SceneState *s) {
 	// Caramelo no pé da fogueira: dorme, e levanta a cabeça quando a coisa esquenta
 	int awake = s->star || s->solo || g.on || s->scared, f = awake ? 2 + (tm / 9 & 3) : tm / 50 & 1;
-	put(SPR_CACHORRO0 + f, -400, 0, 2330, 250, 139, 0);
+	put(SPR_CACHORRO0 + f, -400, 0, 2330, 250, 139, 0, 0);
 	// Soim em cima da cerca
-	figure(SPR_SAGUI0 + (tm / 16 & 3), 300, -120, 3930, 215, 293, lit(RGB(156, 150, 142), 2300, 900), F_FLIP, -2);
+	figure(SPR_SAGUI0 + (tm / 16 & 3), 300, -120, 3930, 215, 293, lit(RGB(156, 150, 142), 2300, 900), F_FLIP, -2, 0);
 	// Vaga-lumes: acendem e apagam devagar, cada um no seu tempo
 	for (int i = 0; i < 6; i++) {
 		int b = isin(tm * 11 + i * 1700);

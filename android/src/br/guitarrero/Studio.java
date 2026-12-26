@@ -143,6 +143,7 @@ final class Studio {
             x.gen = Transcriber.GEN;
             if (all == null || all.isEmpty()) {             // do jeito antigo, com a banda inteira junta; o número do gerador velho faz a tela oferecer refazer
                 Transcriber.Mono m = d.decode(in, v -> p.at(v * 0.6f, ""));
+                x.length = (int) (m.n * 1000L / Transcriber.RATE) + LEAD;
                 if (all == null) x.gen = Transcriber.WHOLE;
                 all = new HashMap<>();
                 all.put(want.get(0), Transcriber.run(m.out, m.n, LEAD, v -> p.at(0.6f + v * 0.4f, "")));

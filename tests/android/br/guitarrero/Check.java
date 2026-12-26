@@ -494,6 +494,7 @@ public final class Check {
         Files.copy(r.g.studio.audio(z).toPath(), in.toPath());
         Studio.Item o = r.g.studio.add(in, "Sem rede", "", "Festa", "s|1", r.decoder(), v -> true);
         must(o.stale() && o.gen == Transcriber.WHOLE && !o.empty(), "sem internet sai do jeito antigo e oferece refazer");
+        must(o.length == z.length, "duração sem internet: " + o.length + ", e não " + z.length);
         w.g.parts.back(); w.g.studio.use(x, "guitarra"); w.g.changed(); w.step(16);
     }
     static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }

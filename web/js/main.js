@@ -24,6 +24,7 @@ import { phrase, rate, setPhrases } from './phrases.js';
 import * as perfil from './perfil.js';
 import { Intro } from './intro.js';
 import { Tips } from './tips.js';
+import { Vida } from './vida.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -38,7 +39,7 @@ const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
-let intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
+let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let entry = NONE, skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
@@ -130,7 +131,7 @@ function walk(dx, dy) {
     const key = now?.id.startsWith('op-') ? now.id.slice(3) : 'diff', id = now?.dataset?.id;
     adjust(key, dx);
     if (id) $(`[data-id="${id}"]`)?.focus({ preventScroll: true });
-  }
+  } else (dx > 0 ? $('#abrir-vida') : list[0]).focus();     // o rosto fica no canto, à direita
 }
 function back() { if (screen === 'musicas') show('menu'); }
 const onMenu = () => (screen === 'menu' || screen === 'musicas') && !document.querySelector('dialog[open]');
@@ -328,6 +329,9 @@ function finish(failed) {
   if (failed) feel.fail(play.now); else feel.stop();
   snd.stop();
   $('#fim-ranking').textContent = '';
+  const got = vida.finish(play, tune, play.now, failed, !auto);
+  vida.drawEnd({ who: $('#fim-quem'), more: $('#fim-mais') }, got, play.lanes);
+  if (!failed) snd.done(play.hits === play.notes.length);
   if (match) return netEnd(failed);
   heard ||= !!tune.own && !!chart.chords?.length;
   $('#fim-dados').hidden = false;
@@ -340,6 +344,8 @@ function finish(failed) {
   $('#fim-estrelas').textContent = failed ? '' : '★'.repeat(play.stars) + '☆'.repeat(5 - play.stars);
   $('#fim-estrelas').setAttribute('aria-label', failed ? '' : `${play.stars} de 5 estrelas`);
   const rows = [['Pontos', play.score.toLocaleString('pt-BR') + (record ? ' (recorde)' : '')], ['Acertos', `${play.hits} de ${play.notes.length}`], ['Precisão', `${play.pct}%`], ['Maior sequência', play.best]];
+  if (!record && old?.score) rows.push(['Recorde', old.score.toLocaleString('pt-BR')]);
+  if (got.mean >= 0) rows.push([`Sua média no ${cat.difficulties[play.diff]}`, `${got.mean}%`]);
   $('#fim-dados').replaceChildren(...rows.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
   if (failed) snd.over();
   show('fim');
@@ -618,7 +624,7 @@ function setupProfile() {
     $('#galeria-titulo').textContent = `Seu rosto: ${perfil.label(opt.pic)}`;
     for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.rosto === opt.pic);
   };
-  const first = perfil.draw();
+  const first = { name: opt.nick, pic: opt.pic };           // sorteados em vida.js, e os mesmos até a pessoa trocar
   name.value = opt.name || first.name;
   if (!perfil.faces().includes(opt.pic)) { opt.pic = first.pic; store(); }
   box.replaceChildren(...perfil.faces().map(k => {
@@ -658,7 +664,7 @@ function setupNet(url) {
   const go = m => {
     const nick = perfil.clean(name.value);
     if (nick.length < 2) return warn('Escolha um nome de 2 a 20 letras.');
-    opt.name = nick;
+    opt.name = opt.nick = nick;
     store();
     snd.wake();
     warn('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
@@ -951,6 +957,14 @@ function setupIntro() {
   });
 }
 
+/** O rosto e o nome no canto do menu: abrem a página da pessoa. */
+function drawBadge() {
+  const b = $('#abrir-vida');
+  b.replaceChildren(vida.face(44), node('span', vida.name));
+  b.setAttribute('aria-label', `Sua página: ${vida.name}`);
+  b.onclick = () => vida.open();
+}
+
 function setup() {
   logo.setAttribute('role', 'img'); logo.setAttribute('aria-label', 'Guitarrêro');
   $('#logo').replaceChildren(logo);
@@ -987,6 +1001,7 @@ try {
   const server = fetch(`${DATA}server.json`).then(r => r.json()).catch(() => ({}));
   const words = fetch(`${DATA}phrases.json`).then(r => r.json()).then(setPhrases);
   const hello = fetch(`${DATA}apresenta.json`).then(r => r.json());
+  const life = fetch(`${DATA}vida.json`).then(r => r.json());
   const nicks = fetch(`${DATA}nomes.json`).then(r => r.json()).then(perfil.setNames);
   [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(gpu($('#quintal'), sharp)).then(() => loadYard($('#quintal'))),
     ...['Germania One', 'Sancreek'].map(f => document.fonts.load(`20px "${f}"`))]);
@@ -995,7 +1010,10 @@ try {
   c = canvas.getContext('2d', { alpha: yardGL() });
   if (sharp) keepSharp();
   setupIntro();
+  vida = new Vida(await life, opt, store, cat);
+  vida.setup($('#vida'), () => { drawBadge(); $('#apelido').value = vida.name; perfil.wear($('#rosto'), opt.pic); });
   setup();
+  drawBadge();
   await setupStudio();
   setupNet((local && new URLSearchParams(location.search).get('servidor')) || (await server).url || (local ? 'http://localhost:8787' : ''));
   if (opt.intro || own.length || Object.keys(opt.best).length) { intro.home.seen(); show('menu'); } else welcome();
@@ -1005,4 +1023,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };

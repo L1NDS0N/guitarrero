@@ -56,6 +56,8 @@
   <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
 
+<button type="button" id="abrir-vida" data-in="menu" aria-haspopup="dialog" hidden></button>
+
 <button type="button" id="botao-pausa" data-in="jogo" aria-label="Pausar" hidden>II</button>
 
 <section class="papel cartaz" data-in="carregando" hidden>
@@ -84,11 +86,13 @@
   </div>
 </section>
 
-<section class="papel cartaz" data-in="fim" hidden>
+<section class="papel cartaz" id="fim" data-in="fim" hidden>
+  <div id="fim-quem"></div>
   <h2 id="fim-titulo" class="frase"></h2>
   <p id="fim-estrelas" role="img"></p>
   <dl id="fim-dados"></dl>
   <table id="fim-dupla"></table>
+  <div id="fim-mais"></div>
   <p id="fim-ranking" role="status"></p>
   <div class="botoes" id="fim-sala" hidden>
     <button type="button" id="fim-voltar" class="principal">Voltar pra sala</button>
@@ -205,6 +209,8 @@
   <a id="disco-baixar" class="botao" hidden></a>
   <button type="button" id="fechar-disco">Fechar</button>
 </dialog>
+
+<dialog id="vida" class="papel" aria-labelledby="vida-titulo"></dialog>
 
 <dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
   <h2 id="opcoes-titulo">Opções</h2>

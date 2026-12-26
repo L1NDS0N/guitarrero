@@ -193,6 +193,10 @@ const cases = {
     assert(said(['legend'], await p.textContent('#fim-titulo')), 'frase de lenda');
     assert(said(['star', 'combo'], await p.evaluate(() => guitarrero.saying)), 'frase de fogo ou combo');
     assert.strictEqual(s.hits, s.total); assert.strictEqual(s.misses, 0);
+    assert.deepStrictEqual(await p.locator('#fim .cores b').allTextContents(), Array(6).fill('100%'));
+    assert.match(await p.textContent('#fim .caminho'), /Nenhum trecho deu trabalho/); assert(await p.textContent('#fim-quem strong'));
+    assert(p.urls.includes('/assets/cem.mp3'), 'som dos 100%');
+    assert.strictEqual(await p.evaluate(() => localStorage.vida), undefined, 'o robô não conta nas estatísticas');
     return [p, `${s.hits}/${s.total} notas em 6 trilhas a 1.5x, ${fps.toFixed(0)} fps`];
   },
   async teclado() {                                         // teclas de verdade, com três notas puladas; pausa no meio
@@ -238,6 +242,9 @@ const cases = {
     await shot(p, 'fim-de-jogo');
     assert(said(['over'], await p.textContent('#fim-titulo')), 'frase de fim de jogo');
     assert(said(['danger'], await p.evaluate(() => guitarrero.saying)), 'frase do vermelho');
+    const kept = await p.evaluate(() => JSON.parse(localStorage.vida));
+    assert(kept.life.n === 1 && !kept.life.done && !kept.life.hits && kept.life.notes > 5 && kept.last[0][2] === 'Rock da Mula sem Cabeça', JSON.stringify(kept));
+    assert.match(await p.textContent('#fim .caminho'), /Trecho mais difícil: 0:0\d a/);
     await p.getByRole('button', { name: 'Escolher outra' }).click();
     assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'musicas');
     return [p, 'sem tocar, fim de jogo e volta à lista'];
@@ -548,7 +555,7 @@ const cases = {
     await a.click('#abrir-duelo');
     const drawn = await a.inputValue('#apelido');
     assert(drawn.length > 2 && drawn.length <= 20, drawn);
-    assert(await a.evaluate(() => !JSON.stringify(localStorage).includes(document.querySelector('#apelido').value)), 'nome só vale depois de entrar numa sala');
+    assert(await a.evaluate(() => { const o = JSON.parse(localStorage.guitarrero); return !o.name && o.nick === document.querySelector('#apelido').value; }), 'o sorteado fica guardado, mas só vale lá fora depois de entrar numa sala');
     await a.click('#sortear'); assert.notStrictEqual(await a.inputValue('#apelido'), drawn);
     await a.click('#rosto'); await a.click('[data-rosto=saci]');
     assert.strictEqual(await a.locator('#rostos [aria-pressed=true]').count(), 1);
@@ -1162,6 +1169,65 @@ const cases = {
     await p.selectOption('#estudio-ordem', 'aba');
     await want(['Minhas músicas', 'Minhas músicas', 'Minhas músicas', 'Festa']);
     return [p, 'artista, gênero, correção à mão, sem organizar; a aba da pessoa não muda'];
+  },
+  async 'página da pessoa'() {                               // com meses de jogo guardados: números, treino, conquistas, estante e rosto
+    const { steps } = (await import('./life_test.mjs')).check(), k = steps.filter(s => s.want).length - 1, all = steps.slice(0, k + 1).map(s => s.last).reverse().slice(0, 100);
+    const now = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000), life = JSON.parse(steps[k].want.life), by = now - steps[k].today, had = JSON.parse(steps[k].want.prize);
+    for (const d of life.days) d[0] += by;
+    for (const s of life.songs) s[6] += by;
+    all.forEach((x, i) => { x[0] = Math.floor(Date.now() / 1000) - i * 20000; });
+    const seed = JSON.stringify({ life, last: all, prize: { ...had, frag: 23, day: now, met: [], wear: [] } });
+    const p = await open('', { before: p => p.addInitScript(s => { localStorage.vida ??= s; }, seed) }), who = await p.textContent('#abrir-vida span');
+    await shot(p, 'menu-rosto');
+    await p.keyboard.press('ArrowRight'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'abrir-vida');
+    await p.keyboard.press('Enter');
+    assert.strictEqual(await p.inputValue('#vida input'), who);
+    assert.strictEqual(await p.locator('#vida .metas li').count(), 3); assert.strictEqual(await p.locator('#vida .recentes li').count(), 8);
+    assert.match(await p.textContent('#vida .fatos'), new RegExp(`Partidas${life.n}`));
+    await shot(p, 'vida-jornada');
+    const tab = n => p.getByRole('tab', { name: n }).click();
+    await tab('Treino'); assert.strictEqual(await p.locator('#vida .dias i').count(), 28); await shot(p, 'vida-treino');
+    await tab('Conquistas'); assert.strictEqual(await p.locator('#vida .metas .feita').count(), had.got.length); await shot(p, 'vida-conquistas');
+    await tab('Estante'); assert.strictEqual(await p.locator('#vida .estante li:not(.falta)').count(), 4); assert.match(await p.textContent('#vida .estante'), /3 de 5/); await shot(p, 'vida-estante');
+    await tab('Rosto');
+    await p.locator('[data-adorno=palha]').click(); await p.locator('[data-adorno=couro]').click(); await p.locator('[data-adorno=escuros]').click();       // um chapéu só
+    assert.deepStrictEqual(await p.evaluate(() => JSON.parse(localStorage.vida).prize.wear), ['couro', 'escuros']);
+    await p.locator('[data-cara=coruja]').click(); await shot(p, 'vida-rosto');
+    assert.match(await p.locator('#abrir-vida canvas').getAttribute('aria-label'), /Coruja, Chapéu de couro, Óculos escuros/);
+    await p.fill('#vida input', 'Zé  da<b> Viola'); await p.keyboard.press('Tab');
+    assert.strictEqual(await p.textContent('#abrir-vida span'), 'Zé dab Viola'); assert.strictEqual(await p.inputValue('#apelido'), 'Zé dab Viola');
+    assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.guitarrero).name ?? ''), '', 'trocar o nome aqui não o manda para fora');
+    await p.click('#fechar-vida'); await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    assert.match(await p.locator('#abrir-vida canvas').getAttribute('aria-label'), /Coruja, Chapéu/);
+    for (const [name, width, height] of [['deitado', 640, 360], ['em-pe', 390, 844]]) {
+      await p.setViewportSize({ width, height }); await shot(p, `menu-rosto-${name}`);
+      await p.click('#abrir-vida');
+      for (const t of ['Jornada', 'Treino', 'Estante', 'Rosto']) { await tab(t); await shot(p, `vida-${t.toLowerCase()}-${name}`); }
+      const wide = await p.evaluate(() => { const m = document.querySelector('#vida .miolo'), d = document.querySelector('#vida'); return m.scrollWidth > m.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1 || m.clientHeight < 120; });
+      assert(!wide, `${name}: a página não cabe`);
+      await p.click('#fechar-vida');
+    }
+    return [p, `${life.n} partidas guardadas, ${had.got.length} conquistas, 4 suvenires, um adorno por lugar, e o nome não sai do aparelho`];
+  },
+  async 'resumo da partida'() {                              // a mão erra o roxo e atrasa: o resumo diz, a vida guarda e a meta cumpre
+    const p = await open('', { kept: { ...SEEN, name: '', nick: 'Bode Arretado', pic: 'saci' } });
+    await begin(p, 'Coco do Lobisomem', 'Médio', 6);
+    await p.evaluate(() => { const g = guitarrero, real = g.play.step.bind(g.play); g.play.step = (now, h, d, s) => { let down = 0; for (const n of g.play.notes) if (!n.st && n.ms + 45 <= now && !(n.mask >> 5 & 1)) down |= n.mask; real(now, h | down, d | down, s); }; });
+    await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 70000 });
+    await p.waitForTimeout(400);
+    await shot(p, 'resumo');
+    const got = await p.evaluate(() => ({ hits: guitarrero.play.hits, all: guitarrero.play.notes.length, failed: guitarrero.play.failed, o: JSON.parse(localStorage.vida), worst: document.querySelector('#fim .cores .pior small')?.textContent, text: document.querySelector('#fim').textContent }));
+    assert(!got.failed && got.hits < got.all, JSON.stringify(got));
+    assert.strictEqual(got.worst, 'roxo'); assert.match(got.text, /Bode Arretado/); assert.match(got.text, /Tarde [1-9]/); assert.match(got.text, /Trecho mais difícil/);
+    assert.match(got.text, /Conquista: Primeira lenha/); assert.strictEqual(got.o.life.done, 1); assert(got.o.last[0][9] >= 40 && got.o.last[0][9] < 90, `fora da hora: ${got.o.last[0][9]}`);
+    for (const [name, width, height] of [['deitado', 640, 360], ['em-pe', 390, 844]]) {
+      await p.setViewportSize({ width, height }); await shot(p, `resumo-${name}`);
+      const out = await p.evaluate(() => { const b = document.querySelector('#fim .recomecar').getBoundingClientRect(), f = document.querySelector('#fim'); return [f.scrollWidth - f.clientWidth, b.bottom - innerHeight]; });
+      assert(out[0] <= 1, `${name}: passou da largura`);
+    }
+    await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#fim-solo .recomecar');
+    await p.waitForFunction(() => guitarrero.screen === 'jogo');
+    return [p, `${got.hits} de ${got.all}, roxo é o pior, ${got.o.last[0][9]} ms atrasado; conquista e meta na hora`];
   },
   async 'refazer as notas'() {                              // música guardada por uma versão antiga: refazer, voltar, e nada se perde se falhar no meio
     const demo = path.join(SONGS, 'songs'), p = await open('?auto'), row = p.locator('#estudio-lista li').first(), notas = row.locator('.notas');

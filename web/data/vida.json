@@ -31,6 +31,12 @@
   [{"id": "vinte-seguidas", "text": "Acerte 20 seguidas", "stat": "day.best", "need": 20}, {"id": "setenta", "text": "Termine uma música com 70% de acerto", "stat": "day.top", "need": 70}, {"id": "duas", "text": "Toque 2 músicas", "stat": "day.n", "need": 2}],
   [{"id": "oitenta-cinco", "text": "Termine uma música com 85% de acerto", "stat": "day.top", "need": 85}, {"id": "cinquenta-seguidas", "text": "Acerte 50 seguidas", "stat": "day.best", "need": 50}, {"id": "trezentas-notas", "text": "Acerte 300 notas", "stat": "day.hits", "need": 300}]
  ],
+ "ancoras": {
+  "guitarrista": [50, 57, 1, 0], "baixista": [50, 57, 1, 0], "zabumbeira": [50, 52, 1, 0], "sanfoneiro": [50, 57, 1, 0], "triangulo": [50, 57, 1, 0],
+  "cantora": [50, 52, 1, 0], "vo": [50, 52, 1, 0], "menino": [50, 52, 1, 0], "saci": [48, 60, 0.91, 0], "lobisomem": [62, 46, 0.8, 8],
+  "mula": [50, 24, 0.62, 0], "curupira": [50, 62, 0.78, 0], "caipora": [51, 36, 0.62, 0], "boitata": [52, 42, 0.7, 8], "alma": [50, 50, 0.95, 0],
+  "et": [50, 54, 0.98, 0], "papagaio": [58, 44, 0.62, 0], "coruja": [50, 42, 0.8, 0], "jumento": [62, 62, 0.62, 20], "radio": [50, 58, 1, 0]
+ },
  "suvenires": [
   {"id": "pife", "name": "Pífano", "text": "Flauta de taboca, das bandas que tocam nas novenas e nas feiras."},
   {"id": "ganza", "name": "Ganzá", "text": "O chocalho que segura o compasso do coco."},

@@ -1062,6 +1062,7 @@ public final class Check {
             p.typed = "Guitarrista Arretado"; p.tap(400, 35 + 90);       // os dois com o mesmo nome, no tamanho máximo
         }
         a.shot("wifi");
+        ScoresCheck.mine(a.g); ScoresCheck.mine(b.g);
         a.tap(300, 35 + 146);
         a.until(() -> a.g.roomCode() != null, 16, "abrir a sala na Wi-Fi");
         port[0] = a.g.lanPort();
@@ -1086,6 +1087,7 @@ public final class Check {
         must(!b.locked, "entrou na sala e ainda segura o MulticastLock");
         b.until(() -> b.g.screen == Game.Screen.ROOM, 16, "entrar na sala achada");
         a.step(16); a.shot("wifi-sala");
+        ScoresCheck.met(a, b);
         b.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); b.step(16);
         b.tap(300, 310); must(b.g.screen == Game.Screen.ROOM, "anfitrião que não sabe ligar a voz: sem botão");
         b.until(() -> b.g.iReady(), 16, "sem a voz, ali é o Pronto"); b.tap(300, 310); b.until(() -> !b.g.iReady(), 16, "desfazer o Pronto");
@@ -1258,6 +1260,7 @@ public final class Check {
             a.send(Online.msg("rtc", "k", "oi", "id", "abc", "on", true, "f", 4)); must(next(b, "rtc", 5000).getInt("f") == 4, "filtro no oi");
             for (Object bad : new Object[] {"4", -1, 32, 1.5}) { a.send(Online.msg("rtc", "k", "oi", "id", "abc", "on", true, "f", bad)); must(!next(b, "rtc", 5000).has("f"), "filtro inválido: " + bad); }
             must(Signal.place(new JSONObject("{\"c\":[{\"candidate\":\"candidate:1 1 udp 9 7c84-fb.local 60355 typ host\"}]}"), "192.168.0.9").getJSONArray("c").getJSONObject(0).getString("candidate").equals("candidate:1 1 udp 9 192.168.0.9 60355 typ host"), "nome .local");
+            ScoresCheck.letters(a, b);
             Signal quota = new Signal();
             int pass = 0;
             for (int i = 0; i < 100; i++) if (quota.fits(10, 50000)) pass++;
@@ -1502,6 +1505,7 @@ public final class Check {
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;
                 case "conta": CloudCheck.screens(); break;
+                case "marcas": ScoresCheck.rules(new File(new File(a[3]).getParentFile(), "marcas.json"), new File("tests/songs/charts")); ScoresCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;

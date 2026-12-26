@@ -5,9 +5,9 @@ import { BOX } from './band.js';
 import * as burner from './burn.js';
 
 /** Dados do jogo em localStorage, nome por nome, fora as letras (letra:...). vida: números e conquistas (#100). Aqui só se contam. */
-export const DATA = ['guitarrero', 'guitarreroConta', 'vida'];
-/** As opções de fábrica, conferidas com as de main.js e voice.js por tests/clean_test.mjs. Nome, rosto, recordes e dicas não são opção. */
-export const BASE = { diff: 0, lanes: 5, speed: 0, offset: 0, lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: false, buzz: true, hum: true,
+export const DATA = ['guitarrero', 'guitarreroConta', 'guitarrero-marcas', 'vida'];
+/** As opções de fábrica, conferidas com as de main.js, voice.js e motion.js por tests/clean_test.mjs. Nome, rosto, recordes e dicas não são opção. */
+export const BASE = { diff: 0, lanes: 5, speed: 0, offset: 0, lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: false, shake: 2, buzz: true, hum: true,
   vroom: true, vfx: 'normal', vlevel: -45, vvol: 100, vmute: false, vduck: false, vclean: true };
 
 export const size = n => (n < 1e5 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`);
@@ -89,7 +89,7 @@ export function cleanScreen(home) {
     if (home.cloud()?.on) return question({ title: 'Sua conta guarda os recordes', yes: 'Abrir Meu progresso', keep: true,
       text: 'Apagados só aqui, eles voltariam sozinhos. Em Meu progresso, use Apagar conta, ou Desligar este aparelho se quiser que eles continuem nos outros. Depois volte aqui.' });
     question({ title: 'Apagar todos os recordes?', yes: 'Apagar os recordes', go: home.wipe, done: 'Recordes apagados.',
-      text: 'Somem os pontos e as estrelas de todas as músicas neste aparelho. Músicas, opções e nome ficam, e o ranking da internet não muda. Não dá para desfazer.' });
+      text: 'Somem os pontos, as estrelas e as marcas da turma de todas as músicas neste aparelho. Músicas, opções e nome ficam, e o ranking da internet não muda. Não dá para desfazer.' });
   }
   const options = () => question({ title: 'Voltar as opções ao padrão?', yes: 'Voltar ao padrão', go: () => home.reset({ ...BASE, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }), done: 'Opções como no começo.',
     text: `As Opções, a dificuldade, as cordas, a velocidade, o atraso do som e os ajustes da voz voltam ao que eram no começo. Músicas, recordes, nome e rosto ficam.${home.cloud()?.on ? ' Com a conta ligada, os seus outros aparelhos mudam também.' : ''}` });

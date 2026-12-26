@@ -68,8 +68,10 @@ final class CleanScreen {
                 g.studio.remove(l);
                 g.changed();
                 List<String> keys = new ArrayList<>();
-                for (Studio.Item x : l) { keys.addAll(Clean.records(g.host.all(), x.id)); Lyrics.kept(g.lib.files.cache(), x.id).delete(); }
+                List<String> ids = new ArrayList<>();
+                for (Studio.Item x : l) { ids.add(x.id); keys.addAll(Clean.records(g.host.all(), x.id)); Lyrics.kept(g.lib.files.cache(), x.id).delete(); }
                 g.host.drop(keys);
+                g.records.forget(ids);
             }));
     }
     private void nets() {
@@ -84,8 +86,8 @@ final class CleanScreen {
         if (g.cloud != null && g.cloud.on()) {              // a junção fica com o maior recorde: apagado só aqui, ele voltaria
             q = make("Sua conta guarda os recordes", "Apagados só aqui, eles voltariam sozinhos. Em Meu progresso, use Apagar conta, ou Desligar este aparelho se quiser que eles continuem nos outros. Depois volte aqui.", "Abrir Meu progresso", "", g::account);
             q.no = "Voltar";
-        } else q = make("Apagar todos os recordes?", "Somem os pontos e as estrelas de todas as músicas neste aparelho. Músicas, opções e nome ficam, e o ranking da internet não muda. Não dá para desfazer.", "Apagar os recordes", "Recordes apagados.",
-            () -> { g.host.drop(Clean.records(g.host.all(), null)); if (g.cloud != null) g.cloud.forget(); });
+        } else q = make("Apagar todos os recordes?", "Somem os pontos, as estrelas e as marcas da turma de todas as músicas neste aparelho. Músicas, opções e nome ficam, e o ranking da internet não muda. Não dá para desfazer.", "Apagar os recordes", "Recordes apagados.",
+            () -> { g.host.drop(Clean.records(g.host.all(), null)); g.records.forget(null); if (g.cloud != null) g.cloud.forget(); });
         question(q);
     }
     private void options() {

@@ -24,6 +24,8 @@ export class Motion {
     addEventListener('blur', () => { this.tilt.arrow(-1, false); this.tilt.arrow(1, false); });
   }
   #arrow(e, down) { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.code]; if (d) this.tilt.arrow(d, down); return !!d; }
+  /** Opções ao padrão. No iPhone, sem o sim da pessoa, o padrão é desligado. */
+  reset() { if (!this.#allowed) this.opt.shake = OFF; if (this.able) this.#set(this.opt.shake); this.#draw(); }
   #set(v) { this.tilt.sense = this.#allowed ? v : OFF; }
   async #ask() {
     try { this.#allowed = await DME.requestPermission() === 'granted'; } catch { this.#allowed = false; }       // recusou, ou não foi num toque: segue sem o sensor

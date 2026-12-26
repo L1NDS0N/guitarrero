@@ -72,7 +72,8 @@ final class Rules {
     }
     boolean failed() { return !team && rock <= 0; }
     int pct() { return notes.length == 0 ? 0 : hits * 100 / notes.length; }
-    int stars() { int p = pct(); return p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1; }
+    int stars() { return stars(pct()); }
+    static int stars(int p) { return p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1; }
 
     /** Na dupla o ponteiro é do servidor: aqui só se anota quanto cada um puxou. */
     private void rock(double d) { swing += d; if (!team) rock = Math.min(ROCK_MAX, Math.max(0, rock + d)); }

@@ -74,12 +74,12 @@ final class DiscCheck {
 
         // espaço: avisa antes, e o botão não aparece
         to.free = 1000000;
-        p.tap(180, 10 + 308); p.tap(600, 28);
+        p.tap(180, 10 + 308); p.tap(533, 28);
         p.shot("disco-sem-espaco");
         p.tap(550, 10 + 308);
         must(!p.g.disc.busy() && to.dir.list().length == 0, "montou sem espaço");
         to.free = 1L << 40;
-        p.tap(180, 10 + 308); p.tap(600, 28);
+        p.tap(180, 10 + 308); p.tap(533, 28);
 
         // encheu no meio, som que não abre, e parar no meio
         to.full = true; make(p); to.full = false;
@@ -119,7 +119,7 @@ final class DiscCheck {
         final Check.Phone n;
         try { n = new Check.Phone(640, new HashMap<>(), null, true); } finally { Check.studioDir = null; Check.place = null; }
         n.step(16); n.tap(300, 87 + 33 + 15); n.shot("disco-estudio-640");
-        n.tap(500, 28); n.step(16); n.shot("disco-640");
+        n.tap(401, 28); n.step(16); n.shot("disco-640");
         System.out.println("  ok   disco: " + a.length / 1000000 + " MB iguais aos da web, byte a byte; parar, disco cheio e som que falta não deixam sobra");
     }
     private static void make(Check.Phone p) throws Exception {

@@ -54,6 +54,9 @@ button:disabled { opacity: .5; cursor: default; }
 #ajustes { display: flex; justify-content: space-between; height: calc(var(--y) * (var(--pe) - 14)); }
 #menu #ajustes button { flex: 1 1 auto; font-size: .85em; }
 #menu #ajustes button:hover { color: #96221a; }
+#ajustes { position: relative; }
+#menu #abrir-recordes { position: absolute; right: 0; bottom: 100%; height: calc(var(--y) * 12); padding: 0 calc(var(--x) * 6); background-color: rgba(163, 42, 22, .15); }      /* na ponta da linha do resumo, como no Android */
+#resumo { width: calc(var(--x) * 268); overflow: hidden; text-overflow: ellipsis; }
 #menu footer { position: absolute; left: -10%; right: -10%; top: calc(var(--y) * 222); display: flex; justify-content: center; gap: calc(var(--x) * 18); font-size: calc(var(--y) * 12); color: #d6c4a6; text-shadow: 0 0 calc(var(--y) * 1.5) #000, 0 var(--y) 0 #000; }
 #menu footer button:hover { color: var(--brasa); }
 .dedo { display: none; }
@@ -105,6 +108,16 @@ th, td { padding: 6px 8px; border-bottom: 1px solid rgba(42, 21, 16, .35); text-
 th { text-align: left; width: 60%; }
 #fim-ranking { margin: 0; }
 #fim-ranking:empty { display: none; }
+#fim-festa { margin: 0; color: var(--urucum); font-size: 1.15rem; text-wrap: balance; }
+#fim-festa:empty { display: none; }
+#ranking[open] { display: grid; gap: 10px; }
+#ranking [aria-selected="true"] { background: var(--urucum); color: var(--cal); }
+#ranking-folha { min-height: 9em; }
+#ranking-lista :is(th, td) { padding: 4px 6px; }
+#ranking-lista th { width: 45%; overflow-wrap: anywhere; }
+#ranking-lista td:last-child { font-size: .9em; }
+#ranking-lista .rosto { width: 26px; margin-right: 8px; vertical-align: middle; }
+#ranking-lista .eu { background: rgba(163, 42, 22, .15); }
 input[type="range"] { width: 100%; accent-color: var(--urucum); }
 #fim-estrelas { margin: 0; font-size: 2.4rem; line-height: 1; color: var(--urucum); }
 #fim-dados { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; text-align: left; }
@@ -252,7 +265,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
   #fim #fim-ganhos { grid-row: 7; } #fim .ganhos { grid-auto-flow: column; grid-auto-columns: 1fr; }
   #fim:has(#fim-mais > *) > .botoes { grid-row: 8; }
   #fim #fim-mais { grid-column: 2; grid-row: 2 / span 5; }
-  #fim:has(#fim-mais > *) > :is(#fim-quem, #fim-estrelas, #fim-dados, #fim-dupla, #fim-ranking) { grid-column: 1; }
+  #fim:has(#fim-mais > *) > :is(#fim-quem, #fim-estrelas, #fim-dados, #fim-dupla, #fim-ranking, #fim-festa) { grid-column: 1; }
   #fim #fim-titulo { grid-row: 1; }
 }
 @media (max-aspect-ratio: 1/1) { #abrir-vida { padding: 2px; border-radius: 50%; } #abrir-vida span { display: none; } }

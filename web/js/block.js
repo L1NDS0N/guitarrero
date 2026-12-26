@@ -23,6 +23,7 @@ export class Block {
         write: (f, i, b) => { if (!this.parts.has(f)) this.parts.set(f, []); this.parts.get(f)[i] = new Blob([b]); }, finish: f => this.#check(f),
       },
       on: (t, m) => {
+        if (t === 'open' || t === 'turma') return this.crew?.(t, m);      // marcas da turma (records.js)
         if (t === 'part') this.at = m;
         if (t === 'bad') { this.errors.set(m.f, m.text); this.parts.delete(m.f); }
         if (t === 'got') { this.parts.delete(m.f); this.#ready(); }

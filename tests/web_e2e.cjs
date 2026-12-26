@@ -477,7 +477,10 @@ const cases = {
     await song(a, 'Frevo do Saci');
     await pick(a, '#op-lanes', '6 cordas'); await pick(a, '#op-diff', 'Médio');
     await a.click('#voltar-menu');
-    await a.click('#abrir-ranking');
+    await a.click('#abrir-ranking'); await a.click('#aba-turma'); await a.click('#ranking-jeito');
+    await a.locator('#ranking-lista tr').waitFor(); assert.match(await a.textContent('#ranking-lista'), /^1ºMaria[\d.]+%hoje$/, 'a outra pessoa entra na turma; o robô, não');
+    await shot(a, 'recordes-turma');
+    await a.click('#aba-global');
     await a.locator('#ranking-lista th').first().waitFor();
     assert.strictEqual(await a.locator('#ranking-lista tr').count(), 2);
     await shot(a, 'ranking');
@@ -981,6 +984,38 @@ const cases = {
     assert.strictEqual(await a.locator('.folheto').count(), 0); assert.strictEqual(await b.locator('.folheto').count(), 0);
     assert.deepStrictEqual([...a.errors, ...b.errors], []);
     return [p, 'recorde guardado: sem apresentação; dica do lado, uma por visita; a do bloco só com música própria'];
+  },
+  async recordes() {                                       // Meu, Da turma e Global; recorde sem data; fim da partida; a troca pela ligação direta
+    const coco = 'coco-do-lobisomem', kept = { ...SEEN, lanes: 5, best: { [`${coco}/1/5/2`]: { score: 7650, stars: 4, pct: 88 }, [`${coco}/2/5`]: { score: 900, stars: 5, pct: 97 } } };
+    const p = await open('', { kept }), list = () => p.textContent('#ranking-lista'), none = () => p.textContent('#ranking-vazio');
+    await song(p, 'Coco do Lobisomem');
+    const apart = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(), a = r('#resumo'), b = r('#abrir-recordes'), c = r('#ajustes'), d = r('.escolha'); return [a.right <= b.left + 1, b.bottom <= c.top + 1, b.right <= d.right, b.height > 8]; });
+    assert.deepStrictEqual(apart, [true, true, true, true], 'o botão não cobre o resumo nem os ajustes');
+    await shot(p, 'recordes-botao');
+    await p.click('#abrir-recordes'); await p.locator('#ranking-lista tr').waitFor();
+    assert.match(await list(), /^1º★★★★7\.65088%sem data$/); await shot(p, 'recordes-meu');
+    await p.click('#ranking-diff'); await p.waitForFunction(() => /contagem antiga você tem 5 estrelas/.test(document.querySelector('#ranking-vazio').textContent));
+    await p.focus('#aba-meu'); await p.keyboard.press('ArrowRight');
+    await p.waitForFunction(() => /Seja a primeira pessoa/.test(document.querySelector('#ranking-vazio').textContent)); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'aba-turma');
+    await p.keyboard.press('ArrowRight'); await p.waitForFunction(() => /primeiro lugar está livre/.test(document.querySelector('#ranking-vazio').textContent)); assert(!await p.isVisible('#ranking-jeito'));
+    await p.click('#fechar-ranking');
+    // Fim da partida de quem não toca: convite na música sem ninguém; e o caminho para a mesma tela
+    await begin(p, 'Frevo do Saci', 'Fácil', 5); await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 90000 });
+    await p.waitForFunction(() => /Seja a primeira pessoa/.test(document.querySelector('#fim-festa').textContent)); await shot(p, 'recordes-convite');
+    await p.click('#fim-recordes'); await p.click('#aba-meu'); await p.waitForFunction(() => /ainda não terminou/.test(document.querySelector('#ranking-vazio').textContent));
+    assert.strictEqual(await p.inputValue('#ranking-musica'), 'frevo-do-saci'); await p.click('#fechar-ranking'); await p.click('#fim-solo .sair');
+    // Na sala, as marcas vão pela ligação direta; o servidor não vê nenhuma
+    const b = await open('');
+    await p.evaluate(() => { const s = WebSocket.prototype.send; window.sent = []; WebSocket.prototype.send = function (m) { window.sent.push(m); return s.call(this, m); }; });
+    await p.click('#voltar-menu'); await p.click('#abrir-dupla'); await p.fill('#apelido', 'Zeca'); await p.click('#criar'); await p.waitForFunction(() => guitarrero.screen === 'sala');
+    await b.click('#abrir-dupla'); await b.fill('#apelido', 'Maria'); await b.fill('#codigo', await p.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
+    await b.waitForFunction(() => guitarrero.records.book.maps.some(m => m[3].some(r => r[0] === 'Zeca' && r[2] === 7650)), null, { timeout: 30000 });
+    assert(await b.evaluate(() => /Zeca/.test(localStorage['guitarrero-marcas'])), 'guardado');
+    const sent = await p.evaluate(() => window.sent); assert(sent.length && !sent.some(m => /turma|7650/.test(m)), 'nada das marcas pelo servidor');
+    await b.click('#sala-sair'); await song(b, 'Coco do Lobisomem'); await pick(b, '#op-lanes', '5 cordas'); await b.click('#abrir-recordes'); await b.click('#aba-turma');
+    await b.locator('#ranking-lista tr').waitFor(); assert.match(await b.textContent('#ranking-lista'), /Zeca7\.650/);
+    assert.deepStrictEqual(b.errors, []);
+    return [p, 'três abas com teclado, recorde sem data, contagem antiga, convite e troca pela ligação direta'];
   },
   async duelo() {                                           // feitiços, e quem para de tocar perde
     const [a, b] = await Promise.all([open('?auto'), open('')]);

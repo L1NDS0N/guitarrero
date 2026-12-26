@@ -12,7 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common import ROOT, run                       # noqa: E402
 
 BUNDLE = {"na-gruta-do-rei-da-montanha"}          # vai no APK; as que não couberem nos 2 MB são baixadas ao tocar
-ONLY_PS1 = ("SIGN", "METER", "ROTULO", "BICA")      # painel do disco: aqui a HUD é outra, e o lugar deles vai vazio
+# O que só o PS1 desenha: o painel dele, a barraca do Seu Zé (fogo verde, violas e chapéus à venda) e as sobras. Aqui o lugar vai vazio
+ONLY_PS1 = ("SIGN", "METER", "ROTULO", "BICA", "GUITAR", "VIOLA", "OSSO", "HAT_CARTOLA", "HAT_COROA", "POW_SACI", "POW_DOBRO", "CONTO", "FRET", "GEM_SP",
+            *(f"BONFIRE_GR{i}" for i in range(6)), *(f"FLAME_RX{i}" for i in range(8)))
 WEB, SHARED = ROOT / "web", ROOT / "shared"
 
 

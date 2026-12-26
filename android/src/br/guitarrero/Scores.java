@@ -18,7 +18,7 @@ import org.json.JSONObject;
 final class Scores {
     static final int MAPS = 150, TOP = 5, CREW = 10, ROWS = 30, SHEETS = 2, LETTERS = 8;
     private static final long MOST = 1000000000000L;
-    private static final Pattern PRINT = Pattern.compile("[0-9a-f]{24}"), SONG = Pattern.compile("[\\w~.-]{1,80}/[0-3]/[2456]"), NAME = Pattern.compile("[\\p{L}\\p{N} ._-]{2,20}"),
+    private static final Pattern PRINT = Pattern.compile("[0-9a-f]{24}"), SONG = Pattern.compile("[\\w~.-]{1,80}/[0-3]/[2-6]"), NAME = Pattern.compile("[\\p{L}\\p{N} ._-]{2,20}"),
         FACE = Pattern.compile("([a-z]{2,16})?"), CUT = Pattern.compile("([\\w-]*)(?:~(\\d+))?(.*)");
 
     /** Uma marca. Sem nome, é minha; dia 0: sem data; precisão 0: não se sabe. */

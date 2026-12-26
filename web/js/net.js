@@ -8,6 +8,7 @@ export class Net {
     this.room = null;             // {room, key} para voltar depois de uma queda
     this.name = '';
     this.queue = [];
+    this.hello = () => null;      // quem é a pessoa na lista de quem joga pela internet (gente.js): vai antes de tudo, a cada conexão
     this.watch = null;            // o pedido que acompanha o torneio da semana, com a tela dele aberta ou uma tentativa em andamento
     this.cup = null;              // {name, pic, code, key}: o lugar no torneio entre amigos, para voltar depois de uma queda
   }
@@ -21,6 +22,8 @@ export class Net {
     if (this.ws && this.ws.readyState < 2) return;
     const ws = this.ws = new WebSocket(this.url);
     ws.onopen = () => {
+      const me = this.hello();
+      if (me) this.send(me);
       if (this.room) this.send({ t: 'join', name: this.name, room: this.room.room, key: this.room.key });
       if (this.cup) this.send({ t: 'cup-enter', ...this.cup });
       if (this.watch) this.send(this.watch);

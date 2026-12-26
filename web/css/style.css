@@ -266,8 +266,9 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 }
 /* Torneios (torneio.js) */
 #canto { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
-#abrir-torneio { min-height: 48px; max-width: 26vw; padding: 2px 14px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
-#abrir-torneio:hover { background: rgba(80, 30, 20, .8); }
+#canto { display: flex; gap: 6px; }
+#canto button { min-height: 48px; max-width: 26vw; padding: 2px 14px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
+#canto button:hover { background: rgba(80, 30, 20, .8); }
 #torneio { width: min(760px, calc(100vw - 24px)); gap: 8px; }
 #torneio p, #torneio ol, #torneio ul { margin: 0; padding: 0; list-style: none; }
 #torneio p:empty, #torneio :is(ol, ul, div):empty { display: none; }
@@ -314,6 +315,39 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #nuvem-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 #nuvem-mostra:not([hidden]) { display: grid; gap: 8px; justify-items: center; padding: 10px; border: 2px dashed currentColor; text-align: center; }
 #nuvem-valor { font: 700 1.5rem ui-monospace, Consolas, monospace; letter-spacing: .06em; overflow-wrap: anywhere; user-select: all; }
+/* Quem joga pela internet (gente.js) */
+#gente { width: min(600px, calc(100vw - 24px)); }
+#gente[open] { display: flex; flex-direction: column; gap: 10px; }
+#gente p { margin: 0; } #gente p:empty { display: none; }
+#gente small { display: block; font-size: .85em; }
+#gente h2, #gente .nome { overflow-wrap: anywhere; }
+#gente :is(#gente-fora, #gente-novo, #gente-lista, #gente-amigos, #gente-perfil):not([hidden]) { display: grid; gap: 10px; }
+#gente-abas button { flex: 1; min-height: 48px; }
+#gente-aviso { color: #7a1f12; }
+#gente ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } #gente ul:empty { display: none; }
+#gente ul button[data-id] { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 4px 12px; text-align: left; }
+#gente .rosto { width: 44px; } #gente .nome { flex: 1; min-width: 0; }
+#gente .fora .rosto { filter: grayscale(.8); }
+#gente .novo button[data-id] { background: #ffe2a6; border-color: var(--urucum); }
+#gente-lista-bloqueados li { display: flex; align-items: center; gap: 10px; }
+#gente-perfil .quem { display: flex; align-items: center; gap: 22px; padding: 4px 10px; } #gente-perfil .quem span { display: block; }
+#gente-perfil .desafio { display: grid; gap: 8px; padding: 10px 12px; border: 2px solid rgba(42, 21, 16, .45); border-radius: 3px; background: rgba(255, 240, 200, .35); }
+#gente-perfil .opcoes button { min-height: 44px; }
+#gente-perfil .botoes button { min-height: 48px; }
+#gente-conversa:not([hidden]) { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+#gente[data-vista="conversa"] { height: min(620px, 100dvh - 24px); overflow: hidden; }
+#gente-falas { flex: 1; min-height: 60px; overflow-y: auto; list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 6px; }
+#gente-falas > :first-child { margin-top: auto; }
+#gente-falas li { align-self: flex-start; max-width: 82%; padding: 6px 10px; border-radius: 3px 12px 12px 12px; background: #f7e7bd; overflow-wrap: anywhere; }
+#gente-falas .eu { align-self: flex-end; border-radius: 12px 3px 12px 12px; background: #d9b06a; }
+#gente-falas .vazio { align-self: center; background: none; } #gente-falas .indo { opacity: .7; }
+#gente-escreve { display: flex; gap: 8px; } #gente-escreve input { flex: 1; min-width: 0; min-height: 48px; }
+#gente-mostra { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+#gente-mostra b { font-weight: 400; }
+#convite { width: min(440px, calc(100vw - 24px)); }
+#convite[open] { display: grid; justify-items: center; gap: 10px; text-align: center; }
+#convite p { margin: 0; } #convite .rosto { width: 84px; } #convite .botoes { width: 100%; } #convite h2 { overflow-wrap: anywhere; }
+#sala-gente li > button { margin-left: auto; }
 dialog::backdrop { background: rgba(5, 4, 12, .72); }
 dialog h2 { font-size: 1.7rem; }
 #rom ul { list-style: none; padding: 0; display: grid; gap: 8px; }

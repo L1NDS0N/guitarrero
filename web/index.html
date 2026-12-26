@@ -56,7 +56,7 @@
   <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
 
-<div id="canto" data-in="menu" hidden><button type="button" id="abrir-torneio" class="precisa-rede" hidden>Torneios</button></div>
+<div id="canto" data-in="menu" hidden><button type="button" id="abrir-torneio" class="precisa-rede" hidden>Torneios</button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden>Jogadores</button></div>
 <button type="button" id="abrir-vida" data-in="menu" aria-haspopup="dialog" hidden></button>
 
 <button type="button" id="botao-pausa" data-in="jogo" aria-label="Pausar" hidden>II</button>
@@ -98,6 +98,7 @@
   <p id="fim-ranking" role="status"></p>
   <div class="botoes" id="fim-sala" hidden>
     <button type="button" id="fim-voltar" class="principal">Voltar pra sala</button>
+    <button type="button" id="fim-perfil" aria-haspopup="dialog" hidden>Ver perfil</button>
     <button type="button" id="fim-sair-sala">Sair</button>
   </div>
   <div class="botoes" id="fim-solo">
@@ -197,6 +198,32 @@
   <h2 id="galeria-titulo"></h2>
   <div id="rostos" role="group" aria-labelledby="galeria-titulo"></div>
   <button type="button" id="fechar-galeria" class="principal">Pronto</button>
+</dialog>
+
+<dialog id="gente" class="papel" aria-labelledby="gente-titulo">
+  <h2 id="gente-titulo">Jogadores</h2>
+  <div id="gente-fora" hidden>
+    <p>Veja quem está jogando pela internet, desafie por pontos, faça amigos e converse. Para isso o jogo precisa saber quem é você: é a mesma conta que guarda o seu progresso, sem senha e sem e-mail.</p>
+    <button type="button" id="gente-conta" class="principal">Guardar meu progresso</button>
+  </div>
+  <div id="gente-novo" hidden>
+    <p>Agora quem tem conta aparece na lista de jogadores. Os outros veem seu nome, seu rosto, suas conquistas, seus recordes nas músicas do jogo e se você está tocando. As suas músicas não aparecem.</p>
+    <p>Dá para mudar quando quiser, nesta tela.</p>
+    <div class="botoes"><button type="button" id="gente-aparecer" class="principal">Aparecer na lista</button><button type="button" id="gente-esconder">Ficar fora da lista</button></div>
+  </div>
+  <div id="gente-abas" class="opcoes" role="group" aria-label="O que ver"><button type="button" id="gente-lista-aba">Jogando agora</button><button type="button" id="gente-amigos-aba">Amigos</button></div>
+  <p id="gente-aviso" role="status"></p>
+  <div id="gente-lista" hidden><p id="gente-quantos"></p><ul id="gente-todos" aria-label="Quem está no jogo"></ul><button type="button" id="gente-mais" hidden>Ver mais</button></div>
+  <div id="gente-amigos" hidden><p id="gente-nenhum"></p><ul id="gente-lista-amigos" aria-label="Amigos"></ul><div id="gente-bloqueados" hidden><h3>Bloqueados</h3><ul id="gente-lista-bloqueados"></ul></div></div>
+  <div id="gente-perfil" hidden></div>
+  <div id="gente-conversa" hidden><ol id="gente-falas" role="log" aria-label="Conversa" tabindex="0"></ol>
+    <form id="gente-escreve"><input id="gente-texto" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="Mensagem"><button type="submit">Enviar</button></form><small id="gente-prazo"></small></div>
+  <div id="gente-pe" hidden><button type="button" role="switch" id="gente-mostra" aria-label="Aparecer na lista"><span>Aparecer na lista<small>Desligado, ninguém vê você nem desafia</small></span><b></b></button></div>
+  <button type="button" id="gente-voltar">Fechar</button>
+</dialog>
+<dialog id="convite" class="papel" aria-labelledby="convite-titulo" aria-describedby="convite-texto">
+  <span id="convite-rosto"></span><h2 id="convite-titulo"></h2><p id="convite-texto"></p><p id="convite-tempo"></p>
+  <div class="botoes"><button type="button" id="convite-sim" class="principal">Aceitar</button><button type="button" id="convite-nao">Agora não</button></div>
 </dialog>
 
 <dialog id="regras" class="papel" aria-labelledby="regras-titulo">

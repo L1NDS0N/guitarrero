@@ -58,7 +58,7 @@ const said = (kinds, s) => {                                // a frase saiu de u
 };
 let browser, base, srv;
 const HELLO = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/apresenta.json')));
-const SEEN = { diff: 1, lanes: 5, intro: true, tips: Object.keys(HELLO.tips) };         // o que fica guardado de quem já viu a apresentação e as dicas
+const SEEN = { diff: 1, lanes: 5, intro: true, folk: true, tips: Object.keys(HELLO.tips) };         // o que fica guardado de quem já viu a apresentação e as dicas
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
   mine.getStore()?.push(ctx);

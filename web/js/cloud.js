@@ -25,6 +25,8 @@ export class Cloud {
     if (this.s) this.#plan(1500);
   }
   get on() { return !!this.s; }
+  /** A chave deste aparelho, para se apresentar a quem joga pela internet (gente.js); nunca vai para a tela nem para um endereço. */
+  get key() { return this.s?.key ?? null; }
 
   #load() { try { const s = JSON.parse(localStorage[PLACE]); return s?.key && s.pack ? { ...s, pack: clean(s.pack), last: s.last ?? {} } : null; } catch { return null; } }
   #save() { try { localStorage[PLACE] = JSON.stringify(this.s); } catch { /* sem espaço: fica na memória até fechar */ } }

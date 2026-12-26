@@ -107,6 +107,7 @@ final class Studio {
             Transcriber.Mono m = d.decode(in, v -> p.at(v * 0.6f));
             final Item x = new Item();
             JSONObject c = Transcriber.run(m.out, m.n, LEAD, v -> p.at(0.6f + v * 0.4f));
+            if (!p.at(1)) throw new Transcriber.Refused("cancelada");
             x.id = "meu-" + Long.toString(System.currentTimeMillis(), 36) + Long.toString((long) (Math.random() * 46656), 36);
             x.title = title.isEmpty() ? "Sem nome" : title; x.artist = artist; x.tab = tab; x.src = src;
             x.length = (int) (m.n * 1000L / Transcriber.RATE) + LEAD;

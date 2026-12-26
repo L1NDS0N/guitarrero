@@ -62,6 +62,8 @@ public final class Check {
     }
 
     /** Um aparelho: tela virtual de largura vw. */
+    static boolean fresh;                                   // aparelho que nunca abriu o jogo
+    static final String TIPS = "wifi letras bloco voz acorde disco opcoes controle";
     static final class Phone implements Game.Host, Library.Files {
         final Map<String, String> prefs; final Fake snd = new Fake(); final Game g; final BufferedImage img;      // miniatura: rápido, e passa por todo o desenho
         final float vw; final File own;
@@ -69,6 +71,7 @@ public final class Check {
         int figures, planks;
         boolean snap;                                       // só a foto pinta o quintal
         Phone(float vw, Map<String, String> prefs, File own, boolean photo) throws Exception {
+            if (!fresh) { prefs.putIfAbsent("intro", "1"); prefs.putIfAbsent("tips", TIPS); prefs.putIfAbsent("diff", "1"); }      // o que fica guardado de quem já viu a apresentação e as dicas
             this.vw = vw; this.prefs = prefs; this.own = own;
             JSONObject where = new JSONObject(Library.text(asset("atlas.json")));
             Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../teste/atlas.png"))), new Bitmap(ImageIO.read(new File(assets, "../teste/turma.png"))), where,
@@ -1298,6 +1301,7 @@ public final class Check {
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "entrada": entrance(); break;
+                case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;

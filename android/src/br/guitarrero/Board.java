@@ -264,7 +264,7 @@ final class Board {
         return stage.wood(plank, vw);
     }
 
-    private void controls(Rules p, double now, boolean touch) {
+    void controls(Rules p, double now, boolean touch) {
         if (touch) for (int l = 0; l < pads.length; l++) {
             float[] b = pads[l];
             int k = PICK[idx(p.lanes)][l];

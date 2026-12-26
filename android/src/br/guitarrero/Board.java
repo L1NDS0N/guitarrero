@@ -280,7 +280,7 @@ final class Board {
     void hud(Rules p, double now, int len, long t, boolean touch, float fall, float open, boolean words, boolean calm) {
         hud.still = still;
         hud.props.step(now, p, calm);
-        hud.draw(p, now, len, mate, showBar, touch || pins, fall, open, t);
+        hud.draw(p, now, len, mate, showBar, touch || pins, pins, fall, open, t);
         if (!words) return;
         controls(p, now, touch);                            // por cima da cortina
         if (talk != null) { float x = talkX(), y = talkY(); a.circle(x, y, 21, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", x, y, 13, Art.CREAM, 0, false, false); a.face(mask, x - 19, maskY() - 19, 38); }

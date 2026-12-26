@@ -282,7 +282,7 @@ export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = fal
       drawZe(c, p, x1 - 140, 17.5 + up, ZE, now);
       if (use) { plate(c, x1 - 107, 176 + up, 54, now, still); bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
     }
-    if (mate) drawMate(c, p, mate, x0 + (few ? 60 : 5), (few ? 34 : 122) + up, 100);
+    if (mate) drawMate(c, p, mate, x0 + 5, (tall() ? 275 : few ? 178 : 122) + up, 100);       // em pé, embaixo da letra e dos recados
   }
   if (open < 1) shut(c, open);
   lintel(c);

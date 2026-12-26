@@ -265,8 +265,8 @@ final class Hud {
 
     static final float PAUSE_X = 24, PAUSE_Y = 49;          // centro do botão de pausa, a contar da direita
     static final float DALE_X = 36, DALE_Y = 392;           // em pé, a plaquinha da garrafa desce para perto do polegar: a contar da direita e de baixo
-    /** thumbs: os botões tomam os cantos de baixo, e as peças sobem, menores. fall: 0 fora da tela, 1 no lugar. open: cortina. */
-    void draw(Rules p, double now, int len, Board.Mate mate, boolean bar, boolean thumbs, float fall, float open, long t) {
+    /** thumbs: os botões, ou a esteira larga dos pinos (pins), tomam os cantos de baixo, e as peças sobem, menores. fall: 0 fora da tela, 1 no lugar. open: cortina. */
+    void draw(Rules p, double now, int len, Board.Mate mate, boolean bar, boolean thumbs, boolean pins, float fall, float open, long t) {
         float up = -(1 - soft(fall)) * 260, low = thumbs ? up : (1 - soft(fall)) * 130, w = openWidth();
         float pull = p.rock < 333 || props.drape > 0.02 ? w + (Math.min(w + 46, vw * 0.16f) - w) * soft(props.drape) : w;
         if (open >= 1) for (int s = 0; s < 2; s++) curtain(s == 1, pull);
@@ -283,7 +283,7 @@ final class Hud {
             if (p.duel) slots(p, vw - 8, (thumbs ? 74 : 92) + up, t);
             else if (thumbs) { ze(p, vw - 114, 17.5f + up, 0.19f, now); if (use) use(vw - 146, 128 + up, now); }
             else { ze(p, vw - 140, 17.5f + up, 0.2585f, now); if (use) use(vw - 107, 176 + up, now); }
-            if (mate != null) mate(p, mate, thumbs ? 60 : 5, (thumbs ? 34 : 122) + up, 100, t);
+            if (mate != null) mate(p, mate, thumbs && !pins ? 60 : 5, (H > vw ? 275 : pins ? 178 : thumbs ? 34 : 122) + up, 100, t);       // em pé, embaixo da letra e dos recados
         }
         if (open < 1) shut(open);
         lintel();

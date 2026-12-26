@@ -143,3 +143,15 @@ export function drawWood(at, half, near, far, v) {
 }
 export const yardCost = () => cost;
 export const yardGL = () => !!gl;
+
+// Quem está onde (shared/cena/web.c), na medida da tela de W x H: o número é o lugar do nome em shared/quintal.json
+const across = () => (W + 2 * side()) / (sw || 683), down = H / SH;
+export const crowd = {
+  at: (x, y) => cena.who_at(Math.round((x + side()) / across()), Math.round(y / down)),
+  glow: who => cena.glow(who),
+  poke: (who, near) => cena.poke(who, near),                  // near: 0 a câmera fica parada, 1 chega perto, 2 chega perto e põe no meio
+  box(who) {                                                // [x, y, largura, altura]; null: não está na tela
+    const [x, y, w, h] = new Float32Array(cena.memory.buffer, cena.box_at() + who * 16, 4);
+    return w > 0 ? [x * across() - side(), y * down, w * across(), h * down] : null;
+  },
+};

@@ -1,6 +1,7 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
-import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
+import { drawYard, loadYard, gpu, yardCost, yardGL, crowd } from './yard.js';
+import { Folk } from './folk.js';
 import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
 import { still } from './moonview.js';
@@ -46,6 +47,7 @@ const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
 const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
 const motion = new Motion(input, opt, store, touch);      // sacudir quebra a garrafa; inclinar, manche ou setas ondulam a nota longa
@@ -164,7 +166,7 @@ function walk(dx, dy) {
     const key = now?.id.startsWith('op-') ? now.id.slice(3) : 'diff', id = now?.dataset?.id;
     adjust(key, dx);
     if (id) $(`[data-id="${id}"]`)?.focus({ preventScroll: true });
-  } else (dx > 0 ? $('#abrir-vida') : list[0]).focus();     // o rosto fica no canto, à direita
+  } else (now?.id === 'abrir-quintal' || i < 0 && dx < 0 ? list[0] : dx > 0 ? $('#abrir-vida') : $('#abrir-quintal')).focus();     // o rosto fica no canto, à direita; o quintal, à esquerda
 }
 function back() { if (screen === 'musicas') show('menu'); }
 const onMenu = () => (screen === 'menu' || screen === 'musicas') && !document.querySelector('dialog[open]');
@@ -418,7 +420,7 @@ function beatOf(now) {
 
 function menuPad() {
   const { down } = input.pads();
-  if (!down) return;
+  if (!down || folk.pad(down)) return;
   if (onMenu()) {
     tips.offer($('#menu'), ['controle']);
     if (down & 0xf << 12) walk((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
@@ -444,7 +446,8 @@ function frame(t) {
     return editor.frame();
   }
   pace(t);
-  fit(yardGL() ? [$('#quintal'), canvas] : [canvas], screen !== 'jogo' && screen !== 'intro');
+  fit(yardGL() ? [$('#quintal'), canvas] : [canvas], !['jogo', 'intro', 'quintal'].includes(screen));
+  folk.step(t);
   const u = canvas.height / H;
   c.setTransform(u, 0, 0, u, side() * u, 0);
   c.clearRect(-side(), 0, W + 2 * side(), H);
@@ -1158,6 +1161,7 @@ try {
   const server = fetch(`${DATA}server.json`).then(r => r.json()).catch(() => ({}));
   const words = fetch(`${DATA}phrases.json`).then(r => r.json()).then(setPhrases);
   const hello = fetch(`${DATA}apresenta.json`).then(r => r.json());
+  const yardTexts = fetch(`${DATA}quintal.json`).then(r => r.json());
   const life = fetch(`${DATA}vida.json`).then(r => r.json());
   const nicks = fetch(`${DATA}nomes.json`).then(r => r.json()).then(perfil.setNames);
   [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(gpu($('#quintal'), sharp)).then(() => loadYard($('#quintal'))),
@@ -1166,6 +1170,7 @@ try {
   cat.texts = await hello;
   c = canvas.getContext('2d', { alpha: yardGL() });
   if (sharp) keepSharp();
+  folk = new Folk(await yardTexts, opt, () => (document.querySelector('dialog[open]') ? '' : screen), show, touch);
   setupIntro();
   vida = new Vida(await life, opt, store, cat);
   vida.setup($('#vida'), () => { drawBadge(); $('#apelido').value = vida.name; perfil.wear($('#rosto'), opt.pic); });
@@ -1180,4 +1185,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, crowd, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

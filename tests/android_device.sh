@@ -10,6 +10,7 @@ log() { adb logcat -d -v raw -s Guitarrero:I | tr -d '\r' | awk -v m="${MARCA:-.
 espera() { for _ in $(seq "$2"); do log | grep -qE "$1" && return 0; sleep 1; done; return 1; }
 foto() { adb exec-out screencap -p >"$OUT/$1.png"; }
 echo "Android $(adb shell getprop ro.build.version.sdk | tr -d '\r'), tela $(adb shell wm size | tail -1 | tr -d '\r')"
+API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 adb uninstall $P >/dev/null 2>&1
 adb install "$APK" >/dev/null || { no "instalar"; exit 1; }
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -103,6 +104,23 @@ caiu 'sair e voltar'
 # Tela "Configurar controle", só para a foto. Opções é a quinta linha, ou a sexta com o Ranking, que só existe com servidor (Game.optionsLine)
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
 grep -q '"url": *""' "$(dirname "$0")/../shared/server.json" && Y=157 || Y=179
-toque 100 $Y; sleep 2; foto opcoes; toque 63 212; sleep 2; foto controle
+toque 100 $Y; sleep 2; foto opcoes; toque 63 $([ "$API" -ge 24 ] && echo 191 || echo 212); sleep 2; foto controle      # com câmera, há mais uma fila de botões
 caiu 'configurar controle'
+
+# Tocar com a mão, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
+if [ "$API" -ge 24 ]; then
+  MARCA=.
+  adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
+  adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
+  toque 100 68; sleep 2; toque 417 185; sleep 4; foto mao-convite
+  adb shell input keyevent TAB; adb shell input keyevent ENTER                 # Ligar a câmera
+  if espera '^MAO ligada' 90; then
+    ok "mão: $(log | grep '^MAO ligada' | tail -1)"; sleep 6; foto mao-ajuste
+    adb shell input keyevent BACK; sleep 2; foto mao-musicas
+    toque 370 222
+    espera '^PLAY ' 40 && ok "mão: $(log | grep '^MAO partida' | tail -1)" || no "com a mão, a partida não começou"
+    sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
+  else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v raw -s Guitarrero:V | grep -E 'MAO|mão|ERRO' | tail; fi
+  caiu 'tocar com a mão'
+fi
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

@@ -105,6 +105,8 @@ O menu e o quintal são os do PS1, com os desenhos em alta: a turma é de mamule
 versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
 Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
 
+Em teste, **Opções > Afinar a voz** mostra a nota que você canta, ao vivo, e mede com estalos o atraso do microfone. É o começo do canto. O microfone só liga no seu toque, desliga ao sair, e nada é gravado nem enviado.
+
 | No celular, com os dois polegares | Sala na mesma Wi-Fi |
 |---|---|
 | <img src="docs/celular.jpg" alt="Jogo no celular, com botões entalhados nas laterais"> | <img src="docs/sala-wifi.jpg" alt="Sala na Wi-Fi com duas pessoas, música, modo, trilhas e dificuldade"> |

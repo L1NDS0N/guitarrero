@@ -45,6 +45,7 @@ public final class Check {
 
     static File assets, out;
     static String server;
+    static Mic ear;                                         // null: aparelho sem microfone
     static File vault;                                      // arquivo da conta; null: aparelho sem ela
     static void must(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
 
@@ -105,6 +106,7 @@ public final class Check {
             img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
         }
         boolean sensing; public void motion(boolean on) { sensing = on; }
+        final Mic mic = ear; public Mic mic() { return mic; }
         boolean locked; Lan.Wifi wifi;                      // com ela, aparece a sala na Wi-Fi
         public Lan.Wifi wifi() { return wifi; }
         void join() { wifi = new Lan.Wifi() { public String ip() { return "127.0.0.1"; } public void lock(boolean on) { locked = on; } }; }
@@ -1537,6 +1539,7 @@ public final class Check {
                 case "controle": PadsCheck.all(); break;
                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); break;
                 case "gestos": TiltCheck.all(new File(new File(a[3]).getParentFile(), "gestos.json")); break;
+                case "voz": PitchCheck.all(new File(new File(a[3]).getParentFile(), "voz.json")); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

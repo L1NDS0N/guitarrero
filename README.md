@@ -95,7 +95,8 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 ## No Android
 
 `dist/guitarrero.apk` tem menos de 2 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
-(1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power.
+(1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power,
+ou sacuda o aparelho, ou aperte os dois botões de volume juntos. Numa nota longa, incline o aparelho para os lados (ou use o manche) e a corda ondula.
 Dá também para tocar com guitarrinha de videogame e, do Android 6 em diante, com teclado ou bateria MIDI no USB: em **Opções > Configurar controle**,
 aperte cada cor na ordem pedida, e o jogo guarda o mapa de cada aparelho. As guitarras com fio de Xbox 360 (X-plorer e Rock Band) já vêm prontas. Não precisa palhetar;
 incline a guitarra ou aperte Select para o Star Power.

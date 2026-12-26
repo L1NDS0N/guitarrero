@@ -116,3 +116,5 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `.github/workflows/build.yml` + `tools/next_version.sh`: release automática na `main` pelos prefixos dos commits
 - `tests/headless.py` frontend libretro mínimo: roteiro de botões, screenshots, TTY
 - Textos em C usam Latin-1 (`\xEA` = ê), igual à fonte e ao `SONGS.BIN`.
+- Gestos na partida (#44): `web/js/tilt.js` = `Tilt.java` (acelerômetro, manche e setas -> `bend`, a ondulação da nota longa, e `take()`, o tranco que quebra a garrafa; séries sintéticas em `tests/tilt_test.mjs`). Só desenho e comando: não mexe em pontos nem no quanto a garrafa enche.
+  Sensor em `motion.js` e `DeviceMotion.java`, ligado só com a música tocando; os dois volumes juntos em `Volume.java`; o comando que aparece sob o DALE em `cue.js` = `Cue.java`. O manche é lido só em `input.tilt` (`input.js`) e em `Game.stick`; lua cobrando o manche (#22) passa `taken` em `step`

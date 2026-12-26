@@ -380,7 +380,7 @@ const cases = {
     const moons = on => p.waitForFunction(on => guitarrero.moons.on === on, on, { timeout: 5000 });
     await p.evaluate(() => { window.on = false; }); await moons(false);        // o controle saiu
     await p.evaluate(() => { window.on = true; }); await moons(true);
-    await p.evaluate(() => { window.rest = true; }); await p.keyboard.press('KeyF'); await moons(false);      // no teclado, com o controle largado
+    await p.evaluate(() => { window.rest = true; }); await p.keyboard.press('KeyS'); await moons(false);      // no teclado, com o controle largado
     return [p, `duas de três, ${s.hits} notas sem erro`];
   },
   async celular() {                                         // toque na esteira, tela de celular deitada e em pé
@@ -1346,6 +1346,7 @@ const cases = {
     await p.waitForTimeout(400);
     await shot(p, 'resumo');
     assert.deepStrictEqual(await tidy(p, '#fim'), [], 'resumo');
+    assert.deepStrictEqual(await p.evaluate(() => { const f = document.querySelector('#fim'); return [f.scrollHeight - f.clientHeight > 1, f.clientHeight, f.scrollHeight]; }).then(l => l[0] ? l : []), [], 'na tela cheia cabe sem rolar');
     const got = await p.evaluate(() => ({ hits: guitarrero.play.hits, all: guitarrero.play.notes.length, failed: guitarrero.play.failed, o: JSON.parse(localStorage.vida), worst: document.querySelector('#fim .cores .pior small')?.textContent, text: document.querySelector('#fim').textContent }));
     assert(!got.failed && got.hits < got.all, JSON.stringify(got));
     assert.strictEqual(got.worst, 'roxo'); assert.match(got.text, /Bode Arretado/); assert.match(got.text, /Tarde [1-9]/); assert.match(got.text, /Trecho mais difícil/);

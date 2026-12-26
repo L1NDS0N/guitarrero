@@ -775,12 +775,14 @@ public final class Check {
         while (p.t < t0 + 2350) p.step(16);
         p.shot("entrada-cortina");
         while (!p.snd.on) p.step(16);
-        must(Math.abs(p.t - t0 - Entrance.PRE) < 60, "o som começou " + (p.t - t0) + " ms depois, e não " + Entrance.PRE);
-        while (p.snd.pos < 1000) p.step(16);
+        must(Math.abs(p.t - t0 - p.snd.pos - p.g.enter.pre) < 60, "o som começou " + (p.t - t0 - p.snd.pos) + " ms depois, e não " + p.g.enter.pre);
+        while (p.snd.pos < p.g.enter.clear - 1000) p.step(16);
         p.shot("entrada-tres");
-        must(p.g.enter.fall == 1 && p.g.enter.open == 1 && p.g.enter.words, "as peças não chegaram ao lugar antes da primeira nota");
+        while (p.snd.pos < p.g.enter.clear) p.step(16);
+        must(p.g.enter.fall == 1 && p.g.enter.open == 1 && p.g.enter.words && p.g.enter.countAt(p.snd.pos) == 0, "a esteira não ficou livre antes da primeira nota");
+        p.shot("entrada-livre");
         p.g.restart(); p.step(16);
-        must(p.snd.on && p.g.enter.kind == Entrance.AGAIN && p.g.enter.plaza == 0 && p.g.enter.open < 1, "recomeço com a praça");
+        must(p.g.enter.kind == Entrance.AGAIN && p.g.enter.plaza == 0 && p.g.enter.open < 1, "recomeço com a praça");
         p.shot("entrada-recomeco");
         for (int i = 0; i < 45; i++) p.step(16);
         must(p.g.enter.open == 1, "a cortina do recomeço passou de 0,6 s");
@@ -793,14 +795,14 @@ public final class Check {
         long t1 = q.t;
         q.tap(q.vw - Hud.PAUSE_X, Hud.PAUSE_Y);             // sem botão de pausa ainda: o toque ali também pula
         must(q.g.screen == Game.Screen.PLAY && !q.g.enter.canSkip() && q.g.enter.plaza == 0 && q.g.rules.misses == 0, "o toque não pulou a entrada");
-        while (!q.snd.on) q.step(16);
-        must(q.t - t1 < Entrance.PRE - Entrance.OPENS + 80, "depois de pular, o som demorou " + (q.t - t1) + " ms");
+        while (!q.snd.on || q.snd.pos < 0) q.step(16);
+        must(q.t - t1 < q.g.enter.pre - Entrance.OPENS + 80, "depois de pular, o som demorou " + (q.t - t1) + " ms");
 
         Phone c = new Phone(800, new HashMap<>(Map.of("calm", "1")), null, false);
         c.step(16);
         c.g.open("coco-do-lobisomem", 3, 5, 1);
         c.until(() -> c.g.screen == Game.Screen.PLAY, 16, "abrir");
-        must(c.snd.on && c.g.enter.kind == Entrance.FADE && c.g.enter.plaza == 0, "Menos movimento com a entrada inteira");
+        must(c.g.enter.kind == Entrance.FADE && c.g.enter.plaza == 0 && c.g.enter.pre <= Entrance.COUNT + 100, "Menos movimento com a entrada inteira");
         c.g.restart(); c.step(16);
         Phone b = new Phone(800, new HashMap<>(), null, false);
         b.step(16);
@@ -810,7 +812,7 @@ public final class Check {
         must(b.g.screen == Game.Screen.PAUSE && !b.snd.on, "voltar na entrada tem de pausar");
         b.g.key(Game.Key.BACK); b.step(16); b.step(16);
         must(b.g.screen == Game.Screen.PLAY && b.snd.on && b.g.enter.kind == Entrance.NONE, "a pausa na entrada não voltou à música");
-        System.out.println("  ok   entrada: som " + Entrance.PRE + " ms depois, pula no toque, recomeço curto e menos movimento");
+        System.out.println("  ok   entrada: som " + p.g.enter.pre + " ms depois no recomeço, pula no toque, recomeço curto e menos movimento");
     }
 
     /** Aparelho lento: 8 quadros por segundo, toques até 60 ms fora do tempo. A hora do toque é que vale. */
@@ -867,7 +869,7 @@ public final class Check {
         p.tap(side + 40, 333);                                                                   // Tocar
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar");
         must("songs/coco-do-lobisomem.ogg".equals(p.snd.loaded), "áudio " + p.snd.loaded);
-        for (int i = 0; i < 100; i++) p.step(33);
+        for (int i = 0; i < 130; i++) p.step(33);
         double at = p.snd.pos;
         p.tap(vw - Hud.PAUSE_X, Hud.PAUSE_Y);
         must(p.g.screen == Game.Screen.PAUSE && !p.snd.on, "pausa");
@@ -1524,6 +1526,7 @@ public final class Check {
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "entrada": entrance(); break;
+                case "largada": EntranceCheck.run(new File(new File(a[3]).getParentFile(), "largada.json")); break;
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;

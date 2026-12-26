@@ -201,6 +201,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         game.stage(gl);
         long from = SystemClock.elapsedRealtime() + 500;                             // os primeiros quadros são lentos em qualquer aparelho
         int seen = 0;
+        boolean plaza = false;
         long mark = SystemClock.elapsedRealtime(), busy = 0;
         int n = 0;
         while (running) {
@@ -225,10 +226,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 break;
             }
             long end = SystemClock.elapsedRealtime();
+            if (plaza && !game.plaza()) { from = end; seen = 0; }   // a medida recomeça quando a esteira aparece, e dá tempo de trocar antes das notas
+            plaza = game.plaza();
             if (gl != null && level < SHARP.length - 1 && end > from && ++seen > 0 && end - from >= 700) {
                 long fps = seen * 1000 / (end - from);
                 if (fps < 15) lighter(SHARP.length - 1);    // engasgando: não espera a medida completa, senão a música engasga junto
-                else if (end - from >= 1500 && fps < (level < 2 ? 40 : 25)) lighter(fps < 25 ? Math.max(2, level + 1) : level + 1);
+                else if (!plaza && end - from >= 1500 && fps < (level < 2 && !game.flowing() ? 40 : 25)) lighter(fps < 25 ? Math.max(2, level + 1) : level + 1);
                 if (end - from >= 1500 || fps < 15) { from = end + 300; seen = 0; }
             }
             long spare = 15 - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60

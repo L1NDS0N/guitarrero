@@ -165,3 +165,18 @@ test('servidor dorme ou reinicia: tentativas, vagas e chave continuam, e a seman
   assert.strictEqual((await (await player(srv, 'Zé', a.key)).ask({ t: 'cup-top', ever: true }, 'cup-top')).list.reduce((s, p) => s + p.points, 0), (await b.box.find(m => m.t === 'cup-top')).list.reduce((s, p) => s + p.points, 0), 'fechar de novo não soma outra vez');
   await srv.close(); rmSync(file, { force: true });
 });
+
+test('banco fora do ar ao ligar: ninguém joga nem perde placar até a leitura dar certo', async () => {
+  const real = await openDb('file::memory:'), read = real.weekTries, key = 'a'.repeat(32), T = at(0, 9);
+  let down = 3;                                            // ao ligar, na primeira batida e no minuto seguinte
+  await real.weekGo(weekOf(T).id, { id: 'velha', stage: 'd0.0', person: (await import('node:crypto')).createHash('sha256').update(key).digest('hex').slice(0, 32), name: 'Zé', pic: null, start: T - 1000 });
+  real.weekTries = async w => { if (down-- > 0) throw new Error('banco fora'); return read(w); };
+  const srv = await stage({ time: T, db: real }), joining = player(srv, 'Zé', key);
+  await wait(60);
+  const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`), box = []; ws.on('message', d => box.push(JSON.parse(d))); await new Promise(ok => ws.once('open', ok));
+  ws.send(JSON.stringify({ t: 'week-go', key, name: 'Zé', k: 0 })); ws.send(JSON.stringify({ t: 'week-end', id: 'velha', key }));
+  await wait(60); assert.deepStrictEqual(box.map(m => m.t), ['err']); assert.match(box[0].text, /ainda estão abrindo/);
+  srv.time += 6e4; await wait(60); srv.time += 6e4;
+  assert.strictEqual((await joining).week.list[0].left, 2, 'a tentativa gasta continua gasta, contada uma vez');
+  await new Promise(ok => { ws.once('close', ok); ws.close(); }); await srv.close();
+});

@@ -34,16 +34,19 @@ const dice = s => k => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15,
 
 export class Week {
   constructor({ db, rules, clock = Date.now, beat = 1000 }) {
-    Object.assign(this, { db, clock, rules: { ...RULES, ...rules }, eyes: new Set(), weeks: new Map(), last: null, stale: false, ips: new Map() });
+    Object.assign(this, { db, clock, rules: { ...RULES, ...rules }, eyes: new Set(), weeks: new Map(), ready: false, last: null, stale: false, ips: new Map() });
     this.timer = setInterval(() => this.#tick(), beat);
   }
 
-  /** Lê a semana de agora e fecha as que acabaram com o servidor dormindo. */
-  async load() {
+  /** Lê a semana de agora e fecha as que acabaram com o servidor dormindo. Enquanto não consegue, ninguém joga: sem a leitura, as tentativas usadas voltariam. */
+  load() { return this.loading ??= this.#load().finally(() => { this.loading = null; }); }
+  async #load() {
+    this.weeks.clear();
     const now = this.clock(), id = weekOf(now, this.rules).id;
     for (const w of await this.db.weekOpen()) if (w < id) { await this.#read(w); await this.#close(this.weeks.get(w)); this.weeks.delete(w); }
     await this.#read(id);
     this.last = await this.db.weekLast();
+    this.ready = this.stale = true;
   }
   async #read(id) { const w = this.#week(id); for (const x of await this.db.weekTries(id)) this.#put(w, x); }
   #week(id) {
@@ -127,6 +130,7 @@ export class Week {
   async #prize(conn) { conn.crown = !!conn.week && await this.db.weekStar(conn.week).catch(e => { console.error('semana:', e.message); return false; }); }
 
   #show(conn) {
+    if (!this.ready) return conn.err('semana', 'Os torneios ainda estão abrindo. Espere um minuto.');
     const now = this.clock(), w = this.#week(weekOf(now, this.rules).id), me = conn.week, { tries, spots, star, daily, spare } = this.rules;
     const phase = now < w.sunday ? 'dias' : now < w.id ? 'final' : 'fim', day = Math.floor((now - w.start) / DAY), face = p => w.people.get(p);
     const m = { t: 'week', now, phase, day, tries, spots, star, count: daily.length, midnight: w.start + DAY, end: w.id, next: w.next, last: this.last, ...(conn.crown && { crown: true }) };
@@ -153,6 +157,7 @@ export class Week {
   /** Gasta uma tentativa. k: qual dos torneios do dia; no domingo não conta. */
   async go(conn, { key, k }, name, pic) {
     const now = this.clock(), w = this.#week(weekOf(now, this.rules).id), person = this.#person(key), no = text => conn.err('semana', text);
+    if (!this.ready) return no('Os torneios ainda estão abrindo. Espere um minuto.');
     if (!person) return no('Este aparelho não conseguiu se identificar. Abra a tela dos torneios de novo.');
     if (now >= w.id) return no('A semana já terminou. A próxima começa na segunda-feira.');
     let stage, limit;
@@ -188,6 +193,7 @@ export class Week {
   }
   /** Fim de uma tentativa. O aparelho repete o pedido até ter resposta: o que já entrou responde igual. */
   async end(conn, m) {
+    if (!this.ready) return;                               // sem resposta, o aparelho pede de novo
     const now = this.clock(), person = this.#person(m.key), w = [...this.weeks.values()].find(v => v.all.has(m.id)), x = w?.all.get(m.id), no = text => conn.send({ t: 'week-done', id: m.id, ok: false, text });
     if (!x || x.person !== person) return no('Essa partida não vale para o torneio.');
     if (x.at === null) {
@@ -207,7 +213,9 @@ export class Week {
   /* ---------------------------------------------- o tempo passando */
 
   #tick() {
-    const now = this.clock(), { id } = weekOf(now, this.rules), w = this.#week(id), slot = Math.floor(now / 6e4);
+    const now = this.clock(), slot = Math.floor(now / 6e4);
+    if (!this.ready) { if (this.slot !== slot) { this.slot = slot; this.load().catch(e => console.error('semana:', e.message)); } return; }
+    const { id } = weekOf(now, this.rules), w = this.#week(id);
     for (const v of this.weeks.values()) if (now >= v.id && !v.closed) this.#close(v).then(() => { this.stale = true; if (v.id !== id) this.weeks.delete(v.id); }).catch(e => { v.closed = false; console.error('semana:', e.message); });
       else if (v.closed && v.id !== id) this.weeks.delete(v.id);
     if (this.slot !== slot || w !== this.now) { this.slot = slot; this.now = w; this.stale = true; }      // prazos caem em minuto cheio

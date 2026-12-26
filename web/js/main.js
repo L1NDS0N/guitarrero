@@ -42,7 +42,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, chat: true, folk: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
 
@@ -236,7 +236,7 @@ const OPTIONS = [                                           // chave, nome, expl
   ['bar', 'Barra de notas', 'O que você já tocou, no topo'], ['lyrics', 'Letra', 'Os versos no tempo da música'],
   ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
   ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', 'Na batida, no erro e nas viradas'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
-  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'], ['chat', 'Chat', 'Conversa escrita com os amigos'],
+  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'],
   ...touch ? [['split', 'Só com os polegares', 'Duas notas juntas, uma de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
 function drawOptions() {
@@ -249,13 +249,12 @@ function setupOptions() {
   $('#opcoes-lista').replaceChildren(...OPTIONS.map(([k, name, help]) => {
     const b = document.createElement('button'), t = document.createElement('span'), h = document.createElement('small'), v = document.createElement('b');
     b.type = 'button'; b.dataset.opt = k; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', name); b.title = help;
-    t.textContent = name; h.textContent = help; t.append(h); b.append(t, v); b.hidden = k === 'vroom' || k === 'chat';      // aparecem com o on-line
+    t.textContent = name; h.textContent = help; t.append(h); b.append(t, v); b.hidden = k === 'vroom';      // aparece com o on-line (voice.js)
     b.onclick = () => {
       opt[k] = !opt[k];
       store();
       drawOptions();
       if (k === 'vroom') voice.apply();
-      if (k === 'chat') net.send({ t: 'me-set', chat: opt.chat });
       if (k === 'buzz' && opt.buzz) input.buzz(120, 0.8);
       if (k === 'hum' && opt.hum && opt.buzz) input.buzz(600, HUM);
       if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []); }
@@ -821,10 +820,9 @@ function setupNet(url) {
   $('#sala-sair').onclick = $('#fim-sair-sala').onclick = leaveRoom;
   $('#fim-voltar').onclick = () => { if (!room && !match) cups.open(); else if (room && !match) { const again = room.mode === 'desafio' && room.players.length > 1; show('sala'); drawRoom(); if (again && !room.players[room.you].ready) $('#sala-pronto').click(); } };
   setupCloud(url);
-  gente = new Gente({ net, opt, cat, store, vida, cloud: () => cloud, wake: () => snd.wake(), options: drawOptions, song: () => (sel && !sel.own ? sel : null), free: () => !match && !trial && !room && !ending && ['menu', 'musicas', 'fim'].includes(screen) });
+  gente = new Gente({ net, opt, cat, store, vida, cloud: () => cloud, wake: () => snd.wake(), song: () => (sel && !sel.own ? sel : null), free: () => !match && !trial && !room && !ending && ['menu', 'musicas', 'fim'].includes(screen) });
   net.hello = () => gente.hello();
   $('#nuvem').addEventListener('close', () => gente.notice());
-  $('#opcoes-lista [data-opt=chat]').hidden = false;
   if (opt.name || cloud.on) { net.connect(); gente.same(); }                     // já deixa o servidor acordado para o ranking
 }
 

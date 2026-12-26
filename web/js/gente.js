@@ -9,19 +9,19 @@ const num = n => n.toLocaleString('pt-BR');
 const when = t => { const d = new Date(t), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? h : `${d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')} ${h}`; };
 
 export class Gente {
-  folk = new Folk(); #ui; #view = 'lista'; #tab = 'lista'; #said = ''; #sent = ''; #sure = null; #c = 0; #look = 0; #retry = 0; #want = null; #pick = null; #busy = false;
+  folk = new Folk(); #ui; #view = 'lista'; #tab = 'lista'; #said = ''; #sent = ''; #sure = null; #c = 0; #look = 0; #retry = 0; #want = null; #pick = null; #busy = false; #alone = false;
   /** ui: { net, opt, cat, store, vida, cloud, wake, free, song } — free(): dá para mostrar um convite agora; song(): a música da casa em foco */
   constructor(ui) {
     this.#ui = ui;
     $('#abrir-gente').hidden = false;
     $('#abrir-gente').onclick = () => this.open();
     $('#gente-lista-aba').onclick = () => this.go('lista'); $('#gente-amigos-aba').onclick = () => this.go('amigos');
-    $('#gente-voltar').onclick = () => (this.#view === 'lista' || this.#view === 'amigos' || !this.folk.id ? $('#gente').close() : this.go(this.#view === 'conversa' && this.folk.who ? 'perfil' : this.#tab));
-    $('#gente').addEventListener('close', () => { clearInterval(this.#look); this.folk.talk = null; this.#say(''); });
-    $('#gente').addEventListener('cancel', e => { if (['perfil', 'conversa'].includes(this.#view)) { e.preventDefault(); $('#gente-voltar').click(); } });
+    $('#gente-voltar').onclick = () => (this.#alone && this.#view === 'perfil' || this.#view === 'lista' || this.#view === 'amigos' || !this.folk.id ? $('#gente').close() : this.go(this.#view === 'conversa' && this.folk.who ? 'perfil' : this.#tab));
+    $('#gente').addEventListener('close', () => { clearInterval(this.#look); this.#alone = false; this.folk.talk = null; this.#say(''); });
+    $('#gente').addEventListener('cancel', e => { if (this.#view === 'conversa' || this.#view === 'perfil' && !this.#alone) { e.preventDefault(); $('#gente-voltar').click(); } });
     $('#gente-conta').onclick = () => { $('#gente').close(); $('#abrir-nuvem').click(); };
     $('#gente-aparecer').onclick = () => this.#agree(true); $('#gente-esconder').onclick = () => this.#agree(false);
-    $('#gente-mostra').onclick = () => ui.net.send({ t: 'me-set', show: !this.folk.show });
+    $('#gente-mostra').onclick = () => ui.net.send({ t: 'me-set', show: !this.folk.show }); $('#gente-chat').onclick = () => ui.net.send({ t: 'me-set', chat: !this.folk.chat });
     $('#gente-escreve').onsubmit = e => { e.preventDefault(); this.#write(); };
     $('#convite-sim').onclick = () => { const d = this.folk.dare; ui.wake(); $('#convite').close('sim'); if (d) ui.net.send({ t: 'dare-back', id: d.id, on: true }); };
     $('#convite-nao').onclick = () => $('#convite').close('');
@@ -36,7 +36,7 @@ export class Gente {
   /** O cumprimento que abre a conexão; nulo se a pessoa não tem conta ou ainda não leu o aviso. */
   hello() {
     const { opt, vida, cloud } = this.#ui, key = cloud()?.key;
-    return key && opt.folk ? { t: 'me', key, name: opt.name || vida.name, pic: opt.pic, chat: opt.chat, ...this.#want ?? {} } : null;
+    return key && opt.folk ? { t: 'me', key, name: opt.name || vida.name, pic: opt.pic, ...this.#want ?? {} } : null;
   }
   /** A conta, o nome ou o rosto podem ter mudado: apresenta-se de novo se preciso. */
   same() {
@@ -78,18 +78,17 @@ export class Gente {
     if (view === 'perfil' || view === 'conversa') $('#gente-voltar').focus({ preventScroll: true });
   }
   /** O perfil de alguém da sala ou do resultado. */
-  see(id) { if (!this.open_) $('#gente').showModal(); this.go('perfil', id); }
+  see(id) { if (!this.open_) { $('#gente').showModal(); this.#alone = true; } this.go('perfil', id); }
 
   /* ---------------------------------------------- do servidor */
 
   got(m) {
-    const { net, opt, store } = this.#ui, f = this.folk, back = m.t === 'said' && m.err && f.talk?.wait.find(w => w.c === m.c), text = f.got(m, performance.now());
+    const { net } = this.#ui, f = this.folk, back = m.t === 'said' && m.err && f.talk?.wait.find(w => w.c === m.c), text = f.got(m, performance.now());
     if (back) $('#gente-texto').value ||= back.text;           // não saiu: volta para onde foi escrita
     if (m.t === 'me') {
       if (m.id) {
         if (this.#want && this.#want.show !== m.show) net.send({ t: 'me-set', ...this.#want });       // já tinha perfil de outro aparelho: vale o que escolheu agora
         this.#want = null; this.#busy = false; this.at(document.body.dataset.tela);
-        if (opt.chat !== m.chat) { opt.chat = m.chat; store(); this.#ui.options(); }
         if (this.open_ && !f.list) this.go(this.#tab); else if (this.open_) this.draw();
       } else if (this.open_) { this.#say('A conta deste aparelho não foi reconhecida. Abra Meu progresso, nas Opções.'); this.draw(); }
     }
@@ -138,16 +137,16 @@ export class Gente {
     see('#gente-abas', v === 'lista' || v === 'amigos');
     $('#gente-lista-aba').setAttribute('aria-pressed', v === 'lista'); $('#gente-amigos-aba').setAttribute('aria-pressed', v === 'amigos');
     $('#gente-amigos-aba').textContent = f.news ? `Amigos (${f.news})` : 'Amigos';
-    see('#gente-lista', v === 'lista'); see('#gente-amigos', v === 'amigos'); see('#gente-perfil', v === 'perfil'); see('#gente-conversa', v === 'conversa'); see('#gente-pe', v === 'lista');
+    see('#gente-lista', v === 'lista'); see('#gente-amigos', v === 'amigos'); see('#gente-perfil', v === 'perfil'); see('#gente-conversa', v === 'conversa'); see('#gente-pe', v === 'lista' || v === 'amigos');
     box.dataset.vista = v;
     $('#gente-titulo').textContent = v === 'conversa' && f.talk ? f.talk.name : v === 'perfil' && f.who ? f.who.name : 'Jogadores';
-    $('#gente-voltar').textContent = ['perfil', 'conversa'].includes(v) ? 'Voltar' : 'Fechar';
+    $('#gente-voltar').textContent = v === 'conversa' || v === 'perfil' && !this.#alone ? 'Voltar' : 'Fechar';
     if (v === 'chama' && !this.#said) this.#say('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
+    for (const [id, on] of [['#gente-mostra', f.show], ['#gente-chat', f.chat]]) { $(id).setAttribute('aria-checked', on); $(`${id} b`).textContent = on ? 'Ligado' : 'Desligado'; }
     if (v === 'lista') {
       $('#gente-quantos').textContent = f.list ? people(f.total, f.show) : 'Procurando...';
       $('#gente-todos').replaceChildren(...(f.list ?? []).map(p => this.#row(p, line(p), () => this.go('perfil', p.id))));
       see('#gente-mais', f.list && f.total > f.list.length); $('#gente-mais').onclick = () => { clearInterval(this.#look); net.send({ t: 'people', at: f.list.length }); };
-      $('#gente-mostra').setAttribute('aria-checked', f.show); $('#gente-mostra b').textContent = f.show ? 'Ligado' : 'Desligado';
     }
     if (v === 'amigos') {
       $('#gente-nenhum').textContent = f.friends.length ? '' : 'Ninguém ainda. Abra o perfil de quem está jogando e toque em Adicionar amigo.';
@@ -198,7 +197,7 @@ export class Gente {
     log.dataset.id = t.id;
     log.replaceChildren(...t.list.map(m => el('li', m.me ? 'eu' : '', el('span', '', m.text), el('small', '', `${m.me ? 'Você' : t.name}, ${when(m.at)}`))), ...t.wait.map(w => el('li', 'eu indo', el('span', '', w.text), el('small', '', 'Enviando...'))));
     if (!t.list.length && !t.wait.length) log.append(el('li', 'vazio', 'Nenhuma mensagem. Diga oi!'));
-    $('#gente-prazo').textContent = !this.folk.chat ? 'Seu chat está desligado nas Opções.' : t.off ? `${t.name} desligou o chat.` : `Cada mensagem some ${DAYS} dias depois de enviada. Conversa denunciada pode ser lida por quem cuida do jogo e fica guardada por 30 dias.`;
+    $('#gente-prazo').textContent = !this.folk.chat ? 'Seu chat está desligado.' : t.off ? `${t.name} desligou o chat.` : `Cada mensagem some ${DAYS} dias depois de enviada. Conversa denunciada pode ser lida por quem cuida do jogo e fica guardada por 30 dias.`;
     if (end) log.scrollTop = log.scrollHeight;
   }
   #write() {

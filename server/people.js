@@ -245,7 +245,7 @@ export class People {
     if (!text) return;
     const q = await this.#find(p, m.id);
     if (!q || p.friends.get(q.conta) !== 'yes') return no('amigo', 'A conversa particular é só entre amigos.');
-    if (!p.chat) return no('chat', 'Seu chat está desligado nas Opções.');
+    if (!p.chat) return no('chat', 'Seu chat está desligado.');
     if (!q.chat) return no('chat', `${q.name} desligou o chat.`);
     if (!this.quota.say.take(p.conta, now)) return no('calma', 'Muitas mensagens seguidas. Espere um pouco.');
     const [a, b] = duo(p.conta, q.conta), r = await this.#run('INSERT INTO mensagens (a, b, who, text, at) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM amigos WHERE a = ? AND b = ? AND ok = 1)', a, b, p.conta, text, now, a, b);

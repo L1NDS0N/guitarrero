@@ -1139,6 +1139,30 @@ const cases = {
     const p = await open();
     return [p, (await import('./edit_test.mjs')).check()];
   },
+  async 'por artista'() {                                   // músicas que chegaram sem gênero: lê do som guardado, e cada uma cai na aba sozinha
+    (await import('./tags_test.mjs')).check();
+    const p = await open(''), names = () => p.evaluate(() => { return [...document.querySelectorAll('#estudio-lista select')].map(s => s.selectedOptions[0].textContent); });
+    await p.evaluate(async chart => {
+      const s = await import('/js/studio.js'), f = (id, t) => [...new TextEncoder().encode(id), 0, 0, 0, t.length + 1, 0, 0, 0, ...new TextEncoder().encode(t)];
+      for (const [i, [artist, genre, tab]] of [['OS PARALAMAS', 'Hard Rock'], ['Os Paralamas', 'Forró'], ['Outra', 'Grunge'], ['Os Paralamas', 'Rock', 'Festa']].entries()) {
+        const body = [...f('TPE1', artist), ...f('TCON', genre.replace('ó', 'o'))], x = await s.receive({ file: `${i}.mp3|1`, ms: 50000, title: `Música ${i}`, artist: '' }, new Blob([new Uint8Array([73, 68, 51, 3, 0, 0, 0, 0, 0, body.length, ...body, ...Array(20).fill(0)])]), chart, i);
+        await s.save({ ...x, tab: tab ?? 'Minhas músicas' });
+      }
+    }, JSON.parse(fs.readFileSync(path.join(SONGS, 'charts/coco-do-lobisomem.json'))));
+    await p.reload(); await p.getByRole('button', { name: 'Minhas Músicas' }).click();
+    const want = async w => { for (const end = Date.now() + 15000; JSON.stringify(await names()) !== JSON.stringify(w);) { assert(Date.now() < end, JSON.stringify(await names())); await p.waitForTimeout(100); } };
+    await want(['OS PARALAMAS (sozinha)', 'OS PARALAMAS (sozinha)', 'Minhas músicas', 'Festa']);
+    await shot(p, 'por-artista');
+    await p.selectOption('#estudio-ordem', 'genero');
+    await want(['Rock (sozinha)', 'Minhas músicas', 'Rock (sozinha)', 'Festa']);
+    await p.getByLabel('Gênero de Música 1').fill('Punk Rock'); await p.getByLabel('Gênero de Música 0').fill('Punk'); await p.getByLabel('Gênero de Música 0').press('Enter');
+    await want(['Punk (sozinha)', 'Punk (sozinha)', 'Minhas músicas', 'Festa']);
+    await p.reload(); await p.getByRole('button', { name: 'Minhas Músicas' }).click();
+    await want(['Punk (sozinha)', 'Punk (sozinha)', 'Minhas músicas', 'Festa']);
+    await p.selectOption('#estudio-ordem', 'aba');
+    await want(['Minhas músicas', 'Minhas músicas', 'Minhas músicas', 'Festa']);
+    return [p, 'artista, gênero, correção à mão, sem organizar; a aba da pessoa não muda'];
+  },
   async 'refazer as notas'() {                              // música guardada por uma versão antiga: refazer, voltar, e nada se perde se falhar no meio
     const demo = path.join(SONGS, 'songs'), p = await open('?auto'), row = p.locator('#estudio-lista li').first(), notas = row.locator('.notas');
     const press = (name, where = row) => where.getByRole('button', { name, exact: true }).click();

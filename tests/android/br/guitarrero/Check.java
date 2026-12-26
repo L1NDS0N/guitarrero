@@ -1339,6 +1339,7 @@ public final class Check {
                     break;
                 }
                 case "download": download(); update(); break;
+                case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;

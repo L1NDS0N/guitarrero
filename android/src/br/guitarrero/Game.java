@@ -131,6 +131,7 @@ final class Game implements Rules.Events {
         if (pic.isEmpty()) host.save("pic", pic = first[1]);
         if (wan != null && !name.isEmpty()) wan.connect();  // já deixa o servidor acordado para o ranking
         studio = new Studio(lib.files.studio());
+        studio.by = Tags.ORDERS[Math.max(0, java.util.Arrays.asList(Tags.ORDERS).indexOf(host.load("ordem", Tags.ORDERS[0])))];
         this.a = a; this.lib = lib; this.snd = snd; this.host = host;
         talk.files = block = new Block(lib.files.cache(), studio, lib, talk, m -> { Online o = net; if (o != null) o.send(m); });
         block.saved = this::changed;
@@ -731,7 +732,7 @@ final class Game implements Rules.Events {
         if (!up.version.isEmpty()) plate("Atualizar", mx(332) + 63, 312, 98, 42, true, this::openAbout);
     }
     private void online(String mode) { wish = mode; notice = ""; screen = Screen.ONLINE; focus = -1; tips.offer(wifi() ? "wifi" : "letras"); }
-    private void openStudio() { kill = null; redo.of = null; screen = Screen.STUDIO; focus = -1; if (heard) tips.offer("acorde"); }
+    private void openStudio() { kill = null; redo.of = null; screen = Screen.STUDIO; focus = -1; queue(() -> { try { if (studio.fill()) stale = true; } catch (IOException e) { host.log("ERRO etiquetas " + e); } }); if (heard) tips.offer("acorde"); }
 
     private List<Library.Song> shown() {
         List<Library.Song> l = new ArrayList<>();
@@ -938,7 +939,9 @@ final class Game implements Rules.Events {
     /** Uma música escolhida no aparelho entra na fila; a conversão segue com a pessoa no menu ou jogando. */
     void bring(File copy, String file, String title, String artist) { bring(copy, file, title, artist, null); }
     void bring(File copy, String file, String title, String artist, Taken who) {
-        String[] n = Studio.names(file, title, artist);
+        String[] n = Studio.names(file, title, artist), t = copy == null ? n : Tags.read(copy, file);
+        if (title == null || title.trim().isEmpty()) n[0] = t[Tags.TITLE];
+        if (n[1].isEmpty() || artist == null || artist.trim().isEmpty()) n[1] = t[Tags.ARTIST];
         String src = file + "|" + (copy == null ? 0 : copy.length()), to = host.load("aba", Studio.TAB);
         synchronized (this) { if (waiting++ == 0) { good = 0; bad.setLength(0); } }
         studio.busy = true;
@@ -980,6 +983,7 @@ final class Game implements Rules.Events {
         a.paper(ox, y0, lw, h);
         List<Studio.Item> all = studio.list();
         if (!all.contains(mine)) mine = all.isEmpty() ? null : all.get(0);
+        final List<String> where = Tags.places(all, studio.by);     // a aba de cada uma, a da pessoa ou a que saiu sozinha
         int rows = 5, pages = Math.max(1, (all.size() + rows - 1) / rows);
         page = Math.min(page, pages - 1);
         for (int i = page * rows; i < Math.min(all.size(), (page + 1) * rows); i++) {
@@ -988,7 +992,7 @@ final class Game implements Rules.Events {
             boolean on = s == mine;
             button(null, x, y, w, 37, on, false, () -> { mine = s; kill = null; });
             a.text(a.fit(s.title, 15.5f, w - 20), x + 10, y + 12, 15.5f, on ? Art.CREAM : Art.INK, -1, false, false);
-            a.text(a.fit((s.artist.isEmpty() ? "" : s.artist + ", ") + s.tab, 11.5f, w - 20), x + 10, y + 28, 11.5f, on ? Art.CREAM : Art.INK, -1, false, false);
+            a.text(a.fit((s.artist.isEmpty() ? "" : s.artist + ", ") + where.get(i), 11.5f, w - 20), x + 10, y + 28, 11.5f, on ? Art.CREAM : Art.INK, -1, false, false);
         }
         if (all.isEmpty()) {
             String[] t = {"Escolha músicas deste aparelho.", "O jogo escuta cada uma e cria as notas", "de todas as dificuldades e trilhas.", "Tudo fica aqui. Só sai a que você puser", "no bloco de uma sala, para quem está nela."};
@@ -999,7 +1003,9 @@ final class Game implements Rules.Events {
             a.text(page + 1 + " de " + pages, ox + lw / 2, y0 + 237, 13, Art.INK, 0, false, false);
             button(">", x + w - 44, y0 + 222, 44, 30, false, false, () -> page = Math.min(pages - 1, page + 1));
         }
-        button("Escolher músicas", x, y0 + h - 44, w, 32, true, false, () -> host.pick(this::bring));
+        int by = java.util.Arrays.asList(Tags.ORDERS).indexOf(studio.by);
+        button(by == 2 ? "Sem organizar  >" : "Por " + Tags.ORDER_NAME[by].toLowerCase() + "  >", x + w - 118, y0 + h - 44, 118, 32, false, false, () -> change(() -> { studio.by = Tags.ORDERS[(by + 1) % 3]; host.save("ordem", studio.by); studio.save(); }));
+        button("Escolher músicas", x, y0 + h - 44, w - 124, 32, true, false, () -> host.pick(this::bring));
 
         a.paper(rx, y0, rw, h);
         float px = rx + 16, pw = rw - 32, half = (pw - 6) / 2;
@@ -1007,8 +1013,10 @@ final class Game implements Rules.Events {
             final Studio.Item s = mine;
             int at = all.indexOf(s);
             button(a.fit("Nome: " + s.title, 14.5f, pw - 16), px, y0 + 14, pw, 32, false, false, () -> host.ask("Nome da música", s.title, 60, v -> change(() -> { if (!v.trim().isEmpty()) s.title = v.trim(); studio.save(); })));
-            button(a.fit("Artista: " + s.artist, 14.5f, pw - 16), px, y0 + 51, pw, 32, false, false, () -> host.ask("Artista", s.artist, 60, v -> change(() -> { s.artist = v.trim(); studio.save(); })));
-            button(a.fit("Aba: " + s.tab, 14.5f, pw - 120) + "  >", px, y0 + 88, pw - 100, 32, false, false, () -> change(() -> { s.tab = nextTab(s.tab); host.save("aba", s.tab); studio.save(); }));
+            button(a.fit("Artista: " + s.artist, 14.5f, half - 12), px, y0 + 51, half, 32, false, false, () -> host.ask("Artista", s.artist, 60, v -> change(() -> { s.artist = v.trim(); studio.save(); })));
+            button(a.fit("Gênero: " + (s.genre == null ? "" : s.genre), 14.5f, half - 12), px + half + 6, y0 + 51, half, 32, false, false, () -> host.ask("Gênero", s.genre == null ? "" : s.genre, 30, v -> change(() -> { s.genre = v.trim(); studio.save(); })));
+            String place = where.get(at);
+            button(a.fit("Aba: " + place + (place.equals(s.tab) ? "" : " (sozinha)"), 14.5f, pw - 120) + "  >", px, y0 + 88, pw - 100, 32, false, false, () -> change(() -> { s.tab = nextTab(s.tab); host.save("aba", s.tab); studio.save(); }));
             button("Nova aba", px + pw - 94, y0 + 88, 94, 32, false, false, () -> host.ask("Nome da aba nova", "", 30, v -> change(() -> { if (!v.trim().isEmpty()) { s.tab = v.trim(); host.save("aba", s.tab); studio.save(); } })));
             button("Subir", px, y0 + 125, half, 32, false, false, () -> change(() -> { studio.move(s, -1); page = Math.max(0, at - 1) / rows; }));
             button("Descer", px + half + 6, y0 + 125, half, 32, false, false, () -> change(() -> { studio.move(s, 1); page = Math.min(all.size() - 1, at + 1) / rows; }));

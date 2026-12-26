@@ -1,6 +1,7 @@
 // Estúdio: músicas da própria pessoa, convertidas e guardadas só neste navegador (IndexedDB). Só sai daqui a que a pessoa puser no bloco de uma sala (block.js).
 import { RATE, GEN } from './transcribe.js';
 import { blank, check, counts } from './edit.js';
+import { read } from './tags.js';
 import { zip, unzip } from './disc.js';
 
 const MAX_MB = 100, MIN_S = 15, MAX_S = 720;
@@ -35,8 +36,8 @@ async function store(mode, go) {
  * rev: quantas vezes já trocaram, e com isso o recorde é de um mapa só; back: há notas de antes guardadas.
  */
 export const list = async () => (await store('readonly', s => done(s.getAll())).catch(() => [])).sort((a, b) => a.order - b.order);
-/** Guarda nome, artista, aba e ordem. O resto da ficha é das notas, que podem ter mudado em outra janela. */
-export const save = (...songs) => store('readwrite', s => Promise.all(songs.map(async ({ id, title, artist, tab, order }) => { const now = await done(s.get(id)); if (now) await done(s.put({ ...now, title, artist, tab, order })); })));
+/** Guarda nome, artista, álbum, gênero, ano, aba e ordem. O resto da ficha é das notas, que podem ter mudado em outra janela. */
+export const save = (...songs) => store('readwrite', s => Promise.all(songs.map(async ({ id, title, artist, album, genre, year, tab, order }) => { const now = await done(s.get(id)); if (now) await done(s.put({ ...now, title, artist, album, genre, year, tab, order })); })));
 export const remove = id => store('readwrite', (s, f) => Promise.all([done(s.delete(id)), done(f.delete(id))]));
 export const open = id => store('readonly', (_, f) => done(f.get(id)));      // { audio: Blob, chart, prev: { chart, gen, hand } }
 /** Os acordes corrigidos valem também para as notas guardadas: voltar a elas não desfaz a correção. */
@@ -75,26 +76,19 @@ export const stale = song => !song.notes.some(n => n) || (song.gen ?? 0) < GEN;
 
 /* ------------------------------------------------ nome e artista */
 
-/** Tags ID3v2 (MP3); sem elas, "Artista - Música" no nome do arquivo. */
-export async function names(file) {
-  const [a, ...b] = file.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').split(' - ');
-  const out = { title: (b.length ? b.join(' - ') : a).trim(), artist: b.length ? a.trim() : '' };
-  try {
-    const head = new DataView(await file.slice(0, 10).arrayBuffer()), seven = (d, i) => d.getUint8(i) << 21 | d.getUint8(i + 1) << 14 | d.getUint8(i + 2) << 7 | d.getUint8(i + 3);
-    if (head.getUint32(0) >>> 8 !== 0x494433) return out;                       // "ID3"
-    const v = head.getUint8(3), size = v === 2 ? 6 : 10, d = new DataView(await file.slice(10, 10 + Math.min(seven(head, 6), 1 << 20)).arrayBuffer());
-    for (let i = 0; i + size < d.byteLength && d.getUint8(i);) {
-      const id = String.fromCharCode(...new Uint8Array(d.buffer, i, v === 2 ? 3 : 4)), n = v === 2 ? d.getUint32(i + 2) & 0xffffff : v === 4 ? seven(d, i + 4) : d.getUint32(i + 4);
-      const key = { TIT2: 'title', TT2: 'title', TPE1: 'artist', TP1: 'artist' }[id];
-      if (key && n > 1 && i + size + n <= d.byteLength) {
-        const enc = d.getUint8(i + size), raw = new Uint8Array(d.buffer, i + size + 1, n - 1);
-        const s = new TextDecoder(enc === 3 ? 'utf-8' : enc === 0 ? 'windows-1252' : enc === 2 || raw[0] === 0xfe ? 'utf-16be' : 'utf-16le').decode(raw).replace(/^\ufeff/, '').split('\0')[0].trim();
-        if (s) out[key] = s;
-      }
-      i += size + n;
-    }
-  } catch { /* tag estragada: fica o nome do arquivo */ }
-  return out;
+/** { title, artist, album, genre, year } do arquivo; sem etiquetas, "Artista - Música" no nome dele. */
+export const names = async (file, name = file.name) => read(new Uint8Array(file.size > MAX_MB * 1e6 ? 0 : await file.arrayBuffer().catch(() => 0)), name);
+/** Músicas de antes de haver gênero, ou que vieram de outra pessoa: lê do som guardado, uma por vez. Nome e artista já escritos ficam. Devolve quantas mudaram. */
+export async function fill(songs) {
+  let n = 0;
+  for (const s of songs) if (s.genre === undefined) {
+    const f = await open(s.id).catch(() => null);
+    if (!f) continue;
+    const { artist, album, genre, year } = await names(f.audio, String(s.src ?? '').replace(/^sala\|/, '').split('|')[0]);
+    Object.assign(s, { album, genre, year, artist: s.artist || artist });
+    await save(s).catch(() => {}); n++;
+  }
+  return n;
 }
 
 /* ------------------------------------------------ conversão */
@@ -169,7 +163,7 @@ export async function restore(file, now) {
     const got = await parsed(notes), good = check(got), old = await parsed(all[`${s.id}.antes.json`] ?? new Blob()), prev = check(old?.chart) ? { chart: old.chart, gen: whole(old.gen), hand: !!old.hand } : undefined;
     const chart = good ? got : { v: 1, id: s.id, beats: [], bars: [], solos: [], notes: [[], [], [], []] };          // notas estragadas: a música volta sem elas, e dá para refazer
     const text = (v, n) => String(v ?? '').slice(0, n);
-    const song = { id: s.id, own: true, src: text(s.src, 300), length_ms: Number(s.length_ms) || 0, gen: whole(s.gen), rev: whole(s.rev), hand: !!s.hand, back: !!prev, notes: counts(chart), title: text(s.title, 60) || 'Sem nome', artist: text(s.artist, 60), tab: text(s.tab, 30) || 'Minhas músicas', order: order++ };
+    const song = { id: s.id, own: true, src: text(s.src, 300), length_ms: Number(s.length_ms) || 0, gen: whole(s.gen), rev: whole(s.rev), hand: !!s.hand, back: !!prev, notes: counts(chart), title: text(s.title, 60) || 'Sem nome', artist: text(s.artist, 60), ...typeof s.genre === 'string' && { album: text(s.album, 60), genre: text(s.genre, 30), year: text(s.year, 4) }, tab: text(s.tab, 30) || 'Minhas músicas', order: order++ };
     const sound = new Blob([await audio.arrayBuffer()]);     // solta do arquivo da cópia, que a pessoa pode apagar
     try { await store('readwrite', (a, f) => Promise.all([done(a.put(song)), done(f.put({ audio: sound, chart, ...prev && { prev } }, s.id))])); } catch { throw fail('espaco'); }
     out.push(song);

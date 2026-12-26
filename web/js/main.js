@@ -7,6 +7,7 @@ import { PRE, OPENS, FULL, AGAIN, NONE, FADE, stageAt, countAt, drawCount, drawP
 import { shut, lintel } from './hud.js';
 import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
+import { places } from './tags.js';
 import { Net } from './net.js';
 import { Ghost, pack, unpack } from './sync.js';
 import { Voice } from './voice.js';
@@ -33,7 +34,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
@@ -649,7 +650,7 @@ function openOnline(mode) {
 function setupNet(url) {
   if (!url || (auto && !local)) return;                                // sem servidor configurado, o jogo segue só no aparelho
   net = new Net(url, (t, m) => onNet[t]?.(m));
-  block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
+  block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
   voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   const name = $('#apelido');
@@ -697,10 +698,11 @@ async function openOwn(song) {
 // Música sem notas aparece só no estúdio
 function mergeOwn() {
   const base = cat.categories.filter(k => !k.own), extra = [], ready = own.filter(s => s.notes.some(n => n));
+  places(own, opt.order).forEach((t, i) => { own[i].place = t; });      // sozinha, na aba do artista ou do gênero (tags.js)
   cat.songs = [...cat.songs.filter(s => !s.own), ...ready];
   for (const s of ready) {
-    let k = [...base, ...extra].find(k => k.name.toLowerCase() === s.tab.toLowerCase());
-    if (!k) extra.push(k = { id: `minha-${s.tab.toLowerCase()}`, name: s.tab, own: true });
+    let k = [...base, ...extra].find(k => k.name.toLowerCase() === s.place.toLowerCase());
+    if (!k) extra.push(k = { id: `minha-${s.place.toLowerCase()}`, name: s.place, own: true });
     s.category = k.id;
   }
   cat.categories = [...base, ...extra];
@@ -731,17 +733,19 @@ const redo = new Redo({
 function drawStudio() {
   const last = opt.tab || 'Minhas músicas';
   tabPicker($('#estudio-aba'), last, v => { opt.tab = v; store(); drawStudio(); });
+  $('#estudio-ordem').value = opt.order;
   const act = (text, label, go, off) => { const b = node('button', text); b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label); b.onclick = go; return b; };
   $('#estudio-lista').replaceChildren(...own.map((s, i) => {
     const li = node('li', ''), field = (key, label) => {
       const f = document.createElement('input');
-      f.value = s[key]; f.maxLength = 60; f.setAttribute('aria-label', `${label} de ${s.title}`); f.placeholder = label;
+      f.value = s[key] ?? ''; f.maxLength = key === 'genre' ? 30 : 60; f.setAttribute('aria-label', `${label} de ${s.title}`); f.placeholder = label;
       f.onchange = async () => { s[key] = f.value.trim() || (key === 'title' ? s.title : ''); await studio.save(s); mergeOwn(); };
       return f;
     };
     const where = document.createElement('select');
     where.setAttribute('aria-label', `Aba de ${s.title}`);
     tabPicker(where, s.tab, async v => { s.tab = v; await studio.save(s); mergeOwn(); });
+    if (s.place && s.place !== s.tab) where.selectedOptions[0].textContent = `${s.place} (sozinha)`;
     const swap = d => async () => { [own[i], own[i + d]] = [own[i + d], own[i]]; own.forEach((x, k) => { x.order = k; }); await studio.save(...own); mergeOwn(); };
     const kill = act('Apagar', `Apagar ${s.title}`, async () => {
       if (kill.textContent === 'Apagar') { kill.textContent = 'Apagar mesmo?'; return; }
@@ -753,7 +757,7 @@ function drawStudio() {
     });
     const bar = node('div', '', 'botoes');
     bar.append(act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
-    li.append(field('title', 'Nome'), field('artist', 'Artista'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), redo.row(s), bar);
+    li.append(field('title', 'Nome'), field('artist', 'Artista'), field('genre', 'Gênero'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), redo.row(s), bar);
     return li;
   }));
 }
@@ -791,6 +795,7 @@ async function addFiles(files) {
 async function setupStudio() {
   $('#abrir-estudio').onclick = () => { drawStudio(); $('#estudio').showModal(); tips.offer($('#estudio'), [...heard ? ['acorde'] : [], ...forDisc().length > 2 ? ['disco'] : []]); };
   $('#fechar-estudio').onclick = () => $('#estudio').close();
+  $('#estudio-ordem').onchange = e => { opt.order = e.target.value; store(); mergeOwn(); };
   $('#estudio-escolher').onclick = () => $('#estudio-arquivos').click();
   $('#estudio-arquivos').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
   $('#estudio-guardar').onclick = async () => {
@@ -814,6 +819,7 @@ async function setupStudio() {
   setupDisc();
   setupFix();
   own = await studio.list();
+  studio.fill(own).then(n => { if (n && !document.activeElement?.closest('#estudio-lista')) mergeOwn(); });
   mergeOwn();
 }
 

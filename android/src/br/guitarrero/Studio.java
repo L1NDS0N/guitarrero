@@ -25,6 +25,7 @@ final class Studio {
         String chart, back = "";                            // arquivo das notas de agora e das de antes (vazio: não há)
         int gen, backGen;                                   // número do gerador que as fez; 0: de antes de haver número
         boolean hand, backHand;                             // a pessoa mexeu nelas
+        String album = "", genre, year = "";                // do arquivo (Tags); genre null: ainda não foi lido
         int rev;                                            // quantas vezes já trocaram: o recorde é de um mapa só
         boolean empty() { for (int n : notes) if (n > 0) return false; return true; }
         /** As notas são de um gerador mais velho que o de agora, ou não há nenhuma. */
@@ -52,7 +53,7 @@ final class Studio {
             for (int i = 0; i < s.length(); i++) {
                 JSONObject o = s.getJSONObject(i);
                 Item x = new Item();
-                x.id = o.getString("id"); x.title = o.getString("title"); x.artist = o.getString("artist"); x.tab = o.getString("category"); x.src = o.optString("src");
+                x.id = o.getString("id"); x.title = o.getString("title"); x.artist = o.getString("artist"); x.tab = o.optString("tab", o.getString("category")); x.album = o.optString("album"); x.genre = o.has("genre") ? o.getString("genre") : null; x.year = o.optString("year"); x.src = o.optString("src");
                 x.length = o.getInt("length_ms"); x.notes = Library.ints(o.getJSONArray("notes"));
                 x.chart = name(x.id, o.optString("chart"), "charts/" + x.id + ".json"); x.back = name(x.id, o.optString("back"), "");
                 x.gen = o.optInt("gen"); x.backGen = o.optInt("back_gen"); x.rev = o.optInt("rev"); x.hand = o.optBoolean("hand"); x.backHand = o.optBoolean("back_hand");
@@ -76,10 +77,23 @@ final class Studio {
     synchronized boolean has(String src) { for (Item x : items) if (x.src.equals(src)) return true; return false; }
     synchronized List<Item> list() { return new ArrayList<>(items); }
 
+    String by = Tags.ORDERS[0];                             // como as músicas sem aba própria se organizam
+    /** Músicas de antes de haver gênero, ou que vieram de outra pessoa: lê do som guardado. Nome e artista já escritos ficam. */
+    boolean fill() throws IOException {
+        boolean any = false;
+        for (Item x : list()) if (x.genre == null) {
+            String[] t = Tags.read(audio(x), x.src.replaceAll("^sala\\|", "").split("\\|", 2)[0]);
+            synchronized (this) { x.genre = t[Tags.GENRE]; x.album = t[Tags.ALBUM]; x.year = t[Tags.YEAR]; if (x.artist.isEmpty()) x.artist = t[Tags.ARTIST]; }
+            any = true;
+        }
+        if (any) save();
+        return any;
+    }
     synchronized void save() throws IOException {
         try {
             JSONArray s = new JSONArray();
-            for (Item x : items) s.put(new JSONObject().put("id", x.id).put("title", x.title).put("artist", x.artist).put("category", x.tab).put("src", x.src)
+            List<String> places = Tags.places(items, by);
+            for (Item x : items) s.put(new JSONObject().put("id", x.id).put("title", x.title).put("artist", x.artist).put("category", places.get(items.indexOf(x))).put("tab", x.tab).put("album", x.album).putOpt("genre", x.genre).put("year", x.year).put("src", x.src)
                 .put("length_ms", x.length).put("notes", new JSONArray(java.util.Arrays.toString(x.notes))).put("chart", x.chart).put("audio", x.id + ".som")
                 .put("gen", x.gen).put("rev", x.rev).put("hand", x.hand).put("back", x.back).put("back_gen", x.backGen).put("back_hand", x.backHand));
             String all = new JSONObject().put("v", 1).put("lead_ms", LEAD).put("silence_ms", LEAD).put("categories", new JSONArray()).put("songs", s).toString();
@@ -110,6 +124,8 @@ final class Studio {
             if (!p.at(1)) throw new Transcriber.Refused("cancelada");
             x.id = "meu-" + Long.toString(System.currentTimeMillis(), 36) + Long.toString((long) (Math.random() * 46656), 36);
             x.title = title.isEmpty() ? "Sem nome" : title; x.artist = artist; x.tab = tab; x.src = src;
+            String[] tags = Tags.read(in, src.split("\\|", 2)[0]);
+            x.album = tags[Tags.ALBUM]; x.genre = tags[Tags.GENRE]; x.year = tags[Tags.YEAR];
             x.length = (int) (m.n * 1000L / Transcriber.RATE) + LEAD;
             if (blank) c = Edit.blank(c);
             x.notes = Edit.counts(c); x.gen = Transcriber.GEN; x.chart = "charts/" + x.id + ".json";

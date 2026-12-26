@@ -1464,6 +1464,31 @@ async function mixed(mode, how) {
   return [a, phone];
 }
 const online = {
+  async 'separador do aplicativo'() {                       // a página que o WebView abre, com os arquivos do APK e um WebEar.java de mentira; as redes, da web
+    const ctx = await browser.newContext(), p = await ctx.newPage(), from = path.join(ROOT, 'build/android/assets/ouvido');
+    mine.getStore()?.push(ctx);
+    p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => m.type() === 'error' && p.errors.push(m.text()));
+    const asked = [];
+    await ctx.route('**/*', r => {
+      const u = new URL(r.request().url()).pathname, sound = path.join(SONGS, 'songs/coco-do-lobisomem.mp3');
+      asked.push(u);
+      const f = u === '/som' ? sound : u === '/ouvido.html' ? path.join(from, 'ouvido.html') : /^\/js\/[a-z-]+\.js$/.test(u) ? path.join(from, u.slice(4)) : /^\/assets\/ouvido\/[a-z]+\.net$/.test(u) ? path.join(WEB, u) : /^\/assets\/ouvido\/(motor\.wasm|rapido\.wasm|redes\.json)$/.test(u) ? path.join(from, u.slice(15)) : null;
+      return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
+    });
+    const talk = want => p.addInitScript(want => {
+      window.out = null; window.steps = [];
+      window.app = { job: () => JSON.stringify({ want, lead: 2000 }), at: (v, t) => { steps.push([v, t]); return true; }, done: s => { out = JSON.parse(s); }, fail: c => { out = { code: c }; } };
+    }, want);
+    await talk(['guitarra', 'bateria']);
+    await p.goto('https://appassets.androidplatform.net/ouvido.html');
+    await p.waitForFunction(() => window.out, null, { timeout: 90000 });
+    const got = await p.evaluate(() => ({ out, steps }));
+    assert(!got.out.code, JSON.stringify(got.out));
+    assert(got.out.guitarra.notes[3].length > 100 && got.out.bateria.notes[3].length > 80 && Math.abs(got.out.guitarra.length_ms - 48000) < 2500, JSON.stringify([got.out.guitarra.length_ms, got.out.guitarra.notes[3].length]));
+    assert(got.steps.length > 5 && got.steps.every(([v], i, a) => !i || v >= a[i - 1][0] - 1e-6) && got.steps.some(([, t]) => t), 'andamento');
+    assert(asked.includes('/assets/ouvido/voz.net') && !asked.includes('/assets/ouvido/teclado.net'), 'só as redes que precisa');
+    return [p, `guitarra ${got.out.guitarra.notes[3].length}, bateria ${got.out.bateria.notes[3].length}, nada sai do aparelho`];
+  },
   async 'voz na sala da Wi-Fi'() {                            // LanHost de verdade no lugar do servidor; ninguém procura endereço fora da rede
     const j = java('anfitriao'), port = await new Promise((ok, no) => { j.stdout.on('data', d => /porta (\d+)/.test(d) && ok(RegExp.$1)); j.on('close', c => no(new Error(`o anfitrião saiu: ${c}`))); });
     try {

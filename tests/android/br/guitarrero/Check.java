@@ -467,6 +467,45 @@ public final class Check {
     static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;
 
+    /** As redes que separam os instrumentos: baixa uma vez, confere a soma, não guarda a que veio errada ou pela metade. */
+    static void nets() throws Exception {
+        File dir = new File(out, "redes");
+        if (dir.listFiles() != null) for (File f : dir.listFiles()) f.delete();
+        byte[] b = new byte[50000];
+        new Random(3).nextBytes(b);
+        StringBuilder s = new StringBuilder();
+        for (byte x : java.security.MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x));
+        String sum = s.toString();
+        int[] asked = {0};
+        byte[][] give = {b};
+        com.sun.net.httpserver.HttpServer h = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        h.createContext("/", x -> { asked[0]++; boolean bad = x.getRequestURI().getPath().startsWith("/fora"); x.sendResponseHeaders(bad ? 500 : 200, bad ? -1 : give[0].length); if (!bad) x.getResponseBody().write(give[0]); x.close(); });
+        h.start();
+        String[] was = Nets.sites;
+        String site = "http://127.0.0.1:" + h.getAddress().getPort();
+        Nets.sites = new String[] {site + "/fora/", site + "/"};
+        try {
+            must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "baixar do segundo endereço");
+            must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "guardada, não baixa de novo");
+            String other = "0" + sum.substring(1).replace('a', 'b');
+            pull(Nets.open(dir, "voz", b.length, other), 1 << 20);
+            must(dir.list().length == 0, "soma errada não fica guardada, e a versão velha sai");
+            pull(Nets.open(dir, "voz", b.length, sum), 20000);
+            must(dir.list().length == 0, "pela metade não fica guardada");
+            give[0] = new byte[60000];
+            try { pull(Nets.open(dir, "voz", b.length, sum), 1 << 20); must(false, "maior que o combinado"); } catch (java.io.IOException e) { must(dir.list().length == 0, "maior não fica guardada"); }
+            Nets.sites = new String[] {site + "/fora/"};
+            try { Nets.open(dir, "voz", b.length, sum); must(false, "sem endereço"); } catch (java.io.IOException e) { /* é o esperado */ }
+        } finally { Nets.sites = was; h.stop(0); }
+        System.out.println("  ok   redes do separador: uma vez só, conferidas, e nada pela metade");
+    }
+    private static byte[] pull(java.io.InputStream in, int most) throws java.io.IOException {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[4096];
+        try { for (int n; o.size() < most && (n = in.read(b)) >= 0;) o.write(b, 0, n); } finally { in.close(); }
+        return o.toByteArray();
+    }
+
     /** Servidor ocupado: o download insiste. Música que não existe: desiste logo. */
     static void download() throws Exception {
         final int[] asked = {0, 0};
@@ -1394,7 +1433,7 @@ public final class Check {
                     h.close();
                     break;
                 }
-                case "download": download(); update(); break;
+                case "download": download(); update(); nets(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;

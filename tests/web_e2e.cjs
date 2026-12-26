@@ -1737,7 +1737,7 @@ const online = {
   const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = job => mine.run([], async ([name, f]) => {
     try {
       const [p, text] = await f();
-      assert.deepStrictEqual(p.errors, [], 'erros no console');
+      assert.deepStrictEqual(p.errors, [], `erros no console: ${p.errors.join(' | ').slice(0, 600)}`);
       console.log(`  ok   ${name}: ${text}`);
     } catch (e) { bad++; console.log(`  FALHOU ${name}: ${process.env.CASO ? e.stack : e.message}`); }
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos

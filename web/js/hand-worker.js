@@ -1,6 +1,9 @@
 // Acha as mãos na imagem, fora da tela para o jogo não engasgar: MediaPipe Hand Landmarker (Google, Apache 2.0), até duas mãos, 21 pontos cada.
 // Trabalhador clássico, e não módulo: o motor do MediaPipe se carrega com importScripts.
 let mark = null;
+// O motor conta o que faz pelo canal de erros; só o que é erro continua nele
+const cry = console.error;
+console.error = (...a) => (/^(INFO|WARNING|[IW]\d{4} )|^\s*$|Graph (successfully|finished)|OpenGL error checking/.test(String(a[0])) ? console.debug : cry)(...a);
 async function open({ bundle, loader, wasm, model }, image) {
   const { HandLandmarker } = await import(bundle), bytes = new Uint8Array(model), files = { wasmLoaderPath: loader, wasmBinaryPath: wasm };
   let best = 1e9;

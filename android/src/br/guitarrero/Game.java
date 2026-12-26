@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, YARD }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -135,6 +135,8 @@ final class Game implements Rules.Events {
         host.save("nick", nick = s);
         if (!name.isEmpty()) host.save("name", name = s);
     }
+    final Folk folk;                                        // a turma no menu, quando se toca nela
+    boolean calm() { return calm; }
     final RecordsScreen records;                            // marcas de cada música, minhas e da turma, e o ranking
     private boolean heard;                                  // tocou uma música própria com acordes nesta visita
     final Feel feel;                                        // jogar sem ouvir
@@ -180,6 +182,7 @@ final class Game implements Rules.Events {
         JSONObject texts;
         try { texts = new JSONObject(Library.text(lib.files.asset("apresenta.json"))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         try { person = new LifeScreen(this, a, new Prize.Table(Library.text(lib.files.asset("vida.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
+        try { folk = new Folk(this, a, new JSONObject(Library.text(lib.files.asset("quintal.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         intro = new Intro(this, a, texts); tips = new Tips(this, a, texts);
         if (host.load("intro", "").isEmpty()) { if (plays()) seen(); else intro.start(); }
         File vault = host.vault();
@@ -722,6 +725,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.LIFE) person.draw(vw);
         else if (screen == Screen.CLOUD) cloudScreen.draw(vw);
         else if (screen == Screen.SPACE) space.draw(vw);
+        else if (screen == Screen.YARD) folk.draw(vw);
         else if (screen == Screen.LOADING) drawLoading();
         else if (screen == Screen.PAUSE) drawPause();
         else if (screen == Screen.ONLINE) drawOnline();
@@ -736,6 +740,7 @@ final class Game implements Rules.Events {
         else drawEnd();
         vw = real;
         tips.draw(vw, sheet, mx(332));
+        folk.tag(t, vw);
         // a fogueira clareia os papéis, tremendo
         float lit = 0.10f + 0.03f * (float) (Math.sin(t / 90.0) + Math.sin(t / 37.0));
         a.glow(vw / 2, 372, vw * 0.62f, 250, 0xff7a28, lit); a.glow(vw / 2, 372, vw * 0.36f, 120, 0xffa040, lit);
@@ -747,9 +752,10 @@ final class Game implements Rules.Events {
         List<float[]> tap; List<Key> key;
         synchronized (this) { tap = new ArrayList<>(taps); key = new ArrayList<>(keys); taps.clear(); keys.clear(); }
         for (float[] p : tap) for (Button b : buttons) if (p[0] >= b.x && p[0] < b.x + b.w && p[1] >= b.y && p[1] < b.y + b.h) { b.go.run(); return; }
+        for (float[] p : tap) folk.tap(p[0], p[1]);
         if (usePad && screen == Screen.MENU && !key.isEmpty()) tips.offer("controle");
         for (Key k : key) {
-            if (screen == Screen.EDITOR && editor.key(k)) continue;
+            if (screen == Screen.EDITOR && editor.key(k) || folk.key(k)) continue;
             if (k == Key.BACK) { back(); return; }
             if (k == Key.START && screen == Screen.PAUSE) { resume(); return; }
             if (k == Key.OK || k == Key.START) { if (focus >= 0 && focus < buttons.size()) buttons.get(focus).go.run(); return; }
@@ -785,7 +791,7 @@ final class Game implements Rules.Events {
         for (int i = 0; i < buttons.size(); i++) {
             Button b = buttons.get(i);
             float x = b.x + b.w / 2 - f.x - f.w / 2, y = b.y + b.h / 2 - f.y - f.h / 2, along = x * dx + y * dy, off = Math.abs(x * dy) + Math.abs(y * dx);
-            if (main && b.y < 60 && !(dx > 0 && focus == 0)) continue;          // ao rosto, lá em cima, chega-se da primeira linha para a direita
+            if (main && b.y < 60 && !(dx > 0 && focus == 0) && !(dx < 0 && f.x < mx(332) && f.y > 60)) continue;          // ao rosto, lá em cima, chega-se da primeira linha para a direita; ao quintal, da lista para a esquerda
             if (main && dy != 0 && b.x > f.x) continue;       // para baixo, a lista acaba na última linha; as tábuas ficam à direita
             if (along > 4 && off < along * 6 && along + off * 2.5f < best) { best = along + off * 2.5f; to = i; }
         }
@@ -843,6 +849,8 @@ final class Game implements Rules.Events {
         a.spr(red ? "PLATE_ON" : "PLATE", x - 1, y - 1, w + 2, h + 2);
         a.text(s, x + w / 2, y + h / 2, 17, Art.CREAM, 0, false, true);
     }
+    /** Aqui o menu tapa o quintal. */
+    boolean covered(float x, float y) { return y > 57 && (x > mx(12) - 10 && x < mx(12) + 302 || x > mx(332) - 10 && x < mx(332) + 171 && y < 356); }
     private float menuFrame() {                             // devolve o alto das linhas
         a.spr("LOGO", mx(166), 3, 169, 64);
         a.frame(mx(12), 69, 292.5f, 288, false);
@@ -873,6 +881,7 @@ final class Game implements Rules.Events {
             line(l.get(i)[0], "", 0, x, y + i * ROW, 270, 0, Art.H, i == mainAt, () -> { mainAt = k; go.get(k).run(); });
         }
         a.text(studio.busy ? a.fit(studio.status, 15, 258) : l.get(mainAt)[1], x + 5, y + ROW * SHOW + 28, 15, 0xff96221a, -1, false, false);
+        folk.plate();
         plate("Sobre", mx(332), 312, 58, 42, false, this::openAbout);
         if (!up.version.isEmpty()) plate("Atualizar", mx(332) + 63, 312, 98, 42, true, this::openAbout);
         person.badge(vw - 164, 9, 150);                     // por último, para o número dos outros botões não mudar

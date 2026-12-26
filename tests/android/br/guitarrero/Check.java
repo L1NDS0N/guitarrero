@@ -373,11 +373,15 @@ public final class Check {
     }
 
     /** Mesmas notas da web, e o caminho inteiro: escolher, converter, organizar, tocar, reabrir e apagar. */
+    private static short[] shorts(File f) throws Exception {
+        byte[] b = Files.readAllBytes(f.toPath());
+        short[] s = new short[b.length / 2];
+        java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(s);
+        return s;
+    }
     static void studio(File raw) throws Exception {
         for (String f : new String[] {"coco-do-lobisomem", "baiao-do-quintal"}) {
-            byte[] b = Files.readAllBytes(new File(raw, f + ".raw").toPath());
-            short[] s = new short[b.length / 2];
-            java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(s);
+            short[] s = shorts(new File(raw, f + ".raw"));
             JSONObject o = Transcriber.run(s, s.length, 2000, v -> true);
             must(new JSONArray().put(o.get("beats")).put(o.get("bars")).put(o.get("notes")).put(o.get("chords")).toString().equals(new String(Files.readAllBytes(new File(raw, f + ".web").toPath()), "UTF-8")), f + ": notas diferentes da web");
         }
@@ -386,6 +390,16 @@ public final class Check {
             m.add(new short[rate * 2 * 3], rate * 2 * 3, 2, rate);
             must(Math.abs(m.n - 22050 * 3) < 3, "taxa " + rate + ": " + m.n);
         }
+        // Aparelho que não separa os instrumentos (Android antigo, pouca memória, sem internet): a duração sai do próprio som
+        File lone = new File(out, "estudio-antigo");
+        if (lone.exists()) for (File d : new File[] {new File(lone, "charts"), lone}) for (File f : d.listFiles()) f.delete();
+        final short[] pcm = shorts(new File(raw, "coco-do-lobisomem.raw"));
+        Studio old = new Studio(lone);
+        File copy = new File(lone, "entra.tmp");
+        Files.write(copy.toPath(), new byte[10]);
+        Studio.Item one = old.add(copy, "Antiga", "", Studio.TAB, "a|10", (f, p) -> { Transcriber.Mono m = new Transcriber.Mono(10, 1 << 24); m.add(pcm, pcm.length, 1, Transcriber.RATE); return m; }, (v, w) -> true, false, java.util.Arrays.asList("guitarra", "baixo"));
+        must(one.length == (int) (pcm.length * 1000L / Transcriber.RATE) + Studio.LEAD && one.gen == Transcriber.WHOLE && one.part.equals("guitarra"), "duração sem o separador: " + one.length + " ms");
+        must(new Studio(lone).list().get(0).length == one.length, "duração guardada");
         File dir = new File(out, "estudio");
         if (dir.exists()) { for (File d : new File[] {new File(dir, "charts"), dir}) for (File f : d.listFiles()) f.delete(); }
         Map<String, String> prefs = new HashMap<>();

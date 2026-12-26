@@ -146,10 +146,11 @@ final class Studio {
                 if (all == null) x.gen = Transcriber.WHOLE;
                 all = new HashMap<>();
                 all.put(want.get(0), Transcriber.run(m.out, m.n, LEAD, v -> p.at(0.6f + v * 0.4f, "")));
-                }
+                x.length = (int) (m.n * 1000L / Transcriber.RATE) + LEAD;
+            }
             for (String k : want) if (all.containsKey(k)) { x.part = k; break; }
             JSONObject c = all.remove(x.part);
-            if (x.length == 0) x.length = c.optInt("length_ms", LEAD);
+            if (x.length == 0) x.length = c.optInt("length_ms", LEAD);     // da página que separou
             c.remove("length_ms");
             if (!p.at(1, "")) throw new Transcriber.Refused("cancelada");
             x.id = "meu-" + Long.toString(System.currentTimeMillis(), 36) + Long.toString((long) (Math.random() * 46656), 36);

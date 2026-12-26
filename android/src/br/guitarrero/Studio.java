@@ -72,6 +72,9 @@ final class Studio {
     private File file(String name) { return new File(dir, name); }
     private JSONObject read(String name) throws IOException, JSONException { return new JSONObject(Library.text(new FileInputStream(file(name)))); }
 
+    /** As notas de agora, inteiras. */
+    synchronized JSONObject chart(Item x) throws IOException, JSONException { return read(x.chart); }
+
     synchronized boolean has(String src) { for (Item x : items) if (x.src.equals(src)) return true; return false; }
     synchronized List<Item> list() { return new ArrayList<>(items); }
 

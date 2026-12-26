@@ -117,7 +117,9 @@ final class Library {
     }
 
     Chart chart(Song s) throws IOException, JSONException {
-        JSONObject o = new JSONObject(text(s.root == null ? files.asset(s.chart) : new FileInputStream(new File(s.root, s.chart))));
+        return parse(new JSONObject(text(s.root == null ? files.asset(s.chart) : new FileInputStream(new File(s.root, s.chart)))));
+    }
+    static Chart parse(JSONObject o) throws JSONException {
         Chart c = new Chart();
         c.beats = ints(o.getJSONArray("beats"));
         c.bar = new boolean[c.beats.length];

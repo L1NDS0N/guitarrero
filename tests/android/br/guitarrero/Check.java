@@ -50,7 +50,9 @@ public final class Check {
     static final class Fake implements Sound {
         double pos; boolean on; int misses; String loaded; final List<String> fx = new ArrayList<>();
         int silence; public void load(String asset, File f, int s) throws IOException { loaded = asset != null ? asset : f.getName(); silence = s; }
-        public void start(int ms) { pos = ms; on = true; }
+        public void start(int ms) { start(ms, 1); }
+        float rate = 1; boolean slows = true; public void start(int ms, float r) { pos = ms; rate = r; on = true; }
+        public boolean slows() { return slows; }
         public void stop() { on = false; }
         public boolean playing() { return on; }
         public double position() { return pos; }
@@ -138,7 +140,7 @@ public final class Check {
         public void ask(String title, String now, int max, Game.Answer to) { to.got(typed); }
         void step(int ms) {
             t += ms;
-            if (snd.on) snd.pos += ms;
+            if (snd.on) snd.pos += ms * snd.rate;
             draw(img, 0.125f);
         }
         void draw(BufferedImage i, float k) {
@@ -1183,6 +1185,7 @@ public final class Check {
                 case "download": download(); update(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
+                case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "entrada": entrance(); break;
                 case "semouvir": silent(); break;

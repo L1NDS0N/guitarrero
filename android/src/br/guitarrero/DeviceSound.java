@@ -26,6 +26,17 @@ final class DeviceSound implements Sound {
     private int amb, missStream;
     private long missAt;
     final Clock clock = new Clock();
+    private float rate = 1, set = 1;                          // velocidade da música; no relógio, o tempo do sistema anda por ela
+    private long since;
+
+    // PlaybackParams é da API 23: numa classe à parte, o Android 5 nunca a carrega
+    private static final class Slow { static void set(MediaPlayer m, float r) { m.setPlaybackParams(new android.media.PlaybackParams().allowDefaults().setPitch(1).setSpeed(r)); } }
+    @Override public boolean slows() { return android.os.Build.VERSION.SDK_INT >= 23; }
+    private long tick() { long t = SystemClock.elapsedRealtime(); return rate == 1 ? t : since + Math.round((t - since) * (double) rate); }
+    private void roll() {                                   // a velocidade só pega com a música andando, e fica no tocador até trocar
+        mp.start();
+        if (rate != set) try { Slow.set(mp, rate); set = rate; } catch (RuntimeException e) { rate = 1; }
+    }
 
     DeviceSound(Context ctx) throws IOException {
         this.ctx = ctx;
@@ -44,7 +55,7 @@ final class DeviceSound implements Sound {
             if (file != null) m.setDataSource(file.getPath());
             else try (AssetFileDescriptor f = ctx.getAssets().openFd(asset)) { m.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength()); }
             m.prepare();
-            mp = m;
+            mp = m; set = 1;
         } catch (IOException | RuntimeException e) {
             m.release();
             throw new IOException(e);
@@ -54,22 +65,25 @@ final class DeviceSound implements Sound {
     private void free() { playing = open = false; if (mp != null) mp.release(); mp = null; }
     synchronized void release() { free(); if (hall != null) hall.release(); pool.release(); }
 
-    @Override public synchronized void start(int ms) {
+    @Override public synchronized void start(int ms) { start(ms, 1); }
+    @Override public synchronized void start(int ms, float speed) {
         if (mp == null) return;
+        rate = slows() ? speed : 1;
         duck(false);
         volume();
         mp.seekTo(Math.max(0, ms - silence));
         waiting = ms < silence;
-        if (!waiting) mp.start();
+        if (!waiting) roll();
         playing = true;
-        clock.start(ms, SystemClock.elapsedRealtime());
+        since = SystemClock.elapsedRealtime();
+        clock.start(ms, since);
     }
     @Override public synchronized void stop() { wide(false); if (mp != null && playing && !waiting) mp.pause(); playing = false; }
     @Override public synchronized boolean playing() { return playing; }
 
     @Override public synchronized double position() {
-        long t = SystemClock.elapsedRealtime();
-        if (mp != null && playing && waiting && clock.at(t) >= silence) { mp.start(); waiting = false; clock.settle(t); }
+        long t = tick();
+        if (mp != null && playing && waiting && clock.at(t) >= silence) { float r = rate; roll(); waiting = false; if (rate != r) clock.start(silence, t = tick()); clock.settle(t); }
         else if (mp != null && playing && !waiting && mp.isPlaying()) clock.read(mp.getCurrentPosition() + silence, t);
         return clock.at(t);
     }

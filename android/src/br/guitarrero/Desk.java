@@ -118,6 +118,8 @@ final class Desk {
         return true;
     }
 
+    /** O dedo se perdeu no meio do arrasto: nada muda. */
+    void let() { live = null; }
     void pick(int d) { this.d = d; live = null; }
     /** Fácil, Médio e Difícil saem do Expert. */
     boolean ease() { Edit next = doc.ease(); return to(Arrays.deepEquals(next.notes, doc.notes) ? doc : next); }

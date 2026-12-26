@@ -1,0 +1,486 @@
+package br.guitarrero;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Editor de notas do Estúdio: a linha do tempo com a música, os botões, as teclas e o controle. As contas são de Desk; na web, editor.js.
+ * A linha do tempo anda por baixo de um risco fixo (o "agora"), com uma faixa por assunto: compassos e acordes em cima (ruler), as cordas
+ * no meio (lanes) e a música inteira embaixo (map). Assunto novo (letra, batidas) entra como mais uma faixa.
+ */
+final class Editor {
+    private static final int RES = Transcriber.RES;
+    private static final int[] RGB = {0x28e650, 0xff3232, 0xffdc28, 0x3c82ff, 0xff911e}, DIV = {1, 2, 4, 8, 16, 0}, BEAT = {56, 72, 96, 128, 176, 176};      // BEAT: largura de uma batida; cada passo da grade fica do tamanho de um dedo
+    private static final String[] NAME = {"verde", "vermelho", "amarelo", "azul", "laranja"}, GRID = {"1/1", "1/2", "1/4", "1/8", "1/16", "Livre"},
+        STEP = {"um compasso de quatro", "duas batidas", "uma batida", "meia batida", "um quarto de batida", "sem prender"};
+    private static final float[] RATES = {1, 0.75f, 0.5f};
+    private static final float TOP = 49, RULER = 19, MAP = 19, LANE = 34.8f, BOT = TOP + RULER + LANE * 5 + MAP, HEAD = 0.3f, NEAR = 20, HOLD = 34;       // HEAD: onde fica o agora; HOLD: quanto a ponta de esticar fica à direita da nota
+    private static final String HINT = "Toque numa corda para pôr uma nota. A escolhida você arrasta.";
+
+    private final Game g;
+    Desk desk;                                              // null: a música ainda está abrindo
+    double at;                                              // onde se está, em ticks
+    private Studio.Item song;
+    private int[] bars, chordAt;
+    private String[] chordName;
+    private int rate, job, bar1, bar2;                      // bar1 e bar2: onde começam as duas fileiras de baixo na lista de botões
+    private double from;
+    private float w, ox;
+    private boolean playing;
+    private volatile boolean quiet;                         // o app saiu da frente
+    private String told = "";
+
+    Editor(Game g) { this.g = g; }
+
+    /* ---------------------------------------------- abrir, guardar e sair */
+
+    void open(Studio.Item x) {
+        final int me = ++job;
+        song = x; desk = null; at = 0; rate = 0; ask = null; playing = quiet = false;
+        told = "Abrindo a música...";
+        synchronized (g) { events.clear(); presses.clear(); }
+        finger = -1;
+        g.focus = 0;
+        g.snd.ambience(false);
+        g.screen = Game.Screen.EDITOR;
+        Thread t = new Thread(() -> {
+            JSONObject c = null;
+            String bad = null;
+            try {
+                c = g.studio.chart(x);
+                if (Edit.check(c)) g.snd.load(null, g.studio.audio(x), Studio.LEAD);
+                else bad = "Esta música está sem as batidas. Use Criar as notas, e depois edite.";
+            } catch (IOException | JSONException | RuntimeException e) { bad = "Esta música não abriu."; g.host.log("ERRO editor " + e); }
+            final JSONObject chart = c;
+            final String no = bad;
+            synchronized (g) { landed = () -> { if (me == job) { if (no != null) out(no); else set(chart); } }; }
+        }, "editor");
+        t.setDaemon(true);
+        t.start();
+    }
+    private Runnable landed;                                // a carga acabou; roda no quadro seguinte
+    private void set(JSONObject c) {
+        try {
+            JSONArray h = c.optJSONArray("chords");
+            chordAt = new int[h == null ? 0 : h.length()]; chordName = new String[chordAt.length];
+            for (int i = 0; i < chordAt.length; i++) { chordAt[i] = h.getJSONArray(i).getInt(0); chordName[i] = h.getJSONArray(i).getString(1); }
+            bars = Library.ints(c.getJSONArray("bars"));
+            desk = new Desk(c);
+            told = HINT;
+        } catch (JSONException e) { out("Esta música não abriu."); }
+    }
+    private void out(String text) {
+        halt();
+        job++;
+        desk = null;
+        g.studioBack(text);
+    }
+    /** De volta da partida de teste. */
+    void back(String text) { told = text; quiet = false; g.focus = 0; }
+    boolean dirty() { return desk != null && desk.dirty; }
+
+    void leave() {
+        if (!dirty()) { out(""); return; }
+        halt();
+        ask("Sair do editor?", "Há mudanças que ainda não foram salvas.", 0, 3, new String[] {"Salvar e sair", "Sair sem salvar", "Continuar editando"}, () -> save(true, true), () -> out(""), NOTHING);
+    }
+    private boolean records() {
+        String map = song.rev == 0 ? song.id : song.id + "~" + song.rev;
+        for (int d = 0; d < 4; d++) for (int n : Rules.LANES) for (String k : new String[] {"best2/", "best/"}) if (!g.host.load(k + map + "/" + d + "/" + n, "").isEmpty()) return true;
+        return false;
+    }
+    /** Só troca o que estava guardado depois que as notas novas couberam inteiras. */
+    void save(boolean leave, boolean sure) {
+        if (!desk.dirty) { if (leave) out(""); else told = "Está tudo salvo."; return; }
+        if (!sure && records()) {
+            halt();
+            ask("Salvar as notas?", "Com outras notas os pontos não se comparam: os recordes desta música recomeçam do zero.", 0, 2, new String[] {"Salvar e zerar os recordes", "Continuar editando"}, () -> save(leave, true), NOTHING);
+            return;
+        }
+        try {
+            JSONObject c = desk.out();
+            g.studio.notes(song, c);
+            desk.saved(c);
+            g.changed();
+            g.host.log("EDITADA " + song.id + " " + song.notes[0] + " " + song.notes[1] + " " + song.notes[2] + " " + song.notes[3] + " " + song.rev);
+            if (leave) { out("Notas salvas."); return; }
+            StringBuilder none = new StringBuilder();
+            for (int d = 0; d < 4; d++) if (song.notes[d] == 0) none.append(none.length() > 0 ? ", " : "").append(g.lib.difficulties[d]);
+            told = none.length() > 0 ? "Salvo. Sem notas: " + none + "." : "Salvo.";
+        } catch (IOException | JSONException e) { told = "Não coube no aparelho. O que já estava salvo continua."; g.host.log("ERRO editor " + e); }
+    }
+    void test() {
+        halt();
+        int ms = (int) Math.floor(desk.doc.ms(at));
+        try {
+            JSONObject c = Edit.since(desk.out(), ms);
+            if (c.getJSONArray("notes").getJSONArray(desk.d).length() == 0) { told = "Não há notas daqui em diante no " + g.lib.difficulties[desk.d] + "."; return; }
+            g.startTrial(song, c, desk.d, ms);
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
+    /* ---------------------------------------------- música */
+
+    void play() {
+        if (halt()) { if (!seen()) here(); return; }
+        if (at >= desk.doc.end()) at = 0;
+        from = at; playing = true; quiet = false;
+        g.snd.start(Math.max(0, (int) Math.round(desk.doc.ms(at)) + g.offset()), RATES[rate]);
+    }
+    private boolean halt() {
+        if (!playing) return false;
+        playing = false;
+        g.snd.stop();
+        return true;
+    }
+    /** A tela saiu da frente; vem de outra thread. */
+    void hush() { quiet = true; }
+    /** A escolha vem para onde a música parou, para as teclas seguirem dali. */
+    private void here() { desk.tick = desk.doc.aim(desk.d, (int) Math.round(at), 31, 24, desk.div); }
+    private boolean seen() { double x = x(desk.tick); return x >= 24 && x <= w - 60; }
+    private void again() { if (playing) { halt(); play(); } }
+    private void jump(double tick) { at = Math.max(0, Math.min(desk.doc.end(), tick)); again(); }
+    void bar(int by) { jump(Edit.leap(bars, (int) Math.round(at), by)); desk.tick = (int) Math.round(at); }
+    private int barOf(double tick) { int n = 0; for (int b : bars) if (b * RES <= tick) n++; return Math.max(1, n); }
+    private void slow() { rate = (rate + 1) % RATES.length; again(); }
+
+    /* ---------------------------------------------- editar */
+
+    private interface Act { boolean go(); }
+    private boolean act(Act a) {
+        told = "";
+        boolean did = a.go();
+        if (!playing && !seen()) at = desk.tick;            // a escolha sempre à vista
+        return did;
+    }
+    private void edit(Act a) { halt(); act(a); }
+    private boolean walk(int by, int down) {
+        if (halt()) here();
+        return act(() -> { boolean did = desk.go(by, down); if (did && by != 0) at = desk.tick; return did; });
+    }
+    private void flip(int lane) { if (halt()) here(); act(() -> { if (lane >= 0) desk.lane = lane; return desk.flip(); }); }
+
+    private void levels() {
+        halt();
+        String[] l = new String[5];
+        for (int d = 0; d < 4; d++) l[d] = g.lib.difficulties[d] + ": " + desk.doc.notes[d].length + (desk.doc.notes[d].length == 1 ? " nota" : " notas");
+        l[4] = "Refazer as outras três do Expert";
+        ask("Dificuldade", "", desk.d, 2, l, () -> desk.pick(0), () -> desk.pick(1), () -> desk.pick(2), () -> desk.pick(3),
+            desk.doc.notes[3].length == 0 ? null : () -> told = desk.ease() ? "Fácil, Médio e Difícil refeitos do Expert. Desfazer volta." : "As outras já são as do Expert.");
+    }
+    private void grid() {
+        String[] l = new String[6];
+        Runnable[] go = new Runnable[6];
+        int on = 0;
+        for (int i = 0; i < 6; i++) { final int v = DIV[i]; l[i] = GRID[i] + ": " + STEP[i]; go[i] = () -> desk.div = v; if (v == desk.div) on = i; }
+        ask("Prender na batida", "", on, 2, l, go);
+    }
+    private int div() { for (int i = 0; i < 6; i++) if (DIV[i] == desk.div) return i; return 2; }
+
+    /* ---------------------------------------------- cartões */
+
+    private static final Runnable NOTHING = () -> { };
+    private String ask, about;                              // título do cartão aberto, ou null
+    private String[] labels;
+    private Runnable[] gos;
+    private int on, cols;
+    private void ask(String title, String text, int on, int cols, String[] labels, Runnable... go) {
+        ask = title; about = text; this.on = on; this.cols = cols; this.labels = labels; gos = go;
+        g.focus = on;
+    }
+    private void shut() { ask = null; g.focus = 0; }
+    private void card() {
+        final float cw = Math.min(w, 560), in = cw - 40, gap = 8, bw = (in - gap * (cols - 1)) / cols;
+        String[] t = about.isEmpty() ? new String[0] : g.a.wrap(about, 15, in);
+        int rows = (labels.length + cols - 1) / cols;
+        float h = 62 + t.length * 20 + rows * 52 + 14, x = ox + (w - in) / 2, y = g.card(cw, h, ask);
+        for (int i = 0; i < t.length; i++) g.a.text(t[i], ox + w / 2, y + 66 + i * 20, 15, Art.INK, 0, false, false);
+        y += 62 + t.length * 20;
+        for (int i = 0; i < labels.length; i++) {
+            final Runnable go = gos[i];
+            boolean wide = i == labels.length - 1 && i % cols == 0;                  // a que sobra sozinha ocupa a fileira
+            float bx = x + i % cols * (bw + gap), by = y + i / cols * 52;
+            g.button(labels[i], bx, by, wide ? in : bw, 44, i == on, false, go == null ? NOTHING : () -> { shut(); go.run(); });
+            if (go == null) g.a.rect(bx, by, wide ? in : bw, 44, 0xb0e8cf98);
+        }
+    }
+
+    /* ---------------------------------------------- dedo e mouse: chegam de outra thread, valem no quadro seguinte */
+
+    private final List<float[]> events = new ArrayList<>();
+    private final List<Integer> presses = new ArrayList<>();
+    private int finger = -1, held = -1, lane0, own, grab;       // finger: na conta do quadro; held: na da entrada
+    private char how;                                       // m: a tira; r: a régua; p: a nota; e: a ponta; f: o fundo
+    private boolean far;
+    private float x0, y0;
+    private double at0;
+
+    /** Chamado com a trava do jogo. true: o dedo é da linha do tempo, e não de um botão. */
+    boolean touch(int id, float x, float y, int kind) {
+        if (kind == 3) { held = -1; events.add(new float[] {0, 0, 0, 3}); return false; }
+        if (kind == 0 && held < 0 && ask == null && y >= TOP && y < BOT) held = id;
+        if (id != held) return kind == 0 && ask == null && y >= TOP && y < BOT;
+        if (kind == 2) held = -1;
+        events.add(new float[] {id, x - ox, y - TOP, kind});
+        return true;
+    }
+    /** Botões do controle que não são teclas do menu (0 a 5: L2, L1, R1, R2, X, quadrado). Com a trava do jogo. */
+    void press(int button) { presses.add(button); }
+
+    private float beat() { return BEAT[div()]; }
+    private double x(double tick) { return w * HEAD + (tick - at) * beat() / RES; }
+    private double tick(double x) { return at + (x - w * HEAD) * RES / beat(); }
+    private int lane(float y) { return Math.max(0, Math.min(4, (int) Math.floor((y - RULER) / LANE))); }
+    private double grip(int[] n) { return x(n[0] + n[1]) + HOLD; }       // a ponta de esticar da nota escolhida, na corda escolhida
+    private void down(float x, float y) {
+        int[] n = desk.note();
+        int lane = lane(y);
+        x0 = x; y0 = y; at0 = at; far = false; how = 'f'; grab = -1;
+        if (y > RULER + LANE * 5) { how = 'm'; halt(); jump(x / w * desk.doc.end()); }
+        else if (y < RULER) how = 'r';
+        else if (n != null && lane == desk.lane && desk.on() && Math.abs(x - grip(n)) < 18) { how = 'e'; grab = n[0]; }
+        else if (n != null && (n[2] >> lane & 1) != 0 && Math.abs(x - x(n[0])) < 24) { how = 'p'; grab = n[0]; lane0 = lane; own = desk.lane; }
+    }
+    private void move(float x, float y) {
+        double by = (x - x0) * RES / beat();
+        if (how == 'm') { jump(x / w * desk.doc.end()); return; }
+        if (!far && Math.hypot(x - x0, y - y0) < 8) return;
+        if (!far) { far = true; told = ""; halt(); at0 = at; if (grab >= 0) desk.tick = grab; }
+        if (how == 'p') desk.pull(grab + by, own + lane(y) - lane0);
+        else if (how == 'e') desk.rub(tick(x - HOLD));
+        else jump(at0 - by);
+    }
+    private void up() {
+        if (how == 'p' || how == 'e') { if (far) act(desk::drop); else if (how == 'p') act(() -> { desk.lane = lane0; return true; }); }
+        else if (!far && how == 'r') { halt(); jump(desk.doc.aim(desk.d, (int) Math.round(tick(x0)), 31, 0, desk.div)); }
+        else if (!far && how == 'f') { told = ""; desk.tap(tick(x0), lane(y0), Math.round(NEAR * RES / beat())); }
+    }
+    private void input() {
+        List<float[]> e; List<Integer> p; Runnable r;
+        synchronized (g) { e = new ArrayList<>(events); events.clear(); p = new ArrayList<>(presses); presses.clear(); r = landed; landed = null; }
+        if (r != null) r.run();
+        if (desk == null) return;
+        for (float[] f : e) {
+            int id = (int) f[0], kind = (int) f[3];
+            if (kind == 3) { finger = -1; desk.let(); }
+            else if (kind == 0) { finger = id; down(f[1], f[2]); }
+            else if (id != finger) continue;
+            else if (kind == 1) move(f[1], f[2]);
+            else { finger = -1; up(); }
+        }
+        if (ask == null) for (int b : p) {
+            if (b == 0 || b == 3) bar(b == 0 ? -1 : 1);
+            else if (b == 1 || b == 2) edit(() -> desk.grow(b == 1 ? -1 : 1));
+            else if (b == 5) edit(desk::undo);
+        }
+    }
+
+    /* ---------------------------------------------- teclas e controle */
+
+    /** true: a tecla era do editor. As outras andam entre os botões, como em qualquer tela. */
+    boolean key(Game.Key k) {
+        if (ask != null) { if (k == Game.Key.BACK) shut(); return k == Game.Key.BACK || k == Game.Key.STAR; }
+        if (k == Game.Key.BACK) { leave(); return true; }
+        if (desk == null) return false;
+        if (k == Game.Key.START || k == Game.Key.STAR) { told = ""; play(); return true; }
+        int dx = k == Game.Key.RIGHT ? 1 : k == Game.Key.LEFT ? -1 : 0, dy = k == Game.Key.DOWN ? 1 : k == Game.Key.UP ? -1 : 0, f = g.focus;
+        if (f > 0) {
+            if (dy != 0 && (dy > 0 ? f < bar1 : f >= bar1 && f < bar2)) { g.focus = 0; return true; }
+            return false;
+        }
+        g.focus = 0;
+        if (dx == 0 && dy == 0) flip(-1);
+        else if (!walk(dx, dy) && dy != 0) g.focus = dy > 0 ? bar1 + 1 : bar1 - 1;          // passou da última corda: Tocar embaixo, Salvar em cima
+        return true;
+    }
+    /** Teclado: c é o que a tecla escreve, ou '<' '>' '^' '_' (setas com Shift), '{' '}' (página), '~' (apagar). Chega de outra thread. */
+    void typed(char c, boolean ctrl) { synchronized (g) { typed.add(new int[] {c, ctrl ? 1 : 0}); } }
+    private final List<int[]> typed = new ArrayList<>();
+    private void typing() {
+        List<int[]> l;
+        synchronized (g) { l = new ArrayList<>(typed); typed.clear(); }
+        if (desk == null || ask != null) return;
+        for (int[] t : l) {
+            char c = (char) t[0];
+            if (t[1] != 0) { if (c == 'z') edit(desk::undo); else if (c == 'y') edit(desk::redo); else if (c == 's') save(false, false); }
+            else if (c >= '1' && c <= '5') flip(c - '1');
+            else switch (c) {
+                case '<': edit(() -> desk.nudge(-1, 0)); break;
+                case '>': edit(() -> desk.nudge(1, 0)); break;
+                case '^': edit(() -> desk.nudge(0, -1)); break;
+                case '_': edit(() -> desk.nudge(0, 1)); break;
+                case '+': case '=': edit(() -> desk.grow(1)); break;
+                case '-': edit(() -> desk.grow(-1)); break;
+                case '~': edit(desk::erase); break;
+                case '{': bar(-1); break;
+                case '}': bar(1); break;
+                case 'g': grid(); break;
+                case 'd': levels(); break;
+                case 'v': if (g.snd.slows()) slow(); break;
+                case 't': test(); return;
+                default:
+            }
+        }
+    }
+
+    /* ---------------------------------------------- desenho */
+
+    private float bx, by;                                   // onde entra o próximo botão da fileira
+    private void put(String s, float bw, boolean can, boolean red, Runnable go) {
+        boolean ok = can && desk != null;
+        g.button(s, bx, by, bw, 36, red && ok, false, ok ? go : NOTHING);
+        if (!ok) g.a.rect(bx, by, bw, 36, 0xa03a1d12);
+        bx += bw + 5;
+    }
+    void draw(float vw) {
+        ox = 6; w = vw - 12;
+        typing();
+        input();
+        if (g.screen != Game.Screen.EDITOR) return;
+        if (playing) {
+            at = Math.max(from, desk.doc.tick(g.snd.position() - g.offset()));
+            if (quiet || at >= desk.doc.end() || !g.snd.playing()) { halt(); at = Math.min(at, desk.doc.end()); }
+        }
+        g.a.rect(0, 0, vw, Art.H, 0xff3a1d12);
+        g.a.rect(0, TOP - 3, vw, BOT - TOP + 6, 0xff1a100e);
+        boolean at0 = g.zone(ox, TOP, w, BOT - TOP);
+        if (at0 && ask == null) g.a.rect(0, TOP - 3, vw, BOT - TOP + 6, 0xffff9a3c);
+        g.a.rect(ox, TOP, w, BOT - TOP, 0xff1c110d);
+        if (desk != null) time();
+        buttons(vw);
+        if (ask != null) { g.a.rect(0, 0, vw, Art.H, 0xa0000000); g.only(); card(); }
+    }
+    private void buttons(float vw) {
+        Art a = g.a;
+        int[] n = desk == null ? null : desk.note();
+        boolean has = n != null;
+        by = 6; bx = ox;
+        g.button("Voltar", bx, by, 78, 36, false, false, this::leave);
+        float right = 86 + 80 + 112 + 80 + 15, name = w - 78 - right - 18;
+        a.text(a.fit(song.title, 15, name - (dirty() ? 12 : 0)) + (dirty() ? " *" : ""), ox + 87, 15, 15, Art.CREAM, -1, false, false);
+        if (desk != null) { int s = (int) Math.max(0, desk.doc.ms(at) - Studio.LEAD) / 1000; a.text(a.fit(s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60 + ", compasso " + barOf(at), 13, name), ox + 87, 33, 13, Art.CREAM, -1, false, false); }
+        bx = ox + w - right;
+        put("Desfazer", 86, desk != null && !desk.past.isEmpty(), false, () -> edit(desk::undo));
+        put("Refazer", 80, desk != null && !desk.future.isEmpty(), false, () -> edit(desk::redo));
+        put("Testar daqui", 112, true, false, this::test);
+        put("Salvar", 80, true, dirty(), () -> save(false, false));
+
+        String where = "";
+        if (has) {
+            StringBuilder s = new StringBuilder("Compasso " + barOf(desk.tick) + ": ");
+            for (int l = 0, k = 0; l < 5; l++) if ((n[2] >> l & 1) != 0) s.append(k++ > 0 ? ", " : "").append(NAME[l]);
+            where = s.append(n[1] > 0 ? ", longa" : "").toString();
+            if (told.equals(HINT)) told = "";
+        } else if (desk != null && desk.doc.notes[desk.d].length == 0) where = HINT;
+        a.text(a.fit(told.isEmpty() ? where : told, 14, w), ox + w / 2, 272, 14, Art.CREAM, 0, false, false);
+
+        boolean slows = g.snd.slows();
+        float k = (w - 5 * (slows ? 5 : 4)) / (slows ? 628 - 25 : 628 - 25 - 90);
+        by = 283; bx = ox; bar1 = 6;
+        put("< Compasso", 118 * k, true, false, () -> bar(-1));
+        put(playing ? "Parar" : "Tocar", 90 * k, true, false, () -> { told = ""; play(); });
+        put("Compasso >", 118 * k, true, false, () -> bar(1));
+        if (slows) put("Som " + (rate == 0 ? "1x" : rate == 1 ? "0,75x" : "0,5x"), 90 * k, true, false, this::slow);
+        put("Prende " + (desk == null ? "1/4" : GRID[div()]), 102 * k, true, false, this::grid);
+        put(desk == null ? "Expert" : g.lib.difficulties[desk.d], 85 * k, true, false, this::levels);
+        bar2 = slows ? 12 : 11;
+        float bw = (w - 30) / 7;
+        by = 322; bx = ox;
+        put("Tirar", bw, has, false, () -> edit(desk::erase));
+        put("< Mover", bw, has, false, () -> edit(() -> desk.nudge(-1, 0)));
+        put("Mover >", bw, has, false, () -> edit(() -> desk.nudge(1, 0)));
+        put("Subir", bw, has, false, () -> edit(() -> desk.nudge(0, -1)));
+        put("Descer", bw, has, false, () -> edit(() -> desk.nudge(0, 1)));
+        put("Encurtar", bw, has, false, () -> edit(() -> desk.grow(-1)));
+        put("Esticar", bw, has, false, () -> edit(() -> desk.grow(1)));
+    }
+
+    private void bit(double x, float y, double bw, float h, int color) {        // retângulo cortado nas beiras da linha do tempo
+        double a = Math.max(0, x), b = Math.min(w, x + bw);
+        if (b > a) g.a.rect(ox + (float) a, TOP + y, (float) (b - a), h, color);
+    }
+    private static float mid(int l) { return RULER + (l + 0.5f) * LANE; }
+    private void time() {
+        final Art a = g.a;
+        final int end = desk.doc.end(), step = desk.div > 4 ? RES * 4 / desk.div : RES;
+        final float low = RULER + LANE * 5;
+        for (int l = 0; l < 5; l++) {
+            if (l % 2 == 0) bit(0, RULER + l * LANE, w, LANE, 0x0dffe9c0);
+            bit(0, mid(l) - 0.75f, w, 1.5f, 0x80000000 | RGB[l]);
+        }
+        // Riscos de compasso, batida e grade; em cima, o número do compasso
+        int b = 0;
+        for (int t = Math.max(0, (int) Math.floor(tick(0) / step) * step); t <= Math.min(end, tick(w)); t += step) {
+            while (b < bars.length && bars[b] * RES < t) b++;
+            boolean bar = b < bars.length && bars[b] * RES == t;
+            bit(x(t) - (bar ? 1 : 0.5), bar ? 0 : RULER, bar ? 2 : 1, low - (bar ? 0 : RULER), (bar ? 0xbf : t % RES != 0 ? 0x21 : 0x52) << 24 | 0xffe9c0);
+            if (bar && x(t) < w - 24) a.text("" + (b + 1), ox + (float) x(t) + 5, TOP + RULER / 2, 13, 0xbfffe9c0, -1, false, false);
+        }
+        bit(0, 0, x(0), low, 0x73000000);                   // antes da primeira batida e depois da última não há onde pôr nota
+        bit(x(end), 0, w, low, 0x73000000);
+        double last = -99;
+        for (int i = 0; i < chordAt.length; i++) {          // acordes, só para se achar; ficam à esquerda do risco seguinte
+            double x = x(desk.doc.tick(chordAt[i])) + 46;
+            if (x > 40 && x < w && x - last > 34) { a.text(chordName[i], ox + (float) x, TOP + RULER / 2, 13, 0xffff9a3c, 1, false, false); last = x; }
+        }
+        notes();
+        map(low);
+        bit(w * HEAD - 1, 0, 2, low, 0xffff9a3c);
+        float hx = ox + w * HEAD;
+        a.quad(hx - 7, TOP, hx + 7, TOP, hx, TOP + 9, hx, TOP + 9, 0xffff9a3c);
+    }
+    private void notes() {
+        final Art a = g.a;
+        final int[] sel = desk.note();
+        final float size = LANE * 1.02f, head = w * HEAD;
+        for (int[] n : desk.shown().notes[desk.d]) {
+            double x = x(n[0]), tail = x(n[0] + n[1]);
+            if (tail < 0) continue;
+            if (x > w) break;
+            boolean lit = playing && x <= head && x > head - 14, in = x > size / 2 && x < w - size / 2;      // só a barra é cortada na beira; o pino some um pouco antes dela
+            for (int l = 0; l < 5; l++) if ((n[2] >> l & 1) != 0) {
+                if (n[1] > 0) bit(x, mid(l) - 5, tail - x, 10, 0xff000000 | RGB[l]);
+                float cx = ox + (float) x, cy = TOP + mid(l);
+                if (!in) { bit(x - size / 4, mid(l) - size / 4, size / 2, size / 2, 0xff000000 | RGB[l]); continue; }
+                if (n == sel) a.ring(cx, cy, size / 2 + 0.5f, l == desk.atLane() ? 4 : 2, Art.CREAM);
+                a.spr((lit ? "PAD_ON" : "PAD") + l, cx - size / 2, cy - size / 2, size, size);
+            }
+        }
+        int l = desk.atLane();
+        double x = x(desk.atTick());
+        float y = mid(l), r = size / 2;
+        if (!desk.on()) {                                   // a escolha sem nota: a casa onde ela entraria
+            for (int i = 0; i < 4; i++) {
+                double cx = x + (i % 2 == 0 ? -r : r); float cy = y + (i < 2 ? -r : r);
+                bit(i % 2 == 0 ? cx : cx - 11, cy - 1, 11, 2, Art.CREAM); bit(cx - 1, i < 2 ? cy : cy - 11, 2, 11, Art.CREAM);
+            }
+        } else if (sel != null) {
+            double q = grip(sel);
+            if (x < 0 || q > w - 11) return;
+            bit(x + r, y - 1, q - x - r, 2, Art.CREAM);
+            float cx = ox + (float) q, cy = TOP + y;
+            a.circle(cx, cy, 11, Art.CREAM);
+            for (int s = -1; s <= 1; s += 2) a.quad(cx + s * 8, cy, cx + s * 2, cy - 5, cx + s * 2, cy + 5, cx + s * 8, cy, Art.INK);
+        }
+    }
+    // A música inteira: onde há notas, onde se está. Tocar nela leva até lá
+    private int[][] seen;
+    private boolean[] marks = {};
+    private void map(float y) {
+        int[][] l = desk.shown().notes[desk.d];
+        int end = desk.doc.end(), n = (int) w;
+        if (seen != l || marks.length != n + 1) {
+            seen = l; marks = new boolean[n + 1];
+            for (int[] k : l) marks[(int) ((double) k[0] / end * n)] = true;
+        }
+        bit(0, y, w, MAP, 0xff3a241a);
+        for (int i = 0, j; i <= n; i = j + 1) { j = i; if (!marks[i]) continue; while (j < n && marks[j + 1]) j++; bit(i, y + 5, j - i + 1, MAP - 8, 0x8cffe9c0); }
+        double a = Math.max(0, tick(0)) / end * w, b = Math.max(a + 8, Math.min(end, tick(w)) / end * w);
+        bit(a, y, b - a, 2, Art.CREAM); bit(a, y + MAP - 2, b - a, 2, Art.CREAM); bit(a, y, 2, MAP, Art.CREAM); bit(b - 2, y, 2, MAP, Art.CREAM);
+        bit(at / end * w - 1.5, y, 3, MAP, 0xffff9a3c);
+    }
+}

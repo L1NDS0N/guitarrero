@@ -108,6 +108,10 @@ for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
 JS
 node tests/edit_test.mjs "$T/edicao.json"
 [ "${1:-}" = compila ] && exit 0
+# A velocidade do som é da API 23: só a classe que o Android 5 nunca abre pode citar PlaybackParams
+for c in "$B"/classes/br/guitarrero/*.class; do
+  if grep -q 'android/media/PlaybackParams' "$c" && [ "$(basename "$c" .class)" != 'DeviceSound$Slow' ]; then echo "  FALHOU $c carrega PlaybackParams no Android 5"; exit 1; fi
+done
 # O Android 5 não tem android.media.midi: só a DeviceMidi pode citar esse pacote, e só a MainActivity, com a versão conferida, a chama
 for c in "$B"/classes/br/guitarrero/*.class; do
   n=$(basename "$c" .class)
@@ -115,6 +119,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
 bad=0; pids=()
-for k in ${CASO:-sincronismo publicada relogio lan download estudio edicao refazer semouvir entrada controle letras regras telas 2 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-sincronismo publicada relogio lan download estudio edicao editor refazer semouvir entrada controle letras regras telas 2 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

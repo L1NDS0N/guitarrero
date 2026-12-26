@@ -248,9 +248,9 @@ final class Transcriber {
         ms = new double[all.size() + extra];
         for (int i = 0; i < all.size(); i++) ms[i + extra] = Math.max(0, all.get(i) * 1000 / FPS);
     }
-    double timeAt(int tick) {
-        int i = tick / RES, last = ms.length - 1;
-        return i >= last ? ms[last] + (tick - last * RES) * 500.0 / RES : ms[i] + (ms[i + 1] - ms[i]) * ((double) tick / RES - i);
+    double timeAt(double tick) {
+        int i = (int) (tick / RES), last = ms.length - 1;
+        return i >= last ? ms[last] + (tick - last * RES) * 500.0 / RES : ms[i] + (ms[i + 1] - ms[i]) * (tick / RES - i);
     }
     double tickAt(double x) {
         if (x >= ms[ms.length - 1]) return (ms.length - 1) * RES;

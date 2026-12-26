@@ -16,6 +16,7 @@ final class Redo {
     Redo(Game g) { this.g = g; }
 
     void open(Studio.Item x) { of = x; ask = 0; if (run == null) said = ""; }
+    boolean on(Studio.Item x) { return run == x; }
     boolean busy() { return run != null; }
 
     private void start(Studio.Item x) {

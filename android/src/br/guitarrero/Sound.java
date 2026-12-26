@@ -7,6 +7,8 @@ import java.io.IOException;
 interface Sound {
     void load(String asset, File file, int silence) throws IOException;     // silence: ms calados antes da música, que o arquivo não tem
     void start(int ms);
+    void start(int ms, float rate);                                        // rate: 1, ou mais devagar onde slows()
+    boolean slows();
     void stop();
     boolean playing();
     double position();

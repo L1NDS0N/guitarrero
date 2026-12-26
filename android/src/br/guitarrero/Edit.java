@@ -181,7 +181,7 @@ final class Edit {
     /* ---------------------------------------------- ajuda da tela (Desk) */
 
     int end() { return end; }
-    double ms(int tick) { return grid.timeAt(tick); }
+    double ms(double tick) { return grid.timeAt(tick); }
     double tick(double ms) { return grid.tickAt(ms); }
 
     /** A nota encostada em tick, ou null. */

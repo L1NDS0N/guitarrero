@@ -258,6 +258,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         game.touch(e.getPointerId(i), (e.getX(i) - padX) / touchScale, (e.getY(i) - padY) / touchScale, kind);
     }
 
+    /** Teclado no editor de notas: o que a tecla escreve, e as que não escrevem. */
+    private boolean letter(KeyEvent e, int code) {
+        char c = 0;
+        if (e.isShiftPressed()) c = code == KeyEvent.KEYCODE_DPAD_LEFT ? '<' : code == KeyEvent.KEYCODE_DPAD_RIGHT ? '>' : code == KeyEvent.KEYCODE_DPAD_UP ? '^' : code == KeyEvent.KEYCODE_DPAD_DOWN ? '_' : 0;
+        if (c == 0) switch (code) {
+            case KeyEvent.KEYCODE_DEL: case KeyEvent.KEYCODE_FORWARD_DEL: c = '~'; break;
+            case KeyEvent.KEYCODE_PAGE_UP: c = '{'; break;
+            case KeyEvent.KEYCODE_PAGE_DOWN: c = '}'; break;
+            default:
+                int u = e.getUnicodeChar(0);
+                if (u > ' ' && u <= 'z') c = u == 'z' && e.isShiftPressed() ? 'y' : (char) u;
+        }
+        if (c == 0) return false;              // espaço, Enter e setas seguem como teclas do menu
+        if (e.getAction() == KeyEvent.ACTION_DOWN) game.editor.typed(c, e.isCtrlPressed());
+        return true;
+    }
     private static int padButton(int code) {
         switch (code) {
             case KeyEvent.KEYCODE_BUTTON_L2: case KeyEvent.KEYCODE_A: return 0;
@@ -278,6 +294,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Pads.Pad p = mapped(e.getDevice());
         if (p != null && game.pads.key(p, e.getKeyCode(), e.getScanCode(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount() > 0)) { padId = e.getDeviceId(); return true; }
         int code = e.getKeyCode(), b = padButton(code);
+        if (game.screen == Game.Screen.EDITOR && letter(e, code)) return true;
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0;
         if (b >= 0) padId = e.getDeviceId();
         if (b >= 0 && (first || !down)) game.pad(b, down);

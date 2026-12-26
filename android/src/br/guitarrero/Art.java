@@ -136,6 +136,14 @@ final class Art {
         img.setAlpha(255);
         c.drawBitmap(faces, row, dst, img);
     }
+    Bitmap keeps;                                           // suvenires e adornos: tools/vida_art.py, seis por linha
+    void keep(int i, float x, float y, float size) {
+        int s = keeps.getWidth() / 6;
+        row.set(i % 6 * s, i / 6 * s, (i % 6 + 1) * s, (i / 6 + 1) * s);
+        dst.set(x, y, x + size, y + size);
+        img.setAlpha(255);
+        c.drawBitmap(keeps, row, dst, img);
+    }
     void light(String n, float x, float y, float w, float h) { light(n, x, y, w, h, 1); }
     void light(String n, float x, float y, float w, float h, float a) {
         add.setAlpha((int) (255 * Math.min(1, Math.max(0, a))));

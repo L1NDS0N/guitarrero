@@ -78,6 +78,7 @@ public final class Check {
                 new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
             a.hud(new Bitmap(ImageIO.read(new File(assets, "../teste/hud.png"))), new JSONObject(Library.text(asset("hud.json"))));
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
+            a.keeps = new Bitmap(ImageIO.read(new File(assets, "../teste/vida.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
             if (Cena.pak_at() > 0) {                        // aqui quem pinta o quintal é a CPU, com as texturas do disco
@@ -1340,7 +1341,7 @@ public final class Check {
                     break;
                 }
                 case "download": download(); update(); break;
-                case "vida": LifeCheck.run(new File(new File(a[3]).getParentFile(), "vida.json")); break;
+                case "vida": LifeCheck.run(new File(new File(a[3]).getParentFile(), "vida.json")); LifeCheck.screens(); break;
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;

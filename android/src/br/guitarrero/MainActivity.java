@@ -66,6 +66,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), BitmapFactory.decodeStream(asset("turma.webp"), null, o), where, plain, fancy);
             art.hud(BitmapFactory.decodeStream(asset("hud.webp"), null, o), new org.json.JSONObject(Library.text(asset("hud.json"))));
             art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
+            art.keeps = BitmapFactory.decodeStream(asset("vida.webp"), null, o);
             art.names = new Names(Library.text(asset("nomes.json")));
             Yard.load(bytes(asset("cena.bin")), where);
             String server = new org.json.JSONObject(Library.text(asset("server.json"))).optString("url"), test = getIntent().getStringExtra("servidor");

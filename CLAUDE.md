@@ -30,7 +30,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 ## Comandos
 - `tools/setup_toolchain.sh` instala SDK, core e dependências em `~/toolchains`
 - `make import` (organiza `raw_downloads/`) -> `make missing` -> `make discs` ou `make disc DISC=Vol2`: discos temáticos em `build/discs/`
-- `make apk` (sem Gradle, < 2 MB) | `make test-android` (JVM) | `tests/android_device.sh` (adb; o CI roda em API 21 e 34)
+- `make apk` (sem Gradle, < 4 MB) | `make test-android` (JVM) | `tests/android_device.sh` (adb; o CI roda em API 21 e 34)
 - `make web` exporta notas, áudio e arte | `make web-serve` | `make test-web` (Chromium, tempo real, ~80 s)
 - `make server` | `make test-server` | `make test-online` (web e Android na mesma sala) | `make server-url URL=...` liga os jogos ao servidor
 - `make build` | `make disc` | `make test-e2e` | `make clean`
@@ -74,6 +74,10 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   O clarão no horizonte é `lamp` em `scene.c`, na cor do acorde; discreto, o quintal fica no escuro. Vibração nova: escolha o nível em `tap`, que uma fraca não corte uma forte
 - Etiquetas e abas das músicas da pessoa: `web/js/tags.js` = `Tags.java`, conferido por `tests/tags_test.mjs`: lê artista, álbum, gênero e ano do arquivo e diz a aba de cada música (`places`).
   `tab` é o que a pessoa escolheu; em "Minhas músicas", a aba do artista ou do gênero (duas ou mais) sai sozinha, em `place` na web e `category` no `catalog.json`. A escolha fica em `order` na web e `ordem` no Android
+- Vida de quem joga (resumo da partida, estatísticas, conquistas, suvenires, adornos): contas puras em `web/js/life.js` = `Life.java` e `prize.js` = `Prize.java`, conferidas por `tests/life_test.mjs`; textos, metas e âncoras dos rostos em `shared/vida.json` (cópia em `web/data/`).
+  Telas em `vida.js` = `LifeScreen.java`. Guardado em `vida` na web e em `life`, `prize` e `last` no Android; o robô não conta. `off` em `game.js` e `Rules.java` é o quanto cada nota foi adiantada ou atrasada, só para o resumo.
+  Conquista nova: linha em `vida.json`, com `stat` que `measure` conheça. Desenhos: `tools/vida_art.py` (à mão), na ordem de `suvenires` e depois `adornos`. O nome sorteado fica em `nick` e só vira `name`, o que sai do aparelho, ao entrar numa sala.
+  Sons do fim (`fim.mp3` e `cem.mp3`, só web e Android): `tools/end_sfx.py`, à mão, sem gravação nenhuma
 - Disco de PS1 feito no navegador: `web/js/disc.js` (setores, ISO 9660, `.CHT`, `.LYR`, `SONGS.BIN`, `.cue`; mesmos formatos de `chart.py` e `build_disc.py`), `burn.js` som e `.zip`. O jogo vem pronto em
   `web/assets/ps1.pak`: mudou `src/`, efeitos, arte ou frases, rode `tools/build_molde.sh`, que o teste da web confere. `tests/disc_test.mjs` compara setor a setor com o mkpsxiso e o E2E joga o disco
 - Acordes: `chords` no JSON das notas, tirado de `E "chord X"` no `notes.chart` ou achado no som pelo Estúdio; `web/js/chords.js` dá a cor de cada um e os palpites para corrigir na pausa (`guesses`). Android: `Chords.java`. Barra de notas, acordes, cor e cordas ligam e desligam em Opções (`OPTIONS` em `main.js` e em `Game.java`)

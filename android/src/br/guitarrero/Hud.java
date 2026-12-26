@@ -191,6 +191,7 @@ final class Hud {
         turned("Z_HEAD" + props.face, mark("Z.neck"), Math.sin(props.phase - 1.2) * swing * 0.7 + (props.face == Props.ANGRY ? Math.sin(now / 45) * 0.018 : props.face == Props.LAUGH ? Math.sin(now / 150) * 0.05 : 0));      // com raiva, treme
         a.c.save();
         if (arm == Props.OFFER) a.c.translate(4, -17);
+        if (Cue.ready(p) && props.swing > 0.1) a.c.translate((float) Cue.quiver(now) * 6, 0);      // já dá para quebrar: treme e descansa; com menos movimento, não
         if (live > 0) a.glow(bottom[0], bottom[1] - 70, 130, 0xff9628, 0.34f * live * (0.92f + 0.08f * (float) Math.sin(now / 320)));
         float level = bottom[1] + (full[1] - bottom[1]) * lv, z = 0.07f + 1.52f * lv;
         if (lv > 0.012f) {

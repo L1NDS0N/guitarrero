@@ -39,6 +39,7 @@ final class Game implements Rules.Events {
         default File ears() { return null; }                        // pasta das redes que separam os instrumentos
         default Map<String, ?> all() { return java.util.Collections.<String, String>emptyMap(); }        // tudo o que save guardou
         default void drop(java.util.Collection<String> keys) { }    // esquece estas chaves
+        default void motion(boolean on) { }                         // liga e desliga o acelerômetro, que fala com tilt
         String install(File apk);                                   // null: o Android assumiu
         void browse(String url);
         default android.graphics.Bitmap picture(File f, long at, int bytes) { return null; }      // a capa que está dentro do arquivo
@@ -137,6 +138,9 @@ final class Game implements Rules.Events {
     }
     private boolean heard;                                  // tocou uma música própria com acordes nesta visita
     final Feel feel;                                        // jogar sem ouvir
+    final Tilt tilt = new Tilt();                           // sacudir quebra a garrafa; inclinar, manche ou setas ondulam a nota longa
+    final Cue cue;
+    private boolean moving;                                 // o acelerômetro está ligado
     int focus = -1;
     private String focusLabel = "";
     private boolean moved;
@@ -161,6 +165,7 @@ final class Game implements Rules.Events {
         board = new Board(a);
         enter = new Entrance(a, board.hud);
         feel = new Feel(host::buzz);
+        cue = new Cue(a);
         pads = new Pads(host, colors); midi = new Midi(host, colors);
         padScreen = new PadScreen(this, a, host.midi());
         disc = new DiscScreen(this, host.place());
@@ -181,6 +186,7 @@ final class Game implements Rules.Events {
     }
     private void settings() {
         for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 || i == 10 ? "0" : "1").equals("1"));
+        tilt.sense = num("shake", Tilt.NORMAL, SHAKE.length - 1);
         diff = num("diff", 0, 3); lanes = num("lanes", 4, 6); speed = num("speed", 0, 2);
         if (lanes != 2 && lanes < 4) lanes = 4;
     }
@@ -386,6 +392,7 @@ final class Game implements Rules.Events {
     /** Onde está o manche k (0 esquerdo, 1 direito). */
     synchronized void stick(int k, float x, float y) {
         if (Math.hypot(x, y) > 0.6) stick();
+        tilt.stick(k, x, y);
         if (screen == Screen.PLAY && sticks.size() < 400) sticks.add(new float[] {k, x, y});
     }
     /** Cor apertada: vale na pista daquela cor, em qualquer número de cordas. */
@@ -609,6 +616,8 @@ final class Game implements Rules.Events {
         frameT = t;
         a.c = c;
         board.still = calm || host.weak();
+        boolean sense = screen == Screen.PLAY && endAt == 0 && tilt.sense != Tilt.OFF;
+        if (sense != moving) host.motion(moving = sense);
         midi.tick(t);
         network(t);
         if (stale) reload();
@@ -641,7 +650,10 @@ final class Game implements Rules.Events {
             stop |= tap;
             for (double[] e : es) advance(Math.min(e[0], now), (int) e[2], (int) e[1], (int) e[3]);
             advance(now, h, 0, 0);
-            if (star) rules.star();
+            boolean held = false;
+            for (Rules.Note n : rules.hold) held |= n != null;
+            rules.bend = tilt.step(t, held, board.moons.busy(now));        // a lua (#22) tem a vez no manche
+            if (tilt.take() || star) rules.star();
             for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
             board.moons.step(now);
             if (!moonTold && board.moons.busy(now)) { moonTold = true; say("Gire o manche com a lua!"); }
@@ -662,6 +674,7 @@ final class Game implements Rules.Events {
                 board.draw(rules, chart, now, SPEED[speed]);
                 feel.draw(a, vw, now, glow);
                 board.hud(rules, now, song.length, t, !usePad, enter.fall, enter.open, enter.words, calm);
+                if (enter.words) cue.draw(rules, vw, !usePad, tilt.seen && tilt.sense != Tilt.OFF, now, board.still);
                 enter.count(now, song.lead);
             }
             enter.draw(board.showBar, !usePad);
@@ -975,6 +988,7 @@ final class Game implements Rules.Events {
         {"split", "Só com os polegares", "Duas notas juntas, uma de cada lado"}, {"pulls", "Notas de arrastar", "No Fácil e no Médio, siga a seta"},
         {"calm", "Menos movimento", "Sem a entrada, a cortina e o balanço"},
         {"vroom", "Voz nas salas", "Ligar-se à outra pessoa e ouvir"}};      // a última só com sala à vista
+    private static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     private boolean thumbs, pulls;
     private Screen before = Screen.MENU;
     private void openOptions() { before = screen; screen = Screen.OPTIONS; focus = -1; if (before == Screen.MENU) tips.offer("opcoes"); }
@@ -997,7 +1011,8 @@ final class Game implements Rules.Events {
     private void drawOptions() {
         float x = vw / 2 - 270, y, step;
         int n = OPTIONS.length - (wan != null || wifi() ? 0 : 1);
-        y = card(572, n > 10 ? 346 : 336, "Opções"); step = n > 10 ? 41 : 47;
+        y = card(572, n > 10 ? 346 : 336, "Opções"); step = n > 11 ? 35 : n > 10 ? 41 : 47;      // mais a de sacudir, no fim
+        float gap = n > 11 ? 7.5f : 9;
         for (int i = 0; i < n; i++) {
             final int k = i;
             final boolean on = opt(i);
@@ -1010,11 +1025,17 @@ final class Game implements Rules.Events {
                 if (k == 11) talk.apply();
                 if (k == 7 && !on && feel.on) host.buzz(600, Feel.HUM);
             });
-            a.text(OPTIONS[i][1], bx + 9, by + step / 2 - 9, 16, Art.INK, -1, false, false);
-            a.text(OPTIONS[i][2], bx + 9, by + step / 2 + 9, 11.5f, 0xcc2a1510, -1, false, false);
+            a.text(OPTIONS[i][1], bx + 9, by + step / 2 - gap, 16, Art.INK, -1, false, false);
+            a.text(OPTIONS[i][2], bx + 9, by + step / 2 + gap, 11.5f, 0xcc2a1510, -1, false, false);
             a.rect(bx + 186, by + step / 2 - 15, 72, 27, on ? Art.RED : 0x332a1510);
             a.text(on ? "Ligado" : "Desligado", bx + 222, by + step / 2 - 1.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
         }
+        float sx = x + n % 2 * 274, sy = y + 52 + n / 2 * step;
+        button(null, sx, sy, 266, step - 4, false, false, () -> set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length));
+        a.text("Sacudir quebra a garrafa", sx + 9, sy + step / 2 - gap, 16, Art.INK, -1, false, false);
+        a.text("E inclinar ondula a nota longa", sx + 9, sy + step / 2 + gap, 11.5f, 0xcc2a1510, -1, false, false);
+        a.rect(sx + 186, sy + step / 2 - 15, 72, 27, tilt.sense > 0 ? Art.RED : 0x332a1510);
+        a.text(SHAKE[tilt.sense], sx + 222, sy + step / 2 - 1.5f, 13.5f, tilt.sense > 0 ? Art.CREAM : Art.INK, 0, false, false);
         float by = y + (n > 10 ? 300 : 288);
         boolean four = cloud != null && before == Screen.MENU;     // na pausa, a conta não abre
         button("Configurar controle", x, by, four ? 142 : 178, 36, false, false, () -> go(Screen.PADS));

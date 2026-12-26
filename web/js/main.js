@@ -32,6 +32,8 @@ import { Vida } from './vida.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
 import { cleanScreen } from './clean.js';
+import { Motion } from './motion.js';
+import { drawCue } from './cue.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -45,6 +47,7 @@ const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}');
 const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
+const motion = new Motion(input, opt, store, touch);      // sacudir quebra a garrafa; inclinar, manche ou setas ondulam a nota longa
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
 let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
@@ -241,7 +244,7 @@ function drawOptions() {
   feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent;
   if (!feel.on || !feel.hum) feel.stop();
   for (const k in shown) shown[k] = opt[k];
-  document.querySelectorAll('#opcoes-lista button').forEach(b => { const on = opt[b.dataset.opt]; b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'Ligado' : 'Desligado'; });
+  document.querySelectorAll('#opcoes-lista [data-opt]').forEach(b => { const on = opt[b.dataset.opt]; b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'Ligado' : 'Desligado'; });
 }
 function setupOptions() {
   $('#opcoes-lista').replaceChildren(...OPTIONS.map(([k, name, help]) => {
@@ -445,7 +448,7 @@ function frame(t) {
   shown.still = opt.calm || sharpness() < 1;                // menos movimento ou aparelho fraco: fogo parado
   if (screen === 'jogo') {
     const now = snd.position() - opt.offset;
-    input.quiet = moons.busy(now);
+    input.quiet = moons.busy(now) || motion.held;
     const { held, down, cmds, swipes } = input.read();
     if (ending) return drawEnd(t);
     if (!snd.running() && !match) return pause();
@@ -457,8 +460,9 @@ function frame(t) {
       return;
     }
     play.step(now, held, down, swipes);
-    if (cmds.includes('star')) play.star();
+    if (motion.tilt.take() || cmds.includes('star')) play.star();
     moons.on = input.stick; input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
+    play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
     if (!told && moons.busy(now)) { told = true; say('Gire o manche com a lua!', performance.now()); }
     snd.wide(play.spOn);
     const beat = beatOf(now), bi = chart.sceneI;
@@ -471,6 +475,7 @@ function frame(t) {
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
       drawHud(c, play, now, len, touch ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
+      if (st.words) drawCue(c, play, motion.by, now, shown.still);
       const n = countAt(now, cat.lead_ms);
       if (n && entry !== NONE) drawCount(c, n, now, cat.lead_ms);
     }
@@ -1061,7 +1066,7 @@ canvas.addEventListener('pointerdown', e => {
   if (screen !== 'jogo' && !intro.training) return;
   const [x, y] = toCanvas(e);
   if (document.body.hasAttribute('data-entrada')) return input.cmds.push('star');
-  if (screen === 'jogo' && x > Math.max(555, W + side() - 140) && y > 66 && y < 215) return input.cmds.push('star');
+  if (screen === 'jogo' && x > Math.max(555, W + side() - 140) && y > 66 && y < 226) return input.cmds.push('star');
   const l = y > 150 ? laneAt(x, screen === 'jogo' ? play.lanes : input.lanes) : null;
   if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
   e.preventDefault();
@@ -1137,6 +1142,7 @@ function setup() {
   $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else show('musicas'); };
   $('#voltar').onclick = resume;
   setupOptions();
+  if (motion.able) $('#opcoes-lista').append(motion.row());
   $('#botao-pausa').onclick = () => { if (match) input.cmds.push('pause'); else pause(); };
   document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => { if (sel && !match && mapOf(sel) !== mapOf(tune)) begin(); else restart(); }; });
   document.querySelectorAll('.sair').forEach(b => { b.onclick = toMenu; });
@@ -1178,4 +1184,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

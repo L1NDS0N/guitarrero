@@ -1,4 +1,5 @@
 // Cordas da esteira: a linha de cada pista vibra no acerto, engrossa na nota segurada, fica frouxa no erro e arrebenta quando uma sequência grande acaba.
+import { sway } from './tilt.js';
 export const PLUCK = 1, LIMP = 2, SNAP = 3;                 // o que aconteceu por último na corda (Play.cord)
 const FAR = Math.log(4.17), N = 48, SNAP_MS = 620;
 const Z = Array.from({ length: N + 1 }, (_, i) => Math.exp(FAR * i / N));
@@ -36,13 +37,13 @@ function ribbon(c, p, x0, pts, w, color) {
 }
 
 /** Nota segurada: a corda grossa, com brilho, vibrando sem parar dos alvos até ze, onde a nota acaba. */
-export function heldLine(t, tom, ze) {
+export function heldLine(t, tom, ze, bend = 0) {
   const a = (8 - 2.5 * tom) * beat(tom, t), k = waves(tom), n = Math.max(2, Math.ceil(N * Math.log(ze) / FAR));
-  return Array.from({ length: n + 1 }, (_, i) => { const z = ze ** (i / n); return [a * sin(PI * k * Math.log(z) / FAR), z]; });
+  return Array.from({ length: n + 1 }, (_, i) => { const z = ze ** (i / n), q = Math.log(z) / FAR; return [a * sin(PI * k * q) + sway(bend, t, q), z]; });
 }
-export function drawHeld(c, p, x0, cord, now, tom, rgb, ze) {
+export function drawHeld(c, p, x0, cord, now, tom, rgb, ze, bend) {
   if (ze < 1.005) return;
-  const pts = heldLine(now - cord.t, tom, ze);
+  const pts = heldLine(now - cord.t, tom, ze, bend);
   c.globalCompositeOperation = 'lighter';
   for (const [w, a] of [[21, 0.07], [16, 0.09], [11.5, 0.13], [8, 0.24]]) ribbon(c, p, x0, pts, w, `rgba(${rgb},${a})`);
   c.globalCompositeOperation = 'source-over';
@@ -50,9 +51,10 @@ export function drawHeld(c, p, x0, cord, now, tom, rgb, ze) {
   ribbon(c, p, x0, pts, 2, 'rgba(255,255,255,.92)');
 }
 
-/** p(x, z) leva da esteira para a tela; x0: meio da pista; rgb: cor do acerto. false = corda parada, quem chama desenha a linha comum. */
-export function drawString(c, p, x0, cord, now, tom, rgb) {
+/** p(x, z) leva da esteira para a tela; x0: meio da pista; rgb: cor do acerto; bend: quanto a pessoa ondula a nota segurada (tilt.js). false = corda parada, quem chama desenha a linha comum. */
+export function drawString(c, p, x0, cord, now, tom, rgb, bend = 0) {
   const s = cord.kind ? shape(cord.kind, now - cord.t, tom) : null;
+  if (bend) { ribbon(c, p, x0, Z.map((z, i) => [sway(bend, now - cord.t, i / N), z]), 1.2, `rgba(${rgb},.75)`); return true; }
   if (!s) return false;
   const fill = (pts, w, color) => ribbon(c, p, x0, pts, w, color);
   if (s.gray === undefined) {

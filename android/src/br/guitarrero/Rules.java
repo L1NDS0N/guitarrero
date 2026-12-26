@@ -38,6 +38,7 @@ final class Rules {
     double swing, breu, susto;
     private final Events on;
     double doubled = -1e9;                                   // quando o multiplicador dobrou
+    double bend;                                            // quanto a pessoa ondula as notas seguradas, de -1 a 1 (Tilt); só desenho
     int first, combo, chain, level, best, hits, misses, held;
     long score;
     double frac, rock = ROCK_MAX / 2.0, sp, now, missFlash, spFlash;

@@ -17,7 +17,7 @@ static const struct { int16_t spr, frames, w, h, speed, cycle, base, hop, up, ro
 };
 #define EDGE (WIDE ? 3000 * view_w / 683 : 2250)          // beira da tela na distância delas: só nascem e somem do lado de fora
 
-#define LEFT (WIDE ? 1450 : 900)                          // claro entre o cantor e a zabumba, em z 3500: é onde se vê uma lenda inteira
+#define LEFT (WIDE ? 1450 : 560)                          // onde se vê uma lenda inteira, em z 3500: entre o cantor e a zabumba; no PS1, mais estreito, entre o triângulo e o fogo
 // x é positivo do lado por onde entrou. A casa está em x 975 a 2025,
 // z 4250; a cerca, em z 3950, com a porteira em x 1560 a 2600. O último passo é sempre a saída.
 static const Step plays[NLEG][16] = {

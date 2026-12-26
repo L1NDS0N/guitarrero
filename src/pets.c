@@ -204,7 +204,7 @@ static void walk_pose(Look *o, const SceneState *s, int i) {
 	}
 }
 
-static void firefly(int x, int y, int z) { billboard(SPR_SPARK, x, y, z, 44, 44, RGB(170, 240, 70), F_ADD, -6); }
+static void firefly(int x, int y, int z) { billboard(SPR_SPARK, x, y, z, 34, 34, RGB(150, 230, 70), F_ADD, -6); }
 
 static void walk_draw(const SceneState *s) {
 	if (!g.on) return;
@@ -241,7 +241,7 @@ static void walk_draw(const SceneState *s) {
 		}
 		if (k == SAPO && op == BE && w->p->b >= HUNT) {
 			int in = w->p->b == SNAP ? clampi(4096 - w->t * 400, 0, 4096) : 4096, f = flip ? -1 : 1;
-			if (in) firefly(x + f * (55 + ((95 + (isin(tm * 41) * 34 >> 12)) * in >> 12)), -70 - ((46 + (isin(tm * 67) * 30 >> 12)) * in >> 12), z);
+			if (in) firefly(x + f * (50 + ((34 + (isin(tm * 41) * 26 >> 12)) * in >> 12)), -70 - ((62 + (isin(tm * 67) * 30 >> 12)) * in >> 12), z);
 		}
 	}
 }

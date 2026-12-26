@@ -95,7 +95,7 @@ disc-auto: build
 test-cena: assets
 	cc -O1 -w -fwrapv -DWIDE=1 -DSUB=8 -Ishared/cena/inc -Isrc -I$(B)/gen -o $(B)/cena_test_web tests/cena_test.c && $(B)/cena_test_web
 	cc -O1 -w -fwrapv -DWIDE=0 -DSUB=1 -Ishared/cena/inc -Isrc -I$(B)/gen -o $(B)/cena_test tests/cena_test.c && $(B)/cena_test
-test-e2e: disc disc-auto test-cena
+test-e2e: disc disc-auto
 	tests/run_e2e.sh
 
 clean:

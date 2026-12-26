@@ -33,7 +33,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `make apk` (sem Gradle, < 2 MB) | `make test-android` (JVM) | `tests/android_device.sh` (adb; o CI roda em API 21 e 34)
 - `make web` exporta notas, áudio e arte | `make web-serve` | `make test-web` (Chromium, tempo real, ~80 s)
 - `make server` | `make test-server` | `make test-online` (web e Android na mesma sala) | `make server-url URL=...` liga os jogos ao servidor
-- `make build` | `make disc` | `make test-e2e` | `make clean`
+- `make test-cena` (visitas dos bichos e das lendas, no computador) | `make build` | `make disc` | `make test-e2e` | `make clean`
 - Saída: `dist/guitarrero.{bin,cue,chd}`
 
 ## Mapa
@@ -56,7 +56,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   `DeviceSound`, e a reverberação da SPU em `audio.c`, que ocupa o fim da memória de som. O som original segue inteiro, para o relógio não mudar. Som de bicho, só no menu
 - Música de fábrica: `tools/house_song.py` (Grieg, 1875, arranjo e letra da casa), a única que vai para o site, o APK e o disco. As cinco de `demo_songs.py` são só dos testes: `tests/songs/` na web e no Android, `build_disc.py --demo` no PS1
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
-- `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `entrance` praça antes da música, `scene` cenário, `pets` bichos (`scene_int.h` liga os dois), `save` Memory Card
+- `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `entrance` praça antes da música, `scene` cenário, `pets` bichos, `legends` lendas (`scene_int.h` liga os três), `save` Memory Card
 - `tools/pipeline/`: `chart_reducer.py` dificuldades, `mp3_transpiler.py` áudio -> chart, `import_library.py` `raw_downloads/` -> `songs_input/<Disco>/<Categoria>/`,
   `lyrics_baker.py` letra (`.lrc`, chart ou LRCLIB) -> `.PSXLYRIC`, no disco `SONGnn.LYR`; a leitura é igual em `web/js/lyrics.js` e `Lyrics.java`,
   `export_web.py` músicas -> `shared/` e `web/`, `catalog_manifest.json` artista -> disco (`more_artists`, `aliases`)
@@ -90,9 +90,12 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Movimento de mamulengo (`scene.c`): quem se mexe é a corda. `tug` troca a senoide por puxão, repique e parada; `pend` é o peso pendurado (cabeça, mãos e, atrasado, o cotovelo: `lift`);
   `hop_at` é o pulinho, que só avança no ar e só troca de quadro ali. Altura e inclinação: `leg[]` nas lendas, `jig[]` nos bichos, `swing` nas aves. `wire` é a cordinha deles, só na web e no Android
 - Bichos: desenho e quadros em `tools/animals.py` (tamanho no disco por bicho; a folha sai com `python3 tools/animals.py folha.png`), comportamento em `src/pets.c`: visita pelo chão, visita pelo ar e moradores.
+  Toda visita, de bicho ou de lenda (`src/legends.c`), segue um roteiro de passos (`plays`, `Step` em `scene_int.h`): chega, faz algo com o cenário, reage e sai; o último passo é a saída, para onde se corta no susto e no fim de jogo.
+  A lenha estala com `fire_crack` (no erro, no fogo azul e nos roteiros) e todos reagem a `boo`. Ordem sorteada por saco (`Bag`), igual para a mesma semente. `make test-cena` mede quanto duram e de quanto em quanto tempo vêm;
+  `build/cena_test_web fotos PASTA saci` tira os quadros de uma visita
   Lugar livre na tela é o chão entre a esteira e a banda; o resto fica coberto. `_gap` em `tim.py` encaixa os miúdos nos buracos da VRAM. Os quadros vão sem as bordas vazias: o recorte sai em `crop[]` e `figure`, em `pets.c`, devolve cada um ao lugar. Asa é `wing` (braço e mão, em 3D)
 - Menu da web e do Android = menu do PS1, com as medidas de `menu.c` em `--x`/`--y` no CSS e em `mx()` no `Game.java`: `#itens` (principal) e `#lista` (músicas). `?nitido` (só local) força a alta nos testes
-- Cenário da web = `src/scene.c` em WebAssembly (`shared/cena/`), com posições em 1/8 de ponto (`SUB`; medida fixa de tela em `scene.c` vai em `PX()`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android é a mesma cena: `tools/wasm2java.py` converte `cena.wasm` em `Cena.java` no build, e a largura acompanha a tela (`view_w`). Função de C muito grande vira método que o Java não compila: `javap` acima de 8000 bytes, divida
+- Cenário da web = `src/scene.c`, `pets.c` e `legends.c` em WebAssembly (`shared/cena/`), com posições em 1/8 de ponto (`SUB`; medida fixa de tela em `scene.c` vai em `PX()`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android é a mesma cena: `tools/wasm2java.py` converte `cena.wasm` em `Cena.java` no build, e a largura acompanha a tela (`view_w`). Função de C muito grande vira método que o Java não compila: `javap` acima de 8000 bytes, divida
 - `server/` salas e ranking (protocolo no README de lá): `index.js` WebSocket, `rooms.js` salas, `songs.js` confere placar, `db.js` Turso.
   Clientes: `web/js/net.js` e `Online.java`; mensagem nova muda os três. Endereço em `shared/server.json`; chaves só no painel do Render
 - Nome e rosto: `web/js/perfil.js` = `Names.java`; sorteio e chaves em `shared/nomes.json`, na ordem da folha de `tools/retratos.py` (`web/assets/retratos.webp`, à mão). Só rostos da casa: pela rede vai a chave (`pic`), nunca imagem, e a desconhecida vira o primeiro. Nome de 2 a 20 letras, com o mesmo limite em `server/index.js`; nome repetido ganha " 2" só na tela, e o ranking recebe o puro

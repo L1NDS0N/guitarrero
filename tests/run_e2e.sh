@@ -9,6 +9,8 @@ export LYRICS=off                              # o teste não depende da interne
 rm -rf "$OUT"; mkdir -p "$OUT/ra"
 fail=0; bad() { echo "FALHOU: $*"; fail=1; }
 
+make -s test-cena >"$OUT/cena.log" 2>&1 || bad "visitas dos bichos e das lendas"; grep -E "visitas|FALHOU" "$OUT/cena.log"
+
 JOBS="${E2E_JOBS:-$(nproc)}"; declare -A pid
 spawn() {   # spawn nome comando...: no máximo $JOBS ao mesmo tempo
   while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done

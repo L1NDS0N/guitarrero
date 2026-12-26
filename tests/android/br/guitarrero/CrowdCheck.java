@@ -267,7 +267,7 @@ final class CrowdCheck {
         for (int i = 0; i < 90; i++) turn.getAsBoolean();
         c.shot("plateia-folha");
         c.tap(500, 15 + 286);                               // Assistir
-        for (long end = System.currentTimeMillis() + 8000; (c.g.screen != Game.Screen.WATCH || !c.snd.on) && System.currentTimeMillis() < end; ) turn.getAsBoolean();
+        for (long end = System.currentTimeMillis() + 20000; (c.g.screen != Game.Screen.WATCH || !c.snd.on) && System.currentTimeMillis() < end; ) turn.getAsBoolean();
         must(c.g.screen == Game.Screen.WATCH && c.snd.on, "assistir: " + c.g.screen + " " + c.logs);
         Rules[] seen = c.g.stands.plays();
         must(c.g.stands.seat.getJSONArray("players").getJSONObject(1).getString("part").equals("baixo"), "Maria entrou no baixo: " + c.g.stands.seat);

@@ -1,0 +1,68 @@
+{
+ "cores": ["verde", "vermelho", "amarelo", "azul", "laranja", "roxo"],
+ "dicas": {
+  "cedo": "Você costuma apertar @ ms antes da nota. Espere ela encostar no aro, ou mude o Atraso do som na pausa.",
+  "tarde": "Você costuma apertar @ ms depois da nota. Tente adiantar um pouco, ou mude o Atraso do som na pausa.",
+  "corda": "A cor que mais escapa é o @. Toque uma música mais fácil olhando só para ela.",
+  "pouco": "Toque mais algumas músicas, e aqui aparece o que treinar."
+ },
+ "conquistas": [
+  {"id": "estreia", "name": "Primeira lenha", "text": "Termine uma música", "stat": "done", "need": 1},
+  {"id": "cinco", "name": "Pegou gosto", "text": "Termine 10 músicas", "stat": "done", "need": 10},
+  {"id": "cem", "name": "Dono da fogueira", "text": "Termine 100 músicas", "stat": "done", "need": 100},
+  {"id": "trinta", "name": "Na pisada", "text": "Acerte 30 seguidas", "stat": "best", "need": 30},
+  {"id": "centena", "name": "Sem tropeço", "text": "Acerte 100 seguidas", "stat": "best", "need": 100},
+  {"id": "trezentas", "name": "Dedo de ouro", "text": "Acerte 300 seguidas", "stat": "best", "need": 300},
+  {"id": "cheia", "name": "Lua cheia", "text": "Acerte 100% de uma música", "stat": "full", "need": 1},
+  {"id": "cheias", "name": "Noite clara", "text": "Acerte 100% em 10 partidas", "stat": "full", "need": 10},
+  {"id": "mil", "name": "Mil pinos", "text": "Acerte 1.000 notas", "stat": "hits", "need": 1000},
+  {"id": "vinte-mil", "name": "Calo no dedo", "text": "Acerte 20.000 notas", "stat": "hits", "need": 20000},
+  {"id": "hora", "name": "Noite adentro", "text": "Toque por 1 hora", "stat": "min", "need": 60},
+  {"id": "dez-horas", "name": "Até o galo cantar", "text": "Toque por 10 horas", "stat": "min", "need": 600},
+  {"id": "cinco-musicas", "name": "Repertório", "text": "Toque 5 músicas diferentes", "stat": "songs", "need": 5},
+  {"id": "vinte-musicas", "name": "Radiola", "text": "Toque 20 músicas diferentes", "stat": "songs", "need": 20},
+  {"id": "sete-dias", "name": "De casa", "text": "Toque em 7 dias, seguidos ou não", "stat": "days", "need": 7},
+  {"id": "dificil", "name": "Couro grosso", "text": "Termine uma música no Difícil", "stat": "diff2", "need": 1},
+  {"id": "expert", "name": "Assombro", "text": "Termine uma música no Expert", "stat": "diff3", "need": 1},
+  {"id": "seis", "name": "Seis cordas", "text": "Termine uma música com 6 cordas", "stat": "cords3", "need": 1}
+ ],
+ "metas": [
+  [{"id": "uma", "text": "Termine 1 música", "stat": "day.done", "need": 1}, {"id": "tres-minutos", "text": "Toque por 3 minutos", "stat": "day.min", "need": 3}, {"id": "cem-notas", "text": "Acerte 100 notas", "stat": "day.hits", "need": 100}],
+  [{"id": "vinte-seguidas", "text": "Acerte 20 seguidas", "stat": "day.best", "need": 20}, {"id": "setenta", "text": "Termine uma música com 70% de acerto", "stat": "day.top", "need": 70}, {"id": "duas", "text": "Toque 2 músicas", "stat": "day.n", "need": 2}],
+  [{"id": "oitenta-cinco", "text": "Termine uma música com 85% de acerto", "stat": "day.top", "need": 85}, {"id": "cinquenta-seguidas", "text": "Acerte 50 seguidas", "stat": "day.best", "need": 50}, {"id": "trezentas-notas", "text": "Acerte 300 notas", "stat": "day.hits", "need": 300}]
+ ],
+ "ancoras": {
+  "guitarrista": [50, 57, 1, 0], "baixista": [50, 57, 1, 0], "zabumbeira": [50, 52, 1, 0], "sanfoneiro": [50, 57, 1, 0], "triangulo": [50, 57, 1, 0],
+  "cantora": [50, 52, 1, 0], "vo": [50, 52, 1, 0], "menino": [50, 52, 1, 0], "saci": [48, 60, 0.91, 0], "lobisomem": [62, 46, 0.8, 8],
+  "mula": [50, 24, 0.62, 0], "curupira": [50, 62, 0.78, 0], "caipora": [51, 36, 0.62, 0], "boitata": [52, 42, 0.7, 8], "alma": [50, 50, 0.95, 0],
+  "et": [50, 54, 0.98, 0], "papagaio": [58, 44, 0.62, 0], "coruja": [50, 42, 0.8, 0], "jumento": [62, 62, 0.62, 20], "radio": [50, 58, 1, 0]
+ },
+ "suvenires": [
+  {"id": "pife", "name": "Pífano", "text": "Flauta de taboca, das bandas que tocam nas novenas e nas feiras."},
+  {"id": "ganza", "name": "Ganzá", "text": "O chocalho que segura o compasso do coco."},
+  {"id": "candeeiro", "name": "Candeeiro", "text": "Alumia a noite de quem mora longe do poste."},
+  {"id": "boi", "name": "Boi de barro", "text": "Bicho de barro queimado, como os que se vendem na feira."},
+  {"id": "cordel", "name": "Folheto de cordel", "text": "História em verso, pendurada no barbante."},
+  {"id": "rapadura", "name": "Rapadura", "text": "Doce de cana, dura na mão e boa na boca."},
+  {"id": "triangulo", "name": "Triângulo", "text": "Ferro dobrado que não deixa o baião parar."},
+  {"id": "pilao", "name": "Pilão", "text": "Pisa o milho e, de noite, serve de tambor."},
+  {"id": "chocalho", "name": "Chocalho de bode", "text": "Quem escuta já sabe por onde o rebanho anda."},
+  {"id": "carranca", "name": "Carranca", "text": "Cara feia na proa do barco, para espantar o que vier do rio."},
+  {"id": "botija", "name": "Botija", "text": "Pote de moeda enterrado. Só desenterra quem sonhou com ele."},
+  {"id": "vagalume", "name": "Vaga-lume no vidro", "text": "Um pedaço da noite, que se solta quando a música acaba."}
+ ],
+ "adornos": [
+  {"id": "palha", "slot": "cabeca", "name": "Chapéu de palha", "by": "estreia"},
+  {"id": "faixa", "slot": "cabeca", "name": "Faixa", "by": "trinta"},
+  {"id": "couro", "slot": "cabeca", "name": "Chapéu de couro", "by": "cinco"},
+  {"id": "flor", "slot": "cabeca", "name": "Flor de mandacaru", "by": "sete-dias"},
+  {"id": "escuros", "slot": "rosto", "name": "Óculos escuros", "by": "cinco-musicas"},
+  {"id": "redondos", "slot": "rosto", "name": "Óculos redondos", "by": "mil"},
+  {"id": "argola", "slot": "orelha", "name": "Brinco de argola", "by": "centena"},
+  {"id": "contas", "slot": "pescoco", "name": "Colar de contas", "by": "hora"},
+  {"id": "lenco", "slot": "pescoco", "name": "Lenço", "by": "dificil"},
+  {"id": "brasa", "slot": "aura", "name": "Aura de brasa", "by": "cem"},
+  {"id": "azul", "slot": "aura", "name": "Aura do fogo azul", "by": "expert"},
+  {"id": "lua", "slot": "aura", "name": "Aura de lua", "by": "cheia"}
+ ]
+}

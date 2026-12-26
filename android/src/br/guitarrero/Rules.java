@@ -11,6 +11,7 @@ final class Rules {
     static final class Note {
         final int ms, flags;
         int sus, mask, worth;                               // worth: quantas notas vale; 0, as da máscara
+        int off;                                            // ms do aperto fora da hora, na acertada
         int st;                                             // 0 na esteira, 1 acertada, 2 perdida, 3 apertada, falta arrastar
         int[] pull;                                         // para onde arrastar, esquerdo e direito (Thumbs)
         boolean soft;                                       // não arrastar não custa nada
@@ -89,6 +90,9 @@ final class Rules {
     }
 
     private void hit(Note n) {
+        double t = -1e9;
+        if (n.st == 3) t = n.at; else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) t = Math.max(t, fresh[l]);
+        n.off = (int) Math.round(t - n.ms);                 // quanto o aperto saiu da hora; só para o resumo (Life)
         n.st = 1;
         hits++;
         best = Math.max(best, ++combo);

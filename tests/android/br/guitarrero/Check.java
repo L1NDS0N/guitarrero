@@ -79,6 +79,8 @@ public final class Check {
                 new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
             a.hud(new Bitmap(ImageIO.read(new File(assets, "../teste/hud.png"))), new JSONObject(Library.text(asset("hud.json"))));
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
+            a.keeps = new Bitmap(ImageIO.read(new File(assets, "../teste/vida.png")));
+            a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
             if (Cena.pak_at() > 0) {                        // aqui quem pinta o quintal é a CPU, com as texturas do disco
@@ -147,6 +149,9 @@ public final class Check {
         public String version() { return version; }
         public boolean midi() { return !prefs.containsKey("semmidi"); }
         public void browse(String u) { page = u; }
+        public Bitmap picture(File f, long at, int n) {
+            try { byte[] all = Files.readAllBytes(f.toPath()); BufferedImage i = ImageIO.read(new java.io.ByteArrayInputStream(all, (int) at, n)); return i == null ? null : new Bitmap(i); } catch (IOException e) { throw new RuntimeException(e); }
+        }
         public String install(File f) { try { installed = Files.readAllBytes(f.toPath()); } catch (IOException e) { throw new RuntimeException(e); } f.delete(); return refuse; }
         final List<String> logs = new ArrayList<>(); String copied = "";
         public void log(String s) { logs.add(s); }
@@ -248,10 +253,11 @@ public final class Check {
                 for (int c : past.dirty) fresh = (fresh * 31 + c + 1) % 1000003;
                 if (k % 50 != 49) continue;
                 JSONArray e = want.getJSONArray(w++);
-                double cords = 0, ends = 0;
+                double cords = 0, ends = 0, offs = 0;
+                for (Rules.Note q : notes) offs += q.off * (q.ms % 7 + 1);
                 for (Rules.Note q : notes) if (q.end != null) for (double x : q.end) ends += Math.max(0, x);
                 for (int l = 0; l < r.lanes; l++) cords = cords * 3 + r.cord[l] + r.cordAt[l] / 1000;
-                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends, fresh, bar(past)};
+                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends, offs, fresh, bar(past)};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
             }
             must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");
@@ -1480,6 +1486,8 @@ public final class Check {
                     h.close();
                     break;
                 }
+                case "vida": LifeCheck.run(new File(new File(a[3]).getParentFile(), "vida.json")); LifeCheck.screens(); break;
+                case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;
                 case "conta": CloudCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
@@ -1491,6 +1499,7 @@ public final class Check {
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
+                case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

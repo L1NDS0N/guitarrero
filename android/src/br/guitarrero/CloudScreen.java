@@ -27,7 +27,7 @@ final class CloudScreen {
         if (until != 0 && until < System.currentTimeMillis()) hide();
         if (!cloud.on()) {
             hide();
-            text("Seu nome, rosto, recordes e ajustes ficam guardados na internet, para continuar em outro aparelho. Sem senha e sem e-mail. As suas músicas não saem daqui.", x, y + 60, 15, Art.INK);
+            text("Seu nome, rosto, recordes, conquistas e ajustes ficam guardados na internet, para continuar em outro aparelho. Sem senha e sem e-mail. As suas músicas não saem daqui.", x, y + 60, 15, Art.INK);
             if (!wait) {
                 g.button("Guardar meu progresso", x, y + 124, 266, 44, true, true, () -> { g.baptize(); cloud.create(); });
                 g.button("Já guardo em outro aparelho", x + 274, y + 124, 266, 44, false, false, () -> g.host.ask("O código do outro aparelho, ou a chave de recuperação", "", 40, s -> { if (!s.trim().isEmpty()) cloud.join(s.trim()); }));

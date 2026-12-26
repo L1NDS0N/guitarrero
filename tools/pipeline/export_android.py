@@ -62,13 +62,16 @@ def main(out):
     Image.open(WEB / "assets/turma.webp").resize((320, 416), Image.Resampling.LANCZOS).save(a / "turma.webp", quality=80, method=6)
     faces = Image.open(WEB / "assets/retratos.webp").convert("RGBA")
     faces.resize((faces.width * 3 // 4, faces.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "retratos.webp", quality=74, alpha_quality=60, method=6)
+    Image.open(WEB / "assets/luas.webp").resize((768, 192), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=80, alpha_quality=80, method=6)
+    keeps = Image.open(WEB / "assets/vida.webp").convert("RGBA")
+    keeps.resize((keeps.width * 3 // 4, keeps.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "vida.webp", quality=74, alpha_quality=70, method=6)
     run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/cena.wasm", out / "gen/br/guitarrero/Cena.java", "br.guitarrero"])
     (out / "gen/br/guitarrero/Cena.bin").replace(a / "cena.bin")
     for f in ("GermaniaOne-Regular.ttf", "Sancreek-Regular.ttf"):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
     shutil.copy(SHARED / "catalog.json", a)
-    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json"):
+    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json"):
         shutil.copy(SHARED / f, a)
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web
     for f in ("rtc.js", "filters.js", "share.js"):
@@ -84,7 +87,7 @@ def main(out):
         if f.stem not in BUNDLE:
             f.unlink()
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
-    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n == "starpower" else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover")]
+    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n == "starpower" else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover", "fim", "cem")]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     icon = Image.open(ROOT / "assets/raw/icone.png").convert("RGB").resize((192, 192), Image.Resampling.LANCZOS)      # a turma: tools/icon.py

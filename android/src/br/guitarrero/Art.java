@@ -30,15 +30,75 @@ final class Art {
     Canvas c;
     Names names;                                            // e a folha dos rostos, na ordem deles
     Bitmap faces;
+    /** A folha da HUD (tools/hud_art.py): peças, o canto de cada uma no conjunto dela e os eixos. */
+    private Bitmap hud;
+    private final Map<String, Rect> hudPos = new HashMap<>();
+    private final Map<String, int[]> hudAt = new HashMap<>();
+    final Map<String, float[]> marks = new HashMap<>();     // "Z.knee": pontos da folha de peças
+    private float hudK, hudS;
+    float fade = 1;                                         // transparência de bit, piece e image da HUD
 
-    Art(Bitmap atlas, Bitmap crew, JSONObject json, Typeface plain, Typeface fancy) throws JSONException {
-        this.atlas = atlas; this.crew = crew; this.plain = plain; this.fancy = fancy;
-        JSONObject o = json.getJSONObject("pos");
+    void hud(Bitmap b, JSONObject o) throws JSONException {
+        hud = b; hudK = (float) o.getDouble("k"); hudS = (float) o.getDouble("s");
+        rects(o.getJSONObject("pos"), hudPos);
+        JSONObject at = o.getJSONObject("at"), m = o.getJSONObject("marks");
+        for (Iterator<String> k = at.keys(); k.hasNext(); ) { String n = k.next(); hudAt.put(n, new int[] {at.getJSONArray(n).getInt(0), at.getJSONArray(n).getInt(1)}); }
+        for (Iterator<String> k = m.keys(); k.hasNext(); ) {
+            String g = k.next();
+            for (Iterator<String> j = m.getJSONObject(g).keys(); j.hasNext(); ) {
+                String n = j.next();
+                JSONArray v = m.getJSONObject(g).optJSONArray(n);
+                marks.put(g + "." + n, v == null ? new float[] {(float) m.getJSONObject(g).getDouble(n)} : new float[] {(float) v.getDouble(0), (float) v.getDouble(1)});
+            }
+        }
+    }
+    /** Camada esculpida: (x, y) é o canto do conjunto e s, o tamanho; o que fica acima de top, em pontos do conjunto, não aparece. */
+    void piece(String n, float x, float y, float s, float top, float alpha) {
+        Rect p = hudPos.get(n);
+        int[] at = hudAt.get(n);
+        int o = Math.min(p.height() - 1, Math.max(0, Math.round((top - at[1]) * hudS)));
+        row.set(p.left, p.top + o, p.right, p.bottom);
+        float px = x + at[0] * s, py = y + (at[1] + o / hudS) * s;
+        dst.set(px, py, px + p.width() / hudS * s, py + (p.height() - o) / hudS * s);
+        img.setAlpha((int) (255 * fade * alpha));
+        c.drawBitmap(hud, row, dst, img);
+    }
+    void piece(String n, float x, float y, float s) { piece(n, x, y, s, 0, 1); }
+    /** Placa da HUD; sx e sw escolhem uma fatia na largura, em pontos da tela. */
+    void bit(String n, float x, float y, float w, float h, float sx, float sw) {
+        Rect p = hudPos.get(n);
+        int l = p.left + Math.round(sx * hudK);
+        row.set(l, p.top, sw > 0 ? Math.min(p.right, l + Math.round(sw * hudK)) : p.right, p.bottom);
+        dst.set(x, y, x + w, y + h);
+        img.setAlpha((int) (255 * fade));
+        c.drawBitmap(hud, row, dst, img);
+    }
+    void bit(String n, float x, float y, float w, float h) { bit(n, x, y, w, h, 0, 0); }
+    /** Cores de uma peça da HUD: devolve largura e altura em size. */
+    int[] pixels(String n, int[] size) {
+        Rect p = hudPos.get(n);
+        int[] px = new int[p.width() * p.height()];
+        hud.getPixels(px, 0, p.width(), p.left, p.top, p.width(), p.height());
+        size[0] = p.width(); size[1] = p.height();
+        return px;
+    }
+    private static void rects(JSONObject o, Map<String, Rect> to) throws JSONException {
         for (Iterator<String> k = o.keys(); k.hasNext(); ) {
             String n = k.next();
             JSONArray r = o.getJSONArray(n);
-            pos.put(n, new Rect(r.getInt(0), r.getInt(1), r.getInt(0) + r.getInt(2), r.getInt(1) + r.getInt(3)));
+            to.put(n, new Rect(r.getInt(0), r.getInt(1), r.getInt(0) + r.getInt(2), r.getInt(1) + r.getInt(3)));
         }
+    }
+    /** Número ou palavra pintada na madeira: uma sombra funda e a tinta por cima. room: a largura que tem; 0 não encolhe. */
+    void painted(String s, float x, float y, float size, float room, int color, int align, boolean fancyFont) {
+        if (room > 0) { text.setTypeface(fancyFont ? fancy : plain); text.setTextSize(size); size *= Math.min(1, room / Math.max(1, text.measureText(s))); }
+        text(s, x + size * 0.03f, y + size * 0.075f + 0.5f, size, 0xd9120603, align, fancyFont, false);
+        text(s, x, y, size, color, align, fancyFont, false);
+    }
+
+    Art(Bitmap atlas, Bitmap crew, JSONObject json, Typeface plain, Typeface fancy) throws JSONException {
+        this.atlas = atlas; this.crew = crew; this.plain = plain; this.fancy = fancy;
+        rects(json.getJSONObject("pos"), pos);
         add.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
         add.setFilterBitmap(true);
         img.setFilterBitmap(true);
@@ -114,6 +174,15 @@ final class Art {
     void circle(float x, float y, float r, int color) {
         fill.setStyle(Paint.Style.FILL); fill.setColor(color);
         c.drawCircle(x, y, r, fill);
+    }
+    void ring(float x, float y, float r, float w, int color) {
+        fill.setStyle(Paint.Style.STROKE); fill.setStrokeWidth(w); fill.setColor(color);
+        c.drawCircle(x, y, r, fill);
+    }
+    void oval(float x, float y, float rx, float ry, int color) {
+        c.save(); c.translate(x, y); c.scale(1, ry / rx);
+        circle(0, 0, rx, color);
+        c.restore();
     }
     void line(float x0, float y0, float x1, float y1, float w, int color) {
         fill.setStyle(Paint.Style.STROKE); fill.setStrokeWidth(w); fill.setColor(color);

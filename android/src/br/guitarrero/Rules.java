@@ -15,6 +15,7 @@ final class Rules {
         int[] pull;                                         // para onde arrastar, esquerdo e direito (Thumbs)
         boolean soft;                                       // não arrastar não custa nada
         double at;
+        double[] end;                                       // até onde a nota segurada soou, por pista, em ms; a barra da música mostra
         Note(int ms, int sus, int flags, int mask) { this.ms = ms; this.sus = sus; this.flags = flags; this.mask = mask; }
     }
 
@@ -80,6 +81,13 @@ final class Rules {
         combo = chain = level = 0; missFlash = 230; on.miss();
     }
 
+    /** Solta a nota segurada na pista e guarda até onde ela soou. Não mexe em pontos. */
+    private void let(int l) {
+        Note n = hold[l];
+        if (n != null) { if (n.end == null) java.util.Arrays.fill(n.end = new double[lanes], -1); n.end[l] = Math.min(n.ms + n.sus, Math.max(n.ms, now)); }
+        hold[l] = null;
+    }
+
     private void hit(Note n) {
         n.st = 1;
         hits++;
@@ -93,6 +101,7 @@ final class Rules {
             fresh[l] = -1;
             flame[l] = 300;
             pluck(l);
+            let(l);
             hold[l] = n.sus > 0 ? n : null;
         }
         score += 50L * (n.worth > 0 ? n.worth : chord) * mult();
@@ -161,7 +170,7 @@ final class Rules {
     void hurt(String power) {
         for (int i = 0; i < 3; i++) if (POWERS[i].equals(power)) {
             if (i == 0) breu = 6000;
-            else if (i == 1) { dead = (int) (Math.random() * lanes); deadHits = 5; hold[dead] = null; }
+            else if (i == 1) { dead = (int) (Math.random() * lanes); deadHits = 5; let(dead); }
             else susto = 5000;
             on.say(POWER_NAME[i]);
         }
@@ -225,7 +234,7 @@ final class Rules {
         for (int l = 0; l < lanes; l++) {
             Note n = hold[l];
             if (n == null) continue;
-            if (t >= n.ms + n.sus || (heldMask >> l & 1) == 0) { hold[l] = null; pluck(l); continue; }
+            if (t >= n.ms + n.sus || (heldMask >> l & 1) == 0) { let(l); pluck(l); continue; }
             frac += dt * 50 * mult();
             flame[l] = Math.max(flame[l], 100);
         }

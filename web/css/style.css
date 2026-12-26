@@ -50,6 +50,7 @@ body[data-menu="principal"][data-tela="menu"] #itens { display: grid; align-cont
 #menu .linha { position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; height: calc(var(--y) * var(--linha)); padding: 0 calc(var(--x) * 6) 0 calc(var(--x) * 4); text-align: left; }
 #menu .linha :is(span, small, b) { transform: scaleX(.8125); transform-origin: 0 50%; }
 #menu .linha[aria-current="true"]::before { content: ""; position: absolute; left: calc(var(--x) * -38); width: calc(var(--x) * 46); height: calc(var(--y) * 15); background: var(--flecha) 50% / 100% 100%; pointer-events: none; }
+#menu .linha span { flex: 0 1 auto; min-width: 0; }      /* o nome encolhe na tela, não na conta: não empurra o valor */
 #menu .linha small, #menu .linha b { font-size: .8em; transform-origin: 100% 50%; }
 #menu .linha b { font-size: inherit; font-weight: 400; flex: none; height: 100%; display: flex; align-items: center; padding-left: calc(var(--x) * 10); }
 /* a linha escolhida é a barra de urucum, com letra clara de contorno preto, como no console */
@@ -61,7 +62,10 @@ body[data-menu="principal"][data-tela="menu"] #itens { display: grid; align-cont
 .rosto { flex: none; display: inline-block; width: 48px; aspect-ratio: 1; background-image: url(../assets/retratos.webp) !important; background-size: 500% 400% !important; }
 .opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .opcoes button { flex: 1 0 auto; padding: 4px 10px; }
-#botao-pausa { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 48px; min-height: 48px; padding: 0; opacity: .8; }
+body { --u: min(100dvh / 360, 100vw / 640); }
+#botao-pausa { position: fixed; top: calc(50dvh - var(--u) * 150); right: max(calc(var(--u) * 5), env(safe-area-inset-right)); width: calc(var(--u) * 38); height: calc(var(--u) * 38); min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--pausa) 50% / 100% 100%; color: transparent; }
+#botao-pausa::before { content: ""; position: absolute; inset: min(0px, (var(--u) * 38 - 48px) / 2); }
+body[data-entrada] :is(#botao-pausa, #falar, #filtro) { visibility: hidden; }
 .cartaz { position: fixed; inset: 0; margin: auto; width: min(480px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 16px); overflow: auto; padding: 18px 22px; display: grid; gap: 12px; text-align: center; }
 .cartaz h2 { font-size: 1.9rem; }
 .cartaz .frase { font-size: 1.5rem; text-wrap: balance; }
@@ -115,7 +119,8 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #online[open], #entrar { display: grid; gap: 10px; }
 #estudio[open] { display: grid; gap: 10px; }
 #estudio p { margin: 0; }
-#estudio-aviso { color: #7a1f12; min-height: 1.35em; }
+#estudio-aviso { color: #7a1f12; }
+#estudio-aviso:empty { display: none; }
 #estudio-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 #estudio-lista li { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; padding-top: 14px; border-top: 1px solid rgba(42, 21, 16, .35); }
 #estudio-lista small, #estudio-lista .botoes, #estudio-lista .notas { grid-column: 1 / -1; }
@@ -146,11 +151,11 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #voz-filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 5px; }
 #voz-filtros button { display: flex; align-items: center; gap: 7px; min-height: 52px; padding: 3px 5px; text-align: left; line-height: 1.05; }
 #voz-filtros .rosto { width: 40px; }
-#filtro { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 110px); right: max(12px, env(safe-area-inset-right)); display: grid; justify-items: center; min-width: 48px; min-height: 48px; padding: 2px 6px; font-size: .75rem; line-height: 1.1; opacity: .85; touch-action: none; }
+#filtro { position: fixed; top: calc(50dvh - var(--u) * 150); right: calc(var(--u) * 48 + 60px + env(safe-area-inset-right)); display: grid; justify-items: center; min-width: 48px; min-height: 48px; padding: 2px 6px; font-size: .75rem; line-height: 1.1; opacity: .85; touch-action: none; }
 #filtro .rosto { width: 40px; }
 #voz p { margin: 0; min-height: 1.35em; }
 #sala-gente .fala::after { content: "falando"; color: #2f6a1c; font-weight: 700; }
-#falar { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); right: max(12px, env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 10px; opacity: .8; touch-action: none; }
+#falar { position: fixed; top: calc(50dvh - var(--u) * 150); right: calc(var(--u) * 48 + env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 10px; opacity: .8; touch-action: none; }
 #falar.fala { background: #3c7828; color: #ffe6b0; opacity: 1; }
 #voz-lista > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }
 #voz-lista small { display: block; font-size: .85em; opacity: .8; }

@@ -7,7 +7,7 @@
     "opcoes": { "ps1": ["speed", "offset", "lyrics", "silent"], "web": ["jogo", "tela", "som", "salas"], "android": ["jogo", "tela", "som", "salas", "controle"] },
     "jogo": { "web": ["speed", "split", "pulls", "offset"], "android": ["speed", "split", "pulls", "offset"] },
     "tela": { "web": ["bar", "lyrics", "chords", "tint", "strings"], "android": ["bar", "lyrics", "chords", "tint", "strings"] },
-    "som": { "web": ["buzz", "hum", "silent"], "android": ["buzz", "hum", "silent"] },
+    "som": { "web": ["buzz", "hum", "silent", "calm"], "android": ["buzz", "hum", "silent", "calm"] },
     "salas": { "web": ["vroom"], "android": ["vroom"] },
     "musica": { "ps1": ["comecar", "diff", "diff2", "j2", "rival", "speed"], "web": ["comecar", "diff", "lanes", "speed"], "android": ["comecar", "diff", "lanes", "speed"] }
   },
@@ -46,6 +46,7 @@
     "buzz": ["Vibração", "Na batida, no erro e nas viradas."],
     "hum": ["Vibração na cachaça", "Sem parar enquanto o fogo está azul."],
     "silent": ["Luzes na batida", "Na cor do acorde, e o erro escrito."],
+    "calm": ["Menos movimento", "Sem a entrada, a cortina e o balanço."],
     "vroom": ["Voz nas salas", "Ligar-se ao aparelho da outra pessoa e ouvir."],
     "comecar": ["Começar", ""],
     "diff": ["Dificuldade", "Quantas notas vêm. Cada uma tem o seu recorde."],

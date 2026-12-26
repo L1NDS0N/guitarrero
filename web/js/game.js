@@ -44,6 +44,13 @@ export class Play {
     this.combo = this.chain = this.level = 0; this.missFlash = 230; this.on('miss');
   }
 
+  /** Solta a nota segurada na pista e guarda, em ms, até onde ela soou: a barra da música mostra. Não mexe em pontos. */
+  #let(l) {
+    const n = this.hold[l];
+    if (n) (n.end ??= [])[l] = clamp(this.now, n.ms, n.ms + n.sus);
+    this.hold[l] = null;
+  }
+
   #hit(n) {
     n.st = 1;
     this.hits++;
@@ -57,6 +64,7 @@ export class Play {
       this.fresh[l] = -1;
       this.flame[l] = 300;
       Object.assign(this.cord[l], { kind: PLUCK, t: this.now });
+      this.#let(l);
       this.hold[l] = n.sus ? n : null;
     }
     this.score += 50 * (n.worth ?? chord) * this.mult;
@@ -114,7 +122,7 @@ export class Play {
   hurt(power) {
     if (power === 'breu') this.breu = 6000;
     if (power === 'susto') this.susto = 5000;
-    if (power === 'corda') { this.dead = Math.random() * this.lanes | 0; this.deadHits = 5; this.hold[this.dead] = null; }
+    if (power === 'corda') { this.dead = Math.random() * this.lanes | 0; this.deadHits = 5; this.#let(this.dead); }
     this.on('msg', POWER_NAME[power]);
   }
 
@@ -175,7 +183,7 @@ export class Play {
     for (let l = 0; l < this.lanes; l++) {
       const n = this.hold[l];
       if (!n) continue;
-      if (now >= n.ms + n.sus || !(held >> l & 1)) { this.hold[l] = null; Object.assign(this.cord[l], { kind: PLUCK, t: now }); continue; }
+      if (now >= n.ms + n.sus || !(held >> l & 1)) { this.#let(l); Object.assign(this.cord[l], { kind: PLUCK, t: now }); continue; }
       this.frac += dt * 50 * this.mult;
       this.flame[l] = Math.max(this.flame[l], 100);
     }

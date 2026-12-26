@@ -22,6 +22,7 @@ export class Menus {
     const list = this.items(id);
     $('#folha-titulo').textContent = title;
     $('#folha-titulo').hidden = !title;
+    $('#voltar-menu').hidden = id === 'principal';
     document.body.dataset.menu = id;
     $('#itens').replaceChildren(...list.map(k => this.row(k)));
     this.refresh();
@@ -38,7 +39,10 @@ export class Menus {
     let was = false;                                       // com o dedo, tocar no nome mostra a legenda; no valor, ou de novo no nome, muda
     b.onpointerdown = () => { was = this.now === k; };
     b.onfocus = () => this.pick(k);
-    b.onpointerenter = e => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); };
+    b.onpointermove = e => {                                // só o mouse que andou: a tela trocada debaixo de um mouse parado não rouba o foco do teclado
+      const at = `${e.screenX},${e.screenY}`;
+      if (e.pointerType === 'mouse' && at !== this.mouse) { this.mouse = at; b.focus({ preventScroll: true }); }
+    };
     b.onclick = e => {
       this.pick(k);
       if (this.screens[k]) { this.path.push(k); this.draw(); }
@@ -74,7 +78,7 @@ export class Menus {
     this.legend(k);
   }
   legend(k) { const v = this.value(k); this.say(this.acts[k]?.about?.() ?? this.text[k][1], v === undefined ? '' : `Agora: ${v}`); }
-  say(text, now = '') { $('#legenda').textContent = text; $('#agora').textContent = now; }
+  say(text, now = '', sides = now && 'mudar') { $('#legenda').textContent = text; $('#agora').textContent = now; $('#dica-lados').hidden = !sides; $('#dica-lados').textContent = `Setas: ${sides}`; }
 
   /** Sobe um nível; falso se já está na primeira tela do caminho. */
   up() {

@@ -52,6 +52,7 @@ export function check() {
   const slots = w.wear.map(id => T.adornos.find(a => a.id === id).slot);
   assert.strictEqual(new Set(slots).size, slots.length, 'dois adornos no mesmo lugar');
   assert(!prize.wear(prize.fresh(), T, 'palha'), 'adorno preso não se usa');
+  for (let d = 20000; d < 20800; d++) assert.strictEqual(new Set(prize.goals(T, d).map(g => g.stat)).size, 3, `dia ${d}: duas metas do mesmo tipo`);
   assert.strictEqual(new Set(Array.from({ length: 30 }, (_, d) => prize.goals(T, 20800 + d).map(g => g.id).join()).values()).size > 8, true, 'metas sempre iguais');
   for (const bad of [JSON.stringify({ ...l, ms: -1 }), 'lixo', JSON.stringify({ v: 2 })]) steps.push({ bad });
   return { sums, steps, last: JSON.stringify(last) };

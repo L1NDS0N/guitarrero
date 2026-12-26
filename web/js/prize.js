@@ -11,8 +11,12 @@ export function measure(l, stat, today) {
   if (/^(diff|cords)\d$/.test(stat)) return l[stat.slice(0, -1)][+stat.slice(-1)][3];
   return l[stat];
 }
-/** As três metas de hoje, iguais em todos os aparelhos: uma de cada grupo. */
-export const goals = (T, today) => T.metas.map((g, i) => g[(today + i * Math.floor(today / g.length)) % g.length]);
+/** As três metas de hoje, iguais em todos os aparelhos: uma de cada grupo, e nunca duas do mesmo número (20 seguidas e 50 seguidas): aí vale a seguinte do grupo. */
+export const goals = (T, today) => T.metas.reduce((out, g, i) => {
+  let k = (today + i * Math.floor(today / g.length)) % g.length;
+  while (out.some(x => x.stat === g[k].stat)) k = (k + 1) % g.length;
+  return [...out, g[k]];
+}, []);
 
 /** got: conquistas; day e met: metas já cumpridas hoje; frag: fragmentos ganhos na vida; wear: { lugar: adorno }. */
 export const fresh = () => ({ v: 1, frag: 0, got: [], day: 0, met: [], wear: [] });

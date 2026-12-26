@@ -36,7 +36,17 @@ final class Prize {
         private static Mark mark(JSONObject o) throws JSONException { Mark m = new Mark(); m.id = o.getString("id"); m.name = o.optString("name"); m.text = o.getString("text"); m.stat = o.getString("stat"); m.need = o.getInt("need"); return m; }
         String tip(String k) { return raw.optJSONObject("dicas").optString(k); }
         String color(int i) { return raw.optJSONArray("cores").optString(i); }
-        List<Mark> today(int day) { List<Mark> l = new ArrayList<>(); for (int i = 0; i < goals.size(); i++) { List<Mark> g = goals.get(i); l.add(g.get((day + i * (day / g.size())) % g.size())); } return l; }
+        List<Mark> today(int day) {                         // uma de cada grupo, e nunca duas do mesmo número: aí vale a seguinte do grupo
+            List<Mark> l = new ArrayList<>();
+            for (int i = 0; i < goals.size(); i++) {
+                List<Mark> g = goals.get(i);
+                int k = (day + i * (day / g.size())) % g.size();
+                while (has(l, g.get(k).stat)) k = (k + 1) % g.size();
+                l.add(g.get(k));
+            }
+            return l;
+        }
+        private static boolean has(List<Mark> l, String stat) { for (Mark m : l) if (m.stat.equals(stat)) return true; return false; }
         Worn worn(String id) { for (Worn w : worn) if (w.id.equals(id)) return w; return null; }
         Mark mark(String id) { for (Mark m : marks) if (m.id.equals(id)) return m; return null; }
     }

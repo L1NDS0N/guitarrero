@@ -7,14 +7,18 @@ const cat = read('catalog.json'), LANES = cat.lanes;
 const charts = new Map(cat.songs.map(s => [s.id, read(s.chart)])), limits = new Map();
 export const songs = new Map(cat.songs.map(s => [s.id, s]));
 export const LEAD = cat.lead_ms;
+const notesOf = (song, part) => (part === 'bass' ? charts.get(song).parts?.bass.notes : charts.get(song).notes);
+export const hasBass = song => !!songs.get(song)?.parts?.bass;
+/** Coluna song do ranking: a guitarra segue como sempre foi; o baixo tem lista própria. */
+export const board = w => (w.part === 'bass' ? `${w.song}/bass` : w.song);
 
 // Teto: tudo certo e sempre no Fogo Assombrado, em que cada nota conta por duas e o multiplicador dobra (web/js/game.js)
 const multAt = hits => { let k = 0; while (hits * 2 >= 10 * (2 ** (k + 1) - 1)) k++; return 2 ** (k + 1); };
-export function limit(song, diff, lanes) {
-  const k = `${song}/${diff}/${lanes}`;
+export function limit(song, diff, lanes, part = 'guitar') {
+  const k = `${song}/${diff}/${lanes}/${part}`;
   if (!limits.has(k)) {
     const col = 3 + LANES.indexOf(lanes);
-    const notes = charts.get(song).notes[diff];
+    const notes = notesOf(song, part)[diff];
     let score = 0;
     notes.forEach((n, i) => {
       const chord = n[col].toString(2).replaceAll('0', '').length;
@@ -28,9 +32,9 @@ export function limit(song, diff, lanes) {
 }
 
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
-export const validSong = m => songs.has(m.song) && int(m.diff, 0, 3) && LANES.includes(m.lanes);
+export const validSong = m => songs.has(m.song) && int(m.diff, 0, 3) && LANES.includes(m.lanes) && (m.part === undefined || m.part === 'guitar' || m.part === 'bass' && hasBass(m.song));
 export function validResult(m, where) {
-  const top = limit(where.song, where.diff, where.lanes);
+  const top = limit(where.song, where.diff, where.lanes, where.part);
   return int(m.hits, 0, top.notes) && int(m.misses, 0, 1e5) && int(m.best, 0, m.hits) && int(m.score, 0, top.score)
     && (m.failed === true || m.hits + m.misses === top.notes) && m.score >= m.hits * 50 && (m.hits > 0 || m.score === 0);
 }

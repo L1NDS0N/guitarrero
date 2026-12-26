@@ -1,6 +1,6 @@
 // Salas de duas pessoas. Cada aparelho julga os próprios toques; aqui passam o placar, os feitiços e a largada.
 import { randomBytes, randomInt } from 'node:crypto';
-import { songs, validSong, validResult, limit, LANES, int } from './songs.js';
+import { songs, board, hasBass, validResult, limit, LANES, int } from './songs.js';
 
 const WORDS = ('FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE ONCA TATU SAPO CIPO MATA RODA ' +
   'BRSA CAJU MILH PIPA REDE BICA VOVO FEBE LAJE JUCA ZECA CHAO POTE MITO GIBI CEIA TOCO FITA CORO SINO TREM').split(' ').filter(w => !['BRSA', 'MILH', 'FEBE'].includes(w));
@@ -21,14 +21,14 @@ export class Rooms {
     }
   }
 
-  create(conn, name, pic) {
+  create(conn, name, pic, part) {
     if (this.all.size >= MAX_ROOMS) return conn.err('cheio', 'O quintal está lotado. Tente daqui a pouco.');
     const r = { code: this.#code(), phase: 'sala', song: songs.keys().next().value, mode: 'dupla', lanes: 5, players: [], timer: null };
     this.all.set(r.code, r);
-    this.#enter(r, conn, name, pic);
+    this.#enter(r, conn, name, pic, part);
   }
 
-  join(conn, name, code, key, pic) {
+  join(conn, name, code, key, pic, part) {
     const r = this.all.get(String(code).toUpperCase());
     if (!r) return conn.err('sala', 'Não achei essa sala. Confira as quatro letras.');
     const old = key && r.players.find(p => p.key === key);
@@ -41,19 +41,24 @@ export class Rooms {
     }
     if (r.players.length >= 2) return conn.err('cheia', 'Essa sala já tem duas pessoas.');
     if (r.phase !== 'sala') return conn.err('tocando', 'A música já começou. Espere terminar.');
-    this.#enter(r, conn, name, pic);
+    this.#enter(r, conn, name, pic, part);
   }
 
-  #enter(r, conn, name, pic) {
-    const p = { name, pic, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null };
+  /** part: 'guitar' (o padrão, de quem não conhece o baixo), 'bass' ou 'auto': guitarra para quem abre a sala, e quem entra fica com a que sobrou. */
+  #enter(r, conn, name, pic, part = 'guitar') {
+    if (part === 'auto') part = r.players[0] && r.players[0].part !== 'bass' ? 'bass' : 'guitar';
+    const p = { name, pic, part, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null };
     r.players.push(p);
     conn.room = r; conn.player = p;
     this.#update(r);
   }
 
+  /** A parte que a pessoa vai tocar nesta música: o que ela escolheu fica guardado para a próxima que tiver baixo. */
+  #part(r, p) { return p.part === 'bass' && hasBass(r.song) ? 'bass' : 'guitar'; }
+  #limit(r, p) { return limit(r.song, p.diff, r.lanes, this.#part(r, p)); }
   #update(r) {
     r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.song, mode: r.mode, lanes: r.lanes,
-      players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, ready: q.ready, online: !!q.conn })) }));
+      players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, part: this.#part(r, q), ready: q.ready, online: !!q.conn })) }));
   }
   #other(r, p) { return r.players.find(q => q !== p); }
 
@@ -104,6 +109,10 @@ export class Rooms {
         if (r.phase !== 'sala' || !int(m.diff, 0, 3)) return;
         p.diff = m.diff; p.ready = false;
         return this.#update(r);
+      case 'part':
+        if (r.phase !== 'sala' || (m.part !== 'guitar' && m.part !== 'bass')) return;
+        p.part = m.part; p.ready = false;
+        return this.#update(r);
       case 'ready':
         if (r.phase !== 'sala') return;
         p.ready = m.on === true;
@@ -127,7 +136,7 @@ export class Rooms {
     r.team = 500;
     for (const p of r.players) Object.assign(p, { loaded: false, state: null, result: null, casts: 0, lastCast: 0, swing: 0 });
     this.#update(r);
-    for (const p of r.players) p.conn?.send({ t: 'load', song: r.song, diff: p.diff, lanes: r.lanes, mode: r.mode });
+    for (const p of r.players) p.conn?.send({ t: 'load', song: r.song, diff: p.diff, lanes: r.lanes, mode: r.mode, part: this.#part(r, p) });
     r.timer = setTimeout(() => {
       this.#lobby(r);
       for (const p of r.players) p.conn?.err('demora', 'A música demorou demais para carregar em um dos aparelhos.');
@@ -145,7 +154,7 @@ export class Rooms {
 
   #state(r, p, m) {
     if (r.phase !== 'tocando' || p.result) return;
-    const top = limit(r.song, p.diff, r.lanes);
+    const top = this.#limit(r, p);
     if (!int(m.score, 0, top.score) || !int(m.combo, 0, top.notes) || !int(m.mult, 1, top.mult) || !int(m.rock, 0, 1000) || !Number.isFinite(m.swing)) return;
     p.state = { score: m.score, combo: m.combo, mult: m.mult, rock: m.rock };
     const mark = int(m.n, 0, 1e6) && int(m.at, -10000, 1e7) ? { n: m.n, at: m.at } : {};      // ordem e tempo da música, iguais aos da ligação direta
@@ -168,10 +177,10 @@ export class Rooms {
 
   #end(r, p, m) {
     if (r.phase !== 'tocando' || p.result) return;
-    const where = { song: r.song, diff: p.diff, lanes: r.lanes }, failed = m.failed === true;
+    const where = { song: r.song, diff: p.diff, lanes: r.lanes, part: this.#part(r, p) }, failed = m.failed === true;
     if (!validResult(m, where) || (!failed && Date.now() < r.at + songs.get(r.song).length_ms - 2500)) return p.conn?.err('placar', 'O placar não bate com a música.');
-    p.result = { score: m.score, hits: m.hits, best: m.best, pct: Math.floor(m.hits * 100 / limit(r.song, p.diff, r.lanes).notes), failed };
-    if (!failed && r.mode === 'dupla') this.saveScore({ ...where, name: p.name, score: m.score, hits: m.hits, best: m.best }).catch(e => console.error('ranking:', e.message));
+    p.result = { score: m.score, hits: m.hits, best: m.best, pct: Math.floor(m.hits * 100 / this.#limit(r, p).notes), failed };
+    if (!failed && r.mode === 'dupla') this.saveScore({ ...where, song: board(where), name: p.name, score: m.score, hits: m.hits, best: m.best }).catch(e => console.error('ranking:', e.message));
     if (r.mode === 'duelo' && failed) return this.#finish(r);
     if (r.players.every(q => q.result)) this.#finish(r);
   }
@@ -179,7 +188,7 @@ export class Rooms {
   #finish(r, teamFailed = false) {
     if (r.phase !== 'tocando') return;
     const all = [...r.players, ...(r.left ? [r.left] : [])];
-    const list = all.map(p => ({ name: p.name, pic: p.pic, left: p === r.left, ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
+    const list = all.map(p => ({ name: p.name, pic: p.pic, part: this.#part(r, p), left: p === r.left, ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
     let winner = null;
     if (r.mode === 'duelo' && all.length === 2) {
       const lost = list.findIndex(p => p.left || p.failed);

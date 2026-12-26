@@ -249,3 +249,83 @@ test('as músicas publicadas são as do catálogo, e o servidor as conhece', asy
   assert.deepEqual([...own.songs.keys()], cat.songs.map(s => s.id));
   for (let diff = 0; diff < 4; diff++) assert.ok(own.limit(cat.songs[0].id, diff, 5).score > 0);
 });
+
+/* ---------------------------------------------- guitarra e baixo (#41) */
+
+const BASS = limit(SONG, 1, 4, 'bass').notes, parts = m => m.players.map(p => p.part).join();
+/** Os dois numa sala; first e second: o que cada um manda em part (undefined é quem ainda não atualizou). */
+async function room2(first, second) {
+  const a = await client(), b = await client();
+  a.say({ t: 'create', name: 'Zé', part: first });
+  const { room } = await a.get('room');
+  b.say({ t: 'join', name: 'Maria', room, part: second });
+  const m = await b.get('room');
+  return { a, b, room, m, bye() { a.ws.close(); b.ws.close(); } };
+}
+
+test('partes: guitarra para quem abre e baixo para quem entra; aparelho antigo fica sempre com a guitarra', async () => {
+  for (const [first, second, want] of [['auto', 'auto', 'guitar,bass'], [undefined, 'auto', 'guitar,bass'], ['auto', undefined, 'guitar,guitar'], [undefined, undefined, 'guitar,guitar'], ['bass', 'auto', 'bass,guitar'], ['bass', 'bass', 'bass,bass'], ['x', 5, 'guitar,guitar']]) {
+    const r = await room2(first, second);
+    assert.strictEqual(parts(r.m), want, `${first} e ${second}`);
+    r.bye();
+  }
+  // A pessoa troca a dela, e só a dela; a outra não precisa confirmar de novo; valor estranho não muda nada
+  const { a, b, bye } = await room2('auto', 'auto');
+  a.say({ t: 'ready', on: true }); await a.get('room', m => m.players.length === 2 && m.players[0].ready);
+  b.say({ t: 'part', part: 'tuba' }); b.say({ t: 'part' }); b.say({ t: 'part', part: 'guitar' });
+  const m = await b.get('room', m => parts(m) === 'guitar,guitar');
+  assert.strictEqual(m.players[0].ready, true);
+  a.say({ t: 'part', part: 'bass' });
+  assert.strictEqual((await b.get('room', m => parts(m) === 'bass,guitar')).players[0].ready, false);
+  // Música sem baixo: os dois na guitarra; na próxima que tiver, volta o que cada um escolheu
+  const { parts: _, ...plain } = songs.get(SONG);
+  songs.set('sem-baixo', plain);
+  try {
+    a.say({ t: 'set', song: 'sem-baixo' });
+    assert.strictEqual(parts(await b.get('room', m => m.song === 'sem-baixo')), 'guitar,guitar');
+    a.say({ t: 'top', song: 'sem-baixo', diff: 1, lanes: 4, part: 'bass' }); a.say({ t: 'top', song: 'sem-baixo', diff: 1, lanes: 4 });
+    assert.strictEqual((await a.get('top')).part, undefined, 'ranking de baixo de música sem baixo não existe');
+    a.say({ t: 'set', song: SONG });
+    assert.strictEqual(parts(await b.get('room', m => m.song === SONG)), 'bass,guitar');
+  } finally { songs.delete('sem-baixo'); }
+  bye();
+});
+
+test('partes: cada placar é conferido pela parte da pessoa, e cada parte tem o seu ranking', async () => {
+  assert(BASS < N && limit(SONG, 1, 4, 'bass').score < limit(SONG, 1, 4).score, 'nesta música o baixo tem menos notas');
+  const { a, b, room, bye } = await room2('auto', 'auto');
+  a.say({ t: 'set', song: SONG, mode: 'dupla', lanes: 4 });
+  await a.get('room', m => m.lanes === 4 && m.song === SONG);
+  a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true });
+  assert.deepStrictEqual([(await a.get('load')).part, (await b.get('load')).part], ['guitar', 'bass']);
+  a.say({ t: 'loaded' }); b.say({ t: 'loaded' });
+  await Promise.all([a.get('go'), b.get('go')]);
+  // no meio: o que passa do teto do baixo não chega à outra pessoa
+  b.say(st({ score: limit(SONG, 1, 4, 'bass').score + 1 })); b.say(st({ combo: BASS + 1 })); b.say(st({ score: 77 }));
+  assert.strictEqual((await a.get('state')).score, 77);
+  past({ room });
+  b.say({ t: 'end', score: N * 50, hits: N, misses: 0, best: N });
+  assert.strictEqual((await b.get('err')).code, 'placar', 'placar de baixo com teto de guitarra passou');
+  a.say({ t: 'end', score: BASS * 50, hits: BASS, misses: 0, best: BASS });
+  assert.strictEqual((await a.get('err')).code, 'placar', 'placar de guitarra com a conta do baixo passou');
+  a.say({ t: 'end', score: N * 50 + 1, hits: N, misses: 0, best: N }); b.say({ t: 'end', score: BASS * 50 + 2, hits: BASS, misses: 0, best: BASS });
+  const r = await a.get('result');
+  assert.deepStrictEqual(r.players.map(p => [p.part, p.pct]), [['guitar', 100], ['bass', 100]]);
+  await new Promise(ok => setTimeout(ok, 60));
+  const top = async part => { a.say({ t: 'top', song: SONG, diff: 1, lanes: 4, part }); const m = await a.get('top'); return [m.part, m.list.filter(x => [N * 50 + 1, BASS * 50 + 2].includes(x.score)).map(x => x.name)]; };
+  assert.deepStrictEqual([await top(), await top('guitar'), await top('bass')], [[undefined, ['Zé']], ['guitar', ['Zé']], ['bass', ['Maria']]]);
+  bye();
+});
+
+test('partes: solo no baixo entra no ranking do baixo, com o teto dele', async () => {
+  const c = await client(), real2 = Date.now;
+  const play = async (part, n, want) => {
+    c.say({ t: 'begin', song: SONG, diff: 1, lanes: 4, part }); if (part === 'bass') assert.strictEqual((await c.get('begin')).part, 'bass'); c.say({ t: 'ping', c: 1 }); await c.get('pong');
+    Date.now = () => real2() + real;
+    try { c.say({ t: 'score', name: 'Solista', score: n * 50, hits: n, misses: 0, best: n }); return await c.get(want); } finally { Date.now = real2; }
+  };
+  assert.strictEqual((await play('bass', N, 'err')).code, 'placar');
+  assert((await play('bass', BASS, 'rank')).place >= 1);
+  assert.strictEqual((await play('tuba', N, 'err')).code, 'placar', 'parte que não existe não vale como guitarra');
+  c.ws.close();
+});

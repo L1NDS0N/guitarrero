@@ -116,14 +116,14 @@ if [ "$API" -ge 24 ]; then
   adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
   adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
   toque 100 68; sleep 2; toque 417 185; sleep 4; foto mao-convite
-  adb shell input keyevent TAB; adb shell input keyevent ENTER; sleep 3; adb shell input tap $((W * 28 / 100)) $((H * 38 / 100))      # Ligar a câmera, pelo teclado; se não foi, com o dedo
+  adb shell input tap $((W * 28 / 100)) $((H * 38 / 100))      # Ligar a câmera
   if espera '^MAO ligada' 90; then
     ok "mão: $(log | grep '^MAO ligada' | tail -1)"; sleep 6; foto mao-ajuste
     adb shell input keyevent BACK; sleep 2; foto mao-musicas
     toque 370 222
     espera '^PLAY ' 40 && ok "mão: $(log | grep '^MAO partida' | tail -1)" || no "com a mão, a partida não começou"
     sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
-  else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v raw -s Guitarrero:V | grep -E 'MAO|mão|ERRO' | tail; fi
+  else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
   caiu 'tocar com a mão'
 fi
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

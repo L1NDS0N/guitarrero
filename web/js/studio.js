@@ -121,9 +121,9 @@ const hear = (pcm, lead, step, signal) => new Promise((ok, no) => {          // 
 });
 
 /** Converte e guarda. meta: { title, artist, tab, order }. empty: só batidas e acordes, sem notas. Devolve a música do catálogo; erro traz .code. */
-export async function convert(file, meta, lead, step, empty = false) {
+export async function convert(file, meta, lead, step, empty = false, signal) {
   if (file.size > MAX_MB * 1e6) throw fail('grande');
-  const { pcm, ms } = await listen(file), full = await hear(pcm, lead, step), chart = empty ? blank(full) : full;
+  const { pcm, ms } = await listen(file), full = await hear(pcm, lead, step, signal), chart = empty ? blank(full) : full;
   const id = `meu-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const song = { id, own: true, src: `${file.name}|${file.size}`, length_ms: ms + lead, gen: GEN, notes: counts(chart), ...meta };
   try {

@@ -21,6 +21,8 @@ import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
 import { phrase, rate, setPhrases } from './phrases.js';
 import * as perfil from './perfil.js';
+import { Intro } from './intro.js';
+import { Tips } from './tips.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -31,10 +33,11 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, ...saved };
+const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
+let intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let entry = NONE, skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
@@ -46,6 +49,8 @@ function show(name) {
   document.body.dataset.tela = name;
   document.querySelectorAll('[data-in]').forEach(e => { e.hidden = !e.dataset.in.split(' ').includes(name); });
   input.active = name === 'jogo';
+  if (name !== 'intro') intro?.close();
+  tips?.close();
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
   if (focus) focus.focus({ preventScroll: true });
 }
@@ -73,13 +78,24 @@ function drawList() {
     b.onclick = e => { if (e.detail === 0 || was) begin(); else b.focus(); };
     li.append(b);
     return li;
-  }));
+  }), invite());
   drawChoice();
+}
+
+/** O convite na lista: grande enquanto a pessoa não tem nenhuma sua; depois, a última linha. */
+function invite() {
+  const T = cat.texts.invite, li = document.createElement('li'), b = document.createElement('button'), big = !own.length && songs().length < 3;
+  b.type = 'button'; b.id = 'convite'; b.className = big ? 'linha convite' : 'linha mais';
+  if (big) b.append(perfil.wear(node('i', ''), 'radio'), node('strong', T.title), node('span', T.text), node('b', T.go)); else b.append(node('span', `+ ${own.length ? T.more : T.go}`));
+  b.setAttribute('aria-label', own.length ? T.more : T.go);
+  b.onclick = () => { show('intro'); intro.song(); };
+  li.append(b);
+  return li;
 }
 
 // Só o que muda ao trocar de música ou de ajuste
 function drawChoice() {
-  document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', b.dataset.id === sel?.id));
+  document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', !!sel && b.dataset.id === sel.id));
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const best = sel && bestOf(sel);
   $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
@@ -213,7 +229,9 @@ function setupOptions() {
     };
     return b;
   }));
-  document.querySelectorAll('.abrir-opcoes').forEach(b => { b.onclick = () => $('#opcoes').showModal(); });
+  document.querySelectorAll('.abrir-opcoes').forEach(b => { b.onclick = () => { $('#rever').hidden = screen !== 'menu'; $('#opcoes').showModal(); if (screen === 'menu') tips.offer($('#opcoes'), ['opcoes']); }; });
+  $('#rever').textContent = cat.texts.option;
+  $('#rever').onclick = () => { $('#opcoes').close(); opt.intro = false; store(); welcome(); };
   $('#fechar-opcoes').onclick = () => $('#opcoes').close();
   drawOptions();
 }
@@ -310,6 +328,7 @@ function finish(failed) {
   snd.stop();
   $('#fim-ranking').textContent = '';
   if (match) return netEnd(failed);
+  heard ||= !!tune.own && !!chart.chords?.length;
   $('#fim-dados').hidden = false;
   $('#fim-dupla').replaceChildren();
   $('#fim-solo').hidden = false; $('#fim-sala').hidden = true;
@@ -340,6 +359,7 @@ function menuPad() {
   const { down } = input.pads();
   if (!down) return;
   if (onMenu()) {
+    tips.offer($('#menu'), ['controle']);
     if (down & 0xf << 12) walk((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
     else if (down & (1 | 1 << 9)) document.activeElement?.click();
     else if (down & 2) back();
@@ -352,13 +372,14 @@ function menuPad() {
   if (down & (1 << 12 | 1 << 14)) all[(i - 1 + all.length) % all.length]?.focus();
   if (down & 1) document.activeElement?.click();
   if (down & 1 << 9 && screen === 'pausa' && !document.querySelector('dialog[open]')) resume();
+  if (down & 2 && screen === 'intro') return intro.skip();
   if (down & 2) document.querySelector('dialog[open]')?.close();
 }
 
 function frame(t) {
   requestAnimationFrame(frame);
   pace(t);
-  fit(yardGL() ? [$('#quintal'), canvas] : [canvas], screen !== 'jogo');
+  fit(yardGL() ? [$('#quintal'), canvas] : [canvas], screen !== 'jogo' && screen !== 'intro');
   const u = canvas.height / H;
   c.setTransform(u, 0, 0, u, side() * u, 0);
   c.clearRect(-side(), 0, W + 2 * side(), H);
@@ -397,6 +418,9 @@ function frame(t) {
     if (play.failed) close(true);
     else if (now >= len - 300) close(false);
     else if (cmds.includes('pause') || cmds.includes('blur')) pause();
+  } else if (screen === 'intro' && intro.training) {
+    drawYard(c, t, { beat: intro.lesson.now / cat.texts.train.beat, mult: 2, star: false });
+    intro.frame(c, t);
   } else {
     menuPad();
     drawYard(c, t, { beat: t / 520, mult: 3, star: false, menu: true, fail: screen === 'fim' && play?.failed });
@@ -480,6 +504,7 @@ const onNet = {
     if (m.phase === 'sala' && match && screen !== 'fim') { match = null; snd.stop(); loading?.abort(); }
     if (['menu', 'musicas', 'carregando', 'jogo'].includes(screen) && m.phase === 'sala') show('sala');
     drawRoom();
+    if (screen === 'sala' && voice.talk) tips.offer($('#sala'), [...m.list && own.some(s => s.notes.some(n => n)) ? ['bloco'] : [], ...m.players.length > 1 ? ['voz'] : []]);
   },
   left: m => warn(`${m.name} saiu da sala.`),
   load: async m => {
@@ -604,7 +629,7 @@ function openOnline(mode) {
   if (mode) wanted = mode;
   $('#online-titulo').textContent = wanted === 'duelo' ? 'Duelo de Viola' : 'Co-op na Fogueira';
   $('#online-modo').textContent = wanted === 'duelo' ? 'Um contra o outro: frase de estrela vira feitiço.' : 'Os dois na mesma fogueira: um segura as pontas do outro.';
-  if (!$('#online').open) $('#online').showModal();
+  if (!$('#online').open) { $('#online').showModal(); if (mode) tips.offer($('#online'), ['letras']); }
 }
 
 function setupNet(url) {
@@ -713,6 +738,20 @@ function drawStudio() {
     return li;
   }));
 }
+/** Um arquivo do aparelho entra nas músicas da pessoa. Se já estava, devolve a que está. O erro vem com o texto pronto. */
+async function takeIn(f, step, signal, meta) {
+  const old = own.find(s => s.src === `${f.name}|${f.size}`);
+  if (old) return old;
+  meta ??= await studio.names(f);
+  working++;
+  $('#estudio-escolher').disabled = true;
+  try {
+    const s = await studio.convert(f, { ...meta, tab: opt.tab || 'Minhas músicas', order: own.length ? own[own.length - 1].order + 1 : 0 }, cat.lead_ms, step, false, signal);
+    own.push(s);
+    mergeOwn();
+    return s;
+  } catch (e) { throw new Error(studio.why(e.code)); } finally { $('#estudio-escolher').disabled = !!--working; }
+}
 async function addFiles(files) {
   const say = t => { $('#estudio-aviso').textContent = t; }, bad = [];
   let good = 0;
@@ -723,16 +762,15 @@ async function addFiles(files) {
     if (own.some(s => s.src === `${f.name}|${f.size}`)) { bad.push(`${meta.title}: já está na lista.`); continue; }
     try {
       say(`Abrindo ${meta.title}${which}...`);
-      const s = await studio.convert(f, { ...meta, tab: opt.tab || 'Minhas músicas', order: own.length ? own[own.length - 1].order + 1 : 0 }, cat.lead_ms, v => say(`Escutando ${meta.title}${which}: ${Math.round(v * 100)}%`));
-      own.push(s); good++;
-      mergeOwn();
-    } catch (e) { bad.push(`${meta.title}: ${studio.why(e.code)}`); }
+      await takeIn(f, v => say(`Escutando ${meta.title}${which}: ${Math.round(v * 100)}%`), undefined, meta);
+      good++;
+    } catch (e) { bad.push(`${meta.title}: ${e.message}`); }
   }
   $('#estudio-escolher').disabled = !!--working;
   say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para tocar.`, ...bad].filter(Boolean).join(' '));
 }
 async function setupStudio() {
-  $('#abrir-estudio').onclick = () => { drawStudio(); $('#estudio').showModal(); };
+  $('#abrir-estudio').onclick = () => { drawStudio(); $('#estudio').showModal(); tips.offer($('#estudio'), [...heard ? ['acorde'] : [], ...forDisc().length > 2 ? ['disco'] : []]); };
   $('#fechar-estudio').onclick = () => $('#estudio').close();
   $('#estudio-escolher').onclick = () => $('#estudio-arquivos').click();
   $('#estudio-arquivos').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
@@ -834,15 +872,15 @@ function toCanvas(e) {
   return [(e.clientX - r.left - (r.width - W * k) / 2) / k, (e.clientY - r.top - (r.height - H * k) / 2) / k];
 }
 canvas.addEventListener('pointerdown', e => {
-  if (screen !== 'jogo') return;
+  if (screen !== 'jogo' && !intro.training) return;
   const [x, y] = toCanvas(e);
   if (document.body.hasAttribute('data-entrada')) return input.cmds.push('star');
-  if (x > Math.max(555, W + side() - 140) && y > 66 && y < 215) return input.cmds.push('star');
-  const l = y > 150 ? laneAt(x, play.lanes) : null;
+  if (screen === 'jogo' && x > Math.max(555, W + side() - 140) && y > 66 && y < 215) return input.cmds.push('star');
+  const l = y > 150 ? laneAt(x, screen === 'jogo' ? play.lanes : input.lanes) : null;
   if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
   e.preventDefault();
 });
-canvas.addEventListener('pointermove', e => { if (screen === 'jogo') input.drag(e.pointerId, ...toCanvas(e)); });
+canvas.addEventListener('pointermove', e => { if (screen === 'jogo' || intro?.training) input.drag(e.pointerId, ...toCanvas(e)); });
 for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => input.finger(e.pointerId, null));
 
 /* ------------------------------------------------ ROM */
@@ -875,6 +913,18 @@ async function openRom() {
 }
 
 /* ------------------------------------------------ início */
+
+/** A apresentação só aparece sozinha para quem nunca jogou: com recorde ou música própria, a pessoa já conhece o jogo. */
+function welcome() { show('intro'); intro.start(); }
+function setupIntro() {
+  const T = cat.texts;
+  tips = new Tips(T, () => opt.tips, l => { opt.tips = l; store(); });
+  intro = new Intro({
+    texts: T, touch, input, buzz: (ms, force) => { if (opt.buzz) input.buzz(ms, force); }, level: () => cat.difficulties[opt.diff], busy: () => !!working,
+    house: () => cat.songs.find(s => !s.own), convert: takeIn, late: s => { if (onMenu()) tips.show($('#menu'), T.ready.title, `${s.title}. ${T.ready.list}`); },
+    play: s => { tab = 'todas'; sel = s; if (!s.notes[opt.diff]) opt.diff = Math.max(0, s.notes.findIndex(n => n)); store(); drawList(); begin(); }, leave: to => { drawList(); show(to); }, seen: () => { if (!opt.intro) { opt.intro = true; store(); } },
+  });
+}
 
 function setup() {
   logo.setAttribute('role', 'img'); logo.setAttribute('aria-label', 'Guitarrêro');
@@ -911,20 +961,23 @@ function setup() {
 try {
   const server = fetch(`${DATA}server.json`).then(r => r.json()).catch(() => ({}));
   const words = fetch(`${DATA}phrases.json`).then(r => r.json()).then(setPhrases);
+  const hello = fetch(`${DATA}apresenta.json`).then(r => r.json());
   const nicks = fetch(`${DATA}nomes.json`).then(r => r.json()).then(perfil.setNames);
   [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(gpu($('#quintal'), sharp)).then(() => loadYard($('#quintal'))),
     ...['Germania One', 'Sancreek'].map(f => document.fonts.load(`20px "${f}"`))]);
   await words; await nicks;
+  cat.texts = await hello;
   c = canvas.getContext('2d', { alpha: yardGL() });
   if (sharp) keepSharp();
+  setupIntro();
   setup();
   await setupStudio();
   setupNet((local && new URLSearchParams(location.search).get('servidor')) || (await server).url || (local ? 'http://localhost:8787' : ''));
-  show('menu');
+  if (opt.intro || own.length || Object.keys(opt.best).length) { intro.home.seen(); show('menu'); } else welcome();
   requestAnimationFrame(frame);
 } catch (e) {
   console.error(e);
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };

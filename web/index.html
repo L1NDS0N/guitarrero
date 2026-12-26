@@ -27,6 +27,9 @@
 <canvas id="jogo" aria-label="Esteira de notas do jogo"></canvas>
 <p id="abertura" data-in="abertura" role="status">Acendendo a fogueira...</p>
 
+<section id="intro" data-in="intro" aria-label="Apresentação" hidden></section>
+<input type="file" id="intro-arquivo" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" aria-label="A sua música" hidden>
+
 <main id="menu" data-in="menu musicas" hidden>
   <h1 id="logo">Guitarrêro</h1>
   <section class="quadro escolha">
@@ -205,6 +208,7 @@
 <dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
   <h2 id="opcoes-titulo">Opções</h2>
   <div id="opcoes-lista"></div>
+  <button type="button" id="rever"></button>
   <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
 </dialog>
 

@@ -255,9 +255,12 @@ final class CupScreen {
     private float setup(float x, float end) {
         List<Library.Song> all = g.ours();
         String[] diffs = g.lib.difficulties;
-        int[] lanes = {2, 4, 5, 6};
-        float y = end - 33, bw = (IN - 5 * 7) / 8f;
-        for (int i = 0; i < 4; i++) { final int k = i; set(diffs[i], "diff", k, x + i * (bw + 5), y, bw); set(lanes[i] + " notas", "lanes", lanes[k], x + (i + 4) * (bw + 5), y, bw); }
+        int n = diffs.length, cols = n + Rules.LANES.length;
+        float y = end - 33, bw = (IN - 4 * cols) / cols;
+        for (int i = 0; i < cols; i++) {
+            float bx = x + i * (bw + 4) + (i < n ? 0 : 4);
+            if (i < n) set(diffs[i], "diff", i, bx, y, bw); else set(Rules.LANES[i - n] + " notas", "lanes", Rules.LANES[i - n], bx, y, bw);
+        }
         if (all.size() < 2) return y - 4;
         int at = 0;
         for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(cup.optString("song"))) at = i;

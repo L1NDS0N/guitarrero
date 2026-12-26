@@ -128,6 +128,7 @@
 <section class="papel cartaz" id="sala" data-in="sala" hidden>
   <h2>Sala <span id="sala-codigo"></span></h2>
   <ul id="sala-gente" aria-live="polite"></ul>
+  <span id="sala-entrada-nome">Quem entra</span><div id="sala-entrada" class="opcoes" role="group" aria-labelledby="sala-entrada-nome"></div>
   <label for="sala-musica">Música</label><div class="opcoes" id="sala-qual"><select id="sala-musica"></select><button type="button" id="abrir-bloco" aria-haspopup="dialog">Bloco</button></div>
   <p id="sala-bloco" role="status"></p>
   <span>Modo</span><div id="sala-modo" class="opcoes" role="group" aria-label="Modo"></div>
@@ -178,11 +179,18 @@
   <label for="apelido">Seu nome (aparece para os outros e no ranking)</label>
   <div id="perfil"><button type="button" id="rosto" aria-haspopup="dialog"></button>
     <input id="apelido" maxlength="20" autocomplete="nickname" spellcheck="false"><button type="button" id="sortear">Sortear</button></div>
-  <button type="button" id="criar" class="principal">Criar sala</button>
+  <div class="botoes"><button type="button" id="criar" class="principal">Criar sala</button><button type="button" id="ver-salas" aria-haspopup="dialog">Ver salas</button></div>
   <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
     <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button></div></form>
   <p id="online-aviso" role="status"></p>
   <button type="button" id="fechar-online">Fechar</button>
+</dialog>
+
+<dialog id="salas" class="papel" aria-labelledby="salas-titulo">
+  <h2 id="salas-titulo">Salas esperando gente</h2>
+  <ul id="salas-lista"></ul>
+  <p id="salas-aviso" role="status"></p>
+  <div class="botoes"><button type="button" id="salas-criar" class="principal">Criar sala pública</button><button type="button" id="fechar-salas">Voltar</button></div>
 </dialog>
 
 <dialog id="galeria" class="papel" aria-labelledby="galeria-titulo">

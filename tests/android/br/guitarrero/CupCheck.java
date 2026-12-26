@@ -73,7 +73,7 @@ final class CupCheck {
         }
         String good = "{\"t\":\"cup\",\"now\":1,\"code\":\"SACI\",\"phase\":\"jogando\",\"next\":0,\"song\":\"a\",\"diff\":1,\"lanes\":4,\"max\":16,\"you\":0,\"boss\":0,\"people\":[{\"name\":\"Ana\",\"on\":true,\"out\":false,\"place\":0},{\"name\":\"Bia\",\"on\":true,\"out\":false,\"place\":0}],\"rounds\":[[{\"a\":0,\"b\":1,\"w\":null,\"s\":null,\"on\":true}]]}";
         must(Lan.sane(new JSONObject(good), null, 0), "torneio bom recusado");
-        for (String[] r : new String[][] {{"\"you\":0", "\"you\":7"}, {"\"b\":1", "\"b\":9"}, {"\"a\":0", "\"a\":null"}, {"\"w\":null", "\"w\":\"x\""}, {"[[", "[[],["}, {"\"s\":null", "\"s\":[1]"}, {"jogando", "aberto"}, {"SACI", "<b>"}, {"\"name\":\"Bia\"", "\"name\":\"\""}, {"\"boss\":0", "\"boss\":-1"}, {"\"lanes\":4", "\"lanes\":3"}})
+        for (String[] r : new String[][] {{"\"you\":0", "\"you\":7"}, {"\"b\":1", "\"b\":9"}, {"\"a\":0", "\"a\":null"}, {"\"w\":null", "\"w\":\"x\""}, {"[[", "[[],["}, {"\"s\":null", "\"s\":[1]"}, {"jogando", "aberto"}, {"SACI", "<b>"}, {"\"name\":\"Bia\"", "\"name\":\"\""}, {"\"boss\":0", "\"boss\":-1"}, {"\"lanes\":4", "\"lanes\":7"}})
             must(!Lan.sane(new JSONObject(good.replace(r[0], r[1])), null, 0), "torneio que derrubaria a tela: " + r[1]);
         must(Lan.sane(new JSONObject("{\"t\":\"cup-live\",\"s\":[null,[[1,2,3,4],null]]}"), null, 0) && !Lan.sane(new JSONObject("{\"t\":\"cup-live\",\"s\":[[[1,2],null]]}"), null, 0) && !Lan.sane(new JSONObject("{\"t\":\"week\"}"), null, 0), "placares");
         byte[] d = Lan.beacon("SACI", "Ana", 4321, 9, "torneio");

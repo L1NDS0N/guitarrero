@@ -85,7 +85,7 @@ test('quem abriu manda: música, dificuldade, notas e a largada; nome repetido, 
   await enter(c, code.toLowerCase());
   const other = [...songs.keys()][1];
   c.say({ t: 'cup-set', diff: 3 }); c.say({ t: 'cup-go' });            // não manda
-  a.say({ t: 'cup-set', diff: 2, lanes: 5, song: other }); a.say({ t: 'cup-set', diff: 9, lanes: 3, song: 'nada' });
+  a.say({ t: 'cup-set', diff: 2, lanes: 5, song: other }); a.say({ t: 'cup-set', diff: 9, lanes: 7, song: 'nada' });
   await c.see(p => p.cup.lanes === 5);
   assert.deepStrictEqual([c.cup.diff, c.cup.song, c.cup.phase, c.cup.boss], [2, other, 'aberto', 0]);
   await enter(d, code);

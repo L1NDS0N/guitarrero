@@ -79,7 +79,7 @@ Triângulo escolhe quem é o segundo jogador. No Co-op, os dois apertam Select j
 
 ## No navegador
 
-A pasta `web/` é um site estático, com 2, 4, 5 ou 6 trilhas, teclado, controle e toque. Cada música só é baixada
+A pasta `web/` é um site estático, com 2, 3, 4, 5 ou 6 trilhas (começa em 4, no Médio), teclado, controle e toque. Cada música só é baixada
 quando você a escolhe. O menu, o cenário e a banda são os do PS1, com os desenhos em alta: a placa de vídeo do aparelho
 pinta tudo, e a nitidez baixa sozinha se ele não der conta.
 
@@ -132,6 +132,7 @@ com **Iguais**, vale para as duas a de quem criou a sala.
 - **Dupla:** os dois dividem o ponteiro ROCHEDA e somam os pontos
 - **Duelo:** cada frase de estrela vira feitiço: Breu no Quintal esconde a esteira, Corda Arrebentada mata uma trilha até
   você bater nela cinco vezes, e o Susto do Lobisomem sacode as notas
+- **Lista de salas:** quem cria escolhe entre "Só com o código" e "Qualquer pessoa"; em **Ver salas**, a pública se entra num toque e a privada pede as letras. Com quem veio da lista, a voz e o envio de músicas só ligam quando os dois tocam em Voz
 - **Ranking:** os dez melhores de cada música, dificuldade e número de trilhas
 - **Torneio da semana:** três por dia, de segunda a sábado. Cada um toca na hora que quiser, com três tentativas, e os vencedores disputam a chave de domingo, com placar final às 17h.
   Quem joga ganha uma medalha para o rosto, e quem vence a semana, a coroa
@@ -223,7 +224,7 @@ título, o artista e a duração. A letra de Na Gruta do Rei da Montanha é do p
 
 ### A primeira vez
 
-Quem abre o jogo pela primeira vez, na web ou no Android, é recebido por quem canta: um treino curto (apertar, segurar e arrastar; no teclado e no controle, só os dois primeiros), o convite para pôr a própria música e a primeira partida, no Fácil.
+Quem abre o jogo pela primeira vez, na web ou no Android, é recebido por quem canta: um treino curto (apertar, segurar e arrastar; no teclado e no controle, só os dois primeiros), o convite para pôr a própria música e a primeira partida, no Médio, com 4 trilhas.
 O treino repete cada passo até sair, e ninguém perde. Dá para pular em qualquer tela; em **Opções** há "Ver a apresentação de novo". Enquanto o jogo converte a música, pular não a interrompe: um aviso no menu diz quando ficou pronta.
 Depois, as dicas aparecem uma por visita, perto da coisa de que falam, e não se repetem. Quem já tem recorde ou música própria não vê a apresentação.
 

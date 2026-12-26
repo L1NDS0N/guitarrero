@@ -1,6 +1,7 @@
 // Tela dos torneios (#109). Da semana: os três do dia, a chave de domingo e o ranking. Entre amigos: código, roda e chave ao vivo.
 // As falas estão em cup.js e o protocolo, em server/README.md. Igual a CupScreen.java no Android. A partida em si é a de sempre, em main.js.
 import { doneWords, phaseName, phases, rules, weekWords, words } from './cup.js';
+import { LANES } from './game.js';
 import * as perfil from './perfil.js';
 
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
@@ -157,7 +158,7 @@ export class Torneio {
     const row = (key, list) => el('div', 'opcoes', ...list.map(([v, label]) => { const b = el('button', '', String(label)); b.type = 'button'; b.disabled = !boss && v !== c[key]; b.setAttribute('aria-pressed', v === c[key]); b.onclick = () => boss && net.send({ t: 'cup-set', [key]: v }); return b; }));
     const songs = cat.songs.filter(s => !s.own), pick = el('select');
     pick.append(...songs.map(s => new Option(s.title, s.id))); pick.value = c.song; pick.disabled = !boss; pick.setAttribute('aria-label', 'Música'); pick.onchange = () => net.send({ t: 'cup-set', song: pick.value });
-    box.replaceChildren(...songs.length > 1 ? [pick] : [], row('diff', cat.difficulties.map((d, i) => [i, d])), row('lanes', cat.lanes.map(l => [l, `${l} notas`])));
+    box.replaceChildren(...songs.length > 1 ? [pick] : [], row('diff', cat.difficulties.map((d, i) => [i, d])), row('lanes', LANES.map(l => [l, `${l} notas`])));
   }
   #matches() {
     const c = this.friends ? this.cup : this.week, all = c?.rounds ? phases(c) : [], last = !all.length ? -1 : this.friends ? c.rounds.length - 1 : c.turn?.round ?? (c.rounds.findIndex(r => r.some(m => m.w === null)) + 1 || all.length) - 1, at = this.#phase < 0 ? last : this.#phase;

@@ -133,6 +133,15 @@ export async function convert(file, meta, lead, step, empty = false, signal) {
   return song;
 }
 
+/** Guarda uma música que veio de outra pessoa (block.js), já conferida, na aba Recebidas. Devolve a música do catálogo. */
+export async function receive(card, audio, chart, order) {
+  const id = `meu-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const song = { id, own: true, src: `sala|${card.file}`, length_ms: card.ms, gen: GEN, notes: counts(chart), title: card.title, artist: card.artist, tab: 'Recebidas', order };
+  try { await store('readwrite', (s, f) => Promise.all([done(s.put(song)), done(f.put({ audio, chart: { ...chart, id } }, id))])); } catch { throw fail('espaco'); }
+  navigator.storage?.persist?.().catch(() => {});
+  return song;
+}
+
 /* ------------------------------------------------ cópia de segurança */
 
 /** Tudo do estúdio num arquivo só, para guardar ou levar para outro navegador. */

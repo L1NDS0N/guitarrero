@@ -1129,6 +1129,10 @@ public final class Check {
             JSONObject mode;
             do mode = next(b, "room", 5000); while (!mode.getString("mode").equals("duelo"));
             must(mode.getJSONArray("players").length() == 2, "modo do duelo");
+            // mesma dificuldade: vale a de quem criou a sala, e a outra pessoa não muda
+            b.send(Online.msg("diff", "diff", 3)); a.send(Online.msg("set", "same", true)); b.send(Online.msg("diff", "diff", 0)); a.send(Online.msg("diff", "diff", 2));
+            do mode = next(b, "room", 5000); while (!mode.optBoolean("same") || mode.getJSONArray("players").getJSONObject(0).getInt("diff") != 2);
+            must(mode.getJSONArray("players").getJSONObject(1).getInt("diff") == 2, "mesma dificuldade: " + mode);
             a.send(Online.msg("ready", "on", true)); b.send(Online.msg("ready", "on", true));
             must(next(a, "load", 5000).getString("mode").equals("duelo") && next(b, "load", 5000).getString("mode").equals("duelo"), "load do duelo");
             a.send(Online.msg("loaded")); b.send(Online.msg("loaded"));
@@ -1239,7 +1243,9 @@ public final class Check {
         must(p.g.block.status(card).startsWith("esperando"), p.g.block.status(card));
 
         // do outro lado: falta tudo; recebe, confere e apaga
-        studioDir = null;
+        final File kept = new File(out, "estudio-recebe");
+        for (File d : new File[] {new File(kept, "charts"), kept}) { File[] l = d.listFiles(); if (l != null) for (File f : l) f.delete(); }
+        studioDir = kept;
         Phone q = new Phone(800, new HashMap<>(), null, true);
         q.web = true;
         q.g.net.inbox.add(room.apply(one, 1)); q.step(16);
@@ -1271,7 +1277,41 @@ public final class Check {
         File dir = new File(q.cache(), "bloco");
         must(dir.list().length == 2, "pasta: " + java.util.Arrays.toString(dir.list()));
         q.g.pause(); must(dir.list().length == 0, "ficou no aparelho depois de sair: " + java.util.Arrays.toString(dir.list()));
-        q.step(16); q.g.close(); p.g.close();
+        q.step(16);
+        // o que chegou fica no Estúdio, e quem volta à sala não baixa de novo
+        List<Studio.Item> had = q.g.studio.list();
+        must(had.size() == 1 && had.get(0).tab.equals("Recebidas") && had.get(0).title.equals(card.getString("title")) && q.g.studio.audio(had.get(0)).length() == all.length, "guardada: " + had.size());
+        q.g.studio.receive(card, q.g.studio.audio(had.get(0)), q.g.studio.chart(had.get(0)));
+        must(q.g.studio.list().size() == 1, "duplicou");
+        must(new Studio(kept).list().size() == 1, "sumiu ao reabrir");
+        q.g.close();
+        studioDir = kept;
+        Phone z = new Phone(800, new HashMap<>(), null, true);
+        z.web = true;
+        z.g.net.inbox.add(room.apply(new JSONArray().put(card).put(one.get(0)), 1)); z.step(16);
+        z.until(() -> z.g.block.missing().isEmpty(), 16, "achar a guardada");
+        must(!z.said.toString().contains("\"f\":\"a" + card.getString("file")), "pediu de novo a que já tem");
+        // no seletor da sala, antes da primeira do jogo vem a última da pessoa: o aviso aparece ali, e ela entra no lugar da outra
+        z.g.net.inbox.add(room.apply(one, 0).put("same", false)); z.step(16);
+        z.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); z.step(16); z.step(16);
+        z.tap(256, 6 + 116); z.until(() -> z.g.block.asking != null, 16, "conferir a do seletor");
+        must(z.g.screen == Game.Screen.ROOM, "saiu da sala: " + z.g.screen);
+        z.said.clear(); z.tap(300, 233); z.step(16);
+        must(z.g.block.asking == null && z.g.block.from.containsKey(card.getString("id")), "escolha do seletor");
+        z.g.net.inbox.add(room.apply(new JSONArray().put(card), 0).put("same", true)); z.step(16); z.step(16);
+        z.shot("sala-minha");
+        // do outro lado, o botão principal recebe
+        studioDir = new File(out, "estudio-vazio-2");
+        Phone y = new Phone(800, new HashMap<>(), null, true);
+        y.web = true;
+        y.g.net.inbox.add(room.apply(new JSONArray().put(card), 1).put("same", true)); y.step(16);
+        y.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); y.step(16); y.step(16);
+        y.shot("sala-receber");
+        must(y.g.block.open().size() == 1, "falta a do seletor");
+        y.said.clear(); y.tap(520, 6 + 304); y.step(16);
+        must(y.g.block.open().isEmpty() && y.said.toString().contains("\"k\":\"want\""), "receber na sala: " + y.said);
+        y.g.close();
+        z.g.close(); p.g.close();
         studioDir = null;
         System.out.println("  ok   bloco: ficha, sim, oferta, pedaços conferidos, tocar a recebida e apagar ao sair");
     }

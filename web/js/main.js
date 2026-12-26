@@ -556,10 +556,16 @@ function drawRoom() {
     return li;
   }));
   const song = $('#sala-musica');
-  if (!song.options.length) song.append(...cat.songs.filter(s => !s.own).map(s => new Option(s.title, s.id)));
+  const free = room.list && voice.talk, mine = free ? cat.songs.filter(s => s.own) : [], key = mine.map(s => s.id + s.title).join('|'), now = block.from.get(room.song);
+  if (!song.options.length || song.dataset.own !== key) {     // as do jogo e, em seguida, as da pessoa
+    song.replaceChildren(...cat.songs.filter(s => !s.own).map(s => new Option(s.title, s.id)));
+    if (mine.length) { const g = node('optgroup', ''); g.label = 'Minhas Músicas'; g.append(...mine.map(s => new Option(s.title, s.id))); song.append(g); }
+    song.dataset.own = key;
+  }
   song.querySelector('[data-bloco]')?.remove();
-  if (block.card(room.song)) { const o = new Option(block.card(room.song).title, room.song); o.dataset.bloco = 1; song.append(o); }
-  song.value = room.song; song.disabled = !host || room.list?.length > 1;
+  const listed = mine.some(s => s.id === now);
+  if (block.card(room.song) && !listed) { const o = new Option(block.card(room.song).title, room.song); o.dataset.bloco = 1; song.append(o); }
+  song.value = listed ? now : room.song; song.disabled = !host || room.list?.length > 1;
   $('#abrir-bloco').hidden = !room.list || !voice.talk;      // servidor antigo, ou navegador sem ligação direta
   const row = (box, list, now, key, off) => $(box).replaceChildren(...list.map(([v, label]) => {
     const b = node('button', label);
@@ -569,9 +575,17 @@ function drawRoom() {
   }));
   row('#sala-modo', [['dupla', 'Dupla'], ['duelo', 'Duelo']], room.mode, 'mode', !host);
   row('#sala-trilhas', cat.lanes.map(l => [l, l]), room.lanes, 'lanes', !host);
-  row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', false);
+  row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', room.same && !host);
+  if (typeof room.same === 'boolean' && (host || room.same)) {        // servidor antigo não manda
+    const b = node('button', 'Iguais');
+    b.type = 'button'; b.title = 'Mesma dificuldade para os dois'; b.disabled = !host; b.setAttribute('aria-pressed', room.same); b.setAttribute('aria-label', b.title);
+    b.onclick = () => net.send({ t: 'set', same: !room.same });
+    $('#sala-diff').append(b);
+  }
   $('#sala-dica').textContent = room.mode === 'dupla' ? 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : 'Acerte as frases de estrela para ganhar feitiços e solte com Espaço.';
-  $('#sala-pronto').textContent = me.ready ? 'Esperar' : 'Pronto';
+  const ask = free && room.players.length > 1 ? block.open() : [];
+  if (ask.length) $('#sala-dica').textContent = `Vem direto do aparelho da outra pessoa e fica em Minhas Músicas.${block.sees}`;
+  $('#sala-pronto').textContent = ask.length ? `Receber ${ask.length === 1 ? 'a música' : `${ask.length} músicas`}, ${block.size(ask)}` : me.ready ? 'Esperar' : 'Pronto';
   $('#sala-pronto').disabled = room.players.length < 2;
 }
 
@@ -635,7 +649,7 @@ function openOnline(mode) {
 function setupNet(url) {
   if (!url || (auto && !local)) return;                                // sem servidor configurado, o jogo segue só no aparelho
   net = new Net(url, (t, m) => onNet[t]?.(m));
-  block = new Block({ cat, own: () => own, send: m => net.send(m), link: () => voice.talk, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
+  block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
   voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   const name = $('#apelido');
@@ -657,8 +671,13 @@ function setupNet(url) {
   $('#fechar-online').onclick = () => $('#online').close();
   $('#abrir-ranking').onclick = openRanking;
   $('#fechar-ranking').onclick = () => $('#ranking').close();
-  $('#sala-musica').onchange = e => net.send({ t: 'set', song: e.target.value });
-  $('#sala-pronto').onclick = () => { snd.wake(); net.send({ t: 'ready', on: !room.players[room.you].ready }); };
+  $('#sala-musica').onchange = e => {
+    const id = e.target.value;
+    if (cat.songs.some(s => s.own && s.id === id)) block.put(id, true).catch(x => { warn(x.message); if (room) drawRoom(); });
+    else if (id !== room.song) net.send({ t: 'set', song: id });
+  };
+  $('#bloco').addEventListener('close', () => { if (room) drawRoom(); });      // desistiu da música: o seletor volta para a da sala
+  $('#sala-pronto').onclick = () => { snd.wake(); if (room.list && voice.talk && room.players.length > 1 && block.open().length) { block.receive(); return drawRoom(); } net.send({ t: 'ready', on: !room.players[room.you].ready }); };
   $('#sala-sair').onclick = $('#fim-sair-sala').onclick = leaveRoom;
   $('#fim-voltar').onclick = () => { if (room && !match) { show('sala'); drawRoom(); } };
   if (opt.name) net.connect();                     // já deixa o servidor acordado para o ranking

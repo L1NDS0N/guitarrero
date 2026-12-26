@@ -120,13 +120,14 @@ Para tocar as suas músicas, copie o conteúdo de `build/celular` por USB para
 
 **Na mesma Wi-Fi, no Android:** um celular abre a sala, o outro a encontra sozinho. Não precisa de internet.
 
-**As suas músicas na sala:** toque em **Bloco**, depois em **Mais uma música**. Quem tem a música aceita enviar, a outra pessoa toca em **Receber**,
-e ela vai direto de um aparelho para o outro. Some ao sair da sala. Envie só o que você pode compartilhar.
+**As suas músicas na sala:** as setas da música passam pelas do jogo e, em seguida, pelas suas. Para juntar várias, use o **Bloco**. Quem tem a música aceita enviar, a outra pessoa toca em **Receber**,
+e ela vai direto de um aparelho para o outro. Fica guardada em Minhas Músicas, na aba Recebidas. Envie só o que você pode compartilhar.
 
 **Pela internet:** precisa do servidor no ar; veja o fim desta parte.
 
 A web e o Android entram na mesma sala, com um código de quatro letras como FOGO ou SACI. O nome e o rosto já vêm
-sorteados, e dá para trocar: são vinte rostos da turma, das assombrações e dos bichos. Cada pessoa escolhe a própria dificuldade.
+sorteados, e dá para trocar: são vinte rostos da turma, das assombrações e dos bichos. Cada pessoa escolhe a própria dificuldade;
+com **Iguais**, vale para as duas a de quem criou a sala.
 
 - **Dupla:** os dois dividem o ponteiro ROCHEDA e somam os pontos
 - **Duelo:** cada frase de estrela vira feitiço: Breu no Quintal esconde a esteira, Corda Arrebentada mata uma trilha até

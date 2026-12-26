@@ -127,6 +127,32 @@ final class Studio {
         finally { in.delete(); }
     }
 
+    /** Guarda uma música que veio de outra pessoa (Block), já conferida, na aba Recebidas. Chame fora do laço do jogo. */
+    void receive(JSONObject card, File sound, File chart) throws IOException {
+        String src = "sala|" + card.optString("file");
+        if (has(src)) return;
+        final Item x = new Item();
+        x.id = "meu-" + Long.toString(System.currentTimeMillis(), 36) + Long.toString((long) (Math.random() * 46656), 36);
+        x.title = card.optString("title"); x.artist = card.optString("artist"); x.tab = "Recebidas"; x.src = src;
+        x.length = card.optInt("ms"); x.gen = Transcriber.GEN; x.chart = "charts/" + x.id + ".json";
+        try {
+            JSONObject c = new JSONObject(Library.text(new FileInputStream(chart))).put("id", x.id);
+            x.notes = Edit.counts(c);
+            write(file(x.chart), c.toString());
+            try (FileInputStream in = new FileInputStream(sound); FileOutputStream o = new FileOutputStream(audio(x))) {
+                byte[] b = new byte[65536];
+                for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+                o.getFD().sync();
+            }
+            if (audio(x).length() != card.optLong("size")) throw new IOException("cortada");
+            synchronized (this) { items.add(x); save(); }
+        } catch (IOException | JSONException e) {           // não coube: nada fica pela metade
+            synchronized (this) { items.remove(x); }
+            file(x.chart).delete(); audio(x).delete();
+            throw new IOException(e);
+        }
+    }
+
     boolean mine(String id) { for (Item x : list()) if (x.id.equals(id)) return true; return false; }
     /** Guarda os acordes corrigidos pela pessoa. Valem também para as notas de antes: voltar a elas não desfaz a correção. */
     synchronized void chords(String id, Chords c) throws IOException {

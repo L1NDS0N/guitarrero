@@ -18,7 +18,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Bloco de músicas da sala: igual a web/js/block.js. O que chega fica numa pasta provisória, apagada ao sair da sala e ao abrir o jogo. */
+/** Bloco de músicas da sala: igual a web/js/block.js. O que chega passa por uma pasta provisória, apagada ao sair da sala e ao abrir o jogo; a música inteira e conferida fica no Estúdio. */
 final class Block implements Talk.Files {
     static final int PIECE = 1 << 18;
     private static final String SEES = " A outra pessoa pode ver o endereço da sua internet.";
@@ -205,10 +205,14 @@ final class Block implements Talk.Files {
     /** Pôr uma do Estúdio: confere, pede o sim uma vez por sala e só então oferece. */
     void put(Studio.Item s) {
         if (busy) return;
+        only = false;
         notice = "Conferindo a música...";
-        work(() -> { Own o = own(s); return () -> { notice = ""; asking = o.card; ready = o; if (agreed) agree(true); }; });
+        work(() -> { Own o = own(s); return () -> { notice = ""; from.put(o.card.optString("id"), s.id); asking = o.card; ready = o; if (agreed) agree(true); }; });
     }
     private Own ready;
+    private boolean only;                                        // veio do seletor da sala: troca a música, em vez de somar ao bloco
+    final Map<String, String> from = new HashMap<>();            // ficha -> música do Estúdio, para o seletor saber onde está
+    void choose(Studio.Item s) { if (busy) return; put(s); only = true; }
     void agree(boolean yes) {
         Own o = ready;
         asking = null; ready = null;
@@ -219,7 +223,7 @@ final class Block implements Talk.Files {
         synchronized (this) { files.put(k[0], o.chart); files.put(k[1], o.audio); }
         given.add(o.card.optString("id"));
         talk.share(true);
-        put(o.card);
+        if (only && host()) set(new JSONArray().put(o.card)); else put(o.card);
     }
     private void offer(JSONObject extra) {
         JSONArray l = new JSONArray();
@@ -287,10 +291,19 @@ final class Block implements Talk.Files {
             else keep(c, song(c, studio.audio(s.item), file(s.key), m.optInt("off")), m.optInt("off"));
         }
         else if (e.equals("got")) {
-            for (JSONObject c : missing()) { String[] k = keys(c); if (!replace.containsKey(c.optString("id")) && file(k[0]) != null && file(k[1]) != null) keep(c, song(c, file(k[1]), file(k[0]), 0), 0); }
+            for (JSONObject c : missing()) { String[] k = keys(c); if (!replace.containsKey(c.optString("id")) && file(k[0]) != null && file(k[1]) != null) { keep(c, song(c, file(k[1]), file(k[0]), 0), 0); guard(c, file(k[1]), file(k[0])); } }
             fit();
         }
         if (e.equals("got") || e.equals("fit")) tell();
+    }
+    private final Set<String> had = new HashSet<>();             // arquivos que já estão no Estúdio daqui
+    Runnable saved = () -> { };
+    private void guard(JSONObject c, File sound, File chart) {
+        if (!had.add(c.optString("file"))) return;
+        work(() -> {
+            try { studio.receive(c, sound, chart); saved.run(); return () -> { }; }
+            catch (IOException e) { return () -> { had.remove(c.optString("file")); notice = c.optString("title") + " dá para tocar agora, mas não coube para ficar guardada."; }; }
+        });
     }
     private void tell() {
         JSONArray ids = new JSONArray();
@@ -315,6 +328,7 @@ final class Block implements Talk.Files {
             looked.add(c.optString("id") + i.id);                // já tenho o mesmo arquivo?
             work(() -> { Own o = own(i); return () -> {
                 if (!o.card.optString("file").equals(c.optString("file"))) return;
+                had.add(c.optString("file"));
                 synchronized (this) { files.put(keys(c)[1], o.audio); }
                 if (o.card.optString("chart").equals(c.optString("chart"))) keep(c, o.song, 0);
                 queue(); tell();
@@ -328,13 +342,13 @@ final class Block implements Talk.Files {
     /** Apaga os arquivos já, de qualquer linha: o desenho pode ter parado. */
     synchronized void purge() { age++; files.clear(); wipe(); }
     private final Set<String> looked = new HashSet<>();
-    /** Saí da sala: nada do que veio fica aqui. */
+    /** Saí da sala: some o que é da sala. O que chegou inteiro já está no Estúdio. */
     synchronized void clear() {
         age++;
         room = idea = asking = null; ready = null;
         paused = agreed = busy = false;
         told = part = notice = "";
-        local.clear(); files.clear(); errors.clear(); replace.clear(); given.clear(); wanted.clear(); looked.clear(); done.clear();
+        local.clear(); files.clear(); errors.clear(); replace.clear(); given.clear(); wanted.clear(); looked.clear(); had.clear(); from.clear(); done.clear();
         wipe();
     }
 

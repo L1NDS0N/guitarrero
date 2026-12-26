@@ -19,7 +19,7 @@
  "tips": {
   "wifi": ["Estão na mesma Wi-Fi?", "Toquem em dupla, mesmo sem internet. Um abre a sala, o outro acha."],
   "letras": ["Cada um na sua casa?", "Um cria a sala e manda as quatro letras. O outro entra com elas."],
-  "bloco": ["Toquem a sua música", "Ponha no Bloco: ela vai direto para o aparelho de quem está com você."],
+  "bloco": ["Toquem a sua música", "As setas passam pelas suas também. A escolhida vai direto para o outro aparelho."],
   "voz": ["Dá para conversar", "Em Voz, ligue o microfone e escolha um filtro para a sua."],
   "acorde": ["Ouviu acorde errado?", "Pause a música e toque em Acorde errado? para trocar."],
   "disco": ["Já dá um disco!", "Com as suas músicas, o jogo monta um disco de PlayStation 1."],

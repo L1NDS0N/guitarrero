@@ -64,6 +64,24 @@ test('dupla: ponteiro dividido, placar e resultado no ranking', async () => {
   a.ws.close(); b.ws.close();
 });
 
+test('mesma dificuldade: só quem criou a sala liga e escolhe, e quem chega depois entra igual', async () => {
+  const { a, b, room } = await pair('duelo', false), both = d => m => m.players.length === 2 && m.players.every(p => p.diff === d);
+  b.say({ t: 'set', same: true }); b.say({ t: 'diff', diff: 3 });
+  assert.strictEqual((await b.get('room', m => m.players[1].diff === 3)).same, false);
+  a.say({ t: 'set', same: 'sim' }); a.say({ t: 'set', same: true });
+  await b.get('room', m => m.same && both(1)(m));
+  b.say({ t: 'ready', on: true }); await a.get('room', m => m.players[1].ready);
+  b.say({ t: 'diff', diff: 0 }); a.say({ t: 'diff', diff: 2 });
+  const now = await b.get('room', both(2));
+  assert(now.players.every(p => !p.ready), 'mudou a dificuldade: confirma de novo');
+  b.say({ t: 'leave' }); await a.get('room', m => m.players.length === 1);
+  const c = await client(); c.say({ t: 'join', name: 'Bia', room });
+  assert(both(2)(await c.get('room')));
+  a.say({ t: 'set', same: false }); await c.get('room', m => m.same === false);
+  c.say({ t: 'diff', diff: 0 }); assert.strictEqual((await a.get('room', m => m.players[1]?.diff === 0)).players[0].diff, 2);
+  for (const x of [a, b, c]) x.ws.close();
+});
+
 test('dupla cai junto quando o ponteiro zera', async () => {
   const { a, b } = await playing('dupla');
   a.say(st({ swing: -300 })); b.say(st({ swing: -300 }));

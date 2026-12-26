@@ -80,6 +80,7 @@ final class LanHost {
     private static final class Room {
         String code, phase = "sala", mode = "dupla";
         int lanes = 5, pos;
+        boolean same;                                       // mesma dificuldade: vale a de quem manda na sala
         List<JSONObject> list = new ArrayList<>();
         JSONObject now() { return list.get(pos); }
         String song() { return now().optString("id"); }
@@ -348,12 +349,13 @@ final class LanHost {
     }
 
     private void update(Room r) {
+        if (r.same) for (Player p : r.players) p.diff = r.players.get(0).diff;
         for (int i = 0; i < r.players.size(); i++) {
             Player p = r.players.get(i);
             if (p.conn == null) continue;
             JSONArray ps = new JSONArray();
             for (Player q : r.players) ps.put(player(q));
-            p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song(), "list", new JSONArray(r.list), "pos", r.pos, "mode", r.mode, "lanes", r.lanes, "players", ps));
+            p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song(), "list", new JSONArray(r.list), "pos", r.pos, "mode", r.mode, "lanes", r.lanes, "same", r.same, "players", ps));
         }
     }
     /** Relógio da sala: a hora do aparelho ao abrir e, daí em diante, só o tempo que passou. Acertar a hora do celular não dá salto. */
@@ -421,6 +423,7 @@ final class LanHost {
                 if (in(m, "pos", 0, r.list.size() - 1)) r.pos = m.optInt("pos");
                 for (String s : MODES) if (s.equals(m.optString("mode"))) r.mode = s;
                 for (int l : LANES) if (in(m, "lanes", l, l)) r.lanes = l;
+                if (m.opt("same") instanceof Boolean) r.same = m.optBoolean("same");
                 for (Player q : r.players) q.ready = false;     // mudou o combinado: todo mundo confirma de novo
                 update(r);
                 return;
@@ -459,8 +462,9 @@ final class LanHost {
                 return;
             }
             case "diff":
-                if (!r.phase.equals("sala") || !in(m, "diff", 0, 3)) return;
+                if (!r.phase.equals("sala") || !in(m, "diff", 0, 3) || r.same && r.players.get(0) != p) return;
                 p.diff = m.optInt("diff"); p.ready = false;
+                if (r.same) for (Player q : r.players) q.ready = false;
                 update(r);
                 return;
             case "ready": {

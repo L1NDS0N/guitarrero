@@ -26,7 +26,7 @@ static const Step plays[NLEG][16] = {
 	// segue a cerca clareando as varas, encara, entra pela porteira e volta por trás dela
 	{{GO, 900, 3700}, {BE, 220, GLARE}, {GO, -800, 3700}, {BE, 220, GLARE}, {GO, -1950, 3750}, {GO, -2050, 4200}, {GO, -650, 4200}, {BE, 260, GLARE}, {OFF, 1}},
 	// espia atrás da casa, se esconde, pula no telhado, uiva duas vezes para a lua e some por onde veio
-	{{BE, 40, STAND}, {GO, 930, 4340}, {BE, 200, STAND}, {GO, 1400, 4340}, {BE, 80, STAND}, {FACE, 1}, {BE, 110, ROOF}, {BE, 300, HOWL}, {BE, 150, ROOF}, {BE, 300, HOWL}, {BE, 60, ROOF}, {GO, 1500, 4340}},
+	{{BE, 40, STAND}, {GO, 930, 4340}, {BE, 200, STAND}, {GO, WIDE ? 1610 : 1400, 4340}, {BE, 80, STAND}, {FACE, 1}, {BE, 110, ROOF}, {BE, 300, HOWL}, {BE, 150, ROOF}, {BE, 300, HOWL}, {BE, 60, ROOF}, {GO, 1500, 4340}},
 	// brinca de esconde-esconde atrás da moita, pula a cerca, dá adeus e vai embora de costas: o rastro aponta para o outro lado
 	{{GO, LEFT * 5 / 4, 4230}, {BE, 540, HIDE}, {GO, LEFT, 3600}, {BE, 380, WAVE}, {HEEL}, {OFF, 1}},
 	// o porco fuça o chão, ela pita, ronda a roda, volta e saúda com a lança

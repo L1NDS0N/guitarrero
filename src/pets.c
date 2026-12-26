@@ -333,7 +333,7 @@ static void bird(int spr, int w, int h, P3 to, int i, int t, int leave, int perc
 
 // Rasga-mortalha: pousa na cumeeira da casa, encara, o povo se benze, e ela acompanha a esteira com a cabeça
 static void owl_draw(const SceneState *s) {
-	P3 to = {1330, -690, 4236};
+	P3 to = {WIDE ? 1580 : 1330, -690, 4236};   // na tela larga, mais para a direita: a letra comprida cobria
 	int u = a.t - IN, f = 9, c = (s->playing ? s->beat >> 13 : tm / 75) & 3;
 	turn_head = 0;
 	if (u > 50 && u < 330) f = 10;

@@ -1198,6 +1198,54 @@ const cases = {
     assert.strictEqual(await p.evaluate(() => new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => { o.result.transaction('files').objectStore('files').count().onsuccess = e => r(e.target.result); }; })), 0);
     return [p, `tags, nome do arquivo, abas, ordem, jogo e apagar; ${Math.round(near * 100)}% das batidas no lugar`];
   },
+  async 'espaço e limpeza'() {                              // o banco, a gaveta e a pasta de verdade; as contas e as falhas estão em clean_test.mjs
+    const mark = '/1/5/2', best = Object.fromEntries(['coco-do-lobisomem', 'meu-fica'].map(k => [k + mark, { score: 900, stars: 3, pct: 81 }]));
+    const p = await open('', { viewport: { width: 780, height: 360 }, kept: { ...SEEN, name: 'Zeca', best, tint: false, speed: 2, offset: 90, tab: 'Festa' } });
+    await p.evaluate(async () => {                          // três músicas: duas que vieram de uma sala e uma da pessoa
+      const s = await import('/js/studio.js'), chart = await (await fetch('/data/charts/coco-do-lobisomem.json')).json(), card = (title, c, n) => [{ title, artist: '', ms: 60000, file: c.repeat(64) }, new Blob([new Uint8Array(n)]), chart];
+      const got = [await s.receive(...card('Baião', 'a', 900000), 0), await s.receive(...card('Frevo', 'b', 400000), 1), await s.receive(...card('Coco', 'c', 300000), 2)];
+      const db = await new Promise(ok => { const r = indexedDB.open('guitarrero-estudio'); r.onsuccess = () => ok(r.result); }), t = db.transaction('songs', 'readwrite');
+      t.objectStore('songs').put({ ...got[2], src: 'Trio - Coco.mp3|300000' });
+      await new Promise(ok => { t.oncomplete = ok; }); db.close();
+      const o = JSON.parse(localStorage.guitarrero); for (const x of got) o.best[`${x.id}/1/5/2`] = { score: 5, stars: 1, pct: 9 }; localStorage.guitarrero = JSON.stringify(o);
+      localStorage[`letra:${got[0].id}`] = localStorage[`letra:${got[2].id}`] = '{"at":1,"lrc":""}'; localStorage.outro = 'fica';
+      for (const n of ['guitarrero-ouvido', 'outra-gaveta']) await (await caches.open(n)).put('/x', new Response(new Uint8Array(200000)));
+    });
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    await p.evaluate(async () => {                          // depois de abrir: abrir já joga fora o disco de outra visita
+      const root = await navigator.storage.getDirectory();
+      for (const n of ['disco-ps1', 'outra-pasta']) { const w = await (await (await root.getDirectoryHandle(n, { create: true })).getFileHandle('faixa0', { create: true })).createWritable(); await w.write(new Uint8Array(500000)); await w.close(); }
+    });
+    const all = () => p.evaluate(async () => {
+      const s = await import('/js/studio.js'), l = await s.list(), dirs = [];
+      for await (const n of (await navigator.storage.getDirectory()).keys()) dirs.push(n);
+      return { songs: l.map(x => x.title).sort(), files: (await Promise.all(l.map(x => s.open(x.id)))).filter(f => f?.audio.size && f.chart).length, dirs: dirs.sort(), boxes: (await caches.keys()).sort(), opt: JSON.parse(localStorage.guitarrero), words: Object.keys(localStorage).filter(k => k.startsWith('letra:')).length, other: localStorage.outro };
+    });
+    const press = name => p.locator('#limpeza').getByRole('button', { name }).click(), told = t => p.waitForFunction(t => document.querySelector('#limpeza-aviso').textContent.includes(t), t, { timeout: 10000 });
+    await p.getByRole('button', { name: 'Minhas Músicas' }).click(); await p.click('#estudio .abrir-limpeza');
+    await p.waitForSelector('#limpeza-apagar'); await shot(p, 'limpeza');
+    const text = await p.textContent('#limpeza'); for (const re of [/Separador de instrumentos0,2 MB/, /Provisórios0,5 MB/, /Baiãorecebida, \d,\d MB/]) assert.match(text, re);
+    const before = await all(); assert.deepStrictEqual([before.songs.length, before.files], [3, 3]);
+    await press(/^Só as recebidas \(2\)/); await p.click('#limpeza-apagar'); await shot(p, 'limpeza-pergunta');
+    await press('Deixar como está'); assert.deepStrictEqual(await all(), before, 'desistir apagou');
+    await p.click('#limpeza-apagar'); await press(/^Apagar,/); await told('2 músicas apagadas'); await shot(p, 'limpeza-apagadas');
+    let now = await all();
+    assert.deepStrictEqual([now.songs, now.files, now.words, Object.keys(now.opt.best).length], [['Coco'], 1, 1, 3]);
+    await press('Limpar: Provisórios'); await press(/^Limpar,/); await told('Provisórios'); await press('Apagar: Separador de instrumentos'); await press(/^Apagar,/); await told('Separador');
+    await press('Opções ao padrão'); await press('Voltar ao padrão'); await told('Opções');
+    now = await all();
+    assert.deepStrictEqual([now.dirs, now.boxes, now.other, now.songs], [['outra-pasta'], ['outra-gaveta'], 'fica', ['Coco']]);
+    assert.deepStrictEqual([now.opt.tint, now.opt.speed, now.opt.offset, now.opt.name, now.opt.tab, Object.keys(now.opt.best).length], [true, 0, 0, 'Zeca', 'Festa', 3]);
+    await press('Apagar recordes'); await press('Apagar os recordes'); await told('Recordes'); assert.deepStrictEqual((await all()).opt.best, {});
+    await p.click('#fechar-limpeza'); assert(await p.locator('#estudio').evaluate(e => e.open)); assert.strictEqual(await p.locator('#estudio-lista li').count(), 1); await p.click('#fechar-estudio');
+    // Com a conta ligada os recordes voltariam: a tela leva a ela. Por Opções, só no menu
+    await vault(p); await p.click('#nuvem-ligar'); await p.waitForFunction(() => /Pronto/.test(document.querySelector('#nuvem-aviso').textContent), null, { timeout: 20000 }); await p.click('#fechar-nuvem');
+    await p.click('#menu .abrir-opcoes'); await shot(p, 'limpeza-em-opcoes'); await p.click('#opcoes .abrir-limpeza'); await p.waitForSelector('#limpeza .soma'); await press('Apagar recordes'); await shot(p, 'limpeza-conta'); await press('Abrir Meu progresso');
+    assert(await p.locator('#nuvem').evaluate(e => e.open)); await p.click('#fechar-nuvem');
+    await begin(p, 'Coco do Lobisomem', 'Fácil', 4); await at(p, 500); await p.keyboard.press('Escape'); await p.click('[data-in=pausa] .abrir-opcoes');
+    assert(await p.locator('#opcoes .abrir-limpeza').isHidden(), 'limpeza durante uma partida');
+    return [p, 'só some o que foi marcado; desistir, conta ligada e partida não apagam'];
+  },
   async 'edição'() {                                        // contas do editor, sem tela; Edit.java repete o roteiro
     const p = await open();
     return [p, (await import('./edit_test.mjs')).check()];
@@ -1611,6 +1659,7 @@ const online = {
   let bad = 0;
   try { console.log(`  ok   dados: ${data()}`); } catch (e) { bad++; console.log(`  FALHOU dados: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
+  if (!process.env.CASO || process.env.CASO === 'espaço e limpeza') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'clean_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU limpeza: ${e.message}`); }
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;
   const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');

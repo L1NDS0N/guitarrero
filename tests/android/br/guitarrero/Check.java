@@ -173,7 +173,8 @@ public final class Check {
             must(c.depth() == 0, "save sem restore");
         }
         void tap(float x, float y) { g.touch(0, x, y, 0); step(16); g.touch(0, x, y, 2); step(16); }
-        void until(BooleanSupplier ok, int ms, String what) throws Exception { for (int i = 0; i < 400 && !ok.getAsBoolean(); i++) { step(ms); Thread.sleep(3); } must(ok.getAsBoolean(), what + ", ficou em " + g.screen); }
+        /** A conversão corre em tempo real, noutra thread: com a máquina cheia, 400 quadros passam antes dela. Por isso o limite é também de relógio. */
+        void until(BooleanSupplier ok, int ms, String what) throws Exception { long end = System.nanoTime() + 60_000_000_000L; for (int i = 0; (i < 400 || System.nanoTime() < end) && !ok.getAsBoolean(); i++) { step(ms); Thread.sleep(3); } must(ok.getAsBoolean(), what + ", ficou em " + g.screen); }
         void shot(String n) throws IOException {
             BufferedImage i = new BufferedImage((int) (vw * 2), 720, BufferedImage.TYPE_INT_ARGB);
             snap = true;

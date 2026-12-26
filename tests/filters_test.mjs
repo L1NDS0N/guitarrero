@@ -82,6 +82,11 @@ export function check({ dir, voice = speech(48000) } = {}) {
     }
     row['pior ms'] = +worst.toFixed(1);
     assert(row['atraso ms'] <= 18 && worst <= 18, `${id}: atraso de ${row['atraso ms']} ms, pior ${worst.toFixed(1)}`);         // sobram 22 dos 40 para o navegador
+    if (id === 'radio') {                                     // fundo e abafado: de dois sons iguais, o de 3 kHz sai pelo menos 15 dB abaixo do de 420 Hz
+      const o = through(f, Float32Array.from({ length: RATE * 2 }, (_, i) => 0.05 * (Math.sin(2 * Math.PI * 420 * i / RATE) + Math.sin(2 * Math.PI * 3000 * i / RATE))), RATE);
+      const at = hz => { let c = 0, s = 0; for (let i = RATE / 2; i < o.length; i++) { const w = 2 * Math.PI * hz * i / RATE; c += o[i] * Math.cos(w); s += o[i] * Math.sin(w); } return 20 * Math.log10(Math.hypot(c, s)); }, deep = at(420) - at(3000);
+      assert(deep >= 15, `radio: agudo só ${deep.toFixed(1)} dB abaixo do grave`);
+    }
     // Fechou a porta: nada passa além do eco, que acaba no tempo dito (tail) e não cresce
     const end = voice.length + Math.round(tail * RATE);
     assert(db(all, end) < -55, `${id}: ainda soa a ${db(all, end).toFixed(0)} dB depois de ${tail} s`);

@@ -156,6 +156,37 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 :is(#opcoes-lista, #voz-lista) > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }
 :is(#opcoes-lista, #voz-lista) small { display: block; font-size: .85em; opacity: .8; }
 :is(#opcoes-lista, #voz-lista) b { flex: none; font-weight: inherit; }
+/* Memes: a lista rola por dentro, e as abas e o Pronto ficam sempre à vista */
+#memes[open] { display: flex; flex-direction: column; gap: 8px; height: min(560px, calc(100dvh - 24px)); }
+#memes > * { flex: none; }
+#memes-busca { display: flex; gap: 6px; }
+#memes-texto { flex: 1; min-width: 0; font: inherit; min-height: 44px; padding: 6px 12px; color: var(--tinta); background: #fff3d0; border: 2px solid var(--tinta); border-radius: 3px; }
+#memes > #memes-lista { flex: 1 1 0; min-height: 0; overflow: hidden auto; list-style: none; margin: 0; padding: 3px; scrollbar-color: var(--urucum) transparent; }
+#memes-lista li { display: flex; align-items: center; gap: 6px; min-height: 50px; border-bottom: 1px solid rgba(42, 21, 16, .35); }
+#memes-lista li > span { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: isolate; }
+#memes-lista button, #memes-abas button { min-height: 44px; }
+#memes-lista button { flex: none; }
+.estrela { min-width: 46px; padding: 0; font-size: 1.4rem; line-height: 1; }
+#memes > #memes-ajustes { flex: 1 1 0; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 6px; }
+#memes-ajustes > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }
+#memes-ajustes small { display: block; font-size: .85em; opacity: .8; }
+#memes-ajustes b { flex: none; font-weight: inherit; }
+#memes-ajustes .linha { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; }
+#memes-ajustes label { flex: none; }
+#memes-pe { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+#memes-nota { flex: 1 1 0; margin: 0; color: #7a1f12; overflow-wrap: anywhere; }
+#meme-jogo { position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 56px); min-width: 48px; min-height: 48px; padding: 0 6px; opacity: .8; touch-action: none; }
+#meme-fila { position: fixed; z-index: 2; top: calc(max(12px, env(safe-area-inset-top)) + 56px); left: 0; right: 0; margin: auto; width: min(620px, calc(100vw - 150px)); display: flex; gap: 5px; }
+#meme-fila button { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; touch-action: none; }
+#meme-aviso { position: fixed; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: 0; right: 0; margin: auto; width: min(560px, calc(100vw - 24px)); height: fit-content; padding: 8px 12px; display: grid; gap: 6px;
+  color: var(--cal); background: rgba(24, 12, 10, .95); border: 2px solid var(--urucum); border-radius: 3px; font-size: 1rem; text-align: left; }
+#meme-aviso p { margin: 0; overflow-wrap: anywhere; }
+#meme-aviso button { min-height: 44px; }
+#meme-aviso .estrela { flex: 0 0 46px; }
+/* Na partida, no canto livre: não cobre a esteira, a letra nem o placar, e só os botões pegam o toque */
+body[data-tela="jogo"] #meme-aviso { inset: 28px auto auto max(8px, env(safe-area-inset-left)); margin: 0; width: min(180px, 28vw); padding: 5px 7px; font-size: .85rem; line-height: 1.15; background: rgba(24, 12, 10, .75); border-width: 1px; pointer-events: none; }
+body[data-tela="jogo"] #meme-aviso p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+body[data-tela="jogo"] #meme-aviso button { pointer-events: auto; touch-action: none; opacity: .9; }
 dialog::backdrop { background: rgba(5, 4, 12, .72); }
 dialog h2 { font-size: 1.7rem; }
 #rom ul { list-style: none; padding: 0; display: grid; gap: 8px; }
@@ -198,6 +229,8 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   body { font-size: 15px; }
   .papel { border-width: 12px 8px; border-image-width: 12px 8px; }
   .principal { min-height: 44px; }
+  #memes[open] { padding-block: 4px; gap: 5px; }
+  #memes h2 { display: none; }
   #online[open] { gap: 6px; padding-block: 6px; }
   #online p { margin: 0; }
   #rostos { grid-template-columns: repeat(10, 1fr); }

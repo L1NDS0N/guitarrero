@@ -97,10 +97,27 @@
   <p id="sala-dica"></p>
   <p id="sala-aviso" role="status"></p>
   <p id="sala-voz" role="status"></p>
-  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="sala-sair">Sair</button></div>
+  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="abrir-memes" aria-haspopup="dialog">Memes</button><button type="button" id="sala-sair">Sair</button></div>
 </section>
 <button type="button" id="falar" hidden>Falar</button>
 <button type="button" id="filtro" aria-label="Trocar o filtro da voz" hidden><i aria-hidden="true"></i><span></span></button>
+<button type="button" id="meme-jogo" hidden>Meme</button>
+<div id="meme-fila" role="group" aria-label="Mandar um meme" hidden></div>
+<div id="meme-aviso" role="status" hidden></div>
+
+<dialog id="memes" class="papel" aria-labelledby="memes-titulo">
+  <h2 id="memes-titulo">Memes</h2>
+  <div id="memes-abas" class="opcoes" role="group" aria-label="Listas"></div>
+  <form id="memes-busca" hidden><input type="search" id="memes-texto" maxlength="40" aria-label="Nome do meme" placeholder="Nome do meme" autocomplete="off" spellcheck="false"><button type="submit">Buscar</button></form>
+  <ul id="memes-lista"></ul>
+  <div id="memes-ajustes" hidden>
+    <button type="button" role="switch" data-meme="send" aria-label="Mandar memes"><span>Mandar memes<small>O botão na sala e na partida</small></span><b></b></button>
+    <button type="button" role="switch" data-meme="get" aria-label="Receber memes"><span>Receber memes<small>Desligado, nada é pedido ao site quando chega um</small></span><b></b></button>
+    <div class="linha"><label for="memes-volume">Volume dos memes</label><input type="range" id="memes-volume" min="0" max="100" step="5"></div>
+    <small>O som vem do site MyInstants, que vê o endereço da internet de quem ouve. Quem envia os áudios para lá é o público.</small>
+  </div>
+  <div id="memes-pe"><p id="memes-nota" role="status"></p><button type="button" id="memes-parar" hidden>Parar</button><button type="button" id="fechar-memes" class="principal">Pronto</button></div>
+</dialog>
 
 <dialog id="voz" class="papel" aria-labelledby="voz-titulo">
   <h2 id="voz-titulo">Voz</h2>
@@ -180,6 +197,7 @@
 <dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
   <h2 id="opcoes-titulo">Opções</h2>
   <div id="opcoes-lista"></div>
+  <button type="button" id="opcoes-memes" aria-haspopup="dialog">Memes de áudio</button>
   <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
 </dialog>
 

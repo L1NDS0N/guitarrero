@@ -54,6 +54,24 @@ const said = (kinds, s) => {                                // a frase saiu de u
   return kinds.some(k => PHRASES[k].some(t => new RegExp(`^${t.split(/([\^*@])/).map(x => x === '^' ? `(?:(?:${any('open')}|${any('hail')}), )?` : x === '*' ? `(?:${any('punch')})` : x === '@' ? `(?:, (?:${any('voc')}))?` : esc(x)).join('')}$`).test(s)));
 };
 let browser, base, srv;
+// O MyInstants de mentira: a página de busca vai no servidor das salas, e o som, no navegador. Nada sai para a internet
+const MEMES = path.join(ROOT, 'tests/memes'), SITE = { down: false, asked: [] };
+const site = async url => { SITE.asked.push(url); if (SITE.down) throw new Error('fora do ar'); return new Response(/name=nada/.test(url) ? '<div id="instants_container">No results</div>' : fs.readFileSync(path.join(MEMES, 'pagina.html')), { status: /name=nada/.test(url) ? 404 : 200 }); };
+/** Página que anota o que pediu ao site e os sons que criou. site: ok, fora ou calado. */
+const memer = (query, opts = {}) => open(query, { ...opts, before: async p => {
+  p.site = 'ok'; p.sounds = [];
+  await p.route('https://www.myinstants.com/**', async r => {
+    p.sounds.push({ url: r.request().url(), from: (await r.request().allHeaders()).referer });
+    if (p.site === 'ok') return r.fulfill({ contentType: 'audio/mpeg', body: fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')) });
+    if (p.site === 'fora') return r.abort('connectionrefused');
+  });
+  await p.addInitScript(() => { const A = window.Audio; window.played = []; window.Audio = function (u) { const a = new A(u); if (u) played.push(a); return a; }; window.held = 0; window.sounding = () => played.filter(a => !a.paused && a.currentTime > 0).length; });
+  await opts.first?.(p);
+} });
+const held = p => p.evaluate(() => { navigator.getGamepads = () => [{ index: 0, mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!(window.held >> i & 1), value: window.held >> i & 1 })) }]; });
+const tapPad = async (p, i) => { for (const v of [1 << i, 0]) { await p.evaluate(v => { window.held = v; }, v); await p.waitForTimeout(100); } };
+const notice = (p, re) => p.waitForFunction(s => new RegExp(s).test(document.querySelector('#meme-aviso').hidden ? '' : document.querySelector('#meme-aviso').textContent), re, { timeout: 8000 });
+const fits = (p, l) => p.evaluate(l => l.filter(s => { const r = document.querySelector(s).getBoundingClientRect(); return !r.height || r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth; }), l);
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
   mine.getStore()?.push(ctx);
@@ -513,6 +531,140 @@ const cases = {
     await run({ k: 'set', o: { mode: 'ptt', agreed: true } }); await got('de novo', m => m.how === 'direta', from);
     assert.deepStrictEqual(lost, []);
     return [a, 'convite, ligação, fala com filtro, desligar e ligar de novo'];
+  },
+  async 'memes na sala'() {                                  // perguntar, mandar, receber, parar, silenciar, desligar, favoritar
+    const LIST = JSON.parse(fs.readFileSync(path.join(MEMES, 'casos.json'))).list, [a, b] = await Promise.all([memer('?auto'), memer('?auto')]), meme = f => ({ t: 'meme', f, n: 'Teste' });
+    await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar'); await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await a.click('#abrir-memes');
+    await a.waitForFunction(() => document.querySelectorAll('#memes-lista .estrela').length === 3);
+    assert.deepStrictEqual(await a.locator('#memes-lista li > span').allTextContents(), LIST.map(x => x[1]));
+    assert.strictEqual(await a.locator('#memes-lista img').count(), 0, 'título virou marcação');
+    await a.click('#memes-lista li:nth-child(1) button:last-child'); assert.match(await a.textContent('#memes-nota'), /Espere a outra pessoa/);
+    await a.click('#fechar-memes');
+    await b.click('#abrir-dupla'); await b.fill('#apelido', 'Maria'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
+    await b.waitForFunction(() => guitarrero.screen === 'sala'); await a.waitForFunction(() => document.querySelectorAll('#sala-gente .rosto').length === 2);
+    await a.click('#abrir-memes');
+    assert.strictEqual(a.sounds.length + b.sounds.length, 0, 'pediu som sem ninguém tocar');
+    await shot(a, 'memes');
+    const send = i => a.click(`#memes-lista li:nth-child(${i}) button:last-child`), turn = () => a.waitForFunction(() => !guitarrero.memes.blocked(), null, { timeout: 8000 });
+    await send(2);                                            // o título tem marcação: chega como texto
+    await send(1); assert.match(await a.textContent('#memes-nota'), /Um meme a cada 5 segundos/);
+    // quem passa por cima da tela esbarra no servidor, e o que não é nome de arquivo do site não passa nem por ele nem por quem recebe
+    await a.evaluate(() => { for (const f of ['bode.mp3', '../bode.mp3', 'https://outro.example/a.mp3']) guitarrero.net.send({ t: 'meme', f, n: 'x' }); });
+    await notice(b, 'Zeca mandou um meme de áudio: D.a v&oacute; 😂 <img src=x onerror=alert\\(1\\)>. Quer receber');
+    assert.strictEqual(await b.locator('#meme-aviso img').count(), 0);
+    await shot(b, 'memes-pergunta');
+    await b.waitForTimeout(700); assert.strictEqual(b.sounds.length, 0, 'pediu ao site antes da resposta');
+    await b.click('#meme-aviso .principal');
+    await b.waitForFunction(() => sounding() === 1); await a.waitForFunction(() => sounding() === 1);
+    for (const p of [a, b]) assert.deepStrictEqual(p.sounds, [{ url: 'https://www.myinstants.com/media/sounds/risada_da_vo-2.mp3', from: undefined }]);
+    const t0 = Date.now();
+    await notice(b, 'Zeca: D.a v'); await shot(b, 'memes-chegou');
+    await b.click('#meme-aviso .estrela');                    // favoritar o que chegou
+    await b.waitForFunction(() => sounding() === 0, null, { timeout: 14000 }); const long = Date.now() - t0;
+    assert(long > 8500 && long < 12500, `tocou por ${long} ms`);
+    assert.strictEqual(b.sounds.length, 1);
+    await b.waitForTimeout(500);
+    await b.evaluate(() => { for (const f of ['../bode.mp3', '//outro.example/a.mp3', 'https://outro.example/a.mp3', 'a.ogg', 7]) guitarrero.memes.got({ t: 'meme', f, n: 'x' }); });
+    assert.strictEqual(b.sounds.length, 1, JSON.stringify(b.sounds));
+    // um por vez, e o Parar
+    await turn(); await send(1); await b.waitForFunction(() => sounding() === 1); await a.click('#memes-lista li:nth-child(3) button:nth-of-type(2)');
+    await a.waitForFunction(() => sounding() === 1 && played.at(-1).src.endsWith('/sem-nome.mp3')); await a.click('#memes-parar'); assert.strictEqual(await a.evaluate(() => sounding()), 0);
+    await b.getByRole('button', { name: 'Parar' }).click(); assert.strictEqual(await b.evaluate(() => sounding()), 0);
+    // silenciar a outra pessoa cala o meme: só o nome, sem pedido ao site
+    await turn(); await send(1); await b.waitForFunction(() => sounding() === 1);
+    await b.click('#abrir-voz'); await b.locator('[data-voz=vmute]').click(); assert.strictEqual(await b.evaluate(() => sounding()), 0, 'silenciar não parou o som');
+    let n = b.sounds.length;
+    await turn(); await send(1); await notice(b, 'Zeca, em silêncio: Bode gritando'); await b.waitForTimeout(500); assert.strictEqual(b.sounds.length, n);
+    await b.locator('[data-voz=vmute]').click(); await b.click('#fechar-voz');
+    // desligar o recebimento: nem nome, nem pedido
+    await b.click('#abrir-memes'); await b.click('[data-aba=conf]'); await b.fill('#memes-volume', '25'); await shot(b, 'memes-ajustes'); await b.click('[data-meme=get]'); await b.click('#fechar-memes');
+    await b.waitForFunction(() => document.querySelector('#meme-aviso').hidden);
+    await turn(); await send(1); await b.waitForTimeout(1200);
+    assert(b.sounds.length === n && await b.evaluate(() => document.querySelector('#meme-aviso').hidden), 'recebimento desligado');
+    // abas, busca e o que fica guardado
+    await a.click('[data-aba=find]'); await a.fill('#memes-texto', 'bode'); await a.keyboard.press('Enter'); await a.waitForFunction(() => document.querySelectorAll('#memes-lista .estrela').length === 3);
+    await a.fill('#memes-texto', 'nada'); await a.keyboard.press('Enter'); await a.waitForFunction(() => /Nada com "nada"/.test(document.querySelector('#memes-nota').textContent));
+    assert(SITE.asked.every(u => /^https:\/\/www\.myinstants\.com\/(pt\/index\/br\/|en\/search\/\?name=[a-z%0-9]+)$/.test(u)), SITE.asked.join());
+    await b.click('#abrir-memes'); await b.click('[data-aba=last]'); assert.deepStrictEqual(await b.locator('#memes-lista li > span').allTextContents(), [LIST[0][1], LIST[1][1]]);
+    await b.click('#fechar-memes'); await b.reload(); await b.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    await b.getByRole('button', { name: 'Opções' }).first().click(); await b.click('#opcoes-memes'); assert.strictEqual(await b.inputValue('#memes-volume'), '25'); assert.strictEqual(await b.getAttribute('[data-meme=get]', 'aria-checked'), 'false');
+    await b.click('[data-aba=fav]'); assert.deepStrictEqual(await b.locator('#memes-lista li > span').allTextContents(), [LIST[1][1]]);
+    await b.click('#memes-lista .estrela'); assert.strictEqual(await b.getAttribute('#memes-lista .estrela', 'aria-pressed'), 'false');
+    assert.deepStrictEqual(b.errors, []);
+    return [a, `pergunta antes, ${Math.round(long / 1000)} s de som, um a cada 5 s, desligado não pede nada ao site`];
+  },
+  async 'memes na partida'() {                               // a pergunta espera a música acabar; relógio, teclado, controle e toque seguem
+    const big = { first: p => p.addInitScript(() => { if (!localStorage.guitarrero) localStorage.guitarrero = JSON.stringify({ memes: { get: true, fav: [{ f: 'bode.mp3', n: 'Bode' }, { f: 'gato.mp3', n: 'Gato com um nome bem comprido que não cabe' }, { f: '../mau.mp3', n: 'x' }, 7] } }); }) };
+    const [a, b] = await Promise.all([memer('', big), memer('?auto')]);
+    await b.setViewportSize({ width: 640, height: 360 });
+    assert(await a.evaluate(() => document.querySelector('#meme-jogo').hidden));
+    await together(a, b, 'dupla', 'Coco do Lobisomem', async () => { await shot(b, 'memes-sala-640'); await b.locator('#abrir-memes').scrollIntoViewIfNeeded(); const y = await b.evaluate(() => ['#sala-pronto', '#abrir-voz', '#abrir-memes', '#sala-sair'].map(s => document.querySelector(s).getBoundingClientRect().top)); assert(Math.max(...y) - Math.min(...y) < 3, `botões da sala em mais de uma linha: ${y}`); await shot(b, 'memes-sala-640-pe'); });
+    await held(a); await a.evaluate(() => { setInterval(() => { if (guitarrero.play) guitarrero.play.rock = 900; }, 50); });       // ninguém toca deste lado
+    await at(a, 2500);
+    await a.keyboard.press('m'); await a.waitForFunction(() => document.querySelectorAll('#meme-fila button').length === 2); await shot(a, 'memes-partida');
+    await a.keyboard.press('1');
+    await notice(b, 'Zeca: Bode'); await notice(a, 'Você: Bode');
+    assert.strictEqual(await b.locator('#meme-aviso button').count(), 0, 'pergunta no meio da música');
+    await shot(b, 'memes-partida-640');
+    assert.strictEqual(b.sounds.length, 0); await a.waitForFunction(() => sounding() === 1);
+    // Espaço continua sendo o Star Power, mesmo depois de tocar no botão
+    await a.waitForTimeout(5300);
+    await a.click('#meme-jogo'); assert.strictEqual(await a.evaluate(() => document.activeElement.id), '');
+    await a.evaluate(() => { guitarrero.play.sp = 4096; }); await a.keyboard.press('Space');
+    await a.waitForFunction(() => guitarrero.play.spOn, null, { timeout: 2000 }); assert(await a.isVisible('#meme-fila'), 'Espaço apertou o botão');
+    await a.click('#meme-fila button:nth-child(2)'); await notice(a, 'Você: Gato');
+    await notice(b, 'Zeca: Gato');
+    // e o controle: R3 abre, direita escolhe, R3 manda
+    await a.waitForTimeout(5300); const slip = await a.evaluate(() => guitarrero.match.slip);
+    await tapPad(a, 11); await a.waitForFunction(() => !document.querySelector('#meme-fila').hidden); await tapPad(a, 15);
+    assert.strictEqual(await a.locator('#meme-fila [aria-pressed=true]').textContent(), '2  Gato com um nome bem comprido que não cabe');
+    await tapPad(a, 14); await tapPad(a, 11); await notice(b, 'Zeca: Bode');
+    // o relógio da música não sente o som
+    const steady = await a.evaluate(async () => { const l = []; for (let i = 0; i < 40; i++) { l.push(guitarrero.match.slip); await new Promise(ok => setTimeout(ok, 50)); } return Math.max(...l) - Math.min(...l); });
+    assert(steady < 60 && Math.abs(await a.evaluate(() => guitarrero.match.slip) - slip) < 60, `relógio andou ${steady}`);
+    assert.strictEqual(b.sounds.length, 0);
+    await b.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 70000 });
+    await notice(b, 'Zeca mandou um meme de áudio: Bode. Quer receber');       // só agora
+    assert.deepStrictEqual(await fits(b, ['#meme-aviso', '#meme-aviso .principal']), []); await shot(b, 'memes-pergunta-640');
+    await b.getByRole('button', { name: 'Não quero' }).click();
+    assert(b.sounds.length === 0 && await b.evaluate(() => guitarrero.memes.conf.get === false));
+    const { misses } = await b.evaluate(() => ({ misses: guitarrero.play.misses })); assert.strictEqual(misses, 0, 'o robô errou com os avisos na tela');
+    assert.deepStrictEqual(b.errors, []);
+    return [a, `teclado, toque e controle; relógio parado em ${Math.round(steady)} ms de variação; pergunta só depois da música`];
+  },
+  async 'memes sem servidor'() {                             // e site fora do ar: aviso curto; Favoritos e Recentes seguem, em 640x360, no teclado e no controle
+    const conf = { memes: { fav: Array.from({ length: 70 }, (_, i) => ({ f: `f${i}.mp3`, n: `Favorito ${i}` })), last: [{ f: 'r.mp3', n: 'Recente' }], vol: 'x', get: 'sim' } };
+    const p = await memer('', { viewport: { width: 640, height: 360 }, hasTouch: true, first: q => q.addInitScript(c => { localStorage.guitarrero = c; }, JSON.stringify(conf)) });
+    await p.goto(base.replace('127.0.0.1', 'jogo.localhost')); await p.waitForFunction(() => window.guitarrero?.screen === 'menu');         // sem endereço de servidor
+    assert.strictEqual(await p.evaluate(() => guitarrero.net), null);
+    await p.getByRole('button', { name: 'Opções' }).first().click(); await p.click('#opcoes-memes');
+    assert.strictEqual(await p.textContent('[data-meme=get] b'), 'Vai perguntar'); await shot(p, 'memes-ajustes-640');
+    const pe = ['#memes-abas button:first-child', '#memes-abas button:last-child', '#fechar-memes'];
+    for (const [t, more] of [['conf', ['[data-meme=send]', '[data-meme=get]', '#memes-volume']], ['find', ['#memes-texto', '#memes-busca button']], ['last', ['#memes-lista li button']], ['fav', ['#memes-lista li button']], ['hot', []]]) {
+      await p.click(`[data-aba=${t}]`); assert.deepStrictEqual(await fits(p, [...pe, ...more]), [], `fora da tela em ${t}`);
+      if (t === 'fav') { await shot(p, 'memes-640'); assert((await p.locator('#memes-lista').boundingBox()).height >= 100); }
+    }
+    assert.match(await p.textContent('#memes-nota'), /A busca precisa do servidor/);
+    await p.click('[data-aba=fav]'); assert.strictEqual(await p.locator('#memes-lista li').count(), 60);
+    const now = () => p.evaluate(() => (document.activeElement.closest('li')?.querySelector('span').textContent ?? '') + '/' + document.activeElement.textContent);
+    await p.focus('[data-aba=fav]'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await now(), 'Favorito 1/Ouvir');
+    await p.keyboard.press('Enter'); await p.waitForFunction(() => sounding() === 1); assert.strictEqual(p.sounds.at(-1).url, 'https://www.myinstants.com/media/sounds/f1.mp3');
+    await held(p); await tapPad(p, 13); await tapPad(p, 14); assert.strictEqual(await now(), 'Favorito 2/★'); await tapPad(p, 0); assert.strictEqual(await now(), 'Favorito 2/☆');
+    assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.guitarrero).memes.fav.length), 59);
+    // o site não atende, ou não responde
+    const quiet = p.errors.length; p.site = 'fora'; await tapPad(p, 15); await tapPad(p, 0); await p.waitForFunction(() => /não respondeu/.test(document.querySelector('#memes-nota').textContent));
+    p.site = 'calado'; await tapPad(p, 13); await tapPad(p, 0); await p.waitForFunction(() => /demorou demais/.test(document.querySelector('#memes-nota').textContent), null, { timeout: 12000 });
+    assert(p.errors.slice(quiet).every(e => /ERR_CONNECTION_REFUSED/.test(e)), p.errors.join()); p.errors.length = 0;
+    await tapPad(p, 1); assert(!await p.evaluate(() => document.querySelector('#memes').open));
+    // servidor de pé e site fora: a busca avisa. Servidor antigo: não promete
+    SITE.down = true;
+    const q = await memer(''); await q.getByRole('button', { name: 'Opções' }).first().click(); await q.click('#opcoes-memes'); await q.click('[data-aba=find]'); await q.fill('#memes-texto', 'fora do ar'); await q.keyboard.press('Enter');
+    await q.waitForFunction(() => /MyInstants não respondeu. Favoritos e Recentes/.test(document.querySelector('#memes-nota').textContent), null, { timeout: 15000 });
+    SITE.down = false;
+    await q.evaluate(() => { const m = guitarrero.memes, r = { you: 0, players: [{}, { online: true }] }; m.room(r); m.post({ f: 'a.mp3', n: 'A' }); });
+    assert.match(await q.textContent('#memes-nota'), /ainda não passa memes/); assert.deepStrictEqual(q.errors, []);
+    return [p, 'aviso curto, 60 favoritos guardados, teclado e controle andam pela lista'];
   },
   async 'nome e rosto'() {                                    // sorteio, galeria, sala e partida, com o nome mais comprido num celular de 640
     const a = await open('?auto'), b = await open('');
@@ -1154,7 +1306,8 @@ const online = {
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;
   const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
-  srv = await start({ port: 0, db: await openDb('file::memory:') });
+  const { Memes } = await import('../server/memes.js');
+  srv = await start({ port: 0, db: await openDb('file::memory:'), memes: new Memes({ get: site }) });
   browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = job => mine.run([], async ([name, f]) => {
     try {

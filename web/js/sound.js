@@ -7,7 +7,7 @@ export async function wake() {
     duck = ctx.createGain();
     under = ctx.createGain();     // a música, para baixar quando alguém fala
     duck.connect(under).connect(ctx.destination);
-    for (const n of ['miss', 'miss2', 'go', 'ambience', 'starpower', 'gameover'])
+    for (const n of ['miss', 'miss2', 'go', 'ambience', 'starpower', 'gameover', 'fim', 'cem'])
       fetch(`assets/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { fx[n] = b; }).catch(() => {});
   }
   if (ctx.state !== 'running') await ctx.resume();
@@ -29,6 +29,9 @@ export function star() { shot('starpower', 1, 0.6); shot('go', 1, 0.75); }
 // Game over: a pancada e, passada a tranca, o "taca o pau, doido!"
 let goNode = null;
 export function over() { shot('gameover', 1, 0.9); goNode = shot('go', 1, 0.8, false, 1.0); }
+
+// Música terminada; com 100%, a frase sobe e vem o rojão (tools/end_sfx.py). Sair ou tocar de novo cala
+export function done(all) { goNode = shot(all ? 'cem' : 'fim', 1, 0.55); }
 
 // O "IUUUH!" muda de tom a cada erro e não atropela o anterior
 export function miss() {

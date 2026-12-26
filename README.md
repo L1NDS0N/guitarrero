@@ -13,7 +13,7 @@ Gratuito, sem anúncio, e toca <b>as suas músicas</b>.</p>
 
 <p align="center"><img src="docs/capa.jpg" width="860" alt="Menu do Guitarrêro no celular: a banda de mamulengo, o lobisomem ao fundo e o cartaz com a turma"></p>
 
-<p align="center"><b><a href="https://github.com/L1NDS0N/guitarrero/releases/latest">Baixar para Android (menos de 2 MB) ou PS1</a></b> · <a href="#como-jogar">Como jogar</a> · <a href="#suas-músicas">Suas músicas</a> · <a href="#jogar-com-alguém">Jogar com alguém</a> · <a href="#english">English</a></p>
+<p align="center"><b><a href="https://github.com/L1NDS0N/guitarrero/releases/latest">Baixar para Android (menos de 4 MB) ou PS1</a></b> · <a href="#como-jogar">Como jogar</a> · <a href="#suas-músicas">Suas músicas</a> · <a href="#jogar-com-alguém">Jogar com alguém</a> · <a href="#english">English</a></p>
 
 | Na beira da fogueira | No Fogo Assombrado, com seis cordas |
 |---|---|
@@ -94,7 +94,7 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 
 ## No Android
 
-`dist/guitarrero.apk` tem menos de 2 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
+`dist/guitarrero.apk` tem menos de 4 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
 (1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power.
 Dá também para tocar com guitarrinha de videogame e, do Android 6 em diante, com teclado ou bateria MIDI no USB: em **Opções > Configurar controle**,
 aperte cada cor na ordem pedida, e o jogo guarda o mapa de cada aparelho. As guitarras com fio de Xbox 360 (X-plorer e Rock Band) já vêm prontas. Não precisa palhetar;
@@ -244,6 +244,9 @@ Combinação de 3, 4 ou 5 notas vira **dois botões, um de cada lado, e uma seta
 
 **Só com os polegares** vem ligado e põe toda dupla de notas uma de cada lado. **Notas de arrastar**, desligado, traz setas de vez em
 quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
+
+Com um controle de **manche**, na web e no Android, chegam também a **meia-lua** e a **lua cheia**, uma no fim de cada frase: toque a nota e gire o manche meia volta ou a volta inteira, para qualquer lado.
+Valem o mesmo que as outras notas, com um brilho a mais; quem não gira só perde o brilho.
 
 ### Vibração e luzes: também para jogar sem ouvir
 

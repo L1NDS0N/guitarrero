@@ -6,7 +6,7 @@ import org.json.JSONObject;
 /** "Tocar com a mão": a conversa com a página que lê a câmera (android/mao/mao.js) e a hora de ligá-la e de soltá-la. */
 final class Hand {
     static final int AWAY = 0, FULL = 1, SMALL = 2;
-    static final float X = 6, Y = 124, W = 150, H = 84;     // o quadrinho na partida: entre o medalhão e a botija, fora da esteira
+    static final float X = 6, Y = 129, W = 150, H = 84;     // o quadrinho na partida: entre o medalhão e a botija, fora da esteira
     private static final int BRIDGE = 8, IDLE = 60000;      // ms que um aviso leva da página até aqui; tempo sem uso até soltar a câmera
     interface Wire { void run(String json); void show(int how); void close(); }
 

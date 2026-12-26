@@ -1,0 +1,71 @@
+package br.guitarrero;
+
+import android.graphics.Bitmap;
+
+/** Desenho das luas do manche: deitada na esteira, no lugar do pino, e de frente ao lado dela, na hora do giro. Igual a web/js/moonview.js. */
+final class MoonView {
+    private static final float RIM = 0.394f, SHOW = 700, SIZE = 78, TURN = (float) (2 * Math.PI);      // raio da corda na largura do desenho; quanto dura o brilho; tamanho de frente
+    private final Art a;
+    boolean calm;                                           // "Menos movimento"
+    MoonView(Art a) { this.a = a; }
+
+    private static float span(int kind) { return kind == Moons.FULL ? TURN : TURN / 2; }
+    private void moon(int i, float x, float y, float w, float al) {
+        Bitmap b = a.moons;
+        if (b == null) return;
+        boolean flat = i < 2;
+        a.cut(b, i * b.getHeight(), flat ? b.getHeight() * 3 / 4 : b.getHeight(), x - w / 2, y - w * (flat ? 0.492f : 0.54f), w, w * (flat ? 0.75f : 1), (int) (255 * al));
+    }
+    /** Brasa pela corda da beira, do alto até end (radianos; negativo: para o outro lado), com o rastro tail para trás. flat: deitada. */
+    private void ember(float x, float y, float w, boolean flat, float end, float tail, boolean blue, float al) {
+        float rx = w * RIM, ry = rx * (flat ? 0.5f : 0.94f), s = end < 0 ? -1 : 1, z = w * 0.13f;
+        int n = 9;
+        for (int j = n; j >= 0; j--) {
+            float q = end - s * Math.min(Math.abs(end), tail) * j / n, k = 1 - j / (n + 1f);
+            a.glow(x + (float) Math.sin(q) * rx, y - (float) Math.cos(q) * ry, w * (0.10f + 0.10f * k), blue ? 0x5abeff : j < 3 ? 0xffbe5a : 0xff6e1e, al * (0.25f + 0.6f * k));
+        }
+        a.light("SPARK", x + (float) Math.sin(end) * rx - z / 2, y - (float) Math.cos(end) * ry - z / 2, z, z, al);
+    }
+    /** O gesto mostrado: um cometa em volta; parado, um risco com a seta na ponta. */
+    private void hint(int kind, float x, float y, float w, boolean flat, double now, boolean blue, float al) {
+        float all = span(kind);
+        if (!calm) {
+            double t = now / (kind == Moons.FULL ? 1300 : 900);
+            float k = (float) (t - Math.floor(t));
+            ember(x, y, w, flat, all * Math.min(1, k * 1.25f), 1.5f, blue, al * Math.min(1, (1 - k) * 5));
+            return;
+        }
+        float end = kind == Moons.FULL ? all * 0.94f : all, rx = w * RIM;
+        ember(x, y, w, flat, end, all, blue, al);
+        a.turn("ARROW_R", x + (float) Math.sin(end) * rx, y - (float) Math.cos(end) * rx * (flat ? 0.5f : 0.94f), w * 0.34f, w * 0.17f, (float) Math.toDegrees(end), 0, (int) (255 * al));
+    }
+
+    /** Na esteira, no lugar do pino: (x, y) é o centro da base. */
+    void note(int kind, float x, float y, float w, double now, int col, boolean blue, float al) {
+        a.glow(x, y, w * 0.8f, col, 0.5f * al);             // a cor da pista, embaixo
+        moon(kind - 1, x, y, w, al);
+        if (w > 18) hint(kind, x, y - w * 0.04f, w, true, now, blue, al);
+    }
+
+    /** De frente, ao lado da esteira, para não cobrir as notas: o giro que falta e, quando vale, o brilho. */
+    void draw(Moons m, double now, float cx, float half, int lanes, boolean blue) {
+        Moons.Moon h = m.hand();
+        float k = (float) ((now - m.wonAt) / SHOW);
+        if (m.won != null && k < 1) {
+            k = Math.max(0, k);
+            float x = side(m.won.n, cx, half, lanes), y = 260, w = SIZE * (calm ? 1 : 1 + 0.35f * k), al = (float) Math.pow(1 - k, 1.2);
+            a.glow(x, y, w * 0.95f, blue ? 0x5abeff : 0xffaa46, 0.8f * al);
+            moon(m.won.kind + 1, x, y, w, al);
+            ember(x, y, w, false, TURN, TURN, blue, al);
+            if (!calm) for (int i = 0; i < 8; i++) { float r = w * (0.4f + 0.5f * k), z = 9 * (1 - k) + 1; a.light("SPARK", x + (float) Math.cos(i * 2.4) * r - z / 2, y + (float) Math.sin(i * 2.4) * r - z / 2 + 22 * k * k, z, z, al); }
+        }
+        if (h == null) return;
+        float al = (float) Math.min(1, (now - h.n.ms + 140) / 160), x = side(h.n, cx, half, lanes), y = 260;
+        if (al <= 0) return;
+        moon(h.kind + 1, x, y, SIZE, al);
+        float part = (float) m.part();
+        if (part > 0.08f) ember(x, y, SIZE, false, (m.spun() < 0 ? -1 : 1) * part * span(h.kind), 7, blue, al);
+        else hint(h.kind, x, y, SIZE, false, now, blue, al);
+    }
+    private static float side(Rules.Note n, float cx, float half, int lanes) { return cx + (Thumbs.side(Integer.numberOfTrailingZeros(n.mask), lanes) == 1 ? 1 : -1) * (half + 52); }
+}

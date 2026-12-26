@@ -53,6 +53,7 @@ export class Play {
   }
 
   #hit(n) {
+    n.off = Math.round((n.st === 3 ? n.at : Math.max(...this.fresh.filter((_, l) => n.mask >> l & 1))) - n.ms);       // quanto o aperto saiu da hora; só para o resumo (life.js)
     n.st = 1;
     this.hits++;
     this.best = Math.max(this.best, ++this.combo);

@@ -57,6 +57,8 @@
   <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
 
+<button type="button" id="abrir-vida" data-in="menu" aria-haspopup="dialog" hidden></button>
+
 <button type="button" id="botao-pausa" data-in="jogo" aria-label="Pausar" hidden>II</button>
 
 <section class="papel cartaz" data-in="carregando" hidden>
@@ -85,11 +87,14 @@
   </div>
 </section>
 
-<section class="papel cartaz" data-in="fim" hidden>
+<section class="papel cartaz" id="fim" data-in="fim" hidden>
+  <div id="fim-quem"></div>
   <h2 id="fim-titulo" class="frase"></h2>
   <p id="fim-estrelas" role="img"></p>
   <dl id="fim-dados"></dl>
   <table id="fim-dupla"></table>
+  <div id="fim-mais"></div>
+  <div id="fim-ganhos"></div>
   <p id="fim-ranking" role="status"></p>
   <div class="botoes" id="fim-sala" hidden>
     <button type="button" id="fim-voltar" class="principal">Voltar pra sala</button>
@@ -180,6 +185,7 @@
   <h2 id="estudio-titulo">Minhas músicas</h2>
   <p>Escolha músicas deste aparelho. O jogo escuta cada uma, separa os instrumentos e cria as notas de todas as dificuldades e trilhas. Tudo fica neste navegador. Uma música só sai daqui se você a puser no bloco de uma sala: aí vai direto para o aparelho de quem está com você.</p>
   <label for="estudio-aba">Aba das músicas novas</label><select id="estudio-aba"></select>
+  <label for="estudio-ordem">Organizar por</label><select id="estudio-ordem"><option value="artista">Artista</option><option value="genero">Gênero</option><option value="aba">Não organizar</option></select>
   <input type="file" id="estudio-arquivos" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" multiple hidden>
   <button type="button" id="estudio-escolher" class="principal">Escolher músicas</button>
   <div id="estudio-instrumentos" hidden></div>
@@ -207,6 +213,8 @@
   <button type="button" id="fechar-disco">Fechar</button>
 </dialog>
 
+<dialog id="vida" class="papel" aria-labelledby="vida-titulo"></dialog>
+
 <dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
   <h2 id="opcoes-titulo">Opções</h2>
   <div id="opcoes-lista"></div>
@@ -224,7 +232,7 @@
 <dialog id="nuvem" class="papel" aria-labelledby="nuvem-titulo">
   <h2 id="nuvem-titulo">Meu progresso</h2>
   <div id="nuvem-fora">
-    <p>Seu nome, rosto, recordes e ajustes ficam guardados na internet, para continuar em outro aparelho. Sem senha e sem e-mail. As suas músicas não saem daqui.</p>
+    <p>Seu nome, rosto, recordes, conquistas e ajustes ficam guardados na internet, para continuar em outro aparelho. Sem senha e sem e-mail. As suas músicas não saem daqui.</p>
     <button type="button" id="nuvem-ligar" class="principal">Guardar meu progresso</button>
     <form id="nuvem-entrar"><label for="nuvem-codigo">Já guarda em outro aparelho? Digite o código de lá ou a chave de recuperação</label>
       <div class="botoes"><input id="nuvem-codigo" maxlength="60" required autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Ligar</button></div></form>

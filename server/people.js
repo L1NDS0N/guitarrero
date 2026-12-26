@@ -61,7 +61,7 @@ export class People {
   /* ------------------------------------------------ entrar e sair */
 
   async #enter(conn, m, name, pic) {
-    if (!KEY.test(m.key ?? '')) return conn.send({ t: 'me', id: null });
+    if (!KEY.test(m.key ?? '')) { this.drop(conn); return conn.send({ t: 'me', id: null }); }       // sem chave: saiu da conta
     if (!this.quota.look.take(conn.ip, this.now())) return conn.err('calma', 'Muitos pedidos seguidos. Espere um pouco.');
     const a = await this.accounts.who(digest(m.key));
     if (conn.gone) return;
@@ -69,7 +69,7 @@ export class People {
     if (!a) return conn.send({ t: 'me', id: null });
     let p = this.on.get(a);
     if (!p) {
-      await this.#run('INSERT INTO gente (conta, id, name, pic) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', a, randomBytes(8).toString('hex'), name, pic ?? null);
+      await this.#run('INSERT INTO gente (conta, id, name, pic, show, chat) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', a, randomBytes(8).toString('hex'), name, pic ?? null, +(m.show !== false), +(m.chat !== false));       // na primeira vez vale o que a pessoa escolheu no aviso
       const [g, f, b] = await this.db.batch([
         { sql: 'SELECT id, name, pic, show, chat FROM gente WHERE conta = ?', args: [a] },
         { sql: 'SELECT a, b, who, ok FROM amigos WHERE a = ? OR b = ?', args: [a, a] },

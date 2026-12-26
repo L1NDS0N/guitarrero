@@ -3,6 +3,9 @@
 import * as S from './scores.js';
 import { starsOf } from './game.js';
 import { wear } from './perfil.js';
+import { PARTS } from './band.js';
+import { partOf, partsOf } from './studio.js';
+import { asked, partChart, turned } from './parts.js';
 const $ = s => document.querySelector(s), STORE = 'guitarrero-marcas';
 const node = (tag, text = '', cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 const today = () => S.dayOf(Date.now(), new Date().getTimezoneOffset());
@@ -22,6 +25,7 @@ export class Records {
     $('#ranking-musica').onchange = e => { this.song = this.songs().find(s => s.id === e.target.value); this.#look(); };
     $('#ranking-diff').onclick = () => { this.diff = (this.diff + 1) % 4; this.#look(); };
     $('#ranking-cordas').onclick = () => { this.cords = this.lanes[(this.lanes.indexOf(this.cords) + 1) % this.lanes.length]; this.#look(); };
+    $('#ranking-parte').onclick = () => { const l = partsOf(this.song); this.song = turned(this.song, l[(l.indexOf(partOf(this.song)) + 1) % l.length]); this.#look(); };
     $('#ranking-jeito').onclick = () => { this.two = 1 - this.two; this.#look(); };
     $('#fechar-ranking').onclick = () => $('#ranking').close();
   }
@@ -72,7 +76,7 @@ export class Records {
     for (const [i, p] of m.players.entries()) {
       const me = i === m.you, diff = diffs[me ? 0 : 1];
       if (p.left || p.failed || p.pct === null || me && robot) continue;
-      const notes = S.pick(chart, diff, lanes), id = await S.print(notes, diff, lanes), r = [p.score, p.pct, starsOf(p.pct), 1, today()];
+      const notes = S.pick(partChart(chart, p.part), diff, lanes), id = await S.print(notes, diff, lanes), r = [p.score, p.pct, starsOf(p.pct), 1, today()];
       if (p.score <= 0 || p.score > S.cap(notes)) continue;
       if (me) S.mine(this.book, id, '', r); else S.friend(this.book, id, p.name, p.pic ?? '', r);
     }
@@ -100,11 +104,12 @@ export class Records {
     $('#ranking-folha').setAttribute('aria-labelledby', this.tabs[this.tab].id);
     $('#ranking-diff').textContent = this.diffs[this.diff]; $('#ranking-cordas').textContent = `${this.cords} cordas`;
     $('#ranking-jeito').textContent = this.two ? 'A dois' : 'Sozinho'; $('#ranking-jeito').hidden = this.tab === 2;
+    $('#ranking-parte').textContent = PARTS[partOf(s)]; $('#ranking-parte').hidden = s.own || partsOf(s).length < 2;
     $('#ranking-lista').replaceChildren();
     say('');
     if (this.tab === 2) {
       say('Buscando... Se o servidor estava dormindo, leva até um minuto.');
-      return this.net().ask({ t: 'top', song: s.id, diff: this.diff, lanes: this.cords });
+      return this.net().ask({ t: 'top', song: s.id, diff: this.diff, lanes: this.cords, ...asked(s) });
     }
     if (!s.notes[this.diff]) return say('Esta música não tem notas nesta dificuldade.');
     const { diff, cords } = this, at = this.#where(s, diff, cords);
@@ -131,6 +136,7 @@ export class Records {
   /** Os primeiros lugares, do servidor. Resposta atrasada de outra escolha não vale. */
   top(m) {
     if (this.tab !== 2 || m.song !== this.song?.id || m.diff !== this.diff || m.lanes !== this.cords) return;
+    if ((m.part ?? 'guitarra') !== partOf(this.song)) { if (!m.part) $('#ranking-vazio').textContent = 'O servidor ainda não tem ranking deste instrumento. Tente mais tarde.'; return; }
     $('#ranking-lista').replaceChildren(...m.list.map((p, i) => { const r = node('tr'); r.append(node('td', `${i + 1}º`), node('th', p.name), node('td', p.score.toLocaleString('pt-BR'))); return r; }));
     $('#ranking-vazio').textContent = m.list.length ? '' : 'Ninguém tocou assim ainda. O primeiro lugar está livre!';
   }

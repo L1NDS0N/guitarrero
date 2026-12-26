@@ -116,7 +116,7 @@ public final class Check {
             for (int i = 0; i < st.length; i += 4608) m.add(java.util.Arrays.copyOfRange(st, i, Math.min(st.length, i + 4608)), Math.min(4608, st.length - i), 2, 44100);
             return m;
         }; }
-        public File cache() { return new File(out, "cache"); }
+        public File cache() { return new File(out, cache); }
         public String load(String k, String d) { return prefs.getOrDefault(k, d); }
         public void save(String k, String v) { prefs.put(k, v); }
         public void quit() { quit = true; }
@@ -1199,6 +1199,7 @@ public final class Check {
     /** Bloco no aparelho: escolher, sim, ofertas, receber, a gravação daqui, telas e pasta limpa ao sair. A página do envio é de mentira. */
     static void block(File teste) throws Exception {
         server = "http://127.0.0.1:9";
+        cache = "cache-bloco";                               // os outros casos rodam ao mesmo tempo, e abrir o jogo limpa a pasta do bloco
         studioDir = new File(out, "estudio-bloco");
         File[] old = studioDir.listFiles();
         if (old != null) for (File f : old) f.delete();
@@ -1271,6 +1272,8 @@ public final class Check {
         studioDir = null;
         System.out.println("  ok   bloco: ficha, sim, oferta, pedaços conferidos, tocar a recebida e apagar ao sair");
     }
+
+    static String cache = "cache";
 
     public static void main(String[] a) throws Exception {
         assets = new File(a[1]); out = new File(a[2]); out.mkdirs();

@@ -21,7 +21,8 @@ static void __attribute__((noinline)) gte_matrix(const MATRIX *m) {
 
 int view_h = 256;
 static MATRIX cam;                 // câmera atual, base das matrizes dos atores
-static int fire_lvl = 1400, zoom_cur, flick = 4096, star_mix, reveal, tm;
+static int fire_lvl = 1400, zoom_cur, flick = 4096, star_mix, tm;
+int reveal, boo = 9999, hush, pets_hat, legend_hat;
 static const SceneState *S;
 Equip equip;
 
@@ -94,7 +95,7 @@ Hop hop_at(int x, int len) {
 
 /* ---------------------------------------------------------------- luz */
 
-static Rgb tint;
+Rgb tint;
 
 static int isqrt(uint32_t v) {
 	uint32_t r = 0, b = 1u << 30;
@@ -159,7 +160,7 @@ static void sky(int hor) {
 		setRGB0(t, b, b, clampi(b + 30, 0, 255));
 	}
 	spr_draw(Z_SKY - 1, SPR_MOON, PX(404), PX(14), PX(46), PX(29), RGB(118, 118, 122), 0);
-	spr_draw(Z_SKY, SPR_GLOW, PX(351), PX(-20), PX(152), PX(98), RGB(34, 38, 58), F_ADD);
+	spr_draw(Z_SKY, SPR_GLOW, PX(351), PX(-20), PX(152), PX(98), rgb_scale(RGB(34, 38, 58), 4096 + rise(clampi(legend_howl(), 0, 300), 300, 60)), F_ADD);   // o uivo acende a lua
 }
 
 #define SECT 16
@@ -210,7 +211,7 @@ static const struct { int16_t id, x, z, w, h; } props[] = {
 
 static void yard(void) {
 	for (int i = 0; i < (int) (sizeof(props) / sizeof(props[0])); i++) {
-		int k = 700 + light_at(props[i].x, props[i].z - 900) * 2 / 3 + reveal / 3;
+		int k = 700 + light_at(props[i].x, props[i].z - 900) * 2 / 3 + reveal / 3 + legend_glow(props[i].x);
 		Rgb c = lit(WHITE, k, 700);
 		if (props[i].id == SPR_HOUSE)
 			c = rgb_scale(RGB(100, 92, 104), 2200 + reveal / 3);
@@ -220,7 +221,7 @@ static void yard(void) {
 		if (i == 3 || i == 4)
 			continue;                    // porteira aberta na frente da casa
 		int x = i * 520 + 260;
-		billboard(SPR_FENCE, x, 0, 3950, 524, 230, lit(WHITE, 500 + light_at(x, 3400), 700), 0, 0);
+		billboard(SPR_FENCE, x, 0, 3950, 524, 230, lit(WHITE, 500 + light_at(x, 3400) + legend_glow(x), 700), 0, 0);
 	}
 }
 
@@ -229,10 +230,20 @@ static void yard(void) {
 #define NSPARK 26
 static struct { int16_t x, y, z, vx, vy, life; } spk[NSPARK];
 
+// A lenha estala: a chama incha, voa um punhado de brasa e quem está por perto se assusta
+void fire_crack(void) {
+	if (S->dead) return;
+	boo = 0;
+	for (int i = 0; i < 9; i++) {
+		spk[i].x = i * 14 - 56; spk[i].y = -70; spk[i].z = FIRE_Z - 20;
+		spk[i].vx = i * 4 - 16; spk[i].vy = -15 - (i * 5 & 7); spk[i].life = 40 + (i * 7 & 15);
+	}
+}
+
 static void bonfire(void) {
 	int lv = S->dead ? 500 : fire_lvl;
 	int f  = (tm / 5) % 6;
-	int h  = 170 + (lv * 520 >> 12) + ((isin(tm * 130) + isin(tm * 211)) * 18 >> 12);
+	int h  = 170 + (lv * 520 >> 12) + ((isin(tm * 130) + isin(tm * 211)) * 18 >> 12) + (boo < 40 ? (40 - boo) * 4 : 0);
 	int base = star_mix > 2048 || equip.fire == 1 ? SPR_BONFIRE_SP0 : equip.fire == 2 ? SPR_BONFIRE_GR0 : SPR_BONFIRE0;
 	if (!S->dead) {
 		billboard(base + f, 0, 10, FIRE_Z, h * 3 / 4, h, RGB(150, 150, 150), F_ADD, 0);
@@ -479,12 +490,17 @@ static void pose(int i, int inst, int ph) {
 	for (int j = 0; j < 2; j++) if (tic[j].kind >= 0 && tic[j].who == i) tic_pose(tic[j].kind, tic[j].t, i == 0 || i == 2 || i == 4 || i == 7 ? 1 : -1);
 	act_pose(i);
 	int t = pets_omen();
-	if (t && t < 330 && i >= 4 && i < 7) {     // passou a rasga-mortalha: testa, peito, ombro, ombro
+	if (!t) t = legend_howl();
+	if (t && t < 330 && i >= 4 && i < 7) {     // pousou a rasga-mortalha, ou uivou o Lobisomem: testa, peito, ombro, ombro
 		static const P3 cross[5] = {{-20, -352, -96}, {-20, -352, -96}, {-10, -220, -96}, {52, -262, -84}, {-52, -262, -84}};
 		int u = clampi(t - 60, 0, 219), k = u / 55, m = clampi((u % 55) * 150, 0, 4096);
 		P.arm = rise(t, 330, 50); P.both = P.sip = 0; P.el = (P3) {-112, -236, -52};
 		P.hl = (P3) {cross[k].x + ((cross[k + 1].x - cross[k].x) * m >> 12), cross[k].y + ((cross[k + 1].y - cross[k].y) * m >> 12), cross[k].z};
 		P.nod += (t < 70 ? 500 : -260) * P.arm >> 12;
+	}
+	if (hat_gone(i)) {                         // cadê meu chapéu? A mão vai à cabeça e ele olha de um lado para o outro
+		P.look += tug(tm * 26) * 520 >> 12; P.arm = 4096; P.both = P.sip = 0;
+		P.el = (P3) {-122, -330, -30}; P.hl = (P3) {-60, -420, -40};
 	}
 	if (i == 3 && (t = pets_tug())) {          // o bode puxa o chapéu do sanfoneiro: "oxe, bicho!"
 		P.dip += 58 * t >> 12; P.look += 640 * t >> 12;
@@ -534,7 +550,7 @@ static void act_pose(int i) {
 	}
 }
 
-P3 shoulder[8];
+P3 shoulder[8], crown[8];
 
 static struct {                    // contexto do ator em desenho
 	int x, y, z, s, sn, cs, k, side;
@@ -644,6 +660,9 @@ static void head_quad(int id, int x0, int y0, int x1, int y1, int z, int hs, int
 		spr_quad(A.d + bias, id, q, lit(c, 3300 * A.k >> 12, 800), 0);
 }
 
+static const struct { int16_t spr, w, y0, y1; } hats[] = {
+	{SPR_HAT, 94, -124, -36}, {SPR_HAT_PALHA, 108, -128, -40}, {SPR_HAT_COWBOY, 104, -134, -40}, {SPR_HAT_QUENGA, 88, -122, -34},
+	{SPR_HAT_CARTOLA, 92, -150, -44}, {SPR_HAT_COROA, 84, -148, -44}};
 // Loja -> desenho: 0 = cada um com o seu
 static const uint8_t own_hat[] = {0, 1, 2, 5, 6};
 static const Rgb hat_top[7] = {{0, 0, 0}, {120, 66, 32}, {222, 184, 96}, {128, 82, 54}, {112, 70, 42}, {60, 50, 58}, {60, 40, 30}};
@@ -832,21 +851,20 @@ static void head(const Actor *a, int idx, int sh, int ph, int tm, int sway) {
 		if (sz > NEAR && face_out(m) > 0) quad_f(A.d - 2, m, lit(RGB(70, 18, 18), 2400, 500), 0);
 	}
 	int hat = a->hat && equip.hat ? own_hat[equip.hat] : a->hat;
+	int gone = hat && hat_gone(idx);
+	if (gone) hat = 0;
 	if (hat) {
 		for (int i = 0; i < 8; i++)
 			h[i] = rot((i & 1) ? (i < 4 ? 44 : 60) : (i < 4 ? -44 : -60), i < 4 ? -104 : -58, (i & 2) ? 52 : -52, hs, hc, oy);
 		skin_tex = SPR_LEATHER;
 		hexa(h, equip.hat ? hat_top[hat] : a->top, -1, -2);
-		static const struct { int16_t spr, w, y0, y1; } hats[] = {
-			{SPR_HAT, 94, -124, -36}, {SPR_HAT_PALHA, 108, -128, -40}, {SPR_HAT_COWBOY, 104, -134, -40}, {SPR_HAT_QUENGA, 88, -122, -34},
-			{SPR_HAT_CARTOLA, 92, -150, -44}, {SPR_HAT_COROA, 84, -148, -44}};
 		int k = hat - 1;
 		head_quad(hats[k].spr, -hats[k].w, hats[k].y0, hats[k].w, hats[k].y1, -56, hs, hc, oy, 0, RGB(136, 130, 124), -3);
 	} else {                                   // lenço da vó, cabelo do menino
 		for (int i = 0; i < 8; i++)
 			h[i] = rot((i & 1) ? (i < 4 ? 44 : 62) : (i < 4 ? -44 : -62), i < 4 ? -86 : -44, (i & 2) ? 58 : (i < 4 ? -40 : -52), hs, hc, oy);
 		skin_tex = a->hair ? SPR_LEATHER : a->inst == -1 ? SPR_CLOTH : -1;
-		hexa(h, a->top, -1, -2);
+		hexa(h, gone ? RGB(44, 30, 24) : a->top, -1, -2);
 	}
 	if (a->hair) {
 		int sw = sway / 7 + (isin(tm * 40 + idx * 600) * 5 >> 12);
@@ -961,6 +979,7 @@ static void actor(const Actor *a, int idx) {
 	actor_matrix();
 	{                                          // ombro de fora, para quem pousa
 		int sx = a->x < 0 ? -58 : 58, c = A.s * 285 >> 12;
+		crown[idx] = (P3) {A.x, A.y - (A.s * 389 >> 12), A.z};
 		shoulder[idx] = (P3) {A.x + ((sx * A.cs >> 12) * A.s >> 12), A.y - c, A.z - ((sx * A.sn >> 12) * A.s >> 12)};
 	}
 	// tronco (mais largo no ombro)
@@ -1028,51 +1047,67 @@ static void actor(const Actor *a, int idx) {
 		quad_f(Z_GROUND - 1, q, RGB(4, 3, 6), F_HALF);
 }
 
-/* ---------------------------------------------------------------- lendas no breu */
+/* ---------------------------------------------------------------- lendas */
 
-// cycle: quanto se anda num ciclo de passos (generate_assets.py: 2 * alcance / apoio); assim o pé não escorrega
-// hop: distância de cada pulinho; up: altura; rock: quanto a figura se inclina, frente e depois trás
-static const struct { int16_t spr, frames, w, h, speed, cycle, base, hop, up, rock; } leg[] = {
-	{SPR_MULA0,     4, 860, 640, 19, 694,   0, 520, 78, 100},   // pinote: empina e dá o coice
-	{SPR_BOITATA0,  4, 980, 470, 13, 416, -90, 416, 60,  60},   // ondula, puxado por uma ponta de cada vez
-	{SPR_LOBO0,     6, 470, 670,  7, 309,   0, 206, 40,  46},   // pesado: se joga para a frente e para trás
-	{SPR_CURUPIRA0, 4, 330, 400,  8, 212,   0, 159, 58, -70},   // saltita, inclinado ao contrário, como os pés
-	{SPR_CAIPORA0,  4, 640, 530, 10, 223,   0, 223, 34,  64},   // o porco trota, metade de cada vez
-};
-static struct { int on, kind, x, dir, next, wait; } gh;
-#define EDGE (WIDE ? 3000 * view_w / 683 : 2250)          // beira da tela na distância delas: só nascem e somem do lado de fora
+int hat_gone(int i) { return (i == 3 && pets_hat) || (i == 1 && legend_hat); }
 
-static void legends(void) {
-	int want = S->star || S->solo || S->haunt || (S->mult >= 4 && S->playing);
-	if (!gh.on) {
-		gh.wait -= frame_dt * ((S->star || S->solo) ? 4 : 1);
-		if (want && gh.wait <= 0 && !S->dead) {
-			gh.on = 1;
-			gh.kind = gh.next;
-			gh.next = (gh.next + 1) % 5;
-			gh.dir = (rnd() & 1) ? 1 : -1;
-			gh.x = -gh.dir * (EDGE + leg[gh.kind].w);
+void hat_at(int i, int x, int y, int z, int tilt, int size) {    // o chapéu de alguém, fora da cabeça
+	int h = (equip.hat ? own_hat[equip.hat] : band[i].hat) - 1;
+	puppet_board(hats[h].spr, x, y, z, 0, 0, hats[h].w * size >> 11, (hats[h].y1 - hats[h].y0) * size >> 12, lit(RGB(146, 140, 134), 1600 + light_at(x, z), 900), 0, -3, tilt);
+}
+
+int beat_hop(const SceneState *s, int i, int high) {
+	int u = s->beat & 4095;
+	return s->playing && (s->star || s->mult > 3) && u < 1700 && ((s->beat >> 12 ^ i) & 1 || s->star) ? isin(u * 2048 / 1700) * high >> 12 : 0;
+}
+
+// Saci: boneco como os da turma, numa perna só. wave: 0..4096, a mão que mostra o que pegou
+void saci(int x, int y, int z, int yaw, int wave) {
+	static const Rgb skin = {92, 56, 40}, red = {206, 30, 28};
+	DVECTOR o;
+	A.x = x; A.y = y; A.z = z; A.s = 2150; A.sn = isin(yaw); A.cs = icos(yaw);
+	A.d = depth(project(x, -200, z, &o)); A.k = 1700 + light_at(x, z); A.side = -1100;
+	actor_matrix();
+	skin_tex = -1;
+	limb((P3) {0, -160, 0}, (P3) {4, -14, 0}, 21, skin, 2);
+	box(4, -8, -14, 20, 9, 34, 60, skin, 2);
+	box(0, -222, 0, 42, 46, 28, 76, skin, 1);
+	skin_tex = SPR_CLOTH;
+	box(0, -166, 0, 44, 26, 32, 60, red, 0);
+	skin_tex = -1;
+	limb((P3) {-50, -246, 0}, (P3) {-88, -240 - (wave * 70 >> 12), -30}, 13, skin, -1);
+	limb((P3) {-88, -240 - (wave * 70 >> 12), -30}, (P3) {-64 - (wave * 30 >> 12), -196 - (wave * 190 >> 12), -46}, 11, skin, -2);
+	limb((P3) {50, -246, 0}, (P3) {72, -206, -40}, 13, skin, -1);
+	box(0, -322, 0, 54, 52, 46, 60, skin, -1);
+	for (int i = 0; i < 2; i++) {              // olhos e sorriso
+		int ex = i ? 12 : -32;
+		DVECTOR q[4];
+		av(ex, -336, -50, &q[0]); av(ex + 20, -336, -50, &q[1]); av(ex, -316, -50, &q[2]);
+		if (av(ex + 20, -316, -50, &q[3]) > NEAR && face_out(q) > 0) {
+			quad_f(A.d - 3, q, lit(RGB(255, 246, 214), 3400, 1500), 0);
+			int in = (q[1].vx - q[0].vx) / 3;
+			q[0].vx += in; q[2].vx += in; q[1].vx -= in; q[3].vx -= in;
+			quad_f(A.d - 4, q, RGB(16, 10, 10), 0);
 		}
 	}
-	if (gh.on) {
-		int k = gh.kind, w = leg[k].w, h = leg[k].h;
-		gh.x += gh.dir * leg[k].speed * frame_dt;
-		if (gh.x * gh.dir > EDGE + w) {
-			gh.on = 0;
-			gh.wait = 260;
-		}
-		int go = gh.x * gh.dir + 9000;
-		Hop hp = hop_at(go, leg[k].hop);
-		int f = (go + hp.d) % leg[k].cycle * leg[k].frames / leg[k].cycle, x = gh.x + gh.dir * hp.d;   // o quadro só muda no ar
-		int y = leg[k].base - (hp.up * leg[k].up >> 12), tilt = -gh.dir * (hp.rock * leg[k].rock >> 12), br = clampi(1500 + reveal, 1500, 5200);
-		// Clarão por trás para a silhueta se destacar do breu
-		billboard(SPR_GLOW, x, y + h / 4, 3560, w * 2, h * 3 / 2, rgb_scale(tint, br / 3), F_ADD, 1);
-		puppet_board(leg[k].spr + f, x, y, 3500, 0, 0, w, h, rgb_scale(RGB(134, 130, 128), br), gh.dir < 0 ? F_FLIP : 0, 0, tilt);
-		for (int i = -1; i < 2; i += 2) wire(x + i * w * 3 / 10, y - h * 3 / 5 + (tilt * i * w / 2200), 3500, hp.slack);
+	{
+		DVECTOR q[4];
+		av(-26, -300, -50, &q[0]); av(26, -300, -50, &q[1]); av(-14, -288, -50, &q[2]);
+		if (av(14, -288, -50, &q[3]) > NEAR && face_out(q) > 0) quad_f(A.d - 3, q, lit(RGB(250, 240, 220), 3000, 1200), 0);
 	}
-	// Pares de olhos acendendo e piscando no mato
+	limb((P3) {16, -290, -52}, (P3) {58, -286, -78}, 4, RGB(130, 80, 40), -4);
+	box(62, -296, -80, 9, 13, 9, 70, RGB(130, 80, 40), -5);
+	skin_tex = SPR_CLOTH;
+	box(0, -384, 0, 57, 20, 49, 52, red, -3);
+	box(22, -414, 4, 34, 18, 28, 34, red, -4);
+	skin_tex = -1;
+	gte_matrix(&cam);
+}
+
+// Pares de olhos acendendo e piscando no mato
+static void eyes(void) {
 	static const int16_t ey[][3] = {{-1750, -170, 4020}, {-1080, -250, 4100}, {-420, -130, 4120}, {380, -210, 4100}, {960, -150, 4000}, {2050, -230, 4030}, {-2350, -260, 4060}, {-760, -330, 4300}};
-	int n = S->dead ? 8 : S->scared ? 7 : 2 + (reveal * 6 >> 12);
+	int n = S->dead ? 8 : S->scared || legend_howl() ? 7 : 2 + (reveal * 6 >> 12);
 	for (int i = 0; i < 8 && i < n; i++) {
 		int c = (tm + i * 97) % (230 + i * 31);
 		if (c < 9 || c > 190 + i * 11)
@@ -1099,13 +1134,13 @@ void scene_reset(int zoom) {
 	zoom_cur = zoom;
 	fire_lvl = 1400;
 	star_mix = reveal = 0;
-	gh.on = 0;
-	gh.wait = 90;
+	boo = 9999; hush = 0;
 	act.kind = tic[0].kind = tic[1].kind = -1;
 	act.wait = 240; tic[0].wait = 100; tic[1].wait = 160;
 	loose = turns = 0; loose_t = 900;
 	__builtin_memset(hang, 0, sizeof(hang));
 	pets_reset();
+	legends_reset();
 }
 
 static int ease(int cur, int to, int shift) {
@@ -1118,8 +1153,13 @@ static int ease(int cur, int to, int shift) {
 
 void scene_draw(const SceneState *s) {
 	static const int16_t lv[5] = {900, 1300, 2300, 3300, 4096};
+	static int mult_was, star_was;
+	int error = s->playing && s->mult < mult_was && mult_was > 2;   // perdeu a sequência
 	S = s;
 	tm += frame_dt;
+	boo = clampi(boo + frame_dt, 0, 9999); hush = clampi(hush - frame_dt, 0, 9999);
+	if (error || (s->star && !star_was)) fire_crack();
+	mult_was = s->mult; star_was = s->star;
 	int to = s->dead ? 0 : lv[clampi(s->mult, 0, 4)] + (s->star ? 700 : 0);
 	fire_lvl = ease(fire_lvl, to, to < fire_lvl ? 4 : 5);
 	fall = ease(fall, s->dead && !s->split ? 4096 : 0, 4);
@@ -1141,7 +1181,8 @@ void scene_draw(const SceneState *s) {
 	geom_view(z * -40 >> 12, -411 + (z * 40 >> 12), z * -160 >> 12, 256, hor, 256 + (z * 150 >> 12));
 	ground();
 	yard();
-	legends();
+	legends_draw(s, error);
+	eyes();
 	bonfire();
 	act_step();
 	tic_step();

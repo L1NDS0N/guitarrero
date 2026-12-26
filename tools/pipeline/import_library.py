@@ -173,7 +173,7 @@ def install(job):
         audio = sorted(p for p in tmp.iterdir() if p.suffix.lower() in AUDIO_EXT)
         cht, made = tmp / "notes.chart", False
         if not cht.exists():
-            mp3_transpiler.write(cht, title.replace('"', "'"), artist.replace('"', "'"), *mp3_transpiler.transcribe(audio))
+            mp3_transpiler.write(cht, title.replace('"', "'"), artist.replace('"', "'"), *mp3_transpiler.listen(audio))
             made = True
         if not (tmp / "song.ini").exists():
             one = lambda s: " ".join(s.split())

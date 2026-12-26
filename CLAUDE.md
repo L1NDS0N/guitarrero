@@ -22,7 +22,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - **Velocidade da esteira** só estica a distância Z das notas; janela de ±110 ms e relógio não mudam.
 - **Nada de áudio comercial:** o repositório não baixa nem publica gravações de terceiros; `songs_input/` e `raw_downloads/`
   ficam fora do Git, e o site publica só as músicas próprias do projeto. Vale para letras: só as do projeto (`assets/lyrics/`).
-- **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje até ~257). Acima disso cai para 30 fps.
+- **CPU:** o quadro cabe em 263 linhas; o log `[AP]` do autoplay mostra `cpu=` (hoje até ~247). Acima disso cai para 30 fps.
 - **Issue antes de código:** feature nova ou lote de correções começa com uma issue no GitHub com o planejamento
   (ou o levantamento dos defeitos); os commits e o PR citam a issue.
 - Commits atômicos ao concluir cada etapa validada.
@@ -33,7 +33,7 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `make apk` (sem Gradle, < 4 MB) | `make test-android` (JVM) | `tests/android_device.sh` (adb; o CI roda em API 21 e 34)
 - `make web` exporta notas, áudio e arte | `make web-serve` | `make test-web` (Chromium, tempo real, ~80 s)
 - `make server` | `make test-server` | `make test-online` (web e Android na mesma sala) | `make server-url URL=...` liga os jogos ao servidor
-- `make build` | `make disc` | `make test-e2e` | `make clean`
+- `make test-cena` (visitas dos bichos e das lendas, no computador) | `make build` | `make disc` | `make test-e2e` | `make clean`
 - Saída: `dist/guitarrero.{bin,cue,chd}`
 
 ## Mapa
@@ -42,7 +42,9 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Arte só da web e do Android (o PS1 fica com a dele): `tools/pins.py` pinos, alvos, flechas, tábua da esteira e moldura do menu, em relevo 3D; `motifs.py` a gravura de cada cor (figuras; padrões no Fogo Assombrado);
   `fire.py` fogo simulado; `icon.py` ícone com a turma, à mão (rode depois de `troupe.py`).
   `wood.py` faz da turma, dos bichos e do quintal mamulengos: rosto esculpido (`face`), o resto com veio e tinta gasta (`WEAR`). Os três primeiros têm folha: `python3 tools/pins.py folha.png`
-- HUD da web e do Android (o PS1 tem a dele): `tools/hud3d.py`, à mão com Blender (`bpy`), esculpe balança, botija, Seu Zé, tolda, casario e plateia em `assets/raw/hud3d.webp`; `tools/hud_art.py web/assets` junta verga,
+- HUD do PS1: as mesmas peças reduzidas por `tools/ps1_hud.py`, dentro do executável (`hud_gen.c`) e não no `TEX.PAK`, que é também o cenário da web e do Android. São dois pacotes no mesmo lugar da VRAM, por cima da HUD antiga: `plaza_pak`, a praça de `entrance.c`,
+  e `hud_pak`, que volta com a cortina fechada. Desenho em `hud.c`; `g.shut` é a cortina e `g.fall`, as peças descendo. A soma `ps1.sum` não olha `ps1_hud.py`: mudou, rode `tools/build_molde.sh`
+- HUD da web e do Android: `tools/hud3d.py`, à mão com Blender (`bpy`), esculpe balança, botija, Seu Zé, tolda, casario e plateia em `assets/raw/hud3d.webp`; `tools/hud_art.py web/assets` junta verga,
   cortina, medalhões, placas e o calçamento e grava `hud.webp` e `hud.json` (peças em `pos`, canto em `at`, eixos em `marks`); o Android recebe a mesma folha pela metade (`export_android.py`)
 - `web/js/props.js` = `Props.java` (o que cada peça faz: lenha, galo, ouro, cara e braço de Seu Zé, balanço, cortina; conferido por roteiro), `hud.js` = `Hud.java` (desenho e medidas), `entrance.js` = `Entrance.java`
   (entrada). A entrada corre `PRE` ms antes de o som começar, com o relógio negativo: a música e a janela de acerto não mudam. Toque pula e não vale como nota; na sala só pula a imagem. "Menos movimento" (`calm`) tira entrada, cortina
@@ -54,16 +56,20 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
   `DeviceSound`, e a reverberação da SPU em `audio.c`, que ocupa o fim da memória de som. O som original segue inteiro, para o relógio não mudar. Som de bicho, só no menu
 - Música de fábrica: `tools/house_song.py` (Grieg, 1875, arranjo e letra da casa), a única que vai para o site, o APK e o disco. As cinco de `demo_songs.py` são só dos testes: `tests/songs/` na web e no Android, `build_disc.py --demo` no PS1
 - `tools/chart.py`, `tools/build_disc.py` músicas -> `.CHT`, `SONGS.BIN`, `iso.xml`, imagem
-- `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `scene` cenário, `pets` bichos (`scene_int.h` liga os dois), `save` Memory Card
+- `src/`: `main` fluxo, `menu` telas e loja, `game` laço, `play` regras, `board` esteira, `hud`, `entrance` praça antes da música, `scene` cenário, `pets` bichos, `legends` lendas (`scene_int.h` liga os três), `save` Memory Card
 - `tools/pipeline/`: `chart_reducer.py` dificuldades, `mp3_transpiler.py` áudio -> chart, `import_library.py` `raw_downloads/` -> `songs_input/<Disco>/<Categoria>/`,
   `lyrics_baker.py` letra (`.lrc`, chart ou LRCLIB) -> `.PSXLYRIC`, no disco `SONGnn.LYR`; a leitura é igual em `web/js/lyrics.js` e `Lyrics.java`,
   `export_web.py` músicas -> `shared/` e `web/`, `catalog_manifest.json` artista -> disco (`more_artists`, `aliases`)
 - Estúdio (música da pessoa -> notas, no aparelho): `web/js/transcribe.js` = `Transcriber.java` (resultado idêntico, conferido) = `mp3_transpiler.py` + `chart_reducer.py`; os acordes, em `harmony.js` = `Harmony.java` = `chord_finder.py`;
   mudou um, mude os três. Guardado por `web/js/studio.js` (IndexedDB) e `Studio.java`; nada é enviado
+- Instrumentos separados (issue 96): `web/js/band.js` (rede, trabalhadores) -> `separa.js` + `shared/ouvido/ouvido.c` (redes do Spleeter em WebAssembly; mudou o C, rode `tools/build_ouvido.sh`) -> `ear.js` (faixa -> notas de guitarra, baixo, bateria, teclado ou voz; pesos em `ear-fit.js`).
+  Um código só: o Android abre o mesmo JS num WebView de um ponto (`WebEar.java`, página em `android/ouvido/`; do Android 8 em diante) e o computador o roda com Node (`tools/pipeline/ouvido.mjs`, em `listen` do `mp3_transpiler.py`). As redes (`web/assets/ouvido/*.net`, 6 MB cada) não vão no APK: `Nets.java` baixa e confere.
+  Sem internet, memória ou SIMD, vale o gerador antigo (`transcribe.js` = `Transcriber.java`), que ouve a banda toda junta: a música fica com `gen` 1 e a tela oferece refazer. Pergunta e troca em `parts.js` = `Parts.java`; as notas dos outros ficam em `parts`, com recorde próprio (`id~rev.instrumento`).
+  Medir ou ajustar: `python3 tools/pipeline/ear_fit.py pasta`; teste rápido: `node tests/ear_test.mjs`. Voz inventada não serve de teste: as redes só conhecem gente cantando
 - Notas do Estúdio: `web/js/edit.js` = `Edit.java` (contas puras, roteiro em `tests/edit_test.mjs`); refazer e voltar em `redo.js` = `Redo.java`, guardados por `studio.js` e `Studio.java`. Mudou o mapa que o gerador faz, some 1 em `GEN` (`transcribe.js` e `Transcriber.java`): as músicas guardadas passam a oferecer refazer.
   A ficha tem `gen`, `rev` (entra na chave do recorde), `hand` e `back`. No Android, quem diz qual arquivo de notas vale é o `catalog.json`: grave o arquivo novo antes e troque o catálogo por último
 - `android/src/br/guitarrero/`: `Rules` (igual a `web/js/game.js`, conferido por roteiro), `Game` telas, `Board`, `Yard`, `Library`,
-  `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas (abaixo de 40 fps fica mais leve: `SHARP` em `MainActivity`), `Clock` relógio da música, `DeviceMidi` MIDI, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses cinco últimos e `WebVoice` usam Android fora de `android.graphics`,
+  `Yard` anda o cenário e `GlStage` o pinta com OpenGL ES 2, numa Surface por baixo da tela de notas (abaixo de 40 fps fica mais leve: `SHARP` em `MainActivity`), `Clock` relógio da música, `DeviceMidi` MIDI, `DeviceSound` som, `DeviceDecoder` arquivo -> PCM, `MainActivity`; só esses cinco últimos e `WebVoice` e `WebEar` usam Android fora de `android.graphics`,
   e `tests/android/stubs` imita esse pacote. Compila com a API 23: o que é mais novo vai por reflexão
 - Guitarrinha e MIDI no Android: `Pads.java` (mapa por aparelho em `pad/<descriptor>`; sem mapa é controle comum e segue o caminho antigo da `MainActivity`), `Midi.java` (bytes -> cores, `midi/<id>`), tela em `PadScreen.java`. Os apertos chegam por cor (`color` em `Game`), não por botão.
   Em aparelho com mapa, o direcional é palheta: só vale no menu. Modelo novo em `KNOWN` só com fonte citável. `DeviceMidi.java` é a única que usa `android.media.midi`: o Android 5 não pode carregá-la, e `tests/android_test.sh` confere
@@ -81,6 +87,8 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Disco de PS1 feito no navegador: `web/js/disc.js` (setores, ISO 9660, `.CHT`, `.LYR`, `SONGS.BIN`, `.cue`; mesmos formatos de `chart.py` e `build_disc.py`), `burn.js` som e `.zip`. O jogo vem pronto em
   `web/assets/ps1.pak`: mudou `src/`, efeitos, arte ou frases, rode `tools/build_molde.sh`, que o teste da web confere. `tests/disc_test.mjs` compara setor a setor com o mkpsxiso e o E2E joga o disco
 - Acordes: `chords` no JSON das notas, tirado de `E "chord X"` no `notes.chart` ou achado no som pelo Estúdio; `web/js/chords.js` dá a cor de cada um e os palpites para corrigir na pausa (`guesses`). Android: `Chords.java`. Barra de notas, acordes, cor e cordas ligam e desligam em Opções (`OPTIONS` em `main.js` e em `Game.java`)
+- Barra do topo: `web/js/past.js` = `Past.java` (contas por coluna, conferidas por roteiro): a música inteira, só o que já passou, da linha do meio para as pontas; `drawBar` em `hud.js` e `bar` em `Hud.java` pintam cada coluna uma vez, numa imagem guardada
+- Luz de fogueira: `web/js/ember.js` = `Ember.java`, com as peças `HALO_*`, `EMBER`, `FAISCA` e `PUFF` da folha da HUD. `fire` é o clarão com faísca e fumaça; `aim`, o fio de fogo com fuligem e o gesto de quem aponta; azul só no Fogo Assombrado, na nota que enche a garrafa e na plaquinha DALE. Brilho novo na esteira sai daqui. `still` (menos movimento ou aparelho fraco) deixa parado
 - Cordas da esteira: `web/js/strings.js` (vibra no acerto, engrossa na nota segurada, afrouxa no erro, arrebenta ao perder 30 ou mais seguidas); `Cords.java` é igual
 - Sala na mesma Wi-Fi (Android ↔ Android, sem servidor): `LanHost.java` é `server/rooms.js` em WebSocket puro dentro do aparelho (mesmo protocolo; o anfitrião entra por `ws://127.0.0.1`) e manda um beacon UDP por segundo na porta `Lan.PORT`; `Lan.Finder` escuta e lista as salas vistas há menos de 3 s. MulticastLock e IP entram por `Lan.Wifi` (MainActivity). Partida de LAN não vai para o ranking; mudou o protocolo, mude `rooms.js`, `LanHost` e `Online`
 - Bloco de músicas da sala (na Wi-Fi e na internet): `web/js/block.js` = `Block.java` (lista, sim de quem manda e de quem recebe, telas), `share.js` leva os arquivos pela ligação direta, nunca pelo servidor, e o Android usa o mesmo na página da voz.
@@ -94,12 +102,17 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - Movimento de mamulengo (`scene.c`): quem se mexe é a corda. `tug` troca a senoide por puxão, repique e parada; `pend` é o peso pendurado (cabeça, mãos e, atrasado, o cotovelo: `lift`);
   `hop_at` é o pulinho, que só avança no ar e só troca de quadro ali. Altura e inclinação: `leg[]` nas lendas, `jig[]` nos bichos, `swing` nas aves. `wire` é a cordinha deles, só na web e no Android
 - Bichos: desenho e quadros em `tools/animals.py` (tamanho no disco por bicho; a folha sai com `python3 tools/animals.py folha.png`), comportamento em `src/pets.c`: visita pelo chão, visita pelo ar e moradores.
+  Toda visita, de bicho ou de lenda (`src/legends.c`), segue um roteiro de passos (`plays`, `Step` em `scene_int.h`): chega, faz algo com o cenário, reage e sai; o último passo é a saída, para onde se corta no susto e no fim de jogo.
+  A lenha estala com `fire_crack` (no erro, no fogo azul e nos roteiros) e todos reagem a `boo`. Ordem sorteada por saco (`Bag`), igual para a mesma semente. `make test-cena` mede quanto duram e de quanto em quanto tempo vêm;
+  `build/cena_test_web fotos PASTA saci` tira os quadros de uma visita
   Lugar livre na tela é o chão entre a esteira e a banda; o resto fica coberto. `_gap` em `tim.py` encaixa os miúdos nos buracos da VRAM. Os quadros vão sem as bordas vazias: o recorte sai em `crop[]` e `figure`, em `pets.c`, devolve cada um ao lugar. Asa é `wing` (braço e mão, em 3D)
 - Menu da web e do Android = menu do PS1, com as medidas de `menu.c` em `--x`/`--y` no CSS e em `mx()` no `Game.java`: `#itens` (principal) e `#lista` (músicas). `?nitido` (só local) força a alta nos testes
-- Cenário da web = `src/scene.c` em WebAssembly (`shared/cena/`), com posições em 1/8 de ponto (`SUB`; medida fixa de tela em `scene.c` vai em `PX()`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android é a mesma cena: `tools/wasm2java.py` converte `cena.wasm` em `Cena.java` no build, e a largura acompanha a tela (`view_w`). Função de C muito grande vira método que o Java não compila: `javap` acima de 8000 bytes, divida
+- Cenário da web = `src/scene.c`, `pets.c` e `legends.c` em WebAssembly (`shared/cena/`), com posições em 1/8 de ponto (`SUB`; medida fixa de tela em `scene.c` vai em `PX()`); mudou a cena, rode `tools/build_cena.sh`, que o teste da web confere. No Android é a mesma cena: `tools/wasm2java.py` converte `cena.wasm` em `Cena.java` no build, e a largura acompanha a tela (`view_w`). Função de C muito grande vira método que o Java não compila: `javap` acima de 8000 bytes, divida
 - `server/` salas e ranking (protocolo no README de lá): `index.js` WebSocket, `rooms.js` salas, `songs.js` confere placar, `db.js` Turso.
   Clientes: `web/js/net.js` e `Online.java`; mensagem nova muda os três. Endereço em `shared/server.json`; chaves só no painel do Render
 - Nome e rosto: `web/js/perfil.js` = `Names.java`; sorteio e chaves em `shared/nomes.json`, na ordem da folha de `tools/retratos.py` (`web/assets/retratos.webp`, à mão). Só rostos da casa: pela rede vai a chave (`pic`), nunca imagem, e a desconhecida vira o primeiro. Nome de 2 a 20 letras, com o mesmo limite em `server/index.js`; nome repetido ganha " 2" só na tela, e o ranking recebe o puro
+- Conta sem senha (`server/accounts.js`, `pack.js`; segurança e correspondência dos campos no README de lá): `web/js/cloud.js` = `Cloud.java` (chave, envio agrupado, só fora de partida), `pack.js` = `Pack.java` (junção, por roteiro em `tests/pack_test.mjs`), telas em `vault.js` = `CloudScreen.java`.
+  Uma linha por pessoa, até 32 KB. Ajuste novo que vale em qualquer aparelho entra em `SETTINGS` nos três lugares; número que soma vai em `sum`, por aparelho (`count`). Atraso do som, controles e nitidez não sobem; título de música, nunca. A chave não pode ir para registro, endereço nem para as preferências do Android
 - Voz e ligação direta: `web/js/rtc.js` é um só; o Android o abre num WebView de um ponto (`WebVoice.java`, página em `android/voz/`), e `Talk.java` guarda os ajustes. Menu: `voice.js` = `drawVoice` em `Game.java`.
   Com duas pessoas na sala a ligação abre sozinha; o microfone só abre no toque da pessoa e fecha com gente nova. Sem TURN ela mostra o IP: linha curta na sala, e "Voz nas salas" desliga tudo. O placar vai pelos dois caminhos, vale o de `n` maior. `sync.js` = `Sync.java` (relógio e placar previsto), por roteiro; números em `tests/net_sim.mjs`.
   Filtros em `web/js/filters.js` (AudioWorklet, o mesmo no WebView; `Talk.FILTERS` repete a lista, conferido): a posição vai em `oi.f`, filtro novo só no fim; o atraso do filtro fica em até 14 ms, porque o navegador soma uns 20. Medidas: `node tests/filters_test.mjs [pasta das amostras]`. `tests/antigo/` é a voz da 0.20, para conferir a compatibilidade.

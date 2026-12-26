@@ -45,6 +45,7 @@ public final class Check {
 
     static File assets, out;
     static String server;
+    static File vault;                                      // arquivo da conta; null: aparelho sem ela
     static void must(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
 
     static final class Fake implements Sound {
@@ -112,7 +113,18 @@ public final class Check {
         List<Object[]> files = new ArrayList<>();
         public void pick(Game.Picked to) { for (Object[] f : files) to.got((File) f[0], (String) f[1], (String) f[2], (String) f[3]); }
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
-        public Studio.Decoder decoder() { return (f, p) -> {           // de mentira: o arquivo já é PCM
+        volatile boolean offline;                             // sem internet para baixar o separador
+        final List<String> heard = new ArrayList<>();
+        public Studio.Decoder decoder() { return new Studio.Decoder() { // de mentira: o arquivo já é PCM, e cada instrumento sai com as notas da banda toda; voz, com nada
+            public Map<String, JSONObject> band(File f, List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
+                heard.addAll(want);
+                if (offline) return null;
+                Transcriber.Mono m = decode(f, v -> p.at(v * 0.6f, "Separando os instrumentos"));
+                Map<String, JSONObject> all = new HashMap<>();
+                for (String k : want) if (!k.equals("voz")) all.put(k, Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD));
+                return all;
+            }
+            public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused {
             while (hold) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); }
             byte[] b = Files.readAllBytes(f.toPath());
             if (b.length < 1000) throw new Transcriber.Refused("O aparelho não abriu este arquivo.");
@@ -122,7 +134,7 @@ public final class Check {
             Transcriber.Mono m = new Transcriber.Mono(10, Studio.MAX_SECONDS * Transcriber.RATE);
             for (int i = 0; i < st.length; i += 4608) m.add(java.util.Arrays.copyOfRange(st, i, Math.min(st.length, i + 4608)), Math.min(4608, st.length - i), 2, 44100);
             return m;
-        }; }
+        } }; }
         public File cache() { return new File(out, cache); }
         public String load(String k, String d) { return prefs.getOrDefault(k, d); }
         public void save(String k, String v) { prefs.put(k, v); }
@@ -141,7 +153,10 @@ public final class Check {
             try { byte[] all = Files.readAllBytes(f.toPath()); BufferedImage i = ImageIO.read(new java.io.ByteArrayInputStream(all, (int) at, n)); return i == null ? null : new Bitmap(i); } catch (IOException e) { throw new RuntimeException(e); }
         }
         public String install(File f) { try { installed = Files.readAllBytes(f.toPath()); } catch (IOException e) { throw new RuntimeException(e); } f.delete(); return refuse; }
-        public void log(String s) { }
+        final List<String> logs = new ArrayList<>(); String copied = "";
+        public void log(String s) { logs.add(s); }
+        final File safe = vault; public File vault() { return safe; }
+        public void copy(String s) { copied = s; }
         final List<int[]> buzz = new ArrayList<>();
         public void buzz(int ms, float force) { buzz.add(new int[] {(int) snd.pos, ms}); }
         String typed = "";
@@ -184,6 +199,30 @@ public final class Check {
         System.out.println("  ok   acordes: " + ms.length + " cores iguais às da web");
     }
 
+    /** Gesto, faíscas e brasas iguais aos da web. */
+    static void embers(File f) throws Exception {
+        JSONArray all = new JSONArray(new String(Files.readAllBytes(f.toPath()), "UTF-8"));
+        Ember.Bit b = new Ember.Bit();
+        double most = 0;
+        for (int k = 0; k < all.length(); k++) {
+            JSONArray w = all.getJSONArray(k);
+            double t = w.getDouble(0);
+            List<Double> got = new ArrayList<>(java.util.Arrays.asList(Ember.push(t), Ember.flicker(t)));
+            for (int i : new int[] {0, 1, 2, 3, 5, 6}) { Ember.spark(t, i, b); got.add(b.x); got.add(b.y); got.add(b.size); Ember.rise(t, i, b); got.add(b.x); got.add(b.y); got.add(b.size); }
+            for (int i = 0; i < got.size(); i++) must(Math.abs(got.get(i) - w.getDouble(i + 1)) < 1e-6, "brasa " + k + " campo " + i);
+            must(got.get(0) >= 0 && got.get(0) <= 1, "gesto fora do caminho");
+            most = Math.max(most, got.get(0));
+        }
+        must(most > 0.99, "o gesto não chega ao fim: " + most);
+        System.out.println("  ok   brasas: gesto e faíscas iguais aos da web");
+    }
+
+    /** O que está pintado na barra do topo, num número só. */
+    static double bar(Past b) {
+        double a = 0;
+        for (int c = 0; c < Past.COLS; c++) { b.sum(c); a = a * 0.9 + b.tall; for (int k = 0; k < b.parts; k++) a += (b.lane[k] + 2) * b.till[k]; }
+        return a;
+    }
     static void rules(File script) throws Exception {        // mesmo roteiro de toques na versão web e aqui
         JSONArray all = new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
         for (int i = 0; i < all.length(); i++) {
@@ -198,7 +237,9 @@ public final class Check {
             Feel feel = new Feel((ms, k) -> { felt.add((int) now[0]); felt.add(ms); });
             int beat = 0;
             Props props = new Props();
+            long fresh = 7;
             Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
+            Past past = new Past(r, o.getInt("len"));
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
                 r.step(s.getDouble(0), s.getInt(1), s.getInt(2), s.getInt(4));
@@ -207,13 +248,15 @@ public final class Check {
                 while (beat + 1 < beats.length() && beats.getInt(beat + 1) <= now[0]) beat++;
                 feel.step(beat, beats.getInt(beat), bars.toList().contains(beat), now[0], r);
                 props.step(now[0], r, s.getInt(5) == 1);
+                past.step();
+                for (int c : past.dirty) fresh = (fresh * 31 + c + 1) % 1000003;
                 if (k % 50 != 49) continue;
                 JSONArray e = want.getJSONArray(w++);
                 double cords = 0, ends = 0, offs = 0;
                 for (Rules.Note q : notes) offs += q.off * (q.ms % 7 + 1);
                 for (Rules.Note q : notes) if (q.end != null) for (double x : q.end) ends += Math.max(0, x);
                 for (int l = 0; l < r.lanes; l++) cords = cords * 3 + r.cord[l] + r.cordAt[l] / 1000;
-                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends, offs};
+                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends, offs, fresh, bar(past)};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
             }
             must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");
@@ -366,17 +409,25 @@ public final class Check {
         must(q.g.screen == Game.Screen.STUDIO, "abrir o estúdio");
         q.shot("estudio-vazio");
         q.tap(200, 324);                                    // Escolher músicas
+        q.step(16);
+        must(q.g.parts.asking() && !q.g.studio.busy, "perguntar os instrumentos antes de escutar");
+        q.tap(400 + 100, 30 + 79); q.step(16);              // Baixo também
+        q.tap(400 - 100, 30 + 60 + 88 + 19); q.step(16);    // e voz, que nestas músicas não toca
+        q.shot("estudio-instrumentos");
+        q.tap(400 + 100, 30 + 262);                         // Escutar
         final Phone w = q;
         w.until(() -> !w.g.studio.busy, 16, "converter");
         must(w.g.studio.status.equals("2 músicas prontas para tocar. ruim: O aparelho não abriu este arquivo."), w.g.studio.status);
         w.typed = "Festa";
         w.tap(710, 158);                                    // Nova aba, na última música
         w.step(16);
-        w.tap(480, 195);                                    // Subir
+        w.tap(620, 195);                                    // Subir
         w.step(16);
         List<Studio.Item> l = w.g.studio.list();
         must(l.get(0).title.equals("Baião Novo") && l.get(0).tab.equals("Festa") && l.get(1).title.equals("Forró da Vó") && l.get(1).artist.equals("Zé"), "organizar");
         w.shot("estudio");
+        must(w.heard.size() == 9 && "guitarra,baixo,voz".equals(prefs.get("partes")), "instrumentos pedidos: " + w.heard + prefs);
+        parts(w, dir, l.get(0));
         w.g.auto = true;
         w.tap(700, 260);                                    // Tocar
         w.until(() -> w.g.screen == Game.Screen.PLAY, 16, "tocar a música do estúdio");
@@ -414,8 +465,84 @@ public final class Check {
         must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
         System.out.println("  ok   estúdio: notas iguais às da web; escolher, converter, organizar, tocar, reabrir e apagar");
     }
+    /** Trocar de instrumento e fazer um que ficou para depois, pela tela; cada um com o próprio recorde. */
+    private static void parts(Phone w, File dir, Studio.Item x) throws Exception {
+        must(x.part.equals("guitarra") && x.others.keySet().toString().equals("[baixo]") && x.left().toString().equals("[bateria, teclado, voz]") && !x.stale(), "guitarra e baixo prontos, o resto para depois: " + x.others.keySet());
+        String guitar = x.chart, bass = x.others.get("baixo").chart;
+        w.g.auto = false;
+        w.tap(480, 54 + 125 + 16); w.step(16);              // Instrumento
+        must(w.g.parts.of == x, "abrir o cartão dos instrumentos");
+        w.shot("instrumentos");
+        w.tap(400 + 100, 30 + 76 + 18); w.step(16);         // Baixo
+        must(x.part.equals("baixo") && x.chart.equals(bass) && x.others.get("guitarra").chart.equals(guitar), "trocar para o baixo");
+        must(w.g.lib.songs.get(5).map().equals(x.id + "~0.baixo"), "recorde do baixo é outro: " + w.g.lib.songs.get(5).map());
+        w.tap(400 - 100, 30 + 76 + 42 + 18);                // Fazer bateria
+        w.until(() -> x.has("bateria"), 16, "fazer a bateria"); w.step(16);
+        must(x.part.equals("baixo") && x.left().toString().equals("[teclado, voz]"), "as notas de agora continuam valendo");
+        w.offline = true;
+        w.until(() -> { w.tap(400 + 100, 30 + 76 + 42 + 18); return w.heard.contains("teclado"); }, 16, "pedir o teclado sem internet");
+        w.step(50); w.shot("instrumentos-sem-internet");
+        must(!x.has("teclado"), "sem internet não inventa notas");
+        w.offline = false;
+        File dir2 = new File(out, "instrumentos");          // reaberto: tudo continua lá
+        StudioCheck.copy(dir, dir2);
+        Studio again = new Studio(dir2);
+        Studio.Item y = again.list().get(0);
+        must(y.part.equals("baixo") && y.others.keySet().toString().equals("[guitarra, bateria]") && new File(dir2, "charts").list().length == 5, "reabrir: " + y.others.keySet() + java.util.Arrays.toString(new File(dir2, "charts").list()));
+        Phone r = phone(dir2, new HashMap<>(w.prefs));
+        Studio.Item z = r.g.studio.list().get(0);
+        r.g.studio.redo(z, r.decoder(), v -> true);
+        must(z.rev == 1 && z.chart.endsWith(".baixo.1.json") && z.others.get("guitarra").rev == 0, "refazer mexe só no instrumento de agora: " + z.chart);
+        r.g.studio.undo(z); r.g.studio.use(z, "guitarra");
+        must(z.rev == 0 && z.chart.equals(guitar), "a guitarra volta como estava");
+        r.offline = true;
+        File in = new File(dir2, "semrede.tmp");
+        Files.copy(r.g.studio.audio(z).toPath(), in.toPath());
+        Studio.Item o = r.g.studio.add(in, "Sem rede", "", "Festa", "s|1", r.decoder(), v -> true);
+        must(o.stale() && o.gen == Transcriber.WHOLE && !o.empty(), "sem internet sai do jeito antigo e oferece refazer");
+        w.g.parts.back(); w.g.studio.use(x, "guitarra"); w.g.changed(); w.step(16);
+    }
     static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;
+
+    /** As redes que separam os instrumentos: baixa uma vez, confere a soma, não guarda a que veio errada ou pela metade. */
+    static void nets() throws Exception {
+        File dir = new File(out, "redes");
+        if (dir.listFiles() != null) for (File f : dir.listFiles()) f.delete();
+        byte[] b = new byte[50000];
+        new Random(3).nextBytes(b);
+        StringBuilder s = new StringBuilder();
+        for (byte x : java.security.MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x));
+        String sum = s.toString();
+        int[] asked = {0};
+        byte[][] give = {b};
+        com.sun.net.httpserver.HttpServer h = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        h.createContext("/", x -> { asked[0]++; boolean bad = x.getRequestURI().getPath().startsWith("/fora"); x.sendResponseHeaders(bad ? 500 : 200, bad ? -1 : give[0].length); if (!bad) x.getResponseBody().write(give[0]); x.close(); });
+        h.start();
+        String[] was = Nets.sites;
+        String site = "http://127.0.0.1:" + h.getAddress().getPort();
+        Nets.sites = new String[] {site + "/fora/", site + "/"};
+        try {
+            must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "baixar do segundo endereço");
+            must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "guardada, não baixa de novo");
+            String other = "0" + sum.substring(1).replace('a', 'b');
+            pull(Nets.open(dir, "voz", b.length, other), 1 << 20);
+            must(dir.list().length == 0, "soma errada não fica guardada, e a versão velha sai");
+            pull(Nets.open(dir, "voz", b.length, sum), 20000);
+            must(dir.list().length == 0, "pela metade não fica guardada");
+            give[0] = new byte[60000];
+            try { pull(Nets.open(dir, "voz", b.length, sum), 1 << 20); must(false, "maior que o combinado"); } catch (java.io.IOException e) { must(dir.list().length == 0, "maior não fica guardada"); }
+            Nets.sites = new String[] {site + "/fora/"};
+            try { Nets.open(dir, "voz", b.length, sum); must(false, "sem endereço"); } catch (java.io.IOException e) { /* é o esperado */ }
+        } finally { Nets.sites = was; h.stop(0); }
+        System.out.println("  ok   redes do separador: uma vez só, conferidas, e nada pela metade");
+    }
+    private static byte[] pull(java.io.InputStream in, int most) throws java.io.IOException {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[4096];
+        try { for (int n; o.size() < most && (n = in.read(b)) >= 0;) o.write(b, 0, n); } finally { in.close(); }
+        return o.toByteArray();
+    }
 
     /** Servidor ocupado: o download insiste. Música que não existe: desiste logo. */
     static void download() throws Exception {
@@ -1330,7 +1457,7 @@ public final class Check {
         assets = new File(a[1]); out = new File(a[2]); out.mkdirs();
         try {
             switch (a[0]) {
-                case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); break;
+                case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); embers(new File(new File(a[3]).getParentFile(), "brasas.json")); break;
                 case "sincronismo": sync(new File(new File(a[3]).getParentFile(), "sincronismo.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
@@ -1344,9 +1471,12 @@ public final class Check {
                     h.close();
                     break;
                 }
-                case "download": download(); update(); break;
                 case "vida": LifeCheck.run(new File(new File(a[3]).getParentFile(), "vida.json")); LifeCheck.screens(); break;
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
+                case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;
+                case "conta": CloudCheck.screens(); break;
+                case "contaweb": CloudCheck.phone(a[3], a[4]); break;
+                case "download": download(); update(); nets(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;

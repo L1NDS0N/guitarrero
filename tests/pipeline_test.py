@@ -115,6 +115,24 @@ def imported(songs):
     print("  ok  importador: zip, pasta e áudio solto nos discos certos; repetir não duplica")
 
 
+def apart():
+    """Com o Node, o conversor separa os instrumentos e dá as mesmas notas da web; sem ele, segue a banda inteira e avisa."""
+    src = ROOT / "tests/songs/songs/rock-da-mula-sem-cabeca.mp3"
+    out = OUT / "separada.chart"
+    mp3_transpiler.write(out, "separada", "", *mp3_transpiler.listen([src]))
+    whole = mp3_transpiler.transcribe([src])
+    c = chart.parse(out)
+    n = [len(d) for d in c["diffs"]]
+    assert n[0] < n[1] < n[2] < n[3] == n[4] and n[3] > 150 and c["chords"], n
+    assert [q[0] for q in mp3_transpiler.listen([src])[2]["Expert"]] != [q[0] for q in whole[2]["Expert"]], "não separou nada"
+    which, mp3_transpiler.shutil.which = mp3_transpiler.shutil.which, lambda _: None
+    try:
+        assert mp3_transpiler.listen([src])[2]["Expert"] == whole[2]["Expert"]
+    finally:
+        mp3_transpiler.shutil.which = which
+    print(f"  ok  instrumentos separados: {'/'.join(map(str, n))} notas de guitarra; sem Node, segue a banda inteira")
+
+
 def fade():
     """Melodia e, no fim, um acorde só que some em 15 s, com coro e chiado: uma nota longa e nada depois dela (issue 40)."""
     rate, rng, scale = mp3_transpiler.SR, np.random.default_rng(2), (220, 262, 330, 392, 440, 349)
@@ -195,6 +213,7 @@ if __name__ == "__main__":
     artists()
     crowded()
     fade()
+    apart()
     imported(Path(sys.argv[1]))
     bad = 0
     with ProcessPoolExecutor() as ex:

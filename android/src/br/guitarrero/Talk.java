@@ -45,6 +45,10 @@ final class Talk {
 
     Talk(Game.Host host, Out net) {
         this.host = host; this.net = net;
+        reload();
+    }
+    /** Os ajustes guardados; também quando chegam de outro aparelho. */
+    void reload() {
         level = Math.max(LOW, Math.min(HIGH, Integer.parseInt(host.load("vlevel", "-45"))));
         volume = Math.max(0, Math.min(100, Integer.parseInt(host.load("vvol", "100"))));
         rooms = host.load("vroom", "1").equals("1");

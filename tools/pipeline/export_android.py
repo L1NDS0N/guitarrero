@@ -76,6 +76,11 @@ def main(out):
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web
     for f in ("rtc.js", "filters.js", "share.js"):
         shutil.copy(WEB / "js" / f, a / "voz")
+    shutil.copytree(ROOT / "android/ouvido", a / "ouvido", dirs_exist_ok=True)   # página que separa os instrumentos; as redes, de 6 MB cada, o aplicativo baixa quando precisa (Nets.java)
+    for f in ("band", "band-worker", "separa", "ear", "ear-fit", "transcribe", "harmony"):
+        shutil.copy(WEB / "js" / f"{f}.js", a / "ouvido")
+    for f in ("motor.wasm", "rapido.wasm", "redes.json"):
+        shutil.copy(WEB / "assets/ouvido" / f, a / "ouvido")
     shutil.rmtree(a / "charts")                    # sobra de quando a lista era outra
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)
     for f in (a / "songs").glob("*.ogg"):

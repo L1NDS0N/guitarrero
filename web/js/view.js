@@ -4,6 +4,7 @@ import { spr, turn, strip, glow, W, H } from './art.js';
 import { drawWood, RAIL } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
+import { aim, fire } from './ember.js';
 import { drawStage, medals, props, resetHud, INK as COLOR, PICK } from './hud.js';
 import { APPROACH, SP, HOPO } from './game.js';
 import { moonNote, drawMoons } from './moonview.js';
@@ -11,7 +12,7 @@ import { moonNote, drawMoons } from './moonview.js';
 const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
 const LANE_W = { 2: 88, 4: 66, 5: 60, 6: 55 };
 // O que a pessoa liga e desliga na tela Opções
-export const shown = { bar: true, chords: true, tint: true, strings: true };
+export const shown = { bar: true, chords: true, tint: true, strings: true, still: false };       // still: menos movimento ou aparelho fraco, sem faísca nem fumaça
 let chords = [];
 export const setChords = l => { chords = l ?? []; };
 let moons = null;                                            // luas do manche, só desta partida (moons.js)
@@ -67,6 +68,11 @@ function trap(c, x0, x1, za, zb, color) {                   // faixa deitada na 
 /** Seta de arrastar: dir 1 para o meio, 2 para cima (thumbs.js). */
 const HEAD = (dir, side) => dir === UP ? 'ARROW_U' : side ? 'ARROW_L' : 'ARROW_R';
 function arrow(c, x, y, r, dir, side) { if (dir === UP) turn(c, 'ARROW_U', x, y, r * 2, r, -Math.PI / 2); else spr(c, HEAD(dir, side), x - r, y - r / 2, r * 2, r); }
+/** Seta com a luz da fogueira em volta, fazendo o gesto. near: já dá para ver faísca e fumaça. */
+function point(c, x, y, r, dir, side, now, o) {
+  const up = dir === UP, [ox, oy] = aim(c, x, y, r, up ? -Math.PI / 2 : side ? Math.PI : 0, now, { halo: up ? 'HALO_U' : 'HALO_R', still: shown.still, ...o });
+  arrow(c, x + ox, y + oy, r, dir, side);
+}
 /** Pino em pé na mesa: (x, y) é o centro da base. */
 const pin = (c, id, x, y, w) => spr(c, id, x - w / 2, y - w * 0.492, w, w * 0.75);
 const PIN = 1.14;                                           // largura do desenho, com a sombra, em pistas
@@ -74,13 +80,13 @@ const PIN = 1.14;                                           // largura do desenh
 /** Pinos arrastados: o que valeu sai na direção da seta, com rastro; o que escapou tomba, e a seta se parte. */
 function drawGone(c, p, n, pick, w, now) {
   for (const g of p.gone) {
-    const s = sideOf(g.l, n), x = laneX(g.l, n), rgb = p.spOn ? '110,220,255' : COLOR[pick[g.l]], id = `GEM${p.spOn ? '_SP' : ''}${pick[g.l]}`;
+    const s = sideOf(g.l, n), x = laneX(g.l, n), id = `GEM${p.spOn ? '_SP' : ''}${pick[g.l]}`;
     const k = (now - g.t) / (g.ok ? 480 : 640), vx = g.dir === UP ? 0 : s ? -1 : 1, vy = g.dir === UP ? -1 : -0.16;
     if (k < 0 || k >= 1) continue;
     if (g.ok) {
       const go = q => 190 * q * (0.45 + 0.55 * q), d = go(k);
+      for (let j = 1; j < 5; j++) { const e = go(Math.max(0, k - j * 0.08)); fire(c, x + vx * e, SY - 12 + vy * e, w * (0.62 - j * 0.09), now, { blue: p.spOn, still: true, a: (1 - k) * (0.75 - j * 0.12) }); }      // rastro de fogo
       c.globalCompositeOperation = 'lighter';
-      for (let j = 1; j < 7; j++) { const e = go(Math.max(0, k - j * 0.055)); glow(c, x + vx * e, SY - 12 + vy * e, w * (0.62 - j * 0.07), rgb, (1 - k) * (0.5 - j * 0.06)); }
       for (let j = 0; j < 6; j++) { const a = j * 2.4 + g.l, r = 10 + k * 34; spr(c, 'SPARK', x + vx * d * 0.55 + Math.cos(a) * r - 4, SY - 14 + vy * d * 0.55 + Math.sin(a) * r * 0.6 - 4 + k * k * 26, 8 * (1 - k) + 1, 8 * (1 - k) + 1); }
       c.globalCompositeOperation = 'source-over';
       for (let j = 2; j >= 0; j--) {
@@ -177,23 +183,22 @@ export function drawBoard(c, p, chart, now, speed) {
       const w = lw * PIN / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);
       const id = p.spOn ? (o.flags & HOPO ? 'HOPO_SP' : `GEM_SP${pick[l]}`) : (o.flags & SP ? 'STARGEM' : o.flags & HOPO ? 'HOPO' : 'GEM') + pick[l];
       c.globalAlpha = dead ? 0.35 : a;
-      if (o.flags & SP && !dead) { c.globalCompositeOperation = 'lighter'; glow(c, x, y, w * 0.8, col, 0.35); c.globalCompositeOperation = 'source-over'; }
+      if (o.flags & SP && !dead) fire(c, x, y - w * 0.05, w * 0.8, now + i * 300, { blue: true, still: shown.still, n: 0, a: 0.8 });      // enche a garrafa: já vem com a chama azul
       const moon = !dead && moons?.notes === p.notes && moons.of(o);
       if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a); else pin(c, id, x, y, w);
       const dir = !dead && o.pull?.[sideOf(l, n)];
-      if (dir) { c.globalCompositeOperation = 'lighter'; glow(c, x, y - w * 0.58, w * 0.48, col, 0.7 * a); c.globalCompositeOperation = 'source-over'; }
-      if (dir) arrow(c, x, y - w * ((dir === UP ? 0.72 : 0.56) + 0.03 * Math.sin(now / 110)), w * 0.31, dir, sideOf(l, n));
+      if (dir) point(c, x, y - w * (dir === UP ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
       c.globalAlpha = 1;
     }
   }
   if (p.armed) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1 && p.armed.pull[sideOf(l, n)]) {       // na mão: arraste agora
     const s = sideOf(l, n), dir = p.armed.pull[s], x = laneX(l, n), w = lw * PIN;
     pin(c, p.spOn ? 'HOPO_SP' : `HOPO${pick[l]}`, x, SY - 5, w);
-    c.globalCompositeOperation = 'lighter'; glow(c, x, SY - 30, w * 0.8, p.spOn ? '110,220,255' : COLOR[pick[l]], 0.6); c.globalCompositeOperation = 'source-over';
+    fire(c, x, SY - 26, w * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });
     for (let j = 0; j < 3; j++) {                           // três setas em fila, correndo para onde o dedo deve ir
       const k = ((now - p.armed.at) / 330 + j / 3) % 1;
       c.globalAlpha = Math.min(1, 1.7 * Math.sin(Math.PI * k));
-      arrow(c, x + (dir === UP ? 0 : (s ? -1 : 1) * k * 46), SY - 32 - (dir === UP ? k * 46 : 0), w * 0.33, dir, s);
+      point(c, x + (dir === UP ? 0 : (s ? -1 : 1) * k * 46), SY - 32 - (dir === UP ? k * 46 : 0), w * 0.33, dir, s, now, { blue: p.spOn, still: true });
     }
     c.globalAlpha = 1;
   }
@@ -248,7 +253,7 @@ export function text(c, s, x, y, size, color, align = 'left', font = 'Germania O
 /** stage: fall, quanto as peças já desceram; open, quanto a cortina já abriu; words, se já há letra, acordes e recados. */
 export function drawHud(c, p, now, len, keys, mate, stage) {
   props.step(now, p, stage.calm);
-  drawStage(c, p, now, len, mate, shown.bar, stage);
+  drawStage(c, p, now, len, mate, shown.bar, stage, shown.still);
   if (stage.words) drawTail(c, p, now, keys);
 }
 

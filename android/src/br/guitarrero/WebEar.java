@@ -1,0 +1,118 @@
+package br.guitarrero;
+
+import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.Context;
+import android.net.Uri;
+import android.util.Log;
+import android.view.ViewGroup;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Separa os instrumentos num WebView de um ponto, com os mesmos arquivos da web (band.js). Do Android 8 em diante: lá, se faltar memória, cai só a página. */
+@TargetApi(26)
+final class WebEar {
+    private static final String HOME = "https://appassets.androidplatform.net/", TAG = "Guitarrero";
+    private final Activity act;
+    private final ViewGroup in;
+    private final File sound, nets;
+    private final List<String> want;
+    private final Studio.Says says;
+    private final CountDownLatch end = new CountDownLatch(1);
+    private volatile String out, code = "rede";
+    private volatile boolean stopped;
+    private WebView web;                                    // só na thread da tela
+
+    private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, Studio.Says says) { this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; }
+
+    static boolean able(Activity a) {
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        ((ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
+        return m.totalMem > 1_700_000_000L;                 // vendido como 2 GB ou mais
+    }
+
+    /** null: não deu para separar neste aparelho agora. Chame fora da thread da tela. */
+    static Map<String, JSONObject> hear(Activity act, ViewGroup in, File sound, File nets, List<String> want, Studio.Says says) throws Transcriber.Refused, IOException {
+        WebEar e = new WebEar(act, in, sound, nets, want, says);
+        act.runOnUiThread(e::open);
+        try { if (!e.end.await(20, TimeUnit.MINUTES)) Log.w(TAG, "ouvido: demorou demais"); }
+        catch (InterruptedException x) { Thread.currentThread().interrupt(); e.stopped = true; }
+        act.runOnUiThread(e::close);
+        if (e.stopped) throw new Transcriber.Refused("cancelada");
+        if (e.out == null) {
+            if (e.code.equals("muda")) throw new Transcriber.Refused("não achei batidas nesta gravação.");
+            return null;
+        }
+        try { return Studio.charts(new JSONObject(e.out)); } catch (JSONException x) { throw new IOException(x); }
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void open() {
+        try { web = new WebView(act); }
+        catch (RuntimeException e) { Log.w(TAG, "ouvido sem WebView: " + e); end.countDown(); return; }
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(false);
+        web.setFocusable(false);
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public String job() throws JSONException { return new JSONObject().put("want", new JSONArray(want)).put("lead", Studio.LEAD).toString(); }
+            @JavascriptInterface public boolean at(double v, String text) { if (!stopped && !says.at((float) v, text)) { stopped = true; end.countDown(); } return !stopped; }
+            @JavascriptInterface public void done(String s) { out = s; end.countDown(); }
+            @JavascriptInterface public void fail(String s) { code = s; end.countDown(); }
+        }, "app");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return file(r.getUrl()); }
+            @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return true; }
+            /* Android 8 */ public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { Log.w(TAG, "ouvido: faltou memória"); end.countDown(); return true; }
+        });
+        web.setWebChromeClient(new WebChromeClient() { @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i(TAG, "OUVIDO " + m.message()); return true; } });
+        in.addView(web, 0, new ViewGroup.LayoutParams(1, 1));
+        web.loadUrl(HOME + "ouvido.html");
+    }
+    private void close() {
+        if (web == null) return;
+        in.removeView(web);
+        web.destroy();
+        web = null;
+    }
+
+    private WebResourceResponse file(Uri u) {
+        String p = u.toString().startsWith(HOME) && u.getPath() != null ? u.getPath() : "";
+        try {
+            if (p.equals("/som")) return give("application/octet-stream", new FileInputStream(sound));
+            if (p.equals("/ouvido.html")) return give("text/html", act.getAssets().open("ouvido/ouvido.html"));
+            if (p.matches("/js/[a-z-]+\\.js")) return give("text/javascript", act.getAssets().open("ouvido/" + p.substring(4)));
+            if (p.matches("/assets/ouvido/(motor|rapido)\\.wasm")) return give("application/wasm", act.getAssets().open("ouvido/" + p.substring(15)));
+            if (p.equals("/assets/ouvido/redes.json")) return give("application/json", act.getAssets().open("ouvido/redes.json"));
+            if (p.matches("/assets/ouvido/[a-z]+\\.net")) {
+                String n = p.substring(15, p.length() - 4);
+                JSONObject o = new JSONObject(Library.text(act.getAssets().open("ouvido/redes.json"))).getJSONObject(n);
+                return give("application/octet-stream", Nets.open(nets, n, o.getLong("size"), o.getString("sha")));
+            }
+        } catch (IOException | JSONException e) { Log.w(TAG, "ouvido: " + e); }
+        WebResourceResponse no = give("text/plain", new ByteArrayInputStream(new byte[0]));
+        no.setStatusCodeAndReasonPhrase(404, "Nao achei");
+        return no;
+    }
+    private static WebResourceResponse give(String type, InputStream s) { return new WebResourceResponse(type, type.startsWith("text") ? "utf-8" : null, s); }
+}

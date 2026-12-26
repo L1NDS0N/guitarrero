@@ -5,10 +5,13 @@
 
 Só numpy e ffmpeg: fluxo espectral -> ataques, autocorrelação -> andamento, programação dinâmica ->
 batidas (o SyncTrack acompanha a banda batida a batida), altura do ataque -> pista.
+Com o Node instalado, separa os instrumentos antes e segue só a guitarra (ouvido.mjs, igual ao da web).
 """
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -16,20 +19,20 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pipeline import chart_reducer, chord_finder  # noqa: E402
 
-VERSION = 5                                       # muda quando o resultado muda: refaz os charts em cache
+VERSION = 6                                       # muda quando o resultado muda: refaz os charts em cache
 SR, HOP, WIN, RES = 22050, 256, 1024, 192
 FPS = SR / HOP
 EDGES = (4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190)      # limites das faixas, de 86 Hz a 4 kHz
 TONE, LEFT, NEAR = 0.08, 0.2, 344                 # nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s
 
 
-def decode(paths):
+def decode(paths, channels=1, rate=SR):
     cmd = ["ffmpeg", "-v", "error"]
     for p in paths:
         cmd += ["-i", str(p)]
     if len(paths) > 1:
         cmd += ["-filter_complex", f"amix=inputs={len(paths)}:normalize=0:duration=longest"]
-    r = subprocess.run(cmd + ["-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True)
+    r = subprocess.run(cmd + ["-ac", str(channels), "-ar", str(rate), "-f", "f32le", "-"], capture_output=True)
     if r.returncode:
         raise SystemExit(f"ERRO: ffmpeg não leu {paths[0]}: {r.stderr.decode()[-300:]}")
     return np.frombuffer(r.stdout, np.float32)
@@ -294,6 +297,28 @@ def transcribe(paths):
     return ticks, ms, sets, chord_finder.changes(chord_finder.harmony(x, ms), ticks)
 
 
+def listen(paths, part="guitarra"):
+    """Notas de um instrumento, com a banda separada antes. Sem Node, ou se ele quase não toca, segue a banda inteira."""
+    node = shutil.which("node")
+    if not node:
+        print("  AVISO: sem o Node não dá para separar os instrumentos; as notas seguem a banda inteira", file=sys.stderr)
+        return transcribe(paths)
+    with tempfile.NamedTemporaryFile(suffix=".f32") as f:
+        f.write(decode(paths, 2, 44100).tobytes())
+        f.flush()
+        r = subprocess.run([node, str(Path(__file__).with_name("ouvido.mjs")), f.name, part], capture_output=True, text=True)
+    if r.returncode:
+        print(f"  AVISO: não separei os instrumentos ({r.stderr.strip()[-300:]}); as notas seguem a banda inteira", file=sys.stderr)
+        return transcribe(paths)
+    c = json.loads(r.stdout)
+    if c.get("nada"):
+        return transcribe(paths)
+    ms = np.array(c["ms"], float)
+    ticks = np.arange(len(ms)) * RES
+    chords = [(int(round(float(np.interp(t, ms, ticks)) / 12)) * 12, n) for t, n in c["chords"]]
+    return ticks, ms, {d: c[d] for d in ("Easy", "Medium", "Hard", "Expert", "Expert6")}, chords
+
+
 def write(dst, title, artist, ticks, ms, sets, chords=()):
     rows = [f'[Song]\n{{\n  Name = "{title}"\n  Artist = "{artist}"\n  Offset = 0\n  Resolution = {RES}\n}}\n[SyncTrack]\n{{\n  0 = TS 4']
     clock = 0.0                                   # soma o que o chart de fato marca: arredondar não acumula erro
@@ -330,7 +355,7 @@ def cached(paths, folder):
     if not dst.exists() or dst.stat().st_mtime < max(q.stat().st_mtime for q in paths):
         print(f"  transpilando '{p.name}'")
         try:
-            write(dst, *names(p), *transcribe(paths))
+            write(dst, *names(p), *listen(paths))
         except SystemExit as e:
             print(f"  AVISO: {e}; pulada")
             return None
@@ -342,5 +367,5 @@ if __name__ == "__main__":
         raise SystemExit(__doc__)
     src = Path(sys.argv[1])
     out = Path(sys.argv[2]) if len(sys.argv) == 3 else src.with_suffix(".chart")
-    write(out, *names(src), *transcribe([src]))
+    write(out, *names(src), *listen([src]))
     print(out)

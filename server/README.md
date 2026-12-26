@@ -1,11 +1,11 @@
 # Servidor do Guitarrêro
 
-Salas de duas pessoas e ranking, em Node com `ws` e `@libsql/client`. A música nunca passa por aqui: cada aparelho
+Salas de duas pessoas, ranking e conta sem senha, em Node com `ws` e `@libsql/client`. A música nunca passa por aqui: cada aparelho
 toca a própria cópia e julga os próprios toques; o servidor combina a largada e repassa placar e feitiços.
 
 ```sh
 make server          # porta 8787, ranking no arquivo server/guitarrero.db
-make test-server     # salas, queda e volta, ranking, entradas inválidas (~4 s)
+make test-server     # salas, queda e volta, ranking, conta e ataques a ela, entradas inválidas (~5 s)
 make test-online     # versão web e aplicativo Android na mesma sala
 ```
 
@@ -27,7 +27,8 @@ Tudo é feito no navegador, e as chaves ficam só no painel do Render, nunca no 
 
 Se faltar valor ou ele estiver errado, corrija no painel do Render em **Environment**; o serviço reinicia sozinho.
 Sem endereço nos dois arquivos, a web e o Android escondem os botões on-line. Se usar domínio próprio, inclua-o também no
-`connect-src` de `web/vercel.json`.
+`connect-src` de `web/vercel.json`, com `https://` e com `wss://`. O site do jogo em outro endereço precisa entrar em `SITE_ORIGINS`, no Render,
+separado por vírgulas; sem isso, a conta sem senha não funciona nele.
 
 Sem as variáveis do Turso o ranking vai para um arquivo local, que o plano gratuito do Render apaga a cada reinício.
 Esse plano também dorme sem uso: a primeira conexão pode levar um minuto, e o jogo avisa. As salas ficam na memória
@@ -82,6 +83,63 @@ Um servidor que não conhece `ice` e `rtc` pode ignorá-los: a sala funciona sem
 ordem nem retransmissão, em uma linha: `n,at,score,combo,mult,rock`.
 
 `node tests/net_sim.mjs` simula atraso, variação e perda e compara a largada e o placar de antes e de agora.
+
+## Conta sem senha
+
+Quem escolhe **Guardar meu progresso** tem uma linha na tabela `contas`, sempre regravada no lugar, e uma linha curta em `chaves` para cada aparelho.
+Nada de e-mail, telefone, endereço IP ou modelo de aparelho no banco. São pedidos `POST` em `/conta/...`, com JSON e a chave em `Authorization: Bearer`; nunca no endereço.
+
+| Pedido | Corpo | Volta |
+|---|---|---|
+| `nova` | `{pack}` | cria a conta com a chave do cabeçalho; repetir com a mesma chave devolve a mesma conta |
+| `ler` | `{rev?}` | `{rev, now, devices, rescue, pack?}`; sem `pack` se a revisão é a que o aparelho já tem |
+| `gravar` | `{rev, pack}` | `{rev}`; se outro aparelho gravou antes, 409 com `{rev, pack}`: o aparelho junta e tenta de novo |
+| `codigo` | | `{code, ms}`: código curto para ligar outro aparelho |
+| `ligar` | `{code}` | põe a chave do cabeçalho na conta do código, ou na da chave de recuperação |
+| `recuperacao` | `{key}` | guarda o resumo da chave de recuperação, e a anterior deixa de valer |
+| `desligar`, `outros`, `apagar` | | tira este aparelho; tira todos os outros e a recuperação; apaga a linha e as chaves |
+
+Recusas: `{err}` com `chave`, `codigo`, `revisao`, `aparelhos`, `calma`, `cheio`, `grande`, `pacote`, `pedido`, `origem` ou `erro`.
+
+**O pacote** (`web/js/pack.js` = `Pack.java`, conferidos por `tests/pack_test.mjs`; o servidor confere campo a campo em `pack.js`):
+
+| Seção | Guarda | Ao juntar |
+|---|---|---|
+| `set` | ajustes, nome e rosto, com a hora da mudança | o mais recente, campo a campo |
+| `best` | `música/dificuldade/cordas` -> pontos, estrelas, % | maior placar e mais estrelas |
+| `fav`, `car`, `seen`, `got` | favoritos, carreira, dicas vistas, conquistas e suvenires (só `seen` já é usada) | mais recente; maior; união; primeira vez |
+| `sum` | contadores: `{nome: {aparelho: [números]}}`; `d/20261226` por dia, `s/musica` por música (ainda sem uso) | maior por aparelho; o total é a soma, e nada conta duas vezes |
+
+Cada seção tem um teto próprio, e o pacote inteiro cabe em 32 KB. Se encher, saem os dias mais velhos e os recordes menores das músicas da pessoa.
+Contador ou conquista nova não pede mudança aqui; ajuste novo entra em `SETTINGS`, nos três lugares, e o servidor sobe primeiro.
+
+| O que é guardado | Web (`localStorage.guitarrero`) | Android (preferências) | Sobe? |
+|---|---|---|---|
+| Nome, rosto, filtro de voz | `name`, `pic`, `vfx` | iguais | sim |
+| Partida | `diff`, `lanes`, `speed` | iguais, em texto | sim |
+| Opções | `bar`, `lyrics`, `chords`, `tint`, `strings`, `silent`, `buzz`, `hum`, `split`, `pulls`, `vroom`, `vduck`, `vvol` | iguais, `"0"` ou `"1"` | sim |
+| Recorde | `best["id/1/5/2"] = {score, stars, pct}`; da regra antiga, `best["id/1/5"]` | `best2/id/1/5` e `best/id/1/5` = `"pontos estrelas"` | sim; da regra antiga, só as estrelas |
+| Dicas e apresentação | `tips` (lista), `intro` | `tips` (texto), `intro` | sim |
+| Atraso do som, microfone, "Menos movimento" | `offset`, `vlevel`, `vclean`, `vmute`, `calm` | iguais | não: são do aparelho |
+| Controles, nitidez, atualização | | `pad/...`, `midi/...`, `leve`, `update` | não |
+| Abas, disco e músicas do Estúdio | `tab`, `disc`, IndexedDB, `letra:...` | `aba`, pasta `estudio` | não |
+
+Recorde de música da pessoa vai com o número sorteado (`meu-...`), nunca com o nome. O servidor descarta qualquer outra música que não seja do jogo.
+
+### Segurança
+
+- **Chave do aparelho:** 256 bits do gerador criptográfico. O servidor guarda só o SHA-256, acha a linha pelo começo do resumo e compara o resumo inteiro em tempo constante.
+  Resumo simples basta porque a chave é sorteada, e não escolhida. Na web ela fica no `localStorage`, protegida pela política de segurança do site; no Android, num arquivo fora da cópia automática.
+- **Chave de recuperação:** 140 bits, mostrada uma vez. Quem a tem entra na conta. A nova derruba a velha.
+- **Código curto:** 8 sinais de um alfabeto de 32, um por conta, 5 minutos, uso único, só o resumo e só na memória (reiniciar o servidor o invalida). Os dois primeiros sinais dizem qual código é,
+  e os outros seis são o segredo: 2^30, cerca de 1 bilhão. Cada código morre no 5º erro: a chance de acertar um deles é de 5 em 2^30, **1 em 215 milhões**.
+  Somando todos os endereços, passam no máximo 60 erros por minuto. Varrendo o ano inteiro sem parar, com 10 códigos abertos o tempo todo: 60 x 525.600 x 10 / 2^40, **0,03% ao ano**.
+  Quem gasta o limite de propósito atrapalha só o código curto, por um minuto de cada vez; a chave de recuperação continua servindo.
+- **Limites por endereço**, na memória: 90 pedidos por minuto, 5 contas por hora, 10 tentativas de ligar em 10 minutos. O endereço vem de `cf-connecting-ip`; sem ele, do começo de `x-forwarded-for`,
+  que quem chama pode inventar. Por isso o que segura mesmo são os limites que não dependem dele: 300 contas novas por dia, 40 gravações por hora, 10 códigos por hora e 8 aparelhos por conta.
+- **Origem:** o navegador só é atendido a partir do site do jogo. Não há cookie, então outro site não consegue usar a conta de ninguém.
+- **Limpeza:** conta sem uso por 400 dias é apagada. Desligar o último aparelho sem ter chave de recuperação também apaga, porque ninguém mais entraria.
+- **O que isto não protege:** quem pega o aparelho desbloqueado, ou recebe da pessoa o código ou a chave de recuperação, entra na conta. O progresso vem do aparelho e pode ser inventado; por isso não entra no ranking.
 
 ## O que o ranking confere
 

@@ -182,11 +182,12 @@
 
 <dialog id="estudio" class="papel" aria-labelledby="estudio-titulo">
   <h2 id="estudio-titulo">Minhas músicas</h2>
-  <p>Escolha músicas deste aparelho. O jogo escuta cada uma e cria as notas de todas as dificuldades e trilhas. Tudo fica neste navegador. Uma música só sai daqui se você a puser no bloco de uma sala: aí vai direto para o aparelho de quem está com você.</p>
+  <p>Escolha músicas deste aparelho. O jogo escuta cada uma, separa os instrumentos e cria as notas de todas as dificuldades e trilhas. Tudo fica neste navegador. Uma música só sai daqui se você a puser no bloco de uma sala: aí vai direto para o aparelho de quem está com você.</p>
   <label for="estudio-aba">Aba das músicas novas</label><select id="estudio-aba"></select>
   <label for="estudio-ordem">Organizar por</label><select id="estudio-ordem"><option value="artista">Artista</option><option value="genero">Gênero</option><option value="aba">Não organizar</option></select>
   <input type="file" id="estudio-arquivos" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" multiple hidden>
   <button type="button" id="estudio-escolher" class="principal">Escolher músicas</button>
+  <div id="estudio-instrumentos" hidden></div>
   <p id="estudio-aviso" role="status"></p>
   <ul id="estudio-lista"></ul>
   <div class="botoes">
@@ -216,8 +217,31 @@
 <dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
   <h2 id="opcoes-titulo">Opções</h2>
   <div id="opcoes-lista"></div>
+  <button type="button" id="abrir-nuvem" aria-haspopup="dialog" hidden></button>
   <button type="button" id="rever"></button>
   <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
+</dialog>
+
+<dialog id="nuvem" class="papel" aria-labelledby="nuvem-titulo">
+  <h2 id="nuvem-titulo">Meu progresso</h2>
+  <div id="nuvem-fora">
+    <p>Seu nome, rosto, recordes e ajustes ficam guardados na internet, para continuar em outro aparelho. Sem senha e sem e-mail. As suas músicas não saem daqui.</p>
+    <button type="button" id="nuvem-ligar" class="principal">Guardar meu progresso</button>
+    <form id="nuvem-entrar"><label for="nuvem-codigo">Já guarda em outro aparelho? Digite o código de lá ou a chave de recuperação</label>
+      <div class="botoes"><input id="nuvem-codigo" maxlength="60" required autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Ligar</button></div></form>
+    <small>Seu nome aparece no ranking. Depois de 400 dias sem uso, a conta é apagada.</small>
+  </div>
+  <div id="nuvem-dentro" hidden>
+    <p id="nuvem-estado" role="status"></p>
+    <div id="nuvem-mostra" hidden><output id="nuvem-valor"></output><button type="button" id="nuvem-copiar">Copiar</button><p id="nuvem-texto"></p></div>
+    <div id="nuvem-acoes">
+      <button type="button" id="nuvem-outro">Ligar outro aparelho</button><button type="button" id="nuvem-chave">Chave de recuperação</button>
+      <button type="button" id="nuvem-sair">Desligar este aparelho</button><button type="button" id="nuvem-outros">Desligar os outros</button>
+      <button type="button" id="nuvem-apagar">Apagar conta</button>
+    </div>
+  </div>
+  <p id="nuvem-aviso" role="status"></p>
+  <button type="button" id="fechar-nuvem" class="principal">Pronto</button>
 </dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">

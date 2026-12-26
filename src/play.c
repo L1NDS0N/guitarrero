@@ -25,7 +25,7 @@ int play_leds(const Player *p) {
 void say(Player *p, const char *s) {           // frase comprida fica mais tempo na tela
 	int n = 0;
 	while (s[n]) n++;
-	if (g.split) lines_fit(&p->msg, FONT_S, s, 198);   // cada um lê sobre a própria esteira
+	if (g.split) lines_fit(&p->msg, FONT_S, s, 198);   // o vão entre as duas esteiras (draw_msg em hud.c)
 	else         lines_fit(&p->msg, FONT_S, s, 330);
 	p->msg_t = p->msg_t0 = 90 + n * 2;
 }
@@ -221,6 +221,7 @@ static void judge(Player *p, uint32_t held, uint32_t down) {
 		if (p->hold[l] >= 0) {
 			const Note *n = &p->notes[p->hold[l]];
 			if (now >= (int) (n->ms + n->sustain) || !(held >> l & 1)) {
+				p->got[p->hold[l]] = clampi((now - (int) n->ms) * 255 / n->sustain, 0, 255);
 				p->hold[l] = -1;
 				continue;
 			}
@@ -244,7 +245,6 @@ void play_init(Player *p, int side, const uint8_t *chart, int diff, int bass) {
 	p->nnotes = clampi(bass ? h->bass[diff].count : h->diff[diff].count, 0, MAX_NOTES);
 	p->phrase_ok = 1;
 	p->rock   = g.su.sudden ? ROCK_MAX : ROCK_MAX / 2;
-	p->needle = ROCK_MAX / 2;
 	p->lanes  = diff == D_SIX ? 6 : 5;
 	p->appr   = approach(p);
 	p->mirror = 4096;

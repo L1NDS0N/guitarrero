@@ -89,10 +89,12 @@ final class CloudCheck {
         must(!prefs.toString().contains(one[1].substring(7)), "a chave não pode ir para as preferências, que entram na cópia do Android");
         // Ajuste mudado sobe sozinho, uma vez, juntando os toques
         int n = seen.size();
+        Cloud.soon = 700;
         for (int i = 0; i < 3; i++) { prefs.put("bar", i % 2 == 0 ? "0" : "1"); p.step(1100); }
         p.until(() -> seen.size() > n, 16, "enviar o ajuste");
         Thread.sleep(150);
         must(seen.size() == n + 1 && seen.get(n).startsWith("/conta/gravar|") && seen.get(n).contains("\"bar\":[false"), "envio agrupado: " + (seen.size() - n));
+        Cloud.soon = 60;
         // Código, recuperação e copiar
         p.tap(200, 12 + 104); answer(p); p.step(16); p.shot("conta-codigo");
         p.g.key(Game.Key.BACK); p.step(16);

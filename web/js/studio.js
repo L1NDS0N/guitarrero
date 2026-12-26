@@ -1,4 +1,4 @@
-// Estúdio: músicas da própria pessoa, convertidas e guardadas só neste navegador (IndexedDB). Nada é enviado.
+// Estúdio: músicas da própria pessoa, convertidas e guardadas só neste navegador (IndexedDB). Só sai daqui a que a pessoa puser no bloco de uma sala (block.js).
 import { RATE, GEN } from './transcribe.js';
 import { blank, check, counts } from './edit.js';
 import { zip, unzip } from './disc.js';
@@ -121,15 +121,24 @@ const hear = (pcm, lead, step, signal) => new Promise((ok, no) => {          // 
 });
 
 /** Converte e guarda. meta: { title, artist, tab, order }. empty: só batidas e acordes, sem notas. Devolve a música do catálogo; erro traz .code. */
-export async function convert(file, meta, lead, step, empty = false) {
+export async function convert(file, meta, lead, step, empty = false, signal) {
   if (file.size > MAX_MB * 1e6) throw fail('grande');
-  const { pcm, ms } = await listen(file), full = await hear(pcm, lead, step), chart = empty ? blank(full) : full;
+  const { pcm, ms } = await listen(file), full = await hear(pcm, lead, step, signal), chart = empty ? blank(full) : full;
   const id = `meu-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const song = { id, own: true, src: `${file.name}|${file.size}`, length_ms: ms + lead, gen: GEN, notes: counts(chart), ...meta };
   try {
     await store('readwrite', (s, f) => Promise.all([done(s.put(song)), done(f.put({ audio: file, chart: { ...chart, id } }, id))]));
   } catch { throw fail('espaco'); }
   navigator.storage?.persist?.().catch(() => {});           // pede ao navegador para não apagar sozinho
+  return song;
+}
+
+/** Guarda uma música que veio de outra pessoa (block.js), já conferida, na aba Recebidas. Devolve a música do catálogo. */
+export async function receive(card, audio, chart, order) {
+  const id = `meu-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const song = { id, own: true, src: `sala|${card.file}`, length_ms: card.ms, gen: GEN, notes: counts(chart), title: card.title, artist: card.artist, tab: 'Recebidas', order };
+  try { await store('readwrite', (s, f) => Promise.all([done(s.put(song)), done(f.put({ audio, chart: { ...chart, id } }, id))])); } catch { throw fail('espaco'); }
+  navigator.storage?.persist?.().catch(() => {});
   return song;
 }
 

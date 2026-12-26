@@ -62,6 +62,8 @@ public final class Check {
     }
 
     /** Um aparelho: tela virtual de largura vw. */
+    static boolean fresh;                                   // aparelho que nunca abriu o jogo
+    static final String TIPS = "wifi letras bloco voz acorde disco opcoes controle";
     static final class Phone implements Game.Host, Library.Files {
         final Map<String, String> prefs; final Fake snd = new Fake(); final Game g; final BufferedImage img;      // miniatura: rápido, e passa por todo o desenho
         final float vw; final File own;
@@ -69,6 +71,7 @@ public final class Check {
         int figures, planks;
         boolean snap;                                       // só a foto pinta o quintal
         Phone(float vw, Map<String, String> prefs, File own, boolean photo) throws Exception {
+            if (!fresh) { prefs.putIfAbsent("intro", "1"); prefs.putIfAbsent("tips", TIPS); prefs.putIfAbsent("diff", "1"); }      // o que fica guardado de quem já viu a apresentação e as dicas
             this.vw = vw; this.prefs = prefs; this.own = own;
             JSONObject where = new JSONObject(Library.text(asset("atlas.json")));
             Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../teste/atlas.png"))), new Bitmap(ImageIO.read(new File(assets, "../teste/turma.png"))), where,
@@ -106,7 +109,9 @@ public final class Check {
         public File studio() { return studio; }
         List<Object[]> files = new ArrayList<>();
         public void pick(Game.Picked to) { for (Object[] f : files) to.got((File) f[0], (String) f[1], (String) f[2], (String) f[3]); }
+        volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         public Studio.Decoder decoder() { return (f, p) -> {           // de mentira: o arquivo já é PCM
+            while (hold) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); }
             byte[] b = Files.readAllBytes(f.toPath());
             if (b.length < 1000) throw new Transcriber.Refused("O aparelho não abriu este arquivo.");
             short[] s = new short[b.length / 2], st = new short[s.length * 4];
@@ -116,7 +121,7 @@ public final class Check {
             for (int i = 0; i < st.length; i += 4608) m.add(java.util.Arrays.copyOfRange(st, i, Math.min(st.length, i + 4608)), Math.min(4608, st.length - i), 2, 44100);
             return m;
         }; }
-        public File cache() { return new File(out, "cache"); }
+        public File cache() { return new File(out, cache); }
         public String load(String k, String d) { return prefs.getOrDefault(k, d); }
         public void save(String k, String v) { prefs.put(k, v); }
         public void quit() { quit = true; }
@@ -1009,6 +1014,14 @@ public final class Check {
         }
         throw new AssertionError("não chegou " + t);
     }
+    static JSONObject next2(Online o, String t) throws Exception {        // aceita o erro que next recusa
+        for (long end = System.currentTimeMillis() + 5000; System.currentTimeMillis() < end; ) { JSONObject m = o.inbox.poll(); if (m == null) Thread.sleep(5); else if (m.getString("t").equals(t)) return m; }
+        throw new AssertionError("não chegou " + t);
+    }
+    static JSONObject cardOf(String x, String y) {
+        String f = new String(new char[32]).replace("\0", x), c = new String(new char[32]).replace("\0", y);
+        return new JSONObject().put("id", Card.id(f, c)).put("title", "Minha").put("artist", "Eu").put("ms", 20000).put("size", 1000000).put("notes", new JSONArray("[5,6,7,8]")).put("file", f).put("chart", c);
+    }
     /** Sala com os dois dentro. */
     static JSONObject full(Online o) throws Exception {
         for (long end = System.currentTimeMillis() + 5000; System.currentTimeMillis() < end; ) {
@@ -1118,6 +1131,10 @@ public final class Check {
             JSONObject mode;
             do mode = next(b, "room", 5000); while (!mode.getString("mode").equals("duelo"));
             must(mode.getJSONArray("players").length() == 2, "modo do duelo");
+            // mesma dificuldade: vale a de quem criou a sala, e a outra pessoa não muda
+            b.send(Online.msg("diff", "diff", 3)); a.send(Online.msg("set", "same", true)); b.send(Online.msg("diff", "diff", 0)); a.send(Online.msg("diff", "diff", 2));
+            do mode = next(b, "room", 5000); while (!mode.optBoolean("same") || mode.getJSONArray("players").getJSONObject(0).getInt("diff") != 2);
+            must(mode.getJSONArray("players").getJSONObject(1).getInt("diff") == 2, "mesma dificuldade: " + mode);
             a.send(Online.msg("ready", "on", true)); b.send(Online.msg("ready", "on", true));
             must(next(a, "load", 5000).getString("mode").equals("duelo") && next(b, "load", 5000).getString("mode").equals("duelo"), "load do duelo");
             a.send(Online.msg("loaded")); b.send(Online.msg("loaded"));
@@ -1141,6 +1158,31 @@ public final class Check {
             JSONObject again;
             do again = next(a, "room", 5000); while (!again.getString("mode").equals("dupla"));
 
+            // bloco: ficha conferida, largada só com a música nos dois e avanço
+            b.enter(Online.msg("join", "name", "Bia", "room", code), "Bia");
+            full(b);
+            JSONObject own = cardOf("ab", "cd");
+            a.send(Online.msg("list", "list", new JSONArray().put(new JSONObject(own.toString()).put("size", 90000000))));
+            must(next2(a, "err").getString("code").equals("bloco"), "ficha grande demais");
+            b.send(Online.msg("suggest", "song", own));
+            JSONObject idea = next(a, "suggest", 5000);
+            must(idea.getString("name").equals("Bia") && Lan.sane(idea, null, 0), "sugestão");
+            a.send(Online.msg("list", "list", new JSONArray().put(own).put(new JSONObject().put("id", "b"))));
+            JSONObject two;
+            do two = next(b, "room", 5000); while (two.getJSONArray("list").length() < 2);
+            must(two.getString("song").equals(own.getString("id")) && Lan.sane(two, null, 0), "lista: " + two);
+            must(!Lan.sane(new JSONObject(two.toString()).put("pos", 7), null, 0) && !Lan.sane(new JSONObject(two.toString()).put("list", new JSONArray().put(new JSONObject(own.toString()).put("title", 3))), null, 0), "lista falsa");
+            a.send(Online.msg("have", "ids", new JSONArray().put(own.getString("id")))); a.send(Online.msg("ready", "on", true));
+            must(next2(a, "err").getString("code").equals("falta"), "largada sem a música do outro lado");
+            b.send(Online.msg("have", "ids", new JSONArray().put(own.getString("id")).put("b")));
+            for (JSONObject x = next(a, "room", 5000); !x.getJSONArray("players").getJSONObject(1).getJSONArray("have").toString().contains(own.getString("id")); ) x = next(a, "room", 5000);     // são duas ligações: espera o "tenho" chegar
+            b.send(Online.msg("ready", "on", true)); a.send(Online.msg("ready", "on", true));
+            must(next(a, "load", 5000).getString("song").equals(own.getString("id")) && next(b, "load", 5000) != null, "largada do bloco");
+            a.send(Online.msg("loaded")); b.send(Online.msg("loaded")); next(a, "go", 5000);
+            b.leave();
+            must(!next(a, "result", 5000).getBoolean("more"), "saiu gente: não avança");
+            a.send(Online.msg("set", "song", "b"));
+
             // fechou a sala: quem entrou é avisado na hora, e não sobra linha nenhuma
             b.enter(Online.msg("join", "name", "Guitarrista Arretado da Silva", "pic", "../saci", "room", code), "Bia");
             JSONObject last;
@@ -1163,6 +1205,121 @@ public final class Check {
         System.out.println("  ok   sala na Wi-Fi: anfitrião, beacon, largada e resultado");
     }
 
+    /** Bloco no aparelho: escolher, sim, ofertas, receber, a gravação daqui, telas e pasta limpa ao sair. A página do envio é de mentira. */
+    static void block(File teste) throws Exception {
+        server = "http://127.0.0.1:9";
+        cache = "cache-bloco";                               // os outros casos rodam ao mesmo tempo, e abrir o jogo limpa a pasta do bloco
+        studioDir = new File(out, "estudio-bloco");
+        File[] old = studioDir.listFiles();
+        if (old != null) for (File f : old) f.delete();
+        Phone ear = new Phone(800, new HashMap<>(), null, true);
+        Studio st = new Studio(studioDir);                   // depois do aparelho acima, que também abre a pasta
+        File in = new File(out, "entra.som");
+        Files.copy(new File(teste, "coco-do-lobisomem.raw").toPath(), in.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Studio.Item it = st.add(in, "Forró da Vó", "Zé", "Festa", "x|1", ear.decoder(), v -> true);
+        ear.g.close();
+        Phone p = new Phone(800, new HashMap<>(), null, true);
+        p.web = true;
+        String first = p.g.lib.songs.get(0).id, you = "{\"name\":\"Zeca\",\"diff\":1,\"ready\":false,\"online\":true,\"have\":%s,\"total\":%s}";
+        java.util.function.BiFunction<JSONArray, Integer, JSONObject> room = (list, me) -> new JSONObject().put("t", "room").put("room", "FOGO").put("you", me).put("key", "k").put("phase", "sala").put("song", list.getJSONObject(0).getString("id")).put("mode", "dupla").put("lanes", 5)
+            .put("list", list).put("pos", 0).put("players", new JSONArray().put(new JSONObject(String.format(you, "[]", 1200))).put(new JSONObject(String.format(you, "[]", 900))));
+        JSONArray one = new JSONArray().put(new JSONObject().put("id", first));
+        p.g.net.inbox.add(room.apply(one, 0)); p.step(16);
+        p.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); p.step(16); p.step(16);
+        p.shot("sala-bloco");
+        p.tap(620, 6 + 116); must(p.g.screen == Game.Screen.BLOCK, "abrir o bloco: " + p.g.screen);
+        p.shot("bloco");
+        p.tap(600, 54 + 12 + 97); p.step(16); p.shot("bloco-escolher");
+        p.tap(200, 54 + 14 + 19);
+        p.until(() -> p.g.block.asking != null, 16, "conferir a música"); p.shot("bloco-sim");
+        JSONObject card = p.g.block.asking;
+        must(card.getLong("size") == st.audio(it).length() && Card.clean(card, false) != null && card.getInt("ms") == it.length, "ficha: " + card);
+        must(p.g.block.size("a" + card.getString("file")) == 0, "ofereceu antes do sim");
+        p.said.clear(); p.tap(300, 233);
+        must(p.g.block.size("a" + card.getString("file")) == card.getLong("size") && p.g.block.read("a" + card.getString("file"), 1).length == Block.PIECE && p.g.block.read("a" + card.getString("file"), 999).length == 0, "ler os pedaços");
+        must(p.said.toString().contains("\"share\":true"), "aceitar a ligação: " + p.said);
+        p.said.clear();
+        p.g.net.inbox.add(room.apply(new JSONArray().put(card).put(one.get(0)), 0)); p.step(16);
+        String said = p.said.toString();
+        must(said.contains("\"k\":\"offer\"") && said.contains("a" + card.getString("file")), "oferta: " + said);
+        must(p.g.block.status(card).startsWith("esperando"), p.g.block.status(card));
+
+        // do outro lado: falta tudo; recebe, confere e apaga
+        final File kept = new File(out, "estudio-recebe");
+        for (File d : new File[] {new File(kept, "charts"), kept}) { File[] l = d.listFiles(); if (l != null) for (File f : l) f.delete(); }
+        studioDir = kept;
+        Phone q = new Phone(800, new HashMap<>(), null, true);
+        q.web = true;
+        q.g.net.inbox.add(room.apply(one, 1)); q.step(16);
+        q.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); q.step(16);
+        q.g.net.inbox.add(room.apply(new JSONArray().put(card).put(one.get(0)), 1)); q.step(16); q.step(16);
+        must(q.g.block.open().size() == 1, "falta uma");
+        q.shot("sala-falta");
+        q.tap(620, 6 + 116); q.shot("bloco-falta");
+        must(!q.said.toString().contains("\"f\":\"a" + card.getString("file")), "pediu antes do sim");
+        q.said.clear(); q.tap(600, 54 + 12 + 139);
+        must(q.said.toString().contains("\"k\":\"want\"") && q.said.toString().contains("\"share\":true"), "pedido: " + q.said);
+        String fa = "a" + card.getString("file"), fn = "n" + card.getString("chart");
+        byte[] all = p.g.block.read(fa, -1), bad = all.clone();
+        bad[5] ^= 1;
+        java.util.function.Consumer<byte[]> send = b -> { for (int i = 0; i * Block.PIECE < b.length; i++) must(q.g.block.write(fa, i, java.util.Arrays.copyOfRange(b, i * Block.PIECE, Math.min(b.length, (i + 1) * Block.PIECE))), "gravar"); };
+        send.accept(bad); must(!q.g.block.finish(fa), "arquivo adulterado aceito");
+        must(!q.g.block.write("../../x", 0, all) && !q.g.block.notes("n../x", "{}") && !q.g.block.write(fa, 400, new byte[9]), "nome ou tamanho de fora");
+        q.g.talk.said("{\"t\":\"files\",\"e\":\"part\",\"f\":\"" + fa + "\",\"done\":500000,\"size\":" + all.length + "}"); q.step(16);
+        must(q.g.block.status(card).startsWith("recebendo"), q.g.block.status(card)); q.shot("bloco-recebendo");
+        send.accept(all); must(q.g.block.finish(fa) && q.g.block.notes(fn, new String(p.g.block.read(fn, -1), "UTF-8")), "arquivo bom recusado");
+        q.g.talk.said("{\"t\":\"files\",\"e\":\"got\",\"f\":\"" + fa + "\"}"); q.step(16);
+        must(q.g.block.local.size() == 1 && q.g.block.missing().isEmpty(), "recebida");
+        q.g.net.inbox.add(new JSONObject("{\"t\":\"load\",\"song\":\"" + card.getString("id") + "\",\"diff\":3,\"lanes\":5,\"mode\":\"dupla\"}")); q.step(16);
+        for (long end = System.currentTimeMillis() + 5000; !fa.equals(q.snd.loaded) && System.currentTimeMillis() < end; Thread.sleep(10)) q.step(16);
+        must(fa.equals(q.snd.loaded), "carregar a recebida: " + q.snd.loaded);
+        q.until(() -> q.g.pending != null, 16, "avisar que carregou");        // a largada só vem depois do "carreguei"
+        q.g.net.inbox.add(new JSONObject().put("t", "go").put("at", q.g.net.now(false) + 100)); q.step(16);
+        q.until(() -> q.g.screen == Game.Screen.PLAY, 16, "tocar a recebida");
+        File dir = new File(q.cache(), "bloco");
+        must(dir.list().length == 2, "pasta: " + java.util.Arrays.toString(dir.list()));
+        q.g.pause(); must(dir.list().length == 0, "ficou no aparelho depois de sair: " + java.util.Arrays.toString(dir.list()));
+        q.step(16);
+        // o que chegou fica no Estúdio, e quem volta à sala não baixa de novo
+        List<Studio.Item> had = q.g.studio.list();
+        must(had.size() == 1 && had.get(0).tab.equals("Recebidas") && had.get(0).title.equals(card.getString("title")) && q.g.studio.audio(had.get(0)).length() == all.length, "guardada: " + had.size());
+        q.g.studio.receive(card, q.g.studio.audio(had.get(0)), q.g.studio.chart(had.get(0)));
+        must(q.g.studio.list().size() == 1, "duplicou");
+        must(new Studio(kept).list().size() == 1, "sumiu ao reabrir");
+        q.g.close();
+        studioDir = kept;
+        Phone z = new Phone(800, new HashMap<>(), null, true);
+        z.web = true;
+        z.g.net.inbox.add(room.apply(new JSONArray().put(card).put(one.get(0)), 1)); z.step(16);
+        z.until(() -> z.g.block.missing().isEmpty(), 16, "achar a guardada");
+        must(!z.said.toString().contains("\"f\":\"a" + card.getString("file")), "pediu de novo a que já tem");
+        // no seletor da sala, antes da primeira do jogo vem a última da pessoa: o aviso aparece ali, e ela entra no lugar da outra
+        z.g.net.inbox.add(room.apply(one, 0).put("same", false)); z.step(16);
+        z.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); z.step(16); z.step(16);
+        z.tap(256, 6 + 116); z.until(() -> z.g.block.asking != null, 16, "conferir a do seletor");
+        must(z.g.screen == Game.Screen.ROOM, "saiu da sala: " + z.g.screen);
+        z.said.clear(); z.tap(300, 233); z.step(16);
+        must(z.g.block.asking == null && z.g.block.from.containsKey(card.getString("id")), "escolha do seletor");
+        z.g.net.inbox.add(room.apply(new JSONArray().put(card), 0).put("same", true)); z.step(16); z.step(16);
+        z.shot("sala-minha");
+        // do outro lado, o botão principal recebe
+        studioDir = new File(out, "estudio-vazio-2");
+        Phone y = new Phone(800, new HashMap<>(), null, true);
+        y.web = true;
+        y.g.net.inbox.add(room.apply(new JSONArray().put(card), 1).put("same", true)); y.step(16);
+        y.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); y.step(16); y.step(16);
+        y.shot("sala-receber");
+        must(y.g.block.open().size() == 1, "falta a do seletor");
+        y.said.clear(); y.tap(520, 6 + 304); y.step(16);
+        must(y.g.block.open().isEmpty() && y.said.toString().contains("\"k\":\"want\""), "receber na sala: " + y.said);
+        y.g.close();
+        z.g.close(); p.g.close();
+        studioDir = null;
+        System.out.println("  ok   bloco: ficha, sim, oferta, pedaços conferidos, tocar a recebida e apagar ao sair");
+    }
+
+    static String cache = "cache";
+
     public static void main(String[] a) throws Exception {
         assets = new File(a[1]); out = new File(a[2]); out.mkdirs();
         try {
@@ -1171,6 +1328,7 @@ public final class Check {
                 case "sincronismo": sync(new File(new File(a[3]).getParentFile(), "sincronismo.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
+                case "bloco": block(new File(a[3]).getParentFile()); break;
                 case "relogio": clock(); break;
                 case "lan": lan(); lanScreens(); break;
                 case "anfitriao": {                         // só o anfitrião, até fecharem a entrada: tests/web_e2e.cjs liga a voz por ele
@@ -1185,6 +1343,7 @@ public final class Check {
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "entrada": entrance(); break;
+                case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;

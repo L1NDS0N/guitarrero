@@ -15,6 +15,17 @@ adb install "$APK" >/dev/null || { no "instalar"; exit 1; }
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -G 4M 2>/dev/null
 
+# Primeira abertura: a apresentação recebe a pessoa. Toca em Vamos tocar, Pular treino e Pular, como gente, e daqui em diante ela não volta
+read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')
+[ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
+canto() { # distância do meio (ou da direita, com "d") e altura, na medida do jogo (360 de alto) -> tela
+  adb shell input tap $(awk -v w="$W" -v h="$H" -v x="$1" -v y="$2" -v d="${3:-}" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; print int((d ? w : w / 2) + x * s), int(h / 2 + (y - 180) * s) }')
+}
+adb shell am start -n $P/.MainActivity >/dev/null; sleep 8; foto apresenta
+canto 94 310; sleep 3; foto treino
+canto -66 30 d; sleep 2; foto apresenta-musica
+canto -66 30 d; sleep 2; foto apresenta-pulada
+
 nosso() { # a queda desta linha é do jogo? No Android 5, o próprio comando am às vezes cai ao se encerrar
   local n; n=$(echo "$1" | sed -nE 's/^[^(]*\( *([0-9]+)\):.*/\1/p')
   [ -z "$n" ] || adb logcat -d -v time | tr -d '\r' | grep -E "Start proc $n:$P/|Start proc $P .*pid=$n |Process $P \(pid $n\)|Guitarrero *\( *$n\)|pid $n \($P\)|pid: $n, .*>>> $P <<<|\( *$n\): Process: $P," >/dev/null

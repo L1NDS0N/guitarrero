@@ -1,0 +1,29 @@
+{
+ "hello": {"title": "Chegue mais!", "text": "Traga a sua música, que a gente toca junto na beira da fogueira.", "go": "Vamos tocar", "skip": "Pular"},
+ "train": {
+  "beat": 500, "skip": "Pular treino", "good": "Isso!", "again": "Quase! Vamos de novo", "turn": "De lado as notas ficam maiores: vire o celular.",
+  "steps": [
+   {"name": "Apertar", "need": 3, "notes": [[2500, 0, 1], [3500, 0, 16], [4500, 0, 2], [5500, 0, 8]],
+    "touch": "Aperte quando a nota chegar no aro", "keys": "Aperte a letra quando a nota chegar no aro", "pad": "Aperte a cor quando a nota chegar no aro"},
+   {"name": "Segurar", "need": 1, "notes": [[2500, 1200, 2], [4750, 1200, 8]],
+    "touch": "Nota comprida: segure até a fita acabar", "keys": "Nota comprida: segure até a fita acabar", "pad": "Nota comprida: segure até a fita acabar"},
+   {"name": "Arrastar", "need": 1, "notes": [[2500, 0, 19], [4750, 0, 25]], "touch": "Aperte e arraste para onde a seta aponta"}
+  ]
+ },
+ "song": {"title": "Ponha a sua música", "text": "O jogo escuta e cria as notas para você tocar.", "go": "Escolher a música", "safe": "O arquivo não sai deste aparelho.", "house": "Tocar a da casa", "other": "Tente outra."},
+ "wait": {"title": "Tô escutando...", "text": "Já já sai. Deixe o jogo aberto.", "stop": "Cancelar"},
+ "ready": {"title": "Tá pronta!", "text": "Começa no @. Depois você muda.", "go": "Tocar agora", "list": "Ela já está em Jogo Rápido."},
+ "invite": {"title": "Falta a sua!", "text": "O jogo escuta e cria as notas.", "go": "Ponha a sua música", "more": "Ponha mais uma música"},
+ "option": "Ver a apresentação de novo",
+ "ok": "Entendi",
+ "tips": {
+  "wifi": ["Estão na mesma Wi-Fi?", "Toquem em dupla, mesmo sem internet. Um abre a sala, o outro acha."],
+  "letras": ["Cada um na sua casa?", "Um cria a sala e manda as quatro letras. O outro entra com elas."],
+  "bloco": ["Toquem a sua música", "Em Música, as suas também estão lá. A escolhida vai direto para o outro aparelho."],
+  "voz": ["Dá para conversar", "Em Voz, ligue o microfone e escolha um filtro para a sua."],
+  "acorde": ["Ouviu acorde errado?", "Pause a música e toque em Acorde errado? para trocar."],
+  "disco": ["Já dá um disco!", "Com as suas músicas, o jogo monta um disco de PlayStation 1."],
+  "opcoes": ["Do seu jeito", "Letra, acordes, vibração e luzes: ligue só o que ajuda você."],
+  "controle": ["Vi o seu controle", "As cores são L2, L1, R1, R2 e X. Select solta o fogo azul."]
+ }
+}

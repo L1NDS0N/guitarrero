@@ -41,6 +41,7 @@ final class WebEar {
     private final CountDownLatch end = new CountDownLatch(1);
     private volatile String out, code = "rede";
     private volatile boolean stopped;
+    private int tenth = -1;                                 // o andamento vai para o registro de 10 em 10%
     private WebView web;                                    // só na thread da tela
 
     private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, Studio.Says says) { this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; }
@@ -76,7 +77,7 @@ final class WebEar {
         web.setFocusable(false);
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public String job() throws JSONException { return new JSONObject().put("want", new JSONArray(want)).put("lead", Studio.LEAD).toString(); }
-            @JavascriptInterface public boolean at(double v, String text) { if (!stopped && !says.at((float) v, text)) { stopped = true; end.countDown(); } return !stopped; }
+            @JavascriptInterface public boolean at(double v, String text) { if ((int) (v * 10) != tenth) Log.i(TAG, "OUVIDO " + (tenth = (int) (v * 10)) * 10 + "% " + text); if (!stopped && !says.at((float) v, text)) { stopped = true; end.countDown(); } return !stopped; }
             @JavascriptInterface public void done(String s) { out = s; end.countDown(); }
             @JavascriptInterface public void fail(String s) { code = s; end.countDown(); }
         }, "app");

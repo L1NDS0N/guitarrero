@@ -120,6 +120,9 @@ Para tocar as suas músicas, copie o conteúdo de `build/celular` por USB para
 
 **Na mesma Wi-Fi, no Android:** um celular abre a sala, o outro a encontra sozinho. Não precisa de internet.
 
+**As suas músicas na sala:** toque em **Bloco**, depois em **Mais uma música**. Quem tem a música aceita enviar, a outra pessoa toca em **Receber**,
+e ela vai direto de um aparelho para o outro. Some ao sair da sala. Envie só o que você pode compartilhar.
+
 **Pela internet:** precisa do servidor no ar; veja o fim desta parte.
 
 A web e o Android entram na mesma sala, com um código de quatro letras como FOGO ou SACI. O nome e o rosto já vêm
@@ -160,7 +163,7 @@ quatro dificuldades, com 2, 4, 5 e 6 trilhas. Depois, mude o nome, o artista, a 
 |---|---|
 | <img src="docs/estudio-web.png" alt="Estúdio na web, com duas músicas e a aba de cada uma"> | <img src="docs/estudio-android.png" alt="Estúdio no Android, com a lista e os botões de nome, artista, aba e ordem"> |
 
-- A música não sai do aparelho: nada é enviado. Limpar os dados do navegador ou do app apaga as músicas.
+- A música não sai do aparelho, a não ser que você a ponha no bloco de uma sala. Limpar os dados do navegador ou do app apaga as músicas.
 - Música guardada por uma versão antiga do jogo? **Refazer as notas** escuta de novo com o gerador de agora, sem perder as de antes: **Voltar às notas de antes** traz tudo como estava. Os dois zeram os recordes da música.
 - Acorde errado? Pause a música na hora em que ele toca, abra "Acorde errado?" e escolha o certo.
 - **Disco de PS1:** na web, "Baixar para PS1" monta a imagem com as músicas que você marcar, até 98 minutos. Vem um `.zip` com `.bin` e `.cue`. O disco ocupa uns 10 MB por minuto; para os cheios, use um computador.

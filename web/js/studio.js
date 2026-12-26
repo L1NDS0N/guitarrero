@@ -1,4 +1,4 @@
-// Estúdio: músicas da própria pessoa, convertidas e guardadas só neste navegador (IndexedDB). Nada é enviado.
+// Estúdio: músicas da própria pessoa, convertidas e guardadas só neste navegador (IndexedDB). Só sai daqui a que a pessoa puser no bloco de uma sala (block.js).
 import { RATE, GEN } from './transcribe.js';
 import { blank, check, counts } from './edit.js';
 import { zip, unzip } from './disc.js';

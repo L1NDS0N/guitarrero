@@ -7,23 +7,24 @@ const WORDS = ('FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXZ', MODES = ['dupla', 'duelo'], POWERS = ['breu', 'corda', 'susto'];
 const MAX_ROOMS = 500;
 
+/** Quatro letras que ainda não estão em uso no mapa. */
+export function newCode(taken) {
+  const free = WORDS.filter(w => !taken.has(w));
+  if (free.length) return free[randomInt(free.length)];
+  for (;;) {
+    const c = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+    if (!taken.has(c)) return c;
+  }
+}
+
 export class Rooms {
   constructor({ grace = 20000, loadMs = 60000, countdown = 3500, saveScore = async () => null } = {}) {
     Object.assign(this, { grace, loadMs, countdown, saveScore, all: new Map() });
   }
 
-  #code() {
-    const free = WORDS.filter(w => !this.all.has(w));
-    if (free.length) return free[randomInt(free.length)];
-    for (;;) {
-      const c = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
-      if (!this.all.has(c)) return c;
-    }
-  }
-
   create(conn, name, pic) {
     if (this.all.size >= MAX_ROOMS) return conn.err('cheio', 'O quintal está lotado. Tente daqui a pouco.');
-    const r = { code: this.#code(), phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 5, same: false, players: [], timer: null };
+    const r = { code: newCode(this.all), phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 5, same: false, players: [], timer: null };
     this.all.set(r.code, r);
     this.#enter(r, conn, name, pic);
   }

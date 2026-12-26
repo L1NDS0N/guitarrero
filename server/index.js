@@ -9,15 +9,16 @@ import { Ice } from './ice.js';
 import { Rooms } from './rooms.js';
 import { MAX_SIGNAL, clean, fits } from './signal.js';
 import { songs, validSong, validResult, LEAD } from './songs.js';
+import { Week } from './week.js';
 
 const PER_IP = 20, RATE = 40, MAX = 2048;             // conexões por endereço; mensagens por segundo; bytes de cada uma, fora a sinalização
 export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim() : '';
 const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : undefined;      // chave de um rosto do jogo; quem recebe troca a desconhecida pelo primeiro
 
-export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, cup, ...room } = {}) {
+export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, cup, week, ...room } = {}) {
   db ??= await openDb();
-  const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map(), accounts = new Accounts(db.raw, limits), cups = new Cups({ rooms, db, ...cup });
-  await cups.load().catch(e => console.error('torneio:', e.message));
+  const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map(), accounts = new Accounts(db.raw, limits), cups = new Cups({ rooms, ...cup }), weeks = new Week({ db, ...week });
+  await weeks.load().catch(e => console.error('semana:', e.message));
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (q, r) => {
     if (q.url.startsWith('/conta/')) return accounts.handle(q, r);
     const ok = q.url === '/health' || q.url === '/';
@@ -31,7 +32,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     const n = (ips.get(ip) ?? 0) + 1;
     ips.set(ip, n);
     const conn = {
-      ip, room: null, player: null, cup: null, solo: null, count: 0, since: Date.now(),
+      ip, room: null, player: null, cup: null, seat: null, week: null, solo: null, count: 0, since: Date.now(),
       send: m => { if (ws.readyState === 1 && ws.bufferedAmount < 1e5) ws.send(JSON.stringify(m)); },
       err: (code, text) => conn.send({ t: 'err', code, text }),
       close: () => ws.close(4000, 'outra conexão'),
@@ -39,7 +40,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     ws.on('error', () => {});
-    ws.on('close', () => { rooms.drop(conn); cups.drop(conn); const k = ips.get(ip) - 1; if (k > 0) ips.set(ip, k); else ips.delete(ip); });
+    ws.on('close', () => { rooms.drop(conn); cups.drop(conn); weeks.unwatch(conn); const k = ips.get(ip) - 1; if (k > 0) ips.set(ip, k); else ips.delete(ip); });
     if (n > PER_IP) return ws.close(4008, 'conexões demais');
     ws.on('message', async raw => {
       const now = Date.now();
@@ -79,13 +80,20 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
         if (r?.players.length === 2 && !r.cup) conn.send({ t: 'ice', ...await ice.for(r) });
         return;
       }
-      case 'cups': return m.on === false ? cups.unwatch(conn) : cups.watch(conn);
-      case 'cup-enter': {
-        const name = cleanName(m.name);
-        return name.length < 2 ? conn.err('nome', 'O nome precisa ter de 2 a 20 letras.') : cups.enter(conn, name, cleanPic(m.pic), m.key);
+      case 'cup-new': case 'cup-enter': {
+        const name = cleanName(m.name), pic = cleanPic(m.pic);
+        if (name.length < 2) return conn.err('nome', 'O nome precisa ter de 2 a 20 letras.');
+        return m.t === 'cup-new' ? cups.create(conn, name, pic) : cups.enter(conn, name, pic, m.code, m.key);
       }
       case 'cup-out': return cups.out(conn);
-      case 'cup-top': return cups.top(conn, m.ever === true);
+      case 'cup-set': case 'cup-go': case 'cup-again': return cups.handle(conn, m);
+      case 'cup-top': return weeks.top(conn, m.ever === true);
+      case 'week': return m.on === false ? weeks.unwatch(conn) : weeks.watch(conn, m.key);
+      case 'week-go': {
+        const name = cleanName(m.name);
+        return name.length < 2 ? conn.err('nome', 'O nome precisa ter de 2 a 20 letras.') : weeks.go(conn, m, name, cleanPic(m.pic));
+      }
+      case 'week-end': return weeks.end(conn, m);
       default: return rooms.handle(conn, m);
     }
   }
@@ -93,8 +101,8 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
   const timer = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, beat);
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, ok); });
   return {
-    port: server.address().port, rooms, cups, accounts,
-    async close() { clearInterval(timer); accounts.close(); rooms.close(); await cups.close(); for (const ws of wss.clients) ws.terminate(); wss.close(); await new Promise(ok => server.close(ok)); db.close(); },
+    port: server.address().port, rooms, cups, weeks, accounts,
+    async close() { clearInterval(timer); accounts.close(); rooms.close(); cups.close(); weeks.close(); for (const ws of wss.clients) ws.terminate(); wss.close(); await new Promise(ok => server.close(ok)); db.close(); },
   };
 }
 

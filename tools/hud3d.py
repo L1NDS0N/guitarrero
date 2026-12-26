@@ -834,7 +834,7 @@ def dusk(view):
 
 
 def person(g, kind):
-    """Boneco de costas para nós: tronco e ombros de pano, cabeça de madeira, cabelo ou chapéu de palha."""
+    """Boneco de costas para nós, sentado num tamborete: tronco e ombros de pano, cabeça de madeira, cabelo ou chapéu de palha."""
     shirt = {"chapeu": (.30, .235, .16), "coque": (.26, .035, .11), "menina": (.05, .13, .30)}[kind]
     skin, hair = wood((.27, .115, .045), .5), wood((.030, .017, .012), .6, 2.2)
 
@@ -846,11 +846,26 @@ def person(g, kind):
         wire(nt, (at, t.inputs["Vector"]), (at, n.inputs["Vector"]), (t.outputs["Fac"], r.inputs[0]), (r.outputs[0], m.inputs[2]), (m.outputs[0], b.inputs["Base Color"]), (n.outputs["Fac"], bp.inputs["Height"]), (bp.outputs[0], b.inputs["Normal"]))
         b.inputs["Roughness"].default_value = .95
     cloth_ = material(f"weave{kind}", weave)
-    body = turned(smooth([(.02, 1.02), (.22, 1.01), (.62, .90), (.74, .62), (.70, .1), (.74, -.9)]), cloth_, (0, 0, 0), g)
+    body = turned(smooth([(.02, 1.02), (.22, 1.01), (.62, .90), (.74, .62), (.66, .1), (.70, -.32), (.01, -.36)]), cloth_, (0, 0, 0), g)
     body.scale = (1, .62, 1)
     for s in (-1, 1):
-        a = turned(smooth([(.01, .14), (.17, .10), (.20, -.2), (.17, -1.2)]), cloth_, (s * .72, .02, .72), g, 24)
+        a = turned(smooth([(.01, .14), (.17, .10), (.20, -.2), (.16, -.86), (.01, -.90)]), cloth_, (s * .72, .02, .72), g, 24)
         a.rotation_euler = (0, -s * .13, 0)
+    seat = wood((.30, .15, .065), .6)
+    turned(smooth([(.01, .06), (.74, .06), (.79, .0), (.74, -.07), (.01, -.07)]), seat, (0, 0, -.50), g).scale = (1, .7, 1)
+    for s in (-1, 1):
+        for y in (-.30, .34):
+            limb((s * .50, y, -.52), (s * .64, y * 1.3, -1.56), .12, .12, seat, g, .02)
+        limb((s * .56, -.34, -1.12), (s * -.56, -.34, -1.12), .07, .07, seat, g, .02) if s > 0 else None
+    if kind == "chapeu":                                        # calça e sandália, por trás do tamborete
+        for s in (-1, 1):
+            limb((s * .30, .42, -.45), (s * .28, .55, -1.45), .30, .30, flat((.05, .06, .10)), g, .10)
+            box(.24, .46, .10, seat, (s * .28, .50, -1.50), g, .04)
+    else:                                                       # saia rodada, caída por cima do assento
+        ang, k = np.linspace(0, 2 * PI, 96, endpoint=False), 7
+        rings = [(.68, -.22, 0), (.80, -.42, .01), (.86, -.70, .04), (.92, -1.02 if kind == "coque" else -.86, .07)]
+        v = [(math.cos(t) * (r + w * math.cos(t * 13)), math.sin(t) * (r + w * math.cos(t * 13)) * .72, z) for r, z, w in rings for t in ang]
+        mesh(v, [[i * 96 + j, i * 96 + (j + 1) % 96, (i + 1) * 96 + (j + 1) % 96, (i + 1) * 96 + j] for i in range(3) for j in range(96)], cloth_, g)
     turned([(.17, .9), (.15, 1.25)], skin, (0, 0, 0), g, 24)
     turned(smooth([(.27, 0), (.23, .06), (.19, .10)]), cloth_, (0, 0, .95), g, 24)            # gola
     head = turned(smooth([(.01, -.42), (.22, -.40), (.36, -.16), (.37, .14), (.26, .36), (.01, .42)]), skin if kind == "chapeu" else hair, (0, 0, 1.56), g)
@@ -897,7 +912,7 @@ PARTS |= {f"Z_HEAD{i}": (ZE, ze_head, k) for i, k in enumerate(FACES)} | {f"Z_AR
 PARTS |= {f"Z_{k.upper()}": (ZE, ze_bottle, k) for k in ("glass", "lit", "liquid", "shine")}
 PARTS |= {"T_TENT": (TENT, tent)}
 HOUSE = dict(size=(330, 330), eye=(0, -26, 2.6), at=(0, 0, 1.72), mm=196, night="casa")
-CROWD = dict(size=(200, 236), eye=(0, -12, 2.5), at=(0, 0, 1.12), mm=152, night="gente")
+CROWD = dict(size=(200, 350), eye=(0, -12, 2.5), at=(0, 0, .42), mm=102.5, night="gente")
 PARTS |= {"T_HOUSE0": (HOUSE, house, 3.9, 2.9, (.10, .27, .20), (.62, .56, .44), ((-1.15, "acesa"), (.95, "porta")), False),
           "T_HOUSE1": (HOUSE, house, 3.6, 2.6, (.46, .10, .055), (.60, .52, .40), ((-1.05, "porta"), (.95, "janela")), True),
           "T_HOUSE2": (HOUSE, house, 3.3, 3.3, (.13, .22, .42), (.64, .58, .48), ((-.85, "porta"), (.85, "acesa")), False),

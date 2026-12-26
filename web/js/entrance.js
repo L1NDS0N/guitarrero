@@ -28,7 +28,7 @@ const HOUSES = [[-486, 2], [-388, 3], [-268, 1], [-162, 0], [44, 3], [164, 2], [
 const CROWD = [[0, -118, 1, 0.92, 2], [1, -46, 0.95, 0.94, 2], [2, 40, 1, 0.9, 2], [0, 122, 0.9, 0.93, 2],                      // figura, x, tamanho, altura, fila
   [1, -212, 1.7, 1.12, 1], [0, -96, 1.75, 1.18, 1], [2, 12, 1.7, 1.2, 1], [1, 104, 1.7, 1.17, 1], [0, 216, 1.7, 1.12, 1],
   [0, -196, 3.1, 1.62, 0], [1, 178, 3.2, 1.6, 0]];
-const SIZE = [[72, 87], [66, 83], [54, 60]], SHIRT = ['#0c0b0d', '#0a0409', '#040811'];
+const SIZE = [[68, 133], [62, 124], [51, 95]];
 
 function plaza(c, e) {
   const t = hudMarks.T, x0 = -side(), w = W + 2 * side(), k = soft(e, 0, 1650), into = soft(e, 1500, 2100), tw = mix(mix(176, 372, k), 1500, into * into);
@@ -50,14 +50,7 @@ function plaza(c, e) {
   const f = c.createLinearGradient(0, floor, 0, H);
   f.addColorStop(0, '#2a1a1a'); f.addColorStop(1, '#0a0608');
   c.fillStyle = f; c.fillRect(x0, floor, w, H - floor);
-  for (let r = 0; r < 9; r++) {                             // calçamento de pedra, mais claro perto da tolda
-    const z = r / 9, y = floor + 5 + (H - floor) * z * (0.45 + 0.55 * z), a = (5 + 15 * z) * far;
-    for (let x = cx - Math.ceil((cx - x0) / a / 2.3) * a * 2.3 + (r & 1) * a * 1.15; x < x0 + w + a; x += a * 2.3) {
-      const near = Math.max(0, 1 - Math.abs(x - cx) / (tw * 1.3)), l = near * near;
-      c.fillStyle = `rgb(${34 + 74 * l | 0},${25 + 32 * l | 0},${30 + 4 * l | 0})`;
-      c.beginPath(); c.ellipse(x, y, a, a * 0.3, 0, 0, 7); c.fill();
-    }
-  }
+  bit(c, 'GROUND', cx - 450 * far, floor, 900 * far, 131 * far);
   c.globalCompositeOperation = 'lighter';
   glow(c, cx, ground, tw * 0.9, '255,120,40', 0.20);
   for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {      // varal de lâmpadas
@@ -70,7 +63,6 @@ function plaza(c, e) {
     const near = [2.3, 1.35, 0.8][row], z = 1 + (tw / 176 - 1) * near * 0.62, [a, b] = SIZE[id], s = size * z * 0.92, u = cx + x * z * (row === 0 ? 1.12 : 1), v = 190 + (y - 0.62) * 150 + (z - 1) * [78, 62, 40][row];
     if (v > H + 6) continue;
     bit(c, `T_CROWD${id}`, u - a * s / 2, v, a * s, b * s);
-    if (v + b * s < H) { c.fillStyle = SHIRT[id]; c.fillRect(u - a * s * 0.49, v + b * s - 1, a * s * 0.98, H - v - b * s + 1); }
   }
 }
 

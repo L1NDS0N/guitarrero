@@ -143,11 +143,40 @@ def pieces():
     return out
 
 
+def ground():
+    """Calçamento de pedra em perspectiva, cada pedra de um tamanho, com a luz da tolda caindo no meio."""
+    w, h = 1300, 190
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    z = 260 / (y + 34)                                          # distância de cada linha do chão
+    gx, gy = (x - w / 2) * z / 46, z * 7.2
+    rd = np.random.default_rng(5)
+    jit, tone = rd.uniform(.02, .98, (256, 256, 2)), rd.uniform(0, 1, (256, 256))
+    near, second, who = np.full((h, w), 9.), np.full((h, w), 9.), np.zeros((h, w))
+    ix, iy = np.floor(gx).astype(int), np.floor(gy).astype(int)
+    for i in (-2, -1, 0, 1, 2):
+        for j in (-2, -1, 0, 1, 2):
+            a, b = ix + i, iy + j
+            p = jit[a % 256, b % 256]
+            d = np.hypot(a + p[..., 0] - gx, b + p[..., 1] - gy)
+            closer = d < near
+            second = np.where(closer, near, np.minimum(second, d))
+            who, near = np.where(closer, tone[a % 256, b % 256], who), np.where(closer, d, near)
+    top = ((second - near) / .30).clip(0, 1)                    # 0 na junta de barro, 1 no alto da pedra
+    top = top * top * (3 - 2 * top)
+    far = (y / 60).clip(.25, 1)
+    light = .62 + .38 * top + (np.roll(top, 2, 0) - np.roll(top, -1, 0)) * -.55 * far      # a luz vem do fundo: clareia a beirada de lá
+    pool = np.exp(-((x - w / 2) / 330) ** 2 - (y / 120) ** 2)[..., None]
+    c = (np.array([26, 21, 32]) * (1 - pool) + np.array([148, 78, 40]) * pool) * ((.55 + .75 * who) * (.35 + .65 * top) * light)[..., None]
+    c *= (1 - .55 * (y / h))[..., None] * (1 + .10 * blur(rd.normal(0, 1, (h, w)), 1.2) * 3)[..., None]
+    edge = ((h - y) / 8).clip(0, 1)
+    return Image.fromarray(np.dstack([c, edge * 255]).clip(0, 255).astype(np.uint8), "RGBA")
+
+
 def main(out, small=1, quality=86):
     """small: divide os pontos (o Android usa 2)."""
     raw = json.loads((ROOT / "assets/raw/hud3d.json").read_text())
     sheet3d = Image.open(ROOT / "assets/raw/hud3d.webp").convert("RGBA")
-    art = pieces()
+    art = pieces() | {"GROUND": ground()}
     art |= {n: sheet3d.crop((x, y, x + w, y + h)) for n, (x, y, w, h) in raw["pos"].items()}
     tx, ty = raw["at"].pop("T_TENT")                            # a tolda sai menor e com a luz da noite; o vão da cortina vai em frações dela
     im = art["T_TENT"]
@@ -162,7 +191,7 @@ def main(out, small=1, quality=86):
             hot = ((a[..., 0] - 205) / 40).clip(0, 1)[..., None]           # a janela acesa não perde a luz
             a[..., :3] *= np.array([.62, .60, .72]) * (1 - hot) + hot
         else:
-            a[..., :3] *= (1.12 - .80 * np.linspace(0, 1, a.shape[0]) ** 1.5)[:, None, None]
+            a[..., :3] *= (1.12 - .66 * np.linspace(0, 1, a.shape[0]) ** 1.3)[:, None, None]
         art[n] = Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
     a = np.array(art["Z_LIT"]).astype(float)                      # o clarão azulado é só o contorno: o miolo deixa ver a cachaça
     core = (blur((a[..., 3] > 20).astype(float), 7) - .62).clip(0, .3) / .3

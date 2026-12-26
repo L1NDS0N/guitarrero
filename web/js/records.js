@@ -1,0 +1,131 @@
+// Recordes de uma música: Meu, Da turma e Global (só as do projeto, no servidor). Guarda as marcas em localStorage e troca as da turma pela
+// ligação direta, nunca pelo servidor. É RecordsScreen.java, que troca também na sala da Wi-Fi.
+import * as S from './scores.js';
+import { starsOf } from './game.js';
+import { wear } from './perfil.js';
+const $ = s => document.querySelector(s), STORE = 'guitarrero-marcas';
+const node = (tag, text = '', cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+const today = () => S.dayOf(Date.now(), new Date().getTimezoneOffset());
+
+export class Records {
+  /** songs(), diffs, lanes: do catálogo; map(s): "id~rev.instrumento"; best(chave): recorde guardado; chart(s): as notas; me(): [nome, rosto]; net(): a conexão, ou null sem servidor. */
+  constructor(o) {
+    Object.assign(this, o, { tab: 0, two: 0, ids: new Map(), at: '', letters: 0, turn: 0 });
+    let text = '';
+    try { text = localStorage[STORE] ?? ''; } catch { /* navegação privada */ }
+    this.book = S.read(text, today());
+    this.tabs = [...document.querySelectorAll('#ranking-abas button')];
+    this.tabs.forEach((b, i) => {
+      b.onclick = () => { this.tab = i; this.#look(); };
+      b.onkeydown = e => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!by) return; e.preventDefault(); const l = this.tabs.filter(t => !t.hidden), t = l[(l.indexOf(b) + by + l.length) % l.length]; t.click(); t.focus(); };
+    });
+    $('#ranking-musica').onchange = e => { this.song = this.songs().find(s => s.id === e.target.value); this.#look(); };
+    $('#ranking-diff').onclick = () => { this.diff = (this.diff + 1) % 4; this.#look(); };
+    $('#ranking-cordas').onclick = () => { this.cords = this.lanes[(this.lanes.indexOf(this.cords) + 1) % this.lanes.length]; this.#look(); };
+    $('#ranking-jeito').onclick = () => { this.two = 1 - this.two; this.#look(); };
+    $('#fechar-ranking').onclick = () => $('#ranking').close();
+  }
+  #save() { try { localStorage[STORE] = JSON.stringify(this.book); } catch { /* sem espaço: vale nesta visita */ } }
+  #where(s, diff, lanes) { return `${this.map(s)}/${diff}/${lanes}`; }
+  #tidy(id, at, most, old) {
+    S.sweep(this.book, this.songs().filter(x => x.own).map(this.map));
+    if (old) S.older(this.book, id, at, old.score, old.pct ?? 0, old.stars, most);
+  }
+
+  /* ------------------------------------------ partida */
+
+  /** Fim de uma partida sozinha; old: o recorde de antes dela. Devolve a festa. */
+  async solo(song, chart, { diff, lanes, score, pct, stars, failed }, old) {
+    const notes = S.pick(chart, diff, lanes), id = await S.print(notes, diff, lanes), most = S.cap(notes), at = this.#where(song, diff, lanes);
+    this.#tidy(id, at, most, old);
+    const had = !!old || S.rows(this.book, id, false, 0, ['', ''], most).length > 0, crew = Math.max(0, ...S.rows(this.book, id, true, 0, ['', ''], most).filter(r => !r[7]).map(r => r[2]));
+    if (!failed && score > 0) S.mine(this.book, id, at, [score, pct, stars, 0, today()]);
+    this.#save();
+    return S.cheer(score, old?.score ?? 0, had, crew, failed);
+  }
+
+  /* ------------------------------------------ sala */
+
+  /** A sala de agora: gente nova recebe as minhas marcas quando a ligação direta abrir. */
+  room(m) {
+    const p = m?.players[1 - m.you], at = p ? m.room + m.key + p.name : '';
+    if (at !== this.at) { this.at = at; this.letters = 0; }
+    this.other = p;
+  }
+  /** Notícia da ligação direta (share.js). */
+  news(t, m, share) {
+    if (t === 'open') return share.tell(S.tell(this.book));
+    const l = this.other && ++this.letters <= S.LETTERS && S.heard(m.l, today());
+    if (!l) return;
+    for (const [id, ...r] of l) S.friend(this.book, id, this.other.name, this.other.pic ?? '', r);
+    this.#save();
+  }
+  /** Resultado da sala (diffs: a minha dificuldade e a da outra pessoa): a marca de cada um entra na hora, mesmo que o aparelho da outra pessoa seja de uma versão antiga. */
+  async result(m, chart, diffs, lanes, robot) {
+    if (!chart || m.failed) return;
+    for (const [i, p] of m.players.entries()) {
+      const me = i === m.you, diff = diffs[me ? 0 : 1];
+      if (p.left || p.failed || p.pct === null || me && robot) continue;
+      const notes = S.pick(chart, diff, lanes), id = await S.print(notes, diff, lanes), r = [p.score, p.pct, starsOf(p.pct), 1, today()];
+      if (p.score <= 0 || p.score > S.cap(notes)) continue;
+      if (me) S.mine(this.book, id, '', r); else S.friend(this.book, id, p.name, p.pic ?? '', r);
+    }
+    this.#save();
+  }
+
+  /* ------------------------------------------ tela */
+
+  open(song, diff, lanes) {
+    const box = $('#ranking-musica'), all = this.songs(), own = all.filter(s => s.own), group = node('optgroup');
+    this.song = song ?? all[0]; this.diff = diff; this.cords = lanes;
+    if (!this.song) return;
+    group.label = 'Minhas Músicas'; group.append(...own.map(s => new Option(s.title, s.id)));
+    box.replaceChildren(...all.filter(s => !s.own).map(s => new Option(s.title, s.id)), ...own.length ? [group] : []);
+    box.value = this.song.id;
+    $('#ranking').showModal();
+    this.#look();
+    this.tabs[this.tab].focus();
+  }
+  async #look() {
+    const world = !!this.net() && !this.song.own, s = this.song, turn = ++this.turn, say = t => { $('#ranking-vazio').textContent = t; };
+    if (this.tab === 2 && !world) this.tab = 0;
+    this.tabs[2].hidden = !world;
+    this.tabs.forEach((b, i) => { b.setAttribute('aria-selected', i === this.tab); b.tabIndex = i === this.tab ? 0 : -1; });
+    $('#ranking-folha').setAttribute('aria-labelledby', this.tabs[this.tab].id);
+    $('#ranking-diff').textContent = this.diffs[this.diff]; $('#ranking-cordas').textContent = `${this.cords} cordas`;
+    $('#ranking-jeito').textContent = this.two ? 'A dois' : 'Sozinho'; $('#ranking-jeito').hidden = this.tab === 2;
+    $('#ranking-lista').replaceChildren();
+    say('');
+    if (this.tab === 2) {
+      say('Buscando... Se o servidor estava dormindo, leva até um minuto.');
+      return this.net().ask({ t: 'top', song: s.id, diff: this.diff, lanes: this.cords });
+    }
+    if (!s.notes[this.diff]) return say('Esta música não tem notas nesta dificuldade.');
+    const { diff, cords } = this, at = this.#where(s, diff, cords);
+    try {
+      if (!this.ids.has(at)) { const n = S.pick(await this.chart(s), diff, cords); this.ids.set(at, [await S.print(n, diff, cords), S.cap(n)]); }
+    } catch { if (turn === this.turn) say('Esta música não abriu.'); return; }
+    if (turn !== this.turn) return;
+    const [id, most] = this.ids.get(at);
+    this.#tidy(id, at, most, this.best(at));
+    this.#draw(S.rows(this.book, id, this.tab === 1, this.two, this.me(), most));
+  }
+  #draw(l) {
+    const crew = this.tab === 1, now = today(), mates = l.filter(r => !r[7]).length;
+    $('#ranking-lista').replaceChildren(...l.map(([name, pic, score, pct, stars, , day, you], i) => {
+      const r = node('tr', '', crew && you ? 'eu' : ''), who = node('th');
+      if (crew) who.append(wear(node('span'), pic), `${name}${you ? ' (você)' : ''}`);
+      else { who.textContent = '★'.repeat(stars); who.setAttribute('aria-label', `${stars} estrelas`); }
+      r.append(node('td', `${i + 1}º`), who, node('td', score.toLocaleString('pt-BR')), node('td', pct ? `${pct}%` : ''), node('td', S.when(day, now)));
+      return r;
+    }));
+    const old = !this.two && this.best(this.#where(this.song, this.diff, this.cords))?.stars;
+    $('#ranking-vazio').textContent = crew ? (mates ? '' : `${S.EMPTY[1]} As marcas chegam de quem entra numa sala com você.`) : l.length ? '' : old ? S.stale(old) : S.EMPTY[0];
+  }
+  /** Os primeiros lugares, do servidor. Resposta atrasada de outra escolha não vale. */
+  top(m) {
+    if (this.tab !== 2 || m.song !== this.song?.id || m.diff !== this.diff || m.lanes !== this.cords) return;
+    $('#ranking-lista').replaceChildren(...m.list.map((p, i) => { const r = node('tr'); r.append(node('td', `${i + 1}º`), node('th', p.name), node('td', p.score.toLocaleString('pt-BR'))); return r; }));
+    $('#ranking-vazio').textContent = m.list.length ? '' : 'Ninguém tocou assim ainda. O primeiro lugar está livre!';
+  }
+}

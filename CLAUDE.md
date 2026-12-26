@@ -115,4 +115,6 @@ Game Stick Lite M8. Tema: família em volta da fogueira, folclore brasileiro, co
 - `tests/run_e2e.sh` autoplay + `human.py` (aperta botões), `card.py` (Memory Card), `pipeline_test.py` + RetroArch; `tests/mosaic.py` junta fotos
 - `.github/workflows/build.yml` + `tools/next_version.sh`: release automática na `main` pelos prefixos dos commits
 - `tests/headless.py` frontend libretro mínimo: roteiro de botões, screenshots, TTY
+- Editor de notas do Estúdio: `web/js/editor.js` = `Editor.java` (linha do tempo, uma faixa por assunto, botões, teclas e controle); o que cada gesto faz está em `desk.js` = `Desk.java`, sem tela nem som, por cima de `edit.js`, e o roteiro de `tests/edit_test.mjs` confere os dois passo a passo.
+  Edita só o instrumento em uso: na web, `saveNotes` recebe `rev` e `part` e recusa (`mudou`) se outra janela trocou notas ou instrumento. Em branco não separa a banda: só batidas e acordes. "Testar daqui" é a partida de sempre com `trial`, sem entrada, recorde nem ranking
 - Textos em C usam Latin-1 (`\xEA` = ê), igual à fonte e ao `SONGS.BIN`.

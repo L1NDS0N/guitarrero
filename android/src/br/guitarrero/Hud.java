@@ -192,8 +192,8 @@ final class Hud {
         a.piece("Z_STILL", 0, 0, 1);
         a.light("BONFIRE" + Math.floorMod((int) (now / 110), 6), fire[0] - 19, fire[1] - 38, 38, 46);
         a.piece("Z_BODY", 0, 0, 1);
-        for (int i = 0; i < 2; i++) {                       // o joelho fica na beirada da tábua; a canela é que balança
-            a.c.save(); a.c.translate(i * (mark("Z.legs")[0] - knee[0]) * 2, 0);
+        for (int i = 0; i < 2; i++) {                       // uma de cada lado do tronco; o joelho fica na beirada da tábua, a canela é que balança
+            a.c.save(); a.c.translate(mark("Z.leg" + i)[0] - knee[0], 0);
             turned("Z_LEG", knee, ang - swing * 2.1 * Math.sin(props.phase - (i == 0 ? 0.7 : 1)));
             a.c.restore();
         }
@@ -252,7 +252,7 @@ final class Hud {
             rope(u + s * 0.2f, 28, u + s * 0.2f, y + 3, 1.6f); rope(u + s * 0.8f, 28, u + s * 0.8f, y + 3, 1.6f);
             a.bit("SLOT", u, y, s, s); a.spr(power(p.powers.get(i)), u + s * 0.13f, y + s * 0.13f, s * 0.74f, s * 0.74f);
         }
-        if (!p.powers.isEmpty() && t % 900 < 600) a.bit("USE", x - 52, y + 53, 54, 20);
+        if (!p.powers.isEmpty() && t % 900 < 600) a.bit("DALE", x - 52, y + 53, 54, 20);
     }
 
     /** Placar da outra pessoa da sala. Falando com filtro, valem o rosto e o nome dele. */
@@ -296,7 +296,7 @@ final class Hud {
         if (bar) bar(p, now, len); else fuse(now, len);
         if (fall >= 1 && open >= 1) a.bit("PAUSE", vw - PAUSE_X - 19, PAUSE_Y - 19, 38, 38);
     }
-    private void use(float x, float y) { a.glow(x + 27, y + 10, 44, 0x145adc, 0.6f); a.bit("USE", x, y, 54, 20); }
+    private void use(float x, float y) { a.glow(x + 27, y + 10, 44, 0x145adc, 0.6f); a.bit("DALE", x, y, 54, 20); }
     private void score(Rules p, float x, float y, float w) {
         a.bit("SCORE", x, y, w, w * 22 / 76);
         a.painted(String.format(BR, "%,d", p.score), x + w / 2, y + w * 0.148f, w * 0.225f, w * 0.84f, 0xffffecc4, 0, false);

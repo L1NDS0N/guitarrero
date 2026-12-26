@@ -44,6 +44,9 @@ function data() {                                           // notas válidas e 
   const ls = d => fs.readdirSync(path.join(ROOT, d)).sort().map(f => `${d}/${f}`), pak = require('node:crypto').createHash('sha256');
   for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_sfx.py', ...ls('assets/sfx'), 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/ps1.sum'), 'utf8').trim(), pak.digest('hex'), 'molde do disco de PS1 velho: rode tools/build_molde.sh');
+  const hud = JSON.parse(fs.readFileSync(path.join(WEB, 'assets/hud.json'))), z = hud.marks.Z, trunk = hud.at.Z_BODY[0] + hud.pos.Z_BODY[2] / 2;
+  assert(hud.pos.DALE && !hud.pos.USE, 'a plaquinha da garrafa cheia diz DALE');
+  assert(Math.abs((z.leg0[0] + z.leg1[0]) / 2 - trunk) < 1.5 && z.leg1[0] - z.leg0[0] > hud.pos.Z_LEG[2], `pernas de Seu Zé fora do tronco: ${z.leg0[0]} e ${z.leg1[0]}, tronco em ${trunk}`);
   return `${cat.songs.length} músicas com notas válidas em 2, 4, 5 e 6 trilhas`;
 }
 

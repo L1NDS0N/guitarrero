@@ -194,9 +194,8 @@ export function drawZe(c, p, x, y, s, now) {
   put('Z_STILL');
   c.globalCompositeOperation = 'lighter'; spr(c, `BONFIRE${Math.abs(now / 110 | 0) % 6}`, m.fire[0] - 19, m.fire[1] - 38, 38, 46); c.globalCompositeOperation = 'source-over';
   put('Z_BODY');
-  [0.7, 1].forEach((late, i) => {                          // o joelho fica na beirada da tábua; a canela é que balança
-    const dx = i * (m.legs[0] - m.knee[0]) * 2;
-    c.save(); c.translate(m.knee[0] + dx, m.knee[1]); c.rotate(ang - a * 2.1 * Math.sin(props.phase - late)); c.translate(-m.knee[0], -m.knee[1]);
+  [0.7, 1].forEach((late, i) => {                          // uma de cada lado do tronco; o joelho fica na beirada da tábua, a canela é que balança
+    c.save(); c.translate(...m[`leg${i}`]); c.rotate(ang - a * 2.1 * Math.sin(props.phase - late)); c.translate(-m.knee[0], -m.knee[1]);
     put('Z_LEG'); c.restore();
   });
   c.save();                                                 // a cabeça acompanha; com raiva, treme
@@ -256,7 +255,7 @@ function slots(c, p, x, y, now) {
     for (const q of [0.2, 0.8]) rope(c, u + s * q, 28, u + s * q, v + 3);
     bit(c, 'SLOT', u, v, s, s); spr(c, POWER_ART[k], u + s * 0.13, v + s * 0.13, s * 0.74, s * 0.74);
   });
-  if (p.powers.length && now % 900 < 600) bit(c, 'USE', x - 52, y + 53, 54, 20);
+  if (p.powers.length && now % 900 < 600) bit(c, 'DALE', x - 52, y + 53, 54, 20);
 }
 
 /** Placar da outra pessoa da sala. Falando com filtro, valem o rosto e o nome dele. */
@@ -293,7 +292,7 @@ export function drawStage(c, p, now, len, mate, bar, { fall, open }) {
     if (p.mode === 'duelo') slots(c, p, x1 - 8, 92 + up, now);
     else {
       drawZe(c, p, x1 - 140, 17.5 + up, ZE, now);
-      if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) { c.globalCompositeOperation = 'lighter'; glow(c, x1 - 80, 186 + up, 44, '20,90,220', 0.6); c.globalCompositeOperation = 'source-over'; bit(c, 'USE', x1 - 107, 176 + up, 54, 20); }
+      if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) { c.globalCompositeOperation = 'lighter'; glow(c, x1 - 80, 186 + up, 44, '20,90,220', 0.6); c.globalCompositeOperation = 'source-over'; bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
     }
     if (mate) drawMate(c, p, mate, x0 + 5, 122 + up, 100);
   }

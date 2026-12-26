@@ -103,6 +103,10 @@ O menu e o quintal são os do PS1, com os desenhos em alta: a turma é de mamule
 versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
 Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
 
+**Direto nos pinos:** com o celular em pé, não há botões: a esteira enche a tela, e o dedo aperta o próprio pino. Deitado, a opção
+"Tocar nos pinos" faz o mesmo. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
+Na web é igual. "Girar com o celular", em Opções, deixa a tela do aplicativo parada.
+
 | No celular, com os dois polegares | Sala na mesma Wi-Fi |
 |---|---|
 | <img src="docs/celular.jpg" alt="Jogo no celular, com botões entalhados nas laterais"> | <img src="docs/sala-wifi.jpg" alt="Sala na Wi-Fi com duas pessoas, música, modo, trilhas e dificuldade"> |

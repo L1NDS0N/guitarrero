@@ -37,15 +37,17 @@ enum { REST, PULL, OFFER, SULK };            // braço dele
 #define LIGHT 900
 #define SING_MS 1400
 #define SING_GAP 20000
+#define BAR_COLS 49                          // da barra de um jogador só; a dois, cabem 24
 #define FALL 520                             // ms da queda da moeda
 
 typedef struct {
 	int needle;                              // 0..ROCK_MAX em 4 bits de fração
 	int lit, coal, fire, logs, cock, sang_at;
-	int gold, hits, misses;
+	int gold, hits;
 	struct { int t, big, dx; } coin[2];
 	int sp, level, anger, missed, pour_at, face, face_at, arm, swing, phase;   // level: SP em 4 bits de fração
-	uint32_t gap[2];                         // 64 trechos da música: 1 = teve erro
+	int done;                                // barra: notas já somadas nas colunas
+	uint16_t ms[BAR_COLS][NLANES], lost[BAR_COLS];       // quanto soou em cada pista e quanto se perdeu, de 4 em 4 ms
 } Hud;
 static Hud hud[2];
 
@@ -170,8 +172,8 @@ static void draw_jar(Player *p, Hud *h, int dy) {        // só no solo: placas,
 
 /* ---------------------------------------------------------------- verga e barra: a altura é a duração da nota */
 
-#define BAR_RATE 1713                        // pontos da tela por ms, em 16 bits de fração: 392 pontos = 15 s
-#define BAR_MAX  48                          // barrinhas por quadro
+#define BAR_DOT  8                           // pontos da tela por coluna: cabe uma dúzia de semicolcheias em cada uma, e o quadro cabe na CPU
+#define BAR_MID  9                           // linha do meio: as marcas nascem nela e crescem para as duas pontas
 
 static void lintel(int x0, int x1) {
 	for (int x = x0; x < x1;) {
@@ -189,42 +191,49 @@ static int tall(int ms) {                    // 13 * (ms / 1000) ^ 0,6: curta e 
 	return h[clampi((ms + 32) >> 6, 0, 16)];
 }
 
+// A música inteira, da esquerda para a direita, só com o que já passou: a altura é a soma das durações, a cor é a da pista que mais soou, e o erro fica por fora, apagado
+static int held(const Player *p, int i) {
+	for (int l = 0; l < p->lanes; l++) if (p->hold[l] == i) return 1;
+	return 0;
+}
+static void bar_add(const Player *p, int i, uint16_t *ms, uint16_t *lost) {
+	const Note *n = &p->notes[i];
+	int full = n->sustain > 60 ? n->sustain : 60;
+	for (int l = 0; l < p->lanes; l++) {
+		if (!(n->mask >> l & 1)) continue;
+		int on = p->hold[l] == i, got = p->state[i] == 2 ? 0 : on ? clampi(g.now - (int) n->ms, 60, full) : !n->sustain || p->got[i] > 220 ? full : full * p->got[i] >> 8;
+		ms[l] += got >> 2;
+		if (!on) *lost += (full - got) >> 2;
+	}
+}
+static void bar_mark(int z, int x, int w, const uint16_t *ms, int lost, int full, int lanes) {
+	int hit = 0, top = 0;
+	if (w > BAR_DOT - 1) w = BAR_DOT - 1;     // a coluna de agora acaba no ponteiro
+	if (w < 1) return;
+	for (int l = 0; l < lanes; l++) { hit += ms[l]; if (ms[l] > ms[top]) top = l; }
+	if (!hit && !lost) return;
+	int all = tall((hit + lost) * 4000 / full) / 2, in = !lost ? all : hit ? clampi(all * hit / (hit + lost), 1, all - 1) : 0;   // um erro no meio de muitos acertos também se vê
+	if (in < all) rect_f(z, x, BAR_MID - all, w, 2 * all, RGB(98, 84, 78), 0);
+	if (in) rect_f(z, x, BAR_MID - in, w, 2 * in, lane_rgb[top], 0);
+}
+
 static void draw_bar(Player *p, Hud *h, int x, int w) {
 	static const uint8_t cut[4] = {0, 11, 61, 72};               // as pontas da moldura ficam; o meio estica
-	int x0 = x + 7, x1 = x + w - 7, base = 15, z = Z_UI + 1, left = BAR_MAX, i = p->first;
-	rect_f(z, x1 - 1, 3, 1, 12, RGB(255, 232, 170), 0);
-	while (i < p->nnotes && (int) p->notes[i].ms <= g.now + WINDOW) i++;
-	for (i--; i >= 0 && left > 0; i--) {
-		const Note *n = &p->notes[i];
-		int u = x1 - 5 - ((g.now - (int) n->ms) * BAR_RATE >> 16);
-		if (u < x0) break;
-		if (!p->state[i]) continue;
-		if (u > x1 - 5) u = x1 - 5;
-		for (int l = 0; l < p->lanes; l++) {
-			if (!(n->mask >> l & 1)) continue;
-			int full = tall(n->sustain), top = full;
-			if (p->state[i] == 1 && n->sustain) top = p->hold[l] == i ? tall(g.now - (int) n->ms) : p->got[i] > 220 ? full : tall(n->sustain * p->got[i] >> 8);
-			if (p->state[i] == 2) rect_f(z, u, base - full, 4, full, RGB(98, 84, 78), 0);
-			else {
-				rect_f(z, u, base - top, 4, top, lane_rgb[l], 0);
-				if (top < full - 1 && p->hold[l] != i) rect_f(z, u, base - full, 4, full - top - 1, RGB(98, 84, 78), 0);   // soltou antes: o resto fica apagado
-			}
-			u += 5; left--;
-			if (u > x1 - 4) break;
-		}
+	int x0 = x + 7, x1 = x + w - 7, z = Z_UI + 1, cols = (x1 - x0) / BAR_DOT, len = g.song->length_ms, step = len / cols + 1, full = step > 1000 ? step : 1000;
+	x0 += (x1 - x0 - cols * BAR_DOT) / 2;
+	#define COL(i) clampi((int) p->notes[i].ms / step, 0, cols - 1)
+	for (; h->done < p->nnotes && p->state[h->done] && !held(p, h->done); h->done++) bar_add(p, h->done, h->ms[COL(h->done)], &h->lost[COL(h->done)]);
+	int head = clampi(g.now, 0, len) / 64 * (cols * BAR_DOT) / (len / 64 + 1), now = clampi(g.now, 0, len) / step, first = h->done < p->nnotes ? COL(h->done) : cols;
+	for (int c = 0; c < cols && c <= now && c < first; c++) bar_mark(z, x0 + c * BAR_DOT, head - c * BAR_DOT, h->ms[c], h->lost[c], full, p->lanes);
+	// Da nota que ainda soa em diante, conta de novo a cada quadro: ela cresce enquanto a pessoa segura
+	for (int c = first, i = h->done; c < first + 2 && c < cols && c <= now; c++) {
+		uint16_t ms[NLANES], lost = h->lost[c];
+		for (int l = 0; l < NLANES; l++) ms[l] = h->ms[c][l];
+		for (; i < p->nnotes && (int) p->notes[i].ms <= g.now + WINDOW && COL(i) == c; i++) if (p->state[i]) bar_add(p, i, ms, &lost);
+		bar_mark(z, x0 + c * BAR_DOT, head - c * BAR_DOT, ms, lost, full, p->lanes);
 	}
-	// A música inteira, numa linha fina com falhas onde houve erro
-	int len = g.song->length_ms, all = x1 - x0, at = clampi(g.now, 0, len) / 64 * all / (len / 64 + 1);
-	rect_f(z, x0 + at - 1, 16, 2, 3, RGB(255, 244, 206), 0);
-	if (p->misses > h->misses) h->gap[clampi(at * 64 / all, 0, 63) >> 5] |= 1u << (at * 64 / all & 31);
-	h->misses = p->misses;
-	for (int a = 0, b; a < 64; a = b) {
-		int bad = h->gap[a >> 5] >> (a & 31) & 1;
-		for (b = a + 1; b < 64 && (int) (h->gap[b >> 5] >> (b & 31) & 1) == bad; b++);
-		int xa = a * all / 64, xb = b * all / 64;
-		if (xa >= at) break;
-		rect_f(z, x0 + xa, 17, (xb < at ? xb : at) - xa, 1, bad ? RGB(90, 60, 48) : RGB(238, 176, 78), 0);
-	}
+	#undef COL
+	rect_f(z, x0 + head, 3, 1, 12, RGB(255, 232, 170), 0);
 	for (int k = 0; k < 3; k++) {
 		Sprite s = hud_spr[H_FRAME].s;
 		int a = k == 0 ? x : k == 1 ? x + 11 : x + w - 11, b = k == 0 ? x + 11 : k == 1 ? x + w - 11 : x + w;

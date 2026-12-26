@@ -330,7 +330,7 @@ function finish(failed) {
   snd.stop();
   $('#fim-ranking').textContent = '';
   const got = vida.finish(play, tune, play.now, failed, !auto);
-  vida.drawEnd({ who: $('#fim-quem'), more: $('#fim-mais') }, got, play.lanes);
+  vida.drawEnd({ who: $('#fim-quem'), more: $('#fim-mais'), gains: $('#fim-ganhos') }, got, play.lanes);
   if (!failed) snd.done(play.hits === play.notes.length);
   if (match) return netEnd(failed);
   heard ||= !!tune.own && !!chart.chords?.length;

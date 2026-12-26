@@ -86,14 +86,16 @@ export class Vida {
     this.#news = news;
     return { sum, mean, news };
   }
-  /** Preenche a tela de fim: quem tocou, em box.who; barras e novidades, em box.more. */
-  drawEnd({ who, more }, { sum, news }, lanes) {
+  /** Preenche a tela de fim: quem tocou, em who; barras, em more; novidades, em gains. */
+  drawEnd({ who, more, gains }, { sum, news }, lanes) {
     who.replaceChildren(this.face(46), el('strong', '', this.name));
-    more.replaceChildren(...this.#gains(news), this.#colors(sum.lane, lanes), ...sum.hits ? [this.#timing(sum)] : [], ...sum.seen ? [this.#stretch(sum)] : []);
+    more.replaceChildren(this.#colors(sum.lane, lanes), ...sum.hits ? [this.#timing(sum)] : [], ...sum.seen ? [this.#stretch(sum)] : []);
+    gains.replaceChildren(...this.#gains(news));
   }
-  #gains(news) {
+  #gains(news) {                                           // três linhas; o resto está na página
     if (!news) return [];
-    const T = this.#T, l = [...news.got.map(c => [`Conquista: ${c.name}`, `${c.text}. +${prize.MEDAL} fragmentos`]), ...news.met.map(g => ['Meta do dia cumprida', `${g.text}. +1 fragmento`]), ...news.made.map(i => [`Suvenir inteiro: ${T.suvenires[i].name}`, 'Está na sua estante', i])];
+    const T = this.#T, l = [...news.made.map(i => [`Suvenir inteiro: ${T.suvenires[i].name}`, 'Está na sua estante', i]), ...news.got.map(c => [`Conquista: ${c.name}`, `${c.text}. +${prize.MEDAL} fragmentos`]), ...news.met.map(g => ['Meta do dia cumprida', `${g.text}. +1 fragmento`])];
+    if (l.length > 3) l.splice(2, l.length, [`E mais ${l.length - 2}`, 'Tudo está na sua página, no menu']);
     return l.length ? [el('ul', 'ganhos', ...l.map(([a, b, i]) => el('li', '', ...i === undefined ? [] : [this.#piece(i, 44)], el('span', '', el('b', '', a), el('small', '', b)))))] : [];
   }
   #colors(lane, lanes) {                                    // acerto em cada cor; a pior ganha o destaque, se houve erro

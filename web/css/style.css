@@ -181,7 +181,8 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #fim-quem { display: flex; align-items: center; justify-content: center; gap: 12px; }
 #fim-quem strong { font-weight: 400; font-size: 1.25rem; }
 #fim-mais { display: grid; gap: 12px; }
-#fim-mais:empty, #fim-quem:empty { display: none; }
+#fim-mais:empty, #fim-quem:empty, #fim-ganhos:empty { display: none; }
+#fim-quem strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ganhos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; text-align: left; }
 .ganhos li { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: rgba(163, 42, 22, .16); border-left: 4px solid var(--urucum); }
 .ganhos small, .metas small, .recentes small, .estante small { display: block; font-size: .85em; opacity: .85; }
@@ -240,7 +241,9 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 .rostos button[aria-pressed="true"] { outline: 4px solid var(--urucum); }
 @media (min-aspect-ratio: 3/2) and (min-width: 600px) {      /* deitado, o resumo cabe em duas colunas, sem rolar */
   #fim:has(#fim-mais > *) { width: min(780px, calc(100vw - 24px)); grid-template-columns: 1fr 1fr; gap: 8px 26px; align-items: start; }
-  #fim:has(#fim-mais > *) > :is(#fim-titulo, .botoes) { grid-column: 1 / -1; }
+  #fim:has(#fim-mais > *) > :is(#fim-titulo, #fim-ganhos, .botoes) { grid-column: 1 / -1; }
+  #fim #fim-ganhos { grid-row: 7; } #fim .ganhos { grid-auto-flow: column; grid-auto-columns: 1fr; }
+  #fim:has(#fim-mais > *) > .botoes { grid-row: 8; }
   #fim #fim-mais { grid-column: 2; grid-row: 2 / span 5; }
   #fim:has(#fim-mais > *) > :is(#fim-quem, #fim-estrelas, #fim-dados, #fim-dupla, #fim-ranking) { grid-column: 1; }
   #fim #fim-titulo { grid-row: 1; }
@@ -341,7 +344,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 }
 /* Em pé: a mesma folha, uma parte embaixo da outra */
 @media (max-aspect-ratio: 1/1) {
-  #menu { --y: min(100vw / 205, 100dvh / 420); --linha: 22; --pe: 36; height: auto; max-height: 100dvh; width: calc(var(--x) * 312); inset: 0; margin: auto; display: grid; align-content: center; justify-items: center; gap: calc(var(--y) * 7); }
+  #menu { --y: min(100vw / 205, (100dvh - 62px) / 420); padding-top: 62px; --linha: 22; --pe: 36; height: auto; max-height: 100dvh; width: calc(var(--x) * 312); inset: 0; margin: auto; display: grid; align-content: center; justify-items: center; gap: calc(var(--y) * 7); }
   #logo, .quadro, #menu footer { position: relative; inset: auto; }
   #logo { width: calc(var(--x) * 260); height: calc(var(--y) * 62); }
   .retrato { height: calc(var(--y) * 118); width: calc(var(--x) * 160); order: 1; }
@@ -380,8 +383,13 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #vida header { gap: 10px; }
   #vida h2 { font-size: 1.2rem; }
   #vida header input, #vida header button, #vida .opcoes button { min-height: 36px; padding-block: 2px; }
-  #fim { gap: 5px 22px; padding-block: 6px; }
-  #fim-estrelas { font-size: 1.8rem; }
+  #fim:has(#fim-mais > *) { gap: 4px 22px; padding-block: 5px; }
+  #fim #fim-titulo { font-size: 1.35rem; }
+  #fim #fim-quem { grid-row: 2; justify-content: flex-start; gap: 6px; padding-right: 96px; }         /* nome e estrelas na mesma linha */
+  #fim #fim-estrelas { grid-row: 2; justify-self: end; align-self: center; font-size: 1.15rem; }
+  #fim #fim-dados { gap: 0 12px; line-height: 1.25; }
+  #fim .ganhos li { padding: 2px 8px; gap: 6px; line-height: 1.2; } #fim .ganhos small { display: none; } #fim .ganhos .peca { width: 26px !important; height: 26px !important; }
+  #fim .botoes { position: sticky; bottom: 0; } #fim .botoes button { min-height: 42px; padding-block: 2px; }
   #fim .cores .barra, #fim .trechos { height: 32px; }
   #fim-mais { gap: 7px; }
 }

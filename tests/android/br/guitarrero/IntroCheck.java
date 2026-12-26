@@ -34,10 +34,10 @@ final class IntroCheck {
         int[] button = {0, 1, 2, 3, 4};
         for (int i = 0; i < 2000 && p.g.intro.lesson != null && p.g.intro.lesson.at == at; i++) {
             Intro.Lesson l = p.g.intro.lesson;
-            for (Rules.Note n : l.rules.notes) for (int k = 0; k < 5; k++) if ((n.mask >> k & 1) != 0) {
+            for (Rules.Note n : l.rules.notes) for (int k = 0; k < 4; k++) if ((n.mask >> k & 1) != 0) {
                 double t = l.now - n.ms;
                 float[] b = p.g.board.pads[k];
-                int side = Thumbs.side(k, 5);
+                int side = Thumbs.side(k, 4);
                 float dx = n.pull == null || n.pull[side] == 0 ? 0 : side == 0 ? 45 : -45;
                 if (t >= -8 && t < 8) { if (pad) p.g.pad(button[k], true); else p.g.touch(k, b[0], b[1], 0); }
                 if (!pad && dx != 0 && t >= 60 && t < 76) p.g.touch(k, b[0] + dx, b[1], 1);
@@ -87,9 +87,9 @@ final class IntroCheck {
         p.tap(mid, 259); press(p, "pronta"); p.shot("intro-pronta");
         p.tap(cx - 92 + 90, 310);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar a própria música");
-        must(p.g.rules.diff == 0 && p.g.song.title.equals("Coco Novo") && "0".equals(prefs.get("diff")), "a primeira partida é no Fácil: " + p.g.rules.diff + " " + p.g.song.title);
+        must(p.g.rules.diff == 1 && p.g.rules.lanes == 4 && p.g.song.title.equals("Coco Novo") && "1".equals(prefs.get("diff")), "a primeira partida é no Médio, em 4: " + p.g.rules.diff + " " + p.g.song.title);
         must(phone(vw, prefs, true, false).g.screen == Game.Screen.MENU, "não volta sozinha");
-        System.out.println("  ok   apresentação: treino repete até sair, arquivo ruim avisa, cancelar não guarda, a música da pessoa abre no Fácil");
+        System.out.println("  ok   apresentação: treino repete até sair, arquivo ruim avisa, cancelar não guarda, a música da pessoa abre no Médio, em 4");
     }
 
     private static void skip() throws Exception {
@@ -140,7 +140,7 @@ final class IntroCheck {
         p.tap(cx - 92 + 280, 317);
         Check.Phone h = p;
         p.until(() -> h.g.screen == Game.Screen.PLAY, 16, "tocar a da casa");
-        must(p.g.rules.diff == 0 && p.g.song.root == null, "a da casa, no Fácil");
+        must(p.g.rules.diff == 1 && p.g.song.root == null, "a da casa, no Médio");
         System.out.println("  ok   pular a apresentação: três toques até o arquivo, conversão segue sem a tela, convite na lista, rever em Opções, controle");
     }
 

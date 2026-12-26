@@ -60,10 +60,12 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       case 'create': case 'join': {
         const name = cleanName(m.name), pic = cleanPic(m.pic);
         if (name.length < 2) return conn.err('nome', 'O nome precisa ter de 2 a 20 letras.');
+        const v = Number.isInteger(m.v) && m.v > 0 ? m.v : 1;         // 2: sabe de 3 trilhas e da lista de salas
         rooms.leave(conn);
-        return m.t === 'create' ? rooms.create(conn, name, pic, m.part) : rooms.join(conn, name, m.room, m.key, pic, m.part);
+        return m.t === 'create' ? rooms.create(conn, name, pic, v, m.open === true, m.part) : m.id !== undefined ? rooms.meet(conn, name, pic, v, m.id, m.part) : rooms.join(conn, name, m.room, m.key, pic, v, m.part);
       }
       case 'leave': return rooms.leave(conn);
+      case 'rooms': if (now - (conn.listed ?? 0) >= 900) { conn.listed = now; conn.send({ t: 'rooms', list: rooms.waiting() }); } return;
       case 'watch': rooms.leave(conn); return rooms.watch(conn, m.room);      // assistir: sem nome, só o código
       case 'top': return validSong(m) ? conn.send({ t: 'top', song: m.song, diff: m.diff, lanes: m.lanes, part: m.part, list: await db.top(board(m), m.diff, m.lanes) }) : undefined;
       case 'begin':                                   // partida solo que quer entrar no ranking
@@ -78,7 +80,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       }
       case 'ice': {                                   // só com duas pessoas na sala: a credencial custa
         const r = conn.room;
-        if (r?.players.length === 2) conn.send({ t: 'ice', ...await ice.for(r) });
+        if (r?.players.length === 2 && rooms.linked(r)) conn.send({ t: 'ice', ...await ice.for(r) });
         return;
       }
       default: return rooms.handle(conn, m);

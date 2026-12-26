@@ -11,7 +11,7 @@ const node = (tag, text = '', cls) => { const e = document.createElement(tag); e
 const today = () => S.dayOf(Date.now(), new Date().getTimezoneOffset());
 
 export class Records {
-  /** songs(), diffs, lanes: do catálogo; map(s): "id~rev.instrumento"; best(chave): recorde guardado; chart(s): as notas; me(): [nome, rosto]; net(): a conexão, ou null sem servidor. */
+  /** songs(), diffs: do catálogo; lanes: as cordas; map(s): "id~rev.instrumento"; best(chave): recorde guardado; chart(s): as notas; me(): [nome, rosto]; net(): a conexão, ou null sem servidor. */
   constructor(o) {
     Object.assign(this, o, { tab: 0, two: 0, ids: new Map(), at: '', letters: 0, turn: 0 });
     let text = '';

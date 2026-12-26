@@ -136,7 +136,7 @@ final class CrowdCheck {
             c.ask(Online.msg("watch", "room", code.toLowerCase()));
             JSONObject v = Check.next(c, "seat", 5000);
             must(Lan.sane(v, null, 0) && !v.toString().contains(code) && !v.has("key") && v.getJSONArray("players").length() == 2 && v.getInt("n") == 1, "a sala vista de fora: " + v);
-            must(!Lan.sane(new JSONObject(v.toString()).put("phase", "tocando"), null, 0) && !Lan.sane(new JSONObject(v.toString()).put("players", new JSONArray()), null, 0) && !Lan.sane(new JSONObject(v.toString()).put("lanes", 3), null, 0), "sala falsa");
+            must(!Lan.sane(new JSONObject(v.toString()).put("phase", "tocando"), null, 0) && !Lan.sane(new JSONObject(v.toString()).put("players", new JSONArray()), null, 0) && !Lan.sane(new JSONObject(v.toString()).put("lanes", 7), null, 0), "sala falsa");
             must(room(a, "n", 1).getInt("next") == 0, "quem joga vê quantos assistem");
             a.send(Online.msg("ready", "on", true)); q.send(Online.msg("ready", "on", true));
             Check.next(a, "load", 5000); Check.next(q, "load", 5000);

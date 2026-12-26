@@ -7,7 +7,7 @@ const WORDS = ('FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE
   'BRSA CAJU MILH PIPA REDE BICA VOVO FEBE LAJE JUCA ZECA CHAO POTE MITO GIBI CEIA TOCO FITA CORO SINO TREM').split(' ').filter(w => !['BRSA', 'MILH', 'FEBE'].includes(w));
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXZ', MODES = ['dupla', 'duelo'], POWERS = ['breu', 'corda', 'susto'];
 const PARTS = ['guitarra', 'baixo', 'bateria', 'teclado', 'voz'];      // os de web/js/band.js
-const MAX_ROOMS = 500;
+const MAX_ROOMS = 500, SHOWN = 30;
 
 export class Rooms {
   constructor({ grace = 20000, loadMs = 60000, countdown = 3500, saveScore = async () => null } = {}) {
@@ -23,14 +23,30 @@ export class Rooms {
     }
   }
 
-  create(conn, name, pic, part) {
+  create(conn, name, pic, v = 1, open = false, part) {
     if (this.all.size >= MAX_ROOMS) return conn.err('cheio', 'O quintal está lotado. Tente daqui a pouco.');
-    const r = { code: this.#code(), phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 5, same: false, players: [], timer: null, seats: [], pump: null };
+    const r = { code: this.#code(), id: randomBytes(6).toString('hex'), open, met: false, phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 4, same: false, players: [], timer: null, seats: [], pump: null };
     this.all.set(r.code, r);
-    this.#enter(r, conn, name, pic, part);
+    this.#enter(r, conn, name, pic, v, part);
   }
 
-  join(conn, name, code, key, pic, part) {
+  /** Salas esperando gente, para a lista. A privada aparece com cadeado e sem o código; a de versão antiga não sabe da lista e fica fora. */
+  waiting() {
+    return [...this.all.values()].filter(r => r.phase === 'sala' && r.players.length === 1 && r.players[0].conn && r.players[0].v > 1).reverse()
+      .sort((a, b) => b.open - a.open).slice(0, SHOWN)
+      .map(r => ({ ...r.open && { id: r.id }, open: r.open, name: r.players[0].name, pic: r.players[0].pic, song: songs.has(r.list[r.pos].id) ? r.list[r.pos].id : null, mode: r.mode, lanes: r.lanes, players: 1, max: 2 }));
+  }
+  /** Entra por um toque na lista: só sala pública. As duas pessoas podem não se conhecer, e a ligação direta espera o sim das duas. */
+  meet(conn, name, pic, v, id, part) {
+    const r = [...this.all.values()].find(q => q.id === id);
+    if (!r?.open || r.phase !== 'sala' || r.players.length !== 1) return conn.err('foi', 'Essa sala já encheu ou fechou. Escolha outra.');
+    r.met = true;
+    this.#enter(r, conn, name, pic, v, part);
+  }
+  /** A ligação direta mostra o endereço de internet de cada um: entre desconhecidos, só com o sim dos dois. */
+  linked(r) { return !r.met || r.players.every(p => p.near); }
+
+  join(conn, name, code, key, pic, v = 1, part) {
     const r = this.all.get(String(code).toUpperCase());
     if (!r) return conn.err('sala', 'Não achei essa sala. Confira as quatro letras.');
     const old = key && r.players.find(p => p.key === key);
@@ -44,25 +60,27 @@ export class Rooms {
     }
     if (r.players.length >= 2) return conn.err('cheia', 'Essa sala já tem duas pessoas.');
     if (r.phase !== 'sala') return conn.err('tocando', 'A música já começou. Espere terminar.');
-    this.#enter(r, conn, name, pic, part);
+    this.#enter(r, conn, name, pic, v, part);
   }
 
   /** part: um instrumento, ou 'auto': guitarra para quem abre a sala, e quem entra fica com o baixo, ou com a guitarra se o baixo já tem dono. Sem ele, guitarra. */
-  #enter(r, conn, name, pic, part) {
+  #enter(r, conn, name, pic, v, part) {
     if (part === 'auto') part = r.players[0] && r.players[0].part !== 'baixo' ? 'baixo' : 'guitarra';
-    const p = { name, pic, part: PARTS.includes(part) ? part : 'guitarra', key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0 };
+    const p = { name, pic, part: PARTS.includes(part) ? part : 'guitarra', v, near: false, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0 };
     r.players.push(p);
+    if (r.lanes === 3 && !this.#three(r)) r.lanes = 4;
     conn.room = r; conn.player = p;
     this.#update(r);
   }
 
+  #three(r) { return r.players.every(p => p.v > 1); }         // versão antiga não sabe desenhar 3 trilhas
   /** O que a pessoa toca nesta música: a escolha dela fica guardada para a próxima que tiver aquele instrumento. */
   #part(r, p) { const { id, file } = r.list[r.pos]; return !file && has(id, p.part) ? p.part : 'guitarra'; }
   #update(r) {
     if (r.same) for (const p of r.players) p.diff = r.players[0].diff;      // mesma dificuldade: vale a de quem manda na sala
     this.#show(r);
-    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same,
-      players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, part: this.#part(r, q), ready: q.ready, online: !!q.conn, have: q.have, total: q.total })) }));
+    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same, open: r.open, met: r.met, three: this.#three(r),
+      players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, part: this.#part(r, q), ready: q.ready, near: q.near, online: !!q.conn, have: q.have, total: q.total })) }));
   }
   /** A música da vez: do projeto, ou a ficha de uma do Estúdio. */
   #now(r, p) {
@@ -94,6 +112,7 @@ export class Rooms {
     if (p.conn) p.conn.room = p.conn.player = null;
     r.players = r.players.filter(q => q !== p);
     if (!r.players.length) { clearTimeout(r.timer); this.all.delete(r.code); this.#clear(r, 'fim'); return; }
+    r.met = false; r.players[0].near = false;
     r.players[0].conn?.send({ t: 'left', name: p.name });
     if (r.phase === 'carregando') this.#lobby(r);
     else if (r.phase === 'tocando') { r.left = p; this.#finish(r); }
@@ -161,7 +180,7 @@ export class Rooms {
   }
 
   /** Sinalização já conferida, só para a outra pessoa da sala. */
-  relay(conn, m) { this.#other(conn.room, conn.player)?.conn?.send(m); }
+  relay(conn, m) { if (this.linked(conn.room)) this.#other(conn.room, conn.player)?.conn?.send(m); }
 
   handle(conn, m) {
     const { room: r, player: p } = conn;
@@ -173,8 +192,12 @@ export class Rooms {
         if (songs.has(m.song) && m.song !== r.list[r.pos].id) this.#list(r, [{ id: m.song }]);
         if (int(m.pos, 0, r.list.length - 1)) r.pos = m.pos;
         if (MODES.includes(m.mode)) r.mode = m.mode;
-        if (LANES.includes(m.lanes)) r.lanes = m.lanes;
+        if (LANES.includes(m.lanes) && (m.lanes !== 3 || this.#three(r))) r.lanes = m.lanes;
         if (typeof m.same === 'boolean') r.same = m.same;
+        if (typeof m.open === 'boolean') {              // não muda a partida: ninguém precisa confirmar de novo
+          r.open = m.open;
+          if (Object.keys(m).length === 2) return this.#update(r);
+        }
         for (const q of r.players) q.ready = false;   // mudou o combinado: todo mundo confirma de novo
         return this.#update(r);
       case 'list': {                                   // o bloco: até LIST músicas, na ordem de tocar
@@ -194,6 +217,9 @@ export class Rooms {
       case 'have':                                     // o que já está no aparelho, para o envio e a largada; vale também durante a partida
         if (!Array.isArray(m.ids) || m.ids.length > LIST) return;
         p.have = r.list.filter(c => c.file && m.ids.includes(c.id)).map(c => c.id);
+        return this.#update(r);
+      case 'near':                                     // aceita a ligação direta com quem entrou pela lista
+        p.near = m.on === true;
         return this.#update(r);
       case 'diff':
         if (r.phase !== 'sala' || !int(m.diff, 0, 3) || r.same && r.players[0] !== p) return;

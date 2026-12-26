@@ -175,7 +175,7 @@ final class RecordsScreen {
         float bx = x;
         if (next != null) { tw = (w - 18) / 4; g.button(Studio.name(song.playing()), bx, y + 90, tw, 28, false, false, () -> pick(() -> song = song.copy().turn(next))); bx += tw + 6; }
         g.button(g.lib.difficulties[diff], bx, y + 90, tw, 28, false, false, () -> pick(() -> diff = (diff + 1) % 4));
-        g.button(lanes + " cordas", bx + tw + 6, y + 90, tw, 28, false, false, () -> pick(() -> lanes = lanes == 2 ? 4 : lanes == 6 ? 2 : lanes + 1));
+        g.button(lanes + " cordas", bx + tw + 6, y + 90, tw, 28, false, false, () -> pick(() -> lanes = lanes == 6 ? 2 : lanes + 1));
         if (tab < 2) g.button(two == 0 ? "Sozinho" : "A dois", bx + 2 * (tw + 6), y + 90, tw, 28, false, false, () -> two = 1 - two);
         if (tab == 2) world(x, y + 134, w); else mine(x, y + 134, w);
         g.button("Voltar", vw / 2 - 60, y + 307, 120, 30, false, false, this::back);

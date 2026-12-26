@@ -39,7 +39,7 @@ final class LanHost {
 
     private static final String[] WORDS = ("FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE ONCA TATU SAPO CIPO MATA RODA " +
         "CAJU PIPA REDE BICA VOVO LAJE JUCA ZECA CHAO POTE MITO GIBI CEIA TOCO FITA CORO SINO TREM").split(" ");
-    private static final int[] LANES = {2, 4, 5, 6};
+    private static final int[] LANES = Rules.LANES;
     private static final String[] MODES = {"dupla", "duelo"}, POWERS = {"breu", "corda", "susto"};
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
@@ -74,7 +74,7 @@ final class LanHost {
         JSONObject result;
         java.util.Set<String> have = new java.util.HashSet<>();
         long total, asked;
-        int casts, letters;
+        int casts, letters, v = 1;                          // v: versão do protocolo de quem entrou
         long lastCast;
         double swing;
         ScheduledFuture<?> gone;
@@ -85,7 +85,7 @@ final class LanHost {
     }
     private static final class Room {
         String code, phase = "sala", mode = "dupla";
-        int lanes = 5, pos;
+        int lanes = 4, pos;
         boolean same;                                       // mesma dificuldade: vale a de quem manda na sala
         List<JSONObject> list = new ArrayList<>();
         JSONObject now() { return list.get(pos); }
@@ -312,8 +312,9 @@ final class LanHost {
                 String name = clean(m.optString("name")), pic = Names.pic(m.optString("pic")) ? m.optString("pic") : null, part = m.optString("part");
                 if (name.length() < 2) { c.err("nome", "O nome precisa ter de 2 a 20 letras."); return; }
                 leave(c);
-                if (t.equals("create")) create(c, name, pic, part);
-                else join(c, name, m.optString("room"), m.optString("key"), pic, part);
+                int v = in(m, "v", 1, 1 << 20) ? m.optInt("v") : 1;       // 2: sabe de 3 trilhas
+                if (t.equals("create")) create(c, name, pic, v, part);
+                else join(c, name, m.optString("room"), m.optString("key"), pic, v, part);
                 return;
             }
             case "leave": leave(c); return;
@@ -325,16 +326,16 @@ final class LanHost {
 
     private String code() { return WORDS[rnd.nextInt(WORDS.length)]; }
 
-    private void create(Conn c, String name, String pic, String part) {
+    private void create(Conn c, String name, String pic, int v, String part) {
         if (!c.s.getInetAddress().isLoopbackAddress()) { c.err("fora", "Só quem abriu a Wi-Fi cria a sala."); return; }
         if (room != null) { c.err("cheio", "Esta Wi-Fi já tem uma sala aberta neste aparelho."); return; }
         room = new Room();
         room.code = code();
         room.list.add(card(Online.msg("song", "id", songs.first())));
-        enter(room, c, name, pic, part);
+        enter(room, c, name, pic, v, part);
     }
 
-    private void join(Conn c, String name, String code, String key, String pic, String part) {
+    private void join(Conn c, String name, String code, String key, String pic, int v, String part) {
         Room r = room;
         if (r == null || !r.code.equalsIgnoreCase(code)) { c.err("sala", "Não achei essa sala. Confira as quatro letras."); return; }
         Player old = null;
@@ -349,11 +350,12 @@ final class LanHost {
         }
         if (r.players.size() >= 2) { c.err("cheia", "Essa sala já tem duas pessoas."); return; }
         if (!r.phase.equals("sala")) { c.err("tocando", "A música já começou. Espere terminar."); return; }
-        enter(r, c, name, pic, part);
+        enter(r, c, name, pic, v, part);
     }
 
+    private static boolean three(Room r) { for (Player p : r.players) if (p.v < 2) return false; return true; }       // versão antiga não sabe desenhar 3 trilhas
     /** part: um instrumento, ou "auto": guitarra para quem abre a sala, e quem entra fica com o baixo, ou com a guitarra se o baixo já tem dono. Sem ele, guitarra. */
-    private void enter(Room r, Conn c, String name, String pic, String part) {
+    private void enter(Room r, Conn c, String name, String pic, int v, String part) {
         Player p = new Player();
         byte[] k = new byte[12];
         rnd.nextBytes(k);
@@ -361,8 +363,9 @@ final class LanHost {
         for (byte b : k) hex.append(String.format("%02x", b));
         if (part.equals("auto")) part = !r.players.isEmpty() && !r.players.get(0).part.equals("baixo") ? "baixo" : "guitarra";
         p.part = java.util.Arrays.asList(Studio.PARTS).contains(part) ? part : "guitarra";
-        p.name = name; p.pic = pic; p.key = hex.toString(); p.conn = c;
+        p.name = name; p.pic = pic; p.key = hex.toString(); p.conn = c; p.v = v;
         r.players.add(p);
+        if (r.lanes == 3 && !three(r)) r.lanes = 4;
         c.room = r; c.player = p;
         update(r);
     }
@@ -375,7 +378,7 @@ final class LanHost {
             if (p.conn == null) continue;
             JSONArray ps = new JSONArray();
             for (Player q : r.players) ps.put(player(r, q));
-            p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song(), "list", new JSONArray(r.list), "pos", r.pos, "mode", r.mode, "lanes", r.lanes, "same", r.same, "players", ps));
+            p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song(), "list", new JSONArray(r.list), "pos", r.pos, "mode", r.mode, "lanes", r.lanes, "same", r.same, "three", three(r), "players", ps));
         }
     }
     /** Relógio da sala: a hora do aparelho ao abrir e, daí em diante, só o tempo que passou. Acertar a hora do celular não dá salto. */
@@ -531,7 +534,7 @@ final class LanHost {
                 if (songs.has(m.optString("song")) && !m.optString("song").equals(r.song())) list(r, new ArrayList<>(java.util.Collections.singletonList(card(Online.msg("song", "id", m.optString("song"))))), 0);
                 if (in(m, "pos", 0, r.list.size() - 1)) r.pos = m.optInt("pos");
                 for (String s : MODES) if (s.equals(m.optString("mode"))) r.mode = s;
-                for (int l : LANES) if (in(m, "lanes", l, l)) r.lanes = l;
+                for (int l : LANES) if (in(m, "lanes", l, l) && (l != 3 || three(r))) r.lanes = l;
                 if (m.opt("same") instanceof Boolean) r.same = m.optBoolean("same");
                 for (Player q : r.players) q.ready = false;     // mudou o combinado: todo mundo confirma de novo
                 update(r);

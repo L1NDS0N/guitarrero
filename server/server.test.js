@@ -405,6 +405,69 @@ test('as músicas publicadas são as do catálogo, e o servidor as conhece', asy
   for (let diff = 0; diff < 4; diff++) assert.ok(own.limit(cat.songs[0].id, diff, 5).score > 0);
 });
 
+test('lista de salas: a pública abre com um toque, a privada não entrega o código, e a ligação direta espera o sim dos dois', async () => {
+  const a = await client(), b = await client(), c = await client(), old = await client();
+  const look = async who => { who.say({ t: 'rooms' }); const { list } = await who.get('rooms'); await new Promise(ok => setTimeout(ok, 950)); return list; };
+  a.say({ t: 'create', v: 2, name: 'Ana', pic: 'saci' }); const first = await a.get('room');
+  assert.deepStrictEqual([first.open, first.three, first.lanes, first.met], [false, true, 4, false]);
+  old.say({ t: 'create', name: 'Velho' }); assert.deepStrictEqual([(await old.get('room')).lanes, (await look(c)).some(r => r.name === 'Velho')], [4, false], 'versão antiga não sabe da lista');
+  let mine = (await look(c)).find(r => r.name === 'Ana');
+  assert.deepStrictEqual(mine, { open: false, name: 'Ana', pic: 'saci', song: first.song, mode: 'dupla', lanes: 4, players: 1, max: 2 }, 'nem código nem número da sala');
+  assert(!JSON.stringify(await look(c)).includes(first.room));
+  const id = srv.rooms.all.get(first.room).id;
+  c.say({ t: 'join', v: 2, name: 'Caio', id }); assert.strictEqual((await c.get('err')).code, 'foi', 'privada só com o código');
+  for (const bad of [null, '', 7, {}]) { c.say({ t: 'join', v: 2, name: 'Caio', id: bad }); assert.strictEqual((await c.get('err')).code, 'foi'); }
+  a.say({ t: 'set', open: 'sim' }); a.say({ t: 'set', open: true }); await a.get('room', m => m.open === true);
+  mine = (await look(c))[0]; assert.strictEqual(mine.id, id, 'a pública vem primeiro');
+  c.say({ t: 'join', v: 2, name: 'Caio', id }); const got = await c.get('room');
+  assert.deepStrictEqual([got.met, got.you, got.three, got.players.map(p => p.near)], [true, 1, true, [false, false]]);
+  assert(!(await look(b)).some(r => r.name === 'Ana'), 'cheia sai da lista');
+  b.say({ t: 'join', v: 2, name: 'Bia', id }); assert.strictEqual((await b.get('err')).code, 'foi');
+  const oi = { t: 'rtc', k: 'oi', id: 'abc', on: true };
+  a.say(oi); a.say({ t: 'ice' }); a.say({ t: 'near', on: true }); await c.get('room', m => m.players[0].near);
+  a.say(oi); a.say({ t: 'ping', c: 1 }); await a.get('pong');
+  assert(!c.box.some(m => m.t === 'rtc') && !a.box.some(m => m.t === 'ice'), 'um só não basta');
+  c.say({ t: 'near', on: true }); await a.get('room', m => m.players[1]?.near); a.say(oi); await c.get('rtc'); a.say({ t: 'ice' }); await a.get('ice');
+  // Saiu: a sala volta à lista e o sim de antes não vale para quem vier
+  a.say({ t: 'set', lanes: 3 }); await c.get('room', m => m.lanes === 3);
+  c.say({ t: 'leave' }); await a.get('room', m => m.players.length === 1 && !m.met && !m.players[0].near);
+  assert((await look(c)).some(r => r.id === id));
+  // Versão antiga entra com o código: as 3 trilhas dão lugar às 4, e ninguém escolhe 3
+  b.say({ t: 'join', name: 'Bia', room: first.room }); const four = await b.get('room'); assert.deepStrictEqual([four.lanes, four.three, four.met], [4, false, false]);
+  a.say({ t: 'set', lanes: 3 }); a.say({ t: 'set', lanes: 6 }); assert.strictEqual((await a.get('room', m => m.lanes === 6)).three, false);
+  assert(!a.box.some(m => m.t === 'room' && m.players.length === 2 && m.players[1].name === 'Bia' && m.lanes === 3), '3 recusado');
+  a.ws.close(); b.ws.close(); await new Promise(ok => setTimeout(ok, 600));
+  old.ws.close(); c.ws.close();
+});
+
+test('3 trilhas: a conta do servidor é a do jogo, usa as três e cabe no aro', async () => {
+  const { masks } = await import('../web/js/game.js'), { masks: here } = await import('./songs.js');
+  for (const s of songs.values()) JSON.parse(readFileSync(new URL(`../tests/songs/${s.chart}`, import.meta.url))).notes.forEach((d, i) => {
+    const m = masks(d, 3), used = m.reduce((a, b) => a | b, 0);
+    assert.deepStrictEqual(m, here(d, 3)); assert.ok(m.every(x => x > 0 && x < 8));
+    if (d.some(n => n[5] > 3)) assert.strictEqual(used, 7, `${s.id} ${i}: pista sem uso`);      // há Fácil escrito só com duas
+    for (const l of [2, 4, 5, 6]) assert.deepStrictEqual(masks(d, l), here(d, l));
+  });
+});
+
+test('ranking antigo passa inteiro para a tabela que aceita 3 trilhas, uma vez só', async () => {
+  const { rm } = await import('node:fs/promises'), { tmpdir } = await import('node:os'), file = `${tmpdir()}/guitarrero-${process.pid}.db`;
+  const { createClient } = await import('@libsql/client'), was = createClient({ url: `file:${file}` });
+  await was.executeMultiple(`CREATE TABLE scores2 (song TEXT NOT NULL, diff INTEGER NOT NULL CHECK (diff BETWEEN 0 AND 3), lanes INTEGER NOT NULL CHECK (lanes IN (2, 4, 5, 6)), name_key TEXT NOT NULL, name TEXT NOT NULL,
+    score INTEGER NOT NULL, hits INTEGER NOT NULL, best INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (song, diff, lanes, name_key));
+    INSERT INTO scores2 VALUES ('x', 1, 5, 'ana', 'Ana', 900, 9, 9, 1), ('x', 1, 5, 'bia', 'Bia', 700, 7, 7, 2);`);
+  was.close();
+  try {
+    let db = await openDb(`file:${file}`);
+    assert.deepStrictEqual((await db.top('x', 1, 5)).map(r => r.score), [900, 700]);
+    await db.save({ song: 'x', diff: 1, lanes: 5, name: 'Bia', score: 950, hits: 9, best: 9 });
+    assert.strictEqual(await db.save({ song: 'x', diff: 1, lanes: 3, name: 'Bia', score: 10, hits: 1, best: 1 }), 1);
+    db.close(); db = await openDb(`file:${file}`);          // o servidor liga de novo: o placar novo fica
+    assert.deepStrictEqual((await db.top('x', 1, 5)).map(r => [r.name, r.score]), [['Bia', 950], ['Ana', 900]]);
+    db.close();
+  } finally { await rm(file, { force: true }); }
+});
+
 /* ---------------------------------------------- guitarra e baixo (#41) */
 
 const BASS = limit(SONG, 1, 4, 'baixo').notes, parts = m => m.players.map(p => p.part).join();

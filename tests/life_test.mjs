@@ -29,14 +29,14 @@ export function check() {
 
   const sums = [], steps = [], l = life.fresh(), w = prize.fresh(), last = [];
   for (let k = 0; k < 40; k++) {                            // partidas inventadas, cortadas em qualquer ponto
-    const lanes = [2, 4, 5, 6][k % 4], notes = Array.from({ length: rnd(k < 3 ? 2 : 90) }, (_, i) => ({ ms: 2000 + i * 230 + rnd(200), mask: 1 + rnd((1 << lanes) - 1), st: [1, 1, 1, 2, 0, 3][rnd(6)], off: rnd(221) - 110 }));
+    const lanes = [2, 3, 4, 5, 6][k % 5], notes = Array.from({ length: rnd(k < 3 ? 2 : 90) }, (_, i) => ({ ms: 2000 + i * 230 + rnd(200), mask: 1 + rnd((1 << lanes) - 1), st: [1, 1, 1, 2, 0, 3][rnd(6)], off: rnd(221) - 110 }));
     sums.push({ lanes, notes: notes.map(n => [n.ms, n.mask, n.st, n.off]), want: copy(life.sum(notes, lanes)) });
   }
   let today = 20800;
   for (let k = 0; k < 260; k++) {
     today += rnd(4) ? 0 : 1 + rnd(2);
     const day = rnd(40) ? today : today - 5, done = !!rnd(4), all = 40 + rnd(300), hits = done && !rnd(8) ? all : rnd(all), seen = done ? all : Math.min(all, hits + rnd(30)), lane = Array.from({ length: 6 }, () => { const t = rnd(60); return [rnd(t + 1), t]; });
-    const m = { id: `m${rnd(75)}`, title: ['Baião "do" Quintal', 'Coco\\do\nLobisomem', 'Ação 🔥 '.repeat(9), 'Xote'][rnd(4)], part: ['guitarra', 'guitarra', 'baixo'][rnd(3)], diff: rnd(4), lanes: [2, 4, 5, 6][rnd(4)], day, ms: 20000 + rnd(200000), all, hits, seen, lane, best: rnd(hits + 1), done };
+    const m = { id: `m${rnd(75)}`, title: ['Baião "do" Quintal', 'Coco\\do\nLobisomem', 'Ação 🔥 '.repeat(9), 'Xote'][rnd(4)], part: ['guitarra', 'guitarra', 'baixo'][rnd(3)], diff: rnd(4), lanes: [2, 3, 4, 5, 6][rnd(5)], day, ms: 20000 + rnd(200000), all, hits, seen, lane, best: rnd(hits + 1), done };
     life.record(l, m);
     life.push(last, [1.7e9 + k, m.id, m.title, m.diff, m.lanes, Math.floor(hits * 100 / all), rnd(1e6), m.best, +done, rnd(80) - (k < 130 ? 60 : 20)]);
     const news = prize.earn(w, l, T, today), id = T.adornos[rnd(T.adornos.length)].id, wore = prize.wear(w, T, id);
@@ -44,6 +44,7 @@ export function check() {
   }
   assert(l.days.length <= life.DAYS && l.songs.length === life.SONGS && last.length === life.LAST, 'teto');
   assert(JSON.stringify(l).length < 9000, `o resumo cresceu: ${JSON.stringify(l).length}`);
+  const older = copy(l); older.cords.pop(); assert.deepStrictEqual(life.read(older), { ...l, cords: [...l.cords.slice(0, 4), [0, 0, 0, 0]] }, 'o que foi guardado antes das 3 trilhas continua');
   assert.deepStrictEqual(life.read(copy(l)), l); assert.deepStrictEqual(prize.read(copy(w)), w);
   for (const bad of [null, 5, {}, { ...copy(l), ms: -1 }, { ...copy(l), days: [[1]] }, { ...copy(l), songs: 'x' }]) assert.deepStrictEqual(life.read(bad), life.fresh());
   assert(w.got.length > 12 && prize.whole(w, T) === T.suvenires.length, `conquistas: ${w.got.length}, fragmentos: ${w.frag}`);

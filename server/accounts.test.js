@@ -127,7 +127,7 @@ test('chave errada, malformada ou ausente não entra em nada, e não aparece em 
 test('pacote conferido campo a campo: o estranho some, o malformado e o enorme são recusados', async () => {
   const a = await account(), put = async pack => { const r = await a('gravar', { rev: (await a('ler')).rev, pack }); return r.s === 200 ? (await a('ler')).pack : r.s; };
   const got = await put(JSON.parse(`{"v":1,"x":1,"__proto__":{"y":1},"constructor":{"prototype":{"z":1}},
-    "set":{"name":["Zé","1"],"diff":[9,1],"lanes":[3,1],"bar":["sim",1],"offset":[50,1],"vlevel":[1,1],"__proto__":[true,1],"toString":[true,1],"pic":["<b>",1],"tint":[true,99999999999999],"speed":[1,5]},
+    "set":{"name":["Zé","1"],"diff":[9,1],"lanes":[7,1],"bar":["sim",1],"offset":[50,1],"vlevel":[1,1],"__proto__":[true,1],"toString":[true,1],"pic":["<b>",1],"tint":[true,99999999999999],"speed":[1,5]},
     "best":{"coco-do-lobisomem/1/5":[1,5,100],"coco-do-lobisomem~0.baixo/1/5":[7,4,90],"coco-do-lobisomem~0.voz/1/5":[7,4,90],"meu-abc123~2.voz/1/5":[8,4,90],"minha-musica-famosa/1/5":[1,1,1],"meu-abc123/0/4":[5,1,1],"coco-do-lobisomem/9/5":[1,1,1],"coco-do-lobisomem/1/4":[-1,1,1],"coco-do-lobisomem/2/4":[1,9,1],"coco-do-lobisomem/3/4":[1e99,1,1]},
     "sum":{"tocou":{"abc123":[1,2]},"s/nome-de-musica":{"abc123":[1]},"d/20261226":{"a":[1]},"frag":{"abc123":["1"]}},
     "car":{"palco1":3,"palco2":"3"},"got":{"saci":0},"seen":{"intro":1}}`));

@@ -62,13 +62,16 @@ final class Library {
 
         Rules.Note[] notes(int diff, int lanes) throws JSONException { return notes(notes, diff, lanes); }
         static Rules.Note[] notes(JSONArray notes, int diff, int lanes) throws JSONException {
-            int col = 3;
-            for (int i = 0; i < 4; i++) if (Rules.LANES[i] == lanes) col += i;
+            int col = lanes == 3 ? 5 : 3;
+            for (int i = 0; i < 4; i++) if (Rules.COLS[i] == lanes) col += i;
             JSONArray d = notes.getJSONArray(diff);
             Rules.Note[] out = new Rules.Note[d.length()];
+            int[] mask = new int[out.length];
+            for (int i = 0; i < out.length; i++) mask[i] = d.getJSONArray(i).getInt(col);
+            if (lanes == 3) mask = Rules.three(mask);
             for (int i = 0; i < out.length; i++) {
                 JSONArray n = d.getJSONArray(i);
-                out[i] = new Rules.Note(n.getInt(0), n.getInt(1), n.getInt(2), n.getInt(col));
+                out[i] = new Rules.Note(n.getInt(0), n.getInt(1), n.getInt(2), mask[i]);
             }
             return out;
         }

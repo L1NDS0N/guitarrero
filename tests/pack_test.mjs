@@ -12,7 +12,7 @@ function random(wide) {
   const p = { v: 1 };
   if (rnd(6)) p.set = some(8, () => [pick(['name', 'diff', 'bar', 'novo', 'Ruim', 'pic']), [pick(VALUES), when()]]);
   if (rnd(6)) p.fav = some(5, () => [pick(songs), [rnd(3), when()]]);
-  if (rnd(6)) p.best = some(wide ? 700 : 9, () => [`${wide ? `musica-${rnd(900)}` : pick(songs)}/${rnd(5)}/${pick([2, 4, 5, 6, 7])}`, [rnd(4) ? rnd(50000) : 0, rnd(6), rnd(101)]]);
+  if (rnd(6)) p.best = some(wide ? 700 : 9, () => [`${wide ? `musica-${rnd(900)}` : pick(songs)}/${rnd(5)}/${pick([2, 3, 4, 5, 6, 7])}`, [rnd(4) ? rnd(50000) : 0, rnd(6), rnd(101)]]);
   if (rnd(6)) p.car = some(5, () => [pick(['palco1', 'palco2', '7', 'x.y']), pick([0, 1, 3, -2, 'a'])]);
   if (rnd(6)) p.seen = some(5, () => [pick(['intro', 'letras', 'voz']), pick([1, 1, 1, 2, true])]);
   if (rnd(6)) p.got = some(5, () => [pick(['saci', 'cem', 'fogo']), pick([0, 5, 1766700000000])]);

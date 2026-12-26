@@ -2,11 +2,12 @@
 // Igual a Scores.java, conferido por tests/scores_test.mjs. A chave é a impressão das notas (print), nunca o nome da música:
 // notas mudadas são outra lista, e o mesmo mapa na web e no Android é a mesma.
 import { sha } from './share.js';
+import { masks } from './game.js';
 export const MAPS = 150, TOP = 5, CREW = 10, ROWS = 30, SHEETS = 2, LETTERS = 8;          // músicas; minhas por jeito; da turma por jeito; linhas por mensagem; mensagens; quantas se aceita de cada pessoa
-const LANES = [2, 4, 5, 6], MOST = 1e12;
+const MOST = 1e12;
 
 /** As notas da partida: [ms, duração, sinais, cordas]. */
-export const pick = (chart, diff, lanes) => chart.notes[diff].map(n => [n[0], n[1], n[2], n[3 + LANES.indexOf(lanes)]]);
+export const pick = (chart, diff, lanes) => { const m = masks(chart.notes[diff], lanes); return chart.notes[diff].map((n, i) => [n[0], n[1], n[2], m[i]]); };
 /** Dificuldade, cordas e notas, com o tempo contado da primeira: outra gravação com as mesmas notas, só deslocadas, vale igual. */
 export const written = (notes, diff, lanes) => `${diff}/${lanes}${notes.map(n => `;${n[0] - notes[0][0]},${n[1]},${n[2]},${n[3]}`).join('')}`;
 export const print = async (notes, diff, lanes) => (await sha(new TextEncoder().encode(written(notes, diff, lanes)))).slice(0, 24);

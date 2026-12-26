@@ -6,7 +6,22 @@ const PLUCK = 1, LIMP = 2, SNAP = 3, BIG = 30;                // cordas (strings
 /** Seguidas para cada dobra: 10, 30, 70, 150, 310... Cada uma pede o dobro da anterior, sem teto. */
 export const need = level => 10 * (2 ** level - 1);
 const DRAG = 400;                                            // tempo para arrastar depois de apertar os dois
-export const LANES = [2, 4, 5, 6];
+export const LANES = [2, 3, 4, 5, 6], COLS = [2, 4, 5, 6];         // COLS: as que vêm escritas no arquivo das notas, a partir da 4ª coluna
+/** Máscaras de uma dificuldade. A de 3 pistas não está no arquivo: sai da de 5, com o mesmo desenho da melodia. Igual em Rules.java e server/songs.js. */
+export function masks(notes, lanes) {
+  if (lanes !== 3) return notes.map(n => n[3 + COLS.indexOf(lanes)]);
+  const five = notes.map(n => n[5]);
+  if (five.every(m => m < 8)) return five;                    // o Fácil já cabe nas três primeiras
+  let was = -1, now = -1;                                     // pista da nota simples anterior, em 5 e em 3; -1 se era acorde
+  return five.map(m => {
+    const a = 31 - Math.clz32(m & -m), b = 31 - Math.clz32(m), many = (m & m - 1 & (m & m - 1) - 1) !== 0;
+    let x = a + 1 >> 1, y = b + 1 >> 1;
+    if (a !== b) { was = now = -1; if (many) return 7; if (x === y) { if (y) x--; else y++; } return 1 << x | 1 << y; }
+    if (was >= 0 && a !== was && x === now) { const up = a > was ? 1 : -1; x = x + up >= 0 && x + up < 3 ? x + up : x - up; }
+    was = a; now = x;
+    return 1 << x;
+  });
+}
 export const APPROACH = [2100, 1800, 1500, 1250];
 export const POWERS = ['breu', 'corda', 'susto'];
 export const POWER_NAME = { breu: 'Breu no Quintal!', corda: 'Corda Arrebentada!', susto: 'Susto do Lobisomem!' };
@@ -17,8 +32,8 @@ export const starsOf = p => (p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ?
 
 export class Play {
   constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, on = () => {} } = {}) {
-    const col = 3 + LANES.indexOf(lanes);
-    this.notes = chart.notes[diff].map((n, i) => ({ i, ms: n[0], sus: n[1], flags: n[2], mask: n[col], st: 0 }));
+    const m = masks(chart.notes[diff], lanes);
+    this.notes = chart.notes[diff].map((n, i) => ({ i, ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
     if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy }, só para quem toca na tela
     this.armed = null; this.swiped = Array(4).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
     Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,

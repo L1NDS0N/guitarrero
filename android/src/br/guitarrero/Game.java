@@ -1104,14 +1104,15 @@ final class Game implements Rules.Events {
         button("Voltar", ox + full - 110, 11, 110, 34, false, false, this::menu);
         a.paper(ox, y0, lw, h);
         List<Studio.Item> all = studio.list();
-        if (!all.contains(mine)) mine = all.isEmpty() ? null : all.get(0);
+        Studio.Item now = mine;                             // quem converte troca a escolhida a qualquer hora: aqui vale uma só, da lista de agora
+        if (!all.contains(now)) now = all.isEmpty() ? null : all.get(0);
         final List<String> where = Tags.places(all, studio.by);     // a aba de cada uma, a da pessoa ou a que saiu sozinha
         int rows = 5, pages = Math.max(1, (all.size() + rows - 1) / rows);
         page = Math.min(page, pages - 1);
         for (int i = page * rows; i < Math.min(all.size(), (page + 1) * rows); i++) {
             Studio.Item s = all.get(i);
             float y = y0 + 14 + (i - page * rows) * 41;
-            boolean on = s == mine;
+            boolean on = s == now;
             button(null, x, y, w, 37, on, false, () -> { mine = s; kill = null; });
             a.text(a.fit(s.title, 15.5f, w - 20), x + 10, y + 12, 15.5f, on ? Art.CREAM : Art.INK, -1, false, false);
             a.text(a.fit((s.artist.isEmpty() ? "" : s.artist + ", ") + where.get(i), 11.5f, w - 20), x + 10, y + 28, 11.5f, on ? Art.CREAM : Art.INK, -1, false, false);
@@ -1131,8 +1132,8 @@ final class Game implements Rules.Events {
 
         a.paper(rx, y0, rw, h);
         float px = rx + 16, pw = rw - 32, half = (pw - 6) / 2;
-        if (mine != null) {
-            final Studio.Item s = mine;
+        if (now != null) {
+            final Studio.Item s = now;
             int at = all.indexOf(s);
             button(a.fit("Nome: " + s.title, 14.5f, pw - 16), px, y0 + 14, pw, 32, false, false, () -> host.ask("Nome da música", s.title, 60, v -> change(() -> { if (!v.trim().isEmpty()) s.title = v.trim(); studio.save(); })));
             button(a.fit("Artista: " + s.artist, 14.5f, half - 12), px, y0 + 51, half, 32, false, false, () -> host.ask("Artista", s.artist, 60, v -> change(() -> { s.artist = v.trim(); studio.save(); })));

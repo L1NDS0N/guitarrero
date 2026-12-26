@@ -1,0 +1,214 @@
+package br.guitarrero;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Recordes de uma música: Meu, Da turma e Global (só as do projeto, no servidor). Guarda as marcas em "marcas" e troca as da turma na sala:
+ * na Wi-Fi, por quem abriu a sala; na internet, só pela ligação direta. É web/js/records.js.
+ */
+final class RecordsScreen {
+    private static final String[] TABS = {"Meu", "Da turma", "Global"};
+    private static final int SHOW = 10;                     // linhas na tela
+    private final Game g;
+    private final Art a;
+    final Scores book;
+    String cheer = "";                                      // a festa do fim da partida
+    int tab;
+    private Library.Song song;
+    private int diff, lanes, two;
+    private Game.Screen from = Game.Screen.MENU;
+    private JSONArray top;
+
+    RecordsScreen(Game g, Art a) { this.g = g; this.a = a; book = Scores.read(g.host.load("marcas", ""), Scores.today()); }
+    private void save() { g.host.save("marcas", book.toString()); }
+
+    /* ---------------------------------------------- partida */
+
+    private static String where(Library.Song s, int diff, int lanes) { return s.map() + "/" + diff + "/" + lanes; }
+    /** Pontos e estrelas do recorde guardado pelo jogo; vazio: não há. Da regra antiga valem só as estrelas. */
+    private long[] record(String where) {
+        String now = g.host.load("best2/" + where, ""), old = g.host.load("best/" + where, "");
+        String[] s = (now.isEmpty() ? old : now).split(" ");
+        return s.length < 2 ? new long[0] : new long[] {now.isEmpty() ? 0 : Long.parseLong(s[0]), Long.parseLong(s[1])};
+    }
+    private void tidy(String id, Library.Song s, int diff, int lanes, long most) {
+        List<String> own = new ArrayList<>();
+        for (Library.Song x : g.lib.songs) if (x.id.startsWith("meu-")) own.add(x.map());
+        book.sweep(own);
+        long[] r = record(where(s, diff, lanes));
+        if (r.length > 0) book.older(id, where(s, diff, lanes), r[0], 0, (int) r[1], most);
+    }
+    /** Fim de uma partida sozinha; chame antes de guardar o recorde novo. As notas saem do arquivo: as da partida mudam para os polegares. */
+    void solo(Rules r, Library.Song s, Library.Chart c, boolean robot) {
+        cheer = "";
+        if (robot) return;
+        Rules.Note[] notes = notes(c, r.diff, r.lanes);
+        String id = Scores.print(notes, r.diff, r.lanes), at = where(s, r.diff, r.lanes);
+        long most = Scores.cap(notes), crew = 0;
+        long[] old = record(at);
+        tidy(id, s, r.diff, r.lanes, most);
+        boolean had = old.length > 0 || !book.rows(id, false, 0, "", "", most).isEmpty();
+        for (Scores.Row x : book.rows(id, true, 0, "", "", most)) if (!x.you) crew = Math.max(crew, x.score);
+        if (!r.failed() && r.score > 0) book.mine(id, at, new Scores.Row(r.score, r.pct(), r.stars(), 0, Scores.today()));
+        save();
+        cheer = Scores.cheer(r.score, old.length > 0 ? old[0] : 0, had, crew, r.failed());
+    }
+    private static Rules.Note[] notes(Library.Chart c, int diff, int lanes) { try { return c.notes(diff, lanes); } catch (JSONException e) { return new Rules.Note[0]; } }
+
+    /* ---------------------------------------------- sala */
+
+    private String at = "";                                 // a sala e a pessoa de agora: gente nova recebe as minhas marcas de novo
+    private String name = "", pic = "";
+    private int letters;
+    private final int[] diffs = new int[2];                 // a minha dificuldade e a da outra pessoa
+
+    void room(JSONObject m, boolean lan) {
+        JSONArray p = m.optJSONArray("players");
+        JSONObject q = p.length() < 2 ? null : p.optJSONObject(1 - m.optInt("you"));
+        String now = q == null ? "" : m.optString("room") + m.optString("key") + q.optString("name");
+        if (now.equals(at)) return;
+        at = now;
+        if (q == null) return;
+        name = q.optString("name"); pic = q.optString("pic"); letters = 0;
+        if (lan) for (JSONArray l : book.tell()) g.net.send(Online.msg("turma", "l", l));      // anfitrião antigo ignora
+    }
+    /** Notícia da ligação direta (share.js). */
+    void news(JSONObject m) {
+        if (m.optString("e").equals("open")) g.talk.run("turma", "sheets", new JSONArray(book.tell()));
+        if (m.optString("e").equals("turma")) heard(m.optJSONArray("l"));
+    }
+    void heard(JSONArray l) {
+        if (at.isEmpty() || ++letters > Scores.LETTERS || !Scores.good(l, Scores.today())) return;
+        book.heard(l, name, pic, Scores.today());
+        save();
+    }
+    void load(int mine, int other) { diffs[0] = mine; diffs[1] = other; }
+    /** Resultado da sala: a marca de cada um entra na hora, mesmo que o aparelho da outra pessoa seja de uma versão antiga. */
+    void result(JSONObject m, Library.Chart c, int lanes, boolean robot) {
+        JSONArray p = m.optJSONArray("players");
+        if (c == null || p == null || m.optBoolean("failed")) return;
+        for (int i = 0; i < p.length() && i < 2; i++) {
+            JSONObject q = p.optJSONObject(i);
+            boolean me = i == m.optInt("you");
+            if (q.optBoolean("left") || q.optBoolean("failed") || q.isNull("pct") || me && robot) continue;
+            int d = diffs[me ? 0 : 1];
+            Rules.Note[] n = notes(c, d, lanes);
+            long score = q.optLong("score");
+            int pct = q.optInt("pct");
+            if (score <= 0 || score > Scores.cap(n) || pct > 100) continue;
+            Scores.Row r = new Scores.Row(score, pct, Rules.stars(pct), 1, Scores.today());
+            String id = Scores.print(n, d, lanes);
+            if (me) book.mine(id, "", r); else book.friend(id, q.optString("name"), q.optString("pic"), r);
+        }
+        save();
+    }
+
+    /* ---------------------------------------------- tela */
+
+    private static final class Look { String id; long most; }
+    private final Map<String, Look> looks = new HashMap<>();        // onde -> impressão; null: não abriu
+    private volatile Object[] done;                         // onde e o que se achou, vindo da outra linha
+    private String busy = "", tidied = "";                   // tidied: já trouxe para cá o recorde sem data
+
+    void open(Library.Song s, int diff, int lanes) {
+        from = g.screen; song = s; tidied = ""; this.diff = diff; this.lanes = lanes;
+        if (tab == 2 && !world()) tab = 0;
+        g.go(Game.Screen.RANK);
+        look();
+    }
+    void back() { if (from == Game.Screen.MENU) g.toMenu(); else g.go(from); }
+    private boolean world() { return g.world() && song.root == null; }
+    void top(JSONObject m) {                                // resposta atrasada de outra escolha não vale
+        if (song != null && m.optString("song").equals(song.id) && m.optInt("diff") == diff && m.optInt("lanes") == lanes) top = m.optJSONArray("list");
+    }
+    private void look() {
+        top = null;
+        if (tab == 2) { g.askTop(Online.msg("top", "song", song.id, "diff", diff, "lanes", lanes)); return; }
+        final String at = where(song, diff, lanes);
+        if (looks.containsKey(at) || at.equals(busy)) return;
+        busy = at;
+        final Library.Song s = song;
+        final int d = diff, n = lanes;
+        Thread t = new Thread(() -> {                       // ler o arquivo de notas pode demorar mais que um quadro
+            Look l = null;
+            try { Rules.Note[] all = notes(g.lib.chart(s), d, n); l = new Look(); l.id = Scores.print(all, d, n); l.most = Scores.cap(all); }
+            catch (IOException | JSONException e) { g.host.log("ERRO marcas " + e); }
+            done = new Object[] {at, l};
+        }, "marcas");
+        t.setDaemon(true);
+        t.start();
+    }
+    private void pick(Runnable r) { r.run(); look(); }
+
+    void draw(float vw) {
+        Object[] got = done;
+        if (got != null) {
+            done = null;
+            looks.put((String) got[0], (Look) got[1]);
+            busy = "";
+            if (!looks.containsKey(where(song, diff, lanes))) look();
+        }
+        float w = 424, x = vw / 2 - w / 2, y = g.card(w + 36, 346, song.title), tw = (w - 12) / 3;
+        int n = world() ? 3 : 2;
+        for (int i = 0; i < n; i++) { final int k = i; g.button(TABS[i], x + i * (tw + 6), y + 54, tw, 30, tab == i, false, () -> pick(() -> tab = k)); }
+        g.button(g.lib.difficulties[diff], x, y + 90, tw, 28, false, false, () -> pick(() -> diff = (diff + 1) % 4));
+        g.button(lanes + " cordas", x + tw + 6, y + 90, tw, 28, false, false, () -> pick(() -> lanes = lanes == 2 ? 4 : lanes == 6 ? 2 : lanes + 1));
+        if (tab < 2) g.button(two == 0 ? "Sozinho" : "A dois", x + 2 * (tw + 6), y + 90, tw, 28, false, false, () -> two = 1 - two);
+        if (tab == 2) world(x, y + 134, w); else mine(x, y + 134, w);
+        g.button("Voltar", vw / 2 - 60, y + 307, 120, 30, false, false, this::back);
+    }
+    private void mine(float x, float y, float w) {
+        String at = where(song, diff, lanes);
+        if (song.notes[diff] == 0) { say("Esta música não tem notas nesta dificuldade.", x, y + 60, w); return; }
+        if (!looks.containsKey(at)) return;
+        Look l = looks.get(at);
+        if (l == null) { say("Esta música não abriu.", x, y + 60, w); return; }
+        if (!at.equals(tidied)) { tidy(l.id, song, diff, lanes, l.most); tidied = at; }
+        List<Scores.Row> all = book.rows(l.id, tab == 1, two, g.me(), g.face(), l.most);
+        int today = Scores.today(), mates = 0, me = -1;
+        for (int i = 0; i < all.size(); i++) if (all.get(i).you) me = i; else mates++;
+        for (int i = 0; i < Math.min(SHOW, all.size()); i++) {
+            int at2 = tab == 1 && i == SHOW - 1 && me >= SHOW ? me : i;      // fora dos primeiros, a minha marca fecha a lista
+            Scores.Row r = all.get(at2);
+            float ry = y + i * 17;
+            if (tab == 1 && r.you) a.rect(x, ry - 8.5f, w, 17, 0x26a32a16);
+            a.text(at2 + 1 + "º", x + 26, ry, 14.5f, Art.RED, 1, false, false);
+            if (tab == 1) { a.face(r.pic, x + 33, ry - 8, 16); a.text(a.fit(r.you ? r.name + " (você)" : r.name, 14.5f, 160), x + 54, ry, 14.5f, Art.INK, -1, false, false); }
+            else for (int k = 0; k < r.stars; k++) a.spr("STAR_ON", x + 40 + k * 15, ry - 7, 14, 14);
+            a.text(String.format(java.util.Locale.GERMANY, "%,d", r.score), x + 300, ry, 14.5f, Art.INK, 1, false, false);
+            if (r.pct > 0) a.text(r.pct + "%", x + 344, ry, 14.5f, Art.INK, 1, false, false);
+            a.text(Scores.when(r.day, today), x + w, ry, 12.5f, 0xcc2a1510, 1, false, false);
+        }
+        long[] old = record(at);
+        if (tab == 0 && all.isEmpty()) say(two == 0 && old.length > 0 && old[1] > 0 ? Scores.stale(old[1]) : Scores.EMPTY[0], x, y + 60, w);
+        else if (tab == 1 && mates == 0) { say(Scores.EMPTY[1], x, y + 60, w); say("As marcas chegam de quem entra numa sala com você.", x, y + 110, w); }
+    }
+    private void world(float x, float y, float w) {
+        if (top == null) { say(g.told(), x, y + 60, w); return; }
+        if (top.length() == 0) say("Ninguém tocou assim ainda. O primeiro lugar está livre!", x, y + 60, w);
+        for (int i = 0; i < Math.min(SHOW, top.length()); i++) {
+            JSONObject q = top.optJSONObject(i);
+            float ry = y + i * 17;
+            a.text((i + 1) + "º", x + 26, ry, 14.5f, Art.RED, 1, false, false);
+            a.text(a.fit(q.optString("name"), 14.5f, 220), x + 40, ry, 14.5f, Art.INK, -1, false, false);
+            a.text(String.format(java.util.Locale.GERMANY, "%,d", q.optLong("score")), x + w - 10, ry, 14.5f, Art.INK, 1, false, false);
+        }
+    }
+    private void say(String s, float x, float y, float w) {
+        String[] t = a.wrap(s, 14.5f, w - 40);
+        for (int i = 0; i < t.length; i++) a.text(a.fit(t[i], 14.5f, w - 20), x + w / 2, y + i * 19, 14.5f, 0xff7a1f12, 0, false, false);
+    }
+    /** No fim da partida: a festa e o lugar no ranking em até duas linhas centradas em (x, y), e o botão para esta tela. */
+    void end(float x, float y, float w, String place, float bx, float by, Library.Song s, int diff, int lanes) {
+        String[] t = a.wrap((cheer + " " + place).trim(), 14, w);
+        for (int i = 0; i < Math.min(2, t.length); i++) a.text(a.fit(t[i], 14, w), x, y + (t.length > 1 ? i * 15 - 7.5f : 0), 14, Art.RED, 0, false, false);
+        g.button("Recordes", bx, by, 72, 32, false, false, () -> open(s, diff, lanes));
+    }
+}

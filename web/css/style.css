@@ -386,7 +386,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #vida header input, #vida header button, #vida .opcoes button { min-height: 36px; padding-block: 2px; }
   #fim:has(#fim-mais > *) { gap: 4px 22px; padding-block: 5px; }
   #fim #fim-titulo { font-size: 1.35rem; }
-  #fim #fim-quem { grid-row: 2; justify-content: flex-start; gap: 6px; padding-right: 96px; }         /* nome e estrelas na mesma linha */
+  #fim #fim-quem { grid-row: 2; justify-content: flex-start; gap: 6px; margin-right: 104px; }         /* nome e estrelas na mesma linha */
   #fim #fim-estrelas { grid-row: 2; justify-self: end; align-self: center; font-size: 1.15rem; }
   #fim #fim-dados { gap: 0 12px; line-height: 1.25; }
   #fim .ganhos li { padding: 2px 8px; gap: 6px; line-height: 1.2; } #fim .ganhos small { display: none; } #fim .ganhos .peca { width: 26px !important; height: 26px !important; }

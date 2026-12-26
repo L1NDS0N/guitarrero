@@ -18,10 +18,11 @@ export class Input {
     this.edge = 0;                // apertos que começaram e terminaram entre dois quadros
     this.active = false;
     this.cmds = [];
+    this.stick = false; this.tilt = [[0, 0], [0, 0]]; this.quiet = false;      // controle de manche em uso; onde estão os manches; quiet: para cima é da lua, não do Star Power
     addEventListener('keydown', e => {
       if (!this.active || e.repeat || e.ctrlKey || e.metaKey) return;
       const l = KEYS[this.lanes].indexOf(e.code);
-      if (l >= 0) { this.codes.add(e.code); this.edge |= 1 << l; e.preventDefault(); }
+      if (l >= 0) { this.stick = false; this.codes.add(e.code); this.edge |= 1 << l; e.preventDefault(); }
       else if (e.code === 'Space') { this.cmds.push('star'); e.preventDefault(); }
       else if (e.code === 'Escape' || e.code === 'Enter') { this.cmds.push('pause'); e.preventDefault(); }
     });
@@ -31,6 +32,7 @@ export class Input {
 
   finger(id, lane, x, y) {
     if (lane === null) { this.touch.delete(id); this.from.delete(id); return; }
+    this.stick = false;
     const s = sideOf(lane, this.lanes);
     this.from.set(id, [[x, y, performance.now()]]);
     this.touch.set(id, lane);
@@ -62,12 +64,23 @@ export class Input {
 
   pads() {
     let m = 0;
+    let any = false;                                        // o controle saiu: as luas também
+    this.tilt = [[0, 0], [0, 0]]; this.up = false;
     for (const p of navigator.getGamepads?.() ?? []) if (p) {
-      p.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.4) m |= 1 << i; });
-      const [x = 0, y = 0] = p.axes;
+      let own = 0;
+      p.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.4) own |= 1 << i; });
+      const [x = 0, y = 0, rx = 0, ry = 0] = p.axes;
+      if (p.mapping === 'standard' && p.axes.length > 1) {     // guitarra não diz que é padrão
+        any = true;
+        if (own || Math.hypot(x, y) > 0.6 || Math.hypot(rx, ry) > 0.6) this.stick = true;
+        [[x, y], [rx, ry]].forEach((v, k) => { if (Math.hypot(...v) > Math.hypot(...this.tilt[k])) this.tilt[k] = v; });
+      }
+      if (y < -0.6 && !(own >> 12 & 1)) this.up = true;
+      m |= own;
       if (y < -0.6) m |= 1 << 12; if (y > 0.6) m |= 1 << 13;
       if (x < -0.6) m |= 1 << 14; if (x > 0.6) m |= 1 << 15;
     }
+    this.stick &&= any;
     const down = m & ~this.prevPad;
     this.prevPad = m;
     return { held: m, down };
@@ -91,7 +104,7 @@ export class Input {
 
   read() {
     const pad = this.pads();
-    if (pad.down & (1 << 8 | 1 << 12)) this.cmds.push('star');
+    if (pad.down & 1 << 8 || pad.down & 1 << 12 && !(this.quiet && this.up)) this.cmds.push('star');
     if (pad.down & 1 << 9) this.cmds.push('pause');
     const held = this.mask(), down = (held & ~this.prev) | this.edge, cmds = this.cmds, swipes = this.swipes;
     this.swipes = 0;

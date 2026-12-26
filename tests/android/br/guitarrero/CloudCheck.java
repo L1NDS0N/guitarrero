@@ -70,6 +70,7 @@ final class CloudCheck {
         File f = vault("telas");
         Map<String, String> prefs = new HashMap<>();
         prefs.put(COCO, "1234 4"); prefs.put("offset", "90"); prefs.put("pad/x", "segredo"); prefs.put("aba", "Minha aba");
+        prefs.put("prize", "{\"v\":1,\"frag\":2,\"got\":[\"estreia\"],\"day\":0,\"met\":[],\"wear\":[]}");
         Check.Phone p = new Check.Phone(800, prefs, null, true);
         options(p); p.shot("opcoes-conta"); p.g.go(Game.Screen.MENU); open(p); p.shot("conta-fora");
         // Sem servidor no ar (ainda não escuta): avisa e nada muda
@@ -85,6 +86,7 @@ final class CloudCheck {
         must(one[1].equals(two[1]) && one[1].matches("Bearer [A-Za-z0-9_-]{43}"), "sem resposta, tenta com a mesma chave");
         must(!prefs.getOrDefault("name", "").isEmpty() && two[3].contains(prefs.get("name")), "ganhou nome");
         must(two[3].contains("\"coco-do-lobisomem/1/5\":[1234,4,0]") && !two[3].contains("offset") && !two[3].contains("segredo") && !two[3].contains("Minha aba"), "o que sobe: " + two[3]);
+        must(two[3].contains("\"got\":{\"estreia\":") && !two[3].contains("frag"), "as conquistas sobem, os fragmentos não: " + two[3]);
         p.shot("conta-dentro");
         must(!prefs.toString().contains(one[1].substring(7)), "a chave não pode ir para as preferências, que entram na cópia do Android");
         // Ajuste mudado sobe sozinho, uma vez, juntando os toques
@@ -105,7 +107,7 @@ final class CloudCheck {
         for (String s : seen) must(!s.split("\\|")[0].contains(one[1].substring(7)) && s.split("\\|")[2].equals("rhythm-game/1.0"), "endereço ou aparelho no pedido: " + s);
         for (String s : p.logs) must(!s.contains(one[1].substring(7)) && !s.contains(p.copied), "chave no registro");
         // Durante a partida, o que vem de fora espera; e outro aparelho mudou as cordas
-        reply[0] = "{\"err\":\"revisao\",\"rev\":50,\"now\":" + System.currentTimeMillis() + ",\"pack\":{\"v\":1,\"set\":{\"lanes\":[4," + (System.currentTimeMillis() + 5000) + "]},\"best\":{\"coco-do-lobisomem/1/5\":[9000,3,70],\"coco-do-lobisomem/0/5\":[10,1,5]}}}";
+        reply[0] = "{\"err\":\"revisao\",\"rev\":50,\"now\":" + System.currentTimeMillis() + ",\"pack\":{\"v\":1,\"set\":{\"lanes\":[4," + (System.currentTimeMillis() + 5000) + "]},\"best\":{\"coco-do-lobisomem/1/5\":[9000,3,70],\"coco-do-lobisomem/0/5\":[10,1,5]},\"got\":{\"cem\":1700000000000,\"desconhecida\":5}}}";
         code[0] = 409;
         p.g.go(Game.Screen.MENU);
         int m = seen.size();
@@ -113,6 +115,7 @@ final class CloudCheck {
         p.until(() -> seen.size() > m, 16, "gravar"); p.until(() -> "4".equals(prefs.get("lanes")), 16, "aplicar o que veio");
         code[0] = 200; reply[0] = null;
         must(prefs.get(COCO).equals("9000 4") && prefs.get("best2/coco-do-lobisomem/0/5").equals("10 1") && prefs.get("tint").equals("0"), "junção: " + prefs);
+        must(prefs.get("prize").contains("\"frag\":2,\"got\":[\"estreia\",\"cem\"]"), "conquista de outro aparelho, sem fragmento: " + prefs.get("prize"));
         // Voltou mais tarde: a conta é a mesma, guardada em arquivo próprio
         p.g.close();
         prefs.put("hum", "0");                              // mudou e fechou antes de o jogo olhar: vale o que a pessoa fez

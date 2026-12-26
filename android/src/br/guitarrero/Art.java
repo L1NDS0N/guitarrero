@@ -136,6 +136,14 @@ final class Art {
         img.setAlpha(255);
         c.drawBitmap(faces, row, dst, img);
     }
+    Bitmap moons;                                           // luas do manche: tools/moons.py, quatro quadros quadrados
+    /** Um pedaço de uma folha à parte: do alto, a partir de left, com a altura da folha de largura e h de altura. */
+    void cut(Bitmap b, int left, int h, float x, float y, float w, float tall, int alpha) {
+        row.set(left, 0, left + b.getHeight(), h);
+        dst.set(x, y, x + w, y + tall);
+        img.setAlpha(alpha);
+        c.drawBitmap(b, row, dst, img);
+    }
     volatile Bitmap cover;                                  // capa da música escolhida, no lugar da turma
     Bitmap keeps;                                           // suvenires e adornos: tools/vida_art.py, seis por linha
     void keep(int i, float x, float y, float size) {

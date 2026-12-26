@@ -67,6 +67,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             art.hud(BitmapFactory.decodeStream(asset("hud.webp"), null, o), new org.json.JSONObject(Library.text(asset("hud.json"))));
             art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
             art.keeps = BitmapFactory.decodeStream(asset("vida.webp"), null, o);
+            art.moons = BitmapFactory.decodeStream(asset("luas.webp"), null, o);
             art.names = new Names(Library.text(asset("nomes.json")));
             Yard.load(bytes(asset("cena.bin")), where);
             String server = new org.json.JSONObject(Library.text(asset("server.json"))).optString("url"), test = getIntent().getStringExtra("servidor");
@@ -281,6 +282,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         int code = e.getKeyCode(), b = padButton(code);
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0;
         if (b >= 0) padId = e.getDeviceId();
+        if (b >= 0 && down && e.getDevice() != null && e.getDevice().getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_JOYSTICK) != null) game.stick();
         if (b >= 0 && (first || !down)) game.pad(b, down);
         if (code == KeyEvent.KEYCODE_BUTTON_THUMBL || code == KeyEvent.KEYCODE_V) { if (first || !down) game.speak(down); return true; }
         Game.Key k = null;
@@ -316,6 +318,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if ((ch & 2) != 0) game.pad(3, (m & 2) != 0);
         Game.Key[] k = {Game.Key.UP, Game.Key.DOWN, Game.Key.LEFT, Game.Key.RIGHT};
         for (int i = 0; i < 4; i++) if ((ch & m & 4 << i) != 0) game.key(k[i]);
+        InputDevice d = e.getDevice();
+        game.stick(0, e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y));
+        if (d != null && (d.getMotionRange(MotionEvent.AXIS_LTRIGGER) != null || d.getMotionRange(MotionEvent.AXIS_BRAKE) != null)) game.stick(1, e.getAxisValue(MotionEvent.AXIS_Z), e.getAxisValue(MotionEvent.AXIS_RZ));      // sem gatilho próprio, Z e RZ são os gatilhos
         return true;
     }
 

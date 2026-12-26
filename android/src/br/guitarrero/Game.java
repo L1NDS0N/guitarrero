@@ -99,6 +99,8 @@ final class Game implements Rules.Events {
     private final List<double[]> edges = new ArrayList<>();             // instante na música, apertos novos, pistas seguradas, arrastos (Thumbs)
     private final Map<Integer, java.util.ArrayDeque<float[]>> paths = new HashMap<>();      // por onde cada dedo passou, com a hora
     private final int[] lastFinger = {-1, -1};
+    private final List<float[]> sticks = new ArrayList<>(); // manches: qual, x e y, na ordem em que chegaram
+    private boolean sticky, moonTold;                       // o controle em uso tem manche (Moons); já disse como se faz
     private int padHeld, colorHeld, prevHeld;               // colorHeld: guitarra e MIDI, pela cor da pista
     final Pads.Out colors = new Pads.Out() {
         public void color(int c, boolean down) { Game.this.color(c, down); }
@@ -251,7 +253,7 @@ final class Game implements Rules.Events {
 
     synchronized void touch(int id, float x, float y, int kind) {      // 0 encosta, 1 arrasta, 2 solta, 3 cancela tudo
         if (kind == 3) { fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
-        usePad = false;
+        usePad = sticky = false;
         focus = -1;
         if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + Board.TALK_X, y - Board.TALK_Y) < 26) { talkId = id; talk.finger(true, frameT); return; }
         if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + Board.TALK_X, y - Board.MASK_Y) < 23) { talk.next(); return; }
@@ -308,11 +310,18 @@ final class Game implements Rules.Events {
             edge(down ? m : 0);
         }
     }
+    /** Um controle com manche está em uso. */
+    synchronized void stick() { sticky = usePad = true; }
+    /** Onde está o manche k (0 esquerdo, 1 direito). */
+    synchronized void stick(int k, float x, float y) {
+        if (Math.hypot(x, y) > 0.6) stick();
+        if (screen == Screen.PLAY && sticks.size() < 400) sticks.add(new float[] {k, x, y});
+    }
     /** Cor apertada: vale na pista daquela cor, em qualquer número de cordas. */
     private synchronized void color(int c, boolean down) {
         int old = colorHeld;
         colorHeld = down ? colorHeld | 1 << c : colorHeld & ~(1 << c);
-        if (down) usePad = true;
+        if (down) { usePad = true; sticky = false; }        // guitarra e MIDI não têm manche
         if (onBoard() && colorHeld != old) edge(down ? lanesOf(1 << c) : 0);
     }
     private int lanesOf(int colors) {
@@ -334,7 +343,7 @@ final class Game implements Rules.Events {
         rules.step(t, h | down, down, swipes);
         prevHeld = h;
     }
-    private synchronized void clearInput() { fingers.clear(); taps.clear(); keys.clear(); edges.clear(); prevHeld = held(); }
+    private synchronized void clearInput() { sticks.clear(); fingers.clear(); taps.clear(); keys.clear(); edges.clear(); prevHeld = held(); }
     private int nowLanes() { return screen == Screen.TRAIN ? 5 : match ? mLanes : lanes; }
     /** Posição na música; negativa enquanto a sala espera a largada. */
     private double pos() { return screen == Screen.TRAIN && intro.lesson != null ? intro.lesson.now + offset : startAt != 0 ? frameT - startAt : snd.position(); }
@@ -425,6 +434,8 @@ final class Game implements Rules.Events {
         rules = new Rules(notes, match ? mDiff : diff, n, auto, match ? mMode : null, this);
         if (!match) board.mate = null;
         showLyrics();
+        board.moons = new Moons(notes, chart.beats, chart.bar);
+        board.moonView.calm = calm;
         board.size(vw, n);
         board.reset();
         feel.reset();
@@ -534,11 +545,12 @@ final class Game implements Rules.Events {
             double now = pos() - offset;
             int h;
             List<double[]> es;
+            List<float[]> spins;
             boolean star = false, stop = false, tap;
             synchronized (this) {
                 h = held();
-                es = new ArrayList<>(edges);
-                edges.clear();
+                es = new ArrayList<>(edges); spins = new ArrayList<>(sticks);
+                edges.clear(); sticks.clear(); board.moons.on = sticky;
                 for (Key k : keys) { star |= k == Key.STAR || k == Key.UP; stop |= k == Key.START || k == Key.BACK; }
                 tap = !taps.isEmpty();
                 keys.clear(); taps.clear();
@@ -554,6 +566,9 @@ final class Game implements Rules.Events {
             for (double[] e : es) advance(Math.min(e[0], now), (int) e[2], (int) e[1], (int) e[3]);
             advance(now, h, 0, 0);
             if (star) rules.star();
+            for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
+            board.moons.step(now);
+            if (!moonTold && board.moons.busy(now)) { moonTold = true; say("Gire o manche com a lua!"); }
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
             yard.beat = beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)));

@@ -6,6 +6,7 @@ import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
 import { drawStage, medals, props, resetHud, INK as COLOR, PICK } from './hud.js';
 import { APPROACH, SP, HOPO } from './game.js';
+import { moonNote, drawMoons } from './moonview.js';
 
 const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
 const LANE_W = { 2: 88, 4: 66, 5: 60, 6: 55 };
@@ -13,6 +14,8 @@ const LANE_W = { 2: 88, 4: 66, 5: 60, 6: 55 };
 export const shown = { bar: true, chords: true, tint: true, strings: true };
 let chords = [];
 export const setChords = l => { chords = l ?? []; };
+let moons = null;                                            // luas do manche, só desta partida (moons.js)
+export const setMoons = m => { moons = m; };
 const hasChords = () => shown.chords && chords.length > 0;
 let msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
 
@@ -175,7 +178,8 @@ export function drawBoard(c, p, chart, now, speed) {
       const id = p.spOn ? (o.flags & HOPO ? 'HOPO_SP' : `GEM_SP${pick[l]}`) : (o.flags & SP ? 'STARGEM' : o.flags & HOPO ? 'HOPO' : 'GEM') + pick[l];
       c.globalAlpha = dead ? 0.35 : a;
       if (o.flags & SP && !dead) { c.globalCompositeOperation = 'lighter'; glow(c, x, y, w * 0.8, col, 0.35); c.globalCompositeOperation = 'source-over'; }
-      pin(c, id, x, y, w);
+      const moon = !dead && moons?.notes === p.notes && moons.of(o);
+      if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a); else pin(c, id, x, y, w);
       const dir = !dead && o.pull?.[sideOf(l, n)];
       if (dir) { c.globalCompositeOperation = 'lighter'; glow(c, x, y - w * 0.58, w * 0.48, col, 0.7 * a); c.globalCompositeOperation = 'source-over'; }
       if (dir) arrow(c, x, y - w * ((dir === UP ? 0.72 : 0.56) + 0.03 * Math.sin(now / 110)), w * 0.31, dir, sideOf(l, n));
@@ -212,6 +216,7 @@ export function drawBoard(c, p, chart, now, speed) {
   c.globalCompositeOperation = 'lighter';
   c.globalCompositeOperation = 'source-over';
   drawGone(c, p, n, pick, lw * PIN, now);
+  if (moons?.notes === p.notes) drawMoons(c, moons, now, o => [W / 2 + (sideOf(Math.log2(o.mask) | 0, n) ? 1 : -1) * (half + 52), SY - 40], p.spOn);
   c.globalCompositeOperation = 'lighter';
   p.flame.forEach((f, l) => {
     if (!f) return;

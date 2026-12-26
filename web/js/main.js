@@ -1,7 +1,9 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
-import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView } from './view.js';
+import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
+import { Moons } from './moons.js';
+import { still } from './moonview.js';
 import { Play } from './game.js';
 import { PRE, OPENS, FULL, AGAIN, NONE, FADE, stageAt, countAt, drawCount, drawPlaza, drawDark } from './entrance.js';
 import { shut, lintel } from './hud.js';
@@ -39,6 +41,7 @@ const opt = { diff: 0, lanes: 5, speed: 0, offset: 0, best: {}, name: '', lyrics
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
+let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let entry = NONE, skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
@@ -268,6 +271,7 @@ function restart(how = AGAIN) {
   } });
   setLyrics(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
+  setMoons(moons = new Moons(play.notes, chart.beats, chart.bars)); still(opt.calm);
   chart.beatI = 0;
   over = 0;
   resetView();
@@ -409,7 +413,9 @@ function frame(t) {
   c.clearRect(-side(), 0, W + 2 * side(), H);
   c.imageSmoothingEnabled = yardGL();
   if (screen === 'jogo') {
-    const now = snd.position() - opt.offset, { held, down, cmds, swipes } = input.read();
+    const now = snd.position() - opt.offset;
+    input.quiet = moons.busy(now);
+    const { held, down, cmds, swipes } = input.read();
     if (ending) return drawEnd(t);
     if (!snd.running() && !match) return pause();
     const st = { ...stageAt(entry, now, skipped), calm: opt.calm };
@@ -421,6 +427,8 @@ function frame(t) {
     }
     play.step(now, held, down, swipes);
     if (cmds.includes('star')) play.star();
+    moons.on = input.stick; input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
+    if (!told && moons.busy(now)) { told = true; say('Gire o manche com a lua!', performance.now()); }
     snd.wide(play.spOn);
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);
@@ -1040,4 +1048,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get moons() { return moons; }, now: () => snd.position() - opt.offset };

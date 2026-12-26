@@ -1,0 +1,292 @@
+package br.guitarrero;
+
+import static br.guitarrero.Check.must;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Plateia: eventos iguais aos da web, a mesma conferência do servidor, a sala da Wi-Fi com gente assistindo e as telas. */
+final class CrowdCheck {
+    private static final Rules.Events QUIET = new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } };
+
+    private static Rules rules(JSONObject o) {
+        JSONArray a = o.getJSONArray("notes");
+        Rules.Note[] notes = new Rules.Note[a.length()];
+        for (int i = 0; i < notes.length; i++) { JSONArray n = a.getJSONArray(i); notes[i] = new Rules.Note(n.getInt(0), n.getInt(1), n.getInt(2), n.getInt(3)); }
+        if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"));
+        return new Rules(notes, o.getInt("diff"), o.getInt("lanes"), false, o.isNull("mode") ? null : o.getString("mode"), QUIET);
+    }
+    /** O que se vê na tela, em números: look() de tests/tape_test.mjs. */
+    private static double[] look(Rules p) {
+        double pow = 0, flame = 0, cord = 0, end = 0;
+        for (String k : p.powers) pow = pow * 4 + java.util.Arrays.asList(Rules.POWERS).indexOf(k) + 1;
+        for (double v : p.flame) flame = flame * 3 + v;
+        for (int l = 0; l < p.lanes; l++) cord = cord * 3 + p.cord[l] + p.cordAt[l] / 1000;
+        for (Rules.Note n : p.notes) if (n.end != null) for (double v : n.end) if (v >= 0) end += v;
+        return new double[] {p.hits, p.misses, p.combo, p.best, p.level, p.mult(), p.score, p.rock, p.sp, p.spOn ? 1 : 0, p.first, p.missFlash, p.slipFlash, p.spFlash, p.breu, p.susto, p.dead, p.deadHits, p.held, p.gone.size(), pow, flame, cord, end};
+    }
+
+    static void run(File f) throws Exception {
+        JSONObject all = new JSONObject(new String(Files.readAllBytes(f.toPath()), "UTF-8"));
+        JSONArray tapes = all.getJSONArray("tapes"), logs = all.getJSONArray("logs");
+        int seen = 0, same = 0;
+        for (int k = 0; k < tapes.length(); k++) {
+            JSONObject o = tapes.getJSONObject(k);
+            JSONArray log = o.getJSONArray("log"), want = o.getJSONArray("want");
+            Rules p = rules(o);
+            Tape.Feed feed = new Tape.Feed();
+            must(feed.push(0, log), "começo da lista");
+            for (int i = 0; i < want.length(); i++, seen++) {
+                JSONArray w = want.getJSONArray(i);
+                feed.step(p, w.getDouble(0));
+                double[] got = look(p);
+                must(feed.sum(w.getDouble(0)).combo == p.combo, "só o placar: sequência " + feed.combo + " x " + p.combo);
+                for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - w.getDouble(j + 1)) < 1e-6, "partida " + k + " em " + w.getDouble(0) + " ms, campo " + j + ": " + got[j] + " x " + w.get(j + 1));
+            }
+            if (o.isNull("steps")) continue;
+            int off = o.getInt("off");                      // e quem toca aqui anota os mesmos eventos
+            for (int i = 0; off != 0 && i < o.getJSONArray("notes").length(); i++) { JSONArray n = o.getJSONArray("notes").getJSONArray(i); n.put(0, n.getInt(0) + off); }
+            Rules q = rules(o);
+            JSONObject th = o.optJSONObject("touch");
+            q.tape = new Tape(off, th != null, th != null && th.getBoolean("split"), th != null && th.getBoolean("easy"));
+            q.now = 0;
+            JSONArray steps = o.getJSONArray("steps");
+            for (int i = 0; i < steps.length(); i++) {
+                JSONArray s = steps.getJSONArray(i);
+                q.step(s.getDouble(0), s.getInt(1), s.getInt(2), s.getInt(4));
+                if (s.getInt(3) == 1) q.star();
+                if (q.team) q.rock = s.getDouble(5);
+                q.tape.step(i, q);
+            }
+            q.tape.end(q);
+            must(q.tape.l.n == log.length(), "partida " + k + ": anotou " + q.tape.count() + " eventos, e a web " + log.length() / 3);
+            for (int i = 0; i < log.length(); i++) must(q.tape.l.a[i] == log.getLong(i), "partida " + k + ", número " + i + ": " + q.tape.l.a[i] + " x " + log.getLong(i));
+            same++;
+        }
+        for (int k = 0; k < logs.length(); k++) {
+            JSONArray c = logs.getJSONArray(k), l = c.getJSONArray(0);
+            Crowd.Log g = new Crowd.Log(1000000, 10, 5);
+            int got = 9;
+            for (int i = 0; i < l.length(); i++) got = g.add(l.getJSONArray(i).getJSONObject(0), l.getJSONArray(i).getLong(1));
+            must(got == c.getInt(1) && g.next() == c.getInt(2), "lote " + k + ": " + got + " e " + g.next() + ", e no servidor " + c.getInt(1) + " e " + c.getInt(2) + ": " + l.getJSONArray(l.length() - 1));
+        }
+        must(same > 5, "poucas partidas anotadas: " + same);
+        System.out.println("  ok   eventos: " + tapes.length() + " partidas refeitas igual à web em " + seen + " momentos, " + same + " anotadas aqui, " + logs.length() + " lotes conferidos como no servidor");
+    }
+
+    private static final LanHost.Songs SONGS = new LanHost.Songs() {
+        public String first() { return "a"; }
+        public boolean has(String id) { return id.equals("a") || id.equals("b"); }
+        public int length(String id) { return 2500; }
+        public int notes(String id, int diff, String part) { return 10; }
+        public boolean plays(String id, String part) { return part.equals("guitarra"); }
+        public String title(String id) { return "Música " + id; }
+    };
+    private static JSONObject ev(int n, long... e) { JSONArray l = new JSONArray(); for (long v : e) l.put(v); return Online.msg("ev", "n", n, "k", 0, "e", l); }
+    private static JSONObject room(Online o, String key, Object want) throws Exception { JSONObject m; do m = Check.next(o, "crowd", 5000); while (!want.equals(m.opt(key))); must(Lan.sane(m, null, 0), "recado da plateia: " + m); return m; }
+    private static JSONObject seat(Online o, String phase) throws Exception { JSONObject m; do m = Check.next(o, "seat", 5000); while (!m.getString("phase").equals(phase)); return m; }
+    /** As próximas entregas da pessoa who, juntas, até ter size números. */
+    private static JSONArray tape(Online o, int who, int size, List<JSONObject> rest) throws Exception {
+        JSONArray all = new JSONArray();
+        while (all.length() < size) {
+            JSONObject m = null;
+            for (int i = 0; i < rest.size() && m == null; i++) if (rest.get(i).getInt("who") == who) m = rest.remove(i);
+            if (m == null) m = Check.next(o, "tape", 5000);
+            must(Lan.sane(m, null, 0), "entrega: " + m);
+            if (m.getInt("who") != who) { rest.add(m); continue; }
+            must(m.getInt("n") * 3 == all.length(), "fora de ordem: " + m);
+            for (int i = 0; i < m.getJSONArray("e").length(); i++) all.put(m.getJSONArray("e").getLong(i));
+        }
+        return all;
+    }
+
+    /** O mesmo de server.test.js na sala da Wi-Fi: eventos na ordem, entrar no meio, fechar, cota, sala cheia, aplicativo antigo e o anúncio. */
+    static void lan() throws Exception {
+        byte[] b = Lan.beacon("FOGO", "Ana", 4321, 2, "tocando", "Bia", "Coco do Lobisomem", 3), none = Lan.beacon("FOGO", "Ana", 4321, 2, "tocando", null, "Coco", 0);
+        Lan.Seen s = Lan.parse(b, b.length, "10.0.0.7", 5);
+        must(s.stage() && !s.open() && s.with.equals("Bia") && s.title.equals("Coco do Lobisomem") && s.seats == 3, "sala em jogo no anúncio");
+        must(!Lan.parse(none, none.length, "10.0.0.7", 5).stage() && !new String(none, "UTF-8").contains("Coco"), "plateia fechada: nem o nome da música sai");
+        StringBuilder big = new StringBuilder();
+        while (big.length() < 60) big.append('\u6b4c');
+        byte[] wide = Lan.beacon("FOGO", "Guitarrista Arretado", 43210, 2, "carregando", "Guitarrista Arretado", big.toString() + big + big, 6);
+        must(wide.length <= 512 && Lan.parse(wide, wide.length, "10.0.0.7", 5).stage(), "anúncio que não cabe: " + wide.length);
+        byte[] bad = new String(b, "UTF-8").replace("\"seats\":3", "\"seats\":300").getBytes("UTF-8");
+        must(!Lan.parse(bad, bad.length, "10.0.0.7", 5).stage(), "anúncio falso");
+
+        LanHost h = new LanHost(SONGS, 9, new ArrayList<>(), 20000, 5000, 200);
+        String url = "ws://127.0.0.1:" + h.start();
+        Online a = new Online(url), c = new Online(url), d = new Online(url), old = new Online(url);
+        List<Online> all = new ArrayList<>(), more = new ArrayList<>();
+        java.util.Collections.addAll(all, a, c, d, old);
+        try {
+            a.enter(Online.msg("create", "name", "Ana", "pic", "saci"), "Ana");
+            String code = Check.next(a, "room", 5000).getString("room");
+            c.ask(Online.msg("watch", "room", code));
+            must(Check.next2(c, "err").getString("text").contains("versão antiga"), "quem abriu ainda não disse que sabe da plateia");
+            Online q = new Online(url);
+            all.add(q);
+            q.enter(Online.msg("join", "name", "Bia", "room", code), "Bia");
+            Check.full(q);
+            a.send(Online.msg("crowd", "on", true)); q.send(Online.msg("crowd", "on", true));
+            room(a, "open", true);
+            c.ask(Online.msg("watch", "room", code.toLowerCase()));
+            JSONObject v = Check.next(c, "seat", 5000);
+            must(Lan.sane(v, null, 0) && !v.toString().contains(code) && !v.has("key") && v.getJSONArray("players").length() == 2 && v.getInt("n") == 1, "a sala vista de fora: " + v);
+            must(!Lan.sane(new JSONObject(v.toString()).put("phase", "tocando"), null, 0) && !Lan.sane(new JSONObject(v.toString()).put("players", new JSONArray()), null, 0) && !Lan.sane(new JSONObject(v.toString()).put("lanes", 3), null, 0), "sala falsa");
+            must(room(a, "n", 1).getInt("next") == 0, "quem joga vê quantos assistem");
+            a.send(Online.msg("ready", "on", true)); q.send(Online.msg("ready", "on", true));
+            Check.next(a, "load", 5000); Check.next(q, "load", 5000);
+            a.send(Online.msg("loaded")); q.send(Online.msg("loaded"));
+            long at = Check.next(a, "go", 5000).getLong("at");
+            must(seat(c, "tocando").getLong("at") == at, "hora da largada para a plateia");
+            q.send(ev(0, -50, 13, 500, 10, 0, 0)); q.send(ev(1, 10, 0, 0, 20, 1, 1));       // o segundo repete o fim do primeiro
+            List<JSONObject> rest = new ArrayList<>();
+            must(tape(c, 1, 9, rest).toString().equals("[-50,13,500,10,0,0,20,1,1]"), "eventos na ordem");
+            q.send(ev(9, 30, 0, 2));
+            must(room(q, "next", 3).getInt("n") == 1, "a sala pede o pedaço que faltou");
+            for (long[] x : new long[][] {{25, 0, 1}, {25, 0, 10}, {5, 0, 3}, {9000000, 0, 3}}) q.send(ev(3, x));
+            a.send(ev(0, 0, 13, 510));
+            must(tape(c, 0, 3, rest).toString().equals("[0,13,510]"), "a outra pessoa");
+            d.ask(Online.msg("watch", "room", code));       // entrou no meio: vem tudo desde o começo
+            must(tape(d, 1, 9, new ArrayList<>()).length() == 9, "entrada no meio");
+            for (JSONObject m : new JSONObject[] {Online.msg("state", "score", 999, "combo", 1, "mult", 1, "rock", 500, "swing", 0), Online.msg("cast", "power", "breu"), Online.msg("rtc", "k", "oi", "id", "x"), Online.msg("crowd", "on", false), Online.msg("turma", "l", new JSONArray())}) c.send(m);
+            a.send(Online.msg("state", "score", 100, "combo", 1, "mult", 1, "rock", 500, "swing", 0));
+            must(Check.next(q, "state", 5000).getInt("score") == 100, "da plateia não sai nada");
+            // cheia: a sétima pessoa não entra, e o placar entre quem joga não espera
+            for (int i = 0; i < 4; i++) { Online o = new Online(url); all.add(o); more.add(o); o.ask(Online.msg("watch", "room", code)); Check.next(o, "seat", 5000); }
+            old.ask(Online.msg("watch", "room", code));
+            must(Check.next2(old, "err").getString("code").equals("lotada"), "plateia cheia");
+            a.send(ev(1, 30, 13, 520));
+            long t0 = System.nanoTime();
+            q.send(Online.msg("state", "score", 300, "combo", 1, "mult", 1, "rock", 500, "swing", 0));
+            JSONObject st;
+            do st = Check.next(a, "state", 5000); while (st.getInt("score") != 300);
+            must((System.nanoTime() - t0) / 1e6 < 250, "placar esperou a plateia: " + (System.nanoTime() - t0) / 1e6 + " ms");
+            for (Online o : more) must(tape(o, 0, 6, new ArrayList<>()).length() == 6, "todos recebem");
+            for (int i = 0; i < 25; i++) more.get(0).send(Online.msg("ping", "c", i));
+            Check.next(more.get(0), "lost", 5000);          // cota própria, menor que a de quem joga
+            Thread.sleep(Math.max(0, at + 300 - System.currentTimeMillis()));
+            for (Online o : new Online[] {a, q}) o.send(Online.msg("end", "score", 1000, "hits", 10, "misses", 0, "best", 10, "failed", false));
+            JSONObject f = Check.next(c, "final", 5000);
+            must(Lan.sane(f, null, 0) && f.isNull("win") && !f.has("you") && f.getJSONArray("players").getJSONObject(0).getInt("pct") == 100, "resultado para a plateia: " + f);
+            must(!Lan.sane(new JSONObject(f.toString()).put("win", 5), null, 0) && !Lan.sane(new JSONObject(f.toString()).put("players", "x"), null, 0), "resultado falso");
+            // fechar vale para os dois, e o aplicativo antigo tira a plateia antes de a música começar
+            q.send(Online.msg("crowd", "on", false));
+            must(Check.next(c, "out", 5000).getString("why").equals("fechada") && !room(a, "open", false).optBoolean("open"), "fechou");
+            c.send(Online.msg("watch", "room", code));
+            must(Check.next2(c, "err").getString("text").contains("fechada"), "fechada não entra");
+            q.send(Online.msg("crowd", "on", true)); room(a, "open", true);
+            c.send(Online.msg("watch", "room", code)); seat(c, "sala");
+            q.leave(); Check.next(a, "left", 5000);
+            old.enter(Online.msg("join", "name", "Lia", "room", code), "Lia"); Check.full(old);
+            a.send(Online.msg("ready", "on", true)); old.send(Online.msg("ready", "on", true));
+            must(Check.next(c, "out", 5000).getString("why").equals("fechada"), "aplicativo antigo na sala");
+            Check.next(old, "load", 5000);
+            JSONObject x;
+            while ((x = old.inbox.poll()) != null) must(!x.getString("t").equals("crowd"), "recado que o aplicativo antigo não conhece");
+            must(!Lan.sane(Online.msg("tape", "at", at, "who", 2, "k", 0, "n", 0, "e", new JSONArray("[1,2,3]")), null, 0) && !Lan.sane(Online.msg("tape", "at", at, "who", 0, "k", 0, "n", 0, "e", new JSONArray("[1,\"2\",3]")), null, 0), "entrega falsa");
+        } finally { for (Online o : all) o.close(); h.close(); }
+        System.out.println("  ok   plateia na Wi-Fi: eventos na ordem, entrada no meio, cheia, cota, fechar e aplicativo antigo");
+    }
+
+    /** Música do Estúdio de quem toca: quem não a tem é avisado antes, e vê só o placar. */
+    private static void score() throws Exception {
+        Check.server = "http://127.0.0.1:9";                 // ninguém atende: as mensagens entram à mão
+        Check.Phone p = new Check.Phone(640, new java.util.HashMap<>(), null, true);
+        Check.server = null;
+        p.step(16);
+        p.tap(300, 87 + 33 + 15); must(p.g.screen == Game.Screen.ONLINE, "tela das salas: " + p.g.screen);
+        p.shot("plateia-codigo");
+        p.typed = "FOG"; p.tap(320 + 60, 35 + 232 + 18); must(p.g.told().contains("quatro letras"), "código curto: " + p.g.told());
+        p.typed = "fogo"; p.tap(320 + 60, 35 + 232 + 18); must(p.g.told().startsWith("Procurando"), "procurar: " + p.g.told());
+        double at = System.nanoTime() / 1e6 - 6000;
+        JSONObject seat = Online.msg("seat", "phase", "tocando", "at", at, "song", Check.cardOf("a", "b"), "mode", "dupla", "lanes", 5, "n", 1, "players", new JSONArray("[{\"name\":\"Zeca\",\"diff\":1,\"online\":true},{\"name\":\"Zeca\",\"diff\":3,\"online\":true}]"));
+        p.g.net.inbox.add(seat);
+        p.until(() -> p.g.screen == Game.Screen.SEAT, 16, "folha");
+        for (int i = 0; i < 30; i++) { p.step(16); Thread.sleep(3); }
+        p.shot("plateia-so-placar");
+        p.tap(400, 15 + 286); for (int i = 0; i < 10; i++) p.step(16);
+        must(p.g.screen == Game.Screen.SEAT && p.snd.loaded == null, "sem a música, não há esteira: " + p.g.screen);
+        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU, "voltar sai da plateia: " + p.g.screen);
+        p.g.net.inbox.add(seat); p.step(16); must(p.g.screen == Game.Screen.MENU, "resposta atrasada não reabre a folha");
+        p.g.close();
+        System.out.println("  ok   plateia sem a música: avisa antes, só o placar");
+    }
+
+    /** Três aparelhos: dois tocam, e o terceiro acha a sala, assiste no meio, troca de pessoa, vê o resultado e é avisado quando fecham. */
+    static void screens() throws Exception {
+        score();
+        Check.Phone a = new Check.Phone(800, new java.util.HashMap<>(), null, true), b = new Check.Phone(800, new java.util.HashMap<>(), null, true), c = new Check.Phone(800, new java.util.HashMap<>(), null, true);
+        Check.Phone[] all = {a, b, c};
+        String[] names = {"Zeca", "Maria", "Bia"};
+        for (int i = 0; i < 3; i++) { Check.Phone p = all[i]; p.join(); p.step(16); p.g.auto = i == 0; p.tap(300, 87 + 33 + 15); p.typed = names[i]; p.tap(400, 35 + 90); }
+        a.tap(300, 35 + 146);
+        a.until(() -> a.g.roomCode() != null, 16, "abrir a sala");
+        int port = a.g.lanPort();
+        String code = a.g.roomCode();
+        byte[][] cry = {Lan.beacon(code, "Zeca", port, 1, "sala")};
+        Thread t = new Thread(() -> {                       // o broadcast não anda em toda máquina de teste: repete o anúncio, como quem abriu
+            try (java.net.DatagramSocket d = new java.net.DatagramSocket()) { for (;; Thread.sleep(200)) d.send(new java.net.DatagramPacket(cry[0], cry[0].length, java.net.InetAddress.getByName("127.0.0.1"), Lan.PORT)); } catch (java.io.IOException | InterruptedException e) { /* acabou */ }
+        });
+        t.setDaemon(true);
+        t.start();
+        b.tap(500, 35 + 146);
+        b.until(() -> b.g.lanFound() > 0, 16, "achar a sala"); b.step(16);
+        b.tap(400, 15 + 72);
+        b.until(() -> b.g.screen == Game.Screen.ROOM, 16, "entrar");
+        b.g.net.send(Online.msg("diff", "diff", 3));
+        a.g.net.send(Online.msg("set", "song", "coco-do-lobisomem", "mode", "duelo"));
+        for (long end = System.currentTimeMillis() + 5000; System.currentTimeMillis() < end && !a.g.stands.free(); Thread.sleep(12)) { a.step(12); b.step(12); }
+        a.shot("plateia-sala");
+        a.g.ready(); b.g.ready();
+        // relógio de verdade para os três: é por ele que a plateia fica 2 s atrás
+        long[] was = {System.nanoTime()};
+        java.util.function.BooleanSupplier turn = () -> {
+            try { Thread.sleep(12); } catch (InterruptedException e) { return false; }
+            int ms = (int) ((System.nanoTime() - was[0]) / 1000000);
+            was[0] += ms * 1000000L;
+            if (b.g.rules != null && b.g.screen == Game.Screen.PLAY) b.g.rules.rock = 500;      // Maria não toca nada, mas a fogueira dela não apaga
+            for (Check.Phone p : all) p.step(ms);
+            return true;
+        };
+        for (long end = System.currentTimeMillis() + 20000; (a.g.screen != Game.Screen.PLAY || b.g.screen != Game.Screen.PLAY || a.snd.pos < 4000) && System.currentTimeMillis() < end; ) turn.getAsBoolean();
+        must(a.g.screen == Game.Screen.PLAY && b.g.screen == Game.Screen.PLAY && a.snd.pos >= 4000, "começar junto: " + a.g.screen + " " + b.g.screen);
+        Rules ra = a.g.rules, rb = b.g.rules;
+        cry[0] = Lan.beacon(code, "Zeca", port, 2, "tocando", "Maria", "Coco do Lobisomem", 0);
+        c.tap(500, 35 + 146);
+        for (long end = System.currentTimeMillis() + 5000; c.g.lanFound() == 0 && System.currentTimeMillis() < end; ) turn.getAsBoolean();
+        for (int i = 0; i < 20; i++) turn.getAsBoolean();
+        c.shot("plateia-achar");
+        c.tap(400, 15 + 72);
+        for (long end = System.currentTimeMillis() + 5000; c.g.screen != Game.Screen.SEAT && System.currentTimeMillis() < end; ) turn.getAsBoolean();
+        must(c.g.screen == Game.Screen.SEAT, "abrir a folha da plateia: " + c.g.screen + " " + c.logs);
+        for (int i = 0; i < 90; i++) turn.getAsBoolean();
+        c.shot("plateia-folha");
+        c.tap(500, 15 + 286);                               // Assistir
+        for (long end = System.currentTimeMillis() + 8000; (c.g.screen != Game.Screen.WATCH || !c.snd.on) && System.currentTimeMillis() < end; ) turn.getAsBoolean();
+        must(c.g.screen == Game.Screen.WATCH && c.snd.on, "assistir: " + c.g.screen + " " + c.logs);
+        Rules[] seen = c.g.stands.plays();
+        for (long end = System.currentTimeMillis() + 6000; System.currentTimeMillis() < end && a.snd.pos < 11000; ) turn.getAsBoolean();
+        must(a.snd.pos - c.snd.pos > 1700 && a.snd.pos - c.snd.pos < 2400, "atraso: " + (a.snd.pos - c.snd.pos));
+        must(seen[0].hits > 3 && seen[0].misses == 0 && seen[1].misses > 0 && seen[1].hits == 0, "os dois: " + seen[0].hits + " " + seen[1].misses);
+        c.shot("plateia-esteira"); a.shot("plateia-quem-joga");
+        c.tap(400 + 32, 318 + 18); c.shot("plateia-outra");
+        must(c.g.board.mate.name.equals("Zeca"), "trocar de pessoa num toque: " + c.g.board.mate.name);
+        for (long end = System.currentTimeMillis() + 60000; c.g.screen == Game.Screen.WATCH && System.currentTimeMillis() < end; ) turn.getAsBoolean();
+        must(c.g.screen == Game.Screen.SEAT && !c.snd.on, "resultado: " + c.g.screen);
+        for (int i = 0; i < 2; i++) { Rules x = i == 0 ? ra : rb; for (int k = 0; k < x.notes.length; k++) must(x.notes[k].st == seen[i].notes[k].st, "partida " + i + ", nota " + k + ": " + x.notes[k].st + " x " + seen[i].notes[k].st); must(x.score == seen[i].score && x.misses == seen[i].misses, "placar " + i); }
+        c.shot("plateia-fim");
+        a.tap(400 + 64, 50 + 212); for (int i = 0; i < 5; i++) turn.getAsBoolean();      // Voltar pra sala
+        must(a.g.screen == Game.Screen.ROOM, "voltar à sala: " + a.g.screen);
+        a.tap(400 + 270 - 66, 6 + 25);                       // 1 assistindo: fecha
+        for (long end = System.currentTimeMillis() + 5000; c.g.screen != Game.Screen.ONLINE && System.currentTimeMillis() < end; ) turn.getAsBoolean();
+        must(c.g.screen == Game.Screen.ONLINE && c.g.told().contains("fechou a plateia"), "avisar que fechou: " + c.g.screen + " " + c.g.told());
+        c.shot("plateia-fechada");
+        for (Check.Phone p : all) p.g.close();
+        System.out.println("  ok   telas da plateia: achar na Wi-Fi, folha, esteira 2 s atrás, trocar, resultado igual nota por nota e fechar");
+    }
+}

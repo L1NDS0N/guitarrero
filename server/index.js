@@ -5,6 +5,7 @@ import { WebSocketServer } from 'ws';
 import { Accounts } from './accounts.js';
 import { openDb } from './db.js';
 import { Ice } from './ice.js';
+import { RATE as SEAT_RATE } from './crowd.js';
 import { Rooms } from './rooms.js';
 import { MAX_SIGNAL, clean, fits } from './signal.js';
 import { songs, board, validSong, validResult, LEAD } from './songs.js';
@@ -29,8 +30,9 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     const n = (ips.get(ip) ?? 0) + 1;
     ips.set(ip, n);
     const conn = {
-      room: null, player: null, solo: null, count: 0, since: Date.now(),
+      room: null, player: null, seat: null, solo: null, count: 0, since: Date.now(),
       send: m => { if (ws.readyState === 1 && ws.bufferedAmount < 1e5) ws.send(JSON.stringify(m)); },
+      free: () => ws.readyState === 1 && ws.bufferedAmount < 32e3,      // plateia: quem está lento espera a vez
       err: (code, text) => conn.send({ t: 'err', code, text }),
       close: () => ws.close(4000, 'outra conexão'),
     };
@@ -42,7 +44,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     ws.on('message', async raw => {
       const now = Date.now();
       if (now - conn.since > 1000) { conn.since = now; conn.count = 0; }
-      if (++conn.count > RATE) return ws.close(4008, 'mensagens demais');
+      if (++conn.count > (conn.seat ? SEAT_RATE : RATE)) return ws.close(4008, 'mensagens demais');
       let m;
       try { m = JSON.parse(raw); } catch { return ws.close(4007, 'mensagem inválida'); }
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return ws.close(4007, 'mensagem inválida');
@@ -62,6 +64,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
         return m.t === 'create' ? rooms.create(conn, name, pic, m.part) : rooms.join(conn, name, m.room, m.key, pic, m.part);
       }
       case 'leave': return rooms.leave(conn);
+      case 'watch': rooms.leave(conn); return rooms.watch(conn, m.room);      // assistir: sem nome, só o código
       case 'top': return validSong(m) ? conn.send({ t: 'top', song: m.song, diff: m.diff, lanes: m.lanes, part: m.part, list: await db.top(board(m), m.diff, m.lanes) }) : undefined;
       case 'begin':                                   // partida solo que quer entrar no ranking
         conn.solo = validSong(m) ? { song: m.song, diff: m.diff, lanes: m.lanes, part: m.part, at: now } : null;

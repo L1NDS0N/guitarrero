@@ -65,6 +65,9 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `state {n, at, score, combo, mult, rock, swing}` | 10 vezes por segundo, ou 5 com a ligação direta; `n` é a ordem, `at` o tempo da música em ms (os dois opcionais) e `swing` é quanto a pessoa puxou o ponteiro até agora |
 | `cast {power}` | `breu`, `corda` ou `susto`, só no duelo |
 | `end {score, hits, misses, best, failed}` | fim da música |
+| `crowd {on}` | quem joga abre (`true`) ou fecha a plateia; é também como o jogo diz que sabe dela. Sem isso dos dois, ninguém assiste |
+| `ev {n, k, e}` | só com plateia: eventos da partida (`web/js/tape.js`). `n` é o número do primeiro, `e` são três inteiros por evento (hora na música, tipo, valor), até 70 por lote; `k` diz como a tela mudou as notas |
+| `watch {room}` | assistir, sem nome; a conexão só entra e sai (`leave`), com cota de 15 mensagens por segundo |
 | `ice` | pede os endereços de STUN e TURN; só com duas pessoas na sala |
 | `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`). `oi {on, f}`: `on`, este aparelho ouve; `f`, filtro de voz (0 a 31, opcional) |
 | `begin {song, diff, lanes, part?}`, `score {name, ...}` | partida solo para o ranking; com `part`, o servidor confirma com `begin {part}`, e sem essa resposta o jogo não manda o placar |
@@ -78,12 +81,22 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `state`, `team {rock}`, `hurt {power}` | placar da outra pessoa, ponteiro da dupla, feitiço recebido |
 | `ice {turn, servers}`, `rtc` | endereços para a ligação direta; sinalização da outra pessoa |
 | `result`, `left {name}` | resultado, saída |
+| `crowd {n, open, on, next}` | para quem joga: quantos assistem, se está aberta, a escolha desta pessoa, e o próximo evento que a sala espera (depois de uma queda, o jogo recomeça daí) |
+| `seat {phase, song, mode, lanes, n, at?, players}` | para quem assiste: a sala vista de fora, sem código, chave nem endereço |
+| `tape {at, who, k, n, e}`, `final`, `out {why}` | para quem assiste: eventos de cada pessoa, na ordem e desde o começo; resultado; a plateia fechou ou a sala acabou |
 | `rank {place}`, `top {list}`, `err {code, text}` | ranking e recusas |
 
 Um servidor que não conhece `ice` e `rtc` pode ignorá-los: a sala funciona sem a ligação direta. Por ela, o placar vai num canal sem
 ordem nem retransmissão, em uma linha: `n,at,score,combo,mult,rock`.
 
 `node tests/net_sim.mjs` simula atraso, variação e perda e compara a largada e o placar de antes e de agora.
+
+## Plateia
+
+Quem assiste refaz a partida no próprio aparelho, cerca de 2 s depois, a partir dos eventos de quem joga: a música e as notas nunca passam por aqui.
+Só anda o que muda (`crowd.js`): sem plateia, quem joga não manda evento nenhum. Cada evento é conferido (tipo, ordem, hora, nota que existe e que só se
+resolve uma vez). A entrega sai em lotes a cada 200 ms, depois do placar de quem joga, e quem tem a ligação lenta espera, sem segurar os outros.
+Limites: 20 pessoas por sala, 300 no servidor inteiro; na sala da Wi-Fi, 6. Depois de 5 códigos errados a conexão fecha.
 
 ## Conta sem senha
 

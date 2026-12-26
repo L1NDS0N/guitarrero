@@ -16,6 +16,7 @@ import { Ghost, pack, unpack } from './sync.js';
 import { Voice } from './voice.js';
 import { FILTERS } from './filters.js';
 import { Block } from './block.js';
+import { Stands } from './stands.js';
 import { Records } from './records.js';
 import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
@@ -59,7 +60,7 @@ let moons = null, told = false;                              // luas do manche; 
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let entry = NONE, skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let records = null;                                         // marcas de cada música, minhas e da turma, e o ranking
-let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
+let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, stands = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
 /* ------------------------------------------------ telas */
 
@@ -72,6 +73,7 @@ function show(name) {
   if (name !== 'intro') intro?.close();
   if (cat) drawCover();
   tips?.close();
+  stands?.shown();
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
   if (focus) focus.focus({ preventScroll: true });
   cloud?.touch(name === 'fim');
@@ -228,7 +230,7 @@ async function load(song) {
     return true;
   } catch (e) {
     loading = null;
-    if (e.name === 'AbortError') { show(room ? 'sala' : 'musicas'); return false; }
+    if (e.name === 'AbortError') { show(room ? 'sala' : stands?.code ? 'plateia' : 'musicas'); return false; }
     $('#carga-erro').hidden = false;
     $('#carga-erro').textContent = song.own ? 'Este navegador apagou a música. Ponha o arquivo de novo.' : 'A música não chegou. Confira a internet e tente de novo.';
     return false;
@@ -297,6 +299,7 @@ function restart(how = AGAIN) {
   } });
   setLyrics(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
+  if (match) stands.start(play, match.off, touch && { split: opt.split, easy: opt.pulls });
   setMoons(moons = new Moons(play.notes, chart.beats, chart.bars)); still(opt.calm);
   chart.beatI = 0;
   over = 0;
@@ -457,7 +460,7 @@ function frame(t) {
     return editor.frame();
   }
   pace(t);
-  fit(yardGL() ? [$('#quintal'), canvas] : [canvas], !['jogo', 'intro', 'quintal'].includes(screen));
+  fit(yardGL() ? [$('#quintal'), canvas] : [canvas], !['jogo', 'intro', 'quintal', 'assistindo'].includes(screen));
   folk.step(t);
   const u = canvas.height / H;
   c.setTransform(u, 0, 0, u, side() * u, 0);
@@ -507,8 +510,12 @@ function frame(t) {
   } else if (screen === 'intro' && intro.training) {
     drawYard(c, t, { beat: intro.lesson.now / cat.texts.train.beat, mult: 2, star: false });
     intro.frame(c, t);
+  } else if (screen === 'assistindo') {
+    menuPad();
+    if (screen === 'assistindo') stands.frame(c, t, SPEEDS[opt.speed]);
   } else {
     menuPad();
+    if (screen === 'plateia') stands.tick(t);
     drawYard(c, t, { beat: t / 520, mult: 3, star: false, menu: true, fail: screen === 'fim' && play?.failed });
     const k = (t - ended) / 700;                            // depois do resultado, a cortina abre de novo por trás
     if (screen === 'fim' && !match && !opt.calm && k < 1) { shut(c, Math.max(0, k) ** 2 * 1.3 - 0.0001); lintel(c); }
@@ -538,6 +545,7 @@ function netFrame(t, quit) {
     if (voice.state(pack(m))) { directAt = t; direct = true; }
   }
   if (t - sentAt >= (direct ? 200 : 100)) { sentAt = t; net.send({ t: 'state', n: ++sentN, at: now, score: play.score, combo: play.combo, mult: play.mult, rock: Math.round(play.rock), swing: play.swing }); }
+  stands.step(t, play);
   mate.score = ghost.look(now);
   match.slip = here - (net.now(true) - match.at);           // quanto a música daqui fugiu da hora combinada
   voice.pad(input.prevPad >> 10 & 1);                     // L3 do controle
@@ -547,6 +555,7 @@ function netFrame(t, quit) {
   say('De novo para sair', performance.now());
 }
 function netEnd(failed) {
+  stands.end(play);
   net.send({ t: 'end', ...result(failed) });
   if (screen !== 'jogo') return;
   $('#fim-titulo').textContent = 'Esperando a outra pessoa terminar';
@@ -731,8 +740,10 @@ function openOnline(mode) {
 
 function setupNet(url) {
   if (!url || (auto && !local)) return;                                // sem servidor configurado, o jogo segue só no aparelho
-  net = new Net(url, (t, m) => onNet[t]?.(m));
+  net = new Net(url, (t, m) => stands.hear(t, m) || onNet[t]?.(m));
   block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
+  stands = new Stands({ net, cat, opt, block, load, show, chart: () => chart, beat: beatOf, screen: () => screen, out: warn, quit: () => toMenu('menu'), ask: () => openOnline(),
+    chords: () => { setLyrics(opt.lyrics && lyrics || []); setChords(merged(chart.chords ?? [])); } });
   block.crew = (t, m) => records.news(t, m, block.share);
   voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
@@ -1158,7 +1169,7 @@ function setup() {
   $('#abrir-musicas').onclick = () => show('musicas');
   $('#voltar-menu').onclick = back;
   $('#tocar').onclick = begin;
-  $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else show('musicas'); };
+  $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else show(stands?.code ? 'plateia' : 'musicas'); };
   $('#voltar').onclick = resume;
   setupOptions();
   if (motion.able) $('#opcoes-lista').append(motion.row());
@@ -1207,4 +1218,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, crowd, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, crowd, get stands() { return stands; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

@@ -124,6 +124,9 @@ Para tocar as suas músicas, copie o conteúdo de `build/celular` por USB para
 
 **Na mesma Wi-Fi, no Android:** um celular abre a sala, o outro a encontra sozinho. Não precisa de internet.
 
+**Assistir:** quem tem o código da sala toca em **Assistir**; na mesma Wi-Fi, as salas em jogo aparecem sozinhas no Android. Você vê a esteira de quem toca, cerca de 2 segundos depois, e troca de pessoa num toque. O som sai do seu aparelho, só se ele tiver a mesma música.
+Quem joga vê quantos assistem e fecha a plateia quando quiser.
+
 **As suas músicas na sala:** as setas da música passam pelas do jogo e, em seguida, pelas suas. Para juntar várias, use o **Bloco**. Quem tem a música aceita enviar, a outra pessoa toca em **Receber**,
 e ela vai direto de um aparelho para o outro. Fica guardada em Minhas Músicas, na aba Recebidas. Envie só o que você pode compartilhar.
 

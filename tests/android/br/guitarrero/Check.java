@@ -1510,7 +1510,8 @@ public final class Check {
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
                 case "bloco": block(new File(a[3]).getParentFile()); break;
                 case "relogio": clock(); break;
-                case "lan": lan(); lanScreens(); break;
+                case "lan": lan(); lanScreens(); CrowdCheck.lan(); break;
+                case "assistir": CrowdCheck.screens(); break;
                 case "anfitriao": {                         // só o anfitrião, até fecharem a entrada: tests/web_e2e.cjs liga a voz por ele
                     LanHost h = new LanHost(SONGS, 9, new ArrayList<>(), 20000, 5000, 200);
                     System.out.println("porta " + h.start());
@@ -1524,6 +1525,7 @@ public final class Check {
                 case "conta": CloudCheck.screens(); break;
                 case "partes": PartsCheck.all(); break;
                 case "ranking": PartsCheck.rank(a[3]); break;
+                case "plateia": CrowdCheck.run(new File(new File(a[3]).getParentFile(), "plateia.json")); break;
                 case "marcas": ScoresCheck.rules(new File(new File(a[3]).getParentFile(), "marcas.json"), new File("tests/songs/charts")); ScoresCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;

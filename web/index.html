@@ -122,8 +122,18 @@
   <p id="sala-dica"></p>
   <p id="sala-aviso" role="status"></p>
   <p id="sala-voz" role="status"></p>
-  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="sala-sair">Sair</button></div>
+  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="sala-plateia" hidden></button><button type="button" id="sala-sair">Sair</button></div>
 </section>
+<section class="papel cartaz" id="plateia" data-in="plateia" aria-labelledby="plateia-titulo" hidden>
+  <h2 id="plateia-titulo">Plateia</h2>
+  <ul id="plateia-gente"></ul>
+  <p id="plateia-musica"></p>
+  <p id="plateia-estado" role="status"></p>
+  <p id="plateia-aviso" role="status"></p>
+  <div class="botoes"><button type="button" id="plateia-ver" class="principal" data-foco>Assistir</button><button type="button" id="plateia-sair">Sair</button></div>
+</section>
+<div id="palco" data-in="assistindo" role="group" aria-label="Quem você está vendo" hidden><button type="button" id="palco-0" data-foco></button><button type="button" id="palco-1"></button><button type="button" id="palco-sair">Sair</button></div>
+<button type="button" id="publico" hidden></button>
 <button type="button" id="falar" hidden>Falar</button>
 <button type="button" id="filtro" aria-label="Trocar o filtro da voz" hidden><i aria-hidden="true"></i><span></span></button>
 
@@ -166,7 +176,7 @@
     <input id="apelido" maxlength="20" autocomplete="nickname" spellcheck="false"><button type="button" id="sortear">Sortear</button></div>
   <button type="button" id="criar" class="principal">Criar sala</button>
   <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
-    <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button></div></form>
+    <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button><button type="button" id="assistir" title="Ver a partida dos outros, com o código da sala">Assistir</button></div></form>
   <p id="online-aviso" role="status"></p>
   <button type="button" id="fechar-online">Fechar</button>
 </dialog>

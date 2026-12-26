@@ -918,11 +918,12 @@ PARTS |= {"T_HOUSE0": (HOUSE, house, 3.9, 2.9, (.10, .27, .20), (.62, .56, .44),
           "T_HOUSE2": (HOUSE, house, 3.3, 3.3, (.13, .22, .42), (.64, .58, .48), ((-.85, "porta"), (.85, "acesa")), False),
           "T_HOUSE3": (HOUSE, house, 4.1, 2.5, (.58, .34, .08), (.62, .56, .46), ((-1.4, "janela"), (0, "porta"), (1.4, "acesa")), True)}
 PARTS |= {f"T_CROWD{i}": (CROWD, person, k) for i, k in enumerate(("chapeu", "coque", "menina"))}
+# A perna é esculpida no eixo do tronco (knee) e o jogo a repete em leg0 e leg1, de um lado e do outro; o .072 é a perspectiva: o joelho está mais perto da câmera que o tronco.
 # Pontos que o jogo precisa: eixos, assento das achas, boca da torneira, mãos e a ponta dos fios, em pontos da folha
 MARKS = {"S": (SCALE, {"needle": (0, -.88, .17), "pivot": (0, 0, PIVOT), "left": (-1.45, 0, LEVEL), "right": (1.45, 0, LEVEL), "log": (-1.45, -.6, LEVEL + .33), "log_x": (-1.45 + .55, -.6, LEVEL + .33), "log_z": (-1.45, -.6, LEVEL + .80), "foot": (0, -.7, -.04), "fire": (-1.45, -.6, LEVEL + .5)}),
          "J": (JAR, {"mouth": (0, -.3, 2.2), "foot": (0, -.6, 0)}),
          "T": (TENT, {"left": (-1.92, .1, 2.46), "right": (1.92, .1, 4.72)}),
-         "Z": (ZE, {"top": (.09, 0, TOP), "rope0": (.09 - 1.845, 0, .1), "rope1": (.09 + 1.845, 0, .1), "knee": (SEAT, -.66, -.02), "legs": (SEAT + .245, -.66, -.02), "neck": (SEAT, .06, 1.15), "crown": (SEAT - .05, .05, 2.42), "lever": (BIC[0], BIC[1], 1.96),
+         "Z": (ZE, {"top": (.09, 0, TOP), "rope0": (.09 - 1.845, 0, .1), "rope1": (.09 + 1.845, 0, .1), "knee": (SEAT, -.66, -.02), "leg0": (SEAT + .072 - .245, -.66, -.02), "leg1": (SEAT + .072 + .245, -.66, -.02), "neck": (SEAT, .06, 1.15), "crown": (SEAT - .05, .05, 2.42), "lever": (BIC[0], BIC[1], 1.96),
                     "spout": (BIC[0], -.10, 1.83), "bottom": (BIC[0], BIC[1], .056), "full": (BIC[0], BIC[1], FULL * .8), "wide": (BIC[0] + .316, BIC[1], .4), "fire": (1.116, -.4, .16), "shoulder": (SEAT + .42, -.08, .98),
                     **{f"hand{i}": (p[0], p[1], p[2] + .14) for i, p in enumerate(TIP.values())}})}
 

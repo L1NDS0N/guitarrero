@@ -5,15 +5,17 @@ import android.graphics.Bitmap;
 /** A HUD: boca de teatro com cortina, botija de moedas, balança com o galo e Seu Zé no trapézio. Mesmos desenhos e medidas de web/js/hud.js; o que cada peça faz se decide em Props. */
 final class Hud {
     private static final int H = Art.H;
-    private static final float BAR_W = 521, BAR_H = 28, SCROLL = 15000, TAU = (float) (Math.PI * 2);
+    private static final float BAR_W = 521, BAR_H = 28, TAU = (float) (Math.PI * 2);
     private static final java.util.Locale BR = java.util.Locale.GERMANY;
     final Art a;
+    private final Ember ember;
+    boolean still;                                          // fogo parado (Board)
     Props props = new Props();
     float vw = 640;
     private Bitmap cloth;
 
-    Hud(Art a) { this.a = a; }
-    void reset() { props = new Props(); missed = 0; gaps.clear(); }
+    Hud(Art a) { this.a = a; ember = new Ember(a); }
+    void reset() { props = new Props(); past = null; }
 
     static float clamp(double v, double lo, double hi) { return (float) Math.min(hi, Math.max(lo, v)); }
     static float soft(double k) { float q = clamp(k, 0, 1); return q * q * (3 - 2 * q); }
@@ -61,45 +63,34 @@ final class Hud {
     /** A verga, com a barra ainda vazia. */
     void mouth(boolean bar) { lintel(); if (bar) frame(); }
 
-    private final java.util.ArrayList<Integer> gaps = new java.util.ArrayList<>();     // instantes dos erros, para a linha da música inteira
-    private int missed;
-    /** Os últimos 15 s, cada nota com a altura da duração dela, e embaixo a música inteira, com falhas nos erros. */
+    private static final float COL = 3, MID = 12.4f, HALF = 8.8f;      // barra: largura da coluna, linha do meio e até onde ela cresce
+    private static final int LOST = 0xff75655d, K = 2;
+    private Past past;
+    private Bitmap trail;
+    /** A música inteira: cada coluna nasce na linha do meio quando a nota passa e cresce igual para cima e para baixo; o que falta fica vazio (Past). */
     private void bar(Rules p, double now, int len) {
-        float x0 = vw / 2 - BAR_W / 2 + 7, x1 = vw / 2 + BAR_W / 2 - 7, w = x1 - x0, y = 21.4f, h = 17.6f, lw = 4.4f;
+        float x0 = vw / 2 - BAR_W / 2 + 7, w = Past.COLS * COL, u = w * clamp(now / len, 0, 1);
         frame();
-        a.rect(x0, y - h * Props.tall(300), w, 0.5f, 0x33be7846); a.rect(x0, y - h, w, 0.5f, 0x33be7846);
-        int i = p.first, grey = 0xff62544e;
-        while (i < p.notes.length && p.notes[i].ms <= now + 110) i++;
-        for (i--; i >= 0; i--) {
-            Rules.Note n = p.notes[i];
-            float at = (float) (x1 - (now - n.ms) / SCROLL * w);
-            if (at < x0) break;
-            if (n.st != 1 && n.st != 2) continue;
-            int k = 0;
-            for (int l = 0; l < p.lanes; l++) if ((n.mask >> l & 1) != 0) {
-                float u = Math.min(x1 - lw, at + k++ * (lw + 0.9f));
-                boolean on = p.hold[l] == n;
-                double got = on ? now - n.ms : n.end == null || n.end[l] < 0 ? 0 : n.end[l] - n.ms;
-                int rgb = 0xff000000 | Board.COLOR[Board.PICK[Board.idx(p.lanes)][l]];
-                if (n.st == 2) stick(u, y, Props.tall(n.sus) * h, lw, grey);
-                else if (on || n.sus == 0 || got >= n.sus - 120) stick(u, y, Props.tall(on ? got : n.sus) * h, lw, rgb);
-                else {                                      // soltou no meio: a barra se parte ali
-                    float q = Props.tall(got) * h, b = Props.tall(n.sus) * h;
-                    stick(u, y - q - 1.2f, Math.max(1, b - q - 1.2f), lw, grey); stick(u, y, q, lw, rgb);
+        if (past == null || past.p != p) { past = new Past(p, len); trail = Bitmap.createBitmap((int) (w * K), (int) (HALF * 2 * K) + 1, Bitmap.Config.ARGB_8888); }
+        past.step();
+        if (!past.dirty.isEmpty()) {                        // cada coluna é pintada uma vez, e de novo só enquanto a nota soa
+            android.graphics.Canvas screen = a.c;
+            a.c = new android.graphics.Canvas(trail); a.c.scale(K, K);
+            for (int i : past.dirty) {
+                past.sum(i);
+                float h = Math.max(1.6f, (float) past.tall * HALF);
+                for (int j = past.parts - 1; j >= 0; j--) {
+                    float e = h * (float) past.till[j];
+                    a.rect(i * COL, HALF - e, COL - 0.5f, e * 2, past.lane[j] < 0 ? LOST : 0xff000000 | Board.COLOR[Board.PICK[Board.idx(p.lanes)][past.lane[j]]]);
                 }
             }
+            a.c = screen;
         }
-        a.rect(x1 - 0.5f, 3, 1.2f, 19, 0xffffe8aa);
-        for (; missed < p.first; missed++) if (p.notes[missed].st == 2) gaps.add(p.notes[missed].ms);
-        float u = w * clamp(now / len, 0, 1);
+        a.rect(x0, MID - 0.25f, w, 0.5f, 0x47be7846);
+        a.image(trail, x0, MID - HALF, w, trail.getHeight() / (float) K, 255);
         a.rect(x0, 23.7f, u, 1.8f, 0xffeeb04e);
-        for (int ms : gaps) a.rect(x0 + w * clamp((double) ms / len, 0, 1) - 0.7f, 23.7f, 2, 1.8f, 0xff5a4438);
+        a.rect(x0 + u - 0.6f, 3, 1.2f, 19, 0xffffe8aa);
         a.rect(x0 + u - 1, 22.9f, 2, 3.4f, 0xfffff4ce);
-    }
-    private void stick(float x, float y, float h, float w, int color) {
-        a.rect(x - 0.4f, y - h - 0.4f, w + 0.8f, h + 0.8f, 0xbf0a0402);
-        a.rect(x, y - h, w, h, color);
-        a.rect(x + 0.4f, y - h + 0.4f, 0.8f, Math.max(0, h - 0.8f), 0x57ffffff);
     }
     /** Sem a barra, só o pavio: o andamento da música. */
     private void fuse(double now, int len) {
@@ -192,8 +183,8 @@ final class Hud {
         a.piece("Z_STILL", 0, 0, 1);
         a.light("BONFIRE" + Math.floorMod((int) (now / 110), 6), fire[0] - 19, fire[1] - 38, 38, 46);
         a.piece("Z_BODY", 0, 0, 1);
-        for (int i = 0; i < 2; i++) {                       // o joelho fica na beirada da tábua; a canela é que balança
-            a.c.save(); a.c.translate(i * (mark("Z.legs")[0] - knee[0]) * 2, 0);
+        for (int i = 0; i < 2; i++) {                       // uma de cada lado do tronco; o joelho fica na beirada da tábua, a canela é que balança
+            a.c.save(); a.c.translate(mark("Z.leg" + i)[0] - knee[0], 0);
             turned("Z_LEG", knee, ang - swing * 2.1 * Math.sin(props.phase - (i == 0 ? 0.7 : 1)));
             a.c.restore();
         }
@@ -234,7 +225,7 @@ final class Hud {
     /** Medalhão do multiplicador: os dez cravos acendem até dobrar. */
     private void wheel(Rules p, float x, float y, float w, double now) {
         float u = w / 60, cx = x + w / 2, cy = y + w / 2, cheer = (float) (1 - (now - p.doubled) / 700);
-        if (cheer > 0 && cheer <= 1) a.glow(cx, cy, w * 0.95f, 0xffa03c, cheer * 0.8f);
+        ember.burst(cx, cy, w * 0.95f, 1 - cheer, p.spOn);
         a.bit("WHEEL", x, y, w, w);
         for (int i = 0; i < p.leds(); i++) {
             double q = -Math.PI / 2 + i * Math.PI / 5;
@@ -252,7 +243,7 @@ final class Hud {
             rope(u + s * 0.2f, 28, u + s * 0.2f, y + 3, 1.6f); rope(u + s * 0.8f, 28, u + s * 0.8f, y + 3, 1.6f);
             a.bit("SLOT", u, y, s, s); a.spr(power(p.powers.get(i)), u + s * 0.13f, y + s * 0.13f, s * 0.74f, s * 0.74f);
         }
-        if (!p.powers.isEmpty() && t % 900 < 600) a.bit("USE", x - 52, y + 53, 54, 20);
+        if (!p.powers.isEmpty() && t % 900 < 600) a.bit("DALE", x - 52, y + 53, 54, 20);
     }
 
     /** Placar da outra pessoa da sala. Falando com filtro, valem o rosto e o nome dele. */
@@ -287,8 +278,8 @@ final class Hud {
             else { jar(-16, 248 + low, 0.271f, now, 118); score(p, 6, 336 + low, 76); scale(p, vw - 129, 249 + low, 0.257f, now); }
             boolean use = p.sp >= Rules.SP_MIN && !p.spOn && t % 900 < 600;
             if (p.duel) slots(p, vw - 8, (thumbs ? 74 : 92) + up, t);
-            else if (thumbs) { ze(p, vw - 114, 17.5f + up, 0.19f, now); if (use) use(vw - 146, 128 + up); }
-            else { ze(p, vw - 140, 17.5f + up, 0.2585f, now); if (use) use(vw - 107, 176 + up); }
+            else if (thumbs) { ze(p, vw - 114, 17.5f + up, 0.19f, now); if (use) use(vw - 146, 128 + up, now); }
+            else { ze(p, vw - 140, 17.5f + up, 0.2585f, now); if (use) use(vw - 107, 176 + up, now); }
             if (mate != null) mate(p, mate, thumbs ? 60 : 5, (thumbs ? 34 : 122) + up, 100, t);
         }
         if (open < 1) shut(open);
@@ -296,7 +287,7 @@ final class Hud {
         if (bar) bar(p, now, len); else fuse(now, len);
         if (fall >= 1 && open >= 1) a.bit("PAUSE", vw - PAUSE_X - 19, PAUSE_Y - 19, 38, 38);
     }
-    private void use(float x, float y) { a.glow(x + 27, y + 10, 44, 0x145adc, 0.6f); a.bit("USE", x, y, 54, 20); }
+    private void use(float x, float y, double now) { ember.plate(x, y, 54, now, still); a.bit("DALE", x, y, 54, 20); }
     private void score(Rules p, float x, float y, float w) {
         a.bit("SCORE", x, y, w, w * 22 / 76);
         a.painted(String.format(BR, "%,d", p.score), x + w / 2, y + w * 0.148f, w * 0.225f, w * 0.84f, 0xffffecc4, 0, false);

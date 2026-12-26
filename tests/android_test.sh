@@ -23,9 +23,11 @@ import { Play } from './web/js/game.js';
 import { thumbs } from './web/js/thumbs.js';
 import { Feel } from './web/js/feel.js';
 import { Props } from './web/js/props.js';
+import { Past, COLS } from './web/js/past.js';
 import fs from 'node:fs';
 const out = [], LANES = [2, 4, 5, 6];
 let seed = 7;
+const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, parts } = past.sum(c); a = a * 0.9 + tall; for (const [l, till] of parts) a += (l + 2) * till; } return a; };       // o que está pintado na barra do topo
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim']) {
   const chart = JSON.parse(fs.readFileSync('tests/songs/charts/' + f)), diff = Math.floor(rnd() * 4), col = 3 + LANES.indexOf(lanes);
@@ -36,7 +38,7 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
   if (touch && lanes > 2 && p.notes.some(n => n.pull?.some(d => d)) === false) throw new Error('nenhuma nota de arrastar');
   const press = p.notes.map(n => n.mask);
   let i = 0, held = 0, up = [], pulls = [], now = 0, beat = 0;
-  const felt = [], feel = new Feel(ms => felt.push(Math.floor(now), ms)), props = new Props();
+  const len = notes.length % 2 ? 47000 : 400000, felt = [], feel = new Feel(ms => felt.push(Math.floor(now), ms)), props = new Props(), past = new Past(p, len), fresh = [];
   const late = notes.map(() => /ruim/.test(mode) ? rnd() * 300 - 150 : rnd() * 120 - 60);
   for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
     let down = 0;
@@ -55,11 +57,12 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
     feel.step(beat, chart.beats[beat], chart.bars.includes(beat), t, p);
     props.step(t, p, seed % 97 === 0);
     steps.at(-1).push(seed % 97 === 0 ? 1 : 0);
+    for (const c of [...past.step()].sort((a, b) => a - b)) fresh.push(c);
     if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars, p.gone.length, p.slipFlash, p.cord.reduce((a, c) => a * 3 + c.kind + c.t / 1000, 0), props.fire, props.logs, props.cock, props.gold, props.coins.length, props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(p),
-      p.notes.reduce((a, n) => a + (n.end ?? []).reduce((b, e) => b + e, 0), 0)]);
+      p.notes.reduce((a, n) => a + (n.end ?? []).reduce((b, e) => b + e, 0), 0), fresh.reduce((a, c) => (a * 31 + c + 1) % 1000003, 7), bar(past)]);
   }
   if (mode === 'dedos' && p.hits < p.first * 0.9) throw new Error(`dedos: ${p.hits} de ${p.first}`);
-  out.push({ felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
+  out.push({ len, felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
 console.log(JSON.stringify(out));
 JS
@@ -94,6 +97,10 @@ import { chordColor, boardColor, guesses, merged } from './web/js/chords.js';
 const n = [...'ABCDEFG'].flatMap(k => ['', '#', 'b'].flatMap(a => ['', 'm', '7', 'm7', 'dim', 'maj7'].map(q => k + a + q))).concat('N.C.', 'H'), l = n.map((x, i) => [500 + i * 300, x]);
 const pack = c => c[0] << 16 | c[1] << 8 | c[2];
 console.log(JSON.stringify([l, n.map(x => pack(chordColor(x))), Array.from({ length: 900 }, (_, i) => { const c = boardColor(l, i * 37); return c ? pack(c.split(',').map(Number)) : -1; }), guesses([...l, ...l.slice(9, 20)].filter(x => !/maj/.test(x[1])), 5), l.filter(x => x[1] !== 'N.C.' && x[1] !== 'H').map((_, i) => guesses(l, i))]));
+JS
+node --input-type=module - >"$T/brasas.json" <<'JS'
+import { push, spark, rise, flicker } from './web/js/ember.js';
+console.log(JSON.stringify(Array.from({ length: 400 }, (_, k) => { const t = k * 37.7 - 900; return [t, push(t), flicker(t), ...[0, 1, 2, 3, 5, 6].flatMap(i => [...spark(t, i), ...rise(t, i)])]; })));
 JS
 for f in coco-do-lobisomem baiao-do-quintal; do ffmpeg -v error -y -i tests/songs/songs/$f.mp3 -ac 1 -ar 22050 -f s16le "$T/$f.raw"; done
 node --input-type=module - "$T" <<'JS'

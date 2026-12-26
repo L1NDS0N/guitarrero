@@ -190,6 +190,30 @@ public final class Check {
         System.out.println("  ok   acordes: " + ms.length + " cores iguais às da web");
     }
 
+    /** Gesto, faíscas e brasas iguais aos da web. */
+    static void embers(File f) throws Exception {
+        JSONArray all = new JSONArray(new String(Files.readAllBytes(f.toPath()), "UTF-8"));
+        Ember.Bit b = new Ember.Bit();
+        double most = 0;
+        for (int k = 0; k < all.length(); k++) {
+            JSONArray w = all.getJSONArray(k);
+            double t = w.getDouble(0);
+            List<Double> got = new ArrayList<>(java.util.Arrays.asList(Ember.push(t), Ember.flicker(t)));
+            for (int i : new int[] {0, 1, 2, 3, 5, 6}) { Ember.spark(t, i, b); got.add(b.x); got.add(b.y); got.add(b.size); Ember.rise(t, i, b); got.add(b.x); got.add(b.y); got.add(b.size); }
+            for (int i = 0; i < got.size(); i++) must(Math.abs(got.get(i) - w.getDouble(i + 1)) < 1e-6, "brasa " + k + " campo " + i);
+            must(got.get(0) >= 0 && got.get(0) <= 1, "gesto fora do caminho");
+            most = Math.max(most, got.get(0));
+        }
+        must(most > 0.99, "o gesto não chega ao fim: " + most);
+        System.out.println("  ok   brasas: gesto e faíscas iguais aos da web");
+    }
+
+    /** O que está pintado na barra do topo, num número só. */
+    static double bar(Past b) {
+        double a = 0;
+        for (int c = 0; c < Past.COLS; c++) { b.sum(c); a = a * 0.9 + b.tall; for (int k = 0; k < b.parts; k++) a += (b.lane[k] + 2) * b.till[k]; }
+        return a;
+    }
     static void rules(File script) throws Exception {        // mesmo roteiro de toques na versão web e aqui
         JSONArray all = new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
         for (int i = 0; i < all.length(); i++) {
@@ -204,7 +228,9 @@ public final class Check {
             Feel feel = new Feel((ms, k) -> { felt.add((int) now[0]); felt.add(ms); });
             int beat = 0;
             Props props = new Props();
+            long fresh = 7;
             Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
+            Past past = new Past(r, o.getInt("len"));
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
                 r.step(s.getDouble(0), s.getInt(1), s.getInt(2), s.getInt(4));
@@ -213,12 +239,14 @@ public final class Check {
                 while (beat + 1 < beats.length() && beats.getInt(beat + 1) <= now[0]) beat++;
                 feel.step(beat, beats.getInt(beat), bars.toList().contains(beat), now[0], r);
                 props.step(now[0], r, s.getInt(5) == 1);
+                past.step();
+                for (int c : past.dirty) fresh = (fresh * 31 + c + 1) % 1000003;
                 if (k % 50 != 49) continue;
                 JSONArray e = want.getJSONArray(w++);
                 double cords = 0, ends = 0;
                 for (Rules.Note q : notes) if (q.end != null) for (double x : q.end) ends += Math.max(0, x);
                 for (int l = 0; l < r.lanes; l++) cords = cords * 3 + r.cord[l] + r.cordAt[l] / 1000;
-                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends};
+                double[] got = {r.hits, r.misses, r.combo, r.score, r.rock, r.sp, r.spOn ? 1 : 0, r.mult(), r.stars(), r.gone.size(), r.slipFlash, cords, props.fire, props.logs, props.cock, props.gold, props.coins.size(), props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(r), ends, fresh, bar(past)};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - e.getDouble(j)) < 1e-6, "roteiro " + i + " passo " + k + " campo " + j + ": " + got[j] + " x " + e.getDouble(j));
             }
             must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");
@@ -1419,7 +1447,7 @@ public final class Check {
         assets = new File(a[1]); out = new File(a[2]); out.mkdirs();
         try {
             switch (a[0]) {
-                case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); break;
+                case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); embers(new File(new File(a[3]).getParentFile(), "brasas.json")); break;
                 case "sincronismo": sync(new File(new File(a[3]).getParentFile(), "sincronismo.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;

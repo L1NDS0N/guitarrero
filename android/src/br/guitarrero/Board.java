@@ -26,12 +26,14 @@ final class Board {
 
     // O que a pessoa liga e desliga na tela Opções
     boolean showBar = true, showChords = true, tint = true, strings = true;
+    boolean still;                                          // menos movimento ou aparelho fraco: fogo parado, sem faísca nem fumaça
     Yard.Stage stage;
+    private final Ember ember;
     private final Cords cords;
     private Chords chords = Chords.NONE;
     private final float[] plank = new float[180];
 
-    Board(Art a) { this.a = a; cords = new Cords(a); hud = new Hud(a); }
+    Board(Art a) { this.a = a; cords = new Cords(a); ember = new Ember(a); hud = new Hud(a); }
 
     static int idx(int lanes) { return lanes == 2 ? 0 : lanes - 3; }
     void reset() { scroll = lastNow = 0; msgAt = -9999; beat = 0; hud.reset(); }
@@ -75,27 +77,33 @@ final class Board {
     private void arrow(float x, float y, float r, int dir, int side, float al) {
         if (dir == Thumbs.UP) a.turn("ARROW_U", x, y, r * 2, r, -90, 0, (int) (255 * al)); else a.spr(head(dir, side), x - r, y - r / 2, r * 2, r, (int) (255 * al));
     }
+    /** Seta com a luz da fogueira em volta, fazendo o gesto. near: já dá para ver faísca e fumaça. */
+    private void point(float x, float y, float r, int dir, int side, double now, boolean blue, boolean still, boolean near, float al) {
+        boolean up = dir == Thumbs.UP;
+        ember.aim(up ? "HALO_U" : "HALO_R", x, y, r, up ? 0 : side == 1 ? -1 : 1, up ? -1 : 0, now, blue, still, near, al);
+        arrow(x + ember.ox, y + ember.oy, r, dir, side, al);
+    }
     /** Pino em pé na mesa: (x, y) é o centro da base. */
     private void pin(String id, float x, float y, float w, float al) { a.spr(id, x - w / 2, y - w * 0.492f, w, w * 0.75f, (int) (255 * al)); }
     private static final float PIN = 1.14f, RAIL_W = 11, RAIL_H = 6;       // pino com a sombra, em pistas; trilho
 
     /** Uma das setas em fila, correndo para onde o dedo deve ir. */
-    private void row(float x, float y, float r, float far, int dir, int s, double phase) {
+    private void row(float x, float y, float r, float far, int dir, int s, double phase, boolean blue) {
         float k = (float) (phase - Math.floor(phase));
-        arrow(x + (dir == Thumbs.UP ? 0 : (s == 1 ? -1 : 1) * k * far), y - (dir == Thumbs.UP ? k * far : 0), r, dir, s, Math.min(1, 1.7f * (float) Math.sin(Math.PI * k)));
+        point(x + (dir == Thumbs.UP ? 0 : (s == 1 ? -1 : 1) * k * far), y - (dir == Thumbs.UP ? k * far : 0), r, dir, s, 0, blue, true, false, Math.min(1, 1.7f * (float) Math.sin(Math.PI * k)));
     }
 
     /** Pinos arrastados: o que valeu sai na direção da seta, com rastro; o que escapou tomba, e a seta se parte. */
     private void gone(Rules p, int n, int lw, int[] pick, double now) {
         float w = lw * PIN;
         for (Rules.Gone g : p.gone) {
-            int s = Thumbs.side(g.l, n), rgb = p.spOn ? 0x6edcff : COLOR[pick[g.l]];
+            int s = Thumbs.side(g.l, n);
             float k = (float) (now - g.t) / (g.ok ? 480 : 640), x = cx + (g.l - (n - 1) / 2f) * lw;
             float vx = g.dir == Thumbs.UP ? 0 : s == 1 ? -1 : 1, vy = g.dir == Thumbs.UP ? -1 : -0.16f;
             if (k < 0 || k >= 1) continue;
             if (g.ok) {
                 float d = go(k);
-                for (int j = 1; j < 7; j++) { float e = go(k - j * 0.055f); a.glow(x + vx * e, SY - 12 + vy * e, w * (0.62f - j * 0.07f), rgb, (1 - k) * (0.5f - j * 0.06f)); }
+                for (int j = 1; j < 5; j++) { float e = go(k - j * 0.08f); ember.fire(x + vx * e, SY - 12 + vy * e, w * (0.62f - j * 0.09f), now, p.spOn, true, (1 - k) * (0.75f - j * 0.12f), 0); }      // rastro de fogo
                 for (int j = 0; j < 6; j++) {
                     float q = j * 2.4f + g.l, r = 10 + k * 34, z = 8 * (1 - k) + 1;
                     a.light("SPARK", x + vx * d * 0.55f + (float) Math.cos(q) * r - 4, SY - 14 + vy * d * 0.55f + (float) Math.sin(q) * r * 0.6f - 4 + k * k * 26, z, z);
@@ -196,10 +204,10 @@ final class Board {
                 }
                 if (z < zNear) continue;
                 float w = lw * PIN / z, x = cx + mid / z + (p.susto > 0 ? (float) Math.sin(now / 45 + i * 2) * 8 / z : 0), y = yAt(z) + (p.susto > 0 ? (float) Math.cos(now / 38 + i) * 5 / z : 0);
-                if (sp && !dead) a.glow(x, y, w * 0.8f, col, 0.35f);
+                if (sp && !dead) ember.fire(x, y - w * 0.05f, w * 0.8f, now + i * 300, true, still, 0.8, 0);      // enche a garrafa: já vem com a chama azul
                 pin(p.spOn ? hopo ? "HOPO_SP" : "GEM_SP" + pick[l] : (sp ? "STARGEM" : hopo ? "HOPO" : "GEM") + pick[l], x, y, w, dead ? 0.35f : al);
                 int s = Thumbs.side(l, n);
-                if (!dead && o.pull != null && o.pull[s] != 0) { a.glow(x, y - w * 0.58f, w * 0.48f, col, 0.7f * al); arrow(x, y - w * ((o.pull[s] == Thumbs.UP ? 0.72f : 0.56f) + 0.03f * (float) Math.sin(now / 110)), w * 0.31f, o.pull[s], s, al); }
+                if (!dead && o.pull != null && o.pull[s] != 0) point(x, y - w * (o.pull[s] == Thumbs.UP ? 0.66f : 0.56f), w * 0.31f, o.pull[s], s, now, p.spOn, still, z < 3, al);
             }
         }
         for (int l = 0; l < n; l++) {                       // na mão: arraste agora
@@ -207,8 +215,8 @@ final class Board {
             if (dir == 0) continue;
             float x = cx + (l - (n - 1) / 2f) * lw, w = lw * PIN;
             pin(p.spOn ? "HOPO_SP" : "HOPO" + pick[l], x, SY - 5, w, 1);
-            a.glow(x, SY - 30, w * 0.8f, p.spOn ? 0x6edcff : COLOR[pick[l]], 0.6f);
-            for (int j = 0; j < 3; j++) row(x, SY - 32, w * 0.33f, 40, dir, s, (now - p.armed.at) / 330 + j / 3.0);
+            ember.fire(x, SY - 26, w * 0.72f, now, p.spOn, still, 1, 4);
+            for (int j = 0; j < 3; j++) row(x, SY - 32, w * 0.33f, 40, dir, s, (now - p.armed.at) / 330 + j / 3.0, p.spOn);
         }
         if (p.susto > 0) a.spr("LOBO" + ((long) (now / 160) & 1), cx - 65 + (float) Math.sin(now / 420) * 60, 96, 130, 165, (int) Math.min(190, p.susto / 4));
         if (p.breu > 0) {                                   // Breu no Quintal: só se enxerga rente aos alvos
@@ -241,6 +249,7 @@ final class Board {
 
     /** fall e open: as peças descendo e a cortina, na entrada; words: se já há letra, acordes, recados e botões. */
     void hud(Rules p, double now, int len, long t, boolean touch, float fall, float open, boolean words, boolean calm) {
+        hud.still = still;
         hud.props.step(now, p, calm);
         hud.draw(p, now, len, mate, showBar, touch, fall, open, t);
         if (!words) return;
@@ -275,7 +284,7 @@ final class Board {
             int s = Thumbs.side(l, p.lanes);
             Rules.Note o = p.armed;
             for (int i = p.first; o == null && i < Math.min(p.notes.length, p.first + 3); i++) if (p.notes[i].pull != null && p.notes[i].st == 0 && p.notes[i].ms - now < 700) o = p.notes[i];
-            if (o != null && (o.mask >> l & 1) != 0 && o.pull[s] != 0) for (int j = 0; j < 2; j++) row(b[0], b[1], b[2] * 0.72f, b[2] * 0.7f, o.pull[s], s, now / 420 + j / 2.0);      // aqui e para lá
+            if (o != null && (o.mask >> l & 1) != 0 && o.pull[s] != 0) for (int j = 0; j < 2; j++) row(b[0], b[1], b[2] * 0.72f, b[2] * 0.7f, o.pull[s], s, now / 420 + j / 2.0, p.spOn);      // aqui e para lá
         }
     }
 

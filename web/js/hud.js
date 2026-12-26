@@ -3,11 +3,14 @@ import { spr, glow, piece, bit, hudMarks, W, H, side } from './art.js';
 import { face } from './perfil.js';
 import { chordAt, chordColor } from './chords.js';
 import { SP_MIN } from './game.js';
-import { Props, tall, drop, FIRE, EMBER, COAL, WOOD, SING, OFFER, PULL } from './props.js';
+import { burst, plate } from './ember.js';
+import { Past, COLS } from './past.js';
+import { Props, drop, FIRE, EMBER, COAL, WOOD, SING, OFFER, PULL } from './props.js';
 
 export const INK = ['40,230,80', '255,50,50', '255,220,40', '60,130,255', '255,145,30', '186,70,255'];
 export const PICK = { 2: [0, 3], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5] };   // cor de cada pista
-export const SCROLL = 15000, BAR = { w: 521, h: 28 };       // a barra mostra os últimos 15 s
+export const BAR = { w: 521, h: 28 };
+const COL = 3, MID = 12.4, HALF = 8.8, LOST = '#75655d';      // barra: largura da coluna, linha do meio, até onde ela cresce e a cor do erro
 const LEFT = 0, RIGHT = 1, TAU = Math.PI * 2;
 export const props = new Props();
 let drape = null, song = null;
@@ -66,43 +69,19 @@ function frame(c, x, w) {                                   // as pontas da mold
 /** A verga, com a barra ainda vazia. */
 export function mouth(c, bar) { lintel(c); if (bar) frame(c, W / 2 - BAR.w / 2, BAR.w); }
 
-/** Os últimos 15 s, cada nota com a altura da duração dela, e embaixo a música inteira, com falhas nos erros. */
+/** A música inteira: cada coluna nasce na linha do meio quando a nota passa e cresce igual para cima e para baixo; o que falta fica vazio (past.js). */
 function drawBar(c, p, now, len) {
-  const x = W / 2 - BAR.w / 2, x0 = x + 7, x1 = x + BAR.w - 7, y = 21.4, h = 17.6, lw = 4.4;
+  const x = W / 2 - BAR.w / 2, x0 = x + 7, w = COLS * COL, k = 4, u = w * clamp(now / len, 0, 1);
   frame(c, x, BAR.w);
-  c.fillStyle = 'rgba(190,120,70,.20)'; c.fillRect(x0, y - h * tall(300), x1 - x0, 0.5); c.fillRect(x0, y - h, x1 - x0, 0.5);
-  const at = ms => x1 - (now - ms) / SCROLL * (x1 - x0);
-  let i = p.first;
-  while (i < p.notes.length && p.notes[i].ms <= now + 110) i++;
-  for (i--; i >= 0 && at(p.notes[i].ms) >= x0; i--) {
-    const n = p.notes[i];
-    if (n.st !== 1 && n.st !== 2) continue;
-    let k = 0;
-    for (let l = 0; l < p.lanes; l++) if (n.mask >> l & 1) {
-      const u = Math.min(x1 - lw, at(n.ms) + k++ * (lw + 0.9)), on = p.hold[l] === n, got = on ? now - n.ms : (n.end?.[l] ?? n.ms) - n.ms, rgb = `rgb(${INK[PICK[p.lanes][l]]})`;
-      if (n.st === 2) stick(c, u, y, tall(n.sus) * h, lw, '#62544e');
-      else if (on || !n.sus || got >= n.sus - 120) stick(c, u, y, tall(on ? got : n.sus) * h, lw, rgb);
-      else {                                                // soltou no meio: a barra se parte ali
-        const a = tall(got) * h, b = tall(n.sus) * h;
-        stick(c, u, y - a - 1.2, Math.max(1, b - a - 1.2), lw, '#62544e'); stick(c, u, y, a, lw, rgb);
-      }
-    }
+  if (song?.p !== p) { const cv = new OffscreenCanvas(w * k, HALF * 2 * k), g = cv.getContext('2d'); g.scale(k, k); song = Object.assign(new Past(p, len), { cv, g }); }
+  for (const i of song.step()) {                            // cada coluna é pintada uma vez, e de novo só enquanto a nota soa
+    const { tall, parts } = song.sum(i), h = Math.max(1.6, tall * HALF);
+    for (const [l, till] of parts.reverse()) { song.g.fillStyle = l < 0 ? LOST : `rgb(${INK[PICK[p.lanes][l]]})`; song.g.fillRect(i * COL, HALF - h * till, COL - 0.5, h * till * 2); }
   }
-  c.fillStyle = '#ffe8aa'; c.fillRect(x1 - 0.5, 3, 1.2, 19);
-  whole(c, p, now, len, x0, x1);
-}
-function stick(c, x, y, h, w, color) {
-  c.fillStyle = 'rgba(10,4,2,.75)'; c.fillRect(x - 0.4, y - h - 0.4, w + 0.8, h + 0.8);
-  c.fillStyle = color; c.fillRect(x, y - h, w, h);
-  c.fillStyle = 'rgba(255,255,255,.34)'; c.fillRect(x + 0.4, y - h + 0.4, 0.8, Math.max(0, h - 0.8));
-}
-function whole(c, p, now, len, x0, x1) {
-  const w = x1 - x0, k = 2, at = ms => clamp(ms / len, 0, 1) * w;
-  if (song?.p !== p) { const cv = new OffscreenCanvas(w * k, 2 * k); song = { p, cv, g: cv.getContext('2d'), i: 0 }; }
-  for (; song.i < p.first; song.i++) if (p.notes[song.i].st === 2) { song.g.fillStyle = '#5a4438'; song.g.fillRect(at(p.notes[song.i].ms) * k - 1.5, 0, 4, 2 * k); }
-  const u = at(now);
+  c.fillStyle = 'rgba(190,120,70,.28)'; c.fillRect(x0, MID - 0.25, w, 0.5);
+  c.drawImage(song.cv, x0, MID - HALF, w, HALF * 2);
   c.fillStyle = '#eeb04e'; c.fillRect(x0, 23.7, u, 1.8);
-  c.drawImage(song.cv, x0, 23.7, w, 1.8);
+  c.fillStyle = '#ffe8aa'; c.fillRect(x0 + u - 0.6, 3, 1.2, 19);
   c.fillStyle = '#fff4ce'; c.fillRect(x0 + u - 1, 22.9, 2, 3.4);
 }
 /** Sem a barra, só o pavio: o andamento da música. */
@@ -194,9 +173,8 @@ export function drawZe(c, p, x, y, s, now) {
   put('Z_STILL');
   c.globalCompositeOperation = 'lighter'; spr(c, `BONFIRE${Math.abs(now / 110 | 0) % 6}`, m.fire[0] - 19, m.fire[1] - 38, 38, 46); c.globalCompositeOperation = 'source-over';
   put('Z_BODY');
-  [0.7, 1].forEach((late, i) => {                          // o joelho fica na beirada da tábua; a canela é que balança
-    const dx = i * (m.legs[0] - m.knee[0]) * 2;
-    c.save(); c.translate(m.knee[0] + dx, m.knee[1]); c.rotate(ang - a * 2.1 * Math.sin(props.phase - late)); c.translate(-m.knee[0], -m.knee[1]);
+  [0.7, 1].forEach((late, i) => {                          // uma de cada lado do tronco; o joelho fica na beirada da tábua, a canela é que balança
+    c.save(); c.translate(...m[`leg${i}`]); c.rotate(ang - a * 2.1 * Math.sin(props.phase - late)); c.translate(-m.knee[0], -m.knee[1]);
     put('Z_LEG'); c.restore();
   });
   c.save();                                                 // a cabeça acompanha; com raiva, treme
@@ -233,7 +211,7 @@ export function drawZe(c, p, x, y, s, now) {
 /** Medalhão do multiplicador: os dez cravos acendem até dobrar. w: largura. */
 export function drawWheel(c, p, x, y, w, now) {
   const u = w / 60, cx = x + w / 2, cy = y + w / 2, cheer = 1 - (now - p.doubled) / 700, m = `${p.mult}x`;
-  if (cheer > 0 && cheer <= 1) { c.globalCompositeOperation = 'lighter'; glow(c, cx, cy, w * 0.95, '255,160,60', cheer * 0.8); c.globalCompositeOperation = 'source-over'; }
+  burst(c, cx, cy, w * 0.95, 1 - cheer, p.spOn);
   bit(c, 'WHEEL', x, y, w, w);
   for (let i = 0; i < p.leds; i++) { const a = -Math.PI / 2 + i * Math.PI / 5; const x = cx + Math.cos(a) * 22.2 * u, y = cy + Math.sin(a) * 22.2 * u; c.globalCompositeOperation = 'lighter'; glow(c, x, y, 8 * u, '255,150,40', 0.7); c.globalCompositeOperation = 'source-over'; bit(c, 'STUD', x - 4 * u, y - 4 * u, 8 * u, 8 * u); }
   painted(c, m, cx, cy + 0.6, fitted(c, m, 21 * u, 29 * u, 'Sancreek'), ['#ffecc4', '#ffe45a', '#a8f090', '#ffb05c'][Math.min(3, p.level)], 'center', 'Sancreek');
@@ -256,7 +234,7 @@ function slots(c, p, x, y, now) {
     for (const q of [0.2, 0.8]) rope(c, u + s * q, 28, u + s * q, v + 3);
     bit(c, 'SLOT', u, v, s, s); spr(c, POWER_ART[k], u + s * 0.13, v + s * 0.13, s * 0.74, s * 0.74);
   });
-  if (p.powers.length && now % 900 < 600) bit(c, 'USE', x - 52, y + 53, 54, 20);
+  if (p.powers.length && now % 900 < 600) bit(c, 'DALE', x - 52, y + 53, 54, 20);
 }
 
 /** Placar da outra pessoa da sala. Falando com filtro, valem o rosto e o nome dele. */
@@ -280,7 +258,7 @@ export function drawMate(c, p, mate, x, y, w) {
 /** Escala e canto de cada conjunto. s: pontos da tela por ponto da folha de peças. */
 export const ZE = 0.2585, SCALE = 0.257, JAR = 0.271;
 /** fall: 0 as peças estão fora da tela, 1 no lugar; open: 0 cortina fechada, 1 aberta. */
-export function drawStage(c, p, now, len, mate, bar, { fall, open }) {
+export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = false) {
   const x0 = -side(), x1 = W + side(), up = -(1 - soft(fall)) * 260, low = (1 - soft(fall)) * 130, w = openWidth();
   const pull = w + (Math.min(w + 46, W * 0.16) - w) * soft(props.drape) * +(p.rock < 333 || props.drape > 0.02);
   if (open >= 1) for (const s of [LEFT, RIGHT]) curtain(c, s, pull);
@@ -293,7 +271,7 @@ export function drawStage(c, p, now, len, mate, bar, { fall, open }) {
     if (p.mode === 'duelo') slots(c, p, x1 - 8, 92 + up, now);
     else {
       drawZe(c, p, x1 - 140, 17.5 + up, ZE, now);
-      if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) { c.globalCompositeOperation = 'lighter'; glow(c, x1 - 80, 186 + up, 44, '20,90,220', 0.6); c.globalCompositeOperation = 'source-over'; bit(c, 'USE', x1 - 107, 176 + up, 54, 20); }
+      if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) { plate(c, x1 - 107, 176 + up, 54, now, still); bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
     }
     if (mate) drawMate(c, p, mate, x0 + 5, 122 + up, 100);
   }

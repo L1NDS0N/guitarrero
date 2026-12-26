@@ -44,6 +44,9 @@ function data() {                                           // notas válidas e 
   const ls = d => fs.readdirSync(path.join(ROOT, d)).sort().map(f => `${d}/${f}`), pak = require('node:crypto').createHash('sha256');
   for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_sfx.py', ...ls('assets/sfx'), 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/ps1.sum'), 'utf8').trim(), pak.digest('hex'), 'molde do disco de PS1 velho: rode tools/build_molde.sh');
+  const hud = JSON.parse(fs.readFileSync(path.join(WEB, 'assets/hud.json'))), z = hud.marks.Z, trunk = hud.at.Z_BODY[0] + hud.pos.Z_BODY[2] / 2;
+  assert(hud.pos.DALE && !hud.pos.USE, 'a plaquinha da garrafa cheia diz DALE');
+  assert(Math.abs((z.leg0[0] + z.leg1[0]) / 2 - trunk) < 1.5 && z.leg1[0] - z.leg0[0] > hud.pos.Z_LEG[2], `pernas de Seu Zé fora do tronco: ${z.leg0[0]} e ${z.leg1[0]}, tronco em ${trunk}`);
   return `${cat.songs.length} músicas com notas válidas em 2, 4, 5 e 6 trilhas`;
 }
 
@@ -313,6 +316,7 @@ const cases = {
     const q = await open('', { reducedMotion: 'reduce' });
     await begin(q, 'Baião do Quintal', 'Expert', 5);
     assert(await now(q) > -300, 'menos movimento com a entrada inteira');
+    assert(await q.evaluate(async () => (await import('./js/view.js')).shown.still), 'menos movimento com faísca e fumaça');
     assert.deepStrictEqual(q.errors, []);
     return [p, 'antes do som, pula sem errar nota, recomeço curto e menos movimento'];
   },
@@ -938,18 +942,19 @@ const cases = {
     await p.waitForFunction(() => { const n = guitarrero.play.notes; return n.filter((o, i) => o.st === 2 && n[i + 1]?.ms - o.ms > 320 && o.ms - n[i - 1]?.ms > 320).length > 1; }, null, { timeout: 30000 });   // erros longe de outra nota, para ler a cor na barra
     await p.evaluate(() => { guitarrero.play.auto = true; }); await p.waitForTimeout(1500);
     await shot(p, 'acordes');
-    // Em cada nota dos últimos segundos, a cor da barra que corre naquele ponto: viva no acerto, apagada no erro. A medida é a de drawBar, em hud.js
-    const sat = await p.evaluate(() => {
-      const { play } = guitarrero, d = document.querySelector('#jogo').getContext('2d').getImageData(0, 20, 640, 1).data, r = { hit: [], miss: [] };
-      for (const o of play.notes.slice(0, play.first)) {
-        const x = Math.round(320 + 521 / 2 - 7 - (play.now - o.ms) / 15000 * 507 + 1.7), v = [-1, 0, 1].map(k => { const c = [...d.slice((x + k) * 4, (x + k) * 4 + 3)]; return Math.max(...c) - Math.min(...c); });
-        if (x < 70 || play.notes.some(q => q !== o && Math.abs(q.ms - o.ms) / 15000 * 507 < 10)) continue;   // já saiu da barra, ou coladas: uma cobre a outra
-        r[o.st === 1 ? 'hit' : 'miss'].push(o.st === 1 ? Math.max(...v) : Math.min(...v));
+    // A barra é a música inteira: em cada coluna que já passou, a cor na linha do meio (viva no acerto, apagada no erro); no que falta, nada. As medidas são as de drawBar, em hud.js
+    const bar = await p.evaluate(async () => {
+      const { play } = guitarrero, { COLS } = await import('./js/past.js'), cat = await (await fetch('data/catalog.json')).json(), len = cat.songs.find(s => s.title === 'Coco do Lobisomem').length_ms;
+      const d = document.querySelector('#jogo').getContext('2d').getImageData(0, 11, 640, 1).data, r = { hit: [], miss: [], next: [], empty: [] };
+      for (let i = 0; i < COLS; i++) {
+        const l = play.notes.filter(n => Math.floor(n.ms / len * COLS) === i), at = (67 + i * 3) * 4, c = [...d.slice(at, at + 3)], sat = Math.max(...c) - Math.min(...c), lum = Math.max(...c);
+        if (Math.abs(i / COLS * len - play.now) < 600) continue;       // em cima do cursor
+        if (l.some(n => n.sus)) continue;
+        if (l.every(n => !n.st)) (l.length ? r.next : r.empty).push(lum); else if (l.every(n => n.st === 1)) r.hit.push(sat); else if (l.every(n => n.st === 2)) r.miss.push([sat, lum]);
       }
       return r;
     });
-    const mid = a => a.sort((x, y) => x - y)[a.length >> 1];
-    assert(sat.hit.length > 5 && sat.miss.length > 0 && mid(sat.hit) > 90 && mid(sat.miss) < 45, `barra: ${JSON.stringify(sat)}`);
+    assert(bar.hit.length > 5 && bar.miss.length > 0 && bar.next.length > 10 && Math.min(...bar.hit) > 90 && bar.miss.every(([s, l]) => s < 45 && l > 70) && Math.max(...bar.next, ...bar.empty) < 80, `barra: ${JSON.stringify(bar)}`);
     await p.keyboard.press('Escape');
     await p.locator('[data-in=pausa] .abrir-opcoes').click();
     await shot(p, 'opcoes');
@@ -963,7 +968,7 @@ const cases = {
     do { sp = await p.evaluate(() => guitarrero.play.spOn); wood = sp ? [80, 200, 255] : [226, 140, 70]; got = await rail(wood); } while (sp !== await p.evaluate(() => guitarrero.play.spOn));
     const lit = Math.max(...got) / Math.max(...wood);         // a borda pulsa: vale a cor, não o brilho
     assert(lit > .5 && wood.every((v, i) => Math.abs(v * lit - got[i]) < 40), `borda de madeira: ${got}, Star Power: ${sp}`);
-    return [p, `cor certa em ${seen.size} acordes, barra com acerto e erro, opções guardadas`];
+    return [p, `cor certa em ${seen.size} acordes, barra com acerto, erro e o que falta vazio, opções guardadas`];
   },
   async semouvir() {                                        // luz e vibração na batida, palavra e vibração longa no erro
     const p = await open('?');

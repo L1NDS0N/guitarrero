@@ -39,7 +39,7 @@ function data() {                                           // notas válidas e 
     cat.lanes.forEach((w, k) => { for (let l = 0; l < w; l++) assert(ch.notes[3].some(n => n[3 + k] >> l & 1), `${s.id}: pista ${l + 1} de ${w} nunca usada`); });
   }
   const sum = require('node:crypto').createHash('sha256');
-  for (const f of ['src/scene.c', 'src/pets.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c']) sum.update(fs.readFileSync(path.join(ROOT, f)));
+  for (const f of ['src/scene.c', 'src/pets.c', 'src/legends.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c']) sum.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/cena.sum'), 'utf8').trim(), sum.digest('hex'), 'cenário da web velho: rode tools/build_cena.sh');
   const ls = d => fs.readdirSync(path.join(ROOT, d)).sort().map(f => `${d}/${f}`), pak = require('node:crypto').createHash('sha256');
   for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_sfx.py', ...ls('assets/sfx'), 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));

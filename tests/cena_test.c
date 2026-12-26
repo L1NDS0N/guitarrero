@@ -1,0 +1,166 @@
+// Visitas dos bichos e das lendas, medidas no computador com o mesmo código do jogo (src/scene.c, pets.c e legends.c).
+//   make test-cena                      mede uma música de 3 min e meio e confere os roteiros
+//   build/cena_test fotos PASTA NOME    quadros (.ppm) da visita NOME, um a cada 60
+#include "../shared/cena/gpu.c"
+#include "../src/scene.c"
+#define tm    tm_pets
+#include "../src/pets.c"
+#undef tm
+#define tm      tm_leg
+#define plays   plays_leg
+#define figure  figure_leg
+#define act     act_leg
+#define Look    LookLeg
+#undef EDGE
+#include "../src/legends.c"
+#undef tm
+#undef act
+#include "../build/gen/assets_gen.c"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint32_t pak[TEXPAK_BYTES / 4];
+static const struct { const char *n; int a, b, ch; } fam[] = {
+	{"jumento", SPR_JUMENTO0, 10, 0}, {"prea", SPR_PREA0, 6, 0}, {"bode", SPR_BODE0, 8, 0}, {"coral", SPR_CORAL0, 4, 0}, {"guine", SPR_GUINE0, 8, 0}, {"tatu", SPR_TATU0, 8, 0},
+	{"calango", SPR_CALANGO0, 8, 0}, {"corre-campo", SPR_CORRECAMPO0, 4, 0}, {"sapo", SPR_SAPO0, 3, 0}, {"papagaio", SPR_PAPAGAIO0, 10, 1}, {"ribaca", SPR_RIBACA0, 10, 1}, {"coruja", SPR_CORUJA0, 12, 1},
+	{"mula", SPR_MULA0, 4, 2}, {"boitata", SPR_BOITATA0, 4, 2}, {"lobo", SPR_LOBO0, 6, 2}, {"curupira", SPR_CURUPIRA0, 4, 2}, {"caipora", SPR_CAIPORA0, 4, 2}, {"saci", -1, 0, 2}};
+#define NF 18
+#define SONG 12600                             // 3 min 30 s a 60 por segundo
+static int fail;
+#define CHECK(c, ...) do { if (!(c)) { printf("FALHOU: " __VA_ARGS__); printf("\n"); fail = 1; } } while (0)
+
+static SceneState moment(int t) {              // música de mentira: sobe até o multiplicador cheio, erra a cada 40 s, tem fogo azul e um solo
+	int s = t / 60, e = s % 40;
+	return (SceneState) {.mult = e < 4 ? 2 : e < 8 ? 3 : 4, .playing = 1, .beat = t * 4096 / 30, .star = s % 50 > 41, .solo = s > 90 && s < 102, .sing = s % 10 < 6};
+}
+static void frame(int t, int dt) { SceneState st = moment(t); frame_dt = dt; gfx_begin(); scene_draw(&st); }
+static int on_screen(int k) {
+	if (fam[k].a < 0) return legend_stage() && gh.w.x < 800;
+	for (int i = 0; i < np; i++) if (pr[i].kind == 2 && pr[i].id >= fam[k].a && pr[i].id < fam[k].a + fam[k].b) {
+		int lo = 1 << 20, hi = -lo;
+		for (int j = 0; j < 4; j++) { if (pr[i].x[j] < lo) lo = pr[i].x[j]; if (pr[i].x[j] > hi) hi = pr[i].x[j]; }
+		if (hi > OX * SUB && lo < (512 + OX) * SUB) return 1;
+	}
+	return 0;
+}
+
+static void measure(int runs) {
+	int tot[NF] = {0}, n[NF] = {0}, on[NF], vis[3] = {0}, cnt[3] = {0}, any = 0;
+	for (int r = 0; r < runs; r++) {
+		int last[3] = {0};
+		scene_reset(0);
+		memset(on, 0, sizeof(on));
+		for (int t = 0; t < SONG; t++) {
+			int gs[3] = {0};
+			frame(t, 1);
+			for (int k = 0; k < NF; k++) {
+				int see = on_screen(k);
+				if (see) { tot[k]++; if (!on[k]) n[k]++; on[k] = 60; gs[fam[k].ch] = 1; } else if (on[k]) on[k]--;
+			}
+			for (int c = 0; c < 3; c++) if (gs[c]) { vis[c]++; if (!last[c]) cnt[c]++; last[c] = 60; } else if (last[c]) last[c]--;
+			any += gs[0] | gs[1] | gs[2];
+		}
+	}
+	for (int k = 0; k < NF; k++) printf("%-12s %4.1f vezes por musica  %5.1f s em cena\n", fam[k].n, n[k] / (double) runs, n[k] ? tot[k] / 60. / n[k] : 0);
+	static const char *gn[3] = {"chao", "ar", "lendas"};
+	for (int c = 0; c < 3; c++) {
+		double each = vis[c] / 60. / cnt[c], gap = (runs * SONG - vis[c]) / 60. / cnt[c];
+		printf("%-7s %4.1f visitas  %5.1f s cada  %5.1f s de intervalo  em cena %d%%\n", gn[c], cnt[c] / (double) runs, each, gap, vis[c] * 100 / (runs * SONG));
+		CHECK(each > 18 && gap > 18, "%s: visita curta ou intervalo pequeno", gn[c]);
+	}
+	printf("alguem em cena %d%% do tempo\n", (int) (any * 100. / (runs * SONG)));
+}
+
+// Uma música com quadros de dt; guarda a ordem de chegada em out
+static int order(uint32_t seed, int dt, int *out, int max) {
+	int n = 0, was[3] = {0}, since[3] = {0};
+	scene_reset(0);
+	feet = (Bag) {seed, 0, -1}; wings = (Bag) {seed + 1, 0, -1}; bag = (Bag) {seed + 2, 0, -1};
+	for (int t = 0, i = 0; t < SONG * 5 && n < max; i++) {
+		int d = dt ? dt : 1 + (i * 7 + i / 5) % 6;
+		frame(t, d); t += d;
+		int on[3] = {g.on, a.on, gh.on}, kind[3] = {g.kind, a.kind, gh.kind};
+		for (int c = 0; c < 3; c++) {
+			if (on[c] && !was[c]) { if (c == 0) out[n++] = kind[c] * 10 + (g.w.side > 0); since[c] = t; }
+			CHECK(!on[c] || t - since[c] < 60 * 60, "visita presa: canal %d, tipo %d", c, kind[c]);
+			if (on[c] && t - since[c] >= 60 * 60) return n;
+			was[c] = on[c];
+		}
+	}
+	return n;
+}
+
+// Pé no chão: andando de lado, o que a figura avança é o que o passo andou; e ninguém dá salto de lugar
+static void steps(void) {
+	int px = 0, pgone = 0, pz = 0, pk = -1, seen[NWALK] = {0};
+	scene_reset(0);
+	for (int t = 0; t < SONG * 12; t++) {
+		frame(t, 1);
+		if (!g.on) { pk = -1; continue; }
+		int dx = g.w.x - px, dg = g.w.gone - pgone, dz = g.w.z - pz;
+		if (dx < 0) dx = -dx;
+		if (pk == g.kind && g.w.p->op != DIG && plays[pk][0].op) {
+			if (g.w.p[-(g.w.p > plays[pk])].op != DIG) CHECK(dx <= dg + 1, "%s: escorregou %d em %d", fam[pk].n, dx, dg);
+			if (!dz && dx) CHECK(dg - dx <= 1, "%s: pisou %d e andou %d", fam[pk].n, dg, dx);
+		}
+		px = g.w.x; pgone = g.w.gone; pz = g.w.z; pk = g.kind; seen[pk]++;
+	}
+	for (int k = 0; k < NWALK; k++) CHECK(seen[k] > 60 * 12, "%s: so %d quadros", fam[k].n, seen[k]);
+}
+
+static void upset(void) {                      // fim de jogo no meio de tudo: todos saem, e o chapéu volta para o dono
+	for (int r = 0; r < 30; r++) {
+		scene_reset(0);
+		int t = 0, until = 1500 + r * 137;
+		for (; t < until; t++) frame(t, 1);
+		SceneState st = {.mult = 0, .dead = 1, .scared = 1};
+		for (int i = 0; i < 1400; i++) { frame_dt = 1; gfx_begin(); scene_draw(&st); }
+		CHECK(!g.on && !a.on && !gh.on && !pets_hat && !legend_hat, "ficou alguem depois do fim: %d %d %d", g.on, a.on, gh.on);
+	}
+}
+
+static void photos(const char *dir, const char *name, int step_) {
+	int k = 0, seen = 0, n = 0;
+	while (k < NF && strcmp(fam[k].n, name)) k++;
+	if (k == NF) { printf("nao conheco %s\n", name); exit(1); }
+	scene_reset(0);
+	for (int t = 0; t < SONG * 12; t++) {
+		if (!seen) { hush = 0; if (t <= 600) gh.wait = 9999; if (k >= 12) g.wait = a.wait = 9999; }
+		if (!seen && k < 9 && !g.on) { feet.left = 1 << k; feet.last = -1; a.wait = gh.wait = 9999; g.wait = 0; }
+		if (!seen && k >= 9 && k < 12 && !a.on) { wings.left = 1 << (k == 9 ? PAPAGAIO : k == 10 ? RIBACA : CORUJA); wings.last = -1; a.wait = 0; g.wait = gh.wait = 9999; }
+		if (!seen && k >= 12 && !gh.on && t > 600) { bag.left = 1 << (k - 12); bag.last = -1; gh.wait = 0; g.wait = a.wait = 9999; }
+		frame(t, 1);
+		int on = k < 9 ? g.on : k < 12 ? a.on : gh.on;
+		if (seen && !on) break;
+		if (!on) continue;
+		if (seen++ % step_) continue;
+		char f[300];
+		gfx_end();
+		snprintf(f, sizeof(f), "%s/%s-%03d.ppm", dir, name, n++);
+		FILE *o = fopen(f, "wb");
+		fprintf(o, "P6 %d %d 255\n", FW, FH);
+		for (int i = 0; i < FH * FW; i++) fwrite(&out[i], 1, 3, o);
+		fclose(o);
+	}
+	printf("%s: %d quadros, %d fotos\n", name, seen, n);
+}
+
+int main(int c, char **v) {
+	FILE *f = fopen("build/gen/TEX.PAK", "rb");
+	if (!f || !fread(pak, 1, sizeof(pak), f)) return 1;
+	fclose(f);
+	gfx_upload_pak(pak);
+	if (c > 3) { photos(v[2], v[3], c > 4 ? atoi(v[4]) : 60); return 0; }
+	measure(12);
+	int one[12] = {0}, two[12] = {0}, slow[12] = {0};
+	int n = order(7, 1, one, 12), m = order(7, 1, two, 12), l = order(7, 0, slow, 12);
+	CHECK(n == 12 && m == n && !memcmp(one, two, sizeof(one)), "a mesma semente deu outra ordem");
+	CHECK(l == n && !memcmp(one, slow, sizeof(one)), "quadros lentos mudaram a ordem das visitas");
+	n = 0; order(8, 1, two, 12);
+	CHECK(memcmp(one, two, sizeof(one)), "sementes diferentes, mesma ordem");
+	steps();
+	upset();
+	puts(fail ? "cena: FALHOU" : "cena: OK");
+	return fail;
+}

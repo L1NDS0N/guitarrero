@@ -9,7 +9,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 ART := $(wildcard tools/generate_assets.py tools/ps1_hud.py tools/hud_art.py tools/wood.py tools/animals.py tools/sculpt.py tools/tim.py tools/common.py assets/raw/*) $(shell find assets/faces -type f)
 SND := $(wildcard tools/build_sfx.py tools/common.py) $(shell find assets/sfx -type f)
 
-.PHONY: all setup assets build disc discs disc-auto import missing web web-serve test-web server server-url test-server test-online apk apk-songs test-android test-e2e clean
+.PHONY: all setup assets build disc discs disc-auto import missing web web-serve test-web server server-url test-server test-online apk apk-songs test-android test-cena test-e2e clean
 all: disc
 
 setup:
@@ -91,7 +91,11 @@ disc-auto: build
 	$(PY) tools/build_disc.py --demo --exe $(B)/guitar.exe --assets $(B)/gen --work $(B)/disc_demo --out $(B)/teste/guitarrero
 	$(PY) tools/build_disc.py --demo --exe $(B)/guitar_auto.exe --assets $(B)/gen --work $(B)/disc_auto --out $(B)/auto/guitarrero_auto --no-chd
 
-test-e2e: disc disc-auto
+# Visitas dos bichos e das lendas: quanto duram, de quanto em quanto tempo, e se todo roteiro chega ao fim (na largura do PS1 e na da web)
+test-cena: assets
+	cc -O1 -w -fwrapv -DWIDE=1 -DSUB=8 -Ishared/cena/inc -Isrc -I$(B)/gen -o $(B)/cena_test_web tests/cena_test.c && $(B)/cena_test_web
+	cc -O1 -w -fwrapv -DWIDE=0 -DSUB=1 -Ishared/cena/inc -Isrc -I$(B)/gen -o $(B)/cena_test tests/cena_test.c && $(B)/cena_test
+test-e2e: disc disc-auto test-cena
 	tests/run_e2e.sh
 
 clean:

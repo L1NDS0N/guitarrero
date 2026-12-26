@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -40,6 +40,7 @@ final class Game implements Rules.Events {
         default Map<String, ?> all() { return java.util.Collections.<String, String>emptyMap(); }        // tudo o que save guardou
         default void drop(java.util.Collection<String> keys) { }    // esquece estas chaves
         default void motion(boolean on) { }                         // liga e desliga o acelerômetro, que fala com tilt
+        default Mic mic() { return null; }                          // para afinar a voz; null: aparelho sem microfone
         String install(File apk);                                   // null: o Android assumiu
         void browse(String url);
         default android.graphics.Bitmap picture(File f, long at, int bytes) { return null; }      // a capa que está dentro do arquivo
@@ -135,6 +136,7 @@ final class Game implements Rules.Events {
         host.save("nick", nick = s);
         if (!name.isEmpty()) host.save("name", name = s);
     }
+    final TunerScreen tuner;                                // afinar a voz, em teste (#76); null: sem microfone
     final RecordsScreen records;                            // marcas de cada música, minhas e da turma, e o ranking
     private boolean heard;                                  // tocou uma música própria com acordes nesta visita
     final Feel feel;                                        // jogar sem ouvir
@@ -171,6 +173,8 @@ final class Game implements Rules.Events {
         disc = new DiscScreen(this, host.place());
         space = new CleanScreen(this, a);
         records = new RecordsScreen(this, a);
+        Mic mic = host.mic();
+        tuner = mic == null ? null : new TunerScreen(this, a, mic);
         settings();
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         song = lib.songs.isEmpty() ? null : lib.songs.get(0);
@@ -544,6 +548,7 @@ final class Game implements Rules.Events {
         if (h != null) { left = true; h.close(); }          // o desenho pode parar já: a sala não fica anunciada sem dono
         if (match || room != null) { left = true; hang(); return; }  // na sala não há pausa: sair do app é sair da sala
         if (screen == Screen.EDITOR) editor.hush();
+        if (tuner != null) tuner.shut();
         if (screen != Screen.PLAY || endAt != 0) return;
         headline = words.pick("pause");
         pausedAt = (int) Math.max(0, pos());
@@ -620,6 +625,7 @@ final class Game implements Rules.Events {
         board.still = calm || host.weak();
         boolean sense = screen == Screen.PLAY && endAt == 0 && tilt.sense != Tilt.OFF;
         if (sense != moving) host.motion(moving = sense);
+        if (tuner != null && screen != Screen.TUNER) tuner.shut();      // o microfone não passa desta tela
         midi.tick(t);
         network(t);
         if (stale) reload();
@@ -722,6 +728,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.LIFE) person.draw(vw);
         else if (screen == Screen.CLOUD) cloudScreen.draw(vw);
         else if (screen == Screen.SPACE) space.draw(vw);
+        else if (screen == Screen.TUNER) tuner.draw(vw);
         else if (screen == Screen.LOADING) drawLoading();
         else if (screen == Screen.PAUSE) drawPause();
         else if (screen == Screen.ONLINE) drawOnline();
@@ -767,6 +774,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.PADS) padScreen.back();
         else if (screen == Screen.CLOUD) cloudScreen.back();
         else if (screen == Screen.SPACE) space.back();
+        else if (screen == Screen.TUNER) tuner.back();
         else if (screen == Screen.RANK) records.back();
         else if (screen == Screen.VOICE) { if (masks) masks = false; else screen = Screen.ROOM; talk.trial(false); }
         else if (screen == Screen.FACES) { screen = Screen.ONLINE; focus = -1; }
@@ -1049,6 +1057,7 @@ final class Game implements Rules.Events {
         if (four) button("Pronto", x + 282, by, 70, 36, true, false, () -> screen = before);
         else button("Pronto", vw / 2 - 80, by, 160, 36, true, true, () -> screen = before);
         if (before == Screen.MENU) button("Espaço e limpeza", x + 396, y + 12, 144, 32, false, false, space::open);
+        if (before == Screen.MENU && tuner != null) button("Afinar a voz (teste)", x, y + 12, 144, 32, false, false, tuner::open);
     }
 
     /* ---------------------------------------------- sobre e atualização */
@@ -1334,7 +1343,7 @@ final class Game implements Rules.Events {
     @Override public void cast(String power) { net.send(Online.msg("cast", "power", power)); snd.fx("starpower", 1.3f, 0.6f); say("Lá vai feitiço!"); }
     private boolean ranked() { return net != null && net.open() && !name.isEmpty() && song.root == null && !lan && (!auto || net.local); }
 
-    void close() { disc.halt(); if (cloud != null) cloud.close(); hang(); closeLan(); if (wan != null) wan.close(); }
+    void close() { disc.halt(); if (tuner != null) tuner.shut(); if (cloud != null) cloud.close(); hang(); closeLan(); if (wan != null) wan.close(); }
 
     /** Fecha a voz e a ligação e apaga os provisórios do que veio da outra pessoa. */
     private void hang() { talk.close(); block.purge(); gone = true; }

@@ -488,6 +488,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         micTo = to;
         requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, MIC);
     }
+    /** O da tela de afinar a voz; o da sala é o de cima. */
+    @Override public Mic mic() { return DeviceMic.has(this) ? new DeviceMic(this, this::mic) : null; }
     @Override public void onRequestPermissionsResult(int code, String[] what, int[] how) {
         if (code != MIC || micTo == null) return;
         WebVoice.Answer to = micTo;

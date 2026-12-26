@@ -172,8 +172,7 @@ def ground():
     return Image.fromarray(np.dstack([c, edge * 255]).clip(0, 255).astype(np.uint8), "RGBA")
 
 
-def main(out, small=1, quality=86):
-    """small: divide os pontos (o Android usa 2)."""
+def main(out):
     raw = json.loads((ROOT / "assets/raw/hud3d.json").read_text())
     sheet3d = Image.open(ROOT / "assets/raw/hud3d.webp").convert("RGBA")
     art = pieces() | {"GROUND": ground()}
@@ -197,21 +196,19 @@ def main(out, small=1, quality=86):
     core = (blur((a[..., 3] > 20).astype(float), 7) - .62).clip(0, .3) / .3
     a[..., 3] *= 1 - .92 * core
     art["Z_LIT"] = Image.fromarray(a.astype(np.uint8), "RGBA")
-    if small > 1:                                               # multiplicado pela cobertura: a cor do que é transparente não vaza para a beirada
-        art = {n: im.convert("RGBa").resize((round(im.width / small), round(im.height / small)), Image.Resampling.LANCZOS).convert("RGBA") for n, im in art.items()}
     pos, x, y, row, pad = {}, 0, 0, 0, 3
-    sheet = np.zeros((4096, W // small, 4), np.uint8)
+    sheet = np.zeros((4096, W, 4), np.uint8)
     for n, im in sorted(art.items(), key=lambda r: -r[1].height):
         a = np.pad(np.asarray(im), ((pad, pad), (pad, pad), (0, 0)), "edge")      # borda repetida: o filtro não puxa o vizinho
         h, w = a.shape[:2]
-        if x + w > W // small:
+        if x + w > W:
             x, y, row = 0, y + row, 0
         sheet[y:y + h, x:x + w] = a
         pos[n] = [x + pad, y + pad, im.width, im.height]
         x, row = x + w, max(row, h)
     full = Image.fromarray(sheet[:y + row + (y + row) % 2])
-    full.save(out / "hud.webp", quality=quality, alpha_quality=88, method=6)
-    (out / "hud.json").write_text(json.dumps({"k": HD / small, "s": 1 / small, "pos": pos, "at": raw["at"], "marks": raw["marks"]}, separators=(",", ":")) + "\n")
+    full.save(out / "hud.webp", quality=86, alpha_quality=88, method=6)
+    (out / "hud.json").write_text(json.dumps({"k": HD, "s": 1, "pos": pos, "at": raw["at"], "marks": raw["marks"]}, separators=(",", ":")) + "\n")
     print(f"  HUD: {len(pos)} desenhos, {full.width}x{full.height}, {(out / 'hud.webp').stat().st_size // 1024} KB")
 
 

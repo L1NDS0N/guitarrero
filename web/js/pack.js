@@ -29,7 +29,7 @@ const byKey = (a, b) => asc(a[0], b[0]);
 const KINDS = {
   set: [k => /^[a-z]{1,12}$/.test(k), v => Array.isArray(v) && v.length === 2 && value(v[0]) && int(v[1]), latest, byKey],
   fav: [song, v => Array.isArray(v) && v.length === 2 && (v[0] === 0 || v[0] === 1) && int(v[1]), latest, (a, b) => b[1][1] - a[1][1] || asc(a[0], b[0])],
-  best: [k => /\/[0-3]\/[2456]$/.test(k) && song(k.slice(0, -4)), v => ints(v, 3) && v.length === 3,
+  best: [k => /\/[0-3]\/[2-6]$/.test(k) && song(k.slice(0, -4)), v => ints(v, 3) && v.length === 3,
     (a, b) => { const w = a[0] !== b[0] ? (a[0] > b[0] ? a : b) : a[2] >= b[2] ? a : b; return [w[0], Math.max(a[1], b[1]), w[2]]; },
     (a, b) => own(a[0]) - own(b[0]) || b[1][0] - a[1][0] || asc(a[0], b[0])],
   car: [slug, int, most, byKey],

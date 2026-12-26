@@ -63,7 +63,7 @@ button:disabled { opacity: .5; cursor: default; }
 body { --u: min(100dvh / 360, 100vw / 640); }
 #botao-pausa { position: fixed; top: calc(50dvh - var(--u) * 150); right: max(calc(var(--u) * 5), env(safe-area-inset-right)); width: calc(var(--u) * 38); height: calc(var(--u) * 38); min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--pausa) 50% / 100% 100%; color: transparent; }
 #botao-pausa::before { content: ""; position: absolute; inset: min(0px, (var(--u) * 38 - 48px) / 2); }
-body[data-entrada] :is(#botao-pausa, #falar, #filtro) { visibility: hidden; }
+body[data-entrada] :is(#botao-pausa, #falar, #filtro, #meme-jogo) { visibility: hidden; }
 .cartaz { position: fixed; inset: 0; margin: auto; width: min(480px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 16px); overflow: auto; padding: 18px 22px; display: grid; gap: 12px; text-align: center; }
 .cartaz h2 { font-size: 1.9rem; }
 .cartaz .frase { font-size: 1.5rem; text-wrap: balance; }
@@ -178,16 +178,16 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #memes-ajustes label { flex: none; }
 #memes-pe { display: flex; align-items: center; gap: 8px; min-height: 48px; }
 #memes-nota { flex: 1 1 0; margin: 0; color: #7a1f12; overflow-wrap: anywhere; }
-#meme-jogo { position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 56px); min-width: 48px; min-height: 48px; padding: 0 6px; opacity: .8; touch-action: none; }
-#meme-fila { position: fixed; z-index: 2; top: calc(max(12px, env(safe-area-inset-top)) + 56px); left: 0; right: 0; margin: auto; width: min(620px, calc(100vw - 150px)); display: flex; gap: 5px; }
-#meme-fila button { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; touch-action: none; }
+/* Na partida: o botão no vão entre o multiplicador e os acordes; a lista e o aviso no canto esquerdo, fora da esteira e da letra */
+#meme-jogo { position: fixed; top: calc(50dvh - var(--u) * 114); left: calc(var(--u) * 68 + env(safe-area-inset-left)); min-width: 48px; min-height: 48px; padding: 0 6px; opacity: .8; touch-action: none; }
+#meme-fila { position: fixed; z-index: 2; top: calc(50dvh - var(--u) * 114 + 52px); left: calc(var(--u) * 6 + env(safe-area-inset-left)); width: max(112px, calc(var(--u) * 104)); display: grid; gap: 3px; }
+#meme-fila button { min-height: 44px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; touch-action: none; }
 #meme-aviso { position: fixed; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: 0; right: 0; margin: auto; width: min(560px, calc(100vw - 24px)); height: fit-content; padding: 8px 12px; display: grid; gap: 6px;
   color: var(--cal); background: rgba(24, 12, 10, .95); border: 2px solid var(--urucum); border-radius: 3px; font-size: 1rem; text-align: left; }
 #meme-aviso p { margin: 0; overflow-wrap: anywhere; }
 #meme-aviso button { min-height: 44px; }
 #meme-aviso .estrela { flex: 0 0 46px; }
-/* Na partida, no canto livre: não cobre a esteira, a letra nem o placar, e só os botões pegam o toque */
-body[data-tela="jogo"] #meme-aviso { inset: 28px auto auto max(8px, env(safe-area-inset-left)); margin: 0; width: min(180px, 28vw); padding: 5px 7px; font-size: .85rem; line-height: 1.15; background: rgba(24, 12, 10, .75); border-width: 1px; pointer-events: none; }
+body[data-tela="jogo"] #meme-aviso { inset: calc(50dvh - var(--u) * 3) auto auto calc(var(--u) * 6 + env(safe-area-inset-left)); margin: 0; width: calc(var(--u) * 140); padding: 5px 7px; font-size: .85rem; line-height: 1.15; background: rgba(24, 12, 10, .75); border-width: 1px; pointer-events: none; }
 body[data-tela="jogo"] #meme-aviso p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 body[data-tela="jogo"] #meme-aviso button { pointer-events: auto; touch-action: none; opacity: .9; }
 dialog::backdrop { background: rgba(5, 4, 12, .72); }

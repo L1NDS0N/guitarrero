@@ -3,6 +3,7 @@ import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Accounts } from './accounts.js';
+import { Cups } from './cup.js';
 import { openDb } from './db.js';
 import { Ice } from './ice.js';
 import { Rooms } from './rooms.js';
@@ -13,9 +14,10 @@ const PER_IP = 20, RATE = 40, MAX = 2048;             // conexões por endereço
 export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim() : '';
 const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : undefined;      // chave de um rosto do jogo; quem recebe troca a desconhecida pelo primeiro
 
-export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, ...room } = {}) {
+export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, cup, ...room } = {}) {
   db ??= await openDb();
-  const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map(), accounts = new Accounts(db.raw, limits);
+  const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map(), accounts = new Accounts(db.raw, limits), cups = new Cups({ rooms, db, ...cup });
+  await cups.load().catch(e => console.error('torneio:', e.message));
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (q, r) => {
     if (q.url.startsWith('/conta/')) return accounts.handle(q, r);
     const ok = q.url === '/health' || q.url === '/';
@@ -29,7 +31,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     const n = (ips.get(ip) ?? 0) + 1;
     ips.set(ip, n);
     const conn = {
-      room: null, player: null, solo: null, count: 0, since: Date.now(),
+      ip, room: null, player: null, cup: null, solo: null, count: 0, since: Date.now(),
       send: m => { if (ws.readyState === 1 && ws.bufferedAmount < 1e5) ws.send(JSON.stringify(m)); },
       err: (code, text) => conn.send({ t: 'err', code, text }),
       close: () => ws.close(4000, 'outra conexão'),
@@ -37,7 +39,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     ws.on('error', () => {});
-    ws.on('close', () => { rooms.drop(conn); const k = ips.get(ip) - 1; if (k > 0) ips.set(ip, k); else ips.delete(ip); });
+    ws.on('close', () => { rooms.drop(conn); cups.drop(conn); const k = ips.get(ip) - 1; if (k > 0) ips.set(ip, k); else ips.delete(ip); });
     if (n > PER_IP) return ws.close(4008, 'conexões demais');
     ws.on('message', async raw => {
       const now = Date.now();
@@ -47,7 +49,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       try { m = JSON.parse(raw); } catch { return ws.close(4007, 'mensagem inválida'); }
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return ws.close(4007, 'mensagem inválida');
       if (raw.length > MAX && m.t !== 'rtc' && m.t !== 'list') return ws.close(1009, 'mensagem grande demais');
-      if (m.t === 'rtc') { const s = conn.room && fits(conn, raw.length, now) && clean(m); if (s) rooms.relay(conn, s); return; }
+      if (m.t === 'rtc') { const s = conn.room && !conn.room.cup && fits(conn, raw.length, now) && clean(m); if (s) rooms.relay(conn, s); return; }
       try { await receive(conn, m, now); } catch (e) { console.error(m.t, e); conn.err('erro', 'O servidor tropeçou. Tente de novo.'); }
     });
   });
@@ -74,9 +76,16 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       }
       case 'ice': {                                   // só com duas pessoas na sala: a credencial custa
         const r = conn.room;
-        if (r?.players.length === 2) conn.send({ t: 'ice', ...await ice.for(r) });
+        if (r?.players.length === 2 && !r.cup) conn.send({ t: 'ice', ...await ice.for(r) });
         return;
       }
+      case 'cups': return m.on === false ? cups.unwatch(conn) : cups.watch(conn);
+      case 'cup-enter': {
+        const name = cleanName(m.name);
+        return name.length < 2 ? conn.err('nome', 'O nome precisa ter de 2 a 20 letras.') : cups.enter(conn, name, cleanPic(m.pic), m.key);
+      }
+      case 'cup-out': return cups.out(conn);
+      case 'cup-top': return cups.top(conn, m.ever === true);
       default: return rooms.handle(conn, m);
     }
   }
@@ -84,8 +93,8 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
   const timer = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, beat);
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, ok); });
   return {
-    port: server.address().port, rooms, accounts,
-    async close() { clearInterval(timer); accounts.close(); rooms.close(); for (const ws of wss.clients) ws.terminate(); wss.close(); await new Promise(ok => server.close(ok)); db.close(); },
+    port: server.address().port, rooms, cups, accounts,
+    async close() { clearInterval(timer); accounts.close(); rooms.close(); await cups.close(); for (const ws of wss.clients) ws.terminate(); wss.close(); await new Promise(ok => server.close(ok)); db.close(); },
   };
 }
 

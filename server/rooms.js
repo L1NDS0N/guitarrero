@@ -37,7 +37,9 @@ export class Rooms {
       if (old.conn && old.conn !== conn) { old.conn.room = old.conn.player = null; old.conn.close(); }
       old.conn = conn;
       conn.room = r; conn.player = old;
-      return this.#update(r);
+      this.#update(r);
+      if (r.cup && r.phase === 'carregando' && !old.loaded) this.#send(r, old);      // caiu antes de receber a partida
+      return;
     }
     if (r.players.length >= 2) return conn.err('cheia', 'Essa sala já tem duas pessoas.');
     if (r.phase !== 'sala') return conn.err('tocando', 'A música já começou. Espere terminar.');
@@ -45,15 +47,38 @@ export class Rooms {
   }
 
   #enter(r, conn, name, pic) {
-    const p = { name, pic, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0 };
-    r.players.push(p);
-    conn.room = r; conn.player = p;
+    this.#seat(r, conn, name, pic);
     this.#update(r);
   }
+  #seat(r, conn, name, pic, key = randomBytes(12).toString('hex')) {
+    const p = { name, pic, key, conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0 };
+    r.players.push(p);
+    if (conn) { conn.room = r; conn.player = p; }
+    return p;
+  }
+
+  /**
+   * Partida de torneio (cup.js): duelo que já começa carregando, sem sala de espera, sem voz e sem ligação direta.
+   * seats: [{ key, name, pic, conn }], conn nulo se a pessoa caiu. cup.loaded(): os dois carregaram; cup.done(key de quem venceu, { key: pontos }).
+   */
+  match(code, seats, { song, diff, lanes }, cup) {
+    const r = { code, phase: 'sala', list: [{ id: song }], pos: 0, mode: 'duelo', lanes, same: false, players: [], timer: null, cup };
+    this.all.set(code, r);
+    for (const { conn, name, pic, key } of seats) {
+      if (conn) this.leave(conn);
+      const p = this.#seat(r, conn, name, pic, key);
+      p.diff = diff;
+      if (!conn) p.gone = setTimeout(() => this.#remove(r, p), this.grace);
+    }
+    this.#load(r);
+    return r;
+  }
+  /** Largada de uma partida de torneio, quando todas as da fase estão prontas. */
+  go(r) { this.#go(r); }
 
   #update(r) {
     if (r.same) for (const p of r.players) p.diff = r.players[0].diff;      // mesma dificuldade: vale a de quem manda na sala
-    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same,
+    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same, ...(r.cup && { cup: true }),
       players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, ready: q.ready, online: !!q.conn, have: q.have, total: q.total })) }));
   }
   /** A música da vez: do projeto, ou a ficha de uma do Estúdio. */
@@ -83,6 +108,7 @@ export class Rooms {
     clearTimeout(p.gone);
     if (p.conn) p.conn.room = p.conn.player = null;
     r.players = r.players.filter(q => q !== p);
+    if (r.cup) { r.left = p; return this.#finish(r); }
     if (!r.players.length) { clearTimeout(r.timer); this.all.delete(r.code); return; }
     r.players[0].conn?.send({ t: 'left', name: p.name });
     if (r.phase === 'carregando') this.#lobby(r);
@@ -145,22 +171,26 @@ export class Rooms {
       case 'loaded':
         if (r.phase !== 'carregando') return;
         p.loaded = true;
-        if (r.players.every(q => q.loaded)) this.#go(r);
-        return;
+        if (!r.players.every(q => q.loaded)) return;
+        if (!r.cup) return this.#go(r);
+        clearTimeout(r.timer);
+        return r.cup.loaded();
       case 'state': return this.#state(r, p, m);
       case 'cast': return this.#cast(r, p, m);
       case 'end': return this.#end(r, p, m);
     }
   }
 
+  #send(r, p) { p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode }); }
   #load(r) {
     r.phase = 'carregando';
     r.left = null;
     r.team = 500;
     for (const p of r.players) Object.assign(p, { loaded: false, state: null, result: null, casts: 0, lastCast: 0, swing: 0 });
     this.#update(r);
-    for (const p of r.players) p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode });
+    for (const p of r.players) this.#send(r, p);
     r.timer = setTimeout(() => {
+      if (r.cup) return this.#remove(r, r.players.find(p => !p.loaded));       // quem não carregou a tempo perde a vez
       this.#lobby(r);
       for (const p of r.players) p.conn?.err('demora', 'A música demorou demais para carregar em um dos aparelhos.');
       this.#update(r);
@@ -209,7 +239,7 @@ export class Rooms {
   }
 
   #finish(r, teamFailed = false) {
-    if (r.phase !== 'tocando') return;
+    if (r.phase !== 'tocando' && !r.cup) return;
     const all = [...r.players, ...(r.left ? [r.left] : [])];
     const list = all.map(p => ({ name: p.name, pic: p.pic, left: p === r.left, ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
     let winner = null;
@@ -217,12 +247,24 @@ export class Rooms {
       const lost = list.findIndex(p => p.left || p.failed);
       winner = lost >= 0 ? 1 - lost : list[0].score === list[1].score ? null : +(list[1].score > list[0].score);
     }
+    if (r.cup) return this.#close(r, all, list, winner);
     this.#lobby(r);
     all.forEach((p, i) => { p.total += list[i].score; });
     const more = !r.left && r.pos + 1 < r.list.length;     // saiu gente: a próxima fica para quem entrar
     if (more) r.pos++;
     for (const p of r.players) p.conn?.send({ t: 'result', more, total: r.list.length > 1 ? r.players.reduce((s, q) => s + q.total, 0) : null, mode: r.mode, players: list, winner: winner === null ? null : list[winner].name, you: all.indexOf(p), won: winner === null ? null : all[winner] === p, failed: teamFailed, team: list.reduce((s, q) => s + q.score, 0) });
     this.#update(r);
+  }
+
+  /** Fim da partida de torneio: alguém tem de passar. No empate, quem errou menos; depois, a maior sequência; depois, sorteio. */
+  #close(r, all, list, winner) {
+    const tie = winner === null;
+    winner ??= +((list[1].hits ?? 0) - (list[0].hits ?? 0) || (list[1].best ?? 0) - (list[0].best ?? 0) || randomInt(2) - 0.5) > 0 ? 1 : 0;
+    clearTimeout(r.timer);
+    this.all.delete(r.code);
+    for (const p of all) { clearTimeout(p.gone); if (p.conn) p.conn.room = p.conn.player = null; }
+    all.forEach((p, i) => p.conn?.send({ t: 'result', cup: true, tie, more: false, total: null, mode: r.mode, players: list, winner: list[winner].name, you: i, won: i === winner, failed: false, team: 0 }));
+    r.cup.done(all[winner].key, Object.fromEntries(all.map((p, i) => [p.key, list[i].score])));
   }
 
   close() { for (const r of this.all.values()) { clearTimeout(r.timer); for (const p of r.players) clearTimeout(p.gone); } }

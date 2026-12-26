@@ -34,3 +34,22 @@ CREATE TABLE IF NOT EXISTS chaves (
   kind  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chaves_conta ON chaves (conta);
+
+-- Torneios (#109). torneios: o que está em andamento, para seguir se o servidor reiniciar; no fim, "pack" fica vazio.
+CREATE TABLE IF NOT EXISTS torneios (
+  id    INTEGER PRIMARY KEY,     -- hora marcada, em ms desde 1970
+  done  INTEGER NOT NULL,
+  pack  TEXT    NOT NULL         -- JSON com pessoas e chaves (cup.js)
+);
+-- Uma linha por pessoa em cada torneio: o ranking do mês e o de sempre são somas daqui.
+CREATE TABLE IF NOT EXISTS torneio_pontos (
+  torneio  INTEGER NOT NULL,
+  name_key TEXT    NOT NULL,
+  name     TEXT    NOT NULL,
+  place    INTEGER NOT NULL,     -- 1 campeão, 2 finalista, 3 semifinal, 5 quartas...
+  people   INTEGER NOT NULL,     -- quantas pessoas entraram na chave
+  points   INTEGER NOT NULL,
+  title    INTEGER NOT NULL,     -- 1: campeão de um torneio com gente bastante para valer estrela
+  PRIMARY KEY (torneio, name_key)
+);
+CREATE INDEX IF NOT EXISTS torneio_pontos_nome ON torneio_pontos (name_key);

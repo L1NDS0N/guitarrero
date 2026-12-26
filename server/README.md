@@ -1,6 +1,6 @@
 # Servidor do Guitarrêro
 
-Salas de duas pessoas, ranking e conta sem senha, em Node com `ws` e `@libsql/client`. A música nunca passa por aqui: cada aparelho
+Salas de duas pessoas, torneios, ranking e conta sem senha, em Node com `ws` e `@libsql/client`. A música nunca passa por aqui: cada aparelho
 toca a própria cópia e julga os próprios toques; o servidor combina a largada e repassa placar e feitiços.
 
 ```sh
@@ -69,6 +69,9 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`). `oi {on, f}`: `on`, este aparelho ouve; `f`, filtro de voz (0 a 31, opcional) |
 | `begin {song, diff, lanes}`, `score {name, ...}` | partida solo para o ranking |
 | `top {song, diff, lanes}` | dez primeiros lugares |
+| `cups {on?}` | abre a tela dos torneios e passa a receber as novidades; `on: false` para de receber |
+| `cup-enter {name, pic?, key?}`, `cup-out` | inscrição; com `key`, volta ao lugar de quem caiu, em qualquer fase; desistência |
+| `cup-top {ever?}` | dez primeiros do mês, ou de sempre |
 
 | Do servidor | Para quê |
 |---|---|
@@ -78,11 +81,27 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `ice {turn, servers}`, `rtc` | endereços para a ligação direta; sinalização da outra pessoa |
 | `result`, `left {name}` | resultado, saída |
 | `rank {place}`, `top {list}`, `err {code, text}` | ranking e recusas |
+| `cups {now, list, open, min, max, star, diff, lanes}` | horas marcadas (ms desde 1970) e as regras |
+| `cup {phase, at, next, song, people, rounds, you, key?, prize?, few}` | tudo sobre o torneio, a cada mudança; `phase` é `aberto`, `jogando` ou `fim`; `next`, quando começa a próxima fase (0: tocando). Em `rounds`, uma lista por fase: `a`, `b` e `w` são números em `people` (`b` nulo: passou direto), `s` os pontos dos dois, `on` a partida em andamento |
+| `cup-live {s}` | uma vez por segundo, para quem não está tocando: por partida da fase, `[pontos, ponteiro, multiplicador, sequência]` de cada um |
+| `cup-top {ever, list}` | ranking dos torneios: nome, pontos e estrelas de campeão |
 
 Um servidor que não conhece `ice` e `rtc` pode ignorá-los: a sala funciona sem a ligação direta. Por ela, o placar vai num canal sem
 ordem nem retransmissão, em uma linha: `n,at,score,combo,mult,rock`.
 
 `node tests/net_sim.mjs` simula atraso, variação e perda e compara a largada e o placar de antes e de agora.
+
+## Torneios
+
+Três por dia, às 12h, 18h e 21h de Brasília. A inscrição abre 10 minutos antes; na hora, quem está presente entra na chave, por sorteio, e quem sobra passa direto.
+Cada fase é um duelo com a mesma música, a mesma dificuldade e o mesmo número de notas para todos, e todas as partidas dela largam juntas. Vinte segundos depois vem a seguinte.
+**Tudo o que é escolha está em `RULES`, no alto de `cup.js`:** horários, mínimo e máximo de gente, dificuldade, notas, pontos e descanso.
+
+- **Partida de torneio** é uma sala comum (`match` em `rooms.js`), que já nasce carregando: `room`, `load`, `loaded`, `go`, `state`, `cast`, `end` e `result` são os mesmos, com `cup: true`. Não tem voz nem ligação direta: são pessoas que não se conhecem.
+- **Alguém sempre passa.** No empate, quem errou menos; depois, a maior sequência; depois, sorteio. Quem cai tem 20 s para voltar, quem não carrega a música em um minuto perde a vez, e quem desiste dá o lugar ao outro.
+- **Pontos:** 1 por jogar e 3 por partida vencida (passar direto não conta). A estrela de campeão só vale com 4 pessoas ou mais.
+- **Servidor reiniciado:** a chave fica em `torneios` a cada passo, com a chave de volta de cada pessoa, e é apagada no fim. Ao ligar, ele espera 45 s e segue de onde estava. Partida interrompida é tocada de novo.
+- **Servidor dormindo:** ninguém o acorda na hora marcada. Quem abre a tela dos torneios o acorda, e ele fica acordado enquanto houver gente nela.
 
 ## Conta sem senha
 

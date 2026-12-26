@@ -320,7 +320,7 @@ static void draw_ze(Player *p, Hud *h, int x, int y) {
 	DVECTOR n = at_set(M_Z_NECK_X, M_Z_NECK_Y);
 	turned(z, hs, n.vx + shake, n.vy, hud_spr[H_HEAD0 + h->face].x - M_Z_NECK_X, hud_spr[H_HEAD0 + h->face].y - M_Z_NECK_Y, a + nod, WHITE, 0);
 	for (int i = 1; i >= 0; i--) {             // o joelho fica na beirada; a canela balança atrasada
-		DVECTOR k = at_set(M_Z_KNEE_X + i * 2 * (M_Z_LEGS_X - M_Z_KNEE_X), M_Z_KNEE_Y);
+		DVECTOR k = i ? at_set(M_Z_LEG1_X, M_Z_LEG1_Y) : at_set(M_Z_LEG0_X, M_Z_LEG0_Y);
 		turned(z, &hud_spr[H_LEG].s, k.vx, k.vy, hud_spr[H_LEG].x - M_Z_KNEE_X, hud_spr[H_LEG].y - M_Z_KNEE_Y, a - (amp * 3 * isin(ph - (i ? 650 : 456)) >> 12), WHITE, 0);
 	}
 	DVECTOR f = at_set(M_Z_FIRE_X, M_Z_FIRE_Y);

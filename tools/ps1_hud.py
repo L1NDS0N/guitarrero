@@ -300,4 +300,4 @@ def build(V, outdir):
     im.crop((0, 0, 640, y + row)).resize((1280, (y + row) * 16 // 5), Image.Resampling.NEAREST).save(outdir / "hud_sheet.png")
 
 
-MARKS = {"S": ["log", "log_x", "log_z", "fire"], "Z": ["rope0", "rope1", "knee", "legs", "neck", "spout", "bottom", "full", "fire", "hand0", "hand1", "hand2", "hand3"]}
+MARKS = {"S": ["log", "log_x", "log_z", "fire"], "Z": ["rope0", "rope1", "knee", "leg0", "leg1", "neck", "spout", "bottom", "full", "fire", "hand0", "hand1", "hand2", "hand3"]}

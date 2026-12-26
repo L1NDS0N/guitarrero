@@ -606,6 +606,23 @@ const cases = {
     await f.waitForFunction(() => /ainda não tem ranking deste instrumento/.test(document.querySelector('#ranking-vazio').textContent), null, { timeout: 5000 });
     return [p, `${hits} notas do baixo; recorde, ranking e música sem baixo; servidor antigo não mistura`];
   },
+  async 'músico da frente'() {                              // no baixo, o baixista vai para o microfone, espera lá na pausa e volta no menu; as contas estão em folk_test.mjs
+    const x = (q, w) => q.evaluate(w => { const [a, , b] = guitarrero.crowd.box(w); return a + b / 2; }, w);
+    let last;
+    for (const calm of [false, true]) {
+      const p = last = await open('?auto', { kept: { ...SEEN, diff: 1, lanes: 4, calm, inst: { 'coco-do-lobisomem': 'baixo' } } });
+      await p.waitForFunction(() => guitarrero.crowd.box(0));
+      const mic = await x(p, 0), seat = await x(p, 1);
+      await song(p, 'Coco do Lobisomem');
+      if (await p.textContent('#op-part') !== '‹ Baixo ›') await p.click('#op-part');
+      await p.click('#tocar'); await p.waitForFunction(() => guitarrero.screen === 'jogo');
+      await at(p, 6000); await shot(p, calm ? 'baixista-calmo' : 'baixista');
+      await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa'); await p.waitForTimeout(200);
+      assert(Math.abs(await x(p, 1) - mic) < 40 && Math.abs(await x(p, 0) - seat) < 40, `baixista em ${await x(p, 1)}, microfone em ${mic}; cantor em ${await x(p, 0)}, canto em ${seat}`);
+      assert.deepStrictEqual(p.errors, []);
+    }
+    return [last, 'o baixista no microfone e o cantor no lugar dele, com e sem menos movimento'];
+  },
   async voz() {                                             // ligação direta entre duas páginas, com microfone falso (um bipe por segundo)
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]), tap = (p, sel) => p.locator('#voz ' + sel).click();
     const link = (p, how) => p.waitForFunction(h => guitarrero.voice.how === h, how, { timeout: 20000 });

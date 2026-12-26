@@ -15,6 +15,7 @@ final class FolkCheck {
             JSONArray o = s.getJSONArray(k), boxes = o.getJSONArray(8);
             if (o.getInt(0) == 1) Cena.glow(o.getInt(1));
             if (o.getInt(0) == 2) Cena.poke(o.getInt(1), o.getInt(2));
+            if (o.getInt(0) == 3) Cena.lead(o.getInt(1), o.getInt(2) & 1);
             for (int i = 0; i < o.getInt(3); i++) Cena.draw(2, 3, (k * 40 + i) * 200, 64, 0);
             Check.must(Cena.who_at(o.getInt(4), o.getInt(5)) == o.getInt(6) && Cena.list() == o.getInt(7), "passo " + k + ": outra pessoa ou outra conta de figuras");
             for (int w = 0; w < 26; w++) {
@@ -25,6 +26,29 @@ final class FolkCheck {
             }
         }
         System.out.println("  ok   quintal: " + s.length() + " momentos da cena iguais aos da web, lugar por lugar");
+    }
+
+    /** A partida no baixo: com a cortina aberta o baixista vai para o microfone, fica lá na pausa e volta no menu. */
+    static void front() throws Exception {
+        for (String calm : new String[] {"0", "1"}) for (float vw : new float[] {640, 800}) {
+            Map<String, String> prefs = new HashMap<>();
+            prefs.put("calm", calm); prefs.put("part/coco-do-lobisomem", "baixo");
+            Check.Phone p = new Check.Phone(vw, prefs, null, true);
+            for (int i = 0; i < 10; i++) p.step(16);
+            float mic = mid(p, 0)[0], seat = mid(p, 1)[0];
+            for (Library.Song s : p.g.lib.songs) if (s.id.equals("coco-do-lobisomem")) p.g.song = s;
+            Check.must(p.g.song.playing().equals("baixo"), "baixo não veio: " + p.g.song.playing());
+            p.g.auto = true;
+            p.g.begin(); p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar o baixo");
+            for (int i = 0; i < 260; i++) { p.step(16); if (i == 200 && calm.equals("0")) p.shot("baixista-indo-" + (int) vw); }
+            for (int i = 0; i < 300; i++) p.step(16);
+            p.shot("baixista-" + (calm.equals("1") ? "calmo-" : "") + (int) vw);
+            p.g.pause(); p.step(16); p.step(16);
+            Check.must(p.g.screen == Game.Screen.PAUSE && Math.abs(mid(p, 1)[0] - mic) < 40 && Math.abs(mid(p, 0)[0] - seat) < 40, "lugares: baixista " + mid(p, 1)[0] + ", cantor " + mid(p, 0)[0] + ", microfone " + mic + ", canto " + seat);
+            p.g.key(Game.Key.BACK); for (int i = 0; i < 260; i++) p.step(16);
+            if (p.g.screen != Game.Screen.PLAY) Check.must(Math.abs(mid(p, 0)[0] - mic) < 40, "no menu o cantor não voltou: " + p.g.screen);
+        }
+        System.out.println("  ok   quintal: no baixo, o baixista vai para o microfone, com e sem Menos movimento");
     }
 
     private static float[] mid(Check.Phone p, int who) { float[] b = p.g.folk.box(who); return new float[] {b[0] + b[2] / 2, b[1] + b[3] / 2}; }

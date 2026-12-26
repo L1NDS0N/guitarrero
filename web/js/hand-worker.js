@@ -1,0 +1,30 @@
+// Acha as mãos na imagem, fora da tela para o jogo não engasgar: MediaPipe Hand Landmarker (Google, Apache 2.0), até duas mãos, 21 pontos cada.
+// Trabalhador clássico, e não módulo: o motor do MediaPipe se carrega com importScripts.
+let mark = null;
+async function open({ bundle, loader, wasm, model }, image) {
+  const { HandLandmarker } = await import(bundle), bytes = new Uint8Array(model), files = { wasmLoaderPath: loader, wasmBinaryPath: wasm };
+  let best = 1e9;
+  for (const delegate of ['GPU', 'CPU']) {                   // qual é mais rápido muda de aparelho para aparelho: mede os dois
+    let m = null;
+    try {
+      m = await HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: bytes.slice(), delegate }, runningMode: 'VIDEO', numHands: 2, canvas: new OffscreenCanvas(1, 1) });
+      const took = [];
+      for (let i = 0; i < 7; i++) { const t = performance.now(); m.detectForVideo(image, i + 1); took.push(performance.now() - t); }      // os primeiros montam os programas da placa
+      const ms = took.slice(3).sort((a, b) => a - b)[2];
+      if (ms < best) { mark?.close(); mark = m; best = ms; } else m.close();
+      if (best < 14) break;
+    } catch (e) { m?.close(); console.warn(`mão, ${delegate}: ${e.message ?? e}`); }
+  }
+  if (!mark) throw new Error('motor');
+  return Math.round(best);
+}
+let clock = 100;                                            // o MediaPipe quer horas inteiras e sempre crescentes
+onmessage = async ({ data }) => {
+  try {
+    if (data.files) return postMessage({ ready: await open(data.files, data.image) });
+    clock = Math.max(clock + 1, Math.round(data.t));
+    const { landmarks } = mark.detectForVideo(data.image, clock);
+    postMessage({ t: data.t, hands: landmarks.map(h => h.map(p => [1 - p.x, p.y])) });      // já como no espelho
+  } catch (e) { postMessage({ error: String(e?.message ?? e) }); }
+  finally { data.image?.close(); }
+};

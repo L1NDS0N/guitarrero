@@ -119,7 +119,12 @@ final class LifeCheck {
         p.shot("vida-menu-2");
         prefs.put("life", "{\"v\":1"); prefs.put("last", "[[1]]"); prefs.put("prize", "x");     // estragado: começa de novo, sem travar
         Check.Phone q = new Check.Phone(640, prefs, null, true);
-        q.step(16); q.shot("vida-menu-640"); q.tap(640 - 100, 30);
+        q.step(16); q.shot("vida-menu-640");
+        for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.RIGHT, Game.Key.OK}) { q.g.key(k); q.step(16); }
+        Check.must(q.g.screen == Game.Screen.LIFE, "o controle não chegou no rosto: " + q.g.screen);
+        q.g.key(Game.Key.BACK); q.step(16);
+        Check.must(q.g.screen == Game.Screen.MENU, "o vermelho volta ao menu");
+        q.tap(640 - 100, 30);
         for (int i = 0; i < 5; i++) { q.tap(36 + i * 114 + 50, y + 90); q.shot("vida-vazia-" + i); }
         Check.must(q.g.person.life.n() == 0 && q.g.screen == Game.Screen.LIFE, "guardado estragado");
         System.out.println("  ok   página da pessoa: resumo, 100%, abas, adornos, rosto, nome e guardado estragado");

@@ -660,14 +660,16 @@ final class Game implements Rules.Events {
         else menu();
     }
     private void move(Key k) {                              // controle: vai para o botão mais perto naquela direção
-        if (focus < 0 || focus >= buttons.size()) { focus = buttons.size() - 1; return; }
+        boolean main = screen == Screen.MENU;
+        if (focus < 0 || focus >= buttons.size()) { focus = buttons.size() - (main ? 2 : 1); return; }       // no menu, o último é o rosto
         Button f = buttons.get(focus);
         int dx = k == Key.RIGHT ? 1 : k == Key.LEFT ? -1 : 0, dy = k == Key.DOWN ? 1 : k == Key.UP ? -1 : 0, to = focus;
         float best = 1e9f;
         for (int i = 0; i < buttons.size(); i++) {
             Button b = buttons.get(i);
             float x = b.x + b.w / 2 - f.x - f.w / 2, y = b.y + b.h / 2 - f.y - f.h / 2, along = x * dx + y * dy, off = Math.abs(x * dy) + Math.abs(y * dx);
-            if (screen == Screen.MENU && dy != 0 && b.x > f.x) continue;       // para baixo, a lista acaba na última linha; as tábuas ficam à direita
+            if (main && b.y < 60 && !(dx > 0 && focus == 0)) continue;          // ao rosto, lá em cima, chega-se da primeira linha para a direita
+            if (main && dy != 0 && b.x > f.x) continue;       // para baixo, a lista acaba na última linha; as tábuas ficam à direita
             if (along > 4 && off < along * 6 && along + off * 2.5f < best) { best = along + off * 2.5f; to = i; }
         }
         focus = to;

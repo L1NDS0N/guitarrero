@@ -3,7 +3,7 @@
 -- os números das duas regras não se comparam.
 -- O servidor aplica este arquivo ao ligar; rodar de novo não muda nada.
 CREATE TABLE IF NOT EXISTS scores2 (
-  song       TEXT    NOT NULL,
+  song       TEXT    NOT NULL,   -- a música, com a guitarra; outro instrumento é "musica/baixo"
   diff       INTEGER NOT NULL CHECK (diff BETWEEN 0 AND 3),
   lanes      INTEGER NOT NULL CHECK (lanes IN (2, 4, 5, 6)),
   name_key   TEXT    NOT NULL,   -- apelido em minúsculas, sem acento: "Zé" e "ze" são a mesma pessoa

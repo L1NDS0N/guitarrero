@@ -7,14 +7,18 @@ const cat = read('catalog.json'), LANES = cat.lanes;
 const charts = new Map(cat.songs.map(s => [s.id, read(s.chart)])), limits = new Map();
 export const songs = new Map(cat.songs.map(s => [s.id, s]));
 export const LEAD = cat.lead_ms;
+/** Instrumentos que a música tem além da guitarra, que é a de sempre: quem não manda part é de antes de haver outro. */
+export const has = (song, part) => part === 'guitarra' || typeof part === 'string' && Object.hasOwn(songs.get(song)?.parts ?? {}, part);
+/** Coluna song do ranking: a guitarra segue como sempre foi, e cada outro instrumento tem lista própria. */
+export const board = w => (!w.part || w.part === 'guitarra' ? w.song : `${w.song}/${w.part}`);
 
 // Teto: tudo certo e sempre no Fogo Assombrado, em que cada nota conta por duas e o multiplicador dobra (web/js/game.js)
 const multAt = hits => { let k = 0; while (hits * 2 >= 10 * (2 ** (k + 1) - 1)) k++; return 2 ** (k + 1); };
-export function limit(song, diff, lanes) {
-  const k = `${song}/${diff}/${lanes}`;
+export function limit(song, diff, lanes, part = 'guitarra') {
+  const k = `${song}/${diff}/${lanes}/${part}`;
   if (!limits.has(k)) {
     const col = 3 + LANES.indexOf(lanes);
-    const notes = charts.get(song).notes[diff];
+    const ch = charts.get(song), notes = (part === 'guitarra' ? ch : ch.parts[part]).notes[diff];
     let score = 0;
     notes.forEach((n, i) => {
       const chord = n[col].toString(2).replaceAll('0', '').length;
@@ -49,8 +53,8 @@ export function cardLimit(c, diff, lanes) {
 }
 
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
-export const validSong = m => songs.has(m.song) && int(m.diff, 0, 3) && LANES.includes(m.lanes);
-export function validResult(m, where, top = limit(where.song, where.diff, where.lanes)) {
+export const validSong = m => songs.has(m.song) && int(m.diff, 0, 3) && LANES.includes(m.lanes) && (m.part === undefined || has(m.song, m.part));
+export function validResult(m, where, top = limit(where.song, where.diff, where.lanes, where.part)) {
   return int(m.hits, 0, top.notes) && int(m.misses, 0, 1e5) && int(m.best, 0, m.hits) && int(m.score, 0, top.score)
     && (m.failed === true || m.hits + m.misses === top.notes) && m.score >= m.hits * 50 && (m.hits > 0 || m.score === 0);
 }

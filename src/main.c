@@ -104,9 +104,9 @@ static void play(int item, int career, int sel, Setup su) {
 	if (n < 2 || lyrics->count > 146 || n < 2 + lyrics->count * 56) lyr_buf[0] = 0;
 	printf("[LETRA] versos=%d\n", lyrics->count);
 	Outcome o;
-	int end;
+	int end = END_FINISHED;
 	do {
-		end = game_play(&songs[s], (const uint8_t *) io, &su, &o);
+		end = game_play(&songs[s], (const uint8_t *) io, &su, &o, end == END_RESTART);
 		const Result *a = &o.p[0], *b = &o.p[1];
 		printf("[FIM] fim=%d acertos=%d/%d pct=%d estrelas=%d pontos=%d maxerr=%d\n",
 			end, a->hits, a->total, a->pct, a->stars, a->score, clock_max_err_ms);

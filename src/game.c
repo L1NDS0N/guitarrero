@@ -90,7 +90,22 @@ static int duel_winner(void) {
 	return -1;
 }
 
-static int play_round(const uint8_t *chart, Outcome *out) {
+#define OPEN_T 48                            // quadros: a cortina abre; as peças descem logo depois
+#define REST_T 72
+
+static void round_draw(const SceneState *sc) {
+	gfx_begin();
+	if (g.shut < 4096) {
+		scene_draw(sc);
+		if (g.slide < 230)
+			for (int i = 0; i <= g.split; i++) board_draw(&pl[i]);
+	}
+	hud_draw();
+	gfx_end();
+	sfx_update();
+}
+
+static int play_round(const uint8_t *chart, Outcome *out, int again) {
 	const ChartHeader *h = (const ChartHeader *) chart;
 	const SongEntry *song = g.song;
 	int battle = g.su.mode == M_BATTLE;
@@ -117,8 +132,11 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 	sfx_wide(0);
 	sfx_ambience(0);
 	song_duck(0);
+	g.shut = 4096;
+	g.fall = g.ending = 0;
+	if (!again) entrance();
 	song_start(song->track);
-	int end = END_FINISHED, start_frame = frame_no, prev = 0;
+	int end = END_FINISHED, start_frame = frame_no, prev = 0, open_t = 0;
 #ifdef AUTOPLAY
 	int log_at = 0, vb = 0, fr = 0;
 	printf("[AP] inicio faixa=%d notas=%d dif=%d modo=%d vel=%s\n", song->track, pl[0].nnotes, g.su.diff[0], g.su.mode, speed_name[speed_sel]);
@@ -168,13 +186,12 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 		sc.zoom   = g.split ? 0 : g.now < 3300 ? 4096 : sc.star ? 900 : 0;
 		g.slide   = g.now < 2200 ? 230 : g.now < 3000 ? (3000 - g.now) * (3000 - g.now) / 2800 : 0;
 
-		gfx_begin();
-		scene_draw(&sc);
-		if (g.slide < 230)
-			for (int i = 0; i <= g.split; i++) board_draw(&pl[i]);
-		hud_draw();
-		gfx_end();
-		sfx_update();
+		if (song_running() && open_t < REST_T) {   // só abre com o relógio preso na música; pronta antes de a esteira entrar
+			open_t += frame_dt;
+			g.shut = 4096 - soft(open_t * 4096 / OPEN_T);
+			g.fall = soft((open_t - 30) * 4096 / (REST_T - 30));
+		}
+		round_draw(&sc);
 
 #ifdef AUTOPLAY
 		vb += frame_dt; fr++;
@@ -198,6 +215,15 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 		}
 	}
 	song_stop();
+	if (end == END_FINISHED || end == END_FAILED) {
+		int all = end == END_FAILED ? 30 : 72;     // na derrota a cortina despenca
+		g.ending = 1;
+		for (int t = 0; t < all; t += frame_dt) {
+			int k = t * 4096 / all;
+			g.shut = end == END_FAILED ? k * k >> 12 : soft(k);
+			round_draw(&sc);
+		}
+	}
 	song_duck(0);
 	for (int i = 0; i < 2; i++) report(&pl[i], &out->p[i]);
 	out->failed = end == END_FAILED;
@@ -205,14 +231,14 @@ static int play_round(const uint8_t *chart, Outcome *out) {
 	return end;
 }
 
-int game_play(const SongEntry *song, const uint8_t *chart, const Setup *setup, Outcome *out) {
+int game_play(const SongEntry *song, const uint8_t *chart, const Setup *setup, Outcome *out, int again) {
 	g.song = song;
 	g.su   = *setup;
-	int end = play_round(chart, out);
+	int end = play_round(chart, out, again);
 	if (g.su.mode == M_BATTLE && end == END_FINISHED && out->winner < 0) {
 		printf("[TELA] morte subita\n");
 		g.su.sudden = 1;
-		end = play_round(chart, out);
+		end = play_round(chart, out, 1);
 	}
 	return end;
 }

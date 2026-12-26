@@ -147,16 +147,16 @@ static void draw_wheel(Player *p, int x, int y) {
 }
 
 static Rgb row_rgb(const Player *p) { return p->combo >= 50 ? RGB(128, 106, 40) : RGB(128, 118, 98); }
-static void draw_jar(Player *p, Hud *h) {        // só no solo: placas, pote, ouro e moedas caindo
+static void draw_jar(Player *p, Hud *h, int dy) {        // só no solo: placas, pote, ouro e moedas caindo
 	char t[16];
 	int z = Z_UI + 3;
 	sprintf(t, "%d", p->score);
-	text(Z_UI, FONT_S, 61, 221, TXT_CENTER, t, RGB(128, 118, 98));
+	text(Z_UI, FONT_S, 61, 221 + dy, TXT_CENTER, t, RGB(128, 118, 98));
 	sprintf(t, "%d", p->combo);
-	text_ex(Z_UI, FONT_S, 34, 203, TXT_CENTER, t, row_rgb(p), p->combo > 999 ? 200 : 256, 0);
-	spr_at(z, H_SCORE, 14, 221, 94, 17, WHITE);
-	spr_at(z, H_ROW, 14, 203, 94, 17, WHITE);
-	K = 4096; ox = 61; oy = 169; sn = 0;
+	text_ex(Z_UI, FONT_S, 34, 203 + dy, TXT_CENTER, t, row_rgb(p), p->combo > 999 ? 200 : 256, 0);
+	spr_at(z, H_SCORE, 14, 221 + dy, 94, 17, WHITE);
+	spr_at(z, H_ROW, 14, 203 + dy, 94, 17, WHITE);
+	K = 4096; ox = 61; oy = 169 + dy; sn = 0;
 	if (h->gold) part(z, H_GOLD1 + h->gold - 1, 0, 0, WHITE, 0);
 	for (int i = 0; i < 2; i++) {
 		int k = g.now - h->coin[i].t;
@@ -400,9 +400,44 @@ static void draw_side(Player *p, int x, int y) {
 	spr_at(Z_UI + 3, H_SCORE, x, y + 28, 90, 16, WHITE);
 }
 
+// O pano estica na altura e aperta na largura: as pregas se juntam quando ele abre
+void hud_curtain(int z, int side, int w) {
+	Sprite c = hud_spr[H_CURTAIN].s, h = hud_spr[H_HEM].s;
+	c.u += 2; c.w -= 4; c.v += 1; c.h -= 2;
+	h.u += 2; h.w -= 4; h.h -= 1;
+	int pitch = 12 + w * 18 / 260, s = side ? -1 : 1, x = side ? SCR_W : 0;
+	for (int b = w; b > 0; b -= pitch) {
+		int u = x + s * (b - pitch), v = x + s * b;
+		DVECTOR p[4] = {{u, 18}, {v, 18}, {u, 233}, {v, 233}}, q[4] = {{u, 233}, {v, 233}, {u, 240}, {v, 240}};
+		quad_spr(z, &c, p, WHITE, 0);
+		quad_spr(z, &h, q, WHITE, 0);
+	}
+}
+
+static int drape[2];                         // quanto a cortina fechou pelo perigo, em 4.12
+static void draw_curtains(void) {
+	int z = g.ending || g.shut >= 4096 ? 2 : 38;     // tocando, passa por trás da esteira; no fim, por cima de tudo
+	for (int i = 0; i < 2; i++) {
+		const Player *p = &pl[g.split ? i : 0];
+		int red = *rock_of((Player *) p) < ROCK_RED;
+		drape[i] += ((red ? 4096 : 0) - drape[i]) * ease(500) >> 12;
+		int rest = 12 + (34 * soft(drape[i]) >> 12);
+		hud_curtain(z, i, rest + ((262 - rest) * g.shut >> 12));
+	}
+}
+
+static void draw_count(void) {               // 3, 2, 1 no fim do silêncio
+	int left = 3000 - g.now;
+	if (left <= 0 || left > 1200) return;
+	char t[2] = {'0' + (left + 399) / 400, 0};
+	int k = left % 400, s = 430 + k * k / 900;
+	text_ex(Z_TOP, FONT_L, 256, 128 - (FONT_L_H * s >> 9), TXT_CENTER, t, RGB(150, 136, 104), s, 0);
+	spr_draw(Z_UI, SPR_GLOW, 186, 84, 140, 88, RGB(120, 60, 18), F_ADD);
+}
+
 void hud_draw(void) {
 	char t[32];
-	int now = g.now;
+	int now = g.now, up = (g.fall - 4096) * 170 >> 12, low = (4096 - g.fall) * 100 >> 12;
 	for (int i = 0; i <= g.split; i++) {
 		scale_step(&hud[i], &pl[i], *rock_of(&pl[i]));
 		jar_step(&hud[i], &pl[i]);
@@ -415,41 +450,45 @@ void hud_draw(void) {
 		draw_bar(&pl[0], &hud[0], 56, 400);
 		lintel(0, 56); lintel(456, SCR_W);
 	}
+	draw_curtains();
+	if (g.shut >= 4096) return;
 	if (save.silent) draw_silent(); else hud_light = RGB(0, 0, 0);
 	if (!g.split) {
 		K = 4096;
-		draw_wheel(&pl[0], 14, 19);
-		draw_jar(&pl[0], &hud[0]);
-		draw_ze(&pl[0], &hud[0], 447, 155);
+		draw_wheel(&pl[0], 14, 19 + up);
+		draw_jar(&pl[0], &hud[0], low);
+		draw_ze(&pl[0], &hud[0], 447, 155 + up);
 		if (pl[0].sp >= SP_MIN && !pl[0].sp_on && (frame_no & 32))
 			text(Z_UI, FONT_S, 396, 120, TXT_RIGHT, "Select!", RGB(80, 120, 140));
 		K = 4096;
-		draw_scale(&pl[0], &hud[0], 446, 202);
+		draw_scale(&pl[0], &hud[0], 446, 202 + low);
 	} else {
 		int coop = g.su.mode == M_COOP;
 		for (int i = 0; i < 2; i++) {
 			Player *p = &pl[i];
-			draw_side(p, i ? 408 : 14, 20);
-			text_ex(Z_UI, FONT_S, i ? 508 : 4, 66, i ? TXT_RIGHT : TXT_LEFT, side_name(i), i ? RGB(128, 84, 60) : RGB(70, 116, 128), 230, 0);
+			draw_side(p, i ? 408 : 14, 20 + up);
+			text_ex(Z_UI, FONT_S, i ? 508 : 4, 66 + up, i ? TXT_RIGHT : TXT_LEFT, side_name(i), i ? RGB(128, 84, 60) : RGB(70, 116, 128), 230, 0);
 			if (coop) {
 				K = 2700;
-				draw_ze(p, &hud[i], i ? 370 : 142, 66);
+				draw_ze(p, &hud[i], i ? 370 : 142, 66 + up);
 				if (p->sp_want && (frame_no & 8)) text(Z_UI, FONT_S, i ? 398 : 114, 92, TXT_CENTER, "BORA!", RGB(80, 124, 140));
 			} else {
 				K = 2900;
-				draw_scale(p, &hud[i], i ? 370 : 142, 40);
-				draw_powers(p, i ? 281 : 203);
+				draw_scale(p, &hud[i], i ? 370 : 142, 40 + up);
+				if (g.fall >= 4096) draw_powers(p, i ? 281 : 203);
 			}
 		}
 		if (coop) {
 			K = 4096;
-			draw_scale(&pl[0], &hud[0], 256, 180);   // acima da letra, que fica no rodapé
+			draw_scale(&pl[0], &hud[0], 256, 180 + low);   // acima da letra, que fica no rodapé
 			if (pl[0].sp >= SP_MIN && pl[1].sp >= SP_MIN && !pl[0].sp_on && (frame_no & 32))
 				text(Z_UI, FONT_S, 256, 130, TXT_CENTER, "Select juntos!", RGB(80, 120, 140));
 		}
 	}
 
-	if (now < 4200 && now > 0) {               // apresentação da música
+	if (g.ending) return;
+	draw_count();
+	if (now < 4200 && g.fall > 0) {               // apresentação da música
 		int y = now > 3700 ? 22 - (now - 3700) / 6 : 22;
 		panel(Z_PANEL - 6, 116, y, 280, 60);
 		text_ex(Z_TOP, FONT_S | FONT_INK, 256, y + 11, TXT_CENTER, g.su.sudden ? "MORTE S\xDA" "BITA: tr\xEAs erros e j\xE1 era" : g.song->title, INKC, 256, 252);

@@ -41,6 +41,7 @@ typedef struct {
 	const uint32_t *beats, *solos;
 	int     nbeats, nsolos, beat_i;
 	int     now, dt, split, slide;
+	int     shut, fall, ending;               // cortina: 4096 fechada; peças da HUD: 4096 no lugar; a música acabou
 	int     lyr_i;                            // verso atual ou o próximo a entrar
 	int     solo_i, solo_hit, solo_tot, solo_msg, last_solo_pct;
 } Game;
@@ -50,6 +51,7 @@ extern Game   g;
 extern const char *const pow_names[POW_COUNT];
 extern const Rgb lane_rgb[NLANES];
 
+static inline int soft(int k) { k = clampi(k, 0, 4096); return (k * k >> 12) * (12288 - 2 * k) >> 12; }   // sobe e assenta
 static inline int *rock_of(Player *p) { return g.su.mode == M_COOP ? &pl[0].rock : &p->rock; }
 
 void play_init(Player *p, int side, const uint8_t *chart, int diff, int bass);
@@ -62,4 +64,6 @@ void say(Player *p, const char *s);
 void board_draw(Player *p);
 void hud_reset(void);               // música nova
 void hud_draw(void);
+void hud_curtain(int z, int side, int w);     // banda de w pontos presa na beirada: 0 esquerda, 1 direita
+void entrance(void);                // a praça antes da música; qualquer botão pula
 extern Rgb hud_light;               // luz da batida neste quadro; preto = nenhuma

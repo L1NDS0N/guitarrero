@@ -92,4 +92,4 @@ extern int av_offset_ms;       // ajuste de atraso da TV
 extern const char *const diff_names[NDIFF];
 extern int speed_sel;          // velocidade da esteira: índice de speed_name
 extern const char *const speed_name[3];
-int game_play(const SongEntry *song, const uint8_t *chart, const Setup *setup, Outcome *out);
+int game_play(const SongEntry *song, const uint8_t *chart, const Setup *setup, Outcome *out, int again);   // again: recomeço, sem a praça

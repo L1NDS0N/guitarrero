@@ -117,6 +117,17 @@ def bottle():
     return Image.fromarray(np.dstack([rgb.clip(0, 255), (a[..., 3] > 40) * 255]).astype(np.uint8), "RGBA"), at
 
 
+def night(name, tint=None):
+    """Peça da praça com a luz da noite, como em hud_art.py; a janela acesa não perde a luz e a plateia escurece para baixo."""
+    a = np.asarray(SHEET.crop(_box(name))).astype(float)
+    if tint:
+        hot = ((a[..., 0] - 205) / 40).clip(0, 1)[..., None] if "HOUSE" in name else 0
+        a[..., :3] *= np.array(tint) * (1 - hot) + hot
+    else:
+        a[..., :3] *= (1.12 - .66 * np.linspace(0, 1, a.shape[0]) ** 1.3)[:, None, None]
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
+
+
 def pieces():
     """nome -> (imagem, canto, opções de cor)"""
     big = {"bpp": 8}
@@ -157,6 +168,26 @@ def pieces():
     out["FLASK"] = *bottle(), {}
     lit, at = layers("Z", "Z_LIT")
     out["LIT"] = lit, at, {"additive": True}
+    # cortina
+    for n in ("CURTAIN", "HEM"):                                   # duas pregas em 32 pontos e mais dois de cada lado: esticado, o vizinho não vaza
+        im = wood[n]
+        wide = Image.new("RGBA", (im.width * 2, im.height))
+        wide.paste(im, (0, 0)); wide.paste(im, (im.width, 0))
+        e = im.width / 16
+        out[n] = shrink(wide.crop((round(im.width / 2 - e), 0, round(im.width * 1.5 + e), im.height)), 36, 8), (0, 0), {}
+    return out
+
+
+def plaza():
+    """A praça da entrada: a tolda, a plateia e o casario."""
+    out = {}
+    tent = night("T_TENT", (.80, .72, .70))
+    for i, (w, h, a, b) in enumerate(((176, 48, 0, 9), (128, 38, 9, 20), (128, 50, 20, 32))):       # em partes (32 avos da altura): cabem nos buracos,
+        out[f"TENT{i}"] = shrink(tent, w, h, (0, tent.height * a // 32, tent.width, tent.height * b // 32)), (0, 0), {}   # e o console não desenha nada com mais de 511 linhas
+    for i in range(3):
+        out[f"CROWD{i}"] = shrink(night(f"T_CROWD{i}"), 40, 48), (0, 0), {}
+    for i in range(4):
+        out[f"HOUSE{i}"] = shrink(night(f"T_HOUSE{i}", (.62, .60, .72)), 64, 38), (0, 0), {}
     return out
 
 
@@ -216,10 +247,10 @@ class Hole:
         raise SystemExit(f"VRAM cheia: não coube {w}x{h} da HUD")
 
 
-def build(V, outdir):
+def pack(V, todo):
+    """Encaixa um grupo de peças na VRAM; devolve o pacote de .TIM e a linha de cada peça."""
     hole, tims, rows, sheet = Hole(V), [], [], []
-    todo = pieces()
-    for name, (im, at, kw) in sorted(todo.items(), key=lambda r: -r[1][0].width * r[1][0].height):
+    for name, (im, at, kw) in sorted(todo.items(), key=lambda r: -r[1][0].width * r[1][0].height * (2 if r[1][2].get("bpp") == 8 else 1)):
         im = im.convert("RGBA")
         q = Vram()                                                 # só para reduzir as cores do mesmo jeito
         got = {}
@@ -236,17 +267,28 @@ def build(V, outdir):
     rows.sort(key=lambda r: list(todo).index(r[0]))
     pak = b"TEXP" + struct.pack("<I", len(tims)) + b"".join(tims)
     assert len(pak) % 4 == 0
+    free = sum((~b).sum() for b in hole.busy) * 2 / 1024
+    print(f"  {len(tims)} peças, {hole.used / 1024:.1f} KB de VRAM, sobram {free:.1f} KB, {len(hole.free4)} paletas de 16 cores e {len(hole.free8)} de 256; {len(pak) // 1024} KB no executável")
+    return pak, rows, sheet
+
+
+def build(V, outdir):
+    """Dois pacotes no mesmo lugar da VRAM: a praça só aparece antes da música; com a cortina fechada, a HUD volta por cima."""
+    print("  HUD do PS1 e praça da entrada:")
+    pak, rows, sheet = pack(V, pieces())
+    pak2, rows2, sheet2 = pack(V, plaza())
+    rows, sheet = rows + rows2, sheet + sheet2
     marks = [(f"{k}_{n.upper()}", *mark(k, n)) for k, ns in MARKS.items() for n in ns]
     H = ["// Gerado por tools/ps1_hud.py. Não edite.", "#pragma once", '#include "assets_gen.h"',
          "typedef struct { Sprite s; int8_t x, y; } HudSpr;      // x, y: canto do desenho, contado da origem do conjunto", "enum {"]
-    H += [f"\tH_{r[0]}," for r in rows] + ["\tH_COUNT", "};", "extern const HudSpr hud_spr[H_COUNT];", "extern const uint32_t hud_pak[];"]
+    H += [f"\tH_{r[0]}," for r in rows] + ["\tH_COUNT", "};", "extern const HudSpr hud_spr[H_COUNT];", "extern const uint32_t hud_pak[], plaza_pak[];"]
     H += [f"#define M_{n}_X {x}\n#define M_{n}_Y {y}" for n, x, y in marks]
     (outdir / "hud_gen.h").write_text("\n".join(H) + "\n")
     C = ['#include "hud_gen.h"', "const HudSpr hud_spr[H_COUNT] = {"]
     C += [f"\t{{{{{u}, {v}, {w}, {h}, 0x{t:x}, 0x{c:x}}}, {ax}, {ay}}}, // {n}" for n, u, v, w, h, t, c, ax, ay in rows]
-    C += ["};", "const uint32_t hud_pak[] = {"]
-    words = struct.unpack(f"<{len(pak) // 4}I", pak)
-    C += ["\t" + ", ".join(f"0x{w:x}" for w in words[i:i + 16]) + "," for i in range(0, len(words), 16)]
+    for name, p in (("hud_pak", pak), ("plaza_pak", pak2)):
+        words = struct.unpack(f"<{len(p) // 4}I", p)
+        C += ["};", f"const uint32_t {name}[] = {{"] + ["\t" + ", ".join(f"0x{w:x}" for w in words[i:i + 16]) + "," for i in range(0, len(words), 16)]
     (outdir / "hud_gen.c").write_text("\n".join(C + ["};"]) + "\n")
 
     im, x, y, row = Image.new("RGBA", (640, 700), (54, 60, 84, 255)), 0, 0, 0
@@ -256,8 +298,6 @@ def build(V, outdir):
         im.alpha_composite(s, (x, y))
         x, row = x + s.width + 4, max(row, s.height)
     im.crop((0, 0, 640, y + row)).resize((1280, (y + row) * 16 // 5), Image.Resampling.NEAREST).save(outdir / "hud_sheet.png")
-    free = sum((~b).sum() for b in hole.busy) * 2 / 1024
-    print(f"  HUD do PS1: {len(tims)} peças, {hole.used / 1024:.1f} KB de VRAM, sobram {free:.1f} KB, {len(hole.free4)} paletas de 16 cores e {len(hole.free8)} de 256; {len(pak) // 1024} KB no executável")
 
 
 MARKS = {"S": ["log", "log_x", "log_z", "fire"], "Z": ["rope0", "rope1", "knee", "legs", "neck", "spout", "bottom", "full", "fire", "hand0", "hand1", "hand2", "hand3"]}

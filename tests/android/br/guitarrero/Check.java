@@ -977,7 +977,7 @@ public final class Check {
         Phone off = new Phone(800, new HashMap<>(), null, true);        // o mesmo ajuste, em Opções, para desligar antes da primeira sala
         off.step(16); off.tap(300, 87 + 33 * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
         off.shot("opcoes-online");
-        off.tap(504, 7 + 52 + 5 * 41 + 18); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
+        off.tap(504, 7 + 52 + 5 * 35 + 15); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
         off.tap(400, 7 + 300 + 18); must(off.g.screen == Game.Screen.MENU, "fechar as opções");
         p.g.pause(); must(p.shut, "sair do aplicativo não fechou o microfone");
         p.shut = false; p.said.clear();
@@ -1429,6 +1429,7 @@ public final class Check {
         q.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); q.step(16);
         q.g.net.inbox.add(room.apply(new JSONArray().put(card).put(one.get(0)), 1)); q.step(16); q.step(16);
         must(q.g.block.open().size() == 1, "falta uma");
+        must(q.g.block.asks().size() == 1, "pergunta ao chegar"); q.tap(576, 45 + 228); q.step(16); must(q.g.block.asks().isEmpty() && q.g.block.open().size() == 1, "agora não: " + q.g.block.asks());
         q.shot("sala-falta");
         q.tap(620, 6 + 116); q.shot("bloco-falta");
         must(!q.said.toString().contains("\"f\":\"a" + card.getString("file")), "pediu antes do sim");
@@ -1483,11 +1484,29 @@ public final class Check {
         y.web = true;
         y.g.net.inbox.add(room.apply(new JSONArray().put(card), 1).put("same", true)); y.step(16);
         y.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); y.step(16); y.step(16);
-        y.shot("sala-receber");
+        y.shot("sala-pergunta"); must(y.g.block.asks().size() == 1, "pergunta");
+        y.tap(576, 45 + 228); y.step(16); y.shot("sala-receber"); must(y.g.block.asks().isEmpty(), "agora não");
         must(y.g.block.open().size() == 1, "falta a do seletor");
         y.said.clear(); y.tap(520, 6 + 304); y.step(16);
         must(y.g.block.open().isEmpty() && y.said.toString().contains("\"k\":\"want\""), "receber na sala: " + y.said);
         y.g.close();
+        // "Sempre receber": pergunta uma vez, e na seguinte já vem sozinha; de quem veio da lista, pergunta de novo
+        HashMap<String, String> mem = new HashMap<>();
+        for (int k = 0; k < 3; k++) {
+            studioDir = new File(out, "estudio-vazio-" + (3 + k));
+            Phone s = new Phone(k == 1 ? 640 : 800, mem, null, true);
+            s.web = true;
+            JSONObject r = room.apply(new JSONArray().put(card), 1).put("same", true).put("met", k == 2);
+            if (k == 2) for (int i = 0; i < 2; i++) r.getJSONArray("players").getJSONObject(i).put("near", true);
+            s.g.net.inbox.add(r); s.step(16);
+            s.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); s.step(16); s.step(16);
+            must(s.g.block.asks().size() == (k == 1 ? 0 : 1), "sempre receber, volta " + k);
+            if (k == 2) s.shot("sala-pergunta-lista");
+            if (k == 0) { s.tap(400, 45 + 228); s.step(16); }
+            must(k == 2 || s.said.toString().contains("\"k\":\"want\"") && "1".equals(s.prefs.get("take")), "sempre receber: " + s.said);
+            if (k == 1) { s.g.talk.said("{\"t\":\"files\",\"e\":\"part\",\"f\":\"a" + card.getString("file") + "\",\"done\":40,\"size\":100}"); s.step(16); s.shot("sala-recebendo"); must(s.g.block.going() == 40, "andamento"); }
+            s.g.close();
+        }
         z.g.close(); p.g.close();
         studioDir = null;
         System.out.println("  ok   bloco: ficha, sim, oferta, pedaços conferidos, tocar a recebida e apagar ao sair");

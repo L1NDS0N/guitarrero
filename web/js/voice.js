@@ -72,6 +72,7 @@ export class Voice {
     const o = this.opt;
     this.store();
     document.querySelectorAll('[data-opt=vroom]').forEach(b => { b.hidden = false; b.setAttribute('aria-checked', o.vroom); b.lastChild.textContent = o.vroom ? 'Ligado' : 'Desligado'; });       // o mesmo ajuste, em Opções
+    document.querySelectorAll('[data-opt=take]').forEach(b => { b.hidden = false; });
     this.talk.set({ level: o.vlevel, volume: o.vvol / 100, muted: o.vmute, clean: o.vclean, rooms: o.vroom, filter: masks ? Math.max(0, FILTERS.findIndex(f => f.id === o.vfx)) : 0 });
     this.draw();
   }

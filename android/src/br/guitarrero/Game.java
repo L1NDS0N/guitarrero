@@ -174,7 +174,7 @@ final class Game implements Rules.Events {
         if (vault != null && wan != null && Cloud.safe(server)) cloudScreen = new CloudScreen(this, a, cloud = new Cloud(host, server, vault, progress()));
     }
     private void settings() {
-        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 || i == 10 ? "0" : "1").equals("1"));
+        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 || i == 10 || i == 12 ? "0" : "1").equals("1"));
         diff = num("diff", 1, 3); lanes = Math.max(2, num("lanes", 4, 6)); speed = num("speed", 0, 2);
     }
 
@@ -942,11 +942,12 @@ final class Game implements Rules.Events {
         {"buzz", "Vibração", "Na batida, no erro e nas viradas"}, {"hum", "Vibração na cachaça", "Sem parar enquanto o fogo está azul"},
         {"split", "Só com os polegares", "Duas notas juntas, uma de cada lado"}, {"pulls", "Notas de arrastar", "No Fácil e no Médio, siga a seta"},
         {"calm", "Menos movimento", "Sem a entrada, a cortina e o balanço"},
-        {"vroom", "Voz nas salas", "Ligar-se à outra pessoa e ouvir"}};      // a última só com sala à vista
+        {"vroom", "Voz nas salas", "Ligar-se à outra pessoa e ouvir"},
+        {"take", "Sempre receber músicas", "Na sala com código, sem perguntar"}};      // as duas últimas só com sala à vista
     private boolean thumbs, pulls;
     private Screen before = Screen.MENU;
     private void openOptions() { before = screen; screen = Screen.OPTIONS; focus = -1; if (before == Screen.MENU) tips.offer("opcoes"); }
-    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : talk.rooms; }
+    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? talk.rooms : block.take; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -959,13 +960,14 @@ final class Game implements Rules.Events {
         else if (i == 8) thumbs = v;
         else if (i == 9) pulls = v;
         else if (i == 10) calm = v;
-        else talk.rooms = v;
+        else if (i == 11) talk.rooms = v;
+        else block.take = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
     private void drawOptions() {
         float x = vw / 2 - 270, y, step;
-        int n = OPTIONS.length - (wan != null || wifi() ? 0 : 1);
-        y = card(572, n > 10 ? 346 : 336, "Opções"); step = n > 10 ? 41 : 47;
+        int n = OPTIONS.length - (wan != null || wifi() ? 0 : 2);
+        y = card(572, n > 10 ? 346 : 336, "Opções"); step = n > 12 ? 35 : n > 10 ? 41 : 47;
         for (int i = 0; i < n; i++) {
             final int k = i;
             final boolean on = opt(i);
@@ -978,8 +980,8 @@ final class Game implements Rules.Events {
                 if (k == 11) talk.apply();
                 if (k == 7 && !on && feel.on) host.buzz(600, Feel.HUM);
             });
-            a.text(OPTIONS[i][1], bx + 9, by + step / 2 - 9, 16, Art.INK, -1, false, false);
-            a.text(OPTIONS[i][2], bx + 9, by + step / 2 + 9, 11.5f, 0xcc2a1510, -1, false, false);
+            a.text(OPTIONS[i][1], bx + 9, by + step / 2 - (n > 12 ? 9.5f : 9), 16, Art.INK, -1, false, false);
+            a.text(OPTIONS[i][2], bx + 9, by + step / 2 + (n > 12 ? 6.5f : 9), 11.5f, 0xcc2a1510, -1, false, false);
             a.rect(bx + 186, by + step / 2 - 15, 72, 27, on ? Art.RED : 0x332a1510);
             a.text(on ? "Ligado" : "Desligado", bx + 222, by + step / 2 - 1.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
         }
@@ -1540,6 +1542,10 @@ final class Game implements Rules.Events {
     private void turnTo(Object s) { if (s instanceof Studio.Item) block.choose((Studio.Item) s); else net.send(Online.msg("set", "song", ((Library.Song) s).id)); }
     private void drawRoom() {
         if (block.asking != null) { drawAsking(); return; }
+        if (notice.isEmpty() && linked() && talk.ok && room.has("list") && (!lan || talk.served) && block.free() && block.from().length() > 0) {
+            block.always();
+            if (!block.asks().isEmpty()) { drawTaking(block.asks()); return; }
+        }
         try {
             JSONArray p = room.getJSONArray("players");
             int you = room.getInt("you");
@@ -1576,6 +1582,8 @@ final class Game implements Rules.Events {
             final int k = at, n = all.size();
             float end = share ? x + w - 96 : x + w;
             a.text(a.fit(many ? block.title(block.cards().get(block.pos())) : ((Library.Song) all.get(k)).title, 16, end - x - 104 - 100), (x + 104 + end) / 2, y + 116, 16, Art.RED, 0, false, false);
+            int going = block.going();
+            if (going >= 0) { a.rect(x + 104, y + 133, w - 104, 4, 0x332a1510); a.rect(x + 104, y + 133, (w - 104) * going / 100f, 4, Art.RED); }
             if (share) button("Bloco", x + w - 90, y + 100, 90, 32, block.idea != null || !block.open().isEmpty(), false, () -> { screen = Screen.BLOCK; choose = null; focus = -1; });
             if (mine && block.cards().size() < 2) {
                 button("<", x + 104, y + 100, 44, 32, false, false, () -> turnTo(all.get((k + n - 1) % n)));
@@ -1616,6 +1624,21 @@ final class Game implements Rules.Events {
         lines("estiver na sala com você e fica guardada lá." + block.sees(), 150, 520);
         button("Tudo bem", vw / 2 - 220, 210, 210, 46, true, true, () -> block.agree(true));
         button("Agora não", vw / 2 + 10, 210, 210, 46, false, false, () -> block.agree(false));
+    }
+    /** A música só está no outro aparelho: pergunta no meio da tela, uma vez por música. */
+    private void drawTaking(List<JSONObject> l) {
+        long sum = 0;
+        StringBuilder names = new StringBuilder();
+        for (JSONObject c : l) { sum += c.optLong("size"); names.append(names.length() > 0 ? ", " : "").append(c.optString("title")); }
+        boolean one = l.size() == 1, met = room.optBoolean("met");
+        float x = vw / 2 - 260, y = card(560, 270, one ? "Receber a música?" : "Receber " + l.size() + " músicas?");
+        a.text(a.fit(names.toString(), 24, 520), vw / 2, y + 76, 24, Art.RED, 0, true, false);
+        String[] t = a.wrap(block.from() + " quer tocar com você. São " + Block.mb(sum) + ", direto do aparelho dessa pessoa, e " + (one ? "a música fica" : "elas ficam") + " em Minhas Músicas." + block.sees(), 15, 520);
+        for (int i = 0; i < Math.min(4, t.length); i++) a.text(t[i], vw / 2, y + 112 + i * 20, 15, Art.INK, 0, false, false);
+        float w = met ? 256 : 168;
+        button("Receber", x, y + 204, w, 48, true, true, block::receive);
+        if (!met) button("Sempre receber", x + 176, y + 204, w, 48, false, false, () -> { block.take = true; host.save("take", "1"); block.receive(); });
+        button("Agora não", x + (met ? 264 : 352), y + 204, w, 48, false, false, () -> { for (JSONObject c : l) block.passed.add(c.optString("id")); focus = -1; });
     }
     private void drawBlock() {
         List<JSONObject> l = block.cards();

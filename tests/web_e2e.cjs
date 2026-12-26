@@ -793,6 +793,7 @@ const cases = {
     await a.getByRole('button', { name: /^Tirar (?!Primeira)/ }).click();
     await a.selectOption('#bloco-qual', { label: 'Segunda' }); await a.click('#bloco-por');
     await a.waitForFunction(() => document.querySelectorAll('#bloco-lista li').length === 2);
+    await b.locator('#receber').waitFor(); await shot(b, 'receber-varias'); await b.click('#receber-nao');
     await b.click('#abrir-bloco');
     await b.waitForFunction(() => /Faltam 2 músicas, \d,\d MB/.test(document.querySelector('#bloco-falta p').textContent));
     assert.deepStrictEqual(await b.evaluate(() => { const k = guitarrero.block; return [k.files.size, k.parts.size, k.share.jobs.size]; }), [0, 0, 0]);       // nada anda antes do sim, mesmo com os aparelhos já ligados
@@ -843,7 +844,11 @@ const cases = {
     await a.click('#fechar-bloco');                        // desistiu: nada muda
     await a.waitForFunction(v => document.querySelector('#sala-musica').value === v, first);
     await a.selectOption('#sala-musica', { label: 'Minha' }); await a.click('#bloco-sim');
+    await b.locator('#receber').waitFor(); await shot(b, 'receber');       // a pergunta abre sozinha, uma vez
+    assert.match(await b.textContent('#receber'), /Receber a música\?\s*Minha\s*Zeca quer tocar com você. São \d,\d MB/);
+    await b.click('#receber-nao');
     await b.waitForFunction(() => /^Receber a música, \d,\d MB$/.test(document.querySelector('#sala-pronto').textContent));
+    assert(!await b.locator('#receber').isVisible(), 'não insiste');
     assert(await a.evaluate(() => !document.querySelector('#bloco').open && document.querySelector('#sala-musica').selectedOptions[0].textContent === 'Minha' && !document.querySelector('#sala-musica').disabled));
     await shot(b, 'sala-receber');
     await b.click('#sala-pronto');
@@ -859,6 +864,31 @@ const cases = {
     assert.deepStrictEqual(await Promise.all([a, b].map(p => p.evaluate(() => [guitarrero.match.diff, guitarrero.play.notes.length]))).then(l => [l[0][0], l[0][1] === l[1][1]]), [2, true]);
     assert.deepStrictEqual([...a.errors, ...b.errors], []);
     return [a, 'música própria escolhida na sala, recebida pelo botão principal, e os dois no Difícil'];
+  },
+  async 'sempre receber'() {                               // pergunta uma vez, a escolha fica guardada, e a próxima música vem sem nenhum toque
+    const a = await open('?auto'), b = await open('?auto'), raw = fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3'));
+    await a.getByRole('button', { name: 'Minhas Músicas' }).click();
+    await a.setInputFiles('#estudio-arquivos', [{ name: 'Trio - Minha.mp3', mimeType: 'audio/mpeg', buffer: raw.subarray(0, Math.floor(raw.length * 0.4)) }]);
+    await a.click('#estudio-instrumentos [type=submit]');
+    await a.waitForFunction(() => /pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
+    await a.click('#fechar-estudio'); await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
+    await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await a.selectOption('#sala-musica', { label: 'Minha' }); await a.click('#bloco-sim');
+    const code = await a.textContent('#sala-codigo'), enter = async (p, name) => { await p.click('#abrir-dupla'); await p.fill('#apelido', name); await p.fill('#codigo', code); await p.getByRole('button', { name: 'Entrar' }).click(); };
+    await enter(b, 'Maria'); await b.locator('#receber').waitFor();
+    await b.click('#receber-sempre');
+    assert.strictEqual(await b.evaluate(() => JSON.parse(localStorage.guitarrero).take), true);
+    assert.strictEqual(await b.getAttribute('[data-opt=take]', 'aria-checked'), 'true');
+    await b.waitForFunction(() => guitarrero.block.local.size === 1, null, { timeout: 20000 });
+    await a.waitForFunction(() => /\(pronta\)/.test(document.querySelector('#sala-bloco').textContent));
+    await b.click('#sala-sair'); await a.waitForFunction(() => /Esperando|código/i.test(document.querySelector('#sala-gente').textContent));
+    const c = await open('?auto', { kept: { ...SEEN, take: true } });
+    await c.evaluate(() => { new MutationObserver(() => { if (document.querySelector('#receber').open) window.asked = true; }).observe(document.querySelector('#receber'), { attributes: true }); });
+    await enter(c, 'Bia');
+    await c.waitForFunction(() => guitarrero.block.local.size === 1, null, { timeout: 20000 });
+    assert(!await c.evaluate(() => window.asked), 'perguntou mesmo assim');
+    assert.deepStrictEqual([...b.errors, ...c.errors], []);
+    return [a, 'a escolha fica guardada e a música seguinte vem sem toque'];
   },
   async gravacao() {                                       // a mesma música de outro arquivo, que começa antes: vêm só as notas
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]), raw = fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')), part = (x, y) => raw.subarray(Math.floor(raw.length * x), Math.floor(raw.length * y));

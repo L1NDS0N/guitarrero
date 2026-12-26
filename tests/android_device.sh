@@ -71,10 +71,10 @@ if espera '^ESTUDIO ' 300; then
   robo "$id" 5 14
 else no "estúdio não converteu"; adb logcat -d -v time -s Guitarrero:V | grep -v ' FPS ' | tail -15; fi
 
-# Disco de PS1 com essa música: Minhas músicas, Baixar para PS1, Montar. O .zip fica em Downloads (Android 10+) ou na pasta do jogo, e abre num computador
+# Disco de PS1 com essa música: Minhas músicas (a quarta linha, com o servidor configurado), Disco de PS1, Montar. O .zip fica em Downloads (Android 10+) ou na pasta do jogo, e abre num computador
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
-canto -100 135; sleep 2; canto 140 28; sleep 2; foto disco; canto 152 308
+canto -100 202; sleep 2; foto estudio; canto 81 28; sleep 2; foto disco; canto 152 308
 if espera '^DISCO 1 ' 120; then
   rm -rf build/disco; mkdir -p build/disco; foto disco-pronto
   adb pull /sdcard/Download/Guitarrero/Meu_Guitarrero.zip build/disco/ >/dev/null 2>&1 || adb pull /sdcard/Android/data/$P/files/discos/Meu_Guitarrero.zip build/disco/ >/dev/null 2>&1

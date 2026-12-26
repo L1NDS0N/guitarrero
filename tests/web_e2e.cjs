@@ -329,7 +329,7 @@ const cases = {
     }) });
     const press = async k => { await p.evaluate(k => { pad[k].pressed = true; }, k); await p.waitForTimeout(120); await p.evaluate(k => { pad[k].pressed = false; }, k); await p.waitForTimeout(120); };
     await press(0);                                         // Jogo Rápido
-    for (const k of [12, 12, 12]) await press(k);           // para cima dá a volta: aba, velocidade, cordas
+    for (const k of [12, 12, 12, 12]) await press(k);       // para cima dá a volta: recordes, aba, velocidade, cordas
     for (const k of [14, 14]) await press(k);               // 5, 4, 2
     assert.strictEqual(await p.textContent('#op-lanes'), '‹ 2 cordas ›');
     for (const k of [13, 13, 13]) await press(k);
@@ -1330,7 +1330,7 @@ const cases = {
     assert.deepStrictEqual([now.dirs, now.boxes, now.other, now.songs], [['outra-pasta'], ['outra-gaveta'], 'fica', ['Coco']]);
     assert.deepStrictEqual([now.opt.tint, now.opt.speed, now.opt.offset, now.opt.name, now.opt.tab, Object.keys(now.opt.best).length], [true, 0, 0, 'Zeca', 'Festa', 3]);
     await press('Apagar recordes'); await press('Apagar os recordes'); await told('Recordes'); assert.deepStrictEqual((await all()).opt.best, {});
-    await p.click('#fechar-limpeza'); assert(await p.locator('#estudio').evaluate(e => e.open)); assert.strictEqual(await p.locator('#estudio-lista li').count(), 1); await p.click('#fechar-estudio');
+    await p.click('#fechar-limpeza'); await p.waitForFunction(() => document.querySelector('#estudio').open); assert.strictEqual(await p.locator('#estudio-lista li').count(), 1); await p.click('#fechar-estudio');
     // Com a conta ligada os recordes voltariam: a tela leva a ela. Por Opções, só no menu
     await vault(p); await p.click('#nuvem-ligar'); await p.waitForFunction(() => /Pronto/.test(document.querySelector('#nuvem-aviso').textContent), null, { timeout: 20000 }); await p.click('#fechar-nuvem');
     await p.click('#menu .abrir-opcoes'); await shot(p, 'limpeza-em-opcoes'); await p.click('#opcoes .abrir-limpeza'); await p.waitForSelector('#limpeza .soma'); await press('Apagar recordes'); await shot(p, 'limpeza-conta'); await press('Abrir Meu progresso');
@@ -1606,7 +1606,7 @@ const cases = {
     assert.strictEqual(JSON.stringify((await kept()).chart), JSON.stringify(k.chart), 'sair sem salvar não guarda');
     // Tocada como as outras, com as notas dela; e no disco, o mesmo mapa
     await p.click('#abrir-disco');
-    assert(await p.getByLabel('Coco', { exact: false }).first().isChecked());
+    assert(await p.locator('#disco-lista').getByLabel('Coco').first().isChecked());
     await p.click('#disco-fazer');
     await p.waitForSelector('#disco-baixar:not([hidden])', { timeout: 60000 });
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('#disco-baixar')]), zip = path.join(OUT, 'editado.zip'), dir = path.join(OUT, 'editado');
@@ -1907,7 +1907,9 @@ const cases = {
       const last = await s.open(x.id);
       return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 2 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
     }, was.song.id);
-    assert.deepStrictEqual([blank.x.notes, blank.chart.beats, blank.chart.chords], [[0, 0, 0, 0], fresh.chart.beats, fresh.chart.chords]);
+    const both = Math.min(blank.chart.beats.length, fresh.chart.beats.length);        // quem não tem notas conta as batidas até o fim do som, e não até a última nota da guitarra
+    assert(Math.abs(blank.chart.beats.length - fresh.chart.beats.length) <= 8);
+    assert.deepStrictEqual([blank.x.notes, blank.chart.beats.slice(0, both), blank.chart.chords], [[0, 0, 0, 0], fresh.chart.beats.slice(0, both), fresh.chart.chords]);
     assert.deepStrictEqual([blank.a.notes, blank.a.hand, blank.a.back, blank.r.back, blank.r.hand, blank.same, blank.hand, blank.made], [[0, 0, 0, 1], true, false, true, false, true, true, 2]);
     await p.reload(); await studio();
     assert.deepStrictEqual(await out(), [6, 7], 'só com o Expert, entra na partida e não no disco');
@@ -1990,7 +1992,7 @@ const cases = {
     await q.keyboard.down('ArrowLeft'); await q.waitForFunction(() => guitarrero.play.bend < -0.5, null, { polling: 30, timeout: 60000 }); await q.keyboard.up('ArrowLeft');
     await q.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 500; g.sp = 2048; }); await q.waitForTimeout(100); assert.strictEqual(await q.evaluate(() => guitarrero.motion.by), 'tecla'); await shot(q, 'gestos-teclado');
     // iPhone: nasce desligado; o toque em Opções pergunta; com não, segue desligado e diz o que fazer; com sim, a visita seguinte pede no primeiro toque
-    const ask = yes => async x => { await hand(x); await x.addInitScript(yes => { window.asked = 0; DeviceMotionEvent.requestPermission = async () => { asked++; return yes ? 'granted' : 'denied'; }; }, yes); };
+    const ask = yes => async x => { await hand(x); await x.addInitScript(yes => { window.asked = 0; window.GestureEvent ??= class {}; DeviceMotionEvent.requestPermission = async () => { asked++; return yes ? 'granted' : 'denied'; }; }, yes); };
     const no = await open('', { ...phone, before: ask(false) }); await no.click('#menu .abrir-opcoes'); assert.strictEqual(await row(no).textContent(), 'Desligado'); assert.strictEqual(await no.evaluate(() => asked), 0, 'perguntou sem ninguém pedir');
     await no.click('#op-sacudir'); await no.waitForFunction(() => /não deixou/.test(document.querySelector('#op-sacudir').textContent)); assert.strictEqual(await row(no).textContent(), 'Desligado');
     const yes = await open('', { ...phone, before: ask(true) }); await yes.click('#menu .abrir-opcoes'); await yes.click('#op-sacudir'); await yes.waitForFunction(() => document.querySelector('#op-sacudir b').textContent === 'Normal');

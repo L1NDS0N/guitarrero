@@ -2,8 +2,8 @@
 import { Tilt, upright, OFF, NORMAL } from './tilt.js';
 
 const LEVEL = ['Desligado', 'De leve', 'Normal', 'Com força'];
-const DME = globalThis.DeviceMotionEvent, asks = typeof DME?.requestPermission === 'function';      // iPhone: só lê o movimento com um sim, pedido num toque
-const flip = 'GestureEvent' in globalThis ? -1 : 1;          // o WebKit dá a aceleração com o sinal trocado
+const DME = globalThis.DeviceMotionEvent, webkit = 'GestureEvent' in globalThis, flip = webkit ? -1 : 1;      // o WebKit dá a aceleração com o sinal trocado
+const asks = webkit && typeof DME?.requestPermission === 'function';      // iPhone: só lê o movimento com um sim, pedido num toque. O Chrome novo também tem a função, mas lê sem perguntar
 
 export class Motion {
   tilt = new Tilt();

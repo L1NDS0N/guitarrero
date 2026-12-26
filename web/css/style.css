@@ -56,7 +56,7 @@ button:disabled { opacity: .5; cursor: default; }
 #menu #ajustes button:hover { color: #96221a; }
 #ajustes { position: relative; }
 #menu #abrir-recordes { position: absolute; right: 0; bottom: 100%; height: calc(var(--y) * 12); padding: 0 calc(var(--x) * 6); background-color: rgba(163, 42, 22, .15); }      /* na ponta da linha do resumo, como no Android */
-#resumo { width: calc(var(--x) * 268); overflow: hidden; text-overflow: ellipsis; }
+#resumo { width: calc(var(--x) * 228); overflow: hidden; text-overflow: ellipsis; }
 #menu footer { position: absolute; left: -10%; right: -10%; top: calc(var(--y) * 222); display: flex; justify-content: center; gap: calc(var(--x) * 18); font-size: calc(var(--y) * 12); color: #d6c4a6; text-shadow: 0 0 calc(var(--y) * 1.5) #000, 0 var(--y) 0 #000; }
 #menu footer button:hover { color: var(--brasa); }
 .dedo { display: none; }

@@ -162,8 +162,8 @@ const stat = p => p.evaluate(() => { const g = guitarrero.play; return { hits: g
 
 const cases = {
   async 'meu progresso'() {
-    const song = 'coco-do-lobisomem', own = { score: 10, stars: 1, pct: 5 };
-    const a = await open('', { kept: { ...SEEN, speed: 2, offset: 120, tab: 'Minha aba', best: { [`${song}/1/5/2`]: { score: 9000, stars: 3, pct: 81 }, [`${song}/0/5`]: { score: 700, stars: 4, pct: 70 }, 'meu-abc1/1/5/2': own } } });
+    const song = 'coco-do-lobisomem', own = { score: 10, stars: 1, pct: 5 }, prized = (id, frag) => JSON.stringify({ prize: { v: 1, frag, got: [id], day: 0, met: [], wear: [] } }), prize = p => p.evaluate(() => { const { got, frag } = guitarrero.vida.prize; return [...got].sort().concat(frag); });
+    const a = await open('', { kept: { ...SEEN, speed: 2, offset: 120, tab: 'Minha aba', best: { [`${song}/1/5/2`]: { score: 9000, stars: 3, pct: 81 }, [`${song}/0/5`]: { score: 700, stars: 4, pct: 70 }, 'meu-abc1/1/5/2': own } }, before: p => p.addInitScript(o => { localStorage.vida ??= o; }, prized('estreia', 3)) });
     const sent = []; a.on('request', r => { if (r.url().includes('/conta/')) sent.push({ url: r.url(), key: r.headers().authorization, body: r.postData() }); });
     assert.strictEqual((await kept(a)).conta, null, 'só liga quem quer');
     await vault(a); await shot(a, 'conta-fora'); await a.click('#nuvem-ligar'); await told(a, /Pronto/); await shot(a, 'conta-dentro');
@@ -174,12 +174,13 @@ const cases = {
     // Outro aparelho entra com o código digitado de qualquer jeito: recorde maior de cada lado, ajuste da conta, atraso dele
     await a.click('#nuvem-outro');
     const code = await reading(a); await shot(a, 'conta-codigo');
-    const b = await open('', { viewport: { width: 780, height: 360 }, kept: { ...SEEN, name: 'Outra', speed: 0, offset: -30, best: { [`${song}/1/5/2`]: { score: 8000, stars: 5, pct: 78 }, [`${song}/3/5/2`]: { score: 50, stars: 1, pct: 20 } } } });
+    const b = await open('', { viewport: { width: 780, height: 360 }, kept: { ...SEEN, name: 'Outra', speed: 0, offset: -30, best: { [`${song}/1/5/2`]: { score: 8000, stars: 5, pct: 78 }, [`${song}/3/5/2`]: { score: 50, stars: 1, pct: 20 } } }, before: p => p.addInitScript(o => { localStorage.vida ??= o; }, prized('cem', 7)) });
     await vault(b); await b.fill('#nuvem-codigo', 'AAAA-AAAA'); await b.click('#nuvem-entrar button'); await told(b, /não vale/); await shot(b, 'conta-celular-fora');
     await b.fill('#nuvem-codigo', ` ${code.toLowerCase().replace('-', ' ')}`); await b.click('#nuvem-entrar button'); await told(b, /Pronto/); await shot(b, 'conta-celular');
     const two = (await kept(b)).opt;
     assert.deepStrictEqual([two.name, two.speed, two.offset, two.best[`${song}/1/5/2`], two.best[`${song}/3/5/2`].score, two.best[`${song}/0/5`].stars], [one.opt.name, 2, -30, { score: 9000, stars: 5, pct: 81 }, 50, 4]);
     assert(!('meu-abc1/1/5/2' in two.best), 'recorde de música que este aparelho não tem espera na conta');
+    assert.deepStrictEqual(await prize(b), ['cem', 'estreia', 7], 'conquista da conta chega, e os fragmentos são de cada aparelho');
     await quiet(b);
     // Os dois mudam sem se ver: ajuste diferente em cada um, e nada se perde
     await b.click('#fechar-nuvem'); await option(b, '#menu', 'Cor do acorde'); await b.evaluate(() => dispatchEvent(new Event('visibilitychange')));
@@ -189,6 +190,7 @@ const cases = {
     await option(a, '#menu', 'Letra');
     await b.reload(); await b.waitForFunction(() => window.guitarrero?.screen === 'menu'); await b.waitForTimeout(2500); await quiet(b);
     await a.reload(); await a.waitForFunction(() => window.guitarrero?.screen === 'menu' && !JSON.parse(localStorage.guitarrero).tint, null, { timeout: 20000 }); await quiet(a);
+    assert.deepStrictEqual(await prize(a), ['cem', 'estreia', 3]);
     assert.strictEqual((await kept(a)).opt.lyrics, false); assert.strictEqual((await kept(a)).opt.best[`${song}/3/5/2`].score, 50);
     // Mudou e fechou antes de o jogo olhar: ao abrir, vale o que a pessoa fez, e não o que estava na conta
     await a.evaluate(() => { addEventListener('pagehide', () => { const o = JSON.parse(localStorage.guitarrero); o.strings = false; localStorage.guitarrero = JSON.stringify(o); }); }); await a.reload(); await a.waitForFunction(() => window.guitarrero?.screen === 'menu'); await a.waitForTimeout(2500);
@@ -346,6 +348,37 @@ const cases = {
     const s = await stat(p);
     assert(s.hits >= 8 && s.misses === 0, JSON.stringify(s));
     return [p, `${s.hits} notas com L1 e R1, sem erro`];
+  },
+  async luas() {                                            // controle de manche: meia-lua com meio giro, a que passa não custa nada, e para cima no giro não é Star Power
+    (await import('./moons_test.mjs')).check();
+    const p = await open('', { before: q => q.addInitScript(() => {
+      window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      navigator.getGamepads = () => [window.on ? pad : null];
+    }) });
+    await begin(p, 'Baião do Quintal', 'Fácil', 5);
+    assert.strictEqual(await p.evaluate(() => { const m = guitarrero.moons; return m.list.length === 4 && m.list.every(x => m.of(x.n) === 0); }), true, 'sem controle, as notas são as de sempre');
+    await p.evaluate(() => {
+      window.on = true; pad.buttons[6].pressed = true; setTimeout(() => { pad.buttons[6].pressed = false; }, 40);
+      const g = guitarrero, done = new Set(), real = g.play.star.bind(g.play);
+      window.stars = 0; g.play.star = () => { stars++; return real(); };
+      setInterval(() => {
+        const now = g.now(), m = g.moons, w = m.next;
+        for (const n of g.play.notes) if (!done.has(n) && n.ms <= now) { done.add(n); [6, 4, 5, 7, 0].forEach((k, l) => { if (n.mask >> l & 1) { pad.buttons[k].pressed = true; setTimeout(() => { pad.buttons[k].pressed = false; }, 60); } }); }
+        const k = w && m.i !== 1 ? (now - w.n.ms - 60) / 400 : -1;      // a segunda passa sem giro
+        pad.axes = k > 0 && k < 1.4 ? [Math.sin(Math.min(1, k) * Math.PI), -Math.cos(Math.min(1, k) * Math.PI), 0, 0] : [0, 0, 0, 0];
+      }, 4);
+    });
+    await p.waitForFunction(() => { const m = guitarrero.moons; return m.next && m.next.n.ms - guitarrero.now() < 350; }, null, { timeout: 40000 }); await shot(p, 'lua-vem');
+    assert.match(await p.evaluate(() => guitarrero.saying), /Gire o manche/);
+    await p.waitForFunction(() => guitarrero.moons.hand && guitarrero.moons.part > 0.3, null, { polling: 5 }); await shot(p, 'lua-giro');
+    await p.waitForFunction(() => guitarrero.moons.count === 1); await shot(p, 'lua-valeu');
+    await p.waitForFunction(() => guitarrero.moons.i === 3, null, { timeout: 60000 });
+    const s = await stat(p), m = await p.evaluate(() => ({ count: guitarrero.moons.count, stars }));
+    assert.deepStrictEqual(m, { count: 2, stars: 0 }); assert(s.misses === 0 && s.hits > 40, JSON.stringify(s));
+    assert(p.urls.some(u => /luas\.webp$/.test(u)), 'desenho da lua');
+    await p.keyboard.press('KeyF');
+    assert.strictEqual(await p.evaluate(() => new Promise(ok => { window.on = false; requestAnimationFrame(() => requestAnimationFrame(() => ok(guitarrero.moons.on))); })), false, 'no teclado elas somem');
+    return [p, `duas de três, ${s.hits} notas sem erro`];
   },
   async celular() {                                         // toque na esteira, tela de celular deitada e em pé
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -1318,6 +1351,9 @@ const cases = {
       await p.setViewportSize({ width, height }); await shot(p, `resumo-${name}`);
       const out = await p.evaluate(() => { const b = document.querySelector('#fim .recomecar').getBoundingClientRect(), f = document.querySelector('#fim'); return [f.scrollWidth - f.clientWidth, b.bottom - innerHeight, f.scrollHeight - f.clientHeight, ...[...f.children].filter(e => e.offsetHeight).map(e => `${e.id} ${Math.round(e.getBoundingClientRect().top)}+${e.offsetHeight}`)]; });
       assert(out[0] <= 1 && (name !== 'deitado' || out[1] <= 0 && out[2] <= 1), `${name}: não cabe: ${out}`);
+      const [low, hit] = await p.evaluate(() => { const b = document.querySelector('#fim-solo .recomecar').getBoundingClientRect(), f = document.querySelector('#fim').getBoundingClientRect(); return [b.bottom - Math.min(innerHeight, f.bottom), document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)?.className]; });
+      assert(low <= 0 && /recomecar/.test(hit), `${name}: Tocar de novo cortado: ${low}, ${hit}`);
+      await p.evaluate(() => { document.querySelector('#fim').scrollTop = 1e6; });       // no fim, os botões não cobrem nada
       assert.deepStrictEqual(await tidy(p, '#fim'), [], name);
     }
     await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#fim-solo .recomecar');

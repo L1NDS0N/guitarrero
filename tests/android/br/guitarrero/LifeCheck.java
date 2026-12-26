@@ -92,7 +92,10 @@ final class LifeCheck {
         Check.must(v.life.toString().equals(prefs.get("life")) && Life.read(prefs.get("life")).toString().equals(prefs.get("life")) && prefs.get("prize").contains("estreia"), "o que ficou guardado: " + prefs);
         Check.must(v.fresh() && p.snd.fx.contains("fim") && !p.snd.fx.contains("cem"), "som do fim: " + p.snd.fx);
         p.shot("vida-resumo");
+        for (Library.Song s : p.g.lib.songs) if (s.id.equals("coco-do-lobisomem")) s.part = "baixo";
         play(p, true);
+        for (Library.Song s : p.g.lib.songs) s.part = "";
+        Check.must(v.life.part.size() == 2 && v.life.part.get(0).name.equals("guitarra") && v.life.part.get(1).name.equals("baixo"), "instrumento de cada partida: " + v.life);
         Check.must(v.life.n() == 2 && v.life.full() == 1 && p.snd.fx.contains("cem"), "100%: " + v.life + p.snd.fx);
         p.shot("vida-resumo-100");
         String was = prefs.get("life");

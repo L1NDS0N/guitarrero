@@ -150,7 +150,7 @@ final class Lan {
             case "room": {
                 org.json.JSONArray p = m.optJSONArray("players");
                 if (p == null || p.length() < 1 || p.length() > 2 || !in(m, "you", 0, p.length() - 1) || !m.optString("room").matches("[A-Z]{4}")
-                    || !word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || !lanes(m) || m.optString("song").length() > 80) return false;
+                    || !word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || !lanes(m) || m.optString("song").length() > 80 || m.has("same") && !(m.opt("same") instanceof Boolean)) return false;
                 org.json.JSONArray l = m.optJSONArray("list");
                 if (l == null ? m.has("list") : l.length() < 1 || l.length() > Card.LIST || !in(m, "pos", 0, l.length() - 1)) return false;
                 for (int i = 0; l != null && i < l.length(); i++) if (!card(l.optJSONObject(i))) return false;

@@ -1,5 +1,5 @@
-// Bloco de músicas da sala: a lista que o servidor guarda, o que falta em cada aparelho e o envio direto (share.js). Só na memória da
-// página: o que veio da outra pessoa some ao sair da sala.
+// Bloco de músicas da sala: a lista que o servidor guarda, o que falta em cada aparelho e o envio direto (share.js). O que chega
+// inteiro e conferido fica guardado nas Minhas Músicas (saved); o que ficou pela metade some ao sair da sala.
 import { Share, PIECE, MAX_SIZE, sha, stamp, cleanChart, align, shift } from './share.js';
 import * as studio from './studio.js';
 const $ = s => document.querySelector(s), mb = n => `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
@@ -14,9 +14,9 @@ const length = blob => new Promise(ok => {
 });
 
 export class Block {
-  /** cat: catálogo; own(): músicas do Estúdio; send: para o servidor; link(): voz e ligação (rtc.js) ou undefined. */
-  constructor({ cat, own, send, link, changed }) {
-    Object.assign(this, { cat, own, send, link, changed, room: null, local: new Map(), files: new Map(), parts: new Map(), sums: new Map(), given: new Set(), wanted: new Set(), errors: new Map(), idea: null });
+  /** cat: catálogo; own(): músicas do Estúdio; saved(ficha, som, notas): guarda uma que chegou; send: para o servidor; link(): voz e ligação (rtc.js) ou undefined. */
+  constructor({ cat, own, saved, send, link, changed }) {
+    Object.assign(this, { cat, own, saved, send, link, changed, had: new Set(), from: new Map(), room: null, local: new Map(), files: new Map(), parts: new Map(), sums: new Map(), given: new Set(), wanted: new Set(), errors: new Map(), idea: null });
     this.share = new Share({
       store: {
         size: f => this.files.get(f).size, read: (f, i) => this.files.get(f).slice(i * PIECE, (i + 1) * PIECE).arrayBuffer(),
@@ -58,24 +58,28 @@ export class Block {
   #keep(card, audio, chart, off = 0) {
     this.local.set(card.id, { song: { id: card.id, own: true, title: card.title, artist: card.artist, length_ms: card.ms + off, notes: card.notes }, audio, chart, off });
   }
-  async put(id) {
+  /** only: veio do seletor da sala; troca a música, em vez de somar ao bloco. */
+  async put(id, only) {
     const song = this.own().find(s => s.id === id);
     if (!song) return this.#add({ id });
     this.warn('Conferindo a música...');
-    const { card, audio, chart } = await this.#own(song);
+    const { card, audio, chart } = await this.#own(song), alone = only && !$('#bloco').open;
     this.warn('');
+    this.from.set(card.id, id);
     const go = () => {
       this.agreed = true; $('#bloco-pede').hidden = true;
       this.#keep(card, audio, chart);
       this.given.add(card.id);
       this.files.set(`a${card.file}`, audio); this.files.set(`n${card.chart}`, new Blob([JSON.stringify(chart)]));
       this.link()?.set({ share: true });
-      this.#add(card);
+      if (only && this.host) this.#set([card]); else this.#add(card);
+      if (alone && $('#bloco').open) $('#bloco').close();
     };
     if (this.agreed) return go();
-    $('#bloco-pede p').textContent = `Envie só o que você pode compartilhar. A música vai direto para o aparelho de quem estiver na sala com você e some de lá no fim.${this.sees}`;
+    $('#bloco-pede p').textContent = `Envie só o que você pode compartilhar. A música vai direto para o aparelho de quem estiver na sala com você e fica guardada lá.${this.sees}`;
     $('#bloco-sim').onclick = go;
     $('#bloco-pede').hidden = false;
+    if (alone) { this.draw(); $('#bloco').showModal(); }
     $('#bloco-sim').focus();
   }
   #add(card) {
@@ -93,6 +97,9 @@ export class Block {
     this.share.offer(on.flatMap(keys));
   }
 
+  /** O que falta e ainda não teve o sim. */
+  open() { return this.missing().filter(c => !this.wanted.has(c.id) || keys(c).some(f => this.errors.has(f))); }
+  size(l) { return mb(l.reduce((s, c) => s + c.size, 0)); }
   /** Sim de quem recebe: vale para as músicas que estão na lista agora. */
   receive() {
     for (const c of this.missing()) { this.wanted.add(c.id); for (const f of keys(c)) this.errors.delete(f); }
@@ -129,7 +136,10 @@ export class Block {
         const off = align(n, mine.chart), chart = off === null ? null : shift(n, off, mine.ms);
         if (!chart) { this.warn(`Sua gravação de ${c.title} é diferente demais desta. Dá para receber a música.`); this.wanted.delete(c.id); this.#queue(); continue; }
         this.#keep(c, mine.audio, chart, off);
-      } else if (a) this.#keep(c, a, n);
+      } else if (a) {
+        this.#keep(c, a, n);
+        if (!this.had.has(c.file)) { this.had.add(c.file); this.saved(c, a, n).catch(() => { this.had.delete(c.file); this.warn(`${c.title} dá para tocar agora, mas não coube para ficar guardada.`); }); }
+      }
     }
     this.#tell(); this.draw(); this.changed();
   }
@@ -149,7 +159,7 @@ export class Block {
   async update(r) {
     if (!r) {
       this.share.drop(); this.room = null; this.agreed = false; this.idea = null;
-      for (const m of [this.given, this.local, this.files, this.parts, this.wanted, this.errors]) m.clear();
+      for (const m of [this.given, this.local, this.files, this.parts, this.wanted, this.errors, this.had, this.from]) m.clear();
       this.replace = null; this.told = '';
       $('#bloco').close();
       return;
@@ -167,6 +177,7 @@ export class Block {
       for (const c of this.missing()) for (const s of this.own()) {       // já tenho o mesmo arquivo?
         const f = this.sums.has(s.id) || s.length_ms === c.ms || s.title === c.title ? await this.#own(s).catch(() => null) : null;
         if (f?.card.file !== c.file) continue;
+        this.had.add(c.file);
         this.files.set(`a${c.file}`, f.audio);
         if (f.card.chart === c.chart) this.#keep(c, f.audio, f.chart);
         break;
@@ -197,7 +208,7 @@ export class Block {
   draw() {
     const r = this.room;
     if (!r?.list) return;
-    const free = r.phase === 'sala', list = r.list, lost = this.missing(), ask = lost.filter(c => !this.wanted.has(c.id) || keys(c).some(f => this.errors.has(f)));
+    const free = r.phase === 'sala', list = r.list, lost = this.missing(), ask = this.open();
     const swap = (i, d) => () => { const l = [...list]; [l[i], l[i + d]] = [l[i + d], l[i]]; this.#set(l); };
     $('#bloco-lista').replaceChildren(...list.map((c, i) => {
       const li = document.createElement('li'), name = el('span', this.title(c)), bar = document.createElement('div');
@@ -223,7 +234,7 @@ export class Block {
     $('#bloco-por').textContent = this.host ? 'Pôr no bloco' : 'Sugerir';
     $('#bloco-por').disabled = !free || !this.host && r.players.length < 2;
     $('#bloco-falta').hidden = !ask.length;
-    if (ask.length) $('#bloco-falta p').textContent = `${ask.length === 1 ? `Falta ${ask[0].title}` : `Faltam ${ask.length} músicas`}, ${mb(ask.reduce((s, c) => s + c.size, 0))}. Vem direto do aparelho da outra pessoa e some ao sair da sala.${this.sees}`;
+    if (ask.length) $('#bloco-falta p').textContent = `${ask.length === 1 ? `Falta ${ask[0].title}` : `Faltam ${ask.length} músicas`}, ${this.size(ask)}. Vem direto do aparelho da outra pessoa e fica guardada em Minhas Músicas.${this.sees}`;
     $('#bloco-parar').hidden = !lost.some(c => this.wanted.has(c.id));
     $('#bloco-parar').textContent = this.share.paused ? 'Continuar o envio' : 'Parar o envio';
     const s = $('#bloco-ideia'), i = this.idea;

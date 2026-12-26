@@ -23,7 +23,7 @@ export class Rooms {
 
   create(conn, name, pic) {
     if (this.all.size >= MAX_ROOMS) return conn.err('cheio', 'O quintal está lotado. Tente daqui a pouco.');
-    const r = { code: this.#code(), phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 5, players: [], timer: null };
+    const r = { code: this.#code(), phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 5, same: false, players: [], timer: null };
     this.all.set(r.code, r);
     this.#enter(r, conn, name, pic);
   }
@@ -52,7 +52,8 @@ export class Rooms {
   }
 
   #update(r) {
-    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes,
+    if (r.same) for (const p of r.players) p.diff = r.players[0].diff;      // mesma dificuldade: vale a de quem manda na sala
+    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same,
       players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, ready: q.ready, online: !!q.conn, have: q.have, total: q.total })) }));
   }
   /** A música da vez: do projeto, ou a ficha de uma do Estúdio. */
@@ -108,6 +109,7 @@ export class Rooms {
         if (int(m.pos, 0, r.list.length - 1)) r.pos = m.pos;
         if (MODES.includes(m.mode)) r.mode = m.mode;
         if (LANES.includes(m.lanes)) r.lanes = m.lanes;
+        if (typeof m.same === 'boolean') r.same = m.same;
         for (const q of r.players) q.ready = false;   // mudou o combinado: todo mundo confirma de novo
         return this.#update(r);
       case 'list': {                                   // o bloco: até LIST músicas, na ordem de tocar
@@ -129,8 +131,9 @@ export class Rooms {
         p.have = r.list.filter(c => c.file && m.ids.includes(c.id)).map(c => c.id);
         return this.#update(r);
       case 'diff':
-        if (r.phase !== 'sala' || !int(m.diff, 0, 3)) return;
+        if (r.phase !== 'sala' || !int(m.diff, 0, 3) || r.same && r.players[0] !== p) return;
         p.diff = m.diff; p.ready = false;
+        if (r.same) for (const q of r.players) q.ready = false;
         return this.#update(r);
       case 'ready':
         if (r.phase !== 'sala') return;

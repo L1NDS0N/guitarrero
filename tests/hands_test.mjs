@@ -6,7 +6,7 @@ import { Air, lagOf, fixOf } from '../web/js/air.js';
 const read = f => JSON.parse(fs.readFileSync(new URL(`maos/${f}.json`, import.meta.url))), WIDE = 4 / 3, STEP = 1000 / 30;
 const poses = read('poses'), moves = read('gestos');
 
-for (const [lanes, want] of [[2, [[0], [1]]], [4, [[1, 0], [2, 3]]], [5, [[2, 1, 0], [3, 4, -1]]], [6, [[2, 1, 0], [3, 4, 5]]]])
+for (const [lanes, want] of [[2, [[0], [1]]], [3, [[1, 0], [2]]], [4, [[1, 0], [2, 3]]], [5, [[2, 1, 0], [3, 4, -1]]], [6, [[2, 1, 0], [3, 4, 5]]]])
   want.forEach((w, s) => w.forEach((l, f) => assert.strictEqual(laneOf(s, f, lanes), l, `${lanes} cordas, mão ${s}, dedo ${f}`)));
 
 // Mão parada: a pinça aperta a pista do dedo; a mão aberta ou em descanso não aperta nada

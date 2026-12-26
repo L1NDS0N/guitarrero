@@ -25,13 +25,14 @@ final class Nets {
         File[] old = dir.listFiles();                       // de uma versão anterior, ou pela metade
         if (old != null) for (File f : old) if (f.getName().startsWith(name + ".")) f.delete();
         IOException why = null;
-        for (String s : sites) try {
-            HttpURLConnection h = (HttpURLConnection) new URL(s + path).openConnection();
+        for (int i = 0; i < 3 * sites.length; i++) try {     // três voltas: site ocupado (503) costuma voltar logo
+            if (i > 0 && i % sites.length == 0) Thread.sleep(1000L * i / sites.length);
+            HttpURLConnection h = (HttpURLConnection) new URL(sites[i % sites.length] + path).openConnection();
             h.setConnectTimeout(15000); h.setReadTimeout(30000);
             h.setRequestProperty("User-Agent", "rhythm-game/1.0");         // o padrão diria o modelo do aparelho
             if (h.getResponseCode() != 200) { h.disconnect(); throw new IOException("HTTP " + h.getResponseCode()); }
             return new Kept(h, have, size, sum);
-        } catch (IOException e) { why = e; }
+        } catch (IOException e) { why = e; } catch (InterruptedException e) { break; }
         throw why == null ? new IOException("sem endereço") : why;
     }
 

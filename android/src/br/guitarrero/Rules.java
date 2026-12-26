@@ -4,9 +4,31 @@ package br.guitarrero;
 final class Rules {
     static final int WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048, SP_MS = 16000;
     static final int HOPO = 1, SP = 2, SP_END = 4, DRAG = 400;      // DRAG: tempo para arrastar depois de apertar os dois
-    static final int[] LANES = {2, 4, 5, 6}, APPROACH = {2100, 1800, 1500, 1250};
+    static final int[] LANES = {2, 3, 4, 5, 6}, COLS = {2, 4, 5, 6}, APPROACH = {2100, 1800, 1500, 1250};
     static final String[] POWERS = {"breu", "corda", "susto"}, POWER_NAME = {"Breu no Quintal!", "Corda Arrebentada!", "Susto do Lobisomem!"};
     private static final int[] ROCK_MISS = {24, 30, 36, 40};
+
+    /** As 3 pistas saem das 5, com o mesmo desenho da melodia: o arquivo das notas só traz COLS. Igual a masks em web/js/game.js. */
+    static int[] three(int[] five) {
+        int all = 0;
+        for (int m : five) all |= m;
+        if (all < 8) return five;                           // o Fácil já cabe nas três primeiras
+        int[] out = new int[five.length];
+        int was = -1, now = -1;                             // pista da nota simples anterior, em 5 e em 3; -1 se era acorde
+        for (int i = 0; i < out.length; i++) {
+            int m = five[i], a = Integer.numberOfTrailingZeros(m), b = 31 - Integer.numberOfLeadingZeros(m), x = a + 1 >> 1, y = b + 1 >> 1;
+            if (a != b) {
+                was = now = -1;
+                if (x == y) { if (y > 0) x--; else y++; }
+                out[i] = Integer.bitCount(m) > 2 ? 7 : 1 << x | 1 << y;
+                continue;
+            }
+            if (was >= 0 && a != was && x == now) { int up = a > was ? 1 : -1; x = x + up >= 0 && x + up < 3 ? x + up : x - up; }
+            was = a; now = x;
+            out[i] = 1 << x;
+        }
+        return out;
+    }
 
     static final class Note {
         final int ms, flags;

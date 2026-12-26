@@ -239,7 +239,7 @@ final class PadsCheck {
     /** Músicas inteiras pelo teclado, em cada número de cordas, e por uma bateria que nunca avisa que soltou. */
     static void songs() throws Exception {
         int[] keys = {60, 62, 64, 65, 67, 69};
-        for (int lanes : new int[] {2, 4, 5, 6}) for (boolean drum : new boolean[] {false, true}) {
+        for (int lanes : new int[] {2, 3, 4, 5, 6}) for (boolean drum : new boolean[] {false, true}) {
             Check.Phone p = phone(new HashMap<>(), 640);
             Midi.Port k = p.g.midi.open("t", "Teclado");
             play(p, lanes);
@@ -276,6 +276,6 @@ final class PadsCheck {
         common(); guitar(0x4748, 0x1430, true); guitar(0x0002, 0x1bad, false); learn();
         System.out.println("  ok   guitarrinha: ensinada, guardada e reaberta, dois mapas, palheta sem Star Power, controle comum intacto");
         bytes(); songs(); screens();
-        System.out.println("  ok   MIDI: bytes viram as pistas certas em 2, 4, 5 e 6, bateria em toque curto");
+        System.out.println("  ok   MIDI: bytes viram as pistas certas em 2, 3, 4, 5 e 6, bateria em toque curto");
     }
 }

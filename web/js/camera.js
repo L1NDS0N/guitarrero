@@ -41,7 +41,7 @@ export class Camera {
       this.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: stream });
       await this.video.play().catch(() => { throw fail('ocupada'); });
       let got = 0;
-      const more = v => { got += v; step(Math.min(1, got / 2)); };
+      const more = v => { got += v; if (this.turn === mine) step(Math.min(1, got / 2)); };      // se um falhou, o outro não apaga o recado
       const [model] = await Promise.all([get(from.model, SIZE.model, more), get(from.wasm, SIZE.wasm, more)]);      // o motor fica na gaveta do navegador, de onde o trabalhador o tira
       if (this.turn !== mine) throw fail('cancelada');
       this.worker = new Worker(from.worker);

@@ -82,7 +82,7 @@ final class Edit {
             for (int i = 0, was = 0; i < l.length(); i++) {
                 JSONArray r = l.optJSONArray(i);
                 if (r == null || r.length() != 7 || !ints(r) || r.optInt(0) < was || r.optInt(1) < 0) return false;
-                for (int k = 0; k < 4; k++) if (r.optInt(3 + k) <= 0 || r.optInt(3 + k) >= 1 << Rules.LANES[k]) return false;
+                for (int k = 0; k < 4; k++) if (r.optInt(3 + k) <= 0 || r.optInt(3 + k) >= 1 << Rules.COLS[k]) return false;
                 was = r.optInt(0);
             }
         }

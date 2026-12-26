@@ -6,7 +6,7 @@ const FAR = 9e15, bool = v => typeof v === 'boolean', whole = (v, lo, hi) => Num
 const name = v => typeof v === 'string' && v.length >= 2 && v.length <= 20 && v === v.normalize('NFC').trim() && /^[\p{L}\p{N} ._-]+$/u.test(v);
 // Ajustes que sobem. Ficam no aparelho: atraso do som, microfone, nitidez, controles, "menos movimento" e as abas do Estúdio
 export const SETTINGS = new Map(Object.entries({
-  name, pic: word, vfx: word, diff: one([0, 1, 2, 3]), lanes: one([2, 4, 5, 6]), speed: one([0, 1, 2]), vvol: v => whole(v, 0, 100),
+  name, pic: word, vfx: word, diff: one([0, 1, 2, 3]), lanes: one([2, 3, 4, 5, 6]), speed: one([0, 1, 2]), vvol: v => whole(v, 0, 100),
   bar: bool, lyrics: bool, chords: bool, tint: bool, strings: bool, silent: bool, buzz: bool, hum: bool, split: bool, pulls: bool, vroom: bool, vduck: bool,
 }));
 const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -16,7 +16,7 @@ const list = (v, max) => Array.isArray(v) && v.length > 0 && v.length <= max && 
 
 const SECTIONS = {                                                            // seção: [entradas, a chave serve, o valor limpo ou nada]
   set: [40, k => SETTINGS.has(k), (v, k, now) => Array.isArray(v) && v.length === 2 && SETTINGS.get(k)(v[0]) && whole(v[1], 0, FAR) && [v[0], Math.min(v[1], now)]],
-  best: [600, k => /\/[0-3]\/[2456]$/.test(k) && known(k.slice(0, -4)), v => list(v, 3) && v.length === 3 && v[1] <= 5 && v[2] <= 100 && v],
+  best: [600, k => /\/[0-3]\/[2-6]$/.test(k) && known(k.slice(0, -4)), v => list(v, 3) && v.length === 3 && v[1] <= 5 && v[2] <= 100 && v],
   fav: [200, known, (v, k, now) => Array.isArray(v) && v.length === 2 && one([0, 1])(v[0]) && whole(v[1], 0, FAR) && [v[0], Math.min(v[1], now)]],
   car: [100, slug, v => amount(v) && v],
   seen: [60, slug, v => v === 1 && v],

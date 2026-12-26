@@ -174,7 +174,7 @@ export class Vida {
     return [el('p', 'conselho', T.dicas[k].replace('@', k === 'corda' ? T.cores[v] : v)),
       ...t ? [el('p', '', `Precisão nesta semana: ${t[0]}%, ${t[0] === t[1] ? 'igual à' : `${Math.abs(t[0] - t[1])} ${Math.abs(t[0] - t[1]) === 1 ? 'ponto' : 'pontos'} ${t[0] > t[1] ? 'a mais que na' : 'a menos que na'}`} anterior.`)] : [],
       el('div', 'graficos', graph('Minutos por dia', d => d[0] * 100 / top, d => span(d[0])), graph('Precisão por dia', d => (d[2] ? d[1] * 100 / d[2] : 0), d => (d[2] ? `${Math.floor(d[1] * 100 / d[2])}%` : 'sem tocar'))),
-      ...l.notes ? [el('h3', '', 'Por cor'), this.#colors(l.lane), rows('Dificuldade', l.diff.map((d, i) => [this.#cat.difficulties[i], ...d])), rows('Cordas', l.cords.map((d, i) => [`${[2, 4, 5, 6][i]} cordas`, ...d])), ...l.part.length > 1 ? [rows('Instrumento', l.part)] : []] : []];
+      ...l.notes ? [el('h3', '', 'Por cor'), this.#colors(l.lane), rows('Dificuldade', l.diff.map((d, i) => [this.#cat.difficulties[i], ...d])), rows('Cordas', [2, 3, 4, 5, 6].map(n => [`${n} cordas`, ...l.cords[life.CORDS.indexOf(n)]])), ...l.part.length > 1 ? [rows('Instrumento', l.part)] : []] : []];
   }
   _conquistas() {
     const day = today(), p = this.prize, l = [...this.#T.conquistas].sort((a, b) => p.got.includes(b.id) - p.got.includes(a.id));

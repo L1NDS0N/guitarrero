@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Moons, pick, HALF, FULL } from '../web/js/moons.js';
-import { Play } from '../web/js/game.js';
+import { LANES, Play } from '../web/js/game.js';
 
 const T = Math.PI * 2, DIR = new URL('songs/charts/', import.meta.url), load = f => JSON.parse(fs.readFileSync(new URL(f, DIR)));
 export function check() {
@@ -13,7 +13,7 @@ export function check() {
 
   // Escolha: nota solta, com folga, uma por frase; a cheia só depois de três meias
   let half = 0, full = 0;
-  for (const f of fs.readdirSync(DIR)) for (let d = 0; d < 4; d++) for (const lanes of [2, 4, 5, 6]) {
+  for (const f of fs.readdirSync(DIR)) for (let d = 0; d < 4; d++) for (const lanes of LANES) {
     const c = load(f), p = new Play(c, d, lanes), l = pick(p.notes, c.beats, c.bars);
     l.forEach((m, k) => {
       const i = p.notes.indexOf(m.n), next = p.notes[i + 1];
@@ -46,7 +46,7 @@ export function check() {
 
   // O placar é o mesmo com luas e sem elas; e roteiros sorteados, para o Java repetir passo a passo
   for (const f of fs.readdirSync(DIR)) for (let d = 0; d < 4; d++) {
-    const c = load(f), lanes = [2, 4, 5, 6][d], p = new Play(c, d, lanes), q = new Play(c, d, lanes), m = new Moons(p.notes, c.beats, c.bars), steps = [], want = [];
+    const c = load(f), lanes = LANES[(fs.readdirSync(DIR).indexOf(f) + d) % 5], p = new Play(c, d, lanes), q = new Play(c, d, lanes), m = new Moons(p.notes, c.beats, c.bars), steps = [], want = [];
     let a = 0, speed = 0, r = 0;
     for (let t = 0; t < 70000; t += 9 + rnd() * 12) {
       let down = 0;

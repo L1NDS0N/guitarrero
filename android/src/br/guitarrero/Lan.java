@@ -139,7 +139,7 @@ final class Lan {
         return d == Math.rint(d) && d >= a && d <= b;
     }
     private static boolean word(JSONObject o, String k, String all) { String s = o.optString(k); return !s.isEmpty() && (" " + all + " ").contains(" " + s + " "); }
-    private static boolean lanes(JSONObject o) { return in(o, "lanes", 2, 6) && o.optInt("lanes") != 3; }
+    private static boolean lanes(JSONObject o) { return in(o, "lanes", 2, 6); }
 
     /** Ficha que não estraga a tela: a do Estúdio, inteira; a do jogo, só a id. */
     private static boolean card(JSONObject c) { return c != null && c.optString("id").matches("[\\w-]{1,80}") && (Card.own(c) ? Card.clean(c, false) != null : c.length() == 1); }

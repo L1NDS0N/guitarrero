@@ -16,13 +16,14 @@ final class MoonsCheck {
         int won = 0;
         for (int s = 0; s < all.length(); s++) {
             JSONObject o = all.getJSONObject(s), c = new JSONObject(new String(Files.readAllBytes(new File(charts, o.getString("song")).toPath()), "UTF-8"));
-            int diff = o.getInt("diff"), lanes = o.getInt("lanes"), col = 3 + Board.idx(lanes);
-            JSONArray b = c.getJSONArray("beats"), r = c.getJSONArray("bars"), d = c.getJSONArray("notes").getJSONArray(diff), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
+            int diff = o.getInt("diff"), lanes = o.getInt("lanes");
+            JSONArray b = c.getJSONArray("beats"), r = c.getJSONArray("bars"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
             int[] beats = new int[b.length()]; boolean[] bar = new boolean[beats.length];
             for (int i = 0; i < beats.length; i++) beats[i] = b.getInt(i);
             for (int i = 0; i < r.length(); i++) bar[r.getInt(i)] = true;
-            Rules.Note[] notes = new Rules.Note[d.length()];
-            for (int i = 0; i < notes.length; i++) { JSONArray n = d.getJSONArray(i); notes[i] = new Rules.Note(n.getInt(0), n.getInt(1), n.getInt(2), n.getInt(col)); }
+            Library.Chart chart = new Library.Chart();
+            chart.notes = c.getJSONArray("notes");
+            Rules.Note[] notes = chart.notes(diff, lanes);
             Rules p = new Rules(notes, diff, lanes, false, null, new Quiet());
             Moons m = new Moons(notes, beats, bar);
             JSONArray list = new JSONArray();

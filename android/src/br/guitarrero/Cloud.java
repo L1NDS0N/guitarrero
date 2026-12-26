@@ -187,6 +187,8 @@ final class Cloud {
         due = at;
         plan = work.schedule(() -> { synchronized (this) { plan = null; if (busy) { plan(30000); return; } } sync(); }, ms, TimeUnit.MILLISECONDS);
     }
+    /** Os recordes foram apagados com a conta desligada: o pedido que ficou sem resposta não os leva quando for refeito. */
+    synchronized void forget() { bests = null; if (next != null) next.pack.remove("best"); }
     /** O jogo saiu da frente: vai o que falta. Chamado da linha da interface. */
     synchronized void flush() {
         if (s == null) return;

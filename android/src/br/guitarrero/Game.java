@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, CLOUD }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, CLOUD, SPACE }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -35,6 +35,9 @@ final class Game implements Rules.Events {
         default Lan.Wifi wifi() { return null; }                    // null: sem Wi-Fi ou sem como usar; some a opção de sala na Wi-Fi
         default File vault() { return null; }                       // arquivo da conta, fora da cópia automática do Android; null: sem conta
         default void copy(String s) { }                             // área de transferência
+        default File ears() { return null; }                        // pasta das redes que separam os instrumentos
+        default Map<String, ?> all() { return java.util.Collections.<String, String>emptyMap(); }        // tudo o que save guardou
+        default void drop(java.util.Collection<String> keys) { }    // esquece estas chaves
         String install(File apk);                                   // null: o Android assumiu
         void browse(String url);
     }
@@ -143,6 +146,7 @@ final class Game implements Rules.Events {
         feel = new Feel(host::buzz);
         pads = new Pads(host, colors); midi = new Midi(host, colors);
         padScreen = new PadScreen(this, a, host.midi());
+        space = new CleanScreen(this, a);
         settings();
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         song = lib.songs.isEmpty() ? null : lib.songs.get(0);
@@ -206,6 +210,15 @@ final class Game implements Rules.Events {
         host.save("name", name = nick);
         if (wan != null) wan.connect();
     }
+    final CleanScreen space;                                // espaço e limpeza
+    /** Por que não dá para apagar nada agora; vazio: dá. */
+    String busy() {
+        return match || room != null || lan ? "Saia da partida ou da sala para apagar." : studio.busy || redo.busy() || parts.busy() || block.busy ? "Espere acabar o que está andando em Minhas músicas."
+            : up.busy ? "Espere acabar a atualização." : cloud != null && cloud.asking ? "Espere a conta responder." : "";
+    }
+    /** As opções guardadas mudaram por fora das telas delas. */
+    void settle() { settings(); offset = num("offset", 0, 300); talk.reload(); }
+    void account() { before = Screen.MENU; cloudScreen.open(); }
     /** Quem já jogou: tem recorde, música própria ou nome. A apresentação não o interrompe. */
     private boolean plays() {
         if (!name.isEmpty() || !studio.list().isEmpty()) return true;
@@ -651,6 +664,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.ABOUT) drawAbout();
         else if (screen == Screen.PADS) padScreen.draw(vw);
         else if (screen == Screen.CLOUD) cloudScreen.draw(vw);
+        else if (screen == Screen.SPACE) space.draw(vw);
         else if (screen == Screen.LOADING) drawLoading();
         else if (screen == Screen.PAUSE) drawPause();
         else if (screen == Screen.ONLINE) drawOnline();
@@ -693,6 +707,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.OPTIONS) screen = before;
         else if (screen == Screen.PADS) padScreen.back();
         else if (screen == Screen.CLOUD) cloudScreen.back();
+        else if (screen == Screen.SPACE) space.back();
         else if (screen == Screen.VOICE) { if (masks) masks = false; else screen = Screen.ROOM; talk.trial(false); }
         else if (screen == Screen.FACES) { screen = Screen.ONLINE; focus = -1; }
         else if (screen == Screen.BLOCK) { if (choose != null) choose = null; else screen = Screen.ROOM; }
@@ -933,6 +948,7 @@ final class Game implements Rules.Events {
         if (before == Screen.MENU) button(intro.texts.optString("option"), x + 358, by, 182, 36, false, false, () -> { host.save("intro", ""); intro.start(); });
         if (four) button("Pronto", x + 282, by, 70, 36, true, false, () -> screen = before);
         else button("Pronto", vw / 2 - 80, by, 160, 36, true, true, () -> screen = before);
+        if (before == Screen.MENU) button("Espaço e limpeza", x + 396, y + 12, 144, 32, false, false, space::open);
     }
 
     /* ---------------------------------------------- sobre e atualização */
@@ -945,9 +961,11 @@ final class Game implements Rules.Events {
     private void update() {
         Update.said = null;
         later(() -> {
-            File f = new File(lib.files.cache(), "guitarrero.apk");
+            File f = new File(lib.files.cache(), Clean.APK);
             if (!up.download(f)) return;
+            up.busy = true;                                 // o Android ainda está lendo o arquivo
             String bad = host.install(f);
+            up.busy = false;
             if (bad != null) up.status = bad;
         });
     }
@@ -1086,6 +1104,7 @@ final class Game implements Rules.Events {
         }
         String[] st = a.wrap(studio.status, 12.5f, pw);
         for (int i = 0; i < Math.min(3, st.length); i++) a.text(a.fit(st[i], 12.5f, pw), rx + rw / 2, y0 + 243 + i * 16, 12.5f, 0xff7a1f12, 0, false, false);
+        button("Espaço e limpeza", ox + full - 266, 11, 148, 34, false, false, space::open);
     }
 
     private interface Pick { void at(int v); }

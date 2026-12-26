@@ -34,7 +34,7 @@ export const fresh = () => ({ v: 1, maps: [] });
 export const dayOf = (ms, offset) => Math.floor((ms - offset * 60000) / 86400000);     // offset: Date.getTimezoneOffset()
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 const good = (r, today) => Array.isArray(r) && r.length === 5 && int(r[0], 1, MOST) && int(r[1], 0, 100) && int(r[2], 0, 5) && int(r[3], 0, 1) && (r[4] === 0 || int(r[4], 20000, today + 1));
-const PRINT = /^[0-9a-f]{24}$/, SONG = /^[\w~.-]{1,80}\/[0-3]\/[2456]$/;
+const PRINT = /^[0-9a-f]{24}$/, SONG = /^[\w~.-]{1,80}\/[0-3]\/[2-6]$/;
 const named = s => typeof s === 'string' && /^[\p{L}\p{N} ._-]{2,20}$/u.test(s), face = s => typeof s === 'string' && /^([a-z]{2,16})?$/.test(s);
 const key = s => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 const up = at => (a, b) => b[at] - a[at] || a[at + 4] - b[at + 4];

@@ -32,7 +32,7 @@ final class Lobby {
             g.button("", x, by, w, 47, false, false, () -> { if (open) g.meet(r.optString("id")); else g.host.ask("A sala de " + who + " é privada. As quatro letras:", "", 4, c -> g.enter(g.nick(), c.trim().toUpperCase(java.util.Locale.ROOT))); });
             a.face(r.optString("pic"), x + 6, by + 3, 41);
             a.text(a.fit(who, 16, 300), x + 56, by + 15, 16, Art.INK, -1, false, false);
-            a.text(a.fit(song + ", " + (r.optString("mode").equals("dupla") ? "dupla" : "duelo") + ", " + r.optInt("lanes") + " trilhas", 12.5f, 320), x + 56, by + 34, 12.5f, 0xe62a1510, -1, false, false);
+            a.text(a.fit(song + ", " + (r.optInt("max", 2) > 2 ? r.optInt("players") + " de " + r.optInt("max") + ", " : "") + (r.optString("mode").equals("dupla") ? r.optInt("max", 2) > 2 ? "turma" : "dupla" : "duelo") + ", " + r.optInt("lanes") + " trilhas", 12.5f, 320), x + 56, by + 34, 12.5f, 0xe62a1510, -1, false, false);
             a.text(open ? "Pública: entrar" : "Privada: com código", x + w - 12, by + 24, 14, open ? 0xff2f6a1c : 0xff7a1f12, 1, false, false);
         }
         a.text(a.fit(g.notice(), 13.5f, w), vw / 2, y + 268, 13.5f, 0xff7a1f12, 0, false, false);

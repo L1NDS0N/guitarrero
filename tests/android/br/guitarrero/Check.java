@@ -1085,7 +1085,7 @@ public final class Check {
         b.g.pause(); b.step(16);
         must(b.g.screen == Game.Screen.ONLINE && !b.locked, "sair do app solta a escuta");
         b.tap(500, 35 + 146);
-        byte[] m = Lan.beacon(a.g.roomCode(), "Ana", port[0], 1, "sala");
+        byte[] m = Lan.beacon(a.g.roomCode(), "Ana", port[0], 1, 2, "sala");
         Thread cry = new Thread(() -> {                     // o broadcast não anda em toda máquina de teste: repete o anúncio, como quem abriu
             try (java.net.DatagramSocket d = new java.net.DatagramSocket()) {
                 for (;; Thread.sleep(200)) d.send(new java.net.DatagramPacket(m, m.length, java.net.InetAddress.getByName("127.0.0.1"), Lan.PORT));
@@ -1118,6 +1118,54 @@ public final class Check {
         b.shot("wifi-acabou");
         a.step(16); a.g.close(); b.g.close();
         System.out.println("  ok   telas da Wi-Fi: abrir, achar, entrar, começar junto e avisar quando a sala fecha");
+    }
+
+    /** Sala de oito na Wi-Fi: um aparelho com as telas e sete só na conversa. */
+    static void crowd() throws Exception {
+        Phone a = new Phone(800, new HashMap<>(), null, true);
+        a.join(); a.step(16);
+        a.tap(300, 87 + 33 + 15);
+        a.typed = "Ana"; a.tap(400, 35 + 90);
+        a.tap(300, 35 + 146);
+        a.until(() -> a.g.roomCode() != null, 16, "abrir a sala na Wi-Fi");
+        a.step(16);
+        List<Online> l = new ArrayList<>();
+        try {
+            for (int n = 3; n <= 8; n += n < 4 ? 1 : 2) { int want = n; a.tap(550, 6 + 154); a.until(() -> a.g.roomSize() == want, 16, "sala para " + n); a.step(16); }
+            Online old = new Online("ws://127.0.0.1:" + a.g.lanPort());
+            old.enter(Online.msg("join", "v", 2, "name", "Velho", "room", a.g.roomCode()), "Velho");
+            must(next(old, "err", 5000).getString("code").equals("versao"), "versão antiga em sala grande"); old.leave(); old.close();
+            for (int i = 1; i < 8; i++) {
+                Online o = new Online("ws://127.0.0.1:" + a.g.lanPort());
+                l.add(o);
+                o.enter(Online.msg("join", "v", 3, "name", i > 5 ? "Bia" : "Pessoa " + i, "pic", "saci", "room", a.g.roomCode()), "P" + i);
+                must(next(o, "room", 5000).getInt("size") == 8, "entrar na sala de oito");
+            }
+            a.tap(375, 6 + 154);                            // Duelo
+            a.until(() -> a.g.roomText().contains("\"mode\":\"duelo\""), 16, "escolher duelo"); a.step(16);
+            for (int i = 0; i < 6; i++) l.get(i).send(Online.msg("ready", "on", true));
+            for (int i = 0; i < 30; i++) { Thread.sleep(12); a.step(12); }
+            a.shot("turma-sala");
+            a.g.auto = true;                                // toca sozinho: a fogueira não pode apagar antes da hora
+            l.get(6).send(Online.msg("ready", "on", true));
+            a.tap(500, 6 + 302);
+            for (Online o : l) { must(next(o, "load", 8000).getJSONArray("players").length() == 8, "lista da partida"); o.send(Online.msg("loaded")); }
+            a.until(() -> a.g.screen == Game.Screen.PLAY, 12, "começar com oito");
+            a.until(() -> a.snd.pos > 2500, 12, "a entrada passar");
+            for (int k = 0; k < 40; k++) {
+                for (int i = 0; i < 7; i++) if (k % 4 == 0) l.get(i).send(Online.msg("state", "score", 100 * (i + 1) * (k + 1), "combo", 1, "mult", 1, "rock", 500, "swing", 0));
+                for (int i = 0; i < 8; i++) { Thread.sleep(12); a.step(12); }
+                if (k == 20) { l.get(0).leave(); l.get(1).send(Online.msg("end", "score", 150, "hits", 3, "misses", 2, "best", 3, "failed", true)); }
+            }
+            a.shot("turma-duelo");
+            must(a.g.screen == Game.Screen.PLAY, "uma pessoa saiu, outra apagou, e a partida segue");
+            for (int i = 2; i < 7; i++) l.get(i).send(Online.msg("end", "score", 150, "hits", 3, "misses", 2, "best", 3, "failed", true));
+            a.until(() -> a.g.resultText() != null, 12, "resultado da turma");
+            JSONObject r = new JSONObject(a.g.resultText());
+            must(r.getBoolean("won") && r.getJSONArray("players").length() == 8 && r.getJSONArray("players").getJSONObject(0).getInt("place") == 1, "sobrou uma pessoa com a fogueira acesa: " + r);
+            a.step(16); a.shot("turma-fim");
+        } finally { for (Online o : l) o.close(); a.g.close(); }
+        System.out.println("  ok   sala de oito na Wi-Fi: tamanho, versão antiga de fora, placar, saída no meio e colocação");
     }
 
     /** Versão nova: compara, avisa, baixa, confere e só então entrega ao Android. */
@@ -1218,7 +1266,7 @@ public final class Check {
         must(Lan.parse("lixo".getBytes(), 4, "1.2.3.4", 0) == null, "beacon que não é JSON");
         byte[] other = "{\"g\":\"outro\",\"v\":1,\"room\":\"FOGO\",\"port\":9}".getBytes();
         must(Lan.parse(other, other.length, "1.2.3.4", 0) == null, "beacon de outro jogo");
-        byte[] ok = Lan.beacon("FOGO", "Ana", 4321, 1, "sala");
+        byte[] ok = Lan.beacon("FOGO", "Ana", 4321, 1, 2, "sala");
         Lan.Seen z = Lan.parse(ok, ok.length, "10.0.0.7", 5);
         must(z != null && z.room.equals("FOGO") && z.name.equals("Ana") && z.port == 4321 && z.players == 1 && z.open() && z.ip.equals("10.0.0.7"), "beacon lido");
 
@@ -1525,7 +1573,7 @@ public final class Check {
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
                 case "bloco": block(new File(a[3]).getParentFile()); break;
                 case "relogio": clock(); break;
-                case "lan": lan(); lanScreens(); break;
+                case "lan": lan(); lanScreens(); crowd(); break;
                 case "anfitriao": {                         // só o anfitrião, até fecharem a entrada: tests/web_e2e.cjs liga a voz por ele
                     LanHost h = new LanHost(SONGS, 9, new ArrayList<>(), 20000, 5000, 200);
                     System.out.println("porta " + h.start());

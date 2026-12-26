@@ -11,10 +11,10 @@ const B = STEPS.length - 1;                                 // faixas estreitas,
 const HUSH = 0.03;                                          // abaixo de 3% da força da gravação, o que sobrou na faixa é resto dos outros
 const SURE = 0.28, MAYBE = 0.1, ROOM = 4;                   // certeza que basta; dúvida que serve num vazio; e o vazio, em batidas
 const END = 0.25, FAINT = 0.05;                             // a nota acaba com 25% da própria força, ou 5% da força do instrumento na música
-/** Instrumentos, na ordem em que se oferecem, e as redes de cada um. low e high: alturas procuradas (MIDI). */
+/** Instrumentos, na ordem em que se oferecem. low e high: alturas procuradas (MIDI). */
 export const PARTS = {
-  guitarra: { nets: ['guitarra', 'teclado'], low: 40, high: 88 }, baixo: { nets: ['baixo'], low: 26, high: 60 }, bateria: { nets: ['bateria'] },
-  teclado: { nets: ['teclado'], low: 36, high: 96 }, voz: { nets: ['voz'], low: 45, high: 84 },
+  guitarra: { low: 40, high: 88 }, baixo: { low: 26, high: 60 }, bateria: { },
+  teclado: { low: 36, high: 96 }, voz: { low: 45, high: 84 },
 };
 
 function fft(re, im) {

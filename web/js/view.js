@@ -132,7 +132,7 @@ export function drawBoard(c, p, chart, now, speed) {
   if (tint) trap(c, -half, half, zNear, zFar, `rgba(${tint},.08)`);
   if (p.missFlash) trap(c, -half, half, zNear, zFar, `rgba(255,30,10,${p.missFlash / 800})`);
   if (p.slipFlash) { const a = p.slipFlash / 420; trap(c, -half, half, zNear, zFar, `rgba(18,10,34,${a * 0.5})`); trap(c, -half, half, 0.98, 1.03, `rgba(176,140,226,${a * 0.8})`); }      // arrasto errado: a esteira apaga, em vez de ficar vermelha
-  for (let l = 0; l < n; l++) if (l === p.dead || !shown.strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]))) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
+  for (let l = 0; l < n; l++) if (l === p.dead || !shown.strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]), p.hold[l] ? p.bend : 0)) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
   const rail = tint ? `rgb(${tint})` : p.spOn ? '#50c8ff' : '#e28c46';
   if (!deck) { trap(c, -half - 5, -half, zNear, zFar, rail); trap(c, half, half + 5, zNear, zFar, rail); }
   else for (const s of [-1, 1]) {                           // filete aceso na quina do trilho e, por fora, a queda da sombra
@@ -161,7 +161,7 @@ export function drawBoard(c, p, chart, now, speed) {
     if (!h) return;
     const ze = Math.min(zFar, Math.max(1, zAt(D(h.ms + h.sus))));
     const rgb = tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]);
-    if (shown.strings) drawHeld(c, at, X(l), p.cord[l], now, l / (n - 1), rgb, ze);
+    if (shown.strings) drawHeld(c, at, X(l), p.cord[l], now, l / (n - 1), rgb, ze, p.bend);
     else trap(c, X(l) - 5.6, X(l) + 5.6, 1, ze, `rgb(${rgb})`);
   });
 

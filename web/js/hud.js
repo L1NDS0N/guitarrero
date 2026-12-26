@@ -4,6 +4,7 @@ import { face } from './perfil.js';
 import { chordAt, chordColor } from './chords.js';
 import { SP_MIN } from './game.js';
 import { burst, plate } from './ember.js';
+import { quiver } from './cue.js';
 import { Past, COLS } from './past.js';
 import { Props, drop, FIRE, EMBER, COAL, WOOD, SING, OFFER, PULL } from './props.js';
 
@@ -182,6 +183,7 @@ export function drawZe(c, p, x, y, s, now) {
   put(`Z_HEAD${props.face}`); c.restore();
   c.save();
   if (arm === OFFER) c.translate(4, -17);
+  if (ready && !p.spOn && props.swing > 0.1) c.translate(quiver(now) * 6, 0);      // já dá para quebrar: treme e descansa; com menos movimento, não
   if (live) { const k = live * (0.92 + 0.08 * Math.sin(now / 320)); c.globalCompositeOperation = 'lighter'; glow(c, m.bottom[0], m.bottom[1] - 70, 130, '255,150,40', 0.34 * k); c.globalCompositeOperation = 'source-over'; }
   const lv = clamp(props.level, 0, 1);
   if (lv > 0.012) {

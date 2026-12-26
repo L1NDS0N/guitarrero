@@ -805,7 +805,7 @@ const cases = {
     const code = await a.textContent('#sala-codigo');
     await c.fill('#codigo', code); await c.click('#assistir');
     await c.waitForFunction(() => guitarrero.screen === 'plateia');
-    assert.match(await c.textContent('#plateia'), /Zeca.*Maria.*Coco do Lobisomem.*Tocando agora.*Você tem esta música/s);
+    assert.match(await c.textContent('#plateia'), /Zeca.*Maria, Baixo.*Coco do Lobisomem.*Tocando agora.*Você tem esta música/s);
     assert(!(await c.textContent('body')).includes(`Sala ${code}`), 'o código não aparece para quem assiste');
     await c.waitForFunction(() => /[1-9]/.test(document.querySelector('#plateia-gente b').textContent));       // já com o placar ao vivo
     assert.deepStrictEqual(await tidy(c, '#plateia'), []); await shot(c, 'plateia-folha');

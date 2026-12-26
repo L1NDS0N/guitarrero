@@ -270,6 +270,7 @@ final class CrowdCheck {
         for (long end = System.currentTimeMillis() + 8000; (c.g.screen != Game.Screen.WATCH || !c.snd.on) && System.currentTimeMillis() < end; ) turn.getAsBoolean();
         must(c.g.screen == Game.Screen.WATCH && c.snd.on, "assistir: " + c.g.screen + " " + c.logs);
         Rules[] seen = c.g.stands.plays();
+        must(c.g.stands.seat.getJSONArray("players").getJSONObject(1).getString("part").equals("baixo"), "Maria entrou no baixo: " + c.g.stands.seat);
         for (long end = System.currentTimeMillis() + 6000; System.currentTimeMillis() < end && a.snd.pos < 11000; ) turn.getAsBoolean();
         must(a.snd.pos - c.snd.pos > 1700 && a.snd.pos - c.snd.pos < 2400, "atraso: " + (a.snd.pos - c.snd.pos));
         must(seen[0].hits > 3 && seen[0].misses == 0 && seen[1].misses > 0 && seen[1].hits == 0, "os dois: " + seen[0].hits + " " + seen[1].misses);

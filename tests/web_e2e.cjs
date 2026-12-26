@@ -28,7 +28,7 @@ const server = http.createServer((q, r) => {
 
 function data() {                                           // notas válidas e cópia igual à fonte
   const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/catalog.json')));
-  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', 'apresenta.json', 'vida.json', ...cat.songs.map(s => s.chart)])
+  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', 'apresenta.json', 'vida.json', 'quintal.json', ...cat.songs.map(s => s.chart)])
     assert.deepStrictEqual(fs.readFileSync(path.join(ROOT, 'shared', f)), fs.readFileSync(path.join(WEB, 'data', f)), `${f}: web/data diferente de shared`);
   for (const s of cat.songs) {
     const ch = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared', s.chart)));
@@ -249,6 +249,34 @@ const cases = {
     assert(await q.evaluate(() => { const c = document.querySelector('#jogo'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4) lit += d[i] > 40; return lit > d.length / 40; }), 'cenário apagado sem WebGL');
     await shot(q, 'sem-webgl'); assert.deepStrictEqual(q.errors, []);
     return [p, 'setas, Enter, Esc e mouse; sem WebGL o cenário sai como no console'];
+  },
+  async quintal() {                                         // a turma no menu: mouse, teclado e dedo acham a pessoa certa; a cena e as reações estão em folk_test.mjs
+    const p = await open(), tag = q => q.evaluate(() => (document.querySelector('#quem').hidden ? '' : document.querySelector('#quem').textContent));
+    const where = (q, w, fy = 0.5) => q.evaluate(([w, fy]) => { const [x, y, a, b] = guitarrero.crowd.box(w), k = guitarrero.screen === 'menu' ? Math.max(innerWidth / 640, innerHeight / 360) : innerHeight / 360; return [(x + (fy > 0.5 ? 26 : a / 2) - 320) * k + innerWidth / 2, (y + b * fy - 180) * k + innerHeight / 2]; }, [w, fy]);
+    const said = (q, name) => q.waitForFunction(n => { const e = document.querySelector('#quem'); return n ? !e.hidden && e.textContent === n : e.hidden; }, name, { timeout: 15000 });
+    await p.waitForFunction(() => guitarrero.crowd.box(0));
+    await p.mouse.move(...await where(p, 0, 0.62)); await said(p, 'Cantor');        // a viola dele sobra do lado do menu
+    assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'abrir-musicas', 'o mouse no quintal tirou o foco do menu');
+    await p.hover('#abrir-ranking'); await said(p, '');
+    await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => guitarrero.screen === 'quintal');
+    const met = new Set();
+    for (let i = 0; i < 24; i++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(40); met.add(await tag(p)); }
+    for (const n of ['Cantor', 'Baixista', 'Zabumbeira', 'Sanfoneiro', 'Triângulo', 'Cantora', 'Vó', 'Menino']) assert(met.has(n), `as setas não passaram por ${n}: ${[...met]}`);
+    await p.mouse.move(...await where(p, 3)); await said(p, 'Sanfoneiro'); await shot(p, 'quintal');
+    const tall = (await p.evaluate(() => guitarrero.crowd.box(3)))[3];
+    await p.mouse.down(); await p.mouse.up();
+    await p.waitForFunction(h => guitarrero.crowd.box(3)?.[3] > h * 1.15, tall, { timeout: 15000 });
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'menu');
+    const q = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    await q.tap('#abrir-quintal'); await q.waitForFunction(() => guitarrero.screen === 'quintal' && guitarrero.crowd.box(1));
+    await q.touchscreen.tap(...await where(q, 1)); await said(q, 'Baixista'); await shot(q, 'quintal-celular');
+    const far = (await q.evaluate(() => guitarrero.crowd.box(7)))[3];
+    await q.touchscreen.tap(...await where(q, 1)); await q.waitForTimeout(900);
+    assert((await q.evaluate(() => guitarrero.crowd.box(7)))[3] < far * 1.2, 'a câmera andou com menos movimento');
+    await said(q, ''); await q.tap('#fechar-quintal'); await q.waitForFunction(() => guitarrero.screen === 'menu');
+    assert.deepStrictEqual(q.errors, []);
+    return [p, `mouse, setas e dedo; as setas passaram por ${met.size}`];
   },
   async inteira() {                                         // carregamento sob demanda e música até o fim
     const p = await open('?auto');
@@ -2261,6 +2289,7 @@ const online = {
   let bad = 0;
   try { console.log(`  ok   dados: ${data()}`); } catch (e) { bad++; console.log(`  FALHOU dados: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
+  if (!process.env.CASO || process.env.CASO === 'quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'folk_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU cena do quintal: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'espaço e limpeza') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'clean_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU limpeza: ${e.message}`); }
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;

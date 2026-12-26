@@ -7,7 +7,7 @@ html, body { height: 100%; margin: 0; }
 body { background: var(--noite); color: var(--cal); font: 18px/1.35 "Germania One", Georgia, serif; overflow: hidden; }
 [hidden] { display: none !important; }
 #quintal, #jogo { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; touch-action: none; }
-body:not([data-tela="jogo"], [data-tela="intro"]) :is(#quintal, #jogo) { object-fit: cover; }
+body:not([data-tela="jogo"], [data-tela="intro"], [data-tela="quintal"]) :is(#quintal, #jogo) { object-fit: cover; }
 body:is([data-tela="jogo"], [data-tela="intro"]) { user-select: none; -webkit-user-select: none; }
 #abertura { position: fixed; inset: auto 0 45%; margin: 0; text-align: center; font-size: 1.4rem; }
 
@@ -468,3 +468,9 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #editor > p { font-size: 14px; line-height: 18px; min-height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* A turma no menu (folk.js): o botão Quintal, o nome de quem está aceso e a tela sem o menu por cima */
+#abrir-quintal, #fechar-quintal { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); min-height: 48px; padding: 2px 16px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
+:is(#abrir-quintal, #fechar-quintal):hover { background: rgba(80, 30, 20, .8); }
+#gente-dica { position: fixed; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; padding: 0 16px; text-align: center; text-shadow: 0 0 4px #000, 0 2px 0 #000; pointer-events: none; }
+#quem { position: fixed; z-index: 1; left: 0; top: 0; margin: 0; padding: 2px 12px; color: var(--tinta); background: var(--papel-cor); border: 2px solid var(--urucum); border-radius: 3px; font-size: 1.1rem; white-space: nowrap; pointer-events: none; }

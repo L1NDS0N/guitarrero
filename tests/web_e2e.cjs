@@ -429,6 +429,55 @@ const cases = {
     assert.deepStrictEqual(q.errors, []);
     return [p, 'antes do som, pula sem errar nota, recomeço curto e menos movimento'];
   },
+  async pinos() {                                           // o dedo no próprio pino, em pé e deitado: notas soltas, compridas, vizinhas juntas e três de arrastar; girar pausa
+    const lean = q => q.addInitScript(() => { const parse = Response.prototype.json; Response.prototype.json = async function () {
+      const j = await parse.call(this);
+      if (/charts\//.test(this.url) && j.notes) { let last = 0; j.notes[3] = j.notes[3].filter(n => n[0] - last >= 420 && (last = n[0])).map((n, i) => [n[0], i % 7 === 3 ? 300 : 0, i < 6 ? 1 : 0, 3, [1, 12, 2, 8, 3, 14, 4][i % 7], [1, 24, 2, 16, 3, 28, 4][i % 7], [1, 48, 2, 32, 24, 56, 4][i % 7]]); }
+      return j;
+    }; });
+    const fingers = p => p.evaluate(async () => {           // um dedo por pino, na hora de cada nota; só os de arrastar andam
+      const [view, art, { sideOf }] = await Promise.all(['view', 'art', 'thumbs'].map(f => import(`./js/${f}.js`))), cv = document.querySelector('#jogo'), did = new Set();
+      const u = () => Math.min(innerWidth / art.W, innerHeight / art.H), at = (l, n) => [innerWidth / 2 + (view.laneX(l, n) - art.W / 2) * u(), innerHeight / 2 + ((art.tall() ? art.H - 158 : 300) - art.H / 2) * u()];
+      const ev = (t, id, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      let id = 10;
+      const f = () => { requestAnimationFrame(f); const p = guitarrero.play; if (guitarrero.screen !== 'jogo' || window.halt) return; for (const n of p.notes) if (!did.has(n) && guitarrero.now() >= n.ms - 25) { did.add(n); if (guitarrero.now() > n.ms + 80) continue;
+        for (let l = 0; l < p.lanes; l++) if (n.mask >> l & 1) { const k = id++, [x, y] = at(l, p.lanes), s = sideOf(l, p.lanes), d = n.pull?.[s]; ev('pointerdown', k, x, y);
+          if (d) setTimeout(() => ev('pointermove', k, x + (d === 1 ? s ? -40 : 40 : 0), y - (d === 2 ? 40 : 0)), 50); setTimeout(() => ev('pointerup', k, x, y), d ? 250 : n.sus + 60); } } };
+      f();
+    });
+    const phone = (width, height) => open('', { viewport: { width, height }, hasTouch: true, isMobile: true, before: lean }), said = [];
+    const run = async ([name, w, h, lanes, pins]) => {
+      const p = await phone(w, h);
+      if (pins) { await p.tap('.abrir-opcoes'); await p.locator('[data-opt=pins]').tap(); assert.strictEqual(await p.getAttribute('[data-opt=pins]', 'aria-checked'), 'true'); await p.tap('#fechar-opcoes'); }
+      await begin(p, 'Baião do Quintal', 'Expert', lanes);
+      await fingers(p);
+      await at(p, 9000); await shot(p, `pinos-${name}`); await at(p, 15000);
+      const s = await stat(p), near = await p.evaluate(() => { const p = guitarrero.play, l = p.notes.filter(n => n.ms < guitarrero.now() - 400); return [l.filter(n => n.worth === 2 && n.st === 1).length, l.filter(n => n.pull && n.st === 1).length, l.length]; });
+      assert(s.misses <= 1 + s.travadas.length && s.hits >= near[2] - 2 - s.travadas.length, `${name}: ${JSON.stringify(s)}`);
+      assert(near[0] > 1 && near[1] > 1, `${name}: vizinhas ${near[0]}, de arrastar ${near[1]}`);
+      const wide = await p.evaluate(async () => { const v = await import('./js/view.js'), a = await import('./js/art.js'); return (v.laneX(1, guitarrero.play.lanes) - v.laneX(0, guitarrero.play.lanes)) * Math.min(innerWidth / a.W, innerHeight / a.H); });
+      assert(wide >= 48, `${name}: pino de ${wide} pontos`);
+      said.push(`${name} ${s.hits} de ${near[2]}`);
+      return p;
+    };
+    const list = [['em-pe', 390, 844, 5], ['em-pe-pequeno', 360, 640, 6], ['deitado', 844, 390, 5, true], ['deitado-pequeno', 640, 360, 4, true]], all = await Promise.all(list.slice(0, 2).map(run));
+    all.push(...await Promise.all(list.slice(2).map(run)));
+    const p = all[0], place = () => p.evaluate(() => [guitarrero.play.score, guitarrero.play.hits]);
+    await p.evaluate(() => { window.halt = true; });
+    const was = await place();
+    await p.setViewportSize({ width: 844, height: 390 });
+    await p.waitForFunction(() => guitarrero.screen === 'pausa'); await shot(p, 'pinos-girou');
+    assert((await place())[0] >= was[0], 'girar perdeu pontos');
+    await p.click('[data-in=pausa] [data-foco]');
+    await p.waitForFunction(() => guitarrero.screen === 'jogo'); await p.evaluate(() => { window.halt = false; });
+    await p.waitForFunction(h => guitarrero.play.hits > h + 2, was[1], { timeout: 15000 });
+    // o alto da tela solta o Star Power; entre ele e os pinos, nada
+    const q = all[1], high = y => q.evaluate(y => { const p = guitarrero.play; p.sp = 1000; p.spOn = false; document.querySelector('#jogo').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 900, clientX: innerWidth / 2, clientY: y, bubbles: true })); return new Promise(r => setTimeout(() => r(guitarrero.play.spOn), 120)); }, y);
+    await q.evaluate(() => { window.halt = true; });
+    assert.strictEqual(await high(340), false, 'o meio da esteira soltou o Star Power'); assert.strictEqual(await high(120), true, 'o cenário não soltou o Star Power');
+    for (const x of all) assert.deepStrictEqual(x.errors, []);
+    return [p, said.join('; ') + '; girar pausa sem perder nada'];
+  },
   async arrastar() {                                        // combinações com dois dedos de verdade: aperta e arrasta
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
     await p.evaluate(() => { const parse = Response.prototype.json; Response.prototype.json = async function () {      // as músicas do projeto não têm combinação grande
@@ -937,9 +986,9 @@ const cases = {
       navigator.getGamepads = () => [pad];
     }) });
     await shot(p, 'intro-em-pe');
-    await p.tap('text=Vamos tocar'); assert(await p.locator('.vire').isVisible());
+    await p.tap('text=Vamos tocar'); assert(await p.evaluate(() => { const cv = document.querySelector('#jogo'); return cv.height > cv.width; }), 'o treino em pé enche a tela');
     await p.evaluate(() => {                                // os polegares: aperta, segura e arrasta para onde a seta aponta
-      const cv = document.querySelector('#jogo'), did = new Set(), at = l => [innerWidth / 2 + (l - 2) * 47 * innerWidth / 640, innerHeight / 2 + 120 * innerWidth / 640];
+      const cv = document.querySelector('#jogo'), did = new Set(), at = l => [innerWidth / 2 + (l - 2) * 82 * innerWidth / 440, innerHeight - 158 * innerWidth / 440];
       const ev = (t, id, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true }));
       let id = 10;
       const f = () => { const l = window.halt ? null : guitarrero.intro.lesson; if (!l) return; for (const n of l.play.notes) if (!did.has(n) && l.now >= n.ms - 20) { did.add(n);

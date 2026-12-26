@@ -14,6 +14,17 @@ adb uninstall $P >/dev/null 2>&1
 adb install "$APK" >/dev/null || { no "instalar"; exit 1; }
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -G 4M 2>/dev/null
+vira() { # deita ou põe em pé o emulador, pelo sensor, como a mão faria; num aparelho de verdade, quem vira é a pessoa
+  adb emu sensor set acceleration "$([ "$1" = deitado ] && echo 9.81:0:0 || echo 0:9.81:0)" >/dev/null 2>&1
+}
+posta() { # a última medida da tela do jogo é a de quem está deitado, ou em pé?
+  for _ in $(seq 12); do
+    [ "$(log | grep '^TELA ' | tail -1 | sed -E 's/TELA ([0-9]+)x([0-9]+).*/\1 \2/' | awk '{ print ($1 > $2 ? "deitado" : "em-pe") }')" = "$1" ] && return 0
+    vira "$1"; sleep 1
+  done
+  no "o jogo não ficou $1: $(log | grep '^TELA ' | tail -1)"; return 1
+}
+vira deitado
 
 # Primeira abertura: a apresentação recebe a pessoa. Toca em Vamos tocar, Pular treino e Pular, como gente, e daqui em diante ela não volta
 read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')
@@ -21,7 +32,7 @@ read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+
 canto() { # distância do meio (ou da direita, com "d") e altura, na medida do jogo (360 de alto) -> tela
   adb shell input tap $(awk -v w="$W" -v h="$H" -v x="$1" -v y="$2" -v d="${3:-}" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; print int((d ? w : w / 2) + x * s), int(h / 2 + (y - 180) * s) }')
 }
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 8; foto apresenta
+adb shell am start -n $P/.MainActivity >/dev/null; sleep 8; MARCA=. posta deitado; foto apresenta
 canto 94 310; sleep 3; foto treino
 canto -66 30 d; sleep 2; foto apresenta-musica
 canto -66 30 d; sleep 2; foto apresenta-pulada
@@ -108,4 +119,19 @@ adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; s
 grep -q '"url": *""' "$(dirname "$0")/../shared/server.json" && Y=157 || Y=179
 toque 100 $Y; sleep 2; foto opcoes; toque 63 212; sleep 2; foto controle
 caiu 'configurar controle'
+
+# Em pé: o menu, a partida nos pinos, e girar no meio da música, que pausa e continua
+MARCA=.
+adb logcat -c; adb shell am force-stop $P; vira em-pe; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
+posta em-pe && ok "menu em pé: $(log | grep '^TELA ' | tail -1)"; foto em-pe-menu
+adb logcat -c; adb shell am force-stop $P
+adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 5 >/dev/null
+if espera '^PLAY ' 40; then
+  posta em-pe; sleep 14; foto em-pe-partida; cena 'em pé'
+  vira deitado
+  espera '^FPS.*PAUSE' 20 && posta deitado && ok "girar no meio da música pausa" || no "girar no meio da música não pausou"
+  foto em-pe-girou
+else no "a música não começou em pé"; fi
+caiu 'em pé'
+vira deitado
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

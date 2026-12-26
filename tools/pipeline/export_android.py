@@ -12,7 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common import ROOT, run                       # noqa: E402
 
 BUNDLE = {"na-gruta-do-rei-da-montanha"}          # vai no APK; as que não couberem nos 2 MB são baixadas ao tocar
-ONLY_PS1 = ("SIGN", "METER", "ROTULO", "BICA")      # painel do disco: aqui a HUD é outra, e o lugar deles vai vazio
+# O que só o PS1 desenha: o painel dele, a barraca do Seu Zé (fogo verde, violas e chapéus à venda) e as sobras. Aqui o lugar vai vazio
+ONLY_PS1 = ("SIGN", "METER", "ROTULO", "BICA", "GUITAR", "VIOLA", "OSSO", "HAT_CARTOLA", "HAT_COROA", "POW_SACI", "POW_DOBRO", "CONTO", "FRET", "GEM_SP",
+            *(f"BONFIRE_GR{i}" for i in range(6)), *(f"FLAME_RX{i}" for i in range(8)))
 WEB, SHARED = ROOT / "web", ROOT / "shared"
 
 
@@ -49,8 +51,12 @@ def main(out):
     for n in ONLY_PS1:
         x, y, w, h = [v // 2 for v in hd["pos"][n]]
         atlas.paste((0, 0, 0, 0), (x, y, x + w, y + h))
+    # O polegar da apresentação, deitado, no lugar que era da viola do Seu Zé
+    thumb = Image.open(WEB / "assets/polegar.webp").convert("RGBa").rotate(-90, expand=True).resize((165, 84), Image.Resampling.LANCZOS).convert("RGBA")
+    tx, ty = [v // 2 for v in hd["pos"]["VIOLA"][:2]]
+    atlas.paste(thumb, (tx + 2, ty + 2))
     atlas.save(a / "atlas.webp", quality=82, alpha_quality=88, method=6)
-    pos = {n: [v // 2 for v in r] for n, r in hd["pos"].items()}
+    pos = {n: [v // 2 for v in r] for n, r in hd["pos"].items()} | {"THUMB": [tx + 2, ty + 2, *thumb.size]}
     (a / "atlas.json").write_text(json.dumps({"w": hd["w"] // 2, "h": hd["h"] // 2, "ids": hd["ids"], "pos": pos}, separators=(",", ":")))
     hud(a)
     Image.open(WEB / "assets/turma.webp").resize((320, 416), Image.Resampling.LANCZOS).save(a / "turma.webp", quality=80, method=6)
@@ -62,10 +68,10 @@ def main(out):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
     shutil.copy(SHARED / "catalog.json", a)
-    for f in ("server.json", "phrases.json", "nomes.json"):
+    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json"):
         shutil.copy(SHARED / f, a)
-    shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js e filters.js da web
-    for f in ("rtc.js", "filters.js"):
+    shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web
+    for f in ("rtc.js", "filters.js", "share.js"):
         shutil.copy(WEB / "js" / f, a / "voz")
     shutil.rmtree(a / "charts")                    # sobra de quando a lista era outra
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)

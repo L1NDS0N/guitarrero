@@ -42,10 +42,11 @@ export class Gate {
 }
 
 export class Talk {
-  constructor({ send, on }) {
-    this.send = send; this.on = on;
-    // rooms: ligar-se aos aparelhos das salas e ouvir; mode, o microfone: off, ptt, auto; filter: posição em FILTERS
-    this.conf = { rooms: true, mode: 'off', level: -45, volume: 1, muted: false, clean: true, filter: 0 };
+  /** share: envio de músicas (share.js), que usa o canal "arquivos". */
+  constructor({ send, on, share }) {
+    this.send = send; this.on = on; this.share = share;
+    // rooms: ligar-se aos aparelhos das salas e ouvir; share: mandar ou receber música, que também abre a ligação; mode, o microfone: off, ptt, auto; filter: posição em FILTERS
+    this.conf = { rooms: true, share: false, mode: 'off', level: -45, volume: 1, muted: false, clean: true, filter: 0 };
     this.using = 0;                 // filtro que está valendo de verdade; 0 com o microfone fechado
     this.you = null;                // 0 ou 1; null: ninguém do outro lado
     this.gate = new Gate();
@@ -54,25 +55,27 @@ export class Talk {
 
   /**
    * Muda ajustes. A ligação abre sozinha com gente na sala; o microfone, só quando a pessoa pede (mode), nunca por conta própria.
-   * Quem não abriu o microfone só ouve. Com rooms desligado, este aparelho não se anuncia, não liga e não recebe.
+   * Quem não abriu o microfone só ouve. Com rooms desligado, este aparelho só se liga para mandar ou receber música, e não ouve nem fala.
    */
   async set(o) {
     const old = this.conf, c = this.conf = { ...old, ...o };
     if (c.mode !== 'off' && (!c.rooms || this.you === null)) { c.mode = 'off'; if (o.mode && o.mode !== 'off') this.#mic(c.rooms ? 'sozinho' : 'fechada'); }
-    if (this.audio) { this.audio.volume = c.volume; this.audio.muted = c.muted; }
+    if (this.audio) { this.audio.volume = c.volume; this.audio.muted = c.muted || !c.rooms; }
     if (c.mode !== 'ptt') this.pressed = false;
     this.trial?.node?.port.postMessage({ f: c.filter });
-    if (old.rooms !== c.rooms && this.you !== null) { if (c.rooms) this.#fresh(); else { this.#leave(); this.#say('link', { how: 'fechada' }); } }
+    const was = old.rooms || old.share;
+    if (was !== this.wants && this.you !== null) { if (this.wants) this.#fresh(); else { this.#leave(); this.#say('link', { how: 'fechada' }); } }
     this.#show();
     this.on('conf', { mode: c.mode });
     if (c.mode === 'off') this.#micOff();
     else if (!this.mic && !this.turn || old.clean !== c.clean) await this.#micOn();
     else if (old.filter !== c.filter) await this.#route();
   }
+  get wants() { return this.conf.rooms || this.conf.share; }
   #mic(why) { this.on('mic', { ok: !why, text: WHY[why] ?? '' }); }
 
   /** O endereço de internet deste aparelho pode aparecer para a outra pessoa? Com retransmissão, não; na Wi-Fi, nada sai de casa. */
-  get exposed() { return this.conf.rooms && !this.ice?.turn && !this.ice?.lan; }
+  get exposed() { return this.wants && !this.ice?.turn && !this.ice?.lan; }
   #show() { this.#say('addr', { shown: this.exposed }); }
 
   /** A outra pessoa chegou (0: criei a sala; 1: entrei) ou saiu (null). Com gente nova, o microfone volta fechado. */
@@ -81,8 +84,9 @@ export class Talk {
     if (this.you !== null) this.#hang();
     this.you = you;
     this.theirs = this.ice = null; this.said = false;
+    this.conf.share = false;
     this.set({ mode: 'off' });
-    if (you === null) this.#say('link', { how: '' }); else if (this.conf.rooms) this.#fresh(); else this.#say('link', { how: 'fechada' });
+    if (you === null) this.#say('link', { how: '' }); else if (this.wants) this.#fresh(); else this.#say('link', { how: 'fechada' });
   }
 
   #leave() {                        // avisa e desfaz
@@ -97,7 +101,7 @@ export class Talk {
   }
   #sig(k, o = {}) { this.send({ t: 'rtc', k, id: this.id, ...o }); }
   /** on: eu ouço. A 0.20 só abre a ligação com ele, e só com ele manda som. f: o filtro de agora; versão antiga ignora. */
-  #hello() { if (this.ice && this.conf.rooms) { this.said = true; this.told = this.using; this.#sig('oi', { on: true, f: this.using }); } }
+  #hello() { if (this.ice && this.wants) { this.said = true; this.told = this.using; this.#sig('oi', { on: this.conf.rooms, f: this.using }); } }
   #tell() {                         // trocar de filtro várias vezes seguidas dá um aviso só
     clearTimeout(this.telling);
     if (this.said && this.told !== this.using) this.telling = setTimeout(() => this.said && this.told !== this.using && this.#hello(), 200);
@@ -109,7 +113,7 @@ export class Talk {
     return this.chain;
   }
   async #take(m) {
-    if (this.you === null || !this.conf.rooms) return;
+    if (this.you === null || !this.wants) return;
     if (m.t === 'ice') {
       this.ice = m;
       this.#show();
@@ -150,6 +154,8 @@ export class Talk {
     // Sem ordem nem retransmissão: um placar atrasado já não serve
     const ch = this.ch = pc.createDataChannel('placar', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
     ch.onmessage = e => { if (typeof e.data === 'string' && e.data.length < 200) this.on('state', e.data); };
+    const files = pc.createDataChannel('arquivos', { negotiated: true, id: 1 });
+    files.onopen = () => { if (pc === this.pc) this.share?.open(files); };
     let box = [];
     pc.onicecandidate = ({ candidate: c }) => {
       if (!c?.candidate) return;
@@ -159,7 +165,7 @@ export class Talk {
     pc.ontrack = e => {
       if (e.track.kind !== 'audio') return;
       const a = this.audio = new Audio();
-      a.autoplay = true; a.volume = this.conf.volume; a.muted = this.conf.muted;
+      a.autoplay = true; a.volume = this.conf.volume; a.muted = this.conf.muted || !this.conf.rooms;
       a.srcObject = new MediaStream([e.track]);
       a.play().catch(() => addEventListener('pointerdown', () => a.play().catch(() => {}), { once: true }));      // navegador que só toca depois de um toque
       this.receiver = e.receiver;
@@ -196,6 +202,7 @@ export class Talk {
   #hang() {
     clearTimeout(this.late); clearInterval(this.timer);
     this.early = [];
+    this.share?.close();
     this.pc?.close();
     if (this.audio) this.audio.srcObject = null;
     this.pc = this.ch = this.audio = this.receiver = this.sender = null;

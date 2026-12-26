@@ -8,11 +8,11 @@ const TAP = 300;                    // toque curto no botão trava a fala; segur
 const masks = !!(globalThis.AudioWorkletNode && globalThis.AudioContext && AudioContext.prototype.createMediaStreamDestination);      // sem isto, só a voz normal
 
 export class Voice {
-  constructor({ opt, store, send, state, hear }) {
+  constructor({ opt, store, send, state, hear, share }) {
     Object.assign(this, { opt, store });
     opt.vroom ??= true; opt.vfx ??= 'normal'; opt.vlevel ??= -45; opt.vvol ??= 100; opt.vmute ??= false; opt.vduck ??= false; opt.vclean ??= true;
     this.conf = { mode: 'off' }; this.shown = true; this.other = 0;
-    this.talk = able() ? new Talk({ send, on: (t, m) => ({
+    this.talk = able() ? new Talk({ send, share, on: (t, m) => ({
       state: () => state(m), hear: () => { this.hearing = m.on; hear(m.on); }, conf: () => { this.conf = m; this.draw(); },
       link: () => { this.how = m.how; $('#voz-ligacao').textContent = m.text; },
       addr: () => { this.shown = m.shown; this.line(); }, other: () => { this.other = m.f; this.line(); hear(!!this.hearing); }, trial: () => this.trying(m.how),

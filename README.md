@@ -120,10 +120,14 @@ Para tocar as suas músicas, copie o conteúdo de `build/celular` por USB para
 
 **Na mesma Wi-Fi, no Android:** um celular abre a sala, o outro a encontra sozinho. Não precisa de internet.
 
+**As suas músicas na sala:** as setas da música passam pelas do jogo e, em seguida, pelas suas. Para juntar várias, use o **Bloco**. Quem tem a música aceita enviar, a outra pessoa toca em **Receber**,
+e ela vai direto de um aparelho para o outro. Fica guardada em Minhas Músicas, na aba Recebidas. Envie só o que você pode compartilhar.
+
 **Pela internet:** precisa do servidor no ar; veja o fim desta parte.
 
 A web e o Android entram na mesma sala, com um código de quatro letras como FOGO ou SACI. O nome e o rosto já vêm
-sorteados, e dá para trocar: são vinte rostos da turma, das assombrações e dos bichos. Cada pessoa escolhe a própria dificuldade.
+sorteados, e dá para trocar: são vinte rostos da turma, das assombrações e dos bichos. Cada pessoa escolhe a própria dificuldade;
+com **Iguais**, vale para as duas a de quem criou a sala.
 
 - **Dupla:** os dois dividem o ponteiro ROCHEDA e somam os pontos
 - **Duelo:** cada frase de estrela vira feitiço: Breu no Quintal esconde a esteira, Corda Arrebentada mata uma trilha até
@@ -160,7 +164,7 @@ quatro dificuldades, com 2, 4, 5 e 6 trilhas. Depois, mude o nome, o artista, a 
 |---|---|
 | <img src="docs/estudio-web.png" alt="Estúdio na web, com duas músicas e a aba de cada uma"> | <img src="docs/estudio-android.png" alt="Estúdio no Android, com a lista e os botões de nome, artista, aba e ordem"> |
 
-- A música não sai do aparelho: nada é enviado. Limpar os dados do navegador ou do app apaga as músicas.
+- A música não sai do aparelho, a não ser que você a ponha no bloco de uma sala. Limpar os dados do navegador ou do app apaga as músicas.
 - Música guardada por uma versão antiga do jogo? **Refazer as notas** escuta de novo com o gerador de agora, sem perder as de antes: **Voltar às notas de antes** traz tudo como estava. Os dois zeram os recordes da música.
 - Acorde errado? Pause a música na hora em que ele toca, abra "Acorde errado?" e escolha o certo.
 - **Disco de PS1:** na web, "Baixar para PS1" monta a imagem com as músicas que você marcar, até 98 minutos. Vem um `.zip` com `.bin` e `.cue`. O disco ocupa uns 10 MB por minuto; para os cheios, use um computador.
@@ -213,6 +217,12 @@ python3 tools/pipeline/lyrics_baker.py songs_input/MinhaMusica    # mostra os ve
 
 Na **web** e no **Android**, o jogo busca no LRCLIB quando a música começa e guarda no aparelho. A busca envia só o
 título, o artista e a duração. A letra de Na Gruta do Rei da Montanha é do projeto, em `assets/lyrics/`.
+
+### A primeira vez
+
+Quem abre o jogo pela primeira vez, na web ou no Android, é recebido por quem canta: um treino curto (apertar, segurar e arrastar; no teclado e no controle, só os dois primeiros), o convite para pôr a própria música e a primeira partida, no Fácil.
+O treino repete cada passo até sair, e ninguém perde. Dá para pular em qualquer tela; em **Opções** há "Ver a apresentação de novo". Enquanto o jogo converte a música, pular não a interrompe: um aviso no menu diz quando ficou pronta.
+Depois, as dicas aparecem uma por visita, perto da coisa de que falam, e não se repetem. Quem já tem recorde ou música própria não vê a apresentação.
 
 ### Tocar na tela, com dois polegares
 

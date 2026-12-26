@@ -12,6 +12,8 @@ final class Talk {
         {"papagaio", "Papagaio", "Aguda e rachada"}, {"alma", "Alma penada", "Eco comprido e arrepio"}, {"et", "ET de Quixadá", "Metálica, de outro planeta"},
         {"boitata", "Boitatá", "Grave, ondulando como fogo"}, {"radio", "Rádio de pilha", "Abafada e chiada"}};
     interface Wire { void run(String json); void close(); }
+    /** Arquivos do bloco, para a página do envio; chamado em outra linha. */
+    interface Files { double size(String f); byte[] read(String f, int i); boolean write(String f, int i, byte[] b); boolean finish(String f); boolean notes(String f, String json); }
     interface Out { void send(JSONObject m); }
     static final int LOW = -70, HIGH = -15;
     private static final long TAP = 300;                    // toque curto trava a fala; segurar fala só enquanto segura
@@ -34,6 +36,9 @@ final class Talk {
     float meter;
     int level, volume;
     boolean mute, lower, clean;
+    Files files;
+    final Queue<JSONObject> news = new ConcurrentLinkedQueue<>();    // do envio de músicas
+    boolean relay, lan;                                     // com retransmissão ou na Wi-Fi, ninguém vê o endereço de ninguém
     boolean served;                                         // quem cuida da sala sabe ligar os dois
     private boolean stuck, ending;
     private long downAt;
@@ -59,12 +64,14 @@ final class Talk {
     /** Fecha tudo já, microfone inclusive. */
     synchronized void close() {
         Wire w = wire;
+        run("drop");
         wire = null;
-        you = -1; served = ok = on = hear = stuck = false; mode = "off"; how = text = mic = trial = ""; meter = other = 0; shown = true;
+        you = -1; relay = lan = false; news.clear(); served = ok = on = hear = stuck = false; mode = "off"; how = text = mic = trial = ""; meter = other = 0; shown = true;
         if (w != null) w.close();
     }
 
-    private void run(String k, Object... kv) {
+    void share(boolean on) { set("share", on); }
+    void run(String k, Object... kv) {
         Wire w = wire;
         if (w == null || !ok) return;
         try {
@@ -91,7 +98,10 @@ final class Talk {
     void next() { pick((filter + 1) % FILTERS.length); }
     /** "Ouvir como fico": grava e toca só aqui. */
     void trial(boolean go) { mic = go ? "" : mic; if (go || !trial.isEmpty()) run("hear", "on", go); }
-    void signal(JSONObject m) { run("signal", "m", m); }
+    void signal(JSONObject m) {
+        if (m.optString("t").equals("ice")) { served = true; relay = m.optBoolean("turn"); lan = m.optBoolean("lan"); }
+        run("signal", "m", m);
+    }
     /** Placar pela ligação direta; false: ela não está de pé. */
     boolean state(String s) {
         if (!how.equals("direta") && !how.equals("retransmitida")) return false;
@@ -129,6 +139,7 @@ final class Talk {
                 case "meter": meter = Math.max(0, Math.min(1, (m.getInt("db") - LOW) / (float) (HIGH - LOW))); break;
                 case "talk": on = m.getBoolean("on"); break;
                 case "hear": hear = m.getBoolean("on"); break;
+                case "files": news.add(m); break;
                 case "log": host.log("VOZ " + m.optString("s")); break;
                 default:
             }

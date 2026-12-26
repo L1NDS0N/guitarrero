@@ -27,6 +27,9 @@
 <canvas id="jogo" aria-label="Esteira de notas do jogo"></canvas>
 <p id="abertura" data-in="abertura" role="status">Acendendo a fogueira...</p>
 
+<section id="intro" data-in="intro" aria-label="Apresentação" hidden></section>
+<input type="file" id="intro-arquivo" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" aria-label="A sua música" hidden>
+
 <main id="menu" data-in="menu musicas" hidden>
   <h1 id="logo">Guitarrêro</h1>
   <section class="quadro escolha">
@@ -100,7 +103,8 @@
 <section class="papel cartaz" id="sala" data-in="sala" hidden>
   <h2>Sala <span id="sala-codigo"></span></h2>
   <ul id="sala-gente" aria-live="polite"></ul>
-  <label for="sala-musica">Música</label><select id="sala-musica"></select>
+  <label for="sala-musica">Música</label><div class="opcoes" id="sala-qual"><select id="sala-musica"></select><button type="button" id="abrir-bloco" aria-haspopup="dialog">Bloco</button></div>
+  <p id="sala-bloco" role="status"></p>
   <span>Modo</span><div id="sala-modo" class="opcoes" role="group" aria-label="Modo"></div>
   <span>Trilhas</span><div id="sala-trilhas" class="opcoes" role="group" aria-label="Trilhas"></div>
   <span>Sua dificuldade</span><div id="sala-diff" class="opcoes" role="group" aria-label="Sua dificuldade"></div>
@@ -127,6 +131,20 @@
   </div>
   <p id="voz-aviso" role="status"></p>
   <button type="button" id="fechar-voz" class="principal">Pronto</button>
+</dialog>
+
+<dialog id="bloco" class="papel" aria-labelledby="bloco-titulo">
+  <h2 id="bloco-titulo">Bloco</h2>
+  <p>As músicas que vocês vão tocar, na ordem. Dá para pôr as suas.</p>
+  <div id="bloco-ideia" class="botoes" hidden></div>
+  <ul id="bloco-lista"></ul>
+  <div id="bloco-falta" hidden><p></p><button type="button" id="bloco-receber" class="principal">Receber</button></div>
+  <button type="button" id="bloco-parar" hidden></button>
+  <label for="bloco-qual">Mais uma música</label>
+  <div class="botoes"><select id="bloco-qual"></select><button type="button" id="bloco-por"></button></div>
+  <div id="bloco-pede" hidden><p role="status"></p><div class="botoes"><button type="button" id="bloco-sim" class="principal">Tudo bem</button><button type="button" id="bloco-nao">Agora não</button></div></div>
+  <p id="bloco-aviso" role="status"></p>
+  <button type="button" id="fechar-bloco" class="principal">Pronto</button>
 </dialog>
 
 <dialog id="online" class="papel" aria-labelledby="online-titulo">
@@ -159,7 +177,7 @@
 
 <dialog id="estudio" class="papel" aria-labelledby="estudio-titulo">
   <h2 id="estudio-titulo">Minhas músicas</h2>
-  <p>Escolha músicas deste aparelho. O jogo escuta cada uma e cria as notas de todas as dificuldades e trilhas. Nada é enviado: tudo fica neste navegador.</p>
+  <p>Escolha músicas deste aparelho. O jogo escuta cada uma e cria as notas de todas as dificuldades e trilhas. Tudo fica neste navegador. Uma música só sai daqui se você a puser no bloco de uma sala: aí vai direto para o aparelho de quem está com você.</p>
   <label for="estudio-aba">Aba das músicas novas</label><select id="estudio-aba"></select>
   <input type="file" id="estudio-arquivos" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" multiple hidden>
   <button type="button" id="estudio-escolher" class="principal">Escolher músicas</button>
@@ -190,6 +208,7 @@
 <dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
   <h2 id="opcoes-titulo">Opções</h2>
   <div id="opcoes-lista"></div>
+  <button type="button" id="rever"></button>
   <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
 </dialog>
 

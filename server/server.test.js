@@ -24,7 +24,7 @@ async function client() {
     },
   };
 }
-async function pair(mode) {
+async function pair(mode, go = true) {
   const a = await client(), b = await client();
   a.say({ t: 'create', name: 'Zé' });
   const { room } = await a.get('room');
@@ -33,6 +33,7 @@ async function pair(mode) {
   const mine = await b.get('room');
   a.say({ t: 'set', song: SONG, mode, lanes: 4 });
   await a.get('room', m => m.mode === mode && m.lanes === 4 && m.song === SONG);
+  if (!go) return { a, b, room, key: mine.key };
   a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true });
   await Promise.all([a.get('load'), b.get('load')]);
   return { a, b, room, key: mine.key };
@@ -61,6 +62,24 @@ test('dupla: ponteiro dividido, placar e resultado no ranking', async () => {
   a.say({ t: 'top', song: SONG, diff: 1, lanes: 4 });
   assert.deepStrictEqual((await a.get('top')).list.map(x => x.name).sort(), ['Maria', 'Zé']);
   a.ws.close(); b.ws.close();
+});
+
+test('mesma dificuldade: só quem criou a sala liga e escolhe, e quem chega depois entra igual', async () => {
+  const { a, b, room } = await pair('duelo', false), both = d => m => m.players.length === 2 && m.players.every(p => p.diff === d);
+  b.say({ t: 'set', same: true }); b.say({ t: 'diff', diff: 3 });
+  assert.strictEqual((await b.get('room', m => m.players[1].diff === 3)).same, false);
+  a.say({ t: 'set', same: 'sim' }); a.say({ t: 'set', same: true });
+  await b.get('room', m => m.same && both(1)(m));
+  b.say({ t: 'ready', on: true }); await a.get('room', m => m.players[1].ready);
+  b.say({ t: 'diff', diff: 0 }); a.say({ t: 'diff', diff: 2 });
+  const now = await b.get('room', both(2));
+  assert(now.players.every(p => !p.ready), 'mudou a dificuldade: confirma de novo');
+  b.say({ t: 'leave' }); await a.get('room', m => m.players.length === 1);
+  const c = await client(); c.say({ t: 'join', name: 'Bia', room });
+  assert(both(2)(await c.get('room')));
+  a.say({ t: 'set', same: false }); await c.get('room', m => m.same === false);
+  c.say({ t: 'diff', diff: 0 }); assert.strictEqual((await a.get('room', m => m.players[1]?.diff === 0)).players[0].diff, 2);
+  for (const x of [a, b, c]) x.ws.close();
 });
 
 test('dupla cai junto quando o ponteiro zera', async () => {
@@ -95,6 +114,38 @@ test('quem cai volta para o mesmo lugar; quem some perde', async () => {
   a.ws.close();
 });
 
+test('bloco: fichas conferidas, largada só com a música nos dois, avanço e fora do ranking', async () => {
+  const { a, b, room } = await pair('dupla', false), x = 'ab'.repeat(32), y = 'cd'.repeat(32);
+  const own = { id: `x${x.slice(0, 12)}${y.slice(0, 12)}`, title: 'Minha\u0007 música', artist: '', ms: 60000, size: 1e6, notes: [10, 20, 30, 40], file: x, chart: y, extra: 1 };
+  for (const bad of [{ size: 5e7 }, { notes: [1, 2, 3] }, { ms: 1e7 }, { chart: x }, { title: ' ' }, { file: '../x' }]) { a.say({ t: 'list', list: [{ ...own, ...bad }] }); assert.strictEqual((await a.get('err')).code, 'bloco', JSON.stringify(bad)); }
+  a.say({ t: 'list', list: [own, own] }); assert.strictEqual((await a.get('err')).code, 'bloco');
+  b.say({ t: 'list', list: [{ id: SONG }] });
+  b.say({ t: 'suggest', song: own });
+  const s = await a.get('suggest');
+  assert(s.name === 'Maria' && s.song.title === 'Minha música' && !('extra' in s.song), JSON.stringify(s));
+  a.say({ t: 'list', list: [own, { id: SONG }] });
+  assert.strictEqual((await b.get('room', m => m.list.length === 2)).song, own.id);
+  b.say({ t: 'have', ids: [own.id, 'outra', SONG] });
+  assert.deepStrictEqual((await a.get('room', m => m.players[1].have.length)).players[1].have, [own.id]);
+  a.say({ t: 'ready', on: true }); assert.strictEqual((await a.get('err')).code, 'falta');
+  a.say({ t: 'have', ids: [own.id] });
+  a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true });
+  assert.strictEqual((await a.get('load')).song, own.id); await b.get('load');
+  a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await a.get('go');
+  a.say(st({ score: 1e9 })); a.say(st({ score: 900, combo: 20 }));
+  assert.strictEqual((await b.get('state')).score, 900);
+  a.say({ t: 'end', score: 2000, hits: 20, misses: 0, best: 20 }); assert.strictEqual((await a.get('err')).code, 'placar');       // cedo demais
+  srv.rooms.all.get(room).at -= 60000;
+  a.say({ t: 'end', score: 2000, hits: 21, misses: 0, best: 20 }); assert.strictEqual((await a.get('err')).code, 'placar');
+  for (const c of [a, b]) c.say({ t: 'end', score: 2000, hits: 20, misses: 0, best: 20 });
+  const r = await a.get('result');
+  assert(r.more && r.total === 4000 && r.players[0].pct === 100, JSON.stringify(r));
+  const next = await a.get('room', m => m.pos === 1);
+  assert(next.song === SONG && next.phase === 'sala' && next.players[0].total === 2000);
+  a.say({ t: 'set', song: SONG === 'x' ? '' : [...songs.keys()].find(k => k !== SONG) });
+  assert.strictEqual((await b.get('room', m => m.list.length === 1)).players[0].total, 0);
+  a.ws.close(); b.ws.close();
+});
 test('entradas recusadas: sala, terceira pessoa, apelido, quem não criou', async () => {
   const a = await client(), b = await client(), c = await client();
   c.say({ t: 'join', name: 'Ana', room: 'QQQQ' }); assert.strictEqual((await c.get('err')).code, 'sala');
@@ -227,6 +278,8 @@ test('STUN e TURN: credencial só para sala com duas pessoas; sem chave ou com d
 });
 
 test('atraso, variação e perda simulados: largada e placar melhores que antes', () => import('../tests/net_sim.mjs'));
+
+test('envio de músicas: defeito, queda, pausa, limites, notas falsas e outra gravação', () => import('../tests/share_test.mjs'));
 
 test('multiplicador: cada dobra pede o dobro de notas, e o teto aceita a partida perfeita de toda música', async () => {
   const { Play, need } = await import('../web/js/game.js');

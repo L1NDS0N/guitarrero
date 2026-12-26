@@ -39,9 +39,14 @@ final class WebVoice implements Talk.Wire {
             web.getSettings().setAllowContentAccess(false);
             web.getSettings().setMediaPlaybackRequiresUserGesture(false);
             web.setFocusable(false);
-            web.addJavascriptInterface(new Object() { @JavascriptInterface public void say(String s) { if (s != null && s.length() < 20000) talk.said(s); } }, "app");
+            web.addJavascriptInterface(new Object() { @JavascriptInterface public void say(String s) { if (s != null && s.length() < 20000) talk.said(s); }
+                @JavascriptInterface public double size(String f) { return talk.files.size(f); }
+                @JavascriptInterface public boolean write(String f, int i, String b) { return b != null && talk.files.write(f, i, android.util.Base64.decode(b, android.util.Base64.NO_WRAP)); }
+                @JavascriptInterface public boolean finish(String f) { return talk.files.finish(f); }
+                @JavascriptInterface public boolean notes(String f, String s) { return s != null && talk.files.notes(f, s); }
+            }, "app");
             web.setWebViewClient(new WebViewClient() {
-                @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return file(r.getUrl()); }
+                @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return file(r.getUrl(), talk.files); }
                 @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return true; }
             });
             web.setWebChromeClient(new WebChromeClient() {
@@ -57,8 +62,12 @@ final class WebVoice implements Talk.Wire {
         });
     }
 
-    private WebResourceResponse file(Uri u) {
+    private WebResourceResponse file(Uri u, Talk.Files files) {
         String p = u.getPath(), type = p == null ? null : p.endsWith(".js") ? "text/javascript" : p.endsWith(".html") ? "text/html" : null;
+        if (u.toString().startsWith(ORIGIN + "/voz/arquivo/") && p != null && p.matches("/voz/arquivo/[an][0-9a-f]{64}/(tudo|[0-9]{1,4})")) {
+            String[] n = p.split("/");
+            return new WebResourceResponse("application/octet-stream", null, new ByteArrayInputStream(files.read(n[3], n[4].equals("tudo") ? -1 : Integer.parseInt(n[4]))));
+        }
         if (u.toString().startsWith(ORIGIN + "/voz/") && type != null && p.matches("/voz/[a-z]+\\.(js|html)"))
             try { return new WebResourceResponse(type, "utf-8", act.getAssets().open(p.substring(1))); } catch (IOException e) { Log.w(TAG, "voz: " + e); }
         return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));

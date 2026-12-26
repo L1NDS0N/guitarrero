@@ -10,7 +10,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Músicas da própria pessoa, convertidas e guardadas só no aparelho: catalog.json, charts/ e o áudio como veio. */
+/** Músicas da própria pessoa, convertidas e guardadas no aparelho; só sai a que a pessoa puser no bloco de uma sala (Block.java): catalog.json, charts/ e o áudio como veio. */
 final class Studio {
     static final int LEAD = 2000, MAX_SECONDS = 720;
     static final long MAX_BYTES = 100_000_000L;
@@ -71,6 +71,7 @@ final class Studio {
     File audio(Item x) { return new File(dir, x.id + ".som"); }
     private File file(String name) { return new File(dir, name); }
     private JSONObject read(String name) throws IOException, JSONException { return new JSONObject(Library.text(new FileInputStream(file(name)))); }
+    File chart(Item x) { return file(x.chart); }
 
     synchronized boolean has(String src) { for (Item x : items) if (x.src.equals(src)) return true; return false; }
     synchronized List<Item> list() { return new ArrayList<>(items); }
@@ -106,6 +107,7 @@ final class Studio {
             Transcriber.Mono m = d.decode(in, v -> p.at(v * 0.6f));
             final Item x = new Item();
             JSONObject c = Transcriber.run(m.out, m.n, LEAD, v -> p.at(0.6f + v * 0.4f));
+            if (!p.at(1)) throw new Transcriber.Refused("cancelada");
             x.id = "meu-" + Long.toString(System.currentTimeMillis(), 36) + Long.toString((long) (Math.random() * 46656), 36);
             x.title = title.isEmpty() ? "Sem nome" : title; x.artist = artist; x.tab = tab; x.src = src;
             x.length = (int) (m.n * 1000L / Transcriber.RATE) + LEAD;
@@ -123,6 +125,32 @@ final class Studio {
             return x;
         } catch (JSONException e) { throw new IOException(e); }
         finally { in.delete(); }
+    }
+
+    /** Guarda uma música que veio de outra pessoa (Block), já conferida, na aba Recebidas. Chame fora do laço do jogo. */
+    void receive(JSONObject card, File sound, File chart) throws IOException {
+        String src = "sala|" + card.optString("file");
+        if (has(src)) return;
+        final Item x = new Item();
+        x.id = "meu-" + Long.toString(System.currentTimeMillis(), 36) + Long.toString((long) (Math.random() * 46656), 36);
+        x.title = card.optString("title"); x.artist = card.optString("artist"); x.tab = "Recebidas"; x.src = src;
+        x.length = card.optInt("ms"); x.gen = Transcriber.GEN; x.chart = "charts/" + x.id + ".json";
+        try {
+            JSONObject c = new JSONObject(Library.text(new FileInputStream(chart))).put("id", x.id);
+            x.notes = Edit.counts(c);
+            write(file(x.chart), c.toString());
+            try (FileInputStream in = new FileInputStream(sound); FileOutputStream o = new FileOutputStream(audio(x))) {
+                byte[] b = new byte[65536];
+                for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+                o.getFD().sync();
+            }
+            if (audio(x).length() != card.optLong("size")) throw new IOException("cortada");
+            synchronized (this) { items.add(x); save(); }
+        } catch (IOException | JSONException e) {           // não coube: nada fica pela metade
+            synchronized (this) { items.remove(x); }
+            file(x.chart).delete(); audio(x).delete();
+            throw new IOException(e);
+        }
     }
 
     boolean mine(String id) { for (Item x : list()) if (x.id.equals(id)) return true; return false; }

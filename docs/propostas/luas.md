@@ -1,5 +1,7 @@
 # Luas nos manches: proposta de desenho (#22)
 
+**Escolhida em 26/12/2026: prata cravejada.** Está no jogo da web e do Android; perder a lua só perde o brilho.
+
 O dono decidiu: na web e no Android, quem joga com um controle de manche recebe **meia-lua** e **lua inteira**. Falta escolher o desenho. Aqui estão três, feitos com o mesmo relevo e a mesma luz dos pinos.
 
 ![As três luas](luas.png)
@@ -23,7 +25,4 @@ Um cometa de brasa corre pela corda da beira, na direção do giro: meia volta n
 - Vale nota normal com brilho a mais. O placar não muda, e o ranking continua comparando partidas iguais.
 - O manche para cima, que hoje solta o Star Power na web, deixa de valer enquanto uma lua está na linha.
 
-## Falta decidir
-O desenho; e se errar a lua quebra a sequência ou só perde o brilho.
-
-O desenho sai de `tools/moons.py`, à mão. Nada disso está no jogo.
+O desenho sai de `tools/moons.py`, à mão; as três opções, com `python3 tools/moons.py proposta`.

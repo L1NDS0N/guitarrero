@@ -1457,6 +1457,47 @@ const cases = {
     await q.getByRole('link', { name: 'Abrir a página de downloads' }).waitFor();
     return [p, '.chd primeiro, .zip depois, e página do GitHub quando a API falha'];
   },
+  async gestos() {                                          // sensor de mentira: inclinar ondula, sacudir quebra a garrafa; e o iPhone, que pede licença
+    (await import('./tilt_test.mjs')).check();
+    const hand = q => q.addInitScript(() => {               // o celular na mão: roll em graus, jolt em m/s²
+      window.hand = { roll: 0, jolt: 0, on: true };
+      setInterval(() => {
+        if (!hand.on) return;
+        const r = hand.roll * Math.PI / 180, x = -9.81 * Math.sin(r) + hand.jolt * Math.sin(performance.now() / 35), y = 9.81 * Math.cos(r) * 0.77, z = 9.81 * Math.cos(r) * 0.64, a = screen.orientation.angle;
+        const [dx, dy] = a === 90 ? [y, -x] : a === 180 ? [-x, -y] : a === 270 ? [-y, x] : [x, y];
+        dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: dx, y: dy, z }, interval: 16 }));
+      }, 16);
+    }), phone = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
+    const p = await open('?auto', { ...phone, before: hand }), full = () => p.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 500; g.sp = 2048; });
+    const row = q => q.locator('#op-sacudir b');
+    await p.click('#menu .abrir-opcoes'); assert.strictEqual(await row(p).textContent(), 'Normal');
+    for (const v of ['Com força', 'Desligado', 'De leve', 'Normal']) { await p.click('#op-sacudir'); assert.strictEqual(await row(p).textContent(), v); }
+    await shot(p, 'gestos-opcoes'); await p.click('#fechar-opcoes');
+    await begin(p, 'Coco do Lobisomem', 'Médio', 5);
+    await p.evaluate(() => { window.lean = setInterval(() => { const g = guitarrero.play; g.sp = Math.min(g.sp, 1000); hand.roll = g.hold.some(Boolean) ? 30 : 0; }, 16); });      // a cada nota longa, inclina de novo
+    await p.waitForFunction(() => guitarrero.play.bend > 0.5, null, { polling: 30, timeout: 60000 }); await shot(p, 'gestos-ondula');
+    await p.evaluate(() => { clearInterval(lean); hand.roll = 0; });
+    await full(); await p.waitForTimeout(600);
+    assert.deepStrictEqual(await p.evaluate(() => [guitarrero.motion.by, guitarrero.play.spOn]), ['sacode', false]); await shot(p, 'gestos-sacode');
+    await p.evaluate(() => { hand.roll = -20; }); await p.waitForTimeout(500); assert(!await p.evaluate(() => guitarrero.play.spOn), 'inclinar quebrou a garrafa');
+    await p.evaluate(() => { hand.jolt = 20; }); await p.waitForFunction(() => guitarrero.play.spOn, null, { timeout: 3000 }); await p.evaluate(() => { hand.jolt = 0; });
+    // Tocar na garrafa; e, sem sensor, o aviso pede o toque
+    await full(); await p.evaluate(() => { hand.on = false; }); const box = await p.locator('#jogo').boundingBox(), k = Math.min(box.width / 640, box.height / 360);
+    await p.touchscreen.tap(box.x + box.width - 80 * k, box.y + 110 * k); await p.waitForFunction(() => guitarrero.play.spOn, null, { timeout: 3000 });
+    // Teclado: as setas ondulam, e o aviso é ESPAÇO
+    const q = await open('?auto'); await begin(q, 'Coco do Lobisomem', 'Médio', 5);
+    assert.strictEqual(await q.locator('#op-sacudir').count(), 0, 'computador não tem o que sacudir');
+    await q.keyboard.down('ArrowLeft'); await q.waitForFunction(() => guitarrero.play.bend < -0.5, null, { polling: 30, timeout: 60000 }); await q.keyboard.up('ArrowLeft');
+    await q.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 500; g.sp = 2048; }); await q.waitForTimeout(100); assert.strictEqual(await q.evaluate(() => guitarrero.motion.by), 'tecla'); await shot(q, 'gestos-teclado');
+    // iPhone: nasce desligado; o toque em Opções pergunta; com não, segue desligado e diz o que fazer; com sim, a visita seguinte pede no primeiro toque
+    const ask = yes => async x => { await hand(x); await x.addInitScript(yes => { window.asked = 0; DeviceMotionEvent.requestPermission = async () => { asked++; return yes ? 'granted' : 'denied'; }; }, yes); };
+    const no = await open('', { ...phone, before: ask(false) }); await no.click('#menu .abrir-opcoes'); assert.strictEqual(await row(no).textContent(), 'Desligado'); assert.strictEqual(await no.evaluate(() => asked), 0, 'perguntou sem ninguém pedir');
+    await no.click('#op-sacudir'); await no.waitForFunction(() => /não deixou/.test(document.querySelector('#op-sacudir').textContent)); assert.strictEqual(await row(no).textContent(), 'Desligado');
+    const yes = await open('', { ...phone, before: ask(true) }); await yes.click('#menu .abrir-opcoes'); await yes.click('#op-sacudir'); await yes.waitForFunction(() => document.querySelector('#op-sacudir b').textContent === 'Normal');
+    await yes.reload(); await yes.waitForFunction(() => window.guitarrero?.screen === 'menu'); await yes.click('#abrir-musicas'); await yes.waitForFunction(() => asked === 1 && guitarrero.motion.tilt.sense === 2);
+    p.errors.push(...q.errors, ...no.errors, ...yes.errors);
+    return [p, 'inclinar e setas ondulam, sacudir e tocar quebram a garrafa, e o iPhone pergunta num toque'];
+  },
 };
 
 // O aplicativo roda na JVM, com a rede de verdade (Online.java)

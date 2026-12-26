@@ -7,7 +7,7 @@ import { openDb } from './db.js';
 import { Ice } from './ice.js';
 import { Rooms } from './rooms.js';
 import { MAX_SIGNAL, clean, fits } from './signal.js';
-import { songs, validSong, validResult, LEAD } from './songs.js';
+import { songs, board, validSong, validResult, LEAD } from './songs.js';
 
 const PER_IP = 20, RATE = 40, MAX = 2048;             // conexões por endereço; mensagens por segundo; bytes de cada uma, fora a sinalização
 export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim() : '';
@@ -59,18 +59,19 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
         const name = cleanName(m.name), pic = cleanPic(m.pic);
         if (name.length < 2) return conn.err('nome', 'O nome precisa ter de 2 a 20 letras.');
         rooms.leave(conn);
-        return m.t === 'create' ? rooms.create(conn, name, pic) : rooms.join(conn, name, m.room, m.key, pic);
+        return m.t === 'create' ? rooms.create(conn, name, pic, m.part) : rooms.join(conn, name, m.room, m.key, pic, m.part);
       }
       case 'leave': return rooms.leave(conn);
-      case 'top': return validSong(m) ? conn.send({ t: 'top', song: m.song, diff: m.diff, lanes: m.lanes, list: await db.top(m.song, m.diff, m.lanes) }) : undefined;
+      case 'top': return validSong(m) ? conn.send({ t: 'top', song: m.song, diff: m.diff, lanes: m.lanes, part: m.part, list: await db.top(board(m), m.diff, m.lanes) }) : undefined;
       case 'begin':                                   // partida solo que quer entrar no ranking
-        conn.solo = validSong(m) ? { song: m.song, diff: m.diff, lanes: m.lanes, at: now } : null;
+        conn.solo = validSong(m) ? { song: m.song, diff: m.diff, lanes: m.lanes, part: m.part, at: now } : null;
+        if (conn.solo?.part) conn.send({ t: 'begin', part: m.part });      // um servidor de antes disto não responde, e o aparelho não lhe manda o placar
         return;
       case 'score': {
         const s = conn.solo, name = cleanName(m.name);
         conn.solo = null;
         if (!s || name.length < 2 || m.failed || !validResult(m, s) || now - s.at < songs.get(s.song).length_ms - LEAD) return conn.err('placar', 'Esse placar não entrou no ranking.');
-        return conn.send({ t: 'rank', place: await db.save({ song: s.song, diff: s.diff, lanes: s.lanes, name, score: m.score, hits: m.hits, best: m.best }) });
+        return conn.send({ t: 'rank', place: await db.save({ song: board(s), diff: s.diff, lanes: s.lanes, name, score: m.score, hits: m.hits, best: m.best }) });
       }
       case 'ice': {                                   // só com duas pessoas na sala: a credencial custa
         const r = conn.room;

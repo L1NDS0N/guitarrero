@@ -5,7 +5,7 @@ import { DAYS, clean, count, merge, text, total } from '../web/js/pack.js';
 
 let seed = 23;
 const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n, pick = l => l[rnd(l.length)];
-const songs = ['na-gruta', 'baiao', 'meu-abc1', 'meu-abc1~2', '99', 'Título Real'], devs = ['aaaaaa', 'b00000', 'c1c1c1', 'zz9zz9', '123456'];
+const songs = ['na-gruta', 'baiao', 'meu-abc1', 'meu-abc1~2', 'meu-abc1~2.baixo', 'na-gruta~0.baixo', '99', 'Título Real'], devs = ['aaaaaa', 'b00000', 'c1c1c1', 'zz9zz9', '123456'];
 const VALUES = [true, false, 0, 1, 2, 90, 'Zé do Pão', 'saci', '', 'com "aspas"', -1, 1.5, null, [1], { a: 1 }], when = () => pick([0, 5, 10, 1766700000000]);
 const some = (n, f) => Object.fromEntries(Array.from({ length: rnd(n) }, f));
 function random(wide) {

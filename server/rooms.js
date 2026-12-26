@@ -1,10 +1,11 @@
 // Salas de duas pessoas. Cada aparelho julga os próprios toques; aqui passam o placar, os feitiços e a largada.
 import { randomBytes, randomInt } from 'node:crypto';
-import { songs, validResult, limit, card, cardLimit, LANES, LIST, int } from './songs.js';
+import { songs, board, has, validResult, limit, card, cardLimit, LANES, LIST, int } from './songs.js';
 
 const WORDS = ('FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE ONCA TATU SAPO CIPO MATA RODA ' +
   'BRSA CAJU MILH PIPA REDE BICA VOVO FEBE LAJE JUCA ZECA CHAO POTE MITO GIBI CEIA TOCO FITA CORO SINO TREM').split(' ').filter(w => !['BRSA', 'MILH', 'FEBE'].includes(w));
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXZ', MODES = ['dupla', 'duelo'], POWERS = ['breu', 'corda', 'susto'];
+const PARTS = ['guitarra', 'baixo', 'bateria', 'teclado', 'voz'];      // os de web/js/band.js
 const MAX_ROOMS = 500;
 
 export class Rooms {
@@ -21,14 +22,14 @@ export class Rooms {
     }
   }
 
-  create(conn, name, pic) {
+  create(conn, name, pic, part) {
     if (this.all.size >= MAX_ROOMS) return conn.err('cheio', 'O quintal está lotado. Tente daqui a pouco.');
     const r = { code: this.#code(), phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 5, same: false, players: [], timer: null };
     this.all.set(r.code, r);
-    this.#enter(r, conn, name, pic);
+    this.#enter(r, conn, name, pic, part);
   }
 
-  join(conn, name, code, key, pic) {
+  join(conn, name, code, key, pic, part) {
     const r = this.all.get(String(code).toUpperCase());
     if (!r) return conn.err('sala', 'Não achei essa sala. Confira as quatro letras.');
     const old = key && r.players.find(p => p.key === key);
@@ -41,25 +42,29 @@ export class Rooms {
     }
     if (r.players.length >= 2) return conn.err('cheia', 'Essa sala já tem duas pessoas.');
     if (r.phase !== 'sala') return conn.err('tocando', 'A música já começou. Espere terminar.');
-    this.#enter(r, conn, name, pic);
+    this.#enter(r, conn, name, pic, part);
   }
 
-  #enter(r, conn, name, pic) {
-    const p = { name, pic, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0 };
+  /** part: um instrumento, ou 'auto': guitarra para quem abre a sala, e quem entra fica com o baixo, ou com a guitarra se o baixo já tem dono. Sem ele, guitarra. */
+  #enter(r, conn, name, pic, part) {
+    if (part === 'auto') part = r.players[0] && r.players[0].part !== 'baixo' ? 'baixo' : 'guitarra';
+    const p = { name, pic, part: PARTS.includes(part) ? part : 'guitarra', key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0 };
     r.players.push(p);
     conn.room = r; conn.player = p;
     this.#update(r);
   }
 
+  /** O que a pessoa toca nesta música: a escolha dela fica guardada para a próxima que tiver aquele instrumento. */
+  #part(r, p) { const { id, file } = r.list[r.pos]; return !file && has(id, p.part) ? p.part : 'guitarra'; }
   #update(r) {
     if (r.same) for (const p of r.players) p.diff = r.players[0].diff;      // mesma dificuldade: vale a de quem manda na sala
     r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same,
-      players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, ready: q.ready, online: !!q.conn, have: q.have, total: q.total })) }));
+      players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, part: this.#part(r, q), ready: q.ready, online: !!q.conn, have: q.have, total: q.total })) }));
   }
   /** A música da vez: do projeto, ou a ficha de uma do Estúdio. */
   #now(r, p) {
     const c = r.list[r.pos], own = !!c.file;
-    return { id: c.id, own, ms: own ? c.ms : songs.get(c.id).length_ms, top: p && (own ? cardLimit(c, p.diff, r.lanes) : limit(c.id, p.diff, r.lanes)) };
+    return { id: c.id, own, ms: own ? c.ms : songs.get(c.id).length_ms, top: p && (own ? cardLimit(c, p.diff, r.lanes) : limit(c.id, p.diff, r.lanes, this.#part(r, p))) };
   }
   #list(r, list, pos = 0) {
     r.list = list; r.pos = pos;
@@ -135,6 +140,10 @@ export class Rooms {
         p.diff = m.diff; p.ready = false;
         if (r.same) for (const q of r.players) q.ready = false;
         return this.#update(r);
+      case 'part':                                     // cada pessoa troca só o dela, e só ela confirma de novo
+        if (r.phase !== 'sala' || !PARTS.includes(m.part)) return;
+        p.part = m.part; p.ready = false;
+        return this.#update(r);
       case 'ready':
         if (r.phase !== 'sala') return;
         if (m.on === true && this.#now(r).own && !r.players.every(q => q.have.includes(r.list[r.pos].id))) return conn.err('falta', 'A música ainda não está nos dois aparelhos.');
@@ -159,7 +168,7 @@ export class Rooms {
     r.team = 500;
     for (const p of r.players) Object.assign(p, { loaded: false, state: null, result: null, casts: 0, lastCast: 0, swing: 0 });
     this.#update(r);
-    for (const p of r.players) p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode });
+    for (const p of r.players) p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode, part: this.#part(r, p) });
     r.timer = setTimeout(() => {
       this.#lobby(r);
       for (const p of r.players) p.conn?.err('demora', 'A música demorou demais para carregar em um dos aparelhos.');
@@ -200,10 +209,10 @@ export class Rooms {
 
   #end(r, p, m) {
     if (r.phase !== 'tocando' || p.result) return;
-    const { id, own, ms, top } = this.#now(r, p), where = { song: id, diff: p.diff, lanes: r.lanes }, failed = m.failed === true;
+    const { id, own, ms, top } = this.#now(r, p), where = { song: id, diff: p.diff, lanes: r.lanes, part: this.#part(r, p) }, failed = m.failed === true;
     if (!validResult(m, where, top) || (!failed && Date.now() < r.at + ms - 2500)) return p.conn?.err('placar', 'O placar não bate com a música.');
     p.result = { score: m.score, hits: m.hits, best: m.best, pct: Math.floor(m.hits * 100 / top.notes), failed };
-    if (!own && !failed && r.mode === 'dupla') this.saveScore({ ...where, name: p.name, score: m.score, hits: m.hits, best: m.best }).catch(e => console.error('ranking:', e.message));
+    if (!own && !failed && r.mode === 'dupla') this.saveScore({ ...where, song: board(where), name: p.name, score: m.score, hits: m.hits, best: m.best }).catch(e => console.error('ranking:', e.message));
     if (r.mode === 'duelo' && failed) return this.#finish(r);
     if (r.players.every(q => q.result)) this.#finish(r);
   }
@@ -211,7 +220,7 @@ export class Rooms {
   #finish(r, teamFailed = false) {
     if (r.phase !== 'tocando') return;
     const all = [...r.players, ...(r.left ? [r.left] : [])];
-    const list = all.map(p => ({ name: p.name, pic: p.pic, left: p === r.left, ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
+    const list = all.map(p => ({ name: p.name, pic: p.pic, part: this.#part(r, p), left: p === r.left, ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
     let winner = null;
     if (r.mode === 'duelo' && all.length === 2) {
       const lost = list.findIndex(p => p.left || p.failed);

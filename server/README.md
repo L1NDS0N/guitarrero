@@ -59,21 +59,21 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | Do jogo | Para quê |
 |---|---|
 | `ping {c}` | acertar o relógio, seis vezes ao conectar e a cada 2 s na sala; volta `pong {c, s}`, com `s` em ms desde 1970 |
-| `create {name, pic?}`, `join {name, room, key?, pic?}`, `leave` | sala; `name` tem de 2 a 20 letras; `pic` é a chave de um rosto do jogo (`shared/nomes.json`), nunca uma imagem, e volta em cada pessoa de `players`; desconhecida ou ausente, a tela mostra o primeiro; `key` devolve o lugar de quem caiu há menos de 20 s |
+| `create {name, pic?, part?}`, `join {name, room, key?, pic?, part?}`, `leave` | sala; `part` é o instrumento (`guitarra`, `baixo`...) ou `auto`, em que quem entra fica com o que sobrou; sem ele, guitarra; `name` tem de 2 a 20 letras; `pic` é a chave de um rosto do jogo (`shared/nomes.json`), nunca uma imagem, e volta em cada pessoa de `players`; desconhecida ou ausente, a tela mostra o primeiro; `key` devolve o lugar de quem caiu há menos de 20 s |
 | `set {song?, mode?, lanes?, same?}` | só quem criou; `same` deixa a dificuldade igual à dela para os dois; `mode` é `dupla` ou `duelo` |
-| `diff {diff}`, `ready {on}`, `loaded` | dificuldade de cada um, pronto, música carregada |
+| `diff {diff}`, `part {part}`, `ready {on}`, `loaded` | dificuldade e instrumento de cada um, pronto, música carregada |
 | `state {n, at, score, combo, mult, rock, swing}` | 10 vezes por segundo, ou 5 com a ligação direta; `n` é a ordem, `at` o tempo da música em ms (os dois opcionais) e `swing` é quanto a pessoa puxou o ponteiro até agora |
 | `cast {power}` | `breu`, `corda` ou `susto`, só no duelo |
 | `end {score, hits, misses, best, failed}` | fim da música |
 | `ice` | pede os endereços de STUN e TURN; só com duas pessoas na sala |
 | `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`). `oi {on, f}`: `on`, este aparelho ouve; `f`, filtro de voz (0 a 31, opcional) |
-| `begin {song, diff, lanes}`, `score {name, ...}` | partida solo para o ranking |
-| `top {song, diff, lanes}` | dez primeiros lugares |
+| `begin {song, diff, lanes, part?}`, `score {name, ...}` | partida solo para o ranking; com `part`, o servidor confirma com `begin {part}`, e sem essa resposta o jogo não manda o placar |
+| `top {song, diff, lanes, part?}` | dez primeiros lugares daquele instrumento |
 | `turma {l}` | só na sala da Wi-Fi (`LanHost.java`): as melhores marcas de quem entrou, `[impressão, pontos, %, estrelas, a dois, dia]`, para a outra pessoa. Aqui não passa: pela internet ela vai no canal "arquivos" da ligação direta, e este servidor ignora o recado |
 
 | Do servidor | Para quê |
 |---|---|
-| `room {room, you, key, phase, song, mode, lanes, same, players}` | tudo sobre a sala, a cada mudança |
+| `room {room, you, key, phase, song, mode, lanes, same, players}` | tudo sobre a sala, a cada mudança; `part` de cada pessoa é o que ela vai tocar nesta música (`load` e `result` também o trazem) |
 | `load`, `go {at}` | carregar a música; largada na hora `at` do relógio do servidor |
 | `state`, `team {rock}`, `hurt {power}` | placar da outra pessoa, ponteiro da dupla, feitiço recebido |
 | `ice {turn, servers}`, `rtc` | endereços para a ligação direta; sinalização da outra pessoa |

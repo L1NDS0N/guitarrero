@@ -77,7 +77,7 @@ export async function redo(id, lead, step, signal) {
   return change(id, (song, v) => ({ chart: { ...charts[part], id, ...v.chart.chords?.length && { chords: v.chart.chords } }, gen, hand: false, prev: current(song, v) }), part);
 }
 export const partOf = song => song.part ?? 'guitarra';
-export const partsOf = song => song.parts ?? (song.notes.some(n => n) ? [partOf(song)] : []);
+export const partsOf = song => (Array.isArray(song.parts) ? song.parts : song.parts ? Object.keys(song.parts) : song.notes.some(n => n) ? [partOf(song)] : []);      // nas da casa, parts traz as notas de cada um (parts.js)
 /** Notas de mais instrumentos na mesma música. As de agora continuam valendo. Devolve o que mudou na ficha; missing: os que quase não tocam. */
 export async function addParts(id, want, lead, step, signal) {
   const f = await open(id).catch(() => null);

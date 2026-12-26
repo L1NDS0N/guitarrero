@@ -111,7 +111,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return o.toByteArray();
         }
     }
-    private static int lanes(int n) { return n == 2 || n == 4 || n == 5 ? n : 6; }
+    private static int lanes(int n) { return n >= 2 && n <= 5 ? n : 6; }
 
     /** Instrumento MIDI: a DeviceMidi só é tocada do Android 6 em diante, senão o 5 não acharia as classes dela. */
     @Override public boolean midi() { return Build.VERSION.SDK_INT >= 23 && getPackageManager().hasSystemFeature("android.software.midi"); }

@@ -166,7 +166,7 @@ final class RecordsScreen {
         int n = world() ? 3 : 2;
         for (int i = 0; i < n; i++) { final int k = i; g.button(TABS[i], x + i * (tw + 6), y + 54, tw, 30, tab == i, false, () -> pick(() -> tab = k)); }
         g.button(g.lib.difficulties[diff], x, y + 90, tw, 28, false, false, () -> pick(() -> diff = (diff + 1) % 4));
-        g.button(lanes + " cordas", x + tw + 6, y + 90, tw, 28, false, false, () -> pick(() -> lanes = lanes == 2 ? 4 : lanes == 6 ? 2 : lanes + 1));
+        g.button(lanes + " cordas", x + tw + 6, y + 90, tw, 28, false, false, () -> pick(() -> lanes = lanes == 6 ? 2 : lanes + 1));
         if (tab < 2) g.button(two == 0 ? "Sozinho" : "A dois", x + 2 * (tw + 6), y + 90, tw, 28, false, false, () -> two = 1 - two);
         if (tab == 2) world(x, y + 134, w); else mine(x, y + 134, w);
         g.button("Voltar", vw / 2 - 60, y + 307, 120, 30, false, false, this::back);

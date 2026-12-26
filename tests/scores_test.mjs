@@ -7,7 +7,7 @@ import { limit } from '../server/songs.js';
 
 let seed = 41;
 const rnd = n => ((seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) >> 8) % n, pick = l => l[rnd(l.length)], T = 20813;
-const LANES = [2, 4, 5, 6], dir = new URL('songs/charts/', import.meta.url), notes = [];
+const LANES = [2, 3, 4, 5, 6], dir = new URL('songs/charts/', import.meta.url), notes = [];
 
 /* a impressão das notas e o teto */
 const seen = new Map();

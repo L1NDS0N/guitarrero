@@ -91,6 +91,15 @@ button.rosto:hover { filter: brightness(1.15); }
 #fechar-galeria { justify-self: center; min-width: 200px; }
 #rostos button { width: 100%; }
 #rostos button[aria-pressed="true"] { outline: 4px solid var(--urucum); }
+#salas[open] { display: grid; gap: 12px; }
+#salas p { margin: 0; }
+#salas-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+#salas-lista:empty { display: none; }
+#salas-lista button { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 4px 12px; text-align: left; }
+#salas-lista .rosto { width: 44px; flex: none; }
+#salas-lista span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#salas-lista small { display: block; }
+#salas-lista b { flex: none; font-weight: 400; }
 #online-aviso, #sala-aviso { margin: 0; min-height: 1.35em; color: #7a1f12; }
 #sala { width: min(620px, calc(100vw - 24px)); grid-template-columns: auto 1fr; align-items: center; gap: 8px 14px; text-align: left; }
 #sala h2, #sala ul, #sala p, #sala .botoes { grid-column: 1 / -1; }

@@ -7,9 +7,9 @@ import org.json.JSONObject;
 /** A apresentação, na primeira vez (#86): boas-vindas, treino, a música da pessoa e a primeira partida. Igual a web/js/intro.js.
  *  Textos e notas do treino em shared/apresenta.json. Quem decide se ela aparece é Game, pelo que está guardado em "intro". */
 final class Intro {
-    private static final int LANES = 5, FROM = 400;         // FROM: a primeira nota já aponta no fundo da esteira
-    private static final int[] PINS = {0, 1, 4};
-    private static final String[] PADS = {"L2", "L1", "R1", "R2", "X"};
+    private static final int LANES = 4, FROM = 400;         // FROM: a primeira nota já aponta no fundo da esteira
+    private static final int[] PINS = {0, 1, 3};
+    private static final String[] PADS = {"L2", "L1", "R1", "R2"};
 
     /** O treino: as regras da partida em poucas notas. Cada passo se repete até sair; o ponteiro não anda, e ninguém perde. */
     static final class Lesson {
@@ -208,7 +208,7 @@ final class Intro {
         for (int i = 0; i < l.count(); i++) a.spr((i <= l.at ? "GEM" : "TARGET") + PINS[i], at + i * 29, 11.5f, 28, 21, i == l.at ? 255 : i < l.at ? 200 : 125);
         a.text(l.says(), at + k + 10, 22, size, Art.INK, -1, false, false);
         g.plate(t("train", "skip"), vw - 118, 10, 104, 42, false, this::skip);
-        if (l.mode.equals("pad")) { if (!g.taught()) for (int i = 0; i < LANES; i++) a.text(PADS[i], cx + (i - 2) * 47, 338, 21, 0xffffe6b0, 0, false, true); return; }
+        if (l.mode.equals("pad")) { if (!g.taught()) for (int i = 0; i < LANES; i++) a.text(PADS[i], cx + (i - 1.5f) * 54, 338, 21, 0xffffe6b0, 0, false, true); return; }
         for (int s = 0; s < 2; s++) {
             float[] h = l.hand(s);
             if (h == null) continue;

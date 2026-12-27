@@ -1,0 +1,99 @@
+// A página de android/mao/ no Node, com câmera e trabalhador de mentira: os arquivos que vão no APK, a conversa com Hand.java e a câmera solta no fim.
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const APK = path.resolve(process.argv[2]), WEB = path.resolve('web/assets/mao');
+const must = (ok, what) => { if (!ok) throw new Error(what); }, sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (f, what) => { for (let i = 0; i < 1000; i++) { const v = f(); if (v) return v; await sleep(5); } throw new Error(`não chegou: ${what}; ${JSON.stringify(said.slice(-4))}`); };
+
+const said = [], asked = [], real = fetch;
+globalThis.app = { say: s => said.push(JSON.parse(s)) };
+globalThis.fetch = async url => {
+  if (String(url).startsWith('blob:')) return real(url);
+  const n = path.basename(String(url)), f = [path.join(APK, n), path.join(WEB, n)].find(f => fs.existsSync(f));
+  asked.push(n);
+  must(f && (f.startsWith(APK) || ['motor.wasm', 'modelo.task'].includes(n)), `${n} não está no APK`);
+  return new Response(fs.readFileSync(f), { headers: { 'Content-Type': /js$/.test(n) ? 'text/javascript' : 'application/octet-stream' } });
+};
+class El {
+  constructor() { this.children = []; this.style = { setProperty() {} }; this.classList = { toggle() {} }; this.textContent = ''; this.className = ''; this.hidden = false; }
+  append(...a) { this.children.push(...a); } replaceChildren(...a) { this.children = a; } setAttribute() {} removeAttribute() {}
+  getContext() { return new Proxy({}, { get: () => () => {}, set: () => true }); }
+}
+globalThis.HTMLVideoElement = class extends El {
+  videoWidth = 640; videoHeight = 480;
+  async play() {}
+  requestVideoFrameCallback(f) { setTimeout(() => f(performance.now(), {}), 8); }
+};
+const papel = new El(), quadro = new El();
+globalThis.document = { body: new El(), querySelector: q => q === '.papel' ? papel : quadro, createElement: t => t === 'video' ? new HTMLVideoElement() : new El() };
+Object.assign(globalThis, { OffscreenCanvas: function () {}, innerWidth: 200, innerHeight: 112, devicePixelRatio: 3, requestAnimationFrame: f => setTimeout(f, 16), createImageBitmap: async () => ({ close() {} }) });
+let allowed = true, tracks = [];
+Object.defineProperty(globalThis, 'navigator', { value: { mediaDevices: { getUserMedia: async () => {
+  if (!allowed) throw Object.assign(new Error(), { name: 'NotAllowedError' });
+  const t = { readyState: 'live', stop() { this.readyState = 'ended'; } };
+  tracks.push(t);
+  return { getTracks: () => [t], getVideoTracks: () => [t] };
+} } } });
+let pinch = false, engine = null;
+const hand = x => { const p = Array.from({ length: 21 }, () => [x, 0.5]); p[0] = [x, 0.9]; p[5] = [x - 0.05, 0.6]; p[9] = [x, 0.58]; p[17] = [x + 0.08, 0.65]; p[8] = [x - 0.06, 0.4]; p[12] = [x, 0.35]; p[16] = [x + 0.05, 0.4]; p[4] = pinch && x < 0.5 ? [x - 0.06, 0.42] : [x - 0.2, 0.7]; return p; };
+globalThis.Worker = class {
+  constructor(url) { must(String(url).startsWith('blob:'), 'o trabalhador tem de vir pronto da página'); }
+  async postMessage({ files, t }) {
+    if (!files) return setTimeout(() => this.onmessage?.({ data: { t, hands: [hand(0.3), hand(0.7)] } }), 4);
+    must([files.bundle, files.loader, files.wasm].every(u => u.startsWith('blob:')), `endereço que o trabalhador não alcança: ${files.wasm}`);
+    engine = [(await (await real(files.wasm)).arrayBuffer()).byteLength, files.model.byteLength];
+    await sleep(60);
+    this.onmessage({ data: { ready: 9 } });
+  }
+  terminate() {}
+};
+
+await import(pathToFileURL(path.join(APK, 'mao.js')));
+must(said[0].k === 'pronto' && papel.children.length > 5, 'página pronta');
+run({ k: 'abrir', lanes: 5, fix: 0, on: false });
+await sleep(30);
+must(!tracks.length && !document.body.className, 'a câmera só abre quando a pessoa liga');
+
+allowed = false;
+run({ k: 'tocar', n: 1, lanes: 5, fix: 0 });
+let m = await until(() => said.find(m => m.k === 'aberta'), 'resposta sem permissão');
+must(!m.ok && m.n === 1 && /permiss/.test(m.why), 'câmera negada: ' + JSON.stringify(m));
+
+allowed = true; said.length = 0;
+run({ k: 'tocar', n: 2, lanes: 5, fix: 7 });
+m = await until(() => said.find(m => m.k === 'aberta'), 'câmera aberta');
+const sizes = JSON.parse(fs.readFileSync(path.join(APK, 'arquivos.json')));
+must(m.ok && m.n === 2 && m.fix === 7 && m.lag >= 30 && m.lag < 140, 'câmera pronta: ' + JSON.stringify(m));
+must(engine[0] === sizes['motor.wasm'].size && engine[1] === sizes['modelo.task'].size, 'motor e modelo inteiros: ' + engine);
+must(said.some(m => m.k === 'anda' && m.v > 0) && said.some(m => m.k === 'salvar' && m.on), 'andamento e escolha guardada');
+must(document.body.className === 'jogo' && quadro.width === 600, 'quadrinho');
+pinch = true;
+m = await until(() => said.find(m => m.k === 'e' && m.held), 'beliscão');
+must(m.held === 1 << 2 && m.age >= 0 && m.age < 200, 'indicador esquerdo, pista do meio: ' + JSON.stringify(m));
+pinch = false;
+await until(() => said.at(-1).k === 'e' && said.at(-1).held === 0, 'soltou');
+
+run({ k: 'parar' }); said.length = 0; pinch = true;
+await sleep(80);
+must(!said.length && tracks.at(-1).readyState === 'live', 'parada, não manda nada e segue ligada');
+pinch = false; asked.length = 0;
+run({ k: 'tocar', n: 3, lanes: 4, fix: 7 });
+await until(() => said.find(m => m.k === 'aberta' && m.n === 3 && m.ok), 'de novo');
+must(!asked.length && tracks.length === 2 - 1, 'de novo sem abrir nem baixar outra vez');
+tracks.at(-1).onended();
+must(said.at(-1).k === 'caiu' && !document.body.className, 'câmera que cai avisa');
+
+run({ k: 'tocar', n: 4, lanes: 5, fix: 0 });
+await sleep(5);
+run({ k: 'parar' });                                         // desistiu no meio
+await sleep(200);
+must(!said.some(m => m.n === 4) && tracks.every(t => t.readyState === 'ended'), 'desistir solta a câmera');
+run({ k: 'abrir', lanes: 6, fix: 0, on: true });
+await until(() => said.some(m => m.k === 'salvar'), 'ajuste já ligado');
+run({ k: 'voltar' });
+must(said.at(-1).k === 'sair', 'Voltar sai da tela');
+run({ k: 'fechar' });
+must(tracks.every(t => t.readyState === 'ended'), 'fechar solta a câmera');
+console.log('  ok   página da mão: arquivos do APK, andamento, beliscões e câmera solta');
+process.exit(0);

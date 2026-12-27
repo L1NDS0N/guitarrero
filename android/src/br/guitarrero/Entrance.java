@@ -2,11 +2,14 @@ package br.guitarrero;
 
 /** A entrada da música: a praça, a plateia de costas, a tolda e a cortina que abre. Só imagem; o relógio é o da música. Igual a web/js/entrance.js. */
 final class Entrance {
-    static final int PRE = 2500, OPENS = 2100, QUICK = 600;             // ms: antes de o áudio começar, quando a cortina abre, recomeço
+    static final int OPENS = 2100, QUICK = 600, COUNT = 1200;           // ms: quando a cortina abre, recomeço, contagem
     static final int FULL = 0, AGAIN = 1, NONE = 2, FADE = 3;           // inteira, só a cortina, nada (volta da pausa), menos movimento
+    private static final int[] LONG = {OPENS + 600 + COUNT, COUNT, 0, COUNT};      // cada uma acaba aqui, e só então a primeira nota aparece
     private final Art a;
     private final Hud hud;
     int kind = NONE;
+    double clear;                                                       // instante da música em que a esteira fica livre
+    int pre;                                                            // quanto a entrada corre antes de a música começar
     double skipped = Double.NaN;                                        // instante em que a pessoa pulou, na sala
     // O ponto da cena, depois de at()
     double e;
@@ -15,26 +18,33 @@ final class Entrance {
 
     Entrance(Art a, Hud hud) { this.a = a; this.hud = hud; }
 
+    /** first: a primeira nota; ahead: quanto antes ela aparece no fim da esteira; lead: onde a música soa, o mais tarde que a contagem espera. */
+    void open(int kind, double first, double ahead, int lead) {
+        this.kind = kind; skipped = Double.NaN;
+        clear = Math.min(lead, first - ahead);
+        pre = (int) Math.ceil(Math.max(0, LONG[kind] - clear));
+    }
     private static float soft(double e, double a, double b) { return Hud.soft((e - a) / (b - a)); }
     private static float mix(float a, float b, float k) { return a + (b - a) * k; }
 
     void at(double now) {
         plaza = dark = 0; open = fall = 1; words = true;
-        if (kind == FADE) dark = 1 - soft(now, 0, QUICK);
-        else if (kind == AGAIN) { open = soft(now, 60, QUICK); words = now > QUICK / 2; }
+        e = now + pre;
+        if (kind == FADE) dark = 1 - soft(e, 0, QUICK);
+        else if (kind == AGAIN) { open = soft(e, 60, QUICK); words = e > QUICK / 2; }
         else if (kind == FULL) {
-            e = Math.max(now + PRE, Double.isNaN(skipped) ? 0 : OPENS + now - skipped);
-            plaza = 1 - soft(e, 1820, OPENS); open = soft(e, OPENS, 2900); fall = Hud.clamp((e - 2600) / 700, 0, 1); words = e >= 3200;
+            e = Math.max(e, Double.isNaN(skipped) ? 0 : OPENS + now - skipped);
+            plaza = 1 - soft(e, 1820, OPENS); open = soft(e, OPENS, 2700); fall = Hud.clamp((e - 2200) / 600, 0, 1); words = e >= 2800;
         }
     }
     boolean canSkip() { return plaza > 0 && e < OPENS; }
 
-    /** 3, 2, 1 no fim do silêncio: lead é onde a música soa. */
-    static int countAt(double now, int lead) { return now < lead - 1200 || now >= lead ? 0 : (int) Math.ceil((lead - now) / 400); }
-    void count(double now, int lead) {
-        int n = kind == NONE ? 0 : countAt(now, lead);
+    /** 3, 2, 1 com a esteira ainda vazia. */
+    int countAt(double now) { return kind == NONE || now < clear - COUNT || now >= clear ? 0 : (int) Math.ceil((clear - now) / 400); }
+    void count(double now) {
+        int n = countAt(now);
         if (n == 0) return;
-        float k = (float) ((lead - now) % 400 / 400), s = 74 + 14 * k * k, x = hud.vw / 2, y = hud.H > hud.vw ? hud.H * 0.42f : 150;
+        float k = (float) ((clear - now) % 400 / 400), s = 74 + 14 * k * k, x = hud.vw / 2, y = hud.H > hud.vw ? hud.H * 0.42f : 150;
         a.glow(x, y, 92, 0xff8228, 0.34f);
         a.bit("DISC_ON", x - s / 2, y - s / 2, s, s);
         a.painted("" + n, x, y + 2, s * 0.62f, 0, 0xffffecc4, 0, true);

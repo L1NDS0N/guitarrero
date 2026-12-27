@@ -110,6 +110,7 @@ final class Update {
             StringBuilder s = new StringBuilder();
             for (byte x : md.digest()) s.append(String.format("%02x", x));
             good = s.toString().equals(sum);
+            if (!good) to.delete();                         // antes do recado: quem o lê já não acha o arquivo
             status = good ? "Conferido. O Android vai instalar." : "O arquivo chegou com defeito. Tente de novo.";
         } catch (IOException | NoSuchAlgorithmException | RuntimeException e) { status = "A internet caiu no meio. Tente de novo."; }
         finally { if (!good) to.delete(); busy = false; }

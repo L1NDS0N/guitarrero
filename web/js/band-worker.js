@@ -13,10 +13,10 @@ const DO = {
   piece({ s }) { return sound.piece(s); },
   give({ s, outs }) {                                       // soma o trecho e devolve o que já dá para medir das faixas
     sound.give(s, outs, stems);
-    const was = ready;
-    return share(all(), want, was, ready = sound.until(s));
+    const last = ready;
+    return share(all(), want, last, ready = sound.until(s));
   },
-  hear({ mix, lead, got }) { sound = null; return listen(mix, all(), want, lead, v => postMessage({ v }), got); },
+  hear({ mix, lead, was, got }) { sound = null; return listen(mix, all(), want, lead, v => postMessage({ v }), was, got); },
 };
 onmessage = ({ data }) => {
   try { const out = DO[data.op](data); postMessage({ out }, out instanceof Float32Array ? [out.buffer] : Array.isArray(out) ? out.map(x => x.pcm.buffer) : []); }

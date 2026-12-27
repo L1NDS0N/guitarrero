@@ -133,7 +133,7 @@ final class StudioCheck {
         // Do jeito que a versão 0.20 deixava: sem número, notas piores, e um acorde que a pessoa corrigiu
         JSONObject was = new JSONObject(fresh.toString());
         for (int d = 0; d < 4; d++) { JSONArray l = was.getJSONArray("notes").getJSONArray(d); while (l.length() > 20 + d) l.remove(l.length() - 1); }
-        was.getJSONArray("chords").getJSONArray(1).put(1, "F#dim");
+        was.getJSONArray("chords").getJSONArray(1).put(1, "F#dim"); was.remove("cifra");
         write(new File(dir, "charts/" + id + ".json"), was.toString());
         write(new File(dir, "catalog.json"), "{\"v\":1,\"lead_ms\":2000,\"silence_ms\":2000,\"categories\":[],\"songs\":[{\"id\":\"" + id + "\",\"title\":\"Coco\",\"artist\":\"Zé\",\"category\":\"Minhas músicas\",\"src\":\"coco|1\",\"length_ms\":"
             + x.length + ",\"notes\":[20,21,22,23],\"chart\":\"charts/" + id + ".json\",\"audio\":\"" + id + ".som\"}]}");
@@ -151,7 +151,7 @@ final class StudioCheck {
         must(w.g.redo.of != null, "abrir o cartão das notas");
         w.shot("refazer-antiga");
         Map<String, String> before = all(dir);
-        w.tap(400, 30 + 162); w.step(16);                   // Refazer as notas
+        w.tap(298, 30 + 162); w.step(16);                   // Refazer as notas
         w.shot("refazer-aviso");
         must(!w.g.redo.busy() && all(dir).equals(before), "refez sem avisar");
         w.tap(300, 30 + 262); w.step(16);                   // Deixar como está
@@ -159,7 +159,7 @@ final class StudioCheck {
         w.g.key(Game.Key.BACK); w.step(16);
         must(w.g.screen == Game.Screen.STUDIO && w.g.redo.of == null, "voltar fecha só o cartão");
         w.tap(550, 232); w.step(16);
-        w.tap(400, 30 + 162); w.step(16);
+        w.tap(298, 30 + 162); w.step(16);
         w.tap(500, 30 + 262); w.step(16);                   // Refazer e apagar
         w.shot("refazer-andando");
         w.until(() -> !w.g.redo.busy(), 16, "refazer");
@@ -212,7 +212,7 @@ final class StudioCheck {
         n.step(16); n.tap(300, 87 + 33 + 15);
         n.shot("refazer-lista-640");
         n.tap(420, 232); n.step(16); n.shot("refazer-antiga-640");
-        n.tap(320, 30 + 162); n.step(16); n.shot("refazer-aviso-640");
+        n.shot("refazer-antiga-640"); n.tap(218, 30 + 162); n.step(16); n.shot("refazer-aviso-640");
         n.tap(420, 30 + 262); n.step(16);
         n.until(() -> !n.g.redo.busy(), 16, "refazer a 640"); n.step(16); n.shot("refazer-pronta-640");
         n.tap(320, 30 + 210); n.step(16); n.shot("voltar-aviso-640");
@@ -220,8 +220,45 @@ final class StudioCheck {
         must(chart(cut).equals(was.toString()), "voltar pela tela");
 
         broken(old, cut, id, ear, fresh);
+        chords(old, cut, id, was);
         blank(raw, ear);
         System.out.println("  ok   refazer: igual a importar de novo, volta byte a byte, recorde por mapa, falha e interrupção não perdem nada");
+    }
+
+    /** Só os acordes: as notas, os recordes e o que a pessoa corrigiu ficam. */
+    private static void chords(File old, File dir, String id, JSONObject was) throws Exception {
+        copy(old, dir);
+        Map<String, String> prefs = new HashMap<>();
+        prefs.put("best2/" + id + "/1/4", "5000 4");
+        Check.Phone p = Check.phone(dir, prefs);
+        p.step(16); p.tap(300, 87 + 33 + 15); p.tap(550, 232); p.step(16);
+        Studio.Item x = p.g.studio.list().get(0);
+        must(x.untuned() && p.g.redo.of != null, "acordes antigos reconhecidos");
+        p.tap(502, 30 + 162);                               // Acertar os acordes: sem pergunta, porque nada se perde
+        p.until(() -> !p.g.redo.busy() && !x.untuned(), 16, "acertar os acordes"); p.step(16); p.shot("acordes-prontos");
+        JSONObject got = new JSONObject(chart(dir));
+        must(got.getJSONArray("notes").toString().equals(was.getJSONArray("notes").toString()) && x.rev == 0 && x.gen == 0 && x.back.isEmpty() && "5000 4".equals(prefs.get("best2/" + id + "/1/4")), "acertar os acordes mexeu nas notas ou nos recordes");
+        must(got.getJSONArray("chords").getJSONArray(1).getString(1).equals("F#dim") && got.getJSONArray("mended").getInt(0) == got.getJSONArray("chords").getJSONArray(1).getInt(0), "acorde corrigido se perdeu");
+        must(new Studio(dir).list().get(0).cifra == Studio.CIFRA, "reabrir: os acordes são os novos");
+        // A pessoa corrige outro acorde: fica marcado, e o de antes também
+        Studio s = new Studio(dir);
+        Library.Chart c = new Library.Chart();
+        JSONArray l = got.getJSONArray("chords");
+        c.raw = new Chords(new int[l.length()], new String[l.length()]);
+        for (int i = 0; i < l.length(); i++) { c.raw.ms[i] = l.getJSONArray(i).getInt(0); c.raw.name[i] = i == 3 ? "G5" : l.getJSONArray(i).getString(1); }
+        s.chords(id, c.raw);
+        must(new JSONObject(chart(dir)).getJSONArray("mended").toString().equals("[" + c.raw.ms[1] + "," + c.raw.ms[3] + "]"), "acordes marcados como corrigidos: " + new JSONObject(chart(dir)).optJSONArray("mended"));
+        // Corrigido enquanto o jogo escuta: vale o da pessoa, e nada mais muda
+        copy(old, dir);
+        final Studio t = new Studio(dir);
+        final Studio.Decoder ear = p.decoder();
+        c.raw.name[2] = "Bb7";
+        boolean refused = false;
+        try { t.redoChords(t.list().get(0), new Studio.Decoder() {
+            public Transcriber.Mono decode(File f, Library.Progress q) throws IOException, Transcriber.Refused { return ear.decode(f, q); }
+            public Map<String, JSONObject> band(File f, java.util.List<String> want, JSONObject now, Studio.Says q) throws IOException, Transcriber.Refused { Map<String, JSONObject> m = ear.band(f, want, now, q); t.chords(id, c.raw); return m; }
+        }, v -> true); } catch (Transcriber.Refused e) { refused = e.getMessage().contains("acordes mudaram"); }
+        must(refused && new JSONObject(chart(dir)).getJSONArray("chords").getJSONArray(2).getString(1).equals("Bb7") && t.list().get(0).untuned(), "correção feita no meio se perdeu");
     }
 
     /** Falha de gravação e queda em cada ponto da troca. */

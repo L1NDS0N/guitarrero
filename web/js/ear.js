@@ -4,6 +4,7 @@
 // Repetição, linha do solo, pistas e dificuldades: riff.js.
 import { FIT } from './ear-fit.js';
 import { RATE, RES, easier, findBeats, grid, onsets, percentile, rows, smooth, spectrum, tickAt, timeAt } from './transcribe.js';
+import { CIFRA, cifra, keep } from './cifra.js';
 import { changes, harmony } from './harmony.js';
 import { SPAN, STEP, TONES, heard, levels, line, solos, tones, turns, twins } from './riff.js';
 
@@ -337,9 +338,10 @@ function pace(f, period) {
 /**
  * mix: a gravação; stems: { voz, bateria, baixo, guitarra, teclado? }, tudo mono a 22050 Hz. want: instrumentos pedidos.
  * got: o que já foi medido fora daqui, { beat: rhythm(mix), bands e tones: { faixa: pedaços de measure, na ordem } }; o resultado é o mesmo.
+ * was: os acordes guardados desta música, { chords, mended, beats, cifra }: o que a pessoa corrigiu neles passa para os novos.
  * Devolve { instrumento: notas no formato de shared/README.md, ou null se ele quase não toca }. Erro com .code 'muda'.
  */
-export function listen(mix, stems, want, lead = 0, step = () => {}, got = null) {
+export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, got = null) {
   const parts = (k, v) => (got ? whole(got.bands[k]) : bands(v)), tall = (k, v) => { const p = got?.tones[k]; return p ? { n: p.reduce((n, x) => n + x.n, 0), all: glue(p.map(x => x.all)) } : tones(v, fft); };
   const pcm = { ...stems, guitarra: stems.teclado ? stems.guitarra.map((x, i) => x + stems.teclado[i]) : stems.guitarra }, heard = {}, keys = ['voz', 'bateria', 'baixo', 'guitarra', ...want.includes('teclado') && stems.teclado ? ['teclado'] : []];
   keys.forEach((k, i) => { heard[k] = parts(k, k === 'teclado' ? stems.teclado : pcm[k]); step(0.3 * (i + 1) / keys.length); });
@@ -357,10 +359,11 @@ export function listen(mix, stems, want, lead = 0, step = () => {}, got = null) 
   });
   const end = Math.max(RES * 8, ...Object.values(sets).map(s => (s ? s[3].reduce((n, [t, len]) => Math.max(n, t + len), 0) : 0))), beats = [];
   for (let t = 0; t <= end + RES * 8; t += RES) beats.push(time(t));
-  const chords = changes(harmony(mix, beats.map(b => b - lead)), beats), bars = beats.map((_, i) => i).filter(i => i % 4 === 0);
+  const solo = beats.map((_, b) => acts.solos.some(([a, z]) => b >= a && b < z)), found = cifra({ guitar: pcm.guitarra, bass: stems.baixo, T: guide.T, fft }, beats.map(b => b - lead), solo).map(([t, name]) => [t + lead, name]);
+  const { chords, mended } = was ? keep(found, was, was.cifra ? [] : changes(harmony(mix, was.beats.map(b => b - lead)), was.beats)) : { chords: found }, bars = beats.map((_, i) => i).filter(i => i % 4 === 0);
   for (const k of want) {
     const all = sets[k];
-    out[k] = all && { v: 1, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), voice: acts.voice.map(s => s.map(t => Math.round(t * 1000 / FPS) + lead)), notes: all.map(s => rows(s, all[3][all[3].length - 1][0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), chords };
+    out[k] = all && { v: 1, cifra: CIFRA, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), voice: acts.voice.map(s => s.map(t => Math.round(t * 1000 / FPS) + lead)), notes: all.map(s => rows(s, all[3][all[3].length - 1][0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), chords, ...mended?.length && { mended } };
   }
   step(1);
   return out;

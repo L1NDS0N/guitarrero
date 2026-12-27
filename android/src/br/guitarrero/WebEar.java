@@ -37,6 +37,7 @@ final class WebEar {
     private final ViewGroup in;
     private final File sound, nets;
     private final List<String> want;
+    private final JSONObject was;
     private final Studio.Says says;
     private final Desk desk;
     private final CountDownLatch end = new CountDownLatch(1);
@@ -48,7 +49,7 @@ final class WebEar {
     /** O resto do aplicativo: se há alguém na esteira agora, e onde guardar o tempo que levou. */
     interface Desk { boolean playing(); void took(String text); }
 
-    private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, Studio.Says says, Desk desk) { this.desk = desk; this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; }
+    private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Says says, Desk desk) { this.was = was; this.desk = desk; this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; }
 
     static boolean able(Activity a) {
         ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
@@ -57,8 +58,8 @@ final class WebEar {
     }
 
     /** null: não deu para separar neste aparelho agora. Chame fora da thread da tela. */
-    static Map<String, JSONObject> hear(Activity act, ViewGroup in, File sound, File nets, List<String> want, Studio.Says says, Desk desk) throws Transcriber.Refused, IOException {
-        WebEar e = new WebEar(act, in, sound, nets, want, says, desk);
+    static Map<String, JSONObject> hear(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Says says, Desk desk) throws Transcriber.Refused, IOException {
+        WebEar e = new WebEar(act, in, sound, nets, want, was, says, desk);
         act.runOnUiThread(e::open);
         try { if (!e.end.await(20, TimeUnit.MINUTES)) Log.w(TAG, "ouvido: demorou demais"); }
         catch (InterruptedException x) { Thread.currentThread().interrupt(); e.stopped = true; }
@@ -80,7 +81,7 @@ final class WebEar {
         web.getSettings().setAllowContentAccess(false);
         web.setFocusable(false);
         web.addJavascriptInterface(new Object() {
-            @JavascriptInterface public String job() throws JSONException { return new JSONObject().put("want", new JSONArray(want)).put("lead", Studio.LEAD).toString(); }
+            @JavascriptInterface public String job() throws JSONException { return new JSONObject().put("want", new JSONArray(want)).put("lead", Studio.LEAD).put("was", was == null ? JSONObject.NULL : was).toString(); }
             @JavascriptInterface public boolean at(double v, String text) { if ((int) (v * 10) != tenth) Log.i(TAG, "OUVIDO " + (tenth = (int) (v * 10)) * 10 + "% " + text); if (!stopped && !says.at((float) v, text)) { stopped = true; end.countDown(); } return !stopped; }
             @JavascriptInterface public boolean playing() { return desk.playing(); }
             @JavascriptInterface public void took(String text) { desk.took(text); }

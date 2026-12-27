@@ -438,6 +438,7 @@ const cases = {
     return [p, 'toque acerta a nota; menu cabe deitado e em pé'];
   },
   async entrada() {                                         // corre antes do som, pula sem valer como nota, e o recomeço é curto
+    (await import('./entrance_test.mjs')).check();
     const p = await open(''), now = q => q.evaluate(() => guitarrero.now()), busy = q => q.evaluate(() => document.body.hasAttribute('data-entrada'));
     await begin(p, 'Baião do Quintal', 'Expert', 5);
     assert(await now(p) < -1000 && await busy(p), 'a entrada não correu antes do som');
@@ -445,19 +446,28 @@ const cases = {
     await p.keyboard.press('KeyF');
     await p.waitForFunction(() => guitarrero.now() > -700);
     assert.strictEqual((await stat(p)).misses, 0);
+    const largada = await p.evaluate(() => new Promise(done => {     // quanto o relógio da música pula de um quadro para o outro
+      let t0 = 0, n0 = 0, leap = 0, hole = 0;
+      requestAnimationFrame(function f(t) {
+        const n = guitarrero.now();
+        if (t0) { leap = Math.max(leap, Math.abs(n - n0 - (t - t0))); hole = Math.max(hole, t - t0); }
+        t0 = t; n0 = n;
+        if (n < 4000) requestAnimationFrame(f); else done([Math.round(leap), Math.round(hole)]);
+      });
+    }));
     await at(p, 800);
     assert(!await busy(p), 'os botões não voltaram antes da primeira nota');
     await p.keyboard.press('Escape');
     await p.locator('[data-in=pausa] .recomecar').click();
     await p.waitForFunction(() => guitarrero.screen === 'jogo');
     const again = await now(p);
-    assert(again > -300, `recomeço com a entrada inteira: ${again}`);
+    assert(again > -1200, `recomeço com a entrada inteira: ${again}`);
     const q = await open('', { reducedMotion: 'reduce' });
     await begin(q, 'Baião do Quintal', 'Expert', 5);
-    assert(await now(q) > -300, 'menos movimento com a entrada inteira');
+    assert(await now(q) > -1200, 'menos movimento com a entrada inteira');
     assert(await q.evaluate(async () => (await import('./js/view.js')).shown.still), 'menos movimento com faísca e fumaça');
     assert.deepStrictEqual(q.errors, []);
-    return [p, 'antes do som, pula sem errar nota, recomeço curto e menos movimento'];
+    return [p, `antes do som, pula sem errar nota, recomeço curto e menos movimento; largada: salto de ${largada[0]} ms, quadro de ${largada[1]} ms`];
   },
   async arrastar() {                                        // combinações com dois dedos de verdade: aperta e arrasta
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });

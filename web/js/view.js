@@ -113,9 +113,11 @@ function ribbon(c, x, za, zb, col, a) {
   trap(c, x - 1.6, x + 1.2, za, zb, `rgba(255,255,255,${a * 0.42})`);
 }
 
+/** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
+export const ahead = (diff, speed) => APPROACH[diff] / speed;
 export function drawBoard(c, p, chart, now, speed) {
   const tint = shown.tint ? boardColor(chords, now) : null;
-  const n = p.lanes, lw = LANE_W[n], half = lw * n / 2, appr = APPROACH[p.diff] / speed, pick = PICK[n];
+  const n = p.lanes, lw = LANE_W[n], half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
   const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
   scroll += Math.max(0, now - lastNow) / appr * 443;
   lastNow = now;

@@ -120,6 +120,39 @@ static void upset(void) {                      // fim de jogo no meio de tudo: t
 	}
 }
 
+// Os momentos da turma: no solo ele frita, no solo vocal larga o violão, tudo sem tranco; e música rápida não agita mais que a lenta
+static int step_of(const P3 *a, const P3 *b) { int x = a->x - b->x, y = a->y - b->y, z = a->z - b->z; return isqrt(x * x + y * y + z * z); }
+static int shake(SceneState s, int bpm) {      // quanto as cabeças andam por segundo, em média
+	P3 was[8];
+	int sum = 0;
+	scene_reset(0);
+	for (int t = 0; t < 3900; t++) {
+		s.beat = t * bpm / 3600 * 4096 + t * bpm % 3600 * 4096 / 3600; s.playing = 1; frame_dt = 1;
+		gfx_begin(); scene_draw(&s);
+		for (int i = 0; i < 8; i++) { if (t >= 300) sum += step_of(&crown[i], &was[i]); was[i] = crown[i]; }
+	}
+	return sum / 8 / 60;
+}
+static void turns(void) {
+	int worst = 0, seen = 0;
+	P3 was = {0};
+	scene_reset(0);
+	for (int t = 0; t < 60 * 60; t++) {            // 15 s de cada: tocando, solo, tocando, solo vocal, com sustos no meio
+		int part = t / 900 % 4, s = t % 900;
+		SceneState st = {.mult = 3, .playing = 1, .beat = t * 4096 / 50, .solo = part == 1, .lead = part == 3, .sing = 1, .scared = t > 2700 && s > 600 && s < 660};
+		int f0 = fry, l0 = loose;
+		frame_dt = 1; gfx_begin(); scene_draw(&st);
+		CHECK(abs(fry - f0) <= 110 && abs(loose - l0) <= 90, "tranco: %d %d", fry - f0, loose - l0);
+		CHECK(!fry || !loose, "fritando sem o violao");
+		if (s == 300) { CHECK(fry == (part == 1 ? 4096 : 0) && loose == (part == 3 ? 4096 : 0), "parte %d: %d %d", part, fry, loose); seen++; }
+		if (t && !st.scared && step_of(&crown[0], &was) > worst) worst = step_of(&crown[0], &was);
+		was = crown[0];
+	}
+	int slow = shake((SceneState) {.mult = 4, .sing = 1}, 55), fast = shake((SceneState) {.mult = 4, .sing = 1}, 100);      // o passo vai de 50 a 100 por minuto (web/js/acts.js)
+	printf("turma: cabecas andam %d a %d por segundo; maior passo do cantor num quadro %d\n", slow, fast, worst);
+	CHECK(seen == 4 && worst < 30 && fast < 110, "turma agitada: %d %d", worst, fast);
+}
+
 static void photos(const char *dir, const char *name, int step_) {
 	int k = 0, seen = 0, n = 0;
 	while (k < NF && strcmp(fam[k].n, name)) k++;
@@ -161,6 +194,7 @@ int main(int c, char **v) {
 	CHECK(memcmp(one, two, sizeof(one)), "sementes diferentes, mesma ordem");
 	steps();
 	upset();
+	turns();
 	puts(fail ? "cena: FALHOU" : "cena: OK");
 	return fail;
 }

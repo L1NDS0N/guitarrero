@@ -77,6 +77,7 @@ final class Rules {
     final int[] cord;                                       // o que aconteceu por último em cada corda (Cords) e quando
     final double[] cordAt;
     Note armed, glide;                                      // glide: chegada do slide, ou segunda nota da ligada, que está na mão
+    boolean stick, bare;                                    // sala com setas: stick, aponta com o manche; bare, teclado e MIDI, em que a seta não pede nada
     private final boolean[] swiped = new boolean[12];       // por lado, as quatro direções de Thumbs e, depois, meia volta e volta inteira; só depois de apertar
     /** Pino que saiu da esteira arrastado (ok) ou que escapou da mão: só para desenhar. */
     static final class Gone { int l, dir; boolean ok; double t; }
@@ -144,7 +145,7 @@ final class Rules {
         if (n.to != null && n.to.st == 0) glide = n.to;
         score += 50L * (n.worth > 0 ? n.worth : chord) * mult();
         if (n.worth > 2 || chord > 2) bigAt = now;
-        if (n.pull != null && !n.soft) fly(n, true);
+        if (n.pull != null && !n.soft && !bare) fly(n, true);
         rock(spOn ? 24 : 11);
         on.hit();
         if ((n.flags & SP_END) != 0) {
@@ -186,7 +187,7 @@ final class Rules {
             armed = null; pulled = t; java.util.Arrays.fill(swiped, false);
             if (!n.soft) late(n);
             else { if (diff < 2) sp = Math.min(SP_MAX, sp + SP_MAX / 16.0); fly(n, true); }      // no Difícil e no Expert é só enfeite, para o ranking não dar vantagem a quem toca na tela
-        } else if (bad || t - n.at > DRAG) { armed = null; java.util.Arrays.fill(swiped, false); if (!n.soft) slip(n); }
+        } else if (bad && !stick || t - n.at > (stick ? Thumbs.AIM : DRAG)) { armed = null; java.util.Arrays.fill(swiped, false); if (!n.soft) slip(n); }
     }
     /** Valeu só agora, no fim do gesto: a nota longa conta desde o aperto. */
     private void late(Note n) { hit(n); if (n.sus > 0) frac += Math.max(0, Math.min(now, n.ms + n.sus) - n.at) * 50 * mult(); }
@@ -287,7 +288,7 @@ final class Rules {
             if (n == glide && n.tie != Thumbs.HAMMER || n.cut) { if (n.got >= 0 && (n.tie > 0 || t >= n.ms)) hit(n); else covered |= n.mask; continue; }      // soltar e apertar de novo não vale, e também não é aperto à toa
             boolean ok = true;
             for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0 && fresh[l] < 0) ok = false;
-            if (ok && (n.pull != null || n.moon > 0)) arm(n); else if (ok) hit(n); else covered |= n.mask;
+            if (ok && (n.pull != null || n.moon > 0) && !bare) arm(n); else if (ok) hit(n); else covered |= n.mask;
         }
         drag(t);
         while (first < notes.length && notes[first].st != 0) first++;

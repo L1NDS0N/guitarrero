@@ -51,6 +51,9 @@ for (const c of charts) for (const off of [-1250, 0, 730]) {       // a mesma m�
   other.notes[3] = other.notes[3].filter(() => ++i % 9).map(n => [n[0] + off + (i++ % 5) * 6 - 12, ...n.slice(1)]);
   const got = align(c, other); assert(got !== null && Math.abs(got - off) <= 12, `alinhar: ${off} deu ${got}`); }
 for (const c of charts) for (const o of charts) if (c !== o) assert.strictEqual(align(c, o), null, 'músicas diferentes casaram');
+{ const c = copy(charts[0]), good = [[c.notes[3][0][0], c.notes[3][1][0], 1, -2]];             // as marcas dos gestos vão junto e andam com as notas; torta, não vai nenhuma
+  c.moves = good; const k = cleanChart(c, card(c)); assert.deepStrictEqual(k.moves, good); assert.deepStrictEqual(shift(k, 100, 72000).moves, [[good[0][0] + 100, good[0][1] + 100, 1, -2]]);
+  for (const bad of [[[5, 1, 1, 2]], [[1, 5, 9, 2]], [[1, 5, 1, '2']], 'x']) assert(!('moves' in cleanChart({ ...c, moves: bad }, card(c)))); }
 { const k = cleanChart(copy(charts[0]), card(charts[0])), t = k.notes[3][0][0]; assert.strictEqual(shift(k, 100, 72000).notes[3][0][0], t + 100); assert.strictEqual(shift(k, -t - 1, 72000), null); assert.strictEqual(shift(k, 0, 9000), null); }
 { // marcas da turma: vão quando o canal abre, só com o campo combinado, e recado desconhecido não derruba nada
   const p = pair(), l = [['0123456789abcdef01234567', 900, 80, 3, 0, 0]]; p.from.on = t => { if (t === 'open') p.from.tell([l, l]); };

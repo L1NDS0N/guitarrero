@@ -62,7 +62,7 @@ export class Maos {
     this.#screen('fora');
   }
   get live() { return this.camera.live; }
-  get signs() { return this.mode === 'libras'; }
+  get signs() { return this.mode === 'libras' && !this.on.room?.(); }      // na sala, a mão é sempre a pinça
 
   #screen(name, text) {
     this.name = name;

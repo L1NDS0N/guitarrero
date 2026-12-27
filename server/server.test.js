@@ -442,3 +442,26 @@ test('turma de três: um ponteiro de todos, a queda de uma pessoa não acaba, e 
   assert.deepStrictEqual([r.team, r.failed, r.players.map(p => p.place)], [N * 100, false, [1, 1, 3]]);
   bye(all);
 });
+
+test('setas da sala: só quem criou escolhe, cada um diz com o que toca, e a largada leva o combinado', async () => {
+  const { a, b } = await pair('duelo', false);
+  b.say({ t: 'set', arrows: 'sem' }); a.say({ t: 'set', arrows: 'muitas' }); a.say({ t: 'set', arrows: 'com' });
+  assert.strictEqual((await b.get('room', m => m.arrows !== 'cada')).arrows, 'com');
+  a.say({ t: 'way', way: 'manche' }); b.say({ t: 'way', way: 'pinça' }); b.say({ t: 'way', way: 'outro' });
+  assert.deepStrictEqual((await a.get('room', m => m.players[1].way)).players.map(p => p.way), ['manche', 'outro']);
+  a.say({ t: 'ready', on: true }); await b.get('room', m => m.players[0].ready); b.say({ t: 'way', way: 'toque' });
+  assert((await b.get('room', m => m.players[1].way === 'toque')).players[0].ready, 'trocar de aparelho não desfaz o Pronto dos outros');
+  b.say({ t: 'ready', on: true });
+  assert.deepStrictEqual([(await a.get('load')).arrows, (await b.get('load')).arrows], ['com', 'com']);
+  a.ws.close(); b.ws.close();
+});
+
+test('no celular, polegares ou a mão: só quem criou escolhe, e a largada leva o combinado', async () => {
+  const { a, b } = await pair('dupla', false);
+  b.say({ t: 'set', hands: 'dedos' }); a.say({ t: 'set', hands: 'pé' }); a.say({ t: 'set', hands: 'mao' });
+  assert.strictEqual((await b.get('room', m => m.hands !== 'cada')).hands, 'mao');
+  a.say({ t: 'way', way: 'mao' }); await b.get('room', m => m.players[0].way === 'mao');
+  a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true });
+  assert.deepStrictEqual([(await a.get('load')).hands, (await b.get('load')).hands], ['mao', 'mao']);
+  a.ws.close(); b.ws.close();
+});

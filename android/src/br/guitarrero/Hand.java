@@ -55,7 +55,7 @@ final class Hand {
     synchronized void adjust(int lanes) { adjusting = true; air = null; ask("k", "abrir", "lanes", lanes, "fix", fix, "offset", Integer.parseInt(host.load("offset", "0")), "on", on, "mode", mode(), "known", new JSONArray(list(known()))); }
     private static java.util.List<Integer> list(int[] a) { java.util.List<Integer> l = new java.util.ArrayList<>(); for (int x : a) l.add(x); return l; }
     /** Prepara a partida: quando air aparece, a câmera está lendo. Se não der, sai why. */
-    synchronized void play(int lanes) { air = null; why = null; at = next = 0; text = "Ligando a câmera..."; ask("k", "tocar", "n", ++turn, "lanes", lanes, "fix", fix, "mode", mode()); }
+    synchronized void play(int lanes, boolean signs) { air = null; why = null; at = next = 0; text = "Ligando a câmera..."; ask("k", "tocar", "n", ++turn, "lanes", lanes, "fix", fix, "mode", signs ? "libras" : "pinca"); }
     /** O sinal que vem aí, em pistas. */
     synchronized void next(int mask) { if (mask != next && air != null) ask("k", "vez", "mask", next = mask); }
     /** Fim da partida: a câmera fica ligada, para a próxima começar logo. */
@@ -89,7 +89,7 @@ final class Hand {
                 JSONObject m = new JSONObject(s);
                 switch (m.getString("k")) {
                     case "pronto": loaded = true; if (first != null) wire.run(first); first = null; break;
-                    case "salvar": on = m.getBoolean("on"); fix = m.getInt("fix"); save(); break;
+                    case "salvar": if (adjusting) on = m.getBoolean("on"); fix = m.getInt("fix"); save(); break;
                     case "modo": signs = m.getString("mode").equals("libras"); save(); break;
                     case "aprendeu":
                         JSONArray l = m.getJSONArray("known");

@@ -75,7 +75,7 @@ final class DrillScreen {
         d.tick(dt, held, 0, 0, lean, star);
         if (d.over()) { done = d.lesson; see("li." + done.optString("id")); stop(); return; }
         Board b = g.board;
-        if (shown != d.play) { shown = d.play; b.reset(); b.moons = new Moons(shown.notes, d.chart.beats, d.chart.bar, Drill.LANES); b.moons.on = b.moons.touch; }
+        if (shown != d.play) { shown = d.play; b.reset(); b.moons = new Moons(shown.notes, d.chart.beats, d.chart.bar, Drill.LANES, null); b.moons.on = b.moons.touch; }
         g.rules = d.play;
         if (b.moons.touch) b.moons.curl(d.stage == Drill.SEE ? d.curl[0] : left, d.stage == Drill.SEE ? d.curl[1] : right);
         b.moons.step(d.now);

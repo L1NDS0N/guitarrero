@@ -167,6 +167,9 @@ public final class Check {
         }
         public String install(File f) { try { installed = Files.readAllBytes(f.toPath()); } catch (IOException e) { throw new RuntimeException(e); } f.delete(); return refuse; }
         final List<String> logs = new ArrayList<>(); String copied = "";
+        final List<Job> jobs = new java.util.concurrent.CopyOnWriteArrayList<>(); final List<String> told = new java.util.concurrent.CopyOnWriteArrayList<>();      // o que Away mostraria com o jogo fora da tela
+        public void begin(Job j) { must(!jobs.contains(j), "o mesmo trabalho duas vezes"); jobs.add(j); }
+        public void end(Job j, String title, String text) { must(jobs.contains(j), "acabou sem começar"); told.add(title == null ? "" : title + " | " + text); jobs.remove(j); }
         public void log(String s) { logs.add(s); }
         final File safe = vault; public File vault() { return safe; }
         File ears; public File ears() { return ears; }
@@ -1312,11 +1315,15 @@ public final class Check {
         spoil[0] = true;
         p.tap(450, 317); p.until(() -> p.g.up.status.startsWith("O arquivo chegou com defeito"), 16, "arquivo adulterado");
         must(p.installed == null && !new File(p.cache(), "guitarrero.apk").exists(), "arquivo adulterado não pode ser instalado");
+        p.until(() -> p.jobs.isEmpty() && p.told.size() == 1, 16, "avisar que não deu");
+        must(p.told.get(0).startsWith("A atualização não deu certo | O arquivo chegou com defeito"), "aviso: " + p.told);
         spoil[0] = false; p.refuse = Game.Host.OTHER_KEY;
         p.tap(450, 317); p.until(() -> p.g.up.status.equals(Game.Host.OTHER_KEY), 16, "outra assinatura");
         p.refuse = null; p.installed = null;
         p.tap(450, 317); p.until(() -> p.installed != null, 16, "instalar");
         must(java.util.Arrays.equals(p.installed, apk), "arquivo entregue ao Android");
+        p.until(() -> p.jobs.isEmpty(), 16, "fim do trabalho");
+        must(p.told.get(2).isEmpty(), "quem conta que instalou é o Android: " + p.told);
         p.tap(400, 270); must(p.page.endsWith("/releases/latest"), "página: " + p.page);
         p.tap(140, 317); must(p.g.screen == Game.Screen.MENU, "Depois volta ao menu");
         p.shot("menu-atualizar");
@@ -1697,6 +1704,7 @@ public final class Check {
                 case "marcas": ScoresCheck.rules(new File(new File(a[3]).getParentFile(), "marcas.json"), new File("tests/songs/charts")); ScoresCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
+                case "fora": AwayCheck.run(new File(a[3]).getParentFile()); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "faixas": TracksCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;

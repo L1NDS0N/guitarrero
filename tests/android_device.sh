@@ -66,12 +66,44 @@ MARCA=.
 # Do Android 8 em diante, com internet, os instrumentos são separados no próprio aparelho: no emulador demora, e conta como falha se cair no jeito antigo
 rede=$(sed -nE 's/.*"(https:\/\/raw[^"]*)".*/\1/p' android/src/br/guitarrero/Nets.java)guitarra.net; separa=1; limite=60
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 26 ] && { limite=480; curl -sfIL -m 20 --retry 4 --retry-all-errors -o /dev/null "$rede" && separa=2; }
+sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+painel() { if [ "$sdk" -ge 24 ]; then adb shell cmd statusbar "$1" >/dev/null; else adb shell service call statusbar "$([ "$1" = collapse ] && echo 2 || echo 1)" >/dev/null; fi; sleep 2; }
+aperta() { # toca no meio do que tem este texto ou nome na tela. O Android 5 não lê o painel: lá, toca na primeira notificação
+  [ "$sdk" -ge 23 ] || { adb shell input tap $((H / 2)) $((W * 15 / 100)); return; }
+  local n; for _ in 1 2 3; do adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1; n=$(adb exec-out cat /sdcard/tela.xml 2>/dev/null | tr '>' '\n' | grep -aiE "(text|resource-id)=\"[^\"]*($1)" | tail -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ -n "$n" ] && break; sleep 1; done
+  [ -n "$n" ] || { echo "       não achei '$1' na tela: $(adb exec-out cat /sdcard/tela.xml 2>/dev/null | tr '>' '\n' | grep -aoE ' text="[^"]+"' | head -12 | tr '\n' ' ')"; return 1; }
+  adb shell input tap $(echo "$n" | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
+}
+servico() { adb shell dumpsys activity services $P | tr -d '\r' | grep -E 'isForeground=true'; }
+[ "$sdk" -ge 23 ] || { adb shell input keyevent HOME; sleep 3; adb shell input tap $((H * 86 / 100)) $((W * 88 / 100)); sleep 2; }      # o Android 5 abre com uma apresentação animada (OK embaixo, à direita), e com ela a tela não pode ser lida
+# A conversão inteira com o jogo fora da tela (#123): o serviço segura o processo, a notificação mostra o andamento e o aviso conta o fim
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es estudio na-gruta-do-rei-da-montanha >/dev/null; ini=$SECONDS
+if [ "$sdk" -ge 33 ]; then sleep 6; foto permissao; aperta permission_allow_button && ok "avisar: a permissão é pedida ao começar" || no "a permissão de avisar não foi pedida"; sleep 1; fi
+adb shell input keyevent HOME
+espera '^FORA estudio' 15; [ "$sdk" -lt 33 ] || sleep 2; s=$(servico)
+[ -n "$s" ] && ok "fora da tela: serviço em primeiro plano" || { no "fora da tela: sem serviço"; adb shell dumpsys activity services $P | head -40; adb logcat -d -v time | grep -aE 'segundo plano|ForegroundService|ActivityManager.*guitarrero' | tail; }
+[ "$sdk" -lt 34 ] || { echo "$s" | grep -qE 'types=(0x)?0*1\b' && ok "tipo do serviço declarado" || no "tipo do serviço: $s"; }
+adb shell dumpsys power | grep -a 'guitarrero:trabalho' >/dev/null && ok "fora da tela: o processador fica acordado" || no "fora da tela: o processador pode dormir"
+adb logcat -d -v time -s Guitarrero:V | grep -aE 'FORA|AVISO|ESTUDIO|segundo plano' | cut -c7-160 | sed 's/^/       /'
+painel expand-notifications; foto notificacao; painel collapse
 if espera '^ESTUDIO ' $limite; then
+  espera '^FORA fim' 10; sleep 2
+  log | grep -q '^AVISO Música pronta para tocar' && [ -z "$(servico)" ] && ok "fora da tela: acabou, avisou e soltou o serviço" || { no "fora da tela: fim sem aviso, ou serviço preso"; log | grep -aE '^(FORA|AVISO|ERRO)'; }
+  painel expand-notifications; foto notificacao-pronta
+  aperta 'sica pronta para tocar' && espera '^FPS .*STUDIO' 25 && foto notificacao-toque && ok "o toque no aviso abre o Estúdio" || { no "o toque no aviso não abriu o Estúdio"; log | grep -a '^FPS' | tail -2; }
+  caiu 'fora da tela'
   echo "       converteu em $((SECONDS - ini)) s"; log | grep -a '^OUVIDO\|^ouvido' | sed 's/^/       /'
   read -r _ id facil _ _ expert ms gen < <(log | grep '^ESTUDIO ' | tail -1)
   [ "$expert" -ge 260 ] && [ "$expert" -le 330 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 70000 ] && [ "$ms" -le 78000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
   [ "$gen" -ge $separa ] && ok "estúdio: $([ "$gen" = 2 ] && echo "instrumentos separados no aparelho" || echo "banda toda junta")" || no "estúdio: caiu no gerador antigo"
+  if [ $separa = 2 ]; then                                  # Parar, e fechar o jogo no meio
+    MARCA=.; fazer() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es ir "'instrumento $id'" >/dev/null; sleep 7; canto -100 166; sleep 2; adb shell input keyevent HOME; espera '^FORA instrumento' 10 || no "fazer outro instrumento fora da tela"; }
+    fazer; painel expand-notifications; foto notificacao-parar; aperta Parar; espera '^FORA fim' 40 && log | grep -q '^PARAR instrumento' && ! log | grep -q '^AVISO' && ok "Parar na notificação para o trabalho" || { no "Parar na notificação"; log | grep -aE '^(FORA|AVISO|PARAR|OUVIDO)' | tail -5; }
+    painel collapse
+    fazer; t=$(adb shell am stack list | tr -d '\r' | grep -oE "taskId=[0-9]+: $P/" | grep -oE '[0-9]+' | head -1); adb shell am stack remove "$t"
+    espera '^AVISO O jogo foi fechado antes de acabar' 15 && sleep 1 && [ -z "$(servico)" ] && ok "fechar o jogo para o trabalho e avisa" || { no "fechar o jogo no meio (tarefa $t)"; log | grep -aE '^(FORA|AVISO|ERRO)' | tail -5; servico; adb logcat -d -v time | tr -d '\r' | grep -a 'Activity.*guitarrero' | cut -c7-240 | tail; }
+    painel collapse; caiu 'parar e fechar'
+  fi
   robo "$id" 5 14
 else no "estúdio não converteu em $limite s"; adb logcat -d -v time -s Guitarrero:V | grep -av 'FPS' | cut -c7-240 | tail -30; adb logcat -d -v time | grep -ai 'chromium\|cr_\|lowmemory' | cut -c7-240 | tail -20; foto estudio-parado; fi
 
@@ -102,6 +134,13 @@ adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivit
 espera '^INSTALAR -1 ' 30 && log | grep -q '^REINSTALAR null' && ok "atualização: o Android pede a confirmação" || { no "a atualização não chegou ao Android"; adb logcat -d -v raw -s Guitarrero:V | grep -E 'INSTALAR|instalar|ERRO' | tail -5; }
 sleep 3; foto instalar; caiu 'atualização'
 adb shell input keyevent BACK; sleep 1
+# Com o jogo fora da tela o Android não abre janela: vem um aviso, e a janela espera a pessoa voltar
+adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --ez reinstalar true --ei espera 6000 >/dev/null; sleep 4; adb shell input keyevent HOME
+if espera '^AVISO Versão nova baixada' 40; then
+  painel expand-notifications; foto instalar-aviso; aperta 'nova baixada'; sleep 5; foto instalar-volta
+  adb shell dumpsys activity activities | tr -d '\r' | grep -iE 'resumed.*packageinstaller|resumed.*InstallStart|Focused.*packageinstaller' >/dev/null && ok "atualização fora da tela: o toque no aviso abre a confirmação" || { no "atualização fora da tela: sem confirmação"; adb shell dumpsys activity activities | grep -i resumed | head -5; }
+else no "atualização fora da tela: sem aviso"; adb logcat -d -v raw -s Guitarrero:V | grep -E 'INSTALAR|AVISO|ERRO' | tail -5; fi
+painel collapse; adb shell input keyevent BACK; sleep 1; caiu 'atualização fora da tela'
 
 MARCA='^PLAY na-gruta'
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu

@@ -96,7 +96,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             game.auto = i.getBooleanExtra("auto", false);
             game.open(i.getStringExtra("song"), i.getIntExtra("diff", 3) & 3, lanes(i.getIntExtra("lanes", 6)), 1);
         }
-        if (i.getBooleanExtra("reinstalar", false)) new Thread(() -> {      // teste: instala a si mesmo, com a confirmação do Android
+        if (b == null) visit(i);
+        if (i.getBooleanExtra("reinstalar", false)) new Thread(() -> {      // teste: instala a si mesmo, com a confirmação do Android; espera: dá tempo de sair do jogo
+            SystemClock.sleep(i.getIntExtra("espera", 0));
             File f = new File(getCacheDir(), "reinstalar.apk");
             try (InputStream in = new java.io.FileInputStream(getPackageCodePath()); java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(bytes(in)); }
             catch (IOException e) { Log.w(TAG, "ERRO " + e); return; }
@@ -123,8 +125,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override protected void onStop() { super.onStop(); if (midiOff != null) midiOff.run(); midiOff = null; }      // fora do jogo, o instrumento fica livre para os outros
     private DeviceMotion motion;
     @Override public void motion(boolean on) { motion.listen(on); }
-    @Override protected void onPause() { super.onPause(); motion.listen(false); if (micTo == null) { game.pause(); game.hand.close(); } sound.ambience(false); }
-    @Override protected void onDestroy() { super.onDestroy(); stopLoop(); game.close(); sound.release(); }
+    @Override protected void onPause() { super.onPause(); motion.listen(false); if (micTo == null) { game.pause(); game.hand.close(); } sound.ambience(false); Away.seen(this, false); }
+    @Override protected void onResume() {
+        super.onResume();
+        Away.seen(this, true);
+        Intent ask = Installed.ask;                         // a versão nova chegou com o jogo fora da tela
+        Installed.ask = null;
+        if (ask != null) startActivity(ask);
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); visit(i); }
+    /** Veio do toque numa notificação: abre na tela dela. */
+    private void visit(Intent i) { String to = i.getStringExtra(Away.TO); if (to != null && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) game.visit(to); }
+    @Override protected void onDestroy() { super.onDestroy(); stopLoop(); game.close(); Away.close(this); sound.release(); }
     @Override public void onWindowFocusChanged(boolean on) {
         super.onWindowFocusChanged(on);
         if (on) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -395,7 +407,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public void save(String k, String v) { prefs.edit().putString(k, v).apply(); }
     @Override public java.util.Map<String, ?> all() { return prefs.getAll(); }
     @Override public void drop(java.util.Collection<String> keys) { SharedPreferences.Editor e = prefs.edit(); for (String k : keys) e.remove(k); e.apply(); }
-    @Override public void quit() { runOnUiThread(this::finish); }
+    @Override public void quit() { runOnUiThread(() -> { if (Away.busy()) moveTaskToBack(true); else finish(); }); }        // com trabalho andando, sai da tela sem fechar
     private volatile int padId = -1;                        // controle em uso; -1: toque
     @SuppressWarnings("deprecation")
     @Override public void buzz(int ms, float force) {
@@ -500,6 +512,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     /** O da tela de afinar a voz; o da sala é o de cima. */
     @Override public Mic mic() { return DeviceMic.has(this) ? new DeviceMic(this, this::mic) : null; }
+    private static final int NOTE = 9;
+    @Override public void begin(Job j) { Away.begin(this, j); runOnUiThread(this::mayNotify); }
+    @Override public void end(Job j, String title, String text) { Away.end(this, j, title, text); }
+    /** Do Android 13 em diante, avisar pede licença: uma vez só, quando começa o primeiro trabalho demorado. Sem ela, o trabalho segue igual. */
+    private void mayNotify() {
+        String p = "android.permission.POST_NOTIFICATIONS";
+        if (Build.VERSION.SDK_INT < 33 || micTo != null || Away.away() || checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED || !prefs.getString("avisos", "").isEmpty()) return;
+        prefs.edit().putString("avisos", "1").apply();
+        requestPermissions(new String[] {p}, NOTE);
+    }
     @Override public void onRequestPermissionsResult(int code, String[] what, int[] how) {
         if (code != MIC || micTo == null) return;
         WebVoice.Answer to = micTo;

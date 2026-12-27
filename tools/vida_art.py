@@ -412,6 +412,37 @@ def lenco():
     return stack(worn(cloth, .12, 8), shape(dots, LO, HI))
 
 
+def medalha():
+    def ribbon(d, q, s):
+        d.polygon(q(18, 74, 28, 72, 55, 96, 48, 101), fill=(196, 40, 34))
+        d.polygon(q(82, 74, 72, 72, 45, 96, 52, 101), fill=(34, 92, 150))
+
+    def coin(d, q, s):
+        d.ellipse(q(38, 88, 62, 112), fill=GOLD)
+        d.ellipse(q(41, 91, 59, 109), fill=(206, 140, 36))
+
+    def star(d, q, s):
+        pts = [v for k in range(10) for a, r_ in [(np.pi * (k / 5 - .5), 7.6 if k % 2 == 0 else 3.4)] for v in (50 + r_ * np.cos(a), 100 + r_ * np.sin(a))]
+        d.polygon(q(*pts), fill=(255, 232, 150))
+    return stack(worn(ribbon, .1, 6), worn(coin, 0, 3, 3.2), shape(star, LO, HI))
+
+
+def coroa():
+    def back(d, q, s):
+        d.polygon(q(22, 20, 32, 6, 41, 16, 50, 2, 59, 16, 68, 6, 78, 20, 78, 26, 22, 26), fill=(176, 118, 30))
+
+    def front(d, q, s):
+        d.polygon(q(15, 28, 9, -2, 27, 12, 33, -8, 43, 13, 50, -12, 57, 13, 67, -8, 73, 12, 91, -2, 85, 28, 68, 32, 50, 33.5, 32, 32), fill=GOLD)
+
+    def band(d, q, s):
+        d.polygon(q(14.5, 23, 32, 27, 50, 28.4, 68, 27, 85.5, 23, 85, 30, 68, 34, 50, 35.4, 32, 34, 15, 30), fill=(214, 148, 40))
+
+    def gems(d, q, s):
+        for x, y, w, c in ((50, 20, 4.4, RED), (30, 18.6, 3.2, (40, 120, 190)), (70, 18.6, 3.2, (40, 120, 190)), (9, -3, 3, BONE), (33, -9, 3, BONE), (50, -9, 3.2, BONE), (67, -9, 3, BONE), (91, -3, 3, BONE)):
+            d.ellipse(q(x - w, y - w, x + w, y + w), fill=c)
+    return stack(worn(back, .1, 5), worn(front, .06, 9, 3), worn(band, .06, 4, 3), worn(gems, 0, 3, 3))
+
+
 def aura(inner, outer, seed, moon=False):
     """Luz em volta da moldura, com línguas de fogo; o meio fica livre para o rosto."""
     y, x = (np.mgrid[0:N, 0:N] + .5) / N * (HI - LO) + LO
@@ -443,7 +474,7 @@ def aura(inner, outer, seed, moon=False):
 
 DRAW = {"pife": pife, "ganza": ganza, "candeeiro": candeeiro, "boi": boi, "cordel": cordel, "rapadura": rapadura, "triangulo": triangulo, "pilao": pilao, "chocalho": chocalho, "carranca": carranca, "botija": botija, "vagalume": vagalume,
         "palha": lambda: hat("HAT_PALHA", 50, 18, 98), "faixa": faixa, "couro": lambda: hat("HAT", 50, 16, 94), "flor": flor, "escuros": escuros, "redondos": redondos, "argola": argola, "contas": contas, "lenco": lenco,
-        "brasa": lambda: aura((255, 226, 120), (255, 96, 20), 3), "azul": lambda: aura((190, 240, 255), (40, 110, 255), 8), "lua": lambda: aura((255, 252, 224), (150, 170, 220), 5, True)}
+        "brasa": lambda: aura((255, 226, 120), (255, 96, 20), 3), "azul": lambda: aura((190, 240, 255), (40, 110, 255), 8), "lua": lambda: aura((255, 252, 224), (150, 170, 220), 5, True), "medalha": medalha, "coroa": coroa}
 
 
 def main():
@@ -461,7 +492,7 @@ def main():
         return
     faces = Image.open(ROOT / "web/assets/retratos.webp").convert("RGBA")
     names = [x[0] for x in json.loads((ROOT / "shared/nomes.json").read_text())["retratos"]]
-    sets = [["palha", "escuros", "contas"], ["couro", "redondos", "lenco"], ["faixa", "argola", "brasa"], ["flor", "contas", "azul"], ["lua", "escuros"]]
+    sets = [["palha", "escuros", "contas"], ["couro", "redondos", "lenco"], ["faixa", "argola", "brasa"], ["flor", "contas", "azul"], ["lua", "escuros", "medalha"], ["coroa", "medalha"]]
     out = Image.new("RGBA", (max(sheet.width, 10 * 180), sheet.height + 4 * 180 + 20), (150, 116, 72, 255))
     out.alpha_composite(sheet, (0, 0))
     S = 128
@@ -470,7 +501,7 @@ def main():
             f = Image.new("RGBA", (180, 180))
             f.alpha_composite(faces.crop((i % 5 * S, i // 5 * S, i % 5 * S + S, i // 5 * S + S)), (26, 26))
             x, y, z, turn = T["ancoras"][k]
-            for a in sets[(i + row * 2) % 5]:
+            for a in sets[(i + row * 2) % len(sets)]:
                 slot = next(q["slot"] for q in T["adornos"] if q["id"] == a)
                 c = cells[a]
                 if slot == "aura":

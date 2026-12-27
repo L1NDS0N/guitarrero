@@ -127,6 +127,7 @@ function expertOf(key, stems, ms, { T, beats, when, high, solo }) {
   const sung = solo.map((_, b) => Array.from({ length: 8 }, (_, k) => high[Math.min(T.n - 1, Math.round((when[b] + (when[b + 1] - when[b]) * (k + 0.6) / 8) * FPS / 2000))]));
   const root = twins(looks(s, T, when), solo, sung), times = root.map(() => []), plan = [], notes = [];
   root.forEach((r, b) => times[r].push(b));                 // times: as batidas que tocam o mesmo que cada origem
+  const led = times.map(t => t.filter(b => solo[b]).length * 2 > t.length);      // é solo se é na maior parte das vezes
   const mean = (v, q) => { const all = times[root[q >> 2]]; return all.reduce((a, b) => a + v[b * 4 + (q & 3)], 0) / all.length; }, least = c => (c < MANY ? PASS[Math.min(PASS.length, c) - 1] : ALWAYS);
   const rate = Float64Array.from({ length: slots }, (_, q) => (root[q >> 2] === q >> 2 ? mean(proof, q) - least(times[q >> 2].length) : -9)), on = rate.map(v => (v > 0 ? 1 : 0));
   const moved = q => times[root[q >> 2]].reduce((sum, b, _, all) => {      // quanto as alturas mudam ali: corda segurada continua igual
@@ -141,7 +142,7 @@ function expertOf(key, stems, ms, { T, beats, when, high, solo }) {
   }
   const fresh = root.map((r, b) => b).filter(b => root[b] === b);
   for (const r of fresh) plan[r] = [0, 1, 2, 3].filter(k => on[r * 4 + k]).map(k => ({ k, proof: rate[r * 4 + k], force: mean(force, r * 4 + k), look: new Float32Array(TONES), seen: new Map(), lens: [] }));
-  root.forEach((r, b) => { for (const p of plan[r]) notes.push({ q: (b * 4 + p.k) * STEP, p, solo: solo[b] }); });
+  root.forEach((r, b) => { for (const p of plan[r]) notes.push({ q: (b * 4 + p.k) * STEP, p, solo: led[r] }); });
   if (notes.length < 8) return null;
   // Altura e duração, também por todas as vezes
   notes.forEach((x, i) => {
@@ -154,7 +155,7 @@ function expertOf(key, stems, ms, { T, beats, when, high, solo }) {
   });
   for (const r of fresh) for (const p of plan[r]) {
     Object.assign(p, heard(p.look.map(v => v / times[r].length), part.low, part.high));
-    if (solo[r] && p.seen.size) p.tall = [...p.seen].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0][0];
+    if (led[r] && p.seen.size) p.tall = [...p.seen].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0][0];
     p.lens.sort((x, y) => x - y);
   }
   const strong = percentile(notes.map(x => x.p.force), 60);

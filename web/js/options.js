@@ -2,7 +2,7 @@
 // O que liga e desliga está em OPTIONS, na main.js; ajuste novo que não estiver num assunto daqui aparece em Tela.
 
 export const SUBJECTS = [                                   // na ordem da tela; assunto sem nada para mostrar some
-  ['jogo', 'Jogo', ['split', 'pulls', 'rever']],
+  ['jogo', 'Jogo', ['split', 'pulls', 'pins', 'up', 'rever']],
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm']],
   ['som', 'Som', ['buzz', 'hum', 'silent', 'wide', 'tuner']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],

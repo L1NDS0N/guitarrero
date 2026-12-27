@@ -54,27 +54,30 @@ final class Stands {
     /* ---------------------------------------------- quem joga */
 
     /** Começou a música: anota os eventos. Sem plateia, e sem a outra pessoa querendo ver (near), nada é mandado. */
-    void start(Rules r, int off, boolean touch, boolean split, boolean easy) { r.tape = tape = new Tape(off, touch, split, easy, true); tape.back(n > 0, 0, near); }
+    void start(Rules r, int off, boolean touch, boolean split, boolean easy, boolean pins) { r.tape = tape = new Tape(off, touch, split, easy, true, pins); tape.back(n > 0, 0, near); }
     void step(long t, Rules r) { JSONObject m = r.tape == null ? null : r.tape.step(t, r); if (m != null) g.net.send(m); }
     void end(Rules r) { if (r.tape != null) for (JSONObject m : r.tape.end(r)) g.net.send(m); }
     /** Na sala: quantos assistem, e abrir ou fechar. Sala antiga não tem. */
-    void button(float x, float y) {
-        if (told && g.room.optInt("size", 2) < 3) g.button(n > 0 ? n + " assistindo" : open ? "Plateia aberta" : "Plateia fechada", x, y, 132, 30, false, false, () -> g.net.send(Online.msg("stands", "on", !on)));
+    void button(float x, float y, float w) {
+        if (told && g.room.optInt("size", 2) < 3) g.button(n > 0 ? n + " assistindo" : open ? "Plateia aberta" : "Plateia fechada", x, y, w, 30, false, false, () -> g.net.send(Online.msg("stands", "on", !on)));
     }
     // Na ponta da verga, antes da barra da música: embaixo dela estão a esteira, a placa e o nome de cada um
-    private float tagW() { return Math.min(96, g.width() / 2 - Hud.BAR_W / 2 - 4); }
+    // com a tela em pé, embaixo do placar, acima da placa da outra pessoa
+    private float tagY() { return g.upright() ? 205 : 4; }
+    private float tagW() { return g.upright() ? 96 : Math.min(96, g.width() / 2 - Hud.BAR_W / 2 - 4); }
     /** No meio da música, com gente assistindo. */
     void tag(long t) {
         if (n == 0) return;
         boolean ask = t - sure < SURE;
         float w = tagW();
         String s = ask ? "De novo fecha" : n + " assistindo";
-        a.rect(2, 4, w, 22, ask ? 0xe6a32a16 : 0xcc140806);
-        a.text(s, 2 + w / 2, 15, Math.min(13, 13 * (w - 6) / a.width(s, 13)), Art.CREAM, 0, false, false);
+        float x = g.upright() ? 5 : 2, y = tagY();
+        a.rect(x, y, w, 22, ask ? 0xe6a32a16 : 0xcc140806);
+        a.text(s, x + w / 2, y + 11, Math.min(13, 13 * (w - 6) / a.width(s, 13)), Art.CREAM, 0, false, false);
     }
     /** Dois toques no aviso fecham a plateia: um só pode ser dedo solto. */
     boolean tap(float x, float y, long t) {
-        if (n == 0 || x > tagW() + 6 || y > 34) return false;
+        if (n == 0 || x > tagW() + 8 || y > tagY() + 30 || y < tagY() - 8) return false;
         if (t - sure < SURE) { g.net.send(Online.msg("stands", "on", false)); sure = -SURE; } else sure = t;
         return true;
     }
@@ -211,7 +214,7 @@ final class Stands {
         JSONArray own = g.chart.all.get(q.optString("part", "guitarra"));
         if (own == null && g.song.root == null) throw new JSONException("sem notas do instrumento");
         Rules.Note[] notes = g.song.root == null ? Library.Chart.notes(own, diff, lanes) : g.chart.notes(diff, lanes);
-        if ((k & 1) != 0) Thumbs.fit(notes, lanes, diff, (k & 2) != 0, (k & 4) != 0);
+        if ((k & 1) != 0) Thumbs.fit(notes, lanes, diff, (k & 2) != 0, (k & 4) != 0, (k & 16) != 0);
         if ((k & 11) == 11 && diff > 1) Moons.orbit(notes, g.chart.beats, g.chart.bar, lanes);
         if ((k & 3) == 3 && diff > 1) { Thumbs.glides(notes, lanes); Thumbs.ties(notes, lanes); }
         return notes;

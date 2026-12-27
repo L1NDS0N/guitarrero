@@ -30,7 +30,7 @@ final class RivalCheck {
             Rival r = new Rival(bits -> {
                 Rules.Note[] notes = new Rules.Note[n.length()];
                 for (int i = 0; i < notes.length; i++) { JSONArray q = n.getJSONArray(i); notes[i] = new Rules.Note(q.getInt(0) + off, q.getInt(1), q.getInt(2), q.getInt(3)); }
-                if ((bits & 1) != 0) Thumbs.fit(notes, lanes, diff, (bits & 2) != 0, (bits & 4) != 0);
+                if ((bits & 1) != 0) Thumbs.fit(notes, lanes, diff, (bits & 2) != 0, (bits & 4) != 0, (bits & 16) != 0);
                 if ((bits & 11) == 11 && diff > 1) {
                     int[] beats = new int[b.length()];
                     boolean[] bar = new boolean[beats.length];
@@ -193,6 +193,17 @@ final class RivalCheck {
         must(pb.now - rb.at < 450 && rb.feed.l.n > had, "recuperar: " + (pb.now - rb.at) + " ms atrás");
         for (int k = 0; k < rb.play.notes.length; k++) if (pa.notes[k].ms < rb.at - 200) must(rb.play.notes[k].st == pa.notes[k].st, "nota " + k + ": " + rb.play.notes[k].st + " x " + pa.notes[k].st);
         must(pa.misses == 0 && pb.misses == 0 && misses == 0, "a partida de quem vê: " + pa.misses + " e " + pb.misses + " erros");
+        // Em pé: sempre a compacta, embaixo dos recados; em tela curta, só a placa
+        for (float vh : new float[] {782, 978}) {
+            UprightCheck.turn(b, 440, vh);
+            for (int i = 0; i < 20; i++) turn.getAsBoolean();
+            must(b.g.screen == Game.Screen.PLAY && rb.spot == null && rb.on(), "em pé, na sala: " + b.g.screen);
+            b.g.touch(5, 60, Hud.mateY(true, true, true) + 20, 0); b.g.touch(5, 60, Hud.mateY(true, true, true) + 20, 2);      // a placa: lado a lado não cabe em pé
+            for (int i = 0; i < 10; i++) turn.getAsBoolean();
+            must("1".equals(b.prefs.get("rival")) && rb.tight && rb.spot == null, "em pé não há lado a lado: " + b.prefs.get("rival"));
+            shot(b, "outra-em-pe-" + (int) vh);
+            for (int k = 0; k < 2; k++) { b.g.touch(5, 60, Hud.mateY(true, true, true) + 20, 0); b.g.touch(5, 60, Hud.mateY(true, true, true) + 20, 2); for (int i = 0; i < 10; i++) turn.getAsBoolean(); }
+        }
         t.interrupt();                                      // o anúncio desta sala para aqui
         for (Check.Phone p : all) p.g.close();
         System.out.println("  ok   telas da esteira da outra pessoa: compacta, lado a lado, aviso, não ver, troca no meio e nota por nota em 640 e 800");

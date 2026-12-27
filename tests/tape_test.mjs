@@ -59,7 +59,7 @@ let games = 0, moons = 0, ties = 0, lost = 0, most = 0, sizes = 0, sent = 0;
 const HOUSE = '../../../shared/charts/na-gruta-do-rei-da-montanha.json';      // as de teste quase não têm lugar para lua no toque
 for (const f of [...fs.readdirSync(dir), HOUSE]) for (const lanes of LANES) for (const [how, mode] of [['auto', 'dupla'], ['bom', 'duelo'], ['ruim', 'duelo'], ['dedos', 'dupla'], ['ruim', null]]) {
   const chart = JSON.parse(fs.readFileSync(new URL(f, dir))), diff = how === 'dedos' ? f === HOUSE ? 2 + int(2) : int(4) : how === 'auto' ? 3 : int(4), off = rnd() < 0.3 ? int(400) - 200 : 0, col = 3 + LANES.indexOf(lanes);
-  const touch = how === 'dedos' ? { split: f === HOUSE || rnd() < 0.7, easy: true, moons: f === HOUSE || rnd() < 0.8 } : null;
+  const touch = how === 'dedos' ? { split: f === HOUSE || rnd() < 0.7, easy: true, moons: f === HOUSE || rnd() < 0.8, pins: f !== HOUSE && rnd() < 0.3 } : null;
   if (touch) for (const n of chart.notes[diff]) if (rnd() < 0.12 && lanes > 2) n[col] = (1 << Math.min(lanes, 3 + int(3))) - 1;
   if (!chart.notes[diff].length) continue;
   // A sala: a conta do servidor, com quem joga caindo de vez em quando e quem assiste chegando em horas diferentes
@@ -90,7 +90,7 @@ for (const f of [...fs.readdirSync(dir), HOUSE]) for (const lanes of LANES) for 
   down = 0; tape.back(true, log.next);
   let t = p.now;
   for (let turn = 0; turn < 40 && (!turn || log.next < tape.count); turn++) for (const m of tape.end(p)) log.add(JSON.parse(JSON.stringify(m)), t);
-  assert.strictEqual(log.next, tape.count, 'sobrou evento'); assert.deepStrictEqual(log.l, tape.l); assert.strictEqual(log.k, touch ? 1 | touch.split << 1 | 4 | touch.moons << 3 : 0);
+  assert.strictEqual(log.next, tape.count, 'sobrou evento'); assert.deepStrictEqual(log.l, tape.l); assert.strictEqual(log.k, touch ? 1 | touch.split << 1 | 4 | touch.moons << 3 | touch.pins << 4 : 0);
   for (let i = 0; i < 400; i++) watchers(t += 30);
   assert.strictEqual(seats.length, 3);
   if (off) for (const n of p.notes) if (n.end) n.end = n.end.map(v => v - off);
@@ -114,7 +114,7 @@ const good = [[-50, ROCK, 500], [1000, HIT, 0], [1200, 1, 1], [1200, 5, 3], [150
 const cases = [
   [{ n: 0, k: 0, e: good }, 2000, 1], [{ n: 0, k: 0, e: good }, 2000, 0], [{ n: 5, k: 3, e: [...good.slice(15), 1700, HIT, 4] }, 2000, 1], [{ n: 20, k: 0, e: [1800, HIT, 5] }, 2000, -1],
   ...[null, 'x', [], [1, 2], [1800, HIT], [1800, HIT, 0], [1800, 1, 4], [1800, HIT, 10], [1800, HIT, 5, 1800, 1, 5], [1500, HIT, 5], [9000, HIT, 5], [1800, 14, 0], [1800, -1, 0], [1800, 5, 5], [1800, 4, 7], [1800, SCORE, 9e9], [1800, ROCK, 1001], [1800, 8, 3], [1800, 6, 1], [1800, HIT, 1.5], [1800, HIT, '5'], [1800, HURT, 24], [1800.5, HIT, 5], [1800, SOFT, 10], Array(LOT * 3 + 3).fill(1800)].map(e => [{ n: 8, k: 0, e }, 2000, 0]),
-  [{ n: 8, k: 16, e: [1800, HIT, 5] }, 2000, 0], [{ n: '8', k: 0, e: [1800, HIT, 5] }, 2000, 0], [{ n: 8, e: [1800, HIT, 5] }, 2000, 0],
+  [{ n: 8, k: 32, e: [1800, HIT, 5] }, 2000, 0], [{ n: '8', k: 0, e: [1800, HIT, 5] }, 2000, 0], [{ n: 8, e: [1800, HIT, 5] }, 2000, 0],
 ];
 for (const [i, [m, now, want]] of cases.entries()) {        // cada um numa sala nova, já com os três primeiros
   const l = new Log({ score: 1e6, notes: 10 }, 5), all = i > 2 ? cases.slice(0, 3).concat([cases[i]]) : cases.slice(0, i + 1);

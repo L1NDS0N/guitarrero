@@ -77,15 +77,16 @@ final class DiscScreen {
     }
 
     void draw() {
-        float x = g.width() / 2 - 290, y = g.card(612, 340, "Baixar para PS1"), rx = x + 304, rw = 276, foot = y + 290;
+        boolean up = g.upright();                           // em pé, as contas ficam embaixo da lista
+        float wide = up ? 396 : 580, x = g.width() / 2 - wide / 2, y = g.card(wide + 32, up ? 560 : 340, "Baixar para PS1"), lw = up ? wide : 290, rx = up ? x : x + 304, rw = up ? wide : 276, foot = y + (up ? 510 : 290), y1 = up ? y + 232 : y;
         if (busy || ready) {
-            float at = text(said, x, y + 74, 16, 580, Art.INK);
+            float at = text(said, x, y + 74, 16, wide, Art.INK);
             if (busy) {
-                g.a.rect(x, at + 4, 580, 18, Art.INK); g.a.rect(x + 2, at + 6, 576, 14, 0xfff3deab); g.a.rect(x + 2, at + 6, 576 * done, 14, Art.RED);
-                text(stop ? "Parando..." : "Pode tocar ou usar outro aplicativo enquanto isso. Parar, ou fechar o jogo, não deixa nada para trás.", x, at + 48, 14, 580, Art.INK);
+                g.a.rect(x, at + 4, wide, 18, Art.INK); g.a.rect(x + 2, at + 6, wide - 4, 14, 0xfff3deab); g.a.rect(x + 2, at + 6, (wide - 4) * done, 14, Art.RED);
+                text(stop ? "Parando..." : "Pode tocar ou usar outro aplicativo enquanto isso. Parar, ou fechar o jogo, não deixa nada para trás.", x, at + 48, 14, wide, Art.INK);
                 g.button("Parar", x, foot, 180, 36, false, false, () -> stop = true);
             } else {
-                text("Descompacte e abra o arquivo .cue no emulador. O .zip pode ir para o computador ou para o cartão do aparelho de jogos.", x, at + 8, 14, 580, Art.INK);
+                text("Descompacte e abra o arquivo .cue no emulador. O .zip pode ir para o computador ou para o cartão do aparelho de jogos.", x, at + 8, 14, wide, Art.INK);
                 g.button("Montar outro disco", x, foot, 180, 36, false, false, () -> { ready = false; open(); });
             }
             g.button("Fechar", rx + rw - 140, foot, 140, 36, true, false, this::close);
@@ -100,20 +101,20 @@ final class DiscScreen {
             final Library.Song s = all.get(i);
             final boolean on = in(s, own);
             float ry = y + 56 + (i - page * ROWS) * 37, my = ry + 16.5f;
-            g.button(null, x, ry, 290, 33, false, false, () -> { picked.put(s.id, !on); said = ""; });
+            g.button(null, x, ry, lw, 33, false, false, () -> { picked.put(s.id, !on); said = ""; });
             g.a.rect(x + 9, my - 8, 16, 16, Art.INK); g.a.rect(x + 11, my - 6, 12, 12, 0xfff3deab);
             if (on) { g.a.line(x + 12, my, x + 16, my + 4, 3, Art.RED); g.a.line(x + 16, my + 4, x + 23, my - 6, 3, Art.RED); }
             String far = (s.root == null ? "do jogo, " : "") + clock(s.length - s.lead);
-            g.a.text(g.a.fit(s.title, 15.5f, 240 - g.a.width(far, 12)), x + 34, my, 15.5f, Art.INK, -1, false, false);
-            g.a.text(far, x + 282, my, 12, Art.INK, 1, false, false);
+            g.a.text(g.a.fit(s.title, 15.5f, lw - 50 - g.a.width(far, 12)), x + 34, my, 15.5f, Art.INK, -1, false, false);
+            g.a.text(far, x + lw - 8, my, 12, Art.INK, 1, false, false);
         }
         if (pages > 1) {
             g.button("<", x, y + 243, 44, 32, false, false, () -> page = Math.max(0, page - 1));
-            g.a.text(page + 1 + " de " + pages, x + 145, y + 259, 13, Art.INK, 0, false, false);
-            g.button(">", x + 246, y + 243, 44, 32, false, false, () -> page = Math.min(pages - 1, page + 1));
+            g.a.text(page + 1 + " de " + pages, x + lw / 2, y + 259, 13, Art.INK, 0, false, false);
+            g.button(">", x + lw - 44, y + 243, 44, 32, false, false, () -> page = Math.min(pages - 1, page + 1));
         }
-        g.button(g.a.fit("Nome: " + title(), 14.5f, rw - 16), rx, y + 56, rw, 33, false, false, () -> g.host.ask("Nome do disco", title(), 31, v -> g.host.save("disco", v.trim())));
-        float at = text("O jogo de PlayStation com as suas músicas dentro, num disco feito aqui neste aparelho.", rx, y + 108, 13.5f, rw, Art.INK) + 6;
+        g.button(g.a.fit("Nome: " + title(), 14.5f, rw - 16), rx, y1 + 56, rw, 33, false, false, () -> g.host.ask("Nome do disco", title(), 31, v -> g.host.save("disco", v.trim())));
+        float at = text("O jogo de PlayStation com as suas músicas dentro, num disco feito aqui neste aparelho.", rx, y1 + 108, 13.5f, rw, Art.INK) + 6;
         long[] sum = Burn.measure(in);
         boolean over = sum[0] > Disc.MAX_MS || in.size() > Disc.MAX_SONGS, room = sum[1] < free;
         at = text(in.isEmpty() ? "Escolha pelo menos uma música." : (in.size() == 1 ? "1 música" : in.size() + " músicas") + ", " + clock(sum[0]) + " de som, cerca de " + Math.round(sum[1] / 1e6) + " MB.", rx, at, 15, rw, Art.INK) + 4;
@@ -122,6 +123,6 @@ final class DiscScreen {
             : !room ? "Não cabe: há " + Math.round(free / 1e6) + " MB livres neste aparelho." : sum[0] > Disc.CDR_MS ? "Passa de 74 minutos: roda em emulador, mas não cabe num CD gravado." : "";
         text(bad, rx, at, 13.5f, rw, Art.RED);
         g.button("Fechar", x, foot, 140, 36, false, false, this::close);
-        if (!in.isEmpty() && !over && room) g.button("Montar o disco", rx, foot, rw, 36, true, true, () -> start(in));
+        if (!in.isEmpty() && !over && room) g.button("Montar o disco", up ? x + 148 : rx, foot, up ? rw - 148 : rw, 36, true, true, () -> start(in));
     }
 }

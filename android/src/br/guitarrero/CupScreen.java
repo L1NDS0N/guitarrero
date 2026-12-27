@@ -10,7 +10,9 @@ import org.json.JSONObject;
 /** Tela dos torneios (#109). Da semana: os três do dia, a chave de domingo e o ranking. Entre amigos: código ou Wi-Fi, roda e chave ao vivo. As falas estão em
  *  Cup e o protocolo, em server/README.md. Igual a web/js/torneio.js. A partida em si é a de sempre, em Game. */
 final class CupScreen {
-    private static final float W = 600, IN = 568;
+    static final float UP_H = 640;                          // altura da folha em pé
+    private float W, IN, H;                                 // a folha, a largura de dentro e a altura: em pé, estreita e comprida
+    private boolean up;
     private static final int SOFT = 0xcc2a1510, DIM = 0x332a1510, WON = 0x473c7828, MINE = 0xff14376e, STAR = 0xff9a5b00;
     private final Game g;
     private final Art a;
@@ -134,25 +136,31 @@ final class CupScreen {
         a.spr("STAR_ON", sx, y - size / 2, size, size);
         if (stars > 1) a.text(many, sx + size + 1, y, size - 1, STAR, -1, false, false);
     }
+    /** No canto do menu; em pé, Game a põe no pé da tela. */
     void badge() { g.plate("Torneios", 14, 9, 110, 40, false, g::toCups); }
 
     void draw(float vw, String notice) {
+        up = g.upright(); W = up ? 428 : 600; IN = W - 32; H = up ? UP_H : 348;
         if (ranks) { board(vw); return; }
         if (rules) { text(vw); return; }
         String[] w = friends ? Cup.words(cup, now()) : Cup.week(week, now(), CupScreen::hour);
-        float x = (vw - W) / 2 + 16, y = g.card(W, 348, w[0]), at = y + 47;
+        float x = (vw - W) / 2 + 16, y = g.card(W, H, w[0]), at = y + 47;
         if (cup == null) {
-            g.button("Da semana", x, at, 150, 32, !friends, false, () -> tab(false)); g.button("Entre amigos", x + 156, at, 150, 32, friends, false, () -> tab(true));
-            g.button(a.fit("Nome: " + g.who(), 15, IN - 330), x + 320, at, IN - 320, 32, false, false, () -> g.host.ask("Seu nome", g.who(), Names.MAX, g::rename));
+            float tw = up ? IN / 2 - 3 : 150;
+            g.button("Da semana", x, at, tw, 32, !friends, false, () -> tab(false)); g.button("Entre amigos", x + tw + 6, at, tw, 32, friends, false, () -> tab(true));
+            if (up) at += 38;
+            float nx = up ? 0 : 320;
+            g.button(a.fit("Nome: " + g.who(), 15, IN - nx - 10), x + nx, at, IN - nx, 32, false, false, () -> g.host.ask("Seu nome", g.who(), Names.MAX, g::rename));
             at += 35;
         }
-        a.text(a.fit(w[1], 16.5f, IN), vw / 2, at + 11, 16.5f, Art.INK, 0, false, false);
-        a.text(a.fit(w[2], 13.5f, IN), vw / 2, at + 30, 13.5f, SOFT, 0, false, false);
-        at += 43;
-        float by = y + 294, end = y + 288;
+        at += 11;
+        for (String l : up ? a.wrap(w[1], 16.5f, IN) : new String[] {w[1]}) { a.text(a.fit(l, 16.5f, IN), vw / 2, at, 16.5f, Art.INK, 0, false, false); at += 19; }
+        for (String l : up ? a.wrap(w[2], 13.5f, IN) : new String[] {w[2]}) { a.text(a.fit(l, 13.5f, IN), vw / 2, at, 13.5f, SOFT, 0, false, false); at += 16; }
+        at -= 3;
+        float by = y + H - 54, end = y + H - 60;
         if (!notice.isEmpty()) end -= 14;
         if (friends) party(x, vw, at, end, by); else weekly(x, vw, at, end, by);
-        if (!notice.isEmpty()) a.text(a.fit(notice, 13.5f, IN), vw / 2, y + 283, 13.5f, 0xff7a1f12, 0, false, false);
+        if (!notice.isEmpty()) a.text(a.fit(notice, 13.5f, IN), vw / 2, y + H - 65, 13.5f, 0xff7a1f12, 0, false, false);
     }
     private void tab(boolean friends) { this.friends = friends; phase = page = -1; g.quiet(); }
 
@@ -160,22 +168,24 @@ final class CupScreen {
 
     private void weekly(float x, float vw, float at, float end, float by) {
         JSONObject turn = week == null ? null : week.optJSONObject("turn");
+        boolean mine = turn != null && turn.optInt("left") > 0 && now() < turn.optLong("close");
+        if (up && mine) end -= 50;
         if (state().equals("dias")) {
             JSONArray l = week.optJSONArray("list");
-            float cw = (IN - 8f * (l.length() - 1)) / l.length(), ch = Math.min(132, end - at - 28);
-            for (int k = 0; k < l.length(); k++) day(l.optJSONObject(k), k, x + k * (cw + 8), at, cw, ch);
-            spots(x, vw, at + ch + 5);
+            int n = l.length();
+            float cw = up ? IN : (IN - 8f * (n - 1)) / n, ch = up ? Math.min(150, (end - at - 28) / n - 8) : Math.min(132, end - at - 28);
+            for (int k = 0; k < n; k++) day(l.optJSONObject(k), k, x + (up ? 0 : k * (cw + 8)), at + (up ? k * (ch + 8) : 0), cw, ch);
+            spots(x, vw, at + (up ? n * (ch + 8) - 8 : ch) + 5);
         } else if (week != null) {
             JSONObject last = week.optJSONObject("last");
             if (state().equals("fim") && last != null && last.optLong("end") == week.optLong("end")) at = podium(vw, x, at, last.optJSONArray("top"));
             matches(x, at, end - at);
         }
-        boolean mine = turn != null && turn.optInt("left") > 0 && now() < turn.optLong("close");
         g.button("Voltar", x, by, 100, 40, false, false, this::back);
         if (week == null) return;
         g.button("Regras", x + 106, by, 100, 40, false, false, () -> rules = true);
-        g.button("Ranking", x + 212, by, mine ? 100 : IN - 212, 40, false, false, () -> ask(false));
-        if (mine) g.button("Tocar a minha partida", x + 318, by - 2, IN - 318, 44, true, true, () -> go(0));
+        g.button("Ranking", x + 212, by, mine && !up ? 100 : IN - 212, 40, false, false, () -> ask(false));
+        if (mine) g.button("Tocar a minha partida", up ? x : x + 318, up ? by - 50 : by - 2, up ? IN : IN - 318, 44, true, true, () -> go(0));
     }
     /** Um torneio do dia: quem está na frente, como a pessoa está e o botão de tocar. */
     private void day(JSONObject d, int k, float x, float y, float w, float h) {
@@ -208,18 +218,18 @@ final class CupScreen {
         for (int i = 0; i < n; i++) { if (i == you()) a.rect(at + w + i * 27 - 1, y - 1, 26, 26, MINE); a.face(l.optJSONObject(i).optString("pic"), at + w + i * 27, y, 24); }
     }
     private void text(float vw) {
-        float x = (vw - W) / 2 + 18, y = g.card(W, 348, "Regras do torneio da semana"), at = y + 58;
+        float x = (vw - W) / 2 + 18, y = g.card(W, H, "Regras do torneio da semana"), at = y + 58, size = up ? 15 : 13;
         for (String r : Cup.rules(week, CupScreen::hour)) {
-            a.text("•", x, at, 13.5f, Art.RED, -1, false, false);
+            a.text("•", x, at, size + 0.5f, Art.RED, -1, false, false);
             StringBuilder b = new StringBuilder();
             for (String t : r.split(" ")) {
-                if (b.length() > 0 && a.width(b + " " + t, 13) > IN - 20) { a.text(b.toString(), x + 13, at, 13, Art.INK, -1, false, false); at += 15.5f; b.setLength(0); }
+                if (b.length() > 0 && a.width(b + " " + t, size) > IN - 20) { a.text(b.toString(), x + 13, at, size, Art.INK, -1, false, false); at += size + 2.5f; b.setLength(0); }
                 b.append(b.length() > 0 ? " " : "").append(t);
             }
-            a.text(b.toString(), x + 13, at, 13, Art.INK, -1, false, false);
-            at += 19;
+            a.text(b.toString(), x + 13, at, size, Art.INK, -1, false, false);
+            at += up ? 25 : 19;
         }
-        g.button("Voltar", vw / 2 - 60, y + 302, 120, 34, true, true, this::back);
+        g.button("Voltar", vw / 2 - 60, y + H - 46, 120, 34, true, true, this::back);
     }
 
     /* entre amigos */
@@ -257,7 +267,14 @@ final class CupScreen {
         String[] diffs = g.lib.difficulties;
         int n = diffs.length, cols = n + Rules.LANES.length;
         float y = end - 33, bw = (IN - 4 * cols) / cols;
+        if (up) y -= 35;                                    // em pé, a dificuldade numa linha e as notas na de baixo
         for (int i = 0; i < cols; i++) {
+            if (up) {
+                int of = i < n ? n : cols - n, k = i < n ? i : i - n;
+                float w = (IN - 4 * (of - 1)) / of;
+                if (i < n) set(diffs[i], "diff", i, x + k * (w + 4), y, w); else set(Rules.LANES[k] + " notas", "lanes", Rules.LANES[k], x + k * (w + 4), y + 35, w);
+                continue;
+            }
             float bx = x + i * (bw + 4) + (i < n ? 0 : 4);
             if (i < n) set(diffs[i], "diff", i, bx, y, bw); else set(Rules.LANES[i - n] + " notas", "lanes", Rules.LANES[i - n], bx, y, bw);
         }
@@ -277,14 +294,14 @@ final class CupScreen {
     }
     private void people(float x, float y, float end) {
         JSONArray l = cup.optJSONArray("people");
-        int rows = (int) ((end - y) / 27), n = l.length(), room = Math.min(n, rows * 4), show = n > room ? room - 1 : room;
+        int cols = up ? 2 : 4, rows = (int) ((end - y) / 27), n = l.length(), room = Math.min(n, rows * cols), show = n > room ? room - 1 : room;
         for (int i = 0; i < show; i++) {
             JSONObject p = l.optJSONObject(i);
-            float px = x + i % 4 * 143, py = y + i / 4 * 27;
+            float px = x + i % cols * (up ? 198 : 143), py = y + i / cols * 27;
             a.face(p.optString("pic"), px, py, 24);
-            name(p, px + 29, py + 12, 14, 108, i == you() ? MINE : p.optBoolean("on") ? Art.INK : 0x882a1510);
+            name(p, px + 29, py + 12, 14, up ? 163 : 108, i == you() ? MINE : p.optBoolean("on") ? Art.INK : 0x882a1510);
         }
-        if (show < n) a.text("e mais " + (n - show), x + show % 4 * 143, y + show / 4 * 27 + 12, 14, SOFT, -1, false, false);
+        if (show < n) a.text("e mais " + (n - show), x + show % cols * (up ? 198 : 143), y + show / cols * 27 + 12, 14, SOFT, -1, false, false);
     }
     private float podium(float vw, float x, float y, JSONArray l) {      // devolve onde a chave continua
         List<JSONObject> best = new ArrayList<>();
@@ -296,9 +313,9 @@ final class CupScreen {
             float size = k == 1 ? 52 : 38, cx = px + w * i;
             a.face(p.optString("pic"), cx, y + 52 - size, size);
             a.text(k + "º", cx + size + 6, y + 18, 18, Art.RED, -1, true, false);
-            name(p, cx + size + 6, y + 40, 13.5f, w - size - 10, friends && you() >= 0 && p == who(you()) ? MINE : Art.INK);
+            name(p, up ? cx : cx + size + 6, y + (up ? 63 : 40), 13.5f, up ? w - 8 : w - size - 10, friends && you() >= 0 && p == who(you()) ? MINE : Art.INK);
         }
-        y += 60;
+        y += up ? 78 : 60;                                  // em pé, o nome fica embaixo do rosto
         if (!friends && !gains.isEmpty()) {
             a.rect(x, y, IN, 22, 0x26a32a16);
             a.text(a.fit("Novo para o seu rosto: " + join(gains), 14, IN - 12), vw / 2, y + 11.5f, 14, Art.RED, 0, false, false);
@@ -315,8 +332,8 @@ final class CupScreen {
         float tw = (IN - 5 * (all.length - 1)) / all.length;
         for (int i = 0; i < all.length; i++) { final int k = i; g.button(Cup.phaseName(all[i]) + (friends ? "" : " (" + hour(limits.optLong(i)) + ")"), x + i * (tw + 5), y, tw, 28, i == at, false, () -> { phase = k == last ? -1 : k; page = -1; }); }
         y += 35; h -= 35;
-        int cols = all[at] == 1 ? 1 : 2, rows = Math.max(1, Math.min((int) (h / 39), 4)), per = cols * rows, pages = (all[at] + per - 1) / per;
-        float cw = cols == 1 ? 330 : pages > 1 ? 254 : 281, ch = Math.min(56, h / Math.min(rows, (all[at] + cols - 1) / cols)) - 5, x0 = cols == 1 ? x + IN / 2 - cw / 2 : x;
+        int cols = up || all[at] == 1 ? 1 : 2, rows = Math.max(1, Math.min((int) (h / 39), up ? 8 : 4)), per = cols * rows, pages = (all[at] + per - 1) / per;
+        float cw = up ? pages > 1 ? IN - 50 : IN : cols == 1 ? 330 : pages > 1 ? 254 : 281, ch = Math.min(56, h / Math.min(rows, (all[at] + cols - 1) / cols)) - 5, x0 = cols == 1 && !up ? x + IN / 2 - cw / 2 : x;
         if (page < 0) for (int i = page = 0; at < rounds.length() && i < all[at]; i++) { JSONObject m = rounds.optJSONArray(at).optJSONObject(i); if (you() >= 0 && (m.optInt("a", -1) == you() || !m.isNull("b") && m.optInt("b") == you())) page = i / per; }      // a da pessoa primeiro
         for (int i = page * per; i < Math.min(all[at], (page + 1) * per); i++) {
             int k = i - page * per;

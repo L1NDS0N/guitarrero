@@ -1,19 +1,26 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
 import { UP, DOWN, HAMMER, PULL, bend, source, sideOf, toward } from './thumbs.js';
-import { spr, turn, strip, glow, side, W, H } from './art.js';
+import { spr, turn, strip, glow, side, standing, tall, W, H } from './art.js';
 import { drawWood, RAIL, duet } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
 import { aim, fire } from './ember.js';
-import { drawStage, drawNames, medals, props, resetHud, INK as COLOR, PICK } from './hud.js';
+import { drawStage, drawNames, medals, props, ready, resetHud, INK as COLOR, PICK, DALE_X, DALE_Y } from './hud.js';
 import { APPROACH, SP, HOPO } from './game.js';
 import { moonNote, drawMoons } from './moonview.js';
 import { words } from './rival.js';
 
-const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
-const LANE_W = { 2: 88, 3: 76, 4: 66, 5: 60, 6: 55 };
+const DEPTH = 3.2;
+let HY = 85, SY = 300, FAR = SY - HY;                       // horizonte, linha dos alvos e a distância entre os dois
+// Largura da pista na linha dos alvos: a de sempre, tocando nos pinos e com a tela em pé
+const LANE_W = [{ 2: 88, 3: 76, 4: 66, 5: 60, 6: 55 }, { 2: 130, 3: 112, 4: 100, 5: 88, 6: 76 }, { 2: 130, 3: 120, 4: 100, 5: 82, 6: 68 }];
+/** O dedo aperta o próprio pino, numa esteira que toma a tela: em pé, sempre; deitado, se a pessoa quis. */
+export const pins = () => shown.pins || standing();
+const laneW = n => LANE_W[tall() ? 2 : shown.pins ? 1 : 0][n];
+/** Põe a esteira na tela de agora; a cada quadro, depois de fit (art.js). Medidas iguais às de Board.java. */
+export function place() { HY = tall() ? 118 : 85; SY = tall() ? H - 158 : 300; FAR = SY - HY; }
 // O que a pessoa liga e desliga na tela Opções
-export const shown = { bar: true, chords: true, tint: true, strings: true, still: false };       // still: menos movimento ou aparelho fraco, sem faísca nem fumaça
+export const shown = { bar: true, chords: true, tint: true, strings: true, pins: false, still: false };       // still: menos movimento ou aparelho fraco, sem faísca nem fumaça
 let chords = [];
 export const setChords = l => { chords = l ?? []; };
 let moons = null;                                            // luas do manche, só desta partida (moons.js)
@@ -23,7 +30,7 @@ let msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
 let dx = 0;                                                  // quanto a esteira chega para o lado, com a da outra pessoa junto (rival.js)
 export const shift = v => { dx = v; };
 /** Meia largura da esteira na linha dos alvos, com os trilhos. */
-export const span = n => LANE_W[n] * n / 2 + RAIL[0];
+export const span = n => laneW(n) * n / 2 + RAIL[0];
 
 export const say = (text, t) => { msg = { text, t, lines: null }; };          // frase comprida fica mais tempo
 export const saying = () => msg.text;
@@ -35,10 +42,10 @@ export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?
 function drawLyrics(c, now, x, room) {                               // verso atual e, em tom suave, o próximo
   if (lyrics[lyrI - 1]?.[1] > now) lyrI = 0;
   while (lyrI < lyrics.length && now >= lyrics[lyrI][1]) lyrI++;
-  const cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
+  const up = tall(), cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
   const line = (s, y, size, color) => { c.font = `${size}px "Germania One"`; text(c, s, x, y, size * Math.min(1, room / c.measureText(s).width), color, 'center'); };
-  if (on) line(cur[2], 43, 19, '#fff3cf');
-  if (next && next[0] - now < 6000) line(next[2], 60, 15, '#b9aca0');
+  if (on) line(cur[2], up ? 196 : 43, 19, '#fff3cf');
+  if (next && next[0] - now < 6000) line(next[2], up ? 217 : 60, 15, '#b9aca0');
 }
 
 function drawMsg(c, star) {
@@ -51,16 +58,24 @@ function drawMsg(c, star) {
     if (width(msg.text) > 330) for (let i = 1, best = Infinity; i < w.length; i++) { const m = Math.max(...cut(i).map(width)); if (m < best) { best = m; msg.lines = cut(i); } }
     msg.fit = Math.min(1, 360 / Math.max(...msg.lines.map(width)));
   }
-  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = 54 + (lyrics.length ? 33 : hasChords() ? 24 : 0) - Math.max(0, age - life + 400) / (lyrics.length ? 80 : 20);
+  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = (tall() ? 246 : 54 + (lyrics.length ? 33 : hasChords() ? 24 : 0)) - Math.max(0, age - life + 400) / (lyrics.length ? 80 : 20);
   msg.lines.forEach((s, i) => text(c, s, W / 2 + dx, y + i * 21 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
 }
 const zAt = d => 1 + d * DEPTH;
 const yAt = z => HY + FAR / z;
-export const laneX = (l, n) => W / 2 + (l - (n - 1) / 2) * LANE_W[n];
+export const laneX = (l, n) => W / 2 + (l - (n - 1) / 2) * laneW(n);
 
-export function laneAt(x, n) {                              // toque -> pista
-  const l = Math.floor((x - W / 2 - dx) / LANE_W[n] + n / 2);
-  return l >= -1 && l <= n ? Math.min(n - 1, Math.max(0, l)) : null;
+/** Toque -> pista. Nos pinos, a que está debaixo do dedo, que se abre para baixo junto com o desenho; longe dos alvos, nenhuma. */
+const NEAR = 1.6;
+export function laneAt(x, y, n) {
+  if (!pins()) { const l = Math.floor((x - W / 2 - dx) / laneW(n) + n / 2); return y > 150 && l >= -1 && l <= n ? Math.min(n - 1, Math.max(0, l)) : null; }
+  const z = Math.max(1, FAR / (y + 30 - HY)), l = (x - W / 2 - dx) * z / laneW(n) + n / 2;      // no pino e embaixo dele, a pista é reta
+  return y + 30 <= HY || z > NEAR || l < -0.6 || l > n + 0.6 ? null : Math.max(0, Math.min(n - 1, Math.floor(l)));
+}
+/** O toque que solta o Star Power: na garrafa. Nos pinos, no cenário, lá no alto, ou na plaquinha perto do polegar; entre ele e os pinos, nada, para um dedo adiantado não o gastar. */
+export function starAt(x, y, p) {
+  if (!pins()) return x > Math.max(555, W + side() - 140) && y > 66 && y < 215;
+  return y < HY + FAR / 2.4 || tall() && ready(p) && Math.abs(x - W + DALE_X) < 42 && Math.abs(y - H + DALE_Y) < 34;
 }
 
 function trap(c, x0, x1, za, zb, color) {                   // faixa deitada na esteira, x medido nos alvos
@@ -176,7 +191,7 @@ function drawTie(c, b, now, appr, X, zNear, zFar, col, lw, blue) {
 export const ahead = (diff, speed) => APPROACH[diff] / speed;
 export function drawBoard(c, p, chart, now, speed) {
   const tint = shown.tint ? boardColor(chords, now) : null;
-  const n = p.lanes, lw = LANE_W[n], half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
+  const n = p.lanes, lw = laneW(n), half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
   const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
   scroll += Math.max(0, now - lastNow) / appr * 443;
   lastNow = now;
@@ -272,11 +287,11 @@ export function drawBoard(c, p, chart, now, speed) {
   if (p.armed?.moon) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1) fire(c, laneX(l, n), SY - 26, lw * PIN * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });      // a lua na mão
   if (p.susto) {                                            // o Lobisomem atravessa a esteira
     c.globalAlpha = Math.min(0.75, p.susto / 900);
-    spr(c, `LOBO${(now / 160 | 0) & 1}`, W / 2 - 70 + Math.sin(now / 420) * 70, 96, 140, 170);
+    spr(c, `LOBO${(now / 160 | 0) & 1}`, W / 2 - 70 + Math.sin(now / 420) * 70, HY + 11, 140, 170);
     c.globalAlpha = 1;
   }
   if (p.breu) {                                             // Breu no Quintal: só se enxerga rente aos alvos
-    const k = Math.min(1, p.breu / 500, (6000 - p.breu) / 250 + 0.1), g = c.createLinearGradient(0, yAt(zFar), 0, 262);
+    const k = Math.min(1, p.breu / 500, (6000 - p.breu) / 250 + 0.1), g = c.createLinearGradient(0, yAt(zFar), 0, SY - 38);
     g.addColorStop(0, `rgba(2,2,8,${k})`); g.addColorStop(0.8, `rgba(2,2,8,${0.97 * k})`); g.addColorStop(1, 'rgba(2,2,8,0)');
     trap(c, -half, half, 1.22, zFar, g);
   }
@@ -289,7 +304,7 @@ export function drawBoard(c, p, chart, now, speed) {
   c.globalCompositeOperation = 'lighter';
   c.globalCompositeOperation = 'source-over';
   drawGone(c, p, n, pick, lw * PIN, now);
-  if (moons?.notes === p.notes) drawMoons(c, moons, now, o => [W / 2 + (sideOf(Math.log2(o.mask) | 0, n) ? 1 : -1) * (half + 52), SY - 40], p.spOn);
+  if (moons?.notes === p.notes) drawMoons(c, moons, now, o => [W / 2 + (sideOf(Math.log2(o.mask) | 0, n) ? 1 : -1) * Math.min(half + 52, W / 2 - 46), tall() ? HY + 150 : SY - 40], p.spOn);
   c.globalCompositeOperation = 'lighter';
   p.flame.forEach((f, l) => {
     if (!f) return;
@@ -322,16 +337,17 @@ export function text(c, s, x, y, size, color, align = 'left', font = 'Germania O
 /** stage: duo, os dois músicos da sala (duo.js); fall, quanto as peças já desceram; open, quanto a cortina já abriu; words, se já há letra, acordes e recados. */
 export function drawHud(c, p, now, len, keys, mate, stage) {
   props.step(now, p, stage.calm);
-  drawStage(c, p, now, len, mate, shown.bar, stage, shown.still);
-  if (stage.duo && stage.fall > 0) drawNames(c, stage.duo, duet.tags(), stage.fall);
+  drawStage(c, p, now, len, mate, shown.bar, stage, shown.still, pins());
+  if (stage.duo && stage.fall > 0 && !tall()) drawNames(c, stage.duo, duet.tags(), stage.fall);
   if (stage.words) drawTail(c, p, now, keys);
 }
 
 function drawTail(c, p, now, keys) {
   if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes) + dx, SY + 24, 15, '#ffe6b0', 'center'));
   const [m, few, x, room] = words(W / 2 + side() + dx, dx ? 68 : -1e9, W + 2 * side() - 145);      // de lado, sem encostar no medalhão do multiplicador
-  if (lyrics.length) drawLyrics(c, now, hasChords() ? x - side() : W / 2 + dx, hasChords() ? room : 400);
-  if (hasChords()) medals(c, chords, now, lyrics.length ? m - side() : W / 2 + dx, 47, few && lyrics.length > 0);
+  const up = tall(), five = hasChords();
+  if (lyrics.length) drawLyrics(c, now, five && !up ? x - side() : W / 2 + dx, up ? 320 : five ? room : 400);
+  if (five) medals(c, chords, now, up ? W / 2 - 26 : lyrics.length ? m - side() : W / 2 + dx, 47, few && !up && lyrics.length > 0);
   drawMsg(c, p.spOn);
 }
 export function resetView() { dx = 0; resetHud(); scroll = 0; lastNow = 0; msg.t = -9999; }

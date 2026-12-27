@@ -6,6 +6,7 @@ export const COMPACT = 0, SIDE = 1, OFF = 2, NAMES = ['Compacta', 'Lado a lado',
 const START = 300, LEAST = 200, MOST = 1200, SPARE = NEAR + 30, KEEP = 40, LOST = 1500;      // atraso no começo, menor e maior; folga até o próximo lote; lotes lembrados; lote de quem ainda está recuperando não conta
 export const WIDTH = { 2: 74, 3: 62, 4: 54, 5: 47, 6: 42 }, RIM = 9;     // largura de cada pista, na linha dos alvos, e do trilho
 export const HY = 85, FAR = 215, DEPTH = 3.2, TOP = HY + FAR / (1 + DEPTH), TALL = 360 - TOP;      // a mesma perspectiva da esteira grande, que começa em TOP
+export const UPRIGHT = 790;                                 // em pé, tela mais curta que isto fica sem a esteira dela: a de quem joga é larga e tomaria o lugar
 const FLOOR = 354, AIR = 6;                                 // onde a de lado termina; folga entre as duas e até os botões
 const near = FAR / (360 - HY);
 export const rim = lanes => WIDTH[lanes] * lanes / 2 + RIM;

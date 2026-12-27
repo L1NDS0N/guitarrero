@@ -31,7 +31,7 @@ const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, 
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim']) {
   const chart = JSON.parse(fs.readFileSync(f)), diff = Math.floor(rnd() * 4), col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
-  const touch = mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: true } : null;
+  const touch = mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: true, pins: rnd() < 0.3 } : null;
   if (touch) for (const n of chart.notes[diff]) if (rnd() < 0.12 && lanes > 2) n[col] = (1 << Math.min(lanes, 3 + Math.floor(rnd() * 3))) - 1;     // as do projeto não têm combinação grande
   const drawn = masks(chart.notes[diff], lanes), notes = chart.notes[diff].map((n, i) => [n[0], n[1], n[2], drawn[i]]), steps = [], want = [];
   const p = new Play(chart, diff, lanes, { auto: mode === 'auto', touch });
@@ -196,6 +196,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
 done
 # Muitos casos correm no relógio de verdade: todos de uma vez, a máquina engasga e eles estouram o tempo sem defeito nenhum
 bad=0; pids=(); most=$(($(nproc) * 2))
-for k in ${CASO:-torneios opcoes memes plateia assistir outra quintal duo voz partes marcas gestos limpeza editor faixas disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-torneios opcoes memes plateia assistir outra quintal duo voz partes marcas gestos limpeza editor faixas disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

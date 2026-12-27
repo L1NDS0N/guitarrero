@@ -23,9 +23,9 @@ import org.json.JSONObject;
 /** App Android na JVM, com relógio e som de mentira: Check regras|jogo PASTA_ASSETS PASTA_FOTOS. */
 public final class Check {
     /** O que GlStage faz com a tábua e os trilhos, ponto por ponto: cada peça tem cantos de x, y, u, v, cor e distância. */
-    static void planks(Art a, float[] v, float vw) {
+    static void planks(Art a, float[] v, float vw, float vh) {
         Rect r = a.at("DECK");
-        int k = 2, w = (int) vw * k, h = 720;
+        int k = 2, w = (int) vw * k, h = (int) vh * k;
         BufferedImage b = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         for (int q = 0; q < v.length; q += 36) for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
             float px = (x + 0.5f) / k, py = (y + 0.5f) / k;
@@ -40,7 +40,7 @@ public final class Check {
                 b.setRGB(x, y, o);
             }
         }
-        a.image(new Bitmap(b), 0, 0, vw, 360, 255);
+        a.image(new Bitmap(b), 0, 0, vw, vh, 255);
     }
 
     static File assets, out;
@@ -68,15 +68,16 @@ public final class Check {
     /** Um aparelho: tela virtual de largura vw. */
     static boolean fresh;                                   // aparelho que nunca abriu o jogo
     static final String TIPS = "wifi letras bloco voz acorde notas disco opcoes controle midi";
+    static float high = 360;                                // alto da tela virtual: maior que a largura, aparelho em pé
     static final class Phone implements Game.Host, Library.Files {
         final Map<String, String> prefs; final Fake snd = new Fake(); final Game g; final BufferedImage img;      // miniatura: rápido, e passa por todo o desenho
-        final float vw; final File own;
+        float vw, vh; final File own;
         long t = 1000; boolean quit;
         int figures, planks;
         boolean snap;                                       // só a foto pinta o quintal
         Phone(float vw, Map<String, String> prefs, File own, boolean photo) throws Exception {
             if (!fresh) { prefs.putIfAbsent("intro", "1"); prefs.putIfAbsent("tips", TIPS); prefs.putIfAbsent("diff", "1"); prefs.putIfAbsent("lanes", "4"); }      // o que fica guardado de quem já viu a apresentação e as dicas
-            this.vw = vw; this.prefs = prefs; this.own = own;
+            this.vw = vw; vh = high; this.prefs = prefs; this.own = own;
             JSONObject where = new JSONObject(Library.text(asset("atlas.json")));
             Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../teste/atlas.png"))), new Bitmap(ImageIO.read(new File(assets, "../teste/turma.png"))), where,
                 new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
@@ -93,18 +94,25 @@ public final class Check {
                 Yard.load(Files.readAllBytes(new File(assets, "cena.bin").toPath()), where);
             }
             g.stage(new Yard.Stage() {
-                public void yard(int n, int w) {
+                public void yard(int n, int w, float[] to) {
                     figures = n;
                     if (!snap) return;
                     Cena.paint();
                     BufferedImage b = new BufferedImage(w, 240, BufferedImage.TYPE_INT_ARGB);
                     for (int i = 0, at = Cena.out_at(); i < w * 240; i++, at += 4) { int q = Cena.M.getInt(at); b.setRGB(i % w, i / w, q & 0xff00ff00 | (q & 255) << 16 | q >> 16 & 255); }
-                    a.image(new Bitmap(b), 0, 0, vw, 360, 255);
+                    if (Phone.this.vh > Phone.this.vw) a.rect(0, 0, Phone.this.vw, Phone.this.vh, 0xff02030e);
+                    a.image(new Bitmap(b), to[0], to[1], to[2], to[3], 255);
                 }
-                public boolean wood(float[] v, float w) { planks++; if (snap) planks(a, v, w); return true; }
+                public void night(float from, float to) {
+                    must(Phone.this.vh > Phone.this.vw, "breu com a tela deitada");
+                    if (!snap) return;
+                    for (float y = from; y < to; y += 2) a.rect(0, y, Phone.this.vw, 2, Art.alpha(0x090709, (y - from) / (to - from)));
+                    a.rect(0, to, Phone.this.vw, Phone.this.vh - to, 0xff090709);
+                }
+                public boolean wood(float[] v) { planks++; if (snap) planks(a, v, Phone.this.vw, Phone.this.vh); return true; }
             });
-            g.size(vw);
-            img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
+            g.size(vw, vh);
+            img = new BufferedImage((int) vw / 8, (int) vh / 8, BufferedImage.TYPE_INT_ARGB);
         }
         boolean sensing; public void motion(boolean on) { sensing = on; }
         final MemesCheck.Fake meme = new MemesCheck.Fake(); public Memes.Player memes() { return meme; }
@@ -198,7 +206,7 @@ public final class Check {
         void until(BooleanSupplier ok, int ms, String what) throws Exception { long end = System.nanoTime() + 60_000_000_000L; for (int i = 0; (i < 400 || System.nanoTime() < end) && !ok.getAsBoolean(); i++) { step(ms); Thread.sleep(3); } must(ok.getAsBoolean(), what + ", ficou em " + g.screen); }
         void shot(String n) throws IOException {
             int k = Integer.getInteger("foto", 2);         // tools/opcoes_art.py pede maior
-            BufferedImage i = new BufferedImage((int) (vw * k), 360 * k, BufferedImage.TYPE_INT_ARGB);
+            BufferedImage i = new BufferedImage((int) (vw * k), (int) (vh * k), BufferedImage.TYPE_INT_ARGB);
             snap = true;
             draw(i, k);
             snap = false;
@@ -209,11 +217,19 @@ public final class Check {
     /** Opções pelo menu; um ajuste, tocando no assunto e no valor dele; e sair em Voltar. */
     static void openOptions(Phone p) { p.step(16); p.tap((p.vw - 480) / 2 + 60, 87 + 33 * p.g.optionsLine() + 15); must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções, ficou em " + p.g.screen); }
     static void option(Phone p, String key) {
-        float[] f = p.g.panel.find(p.vw, key);
-        must(f != null, key + " não aparece em Opções");
-        p.tap(f[0], f[1]); p.tap(f[2], f[3]);
+        float[] f = subject(p, key);
+        press(p, f[2], f[3]);
     }
-    static void shutOptions(Phone p) { p.tap(p.g.panel.find(p.vw, "bar")[0], 27); }
+    /** O assunto de um ajuste, sem mexer nele. */
+    static float[] subject(Phone p, String key) {
+        float[] f = p.g.panel.find(p.vw / p.g.zoom, key);
+        must(f != null, key + " não aparece em Opções");
+        press(p, f[0], f[1]);
+        return p.g.panel.find(p.vw / p.g.zoom, key);
+    }
+    /** Toca num ponto da folha, também com a tela em pé. */
+    static void press(Phone p, float x, float y) { p.tap(x * p.g.zoom, (y + p.g.lift) * p.g.zoom); }
+    static void shutOptions(Phone p) { press(p, p.g.panel.find(p.vw / p.g.zoom, "split")[0], p.g.upright() ? -154 : 27); }
 
     /** Cores dos acordes iguais às da web. */
     static void chords(File f) throws Exception {
@@ -263,7 +279,7 @@ public final class Check {
             JSONArray n = o.getJSONArray("notes"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
             Rules.Note[] notes = new Rules.Note[n.length()];
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
-            if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"));
+            if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"), o.getJSONObject("touch").getBoolean("pins"));
             List<Integer> felt = new ArrayList<>();
             if (!o.isNull("touch") && o.getJSONObject("touch").getBoolean("split") && o.getInt("diff") > 1) {
                 JSONArray b = o.getJSONArray("beats"), r = o.getJSONArray("bars");
@@ -723,7 +739,7 @@ public final class Check {
         p.g.open("coco-do-lobisomem", 3, lanes, 1);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
         Board b = new Board(null);
-        b.size(vw, lanes);
+        b.size(vw, 360, lanes);
         for (int l = 0; l < lanes; l++) {
             float[] q = b.pads[l];
             must(q[0] - q[2] >= 0 && q[0] + q[2] <= vw && q[1] + q[2] <= 360, "botão fora da tela");
@@ -788,7 +804,7 @@ public final class Check {
         Rules r = p.g.rules;
         for (Rules.Note n : r.notes) { n.moon = 0; n.to = n.from = null; n.tie = 0; }      // só as setas; as luas e os slides têm os seus testes
         Board b = new Board(null);
-        b.size(800, 5);
+        b.size(800, 360, 5);
         int pulls = 0, ways = 0; boolean seen = false;
         for (int k = 0; k < 24; k++) {
             Rules.Note n = r.notes[k];
@@ -916,7 +932,7 @@ public final class Check {
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
         p.until(() -> p.snd.on, 16, "entrada");
         Board b = new Board(null);
-        b.size(800, 6);
+        b.size(800, 360, 6);
         Rules r = p.g.rules;
         Random rnd = new Random(3);
         int next = 0;
@@ -1120,7 +1136,7 @@ public final class Check {
             p.step((int) ((now - last) / 1000000));
             last += (now - last) / 1000000 * 1000000;
             if (!shot && p.snd.pos > (play ? 15000 : 6500)) {
-                if (play) { int[] v = Board.voice(800); p.tap(800 - v[0], v[2]); p.tap(800 - v[0], v[2]); must("saci".equals(p.prefs.get("vfx")), "trocar o filtro tocando: " + p.prefs.get("vfx")); }
+                if (play) { p.tap(p.g.board.talkX(), p.g.board.maskY()); p.tap(p.g.board.talkX(), p.g.board.maskY()); must("saci".equals(p.prefs.get("vfx")), "trocar o filtro tocando: " + p.prefs.get("vfx")); }
                 p.shot(play ? "dupla" : "duelo"); shot = true; }
         }
         p.step(16); p.shot(play ? "dupla-fim" : "duelo-fim");
@@ -1645,7 +1661,7 @@ public final class Check {
         y.web = true;
         y.g.net.inbox.add(room.apply(new JSONArray().put(card), 1).put("same", true)); y.step(16);
         y.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); y.step(16); y.step(16);
-        y.shot("sala-pergunta"); must(y.g.block.asks().size() == 1, "pergunta");
+        y.shot("sala-pergunta"); UprightCheck.turn(y, 440, 978); must(y.g.screen == Game.Screen.ROOM, "girar não tira da sala"); y.shot("em-pe-pergunta"); UprightCheck.turn(y, 800, 360); must(y.g.block.asks().size() == 1, "pergunta");
         y.tap(576, 45 + 228); y.step(16); y.shot("sala-receber"); must(y.g.block.asks().isEmpty(), "agora não");
         must(y.g.block.open().size() == 1, "falta a do seletor");
         y.said.clear(); y.tap(520, 6 + 304); y.step(16);
@@ -1685,6 +1701,8 @@ public final class Check {
                 case "salas": server = a[3]; lobby(a[4]); break;
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
                 case "bloco": block(new File(a[3]).getParentFile()); break;
+                case "pinos": UprightCheck.pins(); break;
+                case "empe": UprightCheck.upright(); break;
                 case "relogio": clock(); break;
                 case "lan": lan(); lanScreens(); crowd(); CrowdCheck.lan(); break;
                 case "assistir": CrowdCheck.screens(); RivalCheck.screens(); break;      // um depois do outro: as salas dos dois se anunciam na mesma porta

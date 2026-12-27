@@ -25,7 +25,7 @@ final class Folk {
         for (int i = 0; i < names.length; i++) names[i] = n.getString(i);
     }
 
-    private boolean on() { return g.screen == Game.Screen.MENU || g.screen == Game.Screen.YARD; }
+    private boolean on() { return g.screen == Game.Screen.MENU && !g.upright() || g.screen == Game.Screen.YARD; }      // em pé, o menu tapa a turma
     /** Onde a pessoa está, na medida da tela: x, y, largura e altura; null: não aparece. */
     float[] box(int who) {
         int at = Cena.box_at() + who * 16;
@@ -67,6 +67,7 @@ final class Folk {
     }
 
     void open() { g.go(Game.Screen.YARD); }
+    String name() { return texts.optString("open"); }
     /** No menu: a tábua que recolhe o menu. */
     void plate(float x) { g.plate(texts.optString("open"), x, 9, 100, 40, false, this::open); }
     /** A tela Quintal: só o cenário, a volta e o que fazer. */

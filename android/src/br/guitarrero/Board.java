@@ -1,12 +1,15 @@
 package br.guitarrero;
 
-/** Esteira, notas, textos e os botões das laterais. Mesma projeção de web/js/view.js. */
+/** Esteira, notas, textos e os botões das laterais. Mesma projeção de web/js/view.js: as medidas da esteira estão em size, e são iguais às de lá. */
 final class Board {
-    private static final int H = Art.H, HY = 85, SY = 300, FAR = SY - HY;
     private static final float DEPTH = 3.2f;
     static final int[] COLOR = {0x28e650, 0xff3232, 0xffdc28, 0x3c82ff, 0xff911e, 0xba46ff};
     static final int[][] PICK = {{0, 3}, {0, 1, 2}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
-    private static final int[] WIDTH = {74, 62, 54, 47, 42};
+    // Largura da pista na linha dos alvos: com os botões, tocando nos pinos e com a tela em pé
+    private static final int[][] WIDTH = {{74, 62, 54, 47, 42}, {130, 112, 100, 88, 76}, {130, 120, 100, 82, 68}};
+    private float H = Art.H, HY = 85, SY = 300, FAR = 215;  // alto da tela, horizonte, linha dos alvos e a distância entre os dois
+    private int form;                                       // linha de WIDTH
+    boolean pins;                                           // o dedo aperta o próprio pino: não há botões
     private final Art a;
     final Hud hud;
     private float vw = 640, cx = 320;
@@ -19,9 +22,16 @@ final class Board {
     static final class Mate { String name = "", pic = ""; java.util.List<String> wear = java.util.Collections.emptyList(); boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = ""; Rival rival;
         Mate[] crowd; int you, how; }                       // crowd: sala com mais de duas pessoas, todas, na ordem do servidor; how: 0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu
     Boolean talk;                                           // botão de falar: null some; true, falando
-    /** Falar e, embaixo, o filtro da voz: x a contar da direita, y dos dois e raio. Em tela estreita o músico da outra pessoa está ali: vão para a coluna do botão de memes, um acima e o outro abaixo do DALE. */
-    static int[] voice(float vw) { return vw < 776 ? NARROW : ROOMY; }
-    private static final int[] ROOMY = {167, 77, 123, 21}, NARROW = {114, 111, 168, 16};
+    /** Botão de falar e, embaixo, o filtro da voz: x a contar da direita, y dos dois e raio. Com a tela em pé, embaixo do trapézio.
+     *  Em tela estreita o músico da outra pessoa está ali: vão para a coluna do botão de memes, um acima e o outro abaixo do DALE. */
+    private int[] voice() { return tall() ? UP : !pins && vw < 776 ? NARROW : ROOMY; }
+    private static final int[] ROOMY = {167, 77, 123, 21}, NARROW = {114, 111, 168, 16}, UP = {30, 216, 262, 21};
+    float talkX() { return vw - voice()[0]; }
+    float talkY() { return voice()[1]; }
+    float maskY() { return voice()[2]; }
+    float talkR() { return voice()[3]; }
+    boolean tall() { return H > vw; }
+    private static final float TALL_HY = 118, LOW = 158;    // tela em pé: horizonte, e quanto sobra embaixo dos alvos para o polegar
     String mask = "";                                       // rosto do filtro de agora
     Mate mate;
     Duo duo;                                                // os dois músicos da sala de duas pessoas; null fora dela
@@ -39,7 +49,7 @@ final class Board {
     final MoonView moonView;
     private final float[] plank = new float[180];
 
-    Board(Art a) { this.a = a; cords = new Cords(a); ember = new Ember(a); hud = new Hud(a); moonView = new MoonView(a); }
+    Board(Art a) { this.a = a; cords = new Cords(a, this); ember = new Ember(a); hud = new Hud(a); moonView = new MoonView(a); }
 
     static int idx(int lanes) { return lanes - 2; }
     void reset() { scroll = lastNow = 0; msgAt = -9999; beat = 0; hud.reset(); }
@@ -47,12 +57,16 @@ final class Board {
     String saying() { return msg; }
 
     /** 1+1, 2+2, 3+2 e 3+3 botões, num arco que acompanha o polegar. */
-    void size(float vw, int lanes) {
-        this.vw = hud.vw = vw; cx = vw / 2;
-        round = new double[lanes][];
+    void size(float vw, float vh, int lanes) {
+        this.vw = hud.vw = vw; H = hud.H = vh; cx = vw / 2;
+        boolean tall = vh > vw;
+        form = tall ? 2 : pins ? 1 : 0;
+        HY = tall ? TALL_HY : 85; SY = tall ? vh - LOW : 300; FAR = SY - HY;
         float[][][] arc = {{{70, 262, 56}}, {{46, 226, 41}, {112, 290, 41}}, {{36, 216, 34}, {94, 250, 34}, {128, 311, 34}}};
         int left = (lanes + 1) / 2;
         pads = new float[lanes][];
+        if (pins) { for (int l = 0; l < lanes; l++) pads[l] = new float[] {laneX(l, lanes), SY, WIDTH[form][idx(lanes)] / 2f}; return; }
+        round = new double[lanes][];
         for (int l = 0; l < lanes; l++) {
             boolean r = l >= left;
             float[] p = arc[(r ? lanes - left : left) - 1][r ? lanes - 1 - l : l];
@@ -63,11 +77,12 @@ final class Board {
     private double[][] round = {};                          // os botões, com a corda em volta
     /** Com a esteira da outra pessoa junto, a daqui chega para o lado. Só o desenho: o toque é nos botões. */
     void beside(Rival r, int lanes, boolean touch) {
-        cx = vw / 2 + (float) r.fit(vw, WIDTH[idx(lanes)] * lanes / 2.0 + RAIL_W, touch ? round : new double[][] {{30, 310, 58}, {vw - 64, 310, 68}}, touch);      // sem os botões, a botija e a balança
+        cx = vw / 2 + (float) r.fit(vw, WIDTH[form][idx(lanes)] * lanes / 2.0 + RAIL_W, touch && !pins ? round : new double[][] {{30, 310, 58}, {vw - 64, 310, 68}}, touch, tall());      // sem os botões, a botija e a balança
     }
 
     /** Pistas sob o dedo: a mais perto, ou duas quando ele cai bem no meio delas. */
     int touch(float x, float y) {
+        if (pins) { int l = laneAt(x, y, pads.length); return l < 0 ? 0 : 1 << l; }
         int near = -1, both = 0;
         float best = 1e9f;
         for (int l = 0; l < pads.length; l++) {
@@ -79,8 +94,19 @@ final class Board {
         return near >= 0 && best < pads[near][2] * 1.9f ? 1 << near : 0;
     }
 
+    float laneX(int l, int n) { return cx + (l - (n - 1) / 2f) * WIDTH[form][idx(n)]; }
+    /** Tocando nos pinos: a pista debaixo do dedo, que se abre para baixo junto com o desenho; -1: longe dos alvos. Um dedo aperta uma só. */
+    static final float NEAR = 1.6f;
+    int laneAt(float x, float y, int n) {
+        float z = Math.max(1, FAR / (y + 30 - HY)), l = (x - cx) * z / WIDTH[form][idx(n)] + n / 2f;      // no pino e embaixo dele, a pista é reta
+        return y + 30 <= HY || z > NEAR || l < -0.6f || l > n + 0.6f ? -1 : Math.max(0, Math.min(n - 1, (int) Math.floor(l)));
+    }
+    /** Toque alto, no cenário: solta o Star Power. Entre ele e os pinos, nada, para um dedo adiantado não o gastar. */
+    boolean high(float y) { return y < HY + FAR / 2.4f; }
+    boolean dale(float x, float y) { return tall() && Math.abs(x - vw + Hud.DALE_X) < 42 && Math.abs(y - H + Hud.DALE_Y) < 34; }
+
     private static float zAt(double d) { return (float) (1 + d * DEPTH); }
-    static float yAt(float z) { return HY + FAR / z; }
+    float yAt(float z) { return HY + FAR / z; }
     private void trap(float x0, float x1, float za, float zb, int color) {
         a.quad(cx + x0 / za, yAt(za), cx + x1 / za, yAt(za), cx + x1 / zb, yAt(zb), cx + x0 / zb, yAt(zb), color);
     }
@@ -225,9 +251,9 @@ final class Board {
     /** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
     static double ahead(int diff, float speed) { return Rules.APPROACH[diff] / speed; }
     void draw(Rules p, Library.Chart ch, double now, float speed) {
-        int n = p.lanes, lw = WIDTH[idx(n)];
+        int n = p.lanes, lw = WIDTH[form][idx(n)];
         int[] pick = PICK[idx(n)];
-        float half = lw * n / 2f, zNear = (float) FAR / (H - HY), zFar = zAt(1);
+        float half = lw * n / 2f, zNear = FAR / (H - HY), zFar = zAt(1);
         double appr = ahead(p.diff, speed);
         scroll += Math.max(0, now - lastNow) / appr * 443;
         lastNow = now;
@@ -328,7 +354,7 @@ final class Board {
             a.text("Bata! " + p.deadHits, cx + mid, SY - 68, 15, 0xffffd36a, 0, false, true);
         }
         gone(p, n, lw, pick, now);
-        if (moons != null && moons.notes == p.notes) moonView.draw(moons, now, cx, half, n, p.spOn);
+        if (moons != null && moons.notes == p.notes) moonView.draw(moons, now, cx, Math.min(half + 52, cx - 46), form == 2 ? HY + 150 : 260, n, p.spOn);
         for (int l = 0; l < n; l++) if (p.flame[l] > 0) fire(p, l, lw, pick[l], cx + (l - (n - 1) / 2f) * lw, now);
     }
 
@@ -349,11 +375,11 @@ final class Board {
     void hud(Rules p, double now, int len, long t, boolean touch, float fall, float open, boolean words, boolean calm) {
         hud.still = still;
         hud.props.step(now, p, calm);
-        hud.draw(p, now, len, mate, showBar, touch, fall, open, t);
-        if (duo != null && fall > 0) duo.draw(a, hud, touch, fall, vw);
+        hud.draw(p, now, len, mate, showBar, touch || pins, pins, fall, open, t);
+        if (duo != null && fall > 0 && !tall()) duo.draw(a, hud, touch && !pins, fall, vw);
         if (!words) return;
         controls(p, now, touch);                            // por cima da cortina
-        if (talk != null) { int[] v = voice(vw); float r = v[3] - 2; a.circle(vw - v[0], v[1], v[3], talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", vw - v[0], v[1], 13, Art.CREAM, 0, false, false); a.face(mask, vw - v[0] - r, v[2] - r, r * 2); }
+        if (talk != null) { float x = talkX(), y = talkY(), r = talkR(); a.circle(x, y, r, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", x, y, 13, Art.CREAM, 0, false, false); a.face(mask, x - r + 2, maskY() - r + 2, r * 2 - 4); }
         words(p, now, t, touch);
     }
 
@@ -369,11 +395,11 @@ final class Board {
             float[] v = {cx + q[r * 2] / z, yAt(z) - q[r * 2 + 1] / z, q[4 + r], (float) (1 - ((z - 1) / DEPTH * 443 + scroll % 128) / 128), k, k, k, 1, z};
             System.arraycopy(v, 0, plank, i * 9, 9);
         }
-        return stage.wood(plank, vw);
+        return stage.wood(plank);
     }
 
     void controls(Rules p, double now, boolean touch) {
-        if (touch) for (int l = 0; l < pads.length; l++) {
+        if (touch && !pins) for (int l = 0; l < pads.length; l++) {
             float[] b = pads[l];
             int k = PICK[idx(p.lanes)][l];
             boolean on = (p.held >> l & 1) != 0;
@@ -414,18 +440,18 @@ final class Board {
 
     private void words(Rules p, double now, long t, boolean touch) {
         boolean sing = !lyrics.isEmpty(), five = showChords && chords.ms.length > 0;
-        boolean plate = touch && mate != null && (mate.rival == null || mate.rival.spot == null);      // a placa da outra pessoa está no alto: os medalhões não entram nela
+        boolean plate = touch && !pins && mate != null && (mate.rival == null || mate.rival.spot == null);      // a placa da outra pessoa está no alto: os medalhões não entram nela
         double[] at = Rival.words(cx, plate ? 160 : cx != vw / 2 ? touch ? 62 : 68 : -1e9, vw - (touch ? 118 : 145));
-        sayX = five ? (float) at[2] : cx; sayW = five ? (float) at[3] : 400;
+        sayX = five && !tall() ? (float) at[2] : cx; sayW = tall() ? 320 : five ? (float) at[3] : 400;
         if (sing) lyrics(now);
-        if (five) hud.medals(chords, now, sing ? (float) at[0] : cx, 47, sing && at[1] == 1);
+        if (five) hud.medals(chords, now, tall() ? cx - 26 : sing ? (float) at[0] : cx, 47, sing && !tall() && at[1] == 1);
         long age = t - msgAt, life = 1300 + msg.length() * 32;              // frase comprida fica mais tempo
         if (age >= life) return;
-        float room = 360;
+        float room = 360, top = tall() ? 246 : 54 + (sing ? 33 : five ? 24 : 0);
         if (msgLines == null) msgLines = a.wrap(msg, 19, room);
         float size = a.shrink(msgLines, 19, room), big = Math.min(a.shrink(msgLines, 28, room), size + Math.max(0, 160 - age) / 16f);        // entra maior, mas não passa da largura
         for (int i = 0; i < msgLines.length; i++)
-            a.text(msgLines[i], cx, 54 + (sing ? 33 : five ? 24 : 0) - Math.max(0, age - life + 400) / (sing ? 80f : 20f) + i * size * 1.05f, big, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
+            a.text(msgLines[i], cx, top - Math.max(0, age - life + 400) / (sing ? 80f : 20f) + i * size * 1.05f, big, p.spOn ? 0xffaee8ff : 0xffffd36a, 0, true, true);
     }
 
     static Lyrics.Line at(java.util.List<Lyrics.Line> l, double now) { for (Lyrics.Line x : l) if (now < x.end) return x; return null; }
@@ -436,8 +462,8 @@ final class Board {
         if (cur == null) return;
         boolean on = now >= cur.start;
         int i = l.indexOf(cur) + (on ? 1 : 0);
-        if (on) sing(cur.text, 43, 19, 0xfffff3cf);
-        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, 60, 15, 0xffb9aca0);
+        if (on) sing(cur.text, tall() ? 196 : 43, 19, 0xfffff3cf);
+        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, tall() ? 217 : 60, 15, 0xffb9aca0);
     }
     private float sayX, sayW;                               // meio e largura da letra
     private void sing(String s, float y, float size, int color) {

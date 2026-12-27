@@ -16,6 +16,12 @@ import org.json.JSONObject;
 final class MemeScreen {
     static final int X = 114, Y = 77, R = 18;               // o botão na partida, a contar da direita: entre o de falar e o trapézio
     static final int LEFT = 238, TOP = 98, W = 146, ROW = 32;       // a listinha, embaixo dele: fora da esteira e acima dos botões de tocar
+    // Com a tela em pé: embaixo da voz e do filtro, e a listinha por cima do trapézio
+    private static final int UP_X = 30, UP_Y = 308, UP_LEFT = 152, UP_TOP = 100;
+    int x() { return g.upright() ? UP_X : X; }
+    int y() { return g.upright() ? UP_Y : Y; }
+    int left() { return g.upright() ? UP_LEFT : LEFT; }
+    int top() { return g.upright() ? UP_TOP : TOP; }
     private static final int ROWS = 5, OPEN = 7000, FADE = 4000;
     private static final String[] TABS = {"Em alta", "Buscar", "Favoritos", "Recentes"};
     private static final String CLOSED = "O MyInstants está fora do ar. Favoritos e Recentes continuam aqui.";
@@ -164,12 +170,12 @@ final class MemeScreen {
     boolean tap(float x, float y) {
         if (!shown) return false;
         if (open) {
-            int i = (int) Math.floor((y - TOP) / ROW);
-            if (x >= vw - LEFT && x < vw - LEFT + W && i >= 0 && i < 3) { inbox.add(() -> pick(i)); return true; }
+            int i = (int) Math.floor((y - top()) / ROW);
+            if (x >= vw - left() && x < vw - left() + W && i >= 0 && i < 3) { inbox.add(() -> pick(i)); return true; }
             inbox.add(() -> open = false);                  // fora dela, fecha, e o toque segue para o jogo
-            return Math.hypot(x - vw + X, y - Y) < R + 4;
+            return Math.hypot(x - vw + x(), y - y()) < R + 4;
         }
-        if (Math.hypot(x - vw + X, y - Y) >= R + 4) return false;
+        if (Math.hypot(x - vw + x(), y - y()) >= R + 4) return false;
         inbox.add(() -> {
             if (own()) { stop(); return; }
             open = true; openAt = now;
@@ -189,11 +195,11 @@ final class MemeScreen {
         this.vw = vw;
         shown = player != null && button();
         if (!shown && warn.isEmpty()) return;
-        float x = vw - LEFT;
+        float x = vw - left();
         if (shown) {
-            a.circle(vw - X, Y, R + 1.5f, 0x99ffe6b0);
-            a.circle(vw - X, Y, R, own() || asks != null ? 0xffa32a16 : 0xdd140806);
-            a.text(own() ? "Parar" : "Meme", vw - X, Y, 12.5f, Art.CREAM, 0, false, false);
+            a.circle(vw - x(), y(), R + 1.5f, 0x99ffe6b0);
+            a.circle(vw - x(), y(), R, own() || asks != null ? 0xffa32a16 : 0xdd140806);
+            a.text(own() ? "Parar" : "Meme", vw - x(), y(), 12.5f, Art.CREAM, 0, false, false);
         }
         List<Memes.Meme> l = quick();
         if (!open || asks == null && l.isEmpty() && !warn.isEmpty()) {      // lista vazia: o porquê, inteiro, embaixo do rosto de quem toca
@@ -205,13 +211,13 @@ final class MemeScreen {
         if (asks == null) { if (l.isEmpty()) s[0] = "Escolha na sala, em Memes."; else for (int i = 0; i < l.size(); i++) s[i] = l.get(i).title; }
         for (int i = 0; i < s.length; i++) {
             boolean flat = asks != null ? i == 0 : l.isEmpty();
-            if (!flat) a.rect(x - 1.5f, TOP + i * ROW - 1.5f, W + 3, ROW - 1, Art.INK);
-            a.rect(x, TOP + i * ROW, W, ROW - 4, flat ? 0xcc140806 : asks != null && i == 1 ? Art.RED : 0xfff3deab);
-            a.text(a.fit(s[i], 13, W - 10), x + W / 2f, TOP + i * ROW + ROW / 2f - 2, 13, flat || asks != null && i == 1 ? Art.CREAM : Art.INK, 0, false, false);
+            if (!flat) a.rect(x - 1.5f, top() + i * ROW - 1.5f, W + 3, ROW - 1, Art.INK);
+            a.rect(x, top() + i * ROW, W, ROW - 4, flat ? 0xcc140806 : asks != null && i == 1 ? Art.RED : 0xfff3deab);
+            a.text(a.fit(s[i], 13, W - 10), x + W / 2f, top() + i * ROW + ROW / 2f - 2, 13, flat || asks != null && i == 1 ? Art.CREAM : Art.INK, 0, false, false);
         }
     }
     private void tag(String who, String what, float x) {
-        float y = 151;
+        float y = g.upright() ? UP_Y + 26 : 151;
         if (who.isEmpty()) { a.rect(x, y, W, 50, 0xcc140806); g.redo.text(what, x + 4, y + 10, W - 8, 11.5f, Art.CREAM); return; }
         String[] t = a.wrap(what, 12, W - 10);
         a.rect(x, y, W, 20 + t.length * 13, 0xcc140806);

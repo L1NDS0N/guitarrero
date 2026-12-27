@@ -1,5 +1,5 @@
 // O que se sente e se vê na batida: vibração (de fábrica) e luzes (opção), com a palavra do erro escrita. Igual a Feel.java.
-import { W, H } from './art.js';
+import { W, H, tall } from './art.js';
 import { text } from './view.js';
 import { SP_MAX } from './game.js';
 import { SNAP } from './strings.js';
@@ -69,6 +69,6 @@ export class Feel {
       c.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) || W, Math.abs(y1 - y0) || H);
     }
     const a = now - this.missAt;
-    if (this.lights && a >= 0 && a < WORD) { c.globalAlpha = Math.min(1, (WORD - a) / 250); text(c, 'IUUUH!', 160, 168, 30, '#ff8a6a', 'center', 'Sancreek'); c.globalAlpha = 1; }
+    if (this.lights && a >= 0 && a < WORD) { c.globalAlpha = Math.min(1, (WORD - a) / 250); text(c, 'IUUUH!', tall() ? W / 2 : 160, tall() ? H * 0.42 : 168, 30, '#ff8a6a', 'center', 'Sancreek'); c.globalAlpha = 1; }
   }
 }

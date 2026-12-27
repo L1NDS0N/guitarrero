@@ -5,7 +5,6 @@ final class Entrance {
     static final int OPENS = 2100, QUICK = 600, COUNT = 1200;           // ms: quando a cortina abre, recomeço, contagem
     static final int FULL = 0, AGAIN = 1, NONE = 2, FADE = 3;           // inteira, só a cortina, nada (volta da pausa), menos movimento
     private static final int[] LONG = {OPENS + 600 + COUNT, COUNT, 0, COUNT};      // cada uma acaba aqui, e só então a primeira nota aparece
-    private static final int H = Art.H;
     private final Art a;
     private final Hud hud;
     int kind = NONE;
@@ -45,7 +44,7 @@ final class Entrance {
     void count(double now) {
         int n = countAt(now);
         if (n == 0) return;
-        float k = (float) ((clear - now) % 400 / 400), s = 74 + 14 * k * k, x = hud.vw / 2, y = 150;
+        float k = (float) ((clear - now) % 400 / 400), s = 74 + 14 * k * k, x = hud.vw / 2, y = hud.H > hud.vw ? hud.H * 0.42f : 150;
         a.glow(x, y, 92, 0xff8228, 0.34f);
         a.bit("DISC_ON", x - s / 2, y - s / 2, s, s);
         a.painted("" + n, x, y + 2, s * 0.62f, 0, 0xffffecc4, 0, true);
@@ -66,15 +65,24 @@ final class Entrance {
             float k = (i + 0.5f) / n;
             int c = 0xff000000;
             for (int s = 0; s < 24; s += 8) c |= (int) mix(c0 >> s & 255, c1 >> s & 255, k) << s;
-            a.rect(0, y0 + (y1 - y0) * i / n, hud.vw, (y1 - y0) / n + 0.6f, c);
+            a.rect(x0, y0 + (y1 - y0) * i / n, wide, (y1 - y0) / n + 0.6f, c);
         }
     }
 
+    // Tela em pé: a praça de sempre, maior e no meio, com mais céu e mais chão. Aqui, a parte da tela em medidas da praça
+    private float x0, wide, y0, y1;
     private void square() {
-        float w = hud.vw, tall = a.marks.get("T.tall")[0], k = soft(e, 0, 1650), into = soft(e, 1500, 2100), tw = mix(mix(176, 372, k), 1500, into * into);
+        float zoom = hud.H > hud.vw ? 1.45f : 1, lift = hud.H > hud.vw ? hud.H * 0.44f - 180 * zoom : 0;
+        wide = hud.vw / zoom; x0 = 0; y0 = -lift / zoom; y1 = y0 + hud.H / zoom;
+        a.c.save(); a.c.translate(0, lift); a.c.scale(zoom, zoom);
+        painted();
+        a.c.restore();
+    }
+    private void painted() {
+        float w = wide, tall = a.marks.get("T.tall")[0], k = soft(e, 0, 1650), into = soft(e, 1500, 2100), tw = mix(mix(176, 372, k), 1500, into * into);
         float far = (float) Math.pow(tw / 176, 0.45), cx = w / 2, th = tw * tall, my = (a.marks.get("T.left")[1] + a.marks.get("T.right")[1]) / 2 * th, ty = mix(mix(150, 168, k), 180, into) - my, ground = ty + th;
-        fade(0, H * 0.6f, 0x070a22, 0x1a1c48); fade(H * 0.6f, H, 0x1a1c48, 0x0c0810);
-        for (int i = 0; i < 40; i++) a.rect(i * 137.5f % w, 6 + i * 53 % 110, 0.9f, 0.9f, 0xb3dce2ff);
+        fade(y0, 216, 0x070a22, 0x1a1c48); fade(216, y1, 0x1a1c48, 0x0c0810);
+        for (int i = 0; i < 40; i++) a.rect(i * 137.5f % w, y0 + 6 + i * 53 % (110 - y0), 0.9f, 0.9f, 0xb3dce2ff);
         float floor = mix(236, 262, k) + into * 60;
         for (int i = 0; i < 8; i++) { tower[i * 2] = cx + (CHURCH[i * 2] + 30) * far; tower[i * 2 + 1] = floor - CHURCH[i * 2 + 1] * far; }
         a.poly(tower, 8, 0xff161226);                       // a igreja, ao fundo
@@ -84,7 +92,7 @@ final class Entrance {
             a.bit("T_HOUSE" + h[1], -hw / 2 * far, 0, hw * far, hh * far);
             a.c.restore();
         }
-        fade(floor, H, 0x2a1a1a, 0x0a0608);
+        fade(floor, y1, 0x2a1a1a, 0x0a0608);
         a.bit("GROUND", cx - 450 * far, floor, 900 * far, 131 * far);
         a.glow(cx, ground, tw * 0.9f, 0xff7828, 0.20f);
         for (int s = -1; s < 2; s += 2) for (int i = 0; i < 9; i++) {      // varal de lâmpadas
@@ -95,7 +103,7 @@ final class Entrance {
         for (float[] p : CROWD) {                           // quem está mais perto passa mais depressa e some por baixo
             int id = (int) p[0], row = (int) p[4];
             float z = 1 + (tw / 176 - 1) * NEAR[row] * 0.62f, s = p[2] * z * 0.92f, u = cx + p[1] * z * (row == 0 ? 1.12f : 1), v = 190 + (p[3] - 0.62f) * 150 + (z - 1) * SINK[row], pw = SIZE[id][0] * s, ph = SIZE[id][1] * s;
-            if (v > H + 6) continue;
+            if (v > y1 + 6) continue;
             a.bit("T_CROWD" + id, u - pw / 2, v, pw, ph);
         }
     }
@@ -105,8 +113,8 @@ final class Entrance {
         if (plaza > 0) {
             square();
             if (plaza < 1) { a.fade = 1 - plaza; hud.shut(0); hud.mouth(bar); a.fade = 1; }
-            if (e < 1700) a.painted(touch ? "Toque para pular" : "Aperte um botão para pular", hud.vw - 14, H - 16, 15, 0, 0xffe6d6be, 1, false);
+            if (e < 1700) a.painted(touch ? "Toque para pular" : "Aperte um botão para pular", hud.vw - 14, hud.H - 16, 15, 0, 0xffe6d6be, 1, false);
         }
-        if (dark > 0) a.rect(0, 0, hud.vw, H, Art.alpha(0x080408, dark));
+        if (dark > 0) a.rect(0, 0, hud.vw, hud.H, Art.alpha(0x080408, dark));
     }
 }

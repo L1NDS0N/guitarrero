@@ -9,10 +9,12 @@ import org.json.JSONObject;
 final class Yard {
     /** Quem pinta por baixo das notas: a placa de vídeo no aparelho (GlStage), a CPU nos testes. */
     interface Stage {
-        void yard(int figures, int width);                  // figuras em Cena.vtx_at(), numa tela de width x 240
-        boolean wood(float[] v, float vw);                  // tábua e trilhos da esteira: 5 peças de 4 cantos, com x, y, u, v, cor e distância; falso: não sabe
+        void yard(int figures, int width, float[] at);      // figuras em Cena.vtx_at(), numa tela de width x 240, que cai no pedaço at da tela: x, y, largura e altura
+        void night(float from, float to);                   // embaixo do quintal, na tela em pé: o breu do chão, que começa em from e fecha em to
+        boolean wood(float[] v);                            // tábua e trilhos da esteira: 5 peças de 4 cantos, com x, y, u, v, cor e distância; falso: não sabe
     }
 
+    static final float[] white = new float[2];              // um ponto branco do atlas, para pintar cor pura
     Stage stage;
     double beat;
     int mult = 1;
@@ -34,10 +36,21 @@ final class Yard {
         for (int i = 0; i <= ids.length(); i++) {
             JSONArray r = pos.optJSONArray(i == ids.length() ? "WHITE" : ids.optString(i));
             if (r != null) for (int k = 0; k < 4; k++) m.putFloat(at + i * 16 + k * 4, r.getInt(k) / (k % 2 == 0 ? w : h));
+            if (r != null && i == ids.length()) { white[0] = (r.getInt(0) + r.getInt(2) / 2f) / w; white[1] = (r.getInt(1) + r.getInt(3) / 2f) / h; }
         }
     }
 
-    void size(float vw) { width = Math.round(vw * 683 / 640); Cena.width(width); }
+    /** Com a tela em pé, o quintal de sempre fica atrás do começo da esteira, um pouco menor, com o céu por cima e o breu por baixo. */
+    private static final float SMALL = 0.92f, DOWN = 84;
+    private float[] at = {0, 0, 640, 360};
+    void size(float vw, float vh) {
+        boolean tall = vh > vw;
+        width = tall ? 683 : Math.round(vw * 683 / 640);
+        Cena.width(width);
+        at = tall ? new float[] {(vw - 640 * SMALL) / 2, DOWN, 640 * SMALL, 360 * SMALL} : new float[] {0, 0, vw, 360};
+        night = tall;
+    }
+    private boolean night;
 
     /** Quem vai para o microfone: o músico do instrumento. calm: já no lugar, sem ir aos pulinhos. Vale até a próxima chamada. */
     void front(String part, boolean calm) { Cena.lead(Math.max(0, java.util.Arrays.asList(Studio.PARTS).indexOf(part)), calm ? 1 : 0); }
@@ -54,7 +67,9 @@ final class Yard {
             figures = Cena.list();
             cost += ((System.nanoTime() - t0) / 1e6 - cost) / 30;
         }
-        if (stage != null) stage.yard(figures, width);
+        if (stage == null) return;
+        stage.yard(figures, width, at);
+        if (night) stage.night(at[1] + at[3] - 90, at[1] + at[3]);
     }
     double cost() { return cost; }
 }

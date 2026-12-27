@@ -19,7 +19,7 @@ final class CrowdCheck {
         for (int i = 0; i < notes.length; i++) { JSONArray n = a.getJSONArray(i); notes[i] = new Rules.Note(n.getInt(0), n.getInt(1), n.getInt(2), n.getInt(3)); }
         if (!o.isNull("touch")) {
             JSONObject t = o.getJSONObject("touch");
-            Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), t.getBoolean("split"), t.getBoolean("easy"));
+            Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), t.getBoolean("split"), t.getBoolean("easy"), t.optBoolean("pins"));
             if (t.getBoolean("split") && t.getBoolean("moons") && o.getInt("diff") > 1) {
                 JSONArray b = o.getJSONArray("beats"), r = o.getJSONArray("bars");
                 int[] beats = new int[b.length()];
@@ -65,7 +65,7 @@ final class CrowdCheck {
             for (int i = 0; off != 0 && i < o.getJSONArray("beats").length(); i++) o.getJSONArray("beats").put(i, o.getJSONArray("beats").getInt(i) + off);
             Rules q = rules(o);
             JSONObject th = o.optJSONObject("touch");
-            q.tape = new Tape(off, th != null, th != null && th.getBoolean("split"), th != null && th.getBoolean("easy"), th != null && th.getBoolean("moons"));
+            q.tape = new Tape(off, th != null, th != null && th.getBoolean("split"), th != null && th.getBoolean("easy"), th != null && th.getBoolean("moons"), th != null && th.optBoolean("pins"));
             q.now = 0;
             JSONArray steps = o.getJSONArray("steps");
             for (int i = 0; i < steps.length(); i++) {

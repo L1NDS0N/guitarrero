@@ -64,7 +64,7 @@ final class DuoCheck {
             a.shot(shot);
             // a voz: os dois botões longe do músico e do nome da outra pessoa, e a listinha de memes aberta manda no toque
             a.g.talk.said("{\"t\":\"conf\",\"mode\":\"ptt\"}"); a.step(12); a.step(12);
-            int[] v = Board.voice(vw);
+            float[] v = {vw - a.g.board.talkX(), a.g.board.talkY(), a.g.board.maskY(), a.g.board.talkR()};
             float man = Cena.M.getFloat(Cena.tag_at() + 8) * 640 / 683;
             Check.must(a.g.board.talk != null && vw - v[0] - v[3] >= Math.max(man + 22, Math.min(vw - 138, man + 37)), "a voz em cima do músico: " + man + " " + (vw - v[0]));
             int was = a.g.talk.filter;
@@ -86,6 +86,21 @@ final class DuoCheck {
             if (mode.equals("duelo")) { a.g.rules.powers.clear(); a.g.rules.powers.add("susto"); a.step(12); a.g.key(Game.Key.STAR); o.send(Online.msg("cast", "power", "corda")); }
             for (int k = 50; k < 54; k++) say(a, o, k, 100 * k, k - 29, 8, 700);
             a.shot(shot + "-azul");
+            if (vw == 800) {                                // em pé: só o músico daqui na frente, e a voz, o filtro e os memes numa coluna à direita
+                a.g.talk.said("{\"t\":\"conf\",\"mode\":\"ptt\"}");
+                UprightCheck.turn(a, 440, 978);
+                for (int i = 0; i < 450; i++) a.step(12);      // um meme a cada 5 s
+                Check.must(a.g.screen == Game.Screen.PLAY && a.g.board.tall(), "girar na sala não para a partida: " + a.g.screen);
+                a.shot("em-pe-" + shot);
+                a.g.touch(7, 440 - a.g.memes.x(), a.g.memes.y(), 0); a.g.touch(7, 0, 0, 2); a.step(12); a.step(12);
+                a.shot("em-pe-" + shot + "-listinha");
+                int had = a.g.talk.filter;
+                a.g.touch(7, 440 - a.g.memes.left() + 60, a.g.memes.top() + MemeScreen.ROW + 4, 0); a.g.touch(7, 0, 0, 2); a.step(12); a.step(12);
+                Check.must(a.g.memes.busy() && a.g.talk.filter == had, "a listinha em pé");
+                a.shot("em-pe-" + shot + "-meme");
+                a.g.talk.said("{\"t\":\"conf\",\"mode\":\"off\"}");
+                UprightCheck.turn(a, vw, 360); a.step(12);
+            }
             final Online gone = o;
             gone.close();
             a.until(() -> !a.g.board.mate.online, 12, "a outra pessoa cair");

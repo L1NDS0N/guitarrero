@@ -10,7 +10,7 @@ import java.util.Map;
  *  O que liga e desliga está em Game.OPTIONS; ajuste novo que não estiver num assunto daqui aparece em Tela. */
 final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
-        {"Jogo", "split", "pulls", "rever"},
+        {"Jogo", "split", "pulls", "pins", "up", "rever"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm"},
         {"Som", "buzz", "hum", "silent", "wide", "tuner"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
@@ -86,12 +86,18 @@ final class OptionsScreen {
     private int pick(List<String> list) { return Math.max(0, list.indexOf(chosen.get(subject))); }
 
     // As medidas vão de 640 a 800 de largura; em tela mais larga, a folha fica no meio
-    private float x0, k, rail, railW, list, listW, info, infoW, pitch;
+    private float x0, k, rail, railW, list, listW, listY, info, infoW, pitch;
+    static final float UP_H = 712;                          // em pé, uma coisa embaixo da outra: Voltar, os assuntos em duas fileiras, a lista e a legenda
+    private boolean tall;
     private void measure(float vw, int rows) {
+        tall = g.upright();
+        listY = tall ? -20 : 8;
+        pitch = Math.min(43.5f, 270f / rows);
+        if (tall) { x0 = vw / 2 - 180; k = 0; rail = x0; railW = 115; list = info = x0; listW = infoW = 360; return; }
         float w = Math.min(vw, 800);
         x0 = (vw - w) / 2; k = Math.max(0, (w - 640) / 160);
         rail = x0 + 6 + 8 * k; railW = 94 + 8 * k; list = x0 + 126 + 24 * k; listW = 270 + 70 * k; info = x0 + 400 + 100 * k; infoW = 234 + 52 * k;
-        pitch = Math.min(43.5f, 270f / rows);               // shortcut: até 8 ajustes por assunto; com mais, a linha fica baixa para o dedo e é hora de rolar ou dividir
+        // shortcut: até 8 ajustes por assunto; com mais, a linha fica baixa para o dedo e é hora de rolar ou dividir
     }
 
     void draw(float vw) {
@@ -102,22 +108,24 @@ final class OptionsScreen {
         measure(vw, keys.size());
         boolean pad = g.padInUse();
         g.focus = !pad ? -1 : place == RAIL ? exit ? 0 : now + 1 : -1;
-        a.rect(0, 0, vw, 360, 0x66000000);
-        g.plate("Voltar", rail, 7, railW, 40, false, g::leaveOptions);
-        chevron(rail + 13, 27, -1, Art.CREAM);
-        for (int i = 0; i < all.size(); i++) { final String s = all.get(i)[0]; g.plate(s, rail, railY(i), railW, 43, i == now, () -> { subject = s; place = RAIL; exit = false; }); }
+        a.rect(0, -g.lift(), vw, 360 + 2 * g.lift(), 0x66000000);
+        float top = tall ? -174 : 7;
+        g.plate("Voltar", rail, top, railW, 40, false, g::leaveOptions);
+        chevron(rail + 13, top + 20, -1, Art.CREAM);
+        for (int i = 0; i < all.size(); i++) { final String s = all.get(i)[0]; g.plate(s, railX(i), railY(i), railW, 43, i == now, () -> { subject = s; place = RAIL; exit = false; }); }
 
-        a.frame(list, 8, listW, 344, false);
+        a.frame(list, listY, listW, 344, false);
         float x = list + 12, w = listW - 24, tx = x + 6 + a.width("Opções", 17);
-        a.text("Opções", x + 6, 42, 17, 0xcc2a1510, -1, false, false);
-        chevron(tx + 14, 42, 1, 0xffa32a16);
-        a.text(subject, tx + 28, 42, 25, Art.RED, -1, true, false);
-        a.rect(x, 60, w, 1.5f, 0xff1a100e);
-        for (int i = 0; i < keys.size(); i++) row(item(keys.get(i)), x, 66 + i * pitch, w, i == sel, pad && place == LIST);
-        legend(item(keys.get(sel)), pad && place == BIG);
+        a.text("Opções", x + 6, listY + 34, 17, 0xcc2a1510, -1, false, false);
+        chevron(tx + 14, listY + 34, 1, 0xffa32a16);
+        a.text(subject, tx + 28, listY + 34, 25, Art.RED, -1, true, false);
+        a.rect(x, listY + 52, w, 1.5f, 0xff1a100e);
+        for (int i = 0; i < keys.size(); i++) row(item(keys.get(i)), x, listY + 58 + i * pitch, w, i == sel, pad && place == LIST);
+        if (tall) below(item(keys.get(sel)), pad && place == BIG); else legend(item(keys.get(sel)), pad && place == BIG);
         if (!g.tips.showing().isEmpty()) g.focus = 0;       // a dica vem na frente, e o controle responde a ela
     }
-    private float railY(int i) { return 62 + i * 48.5f; }
+    private float railX(int i) { return tall ? rail + i % 3 * 122.5f : rail; }
+    private float railY(int i) { return tall ? -126 + i / 3 * 49 : 62 + i * 48.5f; }
     /** No nome, o toque mostra a legenda; no valor, já muda. Quem abre uma tela abre em qualquer ponto da linha. */
     private void row(Item o, float x, float y, float w, boolean cur, boolean focus) {
         final String key = o.key, s = subject;
@@ -150,12 +158,31 @@ final class OptionsScreen {
         a.rect(bx, 248, bw, 40, 0xff2a1510); a.rect(bx + 1.5f, 249.5f, bw - 3, 37, Art.RED);
         a.text(o.verb, bx + bw / 2, 268, 18, Art.CREAM, 0, false, false);
         g.spot(bx, 244, bw, 48, () -> { place = RAIL; o.go.run(); });
-        String when = LATE.contains(o.key) ? LATER : QUIET.contains(o.key) || o.now == null ? "" : NOW;
+        String when = when(o);
         if (when.isEmpty()) return;
         a.rect(x - 4, 300, w + 8, 1.5f, 0x662a1510);
         y = 311;
         for (String s : Intro.lines(a, when, 13, w + 4)) { a.text(s, x, y, 13, 0xcc2a1510, -1, false, false); y += 14; }
     }
+    /** A legenda em pé, embaixo da lista. */
+    private void below(Item o, boolean focus) {
+        float top = 332, x = info + 20, w = infoW - 40, y = top + 34;
+        a.frame(info, top, infoW, 200, false);
+        a.text(o.name, x, y, Math.min(22, 22 * w / a.width(o.name, 22)), Art.RED, -1, true, false);
+        y += 23;
+        for (String s : Intro.lines(a, o.help, 15, w + 4)) { a.text(s, x, y, 15, Art.INK, -1, false, false); y += 18; }
+        int at = PICTURES.indexOf(o.key);
+        boolean pic = at >= 0 && a.pictures != null;
+        if (pic) { a.rect(x - 2, top + 115, 124, 46, 0xff2a1510); a.picture(at, PICTURES.size(), x, top + 117, 120, 42); }
+        if (o.now != null) { a.text("Agora", x + (pic ? 132 : 0), top + 126, 13, 0xff96221a, -1, false, false); a.text(o.now, x + (pic ? 132 : 0), top + 145, 18, Art.INK, -1, false, false); }
+        float bw = 104, bx = info + infoW - 18 - bw, by = top + 117;
+        if (focus) a.rect(bx - 3, by - 3, bw + 6, 48, 0xffff9a3c);
+        a.rect(bx, by, bw, 42, 0xff2a1510); a.rect(bx + 1.5f, by + 1.5f, bw - 3, 39, Art.RED);
+        a.text(o.verb, bx + bw / 2, by + 21, 18, Art.CREAM, 0, false, false);
+        g.spot(bx, by - 3, bw, 48, () -> { place = RAIL; o.go.run(); });
+        a.text(when(o), x, top + 173, 13, 0xcc2a1510, -1, false, false);
+    }
+    private static String when(Item o) { return LATE.contains(o.key) ? LATER : QUIET.contains(o.key) || o.now == null ? "" : NOW; }
     private void chevron(float x, float y, int way, int color) { a.line(x - 4 * way, y - 7, x + 4 * way, y, 3, color); a.line(x + 4 * way, y, x - 4 * way, y + 7, 3, color); }
 
     /** Setas e direcional: os assuntos, a lista e o botão grande, da esquerda para a direita. true: a tecla já valeu aqui. */
@@ -192,7 +219,7 @@ final class OptionsScreen {
             int j = l.indexOf(key);
             if (j < 0) continue;
             measure(vw, l.size());
-            return new float[] {rail + railW / 2, railY(i) + 20, list + listW - 50, 66 + (j + 0.5f) * pitch};
+            return new float[] {railX(i) + railW / 2, railY(i) + 20, list + listW - 50, listY + 58 + (j + 0.5f) * pitch};
         }
         return null;
     }

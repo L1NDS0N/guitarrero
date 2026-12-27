@@ -14,6 +14,7 @@ final class Rival {
     private static final int START = 300, LEAST = 200, MOST = 1200, SPARE = Tape.NEAR + 30, KEEP = 40, LOST = 1500;      // atraso no começo, menor e maior; folga até o próximo lote; lotes lembrados; lote de quem ainda está recuperando não conta
     private static final double[] WIDTH = {74, 62, 54, 47, 42};      // de 2 a 6 pistas
     private static final double RIM = 9, HY = 85, FAR = 215, DEPTH = 3.2, END = 1 + DEPTH, TOP = HY + FAR / END, TALL = 360 - TOP, NEAR = FAR / (360 - HY);
+    static final float UPRIGHT = 790;                       // em pé, tela mais curta que isto fica sem a esteira dela: a de quem joga é larga e tomaria o lugar
     private static final double FLOOR = 354, AIR = 6;        // onde a de lado termina; folga entre as duas e até os botões
     private static final int HEAD = 12;                     // a linha com o instrumento e a dificuldade, na compacta
 
@@ -114,12 +115,12 @@ final class Rival {
         painted = t;
         return true;
     }
-    /** A forma que cabe nesta tela; thumbs: com os botões nela. Devolve quanto a esteira de quem joga chega para o lado. */
-    double fit(double vw, double own, double[][] round, boolean thumbs) {
-        String now = on() + " " + mode + " " + vw + " " + own + " " + round.length + " " + thumbs;
+    /** A forma que cabe nesta tela; thumbs: com os botões nela; tall: em pé, sempre a compacta. Devolve quanto a esteira de quem joga chega para o lado. */
+    double fit(double vw, double own, double[][] round, boolean thumbs, boolean tall) {
+        String now = on() + " " + mode + " " + vw + " " + own + " " + round.length + " " + thumbs + " " + tall;
         if (!now.equals(key)) {
             key = now;
-            spot = on() && mode == SIDE ? place(vw, own, lanes, round) : null;
+            spot = on() && mode == SIDE && !tall ? place(vw, own, lanes, round) : null;
             tight = on() && mode == SIDE && spot == null;
             said = false;
         }

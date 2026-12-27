@@ -1,0 +1,24 @@
+:root { --tinta: #2a1510; --urucum: #a32a16; --cal: #ffe9c0; --papel-cor: #e2c88f; }
+* { box-sizing: border-box; }
+[hidden], body.jogo .papel, body:not(.jogo) #quadro { display: none !important; }
+html, body { height: 100%; margin: 0; background: #0b0a18; }
+#quadro { display: block; width: 100%; height: 100%; }
+.papel { height: 100%; overflow: auto; padding: 8px max(16px, calc(50% - 380px)); color: var(--tinta); background: var(--papel-cor); border: solid var(--urucum); border-width: 6px 8px; font: 15px/1.3 sans-serif; }
+h1 { margin: 0; color: var(--urucum); font: bold 22px/1.2 serif; }
+p { margin: 4px 0 8px; }
+.papel > canvas { float: left; width: min(54%, 96vh); height: auto; margin: 0 14px 6px 0; border: 2px solid var(--tinta); border-radius: 3px; background: #0b0a18; }
+.papel > canvas.batida { border-color: var(--cal); box-shadow: 0 0 0 4px var(--urucum); }
+.mao-pinos { display: flex; flex-wrap: wrap; gap: 4px; }
+.mao-pinos span { flex: 1 0 28%; display: grid; justify-items: center; padding: 4px 2px; border: 1px solid var(--tinta); border-radius: 3px; line-height: 1.15; }
+.mao-pinos i { width: 20px; height: 20px; border: 2px solid var(--tinta); border-radius: 50%; background: var(--cor); }
+.mao-pinos small { font-size: 12px; }
+.mao-pinos .aceso { background: var(--tinta); color: var(--cal); }
+.mao-pinos .aceso i { border-color: var(--cal); }
+.mao-recado { min-height: 2.6em; margin: 6px 0; font-weight: bold; }
+.botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+button { flex: 1 1 auto; min-height: 44px; padding: 6px 12px; font: inherit; color: var(--tinta); background: #f3deab; border: 2px solid var(--tinta); border-radius: 3px; }
+button.principal { background: var(--urucum); color: var(--cal); }
+button:disabled { opacity: .55; }
+button:focus-visible { outline: 3px solid #14376e; outline-offset: 1px; }
+progress { display: block; width: 100%; height: 20px; margin-bottom: 8px; accent-color: var(--urucum); }
+.papel > small { display: block; margin-top: 8px; }

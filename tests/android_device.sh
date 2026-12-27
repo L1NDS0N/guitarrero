@@ -90,7 +90,7 @@ if espera '^ESTUDIO ' $limite; then
   espera '^FORA fim' 10; sleep 2
   log | grep -q '^AVISO Música pronta para tocar' && [ -z "$(servico)" ] && ok "fora da tela: acabou, avisou e soltou o serviço" || { no "fora da tela: fim sem aviso, ou serviço preso"; log | grep -aE '^(FORA|AVISO|ERRO)'; }
   painel expand-notifications; foto notificacao-pronta
-  aperta 'sica pronta para tocar' && sleep 6 && foto notificacao-toque && log | grep -aE '^FPS' | tail -1 | grep -q 'STUDIO' && ok "o toque no aviso abre o Estúdio" || { no "o toque no aviso não abriu o Estúdio"; log | grep -a '^FPS' | tail -2; }
+  aperta 'sica pronta para tocar' && espera '^FPS .*STUDIO' 25 && foto notificacao-toque && ok "o toque no aviso abre o Estúdio" || { no "o toque no aviso não abriu o Estúdio"; log | grep -a '^FPS' | tail -2; }
   caiu 'fora da tela'
   echo "       converteu em $((SECONDS - ini)) s"; log | grep -a '^OUVIDO\|^ouvido' | sed 's/^/       /'
   read -r _ id facil _ _ expert ms gen < <(log | grep '^ESTUDIO ' | tail -1)

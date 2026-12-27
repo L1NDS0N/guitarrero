@@ -467,7 +467,7 @@ final class Game implements Rules.Events {
         final int me = ++job, d = set() ? mDiff : diff, n = nowLanes();
         if (s.notes[d] == 0) return;                        // dificuldade vazia: nada a tocar
         final boolean room = match;
-        byHand = hand.on && !match && trial == null && !auto;
+        byHand = hand.on && !match && attempt == null && !auto;
         progress = 0; error = null; ready = null; resuming = false; loadAt = frameT;
         screen = Screen.LOADING;
         if (byHand) hand.play(n);
@@ -564,9 +564,9 @@ final class Game implements Rules.Events {
         screen = Screen.LOADING;
     }
     private volatile boolean left;
-    private JSONObject trial;                               // tentativa do torneio da semana em andamento: a mensagem "week-play"
+    private JSONObject attempt;                               // tentativa do torneio da semana em andamento: a mensagem "week-play"
     private boolean tried;                                  // na tela de fim de uma tentativa
-    private boolean set() { return match || trial != null; }      // dificuldade e notas combinadas, sem pausa
+    private boolean set() { return match || attempt != null; }      // dificuldade e notas combinadas, sem pausa
     private long cupAt;                                     // quando o resultado de uma partida de torneio dá lugar à chave
     void pause() {
         if (cloud != null) cloud.flush();
@@ -574,7 +574,7 @@ final class Game implements Rules.Events {
         stopFind();                                         // fora da tela, não escuta a rede nem segura o MulticastLock
         LanHost h = lanHost;
         if (h != null) { left = true; h.close(); }          // o desenho pode parar já: a sala não fica anunciada sem dono
-        if (trial != null) { snd.stop(); left = true; return; }        // tentativa do torneio: sair do app gasta
+        if (attempt != null) { snd.stop(); left = true; return; }        // tentativa do torneio: sair do app gasta
         if (match || room != null) { left = true; hang(); return; }  // na sala não há pausa: sair do app é sair da sala
         if (screen != Screen.PLAY || endAt != 0) return;
         headline = words.pick("pause");
@@ -629,7 +629,7 @@ final class Game implements Rules.Events {
             host.log("END " + song.id + " " + rules.hits + "/" + rules.notes.length + " misses " + rules.misses + " score " + rules.score);
             return;
         }
-        if (trial != null) { trialEnd(); return; }
+        if (attempt != null) { attemptEnd(); return; }
         if (!rules.failed() && ranked()) net.send(result());
         String[] old = best(song);
         record = !rules.failed() && !auto && rules.score > (was = Long.parseLong(old[0]));
@@ -745,7 +745,7 @@ final class Game implements Rules.Events {
             if (rules.failed() || heard >= song.length - 300) close(now);
             else if (byHand && air == null) { pause(); headline = "A câmera parou."; }
             else if (stop && match) { if (t - quitAt < 2500) leaveRoom(); else { quitAt = t; say("De novo para sair"); } }
-            else if (stop && trial != null) { if (t - quitAt < 2500) trialStop(); else { quitAt = t; say("De novo para sair e perder a tentativa"); } }
+            else if (stop && attempt != null) { if (t - quitAt < 2500) attemptStop(); else { quitAt = t; say("De novo para sair e perder a tentativa"); } }
             else if (stop) pause();
             return;
         }
@@ -821,7 +821,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.BLOCK) { if (choose != null) choose = null; else screen = Screen.ROOM; }
         else if (screen == Screen.FIND) { stopFind(); screen = party ? Screen.CUP : Screen.ONLINE; focus = -1; }
         else if (screen == Screen.CUP) cups.back();
-        else if (trial != null) trialStop();
+        else if (attempt != null) attemptStop();
         else if (room != null) leaveRoom();
         else if (screen == Screen.END && tried) cups.open();
         else if (over != null && over.optBoolean("cup")) { over = null; cups.open(); }
@@ -1389,23 +1389,23 @@ final class Game implements Rules.Events {
     private void hang() { talk.close(); block.purge(); gone = true; }
     private volatile boolean gone;                          // o pause vem da linha da interface; quem limpa é a do desenho
     /* Tentativa do torneio da semana: a partida de sempre, sozinha, sem pausa. O fim vai para o servidor, que diz o que valeu. */
-    private void trialPlay(JSONObject m) {
-        trial = m; mDiff = m.optInt("diff"); mLanes = m.optInt("lanes"); quitAt = frameT - 10000;
+    private void attemptPlay(JSONObject m) {
+        attempt = m; mDiff = m.optInt("diff"); mLanes = m.optInt("lanes"); quitAt = frameT - 10000;
         Library.Song s = null;
         for (Library.Song x : ours()) if (x.id.equals(m.optString("song"))) s = x;
-        if (s == null || screen != Screen.CUP) { trialStop(); if (s == null) notice = "Atualize o jogo: a música do torneio é nova."; return; }
+        if (s == null || screen != Screen.CUP) { attemptStop(); if (s == null) notice = "Atualize o jogo: a música do torneio é nova."; return; }
         song = s; tab = ""; notice = "";
         begin();
     }
-    private void trialStop() {
-        String id = trial.optString("id");
-        trial = null; job++; feel.stop(); snd.stop(); startAt = 0; endAt = 0; clearInput(); snd.ambience(true);
+    private void attemptStop() {
+        String id = attempt.optString("id");
+        attempt = null; job++; feel.stop(); snd.stop(); startAt = 0; endAt = 0; clearInput(); snd.ambience(true);
         cups.open();
         cups.end(id, Online.msg("", "score", 0, "hits", 0, "misses", 0, "best", 0, "failed", true));
     }
-    private void trialEnd() {
-        String id = trial.optString("id");
-        trial = null; tried = true; record = false; was = 0;
+    private void attemptEnd() {
+        String id = attempt.optString("id");
+        attempt = null; tried = true; record = false; was = 0;
         headline = rules.failed() ? words.pick("over") : "Fim da tentativa";
         place = "Mandando o placar...";
         if (rules.failed()) snd.fx("gameover", 1, 0.9f);
@@ -1465,7 +1465,7 @@ final class Game implements Rules.Events {
     String resultText() { JSONObject o = over; return o == null ? null : o.toString(); }
 
     private void network(long t) {
-        if (left) { left = false; if (trial != null) trialStop(); else if (room != null || match) leaveRoom(); else { closeLan(); if (cups != null && cups.cup != null) cups.gone(); } }
+        if (left) { left = false; if (attempt != null) attemptStop(); else if (room != null || match) leaveRoom(); else { closeLan(); if (cups != null && cups.cup != null) cups.gone(); } }
         if (cups != null) cups.tick();
         if (screen == Screen.FIND && finder == null) { screen = Screen.ONLINE; focus = -1; }       // saiu do app procurando
         for (JSONObject m; net != null && (m = net.inbox.poll()) != null; ) try {
@@ -1493,7 +1493,7 @@ final class Game implements Rules.Events {
     private void message(JSONObject m, long t) throws JSONException {
         switch (m.getString("t")) {
             case "week": if (cups.week == null && screen == Screen.CUP) notice = ""; cups.gotWeek(m); break;
-            case "week-play": trialPlay(m); break;
+            case "week-play": attemptPlay(m); break;
             case "week-done": {
                 String[] w = cups.done(m);
                 if (w == null || screen != Screen.END || !tried) break;
@@ -1605,7 +1605,7 @@ final class Game implements Rules.Events {
             case "lost":
                 boolean cup = room != null && room.optBoolean("cup"), was = screen == Screen.CUP || cup;
                 if (cups != null) cups.lost(lan);
-                if (trial != null || screen == Screen.END && tried) break;      // a tentativa não depende da conexão: o placar vai quando ela voltar
+                if (attempt != null || screen == Screen.END && tried) break;      // a tentativa não depende da conexão: o placar vai quando ela voltar
                 if (was || screen == Screen.RANK || screen == Screen.ONLINE || screen == Screen.LOBBY || room != null) notice = lan ? "A sala da Wi-Fi acabou ou saiu do alcance. Tente de novo." : "Sem conexão com o servidor. Tente de novo.";
                 hang();
                 if (lan) { closeLan(); if (screen == Screen.CUP) cups.open(); }

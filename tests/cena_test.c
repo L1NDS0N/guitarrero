@@ -153,6 +153,33 @@ static void turns(void) {
 	CHECK(seen == 4 && worst < 30 && fast < 110, "turma agitada: %d %d", worst, fast);
 }
 
+// Dois na mesma tela: cada músico na luz da sua pessoa, cada um faz o seu, e a cena não pesa mais que o combinado
+static void both(void) {
+	int most = 0;
+	for (int duel = 0; duel < 2; duel++) for (int i = 0; i < 2; i++) for (int m = 1; m < 32; m <<= 1) {
+		P3 head[2][2]; int arm[2] = {0};
+		for (int go = 0; go < 2; go++) {               // a mesma cena, com e sem o que a pessoa fez
+			SceneState st = {.mult = 3, .playing = 1, .split = 1, .duel = duel};
+			scene_reset(0); tm = 0;
+			for (int t = 0; t < 200; t++) {
+				st.beat = t * 137; st.mood[i] = go && t > 160 ? m : 0; frame_dt = 1;
+				gfx_begin(); scene_draw(&st);
+				if (np > most) most = np;
+			}
+			for (int k = 0; k < 2; k++) { head[go][k] = crown[k]; arm[k] = hang[k][2].x >> 6; }
+		}
+		int face = 0;                                  // errando ou no susto, quem toca nunca dá as costas para a tela
+		for (int k = 0; k < np; k++) if (pr[k].kind == 2 && pr[k].id == duo[i].face) face = 1;
+		CHECK(face, "duelo %d: o musico %d virou de costas com %d", duel, i, m);
+		if (m == MOOD_STAR || m == MOOD_RED) continue; // o fogo azul é cor e clarão; o susto é sorteado
+		int own = memcmp(&head[0][i], &head[1][i], sizeof(P3)), other = memcmp(&head[0][!i], &head[1][!i], sizeof(P3));
+		CHECK(own && !other && !arm[!i] && (m != MOOD_MISS || arm[i] > 3000), "duelo %d: o musico %d nao fez %d, ou o outro fez junto", duel, i, m);
+	}
+	SceneState st = {.mult = 3, .playing = 1, .split = 1, .duel = 1, .from = 1, .power = 2};
+	for (int t = 0; t < SPELL_T + 2; t++) { st.spell = t < SPELL_T ? t : 0; frame_dt = 1; gfx_begin(); scene_draw(&st); if (np > most) most = np; }
+	if (!WIDE) { printf("dois na mesma tela: ate %d pecas na cena\n", most); CHECK(most < 430, "cena pesada demais: %d pecas", most); }
+}
+
 static void photos(const char *dir, const char *name, int step_) {
 	int k = 0, seen = 0, n = 0;
 	while (k < NF && strcmp(fam[k].n, name)) k++;
@@ -195,6 +222,7 @@ int main(int c, char **v) {
 	steps();
 	upset();
 	turns();
+	both();
 	puts(fail ? "cena: FALHOU" : "cena: OK");
 	return fail;
 }

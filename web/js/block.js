@@ -14,9 +14,10 @@ const length = blob => new Promise(ok => {
 });
 
 export class Block {
-  /** cat: catálogo; own(): músicas do Estúdio; saved(ficha, som, notas): guarda uma que chegou; send: para o servidor; link(): voz e ligação (rtc.js) ou undefined. */
-  constructor({ cat, own, saved, send, link, changed }) {
-    Object.assign(this, { cat, own, saved, send, link, changed, had: new Set(), from: new Map(), room: null, local: new Map(), files: new Map(), parts: new Map(), sums: new Map(), given: new Set(), wanted: new Set(), errors: new Map(), idea: null });
+  /** cat: catálogo; own(): músicas do Estúdio; saved(ficha, som, notas): guarda uma que chegou; send: para o servidor; link(): voz e ligação (rtc.js) ou undefined;
+   *  always(liga?): a escolha "receber sem perguntar"; linked(sala): a ligação direta já pode abrir. */
+  constructor({ cat, own, saved, send, link, changed, always, linked }) {
+    Object.assign(this, { cat, own, saved, send, link, changed, always, linked, passed: new Set(), asked: [], had: new Set(), from: new Map(), room: null, local: new Map(), files: new Map(), parts: new Map(), sums: new Map(), given: new Set(), wanted: new Set(), errors: new Map(), idea: null });
     this.share = new Share({
       store: {
         size: f => this.files.get(f).size, read: (f, i) => this.files.get(f).slice(i * PIECE, (i + 1) * PIECE).arrayBuffer(),
@@ -25,6 +26,7 @@ export class Block {
       on: (t, m) => {
         if (t === 'open' || t === 'turma') return this.crew?.(t, m);      // marcas da turma (records.js)
         if (t === 'part') this.at = m;
+        if (t === 'give') { if (m.f[0] === 'a') this.gives = m; }
         if (t === 'bad') { this.errors.set(m.f, m.text); this.parts.delete(m.f); }
         if (t === 'got') { this.parts.delete(m.f); this.#ready(); }
         this.draw();
@@ -34,6 +36,9 @@ export class Block {
     $('#fechar-bloco').onclick = () => $('#bloco').close();
     $('#bloco-por').onclick = () => this.put($('#bloco-qual').value).catch(e => this.warn(e.message));
     $('#bloco-nao').onclick = () => { $('#bloco-pede').hidden = true; };
+    $('#receber-sim').onclick = () => this.receive();
+    $('#receber-sempre').onclick = () => { this.always(true); this.receive(); };
+    $('#receber-nao').onclick = $('#receber').oncancel = () => { for (const c of this.asked) this.passed.add(c); $('#receber').close(); };      // "Agora não" ou Esc: não insiste; o botão da sala continua oferecendo
     $('#bloco-receber').onclick = () => this.receive();
     $('#bloco-parar').onclick = () => { this.share.pause(!this.share.paused); this.draw(); };
   }
@@ -160,13 +165,14 @@ export class Block {
   async update(r) {
     if (!r) {
       this.share.drop(); this.room = null; this.agreed = false; this.idea = null;
-      for (const m of [this.given, this.local, this.files, this.parts, this.wanted, this.errors, this.had, this.from]) m.clear();
+      for (const m of [this.given, this.local, this.files, this.parts, this.wanted, this.errors, this.had, this.from, this.passed]) m.clear();
+      this.at = this.gives = null; this.asked = [];
       this.replace = null; this.told = '';
-      $('#bloco').close();
+      $('#bloco').close(); $('#receber').close();
       return;
     }
     const was = this.room?.players.length ?? 0, many = r.players.length;
-    if (was > many) this.wanted.clear();                      // de gente nova, só recebe com outro sim; o de enviar vale para a sala
+    if (was > many) { this.wanted.clear(); this.passed.clear(); this.gives = null; }                      // de gente nova, só recebe com outro sim; o de enviar vale para a sala
     if (was !== many && many > 1) this.link()?.set({ share: this.given.size + this.wanted.size > 0 });
     this.room = r;
     this.share.slow = r.phase !== 'sala';
@@ -186,6 +192,7 @@ export class Block {
       if (this.room !== r && !this.room) return;
       this.#queue();
       if ([...this.local.keys()].filter(id => this.card(id)).length !== r.players[r.you].have?.length) this.#tell();
+      if (this.free && !r.met && this.always() && this.open().some(c => !this.wanted.has(c.id))) this.receive();      // de quem veio da lista, pergunta sempre
     }
     this.draw();
   }
@@ -194,10 +201,29 @@ export class Block {
     if (!c.file) return 'do jogo';
     const you = this.local.has(c.id), other = this.room.players[1 - this.room.you], has = other?.have?.includes(c.id), bad = keys(c).map(f => this.errors.get(f)).find(Boolean);
     if (bad) return bad;
-    if (you) return !other || has ? 'pronta' : `esperando ${other.name} receber`;
+    if (you) return !other || has ? 'pronta' : this.gives?.f === `a${c.file}` ? `${other.name} está recebendo, ${this.gives.part}%` : `esperando ${other.name} receber`;
     if (!this.wanted.has(c.id)) return `falta para você, ${mb(c.size)}`;
     const p = this.at;
     return this.share.paused ? 'parada' : p && keys(c).includes(p.f) ? `recebendo, ${Math.floor(p.done * 100 / p.size)}%` : 'na fila';
+  }
+  /** A outra pessoa está aí e a ligação direta pode abrir: dá para receber. */
+  get free() { const r = this.room; return !!r?.list && r.phase === 'sala' && r.players.length > 1 && !!this.link() && this.linked(r); }
+  /** Quanto já andou a música que está vindo ou indo, em %; -1: nada andando. */
+  get going() {
+    const c = this.room?.list.find(c => c.file && (this.wanted.has(c.id) && !this.local.has(c.id) ? keys(c).includes(this.at?.f) : this.gives?.f === `a${c.file}` && this.local.has(c.id) && !this.room.players[1 - this.room.you]?.have?.includes(c.id)));
+    return !c ? -1 : this.local.has(c.id) ? this.gives.part : Math.floor(this.at.done * 100 / Math.max(1, this.at.size));
+  }
+  /** A pergunta no meio da tela, uma vez por música. */
+  #ask() {
+    const box = $('#receber'), l = this.free ? this.open().filter(c => !this.passed.has(c.id)) : [];
+    if (!l.length || $('#bloco').open) { this.asked = []; if (box.open) box.close(); return; }
+    this.asked = l.map(c => c.id);
+    const who = this.room.players[1 - this.room.you].name, one = l.length === 1;
+    $('#receber-titulo').textContent = one ? 'Receber a música?' : `Receber ${l.length} músicas?`;
+    $('#receber-qual').textContent = one ? l[0].title : l.map(c => c.title).join(', ');
+    $('#receber-texto').textContent = `${who} quer tocar com você. São ${this.size(l)}, direto do aparelho dessa pessoa, e ${one ? 'a música fica' : 'elas ficam'} em Minhas Músicas.${this.sees}`;
+    $('#receber-sempre').hidden = !!this.room.met;
+    if (!box.open) { box.showModal(); $('#receber-sim').focus(); }
   }
   /** Linha curta para a tela da sala. */
   line() {
@@ -242,5 +268,8 @@ export class Block {
     s.hidden = !i || !free;
     if (i) s.replaceChildren(el('p', `${i.name} sugere ${this.title(i.song)}.`), el('button', 'Pôr no bloco', () => { this.idea = null; this.#add(i.song); this.draw(); }), el('button', 'Agora não', () => { this.idea = null; this.draw(); }));
     $('#sala-bloco').textContent = this.line();
+    const now = this.going;
+    $('#sala-anda').hidden = now < 0; $('#sala-anda').value = Math.max(0, now);
+    this.#ask();
   }
 }

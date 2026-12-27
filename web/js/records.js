@@ -54,7 +54,7 @@ export class Records {
 
   /** A sala de agora: gente nova recebe as minhas marcas quando a ligação direta abrir. */
   room(m) {
-    const p = m?.players[1 - m.you], at = p ? m.room + m.key + p.name : '';
+    const p = m?.players.length === 2 ? m.players[1 - m.you] : null, at = p ? m.room + m.key + p.name : '';
     if (at !== this.at) { this.at = at; this.letters = 0; }
     this.other = p;
   }
@@ -66,12 +66,12 @@ export class Records {
     for (const [id, ...r] of l) S.friend(this.book, id, this.other.name, this.other.pic ?? '', r);
     this.#save();
   }
-  /** Resultado da sala (diffs: a minha dificuldade e a da outra pessoa): a marca de cada um entra na hora, mesmo que o aparelho da outra pessoa seja de uma versão antiga. */
-  async result(m, chart, diffs, lanes, robot) {
+  /** Resultado da sala (diffs: a dificuldade de cada lugar na largada; seat: o meu). Com mais de duas pessoas, se alguém saiu a ordem muda, e só a minha entra. A marca de cada um entra na hora, mesmo que o aparelho da outra pessoa seja de uma versão antiga. */
+  async result(m, chart, diffs, seat, lanes, robot) {
     if (!chart || m.failed) return;
     for (const [i, p] of m.players.entries()) {
-      const me = i === m.you, diff = diffs[me ? 0 : 1];
-      if (p.left || p.failed || p.pct === null || me && robot) continue;
+      const me = i === m.you, diff = diffs[me ? seat : diffs.length === 2 ? 1 - seat : m.players.some(q => q.left) ? -1 : i];
+      if (diff === undefined || p.left || p.failed || p.pct === null || me && robot) continue;
       const notes = S.pick(chart, diff, lanes), id = await S.print(notes, diff, lanes), r = [p.score, p.pct, starsOf(p.pct), 1, today()];
       if (p.score <= 0 || p.score > S.cap(notes)) continue;
       if (me) S.mine(this.book, id, '', r); else S.friend(this.book, id, p.name, p.pic ?? '', r);

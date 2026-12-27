@@ -116,6 +116,8 @@
   <span id="sala-entrada-nome">Quem entra</span><div id="sala-entrada" class="opcoes" role="group" aria-labelledby="sala-entrada-nome"></div>
   <label for="sala-musica">Música</label><div class="opcoes" id="sala-qual"><select id="sala-musica"></select><button type="button" id="abrir-bloco" aria-haspopup="dialog">Bloco</button></div>
   <p id="sala-bloco" role="status"></p>
+  <progress id="sala-anda" max="100" aria-label="Envio da música" hidden></progress>
+  <span id="sala-quantos-nome">Pessoas</span><div id="sala-quantos" class="opcoes" role="group" aria-labelledby="sala-quantos-nome"></div>
   <span>Modo</span><div id="sala-modo" class="opcoes" role="group" aria-label="Modo"></div>
   <span>Trilhas</span><div id="sala-trilhas" class="opcoes" role="group" aria-label="Trilhas"></div>
   <span>Sua dificuldade</span><div id="sala-diff" class="opcoes" role="group" aria-label="Sua dificuldade"></div>
@@ -142,6 +144,13 @@
   </div>
   <p id="voz-aviso" role="status"></p>
   <button type="button" id="fechar-voz" class="principal">Pronto</button>
+</dialog>
+
+<dialog id="receber" class="papel" aria-labelledby="receber-titulo" aria-describedby="receber-texto">
+  <h2 id="receber-titulo"></h2>
+  <p id="receber-qual"></p>
+  <p id="receber-texto"></p>
+  <div class="botoes"><button type="button" id="receber-sim" class="principal">Receber</button><button type="button" id="receber-sempre">Sempre receber</button><button type="button" id="receber-nao">Agora não</button></div>
 </dialog>
 
 <dialog id="bloco" class="papel" aria-labelledby="bloco-titulo">

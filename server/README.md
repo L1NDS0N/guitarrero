@@ -59,15 +59,15 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | Do jogo | Para quê |
 |---|---|
 | `ping {c}` | acertar o relógio, seis vezes ao conectar e a cada 2 s na sala; volta `pong {c, s}`, com `s` em ms desde 1970 |
-| `create {name, pic?, v?, open?}`, `join {name, room ou id, key?, pic?, v?}`, `leave` | sala; `v: 2` diz que o jogo conhece 3 trilhas e a lista de salas; `open` abre a sala a qualquer pessoa, e `id`, da lista, entra nela sem o código; `name` tem de 2 a 20 letras; `pic` é a chave de um rosto do jogo (`shared/nomes.json`), nunca uma imagem, e volta em cada pessoa de `players`; desconhecida ou ausente, a tela mostra o primeiro; `key` devolve o lugar de quem caiu há menos de 20 s |
-| `rooms` | salas com uma pessoa esperando, no máximo um pedido a cada 0,9 s; volta `rooms` |
+| `create {name, pic?, v?, open?}`, `join {name, room ou id, key?, pic?, v?}`, `leave` | sala; `v: 2` diz que o jogo conhece 3 trilhas e a lista de salas, e `v: 3`, sala com mais de duas pessoas; `open` abre a sala a qualquer pessoa, e `id`, da lista, entra nela sem o código; `name` tem de 2 a 20 letras; `pic` é a chave de um rosto do jogo (`shared/nomes.json`), nunca uma imagem, e volta em cada pessoa de `players`; desconhecida ou ausente, a tela mostra o primeiro; `key` devolve o lugar de quem caiu há menos de 20 s |
+| `rooms` | salas com vaga, no máximo um pedido a cada 0,9 s; volta `rooms` |
 | `near {on}` | em sala aberta pela lista: aceito a ligação direta (voz e envio de músicas). Só abre quando as duas pessoas aceitam |
 | `set {song?, mode?, lanes?, same?, open?}` | só quem criou; `open` troca entre pública e privada; `lanes` 3 só se os dois jogos têm `v: 2`; `same` deixa a dificuldade igual à dela para os dois; `mode` é `dupla` ou `duelo` |
 | `diff {diff}`, `ready {on}`, `loaded` | dificuldade de cada um, pronto, música carregada |
 | `state {n, at, score, combo, mult, rock, swing}` | 10 vezes por segundo, ou 5 com a ligação direta; `n` é a ordem, `at` o tempo da música em ms (os dois opcionais) e `swing` é quanto a pessoa puxou o ponteiro até agora |
 | `cast {power}` | `breu`, `corda` ou `susto`, só no duelo |
 | `end {score, hits, misses, best, failed}` | fim da música |
-| `ice` | pede os endereços de STUN e TURN; só com duas pessoas na sala |
+| `ice` | pede os endereços de STUN e TURN; só em sala de duas pessoas, e com as duas nela |
 | `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`). `oi {on, f}`: `on`, este aparelho ouve; `f`, filtro de voz (0 a 31, opcional) |
 | `begin {song, diff, lanes}`, `score {name, ...}` | partida solo para o ranking |
 | `top {song, diff, lanes}` | dez primeiros lugares |
@@ -75,7 +75,9 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 
 | Do servidor | Para quê |
 |---|---|
-| `room {room, you, key, phase, song, mode, lanes, same, open, met, three, players}` | tudo sobre a sala, a cada mudança; `met`: alguém entrou pela lista; `three`: os dois jogos conhecem 3 trilhas |
+| `room {room, you, key, phase, song, mode, lanes, same, open, met, three, size, sizes, players}` | tudo sobre a sala, a cada mudança; `met`: alguém entrou pela lista; `three`: todos os jogos conhecem 3 trilhas; `size`: lugares (2, 3, 4, 6 ou 8, por `set {size}`); `sizes`: os que cabem agora |
+| `crowd {list, team?}` | partida com mais de duas pessoas: o placar de todas numa mensagem só, até 5 vezes por segundo, na ordem de `load.players`; cada uma é `[pontos, multiplicador, ponteiro, como está]` (0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu). Toma o lugar de `state` |
+| `aimed {power, name}` | partida com mais de duas pessoas: quem o meu feitiço pegou (o adversário que está na frente); `hurt` leva o `name` de quem soltou |
 | `rooms {list}` | salas esperando gente; a privada vem sem `id`, e o código nunca vai na lista |
 | `load`, `go {at}` | carregar a música; largada na hora `at` do relógio do servidor |
 | `state`, `team {rock}`, `hurt {power}` | placar da outra pessoa, ponteiro da dupla, feitiço recebido |

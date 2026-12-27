@@ -38,15 +38,15 @@ final class Lan {
     /** Uma sala vista na rede. */
     static final class Seen {
         String room, name, phase, ip;
-        int port, players;
+        int port, players, size = 2;
         long at;
-        boolean open() { return players < 2 && "sala".equals(phase); }
+        boolean open() { return players < size && "sala".equals(phase); }
     }
 
-    static byte[] beacon(String room, String name, int port, int players, String phase) {
+    static byte[] beacon(String room, String name, int port, int players, int size, String phase) {
         try {
             return new JSONObject().put("g", "guitarrero").put("v", 1).put("room", room).put("name", name).put("port", port)
-                .put("players", players).put("phase", phase).toString().getBytes(StandardCharsets.UTF_8);
+                .put("players", players).put("size", size).put("phase", phase).toString().getBytes(StandardCharsets.UTF_8);
         } catch (JSONException e) { throw new IllegalArgumentException(e); }
     }
 
@@ -56,8 +56,8 @@ final class Lan {
             JSONObject o = new JSONObject(new String(d, 0, len, StandardCharsets.UTF_8));
             if (!"guitarrero".equals(o.optString("g")) || o.optInt("v") != 1) return null;
             Seen s = new Seen();
-            s.room = o.getString("room"); s.name = o.optString("name"); s.phase = o.optString("phase"); s.port = o.getInt("port"); s.players = o.optInt("players");
-            if (!s.room.matches("[A-Z]{4}") || !nick(s.name) || s.port < 1024 || s.port > 65535 || s.players < 1 || s.players > 2) return null;
+            s.room = o.getString("room"); s.name = o.optString("name"); s.phase = o.optString("phase"); s.port = o.getInt("port"); s.players = o.optInt("players"); s.size = o.optInt("size", 2);
+            if (!s.room.matches("[A-Z]{4}") || !nick(s.name) || s.port < 1024 || s.port > 65535 || s.players < 1 || s.players > s.size || s.size < 2 || s.size > ROOM) return null;
             s.ip = ip; s.at = now;
             return s;
         } catch (JSONException e) { return null; }
@@ -144,12 +144,26 @@ final class Lan {
     /** Ficha que não estraga a tela: a do Estúdio, inteira; a do jogo, só a id. */
     private static boolean card(JSONObject c) { return c != null && c.optString("id").matches("[\\w-]{1,80}") && (Card.own(c) ? Card.clean(c, false) != null : c.length() == 1); }
 
+    static final int ROOM = 8;                              // mais gente que isso não cabe numa sala
+    private static boolean sizes(org.json.JSONArray a) {
+        if (a == null || a.length() > 5) return false;
+        for (int i = 0; i < a.length(); i++) if (a.optInt(i) < 2 || a.optInt(i) > ROOM) return false;
+        return true;
+    }
+    /** Quem está na partida, em sala com mais de duas pessoas. */
+    private static boolean cast(JSONObject m) {
+        org.json.JSONArray p = m.optJSONArray("players");
+        if (p == null || p.length() < 3 || p.length() > ROOM || !in(m, "you", 0, p.length() - 1)) return false;
+        for (int i = 0; i < p.length(); i++) if (p.optJSONObject(i) == null || !nick(p.optJSONObject(i).optString("name"))) return false;
+        return true;
+    }
+
     /** O anfitrião é o aparelho de outra pessoa, não o nosso servidor: mensagem fora do combinado não chega às telas. */
     static boolean sane(JSONObject m, JSONObject room, double now) {
         switch (m.optString("t")) {
             case "room": {
                 org.json.JSONArray p = m.optJSONArray("players");
-                if (p == null || p.length() < 1 || p.length() > 2 || !in(m, "you", 0, p.length() - 1) || !m.optString("room").matches("[A-Z]{4}")
+                if (p == null || p.length() < 1 || p.length() > (m.has("size") ? m.optInt("size") : 2) || m.has("size") && !in(m, "size", 2, ROOM) || m.has("sizes") && !sizes(m.optJSONArray("sizes")) || !in(m, "you", 0, p.length() - 1) || !m.optString("room").matches("[A-Z]{4}")
                     || !word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || !lanes(m) || m.optString("song").length() > 80 || m.has("same") && !(m.opt("same") instanceof Boolean)) return false;
                 org.json.JSONArray l = m.optJSONArray("list");
                 if (l == null ? m.has("list") : l.length() < 1 || l.length() > Card.LIST || !in(m, "pos", 0, l.length() - 1)) return false;
@@ -163,22 +177,31 @@ final class Lan {
             }
             case "suggest": return nick(m.optString("name")) && card(m.optJSONObject("song"));
             case "turma": return Scores.good(m.optJSONArray("l"), Scores.today());
-            case "load": return room != null && room.optJSONArray("players").length() == 2 && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo");
+            case "load": return room != null && room.optJSONArray("players").length() > 1 && (room.optJSONArray("players").length() == 2 || cast(m)) && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo");
             case "go": return m.opt("at") instanceof Number && Math.abs(m.optDouble("at") - now) < 30000;
             case "state": return in(m, "score", 0, 1000000000000L) && in(m, "mult", 1, 1 << 20) && in(m, "rock", 0, 1000) && (!m.has("team") || in(m, "team", 0, 1000))
                 && (!m.has("n") || in(m, "n", 0, 1000000)) && (!m.has("at") || in(m, "at", -10000, 10000000));
             case "ice": return m.opt("turn") == Boolean.FALSE && m.optJSONArray("servers") != null && m.optJSONArray("servers").length() == 0;     // ninguém manda a voz para outro endereço
             case "rtc": return Signal.clean(m) != null;
             case "team": return in(m, "rock", 0, 1000);
-            case "hurt": return word(m, "power", "breu corda susto");
+            case "crowd": {
+                org.json.JSONArray l = m.optJSONArray("list");
+                if (l == null || l.length() < 3 || l.length() > ROOM || m.has("team") && !in(m, "team", 0, 1000)) return false;
+                for (int i = 0; i < l.length(); i++) {
+                    org.json.JSONArray q = l.optJSONArray(i);
+                    if (q == null || q.length() != 4 || !(q.opt(0) instanceof Number) || q.optLong(0) < 0 || q.optLong(0) > 1000000000000L || q.optLong(1) < 1 || q.optLong(1) > 1 << 20 || q.optInt(2, -1) < 0 || q.optInt(2) > 1000 || q.optInt(3, -1) < 0 || q.optInt(3) > 4) return false;
+                }
+                return true;
+            }
+            case "hurt": case "aimed": return word(m, "power", "breu corda susto") && (!m.has("name") || nick(m.optString("name")));
             case "left": return nick(m.optString("name"));
             case "err": return m.has("code") && m.optString("text").length() <= 160;
             case "result": {
                 org.json.JSONArray p = m.optJSONArray("players");
-                if (room == null || p == null || p.length() < 1 || p.length() > 2 || !in(m, "you", 0, p.length() - 1) || !word(m, "mode", "dupla duelo") || !in(m, "team", 0, 2000000000000L)) return false;
+                if (room == null || p == null || p.length() < 1 || p.length() > ROOM || !in(m, "you", 0, p.length() - 1) || !word(m, "mode", "dupla duelo") || !in(m, "team", 0, 8000000000000L)) return false;
                 for (int i = 0; i < p.length(); i++) {
                     JSONObject q = p.optJSONObject(i);
-                    if (q == null || !nick(q.optString("name")) || !in(q, "score", 0, 1000000000000L)) return false;
+                    if (q == null || !nick(q.optString("name")) || !in(q, "score", 0, 1000000000000L) || (p.length() > 2 || q.has("place")) && !in(q, "place", 1, ROOM)) return false;
                     for (String k : new String[] {"hits", "best", "pct"}) if (!q.isNull(k) && !in(q, k, 0, 100000)) return false;
                 }
                 return true;

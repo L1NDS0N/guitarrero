@@ -54,6 +54,9 @@ button:disabled { opacity: .5; cursor: default; }
 #ajustes { display: flex; justify-content: space-between; height: calc(var(--y) * (var(--pe) - 14)); }
 #menu #ajustes button { flex: 1 1 auto; font-size: .85em; }
 #menu #ajustes button:hover { color: #96221a; }
+#ajustes { position: relative; }
+#menu #abrir-recordes { position: absolute; right: 0; bottom: 100%; height: calc(var(--y) * 12); padding: 0 calc(var(--x) * 6); background-color: rgba(163, 42, 22, .15); }      /* na ponta da linha do resumo, como no Android */
+#resumo { width: calc(var(--x) * 228); overflow: hidden; text-overflow: ellipsis; }
 #menu footer { position: absolute; left: -10%; right: -10%; top: calc(var(--y) * 222); display: flex; justify-content: center; gap: calc(var(--x) * 18); font-size: calc(var(--y) * 12); color: #d6c4a6; text-shadow: 0 0 calc(var(--y) * 1.5) #000, 0 var(--y) 0 #000; }
 #menu footer button:hover { color: var(--brasa); }
 .dedo { display: none; }
@@ -122,6 +125,16 @@ th, td { padding: 6px 8px; border-bottom: 1px solid rgba(42, 21, 16, .35); text-
 th { text-align: left; width: 60%; }
 #fim-ranking { margin: 0; }
 #fim-ranking:empty { display: none; }
+#fim-festa { margin: 0; color: var(--urucum); font-size: 1.15rem; text-wrap: balance; }
+#fim-festa:empty { display: none; }
+#ranking[open] { display: grid; gap: 10px; }
+#ranking [aria-selected="true"] { background: var(--urucum); color: var(--cal); }
+#ranking-folha { min-height: 9em; }
+#ranking-lista :is(th, td) { padding: 4px 6px; }
+#ranking-lista th { width: 45%; overflow-wrap: anywhere; }
+#ranking-lista td:last-child { font-size: .9em; }
+#ranking-lista .rosto { width: 26px; margin-right: 8px; vertical-align: middle; }
+#ranking-lista .eu { background: rgba(163, 42, 22, .15); }
 input[type="range"] { width: 100%; accent-color: var(--urucum); }
 #fim-estrelas { margin: 0; font-size: 2.4rem; line-height: 1; color: var(--urucum); }
 #fim-dados { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; text-align: left; }
@@ -269,7 +282,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
   #fim #fim-ganhos { grid-row: 7; } #fim .ganhos { grid-auto-flow: column; grid-auto-columns: 1fr; }
   #fim:has(#fim-mais > *) > .botoes { grid-row: 8; }
   #fim #fim-mais { grid-column: 2; grid-row: 2 / span 5; }
-  #fim:has(#fim-mais > *) > :is(#fim-quem, #fim-estrelas, #fim-dados, #fim-dupla, #fim-ranking) { grid-column: 1; }
+  #fim:has(#fim-mais > *) > :is(#fim-quem, #fim-estrelas, #fim-dados, #fim-dupla, #fim-ranking, #fim-festa) { grid-column: 1; }
   #fim #fim-titulo { grid-row: 1; }
 }
 @media (max-aspect-ratio: 1/1) { #abrir-vida { padding: 2px; border-radius: 50%; } #abrir-vida span { display: none; } }
@@ -281,6 +294,16 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #nuvem-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 #nuvem-mostra:not([hidden]) { display: grid; gap: 8px; justify-items: center; padding: 10px; border: 2px dashed currentColor; text-align: center; }
 #nuvem-valor { font: 700 1.5rem ui-monospace, Consolas, monospace; letter-spacing: .06em; overflow-wrap: anywhere; user-select: all; }
+#limpeza[open], #limpeza > div { display: grid; gap: 12px; }
+#limpeza p { margin: 0; }
+#limpeza-aviso { min-height: 1.35em; color: #7a1f12; }
+#limpeza .soma { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 16px; }
+#limpeza .soma li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid rgba(42, 21, 16, .35); }
+#limpeza .soma small { display: block; }
+#limpeza fieldset { margin: 0; padding: 4px 12px; border: 2px solid var(--tinta); border-radius: 3px; max-height: 40dvh; overflow: auto; }
+#limpeza label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+#limpeza input { flex: none; width: 24px; height: 24px; accent-color: var(--urucum); }
+#limpeza label span { flex: 1; overflow-wrap: anywhere; }
 dialog::backdrop { background: rgba(5, 4, 12, .72); }
 dialog h2 { font-size: 1.7rem; }
 #receber { text-align: center; }
@@ -291,6 +314,25 @@ dialog h2 { font-size: 1.7rem; }
 #rom li a:hover { background: #bd3820; }
 summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px solid rgba(42, 21, 16, .35); }
 #rom ol { margin: 0 0 10px; padding-left: 24px; }
+
+/* Editor de notas (editor.js): cabe em 640x360 com os botões do tamanho de um dedo */
+#editor { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(150px, 1fr) auto auto auto; gap: 5px; overflow: auto;
+  padding: max(5px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: #2a1a12 var(--madeira) 0 0 / 160px; user-select: none; -webkit-user-select: none; }
+#editor .fila { display: flex; flex-wrap: wrap; gap: 5px; }
+#editor .fila button { flex: 1 1 auto; min-width: 78px; min-height: 40px; padding: 2px 6px; font: inherit; line-height: 1.1; white-space: nowrap; }
+#editor .fila:last-of-type button { min-width: 70px; padding-inline: 3px; }          /* oito numa fileira de 640 */
+#editor .fila button.principal { color: var(--cal); }
+#editor .quem { flex: 2 1 130px; min-width: 0; align-self: center; line-height: 1.2; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+#editor .quem :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+#editor .quem span { font-size: .87em; color: #f0d6a8; font-variant-numeric: tabular-nums; }
+#editor canvas { display: block; width: 100%; height: 100%; min-height: 0; border-radius: 3px; touch-action: none; cursor: pointer; }
+#editor canvas:focus-visible { outline-offset: 0; }
+#editor > p { margin: 0; min-height: 1.3em; line-height: 1.3; text-align: center; text-shadow: 0 0 3px #000, 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#editor-caixa { text-align: center; }
+#editor-caixa[open] { display: grid; gap: 10px; }
+#editor-caixa p { margin: 0; }
+#editor-caixa .botoes button { flex: 1 1 28%; min-height: 48px; font-size: 1.1rem; font-family: inherit; }
+#editor-caixa small { display: block; font-size: .8em; opacity: .85; }
 
 /* A fogueira clareia os papéis de baixo, tremendo */
 .retrato::after, .escolha::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; mix-blend-mode: soft-light;
@@ -430,6 +472,9 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #fim > .botoes { bottom: -5px; margin-bottom: -5px; padding: 0 22px 5px; } #fim .botoes button { min-height: 42px; padding-block: 2px; }
   #fim .cores .barra, #fim .trechos { height: 26px; }
   #fim-mais { gap: 7px; }
+  #editor { gap: 3px; padding-block: 3px; }
+  #editor .fila { gap: 4px; }
+  #editor > p { font-size: 14px; line-height: 18px; min-height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 

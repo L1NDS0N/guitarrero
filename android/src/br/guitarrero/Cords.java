@@ -29,9 +29,14 @@ final class Cords {
         a.poly(xy, n * 2, color);
     }
 
-    /** kind e t: o que aconteceu por último na corda e há quanto tempo; tom de 0 (grave) a 1 (aguda). Falso: corda parada, quem chama desenha a linha comum. */
-    boolean draw(int kind, double t, double tom, float x0, int rgb) {
+    /** kind e t: o que aconteceu por último na corda e há quanto tempo; tom de 0 (grave) a 1 (aguda); bend: quanto a pessoa ondula a nota segurada (Tilt). Falso: corda parada, quem chama desenha a linha comum. */
+    boolean draw(int kind, double t, double tom, float x0, int rgb, double bend) {
         n = 0;
+        if (bend != 0) {
+            for (int i = 0; i <= N; i++) put(Tilt.sway(bend, t, (double) i / N), Z[i]);
+            ribbon(x0, 1, 1.2, Art.alpha(rgb, 0.75f));
+            return true;
+        }
         if (kind == PLUCK) {
             double e = Math.exp(-t / 170), amp = (6.5 - 2.5 * tom) * e, w = beat(tom, t);
             if (e < 0.05) return false;
@@ -65,12 +70,12 @@ final class Cords {
     }
 
     /** Nota segurada: a corda grossa, com brilho, vibrando dos alvos até ze, onde a nota acaba. */
-    void held(double t, double tom, float x0, int rgb, double ze) {
+    void held(double t, double tom, float x0, int rgb, double ze, double bend) {
         if (ze < 1.005) return;
         double amp = (8 - 2.5 * tom) * beat(tom, t);
         int k = waves(tom), m = Math.min(N, Math.max(2, (int) Math.ceil(N * Math.log(ze) / FAR)));
         n = 0;
-        for (int i = 0; i <= m; i++) { double pz = Math.pow(ze, (double) i / m); put(amp * Math.sin(PI * k * Math.log(pz) / FAR), pz); }
+        for (int i = 0; i <= m; i++) { double pz = Math.pow(ze, (double) i / m), q = Math.log(pz) / FAR; put(amp * Math.sin(PI * k * q) + Tilt.sway(bend, t, q), pz); }
         ribbon(x0, 1, 21, Art.alpha(rgb, 0.07f)); ribbon(x0, 1, 16, Art.alpha(rgb, 0.09f)); ribbon(x0, 1, 11.5, Art.alpha(rgb, 0.13f)); ribbon(x0, 1, 8, Art.alpha(rgb, 0.24f));
         ribbon(x0, 1, 5.6, 0xff000000 | rgb);
         ribbon(x0, 1, 2, 0xebffffff);

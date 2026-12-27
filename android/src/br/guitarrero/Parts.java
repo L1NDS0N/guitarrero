@@ -20,6 +20,7 @@ final class Parts {
     Parts(Game g) { this.g = g; }
     synchronized boolean asking() { return !files.isEmpty(); }
     boolean open() { return of != null || asking(); }
+    boolean busy() { return !run.isEmpty() || asking(); }
     void open(Studio.Item x) { of = x; if (run.isEmpty()) said = ""; }
     /** Volta um passo: desiste dos arquivos ou fecha o cartão. */
     synchronized void back() { if (files.isEmpty()) of = null; else drop(); }
@@ -61,6 +62,7 @@ final class Parts {
         });
     }
     private void use(Studio.Item x, String k) {
+        if (g.redo.on(x)) { said = Redo.WAIT; return; }     // as que estão saindo são do instrumento de agora
         try { g.studio.use(x, k); said = ""; } catch (IOException e) { said = "Não deu para guardar. Nada mudou."; g.host.log("ERRO instrumento " + e); }
         g.changed();
     }

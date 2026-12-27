@@ -106,7 +106,7 @@ final class LifeScreen {
         if (!place.isEmpty()) { if (tall) a.text(place, vw / 2, y + UP_H - 66, 14, Art.RED, 0, false, false); else a.text(a.fit(place, 14, 130), x, y + 312, 14, Art.RED, -1, false, false); }
         if (tall) y += 252;
         face(g.pic, rx, y + 58, 40, prize.wear);
-        a.text(a.fit(g.who(), 17, rw - 50), rx + 50, y + 78, 17, Art.INK, -1, false, false);
+        a.text(a.fit(g.who(), 17, rw - 128), rx + 50, y + 78, 17, Art.INK, -1, false, false);
         long[][] lane = new long[6][2];
         for (int i = 0; i < 6; i++) for (int k = 0; k < 2; k++) lane[i][k] = sum.lane[i][k];
         colors(lane, lanes, rx, y + 109, rw, 42);

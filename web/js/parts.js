@@ -29,14 +29,14 @@ export function choose(box, count, last) {
   });
 }
 
-/** A linha da música: qual instrumento se toca e quais ainda faltam. home: { lock, lead, say, done(id, o que mudou) }. */
+/** A linha da música: qual instrumento se toca e quais ainda faltam. home: { lock, busy(id) as notas estão sendo refeitas?, lead, say, done(id, o que mudou) }. */
 export function partRow(s, home) {
   const box = el('div', '', 'instrumentos'), have = partsOf(s), left = Object.keys(PARTS).filter(k => !have.includes(k));
   if (have.length > 1) {
     const pick = el('select');
     pick.setAttribute('aria-label', `Instrumento de ${s.title}`);
     pick.append(...have.map(k => { const o = el('option', PARTS[k]); o.value = k; o.selected = k === partOf(s); return o; }));
-    pick.onchange = async () => { try { home.done(s.id, await usePart(s.id, pick.value)); } catch (e) { pick.value = partOf(s); home.say(why(e.code)); } };
+    pick.onchange = async () => { if (home.busy(s.id)) { pick.value = partOf(s); return home.say('Espere as notas novas ficarem prontas.'); } try { home.done(s.id, await usePart(s.id, pick.value)); } catch (e) { pick.value = partOf(s); home.say(why(e.code)); } };
     box.append(pick);
   } else if (have.length) box.append(el('small', `Instrumento: ${PARTS[have[0]].toLowerCase()}`));
   if (have.length && left.length) {

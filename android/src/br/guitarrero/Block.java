@@ -39,7 +39,10 @@ final class Block implements Talk.Files {
     private final Map<String, String> errors = new HashMap<>();
     private final Map<String, Mine> replace = new HashMap<>();
     private final Set<String> given = new HashSet<>(), wanted = new HashSet<>();
-    boolean paused, agreed;
+    boolean paused, agreed, take;                                // take: "Sempre receber"
+    final Set<String> passed = new HashSet<>();                  // "Agora não": não insiste; o botão da sala continua oferecendo
+    private String gives = "";                                   // o que a outra pessoa está recebendo daqui
+    private int given100;
     volatile String notice = "";
     volatile boolean busy;
     JSONObject idea, asking;                                     // sugestão recebida; ficha à espera do sim para sair daqui
@@ -282,6 +285,7 @@ final class Block implements Talk.Files {
         String f = m.optString("f"), e = m.optString("e");
         if (room == null) return;
         if (e.equals("part")) { part = f; percent = (int) (m.optLong("done") * 100 / Math.max(1, m.optLong("size"))); }
+        else if (e.equals("give")) { if (f.startsWith("a")) { gives = f; given100 = m.optInt("part"); } }
         else if (e.equals("bad")) errors.put(f, m.optString("text"));
         else if (e.equals("fit")) for (JSONObject c : missing()) {
             Mine s = replace.get(c.optString("id"));
@@ -315,7 +319,7 @@ final class Block implements Talk.Files {
 
     void update(JSONObject r) {
         int was = room == null ? 0 : room.optJSONArray("players").length(), now = r.optJSONArray("players").length();
-        if (was > now) wanted.clear();                           // de gente nova, só recebe com outro sim; o de enviar vale para a sala
+        if (was > now) { wanted.clear(); passed.clear(); gives = ""; }                          // de gente nova, só recebe com outro sim; o de enviar vale para a sala
         synchronized (this) { room = r; }
         if (was != now && now > 1) talk.share(!given.isEmpty() || !wanted.isEmpty());
         if (r.optJSONArray("list") == null) return;              // servidor antigo
@@ -339,6 +343,23 @@ final class Block implements Talk.Files {
         for (JSONObject c : list()) if (local.containsKey(c.optString("id"))) mine++;
         if (mine != have(r.optJSONArray("players").optJSONObject(r.optInt("you")), null)) tell();
     }
+    /** Escolheu "Sempre receber": o que falta vem sem perguntar. De quem veio da lista pública, pergunta sempre. */
+    void always() {
+        if (!take || room.optBoolean("met")) return;
+        for (JSONObject c : missing()) if (!wanted.contains(c.optString("id"))) { receive(); return; }
+    }
+    /** O que ainda merece a pergunta no meio da tela. */
+    List<JSONObject> asks() { List<JSONObject> l = open(); for (int i = l.size() - 1; i >= 0; i--) if (passed.contains(l.get(i).optString("id"))) l.remove(i); return l; }
+    /** Quanto já andou a música que está vindo ou indo, em %; -1: nada andando. */
+    int going() {
+        for (JSONObject c : list()) if (Card.own(c)) {
+            String id = c.optString("id");
+            if (!local.containsKey(id)) { if (wanted.contains(id) && java.util.Arrays.asList(keys(c)).contains(part)) return percent; }
+            else if (gives.equals(keys(c)[1]) && other() != null && have(other(), id) == 0) return given100;
+        }
+        return -1;
+    }
+    String from() { JSONObject o = other(); return o == null ? "" : o.optString("name"); }
     /** Apaga os arquivos já, de qualquer linha: o desenho pode ter parado. */
     synchronized void purge() { age++; files.clear(); wipe(); }
     private final Set<String> looked = new HashSet<>();
@@ -347,7 +368,8 @@ final class Block implements Talk.Files {
         age++;
         room = idea = asking = null; ready = null;
         paused = agreed = busy = false;
-        told = part = notice = "";
+        told = part = gives = notice = "";
+        passed.clear();
         local.clear(); files.clear(); errors.clear(); replace.clear(); given.clear(); wanted.clear(); looked.clear(); had.clear(); from.clear(); done.clear();
         wipe();
     }
@@ -357,7 +379,7 @@ final class Block implements Talk.Files {
         if (!Card.own(c)) return "do jogo";
         if (error(c) != null) return error(c);
         JSONObject o = other();
-        if (local.containsKey(id)) return o == null || have(o, id) > 0 ? "pronta" : "esperando " + o.optString("name") + " receber";
+        if (local.containsKey(id)) return o == null || have(o, id) > 0 ? "pronta" : gives.equals(keys(c)[1]) ? o.optString("name") + " está recebendo, " + given100 + "%" : "esperando " + o.optString("name") + " receber";
         if (!wanted.contains(id)) return "falta para você, " + mb(c.optLong("size"));
         return paused ? "parada" : java.util.Arrays.asList(keys(c)).contains(part) ? "recebendo, " + percent + "%" : "na fila";
     }

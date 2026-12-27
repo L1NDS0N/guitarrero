@@ -260,6 +260,35 @@ final class Hud {
         else { a.rect(x + 8 * u, y + 42 * u, 96 * u, 4 * u, 0x80000000); a.rect(x + 8 * u, y + 42 * u, 96 * u * m.rock / 1000f, 4 * u, m.rock < 333 ? 0xffe0402a : 0xffe8b83a); }
     }
 
+    /** Placar da turma, igual a drawCrowd em hud.js: no duelo, todos em ordem; com a turma junta, a soma e os outros. */
+    static final float ROW_H = 14.5f;
+    static java.util.List<Board.Mate> rows(Rules p, Board.Mate m) {
+        java.util.List<Board.Mate> l = new java.util.ArrayList<>(java.util.Arrays.asList(m.crowd));
+        Board.Mate me = m.crowd[m.you];
+        me.score = p.score;
+        if (!p.team) { java.util.Collections.sort(l, (a, b) -> out(a) != out(b) ? out(a) - out(b) : Long.compare(b.score, a.score)); return l; }
+        Board.Mate all = new Board.Mate();
+        all.name = "Turma";
+        for (Board.Mate q : m.crowd) all.score += q.score;
+        l.remove(me); l.add(0, all);
+        return l;
+    }
+    private static int out(Board.Mate q) { return q.how == 4 ? 2 : q.how == 2 ? 1 : 0; }
+    private void crowd(Rules p, Board.Mate m, float x, float y, float w) {
+        java.util.List<Board.Mate> l = rows(p, m);
+        a.rect(x, y, w, l.size() * ROW_H + 3, 0xb81c0e08);
+        for (int i = 0; i < l.size(); i++) {
+            Board.Mate q = l.get(i);
+            float at = y + 1.5f + (i + 0.5f) * ROW_H;
+            boolean total = p.team && i == 0, gone = out(q) > 0 || q.how == 1;
+            if (q == m.crowd[m.you]) a.rect(x, at - ROW_H / 2, w, ROW_H, 0x47e8b83a);
+            if (!p.team) a.painted("" + (i + 1), x + 7, at, 9, 10, 0xffffd8a0, 0, false);
+            if (!total) a.face(q.pic, x + 13, at - 6.5f, 13);
+            a.painted(q.name, x + (total ? 5 : 29), at, 9.5f, total ? 32 : 34, total ? 0xffffd36a : gone ? 0xffa89a8a : 0xffffe6b0, -1, false);
+            a.painted(q.how == 1 ? "caiu" : q.how == 2 ? "apagou" : q.how == 4 ? "saiu" : String.format(BR, "%,d", q.score), x + w - 4, at, 9.5f, total ? 56 : 31, total ? 0xffffd36a : gone ? 0xffe0705a : 0xffffecc4, 1, false);
+        }
+    }
+
     /* ---------------------------------------------- tudo junto */
 
     static final float PAUSE_X = 24, PAUSE_Y = 49;          // centro do botão de pausa, a contar da direita
@@ -280,7 +309,8 @@ final class Hud {
             if (p.duel) slots(p, vw - 8, (thumbs ? 74 : 92) + up, t);
             else if (thumbs) { ze(p, vw - 114, 17.5f + up, 0.19f, now); if (use) use(vw - 146, 128 + up, now); }
             else { ze(p, vw - 140, 17.5f + up, 0.2585f, now); if (use) use(vw - 107, 176 + up, now); }
-            if (mate != null) mate(p, mate, thumbs ? 60 : 5, (thumbs ? 34 : 122) + up, 100, t);
+            if (mate != null && mate.crowd != null) crowd(p, mate, thumbs ? 60 : 5, (thumbs ? 34 : 121) + up, 100);
+            else if (mate != null) mate(p, mate, thumbs ? 60 : 5, (thumbs ? 34 : 122) + up, 100, t);
         }
         if (open < 1) shut(open);
         lintel();

@@ -70,7 +70,7 @@ test('mesma dificuldade: só quem criou a sala liga e escolhe, e quem chega depo
   assert.strictEqual((await b.get('room', m => m.players[1].diff === 3)).same, false);
   a.say({ t: 'set', same: 'sim' }); a.say({ t: 'set', same: true });
   await b.get('room', m => m.same && both(1)(m));
-  b.say({ t: 'ready', on: true }); await a.get('room', m => m.players[1].ready);
+  b.say({ t: 'ready', on: true }); await a.get('room', m => m.players[1]?.ready);
   b.say({ t: 'diff', diff: 0 }); a.say({ t: 'diff', diff: 2 });
   const now = await b.get('room', both(2));
   assert(now.players.every(p => !p.ready), 'mudou a dificuldade: confirma de novo');
@@ -364,4 +364,81 @@ test('ranking antigo passa inteiro para a tabela que aceita 3 trilhas, uma vez s
     assert.deepStrictEqual((await db.top('x', 1, 5)).map(r => [r.name, r.score]), [['Bia', 950], ['Ana', 900]]);
     db.close();
   } finally { await rm(file, { force: true }); }
+});
+
+/** Uma sala com n pessoas, todas na versão que conhece sala grande. */
+async function crowd(n, mode) {
+  const all = [];
+  let room;
+  for (let i = 0; i < n; i++) {
+    const c = await client();
+    all.push(c);
+    c.say(i ? { t: 'join', name: `Pessoa ${i}`, room, v: 3 } : { t: 'create', name: 'Dona', v: 3 });
+    ({ room } = await c.get('room'));
+    if (!i) { c.say({ t: 'set', size: n, song: SONG, mode, lanes: 4 }); await c.get('room', m => m.size === n); }
+  }
+  for (const c of all) c.say({ t: 'ready', on: true });
+  const loads = await Promise.all(all.map(c => c.get('load')));
+  assert.deepStrictEqual(loads.map(m => m.you), all.map((_, i) => i)); assert.strictEqual(loads[0].players.length, n);
+  for (const c of all) c.say({ t: 'loaded' });
+  assert.strictEqual(new Set((await Promise.all(all.map(c => c.get('go')))).map(m => m.at)).size, 1, 'largada junta');
+  return { all, room };
+}
+const bye = l => { for (const c of l) c.ws.close(); };
+
+test('sala grande: tamanho, vaga na lista, versão antiga de fora e sem ligação direta', async () => {
+  const [a, b, c, d, old] = await Promise.all(Array.from({ length: 5 }, client));
+  a.say({ t: 'create', name: 'Dona', open: true, v: 3 });
+  const { room, sizes, size } = await a.get('room');
+  assert.deepStrictEqual([size, sizes], [2, [2, 3, 4, 6, 8]]);
+  a.say({ t: 'set', size: 5 }); a.say({ t: 'set', size: 3 }); await a.get('room', m => m.size === 3);
+  old.say({ t: 'join', name: 'Velho', room, v: 2 }); assert.strictEqual((await old.get('err')).code, 'versao');
+  b.say({ t: 'join', name: 'Maria', room, v: 3 }); assert.deepStrictEqual((await b.get('room')).sizes, [2, 3, 4, 6, 8]);
+  old.say({ t: 'rooms' });
+  const seen = (await old.get('rooms')).list.find(r => r.name === 'Dona');
+  assert.deepStrictEqual([seen.players, seen.max], [2, 3]);
+  a.say({ t: 'rtc', k: 'oi', id: 'a'.repeat(8), on: true }); a.say({ t: 'ice' });
+  c.say({ t: 'join', name: 'Bia', id: seen.id, v: 3 }); assert.deepStrictEqual((await c.get('room')).sizes, [3, 4, 6, 8]);
+  d.say({ t: 'join', name: 'Rui', room, v: 3 }); assert.strictEqual((await d.get('err')).code, 'cheia');
+  a.say({ t: 'set', size: 2 }); b.say({ t: 'set', size: 8 }); a.say({ t: 'set', size: 4 });
+  assert.strictEqual((await c.get('room', m => m.size !== 3)).size, 4);
+  assert(![a, b, c].some(x => x.box.some(m => m.t === 'rtc' || m.t === 'ice')), 'ligação direta em sala grande');
+  a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true }); await a.get('room', m => m.players[1]?.ready);
+  assert(!a.box.some(m => m.t === 'load'), 'começou sem todos prontos');
+  c.say({ t: 'ready', on: true }); assert.strictEqual((await c.get('load')).players.length, 3);       // três prontos numa sala de quatro: pode começar
+  bye([a, b, c, d, old]);
+});
+
+test('duelo de oito: placar numa mensagem só, feitiço no da frente, quem cai fora não para a partida, e colocação', async () => {
+  const { all } = await crowd(8, 'duelo'), [a, b, c, d] = all;
+  for (let k = 0; k < 5; k++) { all.forEach((x, i) => x.say(st({ score: 100 * (i + 1) }))); await new Promise(ok => setTimeout(ok, 60)); }
+  await new Promise(ok => setTimeout(ok, 200)); a.say(st({ score: 150 }));
+  const now = await a.get('crowd', m => m.list[0][0] === 150);
+  assert.deepStrictEqual(now.list.map(p => p[0]), [150, 200, 300, 400, 500, 600, 700, 800]); assert(!('team' in now));
+  assert(b.box.filter(m => m.t === 'crowd').length <= 4 && !b.box.some(m => m.t === 'state'), 'mensagens demais');
+  a.say({ t: 'cast', power: 'breu' });
+  assert.deepStrictEqual([(await all[7].get('hurt')).name, (await a.get('aimed')).name], ['Dona', 'Pessoa 7']);
+  assert(!all.slice(1, 7).some(x => x.box.some(m => m.t === 'hurt')));
+  const lost = { t: 'end', score: 500, hits: 10, misses: 30, best: 5, failed: true };
+  all[7].say(lost); await a.get('crowd', m => m.list[7][3] === 2);
+  d.say({ t: 'leave' }); await a.get('crowd', m => m.list[3][3] === 4);
+  assert(!a.box.some(m => m.t === 'result'), 'parou cedo');
+  for (const x of all.slice(4, 7)) x.say(lost);
+  c.say(lost); await a.get('crowd', m => m.list[2][3] === 2); b.say(lost);
+  const r = await a.get('result');
+  assert.deepStrictEqual([r.won, r.winner, r.players.length, r.players[r.you].place], [true, 'Dona', 8, 1]);
+  assert.strictEqual(r.players.find(p => p.left).place, 8);
+  bye(all);
+});
+
+test('turma de três: um ponteiro de todos, a queda de uma pessoa não acaba, e o resultado soma', async () => {
+  const { all, room } = await crowd(3, 'dupla'), [a, b, c] = all;
+  a.say(st({ swing: -300 })); assert.strictEqual((await a.get('team')).rock, 300);      // 500 - 300 * 2 / 3
+  c.ws.terminate(); await a.get('room', m => m.players.length === 2);
+  srv.rooms.all.get(room).at -= real;
+  const end = { t: 'end', score: N * 50, hits: N, misses: 0, best: N };
+  a.say(end); b.say(end);
+  const r = await b.get('result');
+  assert.deepStrictEqual([r.team, r.failed, r.players.map(p => p.place)], [N * 100, false, [1, 1, 3]]);
+  bye(all);
 });

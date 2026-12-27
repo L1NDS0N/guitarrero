@@ -108,7 +108,7 @@ const tidy = (p, root) => p.evaluate(root => {
 }, root);
 const shot = (p, n) => p.screenshot({ path: path.join(OUT, `${n}.png`) });
 // Segura a conversão no começo, para o teste agir durante ela; free() deixa seguir. Sem isso, numa máquina rápida ela acaba antes
-const hold = p => p.evaluate(() => { const W = Worker, wait = []; window.Worker = class extends W { postMessage(...a) { wait.push(() => super.postMessage(...a)); } }; window.free = () => { window.Worker = W; for (const go of wait) go(); }; });
+const hold = p => p.evaluate(() => { const W = Worker, wait = []; let held = true; window.Worker = class extends W { postMessage(...a) { if (held) wait.push(() => super.postMessage(...a)); else super.postMessage(...a); } }; window.free = () => { held = false; window.Worker = W; for (const go of wait) go(); }; });
 const free = p => p.evaluate(() => window.free());
 async function together(a, b, mode, song, before) {
   const name = (p, n) => p.click(`#abrir-${mode}`).then(() => p.fill('#apelido', n));

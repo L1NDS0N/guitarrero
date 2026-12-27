@@ -900,7 +900,7 @@ final class Game implements Rules.Events {
         if (song != null) {
             long best = Long.parseLong(best(song)[0]);
             info = song.artist + String.format(java.util.Locale.ROOT, "   %d:%02d   ", song.length / 60000, song.length / 1000 % 60)
-                + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
+                + (playing().isEmpty() ? "" : playing() + "   ") + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
         }
         a.text(a.fit(info, 13, 262), x + 5, y + room + 14, 13, Art.INK, -1, false, false);
         List<String> tabs = new ArrayList<>(lib.categories.keySet());
@@ -1186,8 +1186,13 @@ final class Game implements Rules.Events {
         for (int i = 0; i < t.length; i++) a.text(t[i], vw / 2, y + (t.length > 1 ? 23 + i * 20 : 32), size, Art.RED, 0, true, false);
         return y;
     }
+    /** O instrumento que se toca, para mostrar na tela; vazio nas músicas da casa, nas que vieram de outra pessoa e nas notas do jeito antigo, que são da banda toda. */
+    private String playing() {
+        if (song != null && song.root != null) for (Studio.Item x : studio.list()) if (x.id.equals(song.id)) return x.gen <= Transcriber.WHOLE || x.src.startsWith("sala|") ? "" : Studio.name(x.part);
+        return "";
+    }
     private void drawLoading() {
-        float x = vw / 2 - 180, y = card(400, 170, song.title);
+        float x = vw / 2 - 180, y = card(400, 170, song.title + (playing().isEmpty() ? "" : ", " + playing().toLowerCase()));
         if (error != null) a.text(error, vw / 2, y + 76, 14, Art.INK, 0, false, false);
         else { a.rect(x, y + 66, 360, 18, Art.INK); a.rect(x + 2, y + 68, 356, 14, 0xfff3deab); a.rect(x + 2, y + 68, 356 * (song.bundled != null ? 1 : progress), 14, Art.RED); }
         button("Voltar", vw / 2 - 70, y + 110, 140, 38, false, false, () -> { if (match) leaveRoom(); else again(); });
@@ -1223,6 +1228,7 @@ final class Game implements Rules.Events {
         if (fixing) { drawFix(); return; }
         boolean can = board.showChords && chart.raw.ms.length > 0 && studio.mine(song.id);
         float x = vw / 2 - 190, y = card(420, 286, headline) + 14;
+        if (!playing().isEmpty()) a.text("Você está tocando " + playing().toLowerCase(), vw / 2, y + 46, 12.5f, Art.INK, 0, false, false);
         options("Velocidade", SPEED_NAME, null, speed, x, y + 50, 380, i -> set("speed", speed = i));
         a.text("Atraso do som", x, y + 136, 15, Art.RED, -1, true, false);
         button("-", x + 160, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.max(-150, offset - 5)));

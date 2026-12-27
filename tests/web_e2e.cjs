@@ -1483,7 +1483,7 @@ const cases = {
     await shot(p, 'instrumentos');
     await box.locator('[type=submit]').click(); await told('1 música pronta');
     const guitar = await song(0);
-    assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', 2, ['baixo']]);
+    assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', 3, ['baixo']]);
     assert.match(await row.textContent(), /Faltam 3/);
     await row.locator('select').first().waitFor();
     await row.getByLabel(/^Instrumento de/).selectOption('baixo');
@@ -1499,6 +1499,14 @@ const cases = {
     await row.getByLabel(/^Instrumento de/).selectOption('guitarra');
     await until(s => s.part === 'guitarra');
     assert.strictEqual((await song(0)).notes, guitar.notes, 'a guitarra volta como estava');
+    await p.evaluate(async () => { const s = await import('/js/studio.js'), [x] = await s.list(), db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); }), t = db.transaction('songs', 'readwrite'); t.objectStore('songs').put({ ...x, gen: 2 }); await new Promise(r => { t.oncomplete = r; }); db.close(); });
+    await p.reload(); await p.getByRole('button', { name: 'Minhas Músicas' }).click();      // notas de um gerador velho: refazer pergunta o instrumento, e um que falta se faz e já fica em uso
+    await row.getByRole('button', { name: /^Refazer as notas/ }).click();
+    await row.getByLabel('Qual instrumento').selectOption('voz');
+    await row.getByRole('button', { name: /^Fazer as notas da voz/ }).click();
+    await p.waitForFunction(() => /Você está tocando voz|quase não toca/.test(document.querySelector('#estudio-lista .notas').textContent), null, { timeout: 90000 });
+    const sung = await song(0), silent = /quase não toca/.test(await row.textContent());
+    assert(silent ? sung.part === 'guitarra' : sung.part === 'voz' && sung.parts.includes('guitarra'), JSON.stringify([silent, sung.part, sung.parts]));
     await p.evaluate(() => caches.delete('guitarrero-ouvido'));      // sem internet: sai do jeito antigo, e a tela oferece refazer
     await p.route('**/assets/ouvido/*.net*', cut);
     await p.setInputFiles('#estudio-arquivos', [file('Sem rede.mp3')]);
@@ -1525,7 +1533,7 @@ const cases = {
     await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
     assert(await notas.isHidden(), `música nova não oferece refazer: ${await p.textContent('#estudio')}`);
     const fresh = JSON.parse(await kept());
-    assert.strictEqual(fresh.song.gen, 2);
+    assert.strictEqual(fresh.song.gen, 3);
     // Do jeito que a versão 0.20 guardava: sem número, notas piores, um acorde corrigido, e recordes
     await p.evaluate(async () => {
       const id = (await (await import('/js/studio.js')).list())[0].id, db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); });
@@ -1555,8 +1563,11 @@ const cases = {
     const release = () => p.evaluate(async () => { while (!window.late.length) await new Promise(r => { setTimeout(r, 20); }); const l = window.late; window.late = null; l.forEach(f => f()); });
     // O aviso vem antes, e desistir não muda nada
     await press('Refazer as notas: Coco');
-    assert.match(await notas.textContent(), /recordes desta música são apagados/);
+    assert.match(await notas.textContent(), /Qual instrumento você quer tocar.*recordes da guitarra nesta música são apagados/);
     await shot(p, 'refazer-aviso');
+    await notas.getByLabel('Qual instrumento').selectOption('baixo');      // outro instrumento: as notas de agora e os recordes ficam
+    assert.match(await notas.textContent(), /notas da guitarra e os recordes delas ficam guardados.*Fazer as notas do baixo/);
+    await shot(p, 'refazer-outro');
     await press('Deixar como está: Coco');
     assert.strictEqual(await kept(), old);
     // Parar no meio, fechar a página no meio, e falta de espaço em cada gravação: tudo como estava
@@ -1600,7 +1611,7 @@ const cases = {
     const got = JSON.parse(await kept());
     assert.deepStrictEqual({ ...got.chart, chords: 0 }, { ...fresh.chart, chords: 0 }, 'refazer é diferente de importar de novo');
     assert.deepStrictEqual(got.chart.chords, was.chart.chords, 'acorde corrigido se perdeu');
-    assert.deepStrictEqual([got.song.gen - 1, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [1, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
+    assert.deepStrictEqual([got.song.gen - 2, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [1, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
     assert.deepStrictEqual(got.prev.chart, was.chart);
     assert.deepStrictEqual(await best(), []);
     assert.strictEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.guitarrero).best).length), 1, 'recorde de outra música apagado');

@@ -510,6 +510,17 @@ public final class Check {
         must(z.rev == 1 && z.chart.endsWith(".baixo.1.json") && z.others.get("guitarra").rev == 0, "refazer mexe só no instrumento de agora: " + z.chart);
         r.g.studio.undo(z); r.g.studio.use(z, "guitarra");
         must(z.rev == 0 && z.chart.equals(guitar), "a guitarra volta como estava");
+        r.g.studio.addPart(z, "teclado", r.decoder(), (v, what) -> true); r.g.studio.use(z, "teclado");       // pelo cartão das notas, com notas antigas: ele pergunta o instrumento
+        z.gen = 2; r.g.screen = Game.Screen.STUDIO; r.g.redo.open(z); r.step(16);
+        r.tap(400, 30 + 162); r.step(16);                   // Refazer as notas
+        r.tap(200 + 37, 30 + 94); r.step(16); r.shot("refazer-instrumento");       // Guitarra, que já tem notas
+        r.tap(500, 30 + 262); r.until(() -> !r.g.redo.busy() && z.part.equals("guitarra") && z.rev == 1, 16, "refazer a guitarra pelo cartão");
+        must(z.has("teclado") && !z.stale() && !z.back.isEmpty(), "o teclado continua guardado: " + z.others.keySet());
+        z.gen = 2; z.others.remove("teclado"); r.g.redo.open(z); r.step(16);
+        r.tap(400, 30 + 162); r.step(16); r.tap(200 + 3 * 81 + 37, 30 + 94); r.step(16); r.shot("refazer-outro");
+        r.tap(500, 30 + 262); r.until(() -> !r.g.redo.busy() && z.part.equals("teclado"), 16, "fazer o teclado pelo cartão");
+        must(z.others.get("guitarra").rev == 1 && z.gen == Transcriber.GEN, "as notas da guitarra ficam guardadas");
+        r.g.redo.of = null; r.g.studio.use(z, "guitarra");
         r.offline = true;
         File in = new File(dir2, "semrede.tmp");
         Files.copy(r.g.studio.audio(z).toPath(), in.toPath());

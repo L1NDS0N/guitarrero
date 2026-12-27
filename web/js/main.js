@@ -19,7 +19,7 @@ import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
-import { choose, partRow } from './parts.js';
+import { choose, partRow, playing } from './parts.js';
 import { Redo } from './redo.js';
 import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
@@ -126,7 +126,7 @@ function drawChoice() {
   document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', !!sel && b.dataset.id === sel.id));
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const best = sel && bestOf(sel);
-  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
+  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
   $('#tocar').disabled = !sel?.notes[opt.diff];
   for (const [id, text] of [['diff', cat.difficulties[opt.diff]], ['lanes', `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
     const b = $(`#op-${id}`);
@@ -194,7 +194,7 @@ async function load(song) {
   chart = lyrics = null;
   loading = new AbortController();
   show('carregando');
-  $('#carga-nome').textContent = song.title;
+  $('#carga-nome').textContent = [song.title, playing(song).toLowerCase()].filter(Boolean).join(', ');
   $('#carga').value = 0;
   $('#carga-erro').hidden = true;
   try {
@@ -300,6 +300,7 @@ function pause() {
   pausedAt = Math.max(0, snd.position());
   snd.stop();
   $('#pausa-frase').textContent = phrase('pause');
+  $('#pausa-parte').textContent = playing(tune) && `Você está tocando ${playing(tune).toLowerCase()}.`;
   wrong = null;
   fixing = Math.max(0, chordAt(chart.chords ?? [], pausedAt));
   $('#acerto').open = false;

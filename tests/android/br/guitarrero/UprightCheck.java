@@ -213,6 +213,14 @@ final class UprightCheck {
         p.g.go(Game.Screen.ROOM); p.step(16);
         must(p.g.hold() == 0, "na sala ainda gira");
         p.g.close();
+        Check.place = new DiscCheck.Folder(new File(Check.out, "disco-em-pe"));
+        Phone d = phone(440, 978, prefs());
+        Check.place = null;                       // do Estúdio: o disco, a limpeza, o editor e os recordes
+        d.g.go(Game.Screen.STUDIO); d.step(16); if (d.g.disc.can()) { d.g.disc.open(); d.step(16); d.shot("em-pe-disco"); d.g.disc.close(); }
+        d.g.space.open(); d.step(16); must(d.g.screen == Game.Screen.SPACE, "limpeza em pé"); d.shot("em-pe-espaco");
+        d.g.records.open(d.g.lib.songs.get(0), 1, 4); d.step(16); must(d.g.screen == Game.Screen.RANK, "recordes em pé: " + d.g.screen); d.shot("em-pe-recordes");
+        d.g.go(Game.Screen.EDITOR); must(d.g.hold() == 1, "o editor abre deitado"); d.g.go(Game.Screen.MENU); must(d.g.hold() == 0, "e fora dele a tela volta a girar");
+        d.g.close();
         Check.server = "http://127.0.0.1:9";                // ninguém atende: as mensagens entram à mão
         Phone w = phone(440, 978, prefs("name", "Ana"));
         w.web = true;

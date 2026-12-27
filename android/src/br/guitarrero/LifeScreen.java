@@ -15,7 +15,7 @@ final class LifeScreen {
     private static final int[] RGB = {0xff28e650, 0xffff3232, 0xffffdc28, 0xff3c82ff, 0xffff911e, 0xffba46ff};
     private static final int SOFT = 0xcc2a1510, DIM = 0x332a1510, GOOD = 0xff2f7d32;
     static final float W = 600, UP_W = 428;          // largura da folha: deitada, em pé (uma coluna embaixo da outra)
-    static final float UP_H = 610;
+    static final float UP_H = 634;
     private float in = W - 32;
     private final Game g;
     private final Art a;

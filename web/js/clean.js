@@ -7,7 +7,7 @@ import * as burner from './burn.js';
 /** Dados do jogo em localStorage, nome por nome, fora as letras (letra:...). vida: números e conquistas (#100). Aqui só se contam. */
 export const DATA = ['guitarrero', 'guitarreroConta', 'guitarrero-marcas', 'vida'];
 /** As opções de fábrica, conferidas com as de main.js, voice.js e motion.js por tests/clean_test.mjs. Nome, rosto, recordes, dicas e a mão na câmera não são opção. */
-export const BASE = { diff: 1, lanes: 4, speed: 0, offset: 0, lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: false, take: false, shake: 2, buzz: true, hum: true,
+export const BASE = { diff: 1, lanes: 4, speed: 0, offset: 0, lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, pins: false, calm: false, take: false, shake: 2, buzz: true, hum: true,
   vroom: true, vfx: 'normal', vlevel: -45, vvol: 100, vmute: false, vduck: false, vclean: true };
 
 export const size = n => (n < 1e5 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`);

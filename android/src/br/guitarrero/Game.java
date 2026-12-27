@@ -1445,7 +1445,7 @@ final class Game implements Rules.Events {
         person.drawEnd(vw, rules, song, headline, record, was, "", lib.difficulties[diff]);
         boolean up = tall();
         float in = LifeScreen.UP_W - 32, y0 = (Art.H - LifeScreen.UP_H) / 2, w = up ? in : 340, x = up ? vw / 2 + w / 2 : vw / 2 + 300 - 16, y = up ? y0 + LifeScreen.UP_H - 54 : (Art.H - 344) / 2 + 290;
-        if (up) records.end(vw / 2, y0 + LifeScreen.UP_H - 66, in, place, vw / 2 + in / 2 - 72, y0 + 314, song, diff, lanes);
+        if (up) records.end(vw / 2, y0 + LifeScreen.UP_H - 80, in, place, vw / 2 + in / 2 - 72, y0 + 314, song, diff, lanes);
         else records.end(vw / 2 - 173, (Art.H - 344) / 2 + 311, 222, place, vw / 2 + 200, (Art.H - 344) / 2 + 62, song, diff, lanes);
         button("Escolher outra", x - w, y, w - 200, 42, false, false, this::again);
         button("Tocar de novo", x - 190, y - 2, 190, 46, true, true, this::restart);

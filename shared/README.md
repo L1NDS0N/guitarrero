@@ -14,6 +14,7 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `categories[]` | `id` e `name`; só entram as que têm música |
 | `songs[]` | `id`, `title`, `artist`, `category`, `length_ms`, `notes` (total por dificuldade), `chart`, `audio` |
 | `songs[].parts` | opcional: os outros instrumentos da música, `{ "baixo": { "notes": [n, n, n, n] } }`, com o total por dificuldade |
+| `songs[].melody` | opcional: quantos trechos tem a melodia da voz; com ele a música se canta |
 
 ## `charts/<id>.json`: carregado quando a música é escolhida
 
@@ -24,6 +25,7 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `solos` | trechos `[início, fim]` em ms |
 | `vocals` | opcional: solos vocais, trechos `[início, fim]` em ms, para a turma da fogueira. Sem ele, o jogo procura verso cantado num vazio das notas |
 | `voice` | opcional: onde há voz, trechos `[início, fim]` em ms. Sem ele, vale o tempo de cantar cada verso da letra |
+| `melody` | opcional: a melodia da voz, para cantar (`web/js/sing.js`): `[ms, duração, altura]` de cada sílaba, com a altura em semitons (69 é o lá de 440 Hz, como no MIDI) e 0 no trecho falado. É da música, não do instrumento. Sem ele, o Estúdio oferece escutar a voz; as notas e os recordes ficam |
 | `chords` | opcional: trocas de acorde, `[ms, nome]`: `C`, `Am`, `G7`, `Am7`, `C7M` ou `Bdim` |
 | `lyrics` | opcional: versos `[início, fim, texto]` em ms. Sem ele, o jogo busca a letra no LRCLIB; vazio, a música fica sem letra |
 | `tuned` | opcional: `1` quando a pessoa acertou as batidas no editor |

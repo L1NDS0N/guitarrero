@@ -94,6 +94,15 @@ export function check(out) {
   for (let t = 0; t < solo.length / 22.05; t += 50) { const near = d => Math.abs(truth[Math.round((t + d) * 22.05)] ?? 0) > 0 || Math.abs(truth[Math.round((t + d) * 22.05) + 7] ?? 0) > 0; if (near(-150) === near(0) && near(0) === near(150)) assert.strictEqual(open(t), near(0), `voz em ${t} ms: ${JSON.stringify(heard)}`); }
   assert.deepStrictEqual(map.voice, [], 'sem voz, boca fechada');
   near(acts(hush, sing(8, 16)).vocals, 8, 16, 'solo vocal'); assert.deepStrictEqual(acts(solo, sing(8, 16)).vocals, [], 'voz por cima dos acordes não é solo vocal');
+  // A melodia para cantar vai com as notas de qualquer instrumento: a altura e a hora de cada sílaba, e o trecho sem altura marcado como falado
+  const tones = Array.from({ length: 14 }, (_, i) => [4000 + i * 620, 480, [57, 59, 62, 64, 60, 69, 67][i % 7]]), chant = new Float32Array(solo.length);
+  let hiss = 1;
+  for (const [t, d, m] of tones) for (let i = Math.round(t * 22.05), e = i + Math.round(d * 22.05), o = i; i < e; i++) { const x = i / 22050; let v = 0; for (let k = 1; k <= 8; k++) v += Math.sin(2 * Math.PI * k * 440 * 2 ** ((m - 69) / 12) * x) / k; chant[i] = v * 0.2 * Math.min(1, (i - o) / 300, (e - i) / 600); }
+  for (let i = 14000 * 22; i < 16000 * 22; i++) { hiss = (hiss * 1103515245 + 12345) & 0x7fffffff; chant[i] = (hiss / 0x7fffffff - 0.5) * 0.5; }
+  const { melody } = listen(solo.map((v, i) => v + chant[i]), { guitarra: solo, voz: chant, bateria: quiet, baixo: quiet }, ['guitarra'], 2000).guitarra;
+  assert(tones.every(([t, d, m]) => melody.some(x => x[2] === m && Math.abs(x[0] - 2000 - t) < 60 && Math.abs(x[1] - d) < 130)), `melodia: ${JSON.stringify(melody)}`);
+  const talk = melody.filter(x => !x[2]); assert(talk.length >= 2 && talk.every(x => x[0] > 15900 && x[0] + x[1] < 18100 && x[1] <= 800) && melody.length <= tones.length + talk.length + 2, `falado: ${JSON.stringify(melody)}`);
+  assert.strictEqual(map.melody, undefined, 'sem voz não há melodia');
   const { S, want } = band(126, 34), n = S.baixo.length, mix = new Float32Array(n);
   for (const v of Object.values(S)) for (let i = 0; i < n; i++) mix[i] += v[i] * 0.6;
   const files = Object.fromEntries(NETS.map(k => [k, read(`${at}${k}.net`)])), run = name => {

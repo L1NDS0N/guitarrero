@@ -90,7 +90,7 @@ jobs:
 
   web:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25                                   # os testes levam 12; o resto é folga para quando a instalação dos pacotes demora
+    timeout-minutes: 25                                     # as músicas tocam em tempo real: com os torneios, passa de 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

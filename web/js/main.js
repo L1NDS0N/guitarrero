@@ -1,11 +1,11 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
-import { singing, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
+import { singing, ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
 import { still } from './moonview.js';
 import { LANES, Play } from './game.js';
-import { PRE, OPENS, FULL, AGAIN, NONE, FADE, stageAt, countAt, drawCount, drawPlaza, drawDark } from './entrance.js';
+import { OPENS, FULL, AGAIN, NONE, FADE, entryOf, stageAt, countAt, drawCount, drawPlaza, drawDark } from './entrance.js';
 import { shut, lintel } from './hud.js';
 import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
@@ -49,7 +49,7 @@ let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', 
 let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
-let entry = NONE, skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
+let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
 /* ------------------------------------------------ telas */
@@ -282,7 +282,7 @@ function setupOptions() {
 }
 
 function restart(how = AGAIN) {
-  entry = opt.calm ? FADE : how; skipped = ending = null;
+  skipped = ending = null;
   const lanes = match?.lanes ?? opt.lanes;
   if (match) byHand = false;
   air = byHand ? maos.play(lanes) : null;
@@ -294,6 +294,7 @@ function restart(how = AGAIN) {
     else if (ev === 'phrase') say(phrase(x), performance.now());
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
+  entry = entryOf(opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
   setLyrics(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
   setMoons(moons = new Moons(play.notes, chart.beats, chart.bars)); still(opt.calm);
@@ -306,7 +307,7 @@ function restart(how = AGAIN) {
   if (match) {                                              // medido só agora: preparar a partida também leva tempo
     const wait = match.at - net.now() - snd.latency();
     snd.start(Math.max(0, 80 - wait), wait);
-  } else snd.start(0, entry === FULL ? PRE : 0);
+  } else snd.start(0, entry.pre);
   if (!match && ranked()) net.send({ t: 'begin', song: sel.id, diff: opt.diff, lanes });
   show('jogo');
 }
@@ -355,7 +356,7 @@ function setupFix() {
   more.onchange = () => { if (more.value) fix(more.value); };
 }
 function resume() {
-  aim(() => { if (byHand) air = maos.play(play.lanes); input.reset(opt.lanes); entry = NONE; snd.start(pausedAt); show('jogo'); });
+  aim(() => { if (byHand) air = maos.play(play.lanes); input.reset(opt.lanes); entry = entryOf(NONE, 0, 0, 0); snd.start(pausedAt); show('jogo'); });
 }
 function toMenu(name) { if (maos) maos.air = air = null; if (name === 'menu') maos?.close(); snd.stop(); play = null; snd.ambience(true); drawList(); show(name === 'menu' ? name : 'musicas'); }
 
@@ -446,7 +447,7 @@ function frame(t) {
     document.body.toggleAttribute('data-entrada', !st.words);
     if (st.plaza && st.e < OPENS && (down || cmds.some(k => k === 'star'))) {     // pular: direto à cortina abrindo; o toque não vale como nota
       input.reset(play.lanes);
-      if (match) skipped = now; else snd.start(0, PRE - OPENS);
+      if (match) skipped = now; else snd.start(Math.max(0, OPENS - entry.pre), entry.pre - OPENS);
       return;
     }
     const hit = air?.read(performance.now()), heard = air ? now - air.lag : now;      // com a mão, as regras correm um pouco atrás do som: ver air.js
@@ -465,8 +466,8 @@ function frame(t) {
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
       drawHud(c, play, now, len, touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
-      const n = countAt(now, cat.lead_ms);
-      if (n && entry !== NONE) drawCount(c, n, now, cat.lead_ms);
+      const n = countAt(entry, now);
+      if (n) drawCount(c, n, now, entry);
     }
     if (st.plaza) drawPlaza(c, st, touch, shown.bar);
     if (st.dark) drawDark(c, st.dark);

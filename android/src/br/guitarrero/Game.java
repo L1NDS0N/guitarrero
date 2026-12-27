@@ -504,8 +504,8 @@ final class Game implements Rules.Events {
 
     private boolean again;                                  // recomeço: só a cortina
     private void play(Rules.Note[] notes) {
-        enter.kind = trial != null ? Entrance.NONE : calm ? Entrance.FADE : again && !match ? Entrance.AGAIN : Entrance.FULL;
-        enter.skipped = Double.NaN;
+        int kind = trial != null ? Entrance.NONE : calm ? Entrance.FADE : again && !match ? Entrance.AGAIN : Entrance.FULL, d = match ? mDiff : diff;
+        enter.open(kind, notes.length == 0 ? song.lead : notes[0].ms, Board.ahead(d, SPEED[speed]), song.lead);
         again = false; endAt = 0;
         int n = nowLanes();
         if (!usePad) Thumbs.fit(notes, n, match ? mDiff : diff, thumbs, pulls);
@@ -520,8 +520,8 @@ final class Game implements Rules.Events {
         beatAt = 0;
         clearInput();
         if (!match) {                                       // a entrada corre antes de o som começar, com o relógio ainda negativo
-            startAt = enter.kind == Entrance.FULL ? frameT + Entrance.PRE : 0;
-            if (startAt == 0) snd.start(trial != null ? trial.start : 0); else snd.stop();
+            startAt = trial != null ? 0 : frameT + enter.pre;
+            if (trial != null) snd.start(trial.start); else snd.stop();
         }
         if (!match && ranked()) net.send(Online.msg("begin", "song", song.id, "diff", diff, "lanes", lanes));
         place = "";
@@ -529,6 +529,9 @@ final class Game implements Rules.Events {
         screen = Screen.PLAY;
         host.log("PLAY " + song.id + " " + notes.length);
     }
+    /** Na praça, a velocidade do desenho não diz nada sobre a partida; com nota na esteira, trocar a nitidez atrapalha. */
+    boolean plaza() { return screen == Screen.PLAY && enter.plaza > 0; }
+    boolean flowing() { return screen == Screen.PLAY && endAt == 0 && rules.now >= enter.clear; }
     void restart() {
         again = true;
         for (Studio.Item x : studio.list()) if (!match && x.id.equals(song.id) && x.rev != song.rev) { screen = Screen.MENU; reload(); begin(); return; }      // as notas mudaram no meio
@@ -611,6 +614,15 @@ final class Game implements Rules.Events {
 
     /* ---------------------------------------------- quadro */
 
+    private double wasNow, leap;                            // largada, para o teste: posição no quadro anterior e o maior pulo do relógio
+    private long wasT, hole;                                // e o maior intervalo entre dois quadros
+    /** Mede os primeiros segundos com notas na esteira. */
+    private void launch(long t, double now) {
+        if (now < enter.clear) { leap = hole = 0; wasT = 0; }
+        else if (wasT != 0 && now < 6000) { leap = Math.max(leap, Math.abs(now - wasNow - (t - wasT))); hole = Math.max(hole, t - wasT); }
+        else if (wasT != 0 && wasNow < 6000) host.log("LARGADA salto " + Math.round(leap) + " ms quadro " + hole + " ms");
+        wasNow = now; wasT = t;
+    }
     private long frameT, goAt;                       // goAt: hora do "taca o pau" no game over (0 = nada)
 
     void frame(Canvas c, long t) {
@@ -627,7 +639,7 @@ final class Game implements Rules.Events {
         if (r != null && screen == Screen.LOADING) r.run();
         if (screen == Screen.PLAY) {
             if (endAt != 0) { drawEnding(t); return; }
-            if (startAt != 0 && t >= startAt) { snd.start((int) (t - startAt)); startAt = 0; }
+            if (startAt != 0 && t >= startAt - 400) { snd.start((int) (t - startAt)); startAt = 0; }       // antes da hora, para o som começar no ponto
             double now = pos() - offset;
             int h;
             List<double[]> es;
@@ -641,12 +653,13 @@ final class Game implements Rules.Events {
                 tap = !taps.isEmpty();
                 keys.clear(); taps.clear();
             }
+            launch(t, now);
             enter.at(now);
             if (enter.canSkip() && !(stop && !match)) {                          // pular: direto à cortina abrindo; o toque não vale como nota
                 boolean go = star || tap;
                 for (double[] e : es) go |= e[1] != 0;
                 es.clear(); star = tap = false; h = 0;
-                if (go) { clearInput(); if (match) enter.skipped = now; else { startAt = t + Entrance.PRE - Entrance.OPENS; now = pos() - offset; } enter.at(now); }
+                if (go) { clearInput(); if (match) enter.skipped = now; else { startAt = t + enter.pre - Entrance.OPENS; now = pos() - offset; } enter.at(now); }
             }
             stop |= tap;
             for (double[] e : es) advance(Math.min(e[0], now), (int) e[2], (int) e[1], (int) e[3]);
@@ -676,7 +689,7 @@ final class Game implements Rules.Events {
                 feel.draw(a, vw, now, glow);
                 board.hud(rules, now, song.length, t, !usePad, enter.fall, enter.open, enter.words, calm);
                 if (enter.words) cue.draw(rules, vw, !usePad, tilt.seen && tilt.sense != Tilt.OFF, now, board.still);
-                enter.count(now, song.lead);
+                enter.count(now);
             }
             enter.draw(board.showBar, !usePad);
             if (match) {                                    // pela ligação direta, 20 vezes por segundo; o servidor recebe sempre, e mais vezes quando é o único caminho

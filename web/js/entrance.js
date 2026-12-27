@@ -2,23 +2,31 @@
 import { bit, glow, hudMarks, side, W, H } from './art.js';
 import { painted, shut, mouth } from './hud.js';
 
-export const PRE = 2500, LONG = 4500, OPENS = 2100, QUICK = 600;    // ms: antes de o áudio começar, a entrada toda, quando a cortina abre, recomeço
+export const OPENS = 2100, QUICK = 600, COUNT = 1200;                 // ms: quando a cortina abre, recomeço, contagem
 export const FULL = 0, AGAIN = 1, NONE = 2, FADE = 3;                // inteira, só a cortina, nada (volta da pausa), menos movimento
+const LONG = [OPENS + 600 + COUNT, COUNT, 0, COUNT];                  // cada uma acaba aqui, e só então a primeira nota aparece
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = (e, a, b) => { const k = clamp((e - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
 
-/** Em que ponto está a cena. now: relógio da música; skip: o instante em que a pessoa pulou, ou null. */
-export function stageAt(kind, now, skip = null) {
-  if (kind === NONE) return { plaza: 0, open: 1, fall: 1, words: true, dark: 0 };
-  if (kind === FADE) return { plaza: 0, open: 1, fall: 1, words: true, dark: 1 - soft(now, 0, QUICK) };
-  if (kind === AGAIN) return { plaza: 0, open: soft(now, 60, QUICK), fall: 1, words: now > QUICK / 2, dark: 0 };
-  const e = Math.max(now + PRE, skip === null ? 0 : OPENS + now - skip);
-  return { e, plaza: 1 - soft(e, 1820, OPENS), open: soft(e, OPENS, 2900), fall: clamp((e - 2600) / 700, 0, 1), words: e >= 3200, dark: 0 };
+/** clear: instante da música em que a esteira fica livre; pre: quanto a entrada corre antes de a música começar.
+ *  first: a primeira nota; ahead: quanto antes ela aparece no fim da esteira; lead: onde a música soa, o mais tarde que a contagem espera. */
+export function entryOf(kind, first, ahead, lead) {
+  const clear = Math.min(lead, first - ahead);
+  return { kind, clear, pre: Math.ceil(Math.max(0, LONG[kind] - clear)) };
 }
-/** 3, 2, 1 no fim do silêncio: lead é onde a música soa. */
-export const countAt = (now, lead) => now < lead - 1200 || now >= lead ? 0 : Math.ceil((lead - now) / 400);
+/** Em que ponto está a cena. now: relógio da música; skip: o instante em que a pessoa pulou, ou null. */
+export function stageAt({ kind, pre }, now, skip = null) {
+  let e = now + pre;
+  if (kind === NONE) return { plaza: 0, open: 1, fall: 1, words: true, dark: 0 };
+  if (kind === FADE) return { plaza: 0, open: 1, fall: 1, words: true, dark: 1 - soft(e, 0, QUICK) };
+  if (kind === AGAIN) return { plaza: 0, open: soft(e, 60, QUICK), fall: 1, words: e > QUICK / 2, dark: 0 };
+  e = Math.max(e, skip === null ? 0 : OPENS + now - skip);
+  return { e, plaza: 1 - soft(e, 1820, OPENS), open: soft(e, OPENS, 2700), fall: clamp((e - 2200) / 600, 0, 1), words: e >= 2800, dark: 0 };
+}
+/** 3, 2, 1 com a esteira ainda vazia. */
+export const countAt = ({ kind, clear }, now) => kind === NONE || now < clear - COUNT || now >= clear ? 0 : Math.ceil((clear - now) / 400);
 
-export function drawCount(c, n, now, lead) {
-  const k = ((lead - now) % 400) / 400, s = 74 + 14 * k * k, x = W / 2, y = 150;
+export function drawCount(c, n, now, { clear }) {
+  const k = ((clear - now) % 400) / 400, s = 74 + 14 * k * k, x = W / 2, y = 150;
   c.globalCompositeOperation = 'lighter'; glow(c, x, y, 92, '255,130,40', 0.34); c.globalCompositeOperation = 'source-over';
   bit(c, 'DISC_ON', x - s / 2, y - s / 2, s, s);
   painted(c, n, x, y + 2, s * 0.62, '#ffecc4', 'center', 'Sancreek');

@@ -117,7 +117,7 @@ final class Game implements Rules.Events {
     private final Map<Integer, Thumbs.Curl> curls = new HashMap<>();   // a volta de cada dedo (luas)
     private synchronized double curl(int side) { Thumbs.Curl c = fingers.containsKey(lastFinger[side]) ? curls.get(lastFinger[side]) : null; return c == null ? 0 : c.sum; }
     private final List<float[]> sticks = new ArrayList<>(); // manches: qual, x e y, na ordem em que chegaram
-    private boolean sticky, moonTold;                       // o controle em uso tem manche (Moons); já disse como se faz
+    private boolean sticky, moonTold, slideTold;            // o controle em uso tem manche (Moons); já disse como se faz
     private int padHeld, colorHeld, prevHeld;               // colorHeld: guitarra e MIDI, pela cor da pista
     final Pads.Out colors = new Pads.Out() {
         public void color(int c, boolean down) { Game.this.color(c, down); }
@@ -390,6 +390,11 @@ final class Game implements Rules.Events {
                 if (rules.armed != null && rules.armed.moon > 0 && (rules.armed.mask & (int) old[0]) != 0) old[3] = 2;      // na volta da lua o dedo não troca de botão até soltar
                 Thumbs.Curl c = curls.get(id);
                 if (lastFinger[side] == id && c != null) { int was = c.did(); c.add(x, y); int did = c.did() & ~was; if (did != 0) edge(0, did << 8 + side * 2); }
+                Rules.Note g = rules.glide;
+                if (g != null && (g.from.mask & (int) old[0]) != 0) {      // slide: o dedo muda de botão sem apertar de novo, e fica nele até soltar
+                    if ((m & g.mask) != 0) { old[0] = g.mask; old[3] = 2; edge(0, g.mask << 12); }
+                    return;
+                }
                 if (m == 0 || rules.dragging() || old[3] == 2 || old[3] != 0 && holding((int) old[0])) return;     // na nota de arrastar, passar por cima de outro botão não é apertar
             }
             if (old != null && (int) old[0] == m) return;
@@ -552,7 +557,7 @@ final class Game implements Rules.Events {
         int n = nowLanes();
         if (byHand) Thumbs.air(notes, n, diff);
         else if (!usePad) Thumbs.fit(notes, n, match ? mDiff : diff, thumbs, pulls);
-        if (!byHand && !usePad && thumbs && (match ? mDiff : diff) > 1) Moons.orbit(notes, chart.beats, chart.bar, n);
+        if (!byHand && !usePad && thumbs && (match ? mDiff : diff) > 1) { Moons.orbit(notes, chart.beats, chart.bar, n); Thumbs.glides(notes, n); }
         rules = new Rules(notes, match ? mDiff : diff, n, auto, match ? mMode : null, this);
         if (match) stands.start(rules, matchOff, !usePad, thumbs, pulls); else board.mate = null;
         showLyrics();
@@ -754,6 +759,7 @@ final class Game implements Rules.Events {
             if (tilt.take() || star) rules.star();
             if (board.moons.touch) board.moons.curl(curl(0), curl(1)); else for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
             board.moons.step(now);
+            if (!slideTold && rules.glide != null) { slideTold = true; say("Segure e arraste até o anel!"); }
             if (!moonTold && board.moons.busy(now)) { moonTold = true; say(board.moons.touch ? "Aperte e passe o dedo em volta!" : "Gire o manche com a lua!"); }
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
@@ -1053,7 +1059,7 @@ final class Game implements Rules.Events {
         if (song != null) {
             long best = Long.parseLong(best(song)[0]);
             info = song.artist + String.format(java.util.Locale.ROOT, "   %d:%02d   ", song.length / 60000, song.length / 1000 % 60)
-                + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
+                + (playing().isEmpty() ? "" : playing() + "   ") + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
         }
         a.text(a.fit(info, 13, song == null ? 262 : 194), x + 5, y + room + 14, 13, Art.INK, -1, false, false);
         List<String> tabs = new ArrayList<>(lib.categories.keySet());
@@ -1375,10 +1381,15 @@ final class Game implements Rules.Events {
         for (int i = 0; i < t.length; i++) a.text(t[i], vw / 2, y + (t.length > 1 ? 23 + i * 20 : 32), size, Art.RED, 0, true, false);
         return y;
     }
+    /** O instrumento que se toca, para mostrar na tela; vazio nas músicas da casa, nas que vieram de outra pessoa e nas notas do jeito antigo, que são da banda toda. */
+    private String playing() {
+        if (song != null && song.root != null) for (Studio.Item x : studio.list()) if (x.id.equals(song.id)) return x.gen <= Transcriber.WHOLE || x.src.startsWith("sala|") ? "" : Studio.name(x.part);
+        return "";
+    }
     private void drawLoading() {
         boolean aiming = byHand && error == null && (progress >= 1 || song.bundled != null || hand.why != null);      // a música já chegou: falta a câmera
         if (aiming && hand.why == null && frameT - loadAt < 400) return;       // já estava ligada: nem mostra o cartão
-        float x = vw / 2 - 180, y = card(400, 170, song.title);
+        float x = vw / 2 - 180, y = card(400, 170, song.title + (playing().isEmpty() ? "" : ", " + playing().toLowerCase()));
         if (aiming && hand.why != null) {
             lines(hand.why, y + 66, 380);
             button("Voltar", x, y + 110, 84, 38, false, false, this::back);
@@ -1422,6 +1433,7 @@ final class Game implements Rules.Events {
         if (fixing) { drawFix(); return; }
         boolean can = trial == null && board.showChords && chart.raw.ms.length > 0 && studio.mine(song.id);
         float x = vw / 2 - 190, y = card(420, 286, headline) + 14;
+        if (!playing().isEmpty()) a.text("Você está tocando " + playing().toLowerCase(), vw / 2, y + 46, 12.5f, Art.INK, 0, false, false);
         options("Velocidade", SPEED_NAME, null, speed, x, y + 50, 380, i -> set("speed", speed = i));
         a.text("Atraso do som", x, y + 136, 15, Art.RED, -1, true, false);
         button("-", x + 160, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.max(-150, offset - 5)));

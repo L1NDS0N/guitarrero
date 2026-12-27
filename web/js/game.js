@@ -1,5 +1,5 @@
 // Regras da partida, iguais às do PS1 (src/play.c). Sem DOM: roda também no Node, nos testes.
-import { thumbs, sideOf } from './thumbs.js';
+import { thumbs, glides, sideOf } from './thumbs.js';
 import * as ev from './tape.js';
 import { orbit } from './moons.js';
 export const WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048;
@@ -38,6 +38,8 @@ export class Play {
     if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, moons, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
     if (touch?.air) for (const n of this.notes) { delete n.pull; delete n.soft; }      // no ar não se arrasta: cada mão belisca um dedo e pronto
     if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes);
+    if (touch?.split && !touch.air && diff > 1) glides(this.notes, lanes);
+    this.glide = null;                                       // chegada do slide que está na mão
     this.armed = null; this.swiped = Array(12).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
     Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
       rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, slipFlash: 0, gone: [], spFlash: 0, held: 0, warned: false });
@@ -75,7 +77,7 @@ export class Play {
 
   #hit(n) {
     this.tape?.add(this.now, ev.HIT, n.i);
-    n.off = Math.round((n.st === 3 ? n.at : Math.max(...this.fresh.filter((_, l) => n.mask >> l & 1))) - n.ms);       // quanto o aperto saiu da hora; só para o resumo (life.js)
+    n.off = Math.round((n.st === 3 ? n.at : n.got ? Math.max(n.got, n.ms) : Math.max(...this.fresh.filter((_, l) => n.mask >> l & 1))) - n.ms);       // quanto o aperto saiu da hora; só para o resumo (life.js)
     n.st = 1;
     this.hits++;
     this.best = Math.max(this.best, ++this.combo);
@@ -91,6 +93,8 @@ export class Play {
       this.#let(l);
       this.hold[l] = n.sus ? n : null;
     }
+    if (n === this.glide) { this.#let(31 - Math.clz32(n.from.mask)); this.glide = null; }
+    if (n.to && !n.to.st) this.glide = n.to;
     this.score += 50 * (n.worth ?? chord) * this.mult;
     if ((n.worth ?? chord) > 2) this.bigAt = this.now;
     if (n.pull && !n.soft) this.#fly(n, true);
@@ -136,6 +140,15 @@ export class Play {
   #soft(n) { this.tape?.add(this.now, ev.SOFT, n.i); if (this.diff < 2) this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 16); this.#fly(n, true); }      // no Difícil e no Expert é só enfeite, para o ranking não dar vantagem a quem toca na tela
   /** Valeu só agora, no fim do gesto: a nota longa conta desde o aperto. */
   #late(n) { this.#hit(n); if (n.sus) this.frac += Math.max(0, Math.min(this.now, n.ms + n.sus) - n.at) * 50 * this.mult; }
+  /** Slide na mão: chega quem arrasta até o vizinho com o mesmo dedo; quem solta no meio perde a chegada, na hora dela. */
+  #carry(now, held, down, swipes) {
+    const g = this.glide;
+    if (!g) return;
+    if (swipes >> 12 & g.mask || down & g.mask && held & g.from.mask) g.got ??= now;      // no teclado e no controle: apertar o destino antes de soltar a origem
+    if (held & (g.mask | g.from.mask)) return;
+    this.glide = null; g.got = 0; g.cut = true; this.slipFlash = 420;
+    Object.assign(this.cord[31 - Math.clz32(g.from.mask)], { kind: LIMP, t: now });
+  }
   #slip(n) { this.#miss(n, ev.SLIP); this.missFlash = 0; this.slipFlash = 420; if (n.pull) this.#fly(n, false); }
   // Pinos que saíram da esteira arrastados (ok) ou que escaparam da mão: só para desenhar
   #fly(n, ok) {
@@ -147,6 +160,7 @@ export class Play {
 
   #miss(n, kind = ev.MISS) {
     this.tape?.add(this.now, kind, n.i);
+    if (n === this.glide) this.glide = null;
     n.st = 2;
     this.misses++;
     if (n.flags & SP) this.phraseOk = !!(n.flags & SP_END);
@@ -190,10 +204,11 @@ export class Play {
     this.now = now;
     if (this.auto) {
       down = held = 0;
-      for (let i = this.first; i < N.length && N[i].ms <= now; i++) if (!N[i].st) down |= N[i].mask;
+      for (let i = this.first; i < N.length && N[i].ms <= now; i++) if (!N[i].st && N[i] !== this.glide) down |= N[i].mask;
       this.hold.forEach((h, l) => { if (h) held |= 1 << l; });
       held |= down;
       if (this.armed) swipes = 4095;
+      if (this.glide) { held |= this.glide.from.mask; if (now >= this.glide.ms) swipes |= this.glide.mask << 12; }
       if (this.sp >= SP_MIN || this.powers.length) this.star();
       if (this.dead >= 0) down |= 1 << this.dead;
     }
@@ -206,12 +221,14 @@ export class Play {
     for (let l = 0; l < this.lanes; l++) if (down >> l & 1) { this.fresh[l] = now; const s = sideOf(l, this.lanes); this.swiped.fill(0, s * 4, s * 4 + 4).fill(0, 8 + s * 2, 10 + s * 2); }      // o arrasto de antes não serve
 
     for (let k = 0; k < 12; k++) if (swipes >> k & 1) this.swiped[k] = 1;
+    this.#carry(now, held, down, swipes);
 
     let covered = 0;
     for (let i = this.first; i < N.length && N[i].ms <= now + WINDOW; i++) {
       const n = N[i];
       if (n.st) continue;
-      if (n.ms < now - WINDOW) { this.#miss(n); continue; }
+      if (n.ms < now - WINDOW) { if (n.cut) this.#slip(n); else this.#miss(n); continue; }
+      if (n === this.glide || n.cut) { if (n.got && now >= n.ms) this.#hit(n); else covered |= n.mask; continue; }      // soltar e apertar de novo não vale, e também não é aperto à toa
       let ok = true;
       for (let l = 0; l < this.lanes; l++) if ((n.mask >> l & 1) && this.fresh[l] < 0) ok = false;
       if (ok && (n.pull || n.moon)) this.#arm(n); else if (ok) this.#hit(n); else covered |= n.mask;
@@ -228,7 +245,7 @@ export class Play {
     for (let l = 0; l < this.lanes; l++) {
       const n = this.hold[l];
       if (!n) continue;
-      if (now >= n.ms + n.sus || !(held >> l & 1)) { if (now < n.ms + n.sus) this.tape?.add(now, ev.LET, l); this.#let(l); Object.assign(this.cord[l], { kind: PLUCK, t: now }); continue; }
+      if (now >= n.ms + n.sus || !(held >> l & 1 || this.glide?.from === n && held & this.glide.mask)) { if (now < n.ms + n.sus) this.tape?.add(now, ev.LET, l); this.#let(l); Object.assign(this.cord[l], { kind: PLUCK, t: now }); continue; }
       this.frac += dt * 50 * this.mult;
       this.flame[l] = Math.max(this.flame[l], 100);
     }
@@ -278,7 +295,7 @@ export class Play {
     const n = this.notes[v], open = n && (n.st === 0 || n.st === 3), lane = v >= 0 && v < this.lanes;
     if (kind === ev.HIT && open) { if (n.moon || n.pull && !n.soft) { n.at = n.ms; this.#late(n); } else this.#hit(n); }      // o aperto não vem: a marca de placar acerta o que faltar
     else if (kind === ev.MISS && open) this.#miss(n);
-    else if (kind === ev.SLIP && open && (n.pull || n.moon)) this.#slip(n);
+    else if (kind === ev.SLIP && open && (n.pull || n.moon || n.from)) this.#slip(n);
     else if (kind === ev.SOFT && n?.pull) this.#soft(n);
     else if (kind === ev.LET && lane && this.hold[v]) { this.#let(v); Object.assign(this.cord[v], { kind: PLUCK, t: this.now }); }
     else if (kind === ev.STRAY && lane) this.#stray(v);

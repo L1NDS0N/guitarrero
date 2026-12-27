@@ -146,7 +146,7 @@ adb logcat -c; adb shell am force-stop $P; adb shell pm clear $P >/dev/null; vir
 [ "$(log | grep '^TELA ' | tail -1 | sed -E 's/TELA ([0-9]+)x([0-9]+).*/\1 \2/' | awk '{ print ($1 > $2) }')" = 1 ] && ok "celular em pé, e o jogo abre deitado" || no "abriu em pé sem ninguém escolher"
 vira deitado; sleep 2
 canto 94 310; sleep 3; canto -66 30 d; sleep 2; canto -66 30 d; sleep 2
-toque 100 $Y; sleep 2; canto 137 74; sleep 1; foto em-pe-opcoes; vira em-pe; canto 137 122; sleep 3      # Opções, No toque, Tela em pé
+toque 100 $Y; sleep 2; canto 0 248; sleep 1; canto 137 74; sleep 1; foto em-pe-opcoes; vira em-pe; canto 137 122; sleep 3      # Opções, Entendi (a dica da primeira vez), No toque, Tela em pé
 posta em-pe && ok "menu em pé: $(log | grep '^TELA ' | tail -1)"; foto em-pe-menu
 adb logcat -c; adb shell am force-stop $P
 adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 5 >/dev/null

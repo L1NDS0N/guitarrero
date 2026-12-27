@@ -35,6 +35,7 @@ Piloto das cenas que vão contar a história do jogo. Ainda em produção, fora 
 
 - **Carreira** solo ou em dupla: noites com bis e duelo final contra o Lobisomem ou a Mula sem Cabeça
 - **Co-op** (guitarra e baixo) e **Duelo de Viola** em tela dividida, contra outra pessoa ou a CPU
+- **Guitarra ou baixo** nas músicas da casa, na web e no Android: escolha na lista; na sala, cada pessoa fica com um, e cada um tem o seu recorde e o seu ranking
 - **Feitiços** no duelo: Breu no Quintal, Corda Arrebentada, Feitiço do Saci e Dificuldade Dobrada
 - **Barraca do Seu Zé**: instrumentos, chapéus e cor da fogueira, pagos com os contos ganhos tocando
 - Quatro dificuldades de 5 pistas e o modo **6 CORDAS**, com uma sexta pista roxa
@@ -97,24 +98,27 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 `dist/guitarrero.apk` tem menos de 4 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
 (1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power,
 ou sacuda o aparelho, ou aperte os dois botões de volume juntos. Numa nota longa, incline o aparelho para os lados (ou use o manche) e a corda ondula.
-Dá também para tocar com guitarrinha de videogame e, do Android 6 em diante, com teclado ou bateria MIDI no USB: em **Opções > Configurar controle**,
+Dá também para tocar com guitarrinha de videogame e, do Android 6 em diante, com teclado ou bateria MIDI no USB: em **Opções > Controle > Configurar controle**,
 aperte cada cor na ordem pedida, e o jogo guarda o mapa de cada aparelho. As guitarras com fio de Xbox 360 (X-plorer e Rock Band) já vêm prontas. Não precisa palhetar;
 incline a guitarra ou aperte Select para o Star Power.
 O menu e o quintal são os do PS1, com os desenhos em alta: a turma é de mamulengo, em madeira talhada e pendurada em cordinhas. A música de fábrica, Na Gruta do Rei da Montanha (Grieg, 1875), vai no APK, num arranjo da casa. O app avisa quando sai
 versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
-Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
+Os ajustes ficam em **Opções**, no menu ou na pausa, por assunto: Jogo, Tela, Som, Salas, Controle e Aparelho. Um toque no valor já muda; no nome, aparece o que ele faz.
 
 **Direto nos pinos:** o jogo abre deitado. Quem liga "Tela em pé", em **Opções**, joga com o celular em pé e sem botões: a esteira enche a tela, e o dedo aperta o próprio pino. Deitado, a opção
 "Tocar nos pinos" leva a esteira de uma beira da tela à outra, com os pinos ao alcance dos polegares. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
 Na web é igual, com o celular em pé na mão.
 
 ### Tocar com a mão
-Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções**, escolha **Tocar com a mão** e ligue a câmera.
+Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções > Controle**, escolha **Tocar com a mão** e ligue a câmera.
 Encoste o polegar num dedo. Do meio da esteira para fora, o indicador, o médio e o anelar da mão esquerda tocam amarelo, vermelho e verde; os da direita, azul, laranja e, com seis cordas, roxo.
 Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. A mão é lida no próprio aparelho, pelo
 [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixado na primeira vez (17 MB): a imagem não é gravada nem enviada.
 
 Na aba **Libras**, seis letras do alfabeto manual (V, E, A, U, L e O) são as seis cores. A escolinha ensina uma de cada vez, e a música só pede as que a pessoa já sabe. Quem usa Libras revisou os sinais. Fontes e limites em [docs/libras.md](docs/libras.md).
+
+### Afinar a voz
+Em teste, **Opções > Som > Afinar a voz** mostra a nota que você canta, ao vivo, e mede com estalos o atraso do microfone. É o começo do canto. O microfone só liga no seu toque, desliga ao sair, e nada é gravado nem enviado.
 
 | No celular, com os dois polegares | Sala na mesma Wi-Fi |
 |---|---|
@@ -133,6 +137,9 @@ Para tocar as suas músicas, copie o conteúdo de `build/celular` por USB para
 
 **Na mesma Wi-Fi, no Android:** um celular abre a sala, o outro a encontra sozinho. Não precisa de internet.
 
+**Assistir:** quem tem o código da sala toca em **Assistir**; na mesma Wi-Fi, as salas em jogo aparecem sozinhas no Android. Você vê a esteira de quem toca, cerca de 2 segundos depois, e troca de pessoa num toque. O som sai do seu aparelho, só se ele tiver a mesma música.
+Quem joga vê quantos assistem e fecha a plateia quando quiser.
+
 **As suas músicas na sala:** as setas da música passam pelas do jogo e, em seguida, pelas suas. Para juntar várias, use o **Bloco**. Quem tem a música aceita enviar, a outra pessoa toca em **Receber**,
 e ela vai direto de um aparelho para o outro. Fica guardada em Minhas Músicas, na aba Recebidas. Envie só o que você pode compartilhar.
 
@@ -146,6 +153,7 @@ com **Iguais**, vale para as duas a de quem criou a sala.
 - **Duelo:** cada frase de estrela vira feitiço: Breu no Quintal esconde a esteira, Corda Arrebentada mata uma trilha até
   você bater nela cinco vezes, e o Susto do Lobisomem sacode as notas
 - **Lista de salas:** quem cria escolhe entre "Só com o código" e "Qualquer pessoa"; em **Ver salas**, a pública se entra num toque e a privada pede as letras. Com quem veio da lista, a voz e o envio de músicas só ligam quando os dois tocam em Voz
+- **Memes:** em **Memes**, na sala e na partida, mande um som do [MyInstants](https://www.myinstants.com) para quem está com você. Cada aparelho toca direto do site, por até 8 segundos; na primeira vez o jogo pergunta se você quer receber, e o som para num toque. **Receber memes** e **Mandar memes** ficam em Opções
 - **Ranking:** os dez melhores de cada música, dificuldade e número de trilhas
 - **Torneio da semana:** três por dia, de segunda a sábado. Cada um toca na hora que quiser, com três tentativas, e os vencedores disputam a chave de domingo, com placar final às 17h.
   Quem joga ganha uma medalha para o rosto, e quem vence a semana, a coroa
@@ -284,7 +292,8 @@ Na web e no Android, a **vibração** já vem ligada, no celular ou no controle:
 | Corda arrebentada, fim de jogo | as mais fortes |
 
 **Luzes na batida** vem desligada. Na cor do acorde que está soando, um clarão discreto acende no horizonte e na borda da tela;
-o "IUUUH!" do erro aparece escrito. Pisca no máximo três vezes por segundo. As três ficam em **Opções**, no menu ou na pausa.
+o "IUUUH!" do erro aparece escrito. Pisca no máximo três vezes por segundo. As três ficam em **Opções**, no menu ou na pausa,
+junto de **Som aberto no fogo azul**, que desliga o eco da música enquanto a cachaça dura.
 
 <img src="docs/luzes.png" width="640" alt="Clarão avermelhado no horizonte, no acorde de dó, com o erro escrito">
 

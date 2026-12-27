@@ -209,12 +209,15 @@ final class CupCheck {
         say(p, days(0, 2, 18)); p.shot("semana-com-vaga" + size);
         // uma tentativa inteira: sem pausa, com dificuldade e notas do torneio
         JSONObject go = Online.msg("week-play", "id", "t1", "song", "coco-do-lobisomem", "diff", 2, "lanes", 5, "left", 2, "until", System.currentTimeMillis() + 200000);
+        prefs.put("part/coco-do-lobisomem", "baixo");       // quem costuma tocar baixo joga o torneio na guitarra, como todos, e depois volta ao baixo
         g.auto = true; say(p, go);
         p.until(() -> g.screen == Game.Screen.PLAY, 16, "largar a tentativa");
+        must(g.song.playing().equals("guitarra"), "o torneio é na guitarra: " + g.song.playing());
         must(g.rules.diff == 2 && g.rules.lanes == 5, "dificuldade e notas do torneio: " + g.rules.diff + ", " + g.rules.lanes);
         back(p); must(g.screen == Game.Screen.PLAY && g.saying().contains("perder a tentativa"), "sem pausa, e avisa: " + g.saying());
         for (int i = 0; i < 9000 && g.screen == Game.Screen.PLAY; i++) p.step(33);      // conta quadros, não segundos: a máquina do teste pode estar ocupada
         must(g.screen == Game.Screen.END, "acabar a música: " + g.screen);
+        must(g.song.playing().equals("baixo"), "depois do torneio, o instrumento da pessoa: " + g.song.playing()); prefs.remove("part/coco-do-lobisomem");
         must(g.cups.sent != null && g.cups.sent.getString("t").equals("week-end") && g.cups.sent.getString("id").equals("t1") && g.cups.sent.getLong("score") > 0, "o fim vai para o servidor: " + g.cups.sent);
         g.cups.lost(false); must(g.cups.sent != null, "sem conexão, o placar espera"); say(p, days(2, -1, 5));
         say(p, Online.msg("week-done", "id", "outra", "ok", true)); must(g.cups.sent != null, "resposta de outra tentativa");

@@ -59,4 +59,7 @@ for (const c of charts) for (const o of charts) if (c !== o) assert.strictEqual(
   const p = pair(), l = [['0123456789abcdef01234567', 900, 80, 3, 0, 0]]; p.from.on = t => { if (t === 'open') p.from.tell([l, l]); };
   const [x] = join(p); x.send(JSON.stringify({ k: 'turma', l: 7, t: 'send' })); x.send(JSON.stringify({ k: 'novidade' }));
   await until(() => p.log.filter(m => m[0] === 'turma').length === 3, 'marcas'); assert.deepStrictEqual(p.log.filter(m => m[0] === 'turma').map(m => m[1]), [{ l }, { l }, { l: 7 }]); }
+{ // meme: só com o canal aberto, e só título e nome do arquivo
+  const p = pair(); assert.strictEqual(p.from.meme({ f: 'galo.mp3', title: 'Galo' }), false); join(p);
+  assert.strictEqual(p.from.meme({ f: 'galo.mp3', title: 'Galo', som: 'x' }), true); await until(() => p.log.some(m => m[0] === 'meme'), 'meme'); assert.deepStrictEqual(p.log.find(m => m[0] === 'meme')[1], { f: 'galo.mp3', title: 'Galo' }); }
 console.log('  ok   envio: defeito, pausa, queda, limites, notas falsas e outra gravação');

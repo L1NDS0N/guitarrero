@@ -30,8 +30,8 @@ final class PaceCheck {
         for (int d = 0; d < 4; d++) {
             Check.Phone p = new Check.Phone(800, new HashMap<>(), null, false);
             p.step(16);
-            p.g.go(Game.Screen.OPTIONS); p.step(16);
-            for (int i = 0; i <= d; i++) p.tap(500, 265);          // a última de "Na tela": Automático, Alto, Médio...
+            Check.openOptions(p);
+            for (int i = 0; i <= d; i++) Check.option(p, "graficos");       // Automático, Alto, Médio...
             Check.must(p.prefs.get("graficos").equals("" + d) && p.detail == d, "Opções: " + p.prefs.get("graficos") + ", perfil " + p.detail);
             if (d == 2) p.shot("perfis-opcoes");
             p.g.auto = true; p.g.open("frevo-do-saci", 2, 4, 1);

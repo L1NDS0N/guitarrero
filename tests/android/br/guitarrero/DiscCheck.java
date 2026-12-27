@@ -95,6 +95,7 @@ final class DiscCheck {
         p.until(() -> p.g.disc.said().startsWith("Gravando"), 16, "começar a gravar");
         p.step(16);
         must(p.g.disc.busy() && to.dir.list().length == 1, "gravando");
+        must(p.jobs.size() == 1 && p.jobs.get(0).text().startsWith("Gravando"), "fora da tela, o disco aparece: " + p.jobs.size());
         p.shot("disco-gravando");
         p.g.key(Game.Key.BACK); p.step(16);
         must(!p.g.disc.open && p.g.screen == Game.Screen.STUDIO && p.g.disc.busy(), "voltar fecha só o cartão, e o disco segue");
@@ -103,7 +104,11 @@ final class DiscCheck {
         p.until(() -> !p.g.disc.busy(), 16, "parar");
         must(p.g.disc.said().startsWith("Parado") && to.dir.list().length == 0, "parar deixou " + java.util.Arrays.toString(to.dir.list()));
 
-        make(p);
+        p.told.clear();
+        make(p); p.until(() -> p.jobs.isEmpty(), 16, "fim do trabalho do disco");
+        must(p.told.get(0).startsWith("Disco de PS1 pronto | Disco pronto: "), "aviso do disco: " + p.told);
+        p.g.disc.close(); p.g.toMenu(); p.g.visit("disco"); p.step(16);
+        must(p.g.disc.open && p.g.screen == Game.Screen.STUDIO, "o toque abre o cartão do disco");
         p.shot("disco-pronto");
         File[] got = to.dir.listFiles(), want = made.listFiles((d, n) -> n.endsWith(".zip"));
         must(got.length == 1 && got[0].getName().equals(want[0].getName()), p.g.disc.said() + " " + java.util.Arrays.toString(got));

@@ -106,9 +106,12 @@ final class Talk {
         if (m.optString("t").equals("ice")) { served = true; relay = m.optBoolean("turn"); lan = m.optBoolean("lan"); }
         run("signal", "m", m);
     }
+    private boolean direct() { return how.equals("direta") || how.equals("retransmitida"); }
+    /** Meme pela ligação direta; false: ela não está de pé. */
+    boolean meme(String f, String title) { if (!direct()) return false; run("meme", "f", f, "title", title); return true; }
     /** Placar pela ligação direta; false: ela não está de pé. */
     boolean state(String s) {
-        if (!how.equals("direta") && !how.equals("retransmitida")) return false;
+        if (!direct()) return false;
         run("state", "s", s);
         return true;
     }

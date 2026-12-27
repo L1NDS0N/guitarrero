@@ -42,6 +42,9 @@ final class Online {
     boolean open() { return open; }
     /** Hora do servidor; hold: durante a partida, corrigida aos poucos. */
     double now(boolean hold) { return clock.now(here(), hold); }
+    void ping() { send(msg("ping", "c", here())); }
+    /** Já sabe a hora do servidor? Depois de uma queda, só quando ele responde. */
+    boolean synced() { return clock.ready(); }
     private static double here() { return System.nanoTime() / 1e6; }
 
     static JSONObject msg(String t, Object... kv) {

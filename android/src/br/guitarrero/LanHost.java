@@ -32,7 +32,9 @@ final class LanHost {
         String first();
         boolean has(String id);
         int length(String id);                              // ms
-        int notes(String id, int diff);
+        default String title(String id) { return ""; }       // para a lista de salas em jogo
+        int notes(String id, int diff, String part);
+        boolean plays(String id, String part);              // tem notas deste instrumento
     }
 
     private static final String[] WORDS = ("FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE ONCA TATU SAPO CIPO MATA RODA " +
@@ -41,7 +43,7 @@ final class LanHost {
     private static final String[] MODES = {"dupla", "duelo"}, POWERS = {"breu", "corda", "susto"};
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-    private static final int MAX_CONNS = 8, MAX_CUP = 24;   // duas pessoas, quem está voltando e uma folga; num torneio, 16 e a plateia
+    private static final int MAX_CONNS = 8, MAX_CUP = 24;   // duas pessoas, quem está voltando e uma folga, sem contar a plateia; num torneio, 16 e a plateia
 
     final Songs songs;
     final int grace;
@@ -67,7 +69,8 @@ final class LanHost {
     }
 
     static final class Player {
-        String name, key, pic, way;                         // way: com o que toca agora
+        String name, key, pic, part, way;                   // way: com o que toca agora
+        List<String> wear = java.util.Collections.emptyList();      // adornos do rosto, só as chaves
         Conn conn;
         int diff = 1;
         boolean ready, loaded;
@@ -77,9 +80,15 @@ final class LanHost {
         java.util.Set<String> have = new java.util.HashSet<>();
         long total, asked;
         int casts, letters, v = 1;                          // v: versão do protocolo de quem entrou
-        long lastCast;
+        long lastCast, joked;
         double swing;
         ScheduledFuture<?> gone;
+        Boolean crowd;                                      // deixa assistirem; null: aplicativo antigo, que não sabe da plateia
+        Crowd.Log log;
+        boolean view;                                       // quer ver a esteira da outra pessoa
+        final java.util.Map<Player, Integer> seen = new java.util.HashMap<>();      // até onde já recebeu dela
+        int who;
+        long told;
     }
     static final class Room {
         LanCup.Match cup;                                   // partida de torneio
@@ -94,6 +103,8 @@ final class LanHost {
         ScheduledFuture<?> timer;
         double team;
         long at;
+        final List<Conn> seats = new ArrayList<>();         // quem assiste
+        ScheduledFuture<?> pump;
         final List<Player> left = new ArrayList<>();
         List<Player> cast = new ArrayList<>();              // o lugar de cada um no placar, mesmo se alguém sair
         long told;
@@ -131,7 +142,7 @@ final class LanHost {
         try { if (server != null) server.close(); } catch (IOException e) { /* já fechado */ }
         if (udp != null) udp.close();
         List<Conn> all;
-        synchronized (this) { all = new ArrayList<>(conns); if (room != null && room.timer != null) room.timer.cancel(false); }
+        synchronized (this) { all = new ArrayList<>(conns); if (room != null) { if (room.timer != null) room.timer.cancel(false); clear(room, "fim"); } }
         clock.shutdownNow();
         for (Conn c : all) c.close();                       // avisa quem ficou, em vez de deixar tentando voltar
     }
@@ -142,7 +153,8 @@ final class LanHost {
         synchronized (this) {
             if (room == null && cup == null || !on) return;
             Player first = room == null || room.players.isEmpty() ? null : room.players.get(0);
-            b = cup != null ? cup.beacon(port()) : Lan.beacon(room.code, first == null ? "" : first.name, port(), room.players.size(), room.size, room.phase);
+            b = cup != null ? cup.beacon(port()) : Lan.beacon(room.code, first == null ? "" : first.name, port(), room.players.size(), room.size, room.phase, open(room) ? room.players.size() > 1 ? room.players.get(1).name : "" : null,
+                Card.own(room.now()) ? room.now().optString("title") : songs.title(room.song()), room.seats.size());
         }
         for (InetAddress a : targets != null ? targets : Lan.broadcasts()) {
             try { udp.send(new DatagramPacket(b, b.length, a, beaconPort)); } catch (IOException | RuntimeException e) { /* esta rede não deixa */ }
@@ -161,7 +173,7 @@ final class LanHost {
                 Socket s = server.accept();
                 Conn c = new Conn(s);
                 boolean ok;                                 // só gente da rede local, e poucas de cada vez
-                synchronized (this) { ok = on && Lan.near(s.getInetAddress()) && conns.size() < (cup == null ? MAX_CONNS : MAX_CUP) && conns.add(c); }
+                synchronized (this) { ok = on && Lan.near(s.getInetAddress()) && conns.size() - (room == null ? 0 : room.seats.size()) < (cup == null ? MAX_CONNS : MAX_CUP) && conns.add(c); }
                 if (!ok) { c.shut(); continue; }
                 Thread t = new Thread(c::run, "lan-conexao");
                 t.setDaemon(true);
@@ -183,6 +195,10 @@ final class LanHost {
         private final Signal quota = new Signal();
         Room room;
         Player player;
+        Room bench;                                         // sala a que assiste
+        final java.util.Map<Player, Integer> at = new java.util.HashMap<>();       // até onde recebeu a partida de cada pessoa
+        int tries;
+        List<String> wear = java.util.Collections.emptyList();
         LanCup.Person seat;                                 // o lugar no torneio
         long since;
         int count;
@@ -240,7 +256,7 @@ final class LanHost {
                 in.readFully(d);
                 long now = System.currentTimeMillis();      // ping também conta: resposta custa
                 if (now - since > 1000) { since = now; count = 0; }
-                if (++count > 40) throw new IOException("mensagens demais");
+                if (++count > (bench != null ? Crowd.RATE : 40)) throw new IOException("mensagens demais");
                 for (int i = 0; i < len; i++) d[i] ^= mask[i & 3];
                 if (op == 8) return;
                 if (op == 9) write(10, d);
@@ -263,6 +279,8 @@ final class LanHost {
             }
         }
 
+        /** Plateia: quem está lento espera a vez, em vez de encher a fila. */
+        boolean free() { return out.remainingCapacity() > 32; }
         void send(JSONObject m) { write(1, utf8(m.toString())); }
         void err(String code, String text) { send(Online.msg("err", "code", code, "text", text)); }
 
@@ -316,15 +334,17 @@ final class LanHost {
         switch (t) {
             case "ping": c.send(Online.msg("pong", "c", m.opt("c"), "s", time())); return;
             case "create": case "join": {
-                String name = clean(m.optString("name")), pic = Names.pic(m.optString("pic")) ? m.optString("pic") : null;
+                String name = clean(m.optString("name")), pic = Names.pic(m.optString("pic")) ? m.optString("pic") : null, part = m.optString("part");
                 if (name.length() < 2) { c.err("nome", "O nome precisa ter de 2 a 20 letras."); return; }
                 leave(c);
+                c.wear = Names.wear(m.optJSONArray("wear"));
                 int v = in(m, "v", 1, 1 << 20) ? m.optInt("v") : 1;       // 2: sabe de 3 trilhas
-                if (t.equals("create")) create(c, name, pic, v);
-                else join(c, name, m.optString("room"), m.optString("key"), pic, v);
+                if (t.equals("create")) create(c, name, pic, v, part);
+                else join(c, name, m.optString("room"), m.optString("key"), pic, v, part);
                 return;
             }
             case "leave": leave(c); return;
+            case "watch": leave(c); watch(c, m.optString("room")); return;      // assistir: sem nome, só o código
             case "cup-new": case "cup-enter": {
                 String name = clean(m.optString("name")), pic = Names.pic(m.optString("pic")) ? m.optString("pic") : null;
                 if (name.length() < 2) { c.err("nome", "O nome precisa ter de 2 a 20 letras."); return; }
@@ -344,16 +364,16 @@ final class LanHost {
 
     private String code() { return WORDS[rnd.nextInt(WORDS.length)]; }
 
-    private void create(Conn c, String name, String pic, int v) {
+    private void create(Conn c, String name, String pic, int v, String part) {
         if (!c.s.getInetAddress().isLoopbackAddress()) { c.err("fora", "Só quem abriu a Wi-Fi cria a sala."); return; }
         if (room != null || cup != null) { c.err("cheio", "Esta Wi-Fi já tem uma sala aberta neste aparelho."); return; }
         room = new Room();
         room.code = code();
         room.list.add(card(Online.msg("song", "id", songs.first())));
-        enter(room, c, name, pic, v);
+        enter(room, c, name, pic, v, part);
     }
 
-    private void join(Conn c, String name, String code, String key, String pic, int v) {
+    private void join(Conn c, String name, String code, String key, String pic, int v, String part) {
         Room r = matches.containsKey(code) ? matches.get(code) : room;
         if (r == null || !r.code.equalsIgnoreCase(code)) { c.err("sala", "Não achei essa sala. Confira as quatro letras."); return; }
         Player old = null;
@@ -365,7 +385,7 @@ final class LanHost {
         if (r.players.size() >= r.size) { c.err("cheia", r.size == 2 ? "Essa sala já tem duas pessoas." : "Essa sala já está cheia."); return; }
         if (!r.phase.equals("sala")) { c.err("tocando", "A música já começou. Espere terminar."); return; }
         if (r.size > 2 && v < 3) { c.err("versao", "Esta sala é para mais de duas pessoas. Atualize o jogo para entrar."); return; }
-        enter(r, c, name, pic, v);
+        enter(r, c, name, pic, v, part);
     }
 
     private static boolean three(Room r) { for (Player p : r.players) if (p.v < 2) return false; return true; }       // versão antiga não sabe desenhar 3 trilhas
@@ -374,6 +394,7 @@ final class LanHost {
         if (old.conn != null && old.conn != c) { old.conn.room = null; old.conn.player = null; old.conn.close(); }
         old.conn = c; c.room = r; c.player = old;
         update(r);
+        count(r);
         if (r.cup != null && r.phase.equals("carregando") && !old.loaded) send(r, old);      // caiu antes de receber a partida
     }
 
@@ -384,14 +405,18 @@ final class LanHost {
         for (byte b : k) hex.append(String.format("%02x", b));
         return hex.toString();
     }
-    private void enter(Room r, Conn c, String name, String pic, int v) {
-        seat(r, c, name, pic, key(), v);
+    /** part: um instrumento, ou "auto": guitarra para quem abre a sala, e quem entra fica com o que tem menos gente, guitarra ou baixo. Sem ele, guitarra. */
+    private void enter(Room r, Conn c, String name, String pic, int v, String part) {
+        if (part.equals("auto")) { int low = 0; for (Player q : r.players) if (q.part.equals("baixo")) low++; part = low * 2 < r.players.size() ? "baixo" : "guitarra"; }
+        seat(r, c, name, pic, key(), v, part);
         if (r.lanes == 3 && !three(r)) r.lanes = 4;
         update(r);
     }
-    private Player seat(Room r, Conn c, String name, String pic, String key, int v) {
+    private Player seat(Room r, Conn c, String name, String pic, String key, int v, String part) {
         Player p = new Player();
+        p.part = java.util.Arrays.asList(Studio.PARTS).contains(part) ? part : "guitarra";
         p.name = name; p.pic = pic; p.key = key; p.conn = c; p.v = v;
+        if (c != null) p.wear = c.wear;
         r.players.add(p);
         if (c != null) { c.room = r; c.player = p; }
         return p;
@@ -405,7 +430,7 @@ final class LanHost {
         matches.put(code, r);
         for (LanCup.Person q : who) {
             if (q.conn != null) leave(q.conn);
-            Player p = seat(r, q.conn, q.name, q.pic, q.key, 2);
+            Player p = seat(r, q.conn, q.name, q.pic, q.key, 2, "guitarra");
             p.diff = diff;
             if (q.conn == null) p.gone = clock.schedule(() -> { synchronized (this) { remove(r, p); } }, grace, TimeUnit.MILLISECONDS);
         }
@@ -415,11 +440,12 @@ final class LanHost {
 
     private void update(Room r) {
         if (r.same) for (Player p : r.players) p.diff = r.players.get(0).diff;
+        show(r);
         for (int i = 0; i < r.players.size(); i++) {
             Player p = r.players.get(i);
             if (p.conn == null) continue;
             JSONArray ps = new JSONArray();
-            for (Player q : r.players) ps.put(player(q));
+            for (Player q : r.players) ps.put(player(r, q));
             p.conn.send(Online.msg("room", "cup", r.cup != null, "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song(), "list", new JSONArray(r.list), "pos", r.pos, "mode", r.mode, "lanes", r.lanes, "same", r.same, "three", three(r), "size", r.size, "arrows", r.arrows, "hands", r.hands, "sizes", new JSONArray(sizes(r)), "players", ps));
         }
     }
@@ -428,21 +454,114 @@ final class LanHost {
     long time() { return zero + (System.nanoTime() - born) / 1000000; }
     private JSONObject card(JSONObject c) { return c == null ? null : Card.clean(c, songs.has(c.optString("id"))); }
     private int length(Room r) { return Card.own(r.now()) ? r.now().optInt("ms") : songs.length(r.song()); }
-    private int notes(Room r, Player p) { return Card.own(r.now()) ? r.now().optJSONArray("notes").optInt(p.diff) : songs.notes(r.song(), p.diff); }
+    private int notes(Room r, Player p) { return Card.own(r.now()) ? r.now().optJSONArray("notes").optInt(p.diff) : songs.notes(r.song(), p.diff, part(r, p)); }
+    /** O que a pessoa toca nesta música: a escolha dela fica guardada para a próxima que tiver aquele instrumento. */
+    private String part(Room r, Player p) { return !Card.own(r.now()) && songs.plays(r.song(), p.part) ? p.part : "guitarra"; }
     private void list(Room r, List<JSONObject> l, int pos) {
         r.list = l; r.pos = pos;
         java.util.Set<String> ids = new java.util.HashSet<>();
         for (JSONObject c : l) ids.add(c.optString("id"));
         for (Player q : r.players) { q.have.retainAll(ids); q.total = 0; }
     }
-    private static JSONObject player(Player q) {
-        JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic, "diff", q.diff, "ready", q.ready, "way", q.way, "online", q.conn != null, "have", new JSONArray(q.have), "total", q.total);
+    private JSONObject player(Room r, Player q) {
+        JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic, "wear", q.wear.isEmpty() ? null : new JSONArray(q.wear), "diff", q.diff, "part", part(r, q), "ready", q.ready, "way", q.way, "online", q.conn != null, "have", new JSONArray(q.have), "total", q.total);
         o.remove("t");
         return o;
     }
     private static Player other(Room r, Player p) { for (Player q : r.players) if (q != p) return q; return null; }
 
+    /* ---------------------------------------------- plateia: o mesmo que server/rooms.js e server/crowd.js */
+
+    /** Aberta só se todo mundo que joga sabe dela e deixa: aplicativo antigo não tem como ver nem fechar. */
+    private static boolean open(Room r) { if (r.size > 2 || r.cup != null) return false; for (Player p : r.players) if (p.crowd != Boolean.TRUE) return false; return true; }
+    private void watch(Conn c, String code) {
+        if (c.tries >= 5) { c.close(); return; }
+        Room r = room;
+        if (r == null || !r.code.equalsIgnoreCase(code)) { c.tries++; c.err("sala", "Não achei essa sala. Confira as quatro letras."); return; }
+        if (!open(r)) {
+            boolean old = false;
+            for (Player p : r.players) old |= p.crowd == null;
+            c.tries++;
+            c.err("plateia", r.size > 2 ? "A plateia é só de sala para duas pessoas." : old ? "Alguém nessa sala está com uma versão antiga do jogo, sem plateia." : "A plateia dessa sala está fechada.");
+            return;
+        }
+        if (r.seats.size() >= Crowd.SEATS) { c.err("lotada", "A plateia está cheia. Tente daqui a pouco."); return; }
+        c.bench = r;
+        c.at.clear();
+        r.seats.add(c);
+        show(r); count(r); feed(r);
+    }
+    /** Sai da plateia. */
+    private void stand(Conn c) {
+        Room r = c.bench;
+        if (r == null) return;
+        c.bench = null;
+        r.seats.remove(c);
+        if (on) { show(r); count(r); }
+    }
+    private void clear(Room r, String why) {
+        if (r.pump != null) r.pump.cancel(false);
+        r.pump = null;
+        for (Conn c : r.seats) { c.bench = null; c.send(Online.msg("out", "why", why)); }
+        r.seats.clear();
+    }
+    /** A sala vista de fora: sem código, sem chave e sem nada além do que está na tela. */
+    private void show(Room r) {
+        if (r.seats.isEmpty()) return;
+        JSONArray ps = new JSONArray();
+        for (Player q : r.players) { JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic, "diff", q.diff, "part", part(r, q), "online", q.conn != null); o.remove("t"); ps.put(o); }
+        JSONObject m = Online.msg("seat", "phase", r.phase, "song", r.now(), "mode", r.mode, "lanes", r.lanes, "n", r.seats.size(), "players", ps);
+        if (r.phase.equals("tocando")) try { m.put("at", r.at); } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
+        for (Conn c : r.seats) c.send(m);
+    }
+    /** Para quem joga: quantos assistem, se está aberta e qual evento a sala espera. Aplicativo antigo não recebe. */
+    private void count(Room r) { for (Player p : r.players) tell(r, p); }
+    private void tell(Room r, Player p) {
+        if (p.crowd != null && p.conn != null) p.conn.send(Online.msg("stands", "n", r.seats.size(), "open", open(r), "on", p.crowd, "next", p.log == null ? 0 : p.log.next(), "view", seen(r, p)));
+    }
+    /** A outra pessoa da sala quer ver a esteira desta. Vale mesmo com a plateia fechada: é só para quem joga junto. */
+    private static boolean seen(Room r, Player p) { Player q = r.size == 2 ? other(r, p) : null; return q != null && q.view; }
+    /** Entrega à pessoa p, na hora, o que falta da partida da outra. */
+    private static void peer(Room r, Player p) {
+        Player q = r.size == 2 ? other(r, p) : null;
+        if (q != null && p.view && p.conn != null && r.phase.equals("tocando")) feed(p.conn, java.util.Collections.singletonList(q), r.at, p.seen);
+    }
+    /** De vez em quando, noutra linha e depois do que é de quem joga; quem está com a ligação lenta recebe o resto na volta seguinte. */
+    private void pump(Room r) {
+        if (r.pump == null) r.pump = clock.schedule(() -> { synchronized (this) { r.pump = null; feed(r); } }, Crowd.PACE, TimeUnit.MILLISECONDS);
+    }
+    private void feed(Room r) {
+        if (!r.phase.equals("tocando")) return;
+        boolean late = false;
+        for (Conn c : r.seats) late |= !feed(c, r.players, r.at, c.at);
+        if (late) pump(r);
+    }
+    /** Entrega a quem assiste o que falta de cada partida; seen: até onde já foi; false: a fila está cheia, e o resto fica para a próxima. */
+    private static boolean feed(Conn c, List<Player> players, long at, java.util.Map<Player, Integer> seen) {
+        for (Player p : players) {
+            if (p.log == null) continue;
+            int from = seen.containsKey(p) ? seen.get(p) : 0;
+            while (from < p.log.next()) {
+                if (!c.free()) return false;
+                JSONArray e = new JSONArray();
+                int to = Math.min(p.log.next(), from + Crowd.CHUNK);
+                for (int i = from * 3; i < to * 3; i++) e.put(p.log.l.a[i]);
+                c.send(Online.msg("tape", "at", at, "who", p.who, "k", p.log.k, "n", from, "e", e));
+                seen.put(p, from = to);
+            }
+        }
+        return true;
+    }
+    private void events(Room r, Player p, JSONObject m) {
+        if (!r.phase.equals("tocando") || p.log == null || r.seats.isEmpty() && !seen(r, p)) return;
+        int got = p.log.add(m, time() - r.at);
+        long now = System.currentTimeMillis();
+        if (got > 0) { if (!r.seats.isEmpty()) pump(r); for (Player q : r.players) if (q != p) peer(r, q); }
+        if (got < 0 && now - p.told > 500) { p.told = now; tell(r, p); }
+    }
+
     private void drop(Conn c) {                             // conexão caiu: guarda o lugar por um tempo
+        stand(c);
         Room r = c.room;
         Player p = c.player;
         if (!on || r == null || p == null || p.conn != c) return;
@@ -452,6 +571,7 @@ final class LanHost {
         update(r);
     }
     void leave(Conn c) {
+        stand(c);
         if (c.room != null && c.player != null) remove(c.room, c.player);
     }
     private void remove(Room r, Player p) {
@@ -463,6 +583,7 @@ final class LanHost {
         if (r.players.isEmpty()) {
             if (r.timer != null) r.timer.cancel(false);
             if (room == r) room = null;
+            clear(r, "fim");
             return;
         }
         for (Player q : r.players) if (q.conn != null) q.conn.send(Online.msg("left", "name", p.name));
@@ -480,6 +601,7 @@ final class LanHost {
     private void handle(Conn c, JSONObject m, String t) {
         Room r = c.room;
         Player p = c.player;
+        if (c.bench != null) return;                         // da plateia não sai nada
         if (r == null || p == null) { c.err("fora", "Você não está em uma sala."); return; }
         switch (t) {
             case "set":
@@ -488,7 +610,7 @@ final class LanHost {
                 if (in(m, "pos", 0, r.list.size() - 1)) r.pos = m.optInt("pos");
                 for (String s : MODES) if (s.equals(m.optString("mode"))) r.mode = s;
                 for (int l : LANES) if (in(m, "lanes", l, l) && (l != 3 || three(r))) r.lanes = l;
-                for (int n : sizes(r)) if (in(m, "size", n, n)) { r.size = n; break; }
+                for (int n : sizes(r)) if (n != r.size && in(m, "size", n, n)) { r.size = n; if (n > 2) clear(r, "fechada"); count(r); break; }
                 for (String s : ARROWS) if (s.equals(m.optString("arrows"))) r.arrows = s;
                 for (String s : HANDS) if (s.equals(m.optString("hands"))) r.hands = s;
                 if (m.opt("same") instanceof Boolean) r.same = m.optBoolean("same");
@@ -526,6 +648,14 @@ final class LanHost {
                 if (r.players.size() == 2 && o.conn != null && ++p.letters <= Scores.LETTERS && Scores.good(m.optJSONArray("l"), Scores.today())) o.conn.send(Online.msg("turma", "l", m.optJSONArray("l")));
                 return;
             }
+            case "meme": {                                  // só título e nome do arquivo: cada aparelho toca direto do MyInstants, se a pessoa quis receber
+                Memes.Meme x = r.cup != null ? null : Memes.clean(m, p.name);      // no torneio, não
+                long now = System.currentTimeMillis();
+                if (x == null || now - p.joked < Memes.EVERY - 500) return;      // a folga é a variação da rede
+                p.joked = now;
+                for (Player q : r.players) if (q != p && q.conn != null) q.conn.send(Online.msg("meme", "f", x.f, "title", x.title, "name", p.name));
+                return;
+            }
             case "have": {
                 JSONArray a = m.optJSONArray("ids");
                 if (a == null || a.length() > Card.LIST) return;
@@ -541,6 +671,11 @@ final class LanHost {
                 if (!r.phase.equals("sala") || !in(m, "diff", 0, 3) || r.same && r.players.get(0) != p) return;
                 p.diff = m.optInt("diff"); p.ready = false;
                 if (r.same) for (Player q : r.players) q.ready = false;
+                update(r);
+                return;
+            case "part":                                    // cada pessoa troca só o dela, e só ela confirma de novo
+                if (!r.phase.equals("sala") || !java.util.Arrays.asList(Studio.PARTS).contains(m.optString("part"))) return;
+                p.part = m.optString("part"); p.ready = false;
                 update(r);
                 return;
             case "ready": {
@@ -569,13 +704,27 @@ final class LanHost {
                 return;
             case "rtc": { Player o = r.size == 2 && r.cup == null ? other(r, p) : null; if (o != null && o.conn != null) o.conn.send(Signal.place(m, c.s.getInetAddress().isLoopbackAddress() ? null : c.s.getInetAddress().getHostAddress())); return; }
             case "end": end(r, p, m); return;
+            case "ev": events(r, p, m); return;
+            case "stands":                                  // abre ou fecha a plateia; também é como o aplicativo diz que sabe dela
+                p.crowd = m.opt("on") == Boolean.TRUE;
+                if (!p.crowd) clear(r, "fechada");
+                count(r);
+                return;
+            case "view": {                                  // quer ver a esteira da outra pessoa (Rival), a partir do evento n
+                Player q = other(r, p);
+                if (r.size > 2 || !in(m, "n", 0, Crowd.MOST)) return;
+                p.view = m.opt("on") == Boolean.TRUE;
+                if (q != null) { p.seen.put(q, m.optInt("n")); tell(r, q); }
+                peer(r, p);
+                return;
+            }
             default:
         }
     }
 
     private void send(Room r, Player p) {
         if (p.conn == null) return;
-        JSONObject m = Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode, "arrows", r.arrows, "hands", r.hands);
+        JSONObject m = Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode, "arrows", r.arrows, "hands", r.hands, "part", part(r, p));
         if (r.cast.size() > 2) try {
             JSONArray who = new JSONArray();
             for (Player q : r.cast) { JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic); o.remove("t"); who.put(o); }
@@ -590,8 +739,12 @@ final class LanHost {
         r.cast = new ArrayList<>(r.players);
         r.told = 0;
         r.team = 500;
-        for (Player p : r.players) { p.loaded = false; p.hasState = false; p.result = null; p.casts = 0; p.lastCast = 0; p.swing = 0; }
+        if (!open(r)) clear(r, "fechada");                  // chegou alguém com aplicativo antigo
+        for (Player p : r.players) { p.who = r.players.indexOf(p); p.log = new Crowd.Log(1000000000000L, notes(r, p), r.lanes); }
+        for (Conn c : r.seats) c.at.clear();
+        for (Player p : r.players) { p.seen.clear(); p.loaded = false; p.hasState = false; p.result = null; p.casts = 0; p.lastCast = 0; p.swing = 0; }
         update(r);
+        count(r);
         for (Player p : r.cast) send(r, p);
         r.timer = clock.schedule(() -> {
             synchronized (this) {
@@ -699,10 +852,11 @@ final class LanHost {
         if (!r.phase.equals("tocando") && r.cup == null || !alive(r)) return;
         List<Player> all = new ArrayList<>(r.players);
         all.addAll(r.left);
+        for (Conn c : r.seats) feed(c, all, r.at, c.at);
         JSONArray list = new JSONArray();
         long team = 0;
         for (Player p : all) {
-            JSONObject o = Online.msg("p", "name", p.name, "pic", p.pic, "left", r.left.contains(p));
+            JSONObject o = Online.msg("p", "name", p.name, "pic", p.pic, "wear", p.wear.isEmpty() ? null : new JSONArray(p.wear), "part", part(r, p), "left", r.left.contains(p));
             o.remove("t");
             try {
                 if (p.result != null) for (String k : new String[] {"score", "hits", "best", "pct", "failed"}) o.put(k, p.result.get(k));
@@ -733,6 +887,7 @@ final class LanHost {
             else if (list.optJSONObject(0).optLong("score") == list.optJSONObject(1).optLong("score")) tie = true;
             else winner = list.optJSONObject(1).optLong("score") > list.optJSONObject(0).optLong("score") ? 1 : 0;
         }
+        for (Player p : all) p.log = null;
         if (r.cup != null) { close(r, all, list, winner); return; }
         lobby(r);
         for (int i = 0; i < all.size(); i++) all.get(i).total += list.optJSONObject(i).optLong("score");
@@ -748,6 +903,7 @@ final class LanHost {
                 "you", all.indexOf(p), "won", winner < 0 ? JSONObject.NULL : (Object) (all.get(winner) == p), "failed", teamFailed, "team", team, "more", more, "total", total);
             p.conn.send(o);
         }
+        for (Conn c : r.seats) c.send(Online.msg("final", "at", r.at, "mode", mode, "players", list, "win", winner < 0 || tie ? JSONObject.NULL : (Object) winner, "failed", teamFailed, "more", more));
         update(r);
     }
 

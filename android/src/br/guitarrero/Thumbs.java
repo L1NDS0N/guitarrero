@@ -87,6 +87,18 @@ final class Thumbs {
         return notes;
     }
 
+    /** O que a tela fez com as notas, num número só: vai nos lotes da plateia (Tape.k), igual a touchOf em web/js/tape.js. FAIR: sala com ou sem setas, nada que só o toque tenha. */
+    static final int TOUCH = 1, SPLIT = 2, EASY = 4, MOONS = 8, PINS = 16, FLAT = 32, NO_SLIDE = 64, NO_TIE = 128, FAIR = 256, AIR = 512, ALL = 1023;
+    static void dress(Rules.Note[] notes, int lanes, int diff, int k, int[] beats, boolean[] bar, int[][] moves) {
+        if ((k & TOUCH) == 0) return;
+        if ((k & AIR) != 0) { air(notes, lanes, diff); return; }
+        fit(notes, lanes, diff, (k & SPLIT) != 0, (k & EASY) != 0, (k & FLAT) != 0, (k & PINS) != 0, moves);
+        if ((k & SPLIT) == 0 || diff < 2) return;
+        if ((k & MOONS) != 0) Moons.orbit(notes, beats, bar, lanes, moves);
+        if ((k & (FAIR | NO_SLIDE)) == 0) glides(notes, lanes, moves);
+        if ((k & (FAIR | NO_TIE)) == 0) ties(notes, lanes, moves);
+    }
+
     /** Com a mão na frente da câmera: no máximo uma nota de cada lado, e nada de arrastar. */
     static Rules.Note[] air(Rules.Note[] notes, int lanes, int diff) {
         for (Rules.Note n : fit(notes, lanes, diff, true, false)) { n.pull = null; n.soft = false; }

@@ -17,11 +17,17 @@ typedef struct {
 	int split;           // tela dividida: banda enxuta entre as duas esteiras
 	Rgb lamp;            // clarão no horizonte, na batida; preto = nenhum
 	int boss, hurt;      // BOSS_* no centro da Batalha; hurt = levando a pior
+	int duel;            // tela dividida, um contra o outro: os dois músicos se encaram
+	uint8_t mood[2];     // o que cada pessoa está fazendo, somado (MOOD_*): o músico dela faz igual
+	int spell, from, power;   // feitiço no ar: há quantos quadros (0 = nenhum), de quem saiu e qual
 } SceneState;
 
 // Itens da Barraca do Seu Zé em uso (índices das listas da loja)
 typedef struct { uint8_t inst, hat, fire; } Equip;
 extern Equip equip;
+
+enum { MOOD_MISS = 1, MOOD_STAR = 2, MOOD_DOWN = 4, MOOD_HIT = 8, MOOD_RED = 16 };
+#define SPELL_T 60           // quadros do feitiço: 44 no ar e o estouro na chegada
 
 void scene_draw(const SceneState *s);
 void scene_reset(int zoom);

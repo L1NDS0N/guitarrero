@@ -2,6 +2,7 @@
 // com os desenhos em alta. Sem WebGL 2, o próprio WebAssembly pinta como no console, em 240 linhas.
 // A largura acompanha a tela: 683 pontos em 16:9, mais em celular comprido, até a cortina. Ver shared/cena.
 import { W, H, side, tall, sheet, atlas, cut, small, detail, setDetail } from './art.js';
+import { PARTS } from './band.js';
 
 const SH = 240, TICK = 1000 / 60, MAXP = 3000;
 const SMALL = 0.92, DOWN = 84, SKY = 'rgb(2,3,14)';         // tela em pé: o quintal de sempre atrás do começo da esteira, um pouco menor; o céu por cima, o breu por baixo
@@ -188,3 +189,26 @@ export function drawWood(at, half, near, far, v) {
 }
 export const yardCost = () => cost;
 export const yardGL = () => !!gl;
+
+// Quem vai para o microfone: o músico do instrumento (os nomes de PARTS). calm: já no lugar, sem ir aos pulinhos. Vale até a próxima chamada.
+export const front = (part, calm) => cena.lead(Math.max(0, Object.keys(PARTS).indexOf(part)), calm ? 1 : 0);
+
+// Os dois músicos da sala de duas pessoas (duo.js): 0 o daqui, 1 o da outra pessoa. tags: onde pendurar o nome de cada um
+export const duet = {
+  pair: (mine, other, seat, duel) => cena.pair(...[mine, other].map(p => Math.max(0, Object.keys(PARTS).indexOf(p))), seat, duel ? 1 : 0),
+  mood: (k, bits) => cena.mood(k, bits),
+  cast: (k, power) => cena.cast(k, power),
+  tags: () => { const [ax, ay, bx, by] = new Float32Array(cena.memory.buffer, cena.tag_at(), 4); return [[ax, ay], [bx, by]].map(([x, y]) => [x * across() - side(), y * down]); },
+};
+
+// Quem está onde (shared/cena/web.c), na medida da tela de W x H: o número é o lugar do nome em shared/quintal.json
+const across = () => (W + 2 * side()) / (sw || 683), down = H / SH;
+export const crowd = {
+  at: (x, y) => cena.who_at(Math.round((x + side()) / across()), Math.round(y / down)),
+  glow: who => cena.glow(who),
+  poke: (who, near) => cena.poke(who, near),                  // near: 0 a câmera fica parada, 1 chega perto, 2 chega perto e põe no meio
+  box(who) {                                                // [x, y, largura, altura]; null: não está na tela
+    const [x, y, w, h] = new Float32Array(cena.memory.buffer, cena.box_at() + who * 16, 4);
+    return w > 0 ? [x * across() - side(), y * down, w * across(), h * down] : null;
+  },
+};

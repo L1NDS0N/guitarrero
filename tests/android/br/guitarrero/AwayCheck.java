@@ -81,6 +81,10 @@ final class AwayCheck {
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar");
         p.g.pause(); p.g.visit("estudio"); p.step(16);
         must(p.g.screen == Game.Screen.PAUSE, "a partida em pausa continua lá: " + p.g.screen);
+        p.g.toMenu(); p.g.editor.open(x); p.step(16);
+        must(p.g.screen == Game.Screen.EDITOR, "abrir o editor: " + p.g.screen);
+        p.g.visit("notas " + x.id); p.step(16);
+        must(p.g.screen == Game.Screen.EDITOR, "o que se edita não se perde: " + p.g.screen);
         System.out.println("  ok   fora da tela: andamento, parar, avisos de pronto e de falha, e o toque abre a tela certa");
     }
 }

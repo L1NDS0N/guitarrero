@@ -23,6 +23,12 @@ final class Names {
         return s.length() > MAX ? s.substring(0, MAX).trim() : s;
     }
     static boolean pic(String s) { return s.matches("[a-z]{2,16}"); }
+    /** Chaves de adornos que vêm da rede, no máximo uma por lugar do rosto; null: aplicativo ou servidor antigo. */
+    static java.util.List<String> wear(JSONArray a) {
+        java.util.Set<String> l = new java.util.LinkedHashSet<>();
+        for (int i = 0; a != null && i < a.length() && l.size() < 5; i++) if (a.opt(i) instanceof String && pic(a.optString(i))) l.add(a.optString(i));
+        return new java.util.ArrayList<>(l);
+    }
     /** {nome sorteado, diferente de now; o rosto que combina com ele}. */
     String[] draw(String now) {
         for (;;) {

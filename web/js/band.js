@@ -1,8 +1,10 @@
 // Som -> notas de cada instrumento: baixa as redes que separam a banda (uma vez só), reparte o trabalho entre os núcleos e chama ear.js.
 // Tudo no aparelho: a música não sai daqui. O Android abre este mesmo arquivo numa página invisível (android/ouvido/).
 export const PARTS = { guitarra: 'Guitarra', baixo: 'Baixo', bateria: 'Bateria', teclado: 'Teclado', voz: 'Voz' };
-/** O que a página do Android troca: endereço do trabalhador, a gaveta do navegador e quantos trabalhadores. */
-export const from = { worker: null, box: true, crew: 0 };
+/** O que a página do Android troca: endereço do trabalhador, a gaveta do navegador, quantos trabalhadores, e se há alguém jogando agora (aí só parte deles trabalha). */
+export const from = { worker: null, box: true, crew: 0, busy: () => false };
+/** Tempo de cada etapa da última música, em segundos: { redes, separar, notas }. */
+export const took = {};
 /** Nome da gaveta do navegador onde as redes ficam. */
 export const BOX = 'guitarrero-ouvido';
 const NETS = ['voz', 'bateria', 'baixo', 'guitarra'], HOME = new URL('../assets/ouvido/', import.meta.url);
@@ -40,6 +42,59 @@ function worker() {                                         // um trabalhador; a
   return { ask: (op, data, move = [], step) => new Promise((ok, no) => { wait.push({ ok, no, step }); w.postMessage({ op, ...data }, move); }), stop: () => { w.terminate(); fall(fail('cancelada')); } };
 }
 
+const AHEAD = 4;                                            // trechos abertos por vez: mais que isso só ocupa memória
+/** O que quem ficou livre faz agora: { s, i } do trecho mais antigo de uma rede que ele já abriu; se não há, o mais antigo de todos. spans: { s, todo: redes que faltam começar }; has: as redes dele. */
+export function pick(spans, has) {
+  for (const { s, todo } of spans) for (const i of todo) if (has.has(i)) return { s, i };
+  const x = spans.find(x => x.todo.length);
+  return x ? { s: x.s, i: x.todo[0] } : null;
+}
+// Reparte trechos, redes e medidas numa fila só: núcleo rápido pega mais, e ninguém espera o mais lento. Devolve o que listen (ear.js) recebe pronto em got.
+function separate({ ear, team, count, names, mix, open, step }) {
+  return new Promise((ok, no) => {
+    const got = { beat: null, bands: {}, tones: {} }, spans = [], has = new Map(team.map(w => [w, new Set()])), idle = new Set();
+    const own = async (w, i) => { if (!has.get(w).has(i)) { await open(w, i); has.get(w).add(i); } };
+    const gauge = async (w, { pcm, ...x }) => { (got[x.kind][x.key] ??= []).push({ from: x.from, ...await w.ask('measure', { pcm, ...x }, [pcm.buffer]) }); };
+    const extra = [async w => { got.beat = await w.ask('beat', { mix }); }];
+    let given = 0, pouring = false;
+    const more = () => {                                    // abre os trechos seguintes
+      for (let s = spans.length; s < Math.min(count, given + AHEAD); s++) { const x = { s, todo: [], outs: [], miss: names.length }; spans.push(x); ear.ask('piece', { s }).then(mag => { x.mag = mag; x.todo = names.map((_, i) => i); feed(); }).catch(no); }
+    };
+    const pour = async () => {                              // soma na ordem os trechos que já passaram por todas as redes
+      if (pouring) return;
+      pouring = true;
+      while (spans[given]?.miss === 0) {
+        const { s, outs } = spans[given];
+        spans[given].outs = spans[given].mag = null;
+        for (const x of await ear.ask('give', { s, outs }, outs.map(o => o.buffer))) extra.push(w => gauge(w, x));
+        given++; step(given / count); more(); feed();
+      }
+      pouring = false; feed();
+    };
+    const net = async (w, { s, i }) => {
+      const x = spans[s];
+      x.todo.splice(x.todo.indexOf(i), 1);
+      await own(w, i);
+      x.outs[i] = await w.ask('run', { name: names[i], mag: x.mag });
+      x.miss--; pour().catch(no);
+    };
+    const work = (w, task) => { idle.delete(w); task(w).then(() => { idle.add(w); feed(); }).catch(no); };
+    const feed = () => {
+      const room = from.busy() ? team.length >> 1 || 1 : team.length;
+      for (const w of [...idle]) {
+        if (team.length - idle.size >= room) return;
+        const task = extra.shift(), at = task ? null : pick(spans, has.get(w));
+        if (task) work(w, task); else if (at) work(w, w => net(w, at)); else break;
+      }
+      if (given < count || pouring || idle.size < team.length) return;
+      for (const all of [got.bands, got.tones]) for (const list of Object.values(all)) list.sort((x, y) => x.from - y.from);
+      ok(got);
+    };
+    team.forEach((w, i) => work(w, () => own(w, i % names.length)));
+    more();
+  });
+}
+
 /**
  * sound: { mix (mono, 22050 Hz), left, right (44100 Hz) }: passam a ser daqui. want: instrumentos. step(de 0 a 1, texto do que está fazendo).
  * Devolve { instrumento: notas, ou null se quase não toca }. Erros com .code: 'rede' (não deu para baixar ou rodar), 'muda', 'cancelada'.
@@ -50,6 +105,7 @@ export async function hearBand({ mix, left, right }, want, lead, step = () => {}
   const crew = [], stop = () => crew.forEach(w => w.stop()), names = want.includes('teclado') ? [...NETS, 'teclado'] : NETS;
   signal?.addEventListener('abort', stop);
   try {
+    const start = performance.now();
     let module, files;
     try {
       const list = await fetch(new URL('redes.json', HOME), { signal }).then(r => (r.ok ? r.json() : Promise.reject(fail('rede')))), total = names.reduce((n, k) => n + list[k].size, 0);
@@ -58,22 +114,18 @@ export async function hearBand({ mix, left, right }, want, lead, step = () => {}
       const code = await fetch(new URL(WebAssembly.validate(new Uint8Array(FAST)) ? 'rapido.wasm' : 'motor.wasm', HOME), { signal }).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(fail('rede'))));
       [module, ...files] = await Promise.all([WebAssembly.compile(code), ...names.map(k => fetchNet(k, list[k], got, signal))]);
     } catch (e) { if (!signal?.aborted) console.warn(`separador, baixar: ${e.stack}`); throw fail(signal?.aborted ? 'cancelada' : typeof e.code === 'string' ? e.code : 'rede'); }
-    const cores = navigator.hardwareConcurrency || 2, n = Math.min(from.crew || (cores >= 4 && (navigator.deviceMemory ?? 8) >= 4 ? 4 : cores >= 2 ? 2 : 1), names.length);
-    const ear = worker(), team = Array.from({ length: n }, worker), of = names.map((_, i) => team[i % n]);
+    const lap = (t => k => { const now = performance.now(); took[k] = Math.round((now - t) / 100) / 10; t = now; })(start);
+    lap('redes');
+    const cores = navigator.hardwareConcurrency || 2, n = from.crew || (cores >= 4 && (navigator.deviceMemory ?? 8) >= 4 ? 4 : cores >= 2 ? 2 : 1);
+    const ear = worker(), team = Array.from({ length: n }, worker);
     crew.push(ear, ...team);
     if (signal?.aborted) throw fail('cancelada');
-    await Promise.all(names.map((name, i) => of[i].ask('net', { module, name, file: files[i] }, [files[i]])));
-    const count = await ear.ask('sound', { module, left, right, names }, [left.buffer, right.buffer]);
-    let next = ear.ask('piece', { s: 0 });
-    for (let s = 0; s < count; s++) {
-      const mag = await next;
-      next = s + 1 < count ? ear.ask('piece', { s: s + 1 }) : null;
-      next?.catch(() => {});                                // quem responde é o await da próxima volta
-      const outs = await Promise.all(names.map((name, i) => of[i].ask('run', { name, mag })));
-      await ear.ask('give', { s, outs }, outs.map(o => o.buffer));
-      step(0.15 + 0.7 * (s + 1) / count, 'Separando os instrumentos');
-    }
+    const count = await ear.ask('sound', { module, left, right, names, want }, [left.buffer, right.buffer]);
+    const got = await separate({ ear, team, count, names, mix, open: (w, i) => w.ask('net', { module, name: names[i], file: files[i] }), step: v => step(0.15 + 0.7 * v, 'Separando os instrumentos') });
     team.forEach(w => w.stop());
-    return await ear.ask('hear', { mix, want, lead }, [mix.buffer], v => step(0.85 + 0.15 * v, 'Escrevendo as notas'));
+    lap('separar');
+    const out = await ear.ask('hear', { mix, lead, got }, [mix.buffer], v => step(0.85 + 0.15 * v, 'Escrevendo as notas'));
+    lap('notas');
+    return out;
   } finally { signal?.removeEventListener('abort', stop); stop(); }
 }

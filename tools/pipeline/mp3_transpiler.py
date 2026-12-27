@@ -19,7 +19,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pipeline import chart_reducer, chord_finder  # noqa: E402
 
-VERSION = 6                                       # muda quando o resultado muda: refaz os charts em cache
+VERSION = 7                                       # muda quando o resultado muda: refaz os charts em cache
 SR, HOP, WIN, RES = 22050, 256, 1024, 192
 FPS = SR / HOP
 EDGES = (4, 5, 6, 7, 8, 9, 11, 12, 14, 17, 20, 23, 28, 32, 38, 45, 52, 62, 72, 85, 100, 117, 138, 162, 190)      # limites das faixas, de 86 Hz a 4 kHz

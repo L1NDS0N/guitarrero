@@ -26,8 +26,8 @@ final class FolkScreen {
     private String key, name, pic;                          // com que se apresentou
     private JSONObject want;                                // o que escolheu no aviso, até o servidor responder
     private boolean told, busy;                             // já mostrou o aviso nesta visita; o servidor sabe que há música em andamento
-    private long askAt, retryAt, count;                     // próxima busca da lista; nova tentativa de conexão
-    long callAt;                                            // quando o convite apareceu
+    private long askAt, count;                              // próxima busca da lista
+    long callAt, retryAt;                                   // quando o convite apareceu; nova tentativa de conexão
     private volatile boolean away;                          // o aplicativo saiu da tela: a linha da interface avisa, e a do desenho cuida
     private volatile String typed;                          // mensagem escrita no teclado do aparelho, que responde em outra linha
     private String draft = "";                              // não saiu: volta para quem escreveu

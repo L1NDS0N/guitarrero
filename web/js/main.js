@@ -396,7 +396,7 @@ function tapRival(x, y) {
 }
 
 /** Na sala, o que muda para esta pessoa por causa de com que ela toca. */
-const howOf = p => p.way === 'mao' ? ', com a mão' : room.arrows === 'com' && p.way !== 'toque' && p.way !== 'manche' ? p.way ? ', sem setas' : ', versão antiga' : room.hands === 'mao' && p.way === 'toque' ? ', com os polegares' : '';
+const howOf = p => p.way === 'mao' ? ', com gestos' : room.arrows === 'com' && p.way !== 'toque' && p.way !== 'manche' ? p.way ? ', sem setas' : ', versão antiga' : room.hands === 'mao' && p.way === 'toque' ? ', com os polegares' : '';
 /** Notas de arrastar desta partida: as Opções da pessoa ou, na sala, o combinado. Com setas, todos recebem as mesmas: arrastando na tela ou apontando o manche. */
 function gestures(diff) {
   const way = input.way(touch), arrows = match?.arrows;
@@ -418,7 +418,7 @@ async function camera() {
   if (!room) return maos.close();
   if (!ok) { noHand = true; tellWay(); }
   drawRoom();
-  if (ok) net.send({ t: 'ready', on: true }); else warn(`${maos.say.textContent} Pronto começa sem a mão.`);
+  if (ok) net.send({ t: 'ready', on: true }); else warn(`${maos.say.textContent} Pronto começa sem os gestos.`);
 }
 /** Diz à sala com o que se toca aqui; a cada mudança. */
 function tellWay() {
@@ -930,7 +930,7 @@ function drawRoom() {
   $('#sala-setas').hidden = $('#sala-setas-nome').hidden = !room.arrows;      // servidor antigo
   row('#sala-setas', [['cada', 'Cada um'], ['com', 'Com'], ['sem', 'Sem']], room.arrows, 'arrows', !host);
   $('#sala-mao').hidden = $('#sala-mao-nome').hidden = !room.hands;
-  row('#sala-mao', [['cada', 'Livre'], ['dedos', 'Polegares'], ['mao', 'Mão na câmera']], room.hands, 'hands', !host);
+  row('#sala-mao', [['cada', 'Livre'], ['dedos', 'Polegares'], ['mao', 'Gestos na câmera']], room.hands, 'hands', !host);
   row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', room.same && !host);
   if (typeof room.same === 'boolean' && (host || room.same)) {        // servidor antigo não manda
     const b = node('button', 'Iguais');
@@ -941,7 +941,7 @@ function drawRoom() {
   $('#sala-dica').textContent = room.mode === 'dupla' ? many ? 'O ponteiro ROCHEDA é de todos: a turma segura as pontas de quem errar.' : 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : `Acerte as frases de estrela para ganhar feitiços e solte com Espaço.${many ? ' O feitiço pega quem está na frente.' : ''}`;
   if (room.arrows === 'com') $('#sala-dica').textContent = 'Com setas: arraste na tela ou aponte o manche. Teclado e MIDI tocam sem.';
   else if (room.arrows === 'sem') $('#sala-dica').textContent = 'Sem setas: ninguém arrasta.';
-  if (room.hands === 'mao') $('#sala-dica').textContent = handed() ? 'Encoste o polegar num dedo: cada dedo toca uma cor. A imagem fica neste aparelho.' : 'No celular, a mão na câmera. No computador, como de costume.';
+  if (room.hands === 'mao') $('#sala-dica').textContent = handed() ? 'Encoste o polegar num dedo: cada dedo toca uma cor. A imagem fica neste aparelho.' : 'No celular, gestos na câmera. No computador, como de costume.';
   const ask = free && room.players.length > 1 ? block.open() : [];
   if (ask.length) $('#sala-dica').textContent = `Vem direto do aparelho da outra pessoa e fica em Minhas Músicas.${block.sees}`;
   $('#sala-pronto').textContent = ask.length ? `Receber ${ask.length === 1 ? 'a música' : `${ask.length} músicas`}, ${block.size(ask)}` : me.ready ? 'Esperar' : 'Pronto';
@@ -1435,15 +1435,15 @@ async function openRom() {
   }
 }
 
-/* ------------------------------------------------ tocar com a mão */
+/* ------------------------------------------------ tocar com gestos */
 
-function drawHandButtons() { const b = $('#com-mao'); b.hidden = screen !== 'musicas'; b.textContent = !opt.hand ? 'Tocar com a mão' : opt.handMode === 'libras' ? 'Mão: Libras' : 'Mão: pinça'; b.setAttribute('aria-pressed', opt.hand); panel?.draw(); }
+function drawHandButtons() { const b = $('#com-mao'); b.hidden = screen !== 'musicas'; b.textContent = !opt.hand ? 'Tocar com gestos' : opt.handMode === 'libras' ? 'Gestos: Libras' : 'Gestos: pinça'; b.setAttribute('aria-pressed', opt.hand); panel?.draw(); }
 function setupHand() {
   if (!sees()) return $('#com-mao').remove();
   const box = $('#mao');
   maos = new Maos($('#mao-tela'), {
     save: (on, fix) => { if (!room) opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
-    close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (match) { if (byHand) say('A câmera parou: toque sem a mão!', performance.now()); byHand = false; noHand = true; } else if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
+    close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (match) { if (byHand) say('A câmera parou: toque sem os gestos!', performance.now()); byHand = false; noHand = true; } else if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
     mode: m => { opt.handMode = m; store(); drawHandButtons(); if (screen === 'musicas') drawList(); }, learn: l => { opt.signs = l; store(); }, room: () => !!(match || room),
   }, { fix: opt.handFix, mode: opt.handMode, known: opt.signs });
   box.onclose = () => { if (maos.shown) maos.leave(); if (!opt.hand || screen !== 'musicas') maos.close(); };

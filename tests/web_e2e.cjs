@@ -458,7 +458,7 @@ const cases = {
     assert.strictEqual(await p.locator('.mao-pinos span').count(), 5, 'a pinça voltou com outro número de cordas');
     await p.locator('#mao').getByRole('button', { name: 'Libras' }).click();
     await p.locator('#mao').getByRole('button', { name: 'Pronto' }).click();
-    assert.strictEqual(await p.textContent('#com-mao'), 'Mão: Libras');
+    assert.strictEqual(await p.textContent('#com-mao'), 'Gestos: Libras');
     await begin(p, 'Baião do Quintal', 'Difícil', 5);
     await p.evaluate(() => hand.spell());
     await at(p, 12000); await shot(p, 'libras-partida');
@@ -481,6 +481,8 @@ const cases = {
       await p.waitForFunction(l => [...document.querySelectorAll('.mao-pinos span')].every((e, i) => e.classList.contains('aceso') === (i === l)), l, { timeout: 8000 }).catch(() => { throw new Error(`o dedo da pista ${l + 1} não acendeu só ela`); });
       if (l === 1) await shot(p, 'mao-ajuste');
     }
+    await p.evaluate(() => { hand.want = () => [[2, 0, 1e9], [3, 0, 1e9]]; });      // as duas de uma vez: um dedo de cada mão
+    await p.waitForFunction(() => { const m = guitarrero.maos; return m.hands.held === (1 << 2 | 1 << 3) && m.hands.side.every(s => s.points) && m.camera.eyes.every(e => e.rate > 0); }, null, { timeout: 8000 }).catch(() => { throw new Error('as duas mãos juntas não valeram'); });
     for (const [w, h, n] of [[844, 390, 'deitado'], [390, 844, 'em-pe']]) {
       await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await shot(p, `mao-${n}`);
       assert(await p.evaluate(() => { const d = document.querySelector('#mao'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth + 1 && [...d.querySelectorAll('button')].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height >= 38); }), `ajuste não cabe em ${w}x${h}`);
@@ -493,7 +495,7 @@ const cases = {
     assert(/acertado/.test(fix[0]) && Math.abs(fix[1]) < 80, `acertar o tempo: ${fix}`);
     await p.evaluate(() => { guitarrero.maos.fix = 0; hand.want = () => null; });      // o que sobra é desta câmera de mentira; a partida mede sem ele
     await p.locator('#mao').getByRole('button', { name: 'Pronto' }).click();
-    assert.strictEqual(await p.textContent('#com-mao'), 'Mão: pinça');
+    assert.strictEqual(await p.textContent('#com-mao'), 'Gestos: pinça');
     await begin(p, 'Baião do Quintal', 'Fácil', 5);
     await p.evaluate(() => { hand.play(); window.off = []; const a = guitarrero.air, put = a.put.bind(a); a.put = (t, h) => { off.push([t - performance.now() + guitarrero.now(), h]); put(t, h); }; });
     await at(p, 12000); await shot(p, 'mao-partida');
@@ -1806,7 +1808,7 @@ const cases = {
     await a.selectOption('#sala-musica', { label: 'Baião do Quintal' });
     await a.locator('#sala-trilhas, #sala-lanes').getByRole('button', { name: '5', exact: true }).click();       // as mãos do teste são as de cinco pistas
     for (const p of [a, b]) await p.locator('#sala-diff').getByRole('button', { name: 'Fácil' }).click();
-    await a.locator('#sala-mao').getByRole('button', { name: 'Mão na câmera' }).click();
+    await a.locator('#sala-mao').getByRole('button', { name: 'Gestos na câmera' }).click();
     await b.waitForFunction(() => /Zeca.*com a mão/.test(document.querySelector('#sala-gente').textContent));
     assert.strictEqual(await a.evaluate(() => hand.asked), 0, 'a câmera não liga antes do Pronto');
     await a.evaluate(() => { hand.deny = true; }); await a.click('#sala-pronto');
@@ -3204,7 +3206,7 @@ const online = {
     await ctx.route('**/*', r => {                          // os mesmos endereços que WebHand.java entrega
       const u = new URL(r.request().url()).pathname, name = u.slice(u.lastIndexOf('/') + 1);
       asked.push(u);
-      const f = /^\/mao\.(html|css)$/.test(u) || /^\/js\/[a-z-]+\.js$/.test(u) || /^\/assets\/mao\/(vision\.mjs|motor\.js)$/.test(u) ? path.join(from, name) : /^\/assets\/mao\/(motor\.wasm|modelo\.task|sinais\.webp)$/.test(u) ? path.join(WEB, u) : null;
+      const f = /^\/mao\.(html|css)$/.test(u) || /^\/js\/[a-z-]+\.js$/.test(u) || /^\/assets\/mao\/olho(-rapido)?\.wasm$/.test(u) ? path.join(from, name) : /^\/assets\/mao\/(mao\.net|fina\.net|sinais\.webp)$/.test(u) ? path.join(WEB, u) : null;
       return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
     });
     await lens(p);
@@ -3325,6 +3327,7 @@ const online = {
   let bad = 0;
   try { console.log(`  ok   dados: ${data()}`); } catch (e) { bad++; console.log(`  FALHOU dados: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'mao') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'hands_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU leitura da mão: ${e.message}`); }
+  if (!process.env.CASO || ['mao', 'libras'].includes(process.env.CASO)) try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'libras_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU sinais de Libras: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'cifra_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
   if (!process.env.CASO || process.env.CASO === 'mais alto') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lift_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU instrumento mais alto: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'band_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU fila da separação: ${e.message}`); }

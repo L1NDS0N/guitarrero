@@ -1,7 +1,7 @@
 // Som -> notas de cada instrumento: baixa as redes que separam a banda (uma vez só), reparte o trabalho entre os núcleos e chama ear.js.
 // Tudo no aparelho: a música não sai daqui. O Android abre este mesmo arquivo numa página invisível (android/ouvido/).
 export const PARTS = { guitarra: 'Guitarra', baixo: 'Baixo', bateria: 'Bateria', teclado: 'Teclado', voz: 'Voz' };
-/** O que a página do Android troca: endereço do trabalhador, a gaveta do navegador, quantos trabalhadores, e se há alguém jogando agora (aí só parte deles trabalha). */
+/** O que a página do Android troca: endereço do trabalhador, a gaveta do navegador, quantos trabalhadores, e se há alguém jogando agora (aí só um deles trabalha). */
 export const from = { worker: null, box: true, crew: 0, busy: () => false };
 /** Tempo de cada etapa da última música, em segundos: { redes, separar, notas }. */
 export const took = {};
@@ -81,7 +81,7 @@ export function separate({ ear, team, count, names, mix, open, step }) {
     };
     const work = (w, task) => { idle.delete(w); task(w).then(() => { idle.add(w); feed(); }).catch(no); };
     const feed = () => {
-      const room = from.busy() ? team.length >> 1 || 1 : team.length;
+      const room = from.busy() ? 1 : team.length;            // com música na esteira, um só: os núcleos rápidos ficam para o jogo
       for (const w of [...idle]) {
         if (team.length - idle.size >= room) return;
         const task = extra.shift(), at = task ? null : pick(spans, has.get(w), i => may(w, i));

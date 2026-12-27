@@ -34,7 +34,9 @@ final class Thumbs {
     }
 
     /** split: "Só com os polegares", que no Difícil e no Expert traz seta também em nota solta. easy: notas de arrastar no Fácil e no Médio. */
-    static Rules.Note[] fit(Rules.Note[] notes, int lanes, int diff, boolean split, boolean easy) {
+    static Rules.Note[] fit(Rules.Note[] notes, int lanes, int diff, boolean split, boolean easy) { return fit(notes, lanes, diff, split, easy, false); }
+    /** flat: sem seta nenhuma, para a sala que joga sem elas; a combinação continua em dois botões. */
+    static Rules.Note[] fit(Rules.Note[] notes, int lanes, int diff, boolean split, boolean easy, boolean flat) {
         int left = lanes + 1 >> 1, last = -8000, seed = diff * 8 + lanes;
         for (Rules.Note n : notes) seed = ((seed ^ n.ms - notes[0].ms) * 16777619 ^ n.mask) * 16777619;
         Sack thumb = new Sack(seed, 0, 0, 1, 1), way = new Sack(seed + 1, IN, UP, OUT, DOWN), alone = new Sack(seed + 2, IN, UP, OUT, DOWN), both = new Sack(seed + 3, 0, 1, 2, 3, 4, 5, 6, 7), five = new Sack(seed + 4, 0, 1, 2, 3);
@@ -56,7 +58,7 @@ final class Thumbs {
                 n.mask = 1 << a | 1 << b;
             }
             int s = side(a, lanes);
-            if (c > 2) {
+            if (flat) { /* sala sem setas */ } else if (c > 2) {
                 n.pull = new int[2];
                 if (c > 3) n.pull = PAIRS[diff < 2 ? 0 : c > 4 ? five.draw() : both.draw()].clone();
                 else { int t = thumb.draw(); n.pull[t] = diff < 2 ? IN : way.draw(); }
@@ -82,6 +84,14 @@ final class Thumbs {
     }
     private static int go(float m, float o, double far, int dir, boolean brink) { return m > 0 && m > Math.abs(o) * 0.6f && far >= (brink ? 12 : 30) ? 1 << dir - 1 : 0; }
 
+    /** Seta no manche: o manche apontado para onde ela vai na tela, qualquer um dos dois -> os mesmos bits. Só conta a favor: apontar para outro lado não custa nada. */
+    static final int AIM = 600;                             // ms para apontar depois de apertar: com um manche só, são duas setas em seguida
+    static int aim(int[] pull, double x, double y) {
+        double far = Math.hypot(x, y);
+        int bits = 0;
+        if (far >= 0.6) for (int s = 0; s < 2; s++) if (pull[s] != 0 && x * dx(pull[s], s) + y * dy(pull[s]) >= far * 0.8) bits |= 1 << s * 4 + pull[s] - 1;
+        return bits;
+    }
     /** A volta do dedo (luas no toque): soma o quanto o rumo dele virou, em radianos. Não importa onde fica o centro nem o tamanho da roda; ir e voltar não é girar.
      *  TURNS: com folga, porque o polegar cobre o botão: 115 graus na meia-lua e 285 na inteira. */
     static final double[] TURNS = {0, 2, 5};

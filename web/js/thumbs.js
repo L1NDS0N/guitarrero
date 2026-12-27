@@ -27,8 +27,9 @@ function room(notes, i, s, lanes, diff, free) {
 }
 
 /** notes: { ms, sus, mask }. split: "Só com os polegares", que no Difícil e no Expert traz seta também em nota solta. easy: notas de arrastar no Fácil e no Médio.
+ *  flat: sem seta nenhuma, para a sala que joga sem elas; a combinação continua em dois botões.
  *  Muda mask e sus e põe worth (quantas notas vale), pull ([esquerdo, direito]) e soft (não arrastar não custa nada). */
-export function thumbs(notes, lanes, diff, { split = false, easy = false } = {}) {
+export function thumbs(notes, lanes, diff, { split = false, easy = false, flat = false } = {}) {
   const left = lanes + 1 >> 1, end = [-1, -1], who = [null, null], seed = notes.reduce((h, n) => Math.imul(Math.imul(h ^ n.ms - notes[0].ms, 16777619) ^ n.mask, 16777619), diff * 8 + lanes);
   const thumb = sack(seed, [0, 0, 1, 1]), way = sack(seed + 1, [IN, UP, OUT, DOWN]), alone = sack(seed + 2, [IN, UP, OUT, DOWN]), both = sack(seed + 3, PAIRS), five = sack(seed + 4, PAIRS.slice(0, 4));
   let last = -8000;
@@ -47,7 +48,7 @@ export function thumbs(notes, lanes, diff, { split = false, easy = false } = {})
       }
       n.mask = 1 << a | 1 << b;
     }
-    if (many) {
+    if (flat) { /* sala sem setas */ } else if (many) {
       const t = ls.length === 3 && thumb();
       n.pull = ls.length > 3 ? diff < 2 ? PAIRS[0] : ls.length > 4 ? five() : both() : [0, 1].map(k => k !== t ? 0 : diff < 2 ? IN : way());
       last = n.ms;
@@ -69,6 +70,14 @@ export function swipe(side, dx, dy, brink = [false, false]) {
   const go = (m, o, dir, short) => m > 0 && m > Math.abs(o) * 0.6 && far >= (short ? 12 : 30) ? 1 << dir - 1 : 0;
   return (go(across, dy, IN) | go(-dy, across, UP) | go(-across, dy, OUT, brink[0]) | go(dy, across, DOWN, brink[1])) << side * 4;
 }
+/** Seta no manche: o manche apontado para onde ela vai na tela, qualquer um dos dois -> os mesmos bits. Só conta a favor: apontar para outro lado não custa nada. */
+export const AIM = 600;                                    // ms para apontar depois de apertar: com um manche só, são duas setas em seguida
+export const aim = (pull, x, y) => {
+  const far = Math.hypot(x, y);
+  let bits = 0;
+  if (far >= 0.6) pull.forEach((d, s) => { if (!d) return; const [a, b] = toward(d, s); if (x * a + y * b >= far * 0.8) bits |= 1 << s * 4 + d - 1; });
+  return bits;
+};
 /** A volta do dedo (luas no toque): soma o quanto o rumo dele virou, em radianos. Não importa onde fica o centro nem o tamanho da roda; ir e voltar não é girar.
  *  TURNS: com folga, porque o polegar cobre o botão: 115 graus na meia-lua e 285 na inteira. */
 export const TURNS = [0, 2, 5];

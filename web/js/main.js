@@ -3,6 +3,7 @@ import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './ar
 import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
 import { singing, ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
+import { aim } from './thumbs.js';
 import { still } from './moonview.js';
 import { LANES, Play } from './game.js';
 import { OPENS, FULL, AGAIN, NONE, FADE, entryOf, stageAt, countAt, drawCount, drawPlaza, drawDark } from './entrance.js';
@@ -45,6 +46,7 @@ let cloud = null;                                           // conta sem senha, 
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
+let saidWay = null;                                          // o que esta sala já ouviu de mim (tellWay)
 let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
@@ -264,10 +266,22 @@ function setupOptions() {
   drawOptions();
 }
 
+/** Notas de arrastar desta partida: as Opções da pessoa ou, na sala, o combinado. Com setas, todos recebem as mesmas: arrastando na tela ou apontando o manche. */
+function gestures() {
+  const way = input.way(touch), arrows = match?.arrows;
+  if (arrows === 'com') return way !== 'outro' && { split: true, easy: true };
+  if (arrows === 'sem') return touch && { split: opt.split, flat: true };
+  return touch && { split: opt.split, easy: opt.pulls, moons: !input.stick };
+}
+/** Diz à sala com o que se toca aqui; a cada mudança. */
+function tellWay() {
+  const way = input.way(touch), me = room?.players[room.you];
+  if (room?.arrows && room.phase === 'sala' && me.way !== way && saidWay !== way) { saidWay = way; net.send({ t: 'way', way }); }
+}
 function restart(how = AGAIN) {
   skipped = ending = null;
   const lanes = match?.lanes ?? opt.lanes;
-  play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.split, easy: opt.pulls, moons: !input.stick }, on: (ev, x) => {
+  play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: gestures(), on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.star();
@@ -392,6 +406,7 @@ function beatOf(now) {
 
 function menuPad() {
   const { down } = input.pads();
+  tellWay();
   if (!down) return;
   if (onMenu()) {
     tips.offer($('#menu'), ['controle']);
@@ -422,8 +437,13 @@ function frame(t) {
   shown.still = opt.calm || sharpness() < 1;                // menos movimento ou aparelho fraco: fogo parado
   if (screen === 'jogo') {
     const now = snd.position() - opt.offset;
-    input.quiet = moons.busy(now);
-    const { held, down, cmds, swipes } = input.read();
+    const paired = match?.arrows === 'com';
+    input.quiet = moons.busy(now) || paired && input.stick && play.dragging;       // para cima é da seta
+    let { held, down, cmds, swipes } = input.read();
+    if (paired) {                                            // quem troca de aparelho no meio não perde nota: a seta vale do jeito novo
+      play.stick = input.stick; play.bare = input.way(touch) === 'outro' && !auto;
+      if (play.stick && play.armed?.pull) for (const v of input.tilt) swipes |= aim(play.armed.pull, ...v);
+    }
     if (ending) return drawEnd(t);
     if (!snd.running() && !match) return pause();
     const st = { ...stageAt(entry, now, skipped), calm: opt.calm };
@@ -534,7 +554,9 @@ const onNet = {
   },
   room: m => {
     const fresh = !room;
+    if (fresh) saidWay = null;
     room = m;
+    tellWay();
     voice.room(m);
     block.update(m).then(() => room && drawRoom());
     $('#online').close(); $('#galeria').close(); $('#salas').close();
@@ -602,7 +624,7 @@ function drawRoom() {
   $('#sala-gente').classList.toggle('turma', many);
   $('#sala-gente').replaceChildren(...[...room.players, ...lack > 0 ? [null] : []].map((_, i) => {
     const p = room.players[i];
-    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
+    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}${room.arrows === 'com' && p.way !== 'toque' && p.way !== 'manche' ? p.way ? ', sem setas' : ', versão antiga' : ''}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
     if (p) li.append(perfil.wear(node('span', ''), p.pic));
     li.append(say);
     return li;
@@ -631,6 +653,8 @@ function drawRoom() {
   $('#sala-entrada').hidden = $('#sala-entrada-nome').hidden = typeof room.open !== 'boolean' || lack < 1;      // cheia, tanto faz
   row('#sala-entrada', [[false, 'Só com o código'], [true, 'Qualquer pessoa']], room.open, 'open', !host);
   row('#sala-trilhas', LANES.filter(l => l !== 3 || room.three).map(l => [l, l]), room.lanes, 'lanes', !host);
+  $('#sala-setas').hidden = $('#sala-setas-nome').hidden = !room.arrows;      // servidor antigo
+  row('#sala-setas', [['cada', 'Cada um'], ['com', 'Com'], ['sem', 'Sem']], room.arrows, 'arrows', !host);
   row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', room.same && !host);
   if (typeof room.same === 'boolean' && (host || room.same)) {        // servidor antigo não manda
     const b = node('button', 'Iguais');
@@ -639,6 +663,8 @@ function drawRoom() {
     $('#sala-diff').append(b);
   }
   $('#sala-dica').textContent = room.mode === 'dupla' ? many ? 'O ponteiro ROCHEDA é de todos: a turma segura as pontas de quem errar.' : 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : `Acerte as frases de estrela para ganhar feitiços e solte com Espaço.${many ? ' O feitiço pega quem está na frente.' : ''}`;
+  if (room.arrows === 'com') $('#sala-dica').textContent = 'Com setas: arraste na tela ou aponte o manche. Teclado e MIDI tocam sem.';
+  else if (room.arrows === 'sem') $('#sala-dica').textContent = 'Sem setas: ninguém arrasta.';
   const ask = free && room.players.length > 1 ? block.open() : [];
   if (ask.length) $('#sala-dica').textContent = `Vem direto do aparelho da outra pessoa e fica em Minhas Músicas.${block.sees}`;
   $('#sala-pronto').textContent = ask.length ? `Receber ${ask.length === 1 ? 'a música' : `${ask.length} músicas`}, ${block.size(ask)}` : me.ready ? 'Esperar' : 'Pronto';

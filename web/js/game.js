@@ -1,5 +1,5 @@
 // Regras da partida, iguais às do PS1 (src/play.c). Sem DOM: roda também no Node, nos testes.
-import { thumbs, sideOf } from './thumbs.js';
+import { AIM, thumbs, sideOf } from './thumbs.js';
 import { orbit } from './moons.js';
 export const WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048;
 const PLUCK = 1, LIMP = 2, SNAP = 3, BIG = 30;                // cordas (strings.js); sequência que arrebenta a corda ao acabar
@@ -34,6 +34,7 @@ export class Play {
     this.notes = chart.notes[diff].map((n, i) => ({ ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
     if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, moons }, só para quem toca na tela
     if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes);
+    this.stick = this.bare = false;                          // sala com setas: stick, aponta com o manche; bare, teclado e MIDI, em que a seta não pede nada
     this.armed = null; this.swiped = Array(12).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
     Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
       rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, slipFlash: 0, gone: [], spFlash: 0, held: 0, warned: false });
@@ -87,7 +88,7 @@ export class Play {
     }
     this.score += 50 * (n.worth ?? chord) * this.mult;
     if ((n.worth ?? chord) > 2) this.bigAt = this.now;
-    if (n.pull && !n.soft) this.#fly(n, true);
+    if (n.pull && !n.soft && !this.bare) this.#fly(n, true);
     this.#rock(this.spOn ? 24 : 11);
     this.on('hit');
     if (n.flags & SP_END) {
@@ -124,8 +125,8 @@ export class Play {
       this.#fly(n, true);
       return;
     }
-    const bad = n.pull.some((d, s) => d && !did(d, s) && ([1, 2, 3, 4].some(o => did(o, s)) || !(down >> s & 1)));      // outro lado, ou soltou sem arrastar
-    if (bad || now - n.at > DRAG) { this.armed = null; this.swiped.fill(0); if (!n.soft) this.#slip(n); }
+    const bad = !this.stick && n.pull.some((d, s) => d && !did(d, s) && ([1, 2, 3, 4].some(o => did(o, s)) || !(down >> s & 1)));      // outro lado, ou soltou sem arrastar
+    if (bad || now - n.at > (this.stick ? AIM : DRAG)) { this.armed = null; this.swiped.fill(0); if (!n.soft) this.#slip(n); }
   }
   /** Valeu só agora, no fim do gesto: a nota longa conta desde o aperto. */
   #late(n) { this.#hit(n); if (n.sus) this.frac += Math.max(0, Math.min(this.now, n.ms + n.sus) - n.at) * 50 * this.mult; }
@@ -197,7 +198,7 @@ export class Play {
       if (n.ms < now - WINDOW) { this.#miss(n); continue; }
       let ok = true;
       for (let l = 0; l < this.lanes; l++) if ((n.mask >> l & 1) && this.fresh[l] < 0) ok = false;
-      if (ok && (n.pull || n.moon)) this.#arm(n); else if (ok) this.#hit(n); else covered |= n.mask;
+      if (ok && (n.pull || n.moon) && !this.bare) this.#arm(n); else if (ok) this.#hit(n); else covered |= n.mask;
     }
     this.#drag(now);
     while (this.first < N.length && N[this.first].st) this.first++;

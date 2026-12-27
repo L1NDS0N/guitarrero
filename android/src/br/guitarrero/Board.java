@@ -216,7 +216,7 @@ final class Board {
                 if (moon > 0) moonView.note(moon, x, y, w, now, col, p.spOn, al);
                 else pin(p.spOn ? hopo ? "HOPO_SP" : "GEM_SP" + pick[l] : (sp ? "STARGEM" : hopo ? "HOPO" : "GEM") + pick[l], x, y, w, dead ? 0.35f : al);
                 int s = Thumbs.side(l, n);
-                if (!dead && o.pull != null && o.pull[s] != 0) point(x, y - w * (Thumbs.dy(o.pull[s]) != 0 ? 0.66f : 0.56f), w * 0.31f, o.pull[s], s, now, p.spOn, still, z < 3, al);
+                if (!dead && !p.bare && o.pull != null && o.pull[s] != 0) point(x, y - w * (Thumbs.dy(o.pull[s]) != 0 ? 0.66f : 0.56f), w * 0.31f, o.pull[s], s, now, p.spOn, still, z < 3, al);
             }
         }
         for (int l = 0; l < n; l++) {                       // na mão: arraste agora

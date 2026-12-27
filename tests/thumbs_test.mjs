@@ -3,7 +3,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { thumbs, sideOf, swipe, toward, Curl, IN, UP, OUT, DOWN } from '../web/js/thumbs.js';
+import { thumbs, sideOf, swipe, toward, aim, Curl, IN, UP, OUT, DOWN } from '../web/js/thumbs.js';
 import { FULL } from '../web/js/moons.js';
 import { Play, LANES, masks } from '../web/js/game.js';
 
@@ -13,6 +13,7 @@ const fit = (c, d, lanes, touch, late = 0) => { const m = masks(c.notes[d], lane
 const arrows = l => l.filter(n => n.pull).map(n => [n.pull, !!n.soft]), dirs = l => l.flatMap(n => n.pull?.filter(d => d) ?? []);
 
 export function check() {
+  let worst = 0;
   let loose = 0;
   for (const [name, c] of SONGS) for (const lanes of LANES) for (let d = 0; d < 4; d++) for (const split of [true, false]) {
     const at = `${name}, dificuldade ${d}, ${lanes} botões`, l = fit(c, d, lanes, { split, easy: true });
@@ -82,6 +83,32 @@ export function check() {
   const chart = { beats: Array.from({ length: 40 }, (_, i) => i * 500), bars: Array.from({ length: 10 }, (_, i) => i * 4), notes: [[], [], [[6000, 0, 0, 1, 1, 1, 1]], []] };
   const turn = (bits, off = 9000) => { const p = new Play(chart, 2, 4, { touch: { split: true, moons: true } }); assert.strictEqual(p.notes[0].moon, FULL); for (let t = 5900; t < 8000; t += 10) p.step(t, t >= 6000 && t < off ? 1 : 0, t === 6000 ? 1 : 0, t === 6500 ? bits : 0); return [p.hits, p.misses, p.score]; };
   assert.deepStrictEqual([turn(3 << 8), turn(1 << 8), turn(0), turn(3 << 8, 6300), turn(3 << 10)], [[1, 0, 50], [0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
-  return `${loose} em notas soltas com folga; ${moons} luas no toque, ${whole} inteiras`;
+
+  // Sala: com setas, tela e manche recebem as mesmas; sem setas, ninguém; os pontos são os da combinação original
+  const room = (c, d, lanes, touch) => new Play(c, d, lanes, { mode: 'duelo', touch });
+  for (const [name, c] of SONGS) for (const lanes of LANES) for (let d = 0; d < 4; d++) {
+    const at = `${name}, dificuldade ${d}, ${lanes} botões`, flat = room(c, d, lanes, { split: true, flat: true }).notes, plain = room(c, d, lanes, null), full = o => {
+      const p = room(c, d, lanes, o.none ? null : { split: true, easy: true }); Object.assign(p, { stick: !!o.stick, bare: !!o.bare });
+      const N = p.notes; let i = 0, at = 0, step = 0;
+      for (let t = N[0].ms - 50; t < N.at(-1).ms + 700; t += 5) {
+        let down = 0, bits = 0;
+        while (i < N.length && N[i].ms <= t) down |= N[i++].mask;
+        if (p.armed?.pull && o.stick) {                       // um manche só, uma seta por vez, com 90 ms entre elas
+          if (p.armed !== step) { step = p.armed; at = t; }
+          const s = p.armed.pull[0] && t - at < 90 ? 0 : p.armed.pull[1] ? 1 : 0, [x, y] = toward(p.armed.pull[s], s); bits = aim(p.armed.pull, x * 0.9 + 0.05, y * 0.9);
+        }
+        p.step(t, 0, down, bits);
+      }
+      return p;
+    };
+    assert(!flat.some(n => n.pull), `${at}: seta na sala sem setas`);
+    if (lanes > 2) assert.deepStrictEqual(flat.map(n => n.mask), room(c, d, lanes, { split: true }).notes.map(n => n.mask), `${at}: sem setas muda os botões`);
+    const keys = full({ none: true }), bare = full({ bare: true });
+    assert.strictEqual(keys.misses, 0, `${at}: teclado`); assert.strictEqual(bare.misses, 0, `${at}: trocou para o teclado no meio`);
+    assert.strictEqual(plain.notes.length, flat.length);
+    if (lanes === 4) { const p = full({ stick: true }); assert(p.misses <= p.notes.length * 0.1, `${at}: manche errou ${p.misses} de ${p.notes.length}`); worst = Math.max(worst, p.misses / p.notes.length); }
+  }
+  for (const s of [0, 1]) for (const d of [IN, UP, OUT, DOWN]) { const pull = s ? [0, d] : [d, 0], [x, y] = toward(d, s); assert.strictEqual(aim(pull, x, y), 1 << s * 4 + d - 1); assert.strictEqual(aim(pull, -x, -y), 0); assert.strictEqual(aim(pull, x * 0.4, y * 0.4), 0); }
+  return `${loose} em notas soltas com folga; ${moons} luas no toque, ${whole} inteiras; manche, um só, erra no máximo ${Math.round(worst * 100)}%`;
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) console.log(`  ok   setas: quatro direções, sorteio igual a cada vez, ${check()}`);

@@ -29,13 +29,15 @@ const out = [];
 let seed = 7, spins = 0;
 const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, parts } = past.sum(c); a = a * 0.9 + tall; for (const [l, till] of parts) a += (l + 2) * till; } return a; };       // o que está pintado na barra do topo
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim']) {
+for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim', 'manche', 'sem setas', 'teclado']) {
   const chart = JSON.parse(fs.readFileSync(f)), diff = Math.floor(rnd() * 4), col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
-  const touch = mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: true } : null;
+  const touch = mode === 'manche' || mode === 'teclado' ? { split: true, easy: true } : mode === 'sem setas' ? { split: rnd() < 0.5, easy: false, flat: true } : mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: true } : null;       // os três do fim são da sala
   if (touch) for (const n of chart.notes[diff]) if (rnd() < 0.12 && lanes > 2) n[col] = (1 << Math.min(lanes, 3 + Math.floor(rnd() * 3))) - 1;     // as do projeto não têm combinação grande
   const drawn = masks(chart.notes[diff], lanes), notes = chart.notes[diff].map((n, i) => [n[0], n[1], n[2], drawn[i]]), steps = [], want = [];
   const p = new Play(chart, diff, lanes, { auto: mode === 'auto', touch });
-  if (touch && lanes > 2 && p.notes.some(n => n.pull?.some(d => d)) === false) throw new Error('nenhuma nota de arrastar');
+  p.stick = mode === 'manche'; p.bare = mode === 'teclado';
+  if (touch?.flat && p.notes.some(n => n.pull)) throw new Error('seta em sala sem setas');
+  if (touch && !touch.flat && lanes > 2 && p.notes.some(n => n.pull?.some(d => d)) === false) throw new Error('nenhuma nota de arrastar');
   const press = p.notes.map(n => n.mask);
   let i = 0, held = 0, up = [], pulls = [], now = 0, beat = 0;
   const len = notes.length % 2 ? 47000 : 400000, felt = [], feel = new Feel(ms => felt.push(Math.floor(now), ms)), props = new Props(), past = new Past(p, len), fresh = [];
@@ -61,8 +63,8 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
     if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars, p.gone.length, p.slipFlash, p.cord.reduce((a, c) => a * 3 + c.kind + c.t / 1000, 0), props.fire, props.logs, props.cock, props.gold, props.coins.length, props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(p),
       p.notes.reduce((a, n) => a + (n.end ?? []).reduce((b, e) => b + e, 0), 0), p.notes.reduce((a, n) => a + (n.off ?? 0) * (n.ms % 7 + 1), 0), fresh.reduce((a, c) => (a * 31 + c + 1) % 1000003, 7), bar(past)]);
   }
-  if (mode === 'dedos' && p.hits < p.first * 0.9) throw new Error(`dedos: ${p.hits} de ${p.first}`);
-  out.push({ len, felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
+  if (['dedos', 'teclado', 'manche'].includes(mode) && p.hits < p.first * (mode === 'manche' ? 0.6 : 0.9)) throw new Error(`dedos: ${p.hits} de ${p.first}`);
+  out.push({ stick: p.stick, bare: p.bare, len, felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
 if (spins < 8) throw new Error(`só ${spins} luas no toque`);
 console.log(JSON.stringify(out));

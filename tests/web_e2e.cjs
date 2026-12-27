@@ -1099,6 +1099,47 @@ const cases = {
     assert.deepStrictEqual(b.errors, []);
     return [a, 'três feitiços chegam; quem não toca perde'];
   },
+  async 'setas na sala'() {                                 // celular e controle recebem as mesmas setas; o teclado toca sem
+    const pad = p => p.addInitScript(() => { window.manche = { mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.manche]; });
+    const [a, b] = await Promise.all([open('?auto', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), open('', { before: pad })]);
+    const enter = async (p, n) => { await p.evaluate(() => document.querySelector('#abrir-duelo').click()); await p.fill('#apelido', n); };
+    await enter(a, 'Zeca'); await a.click('#criar'); await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await enter(b, 'Maria'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click(); await b.waitForFunction(() => guitarrero.screen === 'sala');
+    await a.selectOption('#sala-musica', { label: 'Coco do Lobisomem' });
+    assert(await b.locator('#sala-setas button').first().isDisabled() || await b.locator('#sala-setas button').nth(1).isDisabled(), 'quem entrou não escolhe');
+    await a.locator('#sala-setas').getByRole('button', { name: 'Com' }).click();
+    await a.waitForFunction(() => /Maria.*sem setas/.test(document.querySelector('#sala-gente').textContent));
+    await b.evaluate(() => { manche.axes = [0, 0.9, 0, 0]; }); await b.waitForTimeout(200); await b.evaluate(() => { manche.axes = [0, 0, 0, 0]; });
+    await a.waitForFunction(() => !/sem setas/.test(document.querySelector('#sala-gente').textContent)); await shot(a, 'setas-sala'); await shot(b, 'setas-sala-controle');
+    for (const p of [a, b]) await p.locator('#sala-diff').getByRole('button', { name: 'Difícil' }).click();
+    await a.waitForFunction(() => (document.querySelector('#sala-gente').textContent.match(/Difícil/g) ?? []).length === 2);
+    await a.click('#sala-pronto'); await b.click('#sala-pronto');
+    await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 })));
+    const arrows = p => p.evaluate(() => JSON.stringify(guitarrero.play.notes.map(n => [n.mask, n.pull ?? 0])));
+    assert.strictEqual(await arrows(a), await arrows(b), 'as mesmas notas e setas');
+    // joga pelo controle, de verdade: botões e manche
+    await b.evaluate(async () => {
+      const { toward } = await import('./js/thumbs.js'), MAP = [6, 4, 5, 7], done = new Set(); window.puxou = 0;
+      let was = null, from = 0;
+      window.robo = setInterval(() => {
+        const p = guitarrero.play, m = window.manche; if (!p) return;
+        const now = p.now, due = p.notes.filter(n => n.ms <= now + 8 && n.ms > now - 60).reduce((a, n) => a | n.mask, 0);
+        MAP.forEach((k, l) => { m.buttons[k] = { pressed: !!(due >> l & 1), value: due >> l & 1 }; });
+        const n = p.armed;
+        if (n !== was) { was = n; from = now; if (n) puxou++; }
+        if (!n?.pull) { m.axes = [0, 0, 0, 0]; return; }
+        const s = n.pull[0] && (now - from < 110 || !n.pull[1]) ? 0 : 1; m.axes = [...toward(n.pull[s], s).map(v => v * 0.95), 0, 0];
+      }, 4);
+    });
+    await b.waitForFunction(() => guitarrero.play.first > 25, null, { timeout: 60000 }); await shot(b, 'setas-manche');
+    const r = await b.evaluate(() => ({ hits: guitarrero.play.hits, misses: guitarrero.play.misses, pulled: puxou, on: guitarrero.play.spOn }));
+    assert(r.pulled > 0 && r.hits > r.misses * 4, JSON.stringify(r));
+    // troca para o teclado no meio: a seta deixa de pedir o gesto
+    await b.evaluate(() => { clearInterval(robo); manche.axes = [0, 0, 0, 0]; manche.buttons = manche.buttons.map(() => ({ pressed: false, value: 0 })); }); await b.keyboard.press('f');
+    await b.waitForFunction(() => guitarrero.play.bare);
+    assert.deepStrictEqual([...a.errors, ...b.errors], []);
+    return [b, `mesmas setas no celular e no controle; ${r.hits} acertos e ${r.misses} erros apontando o manche; o teclado toca sem`];
+  },
   async turma() {                                           // sala de oito: uma tela e sete pessoas só na conversa
     const a = await open('?auto'), WebSocket = require(path.join(ROOT, 'server/node_modules/ws')), all = [];
     await a.click('#abrir-duelo'); await a.fill('#apelido', 'Zeca'); await a.click('#criar'); await a.waitForFunction(() => guitarrero.screen === 'sala');

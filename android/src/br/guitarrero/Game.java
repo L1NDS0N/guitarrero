@@ -64,7 +64,7 @@ final class Game implements Rules.Events {
     final Entrance enter;
     private long endAt, endedAt;                            // a cortina fechando no fim, e quando ela fechou
     private double endNow;
-    private boolean calm, wide;                             // menos movimento; a música se abre no fogo azul
+    private boolean calm, wide, cam;                        // menos movimento; a música se abre no fogo azul; a câmera chega perto nos solos
     final Library lib;
     final Sound snd;
     final Host host;
@@ -570,8 +570,10 @@ final class Game implements Rules.Events {
         board.lyrics = lyricsOn && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
         sings = c == null ? new long[0][] : Acts.voices(c.voice, board.lyrics);
         try { leads = c == null ? new long[0][] : Acts.vocals(c.vocals, c.notes.getJSONArray(3), board.lyrics); } catch (JSONException e) { leads = new long[0][]; }      // notas sem Expert: sem solo vocal
+        views = c == null ? new long[0][] : Lens.shots(c.beats, c.bar, c.solos, leads);
     }
-    long[][] leads = {}, sings = {};                        // onde é solo vocal, e onde há voz
+    long[][] leads = {}, sings = {}, views = {};            // onde é solo vocal, onde há voz, e quando a câmera chega perto
+    private int near(double now) { return cam && !board.still ? Lens.reach(views, now) : 0; }
 
     private boolean again;                                  // recomeço: só a cortina
     private void play(Rules.Note[] notes) {
@@ -841,7 +843,7 @@ final class Game implements Rules.Events {
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
             yard.beat = (beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)))) / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now);
             yard.mult = Math.min(4, rules.level + 1); yard.starOn = rules.spOn; snd.wide(rules.spOn && wide); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
-            yard.sing = Acts.in(sings, now);
+            yard.sing = Acts.in(sings, now); yard.near = near(now);
             for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
             feel.step(beatAt, b0, chart.bar[beatAt], now, rules);
             int glow = rules.spOn ? 0x5abeff : chart.chords.board(now);
@@ -1232,7 +1234,8 @@ final class Game implements Rules.Events {
         {"vroom", "Voz nas salas", "Este aparelho se liga ao da outra pessoa, para vocês se ouvirem. Desligada, nem ouve nem fala."},
         {"take", "Sempre receber músicas", "Na sala com código, as músicas que faltam chegam sem perguntar."},
         {"memes", "Receber memes", "Sons do MyInstants que a outra pessoa mandar. Eles tocam direto do site, que vê a sua internet."},
-        {"memeOut", "Mandar memes", "O botão de memes na sala e na partida."}};
+        {"memeOut", "Mandar memes", "O botão de memes na sala e na partida."},
+        {"cam", "Câmera do quintal", "Nos solos, a cena chega perto de quem toca. Com Menos movimento, fica parada."}};
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     private boolean thumbs, pulls;
     private Screen before = Screen.MENU;
@@ -1241,7 +1244,7 @@ final class Game implements Rules.Events {
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
     boolean rooms() { return wan != null || wifi(); }
-    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? wide : i == 12 ? talk.rooms : i == 13 ? block.take : i == 14 ? memes.in : memes.out; }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? wide : i == 12 ? talk.rooms : i == 13 ? block.take : i == 14 ? memes.in : i == 15 ? memes.out : cam; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1258,7 +1261,8 @@ final class Game implements Rules.Events {
         else if (i == 12) talk.rooms = v;
         else if (i == 13) block.take = v;
         else if (i == 14) memes.in = v;
-        else memes.out = v;
+        else if (i == 15) memes.out = v;
+        else cam = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
     void flip(int i) {
@@ -1741,7 +1745,7 @@ final class Game implements Rules.Events {
     }
     void watch(Rules p, double now, long t, double beat, String part) {
         yard.beat = beat / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now); yard.mult = Math.min(4, p.level + 1); yard.starOn = p.spOn; yard.scared = p.rock < 333; yard.menu = yard.fail = yard.solo = false; yard.lamp = 0;
-        yard.sing = Acts.in(sings, now);
+        yard.sing = Acts.in(sings, now); yard.near = near(now);
         for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
         snd.wide(p.spOn && wide);
         if (board.duo == null) yard.front(part, calm);

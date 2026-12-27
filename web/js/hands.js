@@ -17,7 +17,7 @@ const middle = p => (p[0][0] + p[5][0] + p[17][0]) / 3;
 
 export class Hands {
   constructor(lanes = 5) { this.lanes = lanes; this.reset(); }
-  reset() { this.side = [0, 1].map(() => ({ x: 0, seen: -1e9, finger: -1, gap: null, t: 0, points: null })); this.up = 0; this.held = 0; }
+  reset() { this.side = [0, 1].map(() => ({ x: 0, seen: -1e9, finger: -1, lane: -1, gap: null, t: 0, points: null })); this.now = [-1, -1]; this.up = this.held = 0; }
 
   /** De quem é cada mão. Com as duas na imagem, a da esquerda é a esquerda; com uma, a que estava ali, ou a metade da tela. */
   #who(t, all) {
@@ -27,26 +27,35 @@ export class Hands {
     return (off[0] === off[1] ? x > 0.5 : off[1] < off[0]) ? [undefined, all[0]] : [all[0]];
   }
 
+  /** O que a mão k está fazendo: a pista, ou -1, e desde quando, entre a imagem de antes e esta. Muda s. Signs (libras.js) troca só isto. */
+  touch(s, k, p, t, wide) {
+    const gap = gaps(p, wide).map((g, f) => laneOf(k, f, this.lanes) < 0 ? 9 : g), near = gap.indexOf(Math.min(...gap)), was = s.finger;
+    if (gap[near] < PRESS && (was < 0 || gap[was] > PRESS)) s.finger = near;        // de um dedo para o outro sem abrir a mão também vale
+    else if (was >= 0 && gap[was] > FREE) s.finger = -1;
+    let at = t;
+    if (s.finger !== was) {
+      const f = s.finger >= 0 ? s.finger : was, line = s.finger >= 0 ? PRESS : FREE, a = s.gap?.[f] ?? gap[f], b = gap[f];
+      if (a !== b) at = s.t + (t - s.t) * Math.min(1, Math.max(0, (line - a) / (b - a)));
+    }
+    s.gap = gap;
+    return [s.finger < 0 ? -1 : laneOf(k, s.finger, this.lanes), at];
+  }
+
   /** t: quando a imagem foi feita. all: mãos em pontos [x, y], já como no espelho. wide: largura da imagem pela altura.
-   *  Devolve as mudanças, [{ t, held }], com a hora em que os dedos passaram do limite, entre uma imagem e a outra; e star. */
+   *  Devolve as mudanças, [{ t, held }], com a hora em que cada uma aconteceu; e star. */
   see(t, all, wide) {
     const out = [], who = this.#who(t, all);
     this.side.forEach((s, k) => {
       const p = who[k];
       s.points = p ?? null;
-      if (!p) { if (s.finger >= 0 && t - s.seen > LOST) { s.finger = -1; out.push([t, k]); } if (t - s.seen > LOST) s.gap = null; return; }
-      const gap = gaps(p, wide).map((g, f) => laneOf(k, f, this.lanes) < 0 ? 9 : g), near = gap.indexOf(Math.min(...gap)), was = s.finger;
-      if (gap[near] < PRESS && (was < 0 || gap[was] > PRESS)) s.finger = near;      // de um dedo para o outro sem abrir a mão também vale
-      else if (was >= 0 && gap[was] > FREE) s.finger = -1;
-      if (s.finger !== was) {
-        const f = s.finger >= 0 ? s.finger : was, line = s.finger >= 0 ? PRESS : FREE, a = s.gap?.[f] ?? gap[f], b = gap[f];
-        out.push([a === b ? t : s.t + (t - s.t) * Math.min(1, Math.max(0, (line - a) / (b - a))), k]);
-      }
-      Object.assign(s, { x: middle(p), seen: t, gap, t });
+      if (!p && t - s.seen <= LOST) return;
+      const [lane, at] = p ? this.touch(s, k, p, t, wide) : [-1, t];
+      if (!p) Object.assign(s, { finger: -1, gap: null }); else Object.assign(s, { x: middle(p), seen: t, t });
+      if (lane !== s.lane) { out.push([at, k, lane]); s.lane = lane; }
     });
-    const events = out.sort((a, b) => a[0] - b[0]).map(([at, k]) => {
-      const mine = [...Array(this.lanes).keys()].reduce((m, l) => m | (l < (this.lanes + 1 >> 1) ? 0 : 1) === k ? m | 1 << l : m, 0), f = this.side[k].finger;
-      this.held = this.held & ~mine | (f >= 0 ? 1 << laneOf(k, f, this.lanes) : 0);
+    const events = out.sort((a, b) => a[0] - b[0]).map(([at, k, lane]) => {
+      this.now[k] = lane;
+      this.held = this.now.reduce((m, l) => l < 0 ? m : m | 1 << l, 0);
       return { t: at, held: this.held };
     });
     const both = this.side.every(s => s.points && s.points[12][1] < HIGH && open(s.points, wide));

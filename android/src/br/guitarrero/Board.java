@@ -31,6 +31,7 @@ final class Board {
     String mask = "";                                       // rosto do filtro de agora
     Mate mate;
     volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
+    String[] letters;                                       // em Libras, a letra de cada pista
     float[][] pads = {};                                    // x, y, raio, um por pista
 
     // O que a pessoa liga e desliga na tela Opções
@@ -368,6 +369,7 @@ final class Board {
         hud.draw(p, now, len, mate, showBar, touch || pins, pins, fall, open, t);
         if (!words) return;
         controls(p, now, touch);                            // por cima da cortina
+        if (letters != null && now < 6000) for (int l = 0; l < p.lanes; l++) a.text(letters[l], laneX(l, p.lanes), SY + 24, 16, 0xffffe6b0, 0, true, true);      // na outra fonte o U é igual ao V
         if (talk != null) { float x = talkX(), y = talkY(); a.circle(x, y, 21, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", x, y, 13, Art.CREAM, 0, false, false); a.face(mask, x - 19, maskY() - 19, 38); }
         words(p, now, t);
     }

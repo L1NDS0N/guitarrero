@@ -15,8 +15,40 @@ final class HandCheck {
 
     static void all(File script) throws Exception {
         air(new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8")));
-        for (float vw : new float[] {640, 800}) screens(vw);
+        signs(new JSONArray(new String(Files.readAllBytes(new File(script.getParentFile(), "libras.json").toPath()), "UTF-8")));
+        for (float vw : new float[] {640, 800}) { screens(vw); libras(vw); }
         System.out.println("  ok   mão: botões, câmera negada, espera, partida, pausa com a câmera caída, recorde à parte e câmera solta");
+        System.out.println("  ok   Libras: escolinha antes da música, letras aprendidas, sinal da vez, partida com 6 pistas e recorde à parte");
+    }
+
+    private static final Rules.Events DEAF = new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } };
+
+    /** As notas em sinais, o sinal da vez e a partida: iguais em libras.js e Libras. */
+    private static void signs(JSONArray all) {
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject o = all.getJSONObject(i);
+            JSONArray n = o.getJSONArray("all"), want = o.getJSONArray("want"), steps = o.getJSONArray("steps"), k = o.getJSONArray("known");
+            Rules.Note[] notes = new Rules.Note[n.length()];
+            for (int j = 0; j < notes.length; j++) { JSONArray a = n.getJSONArray(j); notes[j] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
+            int[] beats = new int[o.getJSONArray("beats").length()], known = new int[k.length()];
+            boolean[] bar = new boolean[beats.length];
+            for (int j = 0; j < beats.length; j++) beats[j] = o.getJSONArray("beats").getInt(j);
+            for (Object b : o.getJSONArray("bars")) bar[(Integer) b] = true;
+            for (int j = 0; j < known.length; j++) known[j] = k.getInt(j);
+            must(o.getInt("late") == Libras.LATE && new JSONArray(Libras.KEYS).similar(o.getJSONArray("keys")), "letras ou espera diferentes");
+            Rules r = new Rules(Libras.signChart(notes, beats, bar, o.getInt("diff"), known), o.getInt("diff"), 6, false, null, DEAF);
+            r.late = Libras.LATE;
+            must(r.notes.length == want.length(), "sinais do roteiro " + i + ": " + r.notes.length + " x " + want.length());
+            for (int j = 0; j < r.notes.length; j++) must(r.notes[j].ms == want.getJSONArray(j).getInt(0) && r.notes[j].mask == want.getJSONArray(j).getInt(1), "sinal " + j + " do roteiro " + i);
+            for (int j = 0; j < steps.length(); j++) {
+                JSONArray s = steps.getJSONArray(j);
+                int held = s.getInt(1), due = Libras.due(r, s.getDouble(0), held);
+                r.step(s.getDouble(0), held, due);
+                double[] now = {due, Libras.next(r), r.hits, r.misses, r.combo, r.score, r.rock, r.mult()};
+                for (int x = 0; x < now.length; x++) must(Math.abs(now[x] - s.getDouble(x + 2)) < 1e-6, "Libras, roteiro " + i + " passo " + j + " campo " + x + ": " + now[x] + " x " + s.getDouble(x + 2));
+            }
+        }
+        System.out.println("  ok   Libras: igual à web em " + all.length() + " roteiros");
     }
 
     /** Beliscões que chegam atrasados, iguais em air.js e Air, e a partida que sai deles. */
@@ -29,7 +61,7 @@ final class HandCheck {
             Thumbs.air(notes, o.getInt("lanes"), o.getInt("diff"));
             JSONArray cut = o.getJSONArray("cut");
             for (int k = 0; k < notes.length; k++) must(notes[k].pull == null && notes[k].mask == cut.getJSONArray(k).getInt(0) && notes[k].sus == cut.getJSONArray(k).getInt(1) && notes[k].worth == cut.getJSONArray(k).getInt(2), "nota " + k + " do roteiro " + i);
-            Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), false, null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
+            Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), false, null, DEAF);
             Air a = new Air(o.getDouble("lag"), o.getDouble("fix"));
             for (int k = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k), put = s.getJSONArray(1), want = s.getJSONArray(3);
@@ -88,7 +120,7 @@ final class HandCheck {
         must(w.last().getString("k").equals("abrir") && w.last().getInt("lanes") == 5 && !w.last().getBoolean("on") && w.how == Hand.FULL, "pedido de abrir: " + w.asked);
         w.say("salvar", "on", true, "fix", 12);
         w.say("sair"); p.step(16);
-        must("1 12".equals(prefs.get("mao")) && w.how == Hand.AWAY && !w.shut, "ligada e guardada: " + prefs);
+        must("1 12 pinca 0".equals(prefs.get("mao")) && w.how == Hand.AWAY && !w.shut, "ligada e guardada: " + prefs);
         p.shot("mao-musicas" + tail);
 
         p.tap(play, 333);                                    // Tocar: a música espera a câmera
@@ -151,8 +183,11 @@ final class HandCheck {
         must(p.g.screen == Game.Screen.SONGS && !again.shut, "nas músicas a câmera espera: " + p.g.screen);
         for (int i = 0; i < 62; i++) p.step(1000);
         must(again.shut, "um minuto sem uso solta a câmera");
-        p.tap(hx, hy);
-        must("0 12".equals(prefs.get("mao")), "desligar na tela de músicas: " + prefs);
+        p.tap(hx, hy); p.step(16);
+        again = p.page0;
+        must(p.g.hand.adjusting && again.how == Hand.FULL, "ligada, o botão das músicas abre o ajuste");
+        again.say("pronto"); again.say("salvar", "on", false, "fix", 12); again.say("sair"); p.step(16); p.step(16);
+        must("0 12 pinca 0".equals(prefs.get("mao")) && again.shut, "desligar solta a câmera: " + prefs);
 
         prefs.put("mao", "1 0");
         Check.Phone.camera = true; p = new Check.Phone(vw, prefs, null, true); Check.Phone.camera = false;
@@ -176,5 +211,71 @@ final class HandCheck {
         p.shot("mao-opcoes" + tail);
         p.tap(vw / 2 + 100, 7 + 94 + 20);
         must(p.g.hand.adjusting, "o botão das opções abre a tela da câmera");
+    }
+
+    /** Quem escolhe Libras: primeiro a escolinha, depois um sinal por compasso. */
+    private static void libras(float vw) throws Exception {
+        Map<String, String> prefs = new HashMap<>();
+        prefs.put("lanes", "5"); prefs.put("mao", "1 12");   // guardado antes de Libras existir
+        Check.Phone.camera = true;
+        Check.Phone p = new Check.Phone(vw, prefs, null, true);
+        Check.Phone.camera = false;
+        String tail = "-" + (int) vw;
+        float x = (vw - 480) / 2 + 12 * 0.9375f + 11.25f, side = (vw - 480) / 2 + 332 * 0.9375f, hx = side + 80, hy = 278, play = side + 40;
+        p.step(16); p.tap(x + 60, 87 + 15); p.tap(hx, hy);
+        Page w = p.page0;
+        w.say("pronto"); p.step(16);
+        must(w.last().getString("mode").equals("pinca") && w.last().getJSONArray("known").length() == 0 && w.last().getBoolean("on") && w.last().getInt("fix") == 12, "o que estava guardado vale: " + w.asked);
+        w.say("modo", "mode", "libras"); w.say("sair"); p.step(16);
+        must("1 12 libras 0".equals(prefs.get("mao")), "jeito guardado: " + prefs);
+        p.tap(play, 333); p.step(16);
+        must(p.g.screen == Game.Screen.SONGS && p.g.hand.adjusting && w.how == Hand.FULL && w.last().getString("k").equals("abrir") && w.last().getString("mode").equals("libras"), "sem letra nenhuma, Tocar leva à escolinha: " + p.g.screen);
+        w.say("aprendeu", "known", new JSONArray("[3]")); w.say("sair"); p.step(16); p.tap(play, 333);
+        must(p.g.hand.adjusting && w.last().getJSONArray("known").toString().equals("[3]"), "uma letra ainda não basta");
+        w.say("aprendeu", "known", new JSONArray("[0,3,4]")); w.say("sair"); p.step(16);
+        must("1 12 libras 25".equals(prefs.get("mao")), "letras guardadas: " + prefs);
+        p.shot("libras-musicas" + tail);
+        prefs.put("diff", "2");
+        Check.Phone.camera = true; p = new Check.Phone(vw, prefs, null, true); Check.Phone.camera = false;      // outra visita, no Difícil: há sinais das duas mãos
+        p.step(16); p.tap(x + 60, 87 + 15); p.tap(play, 333);
+        w = p.page0; w.say("pronto");
+        must(w.last().getString("k").equals("tocar") && w.last().getString("mode").equals("libras"), "pedido de tocar: " + w.asked);
+        w.open();
+        final Check.Phone q = p;
+        p.until(() -> q.g.screen == Game.Screen.PLAY, 16, "partida em Libras");
+        must(p.g.rules.lanes == 6 && p.g.rules.late == Libras.LATE, "seis pistas: " + p.g.rules.lanes);
+        int two = 0;
+        for (Rules.Note n : p.g.rules.notes) { must((n.mask & ~25) == 0 && n.sus == 0 && n.pull == null, "só as letras aprendidas"); two += Integer.bitCount(n.mask) - 1; }
+        must(two > 0, "nenhum sinal das duas mãos");
+        while (p.snd.pos < p.g.rules.notes[0].ms - 300) p.step(16);
+        must(w.last().getString("k").equals("vez") && w.last().getInt("mask") == p.g.rules.notes[0].mask, "o próximo sinal vai para o quadrinho: " + w.last());
+        p.shot("libras-partida" + tail);
+        List<Integer> told = new ArrayList<>(), due = new ArrayList<>();
+        int held = 0;
+        while (p.g.screen == Game.Screen.PLAY && p.g.rules.first < p.g.rules.notes.length) {       // a mão já fica pronta para o sinal que o quadrinho mostra
+            int want = w.last().getString("k").equals("vez") ? w.last().getInt("mask") : held;
+            if (want != 0 && want != held) w.say("e", "age", 200, "held", held = want);
+            p.step(16);
+        }
+        must(p.g.rules.hits == p.g.rules.notes.length && p.g.rules.misses == 0, "sinais: " + p.g.rules.hits + " de " + p.g.rules.notes.length + ", erros " + p.g.rules.misses);
+        for (JSONObject o : w.asked) if (o.getString("k").equals("vez")) told.add(o.getInt("mask"));
+        for (Rules.Note n : p.g.rules.notes) due.add(n.mask);
+        due.add(0);
+        must(told.equals(due), "um aviso por sinal, e só quando muda: " + told.size() + " x " + due.size());
+        while (p.g.screen == Game.Screen.PLAY) p.step(16);
+        must(p.g.screen == Game.Screen.END && prefs.containsKey("best2/" + p.g.song.map() + "/2/5/libras"), "recorde à parte: " + prefs.keySet());
+        p.step(16);
+        p.tap(vw / 2 + 189, 319);                        // Tocar de novo
+        w.open(); p.step(16);
+        must(p.g.screen == Game.Screen.PLAY && p.g.rules.lanes == 6 && p.g.rules.notes.length == due.size() - 1, "de novo: " + p.g.screen);
+        p.g.key(Game.Key.BACK); p.step(16); p.step(16);
+        p.tap(vw / 2 - 30, (360 - 286) / 2f + 14 + 228);     // Sair
+
+        p.tap(play, 333);                                    // a câmera não abre, e a pessoa segue sem a mão: voltam as cordas dela
+        w.say("aberta", "n", w.last().getInt("n"), "ok", false, "why", "Não achei uma câmera neste aparelho.");
+        for (int i = 0; i < 40; i++) { p.step(16); Thread.sleep(3); }
+        p.tap(vw / 2 + 110, 95 + 129);
+        p.until(() -> q.g.screen == Game.Screen.PLAY, 16, "tocar sem a mão");
+        must(p.g.rules.lanes == 5 && p.g.rules.late == Rules.WINDOW && p.g.board.letters == null && p.g.rules.notes.length > due.size(), "sem a mão, a música inteira em 5 cordas");
     }
 }

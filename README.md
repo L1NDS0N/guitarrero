@@ -147,6 +147,7 @@ com **Iguais**, vale para as duas a de quem criou a sala.
 - **Duelo:** cada frase de estrela vira feitiço: Breu no Quintal esconde a esteira, Corda Arrebentada mata uma trilha até
   você bater nela cinco vezes, e o Susto do Lobisomem sacode as notas
 - **Lista de salas:** quem cria escolhe entre "Só com o código" e "Qualquer pessoa"; em **Ver salas**, a pública se entra num toque e a privada pede as letras. Com quem veio da lista, a voz e o envio de músicas só ligam quando os dois tocam em Voz
+- **Memes:** em **Memes**, na sala e na partida, mande um som do [MyInstants](https://www.myinstants.com) para quem está com você. Cada aparelho toca direto do site, por até 8 segundos; na primeira vez o jogo pergunta se você quer receber, e o som para num toque. **Receber memes** e **Mandar memes** ficam em Opções
 - **Ranking:** os dez melhores de cada música, dificuldade e número de trilhas
 
 | Dupla | Duelo |

@@ -82,11 +82,11 @@ final class Duo {
     }
 
     /** O nome de cada um pendurado em cima do seu músico, com a cor da pessoa. Fica abaixo dos acordes e da letra; com os botões na tela, à direita da placa da outra pessoa. */
-    void draw(Art a, Hud hud, boolean thumbs, float fall) {
+    void draw(Art a, Hud hud, boolean thumbs, float fall, float vw) {
         float up = -(1 - Hud.soft(fall)) * 260, w = 74, h = w * 22 / 76;
         for (int k = 0; k < 2; k++) {
             int at = Cena.tag_at() + k * 8;
-            float x = Math.max(thumbs ? 164 + w / 2 : 0, Cena.M.getFloat(at) * 640 / 683), l = x - w / 2, y = Math.max(61, Cena.M.getFloat(at + 4) * 1.5f - h - 2) + up;
+            float x = Math.min(vw - 138 - w / 2, Math.max(thumbs ? 164 + w / 2 : 0, Cena.M.getFloat(at) * 640 / 683)), l = x - w / 2, y = Math.max(61, Cena.M.getFloat(at + 4) * 1.5f - h - 2) + up;
             hud.rope(l + w * 0.14f, 28, l + w * 0.14f, y + 3, 1.6f); hud.rope(l + w * 0.86f, 28, l + w * 0.86f, y + 3, 1.6f);
             a.bit("SCORE", l, y, w, h);
             a.painted(name[k], x, y + w * 0.13f, 13, w * 0.86f, 0xffffecc4, 0, false);

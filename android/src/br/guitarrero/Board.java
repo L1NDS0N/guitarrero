@@ -348,7 +348,7 @@ final class Board {
         hud.still = still;
         hud.props.step(now, p, calm);
         hud.draw(p, now, len, mate, showBar, touch, fall, open, t);
-        if (duo != null && fall > 0) duo.draw(a, hud, touch, fall);
+        if (duo != null && fall > 0) duo.draw(a, hud, touch, fall, vw);
         if (!words) return;
         controls(p, now, touch);                            // por cima da cortina
         if (talk != null) { a.circle(vw - TALK_X, TALK_Y, 21, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", vw - TALK_X, TALK_Y, 13, Art.CREAM, 0, false, false); a.face(mask, vw - TALK_X - 19, MASK_Y - 19, 38); }

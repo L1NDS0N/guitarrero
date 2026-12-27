@@ -14,7 +14,7 @@ import org.json.JSONObject;
  * Nada é pedido ao site enquanto a pessoa não abre a lista ou não aceita receber; nada daqui encosta no relógio da música nem espera no desenho.
  */
 final class MemeScreen {
-    static final int X = 126, Y = 77, R = 18;               // o botão na partida, a contar da direita: entre o de falar e o trapézio
+    static final int X = 114, Y = 77, R = 18;               // o botão na partida, a contar da direita: entre o de falar e o trapézio
     static final int LEFT = 238, TOP = 98, W = 146, ROW = 32;       // a listinha, embaixo dele: fora da esteira e acima dos botões de tocar
     private static final int ROWS = 5, OPEN = 7000, FADE = 4000;
     private static final String[] TABS = {"Em alta", "Buscar", "Favoritos", "Recentes"};

@@ -145,10 +145,10 @@ final class Rival {
     float plateX(float x, float vw) { return !on() || spot == null ? x : (float) Math.min(spot[2] - 50, vw - 290); }
     float plateY(float y) { return !on() || spot == null ? y : 113; }
 
-    /** Embaixo da placa em (x, y), ou ao lado. low: quanto a de lado ainda tem de subir, na entrada; tall: a altura que há para a compacta; t: hora da tela. */
-    void draw(Art a, float x, float y, float low, float tall, long t) {
+    /** Embaixo da placa em (x, y), ou ao lado. low: quanto a de lado ainda tem de subir, na entrada; tall e wide: a altura e a largura que há para a compacta; t: hora da tela. */
+    void draw(Art a, float x, float y, float low, float tall, float wide, long t) {
         if (!on() || play == null) return;
-        s = (float) (spot != null ? spot[0] : small(lanes, tall));
+        s = (float) (spot != null ? spot[0] : Math.min(small(lanes, tall), (wide - 2) * NEAR / 2 / rim(lanes)));
         float w = (float) (2 * rim(lanes) / NEAR * s) + 2, h = (float) (TALL * s) + 1;
         int pw = (int) Math.ceil(w * K), ph = (int) Math.ceil(h * K);
         boolean fresh = img == null || img.getWidth() != pw || img.getHeight() != ph;
@@ -167,10 +167,10 @@ final class Rival {
             return;
         }
         float top = y + 45, high = HEAD + h + 2;
-        a.rect(x + 1, top, 98, high, 0xe00a060e);
-        a.image(img, x + 50 - w / 2, top + HEAD, w, h, 255);
-        a.rect(x, top, 2, high + 2, 0xff8a5a34); a.rect(x + 98, top, 2, high + 2, 0xff8a5a34); a.rect(x, top + high, 100, 2, 0xff8a5a34);
-        a.painted(part, x + 5, top + 6.5f, 9.5f, 0, 0xffffe6b0, -1, false); a.painted(diff, x + 95, top + 6.5f, 9.5f, 0, 0xffffd8a0, 1, false);
+        a.rect(x + 1, top, wide - 2, high, 0xe00a060e);
+        a.image(img, x + wide / 2 - w / 2, top + HEAD, w, h, 255);
+        a.rect(x, top, 2, high + 2, 0xff8a5a34); a.rect(x + wide - 2, top, 2, high + 2, 0xff8a5a34); a.rect(x, top + high, wide, 2, 0xff8a5a34);
+        a.painted(part, x + 5, top + 6.5f, 9.5f, 0, 0xffffe6b0, -1, false); a.painted(diff, x + wide - 5, top + 6.5f, 9.5f, 0, 0xffffd8a0, 1, false);
     }
 
     private float y(double z) { return (float) (HY + FAR / z - TOP) * s; }

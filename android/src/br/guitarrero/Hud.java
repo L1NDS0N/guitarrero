@@ -317,7 +317,7 @@ final class Hud {
                 if (r != null) {
                     x = r.plateX(x, vw); y = r.plateY(y);
                     if (r.on() && r.spot != null) for (int k = 16; k < 100; k += 68) rope(x + k, 28, x + k, y + 4 + up, 1.6f);      // ao lado, a placa pende da verga
-                    r.draw(a, x, y + up, (1 - soft(fall)) * 130, thumbs ? 84 : 64, t);
+                    r.draw(a, x, y + up, (1 - soft(fall)) * 130, thumbs ? 84 : 64, thumbs && vw < 700 ? 82 : 100, t);
                 }
                 mate(p, mate, x, y + up, 100, t);
             }

@@ -489,7 +489,7 @@ static void pose(int i, int inst, int ph) {
 		P.mouth = clampi(1700 + tug(q * 2 + i * 200) + isin(q * 3) / 4, 0, 4096);
 	if (fry && !i) {                           // frita: ora olha a mão no braço do violão, ora joga a cabeça para trás; joelho dobrado, um pé à frente
 		int up = (4096 + tug(S->beat / 8 + 3000)) >> 1;
-		P.nod += ((up * 1000 >> 12) - 460) * fry >> 12; P.look -= ((4096 - up) * 420 >> 12) * fry >> 12;
+		P.nod += ((up * 1000 >> 12) - 460) * fry >> 12; P.look -= ((4096 - up) * 200 >> 12) * fry >> 12;
 		P.nod += (tug(S->beat) * 240 >> 12) * fry >> 12; P.dip += (16 + (tug(S->beat - 400) * 9 >> 12)) * fry >> 12; P.stride = 34 * fry >> 12; P.twist += (tug(S->beat / 4) * 130 >> 12) * fry >> 12;
 		P.hop = P.hop * (4096 - fry) >> 12; P.x = 60 * fry >> 12; P.z = -70 * fry >> 12;
 	} else if (i) P.look += toward[i] * (fry > loose ? fry : loose) >> 12;
@@ -1014,7 +1014,7 @@ static void actor(const Actor *a, int idx) {
 	int strum = S->playing && !P.sip ? tug(ph * 2) * 24 >> 12 : 0, fast = idx ? 0 : fry;
 	strum += ((isin(ph * 12) * 16 >> 12) - strum) * fast >> 12;
 	if (a->inst >= 0) {
-		int mid = (hip + sh) / 2 + 22 - (fast * 20 >> 12), tilt = 330 + (tug(ph / 2) * 40 >> 12) + (fast * (150 + (tug(S->beat / 8 + 3000) * 140 >> 12)) >> 12);
+		int mid = (hip + sh) / 2 + 22 - (fast * 20 >> 12), tilt = 330 + (tug(ph / 2) * 40 >> 12) + (fast * (110 + (tug(S->beat / 8 + 3000) * 120 >> 12)) >> 12);
 		int k = idx ? 0 : loose;               // tirando o violão, os braços vão com ele até o chão
 		if (k < 4096) axe(a, -92 * k >> 12, mid + ((-104 - mid) * k >> 12), tilt + ((930 - tilt) * k >> 12), 96 * k >> 12, k > 2000 ? 3 : -5);
 		// A mão da batida vai por cima da caixa; a outra vem por trás do braço e fecha os dedos na frente

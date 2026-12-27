@@ -28,6 +28,7 @@ final class CrowdCheck {
                 for (int i = 0; i < r.length(); i++) bar[r.getInt(i)] = true;
                 Moons.orbit(notes, beats, bar, o.getInt("lanes"));
             }
+            if (t.getBoolean("split") && o.getInt("diff") > 1) { Thumbs.glides(notes, o.getInt("lanes")); Thumbs.ties(notes, o.getInt("lanes")); }
         }
         return new Rules(notes, o.getInt("diff"), o.getInt("lanes"), false, o.isNull("mode") ? null : o.getString("mode"), QUIET);
     }

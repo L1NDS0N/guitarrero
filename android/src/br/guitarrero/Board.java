@@ -182,6 +182,36 @@ final class Board {
         if (on) ember.fire(cx + (b.got >= 0 ? x1 : x0 + (x1 - x0) * glideAt(b, now)), SY - 16, lw * 0.8f, now, blue, still, 1, 5);      // onde o dedo deve estar agora
     }
 
+    /** Corda torcida, um claro e um escuro, com p de pontos x, y. */
+    private void rope(float[] p, float w, float al) {
+        int n = p.length / 2 - 1;
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < n; i++) a.line(p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3], (pass == 0 ? 9 : 6) * w + 0.6f, pass == 0 ? Art.alpha(0x10080a, 0.8f * al) : Art.alpha(i % 2 == 0 ? 0xb4702c : 0xffcf78, al));
+    }
+    /** Ligadas: a corda de cordel que une os dois pinos, um em cada mão, e a fita de quem fica segurado. No pull-off, a barra no fim da fita é a hora de soltar. b: a segunda nota. */
+    private void tie(Rules.Note b, double now, double appr, int n, int lw, float zNear, float zFar, int c0, int c1, boolean blue) {
+        Rules.Note o = b.from;
+        boolean on = o.st == 1 && !b.cut, cut = b.cut || b.st == 2, flat = b.tie == Thumbs.PULL;
+        float x0 = (Thumbs.source(b) - (n - 1) / 2f) * lw, x1 = (Thumbs.lane(b) - (n - 1) / 2f) * lw, end = zAt((b.ms - now) / appr), z0 = Math.max(on ? 1 : zNear, zAt((o.ms - now) / appr)), z1 = Math.min(zFar, end);
+        float dim = cut ? 0.35f : 1, al = Math.min(1, (zFar - z0) * 1.6f) * dim;
+        if (cut) c0 = c1 = 0x5a5458;
+        for (int k = 0; k < (flat ? 2 : 1) && z1 > z0; k++) {
+            float x = k == 0 ? x0 : x1;
+            if (on) trap(x - 17, x + 17, z0, z1, Art.alpha(k == 0 ? c0 : c1, 0.3f));
+            ribbon(x, z0, z1, k == 0 ? c0 : c1, al);
+        }
+        if (flat && end > zNear && end < zFar) {
+            float t = 0.05f * z1, r = lw * 0.44f;
+            if (b.sus > 0) ribbon(x1, z1, Math.min(zFar, zAt((b.ms + b.sus - now) / appr)), c1, 0.9f * dim);
+            trap(x0 - r - 2, x0 + r + 2, z1 - t * 0.6f, z1 + t * 1.6f, Art.alpha(0x10080a, 0.85f * dim)); trap(x0 - r, x0 + r, z1, z1 + t, Art.alpha(c0, dim)); trap(x0 - r, x0 + r, z1 + t * 0.3f, z1 + t * 0.6f, Art.alpha(0xffffff, 0.85f * dim));
+        }
+        if (!flat || !on) {
+            float[] p = new float[34];
+            for (int i = 0; i <= 16; i++) { float k = i / 16f, z = z0 + ((flat ? z0 : z1) - z0) * k; p[i * 2] = cx + (x0 + (x1 - x0) * k) / z; p[i * 2 + 1] = yAt(z) - (10 + (float) Math.sin(Math.PI * k) * (flat ? 16 : 30)) / z; }
+            rope(p, 1 / z0, al);
+        }
+        if (on) { ember.fire(cx + x0, SY - 16, lw * 0.7f, now, blue, still, 1, 4); if (flat) ember.fire(cx + x1, SY - 16, lw * 0.7f, now + 200, blue, still, 1, 4); }
+    }
+
     /** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
     static double ahead(int diff, float speed) { return Rules.APPROACH[diff] / speed; }
     void draw(Rules p, Library.Chart ch, double now, float speed) {
@@ -243,11 +273,13 @@ final class Board {
         for (int i = end - 1; i >= p.first; i--) {          // de trás para a frente
             Rules.Note o = p.notes[i];
             if (o.st == 1 || o.st == 3) continue;
-            if (o.from != null && o.from.st != 2) { glide(o, now, appr, n, lw, zNear, zFar, p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o.from)]], p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o)]], p.spOn); continue; }
+            if (o.tie > 0 && o.from.st != 2) { tie(o, now, appr, n, lw, zNear, zFar, p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.source(o)]], p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o)]], p.spOn); if (o.tie == Thumbs.PULL) continue; }
+            if (o.tie == 0 && o.from != null && o.from.st != 2) { glide(o, now, appr, n, lw, zNear, zFar, p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o.from)]], p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o)]], p.spOn); continue; }
             float z = zAt((o.ms - now) / appr), al = Math.min(1, (zFar - z) * 1.6f);
             if (z > zFar) continue;
-            boolean dead = o.st == 2, hopo = (o.flags & Rules.HOPO) != 0, sp = (o.flags & Rules.SP) != 0;
+            boolean dead = o.st == 2, sp = (o.flags & Rules.SP) != 0;
             for (int l = 0; l < n; l++) if ((o.mask >> l & 1) != 0) {
+                boolean hopo = (o.flags & Rules.HOPO) != 0 || o.tie == Thumbs.HAMMER || o.to != null && o.to.tie == Thumbs.PULL && (o.to.mask >> l & 1) != 0;
                 float mid = (l - (n - 1) / 2f) * lw;
                 int col = dead ? 0x5a5458 : p.spOn ? 0x5ad2ff : COLOR[pick[l]];
                 if (o.sus > 0 && (dead || o.to == null)) {
@@ -346,8 +378,17 @@ final class Board {
         Rules.Note g = p.glide;
         for (int i = p.first; touch && g == null && i < Math.min(p.notes.length, p.first + 3); i++) if (p.notes[i].to != null && p.notes[i].st == 0 && p.notes[i].ms - now < 700) g = p.notes[i].to;
         if (!touch || g == null) return;                    // slide: o caminho de um botão ao outro, com o anel na chegada
-        float[] b = pads[Thumbs.lane(g.from)], e = pads[Thumbs.lane(g)];
-        int from = COLOR[PICK[idx(p.lanes)][Thumbs.lane(g.from)]], to = COLOR[PICK[idx(p.lanes)][Thumbs.lane(g)]];
+        float[] b = pads[Thumbs.source(g)], e = pads[Thumbs.lane(g)];
+        int from = COLOR[PICK[idx(p.lanes)][Thumbs.source(g)]], to = COLOR[PICK[idx(p.lanes)][Thumbs.lane(g)]];
+        if (g.tie > 0) {                                    // ligada: o aro que fecha é a hora de bater; o que abre, a de soltar
+            double left = (g.ms - now) / (g.ms - g.from.ms);
+            boolean mine = p.glide == g, two = g.tie == Thumbs.PULL;
+            float k = (float) Math.min(1, Math.max(0, left));
+            if (mine && two) hoop(b[0], b[1], b[2] * (1.5f - 0.45f * k), 1, 1.2f, from, 0.35f + 0.65f * (1 - k));
+            else hoop(b[0], b[1], b[2] * 1.04f, 1, 1.2f, from, 1);
+            if (mine && !two) hoop(e[0], e[1], e[2] * (1.04f + 0.6f * k), 1, 1.2f, to, 1); else if (two) hoop(e[0], e[1], e[2] * 1.04f, 1, 1.2f, to, 1);
+            return;
+        }
         for (int pass = 0; pass < 2; pass++) for (int i = 0; i <= 24; i++) {      // engorda no caminho: sai fina de baixo do dedo e chega larga
             float k = i / 24f, r = (2.5f + 5.5f * k) + (pass == 0 ? 3 : 0);
             a.circle(b[0] + (e[0] - b[0]) * k, b[1] + (e[1] - b[1]) * k, r, pass == 0 ? 0xff10080a : 0xff000000 | mix(from, to, k));

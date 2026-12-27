@@ -211,6 +211,7 @@ final class Stands {
         Rules.Note[] notes = g.song.root == null ? Library.Chart.notes(own, diff, r.lanes) : g.chart.notes(diff, r.lanes);
         if ((k & 1) != 0) Thumbs.fit(notes, r.lanes, diff, (k & 2) != 0, (k & 4) != 0);
         if ((k & 11) == 11 && diff > 1) Moons.orbit(notes, g.chart.beats, g.chart.bar, r.lanes);
+        if ((k & 3) == 3 && diff > 1) { Thumbs.glides(notes, r.lanes); Thumbs.ties(notes, r.lanes); }
         return r.plays[i] = new Rules(notes, diff, r.lanes, false, r.mode, new Rules.Events() {
             private boolean live() { return i == eye && r.plays[i] != null && now - r.plays[i].now < FRESH; }      // nem da outra pessoa, nem de antes de eu chegar
             public void hit() { if (live()) g.snd.duck(false); }

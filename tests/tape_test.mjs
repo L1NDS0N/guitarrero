@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import { Play, POWERS } from '../web/js/game.js';
 import { Tape, Feed, WAIT, LOT, HIT, SOFT, HURT, SCORE, ROCK } from '../web/js/tape.js';
-import { sideOf } from '../web/js/thumbs.js';
+import { sideOf, source, PULL } from '../web/js/thumbs.js';
 import { Log, feed, CHUNK } from '../server/crowd.js';
 
 let seed = 88;
@@ -27,8 +27,10 @@ function perform(chart, { diff, lanes, mode, how, touch, off = 0, hurts = 0 }, e
     up = up.filter(u => u[0] > t || (held &= ~u[1], false));
     while (i < p.notes.length && p.notes[i].ms + late[i] <= t) {
       const n = p.notes[i], drag = n.moon ? t + 300 + rnd() * 500 : n.pull ? t + 20 + rnd() * 500 : 0;
+      if (n.tie === PULL && n.from.st === 1) { i++; continue; }      // no pull-off a segunda nota soa ao soltar a primeira
       down |= press[i];
       if (drag) pulls.push([drag, n.moon ? rnd() < 0.85 ? 1 << 8 + sideOf(31 - Math.clz32(n.mask), lanes) * 2 + n.moon - 1 : 0 : n.pull.reduce((a, d, s) => a | (d && 1 << s * 4 + d - 1), 0) << (rnd() < 0.85 ? 0 : n.pull.some(d => d === 4) ? -1 : 1)]);
+      if (n.to && rnd() < 0.8) { const b = n.to; up.push([b.ms + (b.tie === PULL ? rnd() * 80 - 40 : 90), 1 << source(b)]); if (b.tie === PULL) up.push([b.ms + 90, b.mask]); i++; continue; }      // slide e ligadas: segura até a segunda
       up.push([Math.max(t + 40 + n.sus * rnd() * 1.4, drag + 30), press[i]]); i++;
     }
     if (how === 'ruim' && rnd() < 0.01) down |= 1 << int(lanes);
@@ -53,7 +55,7 @@ const same = (a, b, what) => {
 };
 
 const out = { tapes: [], logs: [] };
-let games = 0, moons = 0, lost = 0, most = 0, sizes = 0, sent = 0;
+let games = 0, moons = 0, ties = 0, lost = 0, most = 0, sizes = 0, sent = 0;
 const HOUSE = '../../../shared/charts/na-gruta-do-rei-da-montanha.json';      // as de teste quase não têm lugar para lua no toque
 for (const f of [...fs.readdirSync(dir), HOUSE]) for (const lanes of LANES) for (const [how, mode] of [['auto', 'dupla'], ['bom', 'duelo'], ['ruim', 'duelo'], ['dedos', 'dupla'], ['ruim', null]]) {
   const chart = JSON.parse(fs.readFileSync(new URL(f, dir))), diff = how === 'dedos' ? f === HOUSE ? 2 + int(2) : int(4) : how === 'auto' ? 3 : int(4), off = rnd() < 0.3 ? int(400) - 200 : 0, col = 3 + LANES.indexOf(lanes);
@@ -94,7 +96,7 @@ for (const f of [...fs.readdirSync(dir), HOUSE]) for (const lanes of LANES) for 
   if (off) for (const n of p.notes) if (n.end) n.end = n.end.map(v => v - off);
   for (const s of seats) { const q = s.f.sum(t); assert.deepStrictEqual([q.score, q.combo], [p.score, p.combo], 'só o placar'); }
   for (const s of seats) same(p, s.play, `${f} ${lanes} ${how} ${mode} desde ${Math.round(s.since)}`);
-  games++; moons += p.notes.filter(n => n.moon && n.st === 1).length; most = Math.max(most, tape.count);
+  games++; moons += p.notes.filter(n => n.moon && n.st === 1).length;  ties += p.notes.filter(n => n.from && n.st === 1).length; most = Math.max(most, tape.count);
   // para o Java: grava os mesmos eventos a partir dos mesmos apertos (sem sorteio) e refaz a partida igual
   if (games % 4 === 0 || touch) {
     const r = new Play(chart, diff, lanes, { mode, touch }), feedAll = new Feed(), want = [];
@@ -104,6 +106,7 @@ for (const f of [...fs.readdirSync(dir), HOUSE]) for (const lanes of LANES) for 
   }
 }
 assert(moons > 5, `só ${moons} luas dadas no toque`);
+assert(ties > 20, `só ${ties} slides e ligadas`);
 assert(sizes < 2048, `lote de ${sizes} bytes não cabe`);
 
 /* o que a sala recusa: tipo, tamanho, ordem e número impossível; e a mesma resposta no Java */
@@ -130,4 +133,4 @@ assert.strictEqual(new Feed().push(1, [0, 0, 0]), false);
 }
 Math.random = real;
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(out));
-console.log(`  ok   plateia: ${games} partidas refeitas nota por nota, até ${most} eventos em lotes de até ${sizes} bytes, com ${lost} quedas e ${moons} luas no toque; ${cases.length} lotes conferidos`);
+console.log(`  ok   plateia: ${games} partidas refeitas nota por nota, até ${most} eventos em lotes de até ${sizes} bytes, com ${lost} quedas, ${moons} luas e ${ties} slides e ligadas no toque; ${cases.length} lotes conferidos`);

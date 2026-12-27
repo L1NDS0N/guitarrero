@@ -256,7 +256,7 @@ public final class Check {
                 for (int k = 0; k < at.length; k++) at[k] = b.getInt(k);
                 for (int k = 0; k < r.length(); k++) bar[r.getInt(k)] = true;
                 Moons.orbit(notes, at, bar, o.getInt("lanes"));
-                Thumbs.glides(notes, o.getInt("lanes"));
+                Thumbs.glides(notes, o.getInt("lanes")); Thumbs.ties(notes, o.getInt("lanes"));
                 for (Rules.Note k : notes) if (k.moon > 0) spun++;
             }
             JSONArray beats = o.getJSONArray("beats"), bars = o.getJSONArray("bars"), wantFelt = o.getJSONArray("felt");
@@ -721,8 +721,9 @@ public final class Check {
         while (p.g.screen == Game.Screen.PLAY) {
             while (next < r.notes.length && r.notes[next].ms <= p.snd.pos) {
                 Rules.Note n = r.notes[next];
-                if (n.from != null) { float[] q = b.pads[Thumbs.lane(n)]; p.g.touch(Thumbs.lane(n.from) + 1, q[0], q[1], 1); }      // slide: o mesmo dedo vai até o vizinho
-                else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l + 1, b.pads[l][0] + 5, b.pads[l][1] - 6, 0); up.add(new int[] {l, n.to != null ? n.to.ms + Math.max(80, n.to.sus - 80) : (int) p.snd.pos + Math.max(40, n.sus - 80)}); }
+                if (n.tie == Thumbs.PULL) up.add(new int[] {Thumbs.source(n), (int) p.snd.pos});      // solta só a primeira; a outra mão já está segurando
+                else if (n.from != null && n.tie == 0) { float[] q = b.pads[Thumbs.lane(n)]; p.g.touch(Thumbs.lane(n.from) + 1, q[0], q[1], 1); }      // slide: o mesmo dedo vai até o vizinho
+                else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l + 1, b.pads[l][0] + 5, b.pads[l][1] - 6, 0); if (n.to == null || n.to.tie != Thumbs.PULL || l != Thumbs.source(n.to)) up.add(new int[] {l, n.to != null ? n.to.ms + Math.max(80, n.to.sus - 80) : (int) p.snd.pos + Math.max(40, n.sus - 80)}); }
                 next++;
             }
             for (int i = up.size() - 1; i >= 0; i--) if (up.get(i)[1] <= p.snd.pos) { p.g.touch(up.get(i)[0] + 1, 0, 0, 2); up.remove(i); }
@@ -771,7 +772,7 @@ public final class Check {
         p.g.chart.notes.put(3, few);
         p.g.restart();
         Rules r = p.g.rules;
-        for (Rules.Note n : r.notes) { n.moon = 0; n.to = n.from = null; }      // só as setas; as luas e os slides têm os seus testes
+        for (Rules.Note n : r.notes) { n.moon = 0; n.to = n.from = null; n.tie = 0; }      // só as setas; as luas e os slides têm os seus testes
         Board b = new Board(null);
         b.size(800, 5);
         int pulls = 0, ways = 0; boolean seen = false;
@@ -909,7 +910,9 @@ public final class Check {
             p.snd.pos += 1; p.t += 1;
             if (next < r.notes.length && p.snd.pos >= r.notes[next].ms + (next % 2 == 0 ? 60 : 30)) {
                 Rules.Note n = r.notes[next++];
-                for (int l = 0; l < 6; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l, b.pads[l][0], b.pads[l][1], 0); p.g.touch(l, 0, 0, 2); }
+                if (n.tie == Thumbs.PULL) { for (int l : new int[] {Thumbs.source(n), Thumbs.lane(n)}) p.g.touch(l, 0, 0, 2); continue; }      // ligada: solta a primeira, e só depois a outra
+                for (int l = 0; l < 6; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l, b.pads[l][0], b.pads[l][1], 0); if (n.to == null) p.g.touch(l, 0, 0, 2); }
+                if (n.tie == Thumbs.HAMMER) p.g.touch(Thumbs.source(n), 0, 0, 2);
             }
             if (i % 125 == 0) p.step(0);
         }

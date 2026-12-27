@@ -109,6 +109,8 @@ Encoste o polegar num dedo. Do meio da esteira para fora, o indicador, o médio 
 Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. A mão é lida no próprio aparelho, pelo
 [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixado na primeira vez (17 MB): a imagem não é gravada nem enviada.
 
+Na aba **Libras**, seis letras do alfabeto manual (V, E, A, U, L e O) são as seis cores. A escolinha ensina uma de cada vez, e a música só pede as que a pessoa já sabe. **Em teste:** falta a revisão de quem usa Libras. Fontes e limites em [docs/libras.md](docs/libras.md).
+
 | No celular, com os dois polegares | Sala na mesma Wi-Fi |
 |---|---|
 | <img src="docs/celular.jpg" alt="Jogo no celular, com botões entalhados nas laterais"> | <img src="docs/sala-wifi.jpg" alt="Sala na Wi-Fi com duas pessoas, música, modo, trilhas e dificuldade"> |

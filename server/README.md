@@ -59,18 +59,18 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | Do jogo | Para quê |
 |---|---|
 | `ping {c}` | acertar o relógio, seis vezes ao conectar e a cada 2 s na sala; volta `pong {c, s}`, com `s` em ms desde 1970 |
-| `create {name, pic?, v?, open?, part?}`, `join {name, room ou id, key?, pic?, v?, part?}`, `leave` | sala; `v: 2` diz que o jogo conhece 3 trilhas e a lista de salas; `open` abre a sala a qualquer pessoa, e `id`, da lista, entra nela sem o código; `part` é o instrumento (`guitarra`, `baixo`...) ou `auto`, em que quem entra fica com o que sobrou; sem ele, guitarra; `name` tem de 2 a 20 letras; `pic` é a chave de um rosto do jogo (`shared/nomes.json`), nunca uma imagem, e volta em cada pessoa de `players`; desconhecida ou ausente, a tela mostra o primeiro; `key` devolve o lugar de quem caiu há menos de 20 s |
-| `rooms` | salas com uma pessoa esperando, no máximo um pedido a cada 0,9 s; volta `rooms` |
+| `create {name, pic?, v?, open?, part?}`, `join {name, room ou id, key?, pic?, v?, part?}`, `leave` | sala; `v: 2` diz que o jogo conhece 3 trilhas e a lista de salas, e `v: 3`, sala com mais de duas pessoas; `open` abre a sala a qualquer pessoa, e `id`, da lista, entra nela sem o código; `part` é o instrumento (`guitarra`, `baixo`...) ou `auto`, em que quem entra fica com o que sobrou; sem ele, guitarra; `name` tem de 2 a 20 letras; `pic` é a chave de um rosto do jogo (`shared/nomes.json`), nunca uma imagem, e volta em cada pessoa de `players`; desconhecida ou ausente, a tela mostra o primeiro; `key` devolve o lugar de quem caiu há menos de 20 s |
+| `rooms` | salas com vaga, no máximo um pedido a cada 0,9 s; volta `rooms` |
 | `near {on}` | em sala aberta pela lista: aceito a ligação direta (voz e envio de músicas). Só abre quando as duas pessoas aceitam |
 | `set {song?, mode?, lanes?, same?, open?}` | só quem criou; `open` troca entre pública e privada; `lanes` 3 só se os dois jogos têm `v: 2`; `same` deixa a dificuldade igual à dela para os dois; `mode` é `dupla` ou `duelo` |
 | `diff {diff}`, `part {part}`, `ready {on}`, `loaded` | dificuldade e instrumento de cada um, pronto, música carregada |
 | `state {n, at, score, combo, mult, rock, swing}` | 10 vezes por segundo, ou 5 com a ligação direta; `n` é a ordem, `at` o tempo da música em ms (os dois opcionais) e `swing` é quanto a pessoa puxou o ponteiro até agora |
 | `cast {power}` | `breu`, `corda` ou `susto`, só no duelo |
 | `end {score, hits, misses, best, failed}` | fim da música |
-| `crowd {on}` | quem joga abre (`true`) ou fecha a plateia; é também como o jogo diz que sabe dela. Sem isso dos dois, ninguém assiste |
+| `stands {on}` | quem joga abre (`true`) ou fecha a plateia; é também como o jogo diz que sabe dela. Sem isso dos dois, ninguém assiste |
 | `ev {n, k, e}` | só com plateia: eventos da partida (`web/js/tape.js`). `n` é o número do primeiro, `e` são três inteiros por evento (hora na música, tipo, valor), até 70 por lote; `k` diz como a tela mudou as notas |
 | `watch {room}` | assistir, sem nome; a conexão só entra e sai (`leave`), com cota de 15 mensagens por segundo |
-| `ice` | pede os endereços de STUN e TURN; só com duas pessoas na sala |
+| `ice` | pede os endereços de STUN e TURN; só em sala de duas pessoas, e com as duas nela |
 | `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`). `oi {on, f}`: `on`, este aparelho ouve; `f`, filtro de voz (0 a 31, opcional) |
 | `begin {song, diff, lanes, part?}`, `score {name, ...}` | partida solo para o ranking; com `part`, o servidor confirma com `begin {part}`, e sem essa resposta o jogo não manda o placar |
 | `top {song, diff, lanes, part?}` | dez primeiros lugares daquele instrumento |
@@ -78,13 +78,15 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 
 | Do servidor | Para quê |
 |---|---|
-| `room {room, you, key, phase, song, mode, lanes, same, open, met, three, players}` | tudo sobre a sala, a cada mudança; `met`: alguém entrou pela lista; `three`: os dois jogos conhecem 3 trilhas; `part` de cada pessoa é o que ela vai tocar nesta música (`load` e `result` também o trazem) |
+| `room {room, you, key, phase, song, mode, lanes, same, open, met, three, size, sizes, players}` | tudo sobre a sala, a cada mudança; `met`: alguém entrou pela lista; `three`: todos os jogos conhecem 3 trilhas; `size`: lugares (2, 3, 4, 6 ou 8, por `set {size}`); `sizes`: os que cabem agora; `part` de cada pessoa é o que ela vai tocar nesta música (`load` e `result` também o trazem) |
+| `crowd {list, team?}` | partida com mais de duas pessoas: o placar de todas numa mensagem só, até 5 vezes por segundo, na ordem de `load.players`; cada uma é `[pontos, multiplicador, ponteiro, como está]` (0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu). Toma o lugar de `state` |
+| `aimed {power, name}` | partida com mais de duas pessoas: quem o meu feitiço pegou (o adversário que está na frente); `hurt` leva o `name` de quem soltou |
 | `rooms {list}` | salas esperando gente; a privada vem sem `id`, e o código nunca vai na lista |
 | `load`, `go {at}` | carregar a música; largada na hora `at` do relógio do servidor |
 | `state`, `team {rock}`, `hurt {power}` | placar da outra pessoa, ponteiro da dupla, feitiço recebido |
 | `ice {turn, servers}`, `rtc` | endereços para a ligação direta; sinalização da outra pessoa |
 | `result`, `left {name}` | resultado, saída |
-| `crowd {n, open, on, next}` | para quem joga: quantos assistem, se está aberta, a escolha desta pessoa, e o próximo evento que a sala espera (depois de uma queda, o jogo recomeça daí) |
+| `stands {n, open, on, next}` | para quem joga: quantos assistem, se está aberta, a escolha desta pessoa, e o próximo evento que a sala espera (depois de uma queda, o jogo recomeça daí) |
 | `seat {phase, song, mode, lanes, n, at?, players}` | para quem assiste: a sala vista de fora, sem código, chave nem endereço |
 | `tape {at, who, k, n, e}`, `final`, `out {why}` | para quem assiste: eventos de cada pessoa, na ordem e desde o começo; resultado; a plateia fechou ou a sala acabou |
 | `rank {place}`, `top {list}`, `err {code, text}` | ranking e recusas |
@@ -99,7 +101,7 @@ ordem nem retransmissão, em uma linha: `n,at,score,combo,mult,rock`.
 Quem assiste refaz a partida no próprio aparelho, cerca de 2 s depois, a partir dos eventos de quem joga: a música e as notas nunca passam por aqui.
 Só anda o que muda (`crowd.js`): sem plateia, quem joga não manda evento nenhum. Cada evento é conferido (tipo, ordem, hora, nota que existe e que só se
 resolve uma vez). A entrega sai em lotes a cada 200 ms, depois do placar de quem joga, e quem tem a ligação lenta espera, sem segurar os outros.
-Limites: 20 pessoas por sala, 300 no servidor inteiro; na sala da Wi-Fi, 6. Depois de 5 códigos errados a conexão fecha.
+Só sala de duas pessoas tem plateia. Limites: 20 pessoas por sala, 300 no servidor inteiro; na sala da Wi-Fi, 6. Depois de 5 códigos errados a conexão fecha.
 
 ## Conta sem senha
 

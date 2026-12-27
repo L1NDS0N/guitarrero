@@ -60,7 +60,7 @@ final class Stands {
     void end(Rules r) { if (r.tape != null) for (JSONObject m : r.tape.end(r)) g.net.send(m); }
     /** Na sala: quantos assistem, e abrir ou fechar. Sala antiga não tem. */
     void button(float x, float y) {
-        if (told) g.button(n > 0 ? n + " assistindo" : open ? "Plateia aberta" : "Plateia fechada", x, y, 132, 30, false, false, () -> g.net.send(Online.msg("crowd", "on", !on)));
+        if (told && g.room.optInt("size", 2) < 3) g.button(n > 0 ? n + " assistindo" : open ? "Plateia aberta" : "Plateia fechada", x, y, 132, 30, false, false, () -> g.net.send(Online.msg("stands", "on", !on)));
     }
     /** No meio da música, com gente assistindo. */
     void tag(long t) {
@@ -72,7 +72,7 @@ final class Stands {
     /** Dois toques no aviso fecham a plateia: um só pode ser dedo solto. */
     boolean tap(float x, float y, long t) {
         if (n == 0 || x < TAG_X - 4 || x > TAG_X + TAG_W + 4 || y < TAG_Y - 6 || y > TAG_Y + TAG_H + 10) return false;
-        if (t - sure < SURE) { g.net.send(Online.msg("crowd", "on", false)); sure = -SURE; } else sure = t;
+        if (t - sure < SURE) { g.net.send(Online.msg("stands", "on", false)); sure = -SURE; } else sure = t;
         return true;
     }
 
@@ -86,9 +86,9 @@ final class Stands {
         String k = m.getString("t");
         if (k.equals("room") && !m.optString("key").equals(key)) {      // é assim que a sala sabe que este jogo tem plateia
             key = m.optString("key"); told = false; n = 0; open = on = true;
-            g.net.send(Online.msg("crowd", "on", true));
+            g.net.send(Online.msg("stands", "on", true));
         }
-        if (k.equals("crowd")) {
+        if (k.equals("stands")) {
             told = true; n = m.getInt("n"); open = m.getBoolean("open"); on = m.getBoolean("on");
             if (tape != null) tape.back(n > 0, m.getInt("next"));
             return true;

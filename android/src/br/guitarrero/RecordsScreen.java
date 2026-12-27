@@ -76,11 +76,12 @@ final class RecordsScreen {
     private String at = "";                                 // a sala e a pessoa de agora: gente nova recebe as minhas marcas de novo
     private String name = "", pic = "";
     private int letters;
-    private final int[] diffs = new int[2];                 // a minha dificuldade e a da outra pessoa
+    private int[] diffs = {};                               // a dificuldade de cada lugar na largada
+    private int seat;                                       // o meu
 
     void room(JSONObject m, boolean lan) {
         JSONArray p = m.optJSONArray("players");
-        JSONObject q = p.length() < 2 ? null : p.optJSONObject(1 - m.optInt("you"));
+        JSONObject q = p.length() != 2 ? null : p.optJSONObject(1 - m.optInt("you"));
         String now = q == null ? "" : m.optString("room") + m.optString("key") + q.optString("name");
         if (now.equals(at)) return;
         at = now;
@@ -98,16 +99,23 @@ final class RecordsScreen {
         book.heard(l, name, pic, Scores.today());
         save();
     }
-    void load(int mine, int other) { diffs[0] = mine; diffs[1] = other; }
+    void load(JSONArray p, int you) {
+        diffs = new int[p.length()]; seat = you;
+        for (int i = 0; i < diffs.length; i++) diffs[i] = p.optJSONObject(i).optInt("diff");
+    }
     /** Resultado da sala: a marca de cada um entra na hora, mesmo que o aparelho da outra pessoa seja de uma versão antiga. */
     void result(JSONObject m, Library.Chart c, int lanes, boolean robot) {
         JSONArray p = m.optJSONArray("players");
         if (c == null || p == null || m.optBoolean("failed")) return;
-        for (int i = 0; i < p.length() && i < 2; i++) {
+        boolean gone = false;                               // com mais de duas pessoas, quem sai muda a ordem: aí só a minha entra
+        for (int i = 0; i < p.length(); i++) gone |= p.optJSONObject(i).optBoolean("left");
+        for (int i = 0; i < p.length(); i++) {
             JSONObject q = p.optJSONObject(i);
             boolean me = i == m.optInt("you");
             if (q.optBoolean("left") || q.optBoolean("failed") || q.isNull("pct") || me && robot) continue;
-            int d = diffs[me ? 0 : 1];
+            int at = me ? seat : diffs.length == 2 ? 1 - seat : gone ? -1 : i;
+            if (at < 0 || at >= diffs.length) continue;
+            int d = diffs[at];
             JSONArray its = c.all.get(q.optString("part", Studio.PARTS[0]));       // as notas do instrumento de cada um
             Rules.Note[] n = notes(its == null ? c.notes : its, d, lanes);
             long score = q.optLong("score");

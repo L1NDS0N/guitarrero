@@ -70,7 +70,7 @@ test('mesma dificuldade: só quem criou a sala liga e escolhe, e quem chega depo
   assert.strictEqual((await b.get('room', m => m.players[1].diff === 3)).same, false);
   a.say({ t: 'set', same: 'sim' }); a.say({ t: 'set', same: true });
   await b.get('room', m => m.same && both(1)(m));
-  b.say({ t: 'ready', on: true }); await a.get('room', m => m.players[1].ready);
+  b.say({ t: 'ready', on: true }); await a.get('room', m => m.players[1]?.ready);
   b.say({ t: 'diff', diff: 0 }); a.say({ t: 'diff', diff: 2 });
   const now = await b.get('room', both(2));
   assert(now.players.every(p => !p.ready), 'mudou a dificuldade: confirma de novo');
@@ -280,8 +280,8 @@ test('STUN e TURN: credencial só para sala com duas pessoas; sem chave ou com d
 /** Dupla que sabe da plateia, tocando ou ainda na sala, e alguém assistindo. */
 async function staged(mode = 'dupla', go = true) {
   const p = await pair(mode, false);
-  for (const c of [p.a, p.b]) c.say({ t: 'crowd', on: true });
-  await p.a.get('crowd', m => m.open);
+  for (const c of [p.a, p.b]) c.say({ t: 'stands', on: true });
+  await p.a.get('stands', m => m.open);
   if (go) {
     p.a.say({ t: 'ready', on: true }); p.b.say({ t: 'ready', on: true });
     await Promise.all([p.a.get('load'), p.b.get('load')]);
@@ -299,13 +299,13 @@ test('plateia: vê a sala sem código nem chave, recebe os eventos na ordem, ent
   assert.deepStrictEqual(Object.keys(s).sort(), ['at', 'lanes', 'mode', 'n', 'phase', 'players', 'song', 't']);
   assert(s.at === p.at && s.n === 1 && s.phase === 'tocando' && !JSON.stringify(s).includes(room), JSON.stringify(s));
   assert.deepStrictEqual(s.players.map(q => Object.keys(q).filter(k => k !== 'pic').sort()), Array(2).fill(['diff', 'name', 'online']));
-  assert.deepStrictEqual([(await a.get('crowd', m => m.n === 1)).next, (await b.get('crowd', m => m.n === 1)).next], [0, 0]);
+  assert.deepStrictEqual([(await a.get('stands', m => m.n === 1)).next, (await b.get('stands', m => m.n === 1)).next], [0, 0]);
   b.say(ev(0, -50, 13, 500, 10, 0, 0)); b.say(ev(1, 10, 0, 0, 20, 1, 1));      // o segundo lote repete o fim do primeiro
   const got = [];
   while (got.length < 9) got.push(...(await c.get('tape', m => m.who === 1 && m.n * 3 === got.length)).e);
   assert.deepStrictEqual(got, [-50, 13, 500, 10, 0, 0, 20, 1, 1]);
   b.say(ev(9, 30, 0, 2));                                         // perdeu-se um pedaço: a sala pede de novo a partir do que tem
-  assert.strictEqual((await b.get('crowd', m => m.next === 3)).n, 1);
+  assert.strictEqual((await b.get('stands', m => m.next === 3)).n, 1);
   for (const bad of [[25, 0, 1], [25, 0, N], [5, 0, 3], [9e6, 0, 3], [25, 99, 0]]) b.say(ev(3, ...bad));
   a.say(ev(0, 0, 13, 510));
   assert.deepStrictEqual((await c.get('tape', m => m.who === 0)).e, [0, 13, 510]);
@@ -313,7 +313,7 @@ test('plateia: vê a sala sem código nem chave, recebe os eventos na ordem, ent
   assert.deepStrictEqual((await d.get('tape', m => m.who === 1)).e, got);
   assert.strictEqual((await c.get('seat', m => m.n === 2)).n, 2);
   // da plateia não sai nada: nem placar, nem feitiço, nem sinal da voz
-  for (const m of [st({ score: 999 }), { t: 'cast', power: 'breu' }, { t: 'rtc', k: 'oi', id: 'x' }, { t: 'set', mode: 'duelo' }, { t: 'crowd', on: false }, ev(0, 0, 13, 1)]) c.say(m);
+  for (const m of [st({ score: 999 }), { t: 'cast', power: 'breu' }, { t: 'rtc', k: 'oi', id: 'x' }, { t: 'set', mode: 'duelo' }, { t: 'stands', on: false }, ev(0, 0, 13, 1)]) c.say(m);
   a.say(st({ score: 700 }));
   assert.strictEqual((await b.get('state')).score, 700);
   past(p);
@@ -322,7 +322,7 @@ test('plateia: vê a sala sem código nem chave, recebe os eventos na ordem, ent
   assert(f.players.length === 2 && f.players[0].pct === 100 && f.win === null && !('you' in f), JSON.stringify(f));
   assert.strictEqual((await c.get('seat', m => m.phase === 'sala')).n, 2);
   c.ws.close();
-  assert.strictEqual((await a.get('crowd', m => m.n === 1)).open, true);
+  assert.strictEqual((await a.get('stands', m => m.n === 1)).open, true);
   a.say({ t: 'leave' }); b.say({ t: 'leave' });
   assert.strictEqual((await d.get('out')).why, 'fim');
   assert.strictEqual(srv.rooms.seats, 0);
@@ -332,12 +332,12 @@ test('plateia: vê a sala sem código nem chave, recebe os eventos na ordem, ent
 test('plateia: qualquer um dos dois fecha, versão antiga não tem, código errado cansa e a sala enche', async () => {
   const { a, b, room } = await staged('duelo', false), c = await seat(room);
   assert.strictEqual((await c.get('seat')).phase, 'sala');
-  b.say({ t: 'crowd', on: false });
+  b.say({ t: 'stands', on: false });
   assert.strictEqual((await c.get('out')).why, 'fechada');
-  const now = await a.get('crowd', m => !m.open);
+  const now = await a.get('stands', m => !m.open);
   assert(now.on && now.n === 0);
   c.say({ t: 'watch', room }); assert.strictEqual((await c.get('err')).code, 'plateia');
-  b.say({ t: 'crowd', on: true }); await a.get('crowd', m => m.open);
+  b.say({ t: 'stands', on: true }); await a.get('stands', m => m.open);
   c.say({ t: 'watch', room }); await c.get('seat');
   // saiu gente e entrou alguém com aplicativo antigo: quem assistia sai antes de a música começar, e a partida segue como sempre
   b.say({ t: 'leave' }); await a.get('left');
@@ -346,7 +346,7 @@ test('plateia: qualquer um dos dois fecha, versão antiga não tem, código erra
   a.say({ t: 'ready', on: true }); old.say({ t: 'ready', on: true });
   assert.strictEqual((await c.get('out')).why, 'fechada');
   await old.get('load'); a.say({ t: 'loaded' }); old.say({ t: 'loaded' }); await old.get('go');
-  assert(!old.box.some(m => m.t === 'crowd'), 'aplicativo antigo não recebe recado que não conhece');
+  assert(!old.box.some(m => m.t === 'stands'), 'aplicativo antigo não recebe recado que não conhece');
   for (let i = 0; i < 4; i++) { e.say({ t: 'watch', room: 'QQQQ' }); assert.strictEqual((await e.get('err')).code, 'sala'); }
   e.say({ t: 'watch', room: 'QQQQ' }); assert.strictEqual((await new Promise(ok => e.ws.once('close', ok))), 4000);
   for (const x of [a, b, c, old]) x.ws.close();
@@ -367,12 +367,12 @@ test('plateia: qualquer um dos dois fecha, versão antiga não tem, código erra
 
 test('plateia: quem joga cai e volta, e a sala diz de onde continuar; partida refeita com o jogo de verdade', async () => {
   const { a, b, room, key } = await staged('duelo'), c = await seat(room);
-  await b.get('crowd', m => m.n === 1);
+  await b.get('stands', m => m.n === 1);
   b.say(ev(0, 0, 13, 500, 5, 0, 0)); await c.get('tape');
   b.ws.terminate();
   await c.get('seat', m => !m.players[1].online);
   const back = await client(); back.say({ t: 'join', name: 'Maria', room, key });
-  const m = await back.get('crowd');
+  const m = await back.get('stands');
   assert(m.next === 2 && m.on && m.n === 1, JSON.stringify(m));
   back.say(ev(2, 10, 0, 1)); assert.deepStrictEqual((await c.get('tape', x => x.n === 2)).e, [10, 0, 1]);
   for (const x of [a, back, c]) x.ws.close();
@@ -466,6 +466,83 @@ test('ranking antigo passa inteiro para a tabela que aceita 3 trilhas, uma vez s
     assert.deepStrictEqual((await db.top('x', 1, 5)).map(r => [r.name, r.score]), [['Bia', 950], ['Ana', 900]]);
     db.close();
   } finally { await rm(file, { force: true }); }
+});
+
+/** Uma sala com n pessoas, todas na versão que conhece sala grande. */
+async function crowd(n, mode) {
+  const all = [];
+  let room;
+  for (let i = 0; i < n; i++) {
+    const c = await client();
+    all.push(c);
+    c.say(i ? { t: 'join', name: `Pessoa ${i}`, room, v: 3 } : { t: 'create', name: 'Dona', v: 3 });
+    ({ room } = await c.get('room'));
+    if (!i) { c.say({ t: 'set', size: n, song: SONG, mode, lanes: 4 }); await c.get('room', m => m.size === n); }
+  }
+  for (const c of all) c.say({ t: 'ready', on: true });
+  const loads = await Promise.all(all.map(c => c.get('load')));
+  assert.deepStrictEqual(loads.map(m => m.you), all.map((_, i) => i)); assert.strictEqual(loads[0].players.length, n);
+  for (const c of all) c.say({ t: 'loaded' });
+  assert.strictEqual(new Set((await Promise.all(all.map(c => c.get('go')))).map(m => m.at)).size, 1, 'largada junta');
+  return { all, room };
+}
+const bye = l => { for (const c of l) c.ws.close(); };
+
+test('sala grande: tamanho, vaga na lista, versão antiga de fora e sem ligação direta', async () => {
+  const [a, b, c, d, old] = await Promise.all(Array.from({ length: 5 }, client));
+  a.say({ t: 'create', name: 'Dona', open: true, v: 3 });
+  const { room, sizes, size } = await a.get('room');
+  assert.deepStrictEqual([size, sizes], [2, [2, 3, 4, 6, 8]]);
+  a.say({ t: 'set', size: 5 }); a.say({ t: 'set', size: 3 }); await a.get('room', m => m.size === 3);
+  old.say({ t: 'join', name: 'Velho', room, v: 2 }); assert.strictEqual((await old.get('err')).code, 'versao');
+  b.say({ t: 'join', name: 'Maria', room, v: 3 }); assert.deepStrictEqual((await b.get('room')).sizes, [2, 3, 4, 6, 8]);
+  old.say({ t: 'rooms' });
+  const seen = (await old.get('rooms')).list.find(r => r.name === 'Dona');
+  assert.deepStrictEqual([seen.players, seen.max], [2, 3]);
+  a.say({ t: 'rtc', k: 'oi', id: 'a'.repeat(8), on: true }); a.say({ t: 'ice' });
+  c.say({ t: 'join', name: 'Bia', id: seen.id, v: 3 }); assert.deepStrictEqual((await c.get('room')).sizes, [3, 4, 6, 8]);
+  d.say({ t: 'join', name: 'Rui', room, v: 3 }); assert.strictEqual((await d.get('err')).code, 'cheia');
+  a.say({ t: 'set', size: 2 }); b.say({ t: 'set', size: 8 }); a.say({ t: 'set', size: 4 });
+  assert.strictEqual((await c.get('room', m => m.size !== 3)).size, 4);
+  assert(![a, b, c].some(x => x.box.some(m => m.t === 'rtc' || m.t === 'ice')), 'ligação direta em sala grande');
+  a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true }); await a.get('room', m => m.players[1]?.ready);
+  assert(!a.box.some(m => m.t === 'load'), 'começou sem todos prontos');
+  c.say({ t: 'ready', on: true }); assert.strictEqual((await c.get('load')).players.length, 3);       // três prontos numa sala de quatro: pode começar
+  bye([a, b, c, d, old]);
+});
+
+test('duelo de oito: placar numa mensagem só, feitiço no da frente, quem cai fora não para a partida, e colocação', async () => {
+  const { all } = await crowd(8, 'duelo'), [a, b, c, d] = all;
+  for (let k = 0; k < 5; k++) { all.forEach((x, i) => x.say(st({ score: 100 * (i + 1) }))); await new Promise(ok => setTimeout(ok, 60)); }
+  await new Promise(ok => setTimeout(ok, 200)); a.say(st({ score: 150 }));
+  const now = await a.get('crowd', m => m.list[0][0] === 150);
+  assert.deepStrictEqual(now.list.map(p => p[0]), [150, 200, 300, 400, 500, 600, 700, 800]); assert(!('team' in now));
+  assert(b.box.filter(m => m.t === 'crowd').length <= 4 && !b.box.some(m => m.t === 'state'), 'mensagens demais');
+  a.say({ t: 'cast', power: 'breu' });
+  assert.deepStrictEqual([(await all[7].get('hurt')).name, (await a.get('aimed')).name], ['Dona', 'Pessoa 7']);
+  assert(!all.slice(1, 7).some(x => x.box.some(m => m.t === 'hurt')));
+  const lost = { t: 'end', score: 500, hits: 10, misses: 30, best: 5, failed: true };
+  all[7].say(lost); await a.get('crowd', m => m.list[7][3] === 2);
+  d.say({ t: 'leave' }); await a.get('crowd', m => m.list[3][3] === 4);
+  assert(!a.box.some(m => m.t === 'result'), 'parou cedo');
+  for (const x of all.slice(4, 7)) x.say(lost);
+  c.say(lost); await a.get('crowd', m => m.list[2][3] === 2); b.say(lost);
+  const r = await a.get('result');
+  assert.deepStrictEqual([r.won, r.winner, r.players.length, r.players[r.you].place], [true, 'Dona', 8, 1]);
+  assert.strictEqual(r.players.find(p => p.left).place, 8);
+  bye(all);
+});
+
+test('turma de três: um ponteiro de todos, a queda de uma pessoa não acaba, e o resultado soma', async () => {
+  const { all, room } = await crowd(3, 'dupla'), [a, b, c] = all;
+  a.say(st({ swing: -300 })); assert.strictEqual((await a.get('team')).rock, 300);      // 500 - 300 * 2 / 3
+  c.ws.terminate(); await a.get('room', m => m.players.length === 2);
+  srv.rooms.all.get(room).at -= real;
+  const end = { t: 'end', score: N * 50, hits: N, misses: 0, best: N };
+  a.say(end); b.say(end);
+  const r = await b.get('result');
+  assert.deepStrictEqual([r.team, r.failed, r.players.map(p => p.place)], [N * 100, false, [1, 1, 3]]);
+  bye(all);
 });
 
 /* ---------------------------------------------- guitarra e baixo (#41) */

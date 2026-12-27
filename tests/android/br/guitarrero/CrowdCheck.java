@@ -87,7 +87,7 @@ final class CrowdCheck {
         public String title(String id) { return "Música " + id; }
     };
     private static JSONObject ev(int n, long... e) { JSONArray l = new JSONArray(); for (long v : e) l.put(v); return Online.msg("ev", "n", n, "k", 0, "e", l); }
-    private static JSONObject room(Online o, String key, Object want) throws Exception { JSONObject m; do m = Check.next(o, "crowd", 5000); while (!want.equals(m.opt(key))); must(Lan.sane(m, null, 0), "recado da plateia: " + m); return m; }
+    private static JSONObject room(Online o, String key, Object want) throws Exception { JSONObject m; do m = Check.next(o, "stands", 5000); while (!want.equals(m.opt(key))); must(Lan.sane(m, null, 0), "recado da plateia: " + m); return m; }
     private static JSONObject seat(Online o, String phase) throws Exception { JSONObject m; do m = Check.next(o, "seat", 5000); while (!m.getString("phase").equals(phase)); return m; }
     /** As próximas entregas da pessoa who, juntas, até ter size números. */
     private static JSONArray tape(Online o, int who, int size, List<JSONObject> rest) throws Exception {
@@ -106,13 +106,13 @@ final class CrowdCheck {
 
     /** O mesmo de server.test.js na sala da Wi-Fi: eventos na ordem, entrar no meio, fechar, cota, sala cheia, aplicativo antigo e o anúncio. */
     static void lan() throws Exception {
-        byte[] b = Lan.beacon("FOGO", "Ana", 4321, 2, "tocando", "Bia", "Coco do Lobisomem", 3), none = Lan.beacon("FOGO", "Ana", 4321, 2, "tocando", null, "Coco", 0);
+        byte[] b = Lan.beacon("FOGO", "Ana", 4321, 2, 2, "tocando", "Bia", "Coco do Lobisomem", 3), none = Lan.beacon("FOGO", "Ana", 4321, 2, 2, "tocando", null, "Coco", 0);
         Lan.Seen s = Lan.parse(b, b.length, "10.0.0.7", 5);
         must(s.stage() && !s.open() && s.with.equals("Bia") && s.title.equals("Coco do Lobisomem") && s.seats == 3, "sala em jogo no anúncio");
         must(!Lan.parse(none, none.length, "10.0.0.7", 5).stage() && !new String(none, "UTF-8").contains("Coco"), "plateia fechada: nem o nome da música sai");
         StringBuilder big = new StringBuilder();
         while (big.length() < 60) big.append('\u6b4c');
-        byte[] wide = Lan.beacon("FOGO", "Guitarrista Arretado", 43210, 2, "carregando", "Guitarrista Arretado", big.toString() + big + big, 6);
+        byte[] wide = Lan.beacon("FOGO", "Guitarrista Arretado", 43210, 2, 2, "carregando", "Guitarrista Arretado", big.toString() + big + big, 6);
         must(wide.length <= 512 && Lan.parse(wide, wide.length, "10.0.0.7", 5).stage(), "anúncio que não cabe: " + wide.length);
         byte[] bad = new String(b, "UTF-8").replace("\"seats\":3", "\"seats\":300").getBytes("UTF-8");
         must(!Lan.parse(bad, bad.length, "10.0.0.7", 5).stage(), "anúncio falso");
@@ -131,7 +131,7 @@ final class CrowdCheck {
             all.add(q);
             q.enter(Online.msg("join", "name", "Bia", "room", code), "Bia");
             Check.full(q);
-            a.send(Online.msg("crowd", "on", true)); q.send(Online.msg("crowd", "on", true));
+            a.send(Online.msg("stands", "on", true)); q.send(Online.msg("stands", "on", true));
             room(a, "open", true);
             c.ask(Online.msg("watch", "room", code.toLowerCase()));
             JSONObject v = Check.next(c, "seat", 5000);
@@ -153,7 +153,7 @@ final class CrowdCheck {
             must(tape(c, 0, 3, rest).toString().equals("[0,13,510]"), "a outra pessoa");
             d.ask(Online.msg("watch", "room", code));       // entrou no meio: vem tudo desde o começo
             must(tape(d, 1, 9, new ArrayList<>()).length() == 9, "entrada no meio");
-            for (JSONObject m : new JSONObject[] {Online.msg("state", "score", 999, "combo", 1, "mult", 1, "rock", 500, "swing", 0), Online.msg("cast", "power", "breu"), Online.msg("rtc", "k", "oi", "id", "x"), Online.msg("crowd", "on", false), Online.msg("turma", "l", new JSONArray())}) c.send(m);
+            for (JSONObject m : new JSONObject[] {Online.msg("state", "score", 999, "combo", 1, "mult", 1, "rock", 500, "swing", 0), Online.msg("cast", "power", "breu"), Online.msg("rtc", "k", "oi", "id", "x"), Online.msg("stands", "on", false), Online.msg("turma", "l", new JSONArray())}) c.send(m);
             a.send(Online.msg("state", "score", 100, "combo", 1, "mult", 1, "rock", 500, "swing", 0));
             must(Check.next(q, "state", 5000).getInt("score") == 100, "da plateia não sai nada");
             // cheia: a sétima pessoa não entra, e o placar entre quem joga não espera
@@ -175,11 +175,11 @@ final class CrowdCheck {
             must(Lan.sane(f, null, 0) && f.isNull("win") && !f.has("you") && f.getJSONArray("players").getJSONObject(0).getInt("pct") == 100, "resultado para a plateia: " + f);
             must(!Lan.sane(new JSONObject(f.toString()).put("win", 5), null, 0) && !Lan.sane(new JSONObject(f.toString()).put("players", "x"), null, 0), "resultado falso");
             // fechar vale para os dois, e o aplicativo antigo tira a plateia antes de a música começar
-            q.send(Online.msg("crowd", "on", false));
+            q.send(Online.msg("stands", "on", false));
             must(Check.next(c, "out", 5000).getString("why").equals("fechada") && !room(a, "open", false).optBoolean("open"), "fechou");
             c.send(Online.msg("watch", "room", code));
             must(Check.next2(c, "err").getString("text").contains("fechada"), "fechada não entra");
-            q.send(Online.msg("crowd", "on", true)); room(a, "open", true);
+            q.send(Online.msg("stands", "on", true)); room(a, "open", true);
             c.send(Online.msg("watch", "room", code)); seat(c, "sala");
             q.leave(); Check.next(a, "left", 5000);
             old.enter(Online.msg("join", "name", "Lia", "room", code), "Lia"); Check.full(old);
@@ -187,7 +187,7 @@ final class CrowdCheck {
             must(Check.next(c, "out", 5000).getString("why").equals("fechada"), "aplicativo antigo na sala");
             Check.next(old, "load", 5000);
             JSONObject x;
-            while ((x = old.inbox.poll()) != null) must(!x.getString("t").equals("crowd"), "recado que o aplicativo antigo não conhece");
+            while ((x = old.inbox.poll()) != null) must(!x.getString("t").equals("stands"), "recado que o aplicativo antigo não conhece");
             must(!Lan.sane(Online.msg("tape", "at", at, "who", 2, "k", 0, "n", 0, "e", new JSONArray("[1,2,3]")), null, 0) && !Lan.sane(Online.msg("tape", "at", at, "who", 0, "k", 0, "n", 0, "e", new JSONArray("[1,\"2\",3]")), null, 0), "entrega falsa");
         } finally { for (Online o : all) o.close(); h.close(); }
         System.out.println("  ok   plateia na Wi-Fi: eventos na ordem, entrada no meio, cheia, cota, fechar e aplicativo antigo");
@@ -228,7 +228,7 @@ final class CrowdCheck {
         a.until(() -> a.g.roomCode() != null, 16, "abrir a sala");
         int port = a.g.lanPort();
         String code = a.g.roomCode();
-        byte[][] cry = {Lan.beacon(code, "Zeca", port, 1, "sala")};
+        byte[][] cry = {Lan.beacon(code, "Zeca", port, 1, 2, "sala")};
         Thread t = new Thread(() -> {                       // o broadcast não anda em toda máquina de teste: repete o anúncio, como quem abriu
             try (java.net.DatagramSocket d = new java.net.DatagramSocket()) { for (;; Thread.sleep(200)) d.send(new java.net.DatagramPacket(cry[0], cry[0].length, java.net.InetAddress.getByName("127.0.0.1"), Lan.PORT)); } catch (java.io.IOException | InterruptedException e) { /* acabou */ }
         });
@@ -256,7 +256,7 @@ final class CrowdCheck {
         for (long end = System.currentTimeMillis() + 20000; (a.g.screen != Game.Screen.PLAY || b.g.screen != Game.Screen.PLAY || a.snd.pos < 4000) && System.currentTimeMillis() < end; ) turn.getAsBoolean();
         must(a.g.screen == Game.Screen.PLAY && b.g.screen == Game.Screen.PLAY && a.snd.pos >= 4000, "começar junto: " + a.g.screen + " " + b.g.screen);
         Rules ra = a.g.rules, rb = b.g.rules;
-        cry[0] = Lan.beacon(code, "Zeca", port, 2, "tocando", "Maria", "Coco do Lobisomem", 0);
+        cry[0] = Lan.beacon(code, "Zeca", port, 2, 2, "tocando", "Maria", "Coco do Lobisomem", 0);
         c.tap(500, 35 + 146);
         for (long end = System.currentTimeMillis() + 5000; c.g.lanFound() == 0 && System.currentTimeMillis() < end; ) turn.getAsBoolean();
         for (int i = 0; i < 20; i++) turn.getAsBoolean();

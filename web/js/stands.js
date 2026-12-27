@@ -27,10 +27,10 @@ export class Stands {
     $('#plateia-ver').onclick = () => { snd.wake(); this.want = true; this.#begin(); };
     $('#plateia-sair').onclick = $('#palco-sair').onclick = () => this.leave();
     [0, 1].forEach(i => { $(`#palco-${i}`).onclick = () => this.look(i); });
-    $('#sala-plateia').onclick = () => this.net.send({ t: 'crowd', on: !this.mine });
+    $('#sala-plateia').onclick = () => this.net.send({ t: 'stands', on: !this.mine });
     $('#publico').onclick = () => {                         // no meio da música: dois toques, para o dedo solto não fechar
       $('#publico').blur();
-      if (performance.now() - (this.sure ?? -1e9) < SURE) this.net.send({ t: 'crowd', on: false });
+      if (performance.now() - (this.sure ?? -1e9) < SURE) this.net.send({ t: 'stands', on: false });
       this.sure = performance.now(); this.#count();
       setTimeout(() => this.#count(), SURE + 50);
     };
@@ -44,7 +44,7 @@ export class Stands {
   end(play) { for (const m of play.tape?.end(play) ?? []) this.net.send(m); }
   #count() {
     const b = $('#sala-plateia'), g = $('#publico'), who = `${this.n} assistindo`;
-    b.hidden = this.key === null || !this.told;             // servidor antigo não tem plateia
+    b.hidden = this.key === null || !this.told || this.big;             // servidor antigo não tem plateia
     b.textContent = this.n ? who : `Plateia ${this.open ? 'aberta' : 'fechada'}`;
     b.title = this.mine && !this.open ? 'A outra pessoa fechou, ou ainda não atualizou o jogo' : this.mine ? 'Quem tem o código pode assistir. Toque para fechar' : 'Toque para abrir';
     g.hidden = this.screen() !== 'jogo' || !this.n;
@@ -57,8 +57,10 @@ export class Stands {
 
   /** true: era daqui. */
   hear(t, m) {
-    if (t === 'room' && m.key !== this.key) { this.key = m.key; this.told = false; this.n = 0; this.open = this.mine = true; this.net.send({ t: 'crowd', on: true }); this.#count(); }      // é assim que a sala sabe que este jogo tem plateia
-    if (t === 'crowd') { this.told = true; this.n = m.n; this.open = m.open; this.mine = m.on; this.tape?.back(m.n > 0, m.next); this.#count(); return true; }
+    if (t === 'room') this.big = m.size > 2;                 // sala grande não tem plateia
+    if (t === 'room' && m.key !== this.key) { this.key = m.key; this.told = false; this.n = 0; this.open = this.mine = true; this.net.send({ t: 'stands', on: true }); }      // é assim que a sala sabe que este jogo tem plateia
+    if (t === 'room') this.#count();
+    if (t === 'stands') { this.told = true; this.n = m.n; this.open = m.open; this.mine = m.on; this.tape?.back(m.n > 0, m.next); this.#count(); return true; }
     if (!this.code) { if (t === 'seat') this.net.send({ t: 'leave' }); return ['seat', 'tape', 'final', 'out'].includes(t); }      // desisti antes de a resposta chegar
     if (t === 'seat') this.#seat(m);
     else if (t === 'tape') { const r = this.round; if (r?.at === m.at && r.feeds[m.who]) { r.k[m.who] = m.k; if (!r.feeds[m.who].push(m.n, m.e)) this.#again(); } }

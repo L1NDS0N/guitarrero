@@ -18,8 +18,11 @@ export function draw(now = '') {
     if (name.length <= MAX && name !== now) return { name, pic: (all.retratos.find(r => r[1].startsWith(who)) ?? all.retratos[dice(all.retratos.length)])[0] };
   }
 }
-/** Dois nomes iguais na sala: quem chegou depois aparece com número. Só na tela; o servidor guarda o nome puro. */
-export const shown = (players, i) => players[i].name + (i && players[0].name === players[i].name ? ' 2' : '');
+/** Nomes iguais na sala: quem chegou depois aparece com número. Só na tela; o servidor guarda o nome puro. */
+export const shown = (players, i) => {
+  const n = players.slice(0, i).filter(p => p.name === players[i].name).length;
+  return players[i].name + (n ? ` ${n + 1}` : '');
+};
 
 /** Veste um elemento com o rosto; o tamanho vem do CSS. */
 export function wear(el, pic) {

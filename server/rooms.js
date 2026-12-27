@@ -1,4 +1,4 @@
-// Salas de duas pessoas. Cada aparelho julga os próprios toques; aqui passam o placar, os feitiços e a largada.
+// Salas de 2 a 8 pessoas. Cada aparelho julga os próprios toques; aqui passam o placar, os feitiços e a largada.
 import { randomBytes, randomInt } from 'node:crypto';
 import { SEATS, ALL, PACE, Log, feed } from './crowd.js';
 import { songs, board, has, validResult, limit, card, cardLimit, LANES, LIST, int } from './songs.js';
@@ -7,7 +7,7 @@ const WORDS = ('FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE
   'BRSA CAJU MILH PIPA REDE BICA VOVO FEBE LAJE JUCA ZECA CHAO POTE MITO GIBI CEIA TOCO FITA CORO SINO TREM').split(' ').filter(w => !['BRSA', 'MILH', 'FEBE'].includes(w));
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXZ', MODES = ['dupla', 'duelo'], POWERS = ['breu', 'corda', 'susto'];
 const PARTS = ['guitarra', 'baixo', 'bateria', 'teclado', 'voz'];      // os de web/js/band.js
-const MAX_ROOMS = 500, SHOWN = 30;
+const MAX_ROOMS = 500, SHOWN = 30, SIZES = [2, 3, 4, 6, 8], TOLD = 200;      // TOLD: de quantos em quantos ms sai o placar da turma
 
 export class Rooms {
   constructor({ grace = 20000, loadMs = 60000, countdown = 3500, saveScore = async () => null } = {}) {
@@ -25,26 +25,28 @@ export class Rooms {
 
   create(conn, name, pic, v = 1, open = false, part) {
     if (this.all.size >= MAX_ROOMS) return conn.err('cheio', 'O quintal está lotado. Tente daqui a pouco.');
-    const r = { code: this.#code(), id: randomBytes(6).toString('hex'), open, met: false, phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 4, same: false, players: [], timer: null, seats: [], pump: null };
+    const r = { code: this.#code(), id: randomBytes(6).toString('hex'), open, met: false, size: 2, phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 4, same: false, players: [], timer: null, seats: [], pump: null };
     this.all.set(r.code, r);
     this.#enter(r, conn, name, pic, v, part);
   }
 
   /** Salas esperando gente, para a lista. A privada aparece com cadeado e sem o código; a de versão antiga não sabe da lista e fica fora. */
   waiting() {
-    return [...this.all.values()].filter(r => r.phase === 'sala' && r.players.length === 1 && r.players[0].conn && r.players[0].v > 1).reverse()
+    return [...this.all.values()].filter(r => r.phase === 'sala' && r.players.length < r.size && r.players[0].conn && r.players[0].v > 1).reverse()
       .sort((a, b) => b.open - a.open).slice(0, SHOWN)
-      .map(r => ({ ...r.open && { id: r.id }, open: r.open, name: r.players[0].name, pic: r.players[0].pic, song: songs.has(r.list[r.pos].id) ? r.list[r.pos].id : null, mode: r.mode, lanes: r.lanes, players: 1, max: 2 }));
+      .map(r => ({ ...r.open && { id: r.id }, open: r.open, name: r.players[0].name, pic: r.players[0].pic, song: songs.has(r.list[r.pos].id) ? r.list[r.pos].id : null, mode: r.mode, lanes: r.lanes, players: r.players.length, max: r.size }));
   }
   /** Entra por um toque na lista: só sala pública. As duas pessoas podem não se conhecer, e a ligação direta espera o sim das duas. */
   meet(conn, name, pic, v, id, part) {
     const r = [...this.all.values()].find(q => q.id === id);
-    if (!r?.open || r.phase !== 'sala' || r.players.length !== 1) return conn.err('foi', 'Essa sala já encheu ou fechou. Escolha outra.');
+    if (!r?.open || r.phase !== 'sala' || r.players.length >= r.size) return conn.err('foi', 'Essa sala já encheu ou fechou. Escolha outra.');
+    if (!this.#fits(r, conn, v)) return;
     r.met = true;
     this.#enter(r, conn, name, pic, v, part);
   }
-  /** A ligação direta mostra o endereço de internet de cada um: entre desconhecidos, só com o sim dos dois. */
-  linked(r) { return !r.met || r.players.every(p => p.near); }
+  #fits(r, conn, v) { return r.size === 2 || v > 2 || conn.err('versao', 'Esta sala é para mais de duas pessoas. Atualize o jogo para entrar.'); }
+  /** A ligação direta é de um para um, e mostra o endereço de internet: em sala maior não abre, e entre desconhecidos só com o sim dos dois. */
+  linked(r) { return r.size === 2 && (!r.met || r.players.every(p => p.near)); }
 
   join(conn, name, code, key, pic, v = 1, part) {
     const r = this.all.get(String(code).toUpperCase());
@@ -58,14 +60,15 @@ export class Rooms {
       this.#update(r);
       return this.#count(r);
     }
-    if (r.players.length >= 2) return conn.err('cheia', 'Essa sala já tem duas pessoas.');
+    if (r.players.length >= r.size) return conn.err('cheia', r.size === 2 ? 'Essa sala já tem duas pessoas.' : 'Essa sala já está cheia.');
     if (r.phase !== 'sala') return conn.err('tocando', 'A música já começou. Espere terminar.');
+    if (!this.#fits(r, conn, v)) return;
     this.#enter(r, conn, name, pic, v, part);
   }
 
-  /** part: um instrumento, ou 'auto': guitarra para quem abre a sala, e quem entra fica com o baixo, ou com a guitarra se o baixo já tem dono. Sem ele, guitarra. */
+  /** part: um instrumento, ou 'auto': guitarra para quem abre a sala, e quem entra fica com o que tem menos gente, guitarra ou baixo. Sem ele, guitarra. */
   #enter(r, conn, name, pic, v, part) {
-    if (part === 'auto') part = r.players[0] && r.players[0].part !== 'baixo' ? 'baixo' : 'guitarra';
+    if (part === 'auto') part = r.players.filter(q => q.part === 'baixo').length * 2 < r.players.length ? 'baixo' : 'guitarra';
     const p = { name, pic, part: PARTS.includes(part) ? part : 'guitarra', v, near: false, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0 };
     r.players.push(p);
     if (r.lanes === 3 && !this.#three(r)) r.lanes = 4;
@@ -74,12 +77,13 @@ export class Rooms {
   }
 
   #three(r) { return r.players.every(p => p.v > 1); }         // versão antiga não sabe desenhar 3 trilhas
+  #sizes(r) { return SIZES.filter(n => n === 2 ? r.players.length < 3 : n >= r.players.length && r.players.every(p => p.v > 2)); }      // versão antiga só conhece sala de duas
   /** O que a pessoa toca nesta música: a escolha dela fica guardada para a próxima que tiver aquele instrumento. */
   #part(r, p) { const { id, file } = r.list[r.pos]; return !file && has(id, p.part) ? p.part : 'guitarra'; }
   #update(r) {
     if (r.same) for (const p of r.players) p.diff = r.players[0].diff;      // mesma dificuldade: vale a de quem manda na sala
     this.#show(r);
-    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same, open: r.open, met: r.met, three: this.#three(r),
+    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same, open: r.open, met: r.met, size: r.size, sizes: this.#sizes(r), three: this.#three(r),
       players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, part: this.#part(r, q), ready: q.ready, near: q.near, online: !!q.conn, have: q.have, total: q.total })) }));
   }
   /** A música da vez: do projeto, ou a ficha de uma do Estúdio. */
@@ -112,10 +116,11 @@ export class Rooms {
     if (p.conn) p.conn.room = p.conn.player = null;
     r.players = r.players.filter(q => q !== p);
     if (!r.players.length) { clearTimeout(r.timer); this.all.delete(r.code); this.#clear(r, 'fim'); return; }
-    r.met = false; r.players[0].near = false;
-    r.players[0].conn?.send({ t: 'left', name: p.name });
+    for (const q of r.players) q.near = false;
+    if (r.players.length === 1) r.met = false;
+    for (const q of r.players) q.conn?.send({ t: 'left', name: p.name });
     if (r.phase === 'carregando') this.#lobby(r);
-    else if (r.phase === 'tocando') { r.left = p; this.#finish(r); }
+    else if (r.phase === 'tocando') { r.left.push(p); if (!this.#over(r)) this.#crowd(r); }
     this.#update(r);
   }
 
@@ -128,12 +133,12 @@ export class Rooms {
   /* ---------------------------------------------- plateia (crowd.js) */
 
   /** Aberta só se todo mundo que joga sabe dela e deixa: aplicativo antigo não tem como ver nem fechar. */
-  #open(r) { return r.players.every(p => p.crowd === true); }
+  #open(r) { return r.size === 2 && r.players.every(p => p.crowd === true); }
   watch(conn, code) {
     if ((conn.tries ??= 0) >= 5) return conn.close();         // adivinhar as quatro letras custa caro
     const r = this.all.get(String(code).toUpperCase());
     if (!r) { conn.tries++; return conn.err('sala', 'Não achei essa sala. Confira as quatro letras.'); }
-    if (!this.#open(r)) return conn.tries++, conn.err('plateia', r.players.some(p => p.crowd === undefined) ? 'Alguém nessa sala está com uma versão antiga do jogo, sem plateia.' : 'A plateia dessa sala está fechada.');
+    if (!this.#open(r)) return conn.tries++, conn.err('plateia', r.size > 2 ? 'A plateia é só de sala para duas pessoas.' : r.players.some(p => p.crowd === undefined) ? 'Alguém nessa sala está com uma versão antiga do jogo, sem plateia.' : 'A plateia dessa sala está fechada.');
     if (r.seats.length >= SEATS || this.seats >= ALL) return conn.err('lotada', 'A plateia está cheia. Tente daqui a pouco.');
     conn.seat = { room: r, at: new Map() };
     r.seats.push(conn); this.seats++;
@@ -163,7 +168,7 @@ export class Rooms {
   }
   /** Para quem joga: quantos assistem, se está aberta e qual evento a sala espera. Aplicativo antigo não recebe. */
   #count(r) { for (const p of r.players) this.#tell(r, p); }
-  #tell(r, p) { if (p.crowd !== undefined) p.conn?.send({ t: 'crowd', n: r.seats.length, open: this.#open(r), on: p.crowd, next: p.log?.next ?? 0 }); }
+  #tell(r, p) { if (p.crowd !== undefined) p.conn?.send({ t: 'stands', n: r.seats.length, open: this.#open(r), on: p.crowd, next: p.log?.next ?? 0 }); }
   /** De vez em quando, depois do que é de quem joga; quem está com a ligação lenta recebe o resto na volta seguinte. */
   #pump(r) { r.pump ??= setTimeout(() => { r.pump = null; this.#feed(r); }, PACE); }
   #feed(r) {
@@ -193,6 +198,7 @@ export class Rooms {
         if (int(m.pos, 0, r.list.length - 1)) r.pos = m.pos;
         if (MODES.includes(m.mode)) r.mode = m.mode;
         if (LANES.includes(m.lanes) && (m.lanes !== 3 || this.#three(r))) r.lanes = m.lanes;
+        if (this.#sizes(r).includes(m.size) && m.size !== r.size) { r.size = m.size; if (m.size > 2) this.#clear(r, 'fechada'); this.#count(r); }
         if (typeof m.same === 'boolean') r.same = m.same;
         if (typeof m.open === 'boolean') {              // não muda a partida: ninguém precisa confirmar de novo
           r.open = m.open;
@@ -209,10 +215,10 @@ export class Rooms {
         return this.#update(r);
       }
       case 'suggest': {
-        const c = card(m.song), other = this.#other(r, p);
+        const c = card(m.song);
         if (r.phase !== 'sala' || !c || r.players[0] === p || Date.now() - (p.asked ?? 0) < 1000) return;
         p.asked = Date.now();
-        return other?.conn?.send({ t: 'suggest', song: c, name: p.name });
+        return r.players[0].conn?.send({ t: 'suggest', song: c, name: p.name });
       }
       case 'have':                                     // o que já está no aparelho, para o envio e a largada; vale também durante a partida
         if (!Array.isArray(m.ids) || m.ids.length > LIST) return;
@@ -232,10 +238,10 @@ export class Rooms {
         return this.#update(r);
       case 'ready':
         if (r.phase !== 'sala') return;
-        if (m.on === true && this.#now(r).own && !r.players.every(q => q.have.includes(r.list[r.pos].id))) return conn.err('falta', 'A música ainda não está nos dois aparelhos.');
+        if (m.on === true && this.#now(r).own && !r.players.every(q => q.have.includes(r.list[r.pos].id))) return conn.err('falta', r.size === 2 ? 'A música ainda não está nos dois aparelhos.' : 'A música ainda não está em todos os aparelhos.');
         p.ready = m.on === true;
         this.#update(r);
-        if (r.players.length === 2 && r.players.every(q => q.ready && q.conn)) this.#load(r);
+        if (r.players.length > 1 && r.players.every(q => q.ready && q.conn)) this.#load(r);       // quem está na sala e pronto; não espera encher
         return;
       case 'loaded':
         if (r.phase !== 'carregando') return;
@@ -246,7 +252,7 @@ export class Rooms {
       case 'cast': return this.#cast(r, p, m);
       case 'end': return this.#end(r, p, m);
       case 'ev': return this.#events(r, p, m);
-      case 'crowd':                                    // abre ou fecha a plateia; também é como o aplicativo diz que sabe dela
+      case 'stands':                                   // abre ou fecha a plateia; também é como o aplicativo diz que sabe dela
         p.crowd = m.on === true;
         if (!p.crowd) this.#clear(r, 'fechada');
         return this.#count(r);
@@ -255,7 +261,9 @@ export class Rooms {
 
   #load(r) {
     r.phase = 'carregando';
-    r.left = null;
+    r.left = [];
+    r.cast = [...r.players];                          // o lugar de cada um no placar, mesmo se alguém sair
+    r.told = 0;
     r.team = 500;
     if (!this.#open(r)) this.#clear(r, 'fechada');      // chegou alguém com aplicativo antigo
     r.players.forEach((p, i) => { p.who = i; p.log = new Log(this.#now(r, p).top, r.lanes); });
@@ -263,7 +271,7 @@ export class Rooms {
     for (const p of r.players) Object.assign(p, { loaded: false, state: null, result: null, casts: 0, lastCast: 0, swing: 0 });
     this.#update(r);
     this.#count(r);
-    for (const p of r.players) p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode, part: this.#part(r, p) });
+    for (const [i, p] of r.cast.entries()) p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode, part: this.#part(r, p), ...(r.cast.length > 2 && { you: i, players: r.cast.map(q => ({ name: q.name, pic: q.pic })) }) });
     r.timer = setTimeout(() => {
       this.#lobby(r);
       for (const p of r.players) p.conn?.err('demora', 'A música demorou demais para carregar em um dos aparelhos.');
@@ -286,12 +294,21 @@ export class Rooms {
     p.state = { score: m.score, combo: m.combo, mult: m.mult, rock: m.rock };
     const mark = int(m.n, 0, 1e6) && int(m.at, -10000, 1e7) ? { n: m.n, at: m.at } : {};      // ordem e tempo da música, iguais aos da ligação direta
     if (r.mode === 'dupla') {                         // um ponteiro só para a dupla
-      r.team = Math.min(1000, Math.max(0, r.team + Math.min(500, Math.max(-500, m.swing - p.swing))));
+      r.team = Math.min(1000, Math.max(0, r.team + Math.min(500, Math.max(-500, m.swing - p.swing)) * 2 / r.cast.length));       // com mais gente, cada um pesa menos
       p.swing = m.swing;
       p.conn?.send({ t: 'team', rock: Math.round(r.team) });
     }
-    this.#other(r, p)?.conn?.send({ t: 'state', ...p.state, ...mark, ...(r.mode === 'dupla' && { team: Math.round(r.team) }) });
+    if (r.cast.length > 2) { if (Date.now() - r.told >= TOLD) this.#crowd(r); }
+    else this.#other(r, p)?.conn?.send({ t: 'state', ...p.state, ...mark, ...(r.mode === 'dupla' && { team: Math.round(r.team) }) });
     if (r.mode === 'dupla' && r.team <= 0) this.#finish(r, true);
+  }
+
+  /** Placar da turma numa mensagem só, na ordem do "load": [pontos, multiplicador, ponteiro, como está]; 0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu. */
+  #crowd(r) {
+    if (r.cast.length < 3 || r.phase !== 'tocando') return;
+    r.told = Date.now();
+    const list = r.cast.map(p => [p.result?.score ?? p.state?.score ?? 0, p.state?.mult ?? 1, p.state?.rock ?? 500, r.left.includes(p) ? 4 : p.result ? p.result.failed ? 2 : 3 : p.conn ? 0 : 1]);
+    for (const p of r.players) p.conn?.send({ t: 'crowd', list, ...(r.mode === 'dupla' && { team: Math.round(r.team) }) });
   }
 
   #cast(r, p, m) {
@@ -299,7 +316,10 @@ export class Rooms {
     const now = Date.now();
     if (now - p.lastCast < 400 || ++p.casts > 40) return;
     p.lastCast = now;
-    this.#other(r, p)?.conn?.send({ t: 'hurt', power: m.power });
+    if (r.cast.length < 3) return this.#other(r, p)?.conn?.send({ t: 'hurt', power: m.power });
+    const [to] = r.players.filter(q => q !== p && q.conn && !q.result).sort((a, b) => (b.state?.score ?? 0) - (a.state?.score ?? 0));      // um adversário só: o que está na frente
+    to?.conn.send({ t: 'hurt', power: m.power, name: p.name });
+    if (to) p.conn?.send({ t: 'aimed', power: m.power, name: to.name });
   }
 
   #end(r, p, m) {
@@ -308,24 +328,34 @@ export class Rooms {
     if (!validResult(m, where, top) || (!failed && Date.now() < r.at + ms - 2500)) return p.conn?.err('placar', 'O placar não bate com a música.');
     p.result = { score: m.score, hits: m.hits, best: m.best, pct: Math.floor(m.hits * 100 / top.notes), failed };
     if (!own && !failed && r.mode === 'dupla') this.saveScore({ ...where, song: board(where), name: p.name, score: m.score, hits: m.hits, best: m.best }).catch(e => console.error('ranking:', e.message));
-    if (r.mode === 'duelo' && failed) return this.#finish(r);
-    if (r.players.every(q => q.result)) this.#finish(r);
+    if (!this.#over(r)) this.#crowd(r);
+  }
+  /** Acabou? Quando todos terminaram ou, no duelo, quando sobra um só com a fogueira acesa. */
+  #over(r) {
+    const done = r.players.length < 2 || r.players.every(q => q.result) || r.mode === 'duelo' && r.players.filter(q => !q.result?.failed).length < 2;
+    if (done) this.#finish(r);
+    return done;
   }
 
   #finish(r, teamFailed = false) {
     if (r.phase !== 'tocando') return;
-    const all = [...r.players, ...(r.left ? [r.left] : [])];
+    const all = [...r.players, ...r.left], out = p => p.left ? 2 : +p.failed;
     for (const c of r.seats) feed(c, all, r.at);
-    const list = all.map(p => ({ name: p.name, pic: p.pic, part: this.#part(r, p), left: p === r.left, ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
+    const list = all.map(p => ({ name: p.name, pic: p.pic, part: this.#part(r, p), left: r.left.includes(p), ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
     let winner = null;
-    if (r.mode === 'duelo' && all.length === 2) {
+    if (all.length > 2) {                             // colocação: quem apagou fica atrás, e quem saiu, depois; empate divide o lugar
+      const above = (a, b) => out(a) < out(b) || out(a) === out(b) && a.score > b.score;
+      for (const p of list) p.place = 1 + list.filter(q => above(q, p)).length;
+      const first = list.filter(p => p.place === 1);
+      if (r.mode === 'duelo' && first.length === 1) winner = list.indexOf(first[0]);
+    } else if (r.mode === 'duelo' && all.length === 2) {
       const lost = list.findIndex(p => p.left || p.failed);
       winner = lost >= 0 ? 1 - lost : list[0].score === list[1].score ? null : +(list[1].score > list[0].score);
     }
     for (const p of all) p.log = null;
     this.#lobby(r);
     all.forEach((p, i) => { p.total += list[i].score; });
-    const more = !r.left && r.pos + 1 < r.list.length;     // saiu gente: a próxima fica para quem entrar
+    const more = !r.left.length && r.pos + 1 < r.list.length;     // saiu gente: a próxima fica para quem entrar
     if (more) r.pos++;
     for (const p of r.players) p.conn?.send({ t: 'result', more, total: r.list.length > 1 ? r.players.reduce((s, q) => s + q.total, 0) : null, mode: r.mode, players: list, winner: winner === null ? null : list[winner].name, you: all.indexOf(p), won: winner === null ? null : all[winner] === p, failed: teamFailed, team: list.reduce((s, q) => s + q.score, 0) });
     for (const c of r.seats) c.send({ t: 'final', at: r.at, mode: r.mode, players: list, win: winner, failed: teamFailed, more });

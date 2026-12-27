@@ -73,6 +73,11 @@ final class PartsCheck {
             must(r.g.screen == Game.Screen.ROOM, "sala: " + r.g.screen);
             r.shot("sala-partes-" + (you == 0 ? "criou-" : "entrou-") + vw);
             if (you == 1) { r.g.net.inbox.add(room(1, null, null)); r.step(16); r.step(16); must(r.g.screen == Game.Screen.ROOM, "sala de um servidor antigo"); r.shot("sala-antiga-" + vw); }
+            if (you == 1) {                                 // sala de quatro: a minha plaquinha mostra e troca o instrumento
+                JSONObject m = room(1, "baixo", "guitarra");
+                m.put("size", 4).put("sizes", new JSONArray("[4,6,8]")).getJSONArray("players").put(new JSONObject(m.getJSONArray("players").getJSONObject(0).toString()).put("name", "Bia"));
+                r.g.net.inbox.add(m); r.step(16); r.step(16); must(r.g.screen == Game.Screen.ROOM, "sala de quatro"); r.shot("sala-partes-quatro-" + vw);
+            }
             r.g.rules = p.g.rules;                          // quem vê o resultado acabou de tocar
             r.g.net.inbox.add(new JSONObject("{\"t\":\"result\",\"mode\":\"dupla\",\"you\":0,\"winner\":null,\"won\":null,\"failed\":false,\"team\":9000,\"players\":[{\"name\":\"Guitarrista Arretado\",\"pic\":\"saci\",\"part\":\"guitarra\",\"score\":5000,\"pct\":98,\"left\":false,\"failed\":false},{\"name\":\"Bia\",\"pic\":\"vo\",\"part\":\"baixo\",\"score\":4000,\"pct\":97,\"left\":false,\"failed\":false}]}"));
             r.step(16); r.step(16); r.shot("fim-partes-" + vw);
@@ -84,7 +89,7 @@ final class PartsCheck {
     /** Fim de uma partida na sala: a marca de cada pessoa é a das notas que ela tocou. */
     private static void result(Library.Chart c) throws Exception {
         Check.Phone p = new Check.Phone(800, new HashMap<>(), null, true);
-        p.g.records.load(1, 1);
+        p.g.records.load(new org.json.JSONArray("[{\"diff\":1},{\"diff\":1}]"), 1);
         p.g.records.result(new JSONObject("{\"you\":1,\"players\":[{\"name\":\"Bia\",\"pic\":\"vo\",\"part\":\"guitarra\",\"score\":3400,\"pct\":100},{\"name\":\"Zé\",\"pic\":\"\",\"part\":\"baixo\",\"score\":2400,\"pct\":100}]}"), c, 4, false);
         String low = Scores.print(Library.Chart.notes(c.all.get("baixo"), 1, 4), 1, 4), high = Scores.print(Library.Chart.notes(c.all.get("guitarra"), 1, 4), 1, 4);
         must(p.g.records.book.find(low).mine.get(0).score == 2400 && p.g.records.book.find(low).crew.isEmpty() && p.g.records.book.find(high).crew.get(0).score == 3400 && p.g.records.book.find(high).mine.isEmpty(), "marcas da dupla: " + p.g.records.book);

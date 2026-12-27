@@ -183,7 +183,7 @@ public final class Check {
         } }; }
         public File cache() { return new File(out, cache); }
         public String load(String k, String d) { return prefs.getOrDefault(k, d); }
-        public void save(String k, String v) { prefs.put(k, v); }
+        public void save(String k, String v) { synchronized (prefs) { prefs.put(k, v); } }
         public void quit() { quit = true; }
         static boolean camera;                              // aparelho com câmera
         final boolean eye = camera; HandCheck.Page page0;
@@ -527,7 +527,10 @@ public final class Check {
         q.shot("estudio-instrumentos");
         q.tap(400 + 100, 30 + 262);                         // Escutar
         final Phone w = q;
+        w.step(16); must(w.g.queue.open, "escolher leva à fila");
         w.until(() -> !w.g.studio.busy, 16, "converter");
+        w.step(16); w.shot("fila-acabada"); w.g.key(Game.Key.BACK); w.step(16);
+        must(w.g.screen == Game.Screen.STUDIO && !w.g.queue.open, "voltar da fila fica no Estúdio");
         must(w.g.studio.status.equals("2 músicas prontas para tocar. ruim: O aparelho não abriu este arquivo."), w.g.studio.status);
         w.typed = "Festa";
         w.tap(710, 158);                                    // Nova aba, na última música
@@ -573,6 +576,7 @@ public final class Check {
         r.step(16);
         r.tap(300, 87 + 33 + 15);
         for (int i = 0; i < 4; i++) { r.tap(480, 260); r.step(16); }        // Apagar, Apagar mesmo?
+        must(r.g.queue.files().size() == 1, "o som da que não entrou fica para tentar de novo"); r.g.queue.show(); r.step(16); r.tap(150, 324); r.step(16);       // Limpar a lista
         must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
         System.out.println("  ok   estúdio: notas iguais às da web; escolher, converter, organizar, tocar, reabrir e apagar");
     }
@@ -598,7 +602,7 @@ public final class Check {
         w.until(() -> x.has("bateria"), 16, "fazer a bateria"); w.step(16);
         must(x.part.equals("baixo") && x.left().toString().equals("[teclado, voz]"), "as notas de agora continuam valendo");
         w.offline = true;
-        w.until(() -> { w.tap(400 + 100, 30 + 76 + 42 + 18); return w.heard.contains("teclado"); }, 16, "pedir o teclado sem internet");
+        w.tap(400 + 100, 30 + 76 + 42 + 18); w.until(() -> w.heard.contains("teclado") && !w.g.studio.busy, 16, "pedir o teclado sem internet");
         w.step(50); w.shot("instrumentos-sem-internet");
         must(!x.has("teclado"), "sem internet não inventa notas");
         w.offline = false;
@@ -1814,6 +1818,7 @@ public final class Check {
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
                 case "fora": AwayCheck.run(new File(a[3]).getParentFile()); break;
+                case "fila": QueueCheck.run(new File(a[3]).getParentFile()); break;
                 case "memes": MemesCheck.rules(new File(new File(a[3]).getParentFile(), "memes.json")); MemesCheck.screens(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "faixas": TracksCheck.run(new File(a[3]).getParentFile()); break;

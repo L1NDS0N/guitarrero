@@ -28,7 +28,7 @@ final class AwayCheck {
         file(p, raw, "coco-do-lobisomem", "Zé - Coco.mp3"); file(p, raw, "baiao-do-quintal", "Trio - Baião.mp3");
         must(p.jobs.size() == 1, "um trabalho para a fila: " + p.jobs.size());
         Job j = p.jobs.get(0);
-        must(j.title().equals("Coco") && j.text().equals("Escutando: 0%, falta 1") && j.at.equals("estudio"), "andamento: " + j.title() + " | " + j.text());
+        must(j.title().equals("Coco") && j.text().equals("Escutando: 0%, falta 1") && j.at.equals("fila"), "andamento: " + j.title() + " | " + j.text());
         p.hold = false;
         p.until(() -> j.done() > 0.3 && j.text().matches("(Separando os instrumentos|Escrevendo as notas): \\d+%(, falta 1)?"), 1, "andar");
         p.until(() -> p.jobs.isEmpty(), 16, "acabar");
@@ -55,7 +55,7 @@ final class AwayCheck {
         must(p.g.screen == Game.Screen.STUDIO && p.g.redo.of == x, "o toque abre o cartão das notas");
         p.told.clear(); p.hold = true;
         p.tap(400, 30 + 162); p.step(16); p.tap(500, 30 + 262); p.step(16);
-        must(p.jobs.size() == 1 && p.jobs.get(0).at.equals("notas " + x.id) && p.jobs.get(0).text().equals("Refazendo as notas: 0%"), "trabalho de refazer");
+        must(p.jobs.size() == 1 && p.jobs.get(0).at.equals("fila") && p.jobs.get(0).text().equals("Refazendo as notas: 0%"), "trabalho de refazer");
         p.jobs.get(0).stop(); p.hold = false;
         p.until(() -> p.jobs.isEmpty(), 16, "parar de refazer");
         must(p.told.get(0).isEmpty() && x.rev == 0, "parado, ficam as de antes: " + p.told);

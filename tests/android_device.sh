@@ -65,7 +65,7 @@ robo na-gruta-do-rei-da-montanha 4 14
 MARCA=.
 # Do Android 8 em diante, com internet, os instrumentos são separados no próprio aparelho: no emulador demora, e conta como falha se cair no jeito antigo
 rede=$(sed -nE 's/.*"(https:\/\/raw[^"]*)".*/\1/p' android/src/br/guitarrero/Nets.java)guitarra.net; separa=1; limite=60
-[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 26 ] && curl -sfIL -m 20 -o /dev/null "$rede" && { separa=2; limite=480; }
+[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 26 ] && { limite=480; curl -sfIL -m 20 --retry 4 --retry-all-errors -o /dev/null "$rede" && separa=2; }
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es estudio na-gruta-do-rei-da-montanha >/dev/null; ini=$SECONDS
 if espera '^ESTUDIO ' $limite; then
   echo "       converteu em $((SECONDS - ini)) s"; log | grep -a '^OUVIDO\|^ouvido' | sed 's/^/       /'

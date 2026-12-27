@@ -192,6 +192,7 @@ final class Game implements Rules.Events {
         tuner = mic == null ? null : new TunerScreen(this, a, mic);
         stands = new Stands(this, a);
         hand = new Hand(host, () -> key(Key.STAR));
+        panel = new OptionsScreen(this, a);
         settings();
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         choices();
@@ -814,12 +815,12 @@ final class Game implements Rules.Events {
         moved = false;
         now = t;
         tips.step();
-        float real = vw, sheet = screen == Screen.ONLINE ? 430 : screen == Screen.ROOM ? 590 : screen == Screen.OPTIONS ? 572 : vw;
+        float real = vw, sheet = screen == Screen.ONLINE ? 430 : screen == Screen.ROOM ? 590 : vw;
         vw = real - tips.room(real, sheet);                 // a folha chega para o lado, e a dica não cobre nada
         if (screen == Screen.INTRO) intro.draw(vw);
         else if (screen == Screen.MENU) drawMenu();
         else if (screen == Screen.SONGS) drawSongs();
-        else if (screen == Screen.OPTIONS) drawOptions();
+        else if (screen == Screen.OPTIONS) panel.draw(vw);
         else if (screen == Screen.ABOUT) drawAbout();
         else if (screen == Screen.PADS) padScreen.draw(vw);
         else if (screen == Screen.LIFE) person.draw(vw);
@@ -860,7 +861,7 @@ final class Game implements Rules.Events {
         if (usePad && screen == Screen.MENU && !key.isEmpty()) tips.offer("controle");
         if (screen == Screen.MENU && plugged != (plugged = midi.ports().size()) && plugged > 0) tips.offer("midi");
         for (Key k : key) {
-            if (screen == Screen.EDITOR && editor.key(k) || folk.key(k)) continue;
+            if (screen == Screen.EDITOR && editor.key(k) || screen == Screen.OPTIONS && panel.key(k) || folk.key(k)) continue;
             if (k == Key.BACK) { back(); return; }
             if (k == Key.START && screen == Screen.PAUSE) { resume(); return; }
             if (k == Key.OK || k == Key.START) { if (focus >= 0 && focus < buttons.size()) buttons.get(focus).go.run(); return; }
@@ -874,7 +875,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.STUDIO && redo.of != null) redo.of = null;
         else if (screen == Screen.STUDIO && parts.open()) parts.back();
         else if (screen == Screen.STUDIO && disc.open) disc.close();
-        else if (screen == Screen.OPTIONS) { if (more) { more = false; focus = -1; } else screen = before; }
+        else if (screen == Screen.OPTIONS) { if (!panel.up()) leaveOptions(); }
         else if (screen == Screen.PADS) padScreen.back();
         else if (screen == Screen.CLOUD) cloudScreen.back();
         else if (screen == Screen.SEAT || screen == Screen.WATCH) stands.leave("");
@@ -925,6 +926,9 @@ final class Game implements Rules.Events {
         buttons.add(b);
         return usePad && focus == buttons.size() - 1;
     }
+    /** Lugar que só responde ao dedo: quem anda pelo controle é a própria tela. */
+    void spot(float x, float y, float w, float h, Runnable go) { zone(x, y, w, h); buttons.get(buttons.size() - 1).go = go; }
+    long clock() { return now; }
     int offset() { return offset; }
     private void set(String k, int v) { host.save(k, "" + v); }
 
@@ -1108,20 +1112,30 @@ final class Game implements Rules.Events {
 
     /* ---------------------------------------------- opções */
 
-    private static final String[][] OPTIONS = {             // chave, nome, explicação: iguais às da web
-        {"bar", "Barra de notas", "O que você já tocou, no topo"}, {"lyrics", "Letra", "Os versos no tempo da música"},
-        {"chords", "Acordes", "O de agora e os próximos"}, {"tint", "Cor do acorde", "Bordas e cordas da esteira"},
-        {"strings", "Cordas vibrando", "As linhas da esteira se mexem"}, {"silent", "Luzes na batida", "Na cor do acorde, e o erro escrito"},
-        {"buzz", "Vibração", "Na batida, no erro e nas viradas"}, {"hum", "Vibração na cachaça", "Sem parar enquanto o fogo está azul"},
-        {"split", "Só com os polegares", "Duas notas juntas, uma de cada lado"}, {"pulls", "Notas de arrastar", "No Fácil e no Médio, siga a seta"},
-        {"calm", "Menos movimento", "Sem a entrada, a cortina e o balanço"}, {"wide", "Som aberto no fogo azul", "A música se espalha, com eco"},
-        {"vroom", "Voz nas salas", "Ligar-se à outra pessoa e ouvir"},
-        {"take", "Sempre receber músicas", "Na sala com código, sem perguntar"}};      // as duas últimas só com sala à vista, em "Som, salas e gestos"
-    private static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
+    static final String[][] OPTIONS = {                     // chave, nome, legenda, iguais às da web; o assunto de cada um está em OptionsScreen
+        {"bar", "Barra de notas", "No alto da tela, o que você já tocou: os acertos na cor de cada nota, os erros apagados."},
+        {"lyrics", "Letra", "Os versos no alto da tela, no tempo da música."},
+        {"chords", "Acordes", "O acorde de agora no meio e os dois que vêm, para acompanhar no violão."},
+        {"tint", "Cor do acorde", "As bordas e as cordas da esteira ficam na cor do acorde de agora."},
+        {"strings", "Cordas vibrando", "As linhas da esteira tremem no acerto e afrouxam no erro."},
+        {"silent", "Luzes na batida", "Um clarão na cor do acorde a cada batida, e o erro escrito na tela. Dá para jogar sem ouvir."},
+        {"buzz", "Vibração", "Vibra na batida, no erro e nas viradas."},
+        {"hum", "Vibração na cachaça", "Vibra sem parar enquanto o fogo está azul."},
+        {"split", "Só com os polegares", "Duas notas juntas ficam uma de cada lado da tela, uma para cada polegar."},
+        {"pulls", "Notas de arrastar", "No Fácil e no Médio, algumas notas pedem para arrastar o dedo para onde a seta aponta."},
+        {"calm", "Menos movimento", "Tira a entrada da música, a cortina e o balanço."},
+        {"wide", "Som aberto no fogo azul", "Com o fogo azul, a música se espalha e ganha eco."},
+        {"vroom", "Voz nas salas", "Este aparelho se liga ao da outra pessoa, para vocês se ouvirem. Desligada, nem ouve nem fala."},
+        {"take", "Sempre receber músicas", "Na sala com código, as músicas que faltam chegam sem perguntar."}};
+    static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     private boolean thumbs, pulls;
     private Screen before = Screen.MENU;
-    private void openOptions() { more = false; before = screen; screen = Screen.OPTIONS; focus = -1; if (before == Screen.MENU) tips.offer("opcoes"); }
-    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? wide : i == 12 ? talk.rooms : block.take; }
+    final OptionsScreen panel;
+    private void openOptions() { before = screen; go(Screen.OPTIONS); panel.open(); if (before == Screen.MENU) tips.offer("opcoes"); }
+    void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
+    boolean fromMenu() { return before == Screen.MENU; }
+    boolean rooms() { return wan != null || wifi(); }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? wide : i == 12 ? talk.rooms : block.take; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1139,50 +1153,19 @@ final class Game implements Rules.Events {
         else block.take = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
-    private static final int FIRST = 11;                    // as primeiras; as outras ficam na segunda folha
-    private boolean more;
-    private void drawOptions() {
-        float x = vw / 2 - 270, y = card(572, 346, more ? "Som, salas e gestos" : "Opções"), step = 41;
-        int at = 0;
-        for (int i = more ? FIRST : 0; i < (!more ? FIRST : wan != null || wifi() ? OPTIONS.length : OPTIONS.length - 2); i++) {
-            final int k = i;
-            final boolean on = opt(i);
-            option(at++, x, y, step, OPTIONS[i][1], OPTIONS[i][2], on ? "Ligado" : "Desligado", on, () -> {
-                opt(k, !on);
-                host.save(OPTIONS[k][0], on ? "0" : "1");
-                if (k == 1 && chart != null) showLyrics();
-                if (k == 6 && !on) host.buzz(120, 0.8f);
-                if (k == 12) talk.apply();
-                if (k == 7 && !on && feel.on) host.buzz(600, Feel.HUM);
-            });
-        }
-        if (more) {
-            option(at++, x, y, step, "Sacudir quebra a garrafa", "E inclinar ondula a nota longa", SHAKE[tilt.sense], tilt.sense > 0, () -> set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length));
-            if (hand.able && before == Screen.MENU) option(at, x, y, step, "Tocar com a mão", "Na frente da câmera", hand.on ? "Ligado" : "Desligado", hand.on, () -> hand.adjust(lanes));
-            button("Voltar", vw / 2 - 80, y + 300, 160, 36, true, true, () -> { more = false; focus = -1; });
-            return;
-        }
-        option(at, x, y, step, "Som, salas e gestos ›", hand.able ? "Voz, músicas, sacudir e câmera" : "Voz, músicas e sacudir", null, false, () -> { more = true; focus = -1; });
-        float by = y + 300;
-        boolean four = cloud != null && before == Screen.MENU;     // na pausa, a conta não abre
-        button("Configurar controle", x, by, four ? 142 : 178, 36, false, false, () -> go(Screen.PADS));
-        if (four) button(cloud.on() ? "Meu progresso" : "Guardar progresso", x + 148, by, 128, 36, false, false, () -> cloudScreen.open());
-        if (before == Screen.MENU) button(intro.texts.optString("option"), x + 358, by, 182, 36, false, false, () -> { host.save("intro", ""); intro.start(); });
-        if (four) button("Pronto", x + 282, by, 70, 36, true, false, () -> screen = before);
-        else button("Pronto", vw / 2 - 80, by, 160, 36, true, true, () -> screen = before);
-        if (before == Screen.MENU) button("Espaço e limpeza", x + 396, y + 12, 144, 32, false, false, space::open);
-        if (before == Screen.MENU && tuner != null) button("Afinar a voz (teste)", x, y + 12, 144, 32, false, false, tuner::open);
+    void flip(int i) {
+        boolean on = opt(i);
+        opt(i, !on);
+        host.save(OPTIONS[i][0], on ? "0" : "1");
+        if (i == 1 && chart != null) showLyrics();
+        if (i == 6 && !on) host.buzz(120, 0.8f);
+        if (i == 12) talk.apply();
+        if (i == 7 && !on && feel.on) host.buzz(600, Feel.HUM);
     }
-    /** Uma casa das Opções, na posição at: nome, explicação e, se tiver, o valor de agora. */
-    private void option(int at, float x, float y, float step, String name, String help, String now, boolean on, Runnable go) {
-        float bx = x + at % 2 * 274, by = y + 52 + at / 2 * step;
-        button(null, bx, by, 266, step - 4, false, false, go);
-        a.text(name, bx + 9, by + step / 2 - 9, 16, Art.INK, -1, false, false);
-        a.text(help, bx + 9, by + step / 2 + 9, 11.5f, 0xcc2a1510, -1, false, false);
-        if (now == null) return;
-        a.rect(bx + 186, by + step / 2 - 15, 72, 27, on ? Art.RED : 0x332a1510);
-        a.text(now, bx + 222, by + step / 2 - 1.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
-    }
+    void shake() { set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length); }
+    void aimHand() { hand.adjust(lanes); }
+    void openCloud() { cloudScreen.open(); }
+    void welcome() { host.save("intro", ""); intro.start(); }
 
     /* ---------------------------------------------- sobre e atualização */
 

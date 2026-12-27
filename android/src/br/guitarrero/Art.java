@@ -162,6 +162,14 @@ final class Art {
         }
     }
     Bitmap moons;                                           // luas do manche: tools/moons.py, quatro quadros quadrados
+    Bitmap pictures;                                        // os desenhos de Opções: tools/opcoes_art.py, um embaixo do outro
+    void picture(int i, int n, float x, float y, float w, float h) {
+        int s = pictures.getHeight() / n;
+        row.set(0, i * s, pictures.getWidth(), (i + 1) * s);
+        dst.set(x, y, x + w, y + h);
+        img.setAlpha(255);
+        c.drawBitmap(pictures, row, dst, img);
+    }
     /** Um pedaço de uma folha à parte: do alto, a partir de left, com a altura da folha de largura e h de altura. */
     void cut(Bitmap b, int left, int h, float x, float y, float w, float tall, int alpha) {
         row.set(left, 0, left + b.getHeight(), h);

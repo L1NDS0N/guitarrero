@@ -1,0 +1,197 @@
+package br.guitarrero;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Tela Opções: os assuntos à esquerda, os ajustes do assunto no meio e, à direita, o que é o escolhido. Igual a web/js/options.js, conferido por tests/options_test.mjs.
+ *  O que liga e desliga está em Game.OPTIONS; ajuste novo que não estiver num assunto daqui aparece em Tela. */
+final class OptionsScreen {
+    private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
+        {"Jogo", "split", "pulls", "rever"},
+        {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm"},
+        {"Som", "buzz", "hum", "silent", "wide", "tuner"},
+        {"Salas", "vroom", "take"},
+        {"Controle", "pads", "shake", "hand"},
+        {"Aparelho", "cloud", "space"}};
+    private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
+        {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
+        {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
+        {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
+        {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
+        {"hand", "Tocar com a mão", "A câmera vê os seus dedos, e você toca sem encostar na tela."},
+        {"cloud", "Guardar meu progresso", "Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha."},
+        {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
+    private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
+    private static final List<String> LATE = Arrays.asList("split", "pulls"), QUIET = Arrays.asList("vroom", "take", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+    // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha opcoes.webp (tools/opcoes_art.py)
+    static final List<String> PICTURES = Arrays.asList("split", "pulls", "rever", "bar", "lyrics", "chords", "tint", "strings", "calm", "buzz", "hum", "silent", "wide", "pads", "shake");
+    private static final int RAIL = 0, LIST = 1, BIG = 2;   // onde está o controle: os assuntos, a lista ou o botão grande
+
+    private static final class Item { String key, name, help, now, verb = "Abrir"; boolean on, flips; Runnable go; }
+
+    private final Game g;
+    private final Art a;
+    private String subject = SUBJECTS[0][0];
+    private final Map<String, String> chosen = new HashMap<>();       // o escolhido de cada assunto
+    private int place;
+    private boolean exit;                                   // o controle está em Voltar
+    OptionsScreen(Game g, Art a) { this.g = g; this.a = a; }
+
+    void open() { place = RAIL; exit = false; }
+
+    private Item item(String key) {
+        Item o = new Item();
+        o.key = key;
+        for (int i = 0; i < Game.OPTIONS.length; i++) if (Game.OPTIONS[i][0].equals(key)) {
+            final int k = i;
+            o.name = Game.OPTIONS[i][1]; o.help = Game.OPTIONS[i][2]; o.flips = true; o.on = g.opt(i); o.now = o.on ? "Ligado" : "Desligado"; o.verb = o.on ? "Desligar" : "Ligar"; o.go = () -> g.flip(k);
+            return o;
+        }
+        for (String[] s : OTHERS) if (s[0].equals(key)) { o.name = s[1]; o.help = s[2]; }
+        switch (key) {
+            case "rever": o.go = g::welcome; break;
+            case "tuner": o.go = () -> g.tuner.open(); break;
+            case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
+            case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
+            case "hand": o.on = g.hand.on; o.now = o.on ? "Ligado" : "Desligado"; o.go = g::aimHand; break;
+            case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::openCloud; break;
+            default: o.go = g.space::open;
+        }
+        return o;
+    }
+    /** Na pausa, o que não pode abrir no meio da partida não aparece. */
+    private boolean ready(String k) {
+        switch (k) {
+            case "vroom": case "take": return g.rooms();
+            case "rever": case "space": return g.fromMenu();
+            case "tuner": return g.fromMenu() && g.tuner != null;
+            case "hand": return g.fromMenu() && g.hand.able;
+            case "cloud": return g.fromMenu() && g.cloud != null;
+            default: return true;
+        }
+    }
+    private List<String> shown(String[] s) {
+        List<String> l = new ArrayList<>();
+        for (int i = 1; i < s.length; i++) if (ready(s[i])) l.add(s[i]);
+        if (s[0].equals("Tela")) for (String[] o : Game.OPTIONS) { boolean known = false; for (String[] x : SUBJECTS) known |= Arrays.asList(x).contains(o[0]); if (!known) l.add(o[0]); }
+        return l;
+    }
+    private List<String[]> subjects() { List<String[]> l = new ArrayList<>(); for (String[] s : SUBJECTS) if (!shown(s).isEmpty()) l.add(s); return l; }
+    private int at(List<String[]> all) { for (int i = 0; i < all.size(); i++) if (all.get(i)[0].equals(subject)) return i; subject = all.get(0)[0]; return 0; }
+    private int pick(List<String> list) { return Math.max(0, list.indexOf(chosen.get(subject))); }
+
+    // As medidas vão de 640 a 800 de largura; em tela mais larga, a folha fica no meio
+    private float x0, k, rail, railW, list, listW, info, infoW, pitch;
+    private void measure(float vw, int rows) {
+        float w = Math.min(vw, 800);
+        x0 = (vw - w) / 2; k = Math.max(0, (w - 640) / 160);
+        rail = x0 + 6 + 8 * k; railW = 94 + 8 * k; list = x0 + 126 + 24 * k; listW = 270 + 70 * k; info = x0 + 400 + 100 * k; infoW = 234 + 52 * k;
+        pitch = Math.min(43.5f, 270f / rows);               // shortcut: até 8 ajustes por assunto; com mais, a linha fica baixa para o dedo e é hora de rolar ou dividir
+    }
+
+    void draw(float vw) {
+        List<String[]> all = subjects();
+        int now = at(all);
+        List<String> keys = shown(all.get(now));
+        int sel = pick(keys);
+        measure(vw, keys.size());
+        boolean pad = g.padInUse();
+        g.focus = !pad ? -1 : place == RAIL ? exit ? 0 : now + 1 : -1;
+        a.rect(0, 0, vw, 360, 0x66000000);
+        g.plate("Voltar", rail, 7, railW, 40, false, g::leaveOptions);
+        chevron(rail + 13, 27, -1, Art.CREAM);
+        for (int i = 0; i < all.size(); i++) { final String s = all.get(i)[0]; g.plate(s, rail, railY(i), railW, 43, i == now, () -> { subject = s; place = RAIL; exit = false; }); }
+
+        a.frame(list, 8, listW, 344, false);
+        float x = list + 12, w = listW - 24, tx = x + 6 + a.width("Opções", 17);
+        a.text("Opções", x + 6, 42, 17, 0xcc2a1510, -1, false, false);
+        chevron(tx + 14, 42, 1, 0xffa32a16);
+        a.text(subject, tx + 28, 42, 25, Art.RED, -1, true, false);
+        a.rect(x, 60, w, 1.5f, 0xff1a100e);
+        for (int i = 0; i < keys.size(); i++) row(item(keys.get(i)), x, 66 + i * pitch, w, i == sel, pad && place == LIST);
+        legend(item(keys.get(sel)), pad && place == BIG);
+        if (!g.tips.showing().isEmpty()) g.focus = 0;       // a dica vem na frente, e o controle responde a ela
+    }
+    private float railY(int i) { return 62 + i * 48.5f; }
+    /** No nome, o toque mostra a legenda; no valor, já muda. Quem abre uma tela abre em qualquer ponto da linha. */
+    private void row(Item o, float x, float y, float w, boolean cur, boolean focus) {
+        final String key = o.key, s = subject;
+        Runnable show = () -> { chosen.put(s, key); place = RAIL; }, go = () -> { show.run(); o.go.run(); };
+        g.spot(x + w - 90, y, 90, pitch, go);
+        g.spot(x, y, w - 90, pitch, o.flips ? show : go);
+        float h = Math.min(38, pitch - 2), top = y + (pitch - h) / 2, mid = y + pitch / 2, room = w - (o.now == null ? 34 : 96);
+        if (cur) { a.spr("BAR", x - 3, top - 1, w + 6, h + 2); a.spr("ARROW_R", x - 40 + (focus ? (float) Math.sin(g.clock() / 160.0) * 2 : 0), mid - 11, 44, 22); }
+        a.text(o.name, x + 6, mid, Math.min(20, 20 * room / a.width(o.name, 20)), cur ? Art.CREAM : Art.INK, -1, false, cur);
+        if (o.now == null) { chevron(x + w - 14, mid, 1, cur ? Art.CREAM : 0xffa32a16); return; }
+        float bh = Math.min(26, h - 6);
+        if (cur) a.rect(x + w - 83.5f, mid - bh / 2 - 1.5f, 79, bh + 3, focus ? 0xffff9a3c : Art.CREAM);
+        a.rect(x + w - 82, mid - bh / 2, 76, bh, o.on ? Art.RED : cur ? 0xff8d7a5c : 0x442a1510);
+        a.text(o.now, x + w - 44, mid, 15, o.on ? Art.CREAM : Art.INK, 0, false, false);
+    }
+    private void legend(Item o, boolean focus) {
+        a.frame(info, 8, infoW, 344, false);
+        float x = info + 20, w = infoW - 40, y = 44;
+        String[] t = a.wrap(o.name, 24, w);
+        float size = a.shrink(t, t.length > 1 ? 21 : 24, w);
+        for (String s : t) { a.text(s, x, y, size, Art.RED, -1, true, false); y += 22; }
+        y += 6;
+        for (String s : Intro.lines(a, o.help, 15.5f, w + 4)) { a.text(s, x, y, 15.5f, Art.INK, -1, false, false); y += 19; }
+        int at = PICTURES.indexOf(o.key);
+        float ph = w * 84 / 238;
+        if (at >= 0 && a.pictures != null) { a.rect(x - 3, 231 - ph, w + 6, ph + 6, 0xff2a1510); a.picture(at, PICTURES.size(), x, 234 - ph, w, ph); }
+        if (o.now != null) { a.text("Agora", x, 254, 14, 0xff96221a, -1, false, false); a.text(o.now, x, 274, 20, Art.INK, -1, false, false); }
+        float bw = 100 + 12 * k, bx = info + infoW - 18 - bw;
+        if (focus) a.rect(bx - 3, 245, bw + 6, 46, 0xffff9a3c);
+        a.rect(bx, 248, bw, 40, 0xff2a1510); a.rect(bx + 1.5f, 249.5f, bw - 3, 37, Art.RED);
+        a.text(o.verb, bx + bw / 2, 268, 18, Art.CREAM, 0, false, false);
+        g.spot(bx, 244, bw, 48, () -> { place = RAIL; o.go.run(); });
+        String when = LATE.contains(o.key) ? LATER : QUIET.contains(o.key) || o.now == null ? "" : NOW;
+        if (when.isEmpty()) return;
+        a.rect(x - 4, 300, w + 8, 1.5f, 0x662a1510);
+        y = 311;
+        for (String s : Intro.lines(a, when, 13, w + 4)) { a.text(s, x, y, 13, 0xcc2a1510, -1, false, false); y += 14; }
+    }
+    private void chevron(float x, float y, int way, int color) { a.line(x - 4 * way, y - 7, x + 4 * way, y, 3, color); a.line(x + 4 * way, y, x - 4 * way, y + 7, 3, color); }
+
+    /** Setas e direcional: os assuntos, a lista e o botão grande, da esquerda para a direita. true: a tecla já valeu aqui. */
+    boolean key(Game.Key key) {
+        if (key == Game.Key.BACK || !g.tips.showing().isEmpty()) return false;
+        List<String[]> all = subjects();
+        int now = at(all), dy = key == Game.Key.DOWN ? 1 : key == Game.Key.UP ? -1 : 0, dx = key == Game.Key.RIGHT ? 1 : key == Game.Key.LEFT ? -1 : 0;
+        List<String> keys = shown(all.get(now));
+        int sel = pick(keys);
+        boolean ok = key == Game.Key.OK || key == Game.Key.START;
+        if (place == RAIL) {
+            if (dy != 0) { int to = Math.max(0, Math.min(all.size(), (exit ? 0 : now + 1) + dy)); exit = to == 0; if (!exit) subject = all.get(to - 1)[0]; }
+            else if (ok && exit) g.leaveOptions();
+            else if (ok || dx > 0) { place = LIST; exit = false; }
+        } else if (ok) item(keys.get(sel)).go.run();
+        else if (place == BIG) { if (dx <= 0) place = LIST; }
+        else if (dy != 0) sel = Math.max(0, Math.min(keys.size() - 1, sel + dy));
+        else place = dx > 0 ? BIG : RAIL;
+        if (place != RAIL && !ok) chosen.put(subject, keys.get(sel));
+        return true;
+    }
+    /** Voltar: da lista ao assunto, quando é o controle que anda; com o dedo, que deixa place nos assuntos, false, e a tela fecha. */
+    boolean up() {
+        if (place == RAIL) return false;
+        place = RAIL; exit = false;
+        return true;
+    }
+
+    /** Para o teste: onde tocar no assunto de um ajuste e no próprio ajuste; null se ele não está à vista. */
+    float[] find(float vw, String key) {
+        List<String[]> all = subjects();
+        for (int i = 0; i < all.size(); i++) {
+            List<String> l = shown(all.get(i));
+            int j = l.indexOf(key);
+            if (j < 0) continue;
+            measure(vw, l.size());
+            return new float[] {rail + railW / 2, railY(i) + 20, list + listW - 50, 66 + (j + 0.5f) * pitch};
+        }
+        return null;
+    }
+}

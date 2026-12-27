@@ -324,7 +324,7 @@ final class Cloud {
         }
         save();
     }
-    /** A chave deste aparelho, para se apresentar a quem joga pela internet (FolkScreen), ou nulo; nunca vai para a tela nem para o registro. */
+    /** A chave deste aparelho, para se apresentar a quem joga pela internet (PalsScreen), ou nulo; nunca vai para a tela nem para o registro. */
     synchronized String secret() { return s == null ? null : s.key; }
     private String key() throws Refused { synchronized (this) { if (s == null) throw new Refused("chave"); return s.key; } }
 

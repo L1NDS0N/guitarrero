@@ -1,6 +1,6 @@
-// Tela de quem joga pela internet (#111): lista, perfil, desafio, amigos e chat particular. O que se sabe e as falas estão em folk.js. Igual a FolkScreen.java.
+// Tela de quem joga pela internet (#111): lista, perfil, desafio, amigos e chat particular. O que se sabe e as falas estão em pals.js. Igual a PalsScreen.java.
 // A pessoa só se apresenta ao servidor depois de ler o aviso de que aparece na lista (opt.folk), e só com a conta sem senha.
-import { DAYS, Folk, LETTERS, friendButton, line, pal, people, record, secs, status } from './folk.js';
+import { DAYS, Pals, LETTERS, friendButton, line, pal, people, record, secs, status } from './pals.js';
 import { LANES } from './game.js';
 import * as perfil from './perfil.js';
 
@@ -9,23 +9,23 @@ const num = n => n.toLocaleString('pt-BR');
 const when = t => { const d = new Date(t), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? h : `${d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')} ${h}`; };
 
 export class Gente {
-  folk = new Folk(); #ui; #view = 'lista'; #tab = 'lista'; #said = ''; #sent = ''; #sure = null; #c = 0; #look = 0; #retry = 0; #want = null; #pick = null; #busy = false; #alone = false;
+  data = new Pals(); #ui; #view = 'lista'; #tab = 'lista'; #said = ''; #sent = ''; #sure = null; #c = 0; #look = 0; #retry = 0; #want = null; #pick = null; #busy = false; #alone = false;
   /** ui: { net, opt, cat, store, vida, cloud, wake, free, song } — free(): dá para mostrar um convite agora; song(): a música da casa em foco */
   constructor(ui) {
     this.#ui = ui;
     $('#abrir-gente').hidden = false;
     $('#abrir-gente').onclick = () => this.open();
     $('#gente-lista-aba').onclick = () => this.go('lista'); $('#gente-amigos-aba').onclick = () => this.go('amigos');
-    $('#gente-voltar').onclick = () => (this.#alone && this.#view === 'perfil' || this.#view === 'lista' || this.#view === 'amigos' || !this.folk.id ? $('#gente').close() : this.go(this.#view === 'conversa' && this.folk.who ? 'perfil' : this.#tab));
-    $('#gente').addEventListener('close', () => { clearInterval(this.#look); this.#alone = false; this.folk.talk = null; this.#say(''); });
+    $('#gente-voltar').onclick = () => (this.#alone && this.#view === 'perfil' || this.#view === 'lista' || this.#view === 'amigos' || !this.data.id ? $('#gente').close() : this.go(this.#view === 'conversa' && this.data.who ? 'perfil' : this.#tab));
+    $('#gente').addEventListener('close', () => { clearInterval(this.#look); this.#alone = false; this.data.talk = null; this.#say(''); });
     $('#gente').addEventListener('cancel', e => { if (this.#view === 'conversa' || this.#view === 'perfil' && !this.#alone) { e.preventDefault(); $('#gente-voltar').click(); } });
     $('#gente-conta').onclick = () => { $('#gente').close(); $('#abrir-nuvem').click(); };
     $('#gente-aparecer').onclick = () => this.#agree(true); $('#gente-esconder').onclick = () => this.#agree(false);
-    $('#gente-mostra').onclick = () => ui.net.send({ t: 'me-set', show: !this.folk.show }); $('#gente-chat').onclick = () => ui.net.send({ t: 'me-set', chat: !this.folk.chat });
+    $('#gente-mostra').onclick = () => ui.net.send({ t: 'me-set', show: !this.data.show }); $('#gente-chat').onclick = () => ui.net.send({ t: 'me-set', chat: !this.data.chat });
     $('#gente-escreve').onsubmit = e => { e.preventDefault(); this.#write(); };
-    $('#chamado-sim').onclick = () => { const d = this.folk.dare; ui.wake(); $('#chamado').close('sim'); if (d) ui.net.send({ t: 'dare-back', id: d.id, on: true }); };
+    $('#chamado-sim').onclick = () => { const d = this.data.dare; ui.wake(); $('#chamado').close('sim'); if (d) ui.net.send({ t: 'dare-back', id: d.id, on: true }); };
     $('#chamado-nao').onclick = () => $('#chamado').close('');
-    $('#chamado').addEventListener('close', () => { const d = this.folk.dare; if (d && $('#chamado').returnValue !== 'sim') { this.folk.dare = null; ui.net.send({ t: 'dare-back', id: d.id, on: false }); } });
+    $('#chamado').addEventListener('close', () => { const d = this.data.dare; if (d && $('#chamado').returnValue !== 'sim') { this.data.dare = null; ui.net.send({ t: 'dare-back', id: d.id, on: false }); } });
     setInterval(() => this.#tick(), 500);
     this.badge();
   }
@@ -43,35 +43,35 @@ export class Gente {
     const m = this.hello(), s = m ? `${m.key}/${m.name}/${m.pic}` : '';
     if (s === this.#sent) return;
     this.#sent = s;
-    if (m) this.#ui.net.ask(m); else { if (this.folk.id) this.#ui.net.send({ t: 'me', name: 'Ninguém' }); this.folk.clear(); this.badge(); }
+    if (m) this.#ui.net.ask(m); else { if (this.data.id) this.#ui.net.send({ t: 'me', name: 'Ninguém' }); this.data.clear(); this.badge(); }
     if (this.open_) this.draw();
   }
   /** Aviso a quem já tem conta, ou acabou de criar: uma vez, no menu, sem nada por cima. */
   notice() { const { opt, cloud } = this.#ui; if (cloud()?.key && !opt.folk && document.body.dataset.tela === 'menu' && !document.querySelector('dialog[open]')) this.open(); }
   #agree(show) { const { opt, store } = this.#ui; opt.folk = true; this.#want = { show }; store(); this.#sent = ''; this.same(); this.#say('Chamando o servidor... Se ele estava dormindo, leva até um minuto.'); this.draw(); }
   lost() {
-    const w = this.folk.talk?.wait[0];
+    const w = this.data.talk?.wait[0];
     if (w) $('#gente-texto').value ||= w.text;
-    this.folk.clear(); this.badge(); clearTimeout(this.#retry); if (this.open_) { this.#view = this.#tab; this.#say('Sem conexão com o servidor. Tentando de novo...'); this.draw(); } if (this.hello()) this.#retry = setTimeout(() => { if (!document.hidden) this.#ui.net.connect(); else addEventListener('visibilitychange', () => this.#ui.net.connect(), { once: true }); }, 8000 + Math.random() * 8000);
+    this.data.clear(); this.badge(); clearTimeout(this.#retry); if (this.open_) { this.#view = this.#tab; this.#say('Sem conexão com o servidor. Tentando de novo...'); this.draw(); } if (this.hello()) this.#retry = setTimeout(() => { if (!document.hidden) this.#ui.net.connect(); else addEventListener('visibilitychange', () => this.#ui.net.connect(), { once: true }); }, 8000 + Math.random() * 8000);
   }
 
   /** Mudou de tela: com música em andamento, ninguém chama nem avisa. */
   at(screen) {
     const on = ['jogo', 'pausa', 'carregando', 'intro'].includes(screen);
-    if (this.folk.id && on !== this.#busy) { this.#busy = on; this.#ui.net.send({ t: 'busy', on }); }
-    if (!on && this.folk.dare) this.#invite();
+    if (this.data.id && on !== this.#busy) { this.#busy = on; this.#ui.net.send({ t: 'busy', on }); }
+    if (!on && this.data.dare) this.#invite();
   }
-  open() { this.#ui.net.connect(); this.same(); if (!this.open_) $('#gente').showModal(); this.go(this.folk.news && this.folk.id ? 'amigos' : 'lista'); }
+  open() { this.#ui.net.connect(); this.same(); if (!this.open_) $('#gente').showModal(); this.go(this.data.news && this.data.id ? 'amigos' : 'lista'); }
   go(view, id) {
     const { net } = this.#ui;
     this.#view = view; this.#sure = null; this.#say('');
-    if (view === 'lista' || view === 'amigos') { this.#tab = view; this.folk.who = null; }
-    if (view !== 'conversa') this.folk.talk = null;
+    if (view === 'lista' || view === 'amigos') { this.#tab = view; this.data.who = null; }
+    if (view !== 'conversa') this.data.talk = null;
     clearInterval(this.#look);
-    if (this.folk.id) {
+    if (this.data.id) {
       if (view === 'lista') { const ask = () => !document.hidden && net.send({ t: 'people' }); ask(); this.#look = setInterval(ask, 5000); }
       if (view === 'amigos') net.send({ t: 'friends' });
-      if (view === 'perfil' && id) { this.folk.who = null; net.send({ t: 'who', id }); }
+      if (view === 'perfil' && id) { this.data.who = null; net.send({ t: 'who', id }); }
       if (view === 'conversa') net.send({ t: 'chat', id });
     }
     this.draw();
@@ -83,7 +83,7 @@ export class Gente {
   /* ---------------------------------------------- do servidor */
 
   got(m) {
-    const { net } = this.#ui, f = this.folk, back = m.t === 'said' && m.err && f.talk?.wait.find(w => w.c === m.c), text = f.got(m, performance.now());
+    const { net } = this.#ui, f = this.data, back = m.t === 'said' && m.err && f.talk?.wait.find(w => w.c === m.c), text = f.got(m, performance.now());
     if (back) $('#gente-texto').value ||= back.text;           // não saiu: volta para onde foi escrita
     if (m.t === 'me') {
       if (m.id) {
@@ -100,14 +100,14 @@ export class Gente {
     if (this.open_) this.draw();
   }
   err(m) { if (this.open_) { this.#say(m.text); this.draw(); } }
-  badge() { const n = this.folk.id ? this.folk.news : 0, b = $('#abrir-gente'); b.textContent = n ? `Jogadores (${n})` : 'Jogadores'; b.setAttribute('aria-label', n ? `Jogadores: ${n} ${n === 1 ? 'novidade' : 'novidades'}` : 'Jogadores'); }
+  badge() { const n = this.data.id ? this.data.news : 0, b = $('#abrir-gente'); b.textContent = n ? `Jogadores (${n})` : 'Jogadores'; b.setAttribute('aria-label', n ? `Jogadores: ${n} ${n === 1 ? 'novidade' : 'novidades'}` : 'Jogadores'); }
   #say(t) { this.#said = t; $('#gente-aviso').textContent = t; }
 
   #invite() {
-    const d = this.folk.dare, box = $('#chamado');
+    const d = this.data.dare, box = $('#chamado');
     if (!d || !this.#ui.free()) { if (box.open) box.close('sim'); return; }
     const song = this.#ui.cat.songs.find(s => s.id === d.song);
-    if (!song) { this.folk.dare = null; return this.#ui.net.send({ t: 'dare-back', id: d.id, on: false }); }
+    if (!song) { this.data.dare = null; return this.#ui.net.send({ t: 'dare-back', id: d.id, on: false }); }
     perfil.wear($('#chamado-rosto'), d.pic);
     $('#chamado-titulo').textContent = `${d.name} desafia você`;
     $('#chamado-texto').textContent = `${song.title}, ${this.#ui.cat.difficulties[d.diff]}, ${d.lanes} notas. Sem feitiço: ganha quem fizer mais pontos.`;
@@ -115,7 +115,7 @@ export class Gente {
     this.#tick();
   }
   #tick() {
-    const now = performance.now(), f = this.folk, had = !!f.dare, mine = !!f.mine;
+    const now = performance.now(), f = this.data, had = !!f.dare, mine = !!f.mine;
     f.tick(now);
     if (f.dare) $('#chamado-tempo').textContent = `Vale por mais ${secs(f.dare.until - now)}`; else if (had) this.#invite();
     if (f.mine && this.open_) this.#wait(); else if (mine && this.open_) this.draw();
@@ -131,7 +131,7 @@ export class Gente {
     return el('li', p.news || p.state === 'asks' ? 'novo' : '', b);
   }
   draw() {
-    const { folk: f } = this, { opt, cloud, net } = this.#ui, has = !!cloud()?.key, v = !has ? 'fora' : !opt.folk ? 'aviso' : !f.id ? 'chama' : this.#view, see = (id, on) => { $(id).hidden = !on; }, box = $('#gente');
+    const { data: f } = this, { opt, cloud, net } = this.#ui, has = !!cloud()?.key, v = !has ? 'fora' : !opt.folk ? 'aviso' : !f.id ? 'chama' : this.#view, see = (id, on) => { $(id).hidden = !on; }, box = $('#gente');
     const held = document.activeElement?.closest?.('#gente [data-id]')?.dataset.id;
     see('#gente-fora', v === 'fora'); see('#gente-novo', v === 'aviso');
     see('#gente-abas', v === 'lista' || v === 'amigos');
@@ -159,17 +159,17 @@ export class Gente {
     if (held) box.querySelector(`[data-id="${held}"]`)?.focus({ preventScroll: true });
   }
   #profile() {
-    const { net, cat, opt, vida, wake } = this.#ui, w = this.folk.who, box = $('#gente-perfil'), button = (text, go, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; return b; };
+    const { net, cat, opt, vida, wake } = this.#ui, w = this.data.who, box = $('#gente-perfil'), button = (text, go, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; return b; };
     if (!w) return box.replaceChildren(this.#said ? '' : 'Buscando...');
     const house = cat.songs.filter(s => !s.own), kids = [], p = this.#pick ??= { song: (this.#ui.song() ?? house[0]).id, diff: opt.diff, lanes: opt.lanes };
     kids.push(el('div', 'quem', vida.face(72, w.pic, []), el('div', '', el('b', '', status(w)), el('span', '', record(w)))));
     if (!w.blocked) {
-      const can = w.online && !w.busy && !this.folk.mine, dare = button('Desafiar', () => { wake(); this.#say(''); net.send({ t: 'dare', id: w.id, ...p }); }, 'principal'), row = (list, key, name) => { const d = el('div', 'opcoes', ...list.map(([v, t]) => { const b = button(String(t), () => { p[key] = v; this.draw(); }); b.setAttribute('aria-pressed', p[key] === v); return b; })); d.setAttribute('role', 'group'); d.setAttribute('aria-label', name); return d; };
+      const can = w.online && !w.busy && !this.data.mine, dare = button('Desafiar', () => { wake(); this.#say(''); net.send({ t: 'dare', id: w.id, ...p }); }, 'principal'), row = (list, key, name) => { const d = el('div', 'opcoes', ...list.map(([v, t]) => { const b = button(String(t), () => { p[key] = v; this.draw(); }); b.setAttribute('aria-pressed', p[key] === v); return b; })); d.setAttribute('role', 'group'); d.setAttribute('aria-label', name); return d; };
       dare.id = 'gente-desafiar'; dare.disabled = !can;
       if (w.online) {
         const pick = el('select'); pick.append(...house.map(s => new Option(s.title, s.id))); pick.value = p.song; pick.setAttribute('aria-label', 'Música do desafio'); pick.onchange = () => { p.song = pick.value; };
         const set = el('div', 'desafio', el('h3', '', 'Desafio por pontos'), el('small', '', 'Mesma música e mesma dificuldade, sem feitiço. Ganha quem fizer mais pontos.'), ...house.length > 1 ? [pick] : [], row(cat.difficulties.map((d, i) => [i, d]), 'diff', 'Dificuldade'), row(LANES.map(l => [l, `${l} notas`]), 'lanes', 'Notas'), dare);
-        if (this.folk.mine) set.append(el('p', 'espera'), button('Desistir do convite', () => net.send({ t: 'dare-off' })));
+        if (this.data.mine) set.append(el('p', 'espera'), button('Desistir do convite', () => net.send({ t: 'dare-off' })));
         kids.push(set);
       }
       const acts = el('div', 'botoes');
@@ -188,24 +188,24 @@ export class Gente {
     box.replaceChildren(...kids);
     this.#wait();
   }
-  #wait() { const e = $('#gente-perfil .espera'), m = this.folk.mine; if (e && m) e.textContent = `Esperando ${m.name} responder: ${secs(m.until - performance.now())}`; else if (m && !e && this.#view === 'perfil' && this.folk.who?.online) this.#profile(); }
+  #wait() { const e = $('#gente-perfil .espera'), m = this.data.mine; if (e && m) e.textContent = `Esperando ${m.name} responder: ${secs(m.until - performance.now())}`; else if (m && !e && this.#view === 'perfil' && this.data.who?.online) this.#profile(); }
   #talk() {
-    const t = this.folk.talk, log = $('#gente-falas');
-    $('#gente-escreve').hidden = !t || t.off || !this.folk.chat;
+    const t = this.data.talk, log = $('#gente-falas');
+    $('#gente-escreve').hidden = !t || t.off || !this.data.chat;
     if (!t) return log.replaceChildren(...this.#said ? [] : [el('li', 'vazio', 'Abrindo a conversa...')]);
     const end = log.scrollHeight - log.scrollTop - log.clientHeight < 40 || log.dataset.id !== t.id;
     log.dataset.id = t.id;
     log.replaceChildren(...t.list.map(m => el('li', m.me ? 'eu' : '', el('span', '', m.text), el('small', '', `${m.me ? 'Você' : t.name}, ${when(m.at)}`))), ...t.wait.map(w => el('li', 'eu indo', el('span', '', w.text), el('small', '', 'Enviando...'))));
     if (!t.list.length && !t.wait.length) log.append(el('li', 'vazio', 'Nenhuma mensagem. Diga oi!'));
-    $('#gente-prazo').textContent = !this.folk.chat ? 'Seu chat está desligado.' : t.off ? `${t.name} desligou o chat.` : `Cada mensagem some ${DAYS} dias depois de enviada. Conversa denunciada pode ser lida por quem cuida do jogo e fica guardada por 30 dias.`;
+    $('#gente-prazo').textContent = !this.data.chat ? 'Seu chat está desligado.' : t.off ? `${t.name} desligou o chat.` : `Cada mensagem some ${DAYS} dias depois de enviada. Conversa denunciada pode ser lida por quem cuida do jogo e fica guardada por 30 dias.`;
     if (end) log.scrollTop = log.scrollHeight;
   }
   #write() {
-    const box = $('#gente-texto'), text = [...box.value.trim()].slice(0, LETTERS).join(''), t = this.folk.talk;
+    const box = $('#gente-texto'), text = [...box.value.trim()].slice(0, LETTERS).join(''), t = this.data.talk;
     if (!text || !t) return;
     if (!this.#ui.net.open) return this.#say('Sem conexão agora. Sua mensagem continua escrita aqui.');
     this.#say(''); box.value = '';
-    this.folk.write(text, ++this.#c);
+    this.data.write(text, ++this.#c);
     this.#ui.net.send({ t: 'say', id: t.id, text, c: this.#c });
     this.draw(); $('#gente-falas').scrollTop = $('#gente-falas').scrollHeight; box.focus();
   }

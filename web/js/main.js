@@ -809,7 +809,7 @@ const onNet = {
     if (m.total) $('#fim-estrelas').textContent += `${$('#fim-estrelas').textContent ? '. ' : ''}No bloco: ${m.total.toLocaleString('pt-BR')} pontos`;
     $('#fim-solo').hidden = true; $('#fim-sala').hidden = false;
     $('#fim-voltar').textContent = m.cup ? 'Ver a chave' : m.more ? 'Próxima música' : dare && room?.players.length > 1 ? 'Revanche' : 'Voltar pra sala';
-    $('#fim-perfil').hidden = !them || !gente?.folk.id; $('#fim-perfil').onclick = () => gente.see(them);
+    $('#fim-perfil').hidden = !them || !gente?.data.id; $('#fim-perfil').onclick = () => gente.see(them);
     $('#fim-sair-sala').hidden = !!m.cup;
     if (m.cup) setTimeout(() => { if (screen === 'fim' && !match && !room) cups.open(); }, 8000);      // a chave não espera
     if (m.cup && m.tie) $('#fim-titulo').textContent = `Empate nos pontos! ${m.won ? 'Você passou' : 'Passou a outra pessoa'}: vale quem errou menos`;
@@ -830,7 +830,7 @@ function drawRoom() {
     const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}${howOf(p)}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
     if (p) li.append(perfil.wear(node('span', ''), p.pic));
     li.append(say);
-    if (p?.id && i !== room.you && gente?.folk.id) { const b = node('button', 'Perfil'); b.type = 'button'; b.setAttribute('aria-label', `Perfil de ${p.name}`); b.onclick = () => gente.see(p.id); li.append(b); }
+    if (p?.id && i !== room.you && gente?.data.id) { const b = node('button', 'Perfil'); b.type = 'button'; b.setAttribute('aria-label', `Perfil de ${p.name}`); b.onclick = () => gente.see(p.id); li.append(b); }
     return li;
   }));
   const song = $('#sala-musica');

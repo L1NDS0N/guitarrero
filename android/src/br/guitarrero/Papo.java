@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.json.JSONObject;
 
-/** Chat da sala (#111): o que chegou e o que falta ler. Só contas. Igual a web/js/papo.js, conferido por tests/folk_test.mjs. */
+/** Chat da sala (#111): o que chegou e o que falta ler. Só contas. Igual a web/js/papo.js, conferido por tests/pals_test.mjs. */
 final class Papo {
     static final String[] QUICK = {"Boa!", "Eita!", "Segura!", "Simbora!", "Kkkkk", "Mais uma?"};      // de um toque só, durante a música
     private static final int PAGE = 50, SHOW = 6000;
@@ -35,7 +35,7 @@ final class Papo {
     /** Texto de conversa numa linha só, sem o que não se vê: o mesmo que cleanText de server/people.js. */
     static String clean(String s) {
         s = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC).replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ").replaceAll("[\\p{Cs}\\p{Co}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]", "").replaceAll("(\\p{M}{3})\\p{M}+", "$1").replaceAll("[\\s\\p{Z}]+", " ").trim();
-        return s.codePointCount(0, s.length()) > Folk.LETTERS ? s.substring(0, s.offsetByCodePoints(0, Folk.LETTERS)).trim() : s;
+        return s.codePointCount(0, s.length()) > Pals.LETTERS ? s.substring(0, s.offsetByCodePoints(0, Pals.LETTERS)).trim() : s;
     }
     void read() { news = 0; last = null; }
     /** O balão que está no ar, ou nulo. */

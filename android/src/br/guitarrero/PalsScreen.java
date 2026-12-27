@@ -8,9 +8,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Tela de quem joga pela internet (#111): lista, perfil, desafio, amigos e chat particular. O que se sabe e as falas estão em Folk. Igual a web/js/gente.js.
+/** Tela de quem joga pela internet (#111): lista, perfil, desafio, amigos e chat particular. O que se sabe e as falas estão em Pals. Igual a web/js/gente.js.
  *  A pessoa só se apresenta ao servidor depois de ler o aviso de que aparece na lista ("folk"), e só com a conta sem senha. */
-final class FolkScreen {
+final class PalsScreen {
     static final float UP_H = 640;                          // altura da folha em pé
     private boolean up;                                     // tela em pé: uma coluna só
     private float W = 600, IN = 568, H = 348;
@@ -18,7 +18,7 @@ final class FolkScreen {
     private static final String WAKE = "Chamando o servidor... Se ele estava dormindo, leva até um minuto.";
     private static final String[] DAY = {"dom", "seg", "ter", "qua", "qui", "sex", "sáb"};
     private static final java.util.Set<String> MINE = new java.util.HashSet<>(java.util.Arrays.asList("me", "people", "who", "friends", "friend", "chat", "said", "reported", "daring", "dared", "dare-end"));
-    final Folk folk = new Folk();
+    final Pals data = new Pals();
     private final Game g;
     private final Art a;
     private final Online wan;
@@ -37,7 +37,7 @@ final class FolkScreen {
     private int diff = -1, lanes;
     final Speech log;
 
-    FolkScreen(Game g, Art a, Online wan) { this.g = g; this.a = a; this.wan = wan; log = new Speech(g, a); }
+    PalsScreen(Game g, Art a, Online wan) { this.g = g; this.a = a; this.wan = wan; log = new Speech(g, a); }
 
     static long clock() { return System.nanoTime() / 1000000; }
     private static String num(long n) { return String.format(Locale.GERMANY, "%,d", n); }
@@ -53,7 +53,7 @@ final class FolkScreen {
         if (k != null && !agreed()) k = null;
         if (k == null ? key == null : k.equals(key) && n.equals(name) && p.equals(pic)) return;
         key = k; name = n; pic = p;
-        if (k == null) { wan.me = null; if (folk.id != null) wan.send(Online.msg("me", "name", "Ninguém")); folk.clear(); return; }
+        if (k == null) { wan.me = null; if (data.id != null) wan.send(Online.msg("me", "name", "Ninguém")); data.clear(); return; }
         hello();
         if (wan.open()) wan.send(wan.me); else wan.connect();
     }
@@ -66,45 +66,45 @@ final class FolkScreen {
     /** Fora da tela a pessoa não está no jogo: some da lista, e volta quando o jogo volta. */
     void pause() { if (wan.me == null) return; away = true; wan.close(); }
     void lost() {
-        if (folk.talk != null && !folk.talk.wait.isEmpty() && draft.isEmpty()) draft = folk.talk.wait.get(0).optString("text");
-        folk.clear();
+        if (data.talk != null && !data.talk.wait.isEmpty() && draft.isEmpty()) draft = data.talk.wait.get(0).optString("text");
+        data.clear();
         if (wan.me != null) retryAt = clock() + 8000 + (long) (Math.random() * 8000);
-        if (g.screen == Game.Screen.FOLK) { view = tab; said = "Sem conexão com o servidor. Tentando de novo..."; }
+        if (g.screen == Game.Screen.PALS) { view = tab; said = "Sem conexão com o servidor. Tentando de novo..."; }
     }
     /** A cada quadro. playing: há música em andamento, e ninguém chama nem avisa. */
     void tick(boolean playing) {
         long now = clock();
-        if (away) { away = false; folk.clear(); retryAt = 0; if (view.equals("conversa") || view.equals("perfil")) view = tab; if (wan.me != null) wan.connect(); }
+        if (away) { away = false; data.clear(); retryAt = 0; if (view.equals("conversa") || view.equals("perfil")) view = tab; if (wan.me != null) wan.connect(); }
         same();
         if (retryAt != 0 && now >= retryAt) { retryAt = 0; if (wan.me != null) wan.connect(); }
-        folk.tick(now);
-        if (folk.id != null && playing != busy) { busy = playing; wan.send(Online.msg("busy", "on", busy)); }
+        data.tick(now);
+        if (data.id != null && playing != busy) { busy = playing; wan.send(Online.msg("busy", "on", busy)); }
         if (g.screen == Game.Screen.MENU && !told && secret() != null && !agreed()) { told = true; open(); }
-        if (g.screen == Game.Screen.FOLK && folk.id != null && view.equals("lista") && page == 0 && now >= askAt) { askAt = now + 5000; wan.send(Online.msg("people")); }
+        if (g.screen == Game.Screen.PALS && data.id != null && view.equals("lista") && page == 0 && now >= askAt) { askAt = now + 5000; wan.send(Online.msg("people")); }
         String t = typed;
         if (t != null) { typed = null; write(t); }
     }
 
     void open() {
-        if (g.screen != Game.Screen.FOLK) from = g.screen;
-        g.go(Game.Screen.FOLK);
+        if (g.screen != Game.Screen.PALS) from = g.screen;
+        g.go(Game.Screen.PALS);
         if (wan.me != null) wan.connect();
-        go(folk.id != null && folk.news() > 0 ? "amigos" : "lista", null);
+        go(data.id != null && data.news() > 0 ? "amigos" : "lista", null);
     }
     /** O perfil de alguém da sala ou do resultado. */
-    void see(String id) { from = g.screen; g.go(Game.Screen.FOLK); go("perfil", id); }
+    void see(String id) { from = g.screen; g.go(Game.Screen.PALS); go("perfil", id); }
     private void go(String v, String id) {
         view = v; sure = ""; said = ""; page = 0; askAt = 0; log.scroll = 0;
-        if (v.equals("lista") || v.equals("amigos")) { tab = v; folk.who = null; }
-        if (!v.equals("conversa")) folk.talk = null;
-        if (folk.id == null) return;
+        if (v.equals("lista") || v.equals("amigos")) { tab = v; data.who = null; }
+        if (!v.equals("conversa")) data.talk = null;
+        if (data.id == null) return;
         if (v.equals("amigos")) wan.send(Online.msg("friends"));
-        if (v.equals("perfil") && id != null) { folk.who = null; wan.send(Online.msg("who", "id", id)); }
+        if (v.equals("perfil") && id != null) { data.who = null; wan.send(Online.msg("who", "id", id)); }
         if (v.equals("conversa")) { draft = ""; wan.send(Online.msg("chat", "id", id)); }
     }
     void back() {
-        if (folk.id == null || view.equals("lista") || view.equals("amigos")) { folk.talk = null; said = ""; if (from == Game.Screen.MENU) g.toMenu(); else g.go(from); }
-        else if (view.equals("conversa") && folk.who != null) go("perfil", null);
+        if (data.id == null || view.equals("lista") || view.equals("amigos")) { data.talk = null; said = ""; if (from == Game.Screen.MENU) g.toMenu(); else g.go(from); }
+        else if (view.equals("conversa") && data.who != null) go("perfil", null);
         else if (from == Game.Screen.ROOM || from == Game.Screen.END) { view = tab; g.go(from); }
         else go(tab, null);
     }
@@ -113,19 +113,19 @@ final class FolkScreen {
 
     void got(JSONObject m) {
         String t = m.optString("t");
-        boolean here = g.screen == Game.Screen.FOLK;
-        if (t.equals("said") && !m.isNull("err") && folk.talk != null) for (JSONObject w : folk.talk.wait) if (w.optLong("c") == m.optLong("c") && draft.isEmpty()) draft = w.optString("text");      // não saiu: volta para onde foi escrita
-        String text = folk.got(m, clock());
+        boolean here = g.screen == Game.Screen.PALS;
+        if (t.equals("said") && !m.isNull("err") && data.talk != null) for (JSONObject w : data.talk.wait) if (w.optLong("c") == m.optLong("c") && draft.isEmpty()) draft = w.optString("text");      // não saiu: volta para onde foi escrita
+        String text = data.got(m, clock());
         if (t.equals("me")) {
-            if (folk.id != null) {
-                if (want != null && want.optBoolean("show") != folk.show) wan.send(want);      // já tinha perfil de outro aparelho: vale o que escolheu agora
+            if (data.id != null) {
+                if (want != null && want.optBoolean("show") != data.show) wan.send(want);      // já tinha perfil de outro aparelho: vale o que escolheu agora
                 want = null; busy = false;
                 if (key != null) hello();
-                if (here && folk.list == null) go(tab, null);
+                if (here && data.list == null) go(tab, null);
             } else if (here) said = "A conta deste aparelho não foi reconhecida. Abra Guardar progresso, nas Opções.";
         }
-        if (t.equals("said") && !m.optBoolean("me") && m.isNull("err") && here && folk.talk != null && folk.talk.id.equals(m.optString("id"))) wan.send(Online.msg("read", "id", m.optString("id"), "n", m.optLong("n")));
-        if (t.equals("dared") && folk.dare != null) { callAt = clock(); g.first(); if (house(folk.dare.song) == null) answer(false); }
+        if (t.equals("said") && !m.optBoolean("me") && m.isNull("err") && here && data.talk != null && data.talk.id.equals(m.optString("id"))) wan.send(Online.msg("read", "id", m.optString("id"), "n", m.optLong("n")));
+        if (t.equals("dared") && data.dare != null) { callAt = clock(); g.first(); if (house(data.dare.song) == null) answer(false); }
         if (t.equals("reported")) { go("lista", null); said = "Denúncia enviada. Essa pessoa foi bloqueada e não encontra mais você."; }
         if (!text.isEmpty()) said = text;
     }
@@ -134,11 +134,11 @@ final class FolkScreen {
 
     /* ---------------------------------------------- convite */
 
-    private void answer(boolean yes) { Folk.Dare d = folk.dare; folk.dare = null; if (d != null) wan.send(Online.msg("dare-back", "id", d.id, "on", yes)); }
-    boolean calling() { return folk.dare != null; }
+    private void answer(boolean yes) { Pals.Dare d = data.dare; data.dare = null; if (d != null) wan.send(Online.msg("dare-back", "id", d.id, "on", yes)); }
+    boolean calling() { return data.dare != null; }
     void refuse() { answer(false); }
     void invite(float vw) {
-        Folk.Dare d = folk.dare;
+        Pals.Dare d = data.dare;
         long now = clock();
         Library.Song s = house(d.song);
         g.only();
@@ -149,14 +149,14 @@ final class FolkScreen {
         a.text(g.lib.difficulties[Math.max(0, Math.min(3, d.diff))] + ", " + d.lanes + " notas", x + 90, y + 91, 14.5f, Art.INK, -1, false, false);
         String rule = "Sem feitiço: ganha quem fizer mais pontos.";
         a.text(rule, x + 90, y + 111, 13.5f * Math.min(1, (in - 90) / a.width(rule, 13.5f)), SOFT, -1, false, false);
-        a.text("Vale por mais " + Folk.secs(d.until - now), x + 90, y + 130, 13.5f, SAY, -1, false, false);
+        a.text("Vale por mais " + Pals.secs(d.until - now), x + 90, y + 130, 13.5f, SAY, -1, false, false);
         g.button("Aceitar", x + no + 12, y + 160, in - no - 12, 48, true, true, () -> { if (clock() - callAt > 500) answer(true); });       // o convite pode aparecer debaixo de um toque que já vinha
         g.button("Agora não", x, y + 162, no, 44, false, false, () -> { if (clock() - callAt > 500) answer(false); });
     }
 
     /* ---------------------------------------------- desenho */
 
-    void badge(float x, float y, float w) { int n = folk.id == null ? 0 : folk.news(); g.button(n > 0 && w > 80 ? "Jogadores (" + n + ")" : "Jogadores", x, y, w, 46, n > 0, false, this::open); }
+    void badge(float x, float y, float w) { int n = data.id == null ? 0 : data.news(); g.button(n > 0 && w > 80 ? "Jogadores (" + n + ")" : "Jogadores", x, y, w, 46, n > 0, false, this::open); }
 
     private float text(String s, float x, float y, float size, float w, int ink, int max) {
         List<String> l = Speech.fold(a, s, size, w);
@@ -180,7 +180,7 @@ final class FolkScreen {
         float x = vw / 2 - IN / 2;
         if (secret() == null) { out(vw, x); return; }
         if (!agreed()) { ask(vw, x); return; }
-        if (folk.id == null) {
+        if (data.id == null) {
             float y = g.card(W, 210, "Jogadores");
             text(said.isEmpty() ? WAKE : said, x, y + 80, 15, IN, Art.INK, 3);
             g.button("Voltar", x, y + 154, 130, 38, false, false, this::back);
@@ -208,14 +208,14 @@ final class FolkScreen {
         boolean all = view.equals("lista");
         float y = g.card(W, H, "Jogadores"), at = y + 47, tw = up ? IN / 2 - 3 : 160;
         g.button("Jogando agora", x, at, tw, 32, all, false, () -> go("lista", null));
-        g.button(folk.news() > 0 ? "Amigos (" + folk.news() + ")" : "Amigos", x + tw + 6, at, tw, 32, !all, false, () -> go("amigos", null));
-        List<JSONObject> l = new ArrayList<>(all ? folk.list == null ? new ArrayList<>() : folk.list : folk.friends);
+        g.button(data.news() > 0 ? "Amigos (" + data.news() + ")" : "Amigos", x + tw + 6, at, tw, 32, !all, false, () -> go("amigos", null));
+        List<JSONObject> l = new ArrayList<>(all ? data.list == null ? new ArrayList<>() : data.list : data.friends);
         int friends = l.size();
-        if (!all) l.addAll(folk.blocked);
-        String say = !said.isEmpty() ? said : all ? folk.list == null ? "Procurando..." : Folk.people(folk.total, folk.show) : l.isEmpty() ? "Ninguém ainda. Abra o perfil de quem está jogando e toque em Adicionar amigo." : "";
+        if (!all) l.addAll(data.blocked);
+        String say = !said.isEmpty() ? said : all ? data.list == null ? "Procurando..." : Pals.people(data.total, data.show) : l.isEmpty() ? "Ninguém ainda. Abra o perfil de quem está jogando e toque em Adicionar amigo." : "";
         middle(say, vw, at + 44, 13.5f, said.isEmpty() ? Art.INK : SAY);
         if (up) at += 18;
-        final int per = up ? 9 : 8, pages = Math.max(1, ((all ? Math.max(folk.total, l.size()) : l.size()) + per - 1) / per);
+        final int per = up ? 9 : 8, pages = Math.max(1, ((all ? Math.max(data.total, l.size()) : l.size()) + per - 1) / per);
         page = Math.min(page, pages - 1);
         for (int i = page * per; i < Math.min(l.size(), (page + 1) * per); i++) {
             JSONObject p = l.get(i);
@@ -226,20 +226,20 @@ final class FolkScreen {
             g.button("", bx, by, bw, 41, false, false, () -> go("perfil", who));
             a.face(p.optString("pic"), bx + 4, by + 3, 35);
             a.text(a.fit(p.optString("name"), 15.5f, bw - 51), bx + 46, by + 13, 15.5f, off && !fresh ? 0x992a1510 : Art.INK, -1, false, false);
-            a.text(a.fit(all ? Folk.line(p) : i < friends ? Folk.friend(p) : "Na sua lista de bloqueados", 12, bw - 51), bx + 46, by + 30, 12, fresh ? NEW : SOFT, -1, false, false);
+            a.text(a.fit(all ? Pals.line(p) : i < friends ? Pals.friend(p) : "Na sua lista de bloqueados", 12, bw - 51), bx + 46, by + 30, 12, fresh ? NEW : SOFT, -1, false, false);
         }
         float by = y + H - 56, fy = up ? by - 46 : by, fx = up ? x : x + 96;
         g.button("Voltar", x, by, 90, 40, false, false, this::back);
-        g.flip("Aparecer na lista", "Ligado, veem e desafiam você", folk.show, fx, fy, 238, () -> wan.send(Online.msg("me-set", "show", !folk.show)));
-        g.flip("Chat", up ? "Amigos" : "Com amigos", folk.chat, fx + 244, fy, up ? IN - 244 : pages > 1 ? 166 : IN - 340, () -> wan.send(Online.msg("me-set", "chat", !folk.chat)));
+        g.flip("Aparecer na lista", "Ligado, veem e desafiam você", data.show, fx, fy, 238, () -> wan.send(Online.msg("me-set", "show", !data.show)));
+        g.flip("Chat", up ? "Amigos" : "Com amigos", data.chat, fx + 244, fy, up ? IN - 244 : pages > 1 ? 166 : IN - 340, () -> wan.send(Online.msg("me-set", "chat", !data.chat)));
         if (pages > 1) g.button((page + 1) + "/" + pages, up ? x + 96 : x + 512, by, up ? 90 : IN - 512, 40, false, false, () -> {
             page = (page + 1) % pages;
-            if (all && folk.list.size() < Math.min(folk.total, (page + 1) * per)) wan.send(Online.msg("people", "at", folk.list.size()));
+            if (all && data.list.size() < Math.min(data.total, (page + 1) * per)) wan.send(Online.msg("people", "at", data.list.size()));
         });
     }
 
     private void profile(float vw, float x) {
-        JSONObject w = folk.who;
+        JSONObject w = data.who;
         float y = g.card(W, H, w == null ? "Jogadores" : w.optString("name")), at = y + 52, col = up ? IN : 270, by = y + H - 52;
         g.button("Voltar", x, by, 90, 38, false, false, this::back);
         if (w == null) { a.text(a.fit(said.isEmpty() ? "Buscando..." : said, 15, IN), vw / 2, y + 150, 15, Art.INK, 0, false, false); return; }
@@ -247,16 +247,16 @@ final class FolkScreen {
         String id = w.optString("id"), friend = w.optString("friend");
         boolean blocked = w.optBoolean("blocked"), online = w.optBoolean("online");
         a.face(w.optString("pic"), x, at, 62);
-        a.text(Folk.status(w), x + 72, at + 18, 15.5f, Art.INK, -1, false, false);
-        a.text(a.fit(Folk.record(w), 13.5f, col - 72), x + 72, at + 40, 13.5f, SOFT, -1, false, false);
+        a.text(Pals.status(w), x + 72, at + 18, 15.5f, Art.INK, -1, false, false);
+        a.text(a.fit(Pals.record(w), 13.5f, col - 72), x + 72, at + 40, 13.5f, SOFT, -1, false, false);
         at += 70;
         if (blocked) g.button("Desbloquear", x, at, col, 38, true, false, () -> { wan.send(Online.msg("block", "id", id, "on", false)); wan.send(Online.msg("who", "id", id)); });
         else if (friend.equals("yes")) {
             g.button("Conversar", x, at, 124, 38, true, false, () -> go("conversa", id));
-            twice("amigo", Folk.button("yes"), x + 130, at, col - 130, 38, () -> wan.send(Online.msg("friend", "id", id, "on", false)));
+            twice("amigo", Pals.button("yes"), x + 130, at, col - 130, 38, () -> wan.send(Online.msg("friend", "id", id, "on", false)));
         } else {
             boolean asks = friend.equals("asks");
-            g.button(Folk.button(friend), x, at, asks ? 164 : col, 38, asks, false, () -> wan.send(Online.msg("friend", "id", id, "on", !friend.equals("asked"))));
+            g.button(Pals.button(friend), x, at, asks ? 164 : col, 38, asks, false, () -> wan.send(Online.msg("friend", "id", id, "on", !friend.equals("asked"))));
             if (asks) g.button("Recusar", x + 170, at, col - 170, 38, false, false, () -> wan.send(Online.msg("friend", "id", id, "on", false)));
         }
         at += 50;
@@ -307,8 +307,8 @@ final class FolkScreen {
         bw = (rw - 48 - 4 * (n - 1)) / n;
         for (int i = 0; i < n; i++) { final int k = Rules.LANES[i]; g.button("" + k, x + 48 + i * (bw + 4), at, bw, 32, lanes == k, false, () -> lanes = k); }
         at += 38;
-        if (folk.mine != null) {
-            a.text(a.fit("Esperando " + folk.mine.name + ": " + Folk.secs(folk.mine.until - clock()), 13.5f, rw - 96), x, at + 21, 13.5f, Art.INK, -1, false, false);
+        if (data.mine != null) {
+            a.text(a.fit("Esperando " + data.mine.name + ": " + Pals.secs(data.mine.until - clock()), 13.5f, rw - 96), x, at + 21, 13.5f, Art.INK, -1, false, false);
             g.button("Desistir", x + rw - 90, at, 90, 42, false, false, () -> wan.send(Online.msg("dare-off")));
         } else if (w.optBoolean("busy")) a.text("Dá para desafiar quando a música acabar.", x, at + 21, 13.5f, SOFT, -1, false, false);
         else g.button("Desafiar", x, at, rw, 42, true, true, () -> { said = ""; wan.send(Online.msg("dare", "id", id, "song", song.id, "diff", diff, "lanes", lanes)); });
@@ -323,7 +323,7 @@ final class FolkScreen {
         return c.get(Calendar.DAY_OF_YEAR) == n.get(Calendar.DAY_OF_YEAR) ? h : DAY[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + h;
     }
     private void talk(float vw, float x) {
-        Folk.Talk t = folk.talk;
+        Pals.Talk t = data.talk;
         float y = g.card(W, H, t == null ? "Jogadores" : t.name), top = y + 46, end = y + H - (up ? 100 : 86), by = y + H - 60;
         g.button("Voltar", x, by, 90, 44, false, false, this::back);
         if (t == null) { a.text(a.fit(said.isEmpty() ? "Abrindo a conversa..." : said, 15, IN), vw / 2, y + 150, 15, Art.INK, 0, false, false); return; }
@@ -332,19 +332,19 @@ final class FolkScreen {
         for (JSONObject m : t.wait) l.add(new Speech.Line(m.optString("text"), "Enviando...", true, true));
         log.draw(l, x, top, IN, end);
         if (t.list.isEmpty() && t.wait.isEmpty()) a.text("Nenhuma mensagem. Diga oi!", vw / 2, (top + end) / 2, 15, SOFT, 0, false, false);
-        String off = !folk.chat ? "Seu chat está desligado." : t.off ? t.name + " desligou o chat." : "";
-        middle(!said.isEmpty() ? said : !off.isEmpty() ? off : "Cada mensagem some " + Folk.DAYS + " dias depois de enviada. Conversa denunciada pode ser lida por quem cuida do jogo.", vw, end + 12, 12, said.isEmpty() ? SOFT : SAY);
+        String off = !data.chat ? "Seu chat está desligado." : t.off ? t.name + " desligou o chat." : "";
+        middle(!said.isEmpty() ? said : !off.isEmpty() ? off : "Cada mensagem some " + Pals.DAYS + " dias depois de enviada. Conversa denunciada pode ser lida por quem cuida do jogo.", vw, end + 12, 12, said.isEmpty() ? SOFT : SAY);
         float bx = log.buttons(x + 96, by, 44);
-        if (off.isEmpty()) g.button(a.fit(draft.isEmpty() ? "Escrever" : draft, 17, x + IN - bx - 16), bx, by, x + IN - bx, 44, true, draft.isEmpty(), () -> g.host.ask("Mensagem para " + t.name, draft, Folk.LETTERS, s -> typed = s));
+        if (off.isEmpty()) g.button(a.fit(draft.isEmpty() ? "Escrever" : draft, 17, x + IN - bx - 16), bx, by, x + IN - bx, 44, true, draft.isEmpty(), () -> g.host.ask("Mensagem para " + t.name, draft, Pals.LETTERS, s -> typed = s));
     }
     private void write(String s) {
         s = s.trim();
         draft = s;
-        if (s.isEmpty() || folk.talk == null) return;
+        if (s.isEmpty() || data.talk == null) return;
         if (!wan.open()) { said = "Sem conexão agora. Sua mensagem continua escrita aqui."; return; }
-        if (s.codePointCount(0, s.length()) > Folk.LETTERS) s = s.substring(0, s.offsetByCodePoints(0, Folk.LETTERS));
+        if (s.codePointCount(0, s.length()) > Pals.LETTERS) s = s.substring(0, s.offsetByCodePoints(0, Pals.LETTERS));
         said = ""; draft = ""; log.scroll = 0;
-        folk.write(s, ++count);
-        wan.send(Online.msg("say", "id", folk.talk.id, "text", s, "c", count));
+        data.write(s, ++count);
+        wan.send(Online.msg("say", "id", data.talk.id, "text", s, "c", count));
     }
 }

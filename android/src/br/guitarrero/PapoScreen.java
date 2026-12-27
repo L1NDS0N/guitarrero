@@ -104,7 +104,7 @@ final class PapoScreen {
 
     void draw(float vw) {
         boolean up = g.upright();                           // em pé, a chave do chat sobe para o alto da folha
-        float W = up ? 428 : 600, H = up ? FolkScreen.UP_H : 348, IN = W - 32, x = vw / 2 - IN / 2, y = g.card(W, H, "Conversa da sala"), by = y + H - 60, end = y + H - (up ? 100 : 86);
+        float W = up ? 428 : 600, H = up ? PalsScreen.UP_H : 348, IN = W - 32, x = vw / 2 - IN / 2, y = g.card(W, H, "Conversa da sala"), by = y + H - 60, end = y + H - (up ? 100 : 86);
         boolean on = wanted();
         List<Speech.Line> l = new ArrayList<>();
         JSONObject to = null;
@@ -118,12 +118,12 @@ final class PapoScreen {
         log.draw(l, x, y + (up ? 92 : 46), IN, end);
         String hint = papo.hint(people);
         if (l.isEmpty() && hint.isEmpty()) a.text("Nenhuma mensagem. Diga oi!", vw / 2, y + 150, 15, SOFT, 0, false, false);
-        FolkScreen.middle(a, !said.isEmpty() ? said : !hint.isEmpty() ? hint : g.onLan() ? "Some quando a sala fecha. Toque numa mensagem para não ler mais quem a mandou." : "Some quando a sala fecha. Toque numa mensagem para denunciar: fica uma cópia por 30 dias.", vw, end + 12, 12, IN, up ? 2 : 1, said.isEmpty() ? SOFT : SAY);
+        PalsScreen.middle(a, !said.isEmpty() ? said : !hint.isEmpty() ? hint : g.onLan() ? "Some quando a sala fecha. Toque numa mensagem para não ler mais quem a mandou." : "Some quando a sala fecha. Toque numa mensagem para denunciar: fica uma cópia por 30 dias.", vw, end + 12, 12, IN, up ? 2 : 1, said.isEmpty() ? SOFT : SAY);
         g.button("Voltar", x, by, 80, 44, false, false, this::back);
         float bx = log.buttons(x + 86, by, 44);
         g.flip("Chat", "Salas", on, up ? x : x + IN - 136, up ? y + 46 : by, up ? IN : 136, () -> { g.host.save("papo", on ? "0" : "1"); hello(); });
         float bw = x + IN - (up ? 0 : 142) - bx;
         if (to != null) { final int n = sel; g.button(sure ? "Tem certeza?" : a.fit(g.onLan() ? "Não ler mais " + to.optString("name") : "Denunciar " + to.optString("name"), 14.5f, bw - 10), bx, by, bw, 44, sure, false, () -> { if (sure) { sure = false; g.net.send(Online.msg("papo-report", "n", n)); } else sure = true; }); }
-        else if (hint.isEmpty()) g.button(a.fit(draft.isEmpty() ? "Escrever" : draft, 17, bw - 16), bx, by, bw, 44, true, draft.isEmpty(), () -> g.host.ask("Mensagem para a sala", draft, Folk.LETTERS, s -> typed = s));
+        else if (hint.isEmpty()) g.button(a.fit(draft.isEmpty() ? "Escrever" : draft, 17, bw - 16), bx, by, bw, 44, true, draft.isEmpty(), () -> g.host.ask("Mensagem para a sala", draft, Pals.LETTERS, s -> typed = s));
     }
 }

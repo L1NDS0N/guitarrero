@@ -1,9 +1,9 @@
-// Quem joga pela internet (#111): o que o servidor contou e as falas da tela. Só contas, sem página: igual a Folk.java, conferido por tests/folk_test.mjs.
+// Quem joga pela internet (#111): o que o servidor contou e as falas da tela. Só contas, sem página: igual a Pals.java, conferido por tests/pals_test.mjs.
 // O protocolo está em server/README.md, e a tela, em gente.js.
 export const DAYS = 7, LETTERS = 300;
 const many = (n, one, more) => (n === 1 ? `1 ${one}` : `${n} ${more}`);
 
-export class Folk {
+export class Pals {
   constructor() { this.clear(); }
   /** Sem conta, sem conexão ou conta trocada: nada do que se sabia vale. */
   clear() { Object.assign(this, { id: null, show: true, chat: true, list: null, total: 0, friends: [], blocked: [], who: null, talk: null, dare: null, mine: null }); }

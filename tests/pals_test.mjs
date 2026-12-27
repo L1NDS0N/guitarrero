@@ -1,10 +1,10 @@
-// Quem joga pela internet: o que o jogo guarda de cada mensagem e as falas da tela. O roteiro é o que Folk.java repete.
-//   node tests/folk_test.mjs [roteiro.json]
+// Quem joga pela internet: o que o jogo guarda de cada mensagem e as falas da tela. O roteiro é o que Pals.java repete.
+//   node tests/pals_test.mjs [roteiro.json]
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Papo, QUICK } from '../web/js/papo.js';
-import { Folk, friendButton, line, pal, people, record, secs, status } from '../web/js/folk.js';
+import { Pals, friendButton, line, pal, people, record, secs, status } from '../web/js/pals.js';
 
 const STATES = ['no', 'asked', 'asks', 'yes'], WHY = ['recusou', 'demora', 'saiu', 'tocando', 'desistiu', 'aceito', 'nova'];
 /** O estado em texto, na mesma ordem dos dois lados. */
@@ -29,7 +29,7 @@ export function chat() {
 }
 export function check() {
   let seed = 5;
-  const rnd = n => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) % n; }, f = new Folk(), steps = [], said = new Set();
+  const rnd = n => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) % n; }, f = new Pals(), steps = [], said = new Set();
   const step = (m, now) => { const copy = structuredClone(m), text = f.got(m, now); if (text) said.add(text.replace(/P\d/g, 'P')); steps.push({ m: copy, now, text, want: structuredClone(dump(f)) }); return text; };
   const who = i => ({ id: `p${i}`, name: `P${(i * 7) % 10}`, pic: 'saci' }), any = () => who(rnd(8));
   for (let k = 0, now = 1000, n = 1; k < 1500; k++, now += rnd(9000)) {
@@ -53,7 +53,7 @@ export function check() {
   assert(said.size > 12, `poucas falas: ${[...said].join(' | ')}`);
   assert.deepStrictEqual([0, 1, 59001, 60000, -5].map(secs), ['0 s', '1 s', '60 s', '60 s', '0 s']);
   // O que mais importa, sem sorteio
-  const g = new Folk();
+  const g = new Pals();
   g.got({ t: 'me', id: 'eu', show: true, chat: true }, 0);
   g.got({ t: 'friends', list: [{ id: 'b', name: 'Bia', state: 'yes', online: false, busy: false, news: 1 }, { id: 'a', name: 'Ana', state: 'asks', online: false, busy: false, news: 0 }], blocked: [] }, 0);
   assert.deepStrictEqual([g.friends[0].id, g.news], ['a', 2]);

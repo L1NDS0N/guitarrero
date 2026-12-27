@@ -1,6 +1,6 @@
 // Telas do chat da sala (#111): a conversa inteira na sala e no resultado; durante a música, frases de um toque e um balão com o que chega.
 // O que se sabe está em papo.js, e o protocolo, em server/README.md. Igual a PapoScreen.java.
-import { LETTERS } from './folk.js';
+import { LETTERS } from './pals.js';
 import { Papo, QUICK } from './papo.js';
 import * as perfil from './perfil.js';
 

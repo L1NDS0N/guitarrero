@@ -1,4 +1,4 @@
-// Chat da sala (#111): o que chegou e o que falta ler. Só contas, sem página: igual a Papo.java, conferido por tests/folk_test.mjs. As telas estão em conversa.js.
+// Chat da sala (#111): o que chegou e o que falta ler. Só contas, sem página: igual a Papo.java, conferido por tests/pals_test.mjs. As telas estão em conversa.js.
 export const QUICK = ['Boa!', 'Eita!', 'Segura!', 'Simbora!', 'Kkkkk', 'Mais uma?'];      // de um toque só, durante a música
 const PAGE = 50, SHOW = 6000;
 

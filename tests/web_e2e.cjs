@@ -1080,16 +1080,16 @@ const cases = {
     } finally { for (const w of sockets) w.close(); await s.close(); }
   },
   async jogadores() {                                        // quem joga pela internet, num servidor só dele: aviso, lista, perfil, amizade, conversa, desafio, revanche e bloqueio
-    { const t = await import('./folk_test.mjs'); t.check(); t.chat(); }
+    { const t = await import('./pals_test.mjs'); t.check(); t.chat(); }
     const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
     const s = await start({ port: 0, db: await openDb('file::memory:') }), at = `servidor=http://127.0.0.1:${s.port}`, text = (p, id, re) => p.waitForFunction(([id, re]) => new RegExp(re).test(document.querySelector(id)?.textContent ?? ''), [id, re], { timeout: 60000 });
-    const neat = async (p, what, root = '#gente') => assert.deepStrictEqual(await tidy(p, root), [], what), known = p => p.waitForFunction(() => guitarrero.gente.folk.id), row = (p, name) => p.locator('#gente [data-id]:visible', { hasText: name });
+    const neat = async (p, what, root = '#gente') => assert.deepStrictEqual(await tidy(p, root), [], what), known = p => p.waitForFunction(() => guitarrero.gente.data.id), row = (p, name) => p.locator('#gente [data-id]:visible', { hasText: name });
     const { folk, ...fresh } = SEEN, make = async p => { await vault(p); await p.click('#nuvem-ligar'); await told(p, /Pronto/); await p.click('#fechar-nuvem'); await p.waitForFunction(() => document.querySelector('#gente').open); };
     try {
       const [a, b, c] = [await open(`?auto&${at}`, { kept: { ...fresh, name: 'Zeca', pic: 'saci' } }), await open(`?${at}`, { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true, kept: { ...fresh, name: 'Maria', pic: 'cantora' } }), await open(`?${at}`, { viewport: { width: 390, height: 844 }, kept: { ...fresh, name: 'Rosa', pic: 'vo' } })];
       await shot(b, 'jogadores-menu'); await neat(b, 'cantos do menu', '#canto');
       await b.click('#abrir-gente'); await neat(b, 'sem conta'); await shot(b, 'jogadores-sem-conta'); assert(await b.isVisible('#gente-conta')); await b.click('#gente-voltar');
-      for (const p of [a, b, c]) { await make(p); await neat(p, 'aviso'); assert(await p.isVisible('#gente-novo') && await p.evaluate(() => !guitarrero.gente.folk.id), 'antes do aviso ninguém aparece'); }
+      for (const p of [a, b, c]) { await make(p); await neat(p, 'aviso'); assert(await p.isVisible('#gente-novo') && await p.evaluate(() => !guitarrero.gente.data.id), 'antes do aviso ninguém aparece'); }
       await shot(b, 'jogadores-aviso');
       for (const p of [a, b]) { await p.click('#gente-aparecer'); await known(p); } await c.click('#gente-esconder'); await known(c);
       await text(a, '#gente-quantos', '1 pessoa no jogo'); await text(c, '#gente-quantos', '2 pessoas.*Você não aparece'); await neat(c, 'lista'); await shot(c, 'jogadores-lista-em-pe');

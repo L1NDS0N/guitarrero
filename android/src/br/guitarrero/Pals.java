@@ -9,8 +9,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Quem joga pela internet (#111): o que o servidor contou e as falas da tela. Só contas. Igual a web/js/folk.js, conferido por tests/folk_test.mjs. */
-final class Folk {
+/** Quem joga pela internet (#111): o que o servidor contou e as falas da tela. Só contas. Igual a web/js/pals.js, conferido por tests/pals_test.mjs. */
+final class Pals {
     static final int DAYS = 7, LETTERS = 300;
     static final class Talk {
         String id, name, pic;
@@ -26,7 +26,7 @@ final class Folk {
     JSONObject who;
     Talk talk;
     Dare dare, mine;                                        // o convite que chegou e o que saiu
-    Folk() { clear(); }
+    Pals() { clear(); }
     /** Sem conta, sem conexão ou conta trocada: nada do que se sabia vale. */
     void clear() { id = null; show = chat = true; list = null; total = 0; friends = new ArrayList<>(); blocked = new ArrayList<>(); who = null; talk = null; dare = mine = null; }
 

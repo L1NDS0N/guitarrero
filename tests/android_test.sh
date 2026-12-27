@@ -196,7 +196,7 @@ node tests/edit_test.mjs "$T/edicao.json"
 node tests/tags_test.mjs "$T/etiquetas.json"
 node tests/life_test.mjs "$T/vida.json"
 node tests/cup_test.mjs "$T/torneios.json"
-node tests/folk_test.mjs "$T/jogadores.json"
+node tests/pals_test.mjs "$T/jogadores.json"
 node tests/moons_test.mjs "$T/luas.json"
 node tests/thumbs_test.mjs
 node tests/pace_test.mjs "$T/ritmo.json"

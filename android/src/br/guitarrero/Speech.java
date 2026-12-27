@@ -3,7 +3,7 @@ package br.guitarrero;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Conversa em balões, de baixo para cima, com o que passou alcançado pelo dedo: a particular (FolkScreen) e a da sala (PapoScreen). */
+/** Conversa em balões, de baixo para cima, com o que passou alcançado pelo dedo: a particular (PalsScreen) e a da sala (PapoScreen). */
 final class Speech {
     static final class Line { final String text, foot; final boolean me, dim; Runnable go; Line(String text, String foot, boolean me, boolean dim) { this.text = text; this.foot = foot; this.me = me; this.dim = dim; } }
     private static final int SOFT = 0xcc2a1510;

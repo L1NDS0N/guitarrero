@@ -46,6 +46,21 @@ export function band(bpm, seconds) {
   for (let i = 0; i < n; i++) S.guitarra[i] = Math.tanh(S.guitarra[i] * 3) * 0.28;
   return { S, want };
 }
+/** Guitarra sozinha: um riff de oito batidas que volta três vezes, com acordes seguros no meio, e um solo de semicolcheias que sobe e desce. */
+export function song(bpm) {
+  const beat = 60 / bpm, riff = [[0, 0], [0.5, 0], [0.75, 3], [1, 5], [1.5, 0], [2, 7], [2.5, 5], [3, 3], [3.5, 0], [4, 0], [4.5, 3], [5, 5], [5.5, 6], [6, 5], [6.5, 3], [7, 0], [7.5, 3]], scale = [0, 3, 5, 7, 10, 12, 15, 17], walk = [0, 1, 2, 3, 2, 3, 4, 5, 4, 3, 2, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 4, 5, 6, 5, 4, 3, 2, 1, 2, 1], want = [], form = 'RSRLSR', n = Math.round(SR * (form.length * 8 + 4) * beat), g = new Float32Array(n);
+  const saw = (t, len, midi, gain) => {                     // corda com distorção: harmônicos que não somem enquanto a mão segura
+    const f = 440 * 2 ** ((midi - 69) / 12), a = Math.round(t * SR), m = Math.round(len * SR);
+    for (let i = 0; i < m && a + i < n; i++) { const x = i / SR; let v = 0; for (let k = 1; k <= 12 && f * k < 6000; k++) v += Math.sin(2 * Math.PI * f * k * x) / k * (1 + Math.exp(-x * 25)); g[a + i] += v * gain * Math.min(1, i / 90, (m - i) / 500); }
+  };
+  [...form].forEach((c, k) => {
+    const o = 4 + k * 8, put = (q, len, notes, gain) => { for (const m of notes) saw((o + q) * beat, len * beat, m, gain); want.push([(o + q) * beat * 1000, len * beat * 1000, notes, c]); };
+    if (c === 'R') riff.forEach(([q, up], i) => put(q, ((riff[i + 1]?.[0] ?? 8) - q) * 0.9, [40 + up], 0.3));
+    if (c === 'S') for (const [q, up] of [[0, 0], [4, 5]]) put(q, 3.8, [40 + up, 47 + up, 52 + up], 0.18);
+    if (c === 'L') walk.forEach((d, i) => put(i / 4, 0.24, [64 + scale[d]], 0.3));
+  });
+  return { g, want, beat };
+}
 const half = v => Float32Array.from({ length: v.length >> 1 }, (_, i) => (v[2 * i] + v[2 * i + 1]) / 2);
 /** Certas, achadas e longas sem cauda, em %. */
 export function score(notes, want) {
@@ -57,6 +72,18 @@ export function check(out) {
   assert.strictEqual(fs.readFileSync(`${at}motor.sum`, 'utf8').trim(), crypto.createHash('sha256').update(fs.readFileSync(`${root}shared/ouvido/ouvido.c`)).digest('hex'), 'ouvido.c mudou: rode tools/build_ouvido.sh');
   const list = JSON.parse(fs.readFileSync(`${at}redes.json`));
   for (const [k, { size, sha }] of Object.entries(list)) { const b = fs.readFileSync(`${at}${k}.net`); assert(b.length === size && crypto.createHash('sha256').update(b).digest('hex') === sha, `${k}.net diferente de redes.json`); }
+  // O desenho: riff igual sempre que volta, escadinha no solo, longa só no acorde seguro
+  const tune = song(112), solo = half(tune.g), quiet = new Float32Array(solo.length), map = listen(solo, { guitarra: solo, voz: quiet, bateria: quiet, baixo: quiet }, ['guitarra'], 0).guitarra, low = m => 31 - Math.clz32(m & -m);
+  const at_ = (k, d) => tune.want.map(w => [w, map.notes[d].find(x => Math.abs(x[0] - w[0]) <= 60)]).filter(([w]) => w[0] >= (4 + k * 8) * tune.beat * 1000 - 1 && w[0] < (12 + k * 8) * tune.beat * 1000 - 1);
+  for (const d of [1, 2, 3]) for (const col of [4, 5]) {
+    const shape = k => at_(k, d).map(([, x]) => x?.[col] ?? 0).join(' ');
+    assert.strictEqual(shape(2), shape(0), `riff diferente na volta, dificuldade ${d}`);
+    assert.strictEqual(shape(5), shape(0), `riff diferente no fim, dificuldade ${d}`);
+  }
+  const lick = at_(3, 2), pairs = lick.slice(1).map(([w, x], i) => [Math.sign(w[2][0] - lick[i][0][2][0]), x && lick[i][1] && Math.sign(low(x[4]) - low(lick[i][1][4]))]).filter(([, l]) => l !== undefined), right = pairs.filter(([a, b]) => a === b).length;
+  assert(lick.filter(([, x]) => x).length >= 26 && lick.every(([, x]) => !x || !(x[4] & x[4] - 1) && !x[1]), `solo no Difícil: ${lick.map(([, x]) => (x ? `${x[4]}${x[1] ? '~' : ''}` : '-')).join(' ')}`);
+  assert(right >= pairs.length * 0.75, `a pista não segue a melodia: ${right} de ${pairs.length}`);
+  assert(at_(1, 3).every(([, x]) => x?.[1] > 1200) && at_(0, 3).every(([, x]) => !x?.[1]), `longas: ${at_(1, 3).map(([, x]) => x?.[1])}; riff ${at_(0, 3).map(([, x]) => x?.[1])}`);
   const { S, want } = band(126, 34), n = S.baixo.length, mix = new Float32Array(n);
   for (const v of Object.values(S)) for (let i = 0; i < n; i++) mix[i] += v[i] * 0.6;
   const files = Object.fromEntries(NETS.map(k => [k, read(`${at}${k}.net`)])), run = name => {

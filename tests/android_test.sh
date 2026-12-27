@@ -26,7 +26,7 @@ import { Props } from './web/js/props.js';
 import { Past, COLS } from './web/js/past.js';
 import fs from 'node:fs';
 const out = [];
-let seed = 7, spins = 0;
+let seed = 7, spins = 0, slides = 0;
 const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, parts } = past.sum(c); a = a * 0.9 + tall; for (const [l, till] of parts) a += (l + 2) * till; } return a; };       // o que está pintado na barra do topo
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim']) {
@@ -43,7 +43,12 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
   for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
     let down = 0;
     up = up.filter(u => u[0] > t || (held &= ~u[1], false));
-    while (i < notes.length && notes[i][0] + late[i] <= t) { down |= press[i]; const n = p.notes[i], drag = n.pull || n.moon ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag && n.moon) { spins++; pulls.push([drag + 300, 1 << 8 + sideOf(Math.log2(n.mask), lanes) * 2 + (rnd() < 0.85 || mode === 'dedos' ? n.moon - 1 : 0)]); } else if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && d % 4 + 1)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + (n.moon ? 330 : 30) : 0), press[i]]); i++; }
+    while (i < notes.length && notes[i][0] + late[i] <= t) {
+      const a = p.notes[i].from, b = p.notes[i].to;
+      if (a?.st === 1 && !p.notes[i].cut && held & a.mask) { slides++; held = held & ~a.mask | press[i]; up = up.filter(u => u[1] !== a.mask); up.push([Math.max(t + 60, notes[i][0] + 40) + notes[i][1] * rnd(), press[i]]); pulls.push([t, 1 << 12 + Math.log2(press[i])]); i++; continue; }      // slide: chega sem apertar
+      if (a) { up = up.filter(u => u[1] !== a.mask); held &= ~a.mask; }
+      if (b) { down |= press[i]; up.push([mode === 'dedos' || rnd() < 0.7 ? 1e9 : t + 40 + rnd() * 300, press[i]]); i++; continue; }
+      down |= press[i]; const n = p.notes[i], drag = n.pull || n.moon ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag && n.moon) { spins++; pulls.push([drag + 300, 1 << 8 + sideOf(Math.log2(n.mask), lanes) * 2 + (rnd() < 0.85 || mode === 'dedos' ? n.moon - 1 : 0)]); } else if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && d % 4 + 1)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + (n.moon ? 330 : 30) : 0), press[i]]); i++; }
     if (mode === 'ruim' && rnd() < 0.004) down |= 1 << Math.floor(rnd() * lanes);
     held |= down;
     let swipes = 0;
@@ -64,6 +69,7 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
   if (mode === 'dedos' && p.hits < p.first * 0.9) throw new Error(`dedos: ${p.hits} de ${p.first}`);
   out.push({ len, felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
+if (slides < 12) throw new Error(`só ${slides} slides`);
 if (spins < 8) throw new Error(`só ${spins} luas no toque`);
 console.log(JSON.stringify(out));
 JS
@@ -173,6 +179,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
 bad=0; pids=()
-for k in ${CASO:-marcas gestos limpeza editor disco luas vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-marcas gestos limpeza editor disco luas slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

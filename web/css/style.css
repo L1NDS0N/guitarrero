@@ -158,6 +158,8 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #estudio-lista small, #estudio-lista .botoes, #estudio-lista .notas, #estudio-lista .instrumentos { grid-column: 1 / -1; }
 .notas { display: grid; gap: 6px; }
 .notas progress { width: 100%; }
+#pausa-parte { margin: 0; }
+#pausa-parte:empty { display: none; }
 .notas .aviso { padding: 8px 12px; border: 2px solid #7a1f12; border-radius: 3px; }
 #estudio-lista .botoes button { min-height: 44px; }
 #disco[open] { display: grid; gap: 10px; }
@@ -460,7 +462,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #vida h2 { font-size: 1.2rem; }
   #vida header input, #vida header button, #vida .opcoes button { min-height: 36px; padding-block: 2px; }
   #fim:has(#fim-mais > *) { gap: 4px 22px; padding-block: 5px; }
-  #fim #fim-titulo { font-size: 1.35rem; }
+  #fim #fim-titulo { font-size: 1.2rem; line-height: 1.05; } #fim #fim-festa { font-size: .85rem; line-height: 1.1; }
   #fim #fim-quem { grid-row: 2; justify-content: flex-start; gap: 6px; margin-right: 104px; }         /* nome e estrelas na mesma linha */
   #fim #fim-estrelas { grid-row: 2; justify-self: end; align-self: center; font-size: 1.15rem; }
   #fim #fim-dados { gap: 0 12px; line-height: 1.25; }

@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Banco de provas do ouvido (web/js/ear.js): bandas com a resposta conhecida, para medir as notas e ajustar os pesos. À mão.
 
-  ear_fit.py PASTA            faz 24 músicas (8 estilos, 3 de cada), separa os instrumentos e mede as notas
+  ear_fit.py PASTA            faz 36 músicas (8 estilos, 3 de cada, e 12 pesadas), separa os instrumentos e mede as notas
   ear_fit.py PASTA --ajusta   refaz também os pesos, web/js/ear-fit.js
+
+As pesadas têm guitarra distorcida, um riff que volta igual e, em metade delas, um solo por cima da base. Nelas se mede também
+o desenho: duplas onde a nota é solta, se a pista vai para onde a melodia vai, e se o riff sai igual toda vez.
 
 Pede fluidsynth, um banco de sons General MIDI (SF2, abaixo) e node. As músicas são sorteadas aqui: nada de gravação de ninguém.
 Os pesos de hoje viram, além destas, 8 misturas com bateria, baixo e voz de gravação de verdade, que não vão para o repositório:
@@ -114,6 +117,91 @@ def song(folder, style, seed, bars=12):
     (folder / "partes.json").write_text(json.dumps(true))
 
 
+# Músicas pesadas: cada letra são dois compassos. A: riff de notas soltas e quintas; B: quintas longas; S: solo por cima da base de B
+FORMS = {"pesado": "AAAABBAABBAA", "solista": "AABBAASSSABA"}
+
+
+def riff(rnd):                                                    # (tempo, duração, meios-tons acima da corda, é quinta?)
+    out, t, pool = [], 0, rnd.choice([[0, 3, 5, 6, 7, 10], [0, 1, 3, 5, 8], [0, 2, 3, 5, 7]])
+    while t < 8:
+        k = rnd.random()
+        if k < .55:
+            for _ in range(rnd.choice([2, 3, 4])):
+                if t < 8:
+                    out.append((t, .25, rnd.choice([0, 0] + pool), False))
+                    t += .25
+        else:
+            d = rnd.choice([.5, .5, .75] if k < .85 else [1, 1.5, 2])
+            out.append((t, min(d, 8 - t), rnd.choice(pool), True))
+            t += d
+    return out
+
+
+def lead(rnd, root):                                              # corridas que mudam de direção, e notas longas entre elas
+    steps = [0, 3, 5, 7, 10] if rnd.random() < .6 else [0, 2, 3, 5, 7, 8, 10]
+    scale, out, t = [root + 24 + 12 * o + p for o in (0, 1, 2) for p in steps], [], 0
+    i = rnd.randrange(4, len(scale) - 6)
+    while t < 8:
+        if rnd.random() < .6:
+            d, way = rnd.choice([.25, .25, .5]), rnd.choice([-1, 1])
+            for _ in range(rnd.choice([4, 6, 8])):
+                if t >= 8:
+                    break
+                way = -way if rnd.random() < .25 else way
+                way = way if 0 <= i + way < len(scale) else -way
+                i += way
+                out.append((t, d, scale[i]))
+                t += d
+        else:
+            d, i = rnd.choice([1, 1.5, 2]), min(len(scale) - 1, max(0, i + rnd.choice([-3, -2, 2, 3])))
+            out.append((t, d, scale[i]))
+            t += d
+    return [(a, min(d, 8 - a), p) for a, d, p in out]
+
+
+def drive(x, gain, cut):                                          # distorção e caixa de som
+    y = np.tanh(x / (np.sqrt((x ** 2).mean()) + 1e-9) * .1 * gain)
+    f = np.fft.rfftfreq(len(y), 1 / 44100)
+    y = np.fft.irfft(np.fft.rfft(y, axis=0) * (1 / (1 + (f / cut) ** 6) * (f ** 2 / (f ** 2 + 80 ** 2)))[:, None], len(y), axis=0)
+    return y / (np.sqrt((y ** 2).mean()) + 1e-9)
+
+
+def heavy(folder, style, seed):
+    rnd = random.Random(f"{style}{seed}")
+    bpm, root, form = rnd.randint(96, 150), rnd.choice([38, 39, 40, 41, 43]), FORMS[style]
+    ms, parts = 60000 / bpm, {"A": riff(rnd), "B": [(0, 2, 0, True), (2, 2, rnd.choice([3, 5]), True), (4, 2, rnd.choice([7, 8]), True), (6, 1, 5, True), (7, 1, 3, True)]}
+    base, top, bass, beat, true = [], [], [], [], []
+    for n, c in enumerate(form):
+        o = n * 8
+        for t, d, up, fifth in parts.get(c, parts["B"]):
+            sus, tones = d * (.7 if d <= .25 else .9), [root + up] + [root + up + 7, root + up + 12] * fifth
+            base += [(o + t, sus, p, rnd.randint(92, 112)) for p in tones]
+            bass.append((o + t, sus, root + up - 12, 95))
+            if c != "S":
+                true.append([round((o + t) * ms, 1), round(sus * ms, 1), tones])
+        for t, d, p in lead(rnd, root) if c == "S" else []:
+            top.append((o + t, d * .97, p, 105))
+            true.append([round((o + t) * ms, 1), round(d * ms, 1), [p]])
+        beat += [(o + k / 2, .1, 51 if c == "S" else 42, 75) for k in range(16)] + [(o + t, .1, 38, 112) for t in (1, 3, 5, 7)]
+        beat += [(o + t, .1, 36, 110) for t in (0, 1.5, 2, 4, 5.5, 6)] + [(o, .1, 49, 105)]
+    folder.mkdir(parents=True, exist_ok=True)
+    tone = lambda: (rnd.uniform(12, 45), rnd.uniform(3500, 5500))
+    left, right = drive(play(folder / "base", base, 27, 0, bpm), *tone()), drive(play(folder / "base2", [(t + .012, d, p, v - 6) for t, d, p, v in base], 26, 0, bpm), *tone())
+    size = min(len(left), len(right))
+    guitar = left[:size] * [1, .35] + right[:size] * [.35, 1]     # duas bases, uma de cada lado
+    if top:
+        solo = drive(play(folder / "solo", top, rnd.choice([26, 27, 28]), 0, bpm), *tone())[:size]
+        guitar[:len(solo)] += solo * rnd.uniform(1.3, 2)
+    sound = {"guitarra": guitar, "baixo": play(folder / "baixo", bass, 33, 1, bpm), "bateria": play(folder / "bateria", beat, 0, 9, bpm)}
+    mix = np.zeros((max(map(len, sound.values())), 2))
+    for k, s in sound.items():
+        mix[:len(s)] += s / (np.sqrt((s ** 2).mean()) + 1e-9) * {"guitarra": .1, "baixo": .06, "bateria": .09}[k]
+    mix = np.tanh(mix * 1.8)
+    (folder / "mix.f32").write_bytes((mix / np.abs(mix).max() / 1.05).astype("<f4").tobytes())
+    (folder / "forma.json").write_text(json.dumps({"form": form, "ms": 8 * ms}))
+    (folder / "partes.json").write_text(json.dumps({"guitarra": sorted(true)}))
+
+
 def fit(rows):
     def terms(x, mean, dev):
         z = (x - mean) / dev
@@ -159,9 +247,9 @@ def main():
     if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["--ajusta"]):
         raise SystemExit(__doc__)
     folder = Path(sys.argv[1])
-    jobs = [(folder / f"{s}{n}", s, n) for s in STYLES for n in (1, 2, 3)]
+    jobs = [(folder / f"{s}{n}", s, n) for s in STYLES for n in (1, 2, 3)] + [(folder / f"{s}{n}", s, n) for s in FORMS for n in range(1, 7)]
     with ThreadPoolExecutor(3) as pool:
-        list(pool.map(lambda j: (j[0] / "partes.json").exists() or song(*j), jobs))
+        list(pool.map(lambda j: (j[0] / "partes.json").exists() or (heavy if j[1] in FORMS else song)(*j), jobs))
 
     def bench():
         def some(i):
@@ -170,6 +258,11 @@ def main():
 
         with ThreadPoolExecutor(3) as pool:
             rows = sum(pool.map(some, range(3)), [])
+        total = lambda rows, k: sum(s["score"].get(k, 0) for s in rows)
+        share = lambda rows, a, b: f"{100 * total(rows, a) / total(rows, b):.0f}%" if total(rows, b) else "não se aplica"
+        for name, some in (("oito estilos", lambda s: s["song"][:-1] in STYLES), ("pesadas", lambda s: s["song"][:-1] in FORMS)):
+            g = [s for s in rows if s["part"] == "guitarra" and some(s)]
+            print(f"{name}, guitarra: {share(g, 'right', 'notes')} certas, acha {share(g, 'found', 'true')}, duplas em nota solta {share(g, 'double', 'single')}, pista no rumo da melodia {share(g, 'way', 'pairs')}, riff igual na volta {share(g, 'same', 'again')}")
         for part in ("guitarra", "baixo", "voz", "bateria"):
             t = {k: sum(s["score"][k] for s in rows if s["part"] == part) for k in ("notes", "true", "right", "found", "long", "cut")}
             print(f"{part}: {100 * t['right'] / t['notes']:.0f}% certas, acha {100 * t['found'] / t['true']:.0f}%, longas sem cauda {100 * t['cut'] / max(1, t['long']):.0f}%")

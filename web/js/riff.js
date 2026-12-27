@@ -78,9 +78,9 @@ export function solos({ all }, high, edges) {
     for (let n = 34; n <= Math.min(57, m - 7); n++) if (best(n, CHORD) > own) return 0;
     return 1;
   }), n = edges.length - 1, near = Array.from({ length: n }, (_, b) => { const a = edges[Math.max(0, b - 2)], z = Math.min(high.length, edges[Math.min(n, b + 3)]); let v = 0; for (let t = a; t < z; t++) v += good[t]; return v > (z - a) * 0.5; });
-  for (const on of [false, true]) for (let a = 0, b; a < n; a = b) {      // nem buraco nem solo de menos de quatro batidas
+  for (const on of [false, true]) for (let a = 0, b; a < n; a = b) {      // nem buraco de menos de quatro batidas nem solo de menos de oito: nota aguda no meio do riff ainda é riff
     for (b = a; b < n && near[b] === near[a]; b++);
-    if (near[a] === on && b - a < 4 && (on || a && b < n)) near.fill(!on, a, b);
+    if (near[a] === on && b - a < (on ? 8 : 4) && (on || a && b < n)) near.fill(!on, a, b);
   }
   return near;
 }
@@ -107,6 +107,8 @@ export function turns({ all }, high) {
 const LIKE = 0.25, SUNG = 0.6;                               // semelhança que conta como repetição; e, no solo, parte da melodia que tem de ser a mesma
 const PLAIN = 0.6;                                          // desconto de quem se parece também com as vizinhas: é só o mesmo acorde soando
 const JUMP = 1.1, CUT = 0.5, KIN = 2;                       // custo de achar outra origem, e de deixar de repetir; menor distância, em batidas
+const OTHER = -0.25, APART = 2;                             // batida tão diferente assim é variação de verdade, mesmo no meio de um trecho que volta; e o custo de a chamar de repetição
+const MIXED = 0.5, ALIKE = 0.4;                             // desconto quando só uma das duas é solo; e entre duas de solo, quando o som é igual mas a melodia achada não
 /** Para cada batida, a primeira batida da música que toca a mesma coisa (ela mesma, se é novidade): o caminho mais barato pela música inteira.
  *  looks: as medidas de cada batida, em grupos; solo: as batidas de solo; sung: a melodia do solo em cada uma. */
 export function twins(looks, solo, sung) {
@@ -115,7 +117,7 @@ export function twins(looks, solo, sung) {
     for (const l of looks) for (let i = 0; i < size; i++) mean[i] += l[g][i] / n;
     return looks.map(l => { const v = Float32Array.from(l[g], (x, i) => x - mean[i]); let s = 1e-9; for (const x of v) s += x * x; s = Math.sqrt(s); return v.map(x => x / s); });
   });
-  const back = Array.from({ length: n }, (_, i) => new Int32Array(i + 1)), from = new Int32Array(n);      // estado j < i: a batida i repete a j; estado i: novidade
+  const back = Array.from({ length: n }, (_, i) => new Int32Array(i + 1)), from = new Int32Array(n), likes = [];      // estado j < i: a batida i repete a j; estado i: novidade
   let was = Float64Array.of(0);
   for (let i = 1; i < n; i++) {
     const now = new Float64Array(i + 1);
@@ -123,13 +125,15 @@ export function twins(looks, solo, sung) {
     for (let j = 1; j < was.length; j++) if (was[j] > was[top]) top = j;
     const fresh = was[i - 1];
     if (was[top] - CUT > fresh) { now[i] = was[top] - CUT; back[i][i] = top; } else { now[i] = fresh; back[i][i] = i - 1; }
-    const same = new Float64Array(i);                       // semelhança com cada batida de antes
+    const own = likes[i] = new Float32Array(i), same = new Float64Array(i);                       // semelhança com cada batida de antes
     for (const u of unit) for (let j = 0; j < i; j++) { const a = u[i], b = u[j]; let v = 0; for (let k = 0; k < a.length; k++) v += a[k] * b[k]; same[j] += v / unit.length; }
     for (let j = 0; j < i; j++) {
       if (i - j < KIN) { now[j] = -1e9; continue; }
       let like = same[j] - Math.max(0, (same[Math.max(0, j - 1)] + same[j + 1]) / 2) * PLAIN - LIKE;      // parecida também com as vizinhas dela: é só o mesmo acorde
-      if (solo[i] !== solo[j]) like -= 1;
-      else if (solo[i]) { let v = 0; for (let k = 0; k < sung[i].length; k++) v += sung[i][k] === sung[j][k] ? 1 / sung[i].length : 0; like = v - SUNG; }      // no solo, só a mesma melodia
+      const other = like < OTHER;
+      if (solo[i] !== solo[j]) like -= MIXED;
+      else if (solo[i]) { let v = 0; for (let k = 0; k < sung[i].length; k++) v += sung[i][k] === sung[j][k] ? 1 / sung[i].length : 0; like = Math.max(v - SUNG, like - ALIKE); }
+      own[j] = like -= other ? APART : 0;
       let v = Math.max(was[top], fresh) - JUMP, f = was[top] >= fresh ? top : i - 1;
       if (j && j - 1 < i - 1 && was[j - 1] > v) { v = was[j - 1]; f = j - 1; }
       now[j] = v + like; back[i][j] = f;
@@ -139,7 +143,12 @@ export function twins(looks, solo, sung) {
   let s = 0;
   for (let j = 1; j < was.length; j++) if (was[j] > was[s]) s = j;
   for (let i = n - 1; i >= 0; i--) { from[i] = s; s = back[i][s]; }
-  for (let i = 0; i < n; i++) from[i] = from[from[i]];      // a origem da origem: todas apontam para a primeira vez
+  const first = () => { for (let i = 0; i < n; i++) from[i] = from[from[i]]; };      // a origem da origem: todas apontam para a primeira vez
+  first();
+  const join = (i, j) => { if (from[i] === i && j >= 0 && likes[i]?.[j] > 0) from[i] = from[j]; };      // batida solta junto de um trecho que volta: quem ele repetia era outro, mas ela pode ser igual à da primeira vez
+  for (let i = 1; i < n; i++) if (from[i - 1] !== i - 1) join(i, from[i - 1] + 1);
+  for (let i = n - 2; i > 0; i--) if (from[i + 1] !== i + 1) join(i, from[i + 1] - 1);
+  first();
   return [...from];
 }
 
@@ -199,22 +208,29 @@ const LEVELS = [
   { least: 170, quick: 115, run: 3, five: 5, four: 4, both: true }, { least: 0, quick: 0, run: 0, five: 5, four: 4, both: true },
 ];
 const RANK = q => (q % RES === 0 ? 1 : q % (RES / 2) === 0 ? 0.5 : 0);
-/** As quatro dificuldades. Quem fica se decide na primeira vez de cada trecho e vale para as outras. Uma lista de [tick, duração, máscara de 5 pistas, máscara de 4] cada. */
+/** As quatro dificuldades. A nota que fica, fica em todas as voltas do trecho; a que sai, sai de todas. Uma lista de [tick, duração, máscara de 5 pistas, máscara de 4] cada. */
 export const levels = (notes, ms) => LEVELS.map(({ least, quick, run, five, four, both }) => {
-  const kept = [], stays = new Map(), worth = new Map();
-  let fast = 0;
+  const worth = new Map(), times = new Map(), out = new Set();      // out: as que saem de todas as vezes, porque numa delas não cabem
   notes.forEach((x, i) => {
-    const was = kept[kept.length - 1], gap = was ? timeAt(ms, x.q) - timeAt(ms, was.q) : Infinity, first = !stays.has(x.p);
-    if (first) worth.set(x.p, RANK(x.q) + (x.both ? 0.5 : 0) + (i && notes[i - 1].tall !== x.tall ? 0.6 : 0) + Math.max(-1, Math.min(1, x.p.proof / 4)));
-    if (!first && !stays.get(x.p)) return;
-    const near = gap < least - 1, able = gap >= quick - 1 && was?.tall !== x.tall && (x.solo || fast < run);
-    if (near && !able) {
-      const before = kept[kept.length - 2];                 // a que vale mais fica no lugar da outra, se couber
-      if (!first || stays.get(was.p) === 'copy' || !(worth.get(x.p) > worth.get(was.p) + 0.4) || before && timeAt(ms, x.q) - timeAt(ms, before.q) < least - 1) { if (first) stays.set(x.p, false); return; }
-      kept.pop(); stays.set(was.p, false); fast = 0;
-    } else fast = near ? fast + 1 : 0;
-    stays.set(x.p, true); kept.push(x);
+    times.set(x.p, (times.get(x.p) ?? 0) + 1);
+    if (!worth.has(x.p)) worth.set(x.p, RANK(x.q) + (x.both ? 0.5 : 0) + (i && notes[i - 1].tall !== x.tall ? 0.6 : 0) + Math.max(-1, Math.min(1, x.p.proof / 4)));
   });
+  let kept, done = false;
+  while (!done) {                                           // de novo até ninguém mais sair: a que não cabe numa volta sai também das voltas de antes
+    kept = []; done = true;
+    let fast = 0;
+    for (const x of notes) {
+      const gap = y => (y ? timeAt(ms, x.q) - timeAt(ms, y.q) : Infinity);
+      for (;;) {
+        const was = kept[kept.length - 1], near = gap(was) < least - 1;
+        if (out.has(x.p)) break;
+        if (!near || gap(was) >= quick - 1 && was.tall !== x.tall && (x.solo || fast < run)) { fast = near ? fast + 1 : 0; kept.push(x); break; }
+        const a = times.get(was.p) > 1, b = times.get(x.p) > 1;      // a do trecho que volta fica no lugar da que só toca uma vez; senão, a que vale mais, se couber
+        done = false;
+        if (a === b ? worth.get(x.p) > worth.get(was.p) + 0.4 && gap(kept[kept.length - 2]) >= least - 1 : b) { out.add(was.p); kept.pop(); fast = 0; } else out.add(x.p);
+      }
+    }
+  }
   const lay = width => {                                    // pistas: escritas na primeira vez, copiadas nas outras
     const at = new Map();
     for (let a = 0, b; a < kept.length; a = b) {

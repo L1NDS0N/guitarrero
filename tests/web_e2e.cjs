@@ -1802,7 +1802,7 @@ const cases = {
     await shot(p, 'instrumentos');
     await box.locator('[type=submit]').click(); await told('1 música pronta');
     const guitar = await song(0);
-    assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', 4, ['baixo']]);
+    assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', 5, ['baixo']]);
     assert.match(await row.textContent(), /Faltam 3/);
     await row.locator('select').first().waitFor();
     await row.getByLabel(/^Instrumento de/).selectOption('baixo');
@@ -2107,7 +2107,7 @@ const cases = {
     await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
     assert(await notas.isHidden(), `música nova não oferece refazer: ${await p.textContent('#estudio')}`);
     const fresh = JSON.parse(await kept());
-    assert.strictEqual(fresh.song.gen, 4);
+    assert.strictEqual(fresh.song.gen, 5);
     // Do jeito que a versão 0.20 guardava: sem número, notas piores, um acorde corrigido, e recordes
     await p.evaluate(async () => {
       const id = (await (await import('/js/studio.js')).list())[0].id, db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); });
@@ -2185,7 +2185,7 @@ const cases = {
     const got = JSON.parse(await kept());
     assert.deepStrictEqual({ ...got.chart, chords: 0 }, { ...fresh.chart, chords: 0 }, 'refazer é diferente de importar de novo');
     assert.deepStrictEqual(got.chart.chords, was.chart.chords, 'acorde corrigido se perdeu');
-    assert.deepStrictEqual([got.song.gen, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [4, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
+    assert.deepStrictEqual([got.song.gen, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [5, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
     assert.deepStrictEqual(got.prev.chart, was.chart);
     assert.deepStrictEqual(await best(), []);
     assert.strictEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.guitarrero).best).length), 1, 'recorde de outra música apagado');
@@ -2229,7 +2229,7 @@ const cases = {
     assert.deepStrictEqual([b.chart, b.prev, b.audio, b.song.back], [was.chart, undefined, was.audio, false]);
     assert.match(await notas.textContent(), /versão antiga/);
     b = await bring(copy);
-    assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 4, 1, true]);
+    assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 5, 1, true]);
     await ask('Voltar às notas de antes'); await told('notas de antes voltaram');
     assert.deepStrictEqual(JSON.parse(await kept()).chart, was.chart);
     const bad = path.join(OUT, 'copia-ruim.zip');
@@ -2256,7 +2256,7 @@ const cases = {
       const { chart } = await s.open(x.id), hers = E.close(E.put(E.open(chart), 3, 768, 5), chart), a = await s.saveNotes(x.id, hers), r = await s.redo(x.id, 2000, () => {}), two = await s.open(x.id);
       await s.undo(x.id); await s.saveNotes(x.id, E.close(E.put(E.open(hers), 3, 1152, 1), hers));
       const last = await s.open(x.id);
-      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 4 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
+      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 5 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
     }, was.song.id);
     const both = Math.min(blank.chart.beats.length, fresh.chart.beats.length);        // quem não tem notas conta as batidas até o fim do som, e não até a última nota da guitarra
     assert(Math.abs(blank.chart.beats.length - fresh.chart.beats.length) <= 8);

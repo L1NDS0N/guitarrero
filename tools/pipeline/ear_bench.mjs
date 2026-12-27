@@ -22,12 +22,17 @@ for (const dir of process.argv.slice(2)) {
     const score = { notes: notes.length, true: true_.length, right: hit.filter(Boolean).length, found: true_.filter(g => notes.some(x => Math.abs(g[0] - x[0]) <= 60)).length, long: long.length, cut: long.filter(v => !v).length };
     if (part === 'guitarra') {                              // o desenho, em 4 trilhas: duplas onde a nota é solta, o rumo da pista, e o riff igual quando volta
       const many = m => (m & m - 1) !== 0, low = m => 31 - Math.clz32(m & -m), form = fs.existsSync(`${dir}/forma.json`) && JSON.parse(fs.readFileSync(`${dir}/forma.json`));
-      Object.assign(score, { single: 0, double: 0, pairs: 0, way: 0, again: 0, same: 0 });
+      Object.assign(score, { single: 0, double: 0, pairs: 0, way: 0, again: 0, same: 0, end: 0, own: 0, mine: 0, got: 0 });
       hit.forEach((g, i) => {
         if (!g || g[2].length > 1) return;
         const a = hit[i - 1], m = notes[i][4];
         score.single++; score.double += many(m);
         if (a && a !== g && a[2].length === 1 && g[0] - a[0] <= 700) { score.pairs++; score.way += Math.sign(g[2][0] - a[2][0]) === Math.sign(low(m) - low(notes[i - 1][4])); }
+      });
+      if (form) [...form.form].forEach((c, i) => {          // o fim trocado do riff: as notas são as dele, ou as de sempre?
+        if (c !== 'a') return;
+        const tail = list => list.map(x => x[0]).filter(t => t >= i * form.ms + form.cut - 30 && t < (i + 1) * form.ms - 30), a = tail(notes), b = tail(true_), hits = (x, y) => x.filter(t => y.some(u => Math.abs(t - u) <= 60)).length;
+        score.end += a.length; score.own += hits(a, b); score.mine += b.length; score.got += hits(b, a);
       });
       if (form) for (const c of 'AB') {
         const all = [...form.form].flatMap((f, i) => (f === c ? [notes.filter(x => x[0] >= i * form.ms - 40 && x[0] < (i + 1) * form.ms - 40).map(x => [x[0] - i * form.ms, x[4]])] : []));

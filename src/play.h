@@ -12,6 +12,9 @@
 #define SP_MIN      2048
 #define SP_DRAIN_MS 16000    // barra cheia dura 16 s
 
+enum { STILL, PLUCK, LIMP, SNAP };            // corda: parada, vibrando do acerto, frouxa do erro, arrebentada
+#define SNAP_MS 620
+
 enum { POW_BREU, POW_CORDA, POW_SACI, POW_DOBRO, POW_COUNT };
 
 typedef struct {
@@ -25,6 +28,7 @@ typedef struct {
 	int     fresh[NLANES];                         // instante do aperto ainda não usado (-1 = nenhum)
 	int     hold[NLANES];                          // nota longa presa em cada pista (-1 = nenhuma)
 	int     flame[NLANES], sp_flash, up_flash, miss_flash, iuh, muted;
+	struct { int kind, t; } cord[NLANES];     // o que aconteceu por último na corda, e quando: só desenho
 	uint32_t held;
 	Lines   msg;
 	int     msg_t, msg_t0, warned;            // quadros que faltam e o total; já avisou do vermelho

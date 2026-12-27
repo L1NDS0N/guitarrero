@@ -98,6 +98,7 @@
   <p id="fim-ranking" role="status"></p>
   <div class="botoes" id="fim-sala" hidden>
     <button type="button" id="fim-voltar" class="principal">Voltar pra sala</button>
+    <button type="button" id="fim-papo" aria-haspopup="dialog" hidden>Conversa</button>
     <button type="button" id="fim-perfil" aria-haspopup="dialog" hidden>Ver perfil</button>
     <button type="button" id="fim-sair-sala">Sair</button>
   </div>
@@ -138,8 +139,11 @@
   <p id="sala-dica"></p>
   <p id="sala-aviso" role="status"></p>
   <p id="sala-voz" role="status"></p>
-  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="sala-sair">Sair</button></div>
+  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="abrir-papo" aria-haspopup="dialog" hidden>Conversa</button><button type="button" id="sala-sair">Sair</button></div>
 </section>
+<button type="button" id="frases" tabindex="-1" hidden>Frases</button>
+<div id="frases-lista" role="group" aria-label="Frases prontas" hidden></div>
+<div id="balao" role="status" hidden><span id="balao-rosto"></span><span id="balao-texto"></span></div>
 <button type="button" id="falar" hidden>Falar</button>
 <button type="button" id="filtro" aria-label="Trocar o filtro da voz" hidden><i aria-hidden="true"></i><span></span></button>
 
@@ -216,10 +220,18 @@
   <div id="gente-lista" hidden><p id="gente-quantos"></p><ul id="gente-todos" aria-label="Quem está no jogo"></ul><button type="button" id="gente-mais" hidden>Ver mais</button></div>
   <div id="gente-amigos" hidden><p id="gente-nenhum"></p><ul id="gente-lista-amigos" aria-label="Amigos"></ul><div id="gente-bloqueados" hidden><h3>Bloqueados</h3><ul id="gente-lista-bloqueados"></ul></div></div>
   <div id="gente-perfil" hidden></div>
-  <div id="gente-conversa" hidden><ol id="gente-falas" role="log" aria-label="Conversa" tabindex="0"></ol>
+  <div id="gente-conversa" hidden><ol id="gente-falas" class="falas" role="log" aria-label="Conversa" tabindex="0"></ol>
     <form id="gente-escreve"><input id="gente-texto" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="Mensagem"><button type="submit">Enviar</button></form><small id="gente-prazo"></small></div>
   <div id="gente-pe" hidden><button type="button" role="switch" id="gente-mostra" aria-label="Aparecer na lista"><span>Aparecer na lista<small>Desligado, ninguém vê você nem desafia</small></span><b></b></button><button type="button" role="switch" id="gente-chat" aria-label="Chat"><span>Chat<small>Conversa escrita com os amigos</small></span><b></b></button></div>
   <button type="button" id="gente-voltar">Fechar</button>
+</dialog>
+<dialog id="papo" class="papel" aria-labelledby="papo-titulo">
+  <h2 id="papo-titulo">Conversa da sala</h2>
+  <ol id="papo-falas" class="falas" role="log" aria-label="Conversa" tabindex="0"></ol>
+  <form id="papo-escreve"><input id="papo-texto" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="Mensagem"><button type="submit">Enviar</button></form>
+  <small id="papo-dica" role="status"></small>
+  <button type="button" role="switch" id="papo-liga" aria-label="Chat nas salas"><span>Chat nas salas<small>Desligado, você não escreve nem recebe</small></span><b></b></button>
+  <button type="button" id="fechar-papo" class="principal">Pronto</button>
 </dialog>
 <dialog id="convite" class="papel" aria-labelledby="convite-titulo" aria-describedby="convite-texto">
   <span id="convite-rosto"></span><h2 id="convite-titulo"></h2><p id="convite-texto"></p><p id="convite-tempo"></p>

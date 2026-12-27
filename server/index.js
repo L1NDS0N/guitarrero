@@ -7,6 +7,7 @@ import { Cups } from './cup.js';
 import { openDb } from './db.js';
 import { Ice } from './ice.js';
 import { People } from './people.js';
+import { Papo } from './papo.js';
 import { Rooms } from './rooms.js';
 import { MAX_SIGNAL, clean, fits } from './signal.js';
 import { songs, validSong, validResult, LEAD } from './songs.js';
@@ -19,6 +20,8 @@ const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : und
 export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, cup, week, people: gente, ...room } = {}) {
   db ??= await openDb();
   const rooms = new Rooms({ ...room, saveScore: s => db.save(s), saveDare: (who, won) => people.score(who, won), apart: (a, b) => people.apart(a, b) }), ips = new Map(), accounts = new Accounts(db.raw, limits), cups = new Cups({ rooms, ...cup }), weeks = new Week({ db, ...week }), people = new People({ db: db.raw, accounts, rooms, ...gente });
+  const papo = new Papo({ people });
+  people.heard = conn => papo.copy(conn);
   accounts.gone = id => people.gone(id).catch(e => console.error('gente:', e?.code ?? e?.name));       // a conta já saiu; o que sobrar, a limpeza leva
   await people.tidy().catch(e => console.error('gente:', e.message));
   await weeks.load().catch(e => console.error('semana:', e.message));
@@ -101,6 +104,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       }
       case 'week-end': return weeks.end(conn, m);
       default:
+        { const own = papo.handle(conn, m); if (own !== false) return own; }
         if (await people.handle(conn, m, cleanName(m.name), cleanPic(m.pic)) === false) rooms.handle(conn, m);
     }
   }

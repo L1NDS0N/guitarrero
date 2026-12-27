@@ -32,6 +32,7 @@ import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
 import { Torneio } from './torneio.js';
 import { Gente } from './gente.js';
+import { Conversa } from './conversa.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -42,7 +43,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
 
@@ -51,7 +52,7 @@ let moons = null, told = false;                              // luas do manche; 
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let entry = NONE, skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let trial = null;                                            // tentativa do torneio da semana em andamento: { id, song, diff, lanes }
-let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, cups = null, gente = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
+let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, cups = null, gente = null, talk = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
 /* ------------------------------------------------ telas */
 
@@ -67,7 +68,7 @@ function show(name) {
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
   if (focus) focus.focus({ preventScroll: true });
   cloud?.touch(name === 'fim');
-  gente?.at(name);
+  gente?.at(name); talk?.draw();
 }
 
 const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab);
@@ -523,7 +524,7 @@ function mateState(m) {
 }
 function leaveRoom() {
   if (room?.cup) { room = match = mate = net.room = null; snd.stop(); loading?.abort(); snd.ambience(true); return cups.leave(); }      // sair da partida é desistir do torneio
-  net?.leave(); voice?.room(null); block?.update(null); room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu');
+  net?.leave(); voice?.room(null); talk?.room(null); block?.update(null); room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu');
 }
 
 /* Tentativa do torneio da semana: a partida de sempre, sozinha, sem pausa. O fim vai para o servidor, que diz o que valeu. */
@@ -571,7 +572,7 @@ const onNet = {
     if (cup) { room = match = mate = null; snd.stop(); loading?.abort(); show('torneio'); }
     cups.lost();
     const was = cup || room || match || $('#online').open || $('#galeria').open;
-    voice?.room(null); block?.update(null);
+    voice?.room(null); talk?.room(null); block?.update(null);
     if (room || match) { room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu'); openOnline(); }
     if (was) warn('Sem conexão com o servidor. Tente de novo.');
   },
@@ -579,7 +580,7 @@ const onNet = {
     if (m.code === 'sala' && room?.cup) { room = match = mate = null; snd.stop(); loading?.abort(); return cups.open(); }      // o servidor reiniciou no meio, ou a queda foi longa: a chave diz o que houve
     if (m.code === 'torneio-sumiu') return cups.gone(m.text);
     warn(m.text); gente?.err(m);
-    if (m.code === 'sala' && room) { voice?.room(null); block?.update(null); room = match = mate = null; toMenu('menu'); openOnline(); }
+    if (m.code === 'sala' && room) { voice?.room(null); talk?.room(null); block?.update(null); room = match = mate = null; toMenu('menu'); openOnline(); }
     if (m.code === 'placar' && screen === 'fim') $('#fim-ranking').textContent = m.text;
   },
   week: m => { if (!cups.week) warn(''); cups.gotWeek(m); }, 'week-play': m => trialPlay(m), 'week-done': m => cups.done(m), cup: m => cups.got(m), 'cup-live': m => cups.scores(m), 'cup-top': m => cups.top(m),
@@ -587,7 +588,7 @@ const onNet = {
     const fresh = !room;
     room = m;
     if (m.cup) { voice.room(null); if (mate) mate.online = m.players[1 - m.you].online; return; }      // torneio: sem sala de espera, e sem voz com quem não se conhece
-    voice.room(m);
+    voice.room(m); talk.room(m);
     block.update(m).then(() => room && drawRoom());
     $('#online').close(); $('#galeria').close(); $('#salas').close();
     if (fresh && m.you === 0 && wanted && m.mode !== wanted) net.send({ t: 'set', mode: wanted });
@@ -599,6 +600,7 @@ const onNet = {
     if (screen === 'sala' && voice.talk) tips.offer($('#sala'), [...m.list && own.some(s => s.notes.some(n => n)) ? ['bloco'] : [], ...m.players.length > 1 ? ['voz'] : []]);
   },
   left: m => warn(`${m.name} saiu da sala.`),
+  papo: m => talk.got(m), 'papo-on': m => talk.got(m), 'papo-reported': m => talk.got(m),
   load: async m => {
     warn('');
     for (const d of document.querySelectorAll('dialog[open]')) d.close();
@@ -822,6 +824,7 @@ function setupNet(url) {
   setupCloud(url);
   gente = new Gente({ net, opt, cat, store, vida, cloud: () => cloud, wake: () => snd.wake(), song: () => (sel && !sel.own ? sel : null), free: () => !match && !trial && !room && !ending && ['menu', 'musicas', 'fim'].includes(screen) });
   net.hello = () => gente.hello();
+  talk = new Conversa({ net, opt, store, screen: () => screen });
   $('#nuvem').addEventListener('close', () => gente.notice());
   if (opt.name || cloud.on) { net.connect(); gente.same(); }                     // já deixa o servidor acordado para o ranking
 }

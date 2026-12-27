@@ -22,7 +22,7 @@ const duo = (a, b) => (a < b ? [a, b] : [b, a]);
 
 export class People {
   constructor({ db, accounts, rooms, now = () => Date.now(), limits = {}, key = process.env.DENUNCIAS_KEY ?? '' }) {
-    Object.assign(this, { db, accounts, rooms, now, key });
+    Object.assign(this, { db, accounts, rooms, now, key, heard: () => [] });       // heard: o que a conexão leu no chat da sala (papo.js)
     this.on = new Map();                                 // conta -> pessoa ligada agora, com as conexões dela
     this.ids = new Map();                                // número público -> pessoa ligada
     this.dares = new Map();                              // conta de quem chamou -> convite em aberto
@@ -262,9 +262,17 @@ export class People {
     if (this.quota.tell.take(p.conta, this.now())) {
       const [a, b] = duo(p.conta, q.conta), r = await this.#run('SELECT who, text, at FROM mensagens WHERE a = ? AND b = ? AND at > ? ORDER BY n DESC LIMIT 50', a, b, this.now() - RULES.keep);
       await this.#proof(p, q, 'conversa', r.rows.reverse().map(x => ({ by: x.who === p.conta ? 'quem denunciou' : 'denunciada', text: x.text, at: Number(x.at) })));
+      const said = this.heard(conn);                     // na sala com essa pessoa: vai junto o que foi dito nela
+      if (said.length && conn.room.players.some(x => x.conta === q.conta)) await this.#proof(p, q, 'sala', said);
     }
     await this.#block(p, q);
     conn.send({ t: 'reported', id: q.id });
+  }
+  /** Denúncia do que foi dito numa sala (papo.js). q: o lugar da pessoa na sala, que pode não ter conta: aí fica só a cópia. */
+  async told(conn, q, list) {
+    const p = conn.me;
+    if (this.quota.tell.take(p?.conta ?? conn.ip, this.now())) await this.#proof(p, q, 'sala', list);
+    if (p && q.conta && q.conta !== p.conta) await this.#block(p, q);
   }
   #proof(p, q, place, list) { return this.#run('INSERT INTO denuncias (at, sender, about, name, place, text) VALUES (?, ?, ?, ?, ?, ?)', this.now(), p?.id ?? null, q.id ?? null, q.name, place, JSON.stringify(list)); }
 
@@ -346,4 +354,4 @@ $('form').onsubmit=async e=>{e.preventDefault();const s=$('[role=status]');s.tex
 try{const r=await fetch('/denuncias',{method:'POST',headers:{Authorization:'Bearer '+$('input').value.trim()}}),m=await r.json();if(!r.ok)throw Error(m.err);
 s.textContent=m.list.length?m.list.length+' nos últimos 30 dias':'Nenhuma denúncia nos últimos 30 dias.';
 $('main').append(...m.list.map(d=>{const a=el('article','');a.append(el('h2',d.name),el('small',h(d.at)+', '+d.place+(d.about?', número '+d.about:', sem conta')));if(!d.talk.length)a.append(el('p','Sem mensagens guardadas.'));
-for(const t of d.talk)a.append(el('p',(t.by==='denunciada'?d.name:'Quem denunciou')+': '+t.text,t.by==='denunciada'?'d':''));return a}))}catch(x){s.textContent=x.message}}</script></html>`;
+for(const t of d.talk){const own=t.by==='denunciada'||t.by===d.name;a.append(el('p',(own?d.name:t.by==='quem denunciou'?'Quem denunciou':t.by)+': '+t.text,own?'d':''))};return a}))}catch(x){s.textContent=x.message}}</script></html>`;

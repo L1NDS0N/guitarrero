@@ -276,3 +276,43 @@ test('texto: tamanho em letras, emoji inteiro e sem pilha de acento', () => {
   assert.strictEqual(cleanText('👨‍👩‍👧'), '👨‍👩‍👧');
   assert.strictEqual(cleanText(5), '');
 });
+
+test('chat da sala: só quem sabe recebe, passa do limite, some com a sala, e a denúncia cala os dois', async () => {
+  const [a, b, old] = [await socket(), await person('Bento'), await socket()];
+  a.say({ t: 'create', v: 2, name: 'Ana', pic: 'saci' });
+  const { room } = await a.get('room');
+  a.say({ t: 'papo', text: 'antes de ligar' }); a.say({ t: 'papo-on', on: true });
+  assert.deepStrictEqual(await a.get('papo-on'), { t: 'papo-on', on: true, others: 0 });
+  old.say({ t: 'join', name: 'Velho', room }); await old.get('room', m => m.players.length === 2);
+  a.say({ t: 'papo', text: 'tem alguém?', c: 1 }); assert.strictEqual((await a.get('papo')).c, 1);
+  await old.calm(); assert(!old.box.some(m => m.t.startsWith('papo')), 'jogo antigo não recebe');
+  old.say({ t: 'leave' }); await a.get('left');
+  b.say({ t: 'join', v: 2, name: 'Bento', room }); await b.get('room', m => m.players.length === 2); b.say({ t: 'papo-on', on: true });
+  assert.strictEqual((await b.get('papo-on')).others, 1); assert.strictEqual((await a.get('papo-on', m => m.others === 1)).on, true);
+  b.say({ t: 'papo', text: ' boa\u202E  noite\n' });
+  const m = await a.get('papo'); assert.deepStrictEqual([m.me, m.name, m.text, m.key, m.from], [false, 'Bento', 'boa noite', undefined, undefined]);
+  await b.calm(); assert(!b.box.some(x => x.t === 'papo' && x.text === 'tem alguém?'), 'quem chega não lê o que veio antes');
+  a.say({ t: 'papo-on', on: false }); assert.strictEqual((await b.get('papo-on', x => x.others === 0)).on, true); a.say({ t: 'papo-on', on: true }); await b.get('papo-on', x => x.others === 1);
+  for (let i = 0; i < 12; i++) a.say({ t: 'papo', text: `m${i}`, c: 10 + i });
+  assert.strictEqual((await a.get('papo', x => x.err)).err, 'calma');
+  // quem não tem conta também pode ser denunciada: fica a cópia, e os dois deixam de se ler
+  await b.get('papo', x => x.text === 'm0'); b.say({ t: 'papo-report', n: 999 }); b.say({ t: 'papo-report', n: 2 });      // a própria e a que não existe não valem
+  b.say({ t: 'papo-report', n: 3 }); assert.strictEqual((await b.get('papo-reported')).name, 'Ana');
+  assert.strictEqual((await a.get('papo-on', x => x.others === 0)).on, true, 'ela só vê que ninguém ouve');
+  const r = await (await fetch(`http://127.0.0.1:${srv.port}/denuncias`, { method: 'POST', headers: { Authorization: `Bearer ${DOOR}` } })).json(), d = r.list.find(x => x.place === 'sala');
+  assert.deepStrictEqual([d.name, d.about, d.sender, d.talk[0]], ['Ana', null, b.id, { by: 'quem denunciou', text: 'boa noite', at: d.talk[0].at }]);
+  assert(d.talk.some(x => x.by === 'Ana' && x.text === 'm0') && !d.talk.some(x => x.text === 'tem alguém?'));
+  await bye(a, b, old);
+});
+
+test('chat da sala entre contas: a denúncia bloqueia, e o perfil denunciado leva a conversa da sala', async () => {
+  const a = await person('Ana'), b = await person('Bento');
+  const { room } = await duel(a, b); assert(room);
+  for (const s of [a, b]) s.say({ t: 'papo-on', on: true }); await b.get('papo-on', x => x.others === 1);
+  b.say({ t: 'papo', text: 'durante a música' }); await a.get('papo');
+  a.say({ t: 'report', id: b.id }); await a.get('reported'); await a.get('friends', x => x.blocked.some(p => p.id === b.id));
+  const r = await (await fetch(`http://127.0.0.1:${srv.port}/denuncias`, { method: 'POST', headers: { Authorization: `Bearer ${DOOR}` } })).json();
+  assert(r.list.some(x => x.place === 'sala' && x.about === b.id && x.talk[0].text === 'durante a música'));
+  b.say({ t: 'papo', text: 'ainda me ouve?' }); await a.calm(); assert(!a.box.some(x => x.t === 'papo'), 'bloqueado não chega');
+  await bye(a, b);
+});

@@ -27,7 +27,8 @@ final class FolkCheck {
             f.dare == null ? null : row(f.dare.id, f.dare.name, f.dare.diff, f.dare.until), f.mine == null ? null : row(f.mine.id, f.mine.name, f.mine.until), Folk.people(f.total, f.show));
     }
     static void run(File script) throws Exception {
-        JSONArray all = new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
+        JSONObject both = new JSONObject(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
+        JSONArray all = both.getJSONArray("folk"), chat = both.getJSONArray("papo");
         Folk f = new Folk();
         for (int i = 0; i < all.length(); i++) {
             JSONObject o = all.getJSONObject(i);
@@ -39,7 +40,18 @@ final class FolkCheck {
             must(dump(f).toString().equals(o.getJSONArray("want").toString()), "passo " + i + " " + o.opt("m") + "\n" + dump(f) + "\n" + o.getJSONArray("want"));
         }
         must(Folk.secs(1).equals("1 s") && Folk.secs(59001).equals("60 s") && Folk.secs(-5).equals("0 s"), "contagem");
-        System.out.println("  ok   jogadores: " + all.length() + " passos iguais aos da web");
+        Papo p = new Papo();
+        for (int i = 0; i < chat.length(); i++) {
+            JSONObject o = chat.getJSONObject(i);
+            String act = o.getString("act"), text = "";
+            long now = o.getLong("now");
+            if (act.equals("got")) text = p.got(o.getJSONObject("m"), now, o.getBoolean("open")); else if (act.equals("read")) p.read(); else p.clear();
+            JSONArray l = new JSONArray();
+            for (JSONObject m : p.list) l.put(row(m.optLong("n"), m.optBoolean("me"), m.optString("name"), m.optString("text")));
+            JSONArray got = row(p.on, p.others, p.news, l, p.bubble(now) == null ? null : p.bubble(now).optString("text"), p.label(), p.hint(1), p.hint(2), p.hint(3));
+            must(text.equals(o.getString("text")) && got.toString().equals(o.getJSONArray("want").toString()), "chat da sala " + i + ": " + got + "\n" + o);
+        }
+        System.out.println("  ok   jogadores: " + all.length() + " passos, e " + chat.length() + " do chat da sala, iguais aos da web");
     }
 
     /* ---------------------------------------------- telas, com as mensagens entrando à mão */
@@ -133,6 +145,7 @@ final class FolkCheck {
         say(p, Online.msg("load", "song", "coco-do-lobisomem", "diff", 1, "lanes", 4, "mode", "desafio"));
         for (int i = 0; i < 400 && !g.waiting(); i++) { Thread.sleep(5); p.step(16); }
         say(p, Online.msg("go", "at", System.currentTimeMillis() + 200)); p.until(() -> g.screen == Game.Screen.PLAY, 16, "largar o desafio");
+        p.tap(c, 200); for (int i = 0; i < 500; i++) p.step(33); g.board.talk = false; g.board.mask = "saci"; p.shot("jogadores-partida" + size);
         say(p, dared.put("song", "coco-do-lobisomem")); must(g.screen == Game.Screen.PLAY && f.calling(), "convite não interrompe a música"); f.refuse();
         say(p, Online.msg("result", "tie", false, "more", false, "total", JSONObject.NULL, "mode", "desafio", "winner", "Maria Bonita", "you", 0, "won", false, "failed", false, "team", 0,
             "players", new JSONArray("[{\"name\":\"Zé do Pífano\",\"pic\":\"vo\",\"left\":false,\"score\":4200,\"pct\":80,\"failed\":false},{\"name\":\"Maria Bonita\",\"pic\":\"cantora\",\"left\":false,\"score\":5200,\"pct\":88,\"failed\":false}]")));

@@ -782,7 +782,7 @@ const cases = {
     } finally { for (const w of sockets) w.close(); await s.close(); }
   },
   async jogadores() {                                        // quem joga pela internet, num servidor só dele: aviso, lista, perfil, amizade, conversa, desafio, revanche e bloqueio
-    (await import('./folk_test.mjs')).check();
+    { const t = await import('./folk_test.mjs'); t.check(); t.chat(); }
     const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
     const s = await start({ port: 0, db: await openDb('file::memory:') }), at = `servidor=http://127.0.0.1:${s.port}`, text = (p, id, re) => p.waitForFunction(([id, re]) => new RegExp(re).test(document.querySelector(id)?.textContent ?? ''), [id, re], { timeout: 60000 });
     const neat = async (p, what, root = '#gente') => assert.deepStrictEqual(await tidy(p, root), [], what), known = p => p.waitForFunction(() => guitarrero.gente.folk.id), row = (p, name) => p.locator('#gente [data-id]', { hasText: name });
@@ -812,8 +812,12 @@ const cases = {
       await text(a, '#gente-perfil .espera', 'Esperando Maria'); await shot(a, 'jogadores-esperando'); await b.click('#convite-sim');
       await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.now() > 1000, null, { timeout: 40000 }))); assert(!await a.evaluate(() => document.querySelector('dialog[open]')), 'nada por cima da partida');
       await c.evaluate(() => guitarrero.gente.go('lista')); await text(c, '#gente-todos', 'Tocando agora'); await shot(a, 'jogadores-partida');
+      await a.click('#frases'); await shot(a, 'conversa-frases'); await a.locator('#frases-lista button', { hasText: 'Segura!' }).click(); await b.waitForFunction(() => document.querySelector('#balao').checkVisibility()); assert.strictEqual(await b.textContent('#balao-texto'), 'Zeca: Segura!'); await shot(b, 'conversa-balao-celular');
+      await b.tap('#frases'); await shot(b, 'conversa-frases-celular'); await b.locator('#frases-lista button', { hasText: 'Eita!' }).tap(); await text(a, '#balao-texto', 'Maria: Eita!');
       await Promise.all([a, b].map(p => p.waitForFunction(() => /desafio/.test(document.querySelector('#fim-titulo').textContent), null, { timeout: 90000 })));
       assert.strictEqual(await a.textContent('#fim-titulo'), 'Você venceu o desafio!'); assert.strictEqual(await b.textContent('#fim-titulo'), 'Zeca venceu o desafio'); await shot(a, 'jogadores-venceu'); await shot(b, 'jogadores-perdeu-celular');
+      await b.click('#fim-papo'); await b.fill('#papo-texto', 'Essa foi sorte'); await b.click('#papo-escreve button'); await text(b, '#papo-falas', 'Zeca.*Segura!.*Eita!.*Essa foi sorte'); await neat(b, 'conversa da sala', '#papo'); await shot(b, 'conversa-celular'); await b.click('#fechar-papo');
+      await text(a, '#fim-papo', 'Conversa \\([12]\\)'); await a.click('#fim-papo'); await text(a, '#papo-falas', 'Essa foi sorte'); await neat(a, 'conversa da sala', '#papo'); await shot(a, 'conversa'); await a.click('#fechar-papo');
       await b.click('#fim-perfil'); await text(b, '#gente-perfil', '1 vitória em 1 desafio'); await b.click('#gente-voltar'); assert(!await b.isVisible('#gente'), 'do perfil de volta ao resultado');
       assert.strictEqual(await a.textContent('#fim-voltar'), 'Revanche'); await a.click('#fim-voltar'); await a.waitForFunction(() => guitarrero.screen === 'sala'); await neat(a, 'sala do desafio', '#sala'); await shot(a, 'jogadores-sala'); await b.click('#fim-voltar');
       await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 40000 })));

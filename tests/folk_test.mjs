@@ -3,6 +3,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { Papo, QUICK } from '../web/js/papo.js';
 import { Folk, friendButton, line, pal, people, record, secs, status } from '../web/js/folk.js';
 
 const STATES = ['no', 'asked', 'asks', 'yes'], WHY = ['recusou', 'demora', 'saiu', 'tocando', 'desistiu', 'aceito', 'nova'];
@@ -13,6 +14,19 @@ export const dump = f => [f.id, f.show, f.chat, f.total, f.news,
   f.who && [f.who.id, f.who.friend, friendButton(f.who.friend), record(f.who), status(f.who)],
   f.talk && [f.talk.id, f.talk.off, f.talk.list.map(m => [m.n, m.me, m.text]), f.talk.wait.map(w => [w.text, w.c])],
   f.dare && [f.dare.id, f.dare.name, f.dare.diff, f.dare.until], f.mine && [f.mine.id, f.mine.name, f.mine.until], people(f.total, f.show)];
+/** Chat da sala: o mesmo, com um roteiro próprio. */
+export const room = (p, now) => [p.on, p.others, p.news, p.list.map(m => [m.n, m.me, m.name, m.text]), p.bubble(now)?.text ?? null, p.label(), p.hint(1), p.hint(2), p.hint(3)];
+export function chat() {
+  let seed = 9;
+  const rnd = n => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) % n; }, p = new Papo(), steps = [];
+  for (let k = 0, now = 0; k < 600; k++, now += rnd(4000)) {
+    const open = !rnd(4), m = [{ t: 'papo-on', on: !!rnd(5), others: rnd(3) }, { t: 'papo', err: 'calma', text: 'Muitas.' }, { t: 'papo-reported', n: 1, name: `P${rnd(3)}` }, { t: 'other' }][rnd(24)] ?? { t: 'papo', n: k, me: !rnd(3), name: `P${rnd(3)}`, pic: 'saci', text: QUICK[rnd(6)] }, act = rnd(200) ? rnd(12) ? 'got' : 'read' : 'clear';
+    const text = act === 'got' ? p.got(m, now, open) : (p[act](), '');
+    steps.push({ act, m, now, open, text, want: structuredClone(room(p, now)) });
+  }
+  assert(steps.some(s => s.want[3].length === 50) && steps.some(s => s.want[4]) && steps.some(s => s.text));
+  return steps;
+}
 export function check() {
   let seed = 5;
   const rnd = n => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) % n; }, f = new Folk(), steps = [], said = new Set();
@@ -49,7 +63,7 @@ export function check() {
   return steps;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const s = check();
-  if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(s));
-  console.log(`  ok   jogadores: ${s.length} passos com o mesmo estado e as mesmas falas`);
+  const s = check(), c = chat();
+  if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ folk: s, papo: c }));
+  console.log(`  ok   jogadores: ${s.length} passos, e ${c.length} do chat da sala, com o mesmo estado e as mesmas falas`);
 }

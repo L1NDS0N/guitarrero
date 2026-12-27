@@ -39,7 +39,7 @@ function data() {                                           // notas válidas e 
     cat.lanes.forEach((w, k) => { for (let l = 0; l < w; l++) assert(ch.notes[3].some(n => n[3 + k] >> l & 1), `${s.id}: pista ${l + 1} de ${w} nunca usada`); });
   }
   const sum = require('node:crypto').createHash('sha256');
-  for (const f of ['src/scene.c', 'src/pets.c', 'src/legends.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c']) sum.update(fs.readFileSync(path.join(ROOT, f)));
+  for (const f of ['src/scene.c', 'src/pets.c', 'src/legends.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c', 'shared/cena/feira.c', 'shared/cena/feira_gen.h']) sum.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/cena.sum'), 'utf8').trim(), sum.digest('hex'), 'cenário da web velho: rode tools/build_cena.sh');
   const ls = d => fs.readdirSync(path.join(ROOT, d)).sort().map(f => `${d}/${f}`), pak = require('node:crypto').createHash('sha256');
   for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_sfx.py', ...ls('assets/sfx'), 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));
@@ -2605,6 +2605,18 @@ const cases = {
     await yes.reload(); await yes.waitForFunction(() => window.guitarrero?.screen === 'menu'); await yes.click('#abrir-musicas'); await yes.waitForFunction(() => asked === 1 && guitarrero.motion.tilt.sense === 2);
     p.errors.push(...q.errors, ...no.errors, ...yes.errors);
     return [p, 'inclinar e setas ondulam, sacudir e tocar quebram a garrafa, e o iPhone pergunta num toque'];
+  },
+  async feira() {                                           // o segundo cenário (#31): a folha dele só vem quando a pessoa escolhe, e a escolha fica
+    const p = await open('?nitido&auto', { viewport: { width: 800, height: 360 } }), came = q => q.evaluate(() => performance.getEntriesByType('resource').filter(r => /feira\.webp/.test(r.name)).length), says = () => p.locator('#op-cenario b').textContent();
+    assert.strictEqual(await came(p), 0, 'a folha da Feira veio sem ninguém pedir');
+    await p.click('#menu .abrir-opcoes'); await subject(p, 'tela'); assert.strictEqual(await says(), 'Quintal');
+    await p.click('#op-cenario'); assert.strictEqual(await says(), 'Feira'); await p.waitForFunction(() => performance.getEntriesByType('resource').some(r => /feira\.webp/.test(r.name) && r.responseEnd)); await p.waitForTimeout(1500);
+    assert.strictEqual(await p.locator('#abrir-quintal').textContent(), 'Feira'); await shot(p, 'feira-opcoes'); await p.click('#fechar-opcoes'); await shot(p, 'feira-menu');
+    await begin(p, 'Coco do Lobisomem', 'Médio', 4); await p.waitForFunction(() => guitarrero.play.now > 9000, null, { timeout: 60000 }); await shot(p, 'feira-partida');
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu'); await p.waitForTimeout(1000); assert.strictEqual(await came(p), 1, 'a escolha não ficou'); assert.strictEqual(await says(), 'Feira');
+    // Sem placa de vídeo, a escolha nem aparece: quem pinta é a cena do console
+    const q = await open(''); assert(await q.locator('#op-cenario').evaluate(e => e.parentNode.hidden)); p.errors.push(...q.errors);
+    return [p, 'a folha só vem quando escolhida, a escolha fica, e sem placa de vídeo vale o quintal'];
   },
   async 'afinar a voz'() {                                  // a sala de mentira: o que o jogo toca volta pelo microfone 200 ms depois, com uma voz de 220 Hz por cima quando se pede
     const nums = (await import('./pitch_test.mjs')).check();

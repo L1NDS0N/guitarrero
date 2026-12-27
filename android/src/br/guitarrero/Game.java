@@ -55,7 +55,7 @@ final class Game implements Rules.Events {
     private static final int[][] PAD = {{1, 2}, {0, 1, 2}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
 
     final Art a;
-    private final Yard yard;
+    final Yard yard;
     final Board board;
     final Entrance enter;
     private long endAt, endedAt;                            // a cortina fechando no fim, e quando ela fechou
@@ -327,7 +327,7 @@ final class Game implements Rules.Events {
         rules = l.rules;
         for (double[] e : es) { l.tried |= e[1] != 0; advance(Math.min(e[0], l.now), (int) e[2], (int) e[1], (int) e[3]); }
         advance(l.now, h, 0, 0);
-        yard.beat = l.now / 500; yard.mult = 2; yard.starOn = yard.scared = yard.solo = yard.sing = yard.menu = yard.fail = false; yard.lamp = 0;
+        yard.beat = l.now / 500; yard.mult = 2; yard.starOn = yard.scared = yard.solo = yard.sing = yard.lead = yard.menu = yard.fail = false; yard.lamp = 0;
         yard.draw(t);
         board.draw(rules, l.chart, l.now, 1);
         if (!usePad) board.controls(rules, l.now, true);
@@ -529,7 +529,10 @@ final class Game implements Rules.Events {
         Library.Chart c = chart;
         if (lyricsOn && c != null && c.lyrics == null) findLyrics();
         board.lyrics = lyricsOn && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
+        sings = c == null ? new long[0][] : Acts.voices(c.voice, board.lyrics);
+        try { leads = c == null ? new long[0][] : Acts.vocals(c.vocals, c.notes.getJSONArray(3), board.lyrics); } catch (JSONException e) { leads = new long[0][]; }      // notas sem Expert: sem solo vocal
     }
+    long[][] leads = {}, sings = {};                        // onde é solo vocal, e onde há voz
 
     private boolean again;                                  // recomeço: só a cortina
     private void play(Rules.Note[] notes) {
@@ -617,7 +620,7 @@ final class Game implements Rules.Events {
     }
     private void drawEnding(long t) {
         float k = Math.min(1, (t - endAt) / (rules.failed() ? 500f : 1200f));
-        yard.starOn = yard.sing = false;
+        yard.starOn = yard.sing = yard.lead = false;
         yard.draw(t);
         board.draw(rules, chart, endNow, SPEED[speed]);
         board.hud(rules, endNow, song.length, t, !usePad && !byHand, 1, 1 - Hud.soft(k), false, false);
@@ -727,10 +730,9 @@ final class Game implements Rules.Events {
             if (!moonTold && board.moons.busy(now)) { moonTold = true; say(board.moons.touch ? "Aperte e passe o dedo em volta!" : "Gire o manche com a lua!"); }
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
-            yard.beat = beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)));
+            yard.beat = (beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)))) / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now);
             yard.mult = Math.min(4, rules.level + 1); yard.starOn = rules.spOn; snd.wide(rules.spOn); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
-            Lyrics.Line verse = Board.at(board.lyrics, now);
-            yard.sing = verse != null && now >= verse.start;
+            yard.sing = Acts.in(sings, now);
             for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
             feel.step(beatAt, b0, chart.bar[beatAt], now, rules);
             int glow = rules.spOn ? 0x5abeff : chart.chords.board(now);
@@ -768,7 +770,7 @@ final class Game implements Rules.Events {
         if (screen == Screen.TRAIN) { drawTrain(t); return; }
         if (cloud != null) { cloud.busy = match || screen == Screen.LOADING || screen == Screen.PAUSE; cloud.tick(t, ended); ended = false; }
         if (screen == Screen.EDITOR) { buttons.clear(); moved = false; this.now = t; editor.draw(vw); uiInput(); return; }      // cobre a tela toda: o quintal descansa
-        yard.beat = t / 520.0; yard.mult = 3; yard.starOn = yard.scared = yard.solo = yard.sing = false; yard.menu = true;
+        yard.beat = t / 520.0; yard.mult = 3; yard.starOn = yard.scared = yard.solo = yard.sing = yard.lead = false; yard.menu = true;
         yard.fail = screen == Screen.END && (rules.failed() || over != null && over.optBoolean("failed"));
         if (screen != Screen.END) goAt = 0;
         else if (goAt != 0 && t >= goAt) { goAt = 0; snd.fx("go", 1, 0.8f); }

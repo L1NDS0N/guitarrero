@@ -6,10 +6,11 @@ typedef struct {
 	int mult;            // 1..4: tamanho da fogueira e alcance da luz
 	int star;            // Fogo Assombrado ativo
 	int solo;
-	int sing;            // tem verso sendo cantado
+	int sing;            // tem voz neste instante
+	int lead;            // solo vocal: a voz canta e a guitarra se cala
 	int scared;          // Medidor de Rock no vermelho
 	int playing;         // 0 = banda parada
-	int beat;            // fase da batida, 4.12 acumulado
+	int beat;            // fase do passo da turma, 4.12 acumulado: uma batida ou, em música rápida, duas ou quatro (web/js/acts.js)
 	int zoom;            // alvo do zoom, 0..4096
 	int dead;            // fogueira apagada (Game Over)
 	int haunt;           // força assombrações (menu)

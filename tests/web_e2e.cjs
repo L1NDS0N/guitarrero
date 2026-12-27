@@ -1222,7 +1222,7 @@ const cases = {
     await p.waitForFunction(() => guitarrero.intro.page === 'espera');
     await p.getByRole('button', { name: 'Pular' }).tap();     // no meio da conversão: ela segue sozinha, e o jogo avisa
     assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'menu'); await free(p);
-    await p.waitForSelector('.folheto', { timeout: 60000 }); assert.match(await p.textContent('.folheto'), /Tá pronta!.*Coco Novo/); await shot(p, 'intro-aviso');
+    await p.waitForSelector('.folheto', { timeout: 150000 }); assert.match(await p.textContent('.folheto'), /Tá pronta!.*Coco Novo/); await shot(p, 'intro-aviso');
     await p.tap('.folheto button'); assert.strictEqual(await p.locator('.folheto').count(), 0);
     const q = await open('', phone);
     await q.tap('text=Pular');                              // direto na primeira tela

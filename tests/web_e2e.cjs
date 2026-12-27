@@ -777,6 +777,23 @@ const cases = {
     }
     return [last, 'o baixista no microfone e o cantor no lugar dele, com e sem menos movimento'];
   },
+  async 'câmera do quintal'() {                             // chega perto no solo e volta; desligada ou em menos movimento, nunca. As contas estão em lens_test.mjs
+    const spy = p => p.addInitScript(() => {                // o que a página pede à lente da cena
+      const make = WebAssembly.instantiate.bind(WebAssembly); window.lens = [];
+      WebAssembly.instantiate = async (...a) => { const r = await make(...a), e = r.instance?.exports; return e?.closeup ? { instance: { exports: { ...e, closeup: k => { lens.push(k - 4096); e.closeup(k); } } } } : r; };
+    });
+    const runs = await Promise.all([{}, { cam: false }, { calm: true }].map(async (o, i) => {
+      const p = await open('?auto', { before: spy, kept: { ...SEEN, diff: 2, lanes: 4, ...o } });
+      await begin(p, 'Frevo do Saci', 'Difícil', 4);
+      await at(p, 20500); await shot(p, `camera-${['solo', 'desligada', 'calmo'][i]}`);
+      await at(p, 25500);
+      return { p, ...await p.evaluate(() => ({ most: Math.max(...lens), last: lens.at(-1), slow: guitarrero.sharpness() < 1 })) };
+    }));
+    assert.deepStrictEqual(runs.map(r => r.last), [0, 0, 0], 'não abriu de volta');
+    assert(runs[0].most === 1024 || runs[0].slow, `a câmera chegou a ${runs[0].most}`); assert.deepStrictEqual([runs[1].most, runs[2].most], [0, 0]);
+    for (const r of runs.slice(1)) assert.deepStrictEqual(r.p.errors, []);
+    return [runs[0].p, runs[0].slow ? 'máquina lenta: parada, como deve' : 'perto no solo, de volta depois; parada quando a pessoa quer'];
+  },
   async voz() {                                             // ligação direta entre duas páginas, com microfone falso (um bipe por segundo)
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]), tap = (p, sel) => p.locator('#voz ' + sel).click();
     const link = (p, how) => p.waitForFunction(h => guitarrero.voice.how === h, how, { timeout: 20000 });
@@ -2960,6 +2977,7 @@ const online = {
   if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
   if (!process.env.CASO || process.env.CASO === 'dupla') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'duo_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU músicos da sala: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'folk_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU cena do quintal: ${e.message}`); }
+  if (!process.env.CASO || process.env.CASO === 'câmera do quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lens_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU câmera do quintal: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'espaço e limpeza') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'clean_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU limpeza: ${e.message}`); }
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;

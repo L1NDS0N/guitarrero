@@ -1,6 +1,7 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
 import { pace as stride, vocals, voices } from './acts.js';
+import { shots, reach } from './lens.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL, crowd, front, duet } from './yard.js';
 import { Duo } from './duo.js';
 import { Folk } from './folk.js';
@@ -57,7 +58,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, take: false, rival: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, take: false, rival: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, cam: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
@@ -270,8 +271,9 @@ async function load(song) {
 }
 
 // Não segura a música: a letra entra quando chegar
-let lyrics = null, leads = [], sings = [];                 // leads: onde é solo vocal; sings: onde há voz
-const sung = l => { setLyrics(l); leads = vocals(chart, l); sings = voices(chart, l); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
+let lyrics = null, leads = [], sings = [], views = [];     // leads: onde é solo vocal; sings: onde há voz; views: quando a câmera chega perto
+const near = now => (opt.cam && !shown.still ? reach(views, now) : 0);
+const sung = l => { setLyrics(l); leads = vocals(chart, l); sings = voices(chart, l); views = shots(chart, leads); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
 const lyricsApi = (local && new URLSearchParams(location.search).get('letras')) || LYRICS;
 async function findLyrics(song) {
   const ch = chart, found = await lyricsFor(lyricsApi, song, ch, cat.lead_ms);
@@ -291,6 +293,7 @@ const OPTIONS = [                                           // chave, nome, lege
   ['buzz', 'Vibração', navigator.vibrate ? 'Vibra na batida, no erro e nas viradas.' : 'Vibra na batida, no erro e nas viradas. Aqui, só em controle que vibra.'],
   ['hum', 'Vibração na cachaça', 'Vibra sem parar enquanto o fogo está azul.'],
   ['silent', 'Luzes na batida', 'Um clarão na cor do acorde a cada batida, e o erro escrito na tela. Dá para jogar sem ouvir.'],
+  ['cam', 'Câmera do quintal', 'Nos solos, a cena chega perto de quem toca. Com Menos movimento, fica parada.'],
   ['calm', 'Menos movimento', 'Tira a entrada da música, a cortina e o balanço.'],
   ['wide', 'Som aberto no fogo azul', 'Com o fogo azul, a música se espalha e ganha eco.'],
   ['vroom', 'Voz nas salas', 'Este aparelho se liga ao da outra pessoa, para vocês se ouvirem. Desligada, nem ouve nem fala.'],
@@ -581,7 +584,7 @@ function frame(t) {
     if (match) rivalFrame(st.words);
     if (st.plaza < 1) {
       if (st.duo) { duo.play(0, play, t); duo.mate(mate.rival?.on ? mate.rival.play : null, t); duo.step(t, duet, mate.online); } else if (st.open >= 0.5) front(studio.partOf(tune ?? sel), opt.calm);       // com a cortina abrindo, para a troca ser vista
-      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), lamp: feel.lamp(now, glow) });
+      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), near: near(now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
       drawHud(c, play, now, len, touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
@@ -925,7 +928,7 @@ function setupNet(url) {
   net = new Net(url, (t, m) => hearRival(t, m) || stands.hear(t, m) || onNet[t]?.(m));
   block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, linked: r => voice.linked(r), always: on => { if (on) { opt.take = true; store(); drawOptions(); } return !!opt.take; }, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
   stands = new Stands({ net, cat, opt, block, load, show, chart: () => chart, beat: beatOf, screen: () => screen, playing: () => !!match, out: warn, quit: () => toMenu('menu'), ask: () => openOnline(),
-    acts: now => ({ beat: beatOf(now) / stride(chart.beats), solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now) }),
+    acts: now => ({ beat: beatOf(now) / stride(chart.beats), solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), near: near(now) }),
     chords: () => { sung(opt.lyrics && lyrics || []); setChords(merged(chart.chords ?? [])); } });
   block.crew = (t, m) => t === 'meme' ? room?.players.length === 2 && memes.hear(m, perfil.shown(room.players, 1 - room.you)) : records.news(t, m, block.share);
   memes = new MemeBox({ opt, store, server: url, send: m => net.send(m), near: m => ['direta', 'retransmitida'].includes(voice.talk?.link) && block.share.meme(m), screen: () => screen, inside: () => !!room && !room.cup, told: () => panel.draw() });

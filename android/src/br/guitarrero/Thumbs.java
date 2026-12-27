@@ -72,6 +72,12 @@ final class Thumbs {
         return notes;
     }
 
+    /** Com a mão na frente da câmera: no máximo uma nota de cada lado, e nada de arrastar. */
+    static Rules.Note[] air(Rules.Note[] notes, int lanes, int diff) {
+        for (Rules.Note n : fit(notes, lanes, diff, true, false, false)) { n.pull = null; n.soft = false; }
+        return notes;
+    }
+
     /** Arrastar de um dedo nos últimos HOLD ms -> bits para Rules.step, quatro por lado (os das voltas vêm depois, do 8º em diante, dois por lado); 0 se ainda não valeu. Na diagonal valem as duas direções.
      *  edgeX, edgeY: o dedo chegou à beira da tela, do lado e embaixo; ali não há mais para onde ir, e o caminho curto vale. */
     static final int HOLD = 300;

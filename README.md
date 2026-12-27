@@ -107,6 +107,12 @@ Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam
 "Tocar nos pinos" faz o mesmo. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
 Na web é igual. "Girar com o celular", em Opções, deixa a tela do aplicativo parada.
 
+### Tocar com a mão
+Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções**, escolha **Tocar com a mão** e ligue a câmera.
+Encoste o polegar num dedo. Do meio da esteira para fora, o indicador, o médio e o anelar da mão esquerda tocam amarelo, vermelho e verde; os da direita, azul, laranja e, com seis cordas, roxo.
+Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. A mão é lida no próprio aparelho, pelo
+[MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixado na primeira vez (17 MB): a imagem não é gravada nem enviada.
+
 | No celular, com os dois polegares | Sala na mesma Wi-Fi |
 |---|---|
 | <img src="docs/celular.jpg" alt="Jogo no celular, com botões entalhados nas laterais"> | <img src="docs/sala-wifi.jpg" alt="Sala na Wi-Fi com duas pessoas, música, modo, trilhas e dificuldade"> |

@@ -23,7 +23,7 @@ final class UprightCheck {
     static void pins() throws Exception {
         for (float[] s : new float[][] {{440, 978}, {440, 782}, {440, 587}, {800, 360}, {640, 360}}) spots(s[0], s[1]);
         for (int n : Rules.LANES) { play(440, n % 2 == 0 ? 978 : 782, n); play(n == 5 ? 640 : 800, 360, n); }
-        chords(440, 978); chords(800, 360);
+        hand(); chords(440, 978); chords(800, 360);
     }
     static void upright() throws Exception { spin(); menus(); rooms(); }
 
@@ -74,6 +74,26 @@ final class UprightCheck {
         }
         must(r.misses == 0 && r.hits == r.notes.length && star, lanes + " pistas: " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
         System.out.println("  ok   " + (up ? "em pé" : "deitado, nos pinos") + ": " + r.hits + " notas em " + lanes + " pistas, tela " + (int) vw + "x" + (int) vh);
+    }
+
+    /** Com a mão na câmera e a tela em pé: o botão na lista, o quadrinho fora da esteira, e o toque nos pinos não vale. */
+    private static void hand() throws Exception {
+        Phone.camera = true; Phone p = phone(440, 978, prefs("mao", "1 0", "lanes", "4", "pins", "1")); Phone.camera = false;
+        p.g.go(Game.Screen.OPTIONS); p.step(16); p.shot("em-pe-mao-opcoes");
+        p.g.open("coco-do-lobisomem", 1, 4, 1);
+        for (int i = 0; i < 40; i++) { p.step(16); Thread.sleep(3); }
+        p.page0.say("pronto"); p.page0.open(); p.step(16);
+        must(p.g.screen == Game.Screen.PLAY && p.g.board.pins, "com a mão, em pé: " + p.g.screen);
+        while (p.snd.pos < 9000) p.step(16);
+        int was = p.g.rules.misses;
+        p.g.touch(0, p.g.board.pads[1][0], p.g.board.pads[1][1], 0); p.step(16); p.step(16);
+        must(p.g.rules.held == 0 && p.g.rules.misses == was, "o toque no pino valeu com a mão ligada");
+        p.g.touch(0, 0, 0, 3); p.shot("em-pe-mao");
+        turn(p, 800, 360); must(p.g.screen == Game.Screen.PAUSE && !p.g.board.pins, "deitado, com a mão, a esteira é a estreita: " + p.g.screen);
+        p.g.key(Game.Key.BACK); p.step(16); p.step(16);
+        turn(p, 440, 978); p.g.go(Game.Screen.SONGS); p.step(16); p.shot("em-pe-mao-musicas");
+        p.g.close();
+        System.out.println("  ok   com a mão, em pé");
     }
 
     /** Duas notas vizinhas ficam vizinhas, e saem com dois dedos; de três em diante, dois dedos e arrastar. Toque entre o cenário e os pinos não faz nada. */

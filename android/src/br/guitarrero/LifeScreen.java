@@ -14,7 +14,9 @@ final class LifeScreen {
     private static final String[] TABS = {"Jornada", "Treino", "Conquistas", "Estante", "Rosto"}, SLOTS = {"aura", "pescoco", "orelha", "rosto", "cabeca"};
     private static final int[] RGB = {0xff28e650, 0xffff3232, 0xffffdc28, 0xff3c82ff, 0xffff911e, 0xffba46ff};
     private static final int SOFT = 0xcc2a1510, DIM = 0x332a1510, GOOD = 0xff2f7d32;
-    private static final float W = 600, IN = 568;
+    static final float W = 600, UP_W = 428;          // largura da folha: deitada, em pé (uma coluna embaixo da outra)
+    static final float UP_H = 634;
+    private float in = W - 32;
     private final Game g;
     private final Art a;
     final Prize.Table table;
@@ -62,7 +64,7 @@ final class LifeScreen {
     void badge(float x, float y, float w) {                 // no menu: quem está jogando
         g.button(null, x, y, w, 46, false, false, () -> open(0));
         face(g.pic, x + 4, y + 4, 38, prize.wear);
-        a.text(a.fit(g.who(), 16, w - 56), x + 50, y + 23, 16, Art.INK, -1, false, false);
+        if (w > 60) a.text(a.fit(g.who(), 16, w - 56), x + 50, y + 23, 16, Art.INK, -1, false, false);
     }
     void open(int tab) { this.tab = tab; page = 0; shown = -1; g.go(Game.Screen.LIFE); }
 
@@ -95,8 +97,10 @@ final class LifeScreen {
     boolean fresh() { return news != null && news.any(); }
 
     void drawEnd(float vw, Rules r, Library.Song song, String title, boolean record, long old, String place, String level) {
-        float x = (vw - W) / 2 + 16, y = g.card(W, 344, title), rx = x + 306, rw = IN - 306;
-        if (!r.failed()) for (int i = 0; i < 5; i++) a.spr(i < r.stars() ? "STAR_ON" : "STAR_OFF", x + 34 + i * 41, y + 57, 34, 34);
+        boolean tall = g.upright();
+        in = (tall ? UP_W : W) - 32;
+        float x = (vw - in) / 2, y = g.card(in + 32, tall ? UP_H : 344, title), rx = tall ? x : x + 306, rw = tall ? in : in - 306, lw = tall ? in : 280;
+        if (!r.failed()) for (int i = 0; i < 5; i++) a.spr(i < r.stars() ? "STAR_ON" : "STAR_OFF", x + (tall ? in / 2 - 99 : 34) + i * 41, y + 57, 34, 34);
         List<String[]> rows = new ArrayList<>();
         rows.add(new String[] {"Pontos", num(r.score) + (record ? " (recorde)" : "")});
         rows.add(new String[] {"Acertos", r.hits + " de " + r.notes.length});
@@ -105,8 +109,10 @@ final class LifeScreen {
         if (!record && old > 0) rows.add(new String[] {"Recorde", num(old)});
         if (mean >= 0) rows.add(new String[] {"Sua média no " + level, mean + "%"});
         float ry = y + (r.failed() ? 70 : 107);
-        for (String[] s : rows) { a.text(s[0], x, ry, 16, Art.INK, -1, false, false); a.text(s[1], x + 280, ry, 16, Art.INK, 1, false, false); ry += 22; }
-        gains(x, ry - 6, 280, y + 289);
+        for (String[] s : rows) { a.text(s[0], x, ry, 16, Art.INK, -1, false, false); a.text(s[1], x + lw, ry, 16, Art.INK, 1, false, false); ry += 22; }
+        gains(x, ry - 6, lw, tall ? y + 306 : y + 289);
+        if (!place.isEmpty()) { if (tall) a.text(place, vw / 2, y + UP_H - 66, 14, Art.RED, 0, false, false); else a.text(a.fit(place, 14, 130), x, y + 312, 14, Art.RED, -1, false, false); }
+        if (tall) y += 252;
         face(g.pic, rx, y + 58, 40, prize.wear);
         a.text(a.fit(g.who(), 17, rw - 128), rx + 50, y + 78, 17, Art.INK, -1, false, false);
         long[][] lane = new long[6][2];
@@ -114,7 +120,6 @@ final class LifeScreen {
         colors(lane, lanes, rx, y + 109, rw, 42);
         if (sum.hits > 0) timing(rx, y + 196, rw);
         if (sum.seen > 0) stretch(song.lead, rx, y + 236, rw);
-        if (!place.isEmpty()) a.text(a.fit(place, 14, 130), x, y + 312, 14, Art.RED, -1, false, false);
     }
     private void gains(float x, float y, float w, float end) {
         if (!fresh()) return;
@@ -177,23 +182,26 @@ final class LifeScreen {
     /* ---------------------------------------------- a página */
 
     void draw(float vw) {
-        float x = (vw - W) / 2 + 16, y = g.card(W, 348, "");
+        boolean tall = g.upright();
+        in = (tall ? UP_W : W) - 32;
+        float x = (vw - in) / 2, y = g.card(in + 32, tall ? UP_H : 348, ""), step = (in + 4) / TABS.length, end = tall ? 96 : 130;
         face(g.pic, x + 6, y + 18, 46, prize.wear);
-        g.button(g.who(), x + 66, y + 20, 220, 42, false, false, () -> g.host.ask("Seu nome", g.who(), Names.MAX, g::rename));
-        g.button("Sortear", x + 294, y + 20, 90, 42, false, false, () -> { String[] n = a.names.draw(g.who()); g.rename(n[0]); g.host.save("pic", g.pic = n[1]); });
-        g.button("Pronto", x + IN - 130, y + 18, 130, 46, true, true, g::toMenu);
-        for (int i = 0; i < TABS.length; i++) { final int k = i; g.button(TABS[i], x + i * 114, y + 74, 110, 34, i == tab, false, () -> { tab = k; page = 0; shown = -1; }); }
-        float top = y + 118;
-        if (tab == 0) journey(x, top); else if (tab == 1) training(x, top); else if (tab == 2) medals(x, top); else if (tab == 3) shelf(x, top); else wardrobe(x, top);
+        g.button(g.who(), x + 66, y + 20, tall ? 138 : 220, 42, false, false, () -> g.host.ask("Seu nome", g.who(), Names.MAX, g::rename));
+        g.button("Sortear", x + (tall ? 210 : 294), y + 20, tall ? 84 : 90, 42, false, false, () -> { String[] n = a.names.draw(g.who()); g.rename(n[0]); g.host.save("pic", g.pic = n[1]); });
+        g.button("Pronto", x + in - end, y + 18, end, 46, true, true, g::toMenu);
+        for (int i = 0; i < TABS.length; i++) { final int k = i; g.button(TABS[i], x + i * step, y + 74, step - 4, tall ? 40 : 34, i == tab, false, () -> { tab = k; page = 0; shown = -1; }); }
+        float top = y + (tall ? 128 : 118);
+        if (tab == 0) journey(x, top, tall); else if (tab == 1) training(x, top, tall); else if (tab == 2) medals(x, top, tall); else if (tab == 3) shelf(x, top, tall); else wardrobe(x, top, tall);
     }
     private void bar(float x, float y, float w, long have, long need, boolean got) {
         a.rect(x, y, w, 5, DIM); a.rect(x, y, w * Math.min(have, need) / need, 5, got ? GOOD : Art.RED);
     }
-    private void journey(float x, float y) {
+    private void journey(float x, float y, boolean tall) {
         int day = Life.today();
+        float lw = tall ? in : 270;
         String[][] f = {{"Tempo tocado", span(life.ms())}, {"Partidas", num(life.n())}, {"Precisão", life.notes() > 0 ? Life.pct(life.hits(), life.notes()) + "%" : "-"}, {"Maior sequência", num(life.best())}, {"Com 100%", num(life.full())}, {"Músicas", num(life.songs.size())}};
         for (int i = 0; i < f.length; i++) {
-            float fx = x + i % 3 * 92;
+            float fx = x + i % 3 * (tall ? in / 3 : 92);
             a.text(f[i][1], fx, y + 10 + i / 3 * 40, 18, Art.RED, -1, false, false);
             a.text(f[i][0], fx, y + 26 + i / 3 * 40, 12, SOFT, -1, false, false);
         }
@@ -204,27 +212,28 @@ final class LifeScreen {
             boolean got = prize.day == day && prize.met.contains(m.id);
             long have = got ? m.need : Prize.measure(life, m.stat, day);
             float ly = y + 116 + i * 34;
-            a.text(a.fit(m.text, 14, 200), x, ly, 14, Art.INK, -1, false, false);
-            a.text(got ? "Feita" : num(Math.min(have, m.need)) + " de " + num(m.need), x + 270, ly, 13.5f, got ? GOOD : SOFT, 1, false, false);
-            bar(x, ly + 11, 270, have, m.need, got);
+            a.text(a.fit(m.text, 14, lw - 70), x, ly, 14, Art.INK, -1, false, false);
+            a.text(got ? "Feita" : num(Math.min(have, m.need)) + " de " + num(m.need), x + lw, ly, 13.5f, got ? GOOD : SOFT, 1, false, false);
+            bar(x, ly + 11, lw, have, m.need, got);
         }
-        float rx = x + 296;
+        float rx = tall ? x : x + 296;
+        if (tall) y += 226;
         a.text("Últimas partidas", rx, y + 8, 17, Art.RED, -1, true, false);
         if (last.isEmpty()) a.text("Toque uma música, e ela aparece aqui.", rx, y + 34, 14, Art.INK, -1, false, false);
         for (int i = 0; i < Math.min(6, last.size()); i++) {
             Life.Past p = last.get(i);
             long t = p.at * 1000;
             float ly = y + 30 + i * 32;
-            a.text(a.fit(p.title, 14.5f, 210), rx, ly, 14.5f, Art.INK, -1, false, false);
+            a.text(a.fit(p.title, 14.5f, lw - 60), rx, ly, 14.5f, Art.INK, -1, false, false);
             a.text(g.lib.difficulties[p.diff] + ", " + p.lanes + " cordas, " + ago(day - Life.dayOf(t, -java.util.TimeZone.getDefault().getOffset(t) / 60000)), rx, ly + 14, 11.5f, SOFT, -1, false, false);
-            a.text(p.done == 1 ? p.pct + "%" : "apagou", rx + 272, ly + 5, 16, p.done == 1 ? Art.INK : Art.RED, 1, false, false);
+            a.text(p.done == 1 ? p.pct + "%" : "apagou", tall ? rx + in : rx + 272, ly + 5, 16, p.done == 1 ? Art.INK : Art.RED, 1, false, false);
         }
     }
-    private void training(float x, float y) {
+    private void training(float x, float y, boolean tall) {
         int day = Life.today();
         Object[] tip = life.lesson(last);
         String s = table.tip((String) tip[0]).replace("@", tip[0].equals("corda") ? table.color((Integer) tip[1]) : "" + tip[1]);
-        List<String> l = Intro.lines(a, s, 14.5f, IN);
+        List<String> l = Intro.lines(a, s, 14.5f, in);
         for (int i = 0; i < l.size(); i++) a.text(l.get(i), x, y + 6 + i * 17, 14.5f, Art.INK, -1, false, false);
         int[] t = life.trend(day);
         float top = y + 6 + l.size() * 17 + 4;
@@ -233,6 +242,8 @@ final class LifeScreen {
             a.text("Precisão nesta semana: " + t[0] + "%, " + (d == 0 ? "igual à" : d + (d == 1 ? " ponto " : " pontos ") + (t[0] > t[1] ? "a mais que na" : "a menos que na")) + " anterior.", x, top, 14.5f, Art.RED, -1, false, false);
         }
         long[][] c = life.curve(day, 14);
+        if (tall) y += 24;                                  // o conselho quebra em mais linhas
+        float col = tall ? in / c.length : 19;
         long most = 60000;
         for (long[] d : c) most = Math.max(most, d[0]);
         for (int k = 0; k < 2; k++) {
@@ -240,44 +251,48 @@ final class LifeScreen {
             a.text(k == 0 ? "Minutos por dia, até " + most / 60000 : "Precisão por dia", x, gy, 13, SOFT, -1, false, false);
             for (int i = 0; i < c.length; i++) {
                 float h = k == 0 ? 44f * c[i][0] / most : c[i][2] > 0 ? 44f * c[i][1] / c[i][2] : 0;
-                a.rect(x + i * 19, gy + 10, 16, 44, DIM); a.rect(x + i * 19, gy + 54 - h, 16, h, k == 0 ? Art.RED : GOOD);
+                a.rect(x + i * col, gy + 10, col - 3, 44, DIM); a.rect(x + i * col, gy + 54 - h, col - 3, h, k == 0 ? Art.RED : GOOD);
             }
         }
-        float rx = x + 296;
+        float rx = tall ? x : x + 296, rw = tall ? in : 272;
+        if (tall) y += 164;
         if (life.notes() == 0) { a.text("Aqui entram o acerto em cada cor e a precisão", rx, y + 90, 14, Art.INK, -1, false, false); a.text("em cada dificuldade.", rx, y + 107, 14, Art.INK, -1, false, false); return; }
-        colors(life.lane, 0, rx, y + 60, 272, 34);
+        colors(life.lane, 0, rx, y + 60, rw, 34);
         for (int i = 0; i < 4; i++) row(g.lib.difficulties[i], life.diff[i], rx, y + 150 + i * 18);
-        for (int i = 0; i < 5; i++) row(Rules.LANES[i] + " cordas", life.cords[i == 0 ? 0 : i == 1 ? 4 : i - 1], rx + 142, y + 150 + i * 16);
+        for (int i = 0; i < 5; i++) row(Rules.LANES[i] + " cordas", life.cords[i == 0 ? 0 : i == 1 ? 4 : i - 1], rx + (tall ? in - 130 : 142), y + 150 + i * 16);
     }
     private void row(String name, long[] v, float x, float y) {
         a.text(name, x, y, 14, v[0] > 0 ? Art.INK : 0x772a1510, -1, false, false);
         a.text(v[2] > 0 ? Life.pct(v[1], v[2]) + "%" : "-", x + 130, y, 14, v[0] > 0 ? Art.INK : 0x772a1510, 1, false, false);
     }
-    private void medals(float x, float y) {
+    private void medals(float x, float y, boolean tall) {
         int day = Life.today(), pages = (table.marks.size() + 7) / 8;
+        float mw = tall ? in : 276;
         List<Prize.Mark> l = new ArrayList<>();
         for (int k = 1; k >= 0; k--) for (Prize.Mark m : table.marks) if (prize.got.contains(m.id) == (k == 1)) l.add(m);
         for (int i = page * 8; i < Math.min(l.size(), page * 8 + 8); i++) {
             Prize.Mark m = l.get(i);
             boolean got = prize.got.contains(m.id);
             long have = got ? m.need : Prize.measure(life, m.stat, day);
-            float mx = x + i % 2 * 292, my = y + i % 8 / 2 * 43;
+            float mx = tall ? x : x + i % 2 * 292, my = y + (tall ? i % 8 * 49 : i % 8 / 2 * 43);
             a.text(m.name, mx, my + 6, 15.5f, got ? Art.RED : Art.INK, -1, false, false);
-            a.text(got ? "Feita" : num(Math.min(have, m.need)) + " de " + num(m.need), mx + 276, my + 6, 13, got ? GOOD : SOFT, 1, false, false);
+            a.text(got ? "Feita" : num(Math.min(have, m.need)) + " de " + num(m.need), mx + mw, my + 6, 13, got ? GOOD : SOFT, 1, false, false);
             a.text(m.text, mx, my + 21, 12.5f, SOFT, -1, false, false);
-            bar(mx, my + 30, 276, have, m.need, got);
+            bar(mx, my + 30, mw, have, m.need, got);
         }
-        a.text(prize.got.size() + " de " + l.size() + ". Cada uma vale " + Prize.MEDAL + " fragmentos de suvenir.", x, y + 194, 14, Art.INK, -1, false, false);
-        g.button("<", x + IN - 180, y + 176, 56, 36, false, true, () -> page = (page + pages - 1) % pages);
-        a.text(page + 1 + " de " + pages, x + IN - 90, y + 194, 14, Art.INK, 0, false, false);
-        g.button(">", x + IN - 56, y + 176, 56, 36, false, true, () -> page = (page + 1) % pages);
+        if (tall) { a.text("Cada uma vale " + Prize.MEDAL + " fragmentos.", x, y + 421, 14, Art.INK, -1, false, false); y += 227; }
+        else a.text(prize.got.size() + " de " + l.size() + ". Cada uma vale " + Prize.MEDAL + " fragmentos de suvenir.", x, y + 194, 14, Art.INK, -1, false, false);
+        g.button("<", x + in - 180, y + 176, 56, 36, false, true, () -> page = (page + pages - 1) % pages);
+        a.text(page + 1 + " de " + pages, x + in - 90, y + 194, 14, Art.INK, 0, false, false);
+        g.button(">", x + in - 56, y + 176, 56, 36, false, true, () -> page = (page + 1) % pages);
     }
-    private void shelf(float x, float y) {
+    private void shelf(float x, float y, boolean tall) {
         int n = prize.whole(table), loose = prize.loose(table);
-        float step = IN / 6;
+        int cols = tall ? 4 : 6;
+        float step = in / cols, high = tall ? 116 : 92;
         for (int i = 0; i < table.keeps.size(); i++) {
             final int k = i;
-            float sx = x + i % 6 * step, sy = y + i / 6 * 92;
+            float sx = x + i % cols * step, sy = y + i / cols * high;
             g.button(null, sx + 2, sy, step - 4, 86, false, false, () -> shown = k);
             if (shown == i) { a.rect(sx + 2, sy, step - 4, 86, 0x33a32a16); }
             if (i < n) a.keep(i, sx + step / 2 - 30, sy + 3, 60); else a.text("?", sx + step / 2, sy + 34, 30, 0x552a1510, 0, true, false);
@@ -285,27 +300,35 @@ final class LifeScreen {
         }
         String s = shown >= 0 && shown < n ? table.keeps.get(shown).name + ": " + table.keeps.get(shown).text
             : n == table.keeps.size() ? "A estante está completa!" : Prize.EACH + " fragmentos fazem um suvenir. Eles vêm das metas do dia e das conquistas.";
-        a.text(a.fit(s, 14, IN), x, y + 200, 14, Art.INK, -1, false, false);
+        note(s, x, y + (tall ? 364 : 200));
     }
-    private void wardrobe(float x, float y) {
-        float step = IN / table.worn.size();
+    private void wardrobe(float x, float y, boolean tall) {
+        int cols = tall ? 6 : table.worn.size();
+        float step = in / cols;
         for (int i = 0; i < table.worn.size(); i++) {
             final Prize.Worn w = table.worn.get(i);
             final int k = i;
             boolean open = prize.free(w);
-            float wx = x + i * step;
-            g.button(null, wx + 1.5f, y, step - 3, 46, prize.wear.contains(w.id), false, () -> { shown = k; if (prize.wear(table, w.id)) g.host.save("prize", prize.toString()); });
-            face(g.pic, wx + step / 2 - 17, y + 6, 34, java.util.Collections.singletonList(w.id));
-            if (!open) a.rect(wx + 1.5f, y, step - 3, 46, 0xb8f3deab);
+            float wx = x + i % cols * step, y0 = y + i / cols * 52;
+            g.button(null, wx + 1.5f, y0, step - 3, 46, prize.wear.contains(w.id), false, () -> { shown = k; if (prize.wear(table, w.id)) g.host.save("prize", prize.toString()); });
+            face(g.pic, wx + step / 2 - 17, y0 + 6, 34, java.util.Collections.singletonList(w.id));
+            if (!open) a.rect(wx + 1.5f, y0, step - 3, 46, 0xb8f3deab);
         }
         String s = "Toque num adorno para pôr ou tirar. Os apagados vêm com as conquistas.";
         if (shown >= 0 && shown < table.worn.size()) { Prize.Worn w = table.worn.get(shown); s = w.name + (prize.free(w) ? "" : ": falta a conquista " + table.mark(w.by).name + " (" + table.mark(w.by).text + ")"); }
-        a.text(a.fit(s, 14, IN), x, y + 62, 14, Art.INK, -1, false, false);
-        int n = a.names.size() / 2;
-        float s2 = IN / n;
+        note(s, x, y + (tall ? 116 : 62));
+        int n = tall ? 5 : a.names.size() / 2;
+        float s2 = in / n, high = tall ? s2 - 2 : 64;
+        if (tall) y += 74;
         for (int i = 0; i < a.names.size(); i++) {
             final String k = a.names.key(i);
-            g.faceButton(k, x + i % n * s2 + 4, y + 80 + i / n * 64, s2 - 10, k.equals(g.pic), () -> g.host.save("pic", g.pic = k));
+            g.faceButton(k, x + i % n * s2 + 4, y + 80 + i / n * high, s2 - 10, k.equals(g.pic), () -> g.host.save("pic", g.pic = k));
         }
+    }
+    /** O recado de baixo: numa linha com a tela deitada; em pé, em quantas precisar. */
+    private void note(String s, float x, float y) {
+        if (!g.upright()) { a.text(a.fit(s, 14, in), x, y, 14, Art.INK, -1, false, false); return; }
+        List<String> l = Intro.lines(a, s, 14, in);
+        for (int i = 0; i < l.size(); i++) a.text(l.get(i), x, y + i * 17, 14, Art.INK, -1, false, false);
     }
 }

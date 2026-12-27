@@ -11,8 +11,9 @@ final class Cords {
     private final float[] xy = new float[(N + 1) * 4];
     private int n;
     private final Art a;
+    private final Board board;
     float cx;                                               // meio da esteira na tela
-    Cords(Art a) { this.a = a; }
+    Cords(Art a, Board board) { this.a = a; this.board = board; }
 
     private static int waves(double tom) { return 2 + (int) Math.round(6 * tom); }
     private static double beat(double tom, double t) { return Math.cos(2 * PI * (7 + 7 * tom) * t / 1000); }
@@ -21,7 +22,7 @@ final class Cords {
     private void ribbon(float x0, double w0, double w1, int color) {
         for (int i = 0; i < n; i++) {
             int j = i * 2, k = (n * 2 - 1 - i) * 2;
-            float y = Board.yAt((float) z[i]);
+            float y = board.yAt((float) z[i]);
             xy[j] = cx + (float) ((x0 + w0 * x[i] - w1) / z[i]); xy[j + 1] = y;
             xy[k] = cx + (float) ((x0 + (w1 == 0 ? -w0 : w0) * x[i] + w1) / z[i]); xy[k + 1] = y;
         }

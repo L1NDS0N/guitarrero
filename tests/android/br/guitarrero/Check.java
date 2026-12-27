@@ -51,7 +51,9 @@ public final class Check {
     static final class Fake implements Sound {
         double pos; boolean on; int misses; String loaded; final List<String> fx = new ArrayList<>();
         int silence; public void load(String asset, File f, int s) throws IOException { loaded = asset != null ? asset : f.getName(); silence = s; }
-        public void start(int ms) { pos = ms; on = true; }
+        public void start(int ms) { start(ms, 1); }
+        float rate = 1; boolean slows = true; public void start(int ms, float r) { pos = ms; rate = r; on = true; }
+        public boolean slows() { return slows; }
         public void stop() { on = false; }
         public boolean playing() { return on; }
         public double position() { return pos; }
@@ -103,6 +105,7 @@ public final class Check {
             g.size(vw);
             img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
         }
+        boolean sensing; public void motion(boolean on) { sensing = on; }
         boolean locked; Lan.Wifi wifi;                      // com ela, aparece a sala na Wi-Fi
         public Lan.Wifi wifi() { return wifi; }
         void join() { wifi = new Lan.Wifi() { public String ip() { return "127.0.0.1"; } public void lock(boolean on) { locked = on; } }; }
@@ -113,6 +116,8 @@ public final class Check {
         public File studio() { return studio; }
         List<Object[]> files = new ArrayList<>();
         public void pick(Game.Picked to) { for (Object[] f : files) to.got((File) f[0], (String) f[1], (String) f[2], (String) f[3]); }
+        final Burn.Place disc = place; public Burn.Place place() { return disc; }
+        volatile boolean holdPcm;                             // segura o disco de PS1 no meio de uma música
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         volatile boolean offline;                             // sem internet para baixar o separador
         final List<String> heard = new ArrayList<>();
@@ -125,6 +130,7 @@ public final class Check {
                 for (String k : want) if (!k.equals("voz")) all.put(k, Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD));
                 return all;
             }
+            public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { while (holdPcm) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); } DiscCheck.pcm(f, p, to); }
             public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused {
             while (hold) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); }
             byte[] b = Files.readAllBytes(f.toPath());
@@ -164,6 +170,9 @@ public final class Check {
         public void end(Job j, String title, String text) { must(jobs.contains(j), "acabou sem começar"); told.add(title == null ? "" : title + " | " + text); jobs.remove(j); }
         public void log(String s) { logs.add(s); }
         final File safe = vault; public File vault() { return safe; }
+        File ears; public File ears() { return ears; }
+        public Map<String, ?> all() { return prefs; }
+        public void drop(java.util.Collection<String> keys) { prefs.keySet().removeAll(keys); }
         public void copy(String s) { copied = s; }
         final List<int[]> buzz = new ArrayList<>();
         public void buzz(int ms, float force) { buzz.add(new int[] {(int) snd.pos, ms}); }
@@ -171,7 +180,7 @@ public final class Check {
         public void ask(String title, String now, int max, Game.Answer to) { to.got(typed); }
         void step(int ms) {
             t += ms;
-            if (snd.on) snd.pos += ms;
+            if (snd.on) snd.pos += ms * snd.rate;
             draw(img, 0.125f);
         }
         void draw(BufferedImage i, float k) {
@@ -545,10 +554,13 @@ public final class Check {
         Files.copy(r.g.studio.audio(z).toPath(), in.toPath());
         Studio.Item o = r.g.studio.add(in, "Sem rede", "", "Festa", "s|1", r.decoder(), v -> true);
         must(o.stale() && o.gen == Transcriber.WHOLE && !o.empty(), "sem internet sai do jeito antigo e oferece refazer");
+        must(o.length == z.length, "duração sem internet: " + o.length + ", e não " + z.length);
         w.g.parts.back(); w.g.studio.use(x, "guitarra"); w.g.changed(); w.step(16);
     }
-    static Phone phone(File dir, Map<String, String> prefs) throws Exception { studioDir = dir; try { return new Phone(800, prefs, null, true); } finally { studioDir = null; } }
+    static Phone phone(File dir, Map<String, String> prefs) throws Exception { return phone(dir, prefs, 800); }
+    static Phone phone(File dir, Map<String, String> prefs, int vw) throws Exception { studioDir = dir; try { return new Phone(vw, prefs, null, true); } finally { studioDir = null; } }
     static File studioDir;
+    static Burn.Place place;                                // null: aparelho sem onde guardar o disco de PS1
 
     /** As redes que separam os instrumentos: baixa uma vez, confere a soma, não guarda a que veio errada ou pela metade. */
     static void nets() throws Exception {
@@ -1036,8 +1048,9 @@ public final class Check {
         Phone off = new Phone(800, new HashMap<>(), null, true);        // o mesmo ajuste, em Opções, para desligar antes da primeira sala
         off.step(16); off.tap(300, 87 + 33 * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
         off.shot("opcoes-online");
-        off.tap(504, 7 + 52 + 5 * 35 + 15); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
-        off.tap(400, 7 + 300 + 18); must(off.g.screen == Game.Screen.MENU, "fechar as opções");
+        off.tap(504, 7 + 52 + 5 * 41 + 18); off.shot("opcoes-salas");
+        off.tap(200, 7 + 52 + 18); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
+        off.tap(400, 7 + 300 + 18); off.step(16); off.tap(400, 7 + 300 + 18); must(off.g.screen == Game.Screen.MENU, "fechar as opções");
         p.g.pause(); must(p.shut, "sair do aplicativo não fechou o microfone");
         p.shut = false; p.said.clear();
         List<JSONObject> net = new ArrayList<>();
@@ -1136,6 +1149,7 @@ public final class Check {
             p.typed = "Guitarrista Arretado"; p.tap(400, 35 + 90);       // os dois com o mesmo nome, no tamanho máximo
         }
         a.shot("wifi");
+        ScoresCheck.mine(a.g); ScoresCheck.mine(b.g);
         a.tap(300, 35 + 146);
         a.until(() -> a.g.roomCode() != null, 16, "abrir a sala na Wi-Fi");
         port[0] = a.g.lanPort();
@@ -1160,6 +1174,7 @@ public final class Check {
         must(!b.locked, "entrou na sala e ainda segura o MulticastLock");
         b.until(() -> b.g.screen == Game.Screen.ROOM, 16, "entrar na sala achada");
         a.step(16); a.shot("wifi-sala");
+        ScoresCheck.met(a, b);
         b.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); b.step(16);
         b.tap(300, 310); must(b.g.screen == Game.Screen.ROOM, "anfitrião que não sabe ligar a voz: sem botão");
         b.until(() -> b.g.iReady(), 16, "sem a voz, ali é o Pronto"); b.tap(300, 310); b.until(() -> !b.g.iReady(), 16, "desfazer o Pronto");
@@ -1384,6 +1399,7 @@ public final class Check {
             a.send(Online.msg("rtc", "k", "oi", "id", "abc", "on", true, "f", 4)); must(next(b, "rtc", 5000).getInt("f") == 4, "filtro no oi");
             for (Object bad : new Object[] {"4", -1, 32, 1.5}) { a.send(Online.msg("rtc", "k", "oi", "id", "abc", "on", true, "f", bad)); must(!next(b, "rtc", 5000).has("f"), "filtro inválido: " + bad); }
             must(Signal.place(new JSONObject("{\"c\":[{\"candidate\":\"candidate:1 1 udp 9 7c84-fb.local 60355 typ host\"}]}"), "192.168.0.9").getJSONArray("c").getJSONObject(0).getString("candidate").equals("candidate:1 1 udp 9 192.168.0.9 60355 typ host"), "nome .local");
+            ScoresCheck.letters(a, b);
             Signal quota = new Signal();
             int pass = 0;
             for (int i = 0; i < 100; i++) if (quota.fits(10, 50000)) pass++;
@@ -1649,13 +1665,17 @@ public final class Check {
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;
                 case "conta": CloudCheck.screens(); break;
+                case "marcas": ScoresCheck.rules(new File(new File(a[3]).getParentFile(), "marcas.json"), new File("tests/songs/charts")); ScoresCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
                 case "fora": AwayCheck.run(new File(a[3]).getParentFile()); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
+                case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
+                case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;
+                case "limpeza": CleanCheck.all(new File(new File(a[3]).getParentFile(), "limpeza.json")); break;
                 case "largada": EntranceCheck.run(new File(new File(a[3]).getParentFile(), "largada.json")); break;
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
@@ -1664,6 +1684,7 @@ public final class Check {
                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;
                 case "slide": assets = new File(assets.getParentFile(), "assets"); GlideCheck.run(); break;
                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
+                case "gestos": TiltCheck.all(new File(new File(a[3]).getParentFile(), "gestos.json")); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

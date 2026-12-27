@@ -25,6 +25,8 @@ export class Cloud {
     if (this.s) this.#plan(1500);
   }
   get on() { return !!this.s; }
+  /** Os recordes foram apagados com a conta desligada: o pedido que ficou sem resposta não os leva quando for refeito. */
+  forget() { if (this.next) delete this.next.pack.best; }
 
   #load() { try { const s = JSON.parse(localStorage[PLACE]); return s?.key && s.pack ? { ...s, pack: clean(s.pack), last: s.last ?? {} } : null; } catch { return null; } }
   #save() { try { localStorage[PLACE] = JSON.stringify(this.s); } catch { /* sem espaço: fica na memória até fechar */ } }
@@ -125,7 +127,8 @@ export class Cloud {
     this.#collect(s);
     if (yields) for (const x of Object.values(s.pack.set)) x[1] = 0;                        // aparelho que chega: valem os ajustes da conta
     let r;
-    try { r = await this.#call(what, body(s), s.key); } catch (e) { if (e.code !== 'rede') this.next = null; throw e; }      // sem resposta: a mesma chave tenta de novo, e não nasce outra conta
+    this.entering = true;                                  // um pedido de conta no ar: os recordes já foram nele
+    try { r = await this.#call(what, body(s), s.key); } catch (e) { if (e.code !== 'rede') this.next = null; throw e; } finally { this.entering = false; }      // sem resposta: a mesma chave tenta de novo, e não nasce outra conta
     this.next = null; this.s = s; this.met = true; this.fails = 0; this.said = '';
     s.at = Date.now();
     this.late = false;

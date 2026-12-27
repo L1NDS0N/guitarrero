@@ -17,12 +17,14 @@ import { Ghost, pack, unpack } from './sync.js';
 import { Voice } from './voice.js';
 import { FILTERS } from './filters.js';
 import { Block } from './block.js';
+import { Records } from './records.js';
 import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
 import { choose, partRow, playing } from './parts.js';
 import { Redo } from './redo.js';
+import { Editor } from './editor.js';
 import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
 import { phrase, rate, setPhrases } from './phrases.js';
@@ -33,6 +35,9 @@ import { Maos, drawHands, able as sees } from './maos.js';
 import { Vida } from './vida.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
+import { cleanScreen } from './clean.js';
+import { Motion } from './motion.js';
+import { drawCue } from './cue.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -43,9 +48,10 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', graficos: 'auto', ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, take: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
+const motion = new Motion(input, opt, store, touch);      // sacudir quebra a garrafa; inclinar, manche ou setas ondulam a nota longa
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
 const HOW = ['Segure e arraste até o anel!', 'Segure uma e bata na outra!', 'Solte na barra e segure a outra!'], shownHow = [];      // slide, hammer-on e pull-off: como se faz, uma vez por visita
@@ -53,6 +59,7 @@ let moons = null, told = false;                              // luas do manche; 
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
 let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
+let records = null;                                         // marcas de cada música, minhas e da turma, e o ranking
 let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
 /* ------------------------------------------------ telas */
@@ -77,7 +84,7 @@ const other = s => (s.part && s.part !== 'guitarra' ? `.${s.part}` : '');
 const mapOf = s => (s.rev || other(s) ? `${s.id}~${s.rev ?? 0}${other(s)}` : s.id);       // música do estúdio com notas refeitas, ou de outro instrumento: outro mapa, outro recorde
 const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2${byHand ? '/mao' : ''}`;       // com a mão, recorde à parte
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
-const bestOf = s => opt.best[bestKey(s)] ?? (!byHand && opt.best[oldKey(s)] && { ...opt.best[oldKey(s)], score: 0 });
+const bestAt = k => opt.best[`${k}/2`] ?? (opt.best[k] && { ...opt.best[k], score: 0 }), bestOf = s => byHand ? opt.best[bestKey(s)] : bestAt(oldKey(s));
 
 const tabs = () => [{ id: 'todas', name: 'Todas' }, ...cat.categories];
 
@@ -256,10 +263,10 @@ const OPTIONS = [                                           // chave, nome, expl
   ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'], ['take', 'Sempre receber músicas', 'Na sala com código, sem perguntar'],
   ...touch ? [['split', 'Só com os polegares', 'Duas notas juntas, uma de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
-// Perfil gráfico (issue #133): a escolha da pessoa vale sempre; no Automático, quem troca é pace.js. Fica neste aparelho.
+// Perfil gráfico (issue #133): a escolha da pessoa vale sempre; no Automático (-1), quem troca é pace.js. Fica neste aparelho.
 const GRAPHICS = [['Alto', 'Tudo no máximo'], ['Médio', 'Quase igual, e pesa menos'], ['Leve', 'Para celular mais fraco'], ['Mínimo', 'O mais leve de todos']];
 let pacer = new Pace(...opt.ritmo), mood = MENU, lastT = 0;
-const level = () => GRAPHICS[opt.graficos] ? +opt.graficos : pacer.level;
+const level = () => GRAPHICS[opt.graficos] ? opt.graficos : pacer.level;
 setDetail(level());
 function drawGraphics() {
   const b = $('#graficos'), auto = !GRAPHICS[opt.graficos], [name, help] = GRAPHICS[detail];
@@ -271,12 +278,14 @@ function graphicsRow() {
   const b = node('button'), t = node('span', 'Gráficos');
   b.type = 'button'; b.id = 'graficos'; t.append(node('small')); b.append(t, node('b'));
   b.onclick = () => {                                       // Automático, Alto, Médio, Leve, Mínimo e de novo
-    const at = GRAPHICS[opt.graficos] ? +opt.graficos + 1 : 0;
-    opt.graficos = at < LEVELS ? at : 'auto';
-    if (at === LEVELS) { pacer = new Pace(); opt.ritmo = [0, 0]; }
-    store(); regraph(level()); drawGraphics();
+    setGraphics(opt.graficos < LEVELS - 1 ? opt.graficos + 1 : -1);
   };
   return b;
+}
+function setGraphics(d) {
+  opt.graficos = d;
+  if (d < 0) { pacer = new Pace(); opt.ritmo = [0, 0]; }
+  store(); regraph(level()); drawGraphics();
 }
 /** Passou um quadro: no Automático, talvez troque de perfil. */
 function keepPace(t) {
@@ -316,12 +325,13 @@ function setupOptions() {
   drawOptions();
 }
 
+let trial = null;                                           // teste do editor: { diff, start, end, sel }, dali em diante e sem recorde
 function restart(how = AGAIN) {
   skipped = ending = null;
   const lanes = match?.lanes ?? opt.lanes;
-  if (match) byHand = false;
+  if (match || trial) byHand = false;
   air = byHand ? maos.play(lanes) : null;
-  play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: byHand ? { split: true, air: true } : touch && { split: opt.split, easy: opt.pulls, moons: !input.stick }, on: (ev, x) => {
+  play = new Play(chart, match?.diff ?? trial?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: byHand ? { split: true, air: true } : touch && { split: opt.split, easy: opt.pulls, moons: !input.stick }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.star();
@@ -329,7 +339,7 @@ function restart(how = AGAIN) {
     else if (ev === 'phrase') say(phrase(x), performance.now());
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
-  entry = entryOf(opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
+  entry = entryOf(trial ? NONE : opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
   sung(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
   setMoons(moons = new Moons(play.notes, chart.beats, chart.bars, lanes)); still(opt.calm);
@@ -342,7 +352,7 @@ function restart(how = AGAIN) {
   if (match) {                                              // medido só agora: preparar a partida também leva tempo
     const wait = match.at - net.now() - snd.latency();
     snd.start(Math.max(0, 80 - wait), wait);
-  } else snd.start(0, entry.pre);
+  } else snd.start(trial?.start ?? 0, trial ? 0 : entry.pre);
   if (!match && ranked()) net.send({ t: 'begin', song: sel.id, diff: opt.diff, lanes });
   show('jogo');
 }
@@ -365,7 +375,7 @@ function pause(why) {
 let fixing = 0, wrong = null;                               // wrong: a última troca, [de, para], para repetir nos iguais
 function drawFix() {
   const l = chart.chords ?? [];
-  $('#acerto').hidden = !sel.own || !opt.chords || !l.length;
+  $('#acerto').hidden = !sel.own || !!trial || !opt.chords || !l.length;
   if ($('#acerto').hidden) return;
   $('#acerto-qual').textContent = `${l[fixing][1]} (${mmss(Math.max(0, l[fixing][0] - cat.lead_ms))})`;
   $('#acerto-antes').disabled = !fixing; $('#acerto-depois').disabled = fixing === l.length - 1;
@@ -394,11 +404,11 @@ function setupFix() {
 function resume() {
   aim(() => { if (byHand) air = maos.play(play.lanes); input.reset(opt.lanes); entry = entryOf(NONE, 0, 0, 0); snd.start(pausedAt); show('jogo'); });
 }
-function toMenu(name) { if (maos) maos.air = air = null; if (name === 'menu') maos?.close(); snd.stop(); play = null; snd.ambience(true); drawList(); show(name === 'menu' ? name : 'musicas'); }
+function toMenu(name) { if (trial) return endTrial('Teste parado.'); if (maos) maos.air = air = null; if (name === 'menu') maos?.close(); snd.stop(); play = null; snd.ambience(true); drawList(); show(name === 'menu' ? name : 'musicas'); }
 
 /** Acabou a música: a cortina fecha (depressa, se perdeu) e vem o resultado. Na sala o resultado não espera. */
 function close(failed) {
-  if (match || opt.calm) return finish(failed);
+  if (match || opt.calm || trial) return finish(failed);
   feel.stop(); snd.stop();
   document.body.setAttribute('data-entrada', '');
   ending = { failed, t: performance.now(), now: play.now, ms: failed ? 500 : 1200 };
@@ -408,7 +418,8 @@ function finish(failed) {
   ending = null; ended = performance.now();
   if (failed) feel.fail(play.now); else feel.stop();
   snd.stop();
-  $('#fim-ranking').textContent = '';
+  if (trial) return endTrial(`Teste: ${play.hits} de ${play.hits + play.misses} notas${failed ? ', e a fogueira apagou' : ''}.`);
+  $('#fim-ranking').textContent = $('#fim-festa').textContent = '';
   const got = vida.finish(play, tune, play.now, failed, !auto);
   vida.drawEnd({ who: $('#fim-quem'), more: $('#fim-mais'), gains: $('#fim-ganhos') }, got, play.lanes);
   if (!failed) snd.done(play.hits === play.notes.length);
@@ -419,6 +430,8 @@ function finish(failed) {
   $('#fim-solo').hidden = false; $('#fim-sala').hidden = true;
   if (!failed && ranked()) net.send({ t: 'score', name: opt.name, ...result(failed) });
   const k = bestKey(tune), old = bestOf(tune), record = !failed && !auto && play.score > (old?.score ?? 0);
+  const done = play;
+  if (!auto && !byHand) records.solo(tune, chart, done, old).then(t => { if (screen === 'fim' && play === done) $('#fim-festa').textContent = t; }).catch(e => console.warn('marcas:', e.message));
   if (record) { opt.best[k] = { score: play.score, stars: Math.max(play.stars, old?.stars ?? 0), pct: play.pct }; store(); }
   $('#fim-titulo').textContent = failed ? phrase('over') : rate(play.pct);
   $('#fim-estrelas').textContent = failed ? '' : '★'.repeat(play.stars) + '☆'.repeat(5 - play.stars);
@@ -432,6 +445,22 @@ function finish(failed) {
 }
 
 /* ------------------------------------------------ quadro */
+
+/** Joga do ponto em que se está no editor, com as notas que ainda não foram salvas. */
+function startTrial(ch, diff, ms) {
+  const [last, sus] = ch.notes[diff].at(-1);
+  trial = { diff, start: Math.max(0, ms - 2000), end: last + sus + 2000, sel };
+  sel = tune = editor.song;
+  chart = ch;
+  lyrics = null;
+  restart();
+}
+function endTrial(text) {
+  snd.stop();
+  play = null; ({ sel } = trial); trial = null;
+  show('editor');
+  editor.back(text);
+}
 
 function beatOf(now) {
   const b = chart.beats;
@@ -466,6 +495,10 @@ function menuPad() {
 function frame(t) {
   requestAnimationFrame(frame);
   if (!maos?.live || maos.shown || screen === 'jogo') idle = t; else if (t - idle > 60000) maos.close();      // ninguém está tocando: solta a câmera
+  if (screen === 'editor') {                                 // cobre a tela toda: o quintal descansa
+    if (document.querySelector('dialog[open]')) menuPad(); else editor.pad(input.pads().down);
+    return editor.frame();
+  }
   keepPace(t);
   mood = ['jogo', 'pausa', 'intro'].includes(screen) ? WAIT : MENU;
   fit(yardGL() ? [$('#quintal'), canvas] : [canvas], screen !== 'jogo' && screen !== 'intro');
@@ -476,7 +509,7 @@ function frame(t) {
   shown.still = opt.calm || detail > 1 || !yardGL();        // menos movimento, perfil leve ou sem placa de vídeo: fogo parado
   if (screen === 'jogo') {
     const now = snd.position() - opt.offset;
-    input.quiet = moons.busy(now);
+    input.quiet = moons.busy(now) || motion.held;
     const { held, down, cmds, swipes } = input.read();
     if (ending) return drawEnd(t);
     if (!snd.running() && !match) return pause();
@@ -490,8 +523,9 @@ function frame(t) {
     }
     const hit = air?.read(performance.now()), heard = air ? now - air.lag : now;      // com a mão, as regras correm um pouco atrás do som: ver air.js
     if (hit) play.step(heard, hit.held, hit.down); else play.step(now, held, down, swipes);
-    if (cmds.includes('star')) play.star();
+    if (motion.tilt.take() || cmds.includes('star')) play.star();
     moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
+    play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
     if (!told && moons.busy(now)) { told = true; say(moons.touch ? 'Aperte e passe o dedo em volta!' : 'Gire o manche com a lua!', performance.now()); }
     if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; say(HOW[play.glide.tie ?? 0], performance.now()); }
     snd.wide(play.spOn);
@@ -505,6 +539,7 @@ function frame(t) {
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
       drawHud(c, play, now, len, touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
+      if (st.words && !byHand) drawCue(c, play, motion.by, now, shown.still);
       const n = countAt(entry, now);
       if (n) drawCount(c, n, now, entry);
     }
@@ -514,7 +549,7 @@ function frame(t) {
     if (match) netFrame(t, cmds.includes('pause'));
     if (screen !== 'jogo') return;
     if (play.failed) close(true);
-    else if (heard >= len - 300) close(false);
+    else if (heard >= Math.min(len - 300, trial?.end ?? Infinity)) close(false);
     else if (cmds.includes('pause') || cmds.includes('blur')) pause();
   } else if (screen === 'intro' && intro.training) {
     drawYard(c, t, { beat: intro.lesson.now / cat.texts.train.beat, mult: 2, star: false });
@@ -593,6 +628,7 @@ const onNet = {
   room: m => {
     const fresh = !room;
     room = m;
+    records.room(m);
     voice.room(m);
     block.update(m).then(() => room && drawRoom());
     $('#online').close(); $('#galeria').close(); $('#salas').close();
@@ -609,7 +645,7 @@ const onNet = {
     warn('');
     $('#voz').close(); $('#bloco').close();
     snd.stop();
-    const mine = block.source(m.song), song = mine?.song ?? cat.songs.find(s => s.id === m.song), other = room.players[1 - room.you], me = match = { ...m, song, off: mine?.off ?? 0 };
+    const mine = block.source(m.song), song = mine?.song ?? cat.songs.find(s => s.id === m.song), other = room.players[1 - room.you], me = match = { ...m, song, off: mine?.off ?? 0, diffs: room.players.map(p => p.diff), seat: room.you };
     mate = m.players ? { you: m.you, crowd: m.players.map((p, i) => ({ name: perfil.shown(m.players, i), pic: p.pic, score: 0, mult: 1, rock: 500, how: 0 })) }
       : { name: perfil.shown(room.players, 1 - room.you), pic: other.pic, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
     ghost = new Ghost(); sentN = 0;
@@ -630,6 +666,7 @@ const onNet = {
   hurt: m => { if (match && screen === 'jogo') { play.hurt(m.power); snd.play('starpower', 0.6, 0.7); } },
   result: m => {
     snd.stop();
+    if (match) records.result(m, chart, match.diffs, match.seat, match.lanes, auto).catch(e => console.warn('marcas:', e.message));
     match = mate = null;
     const tie = m.mode === 'duelo' && !m.winner, many = m.players.length > 2, order = m.players.map((p, i) => i);
     if (many) order.sort((a, b) => m.players[a].place - m.players[b].place);
@@ -645,11 +682,7 @@ const onNet = {
     show('fim');
   },
   rank: m => { if (screen === 'fim') $('#fim-ranking').textContent = `${m.place}º lugar no ranking`; },
-  top: m => {
-    const rows = m.list.map((p, i) => { const r = document.createElement('tr'); r.append(node('td', `${i + 1}º`), node('th', p.name), node('td', p.score.toLocaleString('pt-BR'))); return r; });
-    $('#ranking-lista').replaceChildren(...rows);
-    $('#ranking-vazio').textContent = rows.length ? '' : 'Ninguém tocou assim ainda. O primeiro lugar está livre!';
-  },
+  top: m => records.top(m),
 };
 
 function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('fala', on); }
@@ -720,18 +753,12 @@ function drawLobby(list) {
   $('#salas-aviso').textContent = list.length ? '' : 'Ninguém esperando agora. Crie uma sala pública e quem chegar entra com você.';
 }
 
-function openRanking() {
-  const pick = $('#ranking-musica');
-  pick.replaceChildren(...cat.songs.filter(s => !s.own).map(s => new Option(s.title, s.id)));
-  if (sel && !sel.own) pick.value = sel.id;
-  $('#ranking').showModal();
-  askRanking();
-}
-function askRanking() {
-  $('#ranking-qual').textContent = `${cat.difficulties[opt.diff]}, ${opt.lanes} cordas`;
-  $('#ranking-lista').replaceChildren();
-  $('#ranking-vazio').textContent = 'Buscando... Se o servidor estava dormindo, leva até um minuto.';
-  net.ask({ t: 'top', song: $('#ranking-musica').value, diff: opt.diff, lanes: opt.lanes });
+function setupRecords() {
+  records = new Records({
+    songs: () => cat.songs, diffs: cat.difficulties, lanes: LANES, map: mapOf, best: bestAt, net: () => net, me: () => [opt.name || 'Eu', opt.pic ?? ''],
+    chart: async s => (s.own ? (await studio.open(s.id)).chart : (await fetch(DATA + s.chart)).json()),
+  });
+  for (const id of ['abrir-ranking', 'abrir-recordes', 'fim-recordes']) $(`#${id}`).onclick = () => records.open(screen === 'fim' ? tune : sel, opt.diff, opt.lanes);
 }
 
 /** Setas e direcional na galeria: para os lados, de rosto em rosto; para cima e para baixo, de linha em linha, até o Pronto. */
@@ -783,6 +810,7 @@ function setupNet(url) {
   if (!url || (auto && !local)) return;                                // sem servidor configurado, o jogo segue só no aparelho
   net = new Net(url, (t, m) => onNet[t]?.(m));
   block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, linked: r => voice.linked(r), always: on => { if (on) { opt.take = true; store(); drawOptions(); } return !!opt.take; }, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
+  block.crew = (t, m) => records.news(t, m, block.share);
   voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   const name = $('#apelido');
@@ -798,7 +826,6 @@ function setupNet(url) {
   };
   $('#abrir-dupla').onclick = () => { warn(''); openOnline('dupla'); };
   $('#abrir-duelo').onclick = () => { warn(''); openOnline('duelo'); };
-  $('#ranking-musica').onchange = askRanking;
   $('#criar').onclick = () => go({ t: 'create' });
   $('#entrar').onsubmit = e => { e.preventDefault(); go({ t: 'join', room: $('#codigo').value.trim().toUpperCase() }); };
   let looking = 0, aim = false;                            // aim: volta direto para o campo das letras
@@ -818,8 +845,6 @@ function setupNet(url) {
     aim = true; $('#salas').close(); warn(`A sala de ${b.dataset.dono} é privada: peça as quatro letras.`);
   };
   $('#fechar-online').onclick = () => $('#online').close();
-  $('#abrir-ranking').onclick = openRanking;
-  $('#fechar-ranking').onclick = () => $('#ranking').close();
   $('#sala-musica').onchange = e => {
     const id = e.target.value;
     if (cat.songs.some(s => s.own && s.id === id)) block.put(id, true).catch(x => { warn(x.message); if (room) drawRoom(); });
@@ -912,13 +937,30 @@ const forget = (id, now) => {
   for (const k of Object.keys(opt.best)) if ((k.startsWith(`${id}/`) || k.startsWith(`${id}~`)) && !(now && (k.startsWith(`${mapOf(now)}/`) || (/^[^/.]*(\.\w+)?/.exec(k)[1] ?? '') !== other(now)))) delete opt.best[k];
   store();
 };
-const lock = on => { if (on && working) return false; working += on ? 1 : -1; $('#estudio-escolher').disabled = !!working; return true; };
+/** Uma conversão por vez: enquanto anda, não entra outra nem se edita. */
+function hold(by) {
+  working += by;
+  for (const b of document.querySelectorAll('#estudio-escolher, #estudio-branco, [id^="editar-"]')) b.disabled = !!working;
+}
+const lock = on => { if (on && working) return false; hold(on ? 1 : -1); return true; };
+const renoted = (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); forget(id, s); mergeOwn(); };
 const redo = new Redo({
   redraw: () => drawStudio(),
-  lead: () => cat.lead_ms, lock,
-  done: (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); forget(id, s); mergeOwn(); },
+  lead: () => cat.lead_ms, lock, done: renoted,
 });
-const band = { lock, lead: () => cat.lead_ms, say: t => { $('#estudio-aviso').textContent = t; }, done: (id, diff) => { const s = own.find(x => x.id === id); if (s) { Object.assign(s, diff); mergeOwn(); } } };
+const band = { lock, busy: id => redo.on(id), lead: () => cat.lead_ms, say: t => { $('#estudio-aviso').textContent = t; }, done: (id, diff) => { const s = own.find(x => x.id === id); if (s) { Object.assign(s, diff); mergeOwn(); } } };
+const editor = new Editor({
+  box: $('#editor'), get names() { return cat.difficulties; }, lead: () => cat.lead_ms, offset: () => opt.offset,
+  records: s => Object.keys(opt.best).some(k => k.startsWith(`${mapOf(s)}/`)),
+  saved: renoted, test: startTrial,
+  close: text => { snd.stop(); show('menu'); drawStudio(); $('#estudio-aviso').textContent = text; $('#estudio').showModal(); snd.ambience(true); document.getElementById(`editar-${editor.song.id}`)?.focus(); },
+});
+function openEditor(s) {
+  $('#estudio').close();
+  snd.ambience(false);
+  show('editor');
+  editor.open(s);
+}
 function drawStudio() {
   const last = opt.tab || 'Minhas músicas';
   tabPicker($('#estudio-aba'), last, v => { opt.tab = v; store(); drawStudio(); });
@@ -947,7 +989,9 @@ function drawStudio() {
       mergeOwn();
     });
     const bar = node('div', '', 'botoes');
-    bar.append(act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
+    const edit = act('Editar notas', `Editar as notas de ${s.title}`, () => openEditor(s), working);
+    edit.id = `editar-${s.id}`;
+    bar.append(edit, act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
     li.append(field('title', 'Nome'), field('artist', 'Artista'), field('genre', 'Gênero'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), partRow(s, band), redo.row(s), bar);
     return li;
   }));
@@ -956,51 +1000,53 @@ function drawStudio() {
   f.focus();
   if (f.value !== busy.value) { f.value = busy.value; f.onblur = f.onchange; }       // valor posto daqui não dispara o change
 }
-/** Um arquivo do aparelho entra nas músicas da pessoa. Se já estava, devolve a que está. O erro vem com o texto pronto. */
-async function takeIn(f, step, signal, meta, want) {
+/** Um arquivo do aparelho entra nas músicas da pessoa. Se já estava, devolve a que está. O erro vem com o texto pronto. empty: só batidas e acordes, as notas são da pessoa. */
+async function takeIn(f, step, signal, meta, want, empty = false) {
   const old = own.find(s => s.src === `${f.name}|${f.size}`);
   if (old) return old;
   meta ??= await studio.names(f);
-  working++;
-  $('#estudio-escolher').disabled = true;
+  hold(1);
   try {
-    const s = await studio.convert(f, { ...meta, tab: opt.tab || 'Minhas músicas', order: own.length ? own[own.length - 1].order + 1 : 0 }, cat.lead_ms, step, false, signal, want);
+    const s = await studio.convert(f, { ...meta, tab: opt.tab || 'Minhas músicas', order: own.length ? own[own.length - 1].order + 1 : 0 }, cat.lead_ms, step, empty, signal, want);
     own.push(s);
     mergeOwn();
     return s;
-  } catch (e) { throw new Error(studio.why(e.code)); } finally { $('#estudio-escolher').disabled = !!--working; }
+  } catch (e) { throw new Error(studio.why(e.code)); } finally { hold(-1); }
 }
-async function addFiles(files) {
+async function addFiles(files, empty) {
   const say = t => { $('#estudio-aviso').textContent = t; }, bad = [];
   let good = 0, plain = 0;
-  working++;
-  $('#estudio-escolher').disabled = true;
-  const want = await choose($('#estudio-instrumentos'), files.length, opt.parts ?? ['guitarra']);
-  if (!want) { $('#estudio-escolher').disabled = !!--working; return; }
-  opt.parts = want; store();
+  hold(1);
+  const want = empty ? undefined : await choose($('#estudio-instrumentos'), files.length, opt.parts ?? ['guitarra']);
+  if (want === null) return hold(-1);
+  if (want) { opt.parts = want; store(); }
   for (const [i, f] of files.entries()) {
     const meta = await studio.names(f), which = files.length > 1 ? ` (${i + 1} de ${files.length})` : '';
     if (own.some(s => s.src === `${f.name}|${f.size}`)) { bad.push(`${meta.title}: já está na lista.`); continue; }
     try {
       say(`Abrindo ${meta.title}${which}...`);
-      const s = await takeIn(f, (v, what) => say(`${what || 'Escutando'}: ${meta.title}${which}, ${Math.round(v * 100)}%`), undefined, meta, want);
+      const s = await takeIn(f, (v, what) => say(`${what || 'Escutando'}: ${meta.title}${which}, ${Math.round(v * 100)}%`), undefined, meta, want, empty);
       good++;
       if (s.gen === 1) plain++;
     } catch (e) { bad.push(`${meta.title}: ${e.message}`); }
   }
-  $('#estudio-escolher').disabled = !!--working;
-  say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para tocar.`, plain && 'Não consegui separar os instrumentos desta vez, e as notas seguem a banda inteira. Com internet, toque em Refazer as notas.', ...bad].filter(Boolean).join(' '));
+  hold(-1);
+  say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para ${empty ? 'editar' : 'tocar'}.`, plain && 'Não consegui separar os instrumentos desta vez, e as notas seguem a banda inteira. Com internet, toque em Refazer as notas.', ...bad].filter(Boolean).join(' '));
 }
 async function setupStudio() {
   $('#abrir-estudio').onclick = () => { drawStudio(); $('#estudio').showModal(); tips.offer($('#estudio'), [...heard ? ['acorde'] : [], ...forDisc().length > 2 ? ['disco'] : []]); };
   $('#fechar-estudio').onclick = () => $('#estudio').close();
   $('#estudio-ordem').onchange = e => { opt.order = e.target.value; store(); mergeOwn(); };
-  $('#estudio-escolher').onclick = () => $('#estudio-arquivos').click();
-  $('#estudio-arquivos').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
+  let blank = false;
+  $('#estudio-escolher').onclick = () => { blank = false; $('#estudio-arquivos').click(); };
+  $('#estudio-branco').onclick = () => { blank = true; $('#estudio-arquivos').click(); };
+  $('#estudio-arquivos').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f, blank); };
   $('#estudio-guardar').onclick = async () => {
     const say = t => { $('#estudio-aviso').textContent = t; };
     say('Juntando as músicas...');
+    working++;                                              // apagar no meio deixaria a cópia sem a música
     try { save(await studio.backup(own), 'minhas-musicas-guitarrero.zip'); say('Cópia pronta: guarde o arquivo baixado.'); } catch (e) { say(studio.why(e.code)); }
+    $('#estudio-escolher').disabled = !!--working;
   };
   $('#estudio-trazer').onclick = () => $('#estudio-copia').click();
   $('#estudio-copia').onchange = async e => {
@@ -1016,6 +1062,7 @@ async function setupStudio() {
     } catch (x) { own = await studio.list(); mergeOwn(); say(studio.why(x.code)); }
   };
   setupDisc();
+  setupClean();
   setupFix();
   own = await studio.list();
   studio.fill(own).then(n => { if (n && !document.activeElement?.closest('#estudio-lista')) mergeOwn(); });
@@ -1089,6 +1136,31 @@ function setupDisc() {
   burner.clean();                                           // sobra de um disco de outra visita
 }
 
+/* ------------------------------------------------ espaço e limpeza */
+
+function setupClean() {
+  cleanScreen({
+    own: () => own, cloud: () => cloud, ready: () => !!burnt, drop: dropDisc,
+    held: () => (match || room || loading || !['menu', 'musicas'].includes(screen) ? 'Saia da partida ou da sala para apagar.' : burning ? 'Espere o disco de PS1 ficar pronto.'
+      : working ? 'Espere acabar o que está andando em Minhas músicas.' : cloud?.entering ? 'Espere a conta responder.' : ''),
+    gone: ids => {
+      for (const id of ids) { forget(id); redo.drop(id); try { localStorage.removeItem(`letra:${id}`); } catch { /* sem letra guardada */ } }
+      records.forget(ids);
+      own = own.filter(s => !ids.includes(s.id));
+      mergeOwn();
+    },
+    wipe: () => { opt.best = {}; cloud?.forget(); records.forget(); store(); drawList(); },
+    reset: base => {
+      Object.assign(opt, base); motion.reset(); setGraphics(-1);
+      choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
+      $('#atraso').value = opt.offset; $('#atraso-valor').textContent = `${opt.offset} ms`;
+      drawOptions(); drawList();
+      if (voice?.talk) voice.apply();
+    },
+  });
+  for (const b of document.querySelectorAll('.abrir-opcoes')) b.addEventListener('click', () => { $('#opcoes .abrir-limpeza').hidden = screen !== 'menu'; });
+}
+
 /* ------------------------------------------------ toque */
 
 function toCanvas(e) {
@@ -1099,7 +1171,7 @@ canvas.addEventListener('pointerdown', e => {
   if (screen !== 'jogo' && !intro.training) return;
   const [x, y] = toCanvas(e);
   if (document.body.hasAttribute('data-entrada')) return input.cmds.push('star');
-  if (screen === 'jogo' && x > Math.max(555, W + side() - 140) && y > 66 && y < 215) return input.cmds.push('star');
+  if (screen === 'jogo' && x > Math.max(555, W + side() - 140) && y > 66 && y < 226) return input.cmds.push('star');
   const l = y > 150 ? laneAt(x, screen === 'jogo' ? play.lanes : input.lanes) : null;
   if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
   e.preventDefault();
@@ -1200,6 +1272,8 @@ function setup() {
   $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else { maos?.close(); drawList(); show('musicas'); } };
   $('#voltar').onclick = resume;
   setupOptions();
+  if (motion.able) $('#opcoes-lista').append(motion.row());
+  setupRecords();
   setupHand();
   $('#botao-pausa').onclick = () => { if (match) input.cmds.push('pause'); else pause(); };
   document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => { if (sel && !match && mapOf(sel) !== mapOf(tune)) begin(); else aim(restart); }; });
@@ -1241,4 +1315,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get moons() { return moons; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

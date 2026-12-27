@@ -78,6 +78,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (files != null && files.matches("https://raw\\.githubusercontent\\.com/L1NDS0N/guitarrero/[0-9a-f]{40}/web/assets/")) Nets.sites = new String[] {files};
             game = new Game(art, new Library(this), sound, this, server, new Phrases(Library.text(asset("phrases.json"))));
         } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
+        motion = new DeviceMotion(this, game.tilt);
         view = new SurfaceView(this);
         view.getHolder().addCallback(this);
         view.getHolder().setFormat(android.graphics.PixelFormat.TRANSLUCENT);
@@ -123,7 +124,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Runnable midiOff;
     @Override protected void onStart() { super.onStart(); if (midi()) midiOff = DeviceMidi.start(this, game.midi); }
     @Override protected void onStop() { super.onStop(); if (midiOff != null) midiOff.run(); midiOff = null; }      // fora do jogo, o instrumento fica livre para os outros
-    @Override protected void onPause() { super.onPause(); if (micTo == null) { game.pause(); game.hand.close(); } sound.ambience(false); Away.seen(this, false); }
+    private DeviceMotion motion;
+    @Override public void motion(boolean on) { motion.listen(on); }
+    @Override protected void onPause() { super.onPause(); motion.listen(false); if (micTo == null) { game.pause(); game.hand.close(); } sound.ambience(false); Away.seen(this, false); }
     @Override protected void onResume() {
         super.onResume();
         Away.seen(this, true);
@@ -282,6 +285,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         game.touch(e.getPointerId(i), (e.getX(i) - padX) / touchScale, (e.getY(i) - padY) / touchScale, kind);
     }
 
+    /** Teclado no editor de notas: o que a tecla escreve, e as que não escrevem. */
+    private boolean letter(KeyEvent e, int code) {
+        char c = 0;
+        if (e.isShiftPressed()) c = code == KeyEvent.KEYCODE_DPAD_LEFT ? '<' : code == KeyEvent.KEYCODE_DPAD_RIGHT ? '>' : code == KeyEvent.KEYCODE_DPAD_UP ? '^' : code == KeyEvent.KEYCODE_DPAD_DOWN ? '_' : 0;
+        if (c == 0) switch (code) {
+            case KeyEvent.KEYCODE_DEL: case KeyEvent.KEYCODE_FORWARD_DEL: c = '~'; break;
+            case KeyEvent.KEYCODE_PAGE_UP: c = '{'; break;
+            case KeyEvent.KEYCODE_PAGE_DOWN: c = '}'; break;
+            default:
+                int u = e.getUnicodeChar(0);
+                if (u > ' ' && u <= 'z') c = u == 'z' && e.isShiftPressed() ? 'y' : (char) u;
+        }
+        if (c == 0) return false;              // espaço, Enter e setas seguem como teclas do menu
+        if (e.getAction() == KeyEvent.ACTION_DOWN) game.editor.typed(c, e.isCtrlPressed());
+        return true;
+    }
     private static int padButton(int code) {
         switch (code) {
             case KeyEvent.KEYCODE_BUTTON_L2: case KeyEvent.KEYCODE_A: return 0;
@@ -298,11 +317,29 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return d == null || d.isVirtual() ? null : game.pads.get(d.getDescriptor(), d.getName(), d.getVendorId(), d.getProductId());
     }
     private final float[] axisNow = new float[Pads.AXES.length];
+    private final Volume volume = new Volume();
+    private int loud;                                       // o volume de antes do primeiro dos dois botões
+    /** Os dois botões de volume juntos soltam o Star Power, e o volume volta ao que era. true: o Android não precisa ver este aperto. */
+    private boolean loudness(int code, boolean down) {
+        if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
+        if (game.screen != Game.Screen.PLAY) { volume.clear(); return false; }
+        AudioManager m = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (down && volume.idle()) loud = m.getStreamVolume(AudioManager.STREAM_MUSIC);
+        int what = volume.key(code == KeyEvent.KEYCODE_VOLUME_UP ? 1 : 2, down);
+        if (what == Volume.BOTH) {
+            game.key(Game.Key.STAR);
+            try { m.setStreamVolume(AudioManager.STREAM_MUSIC, loud, 0); } catch (SecurityException x) { Log.w(TAG, "volume: " + x); }
+        }
+        return what != Volume.PASS;
+    }
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (game.hand.adjusting && page != null) return page.key(e) || super.dispatchKeyEvent(e);
+        if (loudness(e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN)) return true;
+        if (e.getKeyCode() >= KeyEvent.KEYCODE_A && e.getKeyCode() <= KeyEvent.KEYCODE_SPACE) game.cue.hand = Cue.KEYS; else if (KeyEvent.isGamepadButton(e.getKeyCode())) game.cue.hand = Cue.PAD;
         Pads.Pad p = mapped(e.getDevice());
         if (p != null && game.pads.key(p, e.getKeyCode(), e.getScanCode(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount() > 0)) { padId = e.getDeviceId(); return true; }
         int code = e.getKeyCode(), b = padButton(code);
+        if (game.screen == Game.Screen.EDITOR && letter(e, code)) return true;
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0;
         if (b >= 0) padId = e.getDeviceId();
         if (b >= 0 && down && e.getDevice() != null && e.getDevice().getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_JOYSTICK) != null) game.stick();
@@ -312,8 +349,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP: k = Game.Key.UP; break;
             case KeyEvent.KEYCODE_DPAD_DOWN: k = Game.Key.DOWN; break;
-            case KeyEvent.KEYCODE_DPAD_LEFT: k = Game.Key.LEFT; break;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: k = Game.Key.RIGHT; break;
+            case KeyEvent.KEYCODE_DPAD_LEFT: k = Game.Key.LEFT; game.tilt.arrow(-1, down); break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: k = Game.Key.RIGHT; game.tilt.arrow(1, down); break;
             case KeyEvent.KEYCODE_BUTTON_A: if (game.screen == Game.Screen.PLAY) return true; k = Game.Key.OK; break;
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: k = Game.Key.OK; break;
             case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: k = Game.Key.BACK; break;
@@ -329,6 +366,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Gatilhos e direcional que chegam como eixo, e não como botão. */
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if (game.hand.adjusting || (e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        game.cue.hand = Cue.PAD;
         Pads.Pad p = mapped(e.getDevice());
         for (int i = 0; i < axisNow.length; i++) axisNow[i] = e.getAxisValue(Pads.AXES[i]);
         if (p != null && game.pads.axes(p, axisNow)) { padId = e.getDeviceId(); return true; }
@@ -354,7 +392,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public File own() { return getExternalFilesDir(null); }
     @Override public File studio() { File f = new File(getNoBackupFilesDir(), "estudio"); f.mkdirs(); return f; }
     @Override public File cache() { return getCacheDir(); }
+    @Override public Burn.Place place() { return new DeviceDisc(this); }
     @Override public File vault() { return new File(getNoBackupFilesDir(), "conta.json"); }        // a chave da conta não entra na cópia automática
+    @Override public File ears() { return new File(getNoBackupFilesDir(), "ouvido"); }
     @Override public void copy(String s) {
         runOnUiThread(() -> {
             android.content.ClipData d = android.content.ClipData.newPlainText("", s);
@@ -368,6 +408,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     @Override public String load(String k, String def) { return prefs.getString(k, def); }
     @Override public void save(String k, String v) { prefs.edit().putString(k, v).apply(); }
+    @Override public java.util.Map<String, ?> all() { return prefs.getAll(); }
+    @Override public void drop(java.util.Collection<String> keys) { SharedPreferences.Editor e = prefs.edit(); for (String k : keys) e.remove(k); e.apply(); }
     @Override public void quit() { runOnUiThread(() -> { if (Away.busy()) moveTaskToBack(true); else finish(); }); }        // com trabalho andando, sai da tela sem fechar
     private volatile int padId = -1;                        // controle em uso; -1: toque
     @SuppressWarnings("deprecation")
@@ -499,9 +541,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public Studio.Decoder decoder() {
         return new Studio.Decoder() {
             @Override public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused { return new DeviceDecoder().decode(f, p); }
+            @Override public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { new DeviceDecoder().pcm(f, p, to); }
             @Override public java.util.Map<String, org.json.JSONObject> band(File f, java.util.List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
                 if (Build.VERSION.SDK_INT < 26 || !WebEar.able(MainActivity.this)) return null;
-                return WebEar.hear(MainActivity.this, both, f, new File(getNoBackupFilesDir(), "ouvido"), want, p);
+                return WebEar.hear(MainActivity.this, both, f, ears(), want, p);
             }
         };
     }

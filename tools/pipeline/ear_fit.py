@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Banco de provas do ouvido (web/js/ear.js): bandas com a resposta conhecida, para medir as notas e ajustar os pesos. À mão.
 
-  ear_fit.py PASTA            faz 36 músicas (8 estilos, 3 de cada, e 12 pesadas), separa os instrumentos e mede as notas
+  ear_fit.py PASTA            faz 42 músicas (8 estilos, 3 de cada, e 18 pesadas), separa os instrumentos e mede as notas
   ear_fit.py PASTA --ajusta   refaz também os pesos, web/js/ear-fit.js
 
-As pesadas têm guitarra distorcida, um riff que volta igual e, em metade delas, um solo por cima da base. Nelas se mede também
-o desenho: duplas onde a nota é solta, se a pista vai para onde a melodia vai, e se o riff sai igual toda vez.
+As pesadas têm guitarra distorcida e um riff que volta igual; em seis há um solo por cima da base, e em outras seis o riff às vezes volta com o fim
+trocado. Nelas se mede também o desenho: duplas onde a nota é solta, se a pista vai para onde a melodia vai, se o riff sai igual toda vez, e se o fim trocado é escrito como é.
 
 Pede fluidsynth, um banco de sons General MIDI (SF2, abaixo) e node. As músicas são sorteadas aqui: nada de gravação de ninguém.
 Os pesos de hoje viram, além destas, 8 misturas com bateria, baixo e voz de gravação de verdade, que não vão para o repositório:
@@ -117,8 +117,8 @@ def song(folder, style, seed, bars=12):
     (folder / "partes.json").write_text(json.dumps(true))
 
 
-# Músicas pesadas: cada letra são dois compassos. A: riff de notas soltas e quintas; B: quintas longas; S: solo por cima da base de B
-FORMS = {"pesado": "AAAABBAABBAA", "solista": "AABBAASSSABA"}
+# Músicas pesadas: cada letra são dois compassos. A: riff de notas soltas e quintas; B: quintas longas; S: solo por cima da base de B; a: o A com o fim diferente
+FORMS = {"pesado": "AAAABBAABBAA", "solista": "AABBAASSSABA", "variada": "AAaABBAaBBAA"}
 
 
 def riff(rnd):                                                    # (tempo, duração, meios-tons acima da corda, é quinta?)
@@ -170,6 +170,8 @@ def heavy(folder, style, seed):
     rnd = random.Random(f"{style}{seed}")
     bpm, root, form = rnd.randint(96, 150), rnd.choice([38, 39, 40, 41, 43]), FORMS[style]
     ms, parts = 60000 / bpm, {"A": riff(rnd), "B": [(0, 2, 0, True), (2, 2, rnd.choice([3, 5]), True), (4, 2, rnd.choice([7, 8]), True), (6, 1, 5, True), (7, 1, 3, True)]}
+    cut = rnd.choice([4, 5, 6]) if "a" in form else 8
+    parts["a"] = [(t, min(d, cut - t), p, f) for t, d, p, f in parts["A"] if t < cut] + [x for x in (riff(rnd) if cut < 8 else []) if x[0] >= cut]
     base, top, bass, beat, true = [], [], [], [], []
     for n, c in enumerate(form):
         o = n * 8
@@ -198,7 +200,7 @@ def heavy(folder, style, seed):
         mix[:len(s)] += s / (np.sqrt((s ** 2).mean()) + 1e-9) * {"guitarra": .1, "baixo": .06, "bateria": .09}[k]
     mix = np.tanh(mix * 1.8)
     (folder / "mix.f32").write_bytes((mix / np.abs(mix).max() / 1.05).astype("<f4").tobytes())
-    (folder / "forma.json").write_text(json.dumps({"form": form, "ms": 8 * ms}))
+    (folder / "forma.json").write_text(json.dumps({"form": form, "ms": 8 * ms, "cut": cut * ms}))
     (folder / "partes.json").write_text(json.dumps({"guitarra": sorted(true)}))
 
 
@@ -260,9 +262,9 @@ def main():
             rows = sum(pool.map(some, range(3)), [])
         total = lambda rows, k: sum(s["score"].get(k, 0) for s in rows)
         share = lambda rows, a, b: f"{100 * total(rows, a) / total(rows, b):.0f}%" if total(rows, b) else "não se aplica"
-        for name, some in (("oito estilos", lambda s: s["song"][:-1] in STYLES), ("pesadas", lambda s: s["song"][:-1] in FORMS)):
-            g = [s for s in rows if s["part"] == "guitarra" and some(s)]
-            print(f"{name}, guitarra: {share(g, 'right', 'notes')} certas, acha {share(g, 'found', 'true')}, duplas em nota solta {share(g, 'double', 'single')}, pista no rumo da melodia {share(g, 'way', 'pairs')}, riff igual na volta {share(g, 'same', 'again')}")
+        for name, mine in (("oito estilos", STYLES), ("pesadas", ("pesado", "solista")), ("com o fim do riff trocado", ("variada",))):
+            g = [s for s in rows if s["part"] == "guitarra" and s["song"].rstrip("0123456789") in mine]
+            print(f"{name}, guitarra: {share(g, 'right', 'notes')} certas, acha {share(g, 'found', 'true')}, duplas em nota solta {share(g, 'double', 'single')}, pista no rumo da melodia {share(g, 'way', 'pairs')}, riff igual na volta {share(g, 'same', 'again')}, fim trocado {share(g, 'own', 'end')} certo, acha {share(g, 'got', 'mine')}")
         for part in ("guitarra", "baixo", "voz", "bateria"):
             t = {k: sum(s["score"][k] for s in rows if s["part"] == part) for k in ("notes", "true", "right", "found", "long", "cut")}
             print(f"{part}: {100 * t['right'] / t['notes']:.0f}% certas, acha {100 * t['found'] / t['true']:.0f}%, longas sem cauda {100 * t['cut'] / max(1, t['long']):.0f}%")

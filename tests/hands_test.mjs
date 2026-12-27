@@ -1,4 +1,4 @@
-// A leitura da mão sem câmera: pontos que o MediaPipe tirou de mãos sintéticas (tools/maos_sinteticas.py).
+// A leitura da mão sem câmera: pontos que o leitor do jogo tirou de mãos sintéticas (tools/maos_sinteticas.py e ler_maos.mjs).
 import fs from 'node:fs';
 import assert from 'node:assert';
 import { Hands, gaps, laneOf, PRESS, FREE } from '../web/js/hands.js';

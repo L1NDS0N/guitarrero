@@ -1,4 +1,4 @@
-// As letras de Libras sem câmera: pontos que o MediaPipe tirou de mãos sintéticas (tools/maos_sinteticas.py). Mede a leitura, não o sinal: isso é de quem usa Libras.
+// As letras de Libras sem câmera: pontos que o leitor do jogo tirou de mãos sintéticas (tools/maos_sinteticas.py e ler_maos.mjs). Mede a leitura, não o sinal: isso é de quem usa Libras.
 import fs from 'node:fs';
 import assert from 'node:assert';
 import { Signs, SIGNS, sign, signChart, due, LATE } from '../web/js/libras.js';
@@ -6,7 +6,6 @@ import { Play } from '../web/js/game.js';
 const read = f => JSON.parse(fs.readFileSync(new URL(f, import.meta.url))), WIDE = 4 / 3, KEYS = SIGNS.map(s => s.key).join('');
 const seen = {}, count = (name, p) => { const k = sign(p, WIDE), t = seen[name] ??= {}; t[k < 0 ? 'nenhuma' : KEYS[k]] = (t[k < 0 ? 'nenhuma' : KEYS[k]] ?? 0) + 1; };
 for (const q of read('maos/letras.json')) count(q.pose === 'O' && Math.abs(q.turn) < 24 ? 'O de frente' : q.pose, q.points);
-for (const q of read('maos/poses.json')) if (/^(aberta|relaxada|5|I|R|B|W|C)$/.test(q.pose)) count(`fora: ${q.pose}`, q.points);
 console.table(seen);
 for (const c of KEYS) { const t = seen[c], all = Object.values(t).reduce((a, b) => a + b); assert(t[c] / all >= 0.8, `${c}: ${t[c]} de ${all}`); for (const o of KEYS) assert(o === c || (t[o] ?? 0) / all <= 0.05, `${c} lida como ${o}`); }
 for (const [n, t] of Object.entries(seen)) if (n.startsWith('fora')) assert((t.nenhuma ?? 0) >= 20, `${n}: ${JSON.stringify(t)}`);

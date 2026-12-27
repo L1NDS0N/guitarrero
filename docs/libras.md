@@ -11,12 +11,10 @@ As seis cores da esteira são seis letras do **alfabeto manual de Libras**: a pr
 | Laranja | L | Indicador para cima e polegar aberto para o lado |
 | Roxo | O | As pontas dos dedos encontram o polegar e fecham um círculo, com a mão um pouco de lado |
 
-## Falta a revisão de quem usa Libras
-**Ninguém que usa Libras revisou estes sinais.** Os desenhos e as descrições foram feitos a partir das fontes abaixo. Antes de publicar, uma pessoa surda ou intérprete precisa conferir:
-- os seis desenhos (`web/assets/mao/sinais.webp`) e o texto de cada letra (`SIGNS` em `web/js/libras.js`);
-- o E, que as fontes registram mais aberto ou mais fechado, e o O, que aqui é de lado;
-- se ensinar letras soltas, uma para cada cor, é respeitoso e útil, ou se é melhor outro conjunto;
-- as palavras da tela.
+## Revisão
+Em 27/12/2026, uma pessoa que usa Libras olhou os seis sinais e disse que estão corretos. A revisão veio como um "tudo certo" geral, sem comentar ponto por ponto. Quem mexer nos desenhos (`web/assets/mao/sinais.webp`) ou no texto das letras (`SIGNS` em `web/js/libras.js`) precisa pedir outra.
+
+Continua valendo ouvir quem usa Libras sobre o E, que as fontes registram mais aberto ou mais fechado, sobre as duas mãos ao mesmo tempo e sobre usar letras no lugar dos sinais das cores.
 
 ## O que é do jogo, e não de Libras
 - **Uma letra em cada mão ao mesmo tempo** (no Difícil e no Expert). Em Libras, soletra-se com uma mão, qualquer uma das duas.

@@ -78,6 +78,32 @@ final class Thumbs {
         return notes;
     }
 
+    /** Slide (#126): uma nota só, que muda de trilho. O dedo aperta a primeira, segura e vai arrastando até o botão vizinho, sem apertar de novo; a chegada é a nota seguinte da música, que passa para esse vizinho.
+     *  Depois de fit() e Moons.orbit(), só com os polegares, no Difícil e no Expert. Põe to na primeira e from na chegada, uma apontando para a outra. */
+    private static final int GLIDE_MIN = 280, GLIDE_MAX = 1500, GLIDES = 3500;      // ms entre a saída e a chegada; ms entre dois slides
+    /** Por onde o slide anda, de 0 (na saída) a 1 (na chegada): fica, atravessa e chega. k: quanto do tempo já foi. */
+    static double bend(double k) { double q = Math.min(1, Math.max(0, (k - 0.35) / 0.5)); return q * q * (3 - 2 * q); }
+    private static boolean alone(Rules.Note n) { return (n.mask & n.mask - 1) == 0 && n.worth <= 1 && n.pull == null && n.moon == 0 && (n.flags & ~1) == 0; }
+    static int lane(Rules.Note n) { return 31 - Integer.numberOfLeadingZeros(n.mask); }
+    private static boolean uses(Rules.Note n, int side, int lanes) { for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0 && side(l, lanes) == side) return true; return false; }
+    static void glides(Rules.Note[] notes, int lanes) {
+        int[] rest = {-1000000000, -1000000000};
+        double last = -1e9, busy = -1e9;                    // até quando o polegar de cada lado está preso; fim do último slide; da última seta ou lua
+        for (int i = 0; i < notes.length; i++) {
+            Rules.Note a = notes[i], b = i + 1 < notes.length ? notes[i + 1] : null, after = i + 2 < notes.length ? notes[i + 2] : null;
+            int l = lane(a), s = side(l, lanes), free = a.ms - rest[s];
+            if (b != null && alone(a) && alone(b) && a.mask != b.mask && free >= 200 && a.ms - last >= GLIDES && a.ms - busy >= 300 && b.ms - a.ms >= GLIDE_MIN && b.ms - a.ms <= GLIDE_MAX && a.ms + a.sus <= b.ms) {
+                int way = side(lane(b), lanes) == s ? Integer.signum(lane(b) - l) : s == 1 ? -1 : 1, to = near(l + way, s, lanes) ? l + way : near(l - way, s, lanes) ? l - way : -1;
+                Rules.Note next = null;
+                for (int k = i + 2; k < Math.min(notes.length, i + 40) && next == null; k++) if (uses(notes[k], s, lanes)) next = notes[k];
+                if (to >= 0 && !(next != null && next.ms < b.ms + Math.max(250, b.sus + 100)) && !(after != null && (after.pull != null || after.moon > 0) && after.ms < b.ms + 300)) { b.mask = 1 << to; a.to = b; b.from = a; last = b.ms; }
+            }
+            for (int t = 0; t < 2; t++) if (uses(a, t, lanes)) rest[t] = a.ms + a.sus;
+            if (a.pull != null || a.moon > 0) busy = Math.max(a.ms, a.till);
+        }
+    }
+    private static boolean near(int l, int side, int lanes) { return l >= 0 && l < lanes && side(l, lanes) == side; }
+
     /** Arrastar de um dedo nos últimos HOLD ms -> bits para Rules.step, quatro por lado (os das voltas vêm depois, do 8º em diante, dois por lado); 0 se ainda não valeu. Na diagonal valem as duas direções.
      *  edgeX, edgeY: o dedo chegou à beira da tela, do lado e embaixo; ali não há mais para onde ir, e o caminho curto vale. */
     static final int HOLD = 300;

@@ -1,6 +1,6 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
-import { UP, DOWN, sideOf, toward } from './thumbs.js';
-import { spr, turn, strip, glow, side, tall, W, H } from './art.js';
+import { UP, DOWN, bend, sideOf, toward } from './thumbs.js';
+import { spr, turn, strip, glow, side, standing, tall, W, H } from './art.js';
 import { drawWood, RAIL } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
@@ -14,7 +14,7 @@ let HY = 85, SY = 300, FAR = SY - HY;                       // horizonte, linha 
 // Largura da pista na linha dos alvos: a de sempre, tocando nos pinos e com a tela em pé
 const LANE_W = [{ 2: 88, 3: 76, 4: 66, 5: 60, 6: 55 }, { 2: 130, 3: 112, 4: 100, 5: 88, 6: 76 }, { 2: 130, 3: 120, 4: 100, 5: 82, 6: 68 }];
 /** O dedo aperta o próprio pino, numa esteira que toma a tela: em pé, sempre; deitado, se a pessoa quis. */
-export const pins = () => shown.pins || innerHeight > innerWidth;
+export const pins = () => shown.pins || standing();
 const laneW = n => LANE_W[tall() ? 2 : shown.pins ? 1 : 0][n];
 /** Põe a esteira na tela de agora; a cada quadro, depois de fit (art.js). Medidas iguais às de Board.java. */
 export function place() { HY = tall() ? 118 : 85; SY = tall() ? H - 158 : 300; FAR = SY - HY; }
@@ -128,6 +128,39 @@ function ribbon(c, x, za, zb, col, a) {
   trap(c, x - 1.6, x + 1.2, za, zb, `rgba(255,255,255,${a * 0.42})`);
 }
 
+/** Slide: a fita larga que sai do pino, atravessa para o trilho vizinho e acaba num anel, sem pino novo. b: a chegada; X: pista -> meio dela; cols: as duas cores. */
+const laneOf = n => 31 - Math.clz32(n.mask), mix = (p, q, k) => p.split(',').map((v, i) => Math.round(v * (1 - k) + q.split(',')[i] * k)).join();
+export const glideAt = (a, b, t) => bend((t - a.ms) / (b.ms - a.ms));
+function drawGlide(c, b, now, appr, X, zNear, zFar, cols, w, blue) {
+  const a = b.from, on = a.st === 1 && !b.cut, x0 = X(laneOf(a)), x1 = X(laneOf(b)), z = t => zAt((t - now) / appr), N = 20, pts = [];
+  const t0 = Math.max(a.ms, on ? now : now + (zNear - 1) / DEPTH * appr), t1 = Math.min(b.ms, now + appr), al = Math.min(1, (zFar - z(t0)) * 1.6);
+  if (t1 > t0) for (let i = 0; i <= N; i++) { const t = t0 + (t1 - t0) * i / N; pts.push([x0 + (x1 - x0) * glideAt(a, b, t), z(t)]); }
+  const at = (x, d) => [W / 2 + x / d, yAt(d)], cut = b.cut || b.st === 2;
+  if (pts.length > 1) {
+    const g = c.createLinearGradient(0, yAt(pts[0][1]), 0, yAt(pts.at(-1)[1])), k0 = glideAt(a, b, t0), k1 = glideAt(a, b, t1);
+    for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, cut ? '#5a5458' : `rgb(${mix(cols[0], cols[1], k0 + (k1 - k0) * i / 4)})`);
+    const band = (r, color, dx = 0) => { c.fillStyle = color; c.beginPath(); pts.forEach(([x, d], i) => c[i ? 'lineTo' : 'moveTo'](...at(x - r + dx, d))); for (let i = pts.length; i--;) c.lineTo(...at(pts[i][0] + r + dx, pts[i][1])); c.fill(); };
+    c.globalAlpha = al * (cut ? 0.35 : 1);
+    if (on) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.3; band(17, g); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    band(11, 'rgba(16,8,10,.8)'); band(8.6, g); band(2.4, 'rgba(255,255,255,.62)', -2);
+    if (!cut) for (let j = 0; j < 3; j++) {                  // brasas correndo pela fita, para onde o dedo deve ir
+      const k = shown.still ? (j + 1) / 4 : (now / 620 + j / 3) % 1, t = a.ms + (b.ms - a.ms) * k, d = z(t);
+      if (t < t0 || t > t1) continue;
+      const [x, y] = at(x0 + (x1 - x0) * glideAt(a, b, t), d), r = 11 / d;
+      c.globalCompositeOperation = 'lighter'; c.globalAlpha = al * Math.sin(Math.PI * k); glow(c, x, y, r * 1.5, blue ? '90,190,255' : '255,190,90', 0.9); spr(c, 'SPARK', x - r, y - r, r * 2, r * 2); c.globalCompositeOperation = 'source-over';
+    }
+  }
+  const d = Math.max(on ? 1 : zNear, z(b.ms));               // o anel da chegada; com o slide na mão, ele espera na linha
+  if (d <= zFar && b.st !== 1) {
+    const [x, y] = at(x1, d), r = w * 0.40 / d, ring = (q, width, color) => { c.strokeStyle = color; c.lineWidth = width / d; c.beginPath(); c.ellipse(x, y - 3 / d, r * q, r * q * 0.5, 0, 0, 2 * Math.PI); c.stroke(); };
+    if (b.sus && d < zFar) ribbon(c, x1, d, Math.min(zFar, z(b.ms + b.sus)), cut ? '90,84,88' : cols[1], 0.9);
+    c.globalAlpha = Math.min(1, (zFar - d) * 1.6) * (cut ? 0.35 : 1);
+    ring(1, 9, 'rgba(16,8,10,.85)'); ring(1, 5.5, cut ? '#5a5458' : `rgb(${cols[1]})`); ring(1, 1.5, 'rgba(255,255,255,.8)');
+  }
+  if (on) fire(c, W / 2 + (b.got ? x1 : x0 + (x1 - x0) * glideAt(a, b, now)), SY - 16, w * 0.8, now, { blue, still: shown.still, n: 5 });      // onde o dedo deve estar agora
+  c.globalAlpha = 1;
+}
+
 /** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
 export const ahead = (diff, speed) => APPROACH[diff] / speed;
 export function drawBoard(c, p, chart, now, speed) {
@@ -178,7 +211,7 @@ export function drawBoard(c, p, chart, now, speed) {
     pin(c, `${on ? 'TARGET_ON' : 'TARGET'}${pick[l]}`, x, SY, w);
   }
   p.hold.forEach((h, l) => {                                // rastro da nota segurada
-    if (!h) return;
+    if (!h || h === p.glide?.from) return;
     const ze = Math.min(zFar, Math.max(1, zAt(D(h.ms + h.sus))));
     const rgb = tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]);
     if (shown.strings) drawHeld(c, at, X(l), p.cord[l], now, l / (n - 1), rgb, ze);
@@ -186,13 +219,15 @@ export function drawBoard(c, p, chart, now, speed) {
   });
 
   let end = p.first;
-  while (end < p.notes.length && zAt(D(p.notes[end].ms)) <= zFar) end++;
+  while (end < p.notes.length && zAt(D((p.notes[end].from ?? p.notes[end]).ms)) <= zFar) end++;
   for (let i = end - 1; i >= p.first; i--) {                // de trás para a frente
     const o = p.notes[i], z = zAt(D(o.ms)), dead = o.st === 2, a = Math.min(1, (zFar - z) * 1.6);
     if (o.st === 1 || o.st === 3) continue;
+    if (o.from && o.from.st !== 2) { const col = l => p.spOn ? '90,210,255' : COLOR[pick[l]]; drawGlide(c, o, now, appr, X, zNear, zFar, [col(laneOf(o.from)), col(laneOf(o))], lw, p.spOn); continue; }
+    if (z > zFar) continue;
     for (let l = 0; l < n; l++) if (o.mask >> l & 1) {
       const col = dead ? '90,84,88' : p.spOn ? '90,210,255' : COLOR[pick[l]];
-      if (o.sus) {
+      if (o.sus && !(o.to && !dead)) {
         const ze = Math.min(zFar, zAt(D(o.ms + o.sus))), za = Math.max(zNear, z);
         if (ze > za) ribbon(c, X(l), za, ze, col, 0.9);
       }

@@ -252,6 +252,7 @@ public final class Check {
                 for (int k = 0; k < at.length; k++) at[k] = b.getInt(k);
                 for (int k = 0; k < r.length(); k++) bar[r.getInt(k)] = true;
                 Moons.orbit(notes, at, bar, o.getInt("lanes"));
+                Thumbs.glides(notes, o.getInt("lanes"));
                 for (Rules.Note k : notes) if (k.moon > 0) spun++;
             }
             JSONArray beats = o.getJSONArray("beats"), bars = o.getJSONArray("bars"), wantFelt = o.getJSONArray("felt");
@@ -533,6 +534,17 @@ public final class Check {
         must(z.rev == 1 && z.chart.endsWith(".baixo.1.json") && z.others.get("guitarra").rev == 0, "refazer mexe só no instrumento de agora: " + z.chart);
         r.g.studio.undo(z); r.g.studio.use(z, "guitarra");
         must(z.rev == 0 && z.chart.equals(guitar), "a guitarra volta como estava");
+        r.g.studio.addPart(z, "teclado", r.decoder(), (v, what) -> true); r.g.studio.use(z, "teclado");       // pelo cartão das notas, com notas antigas: ele pergunta o instrumento
+        z.gen = 2; r.g.screen = Game.Screen.STUDIO; r.g.redo.open(z); r.step(16);
+        r.tap(400, 30 + 162); r.step(16);                   // Refazer as notas
+        r.tap(200 + 37, 30 + 94); r.step(16); r.shot("refazer-instrumento");       // Guitarra, que já tem notas
+        r.tap(500, 30 + 262); r.until(() -> !r.g.redo.busy() && z.part.equals("guitarra") && z.rev == 1, 16, "refazer a guitarra pelo cartão");
+        must(z.has("teclado") && !z.stale() && !z.back.isEmpty(), "o teclado continua guardado: " + z.others.keySet());
+        z.gen = 2; z.others.remove("teclado"); r.g.redo.open(z); r.step(16);
+        r.tap(400, 30 + 162); r.step(16); r.tap(200 + 3 * 81 + 37, 30 + 94); r.step(16); r.shot("refazer-outro");
+        r.tap(500, 30 + 262); r.until(() -> !r.g.redo.busy() && z.part.equals("teclado"), 16, "fazer o teclado pelo cartão");
+        must(z.others.get("guitarra").rev == 1 && z.gen == Transcriber.GEN, "as notas da guitarra ficam guardadas");
+        r.g.redo.of = null; r.g.studio.use(z, "guitarra");
         r.offline = true;
         File in = new File(dir2, "semrede.tmp");
         Files.copy(r.g.studio.audio(z).toPath(), in.toPath());
@@ -690,7 +702,8 @@ public final class Check {
         while (p.g.screen == Game.Screen.PLAY) {
             while (next < r.notes.length && r.notes[next].ms <= p.snd.pos) {
                 Rules.Note n = r.notes[next];
-                for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l + 1, b.pads[l][0] + 5, b.pads[l][1] - 6, 0); up.add(new int[] {l, (int) p.snd.pos + Math.max(40, n.sus - 80)}); }
+                if (n.from != null) { float[] q = b.pads[Thumbs.lane(n)]; p.g.touch(Thumbs.lane(n.from) + 1, q[0], q[1], 1); }      // slide: o mesmo dedo vai até o vizinho
+                else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l + 1, b.pads[l][0] + 5, b.pads[l][1] - 6, 0); up.add(new int[] {l, n.to != null ? n.to.ms + Math.max(80, n.to.sus - 80) : (int) p.snd.pos + Math.max(40, n.sus - 80)}); }
                 next++;
             }
             for (int i = up.size() - 1; i >= 0; i--) if (up.get(i)[1] <= p.snd.pos) { p.g.touch(up.get(i)[0] + 1, 0, 0, 2); up.remove(i); }
@@ -739,7 +752,7 @@ public final class Check {
         p.g.chart.notes.put(3, few);
         p.g.restart();
         Rules r = p.g.rules;
-        for (Rules.Note n : r.notes) n.moon = 0;            // só as setas; as luas têm o seu teste (MoonsCheck.thumb)
+        for (Rules.Note n : r.notes) { n.moon = 0; n.to = n.from = null; }      // só as setas; as luas e os slides têm os seus testes
         Board b = new Board(null);
         b.size(800, 360, 5);
         int pulls = 0, ways = 0; boolean seen = false;
@@ -1646,6 +1659,7 @@ public final class Check {
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
+                case "slide": assets = new File(assets.getParentFile(), "assets"); GlideCheck.run(); break;
                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;

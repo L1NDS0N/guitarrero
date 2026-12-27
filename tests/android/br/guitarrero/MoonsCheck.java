@@ -53,6 +53,7 @@ final class MoonsCheck {
             p.g.open("na-gruta-do-rei-da-montanha", 2, 4, 1);
             p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
             Rules r = p.g.rules;
+            for (Rules.Note n : r.notes) n.to = n.from = null;      // só as luas; os slides têm o seu teste (GlideCheck)
             Moons m = p.g.board.moons;
             must(m.touch && m.list.size() == 3 && m.list.get(0).kind == Moons.FULL, "luas no toque: " + m.list.size());
             float[][] pads = p.g.board.pads;

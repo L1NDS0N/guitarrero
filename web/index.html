@@ -25,6 +25,7 @@
 <body data-tela="abertura">
 <canvas id="quintal" aria-hidden="true"></canvas>
 <canvas id="jogo" aria-label="Esteira de notas do jogo"></canvas>
+<p class="vire" data-in="jogo" hidden>Vire o celular. Para jogar em pé, ligue “Tela em pé” nas Opções.</p>
 <p id="abertura" data-in="abertura" role="status">Acendendo a fogueira...</p>
 
 <section id="intro" data-in="intro" aria-label="Apresentação" hidden></section>
@@ -70,6 +71,7 @@
 
 <section class="papel cartaz" data-in="pausa" hidden>
   <h2 id="pausa-frase" class="frase"></h2>
+  <p id="pausa-parte"></p>
   <h3>Velocidade da esteira</h3><div class="opcoes op-speed" role="group" aria-label="Velocidade da esteira"></div>
   <button type="button" class="abrir-opcoes" aria-haspopup="dialog">Opções</button>
   <details id="acerto" hidden><summary>Acorde errado?</summary>

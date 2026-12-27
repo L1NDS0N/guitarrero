@@ -1,7 +1,7 @@
 {
  "hello": {"title": "Chegue mais!", "text": "Traga a sua música, que a gente toca junto na beira da fogueira.", "go": "Vamos tocar", "skip": "Pular"},
  "train": {
-  "beat": 500, "skip": "Pular treino", "good": "Isso!", "again": "Quase! Vamos de novo",
+  "beat": 500, "skip": "Pular treino", "good": "Isso!", "again": "Quase! Vamos de novo", "turn": "De lado as notas ficam maiores: vire o celular.",
   "steps": [
    {"name": "Apertar", "need": 3, "notes": [[2500, 0, 1], [3500, 0, 8], [4500, 0, 2], [5500, 0, 4]],
     "touch": "Aperte quando a nota chegar no aro", "keys": "Aperte a letra quando a nota chegar no aro", "pad": "Aperte a cor quando a nota chegar no aro"},

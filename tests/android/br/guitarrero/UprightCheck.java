@@ -50,6 +50,7 @@ final class UprightCheck {
         p.g.open("coco-do-lobisomem", 3, lanes, 1);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
         Rules r = p.g.rules;
+        for (Rules.Note n : r.notes) n.to = n.from = null;      // os slides nos pinos estão em GlideCheck
         List<int[]> down = new ArrayList<>();
         int next = 0; boolean seen = false, star = false;
         while (p.g.screen == Game.Screen.PLAY) {
@@ -146,7 +147,7 @@ final class UprightCheck {
             must(p.g.screen == Game.Screen.PLAY && p.g.rules == r && Math.abs(p.snd.pos - at) < 60 && r.score == score && r.hits == hits && r.misses <= miss + 1, "voltar: " + at + " -> " + p.snd.pos);
             for (int i = 0; i < 30; i++) p.step(16);
         }
-        must(p.g.hold() == 0, "gira com o aparelho");
+        must(!p.g.hold(), "abre deitado, sem ninguém escolher");
         System.out.println("  ok   girar no meio da música: pausa e continua com os mesmos pontos");
     }
 
@@ -165,8 +166,8 @@ final class UprightCheck {
             p.shot(to + "opcoes");
             tap(p, 100, y + 67); p.shot(to + "opcoes-toque");
             tap(p, 0, y + 94 + 20); must("1".equals(prefs.get("pins")), "ligar Tocar nos pinos: " + prefs);
-            tap(p, 0, y + 94 + 48 + 20); must("0".equals(prefs.get("spin")) && "2".equals(prefs.get("turn")) && p.g.hold() == 2, "parar de girar, em pé: " + prefs);
-            tap(p, 0, y + 94 + 48 + 20); must("1".equals(prefs.get("spin")) && p.g.hold() == 0, "voltar a girar");
+            tap(p, 0, y + 94 + 48 + 20); must("1".equals(prefs.get("up")) && p.g.hold(), "pedir a tela em pé: " + prefs);
+            tap(p, 0, y + 94 + 48 + 20); must("0".equals(prefs.get("up")) && !p.g.hold(), "voltar a deitar");
             tap(p, 100, y + 98 + 7 * 48 + 60); must(p.g.screen == Game.Screen.MENU, "Pronto: " + p.g.screen);
             if (vh < 700) continue;
             for (Game.Screen s : new Game.Screen[] {Game.Screen.ABOUT, Game.Screen.STUDIO, Game.Screen.FACES, Game.Screen.PADS}) { p.g.go(s); p.step(16); p.shot(to + s.name().toLowerCase()); }
@@ -211,7 +212,7 @@ final class UprightCheck {
         p.shot("em-pe-sala");
         p.g.go(Game.Screen.VOICE); p.step(16); p.shot("em-pe-voz");
         p.g.go(Game.Screen.ROOM); p.step(16);
-        must(p.g.hold() == 0, "na sala ainda gira");
+        must(!p.g.hold(), "na sala, ninguém pediu a tela em pé");
         p.g.close();
         Check.server = "http://127.0.0.1:9";                // ninguém atende: as mensagens entram à mão
         Phone w = phone(440, 978, prefs("name", "Ana"));

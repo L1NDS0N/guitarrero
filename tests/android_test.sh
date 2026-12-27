@@ -164,6 +164,33 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
 }
 console.log(JSON.stringify(out));
 JS
+# Tocar em Libras: as notas viram letras, e a partida de quem chega adiantado, atrasado ou não faz o sinal
+node --input-type=module - >"$T/libras.json" <<'JS'
+import { signChart, due, LATE, SIGNS } from './web/js/libras.js';
+import { Play } from './web/js/game.js';
+import fs from 'node:fs';
+const out = [];
+let seed = 23, missed = 0;
+const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+for (const f of fs.readdirSync('tests/songs/charts')) for (let diff = 0; diff < 4; diff++) for (const known of [[0, 1], [1, 3, 5], [2, 4], [0, 2, 3, 4], [0, 1, 2, 3, 4, 5]]) {
+  const chart = JSON.parse(fs.readFileSync('tests/songs/charts/' + f)), made = signChart(chart, diff, known), p = new Play(made, diff, 6, { late: LATE }), steps = [];
+  if (p.notes.length < 10 || p.notes.some((n, i) => i && n.mask === p.notes[i - 1].mask)) throw new Error('sinais: ' + f);
+  const plan = p.notes.map(n => (rnd() < 0.15 ? null : n.ms - 700 + rnd() * 1100));       // null: não fez; o resto, de bem adiantado até tarde demais
+  let i = 0, held = 0;
+  for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
+    while (i < plan.length && (plan[i] === null ? p.notes[i].ms : plan[i]) <= t) { held = plan[i] === null ? 0 : p.notes[i].mask | (rnd() < 0.2 ? 1 << Math.floor(rnd() * 6) : 0); i++; }
+    if (rnd() < 0.01) held = 1 << Math.floor(rnd() * 6);
+    const d = due(p, t, held);
+    p.step(t, held, d);
+    steps.push([t, held, d, p.notes.slice(p.first, p.first + 3).find(n => !n.st)?.mask ?? 0, p.hits, p.misses, p.combo, p.score, p.rock, p.mult]);
+  }
+  if (p.hits < 5) throw new Error(`sinais: ${p.hits} de ${p.first}`);
+  missed += p.misses;
+  out.push({ diff, known, late: LATE, keys: SIGNS.map(s => s.key), all: chart.notes[diff].map(n => [n[0], n[1], n[2], n[6]]), beats: chart.beats, bars: chart.bars, want: made.notes[diff].map(n => [n[0], n[6]]), steps });
+}
+if (missed < 50) throw new Error(`sinais perdidos: ${missed}`);
+console.log(JSON.stringify(out));
+JS
 node tests/android/mao_page.mjs "$B/assets/mao"
 node tests/edit_test.mjs "$T/edicao.json"
 node tests/tags_test.mjs "$T/etiquetas.json"
@@ -189,7 +216,9 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   case "$n" in DeviceMidi*) continue ;; esac
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
-bad=0; pids=()
-for k in ${CASO:-torneios marcas gestos limpeza editor disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+bad=0; pids=(); MANY=$(($(nproc) * 3))                    # todos de uma vez, os que correm em tempo real passavam fome e estouravam o prazo
+for k in ${CASO:-torneios marcas gestos limpeza editor disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!)
+  while [ "$(jobs -rp | wc -l)" -ge "$MANY" ]; do sleep 0.2; done
+done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

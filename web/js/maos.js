@@ -3,6 +3,9 @@
 import { Camera, why, able, MB } from './camera.js';
 import { Hands, laneOf } from './hands.js';
 import { Air, lagOf, fixOf } from './air.js';
+import { Signs, SIGNS } from './libras.js';
+import { Escola } from './escola.js';
+const SHEET = new URL('../assets/mao/sinais.webp', import.meta.url);     // V E A U L O, 256 pontos cada, a mão direita vista de frente
 export const COLORS = ['#3fbf4b', '#e2392c', '#f2c12e', '#3c82e6', '#f0832a', '#9a55d0'];       // as cores das pistas
 const FINGER = ['indicador', 'médio', 'anelar'], NAME = ['verde', 'vermelho', 'amarelo', 'azul', 'laranja', 'roxo'];
 const BONES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
@@ -13,7 +16,7 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 const hue = (l, lanes) => COLORS[lanes === 2 ? l * 3 : l];     // com duas cordas, verde e azul
 
 /** A mão da pessoa, como no espelho: imagem apagada, dedos em linha e a ponta de cada dedo na cor da pista. */
-export function drawHands(c, w, h, camera, hands, dim = 0.55) {
+export function drawHands(c, w, h, camera, hands, dim = 0.55, signs = false) {
   const v = camera.video;
   c.clearRect(0, 0, w, h);
   if (!v?.videoWidth) return;
@@ -28,14 +31,15 @@ export function drawHands(c, w, h, camera, hands, dim = 0.55) {
     for (const b of BONES) { c.beginPath(); b.forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](...at(i))); c.stroke(); }
     const dot = (i, color, big) => { c.beginPath(); c.arc(...at(i), r * big, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#140a0c'; c.lineWidth = r * 0.3; c.stroke(); };
     dot(4, '#ffe9c0', 1.1);
+    if (signs) { [8, 12, 16, 20].forEach(i => dot(i, s.lane >= 0 ? COLORS[s.lane] : '#ffe9c0', s.lane >= 0 ? 1.6 : 1.1)); return; }
     [8, 12, 16].forEach((i, f) => { const l = laneOf(side, f, hands.lanes); if (l >= 0) dot(i, hue(l, hands.lanes), s.finger === f ? 2 : 1.3); });
   });
 }
 
 export class Maos {
   /** box: onde a tela mora. on: { save(ligada, fix), close(), star(), e, se quiser, lost(), event(t, held) e offset(), o atraso do som que o jogo já desconta }. */
-  constructor(box, on, { fix = 0 } = {}) {
-    Object.assign(this, { box, on, fix, lanes: 5, hands: new Hands(5), air: null, beats: null });
+  constructor(box, on, { fix = 0, mode = 'pinca', known = [] } = {}) {
+    Object.assign(this, { box, on, fix, mode, lanes: 5, asked: 5, hands: new Hands(5), air: null, beats: null, next: 0 });
     this.camera = new Camera(m => this.#see(m));
     const act = (text, cls, go) => { const b = el('button', text, cls); b.onclick = go; return b; };
     this.view = el('canvas'); this.view.width = 640; this.view.height = 360; this.view.setAttribute('role', 'img'); this.view.setAttribute('aria-label', 'Sua mão na câmera');
@@ -49,20 +53,28 @@ export class Maos {
     this.exit = act('Fechar', '', () => this.leave());
     const row = el('div', '', 'botoes');
     row.append(this.go, this.tempo, this.off, this.done, this.exit);
-    box.append(el('p', 'Encoste o polegar num dedo: cada dedo toca uma cor. Deixe o aparelho parado, com as duas mãos na frente da câmera e as palmas viradas para ela.'),
-      this.view, this.pins, this.say, this.bar, row, el('small', 'A imagem fica neste aparelho: nada é gravado nem enviado.'));
+    this.tabs = el('div', '', 'opcoes'); this.tabs.setAttribute('role', 'group'); this.tabs.setAttribute('aria-label', 'Jeito de tocar');
+    this.tabs.append(...[['pinca', 'Pinça'], ['libras', 'Libras']].map(([m, name]) => { const b = act(name, '', () => { this.mode = m; this.beats = null; this.on.mode?.(m); this.open(this.asked); }); b.dataset.modo = m; return b; }));
+    this.school = new Escola(known, l => this.on.learn?.(l));
+    this.intro = el('p');
+    box.append(this.tabs, this.intro,
+      this.view, this.pins, this.school.box, this.say, this.bar, row, el('small', 'A imagem fica neste aparelho: nada é gravado nem enviado.'));
     this.#screen('fora');
   }
   get live() { return this.camera.live; }
+  get signs() { return this.mode === 'libras' && !this.on.room?.(); }      // na sala, a mão é sempre a pinça
 
   #screen(name, text) {
     this.name = name;
     const on = name === 'ligada';
-    for (const [e, show] of [[this.view, on], [this.pins, on], [this.bar, name === 'abrindo'], [this.go, name === 'fora'], [this.tempo, on], [this.off, on], [this.done, on], [this.exit, !on]]) e.hidden = !show;
+    for (const [e, show] of [[this.view, on], [this.pins, on && !this.signs], [this.school.box, on && this.signs], [this.bar, name === 'abrindo'], [this.go, name === 'fora'], [this.tempo, on && !this.signs], [this.off, on], [this.done, on], [this.exit, !on]]) e.hidden = !show;
     this.say.textContent = text ?? (on ? '' : name === 'abrindo' ? 'Abrindo a câmera...' : `Na primeira vez, baixa cerca de ${MB} MB.`);
   }
   open(lanes) {
-    this.set(lanes);
+    this.set(this.asked = lanes);
+    [...this.tabs.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === this.mode));
+    this.intro.textContent = this.signs ? 'Cada cor é uma letra do alfabeto manual de Libras. Aprenda cada uma na frente da câmera; as que você souber entram na música, uma de cada vez.'
+      : 'Encoste o polegar num dedo: cada dedo toca uma cor. Deixe o aparelho parado, com as duas mãos na frente da câmera e as palmas viradas para ela.';
     this.pins.replaceChildren(...Array.from({ length: lanes }, (_, l) => {
       const side = l < (lanes + 1 >> 1) ? 0 : 1, f = [0, 1, 2].find(f => laneOf(side, f, lanes) === l), p = el('span');
       p.append(el('i'), el('b', FINGER[f]), el('small', side ? 'direita' : 'esquerda'));
@@ -73,7 +85,10 @@ export class Maos {
     if (this.live) this.#screen('ligada'); else if (this.name !== 'abrindo') this.#screen('fora');
     this.#paint();
   }
-  set(lanes) { this.lanes = this.hands.lanes = lanes; this.hands.reset(); }
+  set(lanes) {
+    if (this.hands instanceof Signs !== this.signs) this.hands = this.signs ? new Signs() : new Hands();
+    this.lanes = this.hands.lanes = this.signs ? SIGNS.length : lanes; this.hands.reset(); this.was = 0;
+  }
 
   /** Liga a câmera. true: pronta. */
   async start() {
@@ -103,7 +118,7 @@ export class Maos {
     return this.waiting === mine && this.live;
   }
   /** Começa a partida: daqui em diante os beliscões saem por read(), cada um na hora em que foi feito. */
-  play(lanes) { this.shown = false; this.beats = null; this.set(lanes); this.lag = lagOf(this.camera.ages, this.fix); return (this.air = new Air(this.lag, this.fix)); }
+  play(lanes) { this.shown = false; this.beats = null; this.next = 0; this.set(lanes); this.lag = lagOf(this.camera.ages, this.fix); return (this.air = new Air(this.lag, this.fix)); }
 
   #see(m) {
     if (m.lost) { this.camera.close(); this.#screen('fora', why('ocupada')); return this.on.lost?.(); }
@@ -139,6 +154,20 @@ export class Maos {
     if (fix !== null) { this.fix = fix; this.on.save(true, fix); }
   }
 
+  /** O quadrinho da partida: a mão e, em Libras, o próximo sinal, como no espelho. */
+  frame(c, w, h) {
+    if (!this.signs) return drawHands(c, w, h, this.camera, this.hands, 0.75);
+    this.sheet ??= Object.assign(new Image(), { src: SHEET.href });
+    const side = this.sheet.complete && this.sheet.naturalWidth ? h : 0, shows = [0, 1, 2, 3, 4, 5].filter(l => this.next >> l & 1);
+    c.save(); c.translate(side, 0); c.beginPath(); c.rect(0, 0, w - side, h); c.clip(); drawHands(c, w - side, h, this.camera, this.hands, 0.75, true); c.restore();
+    c.fillStyle = '#0b0a18'; c.fillRect(0, 0, side, h);
+    const each = side / Math.max(1, shows.length);
+    shows.forEach((l, i) => {
+      c.save(); c.translate(each * (i + 1), h - each); c.scale(-1, 1); c.drawImage(this.sheet, l * 256, 0, 256, 256, 0, 0, each, each); c.restore();
+      c.fillStyle = COLORS[l]; c.font = `${h * 0.26}px Sancreek, serif`; c.fillText(SIGNS[l].key, each * i + h * 0.04, h * 0.24);
+    });
+  }
+
   #paint() {
     if (!this.shown || !this.live || this.painting) return;
     this.painting = true;
@@ -146,7 +175,8 @@ export class Maos {
       this.painting = false;
       if (!this.shown || !this.live) return;
       const now = performance.now(), n = this.hands.side.filter(s => s.points).length;
-      drawHands(this.view.getContext('2d'), 640, 360, this.camera, this.hands);
+      drawHands(this.view.getContext('2d'), 640, 360, this.camera, this.hands, 0.55, this.signs);
+      if (this.signs) { this.say.textContent = this.school.step(now, this.hands.held, n); this.painting = true; return requestAnimationFrame(step); }
       const hot = this.beats?.some(b => now >= b && now < b + 120);
       this.view.classList.toggle('batida', !!hot);
       [...this.pins.children].forEach((p, l) => p.classList.toggle('aceso', !!(this.hands.held >> l & 1)));

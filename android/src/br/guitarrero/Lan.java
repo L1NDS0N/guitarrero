@@ -191,7 +191,7 @@ final class Lan {
                 }
                 return true;
             }
-            case "stands": return in(m, "n", 0, 100) && m.opt("open") instanceof Boolean && m.opt("on") instanceof Boolean && in(m, "next", 0, Crowd.MOST);
+            case "stands": return in(m, "n", 0, 100) && m.opt("open") instanceof Boolean && m.opt("on") instanceof Boolean && in(m, "next", 0, Crowd.MOST) && (!m.has("view") || m.opt("view") instanceof Boolean);
             case "seat": {
                 if (!word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || !lanes(m) || !in(m, "n", 0, 100) || !card(m.optJSONObject("song"))
                     || m.has("at") && !(Math.abs(m.optDouble("at") - now) < 1e6) || !m.has("at") && m.optString("phase").equals("tocando")) return false;

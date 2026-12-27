@@ -212,6 +212,7 @@ final class Game implements Rules.Events {
         for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 || i == 10 || i == 13 ? "0" : "1").equals("1"));
         tilt.sense = num("shake", Tilt.NORMAL, SHAKE.length - 1);
         diff = num("diff", 1, 3); lanes = Math.max(2, num("lanes", 4, 6)); speed = num("speed", 0, 2);
+        view = num("rival", Rival.COMPACT, Rival.OFF);
     }
 
     /* ---------------------------------------------- meu progresso */
@@ -369,6 +370,7 @@ final class Game implements Rules.Events {
         if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + Board.TALK_X, y - Board.TALK_Y) < 26) { talkId = id; talk.finger(true, frameT); return; }
         if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + Board.TALK_X, y - Board.MASK_Y) < 23) { talk.next(); return; }
         if (kind == 0 && screen == Screen.PLAY && stands.tap(x, y, frameT)) return;
+        if (kind == 0 && screen == Screen.PLAY && plate(x, y)) { flip = true; return; }
         if (id == talkId) { if (kind == 2) { talkId = -1; talk.finger(false, frameT); } return; }
         if (screen == Screen.TRAIN && kind == 0 && x > vw - 124 && y < 60) { keys.add(Key.START); return; }
         if (onBoard()) {
@@ -554,7 +556,7 @@ final class Game implements Rules.Events {
         else if (!usePad) Thumbs.fit(notes, n, match ? mDiff : diff, thumbs, pulls);
         if (!byHand && !usePad && thumbs && (match ? mDiff : diff) > 1) Moons.orbit(notes, chart.beats, chart.bar, n);
         rules = new Rules(notes, match ? mDiff : diff, n, auto, match ? mMode : null, this);
-        if (match) stands.start(rules, matchOff, !usePad, thumbs, pulls); else board.mate = null;
+        if (match) { stands.start(rules, matchOff, !usePad, thumbs, pulls); meet(n); } else board.mate = null;
         showLyrics();
         board.moons = new Moons(notes, chart.beats, chart.bar, n);
         board.moonView.calm = calm;
@@ -574,6 +576,50 @@ final class Game implements Rules.Events {
         screen = Screen.PLAY;
         host.log("PLAY " + song.id + " " + notes.length);
     }
+    /* a esteira da outra pessoa da sala (Rival) */
+    private int view;                                       // Rival.NAMES: compacta, lado a lado ou não ver
+    private volatile boolean flip;                          // tocou na placa dela: troca a forma no meio da partida
+    private void view(int v) {
+        host.save("rival", "" + (view = v));
+        Rival r = board.mate == null ? null : board.mate.rival;
+        if (r != null) { r.mode = v; net.send(r.ask()); }
+    }
+    private void meet(final int n) {
+        if (board.mate.crowd != null) return;
+        final JSONObject q = room.optJSONArray("players").optJSONObject(1 - room.optInt("you"));
+        final String mode = mMode;
+        Rival r = board.mate.rival = new Rival(k -> {
+            Rules.Note[] l;
+            try { l = stands.notes(q, k, n); } catch (JSONException e) { host.log("ERRO esteira da outra pessoa " + e); l = new Rules.Note[0]; }
+            return new Rules(l, q.optInt("diff"), n, false, mode, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String k) { } public void cast(String s) { } });
+        }, n, matchOff);
+        r.mode = view; r.chart = chart; r.speed = SPEED[speed]; r.part = Studio.name(q.optString("part", Studio.PARTS[0])); r.diff = lib.difficulties[q.optInt("diff")];
+        net.send(r.ask());
+    }
+    /** Um lote da partida dela; true: era para cá. */
+    private boolean rival(JSONObject m) {
+        Rival r = board.mate == null ? null : board.mate.rival;
+        if (!match || r == null || !m.optString("t").equals("tape") || m.optDouble("at") != serverAt + matchOff || m.optInt("who") != 1 - room.optInt("you") || !Crowd.tape(m)) return false;
+        if (!r.hear(m, rules.now)) net.send(r.ask());
+        return true;
+    }
+    private void beside(boolean touch) {
+        Rival r = board.mate.rival;
+        if (r == null) return;
+        if (flip) { view((view + 1) % Rival.NAMES.length); say("Tela da outra pessoa: " + Rival.NAMES[view].toLowerCase()); }
+        flip = false;
+        r.step(rules.now);
+        board.beside(r, rules.lanes, touch);
+        if (enter.words && r.warn()) say("Aqui não cabe lado a lado: ficou compacta");
+    }
+    /** O dedo caiu na placa dela? */
+    private boolean plate(float x, float y) {
+        Rival r = !match || board.mate == null ? null : board.mate.rival;
+        if (r == null || enter.canSkip()) return false;
+        float px = r.plateX(usePad ? 5 : 60, vw), py = r.plateY(usePad ? 122 : 34);
+        return x >= px && x <= px + 100 && y >= py && y <= py + 46;
+    }
+
     /** Na praça, a velocidade do desenho não diz nada sobre a partida; com nota na esteira, trocar a nitidez atrapalha. */
     boolean plaza() { return screen == Screen.PLAY && enter.plaza > 0; }
     boolean flowing() { return screen == Screen.PLAY && endAt == 0 && rules.now >= enter.clear; }
@@ -769,6 +815,7 @@ final class Game implements Rules.Events {
             if (enter.open >= 0.5f) yard.front(song.playing(), calm);         // com a cortina abrindo, para a troca ser vista
             yard.draw(t);
             yard.lamp = 0;
+            if (match) beside(!usePad && !byHand);
             if (enter.plaza < 1) {
                 board.draw(rules, chart, now, SPEED[speed]);
                 feel.draw(a, vw, now, glow);
@@ -1158,6 +1205,7 @@ final class Game implements Rules.Events {
         }
         if (more) {
             option(at++, x, y, step, "Sacudir quebra a garrafa", "E inclinar ondula a nota longa", SHAKE[tilt.sense], tilt.sense > 0, () -> set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length));
+            if (wan != null || wifi()) option(at++, x, y, step, "Tela da outra pessoa", "A esteira de quem toca com você", Rival.NAMES[view], view != Rival.OFF, () -> view((view + 1) % Rival.NAMES.length));
             if (hand.able && before == Screen.MENU) option(at, x, y, step, "Tocar com a mão", "Na frente da câmera", hand.on ? "Ligado" : "Desligado", hand.on, () -> hand.adjust(lanes));
             button("Voltar", vw / 2 - 80, y + 300, 160, 36, true, true, () -> { more = false; focus = -1; });
             return;
@@ -1599,7 +1647,7 @@ final class Game implements Rules.Events {
     }
 
     private void message(JSONObject m, long t) throws JSONException {
-        if (stands.hear(m, t)) return;
+        if (rival(m) || stands.hear(m, t)) return;
         switch (m.getString("t")) {
             case "room": {
                 if (room == null) {
@@ -1693,7 +1741,7 @@ final class Game implements Rules.Events {
             case "rank": place = m.getInt("place") + "º lugar no ranking"; break;
             case "begin": begun = m.optString("part"); break;
             case "top": records.top(m); break;
-            case "back": say("Você voltou!"); break;
+            case "back": say("Você voltou!"); if (match && board.mate != null && board.mate.rival != null) net.send(board.mate.rival.ask()); break;
             case "err":
                 notice = place = m.getString("text");
                 if (m.getString("code").equals("sala") && room != null) { hang(); closeLan(); endMatch(); room = null; menu(); screen = Screen.ONLINE; }
@@ -1964,6 +2012,7 @@ final class Game implements Rules.Events {
             if (p.length() > 1 && !open.isEmpty()) button("Receber " + (open.size() == 1 ? "a música" : open.size() + " músicas") + ", " + Block.mb(sum), x + px, y + 280, w - px, 48, true, true, block::receive);
             else if (p.length() > 1) button(ok ? "Esperar" : "Pronto", x + px, y + 280, w - px, 48, true, true, () -> net.send(Online.msg("ready", "on", !ok)));
             stands.button(x + w - 132, y + 10);
+            if (!crowd) button("Outra tela: " + Rival.NAMES[view].toLowerCase(), x, y + 10, 150, 30, false, false, () -> view((view + 1) % Rival.NAMES.length));
         } catch (JSONException e) { leaveRoom(); }
     }
 

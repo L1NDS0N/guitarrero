@@ -81,6 +81,8 @@ final class LanHost {
         ScheduledFuture<?> gone;
         Boolean crowd;                                      // deixa assistirem; null: aplicativo antigo, que não sabe da plateia
         Crowd.Log log;
+        boolean view;                                       // quer ver a esteira da outra pessoa
+        final java.util.Map<Player, Integer> seen = new java.util.HashMap<>();      // até onde já recebeu dela
         int who;
         long told;
     }
@@ -465,7 +467,14 @@ final class LanHost {
     /** Para quem joga: quantos assistem, se está aberta e qual evento a sala espera. Aplicativo antigo não recebe. */
     private void count(Room r) { for (Player p : r.players) tell(r, p); }
     private void tell(Room r, Player p) {
-        if (p.crowd != null && p.conn != null) p.conn.send(Online.msg("stands", "n", r.seats.size(), "open", open(r), "on", p.crowd, "next", p.log == null ? 0 : p.log.next()));
+        if (p.crowd != null && p.conn != null) p.conn.send(Online.msg("stands", "n", r.seats.size(), "open", open(r), "on", p.crowd, "next", p.log == null ? 0 : p.log.next(), "view", seen(r, p)));
+    }
+    /** A outra pessoa da sala quer ver a esteira desta. Vale mesmo com a plateia fechada: é só para quem joga junto. */
+    private static boolean seen(Room r, Player p) { Player q = r.size == 2 ? other(r, p) : null; return q != null && q.view; }
+    /** Entrega à pessoa p, na hora, o que falta da partida da outra. */
+    private static void peer(Room r, Player p) {
+        Player q = r.size == 2 ? other(r, p) : null;
+        if (q != null && p.view && p.conn != null && r.phase.equals("tocando")) feed(p.conn, java.util.Collections.singletonList(q), r.at, p.seen);
     }
     /** De vez em quando, noutra linha e depois do que é de quem joga; quem está com a ligação lenta recebe o resto na volta seguinte. */
     private void pump(Room r) {
@@ -474,30 +483,30 @@ final class LanHost {
     private void feed(Room r) {
         if (!r.phase.equals("tocando")) return;
         boolean late = false;
-        for (Conn c : r.seats) late |= !feed(c, r.players, r.at);
+        for (Conn c : r.seats) late |= !feed(c, r.players, r.at, c.at);
         if (late) pump(r);
     }
-    /** Entrega a quem assiste o que falta de cada partida; false: a fila está cheia, e o resto fica para a próxima. */
-    private static boolean feed(Conn c, List<Player> players, long at) {
+    /** Entrega a quem assiste o que falta de cada partida; seen: até onde já foi; false: a fila está cheia, e o resto fica para a próxima. */
+    private static boolean feed(Conn c, List<Player> players, long at, java.util.Map<Player, Integer> seen) {
         for (Player p : players) {
             if (p.log == null) continue;
-            int from = c.at.containsKey(p) ? c.at.get(p) : 0;
+            int from = seen.containsKey(p) ? seen.get(p) : 0;
             while (from < p.log.next()) {
                 if (!c.free()) return false;
                 JSONArray e = new JSONArray();
                 int to = Math.min(p.log.next(), from + Crowd.CHUNK);
                 for (int i = from * 3; i < to * 3; i++) e.put(p.log.l.a[i]);
                 c.send(Online.msg("tape", "at", at, "who", p.who, "k", p.log.k, "n", from, "e", e));
-                c.at.put(p, from = to);
+                seen.put(p, from = to);
             }
         }
         return true;
     }
     private void events(Room r, Player p, JSONObject m) {
-        if (!r.phase.equals("tocando") || p.log == null || r.seats.isEmpty()) return;
+        if (!r.phase.equals("tocando") || p.log == null || r.seats.isEmpty() && !seen(r, p)) return;
         int got = p.log.add(m, time() - r.at);
         long now = System.currentTimeMillis();
-        if (got > 0) pump(r);
+        if (got > 0) { if (!r.seats.isEmpty()) pump(r); for (Player q : r.players) if (q != p) peer(r, q); }
         if (got < 0 && now - p.told > 500) { p.told = now; tell(r, p); }
     }
 
@@ -636,6 +645,14 @@ final class LanHost {
                 if (!p.crowd) clear(r, "fechada");
                 count(r);
                 return;
+            case "view": {                                  // quer ver a esteira da outra pessoa (Rival), a partir do evento n
+                Player q = other(r, p);
+                if (r.size > 2 || !in(m, "n", 0, Crowd.MOST)) return;
+                p.view = m.opt("on") == Boolean.TRUE;
+                if (q != null) { p.seen.put(q, m.optInt("n")); tell(r, q); }
+                peer(r, p);
+                return;
+            }
             default:
         }
     }
@@ -649,7 +666,7 @@ final class LanHost {
         if (!open(r)) clear(r, "fechada");                  // chegou alguém com aplicativo antigo
         for (Player p : r.players) { p.who = r.players.indexOf(p); p.log = new Crowd.Log(1000000000000L, notes(r, p), r.lanes); }
         for (Conn c : r.seats) c.at.clear();
-        for (Player p : r.players) { p.loaded = false; p.hasState = false; p.result = null; p.casts = 0; p.lastCast = 0; p.swing = 0; }
+        for (Player p : r.players) { p.seen.clear(); p.loaded = false; p.hasState = false; p.result = null; p.casts = 0; p.lastCast = 0; p.swing = 0; }
         update(r);
         count(r);
         JSONArray who = new JSONArray();
@@ -766,7 +783,7 @@ final class LanHost {
         if (!r.phase.equals("tocando")) return;
         List<Player> all = new ArrayList<>(r.players);
         all.addAll(r.left);
-        for (Conn c : r.seats) feed(c, all, r.at);
+        for (Conn c : r.seats) feed(c, all, r.at, c.at);
         JSONArray list = new JSONArray();
         long team = 0;
         for (Player p : all) {

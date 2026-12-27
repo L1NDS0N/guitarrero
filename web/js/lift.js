@@ -16,7 +16,7 @@ export const peak = d => { let m = 0; for (let i = 0; i < d.length; i++) { const
 
 /* ------------------------------------------------ encaixe */
 
-const REACH = 0.15, SPAN = 2, FAR = 3;                      // segundos que se procura para cada lado; segundos de cada trecho; amostras em que os trechos podem discordar
+const REACH = 0.15, SPAN = 2, FAR = 8;                      // segundos que se procura para cada lado; segundos de cada trecho; amostras em que os trechos podem discordar
 // Onde b, a partir de at, melhor se encaixa em a: [desvio, quanto de b há em a]. Procura de from a to
 function best(a, b, at, n, from, to) {
   let top = -Infinity, k = 0, size = 0;

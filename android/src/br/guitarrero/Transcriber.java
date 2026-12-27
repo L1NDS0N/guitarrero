@@ -24,14 +24,14 @@ final class Transcriber {
 
     /** Junta canais e muda a taxa para 22050 Hz pela média, à medida que o som é decodificado. */
     static final class Mono {
-        short[] out; int n;
+        short[] out; int n, peak;                           // peak: o mais alto que chegou, em qualquer canal
         private final int max;
         private double sum, seen; private int count; private long in;
         Mono(int guess, int max) { this.max = max; out = new short[Math.max(RATE, Math.min(guess, max))]; }
         void add(short[] pcm, int len, int channels, int rate) throws Refused {
             for (int i = 0; i + channels <= len; i += channels) {
                 int s = 0;
-                for (int c = 0; c < channels; c++) s += pcm[i + c];
+                for (int c = 0; c < channels; c++) { s += pcm[i + c]; peak = Math.max(peak, Math.abs((int) pcm[i + c])); }
                 sum += (double) s / channels; count++; in++;
                 for (seen += RATE; seen >= rate; seen -= rate) {
                     if (n == max) throw new Refused("A música passa de " + max / RATE / 60 + " minutos.");

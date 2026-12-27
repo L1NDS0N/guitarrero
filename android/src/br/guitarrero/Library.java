@@ -39,6 +39,7 @@ final class Library {
         int[] notes;
         int lead;
         File root;                                          // null: do projeto
+        Lift lift;                                          // a faixa do instrumento, para tocar mais alto; null: não há
         File sound;                                         // no bloco da sala, o áudio pode estar em outra pasta
     }
     static final class Chart {
@@ -102,6 +103,10 @@ final class Library {
             x.notes = ints(o.getJSONArray("notes"));
             x.rev = o.optInt("rev");
             if (!o.optString("part", "guitarra").equals("guitarra")) x.part = o.getString("part");
+            JSONObject own = root != null && root.equals(files.studio()) ? o.optJSONObject("lifts") : null;
+            String part = x.part.isEmpty() ? Studio.PARTS[0] : x.part;
+            JSONArray fit = own == null ? null : own.optJSONArray(part);
+            if (fit != null && Studio.stem(root, x.id, part).isFile()) x.lift = new Lift(Studio.stem(root, x.id, part), fit.getDouble(0), fit.getDouble(1));
             boolean any = false;
             for (int n : x.notes) any |= n > 0;
             if (!any) continue;                             // sem notas, aparece só no estúdio

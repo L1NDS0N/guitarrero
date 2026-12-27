@@ -255,6 +255,28 @@ export function drawMate(c, p, mate, x, y, w) {
   else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x + 8 * u, y + 42 * u, 96 * u, 4 * u); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(x + 8 * u, y + 42 * u, 96 * u * mate.rock / 1000, 4 * u); }
 }
 
+/** Placar da turma (mais de duas pessoas): no duelo, todos em ordem; com a turma junta, a soma e os outros. */
+export const ROW_H = 14.5;
+export function crowdRows(p, mate) {
+  const all = mate.crowd.map((q, i) => i === mate.you ? { ...q, score: p.score, me: true } : q);
+  if (p.mode === 'dupla') return [{ total: true, name: 'Turma', score: all.reduce((s, q) => s + q.score, 0) }, ...all.filter(q => !q.me)];
+  const out = q => q.how === 4 ? 2 : +(q.how === 2);
+  return all.sort((a, b) => out(a) - out(b) || b.score - a.score);
+}
+function drawCrowd(c, p, mate, x, y, w) {
+  const l = crowdRows(p, mate);
+  c.fillStyle = 'rgba(28,14,8,.72)'; c.fillRect(x, y, w, l.length * ROW_H + 3);
+  l.forEach((q, i) => {
+    const m = y + 1.5 + (i + 0.5) * ROW_H, gone = q.how === 1 || q.how === 2 || q.how === 4;
+    if (q.me) { c.fillStyle = 'rgba(232,184,58,.28)'; c.fillRect(x, m - ROW_H / 2, w, ROW_H); }
+    if (p.mode === 'duelo') painted(c, `${i + 1}`, x + 7, m, 9, '#ffd8a0');
+    if (!q.total) { c.globalAlpha = gone ? 0.45 : 1; face(c, q.pic, x + 13, m - 6.5, 13); c.globalAlpha = 1; }
+    const s = q.how === 1 ? 'caiu' : q.how === 2 ? 'apagou' : q.how === 4 ? 'saiu' : q.score.toLocaleString('pt-BR');
+    painted(c, q.name, x + (q.total ? 5 : 29), m, fitted(c, q.name, 9.5, q.total ? 32 : 34), q.total ? '#ffd36a' : gone ? '#a89a8a' : '#ffe6b0', 'left');
+    painted(c, s, x + w - 4, m, fitted(c, s, 9.5, q.total ? 56 : 31), q.total ? '#ffd36a' : gone ? '#e0705a' : '#ffecc4', 'right');
+  });
+}
+
 /* ------------------------------------------------ tudo junto */
 
 /** Escala e canto de cada conjunto. s: pontos da tela por ponto da folha de peças. */
@@ -282,7 +304,9 @@ export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = fal
       drawZe(c, p, x1 - 140, 17.5 + up, ZE, now);
       if (use) { plate(c, x1 - 107, 176 + up, 54, now, still); bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
     }
-    if (mate) drawMate(c, p, mate, x0 + 5, (tall() ? 275 : few ? 178 : 122) + up, 100);       // em pé, embaixo da letra e dos recados
+    const my = (tall() ? 275 : few ? 178 : 122) + up;       // em pé, embaixo da letra e dos recados
+    if (mate?.crowd) drawCrowd(c, p, mate, x0 + 5, my, 100);
+    else if (mate) drawMate(c, p, mate, x0 + 5, my, 100);
   }
   if (open < 1) shut(c, open);
   lintel(c);

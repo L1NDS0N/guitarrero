@@ -18,7 +18,7 @@ final class UprightCheck {
     private static Map<String, String> prefs(String... kv) { Map<String, String> m = new HashMap<>(); for (int i = 0; i < kv.length; i += 2) m.put(kv[i], kv[i + 1]); return m; }
     /** Toca num ponto da folha, a contar do meio dela para os lados e do alto da folha de 360. */
     private static void tap(Phone p, float dx, float y) { p.tap(p.vw / 2 + dx * p.g.zoom, (y + p.g.lift) * p.g.zoom); }
-    private static void turn(Phone p, float vw, float vh) { p.vw = vw; p.vh = vh; p.g.size(vw, vh); p.step(16); }
+    static void turn(Phone p, float vw, float vh) { p.vw = vw; p.vh = vh; p.g.size(vw, vh); p.step(16); }
 
     static void pins() throws Exception {
         for (float[] s : new float[][] {{440, 978}, {440, 782}, {440, 587}, {800, 360}, {640, 360}}) spots(s[0], s[1]);
@@ -62,7 +62,14 @@ final class UprightCheck {
                 if (down.get(i)[1] <= p.snd.pos) p.g.touch(down.remove(i)[0] + 1, 0, 0, 2); else p.g.touch(down.get(i)[0] + 1, q[0] + 40, q[1] + 6, 1);      // o dedo escorrega para o vizinho e continua na pista em que desceu
             }
             p.step(33);
-            if (!seen && p.snd.pos > 17000) { p.shot((up ? "em-pe-" : "pinos-") + lanes); seen = true; }
+            if (!seen && p.snd.pos > 17000) { p.shot((up ? "em-pe-" : "pinos-") + lanes); seen = true;
+                if (lanes == 5) {                               // placar da sala de oito, com a esteira larga
+                    Board.Mate m = p.g.board.mate = new Board.Mate();
+                    m.crowd = new Board.Mate[8];
+                    for (int i = 0; i < 8; i++) { Board.Mate q = m.crowd[i] = new Board.Mate(); q.name = i == 0 ? "Você" : "Mamulengo " + i; q.pic = "saci"; q.score = 13000 - 900 * i; q.how = i == 6 ? 1 : 0; }
+                    p.step(16); p.shot((up ? "em-pe-" : "pinos-") + "turma"); p.g.board.mate = null;
+                }
+            }
             if (!star && r.sp >= Rules.SP_MIN && !r.spOn) { if (up) { p.shot("em-pe-dale-" + lanes); p.tap(vw - Hud.DALE_X, vh - Hud.DALE_Y); } else p.tap(vw - 60, 90); must(r.spOn, "soltar o Star Power"); star = true; }
         }
         must(r.misses == 0 && r.hits == r.notes.length && star, lanes + " pistas: " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
@@ -201,6 +208,10 @@ final class UprightCheck {
             must(w.g.screen == Game.Screen.ROOM, "sala pública em pé: " + w.g.screen);
             w.shot("em-pe-sala-" + l.split("name").length);
         }
+        StringBuilder all = new StringBuilder(String.format(who, "Ana"));
+        for (int i = 2; i < 8; i++) all.append(",").append(String.format(who, "Mamulengo " + i));
+        w.g.net.inbox.add(new org.json.JSONObject("{\"t\":\"room\",\"room\":\"FOGO\",\"you\":0,\"key\":\"k\",\"phase\":\"sala\",\"open\":true,\"met\":true,\"three\":true,\"size\":8,\"sizes\":[2,3,4,6,8],\"song\":\"" + w.g.lib.songs.get(0).id + "\",\"mode\":\"duelo\",\"lanes\":3,\"players\":[" + all + "]}"));
+        w.step(16); must(w.g.roomSize() == 8, "sala de oito em pé"); w.shot("em-pe-sala-8");
         w.g.close();
         System.out.println("  ok   salas em pé: a lista, a pública e a de dois");
     }

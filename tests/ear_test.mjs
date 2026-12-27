@@ -84,6 +84,13 @@ export function check(out) {
   assert(lick.filter(([, x]) => x).length >= 26 && lick.every(([, x]) => !x || !(x[4] & x[4] - 1) && !x[1]), `solo no Difícil: ${lick.map(([, x]) => (x ? `${x[4]}${x[1] ? '~' : ''}` : '-')).join(' ')}`);
   assert(right >= pairs.length * 0.75, `a pista não segue a melodia: ${right} de ${pairs.length}`);
   assert(at_(1, 3).every(([, x]) => x?.[1] > 1200) && at_(0, 3).every(([, x]) => !x?.[1]), `longas: ${at_(1, 3).map(([, x]) => x?.[1])}; riff ${at_(0, 3).map(([, x]) => x?.[1])}`);
+  // Os momentos: o solo está onde a escadinha está, uma voz por cima dele o cancela, e a voz sozinha no lugar dos acordes é solo vocal
+  const when = q => (4 + q) * tune.beat * 1000, near = (got, a, b, what) => assert(got.length === 1 && Math.abs(got[0][0] - when(a)) < 1300 && Math.abs(got[0][1] - when(b)) < 1300, `${what}: ${JSON.stringify(got)}, e era ${when(a)} a ${when(b)}`);
+  const sing = (a, b) => Float32Array.from(solo, (_, i) => { const t = i * 1000 / 22050, x = i / 22050; let v = 0; if (t >= when(a) && t < when(b) && t % 1900 < 1500) for (let k = 1; k <= 8; k++) v += Math.sin(2 * Math.PI * k * (220 * x + 0.6 * Math.sin(2 * Math.PI * 5 * x))) / k; return v * 0.2; });
+  const acts = (guitarra, voz) => listen(guitarra.map((v, i) => v + voz[i]), { guitarra, voz, bateria: quiet, baixo: quiet }, ['guitarra'], 0).guitarra, hush = solo.map((v, i) => { const t = i * 1000 / 22050; return t >= when(8) && t < when(16) ? 0 : v; });
+  near(map.solos, 24, 32, 'solo de guitarra'); assert.deepStrictEqual(map.vocals, [], 'música sem voz');
+  assert.deepStrictEqual(acts(solo, sing(24, 32)).solos, [], 'com alguém cantando não é solo de guitarra');
+  near(acts(hush, sing(8, 16)).vocals, 8, 16, 'solo vocal'); assert.deepStrictEqual(acts(solo, sing(8, 16)).vocals, [], 'voz por cima dos acordes não é solo vocal');
   const { S, want } = band(126, 34), n = S.baixo.length, mix = new Float32Array(n);
   for (const v of Object.values(S)) for (let i = 0; i < n; i++) mix[i] += v[i] * 0.6;
   const files = Object.fromEntries(NETS.map(k => [k, read(`${at}${k}.net`)])), run = name => {

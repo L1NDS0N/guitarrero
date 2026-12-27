@@ -215,7 +215,9 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   case "$n" in DeviceMidi*) continue ;; esac
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
-bad=0; pids=()
-for k in ${CASO:-torneios marcas gestos limpeza editor disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+bad=0; pids=(); MANY=$(($(nproc) * 3))                    # todos de uma vez, os que correm em tempo real passavam fome e estouravam o prazo
+for k in ${CASO:-torneios marcas gestos limpeza editor disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!)
+  while [ "$(jobs -rp | wc -l)" -ge "$MANY" ]; do sleep 0.2; done
+done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

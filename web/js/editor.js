@@ -6,6 +6,7 @@ import { Desk } from './desk.js';
 import { aim, check, leap, since } from './edit.js';
 import * as snd from './sound.js';
 import { PARTS } from './band.js';
+import { Recorder } from './recorder.js';
 import { SUBJECTS, Tracks } from './tracks.js';
 import { both, partOf, partsOf, saveNotes, usePart, why } from './studio.js';
 import { RES, tickAt, timeAt } from './transcribe.js';
@@ -21,13 +22,14 @@ const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 6
 export class Editor {
   #on = false; #play = false; #from = 0; #finger = null; #b = {}; #job = 0; #strip = null; #stale = true; #busy = false; #told = '';
   /**
-   * home: box (a seção), names (dificuldades), lead(), offset() atraso do som, records(ficha) tem recorde?, saved(id, o que mudou na ficha),
+   * home: box (a seção), names (dificuldades), lanes() com quantas cordas se joga, lead(), offset() atraso do som, records(ficha) tem recorde?, saved(id, o que mudou na ficha),
    * test(chart, dificuldade, ms de onde sai) joga dali e depois chama back(texto), close(aviso) volta à lista, lrc(ficha) letra da internet.
    */
   constructor(home) {
     this.home = home; this.desk = null; this.at = 0; this.rate = 0;
     this.tracks = new Tracks(this, { ask: (...l) => this.#ask(...l), edit: go => this.#edit(go), halt: () => this.#halt(), say: t => this.#draw(t), play: () => this.play(), lead: () => home.lead(), lrc: s => home.lrc(s),
       go: ms => this.#jump(tickAt(this.desk.doc.beats, ms)), song: () => this.song });
+    this.rec = new Recorder(this, { ask: (...l) => this.#ask(...l), edit: go => this.#edit(go), halt: () => this.#halt(), say: t => this.#draw(t), play: () => this.play(), roll: ms => this.#roll(ms), lanes: () => home.lanes() });
     this.#build();
   }
 
@@ -109,16 +111,21 @@ export class Editor {
 
   play() {
     if (!this.desk) return;
-    if (this.#halt()) { if (!this.#seen()) this.#here(); this.#draw(); return this.tracks.over(); }
+    if (this.#halt()) { if (!this.#seen()) this.#here(); this.#draw(); this.tracks.over(); return this.rec.over(); }
     if (this.at >= this.desk.end) this.at = 0;
+    this.#roll(timeAt(this.desk.doc.beats, this.at));
+  }
+  // A música sai de ms, e o risco, de at
+  #roll(ms) {
     this.#from = this.at; this.#play = true;
-    snd.start(Math.max(0, timeAt(this.desk.doc.beats, this.at) + this.home.offset()), 0, RATES[this.rate]);
+    snd.start(Math.max(0, ms + this.#late), 0, RATES[this.rate]);
     this.#draw();
   }
+  get #late() { return this.home.offset() * RATES[this.rate]; }      // o atraso é do aparelho: com a música devagar, vale menos dela
   #halt() {
     if (!this.#play) return false;
     this.#play = false;
-    this.tracks.idle();
+    this.tracks.idle(); this.rec.idle();
     snd.stop();
     this.#draw();
     return true;
@@ -133,7 +140,7 @@ export class Editor {
   bar(by) { if (!this.desk) return; this.#jump(leap(this.desk.doc.bars, Math.round(this.at), by)); this.#pick(); this.#draw(); }
   #pick() { const { desk } = this; if (desk.mode) desk.spot(this.at, 0); else desk.tick = Math.round(this.at); }
   /** Que instante da música se ouve agora, em ms: na marcação. */
-  now() { return Math.max(0, Math.round(snd.position() - this.home.offset())); }
+  now() { return Math.max(0, Math.round(snd.position() - this.#late)); }
   #bar(tick) { return Math.max(1, this.desk.doc.bars.filter(x => x * RES <= tick).length); }
   slow() { this.rate = (this.rate + 1) % RATES.length; this.#again(); this.#draw(); }
 
@@ -218,24 +225,24 @@ export class Editor {
     who.append(this.#b.name = el('b'), this.#b.time = el('span'));
     this.#b.box = el('dialog', '', 'papel'); this.#b.box.id = 'editor-caixa';
     box.append(
-      row(b('leave', 'Voltar', 'Voltar às Minhas Músicas (Esc)', () => this.leave()), who, b('undo', 'Desfazer', 'Desfazer (Ctrl+Z)', () => this.#edit(d => d.undo())), b('redo', 'Refazer', 'Refazer (Ctrl+Y)', () => this.#edit(d => d.redo())),
+      this.#b.top = row(b('leave', 'Voltar', 'Voltar às Minhas Músicas (Esc)', () => this.leave()), who, b('undo', 'Desfazer', 'Desfazer (Ctrl+Z)', () => this.#edit(d => d.undo())), b('redo', 'Refazer', 'Refazer (Ctrl+Y)', () => this.#edit(d => d.redo())),
         b('test', 'Testar daqui', 'Testar daqui: jogar a partir deste ponto (T)', () => this.test()), b('save', 'Salvar', 'Salvar (Ctrl+S)', () => this.save())),
-      c, say,
-      row(b('prev', '‹ Compasso', 'Voltar 1 compasso (Page Up)', () => this.bar(-1)), b('play', 'Tocar', 'Tocar (Espaço)', () => this.play()), b('next', 'Compasso ›', 'Avançar 1 compasso (Page Down)', () => this.bar(1)),
+      this.#b.taping = row(this.#b.where = el('b'), b('stop', 'Parar', 'Parar de gravar (Espaço)', () => this.play())), c, say,
+      this.#b.song = row(b('prev', '‹ Compasso', 'Voltar 1 compasso (Page Up)', () => this.bar(-1)), b('play', 'Tocar', 'Tocar (Espaço)', () => this.play()), b('next', 'Compasso ›', 'Avançar 1 compasso (Page Down)', () => this.bar(1)),
         b('rate', '', 'Velocidade do som (V)', () => this.slow()), b('grid', '', 'Prender na batida (G)', () => this.desk && this.#grid()), b('what', 'Notas', 'Assunto: notas, acordes, letra ou batidas (A)', () => this.desk && this.#subject()), b('level', '', 'Dificuldade (D)', () => this.desk && this.#levels())),
       this.#b.strings = row(b('erase', 'Tirar', 'Tirar a nota (Delete)', () => this.#edit(d => d.erase())), b('left', '‹ Mover', 'Mover a nota para antes (Shift e seta)', () => this.#edit(d => d.nudge(-1))), b('right', 'Mover ›', 'Mover a nota para depois (Shift e seta)', () => this.#edit(d => d.nudge(1))),
         b('up', 'Subir', 'Mover a nota para a corda de cima (Shift e seta)', () => this.#edit(d => d.nudge(0, -1))), b('down', 'Descer', 'Mover a nota para a corda de baixo (Shift e seta)', () => this.#edit(d => d.nudge(0, 1))),
         b('less', 'Encurtar', 'Encurtar a nota (tecla menos)', () => this.#edit(d => d.grow(-1))), b('more', 'Esticar', 'Esticar a nota (tecla mais)', () => this.#edit(d => d.grow(1))),
-        b('clip', 'Copiar', 'Copiar e colar compassos (Ctrl+C e Ctrl+V)', () => this.desk && this.#clip())),
-      ...this.tracks.build(b, row), this.#b.box);
+        b('clip', 'Copiar', 'Copiar e colar compassos (Ctrl+C e Ctrl+V)', () => this.desk && this.#clip()), b('record', 'Gravar', 'Gravar tocando (R)', () => this.desk && this.rec.begin())),
+      ...this.tracks.build(b, row), this.#b.pads = this.rec.build(), this.#b.box);
     c.addEventListener('pointerdown', e => this.#down(e));
     c.addEventListener('pointermove', e => this.#move(e));
     c.addEventListener('pointerup', e => this.#up(e));
     c.addEventListener('pointercancel', e => { if (this.#finger?.id === e.pointerId) { this.#finger = null; if (this.desk) this.desk.live = null; this.#draw(); } });
-    c.addEventListener('wheel', e => { if (!this.desk) return; e.preventDefault(); this.#halt(); this.#jump(this.#beyond(this.at, e.deltaX || e.deltaY)); }, { passive: false });
+    c.addEventListener('wheel', e => { if (!this.desk || this.rec.on) return; e.preventDefault(); this.#halt(); this.#jump(this.#beyond(this.at, e.deltaX || e.deltaY)); }, { passive: false });
     addEventListener('keydown', e => this.#key(e));
     addEventListener('beforeunload', e => { if (this.dirty) e.preventDefault(); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.#halt(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.#halt()) this.rec.over(); });
   }
   /** Botões e textos conforme o que está escolhido. text: aviso; some no gesto seguinte. */
   #draw(text) {
@@ -243,9 +250,10 @@ export class Editor {
     const { desk } = this, b = this.#b, n = desk?.note;
     b.name.textContent = this.song ? this.song.title + (partsOf(this.song).length > 1 ? `, ${PARTS[partOf(this.song)].toLowerCase()}` : '') : '';
     b.name.append(this.dirty ? ' *' : '');
+    b.top.hidden = b.song.hidden = this.rec.on; b.taping.hidden = b.pads.hidden = !this.rec.on;
     b.save.classList.toggle('principal', this.dirty);
     for (const k in b) if (b[k].dataset?.ed) b[k].disabled = !desk && k !== 'leave';
-    b.strings.hidden = !!desk?.mode; this.tracks.draw(desk);
+    b.strings.hidden = !!desk?.mode || this.rec.on; this.tracks.draw(desk);
     if (text !== undefined) this.#told = text; else if (desk && this.#told !== HINT) this.#told = '';
     if (!desk) { b.say.textContent = this.#told; return; }
     b.undo.disabled = !desk.past.length; b.redo.disabled = !desk.future.length;
@@ -273,7 +281,7 @@ export class Editor {
   // A ponta de esticar da nota escolhida, na corda escolhida
   #grip(n) { return this.#x(n[0] + n[1]) + HOLD; }
   #down(e) {
-    if (!this.desk || this.#finger || e.button > 0) return;
+    if (!this.desk || this.#finger || this.rec.on || e.button > 0) return;
     const [x, y] = this.#place(e);
     if (this.tracks.busy && y <= this.h - MAP) return this.tracks.tap();
     const { mode } = this.desk, n = mode ? null : this.desk.note, lane = this.#lane(y), f = this.#finger = { id: e.pointerId, x, y, at: this.at, how: 'pan', far: false };
@@ -312,6 +320,7 @@ export class Editor {
 
   #key(e) {
     if (!this.#on || document.querySelector('dialog[open]')) return;
+    if (this.rec.on) return this.rec.key(e);
     const k = e.key, ctrl = e.ctrlKey || e.metaKey, line = document.activeElement === this.#b.line || document.activeElement === document.body, go = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k];
     let act;
     const { mode = 0 } = this.desk ?? {}, side = by => () => this.#edit(d => d.push(by));
@@ -330,7 +339,7 @@ export class Editor {
     else if (/^[1-5]$/.test(k)) act = () => this.#flip(k - 1);
     else act = { Enter: () => this.#flip(), ' ': () => this.play(), Delete: () => this.#edit(d => d.erase()), Backspace: () => this.#edit(d => d.erase()), '+': () => this.#edit(d => d.grow(1)), '=': () => this.#edit(d => d.grow(1)), '-': () => this.#edit(d => d.grow(-1)),
       PageUp: () => this.bar(-1), PageDown: () => this.bar(1), Home: () => this.#leap(0), End: () => this.#leap(this.desk?.end), a: () => this.#b.what.click(), Escape: () => this.leave(),
-      g: () => this.#b.grid.click(), d: () => this.#b.level.click(), v: () => this.slow(), t: () => this.test() }[k.length === 1 ? k.toLowerCase() : k];
+      g: () => this.#b.grid.click(), d: () => this.#b.level.click(), v: () => this.slow(), t: () => this.test(), r: () => this.rec.begin() }[k.length === 1 ? k.toLowerCase() : k];
     if (!act) return;
     e.preventDefault();
     if (this.desk || k === 'Escape') act();
@@ -351,8 +360,9 @@ export class Editor {
     }
     best?.focus();
   }
-  /** Botões do controle que desceram agora (ordem padrão): A põe ou tira, X desfaz, Y e Start tocam, L1 e R1 encurtam e esticam, L2 e R2 andam um compasso, B volta. */
-  pad(down) {
+  /** Botões do controle que desceram agora, e os que estão seguros (ordem padrão): A põe ou tira, X desfaz, Y e Start tocam, L1 e R1 encurtam e esticam, L2 e R2 andam um compasso, B volta. */
+  pad(down, held) {
+    if (this.rec.on) return this.rec.pad(down, held);
     if (!down || !this.#on) return;
     const line = document.activeElement === this.#b.line || document.activeElement === document.body, hit = b => down >> b & 1;
     if (this.tracks.busy && (down & 0xff) && !hit(3)) return hit(1) ? this.play() : this.tracks.tap();
@@ -378,10 +388,11 @@ export class Editor {
     if (line.width !== Math.round(w * k) || line.height !== Math.round(h * k)) { line.width = Math.round(w * k); line.height = Math.round(h * k); this.#stale = true; }
     this.w = w; this.h = h; this.lane = (h - RULER - MAP) / 5;
     if (this.#play) {
-      this.at = Math.max(this.#from, tickAt(desk.doc.beats, snd.position() - this.home.offset()));
-      if (this.at >= desk.end || !snd.running()) { this.#halt(); this.tracks.over(); }
+      this.at = Math.max(this.#from, tickAt(desk.doc.beats, snd.position() - this.#late));
+      if (this.at >= desk.end || !snd.running()) { this.#halt(); this.tracks.over(); this.rec.over(); }
       this.#stale = true;
     }
+    if (this.rec.on) { this.rec.frame(RGB); this.#b.where.textContent = `Gravando, compasso ${this.#bar(this.at)}`; }
     if (!this.#stale) return;
     this.#stale = false;
     const c = line.getContext('2d');
@@ -393,6 +404,7 @@ export class Editor {
     this.#map(c);
     c.fillStyle = '#ff9a3c'; c.fillRect(w * HEAD - 1, 0, 2, h - MAP);
     c.beginPath(); c.moveTo(w * HEAD - 7, 0); c.lineTo(w * HEAD + 7, 0); c.lineTo(w * HEAD, 9); c.fill();
+    if (this.rec.on) this.rec.count(c, w / 2, h / 2);
   }
   // Riscos de compasso, batida e grade
   #lines(c) {
@@ -426,7 +438,7 @@ export class Editor {
     c.textAlign = 'left';
   }
   #lanes(c) {
-    const { desk, w } = this, { doc } = desk.shown, size = Math.min(this.lane * 1.02, 58), mid = l => RULER + (l + 0.5) * this.lane, sel = desk.note;
+    const { desk, w } = this, { doc } = desk.shown, size = Math.min(this.lane * 1.02, 58), mid = l => RULER + (l + 0.5) * this.lane, sel = this.rec.on ? null : desk.note;
     for (const n of doc.notes[desk.d]) {
       const x = this.#x(n[0]), tail = this.#x(n[0] + n[1]), lit = this.#play && x <= w * HEAD && x > w * HEAD - 14;
       if (tail < -40 || x > w + 40) continue;
@@ -436,6 +448,7 @@ export class Editor {
         spr(c, `PAD${lit ? '_ON' : ''}${l}`, x - size / 2, mid(l) - size / 2, size, size);
       }
     }
+    if (this.rec.on) return;
     const l = desk.shown.lane, x = this.#x(desk.shown.tick);
     if (!desk.on) {                                         // a escolha sem nota: a casa onde ela entraria
       c.strokeStyle = '#ffe9c0'; c.lineWidth = 2; c.setLineDash([5, 4]);

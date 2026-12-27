@@ -3,7 +3,7 @@ import { sideOf, swipe, Curl, HOLD } from './thumbs.js';
 export const KEYS = { 2: ['KeyF', 'KeyJ'], 3: ['KeyD', 'KeyF', 'KeyJ'], 4: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'], 5: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK'],
   6: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL'] };
 // L2 6, L1 4, R1 5, R2 7, X 0, Quadrado 2: a mesma ordem do PS1
-const PAD = { 2: [4, 5], 3: [6, 4, 5], 4: [6, 4, 5, 7], 5: [6, 4, 5, 7, 0], 6: [6, 4, 5, 7, 0, 2] };
+export const PAD = { 2: [4, 5], 3: [6, 4, 5], 4: [6, 4, 5, 7], 5: [6, 4, 5, 7, 0], 6: [6, 4, 5, 7, 0, 2] };
 
 export class Input {
   constructor() {

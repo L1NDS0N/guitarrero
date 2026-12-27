@@ -150,6 +150,14 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium && npm ci --prefix server
       - name: Web e Android na mesma sala
         run: node tests/web_e2e.cjs --android
+      - name: Fotos da mão no log
+        if: always()
+        run: |
+          python3 -m pip install -q --break-system-packages pillow
+          for f in build/shots/web/mao-*.png; do
+            echo "FOTO $(basename "$f" .png)"
+            python3 -c "import sys, base64, io; from PIL import Image; i = Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((800, 800)); b = io.BytesIO(); i.save(b, 'JPEG', quality=75); print(base64.encodebytes(b.getvalue()).decode())" "$f" || true
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: apk

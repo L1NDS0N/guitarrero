@@ -370,7 +370,7 @@ const cases = {
     for (const l of [0, 1, 2, 3, 4, 5]) await learn(l, 3);
     for (const [w, h, n] of [[844, 390, 'deitado'], [640, 360, 'pequeno'], [390, 844, 'em-pe'], [360, 640, 'pequeno-em-pe']]) {
       await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await shot(p, `libras-${n}`);
-      assert(await p.evaluate(() => { const d = document.querySelector('#mao'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth + 1; }), `escolinha não cabe em ${w}x${h}`);
+      assert(await p.evaluate(() => { const d = document.querySelector('#mao'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth + 1 && ['canvas', '.licao', '.mao-recado'].every(q => d.querySelector(q).getBoundingClientRect().bottom <= r.bottom); }), `escolinha não cabe em ${w}x${h}`);
     }
     await p.setViewportSize({ width: 1280, height: 720 });
     await p.locator('#mao').getByRole('button', { name: 'Pinça' }).click();
@@ -2007,6 +2007,10 @@ const online = {
     await p.evaluate(() => hand.hold(1));
     await p.locator('.mao-pinos span.aceso').waitFor({ timeout: 8000 }); await shot(p, 'mao-aplicativo');
     assert(await p.evaluate(() => { const b = document.querySelector('.papel'); return b.scrollHeight <= b.clientHeight + 1; }), 'a tela de ajuste rola num celular deitado');
+    await p.click('text=Libras'); await p.evaluate(() => hand.letter(0));
+    await p.waitForFunction(() => /Certo|Isso/.test(document.querySelector('.mao-recado').textContent), null, { timeout: 8000 }); await shot(p, 'mao-aplicativo-libras');
+    assert(await p.evaluate(() => { const b = document.querySelector('.papel'); return b.scrollHeight <= b.clientHeight + 1; }), 'a escolinha rola num celular deitado');
+    await p.click('text=Pinça');
     await p.evaluate(() => { hand.want = () => null; run({ k: 'tocar', n: 1, lanes: 5, fix: 0 }); });
     const ready = await heard('aberta');
     assert(ready.ok && ready.lag >= 30 && ready.lag <= 260, JSON.stringify(ready));

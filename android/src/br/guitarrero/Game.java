@@ -1073,10 +1073,11 @@ final class Game implements Rules.Events {
     private void visit() {
         String[] to = visiting.split(" ");
         visiting = null;
-        if (room != null || match || screen == Screen.LOADING || screen == Screen.PLAY || screen == Screen.PAUSE || screen == Screen.END || screen == Screen.INTRO || screen == Screen.TRAIN) return;       // não larga o que a pessoa fazia
+        if (room != null || match || screen == Screen.LOADING || screen == Screen.PLAY || screen == Screen.PAUSE || screen == Screen.END || screen == Screen.INTRO || screen == Screen.TRAIN || screen == Screen.EDITOR) return;       // não larga o que a pessoa fazia
         if (to[0].equals("versao")) { openAbout(); return; }
-        if (!to[0].matches("estudio|notas|instrumento")) return;
+        if (!to[0].matches("estudio|notas|instrumento|disco")) return;
         openStudio();
+        if (to[0].equals("disco")) { disc.open(); return; }
         for (Studio.Item x : studio.list()) if (to.length > 1 && x.id.equals(to[1])) { mine = x; if (to[0].equals("notas")) redo.of = x; else parts.of = x; }
         page = Math.max(0, studio.list().indexOf(mine)) / 5;
     }

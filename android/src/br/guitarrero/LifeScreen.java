@@ -84,6 +84,14 @@ final class LifeScreen {
         news = prize.earn(life, table, day);
         g.host.save("life", life.toString()); g.host.save("last", Life.text(last)); g.host.save("prize", prize.toString());
     }
+    /** Prêmios de torneio: guarda e devolve o nome dos adornos que eles soltaram; nada, se já eram da pessoa. */
+    List<String> award(String... ids) {
+        List<String> l = new ArrayList<>();
+        Prize.News n = prize.award(table, ids);
+        for (Prize.Mark m : n.got) for (Prize.Worn w : table.worn) if (w.by.equals(m.id)) l.add(w.name);
+        if (n.any()) g.host.save("prize", prize.toString());
+        return l;
+    }
     boolean fresh() { return news != null && news.any(); }
 
     void drawEnd(float vw, Rules r, Library.Song song, String title, boolean record, long old, String place, String level) {

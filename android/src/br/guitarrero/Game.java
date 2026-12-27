@@ -375,11 +375,12 @@ final class Game implements Rules.Events {
         if (kind == 3) { fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
         usePad = sticky = false;
         focus = -1;
-        if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + Board.TALK_X, y - Board.TALK_Y) < 26) { talkId = id; talk.finger(true, frameT); return; }
-        if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + Board.TALK_X, y - Board.MASK_Y) < 23) { talk.next(); return; }
+        if (kind == 0 && screen == Screen.PLAY && memes.tap(x, y)) return;      // antes da voz: a listinha aberta fica por cima dela
+        int[] v = Board.voice(vw);
+        if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + v[0], y - v[1]) < v[3] + 5) { talkId = id; talk.finger(true, frameT); return; }
+        if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + v[0], y - v[2]) < v[3] + 2) { talk.next(); return; }
         if (kind == 0 && screen == Screen.PLAY && stands.tap(x, y, frameT)) return;
         if (kind == 0 && screen == Screen.PLAY && plate(x, y)) { flip = true; return; }
-        if (kind == 0 && screen == Screen.PLAY && memes.tap(x, y)) return;
         if (id == talkId) { if (kind == 2) { talkId = -1; talk.finger(false, frameT); } return; }
         if (screen == Screen.TRAIN && kind == 0 && x > vw - 124 && y < 60) { keys.add(Key.START); return; }
         if (onBoard()) {

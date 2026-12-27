@@ -19,7 +19,9 @@ final class Board {
     static final class Mate { String name = "", pic = ""; java.util.List<String> wear = java.util.Collections.emptyList(); boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = ""; Rival rival;
         Mate[] crowd; int you, how; }                       // crowd: sala com mais de duas pessoas, todas, na ordem do servidor; how: 0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu
     Boolean talk;                                           // botão de falar: null some; true, falando
-    static final int TALK_X = 167, TALK_Y = 77, MASK_Y = 123;            // a contar da direita, ao lado do trapézio; embaixo, o filtro da voz
+    /** Falar e, embaixo, o filtro da voz: x a contar da direita, y dos dois e raio. Em tela estreita o músico da outra pessoa está ali: vão para a coluna do botão de memes, um acima e o outro abaixo do DALE. */
+    static int[] voice(float vw) { return vw < 776 ? NARROW : ROOMY; }
+    private static final int[] ROOMY = {167, 77, 123, 21}, NARROW = {114, 111, 168, 16};
     String mask = "";                                       // rosto do filtro de agora
     Mate mate;
     Duo duo;                                                // os dois músicos da sala de duas pessoas; null fora dela
@@ -351,7 +353,7 @@ final class Board {
         if (duo != null && fall > 0) duo.draw(a, hud, touch, fall, vw);
         if (!words) return;
         controls(p, now, touch);                            // por cima da cortina
-        if (talk != null) { a.circle(vw - TALK_X, TALK_Y, 21, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", vw - TALK_X, TALK_Y, 13, Art.CREAM, 0, false, false); a.face(mask, vw - TALK_X - 19, MASK_Y - 19, 38); }
+        if (talk != null) { int[] v = voice(vw); float r = v[3] - 2; a.circle(vw - v[0], v[1], v[3], talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", vw - v[0], v[1], 13, Art.CREAM, 0, false, false); a.face(mask, vw - v[0] - r, v[2] - r, r * 2); }
         words(p, now, t, touch);
     }
 

@@ -98,21 +98,21 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 `dist/guitarrero.apk` tem menos de 4 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
 (1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power,
 ou sacuda o aparelho, ou aperte os dois botões de volume juntos. Numa nota longa, incline o aparelho para os lados (ou use o manche) e a corda ondula.
-Dá também para tocar com guitarrinha de videogame e, do Android 6 em diante, com teclado ou bateria MIDI no USB: em **Opções > Configurar controle**,
+Dá também para tocar com guitarrinha de videogame e, do Android 6 em diante, com teclado ou bateria MIDI no USB: em **Opções > Controle > Configurar controle**,
 aperte cada cor na ordem pedida, e o jogo guarda o mapa de cada aparelho. As guitarras com fio de Xbox 360 (X-plorer e Rock Band) já vêm prontas. Não precisa palhetar;
 incline a guitarra ou aperte Select para o Star Power.
 O menu e o quintal são os do PS1, com os desenhos em alta: a turma é de mamulengo, em madeira talhada e pendurada em cordinhas. A música de fábrica, Na Gruta do Rei da Montanha (Grieg, 1875), vai no APK, num arranjo da casa. O app avisa quando sai
 versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
-Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
+Os ajustes ficam em **Opções**, no menu ou na pausa, por assunto: Jogo, Tela, Som, Salas, Controle e Aparelho. Um toque no valor já muda; no nome, aparece o que ele faz.
 
 ### Tocar com a mão
-Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções**, escolha **Tocar com a mão** e ligue a câmera.
+Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções > Controle**, escolha **Tocar com a mão** e ligue a câmera.
 Encoste o polegar num dedo. Do meio da esteira para fora, o indicador, o médio e o anelar da mão esquerda tocam amarelo, vermelho e verde; os da direita, azul, laranja e, com seis cordas, roxo.
 Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. A mão é lida no próprio aparelho, pelo
 [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixado na primeira vez (17 MB): a imagem não é gravada nem enviada.
 
 ### Afinar a voz
-Em teste, **Opções > Afinar a voz** mostra a nota que você canta, ao vivo, e mede com estalos o atraso do microfone. É o começo do canto. O microfone só liga no seu toque, desliga ao sair, e nada é gravado nem enviado.
+Em teste, **Opções > Som > Afinar a voz** mostra a nota que você canta, ao vivo, e mede com estalos o atraso do microfone. É o começo do canto. O microfone só liga no seu toque, desliga ao sair, e nada é gravado nem enviado.
 
 | No celular, com os dois polegares | Sala na mesma Wi-Fi |
 |---|---|

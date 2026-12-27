@@ -131,7 +131,7 @@ def _widths(notes, tempo):
                     (n[2] for n in chart_reducer.six(notes, tempo))))
 
 
-CHORD = re.compile(r'E "chord ([A-G][b#]?(?:m7|m|7M|7|dim)?)"')
+CHORD = re.compile(r'E "chord ([A-G][b#]?(?:m7|m|7M|7|5|dim)?)"')
 
 
 def parse(path, extra_delay_ms=0, shift_ms=0):

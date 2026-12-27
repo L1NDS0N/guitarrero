@@ -129,13 +129,24 @@ public final class Check {
         volatile boolean offline;                             // sem internet para baixar o separador
         final List<String> heard = new ArrayList<>();
         public Studio.Decoder decoder() { return new Studio.Decoder() { // de mentira: o arquivo já é PCM, e cada instrumento sai com as notas da banda toda; voz, com nada
-            public Map<String, JSONObject> band(File f, List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
+            public Map<String, JSONObject> band(File f, List<String> want, JSONObject was, Studio.Says p) throws IOException, Transcriber.Refused {
                 heard.addAll(want);
                 if (offline) return null;
                 Transcriber.Mono m = decode(f, v -> p.at(v * 0.6f, "Separando os instrumentos"));
                 Map<String, JSONObject> all = new HashMap<>();
-                for (String k : want) if (!k.equals("voz")) all.put(k, Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD));
+                try {
+                    for (String k : want) if (!k.equals("voz")) all.put(k, tuned(Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")), was).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD));
+                } catch (org.json.JSONException e) { throw new IOException(e); }
                 return all;
+            }
+            // Como cifra.js: diz que os acordes são dele e mantém os que a pessoa corrigiu, aqui os de nome diferente na mesma hora
+            private JSONObject tuned(JSONObject c, JSONObject was) {
+                JSONArray l = c.getJSONArray("chords"), old = was == null ? new JSONArray() : was.getJSONArray("chords"), mended = new JSONArray();
+                for (int i = 0; i < l.length(); i++) for (int j = 0; j < old.length(); j++) if (old.getJSONArray(j).getInt(0) == l.getJSONArray(i).getInt(0) && !old.getJSONArray(j).getString(1).equals(l.getJSONArray(i).getString(1))) {
+                    l.getJSONArray(i).put(1, old.getJSONArray(j).getString(1)); mended.put(l.getJSONArray(i).getInt(0));
+                }
+                if (mended.length() > 0) c.put("mended", mended);
+                return c.put("cifra", Studio.CIFRA);
             }
             public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { while (holdPcm) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); } DiscCheck.pcm(f, p, to); }
             public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused {

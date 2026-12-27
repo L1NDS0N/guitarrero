@@ -35,6 +35,7 @@ import { Maos, drawHands, able as sees } from './maos.js';
 import { Vida } from './vida.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
+import { Torneio } from './torneio.js';
 import { cleanScreen } from './clean.js';
 import { Motion } from './motion.js';
 import { drawCue } from './cue.js';
@@ -61,7 +62,8 @@ let vida = null, intro = null, tips = null, heard = false;               // hear
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
 let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let records = null;                                         // marcas de cada música, minhas e da turma, e o ranking
-let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
+let attempt = null;                                            // tentativa do torneio da semana em andamento: { id, song, diff, lanes }
+let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, cups = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
 /* ------------------------------------------------ telas */
 
@@ -171,7 +173,7 @@ function walk(dx, dy) {
     const key = now?.id.startsWith('op-') ? now.id.slice(3) : 'diff', id = now?.dataset?.id;
     adjust(key, dx);
     if (id) $(`[data-id="${id}"]`)?.focus({ preventScroll: true });
-  } else (dx > 0 ? $('#abrir-vida') : list[0]).focus();     // o rosto fica no canto, à direita
+  } else (dx > 0 ? $('#abrir-vida') : i >= 0 && $('#abrir-torneio').offsetParent ? $('#abrir-torneio') : list[0]).focus();     // o rosto fica no canto, à direita; os torneios, à esquerda
 }
 function back() { if (screen === 'musicas') { maos?.close(); show('menu'); } }
 const onMenu = () => (screen === 'menu' || screen === 'musicas') && !document.querySelector('dialog[open]');
@@ -237,7 +239,7 @@ async function load(song) {
     return true;
   } catch (e) {
     loading = null;
-    if (e.name === 'AbortError') { show(room ? 'sala' : 'musicas'); return false; }
+    if (e.name === 'AbortError') { if (screen === 'carregando') show(room ? 'sala' : 'musicas'); return false; }
     $('#carga-erro').hidden = false;
     $('#carga-erro').textContent = song.own ? 'Este navegador apagou a música. Ponha o arquivo de novo.' : 'A música não chegou. Confira a internet e tente de novo.';
     return false;
@@ -326,10 +328,10 @@ function tellWay() {
 let trial = null;                                           // teste do editor: { diff, start, end, sel }, dali em diante e sem recorde
 function restart(how = AGAIN) {
   skipped = ending = null;
-  const lanes = match?.lanes ?? opt.lanes;
-  if (trial) byHand = false;
+  const set = match ?? attempt, lanes = set?.lanes ?? opt.lanes;
+  if (attempt || trial) byHand = false;
   air = byHand ? maos.play(lanes) : null;
-  play = new Play(chart, match?.diff ?? trial?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: byHand ? { split: true, air: true } : gestures(), on: (ev, x) => {
+  play = new Play(chart, set?.diff ?? trial?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: byHand ? { split: true, air: true } : gestures(), on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.star();
@@ -351,13 +353,13 @@ function restart(how = AGAIN) {
     const wait = match.at - net.now() - snd.latency();
     snd.start(Math.max(0, 80 - wait), wait);
   } else snd.start(trial?.start ?? 0, trial ? 0 : entry.pre);
-  if (!match && ranked()) net.send({ t: 'begin', song: sel.id, diff: opt.diff, lanes });
+  if (!match && !attempt && ranked()) net.send({ t: 'begin', song: sel.id, diff: opt.diff, lanes });
   show('jogo');
 }
 
 let pausedAt = 0;
 function pause(why) {
-  if (screen !== 'jogo' || match || ending) return;
+  if (screen !== 'jogo' || match || attempt || ending) return;
   feel.stop();
   pausedAt = Math.max(0, snd.position());
   snd.stop();
@@ -422,6 +424,7 @@ function finish(failed) {
   vida.drawEnd({ who: $('#fim-quem'), more: $('#fim-mais'), gains: $('#fim-ganhos') }, got, play.lanes);
   if (!failed) snd.done(play.hits === play.notes.length);
   if (match) return netEnd(failed);
+  if (attempt) return attemptEnd(failed);
   heard ||= !!tune.own && !!chart.chords?.length;
   $('#fim-dados').hidden = false;
   $('#fim-dupla').replaceChildren();
@@ -515,7 +518,7 @@ function frame(t) {
       if (play.stick && play.armed?.pull) for (const v of input.tilt) swipes |= aimed(play.armed.pull, ...v);
     }
     if (ending) return drawEnd(t);
-    if (!snd.running() && !match) return pause();
+    if (!snd.running() && !match && !attempt) return pause();
     const st = { ...stageAt(entry, now, skipped), calm: opt.calm };
     document.body.toggleAttribute('data-entrada', !st.words);
     if (st.plaza && st.e < OPENS && (down || cmds.some(k => k === 'star'))) {     // pular: direto à cortina abrindo; o toque não vale como nota
@@ -535,7 +538,7 @@ function frame(t) {
     chart.barSet ??= new Set(chart.bars);
     feel.step(bi, chart.beats[bi], chart.barSet.has(bi), now, play);
     const glow = play.spOn ? [90, 190, 255] : boardColor(mended, now)?.split(',').map(Number) ?? [255, 170, 60];
-    const len = (match?.song ?? sel).length_ms;
+    const len = (match?.song ?? attempt?.song ?? sel).length_ms;
     if (st.plaza < 1) {
       drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
@@ -549,6 +552,7 @@ function frame(t) {
     if (st.dark) drawDark(c, st.dark);
     if (air && st.plaza < 1) handFrame();
     if (match) netFrame(t, cmds.includes('pause'));
+    else if (attempt && cmds.includes('pause')) attemptQuit(t);
     if (screen !== 'jogo') return;
     if (play.failed) close(true);
     else if (heard >= Math.min(len - 300, trial?.end ?? Infinity)) close(false);
@@ -576,7 +580,7 @@ function drawEnd(t) {
 const ranked = () => net?.open && opt.name && !byHand && !sel?.own && (!auto || local);
 const result = failed => ({ score: play.score, hits: play.hits, misses: play.misses, best: play.best, failed });
 const node = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
-function warn(text) { $('#online-aviso').textContent = $('#salas-aviso').textContent = $('#sala-aviso').textContent = text; }
+function warn(text) { $('#online-aviso').textContent = $('#salas-aviso').textContent = $('#sala-aviso').textContent = $('#torneio-aviso').textContent = text; }
 
 function netFrame(t, quit) {
   // Pela ligação direta, 20 vezes por segundo; o servidor recebe sempre, e mais vezes quando é o único caminho
@@ -611,26 +615,72 @@ function mateState(m) {
   if (m.n === undefined) m = { ...m, n: ghost.n + 1, at: Math.round(snd.position()) - (match?.off ?? 0) };        // servidor antigo ou sala da mesma Wi-Fi
   if (ghost.push(m)) Object.assign(mate, { mult: m.mult, combo: m.combo, rock: m.rock });
 }
-function leaveRoom() { net?.leave(); voice?.room(null); block?.update(null); room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu'); }
+function leaveRoom() {
+  if (room?.cup) { room = match = mate = net.room = null; snd.stop(); loading?.abort(); snd.ambience(true); return cups.leave(); }      // sair da partida é desistir do torneio
+  net?.leave(); voice?.room(null); block?.update(null); room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu');
+}
+
+/* Tentativa do torneio da semana: a partida de sempre, sozinha, sem pausa. O fim vai para o servidor, que diz o que valeu. */
+async function attemptPlay(m) {
+  const song = cat.songs.find(s => s.id === m.song), me = attempt = { ...m, song };
+  if (!song || !cups.on) { attemptStop(); return warn(song ? '' : 'Esta versão do jogo não tem a música do torneio. Atualize a página.'); }
+  quitAt = 0;
+  if (await load(song) && attempt === me) restart(FULL);
+}
+function attemptQuit(t) {
+  if (t - quitAt >= 2500) { quitAt = t; return say('De novo para sair e perder a tentativa', performance.now()); }
+  attemptStop(); snd.ambience(true);
+}
+function attemptStop() {
+  const { id } = attempt;
+  attempt = null; snd.stop(); cups.open(); loading?.abort();
+  cups.end(id, { score: 0, hits: 0, misses: 0, best: 0, failed: true });
+}
+function attemptEnd(failed) {
+  const { id } = attempt;
+  attempt = null;
+  $('#fim-titulo').textContent = failed ? phrase('over') : `${play.score.toLocaleString('pt-BR')} pontos`;
+  $('#fim-estrelas').textContent = 'Mandando o placar...';
+  $('#fim-dados').hidden = true; $('#fim-dupla').replaceChildren();
+  $('#fim-solo').hidden = true; $('#fim-sala').hidden = false; $('#fim-sair-sala').hidden = true;
+  $('#fim-voltar').textContent = 'Ver o torneio';
+  if (failed) snd.over();
+  show('fim');
+  cups.end(id, result(failed));
+}
+function attemptDone(title, more, gains) {
+  if (screen !== 'fim' || match || attempt) return;
+  if (!play.failed) $('#fim-titulo').textContent = `${play.score.toLocaleString('pt-BR')} pontos. ${title}`;
+  $('#fim-estrelas').textContent = more;
+  $('#fim-ganhos').append(...gains);
+}
 
 const onNet = {
-  open: () => warn(''),
+  open: () => { warn(''); cups?.back(); },
   back: () => match && say('Você voltou!', performance.now()),
   lost: () => {
-    const was = room || match || $('#online').open || $('#galeria').open;
+    if (attempt || cups.sent) return cups.lost();            // a tentativa não depende da conexão: o placar vai quando ela voltar
+    const cup = cups.on || room?.cup;
+    if (cup) { room = match = mate = null; snd.stop(); loading?.abort(); show('torneio'); }
+    cups.lost();
+    const was = cup || room || match || $('#online').open || $('#galeria').open;
     voice?.room(null); block?.update(null);
     if (room || match) { room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu'); openOnline(); }
     if (was) warn('Sem conexão com o servidor. Tente de novo.');
   },
   err: m => {
+    if (m.code === 'sala' && room?.cup) { room = match = mate = null; snd.stop(); loading?.abort(); return cups.open(); }      // o servidor reiniciou no meio, ou a queda foi longa: a chave diz o que houve
+    if (m.code === 'torneio-sumiu') return cups.gone(m.text);
     warn(m.text);
     if (m.code === 'sala' && room) { voice?.room(null); block?.update(null); room = match = mate = null; toMenu('menu'); openOnline(); }
     if (m.code === 'placar' && screen === 'fim') $('#fim-ranking').textContent = m.text;
   },
+  week: m => { if (!cups.week) warn(''); cups.gotWeek(m); }, 'week-play': m => attemptPlay(m), 'week-done': m => cups.done(m), cup: m => cups.got(m), 'cup-live': m => cups.scores(m), 'cup-top': m => cups.top(m),
   room: m => {
     const fresh = !room;
     if (fresh) { saidWay = null; noHand = false; warn(''); }
     room = m;
+    if (m.cup) { voice.room(null); if (mate) mate.online = m.players[1 - m.you].online; return; }      // torneio: sem sala de espera, e sem voz com quem não se conhece
     tellWay();
     records.room(m);
     voice.room(m);
@@ -647,7 +697,7 @@ const onNet = {
   left: m => warn(`${m.name} saiu da sala.`),
   load: async m => {
     warn('');
-    $('#voz').close(); $('#bloco').close();
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
     snd.stop();
     const mine = block.source(m.song), song = mine?.song ?? cat.songs.find(s => s.id === m.song), other = room.players[1 - room.you], me = match = { ...m, song, off: mine?.off ?? 0, diffs: room.players.map(p => p.diff), seat: room.you };
     mate = m.players ? { you: m.you, crowd: m.players.map((p, i) => ({ name: perfil.shown(m.players, i), pic: p.pic, score: 0, mult: 1, rock: 500, how: 0 })) }
@@ -675,6 +725,7 @@ const onNet = {
   aimed: m => { if (match && screen === 'jogo') say(`O feitiço pegou ${m.name}`, performance.now()); },
   hurt: m => { if (match && screen === 'jogo') { play.hurt(m.power); snd.play('starpower', 0.6, 0.7); } },
   result: m => {
+    if (m.cup) { room = net.room = null; if (!match) return; loading?.abort(); }        // sem partida: já tinha desistido
     snd.stop();
     if (match) records.result(m, chart, match.diffs, match.seat, match.lanes, auto).catch(e => console.warn('marcas:', e.message));
     match = mate = null;
@@ -688,7 +739,10 @@ const onNet = {
     t.replaceChildren(...order.map(i => { const p = m.players[i], r = document.createElement('tr'), who = node('th', ''); if (i === m.you) r.className = 'eu'; if (many) r.append(node('td', `${p.place}º`)); who.append(perfil.wear(node('span', ''), p.pic), perfil.shown(m.players, i)); r.append(who, node('td', p.score.toLocaleString('pt-BR')), node('td', p.left ? 'saiu' : p.failed ? 'apagou' : p.pct === null ? '' : `${p.pct}%`)); return r; }));
     if (m.total) $('#fim-estrelas').textContent += `${$('#fim-estrelas').textContent ? '. ' : ''}No bloco: ${m.total.toLocaleString('pt-BR')} pontos`;
     $('#fim-solo').hidden = true; $('#fim-sala').hidden = false;
-    $('#fim-voltar').textContent = m.more ? 'Próxima música' : 'Voltar pra sala';
+    $('#fim-voltar').textContent = m.cup ? 'Ver a chave' : m.more ? 'Próxima música' : 'Voltar pra sala';
+    $('#fim-sair-sala').hidden = !!m.cup;
+    if (m.cup) setTimeout(() => { if (screen === 'fim' && !match && !room) cups.open(); }, 8000);      // a chave não espera
+    if (m.cup && m.tie) $('#fim-titulo').textContent = `Empate nos pontos! ${m.won ? 'Você passou' : 'Passou a outra pessoa'}: vale quem errou menos`;
     show('fim');
   },
   rank: m => { if (screen === 'fim') $('#fim-ranking').textContent = `${m.place}º lugar no ranking`; },
@@ -829,6 +883,7 @@ function setupNet(url) {
   block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, linked: r => voice.linked(r), always: on => { if (on) { opt.take = true; store(); drawOptions(); } return !!opt.take; }, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
   block.crew = (t, m) => records.news(t, m, block.share);
   voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
+  cups = new Torneio({ net, opt, cat, store, vida, show, warn, done: attemptDone, wake: () => snd.wake(), menu: () => toMenu('menu') });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   const name = $('#apelido');
   setupProfile();
@@ -870,7 +925,7 @@ function setupNet(url) {
   $('#bloco').addEventListener('close', () => { if (room) drawRoom(); });      // desistiu da música: o seletor volta para a da sala
   $('#sala-pronto').onclick = () => { snd.wake(); if (room.list && voice.talk && room.players.length > 1 && block.open().length) { block.receive(); return drawRoom(); } const on = !room.players[room.you].ready; if (on && handed() && !maos.live) return camera(); net.send({ t: 'ready', on }); };
   $('#sala-sair').onclick = $('#fim-sair-sala').onclick = leaveRoom;
-  $('#fim-voltar').onclick = () => { if (room && !match) { show('sala'); drawRoom(); } };
+  $('#fim-voltar').onclick = () => { if (!room && !match) cups.open(); else if (room && !match) { show('sala'); drawRoom(); } };
   if (opt.name) net.connect();                     // já deixa o servidor acordado para o ranking
   setupCloud(url);
 }
@@ -882,7 +937,7 @@ function setupCloud(url) {
   const whole = n => Math.max(0, Math.round(n) || 0);
   let draw = () => {};
   cloud = new Cloud({
-    url, busy: () => !!match || !!ending || !!loading || ['jogo', 'pausa', 'carregando'].includes(screen) || !!intro?.training, change: () => draw(),
+    url, busy: () => !!match || !!attempt || !!ending || !!loading || ['jogo', 'pausa', 'carregando'].includes(screen) || !!intro?.training, change: () => draw(),
     read: () => {
       const best = {};
       for (const [k, b] of Object.entries(opt.best)) { const now = k.endsWith('/2') && k.split('/').length === 4, id = now ? k.slice(0, -2) : k; if (now || !best[id]) best[id] = [now ? whole(b.score) : 0, Math.max(whole(b.stars), best[id]?.[1] ?? 0), now ? whole(b.pct) : 0]; else best[id][1] = Math.max(best[id][1], whole(b.stars)); }
@@ -1286,14 +1341,14 @@ function setup() {
   $('#abrir-musicas').onclick = () => show('musicas');
   $('#voltar-menu').onclick = back;
   $('#tocar').onclick = begin;
-  $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else { maos?.close(); drawList(); show('musicas'); } };
+  $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (attempt) attemptStop(); else if (loading) loading.abort(); else { maos?.close(); drawList(); show('musicas'); } };
   $('#voltar').onclick = resume;
   setupOptions();
   if (motion.able) $('#opcoes-lista').append(motion.row());
   setupRecords();
   setupHand();
-  $('#botao-pausa').onclick = () => { if (match) input.cmds.push('pause'); else pause(); };
-  document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => { if (sel && !match && mapOf(sel) !== mapOf(tune)) begin(); else aim(restart); }; });
+  $('#botao-pausa').onclick = () => { if (match || attempt) input.cmds.push('pause'); else pause(); };
+  document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => { if (sel && !match && !attempt && mapOf(sel) !== mapOf(tune)) begin(); else aim(restart); }; });
   document.querySelectorAll('.sair').forEach(b => { b.onclick = toMenu; });
   $('#abrir-rom').onclick = openRom;
   $('#fechar-rom').onclick = () => $('#rom').close();
@@ -1333,4 +1388,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get cups() { return cups; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

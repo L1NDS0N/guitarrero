@@ -6,6 +6,7 @@ const DAY = { min: 1, n: 2, hits: 3, best: 5, done: 6, top: 7, full: 8 };       
 /** Quanto a pessoa já fez de um número da vida; "day.": só hoje. */
 export function measure(l, stat, today) {
   if (stat.startsWith('day.')) { const k = stat.slice(4), v = l.days.find(d => d[0] === today)?.[DAY[k]] ?? 0; return k === 'min' ? Math.floor(v / 60000) : v; }
+  if (stat.startsWith('cup.')) return 0;                   // de torneio: quem diz é o servidor (award)
   if (stat === 'min') return Math.floor(l.ms / 60000);
   if (stat === 'songs' || stat === 'days') return l[stat].length;
   if (/^(diff|cords)\d$/.test(stat)) return l[stat.slice(0, -1)][+stat.slice(-1)][3];
@@ -34,6 +35,13 @@ export function earn(p, l, T, today) {
   const made = [];
   for (let i = old; i < whole(p, T); i++) made.push(i);
   return { got, met, made };
+}
+/** Conquistas que vêm de fora da conta de cada partida, como as de torneio. -> as novas */
+export function award(p, T, ids) {
+  const got = T.conquistas.filter(c => ids.includes(c.id) && !p.got.includes(c.id));
+  p.got.push(...got.map(c => c.id));
+  p.frag += got.length * MEDAL;
+  return got;
 }
 /** Suvenires inteiros, e quantos fragmentos tem o seguinte. */
 export const whole = (p, T) => Math.min(T.suvenires.length, Math.floor(p.frag / EACH));

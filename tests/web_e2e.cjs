@@ -840,6 +840,101 @@ const cases = {
     assert.deepStrictEqual(lost, []);
     return [a, 'convite, ligação, fala com filtro, desligar e ligar de novo'];
   },
+  async torneio() {                                          // entre amigos, num servidor só dele: código, roda, queda na espera, chave, plateia e outra vez
+    (await import('./cup_test.mjs')).check();
+    const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
+    const s = await start({ port: 0, db: await openDb('file::memory:'), cup: { rules: { rest: 5000 } } }), at = `servidor=http://127.0.0.1:${s.port}`, bots = [], text = (p, id, re) => p.waitForFunction(([id, re]) => new RegExp(re).test(document.querySelector(id).textContent), [id, re], { timeout: 90000 });
+    try {
+      const [a, b, c] = [await open(`?auto&${at}`), await open(`?${at}`, { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), await open(`?${at}`, { viewport: { width: 390, height: 844 } })], neat = async (p, what) => assert.deepStrictEqual((await tidy(p, '#torneio')).filter(x => !/botoes/.test(x)), [], what);       // os botões ficam presos embaixo, por cima do que rola
+      await shot(a, 'torneio-menu');
+      for (const p of [a, b, c]) { await p.click('#abrir-torneio'); await p.click('#torneio-amigos'); await text(p, '#torneio-fala', 'Abra um torneio'); }
+      await shot(b, 'torneio-amigos'); await neat(b, 'abrir ou entrar');
+      await a.fill('#torneio-nome', 'Zeca'); await a.click('#torneio-abrir'); await text(a, '#torneio-fala', 'Passe o código [A-Z]{4}');
+      const code = await a.evaluate(() => guitarrero.cups.cup.code), cup = s.cups.all.get(code), join = async (p, name) => { await p.fill('#torneio-nome', name); await p.fill('#torneio-letras', code.toLowerCase()); await p.click('#torneio-codigo button'); };
+      assert(await a.locator('#torneio-comecar').isDisabled(), 'sozinho não começa');
+      await join(b, 'zeca'); await text(b, '#torneio-aviso', 'Já tem alguém com esse nome');
+      await join(b, 'Maria'); await text(b, '#torneio-fala', 'Esperando Zeca começar');
+      for (const name of ['Chico', 'Rosa']) {                 // dois que largam e apagam a fogueira
+        const w = new WebSocket(`ws://127.0.0.1:${s.port}`), say = m => w.send(JSON.stringify(m)); bots.push(w);
+        w.onopen = () => say({ t: 'cup-enter', name, pic: 'saci', code });
+        w.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'load') say({ t: 'loaded' }); if (m.t === 'go') setTimeout(() => say({ t: 'end', score: 0, hits: 0, misses: 9, best: 0, failed: true }), 9000); };
+      }
+      await a.waitForFunction(() => document.querySelectorAll('#torneio-gente li').length === 4);
+      await a.selectOption('#torneio-ajuste select', 'frevo-do-saci'); await b.waitForFunction(() => document.querySelector('#torneio-ajuste select').value === 'frevo-do-saci');
+      assert(await b.locator('#torneio-ajuste select').isDisabled() && await b.locator('#torneio-comecar').isHidden(), 'só quem abriu manda');
+      for (const p of [a, b]) await neat(p, 'na roda');
+      await shot(a, 'torneio-roda'); await shot(b, 'torneio-roda-celular');
+      await a.evaluate(() => guitarrero.net.ws.close());      // caiu na espera: volta sozinho para o mesmo lugar
+      await a.waitForFunction(() => guitarrero.net.open && guitarrero.cups.cup?.people[guitarrero.cups.cup.you]?.on);
+      assert.strictEqual(cup.people.length, 4);
+      await a.waitForFunction(() => guitarrero.cups.cup.you === guitarrero.cups.cup.boss); await a.click('#torneio-comecar');
+      await join(c, 'Vó');                                     // chegou depois: assiste
+      await a.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.now() > 1500, null, { timeout: 40000 });
+      assert.strictEqual(await a.evaluate(() => guitarrero.voice.talk?.room ?? null), null, 'torneio não liga voz');
+      await c.waitForFunction(() => document.querySelectorAll('#torneio-chave .valendo .ponteiro').length > 0, null, { timeout: 20000 });
+      await neat(c, 'chave ao vivo'); await shot(c, 'torneio-chave-em-pe'); await shot(a, 'torneio-partida');
+      await a.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 60000 }); await shot(a, 'torneio-venceu');
+      assert.match(await a.textContent('#fim-titulo'), /Você venceu/); assert(await a.locator('#fim-sair-sala').isHidden());
+      await a.click('#fim-voltar'); await shot(a, 'torneio-espera');
+      await text(a, '#torneio-fala', 'Você venceu o torneio'); assert.strictEqual(await a.locator('#torneio-podio li').count(), 4);
+      await text(b, '#torneio-fala', 'Zeca venceu o torneio'); assert.match(await b.textContent('#torneio-mais'), /Você ficou em [23]º lugar/);
+      assert(!await a.evaluate(() => guitarrero.vida.prize.got.includes('torneio')), 'entre amigos não vale prêmio');
+      for (const [p, n] of [[a, 'torneio-fim'], [b, 'torneio-fim-celular'], [c, 'torneio-fim-em-pe']]) { await neat(p, n); await shot(p, n); }
+      await a.click('#torneio-denovo'); await text(c, '#torneio-fala', 'Vai começar outro torneio'); await c.click('#torneio-entrar'); await text(c, '#torneio-fala', 'Esperando Zeca');
+      await a.click('#torneio-sair'); await text(a, '#torneio-fala', 'Abra um torneio'); await text(b, '#torneio-fala', 'Comece quando quiser');      // saiu quem mandava: passa para a seguinte
+      await a.click('#torneio-voltar'); assert.strictEqual(await a.evaluate(() => guitarrero.screen), 'menu');
+      a.errors.push(...b.errors, ...c.errors);
+      return [a, 'código, quatro na roda, queda na espera, chave ao vivo para quem chegou depois, pódio e outra vez'];
+    } finally { for (const w of bots) w.close(); await s.close(); }
+  },
+  async semana() {                                           // torneio da semana, com o relógio do servidor na mão: sábado, domingo, coroa e ranking
+    const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js'), { weekOf } = await import('../server/week.js'), { songs: all, limit } = await import('../server/songs.js');
+    const HOUR = 36e5, sat = weekOf(Date.now()).sunday - 5 * HOUR; let skew = sat - 30 * HOUR - Date.now();
+    const s = await start({ port: 0, db: await openDb('file::memory:'), week: { beat: 100, clock: () => Date.now() + skew } }), at = `servidor=http://127.0.0.1:${s.port}`, sockets = [], text = (p, id, re) => p.waitForFunction(([id, re]) => new RegExp(re).test(document.querySelector(id).textContent), [id, re], { timeout: 90000 });
+    const bot = async (name, i, k, hits) => {                 // uma tentativa inteira, com a hora andando
+      const w = new WebSocket(`ws://127.0.0.1:${s.port}`), key = String(i).repeat(32); sockets.push(w);
+      await new Promise((ok, no) => {
+        w.onopen = () => w.send(JSON.stringify({ t: 'week-go', key, name, pic: 'saci', k }));
+        w.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'err') no(new Error(m.text)); if (m.t === 'week-play') { skew += all.get(m.song).length_ms; w.send(JSON.stringify({ t: 'week-end', id: m.id, key, score: hits * 50, hits, misses: limit(m.song, m.diff, m.lanes).notes - hits, best: hits })); } if (m.t === 'week-done') (m.ok ? ok : no)(m); };
+      });
+    };
+    try {
+      for (let i = 1; i < 3; i++) await bot(`Gente ${i}`, i, i - 1, 9);          // sexta: duas vagas
+      skew = sat - Date.now();
+      await bot('Rosa', 4, 1, 12);
+      const [a, b, c] = [await open(`?auto&${at}`), await open(`?${at}`, { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), await open(`?${at}`, { viewport: { width: 390, height: 844 } })], neat = async (p, what) => assert.deepStrictEqual((await tidy(p, '#torneio')).filter(x => !/botoes/.test(x)), [], what);
+      for (const p of [a, b, c]) { await p.click('#abrir-torneio'); await text(p, '#torneio-fala', 'os de hoje fecham às'); assert.strictEqual(await p.locator('#torneio-dia > li').count(), 3); assert.strictEqual(await p.locator('#torneio-vagas .rosto').count(), 2); await neat(p, 'torneios do dia'); }
+      for (const [p, n] of [[a, 'semana'], [b, 'semana-celular'], [c, 'semana-em-pe']]) await shot(p, n);
+      await a.click('#torneio-regras'); assert.strictEqual(await a.locator('#regras-lista li').count(), 7); await shot(a, 'semana-regras'); await a.click('#fechar-regras');
+      await b.fill('#torneio-nome', 'rosa'); await b.locator('#torneio-dia button').nth(0).click(); await text(b, '#torneio-aviso', 'Já tem alguém com esse nome');
+      await a.fill('#torneio-nome', 'Zeca'); await a.locator('#torneio-dia button').nth(1).click();
+      await a.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.now() > 1500, null, { timeout: 40000 });
+      assert.deepStrictEqual(await a.evaluate(() => [guitarrero.play.diff, guitarrero.play.lanes]), [1, 4]);
+      await a.click('#botao-pausa'); await a.waitForTimeout(300); assert.strictEqual(await a.evaluate(() => guitarrero.screen), 'jogo', 'sem pausa no torneio');
+      await a.evaluate(() => guitarrero.net.ws.close());      // caiu no meio: a partida segue, e o placar vai no fim
+      await a.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 120000 }); await text(a, '#fim-titulo', 'Você está em 1º lugar'); await text(a, '#fim-estrelas', 'Você ainda tem 2 tentativas');
+      await a.locator('#fim-ganhos li').first().waitFor(); assert(await a.evaluate(() => guitarrero.vida.prize.got.includes('torneio'))); await shot(a, 'semana-placar');
+      await a.click('#fim-voltar'); await text(b, '#torneio-dia', 'Zeca');
+      await b.fill('#torneio-nome', 'Bia'); await b.locator('#torneio-dia button').nth(0).click(); await b.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.now() > 500, null, { timeout: 40000 });
+      await b.evaluate(() => { document.querySelector('#botao-pausa').click(); }); await b.waitForTimeout(400); await b.evaluate(() => { document.querySelector('#botao-pausa').click(); });
+      await b.waitForFunction(() => guitarrero.screen === 'torneio' && guitarrero.cups.week.list[0].left === 2);      // saiu no meio: gastou uma
+      skew += 6 * HOUR;                                       // domingo
+      await text(a, '#torneio-fala', 'já é a sua vez|você e'); await text(c, '#torneio-mais', 'Hoje só joga quem se classificou');
+      for (const p of [a, c]) await neat(p, 'chave da semana'); await shot(a, 'semana-domingo'); await shot(c, 'semana-domingo-em-pe');
+      for (const [r, limit] of (await a.evaluate(() => guitarrero.cups.week.limits)).entries()) {      // semifinal e final; quem não tocar até o prazo perde
+        await a.click('#torneio-jogar'); await a.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 120000 }); await text(a, '#fim-titulo', 'Placar na chave'); await a.click('#fim-voltar');
+        skew = limit - Date.now(); await a.waitForFunction(r => guitarrero.cups.week.rounds[r].every(m => m.w !== null), r);
+      }
+           // 17h: quem não tocou perdeu
+      await text(a, '#torneio-fala', 'Você venceu a semana'); await text(b, '#torneio-fala', 'Zeca venceu a semana'); await a.waitForFunction(() => guitarrero.vida.prize.got.includes('campeao') && document.querySelectorAll('#torneio-podio li').length > 1);
+      for (const p of [a, b, c]) await neat(p, 'fim da semana'); await shot(a, 'semana-fim'); await shot(c, 'semana-fim-em-pe');
+      await a.click('#torneio-ranking'); await a.waitForFunction(() => document.querySelectorAll('#campeoes-lista tr').length === 4);
+      assert.match(await a.textContent('#campeoes-lista tr:first-child'), /^1ºZeca ★10 pontos$/); await shot(a, 'torneio-ranking'); await a.click('#fechar-campeoes');
+      await a.click('#torneio-voltar'); assert.strictEqual(await a.evaluate(() => guitarrero.screen), 'menu');
+      a.errors.push(...b.errors, ...c.errors);
+      return [a, 'sábado com três torneios, queda no meio da partida, domingo com prazo, coroa e ranking'];
+    } finally { for (const w of sockets) w.close(); await s.close(); }
+  },
   async 'nome e rosto'() {                                    // sorteio, galeria, sala e partida, com o nome mais comprido num celular de 640
     const a = await open('?auto'), b = await open('');
     await b.setViewportSize({ width: 640, height: 360 });

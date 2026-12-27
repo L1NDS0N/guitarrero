@@ -11,13 +11,14 @@ import java.util.Map;
 final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
         {"Jogo", "split", "pulls", "pins", "up", "rever"},
-        {"Tela", "bar", "lyrics", "chords", "tint", "strings", "cam", "calm"},
+        {"Tela", "bar", "lyrics", "chords", "tint", "strings", "cam", "calm", "place"},
         {"Som", "buzz", "hum", "silent", "wide", "tuner"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
         {"Controle", "pads", "shake", "hand"},
         {"Aparelho", "cloud", "space"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
+        {"place", "Cenário", "O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões."},
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
         {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
@@ -57,6 +58,7 @@ final class OptionsScreen {
             case "tuner": o.go = () -> g.tuner.open(Game.Screen.OPTIONS); break;
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
+            case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place]; o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
             case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;
             case "hand": o.on = g.hand.on; o.now = !o.on ? "Desligado" : g.hand.signs ? "Libras" : "Pinça"; o.go = g::aimHand; break;
             case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::openCloud; break;

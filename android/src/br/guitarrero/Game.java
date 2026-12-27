@@ -235,6 +235,7 @@ final class Game implements Rules.Events {
         tilt.sense = num("shake", Tilt.NORMAL, SHAKE.length - 1);
         diff = num("diff", 1, 3); lanes = Math.max(2, num("lanes", 4, 6)); speed = num("speed", 0, 2);
         view = num("rival", Rival.COMPACT, Rival.OFF);
+        yard.place = num("place", 0, Yard.PLACES.length - 1);
     }
 
     /* ---------------------------------------------- meu progresso */
@@ -1396,6 +1397,7 @@ final class Game implements Rules.Events {
     }
     int view() { return view; }
     void nextView() { view((view + 1) % Rival.NAMES.length); }
+    void nextPlace() { set("place", yard.place = (yard.place + 1) % Yard.PLACES.length); }
     void shake() { set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length); }
     void aimHand() { hand.adjust(lanes); }
     void openCloud() { cloudScreen.open(); }

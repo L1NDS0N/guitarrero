@@ -6,7 +6,7 @@
 #define FH 240
 #define OX ((FW - 512) / 2)
 #define MAXP 3000
-typedef struct { TILE t; int8_t kind; uint8_t flags; int16_t id; uint16_t tpage, clut; int16_t x[4], y[4], u[4], v[4]; Rgb c[4]; int next; } Prim;   // kind 0 tile, 1 cor, 2 textura
+typedef struct { TILE t; int8_t kind; uint8_t flags; int16_t id; uint16_t tpage, clut; int16_t x[4], y[4], u[4], v[4]; Rgb c[4]; int next; } Prim;   // kind 0 tile, 1 cor, 2 textura, 3 folha da Feira
 int view_w = 683;
 static uint16_t vram[512][1024], fb[FH][MAXW];
 static Prim pr[MAXP]; static int np, ot[OTN];
@@ -146,13 +146,17 @@ static void tri(const Prim *q, int a, int b, int c) {
 typedef struct { float x, y, u, v, r, g, b, a; } Vtx;
 Vtx vtx[MAXP * 4];
 float rect[SPR_COUNT + 1][4];
+static const float (*extra)[4];                            // onde está cada desenho na folha do cenário (feira.c), e quantas figuras deste quadro são dela
+static int others;
 static float lens_k = 1, lens_x, lens_y;                   // aproximação em volta de um ponto da tela; 1 = a cena como é
 int gfx_list(void) {
 	Vtx *o = vtx;
+	others = 0;
 	for (int z = OTN - 1; z >= 0; z--) for (int i = ot[z]; i >= 0; i = pr[i].next) {
 		const Prim *q = &pr[i];
-		const float *w = rect[q->kind == 2 ? q->id : SPR_COUNT];
-		float m = q->flags & F_ADD ? 0 : q->flags & F_HALF ? .5f : 1, k = (q->flags & F_HALF ? .5f : 1) / (q->kind == 2 ? 128 : 255);
+		const float *w = q->kind == 3 ? extra[q->id] : rect[q->kind == 2 ? q->id : SPR_COUNT];
+		others += q->kind == 3;
+		float m = q->flags & F_ADD ? 0 : q->flags & F_HALF ? .5f : 1, k = (q->flags & F_HALF ? .5f : 1) / (q->kind >= 2 ? 128 : 255);
 		for (int j = 0; j < 4; j++, o++) {
 			o->a = m;
 			o->u = w[0] + w[2] / 2; o->v = w[1] + w[3] / 2;
@@ -164,6 +168,7 @@ int gfx_list(void) {
 			o->x = (q->x[j] / (float) SUB - lens_x) * lens_k + lens_x; o->y = (q->y[j] / (float) SUB - lens_y) * lens_k + lens_y;
 			o->r = q->c[j].r * k; o->g = q->c[j].g * k; o->b = q->c[j].b * k;
 			if (q->kind == 2) { const Sprite *s = &spr[q->id]; o->u = w[0] + w[2] * (q->u[j] - s->u + (q->flags & F_FLIP ? 1 : 0)) / s->w; o->v = w[1] + w[3] * (q->v[j] - s->v) / s->h; }
+			if (q->kind == 3) { o->u = w[0] + w[2] * q->u[j] / 4096; o->v = w[1] + w[3] * q->v[j] / 4096; }
 		}
 	}
 	return (o - vtx) / 4;

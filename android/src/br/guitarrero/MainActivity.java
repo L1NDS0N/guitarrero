@@ -213,7 +213,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private volatile int tries;                             // vezes que a placa de vídeo não abriu
     /** A placa de vídeo pronta para pintar, ou null. */
     private GlStage stage() {
-        GlStage gl = new GlStage();
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inScaled = false;
+        GlStage gl = new GlStage(() -> BitmapFactory.decodeStream(asset("feira.webp"), null, o));
         try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("DECK"), level == 0); return gl; }
         catch (RuntimeException e) {
             gl.close();

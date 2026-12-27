@@ -94,9 +94,11 @@ public final class Check {
                 Yard.load(Files.readAllBytes(new File(assets, "cena.bin").toPath()), where);
             }
             g.stage(new Yard.Stage() {
+                public boolean fair(boolean want) { return want; }
                 public void yard(int n, int w, float[] to) {
                     figures = n;
                     if (!snap) return;
+                    if (Cena.fair() > 0 || Boolean.getBoolean("alta")) { if (Phone.this.vh > Phone.this.vw) a.rect(0, 0, Phone.this.vw, Phone.this.vh, Cena.fair() > 0 ? 0xff323053 : 0xff02030e); a.image(new Bitmap(FairCheck.paint(n, w, a.atlas.img, (int) to[2] * 2, (int) to[3] * 2)), to[0], to[1], to[2], to[3], 255); return; }
                     Cena.paint();
                     BufferedImage b = new BufferedImage(w, 240, BufferedImage.TYPE_INT_ARGB);
                     for (int i = 0, at = Cena.out_at(); i < w * 240; i++, at += 4) { int q = Cena.M.getInt(at); b.setRGB(i % w, i / w, q & 0xff00ff00 | (q & 255) << 16 | q >> 16 & 255); }
@@ -1761,6 +1763,7 @@ public final class Check {
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
+                case "feira": FairCheck.run(); break;
                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;
                 case "camera": LensCheck.run(new File(new File(a[3]).getParentFile(), "camera.json")); LensCheck.play(); break;
                 case "slide": assets = new File(assets.getParentFile(), "assets"); GlideCheck.run(); break;

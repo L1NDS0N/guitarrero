@@ -3,6 +3,9 @@
 #include "assets_gen.h"
 
 static int tm;
+#if WIDE
+int outdoors;
+#endif
 
 // Os quadros vêm sem as bordas vazias (crop): devolve cada um ao seu lugar no desenho inteiro, de tamanho w por h
 static void figure(int id, int x, int y, int z, int w, int h, Rgb c, int flags, int bias, int tilt) {
@@ -333,7 +336,7 @@ static void bird(int spr, int w, int h, P3 to, int i, int t, int leave, int perc
 
 // Rasga-mortalha: pousa na cumeeira da casa, encara, o povo se benze, e ela acompanha a esteira com a cabeça
 static void owl_draw(const SceneState *s) {
-	P3 to = {WIDE ? 1580 : 1330, -690, 4236};   // na tela larga, mais para a direita: a letra comprida cobria
+	P3 to = outdoors ? (P3) {1370, -825, 3560} : (P3) {WIDE ? 1580 : 1330, -690, 4236};   // na tela larga, mais para a direita: a letra comprida cobria
 	int u = a.t - IN, f = 9, c = (s->playing ? s->beat >> 13 : tm / 75) & 3;
 	turn_head = 0;
 	if (u > 50 && u < 330) f = 10;
@@ -393,7 +396,7 @@ static void locals(const SceneState *s) {
 	int hop = boo > 6 && boo < 30 ? isin((boo - 6) * 2048 / 24) * 70 >> 12 : beat_hop(s, 1, 26);
 	figure(SPR_SAGUI0 + (tm / 16 & 3), 300, -120 - hop, 3930, 215, 293, lit(RGB(156, 150, 142), 2300, 900), F_FLIP, -2, 0);
 	// Vaga-lumes: acendem e apagam devagar, cada um no seu tempo
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < 6 && !outdoors; i++) {
 		int b = isin(tm * 11 + i * 1700);
 		if (b < 600) continue;
 		int x = (i * 797 % 3400) - 1700 + (isin(tm * 5 + i * 900) * 130 >> 12), y = -120 - i * 47 % 210 + (isin(tm * 9 + i * 500) * 50 >> 12);

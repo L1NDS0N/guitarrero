@@ -45,6 +45,7 @@ static int cur = -1, from;                 // quem está sendo desenhado, e desd
 static int seen = -1, want, lum;           // de quem é a silhueta acesa, se é para ficar, e quanto
 static struct { int who, t, near, fx, fy; } hit = {-1};      // quem foi cutucado e há quanto tempo; near: 0 a câmera fica, 1 chega perto sem sair do lugar, 2 põe a pessoa no meio
 static int zoom = 4096, eye_x, eye_y;      // a lente, em volta de um ponto da tela: assim nunca mostra o que não foi desenhado
+static int shot = 4096;                    // na partida, o quanto a câmera chega perto de quem está no microfone (closeup); 4096 = parada
 static int edge[NWHO][4];                  // caixa de cada um, em 1/SUB de ponto, sem a lente
 static float spot[NWHO][4];                 // a mesma, como se vê, em pontos: x, y, largura e altura; largura 0 = não está na tela
 static SceneState busy;
@@ -147,6 +148,17 @@ void lead(int part, int at_once) {
 	if (part < 0 || part > 4) return;
 	want_at = (Cast) {who_of[part], -1};
 	if (at_once) { was = now = want_at; way = STROLL; }
+}
+
+// A câmera da partida: quem chama diz quanto, a cada quadro, e a lente chega lá macia. O ponto que não anda é o rosto de quem está no microfone, na altura do horizonte.
+void closeup(int k) { shot = clampi(k, 4096, SAIL); }
+static void track(void) {
+	zoom = ease(zoom, now.mate < 0 && !S->dead ? shot : 4096, 4);      // com dois músicos em volta da esteira, chegar perto de um tira o outro da tela
+	if (zoom == 4096) return;
+	Spot m = at_home(0);
+	DVECTOR o;
+	project(m.x, -330, m.z, &o);
+	eye_x = o.vx + OX * SUB; eye_y = o.vy;
 }
 
 /* ---------------------------------------------------------------- sala de duas pessoas: cada uma com o seu músico */
@@ -386,7 +398,7 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	int menu = s.haunt && !s.dead;
 	jam = s.solo && (now.front || now.mate >= 0);
 	if (now.front || now.mate >= 0) s.solo = s.lead = 0;
-	if (!menu) { seen = hit.who = -1; want = lum = 0; zoom = 4096; }   // só no menu; na partida, nada disto existe
+	if (!menu) { seen = hit.who = -1; want = lum = 0; }   // só no menu; na partida, nada disto existe
 	frame_dt = dt;
 	if (hit.who >= 0 && (hit.t += dt) >= hit_len(hit.who)) hit.who = -1;
 	__builtin_memset(own, -1, sizeof(own));
@@ -396,7 +408,8 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	scene_draw(&s);
 	lone_mic();
 	duo_draw();
-	if (menu) {
+	if (!menu) track();
+	else {
 		int in = hit.who >= 0 && hit.near && hit.t < hit_len(hit.who) - 20;
 		zoom = ease(zoom, in ? SAIL : 4096, 4);
 		if (in) { eye_x = ease(eye_x, hit.fx, 4); eye_y = ease(eye_y, hit.fy, 4); }

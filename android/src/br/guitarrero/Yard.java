@@ -20,6 +20,7 @@ final class Yard {
     int mult = 1;
     boolean starOn, scared, menu = true, fail, solo, sing, lead;
     int lamp;                                               // luz dos cantos na batida, 0xRRGGBB
+    int near;                                               // o quanto a câmera chega perto (Lens); vale por um quadro
     private int width = 683, figures;
     private long last;
     private double owed, cost;
@@ -62,6 +63,7 @@ final class Yard {
             int dt = (int) Math.max(1, Math.round(owed));
             long t0 = System.nanoTime();
             owed -= dt;
+            Cena.closeup(4096 + near); near = 0;
             Cena.draw(dt, fail ? 0 : mult, (int) (Math.round(beat * 4096) & 0xffffff),
                 (starOn ? 1 : 0) | (scared ? 2 : 0) | (menu ? 64 : 4) | (fail ? 8 : 0) | (solo ? 16 : 0) | (sing ? 32 : 0) | (lead ? 128 : 0), lamp);
             figures = Cena.list();

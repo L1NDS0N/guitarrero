@@ -11,7 +11,7 @@ import java.util.Map;
 final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
         {"Jogo", "split", "pulls", "pins", "up", "rever"},
-        {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm"},
+        {"Tela", "bar", "lyrics", "chords", "tint", "strings", "cam", "calm"},
         {"Som", "buzz", "hum", "silent", "wide", "tuner"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
         {"Controle", "pads", "shake", "hand"},

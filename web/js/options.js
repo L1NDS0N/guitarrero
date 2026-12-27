@@ -3,7 +3,7 @@
 
 export const SUBJECTS = [                                   // na ordem da tela; assunto sem nada para mostrar some
   ['jogo', 'Jogo', ['split', 'pulls', 'pins', 'up', 'rever']],
-  ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm']],
+  ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'cam', 'calm']],
   ['som', 'Som', ['buzz', 'hum', 'silent', 'wide', 'tuner']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
   ['controle', 'Controle', ['pads', 'shake', 'hand']],

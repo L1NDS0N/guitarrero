@@ -101,7 +101,7 @@ function widen(w) {
   image = new ImageData(new Uint8ClampedArray(cena.memory.buffer, cena.out_at(), w * SH * 4), w, SH);
 }
 
-// s: {beat, mult, star, scared, menu, fail, solo, sing, lead, lamp}
+// s: {beat, mult, star, scared, menu, fail, solo, sing, lead, lamp, near}; near: o quanto a câmera chega perto (lens.js)
 export function drawYard(c, t, s) {
   owed = Math.min(6, owed + Math.max(0, t - last) / TICK);
   last = t;
@@ -111,6 +111,7 @@ export function drawYard(c, t, s) {
   if (owed >= every - 0.2) {
     const dt = Math.max(1, Math.round(owed)), t0 = performance.now();
     owed -= dt;
+    cena.closeup(4096 + (s.near ?? 0));
     cena.draw(dt, s.fail ? 0 : s.mult, Math.round(s.beat * 4096) & 0xffffff, !!s.star | !!s.scared << 1 | !s.menu << 2 | !!s.fail << 3 | !!s.solo << 4 | !!s.sing << 5 | !!s.menu << 6 | !!s.lead << 7, s.lamp ?? 0);
     if (gl) {
       main.n = cena.list();

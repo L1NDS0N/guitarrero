@@ -502,7 +502,9 @@ final class Game implements Rules.Events {
         saidWay = w;
         net.send(Online.msg("way", "way", w));
     }
-    private int nowLanes() { return screen == Screen.TRAIN ? 4 : set() ? mLanes : lanes; }
+    private int nowLanes() { return screen == Screen.TRAIN ? 4 : set() ? mLanes : byHand && signs() ? Libras.KEYS.length : lanes; }
+    /** Letras de Libras; na sala, a mão é sempre a pinça. */
+    private boolean signs() { return hand.signs && !match && room == null; }
     /** Posição na música; negativa enquanto a sala espera a largada. */
     private double pos() { return screen == Screen.TRAIN && intro.lesson != null ? intro.lesson.now + offset : startAt != 0 ? frameT - startAt : snd.position(); }
     private int held() {
@@ -533,13 +535,14 @@ final class Game implements Rules.Events {
     void begin() {
         if (song == null) return;
         final Library.Song s = song;
-        final int me = ++job, d = set() ? mDiff : diff, n = nowLanes();
-        if (s.notes[d] == 0) return;                        // dificuldade vazia: nada a tocar
+        if (s.notes[set() ? mDiff : diff] == 0) return;     // dificuldade vazia: nada a tocar
         final boolean room = match;
         byHand = match ? handed() && hand.air != null : hand.on && !auto && trial == null && attempt == null;
+        if (byHand && signs() && hand.green()) { hand.adjust(lanes); return; }
+        final int me = ++job, d = set() ? mDiff : diff, n = nowLanes();
         progress = 0; error = null; ready = null; resuming = false; loadAt = frameT;
         screen = Screen.LOADING;
-        if (byHand) hand.play(n);
+        if (byHand) hand.play(n, signs());
         snd.ambience(false);
         Thread t = new Thread(() -> {
             try {
@@ -548,7 +551,7 @@ final class Game implements Rules.Events {
                 File f = lib.audio(s, v -> { if (me == job) progress = v; return me == job; });
                 if (me != job) return;
                 snd.load(s.bundled, f, s.silence);
-                synchronized (this) { if (me == job) ready = () -> { chart = c; if (room) { pending = notes; net.send(Online.msg("loaded")); } else play(notes); }; }
+                synchronized (this) { if (me == job) ready = () -> { chart = c; if (room) { pending = notes; net.send(Online.msg("loaded")); } else fresh(); }; }
             } catch (Exception e) {
                 host.log("ERRO " + e);
                 if (me == job) error = s.bundled == null && s.root == null ? "A música não chegou. Confira a internet e tente de novo." : "Esta música não abriu.";
@@ -595,11 +598,15 @@ final class Game implements Rules.Events {
         int n = nowLanes();
         // Na sala, o combinado: com setas, todos recebem as mesmas, arrastando na tela ou apontando o manche; teclado, guitarra e MIDI tocam a combinação inteira
         boolean paired = match && mArrows.equals("com"), flat = match && mArrows.equals("sem");
-        if (byHand) Thumbs.air(notes, n, set() ? mDiff : diff);
+        boolean signs = byHand && signs();
+        if (signs) notes = Libras.signChart(notes, chart.beats, chart.bar, diff, hand.known());
+        else if (byHand) Thumbs.air(notes, n, set() ? mDiff : diff);
         else if (paired) { if (!way().equals("outro")) Thumbs.fit(notes, n, mDiff, true, true); }
         else if (!usePad) Thumbs.fit(notes, n, set() ? mDiff : diff, thumbs, pulls && !flat, flat, pins());
         if (!byHand && !usePad && thumbs && !paired && !flat && (set() ? mDiff : diff) > 1) { Moons.orbit(notes, chart.beats, chart.bar, n); Thumbs.glides(notes, n); Thumbs.ties(notes, n); }      // na sala com ou sem setas, nada que só o toque tenha
         rules = new Rules(notes, set() ? mDiff : diff, n, auto, match ? mMode : null, this);
+        if (signs) rules.late = Libras.LATE;
+        board.letters = signs ? Libras.KEYS : null;
         if (!match) board.mate = null;
         showLyrics();
         board.moons = new Moons(notes, chart.beats, chart.bar, n);
@@ -625,12 +632,14 @@ final class Game implements Rules.Events {
     void restart() {
         again = true;
         for (Studio.Item x : studio.list()) if (!match && x.id.equals(song.id) && x.rev != song.rev) { screen = Screen.MENU; reload(); begin(); return; }      // as notas mudaram no meio
-        try { final Rules.Note[] n = chart.notes(diff, lanes); aim(false, () -> play(n)); } catch (org.json.JSONException e) { menu(); }
+        aim(false, this::fresh);
     }
+    /** As cordas só se sabem agora: na espera pela câmera a pessoa pode desistir da mão, e Libras usa seis. */
+    private void fresh() { try { play(chart.notes(diff, nowLanes())); } catch (JSONException e) { menu(); } }
     /** Com a mão, espera a câmera; quase sempre ela já está ligada, e passa num instante. */
     private void aim(boolean back, Runnable go) {
         if (!byHand) { go.run(); return; }
-        hand.play(lanes);
+        hand.play(lanes, signs());
         progress = 1; error = null; resuming = back; loadAt = frameT;
         synchronized (this) { ready = go; }
         screen = Screen.LOADING;
@@ -664,7 +673,7 @@ final class Game implements Rules.Events {
     }
     private void menu() { stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
     private void again() { if (trial != null) { endTrial("Teste parado."); return; } menu(); songs(); }
-    private String bestKey(Library.Song s) { return "best2/" + s.map() + "/" + diff + "/" + lanes + (byHand ? "/mao" : ""); }
+    private String bestKey(Library.Song s) { return "best2/" + s.map() + "/" + diff + "/" + lanes + (!byHand ? "" : signs() ? "/libras" : "/mao"); }
     /** Pontos e estrelas. Do recorde da regra antiga (multiplicador até 4x) valem só as estrelas: os pontos não se comparam. */
     private String[] best(Library.Song s) {
         String now = host.load(bestKey(s), "");
@@ -787,7 +796,12 @@ final class Game implements Rules.Events {
             Air air = byHand ? hand.air : null;
             double heard = now;                             // até onde as regras já ouviram: com a mão, um pouco atrás do som
             if (byHand) {
-                if (air != null) { int[] got = Hand.read(air); heard = now - air.lag; if (!enter.canSkip()) advance(heard, got[0], got[1], 0); }
+                if (air != null) {
+                    int[] got = Hand.read(air);
+                    heard = now - air.lag;
+                    if (!enter.canSkip()) advance(heard, got[0], signs() ? Libras.due(rules, heard, got[0]) : got[1], 0);
+                    if (signs()) hand.next(Libras.next(rules));
+                }
             } else {
                 for (double[] e : es) advance(Math.min(e[0], now), (int) e[2], (int) e[1], (int) e[3]);
                 advance(now, h, 0, aimed);
@@ -1161,7 +1175,7 @@ final class Game implements Rules.Events {
         foot("Voltar", 83, 78, false, this::menu);
         if (hand.able) {                                    // sobre o pé do retrato
             float hy = tall() ? foot + 11 + Math.min(234, 2 * lift - 100) : 260;
-            plate(hand.on ? "Mão: ligada" : "Tocar com a mão", tall() ? vw / 2 - 72.5f : mx(332) + 8, hy, 145, 36, hand.on, () -> { if (hand.on) hand.off(); else hand.adjust(lanes); });
+            plate(hand.name(), tall() ? vw / 2 - 72.5f : mx(332) + 8, hy, 145, 36, hand.on, () -> hand.adjust(lanes));      // desligar e trocar de jeito é lá dentro
         }
         inviteAt = buttons.size();                          // por último, para o número dos outros botões não mudar
         JSONObject say = intro.texts.optJSONObject("invite");
@@ -1252,7 +1266,7 @@ final class Game implements Rules.Events {
             });
         }
         if (group == 2) option(at++, cols, x, y, w, "Sacudir quebra a garrafa", "E inclinar ondula a nota longa", SHAKE[tilt.sense], tilt.sense > 0, () -> set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length));
-        if (group == 2 && hand.able && first) option(at, cols, x, y, w, "Tocar com a mão", "Na frente da câmera", hand.on ? "Ligado" : "Desligado", hand.on, () -> hand.adjust(lanes));
+        if (group == 2 && hand.able && first) option(at, cols, x, y, w, "Tocar com a mão", "Na frente da câmera", !hand.on ? "Desligado" : hand.signs ? "Libras" : "Pinça", hand.on, () -> hand.adjust(lanes));
         Runnable again = () -> { host.save("intro", ""); intro.start(); };
         String keep = cloud == null ? "" : cloud.on() ? "Meu progresso" : "Guardar progresso";
         if (up) {
@@ -1509,7 +1523,7 @@ final class Game implements Rules.Events {
         if (aiming && hand.why != null) {
             lines(hand.why, y + 66, 380);
             button("Voltar", x, y + 110, 84, 38, false, false, this::back);
-            button("Tentar de novo", x + 90, y + 110, resuming ? 270 : 124, 38, resuming, false, () -> hand.play(lanes));
+            button("Tentar de novo", x + 90, y + 110, resuming ? 270 : 124, 38, resuming, false, () -> hand.play(lanes, signs()));
             if (!resuming) button("Tocar sem a mão", x + 220, y + 110, 140, 38, true, false, () -> byHand = false);
             return;
         }
@@ -2120,7 +2134,7 @@ final class Game implements Rules.Events {
             if (p.length() > 1 && !open.isEmpty()) button("Receber " + (open.size() == 1 ? "a música" : open.size() + " músicas") + ", " + Block.mb(sum), x + px, y + 280 + low, w - px, 48, true, true, block::receive);
             else if (p.length() > 1) button(aiming ? "Ligando a câmera..." : ok ? "Esperar" : "Pronto", x + px, y + 280 + low, w - px, 48, true, true, () -> {
                 if (aiming) return;
-                if (!ok && handed() && hand.air == null) { aiming = true; notice = ""; hand.play(nowLanes()); } else net.send(Online.msg("ready", "on", !ok));
+                if (!ok && handed() && hand.air == null) { aiming = true; notice = ""; hand.play(nowLanes(), false); } else net.send(Online.msg("ready", "on", !ok));
             });
         } catch (JSONException e) { leaveRoom(); }
     }

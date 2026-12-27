@@ -1206,7 +1206,7 @@ public final class Check {
     /** Mão na câmera na sala: a câmera antes do Pronto, a que não abre e a que cai no meio não param ninguém. */
     static void handRoom() throws Exception {
         Phone.camera = true;
-        Phone a = new Phone(800, new HashMap<>(), null, true);
+        Phone a = new Phone(800, new HashMap<>(java.util.Collections.singletonMap("mao", "0 0 libras 7")), null, true);      // sozinho, toca em Libras: na sala é a pinça
         Phone.camera = false;
         a.join(); a.step(16); a.tap(300, 87 + 33 + 15);
         a.typed = "Ana"; a.tap(400, 35 + 90); a.tap(300, 35 + 146);
@@ -1228,7 +1228,7 @@ public final class Check {
             a.tap(500, 6 + 302); a.step(16);
             HandCheck.Page v = a.page0; if (v != w) { v.say("pronto"); a.step(16); }
             v.say("salvar", "on", true, "fix", 0); v.open(); a.until(() -> a.g.iReady(), 16, "câmera aberta, pronto"); a.shot("mao-sala");
-            must(!"1 0".equals(a.prefs.get("mao")) && !a.g.hand.on, "a sala não muda as Opções: " + a.prefs);
+            must("0 0 libras 7".equals(a.prefs.get("mao")) && !a.g.hand.on, "a sala não muda as Opções: " + a.prefs);
             int asked = v.last().getInt("n");
             o.send(Online.msg("ready", "on", true));
             next(o, "load", 8000); o.send(Online.msg("loaded"));
@@ -1236,6 +1236,7 @@ public final class Check {
             v.open();
             a.until(() -> a.g.screen == Game.Screen.PLAY, 12, "começar com a mão");
             must(v.how == Hand.SMALL || a.g.byHand(), "a partida é com a mão");
+            must(v.last().getString("mode").equals("pinca") && a.g.board.letters == null, "na sala, a mão é a pinça: " + v.last());
             for (Rules.Note n : a.g.rules.notes) must(n.pull == null && n.to == null, "nota de arrastar com a mão");
             a.until(() -> a.snd.pos > 2500, 12, "a entrada passar"); a.step(16); a.shot("mao-sala-partida");
             v.say("caiu"); a.step(16); a.step(16);

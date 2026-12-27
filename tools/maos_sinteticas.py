@@ -4,6 +4,8 @@
 Uso (pip install bpy mediapipe opencv-python), à mão:
   python3 tools/maos_sinteticas.py fotos  GLB_DIR pasta/ [PARTE/TOTAL]   imagens das poses e das sequências, já espelhadas como selfie
   python3 tools/maos_sinteticas.py ler    hand_landmarker.task pasta/    lê as imagens no MediaPipe e grava tests/maos/*.json
+  python3 tools/maos_sinteticas.py letras GLB_DIR hand_landmarker.task pasta/ [PARTE/TOTAL]   as seis letras lidas, para tests/maos/letras.json
+  python3 tools/maos_sinteticas.py cartas GLB_DIR pasta/                 tests/maos/letras.webp, as mesmas letras para o teste da web
   python3 tools/maos_sinteticas.py clipe  GLB_DIR pasta/                 tests/maos/gestos.webp, a câmera de mentira do teste da web
   python3 tools/maos_sinteticas.py sinais GLB_DIR pasta/                 folha das letras V E A U L O
 
@@ -42,6 +44,7 @@ POSES = {
     "V": ([THUMB_IN, (-3, 9, 0, 0), (-3, -9, 0, 0), SHUT, SHUT], [(("pad", 0), ("back", 3, 1, .55), 0)]),
     "E": ([(40, 20, 0, 45, 45), (30, -2, 105, 58), (32, 0, 105, 58), (32, 0, 105, 58), (32, 4, 99, 58)],
           [(("tip", 1), ("edge", 0, 1, .8), 0), (("tip", 2), ("edge", 0, 2, .3), 0), (("tip", 3), ("edge", 0, 2, 1), 0)]),
+    "E_aberto": ([(36, 24, 0, 40, 40), (24, -2, 88, 40), (26, 0, 88, 40), (26, 0, 88, 40), (26, 4, 84, 40)], []),      # a outra forma do E, sem encostar no polegar
     "A": ([(8, 14, 0, 0, 0), SHUT, SHUT, SHUT, SHUT], [(("pad", 0), ("side", 1, 1, .1), 0)]),
     "U": ([THUMB_IN, (-3, -4, 0, 0), (-3, 5, 0, 0), SHUT, SHUT], [(("pad", 0), ("back", 3, 1, .55), 0)]),
     "L": ([(-8, 0, 0, -6, -6), (-3, 3, 0, 0), SHUT, SHUT, SHUT], []),
@@ -495,6 +498,33 @@ def photos(glb, out, part="0/1"):
         (out / f"{name}-{side}-seq.json").write_text(json.dumps(gaps))
 
 
+def letters(glb, model, out, part="0/1"):
+    """Os seis sinais, as duas formas do E e o O de frente e de lado: tests/maos/letras.json, um pedaço por processo; depois é juntar os pedaços numa lista só."""
+    import mediapipe as mp
+    from mediapipe.tasks.python import BaseOptions, vision
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    k, total = map(int, part.split("/"))
+    eye = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(model)), num_hands=1))
+    studio, got, solved = Studio(glb), [], {}
+    jobs = [(c, side, n) for c in ("V", "E", "E_aberto", "A", "U", "L", "O", "O") for side in (0, 1) for n in range(VARIATIONS)]
+    for job, (c, side, n) in enumerate(jobs):
+        if job % total != k:
+            continue
+        rng = np.random.default_rng(7000 + job)
+        goal = angles(c) + np.radians(rng.normal(0, 4, 21))
+        solved.setdefault(c, studio.hand.solve(angles(c), POSES[c][1]))
+        q = studio.hand.solve(goal, POSES[c][1], solved[c] + goal - angles(c), 6)
+        turned = rng.uniform(25, 75) if c == "O" and job >= len(jobs) - 2 * VARIATIONS else rng.uniform(-22, 22)
+        tone, dim = scenery(studio, rng, n)
+        studio.pose(["left", "right"][side], q, turn=(rng.uniform(-18, 18), turned * (-1 if side else 1), rng.uniform(-18, 18)), far=rng.uniform(32, 55))
+        path = out / f"letra-{job}.jpg"
+        snap(studio, rng, tone, dim, path, side, q)
+        r = eye.detect(mp.Image.create_from_file(str(path)))
+        got.append({"pose": c[0], "side": side, "n": n, "turn": round(turned), "points": [[round(p.x, 4), round(p.y, 4)] for p in r.hand_landmarks[0]] if r.hand_landmarks else None})
+    (out / f"letras-{k}.json").write_text(json.dumps(got))
+
+
 def clip(glb, out):
     """Folha com que o teste da web faz as vezes da câmera: uma linha por dedo (os três da esquerda, dois da direita), oito passos da mão aberta à pinça."""
     from PIL import Image
@@ -512,6 +542,23 @@ def clip(glb, out):
             snap(studio, np.random.default_rng(9), tone, dim, out / "passo.jpg", side, q)
             sheet.paste(Image.open(out / "passo.jpg").crop((160, 0, 480, 480)).resize((w, h), Image.LANCZOS), (i * w, row * h))
     sheet.save(ROOT / "tests/maos/gestos.webp", quality=66, method=6)
+
+
+def cards(glb, out):
+    """As seis letras com a mão esquerda (em cima) e a direita, para a câmera de mentira do teste da web: tests/maos/letras.webp."""
+    from PIL import Image
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    studio, w, h = Studio(glb), 200, 300
+    sheet = Image.new("RGB", (w * 6, h * 2))
+    for i, c in enumerate("VEAULO"):
+        q = studio.hand.solve(angles(c), POSES[c][1])
+        for side in (0, 1):
+            tone, dim = scenery(studio, np.random.default_rng(4), 1)
+            studio.pose(["left", "right"][side], q, turn=(0, (55 if c == "O" else 0) * (-1 if side else 1), 0), far=34)
+            snap(studio, np.random.default_rng(9), tone, dim, out / "carta.jpg", side, q)
+            sheet.paste(Image.open(out / "carta.jpg").crop((160, 0, 480, 480)).resize((w, h), Image.LANCZOS), (i * w, side * h))
+    sheet.save(ROOT / "tests/maos/letras.webp", quality=66, method=6)
 
 
 # ------------------------------------------------ leitura no MediaPipe
@@ -559,4 +606,4 @@ def read(model, out):
 
 
 if __name__ == "__main__":
-    {"fotos": photos, "ler": read, "sinais": signs, "clipe": clip}[sys.argv[1]](*sys.argv[2:])
+    {"fotos": photos, "ler": read, "sinais": signs, "clipe": clip, "letras": letters, "cartas": cards}[sys.argv[1]](*sys.argv[2:])

@@ -331,7 +331,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Os dois botões de volume juntos soltam o Star Power, e o volume volta ao que era. true: o Android não precisa ver este aperto. */
     private boolean loudness(int code, boolean down) {
         if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
-        if (game.screen != Game.Screen.PLAY) { volume.clear(); return false; }
+        if (game.screen != Game.Screen.PLAY && game.screen != Game.Screen.DRILL) { volume.clear(); return false; }
         AudioManager m = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (down && volume.idle()) loud = m.getStreamVolume(AudioManager.STREAM_MUSIC);
         int what = volume.key(code == KeyEvent.KEYCODE_VOLUME_UP ? 1 : 2, down);

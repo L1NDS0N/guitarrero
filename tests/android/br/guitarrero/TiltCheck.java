@@ -141,7 +141,7 @@ final class TiltCheck {
     private static void options() throws Exception {
         Check.Phone p = new Check.Phone(800, new HashMap<>(), null, true);
         p.step(16);
-        p.tap(300, 87 + 33 * p.g.optionsLine() + 15);
+        p.tap(300, 87 + Game.MAIN * p.g.optionsLine() + 15);
         must(p.g.screen == Game.Screen.OPTIONS, "opções: " + p.g.screen);
         p.tap(582, 7 + 50 + 17); p.step(16);                       // Salas e gestos
         for (int want : new int[] {3, 0, 1, 2}) { p.tap(230, 7 + 94 + 20); must(p.g.tilt.sense == want && ("" + want).equals(p.prefs.get("shake")), "sacudir em Opções: " + p.g.tilt.sense); }

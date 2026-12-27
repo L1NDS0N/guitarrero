@@ -5,6 +5,12 @@ import { Lag, clicks, END, LEAST, MOST } from './lag.js';
 
 const LOW = 60;                                             // o alvo soa entre o dó 4 e o si 4
 const BLUE = /blue|airpods|buds|hands-?free|sem fio|wireless/i;
+/** Por onde o som sai: é por saída que o atraso fica guardado. Só alguns navegadores dizem, e só depois do sim ao microfone. */
+export async function exit() {
+  const all = await navigator.mediaDevices.enumerateDevices().catch(() => []), l = all.filter(d => d.kind === 'audiooutput'), d = l.find(d => d.deviceId === 'default') ?? l[0];
+  return (d?.label ?? '').replace(/^(Default|Padrão) - /, '').slice(0, 80);
+}
+export const phones = out => BLUE.test(out) || /head|fone|ear/i.test(out);
 export const able = () => !!(globalThis.isSecureContext && globalThis.AudioWorkletNode && navigator.mediaDevices?.getUserMedia);
 
 /** home: opt e store das opções, held() por que não dá para abrir o microfone agora ou '', quiet(sim) cala a fogueira do menu, que entraria no microfone. */
@@ -66,7 +72,7 @@ export function tunerScreen({ opt, store, held, quiet }) {
     const at = (end - from) * 1000;
     lag.add(pcm, pcm.length, at);
     if (at < END) return;
-    const ms = lag.result(), was = out, how = blue || /head|fone|ear/i.test(out);
+    const ms = lag.result(), was = out, how = blue || phones(out);
     measuring = false; lag = pitch = null;
     look().then(() => {
       const text = was !== out ? 'A saída de som mudou no meio. Meça de novo.' : ms === null ? `Não ouvi os estalos. Aumente o volume, faça silêncio e tente de novo.${how ? ' De fone, encoste um lado dele no microfone.' : ''}` : `Medido: ${ms} ms.`;
@@ -86,10 +92,9 @@ export function tunerScreen({ opt, store, held, quiet }) {
     b.copyToChannel(make(c.sampleRate, n), 0); s.buffer = b; s.connect(c.destination); s.onended = () => c.close(); s.start();
   }
 
-  /** Por onde o som sai. Só alguns navegadores dizem, e só depois do sim ao microfone; nos outros, há um atraso só. */
+  /** Sem saber por onde o som sai, há um atraso só. */
   async function look() {
-    const all = await navigator.mediaDevices.enumerateDevices().catch(() => []), l = all.filter(d => d.kind === 'audiooutput'), d = l.find(d => d.deviceId === 'default') ?? l[0];
-    out = (d?.label ?? '').replace(/^(Default|Padrão) - /, '').slice(0, 80);
+    out = await exit();
     blue = BLUE.test(`${out} ${got?.getAudioTracks()[0]?.label ?? ''}`);
     draw();
   }
@@ -135,8 +140,10 @@ export function tunerScreen({ opt, store, held, quiet }) {
     go();
   }
 
-  $('#abrir-afinar').onclick = () => { $('#opcoes').close(); quiet(true); say.textContent = ''; box.showModal(); look(); };
+  const open = () => { quiet(true); say.textContent = ''; box.showModal(); look(); };
+  $('#abrir-afinar').onclick = () => { $('#opcoes').close(); open(); };
   box.addEventListener('close', () => { shut(); quiet(false); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && turn) shut('O microfone foi desligado quando você saiu daqui.'); });
   navigator.mediaDevices.addEventListener?.('devicechange', () => { if (box.open && !measuring) look(); });
+  return open;
 }

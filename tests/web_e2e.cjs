@@ -127,6 +127,21 @@ async function together(a, b, mode, song, before) {
   await b.click('#sala-pronto');
   await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 })));
 }
+/** A sala de mentira, na página: o que o jogo toca volta pelo microfone 200 ms depois, com uma voz (voice, o volume dela; tone, o tom) por cima; back é a volta. live(): microfones abertos. */
+function echoed() {
+  const all = [], got = [], plug = AudioNode.prototype.connect;
+  window.asked = 0; window.live = () => got.filter(t => t.readyState === 'live').length;
+  window.AudioContext = class extends AudioContext {
+    constructor(o) {
+      super(o);
+      const d = this.createDelay(1), m = this.createMediaStreamDestination(), v = this.createOscillator(), g = this.createGain();
+      d.delayTime.value = 0.2; v.frequency.value = 220; g.gain.value = 0; plug.call(d, m); plug.call(v, g); plug.call(g, m); v.start();
+      this.room = { d, m, g, v }; all.push(this);
+    }
+  };
+  AudioNode.prototype.connect = function (to, ...a) { if (to === this.context.destination && this.context.room) plug.call(this, this.context.room.d); return plug.call(this, to, ...a); };
+  navigator.mediaDevices.getUserMedia = async () => { asked++; const r = all.at(-1).room; window.voice = r.g; window.tone = r.v; window.back = r.d; const s = r.m.stream.clone(); got.push(...s.getTracks()); return s; };
+}
 /** Um tom de 300 Hz no lugar do microfone, e como ouvi-lo: live() microfones abertos, heard(trilha) o tom, behind(som, trilha) o atraso em ms. */
 const tone = p => p.addInitScript(() => {
   let osc; const open = [];
@@ -2608,20 +2623,7 @@ const cases = {
   },
   async 'afinar a voz'() {                                  // a sala de mentira: o que o jogo toca volta pelo microfone 200 ms depois, com uma voz de 220 Hz por cima quando se pede
     const nums = (await import('./pitch_test.mjs')).check();
-    const p = await open('', { before: q => q.addInitScript(() => {
-      const all = [], got = [], plug = AudioNode.prototype.connect;
-      window.asked = 0; window.live = () => got.filter(t => t.readyState === 'live').length;
-      window.AudioContext = class extends AudioContext {
-        constructor(o) {
-          super(o);
-          const d = this.createDelay(1), m = this.createMediaStreamDestination(), v = this.createOscillator(), g = this.createGain();
-          d.delayTime.value = 0.2; v.frequency.value = 220; g.gain.value = 0; plug.call(d, m); plug.call(v, g); plug.call(g, m); v.start();
-          this.room = { d, m, g }; all.push(this);
-        }
-      };
-      AudioNode.prototype.connect = function (to, ...a) { if (to === this.context.destination && this.context.room) plug.call(this, this.context.room.d); return plug.call(this, to, ...a); };
-      navigator.mediaDevices.getUserMedia = async () => { asked++; const r = all.at(-1).room; window.voice = r.g; const s = r.m.stream.clone(); got.push(...s.getTracks()); return s; };
-    }) });
+    const p = await open('', { before: q => q.addInitScript(echoed) });
     const text = id => p.textContent(`#afinar-${id}`), live = () => p.evaluate(() => live()), ms = () => p.evaluate(() => Object.values(JSON.parse(localStorage.guitarrero).sing ?? {})[0]);
     await p.click('#menu .abrir-opcoes'); await subject(p, 'som'); await p.click('#abrir-afinar'); assert.strictEqual(await p.evaluate(() => asked), 0, 'abrir a tela não abre o microfone');
     await p.click('#afinar-ligar'); await p.waitForFunction(() => window.voice); await p.evaluate(() => { voice.gain.value = 0.3; });
@@ -2641,6 +2643,44 @@ const cases = {
     // Na partida, a tela não abre
     await begin(p, 'Coco do Lobisomem', 'Médio', 5); await p.click('#botao-pausa'); await p.click('[data-in=pausa] .abrir-opcoes'); assert(await p.locator('#abrir-afinar').evaluate(e => e.hidden), 'o microfone é só pelo menu');
     return [p, nums];
+  },
+  async 'cantar'() {                                        // a música da casa, com alguém cantando a melodia uma oitava abaixo, 200 ms atrasado; o microfone só fica aberto durante a música
+    const nums = (await import('./sing_test.mjs')).check(), id = 'na-gruta-do-rei-da-montanha', phone = { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true };
+    const p = await open('?site', { ...phone, kept: { ...SEEN, name: 'Zeca', sing: { '': 200 } }, before: async q => { await q.addInitScript(echoed); await q.addInitScript(() => { navigator.mediaDevices.enumerateDevices = async () => []; }); } });
+    const live = () => p.evaluate(() => live()), both = async n => { for (const width of [640, 800]) { await p.setViewportSize({ width, height: 360 }); await p.waitForTimeout(200); await shot(p, `cantar-${n}-${width}`); } }, start = async () => { await p.tap('#com-voz'); await p.tap('#cantar-comecar'); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }); };
+    // A pessoa: a melodia inteira marcada no relógio de áudio; wrong(i) diz quantos semitons ela erra
+    const chant = miss => p.evaluate(async miss => {
+      const snd = await import('/js/sound.js'), c = snd.context(), base = c.currentTime - snd.at(c.currentTime) / 1000 + 0.2;
+      try { back.disconnect(); } catch { /* já estava */ }      // de fone: a música não volta
+      voice.gain.cancelScheduledValues(0); tone.frequency.cancelScheduledValues(0); voice.gain.value = 0;
+      guitarrero.chart.melody.forEach(([ms, sus, tall], i) => { const t = base + ms / 1000; if (t < c.currentTime + 0.05) return; tone.frequency.setValueAtTime(440 * 2 ** ((tall - 12 + (miss && i % 9 === 5 ? 4 : 0) - 69) / 12), t); voice.gain.setValueAtTime(0.3, t); voice.gain.setValueAtTime(0, t + sus / 1000 * 0.95); });
+    }, miss);
+    await songs(p); await p.waitForSelector('#com-voz:visible'); await both('lista');
+    await p.tap('#com-voz'); assert(/Bluetooth/.test(await p.textContent('#cantar')) && /200 ms/.test(await p.textContent('#cantar'))); assert.strictEqual(await p.evaluate(() => asked), 0, 'a ficha abriu o microfone');
+    assert.deepStrictEqual(await tidy(p, '#cantar'), []); await both('ficha');
+    // Medir leva à tela do atraso, e fechar volta à ficha
+    await p.tap('#cantar-medir'); await p.waitForSelector('#afinar[open]'); await p.tap('#afinar-fechar'); await p.waitForSelector('#cantar[open]'); await p.tap('#cantar-fechar');
+    await start(); assert.strictEqual(await live(), 1); await chant(true);
+    await at(p, 9000); await both('partida');
+    const mid = await p.evaluate(() => ({ hits: guitarrero.play.hits, misses: guitarrero.play.misses, lanes: guitarrero.play.lanes, lyric: guitarrero.lyric }));
+    assert(mid.hits > 12 && mid.misses >= 1 && mid.misses < 9 && mid.lanes === 2 && mid.lyric, JSON.stringify(mid));
+    // Pausa fecha o microfone; voltar abre outra vez, e a conta segue
+    await p.tap('#botao-pausa'); assert.strictEqual(await live(), 0, 'a pausa não fechou o microfone'); assert.match(await p.textContent('#pausa-parte'), /cantando/);
+    await p.tap('#voltar'); await p.waitForFunction(() => guitarrero.screen === 'jogo'); assert.strictEqual(await live(), 1); await chant(false);
+    await at(p, 24000); assert(await p.evaluate(() => guitarrero.play.sp > 0 || guitarrero.play.spOn), 'a garrafa não encheu');
+    await p.evaluate(() => { guitarrero.play.sp = Math.max(guitarrero.play.sp, 2100); }); await p.touchscreen.tap(720, 150); await p.waitForFunction(() => guitarrero.play.spOn); await both('fogo');
+    await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 90000 }); assert.strictEqual(await live(), 0, 'o fim não fechou o microfone'); await p.waitForTimeout(900); await both('fim');
+    const end = await p.evaluate(() => ({ hits: guitarrero.play.hits, all: guitarrero.play.notes.length, best: JSON.parse(localStorage.guitarrero).best }));
+    assert(end.hits > end.all * 0.8, `${end.hits} de ${end.all}`); assert.deepStrictEqual(Object.keys(end.best), [`${id}/1/voz`], 'recorde à parte');
+    assert.strictEqual(await p.textContent('#fim-ranking'), '', 'cantar foi para o ranking');
+    // Sair no meio fecha; negado, diz o que fazer e volta para a lista
+    await p.tap('#fim .sair'); await p.waitForFunction(() => guitarrero.screen === 'musicas'); assert(!await p.evaluate(() => guitarrero.singing));
+    await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('não', 'NotAllowedError'); }; });
+    await p.tap('#com-voz'); assert.match(await p.textContent('#cantar'), /recorde cantando/); await p.tap('#cantar-comecar'); await p.waitForSelector('#carga-erro:visible'); assert.match(await p.textContent('#carga-erro'), /negado/); await both('negado');
+    await p.tap('#cancelar'); await p.waitForFunction(() => guitarrero.screen === 'musicas');
+    // Tocar depois é tocar
+    await p.tap('#tocar'); await p.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.play.lanes === 5 && !guitarrero.singing); assert.strictEqual(await live(), 0);
+    return [p, `${nums}; no navegador, ${end.hits} de ${end.all} sílabas`];
   },
   async 'editor: acordes, letra e batidas'() {              // tudo com o dedo a 640x360; o que se salva aparece na partida, sem zerar recorde, e a versão gerada volta
     const p = await open('?auto', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });

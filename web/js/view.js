@@ -25,6 +25,8 @@ export const shift = v => { dx = v; };
 /** Meia largura da esteira na linha dos alvos, com os trilhos. */
 export const span = n => LANE_W[n] * n / 2 + RAIL[0];
 
+let down = 0;                                                // cantando, os versos descem para junto das faixas (canto.js)
+export const low = v => { down = v; };
 export const say = (text, t) => { msg = { text, t, lines: null }; };          // frase comprida fica mais tempo
 export const saying = () => msg.text;
 
@@ -37,8 +39,8 @@ function drawLyrics(c, now, x, room) {                               // verso at
   while (lyrI < lyrics.length && now >= lyrics[lyrI][1]) lyrI++;
   const cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
   const line = (s, y, size, color) => { c.font = `${size}px "Germania One"`; text(c, s, x, y, size * Math.min(1, room / c.measureText(s).width), color, 'center'); };
-  if (on) line(cur[2], 43, 19, '#fff3cf');
-  if (next && next[0] - now < 6000) line(next[2], 60, 15, '#b9aca0');
+  if (on) line(cur[2], 43 + down, down ? 23 : 19, '#fff3cf');
+  if (next && next[0] - now < 6000) line(next[2], 60 + down, 15, '#b9aca0');
 }
 
 function drawMsg(c, star) {
@@ -334,4 +336,4 @@ function drawTail(c, p, now, keys) {
   if (hasChords()) medals(c, chords, now, lyrics.length ? m - side() : W / 2 + dx, 47, few && lyrics.length > 0);
   drawMsg(c, p.spOn);
 }
-export function resetView() { dx = 0; resetHud(); scroll = 0; lastNow = 0; msg.t = -9999; }
+export function resetView() { dx = down = 0; resetHud(); scroll = 0; lastNow = 0; msg.t = -9999; }

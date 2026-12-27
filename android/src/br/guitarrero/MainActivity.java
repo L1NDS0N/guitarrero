@@ -349,7 +349,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Pads.Pad p = mapped(e.getDevice());
         if (p != null && game.pads.key(p, e.getKeyCode(), e.getScanCode(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount() > 0)) { padId = e.getDeviceId(); return true; }
         int code = e.getKeyCode(), b = padButton(code);
-        if (game.screen == Game.Screen.EDITOR && letter(e, code)) return true;
+        if (game.screen == Game.Screen.EDITOR && !game.editor.rec.on && letter(e, code)) return true;
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0;
         if (b >= 0) padId = e.getDeviceId();
         if (b >= 0 && down && e.getDevice() != null && e.getDevice().getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_JOYSTICK) != null) game.stick();

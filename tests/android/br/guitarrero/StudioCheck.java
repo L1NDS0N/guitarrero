@@ -55,6 +55,14 @@ final class StudioCheck {
         for (int i = 0; i < desks.length(); i++) n += desk(desks.getJSONObject(i), i);
         JSONArray tracks = o.getJSONArray("tracks");
         for (int i = 0; i < tracks.length(); i++) n += tracks(tracks.getJSONObject(i), i);
+        JSONArray recs = o.getJSONArray("recs");
+        for (int i = 0; i < recs.length(); i++) n += recorded(recs.getJSONObject(i), i);
+        JSONArray finds = o.getJSONArray("finds"), mine = new JSONArray();
+        Library.Song of = new Library.Song();
+        of.title = finds.getJSONObject(0).getString("title"); of.artist = finds.getJSONObject(0).getString("artist");
+        for (Lyrics.Found f : Lyrics.found(finds.getJSONArray(1), of, 60)) mine.put(new JSONArray().put(f.text).put(f.synced).put(f.off).put(f.first).put(Lyrics.apart(f.off)));
+        must(mine.toString().equals(finds.getJSONArray(2).toString()), "letras achadas: " + mine);
+        must(new JSONArray(Rec.STRINGS).toString().equals(o.getJSONArray("strings").toString()), "cordas de cada botão");
         // O que o editor não conhece (baixo, letra, o que vier) atravessa sem mudar
         JSONObject more = new JSONObject(all.getJSONObject(1).getJSONObject("chart").toString()).put("parts", new JSONObject("{\"bass\":{\"notes\":[[],[],[],[[2500,0,0,1,1,1,1]]],\"outra\":1}}")).put("futuro", new JSONObject("{\"x\":[1.5,null,\"é\"]}"));
         Desk m = new Desk(more);
@@ -102,6 +110,24 @@ final class StudioCheck {
         JSONArray l = x.getJSONArray("leaps");
         for (int j = 0; j < l.length(); j++) must(Edit.leap(Library.ints(chart.getJSONArray("bars")), l.getJSONArray(j).getInt(0), l.getJSONArray(j).getInt(1)) == l.getJSONArray(j).getInt(2), "compasso " + l.getJSONArray(j));
         return steps.length();
+    }
+
+    /** Gravar tocando: dos mesmos apertos, as mesmas notas, e a mesma mesa ao trocar e ao somar. */
+    private static int recorded(JSONObject x, int i) throws Exception {
+        Desk d = new Desk(x.getJSONObject("chart"));
+        java.util.List<int[]> hits = new java.util.ArrayList<>();
+        JSONArray h = x.getJSONArray("hits");
+        for (int k = 0; k < h.length(); k++) hits.add(Library.ints(h.getJSONArray(k)));
+        d.pick(x.getInt("d"));
+        int[][] l = Rec.written(hits, d.doc, x.getInt("div"), x.getInt("from"));
+        must(new JSONArray(l).toString().equals(x.getJSONArray("notes").toString()), "gravar " + i + ": " + new JSONArray(l) + "\n" + x.getJSONArray("notes"));
+        for (int m = 0; m < 2; m++) {
+            int had = d.lay(l, m == 1); boolean did = d.drop();
+            String now = new JSONArray().put(had).put(did).put(d.tick).put(d.lane).put(new JSONArray(d.doc.notes[d.d])).toString();
+            must(now.equals(x.getJSONArray("laid").getJSONArray(m).toString()), "gravação na mesa " + i + ": " + now);
+            d.undo();
+        }
+        return hits.size();
     }
 
     /** Acordes, letra e batidas: cada gesto dá a mesma escolha, a mesma resposta e o mesmo arquivo da web. */
@@ -432,7 +458,7 @@ final class StudioCheck {
         p.tap(px(p, 200), py(0)); p.tap(px(p, 390), py(1)); p.tap(px(p, 384), py(3)); p.tap(px(p, 570), py(4));
         same(notes(p), "[[192,0,1],[384,0,10],[576,0,16]]");
         p.tap(px(p, 384), py(1));
-        final float row = 340, col = 43, by = 79.1f;
+        final float row = 340, col = 38.7f, by = 70.3f;
         p.tap(col + 6 * by, row);
         same(notes(p), "[[192,0,1],[384,168,10],[576,0,16]]");
         p.shot("editor-notas-640");

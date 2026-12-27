@@ -135,7 +135,7 @@ final class Game implements Rules.Events {
     final Pads.Out colors = new Pads.Out() {
         public void color(int c, boolean down) { Game.this.color(c, down); }
         public void key(Key k) { Game.this.key(k); }
-        public boolean playing() { return onBoard(); }
+        public boolean playing() { return onBoard() || editor.rec.on; }
         public boolean trying() { return screen == Screen.PADS; }
         public void clear() { synchronized (Game.this) { padHeld = colorHeld = 0; } }
     };
@@ -462,7 +462,8 @@ final class Game implements Rules.Events {
         int bit = 1 << button, old = padHeld;
         padHeld = down ? padHeld | bit : padHeld & ~bit;
         if (down) usePad = true;
-        if (down && screen == Screen.EDITOR) editor.press(button);
+        if (screen == Screen.EDITOR && !editor.rec.on && down) editor.press(button);
+        for (int l = 0; screen == Screen.EDITOR && l < lanes; l++) if (PAD[Board.idx(lanes)][l] == button) editor.rec.press(l, down);
         if (onBoard() && padHeld != old) {
             int n = nowLanes(), m = 0;
             int[] map = PAD[Board.idx(n)];
@@ -484,6 +485,7 @@ final class Game implements Rules.Events {
         colorHeld = down ? colorHeld | 1 << c : colorHeld & ~(1 << c);
         if (down) { usePad = true; sticky = false; }        // guitarra e MIDI não têm manche
         if (onBoard() && colorHeld != old) edge(down ? lanesOf(1 << c) : 0);
+        if (screen == Screen.EDITOR) editor.rec.press(Integer.numberOfTrailingZeros(lanesOf(1 << c)), down);
     }
     private int lanesOf(int colors) {
         int m = 0, n = nowLanes();
@@ -1078,6 +1080,7 @@ final class Game implements Rules.Events {
     void spot(float x, float y, float w, float h, Runnable go) { zone(x, y, w, h); buttons.get(buttons.size() - 1).go = go; }
     long clock() { return now; }
     int offset() { return offset; }
+    int lanes() { return lanes; }
     private void set(String k, int v) { host.save(k, "" + v); }
 
     // Os menus são os do PS1, medida por medida: a tela de lá tem 512x240, e cada ponto vale 0,9375 x 1,5 daqui. As linhas são mais altas, para o dedo.

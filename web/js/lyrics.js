@@ -58,6 +58,29 @@ export async function fetchLrc(api, song, seconds) {
   return r?.syncedLyrics ?? '';
 }
 
+/** Do que a busca do LRCLIB devolveu, as letras desta música: { text, synced, off (s a mais ou a menos que a gravação), first (o primeiro verso) }. Com os tempos primeiro, depois a duração mais perto. */
+export function found(all, song, seconds) {
+  const list = [], seen = new Set();
+  for (const r of Array.isArray(all) ? all : []) {
+    if (norm(r?.trackName ?? '') !== norm(song.title) || norm(r.artistName ?? '') !== norm(song.artist) || !(r.duration >= 0)) continue;
+    const timed = typeof r.syncedLyrics === 'string' ? parseLrc(r.syncedLyrics) : [], synced = timed.length > 0, text = synced ? r.syncedLyrics : r.plainLyrics;
+    const first = synced ? timed[0][2] : typeof text === 'string' ? text.split('\n').map(x => x.trim()).find(Boolean) : '';
+    if (!first || seen.has(text)) continue;
+    seen.add(text);
+    list.push({ text, synced, off: Math.round(r.duration - seconds), first });
+  }
+  return list.map((x, i) => [x, i]).sort(([a, i], [b, j]) => b.synced - a.synced || Math.abs(a.off) - Math.abs(b.off) || i - j).slice(0, 4).map(x => x[0]);
+}
+/** As letras achadas na internet, para a pessoa escolher (found). Sem rede, dá erro. */
+export async function searchLrc(api, song, seconds) {
+  const r = await fetch(`${api}/api/search?${new URLSearchParams({ artist_name: song.artist, track_name: song.title })}`, { signal: AbortSignal.timeout(15000), referrerPolicy: 'no-referrer' });
+  if (r.status === 400 || r.status === 404) return [];
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return found(await r.json(), song, seconds);
+}
+/** Quanto a gravação daquela letra difere da nossa, por escrito. */
+export const apart = off => (off ? `${Math.abs(off)} s mais ${off > 0 ? 'longa' : 'curta'}` : 'mesma duração');
+
 // Versos em ms do jogo; lista vazia quando não há letra ou não há rede
 export async function lyricsFor(api, song, chart, lead) {
   if (chart.lyrics) return cut(chart.lyrics);

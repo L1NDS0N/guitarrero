@@ -2791,6 +2791,14 @@ const cases = {
     assert.deepStrictEqual(sung.map(v => v[2]), ['Quem vem lá', 'É o coco do lobisomem', 'Ê lua cheia']);
     assert(sung.every((v, i) => !i || v[0] - sung[i - 1][0] > 500 && v[0] - sung[i - 1][0] < 2500), `na hora dos toques: ${sung.map(v => v[0])}`);
     await shot(p, 'editor-letra-640');
+    // Procurar na internet: a lista, a escolhida tocando do primeiro verso, e Desfazer
+    await p.route('https://lrclib.net/api/search**', r => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: [{ trackName: 'Coco', artistName: 'Zé', duration: 40, syncedLyrics: null, plainLyrics: 'Quem vem lá' }, { trackName: 'Coco', artistName: 'Zé', duration: 75, syncedLyrics: '[00:09.00]Quem vem lá na beira do rio\n[00:12.00]É o coco', plainLyrics: '' }] }));
+    await p.evaluate(() => { guitarrero.editor.song.artist = 'Zé'; });
+    await hit('Trazer a letra: colar, abrir um arquivo, procurar na internet (L)'); await box('Procurar na internet');
+    await p.locator('#editor-caixa').getByRole('button', { name: 'Só o texto' }).waitFor(); await shot(p, 'editor-letras-achadas-640'); await box('Com os tempos');
+    await p.waitForFunction(() => guitarrero.editor.now() > 10000);
+    assert.deepStrictEqual((await doc()).lyrics.map(v => v[0]), [11000, 14000]); assert.match(await says(), /Está no lugar/);
+    await hit('Desfazer (Ctrl+Z)'); assert.deepStrictEqual((await doc()).lyrics, sung);
     // Batidas: o compasso começa na seguinte
     await turn('Batidas'); await fits('batidas'); await shot(p, 'editor-batidas-640');
     await p.evaluate(() => { const e = guitarrero.editor; e.at = 0; [, , e.desk.ms] = e.desk.doc.beats; });
@@ -2812,6 +2820,49 @@ const cases = {
     const back = await p.evaluate(async id => { const s = await import('/js/studio.js'); await s.undo(id); return (await s.open(id)).chart; }, first.song.id);
     assert.deepStrictEqual(back, first.chart, 'voltar traz tudo como era');
     return [p, `${sung.length} versos marcados no toque, acorde trocado e movido, compasso acertado; recorde e versão gerada guardados`];
+  },
+  async 'editor: gravar tocando'() {                         // com o dedo a 640x360 e a 800x360, com o teclado e com o atraso do som; um Desfazer tira tudo
+    const p = await open('?auto', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
+    const hit = name => p.locator('#editor').getByRole('button', { name, exact: true }).tap(), says = t => p.waitForFunction(t => document.querySelector('#editor-diz').textContent.startsWith(t), t);
+    const look = () => p.evaluate(() => { const { desk, at, rec } = guitarrero.editor; return { on: rec.on, at, past: desk.past.length, dirty: desk.dirty, notes: desk.doc.notes[desk.d], shown: desk.shown.doc.notes[desk.d] }; });
+    const pad = l => p.evaluate(l => { const r = document.querySelector('#editor .bater').getBoundingClientRect(); return [r.left + r.width * (l + 0.5) / 4, r.top + r.height / 2]; }, l);
+    const heard = ms => p.waitForFunction(ms => guitarrero.editor.now() >= ms, ms, { polling: 5 }), beat = i => p.evaluate(i => guitarrero.editor.desk.doc.beats[i], i);
+    await p.evaluate(() => { const o = JSON.parse(localStorage.guitarrero ?? '{}'); localStorage.guitarrero = JSON.stringify({ ...o, offset: 80, lanes: 4 }); });
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    await p.getByRole('button', { name: 'Minhas Músicas' }).tap();
+    await p.setInputFiles('#estudio-arquivos', [{ name: 'Coco.mp3', mimeType: 'audio/mpeg', buffer: fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')) }]);
+    await p.tap('#estudio-instrumentos [type=submit]');
+    await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 90000 });
+    await p.getByRole('button', { name: 'Editar as notas de Coco' }).tap(); await p.waitForFunction(() => guitarrero.editor.desk);
+    for (const width of [640, 800]) {
+      await p.setViewportSize({ width, height: 360 });
+      await p.evaluate(() => { const e = guitarrero.editor; e.pick(2); e.at = 8 * 192; });
+      await p.waitForTimeout(100); await shot(p, `editor-gravar-botao-${width}`);
+      const was = await look(), b = await Promise.all([8, 9, 10, 12, 13].map(beat));
+      await hit('Gravar tocando (R)');
+      assert((await look()).on, 'gravando');
+      await p.waitForTimeout(250); await shot(p, `editor-gravar-contagem-${width}`);
+      assert(await p.evaluate(w => { const r = document.querySelector('#editor .bater').getBoundingClientRect(), s = document.querySelector('#editor [data-ed=stop]').getBoundingClientRect(); return r.height >= 80 && r.bottom <= 360 && r.right <= w && s.height >= 38 && document.querySelectorAll('#editor .fila:not([hidden])').length === 1; }, width), 'os botões cabem na tela');
+      const at = await Promise.all([0, 1, 2, 3].map(pad));
+      await heard(b[0]); await p.touchscreen.tap(...at[0]);
+      await heard(b[1]); await p.touchscreen.tap(...at[3]);
+      await heard(b[2]); await p.mouse.move(...at[1]); await p.mouse.down(); await heard(b[3] - 60); await shot(p, `editor-gravar-segurando-${width}`); await p.mouse.up();
+      await heard(b[4]); await p.keyboard.press('KeyJ');
+      await hit('Parar de gravar (Espaço)');
+      const now = await look(), fresh = now.notes.filter(n => n[0] >= 1500 && n[0] <= 13 * 192 + 20).map(n => [n[2], n[1] > 0]);
+      assert.deepStrictEqual([now.on, now.at, now.past, fresh], [false, 8 * 192, was.past + 1, [[1, false], [16, false], [2, true], [4, false]]], JSON.stringify(now.notes.slice(0, 20)));
+      assert(now.notes.every(n => n[0] < 1500 || n[0] > 13 * 192 + 20 || n[0] % 24 === 0), 'na grade');
+      await p.locator('#editor-caixa').getByRole('button', { name: 'Somar às que já estavam' }).waitFor(); await shot(p, `editor-gravar-trocar-${width}`);
+      await p.locator('#editor-caixa').getByRole('button', { name: 'Ficam só as que toquei' }).tap(); await says('Gravadas 4 notas');
+      await shot(p, `editor-gravar-pronto-${width}`);
+      await hit('Desfazer (Ctrl+Z)');
+      assert.deepStrictEqual((await look()).notes, was.notes, 'um Desfazer tira tudo');
+    }
+    // Só pelo teclado, e nada tocado não muda nada
+    await p.locator('#editor canvas').first().focus();
+    await p.keyboard.press('r'); await p.waitForFunction(() => guitarrero.editor.rec.on); await p.waitForTimeout(200); await p.keyboard.press('Escape'); await says('Nada foi gravado');
+    assert.deepStrictEqual([(await look()).dirty, await p.evaluate(() => guitarrero.screen)], [false, 'editor']);
+    return [p, 'com o dedo e o teclado, na grade, com o atraso descontado; trocar e desfazer num passo'];
   },
 };
 

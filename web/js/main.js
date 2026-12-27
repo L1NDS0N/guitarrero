@@ -23,7 +23,7 @@ import { touchOf } from './tape.js';
 import { RivalView, rivalChoice } from './rivalview.js';
 import { MemeBox } from './memebox.js';
 import { Records } from './records.js';
-import { cut, fetchLrc, lyricsFor } from './lyrics.js';
+import { cut, lyricsFor, searchLrc } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
@@ -550,7 +550,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   if (!maos?.live || maos.shown || screen === 'jogo') idle = t; else if (t - idle > 60000) maos.close();      // ninguém está tocando: solta a câmera
   if (screen === 'editor') {                                 // cobre a tela toda: o quintal descansa
-    if (document.querySelector('dialog[open]')) menuPad(); else editor.pad(input.pads().down);
+    if (document.querySelector('dialog[open]')) menuPad(); else { const p = input.pads(); editor.pad(p.down, p.held); }
     return editor.frame();
   }
   pace(t);
@@ -1084,9 +1084,9 @@ const redo = new Redo({
 });
 const band = { lock, busy: id => redo.on(id), lead: () => cat.lead_ms, say: t => { $('#estudio-aviso').textContent = t; }, done: (id, diff) => { const s = own.find(x => x.id === id); if (s) { Object.assign(s, diff); mergeOwn(); } } };
 const editor = new Editor({
-  box: $('#editor'), get names() { return cat.difficulties; }, lead: () => cat.lead_ms, offset: () => opt.offset,
+  box: $('#editor'), get names() { return cat.difficulties; }, lead: () => cat.lead_ms, offset: () => opt.offset, lanes: () => opt.lanes,
   records: s => Object.keys(opt.best).some(k => k.startsWith(`${mapOf(s)}/`)),
-  saved: renoted, test: startTrial, lrc: s => fetchLrc(lyricsApi, s, (s.length_ms - cat.lead_ms) / 1000),
+  saved: renoted, test: startTrial, lrc: s => searchLrc(lyricsApi, s, (s.length_ms - cat.lead_ms) / 1000),
   close: text => { snd.stop(); show('menu'); drawStudio(); $('#estudio-aviso').textContent = text; $('#estudio').showModal(); snd.ambience(true); document.getElementById(`editar-${editor.song.id}`)?.focus(); },
 });
 function openEditor(s) {

@@ -23,9 +23,9 @@ export class Gente {
     $('#gente-aparecer').onclick = () => this.#agree(true); $('#gente-esconder').onclick = () => this.#agree(false);
     $('#gente-mostra').onclick = () => ui.net.send({ t: 'me-set', show: !this.folk.show }); $('#gente-chat').onclick = () => ui.net.send({ t: 'me-set', chat: !this.folk.chat });
     $('#gente-escreve').onsubmit = e => { e.preventDefault(); this.#write(); };
-    $('#convite-sim').onclick = () => { const d = this.folk.dare; ui.wake(); $('#convite').close('sim'); if (d) ui.net.send({ t: 'dare-back', id: d.id, on: true }); };
-    $('#convite-nao').onclick = () => $('#convite').close('');
-    $('#convite').addEventListener('close', () => { const d = this.folk.dare; if (d && $('#convite').returnValue !== 'sim') { this.folk.dare = null; ui.net.send({ t: 'dare-back', id: d.id, on: false }); } });
+    $('#chamado-sim').onclick = () => { const d = this.folk.dare; ui.wake(); $('#chamado').close('sim'); if (d) ui.net.send({ t: 'dare-back', id: d.id, on: true }); };
+    $('#chamado-nao').onclick = () => $('#chamado').close('');
+    $('#chamado').addEventListener('close', () => { const d = this.folk.dare; if (d && $('#chamado').returnValue !== 'sim') { this.folk.dare = null; ui.net.send({ t: 'dare-back', id: d.id, on: false }); } });
     setInterval(() => this.#tick(), 500);
     this.badge();
   }
@@ -104,20 +104,20 @@ export class Gente {
   #say(t) { this.#said = t; $('#gente-aviso').textContent = t; }
 
   #invite() {
-    const d = this.folk.dare, box = $('#convite');
+    const d = this.folk.dare, box = $('#chamado');
     if (!d || !this.#ui.free()) { if (box.open) box.close('sim'); return; }
     const song = this.#ui.cat.songs.find(s => s.id === d.song);
     if (!song) { this.folk.dare = null; return this.#ui.net.send({ t: 'dare-back', id: d.id, on: false }); }
-    perfil.wear($('#convite-rosto'), d.pic);
-    $('#convite-titulo').textContent = `${d.name} desafia você`;
-    $('#convite-texto').textContent = `${song.title}, ${this.#ui.cat.difficulties[d.diff]}, ${d.lanes} notas. Sem feitiço: ganha quem fizer mais pontos.`;
+    perfil.wear($('#chamado-rosto'), d.pic);
+    $('#chamado-titulo').textContent = `${d.name} desafia você`;
+    $('#chamado-texto').textContent = `${song.title}, ${this.#ui.cat.difficulties[d.diff]}, ${d.lanes} notas. Sem feitiço: ganha quem fizer mais pontos.`;
     if (!box.open) { box.returnValue = ''; box.showModal(); }
     this.#tick();
   }
   #tick() {
     const now = performance.now(), f = this.folk, had = !!f.dare, mine = !!f.mine;
     f.tick(now);
-    if (f.dare) $('#convite-tempo').textContent = `Vale por mais ${secs(f.dare.until - now)}`; else if (had) this.#invite();
+    if (f.dare) $('#chamado-tempo').textContent = `Vale por mais ${secs(f.dare.until - now)}`; else if (had) this.#invite();
     if (f.mine && this.open_) this.#wait(); else if (mine && this.open_) this.draw();
   }
 

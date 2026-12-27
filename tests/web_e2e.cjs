@@ -850,8 +850,8 @@ const cases = {
       await a.click('#gente-conversar'); await text(a, '#gente-prazo', 'Maria desligou o chat'); assert(!await a.isVisible('#gente-escreve')); await back(a);
       // desafio: recusa, aceite, partida sem feitiço, revanche
       if (await a.locator('#gente-perfil select').count()) await a.selectOption('#gente-perfil select', 'frevo-do-saci');
-      await a.click('#gente-desafiar'); await b.waitForFunction(() => document.querySelector('#convite').open); await neat(b, 'convite', '#convite'); await shot(b, 'jogadores-convite');
-      await text(a, '#gente-perfil .espera', 'Esperando Maria'); await shot(a, 'jogadores-esperando'); await b.click('#convite-sim');
+      await a.click('#gente-desafiar'); await b.waitForFunction(() => document.querySelector('#chamado').open); await neat(b, 'convite', '#chamado'); await shot(b, 'jogadores-convite');
+      await text(a, '#gente-perfil .espera', 'Esperando Maria'); await shot(a, 'jogadores-esperando'); await b.click('#chamado-sim');
       await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.now() > 1000, null, { timeout: 40000 }))); assert(!await a.evaluate(() => document.querySelector('dialog[open]')), 'nada por cima da partida');
       await c.evaluate(() => guitarrero.gente.go('lista')); await text(c, '#gente-todos', 'Tocando agora'); await shot(a, 'jogadores-partida');
       await a.click('#frases'); await shot(a, 'conversa-frases'); await a.locator('#frases-lista button', { hasText: 'Segura!' }).click(); await b.waitForFunction(() => document.querySelector('#balao').checkVisibility()); assert.strictEqual(await b.textContent('#balao-texto'), 'Zeca: Segura!'); await shot(b, 'conversa-balao-celular');

@@ -42,6 +42,7 @@
      ]
     }
    },
+   "melody": 256,
    "chart": "charts/na-gruta-do-rei-da-montanha.json",
    "audio": "songs/na-gruta-do-rei-da-montanha.mp3"
   }

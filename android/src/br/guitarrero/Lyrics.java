@@ -122,6 +122,9 @@ final class Lyrics {
         }
     }
 
+    /** A letra desta música já veio, e há uma. */
+    static boolean known(File cache, String id) { return kept(cache, id).length() > 0; }
+
     /** O .lrc do LRCLIB para esta música (só artista e nome), ou "" se não houver. */
     static String fetch(Library.Song s, double seconds) throws IOException, JSONException {
         String q = "?artist_name=" + URLEncoder.encode(s.artist, "UTF-8") + "&track_name=" + URLEncoder.encode(s.title, "UTF-8");

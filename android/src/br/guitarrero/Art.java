@@ -221,6 +221,11 @@ final class Art {
         fill.setStyle(Paint.Style.FILL); fill.setColor(color);
         c.drawRect(x, y, x + w, y + h, fill);
     }
+    void round(float x, float y, float w, float h, float r, int color) {
+        fill.setStyle(Paint.Style.FILL); fill.setColor(color);
+        dst.set(x, y, x + w, y + h);
+        c.drawRoundRect(dst, r, r, fill);
+    }
     void circle(float x, float y, float r, int color) {
         fill.setStyle(Paint.Style.FILL); fill.setColor(color);
         c.drawCircle(x, y, r, fill);

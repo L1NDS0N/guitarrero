@@ -54,7 +54,7 @@ final class OptionsScreen {
         for (String[] s : OTHERS) if (s[0].equals(key)) { o.name = s[1]; o.help = s[2]; }
         switch (key) {
             case "rever": o.go = g::welcome; break;
-            case "tuner": o.go = () -> g.tuner.open(); break;
+            case "tuner": o.go = () -> g.tuner.open(Game.Screen.OPTIONS); break;
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
             case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;

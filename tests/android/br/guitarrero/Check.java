@@ -132,6 +132,7 @@ public final class Check {
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         volatile boolean offline;                             // sem internet para baixar o separador
         final List<String> heard = new ArrayList<>();
+        volatile JSONArray tune;                              // a melodia da voz de quem canta na gravação; null: ninguém canta
         public Studio.Decoder decoder() { return new Studio.Decoder() { // de mentira: o arquivo já é PCM, e cada instrumento sai com as notas da banda toda; voz, com nada
             public Map<String, JSONObject> band(File f, List<String> want, JSONObject was, Studio.Says p) throws IOException, Transcriber.Refused {
                 heard.addAll(want);
@@ -139,7 +140,7 @@ public final class Check {
                 Transcriber.Mono m = decode(f, v -> p.at(v * 0.6f, "Separando os instrumentos"));
                 Map<String, JSONObject> all = new HashMap<>();
                 try {
-                    for (String k : want) if (!k.equals("voz")) all.put(k, tuned(Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")), was).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD));
+                    for (String k : want) if (!k.equals("voz") || tune != null) all.put(k, tuned(Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")), was).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD).putOpt("melody", tune));
                 } catch (org.json.JSONException e) { throw new IOException(e); }
                 return all;
             }
@@ -1765,6 +1766,7 @@ public final class Check {
                 case "opcoes": OptionsCheck.all(); break;
                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
                 case "gestos": TiltCheck.all(new File(new File(a[3]).getParentFile(), "gestos.json")); break;
+                case "cantar": SingCheck.all(new File(new File(a[3]).getParentFile(), "canto.json")); break;
                 case "voz": PitchCheck.all(new File(new File(a[3]).getParentFile(), "voz.json")); break;
                 case "quintal": FolkCheck.run(new File(new File(a[3]).getParentFile(), "quintal.json")); FolkCheck.screens(); FolkCheck.front(); break;
                 case "duo": DuoCheck.run(new File(new File(a[3]).getParentFile(), "duo.json")); DuoCheck.screens(); break;

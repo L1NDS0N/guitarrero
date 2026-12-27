@@ -368,6 +368,11 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #afinar-recado { font-size: 1.2rem; }
 #afinar-alvo { align-self: center; text-align: center; min-width: 6.5em; }
 #afinar-aviso { min-height: 1.35em; color: #7a1f12; }
+#cantar[open] { display: grid; gap: 8px; }
+#cantar p { margin: 0; }
+#cantar .aviso { color: #7a1f12; }
+#cantar button { min-height: 44px; }
+#cantar progress { width: 100%; }
 dialog::backdrop { background: rgba(5, 4, 12, .72); }
 dialog h2 { font-size: 1.7rem; }
 #receber { text-align: center; }
@@ -576,7 +581,8 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #mao { padding-block: 4px; } #mao h2 { font-size: 1.25rem; } #mao-tela { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 12px; margin-top: 2px; } #mao-tela > .opcoes, #mao-tela > .opcoes + p { grid-column: 1 / -1; } #mao-tela > .opcoes + p { font-size: .85rem; line-height: 1.2; }
   #mao-tela canvas { grid-row: 3 / span 4; width: 100%; } .mao-pinos span { flex: 1 0 28%; }
 }
-#menu #com-mao { position: absolute; left: 6%; right: 6%; bottom: calc(var(--y) * 5); height: calc(var(--y) * 20); font-size: calc(var(--y) * 11); color: var(--cal); background: rgba(20, 10, 12, .82); border: calc(var(--y) * 1) solid #ba8648; border-radius: calc(var(--y) * 2); }
+#menu :is(#com-mao, #com-voz) { position: absolute; left: 6%; right: 6%; bottom: calc(var(--y) * 5); height: calc(var(--y) * 20); font-size: calc(var(--y) * 11); color: var(--cal); background: rgba(20, 10, 12, .82); border: calc(var(--y) * 1) solid #ba8648; border-radius: calc(var(--y) * 2); }
+#menu #com-voz { bottom: calc(var(--y) * 28); }
 #menu #com-mao[aria-pressed=true] { background: var(--urucum); }
 /* A turma no menu (folk.js): o botão Quintal, o nome de quem está aceso e a tela sem o menu por cima */
 #fechar-quintal { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); min-height: 48px; padding: 2px 16px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }

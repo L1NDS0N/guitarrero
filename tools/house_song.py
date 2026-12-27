@@ -4,6 +4,7 @@
 Arranjo (guitarra, baixo, bateria e sanfona), som, notas e letra são da casa; nada vem de gravação de outra pessoa.
 Três andamentos, cada um mais rápido, como no original. Notas de guitarra e de baixo. As de demo_songs.py ficaram só para os testes.
 """
+import json
 import sys
 import wave
 from pathlib import Path
@@ -39,7 +40,7 @@ def generate(dest):
     def env(n,k): return np.exp(-np.arange(n)/k)
     t=np.arange(int(.3*SR))/SR; kick=np.sin(2*np.pi*(48*t+7*(1-np.exp(-t*34))))*np.exp(-t*13)
     sn=nz[3000:12000]*env(9000,1900)*.7+np.sin(2*np.pi*185*np.arange(9000)/SR)*env(9000,1100); hh=np.diff(nz[:2401])*env(2400,380); oh=np.diff(nz[:9001])*env(9000,2600); cr=np.diff(nz[:44100])*env(44099,11000)
-    rows=[];tri=[];low=[];chords=[];tempo=[];t0=0.;tick=0;last=-1;lr=[];hold=[]
+    rows=[];tri=[];low=[];chords=[];tempo=[];t0=0.;tick=0;last=-1;lr=[];hold=[];sung=[]
     for i,((mel,ch),p) in enumerate(form):
         e=30/bpm[p]
         if p!=last: tempo.append((tick,bpm[p])); m.add(t0,cr,.16 if p else .05); 
@@ -63,6 +64,7 @@ def generate(dest):
                     long=q%4==0
                     for iv in (0,7,12): rh.add(t0+q*e,tone(hz(R-12+root+iv),e*(.98 if long else .5),12,2 if long else 9),.30)
         for s,d,n,l in mel:
+            sung.append([round((t0+s*e)*1000), round(d*e*970), R+n])          # a melodia, para quem canta (web/js/sing.js)
             lead.add(t0+s*e,tone(hz(R+n+(12 if p==2 else 0)),d*e*.97,14,1.4 if d>1 else 3,.25 if d>1 else 0),.62)
             if p==2: lead.add(t0+s*e,tone(hz(R+n),d*e*.97,10,2),.3)
             if p: m.add(t0+s*e,accordion(hz(R+n+12),d*e*.92),.075,.45)
@@ -91,6 +93,7 @@ def generate(dest):
         X+=[f"[{df}Single]","{"]+[f"  {a} = {r}" for a,r in use if r[0]!='N' or a%st==0 and not (df=="Hard" and quick(a))]+["}"]
     X+=["[ExpertDoubleBass]","{"]+[f"  {a} = {r}" for a,r in low]+["}"]        # as outras dificuldades do baixo saem desta (chart_reducer.py)
     (D/'notes.chart').write_text("\r\n".join(X)+"\r\n",encoding='utf-8')
+    (D/'melody.json').write_text(json.dumps(sung))
     W=(ROOT/"assets/lyrics/Na Gruta do Rei da Montanha.txt").read_text(encoding="utf-8").splitlines()
     f=lambda t:f"[{int(t//60):02d}:{t%60:05.2f}]"
     (D/'lyrics.lrc').write_text("\n".join(f(t+.05)+w for (t,d),w in zip(lr,W))+"\n"+f(t0+4)+"\n",encoding='utf-8')

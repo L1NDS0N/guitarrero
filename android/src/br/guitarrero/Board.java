@@ -45,7 +45,7 @@ final class Board {
     Yard.Stage stage;
     private final Ember ember;
     private final Cords cords;
-    private Chords chords = Chords.NONE;
+    Chords chords = Chords.NONE;
     Moons moons;                                            // luas do manche, só desta partida
     final MoonView moonView;
     private final float[] plank = new float[180];
@@ -464,9 +464,10 @@ final class Board {
         if (cur == null) return;
         boolean on = now >= cur.start;
         int i = l.indexOf(cur) + (on ? 1 : 0);
-        if (on) sing(cur.text, tall() ? 196 : 43, 19, 0xfffff3cf);
-        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, tall() ? 217 : 60, 15, 0xffb9aca0);
+        if (on) sing(cur.text, tall() ? 196 : 43 + low, low > 0 ? 23 : 19, 0xfffff3cf);
+        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, tall() ? 217 : 60 + low, 15, 0xffb9aca0);
     }
+    float low;                                              // cantando, os versos descem para junto das faixas (SingScreen)
     private float sayX, sayW;                               // meio e largura da letra
     private void sing(String s, float y, float size, int color) {
         float w = a.width(s, size);

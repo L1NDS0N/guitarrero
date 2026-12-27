@@ -82,6 +82,31 @@ export function check() {
   const chart = { beats: Array.from({ length: 40 }, (_, i) => i * 500), bars: Array.from({ length: 10 }, (_, i) => i * 4), notes: [[], [], [[6000, 0, 0, 1, 1, 1, 1]], []] };
   const turn = (bits, off = 9000) => { const p = new Play(chart, 2, 4, { touch: { split: true, moons: true } }); assert.strictEqual(p.notes[0].moon, FULL); for (let t = 5900; t < 8000; t += 10) p.step(t, t >= 6000 && t < off ? 1 : 0, t === 6000 ? 1 : 0, t === 6500 ? bits : 0); return [p.hits, p.misses, p.score]; };
   assert.deepStrictEqual([turn(3 << 8), turn(1 << 8), turn(0), turn(3 << 8, 6300), turn(3 << 10)], [[1, 0, 50], [0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
-  return `${loose} em notas soltas com folga; ${moons} luas no toque, ${whole} inteiras`;
+
+  // Slides (#126): só com os polegares, no Difícil e no Expert; do botão para o vizinho do mesmo polegar, sem nada no meio, e o polegar livre depois
+  let slides = 0;
+  for (const [name, c] of SONGS) for (const lanes of LANES) for (let d = 0; d < 4; d++) {
+    const at = `${name}, dificuldade ${d}, ${lanes} botões`, l = new Play(c, d, lanes, { touch: { split: true, moons: true } }).notes, lane = n => 31 - Math.clz32(n.mask), from = l.filter(n => n.to);
+    assert(![{ split: false }, { split: true, air: true }].some(touch => new Play(c, d, lanes, { touch }).notes.some(n => n.to)) && !new Play(c, d, lanes).notes.some(n => n.to), `${at}: slide sem os polegares`);
+    if (d < 2 || lanes < 3) assert(!from.length, `${at}: slide onde não cabe`);
+    from.forEach((a, i) => {
+      const b = a.to, k = l.indexOf(a), s = sideOf(lane(a), lanes), gap = b.ms - a.ms, next = l.slice(k + 2).find(o => [...Array(lanes).keys()].some(x => o.mask >> x & 1 && sideOf(x, lanes) === s));
+      assert(l[k + 1] === b && b.from === a && Math.abs(lane(b) - lane(a)) === 1 && sideOf(lane(b), lanes) === s, `${at}: a chegada não é o vizinho`);
+      assert(!a.pull && !a.moon && !b.pull && !b.moon && !b.to && !(a.flags & 6) && !(b.flags & 6), `${at}: dois gestos na mesma nota`);
+      assert(gap >= 280 && gap <= 1500 && (!next || next.ms >= b.ms + 250) && (!i || a.ms - from[i - 1].to.ms >= 3500), `${at}: slide sem folga`);
+      slides++;
+    });
+  }
+  assert(slides > 60, `só ${slides} slides`);
+  // Chegar arrastando vale, cedo ou tarde; ficar parado, soltar no meio ou soltar e apertar de novo perdem só a chegada. O placar é o das duas notas de sempre
+  const two = { beats: chart.beats, bars: chart.bars, notes: [[], [], [[6000, 500, 0, 1, 1, 1, 1], [6600, 0, 0, 2, 2, 2, 2]], []] };
+  const carry = (arrive, off = 9000, tap = 0) => { const p = new Play(two, 2, 4, { touch: { split: true } }); assert(p.notes[0].to); for (let t = 5900; t < 7200; t += 10) p.step(t, t < 6000 ? 0 : t < off ? arrive && t >= arrive ? 2 : 1 : tap && t >= tap ? 2 : 0, t === 6000 ? 1 : t === tap ? 2 : 0, t === arrive ? 2 << 12 : 0); return p; };
+  const plain = new Play(two, 2, 4); for (let t = 5900; t < 7200; t += 10) plain.step(t, t < 6000 ? 0 : t < 6500 ? 1 : 0, t === 6000 ? 1 : t === 6600 ? 2 : 0);
+  for (const at of [6200, 6590, 6600, 6700]) { const p = carry(at); assert.deepStrictEqual([p.hits, p.misses, p.score, p.notes[1].off], [2, 0, plain.score, Math.max(0, at - 6600)], `chegada em ${at}`); }
+  for (const p of [carry(0), carry(6720), carry(0, 6300), carry(6400, 6500), carry(0, 6300, 6600)]) assert.deepStrictEqual([p.hits, p.misses, p.combo], [1, 1, 0]);
+  assert.strictEqual(carry(0, 6300, 6600).rock, carry(0, 6300).rock, 'apertar de novo na hora custou mais que a chegada');
+  const late = new Play(two, 2, 4, { touch: { split: true } }); for (let t = 5900; t < 7200; t += 10) late.step(t, t === 6600 ? 2 : 0, t === 6600 ? 2 : 0); assert.deepStrictEqual([late.hits, late.misses], [1, 1], 'perdida a saída, a chegada é uma nota comum');
+  const auto = new Play(two, 2, 4, { touch: { split: true }, auto: true }); for (let t = 5900; t < 7200; t += 10) auto.step(t, 0, 0); assert.strictEqual(auto.hits, 2);
+  return `${loose} em notas soltas com folga; ${moons} luas no toque, ${whole} inteiras; ${slides} slides`;
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) console.log(`  ok   setas: quatro direções, sorteio igual a cada vez, ${check()}`);

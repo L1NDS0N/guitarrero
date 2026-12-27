@@ -2,7 +2,8 @@
 // e quais ficam em cada dificuldade. Trecho que volta é ouvido somado com as outras vezes e escrito uma vez só: sai igual sempre.
 import { RATE, RES, timeAt } from './transcribe.js';
 
-const WIN = 2048, LOW = 33, HIGH = 117, FINE = 3;           // três faixas por semitom, de 55 Hz a 7 kHz
+const WIN = 2048, HIGH = 117;
+export const LOW = 33, FINE = 3;                            // três faixas por semitom, de 55 Hz a 7 kHz
 export const SPAN = 512, TONES = (HIGH - LOW) * FINE + 1;   // um quadro a cada 23 ms
 export const STEP = 48;                                     // a semicolcheia, em ticks
 

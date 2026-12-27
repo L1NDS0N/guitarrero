@@ -42,9 +42,10 @@ function worker() {                                         // um trabalhador; a
 
 /**
  * sound: { mix (mono, 22050 Hz), left, right (44100 Hz) }: passam a ser daqui. want: instrumentos. step(de 0 a 1, texto do que está fazendo).
+ * was: os acordes guardados, como em listen (ear.js), para não perder o que a pessoa corrigiu.
  * Devolve { instrumento: notas, ou null se quase não toca }. Erros com .code: 'rede' (não deu para baixar ou rodar), 'muda', 'cancelada'.
  */
-export async function hearBand({ mix, left, right }, want, lead, step = () => {}, signal) {
+export async function hearBand({ mix, left, right }, want, lead, step = () => {}, signal, was) {
   if (signal?.aborted) throw fail('cancelada');
   if (!able()) throw fail('rede');
   const crew = [], stop = () => crew.forEach(w => w.stop()), names = want.includes('teclado') ? [...NETS, 'teclado'] : NETS;
@@ -74,6 +75,6 @@ export async function hearBand({ mix, left, right }, want, lead, step = () => {}
       step(0.15 + 0.7 * (s + 1) / count, 'Separando os instrumentos');
     }
     team.forEach(w => w.stop());
-    return await ear.ask('hear', { mix, want, lead }, [mix.buffer], v => step(0.85 + 0.15 * v, 'Escrevendo as notas'));
+    return await ear.ask('hear', { mix, want, lead, was }, [mix.buffer], v => step(0.85 + 0.15 * v, 'Escrevendo as notas'));
   } finally { signal?.removeEventListener('abort', stop); stop(); }
 }

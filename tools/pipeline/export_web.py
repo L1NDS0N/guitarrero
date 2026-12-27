@@ -110,7 +110,7 @@ def main():
         return
     shutil.rmtree(WEB / "data")
     (WEB / "data").mkdir()
-    for f in ("catalog.json", "server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "quintal.json"):
+    for f in ("catalog.json", "server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "quintal.json", "treino.json"):
         shutil.copy(SHARED / f, WEB / "data")
     shutil.copytree(SHARED / "charts", WEB / "data/charts")
 

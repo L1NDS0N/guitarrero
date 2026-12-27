@@ -5,13 +5,15 @@ export const LOT = 70, WAIT = 2000;                         // eventos por lote 
 export const NEAR = 100;                                    // ms entre lotes para a outra pessoa da sala, cada um com a sua marca (rival.js)
 const MARK = 500, GAP = 250, RUSH = 100, LAST = 6;          // ms entre marcas de placar, entre lotes e entre lotes atrasados; lotes no fim da música
 
-/** O que k, nos lotes, diz da tela de quem toca: as opções de Play. */
-export const touchOf = k => (k & 1 ? { split: !!(k & 2), easy: !!(k & 4), moons: !!(k & 8), pins: !!(k & 16) } : null);
+/** O que k, nos lotes, diz da tela de quem toca: as opções touch de Play. slide e tie valem ligados se nada for dito, por isso o bit é o do desligado. Igual em Thumbs.java. */
+const BITS = ['split', 'easy', 'moons', 'pins', 'flat', 'slide', 'tie', 'fair', 'air'], OFF = ['slide', 'tie'];
+export const touchOf = k => (k & 1 ? Object.fromEntries(BITS.map((b, i) => [b, !!(k >> i + 1 & 1) !== OFF.includes(b)])) : null);
+const bitsOf = touch => (touch ? BITS.reduce((k, b, i) => k | (OFF.includes(b) ? touch[b] === false : !!touch[b]) << i + 1, 1) : 0);
 
 /** O lado de quem toca. Só anota, sempre; manda só com plateia (on) e a partir do evento que a sala pediu (back). */
 export class Tape {
-  /** off: com outra gravação, quanto a daqui está deslocada; touch: { split, easy, moons, pins } de thumbs.js e moons.js, que mudam as notas. */
-  constructor(off = 0, touch = null) { this.off = off; this.k = touch ? 1 | !!touch.split << 1 | !!touch.easy << 2 | !!touch.moons << 3 | !!touch.pins << 4 : 0; this.l = []; this.sent = 0; this.on = this.near = false; this.at = this.mark = -1e9; this.rock = -1; }
+  /** off: com outra gravação, quanto a daqui está deslocada; touch: o de Play, com as opções de thumbs.js e moons.js, que mudam as notas. */
+  constructor(off = 0, touch = null) { this.off = off; this.k = bitsOf(touch); this.l = []; this.sent = 0; this.on = this.near = false; this.at = this.mark = -1e9; this.rock = -1; }
   get count() { return this.l.length / 3; }
 
   add(now, kind, v = 0) {

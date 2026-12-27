@@ -128,7 +128,7 @@ final class IntroCheck {
         p.g.key(Game.Key.UP); p.step(16);                   // o controle aparece: a dica dele
         must(p.g.tips.showing().equals("controle") && prefs.get("tips").equals("controle"), "dica do controle: " + prefs.get("tips"));
         p.shot("intro-dica-controle");
-        p.tap(cx, 87 + 33 * p.g.optionsLine() + 15);
+        p.tap(cx, 87 + Game.MAIN * p.g.optionsLine() + 15);
         must(p.g.screen == Game.Screen.OPTIONS && p.g.tips.showing().isEmpty(), "uma dica por visita");
         Check.option(p, "rever");
         must(p.g.intro.page.equals("ola"), "ver de novo: " + p.g.screen);
@@ -164,7 +164,7 @@ final class IntroCheck {
         // Tela curta: a dica vem na frente, e só ela responde
         prefs = new HashMap<>(); prefs.put("intro", "1");
         p = phone(640, prefs, true, true);
-        p.tap(200, 87 + 33 * p.g.optionsLine() + 15); p.step(16); p.shot("dica-tela-curta");
+        p.tap(200, 87 + Game.MAIN * p.g.optionsLine() + 15); p.step(16); p.shot("dica-tela-curta");
         must(p.g.tips.showing().equals("opcoes"), "dica das opções: " + p.g.screen);
         p.tap(100, 66); must(!"0".equals(prefs.get("bar")), "a folha de trás não responde");
         p.g.key(Game.Key.UP); p.step(16); p.g.key(Game.Key.OK); p.step(16);

@@ -14,12 +14,18 @@ final class Moons {
 
     static final class Moon { final Rules.Note n; final int kind; Moon(Rules.Note n, int kind) { this.n = n; this.kind = kind; } }
 
+    /** Com as marcas da música (moves), a lua só vem em nota que fica soando, sem outro gesto nela nem logo depois. */
+    private static boolean rings(Rules.Note n, int[][] moves) {
+        if (moves == null) return true;
+        for (int[] m : moves) if (m[1] >= n.ms - 3 && m[0] <= n.ms + 1100) return false;
+        return n.sus > 0;
+    }
     /** Uma lua no fim de cada frase de 8 compassos, na última nota solta com folga em volta; depois de três meias, a cheia. bar: por batida, se abre compasso. */
-    static List<Moon> pick(Rules.Note[] notes, int[] beats, boolean[] bar) {
+    static List<Moon> pick(Rules.Note[] notes, int[] beats, boolean[] bar, int[][] moves) {
         int[] room = new int[notes.length];
         for (int i = 0; i < notes.length; i++) {
             Rules.Note n = notes[i];
-            if ((n.mask & n.mask - 1) != 0 || n.pull != null || (n.flags & ~1) != 0 || i > 0 && n.ms - notes[i - 1].ms < 180) continue;
+            if (!rings(n, moves) || (n.mask & n.mask - 1) != 0 || n.pull != null || (n.flags & ~1) != 0 || i > 0 && n.ms - notes[i - 1].ms < 180) continue;
             int free = i + 1 < notes.length ? notes[i + 1].ms - n.ms : 1000000000;
             room[i] = free >= GAP[FULL] ? FULL : free >= GAP[HALF] ? HALF : 0;
         }
@@ -43,7 +49,7 @@ final class Moons {
 
     private static final int[] FREE = {0, 800, 1000}, MOST = {0, 1000, 1500};      // no toque: ms até o mesmo polegar tocar de novo; o máximo que se espera pela volta
     /** Luas de quem toca na tela, depois de Thumbs.fit: uma por frase, onde o polegar fica livre. Põe na nota moon (o tipo) e till (até quando a volta vale). */
-    static void orbit(Rules.Note[] notes, int[] beats, boolean[] bar, int lanes) {
+    static void orbit(Rules.Note[] notes, int[] beats, boolean[] bar, int lanes, int[][] moves) {
         int[] room = new int[notes.length], same = new int[notes.length], rest = {-1000000000, -1000000000};
         for (int i = 0; i < notes.length; i++) {
             Rules.Note n = notes[i];
@@ -51,7 +57,7 @@ final class Moons {
             boolean one = (n.mask & n.mask - 1) == 0, ready = n.ms - rest[s] >= 250;
             rest[s] = n.ms + n.sus;
             if (!one) rest[1 - s] = n.ms + n.sus;
-            if (!one || !ready || n.worth > 1 || (n.flags & ~1) != 0 || i + 1 < notes.length && notes[i + 1].ms - n.ms < 250) continue;
+            if (!rings(n, moves) || !one || !ready || n.worth > 1 || (n.flags & ~1) != 0 || i + 1 < notes.length && notes[i + 1].ms - n.ms < 250) continue;
             int k = i + 1;
             while (k < notes.length && notes[k].ms - n.ms < MOST[FULL] + 100 && (notes[k].mask & notes[k].mask - 1) == 0 && Thumbs.side(Integer.numberOfTrailingZeros(notes[k].mask), lanes) != s) k++;
             same[i] = k < notes.length ? notes[k].ms - n.ms : 1000000000;
@@ -75,12 +81,12 @@ final class Moons {
     private final double[] at = {Double.NaN, Double.NaN}, went = {0, 0};     // por manche: ângulo de agora e quanto já girou, em radianos
     private boolean did;
 
-    Moons(Rules.Note[] notes, int[] beats, boolean[] bar, int lanes) {
+    Moons(Rules.Note[] notes, int[] beats, boolean[] bar, int lanes, int[][] moves) {
         this.notes = notes; this.lanes = lanes;
         List<Moon> mine = new ArrayList<>();
         for (Rules.Note n : notes) if (n.moon > 0) mine.add(new Moon(n, n.moon));
         touch = !mine.isEmpty();
-        list = touch ? mine : pick(notes, beats, bar);
+        list = touch ? mine : pick(notes, beats, bar, moves);
     }
 
     Moon next() { return on && i < list.size() ? list.get(i) : null; }

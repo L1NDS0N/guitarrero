@@ -10,12 +10,12 @@ import java.util.Map;
  *  O que liga e desliga está em Game.OPTIONS; ajuste novo que não estiver num assunto daqui aparece em Tela. */
 final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
-        {"Jogo", "split", "pulls", "pins", "up", "rever"},
-        {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm"},
+        {"Jogo", "split", "slide", "tie", "moon", "arrow", "pulls", "pins"},
+        {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "buzz", "hum", "silent", "wide", "tuner"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
         {"Controle", "pads", "shake", "hand"},
-        {"Aparelho", "graficos", "cloud", "space"}};
+        {"Aparelho", "graficos", "cloud", "space", "rever"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
@@ -27,7 +27,7 @@ final class OptionsScreen {
         {"cloud", "Guardar meu progresso", "Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha."},
         {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
     private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
-    private static final List<String> LATE = Arrays.asList("split", "pulls"), QUIET = Arrays.asList("rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+    private static final List<String> LATE = Arrays.asList("split", "slide", "tie", "moon", "arrow", "pulls"), QUIET = Arrays.asList("rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
     // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha opcoes.webp (tools/opcoes_art.py)
     static final List<String> PICTURES = Arrays.asList("split", "pulls", "rever", "bar", "lyrics", "chords", "tint", "strings", "calm", "buzz", "hum", "silent", "wide", "pads", "shake");
     private static final int RAIL = 0, LIST = 1, BIG = 2;   // onde está o controle: os assuntos, a lista ou o botão grande
@@ -100,7 +100,7 @@ final class OptionsScreen {
         float w = Math.min(vw, 800);
         x0 = (vw - w) / 2; k = Math.max(0, (w - 640) / 160);
         rail = x0 + 6 + 8 * k; railW = 94 + 8 * k; list = x0 + 126 + 24 * k; listW = 270 + 70 * k; info = x0 + 400 + 100 * k; infoW = 234 + 52 * k;
-        // shortcut: até 8 ajustes por assunto; com mais, a linha fica baixa para o dedo e é hora de rolar ou dividir
+        // shortcut: até 7 ajustes por assunto; com mais, a linha fica baixa para o dedo e é hora de rolar ou dividir
     }
 
     void draw(float vw) {

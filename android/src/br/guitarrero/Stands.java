@@ -54,7 +54,7 @@ final class Stands {
     /* ---------------------------------------------- quem joga */
 
     /** Começou a música: anota os eventos. Sem plateia, e sem a outra pessoa querendo ver (near), nada é mandado. */
-    void start(Rules r, int off, boolean touch, boolean split, boolean easy, boolean pins) { r.tape = tape = new Tape(off, touch, split, easy, true, pins); tape.back(n > 0, 0, near); }
+    void start(Rules r, int off, int k) { r.tape = tape = new Tape(off, k); tape.back(n > 0, 0, near); }
     void step(long t, Rules r) { JSONObject m = r.tape == null ? null : r.tape.step(t, r); if (m != null) g.net.send(m); }
     void end(Rules r) { if (r.tape != null) for (JSONObject m : r.tape.end(r)) g.net.send(m); }
     /** Na sala: quantos assistem, e abrir ou fechar. Sala antiga não tem. */
@@ -214,9 +214,7 @@ final class Stands {
         JSONArray own = g.chart.all.get(q.optString("part", "guitarra"));
         if (own == null && g.song.root == null) throw new JSONException("sem notas do instrumento");
         Rules.Note[] notes = g.song.root == null ? Library.Chart.notes(own, diff, lanes) : g.chart.notes(diff, lanes);
-        if ((k & 1) != 0) Thumbs.fit(notes, lanes, diff, (k & 2) != 0, (k & 4) != 0, (k & 16) != 0);
-        if ((k & 11) == 11 && diff > 1) Moons.orbit(notes, g.chart.beats, g.chart.bar, lanes);
-        if ((k & 3) == 3 && diff > 1) { Thumbs.glides(notes, lanes); Thumbs.ties(notes, lanes); }
+        Thumbs.dress(notes, lanes, diff, k, g.chart.beats, g.chart.bar, g.chart.moves);
         return notes;
     }
     /** A partida da pessoa i; refeita do começo se a tela dela muda as notas. */

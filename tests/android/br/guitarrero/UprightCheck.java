@@ -238,7 +238,7 @@ final class UprightCheck {
         }
         StringBuilder all = new StringBuilder(String.format(who, "Ana"));
         for (int i = 2; i < 8; i++) all.append(",").append(String.format(who, "Mamulengo " + i));
-        w.g.net.inbox.add(new org.json.JSONObject("{\"t\":\"room\",\"room\":\"FOGO\",\"you\":0,\"key\":\"k\",\"phase\":\"sala\",\"open\":true,\"met\":true,\"three\":true,\"size\":8,\"sizes\":[2,3,4,6,8],\"song\":\"" + w.g.lib.songs.get(0).id + "\",\"mode\":\"duelo\",\"lanes\":3,\"players\":[" + all + "]}"));
+        w.g.net.inbox.add(new org.json.JSONObject("{\"t\":\"room\",\"room\":\"FOGO\",\"you\":0,\"key\":\"k\",\"phase\":\"sala\",\"open\":true,\"met\":true,\"three\":true,\"size\":8,\"sizes\":[2,3,4,6,8],\"arrows\":\"com\",\"hands\":\"cada\",\"song\":\"" + w.g.lib.songs.get(0).id + "\",\"mode\":\"duelo\",\"lanes\":3,\"players\":[" + all + "]}"));
         w.step(16); must(w.g.roomSize() == 8, "sala de oito em pé"); w.shot("em-pe-sala-8");
         w.g.close();
         System.out.println("  ok   salas em pé: a lista, a pública e a de dois");

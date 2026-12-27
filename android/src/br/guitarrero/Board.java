@@ -138,11 +138,13 @@ final class Board {
         a.quad(cx + s * x0 / za, yAt(za) - RAIL_H / za, cx + s * x1 / za, yAt(za) - RAIL_H / za, cx + s * x1 / zb, yAt(zb) - RAIL_H / zb, cx + s * x0 / zb, yAt(zb) - RAIL_H / zb, color);
     }
 
+    /** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
+    static double ahead(int diff, float speed) { return Rules.APPROACH[diff] / speed; }
     void draw(Rules p, Library.Chart ch, double now, float speed) {
         int n = p.lanes, lw = WIDTH[idx(n)];
         int[] pick = PICK[idx(n)];
         float half = lw * n / 2f, zNear = (float) FAR / (H - HY), zFar = zAt(1);
-        double appr = Rules.APPROACH[p.diff] / speed;
+        double appr = ahead(p.diff, speed);
         scroll += Math.max(0, now - lastNow) / appr * 443;
         lastNow = now;
         chords = ch.chords;

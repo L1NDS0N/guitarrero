@@ -23,7 +23,8 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `bars` | índices de `beats` que abrem compasso |
 | `solos` | trechos `[início, fim]` em ms |
 | `chords` | opcional: trocas de acorde, `[ms, nome]`: `C`, `Am`, `G7`, `Am7`, `C7M` ou `Bdim` |
-| `lyrics` | opcional: versos `[início, fim, texto]` em ms. Sem ele, o jogo busca a letra no LRCLIB |
+| `lyrics` | opcional: versos `[início, fim, texto]` em ms. Sem ele, o jogo busca a letra no LRCLIB; vazio, a música fica sem letra |
+| `tuned` | opcional: `1` quando a pessoa acertou as batidas no editor |
 | `notes[dificuldade][]` | `[ms, duração, marcas, m2, m4, m5, m6]`: a guitarra |
 | `parts` | opcional: as notas dos outros instrumentos, `{ "baixo": { "notes": [...] } }`, com `notes` igual ao de cima |
 

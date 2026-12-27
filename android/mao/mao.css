@@ -29,14 +29,14 @@ progress { display: block; width: 100%; height: 20px; margin-bottom: 8px; accent
 /* Escolinha: a pessoa e o sinal lado a lado, sem rolar num celular deitado */
 .letras { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .letras button { display: grid; justify-items: center; min-width: 0; padding: 1px; line-height: 1.1; }
-.letras i, .licao .sinal { width: 100%; max-width: 44px; aspect-ratio: 1; background: url(assets/mao/sinais.webp) calc(var(--n) * 20%) 0 / 600% 100%; transform: scaleX(-1); }      /* como no espelho */
+.letras i, .ensino .sinal { width: 100%; max-width: 44px; aspect-ratio: 1; background: url(assets/mao/sinais.webp) calc(var(--n) * 20%) 0 / 600% 100%; transform: scaleX(-1); }      /* como no espelho */
 .letras small { font-size: 11.5px; }
 .letras button[aria-pressed=true] { background: var(--tinta); color: var(--cal); }
 .letras .sabe { border-color: var(--urucum); box-shadow: inset 0 0 0 2px var(--urucum); }
 .letras .sabe b::after { content: " ✓"; }
-.licao { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; margin-top: 4px; font-size: 14px; line-height: 1.25; }
-.licao .sinal { width: 104px; max-width: none; grid-row: span 3; }
-.licao .nome { color: var(--urucum); font: bold 19px/1.2 serif; }
+.ensino { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; margin-top: 4px; font-size: 14px; line-height: 1.25; }
+.ensino .sinal { width: 104px; max-width: none; grid-row: span 3; }
+.ensino .nome { color: var(--urucum); font: bold 19px/1.2 serif; }
 .acertos { color: var(--urucum); letter-spacing: 4px; }
 .papel:has(.escola:not([hidden])) { display: grid; grid-template-columns: 44% 1fr; align-content: start; align-items: start; gap: 4px 12px; }
 .papel:has(.escola:not([hidden])) > p:not(.mao-recado) { display: none; }

@@ -13,7 +13,7 @@ export class Escola {
     this.list = el('div', '', 'letras'); this.list.setAttribute('role', 'group'); this.list.setAttribute('aria-label', 'Letras');
     this.list.append(...SIGNS.map((s, l) => { const b = el('button'), i = el('i'); i.style.setProperty('--n', l); b.append(i, el('b', s.key), el('small', s.color)); b.onclick = () => this.pick(l); return b; }));
     this.big = el('i', '', 'sinal'); this.name = el('b', '', 'nome'); this.how = el('span'); this.fire = el('span', '', 'acertos'); this.fire.setAttribute('role', 'img');
-    this.now = el('div', '', 'licao'); this.now.append(this.big, this.name, this.how, this.fire);
+    this.now = el('div', '', 'ensino'); this.now.append(this.big, this.name, this.how, this.fire);
     this.box.append(this.list, this.now);
     this.pick(Math.max(0, SIGNS.findIndex((_, l) => !known.includes(l))));
   }

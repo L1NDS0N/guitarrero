@@ -457,19 +457,19 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 #mao-tela:has(.escola:not([hidden])) > .opcoes + p { display: none; }
 #mao-tela:has(.escola:not([hidden])) > canvas { grid-area: 2 / 1 / span 2; width: 100%; }
 #mao-tela:has(.escola:not([hidden])) > .mao-recado { grid-area: 3 / 2; min-height: 2.7em; }
-.licao { grid-area: 2 / 2; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; line-height: 1.2; }
-.licao .nome { font: 400 1.5rem/1.2 Sancreek, Georgia, serif; color: var(--urucum); }
-.letras i, .licao .sinal { width: 40px; aspect-ratio: 1; background: url(../assets/mao/sinais.webp) calc(var(--n) * 20%) 0 / 600% 100%; transform: scaleX(-1); }     /* como no espelho */
-.licao .sinal { width: 130px; grid-row: span 3; }
+.ensino { grid-area: 2 / 2; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; line-height: 1.2; }
+.ensino .nome { font: 400 1.5rem/1.2 Sancreek, Georgia, serif; color: var(--urucum); }
+.letras i, .ensino .sinal { width: 40px; aspect-ratio: 1; background: url(../assets/mao/sinais.webp) calc(var(--n) * 20%) 0 / 600% 100%; transform: scaleX(-1); }     /* como no espelho */
+.ensino .sinal { width: 130px; grid-row: span 3; }
 .letras { grid-area: 4 / 1 / auto / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .letras button { display: grid; grid-template-columns: auto 1fr; justify-items: start; align-items: center; min-width: 0; padding: 2px 4px; line-height: 1.1; text-align: left; }
 .letras i { grid-row: span 2; }
 .letras b { font: 400 1.2rem/1 Sancreek, Georgia, serif; } .letras small { font-size: .8rem; }     /* na outra letra, o U é igual ao V */
 .letras .sabe b::after { content: " ✓"; }
 .acertos { letter-spacing: 4px; color: var(--urucum); }
-@media (max-height: 600px) { .licao { font-size: .9rem; } .licao .sinal { width: 92px; } .letras i { width: 30px; } }
+@media (max-height: 600px) { .ensino { font-size: .9rem; } .ensino .sinal { width: 92px; } .letras i { width: 30px; } }
 @media (max-width: 560px) {
   #mao-tela:has(.escola:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
-  #mao-tela:has(.escola:not([hidden])) > canvas { grid-area: 2 / 1; } .licao { grid-area: 3 / 1; } #mao-tela:has(.escola:not([hidden])) > .mao-recado { grid-area: 4 / 1; }
-  .letras { grid-row: 5; grid-template-columns: repeat(3, minmax(0, 1fr)); } .licao .sinal { width: 92px; }
+  #mao-tela:has(.escola:not([hidden])) > canvas { grid-area: 2 / 1; } .ensino { grid-area: 3 / 1; } #mao-tela:has(.escola:not([hidden])) > .mao-recado { grid-area: 4 / 1; }
+  .letras { grid-row: 5; grid-template-columns: repeat(3, minmax(0, 1fr)); } .ensino .sinal { width: 92px; } .letras i { width: 26px; } .letras button { padding: 2px; } .letras small { font-size: .72rem; }
 }

@@ -68,7 +68,7 @@ final class Folk {
 
     void open() { g.go(Game.Screen.YARD); }
     /** No menu: a tábua que recolhe o menu. */
-    void plate() { g.plate(texts.optString("open"), 14, 9, 100, 40, false, this::open); }
+    void plate(float x) { g.plate(texts.optString("open"), x, 9, 100, 40, false, this::open); }
     /** A tela Quintal: só o cenário, a volta e o que fazer. */
     void draw(float vw) {
         g.plate(texts.optString("back"), 14, 9, 100, 40, false, g::toMenu);

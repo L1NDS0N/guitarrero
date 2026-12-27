@@ -70,13 +70,13 @@ final class MemeScreen {
     /** m veio de alguém da sala, por qualquer caminho; aqui não se confia em quem mandou. */
     void hear(JSONObject m, String name) {
         Memes.Meme x = Memes.clean(m, name);
-        if (x == null || player == null || g.room == null || !in || !pace.pass(name, now, 500)) return;
+        if (x == null || player == null || !g.chatty() || !in || !pace.pass(name, now, 500)) return;
         if (!ok) { asks = x; return; }                      // a pergunta: na sala, no meio da tela; na partida, na listinha
         take(x);
     }
     /** Pela ligação direta: só há uma pessoa do outro lado. */
     void news(JSONObject m) {
-        if (!m.optString("e").equals("meme") || g.room == null) return;
+        if (!m.optString("e").equals("meme") || !g.chatty()) return;
         JSONArray p = g.room.optJSONArray("players");
         if (p != null && p.length() == 2) hear(m, Names.shown(p, 1 - g.room.optInt("you")));
     }
@@ -94,7 +94,7 @@ final class MemeScreen {
 
     private void mail(Memes.Meme m) {
         long left = pace.wait("", now);
-        if (g.room == null || !out) return;
+        if (!g.chatty() || !out) return;
         if (left > 0) { note("Espere " + (left + 999) / 1000 + " s para mandar outro."); return; }
         pace.pass("", now, 0);
         note("");
@@ -117,7 +117,7 @@ final class MemeScreen {
         now = t;
         if (player == null) return;
         for (Runnable r; (r = inbox.poll()) != null; ) r.run();
-        if (hush || g.room == null && (playing != null || asks != null)) { hush = false; mute(); }
+        if (hush || !g.chatty() && (playing != null || asks != null)) { hush = false; mute(); }
         if (!warn.isEmpty() && t - warnAt > (g.screen == Game.Screen.PLAY ? FADE : 20000)) warn = "";
         if (open && t - openAt > OPEN || g.screen != Game.Screen.PLAY) open = false;
         if (g.screen != Game.Screen.PLAY) shown = false;
@@ -220,7 +220,7 @@ final class MemeScreen {
     }
     /** Nas outras telas da sala: o que toca, escrito, com o botão de parar. */
     void strip(float vw) {
-        if (!own() || g.room == null || g.screen == Game.Screen.ROOM || g.screen == Game.Screen.MEMES) return;
+        if (!own() || !g.chatty() || g.screen == Game.Screen.ROOM || g.screen == Game.Screen.MEMES) return;
         a.rect(vw / 2 - 170, 3, 340, 34, 0xee140806);
         a.text(a.fit(playing.from + ": " + playing.title, 14, 250), vw / 2 - 162, 20, 14, Art.CREAM, -1, false, false);
         g.button("Parar", vw / 2 + 100, 5, 66, 30, true, false, this::stop);

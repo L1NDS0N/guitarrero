@@ -1,6 +1,6 @@
 # Servidor do Guitarrêro
 
-Salas de duas pessoas, ranking e conta sem senha, em Node com `ws` e `@libsql/client`. A música nunca passa por aqui: cada aparelho
+Salas de duas pessoas, torneios, ranking e conta sem senha, em Node com `ws` e `@libsql/client`. A música nunca passa por aqui: cada aparelho
 toca a própria cópia e julga os próprios toques; o servidor combina a largada e repassa placar e feitiços.
 
 ```sh
@@ -76,6 +76,13 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `meme {f, title}` | meme para a sala (`memes.js`): só o nome de um arquivo da pasta de sons do MyInstants e o título, um a cada 5 s por pessoa; endereço é recusado. Com a ligação direta de pé, vai por ela, conferido por quem recebe |
 | `begin {song, diff, lanes, part?}`, `score {name, ...}` | partida solo para o ranking; com `part`, o servidor confirma com `begin {part}`, e sem essa resposta o jogo não manda o placar |
 | `top {song, diff, lanes, part?}` | dez primeiros lugares daquele instrumento |
+| `cup-new {name, pic?}` | abre um torneio entre amigos |
+| `cup-enter {name, pic?, code, key?}`, `cup-out` | entra pelo código; com `key`, volta ao lugar de quem caiu, em qualquer fase; com a chave já andando, só assiste; sair |
+| `cup-set {song?, diff?, lanes?}`, `cup-go`, `cup-again` | de quem manda (a primeira pessoa ligada da lista): o que se toca, a largada, e outra vez com quem ficou |
+| `week {key?, on?}` | abre a tela do torneio da semana e passa a receber as novidades; `on: false` para de receber |
+| `week-go {key, name, pic?, k}` | gasta uma tentativa: `k` é o torneio do dia (0 a 2); no domingo, a fase da pessoa |
+| `week-end {id, key, score, hits, misses, best, failed}` | fim da tentativa; o aparelho repete até ter resposta |
+| `cup-top {ever?}` | dez primeiros do mês, ou de sempre |
 | `turma {l}` | só na sala da Wi-Fi (`LanHost.java`): as melhores marcas de quem entrou, `[impressão, pontos, %, estrelas, a dois, dia]`, para a outra pessoa. Aqui não passa: pela internet ela vai no canal "arquivos" da ligação direta, e este servidor ignora o recado |
 
 | Do servidor | Para quê |
@@ -93,6 +100,11 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `seat {phase, song, mode, lanes, n, at?, players}` | para quem assiste: a sala vista de fora, sem código, chave nem endereço |
 | `tape {at, who, k, n, e}`, `final`, `out {why}` | para quem assiste (e `tape`, da outra pessoa, para quem pediu com `view`): eventos de cada pessoa, na ordem e desde o começo; resultado; a plateia fechou ou a sala acabou |
 | `rank {place}`, `top {list}`, `err {code, text}` | ranking e recusas |
+| `cup {code, phase, next, song, diff, lanes, max, people, rounds, you, boss, key?}` | tudo sobre o torneio entre amigos, a cada mudança; `phase` é `aberto`, `jogando` ou `fim`; `next`, quando começa a próxima fase (0: tocando); `boss`, quem manda. Em `rounds`, uma lista por fase: `a`, `b` e `w` são números em `people` (`b` nulo: passou direto), `s` os pontos dos dois, `on` a partida em andamento |
+| `cup-live {s}` | uma vez por segundo, para quem não está tocando: por partida da fase, `[pontos, ponteiro, multiplicador, sequência]` de cada um |
+| `cup-top {ever, list}` | ranking dos torneios: nome, pontos e estrelas de campeão |
+| `week {now, phase, day, tries, spots, star, end, next, people, you, last, crown?, ...}` | o torneio da semana. `phase` `dias`: `until` (meia-noite) e `list`, um por torneio do dia, com os cinco primeiros, `close` (última hora para começar), `left`, `place` e `score` de quem pede. `final` e `fim`: `rounds`, `limits` (prazo de cada fase), `champion` e `turn`, se é a vez da pessoa. `people` são os classificados; `last`, o último pódio; `crown`, já foi campeã |
+| `week-play {id, song, diff, lanes, left, until}`, `week-done {id, ok, score, top, best, left, place, final, text}` | pode tocar; e o que valeu, ou por que não |
 
 Um servidor que não conhece `ice` e `rtc` pode ignorá-los: a sala funciona sem a ligação direta. Por ela, o placar vai num canal sem
 ordem nem retransmissão, em uma linha: `n,at,score,combo,mult,rock`.
@@ -118,6 +130,33 @@ Só sala de duas pessoas tem plateia. Limites: 20 pessoas por sala, 300 no servi
 Em sala de duas, cada jogo refaz a partida do outro com os mesmos eventos (`web/js/rival.js`). Aqui eles são conferidos do mesmo jeito e saem na hora, sem esperar
 os 200 ms da plateia: o atraso na tela fica perto de 200 ms na mesma Wi-Fi e de 300 a 400 ms pela internet (`node tests/rival_test.mjs`). Vale mesmo com a plateia
 fechada, porque só quem joga junto recebe. São uns 430 bytes por segundo de cada pessoa que é vista.
+
+## Torneio da semana
+
+De segunda a sábado há três torneios por dia, e cada pessoa toca na hora que quiser, até a meia-noite. Os vencedores ganham vaga na chave de domingo, jogada do
+mesmo jeito, com um prazo por fase; o placar final sai às 17h. Horas de Brasília; os aparelhos mostram na hora deles.
+
+**Tudo o que é escolha está em `RULES`, no alto de `week.js`:** torneios do dia, dificuldade e notas, tentativas, vagas, hora do fim, horas por fase, pontos.
+
+- **Do dia:** Fácil, Médio e Difícil, com 4 notas e 3 tentativas em cada; vale a melhor. As músicas são as do catálogo e se revezam; com uma só, é a mesma nos três.
+- **Vagas:** três por dia, o primeiro de cada torneio. Quem já tem vaga passa a sua para o seguinte do mesmo torneio.
+- **Final:** Médio, 4 notas, 3 tentativas por fase. A última fecha às 17h, a anterior às 15h, e assim para trás. Quem já passou toca a seguinte sem esperar, e o confronto em que os dois gastaram as tentativas se decide na hora.
+- **Empate:** mais acertos, depois a maior sequência, depois quem fez primeiro. Quem não toca perde; se nenhum dos dois toca, passa quem se classificou antes.
+- **Prazo:** a tentativa só começa se der tempo de terminar, com 90 s de folga. Assim nenhum placar chega depois da hora. Largou, gastou: fechar o jogo ou deixar o fogo apagar não devolve a tentativa.
+- **Pontos:** 1 por torneio do dia jogado, 3 por vaga e 3 por vitória na final. O ranking do mês e o de sempre somam as semanas fechadas. Com quatro classificados ou mais, quem vence leva estrela e coroa.
+- **Servidor dormindo ou reiniciado:** nada se perde. A tabela `semana` guarda uma linha por tentativa, e vagas, sorteio e chave são contas sobre ela e a hora. A semana que acabou com o servidor dormindo é fechada quando ele acorda.
+- **Quem é quem:** o aparelho sorteia uma chave de 128 bits e o servidor guarda o resumo. O nome fica reservado a ela durante a semana.
+- **O que o servidor confere:** que a tentativa foi aberta por aquele aparelho, o número de tentativas, o prazo, que passou o tempo da música, e que acertos, erros, sequência e pontos são possíveis naquelas notas; no máximo oito pessoas por endereço de internet em cada torneio.
+- **O que ele não confere:** quem apertou os botões. O placar é calculado no aparelho, e um aplicativo modificado pode mandar um placar alto e possível. Também não impede a mesma pessoa de jogar com dois aparelhos. Para isso seria preciso mandar a hora de cada aperto e refazer a partida aqui.
+
+## Torneio entre amigos
+
+Quem abre recebe um código de quatro letras e chama até 15 pessoas. A chave é sorteada na largada, cada fase é um duelo ao vivo, e quem não está tocando vê os
+placares. Não vale pontos nem prêmios, e não vai ao banco: se o servidor reiniciar, acaba. Na Wi-Fi, `LanCup.java` faz o mesmo dentro do celular de quem abriu.
+
+- **Partida de torneio** é uma sala comum (`match` em `rooms.js`), que já nasce carregando: `room`, `load`, `loaded`, `go`, `state`, `cast`, `end` e `result` são os mesmos, com `cup: true`. Não tem voz nem ligação direta.
+- **Uma largada só:** as partidas da fase começam juntas, quando todas carregaram. Quem não carrega a tempo perde a vez, e quem cai tem 20 s para voltar.
+- **Empate:** passa quem errou menos; depois, quem fez a maior sequência; depois, sorteio.
 
 ## Conta sem senha
 

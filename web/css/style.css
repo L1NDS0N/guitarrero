@@ -297,6 +297,48 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
   #fim:has(#fim-mais > *) > :is(#fim-quem, #fim-estrelas, #fim-dados, #fim-dupla, #fim-ranking, #fim-festa) { grid-column: 1; }
   #fim #fim-titulo { grid-row: 1; }
 }
+/* Torneios (torneio.js) */
+#canto { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
+#canto:not([hidden]) { display: flex; gap: 8px; }
+#canto button { min-height: 48px; max-width: 26vw; padding: 2px 14px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
+#canto button:hover { background: rgba(80, 30, 20, .8); }
+#torneio { width: min(760px, calc(100vw - 24px)); gap: 8px; }
+#torneio p, #torneio ol, #torneio ul { margin: 0; padding: 0; list-style: none; }
+#torneio p:empty, #torneio :is(ol, ul, div):empty { display: none; }
+#torneio-fala { font-size: 1.35rem; line-height: 1.2; font-variant-numeric: tabular-nums; text-wrap: balance; }
+#torneio-aviso { color: #7a1f12; }
+#torneio-abas button { flex: 1; min-height: 44px; }
+#torneio-dia { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 8px; }
+#torneio-dia > li { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 10px; border: 2px solid rgba(42, 21, 16, .45); border-radius: 3px; background: rgba(255, 240, 200, .35); }
+#torneio-dia h3 { font-size: 1.25rem; } #torneio-dia small { font-size: .85em; } #torneio-dia button { margin-top: auto; min-height: 44px; }
+#torneio-dia ol li { display: flex; gap: 8px; text-align: left; } #torneio-dia .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #torneio-dia b { font-weight: 400; font-variant-numeric: tabular-nums; }
+#torneio-vagas { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 12px; } #torneio-vagas > span { display: flex; align-items: center; gap: 5px; } #torneio-vagas .rosto { width: 26px; }
+#torneio-codigo:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: 10px; } #torneio-codigo label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; } #torneio-codigo input { text-transform: uppercase; letter-spacing: .2em; text-align: center; min-width: 0; }
+#torneio-ajuste { display: grid; gap: 6px; } #torneio-ajuste button { min-height: 44px; }
+#torneio-fases small { font-size: .8em; }
+#torneio-perfil:not([hidden]) { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; text-align: left; }
+#torneio .rosto { width: 32px; }
+#torneio-gente { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; }
+#torneio-gente li { display: flex; align-items: center; gap: 6px; } #torneio-gente .caiu { opacity: .5; }
+#torneio .eu { color: #14376e; }
+.estrela { color: #9a5b00; white-space: nowrap; }
+#torneio-podio { display: flex; justify-content: center; align-items: flex-end; gap: 14px; }
+#torneio-podio li { display: grid; justify-items: center; max-width: 160px; line-height: 1.1; overflow-wrap: anywhere; } #torneio-podio .rosto { width: 52px; } #torneio-podio .lugar1 { order: 0; } #torneio-podio .lugar1 .rosto { width: 76px; }
+#torneio-podio b { font: 400 1.2rem Sancreek; color: var(--urucum); }
+#torneio-chave { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 6px; text-align: left; }
+#torneio-chave li { min-height: 76px; border: 2px solid rgba(42, 21, 16, .45); border-radius: 3px; background: rgba(255, 240, 200, .35); display: grid; align-content: center; }
+#torneio-chave .valendo { border-color: var(--urucum); }
+#torneio-chave .vazia { text-align: center; opacity: .6; }
+#torneio-chave div { position: relative; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 1px 8px; }
+#torneio-chave div + div { border-top: 1px solid rgba(42, 21, 16, .35); }
+#torneio-chave .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#torneio-chave b { font-weight: 400; font-variant-numeric: tabular-nums; } #torneio-chave small { min-width: 2.2em; text-align: right; }
+#torneio-chave .venceu { background: rgba(60, 120, 40, .28); } #torneio-chave .perdeu { opacity: .6; } #torneio-chave .direto { opacity: .6; }
+#torneio-chave .ponteiro { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; } #torneio-chave .ponteiro i { display: block; height: 100%; background: var(--urucum); transform-origin: left; }
+#torneio > .botoes { position: sticky; bottom: -18px; z-index: 1; margin: 0 -22px -18px; padding: 4px 22px 14px; background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; }
+#regras { width: min(560px, calc(100vw - 24px)); } #regras[open] { display: grid; gap: 10px; } #regras ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; text-align: left; }
+#campeoes { width: min(460px, calc(100vw - 24px)); } #campeoes[open] { display: grid; gap: 10px; }
+#campeoes .opcoes button { flex: 1; min-height: 44px; } #campeoes p { margin: 0; } #campeoes p:empty { display: none; }
 @media (max-aspect-ratio: 1/1) { #abrir-vida { padding: 2px; border-radius: 50%; } #abrir-vida span { display: none; } }
 
 #nuvem { width: min(560px, calc(100vw - 24px)); }
@@ -516,8 +558,8 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 #menu #com-mao { position: absolute; left: 6%; right: 6%; bottom: calc(var(--y) * 5); height: calc(var(--y) * 20); font-size: calc(var(--y) * 11); color: var(--cal); background: rgba(20, 10, 12, .82); border: calc(var(--y) * 1) solid #ba8648; border-radius: calc(var(--y) * 2); }
 #menu #com-mao[aria-pressed=true] { background: var(--urucum); }
 /* A turma no menu (folk.js): o botão Quintal, o nome de quem está aceso e a tela sem o menu por cima */
-#abrir-quintal, #fechar-quintal { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); min-height: 48px; padding: 2px 16px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
-:is(#abrir-quintal, #fechar-quintal):hover { background: rgba(80, 30, 20, .8); }
+#fechar-quintal { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); min-height: 48px; padding: 2px 16px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
+#fechar-quintal:hover { background: rgba(80, 30, 20, .8); }
 #gente-dica { position: fixed; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; padding: 0 16px; text-align: center; text-shadow: 0 0 4px #000, 0 2px 0 #000; pointer-events: none; }
 #quem { position: fixed; z-index: 1; left: 0; top: 0; margin: 0; padding: 2px 12px; color: var(--tinta); background: var(--papel-cor); border: 2px solid var(--urucum); border-radius: 3px; font-size: 1.1rem; white-space: nowrap; pointer-events: none; }
 /* Opções (options.js): assuntos, ajustes e legenda, na medida do jogo (360 de alto); em pé, um embaixo do outro */

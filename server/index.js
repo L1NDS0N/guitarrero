@@ -3,6 +3,7 @@ import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Accounts } from './accounts.js';
+import { Cups } from './cup.js';
 import { openDb } from './db.js';
 import { Ice } from './ice.js';
 import { Finder } from './memes.js';
@@ -10,15 +11,17 @@ import { RATE as SEAT_RATE } from './crowd.js';
 import { Rooms } from './rooms.js';
 import { MAX_SIGNAL, clean, fits } from './signal.js';
 import { songs, board, validSong, validResult, LEAD } from './songs.js';
+import { Week } from './week.js';
 
 const PER_IP = 20, RATE = 40, MAX = 2048;             // conexões por endereço; mensagens por segundo; bytes de cada uma, fora a sinalização
 export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim() : '';
 const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : undefined;      // chave de um rosto do jogo; quem recebe troca a desconhecida pelo primeiro
 const cleanWear = l => { const k = Array.isArray(l) ? [...new Set(l.filter(cleanPic))].slice(0, 5) : []; return k.length ? k : undefined; };       // chaves dos adornos do rosto, um por lugar
 
-export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, memes = new Finder(), ...room } = {}) {
+export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, memes = new Finder(), cup, week, ...room } = {}) {
   db ??= await openDb();
-  const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map(), accounts = new Accounts(db.raw, limits);
+  const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map(), accounts = new Accounts(db.raw, limits), cups = new Cups({ rooms, ...cup }), weeks = new Week({ db, ...week });
+  await weeks.load().catch(e => console.error('semana:', e.message));
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (q, r) => {
     if (q.url.startsWith('/conta/')) return accounts.handle(q, r);
     if (/^\/memes(\?|$)/.test(q.url)) return memes.handle(q, r);
@@ -33,7 +36,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     const n = (ips.get(ip) ?? 0) + 1;
     ips.set(ip, n);
     const conn = {
-      room: null, player: null, seat: null, solo: null, count: 0, since: Date.now(),
+      ip, room: null, player: null, bench: null, cup: null, seat: null, week: null, solo: null, count: 0, since: Date.now(),      // bench: a sala a que assiste; seat: o lugar no torneio
       send: m => { if (ws.readyState === 1 && ws.bufferedAmount < 1e5) ws.send(JSON.stringify(m)); },
       free: () => ws.readyState === 1 && ws.bufferedAmount < 32e3,      // plateia: quem está lento espera a vez
       err: (code, text) => conn.send({ t: 'err', code, text }),
@@ -42,17 +45,17 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     ws.on('error', () => {});
-    ws.on('close', () => { rooms.drop(conn); const k = ips.get(ip) - 1; if (k > 0) ips.set(ip, k); else ips.delete(ip); });
+    ws.on('close', () => { rooms.drop(conn); cups.drop(conn); weeks.unwatch(conn); const k = ips.get(ip) - 1; if (k > 0) ips.set(ip, k); else ips.delete(ip); });
     if (n > PER_IP) return ws.close(4008, 'conexões demais');
     ws.on('message', async raw => {
       const now = Date.now();
       if (now - conn.since > 1000) { conn.since = now; conn.count = 0; }
-      if (++conn.count > (conn.seat ? SEAT_RATE : RATE)) return ws.close(4008, 'mensagens demais');
+      if (++conn.count > (conn.bench ? SEAT_RATE : RATE)) return ws.close(4008, 'mensagens demais');
       let m;
       try { m = JSON.parse(raw); } catch { return ws.close(4007, 'mensagem inválida'); }
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return ws.close(4007, 'mensagem inválida');
       if (raw.length > MAX && m.t !== 'rtc' && m.t !== 'list') return ws.close(1009, 'mensagem grande demais');
-      if (m.t === 'rtc') { const s = conn.room && fits(conn, raw.length, now) && clean(m); if (s) rooms.relay(conn, s); return; }
+      if (m.t === 'rtc') { const s = conn.room && !conn.room.cup && fits(conn, raw.length, now) && clean(m); if (s) rooms.relay(conn, s); return; }
       try { await receive(conn, m, now); } catch (e) { console.error(m.t, e); conn.err('erro', 'O servidor tropeçou. Tente de novo.'); }
     });
   });
@@ -84,9 +87,23 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       }
       case 'ice': {                                   // só com duas pessoas na sala: a credencial custa
         const r = conn.room;
-        if (r?.players.length === 2 && rooms.linked(r)) conn.send({ t: 'ice', ...await ice.for(r) });
+        if (r?.players.length === 2 && !r.cup && rooms.linked(r)) conn.send({ t: 'ice', ...await ice.for(r) });
         return;
       }
+      case 'cup-new': case 'cup-enter': {
+        const name = cleanName(m.name), pic = cleanPic(m.pic);
+        if (name.length < 2) return conn.err('nome', 'O nome precisa ter de 2 a 20 letras.');
+        return m.t === 'cup-new' ? cups.create(conn, name, pic) : cups.enter(conn, name, pic, m.code, m.key);
+      }
+      case 'cup-out': return cups.out(conn);
+      case 'cup-set': case 'cup-go': case 'cup-again': return cups.handle(conn, m);
+      case 'cup-top': return weeks.top(conn, m.ever === true);
+      case 'week': return m.on === false ? weeks.unwatch(conn) : weeks.watch(conn, m.key);
+      case 'week-go': {
+        const name = cleanName(m.name);
+        return name.length < 2 ? conn.err('nome', 'O nome precisa ter de 2 a 20 letras.') : weeks.go(conn, m, name, cleanPic(m.pic));
+      }
+      case 'week-end': return weeks.end(conn, m);
       default: return rooms.handle(conn, m);
     }
   }
@@ -94,8 +111,8 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
   const timer = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, beat);
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, ok); });
   return {
-    port: server.address().port, rooms, accounts,
-    async close() { clearInterval(timer); accounts.close(); rooms.close(); for (const ws of wss.clients) ws.terminate(); wss.close(); await new Promise(ok => server.close(ok)); db.close(); },
+    port: server.address().port, rooms, cups, weeks, accounts,
+    async close() { clearInterval(timer); accounts.close(); rooms.close(); cups.close(); weeks.close(); for (const ws of wss.clients) ws.terminate(); wss.close(); await new Promise(ok => server.close(ok)); db.close(); },
   };
 }
 

@@ -43,3 +43,30 @@ CREATE TABLE IF NOT EXISTS chaves (
   kind  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chaves_conta ON chaves (conta);
+
+-- Torneio da semana (#109): uma linha por tentativa. Dela saem os placares do dia, as vagas e a chave de domingo (week.js).
+CREATE TABLE IF NOT EXISTS semana (
+  id     TEXT    PRIMARY KEY,    -- sorteado na largada
+  week   INTEGER NOT NULL,       -- hora do placar final daquela semana, em ms desde 1970
+  stage  TEXT    NOT NULL,       -- "d0.1": segunda-feira, o segundo torneio; "f0": primeira fase da final
+  person TEXT    NOT NULL,       -- resumo da chave que o aparelho sorteou
+  name   TEXT    NOT NULL,
+  pic    TEXT,
+  start  INTEGER NOT NULL,
+  score  INTEGER, hits INTEGER, best INTEGER,        -- vazios: não terminou, ou o fogo apagou
+  at     INTEGER                 -- quando o fim chegou
+);
+CREATE INDEX IF NOT EXISTS semana_week ON semana (week, start);
+-- Uma linha por pessoa em cada semana, gravada no fim: o ranking do mês e o de sempre são somas daqui.
+CREATE TABLE IF NOT EXISTS torneio_pontos (
+  torneio INTEGER NOT NULL,      -- a semana
+  person  TEXT    NOT NULL,
+  name    TEXT    NOT NULL,
+  pic     TEXT,
+  place   INTEGER NOT NULL,      -- 1 campeão, 2 finalista, 3 semifinal, 5 quartas...; 0: não se classificou
+  people  INTEGER NOT NULL,      -- quantas pessoas se classificaram
+  points  INTEGER NOT NULL,
+  title   INTEGER NOT NULL,      -- 1: campeão, com gente bastante para valer estrela
+  PRIMARY KEY (torneio, person)
+);
+CREATE INDEX IF NOT EXISTS torneio_pontos_pessoa ON torneio_pontos (person);

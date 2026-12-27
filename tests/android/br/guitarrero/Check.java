@@ -1695,6 +1695,7 @@ public final class Check {
                     h.close();
                     break;
                 }
+                case "torneios": CupCheck.run(new File(new File(a[3]).getParentFile(), "torneios.json")); CupCheck.lan(); CupCheck.screens(); CupCheck.wifi(); break;
                 case "vida": LifeCheck.run(new File(new File(a[3]).getParentFile(), "vida.json")); LifeCheck.screens(); break;
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;

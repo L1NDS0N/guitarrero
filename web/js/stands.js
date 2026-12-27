@@ -59,7 +59,7 @@ export class Stands {
   /** true: era daqui. */
   hear(t, m) {
     if (t === 'room') this.big = m.size > 2;                 // sala grande não tem plateia
-    if (t === 'room' && m.key !== this.key) { this.key = m.key; this.told = this.near = false; this.n = 0; this.open = this.mine = true; this.net.send({ t: 'stands', on: true }); }      // é assim que a sala sabe que este jogo tem plateia
+    if (t === 'room' && m.room + m.key !== this.key) { this.key = m.room + m.key; this.told = this.near = false; this.n = 0; this.open = this.mine = true; this.net.send({ t: 'stands', on: true }); }      // é assim que a sala sabe que este jogo tem plateia
     if (t === 'room') this.#count();
     if (t === 'stands') { this.told = true; this.n = m.n; this.open = m.open; this.mine = m.on; this.near = !!m.view; this.tape?.back(m.n > 0, m.next, this.near); this.#count(); return true; }
     if (!this.code) { if (t === 'seat') this.net.send({ t: 'leave' }); return ['seat', 'tape', 'final', 'out'].includes(t); }      // desisti antes de a resposta chegar

@@ -87,8 +87,9 @@ final class Stands {
     /** true: era daqui. */
     boolean hear(JSONObject m, long t) throws JSONException {
         String k = m.getString("t");
-        if (k.equals("room") && !m.optString("key").equals(key)) {      // é assim que a sala sabe que este jogo tem plateia
-            key = m.optString("key"); told = near = false; n = 0; open = on = true;
+        String at = m.optString("room") + m.optString("key");     // no torneio a chave é a mesma, e a sala muda a cada fase
+        if (k.equals("room") && !at.equals(key)) {      // é assim que a sala sabe que este jogo tem plateia
+            key = at; told = near = false; n = 0; open = on = true;
             g.net.send(Online.msg("stands", "on", true));
         }
         if (k.equals("stands")) {

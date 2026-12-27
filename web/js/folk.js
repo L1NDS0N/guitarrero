@@ -14,12 +14,13 @@ export class Folk {
     const el = (tag, id, text) => Object.assign(document.createElement(tag), { id, textContent: text }), room = el('section', 'gente', '');
     const open = el('button', 'abrir-quintal', texts.open), back = el('button', 'fechar-quintal', texts.back);
     open.type = back.type = 'button';
-    open.dataset.in = 'menu'; room.dataset.in = 'quintal'; open.hidden = room.hidden = true;
+    room.dataset.in = 'quintal'; room.hidden = true;
     room.setAttribute('aria-label', texts.open);
     room.append(back, el('p', 'gente-dica', touch ? texts.touch : texts.mouse));
     this.#tag = el('p', 'quem', '');
     this.#tag.setAttribute('role', 'status');
-    document.querySelector('#abrir-vida').before(open, room, this.#tag);
+    document.querySelector('#canto').append(open);
+    document.querySelector('#abrir-vida').before(room, this.#tag);
     open.onclick = () => go('quintal');
     back.onclick = () => go('menu');
     addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && this.#on()) this.#light(this.#find(e), Infinity); });

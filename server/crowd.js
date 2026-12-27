@@ -36,7 +36,7 @@ export class Log {
 }
 
 /** Entrega a quem assiste (conn) o que falta de cada partida; seen: até onde já foi. Devolve false se a conexão está cheia: o resto fica para a próxima. */
-export function feed(conn, players, at, seen = conn.seat.at) {
+export function feed(conn, players, at, seen = conn.bench.at) {
   for (const p of players) {
     if (!p.log) continue;
     let from = seen.get(p) ?? 0;

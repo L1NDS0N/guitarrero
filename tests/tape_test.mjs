@@ -65,7 +65,7 @@ for (const f of [...fs.readdirSync(dir), HOUSE]) for (const lanes of LANES) for 
   // A sala: a conta do servidor, com quem joga caindo de vez em quando e quem assiste chegando em horas diferentes
   let log = null, wire = [], down = 0, first = null;
   const seats = [], own = { get log() { return log; }, who: 0 };
-  const enter = t => { const s = { since: t, box: [], f: new Feed(), play: new Play(chart, diff, lanes, { mode, touch }), slow: 0, seat: { at: new Map() }, free: () => s.box.length < 6 && rnd() < 0.8, send: m => s.box.push([JSON.parse(JSON.stringify(m)), s.now + 30 + rnd() * 900]) }; s.now = t; seats.push(s); };
+  const enter = t => { const s = { since: t, box: [], f: new Feed(), play: new Play(chart, diff, lanes, { mode, touch }), slow: 0, bench: { at: new Map() }, free: () => s.box.length < 6 && rnd() < 0.8, send: m => s.box.push([JSON.parse(JSON.stringify(m)), s.now + 30 + rnd() * 900]) }; s.now = t; seats.push(s); };
   const joins = [-1000, 9000, 25000].map(t => t + int(3000));
   const net = (p, t, tape) => {
     log ??= new Log(top(p), lanes);

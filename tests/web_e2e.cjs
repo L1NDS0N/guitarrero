@@ -412,7 +412,7 @@ const cases = {
     assert(/acertado/.test(fix[0]) && Math.abs(fix[1]) < 80, `acertar o tempo: ${fix}`);
     await p.evaluate(() => { guitarrero.maos.fix = 0; hand.want = () => null; });      // o que sobra é desta câmera de mentira; a partida mede sem ele
     await p.locator('#mao').getByRole('button', { name: 'Pronto' }).click();
-    assert.strictEqual(await p.textContent('#com-mao'), 'Mão: ligada');
+    assert.strictEqual(await p.textContent('#com-mao'), 'Mão: pinça');
     await begin(p, 'Baião do Quintal', 'Fácil', 5);
     await p.evaluate(() => { hand.play(); window.off = []; const a = guitarrero.air, put = a.put.bind(a); a.put = (t, h) => { off.push([t - performance.now() + guitarrero.now(), h]); put(t, h); }; });
     await at(p, 12000); await shot(p, 'mao-partida');

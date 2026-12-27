@@ -2338,7 +2338,8 @@ final class Game implements Rules.Events {
             JSONObject me = p.getJSONObject(you);
             boolean up = tall();
             float w = Math.min(540, vw - 44), x = vw / 2 - w / 2, low = up ? 36 : 0, y = card(Math.min(w + 50, vw - 8), 348 + low + (up && room.has("hands") ? 38 : 0), "Sala " + room.getString("room"));
-            papos.button(x + w - 118, y + 10, 118, 32); papos.bubble(x, up ? y - 40 : y + 10, up ? w : 200, 1);
+            float stand = up ? 118 : 110;
+            if (up) papos.button(x + w - 118, y - 44, 118, 38); else papos.button(x + w - stand - 101, y + 10, 96, 30);       // ao lado da plateia; em pé, em cima da folha
             Library.Song house = null;
             for (Library.Song s : lib.songs) if (s.root == null && s.id.equals(room.getString("song"))) house = s;
             final List<String> kinds = house == null || !me.has("part") ? new ArrayList<>() : new ArrayList<>(house.parts.keySet());       // servidor antigo não manda part
@@ -2444,8 +2445,9 @@ final class Game implements Rules.Events {
                 if (aiming) return;
                 if (!ok && handed() && hand.air == null) { aiming = true; notice = ""; hand.play(nowLanes(), false); } else net.send(Online.msg("ready", "on", !ok));
             });
-            stands.button(x + w - (up ? 118 : 132), y - ex + 10, up ? 118 : 132);
+            stands.button(x + w - stand, y - ex + 10, stand);
             if (!crowd) button((up ? "Tela: " : "Outra tela: ") + Rival.NAMES[view].toLowerCase(), x, y - ex + 10, up ? 118 : 150, 30, false, false, () -> view((view + 1) % Rival.NAMES.length));
+            papos.bubble(x, up ? y - ex - 42 : y + 10, up ? w - 124 : 205, 1);      // por cima de tudo, uns segundos
         } catch (JSONException e) { leaveRoom(); }
     }
 

@@ -175,7 +175,7 @@ final class PalsCheck {
         for (int i = 2; i < 12; i++) say(p, Online.msg("papo", "me", i % 3 == 0, "n", i, "name", i % 3 == 0 ? "Zé do Pífano" : "Maria Bonita", "pic", "cantora", "text", i == 7 ? "Essa eu quase que perdia, mas a sanfona me segurou no fim. Mais uma?" : "Mensagem " + i, "at", i)); p.shot("conversa" + size);
         p.tap(x + 60, 6 + 262 - 30); p.shot("conversa-denunciar" + size); p.tap(x + 300, 6 + 310); say(p, Online.msg("papo-reported", "n", 11, "name", "Maria Bonita", "kept", true)); must(g.papos.papo.list.size() == 3, "não lê mais: " + g.papos.papo.list.size()); p.shot("conversa-denunciada" + size);
         back(p); must(g.screen == Game.Screen.END, "da conversa ao resultado");
-        p.tap(c + 80, 50 + 210); must(g.screen == Game.Screen.ROOM, "revanche"); say(p, Online.msg("papo", "me", false, "n", 20, "name", "Maria Bonita", "pic", "cantora", "text", "Bora de novo?", "at", 1)); p.shot("jogadores-sala" + size);
+        p.tap(c + 80, 50 + 210); must(g.screen == Game.Screen.ROOM, "revanche"); say(p, Online.msg("papo", "me", false, "n", 20, "name", "Maria Bonita", "pic", "cantora", "text", "Bora de novo?", "at", 1)); say(p, Online.msg("stands", "n", 0, "open", true, "on", true, "next", 0, "view", false)); shot(p, "jogadores-sala" + size); apart(p, "sala" + size);
         p.tap(c + 4 + 266 - 34, 6 + 54 + 17); must(g.screen == Game.Screen.PALS, "perfil pela sala"); say(p, profile(true, "yes", false)); back(p); must(g.screen == Game.Screen.ROOM, "do perfil à sala"); back(p);
         // a turma: o perfil se abre na plaquinha, e a conversa cabe no resultado
         JSONObject all = Online.msg("room", "room", "FOGO", "key", "k", "you", 0, "players", eight, "mode", "duelo", "song", "coco-do-lobisomem", "lanes", 4, "three", true, "same", false, "open", true, "phase", "sala", "size", 8, "sizes", new JSONArray("[8]"));
@@ -229,8 +229,13 @@ final class PalsCheck {
             "players", new JSONArray("[{\"name\":\"Zé do Pífano\",\"pic\":\"vo\",\"left\":false,\"score\":4200,\"pct\":80,\"failed\":false},{\"name\":\"Maria Bonita\",\"pic\":\"cantora\",\"left\":false,\"score\":5200,\"pct\":88,\"failed\":false}]")));
         say(p, room); must(g.screen == Game.Screen.END, "resultado"); shot(p, "jogadores-resultado" + size);
         g.papos.open(); p.step(16); must(g.screen == Game.Screen.PAPO, "conversa"); shot(p, "conversa" + size); back(p);
-        g.go(Game.Screen.ROOM); say(p, room); say(p, Online.msg("papo", "me", false, "n", 20, "name", "Maria Bonita", "pic", "cantora", "text", "Bora de novo?", "at", 1)); shot(p, "jogadores-sala" + size);
+        g.go(Game.Screen.ROOM); say(p, room); say(p, Online.msg("papo", "me", false, "n", 20, "name", "Maria Bonita", "pic", "cantora", "text", "Bora de novo?", "at", 1)); say(p, Online.msg("stands", "n", 0, "open", true, "on", true, "next", 0, "view", false)); shot(p, "jogadores-sala" + size); apart(p, "sala" + size);
         g.close();
+    }
+    /** Nenhum botão por cima de outro. */
+    private static void apart(Check.Phone p, String name) {
+        java.util.List<float[]> l = p.g.places();
+        for (int i = 0; i < l.size(); i++) for (int k = 0; k < i; k++) { float[] a = l.get(i), b = l.get(k); must(a[0] + 1 >= b[0] + b[2] || b[0] + 1 >= a[0] + a[2] || a[1] + 1 >= b[1] + b[3] || b[1] + 1 >= a[1] + a[3], name + ": botão em cima de outro, " + java.util.Arrays.toString(a) + java.util.Arrays.toString(b)); }
     }
     /** A foto, e a certeza de que todo botão cabe na tela. */
     private static void shot(Check.Phone p, String name) throws Exception {

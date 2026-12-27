@@ -300,7 +300,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 /* Torneios (torneio.js) */
 #canto { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
 #canto:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px 8px; max-width: max(240px, calc(50vw - 12px - 84 * min(100dvh / 360, 100vw / 640))); }      /* sem cobrir o nome do jogo */
-#canto button { min-height: 48px; max-width: 26vw; padding: 2px 14px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
+#canto { pointer-events: none; } #canto button { pointer-events: auto; min-height: 48px; max-width: 26vw; padding: 2px 14px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
 #canto button:hover { background: rgba(80, 30, 20, .8); }
 #torneio { width: min(760px, calc(100vw - 24px)); gap: 8px; }
 #torneio p, #torneio ol, #torneio ul { margin: 0; padding: 0; list-style: none; }
@@ -592,7 +592,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 /* Frases: ao lado do botão dos memes; no celular em pé, embaixo dele. A lista abre longe da esteira e dos botões de tocar */
 #frases { position: fixed; top: calc(50dvh - var(--u) * 84); right: calc(var(--u) * 110 + 66px + env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 6px; font-size: .85rem; opacity: .85; touch-action: none; }
 body[data-pinos] #frases { right: calc(var(--u) * 150 + 66px + env(safe-area-inset-right)); }
-#frases-lista:not([hidden]) { position: fixed; z-index: 1; top: calc(50dvh - var(--u) * 150); right: calc(var(--u) * 100 + env(safe-area-inset-right)); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #frases-lista button { min-height: 44px; padding: 0 10px; touch-action: none; }
+#frases-lista:not([hidden]) { position: fixed; z-index: 1; top: calc(50dvh - var(--u) * 108); right: calc(4px + env(safe-area-inset-right)); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #frases-lista button { min-height: 36px; padding: 0 8px; touch-action: none; }
 #balao:not([hidden]) { position: fixed; z-index: 2; top: calc(50dvh - var(--u) * 52); left: max(calc(var(--u) * 112), env(safe-area-inset-left)); max-width: min(calc(var(--u) * 160), 60vw); display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 2px solid #2a1510; border-radius: 3px 14px 14px 14px; background: #f7e7bd; color: #2a1510; overflow-wrap: anywhere; pointer-events: none; }
 body[data-pinos] #balao { top: auto; bottom: calc(50dvh + var(--u) * 6); left: calc(var(--u) * 70 + env(safe-area-inset-left)); }      /* esteira larga: acima do placar dos outros */
 body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: 50%; max-width: min(480px, 92vw); transform: translateX(-50%); } #balao .rosto { width: 34px; flex: none; }

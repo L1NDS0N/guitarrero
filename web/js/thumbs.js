@@ -27,9 +27,9 @@ function room(notes, i, s, lanes, diff, free) {
 }
 
 /** notes: { ms, sus, mask }. split: "Só com os polegares", que no Difícil e no Expert traz seta também em nota solta. easy: notas de arrastar no Fácil e no Médio.
- *  flat: sem seta nenhuma, para a sala que joga sem elas; a combinação continua em dois botões.
+ *  pins: o dedo aperta o próprio pino, e só a combinação de três ou mais sai do lugar. flat: sem seta nenhuma, para a sala que joga sem elas; a combinação continua em dois botões.
  *  Muda mask e sus e põe worth (quantas notas vale), pull ([esquerdo, direito]) e soft (não arrastar não custa nada). */
-export function thumbs(notes, lanes, diff, { split = false, easy = false, flat = false } = {}) {
+export function thumbs(notes, lanes, diff, { split = false, easy = false, flat = false, pins = false } = {}) {
   const left = lanes + 1 >> 1, end = [-1, -1], who = [null, null], seed = notes.reduce((h, n) => Math.imul(Math.imul(h ^ n.ms - notes[0].ms, 16777619) ^ n.mask, 16777619), diff * 8 + lanes);
   const thumb = sack(seed, [0, 0, 1, 1]), way = sack(seed + 1, [IN, UP, OUT, DOWN]), alone = sack(seed + 2, [IN, UP, OUT, DOWN]), both = sack(seed + 3, PAIRS), five = sack(seed + 4, PAIRS.slice(0, 4));
   let last = -8000;
@@ -37,7 +37,7 @@ export function thumbs(notes, lanes, diff, { split = false, easy = false, flat =
     const ls = [0, 1, 2, 3, 4, 5].filter(l => n.mask >> l & 1), many = ls.length > 2;
     let a = ls[0], b = ls[ls.length - 1];
     n.worth = ls.length;
-    if (split || many) {
+    if (split && !pins || many) {
       const s = sideOf(a, lanes);
       if (ls.length === 1) { if (n.ms < end[s] && n.ms >= end[1 - s]) a = b = s ? left - 1 : left; }      // polegar preso na nota longa: vai para o outro
       else if (s === sideOf(b, lanes)) { if (s) a = left - 1; else b = left; }

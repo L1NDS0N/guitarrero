@@ -31,7 +31,7 @@ const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, 
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim', 'manche', 'sem setas', 'teclado']) {
   const chart = JSON.parse(fs.readFileSync(f)), diff = Math.floor(rnd() * 4), col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
-  const touch = mode === 'manche' || mode === 'teclado' ? { split: true, easy: true, fair: true } : mode === 'sem setas' ? { split: rnd() < 0.5, easy: false, flat: true, fair: true } : mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: true } : null;       // os três do fim são da sala
+  const touch = mode === 'manche' || mode === 'teclado' ? { split: true, easy: true, fair: true } : mode === 'sem setas' ? { split: rnd() < 0.5, easy: false, flat: true, fair: true, pins: rnd() < 0.3 } : mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: true, pins: rnd() < 0.3 } : null;       // os três do fim são da sala
   if (touch) for (const n of chart.notes[diff]) if (rnd() < 0.12 && lanes > 2) n[col] = (1 << Math.min(lanes, 3 + Math.floor(rnd() * 3))) - 1;     // as do projeto não têm combinação grande
   const drawn = masks(chart.notes[diff], lanes), notes = chart.notes[diff].map((n, i) => [n[0], n[1], n[2], drawn[i]]), steps = [], want = [];
   const p = new Play(chart, diff, lanes, { auto: mode === 'auto', touch });
@@ -189,6 +189,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
 bad=0; pids=()
-for k in ${CASO:-torneios marcas gestos limpeza editor disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-torneios marcas gestos limpeza editor disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

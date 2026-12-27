@@ -1,5 +1,11 @@
 // Desenhos em alta (tools/hd_atlas.py) e o tamanho das telas onde eles entram.
-export const W = 640, H = 360;                  // medida das telas: 16:9, seja qual for o aparelho
+/** Medida das telas: 640x360, seja qual for o aparelho; em pé, na partida, 440 de largura e a altura que ele tiver. */
+export let W = 640, H = 360;
+export const tall = () => H > W;
+/** A pessoa quis a tela em pé, e o aparelho está em pé. */
+let up = false;
+export const wantTall = on => { up = on; };
+export const standing = () => up && innerHeight > innerWidth;
 let k = 1, pos, hud, hudSheet, lateral = 0;
 export let hudMarks = null;                    // eixos das peças da HUD, em pontos da folha delas
 /** Quanto a tela da partida passa das 640 medidas, de cada lado: aparelho comprido ganha as cortinas. */
@@ -77,6 +83,14 @@ let scale = 1, sum = 0, n = 0, before = 0, stuck = false, last = 0;
 export const keepSharp = () => { stuck = true; };       // para as fotos dos testes
 export const small = () => { stuck = true; scale = 0; };          // sem placa de vídeo: a menor tela
 export function fit(canvases, cover) {
+  if (!cover && standing()) {
+    const s = Math.min(innerWidth / 440, innerHeight / 560);
+    W = innerWidth / s; H = innerHeight / s; lateral = 0;
+    const q = Math.max(1, Math.min(devicePixelRatio * s, Math.sqrt(1920 * 1080 / (W * H))) * scale), cw = Math.round(W * q), ch = Math.round(H * q);      // a mesma quantidade de pontos nas duas posições
+    for (const cv of canvases) if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    return;
+  }
+  W = 640; H = 360;
   const f = cover ? Math.max : Math.min, w = f(innerWidth, innerHeight * W / H) * devicePixelRatio;
   const cw = Math.round(Math.max(W, Math.min(1920, w) * scale)), ch = Math.round(cw * H / W);
   lateral = cover ? 0 : Math.max(0, Math.min(110, (innerWidth / innerHeight * H - W) / 2));

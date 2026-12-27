@@ -195,14 +195,14 @@ final class MemeScreen {
             a.circle(vw - X, Y, R, own() || asks != null ? 0xffa32a16 : 0xdd140806);
             a.text(own() ? "Parar" : "Meme", vw - X, Y, 12.5f, Art.CREAM, 0, false, false);
         }
-        if (!open) {
+        List<Memes.Meme> l = quick();
+        if (!open || asks == null && l.isEmpty() && !warn.isEmpty()) {      // lista vazia: o porquê, inteiro, embaixo do rosto de quem toca
             if (own() || asks != null) tag(own() ? playing.from + ":" : asks.from, own() ? playing.title : "mandou um meme", x);
             else if (!warn.isEmpty()) tag("", warn, x);
             return;
         }
-        List<Memes.Meme> l = quick();
         String[] s = asks != null ? new String[] {"Ouvir memes do site?", "Receber", "Não receber"} : new String[Math.max(1, l.size())];
-        if (asks == null) { if (l.isEmpty()) s[0] = warn.isEmpty() ? "Escolha na sala, em Memes." : warn; else for (int i = 0; i < l.size(); i++) s[i] = l.get(i).title; }
+        if (asks == null) { if (l.isEmpty()) s[0] = "Escolha na sala, em Memes."; else for (int i = 0; i < l.size(); i++) s[i] = l.get(i).title; }
         for (int i = 0; i < s.length; i++) {
             boolean flat = asks != null ? i == 0 : l.isEmpty();
             if (!flat) a.rect(x - 1.5f, TOP + i * ROW - 1.5f, W + 3, ROW - 1, Art.INK);
@@ -285,7 +285,7 @@ final class MemeScreen {
         g.redo.text(say, px, y0 + 132, pw, 13, 0xff7a1f12);
         if (own()) g.button("Parar", px, y0 + 182, pw, 32, true, false, this::stop);
         g.redo.text("Sons do MyInstants, enviados por quem usa o site.", px, y0 + 226, pw, 11.5f, 0xcc2a1510);
-        g.button("Abrir o MyInstants", px, y0 + h - 47, pw, 34, false, false, () -> g.host.browse(Memes.SITE));
+        g.button("Abrir o site (sai da sala)", px, y0 + h - 47, pw, 34, false, false, () -> g.host.browse(Memes.SITE));
     }
     private void ask() { g.host.ask("Buscar meme", words, 60, s -> inbox.add(() -> { String q = Memes.norm(s); if (!q.isEmpty()) { words = q; got = NONE; look(q); } })); }
     private void loud(int d) { volume = Math.max(0, Math.min(100, volume + d)); g.host.save("memeVol", "" + volume); if (player != null) player.volume(volume / 100f * 0.8f); }

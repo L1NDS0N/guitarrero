@@ -541,6 +541,41 @@ const cases = {
     await p.evaluate(() => { window.rest = true; }); await p.keyboard.press('KeyS'); await moons(false);      // no teclado, com o controle largado
     return [p, `duas de três, ${s.hits} notas sem erro`];
   },
+  async manobras() {                                        // controle de manche: puxada e empurrão enchem a garrafa, a que passa não custa nada, e para cima no meio dela não é Star Power
+    (await import('./moves_test.mjs')).check();
+    const p = await open('', { viewport: { width: 640, height: 360 }, before: q => q.addInitScript(() => {
+      window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      navigator.getGamepads = () => [window.on ? pad : null];
+    }) });
+    const there = () => p.evaluate(() => !document.querySelector('[data-opt=moves]').closest('.ajuste').hidden);
+    await p.click('#menu .abrir-opcoes'); assert(!await there(), 'sem o manche, a opção não aparece'); await p.click('#fechar-opcoes');
+    await p.evaluate(() => { window.on = true; pad.axes = [0.9, 0, 0, 0]; setTimeout(() => { pad.axes = [0, 0, 0, 0]; }, 200); }); await p.waitForTimeout(400);
+    await p.click('#menu .abrir-opcoes'); await p.click('#assunto-controle'); assert(await there(), 'com o manche, aparece');
+    assert.strictEqual(await p.getAttribute('[data-opt=moves]', 'aria-checked'), 'true'); await shot(p, 'manobra-opcao'); await p.click('#fechar-opcoes');
+    await begin(p, 'Baião do Quintal', 'Difícil', 4);
+    await p.evaluate(() => {
+      const g = guitarrero, done = new Set(), up = [0, 0, 0, 0], real = g.play.star.bind(g.play), trick = g.play.trick.bind(g.play);
+      window.stars = 0; window.filled = []; g.play.star = () => { stars++; return real(); };
+      g.play.trick = n => { const was = g.play.sp; trick(n); filled.push(g.play.sp - was); };
+      setInterval(() => {
+        const now = g.now(), m = g.moves, w = m.next, t = w ? now - w.n.ms : -1;
+        for (const n of g.play.notes) if (!done.has(n) && n.ms <= now) { done.add(n); for (let l = 0; l < 4; l++) if (n.mask >> l & 1) { const b = pad.buttons[[6, 4, 5, 7][l]], end = up[l] = n.ms + n.sus + 60; b.pressed = false; setTimeout(() => { b.pressed = up[l] === end; }, 20); } }
+        up.forEach((end, l) => { if (end && now >= end + 20) { up[l] = 0; pad.buttons[[6, 4, 5, 7][l]].pressed = false; } });
+        const go = w && m.i < 2 && t > 120 && t < 600 ? w.dir : 0;      // a terceira passa sem ninguém mexer no manche
+        pad.axes = go ? m.i ? [0, 0, go * 0.7, -0.7] : [go * 0.7, -0.7, 0, 0] : [0, 0, 0, 0];      // na diagonal, para cima também
+      }, 4);
+    });
+    const next = (i, ms) => p.waitForFunction(([i, ms]) => { const m = guitarrero.moves; return m.i === i && m.next && m.next.n.ms - guitarrero.now() < ms; }, [i, ms], { timeout: 60000 }), past = i => p.waitForFunction(i => guitarrero.moves.i === i, i, { timeout: 60000, polling: 5 });
+    await next(0, 350); await shot(p, 'manobra-puxada-vem'); assert.match(await p.evaluate(() => guitarrero.saying), /para o lado da nota/);
+    await past(1); await shot(p, 'manobra-puxada-valeu');
+    await next(1, 350); await shot(p, 'manobra-empurrao-vem');
+    await past(2); await shot(p, 'manobra-empurrao-valeu');
+    await past(3);
+    const s = await stat(p), m = await p.evaluate(() => ({ kinds: guitarrero.moves.list.slice(0, 3).map(x => x.kind), count: guitarrero.moves.count, stars, filled }));
+    assert.deepStrictEqual(m.kinds, [1, 3, 1]); assert.strictEqual(m.count, 2); assert.strictEqual(m.stars, 0, 'manche para cima soltou o Star Power');
+    assert(m.filled.length === 2 && m.filled[0] === 256, `garrafa: ${m.filled}`); assert(s.misses === 0, JSON.stringify(s));
+    return [p, `duas de três, ${s.hits} notas sem erro, e a garrafa um pouco mais cheia`];
+  },
   async celular() {                                         // toque na esteira, tela de celular deitada e em pé
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
     await shot(p, 'celular-menu');

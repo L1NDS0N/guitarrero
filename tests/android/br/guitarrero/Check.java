@@ -1768,6 +1768,7 @@ public final class Check {
                 case "camera": LensCheck.run(new File(new File(a[3]).getParentFile(), "camera.json")); LensCheck.play(); break;
                 case "slide": assets = new File(assets.getParentFile(), "assets"); GlideCheck.run(); break;
                 case "opcoes": OptionsCheck.all(); break;
+                case "manobras": MovesCheck.run(new File(new File(a[3]).getParentFile(), "manobras.json")); MovesCheck.screens(); break;
                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
                 case "gestos": TiltCheck.all(new File(new File(a[3]).getParentFile(), "gestos.json")); break;
                 case "cantar": SingCheck.all(new File(new File(a[3]).getParentFile(), "canto.json")); break;

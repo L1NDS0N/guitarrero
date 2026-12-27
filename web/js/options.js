@@ -6,7 +6,7 @@ export const SUBJECTS = [                                   // na ordem da tela;
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'cam', 'calm', 'place']],
   ['som', 'Som', ['buzz', 'hum', 'silent', 'wide', 'tuner']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
-  ['controle', 'Controle', ['pads', 'shake', 'hand']],
+  ['controle', 'Controle', ['pads', 'moves', 'shake', 'hand']],
   ['aparelho', 'Aparelho', ['cloud', 'space']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores

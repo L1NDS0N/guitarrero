@@ -197,6 +197,8 @@ final class Rules {
         } else if (bad || t - n.at > DRAG) { armed = null; java.util.Arrays.fill(swiped, false); if (!n.soft) slip(n); }
     }
     private void soft(Note n) { note(Tape.SOFT, n.i); if (diff < 2) sp = Math.min(SP_MAX, sp + SP_MAX / 16.0); fly(n, true); }      // no Difícil e no Expert é só enfeite, para o ranking não dar vantagem a quem toca na tela
+    /** Manobra do manche na nota n (Moves): só enche um pouco a garrafa. O teto do placar no servidor já supõe a garrafa sempre acesa, por isso o ranking é o mesmo. */
+    void trick(Note n) { note(Tape.SOFT, n.i); if (!duel) sp = Math.min(SP_MAX, sp + SP_MAX / 16.0); spFlash = 500; }
     /** Valeu só agora, no fim do gesto: a nota longa conta desde o aperto. */
     private void late(Note n) { hit(n); if (n.sus > 0) frac += Math.max(0, Math.min(now, n.ms + n.sus) - n.at) * 50 * mult(); }
     /** Na mão. Slide: chega quem arrasta até o vizinho com o mesmo dedo. Hammer-on: a primeira segurada até perto da segunda, que se bate. Pull-off: solta só a primeira, na hora da segunda. Quem solta antes perde a segunda, na hora dela. */
@@ -378,7 +380,7 @@ final class Rules {
         if (kind == Tape.HIT && open) { if (n.moon != 0 || n.pull != null && !n.soft) { n.at = n.ms; late(n); } else hit(n); }      // o aperto não vem: a marca de placar acerta o que faltar
         else if (kind == Tape.MISS && open) miss(n);
         else if (kind == Tape.SLIP && open && (n.pull != null || n.moon != 0 || n.from != null)) slip(n);
-        else if (kind == Tape.SOFT && n != null && n.pull != null) soft(n);
+        else if (kind == Tape.SOFT && n != null) { if (n.pull != null) soft(n); else trick(n); }
         else if (kind == Tape.LET && lane && hold[v] != null) { let(v); pluck(v); }
         else if (kind == Tape.STRAY && lane) stray(v);
         else if (kind == Tape.STAR) light();

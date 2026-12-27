@@ -2,14 +2,15 @@
 import { spr, turn, glow } from './art.js';
 import { FULL } from './moons.js';
 
-const RIM = 0.394, SHOW = 700, SIZE = 78;                    // raio da corda na largura do desenho; quanto dura o brilho de quem acertou; tamanho de frente
+export const SIZE = 78;                                     // tamanho de frente
+const RIM = 0.394, SHOW = 700;                              // raio da corda na largura do desenho; quanto dura o brilho de quem acertou
 let img = null, calm = false;
 export const still = on => { calm = on; if (!img) { img = new Image(); img.src = 'assets/luas.webp'; } };      // on: "Menos movimento"
 const span = kind => kind === FULL ? 2 * Math.PI : Math.PI;
 
 const moon = (c, i, x, y, w) => { if (img?.complete && img.naturalWidth) c.drawImage(img, i * 256, 0, 256, i < 2 ? 192 : 256, x - w / 2, y - w * (i < 2 ? 0.492 : 0.54), w, w * (i < 2 ? 0.75 : 1)); };
 /** Brasa pela corda da beira, do alto até end (radianos; negativo: para o outro lado), com o rastro tail para trás. flat: deitada. */
-function ember(c, x, y, w, flat, end, tail, blue, a) {
+export function ember(c, x, y, w, flat, end, tail, blue, a) {
   const rx = w * RIM, ry = rx * (flat ? 0.5 : 0.94), n = 9, s = Math.sign(end) || 1, at = q => [x + Math.sin(q) * rx, y - Math.cos(q) * ry];
   c.globalCompositeOperation = 'lighter';
   for (let j = n; j >= 0; j--) {

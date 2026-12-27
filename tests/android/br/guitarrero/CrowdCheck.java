@@ -72,6 +72,7 @@ final class CrowdCheck {
                 JSONArray s = steps.getJSONArray(i);
                 q.step(s.getDouble(0), s.getInt(1), s.getInt(2), s.getInt(4));
                 if (s.getInt(3) == 1) q.star();
+                if (s.getInt(6) >= 0) q.trick(q.notes[s.getInt(6)]);
                 if (q.team) q.rock = s.getDouble(5);
                 q.tape.step(i, q);
             }

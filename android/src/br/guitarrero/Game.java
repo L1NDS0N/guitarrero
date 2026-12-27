@@ -624,6 +624,7 @@ final class Game implements Rules.Events {
         showLyrics();
         board.moons = new Moons(singing ? new Rules.Note[0] : notes, chart.beats, chart.bar, n);
         board.moonView.calm = calm;
+        board.moves = new Moves(board.moons, chart.beats, chart.bar, n, set() ? mDiff : diff);
         fit(n);
         board.reset();
         board.low = singing ? SingScreen.LOW : 0; if (singing) board.chords = Chords.NONE;      // a letra desce para junto das faixas, sem os acordes
@@ -889,6 +890,12 @@ final class Game implements Rules.Events {
             if (tilt.take() || star) rules.star();
             if (board.moons.touch) board.moons.curl(curl(0), curl(1)); else for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
             board.moons.step(now);
+            board.moves.on = sticky && tricks;
+            for (float[] v : spins) board.moves.stick((int) v[0], v[1]);
+            Moves.Move bonus = board.moves.step(now, rules.hold);
+            if (bonus != null) rules.trick(bonus.n);
+            String how = board.moveView.tip(board.moves, now);
+            if (how != null) say(how);
             Rules.Note g = rules.glide;
             if (g != null && !howTold[g.tie]) { howTold[g.tie] = true; say(HOW[g.tie]); }
             if (!moonTold && board.moons.busy(now)) { moonTold = true; say(board.moons.touch ? "Aperte e passe o dedo em volta!" : "Gire o manche com a lua!"); }
@@ -1351,17 +1358,19 @@ final class Game implements Rules.Events {
         {"take", "Sempre receber músicas", "Na sala com código, as músicas que faltam chegam sem perguntar."},
         {"memes", "Receber memes", "Sons do MyInstants que a outra pessoa mandar. Eles tocam direto do site, que vê a sua internet."},
         {"memeOut", "Mandar memes", "O botão de memes na sala e na partida."},
-        {"cam", "Câmera do quintal", "Nos solos, a cena chega perto de quem toca. Com Menos movimento, fica parada."}};
+        {"cam", "Câmera do quintal", "Nos solos, a cena chega perto de quem toca. Com Menos movimento, fica parada."},
+        {"moves", "Manobras", "Puxe, balance ou empurre o manche quando a seta pedir, e a garrafa enche. Errar não tira nada."}};
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     private volatile boolean upOn;                          // a pessoa quis a tela em pé: o jogo abre deitado
-    private boolean thumbs, pulls;
+    private boolean thumbs, pulls, tricks;                  // tricks: manobras do manche (Moves)
+    boolean stickInUse() { return sticky; }
     private Screen before = Screen.MENU;
     final OptionsScreen panel;
     private void openOptions() { before = screen; go(Screen.OPTIONS); panel.open(); if (before == Screen.MENU) tips.offer("opcoes"); }
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
     boolean rooms() { return wan != null || wifi(); }
-    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : cam; }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : tricks; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1381,7 +1390,8 @@ final class Game implements Rules.Events {
         else if (i == 15) block.take = v;
         else if (i == 16) memes.in = v;
         else if (i == 17) memes.out = v;
-        else cam = v;
+        else if (i == 18) cam = v;
+        else tricks = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
     void flip(int i) {

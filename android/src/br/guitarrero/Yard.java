@@ -24,6 +24,7 @@ final class Yard {
     double beat;
     int mult = 1;
     boolean starOn, scared, menu = true, fail, solo, sing, lead;
+    int detail;                                             // perfil gráfico: nos leves, o cenário anda menos vezes por segundo
     int lamp;                                               // luz dos cantos na batida, 0xRRGGBB
     int near;                                               // o quanto a câmera chega perto (Lens); vale por um quadro
     private int width = 683, figures;
@@ -66,7 +67,7 @@ final class Yard {
         last = t;
         int now = stage != null && stage.fair(place == 1) && place == 1 ? 1 : 0;
         if (now != shown) { Cena.venue(shown = now); figures = 0; }
-        if (owed >= (cost > 6 ? 1.8 : 0.8) || figures == 0) {       // aparelho lento: o cenário a 30 por segundo, as notas a 60
+        if (owed >= Math.max(cost > 6 ? 2 : 1, detail > 1 ? detail : 1) - 0.2 || figures == 0) {      // aparelho lento ou perfil leve: o cenário a 30 ou 20 por segundo, as notas a 60
             int dt = (int) Math.max(1, Math.round(owed));
             long t0 = System.nanoTime();
             owed -= dt;

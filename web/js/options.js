@@ -7,7 +7,7 @@ export const SUBJECTS = [                                   // na ordem da tela;
   ['som', 'Som', ['buzz', 'hum', 'silent', 'wide', 'tuner']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
   ['controle', 'Controle', ['pads', 'moves', 'shake', 'hand']],
-  ['aparelho', 'Aparelho', ['cloud', 'space']],
+  ['aparelho', 'Aparelho', ['graficos', 'cloud', 'space']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
   ['rever', 'Ver a apresentação de novo', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
@@ -17,6 +17,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['shake', 'Sacudir quebra a garrafa', 'Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa.'],
   ['rival', 'Tela da outra pessoa', 'A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma.'],
   ['hand', 'Tocar com a mão', 'Na frente da câmera, sem encostar na tela: com a pinça dos dedos ou com letras de Libras.'],
+  ['graficos', 'Gráficos', 'O quanto o jogo capricha no desenho. Mais leve, ele corre melhor em celular fraco.'],
   ['cloud', 'Guardar meu progresso', 'Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha.'],
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];
@@ -26,9 +27,9 @@ export const LATE = ['split', 'pulls'], QUIET = ['rival', 'vroom', 'take', 'meme
 export const PICTURES = ['split', 'pulls', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 
 const $ = s => document.querySelector(s);
-const ID = { rever: 'rever', tuner: 'abrir-afinar', cloud: 'abrir-nuvem', shake: 'op-sacudir', rival: 'op-tela', place: 'op-cenario' }, SPIN = ['shake', 'rival', 'place'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const ID = { rever: 'rever', tuner: 'abrir-afinar', cloud: 'abrir-nuvem', shake: 'op-sacudir', rival: 'op-tela', place: 'op-cenario', graficos: 'graficos' }, SPIN = ['shake', 'rival', 'place', 'graficos'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
-/** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
+/** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?, como se lê em voz alta] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {
   const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'nuvem', 'limpeza', 'afinar'].map(id => $(`#${id}`));
   const node = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
@@ -63,7 +64,7 @@ export function optionsScreen(home) {
       const name = home.name(k) ?? items.get(k)[1], state = home.state(k);
       r.line.hidden = !home.ready(k);
       r.line.firstChild.textContent = name; r.v.textContent = state?.[0] ?? ''; r.v.classList.toggle('sim', !!state?.[1]);
-      r.b.setAttribute('aria-label', state && !flips.has(k) ? `${name}: ${state[0]}` : name);
+      r.b.setAttribute('aria-label', state && !flips.has(k) ? `${name}: ${state[2] ?? state[0]}` : name);
       if (flips.has(k)) r.b.setAttribute('aria-checked', state[1]);
     }
     for (const [id, tab] of tabs) tab.hidden = !shown(id).length;

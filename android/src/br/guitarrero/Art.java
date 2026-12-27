@@ -267,13 +267,15 @@ final class Art {
         c.drawPath(path, fill);
     }
 
+    boolean plainText;
     /** align: -1 esquerda, 0 centro, 1 direita. outline pinta o contorno escuro usado sobre o cenário. */
     void text(String s, float x, float y, float size, int color, int align, boolean fancyFont, boolean outline) {
         text.setTypeface(fancyFont ? fancy : plain);
         text.setTextSize(size);
         text.setTextAlign(align < 0 ? Paint.Align.LEFT : align == 0 ? Paint.Align.CENTER : Paint.Align.RIGHT);
         y += size * 0.35f;
-        if (outline) {
+        if (outline && plainText) { text.setStyle(Paint.Style.FILL); text.setColor(0xe6140806); c.drawText(s, x + 1, y + 1.4f, text); }      // contorno de letra pesa: no perfil Mínimo, só a sombra
+        else if (outline) {
             text.setStyle(Paint.Style.STROKE); text.setStrokeJoin(Paint.Join.ROUND); text.setStrokeWidth(Math.max(2.6f, size / 6)); text.setColor(0xe6140806);
             c.drawText(s, x, y, text);
         }

@@ -82,7 +82,7 @@ Triângulo escolhe quem é o segundo jogador. No Co-op, os dois apertam Select j
 
 A pasta `web/` é um site estático, com 2, 3, 4, 5 ou 6 trilhas (começa em 4, no Médio), teclado, controle e toque. Cada música só é baixada
 quando você a escolhe. O menu, o cenário e a banda são os do PS1, com os desenhos em alta: a placa de vídeo do aparelho
-pinta tudo, e a nitidez baixa sozinha se ele não der conta.
+pinta tudo. Em Opções, Gráficos tem quatro perfis, do Alto ao Mínimo, e o Automático, que escolhe pelo ritmo do aparelho.
 
 ```sh
 make web-serve   # http://localhost:8080

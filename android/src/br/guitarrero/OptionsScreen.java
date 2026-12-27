@@ -15,7 +15,7 @@ final class OptionsScreen {
         {"Som", "buzz", "hum", "silent", "wide", "tuner"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
         {"Controle", "pads", "moves", "shake", "hand"},
-        {"Aparelho", "cloud", "space"}};
+        {"Aparelho", "graficos", "cloud", "space"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
         {"place", "Cenário", "O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões."},
@@ -24,6 +24,7 @@ final class OptionsScreen {
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
         {"rival", "Tela da outra pessoa", "A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma."},
         {"hand", "Tocar com a mão", "Na frente da câmera, sem encostar na tela: com a pinça dos dedos ou com letras de Libras."},
+        {"graficos", "Gráficos", "O quanto o jogo capricha no desenho. Mais leve, ele corre melhor em celular fraco."},
         {"cloud", "Guardar meu progresso", "Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha."},
         {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
     private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
@@ -60,6 +61,8 @@ final class OptionsScreen {
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
             case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place]; o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
             case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;
+            case "graficos": o.flips = o.on = true; o.now = g.graphics() < 0 ? "Automático" : Game.GRAPHICS[g.graphics()][0]; o.verb = "Trocar"; o.go = g::nextGraphics;
+                o.help = g.graphics() < 0 ? "O jogo escolhe conforme o aparelho. Agora: " + Game.GRAPHICS[g.host.detail()][0] + "." : Game.GRAPHICS[g.graphics()][1] + "."; break;
             case "hand": o.on = g.hand.on; o.now = !o.on ? "Desligado" : g.hand.signs ? "Libras" : "Pinça"; o.go = g::aimHand; break;
             case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::openCloud; break;
             default: o.go = g.space::open;
@@ -142,7 +145,7 @@ final class OptionsScreen {
         float bh = Math.min(26, h - 6);
         if (cur) a.rect(x + w - 83.5f, mid - bh / 2 - 1.5f, 79, bh + 3, focus ? 0xffff9a3c : Art.CREAM);
         a.rect(x + w - 82, mid - bh / 2, 76, bh, o.on ? Art.RED : cur ? 0xff8d7a5c : 0x442a1510);
-        a.text(o.now, x + w - 44, mid, 15, o.on ? Art.CREAM : Art.INK, 0, false, false);
+        a.text(o.now, x + w - 44, mid, Math.min(15, 15 * 70 / a.width(o.now, 15)), o.on ? Art.CREAM : Art.INK, 0, false, false);
     }
     private void legend(Item o, boolean focus) {
         a.frame(info, 8, infoW, 344, false);

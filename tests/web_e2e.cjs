@@ -971,6 +971,35 @@ const cases = {
     assert.deepStrictEqual([...b.errors, ...c.errors], []);
     return [a, `entra no meio, vê os dois ${Math.round(late)} ms atrás, cai e volta, e a partida refeita bate nota por nota`];
   },
+  async 'outra tela'() {                                      // a esteira da outra pessoa: compacta de fábrica, lado a lado, não ver, e a troca no meio
+    const [a, b] = [await open('?auto'), await open('?auto')];
+    await a.setViewportSize({ width: 800, height: 360 }); await b.setViewportSize({ width: 640, height: 360 });
+    await together(a, b, 'dupla', 'Coco do Lobisomem', async () => {
+      assert.strictEqual(await a.textContent('#sala-tela'), 'Outra tela: compacta'); await shot(a, 'outra-sala');
+      await b.click('#sala-tela'); assert.strictEqual(await b.textContent('#sala-tela'), 'Outra tela: lado a lado');
+    });
+    for (const p of [a, b]) await p.waitForFunction(() => guitarrero.mate?.rival?.play?.hits > 5, null, { timeout: 30000 });
+    const late = await a.evaluate(() => guitarrero.play.now - guitarrero.mate.rival.at);
+    assert(late < 600, `atraso de ${late} ms`);
+    await shot(a, 'outra-compacta-800');
+    assert(await b.evaluate(() => guitarrero.mate.rival.tight && !guitarrero.mate.rival.spot), 'em 640x360 com 4 pistas não cabe lado a lado'); await shot(b, 'outra-aviso-640');
+    const press = p => p.evaluate(() => {                     // o dedo na placa dela
+      const r = guitarrero.mate.rival, cv = document.querySelector('#jogo'), box = cv.getBoundingClientRect(), s = (box.width / box.height * 360 - 640) / 2, [x, y] = r.on ? r.plate(5 - s, 122) : [5 - s, 122];
+      cv.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX: box.left + (x + s + 40) * box.height / 360, clientY: box.top + (y + 20) * box.height / 360, bubbles: true }));
+    });
+    await press(a); await a.waitForFunction(() => guitarrero.mate.rival.spot); await a.waitForTimeout(400); await shot(a, 'outra-lado-800');
+    await press(b); await b.waitForFunction(() => !guitarrero.mate.rival.on);       // não ver: para de vir
+    await b.waitForTimeout(600); const n = await b.evaluate(() => guitarrero.mate.rival.next); await b.waitForTimeout(600);
+    assert.strictEqual(await b.evaluate(() => guitarrero.mate.rival.next), n, 'sem ninguém querendo ver, nada é mandado'); await shot(b, 'outra-nao-ver-640');
+    await press(b); await b.waitForFunction(n => guitarrero.mate.rival.next > n && guitarrero.play.now - guitarrero.mate.rival.at < 600, n); await shot(b, 'outra-compacta-640');
+    await b.evaluate(() => guitarrero.net.ws.close());        // cai, volta e segue de onde parou
+    await b.waitForTimeout(3000); await b.waitForFunction(() => guitarrero.play.now - guitarrero.mate.rival.at < 800);
+    const same = await b.evaluate(() => guitarrero.mate.rival.play.notes.filter(n => n.ms < guitarrero.mate.rival.at - 200).map(n => n.st).join('')), hers = await a.evaluate(k => guitarrero.play.notes.slice(0, k).map(n => n.st).join(''), same.length);
+    assert(same.length > 10 && same === hers, 'nota por nota');
+    for (const p of [a, b]) assert(await p.evaluate(() => guitarrero.play.misses === 0 && Math.abs(guitarrero.match.slip) < 60), 'mexeu na partida de quem vê');
+    assert.deepStrictEqual([...a.errors, ...b.errors], []);
+    return [a, `compacta, lado a lado, aviso e não ver, ${Math.round(late)} ms atrás, com queda e volta`];
+  },
   async 'bloco com o aplicativo'() {                         // a página do Android recebe da web e envia para ela; os arquivos passam pelo aplicativo
     const a = await open('?auto'), raw = fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')), disk = {};
     await a.getByRole('button', { name: 'Minhas Músicas' }).click();

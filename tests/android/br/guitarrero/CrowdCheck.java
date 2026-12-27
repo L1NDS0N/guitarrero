@@ -11,7 +11,7 @@ import org.json.JSONObject;
 
 /** Plateia: eventos iguais aos da web, a mesma conferência do servidor, a sala da Wi-Fi com gente assistindo e as telas. */
 final class CrowdCheck {
-    private static final Rules.Events QUIET = new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } };
+    static final Rules.Events QUIET = new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } };
 
     private static Rules rules(JSONObject o) {
         JSONArray a = o.getJSONArray("notes");

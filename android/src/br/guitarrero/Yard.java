@@ -16,7 +16,7 @@ final class Yard {
     Stage stage;
     double beat;
     int mult = 1;
-    boolean starOn, scared, menu = true, fail, solo, sing;
+    boolean starOn, scared, menu = true, fail, solo, sing, lead;
     int detail;                                             // perfil gráfico: nos leves, o cenário anda menos vezes por segundo
     int lamp;                                               // luz dos cantos na batida, 0xRRGGBB
     private int width = 683, figures;
@@ -48,7 +48,7 @@ final class Yard {
             long t0 = System.nanoTime();
             owed -= dt;
             Cena.draw(dt, fail ? 0 : mult, (int) (Math.round(beat * 4096) & 0xffffff),
-                (starOn ? 1 : 0) | (scared ? 2 : 0) | (menu ? 64 : 4) | (fail ? 8 : 0) | (solo ? 16 : 0) | (sing ? 32 : 0), lamp);
+                (starOn ? 1 : 0) | (scared ? 2 : 0) | (menu ? 64 : 4) | (fail ? 8 : 0) | (solo ? 16 : 0) | (sing ? 32 : 0) | (lead ? 128 : 0), lamp);
             figures = Cena.list();
             cost += ((System.nanoTime() - t0) / 1e6 - cost) / 30;
         }

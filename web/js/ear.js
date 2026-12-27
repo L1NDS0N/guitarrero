@@ -106,11 +106,14 @@ const LEAK = 2, FEEL = 0.03;                                // desconto da subid
 const PASS = [Math.log(SURE / (1 - SURE)), -1, -1.4, -1.7], MANY = 8, ALWAYS = -1.9;       // média que basta: uma, duas, três, mais vezes, e de oito em diante. Subida que volta sempre no mesmo lugar é nota, mesmo fraca
 const ROOM = 5, DOUBT = 1.2, MOVE = 0.35;                   // vazio em semicolcheias; quanto a prova pode ficar abaixo da média ali; e quanto as alturas têm de mudar
 const HUM = 0.3;                                            // abaixo disto o som não tem altura: ruído não vira nota longa
+/** A linha aguda do instrumento e as batidas em que ela manda (solo). */
+function trace(pcm, n, ms, high = true) {
+  const T = tones(pcm, fft), beats = Math.ceil(tickAt(ms, n * 1000 / FPS) / RES), when = Array.from({ length: beats + 1 }, (_, b) => timeAt(ms, b * RES)), top = high ? line(T) : new Uint8Array(T.n);
+  return { T, beats, when, high: top, solo: solos(T, top, when.map(t => Math.round(t * FPS / 2000))) };
+}
 /** Notas do Expert de um instrumento, ou null se ele quase não toca: { q, len, tall, solo, both (é acorde), p (a casa de origem, a mesma em todas as repetições) }. */
-function expertOf(key, pcm, stems, ms) {
-  const part = PARTS[key], s = stems[key], others = Object.keys(stems).filter(k => k !== key).map(k => stems[k]), n = s.n, vol = smooth(s.all, 5), T = tones(pcm, fft), beats = Math.ceil(tickAt(ms, n * 1000 / FPS) / RES), slots = beats * 4;
-  const when = Array.from({ length: beats + 1 }, (_, b) => timeAt(ms, b * RES)), frame = q => Math.min(n - 1, Math.round(timeAt(ms, q) * FPS / 1000));
-  const high = key === 'baixo' ? new Uint8Array(T.n) : line(T), solo = solos(T, high, when.map(t => Math.round(t * FPS / 2000)));
+function expertOf(key, stems, ms, { T, beats, when, high, solo }) {
+  const part = PARTS[key], s = stems[key], others = Object.keys(stems).filter(k => k !== key).map(k => stems[k]), n = s.n, vol = smooth(s.all, 5), slots = beats * 4, frame = q => Math.min(n - 1, Math.round(timeAt(ms, q) * FPS / 1000));
   // Provas de cada semicolcheia: o ataque e, no solo, a altura que muda
   const proof = new Float64Array(slots).fill(NONE), at = new Int32Array(slots), force = new Float64Array(slots);
   const put = (t, v, f = 0) => { const q = Math.round(tickAt(ms, t * 1000 / FPS) / STEP); if (q < 4 || q >= slots) return; force[q] = Math.max(force[q], f); if (v > proof[q]) { proof[q] = v; at[q] = t; } };
@@ -252,6 +255,38 @@ function drumsOf(s, ms) {
   return at.size < 8 ? null : [...at].sort((a, b) => a[0] - b[0]).map(([q, m]) => [q, 0, m]);
 }
 
+/* ------------------------------------------------ os momentos da música, para a turma da fogueira */
+
+const SOLO = 8, BRIDGE = 24, BREATH = 4, ALONE = 2500, TOP = 60;      // em batidas: menor solo de guitarra, a base que não o interrompe, e o respiro que não interrompe a voz; em ms: menor solo vocal; e o dó do meio (MIDI): linha mais grave que ele é riff
+/** Solo de guitarra: a linha aguda manda, com a banda junto e sem voz. Solo vocal: a voz canta e a guitarra quase para. Trechos [início, fim], em batidas; e voice, onde há voz, em quadros. */
+export function moments(heard, { when, high, solo }) {
+  const n = solo.length, level = s => {                     // volume em volta de cada batida, e o de costume na música
+    const beat = Float64Array.from({ length: n }, (_, b) => { const a = Math.round(when[b] * FPS / 1000), z = Math.min(s.n, Math.round(when[b + 1] * FPS / 1000)); let v = 0; for (let t = a; t < z; t++) v += s.all[t]; return z > a ? v / (z - a) : 0; });
+    return { at: beat.map((_, b) => { const near = beat.subarray(Math.max(0, b - 2), b + 3); return near.reduce((a, v) => a + v, 0) / near.length; }), full: percentile(beat, 80) };
+  };
+  const [voice, guitar, drums] = [heard.voz, heard.guitarra, heard.bateria].map(level), faint = 0.08 * (voice.full + guitar.full + drums.full + level(heard.baixo).full);      // voz mais fraca que isto é resto dos outros
+  const spans = (on, free, gap, least) => {                 // junta o que só um vazio curto separa, se free deixar, e tira o que é curto
+    const out = [];
+    for (let a = 0, b; a < n; a = b) {
+      for (b = a + 1; b < n && on[b] === on[a]; b++);
+      if (!on[a]) continue;
+      const was = out[out.length - 1];
+      if (was && a - was[1] <= gap && free.slice(was[1], a).every(v => v)) was[1] = b; else out.push([a, b]);
+    }
+    return out.filter(([a, b]) => least(a, b));
+  };
+  const base = solo.map((_, b) => voice.at[b] < Math.max(faint, 0.35 * voice.full) && guitar.at[b] > 0.5 * guitar.full && drums.at[b] >= 0.25 * drums.full);
+  const quiet = solo.map((_, b) => guitar.at[b] < Math.max(faint, 0.4 * guitar.full)), sung = quiet.map((v, b) => v && voice.at[b] > Math.max(faint, 0.35 * voice.full)), alone = sung.map((v, b) => v || quiet[b] && !!(sung[b + 1] || sung[b + 2]));      // a mão deixa o violão um pouco antes da voz
+  const lead = solo.map((v, b) => { const l = high.slice(Math.round(when[b] * FPS / 2000), Math.round(when[b + 1] * FPS / 2000)).filter(m => m).sort(); return !!v && base[b] && l[l.length >> 1] >= TOP; });
+  const vol = smooth(heard.voz.all, 9), voz = [];           // a voz, sílaba a sílaba: respiro de até 0,35 s não fecha a boca
+  if (heard.voz.loud > 2 * faint) for (let t = 0, e; t < vol.length; t = e + 1) {
+    for (e = t; e < vol.length && vol[e] > Math.max(faint / 2, heard.voz.loud * 0.1); e++);
+    const was = voz[voz.length - 1];
+    if (e > t) { if (was && t - was[1] < 0.35 * FPS) was[1] = e; else voz.push([t, e]); }
+  }
+  return { voice: voz.filter(([a, b]) => b - a > 0.15 * FPS), solos: spans(lead, base, BRIDGE, (a, b) => b - a >= SOLO), vocals: spans(alone, alone.map(() => true), BREATH, (a, b) => when[b] - when[a] >= ALONE) };
+}
+
 /* ------------------------------------------------ tudo junto */
 
 /** Confere o andamento com a bateria: a distância entre as batidas dela tem de cair nas semicolcheias. Senão, é outro parente do período. */
@@ -281,10 +316,11 @@ export function listen(mix, stems, want, lead = 0, step = () => {}) {
   if (beat.peaks.length < 8) throw Object.assign(new Error('muda'), { code: 'muda' });
   const ms = grid(findBeats(beat.flux, p => pace(knock, p))), time = tick => Math.round(timeAt(ms, tick)) + lead, sets = {}, out = {};
   const force = v => Math.sqrt(v.reduce((a, x) => a + x * x, 0) / v.length), full = force(mix);
+  const guide = trace(pcm.guitarra, heard.guitarra.n, ms), acts = moments(heard, guide), span = list => list.map(([a, b]) => [time(a * RES), time(b * RES)]);
   want.forEach((k, i) => {
     if (force(k === 'teclado' ? stems.teclado : pcm[k]) < HUSH * full) { sets[k] = null; return; }
     const alone = k === 'teclado' ? { ...heard, guitarra: bands(stems.guitarra) } : Object.fromEntries(Object.entries(heard).filter(([o]) => o !== 'teclado'));
-    sets[k] = k === 'bateria' ? drumsOf(heard.bateria, ms) : k === 'voz' ? voiceOf(heard.voz, stems.voz, ms) : expertOf(k, k === 'teclado' ? stems.teclado : pcm[k], alone, ms);
+    sets[k] = k === 'bateria' ? drumsOf(heard.bateria, ms) : k === 'voz' ? voiceOf(heard.voz, stems.voz, ms) : expertOf(k, alone, ms, k === 'guitarra' ? guide : trace(k === 'teclado' ? stems.teclado : pcm[k], alone[k].n, ms, k !== 'baixo'));
     if (sets[k]) sets[k] = Array.isArray(sets[k][0]) ? [...easier(sets[k], ms), sets[k]] : levels(sets[k], ms);
     step(0.6 + 0.3 * (i + 1) / want.length);
   });
@@ -293,7 +329,7 @@ export function listen(mix, stems, want, lead = 0, step = () => {}) {
   const chords = changes(harmony(mix, beats.map(b => b - lead)), beats), bars = beats.map((_, i) => i).filter(i => i % 4 === 0);
   for (const k of want) {
     const all = sets[k];
-    out[k] = all && { v: 1, beats, bars, solos: [], notes: all.map(s => rows(s, all[3][all[3].length - 1][0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), chords };
+    out[k] = all && { v: 1, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), voice: acts.voice.map(s => s.map(t => Math.round(t * 1000 / FPS) + lead)), notes: all.map(s => rows(s, all[3][all[3].length - 1][0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), chords };
   }
   step(1);
   return out;

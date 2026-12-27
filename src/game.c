@@ -1,5 +1,6 @@
 // Laço da partida: relógio, controles, cena, pausa e desfecho.
 #include <stdio.h>
+#include <string.h>
 #include "play.h"
 #include "scene.h"
 #include "audio.h"
@@ -105,6 +106,28 @@ static void round_draw(const SceneState *sc) {
 	sfx_update();
 }
 
+// A turma e a música, igual a web/js/acts.js: batidas em cada passo dela, e solo vocal onde há verso num vazio das notas do Expert
+static struct { int pace, n, i; int32_t lead[16][2]; } acts;
+static void acts_find(const ChartHeader *h, const uint8_t *chart) {
+	const Note *e = (const Note *) (chart + h->diff[3].off);
+	int n = g.nbeats - 1, gap = n > 0 ? ((g.beats[n] & 0x7fffffff) - (g.beats[0] & 0x7fffffff)) / n : 600, from = 0;
+	acts.pace = gap * 2 < 600 ? 4 : gap < 600 ? 2 : 1;
+	acts.n = acts.i = 0;
+	for (int i = 0, l = 0; i <= (int) h->diff[3].count && acts.n < 16; i++) {
+		int last = i == (int) h->diff[3].count, ms = last ? 1000000000 : (int) e[i].ms, a = -1, b = 0;
+		if (ms - from >= 4000) {
+			while (l < lyrics->count && (int) lyrics->line[l].end <= from + 300) l++;
+			for (int k = l; k < lyrics->count && (int) lyrics->line[k].start < ms - 900; k++) {
+				if (a < 0) a = (int) lyrics->line[k].start - 400 > from + 300 ? (int) lyrics->line[k].start - 400 : from + 300;
+				b = lyrics->line[k].end + 400;
+			}
+		}
+		if (b > ms - 900) b = ms - 900;
+		if (a >= 0 && b - a >= 2500) { acts.lead[acts.n][0] = a; acts.lead[acts.n++][1] = b; }
+		if (!last && ms + e[i].sustain > from) from = ms + e[i].sustain;
+	}
+}
+
 static int play_round(const uint8_t *chart, Outcome *out, int again) {
 	const ChartHeader *h = (const ChartHeader *) chart;
 	const SongEntry *song = g.song;
@@ -114,6 +137,7 @@ static int play_round(const uint8_t *chart, Outcome *out, int again) {
 	g.solos  = (const uint32_t *) (chart + h->solos.off);
 	g.nsolos = battle ? 0 : h->solos.count;
 	g.split  = g.su.mode != M_SOLO;
+	acts_find(h, chart);
 	g.beat_i = g.lyr_i = g.now = g.solo_i = g.solo_hit = g.solo_tot = g.solo_msg = 0;
 	play_init(&pl[0], 0, chart, g.su.diff[0], 0);
 	play_init(&pl[1], 1, chart, g.su.diff[1], g.su.mode == M_COOP);
@@ -174,13 +198,19 @@ static int play_round(const uint8_t *chart, Outcome *out, int again) {
 		int b0 = g.beats[g.beat_i] & 0x7fffffff;
 		int b1 = g.beat_i + 1 < g.nbeats ? (int) (g.beats[g.beat_i + 1] & 0x7fffffff) : b0 + 500;
 		int level = g.split && pl[1].level > pl[0].level ? pl[1].level : pl[0].level;
-		sc.beat   = ((g.beat_i * 4096 + clampi((g.now - b0) * 4096 / (b1 > b0 ? b1 - b0 : 1), 0, 4095)) & 0xffffff);
+		sc.beat   = ((g.beat_i * 4096 + clampi((g.now - b0) * 4096 / (b1 > b0 ? b1 - b0 : 1), 0, 4095)) / acts.pace & 0xffffff);
 		sc.mult   = g.now < 3000 ? 2 : clampi(level + 1, 1, 4);
 		sc.lamp   = hud_light;                    // a luz da batida alcança o horizonte; a do quadro anterior
 		sc.star   = pl[0].sp_on || (g.split && pl[1].sp_on);
 		sfx_wide(sc.star);
 		sc.solo   = in_solo(g.now);
-		sc.sing   = g.lyr_i < lyrics->count && g.now >= (int) lyrics->line[g.lyr_i].start;
+		sc.sing   = 0;
+		if (g.lyr_i < lyrics->count) {             // o verso fica na tela até o próximo; a boca, só o tempo de cantá-lo
+			int k = g.now - (int) lyrics->line[g.lyr_i].start, len = 160 * strlen(lyrics->line[g.lyr_i].text);
+			sc.sing = k >= 0 && k < (len > 1200 ? len : 1200);
+		}
+		while (acts.i < acts.n && g.now >= acts.lead[acts.i][1]) acts.i++;
+		sc.lead   = acts.i < acts.n && g.now >= acts.lead[acts.i][0];
 		sc.scared = pl[0].rock < ROCK_RED;
 		sc.hurt   = battle && (pl[1].miss_flash || pl[1].cut_n || pl[1].fx[POW_BREU] || pl[1].fx[POW_SACI] || pl[1].fx[POW_DOBRO]);
 		sc.zoom   = g.split ? 0 : g.now < 3300 ? 4096 : sc.star ? 900 : 0;

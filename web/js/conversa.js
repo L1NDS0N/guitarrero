@@ -22,7 +22,7 @@ export class Conversa {
   }
   #hello() { this.#ui.net.send({ t: 'papo-on', on: this.#ui.opt.papo }); }
   #say(t) { this.#said = t; this.draw(); }
-  #quick(on) { clearTimeout(this.#shut); $('#frases-lista').hidden = !on; document.activeElement?.blur?.(); if (on) this.#shut = setTimeout(() => this.#quick(false), 5000); }      // sem foco: Espaço é do jogo
+  #quick(on) { clearTimeout(this.#shut); if (document.activeElement?.closest?.('#frases, #frases-lista')) document.activeElement.blur(); $('#frases-lista').hidden = !on; if (on) this.#shut = setTimeout(() => this.#quick(false), 5000); }      // sem foco: Espaço é do jogo
   /** A cada mensagem "room", ou nulo ao sair. */
   room(m) {
     if (m?.cup) m = null;

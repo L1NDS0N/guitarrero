@@ -1,7 +1,8 @@
-"""A HUD do PS1: as peças da web e do Android (assets/raw/hud3d.webp e tools/hud_art.py) reduzidas para 512x240 e 15 ou 255 cores.
+"""A HUD e a esteira do PS1: as peças da web e do Android (assets/raw/hud3d.webp e tools/hud_art.py) reduzidas para 512x240 e 15 ou 255 cores.
 
 Vai dentro do GUITAR.EXE (build/gen/hud_gen.c), e não no TEX.PAK: esse é também o cenário da web e do Android, com cada desenho no seu lugar.
 Na VRAM, entra nos buracos e por cima da HUD antiga (GONE), que ficou no TEX.PAK só para não mudar o cenário deles.
+Os pinos, os alvos e a tábua da esteira (assets/raw/ps1_board.webp, de ps1_board.py) vão do mesmo jeito, por cima dos antigos.
 Folha de conferência: build/gen/hud_sheet.png. Quem chama é o generate_assets.py. Mudou aqui, rode tools/build_molde.sh.
 """
 import json
@@ -15,8 +16,11 @@ import hud_art as art
 from common import ROOT
 from tim import Vram
 
-GONE = ("SIGN", "METER", "BOTTLE", "GLASS", "ROTULO", "BICA")
+GONE = ("SIGN", "METER", "BOTTLE", "GLASS", "ROTULO", "BICA", "WOOD", "FRET", "GEM_SP", "HOPO_SP",
+        *(f"{n}{i}" for n in ("GEM", "HOPO", "STARGEM", "TARGET", "TARGET_ON") for i in range(6)))
 RAW = json.loads((ROOT / "assets/raw/hud3d.json").read_text())
+BOARD = json.loads((ROOT / "assets/raw/ps1_board.json").read_text())
+BOARD_SHEET = Image.open(ROOT / "assets/raw/ps1_board.webp").convert("RGBA")
 SHEET = Image.open(ROOT / "assets/raw/hud3d.webp").convert("RGBA")
 # Cada conjunto: pontos da tela por ponto da folha (o pixel é estreito: 1,6 na horizontal) e o ponto da folha que é a origem no jogo
 SETS = {"S": (.255, .170, (280, 262.1)), "J": (.262, .1637, (220, 155.7)), "Z": (.270, .1688, (290, 460))}
@@ -156,6 +160,7 @@ def pieces():
     out["LINTEL"] = shrink(wood["LINTEL"], 96, 20, (0, 2, 384, 124)), (0, 0), {}
     f = wood["FRAME"]
     out["FRAME"] = shrink(f, 72, 19, (0, 0, f.width, 27 * K)), (0, 0), {}
+    out["DALE"] = shrink(wood["DALE"], 52, 17), (0, 0), {}
     # Seu Zé no trapézio
     out["ZE"] = *layers("Z", "Z_STILL", "Z_BODY"), big
     out["LEG"] = *layers("Z", "Z_LEG"), {}
@@ -175,6 +180,28 @@ def pieces():
         wide.paste(im, (0, 0)); wide.paste(im, (im.width, 0))
         e = im.width / 16
         out[n] = shrink(wide.crop((round(im.width / 2 - e), 0, round(im.width * 1.5 + e), im.height)), 36, 8), (0, 0), {}
+    return out
+
+
+def board():
+    """A esteira. Os pinos têm uma versão menor (_S) para longe: o console não suaviza a redução, e a gravura cintilaria."""
+    out = {}
+    for n, (x, y, w, h) in BOARD.items():
+        im = BOARD_SHEET.crop((x, y, x + w, y + h))
+        if n == "DECK":                                            # quatro fileiras de 32 linhas; emenda nela mesma, sem borda vazia
+            out[n] = shrink(im, 224, 128, crisp=.5), (0, 0), {"dither": True, "snug": True}
+        elif n == "RAIL":
+            a = np.asarray(shrink(im, 16, 32, crisp=.2))
+            out[n] = Image.fromarray(np.concatenate([a, a])), (0, 0), {"snug": True}
+        elif n.startswith("WAVE"):
+            out[n] = shrink(im, 47, 23), (0, 0), {"additive": True}
+        else:
+            out[n] = shrink(im, 47, 23, crisp=.6), (0, 0), {}
+            if not n.startswith("TARGET"):
+                out[n + "_S"] = shrink(im, 23, 11, crisp=.4), (0, 0), {}
+    brass = [(120, 70, 30), (255, 226, 164), (240, 186, 104), (186, 118, 54), (138, 80, 34), (70, 38, 18), (24, 12, 8), (14, 7, 6)]
+    fret = np.repeat(np.array(brass, np.uint8)[:, None], 32, 1)    # traste de latão, do fundo para a frente: fio de luz, corpo e sombra
+    out["FRET"] = Image.fromarray(fret), (0, 0), {"snug": True}
     return out
 
 
@@ -216,10 +243,10 @@ class Hole:
             self.free4 = [(x + 16 * i, y) for i in range(16)]
         return self.free4.pop(0)
 
-    def put(self, idx, bpp):
+    def put(self, idx, bpp, snug=False):
         h, w = idx.shape
         al = 4 if bpp == 4 else 2
-        w0, r0 = (w + 1 + al - 1) // al, h + 1                     # coluna e linha vazias: a vizinha não vaza na borda
+        w0, r0 = (w + (not snug) + al - 1) // al, h + (not snug)   # coluna e linha vazias: a vizinha não vaza na borda; snug: ladrilho, sem elas
         shapes = sorted(((a, b) for a in range(w0, min(w0 + 8, 64) + 1) for b in range(r0, r0 + 32) if a * b % 32 == 0), key=lambda s: s[0] * s[1])
         for ww, rows in shapes:                                    # o DMA do SDK só envia blocos de 32 pixels de 16 bits
             best = None
@@ -251,14 +278,15 @@ def pack(V, todo):
     """Encaixa um grupo de peças na VRAM; devolve o pacote de .TIM e a linha de cada peça."""
     hole, tims, rows, sheet = Hole(V), [], [], []
     for name, (im, at, kw) in sorted(todo.items(), key=lambda r: -r[1][0].width * r[1][0].height * (2 if r[1][2].get("bpp") == 8 else 1)):
-        im = im.convert("RGBA")
+        im, kw = im.convert("RGBA"), dict(kw)
+        snug = kw.pop("snug", False)
         q = Vram()                                                 # só para reduzir as cores do mesmo jeito
         got = {}
         q.add_indexed = lambda n, idx, pal, bpp, small=False: got.update(idx=idx, pal=pal, bpp=bpp)
         q.add(name, im, **kw)
         bpp, n = got["bpp"], 16 if got["bpp"] == 4 else 256
         pal = (list(got["pal"]) + [0] * n)[:n]
-        p, x, y, ww, hh, data = hole.put(got["idx"], bpp)
+        p, x, y, ww, hh, data = hole.put(got["idx"], bpp, snug)
         cx, cy = hole.clut(bpp)
         tims.append(struct.pack("<II", 0x10, 8 | (bpp == 8)) + struct.pack("<I4H", 12 + n * 2, cx, cy, n, 1) + struct.pack(f"<{n}H", *pal)
                     + struct.pack("<I4H", 12 + len(data), p["x"] + x, p["y"] + y, ww, hh) + data)
@@ -274,8 +302,8 @@ def pack(V, todo):
 
 def build(V, outdir):
     """Dois pacotes no mesmo lugar da VRAM: a praça só aparece antes da música; com a cortina fechada, a HUD volta por cima."""
-    print("  HUD do PS1 e praça da entrada:")
-    pak, rows, sheet = pack(V, pieces())
+    print("  HUD e esteira do PS1, e praça da entrada:")
+    pak, rows, sheet = pack(V, {**pieces(), **board()})
     pak2, rows2, sheet2 = pack(V, plaza())
     rows, sheet = rows + rows2, sheet + sheet2
     marks = [(f"{k}_{n.upper()}", *mark(k, n)) for k, ns in MARKS.items() for n in ns]
@@ -291,7 +319,7 @@ def build(V, outdir):
         C += ["};", f"const uint32_t {name}[] = {{"] + ["\t" + ", ".join(f"0x{w:x}" for w in words[i:i + 16]) + "," for i in range(0, len(words), 16)]
     (outdir / "hud_gen.c").write_text("\n".join(C + ["};"]) + "\n")
 
-    im, x, y, row = Image.new("RGBA", (640, 700), (54, 60, 84, 255)), 0, 0, 0
+    im, x, y, row = Image.new("RGBA", (640, 1100), (54, 60, 84, 255)), 0, 0, 0
     for _, s in sheet:
         if x + s.width > 640:
             x, y, row = 0, y + row + 4, 0

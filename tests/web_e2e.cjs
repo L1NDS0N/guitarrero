@@ -617,7 +617,11 @@ const cases = {
     assert(diff < 60, `largada com ${diff} ms de diferença`);
     await b.evaluate(() => guitarrero.net.ws.close());
     await at(b, 14000);
-    await shot(a, 'dupla');
+    const duo = await Promise.all([a, b].map(p => p.evaluate(() => ({ who: guitarrero.duo.who.map(w => `${w.name} ${w.part}`), hues: guitarrero.duo.hues, combo: guitarrero.duo.souls.map(s => s.combo), hit: performance.now() - guitarrero.duo.souls[1].hit }))));
+    assert.deepStrictEqual(duo.map(d => d.who), [['Zeca guitarra', 'Maria baixo'], ['Maria baixo', 'Zeca guitarra']], 'cada um com o seu músico, o de cá primeiro');
+    assert(duo[0].hues[0] === duo[1].hues[1] && duo.every(d => d.combo[0] > 5 && d.combo[1] > 5 && d.hit < 5000), `o músico da outra pessoa não acompanha: ${JSON.stringify(duo)}`);
+    await shot(a, 'dupla'); await shot(b, 'dupla-outro');
+    await a.setViewportSize({ width: 640, height: 360 }); await a.waitForTimeout(300); await shot(a, 'dupla-640'); await a.setViewportSize({ width: 1280, height: 720 });
     const m = await a.evaluate(() => [guitarrero.mate.online, guitarrero.mate.score, guitarrero.play.rock]);
     assert(m[0] && m[1] > 800 && m[2] > 600, `placar da outra pessoa: ${m}`);
     await Promise.all([a, b].map(p => p.waitForFunction(() => /dupla/.test(document.querySelector('#fim-titulo').textContent), null, { timeout: 70000 })));
@@ -2681,6 +2685,7 @@ const online = {
   try { console.log(`  ok   dados: ${data()}`); } catch (e) { bad++; console.log(`  FALHOU dados: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'mao') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'hands_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU leitura da mão: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
+  if (!process.env.CASO || process.env.CASO === 'dupla') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'duo_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU músicos da sala: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'folk_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU cena do quintal: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'espaço e limpeza') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'clean_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU limpeza: ${e.message}`); }
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));

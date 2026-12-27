@@ -84,6 +84,11 @@ final class IntroCheck {
         p.until(() -> !p.g.studio.busy, 16, "a conversão parar");
         must(p.g.studio.list().isEmpty() && p.g.studio.status.isEmpty(), "cancelada não entra na lista: " + p.g.studio.status);
         p.files = Arrays.asList(new Object[][] {song("Trio - Coco Novo.mp3")});
+        p.hold = true; p.tap(mid, 259); press(p, "espera");
+        p.jobs.get(0).stop(); p.hold = false;               // o Parar da notificação
+        press(p, "musica");
+        must(p.g.intro.bad.startsWith("Parado. ") && p.g.studio.list().isEmpty(), "parar pela notificação: " + p.g.intro.bad);
+        p.files = Arrays.asList(new Object[][] {song("Trio - Coco Novo.mp3")});
         p.tap(mid, 259); press(p, "pronta"); p.shot("intro-pronta");
         p.tap(cx - 92 + 90, 310);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar a própria música");

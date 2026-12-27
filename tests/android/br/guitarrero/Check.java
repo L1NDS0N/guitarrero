@@ -258,13 +258,15 @@ public final class Check {
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
             if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"), o.getJSONObject("touch").optBoolean("flat"), o.getJSONObject("touch").optBoolean("pins"));
             List<Integer> felt = new ArrayList<>();
-            if (!o.isNull("touch") && o.getJSONObject("touch").optBoolean("moons") && o.getJSONObject("touch").getBoolean("split") && o.getInt("diff") > 1) {
+            if (!o.isNull("touch") && o.getJSONObject("touch").has("slide") && o.getJSONObject("touch").getBoolean("split") && o.getInt("diff") > 1) {
                 JSONArray b = o.getJSONArray("beats"), r = o.getJSONArray("bars");
                 int[] at = new int[b.length()]; boolean[] bar = new boolean[at.length];
                 for (int k = 0; k < at.length; k++) at[k] = b.getInt(k);
                 for (int k = 0; k < r.length(); k++) bar[r.getInt(k)] = true;
-                Moons.orbit(notes, at, bar, o.getInt("lanes"));
-                Thumbs.glides(notes, o.getInt("lanes")); Thumbs.ties(notes, o.getInt("lanes"));
+                JSONObject t = o.getJSONObject("touch");
+                if (t.getBoolean("moons")) Moons.orbit(notes, at, bar, o.getInt("lanes"));
+                if (t.getBoolean("slide")) Thumbs.glides(notes, o.getInt("lanes"));
+                if (t.getBoolean("tie")) Thumbs.ties(notes, o.getInt("lanes"));
                 for (Rules.Note k : notes) if (k.moon > 0) spun++;
             }
             JSONArray beats = o.getJSONArray("beats"), bars = o.getJSONArray("bars"), wantFelt = o.getJSONArray("felt");
@@ -403,8 +405,8 @@ public final class Check {
         p.step(16);
         p.shot("sem-ouvir-pausa");
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(400, 7 + 50 + 17); p.step(16);                     // No toque
-        p.tap(230, 7 + 94 + 2 * 48 + 20);                       // Vibração
+        p.tap(330, 7 + 50 + 17); p.step(16);                     // No toque
+        p.tap(504, 7 + 94 + 48 + 20);                           // Vibração
         p.tap(400, 7 + 296 + 18);
         must(p.g.screen == Game.Screen.PAUSE, "voltar das opções para a pausa");
         must("0".equals(p.prefs.get("buzz")) && !p.g.feel.on, "desligar na pausa");

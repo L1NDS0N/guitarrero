@@ -208,7 +208,7 @@ final class Game implements Rules.Events {
         if (vault != null && wan != null && Cloud.safe(server)) cloudScreen = new CloudScreen(this, a, cloud = new Cloud(host, server, vault, progress()));
     }
     private void settings() {
-        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 || i == 10 || i == 11 || i == 12 || i == 14 ? "0" : "1").equals("1"));
+        for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 || i == 10 || i == 11 || i == 12 || i == VROOM + 1 ? "0" : "1").equals("1"));
         tilt.sense = num("shake", Tilt.NORMAL, SHAKE.length - 1);
         diff = num("diff", 1, 3); lanes = Math.max(2, num("lanes", 4, 6)); speed = num("speed", 0, 2);
     }
@@ -595,14 +595,15 @@ final class Game implements Rules.Events {
         int n = nowLanes();
         // Na sala, o combinado: com setas, todos recebem as mesmas, arrastando na tela ou apontando o manche; teclado, guitarra e MIDI tocam a combinação inteira
         boolean paired = match && mArrows.equals("com"), flat = match && mArrows.equals("sem");
-        if (byHand) Thumbs.air(notes, n, set() ? mDiff : diff);
+        int hard = set() ? mDiff : diff;
+        if (byHand) Thumbs.air(notes, n, hard);
         else if (paired) { if (!way().equals("outro")) Thumbs.fit(notes, n, mDiff, true, true); }
-        else if (!usePad) Thumbs.fit(notes, n, set() ? mDiff : diff, thumbs, pulls && !flat, flat, pins());
-        if (!byHand && !usePad && thumbs && !paired && !flat && (set() ? mDiff : diff) > 1) { Moons.orbit(notes, chart.beats, chart.bar, n); Thumbs.glides(notes, n); Thumbs.ties(notes, n); }      // na sala com ou sem setas, nada que só o toque tenha
+        else if (!usePad) Thumbs.fit(notes, n, hard, thumbs, pulls && !flat, flat || hard > 1 && !arrows, pins());
+        if (!byHand && !usePad && thumbs && !paired && !flat && hard > 1) { if (moonsOn) Moons.orbit(notes, chart.beats, chart.bar, n); if (slides) Thumbs.glides(notes, n); if (tiesOn) Thumbs.ties(notes, n); }      // na sala com ou sem setas, nada que só o toque tenha
         rules = new Rules(notes, set() ? mDiff : diff, n, auto, match ? mMode : null, this);
         if (!match) board.mate = null;
         showLyrics();
-        board.moons = new Moons(notes, chart.beats, chart.bar, n);
+        board.moons = new Moons(moonsOn ? notes : new Rules.Note[0], chart.beats, chart.bar, n);
         board.moonView.calm = calm;
         fit(n);
         board.reset();
@@ -1203,18 +1204,20 @@ final class Game implements Rules.Events {
         {"split", "Só com os polegares", "Nos botões, uma nota de cada lado"}, {"pulls", "Notas de arrastar", "No Fácil e no Médio, siga a seta"},
         {"calm", "Menos movimento", "Sem a entrada, a cortina e o balanço"},
         {"pins", "Tocar nos pinos", "Deitado, sem os botões. Em pé, sempre"}, {"up", "Tela em pé", "Desligado, o jogo fica deitado"},
+        {"slide", "Slide", "Arraste até o botão vizinho"}, {"tie", "Hammer-on e pull-off", "Bata na segunda, ou solte a primeira"},
+        {"moon", "Luas", "Dê a volta em torno do botão"}, {"arrow", "Setas", "No Difícil e no Expert"},
         {"vroom", "Voz nas salas", "Ligar-se à outra pessoa e ouvir"},
-        {"take", "Sempre receber músicas", "Na sala com código, sem perguntar"}};      // as duas últimas só com sala à vista, em "Salas e gestos"
+        {"take", "Sempre receber músicas", "Na sala com código, sem perguntar"}};      // as duas últimas só com sala à vista, em "Salas e mais"
     private static final int VROOM = OPTIONS.length - 2;
-    private static final int[][] GROUP = {{0, 1, 2, 3, 4, 5, 10}, {11, 12, 8, 9, 6, 7}, {VROOM, VROOM + 1}};
-    private static final String[] GROUPS = {"Na tela", "No toque", "Salas e gestos"};
-    private int group;                                      // qual dos três está aberto
+    private static final int[][] GROUP = {{0, 1, 2, 3, 4, 5, 10}, {11, 12, 8, 6, 7}, {13, 14, 15, 16, 9}, {VROOM, VROOM + 1}};
+    private static final String[] GROUPS = {"Na tela", "No toque", "Gestos", "Salas e mais"};
+    private int group;                                      // qual dos quatro está aberto
     private volatile boolean upOn;                          // a pessoa quis a tela em pé: o jogo abre deitado
     private static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
-    private boolean thumbs, pulls;
+    private boolean thumbs, pulls, slides, tiesOn, moonsOn, arrows;
     private Screen before = Screen.MENU;
     private void openOptions() { before = screen; screen = Screen.OPTIONS; focus = -1; if (before == Screen.MENU) tips.offer("opcoes"); }
-    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == VROOM ? talk.rooms : block.take; }
+    private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? slides : i == 14 ? tiesOn : i == 15 ? moonsOn : i == 16 ? arrows : i == VROOM ? talk.rooms : block.take; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1229,6 +1232,10 @@ final class Game implements Rules.Events {
         else if (i == 10) calm = v;
         else if (i == 11) onPins = v;
         else if (i == 12) upOn = v;
+        else if (i == 13) slides = v;
+        else if (i == 14) tiesOn = v;
+        else if (i == 15) moonsOn = v;
+        else if (i == 16) arrows = v;
         else if (i == VROOM) talk.rooms = v;
         else block.take = v;
     }
@@ -1236,9 +1243,9 @@ final class Game implements Rules.Events {
     private void drawOptions() {
         boolean up = tall(), four = cloud != null && before == Screen.MENU, first = before == Screen.MENU;     // na pausa, a conta não abre
         int cols = up ? 1 : 2, at = 0;
-        float w = up ? 400 : 540, x = vw / 2 - w / 2, tw = (w - 16) / 3, y = card(w + 32, up ? 536 : 346, "Opções");
-        for (int i = 0; i < 3; i++) { final int g = i; button(GROUPS[i], x + i * (tw + 8), y + 50, tw, 34, g == group, false, () -> group = g); }
-        for (int i = 0; i < (group < 2 || wan != null || wifi() ? GROUP[group].length : 0); i++) {
+        float w = up ? 400 : 540, x = vw / 2 - w / 2, tw = (w - 24) / 4, y = card(w + 32, up ? 536 : 346, "Opções");
+        for (int i = 0; i < 4; i++) { final int g = i; button(GROUPS[i], x + i * (tw + 8), y + 50, tw, 34, g == group, false, () -> group = g); }
+        for (int i = 0; i < (group < 3 || wan != null || wifi() ? GROUP[group].length : 0); i++) {
             final int k = GROUP[group][i];
             final boolean on = opt(k);
             option(at++, cols, x, y, w, OPTIONS[k][1], OPTIONS[k][2], on ? "Ligado" : "Desligado", on, () -> {
@@ -1251,8 +1258,8 @@ final class Game implements Rules.Events {
                 if (k == 11) fit(lanes);
             });
         }
-        if (group == 2) option(at++, cols, x, y, w, "Sacudir quebra a garrafa", "E inclinar ondula a nota longa", SHAKE[tilt.sense], tilt.sense > 0, () -> set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length));
-        if (group == 2 && hand.able && first) option(at, cols, x, y, w, "Tocar com a mão", "Na frente da câmera", hand.on ? "Ligado" : "Desligado", hand.on, () -> hand.adjust(lanes));
+        if (group == 3) option(at++, cols, x, y, w, "Sacudir quebra a garrafa", "E inclinar ondula a nota longa", SHAKE[tilt.sense], tilt.sense > 0, () -> set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length));
+        if (group == 3 && hand.able && first) option(at, cols, x, y, w, "Tocar com a mão", "Na frente da câmera", hand.on ? "Ligado" : "Desligado", hand.on, () -> hand.adjust(lanes));
         Runnable again = () -> { host.save("intro", ""); intro.start(); };
         String keep = cloud == null ? "" : cloud.on() ? "Meu progresso" : "Guardar progresso";
         if (up) {

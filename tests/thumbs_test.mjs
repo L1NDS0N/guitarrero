@@ -55,6 +55,14 @@ export function check() {
     assert.deepStrictEqual([ok.hits, ok.misses, ok.score, bad.hits, bad.misses], [1, 0, 150, 0, 1]);
     assert.deepStrictEqual([did.hits, did.misses, did.score, did.sp, did.gone.length], [1, 0, not.score, not.sp, 1]); assert.deepStrictEqual([not.hits, not.misses, not.gone.length], [1, 0, 0]);
   }
+  // Cada gesto tem a sua chave (#145): desligada, some só ele; notas, tempos e pontos são os mesmos, com qualquer combinação das chaves
+  const KEYS = { slide: n => n.to && !n.to.tie, tie: n => n.tie, moons: n => n.moon, flat: n => n.pull };
+  for (const [name, c] of SONGS) for (const lanes of LANES) for (const d of [2, 3]) for (let off = 0; off < 16; off++) {
+    const at = `${name}, dificuldade ${d}, ${lanes} botões, ${off}`, on = Object.keys(KEYS).map((k, i) => !(off >> i & 1)), l = new Play(c, d, lanes, { touch: { split: true, slide: on[0], tie: on[1], moons: on[2], flat: !on[3] } }).notes, all = new Play(c, d, lanes, { touch: { split: true, moons: true } }).notes;
+    Object.values(KEYS).forEach((has, i) => { if (!on[i]) assert(!l.some(has), `${at}: ${Object.keys(KEYS)[i]} com a chave desligada`); });
+    assert.deepStrictEqual(l.map(n => [n.ms, n.sus, n.worth]), all.map(n => [n.ms, n.sus, n.worth]), `${at}: a chave mudou as notas ou os pontos`);
+    if (off === 15) { const p = new Play(c, d, lanes, { touch: { split: true, slide: false, tie: false, moons: false, flat: true }, auto: true }); for (let t = 0; t < l.at(-1).ms + 3000; t += 12) p.step(t, 0, 0); assert.strictEqual(p.hits, l.length, `${at}: robô`); }
+  }
   // Luas no toque: só no Difícil e no Expert com os polegares; uma por frase, em nota solta, com o polegar livre até o fim da volta
   let moons = 0, whole = 0;
   for (const [name, c] of SONGS) for (const lanes of LANES) for (let d = 0; d < 4; d++) {

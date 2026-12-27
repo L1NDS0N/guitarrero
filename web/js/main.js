@@ -49,7 +49,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, pins: false, up: false, take: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
 const motion = new Motion(input, opt, store, touch);      // sacudir quebra a garrafa; inclinar, manche ou setas ondulam a nota longa
@@ -264,7 +264,8 @@ const OPTIONS = [                                           // chave, nome, expl
   ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
   ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', 'Na batida, no erro e nas viradas'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
   ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'], ['take', 'Sempre receber músicas', 'Na sala com código, sem perguntar'],
-  ...touch ? [['pins', 'Tocar nos pinos', 'Deitado, a esteira cresce. Em pé, sempre'], ['up', 'Tela em pé', 'Desligado, a partida fica deitada'], ['split', 'Só com os polegares', 'Nos botões, uma nota de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
+  ...touch ? [['pins', 'Tocar nos pinos', 'Deitado, a esteira cresce. Em pé, sempre'], ['up', 'Tela em pé', 'Desligado, a partida fica deitada'], ['split', 'Só com os polegares', 'Nos botões, uma nota de cada lado'],
+    ['slide', 'Slide', 'Arraste até o botão vizinho'], ['tie', 'Hammer-on e pull-off', 'Bata na segunda, ou solte a primeira'], ['moon', 'Luas', 'Dê a volta em torno do botão'], ['arrow', 'Setas', 'No Difícil e no Expert'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
 function drawOptions() {
   feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent;
@@ -300,11 +301,11 @@ function setupOptions() {
 /** Na sala, o que muda para esta pessoa por causa de com que ela toca. */
 const howOf = p => p.way === 'mao' ? ', com a mão' : room.arrows === 'com' && p.way !== 'toque' && p.way !== 'manche' ? p.way ? ', sem setas' : ', versão antiga' : room.hands === 'mao' && p.way === 'toque' ? ', com os polegares' : '';
 /** Notas de arrastar desta partida: as Opções da pessoa ou, na sala, o combinado. Com setas, todos recebem as mesmas: arrastando na tela ou apontando o manche. */
-function gestures() {
+function gestures(diff) {
   const way = input.way(touch), arrows = match?.arrows;
   if (arrows === 'com') return way !== 'outro' && { split: true, easy: true, fair: true };
   if (arrows === 'sem') return touch && { split: opt.split, flat: true, fair: true, pins: pins() };
-  return touch && { split: opt.split, easy: opt.pulls, pins: pins(), moons: !input.stick };
+  return touch && { split: opt.split, easy: opt.pulls, flat: diff > 1 && !opt.arrow, pins: pins(), moons: opt.moon && !input.stick, slide: opt.slide, tie: opt.tie };
 }
 /** Na sala, esta pessoa toca com a mão na câmera? Em "mão", todo celular; em "livre", quem já escolheu assim nas Opções. */
 let noHand = false, opening = false;                         // a câmera não abriu ou parou nesta sala; está abrindo
@@ -334,7 +335,8 @@ function restart(how = AGAIN) {
   if (attempt || trial) byHand = false;
   air = byHand ? maos.play(lanes) : null;
   shown.pins = opt.pins && !byHand;
-  play = new Play(chart, set?.diff ?? trial?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: byHand ? { split: true, air: true } : gestures(), on: (ev, x) => {
+  const diff = set?.diff ?? trial?.diff ?? opt.diff;
+  play = new Play(chart, diff, lanes, { auto, mode: match?.mode, touch: byHand ? { split: true, air: true } : gestures(diff), on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.star();
@@ -345,7 +347,7 @@ function restart(how = AGAIN) {
   entry = entryOf(trial ? NONE : opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
   sung(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
-  setMoons(moons = new Moons(play.notes, chart.beats, chart.bars, lanes)); still(opt.calm);
+  setMoons(moons = new Moons(opt.moon ? play.notes : [], chart.beats, chart.bars, lanes)); still(opt.calm);
   chart.beatI = 0;
   over = 0;
   resetView();

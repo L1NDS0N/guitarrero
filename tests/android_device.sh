@@ -181,7 +181,7 @@ if [ "$API" -ge 24 ]; then
   adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
   adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
   toque 100 68; sleep 2; toque 417 185; sleep 4; foto mao-convite
-  adb shell input tap $((W * 28 / 100)) $((H * 38 / 100))      # Ligar a câmera
+  adb shell input tap $((W * 28 / 100)) $((H * 41 / 100))      # Ligar a câmera
   if espera '^MAO ligada' 90; then
     ok "mão: $(log | grep '^MAO ligada' | tail -1)"; sleep 6; foto mao-ajuste
     adb shell input keyevent BACK; sleep 2; foto mao-musicas

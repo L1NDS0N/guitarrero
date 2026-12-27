@@ -15,7 +15,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['pads', 'Configurar controle', 'Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente.'],
   ['shake', 'Sacudir quebra a garrafa', 'Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa.'],
   ['rival', 'Tela da outra pessoa', 'A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma.'],
-  ['hand', 'Tocar com a mão', 'A câmera vê os seus dedos, e você toca sem encostar na tela.'],
+  ['hand', 'Tocar com a mão', 'Na frente da câmera, sem encostar na tela: com a pinça dos dedos ou com letras de Libras.'],
   ['cloud', 'Guardar meu progresso', 'Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha.'],
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];

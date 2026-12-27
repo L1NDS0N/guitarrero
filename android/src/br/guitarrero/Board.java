@@ -36,6 +36,7 @@ final class Board {
     Mate mate;
     Duo duo;                                                // os dois músicos da sala de duas pessoas; null fora dela
     volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
+    String[] letters;                                       // em Libras, a letra de cada pista
     float[][] pads = {};                                    // x, y, raio, um por pista
 
     // O que a pessoa liga e desliga na tela Opções
@@ -379,6 +380,7 @@ final class Board {
         if (duo != null && fall > 0 && !tall()) duo.draw(a, hud, touch && !pins, fall, vw);
         if (!words) return;
         controls(p, now, touch);                            // por cima da cortina
+        if (letters != null && now < 6000) for (int l = 0; l < p.lanes; l++) a.text(letters[l], laneX(l, p.lanes), SY + 24, 16, 0xffffe6b0, 0, true, true);      // na outra fonte o U é igual ao V
         if (talk != null) { float x = talkX(), y = talkY(), r = talkR(); a.circle(x, y, r, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", x, y, 13, Art.CREAM, 0, false, false); a.face(mask, x - r + 2, maskY() - r + 2, r * 2 - 4); }
         words(p, now, t, touch);
     }

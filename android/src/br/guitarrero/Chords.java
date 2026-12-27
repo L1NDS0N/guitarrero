@@ -36,7 +36,7 @@ final class Chords {
         return out;
     }
     private static final String[] NOTE = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
-    static boolean valid(String n) { return n.matches("[A-G][#b]?(m7|m|7M|7|dim)?"); }
+    static boolean valid(String n) { return n.matches("[A-G][#b]?(m7|m|7M|7|5|dim)?"); }
 
     /** Vizinhos iguais viram um só: é o que a tela mostra depois de uma correção. */
     Chords merged() {
@@ -62,6 +62,7 @@ final class Chords {
         java.util.Collections.sort(used, (a, b) -> count.get(b) - count.get(a));
         java.util.Set<String> all = new java.util.LinkedHashSet<>();
         String tail = minor ? "m" : "";
+        if (now.endsWith("5")) all.add(NOTE[root]);
         all.add(NOTE[root] + (minor ? "" : "m")); all.add(minor ? NOTE[(root + 3) % 12] : NOTE[(root + 9) % 12] + "m"); all.addAll(used);
         all.add(NOTE[(root + 7) % 12] + tail); all.add(NOTE[(root + 5) % 12] + tail); all.add(NOTE[(root + 2) % 12] + "m"); all.add(NOTE[(root + 10) % 12]); all.add(NOTE[root] + "7");
         all.remove(now);

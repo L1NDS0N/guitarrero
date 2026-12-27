@@ -150,7 +150,9 @@ final class TracksCheck {
         // Refazer as notas guarda o que é da pessoa, e a versão gerada volta inteira
         g.studio.redo(x, p.decoder(), v -> true);
         JSONObject again = g.studio.now(x);
-        for (String q : new String[] {"chords", "lyrics", "beats", "bars"}) must(again.get(q).toString().equals(c.get(q).toString()), "refazer manteve " + q);
+        for (String q : new String[] {"lyrics", "beats", "bars"}) must(again.get(q).toString().equals(c.get(q).toString()), "refazer manteve " + q);
+        must(c.getJSONArray("mended").length() > 0, "o editor diz quais acordes são da pessoa");
+        for (int i = 0; i < c.getJSONArray("mended").length(); i++) { String own = null; for (int j = 0; j < c.getJSONArray("chords").length(); j++) if (c.getJSONArray("chords").getJSONArray(j).getInt(0) == c.getJSONArray("mended").getInt(i)) own = c.getJSONArray("chords").getJSONArray(j).toString(); must(own != null && again.get("chords").toString().contains(own), "refazer manteve o acorde " + own); }
         g.studio.undo(x);
         must(g.studio.now(x).toString().equals(c.toString()), "voltar às de antes");
         pads(raw);

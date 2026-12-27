@@ -29,7 +29,9 @@ export function edits(doc, chart, was = open(chart)) {
   return [...grid ? ['beats', 'bars', 'tuned'] : [], ...['chords', 'lyrics'].filter(k => !same(doc[k], was[k]))];
 }
 /** O que a pessoa pode ter corrigido e que continua valendo quando as notas são refeitas. */
-export const keep = chart => ({ ...chart.chords?.length && { chords: chart.chords }, ...chart.lyrics && { lyrics: chart.lyrics }, ...chart.tuned && { beats: chart.beats, bars: chart.bars, tuned: 1 } });
+export const keep = chart => ({ ...chart.lyrics && { lyrics: chart.lyrics }, ...chart.tuned && { beats: chart.beats, bars: chart.bars, tuned: 1 } });
+/** A hora de cada acorde que é da pessoa: os que ela pôs, trocou ou moveu agora, e os que já eram dela. */
+export const mended = (chords, was) => chords.filter(([t, n]) => was.mended?.includes(t) || !(was.chords ?? []).some(x => x[0] === t && x[1] === n)).map(x => x[0]);
 const lastOf = doc => Math.max(0, ...doc.notes.map(d => (d.length ? d[d.length - 1][0] : 0)));
 const toRows = (doc, d, last) => rows(d, last, t => Math.round(timeAt(doc.beats, t)));
 /** Só batidas e acordes: as notas são da pessoa. */

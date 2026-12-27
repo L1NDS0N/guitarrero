@@ -22,7 +22,7 @@ final class OptionsScreen {
         {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
         {"rival", "Tela da outra pessoa", "A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma."},
-        {"hand", "Tocar com a mão", "A câmera vê os seus dedos, e você toca sem encostar na tela."},
+        {"hand", "Tocar com a mão", "Na frente da câmera, sem encostar na tela: com a pinça dos dedos ou com letras de Libras."},
         {"cloud", "Guardar meu progresso", "Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha."},
         {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
     private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
@@ -58,7 +58,7 @@ final class OptionsScreen {
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
             case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;
-            case "hand": o.on = g.hand.on; o.now = o.on ? "Ligado" : "Desligado"; o.go = g::aimHand; break;
+            case "hand": o.on = g.hand.on; o.now = !o.on ? "Desligado" : g.hand.signs ? "Libras" : "Pinça"; o.go = g::aimHand; break;
             case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::openCloud; break;
             default: o.go = g.space::open;
         }

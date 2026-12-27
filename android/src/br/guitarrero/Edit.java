@@ -95,9 +95,17 @@ final class Edit {
     }
     /** Passa de um arquivo para outro o que a pessoa pode ter corrigido e que continua valendo quando as notas são refeitas. */
     static void keep(JSONObject from, JSONObject to) throws JSONException {
-        if (from.optJSONArray("chords") != null && from.getJSONArray("chords").length() > 0) to.put("chords", from.getJSONArray("chords"));
         if (from.optJSONArray("lyrics") != null) to.put("lyrics", from.getJSONArray("lyrics"));
         if (from.has("tuned")) for (String k : new String[] {"beats", "bars", "tuned"}) to.put(k, from.get(k));
+    }
+    /** A hora de cada acorde que é da pessoa: os que ela pôs, trocou ou moveu agora, e os que já eram dela. */
+    static JSONArray mended(JSONArray chords, JSONObject was) throws JSONException {
+        JSONArray out = new JSONArray(), old = was.optJSONArray("chords"), had = was.optJSONArray("mended");
+        java.util.Set<String> mine = new java.util.HashSet<>(), same = new java.util.HashSet<>();
+        for (int i = 0; had != null && i < had.length(); i++) mine.add("" + had.getInt(i));
+        for (int i = 0; old != null && i < old.length(); i++) same.add(old.getJSONArray(i).getInt(0) + " " + old.getJSONArray(i).getString(1));
+        for (int i = 0; i < chords.length(); i++) { int t = chords.getJSONArray(i).getInt(0); if (mine.contains("" + t) || !same.contains(t + " " + chords.getJSONArray(i).getString(1))) out.put(t); }
+        return out;
     }
     /** Só batidas e acordes: as notas são da pessoa. */
     static JSONObject blank(JSONObject chart) throws JSONException {

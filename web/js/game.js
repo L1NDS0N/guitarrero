@@ -32,7 +32,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const starsOf = p => (p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1);
 
 export class Play {
-  constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, on = () => {} } = {}) {
+  constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, late = WINDOW, on = () => {} } = {}) {
     const m = masks(chart.notes[diff], lanes);
     this.notes = chart.notes[diff].map((n, i) => ({ i, ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
     if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, pins, moons, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
@@ -41,7 +41,7 @@ export class Play {
     if (touch?.split && !touch.air && diff > 1) ties(glides(this.notes, lanes), lanes);
     this.glide = null;                                       // chegada do slide, ou segunda nota da ligada, que está na mão
     this.armed = null; this.swiped = Array(12).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
-    Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
+    Object.assign(this, { diff, lanes, auto, mode, late, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
       rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, slipFlash: 0, gone: [], spFlash: 0, held: 0, warned: false });
     this.tape = null; this.again = false;                   // tape: quem anota os eventos para a plateia (tape.js); again: esta é a partida refeita por eles
     this.fresh = Array(lanes).fill(-1);
@@ -78,6 +78,7 @@ export class Play {
   #hit(n) {
     this.tape?.add(this.now, ev.HIT, n.i);
     n.off = Math.round((n.st === 3 ? n.at : n.got ? n.tie ? n.got : Math.max(n.got, n.ms) : Math.max(...this.fresh.filter((_, l) => n.mask >> l & 1))) - n.ms);       // quanto o aperto saiu da hora; só para o resumo (life.js)
+    if (this.late > WINDOW) n.off = 0;                      // um sinal de Libras não é cedo nem tarde
     n.st = 1;
     this.hits++;
     this.best = Math.max(this.best, ++this.combo);
@@ -232,7 +233,7 @@ export class Play {
     for (let i = this.first; i < N.length && N[i].ms <= now + WINDOW; i++) {
       const n = N[i];
       if (n.st) continue;
-      if (n.ms < now - WINDOW) { if (n.cut) this.#slip(n); else this.#miss(n); continue; }
+      if (n.ms < now - this.late) { if (n === this.glide) this.glide = null; if (n.cut) this.#slip(n); else this.#miss(n); continue; }
       if (n === this.glide && n.tie !== HAMMER || n.cut) { if (n.got && (n.tie || now >= n.ms)) this.#hit(n); else covered |= n.mask; continue; }      // soltar e apertar de novo não vale, e também não é aperto à toa
       let ok = true;
       for (let l = 0; l < this.lanes; l++) if ((n.mask >> l & 1) && this.fresh[l] < 0) ok = false;

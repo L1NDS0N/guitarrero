@@ -2,16 +2,17 @@
 // e quais ficam em cada dificuldade. Trecho que volta é ouvido somado com as outras vezes e escrito uma vez só: sai igual sempre.
 import { RATE, RES, timeAt } from './transcribe.js';
 
-const WIN = 2048, LOW = 33, HIGH = 117, FINE = 3;           // três faixas por semitom, de 55 Hz a 7 kHz
+const WIN = 2048, HIGH = 117;
+export const LOW = 33, FINE = 3;                            // três faixas por semitom, de 55 Hz a 7 kHz
 export const SPAN = 512, TONES = (HIGH - LOW) * FINE + 1;   // um quadro a cada 23 ms
 export const STEP = 48;                                     // a semicolcheia, em ticks
 
-/** Quanto cada faixa se destaca das vizinhas, quadro a quadro: as cordas aparecem, o chiado da distorção some. */
-export function tones(pcm, fft) {
-  const n = Math.floor(pcm.length / SPAN), all = new Float32Array(n * TONES), re = new Float64Array(WIN), im = new Float64Array(WIN), mag = new Float64Array(WIN / 2 + 2), row = new Float64Array(TONES), wide = 15;
+/** Quanto cada faixa se destaca das vizinhas, quadro a quadro: as cordas aparecem, o chiado da distorção some. from (par), to e at: só esses quadros, com pcm da amostra at em diante. */
+export function tones(pcm, fft, from = 0, to = Math.floor(pcm.length / SPAN), at = 0) {
+  const n = to - from, all = new Float32Array(n * TONES), re = new Float64Array(WIN), im = new Float64Array(WIN), mag = new Float64Array(WIN / 2 + 2), row = new Float64Array(TONES), wide = 15;
   const win = Float64Array.from({ length: WIN }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / WIN)), edge = Array.from({ length: TONES + 1 }, (_, j) => 440 * 2 ** ((LOW + (j - 0.5) / FINE - 69) / 12) * WIN / RATE);
   for (let t = 0; t < n; t += 2) {
-    for (let i = 0; i < WIN; i++) { const a = t * SPAN - WIN / 2 + i; re[i] = (pcm[a] || 0) * win[i]; im[i] = (pcm[a + SPAN] || 0) * win[i]; }
+    for (let i = 0; i < WIN; i++) { const a = (from + t) * SPAN - WIN / 2 + i - at; re[i] = (pcm[a] || 0) * win[i]; im[i] = (pcm[a + SPAN] || 0) * win[i]; }
     fft(re, im);
     for (let f = 0; f < 2 && t + f < n; f++) {
       for (let k = 1; k <= WIN / 2; k++) { const j = WIN - k, p = f ? im[k] + im[j] : re[k] + re[j], q = f ? re[j] - re[k] : im[k] - im[j]; mag[k] = Math.sqrt(p * p + q * q) / 2; }

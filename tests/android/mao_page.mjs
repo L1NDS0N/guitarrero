@@ -16,7 +16,7 @@ globalThis.fetch = async url => {
   return new Response(fs.readFileSync(f), { headers: { 'Content-Type': /js$/.test(n) ? 'text/javascript' : 'application/octet-stream' } });
 };
 class El {
-  constructor() { this.children = []; this.style = { setProperty() {} }; this.classList = { toggle() {} }; this.textContent = ''; this.className = ''; this.hidden = false; }
+  constructor() { this.children = []; this.style = { setProperty() {} }; this.dataset = {}; this.classList = { toggle() {} }; this.textContent = ''; this.className = ''; this.hidden = false; }
   append(...a) { this.children.push(...a); } replaceChildren(...a) { this.children = a; } setAttribute() {} removeAttribute() {}
   getContext() { return new Proxy({}, { get: () => () => {}, set: () => true }); }
 }
@@ -25,7 +25,8 @@ globalThis.HTMLVideoElement = class extends El {
   async play() {}
   requestVideoFrameCallback(f) { setTimeout(() => f(performance.now(), {}), 8); }
 };
-const papel = new El(), quadro = new El();
+globalThis.Image = class { complete = true; naturalWidth = 1536; set src(u) { must(fs.existsSync(path.join(APK, path.basename(u))), `${u} não está no APK`); pictures.push(u); } };
+const papel = new El(), pictures = [], quadro = new El();
 globalThis.document = { body: new El(), querySelector: q => q === '.papel' ? papel : quadro, createElement: t => t === 'video' ? new HTMLVideoElement() : new El() };
 Object.assign(globalThis, { OffscreenCanvas: function () {}, innerWidth: 200, innerHeight: 112, devicePixelRatio: 3, requestAnimationFrame: f => setTimeout(f, 16), createImageBitmap: async () => ({ close() {} }) });
 let allowed = true, tracks = [];
@@ -35,12 +36,13 @@ Object.defineProperty(globalThis, 'navigator', { value: { mediaDevices: { getUse
   tracks.push(t);
   return { getTracks: () => [t], getVideoTracks: () => [t] };
 } } } });
-let pinch = false, engine = null;
+const LETTER = JSON.parse(fs.readFileSync('tests/maos/letras.json')).find(m => m.pose === 'V').points;
+let pinch = false, vee = false, engine = null;
 const hand = x => { const p = Array.from({ length: 21 }, () => [x, 0.5]); p[0] = [x, 0.9]; p[5] = [x - 0.05, 0.6]; p[9] = [x, 0.58]; p[17] = [x + 0.08, 0.65]; p[8] = [x - 0.06, 0.4]; p[12] = [x, 0.35]; p[16] = [x + 0.05, 0.4]; p[4] = pinch && x < 0.5 ? [x - 0.06, 0.42] : [x - 0.2, 0.7]; return p; };
 globalThis.Worker = class {
   constructor(url) { must(String(url).startsWith('blob:'), 'o trabalhador tem de vir pronto da página'); }
   async postMessage({ files, t }) {
-    if (!files) return setTimeout(() => this.onmessage?.({ data: { t, hands: [hand(0.3), hand(0.7)] } }), 4);
+    if (!files) return setTimeout(() => this.onmessage?.({ data: { t, hands: vee ? [LETTER] : [hand(0.3), hand(0.7)] } }), 4);
     must([files.bundle, files.loader, files.wasm].every(u => u.startsWith('blob:')), `endereço que o trabalhador não alcança: ${files.wasm}`);
     engine = [(await (await real(files.wasm)).arrayBuffer()).byteLength, files.model.byteLength];
     await sleep(60);
@@ -89,11 +91,26 @@ await sleep(5);
 run({ k: 'parar' });                                         // desistiu no meio
 await sleep(200);
 must(!said.some(m => m.n === 4) && tracks.every(t => t.readyState === 'ended'), 'desistir solta a câmera');
-run({ k: 'abrir', lanes: 6, fix: 0, on: true });
+run({ k: 'abrir', lanes: 5, fix: 0, offset: 0, on: true, mode: 'libras', known: [1, 2] });
 await until(() => said.some(m => m.k === 'salvar'), 'ajuste já ligado');
+const [tabs, , , , school, say] = papel.children, tab = m => tabs.children.find(b => b.dataset.modo === m);
+must(!school.hidden && school.children[1].children[1].textContent === 'V de verde', 'escolinha na primeira letra que falta');
+for (let i = 0; i < 3; i++) { vee = true; await sleep(700); vee = false; await sleep(150); }       // três acertos: faz, segura e desfaz
+m = await until(() => said.find(m => m.k === 'aprendeu'), 'letra aprendida: ' + say.textContent);
+must(m.known.join() === '0,1,2', 'o que sabia mais a de agora: ' + m.known);
+tab('pinca').onclick(); must(said.at(-1).k === 'modo' && said.at(-1).mode === 'pinca' && school.hidden, 'troca de jeito');
+tab('libras').onclick(); must(said.at(-1).mode === 'libras', 'e de volta');
+said.length = 0;
+run({ k: 'tocar', n: 5, lanes: 5, fix: 0, mode: 'libras' });
+await until(() => said.find(m => m.k === 'aberta' && m.n === 5 && m.ok), 'partida em Libras');
+run({ k: 'vez', mask: 1 }); vee = true;
+m = await until(() => said.find(m => m.k === 'e' && m.held === 1), 'sinal');
+must(pictures.length && pictures.every(u => u.endsWith('/sinais.webp')), 'o V na partida, com o desenho no quadrinho: ' + pictures);
+vee = false;
+run({ k: 'abrir', lanes: 5, fix: 0, offset: 0, on: true, mode: 'pinca', known: [0, 1, 2] });
 run({ k: 'voltar' });
 must(said.at(-1).k === 'sair', 'Voltar sai da tela');
 run({ k: 'fechar' });
 must(tracks.every(t => t.readyState === 'ended'), 'fechar solta a câmera');
-console.log('  ok   página da mão: arquivos do APK, andamento, beliscões e câmera solta');
+console.log('  ok   página da mão: arquivos do APK, andamento, beliscões, escolinha, sinais e câmera solta');
 process.exit(0);

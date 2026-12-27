@@ -1,0 +1,71 @@
+// A fila que reparte a separação entre os trabalhadores (band.js) dá, nota por nota, o mesmo que o caminho direto do computador: redes em sequência e listen inteiro.
+//   node tests/band_test.mjs [som.f32: 44100 Hz, dois canais intercalados] [trabalhadores]      com um som, só mede o tempo de cada etapa
+import assert from 'node:assert';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Worker as Thread } from 'node:worker_threads';
+import { from, hearBand, pick, separate, took } from '../web/js/band.js';
+import { listen } from '../web/js/ear.js';
+import { Engine, NETS, Sound } from '../web/js/separa.js';
+import { band } from './ear_test.mjs';
+
+// O que o navegador tem e o Node não: fetch de arquivo e o Worker da web
+const read = url => { const b = fs.readFileSync(fileURLToPath(new URL(url, 'file://'))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+globalThis.fetch = async url => new Response(read(String(url).split('?')[0]));
+const SHELL = "const { parentPort: p, workerData } = require('node:worker_threads'); globalThis.onmessage = null; globalThis.postMessage = (v, move) => p.postMessage(v, move); import(workerData).then(() => p.on('message', data => globalThis.onmessage({ data })));";
+let alive = 0, most = 0;
+globalThis.Worker = class {
+  constructor(url) { most = Math.max(most, ++alive); this.t = new Thread(SHELL, { eval: true, workerData: String(url) }); this.t.on('message', data => this.onmessage({ data })); this.t.on('error', e => this.onerror(e)); }
+  postMessage(v, move) { this.t.postMessage(v, move); }
+  terminate() { if (this.t) { alive--; this.t.terminate(); this.t = null; } }
+};
+
+assert.deepStrictEqual(pick([{ s: 0, todo: [2] }, { s: 1, todo: [0, 2] }], new Set([0])), { s: 1, i: 0 }, 'primeiro as redes que já abriu');
+assert.deepStrictEqual(pick([{ s: 0, todo: [] }, { s: 1, todo: [3] }], new Set([0])), { s: 1, i: 3 }, 'depois ajuda quem está atrasado');
+assert.strictEqual(pick([{ s: 0, todo: [] }], new Set([0])), null);
+assert.deepStrictEqual(pick([{ s: 0, todo: [2] }, { s: 1, todo: [2, 3] }], new Set([0, 1]), i => i === 3), { s: 1, i: 3 }, 'só abre a rede que pode');
+
+// Trabalhadores de mentira, cada um no seu ritmo: a fila nunca para, ninguém abre mais redes do que pode, e os trechos saem na ordem
+for (let k = 0, seed = 7; k < 300; k++) {
+  const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n, names = NETS.slice(0, 4).concat(rnd(2) ? 'teclado' : []), count = 1 + rnd(7), runs = [], given = [], opened = [];
+  const fake = () => { const pace = rnd(4); return { ask: async (op, d) => { for (let i = rnd(3) + pace * (op === 'run' ? 3 : 1); i > 0; i--) await null; if (op === 'run') { runs.push(`${d.mag}${d.name}`); return new Float32Array(1); } if (op === 'piece') return `${d.s}`; if (op === 'give') { given.push(d.s); return [{ kind: 'bands', key: 'voz', from: d.s, pcm: new Float32Array(1) }]; } return {}; } }; };
+  const team = Array.from({ length: 1 + rnd(6) }, fake), busy = rnd(2);
+  from.busy = () => !!busy;
+  const got = await Promise.race([separate({ ear: fake(), team, count, names, mix: null, open: async (w, i) => { opened.push([team.indexOf(w), i].join()); }, step: () => {} }), new Promise(ok => setTimeout(ok, 2000))]);
+  assert(got, `a fila parou: volta ${k}, ${team.length} trabalhadores, ${runs.length} de ${count * names.length}`);
+  assert(new Set(runs).size === count * names.length && runs.length === count * names.length && new Set(opened).size === opened.length, 'cada rede em cada trecho, uma vez só');
+  assert.deepStrictEqual([given, got.bands.voz.map(x => x.from)], [Array.from({ length: count }, (_, i) => i), given]);
+  assert(team.length < names.length || team.every((_, w) => opened.filter(o => +o.split(',')[0] === w).length <= 2), 'redes demais abertas');
+}
+
+const [file, crew] = process.argv.slice(2);
+let left, right;
+if (file) { const a = new Float32Array(read(new URL(file, `file://${process.cwd()}/`))); left = Float32Array.from({ length: a.length >> 1 }, (_, i) => a[2 * i]); right = Float32Array.from({ length: a.length >> 1 }, (_, i) => a[2 * i + 1]); }
+else { const { S } = band(100, 30); left = S.guitarra.map((v, i) => v + S.baixo[i] + S.bateria[i]); right = left.map((v, i) => v * 0.8 + (left[i - 40] ?? 0) * 0.2); }
+const mix = Float32Array.from({ length: left.length >> 1 }, (_, i) => (left[2 * i] + left[2 * i + 1] + right[2 * i] + right[2 * i + 1]) / 4), run = (want, step, signal) => hearBand({ mix: mix.slice(), left: left.slice(), right: right.slice() }, want, 1500, step, signal);
+if (file) {
+  from.crew = +crew || 4;
+  const t = performance.now(), out = await run(['guitarra']);
+  console.log(`${(left.length / 44100).toFixed(0)} s de música em ${((performance.now() - t) / 1000).toFixed(1)} s`, took, `${out.guitarra?.notes[3].length} notas`);
+  process.exit();
+}
+const module = new WebAssembly.Module(read(new URL('../web/assets/ouvido/motor.wasm', import.meta.url))), engine = new Engine(module);
+const done = new Map();                                     // as faixas do caminho direto, por quantidade de redes
+for (const [want, n, busy] of [[['guitarra', 'baixo', 'bateria'], 3, false], [['teclado', 'guitarra'], 5, true], [['teclado'], 1, false]]) {
+  const names = want.includes('teclado') ? [...NETS, 'teclado'] : NETS;
+  if (!done.has(names.length)) {
+    const sound = new Sound(module, left, right), out = names.map(() => new Float32Array(left.length >> 1));
+    for (const k of names) if (!engine.nets[k]) engine.load(k, read(new URL(`../web/assets/ouvido/${k}.net`, import.meta.url)));
+    for (let s = 0; s < sound.count; s++) { const mag = sound.piece(s); sound.give(s, names.map(k => engine.run(k, mag)), out); }
+    done.set(names.length, Object.fromEntries(names.map((k, i) => [k, out[i]])));
+  }
+  const steps = [];
+  most = 0; from.crew = n; from.busy = () => busy;
+  assert.deepStrictEqual(await run(want, v => steps.push(v)), listen(mix, done.get(names.length), want, 1500), `${want}: a fila mudou as notas`);
+  assert(steps.every((v, i) => v >= (steps[i - 1] ?? 0)) && steps.at(-1) === 1, `andamento: ${steps}`);
+  assert(alive === 0 && most === n + 1, `trabalhadores: ${alive} vivos, ${most} no máximo`);
+}
+const stop = new AbortController();
+await assert.rejects(run(['guitarra'], v => { if (v > 0.4) stop.abort(); }, stop.signal), { code: 'cancelada' });
+assert.strictEqual(alive, 0, 'parar larga todos os trabalhadores');
+console.log('  ok   fila da separação: as mesmas notas do caminho direto, andamento e parada');

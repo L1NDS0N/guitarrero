@@ -179,7 +179,7 @@ function beats() {
   assert(d.tempo([2300, 2900, 3500, 4100], true)); assert.deepStrictEqual([d.doc.beats.slice(0, 3), d.doc.beats.at(-1), d.doc.bars.slice(0, 2), notes(d)], [[2000, 2300, 2900], 22000, [1, 5], [[2500, 0], [4250, 500]]], 'a música toda');
   assert(d.undo() && d.tempo([4000, 4400, 4800, 5200], false)); assert.deepStrictEqual(d.doc.beats.slice(2, 11), [3000, 3500, 4000, 4400, 4800, 5200, 5500, 6000, 6500], 'só o trecho');
   assert(E.check(d.out()));
-  assert.deepStrictEqual(E.keep(d.out()).beats, d.doc.beats); assert.deepStrictEqual(E.keep(some), { chords: some.chords });
+  assert.deepStrictEqual(E.keep(d.out()).beats, d.doc.beats); assert.deepStrictEqual(E.keep(some), {}); assert.deepStrictEqual(E.mended([[2000, 'C'], [4000, 'G7'], [5000, 'F']], { ...some, mended: [2000] }), [2000, 4000, 5000]); assert.deepStrictEqual(E.mended(some.chords, some), []);
 }
 
 const BAD = c => [null, {}, { ...c, beats: [] }, { ...c, beats: [5, 3] }, { ...c, bars: [9999] }, { ...c, bars: null }, { ...c, notes: [[], [], []] }, { ...c, notes: [[], [], [], [[1, 0, 0, 1, 1, 1]]] },

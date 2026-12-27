@@ -10,6 +10,7 @@ final class Redo {
     private int ask;                                        // 0 nada, 1 refazer, 2 voltar
     private String part = Studio.PARTS[0];                  // o instrumento escolhido para refazer
     private volatile Studio.Item run;                       // a que está sendo refeita; uma por vez
+    private volatile boolean chords;                        // refaz só os acordes
     private volatile boolean stop;
     private volatile float done;
     private volatile String said = "";
@@ -21,37 +22,45 @@ final class Redo {
     boolean on(Studio.Item x) { return run == x; }
     boolean busy() { return run != null; }
 
-    private void start(Studio.Item x, String part) {
+    private String what() { return chords ? "Acertando os acordes" : "Refazendo as notas"; }
+    private void start(Studio.Item x, String part) { start(x, part, false); }
+    private void start(Studio.Item x, String part, boolean only) {
         ask = 0;
         if (run != null) { said = "Espere acabar a que está sendo refeita."; return; }
-        run = x; stop = false; done = 0; said = "";
+        chords = only; run = x; stop = false; done = 0; said = "";
         final Job job = new Job("notas " + x.id) {
             String title() { return x.title; }
-            String text() { return stop ? "Parando..." : "Refazendo as notas: " + Math.round(done * 100) + "%"; }
+            String text() { return stop ? "Parando..." : what() + ": " + Math.round(done * 100) + "%"; }
             float done() { return done; }
             void stop() { stop = true; }
         };
         g.host.begin(job);
         g.queue(() -> {
-            String end;
+            String end, kept = only ? "Os acordes continuam os de antes." : "As notas continuam as de antes.";
             boolean good = false;
             try {
-                boolean fresh = !part.equals(x.part) && !x.has(part);
-                if (fresh) g.studio.addPart(x, part, g.host.decoder(), (v, what) -> { done = v; return !stop; });
-                if (!part.equals(x.part)) g.studio.use(x, part);
-                if (!fresh) g.studio.redo(x, g.host.decoder(), v -> { done = v; return !stop; });
-                end = "Notas novas prontas. Você está tocando " + Studio.name(part).toLowerCase() + "."; good = true;
-                g.host.log("REFEITA " + x.id + " " + x.notes[0] + " " + x.notes[3] + " " + x.rev);
-            } catch (Transcriber.Refused e) { end = stop ? "Parado. As notas continuam as de antes." : e.getMessage(); }
-            catch (IOException e) { end = "Não deu para guardar. As notas continuam as de antes."; g.host.log("ERRO refazer " + e); }
+                if (only) {
+                    g.studio.redoChords(x, g.host.decoder(), v -> { done = v; return !stop; });
+                    end = "Acordes novos prontos. As notas e os recordes são os mesmos.";
+                } else {
+                    boolean fresh = !part.equals(x.part) && !x.has(part);
+                    if (fresh) g.studio.addPart(x, part, g.host.decoder(), (v, what) -> { done = v; return !stop; });
+                    if (!part.equals(x.part)) g.studio.use(x, part);
+                    if (!fresh) g.studio.redo(x, g.host.decoder(), v -> { done = v; return !stop; });
+                    end = "Notas novas prontas. Você está tocando " + Studio.name(part).toLowerCase() + ".";
+                }
+                good = true;
+                g.host.log((only ? "ACORDES " : "REFEITA ") + x.id + " " + x.notes[0] + " " + x.notes[3] + " " + x.rev);
+            } catch (Transcriber.Refused e) { end = stop ? "Parado. " + kept : e.getMessage(); }
+            catch (IOException e) { end = "Não deu para guardar. " + kept; g.host.log("ERRO refazer " + e); }
             catch (OutOfMemoryError e) { end = "É grande demais para a memória deste aparelho."; }
-            catch (RuntimeException e) { end = "A conversão falhou. As notas continuam as de antes."; g.host.log("ERRO refazer " + e); }
+            catch (RuntimeException e) { end = "A conversão falhou. " + kept; g.host.log("ERRO refazer " + e); }
             boolean gone = !g.studio.mine(x.id);            // apagada no meio: não há o que contar
             said = gone ? "" : end;
             if (!gone && !g.studio.busy) g.studio.status = x.title + ": " + end;
             g.changed();
             run = null;
-            g.host.end(job, gone || stop && !good ? null : good ? "Notas novas prontas" : "As notas não foram refeitas", good ? x.title : x.title + ": " + end);
+            g.host.end(job, gone || stop && !good ? null : good ? only ? "Acordes novos prontos" : "Notas novas prontas" : only ? "Os acordes não foram acertados" : "As notas não foram refeitas", good ? x.title : x.title + ": " + end);
         });
     }
     private void back(Studio.Item x) {
@@ -65,7 +74,7 @@ final class Redo {
         final Studio.Item s = of;
         float w = 440, x = g.width() / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 300, s.title);
         if (run == s) {
-            text("Refazendo as notas", x, y + 72, in, 16, Art.INK);
+            text(what(), x, y + 72, in, 16, Art.INK);
             g.a.rect(x, y + 98, in, 18, Art.INK); g.a.rect(x + 2, y + 100, in - 4, 14, 0xfff3deab); g.a.rect(x + 2, y + 100, (in - 4) * done, 14, Art.RED);
             text(stop ? "Parando..." : "Pode voltar ao menu ou tocar enquanto isso. Se o jogo fechar, ficam as notas de antes.", x, y + 142, in, 14, Art.INK);
             g.button("Parar", x, y + 242, half, 40, false, false, () -> stop = true);
@@ -82,7 +91,7 @@ final class Redo {
             }
             if (!fresh) at = text(redo ? "Os recordes deste instrumento nesta música serão apagados: com outras notas, os pontos não se comparam." : "Os recordes desta música serão apagados: com outras notas, os pontos não se comparam.", x, at, in, 14.5f, Art.RED) + 6;
             text(fresh ? "O jogo escuta a música e escreve as notas deste instrumento. As de agora e os recordes delas ficam guardados: dá para trocar quando quiser."
-                : redo ? "O jogo escuta a música de novo. Os acordes, a letra e as batidas que você acertou ficam, e as notas de agora ficam guardadas para voltar." : "As notas de antes voltam, com os acordes, a letra e as batidas de então, e as de agora ficam guardadas no lugar delas.", x, at, in, 14, Art.INK);
+                : redo ? "O jogo escuta a música de novo. Os acordes que você corrigiu, a letra e as batidas que acertou ficam. As notas de agora ficam guardadas para voltar." : "As notas de antes voltam, com os acordes, a letra e as batidas de então, e as de agora ficam guardadas no lugar delas.", x, at, in, 14, Art.INK);
             g.button("Deixar como está", x, y + 242, half, 40, false, false, () -> ask = 0);
             g.button(fresh ? "Fazer as notas" : redo ? "Refazer e zerar recordes" : "Voltar e zerar recordes", x + half + 8, y + 242, half, 40, true, false, () -> { if (redo) start(s, part); else back(s); });
         } else {
@@ -90,8 +99,10 @@ final class Redo {
             for (int i = 0; i < 4; i++) n.append(i == 0 ? "" : ", ").append(HARD[i]).append(' ').append(s.notes[i]);
             float at = text(s.empty() ? "Esta música está sem notas." : n.toString(), x, y + 66, in, 15, Art.INK);
             if (!said.isEmpty()) text(said, x, at + 10, in, 14, Art.RED);
-            else if (!s.empty()) text(s.stale() ? "Estas notas são de uma versão antiga do jogo. As novas saem melhores." : "Feitas com o gerador de agora.", x, at + 10, in, 14, Art.INK);
-            if (s.stale() || s.hand) g.button(s.empty() ? "Criar as notas" : "Refazer as notas", x, y + 142, in, 40, true, false, () -> { if (s.empty()) start(s, s.part); else { ask = 1; part = s.part; said = ""; } });
+            else if (!s.empty()) text(s.stale() ? "Estas notas são de uma versão antiga do jogo. As novas saem melhores." : s.untuned() ? "Os acordes são de uma versão antiga do jogo. Acertar não mexe nas notas nem nos recordes." : "Feitas com o gerador de agora.", x, at + 10, in, 14, Art.INK);
+            boolean two = s.untuned(), redo = s.stale() || s.hand;
+            if (two) g.button("Acertar os acordes", redo ? x + half + 8 : x, y + 142, redo ? half : in, 40, !redo, false, () -> start(s, s.part, true));
+            if (redo) g.button(s.empty() ? "Criar as notas" : "Refazer as notas", x, y + 142, two ? half : in, 40, true, false, () -> { if (s.empty()) start(s, s.part); else { ask = 1; part = s.part; said = ""; } });
             if (!s.back.isEmpty()) g.button("Voltar às notas de antes", x, y + 190, in, 40, false, false, () -> { ask = 2; said = ""; });
             g.button("Fechar", x + in / 2 - 70, y + 242, 140, 40, false, false, () -> of = null);
         }

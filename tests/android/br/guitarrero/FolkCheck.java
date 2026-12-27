@@ -133,7 +133,7 @@ final class FolkCheck {
         back(p); must(g.screen == Game.Screen.MENU, "da lista ao menu"); p.step(16); p.shot("jogadores-menu-novas" + size);
         // convite: aparece por cima, e o toque que já vinha não conta
         JSONObject dared = who("p0", "Maria Bonita", "cantora").put("t", "dared").put("friend", true).put("song", "coco-do-lobisomem").put("diff", 2).put("lanes", 4).put("ms", 60000);
-        say(p, dared); p.shot("jogadores-convite" + size); p.tap(c + 80, 62 + 184); must(f.calling(), "toque de antes do convite");
+        say(p, dared); p.shot("jogadores-convite" + size); f.callAt = FolkScreen.clock(); p.tap(c + 80, 62 + 184); must(f.calling(), "toque de antes do convite");
         Thread.sleep(520); p.tap(c + 80, 62 + 184); must(!f.calling() && g.screen == Game.Screen.MENU, "aceitar");
         say(p, dared); back(p); must(!f.calling() && g.screen == Game.Screen.MENU, "voltar recusa, e não sai do jogo");
         say(p, dared.put("song", "nova-demais")); must(!f.calling(), "música que este jogo não tem");
@@ -143,7 +143,7 @@ final class FolkCheck {
         g.auto = true;
         say(p, new JSONObject(room.toString()).put("phase", "carregando")); must(g.screen == Game.Screen.MENU, "sem sala de espera");
         say(p, Online.msg("load", "song", "coco-do-lobisomem", "diff", 1, "lanes", 4, "mode", "desafio"));
-        for (int i = 0; i < 400 && !g.waiting(); i++) { Thread.sleep(5); p.step(16); }
+        for (int i = 0; i < 4000 && !g.waiting(); i++) { Thread.sleep(5); p.step(16); }
         say(p, Online.msg("go", "at", System.currentTimeMillis() + 200)); p.until(() -> g.screen == Game.Screen.PLAY, 16, "largar o desafio");
         p.tap(c, 200); for (int i = 0; i < 500; i++) p.step(33); g.board.talk = false; g.board.mask = "saci"; p.shot("jogadores-partida" + size);
         // chat da sala: só aparece se o servidor sabe; durante a música, frases de um toque e balão

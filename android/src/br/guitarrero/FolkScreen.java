@@ -26,7 +26,8 @@ final class FolkScreen {
     private String key, name, pic;                          // com que se apresentou
     private JSONObject want;                                // o que escolheu no aviso, até o servidor responder
     private boolean told, busy;                             // já mostrou o aviso nesta visita; o servidor sabe que há música em andamento
-    private long askAt, retryAt, callAt, count;             // próxima busca da lista; nova tentativa de conexão; quando o convite apareceu
+    private long askAt, retryAt, count;                     // próxima busca da lista; nova tentativa de conexão
+    long callAt;                                            // quando o convite apareceu
     private volatile boolean away;                          // o aplicativo saiu da tela: a linha da interface avisa, e a do desenho cuida
     private volatile String typed;                          // mensagem escrita no teclado do aparelho, que responde em outra linha
     private String draft = "";                              // não saiu: volta para quem escreveu
@@ -36,7 +37,7 @@ final class FolkScreen {
 
     FolkScreen(Game g, Art a, Online wan) { this.g = g; this.a = a; this.wan = wan; log = new Speech(g, a); }
 
-    private static long clock() { return System.nanoTime() / 1000000; }
+    static long clock() { return System.nanoTime() / 1000000; }
     private static String num(long n) { return String.format(Locale.GERMANY, "%,d", n); }
     private String secret() { return g.cloud == null ? null : g.cloud.secret(); }
     private boolean agreed() { return g.host.load("folk", "").equals("1"); }

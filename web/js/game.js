@@ -29,14 +29,14 @@ const ROCK_MISS = [24, 30, 36, 40], SP_MS = 16000, HOPO = 1, SP = 2, SP_END = 4;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Play {
-  constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, on = () => {} } = {}) {
+  constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, late = WINDOW, on = () => {} } = {}) {
     const m = masks(chart.notes[diff], lanes);
     this.notes = chart.notes[diff].map((n, i) => ({ ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
     if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, moons, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
     if (touch?.air) for (const n of this.notes) { delete n.pull; delete n.soft; }      // no ar não se arrasta: cada mão belisca um dedo e pronto
     if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes);
     this.armed = null; this.swiped = Array(12).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
-    Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
+    Object.assign(this, { diff, lanes, auto, mode, late, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
       rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, slipFlash: 0, gone: [], spFlash: 0, held: 0, warned: false });
     this.fresh = Array(lanes).fill(-1);
     this.hold = Array(lanes).fill(null);
@@ -70,7 +70,7 @@ export class Play {
   }
 
   #hit(n) {
-    n.off = Math.round((n.st === 3 ? n.at : Math.max(...this.fresh.filter((_, l) => n.mask >> l & 1))) - n.ms);       // quanto o aperto saiu da hora; só para o resumo (life.js)
+    n.off = this.late > WINDOW ? 0 : Math.round((n.st === 3 ? n.at : Math.max(...this.fresh.filter((_, l) => n.mask >> l & 1))) - n.ms);       // quanto o aperto saiu da hora; só para o resumo (life.js)
     n.st = 1;
     this.hits++;
     this.best = Math.max(this.best, ++this.combo);
@@ -195,7 +195,7 @@ export class Play {
     for (let i = this.first; i < N.length && N[i].ms <= now + WINDOW; i++) {
       const n = N[i];
       if (n.st) continue;
-      if (n.ms < now - WINDOW) { this.#miss(n); continue; }
+      if (n.ms < now - this.late) { this.#miss(n); continue; }      // late: até quando a nota espera; só os sinais de Libras esperam mais
       let ok = true;
       for (let l = 0; l < this.lanes; l++) if ((n.mask >> l & 1) && this.fresh[l] < 0) ok = false;
       if (ok && (n.pull || n.moon)) this.#arm(n); else if (ok) this.#hit(n); else covered |= n.mask;

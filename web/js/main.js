@@ -27,7 +27,8 @@ import { phrase, rate, setPhrases } from './phrases.js';
 import * as perfil from './perfil.js';
 import { Intro } from './intro.js';
 import { Tips } from './tips.js';
-import { Maos, drawHands, able as sees } from './maos.js';
+import { Maos, able as sees } from './maos.js';
+import { signChart, due, SIGNS, LATE } from './libras.js';
 import { Vida } from './vida.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
@@ -41,7 +42,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
 
@@ -72,7 +73,7 @@ const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab)
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const other = s => (s.part && s.part !== 'guitarra' ? `.${s.part}` : '');
 const mapOf = s => (s.rev || other(s) ? `${s.id}~${s.rev ?? 0}${other(s)}` : s.id);       // música do estúdio com notas refeitas, ou de outro instrumento: outro mapa, outro recorde
-const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2${byHand ? '/mao' : ''}`;       // com a mão, recorde à parte
+const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2${byHand ? opt.handMode === 'libras' ? '/libras' : '/mao' : ''}`;       // com a mão, recorde à parte
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
 const bestOf = s => opt.best[bestKey(s)] ?? (!byHand && opt.best[oldKey(s)] && { ...opt.best[oldKey(s)], score: 0 });
 
@@ -187,6 +188,7 @@ function choices(box, names, key, after) {
 async function begin() {
   if (!sel?.notes[opt.diff] || loading) return;
   byHand = opt.hand && !!maos && !auto;
+  if (byHand && maos.signs && !maos.school.ready) return $('#com-mao').click();     // ainda não sabe nenhuma letra: primeiro a escolinha
   await load(sel);
   if (chart && screen === 'carregando' && !loading && $('#carga-erro').hidden) aim(() => restart(FULL));
 }
@@ -283,10 +285,10 @@ function setupOptions() {
 
 function restart(how = AGAIN) {
   skipped = ending = null;
-  const lanes = match?.lanes ?? opt.lanes;
   if (match) byHand = false;
+  const signs = byHand && maos.signs, lanes = signs ? SIGNS.length : match?.lanes ?? opt.lanes;
   air = byHand ? maos.play(lanes) : null;
-  play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: byHand ? { split: true, air: true } : touch && { split: opt.split, easy: opt.pulls, moons: !input.stick }, on: (ev, x) => {
+  play = new Play(signs ? signChart(chart, opt.diff, opt.signs) : chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, late: signs ? LATE : undefined, touch: signs ? null : byHand ? { split: true, air: true } : touch && { split: opt.split, easy: opt.pulls, moons: !input.stick }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.star();
@@ -451,7 +453,7 @@ function frame(t) {
       return;
     }
     const hit = air?.read(performance.now()), heard = air ? now - air.lag : now;      // com a mão, as regras correm um pouco atrás do som: ver air.js
-    if (hit) play.step(heard, hit.held, hit.down); else play.step(now, held, down, swipes);
+    if (hit && maos.signs) { play.step(heard, hit.held, due(play, heard, hit.held)); maos.next = play.notes.slice(play.first, play.first + 3).find(n => !n.st)?.mask ?? 0; } else if (hit) play.step(heard, hit.held, hit.down); else play.step(now, held, down, swipes);
     if (cmds.includes('star')) play.star();
     moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
     if (!told && moons.busy(now)) { told = true; say(moons.touch ? 'Aperte e passe o dedo em volta!' : 'Gire o manche com a lua!', performance.now()); }
@@ -465,7 +467,7 @@ function frame(t) {
       drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
-      drawHud(c, play, now, len, touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
+      drawHud(c, play, now, len, byHand && maos.signs ? SIGNS.map(s => s.key) : touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
       const n = countAt(entry, now);
       if (n) drawCount(c, n, now, entry);
     }
@@ -1099,14 +1101,15 @@ async function openRom() {
 
 /* ------------------------------------------------ tocar com a mão */
 
-function drawHandButtons() { document.querySelectorAll('.abrir-mao').forEach(b => { b.hidden = b.id && screen !== 'musicas'; b.textContent = opt.hand ? 'Mão: ligada' : 'Tocar com a mão'; b.setAttribute('aria-pressed', opt.hand); }); }
+function drawHandButtons() { document.querySelectorAll('.abrir-mao').forEach(b => { b.hidden = b.id && screen !== 'musicas'; b.textContent = !opt.hand ? 'Tocar com a mão' : opt.handMode === 'libras' ? 'Mão: Libras' : 'Mão: pinça'; b.setAttribute('aria-pressed', opt.hand); }); }
 function setupHand() {
   if (!sees()) return $('#com-mao').remove();
   const box = $('#mao');
   maos = new Maos($('#mao-tela'), {
     save: (on, fix) => { opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
     close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
-  }, { fix: opt.handFix });
+    mode: m => { opt.handMode = m; store(); drawHandButtons(); if (screen === 'musicas') drawList(); }, learn: l => { opt.signs = l; store(); },
+  }, { fix: opt.handFix, mode: opt.handMode, known: opt.signs });
   box.onclose = () => { if (maos.shown) maos.leave(); if (!opt.hand || screen !== 'musicas') maos.close(); };
   document.querySelectorAll('.abrir-mao').forEach(b => { b.onclick = () => { $('#opcoes').close(); box.showModal(); maos.open(opt.lanes); if (opt.hand) maos.start(); }; });
   drawHandButtons();
@@ -1116,7 +1119,7 @@ let drawn = 0, idle = 0;
 /** O quadrinho com a mão, entre o medalhão e a botija, fora da esteira. */
 function handFrame() {
   const x = 6 - side(), y = 129, w = 150, h = 84;
-  if (drawn !== maos.camera.last) { drawn = maos.camera.last; drawHands(small.getContext('2d'), 300, 168, maos.camera, maos.hands, 0.75); }
+  if (drawn !== maos.camera.last) { drawn = maos.camera.last; maos.frame(small.getContext('2d'), 300, 168); }
   c.fillStyle = '#2a1510'; c.fillRect(x - 2.5, y - 2.5, w + 5, h + 5);
   c.fillStyle = '#ba8648'; c.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
   c.drawImage(small, x, y, w, h);

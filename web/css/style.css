@@ -442,8 +442,17 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 .mao-pinos .aceso { background: var(--tinta); color: var(--cal); } .mao-pinos .aceso i { border-color: var(--cal); }
 .mao-recado { min-height: 1.35em; }
 @media (min-width: 640px) and (max-height: 600px) { /* celular deitado: a imagem de um lado, o resto do outro */
-  #mao { padding-block: 4px; } #mao h2 { font-size: 1.25rem; } #mao-tela { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 12px; margin-top: 2px; } #mao-tela > p:first-child { grid-column: 1 / -1; font-size: .85rem; line-height: 1.2; }
-  #mao-tela canvas { grid-row: 2 / span 4; width: 100%; } .mao-pinos span { flex: 1 0 28%; }
+  #mao { padding-block: 4px; } #mao h2 { font-size: 1.25rem; } #mao-tela { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 12px; margin-top: 2px; } #mao-tela > .opcoes, #mao-tela > .opcoes + p { grid-column: 1 / -1; } #mao-tela > .opcoes + p { font-size: .85rem; line-height: 1.2; }
+  #mao-tela canvas { grid-row: 3 / span 4; width: 100%; } .mao-pinos span { flex: 1 0 28%; }
 }
 #menu #com-mao { position: absolute; left: 6%; right: 6%; bottom: calc(var(--y) * 5); height: calc(var(--y) * 20); font-size: calc(var(--y) * 11); color: var(--cal); background: rgba(20, 10, 12, .82); border: calc(var(--y) * 1) solid #ba8648; border-radius: calc(var(--y) * 2); }
 #menu #com-mao[aria-pressed=true] { background: var(--urucum); }
+#mao-tela .opcoes { justify-content: center; }
+.letras { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.letras button { display: grid; justify-items: center; padding: 4px 2px; line-height: 1.1; }
+.letras i, .licao .sinal { width: 100%; max-width: 64px; aspect-ratio: 1; background: url(../assets/mao/sinais.webp) calc(var(--n) * 20%) 0 / 600% 100%; transform: scaleX(-1); }     /* como no espelho */
+.letras b { font-size: 1.2rem; } .letras small { font-size: .8rem; }
+.letras .sabe small::after { content: " ✓"; }
+.licao { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; margin-top: 10px; }
+.licao .sinal { width: 140px; max-width: 36vw; grid-row: span 3; } .licao .nome { font-family: Sancreek, Georgia, serif; font-size: 1.5rem; color: var(--urucum); }
+.acertos { letter-spacing: 4px; color: var(--urucum); }

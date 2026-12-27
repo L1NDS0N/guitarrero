@@ -1047,7 +1047,9 @@ const cases = {
     await a.waitForFunction(() => guitarrero.screen === 'sala');
     const { said, heard, lost, ws, run, got } = await talker(`ws://127.0.0.1:${srv.port}`, { t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') }, false, false, disk);
     await a.waitForFunction(() => document.querySelectorAll('#sala-gente li')[1].textContent.includes('Chico'));
+    await a.evaluate(() => { const b = guitarrero.block, send = b.send; b.send = m => { if (m.t === 'list') window.ready = m.list.filter(c => c.file).every(c => b.share.mine.has(`n${c.chart}`) && b.share.mine.has(`a${c.file}`)); return send(m); }; });
     await a.click('#abrir-bloco'); await a.selectOption('#bloco-qual', { label: 'Coco' }); await a.click('#bloco-por'); await a.click('#bloco-sim');
+    assert.strictEqual(await a.waitForFunction(() => window.ready !== undefined).then(() => a.evaluate(() => window.ready)), true, 'ao anunciar a música, a ligação direta já pode entregá-la');
     let card;
     for (let i = 0; i < 200 && !(card = heard.filter(m => m.t === 'room').at(-1)?.list.find(c => c.file)); i++) await a.waitForTimeout(25);
     const files = c => [{ f: `n${c.chart}`, size: 0 }, { f: `a${c.file}`, size: c.size }];

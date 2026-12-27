@@ -8,16 +8,19 @@ import { openDb } from './db.js';
 import { Ice } from './ice.js';
 import { People } from './people.js';
 import { Papo } from './papo.js';
+import { Finder } from './memes.js';
+import { RATE as SEAT_RATE } from './crowd.js';
 import { Rooms } from './rooms.js';
 import { MAX_SIGNAL, clean, fits } from './signal.js';
-import { songs, validSong, validResult, LEAD } from './songs.js';
+import { songs, board, validSong, validResult, LEAD } from './songs.js';
 import { Week } from './week.js';
 
 const PER_IP = 20, RATE = 40, MAX = 2048;             // conexões por endereço; mensagens por segundo; bytes de cada uma, fora a sinalização
 export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim() : '';
 const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : undefined;      // chave de um rosto do jogo; quem recebe troca a desconhecida pelo primeiro
+const cleanWear = l => { const k = Array.isArray(l) ? [...new Set(l.filter(cleanPic))].slice(0, 5) : []; return k.length ? k : undefined; };       // chaves dos adornos do rosto, um por lugar
 
-export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, cup, week, people: gente, ...room } = {}) {
+export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, memes = new Finder(), cup, week, people: gente, ...room } = {}) {
   db ??= await openDb();
   const rooms = new Rooms({ ...room, saveScore: s => db.save(s), saveDare: (who, won) => people.score(who, won), apart: (a, b) => people.apart(a, b) }), ips = new Map(), accounts = new Accounts(db.raw, limits), cups = new Cups({ rooms, ...cup }), weeks = new Week({ db, ...week }), people = new People({ db: db.raw, accounts, rooms, ...gente });
   const papo = new Papo({ people });
@@ -28,6 +31,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (q, r) => {
     if (q.url.startsWith('/conta/')) return accounts.handle(q, r);
     if (q.url === '/denuncias') return people.desk(q, r);
+    if (/^\/memes(\?|$)/.test(q.url)) return memes.handle(q, r);
     const ok = q.url === '/health' || q.url === '/';
     r.writeHead(ok ? 200 : 404, { 'Content-Type': 'application/json' });
     r.end(JSON.stringify(ok ? { ok: true, name: 'guitarrero', rooms: rooms.all.size, songs: songs.size } : { ok: false }));
@@ -39,8 +43,9 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     const n = (ips.get(ip) ?? 0) + 1;
     ips.set(ip, n);
     const conn = {
-      ip, room: null, player: null, cup: null, seat: null, week: null, solo: null, me: null, gone: false, count: 0, since: Date.now(),
+      ip, room: null, player: null, bench: null, cup: null, seat: null, week: null, solo: null, me: null, gone: false, count: 0, since: Date.now(),      // bench: a sala a que assiste; seat: o lugar no torneio
       send: m => { if (ws.readyState === 1 && ws.bufferedAmount < 1e5) ws.send(JSON.stringify(m)); },
+      free: () => ws.readyState === 1 && ws.bufferedAmount < 32e3,      // plateia: quem está lento espera a vez
       err: (code, text) => conn.send({ t: 'err', code, text }),
       close: () => ws.close(4000, 'outra conexão'),
     };
@@ -52,7 +57,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
     ws.on('message', async raw => {
       const now = Date.now();
       if (now - conn.since > 1000) { conn.since = now; conn.count = 0; }
-      if (++conn.count > RATE) return ws.close(4008, 'mensagens demais');
+      if (++conn.count > (conn.bench ? SEAT_RATE : RATE)) return ws.close(4008, 'mensagens demais');
       let m;
       try { m = JSON.parse(raw); } catch { return ws.close(4007, 'mensagem inválida'); }
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return ws.close(4007, 'mensagem inválida');
@@ -70,19 +75,22 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
         if (name.length < 2) return conn.err('nome', 'O nome precisa ter de 2 a 20 letras.');
         const v = Number.isInteger(m.v) && m.v > 0 ? m.v : 1;         // 2: sabe de 3 trilhas e da lista de salas; 3: de sala com mais de duas pessoas
         rooms.leave(conn);
-        return m.t === 'create' ? rooms.create(conn, name, pic, v, m.open === true) : m.id !== undefined ? rooms.meet(conn, name, pic, v, m.id) : rooms.join(conn, name, m.room, m.key, pic, v);
+        conn.wear = cleanWear(m.wear);
+        return m.t === 'create' ? rooms.create(conn, name, pic, v, m.open === true, m.part) : m.id !== undefined ? rooms.meet(conn, name, pic, v, m.id, m.part) : rooms.join(conn, name, m.room, m.key, pic, v, m.part);
       }
       case 'leave': return rooms.leave(conn);
       case 'rooms': if (now - (conn.listed ?? 0) >= 900) { conn.listed = now; conn.send({ t: 'rooms', list: rooms.waiting(conn) }); } return;
-      case 'top': return validSong(m) ? conn.send({ t: 'top', song: m.song, diff: m.diff, lanes: m.lanes, list: await db.top(m.song, m.diff, m.lanes) }) : undefined;
+      case 'watch': rooms.leave(conn); return rooms.watch(conn, m.room);      // assistir: sem nome, só o código
+      case 'top': return validSong(m) ? conn.send({ t: 'top', song: m.song, diff: m.diff, lanes: m.lanes, part: m.part, list: await db.top(board(m), m.diff, m.lanes) }) : undefined;
       case 'begin':                                   // partida solo que quer entrar no ranking
-        conn.solo = validSong(m) ? { song: m.song, diff: m.diff, lanes: m.lanes, at: now } : null;
+        conn.solo = validSong(m) ? { song: m.song, diff: m.diff, lanes: m.lanes, part: m.part, at: now } : null;
+        if (conn.solo?.part) conn.send({ t: 'begin', part: m.part });      // um servidor de antes disto não responde, e o aparelho não lhe manda o placar
         return;
       case 'score': {
         const s = conn.solo, name = cleanName(m.name);
         conn.solo = null;
         if (!s || name.length < 2 || m.failed || !validResult(m, s) || now - s.at < songs.get(s.song).length_ms - LEAD) return conn.err('placar', 'Esse placar não entrou no ranking.');
-        return conn.send({ t: 'rank', place: await db.save({ song: s.song, diff: s.diff, lanes: s.lanes, name, score: m.score, hits: m.hits, best: m.best }) });
+        return conn.send({ t: 'rank', place: await db.save({ song: board(s), diff: s.diff, lanes: s.lanes, name, score: m.score, hits: m.hits, best: m.best }) });
       }
       case 'ice': {                                   // só com duas pessoas na sala: a credencial custa
         const r = conn.room;

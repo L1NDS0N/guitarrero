@@ -11,7 +11,7 @@ import org.json.JSONObject;
  *  e onde se guarda. Fica em "life", "prize" e "last". Igual a web/js/vida.js.
  *  Na conta (#97) vão as conquistas, e com elas os adornos; números, histórico e estante são de cada aparelho. */
 final class LifeScreen {
-    private static final String[] TABS = {"Jornada", "Treino", "Conquistas", "Estante", "Rosto"}, SLOTS = {"aura", "pescoco", "orelha", "rosto", "cabeca"};
+    private static final String[] TABS = {"Jornada", "Treino", "Conquistas", "Estante", "Rosto"};
     private static final int[] RGB = {0xff28e650, 0xffff3232, 0xffffdc28, 0xff3c82ff, 0xffff911e, 0xffba46ff};
     private static final int SOFT = 0xcc2a1510, DIM = 0x332a1510, GOOD = 0xff2f7d32;
     static final float W = 600, UP_W = 428;          // largura da folha: deitada, em pé (uma coluna embaixo da outra)
@@ -32,7 +32,7 @@ final class LifeScreen {
     /** Os nomes de conquistas de outra pessoa, na ordem da página. */
     List<String> names(org.json.JSONArray ids) { List<String> l = new ArrayList<>(); String all = "" + ids; for (Prize.Mark m : table.marks) if (all.contains("\"" + m.id + "\"")) l.add(m.name); return l; }
     LifeScreen(Game g, Art a, Prize.Table table) {
-        this.g = g; this.a = a; this.table = table;
+        this.g = g; this.a = a; this.table = a.life = table;
         life = Life.read(g.host.load("life", "")); prize = Prize.read(g.host.load("prize", "")); last = Life.past(g.host.load("last", ""));
     }
     /** Conquistas de outro aparelho da mesma conta: valem aqui também, sem fragmentos, que ficam com quem ganhou. */
@@ -46,26 +46,10 @@ final class LifeScreen {
     private static String span(long ms) { long m = ms / 60000; return m < 60 ? m + " min" : m / 60 + " h " + m % 60 + " min"; }
     private static String ago(int d) { return d <= 0 ? "hoje" : d == 1 ? "ontem" : "há " + d + " dias"; }
 
-    /** O rosto com os adornos; a aura passa um pouco da moldura. */
-    void face(String pic, float x, float y, float size, List<String> wear) {
-        a.face(pic, x, y, size);
-        if (a.keeps == null || wear.isEmpty()) return;
-        JSONArray at = table.raw.optJSONObject("ancoras").optJSONArray(pic);
-        for (String slot : SLOTS) for (String id : wear) {
-            Prize.Worn w = table.worn(id);
-            if (w == null || !w.slot.equals(slot)) continue;
-            boolean aura = slot.equals("aura") || at == null;
-            float u = size / 100, k = aura ? 1 : (float) at.optDouble(2), half = 62.5f * u * k;
-            a.c.save();
-            a.c.translate(x + (aura ? 50 : (float) at.optDouble(0)) * u, y + (aura ? 50 : (float) at.optDouble(1)) * u);
-            if (!aura) a.c.rotate((float) at.optDouble(3));
-            a.keep(table.keeps.size() + table.worn.indexOf(w), -half, -half, half * 2);
-            a.c.restore();
-        }
-    }
+    JSONArray worn() { return prize.wear.isEmpty() ? null : new JSONArray(prize.wear); }       // para a sala: só as chaves
     void badge(float x, float y, float w) {                 // no menu: quem está jogando
         g.button(null, x, y, w, 46, false, false, () -> open(0));
-        face(g.pic, x + 4, y + 4, 38, prize.wear);
+        a.face(g.pic, x + 4, y + 4, 38, prize.wear);
         if (w > 60) a.text(a.fit(g.who(), 16, w - 56), x + 50, y + 23, 16, Art.INK, -1, false, false);
     }
     void open(int tab) { this.tab = tab; page = 0; shown = -1; g.go(Game.Screen.LIFE); }
@@ -115,7 +99,7 @@ final class LifeScreen {
         gains(x, ry - 6, lw, tall ? y + 306 : y + 289);
         if (!place.isEmpty()) { if (tall) a.text(place, vw / 2, y + UP_H - 66, 14, Art.RED, 0, false, false); else a.text(a.fit(place, 14, 130), x, y + 312, 14, Art.RED, -1, false, false); }
         if (tall) y += 252;
-        face(g.pic, rx, y + 58, 40, prize.wear);
+        a.face(g.pic, rx, y + 58, 40, prize.wear);
         a.text(a.fit(g.who(), 17, rw - 128), rx + 50, y + 78, 17, Art.INK, -1, false, false);
         long[][] lane = new long[6][2];
         for (int i = 0; i < 6; i++) for (int k = 0; k < 2; k++) lane[i][k] = sum.lane[i][k];
@@ -187,7 +171,7 @@ final class LifeScreen {
         boolean tall = g.upright();
         in = (tall ? UP_W : W) - 32;
         float x = (vw - in) / 2, y = g.card(in + 32, tall ? UP_H : 348, ""), step = (in + 4) / TABS.length, end = tall ? 96 : 130;
-        face(g.pic, x + 6, y + 18, 46, prize.wear);
+        a.face(g.pic, x + 6, y + 18, 46, prize.wear);
         g.button(g.who(), x + 66, y + 20, tall ? 138 : 220, 42, false, false, () -> g.host.ask("Seu nome", g.who(), Names.MAX, g::rename));
         g.button("Sortear", x + (tall ? 210 : 294), y + 20, tall ? 84 : 90, 42, false, false, () -> { String[] n = a.names.draw(g.who()); g.rename(n[0]); g.host.save("pic", g.pic = n[1]); });
         g.button("Pronto", x + in - end, y + 18, end, 46, true, true, g::toMenu);
@@ -313,7 +297,7 @@ final class LifeScreen {
             boolean open = prize.free(w);
             float wx = x + i % cols * step, y0 = y + i / cols * 52;
             g.button(null, wx + 1.5f, y0, step - 3, 46, prize.wear.contains(w.id), false, () -> { shown = k; if (prize.wear(table, w.id)) g.host.save("prize", prize.toString()); });
-            face(g.pic, wx + step / 2 - 17, y0 + 6, 34, java.util.Collections.singletonList(w.id));
+            a.face(g.pic, wx + step / 2 - 17, y0 + 6, 34, java.util.Collections.singletonList(w.id));
             if (!open) a.rect(wx + 1.5f, y0, step - 3, 46, 0xb8f3deab);
         }
         String s = "Toque num adorno para pôr ou tirar. Os apagados vêm com as conquistas.";

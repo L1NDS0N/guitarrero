@@ -49,8 +49,8 @@ final class CloudCheck {
         }
     }
     private static File vault(String n) { File f = new File(Check.out, n + "-conta.json"); f.delete(); Check.vault = f; return f; }
-    private static void options(Check.Phone p) { p.step(16); p.tap(300, 87 + Game.MAIN * p.g.optionsLine() + 15); must(p.g.screen == Game.Screen.OPTIONS, "opções: " + p.g.screen); p.step(16); }
-    private static void open(Check.Phone p) { options(p); p.tap(330, 324); must(p.g.screen == Game.Screen.CLOUD, "abrir Meu progresso: " + p.g.screen); p.step(16); }
+    private static void options(Check.Phone p) { Check.openOptions(p); p.step(16); }
+    private static void open(Check.Phone p) { options(p); Check.option(p, "cloud"); must(p.g.screen == Game.Screen.CLOUD, "abrir Meu progresso: " + p.g.screen); p.step(16); }
     private static void answer(Check.Phone p) throws Exception { p.until(() -> !p.g.cloud.asking, 16, "resposta: " + p.g.cloud.notice); }
 
     /** Servidor de mentira: o que o aparelho manda, e o que faz quando não há resposta. */
@@ -121,7 +121,7 @@ final class CloudCheck {
         prefs.put("hum", "0");                              // mudou e fechou antes de o jogo olhar: vale o que a pessoa fez
         Check.Phone q = new Check.Phone(800, prefs, null, true);
         q.step(16); must(q.g.cloud.on() && prefs.get("hum").equals("0"), "reabrir");
-        q.step(16); must(q.g.screen == Game.Screen.FOLK, "quem já tem conta lê uma vez que aparece na lista"); q.g.key(Game.Key.BACK); q.step(16); must(q.g.screen == Game.Screen.MENU, "o aviso não insiste");
+        q.step(16); must(q.g.screen == Game.Screen.PALS, "quem já tem conta lê uma vez que aparece na lista"); q.g.key(Game.Key.BACK); q.step(16); must(q.g.screen == Game.Screen.MENU, "o aviso não insiste");
         // Desligado por outro aparelho: sai da conta e fica com tudo
         reply[0] = "{\"err\":\"chave\"}"; code[0] = 403; prefs.put("strings", "0"); q.step(1100);
         q.until(() -> !q.g.cloud.on(), 16, "desligado de longe: " + q.g.cloud.said + q.g.cloud.dirty() + seen.subList(seen.size() - 2, seen.size()));

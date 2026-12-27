@@ -100,7 +100,7 @@ final class PalsCheck {
         Check.vault = new File(Check.out, "jogadores-sem-conta.json"); Check.vault.delete();
         Check.Phone p = new Check.Phone(vw, prefs, null, true);
         p.step(16); p.shot("jogadores-menu" + size);
-        p.tap(180, 30); must(p.g.screen == Game.Screen.PALS && p.g.net.me == null, "sem conta, a tela explica e o servidor não sabe de nada: " + p.g.screen); p.shot("jogadores-sem-conta" + size);
+        p.tap(vw - 54, 82); must(p.g.screen == Game.Screen.PALS && p.g.net.me == null, "sem conta, a tela explica e o servidor não sabe de nada: " + p.g.screen); p.shot("jogadores-sem-conta" + size);
         p.tap(c + 100, 55 + 210); must(p.g.screen == Game.Screen.CLOUD, "fazer a conta daqui: " + p.g.screen); back(p); must(p.g.screen == Game.Screen.PALS, "e voltar para cá");
         back(p); must(p.g.screen == Game.Screen.MENU, "voltar ao menu"); p.g.close();
 
@@ -110,7 +110,7 @@ final class PalsCheck {
         PalsScreen f = g.pals;
         p.step(16); p.step(16); must(g.screen == Game.Screen.PALS && g.net.me == null, "quem já tem conta lê o aviso antes de aparecer"); p.shot("jogadores-aviso" + size);
         back(p); p.step(16); must(g.screen == Game.Screen.MENU && g.net.me == null, "voltar sem escolher: fica fora, e o aviso não insiste");
-        p.tap(180, 30); p.tap(x + 100, 45 + 228);
+        p.tap(vw - 54, 82); p.tap(x + 100, 45 + 228);
         must(prefs.get("folk").equals("1") && g.net.me != null && !g.net.me.getBoolean("show") && g.net.me.getString("name").equals("Zé do Pífano") && g.net.me.getString("key").length() == 43, "ficar fora da lista já vai no cumprimento: " + g.net.me);
         p.shot("jogadores-chamando" + size);
         for (String k : prefs.values()) must(!k.contains(g.net.me.getString("key")), "a chave não vai para as preferências");
@@ -157,14 +157,14 @@ final class PalsCheck {
         // chat da sala: só aparece se o servidor sabe; durante a música, frases de um toque e balão
         say(p, Online.msg("papo-on", "on", true, "others", 0)); p.shot("conversa-ninguem" + size); say(p, Online.msg("papo-on", "on", true, "others", 1)); int hits = g.rules.misses;
         say(p, Online.msg("papo", "me", false, "n", 1, "name", "Maria Bonita", "pic", "cantora", "text", "Segura essa parte que ela é braba demais, viu?", "at", 1)); p.shot("conversa-balao" + size);
-        p.tap(60 + 30, 82 + 15); p.shot("conversa-frases" + size); p.tap(60 + 30, 82 + PapoScreen.QH + 5 + 17); must(!g.papos.touch(60 + 30, 82 + PapoScreen.QH + 5 + 17), "a frase fecha a lista");
-        // com a turma, o botão desce com o placar e as frases abrem por cima dele
+        p.tap(vw - 167, 169); p.shot("conversa-frases" + size); p.tap(vw - 144 + 30, 72 + 17); must(!g.papos.touch(vw - 144 + 30, 72 + 17), "a frase fecha a lista");
+        g.board.pins = true; g.board.size(vw, 360, 4); g.papos.touch(vw - 167, 169); p.step(16); p.shot("conversa-pinos" + size); g.papos.touch(vw - 167, 169); g.board.pins = false; g.board.size(vw, 360, 4); p.step(16);
+        // com a turma, o botão fica no lugar
         JSONArray eight = new JSONArray();
         Board.Mate[] crowd = new Board.Mate[8];
         for (int i = 0; i < 8; i++) { crowd[i] = new Board.Mate(); crowd[i].name = "Pessoa " + i; crowd[i].pic = "saci"; crowd[i].score = 900 * i; eight.put(who(i == 0 ? "eu" : "p" + i, "Pessoa " + i, i % 2 == 0 ? "saci" : "cantora").put("ready", i % 3 == 0).put("online", true).put("diff", 1).put("left", false).put("failed", false).put("score", 9000 - i * 700).put("pct", 90 - i).put("place", i + 1)); }
         g.board.mate.crowd = crowd; p.step(16); p.shot("conversa-turma" + size);
-        float low = 34 + 8 * Hud.ROW_H + 7;
-        must(!g.papos.touch(60 + 30, 82 + 15), "o botão não fica por cima do placar"); p.tap(60 + 30, low + 15); p.step(16); p.shot("conversa-turma-frases" + size); must(g.papos.touch(60 + 30, 34 + 17), "a frase, por cima do placar"); g.board.mate.crowd = null; p.step(16);
+        p.tap(vw - 167, 169); p.step(16); p.shot("conversa-turma-frases" + size); must(g.papos.touch(vw - 144 + 30, 72 + 17), "a frase, com a turma na tela"); g.board.mate.crowd = null; p.step(16);
         must(g.screen == Game.Screen.PLAY && g.rules.misses == hits, "falar não erra nota");
         say(p, dared.put("song", "coco-do-lobisomem")); must(g.screen == Game.Screen.PLAY && f.calling(), "convite não interrompe a música"); f.refuse();
         say(p, Online.msg("result", "tie", false, "more", false, "total", JSONObject.NULL, "mode", "desafio", "winner", "Maria Bonita", "you", 0, "won", false, "failed", false, "team", 0,
@@ -224,7 +224,7 @@ final class PalsCheck {
         say(p, Online.msg("go", "at", System.currentTimeMillis() + 200)); p.until(() -> g.screen == Game.Screen.PLAY, 16, "largar o desafio");
         p.tap(220, 200); for (int i = 0; i < 500; i++) p.step(33);
         say(p, Online.msg("papo-on", "on", true, "others", 1)); say(p, Online.msg("papo", "me", false, "n", 1, "name", "Maria Bonita", "pic", "cantora", "text", "Segura essa parte que ela é braba demais, viu?", "at", 1)); p.shot("conversa-balao" + size);
-        p.tap(5 + 30, 275 + 48 + 15); p.shot("conversa-frases" + size); must(g.papos.touch(5 + 100, 275 - 114 + 38 + 17), "a quarta frase, na segunda linha"); must(!g.papos.touch(5 + 100, 275 - 114 + 38 + 17), "a frase fecha a lista");
+        p.tap(440 - 30, 354); p.shot("conversa-frases" + size); must(g.papos.touch(288 + 100, 100 + 38 + 17), "a quarta frase, na segunda linha"); must(!g.papos.touch(288 + 100, 100 + 38 + 17), "a frase fecha a lista");
         say(p, Online.msg("result", "tie", false, "more", false, "total", JSONObject.NULL, "mode", "desafio", "winner", "Maria Bonita", "you", 0, "won", false, "failed", false, "team", 0,
             "players", new JSONArray("[{\"name\":\"Zé do Pífano\",\"pic\":\"vo\",\"left\":false,\"score\":4200,\"pct\":80,\"failed\":false},{\"name\":\"Maria Bonita\",\"pic\":\"cantora\",\"left\":false,\"score\":5200,\"pct\":88,\"failed\":false}]")));
         say(p, room); must(g.screen == Game.Screen.END, "resultado"); shot(p, "jogadores-resultado" + size);
@@ -269,7 +269,7 @@ final class PalsCheck {
             } else { a.tap(400 + 80, 50 + 210); must(a.g.screen == Game.Screen.ROOM, "revanche: " + a.g.screen); b.tap(400 + 80, 50 + 210); }
             both(two, () -> a.g.screen == Game.Screen.PLAY && b.g.screen == Game.Screen.PLAY, "largar o desafio");
             both(two, () -> a.g.papos.papo.others == 1 && b.g.papos.papo.others == 1, "chat da sala");
-            if (k == 0) { while (a.g.rules.now < 500) { for (Check.Phone p : two) p.step(16); Thread.sleep(16); } a.tap(60 + 30, 82 + 15); a.tap(60 + 30, 82 + PapoScreen.QH + 5 + 17); both(two, () -> b.g.papos.papo.news == 1 && b.g.papos.papo.list.get(0).optString("text").equals("Boa!"), "frase durante a música"); b.shot("online-balao"); }
+            if (k == 0) { while (a.g.rules.now < 500) { for (Check.Phone p : two) p.step(16); Thread.sleep(16); } a.tap(a.g.width() - 167, 169); a.tap(a.g.width() - 144 + 30, 72 + 17); both(two, () -> b.g.papos.papo.news == 1 && b.g.papos.papo.list.get(0).optString("text").equals("Boa!"), "frase durante a música"); b.shot("online-balao"); }
             if (k == 1) { for (int i = 0; i < 2; i++) { a.g.key(Game.Key.BACK); a.step(16); } break; }       // a segunda só até começar
             must(a.g.rules.powers == null || a.g.rules.powers.isEmpty(), "sem feitiço");
             long last = System.nanoTime(), end = last + 70_000_000_000L;
@@ -278,7 +278,7 @@ final class PalsCheck {
         }
         must(a.g.screen == Game.Screen.MENU, "sair do desafio: " + a.g.screen); both(two, () -> b.g.screen == Game.Screen.END, "quem fica vê o resultado"); b.g.key(Game.Key.BACK); b.step(16);
         // some da lista, sai do aplicativo, bloqueia
-        a.tap(180, 30); both(two, () -> fa.list != null && fa.list.size() == 1, "de volta à lista"); a.tap(400 - 184, 6 + 47 + 80); both(two, () -> fa.who != null && fa.who.optInt("games") >= 1, "vitórias contadas: " + fa.who);
+        a.tap(a.g.width() - 54, 82); both(two, () -> fa.list != null && fa.list.size() == 1, "de volta à lista"); a.tap(400 - 184, 6 + 47 + 80); both(two, () -> fa.who != null && fa.who.optInt("games") >= 1, "vitórias contadas: " + fa.who);
         b.g.pause(); a.g.key(Game.Key.BACK); a.step(16);
         a.until(() -> fa.list != null && fa.list.isEmpty(), 60, "quem sai do aplicativo sai da lista");
         both(two, () -> fb.id != null && fa.list.size() == 1, "e volta com ele");

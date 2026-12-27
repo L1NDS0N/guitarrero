@@ -6,9 +6,9 @@ import { addParts, flat, partOf, partsOf, redo, redoChords, redoLift, stale, und
 const OF = { guitarra: 'da guitarra', baixo: 'do baixo', bateria: 'da bateria', teclado: 'do teclado', voz: 'da voz' }, THE = { guitarra: 'a guitarra mais alta', baixo: 'o baixo mais alto', bateria: 'a bateria mais alta', teclado: 'o teclado mais alto', voz: 'a voz mais alta' };
 const DOING = { 'as notas': ['Refazendo as notas', 'ficam as de antes'], 'os acordes': ['Refazendo os acordes', 'ficam os de antes'], 'o som': ['Separando os instrumentos', 'a música toca como antes'] };
 const ASK = {
-  refazer: ['Refazer', k => `O jogo escuta a música de novo e troca as notas ${OF[k]} nas quatro dificuldades. Os recordes ${OF[k]} nesta música são apagados, porque com outras notas os pontos não se comparam. Os acordes também são refeitos, menos os que você corrigiu, e as notas de agora ficam guardadas para voltar.`],
+  refazer: ['Refazer', k => `O jogo escuta a música de novo e troca as notas ${OF[k]} nas quatro dificuldades. Os recordes ${OF[k]} nesta música são apagados, porque com outras notas os pontos não se comparam. Os acordes também são refeitos, menos os que você corrigiu; a letra e as batidas que você acertou ficam, e as notas de agora ficam guardadas para voltar.`],
   fazer: ['Fazer', (k, now) => `O jogo escuta a música de novo e escreve as notas ${OF[k]}. As notas ${OF[now]} e os recordes delas ficam guardados: dá para trocar de instrumento quando quiser.`],
-  voltar: ['Voltar', () => 'As notas de antes voltam, e as de agora ficam guardadas no lugar delas. Os recordes desta música são apagados, porque com outras notas os pontos não se comparam.'],
+  voltar: ['Voltar', () => 'As notas de antes voltam, com os acordes, a letra e as batidas de então, e as de agora ficam guardadas no lugar delas. Os recordes desta música são apagados, porque com outras notas os pontos não se comparam.'],
 };
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 

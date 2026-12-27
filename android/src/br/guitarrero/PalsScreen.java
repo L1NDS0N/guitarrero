@@ -156,7 +156,7 @@ final class PalsScreen {
 
     /* ---------------------------------------------- desenho */
 
-    void badge(float x, float y, float w) { int n = data.id == null ? 0 : data.news(); g.button(n > 0 && w > 80 ? "Jogadores (" + n + ")" : "Jogadores", x, y, w, 46, n > 0, false, this::open); }
+    void badge(float x, float y, float w, float h) { int n = data.id == null ? 0 : data.news(); g.plate(n > 0 && w > 80 ? "Jogadores (" + n + ")" : "Jogadores", x, y, w, h, n > 0, this::open); }
 
     private float text(String s, float x, float y, float size, float w, int ink, int max) {
         List<String> l = Speech.fold(a, s, size, w);

@@ -182,3 +182,21 @@ test('plateia: quem chega depois assiste, recebe os placares, e quem joga, não'
   a.say({ t: 'cup-again' }); await c.see(p => p.cup.phase === 'aberto'); await enter(c, a.cup.code); assert.strictEqual(c.cup.you, 2);
   await srv.close();
 });
+
+test('partida de torneio: a esteira da outra pessoa vale em toda fase, e a plateia das salas e os memes, não', async () => {
+  const srv = await stage(), all = await circle(srv, 4, () => null), next = p => p.see(q => q.go && !q.done);
+  all[0].say({ t: 'cup-go' });
+  for (const phase of [0, 1]) {
+    const on = []; for (const p of all) if (!p.out) { await next(p); on.push(p); }
+    const a = on[0], b = on.find(p => p !== a && p.room.room === a.room.room);
+    for (const p of [a, b]) p.say({ t: 'stands', on: true });
+    a.say({ t: 'view', on: true, n: 0 });
+    await b.see(q => q.box.some(m => m.t === 'stands' && m.view === true && m.open === false));
+    const spy = await player(srv, 'Curioso'); spy.say({ t: 'watch', room: a.room.room }); await said(spy, /plateia/i);
+    a.say({ t: 'meme', f: 'galo.mp3', title: 'Galo' }); await wait(30); assert(!b.box.some(m => m.t === 'meme'), `meme na fase ${phase}`);
+    for (const p of on) { p.box.length = 0; p.go = 0; p.end(p.name === 'G0' ? 9 : p.name === 'G1' ? 8 : p.name === 'G2' ? 7 : 6); }
+    if (!phase) for (const p of on) { await p.see(q => q.results.length); p.out = !p.results.at(-1).won; }
+  }
+  await over(all[0]);
+  await srv.close();
+});

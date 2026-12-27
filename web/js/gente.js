@@ -15,21 +15,21 @@ export class Gente {
     this.#ui = ui;
     $('#abrir-gente').hidden = false;
     $('#abrir-gente').onclick = () => this.open();
-    $('#gente-lista-aba').onclick = () => this.go('lista'); $('#gente-amigos-aba').onclick = () => this.go('amigos');
-    $('#gente-voltar').onclick = () => (this.#alone && this.#view === 'perfil' || this.#view === 'lista' || this.#view === 'amigos' || !this.data.id ? $('#gente').close() : this.go(this.#view === 'conversa' && this.data.who ? 'perfil' : this.#tab));
-    $('#gente').addEventListener('close', () => { clearInterval(this.#look); this.#alone = false; this.data.talk = null; this.#say(''); });
-    $('#gente').addEventListener('cancel', e => { if (this.#view === 'conversa' || this.#view === 'perfil' && !this.#alone) { e.preventDefault(); $('#gente-voltar').click(); } });
-    $('#gente-conta').onclick = () => { $('#gente').close(); $('#abrir-nuvem').click(); };
-    $('#gente-aparecer').onclick = () => this.#agree(true); $('#gente-esconder').onclick = () => this.#agree(false);
-    $('#gente-mostra').onclick = () => ui.net.send({ t: 'me-set', show: !this.data.show }); $('#gente-chat').onclick = () => ui.net.send({ t: 'me-set', chat: !this.data.chat });
-    $('#gente-escreve').onsubmit = e => { e.preventDefault(); this.#write(); };
+    $('#jogadores-lista-aba').onclick = () => this.go('lista'); $('#jogadores-amigos-aba').onclick = () => this.go('amigos');
+    $('#jogadores-voltar').onclick = () => (this.#alone && this.#view === 'perfil' || this.#view === 'lista' || this.#view === 'amigos' || !this.data.id ? $('#jogadores').close() : this.go(this.#view === 'conversa' && this.data.who ? 'perfil' : this.#tab));
+    $('#jogadores').addEventListener('close', () => { clearInterval(this.#look); this.#alone = false; this.data.talk = null; this.#say(''); });
+    $('#jogadores').addEventListener('cancel', e => { if (this.#view === 'conversa' || this.#view === 'perfil' && !this.#alone) { e.preventDefault(); $('#jogadores-voltar').click(); } });
+    $('#jogadores-conta').onclick = () => { $('#jogadores').close(); $('#abrir-nuvem').click(); };
+    $('#jogadores-aparecer').onclick = () => this.#agree(true); $('#jogadores-esconder').onclick = () => this.#agree(false);
+    $('#jogadores-mostra').onclick = () => ui.net.send({ t: 'me-set', show: !this.data.show }); $('#jogadores-chat').onclick = () => ui.net.send({ t: 'me-set', chat: !this.data.chat });
+    $('#jogadores-escreve').onsubmit = e => { e.preventDefault(); this.#write(); };
     $('#chamado-sim').onclick = () => { const d = this.data.dare; ui.wake(); $('#chamado').close('sim'); if (d) ui.net.send({ t: 'dare-back', id: d.id, on: true }); };
     $('#chamado-nao').onclick = () => $('#chamado').close('');
     $('#chamado').addEventListener('close', () => { const d = this.data.dare; if (d && $('#chamado').returnValue !== 'sim') { this.data.dare = null; ui.net.send({ t: 'dare-back', id: d.id, on: false }); } });
     setInterval(() => this.#tick(), 500);
     this.badge();
   }
-  get open_() { return $('#gente').open; }
+  get open_() { return $('#jogadores').open; }
 
   /* ---------------------------------------------- conta e conexão */
 
@@ -51,7 +51,7 @@ export class Gente {
   #agree(show) { const { opt, store } = this.#ui; opt.folk = true; this.#want = { show }; store(); this.#sent = ''; this.same(); this.#say('Chamando o servidor... Se ele estava dormindo, leva até um minuto.'); this.draw(); }
   lost() {
     const w = this.data.talk?.wait[0];
-    if (w) $('#gente-texto').value ||= w.text;
+    if (w) $('#jogadores-texto').value ||= w.text;
     this.data.clear(); this.badge(); clearTimeout(this.#retry); if (this.open_) { this.#view = this.#tab; this.#say('Sem conexão com o servidor. Tentando de novo...'); this.draw(); } if (this.hello()) this.#retry = setTimeout(() => { if (!document.hidden) this.#ui.net.connect(); else addEventListener('visibilitychange', () => this.#ui.net.connect(), { once: true }); }, 8000 + Math.random() * 8000);
   }
 
@@ -61,7 +61,7 @@ export class Gente {
     if (this.data.id && on !== this.#busy) { this.#busy = on; this.#ui.net.send({ t: 'busy', on }); }
     if (!on && this.data.dare) this.#invite();
   }
-  open() { this.#ui.net.connect(); this.same(); if (!this.open_) $('#gente').showModal(); this.go(this.data.news && this.data.id ? 'amigos' : 'lista'); }
+  open() { this.#ui.net.connect(); this.same(); if (!this.open_) $('#jogadores').showModal(); this.go(this.data.news && this.data.id ? 'amigos' : 'lista'); }
   go(view, id) {
     const { net } = this.#ui;
     this.#view = view; this.#sure = null; this.#say('');
@@ -75,16 +75,16 @@ export class Gente {
       if (view === 'conversa') net.send({ t: 'chat', id });
     }
     this.draw();
-    if (view === 'perfil' || view === 'conversa') $('#gente-voltar').focus({ preventScroll: true });
+    if (view === 'perfil' || view === 'conversa') $('#jogadores-voltar').focus({ preventScroll: true });
   }
   /** O perfil de alguém da sala ou do resultado. */
-  see(id) { if (!this.open_) { $('#gente').showModal(); this.#alone = true; } this.go('perfil', id); }
+  see(id) { if (!this.open_) { $('#jogadores').showModal(); this.#alone = true; } this.go('perfil', id); }
 
   /* ---------------------------------------------- do servidor */
 
   got(m) {
     const { net } = this.#ui, f = this.data, back = m.t === 'said' && m.err && f.talk?.wait.find(w => w.c === m.c), text = f.got(m, performance.now());
-    if (back) $('#gente-texto').value ||= back.text;           // não saiu: volta para onde foi escrita
+    if (back) $('#jogadores-texto').value ||= back.text;           // não saiu: volta para onde foi escrita
     if (m.t === 'me') {
       if (m.id) {
         if (this.#want && this.#want.show !== m.show) net.send({ t: 'me-set', ...this.#want });       // já tinha perfil de outro aparelho: vale o que escolheu agora
@@ -101,7 +101,7 @@ export class Gente {
   }
   err(m) { if (this.open_) { this.#say(m.text); this.draw(); } }
   badge() { const n = this.data.id ? this.data.news : 0, b = $('#abrir-gente'); b.textContent = n ? `Jogadores (${n})` : 'Jogadores'; b.setAttribute('aria-label', n ? `Jogadores: ${n} ${n === 1 ? 'novidade' : 'novidades'}` : 'Jogadores'); }
-  #say(t) { this.#said = t; $('#gente-aviso').textContent = t; }
+  #say(t) { this.#said = t; $('#jogadores-aviso').textContent = t; }
 
   #invite() {
     const d = this.data.dare, box = $('#chamado');
@@ -131,41 +131,41 @@ export class Gente {
     return el('li', p.news || p.state === 'asks' ? 'novo' : '', b);
   }
   draw() {
-    const { data: f } = this, { opt, cloud, net } = this.#ui, has = !!cloud()?.key, v = !has ? 'fora' : !opt.folk ? 'aviso' : !f.id ? 'chama' : this.#view, see = (id, on) => { $(id).hidden = !on; }, box = $('#gente');
-    const held = document.activeElement?.closest?.('#gente [data-id]')?.dataset.id;
-    see('#gente-fora', v === 'fora'); see('#gente-novo', v === 'aviso');
-    see('#gente-abas', v === 'lista' || v === 'amigos');
-    $('#gente-lista-aba').setAttribute('aria-pressed', v === 'lista'); $('#gente-amigos-aba').setAttribute('aria-pressed', v === 'amigos');
-    $('#gente-amigos-aba').textContent = f.news ? `Amigos (${f.news})` : 'Amigos';
-    see('#gente-lista', v === 'lista'); see('#gente-amigos', v === 'amigos'); see('#gente-perfil', v === 'perfil'); see('#gente-conversa', v === 'conversa'); see('#gente-pe', v === 'lista' || v === 'amigos');
+    const { data: f } = this, { opt, cloud, net } = this.#ui, has = !!cloud()?.key, v = !has ? 'fora' : !opt.folk ? 'aviso' : !f.id ? 'chama' : this.#view, see = (id, on) => { $(id).hidden = !on; }, box = $('#jogadores');
+    const held = document.activeElement?.closest?.('#jogadores [data-id]')?.dataset.id;
+    see('#jogadores-fora', v === 'fora'); see('#jogadores-novo', v === 'aviso');
+    see('#jogadores-abas', v === 'lista' || v === 'amigos');
+    $('#jogadores-lista-aba').setAttribute('aria-pressed', v === 'lista'); $('#jogadores-amigos-aba').setAttribute('aria-pressed', v === 'amigos');
+    $('#jogadores-amigos-aba').textContent = f.news ? `Amigos (${f.news})` : 'Amigos';
+    see('#jogadores-lista', v === 'lista'); see('#jogadores-amigos', v === 'amigos'); see('#jogadores-perfil', v === 'perfil'); see('#jogadores-conversa', v === 'conversa'); see('#jogadores-pe', v === 'lista' || v === 'amigos');
     box.dataset.vista = v;
-    $('#gente-titulo').textContent = v === 'conversa' && f.talk ? f.talk.name : v === 'perfil' && f.who ? f.who.name : 'Jogadores';
-    $('#gente-voltar').textContent = v === 'conversa' || v === 'perfil' && !this.#alone ? 'Voltar' : 'Fechar';
+    $('#jogadores-titulo').textContent = v === 'conversa' && f.talk ? f.talk.name : v === 'perfil' && f.who ? f.who.name : 'Jogadores';
+    $('#jogadores-voltar').textContent = v === 'conversa' || v === 'perfil' && !this.#alone ? 'Voltar' : 'Fechar';
     if (v === 'chama' && !this.#said) this.#say('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
-    for (const [id, on] of [['#gente-mostra', f.show], ['#gente-chat', f.chat]]) { $(id).setAttribute('aria-checked', on); $(`${id} b`).textContent = on ? 'Ligado' : 'Desligado'; }
+    for (const [id, on] of [['#jogadores-mostra', f.show], ['#jogadores-chat', f.chat]]) { $(id).setAttribute('aria-checked', on); $(`${id} b`).textContent = on ? 'Ligado' : 'Desligado'; }
     if (v === 'lista') {
-      $('#gente-quantos').textContent = f.list ? people(f.total, f.show) : 'Procurando...';
-      $('#gente-todos').replaceChildren(...(f.list ?? []).map(p => this.#row(p, line(p), () => this.go('perfil', p.id))));
-      see('#gente-mais', f.list && f.total > f.list.length); $('#gente-mais').onclick = () => { clearInterval(this.#look); net.send({ t: 'people', at: f.list.length }); };
+      $('#jogadores-quantos').textContent = f.list ? people(f.total, f.show) : 'Procurando...';
+      $('#jogadores-todos').replaceChildren(...(f.list ?? []).map(p => this.#row(p, line(p), () => this.go('perfil', p.id))));
+      see('#jogadores-mais', f.list && f.total > f.list.length); $('#jogadores-mais').onclick = () => { clearInterval(this.#look); net.send({ t: 'people', at: f.list.length }); };
     }
     if (v === 'amigos') {
-      $('#gente-nenhum').textContent = f.friends.length ? '' : 'Ninguém ainda. Abra o perfil de quem está jogando e toque em Adicionar amigo.';
-      $('#gente-lista-amigos').replaceChildren(...f.friends.map(p => this.#row(p, pal(p), () => this.go('perfil', p.id))));
-      see('#gente-bloqueados', f.blocked.length);
-      $('#gente-lista-bloqueados').replaceChildren(...f.blocked.map(p => { const b = el('button', '', 'Desbloquear'); b.type = 'button'; b.setAttribute('aria-label', `Desbloquear ${p.name}`); b.onclick = () => net.send({ t: 'block', id: p.id, on: false }); return el('li', '', perfil.wear(el('span'), p.pic), el('span', 'nome', p.name), b); }));
+      $('#jogadores-nenhum').textContent = f.friends.length ? '' : 'Ninguém ainda. Abra o perfil de quem está jogando e toque em Adicionar amigo.';
+      $('#jogadores-lista-amigos').replaceChildren(...f.friends.map(p => this.#row(p, pal(p), () => this.go('perfil', p.id))));
+      see('#jogadores-bloqueados', f.blocked.length);
+      $('#jogadores-lista-bloqueados').replaceChildren(...f.blocked.map(p => { const b = el('button', '', 'Desbloquear'); b.type = 'button'; b.setAttribute('aria-label', `Desbloquear ${p.name}`); b.onclick = () => net.send({ t: 'block', id: p.id, on: false }); return el('li', '', perfil.wear(el('span'), p.pic), el('span', 'nome', p.name), b); }));
     }
     if (v === 'perfil') this.#profile();
     if (v === 'conversa') this.#talk();
     if (held) box.querySelector(`[data-id="${held}"]`)?.focus({ preventScroll: true });
   }
   #profile() {
-    const { net, cat, opt, vida, wake } = this.#ui, w = this.data.who, box = $('#gente-perfil'), button = (text, go, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; return b; };
+    const { net, cat, opt, vida, wake } = this.#ui, w = this.data.who, box = $('#jogadores-perfil'), button = (text, go, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; return b; };
     if (!w) return box.replaceChildren(this.#said ? '' : 'Buscando...');
     const house = cat.songs.filter(s => !s.own), kids = [], p = this.#pick ??= { song: (this.#ui.song() ?? house[0]).id, diff: opt.diff, lanes: opt.lanes };
     kids.push(el('div', 'quem', vida.face(72, w.pic, []), el('div', '', el('b', '', status(w)), el('span', '', record(w)))));
     if (!w.blocked) {
       const can = w.online && !w.busy && !this.data.mine, dare = button('Desafiar', () => { wake(); this.#say(''); net.send({ t: 'dare', id: w.id, ...p }); }, 'principal'), row = (list, key, name) => { const d = el('div', 'opcoes', ...list.map(([v, t]) => { const b = button(String(t), () => { p[key] = v; this.draw(); }); b.setAttribute('aria-pressed', p[key] === v); return b; })); d.setAttribute('role', 'group'); d.setAttribute('aria-label', name); return d; };
-      dare.id = 'gente-desafiar'; dare.disabled = !can;
+      dare.id = 'jogadores-desafiar'; dare.disabled = !can;
       if (w.online) {
         const pick = el('select'); pick.append(...house.map(s => new Option(s.title, s.id))); pick.value = p.song; pick.setAttribute('aria-label', 'Música do desafio'); pick.onchange = () => { p.song = pick.value; };
         const set = el('div', 'desafio', el('h3', '', 'Desafio por pontos'), el('small', '', 'Mesma música e mesma dificuldade, sem feitiço. Ganha quem fizer mais pontos.'), ...house.length > 1 ? [pick] : [], row(cat.difficulties.map((d, i) => [i, d]), 'diff', 'Dificuldade'), row(LANES.map(l => [l, `${l} notas`]), 'lanes', 'Notas'), dare);
@@ -173,8 +173,8 @@ export class Gente {
         kids.push(set);
       }
       const acts = el('div', 'botoes');
-      if (w.friend === 'yes') { const t = button('Conversar', () => this.go('conversa', w.id)); t.id = 'gente-conversar'; acts.append(t, this.#twice('amigo', friendButton('yes'), () => net.send({ t: 'friend', id: w.id, on: false }))); }
-      else { const b = button(friendButton(w.friend), () => net.send({ t: 'friend', id: w.id, on: w.friend !== 'asked' })); b.id = 'gente-amizade'; acts.append(b); if (w.friend === 'asks') acts.append(button('Recusar', () => net.send({ t: 'friend', id: w.id, on: false }))); }
+      if (w.friend === 'yes') { const t = button('Conversar', () => this.go('conversa', w.id)); t.id = 'jogadores-conversar'; acts.append(t, this.#twice('amigo', friendButton('yes'), () => net.send({ t: 'friend', id: w.id, on: false }))); }
+      else { const b = button(friendButton(w.friend), () => net.send({ t: 'friend', id: w.id, on: w.friend !== 'asked' })); b.id = 'jogadores-amizade'; acts.append(b); if (w.friend === 'asks') acts.append(button('Recusar', () => net.send({ t: 'friend', id: w.id, on: false }))); }
       kids.push(acts);
     }
     if (w.best.length) kids.push(el('h3', '', 'Recordes nas músicas do jogo'), el('table', '', ...w.best.map(b => el('tr', '', el('th', '', cat.songs.find(s => s.id === b.song)?.title ?? '', el('small', '', `${cat.difficulties[b.diff]}, ${b.lanes} notas`)), el('td', '', `${num(b.score)} pontos`)))));
@@ -188,25 +188,25 @@ export class Gente {
     box.replaceChildren(...kids);
     this.#wait();
   }
-  #wait() { const e = $('#gente-perfil .espera'), m = this.data.mine; if (e && m) e.textContent = `Esperando ${m.name} responder: ${secs(m.until - performance.now())}`; else if (m && !e && this.#view === 'perfil' && this.data.who?.online) this.#profile(); }
+  #wait() { const e = $('#jogadores-perfil .espera'), m = this.data.mine; if (e && m) e.textContent = `Esperando ${m.name} responder: ${secs(m.until - performance.now())}`; else if (m && !e && this.#view === 'perfil' && this.data.who?.online) this.#profile(); }
   #talk() {
-    const t = this.data.talk, log = $('#gente-falas');
-    $('#gente-escreve').hidden = !t || t.off || !this.data.chat;
+    const t = this.data.talk, log = $('#jogadores-falas');
+    $('#jogadores-escreve').hidden = !t || t.off || !this.data.chat;
     if (!t) return log.replaceChildren(...this.#said ? [] : [el('li', 'vazio', 'Abrindo a conversa...')]);
     const end = log.scrollHeight - log.scrollTop - log.clientHeight < 40 || log.dataset.id !== t.id;
     log.dataset.id = t.id;
     log.replaceChildren(...t.list.map(m => el('li', m.me ? 'eu' : '', el('span', '', m.text), el('small', '', `${m.me ? 'Você' : t.name}, ${when(m.at)}`))), ...t.wait.map(w => el('li', 'eu indo', el('span', '', w.text), el('small', '', 'Enviando...'))));
     if (!t.list.length && !t.wait.length) log.append(el('li', 'vazio', 'Nenhuma mensagem. Diga oi!'));
-    $('#gente-prazo').textContent = !this.data.chat ? 'Seu chat está desligado.' : t.off ? `${t.name} desligou o chat.` : `Cada mensagem some ${DAYS} dias depois de enviada. Conversa denunciada pode ser lida por quem cuida do jogo e fica guardada por 30 dias.`;
+    $('#jogadores-prazo').textContent = !this.data.chat ? 'Seu chat está desligado.' : t.off ? `${t.name} desligou o chat.` : `Cada mensagem some ${DAYS} dias depois de enviada. Conversa denunciada pode ser lida por quem cuida do jogo e fica guardada por 30 dias.`;
     if (end) log.scrollTop = log.scrollHeight;
   }
   #write() {
-    const box = $('#gente-texto'), text = [...box.value.trim()].slice(0, LETTERS).join(''), t = this.data.talk;
+    const box = $('#jogadores-texto'), text = [...box.value.trim()].slice(0, LETTERS).join(''), t = this.data.talk;
     if (!text || !t) return;
     if (!this.#ui.net.open) return this.#say('Sem conexão agora. Sua mensagem continua escrita aqui.');
     this.#say(''); box.value = '';
     this.data.write(text, ++this.#c);
     this.#ui.net.send({ t: 'say', id: t.id, text, c: this.#c });
-    this.draw(); $('#gente-falas').scrollTop = $('#gente-falas').scrollHeight; box.focus();
+    this.draw(); $('#jogadores-falas').scrollTop = $('#jogadores-falas').scrollHeight; box.focus();
   }
 }

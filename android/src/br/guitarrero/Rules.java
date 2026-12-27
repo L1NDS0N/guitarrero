@@ -34,6 +34,7 @@ final class Rules {
         final int ms, flags;
         int sus, mask, worth;                               // worth: quantas notas vale; 0, as da máscara
         int off;                                            // ms do aperto fora da hora, na acertada
+        int i;                                              // lugar na lista
         int st;                                             // 0 na esteira, 1 acertada, 2 perdida, 3 apertada, falta arrastar
         int[] pull;                                         // para onde arrastar, esquerdo e direito (Thumbs)
         boolean soft;                                       // não arrastar não custa nada
@@ -72,6 +73,8 @@ final class Rules {
     long score;
     double frac, rock = ROCK_MAX / 2.0, sp, now, missFlash, spFlash;
     boolean spOn, phraseOk = true;
+    Tape tape;                                              // quem anota os eventos para a plateia
+    private boolean replay;                                 // esta é a partida refeita por eles
     final double[] fresh, flame;
     final Note[] hold;
     final int[] cord;                                       // o que aconteceu por último em cada corda (Cords) e quando
@@ -90,6 +93,7 @@ final class Rules {
         this.notes = notes; this.diff = diff; this.lanes = lanes; this.auto = auto; this.on = on;
         fresh = new double[lanes]; flame = new double[lanes]; hold = new Note[lanes]; cord = new int[lanes]; cordAt = new double[lanes];
         java.util.Arrays.fill(fresh, -1);
+        for (int i = 0; i < notes.length; i++) notes[i].i = i;
     }
 
     /** Seguidas para cada dobra: 10, 30, 70, 150, 310... Cada uma pede o dobro da anterior, sem teto. */
@@ -121,7 +125,10 @@ final class Rules {
         hold[l] = null;
     }
 
+    private void note(int kind, int v) { if (tape != null) tape.add(now, kind, v); }
+
     private void hit(Note n) {
+        note(Tape.HIT, n.i);
         double t = -1e9;
         if (n.st == 3) t = n.at; else if (n.got >= 0) t = n.tie > 0 ? n.got : Math.max(n.got, n.ms); else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) t = Math.max(t, fresh[l]);
         n.off = (int) Math.round(t - n.ms);                 // quanto o aperto saiu da hora; só para o resumo (Life)
@@ -149,12 +156,14 @@ final class Rules {
         rock(spOn ? 24 : 11);
         on.hit();
         if ((n.flags & SP_END) != 0) {
-            if (phraseOk && duel) { if (powers.size() < 3) powers.add(POWERS[(int) (Math.random() * 3)]); spFlash = 500; }
+            if (phraseOk && duel) { if (powers.size() < 3 && !replay) got((int) (Math.random() * 3)); spFlash = 500; }
             else if (phraseOk) { sp = Math.min(SP_MAX, sp + SP_MAX / 4.0); spFlash = 500; }
             phraseOk = true;
         }
         if (up && level > 2) on.phrase("combo");
     }
+
+    private void got(int k) { note(Tape.GOT, k); powers.add(POWERS[k]); }
 
     /** Apertou os dois: falta arrastar. */
     private void arm(Note n) {
@@ -185,10 +194,10 @@ final class Rules {
         }
         if (ok) {
             armed = null; pulled = t; java.util.Arrays.fill(swiped, false);
-            if (!n.soft) late(n);
-            else { if (diff < 2) sp = Math.min(SP_MAX, sp + SP_MAX / 16.0); fly(n, true); }      // no Difícil e no Expert é só enfeite, para o ranking não dar vantagem a quem toca na tela
+            if (!n.soft) late(n); else soft(n);
         } else if (bad && !stick || t - n.at > (stick ? Thumbs.AIM : DRAG)) { armed = null; java.util.Arrays.fill(swiped, false); if (!n.soft) slip(n); }
     }
+    private void soft(Note n) { note(Tape.SOFT, n.i); if (diff < 2) sp = Math.min(SP_MAX, sp + SP_MAX / 16.0); fly(n, true); }      // no Difícil e no Expert é só enfeite, para o ranking não dar vantagem a quem toca na tela
     /** Valeu só agora, no fim do gesto: a nota longa conta desde o aperto. */
     private void late(Note n) { hit(n); if (n.sus > 0) frac += Math.max(0, Math.min(now, n.ms + n.sus) - n.at) * 50 * mult(); }
     /** Na mão. Slide: chega quem arrasta até o vizinho com o mesmo dedo. Hammer-on: a primeira segurada até perto da segunda, que se bate. Pull-off: solta só a primeira, na hora da segunda. Quem solta antes perde a segunda, na hora dela. */
@@ -204,7 +213,7 @@ final class Rules {
         int l = Thumbs.source(g);
         cord[l] = Cords.LIMP; cordAt[l] = t;
     }
-    private void slip(Note n) { miss(n); missFlash = 0; slipFlash = 420; if (n.pull != null) fly(n, false); }
+    private void slip(Note n) { miss(n, Tape.SLIP); missFlash = 0; slipFlash = 420; if (n.pull != null) fly(n, false); }
     private void fly(Note n, boolean ok) {
         for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0 && n.pull[Thumbs.side(l, lanes)] != 0) {
             Gone g = new Gone();
@@ -220,7 +229,10 @@ final class Rules {
         return false;
     }
 
-    private void miss(Note n) {
+    private void miss(Note n) { miss(n, Tape.MISS); }
+    private void miss(Note n, int kind) {
+        note(kind, n.i);
+        if (n == glide) glide = null;
         n.st = 2;
         misses++;
         if ((n.flags & SP) != 0) phraseOk = (n.flags & SP_END) != 0;
@@ -228,11 +240,16 @@ final class Rules {
         drop(n.mask);
     }
 
+    /** Aperto sem nota por perto. */
+    private void stray(int l) { note(Tape.STRAY, l); rock(-ROCK_MISS[diff] / 2.0); drop(1 << l); }
+
     /** Feitiço que chegou da outra pessoa. */
-    void hurt(String power) {
+    void hurt(String power) { hurt(power, (int) (Math.random() * lanes)); }
+    private void hurt(String power, int lane) {
         for (int i = 0; i < 3; i++) if (POWERS[i].equals(power)) {
+            note(Tape.HURT, i * 8 + lane);
             if (i == 0) breu = 6000;
-            else if (i == 1) { dead = (int) (Math.random() * lanes); deadHits = 5; let(dead); }
+            else if (i == 1) { dead = lane; deadHits = 5; let(dead); }
             else susto = 5000;
             on.say(POWER_NAME[i]);
         }
@@ -241,14 +258,19 @@ final class Rules {
     boolean star() {
         if (duel) {
             if (powers.isEmpty()) return false;
+            note(Tape.CAST, 0);
             on.cast(powers.remove(0));
             return true;
         }
         if (spOn || sp < SP_MIN) return false;
+        light();
+        return true;
+    }
+    private void light() {
+        note(Tape.STAR, 0);
         spOn = true;
         on.star();
         on.phrase("star");
-        return true;
     }
 
     /** t em ms; heldMask e down são máscaras de pistas. */
@@ -271,7 +293,7 @@ final class Rules {
         }
         if (dead >= 0) {                                    // bater na corda conserta
             int bit = 1 << dead;
-            if ((down & bit) != 0 && --deadHits <= 0) dead = -1;
+            if ((down & bit) != 0) { if (--deadHits <= 0) dead = -1; note(Tape.TAP, deadHits); }
             down &= ~bit; heldMask &= ~bit;
         }
         held = heldMask;
@@ -296,19 +318,22 @@ final class Rules {
         for (int l = 0; l < lanes; l++) if (fresh[l] >= 0) {
             if ((covered >> l & 1) == 0) {                  // aperto sem nota por perto
                 fresh[l] = -1;
-                if (first < notes.length || combo > 0) { rock(-ROCK_MISS[diff] / 2.0); drop(1 << l); }
+                if (first < notes.length || combo > 0) stray(l);
             } else if (t - fresh[l] > WINDOW) fresh[l] = -1;
         }
         for (int l = 0; l < lanes; l++) {
             Note n = hold[l];
             if (n == null) continue;
-            if (t >= n.ms + n.sus || (heldMask >> l & 1) == 0 && !(glide != null && glide.tie == 0 && glide.from == n && (heldMask & glide.mask) != 0)) { let(l); pluck(l); continue; }
+            if (t >= n.ms + n.sus || (heldMask >> l & 1) == 0 && !(glide != null && glide.tie == 0 && glide.from == n && (heldMask & glide.mask) != 0)) { if (t < n.ms + n.sus) note(Tape.LET, l); let(l); pluck(l); continue; }
             frac += dt * 50 * mult();
             flame[l] = Math.max(flame[l], 100);
         }
         score += (long) (frac / 1000);
         frac %= 1000;
-        if (spOn && (sp -= dt * SP_MAX / SP_MS) <= 0) { sp = 0; spOn = false; }
+        if (spOn && (sp -= dt * SP_MAX / SP_MS) <= 0) { sp = 0; spOn = false; note(Tape.DARK, 0); }
+        fade(dt);
+    }
+    private void fade(double dt) {
         for (int l = 0; l < lanes; l++) flame[l] = Math.max(0, flame[l] - dt);
         if (rock > 483) warned = false;                     // só avisa de novo depois de se recuperar
         else if (rock < 333 && rock > 0 && !warned) { warned = true; on.phrase("danger"); }
@@ -317,5 +342,54 @@ final class Rules {
         missFlash = Math.max(0, missFlash - dt);
         slipFlash = Math.max(0, slipFlash - dt);
         spFlash = Math.max(0, spFlash - dt);
+    }
+
+    /**
+     * Refaz a partida de outra pessoa pelos eventos l (Tape), do que está em from até o tempo t: as mesmas contas, sem julgar toque.
+     * Não passa do último evento que chegou. Devolve o próximo a usar. O que vier fora do possível não faz nada.
+     */
+    int replay(double t, Tape.Longs l, int from) {
+        replay = true;
+        for (; from < l.n && l.a[from] <= t; from += 3) { run(l.a[from]); redo((int) l.a[from + 1], l.a[from + 2]); }
+        if (l.n > 0) run(Math.min(t, l.a[l.n - 3]));
+        held = 0;
+        for (int k = 0; k < lanes; k++) if (flame[k] > 200 || hold[k] != null) held |= 1 << k;
+        return from;
+    }
+    private void run(double t) {
+        double dt = Math.max(0, t - now);
+        for (int l = 0; l < lanes; l++) {
+            Note n = hold[l];
+            if (n == null) continue;
+            int end = n.ms + n.sus;
+            frac += Math.max(0, Math.min(t, end) - now) * 50 * mult();
+            if (t < end) flame[l] = Math.max(flame[l], 100 + dt);
+        }
+        now = Math.max(now, t);
+        for (int l = 0; l < lanes; l++) if (hold[l] != null && t >= hold[l].ms + hold[l].sus) { let(l); pluck(l); }
+        score += (long) (frac / 1000);
+        frac %= 1000;
+        if (spOn) sp = Math.max(0, sp - dt * SP_MAX / SP_MS);
+        fade(dt);
+    }
+    private void redo(int kind, long w) {
+        int v = (int) w;
+        Note n = v >= 0 && v < notes.length ? notes[v] : null;
+        boolean open = n != null && (n.st == 0 || n.st == 3), lane = v >= 0 && v < lanes;
+        if (kind == Tape.HIT && open) { if (n.moon != 0 || n.pull != null && !n.soft) { n.at = n.ms; late(n); } else hit(n); }      // o aperto não vem: a marca de placar acerta o que faltar
+        else if (kind == Tape.MISS && open) miss(n);
+        else if (kind == Tape.SLIP && open && (n.pull != null || n.moon != 0 || n.from != null)) slip(n);
+        else if (kind == Tape.SOFT && n != null && n.pull != null) soft(n);
+        else if (kind == Tape.LET && lane && hold[v] != null) { let(v); pluck(v); }
+        else if (kind == Tape.STRAY && lane) stray(v);
+        else if (kind == Tape.STAR) light();
+        else if (kind == Tape.DARK) { sp = 0; spOn = false; }
+        else if (kind == Tape.GOT && v >= 0 && v < 3 && powers.size() < 3) got(v);
+        else if (kind == Tape.CAST) { if (!powers.isEmpty()) powers.remove(0); }
+        else if (kind == Tape.HURT && v >= 0 && v >> 3 < 3 && (v & 7) < lanes) hurt(POWERS[v >> 3], v & 7);
+        else if (kind == Tape.TAP) { deadHits = v; if (v <= 0) dead = -1; }
+        else if (kind == Tape.SCORE) { score = w; frac = 0; }
+        else if (kind == Tape.ROCK) rock = Math.min(ROCK_MAX, Math.max(0, w));
+        while (first < notes.length && notes[first].st != 0) first++;
     }
 }

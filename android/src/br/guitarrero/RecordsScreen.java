@@ -25,6 +25,7 @@ final class RecordsScreen {
     private int diff, lanes, two;
     private Game.Screen from = Game.Screen.MENU;
     private JSONArray top;
+    private String late = "";                               // servidor de antes do ranking por instrumento
 
     RecordsScreen(Game g, Art a) { this.g = g; this.a = a; book = Scores.read(g.host.load("marcas", ""), Scores.today()); }
     private void save() { g.host.save("marcas", book.toString()); }
@@ -67,7 +68,8 @@ final class RecordsScreen {
         save();
         cheer = Scores.cheer(r.score, old.length > 0 ? old[0] : 0, had, crew, r.failed());
     }
-    private static Rules.Note[] notes(Library.Chart c, int diff, int lanes) { try { return c.notes(diff, lanes); } catch (JSONException e) { return new Rules.Note[0]; } }
+    private static Rules.Note[] notes(Library.Chart c, int diff, int lanes) { return notes(c.notes, diff, lanes); }
+    private static Rules.Note[] notes(JSONArray l, int diff, int lanes) { try { return Library.Chart.notes(l, diff, lanes); } catch (JSONException e) { return new Rules.Note[0]; } }
 
     /* ---------------------------------------------- sala */
 
@@ -114,7 +116,8 @@ final class RecordsScreen {
             int at = me ? seat : diffs.length == 2 ? 1 - seat : gone ? -1 : i;
             if (at < 0 || at >= diffs.length) continue;
             int d = diffs[at];
-            Rules.Note[] n = notes(c, d, lanes);
+            JSONArray its = c.all.get(q.optString("part", Studio.PARTS[0]));       // as notas do instrumento de cada um
+            Rules.Note[] n = notes(its == null ? c.notes : its, d, lanes);
             long score = q.optLong("score");
             int pct = q.optInt("pct");
             if (score <= 0 || score > Scores.cap(n) || pct > 100) continue;
@@ -141,11 +144,14 @@ final class RecordsScreen {
     void back() { if (from == Game.Screen.MENU) g.toMenu(); else g.go(from); }
     private boolean world() { return g.world() && song.root == null; }
     void top(JSONObject m) {                                // resposta atrasada de outra escolha não vale
-        if (song != null && m.optString("song").equals(song.id) && m.optInt("diff") == diff && m.optInt("lanes") == lanes) top = m.optJSONArray("list");
+        if (song != null && m.optString("song").equals(song.id) && m.optInt("diff") == diff && m.optInt("lanes") == lanes) {
+            if (m.optString("part", Studio.PARTS[0]).equals(song.playing())) top = m.optJSONArray("list");
+            else if (!m.has("part")) late = "O servidor ainda não tem ranking deste instrumento. Tente mais tarde.";
+        }
     }
     private void look() {
-        top = null;
-        if (tab == 2) { g.askTop(Online.msg("top", "song", song.id, "diff", diff, "lanes", lanes)); return; }
+        top = null; late = "";
+        if (tab == 2) { g.askTop(Game.asked("top", song, diff, lanes)); return; }
         final String at = where(song, diff, lanes);
         if (looks.containsKey(at) || at.equals(busy)) return;
         busy = at;
@@ -173,11 +179,19 @@ final class RecordsScreen {
         float w = 424, x = vw / 2 - w / 2, y = g.card(w + 36, 346, song.title), tw = (w - 12) / 3;
         int n = world() ? 3 : 2;
         for (int i = 0; i < n; i++) { final int k = i; g.button(TABS[i], x + i * (tw + 6), y + 54, tw, 30, tab == i, false, () -> pick(() -> tab = k)); }
-        g.button(g.lib.difficulties[diff], x, y + 90, tw, 28, false, false, () -> pick(() -> diff = (diff + 1) % 4));
-        g.button(lanes + " cordas", x + tw + 6, y + 90, tw, 28, false, false, () -> pick(() -> lanes = lanes == 6 ? 2 : lanes + 1));
-        if (tab < 2) g.button(two == 0 ? "Sozinho" : "A dois", x + 2 * (tw + 6), y + 90, tw, 28, false, false, () -> two = 1 - two);
+        final String next = g.lib.mine(song) ? null : after(song);       // músicas da casa: o recorde de cada instrumento
+        float bx = x;
+        if (next != null) { tw = (w - 18) / 4; g.button(Studio.name(song.playing()), bx, y + 90, tw, 28, false, false, () -> pick(() -> song = song.copy().turn(next))); bx += tw + 6; }
+        g.button(g.lib.difficulties[diff], bx, y + 90, tw, 28, false, false, () -> pick(() -> diff = (diff + 1) % 4));
+        g.button(lanes + " cordas", bx + tw + 6, y + 90, tw, 28, false, false, () -> pick(() -> lanes = lanes == 6 ? 2 : lanes + 1));
+        if (tab < 2) g.button(two == 0 ? "Sozinho" : "A dois", bx + 2 * (tw + 6), y + 90, tw, 28, false, false, () -> two = 1 - two);
         if (tab == 2) world(x, y + 134, w); else mine(x, y + 134, w);
         g.button("Voltar", vw / 2 - 60, y + 307, 120, 30, false, false, this::back);
+    }
+    /** O instrumento seguinte desta música, ou null se só há um. */
+    static String after(Library.Song s) {
+        List<String> l = new ArrayList<>(s.parts.keySet());
+        return l.size() < 2 ? null : l.get((l.indexOf(s.playing()) + 1) % l.size());
     }
     private void mine(float x, float y, float w) {
         String at = where(song, diff, lanes);
@@ -206,7 +220,7 @@ final class RecordsScreen {
         else if (tab == 1 && mates == 0) { say(Scores.EMPTY[1], x, y + 60, w); say("As marcas chegam de quem entra numa sala com você.", x, y + 110, w); }
     }
     private void world(float x, float y, float w) {
-        if (top == null) { say(g.told(), x, y + 60, w); return; }
+        if (top == null) { say(late.isEmpty() ? g.told() : late, x, y + 60, w); return; }
         if (top.length() == 0) say("Ninguém tocou assim ainda. O primeiro lugar está livre!", x, y + 60, w);
         for (int i = 0; i < Math.min(SHOW, top.length()); i++) {
             JSONObject q = top.optJSONObject(i);

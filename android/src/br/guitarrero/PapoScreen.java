@@ -7,7 +7,7 @@ import org.json.JSONObject;
 /** Telas do chat da sala (#111), na internet e na Wi-Fi: a conversa inteira na sala e no resultado; durante a música, frases de um toque e um balão com o que chega.
  *  O que se sabe está em Papo. Igual a web/js/conversa.js. */
 final class PapoScreen {
-    static final float QW = 66, QH = 30, BW = 68, BH = 34;       // o botão das frases e cada frase
+    static final float QR = 18, BW = 68, BH = 34;       // o botão das frases, redondo como o da voz, e cada frase
     private static final int SOFT = 0xcc2a1510, SAY = 0xff7a1f12;
     final Papo papo = new Papo();
     private final Game g;
@@ -69,34 +69,28 @@ final class PapoScreen {
     /* durante a música */
 
     private boolean live() { return can() && papo.on && papo.others > 0; }
-    private float qx = 60, qy = 82, ly;                      // o botão vai embaixo do placar dos outros, e as frases abrem embaixo dele ou por cima do placar da turma
-    private int cols = 3;
-    /** thumbs: os botões da tela em uso; tap: dá para tocar na tela; hand: a mão na câmera, com o quadrinho dela no canto. */
-    void play(Board b, boolean thumbs, boolean tap, boolean hand) {
-        boolean pins = b.pins, up = g.upright();
-        int crowd = b.mate != null && b.mate.crowd != null ? b.mate.crowd.length : 0;
-        float my = b.hud.mateY(thumbs || pins, pins), under = my + (crowd == 0 ? 48 : crowd * Hud.ROW_H + 7);
-        if (hand) { float[] f = Hand.frame(up); under = Math.max(under, f[1] + f[3] + 6); }
-        qx = b.hud.mateX(thumbs || pins, pins); qy = under; cols = pins ? 2 : 3;
-        ly = pins ? my - (BH + 4) * (Papo.QUICK.length / 2) : crowd == 0 || hand ? qy + QH + 5 : my;      // na esteira larga, por cima do placar, longe dos pinos
+    private float qx, qy, lx, ly;                           // o meio do botão e o canto da lista
+    /** tap: dá para tocar na tela. O botão fica na coluna da voz e dos memes; o balão, por cima do quintal: nada entra na esteira. */
+    void play(Board b, boolean tap) {
+        float vw = g.width();
+        boolean up = g.upright(), crowd = b.mate != null && b.mate.crowd != null;
+        qx = vw - (up ? 30 : 167); qy = up ? 354 : 169; lx = vw - (up ? 152 : 144); ly = up ? 100 : 72;
         boolean open = tap && live() && clock() < quick;
-        if (tap && live()) plate(open ? "Fechar" : "Frases", qx, qy, QW, QH);
-        for (int i = 0; open && i < Papo.QUICK.length; i++) plate(Papo.QUICK[i], qx + i % cols * (BW + 4), ly + i / cols * (BH + 4), BW, BH);
-        if (open) return;
-        if (pins) bubble(qx, my - 64, 190, 3);
-        else if (crowd > 0 || hand) bubble(qx + (hand ? 157 : 106), my + 2, hand || !tap ? 160 : 190, 3); else bubble(qx, tap ? qy + QH + 6 : qy + 2, 190, 3);
+        if (tap && live()) { a.circle(qx, qy, QR + 1.5f, 0x99ffe6b0); a.circle(qx, qy, QR, open ? 0xffa32a16 : 0xdd140806); a.text(open ? "Fechar" : "Frase", qx, qy, open ? 11 : 12.5f, Art.CREAM, 0, false, false); }
+        for (int i = 0; open && i < Papo.QUICK.length; i++) plate(Papo.QUICK[i], lx + i % 2 * (BW + 4), ly + i / 2 * (BH + 4), BW, BH);
+        if (b.pins || crowd && !tap) bubble(b.pins ? 70 : 111, 112, 150, 3); else bubble(tap ? 166 : 111, tap ? 84 : 126, Math.max(150, Math.min(190, vw / 2 - 208)), 3);      // ao lado do placar dos outros ou, na esteira larga, acima dele
     }
     private void plate(String s, float x, float y, float w, float h) { a.rect(x - 1.5f, y - 1.5f, w + 3, h + 3, 0xcc140806); a.rect(x, y, w, h, 0xe6f3deab); a.text(s, x + w / 2, y + h / 2, 13.5f, Art.INK, 0, false, false); }
     /** Um toque na partida; devolve se era daqui. Vem da linha da interface. */
     boolean touch(float x, float y) {
         if (!live()) return false;
         boolean open = clock() < quick;
-        if (x >= qx - 4 && x < qx + QW + 4 && y >= qy - 4 && y < qy + QH + 4) { quick = open ? 0 : clock() + 5000; return true; }
+        if (Math.hypot(x - qx, y - qy) < QR + 4) { quick = open ? 0 : clock() + 5000; return true; }
         if (!open) return false;
-        int c = (int) Math.floor((x - qx) / (BW + 4)), r = (int) Math.floor((y - ly) / (BH + 4));
-        if (c < 0 || c >= cols || r < 0 || r * cols + c >= Papo.QUICK.length) return false;
+        int c = (int) Math.floor((x - lx) / (BW + 4)), r = (int) Math.floor((y - ly) / (BH + 4));
+        if (c < 0 || c > 1 || r < 0 || r * 2 + c >= Papo.QUICK.length) return false;
         quick = 0;
-        g.net.send(Online.msg("papo", "text", Papo.QUICK[r * cols + c]));
+        g.net.send(Online.msg("papo", "text", Papo.QUICK[r * 2 + c]));
         return true;
     }
 

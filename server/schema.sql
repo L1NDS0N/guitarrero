@@ -3,7 +3,7 @@
 -- a mesma, então os placares passam para cá. A scores2 fica no banco, sem uso, e também a "scores", da regra que parava em 4x.
 -- O servidor aplica este arquivo ao ligar; rodar de novo não muda nada.
 CREATE TABLE IF NOT EXISTS scores3 (
-  song       TEXT    NOT NULL,
+  song       TEXT    NOT NULL,   -- a música, com a guitarra; outro instrumento é "musica/baixo"
   diff       INTEGER NOT NULL CHECK (diff BETWEEN 0 AND 3),
   lanes      INTEGER NOT NULL CHECK (lanes BETWEEN 2 AND 6),
   name_key   TEXT    NOT NULL,   -- apelido em minúsculas, sem acento: "Zé" e "ze" são a mesma pessoa

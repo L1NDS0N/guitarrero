@@ -11,17 +11,33 @@ const num = n => n.toLocaleString('pt-BR'), mmss = ms => `${Math.floor(ms / 6000
 const span = ms => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const today = () => life.dayOf(Date.now(), new Date().getTimezoneOffset());
 const ago = d => (d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`);
-let img;
+let img, texts;
 function sheet(then) {
   if (!img) { img = new Image(); img.src = 'assets/vida.webp'; }
   if (img.naturalWidth) then(); else img.addEventListener('load', then, { once: true });
+}
+const SLOTS = ['aura', 'pescoco', 'orelha', 'rosto', 'cabeca'], slot = id => SLOTS.indexOf(texts.adornos.find(a => a.id === id)?.slot);
+/** Os adornos por cima de um rosto já desenhado em x, y; a aura passa um pouco da moldura. Chave desconhecida, de um jogo mais novo, não aparece. */
+export function dress(c, pic, x, y, size, wear) {
+  if (!img) sheet(() => {});
+  if (!img.naturalWidth) return;
+  const u = size / 100, [ax, ay, z, turn] = texts.ancoras[pic] ?? [50, 50, 1, 0], w = img.naturalWidth / COLS;
+  for (const id of [...wear].sort((a, b) => slot(a) - slot(b))) {
+    const a = texts.adornos.findIndex(q => q.id === id), n = texts.suvenires.length + a, aura = texts.adornos[a]?.slot === 'aura', half = 62.5 * u * (aura ? 1 : z);
+    if (a < 0) continue;
+    c.save();
+    c.translate(x + (aura ? 50 : ax) * u, y + (aura ? 50 : ay) * u);
+    if (!aura) c.rotate(turn * Math.PI / 180);
+    c.drawImage(img, n % COLS * w, Math.floor(n / COLS) * w, w, w, -half, -half, half * 2, half * 2);
+    c.restore();
+  }
 }
 
 export class Vida {
   #T; #opt; #store; #cat; #tab = 'jornada'; #news = null;
   constructor(T, opt, store, cat) {
     Object.assign(this, { life: life.fresh(), prize: prize.fresh(), last: [] });
-    this.#T = T; this.#opt = opt; this.#store = store; this.#cat = cat;
+    this.#T = texts = T; this.#opt = opt; this.#store = store; this.#cat = cat;
     let o = {};
     try { o = JSON.parse(localStorage.vida || '{}') ?? {}; } catch { /* estragado: começa de novo */ }
     this.life = life.read(o.life); this.prize = prize.read(o.prize);
@@ -44,7 +60,7 @@ export class Vida {
   prizes(ids) { return this.#T.conquistas.filter(c => ids.includes(c.id)).map(c => c.name); }
   get name() { return this.#opt.name || this.#opt.nick; }
 
-  /** O rosto com os adornos, num quadro de size pontos; a aura passa um pouco da moldura. */
+  /** O rosto com os adornos, num quadro de size pontos. */
   face(size, pic = this.#opt.pic, wear = this.prize.wear) {
     const c = el('canvas', 'retratinho'), T = this.#T, k = Math.ceil(size * 1.25 * Math.min(2, devicePixelRatio || 1)), faces = new Image();
     c.width = c.height = k; c.style.width = c.style.height = `${size * 1.25}px`; c.style.margin = `${-size * 0.125}px`;
@@ -52,23 +68,14 @@ export class Vida {
     const draw = () => {
       if (!faces.naturalWidth) return;
       const g = c.getContext('2d'), u = k / 125, i = Math.max(0, perfil.faces().indexOf(pic)), s = faces.naturalWidth / 5;
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, k, k);
+      g.clearRect(0, 0, k, k);
       g.drawImage(faces, i % 5 * s, Math.floor(i / 5) * s, s, s, 12.5 * u, 12.5 * u, 100 * u, 100 * u);
-      if (!img?.naturalWidth) return;
-      const [x, y, z, turn] = T.ancoras[pic] ?? [50, 50, 1, 0], w = img.naturalWidth / COLS;
-      for (const id of [...wear].sort((a, b) => this.#order(a) - this.#order(b))) {
-        const a = T.adornos.findIndex(q => q.id === id), n = T.suvenires.length + a;
-        if (a < 0) continue;
-        if (T.adornos[a].slot === 'aura') g.setTransform(u, 0, 0, u, 62.5 * u, 62.5 * u);
-        else { g.setTransform(u * z, 0, 0, u * z, (12.5 + x) * u, (12.5 + y) * u); g.rotate(turn * Math.PI / 180); }
-        g.drawImage(img, n % COLS * w, Math.floor(n / COLS) * w, w, w, -62.5, -62.5, 125, 125);
-      }
+      if (wear.length) dress(g, pic, 12.5 * u, 12.5 * u, 100 * u, wear);
     };
     faces.onload = draw; faces.src = 'assets/retratos.webp';
     if (wear.length) sheet(draw);
     return c;
   }
-  #order(id) { return ['aura', 'pescoco', 'orelha', 'rosto', 'cabeca'].indexOf(this.#T.adornos.find(a => a.id === id)?.slot); }
   /** Uma peça da folha (suvenir ou adorno), pelo número. */
   #piece(n, size, label) {
     const c = el('canvas', 'peca'), k = Math.ceil(size * Math.min(2, devicePixelRatio || 1));

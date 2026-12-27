@@ -10,6 +10,9 @@ const KEY = /^[A-Za-z0-9_-]{43}$/, RESCUE = /^[0-9A-HJKMNP-TV-Z]{28}$/, CODE = /
 const SITE = ['https://guitarrero-web.vercel.app', 'https://play-guitarrero.vercel.app', ...(process.env.SITE_ORIGINS ?? '').split(',').map(s => s.trim()).filter(Boolean)];
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
+/** O pedido vem do jogo? Página de outro endereço, não; aplicativo não manda origem. */
+export const allowed = req => { const origin = req.headers.origin; return origin === undefined || SITE.includes(origin) || LOCAL.test(origin) && LOCAL.test(`http://${req.headers.host}`); };
+
 const digest = s => createHash('sha256').update(s).digest('hex'), tag = h => h.slice(0, 16);
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 /** Como a pessoa digita: minúsculas, traços, O por 0, I e L por 1, U por V. */
@@ -69,7 +72,7 @@ export class Accounts {
   /* ------------------------------------------------ pedidos */
 
   handle(req, res) {
-    const origin = req.headers.origin, ok = origin === undefined || SITE.includes(origin) || LOCAL.test(origin) && LOCAL.test(`http://${req.headers.host}`);
+    const origin = req.headers.origin, ok = allowed(req);
     const head = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin', ...ok && origin && { 'Access-Control-Allow-Origin': origin } };
     const say = (status, body) => { if (!res.headersSent) { res.writeHead(status, head); res.end(JSON.stringify(body)); } };
     if (!ok) { req.resume(); return say(403, { err: 'origem' }); }

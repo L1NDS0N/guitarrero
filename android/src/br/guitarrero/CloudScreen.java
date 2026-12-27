@@ -48,7 +48,7 @@ final class CloudScreen {
             text((!cloud.said.isEmpty() ? cloud.said : cloud.dirty() ? "Falta guardar o que você fez agora." : "Guardado " + ago(System.currentTimeMillis() - cloud.at()) + ".")
                 + (n == 0 ? "" : n == 1 ? " Só este aparelho usa a conta." : " " + n + " aparelhos usam a conta."), x, y + 60, 15, Art.INK);
             if (!wait) {
-                g.button("Ligar outro aparelho", x, y + 84, 266, 40, false, false, () -> cloud.code(r -> { about = "No outro aparelho: Opções, Guardar progresso, e digite este código."; until = System.currentTimeMillis() + r.getLong("ms"); value = r.getString("code"); }));
+                g.button("Ligar outro aparelho", x, y + 84, 266, 40, false, false, () -> cloud.code(r -> { about = "No outro aparelho: Opções, Aparelho, Guardar meu progresso, e digite este código."; until = System.currentTimeMillis() + r.getLong("ms"); value = r.getString("code"); }));
                 g.button("Chave de recuperação", x + 274, y + 84, 266, 40, false, false, () -> cloud.rescue(r -> { about = "Copie e guarde num lugar seu: ela abre a conta se você perder este aparelho. Quem tiver esta chave entra na conta. Ela só aparece agora, e pedir outra cancela esta."; until = 0; value = r.getString("key"); }));
                 twice("sair", "Desligar este aparelho", "Desligar mesmo?", x, y + 130, cloud::leave);
                 if (n > 1 || cloud.rescued) twice("outros", "Desligar os outros", "Desligar mesmo?", x + 274, y + 130, cloud::alone);

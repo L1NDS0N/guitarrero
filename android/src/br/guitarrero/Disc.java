@@ -24,6 +24,7 @@ final class Disc {
         String title, artist, tab;
         byte[] chart, lyrics;
         int[] counts;
+        boolean bass;                                       // a segunda pessoa tem notas próprias
         int last;                                           // fim da última nota, já no tempo do disco
         long track, length;
     }
@@ -181,27 +182,28 @@ final class Disc {
         Song s = new Song();
         s.title = title; s.artist = artist; s.tab = tab;
         s.counts = new int[5];
-        int size = 112 + ch.beats.length * 4 + ch.solos.length * 8;
-        for (int i = 0; i < 5; i++) size += 8 * (s.counts[i] = ch.notes.getJSONArray(Math.min(i, 3)).length());
+        JSONArray lead = ch.all.get("guitarra"), low = ch.all.get("baixo");
+        int size = 112 + ch.beats.length * 4 + ch.solos.length * 8, more = 0;
+        for (int i = 0; i < 5; i++) size += 8 * (s.counts[i] = lead.getJSONArray(Math.min(i, 3)).length());
+        for (int i = 0; low != null && i < 5; i++) { int n = low.getJSONArray(Math.min(i, 3)).length(); if (n == 0) { low = null; more = 0; } more += 8 * n; }
+        if (size + more > MAX_CHART) { low = null; more = 0; }      // a primeira pessoa vem antes
+        s.bass = low != null;
+        size += more;
         if (size > MAX_CHART) throw new Transcriber.Refused(title + " tem notas demais para o PS1.");
         byte[] o = new byte[size];
         int at = 112, slot = 12;
         int[] starts = new int[5];
         ascii(o, 0, "PSXC", 4, 0); put16(o, 4, 3);
-        for (int i = 0; i < 5; i++, slot += 8) {            // as quatro dificuldades com cinco cores, e o Expert com seis
-            JSONArray l = ch.notes.getJSONArray(Math.min(i, 3));
-            put32(o, slot, starts[i] = at); put32(o, slot + 4, s.counts[i]);
-            for (int k = 0; k < s.counts[i]; k++, at += 8) {
-                JSONArray n = l.getJSONArray(k);
-                put32(o, at, Math.max(0, n.getInt(0) + shift)); put16(o, at + 4, Math.min(65535, n.getInt(1))); o[at + 6] = (byte) n.getInt(i == 4 ? 6 : 5); o[at + 7] = (byte) n.getInt(2);
-                if (k == s.counts[i] - 1) s.last = Math.max(s.last, n.getInt(0) + n.getInt(1) + shift);
-            }
-        }
+        for (int i = 0; i < 5; i++, slot += 8) { starts[i] = at; at = notes(o, slot, at, lead, i, shift, s); }
         put32(o, slot, at); put32(o, slot + 4, ch.beats.length); slot += 8;
         for (int i = 0; i < ch.beats.length; i++, at += 4) put32(o, at, Math.max(0, ch.beats[i] + shift) | (ch.bar[i] ? 0x80000000 : 0));
         put32(o, slot, at); put32(o, slot + 4, ch.solos.length); slot += 8;
         for (int[] x : ch.solos) { put32(o, at, Math.max(0, x[0] + shift)); put32(o, at + 4, Math.max(0, x[1] + shift)); at += 8; }
-        for (int i = 0; i < 5; i++, slot += 8) { put32(o, slot, starts[i]); put32(o, slot + 4, s.counts[i]); }       // sem baixo próprio: a segunda pessoa toca a guitarra
+        for (int i = 0; i < 5; i++, slot += 8) {
+            if (low != null) { at = notes(o, slot, at, low, i, shift, s); continue; }
+            put32(o, slot, starts[i]); put32(o, slot + 4, s.counts[i]);       // sem baixo próprio: a segunda pessoa toca a guitarra
+        }
+        if (low != null) put32(o, 108, 1);
         s.chart = o;
 
         List<Lyrics.Line> rows = new ArrayList<>();
@@ -213,6 +215,18 @@ final class Disc {
         for (int i = 0; i < n; i++) { Lyrics.Line l = rows.get(i); put32(o, 2 + i * 56, l.start); put32(o, 6 + i * 56, l.end); ascii(o, 10 + i * 56, l.text, 48, 0); }
         s.lyrics = o;
         return s;
+    }
+
+    /** Um jogo de notas: as quatro dificuldades com cinco cores, e o Expert com seis. Devolve onde acabou. */
+    private static int notes(byte[] o, int slot, int at, JSONArray all, int i, int shift, Song s) throws JSONException {
+        JSONArray l = all.getJSONArray(Math.min(i, 3));
+        put32(o, slot, at); put32(o, slot + 4, l.length());
+        for (int k = 0; k < l.length(); k++, at += 8) {
+            JSONArray n = l.getJSONArray(k);
+            put32(o, at, Math.max(0, n.getInt(0) + shift)); put16(o, at + 4, Math.min(65535, n.getInt(1))); o[at + 6] = (byte) n.getInt(i == 4 ? 6 : 5); o[at + 7] = (byte) n.getInt(2);
+            if (k == l.length() - 1) s.last = Math.max(s.last, n.getInt(0) + n.getInt(1) + shift);
+        }
+        return at;
     }
 
     /** As seis primeiras abas viram abas do menu. */
@@ -227,6 +241,7 @@ final class Disc {
             Song s = songs.get(i);
             latin(o, at, s.title, 40); latin(o, at + 40, s.artist, 32);
             o[at + 72] = (byte) (i + 2);
+            put16(o, at + 74, s.bass ? 1 : 0);
             put32(o, at + 76, s.length);
             for (int k = 0; k < 5; k++) { if (s.counts[k] > 0) o[at + 73] |= 1 << k; put16(o, at + 80 + k * 2, s.counts[k]); }
             o[at + 90] = (byte) tabs.indexOf(s.tab);

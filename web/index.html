@@ -51,7 +51,7 @@
     <div class="nota" data-in="musicas" hidden>
       <p id="resumo" aria-live="polite"></p>
       <div id="ajustes" role="group" aria-label="Partida">
-        <button type="button" id="op-diff" title="Dificuldade"></button><button type="button" id="op-lanes" title="Cordas"></button>
+        <button type="button" id="op-part" title="Instrumento" hidden></button><button type="button" id="op-diff" title="Dificuldade"></button><button type="button" id="op-lanes" title="Cordas"></button>
         <button type="button" id="op-speed" title="Velocidade da esteira"></button><button type="button" id="op-aba" title="Aba"></button>
         <button type="button" id="abrir-recordes" aria-haspopup="dialog">Recordes</button>
       </div>
@@ -149,19 +149,42 @@
   <span id="sala-quantos-nome">Pessoas</span><div id="sala-quantos" class="opcoes" role="group" aria-labelledby="sala-quantos-nome"></div>
   <span>Modo</span><div id="sala-modo" class="opcoes" role="group" aria-label="Modo"></div>
   <span>Trilhas</span><div id="sala-trilhas" class="opcoes" role="group" aria-label="Trilhas"></div>
+  <span id="sala-parte-nome" hidden>Seu instrumento</span><div id="sala-parte" class="opcoes" role="group" aria-labelledby="sala-parte-nome" hidden></div>
   <span id="sala-setas-nome">Setas</span><div id="sala-setas" class="opcoes" role="group" aria-labelledby="sala-setas-nome"></div>
   <span id="sala-mao-nome">No celular</span><div id="sala-mao" class="opcoes" role="group" aria-labelledby="sala-mao-nome"></div>
   <span>Sua dificuldade</span><div id="sala-diff" class="opcoes" role="group" aria-label="Sua dificuldade"></div>
   <p id="sala-dica"></p>
   <p id="sala-aviso" role="status"></p>
   <p id="sala-voz" role="status"></p>
-  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="abrir-papo" aria-haspopup="dialog" hidden>Conversa</button><button type="button" id="sala-sair">Sair</button></div>
+  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="abrir-memes">Memes</button><button type="button" id="abrir-papo" aria-haspopup="dialog" hidden>Conversa</button><button type="button" id="sala-plateia" hidden></button><button type="button" id="sala-sair">Sair</button></div>
 </section>
+<section class="papel cartaz" id="plateia" data-in="plateia" aria-labelledby="plateia-titulo" hidden>
+  <h2 id="plateia-titulo">Plateia</h2>
+  <ul id="plateia-gente"></ul>
+  <p id="plateia-musica"></p>
+  <p id="plateia-estado" role="status"></p>
+  <p id="plateia-aviso" role="status"></p>
+  <div class="botoes"><button type="button" id="plateia-ver" class="principal" data-foco>Assistir</button><button type="button" id="plateia-sair">Sair</button></div>
+</section>
+<div id="palco" data-in="assistindo" role="group" aria-label="Quem você está vendo" hidden><button type="button" id="palco-0" data-foco></button><button type="button" id="palco-1"></button><button type="button" id="palco-sair">Sair</button></div>
+<button type="button" id="publico" hidden></button>
 <button type="button" id="frases" tabindex="-1" hidden>Frases</button>
 <div id="frases-lista" role="group" aria-label="Frases prontas" hidden></div>
 <div id="balao" role="status" hidden><span id="balao-rosto"></span><span id="balao-texto"></span></div>
 <button type="button" id="falar" hidden>Falar</button>
 <button type="button" id="filtro" aria-label="Trocar o filtro da voz" hidden><i aria-hidden="true"></i><span></span></button>
+
+<button type="button" id="meme" hidden>Meme</button>
+<div id="meme-toca" hidden><p id="meme-nome" role="status"></p><button type="button" id="meme-parar">Parar</button></div>
+<div id="meme-lista" role="group" aria-label="Mandar um meme" hidden></div>
+
+<dialog id="memes" class="papel" aria-labelledby="memes-titulo"></dialog>
+<dialog id="meme-pede" class="papel" aria-labelledby="meme-pergunta" aria-describedby="meme-texto">
+  <h2 id="meme-pergunta">Receber memes?</h2>
+  <p id="meme-qual"></p>
+  <p id="meme-texto"></p>
+  <div class="botoes"><button type="button" id="meme-sim" class="principal">Receber</button><button type="button" id="meme-nao">Não receber</button></div>
+</dialog>
 
 <dialog id="voz" class="papel" aria-labelledby="voz-titulo">
   <h2 id="voz-titulo">Voz</h2>
@@ -209,7 +232,7 @@
     <input id="apelido" maxlength="20" autocomplete="nickname" spellcheck="false"><button type="button" id="sortear">Sortear</button></div>
   <div class="botoes"><button type="button" id="criar" class="principal">Criar sala</button><button type="button" id="ver-salas" aria-haspopup="dialog">Ver salas</button></div>
   <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
-    <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button></div></form>
+    <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button><button type="button" id="assistir" title="Ver a partida dos outros, com o código da sala">Assistir</button></div></form>
   <p id="online-aviso" role="status"></p>
   <button type="button" id="fechar-online">Fechar</button>
 </dialog>
@@ -227,26 +250,26 @@
   <button type="button" id="fechar-galeria" class="principal">Pronto</button>
 </dialog>
 
-<dialog id="gente" class="papel" aria-labelledby="gente-titulo">
-  <h2 id="gente-titulo">Jogadores</h2>
-  <div id="gente-fora" hidden>
+<dialog id="jogadores" class="papel" aria-labelledby="jogadores-titulo">
+  <h2 id="jogadores-titulo">Jogadores</h2>
+  <div id="jogadores-fora" hidden>
     <p>Veja quem está jogando pela internet, desafie por pontos, faça amigos e converse. Para isso o jogo precisa saber quem é você: é a mesma conta que guarda o seu progresso, sem senha e sem e-mail.</p>
-    <button type="button" id="gente-conta" class="principal">Guardar meu progresso</button>
+    <button type="button" id="jogadores-conta" class="principal">Guardar meu progresso</button>
   </div>
-  <div id="gente-novo" hidden>
+  <div id="jogadores-novo" hidden>
     <p>Agora quem tem conta aparece na lista de jogadores. Os outros veem seu nome, seu rosto, suas conquistas, seus recordes nas músicas do jogo e se você está tocando. As suas músicas não aparecem.</p>
     <p>Dá para mudar quando quiser, nesta tela.</p>
-    <div class="botoes"><button type="button" id="gente-aparecer" class="principal">Aparecer na lista</button><button type="button" id="gente-esconder">Ficar fora da lista</button></div>
+    <div class="botoes"><button type="button" id="jogadores-aparecer" class="principal">Aparecer na lista</button><button type="button" id="jogadores-esconder">Ficar fora da lista</button></div>
   </div>
-  <div id="gente-abas" class="opcoes" role="group" aria-label="O que ver"><button type="button" id="gente-lista-aba">Jogando agora</button><button type="button" id="gente-amigos-aba">Amigos</button></div>
-  <p id="gente-aviso" role="status"></p>
-  <div id="gente-lista" hidden><p id="gente-quantos"></p><ul id="gente-todos" aria-label="Quem está no jogo"></ul><button type="button" id="gente-mais" hidden>Ver mais</button></div>
-  <div id="gente-amigos" hidden><p id="gente-nenhum"></p><ul id="gente-lista-amigos" aria-label="Amigos"></ul><div id="gente-bloqueados" hidden><h3>Bloqueados</h3><ul id="gente-lista-bloqueados"></ul></div></div>
-  <div id="gente-perfil" hidden></div>
-  <div id="gente-conversa" hidden><ol id="gente-falas" class="falas" role="log" aria-label="Conversa" tabindex="0"></ol>
-    <form id="gente-escreve"><input id="gente-texto" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="Mensagem"><button type="submit">Enviar</button></form><small id="gente-prazo"></small></div>
-  <div id="gente-pe" hidden><button type="button" role="switch" id="gente-mostra" aria-label="Aparecer na lista"><span>Aparecer na lista<small>Desligado, ninguém vê você nem desafia</small></span><b></b></button><button type="button" role="switch" id="gente-chat" aria-label="Chat"><span>Chat<small>Conversa escrita com os amigos</small></span><b></b></button></div>
-  <button type="button" id="gente-voltar">Fechar</button>
+  <div id="jogadores-abas" class="opcoes" role="group" aria-label="O que ver"><button type="button" id="jogadores-lista-aba">Jogando agora</button><button type="button" id="jogadores-amigos-aba">Amigos</button></div>
+  <p id="jogadores-aviso" role="status"></p>
+  <div id="jogadores-lista" hidden><p id="jogadores-quantos"></p><ul id="jogadores-todos" aria-label="Quem está no jogo"></ul><button type="button" id="jogadores-mais" hidden>Ver mais</button></div>
+  <div id="jogadores-amigos" hidden><p id="jogadores-nenhum"></p><ul id="jogadores-lista-amigos" aria-label="Amigos"></ul><div id="jogadores-bloqueados" hidden><h3>Bloqueados</h3><ul id="jogadores-lista-bloqueados"></ul></div></div>
+  <div id="jogadores-perfil" hidden></div>
+  <div id="jogadores-conversa" hidden><ol id="jogadores-falas" class="falas" role="log" aria-label="Conversa" tabindex="0"></ol>
+    <form id="jogadores-escreve"><input id="jogadores-texto" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="Mensagem"><button type="submit">Enviar</button></form><small id="jogadores-prazo"></small></div>
+  <div id="jogadores-pe" hidden><button type="button" role="switch" id="jogadores-mostra" aria-label="Aparecer na lista"><span>Aparecer na lista<small>Desligado, ninguém vê você nem desafia</small></span><b></b></button><button type="button" role="switch" id="jogadores-chat" aria-label="Chat"><span>Chat<small>Conversa escrita com os amigos</small></span><b></b></button></div>
+  <button type="button" id="jogadores-voltar">Fechar</button>
 </dialog>
 <dialog id="papo" class="papel" aria-labelledby="papo-titulo">
   <h2 id="papo-titulo">Conversa da sala</h2>
@@ -278,7 +301,7 @@
   <h2 id="ranking-titulo">Recordes</h2>
   <select id="ranking-musica" aria-label="Música"></select>
   <div class="opcoes" id="ranking-abas" role="tablist" aria-label="De quem"><button type="button" role="tab" id="aba-meu" aria-controls="ranking-folha">Meu</button><button type="button" role="tab" id="aba-turma" aria-controls="ranking-folha">Da turma</button><button type="button" role="tab" id="aba-global" aria-controls="ranking-folha">Global</button></div>
-  <div class="opcoes" role="group" aria-label="Partida"><button type="button" id="ranking-diff" title="Dificuldade"></button><button type="button" id="ranking-cordas" title="Cordas"></button><button type="button" id="ranking-jeito" title="Sozinho ou a dois"></button></div>
+  <div class="opcoes" role="group" aria-label="Partida"><button type="button" id="ranking-parte" title="Instrumento" hidden></button><button type="button" id="ranking-diff" title="Dificuldade"></button><button type="button" id="ranking-cordas" title="Cordas"></button><button type="button" id="ranking-jeito" title="Sozinho ou a dois"></button></div>
   <div id="ranking-folha" role="tabpanel"><table id="ranking-lista"></table><p id="ranking-vazio" role="status"></p></div>
   <button type="button" id="fechar-ranking">Fechar</button>
 </dialog>
@@ -319,14 +342,14 @@
 
 <dialog id="vida" class="papel" aria-labelledby="vida-titulo"></dialog>
 
-<dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
-  <h2 id="opcoes-titulo">Opções</h2>
-  <div id="opcoes-lista"></div>
-  <button type="button" class="abrir-mao" aria-haspopup="dialog" hidden></button>
-  <button type="button" id="abrir-nuvem" aria-haspopup="dialog" hidden></button>
-  <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button>
-  <button type="button" id="rever"></button>
-  <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
+<dialog id="opcoes" aria-labelledby="opcoes-titulo">
+  <nav id="opcoes-rumo" aria-label="Assuntos"><button type="button" id="fechar-opcoes"><i aria-hidden="true">‹ </i>Voltar</button><div id="opcoes-assuntos" role="tablist"></div></nav>
+  <section class="papel"><h2 id="opcoes-titulo"><small>Opções <i aria-hidden="true">›</i></small> <span id="opcoes-assunto"></span></h2><div id="opcoes-lista"></div></section>
+  <section class="papel" id="opcoes-legenda" aria-labelledby="opcoes-nome">
+    <h3 id="opcoes-nome"></h3><p id="opcoes-texto"></p><div id="opcoes-foto" aria-hidden="true"></div>
+    <div id="opcoes-ajuste"><span id="opcoes-agora"><small>Agora</small><b id="opcoes-valor"></b></span><button type="button" id="opcoes-mudar"></button></div>
+    <p id="opcoes-quando"></p>
+  </section>
 </dialog>
 
 <dialog id="mao" class="papel" aria-labelledby="mao-titulo">
@@ -357,6 +380,8 @@
 </dialog>
 
 <dialog id="limpeza" class="papel" aria-labelledby="limpeza-titulo"></dialog>
+
+<dialog id="afinar" class="papel" aria-labelledby="afinar-titulo"></dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">
   <h2 id="rom-titulo">Guitarrêro para PlayStation 1</h2>

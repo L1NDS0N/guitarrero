@@ -232,6 +232,7 @@ test('bloquear: some da lista, do perfil, do convite e da conversa, dos dois lad
   a.say({ t: 'create', name: 'Ana', v: 2, open: true }); await a.get('room');
   b.say({ t: 'rooms' }); assert.deepStrictEqual((await b.get('rooms')).list, []);
   b.say({ t: 'join', name: 'Bento', v: 2, id: [...srv.rooms.all.values()].at(-1).id }); assert.strictEqual((await b.get('err')).code, 'foi');
+  b.say({ t: 'watch', room: [...srv.rooms.all.values()].at(-1).code }); assert.strictEqual((await b.get('err')).code, 'sala');       // nem assiste
   a.say({ t: 'block', id: b.id, on: false }); await a.get('friends', m => m.blocked.length === 0);
   assert.deepStrictEqual(await list(b), ['Ana']);
   await bye(a, b);

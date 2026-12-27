@@ -67,6 +67,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
             art.keeps = BitmapFactory.decodeStream(asset("vida.webp"), null, o);
             art.moons = BitmapFactory.decodeStream(asset("luas.webp"), null, o);
+            art.pictures = BitmapFactory.decodeStream(asset("opcoes.webp"), null, o);
             art.names = new Names(Library.text(asset("nomes.json")));
             Yard.load(bytes(asset("cena.bin")), where);
             String server = new org.json.JSONObject(Library.text(asset("server.json"))).optString("url"), test = getIntent().getStringExtra("servidor");
@@ -405,6 +406,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public File own() { return getExternalFilesDir(null); }
     @Override public File studio() { File f = new File(getNoBackupFilesDir(), "estudio"); f.mkdirs(); return f; }
     @Override public File cache() { return getCacheDir(); }
+    @Override public Memes.Player memes() { return new DeviceMeme(this); }
     @Override public Burn.Place place() { return new DeviceDisc(this); }
     @Override public File vault() { return new File(getNoBackupFilesDir(), "conta.json"); }        // a chave da conta não entra na cópia automática
     @Override public File ears() { return new File(getNoBackupFilesDir(), "ouvido"); }
@@ -525,6 +527,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         micTo = to; micFor = what;
         requestPermissions(new String[] {what}, MIC);
     }
+    /** O da tela de afinar a voz; o da sala é o de cima. */
+    @Override public Mic mic() { return DeviceMic.has(this) ? new DeviceMic(this, this::mic) : null; }
     private static final int NOTE = 9;
     @Override public void begin(Job j) { Away.begin(this, j); runOnUiThread(this::mayNotify); }
     @Override public void end(Job j, String title, String text) { Away.end(this, j, title, text); }
@@ -578,6 +582,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == WORDS && result == RESULT_OK && data != null && data.getData() != null) { read(data.getData()); return; }
         if (code != PICK || result != RESULT_OK || data == null) return;
         final java.util.List<android.net.Uri> all = new java.util.ArrayList<>();
         if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) all.add(data.getClipData().getItemAt(i).getUri());
@@ -585,6 +590,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final Game.Picked to = picked != null ? picked : game::bring;       // o Android pode ter refeito a tela enquanto a pessoa escolhia
         game.studio.status = "Copiando...";
         new Thread(() -> { for (android.net.Uri u : all) take(u, to); }, "copia").start();
+    }
+    private static final int WORDS = 8;
+    private volatile Game.Answer words;
+    /** Um arquivo de texto, para a letra no editor. Os aparelhos não sabem o tipo do .lrc: aparecem todos. */
+    @Override public void text(Game.Answer to) {
+        words = to;
+        runOnUiThread(() -> {
+            try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), WORDS); }
+            catch (android.content.ActivityNotFoundException e) { Log.w(TAG, "letra: " + e); }
+        });
+    }
+    private void read(android.net.Uri u) {
+        final Game.Answer to = words;
+        if (to == null) return;                             // o Android refez a tela, e o editor fechou
+        new Thread(() -> {
+            byte[] b = new byte[200001];
+            int n = 0;
+            try (InputStream in = getContentResolver().openInputStream(u)) { for (int k; in != null && n < b.length && (k = in.read(b, n, b.length - n)) > 0; ) n += k; }
+            catch (IOException | RuntimeException e) { Log.w(TAG, "letra: " + e); }
+            to.got(n == b.length ? "" : Tracks.decode(java.util.Arrays.copyOf(b, n)));       // grande demais para ser letra
+        }, "letra").start();
     }
     private File copy(InputStream from) throws IOException {
         File out = File.createTempFile("entra", ".tmp", studio());
@@ -626,6 +652,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         o.inJustDecodeBounds = false;
         while (Math.max(o.outWidth, o.outHeight) / (Math.max(1, o.inSampleSize) * 2) >= 480) o.inSampleSize = Math.max(1, o.inSampleSize) * 2;      // capa enorme não enche a memória
         return BitmapFactory.decodeByteArray(d, 0, bytes, o);
+    }
+    @Override public void write(String title, Game.Answer to) {
+        runOnUiThread(() -> {
+            EditText e = new EditText(this);
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            e.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            e.setGravity(android.view.Gravity.TOP);
+            e.setLines(5);
+            e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(200000)});
+            asking = true;
+            new AlertDialog.Builder(this).setTitle(title).setView(e).setNegativeButton("Voltar", null).setPositiveButton("Pronto", (x, b) -> to.got(e.getText().toString())).setOnDismissListener(x -> asking = false).show();
+        });
     }
     private boolean asking;                                 // o teclado tira o foco da tela, mas não é sair do jogo
     @Override public void ask(String title, String now, int max, Game.Answer to) {

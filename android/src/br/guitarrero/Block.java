@@ -186,6 +186,11 @@ final class Block implements Talk.Files {
         for (int i = 0; i < 4; i++) s.notes[i] = c.optJSONArray("notes").optInt(i);
         return s;
     }
+    /** Para quem só assiste: a mesma música, com as mesmas notas, guardada aqui entre all; null: não tem. Lê arquivos: fora da linha do desenho. */
+    Library.Song find(JSONObject c, List<Studio.Item> all) throws IOException {
+        for (Studio.Item s : all) if (!s.empty() && (s.length == c.optInt("ms") || s.title.equals(c.optString("title")))) { Own o = own(s); if (o.card.optString("id").equals(c.optString("id"))) return o.song; }
+        return null;
+    }
     private void keep(JSONObject c, Library.Song s, int off) { Local l = new Local(); l.song = s; l.off = off; local.put(c.optString("id"), l); }
 
     private interface Job { Runnable run() throws IOException; }

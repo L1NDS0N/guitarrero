@@ -50,6 +50,7 @@ export class Redo {
     }
     return box;
   }
+  on(id) { return this.#run?.id === id; }
   /** A música foi apagada: para a conversão dela e esquece o que se disse. */
   drop(id) {
     if (this.#run?.id === id) this.#run.stop.abort();

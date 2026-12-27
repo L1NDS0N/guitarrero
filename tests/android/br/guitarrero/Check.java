@@ -139,6 +139,10 @@ public final class Check {
         public String load(String k, String d) { return prefs.getOrDefault(k, d); }
         public void save(String k, String v) { prefs.put(k, v); }
         public void quit() { quit = true; }
+        static boolean camera;                              // aparelho com câmera
+        final boolean eye = camera; HandCheck.Page page0;
+        public boolean camera() { return eye; }
+        public Hand.Wire hand(Hand h) { return page0 = new HandCheck.Page(h); }
         final List<JSONObject> said = new ArrayList<>(); boolean web, shut;
         public Talk.Wire wire(Talk t) {
             if (!web) return null;
@@ -540,9 +544,10 @@ public final class Check {
         for (byte x : java.security.MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x));
         String sum = s.toString();
         int[] asked = {0};
+        String[] path = {""};
         byte[][] give = {b};
         com.sun.net.httpserver.HttpServer h = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
-        h.createContext("/", x -> { asked[0]++; boolean bad = x.getRequestURI().getPath().startsWith("/fora"); x.sendResponseHeaders(bad ? 500 : 200, bad ? -1 : give[0].length); if (!bad) x.getResponseBody().write(give[0]); x.close(); });
+        h.createContext("/", x -> { asked[0]++; path[0] = x.getRequestURI().getPath(); boolean bad = path[0].startsWith("/fora") || path[0].startsWith("/cheio") && asked[0] < 3; x.sendResponseHeaders(bad ? 500 : 200, bad ? -1 : give[0].length); if (!bad) x.getResponseBody().write(give[0]); x.close(); });
         h.start();
         String[] was = Nets.sites;
         String site = "http://127.0.0.1:" + h.getAddress().getPort();
@@ -551,12 +556,17 @@ public final class Check {
             must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "baixar do segundo endereço");
             must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "guardada, não baixa de novo");
             String other = "0" + sum.substring(1).replace('a', 'b');
-            pull(Nets.open(dir, "voz", b.length, other), 1 << 20);
+            try { pull(Nets.open(dir, "voz", b.length, other), 1 << 20); must(false, "soma errada"); } catch (java.io.IOException e) { /* é o esperado */ }
             must(dir.list().length == 0, "soma errada não fica guardada, e a versão velha sai");
             pull(Nets.open(dir, "voz", b.length, sum), 20000);
             must(dir.list().length == 0, "pela metade não fica guardada");
+            must(java.util.Arrays.equals(pull(Nets.open(dir, "mao/motor.wasm", b.length, sum), 1 << 20), b) && path[0].equals("/mao/motor.wasm") && new File(dir, "motor.wasm." + sum.substring(0, 12)).delete(), "leitor de mãos: " + path[0]);
+            give[0] = java.util.Arrays.copyOf(b, 40000);
+            try { pull(Nets.open(dir, "voz", b.length, sum), 1 << 20); must(false, "menor que o combinado"); } catch (java.io.IOException e) { must(path[0].equals("/ouvido/voz.net") && dir.list().length == 0, "menor não fica guardada"); }
             give[0] = new byte[60000];
             try { pull(Nets.open(dir, "voz", b.length, sum), 1 << 20); must(false, "maior que o combinado"); } catch (java.io.IOException e) { must(dir.list().length == 0, "maior não fica guardada"); }
+            Nets.sites = new String[] {site + "/cheio/"}; give[0] = b; asked[0] = 0;
+            must(java.util.Arrays.equals(pull(Nets.open(dir, "outra", b.length, sum), 1 << 20), b) && asked[0] == 3, "insistir com o endereço ocupado: " + asked[0]);
             Nets.sites = new String[] {site + "/fora/"};
             try { Nets.open(dir, "voz", b.length, sum); must(false, "sem endereço"); } catch (java.io.IOException e) { /* é o esperado */ }
         } finally { Nets.sites = was; h.stop(0); }
@@ -1627,6 +1637,7 @@ public final class Check {
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
+                case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;

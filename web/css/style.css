@@ -511,3 +511,22 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 #frases-lista.turma { top: calc(50dvh - var(--u) * 59); }      /* por cima do placar da turma */
 #balao:not([hidden]) { position: fixed; z-index: 2; top: calc(50dvh - var(--u) * 58); left: max(calc(var(--u) * 112), env(safe-area-inset-left)); max-width: min(calc(var(--u) * 160), 60vw); display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 2px solid #2a1510; border-radius: 3px 14px 14px 14px; background: #f7e7bd; color: #2a1510; overflow-wrap: anywhere; pointer-events: none; }
 body:not([data-tela="jogo"]) #balao { top: max(10px, env(safe-area-inset-top)); left: 50%; max-width: min(480px, 92vw); transform: translateX(-50%); } #balao .rosto { width: 34px; flex: none; }
+
+/* tocar com a mão */
+#mao { width: min(860px, calc(100vw - 24px)); }
+#mao-tela { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; }
+#mao-tela p { margin: 0; }
+#mao-tela canvas { width: min(100%, 82dvh); height: auto; justify-self: center; border: 2px solid var(--tinta); border-radius: 3px; background: var(--noite); }
+#mao-tela canvas.batida { border-color: var(--cal); box-shadow: 0 0 0 4px var(--urucum); }
+.mao-pinos { display: flex; flex-wrap: wrap; gap: 6px; }
+.mao-pinos span { flex: 1 1 76px; display: grid; justify-items: center; padding: 5px 2px; border: 1px solid var(--tinta); border-radius: 3px; line-height: 1.15; }
+.mao-pinos i { width: 22px; height: 22px; border: 2px solid var(--tinta); border-radius: 50%; background: var(--cor); }
+.mao-pinos b { font-weight: 400; } .mao-pinos small { font-size: .8rem; }
+.mao-pinos .aceso { background: var(--tinta); color: var(--cal); } .mao-pinos .aceso i { border-color: var(--cal); }
+.mao-recado { min-height: 1.35em; }
+@media (min-width: 640px) and (max-height: 600px) { /* celular deitado: a imagem de um lado, o resto do outro */
+  #mao { padding-block: 4px; } #mao h2 { font-size: 1.25rem; } #mao-tela { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 12px; margin-top: 2px; } #mao-tela > p:first-child { grid-column: 1 / -1; font-size: .85rem; line-height: 1.2; }
+  #mao-tela canvas { grid-row: 2 / span 4; width: 100%; } .mao-pinos span { flex: 1 0 28%; }
+}
+#menu #com-mao { position: absolute; left: 6%; right: 6%; bottom: calc(var(--y) * 5); height: calc(var(--y) * 20); font-size: calc(var(--y) * 11); color: var(--cal); background: rgba(20, 10, 12, .82); border: calc(var(--y) * 1) solid #ba8648; border-radius: calc(var(--y) * 2); }
+#menu #com-mao[aria-pressed=true] { background: var(--urucum); }

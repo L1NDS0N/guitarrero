@@ -996,7 +996,7 @@ const cases = {
       await begin(p, 'Frevo do Saci', 'Difícil', 4);
       await at(p, 20500); await shot(p, `camera-${['solo', 'desligada', 'calmo'][i]}`);
       await at(p, 25500);
-      return { p, ...await p.evaluate(() => ({ most: Math.max(...lens), last: lens.at(-1), slow: guitarrero.sharpness() < 1 })) };
+      return { p, ...await p.evaluate(() => ({ most: Math.max(...lens), last: lens.at(-1), slow: guitarrero.detail > 1 || !guitarrero.yardGL() })) };
     }));
     assert.deepStrictEqual(runs.map(r => r.last), [0, 0, 0], 'não abriu de volta');
     assert(runs[0].most === 1024 || runs[0].slow, `a câmera chegou a ${runs[0].most}`); assert.deepStrictEqual([runs[1].most, runs[2].most], [0, 0]);
@@ -2541,7 +2541,7 @@ const cases = {
     const was = await p.evaluate(() => guitarrero.editor.at), mid = await spot(1100, 0);
     await drag(mid, [mid[0] - 200, mid[1]]);
     assert(Math.abs(await p.evaluate(() => guitarrero.editor.at) - was - 400) < 12, 'arrastar o fundo');
-    const r = await p.locator(`${ed} canvas`).boundingBox();
+    const r = await p.locator(`${ed} canvas`).first().boundingBox();
     await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height - 8);
     const [half, all] = await p.evaluate(() => [guitarrero.editor.at, guitarrero.editor.desk.end]);
     assert(Math.abs(half / all - 0.5) < 0.02, `metade da música: ${half} de ${all}`);

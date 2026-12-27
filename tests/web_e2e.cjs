@@ -1084,11 +1084,11 @@ const cases = {
     // Pela ligação direta; quem recebe responde antes de qualquer pedido ao site
     await a.evaluate(() => { window.sent = []; const n = guitarrero.net, old = n.send.bind(n); n.send = m => { sent.push(m.t); old(m); }; });
     await a.locator('#memes-lista li', { hasText: 'doido' }).getByRole('button', { name: /^Mandar/ }).click();
+    await a.locator('#memes-lista li', { hasText: 'rouco' }).getByRole('button', { name: /^Mandar/ }).click(); await a.evaluate(() => guitarrero.memes.stop()); assert.match(await a.textContent('#memes-aviso'), /^Espere \d s/);      // logo em seguida: são 5 s entre um e outro
     await b.locator('#meme-pede').waitFor(); assert.match(await b.textContent('#meme-pede'), /Galo doido na madrugada.*Zeca mandou um meme.*MyInstants/s); assert.deepStrictEqual(await tidy(b, '#meme-pede'), []); await shot(b, 'memes-pergunta');
     assert.deepStrictEqual(b.sounds, [], 'pediu ao site antes do sim'); assert(!(await a.evaluate(() => sent)).includes('meme'), 'com a ligação direta, não passa pelo servidor');
     await b.click('#meme-sim'); await b.waitForFunction(() => /^Zeca: Galo doido/.test(document.querySelector('#meme-nome').textContent) && guitarrero.memes.line.on !== null); assert.deepStrictEqual(b.sounds, ['/media/sounds/galo-doido-na-madrugada.mp3']);
     await shot(b, 'memes-tocando'); await b.click('#meme-parar'); assert(await b.evaluate(() => !guitarrero.memes.audio && document.querySelector('#meme-toca').hidden));
-    await a.locator('#memes-lista li', { hasText: 'rouco' }).getByRole('button', { name: /^Mandar/ }).click(); await a.evaluate(() => guitarrero.memes.stop()); assert.match(await a.textContent('#memes-aviso'), /^Espere \d s/);
     await a.click('#fechar-memes');
     // Na partida: botão pequeno, três à mão, fora da esteira e de onde o toque vira nota
     await a.click('#sala-pronto'); await b.click('#sala-pronto'); await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }))); await Promise.all([at(a, 7000), at(b, 7000)]);
@@ -1605,7 +1605,7 @@ const cases = {
     // Setas: do assunto para a lista, dela para o botão, e Esc por passos
     await p.tap('#fechar-opcoes'); await p.tap('#menu .abrir-opcoes'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowDown');
     const at = () => p.evaluate(() => document.activeElement.id || document.activeElement.dataset.opt);
-    assert.strictEqual(await at(), 'assunto-jogo'); for (const k of ['ArrowDown', 'ArrowDown', 'ArrowRight']) await p.keyboard.press(k);
+    assert.strictEqual(await at(), 'assunto-tela', 'abre no assunto de antes'); for (const k of ['ArrowDown', 'ArrowRight']) await p.keyboard.press(k);
     assert.strictEqual(await at(), 'buzz'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).silent, true);
     await p.keyboard.press('ArrowRight'); assert.strictEqual(await at(), 'opcoes-mudar'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).silent, false); await shot(p, 'opcoes-teclado');
     await p.keyboard.press('Escape'); assert.strictEqual(await at(), 'assunto-som'); await p.keyboard.press('Escape'); assert(!await p.locator('#opcoes').evaluate(e => e.open), 'Esc no assunto fecha');

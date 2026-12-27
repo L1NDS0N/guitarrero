@@ -198,7 +198,7 @@ export class Maos {
       drawHands(this.view.getContext('2d'), 640, 360, this.camera, this.hands, 0.55, this.signs);
       if (now > (this.told ?? 0)) {                         // a velocidade neste aparelho, em palavras; duas vezes por segundo, para dar tempo de ler
         this.told = now + 500;
-        this.pace = [`câmera: ${Math.round(cam.fps)} imagens por segundo`, n ? `leitura: ${Math.round(cam.rate)} por segundo, ${cam.cost} ms cada` : ''];
+        this.pace = [cam.fps > 1 && `câmera: ${Math.round(cam.fps)} imagens por segundo`, cam.rate > 1 && `leitura: ${Math.round(cam.rate)} por segundo, ${cam.cost} ms cada`].filter(Boolean);
       }
       note(this.view.getContext('2d'), this.pace, 630, 348, 23);
       if (this.signs) { this.say.textContent = this.school.step(now, this.hands.held, n); this.painting = true; return requestAnimationFrame(step); }

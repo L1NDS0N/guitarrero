@@ -481,7 +481,7 @@ const cases = {
       await p.waitForFunction(l => [...document.querySelectorAll('.mao-pinos span')].every((e, i) => e.classList.contains('aceso') === (i === l)), l, { timeout: 8000 }).catch(() => { throw new Error(`o dedo da pista ${l + 1} não acendeu só ela`); });
       if (l === 1) await shot(p, 'mao-ajuste');
     }
-    await p.evaluate(() => { hand.want = () => [[2, 0, 1e9], [3, 0, 1e9]]; });      // as duas de uma vez: um dedo de cada mão
+    await p.evaluate(() => { hand.want = () => [[0, 0, 1e9], [3, 0, 1e9]]; });      // as duas de uma vez: um dedo de cada mão
     await p.waitForFunction(() => { const m = guitarrero.maos; return m.hands.held === (1 << 2 | 1 << 3) && m.hands.side.every(s => s.points) && m.camera.eyes.every(e => e.rate > 0); }, null, { timeout: 8000 }).catch(() => { throw new Error('as duas mãos juntas não valeram'); });
     for (const [w, h, n] of [[844, 390, 'deitado'], [390, 844, 'em-pe']]) {
       await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await shot(p, `mao-${n}`);
@@ -1809,14 +1809,14 @@ const cases = {
     await a.locator('#sala-trilhas, #sala-lanes').getByRole('button', { name: '5', exact: true }).click();       // as mãos do teste são as de cinco pistas
     for (const p of [a, b]) await p.locator('#sala-diff').getByRole('button', { name: 'Fácil' }).click();
     await a.locator('#sala-mao').getByRole('button', { name: 'Gestos na câmera' }).click();
-    await b.waitForFunction(() => /Zeca.*com a mão/.test(document.querySelector('#sala-gente').textContent));
+    await b.waitForFunction(() => /Zeca.*com gestos/.test(document.querySelector('#sala-gente').textContent));
     assert.strictEqual(await a.evaluate(() => hand.asked), 0, 'a câmera não liga antes do Pronto');
     await a.evaluate(() => { hand.deny = true; }); await a.click('#sala-pronto');
     await b.waitForFunction(() => /Zeca.*com os polegares/.test(document.querySelector('#sala-gente').textContent)); await shot(a, 'mao-sala-negada');
     await a.click('#sala-sair'); await a.waitForFunction(() => guitarrero.screen === 'menu');
     await a.evaluate(() => { hand.deny = false; });
     await enter(a, 'Zeca'); await a.fill('#codigo', await b.textContent('#sala-codigo')); await a.getByRole('button', { name: 'Entrar' }).click(); await a.waitForFunction(() => guitarrero.screen === 'sala');
-    await b.waitForFunction(() => /Zeca.*com a mão/.test(document.querySelector('#sala-gente').textContent));
+    await b.waitForFunction(() => /Zeca.*com gestos/.test(document.querySelector('#sala-gente').textContent));
     await a.click('#sala-pronto'); await b.waitForFunction(() => /Zeca.*pronto/.test(document.querySelector('#sala-gente').textContent), null, { timeout: 60000 }); await shot(a, 'mao-sala');
     await b.click('#sala-pronto');
     await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 30000 })));

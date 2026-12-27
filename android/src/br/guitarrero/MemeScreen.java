@@ -62,6 +62,7 @@ final class MemeScreen {
     boolean able() { return player != null; }
     boolean waiting() { return asks != null; }               // para os testes
     boolean busy() { return playing != null; }              // idem
+    String told() { return warn; }                          // idem
     private void note(String s) { warn = s; warnAt = now; }
 
     /* ---------------------------------------------- o que chega */

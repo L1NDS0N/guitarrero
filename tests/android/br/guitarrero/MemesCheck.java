@@ -114,13 +114,13 @@ final class MemesCheck {
         // Em alta, busca, favorito e a prova só para mim
         float room = vw / 2f + 270 - 36;
         a.tap(room, 6 + 305); must(a.g.screen == Game.Screen.MEMES, "abrir os memes: " + a.g.screen);
-        steps(a, b, () -> visits == 1, "ir ao site uma vez"); Thread.sleep(150); a.step(16); a.step(16);
+        steps(a, b, () -> visits == 1, "ir ao site uma vez"); steps(a, b, () -> a.g.memes.told().isEmpty(), "a lista chegar"); a.step(16);
         must(paths.get(0).equals("/pt/index/br/"), "em alta: " + paths);
         a.shot("memes-lista-" + vw);
         a.tap(z.x + z.w - 97, row(1)); must(a.prefs.get("memeBox").contains("bode-berrando.mp3"), "favorito: " + a.prefs.get("memeBox"));
         a.tap(z.x + z.w - 148, row(2)); must(fa.asked.size() == 1 && fa.asked.get(0).equals("https://www.myinstants.com/media/sounds/porta-rangendo-no-meio-da-noite-escura-do-sert%C3%A3o.mp3"), "provar: " + fa.asked);
         a.tap(z.x + z.w - 148, row(2)); must(fa.state == Memes.Player.OVER && fa.asked.size() == 1, "parar a prova");
-        a.typed = "  Galo  "; tab(a, 1); steps(a, b, () -> visits == 2, "buscar"); Thread.sleep(150); a.step(16); a.step(16);
+        a.typed = "  Galo  "; tab(a, 1); steps(a, b, () -> visits == 2, "buscar"); steps(a, b, () -> a.g.memes.told().isEmpty(), "a busca chegar"); a.step(16);
         must(paths.get(1).equals("/pt/search/?name=galo"), "busca: " + paths); a.shot("memes-busca-" + vw);
         // Manda: quem recebe responde antes de qualquer pedido ao site
         a.tap(z.x + z.w - 37, row(1)); must(fa.asked.size() == 2, "quem manda ouve junto: " + fa.asked);
@@ -175,8 +175,7 @@ final class MemesCheck {
         Check.Phone p = new Check.Phone(640, a.prefs, null, true); p.join(); p.step(16);
         open(p);
         p.step(16); p.tap(320 + 234, 311); must(p.g.screen == Game.Screen.MEMES, "memes");
-        int n = visits; for (int i = 0; i < 60 && visits == n; i++) Thread.sleep(10);
-        Thread.sleep(150); p.step(16); p.step(16); p.shot("memes-fora-do-ar");
+        p.until(() -> p.g.memes.told().contains("fora do ar"), 16, "aviso de site fora do ar"); p.step(16); p.shot("memes-fora-do-ar");
         tab(p, 2); p.tap(z.x + z.w - 37, row(0)); must(p.meme.asked.size() == 1, "favoritos seguem");
         p.meme.state = Memes.Player.FAILED; p.step(16); p.step(16); must(!p.g.memes.busy(), "som que não abre acaba"); p.shot("memes-nao-abriu");
         p.g.close(); a.g.close();

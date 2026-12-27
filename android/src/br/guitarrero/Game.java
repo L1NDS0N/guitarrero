@@ -1968,9 +1968,9 @@ final class Game implements Rules.Events {
             if (crowd) a.text("Sala grande: sem voz e sem envio de músicas.", vw / 2, y + 271, 11.5f, 0xcc2a1510, 0, false, false);
             boolean voice = !crowd && talk.ok && (!lan || talk.served || !talk.rooms);       // aplicativo antigo abrindo a sala da Wi-Fi: sem voz
             button("Sair", x, y + 284, voice ? 90 : 120, 42, false, false, this::leaveRoom);
-            float px = voice ? 256 : 130, mw = memes.able() ? 78 : 0;
+            float px = !voice ? 130 : memes.able() ? 190 : 256, mw = memes.able() ? 78 : 0;
             memes.button(x + w - 72, y + 284, 72, 42);
-            if (voice) button("Voz", x + 98, y + 284, 150, 42, false, false, () -> { if (!linked() && talk.rooms) net.send(Online.msg("near", "on", true)); screen = Screen.VOICE; masks = false; focus = -1; });
+            if (voice) button("Voz", x + 98, y + 284, memes.able() ? 84 : 150, 42, false, false, () -> { if (!linked() && talk.rooms) net.send(Online.msg("near", "on", true)); screen = Screen.VOICE; masks = false; focus = -1; });
             String say = !link ? me.optBoolean("near") ? "Você aceitou a voz. Falta a outra pessoa tocar em Voz." : "Toque em Voz para ligar a conversa e o envio de músicas: a outra pessoa pode ver o endereço da sua internet." : (talk.other == 0 ? "" : "Do outro lado: voz de " + Talk.FILTERS[talk.other][1] + ". ") + (talk.shown && talk.rooms && !lan || !open.isEmpty() && !block.sees().isEmpty() ? "Ligação direta: a outra pessoa pode ver o endereço da sua internet." : "");
             if (voice) a.text(a.fit(say, 11.5f, w), vw / 2, y + 271, 11.5f, 0xcc2a1510, 0, false, false);
             boolean ok = me.getBoolean("ready"), own = false;

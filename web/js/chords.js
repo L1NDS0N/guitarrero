@@ -25,17 +25,17 @@ export function boardColor(list, now) {
 }
 
 const NOTE = 'C C# D Eb E F F# G Ab A Bb B'.split(' ');
-export const KINDS = ['', 'm', '7', 'm7', '7M', 'dim'], NOTES = NOTE;
+export const KINDS = ['', 'm', '5', '7', 'm7', '7M', 'dim'], NOTES = NOTE;
 
 /** Vizinhos iguais viram um só: é o que a tela mostra depois de uma correção. */
 export const merged = list => list.filter((x, i) => !i || x[1] !== list[i - 1][1]);
 
-/** Os seis palpites para corrigir o acorde i: trocar maior por menor, o relativo, os mais usados na música e os vizinhos. */
+/** Os seis palpites para corrigir o acorde i: trocar quinta por maior, maior por menor, o relativo, os mais usados na música e os vizinhos. */
 export function guesses(list, i) {
   const now = list[i][1], m = /^([A-G])([#b]?)(.*)$/.exec(now), count = new Map();
   if (!m) return [];
   const root = (PC[m[1]] + (m[2] === '#' ? 1 : m[2] ? 11 : 0)) % 12, minor = /^m/.test(m[3]), tail = minor ? 'm' : '';
   for (const [, n] of list) count.set(n, (count.get(n) ?? 0) + 1);
   const used = [...count].sort((a, b) => b[1] - a[1]).map(x => x[0]), at = (k, t) => NOTE[(root + k) % 12] + t;
-  return [...new Set([at(0, minor ? '' : 'm'), minor ? at(3, '') : at(9, 'm'), ...used, at(7, tail), at(5, tail), at(2, 'm'), at(10, ''), at(0, '7')])].filter(n => n !== now).slice(0, 6);
+  return [...new Set([...m[3] === '5' ? [at(0, '')] : [], at(0, minor ? '' : 'm'), minor ? at(3, '') : at(9, 'm'), ...used, at(7, tail), at(5, tail), at(2, 'm'), at(10, ''), at(0, '7')])].filter(n => n !== now).slice(0, 6);
 }

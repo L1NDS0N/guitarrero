@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.res.AssetManager;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -28,7 +29,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** Tela cheia deitada: liga a Surface, os toques e o controle ao Game. */
+/** Tela cheia, deitada ou em pé: liga a Surface, os toques e o controle ao Game. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, Game.Host, Library.Files, Lan.Wifi {
     private static final String TAG = "Guitarrero";
     private Game game;
@@ -47,14 +48,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        if (Build.VERSION.SDK_INT >= 28) try {              // usa também a faixa ao lado da câmera
-            WindowManager.LayoutParams p = getWindow().getAttributes();
-            p.getClass().getField("layoutInDisplayCutoutMode").setInt(p, 1);
-            getWindow().setAttributes(p);
-        } catch (ReflectiveOperationException e) { Log.i(TAG, "recorte: " + e); }
         prefs = getPreferences(MODE_PRIVATE);
-        level = Math.max(0, Math.min(SHARP.length, prefs.getInt("leve", 0)) - 1);           // cada abertura tenta um passo melhor que o da última
-        prefs.edit().putInt("leve", level).apply();
+        notch(getResources().getConfiguration());
+        String[] was = prefs.getString("ritmo", "0 0").split(" ");
+        pace = new Pace(Integer.parseInt(was[0]), Integer.parseInt(was[1]));
+        want = getIntent().getIntExtra("graficos", Integer.parseInt(prefs.getString("graficos", "-1")));      // o extra é dos testes
+        level = want < 0 ? pace.level : Math.min(3, want);
         if (Build.VERSION.SDK_INT < 25) try { Net.trustAlso(asset("isrg-root-x1.pem")); }
         catch (IOException | java.security.GeneralSecurityException e) { Log.w(TAG, "certificados: " + e); }
         try {
@@ -77,6 +76,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             game = new Game(art, new Library(this), sound, this, server, new Phrases(Library.text(asset("phrases.json"))));
         } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
         motion = new DeviceMotion(this, game.tilt);
+        hold(game.hold());                                  // quem quis a tela em pé não a vê abrir deitada
         view = new SurfaceView(this);
         view.getHolder().addCallback(this);
         view.getHolder().setFormat(android.graphics.PixelFormat.TRANSLUCENT);
@@ -115,6 +115,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return o.toByteArray();
         }
     }
+    /** Deitado, o jogo usa também a faixa ao lado da câmera; em pé ela ficaria por cima da barra da música, e o Android começa a tela embaixo dela. */
+    private void notch(android.content.res.Configuration now) {
+        if (Build.VERSION.SDK_INT >= 28) try {
+            WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.getClass().getField("layoutInDisplayCutoutMode").setInt(p, now.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT ? 0 : 1);
+            getWindow().setAttributes(p);
+        } catch (ReflectiveOperationException e) { Log.i(TAG, "recorte: " + e); }
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration now) { super.onConfigurationChanged(now); notch(now); }
+    private volatile boolean held;                              // Game.hold que já foi pedido ao Android
+    private void hold(boolean up) { if (up == held) return; held = up; runOnUiThread(() -> setRequestedOrientation(up ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)); }
+
     private static int lanes(int n) { return n >= 2 && n <= 5 ? n : 6; }
 
     /** Instrumento MIDI: a DeviceMidi só é tocada do Android 6 em diante, senão o 5 não acharia as classes dela. */
@@ -160,28 +172,36 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final boolean gpu = Build.VERSION.SDK_INT >= 23;
         int sw = view.getWidth(), sh = view.getHeight();
         seenW = sw; seenH = sh;
-        if (sw < sh || sw == 0) return;                     // ainda girando para deitar
-        final float s = Math.min(sw / 640f, sh / 360f), vw = Math.max(640, sw / s);
-        final float ds = gpu ? Math.min(s, level == SHARP.length - 1 ? 1 : 2) : 1, us = Math.min(s, SHARP[level]);      // tela virtual -> cada Surface
+        if (sw == 0) return;
+        final boolean up = sh > sw;                         // em pé: 440 de largura, e a altura que o aparelho tiver
+        final float s = up ? Math.min(sw / 440f, sh / 560f) : Math.min(sw / 640f, sh / 360f), vw = up ? sw / s : Math.max(640, sw / s), vh = up ? sh / s : 360, few = up ? 0.8f : 1;       // few: em pé a tela virtual é maior; a mesma quantidade de pontos nas duas
+        final float ds = gpu ? Math.min(s, Math.max(1, NOTES[level] * few)) : 1, us = Math.min(s, YARD[level] * few);      // tela virtual -> cada Surface
         boolean a = fit(view.getHolder(), topSize, (int) (sw * ds / s), (int) (sh * ds / s)), b = fit(under.getHolder(), underSize, (int) (sw * us / s), (int) (sh * us / s));
         if (!a || !b) return;                               // muda de tamanho e volta aqui
         touchScale = s;
-        padX = (sw - vw * s) / 2; padY = (sh - 360 * s) / 2;
+        padX = (sw - vw * s) / 2; padY = (sh - vh * s) / 2;
         if (page != null) page.place();
         final float ox = padX / s, oy = padY / s;
         running = true;
-        loop = new Thread(() -> draw(gpu, ds, us, ox, oy, vw), "desenho");
+        Log.i(TAG, "TELA " + Math.round(vw) + "x" + Math.round(vh));
+        loop = new Thread(() -> draw(gpu, ds, us, ox, oy, vw, vh), "desenho");
         loop.start();
     }
     private int seenW, seenH;                               // tamanho da tela na última medida
-    // Quintal por passo de leveza: pontos por ponto da tela virtual. As beiradas só são suavizadas no primeiro; no último, as notas também ficam em 1.
-    private static final float[] SHARP = {2, 1.5f, 1, 1};
-    private volatile int level;
-    /** A placa de vídeo não deu conta: quintal mais leve, já nesta partida. */
-    private void lighter(int to) {
+    // Perfis gráficos (issue #133), do Alto ao Mínimo: pontos por ponto da tela virtual. As beiradas só são suavizadas no Alto. As mesmas proporções de web/js/art.js.
+    private static final float[] YARD = {2, 1.5f, 1, 0.75f}, NOTES = {2, 2, 1.5f, 1};
+    private volatile int level, want = -1;                  // o de agora e o escolhido; -1: Automático
+    private volatile Pace pace;
+    @Override public int detail() { return level; }
+    @Override public void detail(int to) {
+        want = to;
+        if (to < 0) { pace = new Pace(0, 0); prefs.edit().remove("ritmo").apply(); }
+        turn(to < 0 ? pace.level : to);
+    }
+    private void turn(int to) {
+        if (to == level) return;
         level = to;
-        prefs.edit().putInt("leve", to).apply();
-        Log.i(TAG, "quintal mais leve: " + to);
+        Log.i(TAG, "perfil " + to + (want < 0 ? " automático" : ""));
         again();
     }
     private static boolean fit(SurfaceHolder h, int[] now, int w, int hgt) {
@@ -201,7 +221,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** A placa de vídeo pronta para pintar, ou null. */
     private GlStage stage() {
         GlStage gl = new GlStage();
-        try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("DECK"), level == 0); return gl; }
+        try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("DECK"), level == 0, level < 2); return gl; }
         catch (RuntimeException e) {
             gl.close();
             Log.w(TAG, (++tries < TRIES ? "placa de vídeo, tentativa " + tries + ": " : "ERRO cenário sem placa de vídeo: ") + e);
@@ -211,15 +231,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Mede de novo e recomeça o desenho. */
     private void again() { runOnUiThread(this::layout); }
 
-    private void draw(boolean gpu, float s, float us, float ox, float oy, float vw) {
+    private void draw(boolean gpu, float s, float us, float ox, float oy, float vw, float vh) {
         SurfaceHolder h = view.getHolder();
-        game.size(vw);
+        game.size(vw, vh);
         GlStage gl = stage();
         if (gl == null && tries < 5) { SystemClock.sleep(60); again(); return; }       // depois disso, joga sem o quintal e tenta de novo a cada 5 s
         game.stage(gl);
-        long from = SystemClock.elapsedRealtime() + 500;                             // os primeiros quadros são lentos em qualquer aparelho
-        int seen = 0;
-        boolean plaza = false;
+        pace.rest();
+        long last = 0;
         long mark = SystemClock.elapsedRealtime(), busy = 0;
         int n = 0;
         while (running) {
@@ -229,13 +248,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             catch (IllegalStateException e) { c = null; }       // a Surface está sendo trocada
             if (c == null) { SystemClock.sleep(8); continue; }
             try {
-                if (gl != null) gl.begin(Math.round(ox * us), Math.round(oy * us), Math.round(vw * us), Math.round(360 * us));
+                if (gl != null) gl.begin(Math.round(ox * us), Math.round(oy * us), Math.round(vw * us), Math.round(vh * us), vw, vh);
                 c.drawColor(gl != null ? 0 : 0xff0b0a18, android.graphics.PorterDuff.Mode.SRC);
                 c.save();
                 c.scale(s, s);
                 c.translate(ox, oy);
-                c.clipRect(0, 0, vw, 360);
+                c.clipRect(0, 0, vw, vh);
                 game.frame(c, t);
+                hold(game.hold());
                 c.restore();
                 busy += System.nanoTime() - n0;
             } finally { if (gpu) h.getSurface().unlockCanvasAndPost(c); else h.unlockCanvasAndPost(c); }
@@ -243,15 +263,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 Log.w(TAG, "placa de vídeo perdida");
                 break;
             }
-            long end = SystemClock.elapsedRealtime();
-            if (plaza && !game.plaza()) { from = end; seen = 0; }   // a medida recomeça quando a esteira aparece, e dá tempo de trocar antes das notas
-            plaza = game.plaza();
-            if (gl != null && level < SHARP.length - 1 && end > from && ++seen > 0 && end - from >= 700) {
-                long fps = seen * 1000 / (end - from);
-                if (fps < 15) lighter(SHARP.length - 1);    // engasgando: não espera a medida completa, senão a música engasga junto
-                else if (!plaza && end - from >= 1500 && fps < (level < 2 && !game.flowing() ? 40 : 25)) lighter(fps < 25 ? Math.max(2, level + 1) : level + 1);
-                if (end - from >= 1500 || fps < 15) { from = end + 300; seen = 0; }
+            Pace p = pace;
+            if (gl != null && want < 0 && last != 0 && p.frame(t - last, game.mood())) {
+                prefs.edit().putString("ritmo", p.level + " " + p.fails).apply();
+                turn(p.level);
             }
+            last = t;
             long spare = 15 - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
             if (spare > 0) SystemClock.sleep(spare);
             n++;
@@ -318,7 +335,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Os dois botões de volume juntos soltam o Star Power, e o volume volta ao que era. true: o Android não precisa ver este aperto. */
     private boolean loudness(int code, boolean down) {
         if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
-        if (game.screen != Game.Screen.PLAY) { volume.clear(); return false; }
+        if (game.screen != Game.Screen.PLAY && game.screen != Game.Screen.DRILL) { volume.clear(); return false; }
         AudioManager m = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (down && volume.idle()) loud = m.getStreamVolume(AudioManager.STREAM_MUSIC);
         int what = volume.key(code == KeyEvent.KEYCODE_VOLUME_UP ? 1 : 2, down);
@@ -430,7 +447,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } else v.vibrate(ms);
         } catch (RuntimeException | ReflectiveOperationException e) { Log.w(TAG, "vibrar: " + e); }
     }
-    @Override public boolean weak() { return level >= 2; }
     @Override public String version() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
@@ -532,6 +548,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public boolean camera() { return Build.VERSION.SDK_INT >= 24 && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY); }
     private volatile WebHand page;
     @Override public Hand.Wire hand(Hand h) { return page = new WebHand(this, both, h); }
+    boolean up() { return seenH > seenW; }
     /** Um pedaço da tela virtual, em pixels da tela. */
     int[] pixels(float x, float y, float w, float h) { return new int[] {Math.round(x * touchScale + padX), Math.round(y * touchScale + padY), Math.round(w * touchScale), Math.round(h * touchScale)}; }
 
@@ -539,9 +556,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return new Studio.Decoder() {
             @Override public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused { return new DeviceDecoder().decode(f, p); }
             @Override public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { new DeviceDecoder().pcm(f, p, to); }
-            @Override public java.util.Map<String, org.json.JSONObject> band(File f, java.util.List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
+            @Override public java.util.Map<String, org.json.JSONObject> band(File f, java.util.List<String> want, org.json.JSONObject was, Studio.Says p) throws IOException, Transcriber.Refused {
                 if (Build.VERSION.SDK_INT < 26 || !WebEar.able(MainActivity.this)) return null;
-                return WebEar.hear(MainActivity.this, both, f, ears(), want, p);
+                return WebEar.hear(MainActivity.this, both, f, ears(), want, was, p, new WebEar.Desk() {
+                    @Override public boolean playing() { return game.onBoard(); }
+                    @Override public void took(String text) { save("tempo", text); }
+                });
             }
         };
     }

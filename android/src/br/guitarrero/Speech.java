@@ -49,7 +49,7 @@ final class Speech {
         return x + 134;
     }
     private float bubble(Line m, float x, float room, float bottom, float top, float end) {      // devolve a altura; fora da vista, só mede
-        List<String> l = fold(a, m.text, 14.5f, room - 178);
+        List<String> l = fold(a, m.text, 14.5f, room - (room < 500 ? 100 : 178));
         float h = l.size() * 18 + 21, w = a.width(m.foot, 11), y = bottom - h;
         if (bottom < top || y > end) return h + 6;
         for (String t : l) w = Math.max(w, a.width(t, 14.5f));

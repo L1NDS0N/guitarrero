@@ -1,18 +1,25 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
 import { UP, DOWN, HAMMER, PULL, bend, source, sideOf, toward } from './thumbs.js';
-import { spr, turn, strip, glow, W, H } from './art.js';
+import { spr, turn, strip, glow, detail, side, standing, tall, W, H } from './art.js';
 import { drawWood, RAIL } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
 import { aim, fire } from './ember.js';
-import { drawStage, medals, props, resetHud, INK as COLOR, PICK } from './hud.js';
+import { drawStage, medals, props, ready, resetHud, INK as COLOR, PICK, DALE_X, DALE_Y } from './hud.js';
 import { APPROACH, SP, HOPO } from './game.js';
 import { moonNote, drawMoons } from './moonview.js';
 
-const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
-const LANE_W = { 2: 88, 3: 76, 4: 66, 5: 60, 6: 55 };
+const DEPTH = 3.2;
+let HY = 85, SY = 300, FAR = SY - HY;                       // horizonte, linha dos alvos e a distância entre os dois
+// Largura da pista na linha dos alvos: a de sempre, tocando nos pinos e com a tela em pé
+const LANE_W = [{ 2: 88, 3: 76, 4: 66, 5: 60, 6: 55 }, { 2: 130, 3: 112, 4: 100, 5: 88, 6: 76 }, { 2: 130, 3: 120, 4: 100, 5: 82, 6: 68 }];
+/** O dedo aperta o próprio pino, numa esteira que toma a tela: em pé, sempre; deitado, se a pessoa quis. */
+export const pins = () => shown.pins || standing();
+const laneW = n => LANE_W[tall() ? 2 : shown.pins ? 1 : 0][n];
+/** Põe a esteira na tela de agora; a cada quadro, depois de fit (art.js). Medidas iguais às de Board.java. */
+export function place() { HY = tall() ? 118 : 85; SY = tall() ? H - 158 : 300; FAR = SY - HY; }
 // O que a pessoa liga e desliga na tela Opções
-export const shown = { bar: true, chords: true, tint: true, strings: true, still: false };       // still: menos movimento ou aparelho fraco, sem faísca nem fumaça
+export const shown = { bar: true, chords: true, tint: true, strings: true, pins: false, still: false };       // still: menos movimento ou aparelho fraco, sem faísca nem fumaça
 let chords = [];
 export const setChords = l => { chords = l ?? []; };
 let moons = null;                                            // luas do manche, só desta partida (moons.js)
@@ -30,10 +37,10 @@ export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?
 function drawLyrics(c, now) {                               // verso atual e, em tom suave, o próximo
   if (lyrics[lyrI - 1]?.[1] > now) lyrI = 0;
   while (lyrI < lyrics.length && now >= lyrics[lyrI][1]) lyrI++;
-  const x = W / 2 + (hasChords() ? 41 : 0), room = hasChords() ? 310 : 400, cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
+  const up = tall(), x = W / 2 + (hasChords() && !up ? 41 : 0), room = up ? 320 : hasChords() ? 310 : 400, cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
   const line = (s, y, size, color) => { c.font = `${size}px "Germania One"`; text(c, s, x, y, size * Math.min(1, room / c.measureText(s).width), color, 'center'); };
-  if (on) line(cur[2], 43, 19, '#fff3cf');
-  if (next && next[0] - now < 6000) line(next[2], 60, 15, '#b9aca0');
+  if (on) line(cur[2], up ? 196 : 43, 19, '#fff3cf');
+  if (next && next[0] - now < 6000) line(next[2], up ? 217 : 60, 15, '#b9aca0');
 }
 
 function drawMsg(c, star) {
@@ -46,16 +53,24 @@ function drawMsg(c, star) {
     if (width(msg.text) > 330) for (let i = 1, best = Infinity; i < w.length; i++) { const m = Math.max(...cut(i).map(width)); if (m < best) { best = m; msg.lines = cut(i); } }
     msg.fit = Math.min(1, 360 / Math.max(...msg.lines.map(width)));
   }
-  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = 54 + (lyrics.length ? 33 : hasChords() ? 24 : 0) - Math.max(0, age - life + 400) / (lyrics.length ? 80 : 20);
+  const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = (tall() ? 246 : 54 + (lyrics.length ? 33 : hasChords() ? 24 : 0)) - Math.max(0, age - life + 400) / (lyrics.length ? 80 : 20);
   msg.lines.forEach((s, i) => text(c, s, W / 2, y + i * 21 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
 }
 const zAt = d => 1 + d * DEPTH;
 const yAt = z => HY + FAR / z;
-export const laneX = (l, n) => W / 2 + (l - (n - 1) / 2) * LANE_W[n];
+export const laneX = (l, n) => W / 2 + (l - (n - 1) / 2) * laneW(n);
 
-export function laneAt(x, n) {                              // toque -> pista
-  const l = Math.floor((x - W / 2) / LANE_W[n] + n / 2);
-  return l >= -1 && l <= n ? Math.min(n - 1, Math.max(0, l)) : null;
+/** Toque -> pista. Nos pinos, a que está debaixo do dedo, que se abre para baixo junto com o desenho; longe dos alvos, nenhuma. */
+const NEAR = 1.6;
+export function laneAt(x, y, n) {
+  if (!pins()) { const l = Math.floor((x - W / 2) / laneW(n) + n / 2); return y > 150 && l >= -1 && l <= n ? Math.min(n - 1, Math.max(0, l)) : null; }
+  const z = Math.max(1, FAR / (y + 30 - HY)), l = (x - W / 2) * z / laneW(n) + n / 2;      // no pino e embaixo dele, a pista é reta
+  return y + 30 <= HY || z > NEAR || l < -0.6 || l > n + 0.6 ? null : Math.max(0, Math.min(n - 1, Math.floor(l)));
+}
+/** O toque que solta o Star Power: na garrafa. Nos pinos, no cenário, lá no alto, ou na plaquinha perto do polegar; entre ele e os pinos, nada, para um dedo adiantado não o gastar. */
+export function starAt(x, y, p) {
+  if (!pins()) return x > Math.max(555, W + side() - 140) && y > 66 && y < 215;
+  return y < HY + FAR / 2.4 || tall() && ready(p) && Math.abs(x - W + DALE_X) < 42 && Math.abs(y - H + DALE_Y) < 34;
 }
 
 function trap(c, x0, x1, za, zb, color) {                   // faixa deitada na esteira, x medido nos alvos
@@ -84,7 +99,7 @@ function drawGone(c, p, n, pick, w, now) {
     if (k < 0 || k >= 1) continue;
     if (g.ok) {
       const go = q => 190 * q * (0.45 + 0.55 * q), d = go(k);
-      for (let j = 1; j < 5; j++) { const e = go(Math.max(0, k - j * 0.08)); fire(c, x + vx * e, SY - 12 + vy * e, w * (0.62 - j * 0.09), now, { blue: p.spOn, still: true, a: (1 - k) * (0.75 - j * 0.12) }); }      // rastro de fogo
+      for (let j = 1; j < (detail > 1 ? 2 : 5); j++) { const e = go(Math.max(0, k - j * 0.08)); fire(c, x + vx * e, SY - 12 + vy * e, w * (0.62 - j * 0.09), now, { blue: p.spOn, still: true, a: (1 - k) * (0.75 - j * 0.12) }); }      // rastro de fogo
       c.globalCompositeOperation = 'lighter';
       for (let j = 0; j < 6; j++) { const a = j * 2.4 + g.l, r = 10 + k * 34; spr(c, 'SPARK', x + vx * d * 0.55 + Math.cos(a) * r - 4, SY - 14 + vy * d * 0.55 + Math.sin(a) * r * 0.6 - 4 + k * k * 26, 8 * (1 - k) + 1, 8 * (1 - k) + 1); }
       c.globalCompositeOperation = 'source-over';
@@ -171,7 +186,8 @@ function drawTie(c, b, now, appr, X, zNear, zFar, col, lw, blue) {
 export const ahead = (diff, speed) => APPROACH[diff] / speed;
 export function drawBoard(c, p, chart, now, speed) {
   const tint = shown.tint ? boardColor(chords, now) : null;
-  const n = p.lanes, lw = LANE_W[n], half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
+  const strings = shown.strings && detail < 3;              // no perfil Mínimo, paradas
+  const n = p.lanes, lw = laneW(n), half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
   const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
   scroll += Math.max(0, now - lastNow) / appr * 443;
   lastNow = now;
@@ -184,14 +200,16 @@ export function drawBoard(c, p, chart, now, speed) {
   const dark = c.createLinearGradient(0, yAt(zFar), 0, H);
   dark.addColorStop(0, 'rgba(10,5,8,.95)'); dark.addColorStop(0.35, 'rgba(10,5,8,.25)'); dark.addColorStop(1, 'rgba(10,5,8,.12)');
   trap(c, -half, half, zNear, zFar, dark);
-  const warm = c.createRadialGradient(W / 2, yAt(zFar) + 26, 0, W / 2, yAt(zFar) + 26, 150), beat = 0.8 + 0.2 * Math.sin(now / 90) * Math.sin(now / 37);
-  warm.addColorStop(0, `rgba(${p.spOn ? '70,150,255' : '255,140,50'},${0.30 * beat})`); warm.addColorStop(1, 'rgba(255,120,40,0)');
-  c.globalCompositeOperation = 'lighter'; trap(c, -half, half, zNear, zFar, warm); c.globalCompositeOperation = 'source-over';       // a fogueira, lá no fundo, clareia as tábuas
+  if (detail < 3) {
+    const warm = c.createRadialGradient(W / 2, yAt(zFar) + 26, 0, W / 2, yAt(zFar) + 26, 150), beat = 0.8 + 0.2 * Math.sin(now / 90) * Math.sin(now / 37);
+    warm.addColorStop(0, `rgba(${p.spOn ? '70,150,255' : '255,140,50'},${0.30 * beat})`); warm.addColorStop(1, 'rgba(255,120,40,0)');
+    c.globalCompositeOperation = 'lighter'; trap(c, -half, half, zNear, zFar, warm); c.globalCompositeOperation = 'source-over';       // a fogueira, lá no fundo, clareia as tábuas
+  }
   if (p.spOn) trap(c, -half, half, zNear, zFar, 'rgba(40,120,255,.22)');
   if (tint) trap(c, -half, half, zNear, zFar, `rgba(${tint},.08)`);
   if (p.missFlash) trap(c, -half, half, zNear, zFar, `rgba(255,30,10,${p.missFlash / 800})`);
   if (p.slipFlash) { const a = p.slipFlash / 420; trap(c, -half, half, zNear, zFar, `rgba(18,10,34,${a * 0.5})`); trap(c, -half, half, 0.98, 1.03, `rgba(176,140,226,${a * 0.8})`); }      // arrasto errado: a esteira apaga, em vez de ficar vermelha
-  for (let l = 0; l < n; l++) if (l === p.dead || !shown.strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]), p.hold[l] ? p.bend : 0)) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
+  for (let l = 0; l < n; l++) if (l === p.dead || !strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]), p.hold[l] ? p.bend : 0)) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
   const rail = tint ? `rgb(${tint})` : p.spOn ? '#50c8ff' : '#e28c46';
   if (!deck) { trap(c, -half - 5, -half, zNear, zFar, rail); trap(c, half, half + 5, zNear, zFar, rail); }
   else for (const s of [-1, 1]) {                           // filete aceso na quina do trilho e, por fora, a queda da sombra
@@ -220,7 +238,7 @@ export function drawBoard(c, p, chart, now, speed) {
     if (!h || h === p.glide?.from) return;
     const ze = Math.min(zFar, Math.max(1, zAt(D(h.ms + h.sus))));
     const rgb = tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]);
-    if (shown.strings) drawHeld(c, at, X(l), p.cord[l], now, l / (n - 1), rgb, ze, p.bend);
+    if (strings) drawHeld(c, at, X(l), p.cord[l], now, l / (n - 1), rgb, ze, p.bend);
     else trap(c, X(l) - 5.6, X(l) + 5.6, 1, ze, `rgb(${rgb})`);
   });
 
@@ -247,7 +265,7 @@ export function drawBoard(c, p, chart, now, speed) {
       if (o.flags & SP && !dead) fire(c, x, y - w * 0.05, w * 0.8, now + i * 300, { blue: true, still: shown.still, n: 0, a: 0.8 });      // enche a garrafa: já vem com a chama azul
       const moon = !dead && moons?.notes === p.notes && moons.of(o);
       if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a); else pin(c, id, x, y, w);
-      const dir = !dead && o.pull?.[sideOf(l, n)];
+      const dir = !dead && !p.bare && o.pull?.[sideOf(l, n)];
       if (dir) point(c, x, y - w * (dir === UP || dir === DOWN ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
       c.globalAlpha = 1;
     }
@@ -266,11 +284,11 @@ export function drawBoard(c, p, chart, now, speed) {
   if (p.armed?.moon) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1) fire(c, laneX(l, n), SY - 26, lw * PIN * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });      // a lua na mão
   if (p.susto) {                                            // o Lobisomem atravessa a esteira
     c.globalAlpha = Math.min(0.75, p.susto / 900);
-    spr(c, `LOBO${(now / 160 | 0) & 1}`, W / 2 - 70 + Math.sin(now / 420) * 70, 96, 140, 170);
+    spr(c, `LOBO${(now / 160 | 0) & 1}`, W / 2 - 70 + Math.sin(now / 420) * 70, HY + 11, 140, 170);
     c.globalAlpha = 1;
   }
   if (p.breu) {                                             // Breu no Quintal: só se enxerga rente aos alvos
-    const k = Math.min(1, p.breu / 500, (6000 - p.breu) / 250 + 0.1), g = c.createLinearGradient(0, yAt(zFar), 0, 262);
+    const k = Math.min(1, p.breu / 500, (6000 - p.breu) / 250 + 0.1), g = c.createLinearGradient(0, yAt(zFar), 0, SY - 38);
     g.addColorStop(0, `rgba(2,2,8,${k})`); g.addColorStop(0.8, `rgba(2,2,8,${0.97 * k})`); g.addColorStop(1, 'rgba(2,2,8,0)');
     trap(c, -half, half, 1.22, zFar, g);
   }
@@ -283,7 +301,7 @@ export function drawBoard(c, p, chart, now, speed) {
   c.globalCompositeOperation = 'lighter';
   c.globalCompositeOperation = 'source-over';
   drawGone(c, p, n, pick, lw * PIN, now);
-  if (moons?.notes === p.notes) drawMoons(c, moons, now, o => [W / 2 + (sideOf(Math.log2(o.mask) | 0, n) ? 1 : -1) * (half + 52), SY - 40], p.spOn);
+  if (moons?.notes === p.notes) drawMoons(c, moons, now, o => [W / 2 + (sideOf(Math.log2(o.mask) | 0, n) ? 1 : -1) * Math.min(half + 52, W / 2 - 46), tall() ? HY + 150 : SY - 40], p.spOn);
   c.globalCompositeOperation = 'lighter';
   p.flame.forEach((f, l) => {
     if (!f) return;
@@ -295,7 +313,7 @@ export function drawBoard(c, p, chart, now, speed) {
       const q = 1 - (1 - age / 300) ** 2, r = lw * (0.5 + 0.9 * q);
       c.globalAlpha = 1 - (age / 300) ** 3; spr(c, `WAVE${p.spOn ? '_SP' : ''}${pick[l]}`, x - r, SY - r / 2, r * 2, r);
     }
-    for (let i = 0; i < 7; i++) {                           // brasas: cada uma com seu rumo, sempre o mesmo
+    for (let i = 0; i < (detail > 1 ? 3 : 7); i++) {        // brasas: cada uma com seu rumo, sempre o mesmo
       const t = long ? (now / 520 + i * 0.37 + l * 0.2) % 1 : age / 300 * (0.8 + i % 3 * 0.1), a = i * 2.4 + l * 1.3, z = (1 - t) * (i % 2 ? 7 : 5) + 1.5;
       c.globalAlpha = (1 - t) * 0.95;
       spr(c, 'SPARK', x + Math.cos(a) * lw * (0.15 + 0.62 * t) - z / 2, SY - 10 - (26 + i * 9) * t + 22 * t * t - z / 2, z, z);
@@ -307,22 +325,22 @@ export function drawBoard(c, p, chart, now, speed) {
 
 export function text(c, s, x, y, size, color, align = 'left', font = 'Germania One') {
   c.font = `${size}px "${font}"`; c.textAlign = align; c.textBaseline = 'middle';
-  c.lineWidth = Math.max(3, size / 6); c.lineJoin = 'round';
-  c.strokeStyle = 'rgba(20,8,6,.9)'; c.strokeText(s, x, y);
+  if (detail < 3) { c.lineWidth = Math.max(3, size / 6); c.lineJoin = 'round'; c.strokeStyle = 'rgba(20,8,6,.9)'; c.strokeText(s, x, y); }
+  else { c.fillStyle = 'rgba(20,8,6,.9)'; c.fillText(s, x + 1, y + 1.4); }      // contorno de letra pesa: no Mínimo, só a sombra
   c.fillStyle = color; c.fillText(s, x, y);
 }
 
 /** stage: fall, quanto as peças já desceram; open, quanto a cortina já abriu; words, se já há letra, acordes e recados. */
 export function drawHud(c, p, now, len, keys, mate, stage) {
   props.step(now, p, stage.calm);
-  drawStage(c, p, now, len, mate, shown.bar, stage, shown.still);
+  drawStage(c, p, now, len, mate, shown.bar, stage, shown.still, pins());
   if (stage.words) drawTail(c, p, now, keys);
 }
 
 function drawTail(c, p, now, keys) {
-  if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center'));
+  if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center', p.late ? 'Sancreek' : undefined));      // U e V, em Libras, são iguais na outra letra
   if (lyrics.length) drawLyrics(c, now);
-  if (hasChords()) medals(c, chords, now, lyrics.length ? 145 : W / 2, 47);
+  if (hasChords()) medals(c, chords, now, tall() ? W / 2 - 26 : lyrics.length ? 145 : W / 2, 47);
   drawMsg(c, p.spOn);
 }
 export function resetView() { resetHud(); scroll = 0; lastNow = 0; msg.t = -9999; }

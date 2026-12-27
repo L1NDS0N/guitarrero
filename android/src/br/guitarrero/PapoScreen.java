@@ -7,8 +7,7 @@ import org.json.JSONObject;
 /** Telas do chat da sala (#111), na internet e na Wi-Fi: a conversa inteira na sala e no resultado; durante a música, frases de um toque e um balão com o que chega.
  *  O que se sabe está em Papo. Igual a web/js/conversa.js. */
 final class PapoScreen {
-    static final float QX = 60, TOP = 34, QW = 66, QH = 30, BW = 68, BH = 34;       // o botão das frases, embaixo do placar dos outros, e cada frase
-    private static final float W = 600, IN = 568;
+    static final float QW = 66, QH = 30, BW = 68, BH = 34;       // o botão das frases e cada frase
     private static final int SOFT = 0xcc2a1510, SAY = 0xff7a1f12;
     final Papo papo = new Papo();
     private final Game g;
@@ -70,33 +69,42 @@ final class PapoScreen {
     /* durante a música */
 
     private boolean live() { return can() && papo.on && papo.others > 0; }
-    private float qy = 82, ly;                              // o botão desce com o placar da turma, e as frases abrem por cima dele
-    /** crowd: quantas linhas tem o placar da turma; 0 com duas pessoas. */
-    void play(boolean touch, int crowd) {
-        qy = crowd == 0 ? 82 : TOP + crowd * Hud.ROW_H + 7; ly = crowd == 0 ? qy + QH + 5 : TOP;
-        boolean open = touch && live() && clock() < quick;
-        if (touch && live()) plate(open ? "Fechar" : "Frases", QX, qy, QW, QH);
-        for (int i = 0; open && i < Papo.QUICK.length; i++) plate(Papo.QUICK[i], QX + i % 3 * (BW + 4), ly + i / 3 * (BH + 4), BW, BH);
-        if (!open) bubble(crowd > 0 ? touch ? QX + 106 : 111 : touch ? QX : 5, crowd > 0 ? touch ? TOP + 2 : 123 : touch ? qy + QH + 6 : 172, crowd > 0 && !touch ? 160 : 190, 3);
+    private float qx = 60, qy = 82, ly;                      // o botão vai embaixo do placar dos outros, e as frases abrem embaixo dele ou por cima do placar da turma
+    private int cols = 3;
+    /** thumbs: os botões da tela em uso; tap: dá para tocar na tela; hand: a mão na câmera, com o quadrinho dela no canto. */
+    void play(Board b, boolean thumbs, boolean tap, boolean hand) {
+        boolean pins = b.pins, up = g.upright();
+        int crowd = b.mate != null && b.mate.crowd != null ? b.mate.crowd.length : 0;
+        float my = b.hud.mateY(thumbs || pins, pins), under = my + (crowd == 0 ? 48 : crowd * Hud.ROW_H + 7);
+        if (hand) { float[] f = Hand.frame(up); under = Math.max(under, f[1] + f[3] + 6); }
+        qx = b.hud.mateX(thumbs || pins, pins); qy = under; cols = pins ? 2 : 3;
+        ly = pins ? my - (BH + 4) * (Papo.QUICK.length / 2) : crowd == 0 || hand ? qy + QH + 5 : my;      // na esteira larga, por cima do placar, longe dos pinos
+        boolean open = tap && live() && clock() < quick;
+        if (tap && live()) plate(open ? "Fechar" : "Frases", qx, qy, QW, QH);
+        for (int i = 0; open && i < Papo.QUICK.length; i++) plate(Papo.QUICK[i], qx + i % cols * (BW + 4), ly + i / cols * (BH + 4), BW, BH);
+        if (open) return;
+        if (pins) bubble(qx, my - 64, 190, 3);
+        else if (crowd > 0 || hand) bubble(qx + (hand ? 157 : 106), my + 2, hand || !tap ? 160 : 190, 3); else bubble(qx, tap ? qy + QH + 6 : qy + 2, 190, 3);
     }
     private void plate(String s, float x, float y, float w, float h) { a.rect(x - 1.5f, y - 1.5f, w + 3, h + 3, 0xcc140806); a.rect(x, y, w, h, 0xe6f3deab); a.text(s, x + w / 2, y + h / 2, 13.5f, Art.INK, 0, false, false); }
     /** Um toque na partida; devolve se era daqui. Vem da linha da interface. */
     boolean touch(float x, float y) {
         if (!live()) return false;
         boolean open = clock() < quick;
-        if (x >= QX - 4 && x < QX + QW + 4 && y >= qy - 4 && y < qy + QH + 4) { quick = open ? 0 : clock() + 5000; return true; }
+        if (x >= qx - 4 && x < qx + QW + 4 && y >= qy - 4 && y < qy + QH + 4) { quick = open ? 0 : clock() + 5000; return true; }
         if (!open) return false;
-        int c = (int) Math.floor((x - QX) / (BW + 4)), r = (int) Math.floor((y - ly) / (BH + 4));
-        if (c < 0 || c > 2 || r < 0 || r * 3 + c >= Papo.QUICK.length) return false;
+        int c = (int) Math.floor((x - qx) / (BW + 4)), r = (int) Math.floor((y - ly) / (BH + 4));
+        if (c < 0 || c >= cols || r < 0 || r * cols + c >= Papo.QUICK.length) return false;
         quick = 0;
-        g.net.send(Online.msg("papo", "text", Papo.QUICK[r * 3 + c]));
+        g.net.send(Online.msg("papo", "text", Papo.QUICK[r * cols + c]));
         return true;
     }
 
     /* a conversa inteira */
 
     void draw(float vw) {
-        float x = vw / 2 - IN / 2, y = g.card(W, 348, "Conversa da sala"), by = y + 288;
+        boolean up = g.upright();                           // em pé, a chave do chat sobe para o alto da folha
+        float W = up ? 428 : 600, H = up ? FolkScreen.UP_H : 348, IN = W - 32, x = vw / 2 - IN / 2, y = g.card(W, H, "Conversa da sala"), by = y + H - 60, end = y + H - (up ? 100 : 86);
         boolean on = wanted();
         List<Speech.Line> l = new ArrayList<>();
         JSONObject to = null;
@@ -107,14 +115,14 @@ final class PapoScreen {
             if (!me) { if (n == sel) to = m; s.go = () -> { sel = sel == n ? 0 : n; sure = false; }; }
             l.add(s);
         }
-        log.draw(l, x, y + 46, IN, y + 262);
+        log.draw(l, x, y + (up ? 92 : 46), IN, end);
         String hint = papo.hint(people);
         if (l.isEmpty() && hint.isEmpty()) a.text("Nenhuma mensagem. Diga oi!", vw / 2, y + 150, 15, SOFT, 0, false, false);
-        a.text(a.fit(!said.isEmpty() ? said : !hint.isEmpty() ? hint : g.onLan() ? "Some quando a sala fecha. Toque numa mensagem para não ler mais quem a mandou." : "Some quando a sala fecha. Toque numa mensagem para denunciar: fica uma cópia por 30 dias.", 12, IN), vw / 2, y + 274, 12, said.isEmpty() ? SOFT : SAY, 0, false, false);
+        FolkScreen.middle(a, !said.isEmpty() ? said : !hint.isEmpty() ? hint : g.onLan() ? "Some quando a sala fecha. Toque numa mensagem para não ler mais quem a mandou." : "Some quando a sala fecha. Toque numa mensagem para denunciar: fica uma cópia por 30 dias.", vw, end + 12, 12, IN, up ? 2 : 1, said.isEmpty() ? SOFT : SAY);
         g.button("Voltar", x, by, 80, 44, false, false, this::back);
         float bx = log.buttons(x + 86, by, 44);
-        g.flip("Chat", "Salas", on, x + IN - 136, by, 136, () -> { g.host.save("papo", on ? "0" : "1"); hello(); });
-        float bw = x + IN - 142 - bx;
+        g.flip("Chat", "Salas", on, up ? x : x + IN - 136, up ? y + 46 : by, up ? IN : 136, () -> { g.host.save("papo", on ? "0" : "1"); hello(); });
+        float bw = x + IN - (up ? 0 : 142) - bx;
         if (to != null) { final int n = sel; g.button(sure ? "Tem certeza?" : a.fit(g.onLan() ? "Não ler mais " + to.optString("name") : "Denunciar " + to.optString("name"), 14.5f, bw - 10), bx, by, bw, 44, sure, false, () -> { if (sure) { sure = false; g.net.send(Online.msg("papo-report", "n", n)); } else sure = true; }); }
         else if (hint.isEmpty()) g.button(a.fit(draft.isEmpty() ? "Escrever" : draft, 17, bw - 16), bx, by, bw, 44, true, draft.isEmpty(), () -> g.host.ask("Mensagem para a sala", draft, Folk.LETTERS, s -> typed = s));
     }

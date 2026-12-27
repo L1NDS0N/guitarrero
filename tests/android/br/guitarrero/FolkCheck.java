@@ -89,6 +89,7 @@ final class FolkCheck {
         try (ServerSocket mute = new ServerSocket(0)) {      // atende e não responde: a conexão fica esperando, e as mensagens entram à mão
             Check.server = "http://127.0.0.1:" + mute.getLocalPort();
             for (float vw : new float[] {640, 800}) one(vw);
+            for (float vh : new float[] {978, 587}) upright(vh);
         } finally { Check.server = null; Check.vault = null; }
         System.out.println("  ok   jogadores: aviso, lista, perfil, desafio, amigos, conversa e convite");
     }
@@ -156,14 +157,14 @@ final class FolkCheck {
         // chat da sala: só aparece se o servidor sabe; durante a música, frases de um toque e balão
         say(p, Online.msg("papo-on", "on", true, "others", 0)); p.shot("conversa-ninguem" + size); say(p, Online.msg("papo-on", "on", true, "others", 1)); int hits = g.rules.misses;
         say(p, Online.msg("papo", "me", false, "n", 1, "name", "Maria Bonita", "pic", "cantora", "text", "Segura essa parte que ela é braba demais, viu?", "at", 1)); p.shot("conversa-balao" + size);
-        p.tap(PapoScreen.QX + 30, 82 + 15); p.shot("conversa-frases" + size); p.tap(PapoScreen.QX + 30, 82 + PapoScreen.QH + 5 + 17); must(!g.papos.touch(PapoScreen.QX + 30, 82 + PapoScreen.QH + 5 + 17), "a frase fecha a lista");
+        p.tap(60 + 30, 82 + 15); p.shot("conversa-frases" + size); p.tap(60 + 30, 82 + PapoScreen.QH + 5 + 17); must(!g.papos.touch(60 + 30, 82 + PapoScreen.QH + 5 + 17), "a frase fecha a lista");
         // com a turma, o botão desce com o placar e as frases abrem por cima dele
         JSONArray eight = new JSONArray();
         Board.Mate[] crowd = new Board.Mate[8];
         for (int i = 0; i < 8; i++) { crowd[i] = new Board.Mate(); crowd[i].name = "Pessoa " + i; crowd[i].pic = "saci"; crowd[i].score = 900 * i; eight.put(who(i == 0 ? "eu" : "p" + i, "Pessoa " + i, i % 2 == 0 ? "saci" : "cantora").put("ready", i % 3 == 0).put("online", true).put("diff", 1).put("left", false).put("failed", false).put("score", 9000 - i * 700).put("pct", 90 - i).put("place", i + 1)); }
         g.board.mate.crowd = crowd; p.step(16); p.shot("conversa-turma" + size);
-        float low = PapoScreen.TOP + 8 * Hud.ROW_H + 7;
-        must(!g.papos.touch(PapoScreen.QX + 30, 82 + 15), "o botão não fica por cima do placar"); p.tap(PapoScreen.QX + 30, low + 15); p.step(16); p.shot("conversa-turma-frases" + size); must(g.papos.touch(PapoScreen.QX + 30, PapoScreen.TOP + 17), "a frase, por cima do placar"); g.board.mate.crowd = null; p.step(16);
+        float low = 34 + 8 * Hud.ROW_H + 7;
+        must(!g.papos.touch(60 + 30, 82 + 15), "o botão não fica por cima do placar"); p.tap(60 + 30, low + 15); p.step(16); p.shot("conversa-turma-frases" + size); must(g.papos.touch(60 + 30, 34 + 17), "a frase, por cima do placar"); g.board.mate.crowd = null; p.step(16);
         must(g.screen == Game.Screen.PLAY && g.rules.misses == hits, "falar não erra nota");
         say(p, dared.put("song", "coco-do-lobisomem")); must(g.screen == Game.Screen.PLAY && f.calling(), "convite não interrompe a música"); f.refuse();
         say(p, Online.msg("result", "tie", false, "more", false, "total", JSONObject.NULL, "mode", "desafio", "winner", "Maria Bonita", "you", 0, "won", false, "failed", false, "team", 0,
@@ -185,6 +186,56 @@ final class FolkCheck {
         g.pause(); must(!g.net.open(), "fora da tela, desliga"); p.step(16); must(f.folk.id == null && g.net.me != null, "e se apresenta de novo");
         say(p, Online.msg("me", "id", JSONObject.NULL)); must(f.folk.id == null, "conta não reconhecida");
         g.close();
+    }
+
+    /** Com o celular em pé (#110): uma coluna só, e nada sai da tela. */
+    private static void upright(float vh) throws Exception {
+        String size = "-em-pe-" + (int) vh;
+        Map<String, String> prefs = new HashMap<>(Map.of("name", "Zé do Pífano", "pic", "vo", "lanes", "4"));
+        Check.vault = new File(Check.out, "jogadores-sem-conta.json"); Check.vault.delete();
+        Check.Phone p = UprightCheck.phone(440, vh, prefs);
+        shot(p, "jogadores-menu" + size);
+        p.g.folks.open(); p.step(16); must(p.g.screen == Game.Screen.FOLK, "abrir"); shot(p, "jogadores-sem-conta" + size); p.g.close();
+        account("Ze", "vo");
+        p = UprightCheck.phone(440, vh, prefs);
+        Game g = p.g;
+        FolkScreen f = g.folks;
+        p.step(16); p.step(16); if (g.screen != Game.Screen.FOLK) f.open(); p.step(16); shot(p, "jogadores-aviso" + size);
+        UprightCheck.tap(p, 90, 180 - 157 + 44 + 228); must(prefs.get("folk").equals("1") && g.net.me.optBoolean("show"), "aparecer na lista, em pé");
+        float y = 180 - FolkScreen.UP_H / 2;
+        say(p, Online.msg("me", "id", "eu", "show", true, "chat", true)); say(p, people(11)); shot(p, "jogadores-lista" + size);
+        UprightCheck.tap(p, 0, y + 47 + 76 + 20); say(p, profile(true, "yes", false)); must(f.folk.who.getString("id").equals("p0"), "perfil"); shot(p, "jogadores-perfil" + size);
+        say(p, Online.msg("dare-end", "id", "p0", "name", "Maria Bonita", "why", "recusou")); shot(p, "jogadores-recusou" + size);
+        say(p, profile(false, "asks", false)); shot(p, "jogadores-perfil-fora" + size); say(p, profile(false, "no", true)); shot(p, "jogadores-bloqueado" + size); say(p, profile(true, "yes", false));
+        UprightCheck.tap(p, -150, y + 52 + 70 + 19);
+        long now = System.currentTimeMillis();
+        JSONArray l = new JSONArray();
+        for (int i = 1; i < 16; i++) l.put(Online.msg("", "n", i, "me", i % 3 == 0, "text", i == 13 ? "Bora 🎸 mas pega leve comigo, que eu ainda tô aprendendo aquela parte do meio." : "Mensagem " + i, "at", now));
+        say(p, Online.msg("chat", "id", "p0", "name", "Maria Bonita", "pic", "cantora", "off", false, "list", l)); must(f.folk.talk != null && f.log.more(), "conversa"); shot(p, "jogadores-conversa" + size);
+        back(p); back(p); UprightCheck.tap(p, 100, y + 47 + 16); say(p, friends(3)); shot(p, "jogadores-amigos" + size); back(p); must(g.screen == Game.Screen.MENU, "da lista ao menu: " + g.screen); p.step(16); shot(p, "jogadores-menu-novas" + size);
+        say(p, who("p0", "Maria Bonita da Silva", "cantora").put("t", "dared").put("friend", true).put("song", "coco-do-lobisomem").put("diff", 2).put("lanes", 4).put("ms", 60000)); shot(p, "jogadores-convite" + size);
+        Thread.sleep(520); UprightCheck.tap(p, 60, 62 + 184); must(!f.calling() && g.screen == Game.Screen.MENU, "aceitar, em pé");
+        // partida com o chat, resultado, conversa e sala
+        JSONArray two = new JSONArray().put(who("eu", "Zé do Pífano", "vo").put("ready", false).put("online", true).put("diff", 1).put("way", "toque")).put(who("p0", "Maria Bonita", "cantora").put("ready", true).put("online", true).put("diff", 1).put("way", "toque"));
+        JSONObject room = Online.msg("room", "room", "SACI", "key", "k", "you", 0, "players", two, "mode", "desafio", "song", "coco-do-lobisomem", "lanes", 4, "three", true, "same", true, "open", false, "arrows", "cada", "hands", "cada", "phase", "sala");
+        g.auto = true;
+        say(p, new JSONObject(room.toString()).put("phase", "carregando")); say(p, Online.msg("load", "song", "coco-do-lobisomem", "diff", 1, "lanes", 4, "mode", "desafio", "arrows", "cada", "hands", "cada"));
+        for (int i = 0; i < 4000 && !g.waiting(); i++) { Thread.sleep(5); p.step(16); }
+        say(p, Online.msg("go", "at", System.currentTimeMillis() + 200)); p.until(() -> g.screen == Game.Screen.PLAY, 16, "largar o desafio");
+        p.tap(220, 200); for (int i = 0; i < 500; i++) p.step(33);
+        say(p, Online.msg("papo-on", "on", true, "others", 1)); say(p, Online.msg("papo", "me", false, "n", 1, "name", "Maria Bonita", "pic", "cantora", "text", "Segura essa parte que ela é braba demais, viu?", "at", 1)); p.shot("conversa-balao" + size);
+        p.tap(5 + 30, 275 + 48 + 15); p.shot("conversa-frases" + size); must(g.papos.touch(5 + 100, 275 - 114 + 38 + 17), "a quarta frase, na segunda linha"); must(!g.papos.touch(5 + 100, 275 - 114 + 38 + 17), "a frase fecha a lista");
+        say(p, Online.msg("result", "tie", false, "more", false, "total", JSONObject.NULL, "mode", "desafio", "winner", "Maria Bonita", "you", 0, "won", false, "failed", false, "team", 0,
+            "players", new JSONArray("[{\"name\":\"Zé do Pífano\",\"pic\":\"vo\",\"left\":false,\"score\":4200,\"pct\":80,\"failed\":false},{\"name\":\"Maria Bonita\",\"pic\":\"cantora\",\"left\":false,\"score\":5200,\"pct\":88,\"failed\":false}]")));
+        say(p, room); must(g.screen == Game.Screen.END, "resultado"); shot(p, "jogadores-resultado" + size);
+        g.papos.open(); p.step(16); must(g.screen == Game.Screen.PAPO, "conversa"); shot(p, "conversa" + size); back(p);
+        g.go(Game.Screen.ROOM); say(p, room); say(p, Online.msg("papo", "me", false, "n", 20, "name", "Maria Bonita", "pic", "cantora", "text", "Bora de novo?", "at", 1)); shot(p, "jogadores-sala" + size);
+        g.close();
+    }
+    /** A foto, e a certeza de que todo botão cabe na tela. */
+    private static void shot(Check.Phone p, String name) throws Exception {
+        p.shot(name);
+        for (float[] b : p.g.places()) must(b[0] >= 0 && (b[0] + b[2]) * p.g.zoom <= p.vw + 0.5f && b[1] + p.g.lift >= 0 && (b[1] + b[3] + p.g.lift) * p.g.zoom <= p.vh + 0.5f, name + ": botão fora da tela, " + java.util.Arrays.toString(b));
     }
 
     /* ---------------------------------------------- dois aparelhos no servidor de verdade: tests/folk_online.mjs */
@@ -218,7 +269,7 @@ final class FolkCheck {
             } else { a.tap(400 + 80, 50 + 210); must(a.g.screen == Game.Screen.ROOM, "revanche: " + a.g.screen); b.tap(400 + 80, 50 + 210); }
             both(two, () -> a.g.screen == Game.Screen.PLAY && b.g.screen == Game.Screen.PLAY, "largar o desafio");
             both(two, () -> a.g.papos.papo.others == 1 && b.g.papos.papo.others == 1, "chat da sala");
-            if (k == 0) { while (a.g.rules.now < 500) { for (Check.Phone p : two) p.step(16); Thread.sleep(16); } a.tap(PapoScreen.QX + 30, 82 + 15); a.tap(PapoScreen.QX + 30, 82 + PapoScreen.QH + 5 + 17); both(two, () -> b.g.papos.papo.news == 1 && b.g.papos.papo.list.get(0).optString("text").equals("Boa!"), "frase durante a música"); b.shot("online-balao"); }
+            if (k == 0) { while (a.g.rules.now < 500) { for (Check.Phone p : two) p.step(16); Thread.sleep(16); } a.tap(60 + 30, 82 + 15); a.tap(60 + 30, 82 + PapoScreen.QH + 5 + 17); both(two, () -> b.g.papos.papo.news == 1 && b.g.papos.papo.list.get(0).optString("text").equals("Boa!"), "frase durante a música"); b.shot("online-balao"); }
             if (k == 1) { for (int i = 0; i < 2; i++) { a.g.key(Game.Key.BACK); a.step(16); } break; }       // a segunda só até começar
             must(a.g.rules.powers == null || a.g.rules.powers.isEmpty(), "sem feitiço");
             long last = System.nanoTime(), end = last + 70_000_000_000L;

@@ -5,7 +5,8 @@ import java.io.IOException;
 
 /** Som visto pelo jogo; DeviceSound é o do aparelho, e os testes usam um relógio de mentira. */
 interface Sound {
-    void load(String asset, File file, int silence) throws IOException;     // silence: ms calados antes da música, que o arquivo não tem
+    /** silence: ms calados antes da música, que o arquivo não tem. own: a faixa do instrumento, para somar por cima, ou null. */
+    void load(String asset, File file, int silence, Lift own) throws IOException;
     void start(int ms);
     void start(int ms, float rate);                                        // rate: 1, ou mais devagar onde slows()
     boolean slows();
@@ -16,5 +17,5 @@ interface Sound {
     void fx(String name, float rate, float vol);
     void ambience(boolean on);
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
-    void wide(boolean on);                                                  // a música se abre no modo azul
+    void wide(boolean on);                                                  // a música se abre no modo azul, e o instrumento sobe mais
 }

@@ -54,25 +54,25 @@ final class MoonView {
         else hint(n.moon, x, y, w, false, now, blue, 1);
     }
 
-    /** De frente, ao lado da esteira, para não cobrir as notas: o giro que falta e, quando vale, o brilho. */
-    void draw(Moons m, double now, float cx, float half, int lanes, boolean blue) {
+    /** De frente, ao lado da esteira (half: a que distância do meio), para não cobrir as notas: o giro que falta e, quando vale, o brilho. */
+    void draw(Moons m, double now, float cx, float half, float y, int lanes, boolean blue) {
         Moons.Moon h = m.hand();
         float k = (float) ((now - m.wonAt) / SHOW);
         if (m.won != null && k < 1) {
             k = Math.max(0, k);
-            float x = side(m.won.n, cx, half, lanes), y = 260, w = SIZE * (calm ? 1 : 1 + 0.35f * k), al = (float) Math.pow(1 - k, 1.2);
+            float x = side(m.won.n, cx, half, lanes), w = SIZE * (calm ? 1 : 1 + 0.35f * k), al = (float) Math.pow(1 - k, 1.2);
             a.glow(x, y, w * 0.95f, blue ? 0x5abeff : 0xffaa46, 0.8f * al);
             moon(m.won.kind + 1, x, y, w, al);
             ember(x, y, w, false, TURN, TURN, blue, al);
             if (!calm) for (int i = 0; i < 8; i++) { float r = w * (0.4f + 0.5f * k), z = 9 * (1 - k) + 1; a.light("SPARK", x + (float) Math.cos(i * 2.4) * r - z / 2, y + (float) Math.sin(i * 2.4) * r - z / 2 + 22 * k * k, z, z, al); }
         }
         if (h == null) return;
-        float al = (float) Math.min(1, (now - h.n.ms + 140) / 160), x = side(h.n, cx, half, lanes), y = 260;
+        float al = (float) Math.min(1, (now - h.n.ms + 140) / 160), x = side(h.n, cx, half, lanes);
         if (al <= 0) return;
         moon(h.kind + 1, x, y, SIZE, al);
         float part = (float) m.part();
         if (part > 0.08f) ember(x, y, SIZE, false, (m.spun() < 0 ? -1 : 1) * part * span(h.kind), 7, blue, al);
         else hint(h.kind, x, y, SIZE, false, now, blue, al);
     }
-    private static float side(Rules.Note n, float cx, float half, int lanes) { return cx + (Thumbs.side(Integer.numberOfTrailingZeros(n.mask), lanes) == 1 ? 1 : -1) * (half + 52); }
+    private static float side(Rules.Note n, float cx, float half, int lanes) { return cx + (Thumbs.side(Integer.numberOfTrailingZeros(n.mask), lanes) == 1 ? 1 : -1) * half; }
 }

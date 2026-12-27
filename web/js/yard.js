@@ -1,18 +1,19 @@
 // O quintal é o cenário do PS1 (src/scene.c) em WebAssembly: ele diz onde fica cada figura e a placa de vídeo pinta
 // com os desenhos em alta. Sem WebGL 2, o próprio WebAssembly pinta como no console, em 240 linhas.
 // A largura acompanha a tela: 683 pontos em 16:9, mais em celular comprido, até a cortina. Ver shared/cena.
-import { W, H, side, sheet, atlas, cut, small } from './art.js';
+import { W, H, side, tall, sheet, atlas, cut, small, detail, setDetail } from './art.js';
 
 const SH = 240, TICK = 1000 / 60, MAXP = 3000;
+const SMALL = 0.92, DOWN = 84, SKY = 'rgb(2,3,14)';         // tela em pé: o quintal de sempre atrás do começo da esteira, um pouco menor; o céu por cima, o breu por baixo
 let sw = 0, cena, view, back, image, gl, main, wood, uvs, last = 0, owed = 0, cost = 0;
 
 const VS = `#version 300 es
 in vec2 pos; in vec2 uv; in vec4 tone; in float deep; uniform vec2 size; out vec2 t; out vec4 k;
 void main() { t = uv; k = tone; gl_Position = vec4((pos / size * 2. - 1.) * vec2(1, -1) * deep, 0, deep); }`;
-// tone.a: 1 cobre, 0 soma, .5 meio a meio. O ruído de meio tom evita faixas no céu.
-const FS = `#version 300 es
+// tone.a: 1 cobre, 0 soma, .5 meio a meio. O ruído de meio tom evita faixas no céu; nos perfis leves ele sai, porque a conta pesa em cada ponto.
+const FS = grain => `#version 300 es
 precision mediump float; precision highp int; in highp vec2 t; in vec4 k; uniform sampler2D art; out vec4 o;
-void main() { vec4 c = texture(art, t); float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5) - .5;
+void main() { vec4 c = texture(art, t); ${grain ? 'float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5) - .5;' : 'const float n = 0.;'}
   o = vec4(c.rgb * k.rgb + n * c.a * k.a / 170., c.a * k.a); }`;
 
 function texture(img, repeat) {
@@ -34,7 +35,7 @@ function texture(img, repeat) {
 
 function setupGL() {
   const prog = gl.createProgram();
-  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS(detail < 2)]]) {
     const s = gl.createShader(type);
     gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(prog, s);
   }
@@ -63,14 +64,35 @@ function setupGL() {
 
 // Há placa de vídeo? force: usa a placa mesmo quando o navegador só tem uma de mentira, feita em software e lenta (nas fotos dos testes)
 export function gpu(canvas, force) {
-  gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !force });
-  if (gl && !force) {
-    const info = gl.getExtension('WEBGL_debug_renderer_info');
-    if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) gl = null;
-  }
-  if (gl?.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) gl = null;
+  forced = force;
+  gl = context(canvas);
   if (!gl) small();
   return !!gl;
+}
+let forced = false;
+function context(canvas) {
+  const g = canvas.getContext('webgl2', { alpha: false, antialias: !detail, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !forced });
+  if (!g || g.getParameter(g.MAX_TEXTURE_SIZE) < 4096) return null;
+  const info = !forced && g.getExtension('WEBGL_debug_renderer_info');
+  return !forced && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(g.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : g.RENDERER)) ? null : g;
+}
+/** Troca o perfil gráfico. A suavização das beiradas só se escolhe ao criar a tela, por isso o quintal ganha uma nova. */
+export function regraph(d) {
+  if (d === detail) return;
+  setDetail(d);
+  if (!main) return;
+  const old = gl, was = old.canvas, now = was.cloneNode(), g = context(now);
+  if (!g) return;                                           // sem outra tela, segue com a que já está aí
+  gl = g;
+  setupGL();
+  guard(now);
+  owed = 6;
+  was.replaceWith(now);
+  old.getExtension('WEBGL_lose_context')?.loseContext();
+}
+function guard(canvas) {                                    // celular que troca de aplicativo perde a placa e devolve depois
+  canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => { if (gl.canvas === canvas) setupGL(); });
 }
 
 export async function loadYard(canvas) {
@@ -83,8 +105,7 @@ export async function loadYard(canvas) {
     uvs = new Float32Array(cena.memory.buffer, cena.rect_at(), (atlas.ids.length + 1) * 4);
     [...atlas.ids, 'WHITE'].forEach((n, i) => { const p = atlas.pos[n]; if (p) uvs.set([p[0] / atlas.w, p[1] / atlas.h, p[2] / atlas.w, p[3] / atlas.h], i * 4); });
     setupGL();
-    canvas.addEventListener('webglcontextlost', e => e.preventDefault());         // celular que troca de aplicativo perde a placa e devolve depois
-    canvas.addEventListener('webglcontextrestored', setupGL);
+    guard(canvas);
     return;
   }
   canvas.remove();
@@ -103,9 +124,9 @@ function widen(w) {
 export function drawYard(c, t, s) {
   owed = Math.min(6, owed + Math.max(0, t - last) / TICK);
   last = t;
-  const wide = Math.round(683 * (1 + 2 * side() / W));
+  const wide = Math.round(683 * (1 + 2 * side() / W)), up = tall(), at = up ? [(W - 640 * SMALL) / 2, DOWN, 640 * SMALL, 360 * SMALL] : [-side(), 0, W + 2 * side(), H];
   if (wide !== sw) { widen(wide); owed = Math.max(1, owed); }
-  const every = cost > 7 ? 2 : 1;                           // aparelho lento: o cenário a 30 por segundo, as notas a 60
+  const every = Math.max(cost > 7 ? 2 : 1, [1, 1, 2, 3][detail]);      // aparelho lento ou perfil leve: o cenário a 30 ou 20 por segundo, as notas a 60
   if (owed >= every - 0.2) {
     const dt = Math.max(1, Math.round(owed)), t0 = performance.now();
     owed -= dt;
@@ -117,12 +138,36 @@ export function drawYard(c, t, s) {
     } else { cena.paint(); view.putImageData(image, 0, 0); }
     cost += (performance.now() - t0 - cost) / 30;
   }
-  if (!gl) return c.drawImage(back, -side(), 0, W + 2 * side(), H);
-  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+  if (!gl) {
+    if (up) { c.fillStyle = SKY; c.fillRect(0, 0, W, H); }
+    c.drawImage(back, ...at);
+    if (!up) return;
+    const g = c.createLinearGradient(0, at[1] + at[3] - 90, 0, at[1] + at[3]);
+    g.addColorStop(0, 'rgba(9,7,9,0)'); g.addColorStop(1, 'rgb(9,7,9)');
+    c.fillStyle = g; c.fillRect(0, at[1] + at[3] - 90, W, H);
+    return;
+  }
+  const dot = gl.drawingBufferWidth / (W + 2 * side());
+  if (up) { gl.clearColor(2 / 255, 3 / 255, 14 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+  if (up) gl.viewport(Math.round(at[0] * dot), Math.round((H - at[1] - at[3]) * dot), Math.round(at[2] * dot), Math.round(at[3] * dot));
+  else gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
   gl.uniform2f(main.size, sw, SH);
   gl.bindVertexArray(main.vao);
   gl.bindTexture(gl.TEXTURE_2D, main.tex);
   gl.drawElements(gl.TRIANGLES, main.n * 6, gl.UNSIGNED_SHORT, 0);
+  if (!up) return;
+  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+  night(at[1] + at[3] - 90, at[1] + at[3]);
+}
+/** Embaixo do quintal, na tela em pé: o breu do chão, que começa em from e fecha em to. */
+function night(from, to) {
+  const [x, y, w, h] = atlas.pos.WHITE, u = (x + w / 2) / atlas.w, v = (y + h / 2) / atlas.h, d = new Float32Array(72);      // um ponto branco do atlas, para pintar cor pura
+  [[from, 0], [to, 1], [to, 1], [H, 1]].forEach(([y0, k], i) => { for (const j of [0, 1]) d.set([j * W, y0, u, v, k * 9 / 255, k * 7 / 255, k * 9 / 255, k, 1], (i * 2 + j) * 9); });
+  gl.uniform2f(main.size, W, H);
+  gl.bindVertexArray(wood.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, wood.buf);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);
+  gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0);
 }
 
 // Tábuas da esteira e os dois trilhos, em perspectiva de verdade. at(x, z, altura) -> ponto na tela; falso sem WebGL.

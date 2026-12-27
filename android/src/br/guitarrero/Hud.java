@@ -4,14 +4,13 @@ import android.graphics.Bitmap;
 
 /** A HUD: boca de teatro com cortina, botija de moedas, balança com o galo e Seu Zé no trapézio. Mesmos desenhos e medidas de web/js/hud.js; o que cada peça faz se decide em Props. */
 final class Hud {
-    private static final int H = Art.H;
     private static final float BAR_W = 521, BAR_H = 28, TAU = (float) (Math.PI * 2);
     private static final java.util.Locale BR = java.util.Locale.GERMANY;
     final Art a;
     private final Ember ember;
     boolean still;                                          // fogo parado (Board)
     Props props = new Props();
-    float vw = 640;
+    float vw = 640, H = Art.H;                              // tela: em pé, mais alta que larga
     private Bitmap cloth;
 
     Hud(Art a) { this.a = a; ember = new Ember(a); }
@@ -61,7 +60,9 @@ final class Hud {
         a.bit("FRAME", x + BAR_W - 12, 0, 12, BAR_H, 64, 12);
     }
     /** A verga, com a barra ainda vazia. */
-    void mouth(boolean bar) { lintel(); if (bar) frame(); }
+    void mouth(boolean bar) { lintel(); if (bar) { squeeze(); frame(); a.c.restore(); } }
+    /** Em pé a barra não cabe inteira: encolhe. */
+    private void squeeze() { float k = Math.min(1, (vw - 12) / BAR_W); a.c.save(); a.c.translate(vw / 2, 3 * (1 - k)); a.c.scale(k, k); a.c.translate(-vw / 2, 0); }
 
     private static final float COL = 3, MID = 12.4f, HALF = 8.8f;      // barra: largura da coluna, linha do meio e até onde ela cresce
     private static final int LOST = 0xff75655d, K = 2;
@@ -293,8 +294,9 @@ final class Hud {
     /* ---------------------------------------------- tudo junto */
 
     static final float PAUSE_X = 24, PAUSE_Y = 49;          // centro do botão de pausa, a contar da direita
-    /** thumbs: os botões tomam os cantos de baixo, e as peças sobem, menores. fall: 0 fora da tela, 1 no lugar. open: cortina. */
-    void draw(Rules p, double now, int len, Board.Mate mate, boolean bar, boolean thumbs, float fall, float open, long t) {
+    static final float DALE_X = 36, DALE_Y = 392;           // em pé, a plaquinha da garrafa desce para perto do polegar: a contar da direita e de baixo
+    /** thumbs: os botões, ou a esteira larga dos pinos (pins), tomam os cantos de baixo, e as peças sobem, menores. fall: 0 fora da tela, 1 no lugar. open: cortina. */
+    void draw(Rules p, double now, int len, Board.Mate mate, boolean bar, boolean thumbs, boolean pins, float fall, float open, long t) {
         float up = -(1 - soft(fall)) * 260, low = thumbs ? up : (1 - soft(fall)) * 130, w = openWidth();
         float pull = p.rock < 333 || props.drape > 0.02 ? w + (Math.min(w + 46, vw * 0.16f) - w) * soft(props.drape) : w;
         if (open >= 1) for (int s = 0; s < 2; s++) curtain(s == 1, pull);
@@ -306,18 +308,27 @@ final class Hud {
             a.painted("" + p.combo, wx + 0.5f + rw / 2, row + up + rw * 0.175f, rw * 0.27f, rw * 0.9f, p.combo >= 50 ? 0xffffd24a : 0xffffecc4, 0, false);
             if (thumbs) { jar(-3, 97 + low, 0.165f, now, 104); score(p, 3, 155 + low, 62); scale(p, vw - 84, 103 + low, 0.158f, now); }
             else { jar(-16, 248 + low, 0.271f, now, 118); score(p, 6, 336 + low, 76); scale(p, vw - 129, 249 + low, 0.257f, now); }
-            boolean use = p.sp >= Rules.SP_MIN && !p.spOn && t % 900 < 600;
+            boolean use = p.sp >= Rules.SP_MIN && !p.spOn && t % 900 < 600, near = H > vw;
+            if (near && ready(p)) { ember.plate(vw - DALE_X - 31, H - DALE_Y - 11.5f, 62, now, still); a.bit("DALE", vw - DALE_X - 31, H - DALE_Y - 11.5f, 62, 23); use = false; }
             if (p.duel) slots(p, vw - 8, (thumbs ? 74 : 92) + up, t);
             else if (thumbs) { ze(p, vw - 114, 17.5f + up, 0.19f, now); if (use) use(vw - 146, 128 + up, now); }
             else { ze(p, vw - 140, 17.5f + up, 0.2585f, now); if (use) use(vw - 107, 176 + up, now); }
-            if (mate != null && mate.crowd != null) crowd(p, mate, thumbs ? 60 : 5, (thumbs ? 34 : 121) + up, 100);
-            else if (mate != null) mate(p, mate, thumbs ? 60 : 5, (thumbs ? 34 : 122) + up, 100, t);
+            float mx = mateX(thumbs, pins), my = mateY(thumbs, pins) + up;
+            if (mate != null && mate.crowd != null) crowd(p, mate, mx, my, 100);
+            else if (mate != null) mate(p, mate, mx, my, 100, t);
         }
         if (open < 1) shut(open);
         lintel();
+        squeeze();
         if (bar) bar(p, now, len); else fuse(now, len);
+        a.c.restore();
         if (fall >= 1 && open >= 1) a.bit("PAUSE", vw - PAUSE_X - 19, PAUSE_Y - 19, 38, 38);
     }
+    /** Onde fica o placar dos outros; as frases do chat vão embaixo dele. Em pé, embaixo da letra e dos recados. */
+    float mateX(boolean thumbs, boolean pins) { return thumbs && !pins ? 60 : 5; }
+    float mateY(boolean thumbs, boolean pins) { return H > vw ? 275 : pins ? 178 : thumbs ? 34 : 122; }
+    /** Há garrafa ou feitiço para soltar. */
+    boolean ready(Rules p) { return p.duel ? !p.powers.isEmpty() : p.sp >= Rules.SP_MIN && !p.spOn; }
     private void use(float x, float y, double now) { ember.plate(x, y, 54, now, still); a.bit("DALE", x, y, 54, 20); }
     private void score(Rules p, float x, float y, float w) {
         a.bit("SCORE", x, y, w, w * 22 / 76);

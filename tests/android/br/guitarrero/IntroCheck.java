@@ -30,7 +30,7 @@ final class IntroCheck {
     private static void press(Check.Phone p, String page) throws Exception { p.until(() -> p.g.intro.page.equals(page), 16, "tela " + page + ", ficou em " + p.g.intro.page); }
 
     /** Toca o passo certo: aperta na hora, segura as compridas e arrasta para onde a seta aponta. */
-    private static void lesson(Check.Phone p, int at, boolean pad) {
+    static void lesson(Check.Phone p, int at, boolean pad) {
         int[] button = {0, 1, 2, 3, 4};
         for (int i = 0; i < 2000 && p.g.intro.lesson != null && p.g.intro.lesson.at == at; i++) {
             Intro.Lesson l = p.g.intro.lesson;
@@ -128,7 +128,7 @@ final class IntroCheck {
         p.g.key(Game.Key.UP); p.step(16);                   // o controle aparece: a dica dele
         must(p.g.tips.showing().equals("controle") && prefs.get("tips").equals("controle"), "dica do controle: " + prefs.get("tips"));
         p.shot("intro-dica-controle");
-        p.tap(cx, 87 + 33 * p.g.optionsLine() + 15);
+        p.tap(cx, 87 + Game.MAIN * p.g.optionsLine() + 15);
         must(p.g.screen == Game.Screen.OPTIONS && p.g.tips.showing().isEmpty(), "uma dica por visita");
         p.shot("intro-opcoes");
         p.tap(cx - 270 + 440, 325);
@@ -165,7 +165,7 @@ final class IntroCheck {
         // Tela curta: a dica vem na frente, e só ela responde
         prefs = new HashMap<>(); prefs.put("intro", "1");
         p = phone(640, prefs, true, true);
-        p.tap(200, 87 + 33 * p.g.optionsLine() + 15); p.step(16); p.shot("dica-tela-curta");
+        p.tap(200, 87 + Game.MAIN * p.g.optionsLine() + 15); p.step(16); p.shot("dica-tela-curta");
         must(p.g.tips.showing().equals("opcoes"), "dica das opções: " + p.g.screen);
         p.tap(100, 66); must(!"0".equals(prefs.get("bar")), "a folha de trás não responde");
         p.g.key(Game.Key.UP); p.step(16); p.g.key(Game.Key.OK); p.step(16);

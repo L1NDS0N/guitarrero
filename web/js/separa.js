@@ -70,6 +70,8 @@ export class Sound {
       else for (let i = 0; i < N; i++) to[i] = a[at + i] || 0;
     }
   }
+  /** Até que amostra das faixas (22050 Hz) o som está completo depois do trecho s: o seguinte ainda soma da ponta em diante. */
+  until(s) { return s + 1 < this.count ? ((s + 1) * T * HOP - N) / 2 : Infinity; }
   /** Magnitude do trecho s: o que as redes recebem. */
   piece(s) {
     this.f(this.mag, SEG).fill(0);

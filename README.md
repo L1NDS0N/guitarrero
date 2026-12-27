@@ -45,7 +45,7 @@ Piloto das cenas que vão contar a história do jogo. Ainda em produção, fora 
 - Mula sem cabeça, boitatá, lobisomem, curupira e caipora aparecem quando você toca bem
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
 - Aceita as suas músicas no formato do Clone Hero
-- **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo separa os instrumentos, cria as notas de guitarra, baixo, bateria, teclado ou voz e acha os acordes. Tudo no próprio aparelho; a separação usa o modelo aberto [Spleeter](https://github.com/deezer/spleeter) (MIT)
+- **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo separa os instrumentos, cria as notas de guitarra, baixo, bateria, teclado ou voz e acha os acordes. Tudo no próprio aparelho; a separação usa o modelo aberto [Spleeter](https://github.com/deezer/spleeter) (MIT). Na partida, o instrumento escolhido toca 10% mais alto, e 25% com o fogo azul aceso
 - **Disco de PS1 com as suas músicas**: na web e no Android, em Minhas Músicas, "Baixar para PS1" monta a imagem no próprio aparelho, sem enviar nada
 - **Vibração e luzes:** a batida, o erro e o fogo azul na mão; clarão no horizonte na cor do acorde. Dá para jogar sem ouvir
 - **Letra sincronizada** na tela, com o verso atual e o próximo
@@ -81,7 +81,7 @@ Triângulo escolhe quem é o segundo jogador. No Co-op, os dois apertam Select j
 
 A pasta `web/` é um site estático, com 2, 3, 4, 5 ou 6 trilhas (começa em 4, no Médio), teclado, controle e toque. Cada música só é baixada
 quando você a escolhe. O menu, o cenário e a banda são os do PS1, com os desenhos em alta: a placa de vídeo do aparelho
-pinta tudo, e a nitidez baixa sozinha se ele não der conta.
+pinta tudo. Em Opções, Gráficos tem quatro perfis, do Alto ao Mínimo, e o Automático, que escolhe pelo ritmo do aparelho.
 
 ```sh
 make web-serve   # http://localhost:8080
@@ -104,11 +104,17 @@ O menu e o quintal são os do PS1, com os desenhos em alta: a turma é de mamule
 versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
 Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
 
+**Direto nos pinos:** o jogo abre deitado. Quem liga "Tela em pé", em **Opções**, joga com o celular em pé e sem botões: a esteira enche a tela, e o dedo aperta o próprio pino. Deitado, a opção
+"Tocar nos pinos" faz o mesmo. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
+Na web é igual, com o celular em pé na mão.
+
 ### Tocar com a mão
 Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções**, escolha **Tocar com a mão** e ligue a câmera.
 Encoste o polegar num dedo. Do meio da esteira para fora, o indicador, o médio e o anelar da mão esquerda tocam amarelo, vermelho e verde; os da direita, azul, laranja e, com seis cordas, roxo.
 Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. A mão é lida no próprio aparelho, pelo
 [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixado na primeira vez (17 MB): a imagem não é gravada nem enviada.
+
+Na aba **Libras**, seis letras do alfabeto manual (V, E, A, U, L e O) são as seis cores. A escolinha ensina uma de cada vez, e a música só pede as que a pessoa já sabe. Quem usa Libras revisou os sinais. Fontes e limites em [docs/libras.md](docs/libras.md).
 
 | No celular, com os dois polegares | Sala na mesma Wi-Fi |
 |---|---|
@@ -237,7 +243,10 @@ título, o artista e a duração. A letra de Na Gruta do Rei da Montanha é do p
 
 Quem abre o jogo pela primeira vez, na web ou no Android, é recebido por quem canta: um treino curto (apertar, segurar e arrastar; no teclado e no controle, só os dois primeiros), o convite para pôr a própria música e a primeira partida, no Médio, com 4 trilhas.
 O treino repete cada passo até sair, e ninguém perde. Dá para pular em qualquer tela; em **Opções** há "Ver a apresentação de novo". Enquanto o jogo converte a música, pular não a interrompe: um aviso no menu diz quando ficou pronta.
-Depois, as dicas aparecem uma por visita, perto da coisa de que falam, e não se repetem. Quem já tem recorde ou música própria não vê a apresentação.
+
+**Treino dos gestos** (no menu e na pausa): uma lição curta para cada recurso, na ordem que a pessoa quiser: bater sem soltar (hammer-on), soltar sem bater (pull-off), escorregar (slide), setinhas (bend), meia-lua, lua inteira, fogo azul (star power), ondular a nota (whammy), tocar nos pinos e tela em pé; a pinça e o alfabeto de Libras abrem a tela da câmera, que já ensina. Cada lição mostra devagar, com um polegar desenhado; depois a pessoa tenta sem pressa, com a esteira esperando por ela; por fim, no tempo. Quando não sai, uma frase diz por quê ("Soltou cedo"). Não tem ponto, e ninguém perde. No fim dá para ligar ou desligar o gesto nas partidas. Quem erra o mesmo gesto três vezes numa partida recebe, no resultado, um convite para a lição dele, uma vez por gesto.
+
+Depois da apresentação, as dicas aparecem uma por visita, perto da coisa de que falam, e não se repetem. Quem já tem recorde ou música própria não vê a apresentação.
 
 ### Tocar na tela, com dois polegares
 

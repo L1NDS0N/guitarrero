@@ -24,6 +24,17 @@ final class Thumbs {
             return last = bag.remove(k);
         }
     }
+    /** Marcas da música (moves no arquivo das notas, #152): o que a mão do guitarrista fez, {saída, chegada, gesto, semitons}. A que vai da nota a até a b, ou null. Sem marcas no arquivo (null), vale o sorteio. */
+    static final int SLIDE = 1, BEND = 2, TIED = 3;
+    static int[] told(int[][] moves, int how, Rules.Note a, Rules.Note b) {
+        if (moves != null) for (int[] m : moves) if (m[2] == how && Math.abs(m[0] - a.ms) <= 3 && Math.abs(m[1] - b.ms) <= 3) return m;
+        return null;
+    }
+    /** Para onde vai a altura desta nota enquanto ela soa: a corda puxada, ou o slide que sai dela. */
+    private static int[] went(int[][] moves, Rules.Note n) {
+        for (int[] m : moves) if (m[2] != TIED && Math.abs(m[0] - n.ms) <= 3) return m;
+        return null;
+    }
     /** Nota solta com tempo para arrastar: o polegar chega descansado e não volta logo a apertar. */
     private static boolean room(Rules.Note[] notes, int i, int s, int lanes, int diff, int free) {
         int ms = notes[i].ms, next = i + 1 < notes.length ? notes[i + 1].ms - ms : 1 << 30;
@@ -34,7 +45,11 @@ final class Thumbs {
     }
 
     /** split: "Só com os polegares", que no Difícil e no Expert traz seta também em nota solta. easy: notas de arrastar no Fácil e no Médio. */
-    static Rules.Note[] fit(Rules.Note[] notes, int lanes, int diff, boolean split, boolean easy) {
+    static Rules.Note[] fit(Rules.Note[] notes, int lanes, int diff, boolean split, boolean easy) { return fit(notes, lanes, diff, split, easy, false, false, null); }
+    /** flat: sem seta nenhuma, para a sala que joga sem elas; a combinação continua em dois botões. pins: o dedo aperta o próprio pino, e só a combinação de três ou mais sai do lugar.
+     *  moves: as marcas da música; com elas, a seta em nota solta só vem onde a altura anda (bend, ou slide que não coube nos dedos), e aponta para onde ela vai. */
+    static Rules.Note[] fit(Rules.Note[] notes, int lanes, int diff, boolean split, boolean easy, boolean flat, boolean pins, int[][] moves) {
+        boolean real = moves != null && diff > 1;
         int left = lanes + 1 >> 1, last = -8000, seed = diff * 8 + lanes;
         for (Rules.Note n : notes) seed = ((seed ^ n.ms - notes[0].ms) * 16777619 ^ n.mask) * 16777619;
         Sack thumb = new Sack(seed, 0, 0, 1, 1), way = new Sack(seed + 1, IN, UP, OUT, DOWN), alone = new Sack(seed + 2, IN, UP, OUT, DOWN), both = new Sack(seed + 3, 0, 1, 2, 3, 4, 5, 6, 7), five = new Sack(seed + 4, 0, 1, 2, 3);
@@ -43,7 +58,7 @@ final class Thumbs {
         for (int i = 0; i < notes.length; i++) {
             Rules.Note n = notes[i];
             int c = n.worth = Integer.bitCount(n.mask), a = Integer.numberOfTrailingZeros(n.mask), b = 31 - Integer.numberOfLeadingZeros(n.mask);
-            if (split || c > 2) {
+            if (split && !pins || c > 2) {
                 int from = side(a, lanes);
                 if (c == 1) { if (n.ms < end[from] && n.ms >= end[1 - from]) a = b = from == 1 ? left - 1 : left; }      // polegar preso na nota longa: vai para o outro
                 else if (from == side(b, lanes)) { if (from == 1) a = left - 1; else b = left; }
@@ -56,14 +71,14 @@ final class Thumbs {
                 n.mask = 1 << a | 1 << b;
             }
             int s = side(a, lanes);
-            if (c > 2) {
+            if (flat) { /* sala sem setas */ } else if (c > 2) {
                 n.pull = new int[2];
                 if (c > 3) n.pull = PAIRS[diff < 2 ? 0 : c > 4 ? five.draw() : both.draw()].clone();
                 else { int t = thumb.draw(); n.pull[t] = diff < 2 ? IN : way.draw(); }
                 last = n.ms;
-            } else if ((diff < 2 ? easy : split) && c == 1 && n.sus == 0 && n.ms - last >= (diff < 2 ? 8000 : 5000) && room(notes, i, s, lanes, diff, end[s])) {
+            } else if ((diff < 2 ? easy : split) && c == 1 && (real || n.sus == 0) && n.ms - last >= (real ? 800 : diff < 2 ? 8000 : 5000) && (!real || went(moves, n) != null) && room(notes, i, s, lanes, diff, end[s])) {
                 n.pull = new int[2];
-                n.pull[s] = alone.draw();
+                n.pull[s] = !real ? alone.draw() : went(moves, n)[3] > 0 ? UP : DOWN;
                 n.soft = true;
                 last = n.ms;
             }
@@ -79,49 +94,63 @@ final class Thumbs {
     }
 
     /** Slide (#126): uma nota só, que muda de trilho. O dedo aperta a primeira, segura e vai arrastando até o botão vizinho, sem apertar de novo; a chegada é a nota seguinte da música, que passa para esse vizinho.
-     *  Depois de fit() e Moons.orbit(), só com os polegares, no Difícil e no Expert. Põe to na primeira e from na chegada, uma apontando para a outra. */
-    private static final int GLIDE_MIN = 280, GLIDE_MAX = 1500, GLIDES = 3500;      // ms entre a saída e a chegada; ms entre dois slides
+     *  Depois de fit() e Moons.orbit(), só com os polegares, no Difícil e no Expert. Põe to na primeira e from na chegada, uma apontando para a outra.
+     *  Com as marcas da música, só onde a guitarra escorrega de verdade, por mais perto que um esteja do outro, desde que o dedo consiga; sem elas, onde cabe, de vez em quando. */
+    private static final int GLIDE_MIN = 280, GLIDE_MAX = 1500, GLIDES = 3500, REAL = 170, REST = 200;      // ms entre a saída e a chegada; ms entre dois slides; e, com as marcas, o mínimo de cada um
     /** Por onde o slide anda, de 0 (na saída) a 1 (na chegada): fica, atravessa e chega. k: quanto do tempo já foi. */
     static double bend(double k) { double q = Math.min(1, Math.max(0, (k - 0.35) / 0.5)); return q * q * (3 - 2 * q); }
     private static boolean alone(Rules.Note n) { return (n.mask & n.mask - 1) == 0 && n.worth <= 1 && n.pull == null && n.moon == 0 && (n.flags & ~1) == 0; }
     static int lane(Rules.Note n) { return 31 - Integer.numberOfLeadingZeros(n.mask); }
     private static boolean uses(Rules.Note n, int side, int lanes) { for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0 && side(l, lanes) == side) return true; return false; }
-    static void glides(Rules.Note[] notes, int lanes) {
+    private static boolean firm(Rules.Note n, int[][] moves) { return n.pull != null && !(moves != null && n.soft); }      // seta que o slide não tira
+    private static boolean free(Rules.Note n, int[][] moves) { return (n.mask & n.mask - 1) == 0 && n.worth <= 1 && !firm(n, moves) && n.moon == 0 && (n.flags & ~1) == 0; }
+    static void glides(Rules.Note[] notes, int lanes, int[][] moves) {
+        int left = lanes + 1 >> 1;
         int[] rest = {-1000000000, -1000000000};
         double last = -1e9, busy = -1e9;                    // até quando o polegar de cada lado está preso; fim do último slide; da última seta ou lua
         for (int i = 0; i < notes.length; i++) {
             Rules.Note a = notes[i], b = i + 1 < notes.length ? notes[i + 1] : null, after = i + 2 < notes.length ? notes[i + 2] : null;
-            int l = lane(a), s = side(l, lanes), free = a.ms - rest[s];
-            if (b != null && alone(a) && alone(b) && a.mask != b.mask && free >= 200 && a.ms - last >= GLIDES && a.ms - busy >= 300 && b.ms - a.ms >= GLIDE_MIN && b.ms - a.ms <= GLIDE_MAX && a.ms + a.sus <= b.ms) {
-                int way = side(lane(b), lanes) == s ? Integer.signum(lane(b) - l) : s == 1 ? -1 : 1, to = near(l + way, s, lanes) ? l + way : near(l - way, s, lanes) ? l - way : -1;
-                Rules.Note next = null;
-                for (int k = i + 2; k < Math.min(notes.length, i + 40) && next == null; k++) if (uses(notes[k], s, lanes)) next = notes[k];
-                if (to >= 0 && !(next != null && next.ms < b.ms + Math.max(250, b.sus + 100)) && !(after != null && (after.pull != null || after.moon > 0) && after.ms < b.ms + 300)) { b.mask = 1 << to; a.to = b; b.from = a; last = b.ms; }
+            int[] mark = b == null ? null : told(moves, SLIDE, a, b);
+            if (b != null && (moves != null ? mark != null && a.from == null && a.ms - last >= REST && b.ms - a.ms >= REAL : a.mask != b.mask && a.ms - last >= GLIDES && b.ms - a.ms >= GLIDE_MIN)
+                && free(a, moves) && free(b, moves) && a.ms - busy >= 300 && b.ms - a.ms <= GLIDE_MAX && a.ms + a.sus <= b.ms) {
+                int own = side(lane(a), lanes);
+                boolean late = after != null && (firm(after, moves) || after.moon > 0) && after.ms < b.ms + 300;
+                for (int k = 0; k < (mark != null ? 2 : 1); k++) {        // slide de verdade: se o polegar daquele lado não tem folga, vai o outro
+                    int s = k == 0 ? own : 1 - own, l = k == 0 ? lane(a) : s == 1 ? left : left - 1, way = mark != null ? Integer.signum(mark[3]) : side(lane(b), lanes) == s ? Integer.signum(lane(b) - l) : s == 1 ? -1 : 1;
+                    int to = near(l + way, s, lanes) ? l + way : near(l - way, s, lanes) ? l - way : -1;
+                    Rules.Note next = null;
+                    for (int q = i + 2; q < Math.min(notes.length, i + 40) && next == null; q++) if (uses(notes[q], s, lanes)) next = notes[q];
+                    if (late || to < 0 || a.ms - rest[s] < 200 || next != null && next.ms < b.ms + Math.max(250, b.sus + 100)) continue;
+                    if (mark != null) for (Rules.Note n : notes) if (n.soft && n.ms > a.ms - 300 && n.ms < b.ms + 300) { n.pull = null; n.soft = false; }      // o slide vale mais que a seta
+                    a.mask = 1 << l; b.mask = 1 << to; a.to = b; b.from = a; last = b.ms;
+                    break;
+                }
             }
             for (int t = 0; t < 2; t++) if (uses(a, t, lanes)) rest[t] = a.ms + a.sus;
-            if (a.pull != null || a.moon > 0) busy = Math.max(a.ms, a.till);
+            if (firm(a, moves) || a.moon > 0) busy = Math.max(a.ms, a.till);
         }
     }
     /** Notas ligadas (#127), uma em cada mão. HAMMER: segura a primeira e bate na segunda, sem soltar. PULL: aperta as duas e solta a primeira, e a segunda soa sem aperto novo. Quando a música sobe é um; quando desce, o outro.
      *  Depois de glides(): to e from são os mesmos, e tie, na segunda nota, diz qual é. No PULL a primeira nota ganha os dois botões, mas continua valendo uma. */
     static final int HAMMER = 1, PULL = 2;
-    private static final int TIE_MIN = 150, TIE_MAX = 460, TIES = 2500;     // ms entre as duas; ms entre uma ligada e outra
+    private static final int TIE_MIN = 150, TIE_MAX = 460, TIES = 2500, NEXT = 900;     // ms entre as duas; ms entre uma ligada e outra; e, com as marcas da música, o mínimo
     /** Pista de onde a ligação sai: no PULL, a que se solta. */
     static int source(Rules.Note b) { return 31 - Integer.numberOfLeadingZeros(b.from.mask & ~b.mask); }
     private static boolean busy(Rules.Note n) { return n.pull != null || n.moon > 0 || n.to != null || n.from != null; }
-    static void ties(Rules.Note[] notes, int lanes) {
+    static void ties(Rules.Note[] notes, int lanes, int[][] moves) {
         int left = lanes + 1 >> 1;
         int[] rest = {-1000000000, -1000000000};
         double last = -1e9, free = -1e9;                    // última ligada; último gesto de outro tipo
         for (int i = 0; i < notes.length; i++) {
             Rules.Note a = notes[i], b = i + 1 < notes.length ? notes[i + 1] : null;
-            if (b != null && alone(a) && alone(b) && !busy(a) && !busy(b) && a.mask != b.mask && b.ms - a.ms >= TIE_MIN && b.ms - a.ms <= TIE_MAX && a.ms + a.sus <= b.ms
-                && a.ms - Math.max(rest[0], rest[1]) >= 150 && a.ms - last >= TIES && a.ms - free >= 300) {
+            int[] mark = b == null ? null : told(moves, TIED, a, b);
+            if (b != null && (moves != null ? mark != null : a.mask != b.mask) && alone(a) && alone(b) && !busy(a) && !busy(b) && b.ms - a.ms >= TIE_MIN && b.ms - a.ms <= TIE_MAX && a.ms + a.sus <= b.ms
+                && a.ms - Math.max(rest[0], rest[1]) >= 150 && a.ms - last >= (mark != null ? NEXT : TIES) && a.ms - free >= 300) {
                 int s = side(lane(a), lanes);
                 boolean ok = i + 2 >= notes.length || notes[i + 2].ms >= b.ms + Math.max(180, b.sus + 100);
                 for (int k = i + 2; k < Math.min(notes.length, i + 40) && ok; k++) ok = !(busy(notes[k]) && notes[k].ms < b.ms + 300);
                 if (ok) {
-                    boolean up = b.mask > a.mask;
+                    boolean up = mark != null ? mark[3] > 0 : b.mask > a.mask;
                     if (side(lane(b), lanes) == s) b.mask = 1 << (s == 1 ? left - 1 : left);
                     a.to = b; b.from = a; b.tie = up ? HAMMER : PULL;
                     if (!up) a.mask |= b.mask;
@@ -144,6 +173,14 @@ final class Thumbs {
     }
     private static int go(float m, float o, double far, int dir, boolean brink) { return m > 0 && m > Math.abs(o) * 0.6f && far >= (brink ? 12 : 30) ? 1 << dir - 1 : 0; }
 
+    /** Seta no manche: o manche apontado para onde ela vai na tela, qualquer um dos dois -> os mesmos bits. Só conta a favor: apontar para outro lado não custa nada. */
+    static final int AIM = 600;                             // ms para apontar depois de apertar: com um manche só, são duas setas em seguida
+    static int aim(int[] pull, double x, double y) {
+        double far = Math.hypot(x, y);
+        int bits = 0;
+        if (far >= 0.6) for (int s = 0; s < 2; s++) if (pull[s] != 0 && x * dx(pull[s], s) + y * dy(pull[s]) >= far * 0.8) bits |= 1 << s * 4 + pull[s] - 1;
+        return bits;
+    }
     /** A volta do dedo (luas no toque): soma o quanto o rumo dele virou, em radianos. Não importa onde fica o centro nem o tamanho da roda; ir e voltar não é girar.
      *  TURNS: com folga, porque o polegar cobre o botão: 115 graus na meia-lua e 285 na inteira. */
     static final double[] TURNS = {0, 2, 5};

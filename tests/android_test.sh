@@ -17,25 +17,28 @@ python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('R
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|Away|DeviceSound|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|Away|DeviceSound|DeviceMix|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play, LANES, masks } from './web/js/game.js';
 import { sideOf, HAMMER } from './web/js/thumbs.js';
 import { Feel } from './web/js/feel.js';
 import { Props } from './web/js/props.js';
 import { Past, COLS } from './web/js/past.js';
+import { marked } from './tests/thumbs_test.mjs';
 import fs from 'node:fs';
 const out = [];
 let seed = 7, spins = 0, slides = 0, tied = 0;
 const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, parts } = past.sum(c); a = a * 0.9 + tall; for (const [l, till] of parts) a += (l + 2) * till; } return a; };       // o que está pintado na barra do topo
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim']) {
-  const chart = JSON.parse(fs.readFileSync(f)), diff = Math.floor(rnd() * 4), col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
-  const touch = mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: true } : null;
+for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim', 'manche', 'sem setas', 'teclado']) {
+  const plain = JSON.parse(fs.readFileSync(f)), diff = Math.floor(rnd() * 4), chart = rnd() < 0.5 ? marked(plain, diff, rnd) : plain, col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
+  const touch = mode === 'manche' || mode === 'teclado' ? { split: true, easy: true, fair: true } : mode === 'sem setas' ? { split: rnd() < 0.5, easy: false, flat: true, fair: true, pins: rnd() < 0.3 } : mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: rnd() < 0.8, slide: rnd() < 0.8, tie: rnd() < 0.8, pins: rnd() < 0.3 } : null;       // os três do fim são da sala
   if (touch) for (const n of chart.notes[diff]) if (rnd() < 0.12 && lanes > 2) n[col] = (1 << Math.min(lanes, 3 + Math.floor(rnd() * 3))) - 1;     // as do projeto não têm combinação grande
   const drawn = masks(chart.notes[diff], lanes), notes = chart.notes[diff].map((n, i) => [n[0], n[1], n[2], drawn[i]]), steps = [], want = [];
   const p = new Play(chart, diff, lanes, { auto: mode === 'auto', touch });
-  if (touch && lanes > 2 && p.notes.some(n => n.pull?.some(d => d)) === false) throw new Error('nenhuma nota de arrastar');
+  p.stick = mode === 'manche'; p.bare = mode === 'teclado';
+  if (touch?.flat && p.notes.some(n => n.pull)) throw new Error('seta em sala sem setas');
+  if (touch && !touch.flat && lanes > 2 && p.notes.some(n => n.pull?.some(d => d)) === false) throw new Error('nenhuma nota de arrastar');
   const press = p.notes.map(n => n.mask);
   let i = 0, held = 0, up = [], pulls = [], now = 0, beat = 0;
   const len = notes.length % 2 ? 47000 : 400000, felt = [], feel = new Feel(ms => felt.push(Math.floor(now), ms)), props = new Props(), past = new Past(p, len), fresh = [];
@@ -71,8 +74,8 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
     if (steps.length % 50 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, +p.spOn, p.mult, p.stars, p.gone.length, p.slipFlash, p.cord.reduce((a, c) => a * 3 + c.kind + c.t / 1000, 0), props.fire, props.logs, props.cock, props.gold, props.coins.length, props.face, props.arm, props.swing, props.phase, props.drape, props.level, props.needle, props.glow(p),
       p.notes.reduce((a, n) => a + (n.end ?? []).reduce((b, e) => b + e, 0), 0), p.notes.reduce((a, n) => a + (n.off ?? 0) * (n.ms % 7 + 1), 0), fresh.reduce((a, c) => (a * 31 + c + 1) % 1000003, 7), bar(past)]);
   }
-  if (mode === 'dedos' && p.hits < p.first * 0.9) throw new Error(`dedos: ${p.hits} de ${p.first}`);
-  out.push({ len, felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
+  if (['dedos', 'teclado', 'manche'].includes(mode) && p.hits < p.first * (mode === 'manche' ? 0.6 : 0.9)) throw new Error(`dedos: ${p.hits} de ${p.first}`);
+  out.push({ stick: p.stick, bare: p.bare, len, felt, beats: chart.beats, bars: chart.bars, moves: chart.moves ?? null, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
 if (tied < 30) throw new Error(`só ${tied} ligadas`);
 if (slides < 12) throw new Error(`só ${slides} slides`);
@@ -107,7 +110,7 @@ console.log(JSON.stringify(out.map(lrc => ({ lrc, want: cut(parseLrc(lrc, 2000))
 JS
 node --input-type=module - >"$T/acordes.json" <<'JS'
 import { chordColor, boardColor, guesses, merged } from './web/js/chords.js';
-const n = [...'ABCDEFG'].flatMap(k => ['', '#', 'b'].flatMap(a => ['', 'm', '7', 'm7', 'dim', 'maj7'].map(q => k + a + q))).concat('N.C.', 'H'), l = n.map((x, i) => [500 + i * 300, x]);
+const n = [...'ABCDEFG'].flatMap(k => ['', '#', 'b'].flatMap(a => ['', 'm', '5', '7', 'm7', 'dim', 'maj7'].map(q => k + a + q))).concat('N.C.', 'H'), l = n.map((x, i) => [500 + i * 300, x]);
 const pack = c => c[0] << 16 | c[1] << 8 | c[2];
 console.log(JSON.stringify([l, n.map(x => pack(chordColor(x))), Array.from({ length: 900 }, (_, i) => { const c = boardColor(l, i * 37); return c ? pack(c.split(',').map(Number)) : -1; }), guesses([...l, ...l.slice(9, 20)].filter(x => !/maj/.test(x[1])), 5), l.filter(x => x[1] !== 'N.C.' && x[1] !== 'H').map((_, i) => guesses(l, i))]));
 JS
@@ -161,6 +164,33 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
 }
 console.log(JSON.stringify(out));
 JS
+# Tocar em Libras: as notas viram letras, e a partida de quem chega adiantado, atrasado ou não faz o sinal
+node --input-type=module - >"$T/libras.json" <<'JS'
+import { signChart, due, LATE, SIGNS } from './web/js/libras.js';
+import { Play } from './web/js/game.js';
+import fs from 'node:fs';
+const out = [];
+let seed = 23, missed = 0;
+const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+for (const f of fs.readdirSync('tests/songs/charts')) for (let diff = 0; diff < 4; diff++) for (const known of [[0, 1], [1, 3, 5], [2, 4], [0, 2, 3, 4], [0, 1, 2, 3, 4, 5]]) {
+  const chart = JSON.parse(fs.readFileSync('tests/songs/charts/' + f)), made = signChart(chart, diff, known), p = new Play(made, diff, 6, { late: LATE }), steps = [];
+  if (p.notes.length < 10 || p.notes.some((n, i) => i && n.mask === p.notes[i - 1].mask)) throw new Error('sinais: ' + f);
+  const plan = p.notes.map(n => (rnd() < 0.15 ? null : n.ms - 700 + rnd() * 1100));       // null: não fez; o resto, de bem adiantado até tarde demais
+  let i = 0, held = 0;
+  for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
+    while (i < plan.length && (plan[i] === null ? p.notes[i].ms : plan[i]) <= t) { held = plan[i] === null ? 0 : p.notes[i].mask | (rnd() < 0.2 ? 1 << Math.floor(rnd() * 6) : 0); i++; }
+    if (rnd() < 0.01) held = 1 << Math.floor(rnd() * 6);
+    const d = due(p, t, held);
+    p.step(t, held, d);
+    steps.push([t, held, d, p.notes.slice(p.first, p.first + 3).find(n => !n.st)?.mask ?? 0, p.hits, p.misses, p.combo, p.score, p.rock, p.mult]);
+  }
+  if (p.hits < 5) throw new Error(`sinais: ${p.hits} de ${p.first}`);
+  missed += p.misses;
+  out.push({ diff, known, late: LATE, keys: SIGNS.map(s => s.key), all: chart.notes[diff].map(n => [n[0], n[1], n[2], n[6]]), beats: chart.beats, bars: chart.bars, want: made.notes[diff].map(n => [n[0], n[6]]), steps });
+}
+if (missed < 50) throw new Error(`sinais perdidos: ${missed}`);
+console.log(JSON.stringify(out));
+JS
 node tests/android/mao_page.mjs "$B/assets/mao"
 node tests/edit_test.mjs "$T/edicao.json"
 node tests/tags_test.mjs "$T/etiquetas.json"
@@ -169,6 +199,7 @@ node tests/cup_test.mjs "$T/torneios.json"
 node tests/folk_test.mjs "$T/jogadores.json"
 node tests/moons_test.mjs "$T/luas.json"
 node tests/thumbs_test.mjs
+node tests/pace_test.mjs "$T/ritmo.json"
 node tests/acts_test.mjs "$T/turma.json"
 node tests/entrance_test.mjs "$T/largada.json"
 node tests/pack_test.mjs "$T/pacote.json"
@@ -176,6 +207,8 @@ node tests/disc_android.mjs "$T/disco"
 node tests/clean_test.mjs "$T/limpeza.json"
 node tests/tilt_test.mjs "$T/gestos.json"
 node tests/scores_test.mjs "$T/marcas.json"
+node tests/lift_test.mjs "$T/faixa.json"
+node tests/drill_test.mjs "$T/treino.json"
 [ "${1:-}" = compila ] && exit 0
 # A velocidade do som é da API 23: só a classe que o Android 5 nunca abre pode citar PlaybackParams
 for c in "$B"/classes/br/guitarrero/*.class; do
@@ -187,7 +220,9 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   case "$n" in DeviceMidi*) continue ;; esac
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
-bad=0; pids=()
-for k in ${CASO:-torneios jogadores marcas gestos limpeza editor disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+bad=0; pids=(); MANY=$(($(nproc) * 3))                    # todos de uma vez, os que correm em tempo real passavam fome e estouravam o prazo
+for k in ${CASO:-treino licoes ritmo torneios jogadores marcas faixa gestos limpeza editor disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!)
+  while [ "$(jobs -rp | wc -l)" -ge "$MANY" ]; do sleep 0.2; done
+done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

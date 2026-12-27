@@ -25,10 +25,14 @@
 <body data-tela="abertura">
 <canvas id="quintal" aria-hidden="true"></canvas>
 <canvas id="jogo" aria-label="Esteira de notas do jogo"></canvas>
+<p class="vire" data-in="jogo aula" hidden>Vire o celular. Para jogar em pé, ligue “Tela em pé” nas Opções.</p>
 <p id="abertura" data-in="abertura" role="status">Acendendo a fogueira...</p>
 
 <section id="intro" data-in="intro" aria-label="Apresentação" hidden></section>
 <input type="file" id="intro-arquivo" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" aria-label="A sua música" hidden>
+
+<section id="treino" class="papel cartaz" data-in="treino" aria-label="Treino" hidden></section>
+<section id="aula" data-in="aula" aria-label="Lição" hidden></section>
 
 <main id="menu" data-in="menu musicas" hidden>
   <h1 id="logo">Guitarrêro</h1>
@@ -39,6 +43,7 @@
       <button type="button" class="linha precisa-rede" id="abrir-duelo" aria-haspopup="dialog" data-dica="Um contra o outro, com feitiço" hidden><span>Duelo de Viola</span></button>
       <button type="button" class="linha" id="abrir-estudio" aria-haspopup="dialog" data-dica="Ponha as suas e toque aqui mesmo"><span>Minhas Músicas</span></button>
       <button type="button" class="linha" id="abrir-ranking" aria-haspopup="dialog" data-dica="Quem tá rocheda em cada música"><span>Ranking</span></button>
+      <button type="button" class="linha abrir-treino" data-dica="Hammer-on, slide, luas: um de cada vez"><span>Treino</span></button>
       <button type="button" class="linha abrir-opcoes" aria-haspopup="dialog" data-dica="Letra, acordes, cordas e som"><span>Opções</span></button>
     </div>
     <ul id="lista" data-in="musicas" aria-label="Músicas" hidden></ul>
@@ -76,7 +81,7 @@
   <h2 id="pausa-frase" class="frase"></h2>
   <p id="pausa-parte"></p>
   <h3>Velocidade da esteira</h3><div class="opcoes op-speed" role="group" aria-label="Velocidade da esteira"></div>
-  <button type="button" class="abrir-opcoes" aria-haspopup="dialog">Opções</button>
+  <div class="botoes"><button type="button" class="abrir-opcoes" aria-haspopup="dialog">Opções</button><button type="button" class="abrir-treino">Treino</button></div>
   <details id="acerto" hidden><summary>Acorde errado?</summary>
     <div class="botoes"><button type="button" id="acerto-antes" aria-label="Acorde anterior">‹</button><output id="acerto-qual"></output><button type="button" id="acerto-depois" aria-label="Próximo acorde">›</button></div>
     <div id="acerto-palpites" class="opcoes" role="group" aria-label="Trocar por"></div>
@@ -144,6 +149,8 @@
   <span id="sala-quantos-nome">Pessoas</span><div id="sala-quantos" class="opcoes" role="group" aria-labelledby="sala-quantos-nome"></div>
   <span>Modo</span><div id="sala-modo" class="opcoes" role="group" aria-label="Modo"></div>
   <span>Trilhas</span><div id="sala-trilhas" class="opcoes" role="group" aria-label="Trilhas"></div>
+  <span id="sala-setas-nome">Setas</span><div id="sala-setas" class="opcoes" role="group" aria-labelledby="sala-setas-nome"></div>
+  <span id="sala-mao-nome">No celular</span><div id="sala-mao" class="opcoes" role="group" aria-labelledby="sala-mao-nome"></div>
   <span>Sua dificuldade</span><div id="sala-diff" class="opcoes" role="group" aria-label="Sua dificuldade"></div>
   <p id="sala-dica"></p>
   <p id="sala-aviso" role="status"></p>

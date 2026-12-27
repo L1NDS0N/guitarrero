@@ -67,15 +67,15 @@ final class Feel {
         float k = light(now);
         return Math.round((rgb >> 16 & 255) * k) << 16 | Math.round((rgb >> 8 & 255) * k) << 8 | Math.round((rgb & 255) * k);
     }
-    void draw(Art a, float vw, double now, int rgb) {
+    void draw(Art a, float vw, float vh, double now, int rgb) {
         float k = light(now) * 0.13f;
         for (int i = 0; i < 12 && k > 0; i++) {             // degraus finos no lugar do degradê
             int c = Art.alpha(rgb, k * (12 - i) / 12);
             float x = i * 3.3f, y = i * 2;
-            a.rect(x, 0, 3.3f, 360, c); a.rect(vw - x - 3.3f, 0, 3.3f, 360, c);
-            a.rect(0, y, vw, 2, c); a.rect(0, 360 - y - 2, vw, 2, c);
+            a.rect(x, 0, 3.3f, vh, c); a.rect(vw - x - 3.3f, 0, 3.3f, vh, c);
+            a.rect(0, y, vw, 2, c); a.rect(0, vh - y - 2, vw, 2, c);
         }
         double g = now - missAt;
-        if (lights && g >= 0 && g < WORD) a.text("IUUUH!", vw / 2 - 170, 190, 30, Art.alpha(0xff8a6a, (float) Math.min(1, (WORD - g) / 250)), 0, true, true);
+        if (lights && g >= 0 && g < WORD) a.text("IUUUH!", vh > vw ? vw / 2 : vw / 2 - 170, vh > vw ? vh * 0.42f : 190, 30, Art.alpha(0xff8a6a, (float) Math.min(1, (WORD - g) / 250)), 0, true, true);
     }
 }

@@ -25,7 +25,7 @@ final class MoonsCheck {
             chart.notes = c.getJSONArray("notes");
             Rules.Note[] notes = chart.notes(diff, lanes);
             Rules p = new Rules(notes, diff, lanes, false, null, new Quiet());
-            Moons m = new Moons(notes, beats, bar, lanes);
+            Moons m = new Moons(notes, beats, bar, lanes, null);
             JSONArray list = new JSONArray();
             for (Moons.Moon x : m.list) list.put(new JSONArray(new int[] {x.n.ms, x.kind}));
             must(list.toString().equals(o.getJSONArray("list").toString()), "luas escolhidas em " + o.getString("song") + ": " + list + " x " + o.getJSONArray("list"));
@@ -46,8 +46,9 @@ final class MoonsCheck {
     }
     /** No toque: uma música inteira com dois polegares, dando a volta em torno do botão; quem não dá, ou dá só metade da cheia, perde a nota. */
     static void thumb() throws Exception {
-        for (int bad = 0; bad < 4; bad++) {                  // 0: tudo certo; 1: só aperta; 2: meia volta na cheia; 3: solta no meio
-            Check.Phone p = new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4")), null, bad == 0);
+        for (int c = 0; c < 6; c++) {                        // bad 0: tudo certo; 1: só aperta; 2: meia volta na cheia; 3: solta no meio; 4 e 5: nos pinos, deitado e em pé, certo
+            int bad = c > 3 ? 0 : c;
+            Check.Phone p = c < 4 ? new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4")), null, bad == 0) : UprightCheck.phone(c == 4 ? 800 : 440, c == 4 ? 360 : 978, new HashMap<>(Map.of("diff", "2", "lanes", "4", "pins", "1")));
             p.step(16);
             p.g.open("na-gruta-do-rei-da-montanha", 2, 4, 1);
             p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
@@ -75,7 +76,7 @@ final class MoonsCheck {
                     if (hold[l][0] <= p.snd.pos) { p.g.touch(l, 0, 0, 2); hold[l] = null; }
                     else if (hold[l][2] > 0) { double a = Math.toRadians(-90 + hold[l][2] * k * (l < 2 ? 1 : -1)); p.g.touch(l, pads[l][0] + (float) Math.cos(a) * 38, pads[l][1] + (float) Math.sin(a) * 38, 1); }
                 }
-                if (bad == 0 && m.next() != null && p.snd.pos > m.next().n.ms - 300 + shots * 350 && shots < 3) { p.shot("lua-toque-" + shots); shots++; }
+                if (bad == 0 && m.next() != null && p.snd.pos > m.next().n.ms - 300 + shots * 350 && shots < 3) { p.shot((c == 5 ? "em-pe-lua-" : c == 4 ? "pinos-lua-" : "lua-toque-") + shots); shots++; }
                 p.step(16);
             }
             if (bad == 0) must(m.count == 3 && r.misses == 0 && r.hits == r.notes.length, "luas com o polegar: " + m.count + " de 3, " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
@@ -89,9 +90,11 @@ final class MoonsCheck {
 
     /** Toca com o controle: gira na meia-lua, deixa passar a segunda, e as duas valem a mesma coisa no placar. */
     static void screens() throws Exception {
-        for (String calm : new String[] {"0", "1"}) for (int vw : new int[] {640, 800}) {
+        for (String calm : new String[] {"0", "1"}) for (int vw : new int[] {640, 800, 440}) {
             Map<String, String> prefs = new HashMap<>(Map.of("calm", calm));
+            Check.high = vw == 440 ? 978 : 360;                // 440: em pé
             Check.Phone p = new Check.Phone(vw, prefs, null, true);
+            Check.high = 360;
             p.step(16);
             p.g.pad(0, true); p.g.pad(0, false); p.g.stick();
             p.g.open("baiao-do-quintal", 0, 5, 1);

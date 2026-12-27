@@ -60,8 +60,8 @@ final class Redo {
         } else if (ask != 0) {
             final boolean redo = ask == 1;
             float at = text("Os recordes desta música serão apagados: com outras notas, os pontos não se comparam.", x, y + 68, in, 16, Art.RED);
-            text(redo ? "O jogo escuta a música de novo e troca as notas das quatro dificuldades. Os acordes ficam como estão, e as notas de agora ficam guardadas para voltar."
-                : "As notas de antes voltam, e as de agora ficam guardadas no lugar delas.", x, at + 12, in, 14, Art.INK);
+            text(redo ? "O jogo escuta a música de novo e troca as notas das quatro dificuldades. Os acordes, a letra e as batidas que você acertou ficam, e as notas de agora ficam guardadas para voltar."
+                : "As notas de antes voltam, com os acordes, a letra e as batidas de então, e as de agora ficam guardadas no lugar delas.", x, at + 12, in, 14, Art.INK);
             g.button("Deixar como está", x, y + 242, half, 40, false, false, () -> ask = 0);
             g.button(redo ? "Refazer e zerar recordes" : "Voltar e zerar recordes", x + half + 8, y + 242, half, 40, true, false, () -> { if (redo) start(s); else back(s); });
         } else {

@@ -172,6 +172,7 @@ public final class Check {
         public void buzz(int ms, float force) { buzz.add(new int[] {(int) snd.pos, ms}); }
         String typed = "";
         public void ask(String title, String now, int max, Game.Answer to) { to.got(typed); }
+        String pasted = ""; public void write(String title, Game.Answer to) { to.got(pasted); } public void text(Game.Answer to) { to.got(pasted); }
         void step(int ms) {
             t += ms;
             if (snd.on) snd.pos += ms * snd.rate;
@@ -1558,6 +1559,7 @@ public final class Check {
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
+                case "faixas": TracksCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;

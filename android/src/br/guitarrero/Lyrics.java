@@ -122,7 +122,8 @@ final class Lyrics {
         }
     }
 
-    private static String fetch(Library.Song s, double seconds) throws IOException, JSONException {
+    /** O .lrc do LRCLIB para esta música (só artista e nome), ou "" se não houver. */
+    static String fetch(Library.Song s, double seconds) throws IOException, JSONException {
         String q = "?artist_name=" + URLEncoder.encode(s.artist, "UTF-8") + "&track_name=" + URLEncoder.encode(s.title, "UTF-8");
         String r = get("/api/get" + q + "&duration=" + Math.round(seconds));
         if (r != null) { JSONObject o = new JSONObject(r); if (good(o, s, seconds)) return o.getString("syncedLyrics"); }

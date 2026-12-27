@@ -28,7 +28,10 @@ final class Studio {
         Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused;
         /** Notas de cada instrumento pedido, com a banda separada antes; falta o que quase não toca. null: não dá neste aparelho, ou sem internet para baixar o separador. */
         default Map<String, JSONObject> band(File f, List<String> want, Says p) throws IOException, Transcriber.Refused { return null; }
+        /** O som inteiro, aos pedaços, com os canais e a taxa do arquivo: para o disco de PS1 (Burn). */
+        default void pcm(File f, Library.Progress p, Pcm to) throws IOException, Transcriber.Refused { throw new Transcriber.Refused("Este aparelho não abre o som."); }
     }
+    interface Pcm { void add(short[] pcm, int len, int channels, int rate) throws Transcriber.Refused; }
     static Map<String, JSONObject> charts(JSONObject o) { Map<String, JSONObject> m = new HashMap<>(); for (String k : PARTS) if (o.optJSONObject(k) != null) m.put(k, o.optJSONObject(k)); return m; }
 
     static final class Item {
@@ -42,7 +45,9 @@ final class Studio {
         int rev;                                            // quantas vezes já trocaram: o recorde é de um mapa só
         String part = PARTS[0];                             // instrumento das notas de agora
         final Map<String, Item> others = new LinkedHashMap<>();        // notas dos outros já feitos: só os campos das notas
-        boolean has(String p) { return p.equals(part) && !empty() || others.containsKey(p); }
+        boolean has(String p) { return p.equals(part) || others.containsKey(p); }
+        /** O mapa de que é o recorde: o mesmo nome de Library.Song.map(). */
+        String map() { return rev == 0 && part.equals(PARTS[0]) ? id : id + "~" + rev + (part.equals(PARTS[0]) ? "" : "." + part); }
         List<String> left() { List<String> l = new ArrayList<>(); for (String p : PARTS) if (!has(p)) l.add(p); return l; }
         boolean empty() { for (int n : notes) if (n > 0) return false; return true; }
         /** As notas são de um gerador mais velho que o de agora, ou não há nenhuma. */
@@ -101,6 +106,8 @@ final class Studio {
     private File file(String name) { return new File(dir, name); }
     private JSONObject read(String name) throws IOException, JSONException { return new JSONObject(Library.text(new FileInputStream(file(name)))); }
     File chart(Item x) { return file(x.chart); }
+    /** As notas de agora, do instrumento em uso. */
+    synchronized JSONObject now(Item x) throws IOException, JSONException { return read(x.chart); }
 
     synchronized boolean has(String src) { for (Item x : items) if (x.src.equals(src)) return true; return false; }
     synchronized List<Item> list() { return new ArrayList<>(items); }
@@ -153,11 +160,12 @@ final class Studio {
         try {
             if (in.length() > MAX_BYTES) throw new Transcriber.Refused("O arquivo passa de 100 MB.");
             final Item x = new Item();
-            Map<String, JSONObject> all = d.band(in, want, p);
+            Map<String, JSONObject> all = blank ? null : d.band(in, want, p);       // só para as batidas e os acordes não é preciso separar a banda
             x.gen = Transcriber.GEN;
             if (all == null || all.isEmpty()) {             // do jeito antigo, com a banda inteira junta; o número do gerador velho faz a tela oferecer refazer
                 Transcriber.Mono m = d.decode(in, v -> p.at(v * 0.6f, ""));
-                if (all == null) x.gen = Transcriber.WHOLE;
+                x.length = (int) (m.n * 1000L / Transcriber.RATE) + LEAD;
+                if (all == null && !blank) x.gen = Transcriber.WHOLE;
                 all = new HashMap<>();
                 all.put(want.get(0), Transcriber.run(m.out, m.n, LEAD, v -> p.at(0.6f + v * 0.4f, "")));
                 x.length = (int) (m.n * 1000L / Transcriber.RATE) + LEAD;
@@ -223,7 +231,7 @@ final class Studio {
         if (y == null) return;
         String old = x.part;
         x.others.remove(part);
-        if (!was.empty()) x.others.put(old, was);
+        if (file(was.chart).isFile()) x.others.put(old, was);       // também a que ainda está em branco
         put(x, y); x.part = part;
         try { save(); } catch (IOException e) { x.others.remove(old); x.others.put(part, y); put(x, was); x.part = old; throw e; }
     }
@@ -325,13 +333,24 @@ final class Studio {
         to.notes = x.notes; to.chart = x.chart; to.back = x.back; to.gen = x.gen; to.backGen = x.backGen; to.hand = x.hand; to.backHand = x.backHand; to.rev = x.rev;
     }
 
-    synchronized void remove(Item x) throws IOException {
-        int i = items.indexOf(x);
-        if (i < 0) return;
-        items.remove(i);
-        try { save(); } catch (IOException e) { items.add(i, x); throw e; }
-        audio(x).delete(); drop(x);
+    synchronized void remove(Item x) throws IOException { remove(java.util.Collections.singletonList(x)); }
+    /** Tira várias de uma vez. O catálogo é trocado antes de os arquivos saírem: cair no meio deixa sobra, que a próxima abertura limpa, e nunca uma música sem som. */
+    synchronized void remove(List<Item> gone) throws IOException {
+        List<Item> was = new ArrayList<>(items);
+        if (!items.removeAll(gone)) return;
+        try { save(); } catch (IOException e) { items.clear(); items.addAll(was); throw e; }
+        for (Item x : was) if (!items.contains(x)) for (File f : files(x)) if (inside(f)) f.delete();
     }
+    /** Tudo o que é de uma música: o som, as notas de agora e as de antes, de cada instrumento. */
+    synchronized List<File> files(Item x) {
+        List<File> l = new ArrayList<>();
+        l.add(audio(x)); notes(x, l);
+        for (Item y : x.others.values()) notes(y, l);
+        return l;
+    }
+    private void notes(Item x, List<File> l) { l.add(file(x.chart)); if (!x.back.isEmpty()) l.add(file(x.back)); }
+    /** Só se apaga dentro da pasta do estúdio, mesmo que o catálogo diga outra coisa. */
+    private boolean inside(File f) throws IOException { File up = f.getCanonicalFile().getParentFile(); return up.equals(dir.getCanonicalFile()) || up.equals(file("charts").getCanonicalFile()); }
     synchronized void move(Item x, int by) throws IOException {
         int i = items.indexOf(x), j = i + by;
         if (i < 0 || j < 0 || j >= items.size()) return;

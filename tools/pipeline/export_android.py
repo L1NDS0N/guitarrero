@@ -71,6 +71,8 @@ def main(out):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
     shutil.copy(SHARED / "catalog.json", a)
+    for f in ("ps1.pak", "TEX.PAK"):                # o jogo do PS1 e a arte dele, para montar o disco (Burn.java)
+        shutil.copy(WEB / "assets" / f, a)
     for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json"):
         shutil.copy(SHARED / f, a)
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web

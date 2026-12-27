@@ -149,7 +149,9 @@ final class TiltCheck {
         p.join(); p.step(16); p.shot("gestos-opcoes-cheia");      // com sala à vista, voz e músicas vêm antes
         p.tap(504, 7 + 52 + 18); must("0".equals(p.prefs.get("vroom")), "voz nas salas: " + p.prefs);
         p.tap(230, 7 + 52 + 41 + 18); must("1".equals(p.prefs.get("take")), "sempre receber: " + p.prefs);
-        p.tap(504, 7 + 52 + 41 + 18); must(p.g.tilt.sense == 3, "sacudir na segunda linha");
+        p.tap(504, 7 + 52 + 41 + 18); must("0".equals(p.prefs.get("memes")), "receber memes: " + p.prefs);
+        p.tap(230, 7 + 52 + 82 + 18); must("0".equals(p.prefs.get("memeOut")), "mandar memes: " + p.prefs);
+        p.tap(504, 7 + 52 + 82 + 18); must(p.g.tilt.sense == 3, "sacudir na terceira linha");
         p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.OPTIONS, "voltar à primeira folha"); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU, "e ao menu");
     }
 }

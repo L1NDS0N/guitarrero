@@ -17,7 +17,7 @@ python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('R
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion|DeviceMic') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion|DeviceMic|DeviceMeme') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play, LANES, masks } from './web/js/game.js';
 import { sideOf } from './web/js/thumbs.js';
@@ -164,6 +164,7 @@ node tests/scores_test.mjs "$T/marcas.json"
 node tests/pitch_test.mjs "$T/voz.json"
 node tests/folk_test.mjs "$T/quintal.json"
 node tests/tape_test.mjs "$T/plateia.json"
+node tests/memes_test.mjs "$T/memes.json"
 [ "${1:-}" = compila ] && exit 0
 # A velocidade do som é da API 23: só a classe que o Android 5 nunca abre pode citar PlaybackParams
 for c in "$B"/classes/br/guitarrero/*.class; do
@@ -177,6 +178,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
 bad=0; pids=()
-for k in ${CASO:-plateia assistir quintal voz partes marcas gestos limpeza editor faixas disco luas vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-memes plateia assistir quintal voz partes marcas gestos limpeza editor faixas disco luas vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

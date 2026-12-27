@@ -376,6 +376,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public File own() { return getExternalFilesDir(null); }
     @Override public File studio() { File f = new File(getNoBackupFilesDir(), "estudio"); f.mkdirs(); return f; }
     @Override public File cache() { return getCacheDir(); }
+    @Override public Memes.Player memes() { return new DeviceMeme(this); }
     @Override public Burn.Place place() { return new DeviceDisc(this); }
     @Override public File vault() { return new File(getNoBackupFilesDir(), "conta.json"); }        // a chave da conta não entra na cópia automática
     @Override public File ears() { return new File(getNoBackupFilesDir(), "ouvido"); }

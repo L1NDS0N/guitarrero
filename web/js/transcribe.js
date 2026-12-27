@@ -68,7 +68,7 @@ export function smooth(v, n) {
   return out;
 }
 export function percentile(v, p) {
-  const s = Float64Array.from(v).sort(), at = (s.length - 1) * p / 100, i = Math.floor(at);
+  const s = new Float64Array(v).sort(), at = (s.length - 1) * p / 100, i = Math.floor(at);
   return s[i] + (s[Math.min(s.length - 1, i + 1)] - s[i]) * (at - i);
 }
 

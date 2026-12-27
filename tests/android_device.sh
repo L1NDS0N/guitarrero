@@ -110,7 +110,7 @@ caiu 'sair e voltar'
 # Tela "Configurar controle", só para a foto. Opções é a quinta linha, ou a sexta com o Ranking, que só existe com servidor (Game.optionsLine)
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
 grep -q '"url": *""' "$(dirname "$0")/../shared/server.json" && Y=157 || Y=179
-toque 100 $Y; sleep 2; foto opcoes; toque 63 $([ "$API" -ge 24 ] && echo 191 || echo 212); sleep 2; foto controle      # com câmera, há mais uma fila de botões
+toque 100 $Y; sleep 2; foto opcoes; toque 63 212; sleep 2; foto controle
 caiu 'configurar controle'
 
 # Tocar com a mão, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade

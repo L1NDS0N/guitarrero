@@ -54,7 +54,7 @@ export function shift(c, off, ms) {
 export class Share {
   /**
    * store: size(f) e read(f, i) do que é meu; write(f, i, pedaço) e finish(f) do que chega (finish confere o arquivo inteiro e devolve
-   * true ou false). on(tipo, dados): part { f, done, size }, got { f }, bad { f, text }.
+   * true ou false). on(tipo, dados): part { f, done, size }, got { f }, bad { f, text }; de quem envia, give { f, part }, em %.
    */
   constructor({ store, on }) {
     Object.assign(this, { store, on, slow: false, paused: false, ch: null, mine: new Set(), queue: [], jobs: new Map(), out: [], sums: new Map() });
@@ -141,6 +141,7 @@ export class Share {
       const s = this.sums.get(f);
       if (!this.mine.has(f) || !s || !int(m.i, 0, s.sums.length - 1) || this.out.length > 8) return;
       this.out.push({ f, i: m.i });
+      this.on('give', { f, part: Math.floor(m.i * 100 / s.sums.length) });
       return void this.#pump();
     }
     if (m.k === 'stop') { this.out = []; return; }

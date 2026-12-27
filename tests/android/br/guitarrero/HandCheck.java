@@ -173,7 +173,7 @@ final class HandCheck {
         p.g.key(Game.Key.OK); p.step(16);
         must(p.g.screen == Game.Screen.OPTIONS, "opções");
         p.shot("mao-opcoes" + tail);
-        p.tap(vw / 2 - 270 + 270, 7 + 54 + 6 * 35 + 16);
+        p.tap(vw / 2 + 137, 283);
         must(p.g.hand.adjusting, "o botão das opções abre a tela da câmera");
     }
 }

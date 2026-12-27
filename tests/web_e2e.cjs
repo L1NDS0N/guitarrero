@@ -1112,6 +1112,14 @@ const cases = {
       await c.evaluate(() => guitarrero.gente.go('lista')); await text(c, '#gente-todos', 'Tocando agora'); await shot(a, 'jogadores-partida');
       await a.click('#frases'); await shot(a, 'conversa-frases'); await a.locator('#frases-lista button', { hasText: 'Segura!' }).click(); await b.waitForFunction(() => document.querySelector('#balao').checkVisibility()); assert.strictEqual(await b.textContent('#balao-texto'), 'Zeca: Segura!'); await shot(b, 'conversa-balao-celular');
       await b.tap('#frases'); await shot(b, 'conversa-frases-celular'); await b.locator('#frases-lista button', { hasText: 'Eita!' }).tap(); await text(a, '#balao-texto', 'Maria: Eita!');
+      // esteira larga: a lista abre inteira acima do placar da outra pessoa, longe dos pinos
+      const size = b.viewportSize();
+      for (const [mark, w, h, mate] of [['data-pinos', size.width, size.height, 0], ['data-em-pe', 412, 915, 275]]) {
+        await b.setViewportSize({ width: w, height: h });
+        const at = await b.evaluate(([m, y]) => { document.body.setAttribute(m, ''); const l = document.querySelector('#frases-lista'), u = y ? Math.min(innerWidth / 440, innerHeight / 560) : Math.min(innerHeight / 360, innerWidth / 640); l.hidden = false; const box = l.getBoundingClientRect(), f = document.querySelector('#frases').getBoundingClientRect(), top = y ? y * u : innerHeight / 2 - 2 * u; l.hidden = true; document.body.removeAttribute(m); return [box.top, top - box.bottom, f.top - top - 46 * u, innerHeight - f.bottom, innerWidth - box.right]; }, [mark, mate]);
+        assert(at.every(v => v >= -0.5), `${mark}: as frases na esteira larga: ${at}`);
+      }
+      await b.setViewportSize(size);
       await Promise.all([a, b].map(p => p.waitForFunction(() => /desafio/.test(document.querySelector('#fim-titulo').textContent), null, { timeout: 90000 })));
       assert.strictEqual(await a.textContent('#fim-titulo'), 'Você venceu o desafio!'); assert.strictEqual(await b.textContent('#fim-titulo'), 'Zeca venceu o desafio'); await shot(a, 'jogadores-venceu'); await shot(b, 'jogadores-perdeu-celular');
       await b.click('#fim-papo'); await b.fill('#papo-texto', 'Essa foi sorte'); await b.click('#papo-escreve button'); await text(b, '#papo-falas', 'Zeca.*Segura!.*Eita!.*Essa foi sorte'); await neat(b, 'conversa da sala', '#papo'); await shot(b, 'conversa-celular'); await b.click('#fechar-papo');

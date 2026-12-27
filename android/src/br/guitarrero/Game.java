@@ -62,6 +62,7 @@ final class Game implements Rules.Events {
     private float vw = 640, sw = 640, sh = 360;             // vw: largura da folha de agora; sw e sh: a tela inteira, em pé quando sh é maior
     float zoom = 1, lift;                                   // tela em pé: tamanho das folhas e quanto elas descem, para ficar no meio
     private boolean onPins;                                 // tocar nos pinos também com a tela deitada
+    private boolean placed;                                 // a tela já foi medida
     private boolean tall() { return sh > sw; }
     private boolean pins() { return tall() || onPins && !usePad && !byHand; }
     /** Mede a esteira para n pistas. */
@@ -254,10 +255,10 @@ final class Game implements Rules.Events {
     private int num(String k, int def, int max) { return Math.max(0, Math.min(max, Integer.parseInt(host.load(k, "" + def)))); }
 
     void size(float w, float h) {
-        boolean was = tall();
-        vw = sw = w; sh = h; yard.size(w, h);
+        boolean was = tall(), first = !placed;              // a primeira medida não é giro: a música pode ter começado antes dela
+        placed = true; vw = sw = w; sh = h; yard.size(w, h);
         fit(screen == Screen.TRAIN ? 4 : match ? mLanes : lanes);
-        if (was != tall()) { synchronized (this) { fingers.clear(); taps.clear(); } if (!match && screen == Screen.PLAY) pause(); }      // virou no meio da música: ela espera; na sala, ninguém sai dela
+        if (was != tall() && !first) { synchronized (this) { fingers.clear(); taps.clear(); } if (!match && screen == Screen.PLAY) pause(); }      // virou no meio da música: ela espera; na sala, ninguém sai dela
     }
     /** O aparelho deve deixar a tela em pé? */
     boolean hold() { return upOn; }

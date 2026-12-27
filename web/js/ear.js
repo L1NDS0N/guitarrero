@@ -221,10 +221,22 @@ function voiceOf(s, pcm, ms) {
   const at = [...best.keys()].sort((a, b) => a - b), track = lanes(at, at.map(q => best.get(q).tall));
   return { sung: notes, set: at.length < 8 ? null : at.map((q, i) => [q, tail(ms, q, at[i + 1], best.get(q).to, RES / 2, 260), 1 << track[i]]) };
 }
+const CRUMB = 0.15, TOUCH = 0.05, LEAP = 8;                 // s: menor que isto é passagem de uma sílaba a outra; vazio que não separa. Semitons: pulo maior que isto, em volta das vizinhas, quase sempre é oitava trocada
+/** Notas para cantar: cada altura na oitava das vizinhas (cantando, qualquer uma vale), e as migalhas juntas da nota que encostam. */
+function neat(sung) {
+  const all = sung.map((n, i) => { const m = percentile(sung.slice(Math.max(0, i - 5), i + 6).map(x => x.tall), 50), away = n.tall - m; return { ...n, tall: n.tall - (Math.abs(away) > LEAP ? 12 * Math.round(away / 12) : 0) }; });
+  for (let i = 0; i < all.length; i++) {
+    const n = all[i], long = x => x.to - x.from, near = [all[i - 1], all[i + 1]].filter(x => x && Math.max(x.from - n.to, n.from - x.to) <= TOUCH * FPS), to = near.sort((a, b) => Math.abs(a.tall - n.tall) - Math.abs(b.tall - n.tall) || long(b) - long(a))[0];
+    if (long(n) >= CRUMB * FPS) continue;
+    if (to) { if (long(to) < long(n)) to.tall = n.tall; to.from = Math.min(to.from, n.from); to.to = Math.max(to.to, n.to); }
+    all.splice(i, 1); i = Math.max(-1, i - 2);
+  }
+  return all;
+}
 const TALK = 0.6, PIECE = 0.8;                              // s: voz sem altura por mais que isto é trecho falado ou gritado, cortado em pedaços
 /** A melodia para cantar (sing.js): [ms, duração, altura]. Altura 0: falado. voice: onde há voz, em quadros. */
-function melodyOf(sung, voice, lead) {
-  const out = sung.map(n => [n.from, n.to, n.tall]);
+function melodyOf(heard, voice, lead) {
+  const sung = neat(heard), out = sung.map(n => [n.from, n.to, n.tall]);
   for (const [a, b] of voice) for (let from = a, i = 0; from < b; i++) {
     while (i < sung.length && sung[i].to <= from) i++;
     const to = Math.min(b, sung[i]?.from ?? b), n = Math.ceil((to - from) / FPS / PIECE);

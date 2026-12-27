@@ -1758,7 +1758,7 @@ const cases = {
     await enter();
     assert.match(await says(), /Toque numa corda/);
     await shot(p, 'editor-vazio-640');
-    const small = await p.evaluate(() => [...document.querySelectorAll('#editor .fila button')].filter(b => { const r = b.getBoundingClientRect(); return r.height < 38 || r.width < 60 || r.right > 640 || r.bottom > 360 || b.scrollWidth > b.clientWidth + 1; }).map(b => b.textContent));
+    const small = await p.evaluate(() => [...document.querySelectorAll('#editor .fila:not([hidden]) button')].filter(b => { const r = b.getBoundingClientRect(); return r.height < 38 || r.width < 60 || r.right > 640 || r.bottom > 360 || b.scrollWidth > b.clientWidth + 1; }).map(b => b.textContent));
     assert.deepStrictEqual([small, await p.evaluate(() => guitarrero.editor.lane > 32 && document.querySelector('#editor').scrollHeight <= 360)], [[], true], 'botão pequeno, cortado ou fora da tela');
     // Pôr, juntar, escolher, arrastar, esticar, tirar e voltar atrás
     await tap(200, 0); await tap(390, 1); await tap(384, 3); await tap(570, 4);
@@ -2287,6 +2287,68 @@ const cases = {
     // Na partida, a tela não abre
     await begin(p, 'Coco do Lobisomem', 'Médio', 5); await p.click('#botao-pausa'); await p.click('[data-in=pausa] .abrir-opcoes'); assert(!await p.isVisible('#abrir-afinar'), 'o microfone é só pelo menu');
     return [p, nums];
+  },
+  async 'editor: acordes, letra e batidas'() {              // tudo com o dedo a 640x360; o que se salva aparece na partida, sem zerar recorde, e a versão gerada volta
+    const p = await open('?auto', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
+    const hit = name => p.locator('#editor').getByRole('button', { name, exact: true }).tap(), box = name => p.locator('#editor-caixa').getByRole('button', { name }).tap(), says = () => p.textContent('#editor-diz');
+    const kept = () => p.evaluate(async () => { const s = await import('/js/studio.js'), [song] = await s.list(), f = await s.open(song.id); return { song, chart: f.chart, prev: f.prev }; });
+    const doc = () => p.evaluate(() => { const { doc, ms, item, mode } = guitarrero.editor.desk; return { chords: doc.chords, lyrics: doc.lyrics, beats: doc.beats, bars: doc.bars, ms, item, mode }; });
+    const spot = (ms, by = 0) => p.evaluate(async ([ms, by]) => { const e = guitarrero.editor, { tickAt } = await import('/js/transcribe.js'), r = document.querySelector('#editor canvas').getBoundingClientRect(); return [r.left + e.x(tickAt(e.desk.doc.beats, ms)) + by, r.top + 60]; }, [ms, by]);
+    const turn = async t => { await hit('Assunto: notas, acordes, letra ou batidas (A)'); await box(t); await p.waitForTimeout(60); }, close = () => p.waitForFunction(() => !document.querySelector('dialog[open]'));
+    const fits = async what => assert.deepStrictEqual(await p.evaluate(() => [[...document.querySelectorAll('#editor .fila:not([hidden]) button')].filter(b => { const r = b.getBoundingClientRect(); return r.height < 38 || r.width < 60 || r.right > innerWidth || b.scrollWidth > b.clientWidth + 1; }).map(b => b.textContent), document.querySelector('#editor').scrollHeight <= 360]), [[], true], `${what}: botão pequeno, cortado ou fora da tela`);
+    await p.getByRole('button', { name: 'Minhas Músicas' }).tap();
+    await p.setInputFiles('#estudio-arquivos', [{ name: 'Coco.mp3', mimeType: 'audio/mpeg', buffer: fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')) }]);
+    await p.tap('#estudio-instrumentos [type=submit]');
+    await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 90000 });
+    const first = await kept(), best = `${first.song.id}${first.song.rev ? `~${first.song.rev}` : ''}/1/4/2`;
+    await p.evaluate(k => { const o = JSON.parse(localStorage.guitarrero); o.best = { ...o.best, [k]: { score: 5000, stars: 4, pct: 90 } }; localStorage.guitarrero = JSON.stringify(o); }, best);
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    await p.getByRole('button', { name: 'Minhas Músicas' }).tap();
+    await p.getByRole('button', { name: 'Editar as notas de Coco' }).tap(); await p.waitForFunction(() => guitarrero.editor.desk);
+    // Acordes: escolher pelo começo, trocar, arrastar, voltar atrás
+    await turn('Acordes'); await fits('acordes'); await shot(p, 'editor-acordes-640');
+    const one = (await doc()).chords[1];
+    await p.evaluate(async ms => { const e = guitarrero.editor; e.at = (await import('/js/transcribe.js')).tickAt(e.desk.doc.beats, ms); }, one[0]);
+    await p.waitForTimeout(60); await p.touchscreen.tap(...await spot(one[0], 5));
+    assert.deepStrictEqual([(await doc()).ms, (await doc()).item], [one[0], 1]);
+    await hit('Trocar o acorde escolhido (Enter)'); await p.waitForTimeout(60); await shot(p, 'editor-trocar-acorde-640');
+    await p.selectOption('#editor-caixa select', 'C#dim'); await close();
+    assert.deepStrictEqual((await doc()).chords[1], [one[0], 'C#dim']);
+    await hit('O acorde entra depois (Shift e seta)');
+    const moved = (await doc()).chords[1]; assert(moved[0] > one[0] && moved[1] === 'C#dim', String(moved));
+    // Letra: colar e marcar três versos com a música tocando
+    await turn('Letra'); await fits('letra');
+    await hit('Trazer a letra: colar, abrir um arquivo, procurar na internet (L)'); await p.waitForTimeout(60); await shot(p, 'editor-letra-de-onde-640'); await box('Colar o texto');
+    await p.fill('#editor-caixa textarea', 'Quem vem lá\n[Refrão]\nÉ o coco do lobisomem\nÊ lua cheia'); await box('Pronto');
+    assert.match(await says(), /3 versos/);
+    await hit('Marcar os versos com a música tocando (M)');
+    for (let i = 0; i < 3; i++) { await p.waitForTimeout(700); if (i === 1) await shot(p, 'editor-marcando-640'); await p.touchscreen.tap(300, 170); }
+    await p.waitForFunction(() => /marcada até o fim/.test(document.querySelector('#editor-diz').textContent));
+    const sung = (await doc()).lyrics;
+    assert.deepStrictEqual(sung.map(v => v[2]), ['Quem vem lá', 'É o coco do lobisomem', 'Ê lua cheia']);
+    assert(sung.every((v, i) => !i || v[0] - sung[i - 1][0] > 500 && v[0] - sung[i - 1][0] < 2500), `na hora dos toques: ${sung.map(v => v[0])}`);
+    await shot(p, 'editor-letra-640');
+    // Batidas: o compasso começa na seguinte
+    await turn('Batidas'); await fits('batidas'); await shot(p, 'editor-batidas-640');
+    await p.evaluate(() => { const e = guitarrero.editor; e.at = 0; [, , e.desk.ms] = e.desk.doc.beats; });
+    await hit('O compasso começa na batida escolhida (Enter)');
+    assert.deepStrictEqual((await doc()).bars.slice(0, 3), [0, 2, 6]);
+    // Salvar não pergunta de recorde: as notas são as mesmas
+    await hit('Salvar (Ctrl+S)'); await p.waitForFunction(() => /^Salvo/.test(document.querySelector('#editor-diz').textContent));
+    const now = await kept();
+    assert.deepStrictEqual([now.chart.lyrics, now.chart.chords.find(c => c[1] === 'C#dim'), now.chart.bars.slice(0, 3)], [sung, moved, [0, 2, 6]]);
+    assert.deepStrictEqual([now.chart.notes, now.song.rev ?? 0, now.song.back, now.prev.chart], [first.chart.notes, first.song.rev ?? 0, true, first.chart], 'a versão gerada fica guardada');
+    assert(await p.evaluate(k => k in JSON.parse(localStorage.guitarrero).best, best), 'o recorde continua');
+    // Na partida, a letra e os acordes da pessoa
+    await hit('Voltar às Minhas Músicas (Esc)'); await p.waitForFunction(() => guitarrero.screen === 'menu');
+    await p.getByRole('button', { name: 'Tocar Coco' }).click();
+    await p.waitForFunction(() => guitarrero.screen === 'jogo');
+    assert.deepStrictEqual(await p.evaluate(() => [guitarrero.chart.lyrics.length, guitarrero.chart.chords.some(c => c[1] === 'C#dim')]), [3, true]);
+    await p.waitForFunction(() => guitarrero.lyric === 'Quem vem lá', null, { timeout: 20000 });
+    await shot(p, 'editor-letra-na-partida');
+    const back = await p.evaluate(async id => { const s = await import('/js/studio.js'); await s.undo(id); return (await s.open(id)).chart; }, first.song.id);
+    assert.deepStrictEqual(back, first.chart, 'voltar traz tudo como era');
+    return [p, `${sung.length} versos marcados no toque, acorde trocado e movido, compasso acertado; recorde e versão gerada guardados`];
   },
 };
 

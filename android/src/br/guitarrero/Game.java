@@ -34,6 +34,8 @@ final class Game implements Rules.Events {
         default boolean midi() { return false; }                    // o aparelho aceita instrumento MIDI
         default Lan.Wifi wifi() { return null; }                    // null: sem Wi-Fi ou sem como usar; some a opção de sala na Wi-Fi
         default File vault() { return null; }                       // arquivo da conta, fora da cópia automática do Android; null: sem conta
+        default void write(String title, Answer to) { }             // texto de várias linhas, digitado ou colado
+        default void text(Answer to) { }                            // abre um arquivo de texto do aparelho
         default void copy(String s) { }                             // área de transferência
         default Burn.Place place() { return null; }                 // onde guardar o disco de PS1; null: sem disco
         default File ears() { return null; }                        // pasta das redes que separam os instrumentos

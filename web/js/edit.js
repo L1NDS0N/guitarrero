@@ -1,25 +1,35 @@
 // Edição das notas do Estúdio: contas puras, sem tela nem arquivo. Edit.java dá o mesmo resultado (tests/edit_test.mjs faz o roteiro).
-//   doc: { beats, notes: [Fácil, Médio, Difícil, Expert] }, cada nota [tick, duração, máscara de 5 trilhas], 192 ticks por batida.
+//   doc: { beats, bars, chords, lyrics, notes: [Fácil, Médio, Difícil, Expert] }, cada nota [tick, duração, máscara de 5 trilhas], 192 ticks por batida.
+//   Acordes, letra e batidas são de track.js; aqui eles só entram e saem do arquivo.
 // Nenhuma função muda o que recebe: devolve um doc novo, ou o mesmo quando nada mudou. Desfazer é guardar o anterior.
+import { merged } from './chords.js';
 import { RES, easier, rows, tickAt, timeAt } from './transcribe.js';
 
 export const LEAST = RES / 8;                                // menor distância entre duas notas; mais perto que isso, é uma combinação
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const endOf = beats => (beats.length - 1) * RES;
 
 /* ------------------------------------------------ arquivo <-> doc */
 
 // O arquivo guarda ms inteiros; na volta, o que está a até 2 ticks da grade é da grade
-function tickOf(beats, ms) {
+export function tickOf(beats, ms) {
   const t = Math.max(0, Math.round(tickAt(beats, ms))), g = Math.round(t / LEAST) * LEAST;
   return Math.abs(t - g) <= 2 ? g : t;
 }
-export const open = chart => ({ beats: chart.beats, notes: chart.notes.map(d => tidy(d.map(n => { const t = tickOf(chart.beats, n[0]); return [t, n[1] ? tickOf(chart.beats, n[0] + n[1]) - t : 0, n[5]]; }), endOf(chart.beats))) });
+export const open = chart => ({ beats: chart.beats, bars: chart.bars, chords: merged(chart.chords ?? []), lyrics: chart.lyrics ?? null, notes: chart.notes.map(d => tidy(d.map(n => { const t = tickOf(chart.beats, n[0]); return [t, n[1] ? tickOf(chart.beats, n[0] + n[1]) - t : 0, n[5]]; }), endOf(chart.beats))) });
 /** O chart com as notas do doc. Dificuldade em que ninguém mexeu sai igual, número por número, e o que não é nota de guitarra (parts, letra...) passa intacto. */
 export function close(doc, chart) {
-  const was = open(chart).notes, last = lastOf(doc);
-  return { ...chart, notes: doc.notes.map((d, i) => (same(d, was[i]) ? chart.notes[i] : toRows(doc, d, last))) };
+  const was = open(chart), last = lastOf(doc), grid = same(doc.beats, was.beats), out = { ...chart, notes: doc.notes.map((d, i) => (grid && same(d, was.notes[i]) ? chart.notes[i] : toRows(doc, d, last))) };
+  for (const k of edits(doc, chart, was)) out[k] = k === 'tuned' ? 1 : doc[k] ?? undefined;
+  return out;
 }
+/** O que mudou no arquivo além das notas, que vale para todos os instrumentos. tuned: as batidas são da pessoa, e refazer as notas não as troca. */
+export function edits(doc, chart, was = open(chart)) {
+  const grid = !same([doc.beats, doc.bars], [was.beats, was.bars]);
+  return [...grid ? ['beats', 'bars', 'tuned'] : [], ...['chords', 'lyrics'].filter(k => !same(doc[k], was[k]))];
+}
+/** O que a pessoa pode ter corrigido e que continua valendo quando as notas são refeitas. */
+export const keep = chart => ({ ...chart.chords?.length && { chords: chart.chords }, ...chart.lyrics && { lyrics: chart.lyrics }, ...chart.tuned && { beats: chart.beats, bars: chart.bars, tuned: 1 } });
 const lastOf = doc => Math.max(0, ...doc.notes.map(d => (d.length ? d[d.length - 1][0] : 0)));
 const toRows = (doc, d, last) => rows(d, last, t => Math.round(timeAt(doc.beats, t)));
 /** Só batidas e acordes: as notas são da pessoa. */
@@ -30,16 +40,17 @@ export const counts = chart => chart.notes.map(d => d.length);
 const int = x => Number.isInteger(x);
 /** O chart pode ser tocado e editado? Vale também para um sem notas. */
 export function check(chart) {
-  const b = chart?.beats, n = chart?.notes, c = chart?.chords ?? [];
+  const b = chart?.beats, n = chart?.notes, c = chart?.chords ?? [], l = chart?.lyrics ?? [];
   return Array.isArray(b) && b.length > 1 && b.every((x, i) => int(x) && x >= (i ? b[i - 1] : 0)) && Array.isArray(chart.bars) && chart.bars.every(x => int(x) && x >= 0 && x < b.length)
     && Array.isArray(n) && n.length === 4 && n.every(d => Array.isArray(d) && d.every((r, i) => Array.isArray(r) && r.length === 7 && r.every(int) && r[0] >= (i ? d[i - 1][0] : 0) && r[1] >= 0 && [2, 4, 5, 6].every((w, k) => r[3 + k] > 0 && r[3 + k] < 1 << w)))
-    && Array.isArray(c) && c.every(x => Array.isArray(x) && x.length === 2 && int(x[0]) && typeof x[1] === 'string');
+    && Array.isArray(c) && c.every(x => Array.isArray(x) && x.length === 2 && int(x[0]) && typeof x[1] === 'string')
+    && Array.isArray(l) && l.every(x => Array.isArray(x) && x.length === 3 && int(x[0]) && int(x[1]) && typeof x[2] === 'string');
 }
 
 /* ------------------------------------------------ operações */
 
 // Em ordem, sem duas no mesmo lugar, e a duração acaba antes da nota seguinte
-function tidy(list, end) {
+export function tidy(list, end) {
   const out = [];
   for (const [t, len, m] of [...list].sort((a, b) => a[0] - b[0])) {
     const was = out[out.length - 1];
@@ -117,7 +128,9 @@ export function leap(bars, tick, by) {
 /** O chart com as notas de ms em diante, para testar dali. */
 export const since = (chart, ms) => ({ ...chart, notes: chart.notes.map(d => d.filter(n => n[0] >= ms)) });
 /** As notas que iriam para o arquivo são outras? was: open(chart), para não refazer a conta. */
-export function changed(doc, chart, was = open(chart)) {
-  const last = lastOf(doc);
-  return doc.notes.some((d, i) => !same(d, was.notes[i]) && !same(toRows(doc, d, last), chart.notes[i]));
+export function renoted(doc, chart, was = open(chart)) {
+  const last = lastOf(doc), grid = same(doc.beats, was.beats);
+  return doc.notes.some((d, i) => !(grid && same(d, was.notes[i])) && !same(toRows(doc, d, last), chart.notes[i]));
 }
+/** Há o que guardar? */
+export const changed = (doc, chart, was = open(chart)) => edits(doc, chart, was).length > 0 || renoted(doc, chart, was);

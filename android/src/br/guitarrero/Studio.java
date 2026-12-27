@@ -217,8 +217,7 @@ final class Studio {
             if (x.has(part)) return;
             Item y = null;
             try {
-                JSONArray old = x.empty() ? null : read(x.chart).optJSONArray("chords");
-                if (old != null && old.length() > 0) c.put("chords", old);
+                if (file(x.chart).isFile()) Edit.keep(read(x.chart), c);
                 x.others.put(part, y = other(x.id, part, c));
                 save();
             } catch (IOException | JSONException e) { x.others.remove(part); if (y != null) drop(y); throw e instanceof IOException ? (IOException) e : new IOException(e); }
@@ -276,7 +275,7 @@ final class Studio {
 
     /* ---------------------------------------------- trocar as notas */
 
-    /** Escuta a música de novo com o gerador de agora. Os acordes guardados ficam: a pessoa pode ter corrigido. Chame fora do laço do jogo. */
+    /** Escuta a música de novo com o gerador de agora. Os acordes, a letra e as batidas que a pessoa acertou ficam. Chame fora do laço do jogo. */
     void redo(Item x, Decoder d, Library.Progress p) throws IOException, Transcriber.Refused {
         try {
             Map<String, JSONObject> all = d.band(audio(x), java.util.Collections.singletonList(x.part), (v, w) -> p.at(v));
@@ -291,27 +290,35 @@ final class Studio {
             c.put("id", x.id).remove("length_ms");
             if (!p.at(1)) throw new Transcriber.Refused("cancelada");
             synchronized (this) {
-                JSONArray old = null;
-                try { old = read(x.chart).optJSONArray("chords"); } catch (IOException | JSONException e) { System.err.println("Guitarrero: notas de antes: " + e); }
-                if (old != null && old.length() > 0) c.put("chords", old);
-                change(x, c, gen, false, false);
+                try { Edit.keep(read(x.chart), c); } catch (IOException | JSONException e) { System.err.println("Guitarrero: notas de antes: " + e); }
+                change(x, c, gen, false, false, false);
             }
         } catch (JSONException e) { throw new IOException(e); }
     }
     /** Notas mudadas pela pessoa (Edit). A versão guardada para voltar é a última que não era dela. */
-    synchronized void notes(Item x, JSONObject chart) throws IOException { change(x, chart, x.gen, true, x.hand); }
+    synchronized void notes(Item x, JSONObject chart) throws IOException { notes(x, chart, new ArrayList<String>(), false); }
+    /** more: o que mais mudou (Edit.edits), acordes, letra e batidas, que valem para todos os instrumentos; same: as notas são as mesmas, e os recordes ficam. */
+    synchronized void notes(Item x, JSONObject chart, List<String> more, boolean same) throws IOException {
+        change(x, chart, x.gen, true, x.hand, same);
+        if (!more.isEmpty()) for (Item y : x.others.values()) try {
+            JSONObject c = read(y.chart);
+            for (String k : more) if (chart.has(k)) c.put(k, chart.get(k)); else c.remove(k);
+            write(file(y.chart), c.toString());
+        } catch (IOException | JSONException e) { System.err.println("Guitarrero: outro instrumento: " + e); }      // as notas abertas já estão salvas; o outro fica com o que tinha
+    }
 
     // As notas novas vão para um arquivo novo, e só o catálogo, trocado de uma vez, diz qual vale: cair em qualquer ponto deixa as de antes ou as novas, inteiras
-    private void change(Item x, JSONObject c, int gen, boolean hand, boolean keep) throws IOException {
+    private void change(Item x, JSONObject c, int gen, boolean hand, boolean keep, boolean same) throws IOException {
         if (!items.contains(x)) throw new IOException("a música foi apagada");
         Item was = copy(x);
         int[] n;
         try { n = Edit.counts(c); } catch (JSONException e) { throw new IOException(e); }
-        String name = "charts/" + x.id + (x.part.equals(PARTS[0]) ? "." : "." + x.part + ".") + (x.rev + 1) + ".json";
+        String stem = "charts/" + x.id + (x.part.equals(PARTS[0]) ? "." : "." + x.part + ".") + (same ? x.rev : x.rev + 1), name = stem + ".json";
+        for (int i = 1; file(name).exists(); i++) name = stem + "-" + i + ".json";         // com o mesmo número: nunca por cima do que vale agora
         try {
             write(file(name), c.toString());
             if (!keep && !x.empty()) { x.back = x.chart; x.backGen = x.gen; x.backHand = x.hand; }      // sem notas, não há o que guardar
-            x.chart = name; x.gen = gen; x.hand = hand; x.notes = n; x.rev++;
+            x.chart = name; x.gen = gen; x.hand = hand; x.notes = n; if (!same) x.rev++;
             save();
         } catch (IOException e) { put(x, was); file(name).delete(); throw e; }
         for (String f : new String[] {was.chart, was.back}) if (!f.isEmpty() && !f.equals(x.chart) && !f.equals(x.back)) file(f).delete();

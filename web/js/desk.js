@@ -1,22 +1,27 @@
 // A mesa do editor: as notas, a escolha de agora e a volta atrás. Sem tela, som nem arquivo; Desk.java faz o mesmo, passo a passo (tests/edit_test.mjs).
 //   A escolha é um instante (tick) e uma corda (lane), 0 a 4. Quem mexe é a tela (editor.js), pelo dedo ou pelas teclas.
-import { LEAST, aim, at, changed, close, copy, ease, move, open, paste, put, snap, step, stretch, take } from './edit.js';
-import { RES, timeAt } from './transcribe.js';
+//   mode é o assunto: 0 notas, 1 acordes, 2 letra, 3 batidas. Fora das notas a escolha é ms: vale o acorde, o verso ou a batida que está ali (item).
+import { LEAST, aim, at, changed, close, copy, ease, edits, move, open, paste, put, renoted, snap, step, stretch, take, tickOf } from './edit.js';
+import * as T from './track.js';
+import { RES, tickAt, timeAt } from './transcribe.js';
 
-const FINE = 4, KEEP = 300, SHORT = 120;                     // passo do "livre", em ticks; quantas voltas atrás; nota longa com menos ms que isto o arquivo guarda como curta
+const FINE = 4, KEEP = 300, SHORT = 120, LATE = 100, TINY = 10;                     // passo do "livre", em ticks; quantas voltas atrás; nota longa com menos ms que isto o arquivo guarda como curta; passo do verso e da batida, em ms
 
 export class Desk {
   constructor(chart) {
-    this.d = 3; this.tick = 0; this.lane = 0; this.div = 4;
+    this.d = 3; this.tick = 0; this.lane = 0; this.div = 4; this.mode = 0; this.ms = 0;
     this.doc = open(chart); this.past = []; this.future = [];
     this.clip = null;                                       // o trecho copiado: { len, notes }, cola em qualquer dificuldade
-    this.live = null;                                       // o que o dedo está arrastando: { doc, tick, lane }
+    this.live = null;                                       // o que o dedo está arrastando: { doc, tick, lane }, ou { doc, ms }
     this.saved(chart);
   }
   /** chart é o que está guardado: a volta atrás continua, e dirty compara com ele. */
   saved(chart) { this.chart = chart; this.was = open(chart); this.dirty = changed(this.doc, chart, this.was); }
   /** O que vai para o arquivo. */
   out() { return close(this.doc, this.chart); }
+  /** O que mudou além das notas, para todos os instrumentos; e se as notas são outras, que aí os recordes recomeçam. */
+  get edits() { return edits(this.doc, this.chart, this.was); }
+  get renoted() { return renoted(this.doc, this.chart, this.was); }
   get end() { return (this.doc.beats.length - 1) * RES; }
   get shown() { return this.live ?? this; }
   /** A nota escolhida, ou null; on: ela tem a corda escolhida. */
@@ -26,7 +31,7 @@ export class Desk {
   #to(doc) {
     this.live = null;
     if (doc === this.doc) return false;
-    this.past.push([this.doc, this.d, this.tick, this.lane]);
+    this.past.push([this.doc, this.d, this.tick, this.lane, this.mode, this.ms]);
     if (this.past.length > KEEP) this.past.shift();
     this.future = [];
     this.#set(doc);
@@ -103,15 +108,15 @@ export class Desk {
     const l = this.live;
     if (!l) return false;
     this.#to(l.doc);
-    this.tick = l.tick; this.lane = l.lane;
+    if (this.mode) this.ms = l.ms; else { this.tick = l.tick; this.lane = l.lane; }
     return true;
   }
 
   // Quantos compassos já começaram na escolha, e onde começou o de agora
-  #bar() { const k = this.chart.bars.filter(b => b * RES <= this.tick).length; return [k, k ? this.chart.bars[k - 1] * RES : 0]; }
+  #bar() { const k = this.doc.bars.filter(b => b * RES <= this.tick).length; return [k, k ? this.doc.bars[k - 1] * RES : 0]; }
   /** Copia n compassos, do que tem a escolha em diante. Devolve quantas notas; sem nenhuma, fica a cópia de antes. */
   copy(n) {
-    const [k, from] = this.#bar(), to = (this.chart.bars[k + n - 1] ?? this.end / RES) * RES, notes = copy(this.doc, this.d, from, to);
+    const [k, from] = this.#bar(), to = (this.doc.bars[k + n - 1] ?? this.end / RES) * RES, notes = copy(this.doc, this.d, from, to);
     if (notes.length) this.clip = { len: to - from, notes };
     return notes.length;
   }
@@ -124,6 +129,97 @@ export class Desk {
     return true;
   }
 
+  /* ------------------------------------------------ acordes, letra e batidas */
+
+  turn(mode) {
+    if (mode === this.mode) return;
+    const { beats } = this.doc;
+    this.live = null;
+    if (!this.mode) this.ms = Math.round(timeAt(beats, this.tick));
+    if (!mode) this.tick = Math.min(this.end, tickOf(beats, this.ms));
+    if (mode === 3) this.ms = beats[T.beatAt(this.doc, this.ms)];
+    this.mode = mode;
+  }
+  /** Qual acorde, verso ou batida está escolhido; -1: nenhum. */
+  get item() { const { doc, ms } = this.shown; return this.mode === 1 ? T.chordAt(doc.chords, ms) : this.mode === 2 ? T.verseAt(doc, ms) : T.beatAt(doc, ms); }
+  /** Onde começa o escolhido, em ms, ou null. */
+  get start() { const k = this.item; return k < 0 ? null : this.#list(this.shown.doc)[k][0]; }
+  #list(doc) { return this.mode === 1 ? doc.chords : this.mode === 2 ? doc.lyrics ?? [] : doc.beats.map(b => [b]); }
+  #time(tick) { return Math.round(timeAt(this.doc.beats, this.#in(tick))); }
+  /** Toque na linha do tempo: vale o começo de um deles, até near ticks; longe de todos, os acordes caem na grade. */
+  spot(tick, near) {
+    if (this.mode === 3) { this.ms = this.doc.beats[T.beatAt(this.doc, this.#time(tick))]; return; }
+    let best = null, far = near;
+    for (const [ms] of this.#list(this.doc)) { const off = Math.abs(tickAt(this.doc.beats, ms) - tick); if (off <= far && (best === null || off < far)) { best = ms; far = off; } }
+    this.ms = best ?? this.#time(this.mode === 1 ? snap(Math.round(tick), this.div) : tick);
+  }
+  /** Setas: até a próxima linha da grade, ou começo que venha antes dela. */
+  walk(by) {
+    const { beats } = this.doc;
+    if (this.mode === 3) { this.ms = beats[Math.max(0, Math.min(beats.length - 1, T.beatAt(this.doc, this.ms) + by))]; return; }
+    const to = this.#time(step(tickOf(beats, this.ms), this.div || 32, by)), l = this.#list(this.doc).map(x => x[0]);
+    this.ms = (by > 0 ? l.find(t => t > this.ms && t < to) : l.reverse().find(t => t < this.ms && t > to)) ?? to;
+  }
+  // O escolhido com outro começo
+  #start(ms) { const k = this.item, { doc } = this; return k < 0 ? doc : this.mode === 1 ? T.moveChord(doc, k, ms) : this.mode === 2 ? T.moveVerse(doc, k, ms) : T.moveBeat(doc, k, ms); }
+  /** Leva o começo do escolhido um passo para o lado. */
+  push(by) {
+    const k = this.item;
+    if (k < 0) return false;
+    const [ms] = this.#list(this.doc)[k], t = tickOf(this.doc.beats, ms), next = this.#start(this.mode === 1 ? this.#time(this.div ? step(t, this.div, by) : t + by * FINE) : ms + by * (this.mode === 2 ? LATE : TINY));
+    if (!this.#to(next)) return false;
+    [this.ms] = this.#list(next)[k];
+    return true;
+  }
+  /** O dedo leva o começo do escolhido; só vale em drop(). */
+  drag(tick) {
+    this.live = null;
+    const k = this.item, doc = this.#start(this.#time(this.mode === 1 ? snap(Math.round(tick), this.div) : tick));
+    this.live = doc === this.doc ? null : { doc, ms: this.#list(doc)[k][0] };
+  }
+  /** Tira o acorde ou o verso escolhido. */
+  remove() { const k = this.item; return k >= 0 && this.mode < 3 && this.#to(this.mode === 1 ? T.takeChord(this.doc, k) : T.takeVerse(this.doc, k)); }
+  /** Troca o acorde escolhido; fresh: põe outro no lugar escolhido. */
+  chord(name, fresh) {
+    const { doc } = this, k = fresh ? T.chordNear(doc, this.ms) : this.item;
+    if (!this.#to(k < 0 ? T.putChord(doc, this.ms, name) : T.nameChord(doc, k, name))) return false;
+    if (k >= 0) [this.ms] = doc.chords[k];
+    return true;
+  }
+  /** Troca as palavras do verso escolhido; fresh: põe outro verso no lugar escolhido. */
+  verse(text, fresh) { const k = this.item; return this.#to(fresh ? T.putVerse(this.doc, this.ms, text) : k < 0 ? this.doc : T.textVerse(this.doc, k, text)); }
+  /** O verso escolhido, ou o próximo, começa em ms, e a escolha passa ao seguinte. Devolve quantos faltam; -1: não coube. */
+  mark(ms) {
+    const k = T.verseNext(this.doc, this.ms), l = this.doc.lyrics ?? [], next = k < l.length ? T.markVerse(this.doc, k, ms) : null;
+    if (!next || (next === this.doc && l[k][0] !== ms)) return -1;
+    this.#to(next);
+    [this.ms] = next.lyrics[Math.min(k + 1, l.length - 1)];
+    return l.length - 1 - k;
+  }
+  /** A letra toda anda junto, com o verso escolhido começando em ms. */
+  align(ms) {
+    const k = this.item;
+    if (k < 0 || !this.#to(T.slide(this.doc, ms - this.doc.lyrics[k][0]))) return false;
+    this.ms = ms;
+    return true;
+  }
+  /** Letra de fora no lugar da que há. Devolve quantos versos, negativo se vieram sem tempo; 0: nada mudou. */
+  bring(text, lead) {
+    const next = T.bring(this.doc, text, lead);
+    if (!this.#to(next)) return 0;
+    [[this.ms]] = next.lyrics;
+    return next.lyrics.length * (T.timed(text) ? 1 : -1);
+  }
+  mute() { return this.#to(T.mute(this.doc)); }
+  get per() { return T.per(this.doc, this.item); }
+  /** O compasso começa na batida escolhida; com n, o compasso da batida escolhida passa a ter n batidas, e os seguintes também. */
+  meter(n) { const k = this.item; return this.#to(T.meter(this.doc, n ? this.doc.bars.filter(b => b <= k).pop() ?? k : k, n ?? this.per)); }
+  shift(by) { const next = T.shiftBeats(this.doc, by * TINY); if (!this.#to(next)) return false; this.ms += by * TINY; return true; }
+  twice() { return this.#to(T.twice(this.doc)); }
+  half() { return this.#near(T.half(this.doc)); }
+  tempo(taps, all) { return this.#near(T.tempo(this.doc, taps, all)); }
+  #near(next) { const did = this.#to(next); this.ms = next.beats[T.beatAt(next, this.ms)]; return did; }
+
   pick(d) { this.d = d; this.live = null; }
   /** Fácil, Médio e Difícil saem do Expert. */
   ease() { const next = ease(this.doc); return this.#to([0, 1, 2].some(i => JSON.stringify(next.notes[i]) !== JSON.stringify(this.doc.notes[i])) ? next : this.doc); }
@@ -133,8 +229,8 @@ export class Desk {
     this.live = null;
     const was = from.pop();
     if (!was) return false;
-    to.push([this.doc, was[1], was[2], was[3]]);            // cada passo lembra onde aconteceu, para a tela ir até lá
-    [, this.d, this.tick, this.lane] = was;
+    to.push([this.doc, ...was.slice(1)]);            // cada passo lembra onde aconteceu, para a tela ir até lá
+    [, this.d, this.tick, this.lane, this.mode, this.ms] = was;
     this.#set(was[0]);
     return true;
   }

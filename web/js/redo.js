@@ -2,8 +2,8 @@
 import { redo, stale, undo, why } from './studio.js';
 
 const ASK = {
-  refazer: ['Refazer', 'O jogo escuta a música de novo e troca as notas das quatro dificuldades. Os recordes desta música são apagados, porque com outras notas os pontos não se comparam. Os acordes ficam como estão, e as notas de agora ficam guardadas para voltar.'],
-  voltar: ['Voltar', 'As notas de antes voltam, e as de agora ficam guardadas no lugar delas. Os recordes desta música são apagados, porque com outras notas os pontos não se comparam.'],
+  refazer: ['Refazer', 'O jogo escuta a música de novo e troca as notas das quatro dificuldades. Os recordes desta música são apagados, porque com outras notas os pontos não se comparam. Os acordes, a letra e as batidas que você acertou ficam, e as notas de agora ficam guardadas para voltar.'],
+  voltar: ['Voltar', 'As notas de antes voltam, com os acordes, a letra e as batidas de então, e as de agora ficam guardadas no lugar delas. Os recordes desta música são apagados, porque com outras notas os pontos não se comparam.'],
 };
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 

@@ -53,6 +53,8 @@ final class StudioCheck {
         for (int i = 0; i < c.length(); i++) must(Edit.check(c.getJSONArray(i).optJSONObject(0)) == c.getJSONArray(i).getBoolean(1), "conferir o mapa " + i);
         JSONArray desks = o.getJSONArray("desks");
         for (int i = 0; i < desks.length(); i++) n += desk(desks.getJSONObject(i), i);
+        JSONArray tracks = o.getJSONArray("tracks");
+        for (int i = 0; i < tracks.length(); i++) n += tracks(tracks.getJSONObject(i), i);
         // O que o editor não conhece (baixo, letra, o que vier) atravessa sem mudar
         JSONObject more = new JSONObject(all.getJSONObject(1).getJSONObject("chart").toString()).put("parts", new JSONObject("{\"bass\":{\"notes\":[[],[],[],[[2500,0,0,1,1,1,1]]],\"outra\":1}}")).put("futuro", new JSONObject("{\"x\":[1.5,null,\"é\"]}"));
         Desk m = new Desk(more);
@@ -102,7 +104,62 @@ final class StudioCheck {
         return steps.length();
     }
 
-    private static void clean(File d) { File[] l = d.listFiles(); if (l != null) for (File f : l) { clean(f); f.delete(); } }
+    /** Acordes, letra e batidas: cada gesto dá a mesma escolha, a mesma resposta e o mesmo arquivo da web. */
+    private static int tracks(JSONObject x, int i) throws Exception {
+        JSONObject chart = x.getJSONObject("chart");
+        Desk d = new Desk(chart);
+        JSONArray steps = x.getJSONArray("steps");
+        for (int k = 0; k < steps.length(); k++) {
+            JSONArray s = steps.getJSONArray(k);
+            Object r = true;
+            switch (s.getString(0)) {
+                case "turn": d.turn(s.getInt(1)); break;
+                case "div": d.div = s.getInt(1); break;
+                case "ms": d.ms = s.getInt(1); break;
+                case "spot": d.spot(s.getDouble(1), s.getInt(2)); break;
+                case "walk": d.walk(s.getInt(1)); break;
+                case "push": r = d.push(s.getInt(1)); break;
+                case "drag": d.drag(s.getDouble(1)); break;
+                case "drop": r = d.drop(); break;
+                case "undo": r = d.undo(); break;
+                case "redo": r = d.redo(); break;
+                case "chord": r = d.chord(s.getString(1), s.getBoolean(2)); break;
+                case "verse": r = d.verse(s.getString(1), s.getBoolean(2)); break;
+                case "remove": r = d.remove(); break;
+                case "mark": r = d.mark(s.getInt(1)); break;
+                case "align": r = d.align(s.getInt(1)); break;
+                case "bring": r = d.bring(s.getString(1), s.getInt(2)); break;
+                case "mute": r = d.mute(); break;
+                case "meter": r = d.meter(s.getInt(1)); break;
+                case "shift": r = d.shift(s.getInt(1)); break;
+                case "twice": r = d.twice(); break;
+                case "half": r = d.half(); break;
+                case "tempo": r = d.tempo(Library.ints(s.getJSONArray(1)), s.getBoolean(2)); break;
+                case "tap": r = d.tap(s.getDouble(1), s.getInt(2), s.getInt(3)); break;
+                case "grow": r = d.grow(s.getInt(1)); break;
+                case "copy": r = d.copy(s.getInt(1)); break;
+                case "paste": r = d.paste(); break;
+                case "nudge": r = d.nudge(s.getInt(1), s.getInt(2)); break;
+                case "saved": d.saved(d.out()); break;
+                default: must(false, "gesto desconhecido: " + s);
+            }
+            int e = s.optJSONObject(s.length() - 1) != null ? s.length() - 1 : s.length() - 2;
+            JSONObject w = s.getJSONObject(e);
+            String now = r + " " + d.dirty + " " + d.renoted() + " " + String.join(",", d.edits()) + " " + d.mode + " " + d.ms + " " + d.atMs() + " " + d.tick + " " + (d.mode == 0 ? 0 : d.item()) + " " + (d.mode == 3 ? d.per() : 0),
+                want = w.get("r") + " " + w.get("dirty") + " " + w.get("renoted") + " " + w.get("edits") + " " + w.get("mode") + " " + w.get("ms") + " " + w.get("at") + " " + w.get("tick") + " " + w.get("item") + " " + w.get("per");
+            must(now.equals(want), "faixas " + i + ", gesto " + k + " " + s + ": " + now);
+            if (e < s.length() - 1) {
+                JSONArray doc = new JSONArray().put(d.doc.chords.json()).put(d.doc.lyrics == null ? JSONObject.NULL : Track.json(d.doc.lyrics)).put(new JSONArray(d.doc.beats)).put(new JSONArray(d.doc.bars)).put(new JSONArray(d.doc.notes));
+                must(doc.toString().equals(s.getJSONArray(e + 1).toString()), "faixas " + i + ", depois do gesto " + k + ":\n" + doc + "\n" + s.getJSONArray(e + 1));
+            }
+        }
+        JSONObject out = d.out(), want = x.getJSONObject("out");
+        must(out.length() == want.length(), "campos do arquivo");
+        for (String k : want.keySet()) must(out.get(k).toString().equals(want.get(k).toString()), "arquivo das faixas " + i + ": " + k);
+        return steps.length();
+    }
+
+    static void clean(File d) { File[] l = d.listFiles(); if (l != null) for (File f : l) { clean(f); f.delete(); } }
     static void copy(File from, File to) throws IOException {
         clean(to); to.mkdirs();
         for (File f : from.listFiles()) if (f.isDirectory()) copy(f, new File(to, f.getName())); else Files.copy(f.toPath(), new File(to, f.getName()).toPath());
@@ -367,7 +424,7 @@ final class StudioCheck {
         must(e.desk.note() == null || notes(p).length() >= now.length(), "o dedo seguinte vale");
         while (!notes(p).equals(now)) p.tap(300, 24);
         // Grade e dificuldades, pelos cartões
-        p.tap(490, 301); p.shot("editor-grade-640");
+        p.tap(430, 301); p.shot("editor-grade-640");
         p.tap(200, 252);                                    // 1/16
         must(e.desk.div == 16, "prender em 1/16: " + e.desk.div);
         e.bar(1); p.step(16);
@@ -400,7 +457,7 @@ final class StudioCheck {
         double a0 = e.at, s0 = p.snd.pos; for (int i = 0; i < 60; i++) p.step(16);
         must(p.snd.pos > s0 + 900 && Math.abs(e.desk.doc.ms(e.at) - p.snd.pos) < 2 && e.at > a0, "o risco anda com a música");
         p.shot("editor-tocando-640");
-        p.tap(390, 301); p.tap(390, 301);
+        p.tap(340, 301); p.tap(340, 301);
         must(p.snd.on && p.snd.rate == 0.5f, "metade da velocidade: " + p.snd.rate);
         s0 = p.snd.pos; for (int i = 0; i < 50; i++) p.step(16);
         must(Math.abs(p.snd.pos - s0 - 400) < 20 && Math.abs(e.desk.doc.ms(e.at) - p.snd.pos) < 2, "devagar, o risco segue a música");

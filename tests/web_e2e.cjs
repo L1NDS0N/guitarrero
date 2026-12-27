@@ -607,7 +607,7 @@ const cases = {
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
     await begin(p, 'Xote da Lua Cheia', 'Difícil', 4);
     const many = await p.evaluate(() => {
-      const g = guitarrero, cv = document.querySelector('#jogo'), did = new Set(), k = Math.min(innerWidth / 640, innerHeight / 360), list = window.slides = g.play.notes.filter(n => n.to);
+      const g = guitarrero, cv = document.querySelector('#jogo'), did = new Set(), k = Math.min(innerWidth / 640, innerHeight / 360), list = window.slides = g.play.notes.filter(n => n.to && !n.to.tie);
       const ev = (t, id, x) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: 325, bubbles: true, cancelable: true })), at = n => innerWidth / 2 + (Math.log2(n.mask) - 1.5) * 66 * k;
       const f = () => {
         if (g.screen !== 'jogo') return;
@@ -632,6 +632,35 @@ const cases = {
     await p.waitForFunction(() => slides[2].to.st, null, { timeout: 60000 });
     assert.deepStrictEqual(await p.evaluate(() => slides.slice(0, 3).map(n => [n.st, n.to.st])), [[1, 1], [1, 2], [1, 1]], 'arrastar vale, e ficar parado perde só a chegada');
     return [p, 'arrastar até o vizinho vale sem apertar de novo; parado, perde só a chegada'];
+  },
+  async 'ligadas no toque'() {                              // hammer-on: segura uma e bate na outra; pull-off: aperta as duas e solta a primeira
+    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    await begin(p, 'Baião do Quintal', 'Difícil', 4);
+    const kinds = await p.evaluate(() => {
+      const g = guitarrero, cv = document.querySelector('#jogo'), k = Math.min(innerWidth / 640, innerHeight / 360), list = window.tied = g.play.notes.filter(n => n.to?.tie), seen = [0, 0, 0], todo = [];
+      const ev = (t, id, l) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: innerWidth / 2 + (l - 1.5) * 66 * k, clientY: 325, bubbles: true, cancelable: true }));
+      const lanes = m => [0, 1, 2, 3].filter(l => m >> l & 1);
+      list.forEach((a, i) => {                              // a segunda de cada tipo, de propósito errada: solta cedo no hammer-on, não solta no pull-off
+        const b = a.to, id = 90 + i * 4, bad = seen[b.tie]++ === 1, late = b.ms + 200;
+        const [one] = lanes(a.mask & ~b.mask), [two] = lanes(b.mask);
+        todo.push([a.ms, 'pointerdown', id, one], [b.tie === 1 ? bad ? a.ms + 50 : b.ms + 60 : bad ? late : b.ms, 'pointerup', id, one]);
+        todo.push([b.tie === 1 ? b.ms : a.ms, 'pointerdown', id + 1, two], [late, 'pointerup', id + 1, two]);
+      });
+      todo.sort((x, y) => x[0] - y[0]);
+      const f = () => { if (g.screen !== 'jogo') return; g.play.rock = 500; while (todo.length && g.now() >= todo[0][0]) ev(...todo.shift().slice(1)); requestAnimationFrame(f); };      // só as ligadas são tocadas: a fogueira não pode apagar
+      f();
+      return list.map(n => n.to.tie);
+    });
+    assert(kinds.filter(k => k === 1).length === 2 && kinds.filter(k => k === 2).length === 2, `ligadas da música: ${kinds}`);
+    for (const [tie, name, how] of [[2, 'pull-off', /Solte na barra/], [1, 'hammer-on', /bata na outra/]]) {
+      await p.waitForFunction(t => { const n = tied.find(n => n.to.tie === t); return guitarrero.now() > n.ms - 350; }, tie, { timeout: 60000, polling: 5 });
+      await shot(p, `${name}-vem`);
+      await p.waitForFunction(t => tied.find(n => n.to.tie === t).to.st, tie, { polling: 5 });
+      assert.match(await p.evaluate(() => guitarrero.saying), how);
+    }
+    await p.waitForFunction(() => tied.every(n => n.to.st), null, { timeout: 60000 });
+    for (const tie of [1, 2]) assert.deepStrictEqual(await p.evaluate(t => tied.filter(n => n.to.tie === t).map(n => [n.st, n.to.st]), tie), [[1, 1], [1, 2]], `ligada ${tie}: certa e errada`);
+    return [p, 'hammer-on e pull-off certos valem; soltar cedo, ou não soltar, perde só a segunda'];
   },
   async dupla() {                                           // duas janelas na mesma sala, com queda de conexão no meio
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]);

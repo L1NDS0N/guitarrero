@@ -25,7 +25,7 @@ final class MoonsCheck {
             chart.notes = c.getJSONArray("notes");
             Rules.Note[] notes = chart.notes(diff, lanes);
             Rules p = new Rules(notes, diff, lanes, false, null, new Quiet());
-            Moons m = new Moons(notes, beats, bar, lanes);
+            Moons m = new Moons(notes, beats, bar, lanes, null);
             JSONArray list = new JSONArray();
             for (Moons.Moon x : m.list) list.put(new JSONArray(new int[] {x.n.ms, x.kind}));
             must(list.toString().equals(o.getJSONArray("list").toString()), "luas escolhidas em " + o.getString("song") + ": " + list + " x " + o.getJSONArray("list"));

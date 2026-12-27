@@ -211,11 +211,13 @@ if [ "$API" -ge 24 ]; then
 fi
 # Em pé, só para quem escolhe: o jogo abre deitado, e a opção vira a tela. Por último, num aparelho sem nada guardado
 MARCA=.
-adb logcat -c; adb shell am force-stop $P; adb shell pm clear $P >/dev/null; vira em-pe; adb shell am start -n $P/.MainActivity >/dev/null; sleep 8
+adb logcat -c; adb shell am force-stop $P; adb shell pm clear $P >/dev/null; vira em-pe; sleep 2      # o Android ainda fecha o que sobrou do jogo depois de limpar
+adb shell am start -n $P/.MainActivity >/dev/null
+espera '^TELA ' 30 && sleep 4 || { foto em-pe-parado; adb logcat -d -v time | tr -d '\r' | grep -E "$P" | cut -c7-220 | tail -30; }      # parou na abertura: diz o que o sistema fez
 [ "$(log | grep '^TELA ' | tail -1 | sed -E 's/TELA ([0-9]+)x([0-9]+).*/\1 \2/' | awk '{ print ($1 > $2) }')" = 1 ] && ok "celular em pé, e o jogo abre deitado" || no "abriu em pé sem ninguém escolher"
 vira deitado; sleep 2
 canto 94 310; sleep 3; canto -66 30 d; sleep 2; canto -66 30 d; sleep 2
-toque 100 $Y; sleep 2; canto 0 248; sleep 1; canto 0 74; sleep 1; foto em-pe-opcoes; vira em-pe; canto 137 122; sleep 3      # Opções, Entendi (a dica da primeira vez), No toque, Tela em pé
+toque 100 $Y; sleep 2; canto 0 248; sleep 1; canto -68 74; sleep 1; foto em-pe-opcoes; vira em-pe; canto 137 122; sleep 3      # Opções, Entendi (a dica da primeira vez), No toque, Tela em pé
 posta em-pe && ok "menu em pé: $(log | grep '^TELA ' | tail -1)"; foto em-pe-menu
 adb logcat -c; adb shell am force-stop $P
 adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 5 >/dev/null

@@ -48,6 +48,7 @@ final class Library {
         JSONArray notes;
         Chords chords = Chords.NONE, raw = Chords.NONE;     // raw: com os vizinhos iguais, como no arquivo
         int[][] solos = {}, vocals, voice;                  // solo vocal e onde há voz; null: notas sem essa marca (Acts)
+        int[][] moves;                                      // slides, bends e ligadas da gravação (Thumbs.told); null: notas de antes, sem marcas
         volatile List<Lyrics.Line> lyrics;                           // null: não veio com a música
 
         Rules.Note[] notes(int diff, int lanes) throws JSONException {
@@ -136,7 +137,7 @@ final class Library {
         c.bar = new boolean[c.beats.length];
         for (int b : ints(o.getJSONArray("bars"))) if (b >= 0 && b < c.bar.length) c.bar[b] = true;
         c.notes = o.getJSONArray("notes");
-        JSONArray h = o.optJSONArray("chords"), s2 = o.optJSONArray("solos"), s3 = o.optJSONArray("vocals"), s4 = o.optJSONArray("voice");
+        JSONArray h = o.optJSONArray("chords"), s2 = o.optJSONArray("solos"), s3 = o.optJSONArray("vocals"), s4 = o.optJSONArray("voice"), s5 = o.optJSONArray("moves");
         if (h != null) {
             int[] ms = new int[h.length()];
             String[] n = new String[ms.length];
@@ -147,6 +148,7 @@ final class Library {
         if (s2 != null) c.solos = spans(s2);
         if (s3 != null) c.vocals = spans(s3);
         if (s4 != null) c.voice = spans(s4);
+        if (s5 != null) c.moves = spans(s5);
         if (o.has("lyrics")) c.lyrics = Lyrics.fromChart(o.getJSONArray("lyrics"));
         return c;
     }

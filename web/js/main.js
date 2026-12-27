@@ -5,6 +5,7 @@ import { drawYard, loadYard, gpu, regraph, yardCost, yardGL } from './yard.js';
 import { Pace, LEVELS, MENU, WAIT, FLOW, PLAZA } from './pace.js';
 import { ahead, drawBoard, drawHud, laneAt, starAt, pins, place, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
+import { aim as aimed } from './thumbs.js';
 import { still } from './moonview.js';
 import { LANES, Play } from './game.js';
 import { OPENS, FULL, AGAIN, NONE, FADE, entryOf, stageAt, countAt, drawCount, drawPlaza, drawDark } from './entrance.js';
@@ -51,12 +52,13 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, pins: false, up: false, take: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
 const motion = new Motion(input, opt, store, touch);      // sacudir quebra a garrafa; inclinar, manche ou setas ondulam a nota longa
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
+let saidWay = null;                                          // o que esta sala já ouviu de mim (tellWay)
 const HOW = ['Segure e arraste até o anel!', 'Segure uma e bata na outra!', 'Solte na barra e segure a outra!'], shownHow = [];      // slide, hammer-on e pull-off: como se faz, uma vez por visita
 let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
@@ -86,7 +88,7 @@ const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab)
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const other = s => (s.part && s.part !== 'guitarra' ? `.${s.part}` : '');
 const mapOf = s => (s.rev || other(s) ? `${s.id}~${s.rev ?? 0}${other(s)}` : s.id);       // música do estúdio com notas refeitas, ou de outro instrumento: outro mapa, outro recorde
-const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2${byHand ? opt.handMode === 'libras' ? '/libras' : '/mao' : ''}`;       // com a mão, recorde à parte
+const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2${byHand ? maos.signs ? '/libras' : '/mao' : ''}`;       // com a mão, recorde à parte
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
 const bestAt = k => opt.best[`${k}/2`] ?? (opt.best[k] && { ...opt.best[k], score: 0 }), bestOf = s => byHand ? opt.best[bestKey(s)] : bestAt(oldKey(s));
 
@@ -268,7 +270,8 @@ const OPTIONS = [                                           // chave, nome, expl
   ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
   ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', 'Na batida, no erro e nas viradas'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
   ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'], ['take', 'Sempre receber músicas', 'Na sala com código, sem perguntar'],
-  ...touch ? [['pins', 'Tocar nos pinos', 'Deitado, a esteira cresce. Em pé, sempre'], ['up', 'Tela em pé', 'Desligado, a partida fica deitada'], ['split', 'Só com os polegares', 'Nos botões, uma nota de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
+  ...touch ? [['pins', 'Tocar nos pinos', 'Deitado, a esteira cresce. Em pé, sempre'], ['up', 'Tela em pé', 'Desligado, a partida fica deitada'], ['split', 'Só com os polegares', 'Nos botões, uma nota de cada lado'],
+    ['slide', 'Slide', 'Arraste até o botão vizinho'], ['tie', 'Hammer-on e pull-off', 'Bata na segunda, ou solte a primeira'], ['moon', 'Luas', 'Dê a volta em torno do botão'], ['arrow', 'Setas', 'No Difícil e no Expert'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
 // Perfil gráfico (issue #133): a escolha da pessoa vale sempre; no Automático (-1), quem troca é pace.js. Fica neste aparelho.
 const GRAPHICS = [['Alto', 'Tudo no máximo'], ['Médio', 'Quase igual, e pesa menos'], ['Leve', 'Para celular mais fraco'], ['Mínimo', 'O mais leve de todos']];
@@ -334,15 +337,46 @@ function setupOptions() {
   drawOptions();
 }
 
+/** Na sala, o que muda para esta pessoa por causa de com que ela toca. */
+const howOf = p => p.way === 'mao' ? ', com a mão' : room.arrows === 'com' && p.way !== 'toque' && p.way !== 'manche' ? p.way ? ', sem setas' : ', versão antiga' : room.hands === 'mao' && p.way === 'toque' ? ', com os polegares' : '';
+/** Notas de arrastar desta partida: as Opções da pessoa ou, na sala, o combinado. Com setas, todos recebem as mesmas: arrastando na tela ou apontando o manche. */
+function gestures(diff) {
+  const way = input.way(touch), arrows = match?.arrows;
+  if (arrows === 'com') return way !== 'outro' && { split: true, easy: true, fair: true };
+  if (arrows === 'sem') return touch && { split: opt.split, flat: true, fair: true, pins: pins() };
+  return touch && { split: opt.split, easy: opt.pulls, flat: diff > 1 && !opt.arrow, pins: pins(), moons: opt.moon && !input.stick, slide: opt.slide, tie: opt.tie };
+}
+/** Na sala, esta pessoa toca com a mão na câmera? Em "mão", todo celular; em "livre", quem já escolheu assim nas Opções. */
+let noHand = false, opening = false;                         // a câmera não abriu ou parou nesta sala; está abrindo
+function handed() {
+  const how = (match ?? room)?.hands;
+  return !!maos && !noHand && !auto && (opt.hand && (how === 'cada' || how === 'mao') || how === 'mao' && input.way(touch) === 'toque');
+}
+/** O Pronto de quem toca com a mão: antes, a câmera. Se não abrir, diz por quê, e o próximo toque é com os polegares. */
+async function camera() {
+  opening = true; drawRoom();
+  const tick = setInterval(() => { $('#sala-dica').textContent = maos.say.textContent; }, 200), ok = await maos.start();
+  clearInterval(tick); opening = false;
+  if (!room) return maos.close();
+  if (!ok) { noHand = true; tellWay(); }
+  drawRoom();
+  if (ok) net.send({ t: 'ready', on: true }); else warn(`${maos.say.textContent} Pronto começa sem a mão.`);
+}
+/** Diz à sala com o que se toca aqui; a cada mudança. */
+function tellWay() {
+  const way = handed() ? 'mao' : input.way(touch), me = room?.players[room.you];
+  if (room?.arrows && room.phase === 'sala' && me.way !== way && saidWay !== way) { saidWay = way; net.send({ t: 'way', way }); }
+}
 let trial = null;                                           // teste do editor: { diff, start, end, sel }, dali em diante e sem recorde
 function restart(how = AGAIN) {
   skipped = ending = null;
   const set = match ?? attempt;
-  if (set || trial) byHand = false;
+  if (attempt || trial) byHand = false;
   const signs = byHand && maos.signs, lanes = signs ? SIGNS.length : set?.lanes ?? opt.lanes;
   air = byHand ? maos.play(lanes) : null;
   shown.pins = opt.pins && !byHand;
-  play = new Play(signs ? signChart(chart, opt.diff, opt.signs) : chart, set?.diff ?? trial?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, late: signs ? LATE : undefined, touch: signs ? null : byHand ? { split: true, air: true } : touch && { split: opt.split, easy: opt.pulls, pins: pins(), moons: !input.stick }, on: (ev, x) => {
+  const diff = set?.diff ?? trial?.diff ?? opt.diff;
+  play = new Play(signs ? signChart(chart, opt.diff, opt.signs) : chart, diff, lanes, { auto, mode: match?.mode, late: signs ? LATE : undefined, touch: signs ? null : byHand ? { split: true, air: true } : gestures(diff), on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.star();
@@ -353,7 +387,7 @@ function restart(how = AGAIN) {
   entry = entryOf(trial ? NONE : opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
   sung(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
-  setMoons(moons = new Moons(play.notes, chart.beats, chart.bars, lanes)); still(opt.calm);
+  setMoons(moons = new Moons(opt.moon ? play.notes : [], chart.beats, chart.bars, lanes, chart.moves)); still(opt.calm);
   chart.beatI = 0;
   over = 0;
   resetView();
@@ -485,6 +519,7 @@ function beatOf(now) {
 
 function menuPad() {
   const { down } = input.pads();
+  tellWay();
   if (!down) return;
   if (onMenu()) {
     tips.offer($('#menu'), ['controle']);
@@ -507,7 +542,7 @@ function menuPad() {
 let stood = null;                                           // como a tela estava no quadro de antes: em pé ou deitada
 function frame(t) {
   requestAnimationFrame(frame);
-  if (!maos?.live || maos.shown || screen === 'jogo') idle = t; else if (t - idle > 60000) maos.close();      // ninguém está tocando: solta a câmera
+  if (!maos?.live || maos.shown || screen === 'jogo' || room && (match || room.players[room.you].ready)) idle = t; else if (t - idle > 60000) maos.close();      // ninguém está tocando: solta a câmera
   if (screen === 'editor') {                                 // cobre a tela toda: o quintal descansa
     if (document.querySelector('dialog[open]')) menuPad(); else editor.pad(input.pads().down);
     return editor.frame();
@@ -526,8 +561,13 @@ function frame(t) {
   shown.still = opt.calm || detail > 1 || !yardGL();        // menos movimento, perfil leve ou sem placa de vídeo: fogo parado
   if (screen === 'jogo') {
     const now = snd.position() - opt.offset;
-    input.quiet = moons.busy(now) || motion.held;
-    const { held, down, cmds, swipes } = input.read();
+    const paired = match?.arrows === 'com';
+    input.quiet = moons.busy(now) || motion.held || paired && input.stick && play.dragging;       // para cima é da seta
+    let { held, down, cmds, swipes } = input.read();
+    if (paired) {                                            // quem troca de aparelho no meio não perde nota: a seta vale do jeito novo
+      play.stick = input.stick; play.bare = input.way(touch) === 'outro' && !auto;
+      if (play.stick && play.armed?.pull) for (const v of input.tilt) swipes |= aimed(play.armed.pull, ...v);
+    }
     if (ending) return drawEnd(t);
     if (!snd.running() && !match && !attempt) return pause();
     const st = { ...stageAt(entry, now, skipped), calm: opt.calm };
@@ -690,8 +730,10 @@ const onNet = {
   week: m => { if (!cups.week) warn(''); cups.gotWeek(m); }, 'week-play': m => attemptPlay(m), 'week-done': m => cups.done(m), cup: m => cups.got(m), 'cup-live': m => cups.scores(m), 'cup-top': m => cups.top(m),
   room: m => {
     const fresh = !room;
+    if (fresh) { saidWay = null; noHand = false; warn(''); }
     room = m;
     if (m.cup) { voice.room(null); if (mate) mate.online = m.players[1 - m.you].online; return; }      // torneio: sem sala de espera, e sem voz com quem não se conhece
+    tellWay();
     records.room(m);
     voice.room(m);
     block.update(m).then(() => room && drawRoom());
@@ -713,7 +755,13 @@ const onNet = {
     mate = m.players ? { you: m.you, crowd: m.players.map((p, i) => ({ name: perfil.shown(m.players, i), pic: p.pic, score: 0, mult: 1, rock: 500, how: 0 })) }
       : { name: perfil.shown(room.players, 1 - room.you), pic: other.pic, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
     ghost = new Ghost(); sentN = 0;
-    if (await load(song) && match === me) { $('#carga-nome').textContent = mate.crowd ? 'Esperando a turma' : `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
+    byHand = false;
+    if (await load(song) && match === me) {
+      byHand = handed() && maos.live && await maos.ready();
+      if (match !== me) return;
+     
+      $('#carga-nome').textContent = mate.crowd ? 'Esperando a turma' : `Esperando ${other.name}`; net.send({ t: 'loaded' });
+    }
   },
   go: m => { if (match && chart) { quitAt = 0; match.at = m.at - match.off; restart(FULL); } },
   suggest: m => block.suggested(m),
@@ -761,7 +809,7 @@ function drawRoom() {
   $('#sala-gente').classList.toggle('turma', many);
   $('#sala-gente').replaceChildren(...[...room.players, ...lack > 0 ? [null] : []].map((_, i) => {
     const p = room.players[i];
-    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
+    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}${howOf(p)}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
     if (p) li.append(perfil.wear(node('span', ''), p.pic));
     li.append(say);
     return li;
@@ -790,6 +838,10 @@ function drawRoom() {
   $('#sala-entrada').hidden = $('#sala-entrada-nome').hidden = typeof room.open !== 'boolean' || lack < 1;      // cheia, tanto faz
   row('#sala-entrada', [[false, 'Só com o código'], [true, 'Qualquer pessoa']], room.open, 'open', !host);
   row('#sala-trilhas', LANES.filter(l => l !== 3 || room.three).map(l => [l, l]), room.lanes, 'lanes', !host);
+  $('#sala-setas').hidden = $('#sala-setas-nome').hidden = !room.arrows;      // servidor antigo
+  row('#sala-setas', [['cada', 'Cada um'], ['com', 'Com'], ['sem', 'Sem']], room.arrows, 'arrows', !host);
+  $('#sala-mao').hidden = $('#sala-mao-nome').hidden = !room.hands;
+  row('#sala-mao', [['cada', 'Livre'], ['dedos', 'Polegares'], ['mao', 'Mão na câmera']], room.hands, 'hands', !host);
   row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', room.same && !host);
   if (typeof room.same === 'boolean' && (host || room.same)) {        // servidor antigo não manda
     const b = node('button', 'Iguais');
@@ -798,10 +850,13 @@ function drawRoom() {
     $('#sala-diff').append(b);
   }
   $('#sala-dica').textContent = room.mode === 'dupla' ? many ? 'O ponteiro ROCHEDA é de todos: a turma segura as pontas de quem errar.' : 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : `Acerte as frases de estrela para ganhar feitiços e solte com Espaço.${many ? ' O feitiço pega quem está na frente.' : ''}`;
+  if (room.arrows === 'com') $('#sala-dica').textContent = 'Com setas: arraste na tela ou aponte o manche. Teclado e MIDI tocam sem.';
+  else if (room.arrows === 'sem') $('#sala-dica').textContent = 'Sem setas: ninguém arrasta.';
+  if (room.hands === 'mao') $('#sala-dica').textContent = handed() ? 'Encoste o polegar num dedo: cada dedo toca uma cor. A imagem fica neste aparelho.' : 'No celular, a mão na câmera. No computador, como de costume.';
   const ask = free && room.players.length > 1 ? block.open() : [];
   if (ask.length) $('#sala-dica').textContent = `Vem direto do aparelho da outra pessoa e fica em Minhas Músicas.${block.sees}`;
   $('#sala-pronto').textContent = ask.length ? `Receber ${ask.length === 1 ? 'a música' : `${ask.length} músicas`}, ${block.size(ask)}` : me.ready ? 'Esperar' : 'Pronto';
-  $('#sala-pronto').disabled = room.players.length < 2;
+  $('#sala-pronto').disabled = room.players.length < 2 || opening;
 }
 
 /** Salas esperando gente: a pública abre com um toque; a privada pede as letras. */
@@ -920,7 +975,7 @@ function setupNet(url) {
     else if (id !== room.song) net.send({ t: 'set', song: id });
   };
   $('#bloco').addEventListener('close', () => { if (room) drawRoom(); });      // desistiu da música: o seletor volta para a da sala
-  $('#sala-pronto').onclick = () => { snd.wake(); if (room.list && voice.talk && room.players.length > 1 && block.open().length) { block.receive(); return drawRoom(); } net.send({ t: 'ready', on: !room.players[room.you].ready }); };
+  $('#sala-pronto').onclick = () => { snd.wake(); if (room.list && voice.talk && room.players.length > 1 && block.open().length) { block.receive(); return drawRoom(); } const on = !room.players[room.you].ready; if (on && handed() && !maos.live) return camera(); net.send({ t: 'ready', on }); };
   $('#sala-sair').onclick = $('#fim-sair-sala').onclick = leaveRoom;
   $('#fim-voltar').onclick = () => { if (!room && !match) cups.open(); else if (room && !match) { show('sala'); drawRoom(); } };
   if (opt.name) net.connect();                     // já deixa o servidor acordado para o ranking
@@ -1284,9 +1339,9 @@ function setupHand() {
   if (!sees()) return $('#com-mao').remove();
   const box = $('#mao');
   maos = new Maos($('#mao-tela'), {
-    save: (on, fix) => { opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
-    close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
-    mode: m => { opt.handMode = m; store(); drawHandButtons(); if (screen === 'musicas') drawList(); }, learn: l => { opt.signs = l; store(); },
+    save: (on, fix) => { if (!room) opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
+    close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (match) { if (byHand) say('A câmera parou: toque sem a mão!', performance.now()); byHand = false; noHand = true; } else if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
+    mode: m => { opt.handMode = m; store(); drawHandButtons(); if (screen === 'musicas') drawList(); }, learn: l => { opt.signs = l; store(); }, room: () => !!(match || room),
   }, { fix: opt.handFix, mode: opt.handMode, known: opt.signs });
   box.onclose = () => { if (maos.shown) maos.leave(); if (!opt.hand || screen !== 'musicas') maos.close(); };
   document.querySelectorAll('.abrir-mao').forEach(b => { b.onclick = () => { $('#opcoes').close(); box.showModal(); maos.open(opt.lanes); if (opt.hand) maos.start(); }; });

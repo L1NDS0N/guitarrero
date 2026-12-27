@@ -145,13 +145,13 @@ final class Block implements Talk.Files {
 
     void put(JSONObject card) {
         if (room == null) return;
-        if (!host()) { net.send(Online.msg("suggest", "song", card)); offer(card); notice = "Sugestão enviada."; return; }
+        if (!host()) { offer(new JSONArray().put(card)); net.send(Online.msg("suggest", "song", card)); notice = "Sugestão enviada."; return; }
         JSONArray l = new JSONArray();
         for (JSONObject c : list()) { if (c.optString("id").equals(card.optString("id"))) { notice = "Esta música já está no bloco."; return; } l.put(c); }
         if (l.length() >= Card.LIST) { notice = "O bloco leva até " + Card.LIST + " músicas."; return; }
         set(l.put(card));
     }
-    void set(JSONArray l) { notice = ""; net.send(Online.msg("list", "list", l)); }
+    void set(JSONArray l) { notice = ""; offer(l); net.send(Online.msg("list", "list", l)); }      // primeiro a ligação direta sabe: quem recebe pode pedir antes de a lista voltar para cá
     void move(int i, int by) {
         List<JSONObject> l = list();
         if (i + by < 0 || i + by >= l.size()) return;
@@ -228,10 +228,10 @@ final class Block implements Talk.Files {
         talk.share(true);
         if (only && host()) set(new JSONArray().put(o.card)); else put(o.card);
     }
-    private void offer(JSONObject extra) {
+    private void offer(JSONArray more) {
         JSONArray l = new JSONArray();
         List<JSONObject> all = list();
-        if (extra != null) all.add(extra);
+        for (int i = 0; more != null && i < more.length(); i++) all.add(more.optJSONObject(i));
         for (JSONObject c : all) if (Card.own(c) && given.contains(c.optString("id"))) for (String k : keys(c)) l.put(k);
         talk.run("offer", "files", l);
     }

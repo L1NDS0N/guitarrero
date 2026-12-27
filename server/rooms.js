@@ -69,7 +69,7 @@ export class Rooms {
   /** part: um instrumento, ou 'auto': guitarra para quem abre a sala, e quem entra fica com o que tem menos gente, guitarra ou baixo. Sem ele, guitarra. */
   #enter(r, conn, name, pic, v, part) {
     if (part === 'auto') part = r.players.filter(q => q.part === 'baixo').length * 2 < r.players.length ? 'baixo' : 'guitarra';
-    const p = { name, pic, part: PARTS.includes(part) ? part : 'guitarra', v, near: false, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0 };
+    const p = { name, pic, wear: conn.wear, part: PARTS.includes(part) ? part : 'guitarra', v, near: false, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0 };
     r.players.push(p);
     if (r.lanes === 3 && !this.#three(r)) r.lanes = 4;
     conn.room = r; conn.player = p;
@@ -84,7 +84,7 @@ export class Rooms {
     if (r.same) for (const p of r.players) p.diff = r.players[0].diff;      // mesma dificuldade: vale a de quem manda na sala
     this.#show(r);
     r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same, open: r.open, met: r.met, size: r.size, sizes: this.#sizes(r), three: this.#three(r),
-      players: r.players.map(q => ({ name: q.name, pic: q.pic, diff: q.diff, part: this.#part(r, q), ready: q.ready, near: q.near, online: !!q.conn, have: q.have, total: q.total })) }));
+      players: r.players.map(q => ({ name: q.name, pic: q.pic, wear: q.wear, diff: q.diff, part: this.#part(r, q), ready: q.ready, near: q.near, online: !!q.conn, have: q.have, total: q.total })) }));
   }
   /** A música da vez: do projeto, ou a ficha de uma do Estúdio. */
   #now(r, p) {
@@ -341,7 +341,7 @@ export class Rooms {
     if (r.phase !== 'tocando') return;
     const all = [...r.players, ...r.left], out = p => p.left ? 2 : +p.failed;
     for (const c of r.seats) feed(c, all, r.at);
-    const list = all.map(p => ({ name: p.name, pic: p.pic, part: this.#part(r, p), left: r.left.includes(p), ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
+    const list = all.map(p => ({ name: p.name, pic: p.pic, wear: p.wear, part: this.#part(r, p), left: r.left.includes(p), ...(p.result ?? { score: p.state?.score ?? 0, hits: null, best: null, pct: null, failed: false }) }));
     let winner = null;
     if (all.length > 2) {                             // colocação: quem apagou fica atrás, e quem saiu, depois; empate divide o lugar
       const above = (a, b) => out(a) < out(b) || out(a) === out(b) && a.score > b.score;

@@ -10,7 +10,7 @@
    {"name": "Arrastar", "need": 1, "notes": [[2500, 0, 7], [4750, 0, 14]], "touch": "Aperte e arraste para onde a seta aponta"}
   ]
  },
- "song": {"title": "Ponha a sua música", "text": "O jogo escuta e cria as notas para você tocar.", "go": "Escolher a música", "safe": "O arquivo não sai deste aparelho.", "house": "Tocar a da casa", "other": "Tente outra."},
+ "song": {"title": "Ponha a sua música", "text": "O jogo escuta e cria as notas para você tocar.", "go": "Escolher a música", "safe": "Só sai deste aparelho se você mandar numa sala.", "house": "Tocar a da casa", "other": "Tente outra."},
  "wait": {"title": "Tô escutando...", "text": "Já já sai. Deixe o jogo aberto.", "stop": "Cancelar"},
  "ready": {"title": "Tá pronta!", "text": "Começa no @. Depois você muda.", "go": "Tocar agora", "list": "Ela já está em Jogo Rápido."},
  "invite": {"title": "Falta a sua!", "text": "O jogo escuta e cria as notas.", "go": "Ponha a sua música", "more": "Ponha mais uma música"},
@@ -22,8 +22,10 @@
   "bloco": ["Toquem a sua música", "Em Música, as suas também estão lá. A escolhida vai direto para o outro aparelho."],
   "voz": ["Dá para conversar", "Em Voz, ligue o microfone e escolha um filtro para a sua."],
   "acorde": ["Ouviu acorde errado?", "Pause a música e toque em Acorde errado? para trocar."],
+  "notas": ["As notas são suas", "Escolha uma música e toque em Editar para pôr, tirar ou mudar notas."],
   "disco": ["Já dá um disco!", "Com as suas músicas, o jogo monta um disco de PlayStation 1."],
   "opcoes": ["Do seu jeito", "Letra, acordes, vibração e luzes: ligue só o que ajuda você."],
-  "controle": ["Vi o seu controle", "As cores são L2, L1, R1, R2 e X. Select solta o fogo azul."]
+  "controle": ["Vi o seu controle", "As cores são L2, L1, R1, R2 e X. Select solta o fogo azul."],
+  "midi": ["Vi o seu instrumento", "Em Opções, Configurar controle diz que nota ou peça toca cada cor."]
  }
 }

@@ -161,25 +161,30 @@ test('entradas recusadas: sala, terceira pessoa, apelido, quem não criou', asyn
   for (const x of [a, b, c]) x.ws.close();
 });
 
-test('nome de até 20 letras e rosto: chegam à outra pessoa, na sala e no resultado; rosto inválido some e quem não manda joga igual', async () => {
+test('nome de até 20 letras, rosto e adornos: chegam à outra pessoa, na sala e no resultado; rosto inválido some e quem não manda joga igual', async () => {
   const a = await client(), b = await client(), c = await client();
-  a.say({ t: 'create', name: 'Guitarrista Arretado da Silva', pic: 'saci' });
+  a.say({ t: 'create', name: 'Guitarrista Arretado da Silva', pic: 'saci', wear: ['palha', 'palha', '../x', 7, 'lua', 'a', 'argola', 'contas', 'escuros', 'brasa'] });
   const { room } = await a.get('room');
   b.say({ t: 'join', name: 'Maria', room });
   const [x, y] = (await b.get('room')).players;
-  assert.deepStrictEqual([x.name, x.pic], ['Guitarrista Arretado', 'saci']);
-  assert(!('pic' in y));
+  assert.deepStrictEqual([x.name, x.pic, x.wear], ['Guitarrista Arretado', 'saci', ['palha', 'lua', 'argola', 'contas', 'escuros']]);
+  assert(!('pic' in y) && !('wear' in y));
   b.say({ t: 'leave' }); await a.get('left');
   for (const pic of ['../saci', 'S', 'a'.repeat(17), 7, ['saci'], { a: 1 }, null]) {
     c.say({ t: 'join', name: 'Bia', room, pic });
     assert(!('pic' in (await c.get('room', m => m.players.length === 2)).players[1]), JSON.stringify(pic));
     c.say({ t: 'leave' }); await a.get('left');
   }
-  b.say({ t: 'join', name: 'Maria', room, pic: 'mula' }); await b.get('room', m => m.players.length === 2);
+  for (const wear of ['palha', [], [1], { 0: 'palha' }, null]) {
+    c.say({ t: 'join', name: 'Bia', room, wear });
+    assert(!('wear' in (await c.get('room', m => m.players.length === 2)).players[1]), JSON.stringify(wear));
+    c.say({ t: 'leave' }); await a.get('left');
+  }
+  b.say({ t: 'join', name: 'Maria', room, pic: 'mula', wear: ['couro'] }); await b.get('room', m => m.players.length === 2);
   a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true }); await a.get('load');
   a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await a.get('go');
   for (const p of [a, b]) p.say({ t: 'end', score: 0, hits: 0, misses: 5, best: 0, failed: true });
-  assert.deepStrictEqual((await a.get('result')).players.map(p => p.pic), ['saci', 'mula']);
+  assert.deepStrictEqual((await a.get('result')).players.map(p => [p.pic, p.wear.at(-1)]), [['saci', 'escuros'], ['mula', 'couro']]);
   for (const p of [a, b, c]) p.ws.close();
 });
 
@@ -298,7 +303,7 @@ test('plateia: vê a sala sem código nem chave, recebe os eventos na ordem, ent
   const s = await c.get('seat');
   assert.deepStrictEqual(Object.keys(s).sort(), ['at', 'lanes', 'mode', 'n', 'phase', 'players', 'song', 't']);
   assert(s.at === p.at && s.n === 1 && s.phase === 'tocando' && !JSON.stringify(s).includes(room), JSON.stringify(s));
-  assert.deepStrictEqual(s.players.map(q => Object.keys(q).filter(k => k !== 'pic').sort()), Array(2).fill(['diff', 'name', 'online']));
+  assert.deepStrictEqual(s.players.map(q => Object.keys(q).filter(k => k !== 'pic').sort()), Array(2).fill(['diff', 'name', 'online', 'part']));
   assert.deepStrictEqual([(await a.get('stands', m => m.n === 1)).next, (await b.get('stands', m => m.n === 1)).next], [0, 0]);
   b.say(ev(0, -50, 13, 500, 10, 0, 0)); b.say(ev(1, 10, 0, 0, 20, 1, 1));      // o segundo lote repete o fim do primeiro
   const got = [];

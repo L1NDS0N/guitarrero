@@ -129,6 +129,7 @@ button.rosto:hover { filter: brightness(1.15); }
 #fim-dupla.turma :is(td, th) { padding-block: 1px; }
 #fim-dupla .eu { background: rgba(60, 120, 40, .25); }
 #fim-dupla .rosto { width: 36px; margin-right: 10px; vertical-align: middle; }
+#fim-dupla .retratinho { margin-right: 6px !important; }
 #sala-gente .pronto { background: rgba(60, 120, 40, .25); }
 table { width: 100%; border-collapse: collapse; font-size: 1.15rem; }
 table:empty { display: none; }

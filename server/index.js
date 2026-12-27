@@ -13,6 +13,7 @@ import { songs, board, validSong, validResult, LEAD } from './songs.js';
 const PER_IP = 20, RATE = 40, MAX = 2048;             // conexões por endereço; mensagens por segundo; bytes de cada uma, fora a sinalização
 export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim() : '';
 const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : undefined;      // chave de um rosto do jogo; quem recebe troca a desconhecida pelo primeiro
+const cleanWear = l => { const k = Array.isArray(l) ? [...new Set(l.filter(cleanPic))].slice(0, 5) : []; return k.length ? k : undefined; };       // chaves dos adornos do rosto, um por lugar
 
 export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, ...room } = {}) {
   db ??= await openDb();
@@ -62,6 +63,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
         if (name.length < 2) return conn.err('nome', 'O nome precisa ter de 2 a 20 letras.');
         const v = Number.isInteger(m.v) && m.v > 0 ? m.v : 1;         // 2: sabe de 3 trilhas e da lista de salas; 3: de sala com mais de duas pessoas
         rooms.leave(conn);
+        conn.wear = cleanWear(m.wear);
         return m.t === 'create' ? rooms.create(conn, name, pic, v, m.open === true, m.part) : m.id !== undefined ? rooms.meet(conn, name, pic, v, m.id, m.part) : rooms.join(conn, name, m.room, m.key, pic, v, m.part);
       }
       case 'leave': return rooms.leave(conn);

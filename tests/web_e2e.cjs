@@ -810,7 +810,7 @@ const cases = {
     return [a, 'convite, ligação, fala com filtro, desligar e ligar de novo'];
   },
   async 'nome e rosto'() {                                    // sorteio, galeria, sala e partida, com o nome mais comprido num celular de 640
-    const a = await open('?auto'), b = await open('');
+    const a = await open('?auto', { before: p => p.addInitScript(() => { localStorage.vida ??= JSON.stringify({ prize: { v: 1, frag: 0, got: ['estreia', 'cheia'], day: 0, met: [], wear: ['palha', 'lua'] } }); }) }), b = await open('');
     await b.setViewportSize({ width: 640, height: 360 });
     await a.click('#abrir-duelo');
     const drawn = await a.inputValue('#apelido');
@@ -841,15 +841,15 @@ const cases = {
     await b.fill('#apelido', 'Guitarrista Arretado'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
     await b.waitForFunction(() => guitarrero.screen === 'sala');
     assert.match(await b.textContent('#sala-gente li:nth-child(2)'), /^Guitarrista Arretado 2 \(você\)/);
-    assert.notStrictEqual(await b.evaluate(() => getComputedStyle(document.querySelector('#sala-gente li:nth-child(1) .rosto')).backgroundPosition), await b.evaluate(() => getComputedStyle(document.querySelector('#sala-gente li:nth-child(2) .rosto')).backgroundPosition));
+    assert.deepStrictEqual(await b.evaluate(() => [1, 2].map(i => { const e = document.querySelector(`#sala-gente li:nth-child(${i}) > :first-child`); return [e.className, e.getAttribute('aria-label')]; })), [['retratinho', 'Saci, Chapéu de palha, Aura de lua'], ['rosto', null]]);       // os adornos vão só pela chave
     await shot(b, 'rostos-sala');
     await a.selectOption('#sala-musica', { label: 'Coco do Lobisomem' });
     await a.click('#sala-pronto'); await b.click('#sala-pronto');
     for (const p of [a, b]) await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
-    await at(b, 4000); await shot(b, 'rostos-jogo');
+    await at(b, 4000); assert.deepStrictEqual(await b.evaluate(() => guitarrero.mate.wear), ['palha', 'lua']); await shot(b, 'rostos-jogo');
     await a.waitForFunction(() => /venceu o duelo/.test(document.querySelector('#fim-titulo').textContent), null, { timeout: 90000 });
     await b.waitForFunction(() => /Guitarrista Arretado venceu/.test(document.querySelector('#fim-titulo').textContent));
-    assert.strictEqual(await a.locator('#fim-dupla .rosto').count(), 2);
+    assert.deepStrictEqual([await a.locator('#fim-dupla .retratinho').count(), await a.locator('#fim-dupla .rosto').count()], [1, 1]);
     await shot(b, 'rostos-fim');
     await a.reload(); await a.click('#abrir-duelo');
     assert.strictEqual(await a.inputValue('#apelido'), 'Guitarrista Arretado');       // da outra vez é só confirmar

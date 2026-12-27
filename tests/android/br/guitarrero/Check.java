@@ -67,7 +67,7 @@ public final class Check {
 
     /** Um aparelho: tela virtual de largura vw. */
     static boolean fresh;                                   // aparelho que nunca abriu o jogo
-    static final String TIPS = "wifi letras bloco voz acorde disco opcoes controle";
+    static final String TIPS = "wifi letras bloco voz acorde notas disco opcoes controle midi";
     static final class Phone implements Game.Host, Library.Files {
         final Map<String, String> prefs; final Fake snd = new Fake(); final Game g; final BufferedImage img;      // miniatura: rápido, e passa por todo o desenho
         final float vw; final File own;
@@ -1323,7 +1323,7 @@ public final class Check {
         try {
             Thread.sleep(1300);
             must(f.rooms().isEmpty(), "sem sala não há beacon");
-            a.enter(Online.msg("create", "name", "Ana", "pic", "saci", "part", "auto"), "Ana");
+            a.enter(Online.msg("create", "name", "Ana", "pic", "saci", "wear", new JSONArray("[\"palha\",\"palha\",\"../x\",7,\"lua\"]"), "part", "auto"), "Ana");
             String code = next(a, "room", 5000).getString("room");
             Lan.Seen s = null;
             for (long end = System.currentTimeMillis() + 4000; s == null && System.currentTimeMillis() < end; Thread.sleep(50)) for (Lan.Seen q : f.rooms()) s = q;
@@ -1334,6 +1334,7 @@ public final class Check {
             b.enter(Online.msg("join", "name", "Bia", "room", code.toLowerCase(), "part", "auto"), "Bia");
             JSONObject r = full(b);
             must(r.getJSONArray("players").getJSONObject(0).getString("pic").equals("saci") && !r.getJSONArray("players").getJSONObject(1).has("pic"), "rosto na sala: " + r);
+            must(r.getJSONArray("players").getJSONObject(0).getJSONArray("wear").toString().equals("[\"palha\",\"lua\"]") && !r.getJSONArray("players").getJSONObject(1).has("wear"), "adornos na sala: " + r);
             must(r.getInt("you") == 1 && r.getString("song").equals("a"), "Bia na sala: " + r);
             full(a);
             for (long end = System.currentTimeMillis() + 4000; s.players < 2 && System.currentTimeMillis() < end; Thread.sleep(50)) for (Lan.Seen q : f.rooms()) s = q;
@@ -1380,7 +1381,7 @@ public final class Check {
             JSONObject ra = next(a, "result", 5000), rb = next(b, "result", 5000);
             must(ra.getLong("team") == 1600 && ra.getInt("you") == 0 && rb.getInt("you") == 1 && ra.getJSONArray("players").length() == 2 && ra.isNull("winner"), "resultado da dupla: " + ra);
             must(ra.getJSONArray("players").getJSONObject(0).getInt("pct") == 100, "pct");
-            must(ra.getJSONArray("players").getJSONObject(0).getString("pic").equals("saci"), "rosto no resultado");
+            must(ra.getJSONArray("players").getJSONObject(0).getString("pic").equals("saci") && ra.getJSONArray("players").getJSONObject(0).getJSONArray("wear").length() == 2, "rosto no resultado");
 
             // duelo: feitiço chega no outro e quem apaga perde
             a.send(Online.msg("set", "mode", "duelo"));

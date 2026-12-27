@@ -17,7 +17,31 @@ static int tugged(void), omen(void), howled(void);
 #define pets_tug() tugged()
 #define hat_at hat_at_body
 #define legend_howl() howled()
+// O lugar em volta (issue 31): na Feira, o céu, o chão, as plantas, os olhos no breu e a lenha dão a vez a feira.c.
+static int fair_sky(int hor), fair_ground(void), fair_yard(void), fair_eyes(void), fair_fire(void);
+#define sky(x)      SKY_##x)
+#define SKY_int     sky_body(int
+#define SKY_hor     if (!fair_sky(hor)) sky_body(hor
+#define ground(x)   GROUND_##x
+#define GROUND_void ground_body(void)
+#define GROUND_     if (!fair_ground()) ground_body()
+#define yard(x)     YARD_##x
+#define YARD_void   yard_body(void)
+#define YARD_       if (!fair_yard()) yard_body()
+#define eyes(x)     EYES_##x
+#define EYES_void   eyes_body(void)
+#define EYES_       if (!fair_eyes()) eyes_body()
+#define bonfire(x)  BONFIRE_##x
+#define BONFIRE_void bonfire_body(void)
+#define BONFIRE_    if (!fair_fire()) bonfire_body()
+#define rect_f if (!outdoors) (rect_f)     // as pedras em volta da lenha
 #include "../../src/scene.c"
+#undef rect_f
+#undef sky
+#undef ground
+#undef yard
+#undef eyes
+#undef bonfire
 #undef legend_howl
 #undef hat_at
 #undef pets_tug
@@ -29,6 +53,8 @@ static int tugged(void), omen(void), howled(void);
 uint32_t pak[TEXPAK_BYTES / 4];
 void *memset(void *d, int c, unsigned long n) { uint8_t *p = d; while (n--) *p++ = c; return d; }
 void *memcpy(void *d, const void *s, unsigned long n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
+
+#include "feira.c"
 
 /* ---------------------------------------------------------------- quem é quem na tela */
 
@@ -272,6 +298,7 @@ static void leave(const MATRIX *m) {
 	if (m != &cam) {
 		if (cur < NBAND) A.side = A.x < 0 ? -1100 : 1100;    // a fogueira fica do lado de dentro
 		if (whose(cur) >= 0 && !S->dead && A.k < 3100) A.k = 3100;       // a luz do duo não some com o fogo baixo
+		if (outdoors && !S->dead) A.k += 420;                 // e a dos lampiões da Feira
 		return;
 	}
 	for (; from < np; from++) own[from] = cur;
@@ -407,4 +434,6 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	lens_k = zoom / 4096.f; lens_x = zoom == 4096 ? 0 : eye_x / (float) SUB; lens_y = zoom == 4096 ? 0 : eye_y / (float) SUB;
 }
 int list(void) { return gfx_list(); }      // figuras do quadro, para o WebGL
+int fair(void) { return others; }          // quantas delas, as primeiras, são da folha da Feira (feira.webp)
+void venue(int n) { outdoors = n == 1; }   // o cenário: 0 o quintal, 1 a Feira
 void paint(void) { gfx_end(); }           // ou o quadro pintado, em out

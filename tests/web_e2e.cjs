@@ -523,16 +523,16 @@ const cases = {
       return j;
     }; });
     const fingers = p => p.evaluate(async () => {           // um dedo por pino, na hora de cada nota; só os de arrastar andam
-      const [view, art, { sideOf, toward }] = await Promise.all(['view', 'art', 'thumbs'].map(f => import(`./js/${f}.js`))), cv = document.querySelector('#jogo'), did = new Set();
+      const [view, art, { sideOf, toward, source, HAMMER, PULL }] = await Promise.all(['view', 'art', 'thumbs'].map(f => import(`./js/${f}.js`))), cv = document.querySelector('#jogo'), did = new Set();
       const u = () => Math.min(innerWidth / art.W, innerHeight / art.H), at = (l, n) => [innerWidth / 2 + (view.laneX(l, n) - art.W / 2) * u(), innerHeight / 2 + ((art.tall() ? art.H - 158 : 300) - art.H / 2) * u()];
       const ev = (t, id, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true }));
       let id = 10;
-      const f = () => { requestAnimationFrame(f); const p = guitarrero.play; if (guitarrero.screen !== 'jogo' || window.halt) return; for (const n of p.notes) if (!did.has(n) && guitarrero.now() >= n.ms - 25) { did.add(n); if (guitarrero.now() > n.ms + 80 || n.from) continue;      // à chegada do slide, o dedo já foi
+      const f = () => { requestAnimationFrame(f); const p = guitarrero.play; if (guitarrero.screen !== 'jogo' || window.halt) return; for (const n of p.notes) if (!did.has(n) && guitarrero.now() >= n.ms - 25) { did.add(n); if (guitarrero.now() > n.ms + 80 || n.from && n.tie !== HAMMER) continue;      // na chegada do slide e no pull-off, o dedo já está lá
         for (let l = 0; l < p.lanes; l++) if (n.mask >> l & 1) { const k = id++, [x, y] = at(l, p.lanes), s = sideOf(l, p.lanes), d = n.pull?.[s]; ev('pointerdown', k, x, y);
           if (d) setTimeout(() => ev('pointermove', k, x + toward(d, s)[0] * 40, y + toward(d, s)[1] * 40), 50);
           if (n.moon) for (let j = 1; j <= 14; j++) setTimeout(() => ev('pointermove', k, x + Math.sin(j / 2) * 40, y - Math.cos(j / 2) * 40), j * 40);       // a lua: a volta em torno do pino
-          if (n.to) for (let j = 1; j <= 10; j++) setTimeout(() => { const [z] = at(31 - Math.clz32(n.to.mask), p.lanes); ev('pointermove', k, x + (z - x) * j / 10, y); }, (n.to.ms - n.ms) * (0.2 + j * 0.06));
-          setTimeout(() => ev('pointerup', k, x, y), n.to ? n.to.ms - n.ms + n.to.sus + 60 : n.moon ? 700 : d ? 250 : n.sus + 60); } } };
+          if (n.to && !n.to.tie) for (let j = 1; j <= 10; j++) setTimeout(() => { const [z] = at(31 - Math.clz32(n.to.mask), p.lanes); ev('pointermove', k, x + (z - x) * j / 10, y); }, (n.to.ms - n.ms) * (0.2 + j * 0.06));
+          setTimeout(() => ev('pointerup', k, x, y), n.to?.tie === PULL && l === source(n.to) ? n.to.ms - guitarrero.now() : n.to ? n.to.ms - n.ms + n.to.sus + 60 : n.moon ? 700 : d ? 250 : n.sus + 60); } } };
       f();
     });
     const phone = (width, height) => open('', { viewport: { width, height }, hasTouch: true, isMobile: true, before: lean }), said = [];
@@ -816,6 +816,8 @@ const cases = {
     await a.waitForFunction(() => guitarrero.voice.talk.box);
     await a.evaluate(() => { const t = guitarrero.voice.talk; t.press(true); window.sdp = t.pc.localDescription.sdp; window.first = t.pc; t.pc.onsignalingstatechange = () => { window.again = true; }; });
     // Do outro lado da ligação, com Opus e tudo: 300 Hz viram o tom de cada filtro. E o atraso a mais até a trilha que é enviada
+    // Uma travada da máquina enche a fila de entrada do navegador, e ela não esvazia mais: medir de novo dá o mesmo. Reabrir o microfone começa outra fila; filtro atrasado de verdade reprova nas três
+    const reopen = async () => { await a.evaluate(() => { const t = guitarrero.voice.talk; return t.set({ clean: !t.conf.clean }); }); await a.waitForFunction(() => guitarrero.voice.talk.box?.open, null, { timeout: 8000 }); await a.waitForTimeout(500); };
     const seen = {}, late = {};
     for (const [id, want] of [['normal', 300], ['lobisomem', 198], ['saci', 450], ['papagaio', 396], ['alma', 300], ['et', 336], ['boitata', 240], ['radio', 300]]) {
       await a.click(`[data-filtro=${id}]`);
@@ -824,9 +826,9 @@ const cases = {
       seen[id] = await b.evaluate(first => heard(guitarrero.voice.talk.receiver.track, first), id === 'radio');
       assert(Math.abs(seen[id] / want - 1) < 0.08, `${id}: do outro lado chegou ${seen[id]} Hz, esperava ${want}`);
       if (id === 'normal') continue;
-      // Cada medida abre outro contexto de áudio, e o encaixe entre os dois varia sozinho uns 20 ms (de 12 a 39 na main): passou do teto, mede de novo até duas vezes. Filtro mais lento de verdade passa do teto nas três
+      // Passou do teto, mede de novo até duas vezes, com o microfone reaberto. Filtro mais lento de verdade passa do teto nas três
       const got = [];
-      do got.push(await a.evaluate(() => behind(guitarrero.voice.talk.mic, guitarrero.voice.talk.box.track))); while (!(got.at(-1) > -5 && got.at(-1) <= 40) && got.length < 3);
+      do { if (got.length) await reopen(); got.push(await a.evaluate(() => behind(guitarrero.voice.talk.mic, guitarrero.voice.talk.box.track))); } while (!(got.at(-1) > -5 && got.at(-1) <= 40) && got.length < 3);
       late[id] = got.at(-1); assert(late[id] > -5 && late[id] <= 40, `${id}: ${got.join(', ')} ms a mais`);
     }
     assert(await a.evaluate(() => first === guitarrero.voice.talk.pc && !window.again && sdp === guitarrero.voice.talk.pc.localDescription.sdp), 'trocar de filtro renegociou a ligação');

@@ -74,6 +74,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             game = new Game(art, new Library(this), sound, this, server, new Phrases(Library.text(asset("phrases.json"))));
         } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
         motion = new DeviceMotion(this, game.tilt);
+        hold(game.hold());                                  // quem quis a tela em pé não a vê abrir deitada
         view = new SurfaceView(this);
         view.getHolder().addCallback(this);
         view.getHolder().setFormat(android.graphics.PixelFormat.TRANSLUCENT);

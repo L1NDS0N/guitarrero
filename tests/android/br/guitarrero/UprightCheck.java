@@ -50,7 +50,7 @@ final class UprightCheck {
         p.g.open("coco-do-lobisomem", 3, lanes, 1);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
         Rules r = p.g.rules;
-        for (Rules.Note n : r.notes) n.to = n.from = null;      // os slides nos pinos estão em GlideCheck
+        for (Rules.Note n : r.notes) { n.to = n.from = null; n.tie = 0; }      // os slides e as ligadas nos pinos estão em GlideCheck
         List<int[]> down = new ArrayList<>();
         int next = 0; boolean seen = false, star = false;
         while (p.g.screen == Game.Screen.PLAY) {

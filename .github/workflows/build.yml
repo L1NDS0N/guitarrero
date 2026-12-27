@@ -106,10 +106,10 @@ jobs:
         if: always()
         run: |
           python3 -m pip install -q --break-system-packages pillow
-          for f in build/shots/web/pinos-*.png build/shots/web/intro-*em-pe.png build/shots/web/mao-*.png build/shots/web/libras-*.png build/shots/web/treino-*.png; do
+          for f in build/shots/web/pinos-*.png build/shots/web/intro-*em-pe.png build/shots/web/mao-*.png build/shots/web/perfil-*.png build/shots/web/libras-*.png build/shots/web/treino-*.png; do
             [ -e "$f" ] || continue
             echo "FOTO $(basename "$f" .png)"
-            python3 -c "import sys, base64, io; from PIL import Image; i = Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((800, 800)); b = io.BytesIO(); i.save(b, 'JPEG', quality=80); print(base64.encodebytes(b.getvalue()).decode())" "$f"
+            python3 -c "import sys, base64, io; from PIL import Image; i = Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((1700, 1700) if 'perfil' in sys.argv[1] else (800, 800)); b = io.BytesIO(); i.save(b, 'JPEG', quality=80); print(base64.encodebytes(b.getvalue()).decode())" "$f"
           done
       - uses: actions/upload-artifact@v4
         if: always()
@@ -203,7 +203,7 @@ jobs:
           python3 -m pip install -q --break-system-packages pillow
           for f in build/shots/aparelho/*.png; do
             echo "FOTO $(basename "$f" .png)"
-            python3 -c "import sys, base64, io; from PIL import Image; i = Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((800, 800)); b = io.BytesIO(); i.save(b, 'JPEG', quality=80); print(base64.encodebytes(b.getvalue()).decode())" "$f" || true
+            python3 -c "import sys, base64, io; from PIL import Image; i = Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((1700, 1700) if 'perfil' in sys.argv[1] else (800, 800)); b = io.BytesIO(); i.save(b, 'JPEG', quality=80); print(base64.encodebytes(b.getvalue()).decode())" "$f" || true
           done
       - uses: actions/upload-artifact@v4
         if: always()

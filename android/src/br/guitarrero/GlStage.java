@@ -24,6 +24,8 @@ final class GlStage implements Yard.Stage {
     private static final String FS = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 t; varying vec4 k; uniform sampler2D art;\n"
         + "void main() { vec4 c = texture2D(art, t); float n = fract(sin(dot(mod(gl_FragCoord.xy, 64.), vec2(12.9898, 78.233))) * 437.585) - .5;\n"
         + "  gl_FragColor = vec4(c.rgb * k.rgb + n * c.a * k.a / 170., c.a * k.a); }";
+    // Nos perfis leves o ruído sai: a conta pesa em cada ponto, e cada ponto da tela é pintado umas três vezes.
+    private static final String PLAIN = "#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define P highp\n#else\n#define P mediump\n#endif\nprecision mediump float; varying P vec2 t; varying vec4 k; uniform sampler2D art;\nvoid main() { vec4 c = texture2D(art, t); gl_FragColor = vec4(c.rgb * k.rgb, c.a * k.a); }";
 
     private EGLDisplay dpy = EGL14.EGL_NO_DISPLAY;
     private EGLContext ctx = EGL14.EGL_NO_CONTEXT;
@@ -34,7 +36,7 @@ final class GlStage implements Yard.Stage {
     private static void must(boolean ok, String what) { if (!ok) throw new IllegalStateException(what + ": " + EGL14.eglGetError()); }
 
     /** Falha com IllegalStateException se o aparelho não tem o que é preciso; close() limpa o que ficou. */
-    void open(Surface s, Bitmap atlas, Rect plankAt, boolean smooth) {
+    void open(Surface s, Bitmap atlas, Rect plankAt, boolean smooth, boolean grain) {
         dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
         int[] v = new int[2], n = new int[1];
         must(EGL14.eglInitialize(dpy, v, 0, v, 1), "EGL");
@@ -55,7 +57,7 @@ final class GlStage implements Yard.Stage {
         int prog = GLES20.glCreateProgram();
         for (int type : new int[] {GLES20.GL_VERTEX_SHADER, GLES20.GL_FRAGMENT_SHADER}) {
             int h = GLES20.glCreateShader(type);
-            GLES20.glShaderSource(h, type == GLES20.GL_VERTEX_SHADER ? VS : FS);
+            GLES20.glShaderSource(h, type == GLES20.GL_VERTEX_SHADER ? VS : grain ? FS : PLAIN);
             GLES20.glCompileShader(h);
             GLES20.glAttachShader(prog, h);
         }

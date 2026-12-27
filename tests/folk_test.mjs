@@ -20,7 +20,7 @@ export function chat() {
   let seed = 9;
   const rnd = n => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) % n; }, p = new Papo(), steps = [];
   for (let k = 0, now = 0; k < 600; k++, now += rnd(4000)) {
-    const open = !rnd(4), m = [{ t: 'papo-on', on: !!rnd(5), others: rnd(3) }, { t: 'papo', err: 'calma', text: 'Muitas.' }, { t: 'papo-reported', n: 1, name: `P${rnd(3)}` }, { t: 'other' }][rnd(24)] ?? { t: 'papo', n: k, me: !rnd(3), name: `P${rnd(3)}`, pic: 'saci', text: QUICK[rnd(6)] }, act = rnd(200) ? rnd(12) ? 'got' : 'read' : 'clear';
+    const open = !rnd(4), m = [{ t: 'papo-on', on: !!rnd(5), others: rnd(3) }, { t: 'papo', err: 'calma', text: 'Muitas.' }, { t: 'papo-reported', n: 1, name: `P${rnd(3)}`, kept: !rnd(2) }, { t: 'other' }][rnd(24)] ?? { t: 'papo', n: k, me: !rnd(3), name: `P${rnd(3)}`, pic: 'saci', text: QUICK[rnd(6)] }, act = rnd(200) ? rnd(12) ? 'got' : 'read' : 'clear';
     const text = act === 'got' ? p.got(m, now, open) : (p[act](), '');
     steps.push({ act, m, now, open, text, want: structuredClone(room(p, now)) });
   }

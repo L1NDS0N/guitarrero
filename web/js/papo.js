@@ -9,7 +9,7 @@ export class Papo {
   /** Guarda a mensagem do servidor e devolve o aviso que a pessoa deve ler, ou ''. open: a conversa está na tela. */
   got(m, now, open) {
     if (m.t === 'papo-on') { this.on = m.on; this.others = m.others; return ''; }
-    if (m.t === 'papo-reported') { this.list = this.list.filter(x => x.me || x.name !== m.name); this.last = null; return `Denúncia enviada. Você e ${m.name} não se leem mais.`; }
+    if (m.t === 'papo-reported') { this.list = this.list.filter(x => x.me || x.name !== m.name); this.last = null; return `${m.kept ? 'Denúncia enviada.' : 'Pronto.'} Você e ${m.name} não se leem mais.`; }
     if (m.t !== 'papo') return '';
     if (m.err) return m.text;
     this.list.push({ n: m.n, me: m.me, name: m.name, pic: m.pic, text: m.text });

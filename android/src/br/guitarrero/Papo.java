@@ -23,7 +23,7 @@ final class Papo {
         if (t.equals("papo-reported")) {
             for (int i = list.size() - 1; i >= 0; i--) if (!list.get(i).optBoolean("me") && list.get(i).optString("name").equals(m.optString("name"))) list.remove(i);
             last = null;
-            return "Denúncia enviada. Você e " + m.optString("name") + " não se leem mais.";
+            return (m.optBoolean("kept") ? "Denúncia enviada. " : "Pronto. ") + "Você e " + m.optString("name") + " não se leem mais.";
         }
         if (!t.equals("papo")) return "";
         if (!m.isNull("err")) return m.optString("text");
@@ -31,6 +31,11 @@ final class Papo {
         if (list.size() > PAGE) list.remove(0);
         if (!m.optBoolean("me") && !open) { news++; last = m; until = now + SHOW; }
         return "";
+    }
+    /** Texto de conversa numa linha só, sem o que não se vê: o mesmo que cleanText de server/people.js. */
+    static String clean(String s) {
+        s = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC).replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ").replaceAll("[\\p{Cs}\\p{Co}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]", "").replaceAll("(\\p{M}{3})\\p{M}+", "$1").replaceAll("[\\s\\p{Z}]+", " ").trim();
+        return s.codePointCount(0, s.length()) > Folk.LETTERS ? s.substring(0, s.offsetByCodePoints(0, Folk.LETTERS)).trim() : s;
     }
     void read() { news = 0; last = null; }
     /** O balão que está no ar, ou nulo. */

@@ -76,12 +76,14 @@ final class LanHost {
         JSONObject result;
         java.util.Set<String> have = new java.util.HashSet<>();
         long total, asked;
+        Boolean papo; final java.util.Set<Player> deaf = new java.util.HashSet<>(); long papoAt; int papos;      // chat da sala (LanPapo)
         int casts, v = 1;                                   // v: versão do protocolo de quem entrou
         long lastCast;
         double swing;
         ScheduledFuture<?> gone;
     }
     static final class Room {
+        final LanPapo papo = new LanPapo();
         LanCup.Match cup;                                   // partida de torneio
         String code, phase = "sala", mode = "dupla";
         int lanes = 4, pos;
@@ -324,7 +326,7 @@ final class LanHost {
             case "cup-out": if (cup != null) cup.out(c); return;
             case "cup-set": case "cup-go": case "cup-again": if (cup != null) cup.handle(c, m, t); return;
             case "top": case "begin": case "score": return;        // ranking não existe aqui
-            default: handle(c, m, t);
+            default: if (c.room == null || c.room.cup != null || !c.room.papo.handle(c.room, c.player, m, t, now)) handle(c, m, t);
         }
     }
 

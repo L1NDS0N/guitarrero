@@ -32,10 +32,9 @@ final class FolkScreen {
     private String draft = "";                              // não saiu: volta para quem escreveu
     private Library.Song song;                              // o desafio que a pessoa montou
     private int diff = -1, lanes;
-    volatile float scroll;                                  // da conversa: quanto se subiu
-    private float tall;
+    final Speech log;
 
-    FolkScreen(Game g, Art a, Online wan) { this.g = g; this.a = a; this.wan = wan; }
+    FolkScreen(Game g, Art a, Online wan) { this.g = g; this.a = a; this.wan = wan; log = new Speech(g, a); }
 
     private static long clock() { return System.nanoTime() / 1000000; }
     private static String num(long n) { return String.format(Locale.GERMANY, "%,d", n); }
@@ -92,7 +91,7 @@ final class FolkScreen {
     /** O perfil de alguém da sala ou do resultado. */
     void see(String id) { from = g.screen; g.go(Game.Screen.FOLK); go("perfil", id); }
     private void go(String v, String id) {
-        view = v; sure = ""; said = ""; page = 0; askAt = 0; scroll = 0;
+        view = v; sure = ""; said = ""; page = 0; askAt = 0; log.scroll = 0;
         if (v.equals("lista") || v.equals("amigos")) { tab = v; folk.who = null; }
         if (!v.equals("conversa")) folk.talk = null;
         if (folk.id == null) return;
@@ -155,25 +154,8 @@ final class FolkScreen {
 
     void badge() { int n = folk.id == null ? 0 : folk.news(); g.button(n > 0 ? "Jogadores (" + n + ")" : "Jogadores", 128, 9, 104, 46, n > 0, false, this::open); }
 
-    /** Quebra em linhas; palavra maior que a linha é cortada. */
-    private List<String> fold(String s, float size, float w) {
-        List<String> l = new ArrayList<>();
-        String now = "";
-        for (String t : s.split(" ")) {
-            if (!now.isEmpty() && a.width(now + " " + t, size) > w) { l.add(now); now = ""; }
-            now = now.isEmpty() ? t : now + " " + t;
-            while (a.width(now, size) > w) {
-                int k = now.offsetByCodePoints(0, 1);
-                while (k < now.length() && a.width(now.substring(0, now.offsetByCodePoints(k, 1)), size) <= w) k = now.offsetByCodePoints(k, 1);
-                if (k >= now.length()) break;
-                l.add(now.substring(0, k)); now = now.substring(k);
-            }
-        }
-        l.add(now);
-        return l;
-    }
     private float text(String s, float x, float y, float size, float w, int ink, int max) {
-        List<String> l = fold(s, size, w);
+        List<String> l = Speech.fold(a, s, size, w);
         for (int i = 0; i < Math.min(max, l.size()); i++, y += size * 1.3f) a.text(i == max - 1 && l.size() > max ? a.fit(l.get(i) + "...", size, w) : l.get(i), x, y, size, ink, -1, false, false);
         return y;
     }
@@ -328,35 +310,15 @@ final class FolkScreen {
         float y = g.card(W, 348, t == null ? "Jogadores" : t.name), top = y + 46, end = y + 262, by = y + 288;
         g.button("Voltar", x, by, 90, 44, false, false, this::back);
         if (t == null) { a.text(a.fit(said.isEmpty() ? "Abrindo a conversa..." : said, 15, IN), vw / 2, y + 150, 15, Art.INK, 0, false, false); return; }
-        a.rect(x, top, IN, end - top, 0x182a1510);
-        scroll = Math.max(0, Math.min(scroll, tall - (end - top) + 8));
-        a.c.save(); a.c.clipRect(x, top, x + IN, end);
-        float at = end - 6 + scroll, all = 0;
-        for (int i = t.wait.size() - 1; i >= 0; i--) { float h = bubble(t.wait.get(i).optString("text"), "Enviando...", true, true, x, at, top, end); at -= h; all += h; }
-        for (int i = t.list.size() - 1; i >= 0; i--) { JSONObject m = t.list.get(i); boolean me = m.optBoolean("me"); float h = bubble(m.optString("text"), (me ? "Você" : t.name) + ", " + when(m.optLong("at")), me, false, x, at, top, end); at -= h; all += h; }
-        a.c.restore();
-        tall = all;
+        List<Speech.Line> l = new ArrayList<>();
+        for (JSONObject m : t.list) { boolean me = m.optBoolean("me"); l.add(new Speech.Line(m.optString("text"), (me ? "Você" : t.name) + ", " + when(m.optLong("at")), me, false)); }
+        for (JSONObject m : t.wait) l.add(new Speech.Line(m.optString("text"), "Enviando...", true, true));
+        log.draw(l, x, top, IN, end);
         if (t.list.isEmpty() && t.wait.isEmpty()) a.text("Nenhuma mensagem. Diga oi!", vw / 2, (top + end) / 2, 15, SOFT, 0, false, false);
         String off = !folk.chat ? "Seu chat está desligado." : t.off ? t.name + " desligou o chat." : "";
         a.text(a.fit(!said.isEmpty() ? said : !off.isEmpty() ? off : "Cada mensagem some " + Folk.DAYS + " dias depois de enviada. Conversa denunciada pode ser lida por quem cuida do jogo.", 12, IN), vw / 2, y + 274, 12, said.isEmpty() ? SOFT : SAY, 0, false, false);
-        if (tall > end - top) {
-            g.button("Antes", x + 96, by, 62, 44, false, false, () -> scroll += 150);
-            g.button("Depois", x + 162, by, 62, 44, false, false, () -> scroll -= 150);
-        }
-        float bx = tall > end - top ? x + 230 : x + 96;
+        float bx = log.buttons(x + 96, by, 44);
         if (off.isEmpty()) g.button(a.fit(draft.isEmpty() ? "Escrever" : draft, 17, x + IN - bx - 16), bx, by, x + IN - bx, 44, true, draft.isEmpty(), () -> g.host.ask("Mensagem para " + t.name, draft, Folk.LETTERS, s -> typed = s));
-    }
-    /** Um balão, com o pé em bottom. Devolve a altura; fora da vista, só mede. */
-    private float bubble(String s, String foot, boolean me, boolean going, float x, float bottom, float top, float end) {
-        List<String> l = fold(s, 14.5f, 390);
-        float h = l.size() * 18 + 21, w = a.width(foot, 11), y = bottom - h;
-        if (bottom < top || y > end) return h + 6;
-        for (String t : l) w = Math.max(w, a.width(t, 14.5f));
-        float bx = me ? x + IN - 8 - w - 18 : x + 8;
-        a.rect(bx, y, w + 18, h, me ? 0xffd9e3b8 : 0xfff3deab);
-        for (int i = 0; i < l.size(); i++) a.text(l.get(i), bx + 9, y + 12 + i * 18, 14.5f, going ? SOFT : Art.INK, -1, false, false);
-        a.text(foot, bx + 9, y + h - 9, 11, SOFT, -1, false, false);
-        return h + 6;
     }
     private void write(String s) {
         s = s.trim();
@@ -364,7 +326,7 @@ final class FolkScreen {
         if (s.isEmpty() || folk.talk == null) return;
         if (!wan.open()) { said = "Sem conexão agora. Sua mensagem continua escrita aqui."; return; }
         if (s.codePointCount(0, s.length()) > Folk.LETTERS) s = s.substring(0, s.offsetByCodePoints(0, Folk.LETTERS));
-        said = ""; draft = ""; scroll = 0;
+        said = ""; draft = ""; log.scroll = 0;
         folk.write(s, ++count);
         wan.send(Online.msg("say", "id", folk.talk.id, "text", s, "c", count));
     }

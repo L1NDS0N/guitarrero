@@ -215,6 +215,9 @@ final class Lan {
             case "rtc": return Signal.clean(m) != null;
             case "team": return in(m, "rock", 0, 1000);
             case "hurt": return word(m, "power", "breu corda susto");
+            case "papo-on": return in(m, "others", 0, 7);
+            case "papo": return m.has("err") ? m.optString("text").length() <= 160 : in(m, "n", 1, 1 << 30) && nick(m.optString("name")) && !m.optString("text").isEmpty() && Papo.clean(m.optString("text")).equals(m.optString("text"));
+            case "papo-reported": return nick(m.optString("name"));
             case "left": return nick(m.optString("name"));
             case "err": return m.has("code") && m.optString("text").length() <= 160;
             case "result": {

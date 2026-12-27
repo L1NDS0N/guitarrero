@@ -1515,7 +1515,7 @@ public final class Check {
                     break;
                 }
                 case "torneios": CupCheck.run(new File(new File(a[3]).getParentFile(), "torneios.json")); CupCheck.lan(); CupCheck.screens(); CupCheck.wifi(); break;
-                case "jogadores": FolkCheck.run(new File(new File(a[3]).getParentFile(), "jogadores.json")); FolkCheck.screens(); break;
+                case "jogadores": FolkCheck.run(new File(new File(a[3]).getParentFile(), "jogadores.json")); FolkCheck.screens(); FolkCheck.wifi(); break;
                 case "jogadoresweb": FolkCheck.online(a[3]); break;
                 case "vida": LifeCheck.run(new File(new File(a[3]).getParentFile(), "vida.json")); LifeCheck.screens(); break;
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;

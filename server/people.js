@@ -270,9 +270,10 @@ export class People {
   }
   /** Denúncia do que foi dito numa sala (papo.js). q: o lugar da pessoa na sala, que pode não ter conta: aí fica só a cópia. */
   async told(conn, q, list) {
-    const p = conn.me;
-    if (this.quota.tell.take(p?.conta ?? conn.ip, this.now())) await this.#proof(p, q, 'sala', list);
+    const p = conn.me, keep = this.quota.tell.take(p?.conta ?? conn.ip, this.now());
+    if (keep) await this.#proof(p, q, 'sala', list);
     if (p && q.conta && q.conta !== p.conta) await this.#block(p, q);
+    return keep;
   }
   #proof(p, q, place, list) { return this.#run('INSERT INTO denuncias (at, sender, about, name, place, text) VALUES (?, ?, ?, ?, ?, ?)', this.now(), p?.id ?? null, q.id ?? null, q.name, place, JSON.stringify(list)); }
 

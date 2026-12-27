@@ -47,7 +47,6 @@ export class Papo {
     if (!x || x.from === p || p.deaf?.has(x.from)) return;
     (p.deaf ??= new Set()).add(x.from);                  // os dois deixam de se ler já, com conta ou sem
     this.#tell(r);
-    await this.people.told(conn, x.from, this.copy(conn));
-    conn.send({ t: 'papo-reported', n: x.n, name: x.name });
+    conn.send({ t: 'papo-reported', n: x.n, name: x.name, kept: await this.people.told(conn, x.from, this.copy(conn)) });
   }
 }

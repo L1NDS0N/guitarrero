@@ -126,7 +126,7 @@ final class FolkCheck {
         p.typed = "  Escrito sem conexão  "; p.tap(x + 460, 6 + 310); p.step(16); must(f.folk.talk.wait.isEmpty(), "sem conexão não finge que foi"); p.shot("jogadores-sem-conexao" + size);
         for (int i = 5; i < 30; i++) say(p, Online.msg("said", "id", "p0", "name", "Maria Bonita", "n", i, "me", i % 3 == 0, "text", "Mensagem " + i, "at", now));
         p.step(16); p.shot("jogadores-conversa-longa" + size);
-        g.touch(0, c, 150, 0); for (int i = 0; i < 12; i++) { g.touch(0, c, 150 + i * 10, 1); p.step(16); } g.touch(0, c, 260, 2); p.step(16); must(f.scroll > 60, "arrastar a conversa: " + f.scroll); p.shot("jogadores-conversa-acima" + size);
+        g.touch(0, c, 150, 0); for (int i = 0; i < 12; i++) { g.touch(0, c, 150 + i * 10, 1); p.step(16); } g.touch(0, c, 260, 2); p.step(16); must(f.log.scroll > 60, "arrastar a conversa: " + f.log.scroll); p.shot("jogadores-conversa-acima" + size);
         say(p, Online.msg("me", "id", "eu", "show", true, "chat", false)); p.shot("jogadores-chat-desligado" + size); say(p, Online.msg("me", "id", "eu", "show", true, "chat", true));
         back(p); must(f.folk.who != null && f.folk.talk == null, "da conversa ao perfil"); back(p); must(f.folk.who == null && g.screen == Game.Screen.FOLK, "do perfil à lista");
         say(p, friends(3)); p.tap(x + 240, 6 + 47 + 16); say(p, friends(3)); p.shot("jogadores-amigos" + size); must(f.folk.news() == 4, "novidades");
@@ -146,12 +146,21 @@ final class FolkCheck {
         for (int i = 0; i < 400 && !g.waiting(); i++) { Thread.sleep(5); p.step(16); }
         say(p, Online.msg("go", "at", System.currentTimeMillis() + 200)); p.until(() -> g.screen == Game.Screen.PLAY, 16, "largar o desafio");
         p.tap(c, 200); for (int i = 0; i < 500; i++) p.step(33); g.board.talk = false; g.board.mask = "saci"; p.shot("jogadores-partida" + size);
+        // chat da sala: só aparece se o servidor sabe; durante a música, frases de um toque e balão
+        say(p, Online.msg("papo-on", "on", true, "others", 0)); p.shot("conversa-ninguem" + size); say(p, Online.msg("papo-on", "on", true, "others", 1)); int hits = g.rules.misses;
+        say(p, Online.msg("papo", "me", false, "n", 1, "name", "Maria Bonita", "pic", "cantora", "text", "Segura essa parte que ela é braba demais, viu?", "at", 1)); p.shot("conversa-balao" + size);
+        p.tap(PapoScreen.QX + 30, PapoScreen.QY + 15); p.shot("conversa-frases" + size); p.tap(PapoScreen.QX + 30, PapoScreen.QY + PapoScreen.QH + 5 + 17); must(!g.papos.touch(PapoScreen.QX + 30, PapoScreen.QY + PapoScreen.QH + 5 + 17), "a frase fecha a lista");
+        must(g.screen == Game.Screen.PLAY && g.rules.misses == hits, "falar não erra nota");
         say(p, dared.put("song", "coco-do-lobisomem")); must(g.screen == Game.Screen.PLAY && f.calling(), "convite não interrompe a música"); f.refuse();
         say(p, Online.msg("result", "tie", false, "more", false, "total", JSONObject.NULL, "mode", "desafio", "winner", "Maria Bonita", "you", 0, "won", false, "failed", false, "team", 0,
             "players", new JSONArray("[{\"name\":\"Zé do Pífano\",\"pic\":\"vo\",\"left\":false,\"score\":4200,\"pct\":80,\"failed\":false},{\"name\":\"Maria Bonita\",\"pic\":\"cantora\",\"left\":false,\"score\":5200,\"pct\":88,\"failed\":false}]")));
         say(p, room); must(g.screen == Game.Screen.END, "resultado"); p.shot("jogadores-resultado" + size);
         p.tap(c - 190 + 88 + 40, 50 + 210); must(g.screen == Game.Screen.FOLK, "ver o perfil de quem jogou"); say(p, profile(true, "yes", false)); say(p, room); must(g.screen == Game.Screen.FOLK, "a sala não tira do perfil"); back(p); must(g.screen == Game.Screen.END, "do perfil ao resultado: " + g.screen);
-        p.tap(c + 80, 50 + 210); must(g.screen == Game.Screen.ROOM, "revanche"); p.shot("jogadores-sala" + size);
+        p.tap(vw - 70, 28); must(g.screen == Game.Screen.PAPO, "conversa pelo resultado: " + g.screen);
+        for (int i = 2; i < 12; i++) say(p, Online.msg("papo", "me", i % 3 == 0, "n", i, "name", i % 3 == 0 ? "Zé do Pífano" : "Maria Bonita", "pic", "cantora", "text", i == 7 ? "Essa eu quase que perdia, mas a sanfona me segurou no fim. Mais uma?" : "Mensagem " + i, "at", i)); p.shot("conversa" + size);
+        p.tap(x + 60, 6 + 262 - 30); p.shot("conversa-denunciar" + size); p.tap(x + 300, 6 + 310); say(p, Online.msg("papo-reported", "n", 11, "name", "Maria Bonita", "kept", true)); must(g.papos.papo.list.size() == 3, "não lê mais: " + g.papos.papo.list.size()); p.shot("conversa-denunciada" + size);
+        back(p); must(g.screen == Game.Screen.END, "da conversa ao resultado");
+        p.tap(c + 80, 50 + 210); must(g.screen == Game.Screen.ROOM, "revanche"); say(p, Online.msg("papo", "me", false, "n", 20, "name", "Maria Bonita", "pic", "cantora", "text", "Bora de novo?", "at", 1)); p.shot("jogadores-sala" + size);
         p.tap(c + 4 + 266 - 34, 6 + 54 + 17); must(g.screen == Game.Screen.FOLK, "perfil pela sala"); say(p, profile(true, "yes", false)); back(p); must(g.screen == Game.Screen.ROOM, "do perfil à sala"); back(p);
         // some da lista ao sair do aplicativo, e volta sozinho
         g.pause(); must(!g.net.open(), "fora da tela, desliga"); p.step(16); must(f.folk.id == null && g.net.me != null, "e se apresenta de novo");
@@ -189,6 +198,8 @@ final class FolkCheck {
                 Thread.sleep(520); b.tap(400 + 80, 62 + 184);
             } else { a.tap(400 + 80, 50 + 210); must(a.g.screen == Game.Screen.ROOM, "revanche: " + a.g.screen); b.tap(400 + 80, 50 + 210); }
             both(two, () -> a.g.screen == Game.Screen.PLAY && b.g.screen == Game.Screen.PLAY, "largar o desafio");
+            both(two, () -> a.g.papos.papo.others == 1 && b.g.papos.papo.others == 1, "chat da sala");
+            if (k == 0) { while (a.g.rules.now < 500) { for (Check.Phone p : two) p.step(16); Thread.sleep(16); } a.tap(PapoScreen.QX + 30, PapoScreen.QY + 15); a.tap(PapoScreen.QX + 30, PapoScreen.QY + PapoScreen.QH + 5 + 17); both(two, () -> b.g.papos.papo.news == 1 && b.g.papos.papo.list.get(0).optString("text").equals("Boa!"), "frase durante a música"); b.shot("online-balao"); }
             if (k == 1) { for (int i = 0; i < 2; i++) { a.g.key(Game.Key.BACK); a.step(16); } break; }       // a segunda só até começar
             must(a.g.rules.powers == null || a.g.rules.powers.isEmpty(), "sem feitiço");
             long last = System.nanoTime(), end = last + 70_000_000_000L;
@@ -217,5 +228,34 @@ final class FolkCheck {
         for (int i = 0; i < 1500 && !ok.getAsBoolean(); i++) { for (Check.Phone p : l) p.step(5); Thread.sleep(5); }
         must(ok.getAsBoolean(), what + ", ficaram em " + l[0].g.screen + " e " + l[1].g.screen + ": " + l[0].g.folks.folk.talk + " " + dump(l[0].g.folks.folk) + " " + dump(l[1].g.folks.folk));
         for (Check.Phone p : l) p.step(5);
+    }
+
+    /** Chat na sala da Wi-Fi: o anfitrião do aplicativo no lugar do servidor, e o que ele manda passa pela peneira de Lan. */
+    static void wifi() throws Exception {
+        LanHost h = new LanHost(Check.SONGS, 9, new java.util.ArrayList<>(), 600, 5000, 50);
+        Online a = new Online("ws://127.0.0.1:" + h.start()), b = new Online("ws://127.0.0.1:" + h.port());
+        try {
+            a.enter(Online.msg("create", "v", 2, "name", "Ana", "pic", "saci"), "Ana");
+            JSONObject room = wait(a, "room", null);
+            a.send(Online.msg("papo-on", "on", true)); must(wait(a, "papo-on", room).getInt("others") == 0, "sozinha");
+            a.send(Online.msg("papo", "text", "tem alguém?")); must(wait(a, "papo", room).getBoolean("me"), "a própria volta");
+            b.enter(Online.msg("join", "v", 2, "name", "Bia", "room", room.getString("room")), "Bia"); room = wait(b, "room", null);
+            b.send(Online.msg("papo-on", "on", true)); must(wait(b, "papo-on", room).getInt("others") == 1, "duas"); wait(a, "papo-on", room);
+            b.send(Online.msg("papo", "text", " boa\u202e  noite\n🎸 ")); JSONObject m = wait(a, "papo", room);
+            must(m.getString("text").equals("boa noite 🎸") && m.getString("name").equals("Bia") && !m.getBoolean("me") && m.getInt("n") == 2, "texto limpo: " + m);
+            for (int i = 0; i < 9; i++) a.send(Online.msg("papo", "text", "m" + i));
+            for (JSONObject x = wait(a, "papo", room); x.isNull("err"); x = wait(a, "papo", room)) must(!x.getString("text").equals("m8"), "limite");
+            must(wait(b, "papo", room).getBoolean("me") && wait(b, "papo", room).getString("text").equals("m0"), "quem chega não lê o que veio antes");
+            b.send(Online.msg("papo-report", "n", 3)); m = wait(b, "papo-reported", room); must(m.getString("name").equals("Ana") && !m.getBoolean("kept"), "sem servidor não há denúncia: " + m);
+            must(wait(a, "papo-on", room).getInt("others") == 0, "os dois deixam de se ler");
+            for (String bad : new String[] {"{\"t\":\"papo\",\"n\":1,\"name\":\"Bia\",\"text\":\"a\u202eb\"}", "{\"t\":\"papo\",\"n\":1,\"name\":\"\",\"text\":\"oi\"}", "{\"t\":\"papo-on\",\"on\":true,\"others\":99}", "{\"t\":\"papo\",\"n\":1,\"name\":\"Bia\",\"text\":\"" + new String(new char[400]).replace('\0', 'k') + "\"}"})
+                must(!Lan.sane(new JSONObject(bad), room, 0), "anfitrião de má-fé: " + bad);
+        } finally { a.close(); b.close(); h.close(); }
+        System.out.println("  ok   chat da sala na Wi-Fi: chega limpo, tem limite e dá para não ler mais alguém");
+    }
+    private static JSONObject wait(Online o, String t, JSONObject room) throws Exception {
+        for (long end = System.currentTimeMillis() + 5000; System.currentTimeMillis() < end; Thread.sleep(5))
+            for (JSONObject m; (m = o.inbox.poll()) != null; ) { must(room == null || Lan.sane(m, room, o.now(false)), "recusada: " + m); if (m.optString("t").equals(t)) return m; }
+        throw new AssertionError("não veio " + t);
     }
 }

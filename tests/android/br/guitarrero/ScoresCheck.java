@@ -135,7 +135,7 @@ final class ScoresCheck {
         for (Library.Song s : q.g.lib.songs) if (s.id.equals("coco-do-lobisomem")) q.g.song = s;
         q.step(16); q.tap(102.5f + 235, 87 + 198 + 12); seen(q, "marcas-antiga");
         must(q.g.screen == Game.Screen.RANK && q.g.records.book.maps.size() == 1 && q.g.records.book.maps.get(0).mine.get(0).score == 7650, "recorde antigo: " + q.g.records.book);
-        q.tap(320 - 212 + 60, 7 + 90 + 14); seen(q, "marcas-regra-antiga");                            // Difícil: só estrelas, da regra antiga
+        q.tap(320 - 212 + 160, 7 + 90 + 14); seen(q, "marcas-regra-antiga");                            // Difícil: só estrelas, da regra antiga
         must(q.g.records.book.maps.size() == 1, "pontos da regra antiga não entram: " + q.g.records.book);
         System.out.println("  ok   recordes: festa, convite, Meu, Da turma, recorde sem data e as duas entradas, telas de 640 e 800");
     }

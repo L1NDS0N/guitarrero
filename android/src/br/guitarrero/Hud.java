@@ -4,7 +4,8 @@ import android.graphics.Bitmap;
 
 /** A HUD: boca de teatro com cortina, botija de moedas, balança com o galo e Seu Zé no trapézio. Mesmos desenhos e medidas de web/js/hud.js; o que cada peça faz se decide em Props. */
 final class Hud {
-    private static final float BAR_W = 521, BAR_H = 28, TAU = (float) (Math.PI * 2);
+    static final float BAR_W = 521;
+    private static final float BAR_H = 28, TAU = (float) (Math.PI * 2);
     private static final java.util.Locale BR = java.util.Locale.GERMANY;
     final Art a;
     private final Ember ember;
@@ -18,7 +19,7 @@ final class Hud {
 
     static float clamp(double v, double lo, double hi) { return (float) Math.min(hi, Math.max(lo, v)); }
     static float soft(double k) { float q = clamp(k, 0, 1); return q * q * (3 - 2 * q); }
-    private void rope(float x0, float y0, float x1, float y1, float w) { a.line(x0, y0, x1, y1, w + 1.2f, 0xff26140c); a.line(x0, y0, x1, y1, w, 0xffba8648); }
+    void rope(float x0, float y0, float x1, float y1, float w) { a.line(x0, y0, x1, y1, w + 1.2f, 0xff26140c); a.line(x0, y0, x1, y1, w, 0xffba8648); }
     private float[] mark(String n) { return a.marks.get(n); }
 
     /* ---------------------------------------------- moldura */
@@ -101,12 +102,12 @@ final class Hud {
     }
 
     private static final float[][] FIVE = {{-2, -46, 8.8f, 0.7f}, {-1, -25.5f, 8.8f, 0.85f}, {0, 0, 12.6f, 1}, {1, 25.5f, 8.8f, 1}, {2, 46, 8.8f, 0.9f}};
-    /** Cinco medalhões: dois acordes que passaram, sem cor; o de agora, maior; os dois próximos. */
-    void medals(Chords l, double now, float x, float y) {
+    /** Cinco medalhões: dois acordes que passaram, sem cor; o de agora, maior; os dois próximos. few: sem os que passaram. */
+    void medals(Chords l, double now, float x, float y, boolean few) {
         int i = l.at(now);
         for (float[] f : FIVE) {
             int d = (int) f[0], k = i + d;
-            if (k < 0 || k >= l.ms.length || i < 0 && d < 1) continue;
+            if (k < 0 || k >= l.ms.length || i < 0 && d < 1 || few && d < 0) continue;
             float r = f[2], z = r * 28 / 13, cx = x + f[1];
             int rgb = 0xff000000 | Chords.color(l.name[k]);
             a.fade = f[3];
@@ -253,7 +254,7 @@ final class Hud {
         float u = w / 112;
         boolean dressed = m.talking && !m.voice.isEmpty();
         a.bit("MATE", x, y, w, 52 * u);
-        a.face(dressed ? m.mask : m.pic, x + 8 * u, y + 8 * u, 30 * u);
+        a.face(dressed ? m.mask : m.pic, x + 8 * u, y + 8 * u, 30 * u, dressed ? java.util.Collections.<String>emptyList() : m.wear);
         a.painted(dressed ? m.voice : m.name, x + 42 * u, y + 13 * u, 12 * u, (m.talking ? 46 : 62) * u, dressed ? 0xff9fe06a : m.online ? 0xffffe6b0 : 0xffa89a8a, -1, false);
         if (m.talking) for (int i = 0; i < 3; i++) { float h = (5 + 4 * (float) Math.abs(Math.sin(t / 90.0 + i * 1.7))) * u; a.rect(x + (91 + i * 5) * u, y + 13 * u - h / 2, 3 * u, h, 0xff9fe06a); }
         a.painted(m.online ? m.mult + "x" : "caiu", x + 42 * u, y + 29 * u, 13 * u, 22 * u, 0xffffd8a0, -1, false);
@@ -295,6 +296,8 @@ final class Hud {
 
     static final float PAUSE_X = 24, PAUSE_Y = 49;          // centro do botão de pausa, a contar da direita
     static final float DALE_X = 36, DALE_Y = 392;           // em pé, a plaquinha da garrafa desce para perto do polegar: a contar da direita e de baixo
+    /** O alto da placa da outra pessoa: em pé, embaixo da letra e dos recados. */
+    static float mateY(boolean tall, boolean pins, boolean thumbs) { return tall ? 275 : pins ? 178 : thumbs ? 34 : 122; }
     /** thumbs: os botões, ou a esteira larga dos pinos (pins), tomam os cantos de baixo, e as peças sobem, menores. fall: 0 fora da tela, 1 no lugar. open: cortina. */
     void draw(Rules p, double now, int len, Board.Mate mate, boolean bar, boolean thumbs, boolean pins, float fall, float open, long t) {
         float up = -(1 - soft(fall)) * 260, low = thumbs ? up : (1 - soft(fall)) * 130, w = openWidth();
@@ -313,9 +316,17 @@ final class Hud {
             if (p.duel) slots(p, vw - 8, (thumbs ? 74 : 92) + up, t);
             else if (thumbs) { ze(p, vw - 114, 17.5f + up, 0.19f, now); if (use) use(vw - 146, 128 + up, now); }
             else { ze(p, vw - 140, 17.5f + up, 0.2585f, now); if (use) use(vw - 107, 176 + up, now); }
-            float my = (H > vw ? 275 : pins ? 178 : thumbs ? 34 : 122) + up;       // em pé, embaixo da letra e dos recados
-            if (mate != null && mate.crowd != null) crowd(p, mate, thumbs && !pins ? 60 : 5, my, 100);
-            else if (mate != null) mate(p, mate, thumbs && !pins ? 60 : 5, my, 100, t);
+            float mx = thumbs && !pins ? 60 : 5, my = mateY(H > vw, pins, thumbs);
+            if (mate != null && mate.crowd != null) crowd(p, mate, mx, my + up, 100);
+            else if (mate != null) {
+                Rival r = mate.rival;
+                if (r != null) {
+                    mx = r.plateX(mx, vw); my = r.plateY(my);
+                    if (r.on() && r.spot != null) for (int k = 16; k < 100; k += 68) rope(mx + k, 28, mx + k, my + 4 + up, 1.6f);      // ao lado, a placa pende da verga
+                    if (H <= vw || H > Rival.UPRIGHT) r.draw(a, mx, my + up, (1 - soft(fall)) * 130, pins ? 64 : thumbs ? 84 : 64, thumbs && !pins && vw < 700 ? 82 : 100, t);      // em pé numa tela curta, a esteira tomaria o lugar
+                }
+                mate(p, mate, mx, my + up, 100, t);
+            }
         }
         if (open < 1) shut(open);
         lintel();

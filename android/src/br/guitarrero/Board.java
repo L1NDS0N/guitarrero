@@ -19,17 +19,22 @@ final class Board {
     private long msgAt = -9999;
     private int beat;
     /** Placar da outra pessoa da sala. */
-    static final class Mate { String name = "", pic = ""; boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = "";
+    static final class Mate { String name = "", pic = ""; java.util.List<String> wear = java.util.Collections.emptyList(); boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = ""; Rival rival;
         Mate[] crowd; int you, how; }                       // crowd: sala com mais de duas pessoas, todas, na ordem do servidor; how: 0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu
     Boolean talk;                                           // botão de falar: null some; true, falando
-    // Botão de falar: ao lado do trapézio; com a tela em pé, embaixo dele. Mais abaixo, o filtro da voz
-    float talkX() { return tall() ? vw - 30 : vw - 167; }
-    float talkY() { return tall() ? 216 : 77; }
-    float maskY() { return tall() ? 262 : 123; }
-    private boolean tall() { return H > vw; }
+    /** Botão de falar e, embaixo, o filtro da voz: x a contar da direita, y dos dois e raio. Com a tela em pé, embaixo do trapézio.
+     *  Em tela estreita o músico da outra pessoa está ali: vão para a coluna do botão de memes, um acima e o outro abaixo do DALE. */
+    private int[] voice() { return tall() ? UP : !pins && vw < 776 ? NARROW : ROOMY; }
+    private static final int[] ROOMY = {167, 77, 123, 21}, NARROW = {114, 111, 168, 16}, UP = {30, 216, 262, 21};
+    float talkX() { return vw - voice()[0]; }
+    float talkY() { return voice()[1]; }
+    float maskY() { return voice()[2]; }
+    float talkR() { return voice()[3]; }
+    boolean tall() { return H > vw; }
     private static final float TALL_HY = 118, LOW = 158;    // tela em pé: horizonte, e quanto sobra embaixo dos alvos para o polegar
     String mask = "";                                       // rosto do filtro de agora
     Mate mate;
+    Duo duo;                                                // os dois músicos da sala de duas pessoas; null fora dela
     volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
     String[] letters;                                       // em Libras, a letra de cada pista
     float[][] pads = {};                                    // x, y, raio, um por pista
@@ -63,11 +68,18 @@ final class Board {
         int left = (lanes + 1) / 2;
         pads = new float[lanes][];
         if (pins) { for (int l = 0; l < lanes; l++) pads[l] = new float[] {laneX(l, lanes), SY, WIDTH[form][idx(lanes)] / 2f}; return; }
+        round = new double[lanes][];
         for (int l = 0; l < lanes; l++) {
             boolean r = l >= left;
             float[] p = arc[(r ? lanes - left : left) - 1][r ? lanes - 1 - l : l];
             pads[l] = new float[] {r ? vw - p[0] : p[0], p[1], p[2]};
+            round[l] = new double[] {pads[l][0], p[1], p[2] * 1.12};
         }
+    }
+    private double[][] round = {};                          // os botões, com a corda em volta
+    /** Com a esteira da outra pessoa junto, a daqui chega para o lado. Só o desenho: o toque é nos botões. */
+    void beside(Rival r, int lanes, boolean touch) {
+        cx = vw / 2 + (float) r.fit(vw, WIDTH[form][idx(lanes)] * lanes / 2.0 + RAIL_W, touch && !pins ? round : new double[][] {{30, 310, 58}, {vw - 64, 310, 68}}, touch, tall());      // sem os botões, a botija e a balança
     }
 
     /** Pistas sob o dedo: a mais perto, ou duas quando ele cai bem no meio delas. */
@@ -367,11 +379,12 @@ final class Board {
         hud.still = still;
         hud.props.step(now, p, calm);
         hud.draw(p, now, len, mate, showBar, touch || pins, pins, fall, open, t);
+        if (duo != null && fall > 0 && !tall()) duo.draw(a, hud, touch && !pins, fall, vw);
         if (!words) return;
         controls(p, now, touch);                            // por cima da cortina
         if (letters != null && now < 6000) for (int l = 0; l < p.lanes; l++) a.text(letters[l], laneX(l, p.lanes), SY + 24, 16, 0xffffe6b0, 0, true, true);      // na outra fonte o U é igual ao V
-        if (talk != null) { float x = talkX(), y = talkY(); a.circle(x, y, 21, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", x, y, 13, Art.CREAM, 0, false, false); a.face(mask, x - 19, maskY() - 19, 38); }
-        words(p, now, t);
+        if (talk != null) { float x = talkX(), y = talkY(), r = talkR(); a.circle(x, y, r, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", x, y, 13, Art.CREAM, 0, false, false); a.face(mask, x - r + 2, maskY() - r + 2, r * 2 - 4); }
+        words(p, now, t, touch);
     }
 
     /** Madeira deitada em perspectiva de verdade, na placa de vídeo. */
@@ -429,10 +442,13 @@ final class Board {
         hoop(e[0], e[1], e[2] * 1.04f, 1, 1.2f, to, 1);
     }
 
-    private void words(Rules p, double now, long t) {
+    private void words(Rules p, double now, long t, boolean touch) {
         boolean sing = !lyrics.isEmpty(), five = showChords && chords.ms.length > 0;
-        if (sing) lyrics(now, five);
-        if (five) hud.medals(chords, now, tall() ? cx - 26 : sing ? cx - 175 : cx, 47);
+        boolean plate = touch && !pins && mate != null && (mate.rival == null || mate.rival.spot == null);      // a placa da outra pessoa está no alto: os medalhões não entram nela
+        double[] at = Rival.words(cx, plate ? 160 : cx != vw / 2 ? touch ? 62 : 68 : -1e9, vw - (touch ? 118 : 145));
+        sayX = five && !tall() ? (float) at[2] : cx; sayW = tall() ? 320 : five ? (float) at[3] : 400;
+        if (sing) lyrics(now);
+        if (five) hud.medals(chords, now, tall() ? cx - 26 : sing ? (float) at[0] : cx, 47, sing && !tall() && at[1] == 1);
         long age = t - msgAt, life = 1300 + msg.length() * 32;              // frase comprida fica mais tempo
         if (age >= life) return;
         float room = 360, top = tall() ? 246 : 54 + (sing ? 33 : five ? 24 : 0);
@@ -444,17 +460,18 @@ final class Board {
 
     static Lyrics.Line at(java.util.List<Lyrics.Line> l, double now) { for (Lyrics.Line x : l) if (now < x.end) return x; return null; }
     /** Verso atual e, em tom suave, o próximo. */
-    private void lyrics(double now, boolean five) {
+    private void lyrics(double now) {
         java.util.List<Lyrics.Line> l = lyrics;
         Lyrics.Line cur = at(l, now);
         if (cur == null) return;
         boolean on = now >= cur.start;
         int i = l.indexOf(cur) + (on ? 1 : 0);
-        if (on) sing(cur.text, tall() ? 196 : 43, 19, 0xfffff3cf, five);
-        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, tall() ? 217 : 60, 15, 0xffb9aca0, five);
+        if (on) sing(cur.text, tall() ? 196 : 43, 19, 0xfffff3cf);
+        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, tall() ? 217 : 60, 15, 0xffb9aca0);
     }
-    private void sing(String s, float y, float size, int color, boolean five) {
-        float w = a.width(s, size), room = tall() ? 320 : five ? 310 : 400;
-        a.text(s, cx + (five && !tall() ? 41 : 0), y, w > room ? size * room / w : size, color, 0, false, true);
+    private float sayX, sayW;                               // meio e largura da letra
+    private void sing(String s, float y, float size, int color) {
+        float w = a.width(s, size);
+        a.text(s, sayX, y, w > sayW ? size * sayW / w : size, color, 0, false, true);
     }
 }

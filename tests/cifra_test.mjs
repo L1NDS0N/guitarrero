@@ -52,6 +52,7 @@ export function test(out = console.log) {
   assert.deepStrictEqual(keep(fresh, { chords: old }), { chords: fresh, mended: [] });
   assert.deepStrictEqual(keep(fresh, { chords: old }, [[900, 'G'], [3100, 'F'], [5200, 'Cm']]), { chords: [[1000, 'Gm'], [2900, 'F7'], [5000, 'Eb']], mended: [2900] });
   assert.deepStrictEqual(keep(fresh, { chords: old, mended: [5200] }), { chords: [[1000, 'Gm'], [2900, 'F'], [5000, 'Cm']], mended: [5000] });
+  assert.deepStrictEqual(keep(fresh, { chords: [[1000, 'Gm'], [2900, 'F'], [3500, 'Bb7'], [4100, 'F'], [5000, 'Eb']], mended: [3500] }), { chords: [[1000, 'Gm'], [2900, 'F'], [3500, 'Bb7'], [4100, 'F'], [5000, 'Eb']], mended: [3500] }, 'um acorde posto no meio de um trecho não troca o trecho');
   // e pelo caminho inteiro, com os acordes do gerador antigo guardados e um deles corrigido
   const first = hear(song, 49), kept = hear(song, 49, {}, { chords: first.got.map(([t, n], i) => [t, i === 2 ? 'Cm' : n]), beats: first.chart.beats, cifra: 1, mended: [first.got[2][0]] });
   assert.deepStrictEqual([kept.got[2][1], kept.chart.mended, kept.got.length], ['Cm', [kept.got[2][0]], first.got.length]);

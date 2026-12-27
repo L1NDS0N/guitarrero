@@ -1,4 +1,4 @@
-// Instrumentos das músicas do Estúdio: a pergunta ao trazer músicas (quais escutar agora; os outros ficam para depois) e a linha de cada música.
+// Instrumentos de uma música: os das músicas da casa e, nas do Estúdio, a pergunta ao trazer músicas (quais escutar agora; os outros ficam para depois) e a linha de cada uma.
 import { PARTS } from './band.js';
 import { addParts, partOf, partsOf, usePart, why } from './studio.js';
 
@@ -7,6 +7,28 @@ const names = list => list.map(k => PARTS[k].toLowerCase()).join(', ').replace(/
 
 /** O instrumento que se toca, para mostrar na tela; vazio nas músicas da casa nas que vieram de outra pessoa e nas notas do jeito antigo, que são da banda toda. */
 export const playing = s => (s.own && s.gen > 1 && PARTS[s.part] || '');
+
+/* ------------------------------------------------ músicas da casa */
+
+// No arquivo, notes é a guitarra e parts, os outros (shared/README.md). Aqui a guitarra entra em parts também, e notes é do instrumento que se toca.
+const whole = o => ({ guitarra: { notes: o.notes }, ...o.parts });
+const swap = (o, all, part) => ({ ...o, notes: all[part].notes, parts: all });
+/** A ficha com outro instrumento: notas, mapa e recorde passam a ser dele. O que a música não tem vale guitarra. */
+export function turned(song, part) {
+  if (!song || song.own || !song.parts) return song;
+  const all = song.part ? song.parts : whole(song), now = all[part] ? part : 'guitarra';
+  return { ...swap(song, all, now), part: now };
+}
+/** As notas de um instrumento no lugar de sempre: daí em diante o jogo não precisa saber qual é. */
+export function partChart(chart, part = 'guitarra') {
+  const all = chart.parts?.guitarra ? chart.parts : whole(chart);
+  if (!all[part]?.notes) throw new Error(`sem notas de ${part}`);
+  return swap(chart, all, part);
+}
+/** O campo das mensagens. Guitarra vai sem ele, como antes de haver outro. */
+export const asked = song => (partOf(song) === 'guitarra' ? {} : { part: song.part });
+
+/* ------------------------------------------------ Estúdio */
 
 /** Pergunta em box quais instrumentos escutar em count músicas. Devolve a lista, ou null se a pessoa desistir. last: a escolha da outra vez. */
 export function choose(box, count, last) {

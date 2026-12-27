@@ -46,6 +46,13 @@ final class DiscScreen {
         final String title = title();
         final Map<String, String> tabs = new HashMap<>(g.lib.categories);
         busy = true; stop = false; done = 0; said = "Preparando";
+        final Job job = new Job("disco") {
+            String title() { return title; }
+            String text() { return stop ? "Parando..." : said + ": " + Math.round(done * 100) + "%"; }
+            float done() { return done; }
+            void stop() { stop = true; }
+        };
+        g.host.begin(job);
         Thread t = new Thread(() -> {                       // fora da fila das conversões: gasta pouca memória e pode levar minutos
             String end;
             try {
@@ -57,6 +64,7 @@ final class DiscScreen {
             catch (OutOfMemoryError e) { end = "É grande demais para a memória deste aparelho."; }
             catch (RuntimeException e) { end = "O disco não ficou pronto. Tente de novo."; g.host.log("ERRO disco " + e); }
             said = end; busy = false;
+            g.host.end(job, ready ? "Disco de PS1 pronto" : stop ? null : "O disco de PS1 não ficou pronto", end);
         }, "disco");
         t.setPriority(Thread.MIN_PRIORITY);                 // quem está tocando não sente
         t.start();
@@ -75,7 +83,7 @@ final class DiscScreen {
             float at = text(said, x, y + 74, 16, wide, Art.INK);
             if (busy) {
                 g.a.rect(x, at + 4, wide, 18, Art.INK); g.a.rect(x + 2, at + 6, wide - 4, 14, 0xfff3deab); g.a.rect(x + 2, at + 6, (wide - 4) * done, 14, Art.RED);
-                text(stop ? "Parando..." : "Pode voltar ao menu ou tocar enquanto isso, com o jogo aberto. Parar, ou fechar o jogo, não deixa nada para trás.", x, at + 48, 14, wide, Art.INK);
+                text(stop ? "Parando..." : "Pode tocar ou usar outro aplicativo enquanto isso. Parar, ou fechar o jogo, não deixa nada para trás.", x, at + 48, 14, wide, Art.INK);
                 g.button("Parar", x, foot, 180, 36, false, false, () -> stop = true);
             } else {
                 text("Descompacte e abra o arquivo .cue no emulador. O .zip pode ir para o computador ou para o cartão do aparelho de jogos.", x, at + 8, 14, wide, Art.INK);

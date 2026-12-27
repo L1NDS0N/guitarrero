@@ -1,13 +1,14 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
 import { UP, DOWN, HAMMER, PULL, bend, source, sideOf, toward } from './thumbs.js';
 import { spr, turn, strip, glow, detail, side, standing, tall, W, H } from './art.js';
-import { drawWood, RAIL } from './yard.js';
+import { drawWood, RAIL, duet } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
 import { aim, fire } from './ember.js';
-import { drawStage, medals, props, ready, resetHud, INK as COLOR, PICK, DALE_X, DALE_Y } from './hud.js';
+import { drawStage, drawNames, medals, props, ready, resetHud, INK as COLOR, PICK, DALE_X, DALE_Y } from './hud.js';
 import { APPROACH, SP, HOPO } from './game.js';
 import { moonNote, drawMoons } from './moonview.js';
+import { words } from './rival.js';
 
 const DEPTH = 3.2;
 let HY = 85, SY = 300, FAR = SY - HY;                       // horizonte, linha dos alvos e a distância entre os dois
@@ -26,6 +27,10 @@ let moons = null;                                            // luas do manche, 
 export const setMoons = m => { moons = m; };
 const hasChords = () => shown.chords && chords.length > 0;
 let msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
+let dx = 0;                                                  // quanto a esteira chega para o lado, com a da outra pessoa junto (rival.js)
+export const shift = v => { dx = v; };
+/** Meia largura da esteira na linha dos alvos, com os trilhos. */
+export const span = n => laneW(n) * n / 2 + RAIL[0];
 
 export const say = (text, t) => { msg = { text, t, lines: null }; };          // frase comprida fica mais tempo
 export const saying = () => msg.text;
@@ -34,10 +39,10 @@ let lyrics = [], lyrI = 0;
 export const setLyrics = l => { lyrics = l; lyrI = 0; };
 export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?? '';
 
-function drawLyrics(c, now) {                               // verso atual e, em tom suave, o próximo
+function drawLyrics(c, now, x, room) {                               // verso atual e, em tom suave, o próximo
   if (lyrics[lyrI - 1]?.[1] > now) lyrI = 0;
   while (lyrI < lyrics.length && now >= lyrics[lyrI][1]) lyrI++;
-  const up = tall(), x = W / 2 + (hasChords() && !up ? 41 : 0), room = up ? 320 : hasChords() ? 310 : 400, cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
+  const up = tall(), cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
   const line = (s, y, size, color) => { c.font = `${size}px "Germania One"`; text(c, s, x, y, size * Math.min(1, room / c.measureText(s).width), color, 'center'); };
   if (on) line(cur[2], up ? 196 : 43, 19, '#fff3cf');
   if (next && next[0] - now < 6000) line(next[2], up ? 217 : 60, 15, '#b9aca0');
@@ -54,7 +59,7 @@ function drawMsg(c, star) {
     msg.fit = Math.min(1, 360 / Math.max(...msg.lines.map(width)));
   }
   const size = 19 * msg.fit + Math.max(0, 160 - age) / 16, y = (tall() ? 246 : 54 + (lyrics.length ? 33 : hasChords() ? 24 : 0)) - Math.max(0, age - life + 400) / (lyrics.length ? 80 : 20);
-  msg.lines.forEach((s, i) => text(c, s, W / 2, y + i * 21 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
+  msg.lines.forEach((s, i) => text(c, s, W / 2 + dx, y + i * 21 * msg.fit, size, star ? '#aee8ff' : '#ffd36a', 'center', 'Sancreek'));
 }
 const zAt = d => 1 + d * DEPTH;
 const yAt = z => HY + FAR / z;
@@ -63,8 +68,8 @@ export const laneX = (l, n) => W / 2 + (l - (n - 1) / 2) * laneW(n);
 /** Toque -> pista. Nos pinos, a que está debaixo do dedo, que se abre para baixo junto com o desenho; longe dos alvos, nenhuma. */
 const NEAR = 1.6;
 export function laneAt(x, y, n) {
-  if (!pins()) { const l = Math.floor((x - W / 2) / laneW(n) + n / 2); return y > 150 && l >= -1 && l <= n ? Math.min(n - 1, Math.max(0, l)) : null; }
-  const z = Math.max(1, FAR / (y + 30 - HY)), l = (x - W / 2) * z / laneW(n) + n / 2;      // no pino e embaixo dele, a pista é reta
+  if (!pins()) { const l = Math.floor((x - W / 2 - dx) / laneW(n) + n / 2); return y > 150 && l >= -1 && l <= n ? Math.min(n - 1, Math.max(0, l)) : null; }
+  const z = Math.max(1, FAR / (y + 30 - HY)), l = (x - W / 2 - dx) * z / laneW(n) + n / 2;      // no pino e embaixo dele, a pista é reta
   return y + 30 <= HY || z > NEAR || l < -0.6 || l > n + 0.6 ? null : Math.max(0, Math.min(n - 1, Math.floor(l)));
 }
 /** O toque que solta o Star Power: na garrafa. Nos pinos, no cenário, lá no alto, ou na plaquinha perto do polegar; entre ele e os pinos, nada, para um dedo adiantado não o gastar. */
@@ -192,7 +197,8 @@ export function drawBoard(c, p, chart, now, speed) {
   scroll += Math.max(0, now - lastNow) / appr * 443;
   lastNow = now;
   const at = (x, z, up = 0) => [W / 2 + x / z, yAt(z) - up / z], row = z => 1 - ((z - 1) / DEPTH * 443 + scroll) / 128;
-  const deck = drawWood(at, half, zNear, zFar, row);
+  c.translate(dx, 0);
+  const deck = drawWood((x, z, up) => { const p = at(x, z, up); p[0] += dx; return p; }, half, zNear, zFar, row);      // a placa de vídeo não segue o translate
   if (!deck) for (let y = Math.floor(yAt(zFar)); y < H; y++) {      // sem WebGL, uma linha de textura por linha da tela
     const z = FAR / (y + 0.5 - HY);
     strip(c, 'WOOD', ((row(z) % 1 + 1) % 1) * 128 | 0, W / 2 - half / z, y, half * 2 / z);
@@ -321,6 +327,7 @@ export function drawBoard(c, p, chart, now, speed) {
     c.globalAlpha = 1;
   });
   c.globalCompositeOperation = 'source-over';
+  c.translate(-dx, 0);
 }
 
 export function text(c, s, x, y, size, color, align = 'left', font = 'Germania One') {
@@ -330,17 +337,20 @@ export function text(c, s, x, y, size, color, align = 'left', font = 'Germania O
   c.fillStyle = color; c.fillText(s, x, y);
 }
 
-/** stage: fall, quanto as peças já desceram; open, quanto a cortina já abriu; words, se já há letra, acordes e recados. */
+/** stage: duo, os dois músicos da sala (duo.js); fall, quanto as peças já desceram; open, quanto a cortina já abriu; words, se já há letra, acordes e recados. */
 export function drawHud(c, p, now, len, keys, mate, stage) {
   props.step(now, p, stage.calm);
   drawStage(c, p, now, len, mate, shown.bar, stage, shown.still, pins());
+  if (stage.duo && stage.fall > 0 && !tall()) drawNames(c, stage.duo, duet.tags(), stage.fall);
   if (stage.words) drawTail(c, p, now, keys);
 }
 
 function drawTail(c, p, now, keys) {
-  if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center', p.late ? 'Sancreek' : undefined));      // U e V, em Libras, são iguais na outra letra
-  if (lyrics.length) drawLyrics(c, now);
-  if (hasChords()) medals(c, chords, now, tall() ? W / 2 - 26 : lyrics.length ? 145 : W / 2, 47);
+  if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes) + dx, SY + 24, 15, '#ffe6b0', 'center', p.late ? 'Sancreek' : undefined));      // U e V, em Libras, são iguais na outra letra
+  const [m, few, x, room] = words(W / 2 + side() + dx, dx ? 68 : -1e9, W + 2 * side() - 145);      // de lado, sem encostar no medalhão do multiplicador
+  const up = tall(), five = hasChords();
+  if (lyrics.length) drawLyrics(c, now, five && !up ? x - side() : W / 2 + dx, up ? 320 : five ? room : 400);
+  if (five) medals(c, chords, now, up ? W / 2 - 26 : lyrics.length ? m - side() : W / 2 + dx, 47, few && !up && lyrics.length > 0);
   drawMsg(c, p.spOn);
 }
-export function resetView() { resetHud(); scroll = 0; lastNow = 0; msg.t = -9999; }
+export function resetView() { dx = 0; resetHud(); scroll = 0; lastNow = 0; msg.t = -9999; }

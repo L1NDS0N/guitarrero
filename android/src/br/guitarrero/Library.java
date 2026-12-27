@@ -30,13 +30,23 @@ final class Library {
     }
     interface Progress { boolean at(float v); }             // false cancela
 
-    static final class Song {
+    static final class Song implements Cloneable {
         String id, title, artist, category, chart, audio, bundled;
         int length, silence;
         int rev;                                            // música do estúdio com notas refeitas: outro mapa, outro recorde
         String part = "";                                   // e outro instrumento também; vazio: guitarra
         String map() { return rev == 0 && part.isEmpty() ? id : id + "~" + rev + (part.isEmpty() ? "" : "." + part); }
         int[] notes;
+        final Map<String, int[]> parts = new LinkedHashMap<>();        // total por dificuldade de cada instrumento que já tem notas
+        final Map<String, String> files = new LinkedHashMap<>();       // no Estúdio, o arquivo de notas dos que não estão em uso
+        String playing() { return part.isEmpty() ? Studio.PARTS[0] : part; }
+        /** Música da casa: passa a ser do instrumento k, com as notas, o mapa e o recorde dele. O que ela não tem vale guitarra. */
+        Song turn(String k) {
+            if (!parts.containsKey(k)) k = Studio.PARTS[0];
+            if (parts.containsKey(k)) { notes = parts.get(k); part = k.equals(Studio.PARTS[0]) ? "" : k; }
+            return this;
+        }
+        Song copy() { try { return (Song) clone(); } catch (CloneNotSupportedException e) { throw new IllegalStateException(e); } }
         int lead;
         File root;                                          // null: do projeto
         Lift lift;                                          // a faixa do instrumento, para tocar mais alto; null: não há
@@ -45,13 +55,15 @@ final class Library {
     static final class Chart {
         int[] beats;
         boolean[] bar;
-        JSONArray notes;
+        JSONArray notes;                                    // do instrumento que se toca
+        final Map<String, JSONArray> all = new LinkedHashMap<>();      // de cada um; guitarra: as de sempre
         Chords chords = Chords.NONE, raw = Chords.NONE;     // raw: com os vizinhos iguais, como no arquivo
         int[][] solos = {}, vocals, voice;                  // solo vocal e onde há voz; null: notas sem essa marca (Acts)
         int[][] moves;                                      // slides, bends e ligadas da gravação (Thumbs.told); null: notas de antes, sem marcas
         volatile List<Lyrics.Line> lyrics;                           // null: não veio com a música
 
-        Rules.Note[] notes(int diff, int lanes) throws JSONException {
+        Rules.Note[] notes(int diff, int lanes) throws JSONException { return notes(notes, diff, lanes); }
+        static Rules.Note[] notes(JSONArray notes, int diff, int lanes) throws JSONException {
             int col = lanes == 3 ? 5 : 3;
             for (int i = 0; i < 4; i++) if (Rules.COLS[i] == lanes) col += i;
             JSONArray d = notes.getJSONArray(diff);
@@ -104,8 +116,15 @@ final class Library {
             x.notes = ints(o.getJSONArray("notes"));
             x.rev = o.optInt("rev");
             if (!o.optString("part", "guitarra").equals("guitarra")) x.part = o.getString("part");
+            JSONObject more = o.optJSONObject("parts");
+            for (String k : Studio.PARTS) {
+                JSONObject y = k.equals(x.playing()) ? o : more == null ? null : more.optJSONObject(k);
+                if (y == null || y.optJSONArray("notes") == null || y.optJSONArray("notes").length() != 4) continue;
+                x.parts.put(k, y == o ? x.notes : ints(y.getJSONArray("notes")));
+                if (y != o && y.has("chart") && inside(root, y.getString("chart"))) x.files.put(k, y.getString("chart"));
+            }
             JSONObject own = root != null && root.equals(files.studio()) ? o.optJSONObject("lifts") : null;
-            String part = x.part.isEmpty() ? Studio.PARTS[0] : x.part;
+            String part = x.playing();
             JSONArray fit = own == null ? null : own.optJSONArray(part);
             if (fit != null && Studio.stem(root, x.id, part).isFile()) x.lift = new Lift(Studio.stem(root, x.id, part), fit.getDouble(0), fit.getDouble(1));
             boolean any = false;
@@ -129,14 +148,28 @@ final class Library {
     }
 
     Chart chart(Song s) throws IOException, JSONException {
-        return parse(new JSONObject(text(s.root == null ? files.asset(s.chart) : new FileInputStream(new File(s.root, s.chart)))));
+        Chart c = parse(new JSONObject(text(s.root == null ? files.asset(s.chart) : new FileInputStream(new File(s.root, s.chart)))));
+        if (s.part.isEmpty() || mine(s)) return c;          // no Estúdio, o arquivo já é o do instrumento em uso
+        if ((c.notes = c.all.get(s.part)) == null) throw new JSONException("sem notas de " + s.part);
+        return c;
+    }
+    /** Do Estúdio: quem troca o instrumento é Studio.use. */
+    boolean mine(Song s) { return files.studio().equals(s.root); }
+    /** Com as notas do baixo também, para a segunda pessoa do disco de PS1. */
+    Chart both(Song s) throws IOException, JSONException {
+        Chart c = chart(s);
+        String low = s.files.get("baixo");
+        if (low != null) c.all.put("baixo", new JSONObject(text(new FileInputStream(new File(s.root, low)))).getJSONArray("notes"));
+        return c;
     }
     static Chart parse(JSONObject o) throws JSONException {
         Chart c = new Chart();
         c.beats = ints(o.getJSONArray("beats"));
         c.bar = new boolean[c.beats.length];
         for (int b : ints(o.getJSONArray("bars"))) if (b >= 0 && b < c.bar.length) c.bar[b] = true;
-        c.notes = o.getJSONArray("notes");
+        c.all.put(Studio.PARTS[0], c.notes = o.getJSONArray("notes"));
+        JSONObject more = o.optJSONObject("parts");
+        for (String k : Studio.PARTS) if (more != null && more.optJSONObject(k) != null && more.optJSONObject(k).optJSONArray("notes") != null) c.all.put(k, more.getJSONObject(k).getJSONArray("notes"));
         JSONArray h = o.optJSONArray("chords"), s2 = o.optJSONArray("solos"), s3 = o.optJSONArray("vocals"), s4 = o.optJSONArray("voice"), s5 = o.optJSONArray("moves");
         if (h != null) {
             int[] ms = new int[h.length()];

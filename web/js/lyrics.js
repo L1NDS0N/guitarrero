@@ -40,7 +40,8 @@ export function parseLrc(text, shift = 0) {
 
 const norm = s => String(s).replace(/\(.*?\)|\[.*?\]/g, ' ').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-async function fetchLrc(api, song, seconds) {
+/** O .lrc do LRCLIB para esta música, ou '' se não houver. Sem rede, dá erro. */
+export async function fetchLrc(api, song, seconds) {
   const get = async (path, q) => {
     const r = await fetch(`${api}${path}?${new URLSearchParams(q)}`, { signal: AbortSignal.timeout(15000), referrerPolicy: 'no-referrer' });
     if (r.status === 400 || r.status === 404) return null;

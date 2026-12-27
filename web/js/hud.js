@@ -1,11 +1,13 @@
 // A HUD: boca de teatro com cortina, botija de moedas, balança com o galo e Seu Zé no trapézio (tools/hud_art.py). O que cada peça faz se decide em props.js.
 import { spr, glow, piece, bit, hudMarks, W, H, side, tall } from './art.js';
 import { face } from './perfil.js';
+import { dress } from './vida.js';
 import { chordAt, chordColor } from './chords.js';
 import { SP_MIN } from './game.js';
 import { burst, plate } from './ember.js';
 import { quiver } from './cue.js';
 import { Past, COLS } from './past.js';
+import { UPRIGHT } from './rival.js';
 import { Props, drop, FIRE, EMBER, COAL, WOOD, SING, OFFER, PULL } from './props.js';
 
 export const INK = ['40,230,80', '255,50,50', '255,220,40', '60,130,255', '255,145,30', '186,70,255'];
@@ -95,12 +97,12 @@ function fuse(c, now, len) {
   c.globalCompositeOperation = 'lighter'; glow(c, x + w, 14.5, 12, '255,150,50', 0.9); c.globalCompositeOperation = 'source-over';
 }
 
-/** Cinco medalhões: dois acordes que passaram, sem cor; o de agora, maior; os dois próximos. */
-export function medals(c, list, now, x, y) {
+/** Cinco medalhões: dois acordes que passaram, sem cor; o de agora, maior; os dois próximos. few: sem os que passaram. */
+export function medals(c, list, now, x, y, few) {
   const i = chordAt(list, now);
   [[-2, -46, 8.8, 0.7], [-1, -25.5, 8.8, 0.85], [0, 0, 12.6, 1], [1, 25.5, 8.8, 1], [2, 46, 8.8, 0.9]].forEach(([d, dx, r, a]) => {
     const h = list[i + d];
-    if (!h || (i < 0 && d < 1)) return;
+    if (!h || (i < 0 && d < 1) || few && d < 0) return;
     const rgb = `rgb(${chordColor(h[1])})`;
     c.globalAlpha = a;
     bit(c, d ? 'DISC' : 'DISC_ON', x + dx - r * 14 / 13, y - r * 14 / 13, r * 28 / 13, r * 28 / 13);
@@ -247,6 +249,7 @@ export function drawMate(c, p, mate, x, y, w) {
   bit(c, 'MATE', x, y, w, 52 * u);
   if (!mate.online) c.globalAlpha = 0.45;
   face(c, dressed ? mate.mask : mate.pic, x + 8 * u, y + 8 * u, 30 * u);
+  if (!dressed && mate.wear) dress(c, mate.pic, x + 8 * u, y + 8 * u, 30 * u, mate.wear);
   c.globalAlpha = 1;
   painted(c, name, x + 42 * u, y + 13 * u, fitted(c, name, 12 * u, (mate.talking ? 46 : 62) * u), dressed ? '#9fe06a' : mate.online ? '#ffe6b0' : '#a89a8a', 'left');
   if (mate.talking) for (let i = 0; i < 3; i++) { const h = (5 + 4 * Math.abs(Math.sin(performance.now() / 90 + i * 1.7))) * u; c.fillStyle = '#9fe06a'; c.fillRect(x + (91 + i * 5) * u, y + 13 * u - h / 2, 3 * u, h); }
@@ -255,6 +258,18 @@ export function drawMate(c, p, mate, x, y, w) {
   painted(c, s, x + 104 * u, y + 29 * u, fitted(c, s, 13 * u, 38 * u), '#ffe6b0', 'right');
   if (p.mode === 'dupla') { const t = `Dupla ${(p.score + mate.score).toLocaleString('pt-BR')}`; painted(c, t, x + 56 * u, y + 43 * u, fitted(c, t, 10.5 * u, 96 * u), '#ffd36a'); }
   else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x + 8 * u, y + 42 * u, 96 * u, 4 * u); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(x + 8 * u, y + 42 * u, 96 * u * mate.rock / 1000, 4 * u); }
+}
+
+/** O nome de cada um pendurado em cima do seu músico, com a cor da pessoa. Fica abaixo dos acordes e da letra. */
+export function drawNames(c, duo, tags, fall) {
+  const up = -(1 - soft(fall)) * 260, w = 74, h = w * 22 / 76;
+  tags.forEach(([at, top], k) => {
+    const x = Math.min(at, W + side() - 162 - w / 2), l = x - w / 2, y = Math.max(k ? 65 : 61, top - h - 2) + up;      // à direita fica o botão de memes
+    for (const q of [0.14, 0.86]) rope(c, l + w * q, 28, l + w * q, y + 3);
+    bit(c, 'SCORE', l, y, w, h);
+    painted(c, duo.who[k].name, x, y + w * 0.13, fitted(c, duo.who[k].name, 13, w * 0.86), '#ffecc4');
+    c.fillStyle = duo.hues[k]; c.fillRect(l + 5, y + h - 4.5, w - 10, 2.5);
+  });
 }
 
 /** Placar da turma (mais de duas pessoas): no duelo, todos em ordem; com a turma junta, a soma e os outros. */
@@ -286,6 +301,8 @@ export const ZE = 0.2585, SCALE = 0.257, JAR = 0.271;
 export const DALE_X = 36, DALE_Y = 392;                     // em pé, a plaquinha da garrafa desce para perto do polegar: a contar da direita e de baixo
 /** Há garrafa ou feitiço para soltar. */
 export const ready = p => (p.mode === 'duelo' ? p.powers.length > 0 : p.sp >= SP_MIN && !p.spOn);
+/** O alto da placa da outra pessoa: em pé, embaixo da letra e dos recados. */
+export const mateY = few => tall() ? 275 : few ? 178 : 122;
 /** few: a esteira larga toma os cantos de baixo, e as peças sobem, menores. fall: 0 as peças estão fora da tela, 1 no lugar; open: 0 cortina fechada, 1 aberta. */
 export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = false, few = false) {
   const x0 = -side(), x1 = W + side(), up = -(1 - soft(fall)) * 260, low = few ? up : (1 - soft(fall)) * 130, w = openWidth();
@@ -306,9 +323,14 @@ export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = fal
       drawZe(c, p, x1 - 140, 17.5 + up, ZE, now);
       if (use) { plate(c, x1 - 107, 176 + up, 54, now, still); bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
     }
-    const my = (tall() ? 275 : few ? 178 : 122) + up;       // em pé, embaixo da letra e dos recados
-    if (mate?.crowd) drawCrowd(c, p, mate, x0 + 5, my, 100);
-    else if (mate) drawMate(c, p, mate, x0 + 5, my, 100);
+    const my = mateY(few);
+    if (mate?.crowd) drawCrowd(c, p, mate, x0 + 5, my + up, 100);
+    else if (mate) {
+      const v = mate.rival?.on && mate.rival, [x, y] = v ? v.plate(x0 + 5, my) : [x0 + 5, my];
+      if (v?.spot) for (const k of [16, 84]) rope(c, x + k, 28, x + k, y + 4 + up);      // ao lado, a placa pende da verga
+      if (v && (!tall() || H > UPRIGHT)) v.draw(c, x, y + up, (1 - soft(fall)) * 130, c.canvas.height / H, performance.now());      // em pé numa tela curta, a esteira tomaria o lugar
+      drawMate(c, p, mate, x, y + up, 100);
+    }
   }
   if (open < 1) shut(c, open);
   lintel(c);

@@ -105,7 +105,7 @@ versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam
 Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
 
 **Direto nos pinos:** o jogo abre deitado. Quem liga "Tela em pé", em **Opções**, joga com o celular em pé e sem botões: a esteira enche a tela, e o dedo aperta o próprio pino. Deitado, a opção
-"Tocar nos pinos" faz o mesmo. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
+"Tocar nos pinos" leva a esteira de uma beira da tela à outra, com os pinos ao alcance dos polegares. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
 Na web é igual, com o celular em pé na mão.
 
 ### Tocar com a mão

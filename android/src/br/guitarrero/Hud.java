@@ -45,12 +45,25 @@ final class Hud {
         a.image(cloth, 0, 0, w, H - 28, (int) (255 * a.fade));
         a.c.restore();
     }
+    boolean wide;                                           // tocando nos pinos, deitado: a esteira vai de beira a beira e passa na frente das cortinas
+    private final android.graphics.Path front = new android.graphics.Path();
+    /** k: quanto a esteira larga já está na frente delas; 1 com as cortinas abertas. */
+    private void curtains(float w, float k) {
+        a.c.save();
+        if (wide && k > 0) {                                // a linha é a do trilho, de cada beira até o fundo
+            float y = (1 - k) * 280;
+            front.reset(); front.moveTo(0, 0); front.lineTo(vw, 0); front.lineTo(vw, 288 + y); front.lineTo(vw / 2, 85 + y); front.lineTo(0, 288 + y); front.close();
+            a.c.clipPath(front);
+        }
+        for (int s = 0; s < 2; s++) curtain(s == 1, w);
+        a.c.restore();
+    }
     /** Sem faixa vazia ao lado, a cortina encolhe até a franja. */
     private float openWidth() { return clamp((vw - 640) / 2, 14, 66); }
     /** Cortina correndo: 0 fechada, 1 aberta. */
     void shut(float open) {
         float w = openWidth(), all = vw / 2 * 1.17f;
-        for (int s = 0; s < 2; s++) curtain(s == 1, all + (w - all) * open);
+        curtains(all + (w - all) * open, clamp(open * 5 - 4, 0, 1));
     }
     private void lintel() { for (float x = vw / 2 - 320 - (float) Math.ceil((vw - 640) / 192 + 0.5) * 96; x < vw; x += 96) if (x > -97) a.bit("LINTEL", x, 0, 96.3f, 31); }
     private void frame() {                                  // as pontas da moldura ficam; o meio estica
@@ -278,13 +291,17 @@ final class Hud {
     private static int out(Board.Mate q) { return q.how == 4 ? 2 : q.how == 2 ? 1 : 0; }
     private void crowd(Rules p, Board.Mate m, float x, float y, float w) {
         java.util.List<Board.Mate> l = rows(p, m);
+        if (wide && l.size() > 4) { crowd(p, m, l.subList(0, 4), 0, x, y, w); crowd(p, m, l.subList(4, l.size()), 4, vw - x - w, y, w); }      // metade de cada lado, fora da esteira larga
+        else crowd(p, m, l, 0, x, y, w);
+    }
+    private void crowd(Rules p, Board.Mate m, java.util.List<Board.Mate> l, int from, float x, float y, float w) {
         a.rect(x, y, w, l.size() * ROW_H + 3, 0xb81c0e08);
         for (int i = 0; i < l.size(); i++) {
             Board.Mate q = l.get(i);
             float at = y + 1.5f + (i + 0.5f) * ROW_H;
-            boolean total = p.team && i == 0, gone = out(q) > 0 || q.how == 1;
+            boolean total = p.team && from + i == 0, gone = out(q) > 0 || q.how == 1;
             if (q == m.crowd[m.you]) a.rect(x, at - ROW_H / 2, w, ROW_H, 0x47e8b83a);
-            if (!p.team) a.painted("" + (i + 1), x + 7, at, 9, 10, 0xffffd8a0, 0, false);
+            if (!p.team) a.painted("" + (from + i + 1), x + 7, at, 9, 10, 0xffffd8a0, 0, false);
             if (!total) a.face(q.pic, x + 13, at - 6.5f, 13);
             a.painted(q.name, x + (total ? 5 : 29), at, 9.5f, total ? 32 : 34, total ? 0xffffd36a : gone ? 0xffa89a8a : 0xffffe6b0, -1, false);
             a.painted(q.how == 1 ? "caiu" : q.how == 2 ? "apagou" : q.how == 4 ? "saiu" : String.format(BR, "%,d", q.score), x + w - 4, at, 9.5f, total ? 56 : 31, total ? 0xffffd36a : gone ? 0xffe0705a : 0xffffecc4, 1, false);
@@ -299,7 +316,7 @@ final class Hud {
     void draw(Rules p, double now, int len, Board.Mate mate, boolean bar, boolean thumbs, boolean pins, float fall, float open, long t) {
         float up = -(1 - soft(fall)) * 260, low = thumbs ? up : (1 - soft(fall)) * 130, w = openWidth();
         float pull = p.rock < 333 || props.drape > 0.02 ? w + (Math.min(w + 46, vw * 0.16f) - w) * soft(props.drape) : w;
-        if (open >= 1) for (int s = 0; s < 2; s++) curtain(s == 1, pull);
+        if (open >= 1) curtains(pull, 1);
         if (fall > 0) {
             float wheel = thumbs ? 50 : 58, wx = 5, row = thumbs ? 80 : 90, rw = wheel - 1;
             rope(wx + wheel * 0.27f, 20, wx + wheel * 0.27f, row + 10 + up, 1.6f); rope(wx + wheel * 0.73f, 20, wx + wheel * 0.73f, row + 10 + up, 1.6f);

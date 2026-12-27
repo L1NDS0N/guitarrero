@@ -53,6 +53,17 @@ export function curtain(c, s, w) {
   c.drawImage(drape, 0, 0, w, H - 28);
   c.restore();
 }
+let wide = false;
+/** Tocando nos pinos, deitado, a esteira vai de beira a beira e passa na frente das cortinas. */
+export const setWide = on => { wide = on; };
+/** k: quanto a esteira larga já está na frente delas; 1 com as cortinas abertas. */
+function curtains(c, w, k) {
+  const x0 = -side(), x1 = W + side(), y = (1 - k) * 280;
+  c.save();
+  if (wide && k > 0) { c.beginPath(); c.moveTo(x0, 0); c.lineTo(x1, 0); c.lineTo(x1, 288 + y); c.lineTo(W / 2, 85 + y); c.lineTo(x0, 288 + y); c.clip(); }      // a linha é a do trilho, de cada beira até o fundo
+  for (const s of [LEFT, RIGHT]) curtain(c, s, w);
+  c.restore();
+}
 /** Sem faixa vazia ao lado, a cortina encolhe até a franja. */
 export const openWidth = () => clamp(side(), 14, 66);
 
@@ -265,13 +276,13 @@ export function crowdRows(p, mate) {
   const out = q => q.how === 4 ? 2 : +(q.how === 2);
   return all.sort((a, b) => out(a) - out(b) || b.score - a.score);
 }
-function drawCrowd(c, p, mate, x, y, w) {
-  const l = crowdRows(p, mate);
+function drawCrowd(c, p, mate, x, y, w, l = crowdRows(p, mate), from = 0) {
+  if (wide && l.length > 4 && !from) { drawCrowd(c, p, mate, W + side() - 5 - w, y, w, l.slice(4), 4); l = l.slice(0, 4); }      // metade de cada lado, fora da esteira larga
   c.fillStyle = 'rgba(28,14,8,.72)'; c.fillRect(x, y, w, l.length * ROW_H + 3);
   l.forEach((q, i) => {
     const m = y + 1.5 + (i + 0.5) * ROW_H, gone = q.how === 1 || q.how === 2 || q.how === 4;
     if (q.me) { c.fillStyle = 'rgba(232,184,58,.28)'; c.fillRect(x, m - ROW_H / 2, w, ROW_H); }
-    if (p.mode === 'duelo') painted(c, `${i + 1}`, x + 7, m, 9, '#ffd8a0');
+    if (p.mode === 'duelo') painted(c, `${from + i + 1}`, x + 7, m, 9, '#ffd8a0');
     if (!q.total) { c.globalAlpha = gone ? 0.45 : 1; face(c, q.pic, x + 13, m - 6.5, 13); c.globalAlpha = 1; }
     const s = q.how === 1 ? 'caiu' : q.how === 2 ? 'apagou' : q.how === 4 ? 'saiu' : q.score.toLocaleString('pt-BR');
     painted(c, q.name, x + (q.total ? 5 : 29), m, fitted(c, q.name, 9.5, q.total ? 32 : 34), q.total ? '#ffd36a' : gone ? '#a89a8a' : '#ffe6b0', 'left');
@@ -290,7 +301,7 @@ export const ready = p => (p.mode === 'duelo' ? p.powers.length > 0 : p.sp >= SP
 export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = false, few = false) {
   const x0 = -side(), x1 = W + side(), up = -(1 - soft(fall)) * 260, low = few ? up : (1 - soft(fall)) * 130, w = openWidth();
   const pull = w + (Math.min(w + 46, W * 0.16) - w) * soft(props.drape) * +(p.rock < 333 || props.drape > 0.02);
-  if (open >= 1) for (const s of [LEFT, RIGHT]) curtain(c, s, pull);
+  if (open >= 1) curtains(c, pull, 1);
   if (fall > 0) {
     const wheel = few ? 50 : 58, row = few ? 80 : 90, use = p.sp >= SP_MIN && !p.spOn && now % 900 < 600, near = tall() && ready(p);
     for (const x of [0.27, 0.73]) rope(c, x0 + 5 + wheel * x, 20, x0 + 5 + wheel * x, row + 10 + up);
@@ -317,5 +328,5 @@ export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = fal
 /** Cortina correndo: 0 fechada, 1 aberta. */
 export function shut(c, open) {
   const w = openWidth(), all = (W / 2 + side()) * 1.17;
-  for (const s of [LEFT, RIGHT]) curtain(c, s, all + (w - all) * open);
+  curtains(c, all + (w - all) * open, clamp(open * 5 - 4, 0, 1));
 }

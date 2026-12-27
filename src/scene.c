@@ -327,7 +327,8 @@ static struct { int kind, t, wait, next, pair; } act = {-1, 0, 240, 0, 0};
 enum { T_SIM, T_NAO_CEU, T_NAO_CHAO, T_PULO, T_CHAMA, T_CEU, T_ABRE, T_FOLE, T_CIGARRO, T_PEDRA, NTIC };
 static const int16_t tic_len[NTIC] = {200, 250, 230, 120, 180, 220, 240, 300, 340, 160};
 static struct { int who, kind, t, wait, last, pace, frac; } tic[2];   // 0 = cantor, 1 = os outros
-static int loose, loose_t, turns;      // cantor sem o violão (0..4096), quando pode largar e por quantos trejeitos
+static int loose, fry;                 // 0..4096: o cantor largou o violão, no solo vocal; ou está fritando nele, no solo de guitarra
+static const int16_t toward[8] = {0, 560, -90, 520, 40, 480, 420, 150};   // para onde cada um vira a cabeça para ver o cantor
 
 static struct {                    // pose do ator neste quadro
 	int x, z, yaw;                 // passeio, somado à posição de sempre
@@ -376,22 +377,20 @@ static int sings(int i) {
 static void tic_step(void) {
 	static const uint8_t who[] = {1, 3, 4, 2, 5, 1, 6, 4, 7}, bound[] = {T_SIM, T_NAO_CEU, T_NAO_CHAO, T_PULO, T_SIM, T_CHAMA}, unbound[] = {T_ABRE, T_FOLE, T_CEU, T_CHAMA, T_NAO_CEU, T_ABRE};
 	static int turn;
+	int able = S->playing && !S->dead && !S->scared && act.kind != GOLE_GUITARRA;
+	fry = clampi(fry + (S->solo && able ? 110 : -110) * frame_dt, 0, 4096);
+	loose = clampi(loose + (S->lead && !S->solo && !fry && !S->split && able ? 90 : -90) * frame_dt, 0, 4096);
 	if (S->dead || S->scared || S->split || !S->playing) {
-		tic[0].kind = tic[1].kind = -1; tic[0].wait = 100; tic[1].wait = 160; turns = loose = 0; loose_t = 900;
+		tic[0].kind = tic[1].kind = -1; tic[0].wait = 160; tic[1].wait = 240;
 		return;
 	}
-	loose_t -= frame_dt;
-	if (S->solo || S->star) turns = 0;                 // o solo é no violão
-	else if (loose_t <= 0 && S->sing && act.kind != GOLE_GUITARRA) { turns = 4; loose_t = 2700; }
-	loose = clampi(loose + (turns ? 90 : -90) * frame_dt, 0, 4096);
 	for (int i = 0; i < 2; i++) {
 		if (tic[i].kind >= 0) {
 			tic[i].frac += frame_dt * tic[i].pace;  // cada vez num andamento, de 78% a 112%
 			tic[i].t += tic[i].frac >> 6; tic[i].frac &= 63;
 			if (tic[i].t < tic_len[tic[i].kind]) continue;
-			tic[i].kind = -1; tic[i].wait = (i ? 50 : 70) + rnd() % 90;
-			if (!i && turns) turns--;
-		} else if ((tic[i].wait -= frame_dt) <= 0 && (i ? act.kind < 0 : act.kind != GOLE_GUITARRA && (loose == 0 || loose == 4096))) {
+			tic[i].kind = -1; tic[i].wait = (loose ? 30 : i ? 140 : 170) + rnd() % 160;
+		} else if ((tic[i].wait -= frame_dt) <= 0 && !fry && (i ? act.kind < 0 && !loose : act.kind != GOLE_GUITARRA && (loose == 0 || loose == 4096))) {
 			int w = i ? who[turn % sizeof(who)] : 0, k;
 			if (i) {                           // 9 pessoas na fila por 10 gestos: todo par aparece, sem repetir
 				k = turn++ * 7 % NTIC;
@@ -403,7 +402,7 @@ static void tic_step(void) {
 }
 
 static void tic_pose(int kind, int t, int side) {
-	int len = tic_len[kind], u = rise(t, len, 46), w = tug(t * 78);
+	int len = tic_len[kind], u = rise(t, len, 46), w = tug(S->beat);   // o gesto vai no passo da música
 	switch (kind) {
 	case T_SIM:      P.look += -side * (520 * u >> 12); P.nod += (w * 330 >> 12) * u >> 12; break;   // olha o colega: "isso mesmo"
 	case T_NAO_CEU:  P.nod += 560 * u >> 12; P.look += (w * 330 >> 12) * u >> 12; break;
@@ -425,11 +424,11 @@ static void tic_pose(int kind, int t, int side) {
 
 static void act_step(void) {
 	if (S->dead || S->scared || S->split) { act.kind = -1; act.wait = 180; return; }
-	if (act.kind < 0 && (pets_omen() || pets_tug())) return;
+	if (act.kind < 0 && (pets_omen() || pets_tug() || S->solo || S->lead)) return;   // nos solos, ninguém começa outra conversa
 	if (act.kind < 0) {
 		if (tic[1].kind >= 0 || (act.next == GOLE_GUITARRA && (loose || tic[0].kind >= 0))) { act.wait -= act.wait > frame_dt ? frame_dt : 0; return; }
 		if ((act.wait -= frame_dt) <= 0) { act.kind = act.next; act.t = 0; act.next = (act.next + 1) % NACT; act.pair += !act.next; }
-	} else if ((act.t += frame_dt) >= act_len[act.kind]) { act.kind = -1; act.wait = 200 + rnd() % 160; }
+	} else if ((act.t += frame_dt) >= act_len[act.kind]) { act.kind = -1; act.wait = 400 + rnd() % 300; }
 }
 
 // Pulinho: a corda levanta o corpo, os dois pés saem do chão, um vai à frente do outro, e o corpo desce com um tombinho
@@ -465,7 +464,8 @@ static void act_pose(int i);
 static void pose(int i, int inst, int ph) {
 	// swing, joelho, giro, cabeça: cada um dança do seu jeito
 	static const int16_t feel[8][4] = {{11, 9, 130, 200}, {9, 7, 90, 260}, {15, 12, 170, 160}, {17, 9, 210, 150}, {13, 13, 120, 220}, {20, 10, 260, 120}, {13, 7, 150, 130}, {22, 16, 240, 280}};
-	int e = S->playing ? 2300 + S->mult * 450 + (S->star ? 900 : 0) : 1300;
+	int e = S->playing ? 1700 + S->mult * 250 + (S->star ? 700 : 0) : 1300;
+	if (i) e -= e * (fry / 3 + loose * 2 / 3) >> 12;   // nos solos os outros se aquietam
 	int q = S->playing ? ph : tm * 34 + i * 900, half = tug(q / 2), full = tug(q);
 	const int16_t *f = feel[i & 7];
 	__builtin_memset(&P, 0, sizeof(P));
@@ -480,13 +480,27 @@ static void pose(int i, int inst, int ph) {
 	if (S->playing) {                          // na batida a corda levanta o corpo, que cai e dobra o joelho; um pé sobe mais
 		int u = q & 4095, b = q >> 12, up = u < 1700 ? isin(u * 2048 / 1700) : 0;
 		if (u >= 1700 && u < 2700) P.dip += isin((u - 1700) * 2) * f[1] >> 12;
+		up = up * e / 3400;
 		P.hop = ((b ^ i) & 1 ? up * 5 : up * (6 + f[1])) >> 12;
 		P.slack = u > 900 && u < 2300 ? isin((u - 900) * 3 / 2) : 0;
 		if (b & 1) P.footr = up * f[1] >> 11; else P.footl = up * f[1] >> 11;
 	}
-	if (S->sing && S->playing && sings(i))
+	if (S->playing && (loose > 2000 ? !i : S->sing && sings(i)))
 		P.mouth = clampi(1700 + tug(q * 2 + i * 200) + isin(q * 3) / 4, 0, 4096);
-	if (S->solo && i == 0) { P.nod -= 420; P.z = 60; P.dip += 8; }
+	if (fry && !i) {                           // frita: ora olha a mão no braço do violão, ora joga a cabeça para trás; joelho dobrado, um pé à frente
+		int up = (4096 + tug(S->beat / 8 + 3000)) >> 1;
+		P.nod += ((up * 1000 >> 12) - 460) * fry >> 12; P.look -= ((4096 - up) * 420 >> 12) * fry >> 12;
+		P.nod += (tug(S->beat) * 240 >> 12) * fry >> 12; P.dip += (16 + (tug(S->beat - 400) * 9 >> 12)) * fry >> 12; P.stride = 34 * fry >> 12; P.twist += (tug(S->beat / 4) * 130 >> 12) * fry >> 12;
+		P.hop = P.hop * (4096 - fry) >> 12; P.x = 60 * fry >> 12; P.z = -70 * fry >> 12;
+	} else if (i) P.look += toward[i] * (fry > loose ? fry : loose) >> 12;
+	if (loose && i) {                          // a turma para e balança junta, de braço para cima; zabumba e sanfona ficam só no embalo
+		int w = isin(S->beat / 2);
+		P.shift += (w * 30 >> 12) * loose >> 12;
+		if (i != 2 && i != 3 && loose > 1500) {
+			P.arm = 4096; P.both = i == 5 || i == 6 ? 4096 : 0;
+			P.el = (P3) {-128 + (w * 12 >> 12), -340, -30}; P.hl = (P3) {-146 + (w * (P.both ? 20 : 52) >> 12), -452 + (w * w >> 20), -48};
+		}
+	}
 	for (int j = 0; j < 2; j++) if (tic[j].kind >= 0 && tic[j].who == i) tic_pose(tic[j].kind, tic[j].t, i == 0 || i == 2 || i == 4 || i == 7 ? 1 : -1);
 	act_pose(i);
 	int t = pets_omen();
@@ -726,13 +740,14 @@ static void axe(const Actor *a, int kx, int mid, int tilt, int dz, int bias) {
 // Microfone de pedestal: é por ele que se sabe quem é o cantor
 static void mic(void) {
 	DVECTOR q[4];
-	av(36, -276, -128, &q[0]); av(41, -276, -128, &q[1]); av(36, 0, -128, &q[2]);
-	if (av(41, 0, -128, &q[3]) <= NEAR) return;
-	quad_f(A.d - 8, q, lit(RGB(90, 92, 100), 2600, 900), 0);
+	int x = 36 + (fry * 74 >> 12), z = -128 + (fry * 190 >> 12), over = fry > 2700 ? -11 : 0;   // no solo ele passa à frente do pedestal
+	av(x, -276, z, &q[0]); av(x + 5, -276, z, &q[1]); av(x, 0, z, &q[2]);
+	if (av(x + 5, 0, z, &q[3]) <= NEAR) return;
+	quad_f(A.d - 8 - over, q, lit(RGB(90, 92, 100), 2600, 900), 0);
 	skin_tex = -1;
-	box(39, -3, -128, 26, 4, 26, 50, RGB(50, 50, 56), -7);
-	box(34, -284, -118, 7, 9, 12, 64, RGB(60, 60, 68), -8);
-	box(30, -296, -108, 11, 11, 11, 50, RGB(176, 178, 190), -9);
+	box(x + 3, -3, z, 26, 4, 26, 50, RGB(50, 50, 56), -7 - over);
+	box(x - 2, -284, z + 10, 7, 9, 12, 64, RGB(60, 60, 68), -8 - over);
+	box(x - 6, -296, z + 20, 11, 11, 11, 50, RGB(176, 178, 190), -9 - over);
 }
 
 // zabumba a tiracolo
@@ -760,7 +775,7 @@ static void zabumba(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
 	av(-82, mid + 82, -113, &q[2]); sz = av(82, mid + 82, -113, &q[3]);
 	if (sz > NEAR)
 		spr_quad(A.d - 4, SPR_DRUM, q, lit(RGB(146, 140, 132), 3500 * A.k >> 12, 900), 0);
-	int hit = S->playing ? (tug(ph + 250) > 0 ? tug(ph + 250) * 60 >> 12 : 0) : 20;
+	int hit = S->playing ? (tug(ph + 250) > 0 ? tug(ph + 250) * (60 - loose / 100) >> 12 : 0) : 20;
 	P3 el = {-104, mid - 40 - (S->playing && tug(ph - 150) > 0 ? 12 : 0), -50}, hl = {-70, mid - 30 - hit, -124};
 	P3 er = {104, mid - 40, -50}, hr = {58, mid - 76 + hit / 2, -128};
 	if (fall) arms(&el, &hl, &er, &hr, sh);
@@ -810,7 +825,7 @@ static void sanfona(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
 
 // triângulo: uma mão segura, a outra malha o ferro
 static void triangulo(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
-	int hit = S->playing ? tug(ph * 4) * 16 >> 12 : 14;
+	int hit = S->playing && !P.arm ? tug(ph * 4) * 16 >> 12 : 14;
 	int swing = S->playing ? isin(ph * 2) * 5 >> 12 : 0, ty = sh + 26;
 	DVECTOR q[4];
 	av(14 + swing, ty - 4, -100, &q[0]);  av(134 + swing, ty - 4, -100, &q[1]);
@@ -938,6 +953,8 @@ static void actor(const Actor *a, int idx) {
 	DVECTOR o;
 	A.d = depth(project(A.x, -200, A.z, &o));
 	A.k = 1500 + light_at(A.x, A.z) + fire_lvl / 4;
+	int spot = fry > loose ? fry : loose;
+	A.k += idx ? -(A.k * spot / 11000) : 500 * spot >> 12;   // no solo a luz é dele
 	if (S->dead) A.k = 700;
 	A.side = a->x < 0 ? -1100 : 1100;          // fogueira à direita/esquerda do ator
 	actor_matrix();
@@ -994,13 +1011,14 @@ static void actor(const Actor *a, int idx) {
 
 	// braços e instrumento
 	P3 sl = {-66, sh + 14, 0}, sr = {66, sh + 14, 0};
-	int strum = S->playing && !P.sip ? tug(ph * 2) * 24 >> 12 : 0;
+	int strum = S->playing && !P.sip ? tug(ph * 2) * 24 >> 12 : 0, fast = idx ? 0 : fry;
+	strum += ((isin(ph * 12) * 16 >> 12) - strum) * fast >> 12;
 	if (a->inst >= 0) {
-		int mid = (hip + sh) / 2 + 22, tilt = 330 + (tug(ph / 2) * 40 >> 12);
+		int mid = (hip + sh) / 2 + 22 - (fast * 20 >> 12), tilt = 330 + (tug(ph / 2) * 40 >> 12) + (fast * (150 + (tug(S->beat / 8 + 3000) * 140 >> 12)) >> 12);
 		int k = idx ? 0 : loose;               // tirando o violão, os braços vão com ele até o chão
 		if (k < 4096) axe(a, -92 * k >> 12, mid + ((-104 - mid) * k >> 12), tilt + ((930 - tilt) * k >> 12), 96 * k >> 12, k > 2000 ? 3 : -5);
 		// A mão da batida vai por cima da caixa; a outra vem por trás do braço e fecha os dedos na frente
-		int fret = 92 + (tug(ph / 2 - 300) * 16 >> 12), hit = !(P.sip | P.arm | P.elb | k), grip = !(P.both | P.elb2 | k);
+		int fret = 92 + (tug(ph / 2 - 300) * 16 >> 12) + (((tug(ph) * 34 >> 12) + (isin(ph * 8) * 9 >> 12)) * fast >> 12), hit = !(P.sip | P.arm | P.elb | k), grip = !(P.both | P.elb2 | k);
 		P3 el = {-108, mid - 46, -46}, hl = on(-30, strum * 2 / 3, -74);
 		P3 er = {110, mid + 34, -30}, hr = on(fret, 12, -52);
 		if (k) {                               // só no microfone: mãos perto do pedestal, no balanço
@@ -1016,6 +1034,11 @@ static void actor(const Actor *a, int idx) {
 		limb(er, hr, 14, a->skin, grip && near ? -4 : -6);
 		if (grip && near) { hr = on(fret - 16, -15, -68); fingers(hr, on(fret - 18, 13, -68), 10 * neck_at.c >> 12, -10 * neck_at.s >> 12, a->skin); }
 		if (WIDE && hit) fingers((P3) {hl.x + 2, hl.y - 12, -78}, (P3) {hl.x + 24, hl.y - 6, -78}, 0, 8, a->skin);
+		if (fast > 2000 && (ph * 8 & 4095) < 1400) {   // faísca nas cordas
+			DVECTOR o;
+			P3 v = on(fret, -8 + (ph >> 9 & 15), -60);
+			if (av(v.x, v.y, v.z, &o) > NEAR) spr_draw(A.d - 8, SPR_SPARK, o.vx - PX(9), o.vy - PX(6), PX(18), PX(12), rgb_scale(tint, 3400), F_ADD);
+		}
 		hold[0] = hl; hold[1] = hr;
 	} else if (a->inst == -2)
 		zabumba(a, hip, sh, ph, sl, sr);
@@ -1136,8 +1159,8 @@ void scene_reset(int zoom) {
 	star_mix = reveal = 0;
 	boo = 9999; hush = 0;
 	act.kind = tic[0].kind = tic[1].kind = -1;
-	act.wait = 240; tic[0].wait = 100; tic[1].wait = 160;
-	loose = turns = 0; loose_t = 900;
+	act.wait = 240; tic[0].wait = 160; tic[1].wait = 240;
+	loose = fry = 0;
 	__builtin_memset(hang, 0, sizeof(hang));
 	pets_reset();
 	legends_reset();
@@ -1164,7 +1187,7 @@ void scene_draw(const SceneState *s) {
 	fire_lvl = ease(fire_lvl, to, to < fire_lvl ? 4 : 5);
 	fall = ease(fall, s->dead && !s->split ? 4096 : 0, 4);
 	star_mix = ease(star_mix, s->star ? 4096 : 0, 3);
-	int rv = s->star ? 4096 : s->solo ? 3400 : s->haunt ? 2400 : (clampi(s->mult, 1, 4) - 1) * 1300;
+	int rv = s->star ? 4096 : s->solo ? 3400 : s->lead ? 600 : s->haunt ? 2400 : (clampi(s->mult, 1, 4) - 1) * 1300;
 	reveal   = ease(reveal, rv, 5);
 	zoom_cur = ease(zoom_cur, s->zoom, 5);
 	flick = 3700 + ((isin(tm * 170) + isin(tm * 283) + isin(tm * 97)) * 260 >> 12);

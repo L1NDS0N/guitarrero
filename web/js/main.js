@@ -6,7 +6,7 @@ import { Pace, LEVELS, MENU, WAIT, FLOW, PLAZA } from './pace.js';
 import { Duo } from './duo.js';
 import { Folk } from './folk.js';
 import { ahead, drawBoard, drawHud, laneAt, starAt, pins, place, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, shift, span } from './view.js';
-import { Moons, FULL } from './moons.js';
+import { Moons, HALF } from './moons.js';
 import { aim as aimed } from './thumbs.js';
 import { still } from './moonview.js';
 import { LANES, Play } from './game.js';
@@ -652,7 +652,7 @@ function frame(t) {
     moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
     play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
     const lua = moons.near(now);
-    if (lua & ~told) { told |= lua; say(moons.touch ? lua === FULL ? 'Lua inteira: aperte e dê a volta toda!' : 'Meia-lua: aperte e dê meia volta!' : 'Gire o manche com a lua!', performance.now()); }
+    if (lua & ~told) { told |= lua; say(moons.touch ? lua === HALF ? 'Meia-lua: aperte e dê meia volta!' : 'Lua inteira: aperte e dê a volta toda!' : 'Gire o manche com a lua!', performance.now()); }
     if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; say(HOW[play.glide.tie ?? 0], performance.now()); }
     snd.wide(play.spOn && opt.wide);
     const beat = beatOf(now), bi = chart.sceneI;

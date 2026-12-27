@@ -30,8 +30,8 @@ final class Tape {
     private double at = -1e9, mark = -1e9;
     private long rock = -1;
 
-    /** off: com outra gravação, quanto a daqui está deslocada; touch, split, easy, moons: o que Thumbs e Moons fizeram com as notas. */
-    Tape(int off, boolean touch, boolean split, boolean easy, boolean moons, boolean pins) { this.off = off; k = touch ? 1 | (split ? 2 : 0) | (easy ? 4 : 0) | (moons ? 8 : 0) | (pins ? 16 : 0) : 0; }
+    /** off: com outra gravação, quanto a daqui está deslocada; k: o que a tela fez com as notas (Thumbs.dress). */
+    Tape(int off, int k) { this.off = off; this.k = k; }
     int count() { return l.n / 3; }
 
     void add(double now, int kind, long v) {

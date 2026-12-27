@@ -5,7 +5,7 @@ import java.util.List;
 
 /** Manobras do manche (#22): puxada, fole, empurrão e, no Expert, abre o fole. Só com um controle de manche em uso.
  *  Errar só perde o bônus: nem a nota nem a sequência mudam. Valer enche um pouco a garrafa, por qualquer um dos manches (Rules.trick).
- *  Igual a web/js/moves.js, conferido por tests/moves_test.mjs. */
+ *  Igual a web/js/tricks.js, conferido por tests/moves_test.mjs. */
 final class Moves {
     static final int LEAN = 1, PUMP = 2, FLICK = 3, WIDE = 4;               // puxada, fole, empurrão, abre o fole
     static final int SHOW = 900;                            // ms antes da nota em que o aviso ao lado da esteira aparece
@@ -85,8 +85,8 @@ final class Moves {
     private int side, swings;
     private final boolean[] free = {false, false};
 
-    /** moons: as luas da mesma partida. */
-    Moves(Moons moons, int[] beats, boolean[] bar, int lanes, int diff) { notes = moons.notes; list = pick(notes, beats, bar, lanes, diff, moons.list); }
+    /** moons: as luas da mesma partida, que podem estar desligadas; a manobra fica longe delas. */
+    Moves(Rules.Note[] notes, Moons moons, int[] beats, boolean[] bar, int lanes, int diff) { this.notes = notes; list = pick(notes, beats, bar, lanes, diff, moons.list); }
 
     private void clear() { at = part = side = swings = 0; free[0] = free[1] = false; }
     Move next() { return on && i < list.size() ? list.get(i) : null; }

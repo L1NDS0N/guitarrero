@@ -26,7 +26,7 @@ final class MovesCheck {
             Rules.Note[] notes = new Rules.Note[l.length()];
             for (int i = 0; i < notes.length; i++) { JSONArray n = l.getJSONArray(i); notes[i] = new Rules.Note(n.getInt(0), n.getInt(1), n.getInt(2), n.getInt(3)); }
             Rules p = new Rules(notes, diff, lanes, false, null, CrowdCheck.QUIET);
-            Moves m = new Moves(new Moons(notes, beats, bar, lanes), beats, bar, lanes, diff);
+            Moves m = new Moves(notes, new Moons(notes, beats, bar, lanes, null), beats, bar, lanes, diff);
             JSONArray list = new JSONArray();
             for (Moves.Move x : m.list) list.put(new JSONArray(new int[] {x.n.ms, x.kind, x.dir, (int) Math.round(x.beat * 100)}));
             must(list.toString().equals(o.getJSONArray("list").toString()), "manobras do roteiro " + s + ": " + list + " x " + o.getJSONArray("list"));

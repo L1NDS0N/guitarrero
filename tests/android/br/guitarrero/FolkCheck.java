@@ -70,7 +70,7 @@ final class FolkCheck {
             Check.must(p.g.folk.box(1)[3] > tall * 1.2f, "o segundo toque não chamou a câmera");
             for (int i = 0; i < 700; i++) p.step(16);
             Check.must(p.g.folk.lit < 0 && p.g.folk.box(1)[3] < tall * 1.1f, "o nome ou a câmera não voltou");
-            p.tap(vw / 2 - 60, 230);
+            p.tap(vw / 2 - 60, 275);
             Check.must(p.g.folk.lit < 0, "tocou através do menu");
 
             p.g.key(Game.Key.DOWN); p.step(16); p.g.focus = 0;                                       // controle: da lista para a esquerda, o quintal

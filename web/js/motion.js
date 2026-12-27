@@ -9,7 +9,7 @@ export class Motion {
   tilt = new Tilt();
   by; held = false;                                          // by: o comando que o aviso da garrafa mostra (cue.js); held: há nota longa na mão
   said = ''; changed = () => {};                              // recado para Opções; quem redesenha a tela
-  #at = -1e9; #on = false; #allowed = !asks;
+  #at = -1e9; #on = false; #lent = false; #allowed = !asks;
 
   /** opt.shake: 0 desligado a 3 com força. No iPhone começa desligado: ligar em Opções é o toque que pede a permissão. */
   constructor(input, opt, store, touch) {
@@ -27,7 +27,16 @@ export class Motion {
   #arrow(e, down) { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.code]; if (d) this.tilt.arrow(d, down); return !!d; }
   /** Opções ao padrão. No iPhone, sem o sim da pessoa, o padrão é desligado. */
   reset() { if (!this.#allowed) this.opt.shake = OFF; if (this.able) this.#set(this.opt.shake); this.changed(); }
-  #set(v) { this.tilt.sense = this.#allowed ? v : OFF; }
+  #set(v) { this.tilt.sense = this.#allowed ? this.#lent && !v ? NORMAL : v : OFF; }
+  get on() { return this.able && this.#allowed && !!this.opt.shake; }
+  /** Numa lição do treino (#148) o gesto vale mesmo desligado nas partidas. Entra num toque, que é quando o iPhone deixa pedir. */
+  async lend(on) {
+    if (!this.able) return;
+    this.#lent = on;
+    if (on && !this.#allowed) await this.#ask();
+    this.#set(this.opt.shake);
+  }
+  async turn(on) { if (on && !this.#allowed && !await this.#ask()) return; this.opt.shake = on ? NORMAL : OFF; this.#set(this.opt.shake); this.store(); this.changed(); }
   async #ask() {
     try { this.#allowed = await DME.requestPermission() === 'granted'; } catch { this.#allowed = false; }       // recusou, ou não foi num toque: segue sem o sensor
     this.#set(this.opt.shake); this.changed();
@@ -65,4 +74,4 @@ export class Motion {
     this.#set(this.opt.shake); this.store(); this.changed();
   }
 }
-const playing = () => document.body.dataset.tela === 'jogo';
+const playing = () => ['jogo', 'aula'].includes(document.body.dataset.tela);

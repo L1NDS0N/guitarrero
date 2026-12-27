@@ -27,7 +27,7 @@ let chords = [];
 export const setChords = l => { chords = l ?? []; };
 let moons = null;                                            // luas do manche, só desta partida (moons.js)
 export const setMoons = m => { moons = m; };
-let moves = null;                                            // manobras do manche, só desta partida (moves.js)
+let moves = null;                                            // manobras do manche, só desta partida (tricks.js)
 export const setMoves = m => { moves = m; };
 const hasChords = () => shown.chords && chords.length > 0;
 let msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
@@ -291,7 +291,7 @@ export function drawBoard(c, p, chart, now, speed) {
       const moon = !dead && moons?.notes === p.notes && moons.of(o);
       if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a); else pin(c, id, x, y, w);
       if (move) moveNote(c, move, l, x, y, w, now, p.spOn, shown.still);
-      const dir = !dead && o.pull?.[sideOf(l, n)];
+      const dir = !dead && !p.bare && o.pull?.[sideOf(l, n)];
       if (dir) point(c, x, y - w * (dir === UP || dir === DOWN ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
       c.globalAlpha = 1;
     }

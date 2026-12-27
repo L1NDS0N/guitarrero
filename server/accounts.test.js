@@ -184,6 +184,7 @@ test('limites: contas por endereço e por dia, gravações, aparelhos e conta pa
   for (let i = 0; i < 6; i++) l.push((await device(fresh(), from)('nova', { pack: best(1) })).s);
   assert.deepStrictEqual(l, [200, 200, 200, 200, 200, 429]);
   const a = await account();
+  await db.raw.execute({ sql: 'UPDATE contas SET born = ?', args: [Math.floor(Date.now() / 864e5)] });      // as de antes podem ter nascido ontem, se os testes passam pela meia-noite
   srv.accounts.bornDay = await rows('contas');
   assert.deepStrictEqual([(await device()('nova', { pack: best(1) })).s], [503]);
   srv.accounts.bornDay = 300;

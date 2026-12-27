@@ -2,12 +2,12 @@
 // O que liga e desliga está em OPTIONS, na main.js; ajuste novo que não estiver num assunto daqui aparece em Tela.
 
 export const SUBJECTS = [                                   // na ordem da tela; assunto sem nada para mostrar some
-  ['jogo', 'Jogo', ['split', 'pulls', 'pins', 'up', 'rever']],
-  ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'cam', 'calm', 'place']],
+  ['jogo', 'Jogo', ['split', 'slide', 'tie', 'moon', 'arrow', 'pulls', 'pins']],
+  ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'up']],
   ['som', 'Som', ['buzz', 'hum', 'silent', 'wide', 'tuner']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
   ['controle', 'Controle', ['pads', 'moves', 'shake', 'hand']],
-  ['aparelho', 'Aparelho', ['graficos', 'cloud', 'space']],
+  ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'cloud', 'space', 'rever']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
   ['rever', 'Ver a apresentação de novo', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
@@ -22,7 +22,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];
 export const NOW = 'Vale na hora, até no meio da música, pela pausa.', LATER = 'Vale a partir da próxima partida.';
-export const LATE = ['split', 'pulls'], QUIET = ['rival', 'vroom', 'take', 'memes', 'memeOut', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+export const LATE = ['split', 'slide', 'tie', 'moon', 'arrow', 'pulls'], QUIET = ['rival', 'vroom', 'take', 'memes', 'memeOut', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
 // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha web/assets/opcoes.webp (tools/opcoes_art.py)
 export const PICTURES = ['split', 'pulls', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 

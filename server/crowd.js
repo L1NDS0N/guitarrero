@@ -16,7 +16,7 @@ export class Log {
   add(m, now) {
     const { e, n } = m;
     if (this.bad >= BAD) return 0;
-    if (!Array.isArray(e) || !e.length || e.length % 3 || e.length > LOT * 3 || !int(n, 0, MOST) || !int(m.k, 0, 31)) { this.bad++; return 0; }
+    if (!Array.isArray(e) || !e.length || e.length % 3 || e.length > LOT * 3 || !int(n, 0, MOST) || !int(m.k, 0, 1023)) { this.bad++; return 0; }
     if (n > this.next) return -1;
     const from = (this.next - n) * 3, seen = new Set();
     let last = this.l.length ? this.l[this.l.length - 3] : -10000;

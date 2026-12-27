@@ -59,6 +59,7 @@ final class Library {
         final Map<String, JSONArray> all = new LinkedHashMap<>();      // de cada um; guitarra: as de sempre
         Chords chords = Chords.NONE, raw = Chords.NONE;     // raw: com os vizinhos iguais, como no arquivo
         int[][] solos = {}, vocals, voice, melody;          // melodia da voz, {ms, duração, altura}; null: não há; solo vocal e onde há voz; null: notas sem essa marca (Acts)
+        int[][] moves;                                      // slides, bends e ligadas da gravação (Thumbs.told); null: notas de antes, sem marcas
         volatile List<Lyrics.Line> lyrics;                           // null: não veio com a música
 
         Rules.Note[] notes(int diff, int lanes) throws JSONException { return notes(notes, diff, lanes); }
@@ -165,7 +166,7 @@ final class Library {
         c.all.put(Studio.PARTS[0], c.notes = o.getJSONArray("notes"));
         JSONObject more = o.optJSONObject("parts");
         for (String k : Studio.PARTS) if (more != null && more.optJSONObject(k) != null && more.optJSONObject(k).optJSONArray("notes") != null) c.all.put(k, more.getJSONObject(k).getJSONArray("notes"));
-        JSONArray h = o.optJSONArray("chords"), s2 = o.optJSONArray("solos"), s3 = o.optJSONArray("vocals"), s4 = o.optJSONArray("voice");
+        JSONArray h = o.optJSONArray("chords"), s2 = o.optJSONArray("solos"), s3 = o.optJSONArray("vocals"), s4 = o.optJSONArray("voice"), s5 = o.optJSONArray("moves");
         if (h != null) {
             int[] ms = new int[h.length()];
             String[] n = new String[ms.length];
@@ -177,6 +178,7 @@ final class Library {
         if (s3 != null) c.vocals = spans(s3);
         if (s4 != null) c.voice = spans(s4);
         if (o.optJSONArray("melody") != null) c.melody = spans(o.getJSONArray("melody"));
+        if (s5 != null) c.moves = spans(s5);
         if (o.has("lyrics")) c.lyrics = Lyrics.fromChart(o.getJSONArray("lyrics"));
         return c;
     }

@@ -30,15 +30,11 @@ final class RivalCheck {
             Rival r = new Rival(bits -> {
                 Rules.Note[] notes = new Rules.Note[n.length()];
                 for (int i = 0; i < notes.length; i++) { JSONArray q = n.getJSONArray(i); notes[i] = new Rules.Note(q.getInt(0) + off, q.getInt(1), q.getInt(2), q.getInt(3)); }
-                if ((bits & 1) != 0) Thumbs.fit(notes, lanes, diff, (bits & 2) != 0, (bits & 4) != 0, (bits & 16) != 0);
-                if ((bits & 11) == 11 && diff > 1) {
-                    int[] beats = new int[b.length()];
-                    boolean[] bar = new boolean[beats.length];
-                    for (int i = 0; i < beats.length; i++) beats[i] = b.getInt(i) + off;
-                    for (int i = 0; i < bars.length(); i++) bar[bars.getInt(i)] = true;
-                    Moons.orbit(notes, beats, bar, lanes);
-                }
-                if ((bits & 3) == 3 && diff > 1) { Thumbs.glides(notes, lanes); Thumbs.ties(notes, lanes); }
+                int[] beats = new int[b.length()];
+                boolean[] bar = new boolean[beats.length];
+                for (int i = 0; i < beats.length; i++) beats[i] = b.getInt(i) + off;
+                for (int i = 0; i < bars.length(); i++) bar[bars.getInt(i)] = true;
+                Thumbs.dress(notes, lanes, diff, bits, beats, bar, null);
                 return new Rules(notes, diff, lanes, false, "dupla", CrowdCheck.QUIET);
             }, lanes, off);
             JSONArray s = o.getJSONArray("steps");

@@ -23,7 +23,7 @@ final class OptionsCheck {
         p.join();
         Check.openOptions(p); p.step(16);
         String tail = "-" + (int) vw;
-        String[][] shown = {{"split", "pulls", "rever"}, {"bar", "lyrics", "chords", "tint", "strings", "cam", "calm", "place"}, {"buzz", "hum", "silent", "wide", "tuner"}, {"rival", "vroom", "take", "memes", "memeOut"}, {"pads", "shake", "hand"}, {"graficos", "space"}};
+        String[][] shown = {{"split", "slide", "tie", "moon", "arrow", "pulls"}, {"bar", "lyrics", "chords", "tint", "strings", "calm"}, {"buzz", "hum", "silent", "wide", "tuner"}, {"rival", "vroom", "take", "memes", "memeOut"}, {"pads", "shake", "hand"}, {"graficos", "place", "cam", "space", "rever"}};
         String[] name = {"jogo", "tela", "som", "salas", "controle", "aparelho"};
         for (int i = 0; i < shown.length; i++) {
             float low = 0;
@@ -70,7 +70,7 @@ final class OptionsCheck {
         press(p, d, d, r, ok); must(p.g.screen == Game.Screen.PADS, "Configurar controle: " + p.g.screen);
         press(p, back); must(p.g.screen == Game.Screen.OPTIONS, "e volta");
         press(p, d, ok); must(p.g.tilt.sense == 3, "volta para a mesma linha");
-        press(p, l, d, d, r, d, ok); must(p.g.screen == Game.Screen.SPACE, "Espaço e limpeza: " + p.g.screen);
+        press(p, l, d, d, r, d, d, d, ok); must(p.g.screen == Game.Screen.SPACE, "Espaço e limpeza: " + p.g.screen);
         press(p, back, back, back); must(p.g.screen == Game.Screen.MENU, "voltar por passos: " + p.g.screen);
         press(p, ok); must(p.g.screen == Game.Screen.OPTIONS, "abrir de novo: " + p.g.screen);
         for (int i = 0; i < 9; i++) press(p, u);

@@ -46,8 +46,9 @@ export function band(bpm, seconds) {
   for (let i = 0; i < n; i++) S.guitarra[i] = Math.tanh(S.guitarra[i] * 3) * 0.28;
   return { S, want };
 }
+const SLIDES = [[52, 2], [57, -2], [55, 5], [60, -3]];     // de onde, e quantos semitons
 const END = [[6, 8]];                                       // o fim trocado do riff: um acorde seguro
-/** Guitarra sozinha. R: um riff de oito batidas; P: ele em quintas; A: em quintas, com agudas por cima; V: em quintas, com as duas últimas batidas trocadas; S: acordes seguros; L: solo de semicolcheias que sobe e desce. */
+/** Guitarra sozinha. R: um riff de oito batidas; P: ele em quintas; A: em quintas, com agudas por cima; V: em quintas, com as duas últimas batidas trocadas; S: acordes seguros; L: solo de semicolcheias que sobe e desce; G: notas que escorregam, uma por batida e meia, sem palhetada nova. */
 export function song(bpm, form = 'RSRLSR') {
   const beat = 60 / bpm, riff = [[0, 0], [0.5, 0], [0.75, 3], [1, 5], [1.5, 0], [2, 7], [2.5, 5], [3, 3], [3.5, 0], [4, 0], [4.5, 3], [5, 5], [5.5, 6], [6, 5], [6.5, 3], [7, 0], [7.5, 3]], scale = [0, 3, 5, 7, 10, 12, 15, 17], walk = [0, 1, 2, 3, 2, 3, 4, 5, 4, 3, 2, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 4, 5, 6, 5, 4, 3, 2, 1, 2, 1], want = [], n = Math.round(SR * (form.length * 8 + 4) * beat), g = new Float32Array(n);
   const saw = (t, len, midi, gain) => {                     // corda com distorção: harmônicos que não somem enquanto a mão segura
@@ -60,6 +61,12 @@ export function song(bpm, form = 'RSRLSR') {
     if ('PAV'.includes(c)) (c === 'V' ? [...riff.filter(([q]) => q < 6), ...END] : riff).forEach(([q, up], i, all) => put(q, ((all[i + 1]?.[0] ?? 8) - q) * 0.9, [40 + up, 47 + up, 52 + up], 0.18));
     if (c === 'A') [76, 79, 76, 74].forEach((m, i) => saw((o + 2 + i) * beat, 0.9 * beat, m, 0.45));      // agudas por cima, que não são solo
     if (c === 'S') for (const [q, up] of [[0, 0], [4, 5]]) put(q, 3.8, [40 + up, 47 + up, 52 + up], 0.18);
+    if (c === 'G') SLIDES.forEach(([a, by], i) => {          // o dedo sai de uma casa e chega na outra em um décimo de segundo
+      const f = 440 * 2 ** ((a - 69) / 12), from = Math.round((o + i * 2) * beat * SR), m = Math.round(1.7 * beat * SR);
+      let ph = 0;
+      for (let q = 0; q < m && from + q < n; q++) { const x = q / SR, k = Math.min(1, Math.max(0, (x - 0.2) / 0.11)); ph += 2 * Math.PI * f * 2 ** (by * k / 12) / SR; let v = 0; for (let h = 1; h <= 12; h++) v += Math.sin(ph * h) / h * (1 + Math.exp(-x * 25)); g[from + q] += v * 0.3 * Math.min(1, q / 90, (m - q) / 500); }
+      want.push([(o + i * 2) * beat * 1000, 1.7 * beat * 1000, [a], c]);
+    });
     if (c === 'L') walk.forEach((d, i) => put(i / 4, 0.24, [64 + scale[d]], 0.3));
   });
   return { g, want, beat };
@@ -97,6 +104,13 @@ export function check(out) {
   assert(lick.filter(([, x]) => x).length >= 26 && lick.every(([, x]) => !x || !(x[4] & x[4] - 1) && !x[1]), `solo no Difícil: ${lick.map(([, x]) => (x ? `${x[4]}${x[1] ? '~' : ''}` : '-')).join(' ')}`);
   assert(right >= pairs.length * 0.75, `a pista não segue a melodia: ${right} de ${pairs.length}`);
   assert(at_(1, 3).every(([, x]) => x?.[1] > 1200) && at_(0, 3).every(([, x]) => !x?.[1]), `longas: ${at_(1, 3).map(([, x]) => x?.[1])}; riff ${at_(0, 3).map(([, x]) => x?.[1])}`);
+  // Os gestos: slide onde a guitarra escorrega, com o rumo e a nota de chegada, e nenhum em riff, solo ou acorde palhetado
+  const slid = song(104, 'RGLGS'), wet = half(slid.g), dry = new Float32Array(wet.length), hands = listen(wet, { guitarra: wet, voz: dry, bateria: dry, baixo: dry }, ['guitarra'], 0).guitarra, glides = hands.moves.filter(m => m[2] === 1), real = slid.want.filter(w => w[3] === 'G');
+  const caught = real.filter(([t], i) => glides.some(([a, b, , by]) => Math.abs(a - t) <= 80 && b > a && b - t < 600 && Math.sign(by) === Math.sign(SLIDES[i % 4][1])));
+  assert(caught.length >= 6, `slides achados: ${caught.length} de ${real.length}: ${JSON.stringify(hands.moves)}`);
+  assert.strictEqual(glides.length, caught.length, `slide onde não há: ${JSON.stringify(glides)}`);
+  assert(glides.every(([a, b]) => [2, 3].every(d => hands.notes[d].some(n => n[0] === a) && hands.notes[d].some(n => n[0] === b))) && !hands.notes[0].some(n => glides.some(m => m[1] === n[0] && !hands.notes[1].some(x => x[0] === m[1]))), 'a chegada do slide falta no Difícil ou no Expert');
+  for (const m of [map, back]) assert(!m.moves.some(x => x[2] !== 3), `gesto inventado: ${JSON.stringify(m.moves)}`);
   // Os momentos: o solo está onde a escadinha está, uma voz por cima dele o cancela, e a voz sozinha no lugar dos acordes é solo vocal
   const when = q => (4 + q) * tune.beat * 1000, near = (got, a, b, what) => assert(got.length === 1 && Math.abs(got[0][0] - when(a)) < 1300 && Math.abs(got[0][1] - when(b)) < 1300, `${what}: ${JSON.stringify(got)}, e era ${when(a)} a ${when(b)}`);
   const sing = (a, b) => Float32Array.from(solo, (_, i) => { const t = i * 1000 / 22050, x = i / 22050; let v = 0; if (t >= when(a) && t < when(b) && t % 1900 < 1200) for (let k = 1; k <= 8; k++) v += Math.sin(2 * Math.PI * k * (220 * x + 0.6 * Math.sin(2 * Math.PI * 5 * x))) / k; return v * 0.2; });

@@ -22,11 +22,11 @@ export class Input {
     this.edge = 0;                // apertos que começaram e terminaram entre dois quadros
     this.active = false;
     this.cmds = [];
-    this.stick = false; this.tilt = [[0, 0], [0, 0]]; this.quiet = false;      // controle de manche em uso; onde estão os manches; quiet: para cima é da lua, não do Star Power
+    this.stick = this.typed = false; this.tilt = [[0, 0], [0, 0]]; this.quiet = false;      // controle de manche em uso; onde estão os manches; quiet: para cima é da lua, não do Star Power
     addEventListener('keydown', e => {
       if (!this.active || e.repeat || e.ctrlKey || e.metaKey) return;
       const l = this.keys.indexOf(e.code);
-      if (l >= 0) { this.stick = false; this.codes.add(e.code); this.edge |= 1 << l; e.preventDefault(); }
+      if (l >= 0) { this.stick = false; this.typed = true; this.codes.add(e.code); this.edge |= 1 << l; e.preventDefault(); }
       else if (e.code === 'Space') { this.cmds.push('star'); e.preventDefault(); }
       else if (e.code === 'Escape' || e.code === 'Enter') { this.cmds.push('pause'); e.preventDefault(); }
     });
@@ -36,7 +36,7 @@ export class Input {
 
   finger(id, lane, x, y) {
     if (lane === null) { this.touch.delete(id); this.from.delete(id); this.curls.delete(id); return; }
-    this.stick = false;
+    this.stick = this.typed = false;
     const s = sideOf(lane, this.lanes);
     this.from.set(id, [[x, y, performance.now()]]);
     this.touch.set(id, lane);
@@ -113,6 +113,9 @@ export class Input {
     (this.kit ? KIT.pad : PAD[this.lanes]).forEach((b, l) => { if (this.prevPad >> b & 1) m |= 1 << l; });
     return m;
   }
+
+  /** Com o que a pessoa toca agora: 'toque', 'manche' ou 'outro' (teclado, guitarra e MIDI, em que não há seta). screen: o aparelho tem tela de toque. */
+  way(screen) { return this.stick ? 'manche' : screen && !this.typed ? 'toque' : 'outro'; }
 
   read() {
     const pad = this.pads();

@@ -7,7 +7,32 @@ import java.util.Map;
 final class GlideCheck {
     static void must(boolean ok, String what) { Check.must(ok, what); }
 
+    /** Cada gesto tem a sua chave em Opções (#145): desligada, some só ele, e continua assim depois de reabrir. */
+    private static void keys() throws Exception {
+        String[] name = {"slide", "tie", "moon", "arrow"};
+        Map<String, String> prefs = new HashMap<>(Map.of("diff", "2", "lanes", "4"));
+        for (int off = -1; off < 5; off++) {
+            Check.Phone p = new Check.Phone(800, prefs, null, off < 1);
+            p.step(16);
+            if (off >= 0) {
+                Check.openOptions(p);
+                for (int k = 0; k < 4; k++) if (off == 4 ? k < 3 : k == off || k == off - 1) Check.option(p, name[k]);      // desliga a da vez e religa a de antes; no fim, as três que faltam
+                if (off == 0) p.shot("opcoes-gestos");
+                for (int k = 0; k < 4; k++) must((off == 4 || k == off ? "0" : "1").equals(prefs.getOrDefault(name[k], "1")), name[k] + " em Opções, vez " + off + ": " + prefs);
+                p = new Check.Phone(800, prefs, null, false); p.step(16);
+            }
+            Check.Phone q = p;
+            p.g.open("na-gruta-do-rei-da-montanha", 2, 4, 1);
+            p.until(() -> q.g.screen == Game.Screen.PLAY, 16, "abrir");
+            int[] n = new int[4];
+            for (Rules.Note x : p.g.rules.notes) { if (x.to != null && x.to.tie == 0) n[0]++; if (x.tie > 0) n[1]++; if (x.moon > 0) n[2]++; if (x.pull != null) n[3]++; }
+            for (int k = 0; k < 4; k++) must((n[k] == 0) == (off == 4 || k == off), name[k] + ", vez " + off + ": " + n[k] + " na música");
+        }
+        System.out.println("  ok   uma chave para cada gesto: slide, ligadas, luas e setas, juntas ou uma a uma");
+    }
+
     static void run() throws Exception {
+        keys();
         for (int way = 0; way < 3; way++) for (int bad = 0; bad < 4; bad++) {      // way: 0 nos botões, 1 nos pinos, 2 nos pinos com a tela em pé; bad, 0: tudo certo; 1: segura e não arrasta; 2: solta no meio; 3: solta no meio e aperta a chegada
             Check.Phone p = new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4", "pins", way == 1 ? "1" : "0")), null, bad == 0);
             if (way == 2) UprightCheck.turn(p, 440, 978);

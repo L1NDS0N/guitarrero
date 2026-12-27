@@ -3,7 +3,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Moves, pick, LEAN, PUMP, FLICK, WIDE } from '../web/js/moves.js';
+import { Moves, pick, LEAN, PUMP, FLICK, WIDE } from '../web/js/tricks.js';
 import { Moons } from '../web/js/moons.js';
 import { LANES, Play, SP_MAX } from '../web/js/game.js';
 import { limit, songs } from '../server/songs.js';

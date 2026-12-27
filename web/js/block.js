@@ -95,15 +95,15 @@ export class Block {
   #add(card) {
     if (!this.room) return;
     const list = this.room.list;
-    if (!this.host) { this.send({ t: 'suggest', song: card }); this.offer(card); return this.warn('Sugestão enviada.'); }
+    if (!this.host) { this.offer([card]); this.send({ t: 'suggest', song: card }); return this.warn('Sugestão enviada.'); }
     if (list.some(c => c.id === card.id)) return this.warn('Esta música já está no bloco.');
     if (list.length >= 12) return this.warn('O bloco leva até 12 músicas.');
     this.#set([...list, card]);
   }
-  #set(list) { this.send({ t: 'list', list }); }
+  #set(list) { this.offer(list); this.send({ t: 'list', list }); }      // primeiro a ligação direta sabe: quem recebe pode pedir antes de a lista voltar para cá
   suggested(m) { if (this.host) { this.idea = m; this.draw(); if (!$('#bloco').open) this.changed(`${m.name} sugere ${this.title(m.song)}. Veja em Bloco.`); } }
-  offer(card) {
-    const on = (this.room?.list ?? []).concat(card ?? []).filter(c => c.file && this.given.has(c.id));
+  offer(more = []) {
+    const on = (this.room?.list ?? []).concat(more).filter(c => c.file && this.given.has(c.id));
     this.share.offer(on.flatMap(keys));
   }
 

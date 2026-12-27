@@ -28,6 +28,7 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `melody` | opcional: a melodia da voz, para cantar (`web/js/sing.js`): `[ms, duração, altura]` de cada sílaba, com a altura em semitons (69 é o lá de 440 Hz, como no MIDI) e 0 no trecho falado. É da música, não do instrumento. Sem ele, o Estúdio oferece escutar a voz; as notas e os recordes ficam |
 | `chords` | opcional: trocas de acorde, `[ms, nome]`: `C`, `Am`, `G7`, `Am7`, `C7M`, `Bdim` ou `G5` (só a quinta) |
 | `cifra`, `mended` | opcionais, nas músicas do Estúdio: número de quem achou os acordes (`web/js/cifra.js`) e a hora de cada um que a pessoa corrigiu |
+| `moves` | opcional: o que a mão do guitarrista faz, `[saída, chegada, gesto, semitons]`, com os tempos das próprias notas em ms. Gesto: 1 slide, 2 bend (saída igual à chegada), 3 ligada (hammer-on para cima, pull-off para baixo). Com ele, slides, setas em nota solta, ligadas e luas do toque só vêm onde a música os tem; sem ele, são sorteados |
 | `lyrics` | opcional: versos `[início, fim, texto]` em ms. Sem ele, o jogo busca a letra no LRCLIB; vazio, a música fica sem letra |
 | `tuned` | opcional: `1` quando a pessoa acertou as batidas no editor |
 | `notes[dificuldade][]` | `[ms, duração, marcas, m2, m4, m5, m6]`: a guitarra |

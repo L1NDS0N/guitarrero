@@ -1,8 +1,8 @@
-// Desenho das manobras do manche (moves.js): a flecha no pino, a nota longa que entorta para o lado pedido e, ao lado da esteira, o manche fazendo o gesto. Igual a MoveView.java.
+// Desenho das manobras do manche (tricks.js): a flecha no pino, a nota longa que entorta para o lado pedido e, ao lado da esteira, o manche fazendo o gesto. Igual a MoveView.java.
 import { spr, glow } from './art.js';
 import { aim, push } from './ember.js';
 import { ember, SIZE } from './moonview.js';
-import { LEAN, PUMP, FLICK, WIDE, SHOW } from './moves.js';
+import { LEAN, PUMP, FLICK, WIDE, SHOW } from './tricks.js';
 
 const TIP = { [LEAN]: 'Empurre o manche para o lado da nota!', [PUMP]: 'Manche para lá e para cá, no ritmo!', [FLICK]: 'Aperte e empurre o manche!', [WIDE]: 'Os dois manches para fora!' }, told = new Set();
 const GLOW = 700, FADE = 260;                               // quanto dura o brilho de quem acertou, e a marca de quem errou

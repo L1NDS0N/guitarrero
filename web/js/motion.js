@@ -8,7 +8,8 @@ const asks = webkit && typeof DME?.requestPermission === 'function';      // iPh
 export class Motion {
   tilt = new Tilt();
   by; held = false;                                          // by: o comando que o aviso da garrafa mostra (cue.js); held: há nota longa na mão
-  #at = -1e9; #on = false; #allowed = !asks; #draw = () => {};
+  said = ''; changed = () => {};                              // recado para Opções; quem redesenha a tela
+  #at = -1e9; #on = false; #allowed = !asks;
 
   /** opt.shake: 0 desligado a 3 com força. No iPhone começa desligado: ligar em Opções é o toque que pede a permissão. */
   constructor(input, opt, store, touch) {
@@ -25,11 +26,11 @@ export class Motion {
   }
   #arrow(e, down) { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.code]; if (d) this.tilt.arrow(d, down); return !!d; }
   /** Opções ao padrão. No iPhone, sem o sim da pessoa, o padrão é desligado. */
-  reset() { if (!this.#allowed) this.opt.shake = OFF; if (this.able) this.#set(this.opt.shake); this.#draw(); }
+  reset() { if (!this.#allowed) this.opt.shake = OFF; if (this.able) this.#set(this.opt.shake); this.changed(); }
   #set(v) { this.tilt.sense = this.#allowed ? v : OFF; }
   async #ask() {
     try { this.#allowed = await DME.requestPermission() === 'granted'; } catch { this.#allowed = false; }       // recusou, ou não foi num toque: segue sem o sensor
-    this.#set(this.opt.shake); this.#draw();
+    this.#set(this.opt.shake); this.changed();
     return this.#allowed;
   }
 
@@ -54,19 +55,14 @@ export class Motion {
     return this.tilt.step(t, this.held, taken);
   }
 
-  /** A linha de Opções: cada toque passa para o próximo. */
-  row() {
-    const b = document.createElement('button'), t = document.createElement('span'), h = document.createElement('small'), v = document.createElement('b'), help = 'E inclinar ondula a nota longa';
-    b.type = 'button'; b.id = 'op-sacudir'; t.textContent = 'Sacudir quebra a garrafa'; t.append(h); b.append(t, v);
-    const draw = this.#draw = () => { v.textContent = LEVEL[this.#allowed ? this.opt.shake : OFF]; b.setAttribute('aria-label', `Sacudir quebra a garrafa: ${v.textContent}`); };
-    b.onclick = async () => {
-      h.textContent = help;
-      if (!this.#allowed) { if (await this.#ask()) this.opt.shake ||= NORMAL; else { this.opt.shake = OFF; h.textContent = 'O iPhone não deixou. Feche o navegador, abra de novo e tente outra vez.'; } }
-      else this.opt.shake = (this.opt.shake + 1) % LEVEL.length;
-      this.#set(this.opt.shake); this.store(); draw();
-    };
-    h.textContent = help; draw();
-    return b;
+  /** Em Opções: o valor de agora, e passar para o próximo. */
+  level() { return LEVEL[this.#allowed ? this.opt.shake : OFF]; }
+  async next() {
+    this.said = '';
+    if (this.#allowed) this.opt.shake = (this.opt.shake + 1) % LEVEL.length;
+    else if (await this.#ask()) this.opt.shake ||= NORMAL;
+    else { this.opt.shake = OFF; this.said = 'O iPhone não deixou. Feche o navegador, abra de novo e tente outra vez.'; }
+    this.#set(this.opt.shake); this.store(); this.changed();
   }
 }
 const playing = () => document.body.dataset.tela === 'jogo';

@@ -73,13 +73,13 @@ def main(out):
     shutil.copy(SHARED / "catalog.json", a)
     for f in ("ps1.pak", "TEX.PAK"):                # o jogo do PS1 e a arte dele, para montar o disco (Burn.java)
         shutil.copy(WEB / "assets" / f, a)
-    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json"):
+    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "treino.json"):
         shutil.copy(SHARED / f, a)
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web
     for f in ("rtc.js", "filters.js", "share.js"):
         shutil.copy(WEB / "js" / f, a / "voz")
     shutil.copytree(ROOT / "android/ouvido", a / "ouvido", dirs_exist_ok=True)   # página que separa os instrumentos; as redes, de 6 MB cada, o aplicativo baixa quando precisa (Nets.java)
-    for f in ("band", "band-worker", "separa", "ear", "riff", "ear-fit", "transcribe", "harmony"):
+    for f in ("band", "band-worker", "lift", "separa", "ear", "cifra", "riff", "ear-fit", "moves", "moves-fit", "transcribe", "harmony"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "ouvido")
     for f in ("motor.wasm", "rapido.wasm", "redes.json"):
         shutil.copy(WEB / "assets/ouvido" / f, a / "ouvido")

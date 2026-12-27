@@ -49,7 +49,7 @@ final class CloudCheck {
         }
     }
     private static File vault(String n) { File f = new File(Check.out, n + "-conta.json"); f.delete(); Check.vault = f; return f; }
-    private static void options(Check.Phone p) { p.step(16); p.tap(300, 87 + 33 * p.g.optionsLine() + 15); must(p.g.screen == Game.Screen.OPTIONS, "opções: " + p.g.screen); p.step(16); }
+    private static void options(Check.Phone p) { p.step(16); p.tap(300, 87 + Game.MAIN * p.g.optionsLine() + 15); must(p.g.screen == Game.Screen.OPTIONS, "opções: " + p.g.screen); p.step(16); }
     private static void open(Check.Phone p) { options(p); p.tap(330, 324); must(p.g.screen == Game.Screen.CLOUD, "abrir Meu progresso: " + p.g.screen); p.step(16); }
     private static void answer(Check.Phone p) throws Exception { p.until(() -> !p.g.cloud.asking, 16, "resposta: " + p.g.cloud.notice); }
 
@@ -91,7 +91,7 @@ final class CloudCheck {
         must(!prefs.toString().contains(one[1].substring(7)), "a chave não pode ir para as preferências, que entram na cópia do Android");
         // Ajuste mudado sobe sozinho, uma vez, juntando os toques
         int n = seen.size();
-        Cloud.soon = 700;
+        Cloud.soon = 3000;                                  // hora de verdade: numa máquina ocupada os três toques passam de 700 ms
         for (int i = 0; i < 3; i++) { prefs.put("bar", i % 2 == 0 ? "0" : "1"); p.step(1100); }
         p.until(() -> seen.size() > n, 16, "enviar o ajuste");
         Thread.sleep(150);

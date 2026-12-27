@@ -8,15 +8,16 @@ const KIND = [
   ['m7', [[0, 1], [3, 0.9], [7, 0.7], [10, 0.8]], 0.04], ['7M', [[0, 1], [4, 0.9], [7, 0.7], [11, 0.8]], 0.07], ['dim', [[0, 1], [3, 1], [6, 1]], 0.01],
 ];
 
-function frames(pcm) {                                      // picos do espectro de cada quadro: [quadro, faixa com fração, força]
-  const half = pcm.length >> 1, n = Math.max(1, Math.floor(half / HOP)), peaks = [];
+/** Picos do espectro de cada quadro: [quadro, faixa com fração, força]. from (par), to e at (par): só esses quadros, com pcm da amostra at em diante. */
+export function frames(pcm, from = 0, to = Math.max(1, Math.floor((pcm.length >> 1) / HOP)), at = 0) {
+  const half = pcm.length >> 1, n = to - from, peaks = [];
   const win = new Float64Array(WIN), rev = new Uint16Array(WIN), co = new Float64Array(WIN / 2), si = new Float64Array(WIN / 2);
   for (let i = 0; i < WIN; i++) { win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WIN - 1)); rev[i] = rev[i >> 1] >> 1 | (i & 1 ? WIN / 2 : 0); }
   for (let i = 0; i < WIN / 2; i++) { co[i] = Math.cos(2 * Math.PI * i / WIN); si[i] = -Math.sin(2 * Math.PI * i / WIN); }
   const re = new Float64Array(WIN), im = new Float64Array(WIN), mag = new Float64Array(HI + 2);
   const x = i => i >= 0 && i < half ? (pcm[i * 2] + pcm[i * 2 + 1]) / 2 : 0;
   for (let t = 0; t < n; t += 2) {
-    for (let i = 0; i < WIN; i++) { const a = t * HOP - WIN / 2 + i, r = rev[i]; re[r] = x(a) * win[i]; im[r] = x(a + HOP) * win[i]; }
+    for (let i = 0; i < WIN; i++) { const a = (from + t) * HOP - WIN / 2 + i - at / 2, r = rev[i]; re[r] = x(a) * win[i]; im[r] = x(a + HOP) * win[i]; }
     for (let size = 2; size <= WIN; size *= 2) {
       const h = size / 2, by = WIN / size;
       for (let s = 0; s < WIN; s += size) for (let k = 0; k < h; k++) {
@@ -35,7 +36,7 @@ function frames(pcm) {                                      // picos do espectro
         const m = mag[k];
         if (m <= mag[k - 1] || m < mag[k + 1] || m < top * 0.04) continue;
         const d = (mag[k + 1] - mag[k - 1]) / (2 * (2 * m - mag[k - 1] - mag[k + 1]) + 1e-9);        // topo entre uma faixa e outra
-        peaks.push([t + f, k + d, Math.sqrt(m)]);
+        peaks.push([from + t + f, k + d, Math.sqrt(m)]);
       }
     }
   }

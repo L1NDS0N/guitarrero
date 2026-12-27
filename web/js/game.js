@@ -1,5 +1,5 @@
 // Regras da partida, iguais às do PS1 (src/play.c). Sem DOM: roda também no Node, nos testes.
-import { thumbs, glides, ties, source, sideOf, HAMMER, PULL } from './thumbs.js';
+import { AIM, thumbs, glides, ties, source, sideOf, HAMMER, PULL } from './thumbs.js';
 import { orbit } from './moons.js';
 export const WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048;
 const PLUCK = 1, LIMP = 2, SNAP = 3, BIG = 30;                // cordas (strings.js); sequência que arrebenta a corda ao acabar
@@ -34,10 +34,12 @@ export class Play {
   constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, late = WINDOW, on = () => {} } = {}) {
     const m = masks(chart.notes[diff], lanes);
     this.notes = chart.notes[diff].map((n, i) => ({ ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
-    if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, pins, moons, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
+    const moves = chart.moves ?? null;                      // o que a mão do guitarrista faz, ou null nas notas de antes
+    if (touch) thumbs(this.notes, lanes, diff, { ...touch, moves });        // touch: { split, easy, flat, pins, moons, slide, tie, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
     if (touch?.air) for (const n of this.notes) { delete n.pull; delete n.soft; }      // no ar não se arrasta: cada mão belisca um dedo e pronto
-    if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes);
-    if (touch?.split && !touch.air && diff > 1) ties(glides(this.notes, lanes), lanes);
+    if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes, moves);
+    this.stick = this.bare = false;                          // sala com setas: stick, aponta com o manche; bare, teclado e MIDI, em que a seta não pede nada
+    if (touch?.split && !touch.air && !touch.fair && diff > 1) { if (touch.slide !== false) glides(this.notes, lanes, moves); if (touch.tie !== false) ties(this.notes, lanes, moves); }      // slide e tie: a pessoa pode desligar. fair: sala com ou sem setas, nada que só o toque tenha
     this.glide = null;                                       // chegada do slide, ou segunda nota da ligada, que está na mão
     this.armed = null; this.swiped = Array(12).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
     Object.assign(this, { diff, lanes, auto, mode, late, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
@@ -95,7 +97,7 @@ export class Play {
     if (n.to && !n.to.st) this.glide = n.to;
     this.score += 50 * (n.worth ?? chord) * this.mult;
     if ((n.worth ?? chord) > 2) this.bigAt = this.now;
-    if (n.pull && !n.soft) this.#fly(n, true);
+    if (n.pull && !n.soft && !this.bare) this.#fly(n, true);
     this.#rock(this.spOn ? 24 : 11);
     this.on('hit');
     if (n.flags & SP_END) {
@@ -132,8 +134,8 @@ export class Play {
       this.#fly(n, true);
       return;
     }
-    const bad = n.pull.some((d, s) => d && !did(d, s) && ([1, 2, 3, 4].some(o => did(o, s)) || !(down >> s & 1)));      // outro lado, ou soltou sem arrastar
-    if (bad || now - n.at > DRAG) { this.armed = null; this.swiped.fill(0); if (!n.soft) this.#slip(n); }
+    const bad = !this.stick && n.pull.some((d, s) => d && !did(d, s) && ([1, 2, 3, 4].some(o => did(o, s)) || !(down >> s & 1)));      // outro lado, ou soltou sem arrastar
+    if (bad || now - n.at > (this.stick ? AIM : DRAG)) { this.armed = null; this.swiped.fill(0); if (!n.soft) this.#slip(n); }
   }
   /** Valeu só agora, no fim do gesto: a nota longa conta desde o aperto. */
   #late(n) { this.#hit(n); if (n.sus) this.frac += Math.max(0, Math.min(this.now, n.ms + n.sus) - n.at) * 50 * this.mult; }
@@ -222,7 +224,7 @@ export class Play {
       if (n === this.glide && n.tie !== HAMMER || n.cut) { if (n.got && (n.tie || now >= n.ms)) this.#hit(n); else covered |= n.mask; continue; }      // soltar e apertar de novo não vale, e também não é aperto à toa
       let ok = true;
       for (let l = 0; l < this.lanes; l++) if ((n.mask >> l & 1) && this.fresh[l] < 0) ok = false;
-      if (ok && (n.pull || n.moon)) this.#arm(n); else if (ok) this.#hit(n); else covered |= n.mask;
+      if (ok && (n.pull || n.moon) && !this.bare) this.#arm(n); else if (ok) this.#hit(n); else covered |= n.mask;
     }
     this.#drag(now);
     while (this.first < N.length && N[this.first].st) this.first++;

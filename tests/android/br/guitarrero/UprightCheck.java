@@ -164,7 +164,7 @@ final class UprightCheck {
             p.g.go(Game.Screen.OPTIONS); p.step(16);
             float y = 180 - (92 + 7 * 48 + 108) / 2f;
             p.shot(to + "opcoes");
-            tap(p, 136, y + 67); p.shot(to + "opcoes-salas"); tap(p, 0, y + 67); p.shot(to + "opcoes-toque");
+            tap(p, 136, y + 67); p.shot(to + "opcoes-salas"); tap(p, 50, y + 67); p.shot(to + "opcoes-gestos"); tap(p, -50, y + 67); p.shot(to + "opcoes-toque");
             tap(p, 0, y + 94 + 20); must("1".equals(prefs.get("pins")), "ligar Tocar nos pinos: " + prefs);
             tap(p, 0, y + 94 + 48 + 20); must("1".equals(prefs.get("up")) && p.g.hold(), "pedir a tela em pé: " + prefs);
             tap(p, 0, y + 94 + 48 + 20); must("0".equals(prefs.get("up")) && !p.g.hold(), "voltar a deitar");
@@ -239,7 +239,7 @@ final class UprightCheck {
         }
         StringBuilder all = new StringBuilder(String.format(who, "Ana"));
         for (int i = 2; i < 8; i++) all.append(",").append(String.format(who, "Mamulengo " + i));
-        w.g.net.inbox.add(new org.json.JSONObject("{\"t\":\"room\",\"room\":\"FOGO\",\"you\":0,\"key\":\"k\",\"phase\":\"sala\",\"open\":true,\"met\":true,\"three\":true,\"size\":8,\"sizes\":[2,3,4,6,8],\"song\":\"" + w.g.lib.songs.get(0).id + "\",\"mode\":\"duelo\",\"lanes\":3,\"players\":[" + all + "]}"));
+        w.g.net.inbox.add(new org.json.JSONObject("{\"t\":\"room\",\"room\":\"FOGO\",\"you\":0,\"key\":\"k\",\"phase\":\"sala\",\"open\":true,\"met\":true,\"three\":true,\"size\":8,\"sizes\":[2,3,4,6,8],\"arrows\":\"com\",\"hands\":\"cada\",\"song\":\"" + w.g.lib.songs.get(0).id + "\",\"mode\":\"duelo\",\"lanes\":3,\"players\":[" + all + "]}"));
         w.step(16); must(w.g.roomSize() == 8, "sala de oito em pé"); w.shot("em-pe-sala-8");
         w.g.close();
         System.out.println("  ok   salas em pé: a lista, a pública e a de dois");

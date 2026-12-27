@@ -7,7 +7,7 @@ import * as burner from './burn.js';
 /** Dados do jogo em localStorage, nome por nome, fora as letras (letra:...). vida: números e conquistas (#100). Aqui só se contam. */
 export const DATA = ['guitarrero', 'guitarreroConta', 'guitarrero-marcas', 'vida'];
 /** As opções de fábrica, conferidas com as de main.js, voice.js e motion.js por tests/clean_test.mjs. Nome, rosto, recordes, dicas e a mão na câmera não são opção. */
-export const BASE = { diff: 1, lanes: 4, speed: 0, offset: 0, lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, pins: false, up: false, calm: false, take: false, shake: 2, buzz: true, hum: true,
+export const BASE = { diff: 1, lanes: 4, speed: 0, offset: 0, lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, graficos: -1, calm: false, take: false, shake: 2, buzz: true, hum: true,
   vroom: true, vfx: 'normal', vlevel: -45, vvol: 100, vmute: false, vduck: false, vclean: true };
 
 export const size = n => (n < 1e5 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`);
@@ -18,11 +18,11 @@ const bytes = s => new Blob([s]).size;
 export const kept = store => Object.keys(store).filter(k => DATA.includes(k) || k.startsWith('letra:')).reduce((n, k) => n + bytes(k) + bytes(store[k]), 0);
 export const names = l => l.slice(0, 3).map(s => s.title).join(', ') + (l.length > 3 ? ` e mais ${l.length - 3}` : '');
 
-async function weigh(song) {                                // o som, as notas de agora, as de antes e as dos outros instrumentos
+async function weigh(song) {                                // o som, as faixas separadas, as notas de agora, as de antes e as dos outros instrumentos
   const f = await open(song.id).catch(() => null);
   if (!f) return 0;
-  const { audio, ...notes } = f;
-  return audio.size + bytes(JSON.stringify(notes));
+  const { audio, lifts = {}, ...notes } = f;
+  return audio.size + Object.values(lifts).reduce((n, l) => n + l.blob.size, 0) + bytes(JSON.stringify(notes));
 }
 async function nets() {
   try {

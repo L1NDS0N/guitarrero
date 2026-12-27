@@ -50,7 +50,7 @@ public final class Check {
 
     static final class Fake implements Sound {
         double pos; boolean on; int misses; String loaded; final List<String> fx = new ArrayList<>();
-        int silence; public void load(String asset, File f, int s) throws IOException { loaded = asset != null ? asset : f.getName(); silence = s; }
+        int silence; public void load(String asset, File f, int s, Lift own) throws IOException { loaded = asset != null ? asset : f.getName(); silence = s; }
         public void start(int ms) { start(ms, 1); }
         float rate = 1; boolean slows = true; public void start(int ms, float r) { pos = ms; rate = r; on = true; }
         public boolean slows() { return slows; }
@@ -69,6 +69,7 @@ public final class Check {
     static final String TIPS = "wifi letras bloco voz acorde disco opcoes controle";
     static float high = 360;                                // alto da tela virtual: maior que a largura, aparelho em pé
     static final class Phone implements Game.Host, Library.Files {
+        int detail; public int detail() { return detail; } public void detail(int want) { if (want >= 0) detail = want; }
         final Map<String, String> prefs; final Fake snd = new Fake(); final Game g; final BufferedImage img;      // miniatura: rápido, e passa por todo o desenho
         float vw, vh; final File own;
         long t = 1000; boolean quit;
@@ -128,14 +129,33 @@ public final class Check {
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         volatile boolean offline;                             // sem internet para baixar o separador
         final List<String> heard = new ArrayList<>();
+        int stems = -1;                                     // a faixa de cada instrumento: quantas amostras depois da gravação; -1: não vem; -2: de outra; -3: ilegível
+        private void stem(File f, String k, JSONObject c) throws IOException {
+            if (stems == -1) return;
+            byte[] b = Files.readAllBytes(f.toPath()), o = new byte[stems == -3 ? 10 : b.length];
+            for (int i = 0; i < o.length; i++) { int j = i - 2 * stems; o[i] = stems < 0 ? (byte) (i * 7919 >> 5) : j < 0 ? 0 : b[j]; }
+            File to = new File(out, "faixa-" + k + ".ogg");
+            Files.write(to.toPath(), o); c.put("stem", to.getPath());
+        }
         public Studio.Decoder decoder() { return new Studio.Decoder() { // de mentira: o arquivo já é PCM, e cada instrumento sai com as notas da banda toda; voz, com nada
-            public Map<String, JSONObject> band(File f, List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
+            public Map<String, JSONObject> band(File f, List<String> want, JSONObject was, Studio.Says p) throws IOException, Transcriber.Refused {
                 heard.addAll(want);
                 if (offline) return null;
                 Transcriber.Mono m = decode(f, v -> p.at(v * 0.6f, "Separando os instrumentos"));
                 Map<String, JSONObject> all = new HashMap<>();
-                for (String k : want) if (!k.equals("voz")) all.put(k, Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD));
+                try {
+                    for (String k : want) if (!k.equals("voz")) { all.put(k, tuned(Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")), was).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD)); stem(f, k, all.get(k)); }
+                } catch (org.json.JSONException e) { throw new IOException(e); }
                 return all;
+            }
+            // Como cifra.js: diz que os acordes são dele e mantém os que a pessoa corrigiu, aqui os de nome diferente na mesma hora
+            private JSONObject tuned(JSONObject c, JSONObject was) {
+                JSONArray l = c.getJSONArray("chords"), old = was == null ? new JSONArray() : was.getJSONArray("chords"), mended = new JSONArray();
+                for (int i = 0; i < l.length(); i++) for (int j = 0; j < old.length(); j++) if (old.getJSONArray(j).getInt(0) == l.getJSONArray(i).getInt(0) && !old.getJSONArray(j).getString(1).equals(l.getJSONArray(i).getString(1))) {
+                    l.getJSONArray(i).put(1, old.getJSONArray(j).getString(1)); mended.put(l.getJSONArray(i).getInt(0));
+                }
+                if (mended.length() > 0) c.put("mended", mended);
+                return c.put("cifra", Studio.CIFRA);
             }
             public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { while (holdPcm) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); } DiscCheck.pcm(f, p, to); }
             public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused {
@@ -256,15 +276,19 @@ public final class Check {
             JSONArray n = o.getJSONArray("notes"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
             Rules.Note[] notes = new Rules.Note[n.length()];
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
-            if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"), o.getJSONObject("touch").getBoolean("pins"));
+            int[][] moves = o.isNull("moves") ? null : new int[o.getJSONArray("moves").length()][4];
+            if (moves != null) for (int k = 0; k < moves.length; k++) for (int q = 0; q < 4; q++) moves[k][q] = o.getJSONArray("moves").getJSONArray(k).getInt(q);
+            if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"), o.getJSONObject("touch").optBoolean("flat"), o.getJSONObject("touch").optBoolean("pins"), moves);
             List<Integer> felt = new ArrayList<>();
-            if (!o.isNull("touch") && o.getJSONObject("touch").getBoolean("split") && o.getInt("diff") > 1) {
+            if (!o.isNull("touch") && o.getJSONObject("touch").has("slide") && o.getJSONObject("touch").getBoolean("split") && o.getInt("diff") > 1) {
                 JSONArray b = o.getJSONArray("beats"), r = o.getJSONArray("bars");
                 int[] at = new int[b.length()]; boolean[] bar = new boolean[at.length];
                 for (int k = 0; k < at.length; k++) at[k] = b.getInt(k);
                 for (int k = 0; k < r.length(); k++) bar[r.getInt(k)] = true;
-                Moons.orbit(notes, at, bar, o.getInt("lanes"));
-                Thumbs.glides(notes, o.getInt("lanes")); Thumbs.ties(notes, o.getInt("lanes"));
+                JSONObject t = o.getJSONObject("touch");
+                if (t.getBoolean("moons")) Moons.orbit(notes, at, bar, o.getInt("lanes"), moves);
+                if (t.getBoolean("slide")) Thumbs.glides(notes, o.getInt("lanes"), moves);
+                if (t.getBoolean("tie")) Thumbs.ties(notes, o.getInt("lanes"), moves);
                 for (Rules.Note k : notes) if (k.moon > 0) spun++;
             }
             JSONArray beats = o.getJSONArray("beats"), bars = o.getJSONArray("bars"), wantFelt = o.getJSONArray("felt");
@@ -274,6 +298,7 @@ public final class Check {
             Props props = new Props();
             long fresh = 7;
             Rules r = new Rules(notes, o.getInt("diff"), o.getInt("lanes"), o.getBoolean("auto"), null, new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
+            r.stick = o.getBoolean("stick"); r.bare = o.getBoolean("bare");
             Past past = new Past(r, o.getInt("len"));
             for (int k = 0, w = 0; k < steps.length(); k++) {
                 JSONArray s = steps.getJSONArray(k);
@@ -366,7 +391,7 @@ public final class Check {
     static void silent() throws Exception {
         Phone p = new Phone(800, new HashMap<>(), null, true);
         p.step(16);
-        p.tap(300, 87 + 33 * p.g.optionsLine() + 15);         // Opções
+        p.tap(300, 87 + Game.MAIN * p.g.optionsLine() + 15);         // Opções
         must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções");
         p.tap(400 + 100, 7 + 94 + 2 * 48 + 20);                  // Jogar sem ouvir
         must("1".equals(p.prefs.get("silent")) && p.buzz.isEmpty() && p.g.feel.on && p.g.feel.hum, "ligar no menu");
@@ -401,9 +426,9 @@ public final class Check {
         p.g.pause();
         p.step(16);
         p.shot("sem-ouvir-pausa");
-        p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(400, 7 + 50 + 17); p.step(16);                     // No toque
-        p.tap(230, 7 + 94 + 2 * 48 + 20);                       // Vibração
+        p.tap(300, (360 - 286) / 2f + 14 + 178);
+        p.tap(330, 7 + 50 + 17); p.step(16);                     // No toque
+        p.tap(504, 7 + 94 + 48 + 20);                           // Vibração
         p.tap(400, 7 + 296 + 18);
         must(p.g.screen == Game.Screen.PAUSE, "voltar das opções para a pausa");
         must("0".equals(p.prefs.get("buzz")) && !p.g.feel.on, "desligar na pausa");
@@ -690,7 +715,7 @@ public final class Check {
         must(Board.at(p.g.board.lyrics, p.snd.pos).text.startsWith("Vó fechou") && asked.size() == 2, "letra que vem com a música");
         p.shot("letra");
         p.until(() -> p.snd.on, 16, "entrada"); p.tap(800 - Hud.PAUSE_X, Hud.PAUSE_Y);
-        p.tap(400, (360 - 286) / 2f + 14 + 178);
+        p.tap(300, (360 - 286) / 2f + 14 + 178);
         p.tap(500, 7 + 94 + 20);                            // Letra
         must("0".equals(p.prefs.get("lyrics")) && p.g.board.lyrics.isEmpty(), "desligar a letra na pausa");
         p.shot("pausa-letra");
@@ -1054,7 +1079,7 @@ public final class Check {
         p.shot("sala-filtro");
         must(new Talk(p, m -> { }).filter == 4, "o filtro não ficou guardado");
         Phone off = new Phone(800, new HashMap<>(), null, true);        // o mesmo ajuste, em Opções, para desligar antes da primeira sala
-        off.step(16); off.tap(300, 87 + 33 * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
+        off.step(16); off.tap(300, 87 + Game.MAIN * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
         off.shot("opcoes-online");
         off.tap(582, 7 + 50 + 17); off.step(16); off.shot("opcoes-salas");
         off.tap(230, 7 + 94 + 20); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
@@ -1086,7 +1111,7 @@ public final class Check {
         p.web = play;                                       // numa das salas, com o botão de falar à vista
         p.g.auto = play;
         p.shot("menu-online");
-        p.tap(300, 87 + 33 * (play ? 1 : 2) + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
+        p.tap(300, 87 + Game.MAIN * (play ? 1 : 2) + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
         p.typed = "Chico"; p.tap(400, 35 + 90);
         p.shot("online");
         p.typed = code.toLowerCase(); p.tap(500, 35 + 146);
@@ -1202,6 +1227,54 @@ public final class Check {
         System.out.println("  ok   telas da Wi-Fi: abrir, achar, entrar, começar junto e avisar quando a sala fecha");
     }
 
+    /** Mão na câmera na sala: a câmera antes do Pronto, a que não abre e a que cai no meio não param ninguém. */
+    static void handRoom() throws Exception {
+        Phone.camera = true;
+        Phone a = new Phone(800, new HashMap<>(java.util.Collections.singletonMap("mao", "0 0 libras 7")), null, true);      // sozinho, toca em Libras: na sala é a pinça
+        Phone.camera = false;
+        a.join(); a.step(16); a.tap(300, 87 + 33 + 15);
+        a.typed = "Ana"; a.tap(400, 35 + 90); a.tap(300, 35 + 146);
+        a.until(() -> a.g.roomCode() != null, 16, "abrir a sala na Wi-Fi"); a.step(16);
+        Online o = new Online("ws://127.0.0.1:" + a.g.lanPort());
+        try {
+            o.enter(Online.msg("join", "v", 3, "name", "Bia", "pic", "saci", "room", a.g.roomCode()), "Bia");
+            next(o, "room", 5000);
+            for (String how : new String[] {"dedos", "mao"}) { a.tap(615, 6 + 154); a.until(() -> a.g.roomText().contains("\"hands\":\"" + how + "\""), 16, "no celular: " + how); a.step(16); }
+            a.until(() -> a.g.roomText().contains("\"way\":\"mao\""), 16, "a sala sabe que é com a mão"); a.step(16);
+            must(a.page0 == null, "a câmera não liga antes do Pronto");
+            a.tap(500, 6 + 302); a.step(16);
+            HandCheck.Page w = a.page0;
+            must(w != null && !a.g.iReady(), "o Pronto liga a câmera"); w.say("pronto"); a.step(16); a.shot("mao-sala-ligando");
+            w.say("aberta", "n", w.last().getInt("n"), "ok", false, "why", "A câmera não foi liberada."); a.step(16); a.step(16);
+            a.until(() -> !a.g.roomText().contains("\"way\":\"mao\""), 16, "sem câmera, com os polegares"); a.step(16); a.shot("mao-sala-negada");
+            must(!a.g.iReady() && a.g.notice().contains("liberada"), "diz por que não abriu: " + a.g.notice());
+            a.g.noHand(false); a.until(() -> a.g.roomText().contains("\"way\":\"mao\""), 16, "de novo com a mão"); a.step(16);
+            a.tap(500, 6 + 302); a.step(16);
+            HandCheck.Page v = a.page0; if (v != w) { v.say("pronto"); a.step(16); }
+            v.say("salvar", "on", true, "fix", 0); v.open(); a.until(() -> a.g.iReady(), 16, "câmera aberta, pronto"); a.shot("mao-sala");
+            must("0 0 libras 7".equals(a.prefs.get("mao")) && !a.g.hand.on, "a sala não muda as Opções: " + a.prefs);
+            int asked = v.last().getInt("n");
+            o.send(Online.msg("ready", "on", true));
+            next(o, "load", 8000); o.send(Online.msg("loaded"));
+            for (int i = 0; i < 400 && v.last().optInt("n") <= asked; i++) { a.step(12); Thread.sleep(5); }
+            v.open();
+            a.until(() -> a.g.screen == Game.Screen.PLAY, 12, "começar com a mão");
+            must(v.how == Hand.SMALL || a.g.byHand(), "a partida é com a mão");
+            must(v.last().getString("mode").equals("pinca") && a.g.board.letters == null, "na sala, a mão é a pinça: " + v.last());
+            for (Rules.Note n : a.g.rules.notes) must(n.pull == null && n.to == null, "nota de arrastar com a mão");
+            a.until(() -> a.snd.pos > 2500, 12, "a entrada passar"); a.step(16); a.shot("mao-sala-partida");
+            v.say("caiu"); a.step(16); a.step(16);
+            must(a.g.screen == Game.Screen.PLAY && !a.g.byHand(), "a câmera caiu, e a partida segue com os polegares: " + a.g.screen);
+            int hits = a.g.rules.hits;
+            for (int i = 0; i < 700 && a.g.rules.hits == hits && a.g.screen == Game.Screen.PLAY; i++) {      // aperta na tela a próxima nota
+                for (Rules.Note n : a.g.rules.notes) if (n.st == 0 && Math.abs(n.ms - a.snd.pos) < 30) for (int l = 0; l < a.g.rules.lanes; l++) if ((n.mask >> l & 1) != 0) a.tap(a.g.board.pads[l][0], a.g.board.pads[l][1]);
+                a.step(12); Thread.sleep(6);
+            }
+            must(a.g.rules.hits > hits, "os polegares não tocaram depois da câmera");
+        } finally { o.close(); a.g.close(); }
+        System.out.println("  ok   mão na sala: câmera antes do Pronto, negada e caída, e a partida segue com os polegares");
+    }
+
     /** Sala de oito na Wi-Fi: um aparelho com as telas e sete só na conversa. */
     static void crowd() throws Exception {
         Phone a = new Phone(800, new HashMap<>(), null, true);
@@ -1223,7 +1296,7 @@ public final class Check {
                 o.enter(Online.msg("join", "v", 3, "name", i > 5 ? "Bia" : "Pessoa " + i, "pic", "saci", "room", a.g.roomCode()), "P" + i);
                 must(next(o, "room", 5000).getInt("size") == 8, "entrar na sala de oito");
             }
-            a.tap(375, 6 + 154);                            // Duelo
+            a.tap(325, 6 + 154);                            // Duelo
             a.until(() -> a.g.roomText().contains("\"mode\":\"duelo\""), 16, "escolher duelo"); a.step(16);
             for (int i = 0; i < 6; i++) l.get(i).send(Online.msg("ready", "on", true));
             for (int i = 0; i < 30; i++) { Thread.sleep(12); a.step(12); }
@@ -1441,6 +1514,9 @@ public final class Check {
             JSONObject mode;
             do mode = next(b, "room", 5000); while (!mode.getString("mode").equals("duelo"));
             must(mode.getJSONArray("players").length() == 2, "modo do duelo");
+            a.send(Online.msg("way", "way", "toque")); a.send(Online.msg("set", "arrows", "com"));
+            do mode = next(b, "room", 5000); while (!mode.getString("arrows").equals("com"));
+            must(mode.getJSONArray("players").getJSONObject(0).getString("way").equals("toque") && Lan.sane(mode, null, 0), "setas da sala: " + mode);
             // mesma dificuldade: vale a de quem criou a sala, e a outra pessoa não muda
             b.send(Online.msg("diff", "diff", 3)); a.send(Online.msg("set", "same", true)); b.send(Online.msg("diff", "diff", 0)); a.send(Online.msg("diff", "diff", 2));
             do mode = next(b, "room", 5000); while (!mode.optBoolean("same") || mode.getJSONArray("players").getJSONObject(0).getInt("diff") != 2);
@@ -1662,7 +1738,8 @@ public final class Check {
                 case "pinos": UprightCheck.pins(); break;
                 case "empe": UprightCheck.upright(); break;
                 case "relogio": clock(); break;
-                case "lan": lan(); lanScreens(); crowd(); break;
+                case "ritmo": PaceCheck.run(new File(new File(a[3]).getParentFile(), "ritmo.json")); PaceCheck.screens(); break;
+                case "lan": lan(); lanScreens(); crowd(); handRoom(); break;
                 case "anfitriao": {                         // só o anfitrião, até fecharem a entrada: tests/web_e2e.cjs liga a voz por ele
                     LanHost h = new LanHost(SONGS, 9, new ArrayList<>(), 20000, 5000, 200);
                     System.out.println("porta " + h.start());
@@ -1675,6 +1752,8 @@ public final class Check {
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;
                 case "conta": CloudCheck.screens(); break;
+                case "treino": DrillCheck.rules(new File(new File(a[3]).getParentFile(), "treino.json")); break;
+                case "licoes": DrillCheck.camera(); DrillCheck.ways(); DrillCheck.screens(); break;
                 case "marcas": ScoresCheck.rules(new File(new File(a[3]).getParentFile(), "marcas.json"), new File("tests/songs/charts")); ScoresCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
@@ -1682,6 +1761,7 @@ public final class Check {
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
+                case "faixa": LiftCheck.rules(new File(new File(a[3]).getParentFile(), "faixa.json")); LiftCheck.blend(); LiftCheck.studio(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;

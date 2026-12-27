@@ -12,7 +12,7 @@ import org.json.JSONObject;
 /** Escuta uma gravação e cria as notas das quatro dificuldades. Mesmas contas de web/js/transcribe.js, função por função. */
 final class Transcriber {
     static final int RATE = 22050, RES = 192;                // RES: partes de uma batida
-    static final int GEN = 5, WHOLE = 1;                    // número do gerador, igual em transcribe.js: 1 (WHOLE) ouve a banda toda junta, aqui; 2 separa os instrumentos antes (WebEar), 3 escreve igual o que se repete (riff.js), 4 marca os solos (moments em ear.js), 5 acha melhor a volta do riff (#137). Mudou o mapa que sai, some 1
+    static final int GEN = 6, WHOLE = 1;                    // número do gerador, igual em transcribe.js: 1 (WHOLE) ouve a banda toda junta, aqui; 2 separa os instrumentos antes (WebEar), 3 escreve igual o que se repete (riff.js), 4 marca os solos (moments em ear.js), 5 acha melhor a volta do riff (#137), 6 marca slides, bends e ligadas (moves.js, #152). Mudou o mapa que sai, some 1
     private static final int HOP = 256, WIN = 1024, LO = 5, BINS = 115;
     private static final double STILL = 0.27, HOLD = 2;      // acorde parado: menos de 27% de som novo, por dois segundos
     private static final double TONE = 0.08, LEFT = 0.2;    // nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s
@@ -24,14 +24,14 @@ final class Transcriber {
 
     /** Junta canais e muda a taxa para 22050 Hz pela média, à medida que o som é decodificado. */
     static final class Mono {
-        short[] out; int n;
+        short[] out; int n, peak;                           // peak: o mais alto que chegou, em qualquer canal
         private final int max;
         private double sum, seen; private int count; private long in;
         Mono(int guess, int max) { this.max = max; out = new short[Math.max(RATE, Math.min(guess, max))]; }
         void add(short[] pcm, int len, int channels, int rate) throws Refused {
             for (int i = 0; i + channels <= len; i += channels) {
                 int s = 0;
-                for (int c = 0; c < channels; c++) s += pcm[i + c];
+                for (int c = 0; c < channels; c++) { s += pcm[i + c]; peak = Math.max(peak, Math.abs((int) pcm[i + c])); }
                 sum += (double) s / channels; count++; in++;
                 for (seen += RATE; seen >= rate; seen -= rate) {
                     if (n == max) throw new Refused("A música passa de " + max / RATE / 60 + " minutos.");

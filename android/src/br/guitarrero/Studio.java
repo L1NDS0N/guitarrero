@@ -16,6 +16,7 @@ import org.json.JSONObject;
 /** Músicas da própria pessoa, convertidas e guardadas no aparelho; só sai a que a pessoa puser no bloco de uma sala (Block.java): catalog.json, charts/ e o áudio como veio. */
 final class Studio {
     static final int LEAD = 2000, MAX_SECONDS = 720;
+    static final int CIFRA = 1;                             // o mesmo de cifra.js
     static final long MAX_BYTES = 100_000_000L;
     static final String TAB = "Minhas músicas";
 
@@ -26,8 +27,9 @@ final class Studio {
     interface Says { boolean at(float v, String what); }    // andamento e o que está fazendo; false cancela
     interface Decoder {
         Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused;
-        /** Notas de cada instrumento pedido, com a banda separada antes; falta o que quase não toca. null: não dá neste aparelho, ou sem internet para baixar o separador. */
-        default Map<String, JSONObject> band(File f, List<String> want, Says p) throws IOException, Transcriber.Refused { return null; }
+        /** Notas de cada instrumento pedido, com a banda separada antes; falta o que quase não toca. Em "stem", o arquivo provisório com o som dele, se houver. null: não dá neste aparelho, ou sem internet para baixar o separador.
+         * was: os acordes guardados (was()), para que os corrigidos pela pessoa passem para os novos; null: não há. */
+        default Map<String, JSONObject> band(File f, List<String> want, JSONObject was, Says p) throws IOException, Transcriber.Refused { return null; }
         /** O som inteiro, aos pedaços, com os canais e a taxa do arquivo: para o disco de PS1 (Burn). */
         default void pcm(File f, Library.Progress p, Pcm to) throws IOException, Transcriber.Refused { throw new Transcriber.Refused("Este aparelho não abre o som."); }
     }
@@ -43,7 +45,11 @@ final class Studio {
         boolean hand, backHand;                             // a pessoa mexeu nelas
         String album = "", genre, year = "";                // do arquivo (Tags); genre null: ainda não foi lido
         int rev;                                            // quantas vezes já trocaram: o recorde é de um mapa só
+        int cifra;                                          // número de quem achou os acordes (cifra.js); 0: o gerador antigo
         String part = PARTS[0];                             // instrumento das notas de agora
+        final Map<String, double[]> lifts = new HashMap<>();           // a faixa separada de cada instrumento, para tocar mais alto: desvio e volume (Lift); o som fica em stem()
+        /** Falta a faixa do instrumento que se toca. Não vale para a que veio de outra pessoa: não se sabe de que instrumento são as notas. */
+        boolean flat() { return !stale() && !lifts.containsKey(part) && !Clean.received(this); }
         final Map<String, Item> others = new LinkedHashMap<>();        // notas dos outros já feitos: só os campos das notas
         boolean has(String p) { return p.equals(part) || others.containsKey(p); }
         /** O mapa de que é o recorde: o mesmo nome de Library.Song.map(). */
@@ -52,6 +58,8 @@ final class Studio {
         boolean empty() { for (int n : notes) if (n > 0) return false; return true; }
         /** As notas são de um gerador mais velho que o de agora, ou não há nenhuma. */
         boolean stale() { return empty() || gen < Transcriber.GEN; }
+        /** Os acordes são do gerador antigo. */
+        boolean untuned() { return !empty() && cifra < CIFRA; }
     }
 
     final File dir;
@@ -84,11 +92,13 @@ final class Studio {
                     JSONObject m = more.getJSONObject(k);
                     Item y = new Item();
                     y.notes = Library.ints(m.getJSONArray("notes")); y.chart = name(x.id, m.optString("chart"), "charts/nada"); y.back = name(x.id, m.optString("back"), "");
-                    y.gen = m.optInt("gen"); y.backGen = m.optInt("back_gen"); y.rev = m.optInt("rev"); y.hand = m.optBoolean("hand"); y.backHand = m.optBoolean("back_hand");
+                    y.gen = m.optInt("gen"); y.backGen = m.optInt("back_gen"); y.rev = m.optInt("rev"); y.hand = m.optBoolean("hand"); y.backHand = m.optBoolean("back_hand"); y.cifra = m.optInt("cifra");
                     if (!file(y.back).isFile()) y.back = "";
                     if (file(y.chart).isFile()) x.others.put(k, y);
             }
-                x.gen = o.optInt("gen"); x.backGen = o.optInt("back_gen"); x.rev = o.optInt("rev"); x.hand = o.optBoolean("hand"); x.backHand = o.optBoolean("back_hand");
+                JSONObject own = o.optJSONObject("lifts");
+                if (own != null) for (String k : PARTS) if (own.optJSONArray(k) != null && stem(dir, x.id, k).isFile()) x.lifts.put(k, new double[] {own.getJSONArray(k).getDouble(0), own.getJSONArray(k).getDouble(1)});
+                x.gen = o.optInt("gen"); x.backGen = o.optInt("back_gen"); x.rev = o.optInt("rev"); x.cifra = o.optInt("cifra"); x.hand = o.optBoolean("hand"); x.backHand = o.optBoolean("back_hand");
                 if (!file(x.back).isFile()) x.back = "";
                 if (!file(x.chart).isFile()) x.notes = new int[4];      // o som está aqui: dá para refazer as notas
                 if (audio(x).isFile()) items.add(x);
@@ -100,8 +110,9 @@ final class Studio {
         if (files != null) for (File f : files) if (!used(f)) f.delete();
     }
     private static String name(String id, String s, String def) { return s.startsWith("charts/" + id + ".") && s.endsWith(".json") && s.indexOf('/', 7) < 0 ? s : def; }
-    private boolean used(File f) { for (Item x : items) if (audio(x).equals(f) || holds(x, f)) return true; return false; }
+    private boolean used(File f) { for (Item x : items) { if (audio(x).equals(f) || holds(x, f)) return true; for (String k : x.lifts.keySet()) if (stem(dir, x.id, k).equals(f)) return true; } return false; }
     private boolean holds(Item x, File f) { if (file(x.chart).equals(f) || file(x.back).equals(f)) return true; for (Item y : x.others.values()) if (holds(y, f)) return true; return false; }
+    static File stem(File dir, String id, String part) { return new File(dir, id + "." + part + ".faixa"); }
     File audio(Item x) { return new File(dir, x.id + ".som"); }
     private File file(String name) { return new File(dir, name); }
     private JSONObject read(String name) throws IOException, JSONException { return new JSONObject(Library.text(new FileInputStream(file(name)))); }
@@ -129,11 +140,12 @@ final class Studio {
             JSONArray s = new JSONArray();
             List<String> places = Tags.places(items, by);
             for (Item x : items) {
-                JSONObject more = new JSONObject();
-                for (Map.Entry<String, Item> e : x.others.entrySet()) { Item y = e.getValue(); more.put(e.getKey(), new JSONObject().put("notes", new JSONArray(java.util.Arrays.toString(y.notes))).put("chart", y.chart).put("gen", y.gen).put("rev", y.rev).put("hand", y.hand).put("back", y.back).put("back_gen", y.backGen).put("back_hand", y.backHand)); }
+                JSONObject more = new JSONObject(), own = new JSONObject();
+                for (Map.Entry<String, double[]> e : x.lifts.entrySet()) own.put(e.getKey(), new JSONArray().put(e.getValue()[0]).put(e.getValue()[1]));
+                for (Map.Entry<String, Item> e : x.others.entrySet()) { Item y = e.getValue(); more.put(e.getKey(), new JSONObject().put("notes", new JSONArray(java.util.Arrays.toString(y.notes))).put("chart", y.chart).put("gen", y.gen).put("cifra", y.cifra).put("rev", y.rev).put("hand", y.hand).put("back", y.back).put("back_gen", y.backGen).put("back_hand", y.backHand)); }
                 s.put(new JSONObject().put("id", x.id).put("title", x.title).put("artist", x.artist).put("category", places.get(items.indexOf(x))).put("tab", x.tab).put("album", x.album).putOpt("genre", x.genre).put("year", x.year).put("src", x.src)
                 .put("length_ms", x.length).put("notes", new JSONArray(java.util.Arrays.toString(x.notes))).put("chart", x.chart).put("audio", x.id + ".som")
-                .put("gen", x.gen).put("rev", x.rev).put("hand", x.hand).put("back", x.back).put("back_gen", x.backGen).put("back_hand", x.backHand).put("part", x.part).put("parts", more));
+                .put("gen", x.gen).put("cifra", x.cifra).put("rev", x.rev).put("hand", x.hand).put("back", x.back).put("back_gen", x.backGen).put("back_hand", x.backHand).put("part", x.part).put("parts", more).put("lifts", own));
             }
             String all = new JSONObject().put("v", 1).put("lead_ms", LEAD).put("silence_ms", LEAD).put("categories", new JSONArray()).put("songs", s).toString();
             synchronized (LAST) {
@@ -151,6 +163,49 @@ final class Studio {
         } catch (IOException e) { part.delete(); throw e; }
     }
 
+    /* ---------------------------------------------- a faixa do instrumento (Lift) */
+
+    // d.band, com o som separado de cada instrumento tirado das notas e posto em stems
+    private static Map<String, JSONObject> band(Decoder d, File f, List<String> want, JSONObject was, Says p, Map<String, File> stems) throws IOException, Transcriber.Refused {
+        Map<String, JSONObject> all = d.band(f, want, was, p);
+        if (all != null) for (Map.Entry<String, JSONObject> e : all.entrySet()) { Object s = e.getValue().remove("stem"); if (s != null) stems.put(e.getKey(), new File(s.toString())); }
+        return all;
+    }
+    // Encaixa na gravação e guarda, depois das notas: se não couber ou não encaixar, a música toca como sempre, e nada mais se perde
+    private void raise(Item x, Map<String, File> stems, Decoder d) {
+        Transcriber.Mono mix = null;
+        for (Map.Entry<String, File> e : stems.entrySet()) try {
+            if (mix == null) mix = d.decode(audio(x), v -> true);
+            Transcriber.Mono s = d.decode(e.getValue(), v -> true);
+            double lag = Lift.fit(mix.out, mix.n, s.out, s.n);
+            if (Double.isNaN(lag)) throw new IOException("não encaixa na gravação");
+            File to = stem(dir, x.id, e.getKey());
+            synchronized (this) {
+                if (!items.contains(x)) return;
+                if (!e.getValue().renameTo(to)) copy(e.getValue(), to);
+                x.lifts.put(e.getKey(), new double[] {lag / Transcriber.RATE, Lift.room(mix.peak / 32768.0, s.peak / 32768.0)});
+                save();
+            }
+            System.out.println("Guitarrero: faixa " + e.getKey() + ", " + to.length() + " bytes, desvio " + Math.round(lag * 1000 / Transcriber.RATE * 100) / 100.0 + " ms");
+        } catch (IOException | Transcriber.Refused | OutOfMemoryError ex) { if (!stem(dir, x.id, e.getKey()).isFile()) x.lifts.remove(e.getKey()); System.err.println("Guitarrero: faixa " + e.getKey() + ": " + ex); }
+        finally { e.getValue().delete(); }
+    }
+    private static void copy(File from, File to) throws IOException {
+        try (FileInputStream in = new FileInputStream(from); FileOutputStream o = new FileOutputStream(to)) {
+            byte[] b = new byte[65536];
+            for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+            o.getFD().sync();
+        } catch (IOException e) { to.delete(); throw e; }
+    }
+    /** Só a faixa do instrumento de agora, para tocar mais alto. Notas, acordes e recordes ficam. Chame fora do laço do jogo. */
+    void redoLift(Item x, Decoder d, Library.Progress p) throws IOException, Transcriber.Refused {
+        Map<String, File> stems = new HashMap<>();
+        String part = x.part;
+        if (band(d, audio(x), java.util.Collections.singletonList(part), null, (v, w) -> p.at(v), stems) == null) throw new Transcriber.Refused(NO_BAND);
+        raise(x, stems, d);
+        if (!x.lifts.containsKey(part)) throw new Transcriber.Refused("Não consegui destacar este instrumento nesta gravação. A música toca como sempre.");
+    }
+
     /** Converte o arquivo, que passa a ser do estúdio. Chame fora do laço do jogo. */
     Item add(File in, String title, String artist, String tab, String src, Decoder d, Library.Progress p) throws IOException, Transcriber.Refused { return add(in, title, artist, tab, src, d, p, false); }
     /** blank: só batidas e acordes, sem notas. */
@@ -160,7 +215,8 @@ final class Studio {
         try {
             if (in.length() > MAX_BYTES) throw new Transcriber.Refused("O arquivo passa de 100 MB.");
             final Item x = new Item();
-            Map<String, JSONObject> all = blank ? null : d.band(in, want, p);       // só para as batidas e os acordes não é preciso separar a banda
+            final Map<String, File> stems = new HashMap<>();
+            Map<String, JSONObject> all = blank ? null : band(d, in, want, null, p, stems); // só para as batidas e os acordes não é preciso separar a banda
             x.gen = Transcriber.GEN;
             if (all == null || all.isEmpty()) {             // do jeito antigo, com a banda inteira junta; o número do gerador velho faz a tela oferecer refazer
                 Transcriber.Mono m = d.decode(in, v -> p.at(v * 0.6f, ""));
@@ -173,7 +229,7 @@ final class Studio {
             for (String k : want) if (all.containsKey(k)) { x.part = k; break; }
             JSONObject c = all.remove(x.part);
             if (x.length == 0) x.length = c.optInt("length_ms", LEAD);     // da página que separou
-            c.remove("length_ms");
+            c.remove("length_ms"); x.cifra = c.optInt("cifra");
             if (!p.at(1, "")) throw new Transcriber.Refused("cancelada");
             x.id = "meu-" + Long.toString(System.currentTimeMillis(), 36) + Long.toString((long) (Math.random() * 46656), 36);
             x.title = title.isEmpty() ? "Sem nome" : title; x.artist = artist; x.tab = tab; x.src = src;
@@ -191,6 +247,7 @@ final class Studio {
                 drop(x); audio(x).delete();
                 throw e;
             }
+            raise(x, stems, d);
             return x;
         } catch (JSONException e) { throw new IOException(e); }
         finally { in.delete(); }
@@ -199,7 +256,7 @@ final class Studio {
     private Item other(String id, String part, JSONObject c) throws IOException, JSONException {
         Item y = new Item();
         c.remove("length_ms");
-        y.notes = Edit.counts(c); y.gen = Transcriber.GEN; y.chart = "charts/" + id + "." + part + ".json";
+        y.notes = Edit.counts(c); y.gen = Transcriber.GEN; y.cifra = c.optInt("cifra"); y.chart = "charts/" + id + "." + part + ".json";
         try { write(file(y.chart), c.put("id", id).toString()); } catch (IOException e) { file(y.chart).delete(); throw e; }
         return y;
     }
@@ -207,7 +264,9 @@ final class Studio {
 
     /** Notas de mais um instrumento na mesma música. As de agora continuam valendo. Chame fora do laço do jogo. */
     void addPart(Item x, String part, Decoder d, Says p) throws IOException, Transcriber.Refused {
-        Map<String, JSONObject> all = d.band(audio(x), java.util.Collections.singletonList(part), p);
+        final JSONObject was = was(x);
+        final Map<String, File> stems = new HashMap<>();
+        Map<String, JSONObject> all = band(d, audio(x), java.util.Collections.singletonList(part), was, p, stems);
         if (all == null) throw new Transcriber.Refused(NO_BAND);
         JSONObject c = all.get(part);
         if (c == null) throw new Transcriber.Refused("Este instrumento quase não toca nesta gravação.");
@@ -217,12 +276,13 @@ final class Studio {
             if (x.has(part)) return;
             Item y = null;
             try {
-                JSONArray old = x.empty() ? null : read(x.chart).optJSONArray("chords");
-                if (old != null && old.length() > 0) c.put("chords", old);
+                boolean good = tune(x, c, was);
                 x.others.put(part, y = other(x.id, part, c));
+                if (good && !x.empty()) spread(x, c);
                 save();
             } catch (IOException | JSONException e) { x.others.remove(part); if (y != null) drop(y); throw e instanceof IOException ? (IOException) e : new IOException(e); }
         }
+        raise(x, stems, d);
     }
     static final String NO_BAND = "Não consegui baixar o separador de instrumentos, ou ele não roda neste aparelho. Confira a internet e tente de novo.";
     /** Troca o instrumento que se toca. As notas do outro ficam guardadas, com o recorde delas. */
@@ -266,20 +326,54 @@ final class Studio {
     /** Guarda os acordes corrigidos pela pessoa. Valem também para as notas de antes: voltar a elas não desfaz a correção. */
     synchronized void chords(String id, Chords c) throws IOException {
         for (Item x : items) if (x.id.equals(id)) try {
-            JSONArray l = new JSONArray();
-            for (int i = 0; i < c.ms.length; i++) l.put(new JSONArray().put(c.ms[i]).put(c.name[i]));
-            List<String> all = new ArrayList<>(java.util.Arrays.asList(x.chart, x.back));
-            for (Item y : x.others.values()) { all.add(y.chart); all.add(y.back); }
-            for (String f : all) if (!f.isEmpty()) write(file(f), read(f).put("chords", l).toString());
+            JSONObject now = read(x.chart), fixed = new JSONObject();
+            String had = " " + (now.optJSONArray("mended") == null ? "" : now.optJSONArray("mended").join(" ")) + " ";
+            JSONArray l = new JSONArray(), old = now.optJSONArray("chords"), mended = new JSONArray();
+            for (int i = 0, j = 0; i < c.ms.length; i++) {
+                l.put(new JSONArray().put(c.ms[i]).put(c.name[i]));
+                while (old != null && j < old.length() && old.getJSONArray(j).getInt(0) < c.ms[i]) j++;
+                boolean differs = old != null && j < old.length() && old.getJSONArray(j).getInt(0) == c.ms[i] && !old.getJSONArray(j).getString(1).equals(c.name[i]);
+                if (differs || had.contains(" " + c.ms[i] + " ")) mended.put(c.ms[i]);
+            }
+            if (now.has("cifra")) fixed.put("cifra", now.getInt("cifra"));
+            spread(x, fixed.put("chords", l).put("mended", mended));
         } catch (JSONException e) { throw new IOException(e); }
+    }
+    // Os acordes são da música: os mesmos em todas as notas guardadas. mended: a hora de cada um que a pessoa corrigiu
+    private void spread(Item x, JSONObject from) throws IOException, JSONException {
+        for (String f : new String[] {x.chart, x.back}) if (!f.isEmpty() && file(f).isFile()) write(file(f), copy(read(f), from).toString());
+        x.cifra = from.optInt("cifra");
+        for (Item y : x.others.values()) spread(y, from);
+    }
+    private static JSONObject copy(JSONObject c, JSONObject from) throws JSONException {
+        JSONArray m = from.optJSONArray("mended");
+        return c.put("chords", from.getJSONArray("chords")).put("mended", m != null && m.length() > 0 ? m : null).put("cifra", from.opt("cifra"));      // null tira
+    }
+    /** Os acordes de agora, com o que a página que escuta precisa para achar os corrigidos pela pessoa. null: não há. */
+    private synchronized JSONObject was(Item x) throws IOException {
+        if (!file(x.chart).isFile()) return null;
+        try {
+            JSONObject c = read(x.chart);
+            JSONArray l = c.optJSONArray("chords");
+            return l == null || l.length() == 0 ? null : new JSONObject().put("chords", l).put("mended", c.opt("mended")).put("beats", c.getJSONArray("beats")).put("cifra", c.opt("cifra"));
+        } catch (JSONException e) { throw new IOException(e); }
+    }
+    // Os acordes de c, recém-escutados, valem? Se não vieram das faixas separadas, ou a pessoa mexeu nos dela enquanto o jogo escutava, c fica com os guardados
+    private boolean tune(Item x, JSONObject c, JSONObject was) throws IOException, JSONException {
+        JSONObject now = was(x);
+        if (now == null || c.has("cifra") && now.toString().equals(String.valueOf(was))) return true;
+        copy(c, now);
+        return false;
     }
 
     /* ---------------------------------------------- trocar as notas */
 
-    /** Escuta a música de novo com o gerador de agora. Os acordes guardados ficam: a pessoa pode ter corrigido. Chame fora do laço do jogo. */
+    /** Escuta a música de novo com o gerador de agora. Os acordes também, menos os que a pessoa corrigiu. Chame fora do laço do jogo. */
     void redo(Item x, Decoder d, Library.Progress p) throws IOException, Transcriber.Refused {
         try {
-            Map<String, JSONObject> all = d.band(audio(x), java.util.Collections.singletonList(x.part), (v, w) -> p.at(v));
+            final JSONObject was = was(x);
+            final Map<String, File> stems = new HashMap<>();
+            Map<String, JSONObject> all = band(d, audio(x), java.util.Collections.singletonList(x.part), was, (v, w) -> p.at(v), stems);
             int gen = Transcriber.GEN;
             JSONObject c = all == null ? null : all.get(x.part);
             if (c == null) {
@@ -291,12 +385,31 @@ final class Studio {
             c.put("id", x.id).remove("length_ms");
             if (!p.at(1)) throw new Transcriber.Refused("cancelada");
             synchronized (this) {
-                JSONArray old = null;
-                try { old = read(x.chart).optJSONArray("chords"); } catch (IOException | JSONException e) { System.err.println("Guitarrero: notas de antes: " + e); }
-                if (old != null && old.length() > 0) c.put("chords", old);
-                change(x, c, gen, false, false);
+                if (!items.contains(x)) throw new IOException("a música foi apagada");
+                boolean good = tune(x, c, was);
+                change(x, c, gen, false, false);            // as de antes ficam como estavam, com os acordes delas
+                if (good && !x.others.isEmpty()) try { for (Item y : x.others.values()) spread(y, c); save(); } catch (IOException e) { System.err.println("Guitarrero: acordes dos outros instrumentos: " + e); }
             }
+            raise(x, stems, d);
         } catch (JSONException e) { throw new IOException(e); }
+    }
+    /** Renova só os acordes, menos os que a pessoa corrigiu. As notas e os recordes ficam. Chame fora do laço do jogo. */
+    void redoChords(Item x, Decoder d, Library.Progress p) throws IOException, Transcriber.Refused {
+        final JSONObject was = was(x);
+        final Map<String, File> stems = new HashMap<>();
+        Map<String, JSONObject> all = band(d, audio(x), java.util.Collections.singletonList(x.part), was, (v, w) -> p.at(v), stems);
+        if (all == null) throw new Transcriber.Refused(NO_BAND);
+        JSONObject c = all.get(x.part);
+        if (c == null) throw new Transcriber.Refused("Este instrumento quase não toca nesta gravação.");
+        if (!p.at(1)) throw new Transcriber.Refused("cancelada");
+        synchronized (this) {
+            if (!items.contains(x)) throw new IOException("a música foi apagada");
+            try { if (!tune(x, c, was)) throw new Transcriber.Refused("Os acordes mudaram enquanto o jogo escutava. Tente de novo."); }
+            catch (JSONException e) { throw new IOException(e); }
+            try { spread(x, c); } catch (JSONException e) { throw new IOException(e); }
+            save();
+        }
+        if (!Clean.received(x)) raise(x, stems, d);          // de outra pessoa: não se sabe de que instrumento são as notas
     }
     /** Notas mudadas pela pessoa (Edit). A versão guardada para voltar é a última que não era dela. */
     synchronized void notes(Item x, JSONObject chart) throws IOException { change(x, chart, x.gen, true, x.hand); }
@@ -311,7 +424,7 @@ final class Studio {
         try {
             write(file(name), c.toString());
             if (!keep && !x.empty()) { x.back = x.chart; x.backGen = x.gen; x.backHand = x.hand; }      // sem notas, não há o que guardar
-            x.chart = name; x.gen = gen; x.hand = hand; x.notes = n; x.rev++;
+            x.chart = name; x.gen = gen; x.hand = hand; x.notes = n; x.cifra = c.optInt("cifra"); x.rev++;
             save();
         } catch (IOException e) { put(x, was); file(name).delete(); throw e; }
         for (String f : new String[] {was.chart, was.back}) if (!f.isEmpty() && !f.equals(x.chart) && !f.equals(x.back)) file(f).delete();
@@ -321,7 +434,8 @@ final class Studio {
         if (x.back.isEmpty() || !items.contains(x)) throw new IOException("não há notas de antes");
         Item was = copy(x);
         try {
-            x.notes = Edit.counts(read(x.back));
+            JSONObject c = read(x.back);
+            x.notes = Edit.counts(c); x.cifra = c.optInt("cifra");
             x.chart = was.back; x.gen = was.backGen; x.hand = was.backHand; x.rev++;
             if (was.empty()) x.back = ""; else { x.back = was.chart; x.backGen = was.gen; x.backHand = was.hand; }
             save();
@@ -330,7 +444,7 @@ final class Studio {
     }
     private static Item copy(Item x) { Item y = new Item(); put(y, x); return y; }
     private static void put(Item to, Item x) {              // só o que é das notas
-        to.notes = x.notes; to.chart = x.chart; to.back = x.back; to.gen = x.gen; to.backGen = x.backGen; to.hand = x.hand; to.backHand = x.backHand; to.rev = x.rev;
+        to.notes = x.notes; to.chart = x.chart; to.back = x.back; to.gen = x.gen; to.backGen = x.backGen; to.hand = x.hand; to.backHand = x.backHand; to.rev = x.rev; to.cifra = x.cifra;
     }
 
     synchronized void remove(Item x) throws IOException { remove(java.util.Collections.singletonList(x)); }
@@ -341,11 +455,12 @@ final class Studio {
         try { save(); } catch (IOException e) { items.clear(); items.addAll(was); throw e; }
         for (Item x : was) if (!items.contains(x)) for (File f : files(x)) if (inside(f)) f.delete();
     }
-    /** Tudo o que é de uma música: o som, as notas de agora e as de antes, de cada instrumento. */
+    /** Tudo o que é de uma música: o som, as faixas separadas, as notas de agora e as de antes, de cada instrumento. */
     synchronized List<File> files(Item x) {
         List<File> l = new ArrayList<>();
         l.add(audio(x)); notes(x, l);
         for (Item y : x.others.values()) notes(y, l);
+        for (String k : x.lifts.keySet()) l.add(stem(dir, x.id, k));
         return l;
     }
     private void notes(Item x, List<File> l) { l.add(file(x.chart)); if (!x.back.isEmpty()) l.add(file(x.back)); }

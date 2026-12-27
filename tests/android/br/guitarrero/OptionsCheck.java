@@ -23,7 +23,7 @@ final class OptionsCheck {
         p.join();
         Check.openOptions(p); p.step(16);
         String tail = "-" + (int) vw;
-        String[][] shown = {{"split", "pulls", "rever"}, {"bar", "lyrics", "chords", "tint", "strings", "calm"}, {"buzz", "hum", "silent", "wide", "tuner"}, {"rival", "vroom", "take"}, {"pads", "shake", "hand"}, {"space"}};
+        String[][] shown = {{"split", "pulls", "rever"}, {"bar", "lyrics", "chords", "tint", "strings", "calm"}, {"buzz", "hum", "silent", "wide", "tuner"}, {"rival", "vroom", "take", "memes", "memeOut"}, {"pads", "shake", "hand"}, {"space"}};
         String[] name = {"jogo", "tela", "som", "salas", "controle", "aparelho"};
         for (int i = 0; i < shown.length; i++) {
             float low = 0;

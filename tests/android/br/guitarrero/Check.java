@@ -107,6 +107,7 @@ public final class Check {
             img = new BufferedImage((int) vw / 8, 45, BufferedImage.TYPE_INT_ARGB);
         }
         boolean sensing; public void motion(boolean on) { sensing = on; }
+        final MemesCheck.Fake meme = new MemesCheck.Fake(); public Memes.Player memes() { return meme; }
         final Mic mic = ear; public Mic mic() { return mic; }
         boolean locked; Lan.Wifi wifi;                      // com ela, aparece a sala na Wi-Fi
         public Lan.Wifi wifi() { return wifi; }
@@ -1415,6 +1416,7 @@ public final class Check {
             for (long end = System.currentTimeMillis() + 4000; s.players < 2 && System.currentTimeMillis() < end; Thread.sleep(50)) for (Lan.Seen q : f.rooms()) s = q;
             must(s.players == 2 && !s.open(), "beacon com a sala cheia");
 
+            MemesCheck.lan(a, b);
             // voz: sem servidor de fora, só o combinado passa, e só para a outra pessoa
             a.send(Online.msg("ice"));
             must(Lan.sane(next(a, "ice", 5000), null, 0), "resposta ice");
@@ -1705,6 +1707,7 @@ public final class Check {
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
                 case "fora": AwayCheck.run(new File(a[3]).getParentFile()); break;
+                case "memes": MemesCheck.rules(new File(new File(a[3]).getParentFile(), "memes.json")); MemesCheck.screens(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "faixas": TracksCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;

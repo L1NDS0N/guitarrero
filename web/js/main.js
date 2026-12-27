@@ -20,6 +20,7 @@ import { Block } from './block.js';
 import { Stands } from './stands.js';
 import { touchOf } from './tape.js';
 import { RivalView, rivalChoice } from './rivalview.js';
+import { MemeBox } from './memebox.js';
 import { Records } from './records.js';
 import { cut, fetchLrc, lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
@@ -68,6 +69,7 @@ let maos = null, byHand = false, air = null;                 // byHand: a partid
 let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let records = null;                                         // marcas de cada música, minhas e da turma, e o ranking
 let net = null, room = null, match = null, mate = null, duo = null, ghost = null, voice = null, block = null, stands = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
+let memes = null;
 
 /* ------------------------------------------------ telas */
 
@@ -81,6 +83,7 @@ function show(name) {
   if (cat) drawCover();
   tips?.close();
   stands?.shown();
+  memes?.shown();
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
   if (focus) focus.focus({ preventScroll: true });
   cloud?.touch(name === 'fim');
@@ -284,6 +287,8 @@ const OPTIONS = [                                           // chave, nome, lege
   ['wide', 'Som aberto no fogo azul', 'Com o fogo azul, a música se espalha e ganha eco.'],
   ['vroom', 'Voz nas salas', 'Este aparelho se liga ao da outra pessoa, para vocês se ouvirem. Desligada, nem ouve nem fala.'],
   ['take', 'Sempre receber músicas', 'Na sala com código, as músicas que faltam chegam sem perguntar.'],
+  ['memes', 'Receber memes', 'Sons do MyInstants que a outra pessoa mandar. Eles tocam direto do site, que vê a sua internet.'],
+  ['memeOut', 'Mandar memes', 'O botão de memes na sala e na partida.'],
   ...touch ? [['split', 'Só com os polegares', 'Duas notas juntas ficam uma de cada lado da tela, uma para cada polegar.'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, algumas notas pedem para arrastar o dedo para onde a seta aponta.']] : [],
 ];
 let panel = null;                                           // a tela (options.js)
@@ -295,7 +300,7 @@ function drawOptions() {
 }
 function setupOptions() {
   const menu = () => screen === 'menu', onOff = on => [on ? 'Ligado' : 'Desligado', on];
-  const here = { rever: menu, tuner: () => menu() && hears(), space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, shake: () => motion.able, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk };       // os outros aparecem sempre
+  const here = { rever: menu, tuner: () => menu() && hears(), space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, shake: () => motion.able, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
   panel = optionsScreen({
     options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => k === 'shake' && motion.said,
     name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
@@ -309,6 +314,8 @@ function setupOptions() {
       store();
       drawOptions();
       if (k === 'vroom') voice.apply();
+      if (k.startsWith('meme')) memes.changed(k);
+      if (k.startsWith('meme')) memes.changed(k);
       if (k === 'buzz' && opt.buzz) input.buzz(120, 0.8);
       if (k === 'hum' && opt.hum && opt.buzz) input.buzz(600, HUM);
       if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []); }
@@ -695,6 +702,7 @@ const onNet = {
   go: m => { if (match && chart) { quitAt = 0; match.at = m.at - match.off; restart(FULL); } },
   suggest: m => block.suggested(m),
   rooms: m => drawLobby(m.list),
+  meme: m => memes.hear(m, m.name),
   ice: m => voice.signal(m), rtc: m => voice.signal(m),
   state: m => { mateState(m); if (match && play && m.team !== undefined) play.rock = m.team; },
   team: m => { if (match && play) play.rock = m.rock; },
@@ -859,7 +867,9 @@ function setupNet(url) {
   block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, linked: r => voice.linked(r), always: on => { if (on) { opt.take = true; store(); drawOptions(); } return !!opt.take; }, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
   stands = new Stands({ net, cat, opt, block, load, show, chart: () => chart, beat: beatOf, screen: () => screen, out: warn, quit: () => toMenu('menu'), ask: () => openOnline(),
     chords: () => { setLyrics(opt.lyrics && lyrics || []); setChords(merged(chart.chords ?? [])); } });
-  block.crew = (t, m) => records.news(t, m, block.share);
+  block.crew = (t, m) => t === 'meme' ? room?.players.length === 2 && memes.hear(m, perfil.shown(room.players, 1 - room.you)) : records.news(t, m, block.share);
+  memes = new MemeBox({ opt, store, server: url, send: m => net.send(m), near: m => ['direta', 'retransmitida'].includes(voice.talk?.link) && block.share.meme(m), screen: () => screen, inside: () => !!room, told: () => panel.draw() });
+  drawOptions();
   voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   $('#sala-plateia').after(view.button());
@@ -1373,4 +1383,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, crowd, get stands() { return stands; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

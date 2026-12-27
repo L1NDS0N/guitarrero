@@ -5,6 +5,7 @@ import { WebSocketServer } from 'ws';
 import { Accounts } from './accounts.js';
 import { openDb } from './db.js';
 import { Ice } from './ice.js';
+import { Finder } from './memes.js';
 import { RATE as SEAT_RATE } from './crowd.js';
 import { Rooms } from './rooms.js';
 import { MAX_SIGNAL, clean, fits } from './signal.js';
@@ -15,11 +16,12 @@ export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace
 const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : undefined;      // chave de um rosto do jogo; quem recebe troca a desconhecida pelo primeiro
 const cleanWear = l => { const k = Array.isArray(l) ? [...new Set(l.filter(cleanPic))].slice(0, 5) : []; return k.length ? k : undefined; };       // chaves dos adornos do rosto, um por lugar
 
-export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, ...room } = {}) {
+export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, memes = new Finder(), ...room } = {}) {
   db ??= await openDb();
   const rooms = new Rooms({ ...room, saveScore: s => db.save(s) }), ips = new Map(), accounts = new Accounts(db.raw, limits);
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (q, r) => {
     if (q.url.startsWith('/conta/')) return accounts.handle(q, r);
+    if (/^\/memes(\?|$)/.test(q.url)) return memes.handle(q, r);
     const ok = q.url === '/health' || q.url === '/';
     r.writeHead(ok ? 200 : 404, { 'Content-Type': 'application/json' });
     r.end(JSON.stringify(ok ? { ok: true, name: 'guitarrero', rooms: rooms.all.size, songs: songs.size } : { ok: false }));

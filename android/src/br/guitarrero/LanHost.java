@@ -76,7 +76,7 @@ final class LanHost {
         java.util.Set<String> have = new java.util.HashSet<>();
         long total, asked;
         int casts, letters, v = 1;                          // v: versão do protocolo de quem entrou
-        long lastCast;
+        long lastCast, joked;
         double swing;
         ScheduledFuture<?> gone;
         Boolean crowd;                                      // deixa assistirem; null: aplicativo antigo, que não sabe da plateia
@@ -593,6 +593,14 @@ final class LanHost {
             case "turma": {                                 // só existe aqui: na internet, as marcas da turma vão pela ligação direta, nunca pelo servidor
                 Player o = other(r, p);
                 if (r.players.size() == 2 && o.conn != null && ++p.letters <= Scores.LETTERS && Scores.good(m.optJSONArray("l"), Scores.today())) o.conn.send(Online.msg("turma", "l", m.optJSONArray("l")));
+                return;
+            }
+            case "meme": {                                  // só título e nome do arquivo: cada aparelho toca direto do MyInstants, se a pessoa quis receber
+                Memes.Meme x = Memes.clean(m, p.name);
+                long now = System.currentTimeMillis();
+                if (x == null || now - p.joked < Memes.EVERY - 500) return;      // a folga é a variação da rede
+                p.joked = now;
+                for (Player q : r.players) if (q != p && q.conn != null) q.conn.send(Online.msg("meme", "f", x.f, "title", x.title, "name", p.name));
                 return;
             }
             case "have": {

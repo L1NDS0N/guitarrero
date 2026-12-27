@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, YARD, SEAT, WATCH, LOBBY }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, YARD, SEAT, WATCH, LOBBY, MEMES }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -44,6 +44,7 @@ final class Game implements Rules.Events {
         default Map<String, ?> all() { return java.util.Collections.<String, String>emptyMap(); }        // tudo o que save guardou
         default void drop(java.util.Collection<String> keys) { }    // esquece estas chaves
         default void motion(boolean on) { }                         // liga e desliga o acelerômetro, que fala com tilt
+        default Memes.Player memes() { return null; }               // toca um som do MyInstants; null: sem memes
         default Mic mic() { return null; }                          // para afinar a voz; null: aparelho sem microfone
         String install(File apk);                                   // null: o Android assumiu
         void browse(String url);
@@ -93,6 +94,7 @@ final class Game implements Rules.Events {
     private volatile Lan.Finder finder;
     final Talk talk;                                        // voz e ligação direta, na internet e na Wi-Fi
     final Stands stands;                                    // plateia: assistir, e quem assiste
+    final MemeScreen memes;                                 // memes do MyInstants, na sala e na partida
     final Block block;                                      // as músicas da sala, e as que vêm de lá
     private int matchOff;                                   // com outra gravação: quanto a daqui está deslocada
     private Sync.Ghost ghost;
@@ -195,6 +197,7 @@ final class Game implements Rules.Events {
         Mic mic = host.mic();
         tuner = mic == null ? null : new TunerScreen(this, a, mic);
         stands = new Stands(this, a);
+        memes = new MemeScreen(this, a, host.memes());
         hand = new Hand(host, () -> key(Key.STAR));
         panel = new OptionsScreen(this, a);
         settings();
@@ -279,7 +282,7 @@ final class Game implements Rules.Events {
             : up.busy ? "Espere acabar a atualização." : cloud != null && cloud.asking ? "Espere a conta responder." : "";
     }
     /** As opções guardadas mudaram por fora das telas delas. */
-    void settle() { settings(); offset = num("offset", 0, 300); talk.reload(); }
+    void settle() { settings(); offset = num("offset", 0, 300); talk.reload(); memes.reload(); }
     void account() { before = Screen.MENU; cloudScreen.open(); }
     /** Quem já jogou: tem recorde, música própria ou nome. A apresentação não o interrompe. */
     private boolean plays() {
@@ -376,6 +379,7 @@ final class Game implements Rules.Events {
         if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + Board.TALK_X, y - Board.MASK_Y) < 23) { talk.next(); return; }
         if (kind == 0 && screen == Screen.PLAY && stands.tap(x, y, frameT)) return;
         if (kind == 0 && screen == Screen.PLAY && plate(x, y)) { flip = true; return; }
+        if (kind == 0 && screen == Screen.PLAY && memes.tap(x, y)) return;
         if (id == talkId) { if (kind == 2) { talkId = -1; talk.finger(false, frameT); } return; }
         if (screen == Screen.TRAIN && kind == 0 && x > vw - 124 && y < 60) { keys.add(Key.START); return; }
         if (onBoard()) {
@@ -650,7 +654,7 @@ final class Game implements Rules.Events {
     void pause() {
         if (cloud != null) cloud.flush();
         feel.stop();
-        stands.away();
+        stands.away(); memes.away();
         stopFind();                                         // fora da tela, não escuta a rede nem segura o MulticastLock
         LanHost h = lanHost;
         if (h != null) { left = true; h.close(); }          // o desenho pode parar já: a sala não fica anunciada sem dono
@@ -839,7 +843,7 @@ final class Game implements Rules.Events {
             enter.draw(board.showBar, !usePad && !byHand);
             if (byHand) { a.rect(Hand.X - 2.5f, Hand.Y - 2.5f, Hand.W + 5, Hand.H + 5, Art.INK); a.rect(Hand.X - 1.5f, Hand.Y - 1.5f, Hand.W + 3, Hand.H + 3, 0xffba8648); a.rect(Hand.X, Hand.Y, Hand.W, Hand.H, 0xff0b0a18); }      // a moldura; a mão vem por cima, no WebView
             if (match) {
-                if (enter.words) stands.tag(t);
+                if (enter.words) { stands.tag(t); memes.play(vw); }
                 stands.step(t, rules);                                    // pela ligação direta, 20 vezes por segundo; o servidor recebe sempre, e mais vezes quando é o único caminho
                 long at = Math.round(pos()) - matchOff, rock = (int) rules.rock;
                 if (t - directAt >= 50 && talk.state(Sync.pack(++sentN, at, rules.score, rules.combo, rules.mult(), rock))) directAt = t;
@@ -897,11 +901,13 @@ final class Game implements Rules.Events {
         else if (screen == Screen.VOICE) drawVoice();
         else if (screen == Screen.SEAT) stands.draw(vw);
         else if (screen == Screen.BLOCK) drawBlock();
+        else if (screen == Screen.MEMES) memes.draw(vw);
         else if (screen == Screen.RANK) records.draw(vw);
         else if (screen == Screen.STUDIO) drawStudio();
         else if (match || over != null) drawTogether();
         else drawEnd();
         vw = real;
+        memes.strip(vw);
         tips.draw(vw, sheet, mx(332));
         folk.tag(t, vw);
         // a fogueira clareia os papéis, tremendo
@@ -944,6 +950,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.VOICE) { if (masks) masks = false; else screen = Screen.ROOM; talk.trial(false); }
         else if (screen == Screen.FACES || screen == Screen.LOBBY) { screen = Screen.ONLINE; focus = -1; }
         else if (screen == Screen.BLOCK) { if (choose != null) choose = null; else screen = Screen.ROOM; }
+        else if (screen == Screen.MEMES) go(Screen.ROOM);
         else if (screen == Screen.FIND) { stopFind(); screen = Screen.ONLINE; focus = -1; }
         else if (room != null) leaveRoom();
         else if (screen == Screen.LOADING && resuming) { synchronized (this) { ready = null; } hand.stop(); screen = Screen.PAUSE; focus = -1; }
@@ -1197,7 +1204,9 @@ final class Game implements Rules.Events {
         {"calm", "Menos movimento", "Tira a entrada da música, a cortina e o balanço."},
         {"wide", "Som aberto no fogo azul", "Com o fogo azul, a música se espalha e ganha eco."},
         {"vroom", "Voz nas salas", "Este aparelho se liga ao da outra pessoa, para vocês se ouvirem. Desligada, nem ouve nem fala."},
-        {"take", "Sempre receber músicas", "Na sala com código, as músicas que faltam chegam sem perguntar."}};
+        {"take", "Sempre receber músicas", "Na sala com código, as músicas que faltam chegam sem perguntar."},
+        {"memes", "Receber memes", "Sons do MyInstants que a outra pessoa mandar. Eles tocam direto do site, que vê a sua internet."},
+        {"memeOut", "Mandar memes", "O botão de memes na sala e na partida."}};
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     private boolean thumbs, pulls;
     private Screen before = Screen.MENU;
@@ -1206,7 +1215,7 @@ final class Game implements Rules.Events {
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
     boolean rooms() { return wan != null || wifi(); }
-    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? wide : i == 12 ? talk.rooms : block.take; }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? wide : i == 12 ? talk.rooms : i == 13 ? block.take : i == 14 ? memes.in : memes.out; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1221,7 +1230,9 @@ final class Game implements Rules.Events {
         else if (i == 10) calm = v;
         else if (i == 11) wide = v;
         else if (i == 12) talk.rooms = v;
-        else block.take = v;
+        else if (i == 13) block.take = v;
+        else if (i == 14) memes.in = v;
+        else memes.out = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
     void flip(int i) {
@@ -1231,6 +1242,7 @@ final class Game implements Rules.Events {
         if (i == 1 && chart != null) showLyrics();
         if (i == 6 && !on) host.buzz(120, 0.8f);
         if (i == 12) talk.apply();
+        if (i == 14) memes.changed();
         if (i == 7 && !on && feel.on) host.buzz(600, Feel.HUM);
     }
     int view() { return view; }
@@ -1626,7 +1638,8 @@ final class Game implements Rules.Events {
         if (gone) { gone = false; block.clear(); }
         stands.poll(t);
         talk.poll();
-        for (JSONObject n; (n = talk.news.poll()) != null; ) { block.heard(n); records.news(n); }
+        for (JSONObject n; (n = talk.news.poll()) != null; ) { block.heard(n); records.news(n); memes.news(n); }
+        memes.poll(t);
         block.poll();
         for (long[] v; (v = talk.states.poll()) != null; ) mate(v);
         board.talk = match && !talk.mode.equals("off") ? talk.on : null;
@@ -1702,7 +1715,7 @@ final class Game implements Rules.Events {
                 boolean lobby = m.getString("phase").equals("sala");
                 if (board.mate != null && board.mate.crowd == null && p.length() > 1) board.mate.online = p.getJSONObject(1 - m.getInt("you")).getBoolean("online");
                 if (lobby && match && screen != Screen.END) { job++; endMatch(); }
-                if (lobby && screen != Screen.END && screen != Screen.VOICE && screen != Screen.BLOCK) screen = Screen.ROOM;
+                if (lobby && screen != Screen.END && screen != Screen.VOICE && screen != Screen.BLOCK && screen != Screen.MEMES) screen = Screen.ROOM;
                 break;
             }
             case "load": {
@@ -1749,6 +1762,7 @@ final class Game implements Rules.Events {
                 mate(new long[] {m.has("n") ? m.getLong("n") : ghost.n + 1, m.has("at") ? m.getLong("at") : Math.round(pos()) - matchOff, m.getLong("score"), m.optLong("combo", 1), m.getLong("mult"), m.getLong("rock")});
                 if (m.has("team") && rules != null) rules.rock = m.getInt("team");
                 break;
+            case "meme": memes.hear(m, m.optString("name")); break;
             case "rooms": lobby.list = m.getJSONArray("list"); break;
             case "suggest": if (block.host()) { block.idea = m; if (screen == Screen.ROOM) notice = m.getString("name") + " sugere " + block.title(m.getJSONObject("song")) + ". Veja em Bloco."; } break;
             case "ice": if (lan) m.put("lan", true); talk.signal(m); break;
@@ -1962,6 +1976,7 @@ final class Game implements Rules.Events {
     private void turnTo(Object s) { if (s instanceof Studio.Item) block.choose((Studio.Item) s); else net.send(Online.msg("set", "song", ((Library.Song) s).id)); }
     private void drawRoom() {
         if (block.asking != null) { drawAsking(); return; }
+        if (memes.asking(vw)) return;
         if (notice.isEmpty() && linked() && talk.ok && room.has("list") && (!lan || talk.served) && block.free() && block.from().length() > 0) {
             block.always();
             if (!block.asks().isEmpty()) { drawTaking(block.asks()); return; }
@@ -2036,21 +2051,23 @@ final class Game implements Rules.Events {
             List<JSONObject> open = share ? block.open() : new ArrayList<>();
             long sum = 0;
             for (JSONObject o : open) sum += o.optLong("size");
-            if (notice.isEmpty() && !open.isEmpty()) a.text(a.fit("Vem do aparelho da outra pessoa e fica guardada em Minhas Músicas.", 13.5f, w), vw / 2, y + 256, 13.5f, 0xff7a1f12, 0, false, false);
+            if (!memes.line().isEmpty()) a.text(a.fit(memes.line(), 14, w), vw / 2, y + 256, 14, 0xff7a1f12, 0, false, false);
+            else if (notice.isEmpty() && !open.isEmpty()) a.text(a.fit("Vem do aparelho da outra pessoa e fica guardada em Minhas Músicas.", 13.5f, w), vw / 2, y + 256, 13.5f, 0xff7a1f12, 0, false, false);
             else a.text(a.fit(!block.notice.isEmpty() && notice.isEmpty() ? block.notice : notice.isEmpty() ? many ? block.line() : room.getString("mode").equals("dupla") ? crowd ? "O ponteiro ROCHEDA é de todos: a turma segura as pontas de quem errar." : "O ponteiro ROCHEDA é dos dois: um segura as pontas do outro." : crowd ? "Frase de estrela dá feitiço, e ele pega quem está na frente. Toque nele para soltar." : "Acerte as frases de estrela, ganhe feitiços e toque neles para soltar." : notice, 13.5f, w), vw / 2, y + 256, 13.5f, 0xff7a1f12, 0, false, false);
             if (crowd) a.text("Sala grande: sem voz e sem envio de músicas.", vw / 2, y + 271, 11.5f, 0xcc2a1510, 0, false, false);
             boolean voice = !crowd && talk.ok && (!lan || talk.served || !talk.rooms);       // aplicativo antigo abrindo a sala da Wi-Fi: sem voz
             button("Sair", x, y + 284, voice ? 90 : 120, 42, false, false, this::leaveRoom);
-            float px = voice ? 256 : 130;
-            if (voice) button("Voz", x + 98, y + 284, 150, 42, false, false, () -> { if (!linked() && talk.rooms) net.send(Online.msg("near", "on", true)); screen = Screen.VOICE; masks = false; focus = -1; });
+            float px = !voice ? 130 : memes.able() ? 190 : 256, mw = memes.able() ? 78 : 0;
+            memes.button(x + w - 72, y + 284, 72, 42);
+            if (voice) button("Voz", x + 98, y + 284, memes.able() ? 84 : 150, 42, false, false, () -> { if (!linked() && talk.rooms) net.send(Online.msg("near", "on", true)); screen = Screen.VOICE; masks = false; focus = -1; });
             String say = !link ? me.optBoolean("near") ? "Você aceitou a voz. Falta a outra pessoa tocar em Voz." : "Toque em Voz para ligar a conversa e o envio de músicas: a outra pessoa pode ver o endereço da sua internet." : (talk.other == 0 ? "" : "Do outro lado: voz de " + Talk.FILTERS[talk.other][1] + ". ") + (talk.shown && talk.rooms && !lan || !open.isEmpty() && !block.sees().isEmpty() ? "Ligação direta: a outra pessoa pode ver o endereço da sua internet." : "");
             if (voice) a.text(a.fit(say, 11.5f, w), vw / 2, y + 271, 11.5f, 0xcc2a1510, 0, false, false);
             boolean ok = me.getBoolean("ready"), own = false;
             for (Studio.Item s : studio.list()) own |= !s.empty();
             if (share && own) tips.offer("bloco");
             if (voice && p.length() > 1) tips.offer("voz");
-            if (p.length() > 1 && !open.isEmpty()) button("Receber " + (open.size() == 1 ? "a música" : open.size() + " músicas") + ", " + Block.mb(sum), x + px, y + 280, w - px, 48, true, true, block::receive);
-            else if (p.length() > 1) button(ok ? "Esperar" : "Pronto", x + px, y + 280, w - px, 48, true, true, () -> net.send(Online.msg("ready", "on", !ok)));
+            if (p.length() > 1 && !open.isEmpty()) button("Receber " + (open.size() == 1 ? "a música" : open.size() + " músicas") + ", " + Block.mb(sum), x + px, y + 280, w - px - mw, 48, true, true, block::receive);
+            else if (p.length() > 1) button(ok ? "Esperar" : "Pronto", x + px, y + 280, w - px - mw, 48, true, true, () -> net.send(Online.msg("ready", "on", !ok)));
             stands.button(x + w - 132, y + 10);
             if (!crowd) button("Outra tela: " + Rival.NAMES[view].toLowerCase(), x, y + 10, 150, 30, false, false, () -> view((view + 1) % Rival.NAMES.length));
         } catch (JSONException e) { leaveRoom(); }

@@ -224,6 +224,7 @@ final class Lan {
                 return true;
             }
             case "hurt": case "aimed": return word(m, "power", "breu corda susto") && (!m.has("name") || nick(m.optString("name")));
+            case "meme": return nick(m.optString("name")) && Memes.clean(m, "") != null;
             case "left": return nick(m.optString("name"));
             case "err": return m.has("code") && m.optString("text").length() <= 160;
             case "result": {

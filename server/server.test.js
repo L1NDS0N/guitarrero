@@ -666,3 +666,45 @@ test('partes: solo no baixo entra no ranking do baixo, com o teto dele', async (
   assert.strictEqual((await play('tuba', N, 'err')).code, 'placar', 'parte que não existe não vale como guitarra');
   c.ws.close();
 });
+
+test('memes: páginas, recados, fila e busca, com o site imitado', () => import('../tests/memes_test.mjs'));
+
+test('memes na sala: só nome de arquivo, com o nome de quem mandou, um a cada 5 s por pessoa, e para todos', async () => {
+  const p = await pair('duelo', false), { a, b } = p, good = { t: 'meme', f: 'galo.mp3', title: ' Galo\n doido ', name: 'Outro' };
+  for (const f of ['https://outro.example/x.mp3', 'https://www.myinstants.com/media/sounds/x.mp3', '../x.mp3', 'x.wav', 7]) a.say({ ...good, f });
+  a.say({ ...good, title: '\u200b' });
+  a.say(good); a.say({ ...good, f: 'outro.mp3' });
+  assert.deepStrictEqual(await b.get('meme'), { t: 'meme', f: 'galo.mp3', title: 'Galo doido', name: 'Zé' });
+  b.say(good);
+  assert.strictEqual((await a.get('meme')).name, 'Maria');
+  const me = srv.rooms.all.get(p.room).players[0];
+  me.joked -= 4600; a.say({ ...good, f: 'depois.mp3' });
+  assert.strictEqual((await b.get('meme')).f, 'depois.mp3', 'o segundo, cedo demais, não passou');
+  a.say({ t: 'leave' }); await b.get('left');
+  // três na sala
+  const l = [await client(), await client(), await client()];
+  l[0].say({ t: 'create', name: 'Ana', v: 3 }); const { room } = await l[0].get('room');
+  l[0].say({ t: 'set', size: 3 }); await l[0].get('room', m => m.size === 3);
+  for (const c of l.slice(1)) { c.say({ t: 'join', name: 'Bia', room, v: 3 }); await c.get('room'); }
+  l[1].say(good);
+  for (const c of [l[0], l[2]]) assert.strictEqual((await c.get('meme')).name, 'Bia');
+  assert(!l[1].box.some(m => m.t === 'meme'), 'não volta para quem mandou');
+  for (const c of [a, b, ...l]) c.ws.close();
+});
+
+test('busca de memes: só título e nome do arquivo, só para o jogo, com teto por endereço, e aviso com o site fora do ar', async () => {
+  const { Finder } = await import('./memes.js'), { site } = await import('../tests/memes_test.mjs');
+  let down = false, asked = 0;
+  const s = await start({ port: 0, db: await openDb('file::memory:'), memes: new Finder({ calls: 6, get: async () => { asked++; return down ? new Response('', { status: 503 }) : new Response(site([['/media/sounds/galo.mp3', 'Galo']])); } }) });
+  const ask = (q, headers = {}, method = 'GET') => fetch(`http://127.0.0.1:${s.port}/memes${q}`, { method, headers });
+  try {
+    const r = await ask('?q=galo', { origin: 'https://play-guitarrero.vercel.app' });
+    assert.deepStrictEqual([r.status, r.headers.get('access-control-allow-origin'), await r.json()], [200, 'https://play-guitarrero.vercel.app', { list: [{ f: 'galo.mp3', title: 'Galo' }] }]);
+    assert.strictEqual((await ask('?q=galo', { origin: 'https://outro.example' })).status, 403); assert.strictEqual((await ask('', {}, 'POST')).status, 403);
+    down = true;
+    assert.deepStrictEqual(await (await ask('')).json(), { err: 'fora' }); assert.strictEqual((await ask('?q=GALO')).status, 200, 'o que está guardado continua');
+    assert.strictEqual(asked, 2);
+    for (let i = 0; i < 3; i++) await ask('?q=galo');
+    assert.deepStrictEqual([(await ask('?q=galo')).status, (await ask('?q=galo', { 'x-forwarded-for': '9.9.9.9' })).status], [429, 200]);
+  } finally { await s.close(); }
+});

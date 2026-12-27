@@ -127,7 +127,7 @@
   <p id="sala-dica"></p>
   <p id="sala-aviso" role="status"></p>
   <p id="sala-voz" role="status"></p>
-  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="sala-plateia" hidden></button><button type="button" id="sala-sair">Sair</button></div>
+  <div class="botoes"><button type="button" id="sala-pronto" class="principal" data-foco>Pronto</button><button type="button" id="abrir-voz">Voz</button><button type="button" id="abrir-memes">Memes</button><button type="button" id="sala-plateia" hidden></button><button type="button" id="sala-sair">Sair</button></div>
 </section>
 <section class="papel cartaz" id="plateia" data-in="plateia" aria-labelledby="plateia-titulo" hidden>
   <h2 id="plateia-titulo">Plateia</h2>
@@ -141,6 +141,18 @@
 <button type="button" id="publico" hidden></button>
 <button type="button" id="falar" hidden>Falar</button>
 <button type="button" id="filtro" aria-label="Trocar o filtro da voz" hidden><i aria-hidden="true"></i><span></span></button>
+
+<button type="button" id="meme" hidden>Meme</button>
+<div id="meme-toca" hidden><p id="meme-nome" role="status"></p><button type="button" id="meme-parar">Parar</button></div>
+<div id="meme-lista" role="group" aria-label="Mandar um meme" hidden></div>
+
+<dialog id="memes" class="papel" aria-labelledby="memes-titulo"></dialog>
+<dialog id="meme-pede" class="papel" aria-labelledby="meme-pergunta" aria-describedby="meme-texto">
+  <h2 id="meme-pergunta">Receber memes?</h2>
+  <p id="meme-qual"></p>
+  <p id="meme-texto"></p>
+  <div class="botoes"><button type="button" id="meme-sim" class="principal">Receber</button><button type="button" id="meme-nao">Não receber</button></div>
+</dialog>
 
 <dialog id="voz" class="papel" aria-labelledby="voz-titulo">
   <h2 id="voz-titulo">Voz</h2>

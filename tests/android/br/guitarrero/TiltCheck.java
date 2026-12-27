@@ -148,6 +148,8 @@ final class TiltCheck {
         p.join(); p.step(16);
         Check.option(p, "vroom"); must("0".equals(p.prefs.get("vroom")), "voz nas salas: " + p.prefs);
         Check.option(p, "take"); must("1".equals(p.prefs.get("take")), "sempre receber: " + p.prefs);
+        Check.option(p, "memes"); must("0".equals(p.prefs.get("memes")), "receber memes: " + p.prefs);
+        Check.option(p, "memeOut"); must("0".equals(p.prefs.get("memeOut")), "mandar memes: " + p.prefs);
         p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU, "com o dedo, o voltar do Android sai de uma vez: " + p.g.screen);
     }
 }

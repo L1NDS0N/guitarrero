@@ -13,7 +13,7 @@ final class OptionsScreen {
         {"Jogo", "split", "pulls", "rever"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm"},
         {"Som", "buzz", "hum", "silent", "wide", "tuner"},
-        {"Salas", "rival", "vroom", "take"},
+        {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
         {"Controle", "pads", "shake", "hand"},
         {"Aparelho", "cloud", "space"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
@@ -26,7 +26,7 @@ final class OptionsScreen {
         {"cloud", "Guardar meu progresso", "Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha."},
         {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
     private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
-    private static final List<String> LATE = Arrays.asList("split", "pulls"), QUIET = Arrays.asList("rival", "vroom", "take", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+    private static final List<String> LATE = Arrays.asList("split", "pulls"), QUIET = Arrays.asList("rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
     // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha opcoes.webp (tools/opcoes_art.py)
     static final List<String> PICTURES = Arrays.asList("split", "pulls", "rever", "bar", "lyrics", "chords", "tint", "strings", "calm", "buzz", "hum", "silent", "wide", "pads", "shake");
     private static final int RAIL = 0, LIST = 1, BIG = 2;   // onde está o controle: os assuntos, a lista ou o botão grande
@@ -67,7 +67,7 @@ final class OptionsScreen {
     /** Na pausa, o que não pode abrir no meio da partida não aparece. */
     private boolean ready(String k) {
         switch (k) {
-            case "rival": case "vroom": case "take": return g.rooms();
+            case "rival": case "vroom": case "take": case "memes": case "memeOut": return g.rooms();
             case "rever": case "space": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;
             case "hand": return g.fromMenu() && g.hand.able;

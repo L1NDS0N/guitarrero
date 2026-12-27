@@ -929,6 +929,8 @@ const cases = {
     await a.keyboard.down('v'); await got('fala', m => m.t === 'hear' && m.on); await a.keyboard.up('v');
     await a.evaluate(() => guitarrero.voice.state('7,100,200,3,1,500'));
     assert.strictEqual((await got('placar', m => m.t === 'state')).s, '7,100,200,3,1,500');
+    assert(await a.evaluate(() => guitarrero.memes.near({ f: 'galo.mp3', title: 'Galo' }))); assert.deepStrictEqual(await got('meme', m => m.e === 'meme'), { t: 'files', e: 'meme', f: 'galo.mp3', title: 'Galo' });
+    await run({ k: 'meme', f: 'bode.mp3', title: 'Bode' }); await a.locator('#meme-pede').waitFor(); assert.match(await a.textContent('#meme-pede'), /Bode.*Chico mandou um meme/s); await a.click('#meme-nao');
     ws.close();
     assert.deepStrictEqual(lost, []);
     return [a, 'abre na origem do WebView, liga sozinha, fala com filtro, escuta e passa o placar'];
@@ -1065,6 +1067,44 @@ const cases = {
     for (const p of [a, b]) assert(await p.evaluate(() => guitarrero.play.misses === 0 && Math.abs(guitarrero.match.slip) < 60), 'mexeu na partida de quem vê');
     assert.deepStrictEqual([...a.errors, ...b.errors], []);
     return [a, `compacta, lado a lado, aviso e não ver, ${Math.round(late)} ms atrás, com queda e volta`];
+  },
+  async memes() {                                          // o site é imitado: nada aqui vai ao MyInstants
+    const sounds = async p => { p.sounds = []; await p.route('https://www.myinstants.com/**', r => { p.sounds.push(new URL(r.request().url()).pathname); return r.fulfill({ status: 200, contentType: 'audio/mpeg', body: fs.readFileSync(path.join(WEB, 'assets/ambience.mp3')) }); }); };
+    const [a, b] = await Promise.all([open('?auto', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true, before: sounds }), open('?auto', { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true, before: sounds })]);
+    await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar'); await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await b.click('#abrir-dupla'); await b.fill('#apelido', 'Maria'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
+    for (const p of [a, b]) await p.waitForFunction(() => guitarrero.voice.how === 'direta', null, { timeout: 20000 });
+    await shot(a, 'memes-sala'); await a.click('#abrir-memes'); await a.locator('#memes-lista li').nth(3).waitFor();
+    assert.deepStrictEqual(await tidy(a, '#memes'), []); await shot(a, 'memes-lista'); assert.deepStrictEqual(a.sounds, [], 'ver a lista não pede som');
+    await a.locator('#memes-lista li', { hasText: 'Bode' }).getByRole('button', { name: /favoritos/ }).click();
+    await a.locator('#memes-lista li', { hasText: 'Porta' }).getByRole('button', { name: /só para mim/ }).click(); await a.waitForFunction(() => guitarrero.memes.line.on !== null);
+    assert.deepStrictEqual(a.sounds, ['/media/sounds/porta-rangendo-no-meio-da-noite-escura-do-sert%C3%A3o.mp3']); await a.click('#memes-parar');
+    await a.click('[data-lista=busca]'); await a.fill('#memes-palavra', '  Galo '); await a.keyboard.press('Enter'); await a.locator('#memes-lista li').nth(1).waitFor(); await shot(a, 'memes-busca');
+    // Pela ligação direta; quem recebe responde antes de qualquer pedido ao site
+    await a.evaluate(() => { window.sent = []; const n = guitarrero.net, old = n.send.bind(n); n.send = m => { sent.push(m.t); old(m); }; });
+    await a.locator('#memes-lista li', { hasText: 'doido' }).getByRole('button', { name: /^Mandar/ }).click();
+    await b.locator('#meme-pede').waitFor(); assert.match(await b.textContent('#meme-pede'), /Galo doido na madrugada.*Zeca mandou um meme.*MyInstants/s); assert.deepStrictEqual(await tidy(b, '#meme-pede'), []); await shot(b, 'memes-pergunta');
+    assert.deepStrictEqual(b.sounds, [], 'pediu ao site antes do sim'); assert(!(await a.evaluate(() => sent)).includes('meme'), 'com a ligação direta, não passa pelo servidor');
+    await b.click('#meme-sim'); await b.waitForFunction(() => /^Zeca: Galo doido/.test(document.querySelector('#meme-nome').textContent) && guitarrero.memes.line.on !== null); assert.deepStrictEqual(b.sounds, ['/media/sounds/galo-doido-na-madrugada.mp3']);
+    await shot(b, 'memes-tocando'); await b.click('#meme-parar'); assert(await b.evaluate(() => !guitarrero.memes.audio && document.querySelector('#meme-toca').hidden));
+    await a.locator('#memes-lista li', { hasText: 'rouco' }).getByRole('button', { name: /^Mandar/ }).click(); await a.evaluate(() => guitarrero.memes.stop()); assert.match(await a.textContent('#memes-aviso'), /^Espere \d s/);
+    await a.click('#fechar-memes');
+    // Na partida: botão pequeno, três à mão, fora da esteira e de onde o toque vira nota
+    await a.click('#sala-pronto'); await b.click('#sala-pronto'); await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }))); await Promise.all([at(a, 7000), at(b, 7000)]);
+    const clear = p => p.evaluate(() => ['#meme', '#meme-lista', '#meme-toca'].map(s => document.querySelector(s)).filter(e => e.checkVisibility()).map(e => { const r = e.getBoundingClientRect(), u = Math.min(innerHeight / 360, innerWidth / 640), y = v => (v - innerHeight / 2) / u + 180, x = v => (v - innerWidth / 2) / u; return [e.id, x(r.left) > 27 + Math.max(0, y(r.bottom) - 135) * 0.56 + 4, e.id === 'meme-toca' || y(r.bottom) <= 151, r.right <= innerWidth]; }).filter(l => l.includes(false)));
+    await shot(a, 'memes-partida'); assert.deepStrictEqual(await clear(a), []);
+    await a.locator('#meme').tap(); await a.locator('#meme-lista button').nth(2).waitFor(); await shot(a, 'memes-listinha'); assert.deepStrictEqual(await clear(a), []);
+    const slip = await b.evaluate(() => guitarrero.match?.slip ?? 0);
+    await a.locator('#meme-lista button').first().tap(); await b.waitForFunction(() => /^Zeca: Bode berrando/.test(document.querySelector('#meme-nome').textContent));
+    await shot(b, 'memes-chegou'); assert.deepStrictEqual(await clear(b), []); assert.strictEqual(await b.textContent('#meme'), 'Parar');
+    await b.waitForTimeout(1500); assert(Math.abs(await b.evaluate(() => guitarrero.match?.slip ?? 0) - slip) < 60, 'o meme mexeu no relógio da música');
+    await b.locator('#meme').tap(); assert(await b.evaluate(() => !guitarrero.memes.audio && guitarrero.screen === 'jogo'));
+    // Desligado: nada vai ao site, nem pela mão de quem fala outra língua com o jogo
+    const had = b.sounds.length;
+    await b.evaluate(() => { guitarrero.memes.answer(false); guitarrero.memes.hear({ f: 'x.mp3', title: 'x' }, 'Outro'); guitarrero.memes.answer(true); guitarrero.memes.hear({ f: 'https://outro.example/x.mp3', title: 'x' }, 'Mais um'); });
+    assert.strictEqual(b.sounds.length, had);
+    assert.deepStrictEqual(b.errors, []);
+    return [a, 'lista, busca, prova, envio direto, pergunta, parar, partida em 640 e 800, e desligado não pede nada'];
   },
   async 'bloco com o aplicativo'() {                         // a página do Android recebe da web e envia para ela; os arquivos passam pelo aplicativo
     const a = await open('?auto'), raw = fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')), disk = {};
@@ -2828,7 +2868,8 @@ const online = {
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;
   const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
-  srv = await start({ port: 0, db: await openDb('file::memory:') });
+  const { Finder } = await import('../server/memes.js'), { site } = await import('./memes_test.mjs'), fake = l => site(l.map(t => [`/media/sounds/${t.toLowerCase().replace(/ /g, '-')}.mp3`, t]));      // o MyInstants, imitado
+  srv = await start({ port: 0, db: await openDb('file::memory:'), memes: new Finder({ get: async u => new Response(/name=/.test(u) ? fake(['Galo rouco', 'Galo doido na madrugada']) : fake(['Sanfona desafinada', 'Bode berrando', 'Porta rangendo no meio da noite escura do sertão', 'Trovão'])) }) });
   browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = job => mine.run([], async ([name, f]) => {
     try {

@@ -5,7 +5,7 @@ export const SUBJECTS = [                                   // na ordem da tela;
   ['jogo', 'Jogo', ['split', 'pulls', 'rever']],
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm']],
   ['som', 'Som', ['buzz', 'hum', 'silent', 'wide', 'tuner']],
-  ['salas', 'Salas', ['rival', 'vroom', 'take']],
+  ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
   ['controle', 'Controle', ['pads', 'shake', 'hand']],
   ['aparelho', 'Aparelho', ['cloud', 'space']],
 ];
@@ -20,7 +20,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];
 export const NOW = 'Vale na hora, até no meio da música, pela pausa.', LATER = 'Vale a partir da próxima partida.';
-export const LATE = ['split', 'pulls'], QUIET = ['rival', 'vroom', 'take', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+export const LATE = ['split', 'pulls'], QUIET = ['rival', 'vroom', 'take', 'memes', 'memeOut', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
 // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha web/assets/opcoes.webp (tools/opcoes_art.py)
 export const PICTURES = ['split', 'pulls', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 

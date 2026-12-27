@@ -73,6 +73,7 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `watch {room}` | assistir, sem nome; a conexão só entra e sai (`leave`), com cota de 15 mensagens por segundo |
 | `ice` | pede os endereços de STUN e TURN; só em sala de duas pessoas, e com as duas nela |
 | `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`). `oi {on, f}`: `on`, este aparelho ouve; `f`, filtro de voz (0 a 31, opcional) |
+| `meme {f, title}` | meme para a sala (`memes.js`): só o nome de um arquivo da pasta de sons do MyInstants e o título, um a cada 5 s por pessoa; endereço é recusado. Com a ligação direta de pé, vai por ela, conferido por quem recebe |
 | `begin {song, diff, lanes, part?}`, `score {name, ...}` | partida solo para o ranking; com `part`, o servidor confirma com `begin {part}`, e sem essa resposta o jogo não manda o placar |
 | `top {song, diff, lanes, part?}` | dez primeiros lugares daquele instrumento |
 | `turma {l}` | só na sala da Wi-Fi (`LanHost.java`): as melhores marcas de quem entrou, `[impressão, pontos, %, estrelas, a dois, dia]`, para a outra pessoa. Aqui não passa: pela internet ela vai no canal "arquivos" da ligação direta, e este servidor ignora o recado |
@@ -82,6 +83,7 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `room {room, you, key, phase, song, mode, lanes, same, open, met, three, size, sizes, players}` | tudo sobre a sala, a cada mudança; `met`: alguém entrou pela lista; `three`: todos os jogos conhecem 3 trilhas; `size`: lugares (2, 3, 4, 6 ou 8, por `set {size}`); `sizes`: os que cabem agora; `part` de cada pessoa é o que ela vai tocar nesta música (`load` e `result` também o trazem) |
 | `crowd {list, team?}` | partida com mais de duas pessoas: o placar de todas numa mensagem só, até 5 vezes por segundo, na ordem de `load.players`; cada uma é `[pontos, multiplicador, ponteiro, como está]` (0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu). Toma o lugar de `state` |
 | `aimed {power, name}` | partida com mais de duas pessoas: quem o meu feitiço pegou (o adversário que está na frente); `hurt` leva o `name` de quem soltou |
+| `meme {f, title, name}` | meme de alguém da sala; jogo antigo ignora |
 | `rooms {list}` | salas esperando gente; a privada vem sem `id`, e o código nunca vai na lista |
 | `load`, `go {at}` | carregar a música; largada na hora `at` do relógio do servidor |
 | `state`, `team {rock}`, `hurt {power}` | placar da outra pessoa, ponteiro da dupla, feitiço recebido |
@@ -96,6 +98,13 @@ Um servidor que não conhece `ice` e `rtc` pode ignorá-los: a sala funciona sem
 ordem nem retransmissão, em uma linha: `n,at,score,combo,mult,rock`.
 
 `node tests/net_sim.mjs` simula atraso, variação e perda e compara a largada e o placar de antes e de agora.
+
+## Memes
+
+`GET /memes?q=palavras` (sem `q`, os em alta) lê a página de busca do MyInstants, que não tem API aberta, e devolve só `{list: [{f, title}]}`. Cache de 10 minutos,
+até 10 idas ao site por minuto somando todo mundo, 30 pedidos por minuto por endereço de internet, e só para o site do jogo (`SITE_ORIGINS`). O som nunca passa pelo servidor:
+cada aparelho toca direto de `https://www.myinstants.com/media/sounds/`, e o MyInstants vê o endereço de quem ouve. O aplicativo busca direto, sem o servidor.
+Fora do ar (502) ou busca demais (429), o jogo avisa e segue. Se o MyInstants recusar o endereço do Render, só a busca da web para: favoritos, recentes e o que chega continuam.
 
 ## Plateia
 

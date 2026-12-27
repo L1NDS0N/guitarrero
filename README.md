@@ -245,6 +245,8 @@ Combinação de 3, 4 ou 5 notas vira **dois botões, um de cada lado, e uma seta
 
 No Difícil e no Expert a seta aponta para **o meio, para cima, para fora ou para baixo**, sem seguir sempre o mesmo desenho; a mesma música, porém, sai igual a cada vez, também para as duas pessoas de um duelo. No Fácil e no Médio, a combinação vai sempre para o meio.
 
+**Slide:** no Difícil e no Expert, uma fita larga às vezes passa de um trilho para o vizinho e acaba num anel. Aperte a primeira nota, segure e arraste o mesmo dedo até o outro botão, sem apertar de novo. Quem solta no meio perde a chegada.
+
 **Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas de arrastar**, desligado, traz setas de vez em
 quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
 

@@ -43,10 +43,13 @@ export class Input {
     this.edge |= 1 << lane;
   }
 
-  /** brink: o dedo chegou à beira da tela, do lado e embaixo (thumbs.js). */
-  drag(id, x, y, brink, t = performance.now()) {
+  /** brink: o dedo chegou à beira da tela, do lado e embaixo (thumbs.js). over: a pista embaixo dele; glide: a chegada do slide que está na mão. */
+  drag(id, x, y, brink, over = null, glide = null, t = performance.now()) {
     const path = this.from.get(id);
     if (!path) return;
+    if (glide && glide.from.mask >> this.touch.get(id) & 1 && glide.mask >> over & 1 && over !== null) {      // slide: o dedo muda de botão sem apertar de novo
+      this.touch.set(id, over); this.prev |= 1 << over; this.swipes |= 1 << 12 + over;
+    }
     const s = sideOf(this.touch.get(id), this.lanes);
     path.push([x, y, t]);
     while (path[1][2] < t - HOLD) path.shift();              // descansar o dedo e escorregar devagar não é arrastar

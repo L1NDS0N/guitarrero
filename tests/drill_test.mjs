@@ -99,7 +99,7 @@ CASES.forEach(([id, from, bad, says], i) => { const { said } = run(by(id), new P
   const miss = (k, o) => Array.from({ length: k }, () => ({ st: 2, ...o })), hit = { st: 1 }, notes = [...miss(3, { from: hit, tie: 1 }), ...miss(4, { from: hit }), ...miss(9, { pull: [1, 0], soft: true }), ...miss(9, { from: { st: 2 }, tie: 2 }), ...miss(2, { moon: 2 }), ...miss(30, {})];
   assert.deepStrictEqual(stumbles(notes), { hammer: 3, slide: 4, full: 2 });
   assert.strictEqual(advise(notes, T.lessons, [], () => true).id, 'slide'); assert.strictEqual(advise(notes, T.lessons, ['slide'], () => true).id, 'hammer');
-  assert.strictEqual(advise(notes, T.lessons, [], k => k !== 'slides').id, 'hammer', 'gesto desligado não é oferecido');
+  assert.strictEqual(advise(notes, T.lessons, [], k => k !== 'slide').id, 'hammer', 'gesto desligado não é oferecido');
   assert.strictEqual(advise(notes.slice(1), T.lessons, ['slide'], () => true), null, `menos de ${MANY}`);
 }
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(out));

@@ -16,7 +16,7 @@ const BACK = 20000, FRESH = 400, DRIFT = 250, SURE = 2500;   // ms tentando volt
 const OUT = { fechada: 'Quem está tocando fechou a plateia.', fim: 'A sala acabou.' };
 
 export class Stands {
-  /** o: { net, cat, opt, block, touch, still, load(música), chart(), beat(tempo), chords(), show(tela), screen(), out(texto) } */
+  /** o: { net, cat, opt, block, touch, still, load(música), chart(), beat(tempo), chords(), show(tela), screen(), playing() estou numa partida de sala?, out(texto) } */
   constructor(o) {
     Object.assign(this, o, { code: null, seat: null, round: null, run: null, eye: 0, want: false, has: null, over: null, lostAt: 0, n: 0, open: true, mine: true, key: null, tape: null, near: false });
     $('#assistir').onclick = () => {
@@ -48,7 +48,7 @@ export class Stands {
     b.hidden = this.key === null || !this.told || this.big;             // servidor antigo não tem plateia
     b.textContent = this.n ? who : `Plateia ${this.open ? 'aberta' : 'fechada'}`;
     b.title = this.mine && !this.open ? 'A outra pessoa fechou, ou ainda não atualizou o jogo' : this.mine ? 'Quem tem o código pode assistir. Toque para fechar' : 'Toque para abrir';
-    g.hidden = this.screen() !== 'jogo' || !this.n;
+    g.hidden = this.screen() !== 'jogo' || !this.n || !this.playing();      // saí da sala: n fica com o que ela disse por último
     g.textContent = performance.now() - (this.sure ?? -1e9) < SURE ? 'Tocar de novo fecha a plateia' : who;
   }
   /** Mudou a tela. */

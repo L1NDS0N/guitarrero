@@ -141,15 +141,13 @@ final class TiltCheck {
     private static void options() throws Exception {
         Check.Phone p = new Check.Phone(800, new HashMap<>(), null, true);
         p.step(16);
-        p.tap(300, 87 + 33 * p.g.optionsLine() + 15);
-        must(p.g.screen == Game.Screen.OPTIONS, "opções: " + p.g.screen);
-        p.tap(504, 7 + 52 + 5 * 41 + 18);                       // Salas e gestos
-        for (int want : new int[] {3, 0, 1, 2}) { p.tap(504, 7 + 52 + 18); must(p.g.tilt.sense == want && ("" + want).equals(p.prefs.get("shake")), "sacudir em Opções: " + p.g.tilt.sense); }
+        Check.openOptions(p);
+        for (int want : new int[] {3, 0, 1, 2}) { Check.option(p, "shake"); must(p.g.tilt.sense == want && ("" + want).equals(p.prefs.get("shake")), "sacudir em Opções: " + p.g.tilt.sense); }
         p.step(16); p.shot("gestos-opcoes");
-        p.join(); p.step(16); p.shot("gestos-opcoes-cheia");      // com sala à vista, voz e músicas vêm antes
-        p.tap(504, 7 + 52 + 18); must("0".equals(p.prefs.get("vroom")), "voz nas salas: " + p.prefs);
-        p.tap(230, 7 + 52 + 41 + 18); must("1".equals(p.prefs.get("take")), "sempre receber: " + p.prefs);
-        p.tap(504, 7 + 52 + 41 + 18); must(p.g.tilt.sense == 3, "sacudir na segunda linha");
-        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.OPTIONS, "voltar à primeira folha"); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU, "e ao menu");
+        must(p.g.panel.find(p.vw, "vroom") == null, "Salas sem sala à vista");
+        p.join(); p.step(16);
+        Check.option(p, "vroom"); must("0".equals(p.prefs.get("vroom")), "voz nas salas: " + p.prefs);
+        Check.option(p, "take"); must("1".equals(p.prefs.get("take")), "sempre receber: " + p.prefs);
+        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU, "com o dedo, o voltar do Android sai de uma vez: " + p.g.screen);
     }
 }

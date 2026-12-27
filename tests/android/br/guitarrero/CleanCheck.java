@@ -133,11 +133,12 @@ final class CleanCheck {
         for (Library.Song s : p.g.lib.songs) must(!s.id.equals("meu-ab") && !s.id.equals("meu-c"), "a lista de músicas ainda tem a apagada");
 
         // Por Opções, no menu; na pausa o botão não aparece
-        p.g.key(Game.Key.BACK); p.step(16); press(p, 300, 87 + 33 * p.g.optionsLine() + 15); must(p.g.screen == Game.Screen.OPTIONS, "opções"); p.shot("limpeza-em-opcoes");
-        press(p, 600, 35); must(p.g.screen == Game.Screen.SPACE, "abrir por Opções"); press(p, 700, 28); must(p.g.screen == Game.Screen.OPTIONS, "volta a Opções");
+        p.g.key(Game.Key.BACK); p.step(16); Check.openOptions(p);
+        Check.option(p, "space"); p.step(16); must(p.g.screen == Game.Screen.SPACE, "abrir por Opções"); press(p, 700, 28); must(p.g.screen == Game.Screen.OPTIONS, "volta a Opções");
         p.g.go(Game.Screen.MENU); p.g.open("coco-do-lobisomem", 1, 5, 1); p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar");
         p.g.pause(); p.step(16); press(p, 300, 37 + 14 + 162 + 16); must(p.g.screen == Game.Screen.OPTIONS, "opções na pausa, ficou em " + p.g.screen);
-        press(p, 600, 35); must(p.g.screen == Game.Screen.OPTIONS, "limpeza durante uma partida");
+        for (String k : new String[] {"space", "cloud", "tuner", "hand", "rever"}) must(p.g.panel.find(800, k) == null, k + " durante uma partida");
+        p.shot("opcoes-na-pausa");
 
         crash();
         narrow();

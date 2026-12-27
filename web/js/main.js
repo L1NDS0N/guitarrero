@@ -40,6 +40,7 @@ import { cleanScreen } from './clean.js';
 import { able as hears, tunerScreen } from './tuner.js';
 import { Motion } from './motion.js';
 import { drawCue } from './cue.js';
+import { optionsScreen } from './options.js';
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -267,25 +268,39 @@ async function findLyrics(song) {
 
 /* ------------------------------------------------ opções */
 
-const OPTIONS = [                                           // chave, nome, explicação
-  ['bar', 'Barra de notas', 'O que você já tocou, no topo'], ['lyrics', 'Letra', 'Os versos no tempo da música'],
-  ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
-  ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', navigator.vibrate ? 'Na batida, no erro e nas viradas' : 'Aqui, só em controle que vibra'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
-  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['wide', 'Som aberto no fogo azul', 'A música se espalha, com eco'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'], ['take', 'Sempre receber músicas', 'Na sala com código, sem perguntar'],
-  ...touch ? [['split', 'Só com os polegares', 'Duas notas juntas, uma de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
+const OPTIONS = [                                           // chave, nome, legenda; o assunto de cada um e os que abrem uma tela estão em options.js
+  ['bar', 'Barra de notas', 'No alto da tela, o que você já tocou: os acertos na cor de cada nota, os erros apagados.'],
+  ['lyrics', 'Letra', 'Os versos no alto da tela, no tempo da música.'],
+  ['chords', 'Acordes', 'O acorde de agora no meio e os dois que vêm, para acompanhar no violão.'],
+  ['tint', 'Cor do acorde', 'As bordas e as cordas da esteira ficam na cor do acorde de agora.'],
+  ['strings', 'Cordas vibrando', 'As linhas da esteira tremem no acerto e afrouxam no erro.'],
+  ['buzz', 'Vibração', navigator.vibrate ? 'Vibra na batida, no erro e nas viradas.' : 'Vibra na batida, no erro e nas viradas. Aqui, só em controle que vibra.'],
+  ['hum', 'Vibração na cachaça', 'Vibra sem parar enquanto o fogo está azul.'],
+  ['silent', 'Luzes na batida', 'Um clarão na cor do acorde a cada batida, e o erro escrito na tela. Dá para jogar sem ouvir.'],
+  ['calm', 'Menos movimento', 'Tira a entrada da música, a cortina e o balanço.'],
+  ['wide', 'Som aberto no fogo azul', 'Com o fogo azul, a música se espalha e ganha eco.'],
+  ['vroom', 'Voz nas salas', 'Este aparelho se liga ao da outra pessoa, para vocês se ouvirem. Desligada, nem ouve nem fala.'],
+  ['take', 'Sempre receber músicas', 'Na sala com código, as músicas que faltam chegam sem perguntar.'],
+  ...touch ? [['split', 'Só com os polegares', 'Duas notas juntas ficam uma de cada lado da tela, uma para cada polegar.'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, algumas notas pedem para arrastar o dedo para onde a seta aponta.']] : [],
 ];
+let panel = null;                                           // a tela (options.js)
 function drawOptions() {
   feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent;
   if (!feel.on || !feel.hum) feel.stop();
   for (const k in shown) shown[k] = opt[k];
-  document.querySelectorAll('#opcoes-lista [data-opt]').forEach(b => { const on = opt[b.dataset.opt]; b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'Ligado' : 'Desligado'; });
+  panel?.draw();
 }
 function setupOptions() {
-  $('#opcoes-lista').replaceChildren(...OPTIONS.map(([k, name, help]) => {
-    const b = document.createElement('button'), t = document.createElement('span'), h = document.createElement('small'), v = document.createElement('b');
-    b.type = 'button'; b.dataset.opt = k; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', name); b.title = help;
-    t.textContent = name; h.textContent = help; t.append(h); b.append(t, v); b.hidden = k === 'vroom' || k === 'take';      // aparece com o on-line (voice.js)
-    b.onclick = () => {
+  const menu = () => screen === 'menu', onOff = on => [on ? 'Ligado' : 'Desligado', on];
+  const here = { rever: menu, tuner: () => menu() && hears(), space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, shake: () => motion.able, vroom: () => !!voice?.talk, take: () => !!voice?.talk };       // os outros aparecem sempre
+  panel = optionsScreen({
+    options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => k === 'shake' && motion.said,
+    name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
+    state: k => (k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'hand' || OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
+    tip: () => { if (menu()) tips.offer($('#opcoes'), ['opcoes']); },
+    act: k => {
+      if (k === 'shake') return motion.next();
+      if (k === 'rever') { $('#opcoes').close(); opt.intro = false; store(); return welcome(); }
       opt[k] = !opt[k];
       store();
       drawOptions();
@@ -293,13 +308,9 @@ function setupOptions() {
       if (k === 'buzz' && opt.buzz) input.buzz(120, 0.8);
       if (k === 'hum' && opt.hum && opt.buzz) input.buzz(600, HUM);
       if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []); }
-    };
-    return b;
-  }));
-  document.querySelectorAll('.abrir-opcoes').forEach(b => { b.onclick = () => { $('#rever').hidden = screen !== 'menu'; $('#opcoes').showModal(); if (screen === 'menu') tips.offer($('#opcoes'), ['opcoes']); }; });
-  $('#rever').textContent = cat.texts.option;
-  $('#rever').onclick = () => { $('#opcoes').close(); opt.intro = false; store(); welcome(); };
-  $('#fechar-opcoes').onclick = () => $('#opcoes').close();
+    },
+  });
+  motion.changed = () => panel.draw();
   drawOptions();
 }
 
@@ -461,6 +472,7 @@ function menuPad() {
     else if (down & 2) back();
     return;
   }
+  if ($('#opcoes').open) return panel.pad(down);
   if ($('#galeria').open && down & 0xf << 12) return walkFaces((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
   const box = document.querySelector(`dialog[open]`) || document, all = [...box.querySelectorAll('button:not(:disabled), a[href], summary')].filter(e => e.offsetParent);
   let i = all.indexOf(document.activeElement);
@@ -883,7 +895,6 @@ function setupCloud(url) {
     },
   });
   draw = vaultScreen(cloud, () => { opt.name ||= perfil.clean($('#apelido').value); store(); net.connect(); });
-  $('#abrir-nuvem').hidden = false;
 }
 
 /* ------------------------------------------------ estúdio */
@@ -1153,13 +1164,11 @@ function setupClean() {
       if (voice?.talk) voice.apply();
     },
   });
-  for (const b of document.querySelectorAll('.abrir-opcoes')) b.addEventListener('click', () => { $('#opcoes .abrir-limpeza').hidden = screen !== 'menu'; });
 }
 /** Afinar a voz (#76): só pelo menu, para nunca disputar o microfone com a voz da sala. */
 function setupTuner() {
   const held = () => (match || room || loading || screen !== 'menu' ? 'Saia da partida ou da sala para afinar a voz.' : '');
   if (hears()) tunerScreen({ opt, store, held, quiet: on => snd.ambience(!on && onMenu()) });
-  for (const b of document.querySelectorAll('.abrir-opcoes')) b.addEventListener('click', () => { $('#abrir-afinar').hidden = !hears() || !!held(); });
 }
 
 /* ------------------------------------------------ toque */
@@ -1211,7 +1220,7 @@ async function openRom() {
 
 /* ------------------------------------------------ tocar com a mão */
 
-function drawHandButtons() { document.querySelectorAll('.abrir-mao').forEach(b => { b.hidden = b.id && screen !== 'musicas'; b.textContent = opt.hand ? 'Mão: ligada' : 'Tocar com a mão'; b.setAttribute('aria-pressed', opt.hand); }); }
+function drawHandButtons() { const b = $('#com-mao'); b.hidden = screen !== 'musicas'; b.textContent = opt.hand ? 'Mão: ligada' : 'Tocar com a mão'; b.setAttribute('aria-pressed', opt.hand); }
 function setupHand() {
   if (!sees()) return $('#com-mao').remove();
   const box = $('#mao');
@@ -1273,7 +1282,6 @@ function setup() {
   $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else if (stands?.code) show('plateia'); else { maos?.close(); drawList(); show('musicas'); } };
   $('#voltar').onclick = resume;
   setupOptions();
-  if (motion.able) $('#opcoes-lista').append(motion.row());
   setupRecords();
   setupHand();
   $('#botao-pausa').onclick = () => { if (match) input.cmds.push('pause'); else pause(); };

@@ -251,15 +251,14 @@
 
 <dialog id="vida" class="papel" aria-labelledby="vida-titulo"></dialog>
 
-<dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
-  <h2 id="opcoes-titulo">Opções</h2>
-  <div id="opcoes-lista"></div>
-  <button type="button" class="abrir-mao" aria-haspopup="dialog" hidden></button>
-  <button type="button" id="abrir-nuvem" aria-haspopup="dialog" hidden></button>
-  <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button>
-  <button type="button" id="abrir-afinar" aria-haspopup="dialog" hidden>Afinar a voz (teste)</button>
-  <button type="button" id="rever"></button>
-  <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
+<dialog id="opcoes" aria-labelledby="opcoes-titulo">
+  <nav id="opcoes-rumo" aria-label="Assuntos"><button type="button" id="fechar-opcoes"><i aria-hidden="true">‹ </i>Voltar</button><div id="opcoes-assuntos" role="tablist"></div></nav>
+  <section class="papel"><h2 id="opcoes-titulo"><small>Opções <i aria-hidden="true">›</i></small> <span id="opcoes-assunto"></span></h2><div id="opcoes-lista"></div></section>
+  <section class="papel" id="opcoes-legenda" aria-labelledby="opcoes-nome">
+    <h3 id="opcoes-nome"></h3><p id="opcoes-texto"></p><div id="opcoes-foto" aria-hidden="true"></div>
+    <div id="opcoes-ajuste"><span id="opcoes-agora"><small>Agora</small><b id="opcoes-valor"></b></span><button type="button" id="opcoes-mudar"></button></div>
+    <p id="opcoes-quando"></p>
+  </section>
 </dialog>
 
 <dialog id="mao" class="papel" aria-labelledby="mao-titulo">

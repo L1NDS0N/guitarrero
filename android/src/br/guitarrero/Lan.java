@@ -18,7 +18,7 @@ import org.json.JSONObject;
 
 /** Sala na mesma Wi-Fi: o beacon UDP do anfitrião e a escuta de quem procura. Sem Android aqui; o que o sistema dá entra por {@link Wifi}. */
 final class Lan {
-    static final int PORT = 47862;                          // porta fixa do beacon
+    static int PORT = 47862;                                // porta do beacon, sempre a mesma no aparelho; só os testes, que correm lado a lado, trocam
     static final int SEEN_MS = 3000;                        // sala vista há mais tempo que isto some da lista
 
     private static final int MAX_SEEN = 32;                 // anúncios falsos não enchem a memória

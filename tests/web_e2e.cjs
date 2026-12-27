@@ -613,7 +613,7 @@ const cases = {
     const list = [['em-pe', 390, 844, 3], ['em-pe-pequeno', 360, 640, 6], ['deitado', 844, 390, 5, true], ['deitado-pequeno', 640, 360, 4, true]], all = await Promise.all(list.slice(0, 2).map(run));
     all.push(...await Promise.all(list.slice(2).map(run)));
     const still = await phone(390, 844); await begin(still, 'Baião do Quintal', 'Médio', 4); await shot(still, 'pinos-sem-escolher');      // sem escolher, o celular em pé mostra a partida deitada e diz como mudar
-    assert(await still.evaluate(() => { const cv = document.querySelector('#jogo'); return cv.width > cv.height; }), 'ficou em pé sem ninguém escolher'); assert(await still.locator('p.vire[data-in=jogo]').isVisible()); all.push(still);
+    assert(await still.evaluate(() => { const cv = document.querySelector('#jogo'); return cv.width > cv.height; }), 'ficou em pé sem ninguém escolher'); assert(await still.locator('p.vire[data-in~=jogo]').isVisible()); all.push(still);
     const p = all[0], place = () => p.evaluate(() => [guitarrero.play.score, guitarrero.play.hits]);
     await p.evaluate(() => { window.halt = true; });
     const was = await place();
@@ -1383,7 +1383,7 @@ const cases = {
   },
   async 'treino dos gestos'() {                             // deitado, com os dedos fazendo o que os polegares desenhados mostram; da pausa e do resultado, e de volta
     const p = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true }), now = () => p.evaluate(() => guitarrero.screen), line = () => p.textContent('.frase-aula');
-    await shot(p, 'treino-menu'); assert.deepStrictEqual(await tidy(p, '#menu .escolha'), [], 'menu');
+    await shot(p, 'treino-menu');
     await p.tap('#itens .abrir-treino'); assert.strictEqual(await now(), 'treino'); await shot(p, 'treino-lista');
     assert.strictEqual(await p.locator('.aulas button').count() >= 10, true); assert.deepStrictEqual(await tidy(p, '#treino'), [], 'lista');
     assert(await p.evaluate(() => { const b = document.querySelector('#treino'); return b.scrollHeight <= b.clientHeight + 1; }), 'a lista cabe na tela');

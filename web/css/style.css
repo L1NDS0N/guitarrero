@@ -620,7 +620,9 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   [data-em-pe] #aula .papel { top: calc(var(--u) * 58); bottom: auto; }
   [data-em-pe] #aula .tabua { top: calc(var(--u) * 8); }
   [data-em-pe] #aula.garrafa .papel { top: calc(var(--u) * 132); }
-  [data-em-pe] #aula.garrafa .tabua { top: calc(var(--u) * 202); }
+  [data-em-pe] #aula.garrafa .tabua { top: calc(var(--u) * 236); }
+  .aulas { grid-template-columns: 1fr 1fr; }
+  .aulas button { min-height: 92px; }
 }
 @media (max-height: 520px) and (min-width: 600px) {
   #treino.lista { padding-block: 4px; gap: 4px; }

@@ -53,7 +53,7 @@ export class Treino {
       const li = el('li'), b = act('', () => this.#start(l)), ok = home.seen().includes(`li.${l.id}`);
       b.dataset.aula = l.id;
       b.append(el('strong', l.name)); if (l.en) b.append(el('em', l.en));
-      b.append(el('span', l.what));
+      b.append(el('span', !home.touch && l.desk || l.what));
       if (ok) { const s = el('i', '★'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Já aprendeu'); b.append(s); }
       li.append(b); ul.append(li);
     }

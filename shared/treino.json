@@ -49,7 +49,7 @@
   {"id": "star", "group": "celular", "key": "shake", "act": "star", "name": "Fogo azul", "en": "star power", "what": "Quebre a garrafa e dobre os pontos", "one": [],
    "do": ["Sacuda o celular. Tocar na garrafa também vale."], "app": ["Sacuda o celular, ou aperte os dois botões de volume juntos."], "keys": ["Aperte espaço para quebrar a garrafa."], "pad": ["Aperte Select para quebrar a garrafa."],
    "end": "Com a garrafa pela metade já dá. As notas de chama azul enchem ela."},
-  {"id": "sway", "group": "celular", "key": "shake", "act": "sway", "name": "Ondular a nota", "en": "whammy", "what": "Incline o celular com a nota longa na mão",
+  {"id": "sway", "group": "celular", "key": "shake", "act": "sway", "name": "Ondular a nota", "en": "whammy", "what": "Incline o celular com a nota longa na mão", "desk": "Balance a nota longa com as setas ou o manche",
    "one": [[2600, 2400, 2]], "do": ["Segure a nota e incline o celular, para um lado e para o outro."], "keys": ["Segure a nota e aperte as setas do teclado."], "pad": ["Segure a nota e mexa o manche."],
    "run": [[2500, 1800, 4], [6000, 1800, 2]], "need": 2, "tempo": "Agora no tempo: segure e ondule.",
    "end": "É só enfeite: não muda os pontos."},

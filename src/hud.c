@@ -144,6 +144,10 @@ static void draw_wheel(Player *p, int x, int y) {
 	spr_at(z, H_WHEEL, x, y, S(58), S(36), WHITE);
 	if (p->up_flash > 0) {                     // dobrou: clarão atrás do medalhão
 		spr_draw(z, SPR_GLOW, x - S(16), y - S(10), S(90), S(56), rgb_scale(RGB(200, 100, 30), p->up_flash * 100), F_ADD);
+		static const int8_t go[8][2] = {{0, -30}, {34, -21}, {48, 0}, {34, 21}, {0, 30}, {-34, 21}, {-48, 0}, {-34, -21}};
+		int k = 40 - p->up_flash, d = 128 + k * (80 - k) / 12;       // depressa no começo; as faíscas caem no fim
+		for (int i = 0; i < 8; i++)
+			rect_f(z, cx + (S(go[i][0]) * d >> 8), cy + (S(go[i][1]) * d >> 8) + (k * k >> 7), k < 26 ? 3 : 2, k < 26 ? 2 : 1, p->sp_on ? RGB(170, 226, 255) : RGB(255, 214 - k * 3, 110 - k * 2), 0);
 		p->up_flash -= frame_dt;
 	}
 }
@@ -160,6 +164,7 @@ static void draw_jar(Player *p, Hud *h, int dy) {        // só no solo: placas,
 	spr_at(z, H_ROW, 14, 203 + dy, 94, 17, WHITE);
 	K = 4096; ox = 61; oy = 169 + dy; sn = 0;
 	if (h->gold) part(z, H_GOLD1 + h->gold - 1, 0, 0, WHITE, 0);
+	if (h->gold == 5) glow(z, 0, -12, 84, 44, rgb_scale(RGB(130, 84, 24), 3400 + (isin(frame_no * 22) * 600 >> 12)));   // transbordou: o ouro clareia a boca do pote
 	for (int i = 0; i < 2; i++) {
 		int k = g.now - h->coin[i].t;
 		if (k < 0 || k >= FALL) continue;
@@ -234,6 +239,7 @@ static void draw_bar(Player *p, Hud *h, int x, int w) {
 	}
 	#undef COL
 	rect_f(z, x0 + head, 3, 1, 12, RGB(255, 232, 170), 0);
+	if (head) rect_f(z, x0, 16, head, 1, RGB(238, 176, 78), 0);   // andamento
 	for (int k = 0; k < 3; k++) {
 		Sprite s = hud_spr[H_FRAME].s;
 		int a = k == 0 ? x : k == 1 ? x + 11 : x + w - 11, b = k == 0 ? x + 11 : k == 1 ? x + w - 11 : x + w;
@@ -277,6 +283,7 @@ static void draw_ze(Player *p, Hud *h, int x, int y) {
 	static const int8_t hand[4][2] = {{M_Z_HAND0_X, M_Z_HAND0_Y}, {M_Z_HAND1_X, M_Z_HAND1_Y}, {M_Z_HAND2_X, M_Z_HAND2_Y}, {M_Z_HAND3_X, M_Z_HAND3_Y}};
 	int z = Z_UI + 3, ph = h->phase / 100, amp = h->swing >> 4, a = amp * isin(ph) >> 12, lv = clampi(h->level >> 4, 0, SP_MAX);
 	int ready = p->sp >= SP_MIN || p->sp_on, up = h->arm == OFFER ? -3 : 0, dx = h->arm == OFFER;
+	if (p->sp >= SP_MIN && !p->sp_on && frame_no % 108 < 32) dx += frame_no & 2 ? 1 : -1;   // dá para quebrar: treme e descansa
 	int live = !ready ? 0 : clampi(1200 + (lv - (p->sp_on ? 0 : SP_MIN)) * (p->sp_on ? 1 : 2) * 2896 / SP_MAX, 0, 4096);
 	live = live * (3770 + (isin(frame_no * 40) * 326 >> 12)) >> 12;   // pulso lento, menos de um por segundo
 	sn = a;
@@ -328,6 +335,15 @@ static void draw_ze(Player *p, Hud *h, int x, int y) {
 	part(z, H_ZE, 0, 0, WHITE, 0);
 	line(z, (DVECTOR) {x + S(M_Z_ROPE0_X), 19}, at_set(M_Z_ROPE0_X, M_Z_ROPE0_Y), 2, RGB(150, 108, 60));
 	line(z, (DVECTOR) {x + S(M_Z_ROPE1_X), 19}, at_set(M_Z_ROPE1_X, M_Z_ROPE1_Y), 2, RGB(150, 108, 60));
+}
+
+// Já dá para quebrar a garrafa: a plaquinha da web, com a chama azul atrás e o botão embaixo.
+static void draw_dale(const Player *p, int x, int y) {
+	int z = Z_UI + 3;
+	if (p->sp < SP_MIN || p->sp_on || (frame_no % 54) >= 40) return;
+	text(Z_UI, FONT_S, x + 26, y + 17, TXT_CENTER, "Select", RGB(110, 138, 150));
+	spr_at(z, H_DALE, x, y, 52, 17, WHITE);
+	for (int i = 0; i < 3; i++) spr_draw(z, SPR_HIT_SP0 + ((frame_no / 5 + i * 3) & 3), x - 4 + i * 19, y - 15 + (i & 1) * -3, 22, 28, RGB(110, 110, 110), F_ADD);
 }
 
 // Três ganchos com os ataques guardados; o de baixo é o próximo a sair.
@@ -487,8 +503,7 @@ void hud_draw(void) {
 		draw_wheel(&pl[0], 14, 19 + up);
 		draw_jar(&pl[0], &hud[0], low);
 		draw_ze(&pl[0], &hud[0], 447, 155 + up);
-		if (pl[0].sp >= SP_MIN && !pl[0].sp_on && (frame_no & 32))
-			text(Z_UI, FONT_S, 396, 120, TXT_RIGHT, "Select!", RGB(80, 120, 140));
+		draw_dale(&pl[0], 344, 120);
 		K = 4096;
 		draw_scale(&pl[0], &hud[0], 446, 202 + low);
 	} else {

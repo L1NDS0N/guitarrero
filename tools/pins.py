@@ -1,6 +1,6 @@
 """Pinos, alvos e setas da web e do Android: relevo em 3D, visto de cima a 30 graus, em latão martelado, esmalte e madeira.
 
-O disco do PS1 fica com os de generate_assets.py, que cabem na memória dele. Folha para conferir: python3 tools/pins.py folha.png
+O disco do PS1 usa o mesmo relevo, por ps1_board.py. Folha para conferir: python3 tools/pins.py folha.png
 """
 import sys
 
@@ -111,8 +111,8 @@ def look(a, x, y):
 
 
 def march(h, up):
-    """Raio por ponto da imagem, de cima para baixo: onde encosta no relevo. up: visto bem de cima, como botão da lateral."""
-    SIN, COS = (.94, .3412) if up else (.5, .8660254)
+    """Raio por ponto da imagem, de cima para baixo: onde encosta no relevo. up: visto bem de cima, como botão da lateral; 2: do alto, como na esteira do PS1."""
+    SIN, COS = ((.5, .8660254), (.94, .3412), (.72, .694))[up]
     size, mid = (W, 138) if up else (H, MID)
     py, px = np.mgrid[0:size * SS, 0:W * SS]
     u, v = ((px + .5) / SS - W / 2) / UNIT, (mid - (py + .5) / SS) / UNIT

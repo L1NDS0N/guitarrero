@@ -1748,7 +1748,7 @@ const cases = {
     const got = JSON.parse(await kept());
     assert.deepStrictEqual({ ...got.chart, chords: 0 }, { ...fresh.chart, chords: 0 }, 'refazer é diferente de importar de novo');
     assert.deepStrictEqual(got.chart.chords, was.chart.chords, 'acorde corrigido se perdeu');
-    assert.deepStrictEqual([got.song.gen - 2, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [1, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
+    assert.deepStrictEqual([got.song.gen, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [4, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
     assert.deepStrictEqual(got.prev.chart, was.chart);
     assert.deepStrictEqual(await best(), []);
     assert.strictEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.guitarrero).best).length), 1, 'recorde de outra música apagado');

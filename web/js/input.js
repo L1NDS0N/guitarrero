@@ -1,5 +1,5 @@
 // Teclado, controle (Gamepad API, layout padrão) e toque viram máscaras de pistas.
-import { sideOf, swipe, HOLD } from './thumbs.js';
+import { sideOf, swipe, Curl, HOLD } from './thumbs.js';
 export const KEYS = { 2: ['KeyF', 'KeyJ'], 3: ['KeyD', 'KeyF', 'KeyJ'], 4: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'], 5: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK'],
   6: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL'] };
 // L2 6, L1 4, R1 5, R2 7, X 0, Quadrado 2: a mesma ordem do PS1
@@ -12,6 +12,7 @@ export class Input {
     this.touch = new Map();       // dedo -> pista
     this.from = new Map();        // dedo -> por onde passou, com a hora
     this.last = [];
+    this.curls = new Map(); this.curl = [0, 0];              // a volta de cada dedo (luas); quanto o de cada lado já virou
     this.swipes = 0;
     this.prev = 0;
     this.prevPad = 0;
@@ -31,24 +32,27 @@ export class Input {
   }
 
   finger(id, lane, x, y) {
-    if (lane === null) { this.touch.delete(id); this.from.delete(id); return; }
+    if (lane === null) { this.touch.delete(id); this.from.delete(id); this.curls.delete(id); return; }
     this.stick = false;
     const s = sideOf(lane, this.lanes);
     this.from.set(id, [[x, y, performance.now()]]);
     this.touch.set(id, lane);
     this.last[s] = id;                                       // só o último dedo de cada lado arrasta
-    this.swipes &= ~(3 << s * 2);
+    this.swipes &= ~(15 << s * 4 | 3 << 8 + s * 2);
+    this.curls.set(id, new Curl(x, y)); this.curl[s] = 0;
     this.edge |= 1 << lane;
   }
 
-  drag(id, x, y, t = performance.now()) {
+  /** brink: o dedo chegou à beira da tela, do lado e embaixo (thumbs.js). */
+  drag(id, x, y, brink, t = performance.now()) {
     const path = this.from.get(id);
     if (!path) return;
     const s = sideOf(this.touch.get(id), this.lanes);
     path.push([x, y, t]);
     while (path[1][2] < t - HOLD) path.shift();              // descansar o dedo e escorregar devagar não é arrastar
-    const bits = this.last[s] === id ? swipe(s, x - path[0][0], y - path[0][1]) : 0;
+    const bits = this.last[s] === id ? swipe(s, x - path[0][0], y - path[0][1], brink) : 0;
     if (bits) { this.swipes |= bits; path.splice(0, path.length - 1); }
+    if (this.last[s] === id) { const c = this.curls.get(id); this.curl[s] = c.add(x, y); this.swipes |= c.did << 8 + s * 2; }
   }
 
   /** Vibra os controles ligados; sem controle, o celular. ms 0 para. */
@@ -89,7 +93,7 @@ export class Input {
   reset(lanes) {
     this.lanes = lanes;
     this.codes.clear(); this.touch.clear();
-    this.cmds = []; this.edge = this.swipes = 0; this.from.clear();
+    this.cmds = []; this.edge = this.swipes = 0; this.from.clear(); this.curls.clear(); this.curl = [0, 0];
     this.pads();
     this.prev = this.mask();
   }

@@ -24,7 +24,9 @@
   {"id": "sete-dias", "name": "De casa", "text": "Toque em 7 dias, seguidos ou não", "stat": "days", "need": 7},
   {"id": "dificil", "name": "Couro grosso", "text": "Termine uma música no Difícil", "stat": "diff2", "need": 1},
   {"id": "expert", "name": "Assombro", "text": "Termine uma música no Expert", "stat": "diff3", "need": 1},
-  {"id": "seis", "name": "Seis cordas", "text": "Termine uma música com 6 cordas", "stat": "cords3", "need": 1}
+  {"id": "seis", "name": "Seis cordas", "text": "Termine uma música com 6 cordas", "stat": "cords3", "need": 1},
+  {"id": "torneio", "name": "Entrou na roda", "text": "Jogue um torneio até ele acabar", "stat": "cup.play", "need": 1},
+  {"id": "campeao", "name": "Dono do terreiro", "text": "Vença um torneio com 4 pessoas ou mais", "stat": "cup.win", "need": 1}
  ],
  "metas": [
   [{"id": "uma", "text": "Termine 1 música", "stat": "day.done", "need": 1}, {"id": "tres-minutos", "text": "Toque por 3 minutos", "stat": "day.min", "need": 3}, {"id": "cem-notas", "text": "Acerte 100 notas", "stat": "day.hits", "need": 100}],
@@ -63,6 +65,8 @@
   {"id": "lenco", "slot": "pescoco", "name": "Lenço", "by": "dificil"},
   {"id": "brasa", "slot": "aura", "name": "Aura de brasa", "by": "cem"},
   {"id": "azul", "slot": "aura", "name": "Aura do fogo azul", "by": "expert"},
-  {"id": "lua", "slot": "aura", "name": "Aura de lua", "by": "cheia"}
+  {"id": "lua", "slot": "aura", "name": "Aura de lua", "by": "cheia"},
+  {"id": "medalha", "slot": "pescoco", "name": "Medalha de torneio", "by": "torneio"},
+  {"id": "coroa", "slot": "cabeca", "name": "Coroa de campeão", "by": "campeao"}
  ]
 }

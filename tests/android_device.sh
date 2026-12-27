@@ -51,7 +51,7 @@ caiu() { # o aplicativo fechou com erro? Mostra onde, antes que o próximo passo
   adb logcat -d -v time | tr -d '\r' | grep -E 'Guitarrero|EGL|eglCodec|GLES' | cut -c7-200 | tail -30 | sed 's/^/       /'
 }
 cena() { # o quintal tem de ser pintado pela placa de vídeo em toda partida, e não só na última
-  adb logcat -d -v time -s Guitarrero:V | tr -d '\r' | grep -E 'placa de v|mais leve' | cut -c7-200 | sed 's/^/       /' | tail -12
+  adb logcat -d -v time -s Guitarrero:V | tr -d '\r' | grep -E 'placa de v|perfil [0-9]' | cut -c7-200 | sed 's/^/       /' | tail -12
   log | grep '^FPS.*PLAY' | tail -1 | grep -q 'leve [0-9]' || no "$1: a placa de vídeo não pintou o quintal"
 }
 robo() { # música, trilhas, segundos até a foto
@@ -71,6 +71,19 @@ robo() { # música, trilhas, segundos até a foto
 }
 robo na-gruta-do-rei-da-montanha 6 14
 robo na-gruta-do-rei-da-montanha 4 14
+
+# Perfis gráficos: a mesma partida em cada um, sempre o que foi pedido, e o Mínimo mais rápido que o Alto. O emulador pinta sem placa de vídeo: serve de aparelho lento
+quadros=()
+for g in 0 1 2 3; do
+  MARCA='^PLAY '; adb logcat -c; adb shell am force-stop $P
+  adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 4 --ei diff 2 --ei graficos $g >/dev/null
+  espera '^PLAY ' 40; sleep 14; foto "perfil-$g"; sleep 7
+  f=$(log | grep '^FPS.*PLAY' | tail -3 | sed -E 's/^FPS ([0-9]+) .* leve ([^ ]+) .*/\1 \2/' | awk -v g="$g" '$2 == g { s += $1; n++ } $2 != g { x = 1 } END { print x || !n ? -1 : int(s * 10 / n) }')      # só as três últimas: no Android 5 o registro antigo volta
+  log | grep '^FPS.*PLAY' | tail -3 | sed "s/^/       perfil $g: /"
+  quadros+=("$f"); caiu "perfil $g"
+done
+echo "       quadros por segundo vezes dez, do Alto ao Mínimo: ${quadros[*]}"
+[[ " ${quadros[*]} " != *" -1 "* ]] && [ "${quadros[3]}" -gt "${quadros[0]}" ] && ok "perfis gráficos: cada um fica no que foi escolhido, e o Mínimo é o mais rápido" || no "perfis gráficos: ${quadros[*]}"
 
 # Estúdio: uma música do APK entra como arquivo da pessoa, passa pelo decodificador do aparelho e é tocada
 MARCA=.

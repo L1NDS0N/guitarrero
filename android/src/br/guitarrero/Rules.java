@@ -40,6 +40,7 @@ final class Rules {
         int moon;                                           // lua do toque (Moons.orbit): o tipo, ou 0
         double till;                                        // até quando a volta dela vale
         Note to, from;                                      // slide (Thumbs.glides): a chegada desta nota, ou a saída que leva a ela
+        int tie;                                            // segunda nota de uma ligada (Thumbs.ties): HAMMER ou PULL
         double got = -1;                                    // quando o dedo chegou
         boolean cut;                                        // soltou no meio
         double at;
@@ -73,7 +74,7 @@ final class Rules {
     final Note[] hold;
     final int[] cord;                                       // o que aconteceu por último em cada corda (Cords) e quando
     final double[] cordAt;
-    Note armed, glide;                                      // glide: chegada do slide que está na mão
+    Note armed, glide;                                      // glide: chegada do slide, ou segunda nota da ligada, que está na mão
     private final boolean[] swiped = new boolean[12];       // por lado, as quatro direções de Thumbs e, depois, meia volta e volta inteira; só depois de apertar
     /** Pino que saiu da esteira arrastado (ok) ou que escapou da mão: só para desenhar. */
     static final class Gone { int l, dir; boolean ok; double t; }
@@ -118,7 +119,7 @@ final class Rules {
 
     private void hit(Note n) {
         double t = -1e9;
-        if (n.st == 3) t = n.at; else if (n.got >= 0) t = Math.max(n.got, n.ms); else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) t = Math.max(t, fresh[l]);
+        if (n.st == 3) t = n.at; else if (n.got >= 0) t = n.tie > 0 ? n.got : Math.max(n.got, n.ms); else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) t = Math.max(t, fresh[l]);
         n.off = (int) Math.round(t - n.ms);                 // quanto o aperto saiu da hora; só para o resumo (Life)
         n.st = 1;
         hits++;
@@ -133,9 +134,9 @@ final class Rules {
             flame[l] = 300;
             pluck(l);
             let(l);
-            hold[l] = n.sus > 0 ? n : null;
+            hold[l] = n.sus > 0 && !(n.to != null && n.to.tie == Thumbs.PULL && (n.to.mask >> l & 1) != 0) ? n : null;      // no pull-off são dois botões, mas a nota longa é uma
         }
-        if (n == glide) { let(Thumbs.lane(n.from)); glide = null; }
+        if (n == glide) { let(Thumbs.source(n)); glide = null; }
         if (n.to != null && n.to.st == 0) glide = n.to;
         score += 50L * (n.worth > 0 ? n.worth : chord) * mult();
         if (n.worth > 2 || chord > 2) bigAt = now;
@@ -185,14 +186,17 @@ final class Rules {
     }
     /** Valeu só agora, no fim do gesto: a nota longa conta desde o aperto. */
     private void late(Note n) { hit(n); if (n.sus > 0) frac += Math.max(0, Math.min(now, n.ms + n.sus) - n.at) * 50 * mult(); }
-    /** Slide na mão: chega quem arrasta até o vizinho com o mesmo dedo; quem solta no meio perde a chegada, na hora dela. */
+    /** Na mão. Slide: chega quem arrasta até o vizinho com o mesmo dedo. Hammer-on: a primeira segurada até perto da segunda, que se bate. Pull-off: solta só a primeira, na hora da segunda. Quem solta antes perde a segunda, na hora dela. */
     private void carry(double t, int down, int swipes) {
         Note g = glide;
         if (g == null) return;
-        if (g.got < 0 && ((swipes >> 12 & g.mask) != 0 || (down & g.mask) != 0 && (held & g.from.mask) != 0)) g.got = t;      // no teclado e no controle: apertar o destino antes de soltar a origem
-        if ((held & (g.mask | g.from.mask)) != 0) return;
+        boolean near = t >= g.ms - WINDOW, a = (held >> Thumbs.source(g) & 1) != 0, b = (held & g.mask) != 0;
+        if (g.tie == Thumbs.HAMMER) { if (a || near) return; }
+        else if (g.tie == Thumbs.PULL) { if (a && b) return; if (b && near) { g.got = t; return; } }
+        else if (g.got < 0 && ((swipes >> 12 & g.mask) != 0 || (down & g.mask) != 0 && (held & g.from.mask) != 0)) g.got = t;      // no teclado e no controle: apertar o destino antes de soltar a origem
+        if (g.tie == 0 && (a || b)) return;
         glide = null; g.got = -1; g.cut = true; slipFlash = 420;
-        int l = Thumbs.lane(g.from);
+        int l = Thumbs.source(g);
         cord[l] = Cords.LIMP; cordAt[l] = t;
     }
     private void slip(Note n) { miss(n); missFlash = 0; slipFlash = 420; if (n.pull != null) fly(n, false); }
@@ -249,11 +253,14 @@ final class Rules {
         now = t;
         if (auto) {
             down = heldMask = 0;
-            for (int i = first; i < notes.length && notes[i].ms <= t; i++) if (notes[i].st == 0 && notes[i] != glide) down |= notes[i].mask;
+            for (int i = first; i < notes.length && notes[i].ms <= t; i++) if (notes[i].st == 0 && (notes[i] != glide || notes[i].tie == Thumbs.HAMMER)) down |= notes[i].mask;
             for (int l = 0; l < lanes; l++) if (hold[l] != null) heldMask |= 1 << l;
             heldMask |= down;
             if (armed != null) swipes = 4095;
-            if (glide != null) { heldMask |= glide.from.mask; if (t >= glide.ms) swipes |= glide.mask << 12; }
+            if (glide != null) {
+                heldMask |= glide.from.mask;
+                if (t >= glide.ms && glide.tie == Thumbs.PULL) heldMask &= ~(1 << Thumbs.source(glide)); else if (t >= glide.ms && glide.tie == 0) swipes |= glide.mask << 12;
+            }
             if (sp >= SP_MIN || !powers.isEmpty()) star();
             if (dead >= 0) down |= 1 << dead;
         }
@@ -273,7 +280,7 @@ final class Rules {
             Note n = notes[i];
             if (n.st != 0) continue;
             if (n.ms < t - WINDOW) { if (n == glide) glide = null; if (n.cut) slip(n); else miss(n); continue; }
-            if (n == glide || n.cut) { if (n.got >= 0 && t >= n.ms) hit(n); else covered |= n.mask; continue; }      // soltar e apertar de novo não vale, e também não é aperto à toa
+            if (n == glide && n.tie != Thumbs.HAMMER || n.cut) { if (n.got >= 0 && (n.tie > 0 || t >= n.ms)) hit(n); else covered |= n.mask; continue; }      // soltar e apertar de novo não vale, e também não é aperto à toa
             boolean ok = true;
             for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0 && fresh[l] < 0) ok = false;
             if (ok && (n.pull != null || n.moon > 0)) arm(n); else if (ok) hit(n); else covered |= n.mask;
@@ -290,7 +297,7 @@ final class Rules {
         for (int l = 0; l < lanes; l++) {
             Note n = hold[l];
             if (n == null) continue;
-            if (t >= n.ms + n.sus || (heldMask >> l & 1) == 0 && !(glide != null && glide.from == n && (heldMask & glide.mask) != 0)) { let(l); pluck(l); continue; }
+            if (t >= n.ms + n.sus || (heldMask >> l & 1) == 0 && !(glide != null && glide.tie == 0 && glide.from == n && (heldMask & glide.mask) != 0)) { let(l); pluck(l); continue; }
             frac += dt * 50 * mult();
             flame[l] = Math.max(flame[l], 100);
         }

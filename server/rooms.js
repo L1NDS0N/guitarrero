@@ -69,7 +69,7 @@ export class Rooms {
   /** part: um instrumento, ou 'auto': guitarra para quem abre a sala, e quem entra fica com o que tem menos gente, guitarra ou baixo. Sem ele, guitarra. */
   #enter(r, conn, name, pic, v, part) {
     if (part === 'auto') part = r.players.filter(q => q.part === 'baixo').length * 2 < r.players.length ? 'baixo' : 'guitarra';
-    const p = { name, pic, wear: conn.wear, part: PARTS.includes(part) ? part : 'guitarra', v, near: false, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0 };
+    const p = { name, pic, wear: conn.wear, part: PARTS.includes(part) ? part : 'guitarra', v, near: false, key: randomBytes(12).toString('hex'), conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0, view: false, seen: new Map() };
     r.players.push(p);
     if (r.lanes === 3 && !this.#three(r)) r.lanes = 4;
     conn.room = r; conn.player = p;
@@ -168,7 +168,11 @@ export class Rooms {
   }
   /** Para quem joga: quantos assistem, se está aberta e qual evento a sala espera. Aplicativo antigo não recebe. */
   #count(r) { for (const p of r.players) this.#tell(r, p); }
-  #tell(r, p) { if (p.crowd !== undefined) p.conn?.send({ t: 'stands', n: r.seats.length, open: this.#open(r), on: p.crowd, next: p.log?.next ?? 0 }); }
+  #tell(r, p) { if (p.crowd !== undefined) p.conn?.send({ t: 'stands', n: r.seats.length, open: this.#open(r), on: p.crowd, next: p.log?.next ?? 0, view: this.#seen(r, p) }); }
+  /** A outra pessoa da sala quer ver a esteira desta. Vale mesmo com a plateia fechada: é só para quem joga junto. */
+  #seen(r, p) { return r.size === 2 && !!this.#other(r, p)?.view; }
+  /** Entrega à pessoa p, na hora, o que falta da partida da outra. */
+  #peer(r, p) { const q = r.size === 2 && this.#other(r, p); if (q && p.view && p.conn && r.phase === 'tocando') feed(p.conn, [q], r.at, p.seen); }
   /** De vez em quando, depois do que é de quem joga; quem está com a ligação lenta recebe o resto na volta seguinte. */
   #pump(r) { r.pump ??= setTimeout(() => { r.pump = null; this.#feed(r); }, PACE); }
   #feed(r) {
@@ -178,9 +182,9 @@ export class Rooms {
     if (late) this.#pump(r);
   }
   #events(r, p, m) {
-    if (r.phase !== 'tocando' || !p.log || !r.seats.length) return;
+    if (r.phase !== 'tocando' || !p.log || !r.seats.length && !this.#seen(r, p)) return;
     const got = p.log.add(m, Date.now() - r.at), now = Date.now();
-    if (got > 0) this.#pump(r);
+    if (got > 0) { if (r.seats.length) this.#pump(r); for (const q of r.players) if (q !== p) this.#peer(r, q); }
     if (got < 0 && now - (p.told ?? 0) > 500) { p.told = now; this.#tell(r, p); }
   }
 
@@ -256,6 +260,13 @@ export class Rooms {
         p.crowd = m.on === true;
         if (!p.crowd) this.#clear(r, 'fechada');
         return this.#count(r);
+      case 'view': {                                   // quer ver a esteira da outra pessoa (web/js/rival.js), a partir do evento n
+        const q = this.#other(r, p);
+        if (r.size > 2 || !int(m.n, 0, 16000)) return;
+        p.view = m.on === true;
+        if (q) { p.seen.set(q, m.n); this.#tell(r, q); }
+        return this.#peer(r, p);
+      }
     }
   }
 
@@ -268,7 +279,7 @@ export class Rooms {
     if (!this.#open(r)) this.#clear(r, 'fechada');      // chegou alguém com aplicativo antigo
     r.players.forEach((p, i) => { p.who = i; p.log = new Log(this.#now(r, p).top, r.lanes); });
     for (const c of r.seats) c.seat.at.clear();
-    for (const p of r.players) Object.assign(p, { loaded: false, state: null, result: null, casts: 0, lastCast: 0, swing: 0 });
+    for (const p of r.players) Object.assign(p, { seen: new Map(), loaded: false, state: null, result: null, casts: 0, lastCast: 0, swing: 0 });
     this.#update(r);
     this.#count(r);
     for (const [i, p] of r.cast.entries()) p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode, part: this.#part(r, p), ...(r.cast.length > 2 && { you: i, players: r.cast.map(q => ({ name: q.name, pic: q.pic })) }) });

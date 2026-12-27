@@ -384,6 +384,43 @@ test('plateia: quem joga cai e volta, e a sala diz de onde continuar; partida re
   await import('../tests/tape_test.mjs');
 });
 
+test('esteira da outra pessoa: só anda quando alguém quer ver, na hora, com queda e volta, plateia fechada, versão antiga e sala grande', async () => {
+  const { a, b, room, key } = await staged('duelo'), quiet = async (c, t) => { await new Promise(ok => setTimeout(ok, 250)); assert(!c.box.some(m => m.t === t), `${t}: não era para chegar`); };
+  a.say({ t: 'stands', on: false }); await b.get('stands', m => !m.open);      // plateia fechada: quem joga junto vê do mesmo jeito
+  b.say(ev(0, 0, 13, 500)); await quiet(a, 'tape');            // ninguém quer ver: a sala nem guarda
+  a.say({ t: 'view', on: true, n: 0 });
+  assert.strictEqual((await b.get('stands', m => m.view)).next, 0);
+  const t0 = performance.now();
+  b.say(ev(0, -50, 13, 500, 10, 0, 0));
+  const m = await a.get('tape'), late = performance.now() - t0;
+  assert(late < 150, `entrega em ${late} ms`);
+  assert.deepStrictEqual([m.who, m.n, m.e], [1, 0, [-50, 13, 500, 10, 0, 0]]); assert.strictEqual(m.at, srv.rooms.all.get(room).at);
+  await quiet(b, 'tape');
+  b.say(ev(1, 10, 0, 0, 20, 1, 1)); assert.strictEqual((await a.get('tape')).n, 2);
+  b.say(ev(9, 30, 0, 2)); assert.strictEqual((await b.get('stands', m => m.next === 3)).view, true);
+  b.ws.terminate(); await a.get('room', m => !m.players[1].online);
+  const back = await client(); back.say({ t: 'join', name: 'Maria', room, key }); back.say({ t: 'stands', on: true });
+  const s = await back.get('stands'); assert(s.view && s.next === 3, JSON.stringify(s));
+  back.say(ev(3, 40, 0, 3)); assert.strictEqual((await a.get('tape')).n, 3);
+  a.say({ t: 'view', on: true, n: 1 }); assert.strictEqual((await a.get('tape')).e.length, 9, 'continuar de onde parou');
+  for (const n of [-1, 1.5, '0', 16001, undefined]) a.say({ t: 'view', on: false, n });
+  a.say({ t: 'view', on: false, n: 4 }); await back.get('stands', m => !m.view);
+  back.say(ev(4, 50, 0, 4)); await quiet(a, 'tape');
+  for (const x of [a, back]) x.ws.close();
+
+  const p = await pair('dupla', false);                         // Bia tem um jogo antigo: nunca diz que sabe dos eventos
+  p.a.say({ t: 'stands', on: true }); p.a.say({ t: 'view', on: true, n: 0 });
+  p.a.say({ t: 'ready', on: true }); p.b.say({ t: 'ready', on: true });
+  await Promise.all([p.a.get('load'), p.b.get('load')]); p.a.say({ t: 'loaded' }); p.b.say({ t: 'loaded' }); await p.a.get('go');
+  p.a.say({ t: 'view', on: true, n: 0 }); p.b.say(st({ score: 700 })); assert.strictEqual((await p.a.get('state')).score, 700);
+  await quiet(p.b, 'stands'); await quiet(p.a, 'tape');
+  for (const x of [p.a, p.b]) x.ws.close();
+  const { all } = await crowd(3, 'duelo');                      // sala grande: só o placar
+  all[0].say({ t: 'view', on: true, n: 0 }); all[1].say(ev(0, 0, 13, 500)); await quiet(all[0], 'tape');
+  for (const x of all) x.ws.close();
+  await import('../tests/rival_test.mjs');
+});
+
 test('atraso, variação e perda simulados: largada e placar melhores que antes', () => import('../tests/net_sim.mjs'));
 
 test('envio de músicas: defeito, queda, pausa, limites, notas falsas e outra gravação', () => import('../tests/share_test.mjs'));

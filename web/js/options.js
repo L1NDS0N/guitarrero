@@ -5,7 +5,7 @@ export const SUBJECTS = [                                   // na ordem da tela;
   ['jogo', 'Jogo', ['split', 'pulls', 'rever']],
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm']],
   ['som', 'Som', ['buzz', 'hum', 'silent', 'wide', 'tuner']],
-  ['salas', 'Salas', ['vroom', 'take']],
+  ['salas', 'Salas', ['rival', 'vroom', 'take']],
   ['controle', 'Controle', ['pads', 'shake', 'hand']],
   ['aparelho', 'Aparelho', ['cloud', 'space']],
 ];
@@ -14,17 +14,18 @@ export const OTHERS = [                                     // chave, nome, lege
   ['tuner', 'Afinar a voz (teste)', 'Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado.'],
   ['pads', 'Configurar controle', 'Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente.'],
   ['shake', 'Sacudir quebra a garrafa', 'Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa.'],
+  ['rival', 'Tela da outra pessoa', 'A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma.'],
   ['hand', 'Tocar com a mão', 'A câmera vê os seus dedos, e você toca sem encostar na tela.'],
   ['cloud', 'Guardar meu progresso', 'Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha.'],
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];
 export const NOW = 'Vale na hora, até no meio da música, pela pausa.', LATER = 'Vale a partir da próxima partida.';
-export const LATE = ['split', 'pulls'], QUIET = ['vroom', 'take', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+export const LATE = ['split', 'pulls'], QUIET = ['rival', 'vroom', 'take', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
 // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha web/assets/opcoes.webp (tools/opcoes_art.py)
 export const PICTURES = ['split', 'pulls', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 
 const $ = s => document.querySelector(s);
-const ID = { rever: 'rever', tuner: 'abrir-afinar', cloud: 'abrir-nuvem', shake: 'op-sacudir' }, CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const ID = { rever: 'rever', tuner: 'abrir-afinar', cloud: 'abrir-nuvem', shake: 'op-sacudir', rival: 'op-tela' }, SPIN = ['shake', 'rival'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
 /** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {
@@ -41,7 +42,7 @@ export function optionsScreen(home) {
     tab.onfocus = () => { if (now !== id) { now = id; draw(); } };
     tab.onclick = e => { now = id; draw(); if (!e.detail) { keys = true; row().focus(); } };       // Enter e o botão do controle entram na lista
     for (const k of id === 'tela' ? [...list, ...[...flips].filter(k => !known.includes(k))] : list) if (items.has(k) && k !== 'pads') {       // guitarrinha e MIDI: só no Android
-      const opens = !flips.has(k) && k !== 'shake', line = node(opens ? 'button' : 'div', 'ajuste'), b = opens ? line : node('button'), v = node('b');
+      const opens = !flips.has(k) && !SPIN.includes(k), line = node(opens ? 'button' : 'div', 'ajuste'), b = opens ? line : node('button'), v = node('b');
       b.type = 'button'; b.id = ID[k] ?? ''; if (CLASS[k]) b.classList.add(CLASS[k]);
       b.setAttribute('aria-describedby', 'opcoes-texto');
       line.append(node('span')); b.append(v);
@@ -74,7 +75,7 @@ export function optionsScreen(home) {
     $('#opcoes-texto').textContent = home.said(k) || items.get(k)[2];
     $('#opcoes-foto').hidden = at < 0; $('#opcoes-foto').style.backgroundPosition = `0 ${at / (PICTURES.length - 1) * 100}%`;
     $('#opcoes-agora').hidden = !state; $('#opcoes-valor').textContent = state?.[0] ?? '';
-    big.textContent = k === 'shake' ? 'Trocar' : !flips.has(k) ? 'Abrir' : state[1] ? 'Desligar' : 'Ligar';
+    big.textContent = SPIN.includes(k) ? 'Trocar' : !flips.has(k) ? 'Abrir' : state[1] ? 'Desligar' : 'Ligar';
     $('#opcoes-quando').textContent = LATE.includes(k) ? LATER : QUIET.includes(k) || !state ? '' : NOW;
   }
 

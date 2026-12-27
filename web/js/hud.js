@@ -94,12 +94,12 @@ function fuse(c, now, len) {
   c.globalCompositeOperation = 'lighter'; glow(c, x + w, 14.5, 12, '255,150,50', 0.9); c.globalCompositeOperation = 'source-over';
 }
 
-/** Cinco medalhões: dois acordes que passaram, sem cor; o de agora, maior; os dois próximos. */
-export function medals(c, list, now, x, y) {
+/** Cinco medalhões: dois acordes que passaram, sem cor; o de agora, maior; os dois próximos. few: sem os que passaram. */
+export function medals(c, list, now, x, y, few) {
   const i = chordAt(list, now);
   [[-2, -46, 8.8, 0.7], [-1, -25.5, 8.8, 0.85], [0, 0, 12.6, 1], [1, 25.5, 8.8, 1], [2, 46, 8.8, 0.9]].forEach(([d, dx, r, a]) => {
     const h = list[i + d];
-    if (!h || (i < 0 && d < 1)) return;
+    if (!h || (i < 0 && d < 1) || few && d < 0) return;
     const rgb = `rgb(${chordColor(h[1])})`;
     c.globalAlpha = a;
     bit(c, d ? 'DISC' : 'DISC_ON', x + dx - r * 14 / 13, y - r * 14 / 13, r * 28 / 13, r * 28 / 13);
@@ -300,7 +300,12 @@ export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = fal
       if (p.sp >= SP_MIN && !p.spOn && now % 900 < 600) { plate(c, x1 - 107, 176 + up, 54, now, still); bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
     }
     if (mate?.crowd) drawCrowd(c, p, mate, x0 + 5, 121 + up, 100);
-    else if (mate) drawMate(c, p, mate, x0 + 5, 122 + up, 100);
+    else if (mate) {
+      const v = mate.rival?.on && mate.rival, [x, y] = v ? v.plate(x0 + 5, 122) : [x0 + 5, 122];
+      if (y < 122) for (const k of [16, 84]) rope(c, x + k, 28, x + k, y + 4 + up);      // ao lado, a placa pende da verga
+      if (v) v.draw(c, x, y + up, low, c.canvas.height / H, performance.now());
+      drawMate(c, p, mate, x, y + up, 100);
+    }
   }
   if (open < 1) shut(c, open);
   lintel(c);

@@ -68,7 +68,8 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `cast {power}` | `breu`, `corda` ou `susto`, só no duelo |
 | `end {score, hits, misses, best, failed}` | fim da música |
 | `stands {on}` | quem joga abre (`true`) ou fecha a plateia; é também como o jogo diz que sabe dela. Sem isso dos dois, ninguém assiste |
-| `ev {n, k, e}` | só com plateia: eventos da partida (`web/js/tape.js`). `n` é o número do primeiro, `e` são três inteiros por evento (hora na música, tipo, valor), até 70 por lote; `k` diz como a tela mudou as notas |
+| `ev {n, k, e}` | só com plateia, ou com a outra pessoa querendo ver: eventos da partida (`web/js/tape.js`). `n` é o número do primeiro, `e` são três inteiros por evento (hora na música, tipo, valor), até 70 por lote; `k` diz como a tela mudou as notas |
+| `view {on, n}` | sala de duas, na partida: quero (ou não) ver a esteira da outra pessoa, a partir do evento `n` dela. Sem esse pedido, e sem plateia, ela não manda `ev`; jogo ou servidor antigo ignora o recado, e fica só o placar |
 | `watch {room}` | assistir, sem nome; a conexão só entra e sai (`leave`), com cota de 15 mensagens por segundo |
 | `ice` | pede os endereços de STUN e TURN; só em sala de duas pessoas, e com as duas nela |
 | `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`). `oi {on, f}`: `on`, este aparelho ouve; `f`, filtro de voz (0 a 31, opcional) |
@@ -86,9 +87,9 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `state`, `team {rock}`, `hurt {power}` | placar da outra pessoa, ponteiro da dupla, feitiço recebido |
 | `ice {turn, servers}`, `rtc` | endereços para a ligação direta; sinalização da outra pessoa |
 | `result`, `left {name}` | resultado, saída |
-| `stands {n, open, on, next}` | para quem joga: quantos assistem, se está aberta, a escolha desta pessoa, e o próximo evento que a sala espera (depois de uma queda, o jogo recomeça daí) |
+| `stands {n, open, on, next, view}` | para quem joga: quantos assistem, se está aberta, a escolha desta pessoa, e o próximo evento que a sala espera (depois de uma queda, o jogo recomeça daí); `view`: a outra pessoa da sala quer ver esta esteira, e os lotes passam a sair a cada 100 ms |
 | `seat {phase, song, mode, lanes, n, at?, players}` | para quem assiste: a sala vista de fora, sem código, chave nem endereço |
-| `tape {at, who, k, n, e}`, `final`, `out {why}` | para quem assiste: eventos de cada pessoa, na ordem e desde o começo; resultado; a plateia fechou ou a sala acabou |
+| `tape {at, who, k, n, e}`, `final`, `out {why}` | para quem assiste (e `tape`, da outra pessoa, para quem pediu com `view`): eventos de cada pessoa, na ordem e desde o começo; resultado; a plateia fechou ou a sala acabou |
 | `rank {place}`, `top {list}`, `err {code, text}` | ranking e recusas |
 
 Um servidor que não conhece `ice` e `rtc` pode ignorá-los: a sala funciona sem a ligação direta. Por ela, o placar vai num canal sem
@@ -102,6 +103,12 @@ Quem assiste refaz a partida no próprio aparelho, cerca de 2 s depois, a partir
 Só anda o que muda (`crowd.js`): sem plateia, quem joga não manda evento nenhum. Cada evento é conferido (tipo, ordem, hora, nota que existe e que só se
 resolve uma vez). A entrega sai em lotes a cada 200 ms, depois do placar de quem joga, e quem tem a ligação lenta espera, sem segurar os outros.
 Só sala de duas pessoas tem plateia. Limites: 20 pessoas por sala, 300 no servidor inteiro; na sala da Wi-Fi, 6. Depois de 5 códigos errados a conexão fecha.
+
+## Esteira da outra pessoa
+
+Em sala de duas, cada jogo refaz a partida do outro com os mesmos eventos (`web/js/rival.js`). Aqui eles são conferidos do mesmo jeito e saem na hora, sem esperar
+os 200 ms da plateia: o atraso na tela fica perto de 200 ms na mesma Wi-Fi e de 300 a 400 ms pela internet (`node tests/rival_test.mjs`). Vale mesmo com a plateia
+fechada, porque só quem joga junto recebe. São uns 430 bytes por segundo de cada pessoa que é vista.
 
 ## Conta sem senha
 

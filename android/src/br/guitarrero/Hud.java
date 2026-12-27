@@ -100,12 +100,12 @@ final class Hud {
     }
 
     private static final float[][] FIVE = {{-2, -46, 8.8f, 0.7f}, {-1, -25.5f, 8.8f, 0.85f}, {0, 0, 12.6f, 1}, {1, 25.5f, 8.8f, 1}, {2, 46, 8.8f, 0.9f}};
-    /** Cinco medalhões: dois acordes que passaram, sem cor; o de agora, maior; os dois próximos. */
-    void medals(Chords l, double now, float x, float y) {
+    /** Cinco medalhões: dois acordes que passaram, sem cor; o de agora, maior; os dois próximos. few: sem os que passaram. */
+    void medals(Chords l, double now, float x, float y, boolean few) {
         int i = l.at(now);
         for (float[] f : FIVE) {
             int d = (int) f[0], k = i + d;
-            if (k < 0 || k >= l.ms.length || i < 0 && d < 1) continue;
+            if (k < 0 || k >= l.ms.length || i < 0 && d < 1 || few && d < 0) continue;
             float r = f[2], z = r * 28 / 13, cx = x + f[1];
             int rgb = 0xff000000 | Chords.color(l.name[k]);
             a.fade = f[3];
@@ -311,7 +311,16 @@ final class Hud {
             else if (thumbs) { ze(p, vw - 114, 17.5f + up, 0.19f, now); if (use) use(vw - 146, 128 + up, now); }
             else { ze(p, vw - 140, 17.5f + up, 0.2585f, now); if (use) use(vw - 107, 176 + up, now); }
             if (mate != null && mate.crowd != null) crowd(p, mate, thumbs ? 60 : 5, (thumbs ? 34 : 121) + up, 100);
-            else if (mate != null) mate(p, mate, thumbs ? 60 : 5, (thumbs ? 34 : 122) + up, 100, t);
+            else if (mate != null) {
+                Rival r = mate.rival;
+                float x = thumbs ? 60 : 5, y = thumbs ? 34 : 122;
+                if (r != null) {
+                    x = r.plateX(x, vw); y = r.plateY(y);
+                    if (r.on() && r.spot != null) for (int k = 16; k < 100; k += 68) rope(x + k, 28, x + k, y + 4 + up, 1.6f);      // ao lado, a placa pende da verga
+                    r.draw(a, x, y + up, (1 - soft(fall)) * 130, thumbs ? 84 : 64, t);
+                }
+                mate(p, mate, x, y + up, 100, t);
+            }
         }
         if (open < 1) shut(open);
         lintel();

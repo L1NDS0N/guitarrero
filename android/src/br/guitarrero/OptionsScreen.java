@@ -13,7 +13,7 @@ final class OptionsScreen {
         {"Jogo", "split", "pulls", "rever"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm"},
         {"Som", "buzz", "hum", "silent", "wide", "tuner"},
-        {"Salas", "vroom", "take"},
+        {"Salas", "rival", "vroom", "take"},
         {"Controle", "pads", "shake", "hand"},
         {"Aparelho", "cloud", "space"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
@@ -21,11 +21,12 @@ final class OptionsScreen {
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
         {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
+        {"rival", "Tela da outra pessoa", "A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma."},
         {"hand", "Tocar com a mão", "A câmera vê os seus dedos, e você toca sem encostar na tela."},
         {"cloud", "Guardar meu progresso", "Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha."},
         {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
     private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
-    private static final List<String> LATE = Arrays.asList("split", "pulls"), QUIET = Arrays.asList("vroom", "take", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+    private static final List<String> LATE = Arrays.asList("split", "pulls"), QUIET = Arrays.asList("rival", "vroom", "take", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
     // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha opcoes.webp (tools/opcoes_art.py)
     static final List<String> PICTURES = Arrays.asList("split", "pulls", "rever", "bar", "lyrics", "chords", "tint", "strings", "calm", "buzz", "hum", "silent", "wide", "pads", "shake");
     private static final int RAIL = 0, LIST = 1, BIG = 2;   // onde está o controle: os assuntos, a lista ou o botão grande
@@ -56,6 +57,7 @@ final class OptionsScreen {
             case "tuner": o.go = () -> g.tuner.open(); break;
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
+            case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;
             case "hand": o.on = g.hand.on; o.now = o.on ? "Ligado" : "Desligado"; o.go = g::aimHand; break;
             case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::openCloud; break;
             default: o.go = g.space::open;
@@ -65,7 +67,7 @@ final class OptionsScreen {
     /** Na pausa, o que não pode abrir no meio da partida não aparece. */
     private boolean ready(String k) {
         switch (k) {
-            case "vroom": case "take": return g.rooms();
+            case "rival": case "vroom": case "take": return g.rooms();
             case "rever": case "space": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;
             case "hand": return g.fromMenu() && g.hand.able;

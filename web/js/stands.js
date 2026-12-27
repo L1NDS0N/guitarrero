@@ -1,6 +1,6 @@
 // Plateia: assistir a uma sala em jogo e, para quem joga, ver quantos assistem e fechar. Android: Stands.java.
 // Quem assiste refaz a partida dos dois pelos eventos (tape.js), WAIT ms atrás; nada daqui encosta no relógio de quem joga.
-import { Tape, Feed, WAIT } from './tape.js';
+import { Tape, Feed, WAIT, touchOf } from './tape.js';
 import { Play } from './game.js';
 import { drawYard, front } from './yard.js';
 import { drawBoard, drawHud, resetView, setMoons, say, singing } from './view.js';
@@ -17,7 +17,7 @@ const OUT = { fechada: 'Quem está tocando fechou a plateia.', fim: 'A sala acab
 export class Stands {
   /** o: { net, cat, opt, block, touch, still, load(música), chart(), beat(tempo), chords(), show(tela), screen(), out(texto) } */
   constructor(o) {
-    Object.assign(this, o, { code: null, seat: null, round: null, run: null, eye: 0, want: false, has: null, over: null, lostAt: 0, n: 0, open: true, mine: true, key: null, tape: null });
+    Object.assign(this, o, { code: null, seat: null, round: null, run: null, eye: 0, want: false, has: null, over: null, lostAt: 0, n: 0, open: true, mine: true, key: null, tape: null, near: false });
     $('#assistir').onclick = () => {
       const code = $('#codigo').value.trim().toUpperCase();
       if (!/^[A-Z]{4}$/.test(code)) return this.out('Escreva as quatro letras da sala para assistir.');
@@ -38,8 +38,8 @@ export class Stands {
 
   /* ------------------------------------------------ quem joga */
 
-  /** Começou a música: anota os eventos. Sem plateia, nada é mandado. */
-  start(play, off, touch) { play.tape = this.tape = new Tape(off, touch); this.tape.back(this.n > 0, 0); }
+  /** Começou a música: anota os eventos. Sem plateia, e sem a outra pessoa querendo ver (near), nada é mandado. */
+  start(play, off, touch) { play.tape = this.tape = new Tape(off, touch); this.tape.back(this.n > 0, 0, this.near); }
   step(t, play) { const m = play.tape?.step(t, play); if (m) this.net.send(m); }
   end(play) { for (const m of play.tape?.end(play) ?? []) this.net.send(m); }
   #count() {
@@ -58,9 +58,9 @@ export class Stands {
   /** true: era daqui. */
   hear(t, m) {
     if (t === 'room') this.big = m.size > 2;                 // sala grande não tem plateia
-    if (t === 'room' && m.key !== this.key) { this.key = m.key; this.told = false; this.n = 0; this.open = this.mine = true; this.net.send({ t: 'stands', on: true }); }      // é assim que a sala sabe que este jogo tem plateia
+    if (t === 'room' && m.key !== this.key) { this.key = m.key; this.told = this.near = false; this.n = 0; this.open = this.mine = true; this.net.send({ t: 'stands', on: true }); }      // é assim que a sala sabe que este jogo tem plateia
     if (t === 'room') this.#count();
-    if (t === 'stands') { this.told = true; this.n = m.n; this.open = m.open; this.mine = m.on; this.tape?.back(m.n > 0, m.next); this.#count(); return true; }
+    if (t === 'stands') { this.told = true; this.n = m.n; this.open = m.open; this.mine = m.on; this.near = !!m.view; this.tape?.back(m.n > 0, m.next, this.near); this.#count(); return true; }
     if (!this.code) { if (t === 'seat') this.net.send({ t: 'leave' }); return ['seat', 'tape', 'final', 'out'].includes(t); }      // desisti antes de a resposta chegar
     if (t === 'seat') this.#seat(m);
     else if (t === 'tape') { const r = this.round; if (r?.at === m.at && r.feeds[m.who]) { r.k[m.who] = m.k; if (!r.feeds[m.who].push(m.n, m.e)) this.#again(); } }
@@ -143,7 +143,7 @@ export class Stands {
     const { r, chart, plays, used } = this.run, k = r.k[i];
     if (plays[i] && used[i] === k) return plays[i];
     used[i] = k; r.feeds[i].i = 0;
-    return plays[i] = new Play(this.has.song.own ? chart : partChart(chart, r.players[i].part), r.players[i].diff, r.lanes, { mode: r.mode, touch: k & 1 && { split: !!(k & 2), easy: !!(k & 4), moons: !!(k & 8) }, on: (ev, x) => {
+    return plays[i] = new Play(this.has.song.own ? chart : partChart(chart, r.players[i].part), r.players[i].diff, r.lanes, { mode: r.mode, touch: touchOf(k), on: (ev, x) => {
       if (i !== this.eye || this.run.now - plays[i].now > FRESH) return;      // da outra pessoa, ou de antes de eu chegar
       if (ev === 'miss') snd.miss(); else if (ev === 'hit') snd.unduck(); else if (ev === 'star') snd.star();
       else if (ev === 'msg') say(x, performance.now()); else if (ev === 'phrase') say(phrase(x), performance.now());

@@ -13,6 +13,7 @@ import org.json.JSONObject;
 final class Tape {
     static final int HIT = 0, MISS = 1, SLIP = 2, SOFT = 3, LET = 4, STRAY = 5, STAR = 6, DARK = 7, GOT = 8, CAST = 9, HURT = 10, TAP = 11, SCORE = 12, ROCK = 13;
     static final int LOT = 70, WAIT = 2000;                 // eventos por lote (cabe em 2 KB); atraso de quem assiste
+    static final int NEAR = 100;                            // ms entre lotes para a outra pessoa da sala, cada um com a sua marca (Rival)
     private static final int MARK = 500, GAP = 250, RUSH = 100, LAST = 6;      // ms entre marcas de placar, entre lotes e entre lotes atrasados; lotes no fim da música
 
     /** Lista de números que cresce, sem um objeto por número. */
@@ -25,7 +26,7 @@ final class Tape {
     final Longs l = new Longs();
     private final int off, k;
     private int sent;
-    private boolean on;
+    private boolean on, near;
     private double at = -1e9, mark = -1e9;
     private long rock = -1;
 
@@ -54,9 +55,9 @@ final class Tape {
 
     /** A cada quadro, no tempo t da tela: o lote para mandar agora, ou null. */
     JSONObject step(double t, Rules p) {
-        if (p.now - mark >= MARK) note(p);
+        if (p.now - mark >= MARK || near && t - at >= NEAR) note(p);
         int left = count() - sent;
-        if (!on || left == 0 || t - at < (left > LOT ? RUSH : GAP)) return null;
+        if (!on || left == 0 || t - at < (left > LOT ? RUSH : near ? NEAR : GAP)) return null;
         at = t;
         return lot();
     }
@@ -67,8 +68,8 @@ final class Tape {
         while (on && sent < count() && out.size() < LAST) out.add(lot());
         return out;
     }
-    /** A sala diz se há alguém assistindo e qual é o próximo evento que ela espera. */
-    void back(boolean on, int next) { this.on = on; sent = Math.max(0, Math.min(next, count())); }
+    /** A sala diz se há alguém assistindo, qual é o próximo evento que ela espera e se a outra pessoa da sala vê esta esteira (near). */
+    void back(boolean on, int next, boolean near) { this.on = on || near; this.near = near; sent = Math.max(0, Math.min(next, count())); }
 
     /** O lado de quem assiste: os eventos de uma pessoa, na ordem. */
     static final class Feed {

@@ -14,7 +14,7 @@ import org.json.JSONObject;
  */
 final class Stands {
     private static final int BACK = 20000, FRESH = 400, DRIFT = 300, SURE = 2500;      // ms tentando voltar; evento mais velho que isso não faz som; som fora do lugar; segundo toque para fechar
-    private static final float TAG_X = 62, TAG_Y = 86, TAG_W = 96, TAG_H = 24;          // o aviso no meio da música, abaixo do placar da outra pessoa
+    private static final float TAG_W = 96, TAG_H = 24;      // o aviso no meio da música
 
     /** Uma música em jogo na sala, vista daqui. */
     private static final class Round {
@@ -46,7 +46,7 @@ final class Stands {
     private volatile boolean loading;
     // Quem joga
     private volatile int n;
-    private boolean told, open = true, on = true;
+    private boolean told, open = true, on = true, near;     // near: a outra pessoa da sala quer ver a minha esteira
     private Tape tape;
     private volatile long sure = -SURE;
 
@@ -54,24 +54,28 @@ final class Stands {
 
     /* ---------------------------------------------- quem joga */
 
-    /** Começou a música: anota os eventos. Sem plateia, nada é mandado. */
-    void start(Rules r, int off, boolean touch, boolean split, boolean easy) { r.tape = tape = new Tape(off, touch, split, easy, true); tape.back(n > 0, 0); }
+    /** Começou a música: anota os eventos. Sem plateia, e sem a outra pessoa querendo ver (near), nada é mandado. */
+    void start(Rules r, int off, boolean touch, boolean split, boolean easy) { r.tape = tape = new Tape(off, touch, split, easy, true); tape.back(n > 0, 0, near); }
     void step(long t, Rules r) { JSONObject m = r.tape == null ? null : r.tape.step(t, r); if (m != null) g.net.send(m); }
     void end(Rules r) { if (r.tape != null) for (JSONObject m : r.tape.end(r)) g.net.send(m); }
     /** Na sala: quantos assistem, e abrir ou fechar. Sala antiga não tem. */
     void button(float x, float y) {
         if (told && g.room.optInt("size", 2) < 3) g.button(n > 0 ? n + " assistindo" : open ? "Plateia aberta" : "Plateia fechada", x, y, 132, 30, false, false, () -> g.net.send(Online.msg("stands", "on", !on)));
     }
+    // Abaixo do placar da outra pessoa ou, com a esteira dela ali, ao lado
+    private boolean busy() { Board.Mate m = g.board.mate; return m != null && m.rival != null && m.rival.on() && m.rival.spot == null; }
+    private float tagX() { return busy() ? 166 : 62; }
+    private float tagY() { return busy() ? 72 : 86; }
     /** No meio da música, com gente assistindo. */
     void tag(long t) {
         if (n == 0) return;
         boolean ask = t - sure < SURE;
-        a.rect(TAG_X, TAG_Y, TAG_W, TAG_H, ask ? 0xe6a32a16 : 0x99140806);
-        a.text(a.fit(ask ? "De novo fecha" : n + " assistindo", 13, TAG_W - 8), TAG_X + TAG_W / 2, TAG_Y + TAG_H / 2, 13, Art.CREAM, 0, false, false);
+        a.rect(tagX(), tagY(), TAG_W, TAG_H, ask ? 0xe6a32a16 : 0x99140806);
+        a.text(a.fit(ask ? "De novo fecha" : n + " assistindo", 13, TAG_W - 8), tagX() + TAG_W / 2, tagY() + TAG_H / 2, 13, Art.CREAM, 0, false, false);
     }
     /** Dois toques no aviso fecham a plateia: um só pode ser dedo solto. */
     boolean tap(float x, float y, long t) {
-        if (n == 0 || x < TAG_X - 4 || x > TAG_X + TAG_W + 4 || y < TAG_Y - 6 || y > TAG_Y + TAG_H + 10) return false;
+        if (n == 0 || x < tagX() - 4 || x > tagX() + TAG_W + 4 || y < tagY() - 6 || y > tagY() + TAG_H + 10) return false;
         if (t - sure < SURE) { g.net.send(Online.msg("stands", "on", false)); sure = -SURE; } else sure = t;
         return true;
     }
@@ -85,12 +89,13 @@ final class Stands {
     boolean hear(JSONObject m, long t) throws JSONException {
         String k = m.getString("t");
         if (k.equals("room") && !m.optString("key").equals(key)) {      // é assim que a sala sabe que este jogo tem plateia
-            key = m.optString("key"); told = false; n = 0; open = on = true;
+            key = m.optString("key"); told = near = false; n = 0; open = on = true;
             g.net.send(Online.msg("stands", "on", true));
         }
         if (k.equals("stands")) {
             told = true; n = m.getInt("n"); open = m.getBoolean("open"); on = m.getBoolean("on");
-            if (tape != null) tape.back(n > 0, m.getInt("next"));
+            near = m.optBoolean("view");
+            if (tape != null) tape.back(n > 0, m.getInt("next"), near);
             return true;
         }
         boolean ours = k.equals("seat") || k.equals("tape") || k.equals("final") || k.equals("out");
@@ -199,20 +204,25 @@ final class Stands {
         eye = round != null && i < round.players.length() ? i : 0;
         g.board.reset(); g.snd.duck(false);
     }
+    /** As notas da pessoa q, no instrumento e na dificuldade dela e como a tela dela as mudou (k, em Tape). */
+    Rules.Note[] notes(JSONObject q, int k, int lanes) throws JSONException {
+        int diff = q.getInt("diff");
+        JSONArray own = g.chart.all.get(q.optString("part", "guitarra"));
+        if (own == null && g.song.root == null) throw new JSONException("sem notas do instrumento");
+        Rules.Note[] notes = g.song.root == null ? Library.Chart.notes(own, diff, lanes) : g.chart.notes(diff, lanes);
+        if ((k & 1) != 0) Thumbs.fit(notes, lanes, diff, (k & 2) != 0, (k & 4) != 0);
+        if ((k & 11) == 11 && diff > 1) Moons.orbit(notes, g.chart.beats, g.chart.bar, lanes);
+        if ((k & 3) == 3 && diff > 1) { Thumbs.glides(notes, lanes); Thumbs.ties(notes, lanes); }
+        return notes;
+    }
     /** A partida da pessoa i; refeita do começo se a tela dela muda as notas. */
     private Rules play(final int i) throws JSONException {
         final Round r = round;
         int k = r.k[i], diff = r.players.getJSONObject(i).getInt("diff");
-        JSONArray own = g.chart.all.get(r.players.getJSONObject(i).optString("part", "guitarra"));      // cada pessoa no instrumento dela
         if (r.plays[i] != null && r.used[i] == k) return r.plays[i];
         r.used[i] = k;
         r.feeds[i].rewind();
-        if (own == null && g.song.root == null) throw new JSONException("sem notas do instrumento");
-        Rules.Note[] notes = g.song.root == null ? Library.Chart.notes(own, diff, r.lanes) : g.chart.notes(diff, r.lanes);
-        if ((k & 1) != 0) Thumbs.fit(notes, r.lanes, diff, (k & 2) != 0, (k & 4) != 0);
-        if ((k & 11) == 11 && diff > 1) Moons.orbit(notes, g.chart.beats, g.chart.bar, r.lanes);
-        if ((k & 3) == 3 && diff > 1) { Thumbs.glides(notes, r.lanes); Thumbs.ties(notes, r.lanes); }
-        return r.plays[i] = new Rules(notes, diff, r.lanes, false, r.mode, new Rules.Events() {
+        return r.plays[i] = new Rules(notes(r.players.getJSONObject(i), k, r.lanes), diff, r.lanes, false, r.mode, new Rules.Events() {
             private boolean live() { return i == eye && r.plays[i] != null && now - r.plays[i].now < FRESH; }      // nem da outra pessoa, nem de antes de eu chegar
             public void hit() { if (live()) g.snd.duck(false); }
             public void miss() { if (live()) { g.snd.duck(true); g.snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, 0.6f); } }

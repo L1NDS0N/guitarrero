@@ -127,7 +127,7 @@ final class DrillScreen {
 
     /* ---------------------------------------------- lista e fim */
 
-    static final float UP_W = 412, UP_H = 620;
+    static final float UP_W = 412, UP_H = 638;
     void draw(float vw) { if (done != null) card(vw); else list(vw); }
     private void list(float vw) {
         boolean up = g.upright(), pause = from == Game.Screen.PAUSE;

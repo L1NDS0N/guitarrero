@@ -114,6 +114,20 @@ final class DrillCheck {
         }
         System.out.println("  ok   treino: as lições tocadas como o polegar mostra, deitado e em pé");
     }
+    /** Com câmera, a pinça e as Libras entram na lista, e abrem a tela delas. */
+    static void camera() throws Exception {
+        Check.Phone.camera = true;
+        try {
+            for (float[] s : new float[][] {{806, 360}, {440, 978}}) {
+                Check.Phone p = phone(s[0], s[1], Map.of());
+                p.g.drills.open(Game.Screen.MENU); p.step(16); p.shot("treino-" + (int) s[0] + "x" + (int) s[1] + "-camera");
+                p.g.drills.open(Game.Screen.MENU, "signs"); p.step(16); must(p.g.hand.signs, "as Libras abrem a escolinha");
+                p.g.key(Game.Key.BACK); p.step(16);
+                p.g.drills.open(Game.Screen.MENU, "hand"); must(!p.g.hand.signs, "a pinça abre a dela");
+            }
+        } finally { Check.Phone.camera = false; }
+        System.out.println("  ok   treino: a câmera, pela lista");
+    }
     /** Aperta um lugar da folha, com a tela em pé ou deitada. */
     private static void press(Check.Phone p, float x, float y) { float k = p.g.zoom; p.tap(x * k, (y + p.g.lift) * k); }
     /** Da pausa e do resultado para o treino, e de volta; o convite; as chaves. */

@@ -2401,8 +2401,8 @@ final class Game implements Rules.Events {
                 if (aiming) return;
                 if (!ok && handed() && hand.air == null) { aiming = true; notice = ""; hand.play(nowLanes(), false); } else net.send(Online.msg("ready", "on", !ok));
             });
-            stands.button(x + w - (up ? 118 : 132), y + 10, up ? 118 : 132);
-            if (!crowd) button((up ? "Tela: " : "Outra tela: ") + Rival.NAMES[view].toLowerCase(), x, y + 10, up ? 118 : 150, 30, false, false, () -> view((view + 1) % Rival.NAMES.length));
+            stands.button(x + w - (up ? 118 : 132), y - ex + 10, up ? 118 : 132);
+            if (!crowd) button((up ? "Tela: " : "Outra tela: ") + Rival.NAMES[view].toLowerCase(), x, y - ex + 10, up ? 118 : 150, 30, false, false, () -> view((view + 1) % Rival.NAMES.length));
         } catch (JSONException e) { leaveRoom(); }
     }
 

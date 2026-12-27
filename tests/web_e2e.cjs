@@ -1355,10 +1355,10 @@ const cases = {
     await p.keyboard.press('Escape');
     await p.locator('[data-in=pausa] .abrir-opcoes').click();
     await shot(p, 'opcoes');
-    for (const name of ['Barra de notas', 'Acordes', 'Cor do acorde', 'Cordas vibrando']) await p.getByRole('switch', { name, exact: true }).click();
+    for (const name of ['Barra de notas', 'Acordes', 'Cor do acorde', 'Cordas vibrando', 'Som aberto no fogo azul']) await p.getByRole('switch', { name, exact: true }).click();
     await p.keyboard.press('Escape');                       // fecha as opções, não a pausa
     assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'pausa');
-    const kept = await p.evaluate(() => JSON.parse(localStorage.guitarrero)); assert.deepStrictEqual([kept.bar, kept.chords, kept.tint, kept.strings], [false, false, false, false]);
+    const kept = await p.evaluate(() => JSON.parse(localStorage.guitarrero)); assert.deepStrictEqual([kept.bar, kept.chords, kept.tint, kept.strings, kept.wide], [false, false, false, false, false]);
     await p.click('#voltar'); await p.waitForTimeout(1200);
     await shot(p, 'acordes-desligados');
     let wood, got, sp;                                      // o Star Power pode começar entre uma leitura e outra

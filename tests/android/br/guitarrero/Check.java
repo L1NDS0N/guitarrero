@@ -345,13 +345,13 @@ public final class Check {
         p.step(16);
         p.tap(300, 87 + 33 * p.g.optionsLine() + 15);         // Opções
         must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções");
-        p.tap(400 + 100, 7 + 52 + 2 * 41 + 18);                  // Jogar sem ouvir
+        p.tap(400 + 100, 7 + 52 + 2 * 35 + 16);                  // Jogar sem ouvir
         must("1".equals(p.prefs.get("silent")) && p.buzz.isEmpty() && p.g.feel.on && p.g.feel.hum, "ligar no menu");
         p.step(16);
         p.shot("opcoes");
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 7 + 52 + i / 2 * 41 + 18);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 7 + 52 + i / 2 * 35 + 16);
         for (String k : new String[] {"bar", "lyrics", "chords", "tint", "strings"}) must("0".equals(p.prefs.get(k)), "desligar " + k);
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 7 + 52 + i / 2 * 41 + 18);
+        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 7 + 52 + i / 2 * 35 + 16);
         p.tap(400, 7 + 300 + 18);
         must(p.g.screen == Game.Screen.MENU, "fechar as opções");
         p.buzz.clear();
@@ -379,10 +379,16 @@ public final class Check {
         p.step(16);
         p.shot("sem-ouvir-pausa");
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(400 - 270 + 100, 7 + 52 + 3 * 41 + 18);               // Vibração
+        p.tap(400 - 270 + 100, 7 + 52 + 3 * 35 + 16);               // Vibração
         p.tap(400, 7 + 300 + 18);
         must(p.g.screen == Game.Screen.PAUSE, "voltar das opções para a pausa");
         must("0".equals(p.prefs.get("buzz")) && !p.g.feel.on, "desligar na pausa");
+        p.g.key(Game.Key.BACK); p.step(16);                      // a música só se abre no fogo azul com a opção ligada (#50)
+        must(p.g.screen == Game.Screen.PLAY && !p.snd.wide, "a música aberta sem fogo azul");
+        p.g.rules.sp = Rules.SP_MAX; p.g.rules.spOn = true; p.step(16); must(p.snd.wide, "fogo azul sem abrir a música");
+        p.g.pause(); p.step(16); p.tap(400, (360 - 286) / 2f + 14 + 178); p.tap(504, 7 + 52 + 5 * 35 + 16); p.tap(400, 7 + 300 + 18);
+        must("0".equals(p.prefs.get("wide")), "desligar o som aberto");
+        p.g.key(Game.Key.BACK); p.step(16); p.step(16); must(p.g.rules.spOn, "o fogo azul acabou na pausa"); must(!p.snd.wide, "a música se abriu com a opção desligada");
         int[] n = {0};
         Feel f = new Feel((ms, k) -> n[0]++);
         f.on = true;
@@ -1002,7 +1008,10 @@ public final class Check {
         Phone off = new Phone(800, new HashMap<>(), null, true);        // o mesmo ajuste, em Opções, para desligar antes da primeira sala
         off.step(16); off.tap(300, 87 + 33 * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
         off.shot("opcoes-online");
-        off.tap(504, 7 + 52 + 5 * 35 + 15); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
+        off.tap(504, 7 + 52 + 6 * 35 + 16); off.shot("opcoes-salas");       // Nas salas
+        off.tap(200, 7 + 52 + 16); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
+        off.tap(504, 7 + 52 + 16); must("1".equals(off.prefs.get("take")), "sempre receber: " + off.prefs); off.tap(504, 7 + 52 + 16);
+        off.g.key(Game.Key.BACK); off.step(16); must(off.g.screen == Game.Screen.OPTIONS, "voltar às opções");
         off.tap(400, 7 + 300 + 18); must(off.g.screen == Game.Screen.MENU, "fechar as opções");
         p.g.pause(); must(p.shut, "sair do aplicativo não fechou o microfone");
         p.shut = false; p.said.clear();

@@ -22,16 +22,18 @@ function flat(v) {                                          // sem a média e co
 }
 const tie = (c, i) => { let v = 0; for (let j = 0; j < 12; j++) v += c[(i + j) % 12] * LOOK[i < 12 ? 0 : 1][j]; return v; };      // quanto as doze notas c parecem o acorde i
 
-/** Nota do baixo a cada 23 ms (de 0 a 11, -1 onde ele não soa ou não tem altura), por autocorrelação. tune: afinação da gravação, em semitons. */
-function bassline(pcm, tune, fft) {
-  const size = 1024, hop = SPAN / 2, rate = RATE / 2, half = Float32Array.from({ length: pcm.length >> 1 }, (_, i) => (pcm[2 * i] + pcm[2 * i + 1]) / 2), n = Math.floor(half.length / hop), out = new Int8Array(n).fill(-1);
+/** O baixo a cada 23 ms, por autocorrelação: loud, a força, e tall, a altura em semitons com fração (0: sem altura). from, to e at (par): só esses quadros, com pcm da amostra at em diante. */
+export function pitches(pcm, fft, from = 0, to = Math.floor((pcm.length >> 1) / (SPAN / 2)), at = 0) {
+  const size = 1024, hop = SPAN / 2, rate = RATE / 2, half = Float32Array.from({ length: pcm.length >> 1 }, (_, i) => (pcm[2 * i] + pcm[2 * i + 1]) / 2), n = to - from, loud = new Float64Array(n), tall = new Float64Array(n);
   const re = new Float64Array(size * 2), im = new Float64Array(size * 2), win = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / size)), least = Math.floor(rate / 260), most = Math.floor(rate / 30);
   const wide = Float64Array.from({ length: most + 2 }, (_, k) => { let v = 0; for (let i = 0; i + k < size; i++) v += win[i] * win[i + k]; return v; }), r = k => re[k] / wide[k] * wide[0] / (re[0] + 1e-12);
-  const loud = Float64Array.from({ length: n }, (_, t) => { let v = 0; for (let i = 0; i < size; i++) v += (half[t * hop - size / 2 + i] || 0) ** 2 * win[i]; return Math.sqrt(v); }), top = Float64Array.from(loud).sort()[Math.floor(n * 0.9)];
   for (let t = 0; t < n; t++) {
-    if (!(loud[t] > 0.15 * top)) continue;
+    const a = (from + t) * hop - size / 2 - at / 2;
+    let v = 0;
+    for (let i = 0; i < size; i++) v += (half[a + i] || 0) ** 2 * win[i];
+    if (!(loud[t] = Math.sqrt(v))) continue;
     re.fill(0); im.fill(0);
-    for (let i = 0; i < size; i++) re[i] = (half[t * hop - size / 2 + i] || 0) * win[i];
+    for (let i = 0; i < size; i++) re[i] = (half[a + i] || 0) * win[i];
     fft(re, im);
     for (let k = 0; k < size * 2; k++) { re[k] = re[k] * re[k] + im[k] * im[k]; im[k] = 0; }
     fft(re, im);
@@ -39,20 +41,25 @@ function bassline(pcm, tune, fft) {
     for (let k = least; k <= most; k++) best = Math.max(best, r(k));
     if (best < 0.6) continue;
     for (let k = least; k <= most; k++) if (r(k) >= best * 0.9 && r(k) >= r(k - 1) && r(k) >= r(k + 1)) {
-      const a = r(k - 1), b = r(k + 1), at = k + (a - b) / (2 * (a - 2 * r(k) + b) || 1);
-      out[t] = (Math.round(69 + 12 * Math.log2(rate / at / 440) - tune) + 120) % 12;
+      const x = r(k - 1), y = r(k + 1), top = k + (x - y) / (2 * (x - 2 * r(k) + y) || 1);
+      tall[t] = 69 + 12 * Math.log2(rate / top / 440);
       break;
     }
   }
-  return out;
+  return { loud, tall };
+}
+/** Nota do baixo em cada quadro de pitches: de 0 a 11, -1 onde ele não soa ou não tem altura. tune: afinação da gravação, em semitons. */
+function bassline({ loud, tall }, tune) {
+  const top = Float64Array.from(loud).sort()[Math.floor(loud.length * 0.9)];
+  return Int8Array.from(tall, (v, t) => (v && loud[t] > 0.15 * top ? (Math.round(v - tune) + 120) % 12 : -1));
 }
 
-/** guitar, bass: faixas mono a 22050 Hz; T: tones() da guitarra; ms: instante de cada batida no arquivo; solo[b]: a guitarra sola na batida b. -> só as trocas, [[ms, nome]]. */
-export function cifra({ guitar, bass, T, fft }, ms, solo) {
-  const { n, peaks } = frames(guitar), cells = (ms.length - 1) * 4, semis = peaks.map(([, k]) => 12 * Math.log2(k * RATE / 8192 / 440) + 69), all = new Float64Array(n * 12);
+/** guitar, bass: faixas mono a 22050 Hz; T: tones() da guitarra; ms: instante de cada batida no arquivo; solo[b]: a guitarra sola na batida b; found e deeps: frames(guitar) e pitches(bass), se já estão medidos. -> só as trocas, [[ms, nome]]. */
+export function cifra({ guitar, bass, T, fft, found = frames(guitar), deeps = pitches(bass, fft) }, ms, solo) {
+  const { n, peaks } = found, cells = (ms.length - 1) * 4, semis = peaks.map(([, k]) => 12 * Math.log2(k * RATE / 8192 / 440) + 69), all = new Float64Array(n * 12);
   let up = 0, side = 0;
   peaks.forEach(([, , m], i) => { const a = 2 * Math.PI * semis[i]; up += m * Math.cos(a); side += m * Math.sin(a); });
-  const tune = Math.atan2(side, up) / (2 * Math.PI), low = bassline(bass, tune, fft);
+  const tune = Math.atan2(side, up) / (2 * Math.PI), low = bassline(deeps, tune);
   peaks.forEach(([t, , m], i) => { const s = semis[i] - tune, note = Math.round(s), off = Math.abs(s - note); if (off <= 0.35) all[t * 12 + note % 12] += m * (1 - off); });
   // Casas de uma semicolcheia: as notas da guitarra e a parte do tempo em que o baixo toca cada nota
   const at = q => { const b = Math.min(ms.length - 2, q >> 2); return ms[b] + (ms[b + 1] - ms[b]) * (q - b * 4) / 4; }, frame = q => Math.max(0, Math.round(at(q) * FPS / 1000));

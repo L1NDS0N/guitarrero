@@ -1,6 +1,7 @@
 // As outras faixas do editor: acordes, letra e batidas. Botões, perguntas e desenho; as contas são de track.js e desk.js. No Android, Tracks.java.
 //   Na letra e no andamento, a pessoa marca com a música tocando: busy 1, cada toque é o começo de um verso; busy 2, cada toque é uma batida.
 import { chordColor, guesses, KINDS, NOTES } from './chords.js';
+import { apart } from './lyrics.js';
 import { chordAt, chordNear, pace, verseNext } from './track.js';
 import { RES, tickAt, timeAt } from './transcribe.js';
 
@@ -127,10 +128,20 @@ export class Tracks {
     const { desk } = this.ed, song = this.on.song();
     if (!song.artist || !song.title) return this.on.say('Escreva antes o artista e o nome, em Minhas Músicas.');
     this.on.say('Procurando a letra...');
-    let text;
-    try { text = await this.on.lrc(song); } catch { text = null; }
-    if (desk !== this.ed.desk) return;                       // saiu do editor enquanto isso
-    if (text) this.bring(text); else this.on.say(text === null ? 'Não consegui procurar. Confira a internet.' : 'Não achei letra com os tempos para esta música.');
+    let l;
+    try { l = await this.on.lrc(song); } catch { l = null; }
+    if (desk !== this.ed.desk || document.querySelector('dialog[open]')) return;       // saiu do editor, ou foi fazer outra coisa, enquanto isso
+    if (!l?.length) return this.on.say(l ? 'Não achei letra para esta música.' : 'Não consegui procurar. Confira a internet.');
+    this.on.say('');
+    this.on.ask('Letras achadas', 'A escolhida toca um trecho, para conferir.', l.map((x, i) => [`${x.synced ? 'Com os tempos' : 'Só o texto'}, ${apart(x.off)}`, () => this.#hear(x), !i, { note: x.first.slice(0, 60) }]));
+  }
+  // Põe a letra e toca a partir de pouco antes do primeiro verso, para se ver se ela cai no lugar
+  #hear(x) {
+    const { desk } = this.ed, { doc } = desk;
+    this.bring(x.text);
+    if (!x.synced || desk.doc === doc) return;
+    this.on.go(Math.max(0, desk.doc.lyrics[0][0] - 1500)); this.on.play();
+    this.on.say('Está no lugar? Se não, Desfazer e escolha outra.');
   }
   bring(text) {
     let n = 0;

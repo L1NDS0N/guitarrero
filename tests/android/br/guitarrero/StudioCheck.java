@@ -57,6 +57,11 @@ final class StudioCheck {
         for (int i = 0; i < tracks.length(); i++) n += tracks(tracks.getJSONObject(i), i);
         JSONArray recs = o.getJSONArray("recs");
         for (int i = 0; i < recs.length(); i++) n += recorded(recs.getJSONObject(i), i);
+        JSONArray finds = o.getJSONArray("finds"), mine = new JSONArray();
+        Library.Song of = new Library.Song();
+        of.title = finds.getJSONObject(0).getString("title"); of.artist = finds.getJSONObject(0).getString("artist");
+        for (Lyrics.Found f : Lyrics.found(finds.getJSONArray(1), of, 60)) mine.put(new JSONArray().put(f.text).put(f.synced).put(f.off).put(f.first).put(Lyrics.apart(f.off)));
+        must(mine.toString().equals(finds.getJSONArray(2).toString()), "letras achadas: " + mine);
         must(new JSONArray(Rec.STRINGS).toString().equals(o.getJSONArray("strings").toString()), "cordas de cada botão");
         // O que o editor não conhece (baixo, letra, o que vier) atravessa sem mudar
         JSONObject more = new JSONObject(all.getJSONObject(1).getJSONObject("chart").toString()).put("parts", new JSONObject("{\"bass\":{\"notes\":[[],[],[],[[2500,0,0,1,1,1,1]]],\"outra\":1}}")).put("futuro", new JSONObject("{\"x\":[1.5,null,\"é\"]}"));

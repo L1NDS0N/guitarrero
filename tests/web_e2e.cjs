@@ -2682,6 +2682,14 @@ const cases = {
     assert.deepStrictEqual(sung.map(v => v[2]), ['Quem vem lá', 'É o coco do lobisomem', 'Ê lua cheia']);
     assert(sung.every((v, i) => !i || v[0] - sung[i - 1][0] > 500 && v[0] - sung[i - 1][0] < 2500), `na hora dos toques: ${sung.map(v => v[0])}`);
     await shot(p, 'editor-letra-640');
+    // Procurar na internet: a lista, a escolhida tocando do primeiro verso, e Desfazer
+    await p.route('https://lrclib.net/api/search**', r => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: [{ trackName: 'Coco', artistName: 'Zé', duration: 40, syncedLyrics: null, plainLyrics: 'Quem vem lá' }, { trackName: 'Coco', artistName: 'Zé', duration: 75, syncedLyrics: '[00:09.00]Quem vem lá na beira do rio\n[00:12.00]É o coco', plainLyrics: '' }] }));
+    await p.evaluate(() => { guitarrero.editor.song.artist = 'Zé'; });
+    await hit('Trazer a letra: colar, abrir um arquivo, procurar na internet (L)'); await box('Procurar na internet');
+    await p.locator('#editor-caixa').getByRole('button', { name: 'Só o texto' }).waitFor(); await shot(p, 'editor-letras-achadas-640'); await box('Com os tempos');
+    await p.waitForFunction(() => guitarrero.editor.now() > 10000);
+    assert.deepStrictEqual((await doc()).lyrics.map(v => v[0]), [11000, 14000]); assert.match(await says(), /Está no lugar/);
+    await hit('Desfazer (Ctrl+Z)'); assert.deepStrictEqual((await doc()).lyrics, sung);
     // Batidas: o compasso começa na seguinte
     await turn('Batidas'); await fits('batidas'); await shot(p, 'editor-batidas-640');
     await p.evaluate(() => { const e = guitarrero.editor; e.at = 0; [, , e.desk.ms] = e.desk.doc.beats; });

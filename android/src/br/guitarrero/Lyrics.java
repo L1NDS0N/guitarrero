@@ -136,6 +136,33 @@ final class Lyrics {
         }
         return best == null ? "" : best.getString("syncedLyrics");
     }
+    /** Uma letra achada na internet: off é quantos segundos a gravação dela tem a mais ou a menos que a nossa; first, o primeiro verso. */
+    static final class Found { String text, first; boolean synced; int off; }
+    /** Do que a busca do LRCLIB devolveu, as letras desta música: com os tempos primeiro, depois a duração mais perto. */
+    static List<Found> found(JSONArray all, Library.Song s, double seconds) {
+        List<Found> list = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o == null || !norm(o.isNull("trackName") ? "" : o.optString("trackName")).equals(norm(s.title)) || !norm(o.isNull("artistName") ? "" : o.optString("artistName")).equals(norm(s.artist)) || !(o.optDouble("duration", -1) >= 0)) continue;
+            Found f = new Found();
+            List<Line> timed = o.isNull("syncedLyrics") ? new ArrayList<>() : parse(o.optString("syncedLyrics"), 0);
+            f.synced = !timed.isEmpty();
+            f.text = f.synced ? o.optString("syncedLyrics") : o.isNull("plainLyrics") ? "" : o.optString("plainLyrics");
+            f.first = f.synced ? timed.get(0).text : "";
+            for (String x : f.text.split("\n")) if (f.first.isEmpty()) f.first = x.trim();
+            f.off = (int) Math.round(o.optDouble("duration") - seconds);
+            if (!f.first.isEmpty() && seen.add(f.text)) list.add(f);
+        }
+        Collections.sort(list, (a, b) -> a.synced != b.synced ? a.synced ? -1 : 1 : Integer.compare(Math.abs(a.off), Math.abs(b.off)));
+        return list.size() > 4 ? list.subList(0, 4) : list;
+    }
+    /** As letras achadas na internet, para a pessoa escolher. */
+    static List<Found> search(Library.Song s, double seconds) throws IOException, JSONException {
+        String r = get("/api/search?artist_name=" + URLEncoder.encode(s.artist, "UTF-8") + "&track_name=" + URLEncoder.encode(s.title, "UTF-8"));
+        return found(r == null ? new JSONArray() : new JSONArray(r), s, seconds);
+    }
+    static String apart(int off) { return off == 0 ? "mesma duração" : Math.abs(off) + " s mais " + (off > 0 ? "longa" : "curta"); }
     private static boolean good(JSONObject o, Library.Song s, double seconds) {
         return !o.isNull("syncedLyrics") && !parse(o.optString("syncedLyrics"), 0).isEmpty() && norm(o.optString("trackName")).equals(norm(s.title))
             && norm(o.optString("artistName")).equals(norm(s.artist)) && Math.abs(o.optDouble("duration", -99) - seconds) <= 5;

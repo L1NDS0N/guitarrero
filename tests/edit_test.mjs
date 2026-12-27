@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import * as E from '../web/js/edit.js';
 import { Desk } from '../web/js/desk.js';
 import { masks } from '../web/js/game.js';
+import { apart, found } from '../web/js/lyrics.js';
 import { STRINGS, written } from '../web/js/rec.js';
 import * as T from '../web/js/track.js';
 import { GEN, rows } from '../web/js/transcribe.js';
@@ -283,7 +284,13 @@ export function script() {
     assert(notes.length > 20 && notes.every((n, i) => !i || n[0] - notes[i - 1][0] >= E.LEAST), `gravar em ${div}: ${notes.length}`);
     return { chart, div, from, hits, d: d.d, notes, laid };
   }));
-  return { gen: GEN, all, desks, tracks, recs, strings: [2, 3, 4, 5, 6].map(n => STRINGS[n]), check: [...charts, empty, ...BAD(charts[0])].map(c => [c, E.check(c)]) };
+  // Letras achadas na internet: as da mesma música, com os tempos antes, e nenhuma repetida
+  const song = { title: 'Coco (Ao Vivo)', artist: 'Zé' }, hit = (duration, syncedLyrics, plainLyrics, trackName = 'côco', artistName = 'ZÉ') => ({ duration, syncedLyrics, plainLyrics, trackName, artistName });
+  const reply = [hit(62.4, null, '\n Só texto \nfim'), hit(90, '[00:05.00]Longe', 'Longe'), hit(61, '[00:03.00]Perto\n[00:05]de casa', null), hit(60, '[00:03.00]Outra', '', 'Coco', 'Outro'), hit(59, '[00:03.00]Outra', '', 'Frevo'), hit(61, '[00:03.00]Perto\n[00:05]de casa', null),
+    hit(60, 'sem tempo', '  '), hit(null, null, 'sem duração'), { duration: 60 }, null, hit(60, 'sem tempo', 'Mesma')], finds = found(reply, song, 60);
+  assert.deepStrictEqual(finds.map(x => [x.synced, x.off, x.first, apart(x.off)]), [[true, 1, 'Perto', '1 s mais longa'], [true, 30, 'Longe', '30 s mais longa'], [false, 0, 'Mesma', 'mesma duração'], [false, 2, 'Só texto', '2 s mais longa']]);
+  assert.deepStrictEqual([found({}, song, 60), found(null, song, 60), found(Array.from({ length: 9 }, (_, i) => hit(50 + i, null, `v${i}`)), song, 56.4).map(x => x.first)], [[], [], ['v6', 'v5', 'v7', 'v4']]);
+  return { gen: GEN, finds: [song, reply, finds.map(x => [x.text, x.synced, x.off, x.first, apart(x.off)])], all, desks, tracks, recs, strings: [2, 3, 4, 5, 6].map(n => STRINGS[n]), check: [...charts, empty, ...BAD(charts[0])].map(c => [c, E.check(c)]) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

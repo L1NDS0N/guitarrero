@@ -5,8 +5,10 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as E from '../web/js/edit.js';
 import { Desk } from '../web/js/desk.js';
+import { masks } from '../web/js/game.js';
+import { STRINGS, written } from '../web/js/rec.js';
 import * as T from '../web/js/track.js';
-import { GEN } from '../web/js/transcribe.js';
+import { GEN, rows } from '../web/js/transcribe.js';
 
 const dir = fileURLToPath(new URL('songs/charts/', import.meta.url)), charts = fs.readdirSync(dir).sort().map(f => JSON.parse(fs.readFileSync(dir + f)));
 const N = (...l) => l, empty = { v: 1, beats: Array.from({ length: 41 }, (_, i) => 2000 + i * 500), bars: [0, 4, 8], solos: [], notes: [[], [], [], []], chords: [[2000, 'C']] };
@@ -70,8 +72,8 @@ export function check() {
   assert.deepStrictEqual(Object.keys(kept), Object.keys(more));
   for (const k of Object.keys(more)) assert((JSON.stringify(kept[k]) === JSON.stringify(more[k])) === (k !== 'notes'), `editar a guitarra mexeu em ${k}`);
   assert.strictEqual(JSON.stringify(E.since(kept, 9000).parts), JSON.stringify(more.parts));
-  desk(); chords(); verses(); beats();
-  return `${charts.length} músicas, pôr, tirar, mover, esticar, grade e reduzir; acordes, letra e batidas`;
+  desk(); chords(); verses(); beats(); played();
+  return `${charts.length} músicas, pôr, tirar, mover, esticar, grade e reduzir; acordes, letra e batidas; gravar tocando`;
 }
 
 /** A mesa: o que cada gesto faz. */
@@ -182,6 +184,37 @@ function beats() {
   assert.deepStrictEqual(E.keep(d.out()).beats, d.doc.beats); assert.deepStrictEqual(E.keep(some), { chords: some.chords });
 }
 
+/** Gravar tocando: batidas de 500 ms a partir de 2000, um tick a cada 2,6 ms. */
+function played() {
+  const rec = (div, ...hits) => written(hits, empty.beats, div), now = (got, want, what) => assert.deepStrictEqual(got, want, what);
+  now(rec(4), [], 'nada tocado, nada gravado');
+  now(rec(4, [2510, 2600, 0], [2980, 3100, 1]), [[192, 0, 1], [384, 0, 2]], 'prende na batida');
+  now(rec(0, [2510, 2600, 0]), [[196, 0, 1]], 'livre, fica onde foi');
+  now(rec(4, [2500, 2600, 0], [2530, 2610, 2]), [[192, 0, 5]], 'dedos quase juntos: combinação');
+  now(rec(16, [2500, 2560, 0], [2625, 2700, 2]), [[192, 0, 1], [240, 0, 4]], 'seguidas não viram combinação');
+  now(rec(4, [2510, 3480, 3]), [[192, 384, 8]], 'segurar faz nota longa, que acaba na batida');
+  now(rec(4, [2500, 2890, 3], [3500, 3910, 3]), [[192, 0, 8], [576, 192, 8]], 'só de 400 ms em diante');
+  now(rec(1, [2000, 2600, 3]), [[0, 230, 8]], 'sem linha da grade antes de soltar, acaba onde soltou');
+  now(rec(4, [2500, 4000, 0], [3000, 3100, 1]), [[192, 168, 1], [384, 0, 2]], 'a longa acaba antes da nota seguinte');
+  now(rec(4, [2495, 2550, 0], [2760, 2800, 1], [2990, 3050, 2], [3255, 3300, 3]), [[192, 0, 1], [288, 0, 2], [384, 0, 4], [480, 0, 8]], 'mais miúdo que a grade: prende na metade');
+  now(rec(1, [2000, 2050, 0], [2500, 2550, 1], [3000, 3050, 2], [4000, 4050, 3]), [[0, 0, 1], [192, 0, 2], [384, 0, 4], [768, 0, 8]], 'grade de compasso, tocando em batidas');
+  now(written([[3860, 3900, 0], [3920, 3990, 1], [4500, 4600, 2]], empty.beats, 4, 4000), [[768, 0, 2], [960, 0, 4]], 'o que se aperta na contagem não conta; quem se adianta um pouco, sim');
+  now(rec(4, [21990, 22400, 0], [22001, 22100, 1]), [[7680, 0, 1]], 'a música acaba na última batida');
+  // O que se grava num botão volta no mesmo botão, com o mesmo número de cordas
+  for (const lanes of [2, 3, 4, 5]) {
+    const hits = [], want = [];
+    for (let i = 0; i < 30; i++) { const a = i * 7 % lanes, b = i % 3 ? a : i * 5 % lanes; for (const l of new Set([a, b])) hits.push([2000 + i * 500, 2100 + i * 500, STRINGS[lanes][l]]); want.push(1 << a | 1 << b); }
+    const list = written(hits, empty.beats, 4);
+    now(masks(rows(list, 9999, t => 2000 + t / 192 * 500), lanes), want, `${lanes} cordas`);
+  }
+  // Na mesa: troca só o trecho tocado, ou soma; um passo de desfazer
+  const d = new Desk({ ...empty, notes: [[], [], [], [[2500, 0, 0, 1, 1, 1, 1], [3000, 0, 0, 1, 1, 1, 1], [3250, 0, 0, 1, 1, 1, 1], [4000, 0, 0, 1, 1, 1, 1]]] }), was = d.doc;
+  assert.strictEqual(d.lay([[384, 0, 4], [480, 0, 6]]), 2); assert(d.doc === was && d.note[0] === 384, 'gravando, só mostra');
+  assert(d.drop() && d.past.length === 1); now([d.doc.notes[3], d.tick, d.lane], [[[192, 0, 1], [384, 0, 4], [480, 0, 6], [768, 0, 1]], 384, 2], 'trocar');
+  assert(d.undo() && d.doc === was && d.lay([[384, 0, 4], [576, 0, 6]], true) === 2 && d.drop()); now(d.doc.notes[3], [[192, 0, 1], [384, 0, 5], [480, 0, 1], [576, 0, 6], [768, 0, 1]], 'somar');
+  assert(d.undo() && !d.dirty && d.lay([]) === 0 && !d.drop() && d.lay([[192, 0, 1]]) === 1 && !d.drop(), 'nada muda');
+}
+
 const BAD = c => [null, {}, { ...c, beats: [] }, { ...c, beats: [5, 3] }, { ...c, bars: [9999] }, { ...c, bars: null }, { ...c, notes: [[], [], []] }, { ...c, notes: [[], [], [], [[1, 0, 0, 1, 1, 1]]] },
   { ...c, notes: [[], [], [], [[1, 0, 0, 4, 1, 1, 1]]] }, { ...c, notes: [[], [], [], [[1, 0, 0, 1, 1, 0, 1]]] }, { ...c, notes: [[], [], [], [[9, 0, 0, 1, 1, 1, 1], [8, 0, 0, 1, 1, 1, 1]]] },
   { ...c, notes: [[], [], [], [['1', 0, 0, 1, 1, 1, 1]]] }, { ...c, chords: [[1]] }, { ...c, chords: 'C' }, { ...c, lyrics: [[1, 2]] }, { ...c, lyrics: [[1, 2.5, 'oi']] }];
@@ -241,7 +274,16 @@ export function script() {
     assert(E.check(out), 'faixas deixaram um arquivo que não se toca');
     return { chart, steps, out };
   });
-  return { gen: GEN, all, desks, tracks, check: [...charts, empty, ...BAD(charts[0])].map(c => [c, E.check(c)]) };
+  // Gravar tocando: apertos tortos, juntos, segurados e atropelados, em todas as grades, e o que fica na mesa
+  const recs = [empty, ...charts].flatMap(chart => [0, 1, 2, 4, 8, 16].map(div => {
+    const d = new Desk(chart), from = chart.beats[rnd(12)], hits = [];
+    for (let t = from - 300; hits.length < 90; t += [30, 60, 110, 170, 250, 500, 900][rnd(7)] + rnd(40)) { hits.push([t, t + (rnd(4) ? 40 + rnd(200) : 300 + rnd(1500)), rnd(5)]); if (!rnd(4)) hits.push([t + rnd(70), t + 90, rnd(5)]); }
+    d.pick(rnd(4));
+    const notes = written(hits, chart.beats, div, from), laid = [false, true].map(mix => { const had = d.lay(notes, mix), did = d.drop(), out = [had, did, d.tick, d.lane, d.doc.notes[d.d]]; d.undo(); return out; });
+    assert(notes.length > 20 && notes.every((n, i) => !i || n[0] - notes[i - 1][0] >= E.LEAST), `gravar em ${div}: ${notes.length}`);
+    return { chart, div, from, hits, d: d.d, notes, laid };
+  }));
+  return { gen: GEN, all, desks, tracks, recs, strings: [2, 3, 4, 5, 6].map(n => STRINGS[n]), check: [...charts, empty, ...BAD(charts[0])].map(c => [c, E.check(c)]) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

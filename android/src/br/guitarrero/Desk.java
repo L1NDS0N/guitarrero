@@ -1,6 +1,7 @@
 package br.guitarrero;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.json.JSONException;
@@ -146,6 +147,20 @@ final class Desk {
         if (!to(doc.paste(d, from, clipLen, clip))) return false;
         tick = from;
         return true;
+    }
+
+    /** As notas gravadas (Rec) no lugar das que havia naquele trecho ou, com mix, junto delas. Só mostra; vale em drop(). Devolve quantas havia ali. */
+    int lay(int[][] l, boolean mix) {
+        live = null;
+        if (l.length == 0) return 0;
+        int[] s = Rec.span(l);
+        List<int[]> clip = new ArrayList<>();
+        for (int[] n : l) clip.add(new int[] {n[0] - s[0], n[1], n[2]});
+        Edit next = doc.paste(d, s[0], mix ? 0 : s[1] - s[0], clip);
+        if (next != doc) live = new Step(next, d, next.at(d, l[0][0])[0], Integer.numberOfTrailingZeros(l[0][2]), 0, ms);
+        int had = 0;
+        for (int[] n : doc.notes[d]) if (n[0] >= s[0] && n[0] < s[1]) had++;
+        return had;
     }
 
     /* ---------------------------------------------- acordes, letra e batidas */

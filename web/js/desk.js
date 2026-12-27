@@ -2,6 +2,7 @@
 //   A escolha é um instante (tick) e uma corda (lane), 0 a 4. Quem mexe é a tela (editor.js), pelo dedo ou pelas teclas.
 //   mode é o assunto: 0 notas, 1 acordes, 2 letra, 3 batidas. Fora das notas a escolha é ms: vale o acorde, o verso ou a batida que está ali (item).
 import { LEAST, aim, at, changed, close, copy, ease, edits, move, open, paste, put, renoted, snap, step, stretch, take, tickOf } from './edit.js';
+import { span } from './rec.js';
 import * as T from './track.js';
 import { RES, tickAt, timeAt } from './transcribe.js';
 
@@ -127,6 +128,14 @@ export class Desk {
     if (!this.#to(paste(this.doc, this.d, from, this.clip.len, this.clip.notes))) return false;
     this.tick = from;
     return true;
+  }
+  /** As notas gravadas (rec.js) no lugar das que havia naquele trecho ou, com mix, junto delas. Só mostra; vale em drop(). Devolve quantas havia ali. */
+  lay(notes, mix) {
+    this.live = null;
+    if (!notes.length) return 0;
+    const [a, b] = span(notes), [[tick, , m]] = notes, doc = paste(this.doc, this.d, a, mix ? 0 : b - a, notes.map(n => [n[0] - a, n[1], n[2]]));
+    if (doc !== this.doc) this.live = { doc, tick: at(doc, this.d, tick)[0], lane: 31 - Math.clz32(m & -m) };
+    return this.doc.notes[this.d].filter(n => n[0] >= a && n[0] < b).length;
   }
 
   /* ------------------------------------------------ acordes, letra e batidas */

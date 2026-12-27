@@ -145,6 +145,9 @@ com **Iguais**, vale para as duas a de quem criou a sala.
   você bater nela cinco vezes, e o Susto do Lobisomem sacode as notas
 - **Lista de salas:** quem cria escolhe entre "Só com o código" e "Qualquer pessoa"; em **Ver salas**, a pública se entra num toque e a privada pede as letras. Com quem veio da lista, a voz e o envio de músicas só ligam quando os dois tocam em Voz
 - **Ranking:** os dez melhores de cada música, dificuldade e número de trilhas
+- **Torneio da semana:** três por dia, de segunda a sábado. Cada um toca na hora que quiser, com três tentativas, e os vencedores disputam a chave de domingo, com placar final às 17h.
+  Quem joga ganha uma medalha para o rosto, e quem vence a semana, a coroa
+- **Torneio entre amigos:** de 2 a 16 pessoas, com código ou na mesma Wi-Fi. A chave é sorteada, cada fase é um duelo ao vivo, e quem espera vê os placares
 
 | Dupla | Duelo |
 |---|---|

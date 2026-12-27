@@ -17,7 +17,7 @@ final class UprightCheck {
     }
     private static Map<String, String> prefs(String... kv) { Map<String, String> m = new HashMap<>(); for (int i = 0; i < kv.length; i += 2) m.put(kv[i], kv[i + 1]); return m; }
     /** Toca num ponto da folha, a contar do meio dela para os lados e do alto da folha de 360. */
-    private static void tap(Phone p, float dx, float y) { p.tap(p.vw / 2 + dx * p.g.zoom, (y + p.g.lift) * p.g.zoom); }
+    static void tap(Phone p, float dx, float y) { p.tap(p.vw / 2 + dx * p.g.zoom, (y + p.g.lift) * p.g.zoom); }
     static void turn(Phone p, float vw, float vh) { p.vw = vw; p.vh = vh; p.g.size(vw, vh); p.step(16); }
 
     static void pins() throws Exception {

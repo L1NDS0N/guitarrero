@@ -402,7 +402,7 @@ public final class Check {
         p.step(16);
         p.shot("sem-ouvir-pausa");
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(504, 7 + 50 + 17); p.step(16);                     // No toque
+        p.tap(400, 7 + 50 + 17); p.step(16);                     // No toque
         p.tap(230, 7 + 94 + 2 * 48 + 20);                       // Vibração
         p.tap(400, 7 + 296 + 18);
         must(p.g.screen == Game.Screen.PAUSE, "voltar das opções para a pausa");
@@ -1670,6 +1670,7 @@ public final class Check {
                     h.close();
                     break;
                 }
+                case "torneios": CupCheck.run(new File(new File(a[3]).getParentFile(), "torneios.json")); CupCheck.lan(); CupCheck.screens(); CupCheck.wifi(); break;
                 case "vida": LifeCheck.run(new File(new File(a[3]).getParentFile(), "vida.json")); LifeCheck.screens(); break;
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;

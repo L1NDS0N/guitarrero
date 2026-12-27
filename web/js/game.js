@@ -34,7 +34,8 @@ export class Play {
   constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, on = () => {} } = {}) {
     const m = masks(chart.notes[diff], lanes);
     this.notes = chart.notes[diff].map((n, i) => ({ ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
-    if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, moons }, só para quem toca na tela
+    if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, moons, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
+    if (touch?.air) for (const n of this.notes) { delete n.pull; delete n.soft; }      // no ar não se arrasta: cada mão belisca um dedo e pronto
     if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes);
     this.armed = null; this.swiped = Array(12).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
     Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,

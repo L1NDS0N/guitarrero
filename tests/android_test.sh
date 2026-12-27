@@ -17,7 +17,7 @@ python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('R
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|DeviceMidi|DeviceMotion') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play, LANES, masks } from './web/js/game.js';
 import { sideOf } from './web/js/thumbs.js';
@@ -114,6 +114,42 @@ for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
   fs.writeFileSync(`${process.argv[2]}/${f}.web`, JSON.stringify([r.beats, r.bars, r.notes, r.chords]));
 }
 JS
+# Tocar com a mão: beliscões que chegam atrasados e fora de compasso, e a partida que sai deles
+node --input-type=module - >"$T/mao.json" <<'JS'
+import { Air } from './web/js/air.js';
+import { Play } from './web/js/game.js';
+import fs from 'node:fs';
+const out = [], LANES = [2, 4, 5, 6];
+let seed = 19;
+const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES) for (const mode of ['bom', 'ruim']) {
+  const chart = JSON.parse(fs.readFileSync('tests/songs/charts/' + f)), diff = Math.floor(rnd() * 4), col = 3 + LANES.indexOf(lanes);
+  if (lanes > 2) for (const n of chart.notes[diff]) if (rnd() < 0.12) n[col] = (1 << Math.min(lanes, 3 + Math.floor(rnd() * 3))) - 1;
+  const notes = chart.notes[diff].map(n => [n[0], n[1], n[2], n[col]]), p = new Play(chart, diff, lanes, { touch: { split: true, air: true } });
+  if (p.notes.some(n => n.pull)) throw new Error('nota de arrastar no modo mão');
+  const cut = p.notes.map(n => [n.mask, n.sus, n.worth]);
+  const lag = 60 + Math.floor(rnd() * 120), fix = Math.floor(rnd() * 80) - 20, air = new Air(lag, fix), moves = [], steps = [];
+  p.notes.forEach((n, k) => {
+    const t = n.ms + (mode === 'bom' ? rnd() * 80 - 40 : rnd() * 320 - 160), next = p.notes[k + 1]?.ms ?? 1e9;
+    moves.push([t, n.mask, 1], [Math.max(t + 1, Math.min(next - 41, t + 50 + n.sus * (mode === 'bom' ? 1 : rnd()))), n.mask, 0]);
+  });
+  moves.sort((a, b) => a[0] - b[0]);
+  let held = 0, i = 0, news = [], when = 0;
+  for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
+    const put = [];
+    for (; i < moves.length && moves[i][0] <= t; i++) { held = moves[i][2] ? held | moves[i][1] : held & ~moves[i][1]; when = Math.max(when, t + rnd() * (lag - fix > 30 ? lag - fix - 30 : 0)); news.push([when, moves[i][0] + fix, held]); }      // a câmera entrega depois, na ordem
+    while (news.length && news[0][0] <= t) { const [, at, h] = news.shift(); put.push([at, h]); air.put(at, h); }
+    const got = air.read(t), star = rnd() < 0.01 ? 1 : 0;
+    p.step(t - lag, got.held, got.down, 0);
+    if (star) p.star();
+    steps.push([t, put, star, [got.held, got.down, p.hits, p.misses, p.combo, p.score, p.rock, p.sp, p.mult]]);
+  }
+  if (mode === 'bom' && p.hits < p.first * 0.93) throw new Error(`mão: ${p.hits} de ${p.first}`);
+  out.push({ diff, lanes, lag, fix, notes, cut, steps });
+}
+console.log(JSON.stringify(out));
+JS
+node tests/android/mao_page.mjs "$B/assets/mao"
 node tests/edit_test.mjs "$T/edicao.json"
 node tests/tags_test.mjs "$T/etiquetas.json"
 node tests/life_test.mjs "$T/vida.json"
@@ -137,6 +173,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
 bad=0; pids=()
-for k in ${CASO:-marcas gestos limpeza editor disco luas vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir largada entrada apresenta controle letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-marcas gestos limpeza editor disco luas vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

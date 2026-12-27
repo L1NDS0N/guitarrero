@@ -61,6 +61,7 @@ final class Rules {
     private boolean warned;
     double swing, breu, susto;
     private final Events on;
+    int late = WINDOW;                                      // até quando a nota espera; só os sinais de Libras esperam mais
     double doubled = -1e9;                                   // quando o multiplicador dobrou
     int first, combo, chain, level, best, hits, misses, held;
     long score;
@@ -116,7 +117,7 @@ final class Rules {
     private void hit(Note n) {
         double t = -1e9;
         if (n.st == 3) t = n.at; else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) t = Math.max(t, fresh[l]);
-        n.off = (int) Math.round(t - n.ms);                 // quanto o aperto saiu da hora; só para o resumo (Life)
+        n.off = late > WINDOW ? 0 : (int) Math.round(t - n.ms);                 // quanto o aperto saiu da hora; só para o resumo (Life)
         n.st = 1;
         hits++;
         best = Math.max(best, ++combo);
@@ -255,7 +256,7 @@ final class Rules {
         for (int i = first; i < notes.length && notes[i].ms <= t + WINDOW; i++) {
             Note n = notes[i];
             if (n.st != 0) continue;
-            if (n.ms < t - WINDOW) { miss(n); continue; }
+            if (n.ms < t - late) { miss(n); continue; }
             boolean ok = true;
             for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0 && fresh[l] < 0) ok = false;
             if (ok && (n.pull != null || n.moon > 0)) arm(n); else if (ok) hit(n); else covered |= n.mask;

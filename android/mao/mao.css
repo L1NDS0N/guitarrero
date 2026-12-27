@@ -4,8 +4,11 @@
 html, body { height: 100%; margin: 0; background: #0b0a18; }
 #quadro { display: block; width: 100%; height: 100%; }
 .papel { height: 100%; overflow: auto; padding: 8px max(16px, calc(50% - 380px)); color: var(--tinta); background: var(--papel-cor); border: solid var(--urucum); border-width: 6px 8px; font: 15px/1.3 sans-serif; }
-h1 { margin: 0; color: var(--urucum); font: bold 22px/1.2 serif; }
-p { margin: 4px 0 8px; }
+h1 { float: left; margin: 0; color: var(--urucum); font: bold 22px/40px serif; }
+p { margin: 3px 0 6px; }
+.opcoes { display: flex; justify-content: flex-end; gap: 8px; }
+.opcoes button { flex: 0 1 110px; min-height: 40px; }
+.opcoes [aria-pressed=true] { background: var(--tinta); color: var(--cal); }
 .papel > canvas { float: left; width: min(54%, 96vh); height: auto; margin: 0 14px 6px 0; border: 2px solid var(--tinta); border-radius: 3px; background: #0b0a18; }
 .papel > canvas.batida { border-color: var(--cal); box-shadow: 0 0 0 4px var(--urucum); }
 .mao-pinos { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -21,4 +24,25 @@ button.principal { background: var(--urucum); color: var(--cal); }
 button:disabled { opacity: .55; }
 button:focus-visible { outline: 3px solid #14376e; outline-offset: 1px; }
 progress { display: block; width: 100%; height: 20px; margin-bottom: 8px; accent-color: var(--urucum); }
-.papel > small { display: block; margin-top: 8px; }
+.papel > small { display: block; margin-top: 6px; font-size: 12.5px; }
+
+/* Escolinha: a pessoa e o sinal lado a lado, sem rolar num celular deitado */
+.letras { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.letras button { display: grid; justify-items: center; min-width: 0; padding: 1px; line-height: 1.1; }
+.letras i, .licao .sinal { width: 100%; max-width: 44px; aspect-ratio: 1; background: url(assets/mao/sinais.webp) calc(var(--n) * 20%) 0 / 600% 100%; transform: scaleX(-1); }      /* como no espelho */
+.letras small { font-size: 11.5px; }
+.letras button[aria-pressed=true] { background: var(--tinta); color: var(--cal); }
+.letras .sabe { border-color: var(--urucum); box-shadow: inset 0 0 0 2px var(--urucum); }
+.letras .sabe b::after { content: " ✓"; }
+.licao { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; margin-top: 4px; font-size: 14px; line-height: 1.25; }
+.licao .sinal { width: 104px; max-width: none; grid-row: span 3; }
+.licao .nome { color: var(--urucum); font: bold 19px/1.2 serif; }
+.acertos { color: var(--urucum); letter-spacing: 4px; }
+.papel:has(.escola:not([hidden])) { display: grid; grid-template-columns: 44% 1fr; align-content: start; align-items: start; gap: 4px 12px; }
+.papel:has(.escola:not([hidden])) > p:not(.mao-recado) { display: none; }
+.papel:has(.escola:not([hidden])) > canvas { width: 100%; margin: 0; }
+.escola { grid-area: 2 / 2 / span 2; }
+.papel:has(.escola:not([hidden])) > .botoes { grid-area: 3 / 1; }
+.papel:has(.escola:not([hidden])) > :is(.mao-recado, small) { grid-column: 1 / -1; margin: 0; }
+
+@media (max-height: 375px) { .papel > canvas { width: 48%; } button { padding: 4px 8px; } p { margin: 2px 0 3px; } .papel > .mao-recado { margin: 3px 0; } .letras small { font-size: 10.5px; } }

@@ -1,5 +1,6 @@
 package br.guitarrero;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -19,7 +20,8 @@ final class Hand {
     private long used;
     final boolean able;                                     // este aparelho tem câmera e Android para isto
     volatile boolean on, adjusting;
-    private int fix;
+    volatile boolean signs;                                 // o jeito de tocar: letras de Libras ou, sem isto, pinça
+    private int fix, known, next;                           // known: pistas das letras que a pessoa já sabe; next: o sinal que o quadrinho mostra
     volatile Air air;                                       // a partida de agora; null: a câmera ainda não está pronta
     volatile float at;                                      // ligando: quanto já baixou, o que está fazendo e por que não deu
     volatile String text = "", why;
@@ -29,8 +31,18 @@ final class Hand {
         able = host.camera();
         String[] was = host.load("mao", "0 0").split(" ");
         on = able && was[0].equals("1"); fix = Integer.parseInt(was[1]);
+        if (was.length > 3) { signs = was[2].equals("libras"); known = Integer.parseInt(was[3]); }      // antes de Libras eram só dois
     }
-    private void save() { host.save("mao", (on ? "1 " : "0 ") + fix); }
+    private void save() { host.save("mao", (on ? "1 " : "0 ") + fix + " " + mode() + " " + known); }
+    private String mode() { return signs ? "libras" : "pinca"; }
+    String name() { return !on ? "Tocar com a mão" : signs ? "Mão: Libras" : "Mão: pinça"; }
+    synchronized int[] known() {
+        int[] out = new int[Integer.bitCount(known)];
+        for (int l = 0, i = 0; l < Libras.KEYS.length; l++) if ((known >> l & 1) != 0) out[i++] = l;
+        return out;
+    }
+    /** Libras sem letras que bastem: primeiro a escolinha. */
+    boolean green() { return signs && known().length < Libras.ENOUGH; }
     private static double clock() { return System.nanoTime() / 1e6; }
 
     private void ask(Object... kv) {
@@ -39,12 +51,14 @@ final class Hand {
         if (loaded) wire.run(s); else first = s;
     }
     /** A tela de ligar e experimentar. */
-    synchronized void adjust(int lanes) { adjusting = true; air = null; ask("k", "abrir", "lanes", lanes, "fix", fix, "offset", Integer.parseInt(host.load("offset", "0")), "on", on); }
+    synchronized void adjust(int lanes) { adjusting = true; air = null; ask("k", "abrir", "lanes", lanes, "fix", fix, "offset", Integer.parseInt(host.load("offset", "0")), "on", on, "mode", mode(), "known", new JSONArray(list(known()))); }
+    private static java.util.List<Integer> list(int[] a) { java.util.List<Integer> l = new java.util.ArrayList<>(); for (int x : a) l.add(x); return l; }
     /** Prepara a partida: quando air aparece, a câmera está lendo. Se não der, sai why. */
-    synchronized void play(int lanes) { air = null; why = null; at = 0; text = "Ligando a câmera..."; ask("k", "tocar", "n", ++turn, "lanes", lanes, "fix", fix); }
+    synchronized void play(int lanes) { air = null; why = null; at = next = 0; text = "Ligando a câmera..."; ask("k", "tocar", "n", ++turn, "lanes", lanes, "fix", fix, "mode", mode()); }
+    /** O sinal que vem aí, em pistas. */
+    synchronized void next(int mask) { if (mask != next && air != null) ask("k", "vez", "mask", next = mask); }
     /** Fim da partida: a câmera fica ligada, para a próxima começar logo. */
     synchronized void stop() { turn++; air = null; if (wire != null) ask("k", "parar"); }
-    synchronized void off() { on = false; save(); close(); }
     synchronized void back() { if (loaded) ask("k", "voltar"); else close(); }
     /** Solta a câmera e fecha a página. */
     synchronized void close() {
@@ -75,6 +89,12 @@ final class Hand {
                 switch (m.getString("k")) {
                     case "pronto": loaded = true; if (first != null) wire.run(first); first = null; break;
                     case "salvar": on = m.getBoolean("on"); fix = m.getInt("fix"); save(); break;
+                    case "modo": signs = m.getString("mode").equals("libras"); save(); break;
+                    case "aprendeu":
+                        JSONArray l = m.getJSONArray("known");
+                        known = 0;
+                        for (int i = 0; i < l.length(); i++) known |= 1 << l.getInt(i) & 63;
+                        save(); break;
                     case "sair": adjusting = false; break;
                     case "anda": at = (float) m.getDouble("v"); text = m.getString("text"); break;
                     case "aberta":

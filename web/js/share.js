@@ -54,7 +54,7 @@ export function shift(c, off, ms) {
 export class Share {
   /**
    * store: size(f) e read(f, i) do que é meu; write(f, i, pedaço) e finish(f) do que chega (finish confere o arquivo inteiro e devolve
-   * true ou false). on(tipo, dados): part { f, done, size }, got { f }, bad { f, text }; de quem envia, give { f, part }, em %; open {}: o canal abriu; turma { l }: marcas da outra pessoa (tell).
+   * true ou false). on(tipo, dados): part { f, done, size }, got { f }, bad { f, text }; de quem envia, give { f, part }, em %; open {}: o canal abriu; turma { l }: marcas da outra pessoa (tell); meme { f, title }: só o nome de um arquivo do MyInstants, ainda por conferir.
    */
   constructor({ store, on }) {
     Object.assign(this, { store, on, slow: false, paused: false, ch: null, mine: new Set(), queue: [], jobs: new Map(), out: [], sums: new Map() });
@@ -79,6 +79,8 @@ export class Share {
   }
   /** Marcas da turma (scores.js), em folhas pequenas. Versão antiga não conhece o recado e o ignora. */
   tell(sheets) { for (const l of sheets) this.#say({ k: 'turma', l }); }
+  /** Meme (memes.js): só título e nome do arquivo. false: o canal não está aberto. */
+  meme({ f, title }) { if (this.ch?.readyState !== 'open') return false; this.#say({ k: 'meme', f, title }); return true; }
   close() { this.ch = null; this.out = []; for (const j of this.jobs.values()) { j.asked.clear(); j.wait = 0; } }
   drop() { this.close(); this.queue = []; this.jobs.clear(); this.mine.clear(); this.sums.clear(); this.paused = this.slow = false; }
   #say(m) { if (this.ch?.readyState === 'open') this.ch.send(JSON.stringify(m)); }
@@ -131,6 +133,7 @@ export class Share {
   async #hear(m) {
     if (!m || typeof m !== 'object') return;
     if (m.k === 'turma') return this.on('turma', { l: m.l });
+    if (m.k === 'meme') return this.on('meme', { f: m.f, title: m.title });
     const f = typeof m.f === 'string' ? m.f : '';
     if (m.k === 'want') {
       if (!this.mine.has(f)) return this.#say({ k: 'no', f });

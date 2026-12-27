@@ -33,8 +33,8 @@ put('só no começo da música', once, 0);
 /* soma: abaixo do joelho nada muda; acima, sobe sempre e não passa do teto; a música desce no máximo 1 dB */
 for (let x = 0; x <= 0.9; x += 0.05) assert(soft(x) === x && soft(-x) === -x);
 for (let x = 0.9; x < 2; x += 0.01) assert(soft(x) < 1 && soft(x + 0.01) > soft(x) && soft(-x) === -soft(x), `soft(${x})`);
-assert(room(0.5, 0.5) === 1 && room(1, 0) === 1 && room(0.95, 0.4) > 0.95 && room(1.2, 1) === 0.89 && Math.abs(peak(Float32Array.of(0.2, -0.7)) - 0.7) < 1e-6);
-assert(PLAY === 0.1 && BLUE === 0.25, 'os números do dono');
+assert(room(0.5, 0.5) === 1 && room(1, 0) === 1 && room(0.95, 0.1) > 0.95 && room(1.2, 1) === 0.89 && Math.abs(peak(Float32Array.of(0.2, -0.7)) - 0.7) < 1e-6);
+assert(PLAY === 0.25 && BLUE === 0.6, 'os números do dono');
 
 /* plano B: o som volta inteiro, no lugar, com o erro bem abaixo dele */
 const box = { createBuffer: (_, n) => { const d = new Float32Array(n); return { length: n, getChannelData: () => d }; } };

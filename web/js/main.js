@@ -21,6 +21,7 @@ import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
+import { from as crew } from './band.js';
 import { choose, partRow, playing } from './parts.js';
 import { Redo } from './redo.js';
 import { Editor } from './editor.js';
@@ -256,6 +257,8 @@ async function findLyrics(song) {
   lyrics = found;
   sung(opt.lyrics ? found : []);
 }
+
+crew.busy = () => screen === 'jogo';                        // música entrando no Estúdio com alguém tocando: a separação dá lugar
 
 /* ------------------------------------------------ opções */
 

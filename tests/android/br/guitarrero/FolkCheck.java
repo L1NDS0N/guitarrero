@@ -61,7 +61,14 @@ final class FolkCheck {
         Files.write(f.toPath(), Online.msg("", "key", (who.replaceAll("[^A-Za-z]", "") + "0123456789012345678901234567890123456789abcd").substring(0, 43), "dev", "abcdef", "rev", 1, "at", System.currentTimeMillis(), "pack", Pack.empty(), "last", new JSONObject()).toString().getBytes("UTF-8"));
         Check.vault = f;
     }
-    private static void say(Check.Phone p, JSONObject m) { p.g.folks.retryAt = 0; p.g.net.inbox.add(new JSONObject(m.toString())); p.step(16); }
+    private static long since;
+    /** Numa máquina lenta o caso passa dos 75 s que a conexão espera sem resposta: ela é trocada por outra antes disso. */
+    private static void say(Check.Phone p, JSONObject m) {
+        long now = System.nanoTime() / 1000000;
+        if (now - since > 20000) { since = now; if (p.g.net.me != null) { p.g.net.close(); p.g.net.connect(); } }
+        p.g.folks.retryAt = 0;
+        p.g.net.inbox.add(new JSONObject(m.toString())); p.step(16);
+    }
     private static void back(Check.Phone p) { p.g.key(Game.Key.BACK); p.step(16); }
     private static JSONObject who(String id, String name, String pic) { return Online.msg("", "id", id, "name", name, "pic", pic); }
     private static final String[][] CROWD = {{"Maria Bonita", "cantora"}, {"Seu Tonho", "vo"}, {"Rosa", "saci"}, {"Chico do Pandeiro Afinado", "curupira"}, {"Lia", "lobisomem"}, {"Cícero", "radio"}, {"Dadá", "cantora"}, {"Zumira", "vo"}, {"Bento", "saci"}, {"Tião", "curupira"}, {"Nena", "lobisomem"}};

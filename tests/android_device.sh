@@ -135,20 +135,6 @@ Y=179
 toque 100 $Y; sleep 2; foto opcoes; toque 63 212; sleep 2; foto controle
 caiu 'configurar controle'
 
-# Em pé: o menu, a partida nos pinos, e girar no meio da música, que pausa e continua
-MARCA=.
-adb logcat -c; adb shell am force-stop $P; vira em-pe; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
-posta em-pe && ok "menu em pé: $(log | grep '^TELA ' | tail -1)"; foto em-pe-menu
-adb logcat -c; adb shell am force-stop $P
-adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 5 >/dev/null
-if espera '^PLAY ' 40; then
-  posta em-pe; sleep 14; foto em-pe-partida; cena 'em pé'
-  vira deitado
-  espera '^FPS.*PAUSE' 20 && posta deitado && ok "girar no meio da música pausa" || no "girar no meio da música não pausou"
-  foto em-pe-girou
-else no "a música não começou em pé"; fi
-caiu 'em pé'
-vira deitado
 # Tocar com a mão, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
 if [ "$API" -ge 24 ]; then
   MARCA=.
@@ -165,4 +151,22 @@ if [ "$API" -ge 24 ]; then
   else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
   caiu 'tocar com a mão'
 fi
+# Em pé, só para quem escolhe: o jogo abre deitado, e a opção vira a tela. Por último, num aparelho sem nada guardado
+MARCA=.
+adb logcat -c; adb shell am force-stop $P; adb shell pm clear $P >/dev/null; vira em-pe; adb shell am start -n $P/.MainActivity >/dev/null; sleep 8
+[ "$(log | grep '^TELA ' | tail -1 | sed -E 's/TELA ([0-9]+)x([0-9]+).*/\1 \2/' | awk '{ print ($1 > $2) }')" = 1 ] && ok "celular em pé, e o jogo abre deitado" || no "abriu em pé sem ninguém escolher"
+vira deitado; sleep 2
+canto 94 310; sleep 3; canto -66 30 d; sleep 2; canto -66 30 d; sleep 2
+toque 100 $Y; sleep 2; canto 0 74; sleep 1; foto em-pe-opcoes; vira em-pe; canto 137 122; sleep 3      # Opções, No toque, Tela em pé
+posta em-pe && ok "menu em pé: $(log | grep '^TELA ' | tail -1)"; foto em-pe-menu
+adb logcat -c; adb shell am force-stop $P
+adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 5 >/dev/null
+if espera '^PLAY ' 40; then
+  posta em-pe; sleep 14; foto em-pe-partida; cena 'em pé'
+  adb emu sensor set acceleration 9.81:0:0 >/dev/null 2>&1; sleep 5
+  log | grep -qE '^FPS.*PAUSE' && no "deitar o celular mexeu na partida em pé" || ok "deitar o celular não mexe na partida em pé"
+  foto em-pe-deitado
+else no "a música não começou em pé"; fi
+caiu 'em pé'
+vira deitado
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

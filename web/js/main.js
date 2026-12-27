@@ -1,5 +1,5 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
-import { loadArt, logo, fit, pace, sharpness, keepSharp, side, tall, W, H } from './art.js';
+import { loadArt, logo, fit, pace, sharpness, keepSharp, side, tall, wantTall, W, H } from './art.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
 import { singing, ahead, drawBoard, drawHud, laneAt, starAt, pins, place, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
@@ -20,7 +20,7 @@ import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
-import { choose, partRow } from './parts.js';
+import { choose, partRow, playing } from './parts.js';
 import { Redo } from './redo.js';
 import { Editor } from './editor.js';
 import * as burner from './burn.js';
@@ -46,12 +46,13 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, pins: false, take: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, pins: false, up: false, take: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
 const motion = new Motion(input, opt, store, touch);      // sacudir quebra a garrafa; inclinar, manche ou setas ondulam a nota longa
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
+let slid = false;                                            // já disse nesta visita como se faz o slide
 let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
@@ -136,7 +137,7 @@ function drawChoice() {
   document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', !!sel && b.dataset.id === sel.id));
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const best = sel && bestOf(sel);
-  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
+  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
   $('#tocar').disabled = !sel?.notes[opt.diff];
   for (const [id, text] of [['diff', cat.difficulties[opt.diff]], ['lanes', `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
     const b = $(`#op-${id}`);
@@ -218,7 +219,7 @@ async function load(song) {
   chart = lyrics = null;
   loading = new AbortController();
   show('carregando');
-  $('#carga-nome').textContent = song.title;
+  $('#carga-nome').textContent = [song.title, playing(song).toLowerCase()].filter(Boolean).join(', ');
   $('#carga').value = 0;
   $('#carga-erro').hidden = $('#sem-mao').hidden = true;
   try {
@@ -257,12 +258,13 @@ const OPTIONS = [                                           // chave, nome, expl
   ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
   ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', 'Na batida, no erro e nas viradas'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
   ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'], ['take', 'Sempre receber músicas', 'Na sala com código, sem perguntar'],
-  ...touch ? [['pins', 'Tocar nos pinos', 'Deitado, a esteira cresce. Em pé, sempre'], ['split', 'Só com os polegares', 'Nos botões, uma nota de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
+  ...touch ? [['pins', 'Tocar nos pinos', 'Deitado, a esteira cresce. Em pé, sempre'], ['up', 'Tela em pé', 'Desligado, a partida fica deitada'], ['split', 'Só com os polegares', 'Nos botões, uma nota de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
 function drawOptions() {
   feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent;
   if (!feel.on || !feel.hum) feel.stop();
   for (const k in shown) shown[k] = opt[k];
+  wantTall(touch && opt.up); document.body.toggleAttribute('data-em-pe', touch && opt.up);
   shown.pins &&= !byHand;                                   // com a mão, ninguém toca na esteira: deitada, ela fica estreita
   document.querySelectorAll('#opcoes-lista [data-opt]').forEach(b => { const on = opt[b.dataset.opt]; b.setAttribute('aria-checked', on); b.lastChild.textContent = on ? 'Ligado' : 'Desligado'; });
 }
@@ -329,6 +331,7 @@ function pause(why) {
   pausedAt = Math.max(0, snd.position());
   snd.stop();
   $('#pausa-frase').textContent = why ?? phrase('pause');
+  $('#pausa-parte').textContent = playing(tune) && `Você está tocando ${playing(tune).toLowerCase()}.`;
   wrong = null;
   fixing = Math.max(0, chordAt(chart.chords ?? [], pausedAt));
   $('#acerto').open = false;
@@ -494,6 +497,7 @@ function frame(t) {
     moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
     play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
     if (!told && moons.busy(now)) { told = true; say(moons.touch ? 'Aperte e passe o dedo em volta!' : 'Gire o manche com a lua!', performance.now()); }
+    if (!slid && play.glide) { slid = true; say('Segure e arraste até o anel!', performance.now()); }
     snd.wide(play.spOn);
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);
@@ -1142,7 +1146,7 @@ canvas.addEventListener('pointerdown', e => {
   if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
   e.preventDefault();
 });
-canvas.addEventListener('pointermove', e => { if (screen === 'jogo' || intro?.training) input.drag(e.pointerId, ...toCanvas(e), [e.clientX < 8 || e.clientX > innerWidth - 8, e.clientY > innerHeight - 8]); });
+canvas.addEventListener('pointermove', e => { if (screen === 'jogo' || intro?.training) input.drag(e.pointerId, ...toCanvas(e), [e.clientX < 8 || e.clientX > innerWidth - 8, e.clientY > innerHeight - 8], screen === 'jogo' ? laneAt(...toCanvas(e), play.lanes) : null, screen === 'jogo' ? play.glide : null); });
 for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => input.finger(e.pointerId, null));
 
 /* ------------------------------------------------ ROM */

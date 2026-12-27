@@ -119,9 +119,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } catch (ReflectiveOperationException e) { Log.i(TAG, "recorte: " + e); }
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration now) { super.onConfigurationChanged(now); notch(now); }
-    private static final int[] HOLD = {ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR, ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT, ActivityInfo.SCREEN_ORIENTATION_LOCKED};
-    private volatile int held;                              // Game.hold que já foi pedido ao Android
-    private void hold(int h) { if (h == held) return; held = h; runOnUiThread(() -> setRequestedOrientation(HOLD[h])); }
+    private volatile boolean held;                              // Game.hold que já foi pedido ao Android
+    private void hold(boolean up) { if (up == held) return; held = up; runOnUiThread(() -> setRequestedOrientation(up ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)); }
 
     private static int lanes(int n) { return n >= 2 && n <= 5 ? n : 6; }
 

@@ -3,7 +3,7 @@
 import { Play } from './game.js';
 import { drawBoard, laneX, pins, text } from './view.js';
 import { KEYS } from './input.js';
-import { cut, tall, H, W } from './art.js';
+import { cut, standing, tall, H, W } from './art.js';
 import { sideOf } from './thumbs.js';
 import * as perfil from './perfil.js';
 
@@ -87,7 +87,7 @@ export class Intro {
       say.setAttribute('role', 'status');
       this.pins = el('ol');
       box.append(this.pins, say);
-      this.box.replaceChildren(box, out);
+      this.box.replaceChildren(box, el('p', T.train.turn, 'vire'), out);
       this.#pins();
       return this.home.input.reset(LANES);
     }
@@ -141,7 +141,7 @@ export class Intro {
     const box = this.box.querySelector('.fala');
     this.box.querySelector('svg')?.remove();
     if (!box) return;
-    const up = innerHeight > innerWidth, s = up ? Math.min(innerWidth / 440, innerHeight / 560) : Math.min(innerHeight / 360, innerWidth / 640), f = box.getBoundingClientRect(), k = 3.4 * s, r = 13 * s;
+    const up = standing(), s = up ? Math.min(innerWidth / 440, innerHeight / 560) : Math.min(innerHeight / 360, innerWidth / 640), f = box.getBoundingClientRect(), k = 3.4 * s, r = 13 * s;
     const x = innerWidth / 2 + MOUTH[0] * (up ? 0.92 : 1) * s, y = up ? (84 + MOUTH[1] * 0.92) * s : innerHeight / 2 + (MOUTH[1] - 180) * s;       // em pé, o quintal é o de yard.js
     const top = f.left < x, at = top ? Math.max(f.left + r, Math.min(x + 26 * s, f.right - 3 * r)) : Math.max(f.top + r, Math.min(y - r * 0.4, f.bottom - 4 * r));
     // de cima, no celular em pé, ou da beira esquerda; curto: para a um palmo da boca, por cima do violão

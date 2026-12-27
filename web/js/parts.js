@@ -5,6 +5,9 @@ import { addParts, partOf, partsOf, usePart, why } from './studio.js';
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 const names = list => list.map(k => PARTS[k].toLowerCase()).join(', ').replace(/, ([^,]+)$/, ' e $1');
 
+/** O instrumento que se toca, para mostrar na tela; vazio nas músicas da casa nas que vieram de outra pessoa e nas notas do jeito antigo, que são da banda toda. */
+export const playing = s => (s.own && s.gen > 1 && PARTS[s.part] || '');
+
 /** Pergunta em box quais instrumentos escutar em count músicas. Devolve a lista, ou null se a pessoa desistir. last: a escolha da outra vez. */
 export function choose(box, count, last) {
   return new Promise(ok => {

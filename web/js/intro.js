@@ -1,9 +1,9 @@
 // A apresentação, na primeira vez (#86): boas-vindas, treino, a música da pessoa e a primeira partida. Igual a Intro.java.
 // Textos e notas do treino em shared/apresenta.json. Quem decide se ela aparece é a main.js, pelo que está guardado em opt.intro.
 import { Play } from './game.js';
-import { drawBoard, laneX, text } from './view.js';
+import { drawBoard, laneX, pins, text } from './view.js';
 import { KEYS } from './input.js';
-import { cut, H, W } from './art.js';
+import { cut, standing, tall, H, W } from './art.js';
 import { sideOf } from './thumbs.js';
 import * as perfil from './perfil.js';
 
@@ -21,7 +21,7 @@ export class Lesson {
   #begin() {
     const notes = this.step.notes.map(([ms, sus, m]) => [ms, sus, 0, 1, 1, m, m]), last = notes.at(-1);
     this.chart = { notes: [notes], beats: Array.from({ length: Math.ceil(last[0] / this.train.beat) + 12 }, (_, i) => i * this.train.beat), bars: [0, 4, 8, 12, 16, 20] };
-    this.play = new Play(this.chart, 0, LANES, { touch: this.mode === 'touch' && { split: true } });
+    this.play = new Play(this.chart, 0, LANES, { touch: this.mode === 'touch' && { split: !pins() } });
     this.now = FROM; this.end = 0; this.ok = this.tried = false;
   }
   /** Notas que valeram: a comprida, só segurada em mais da metade. */
@@ -141,7 +141,8 @@ export class Intro {
     const box = this.box.querySelector('.fala');
     this.box.querySelector('svg')?.remove();
     if (!box) return;
-    const s = Math.min(innerHeight / H, innerWidth / W), f = box.getBoundingClientRect(), x = innerWidth / 2 + MOUTH[0] * s, y = innerHeight / 2 + (MOUTH[1] - H / 2) * s, k = 3.4 * s, r = 13 * s;
+    const up = standing(), s = up ? Math.min(innerWidth / 440, innerHeight / 560) : Math.min(innerHeight / 360, innerWidth / 640), f = box.getBoundingClientRect(), k = 3.4 * s, r = 13 * s;
+    const x = innerWidth / 2 + MOUTH[0] * (up ? 0.92 : 1) * s, y = up ? (84 + MOUTH[1] * 0.92) * s : innerHeight / 2 + (MOUTH[1] - 180) * s;       // em pé, o quintal é o de yard.js
     const top = f.left < x, at = top ? Math.max(f.left + r, Math.min(x + 26 * s, f.right - 3 * r)) : Math.max(f.top + r, Math.min(y - r * 0.4, f.bottom - 4 * r));
     // de cima, no celular em pé, ou da beira esquerda; curto: para a um palmo da boca, por cima do violão
     const a = top ? [at, f.top + 5 * s] : [f.left + 5 * s, at], b = top ? [at + 2 * r, f.top + 5 * s] : [f.left + 5 * s, at + 2 * r], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], far = Math.hypot(x - m[0], y - m[1]), q = Math.min(1, 56 * s / far);
@@ -162,11 +163,11 @@ export class Intro {
     if (l.at !== was) this.#pins();
     if (this.say.textContent !== l.says) this.say.textContent = l.says;
     drawBoard(c, l.play, l.chart, l.now, 1);
-    if (l.mode !== 'touch') (l.mode === 'pad' ? PADS : KEYS[LANES].map(k => k.slice(3))).forEach((k, i) => text(c, k, laneX(i, LANES), 338, 21, '#ffe6b0', 'center'));
+    if (l.mode !== 'touch') (l.mode === 'pad' ? PADS : KEYS[LANES].map(k => k.slice(3))).forEach((k, i) => text(c, k, laneX(i, LANES), tall() ? H - 96 : 338, 21, '#ffe6b0', 'center'));
     for (const s of [0, 1]) {
       const h = l.hand(s);
       if (!h || !this.thumb.naturalWidth) continue;
-      const w = 56, x = laneX(h.lane, LANES) + (s ? -1 : 1) * h.drag * 58, y = h.down ? 306 : 322, k = h.down ? 1 : 1.07;
+      const w = 56, x = laneX(h.lane, LANES) + (s ? -1 : 1) * h.drag * 58, y = (tall() ? H - 160 : 0) + (h.down ? 306 : 322) - (tall() ? 298 : 0), k = h.down ? 1 : 1.07;
       c.save(); c.translate(x, y); c.rotate(s ? -0.62 : 0.62); c.scale(k, k);
       c.drawImage(this.thumb, -w / 2, -w * 0.39, w, w * 330 / 168);
       c.restore();

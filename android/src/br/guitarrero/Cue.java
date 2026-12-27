@@ -28,10 +28,10 @@ final class Cue {
             a.line(x + s * 17 * (float) Math.cos(b), y + 17 * (float) Math.sin(b), x + s * 17 * (float) Math.cos(e), y + 17 * (float) Math.sin(e), 1.8f, 0xffaee8ff);
         }
     }
-    /** touch: jogando com o dedo, e as peças ficam mais em cima; shakes: o sensor está lendo. still: menos movimento. */
-    void draw(Rules p, float vw, boolean touch, boolean shakes, double now, boolean still) {
+    /** high: a altura da tela em pé, ou 0. touch: jogando com o dedo, e as peças ficam mais em cima; shakes: o sensor está lendo. still: menos movimento. */
+    void draw(Rules p, float vw, float high, boolean touch, boolean shakes, double now, boolean still) {
         if (!ready(p)) return;
-        float x = vw - (touch ? 124 : p.duel ? 56 : 80), y = touch ? 162 : p.duel ? 180 : 211;       // embaixo da plaquinha, fora da esteira
+        float x = vw - (high > 0 ? 44 : touch ? 124 : p.duel ? 56 : 80), y = high > 0 ? high - Hud.DALE_Y + 24 : touch ? 162 : p.duel ? 180 : 211;       // embaixo da plaquinha, fora da esteira
         if (touch && shakes) { phone(x - 33, y, now, still); a.text("SACODE!", x - 12, y, 15, 0xffffe6b0, -1, false, true); }
         else if (touch || hand == 0) a.text("TOQUE!", x, y, 15, 0xffffe6b0, 0, false, true);
         else {

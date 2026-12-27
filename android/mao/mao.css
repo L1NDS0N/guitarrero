@@ -46,3 +46,11 @@ progress { display: block; width: 100%; height: 20px; margin-bottom: 8px; accent
 .papel:has(.escola:not([hidden])) > :is(.mao-recado, small) { grid-column: 1 / -1; margin: 0; }
 
 @media (max-height: 375px) { .papel > canvas { width: 48%; } button { padding: 4px 8px; } p { margin: 2px 0 3px; } .papel > .mao-recado { margin: 3px 0; } .letras small { font-size: 10.5px; } }
+/* Em pé: a imagem em cima, o resto embaixo; na escolinha ela encolhe para o sinal e as letras caberem sem rolar */
+@media (orientation: portrait) {
+  .papel > canvas { float: none; display: block; width: 100%; margin: 0 0 8px; }
+  .papel:has(.escola:not([hidden])) { display: block; }
+  .papel:has(.escola:not([hidden])) > canvas { width: min(100%, 44vh); margin: 0 auto 6px; }
+  .letras { grid-template-columns: repeat(3, 1fr); }
+  .papel:has(.escola:not([hidden])) > .mao-recado { margin: 6px 0; }
+}

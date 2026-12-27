@@ -31,7 +31,7 @@ final class Intro {
             JSONArray l = step().optJSONArray("notes");
             Rules.Note[] n = new Rules.Note[l.length()];
             for (int i = 0; i < n.length; i++) n[i] = new Rules.Note(l.optJSONArray(i).optInt(0), l.optJSONArray(i).optInt(1), 0, l.optJSONArray(i).optInt(2));
-            if (mode.equals("touch")) Thumbs.fit(n, LANES, 0, true, false);
+            if (mode.equals("touch")) Thumbs.fit(n, LANES, 0, true, false, false);
             int beat = train.optInt("beat");
             chart = new Library.Chart();
             chart.beats = new int[n[n.length - 1].ms / beat + 12];
@@ -139,9 +139,10 @@ final class Intro {
 
     void draw(float vw) {
         String p = page;
-        float cx = vw / 2, w = 372, x = cx - 92, mid = x + w / 2;
+        boolean up = g.upright();
+        float cx = vw / 2, w = 372, x = up ? cx - w / 2 : cx - 92, mid = x + w / 2, top = up ? -g.lift() : 0;
         if (p.equals("ola")) {
-            a.spr("LOGO", cx - 105, 4, 210, 79);
+            a.spr("LOGO", cx - (up ? 130 : 105), up ? top + 64 : 4, up ? 260 : 210, up ? 98 : 79);
             float y = says(x, w, 164, cx, t("hello", "title"));
             text(t("hello", "text"), mid, y + 58, 17.5f, 300, Art.INK);
             g.button(t("hello", "go"), mid - 115, y + 100, 230, 48, true, true, () -> page("treino"));
@@ -167,12 +168,22 @@ final class Intro {
             g.button(t("ready", "go"), x + 18, y + 102, 163, 48, true, true, () -> { Studio.Item m = mine; g.own(m); });
             g.button(t("song", "house"), x + 191, y + 102, 163, 48, false, false, () -> g.house());
         }
-        g.plate(t("hello", "skip"), vw - 118, 10, 104, 42, false, this::skip);
+        g.plate(t("hello", "skip"), vw - 118, top + 10, 104, 42, false, this::skip);
     }
     void begun() { g.seen(); leave(); }                     // foi para a partida
 
     /** O papel da fala, com o bico para perto da boca de quem canta. Devolve o alto. */
     private float says(float x, float w, float h, float cx, String title) {
+        if (g.upright()) {                                  // em pé, a fala fica embaixo de quem canta, com o bico para cima
+            float y = 236, ax = x + 24, tx = x + 4, ty = y - 44;
+            a.rect(x + 4, y + 5, w, h, 0x80000000);
+            a.paper(x, y, w, h);
+            a.quad(ax, y + 5, tx, ty, ax + 26, y + 5, ax, y + 5, 0xffdcc391);
+            a.line(ax + 0.6f, y + 2, tx, ty, 3.4f, Art.RED); a.line(ax + 25.4f, y + 2, tx, ty, 3.4f, Art.RED);
+            a.rect(ax + 2, y, 22, 10, 0xffdcc391);
+            a.text(title, x + w / 2, y + 30, 28, Art.RED, 0, true, false);
+            return y;
+        }
         float y = 349 - h, mx = cx - 214, my = 126, ay = Math.max(y + 13, Math.min(my - 5, y + h - 50)), px = x + 5, py = ay + 13;
         double far = Math.hypot(mx - px, my - py), q = Math.min(1, 56 / far);
         float tx = (float) (px + (mx - px) * q), ty = (float) (py + (my - py) * q);
@@ -202,13 +213,16 @@ final class Intro {
     void lesson(float vw, float[][] pads) {
         Lesson l = lesson;
         float cx = vw / 2, size = 19, tw = a.width(l.says(), size), k = l.count() * 29, w = Math.max(400, tw + k + 40), x = Math.min(cx - 10 - w / 2, vw - 124 - w);
-        a.rect(x + 4, 7, w, 38, 0x80000000);
-        a.paper(x, 2, w, 40);
-        float at = x + (w - tw - k - 10) / 2;
-        for (int i = 0; i < l.count(); i++) a.spr((i <= l.at ? "GEM" : "TARGET") + PINS[i], at + i * 29, 11.5f, 28, 21, i == l.at ? 255 : i < l.at ? 200 : 125);
-        a.text(l.says(), at + k + 10, 22, size, Art.INK, -1, false, false);
+        boolean up = g.upright();                           // em pé, as notas da aula em cima e a frase embaixo delas
+        float y = up ? 62 : 0;
+        if (up) { size *= Math.min(1, (vw - 40) / tw); w = vw - 12; x = 6; }
+        a.rect(x + 4, y + 7, w, 38, 0x80000000);
+        a.paper(x, y + 2, w, 40);
+        float at = up ? 16 : x + (w - tw - k - 10) / 2;
+        for (int i = 0; i < l.count(); i++) a.spr((i <= l.at ? "GEM" : "TARGET") + PINS[i], at + i * 29, up ? 20 : 11.5f, 28, 21, i == l.at ? 255 : i < l.at ? 200 : 125);
+        a.text(l.says(), up ? cx : at + k + 10, y + 22, size, Art.INK, up ? 0 : -1, false, false);
         g.plate(t("train", "skip"), vw - 118, 10, 104, 42, false, this::skip);
-        if (l.mode.equals("pad")) { if (!g.taught()) for (int i = 0; i < LANES; i++) a.text(PADS[i], cx + (i - 1.5f) * 54, 338, 21, 0xffffe6b0, 0, false, true); return; }
+        if (l.mode.equals("pad")) { if (!g.taught()) for (int i = 0; i < LANES; i++) a.text(PADS[i], g.board.laneX(i, LANES), up ? pads[i][1] + 62 : 338, 21, 0xffffe6b0, 0, false, true); return; }
         for (int s = 0; s < 2; s++) {
             float[] h = l.hand(s);
             if (h == null) continue;

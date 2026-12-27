@@ -34,7 +34,7 @@ export class Play {
   constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, late = WINDOW, on = () => {} } = {}) {
     const m = masks(chart.notes[diff], lanes);
     this.notes = chart.notes[diff].map((n, i) => ({ ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
-    if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, moons, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
+    if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, pins, moons, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
     if (touch?.air) for (const n of this.notes) { delete n.pull; delete n.soft; }      // no ar não se arrasta: cada mão belisca um dedo e pronto
     if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes);
     if (touch?.split && !touch.air && diff > 1) ties(glides(this.notes, lanes), lanes);

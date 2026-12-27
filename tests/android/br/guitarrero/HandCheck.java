@@ -207,9 +207,9 @@ final class HandCheck {
         for (int i = 0; i < 9; i++) { p.g.key(Game.Key.DOWN); p.step(16); }
         p.g.key(Game.Key.OK); p.step(16);
         must(p.g.screen == Game.Screen.OPTIONS, "opções");
-        p.tap(vw / 2 + 100, 7 + 52 + 5 * 41 + 18);
+        p.tap(vw / 2 + 182, 7 + 50 + 17); p.step(16);
         p.shot("mao-opcoes" + tail);
-        p.tap(vw / 2 + 100, 7 + 52 + 18);
+        p.tap(vw / 2 + 100, 7 + 94 + 20);
         must(p.g.hand.adjusting, "o botão das opções abre a tela da câmera");
     }
 

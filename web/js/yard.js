@@ -1,9 +1,10 @@
 // O quintal é o cenário do PS1 (src/scene.c) em WebAssembly: ele diz onde fica cada figura e a placa de vídeo pinta
 // com os desenhos em alta. Sem WebGL 2, o próprio WebAssembly pinta como no console, em 240 linhas.
 // A largura acompanha a tela: 683 pontos em 16:9, mais em celular comprido, até a cortina. Ver shared/cena.
-import { W, H, side, sheet, atlas, cut, small } from './art.js';
+import { W, H, side, tall, sheet, atlas, cut, small } from './art.js';
 
 const SH = 240, TICK = 1000 / 60, MAXP = 3000;
+const SMALL = 0.92, DOWN = 84, SKY = 'rgb(2,3,14)';         // tela em pé: o quintal de sempre atrás do começo da esteira, um pouco menor; o céu por cima, o breu por baixo
 let sw = 0, cena, view, back, image, gl, main, wood, uvs, last = 0, owed = 0, cost = 0;
 
 const VS = `#version 300 es
@@ -103,7 +104,7 @@ function widen(w) {
 export function drawYard(c, t, s) {
   owed = Math.min(6, owed + Math.max(0, t - last) / TICK);
   last = t;
-  const wide = Math.round(683 * (1 + 2 * side() / W));
+  const wide = Math.round(683 * (1 + 2 * side() / W)), up = tall(), at = up ? [(W - 640 * SMALL) / 2, DOWN, 640 * SMALL, 360 * SMALL] : [-side(), 0, W + 2 * side(), H];
   if (wide !== sw) { widen(wide); owed = Math.max(1, owed); }
   const every = cost > 7 ? 2 : 1;                           // aparelho lento: o cenário a 30 por segundo, as notas a 60
   if (owed >= every - 0.2) {
@@ -117,12 +118,36 @@ export function drawYard(c, t, s) {
     } else { cena.paint(); view.putImageData(image, 0, 0); }
     cost += (performance.now() - t0 - cost) / 30;
   }
-  if (!gl) return c.drawImage(back, -side(), 0, W + 2 * side(), H);
-  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+  if (!gl) {
+    if (up) { c.fillStyle = SKY; c.fillRect(0, 0, W, H); }
+    c.drawImage(back, ...at);
+    if (!up) return;
+    const g = c.createLinearGradient(0, at[1] + at[3] - 90, 0, at[1] + at[3]);
+    g.addColorStop(0, 'rgba(9,7,9,0)'); g.addColorStop(1, 'rgb(9,7,9)');
+    c.fillStyle = g; c.fillRect(0, at[1] + at[3] - 90, W, H);
+    return;
+  }
+  const dot = gl.drawingBufferWidth / (W + 2 * side());
+  if (up) { gl.clearColor(2 / 255, 3 / 255, 14 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+  if (up) gl.viewport(Math.round(at[0] * dot), Math.round((H - at[1] - at[3]) * dot), Math.round(at[2] * dot), Math.round(at[3] * dot));
+  else gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
   gl.uniform2f(main.size, sw, SH);
   gl.bindVertexArray(main.vao);
   gl.bindTexture(gl.TEXTURE_2D, main.tex);
   gl.drawElements(gl.TRIANGLES, main.n * 6, gl.UNSIGNED_SHORT, 0);
+  if (!up) return;
+  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+  night(at[1] + at[3] - 90, at[1] + at[3]);
+}
+/** Embaixo do quintal, na tela em pé: o breu do chão, que começa em from e fecha em to. */
+function night(from, to) {
+  const [x, y, w, h] = atlas.pos.WHITE, u = (x + w / 2) / atlas.w, v = (y + h / 2) / atlas.h, d = new Float32Array(72);      // um ponto branco do atlas, para pintar cor pura
+  [[from, 0], [to, 1], [to, 1], [H, 1]].forEach(([y0, k], i) => { for (const j of [0, 1]) d.set([j * W, y0, u, v, k * 9 / 255, k * 7 / 255, k * 9 / 255, k, 1], (i * 2 + j) * 9); });
+  gl.uniform2f(main.size, W, H);
+  gl.bindVertexArray(wood.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, wood.buf);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);
+  gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0);
 }
 
 // Tábuas da esteira e os dois trilhos, em perspectiva de verdade. at(x, z, altura) -> ponto na tela; falso sem WebGL.

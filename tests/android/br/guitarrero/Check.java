@@ -1715,6 +1715,7 @@ public final class Check {
 
     public static void main(String[] a) throws Exception {
         assets = new File(a[1]); out = new File(a[2]); out.mkdirs();
+        Lan.PORT = 20000 + (int) (ProcessHandle.current().pid() % 10000);      // na mesma porta, o anúncio de um caso ia parar na busca de outro
         try {
             switch (a[0]) {
                 case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); embers(new File(new File(a[3]).getParentFile(), "brasas.json")); break;

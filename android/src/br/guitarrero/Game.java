@@ -104,6 +104,8 @@ final class Game implements Rules.Events {
     private final List<double[]> edges = new ArrayList<>();             // instante na música, apertos novos, pistas seguradas, arrastos (Thumbs)
     private final Map<Integer, java.util.ArrayDeque<float[]>> paths = new HashMap<>();      // por onde cada dedo passou, com a hora
     private final int[] lastFinger = {-1, -1};
+    private final Map<Integer, Thumbs.Curl> curls = new HashMap<>();   // a volta de cada dedo (luas)
+    private synchronized double curl(int side) { Thumbs.Curl c = fingers.containsKey(lastFinger[side]) ? curls.get(lastFinger[side]) : null; return c == null ? 0 : c.sum; }
     private final List<float[]> sticks = new ArrayList<>(); // manches: qual, x e y, na ordem em que chegaram
     private boolean sticky, moonTold;                       // o controle em uso tem manche (Moons); já disse como se faz
     private int padHeld, colorHeld, prevHeld;               // colorHeld: guitarra e MIDI, pela cor da pista
@@ -311,6 +313,11 @@ final class Game implements Rules.Events {
 
     /* ---------------------------------------------- entrada */
 
+    /** Alguma destas pistas está com a nota longa segurada: o dedo que arrastou fica nela, onde quer que tenha parado. */
+    private boolean holding(int mask) {
+        for (int l = 0; l < rules.lanes; l++) if ((mask >> l & 1) != 0 && rules.hold[l] != null) return true;
+        return false;
+    }
     synchronized void touch(int id, float x, float y, int kind) {      // 0 encosta, 1 arrasta, 2 solta, 3 cancela tudo
         if (kind == 3) { fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
         usePad = sticky = false;
@@ -333,15 +340,19 @@ final class Game implements Rules.Events {
                 way.add(new float[] {x, y, t});
                 while (second(way)[2] < t - Thumbs.HOLD) way.poll();      // descansar o dedo e escorregar devagar não é arrastar
                 int side = Thumbs.side(Integer.numberOfTrailingZeros((int) old[0]), nowLanes());
-                int s = lastFinger[side] == id ? Thumbs.swipe(side, x - way.peek()[0], y - way.peek()[1]) : 0;
-                if (s != 0) { while (way.size() > 1) way.poll(); edge(0, s); }
-                if (m == 0 || rules.dragging()) return;     // na nota de arrastar, passar por cima de outro botão não é apertar
+                int s = lastFinger[side] == id ? Thumbs.swipe(side, x - way.peek()[0], y - way.peek()[1], x < 8 || x > vw - 8, y > 352) : 0;
+                if (s != 0) { while (way.size() > 1) way.poll(); edge(0, s); old[3] = 1; }
+                if (rules.armed != null && rules.armed.moon > 0 && (rules.armed.mask & (int) old[0]) != 0) old[3] = 2;      // na volta da lua o dedo não troca de botão até soltar
+                Thumbs.Curl c = curls.get(id);
+                if (lastFinger[side] == id && c != null) { int was = c.did(); c.add(x, y); int did = c.did() & ~was; if (did != 0) edge(0, did << 8 + side * 2); }
+                if (m == 0 || rules.dragging() || old[3] == 2 || old[3] != 0 && holding((int) old[0])) return;     // na nota de arrastar, passar por cima de outro botão não é apertar
             }
             if (old != null && (int) old[0] == m) return;
-            fingers.put(id, new float[] {m, x, y});
+            fingers.put(id, new float[] {m, x, y, 0});
             java.util.ArrayDeque<float[]> way = new java.util.ArrayDeque<>();
             way.add(new float[] {x, y, (float) pos()});
             paths.put(id, way);
+            curls.put(id, new Thumbs.Curl(x, y));
             lastFinger[Thumbs.side(Integer.numberOfTrailingZeros(m), nowLanes())] = id;        // só o último dedo de cada lado arrasta
             edge(m & ~(old == null ? 0 : (int) old[0]));     // escorregar para outro botão também conta
             return;
@@ -494,10 +505,11 @@ final class Game implements Rules.Events {
         int n = nowLanes();
         if (byHand) Thumbs.air(notes, n, diff);
         else if (!usePad) Thumbs.fit(notes, n, match ? mDiff : diff, thumbs, pulls);
+        if (!byHand && !usePad && thumbs && (match ? mDiff : diff) > 1) Moons.orbit(notes, chart.beats, chart.bar, n);
         rules = new Rules(notes, match ? mDiff : diff, n, auto, match ? mMode : null, this);
         if (!match) board.mate = null;
         showLyrics();
-        board.moons = new Moons(notes, chart.beats, chart.bar);
+        board.moons = new Moons(notes, chart.beats, chart.bar, n);
         board.moonView.calm = calm;
         board.size(vw, n);
         board.reset();
@@ -642,7 +654,7 @@ final class Game implements Rules.Events {
             synchronized (this) {
                 h = held();
                 es = new ArrayList<>(edges); spins = new ArrayList<>(sticks);
-                edges.clear(); sticks.clear(); board.moons.on = sticky;
+                edges.clear(); sticks.clear(); board.moons.on = board.moons.touch || sticky;
                 for (Key k : keys) { star |= k == Key.STAR || k == Key.UP; stop |= k == Key.START || k == Key.BACK; }
                 tap = !taps.isEmpty();
                 keys.clear(); taps.clear();
@@ -665,9 +677,9 @@ final class Game implements Rules.Events {
                 advance(now, h, 0, 0);
             }
             if (star) rules.star();
-            for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
+            if (board.moons.touch) board.moons.curl(curl(0), curl(1)); else for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
             board.moons.step(now);
-            if (!moonTold && board.moons.busy(now)) { moonTold = true; say("Gire o manche com a lua!"); }
+            if (!moonTold && board.moons.busy(now)) { moonTold = true; say(board.moons.touch ? "Aperte e passe o dedo em volta!" : "Gire o manche com a lua!"); }
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
             yard.beat = beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)));

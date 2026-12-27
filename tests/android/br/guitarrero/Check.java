@@ -229,6 +229,7 @@ public final class Check {
         return a;
     }
     static void rules(File script) throws Exception {        // mesmo roteiro de toques na versão web e aqui
+        int spun = 0;
         JSONArray all = new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
         for (int i = 0; i < all.length(); i++) {
             JSONObject o = all.getJSONObject(i);
@@ -237,6 +238,14 @@ public final class Check {
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
             if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"));
             List<Integer> felt = new ArrayList<>();
+            if (!o.isNull("touch") && o.getJSONObject("touch").getBoolean("split") && o.getInt("diff") > 1) {
+                JSONArray b = o.getJSONArray("beats"), r = o.getJSONArray("bars");
+                int[] at = new int[b.length()]; boolean[] bar = new boolean[at.length];
+                for (int k = 0; k < at.length; k++) at[k] = b.getInt(k);
+                for (int k = 0; k < r.length(); k++) bar[r.getInt(k)] = true;
+                Moons.orbit(notes, at, bar, o.getInt("lanes"));
+                for (Rules.Note k : notes) if (k.moon > 0) spun++;
+            }
             JSONArray beats = o.getJSONArray("beats"), bars = o.getJSONArray("bars"), wantFelt = o.getJSONArray("felt");
             double[] now = {0};
             Feel feel = new Feel((ms, k) -> { felt.add((int) now[0]); felt.add(ms); });
@@ -266,7 +275,8 @@ public final class Check {
             }
             must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");
         }
-        System.out.println("  ok   regras: iguais às da web em " + all.length() + " roteiros");
+        must(spun > 8, "luas no roteiro: " + spun);
+        System.out.println("  ok   regras: iguais às da web em " + all.length() + " roteiros, com " + spun + " luas no toque");
     }
 
     /** Tocador de mentira a 20 quadros por segundo: leitura em degraus, engasgos, saltos e leituras ruins. */
@@ -720,9 +730,10 @@ public final class Check {
         p.g.chart.notes.put(3, few);
         p.g.restart();
         Rules r = p.g.rules;
+        for (Rules.Note n : r.notes) n.moon = 0;            // só as setas; as luas têm o seu teste (MoonsCheck.thumb)
         Board b = new Board(null);
         b.size(800, 5);
-        int pulls = 0; boolean seen = false;
+        int pulls = 0, ways = 0; boolean seen = false;
         for (int k = 0; k < 24; k++) {
             Rules.Note n = r.notes[k];
             p.until(() -> p.snd.pos >= n.ms, 16, "nota");
@@ -730,12 +741,13 @@ public final class Check {
             for (int l = 0; l < 5; l++) if ((n.mask >> l & 1) != 0) p.g.touch(l, b.pads[l][0], b.pads[l][1], 0);
             p.step(16);
             if (n.pull != null) {
-                must(n.st == 3, "acertou sem arrastar");
+                must(n.st == (n.soft ? 1 : 3), "a combinação espera o arrasto, e a nota solta não: " + n.st);
+                for (int d : n.pull) if (d != 0) ways |= 1 << d;
                 if (!seen && k % 5 == 4) { p.step(60); p.shot("arrastar"); seen = true; }
                 for (int d = 10; d <= 60; d += 10) {
                     for (int l = 0; l < 5; l++) if ((n.mask >> l & 1) != 0) {
                         int s = Thumbs.side(l, 5), dir = n.pull[s];
-                        p.g.touch(l, b.pads[l][0] + (dir == Thumbs.IN ? s == 1 ? -d : d : 0), b.pads[l][1] - (dir == Thumbs.UP ? d : 0), 1);
+                        if (dir != 0) p.g.touch(l, b.pads[l][0] + Thumbs.dx(dir, s) * d, b.pads[l][1] + Thumbs.dy(dir) * d, 1);
                     }
                     p.step(8);
                 }
@@ -745,10 +757,11 @@ public final class Check {
             p.step(16);
             must(n.st == 1 && r.misses == 0, "nota " + k + ": " + n.st + ", " + r.misses + " erros");
         }
+        must(ways == 0b11110, "faltou direção: " + Integer.toBinaryString(ways));
         // o que não é arrastar: ficar parado, deslizar devagar, deslizar antes de tocar, ir para o lado errado
         for (int bad = 0; bad < 4; bad++) {
             int k = -1;
-            for (int i = r.first; i < r.notes.length && k < 0; i++) if (r.notes[i].pull != null && r.notes[i].ms > p.snd.pos + 500) k = i;
+            for (int i = r.first; i < r.notes.length && k < 0; i++) if (r.notes[i].pull != null && !r.notes[i].soft && r.notes[i].ms > p.snd.pos + 500) k = i;
             Rules.Note n = r.notes[k];
             for (int i = r.first; i < k; i++) r.notes[i].st = 1;
             p.until(() -> p.snd.pos >= n.ms - 40, 16, "nota do teste " + k);
@@ -759,14 +772,28 @@ public final class Check {
                 p.step(16);
                 if (bad == 1 || bad == 3) for (int l = 0; l < 5; l++) if ((n.mask >> l & 1) != 0) {
                     int s = Thumbs.side(l, 5), d = bad == 1 ? step : step * 8;
-                    boolean in = (n.pull[s] == Thumbs.IN) == (bad == 1);
-                    p.g.touch(l, b.pads[l][0] + (in ? s == 1 ? -d : d : 0), b.pads[l][1] - (in ? 0 : d), 1);
+                    int to = n.pull[s], way = bad == 1 ? 1 : -1;        // devagar, para o lado certo; depressa, para o oposto
+                    if (to != 0) p.g.touch(l, b.pads[l][0] + way * Thumbs.dx(to, s) * d, b.pads[l][1] + way * Thumbs.dy(to) * d, 1);
                 }
             }
             must(n.st == 2 && r.misses > was && r.slipFlash > 0, "não arrastou de verdade e valeu, caso " + bad + ": " + n.st);
             for (int l = 0; l < 5; l++) p.g.touch(l, 0, 0, 2);
             p.step(16);
         }
+        // nota longa: o dedo arrasta até em cima do botão vizinho e fica; ela segue segurada
+        int k = r.first;
+        while (r.notes[k].ms < p.snd.pos + 500) r.notes[k++].st = 1;
+        Rules.Note n = r.notes[k];
+        for (int i = k + 1; i < r.notes.length; i++) r.notes[i].st = 1;
+        n.mask = 4; n.worth = 3; n.sus = 900; n.soft = false; n.pull = new int[] {Thumbs.UP, 0};
+        p.until(() -> p.snd.pos >= n.ms, 16, "nota longa");
+        int was = r.misses;
+        for (int i = 0; i <= 6; i++) { p.g.touch(0, b.pads[2][0] + (b.pads[1][0] - b.pads[2][0]) * i / 6, b.pads[2][1] + (b.pads[1][1] - b.pads[2][1]) * i / 6, i == 0 ? 0 : 1); p.step(16); }
+        for (int i = 0; i < 40; i++) { p.g.touch(0, b.pads[1][0] + i % 2, b.pads[1][1], 1); p.step(16); }
+        must(n.st == 1 && r.hold[2] == n && r.misses == was && r.combo > 0, "a nota longa caiu depois do arrasto: " + n.st);
+        p.g.touch(0, 0, 0, 2);
+        // perto da beira da tela o caminho curto vale; longe dela, não
+        must(Thumbs.swipe(0, 1, 15, false, true) == 1 << 3 && Thumbs.swipe(0, 1, 15, false, false) == 0 && Thumbs.swipe(1, 14, 0, true, false) == 1 << 6, "arrasto até a beira");
         System.out.println("  ok   arrastar: " + pulls + " combinações com dois polegares");
     }
 
@@ -1608,7 +1635,7 @@ public final class Check {
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
-                case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); break;
+                case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

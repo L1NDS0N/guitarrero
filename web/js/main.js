@@ -347,7 +347,7 @@ function restart(how = AGAIN) {
   entry = entryOf(trial ? NONE : opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
   sung(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
-  setMoons(moons = new Moons(opt.moon ? play.notes : [], chart.beats, chart.bars, lanes)); still(opt.calm);
+  setMoons(moons = new Moons(opt.moon ? play.notes : [], chart.beats, chart.bars, lanes, chart.moves)); still(opt.calm);
   chart.beatI = 0;
   over = 0;
   resetView();

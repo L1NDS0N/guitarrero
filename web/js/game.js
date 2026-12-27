@@ -34,11 +34,12 @@ export class Play {
   constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, on = () => {} } = {}) {
     const m = masks(chart.notes[diff], lanes);
     this.notes = chart.notes[diff].map((n, i) => ({ ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
-    if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, flat, pins, moons, slide, tie, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
+    const moves = chart.moves ?? null;                      // o que a mão do guitarrista faz, ou null nas notas de antes
+    if (touch) thumbs(this.notes, lanes, diff, { ...touch, moves });        // touch: { split, easy, flat, pins, moons, slide, tie, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
     if (touch?.air) for (const n of this.notes) { delete n.pull; delete n.soft; }      // no ar não se arrasta: cada mão belisca um dedo e pronto
-    if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes);
+    if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes, moves);
     this.stick = this.bare = false;                          // sala com setas: stick, aponta com o manche; bare, teclado e MIDI, em que a seta não pede nada
-    if (touch?.split && !touch.air && !touch.fair && diff > 1) { if (touch.slide !== false) glides(this.notes, lanes); if (touch.tie !== false) ties(this.notes, lanes); }      // slide e tie: a pessoa pode desligar. fair: sala com ou sem setas, nada que só o toque tenha
+    if (touch?.split && !touch.air && !touch.fair && diff > 1) { if (touch.slide !== false) glides(this.notes, lanes, moves); if (touch.tie !== false) ties(this.notes, lanes, moves); }      // slide e tie: a pessoa pode desligar. fair: sala com ou sem setas, nada que só o toque tenha
     this.glide = null;                                       // chegada do slide, ou segunda nota da ligada, que está na mão
     this.armed = null; this.swiped = Array(12).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
     Object.assign(this, { diff, lanes, auto, mode, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,

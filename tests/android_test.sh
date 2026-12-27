@@ -24,13 +24,14 @@ import { sideOf, HAMMER } from './web/js/thumbs.js';
 import { Feel } from './web/js/feel.js';
 import { Props } from './web/js/props.js';
 import { Past, COLS } from './web/js/past.js';
+import { marked } from './tests/thumbs_test.mjs';
 import fs from 'node:fs';
 const out = [];
 let seed = 7, spins = 0, slides = 0, tied = 0;
 const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, parts } = past.sum(c); a = a * 0.9 + tall; for (const [l, till] of parts) a += (l + 2) * till; } return a; };       // o que está pintado na barra do topo
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim', 'manche', 'sem setas', 'teclado']) {
-  const chart = JSON.parse(fs.readFileSync(f)), diff = Math.floor(rnd() * 4), col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
+  const plain = JSON.parse(fs.readFileSync(f)), diff = Math.floor(rnd() * 4), chart = rnd() < 0.5 ? marked(plain, diff, rnd) : plain, col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
   const touch = mode === 'manche' || mode === 'teclado' ? { split: true, easy: true, fair: true } : mode === 'sem setas' ? { split: rnd() < 0.5, easy: false, flat: true, fair: true, pins: rnd() < 0.3 } : mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: rnd() < 0.8, slide: rnd() < 0.8, tie: rnd() < 0.8, pins: rnd() < 0.3 } : null;       // os três do fim são da sala
   if (touch) for (const n of chart.notes[diff]) if (rnd() < 0.12 && lanes > 2) n[col] = (1 << Math.min(lanes, 3 + Math.floor(rnd() * 3))) - 1;     // as do projeto não têm combinação grande
   const drawn = masks(chart.notes[diff], lanes), notes = chart.notes[diff].map((n, i) => [n[0], n[1], n[2], drawn[i]]), steps = [], want = [];
@@ -74,7 +75,7 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
       p.notes.reduce((a, n) => a + (n.end ?? []).reduce((b, e) => b + e, 0), 0), p.notes.reduce((a, n) => a + (n.off ?? 0) * (n.ms % 7 + 1), 0), fresh.reduce((a, c) => (a * 31 + c + 1) % 1000003, 7), bar(past)]);
   }
   if (['dedos', 'teclado', 'manche'].includes(mode) && p.hits < p.first * (mode === 'manche' ? 0.6 : 0.9)) throw new Error(`dedos: ${p.hits} de ${p.first}`);
-  out.push({ stick: p.stick, bare: p.bare, len, felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
+  out.push({ stick: p.stick, bare: p.bare, len, felt, beats: chart.beats, bars: chart.bars, moves: chart.moves ?? null, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
 if (tied < 30) throw new Error(`só ${tied} ligadas`);
 if (slides < 12) throw new Error(`só ${slides} slides`);

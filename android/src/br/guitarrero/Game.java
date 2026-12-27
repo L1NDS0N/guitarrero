@@ -597,13 +597,13 @@ final class Game implements Rules.Events {
         boolean paired = match && mArrows.equals("com"), flat = match && mArrows.equals("sem");
         int hard = set() ? mDiff : diff;
         if (byHand) Thumbs.air(notes, n, hard);
-        else if (paired) { if (!way().equals("outro")) Thumbs.fit(notes, n, mDiff, true, true); }
-        else if (!usePad) Thumbs.fit(notes, n, hard, thumbs, pulls && !flat, flat || hard > 1 && !arrows, pins());
-        if (!byHand && !usePad && thumbs && !paired && !flat && hard > 1) { if (moonsOn) Moons.orbit(notes, chart.beats, chart.bar, n); if (slides) Thumbs.glides(notes, n); if (tiesOn) Thumbs.ties(notes, n); }      // na sala com ou sem setas, nada que só o toque tenha
+        else if (paired) { if (!way().equals("outro")) Thumbs.fit(notes, n, mDiff, true, true, false, false, chart.moves); }
+        else if (!usePad) Thumbs.fit(notes, n, hard, thumbs, pulls && !flat, flat || hard > 1 && !arrows, pins(), chart.moves);
+        if (!byHand && !usePad && thumbs && !paired && !flat && hard > 1) { if (moonsOn) Moons.orbit(notes, chart.beats, chart.bar, n, chart.moves); if (slides) Thumbs.glides(notes, n, chart.moves); if (tiesOn) Thumbs.ties(notes, n, chart.moves); }      // na sala com ou sem setas, nada que só o toque tenha
         rules = new Rules(notes, set() ? mDiff : diff, n, auto, match ? mMode : null, this);
         if (!match) board.mate = null;
         showLyrics();
-        board.moons = new Moons(moonsOn ? notes : new Rules.Note[0], chart.beats, chart.bar, n);
+        board.moons = new Moons(moonsOn ? notes : new Rules.Note[0], chart.beats, chart.bar, n, chart.moves);
         board.moonView.calm = calm;
         fit(n);
         board.reset();

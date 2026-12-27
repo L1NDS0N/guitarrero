@@ -3,7 +3,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { thumbs, sideOf, swipe, toward, aim, Curl, IN, UP, OUT, DOWN, HAMMER, PULL } from '../web/js/thumbs.js';
+import { thumbs, sideOf, swipe, told, toward, aim, Curl, IN, UP, OUT, DOWN, HAMMER, PULL, SLIDE, BEND, TIED } from '../web/js/thumbs.js';
 import { FULL } from '../web/js/moons.js';
 import { Play, LANES, masks } from '../web/js/game.js';
 
@@ -12,6 +12,15 @@ const SONGS = [['gruta', load('../shared/charts/na-gruta-do-rei-da-montanha.json
 const fit = (c, d, lanes, touch, late = 0) => { const m = masks(c.notes[d], lanes); return thumbs(c.notes[d].map((n, i) => ({ ms: n[0] + late, sus: n[1], mask: m[i] })), lanes, d, touch); };
 const arrows = l => l.filter(n => n.pull).map(n => [n.pull, !!n.soft]), dirs = l => l.flatMap(n => n.pull?.filter(d => d) ?? []);
 
+/** Notas com marcas inventadas (moves), como as que o Estúdio acha na gravação: sorteio de rnd, sobre as notas da dificuldade d. */
+export function marked(chart, d, rnd) {
+  const moves = [], l = chart.notes[d];
+  for (let i = 0; i + 1 < l.length; i++) {
+    const how = Math.floor(rnd() * 5), gap = l[i + 1][0] - l[i][0], by = (rnd() < 0.5 ? -1 : 1) * (1 + Math.floor(rnd() * 5));
+    if (how === BEND) moves.push([l[i][0], l[i][0], how, by]); else if ((how === SLIDE || how === TIED) && gap <= 1500) moves.push([l[i][0], l[i + 1][0], how, by]);
+  }
+  return { ...chart, moves };
+}
 export function check() {
   let worst = 0;
   let loose = 0;
@@ -63,6 +72,20 @@ export function check() {
     assert.deepStrictEqual(l.map(n => [n.ms, n.sus, n.worth]), all.map(n => [n.ms, n.sus, n.worth]), `${at}: a chave mudou as notas ou os pontos`);
     if (off === 15) { const p = new Play(c, d, lanes, { touch: { split: true, slide: false, tie: false, moons: false, flat: true }, auto: true }); for (let t = 0; t < l.at(-1).ms + 3000; t += 12) p.step(t, 0, 0); assert.strictEqual(p.hits, l.length, `${at}: robô`); }
   }
+  // Com as marcas da música (#152), gesto só onde há marca, com o rumo dela; sem marca nenhuma, nada; e notas, tempos e pontos são os mesmos
+  let seed = 3, seen = [0, 0, 0, 0];
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (const [name, c] of SONGS) for (const lanes of LANES) for (const d of [2, 3]) {
+    const at = `${name}, dificuldade ${d}, ${lanes} botões, com marcas`, touch = { split: true, moons: true }, m = marked(c, d, rnd), l = new Play(m, d, lanes, { touch }).notes, bare = new Play(c, d, lanes, { touch }).notes, none = new Play({ ...c, moves: [] }, d, lanes, { touch }).notes;
+    assert.deepStrictEqual(l.map(n => [n.ms, n.sus, n.worth]), bare.map(n => [n.ms, n.sus, n.worth]), `${at}: as marcas mudaram as notas ou os pontos`);
+    assert(!none.some(n => n.to || n.soft) && none.every(n => !n.moon || n.sus > 0), `${at}: gesto em música sem marca`);
+    for (const n of l) {
+      if (n.to) { const how = n.to.tie ? TIED : SLIDE, go = told(m.moves, how, n, n.to); assert(go, `${at}: gesto fora da marca em ${n.ms}`); if (n.to.tie) assert.strictEqual(n.to.tie, go[3] > 0 ? HAMMER : PULL, at); else if (lanes > 3) seen[0]++; seen[how]++; }
+      if (n.soft) { const go = m.moves.find(x => x[2] !== TIED && Math.abs(x[0] - n.ms) <= 3); assert(go && n.pull.includes(go[3] > 0 ? UP : DOWN) && !n.to && !n.from, `${at}: seta fora da marca em ${n.ms}`); seen[2]++; }
+      if (n.moon) assert(n.sus > 0 && !n.pull, `${at}: lua em nota que não fica soando`);
+    }
+  }
+  assert(seen.every(v => v > 60), `poucos gestos com marca: ${seen}`);
   // Luas no toque: só no Difícil e no Expert com os polegares; uma por frase, em nota solta, com o polegar livre até o fim da volta
   let moons = 0, whole = 0;
   for (const [name, c] of SONGS) for (const lanes of LANES) for (let d = 0; d < 4; d++) {

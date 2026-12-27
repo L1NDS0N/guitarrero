@@ -256,7 +256,9 @@ public final class Check {
             JSONArray n = o.getJSONArray("notes"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
             Rules.Note[] notes = new Rules.Note[n.length()];
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
-            if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"), o.getJSONObject("touch").optBoolean("flat"), o.getJSONObject("touch").optBoolean("pins"));
+            int[][] moves = o.isNull("moves") ? null : new int[o.getJSONArray("moves").length()][4];
+            if (moves != null) for (int k = 0; k < moves.length; k++) for (int q = 0; q < 4; q++) moves[k][q] = o.getJSONArray("moves").getJSONArray(k).getInt(q);
+            if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"), o.getJSONObject("touch").optBoolean("flat"), o.getJSONObject("touch").optBoolean("pins"), moves);
             List<Integer> felt = new ArrayList<>();
             if (!o.isNull("touch") && o.getJSONObject("touch").has("slide") && o.getJSONObject("touch").getBoolean("split") && o.getInt("diff") > 1) {
                 JSONArray b = o.getJSONArray("beats"), r = o.getJSONArray("bars");
@@ -264,9 +266,9 @@ public final class Check {
                 for (int k = 0; k < at.length; k++) at[k] = b.getInt(k);
                 for (int k = 0; k < r.length(); k++) bar[r.getInt(k)] = true;
                 JSONObject t = o.getJSONObject("touch");
-                if (t.getBoolean("moons")) Moons.orbit(notes, at, bar, o.getInt("lanes"));
-                if (t.getBoolean("slide")) Thumbs.glides(notes, o.getInt("lanes"));
-                if (t.getBoolean("tie")) Thumbs.ties(notes, o.getInt("lanes"));
+                if (t.getBoolean("moons")) Moons.orbit(notes, at, bar, o.getInt("lanes"), moves);
+                if (t.getBoolean("slide")) Thumbs.glides(notes, o.getInt("lanes"), moves);
+                if (t.getBoolean("tie")) Thumbs.ties(notes, o.getInt("lanes"), moves);
                 for (Rules.Note k : notes) if (k.moon > 0) spun++;
             }
             JSONArray beats = o.getJSONArray("beats"), bars = o.getJSONArray("bars"), wantFelt = o.getJSONArray("felt");

@@ -8,6 +8,7 @@ export async function wake() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     duck = ctx.createGain();
+    duck.channelCountMode = 'explicit';                     // música mono sai igual dos dois lados: sem isto, os lados do fogo azul (E - D) pendiam para a esquerda
     under = ctx.createGain();     // a música, para baixar quando alguém fala
     duck.connect(under).connect(ctx.destination);
     for (const n of ['miss', 'miss2', 'go', 'ambience', 'starpower', 'gameover', 'fim', 'cem'])

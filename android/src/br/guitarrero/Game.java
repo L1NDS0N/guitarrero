@@ -1439,7 +1439,7 @@ final class Game implements Rules.Events {
             float tiny = (half - 6) / 2;
             button("Subir", px + half + 6, y1 + 125, tiny, 32, false, false, () -> change(() -> { studio.move(s, -1); page = Math.max(0, at - 1) / rows; }));
             button("Descer", px + half + tiny + 12, y1 + 125, tiny, 32, false, false, () -> change(() -> { studio.move(s, 1); page = Math.min(all.size() - 1, at + 1) / rows; }));
-            button(a.fit(s.empty() ? "Sem notas: criar  >" : s.stale() ? "Versão antiga: refazer  >" : "Notas: de " + s.notes[0] + " a " + s.notes[3] + "  >", 14.5f, pw - 116), px, y1 + 162, pw - 100, 32, false, false, () -> redo.open(s));
+            button(a.fit(s.empty() ? "Sem notas: criar  >" : s.stale() ? "Versão antiga: refazer  >" : s.untuned() ? "Acordes antigos: acertar  >" : "Notas: de " + s.notes[0] + " a " + s.notes[3] + "  >", 14.5f, pw - 116), px, y1 + 162, pw - 100, 32, false, false, () -> redo.open(s));
             button("Editar", px + pw - 94, y1 + 162, 94, 32, false, false, () -> { if (redo.on(s)) studio.status = Redo.WAIT; else { kill = null; editor.open(s); } });
             button(kill == s ? "Apagar mesmo?" : "Apagar", px, y1 + 199, half, 32, kill == s, false, () -> { if (kill != s) kill = s; else { kill = null; change(() -> studio.remove(s)); } });
             if (!s.empty()) button("Tocar", px + half + 6, y1 + 199, half, 32, true, false, () -> { if (stale) reload(); for (Library.Song q : lib.songs) if (q.id.equals(s.id)) { song = q; begin(); return; } });

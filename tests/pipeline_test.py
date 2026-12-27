@@ -58,7 +58,7 @@ def heard(path):
         return ([""] + [n for m, n in c["chords"] if m <= t])[-1]
 
     mids = [(x + y) / 2 for x, y in zip(grid, grid[1:])]
-    same = sum(chord(true, t)[:2].rstrip("dm") == chord(got, t)[:2].rstrip("dm") for t in mids) / len(mids)      # só a raiz: C, C# ou Db
+    same = sum(chord(true, t)[:2].rstrip("dm57") == chord(got, t)[:2].rstrip("dm57") for t in mids) / len(mids)      # só a raiz: C, C# ou Db
     return near(a, b), near(grid, [x & 0x7FFFFFFF for x in got["beats"]]), len(b), same
 
 

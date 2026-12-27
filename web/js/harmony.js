@@ -8,7 +8,7 @@ const KIND = [
   ['m7', [[0, 1], [3, 0.9], [7, 0.7], [10, 0.8]], 0.04], ['7M', [[0, 1], [4, 0.9], [7, 0.7], [11, 0.8]], 0.07], ['dim', [[0, 1], [3, 1], [6, 1]], 0.01],
 ];
 
-function frames(pcm) {                                      // picos do espectro de cada quadro: [quadro, faixa com fração, força]
+export function frames(pcm) {                               // picos do espectro de cada quadro: [quadro, faixa com fração, força]
   const half = pcm.length >> 1, n = Math.max(1, Math.floor(half / HOP)), peaks = [];
   const win = new Float64Array(WIN), rev = new Uint16Array(WIN), co = new Float64Array(WIN / 2), si = new Float64Array(WIN / 2);
   for (let i = 0; i < WIN; i++) { win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WIN - 1)); rev[i] = rev[i >> 1] >> 1 | (i & 1 ? WIN / 2 : 0); }

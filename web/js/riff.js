@@ -206,12 +206,12 @@ function track(notes, width, before) {
 // least: menor distância, em ms. quick: a mesma, quando a nota muda de altura; run: quantas dessas seguidas (no solo, quantas houver). five e four: pistas de 5 e de 4 que se usam
 const LEVELS = [
   { least: 650, quick: 650, run: 0, five: 3, four: 3, both: false }, { least: 340, quick: 340, run: 0, five: 4, four: 4, both: true },
-  { least: 170, quick: 115, run: 3, five: 5, four: 4, both: true }, { least: 0, quick: 0, run: 0, five: 5, four: 4, both: true },
+  { least: 170, quick: 115, run: 3, five: 5, four: 4, both: true }, { least: 95, quick: 80, run: 3, five: 5, four: 4, both: true },
 ];
 const RANK = q => (q % RES === 0 ? 1 : q % (RES / 2) === 0 ? 0.5 : 0);
 /** As quatro dificuldades. A nota que fica, fica em todas as voltas do trecho; a que sai, sai de todas. Uma lista de [tick, duração, máscara de 5 pistas, máscara de 4] cada. */
 export const levels = (all, ms) => LEVELS.map(({ least, quick, run, five, four, both }) => {
-  const slides = least < 300, notes = slides ? all : all.filter(x => !x.p.added);      // no Fácil e no Médio não há slide: a chegada que ele criou não entra
+  const slides = least < 300, notes = all.filter(x => (slides || !x.p.added) && !(least > 100 && x.p.extra > 1));      // no Fácil e no Médio não há slide: a chegada que ele criou não entra. E o ataque mais fraco da banda é só do Expert
   const worth = new Map(), times = new Map(), out = new Set();      // out: as que saem de todas as vezes, porque numa delas não cabem
   notes.forEach((x, i) => {
     times.set(x.p, (times.get(x.p) ?? 0) + 1);

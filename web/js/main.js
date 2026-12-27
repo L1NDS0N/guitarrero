@@ -257,8 +257,8 @@ const OPTIONS = [                                           // chave, nome, expl
 // Perfil gráfico (issue #133): a escolha da pessoa vale sempre; no Automático, quem troca é pace.js. Fica neste aparelho.
 const GRAPHICS = [['Alto', 'Tudo no máximo'], ['Médio', 'Quase igual, e pesa menos'], ['Leve', 'Para celular mais fraco'], ['Mínimo', 'O mais leve de todos']];
 let pacer = new Pace(...opt.ritmo), mood = MENU, lastT = 0;
-const wanted = () => GRAPHICS[opt.graficos] ? +opt.graficos : pacer.level;
-setDetail(wanted());
+const level = () => GRAPHICS[opt.graficos] ? +opt.graficos : pacer.level;
+setDetail(level());
 function drawGraphics() {
   const b = $('#graficos'), auto = !GRAPHICS[opt.graficos], [name, help] = GRAPHICS[detail];
   b.lastChild.textContent = auto ? 'Automático' : name;
@@ -272,7 +272,7 @@ function graphicsRow() {
     const at = GRAPHICS[opt.graficos] ? +opt.graficos + 1 : 0;
     opt.graficos = at < LEVELS ? at : 'auto';
     if (at === LEVELS) { pacer = new Pace(); opt.ritmo = [0, 0]; }
-    store(); regraph(wanted()); drawGraphics();
+    store(); regraph(level()); drawGraphics();
   };
   return b;
 }

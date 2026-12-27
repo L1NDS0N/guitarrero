@@ -4,7 +4,7 @@ import { Tape, Feed, WAIT, touchOf } from './tape.js';
 import { Play } from './game.js';
 import { drawYard, front, duet } from './yard.js';
 import { Duo } from './duo.js';
-import { drawBoard, drawHud, resetView, setMoons, say, singing } from './view.js';
+import { drawBoard, drawHud, resetView, setMoons, say } from './view.js';
 import { phrase } from './phrases.js';
 import * as snd from './sound.js';
 import * as perfil from './perfil.js';
@@ -180,7 +180,7 @@ export class Stands {
     const p = plays[this.eye], k = 1 - this.eye, q = plays[k], who = r.players[k], beat = this.beat(now), calm = this.opt.calm;
     snd.wide(p.spOn && this.opt.wide);
     if (this.duo) { this.duo.play(0, p, t); this.duo.play(1, q, t); this.duo.step(t, duet, this.seat.players[k]?.online); } else front(this.has.song.own ? this.has.song.part : r.players[this.eye].part, calm);
-    drawYard(c, t, { beat, mult: Math.min(4, p.level + 1), star: p.spOn, scared: p.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now) });
+    drawYard(c, t, { ...this.acts(now), mult: Math.min(4, p.level + 1), star: p.spOn, scared: p.rock < 333 });
     drawBoard(c, p, chart, now, speed);
     drawHud(c, p, now, run.len, null, q && { name: perfil.shown(r.players, k), pic: who.pic, online: this.seat.players[k]?.online ?? true, score: q.score, mult: q.mult, combo: q.combo, rock: q.rock }, { calm, fall: 1, open: 1, words: true, duo: this.duo });
   }

@@ -1,9 +1,10 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
+import { pace as stride, vocals, voices } from './acts.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL, crowd, front, duet } from './yard.js';
 import { Duo } from './duo.js';
 import { Folk } from './folk.js';
-import { singing, ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, shift, span } from './view.js';
+import { ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, shift, span } from './view.js';
 import { Moons } from './moons.js';
 import { still } from './moonview.js';
 import { LANES, Play } from './game.js';
@@ -263,13 +264,14 @@ async function load(song) {
 }
 
 // Não segura a música: a letra entra quando chegar
-let lyrics = null;
+let lyrics = null, leads = [], sings = [];                 // leads: onde é solo vocal; sings: onde há voz
+const sung = l => { setLyrics(l); leads = vocals(chart, l); sings = voices(chart, l); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
 const lyricsApi = (local && new URLSearchParams(location.search).get('letras')) || LYRICS;
 async function findLyrics(song) {
   const ch = chart, found = await lyricsFor(lyricsApi, song, ch, cat.lead_ms);
   if (ch !== chart) return;
   lyrics = found;
-  setLyrics(opt.lyrics ? found : []);
+  sung(opt.lyrics ? found : []);
 }
 
 /* ------------------------------------------------ opções */
@@ -318,7 +320,7 @@ function setupOptions() {
       if (k.startsWith('meme')) memes.changed(k);
       if (k === 'buzz' && opt.buzz) input.buzz(120, 0.8);
       if (k === 'hum' && opt.hum && opt.buzz) input.buzz(600, HUM);
-      if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []); }
+      if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else sung(opt.lyrics ? lyrics : []); }
     },
   });
   motion.changed = () => panel.draw();
@@ -373,7 +375,7 @@ function restart(how = AGAIN) {
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
   entry = entryOf(trial ? NONE : opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
-  setLyrics(opt.lyrics && lyrics || []);
+  sung(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
   if (match) stands.start(play, match.off, touch && { split: opt.split, easy: opt.pulls, moons: !input.stick });
   setMoons(moons = new Moons(play.notes, chart.beats, chart.bars, lanes)); still(opt.calm);
@@ -573,7 +575,7 @@ function frame(t) {
     if (match) rivalFrame(st.words);
     if (st.plaza < 1) {
       if (st.duo) { duo.play(0, play, t); duo.mate(mate.rival?.on ? mate.rival.play : null, t); duo.step(t, duet, mate.online); } else if (st.open >= 0.5) front(studio.partOf(tune ?? sel), opt.calm);       // com a cortina abrindo, para a troca ser vista
-      drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
+      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
       drawHud(c, play, now, len, touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
@@ -606,7 +608,7 @@ function frame(t) {
 }
 function drawEnd(t) {
   const { failed, now, ms } = ending, k = Math.min(1, (t - ending.t) / ms), len = (tune ?? sel).length_ms;
-  drawYard(c, t, { beat: beatOf(now), mult: 1, star: false, scared: failed, sing: false });
+  drawYard(c, t, { beat: beatOf(now) / stride(chart.beats), mult: 1, star: false, scared: failed, sing: false });
   drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
   drawHud(c, play, now, len, null, null, { calm: false, fall: 1, open: 1 - k * k * (3 - 2 * k), words: false });
   if (k >= 1) finish(failed);
@@ -866,7 +868,8 @@ function setupNet(url) {
   net = new Net(url, (t, m) => hearRival(t, m) || stands.hear(t, m) || onNet[t]?.(m));
   block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, linked: r => voice.linked(r), always: on => { if (on) { opt.take = true; store(); drawOptions(); } return !!opt.take; }, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
   stands = new Stands({ net, cat, opt, block, load, show, chart: () => chart, beat: beatOf, screen: () => screen, out: warn, quit: () => toMenu('menu'), ask: () => openOnline(),
-    chords: () => { setLyrics(opt.lyrics && lyrics || []); setChords(merged(chart.chords ?? [])); } });
+    acts: now => ({ beat: beatOf(now) / stride(chart.beats), solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now) }),
+    chords: () => { sung(opt.lyrics && lyrics || []); setChords(merged(chart.chords ?? [])); } });
   block.crew = (t, m) => t === 'meme' ? room?.players.length === 2 && memes.hear(m, perfil.shown(room.players, 1 - room.you)) : records.news(t, m, block.share);
   memes = new MemeBox({ opt, store, server: url, send: m => net.send(m), near: m => ['direta', 'retransmitida'].includes(voice.talk?.link) && block.share.meme(m), screen: () => screen, inside: () => !!room, told: () => panel.draw() });
   drawOptions();

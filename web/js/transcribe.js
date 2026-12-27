@@ -3,7 +3,7 @@
 import { harmony, changes } from './harmony.js';
 
 export const RATE = 22050;
-export const GEN = 3;                                     // número do gerador, igual em Transcriber.java: 1 ouve a banda toda junta (este arquivo), 2 separa os instrumentos antes (ear.js), 3 escreve igual o que se repete e segue o solo (riff.js). Mudou o mapa que sai, some 1, e o Estúdio oferece refazer
+export const GEN = 4;                                     // número do gerador, igual em Transcriber.java: 1 ouve a banda toda junta (este arquivo), 2 separa os instrumentos antes (ear.js), 3 escreve igual o que se repete e segue o solo (riff.js), 4 marca os solos de guitarra e de voz (moments). Mudou o mapa que sai, some 1, e o Estúdio oferece refazer
 export const RES = 192;                                     // partes de uma batida
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, LO = 5, HI = 120, BINS = HI - LO;
 const STILL = 0.27, HOLD = 2;                               // acorde parado: menos de 27% de som novo, por dois segundos

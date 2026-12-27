@@ -74,6 +74,7 @@ static Spot spot_of(int i, Cast c) {
 }
 static int moved(int i) { return i < NBAND && (spot_of(i, was).z != band[i].z || spot_of(i, now).z != band[i].z); }
 static int whose(int i) { return now.mate < 0 || i < 0 ? -1 : i == now.front ? 0 : i == now.mate ? 1 : -1; }      // de quem é este músico: 0 daqui, 1 da outra pessoa
+static int jam;                       // solo com outra formação: a cena de src/scene.c é só do cantor sozinho na frente; nas outras, quem está no microfone pende
 static int singer(void) { return now.mate == 5 ? 5 : now.front; }      // canta quem está no microfone; no duo, a cantora, se houver
 static int along(int from, int to, int k) { return from + ((to - from) * k >> 12); }
 static void swap(int who) {
@@ -95,7 +96,7 @@ static void swap(int who) {
 	if (who && who != lead) return;
 	int mic = who ? 0 : lead;                              // canta e pende no solo quem está no microfone
 	if (S->sing && S->playing) P.mouth = sings(mic) ? clampi(1700 + tug((S->beat + who * 512) * 2), 0, 4096) : 0;
-	if (S->solo && (lead || now.mate < 0)) { int d = who ? 1 : -1; P.nod -= 420 * d; P.z += 60 * d; P.dip += 8 * d; }
+	if (jam && who == lead) { P.nod -= 420; P.z += 60; P.dip += 8; }
 	if (!who && now.mate < 0 && now.front == 3) {          // o bode agora puxa o cantor, que não larga o chapéu
 		int t = (pets_tug)();
 		P.dip += 58 * t >> 12; P.look += 640 * t >> 12; P.nod += 260 * t >> 12;
@@ -119,7 +120,6 @@ static void swap_step(void) {
 	if (same(was, alone) && same(now, alone)) return;
 	int away = 0, both = now.mate < 0 ? 0 : 1 << now.front | 1 << now.mate;
 	for (int i = 1; i < NBAND; i++) away |= moved(i) << i;
-	turns = 0; loose_t = 900;                              // o cantor só larga o violão no microfone
 	if (held(3)) pets_hat = 0; if (held(1)) legend_hat = 0;
 	// O duo não para de tocar para beber nem para gesto: o que ele faz é o que a pessoa toca
 	for (int j = 0; j < 2; j++) if (tic[j].kind >= 0 && whose(tic[j].who) >= 0) tic[j].kind = -1;
@@ -373,7 +373,7 @@ void poke(int who, int near) {
 	if (zoom < 4200) { eye_x = x; eye_y = y; }
 }
 
-// Uma vez por quadro. flags: 1 star, 2 susto, 4 tocando, 8 fim, 16 solo, 32 canto, 64 lendas (o menu); lamp: clarão no horizonte, 0xRRGGBB
+// Uma vez por quadro. flags: 1 star, 2 susto, 4 tocando, 8 fim, 16 solo, 32 canto, 64 lendas (o menu), 128 solo vocal; lamp: clarão no horizonte, 0xRRGGBB
 void width(int w) { view_w = w < 683 ? 683 : w > 1000 ? 1000 : w; }          // antes de init; sem isso, 16:9
 void init(void) {
 	gfx_upload_pak(pak); scene_reset(0);
@@ -382,8 +382,10 @@ void init(void) {
 	for (int k = 0; k < SACI - NBAND; k++) for (int n = 0; n < kin[k].n; n++) of[kin[k].spr + n] = NBAND + k;
 }
 void draw(int dt, int mult, int beat, int f, int lamp) {
-	SceneState s = {.mult = mult, .beat = beat, .star = f & 1, .scared = f >> 1 & 1, .playing = f >> 2 & 1, .dead = f >> 3 & 1, .solo = f >> 4 & 1, .sing = f >> 5 & 1, .haunt = f >> 6 & 1, .lamp = RGB(lamp >> 16 & 255, lamp >> 8 & 255, lamp & 255)};
+	SceneState s = {.mult = mult, .beat = beat, .star = f & 1, .scared = f >> 1 & 1, .playing = f >> 2 & 1, .dead = f >> 3 & 1, .solo = f >> 4 & 1, .sing = f >> 5 & 1, .haunt = f >> 6 & 1, .lead = f >> 7 & 1, .lamp = RGB(lamp >> 16 & 255, lamp >> 8 & 255, lamp & 255)};
 	int menu = s.haunt && !s.dead;
+	jam = s.solo && (now.front || now.mate >= 0);
+	if (now.front || now.mate >= 0) s.solo = s.lead = 0;
 	if (!menu) { seen = hit.who = -1; want = lum = 0; zoom = 4096; }   // só no menu; na partida, nada disto existe
 	frame_dt = dt;
 	if (hit.who >= 0 && (hit.t += dt) >= hit_len(hit.who)) hit.who = -1;

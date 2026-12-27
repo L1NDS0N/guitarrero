@@ -46,9 +46,10 @@ export function band(bpm, seconds) {
   for (let i = 0; i < n; i++) S.guitarra[i] = Math.tanh(S.guitarra[i] * 3) * 0.28;
   return { S, want };
 }
-/** Guitarra sozinha: um riff de oito batidas que volta três vezes, com acordes seguros no meio, e um solo de semicolcheias que sobe e desce. */
-export function song(bpm) {
-  const beat = 60 / bpm, riff = [[0, 0], [0.5, 0], [0.75, 3], [1, 5], [1.5, 0], [2, 7], [2.5, 5], [3, 3], [3.5, 0], [4, 0], [4.5, 3], [5, 5], [5.5, 6], [6, 5], [6.5, 3], [7, 0], [7.5, 3]], scale = [0, 3, 5, 7, 10, 12, 15, 17], walk = [0, 1, 2, 3, 2, 3, 4, 5, 4, 3, 2, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 4, 5, 6, 5, 4, 3, 2, 1, 2, 1], want = [], form = 'RSRLSR', n = Math.round(SR * (form.length * 8 + 4) * beat), g = new Float32Array(n);
+const END = [[6, 8]];                                       // o fim trocado do riff: um acorde seguro
+/** Guitarra sozinha. R: um riff de oito batidas; P: ele em quintas; A: em quintas, com agudas por cima; V: em quintas, com as duas últimas batidas trocadas; S: acordes seguros; L: solo de semicolcheias que sobe e desce. */
+export function song(bpm, form = 'RSRLSR') {
+  const beat = 60 / bpm, riff = [[0, 0], [0.5, 0], [0.75, 3], [1, 5], [1.5, 0], [2, 7], [2.5, 5], [3, 3], [3.5, 0], [4, 0], [4.5, 3], [5, 5], [5.5, 6], [6, 5], [6.5, 3], [7, 0], [7.5, 3]], scale = [0, 3, 5, 7, 10, 12, 15, 17], walk = [0, 1, 2, 3, 2, 3, 4, 5, 4, 3, 2, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 4, 5, 6, 5, 4, 3, 2, 1, 2, 1], want = [], n = Math.round(SR * (form.length * 8 + 4) * beat), g = new Float32Array(n);
   const saw = (t, len, midi, gain) => {                     // corda com distorção: harmônicos que não somem enquanto a mão segura
     const f = 440 * 2 ** ((midi - 69) / 12), a = Math.round(t * SR), m = Math.round(len * SR);
     for (let i = 0; i < m && a + i < n; i++) { const x = i / SR; let v = 0; for (let k = 1; k <= 12 && f * k < 6000; k++) v += Math.sin(2 * Math.PI * f * k * x) / k * (1 + Math.exp(-x * 25)); g[a + i] += v * gain * Math.min(1, i / 90, (m - i) / 500); }
@@ -56,6 +57,8 @@ export function song(bpm) {
   [...form].forEach((c, k) => {
     const o = 4 + k * 8, put = (q, len, notes, gain) => { for (const m of notes) saw((o + q) * beat, len * beat, m, gain); want.push([(o + q) * beat * 1000, len * beat * 1000, notes, c]); };
     if (c === 'R') riff.forEach(([q, up], i) => put(q, ((riff[i + 1]?.[0] ?? 8) - q) * 0.9, [40 + up], 0.3));
+    if ('PAV'.includes(c)) (c === 'V' ? [...riff.filter(([q]) => q < 6), ...END] : riff).forEach(([q, up], i, all) => put(q, ((all[i + 1]?.[0] ?? 8) - q) * 0.9, [40 + up, 47 + up, 52 + up], 0.18));
+    if (c === 'A') [76, 79, 76, 74].forEach((m, i) => saw((o + 2 + i) * beat, 0.9 * beat, m, 0.45));      // agudas por cima, que não são solo
     if (c === 'S') for (const [q, up] of [[0, 0], [4, 5]]) put(q, 3.8, [40 + up, 47 + up, 52 + up], 0.18);
     if (c === 'L') walk.forEach((d, i) => put(i / 4, 0.24, [64 + scale[d]], 0.3));
   });
@@ -80,6 +83,16 @@ export function check(out) {
     assert.strictEqual(shape(2), shape(0), `riff diferente na volta, dificuldade ${d}`);
     assert.strictEqual(shape(5), shape(0), `riff diferente no fim, dificuldade ${d}`);
   }
+  // Riff em quintas que volta com agudas por cima (não é solo) e com o fim trocado (é variação, e fica como é)
+  const gtr = song(112, 'PSASVSPS'), more = half(gtr.g), none = new Float32Array(more.length), back = listen(more, { guitarra: more, voz: none, bateria: none, baixo: none }, ['guitarra'], 0).guitarra;
+  for (const d of [0, 1, 2, 3]) {
+    const from = k => (4 + k * 8) * gtr.beat * 1000, shape = (k, beats) => back.notes[d].filter(x => x[0] >= from(k) - 60 && x[0] < from(k) + beats * gtr.beat * 1000 - 60).map(x => `${Math.round((x[0] - from(k)) / gtr.beat / 250)}:${x[4]}`).join(' ');
+    assert.strictEqual(shape(2, 8), shape(0, 8), `riff diferente quando há agudas por cima, dificuldade ${d}`);
+    assert.strictEqual(shape(6, 8), shape(0, 8), `riff diferente no fim, dificuldade ${d}`);
+    assert.strictEqual(shape(4, 6), shape(0, 6), `começo do riff diferente quando só o fim muda, dificuldade ${d}`);
+  }
+  const tail = back.notes[3].filter(x => x[0] >= 42 * gtr.beat * 1000 - 60 && x[0] < 44 * gtr.beat * 1000 - 60);
+  assert(tail.length === 1 && tail[0][1] > 500, `o fim trocado é um acorde seguro, e saiu ${JSON.stringify(tail)}`);
   const lick = at_(3, 2), pairs = lick.slice(1).map(([w, x], i) => [Math.sign(w[2][0] - lick[i][0][2][0]), x && lick[i][1] && Math.sign(low(x[4]) - low(lick[i][1][4]))]).filter(([, l]) => l !== undefined), right = pairs.filter(([a, b]) => a === b).length;
   assert(lick.filter(([, x]) => x).length >= 26 && lick.every(([, x]) => !x || !(x[4] & x[4] - 1) && !x[1]), `solo no Difícil: ${lick.map(([, x]) => (x ? `${x[4]}${x[1] ? '~' : ''}` : '-')).join(' ')}`);
   assert(right >= pairs.length * 0.75, `a pista não segue a melodia: ${right} de ${pairs.length}`);

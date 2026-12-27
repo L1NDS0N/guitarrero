@@ -8,7 +8,7 @@ const $ = s => document.querySelector(s), el = (tag, cls, ...kids) => { const e 
 
 export class Conversa {
   papo = new Papo(); #ui; #room = null; #people = 0; #sure = 0; #shut = 0; #said = '';
-  /** ui: { net, opt, store, screen } */
+  /** ui: { net, opt, store, screen, crowd } */
   constructor(ui) {
     this.#ui = ui;
     $('#abrir-papo').onclick = $('#fim-papo').onclick = () => { this.papo.read(); this.#sure = 0; this.#said = ''; $('#papo').showModal(); this.draw(); };
@@ -42,6 +42,8 @@ export class Conversa {
   draw() {
     const p = this.papo, here = this.#ui.screen(), can = !!this.#room && p.on !== null, last = p.bubble(performance.now());
     for (const id of ['#abrir-papo', '#fim-papo']) { $(id).hidden = !can; $(id).textContent = p.label(); }
+    const crowd = this.#ui.crowd();                         // o botão desce com o placar da turma, e as frases abrem por cima dele
+    $('#frases').style.setProperty('--turma', crowd); $('#frases-lista').classList.toggle('turma', crowd > 0);
     $('#frases').hidden = !(can && p.on && p.others && here === 'jogo'); if ($('#frases').hidden) this.#quick(false);
     $('#balao').hidden = !last || !['sala', 'jogo', 'fim', 'carregando'].includes(here);
     if (last) { perfil.wear($('#balao-rosto'), last.pic); $('#balao-texto').textContent = `${last.name}: ${last.text}`; }

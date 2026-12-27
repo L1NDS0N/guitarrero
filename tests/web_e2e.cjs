@@ -949,6 +949,7 @@ const cases = {
     await a.getByRole('button', { name: /^Tirar (?!Primeira)/ }).click();
     await a.selectOption('#bloco-qual', { label: 'Segunda' }); await a.click('#bloco-por');
     await a.waitForFunction(() => document.querySelectorAll('#bloco-lista li').length === 2);
+    await b.locator('#receber').waitFor(); await shot(b, 'receber-varias'); await b.click('#receber-nao');
     await b.click('#abrir-bloco');
     await b.waitForFunction(() => /Faltam 2 músicas, \d,\d MB/.test(document.querySelector('#bloco-falta p').textContent));
     assert.deepStrictEqual(await b.evaluate(() => { const k = guitarrero.block; return [k.files.size, k.parts.size, k.share.jobs.size]; }), [0, 0, 0]);       // nada anda antes do sim, mesmo com os aparelhos já ligados
@@ -999,7 +1000,11 @@ const cases = {
     await a.click('#fechar-bloco');                        // desistiu: nada muda
     await a.waitForFunction(v => document.querySelector('#sala-musica').value === v, first);
     await a.selectOption('#sala-musica', { label: 'Minha' }); await a.click('#bloco-sim');
+    await b.locator('#receber').waitFor(); await shot(b, 'receber');       // a pergunta abre sozinha, uma vez
+    assert.match(await b.textContent('#receber'), /Receber a música\?\s*Minha\s*Zeca quer tocar com você. São \d,\d MB/);
+    await b.click('#receber-nao');
     await b.waitForFunction(() => /^Receber a música, \d,\d MB$/.test(document.querySelector('#sala-pronto').textContent));
+    assert(!await b.locator('#receber').isVisible(), 'não insiste');
     assert(await a.evaluate(() => !document.querySelector('#bloco').open && document.querySelector('#sala-musica').selectedOptions[0].textContent === 'Minha' && !document.querySelector('#sala-musica').disabled));
     await shot(b, 'sala-receber');
     await b.click('#sala-pronto');
@@ -1015,6 +1020,31 @@ const cases = {
     assert.deepStrictEqual(await Promise.all([a, b].map(p => p.evaluate(() => [guitarrero.match.diff, guitarrero.play.notes.length]))).then(l => [l[0][0], l[0][1] === l[1][1]]), [2, true]);
     assert.deepStrictEqual([...a.errors, ...b.errors], []);
     return [a, 'música própria escolhida na sala, recebida pelo botão principal, e os dois no Difícil'];
+  },
+  async 'sempre receber'() {                               // pergunta uma vez, a escolha fica guardada, e a próxima música vem sem nenhum toque
+    const a = await open('?auto'), b = await open('?auto'), raw = fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3'));
+    await a.getByRole('button', { name: 'Minhas Músicas' }).click();
+    await a.setInputFiles('#estudio-arquivos', [{ name: 'Trio - Minha.mp3', mimeType: 'audio/mpeg', buffer: raw.subarray(0, Math.floor(raw.length * 0.4)) }]);
+    await a.click('#estudio-instrumentos [type=submit]');
+    await a.waitForFunction(() => /pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
+    await a.click('#fechar-estudio'); await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
+    await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await a.selectOption('#sala-musica', { label: 'Minha' }); await a.click('#bloco-sim');
+    const code = await a.textContent('#sala-codigo'), enter = async (p, name) => { await p.click('#abrir-dupla'); await p.fill('#apelido', name); await p.fill('#codigo', code); await p.getByRole('button', { name: 'Entrar' }).click(); };
+    await enter(b, 'Maria'); await b.locator('#receber').waitFor();
+    await b.click('#receber-sempre');
+    assert.strictEqual(await b.evaluate(() => JSON.parse(localStorage.guitarrero).take), true);
+    assert.strictEqual(await b.getAttribute('[data-opt=take]', 'aria-checked'), 'true');
+    await b.waitForFunction(() => guitarrero.block.local.size === 1, null, { timeout: 20000 });
+    await a.waitForFunction(() => /\(pronta\)/.test(document.querySelector('#sala-bloco').textContent));
+    await b.click('#sala-sair'); await a.waitForFunction(() => /Esperando|código/i.test(document.querySelector('#sala-gente').textContent));
+    const c = await open('?auto', { kept: { ...SEEN, take: true } });
+    await c.evaluate(() => { new MutationObserver(() => { if (document.querySelector('#receber').open) window.asked = true; }).observe(document.querySelector('#receber'), { attributes: true }); });
+    await enter(c, 'Bia');
+    await c.waitForFunction(() => guitarrero.block.local.size === 1, null, { timeout: 20000 });
+    assert(!await c.evaluate(() => window.asked), 'perguntou mesmo assim');
+    assert.deepStrictEqual([...b.errors, ...c.errors], []);
+    return [a, 'a escolha fica guardada e a música seguinte vem sem toque'];
   },
   async gravacao() {                                       // a mesma música de outro arquivo, que começa antes: vêm só as notas
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]), raw = fs.readFileSync(path.join(SONGS, 'songs/coco-do-lobisomem.mp3')), part = (x, y) => raw.subarray(Math.floor(raw.length * x), Math.floor(raw.length * y));
@@ -1182,6 +1212,43 @@ const cases = {
     assert.match(await a.textContent('#fim-titulo'), /Você venceu/); assert.match(await b.textContent('#fim-titulo'), /Zeca venceu/);
     assert.deepStrictEqual(b.errors, []);
     return [a, 'três feitiços chegam; quem não toca perde'];
+  },
+  async turma() {                                           // sala de oito: uma tela e sete pessoas só na conversa
+    const a = await open('?auto'), WebSocket = require(path.join(ROOT, 'server/node_modules/ws')), all = [];
+    await a.click('#abrir-duelo'); await a.fill('#apelido', 'Zeca'); await a.click('#criar'); await a.waitForFunction(() => guitarrero.screen === 'sala');
+    const url = await a.evaluate(() => guitarrero.net.url), room = await a.textContent('#sala-codigo');
+    assert.deepStrictEqual(await a.locator('#sala-quantos button').allTextContents(), ['2', '3', '4', '6', '8']);
+    await a.locator('#sala-quantos').getByRole('button', { name: '8' }).click(); await a.waitForFunction(() => /Faltam 7/.test(document.querySelector('#sala-gente').textContent));
+    assert(!await a.isVisible('#abrir-voz') && !await a.isVisible('#abrir-bloco'), 'sem ligação direta'); await a.selectOption('#sala-musica', { label: 'Coco do Lobisomem' });
+    for (let i = 1; i < 8; i++) {
+      const ws = new WebSocket(url), say = m => ws.readyState === 1 && ws.send(JSON.stringify(m)), one = { ws, say, load: null, crowd: 0 };
+      ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'load') { one.load = m; say({ t: 'loaded' }); } if (m.t === 'crowd') one.crowd++; if (m.t === 'hurt') one.hurt = m.name; });
+      await new Promise(ok => ws.once('open', ok)); all.push(one);
+      say({ t: 'join', name: i > 5 ? 'Bia' : `Pessoa ${i}`, room, v: 3, pic: ['saci', 'iara', 'cuca'][i % 3] });
+      await a.waitForFunction(n => document.querySelectorAll('#sala-gente .rosto').length === n, i + 1);
+      if (i < 7) say({ t: 'ready', on: true });
+    }
+    await a.waitForFunction(() => document.querySelectorAll('#sala-gente .pronto').length === 6); await shot(a, 'turma-sala');
+    all[6].say({ t: 'ready', on: true }); await a.click('#sala-pronto');
+    await a.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    let k = 0; const beat = setInterval(() => { k++; all.forEach((o, i) => o.say({ t: 'state', score: 150 * (i + 1) * k, combo: 2, mult: 2, rock: 500, swing: 0 })); }, 200);
+    try {
+      await at(a, 5000);
+      all[0].say({ t: 'leave' }); all[1].say({ t: 'end', score: 150, hits: 3, misses: 2, best: 3, failed: true });
+      await a.evaluate(() => guitarrero.net.send({ t: 'cast', power: 'breu' })); await a.waitForTimeout(700); await shot(a, 'turma-duelo');
+      all[4].say({ t: 'papo-on', on: true }); await a.waitForFunction(() => document.querySelector('#frases').checkVisibility()); all[4].say({ t: 'papo', text: 'Segura essa parte!' }); await a.waitForFunction(() => document.querySelector('#balao').checkVisibility());
+      const low = await a.evaluate(() => { const u = Math.min(innerHeight / 360, innerWidth / 640), box = document.querySelector('#frases').getBoundingClientRect(); return [box.top - (innerHeight / 2 + (8 * 14.5 + 3 - 59) * u), innerHeight - box.bottom]; });
+      assert(low[0] >= 0 && low[1] >= 0, `o botão das frases fica embaixo do placar da turma: ${low}`); await shot(a, 'turma-conversa'); await a.click('#frases'); await shot(a, 'turma-frases'); await a.click('#frases');
+      assert.strictEqual(all[6].hurt, 'Zeca', 'o feitiço pega quem está na frente'); assert(all.slice(0, 6).every(o => !o.hurt));
+      assert.strictEqual(await a.evaluate(() => guitarrero.screen), 'jogo', 'saiu uma, apagou outra, e a partida segue');
+    } finally { clearInterval(beat); }
+    for (const o of all.slice(2)) o.say({ t: 'end', score: 150, hits: 3, misses: 2, best: 3, failed: true });
+    await a.waitForFunction(() => guitarrero.screen === 'fim' && /Você venceu/.test(document.querySelector('#fim-titulo').textContent)); await shot(a, 'turma-fim');
+    const rows = await a.locator('#fim-dupla tr').allTextContents();
+    assert.strictEqual(rows.length, 8); assert.match(rows[0], /1ºZeca/); assert.match(rows[7], /Pessoa 1.*saiu/); assert(rows.some(r => /Bia 2/.test(r)));
+    for (const o of all) o.ws.close();
+    assert.deepStrictEqual(a.errors, []);
+    return [a, 'oito na mesma partida: uma mensagem de placar para todos, saída no meio e colocação'];
   },
   async cordas() {                                          // vibra no acerto, afrouxa no erro, arrebenta depois de uma sequência grande
     const p = await open('?auto');

@@ -316,3 +316,21 @@ test('chat da sala entre contas: a denúncia bloqueia, e o perfil denunciado lev
   b.say({ t: 'papo', text: 'ainda me ouve?' }); await a.calm(); assert(!a.box.some(x => x.t === 'papo'), 'bloqueado não chega');
   await bye(a, b);
 });
+
+test('sala de mais gente: quem se bloqueou não a vê na lista nem entra por ela; a conversa vai para todos, e o desafio continua de dois', async () => {
+  const a = await person('Ana'), b = await person('Bento'), c = await person('Cida');
+  a.say({ t: 'create', v: 3, name: 'Ana', open: true }); await a.get('room'); a.say({ t: 'set', size: 4 }); await a.get('room', m => m.size === 4);
+  c.say({ t: 'rooms' }); const [{ id }] = (await c.get('rooms')).list;
+  b.say({ t: 'join', v: 3, name: 'Bento', id }); await b.get('room', m => m.players.length === 2);
+  c.say({ t: 'block', id: b.id, on: true }); await c.get('friends', m => m.blocked.length === 1);
+  await new Promise(ok => setTimeout(ok, 940)); c.say({ t: 'rooms' }); assert.deepStrictEqual((await c.get('rooms')).list, [], 'basta uma das pessoas de dentro');
+  c.say({ t: 'join', v: 3, name: 'Cida', id }); assert.strictEqual((await c.get('err')).code, 'foi');
+  c.say({ t: 'block', id: b.id, on: false }); await c.get('friends', m => m.blocked.length === 0);
+  c.say({ t: 'join', v: 3, name: 'Cida', id }); await c.get('room', m => m.players.length === 3);
+  for (const s of [a, b, c]) s.say({ t: 'papo-on', on: true }); await a.get('papo-on', m => m.others === 2);
+  a.say({ t: 'papo', text: 'oi, turma' }); for (const s of [b, c]) assert.strictEqual((await s.get('papo', m => !m.me)).text, 'oi, turma');
+  for (const s of [a, b, c]) s.say({ t: 'leave' }); await b.calm();
+  await duel(a, b); a.say({ t: 'end', score: 0, hits: 0, misses: 9, best: 0, failed: true }); b.say({ t: 'end', score: 0, hits: 0, misses: 9, best: 0, failed: true });
+  assert.deepStrictEqual((await a.get('room', m => m.phase === 'sala' && m.mode === 'desafio')).sizes, [2]); a.say({ t: 'set', size: 4 }); await a.calm(); assert.strictEqual([...srv.rooms.all.values()].find(r => r.mode === 'desafio').size, 2);
+  await bye(a, b, c);
+});

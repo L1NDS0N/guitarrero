@@ -75,7 +75,7 @@ final class Game implements Rules.Events {
     boolean tall() { return sh > sw; }
     private boolean pins() { return tall() || onPins && !usePad && !byHand; }
     /** Mede a esteira para n pistas. */
-    private void fit(int n) { board.pins = pins(); board.size(sw, sh, n); }
+    private void fit(int n) { board.pins = pins(); board.size(sw, sh, n); if (screen != Screen.TRAIN && rules != null && rules.kit) board.drums(); }
     volatile Screen screen = Screen.MENU;
     volatile Rules rules;
     volatile Library.Chart chart;
@@ -236,6 +236,7 @@ final class Game implements Rules.Events {
         diff = num("diff", 1, 3); lanes = Math.max(2, num("lanes", 4, 6)); speed = num("speed", 0, 2);
         view = num("rival", Rival.COMPACT, Rival.OFF);
         yard.place = num("place", 0, Yard.PLACES.length - 1);
+        kitOn = num("kit", 1, 1) > 0;
     }
 
     /* ---------------------------------------------- meu progresso */
@@ -471,7 +472,7 @@ final class Game implements Rules.Events {
         for (int l = 0; screen == Screen.EDITOR && l < lanes; l++) if (PAD[Board.idx(lanes)][l] == button) editor.rec.press(l, down);
         if (onBoard() && padHeld != old) {
             int n = nowLanes(), m = 0;
-            int[] map = PAD[Board.idx(n)];
+            int[] map = padMap(n);
             for (int l = 0; l < n; l++) if (map[l] == button) m |= 1 << l;
             edge(down ? m : 0);
         }
@@ -512,14 +513,33 @@ final class Game implements Rules.Events {
         prevHeld = h;
     }
     private synchronized void clearInput() { sticks.clear(); fingers.clear(); taps.clear(); keys.clear(); edges.clear(); prevHeld = held(); }
-    private int nowLanes() { return screen == Screen.TRAIN ? 4 : set() ? mLanes : byHand && hand.signs ? Libras.KEYS.length : lanes; }
+    private int nowLanes() { return screen == Screen.TRAIN ? 4 : set() ? mLanes : byHand && hand.signs ? Libras.KEYS.length : kit() ? Kit.LANES : lanes; }
+    private int[] padMap(int n) { return screen != Screen.TRAIN && kit() ? Kit.PAD : PAD[Board.idx(n)]; }
+
+    /* esteira de bateria (Kit): só para quem toca bateria sozinho */
+    private boolean kitOn;
+    private int kitFrom;                                    // as cordas de quando se saiu dela: a volta passa por todas e chega nela de novo
+    private static boolean drums(Library.Song s) { return s != null && s.playing().equals("bateria"); }
+    private boolean kit(Library.Song s) { return kitOn && drums(s) && !byHand && !singing && !hand.on && trial == null && !set(); }
+    private boolean kit() { return kit(song); }
+    private void nextLanes() {
+        if (kit()) { kitFrom = lanes; set("kit", 0); kitOn = false; return; }
+        if (kitFrom == 0) kitFrom = lanes;
+        int i = 0;
+        while (Rules.LANES[i] != lanes) i++;
+        set("lanes", lanes = Rules.LANES[(i + 1) % Rules.LANES.length]);
+        fit(lanes);
+        if (drums(song) && !hand.on && lanes == kitFrom) { set("kit", 1); kitOn = true; }
+    }
+    /** As notas da música para a partida de agora. */
+    private Rules.Note[] notes(Library.Chart c, int d) throws JSONException { return kit() ? Kit.notes(c.notes, d) : c.notes(d, nowLanes()); }
     /** Posição na música; negativa enquanto a sala espera a largada. */
     private double pos() { return screen == Screen.TRAIN && intro.lesson != null ? intro.lesson.now + offset : startAt != 0 ? frameT - startAt : snd.position(); }
     private int held() {
         int m = 0;
         for (float[] f : fingers.values()) m |= (int) f[0];
         int n = nowLanes();
-        int[] map = PAD[Board.idx(n)];
+        int[] map = padMap(n);
         for (int l = 0; l < n; l++) if ((padHeld >> map[l] & 1) != 0) m |= 1 << l;
         return m | lanesOf(colorHeld);
     }
@@ -560,7 +580,7 @@ final class Game implements Rules.Events {
         Thread t = new Thread(() -> {
             try {
                 Library.Chart c = lib.chart(s);
-                Rules.Note[] notes = voice ? Sing.sheet(c.melody, c.beats, c.bar) : c.notes(d, n);
+                Rules.Note[] notes = voice ? Sing.sheet(c.melody, c.beats, c.bar) : notes(c, d);
                 File f = lib.audio(s, v -> { if (me == job) progress = v; return me == job; });
                 if (me != job) return;
                 snd.load(s.bundled, f, s.silence);
@@ -615,14 +635,16 @@ final class Game implements Rules.Events {
         if (singing) canto.play(chart, d);
         else if (signs) notes = Libras.signChart(notes, chart.beats, chart.bar, diff, hand.known());
         else if (byHand) Thumbs.air(notes, n, diff);
+        else if (kit()) { if (!usePad) Kit.hands(notes); }
         else if (!usePad) Thumbs.fit(notes, n, set() ? mDiff : diff, thumbs, pulls, pins());
-        if (!singing && !byHand && !usePad && thumbs && (set() ? mDiff : diff) > 1) { Moons.orbit(notes, chart.beats, chart.bar, n); Thumbs.glides(notes, n); Thumbs.ties(notes, n); }
+        if (!singing && !byHand && !kit() && !usePad && thumbs && (set() ? mDiff : diff) > 1) { Moons.orbit(notes, chart.beats, chart.bar, n); Thumbs.glides(notes, n); Thumbs.ties(notes, n); }
         rules = new Rules(notes, set() ? mDiff : diff, n, auto && !singing, match ? mMode : null, this);
+        rules.kit = kit();
         if (signs) rules.late = Libras.LATE;
         board.letters = signs ? Libras.KEYS : null;
         if (match) { stands.start(rules, matchOff, !usePad, thumbs, pulls, pins()); meet(n); } else { board.mate = null; board.duo = null; }
         showLyrics();
-        board.moons = new Moons(singing ? new Rules.Note[0] : notes, chart.beats, chart.bar, n);
+        board.moons = new Moons(singing || rules.kit ? new Rules.Note[0] : notes, chart.beats, chart.bar, n);
         board.moonView.calm = calm;
         board.moves = new Moves(board.moons, chart.beats, chart.bar, n, set() ? mDiff : diff);
         fit(n);
@@ -695,7 +717,7 @@ final class Game implements Rules.Events {
         aim(false, this::fresh);
     }
     /** As cordas só se sabem agora: na espera pela câmera a pessoa pode desistir da mão, e Libras usa seis. */
-    private void fresh() { try { play(singing ? Sing.sheet(chart.melody, chart.beats, chart.bar) : chart.notes(diff, nowLanes())); } catch (JSONException e) { menu(); } }
+    private void fresh() { try { play(singing ? Sing.sheet(chart.melody, chart.beats, chart.bar) : notes(chart, diff)); } catch (JSONException e) { menu(); } }
     /** Com a mão, espera a câmera; quase sempre ela já está ligada, e passa num instante. */
     private void aim(boolean back, Runnable go) {
         if (!byHand && !singing) { go.run(); return; }
@@ -755,11 +777,11 @@ final class Game implements Rules.Events {
     }
     private String sungKey(Library.Song s) { return "best2/" + s.id + "/" + diff + "/voz"; }
     long sung(Library.Song s) { return Long.parseLong(host.load(sungKey(s), "0 0").split(" ")[0]); }
-    private String bestKey(Library.Song s) { return singing ? sungKey(s) : "best2/" + s.map() + "/" + diff + "/" + lanes + (!byHand ? "" : hand.signs ? "/libras" : "/mao"); }
+    private String bestKey(Library.Song s) { return singing ? sungKey(s) : kit(s) ? "best2/" + s.map() + "/" + diff + "/" + Kit.LANES + "/pecas" : "best2/" + s.map() + "/" + diff + "/" + lanes + (!byHand ? "" : hand.signs ? "/libras" : "/mao"); }
     /** Pontos e estrelas. Do recorde da regra antiga (multiplicador até 4x) valem só as estrelas: os pontos não se comparam. */
     private String[] best(Library.Song s) {
         String now = host.load(bestKey(s), "");
-        return now.isEmpty() ? new String[] {"0", byHand || singing ? "0" : host.load("best/" + s.map() + "/" + diff + "/" + lanes, "0 0").split(" ")[1]} : now.split(" ");
+        return now.isEmpty() ? new String[] {"0", byHand || singing || kit(s) ? "0" : host.load("best/" + s.map() + "/" + diff + "/" + lanes, "0 0").split(" ")[1]} : now.split(" ");
     }
 
     private JSONObject result() { return Online.msg("score", "name", name, "score", rules.score, "hits", rules.hits, "misses", rules.misses, "best", rules.best, "failed", rules.failed()); }
@@ -798,7 +820,7 @@ final class Game implements Rules.Events {
         }
         if (attempt != null) { attemptEnd(); return; }
         if (!rules.failed() && ranked() && begun.equals(song.part)) net.send(result());
-        records.solo(rules, song, chart, auto || byHand || singing);      // com a mão o recorde é à parte, e a lista é das notas de sempre
+        records.solo(rules, song, chart, auto || byHand || singing || rules.kit);      // com a mão ou nas peças o recorde é à parte, e a lista é das notas de sempre
         String[] old = best(song);
         record = !rules.failed() && !auto && rules.score > (was = Long.parseLong(old[0]));
         ended = true;
@@ -1290,7 +1312,7 @@ final class Game implements Rules.Events {
         for (int i = 1; i < 5; i++) cx[i] = cx[i - 1] + cw[i - 1] + 3;
         if (many) chip(Studio.name(song.playing()), x, by, cw[0], () -> nextPart(song));
         chip(lib.difficulties[diff], x + cx[1], by, cw[1], () -> set("diff", diff = (diff + 1) % 4));
-        chip(lanes + " cordas", x + cx[2], by, cw[2], () -> { int i = 0; while (Rules.LANES[i] != lanes) i++; set("lanes", lanes = Rules.LANES[(i + 1) % Rules.LANES.length]); fit(lanes); });
+        chip(kit() ? "Peças" : lanes + " cordas", x + cx[2], by, cw[2], this::nextLanes);
         chip(SPEED_NAME[speed], x + cx[3], by, cw[3], () -> set("speed", speed = (speed + 1) % 3));
         chip(tab.isEmpty() ? "Todas" : lib.categories.get(tab), x + cx[4], by, cw[4], () -> {
             int i = tabs.indexOf(tab) + 1;
@@ -1745,7 +1767,7 @@ final class Game implements Rules.Events {
     /* ---------------------------------------------- on-line: as mesmas mensagens de web/js/main.js */
 
     @Override public void cast(String power) { net.send(Online.msg("cast", "power", power)); snd.fx("starpower", 1.3f, 0.6f); say("Lá vai feitiço!"); }
-    private boolean ranked() { return !byHand && !singing && net != null && net.open() && !name.isEmpty() && song.root == null && !lan && (!auto || net.local); }
+    private boolean ranked() { return !byHand && !kit() && !singing && net != null && net.open() && !name.isEmpty() && song.root == null && !lan && (!auto || net.local); }
 
     void close() { disc.halt(); if (tuner != null) { tuner.shut(); canto.shut(); } if (cloud != null) cloud.close(); hang(); closeLan(); if (wan != null) wan.close(); }
 

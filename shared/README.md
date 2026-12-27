@@ -36,6 +36,7 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 - `duração` em ms, 0 para nota curta
 - `marcas`: 1 HO-PO, 2 faz parte de uma frase de Star Power, 4 última nota da frase
 - `m2`, `m4`, `m5` e `m6`: máscara de trilhas para 2, 4, 5 e 6 trilhas; o bit 0 é a trilha da esquerda
+- na bateria, `m5` diz a peça: 1 bumbo, 2 caixa, 4 chimbal, 8 tambor e 16 prato; a esteira dela usa a do Expert (`kit.js`)
 - a de 3 trilhas não é guardada: sai da de 5 na hora de tocar, com o mesmo desenho da melodia (`masks` em `game.js`, `three` em `Rules.java`)
 
 ### Instrumentos

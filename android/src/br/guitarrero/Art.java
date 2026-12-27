@@ -162,6 +162,14 @@ final class Art {
         }
     }
     Bitmap moons;                                           // luas do manche: tools/moons.py, quatro quadros quadrados
+    Bitmap drums;                                           // peças da bateria: tools/drums.py
+    /** Um pedaço de uma folha à parte, nas medidas dela na web; k: quanto a daqui é menor. */
+    void part(Bitmap b, float k, int x, int y, int w, int h, float dx, float dy, float dw, float dh, int alpha) {
+        row.set(Math.round(x * k), Math.round(y * k), Math.round((x + w) * k), Math.round((y + h) * k));
+        dst.set(dx, dy, dx + dw, dy + dh);
+        img.setAlpha(alpha);
+        c.drawBitmap(b, row, dst, img);
+    }
     Bitmap pictures;                                        // os desenhos de Opções: tools/opcoes_art.py, um embaixo do outro
     void picture(int i, int n, float x, float y, float w, float h) {
         int s = pictures.getHeight() / n;

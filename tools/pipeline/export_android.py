@@ -63,6 +63,7 @@ def main(out):
     faces = Image.open(WEB / "assets/retratos.webp").convert("RGBA")
     faces.resize((faces.width * 3 // 4, faces.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "retratos.webp", quality=74, alpha_quality=60, method=6)
     Image.open(WEB / "assets/luas.webp").resize((768, 192), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=80, alpha_quality=80, method=6)
+    Image.open(WEB / "assets/bateria.webp").resize((960, 768), Image.Resampling.LANCZOS).save(a / "bateria.webp", quality=80, alpha_quality=80, method=6)
     art = Image.open(WEB / "assets/opcoes.webp")
     art.resize((art.width * 3 // 4, art.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "opcoes.webp", quality=72, method=6)
     keeps = Image.open(WEB / "assets/vida.webp").convert("RGBA")

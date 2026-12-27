@@ -505,6 +505,23 @@ const cases = {
     assert(s.hits >= 8 && s.misses === 0, JSON.stringify(s));
     return [p, `${s.hits} notas com L1 e R1, sem erro`];
   },
+  async bateria() {                                         // só a bateria abre a esteira de peças; o botão das cordas leva à comum e volta sem mudar nada; uma tecla por peça e recorde à parte
+    const { chart } = await import('./kit_test.mjs'), id = 'coco-do-lobisomem', cat = JSON.parse(fs.readFileSync(path.join(SONGS, 'catalog.json'))), own = JSON.parse(fs.readFileSync(path.join(SONGS, `charts/${id}.json`)));
+    cat.songs.find(s => s.id === id).parts.bateria = { notes: chart.notes.map(l => l.length) }; own.parts.bateria = { notes: chart.notes };
+    const p = await open('?auto', { viewport: { width: 780, height: 360 }, before: async q => { await q.route('**/data/catalog.json', r => r.fulfill({ json: cat })); await q.route(`**/charts/${id}.json`, r => r.fulfill({ json: own })); } });
+    await song(p, 'Coco do Lobisomem'); assert.match(await p.textContent('#op-lanes'), /5 cordas/);
+    await pick(p, '#op-part', 'Bateria'); assert.match(await p.textContent('#op-lanes'), /Peças/);
+    for (const n of [5, 6, 2, 3, 4]) { await p.click('#op-lanes'); assert.match(await p.textContent('#op-lanes'), new RegExp(`${n} cordas`)); }
+    await p.click('#op-lanes'); assert.match(await p.textContent('#op-lanes'), /Peças/); await shot(p, 'bateria-lista');
+    assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.guitarrero).lanes), 5, 'as cordas dos outros instrumentos ficam como estavam');
+    await pick(p, '#op-diff', 'Difícil'); await p.click('#tocar'); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    await at(p, 4500); await shot(p, 'bateria-comeco'); await at(p, 19000); await shot(p, 'bateria');
+    const s = await stat(p); assert(await p.evaluate(() => guitarrero.play.kit && guitarrero.play.lanes === 5 && !guitarrero.moons.list.length)); assert(s.misses === 0 && s.hits > 50, JSON.stringify(s));
+    await p.evaluate(() => { guitarrero.play.auto = false; });
+    for (const [l, k] of ['KeyB', 'KeyD', 'KeyF', 'KeyJ', 'KeyK'].entries()) { await p.keyboard.down(k); await p.waitForFunction(l => guitarrero.play.held === 1 << l, l, { timeout: 3000 }); await p.keyboard.up(k); }
+    assert(p.urls.some(u => /bateria\.webp$/.test(u)), 'desenho das peças');
+    return [p, `${s.hits} notas nas peças, sem erro`];
+  },
   async luas() {                                            // controle de manche: meia-lua com meio giro, a que passa não custa nada, e para cima no giro não é Star Power
     (await import('./moons_test.mjs')).check();
     (await import('./thumbs_test.mjs')).check();

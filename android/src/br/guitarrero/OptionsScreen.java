@@ -14,7 +14,7 @@ final class OptionsScreen {
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm"},
         {"Som", "buzz", "hum", "silent", "wide", "tuner"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
-        {"Controle", "pads", "shake", "hand"},
+        {"Controle", "pads", "moves", "shake", "hand"},
         {"Aparelho", "cloud", "space"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
@@ -68,6 +68,7 @@ final class OptionsScreen {
     private boolean ready(String k) {
         switch (k) {
             case "rival": case "vroom": case "take": case "memes": case "memeOut": return g.rooms();
+            case "moves": return g.stickInUse();
             case "rever": case "space": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;
             case "hand": return g.fromMenu() && g.hand.able;

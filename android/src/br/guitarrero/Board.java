@@ -37,9 +37,11 @@ final class Board {
     private Chords chords = Chords.NONE;
     Moons moons;                                            // luas do manche, só desta partida
     final MoonView moonView;
+    Moves moves;                                            // manobras do manche, só desta partida
+    final MoveView moveView;
     private final float[] plank = new float[180];
 
-    Board(Art a) { this.a = a; cords = new Cords(a); ember = new Ember(a); hud = new Hud(a); moonView = new MoonView(a); }
+    Board(Art a) { this.a = a; cords = new Cords(a); ember = new Ember(a); hud = new Hud(a); moonView = new MoonView(a); moveView = new MoveView(a, ember, moonView); }
 
     static int idx(int lanes) { return lanes - 2; }
     void reset() { scroll = lastNow = 0; msgAt = -9999; beat = 0; hud.reset(); }
@@ -288,13 +290,14 @@ final class Board {
             float z = zAt((o.ms - now) / appr), al = Math.min(1, (zFar - z) * 1.6f);
             if (z > zFar) continue;
             boolean dead = o.st == 2, sp = (o.flags & Rules.SP) != 0;
+            Moves.Move move = dead || moves == null || moves.notes != p.notes ? null : moves.of(o);
             for (int l = 0; l < n; l++) if ((o.mask >> l & 1) != 0) {
                 boolean hopo = (o.flags & Rules.HOPO) != 0 || o.tie == Thumbs.HAMMER || o.to != null && o.to.tie == Thumbs.PULL && (o.to.mask >> l & 1) != 0;
                 float mid = (l - (n - 1) / 2f) * lw;
                 int col = dead ? 0x5a5458 : p.spOn ? 0x5ad2ff : COLOR[pick[l]];
                 if (o.sus > 0 && (dead || o.to == null)) {
                     float ze = Math.min(zFar, zAt((o.ms + o.sus - now) / appr)), za = Math.max(zNear, z);
-                    if (ze > za) ribbon(mid, za, ze, col, 0.9f);
+                    if (ze > za) if (move != null) moveView.tail(move, l, cx, mid, z, zAt((o.ms + o.sus - now) / appr), za, ze, col, 0.9f); else ribbon(mid, za, ze, col, 0.9f);
                 }
                 if (z < zNear) continue;
                 float w = lw * PIN / z, x = cx + mid / z + (p.susto > 0 ? (float) Math.sin(now / 45 + i * 2) * 8 / z : 0), y = yAt(z) + (p.susto > 0 ? (float) Math.cos(now / 38 + i) * 5 / z : 0);
@@ -302,6 +305,7 @@ final class Board {
                 int moon = dead || moons == null || moons.notes != p.notes ? 0 : moons.of(o);
                 if (moon > 0) moonView.note(moon, x, y, w, now, col, p.spOn, al);
                 else pin(p.spOn ? hopo ? "HOPO_SP" : "GEM_SP" + pick[l] : (sp ? "STARGEM" : hopo ? "HOPO" : "GEM") + pick[l], x, y, w, dead ? 0.35f : al);
+                if (move != null) moveView.note(move, l, x, y, w, now, p.spOn, still, al);
                 int s = Thumbs.side(l, n);
                 if (!dead && o.pull != null && o.pull[s] != 0) point(x, y - w * (Thumbs.dy(o.pull[s]) != 0 ? 0.66f : 0.56f), w * 0.31f, o.pull[s], s, now, p.spOn, still, z < 3, al);
             }
@@ -329,6 +333,7 @@ final class Board {
         }
         gone(p, n, lw, pick, now);
         if (moons != null && moons.notes == p.notes) moonView.draw(moons, now, cx, half, n, p.spOn);
+        if (moves != null && moves.notes == p.notes) moveView.draw(moves, now, cx, half, p.spOn, still);
         for (int l = 0; l < n; l++) if (p.flame[l] > 0) fire(p, l, lw, pick[l], cx + (l - (n - 1) / 2f) * lw, now);
     }
 

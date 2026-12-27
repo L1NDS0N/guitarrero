@@ -12,7 +12,7 @@ final class Clean {
     static final String APK = "guitarrero.apk";
     /** As opções de fábrica. Nome, rosto, recordes, dicas e mapas de controle não são opção. */
     static final String[][] BASE = {{"diff", "1"}, {"lanes", "4"}, {"take", "0"}, {"rival", "0"}, {"speed", "0"}, {"offset", "0"}, {"lyrics", "1"}, {"silent", "0"}, {"bar", "1"}, {"chords", "1"}, {"tint", "1"}, {"strings", "1"}, {"split", "1"}, {"pulls", "0"},
-        {"calm", "0"}, {"shake", "2"}, {"buzz", "1"}, {"hum", "1"}, {"wide", "1"}, {"vroom", "1"}, {"vfx", "normal"}, {"vlevel", "-45"}, {"vvol", "100"}, {"vmute", "0"}, {"vduck", "0"}, {"vclean", "1"}, {"memes", "1"}, {"memeOut", "1"}, {"memeOk", "0"}, {"memeVol", "70"}};
+        {"calm", "0"}, {"shake", "2"}, {"buzz", "1"}, {"hum", "1"}, {"wide", "1"}, {"moves", "1"}, {"vroom", "1"}, {"vfx", "normal"}, {"vlevel", "-45"}, {"vvol", "100"}, {"vmute", "0"}, {"vduck", "0"}, {"vclean", "1"}, {"memes", "1"}, {"memeOut", "1"}, {"memeOk", "0"}, {"memeVol", "70"}};
     private static final Pattern BLOCK = Pattern.compile("[an][0-9a-f]{64}(\\.parte|\\.json)?"), NET = Pattern.compile("(voz|bateria|baixo|guitarra|teclado)\\.[0-9a-f]{12}"),
         HALF = Pattern.compile(NET + "\\.novo"), LYRICS = Pattern.compile("letra-[A-Za-z0-9_-]+\\.lrc"), RECORD = Pattern.compile("best2?/.+"), RECEIVED = Pattern.compile("sala\\|[0-9a-f]{64}");
     private Clean() { }

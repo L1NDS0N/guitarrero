@@ -19,8 +19,8 @@ export function cleanChart(o, card) {
   const note = n => Array.isArray(n) && n.length === 7 && int(n[1], 0, 60000) && int(n[2], 0, 9999) && [2, 4, 5, 6].every((l, i) => int(n[3 + i], 1, (1 << l) - 1));
   for (let d = 0; d < 4; d++) if (!Array.isArray(o.notes[d]) || o.notes[d].length !== card.notes[d] || !o.notes[d].every(note) || !up(o.notes[d], 9999, n => n[0])) return null;
   const chords = up(o.chords, 3000, c => c?.[0]) && o.chords.every(c => c.length === 2 && typeof c[1] === 'string' && /^(N\.C\.|[A-G][\w#+()/.-]{0,11})$/.test(c[1])) ? o.chords : [];
-  const spans = l => Array.isArray(l) && l.length <= 200 && l.every(s => Array.isArray(s) && s.length === 2 && s.every(v => int(v, 0, card.ms + 5000)));
-  return { v: 1, id: card.id, beats: o.beats, bars: o.bars, solos: spans(o.solos) ? o.solos : [], ...spans(o.vocals) && { vocals: o.vocals }, notes: o.notes, chords };
+  const spans = (l, max = 200) => Array.isArray(l) && l.length <= max && l.every(s => Array.isArray(s) && s.length === 2 && s.every(v => int(v, 0, card.ms + 5000)));
+  return { v: 1, id: card.id, beats: o.beats, bars: o.bars, solos: spans(o.solos) ? o.solos : [], ...spans(o.vocals) && { vocals: o.vocals }, ...spans(o.voice, 3000) && { voice: o.voice }, notes: o.notes, chords };
 }
 
 /**
@@ -48,7 +48,7 @@ export function shift(c, off, ms) {
   const t = v => v + off;
   if (c.notes.some(d => d.length && (t(d[0][0]) < 0 || t(d.at(-1)[0]) > ms))) return null;
   const beats = c.beats.map(t), skip = beats.filter(b => b < 0).length;
-  return { ...c, beats: beats.slice(skip), bars: c.bars.map(b => b - skip).filter(b => b >= 0), notes: c.notes.map(d => d.map(n => [t(n[0]), ...n.slice(1)])), solos: c.solos.map(s => s.map(v => Math.max(0, t(v)))), ...c.vocals && { vocals: c.vocals.map(s => s.map(v => Math.max(0, t(v)))) }, chords: c.chords.map(([m, n]) => [Math.max(0, t(m)), n]) };
+  return { ...c, beats: beats.slice(skip), bars: c.bars.map(b => b - skip).filter(b => b >= 0), notes: c.notes.map(d => d.map(n => [t(n[0]), ...n.slice(1)])), solos: c.solos.map(s => s.map(v => Math.max(0, t(v)))), ...c.vocals && { vocals: c.vocals.map(s => s.map(v => Math.max(0, t(v)))) }, ...c.voice && { voice: c.voice.map(s => s.map(v => Math.max(0, t(v)))) }, chords: c.chords.map(([m, n]) => [Math.max(0, t(m)), n]) };
 }
 
 export class Share {

@@ -6,6 +6,8 @@ export function pace(beats) {
   const n = beats.length - 1, gap = n > 0 ? (beats[n] - beats[0]) / n : FAST;
   return gap * 2 < FAST ? 4 : gap < FAST ? 2 : 1;
 }
+/** Onde há voz, [início, fim] em ms: o que ear.js ouviu na faixa da voz ou, em notas sem essa marca, cada verso pelo tempo de cantá-lo, e não até o próximo. */
+export const voices = (chart, lyrics) => chart.voice ?? lyrics.map(([a, b, s]) => [a, Math.min(b, a + Math.max(1200, 160 * s.length))]);
 /** Solo vocal, [início, fim] em ms: os trechos que ear.js marcou ou, em notas sem essa marca, os versos cantados num vazio das notas do Expert. */
 export function vocals(chart, lyrics) {
   if (chart.vocals) return chart.vocals;

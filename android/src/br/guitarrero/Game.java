@@ -500,9 +500,10 @@ final class Game implements Rules.Events {
         Library.Chart c = chart;
         if (lyricsOn && c != null && c.lyrics == null) findLyrics();
         board.lyrics = lyricsOn && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
+        sings = c == null ? new long[0][] : Acts.voices(c.voice, board.lyrics);
         try { leads = c == null ? new long[0][] : Acts.vocals(c.vocals, c.notes.getJSONArray(3), board.lyrics); } catch (JSONException e) { leads = new long[0][]; }      // notas sem Expert: sem solo vocal
     }
-    long[][] leads = {};                            // onde é solo vocal
+    long[][] leads = {}, sings = {};                        // onde é solo vocal, e onde há voz
 
     private boolean again;                                  // recomeço: só a cortina
     private void play(Rules.Note[] notes) {
@@ -692,8 +693,7 @@ final class Game implements Rules.Events {
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
             yard.beat = (beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)))) / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now);
             yard.mult = Math.min(4, rules.level + 1); yard.starOn = rules.spOn; snd.wide(rules.spOn); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
-            Lyrics.Line verse = Board.at(board.lyrics, now);
-            yard.sing = verse != null && now >= verse.start;
+            yard.sing = Acts.in(sings, now);
             for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
             feel.step(beatAt, b0, chart.bar[beatAt], now, rules);
             int glow = rules.spOn ? 0x5abeff : chart.chords.board(now);

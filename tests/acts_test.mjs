@@ -3,7 +3,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { pace, vocals } from '../web/js/acts.js';
+import { pace, vocals, voices } from '../web/js/acts.js';
 
 export function check() {
   const beats = bpm => Array.from({ length: 200 }, (_, i) => 2000 + Math.round(i * 60000 / bpm)), chart = (notes, extra) => ({ notes: [[], [], [], notes], ...extra }), paces = [], leads = [];
@@ -22,15 +22,17 @@ export function check() {
   assert.deepStrictEqual(vocals(chart([], { vocals: [[1, 2]] }), verse), [[1, 2]], 'a marca das notas vale mais');
   assert.deepStrictEqual(vocals(chart([], { vocals: [] }), verse), [], 'marcada e sem solo vocal');
 
+  assert.deepStrictEqual(voices(chart([]), [[1000, 5000, 'Oh'], [6000, 7000, 'um verso comprido']]), [[1000, 2200], [6000, 7000]], 'verso curto não segura a boca aberta');
+  assert.deepStrictEqual(voices(chart([], { voice: [[5, 9]] }), verse), [[5, 9]]);
   let seed = 3;
   const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
   for (let k = 0; k < 200; k++) {
     const notes = [], lines = [];
     for (let t = rnd(9000); t < 90000; t += rnd(5) ? 200 + rnd(900) : 3000 + rnd(12000)) notes.push([t, rnd(4) ? 0 : rnd(5000)]);
-    for (let t = rnd(9000); t < 90000; t += rnd(9000)) lines.push([t, t += 300 + rnd(5000), 'x']);
+    for (let t = rnd(9000); t < 90000; t += rnd(9000)) lines.push([t, t += 300 + rnd(5000), 'x'.repeat(1 + rnd(40))]);
     const want = vocals(chart(notes), lines);
     want.forEach(([a, b], i) => assert(b - a >= 2500 && (!i || a > want[i - 1][1]) && notes.every(([t, len]) => t + len <= a - 300 || t >= b + 900), 'solo vocal por cima de nota'));
-    leads.push([notes, lines, want]);
+    leads.push([notes, lines, want, voices(chart(notes), lines)]);
   }
   assert(leads.filter(l => l[2].length).length > 100);
   return { paces, leads };

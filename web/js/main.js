@@ -1,8 +1,8 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
-import { pace as stride, vocals } from './acts.js';
+import { pace as stride, vocals, voices } from './acts.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
-import { singing, ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
+import { ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
 import { still } from './moonview.js';
 import { LANES, Play } from './game.js';
@@ -236,8 +236,8 @@ async function load(song) {
 }
 
 // Não segura a música: a letra entra quando chegar
-let lyrics = null, leads = [];                             // leads: onde é solo vocal
-const sung = l => { setLyrics(l); leads = vocals(chart, l); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
+let lyrics = null, leads = [], sings = [];                 // leads: onde é solo vocal; sings: onde há voz
+const sung = l => { setLyrics(l); leads = vocals(chart, l); sings = voices(chart, l); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
 const lyricsApi = (local && new URLSearchParams(location.search).get('letras')) || LYRICS;
 async function findLyrics(song) {
   const ch = chart, found = await lyricsFor(lyricsApi, song, ch, cat.lead_ms);
@@ -467,7 +467,7 @@ function frame(t) {
     const glow = play.spOn ? [90, 190, 255] : boardColor(mended, now)?.split(',').map(Number) ?? [255, 170, 60];
     const len = (match?.song ?? sel).length_ms;
     if (st.plaza < 1) {
-      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: singing(now), lead: within(leads, now), lamp: feel.lamp(now, glow) });
+      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
       drawHud(c, play, now, len, touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);

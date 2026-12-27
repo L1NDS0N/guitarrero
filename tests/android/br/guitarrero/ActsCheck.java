@@ -16,8 +16,11 @@ final class ActsCheck {
         for (int i = 0; i < l.length(); i++) {
             JSONArray c = l.getJSONArray(i), lines = c.getJSONArray(1), out = new JSONArray();
             List<Lyrics.Line> v = new ArrayList<>();
-            for (int k = 0; k < lines.length(); k++) v.add(new Lyrics.Line(lines.getJSONArray(k).getLong(0), lines.getJSONArray(k).getLong(1), "x"));
+            for (int k = 0; k < lines.length(); k++) v.add(new Lyrics.Line(lines.getJSONArray(k).getLong(0), lines.getJSONArray(k).getLong(1), lines.getJSONArray(k).getString(2)));
             for (long[] s : Acts.vocals(null, c.getJSONArray(0), v)) out.put(new JSONArray().put(s[0]).put(s[1]));
+            JSONArray voice = new JSONArray();
+            for (long[] s : Acts.voices(null, v)) voice.put(new JSONArray().put(s[0]).put(s[1]));
+            Check.must(voice.toString().equals(c.getJSONArray(3).toString()), "onde há voz: " + voice);
             Check.must(out.toString().equals(c.getJSONArray(2).toString()), "solo vocal: " + out + " e na web " + c.getJSONArray(2));
         }
         Check.must(Acts.vocals(new int[][] {{1, 2}}, new JSONArray(), new ArrayList<Lyrics.Line>())[0][1] == 2, "a marca das notas vale mais");
@@ -32,6 +35,7 @@ final class ActsCheck {
         p.g.open("baiao-do-quintal", 2, 4, 1);
         p.until(() -> p.g.screen == Game.Screen.PLAY && p.snd.on, 16, "abrir");
         p.g.leads = new long[][] {{8000, 16000}};
+        p.g.sings = new long[][] {{4000, 5000}, {8500, 15000}};
         int[] solo = p.g.chart.solos[0];
         int pace = Acts.pace(p.g.chart.beats);
         Check.must(pace == 2, "126 por minuto em passos de " + pace);
@@ -40,7 +44,7 @@ final class ActsCheck {
             double at = p.snd.pos;
             p.step(16);
             Yard y = p.g.yard;
-            if (at > 100) Check.must(y.solo == in(solo[0], solo[1], p.g.rules.now) && y.lead == in(8000, 16000, p.g.rules.now), "momentos da cena em " + at);
+            if (at > 100) Check.must(y.sing == Acts.in(p.g.sings, p.g.rules.now) && y.solo == in(solo[0], solo[1], p.g.rules.now) && y.lead == in(8000, 16000, p.g.rules.now), "momentos da cena em " + at);
             if (!one && at > 6000) { p.shot("turma-tocando"); one = true; }
             if (!two && at > 12000) { p.shot("turma-solo-vocal"); two = true; }
             if (!three && at > solo[0] + 3000) { p.shot("turma-solo"); three = true; }

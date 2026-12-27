@@ -16,6 +16,15 @@ final class Acts {
         return gap * 2 < FAST ? 4 : gap < FAST ? 2 : 1;
     }
 
+    /** Onde há voz, [início, fim] em ms: o que veio marcado nas notas ou, sem marca, cada verso pelo tempo de cantá-lo. */
+    static long[][] voices(int[][] marked, List<Lyrics.Line> lyrics) {
+        long[][] out = new long[marked != null ? marked.length : lyrics.size()][];
+        for (int i = 0; i < out.length; i++) {
+            if (marked != null) out[i] = new long[] {marked[i][0], marked[i][1]};
+            else { Lyrics.Line l = lyrics.get(i); out[i] = new long[] {l.start, Math.min(l.end, l.start + Math.max(1200, 160L * l.text.length()))}; }
+        }
+        return out;
+    }
     /** Solo vocal, [início, fim] em ms: o que veio marcado nas notas ou, sem marca, os versos num vazio das notas do Expert. */
     static long[][] vocals(int[][] marked, JSONArray expert, List<Lyrics.Line> lyrics) throws JSONException {
         List<long[]> out = new ArrayList<>();

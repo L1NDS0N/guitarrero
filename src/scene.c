@@ -453,9 +453,9 @@ static void go(int t, int len, int dx, int dz, int dyaw) {   // vai até lá e v
 	P.x = dx * k >> 12; P.z = dz * k >> 12; P.yaw = dyaw * k >> 12;
 }
 
-static void talk(int mine, int k) {            // um fala, o outro concorda com a cabeça
+static void talk(int mine, int k) {            // um fala, o outro concorda com a cabeça; tocando, a conversa é só de gesto: boca aberta é de quem canta
 	if (k < 3600) return;
-	if (((act.t / 70) & 1) == mine) P.mouth = 1700 + tug(act.t * 300 + (act.t >> 5) * 700) / 2;
+	if (((act.t / 70) & 1) == mine && !S->playing) P.mouth = 1700 + tug(act.t * 300 + (act.t >> 5) * 700) / 2;
 	else P.nod += tug(act.t * 84) * 230 >> 12;
 }
 
@@ -485,7 +485,7 @@ static void pose(int i, int inst, int ph) {
 		P.slack = u > 900 && u < 2300 ? isin((u - 900) * 3 / 2) : 0;
 		if (b & 1) P.footr = up * f[1] >> 11; else P.footl = up * f[1] >> 11;
 	}
-	if (S->playing && (loose > 2000 ? !i : S->sing && sings(i)))
+	if (S->playing && S->sing && (loose > 2000 ? !i : sings(i)))
 		P.mouth = clampi(1700 + tug(q * 2 + i * 200) + isin(q * 3) / 4, 0, 4096);
 	if (fry && !i) {                           // frita: ora olha a mão no braço do violão, ora joga a cabeça para trás; joelho dobrado, um pé à frente
 		int up = (4096 + tug(S->beat / 8 + 3000)) >> 1;

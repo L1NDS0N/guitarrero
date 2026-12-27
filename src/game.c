@@ -1,5 +1,6 @@
 // Laço da partida: relógio, controles, cena, pausa e desfecho.
 #include <stdio.h>
+#include <string.h>
 #include "play.h"
 #include "scene.h"
 #include "audio.h"
@@ -203,7 +204,11 @@ static int play_round(const uint8_t *chart, Outcome *out, int again) {
 		sc.star   = pl[0].sp_on || (g.split && pl[1].sp_on);
 		sfx_wide(sc.star);
 		sc.solo   = in_solo(g.now);
-		sc.sing   = g.lyr_i < lyrics->count && g.now >= (int) lyrics->line[g.lyr_i].start;
+		sc.sing   = 0;
+		if (g.lyr_i < lyrics->count) {             // o verso fica na tela até o próximo; a boca, só o tempo de cantá-lo
+			int k = g.now - (int) lyrics->line[g.lyr_i].start, len = 160 * strlen(lyrics->line[g.lyr_i].text);
+			sc.sing = k >= 0 && k < (len > 1200 ? len : 1200);
+		}
 		while (acts.i < acts.n && g.now >= acts.lead[acts.i][1]) acts.i++;
 		sc.lead   = acts.i < acts.n && g.now >= acts.lead[acts.i][0];
 		sc.scared = pl[0].rock < ROCK_RED;

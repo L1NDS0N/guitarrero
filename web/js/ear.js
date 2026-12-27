@@ -258,7 +258,7 @@ function drumsOf(s, ms) {
 /* ------------------------------------------------ os momentos da música, para a turma da fogueira */
 
 const SOLO = 8, BRIDGE = 24, BREATH = 4, ALONE = 2500, TOP = 60;      // em batidas: menor solo de guitarra, a base que não o interrompe, e o respiro que não interrompe a voz; em ms: menor solo vocal; e o dó do meio (MIDI): linha mais grave que ele é riff
-/** Solo de guitarra: a linha aguda manda, com a banda junto e sem voz. Solo vocal: a voz canta e a guitarra quase para. Trechos [início, fim], em batidas. */
+/** Solo de guitarra: a linha aguda manda, com a banda junto e sem voz. Solo vocal: a voz canta e a guitarra quase para. Trechos [início, fim], em batidas; e voice, onde há voz, em quadros. */
 export function moments(heard, { when, high, solo }) {
   const n = solo.length, level = s => {                     // volume em volta de cada batida, e o de costume na música
     const beat = Float64Array.from({ length: n }, (_, b) => { const a = Math.round(when[b] * FPS / 1000), z = Math.min(s.n, Math.round(when[b + 1] * FPS / 1000)); let v = 0; for (let t = a; t < z; t++) v += s.all[t]; return z > a ? v / (z - a) : 0; });
@@ -278,7 +278,13 @@ export function moments(heard, { when, high, solo }) {
   const base = solo.map((_, b) => voice.at[b] < Math.max(faint, 0.35 * voice.full) && guitar.at[b] > 0.5 * guitar.full && drums.at[b] >= 0.25 * drums.full);
   const quiet = solo.map((_, b) => guitar.at[b] < Math.max(faint, 0.4 * guitar.full)), sung = quiet.map((v, b) => v && voice.at[b] > Math.max(faint, 0.35 * voice.full)), alone = sung.map((v, b) => v || quiet[b] && !!(sung[b + 1] || sung[b + 2]));      // a mão deixa o violão um pouco antes da voz
   const lead = solo.map((v, b) => { const l = high.slice(Math.round(when[b] * FPS / 2000), Math.round(when[b + 1] * FPS / 2000)).filter(m => m).sort(); return !!v && base[b] && l[l.length >> 1] >= TOP; });
-  return { solos: spans(lead, base, BRIDGE, (a, b) => b - a >= SOLO), vocals: spans(alone, alone.map(() => true), BREATH, (a, b) => when[b] - when[a] >= ALONE) };
+  const vol = smooth(heard.voz.all, 9), voz = [];           // a voz, sílaba a sílaba: respiro de até 0,35 s não fecha a boca
+  if (heard.voz.loud > 2 * faint) for (let t = 0, e; t < vol.length; t = e + 1) {
+    for (e = t; e < vol.length && vol[e] > Math.max(faint / 2, heard.voz.loud * 0.1); e++);
+    const was = voz[voz.length - 1];
+    if (e > t) { if (was && t - was[1] < 0.35 * FPS) was[1] = e; else voz.push([t, e]); }
+  }
+  return { voice: voz.filter(([a, b]) => b - a > 0.15 * FPS), solos: spans(lead, base, BRIDGE, (a, b) => b - a >= SOLO), vocals: spans(alone, alone.map(() => true), BREATH, (a, b) => when[b] - when[a] >= ALONE) };
 }
 
 /* ------------------------------------------------ tudo junto */
@@ -323,7 +329,7 @@ export function listen(mix, stems, want, lead = 0, step = () => {}) {
   const chords = changes(harmony(mix, beats.map(b => b - lead)), beats), bars = beats.map((_, i) => i).filter(i => i % 4 === 0);
   for (const k of want) {
     const all = sets[k];
-    out[k] = all && { v: 1, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), notes: all.map(s => rows(s, all[3][all[3].length - 1][0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), chords };
+    out[k] = all && { v: 1, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), voice: acts.voice.map(s => s.map(t => Math.round(t * 1000 / FPS) + lead)), notes: all.map(s => rows(s, all[3][all[3].length - 1][0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), chords };
   }
   step(1);
   return out;

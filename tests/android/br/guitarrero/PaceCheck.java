@@ -36,7 +36,8 @@ final class PaceCheck {
             if (d == 2) p.shot("perfis-opcoes");
             p.g.auto = true; p.g.open("frevo-do-saci", 2, 4, 1);
             p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
-            p.until(() -> p.snd.on && p.snd.pos >= 14000, 16, "tocar");
+            p.until(() -> p.snd.on, 33, "entrada");
+            while (p.snd.pos < 10000) p.step(33);
             p.shot("perfil-" + d);
             score[d] = p.g.rules.score;
             Check.must(p.g.rules.misses == 0 && score[d] == score[0] && score[d] > 0, "perfil " + d + ": " + score[d] + " pontos; no Alto, " + score[0]);

@@ -209,11 +209,12 @@ const LEVELS = [
 ];
 const RANK = q => (q % RES === 0 ? 1 : q % (RES / 2) === 0 ? 0.5 : 0);
 /** As quatro dificuldades. A nota que fica, fica em todas as voltas do trecho; a que sai, sai de todas. Uma lista de [tick, duração, máscara de 5 pistas, máscara de 4] cada. */
-export const levels = (notes, ms) => LEVELS.map(({ least, quick, run, five, four, both }) => {
+export const levels = (all, ms) => LEVELS.map(({ least, quick, run, five, four, both }) => {
+  const slides = least < 300, notes = slides ? all : all.filter(x => !x.p.added);      // no Fácil e no Médio não há slide: a chegada que ele criou não entra
   const worth = new Map(), times = new Map(), out = new Set();      // out: as que saem de todas as vezes, porque numa delas não cabem
   notes.forEach((x, i) => {
     times.set(x.p, (times.get(x.p) ?? 0) + 1);
-    if (!worth.has(x.p)) worth.set(x.p, RANK(x.q) + (x.both ? 0.5 : 0) + (i && notes[i - 1].tall !== x.tall ? 0.6 : 0) + Math.max(-1, Math.min(1, x.p.proof / 4)));
+    if (!worth.has(x.p)) worth.set(x.p, RANK(x.q) + (x.both ? 0.5 : 0) + (slides && x.p.slid ? 1 : 0) + (i && notes[i - 1].tall !== x.tall ? 0.6 : 0) + Math.max(-1, Math.min(1, x.p.proof / 4)));
   });
   let kept, done = false;
   while (!done) {                                           // de novo até ninguém mais sair: a que não cabe numa volta sai também das voltas de antes

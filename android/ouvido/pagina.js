@@ -3,7 +3,7 @@ import { from, hearBand } from './band.js';
 import { RATE } from './transcribe.js';
 // Um trabalhador pode buscar os arquivos dele sem passar pelo WebViewClient, que é quem os entrega: lê aqui e monta tudo pronto
 const done = {};
-for (const f of ['ear-fit', 'harmony', 'transcribe', 'riff', 'ear', 'separa', 'band-worker']) {
+for (const f of ['ear-fit', 'moves-fit', 'harmony', 'transcribe', 'moves', 'riff', 'ear', 'separa', 'band-worker']) {
   const text = await (await fetch(`js/${f}.js`)).text();
   done[f] = URL.createObjectURL(new Blob([text.replace(/from '\.\/([a-z-]+)\.js'/g, (_, k) => `from '${done[k]}'`)], { type: 'text/javascript' }));
 }

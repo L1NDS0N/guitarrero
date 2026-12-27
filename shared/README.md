@@ -24,6 +24,7 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `vocals` | opcional: solos vocais, trechos `[início, fim]` em ms, para a turma da fogueira. Sem ele, o jogo procura verso cantado num vazio das notas |
 | `voice` | opcional: onde há voz, trechos `[início, fim]` em ms. Sem ele, vale o tempo de cantar cada verso da letra |
 | `chords` | opcional: trocas de acorde, `[ms, nome]`: `C`, `Am`, `G7`, `Am7`, `C7M` ou `Bdim` |
+| `moves` | opcional: o que a mão do guitarrista faz, `[saída, chegada, gesto, semitons]`, com os tempos das próprias notas em ms. Gesto: 1 slide, 2 bend (saída igual à chegada), 3 ligada (hammer-on para cima, pull-off para baixo). Com ele, slides, setas em nota solta, ligadas e luas do toque só vêm onde a música os tem; sem ele, são sorteados |
 | `lyrics` | opcional: versos `[início, fim, texto]` em ms. Sem ele, o jogo busca a letra no LRCLIB |
 | `notes[dificuldade][]` | `[ms, duração, marcas, m2, m4, m5, m6]` |
 

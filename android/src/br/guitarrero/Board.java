@@ -239,7 +239,7 @@ final class Board {
         cords.cx = cx;
         for (int l = 0; l < n; l++) {
             float x = (l - (n - 1) / 2f) * lw;
-            if (l == p.dead || !strings || !cords.draw(p.cord[l], now - p.cordAt[l], l / (n - 1.0), x, tone >= 0 ? tone : p.spOn ? 0x6edcff : COLOR[pick[l]]))
+            if (l == p.dead || !strings || !cords.draw(p.cord[l], now - p.cordAt[l], l / (n - 1.0), x, tone >= 0 ? tone : p.spOn ? 0x6edcff : COLOR[pick[l]], p.hold[l] == null ? 0 : p.bend))
                 trap(x - 1, x + 1, zNear, zFar, p.spOn && tone < 0 ? 0x9978beff : 0x80d6aa78);
         }
         int rail = tone >= 0 ? 0xff000000 | tone : p.spOn ? 0xff50c8ff : 0xffe28c46;
@@ -266,7 +266,7 @@ final class Board {
             if (h == null || p.glide != null && h == p.glide.from) continue;
             float ze = Math.min(zFar, Math.max(1, zAt((h.ms + h.sus - now) / appr)));
             int rgb = tone >= 0 ? tone : p.spOn ? 0x6edcff : COLOR[pick[l]];
-            if (strings) cords.held(now - p.cordAt[l], l / (n - 1.0), mid, rgb, ze);
+            if (strings) cords.held(now - p.cordAt[l], l / (n - 1.0), mid, rgb, ze, p.bend);
             else trap(mid - 5.6f, mid + 5.6f, 1, ze, 0xff000000 | rgb);
         }
         int end = p.first;

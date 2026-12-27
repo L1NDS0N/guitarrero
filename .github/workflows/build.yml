@@ -193,6 +193,7 @@ jobs:
           api-level: ${{ matrix.api }}
           arch: x86_64
           profile: pixel
+          sdcard-path-or-size: ${{ matrix.api == 21 && '256M' || '' }}      # sem cartão, o Android 5 do emulador não tem onde guardar o disco de PS1
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front emulated
           script: SHA=${{ github.event.pull_request.head.sha || github.sha }} tests/android_device.sh dist/guitarrero.apk build/shots/aparelho
       - name: Fotos reduzidas no log

@@ -28,6 +28,8 @@ export const POWER_NAME = { breu: 'Breu no Quintal!', corda: 'Corda Arrebentada!
 const ROCK_MISS = [24, 30, 36, 40], SP_MS = 16000, HOPO = 1, SP = 2, SP_END = 4;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+export const starsOf = p => (p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1);
+
 export class Play {
   constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, late = WINDOW, on = () => {} } = {}) {
     const m = masks(chart.notes[diff], lanes);
@@ -54,7 +56,7 @@ export class Play {
   get leds() { const a = need(this.level); return Math.floor((this.chain - a) * 10 / (need(this.level + 1) - a)); }
   get failed() { return this.mode !== 'dupla' && this.rock <= 0; }
   get pct() { return this.notes.length ? Math.floor(this.hits * 100 / this.notes.length) : 0; }
-  get stars() { const p = this.pct; return p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1; }
+  get stars() { return starsOf(this.pct); }
 
   // Na dupla o ponteiro é do servidor: aqui só se anota quanto cada um puxou
   #rock(d) { this.swing += d; if (this.mode !== 'dupla') this.rock = clamp(this.rock + d, 0, ROCK_MAX); }

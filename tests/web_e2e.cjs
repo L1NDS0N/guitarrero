@@ -51,7 +51,9 @@ function data() {                                           // notas válidas e 
 }
 
 const PHRASES = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/phrases.json')));
-const option = async (p, where, name) => { await p.locator(`${where} .abrir-opcoes`).click(); await p.getByRole('switch', { name, exact: true }).click(); await p.click('#fechar-opcoes'); };
+const subject = (p, id) => p.click(`#assunto-${id}`);         // um assunto de Opções
+const flip = async (p, name) => { await subject(p, await p.evaluate(n => document.querySelector(`#opcoes [role=switch][aria-label="${n}"]`).closest('[data-assunto]').dataset.assunto, name)); await p.getByRole('switch', { name, exact: true }).click(); };
+const option = async (p, where, name) => { await p.locator(`${where} .abrir-opcoes`).click(); await flip(p, name); await p.click('#fechar-opcoes'); };
 const said = (kinds, s) => {                                // a frase saiu de um molde de um destes grupos
   const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), any = k => PHRASES[k].map(esc).join('|');
   return kinds.some(k => PHRASES[k].some(t => new RegExp(`^${t.split(/([\^*@])/).map(x => x === '^' ? `(?:(?:${any('open')}|${any('hail')}), )?` : x === '*' ? `(?:${any('punch')})` : x === '@' ? `(?:, (?:${any('voc')}))?` : esc(x)).join('')}$`).test(s)));
@@ -213,10 +215,11 @@ const cases = {
     assert.deepStrictEqual(await prize(b), ['cem', 'estreia', 7], 'conquista da conta chega, e os fragmentos são de cada aparelho');
     await quiet(b);
     // Os dois mudam sem se ver: ajuste diferente em cada um, e nada se perde
-    await b.click('#fechar-nuvem'); await option(b, '#menu', 'Cor do acorde'); await b.evaluate(() => dispatchEvent(new Event('visibilitychange')));
+    await b.click('#fechar-nuvem'); await b.click('#fechar-opcoes'); await option(b, '#menu', 'Cor do acorde'); await b.evaluate(() => dispatchEvent(new Event('visibilitychange')));
     await a.evaluate(k => navigator.clipboard.writeText = async t => { window.copied = t; }); await a.click('#nuvem-chave'); await a.waitForFunction(() => document.querySelector('#nuvem-valor').textContent.length === 34); await a.click('#nuvem-copiar'); await shot(a, 'conta-recuperacao');
     const rescue = await a.evaluate(() => window.copied);
     await a.click('#fechar-nuvem'); await a.waitForFunction(() => document.querySelector('#nuvem-valor').textContent === '', null, { timeout: 2000 });      // a chave some da página
+    await a.click('#fechar-opcoes');
     await option(a, '#menu', 'Letra');
     await b.reload(); await b.waitForFunction(() => window.guitarrero?.screen === 'menu'); await b.waitForTimeout(2500); await quiet(b);
     await a.reload(); await a.waitForFunction(() => window.guitarrero?.screen === 'menu' && !JSON.parse(localStorage.guitarrero).tint, null, { timeout: 20000 }); await quiet(a);
@@ -228,7 +231,7 @@ const cases = {
     // Sem servidor o jogo segue e avisa; o recorde da partida vai quando ele volta
     await a.route('**/conta/**', r => r.abort());
     await option(a, '#menu', 'Acordes'); await a.evaluate(() => dispatchEvent(new Event('visibilitychange')));
-    await vault(a); await a.click('#nuvem-outro'); await told(a, /Sem conexão/); await a.click('#fechar-nuvem');
+    await vault(a); await a.click('#nuvem-outro'); await told(a, /Sem conexão/); await a.click('#fechar-nuvem'); await a.click('#fechar-opcoes');
     a.errors = a.errors.filter(e => !/ERR_FAILED/.test(e)); await a.unroute('**/conta/**');
     // Desligar os outros: b sai, fica com tudo, e a chave velha não vale
     await vault(a); await a.click('#nuvem-outros'); await a.click('#nuvem-outros'); await told(a, /Só este/);
@@ -1432,7 +1435,7 @@ const cases = {
     await p.keyboard.press('Escape');
     await p.locator('[data-in=pausa] .abrir-opcoes').click();
     await shot(p, 'opcoes');
-    for (const name of ['Barra de notas', 'Acordes', 'Cor do acorde', 'Cordas vibrando', 'Som aberto no fogo azul']) await p.getByRole('switch', { name, exact: true }).click();
+    for (const name of ['Barra de notas', 'Acordes', 'Cor do acorde', 'Cordas vibrando', 'Som aberto no fogo azul']) await flip(p, name);
     await p.keyboard.press('Escape');                       // fecha as opções, não a pausa
     assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'pausa');
     const kept = await p.evaluate(() => JSON.parse(localStorage.guitarrero)); assert.deepStrictEqual([kept.bar, kept.chords, kept.tint, kept.strings, kept.wide], [false, false, false, false, false]);
@@ -1443,6 +1446,40 @@ const cases = {
     const lit = Math.max(...got) / Math.max(...wood);         // a borda pulsa: vale a cor, não o brilho
     assert(lit > .5 && wood.every((v, i) => Math.abs(v * lit - got[i]) < 40), `borda de madeira: ${got}, Star Power: ${sp}`);
     return [p, `cor certa em ${seen.size} acordes, barra com acerto, erro e o que falta vazio, opções guardadas`];
+  },
+  async 'opções'() {                                        // assuntos, ajustes e legenda (#45): cabe em pé e deitado, um toque muda, no nome só a legenda, e tudo pelas setas
+    (await import('./options_test.mjs'));
+    const p = await open('', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), kept = () => p.evaluate(() => JSON.parse(localStorage.guitarrero)), text = id => p.textContent(`#opcoes-${id}`);
+    await p.tap('#menu .abrir-opcoes');
+    for (const [w, h] of [[640, 360], [800, 360], [844, 390], [390, 844], [360, 640], [1024, 768]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(120);
+      for (const id of ['jogo', 'tela', 'som', 'salas', 'controle', 'aparelho']) {
+        await p.tap(`#assunto-${id}`);
+        const bad = await p.evaluate(() => {
+          const seen = e => e.offsetParent && getComputedStyle(e).visibility === 'visible', box = document.querySelector('#opcoes'), out = [], tall = Math.min(34, innerHeight * .1);
+          for (const e of box.querySelectorAll('button, #opcoes-texto, #opcoes-quando')) { if (!seen(e)) continue; const r = e.getBoundingClientRect(); if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 || e.matches('button') && r.height < tall) out.push(`${e.id || e.textContent} ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`); }
+          for (const s of box.querySelectorAll('.papel')) if (s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1) out.push(`folha ${s.scrollWidth}x${s.scrollHeight} em ${s.clientWidth}x${s.clientHeight}`);
+          return out;
+        });
+        assert.deepStrictEqual(bad, [], `${w}x${h}, ${id}`);
+        if (id === 'tela' || id === 'controle') await shot(p, `opcoes-${id}-${w}x${h}`);
+      }
+    }
+    await p.setViewportSize({ width: 800, height: 360 }); await p.tap('#assunto-tela');
+    await p.tap('.ajuste:has([data-opt=chords]) > span'); assert.strictEqual(await text('nome'), 'Acordes'); assert.strictEqual((await kept()).chords ?? true, true, 'tocar no nome não muda');
+    await p.tap('[data-opt=chords]'); assert.strictEqual((await kept()).chords, false, 'um toque muda'); assert.deepStrictEqual([await text('valor'), await text('mudar')], ['Desligado', 'Ligar']);
+    await p.tap('#opcoes-mudar'); assert.strictEqual((await kept()).chords, true, 'o botão grande');
+    // Setas: do assunto para a lista, dela para o botão, e Esc por passos
+    await p.tap('#fechar-opcoes'); await p.tap('#menu .abrir-opcoes'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowDown');
+    const at = () => p.evaluate(() => document.activeElement.id || document.activeElement.dataset.opt);
+    assert.strictEqual(await at(), 'assunto-jogo'); for (const k of ['ArrowDown', 'ArrowDown', 'ArrowRight']) await p.keyboard.press(k);
+    assert.strictEqual(await at(), 'buzz'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).silent, true);
+    await p.keyboard.press('ArrowRight'); assert.strictEqual(await at(), 'opcoes-mudar'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).silent, false); await shot(p, 'opcoes-teclado');
+    await p.keyboard.press('Escape'); assert.strictEqual(await at(), 'assunto-som'); await p.keyboard.press('Escape'); assert(!await p.locator('#opcoes').evaluate(e => e.open), 'Esc no assunto fecha');
+    // Na pausa, o que só abre pelo menu some, e o assunto vazio também
+    await begin(p, 'Coco do Lobisomem', 'Médio', 4); await p.tap('#botao-pausa'); await p.tap('[data-in=pausa] .abrir-opcoes');
+    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#opcoes [role=tab]:not([hidden])')].map(e => e.textContent)), ['Jogo', 'Tela', 'Som', 'Salas', 'Controle']); await shot(p, 'opcoes-na-pausa');
+    return [p, 'seis tamanhos de tela, um toque muda, setas e Esc por passos, e a pausa mostra só o que pode'];
   },
   async semouvir() {                                        // luz e vibração na batida, palavra e vibração longa no erro
     const p = await open('?');
@@ -1663,10 +1700,10 @@ const cases = {
     await p.click('#fechar-limpeza'); await p.waitForFunction(() => document.querySelector('#estudio').open); assert.strictEqual(await p.locator('#estudio-lista li').count(), 1); await p.click('#fechar-estudio');
     // Com a conta ligada os recordes voltariam: a tela leva a ela. Por Opções, só no menu
     await vault(p); await p.click('#nuvem-ligar'); await p.waitForFunction(() => /Pronto/.test(document.querySelector('#nuvem-aviso').textContent), null, { timeout: 20000 }); await p.click('#fechar-nuvem');
-    await p.click('#menu .abrir-opcoes'); await shot(p, 'limpeza-em-opcoes'); await p.click('#opcoes .abrir-limpeza'); await p.waitForSelector('#limpeza .soma'); await press('Apagar recordes'); await shot(p, 'limpeza-conta'); await press('Abrir Meu progresso');
-    assert(await p.locator('#nuvem').evaluate(e => e.open)); await p.click('#fechar-nuvem');
+    await subject(p, 'aparelho'); assert.match(await p.textContent('#abrir-nuvem'), /^Meu progresso/, 'fechar volta para Opções'); await shot(p, 'limpeza-em-opcoes'); await p.click('#opcoes .abrir-limpeza'); await p.waitForSelector('#limpeza .soma'); await press('Apagar recordes'); await shot(p, 'limpeza-conta'); await press('Abrir Meu progresso');
+    assert(await p.locator('#nuvem').evaluate(e => e.open)); await p.click('#fechar-nuvem'); await p.click('#fechar-opcoes');
     await begin(p, 'Coco do Lobisomem', 'Fácil', 4); await at(p, 500); await p.keyboard.press('Escape'); await p.click('[data-in=pausa] .abrir-opcoes');
-    assert(await p.locator('#opcoes .abrir-limpeza').isHidden(), 'limpeza durante uma partida');
+    assert(await p.locator('#assunto-aparelho').isHidden(), 'limpeza e conta durante uma partida');
     return [p, 'só some o que foi marcado; desistir, conta ligada e partida não apagam'];
   },
   async 'edição'() {                                        // contas do editor, sem tela; Edit.java repete o roteiro
@@ -2302,7 +2339,7 @@ const cases = {
     }), phone = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
     const p = await open('?auto', { ...phone, before: hand }), full = () => p.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 500; g.sp = 2048; });
     const row = q => q.locator('#op-sacudir b');
-    await p.click('#menu .abrir-opcoes'); assert.strictEqual(await row(p).textContent(), 'Normal');
+    await p.click('#menu .abrir-opcoes'); await subject(p, 'controle'); assert.strictEqual(await row(p).textContent(), 'Normal');
     for (const v of ['Com força', 'Desligado', 'De leve', 'Normal']) { await p.click('#op-sacudir'); assert.strictEqual(await row(p).textContent(), v); }
     await shot(p, 'gestos-opcoes'); await p.click('#fechar-opcoes');
     await begin(p, 'Coco do Lobisomem', 'Médio', 5);
@@ -2318,14 +2355,14 @@ const cases = {
     await p.touchscreen.tap(box.x + box.width - 80 * k, box.y + 110 * k); await p.waitForFunction(() => guitarrero.play.spOn, null, { timeout: 3000 });
     // Teclado: as setas ondulam, e o aviso é ESPAÇO
     const q = await open('?auto'); await begin(q, 'Coco do Lobisomem', 'Médio', 5);
-    assert.strictEqual(await q.locator('#op-sacudir').count(), 0, 'computador não tem o que sacudir');
+    assert(await q.locator('#op-sacudir').evaluate(e => e.parentNode.hidden), 'computador não tem o que sacudir');
     await q.keyboard.down('ArrowLeft'); await q.waitForFunction(() => guitarrero.play.bend < -0.5, null, { polling: 30, timeout: 60000 }); await q.keyboard.up('ArrowLeft');
     await q.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 500; g.sp = 2048; }); await q.waitForTimeout(100); assert.strictEqual(await q.evaluate(() => guitarrero.motion.by), 'tecla'); await shot(q, 'gestos-teclado');
     // iPhone: nasce desligado; o toque em Opções pergunta; com não, segue desligado e diz o que fazer; com sim, a visita seguinte pede no primeiro toque
     const ask = yes => async x => { await hand(x); await x.addInitScript(yes => { window.asked = 0; window.GestureEvent ??= class {}; DeviceMotionEvent.requestPermission = async () => { asked++; return yes ? 'granted' : 'denied'; }; }, yes); };
-    const no = await open('', { ...phone, before: ask(false) }); await no.click('#menu .abrir-opcoes'); assert.strictEqual(await row(no).textContent(), 'Desligado'); assert.strictEqual(await no.evaluate(() => asked), 0, 'perguntou sem ninguém pedir');
-    await no.click('#op-sacudir'); await no.waitForFunction(() => /não deixou/.test(document.querySelector('#op-sacudir').textContent)); assert.strictEqual(await row(no).textContent(), 'Desligado');
-    const yes = await open('', { ...phone, before: ask(true) }); await yes.click('#menu .abrir-opcoes'); await yes.click('#op-sacudir'); await yes.waitForFunction(() => document.querySelector('#op-sacudir b').textContent === 'Normal');
+    const no = await open('', { ...phone, before: ask(false) }); await no.click('#menu .abrir-opcoes'); await subject(no, 'controle'); assert.strictEqual(await row(no).textContent(), 'Desligado'); assert.strictEqual(await no.evaluate(() => asked), 0, 'perguntou sem ninguém pedir');
+    await no.click('#op-sacudir'); await no.waitForFunction(() => /não deixou/.test(document.querySelector('#opcoes-texto').textContent)); assert.strictEqual(await row(no).textContent(), 'Desligado');
+    const yes = await open('', { ...phone, before: ask(true) }); await yes.click('#menu .abrir-opcoes'); await subject(yes, 'controle'); await yes.click('#op-sacudir'); await yes.waitForFunction(() => document.querySelector('#op-sacudir b').textContent === 'Normal');
     await yes.reload(); await yes.waitForFunction(() => window.guitarrero?.screen === 'menu'); await yes.click('#abrir-musicas'); await yes.waitForFunction(() => asked === 1 && guitarrero.motion.tilt.sense === 2);
     p.errors.push(...q.errors, ...no.errors, ...yes.errors);
     return [p, 'inclinar e setas ondulam, sacudir e tocar quebram a garrafa, e o iPhone pergunta num toque'];
@@ -2347,7 +2384,7 @@ const cases = {
       navigator.mediaDevices.getUserMedia = async () => { asked++; const r = all.at(-1).room; window.voice = r.g; const s = r.m.stream.clone(); got.push(...s.getTracks()); return s; };
     }) });
     const text = id => p.textContent(`#afinar-${id}`), live = () => p.evaluate(() => live()), ms = () => p.evaluate(() => Object.values(JSON.parse(localStorage.guitarrero).sing ?? {})[0]);
-    await p.click('#menu .abrir-opcoes'); await p.click('#abrir-afinar'); assert.strictEqual(await p.evaluate(() => asked), 0, 'abrir a tela não abre o microfone');
+    await p.click('#menu .abrir-opcoes'); await subject(p, 'som'); await p.click('#abrir-afinar'); assert.strictEqual(await p.evaluate(() => asked), 0, 'abrir a tela não abre o microfone');
     await p.click('#afinar-ligar'); await p.waitForFunction(() => window.voice); await p.evaluate(() => { voice.gain.value = 0.3; });
     await p.waitForFunction(() => document.querySelector('#afinar-recado').textContent === 'Na nota!', null, { timeout: 8000 }); assert.strictEqual(await text('nota'), 'Lá');
     await p.click('#afinar-depois'); await p.waitForFunction(() => document.querySelector('#afinar-recado').textContent === 'Suba um pouco'); await p.waitForTimeout(1500); await shot(p, 'afinar');
@@ -2356,13 +2393,14 @@ const cases = {
     const one = await ms(); assert(one >= 200 && one < 330, `atraso medido: ${one}`); assert.strictEqual(await live(), 1, 'medir desligou o microfone'); await shot(p, 'afinar-medido');
     await p.click('#afinar-fechar'); assert.strictEqual(await live(), 0, 'sair não fechou o microfone');
     // Medir com o microfone desligado abre e fecha; sem ouvir, não muda
-    await p.click('#menu .abrir-opcoes'); await p.click('#abrir-afinar'); await p.click('#afinar-medir'); await p.waitForFunction(() => /^Medido/.test(document.querySelector('#afinar-aviso').textContent), null, { timeout: 15000 });
+    await p.click('#abrir-afinar'); await p.click('#afinar-medir');      // fechar volta para Opções, no mesmo assunto
+    await p.waitForFunction(() => /^Medido/.test(document.querySelector('#afinar-aviso').textContent), null, { timeout: 15000 });
     assert.strictEqual(await live(), 0); assert(Math.abs(await ms() - one) < 25, `duas medidas: ${one} e ${await ms()}`);
     await p.click('#afinar-ligar'); await p.waitForFunction(() => live() === 1);
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }); assert.strictEqual(await live(), 0, 'em segundo plano');
-    await p.click('#afinar-fechar');
+    await p.click('#afinar-fechar'); await p.click('#fechar-opcoes');
     // Na partida, a tela não abre
-    await begin(p, 'Coco do Lobisomem', 'Médio', 5); await p.click('#botao-pausa'); await p.click('[data-in=pausa] .abrir-opcoes'); assert(!await p.isVisible('#abrir-afinar'), 'o microfone é só pelo menu');
+    await begin(p, 'Coco do Lobisomem', 'Médio', 5); await p.click('#botao-pausa'); await p.click('[data-in=pausa] .abrir-opcoes'); assert(await p.locator('#abrir-afinar').evaluate(e => e.hidden), 'o microfone é só pelo menu');
     return [p, nums];
   },
   async 'editor: acordes, letra e batidas'() {              // tudo com o dedo a 640x360; o que se salva aparece na partida, sem zerar recorde, e a versão gerada volta
@@ -2430,7 +2468,7 @@ const cases = {
 };
 
 // O aplicativo roda na JVM, com a rede de verdade (Online.java)
-const vault = async p => { await p.click('#menu .abrir-opcoes'); await p.click('#abrir-nuvem'); };
+const vault = async p => { await p.click('#menu .abrir-opcoes'); await subject(p, 'aparelho'); await p.click('#abrir-nuvem'); };
 const told = (p, re) => p.waitForFunction(([s, f]) => new RegExp(s, f).test(document.querySelector('#nuvem-aviso').textContent), [re.source, re.flags], { timeout: 20000 });
 const kept = p => p.evaluate(() => ({ opt: JSON.parse(localStorage.guitarrero), conta: JSON.parse(localStorage.guitarreroConta ?? 'null') }));
 const reading = async p => { await p.waitForFunction(() => document.querySelector('#nuvem-valor').textContent.length === 9); return p.textContent('#nuvem-valor'); };

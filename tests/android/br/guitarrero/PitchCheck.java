@@ -64,7 +64,7 @@ final class PitchCheck {
     }
 
     /** O microfone que a pessoa liberou, ou não. */
-    private static final class Ear implements Mic {
+    static final class Ear implements Mic {
         Into to; int opened; String out = "alto-falante"; boolean no;
         public void open(Into t) { opened++; if (no) t.fail("O microfone foi negado."); else to = t; }
         public void close() { to = null; }
@@ -87,9 +87,8 @@ final class PitchCheck {
         Check.ear = null;
         Check.Phone p = new Check.Phone(800, new HashMap<>(), null, true);
         p.step(16);
-        p.tap(300, 87 + 33 * p.g.optionsLine() + 15);
-        p.tap(200, 40);
-        must(p.g.screen == Game.Screen.OPTIONS && p.g.tuner == null, "sem microfone não há a tela");
+        Check.openOptions(p);
+        must(p.g.tuner == null && p.g.panel.find(800, "tuner") == null, "sem microfone não há a tela");
 
         Ear e = new Ear();
         Check.ear = e;
@@ -98,9 +97,7 @@ final class PitchCheck {
         p.cache().mkdirs();
         final Check.Phone q = p;
         p.step(16);
-        p.tap(300, 87 + 33 * p.g.optionsLine() + 15);
-        p.step(16); p.shot("voz-opcoes");
-        p.tap(200, 40);
+        Check.openOptions(p); Check.option(p, "tuner");
         must(p.g.screen == Game.Screen.TUNER && e.opened == 0, "abrir a tela não abre o microfone: " + p.g.screen);
         p.step(16); p.shot("voz-antes");
         // Negado: diz o que fazer, e segue desligado
@@ -114,11 +111,11 @@ final class PitchCheck {
         // Fora da tela, saindo dela ou com uma partida, fecha
         p.tap(RX, 80); p.g.pause(); must(e.to == null && !p.g.tuner.on, "em segundo plano o microfone ficou aberto");
         p.tap(RX, 80); must(e.to != null, "ligar de novo"); p.g.key(Game.Key.BACK); p.step(16); must(e.to == null && p.g.screen == Game.Screen.OPTIONS, "voltar");
-        p.tap(200, 40); p.tap(RX, 80); must(e.to != null, "ligar pela terceira vez"); p.g.open("coco-do-lobisomem", 1, 5, 1); p.step(16); must(e.to == null, "a partida começou com o microfone aberto");
+        Check.option(p, "tuner"); p.tap(RX, 80); must(e.to != null, "ligar pela terceira vez"); p.g.open("coco-do-lobisomem", 1, 5, 1); p.step(16); must(e.to == null, "a partida começou com o microfone aberto");
         p.g.key(Game.Key.BACK); p.until(() -> { q.g.key(Game.Key.BACK); q.step(16); return q.g.screen == Game.Screen.MENU; }, 16, "voltar ao menu");
 
         // O atraso, medido pelo som que volta; o microfone fecha sozinho se estava fechado
-        p.tap(300, 87 + 33 * p.g.optionsLine() + 15); p.tap(200, 40);
+        Check.openOptions(p); Check.option(p, "tuner");
         float my = 8 + 112 + 24 + 24 + 40 + 18 + 20;
         measure(p, e, my, 215);
         must("215".equals(p.prefs.get("canto/alto-falante")) && e.to == null && !p.g.tuner.on && !p.snd.on, "medida: " + p.prefs + " " + e.to + " " + p.g.tuner.said());
@@ -131,7 +128,7 @@ final class PitchCheck {
         measure(p, e, my, 400);
         must("400".equals(p.prefs.get("canto/bluetooth JBL Tune")) && "215".equals(p.prefs.get("canto/alto-falante")), "por saída: " + p.prefs);
         p.tap(RX + 170, my - 41); must("405".equals(p.prefs.get("canto/bluetooth JBL Tune")), "ajuste à mão: " + p.prefs);
-        p.g.key(Game.Key.BACK); p.step(16); p.tap(200, 40); p.step(16); p.shot("voz-bluetooth");
+        p.g.key(Game.Key.BACK); p.step(16); Check.option(p, "tuner"); p.step(16); p.shot("voz-bluetooth");
         // Com o microfone ligado antes, segue ligado; e o alvo soa sem virar risco
         p.tap(RX, 80); measure(p, e, my, 120); must(e.to != null && p.g.tuner.on, "medir desligou o microfone");
         p.tap(104 + 280, 8 + 270); p.until(() -> q.snd.on && q.snd.loaded.startsWith("afinar"), 16, "ouvir o alvo");

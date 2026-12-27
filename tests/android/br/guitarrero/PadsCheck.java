@@ -111,10 +111,8 @@ final class PadsCheck {
     }
 
     static void openScreen(Check.Phone p) {
-        float h = p.vw / 2;
-        p.tap((p.vw - 480) / 2 + 60, 87 + 33 * p.g.optionsLine() + 15);
-        must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções");
-        p.tap(h - 200, 12 + 306);
+        Check.openOptions(p);
+        Check.option(p, "pads");
         must(p.g.screen == Game.Screen.PADS, "abrir Configurar controle: " + p.g.screen);
     }
     /** Pela tela, com duas guitarras diferentes; reabre o jogo e confere as duas. */

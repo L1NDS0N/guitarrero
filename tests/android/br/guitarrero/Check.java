@@ -84,6 +84,7 @@ public final class Check {
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
             a.keeps = new Bitmap(ImageIO.read(new File(assets, "../teste/vida.png")));
             a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
+            a.pictures = new Bitmap(ImageIO.read(new File(assets, "../teste/opcoes.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
             if (Cena.pak_at() > 0) {                        // aqui quem pinta o quintal é a CPU, com as texturas do disco
@@ -192,13 +193,23 @@ public final class Check {
         /** A conversão corre em tempo real, noutra thread: com a máquina cheia, 400 quadros passam antes dela. Por isso o limite é também de relógio. */
         void until(BooleanSupplier ok, int ms, String what) throws Exception { long end = System.nanoTime() + 60_000_000_000L; for (int i = 0; (i < 400 || System.nanoTime() < end) && !ok.getAsBoolean(); i++) { step(ms); Thread.sleep(3); } must(ok.getAsBoolean(), what + ", ficou em " + g.screen); }
         void shot(String n) throws IOException {
-            BufferedImage i = new BufferedImage((int) (vw * 2), 720, BufferedImage.TYPE_INT_ARGB);
+            int k = Integer.getInteger("foto", 2);         // tools/opcoes_art.py pede maior
+            BufferedImage i = new BufferedImage((int) (vw * k), 360 * k, BufferedImage.TYPE_INT_ARGB);
             snap = true;
-            draw(i, 2);
+            draw(i, k);
             snap = false;
             ImageIO.write(i, "png", new File(out, n + ".png"));
         }
     }
+
+    /** Opções pelo menu; um ajuste, tocando no assunto e no valor dele; e sair em Voltar. */
+    static void openOptions(Phone p) { p.step(16); p.tap((p.vw - 480) / 2 + 60, 87 + 33 * p.g.optionsLine() + 15); must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções, ficou em " + p.g.screen); }
+    static void option(Phone p, String key) {
+        float[] f = p.g.panel.find(p.vw, key);
+        must(f != null, key + " não aparece em Opções");
+        p.tap(f[0], f[1]); p.tap(f[2], f[3]);
+    }
+    static void shutOptions(Phone p) { p.tap(p.g.panel.find(p.vw, "bar")[0], 27); }
 
     /** Cores dos acordes iguais às da web. */
     static void chords(File f) throws Exception {
@@ -357,16 +368,15 @@ public final class Check {
     static void silent() throws Exception {
         Phone p = new Phone(800, new HashMap<>(), null, true);
         p.step(16);
-        p.tap(300, 87 + 33 * p.g.optionsLine() + 15);         // Opções
-        must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções");
-        p.tap(400 + 100, 7 + 52 + 2 * 35 + 16);                  // Jogar sem ouvir
+        openOptions(p);
+        option(p, "silent");
         must("1".equals(p.prefs.get("silent")) && p.buzz.isEmpty() && p.g.feel.on && p.g.feel.hum, "ligar no menu");
         p.step(16);
         p.shot("opcoes");
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 7 + 52 + i / 2 * 35 + 16);
-        for (String k : new String[] {"bar", "lyrics", "chords", "tint", "strings"}) must("0".equals(p.prefs.get(k)), "desligar " + k);
-        for (int i = 0; i < 5; i++) p.tap(400 - 270 + i % 2 * 274 + 100, 7 + 52 + i / 2 * 35 + 16);
-        p.tap(400, 7 + 300 + 18);
+        String[] all = {"bar", "lyrics", "chords", "tint", "strings"};
+        for (String k : all) { option(p, k); must("0".equals(p.prefs.get(k)), "desligar " + k); }
+        for (String k : all) option(p, k);
+        shutOptions(p);
         must(p.g.screen == Game.Screen.MENU, "fechar as opções");
         p.buzz.clear();
         for (Library.Song x : p.g.lib.songs) if (x.id.equals("coco-do-lobisomem")) p.g.song = x;
@@ -393,14 +403,14 @@ public final class Check {
         p.step(16);
         p.shot("sem-ouvir-pausa");
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(400 - 270 + 100, 7 + 52 + 3 * 35 + 16);               // Vibração
-        p.tap(400, 7 + 300 + 18);
+        option(p, "buzz");
+        shutOptions(p);
         must(p.g.screen == Game.Screen.PAUSE, "voltar das opções para a pausa");
         must("0".equals(p.prefs.get("buzz")) && !p.g.feel.on, "desligar na pausa");
         p.g.key(Game.Key.BACK); p.step(16);                      // a música só se abre no fogo azul com a opção ligada (#50)
         must(p.g.screen == Game.Screen.PLAY && !p.snd.wide, "a música aberta sem fogo azul");
         p.g.rules.sp = Rules.SP_MAX; p.g.rules.spOn = true; p.step(16); must(p.snd.wide, "fogo azul sem abrir a música");
-        p.g.pause(); p.step(16); p.tap(400, (360 - 286) / 2f + 14 + 178); p.tap(504, 7 + 52 + 5 * 35 + 16); p.tap(400, 7 + 300 + 18);
+        p.g.pause(); p.step(16); p.tap(400, (360 - 286) / 2f + 14 + 178); option(p, "wide"); shutOptions(p);
         must("0".equals(p.prefs.get("wide")), "desligar o som aberto");
         p.g.key(Game.Key.BACK); p.step(16); p.step(16); must(p.g.rules.spOn, "o fogo azul acabou na pausa"); must(!p.snd.wide, "a música se abriu com a opção desligada");
         int[] n = {0};
@@ -683,7 +693,7 @@ public final class Check {
         p.shot("letra");
         p.until(() -> p.snd.on, 16, "entrada"); p.tap(800 - Hud.PAUSE_X, Hud.PAUSE_Y);
         p.tap(400, (360 - 286) / 2f + 14 + 178);
-        p.tap(500, 7 + 52 + 18);                            // Letra
+        option(p, "lyrics");
         must("0".equals(p.prefs.get("lyrics")) && p.g.board.lyrics.isEmpty(), "desligar a letra na pausa");
         p.shot("pausa-letra");
         s.stop(0);
@@ -1043,11 +1053,9 @@ public final class Check {
         p.shot("sala-filtro");
         must(new Talk(p, m -> { }).filter == 4, "o filtro não ficou guardado");
         Phone off = new Phone(800, new HashMap<>(), null, true);        // o mesmo ajuste, em Opções, para desligar antes da primeira sala
-        off.step(16); off.tap(300, 87 + 33 * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
-        off.shot("opcoes-online");
-        off.tap(504, 7 + 52 + 5 * 41 + 18); off.shot("opcoes-salas");
-        off.tap(504, 7 + 52 + 18); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
-        off.tap(400, 7 + 300 + 18); off.step(16); off.tap(400, 7 + 300 + 18); must(off.g.screen == Game.Screen.MENU, "fechar as opções");
+        openOptions(off); option(off, "vroom"); off.shot("opcoes-salas");
+        must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
+        shutOptions(off); must(off.g.screen == Game.Screen.MENU, "fechar as opções");
         p.g.pause(); must(p.shut, "sair do aplicativo não fechou o microfone");
         p.shut = false; p.said.clear();
         List<JSONObject> net = new ArrayList<>();
@@ -1685,6 +1693,7 @@ public final class Check {
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
+                case "opcoes": OptionsCheck.all(); break;
                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
                 case "gestos": TiltCheck.all(new File(new File(a[3]).getParentFile(), "gestos.json")); break;
                 case "voz": PitchCheck.all(new File(new File(a[3]).getParentFile(), "voz.json")); break;

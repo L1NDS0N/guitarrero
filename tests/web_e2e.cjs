@@ -1687,7 +1687,7 @@ const cases = {
     assert.deepStrictEqual([b.chart, b.prev, b.audio, b.song.back], [was.chart, undefined, was.audio, false]);
     assert.match(await notas.textContent(), /versão antiga/);
     b = await bring(copy);
-    assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 2, 1, true]);
+    assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 3, 1, true]);
     await ask('Voltar às notas de antes'); await told('notas de antes voltaram');
     assert.deepStrictEqual(JSON.parse(await kept()).chart, was.chart);
     const bad = path.join(OUT, 'copia-ruim.zip');
@@ -1714,7 +1714,7 @@ const cases = {
       const { chart } = await s.open(x.id), hers = E.close(E.put(E.open(chart), 3, 768, 5), chart), a = await s.saveNotes(x.id, hers), r = await s.redo(x.id, 2000, () => {}), two = await s.open(x.id);
       await s.undo(x.id); await s.saveNotes(x.id, E.close(E.put(E.open(hers), 3, 1152, 1), hers));
       const last = await s.open(x.id);
-      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 2 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
+      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 3 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
     }, was.song.id);
     assert.deepStrictEqual([blank.x.notes, blank.chart.beats, blank.chart.chords], [[0, 0, 0, 0], fresh.chart.beats, fresh.chart.chords]);
     assert.deepStrictEqual([blank.a.notes, blank.a.hand, blank.a.back, blank.r.back, blank.r.hand, blank.same, blank.hand, blank.made], [[0, 0, 0, 1], true, false, true, false, true, true, 2]);

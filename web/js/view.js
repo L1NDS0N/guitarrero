@@ -1,5 +1,5 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
-import { UP, DOWN, bend, sideOf, toward } from './thumbs.js';
+import { UP, DOWN, HAMMER, PULL, bend, source, sideOf, toward } from './thumbs.js';
 import { spr, turn, strip, glow, side, standing, tall, W, H } from './art.js';
 import { drawWood, RAIL } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
@@ -32,7 +32,6 @@ export const saying = () => msg.text;
 
 let lyrics = [], lyrI = 0;
 export const setLyrics = l => { lyrics = l; lyrI = 0; };
-export const singing = now => !!lyrics[lyrI] && now >= lyrics[lyrI][0] && now < lyrics[lyrI][1];
 export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?? '';
 
 function drawLyrics(c, now) {                               // verso atual e, em tom suave, o próximo
@@ -161,6 +160,28 @@ function drawGlide(c, b, now, appr, X, zNear, zFar, cols, w, blue) {
   c.globalAlpha = 1;
 }
 
+/** Ligadas: a corda de cordel que une os dois pinos, um em cada mão, e a fita de quem fica segurado. No pull-off, a barra no fim da fita é a hora de soltar. b: a segunda nota. */
+function drawTie(c, b, now, appr, X, zNear, zFar, col, lw, blue) {
+  const a = b.from, on = a.st === 1 && !b.cut, z = t => zAt((t - now) / appr), at = (x, d, up = 0) => [W / 2 + x / d, yAt(d) - up / d], dim = b.cut || b.st === 2 ? 0.35 : 1;
+  const l0 = source(b), l1 = laneOf(b), z0 = Math.max(on ? 1 : zNear, z(a.ms)), z1 = Math.min(zFar, z(b.ms)), al = Math.min(1, (zFar - z0) * 1.6) * dim, gray = '90,84,88';
+  for (const l of b.tie === PULL ? [l0, l1] : [l0]) if (z1 > z0) {
+    if (on) { c.globalCompositeOperation = 'lighter'; trap(c, X(l) - 17, X(l) + 17, z0, z1, `rgba(${col(l)},.3)`); c.globalCompositeOperation = 'source-over'; }
+    ribbon(c, X(l), z0, z1, dim < 1 ? gray : col(l), al);
+  }
+  if (b.tie === PULL && z(b.ms) > zNear && z1 < zFar) {
+    const t = 0.05 * z1, r = lw * 0.44;
+    if (b.sus) ribbon(c, X(l1), z1, Math.min(zFar, z(b.ms + b.sus)), dim < 1 ? gray : col(l1), 0.9 * dim);
+    trap(c, X(l0) - r - 2, X(l0) + r + 2, z1 - t * 0.6, z1 + t * 1.6, `rgba(16,8,10,${0.85 * dim})`); trap(c, X(l0) - r, X(l0) + r, z1, z1 + t, `rgba(${dim < 1 ? gray : col(l0)},${dim})`); trap(c, X(l0) - r, X(l0) + r, z1 + t * 0.3, z1 + t * 0.6, `rgba(255,255,255,${0.85 * dim})`);
+  }
+  const flat = b.tie === PULL, N = 16, p = Array.from({ length: N + 1 }, (_, i) => { const k = i / N; return at(X(l0) + (X(l1) - X(l0)) * k, z0 + ((flat ? z0 : z1) - z0) * k, 10 + Math.sin(Math.PI * k) * (flat ? 16 : 30)); });
+  if (!flat || !on) for (const [w, color, step] of [[9, 'rgba(16,8,10,.8)', 1], [6, '#ffcf78', 1], [6, '#b4702c', 2]]) {      // corda torcida: um claro, um escuro
+    c.globalAlpha = al; c.strokeStyle = color; c.lineWidth = w / z0 + 0.6; c.lineCap = 'round';
+    for (let i = 0; i < N; i += step) { c.beginPath(); c.moveTo(...p[i]); c.lineTo(...p[i + 1]); c.stroke(); }
+  }
+  c.lineCap = 'butt'; c.globalAlpha = 1;
+  if (on) for (const l of flat ? [l0, l1] : [l0]) fire(c, W / 2 + X(l), SY - 16, lw * 0.7, now + l * 200, { blue, still: shown.still, n: 4 });
+}
+
 /** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
 export const ahead = (diff, speed) => APPROACH[diff] / speed;
 export function drawBoard(c, p, chart, now, speed) {
@@ -223,7 +244,9 @@ export function drawBoard(c, p, chart, now, speed) {
   for (let i = end - 1; i >= p.first; i--) {                // de trás para a frente
     const o = p.notes[i], z = zAt(D(o.ms)), dead = o.st === 2, a = Math.min(1, (zFar - z) * 1.6);
     if (o.st === 1 || o.st === 3) continue;
-    if (o.from && o.from.st !== 2) { const col = l => p.spOn ? '90,210,255' : COLOR[pick[l]]; drawGlide(c, o, now, appr, X, zNear, zFar, [col(laneOf(o.from)), col(laneOf(o))], lw, p.spOn); continue; }
+    const own = l => p.spOn ? '90,210,255' : COLOR[pick[l]];
+    if (o.tie && o.from.st !== 2) { drawTie(c, o, now, appr, X, zNear, zFar, own, lw, p.spOn); if (o.tie === PULL) continue; }
+    if (o.from && !o.tie && o.from.st !== 2) { drawGlide(c, o, now, appr, X, zNear, zFar, [own(laneOf(o.from)), own(laneOf(o))], lw, p.spOn); continue; }
     if (z > zFar) continue;
     for (let l = 0; l < n; l++) if (o.mask >> l & 1) {
       const col = dead ? '90,84,88' : p.spOn ? '90,210,255' : COLOR[pick[l]];
@@ -233,7 +256,8 @@ export function drawBoard(c, p, chart, now, speed) {
       }
       if (z < zNear) continue;
       const w = lw * PIN / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);
-      const id = p.spOn ? (o.flags & HOPO ? 'HOPO_SP' : `GEM_SP${pick[l]}`) : (o.flags & SP ? 'STARGEM' : o.flags & HOPO ? 'HOPO' : 'GEM') + pick[l];
+      const tied = o.flags & HOPO || o.tie === HAMMER || o.to?.tie === PULL && o.to.mask >> l & 1;
+      const id = p.spOn ? (tied ? 'HOPO_SP' : `GEM_SP${pick[l]}`) : (o.flags & SP ? 'STARGEM' : tied ? 'HOPO' : 'GEM') + pick[l];
       c.globalAlpha = dead ? 0.35 : a;
       if (o.flags & SP && !dead) fire(c, x, y - w * 0.05, w * 0.8, now + i * 300, { blue: true, still: shown.still, n: 0, a: 0.8 });      // enche a garrafa: já vem com a chama azul
       const moon = !dead && moons?.notes === p.notes && moons.of(o);

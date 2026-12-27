@@ -1,5 +1,6 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, tall, wantTall, W, H } from './art.js';
+import { pace as stride, vocals, voices } from './acts.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
 import { singing, ahead, drawBoard, drawHud, laneAt, starAt, pins, place, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
@@ -52,7 +53,7 @@ const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } cat
 const motion = new Motion(input, opt, store, touch);      // sacudir quebra a garrafa; inclinar, manche ou setas ondulam a nota longa
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
-let slid = false;                                            // já disse nesta visita como se faz o slide
+const HOW = ['Segure e arraste até o anel!', 'Segure uma e bata na outra!', 'Solte na barra e segure a outra!'], shownHow = [];      // slide, hammer-on e pull-off: como se faz, uma vez por visita
 let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
@@ -242,13 +243,14 @@ async function load(song) {
 }
 
 // Não segura a música: a letra entra quando chegar
-let lyrics = null;
+let lyrics = null, leads = [], sings = [];                 // leads: onde é solo vocal; sings: onde há voz
+const sung = l => { setLyrics(l); leads = vocals(chart, l); sings = voices(chart, l); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
 const lyricsApi = (local && new URLSearchParams(location.search).get('letras')) || LYRICS;
 async function findLyrics(song) {
   const ch = chart, found = await lyricsFor(lyricsApi, song, ch, cat.lead_ms);
   if (ch !== chart) return;
   lyrics = found;
-  setLyrics(opt.lyrics ? found : []);
+  sung(opt.lyrics ? found : []);
 }
 
 /* ------------------------------------------------ opções */
@@ -280,7 +282,7 @@ function setupOptions() {
       if (k === 'vroom') voice.apply();
       if (k === 'buzz' && opt.buzz) input.buzz(120, 0.8);
       if (k === 'hum' && opt.hum && opt.buzz) input.buzz(600, HUM);
-      if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []); }
+      if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else sung(opt.lyrics ? lyrics : []); }
     };
     return b;
   }));
@@ -307,7 +309,7 @@ function restart(how = AGAIN) {
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
   entry = entryOf(trial ? NONE : opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
-  setLyrics(opt.lyrics && lyrics || []);
+  sung(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
   setMoons(moons = new Moons(play.notes, chart.beats, chart.bars, lanes)); still(opt.calm);
   chart.beatI = 0;
@@ -497,7 +499,7 @@ function frame(t) {
     moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
     play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
     if (!told && moons.busy(now)) { told = true; say(moons.touch ? 'Aperte e passe o dedo em volta!' : 'Gire o manche com a lua!', performance.now()); }
-    if (!slid && play.glide) { slid = true; say('Segure e arraste até o anel!', performance.now()); }
+    if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; say(HOW[play.glide.tie ?? 0], performance.now()); }
     snd.wide(play.spOn);
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);
@@ -505,7 +507,7 @@ function frame(t) {
     const glow = play.spOn ? [90, 190, 255] : boardColor(mended, now)?.split(',').map(Number) ?? [255, 170, 60];
     const len = (match?.song ?? sel).length_ms;
     if (st.plaza < 1) {
-      drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
+      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
       drawHud(c, play, now, len, touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
@@ -533,7 +535,7 @@ function frame(t) {
 }
 function drawEnd(t) {
   const { failed, now, ms } = ending, k = Math.min(1, (t - ending.t) / ms), len = (tune ?? sel).length_ms;
-  drawYard(c, t, { beat: beatOf(now), mult: 1, star: false, scared: failed, sing: false });
+  drawYard(c, t, { beat: beatOf(now) / stride(chart.beats), mult: 1, star: false, scared: failed, sing: false });
   drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
   drawHud(c, play, now, len, null, null, { calm: false, fall: 1, open: 1 - k * k * (3 - 2 * k), words: false });
   if (k >= 1) finish(failed);

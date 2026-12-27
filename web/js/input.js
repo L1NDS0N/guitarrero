@@ -47,7 +47,7 @@ export class Input {
   drag(id, x, y, brink, over = null, glide = null, t = performance.now()) {
     const path = this.from.get(id);
     if (!path) return;
-    if (glide && glide.from.mask >> this.touch.get(id) & 1 && glide.mask >> over & 1 && over !== null) {      // slide: o dedo muda de botão sem apertar de novo
+    if (glide && !glide.tie && glide.from.mask >> this.touch.get(id) & 1 && glide.mask >> over & 1 && over !== null) {      // slide: o dedo muda de botão sem apertar de novo
       this.touch.set(id, over); this.prev |= 1 << over; this.swipes |= 1 << 12 + over;
     }
     const s = sideOf(this.touch.get(id), this.lanes);

@@ -172,6 +172,9 @@ public final class Check {
         }
         public String install(File f) { try { installed = Files.readAllBytes(f.toPath()); } catch (IOException e) { throw new RuntimeException(e); } f.delete(); return refuse; }
         final List<String> logs = new ArrayList<>(); String copied = "";
+        final List<Job> jobs = new java.util.concurrent.CopyOnWriteArrayList<>(); final List<String> told = new java.util.concurrent.CopyOnWriteArrayList<>();      // o que Away mostraria com o jogo fora da tela
+        public void begin(Job j) { must(!jobs.contains(j), "o mesmo trabalho duas vezes"); jobs.add(j); }
+        public void end(Job j, String title, String text) { must(jobs.contains(j), "acabou sem começar"); told.add(title == null ? "" : title + " | " + text); jobs.remove(j); }
         public void log(String s) { logs.add(s); }
         final File safe = vault; public File vault() { return safe; }
         File ears; public File ears() { return ears; }
@@ -261,7 +264,7 @@ public final class Check {
                 for (int k = 0; k < at.length; k++) at[k] = b.getInt(k);
                 for (int k = 0; k < r.length(); k++) bar[r.getInt(k)] = true;
                 Moons.orbit(notes, at, bar, o.getInt("lanes"));
-                Thumbs.glides(notes, o.getInt("lanes"));
+                Thumbs.glides(notes, o.getInt("lanes")); Thumbs.ties(notes, o.getInt("lanes"));
                 for (Rules.Note k : notes) if (k.moon > 0) spun++;
             }
             JSONArray beats = o.getJSONArray("beats"), bars = o.getJSONArray("bars"), wantFelt = o.getJSONArray("felt");
@@ -714,8 +717,9 @@ public final class Check {
         while (p.g.screen == Game.Screen.PLAY) {
             while (next < r.notes.length && r.notes[next].ms <= p.snd.pos) {
                 Rules.Note n = r.notes[next];
-                if (n.from != null) { float[] q = b.pads[Thumbs.lane(n)]; p.g.touch(Thumbs.lane(n.from) + 1, q[0], q[1], 1); }      // slide: o mesmo dedo vai até o vizinho
-                else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l + 1, b.pads[l][0] + 5, b.pads[l][1] - 6, 0); up.add(new int[] {l, n.to != null ? n.to.ms + Math.max(80, n.to.sus - 80) : (int) p.snd.pos + Math.max(40, n.sus - 80)}); }
+                if (n.tie == Thumbs.PULL) up.add(new int[] {Thumbs.source(n), (int) p.snd.pos});      // solta só a primeira; a outra mão já está segurando
+                else if (n.from != null && n.tie == 0) { float[] q = b.pads[Thumbs.lane(n)]; p.g.touch(Thumbs.lane(n.from) + 1, q[0], q[1], 1); }      // slide: o mesmo dedo vai até o vizinho
+                else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l + 1, b.pads[l][0] + 5, b.pads[l][1] - 6, 0); if (n.to == null || n.to.tie != Thumbs.PULL || l != Thumbs.source(n.to)) up.add(new int[] {l, n.to != null ? n.to.ms + Math.max(80, n.to.sus - 80) : (int) p.snd.pos + Math.max(40, n.sus - 80)}); }
                 next++;
             }
             for (int i = up.size() - 1; i >= 0; i--) if (up.get(i)[1] <= p.snd.pos) { p.g.touch(up.get(i)[0] + 1, 0, 0, 2); up.remove(i); }
@@ -764,7 +768,7 @@ public final class Check {
         p.g.chart.notes.put(3, few);
         p.g.restart();
         Rules r = p.g.rules;
-        for (Rules.Note n : r.notes) { n.moon = 0; n.to = n.from = null; }      // só as setas; as luas e os slides têm os seus testes
+        for (Rules.Note n : r.notes) { n.moon = 0; n.to = n.from = null; n.tie = 0; }      // só as setas; as luas e os slides têm os seus testes
         Board b = new Board(null);
         b.size(800, 360, 5);
         int pulls = 0, ways = 0; boolean seen = false;
@@ -902,7 +906,9 @@ public final class Check {
             p.snd.pos += 1; p.t += 1;
             if (next < r.notes.length && p.snd.pos >= r.notes[next].ms + (next % 2 == 0 ? 60 : 30)) {
                 Rules.Note n = r.notes[next++];
-                for (int l = 0; l < 6; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l, b.pads[l][0], b.pads[l][1], 0); p.g.touch(l, 0, 0, 2); }
+                if (n.tie == Thumbs.PULL) { for (int l : new int[] {Thumbs.source(n), Thumbs.lane(n)}) p.g.touch(l, 0, 0, 2); continue; }      // ligada: solta a primeira, e só depois a outra
+                for (int l = 0; l < 6; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l, b.pads[l][0], b.pads[l][1], 0); if (n.to == null) p.g.touch(l, 0, 0, 2); }
+                if (n.tie == Thumbs.HAMMER) p.g.touch(Thumbs.source(n), 0, 0, 2);
             }
             if (i % 125 == 0) p.step(0);
         }
@@ -1289,11 +1295,15 @@ public final class Check {
         spoil[0] = true;
         p.tap(450, 317); p.until(() -> p.g.up.status.startsWith("O arquivo chegou com defeito"), 16, "arquivo adulterado");
         must(p.installed == null && !new File(p.cache(), "guitarrero.apk").exists(), "arquivo adulterado não pode ser instalado");
+        p.until(() -> p.jobs.isEmpty() && p.told.size() == 1, 16, "avisar que não deu");
+        must(p.told.get(0).startsWith("A atualização não deu certo | O arquivo chegou com defeito"), "aviso: " + p.told);
         spoil[0] = false; p.refuse = Game.Host.OTHER_KEY;
         p.tap(450, 317); p.until(() -> p.g.up.status.equals(Game.Host.OTHER_KEY), 16, "outra assinatura");
         p.refuse = null; p.installed = null;
         p.tap(450, 317); p.until(() -> p.installed != null, 16, "instalar");
         must(java.util.Arrays.equals(p.installed, apk), "arquivo entregue ao Android");
+        p.until(() -> p.jobs.isEmpty(), 16, "fim do trabalho");
+        must(p.told.get(2).isEmpty(), "quem conta que instalou é o Android: " + p.told);
         p.tap(400, 270); must(p.page.endsWith("/releases/latest"), "página: " + p.page);
         p.tap(140, 317); must(p.g.screen == Game.Screen.MENU, "Depois volta ao menu");
         p.shot("menu-atualizar");
@@ -1667,6 +1677,7 @@ public final class Check {
                 case "marcas": ScoresCheck.rules(new File(new File(a[3]).getParentFile(), "marcas.json"), new File("tests/songs/charts")); ScoresCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
+                case "fora": AwayCheck.run(new File(a[3]).getParentFile()); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
@@ -1679,6 +1690,7 @@ public final class Check {
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
+                case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;
                 case "slide": assets = new File(assets.getParentFile(), "assets"); GlideCheck.run(); break;
                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
                 case "gestos": TiltCheck.all(new File(new File(a[3]).getParentFile(), "gestos.json")); break;

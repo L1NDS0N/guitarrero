@@ -25,7 +25,7 @@ final class Update {
     volatile String version = "", status = "";              // version: a nova, ou vazio
     volatile List<String> news = new ArrayList<>();
     volatile float progress;
-    volatile boolean busy;
+    volatile boolean busy, stop;                            // stop: a pessoa desistiu do que está baixando
     private String url, sum;
 
     Update(String here) { this.here = here; }
@@ -91,7 +91,7 @@ final class Update {
     /** Baixa para to e confere a soma publicada; false: não serve, e o arquivo já foi apagado. */
     boolean download(File to) {
         synchronized (this) { if (busy || version.isEmpty()) return false; busy = true; }
-        progress = 0;
+        progress = 0; stop = false;
         status = "Baixando...";
         boolean good = false;
         try {
@@ -101,6 +101,7 @@ final class Update {
                 byte[] b = new byte[65536];
                 long all = 0, len = Math.max(1, h.getContentLength());
                 for (int n; (n = in.read(b)) > 0; ) {
+                    if (stop) throw new IOException("parado");
                     if ((all += n) > MAX) throw new IOException("grande demais");
                     f.write(b, 0, n);
                     md.update(b, 0, n);
@@ -112,7 +113,7 @@ final class Update {
             good = s.toString().equals(sum);
             if (!good) to.delete();                         // antes do recado: quem o lê já não acha o arquivo
             status = good ? "Conferido. O Android vai instalar." : "O arquivo chegou com defeito. Tente de novo.";
-        } catch (IOException | NoSuchAlgorithmException | RuntimeException e) { status = "A internet caiu no meio. Tente de novo."; }
+        } catch (IOException | NoSuchAlgorithmException | RuntimeException e) { status = stop ? "Parado." : "A internet caiu no meio. Tente de novo."; }
         finally { if (!good) to.delete(); busy = false; }
         return good;
     }

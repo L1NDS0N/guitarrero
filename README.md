@@ -252,6 +252,8 @@ No Difícil e no Expert a seta aponta para **o meio, para cima, para fora ou par
 
 **Slide:** no Difícil e no Expert, uma fita larga às vezes passa de um trilho para o vizinho e acaba num anel. Aperte a primeira nota, segure e arraste o mesmo dedo até o outro botão, sem apertar de novo. Quem solta no meio perde a chegada.
 
+**Hammer-on e pull-off:** nos mesmos dois níveis, uma corda une duas notas, uma para cada polegar. No hammer-on, segure a primeira e bata na segunda. No pull-off, aperte as duas e solte a primeira quando a barra chegar: a outra soa sozinha. Quem solta antes perde a segunda.
+
 **Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas de arrastar**, desligado, traz setas de vez em
 quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
 

@@ -51,14 +51,24 @@ final class Parts {
     private void make(Studio.Item x, String k) {
         if (!run.isEmpty() || g.studio.busy || g.redo.busy()) { said = "Espere acabar a música que está sendo escutada."; return; }
         run = k; stop = false; done = 0; said = "";
+        final String name = Studio.name(k).toLowerCase();
+        final Job job = new Job("instrumento " + x.id) {
+            String title() { return x.title; }
+            String text() { return stop ? "Parando..." : "Fazendo as notas de " + name + ": " + Math.round(done * 100) + "%"; }
+            float done() { return done; }
+            void stop() { stop = true; }
+        };
+        g.host.begin(job);
         g.queue(() -> {
             String end;
-            try { g.studio.addPart(x, k, g.host.decoder(), (v, what) -> { done = v; if (what != null && !what.isEmpty()) said = what; return !stop; }); end = "Notas de " + Studio.name(k).toLowerCase() + " prontas. Toque nele para usar."; g.host.log("INSTRUMENTO " + x.id + " " + k + " " + x.others.get(k).notes[3]); }
+            boolean good = false;
+            try { g.studio.addPart(x, k, g.host.decoder(), (v, what) -> { done = v; if (what != null && !what.isEmpty()) said = what; return !stop; }); end = "Notas de " + name + " prontas. Toque nele para usar."; good = true; g.host.log("INSTRUMENTO " + x.id + " " + k + " " + x.others.get(k).notes[3]); }
             catch (Transcriber.Refused e) { end = stop ? "Parado." : e.getMessage(); }
             catch (IOException e) { end = "Não deu para guardar. Confira o espaço do aparelho."; g.host.log("ERRO instrumento " + e); }
             catch (OutOfMemoryError e) { end = "É grande demais para a memória deste aparelho."; }
             catch (RuntimeException e) { end = "A conversão falhou."; g.host.log("ERRO instrumento " + e); }
             said = end; run = "";
+            g.host.end(job, stop && !good ? null : good ? "Notas de " + name + " prontas" : "Não deu para fazer as notas de " + name, good ? x.title : x.title + ": " + end);
         });
     }
     private void use(Studio.Item x, String k) {

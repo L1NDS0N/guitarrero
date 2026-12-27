@@ -40,8 +40,9 @@ final class DuoCheck {
     private static void room(float vw, String mode) throws Exception {
         Map<String, String> prefs = new HashMap<>();
         prefs.put("lyrics", "1");
+        prefs.put("memeBox", "{\"fav\":[[\"um.mp3\",\"Bode berrando\"],[\"dois.mp3\",\"Galo rouco\"],[\"tres.mp3\",\"Sanfona\"]]}");      // com três favoritos, a listinha não vai ao site
         Check.Phone a = new Check.Phone(vw, prefs, null, true);
-        a.join(); a.step(16);
+        a.web = true; a.join(); a.step(16);
         String shot = "duo-" + mode + "-" + (int) vw;
         Online o = null;
         try {
@@ -61,6 +62,22 @@ final class DuoCheck {
             for (int k = 1; k <= 24; k++) say(a, o, k, 100 * k, 4 * k <= 40 ? 4 * k : 40, k > 6 ? 2 : 1, 600);
             Check.must((a.g.board.duo.mood(1, a.t) & (Duo.MISS | Duo.DOWN)) == 0, "a outra pessoa não errou");
             a.shot(shot);
+            // a voz: os dois botões longe do músico e do nome da outra pessoa, e a listinha de memes aberta manda no toque
+            a.g.talk.said("{\"t\":\"conf\",\"mode\":\"ptt\"}"); a.step(12); a.step(12);
+            int[] v = Board.voice(vw);
+            float man = Cena.M.getFloat(Cena.tag_at() + 8) * 640 / 683;
+            Check.must(a.g.board.talk != null && vw - v[0] - v[3] >= Math.max(man + 22, Math.min(vw - 138, man + 37)), "a voz em cima do músico: " + man + " " + (vw - v[0]));
+            int was = a.g.talk.filter;
+            a.tap(vw - MemeScreen.X, MemeScreen.Y); a.step(12);
+            a.shot(shot + "-listinha");
+            a.tap(vw - v[0], MemeScreen.TOP + MemeScreen.ROW + 4); a.step(12);
+            Check.must(a.g.talk.filter == was, "o toque na listinha trocou o filtro");
+            Check.must(a.g.memes.busy(), "o toque na listinha manda o meme");
+            a.tap(vw - MemeScreen.X, MemeScreen.Y); a.step(12); a.step(12);      // Parar
+            a.tap(vw - v[0], v[2]); a.step(12);
+            Check.must(a.g.talk.filter == was + 1, "trocar o filtro");
+            a.shot(shot + "-voz");
+            a.g.talk.said("{\"t\":\"conf\",\"mode\":\"off\"}"); a.step(12);
             for (int k = 25; k < 30; k++) say(a, o, k, 2400, 0, 1, 560 - k);
             Check.must((a.g.board.duo.mood(1, a.t) & Duo.MISS) != 0, "o erro da outra pessoa não chegou");
             a.shot(shot + "-errou");

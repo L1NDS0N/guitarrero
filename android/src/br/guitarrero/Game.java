@@ -375,11 +375,12 @@ final class Game implements Rules.Events {
         if (kind == 3) { fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
         usePad = sticky = false;
         focus = -1;
-        if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + Board.TALK_X, y - Board.TALK_Y) < 26) { talkId = id; talk.finger(true, frameT); return; }
-        if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + Board.TALK_X, y - Board.MASK_Y) < 23) { talk.next(); return; }
+        if (kind == 0 && screen == Screen.PLAY && memes.tap(x, y)) return;      // antes da voz: a listinha aberta fica por cima dela
+        int[] v = Board.voice(vw);
+        if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + v[0], y - v[1]) < v[3] + 5) { talkId = id; talk.finger(true, frameT); return; }
+        if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + v[0], y - v[2]) < v[3] + 2) { talk.next(); return; }
         if (kind == 0 && screen == Screen.PLAY && stands.tap(x, y, frameT)) return;
         if (kind == 0 && screen == Screen.PLAY && plate(x, y)) { flip = true; return; }
-        if (kind == 0 && screen == Screen.PLAY && memes.tap(x, y)) return;
         if (id == talkId) { if (kind == 2) { talkId = -1; talk.finger(false, frameT); } return; }
         if (screen == Screen.TRAIN && kind == 0 && x > vw - 124 && y < 60) { keys.add(Key.START); return; }
         if (onBoard()) {
@@ -1072,10 +1073,11 @@ final class Game implements Rules.Events {
     private void visit() {
         String[] to = visiting.split(" ");
         visiting = null;
-        if (room != null || match || screen == Screen.LOADING || screen == Screen.PLAY || screen == Screen.PAUSE || screen == Screen.END || screen == Screen.INTRO || screen == Screen.TRAIN) return;       // não larga o que a pessoa fazia
+        if (room != null || match || screen == Screen.LOADING || screen == Screen.PLAY || screen == Screen.PAUSE || screen == Screen.END || screen == Screen.INTRO || screen == Screen.TRAIN || screen == Screen.EDITOR) return;       // não larga o que a pessoa fazia
         if (to[0].equals("versao")) { openAbout(); return; }
-        if (!to[0].matches("estudio|notas|instrumento")) return;
+        if (!to[0].matches("estudio|notas|instrumento|disco")) return;
         openStudio();
+        if (to[0].equals("disco")) { disc.open(); return; }
         for (Studio.Item x : studio.list()) if (to.length > 1 && x.id.equals(to[1])) { mine = x; if (to[0].equals("notas")) redo.of = x; else parts.of = x; }
         page = Math.max(0, studio.list().indexOf(mine)) / 5;
     }

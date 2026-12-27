@@ -142,7 +142,7 @@ final class Rival {
     private float cx, s;
 
     /** Onde fica a placa dela; x e y: o lugar de sempre. */
-    float plateX(float x, float vw) { return !on() || spot == null ? x : (float) Math.min(spot[2] - 50, vw - 290); }
+    float plateX(float x, float vw) { double[] p = spot; return !on() || p == null ? x : (float) Math.min(p[2] - 50, vw - 290); }      // o dedo pergunta de outra linha
     float plateY(float y) { return !on() || spot == null ? y : 113; }
 
     /** Embaixo da placa em (x, y), ou ao lado. low: quanto a de lado ainda tem de subir, na entrada; tall e wide: a altura e a largura que há para a compacta; t: hora da tela. */

@@ -14,7 +14,6 @@ import org.json.JSONObject;
  */
 final class Stands {
     private static final int BACK = 20000, FRESH = 400, DRIFT = 300, SURE = 2500;      // ms tentando voltar; evento mais velho que isso não faz som; som fora do lugar; segundo toque para fechar
-    private static final float TAG_W = 96, TAG_H = 24;      // o aviso no meio da música
 
     /** Uma música em jogo na sala, vista daqui. */
     private static final class Round {
@@ -62,20 +61,20 @@ final class Stands {
     void button(float x, float y) {
         if (told && g.room.optInt("size", 2) < 3) g.button(n > 0 ? n + " assistindo" : open ? "Plateia aberta" : "Plateia fechada", x, y, 132, 30, false, false, () -> g.net.send(Online.msg("stands", "on", !on)));
     }
-    // Abaixo do placar da outra pessoa ou, com a esteira dela ali, ao lado
-    private boolean busy() { Board.Mate m = g.board.mate; return m != null && m.rival != null && m.rival.on() && m.rival.spot == null; }
-    private float tagX() { return busy() ? 166 : 62; }
-    private float tagY() { return busy() ? 72 : 86; }
+    // Na ponta da verga, antes da barra da música: embaixo dela estão a esteira, a placa e o nome de cada um
+    private float tagW() { return Math.min(96, g.width() / 2 - Hud.BAR_W / 2 - 4); }
     /** No meio da música, com gente assistindo. */
     void tag(long t) {
         if (n == 0) return;
         boolean ask = t - sure < SURE;
-        a.rect(tagX(), tagY(), TAG_W, TAG_H, ask ? 0xe6a32a16 : 0x99140806);
-        a.text(a.fit(ask ? "De novo fecha" : n + " assistindo", 13, TAG_W - 8), tagX() + TAG_W / 2, tagY() + TAG_H / 2, 13, Art.CREAM, 0, false, false);
+        float w = tagW();
+        String s = ask ? "De novo fecha" : n + " assistindo";
+        a.rect(2, 4, w, 22, ask ? 0xe6a32a16 : 0xcc140806);
+        a.text(s, 2 + w / 2, 15, Math.min(13, 13 * (w - 6) / a.width(s, 13)), Art.CREAM, 0, false, false);
     }
     /** Dois toques no aviso fecham a plateia: um só pode ser dedo solto. */
     boolean tap(float x, float y, long t) {
-        if (n == 0 || x < tagX() - 4 || x > tagX() + TAG_W + 4 || y < tagY() - 6 || y > tagY() + TAG_H + 10) return false;
+        if (n == 0 || x > tagW() + 6 || y > 34) return false;
         if (t - sure < SURE) { g.net.send(Online.msg("stands", "on", false)); sure = -SURE; } else sure = t;
         return true;
     }

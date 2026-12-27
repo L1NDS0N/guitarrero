@@ -1120,7 +1120,7 @@ public final class Check {
             p.step((int) ((now - last) / 1000000));
             last += (now - last) / 1000000 * 1000000;
             if (!shot && p.snd.pos > (play ? 15000 : 6500)) {
-                if (play) { p.tap(800 - Board.TALK_X, Board.MASK_Y); p.tap(800 - Board.TALK_X, Board.MASK_Y); must("saci".equals(p.prefs.get("vfx")), "trocar o filtro tocando: " + p.prefs.get("vfx")); }
+                if (play) { int[] v = Board.voice(800); p.tap(800 - v[0], v[2]); p.tap(800 - v[0], v[2]); must("saci".equals(p.prefs.get("vfx")), "trocar o filtro tocando: " + p.prefs.get("vfx")); }
                 p.shot(play ? "dupla" : "duelo"); shot = true; }
         }
         p.step(16); p.shot(play ? "dupla-fim" : "duelo-fim");

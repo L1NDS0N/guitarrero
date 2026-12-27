@@ -12,7 +12,6 @@ export function vaultScreen(cloud, prepare) {
     const on = cloud.on, n = cloud.info.devices;
     $('#nuvem-fora').hidden = on; $('#nuvem-dentro').hidden = !on;
     if (!on) hide();
-    $('#abrir-nuvem').textContent = on ? 'Meu progresso' : 'Guardar meu progresso';
     if (on) $('#nuvem-estado').textContent = `${cloud.said || (cloud.s.dirty ? 'Falta guardar o que você fez agora.' : `Guardado ${ago(Date.now() - cloud.s.at)}.`)}${n ? ` ${n === 1 ? 'Só este aparelho usa a conta.' : `${n} aparelhos usam a conta.`}` : ''}`;
     else if (cloud.said) say(cloud.said);
     $('#nuvem-outros').disabled = !(n > 1 || cloud.info.rescue);
@@ -41,7 +40,7 @@ export function vaultScreen(cloud, prepare) {
     const { code, ms } = await cloud.code();
     left = Date.now() + ms;
     reveal(code, '');
-    const tick = () => { const s = Math.ceil((left - Date.now()) / 1000); if (s <= 0 || !cloud.on) return hide(); $('#nuvem-texto').textContent = `No outro aparelho: Opções, Guardar meu progresso, e digite este código. Vale por ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} e serve uma vez. Não mostre a ninguém: quem o usar entra na sua conta.`; };
+    const tick = () => { const s = Math.ceil((left - Date.now()) / 1000); if (s <= 0 || !cloud.on) return hide(); $('#nuvem-texto').textContent = `No outro aparelho: Opções, Aparelho, Guardar meu progresso, e digite este código. Vale por ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} e serve uma vez. Não mostre a ninguém: quem o usar entra na sua conta.`; };
     clearInterval(clock); clock = setInterval(tick, 1000); tick();
   });
   $('#nuvem-chave').onclick = () => run(async () => { clearInterval(clock); reveal(await cloud.rescue(), 'Copie e guarde num lugar seu: ela abre a conta se você perder este aparelho. Quem tiver esta chave entra na conta. Ela só aparece agora, e pedir outra cancela esta.'); });

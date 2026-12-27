@@ -128,6 +128,22 @@ static void acts_find(const ChartHeader *h, const uint8_t *chart) {
 	}
 }
 
+// O que cada pessoa acabou de fazer, para o músico dela fazer igual (scene.c)
+static struct { int hits, misses, npow, pow, err, hit; } saw[2];
+static void moods(SceneState *sc) {
+	for (int i = 0; i < 2; i++) {
+		Player *p = &pl[i];
+		saw[i].err = clampi(saw[i].err - frame_dt, 0, 99); saw[i].hit = clampi(saw[i].hit - frame_dt, 0, 99);
+		if (p->misses > saw[i].misses) saw[i].err = 42;
+		else if (p->hits > saw[i].hits) { saw[i].hit = 6; saw[i].err = 0; }
+		if (p->npow < saw[i].npow) { sc->spell = 1; sc->from = i; sc->power = saw[i].pow; }
+		saw[i].hits = p->hits; saw[i].misses = p->misses; saw[i].npow = p->npow; saw[i].pow = p->pow[0];
+		int rock = *rock_of(p);
+		sc->mood[i] = (saw[i].err ? MOOD_MISS : 0) | (p->sp_on ? MOOD_STAR : 0) | (rock <= 0 ? MOOD_DOWN : 0) | (saw[i].hit ? MOOD_HIT : 0) | (rock < ROCK_RED ? MOOD_RED : 0);
+	}
+	if (sc->spell && (sc->spell += frame_dt) >= SPELL_T) sc->spell = 0;
+}
+
 static int play_round(const uint8_t *chart, Outcome *out, int again) {
 	const ChartHeader *h = (const ChartHeader *) chart;
 	const SongEntry *song = g.song;
@@ -150,7 +166,8 @@ static int play_round(const uint8_t *chart, Outcome *out, int again) {
 	if (!g.su.cpu2) pl[1].cpu = 4096;
 #endif
 
-	SceneState sc = {.mult = 2, .playing = 1, .zoom = g.split ? 0 : 4096, .split = g.split, .boss = battle ? g.su.boss : 0};
+	SceneState sc = {.mult = 2, .playing = 1, .zoom = g.split ? 0 : 4096, .split = g.split, .boss = battle ? g.su.boss : 0, .duel = battle};
+	__builtin_memset(saw, 0, sizeof(saw));
 	scene_reset(sc.zoom);
 	hud_reset();
 	sfx_wide(0);
@@ -213,6 +230,7 @@ static int play_round(const uint8_t *chart, Outcome *out, int again) {
 		sc.lead   = acts.i < acts.n && g.now >= acts.lead[acts.i][0];
 		sc.scared = pl[0].rock < ROCK_RED;
 		sc.hurt   = battle && (pl[1].miss_flash || pl[1].cut_n || pl[1].fx[POW_BREU] || pl[1].fx[POW_SACI] || pl[1].fx[POW_DOBRO]);
+		if (g.split) moods(&sc);
 		sc.zoom   = g.split ? 0 : g.now < 3300 ? 4096 : sc.star ? 900 : 0;
 		g.slide   = g.now < 2200 ? 230 : g.now < 3000 ? (3000 - g.now) * (3000 - g.now) / 2800 : 0;
 
@@ -251,6 +269,7 @@ static int play_round(const uint8_t *chart, Outcome *out, int again) {
 		for (int t = 0; t < all; t += frame_dt) {
 			int k = t * 4096 / all;
 			g.shut = end == END_FAILED ? k * k >> 12 : soft(k);
+			if (g.split) moods(&sc);                // quem perdeu desaba antes de a cortina fechar
 			round_draw(&sc);
 		}
 	}

@@ -49,8 +49,8 @@ final class CloudCheck {
         }
     }
     private static File vault(String n) { File f = new File(Check.out, n + "-conta.json"); f.delete(); Check.vault = f; return f; }
-    private static void options(Check.Phone p) { p.step(16); p.tap(300, 87 + Game.MAIN * p.g.optionsLine() + 15); must(p.g.screen == Game.Screen.OPTIONS, "opções: " + p.g.screen); p.step(16); }
-    private static void open(Check.Phone p) { options(p); p.tap(330, 324); must(p.g.screen == Game.Screen.CLOUD, "abrir Meu progresso: " + p.g.screen); p.step(16); }
+    private static void options(Check.Phone p) { Check.openOptions(p); p.step(16); }
+    private static void open(Check.Phone p) { options(p); Check.option(p, "cloud"); must(p.g.screen == Game.Screen.CLOUD, "abrir Meu progresso: " + p.g.screen); p.step(16); }
     private static void answer(Check.Phone p) throws Exception { p.until(() -> !p.g.cloud.asking, 16, "resposta: " + p.g.cloud.notice); }
 
     /** Servidor de mentira: o que o aparelho manda, e o que faz quando não há resposta. */

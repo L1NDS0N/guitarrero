@@ -7,7 +7,7 @@ import java.util.Map;
 final class GlideCheck {
     static void must(boolean ok, String what) { Check.must(ok, what); }
 
-    /** Cada gesto tem a sua chave em Opções (#145), na aba Gestos: desligada, some só ele, e continua assim depois de reabrir. */
+    /** Cada gesto tem a sua chave em Opções (#145): desligada, some só ele, e continua assim depois de reabrir. */
     private static void keys() throws Exception {
         String[] name = {"slide", "tie", "moon", "arrow"};
         Map<String, String> prefs = new HashMap<>(Map.of("diff", "2", "lanes", "4"));
@@ -15,9 +15,9 @@ final class GlideCheck {
             Check.Phone p = new Check.Phone(800, prefs, null, off < 1);
             p.step(16);
             if (off >= 0) {
-                p.g.go(Game.Screen.OPTIONS); p.step(16); p.tap(470, 7 + 50 + 17); p.step(16);
-                for (int k = 0; k < 4; k++) if (off == 4 ? k < 3 : k == off || k == off - 1) p.tap(k % 2 == 0 ? 230 : 504, 7 + 94 + k / 2 * 48 + 20);      // desliga a da vez e religa a de antes; no fim, as três que faltam
-                if (off == 0) { p.step(16); p.shot("opcoes-gestos"); }
+                Check.openOptions(p);
+                for (int k = 0; k < 4; k++) if (off == 4 ? k < 3 : k == off || k == off - 1) Check.option(p, name[k]);      // desliga a da vez e religa a de antes; no fim, as três que faltam
+                if (off == 0) p.shot("opcoes-gestos");
                 for (int k = 0; k < 4; k++) must((off == 4 || k == off ? "0" : "1").equals(prefs.getOrDefault(name[k], "1")), name[k] + " em Opções, vez " + off + ": " + prefs);
                 p = new Check.Phone(800, prefs, null, false); p.step(16);
             }

@@ -1,5 +1,5 @@
 // Confere o pacote da conta, campo a campo: só passa o que está nas tabelas daqui. O formato e a junção estão em web/js/pack.js.
-import { songs } from './songs.js';
+import { has, songs } from './songs.js';
 
 export const MAX_PACK = 32768;                                                // bytes guardados por pessoa
 const FAR = 9e15, bool = v => typeof v === 'boolean', whole = (v, lo, hi) => Number.isSafeInteger(v) && v >= lo && v <= hi, one = list => v => list.includes(v), word = v => typeof v === 'string' && /^[a-z]{2,16}$/.test(v);
@@ -7,10 +7,11 @@ const name = v => typeof v === 'string' && v.length >= 2 && v.length <= 20 && v 
 // Ajustes que sobem. Ficam no aparelho: atraso do som, microfone, nitidez, controles, "menos movimento" e as abas do Estúdio
 export const SETTINGS = new Map(Object.entries({
   name, pic: word, vfx: word, diff: one([0, 1, 2, 3]), lanes: one([2, 3, 4, 5, 6]), speed: one([0, 1, 2]), vvol: v => whole(v, 0, 100),
-  bar: bool, lyrics: bool, chords: bool, tint: bool, strings: bool, silent: bool, buzz: bool, hum: bool, split: bool, slide: bool, tie: bool, moon: bool, arrow: bool, pulls: bool, vroom: bool, vduck: bool,
+  bar: bool, lyrics: bool, chords: bool, tint: bool, strings: bool, silent: bool, buzz: bool, hum: bool, wide: bool, split: bool, slide: bool, tie: bool, moon: bool, arrow: bool, pulls: bool, vroom: bool, vduck: bool,
 }));
 const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
-const known = id => songs.has(id) || /^meu-[a-z0-9]{1,24}(~\d{1,4})?$/.test(id);        // música da pessoa: só o número sorteado, nunca o nome
+const PART = /^([a-z0-9-]{1,48})~0[.]([a-z]{3,10})$/;                          // música do jogo em outro instrumento
+const known = id => songs.has(id) || /^meu-[a-z0-9]{1,24}(~\d{1,4}([.][a-z]{3,10})?)?$/.test(id) || PART.test(id) && has(...id.split('~0.'));        // música da pessoa: só o número sorteado, nunca o nome
 const slug = k => /^[a-z][a-z0-9.-]{0,23}$/.test(k), amount = v => whole(v, 0, 1e12);
 const list = (v, max) => Array.isArray(v) && v.length > 0 && v.length <= max && v.every(amount);
 

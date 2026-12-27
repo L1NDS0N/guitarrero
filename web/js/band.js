@@ -52,7 +52,7 @@ export function pick(spans, has, may = () => true) {
 // Reparte trechos, redes e medidas numa fila só: núcleo rápido pega mais, e ninguém espera o mais lento. Devolve o que listen (ear.js) recebe pronto em got.
 export function separate({ ear, team, count, names, mix, open, step }) {
   return new Promise((ok, no) => {
-    const got = { beat: null, bands: {}, tones: {} }, spans = [], has = new Map(team.map(w => [w, new Set()])), idle = new Set();
+    const got = { beat: null, bands: {}, tones: {}, peaks: {}, deeps: {} }, spans = [], has = new Map(team.map(w => [w, new Set()])), idle = new Set();
     const own = async (w, i) => { if (!has.get(w).has(i)) { has.get(w).add(i); await open(w, i); } };
     const may = (w, i) => has.get(w).size < 2 || ![...has.values()].some(h => h.has(i));      // duas redes por trabalhador bastam para ninguém parar, e cada uma ocupa 10 MB; a que ninguém abriu, alguém tem de abrir
     const gauge = async (w, { pcm, ...x }) => { (got[x.kind][x.key] ??= []).push({ from: x.from, ...await w.ask('measure', { pcm, ...x }, [pcm.buffer]) }); };
@@ -88,7 +88,7 @@ export function separate({ ear, team, count, names, mix, open, step }) {
         if (task) work(w, task); else if (at) work(w, w => net(w, at));
       }
       if (given < count || pouring || idle.size < team.length) return;
-      for (const all of [got.bands, got.tones]) for (const list of Object.values(all)) list.sort((x, y) => x.from - y.from);
+      for (const all of [got.bands, got.tones, got.peaks, got.deeps]) for (const list of Object.values(all)) list.sort((x, y) => x.from - y.from);
       ok(got);
     };
     team.forEach((w, i) => work(w, () => own(w, i % names.length)));

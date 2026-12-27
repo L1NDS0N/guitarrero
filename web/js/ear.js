@@ -4,8 +4,8 @@
 // Repetição, linha do solo, pistas e dificuldades: riff.js.
 import { FIT } from './ear-fit.js';
 import { RATE, RES, easier, findBeats, grid, onsets, percentile, rows, smooth, spectrum, tickAt, timeAt } from './transcribe.js';
-import { CIFRA, cifra, keep } from './cifra.js';
-import { changes, harmony } from './harmony.js';
+import { CIFRA, cifra, keep, pitches } from './cifra.js';
+import { changes, frames, harmony } from './harmony.js';
 import { SPAN, STEP, TONES, heard, levels, line, solos, tones, turns, twins } from './riff.js';
 
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, STEPS = [3];
@@ -73,9 +73,11 @@ export function share(stems, want, was, upto) {
   };
   add('bands', ['voz', 'bateria', 'baixo', 'guitarra', ...keys ? ['teclado', 'so'] : []], HOP, WIN, framesIn(len));
   add('tones', ['guitarra', ...want.filter(k => k === 'baixo' || k === 'teclado')], SPAN, 2 * SPAN * 2, Math.floor(len / SPAN));
+  add('peaks', ['guitarra'], 2048, 8192, Math.max(1, len >> 11));
+  add('deeps', ['baixo'], SPAN, 4 * SPAN, len >> 9);
   return out;
 }
-export const measure = ({ kind, pcm, from, to, at }) => (kind === 'bands' ? strip(pcm, from, to, at) : tones(pcm, fft, from, to, at));
+export const measure = ({ kind, pcm, from, to, at }) => ({ bands: strip, tones: (...x) => tones(x[0], fft, ...x.slice(1)), peaks: frames, deeps: (...x) => pitches(x[0], fft, ...x.slice(1)) })[kind](pcm, from, to, at);
 export const rhythm = (mix, step = () => {}) => onsets(spectrum(mix, step));
 const logOf = s => (s.log ??= s.band.map(x => Math.log(1 + 60 * x / (s.loud / B))));
 function flux(s, n) {                                       // quanto o som sobe em 35 ms; a faixa vizinha entra por causa do vibrato
@@ -335,9 +337,10 @@ function pace(f, period) {
   return best;
 }
 
+const ready = ({ peaks: { guitarra: g }, deeps: { baixo: b } }) => ({ found: { n: g.reduce((n, x) => n + x.n, 0), peaks: g.flatMap(x => x.peaks) }, deeps: { loud: glue(b.map(x => x.loud)), tall: glue(b.map(x => x.tall)) } });
 /**
  * mix: a gravação; stems: { voz, bateria, baixo, guitarra, teclado? }, tudo mono a 22050 Hz. want: instrumentos pedidos.
- * got: o que já foi medido fora daqui, { beat: rhythm(mix), bands e tones: { faixa: pedaços de measure, na ordem } }; o resultado é o mesmo.
+ * got: o que já foi medido fora daqui, { beat: rhythm(mix), bands, tones, peaks e deeps: { faixa: pedaços de measure, na ordem } }; o resultado é o mesmo.
  * was: os acordes guardados desta música, { chords, mended, beats, cifra }: o que a pessoa corrigiu neles passa para os novos.
  * Devolve { instrumento: notas no formato de shared/README.md, ou null se ele quase não toca }. Erro com .code 'muda'.
  */
@@ -359,7 +362,7 @@ export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, 
   });
   const end = Math.max(RES * 8, ...Object.values(sets).map(s => (s ? s[3].reduce((n, [t, len]) => Math.max(n, t + len), 0) : 0))), beats = [];
   for (let t = 0; t <= end + RES * 8; t += RES) beats.push(time(t));
-  const solo = beats.map((_, b) => acts.solos.some(([a, z]) => b >= a && b < z)), found = cifra({ guitar: pcm.guitarra, bass: stems.baixo, T: guide.T, fft }, beats.map(b => b - lead), solo).map(([t, name]) => [t + lead, name]);
+  const solo = beats.map((_, b) => acts.solos.some(([a, z]) => b >= a && b < z)), found = cifra({ guitar: pcm.guitarra, bass: stems.baixo, T: guide.T, fft, ...got && ready(got) }, beats.map(b => b - lead), solo).map(([t, name]) => [t + lead, name]);
   const { chords, mended } = was ? keep(found, was, was.cifra ? [] : changes(harmony(mix, was.beats.map(b => b - lead)), was.beats)) : { chords: found }, bars = beats.map((_, i) => i).filter(i => i % 4 === 0);
   for (const k of want) {
     const all = sets[k];

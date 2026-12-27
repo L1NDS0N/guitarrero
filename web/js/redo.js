@@ -1,10 +1,10 @@
 // Notas de cada música do Estúdio: refazer com o gerador de agora, no instrumento que a pessoa escolher, e voltar às de antes. Avisa dos recordes antes de agir.
 import { PARTS } from './band.js';
-import { addParts, partOf, partsOf, redo, stale, undo, usePart, why } from './studio.js';
+import { addParts, partOf, partsOf, redo, redoChords, stale, undo, untuned, usePart, why } from './studio.js';
 
 const OF = { guitarra: 'da guitarra', baixo: 'do baixo', bateria: 'da bateria', teclado: 'do teclado', voz: 'da voz' };
 const ASK = {
-  refazer: ['Refazer', k => `O jogo escuta a música de novo e troca as notas ${OF[k]} nas quatro dificuldades. Os recordes ${OF[k]} nesta música são apagados, porque com outras notas os pontos não se comparam. Os acordes ficam como estão, e as notas de agora ficam guardadas para voltar.`],
+  refazer: ['Refazer', k => `O jogo escuta a música de novo e troca as notas ${OF[k]} nas quatro dificuldades. Os recordes ${OF[k]} nesta música são apagados, porque com outras notas os pontos não se comparam. Os acordes também são refeitos, menos os que você corrigiu, e as notas de agora ficam guardadas para voltar.`],
   fazer: ['Fazer', (k, now) => `O jogo escuta a música de novo e escreve as notas ${OF[k]}. As notas ${OF[now]} e os recordes delas ficam guardados: dá para trocar de instrumento quando quiser.`],
   voltar: ['Voltar', () => 'As notas de antes voltam, e as de agora ficam guardadas no lugar delas. Os recordes desta música são apagados, porque com outras notas os pontos não se comparam.'],
 };
@@ -22,8 +22,8 @@ export class Redo {
     say.setAttribute('role', 'status');
     if (this.#run?.id === s.id) {
       const p = this.#run.bar = el('progress');
-      p.max = 1; p.value = this.#run.v; p.setAttribute('aria-label', `Refazendo as notas de ${s.title}`);
-      say.textContent = 'Refazendo as notas. Se a página fechar, ficam as de antes.';
+      p.max = 1; p.value = this.#run.v; p.setAttribute('aria-label', `Refazendo ${this.#run.what} de ${s.title}`);
+      say.textContent = `Refazendo ${this.#run.what}. Se a página fechar, ficam ${this.#run.what === 'as notas' ? 'as' : 'os'} de antes.`;
       act('Parar', () => this.#run?.stop.abort());
       box.append(say, p, bar);
     } else if (ask) {
@@ -41,8 +41,9 @@ export class Redo {
       tell();
       box.append(text, bar);
     } else {
-      say.textContent = this.#said?.[0] === s.id ? this.#said[1] : !empty && stale(s) ? 'Estas notas são de uma versão antiga do jogo.' : '';
+      say.textContent = this.#said?.[0] === s.id ? this.#said[1] : !empty && stale(s) ? 'Estas notas são de uma versão antiga do jogo.' : untuned(s) ? 'Os acordes são de uma versão antiga do jogo. Acertar não mexe nas notas nem nos recordes.' : '';
       if (stale(s) || s.hand) act(empty ? 'Criar as notas' : 'Refazer as notas', () => (empty ? this.#start(s) : this.#ask(s, 'refazer')));
+      if (untuned(s)) act('Acertar os acordes', () => this.#chords(s));
       if (s.back) act('Voltar às notas de antes', () => this.#ask(s, 'voltar'));
       if (say.textContent) box.append(say);
       if (bar.children.length) box.append(bar);
@@ -71,20 +72,24 @@ export class Redo {
     this.#said = [s.id, text];
     if (diff) this.home.done(s.id, diff); else this.#draw(s);
   }
-  async #start(s, part = partOf(s)) {
+  #start(s, part = partOf(s)) {
+    return this.#work(s, 'as notas', async (put, ...how) => {
+      const fresh = part !== partOf(s) && !partsOf(s).includes(part);
+      if (fresh) put(await addParts(s.id, [part], this.home.lead(), ...how));
+      if (part !== partOf(s)) put(await usePart(s.id, part));
+      if (!fresh) put(await redo(s.id, this.home.lead(), ...how));
+      return `Notas novas prontas. Você está tocando ${PARTS[part].toLowerCase()}.`;
+    });
+  }
+  #chords(s) { return this.#work(s, 'os acordes', async (put, ...how) => { put(await redoChords(s.id, this.home.lead(), ...how)); return 'Acordes novos prontos. As notas e os recordes são os mesmos.'; }); }
+  async #work(s, what, go) {                                 // go(o que mudou na ficha, andamento, parar) -> aviso do fim
     if (!this.home.lock(true)) return this.#end(s, 'Espere acabar a conversão que está andando.');
-    const run = this.#run = { id: s.id, v: 0, stop: new AbortController() };
+    const run = this.#run = { id: s.id, what, v: 0, stop: new AbortController() };
     this.#said = null;
     this.#draw(s);
     const step = v => { run.v = v; run.bar.value = v; };
     let text, diff;
-    try {
-      const fresh = part !== partOf(s) && !partsOf(s).includes(part);
-      if (fresh) diff = await addParts(s.id, [part], this.home.lead(), step, run.stop.signal);
-      if (part !== partOf(s)) diff = { ...diff, ...await usePart(s.id, part) };
-      if (!fresh) diff = { ...diff, ...await redo(s.id, this.home.lead(), step, run.stop.signal) };
-      text = `Notas novas prontas. Você está tocando ${PARTS[part].toLowerCase()}.`;
-    } catch (e) { text = why(e.code); }
+    try { text = await go(d => { diff = { ...diff, ...d }; }, step, run.stop.signal); } catch (e) { text = why(e.code); }
     this.#run = null;
     this.home.lock(false);
     this.#end(s, text, diff);

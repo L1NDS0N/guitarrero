@@ -335,7 +335,7 @@ export function drawHud(c, p, now, len, keys, mate, stage) {
 }
 
 function drawTail(c, p, now, keys) {
-  if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center'));
+  if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes), SY + 24, 15, '#ffe6b0', 'center', p.late ? 'Sancreek' : undefined));      // U e V, em Libras, são iguais na outra letra
   if (lyrics.length) drawLyrics(c, now);
   if (hasChords()) medals(c, chords, now, tall() ? W / 2 - 26 : lyrics.length ? 145 : W / 2, 47);
   drawMsg(c, p.spOn);

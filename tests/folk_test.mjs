@@ -1,4 +1,4 @@
-// A turma no menu: quem está onde, silhueta acesa, reação e câmera (shared/cena/web.c). Uso: node tests/folk_test.mjs [roteiro.json]; o Android repete o roteiro em FolkCheck.java.
+// A turma no menu: quem está onde, silhueta acesa, reação, câmera e quem vai para o microfone (shared/cena/web.c). Uso: node tests/folk_test.mjs [roteiro.json]; o Android repete o roteiro em FolkCheck.java.
 import fs from 'node:fs';
 import assert from 'node:assert';
 
@@ -56,6 +56,32 @@ g.step(60); h.step(60); g.step(1, PLAY); h.step(1, PLAY);
 g.c.glow(0); g.c.poke(0, 2);
 for (let k = 0; k < 300; k++) { g.step(1, PLAY); h.step(1, PLAY); assert(g.list().equals(h.list()), `a partida mudou no quadro ${k}`); }
 
+// Quem toca vai para o microfone, o cantor fica no lugar dele, e ninguém some de um quadro para o outro
+const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+for (const [part, w] of [[1, 1], [2, 2], [3, 3], [4, 5]]) {
+  const p = await yard(), q = await yard(), sit = (o, w) => { let x = 0, y = 0, h = 0; for (let k = 0; k < 120; k++) { o.step(); const b = o.box(w); x += (b[0] + b[2] / 2) / 120; y += (b[1] + b[3]) / 120; h += b[3] / 120; } return [x, y, h]; };
+  p.step(60); q.step(60);
+  const mic = sit(p, 0), seat = sit(p, w);
+  sit(q, 0); sit(q, 0);
+  p.c.lead(part, 0);
+  let last = [0, w].map(i => mid(p.box(i))), most = 0;
+  for (let k = 0; k < 200; k++) { p.step(); q.step(); const is = [0, w].map(i => mid(p.box(i))); most = Math.max(most, far(is[0], last[0]), far(is[1], last[1])); last = is; }
+  assert(most < 22, `${names[w]}: salto de ${most} pontos na troca`);
+  const front = sit(p, w), back = sit(p, 0);
+  assert(far(front, mic) < 30 && far(back, seat) < 30, `${names[w]} em ${front}, microfone em ${mic}; cantor em ${back}, lugar em ${seat}`);
+  assert(front[2] > back[2] * 1.15, `${names[w]} não ficou maior que o cantor`);
+  p.c.lead(0, 0); p.step(200);
+  assert(far(sit(p, 0), mic) < 30 && far(sit(p, w), seat) < 30, `${names[w]} e o cantor não voltaram`);
+  p.c.lead(part, 1); p.step();                               // menos movimento: já no lugar, num quadro só
+  assert(far(mid(p.box(w)), [mic[0], 0]) < 200 && Math.abs(mid(p.box(w))[0] - mic[0]) < 40, `${names[w]} foi aos pulinhos em Menos movimento`);
+}
+{                                                             // na partida: guitarra é a cena de sempre, e a troca não pesa mais
+  const p = await yard(), q = await yard(), sum = [0, 0, 0, 0, 0];
+  p.c.lead(0, 1); for (let k = 0; k < 600; k++) { p.step(1, PLAY); q.step(1, PLAY); assert(p.list().equals(q.list()), 'guitarra mudou a cena'); }
+  for (let part = 0; part < 5; part++) { const o = await yard(); o.c.lead(part, 0); for (let k = 0; k < 3000; k++) { o.step(1, PLAY); sum[part] += o.c.list() / 3000; } }
+  assert(Math.max(...sum) < sum[0] * 1.05, `figuras por quadro: ${sum}`);
+}
+
 // Bichos e lendas também têm nome: numa noite comprida, quase todos aparecem e são achados
 const n = await yard(), seen = new Set();
 for (let k = 0; k < 60000 && seen.size < 18; k++) {
@@ -71,11 +97,11 @@ if (process.argv[2]) {
   let seed = 5;
   const rnd = m => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % m;
   for (let k = 0; k < 400; k++) {
-    const op = rnd(3), who = rnd(27) - 1, near = rnd(3), steps = 1 + rnd(40), x = rnd(W), y = rnd(240);
-    if (op === 1) s.c.glow(who); if (op === 2) s.c.poke(who, near);
+    const op = rnd(4), who = rnd(27) - 1, near = rnd(3), steps = 1 + rnd(40), x = rnd(W), y = rnd(240);
+    if (op === 1) s.c.glow(who); if (op === 2) s.c.poke(who, near); if (op === 3) s.c.lead(who, near & 1);
     for (let i = 0; i < steps; i++) s.c.draw(2, 3, (k * 40 + i) * 200, MENU, 0);
     out.push([op, who, near, steps, x, y, s.c.who_at(x, y), s.c.list(), Array.from({ length: 26 }, (_, w) => s.box(w)[2] > 0 ? s.box(w).map(v => Math.round(v * 8)) : 0)]);
   }
   fs.writeFileSync(process.argv[2], JSON.stringify(out));
 }
-console.log(`  ok   quintal: os 8 da banda e ${seen.size} dos 18 bichos e lendas achados, acesos e cutucados; na partida, nada muda`);
+console.log(`  ok   quintal: os 8 da banda e ${seen.size} dos 18 bichos e lendas achados, acesos e cutucados; quem toca vai para o microfone; na partida, nada mais muda`);

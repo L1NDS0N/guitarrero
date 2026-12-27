@@ -2,7 +2,7 @@
 // Quem assiste refaz a partida dos dois pelos eventos (tape.js), WAIT ms atrás; nada daqui encosta no relógio de quem joga.
 import { Tape, Feed, WAIT } from './tape.js';
 import { Play } from './game.js';
-import { drawYard } from './yard.js';
+import { drawYard, front } from './yard.js';
 import { drawBoard, drawHud, resetView, setMoons, say, singing } from './view.js';
 import { phrase } from './phrases.js';
 import * as snd from './sound.js';
@@ -176,6 +176,7 @@ export class Stands {
     plays.forEach((p, i) => r.feeds[i].step(p, now));
     const p = plays[this.eye], k = 1 - this.eye, q = plays[k], who = r.players[k], beat = this.beat(now), calm = this.opt.calm;
     snd.wide(p.spOn);
+    front(this.has.song.own ? this.has.song.part : r.players[this.eye].part, calm);
     drawYard(c, t, { beat, mult: Math.min(4, p.level + 1), star: p.spOn, scared: p.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now) });
     drawBoard(c, p, chart, now, speed);
     drawHud(c, p, now, run.len, null, q && { name: perfil.shown(r.players, k), pic: who.pic, online: this.seat.players[k]?.online ?? true, score: q.score, mult: q.mult, combo: q.combo, rock: q.rock }, { calm, fall: 1, open: 1, words: true });

@@ -1,14 +1,25 @@
 #include "gpu.c"
 #include "scene_int.h"
 #include "assets_gen.h"
-// Três ganchos na cena, sem mudar src/scene.c: a vez de cada pessoa (pose chama pets_omen com ela em i; fora dali vale o i de baixo),
-// a volta à câmera, que acaba o desenho dela, e o começo do Saci.
+// Ganchos na cena, sem mudar src/scene.c: a vez de cada pessoa (pose chama pets_omen com ela em i; fora dali vale o i de baixo),
+// a volta à câmera, que acaba o desenho dela, e o começo do Saci. Para a troca de lugar: o microfone, que não anda com o cantor,
+// e os chapéus que o bode e o Saci tiram. mic(void) é a função e mic() é a chamada: MIC_void e MIC_ separam as duas.
 enum { i = -1 };
 static void cue(int who), leave(const MATRIX *m);
 #define pets_omen() (cue(i), (pets_omen)())
 #define gte_SetRotMatrix(m) (leave(m), (gte_SetRotMatrix)(m))
 #define saci saci_body
+static void stand(void);
+static int tugged(void);
+#define MIC_void mic_body(void)
+#define MIC_     stand()
+#define mic(x) MIC_##x
+#define pets_tug() tugged()
+#define hat_at hat_at_body
 #include "../../src/scene.c"
+#undef hat_at
+#undef pets_tug
+#undef mic
 #undef saci
 #undef gte_SetRotMatrix
 #undef pets_omen
@@ -37,6 +48,75 @@ static float spot[NWHO][4];                 // a mesma, como se vê, em pontos: 
 static SceneState busy;
 static const SceneState *calm;
 
+/* ---------------------------------------------------------------- quem toca vai para o microfone */
+
+// Lugar é o número de quem mora nele. Quem está no microfone (lugar 0) e o cantor trocam de lugar; os outros ficam no seu.
+#define STROLL 192                         // quadros da troca: 8 pulinhos
+static int was, now, want_at, way;         // quem estava e quem está no microfone, quem se pediu e há quantos quadros começou a troca
+static int home(int i) { return band[i].x + (i > 1 ? 0 : band[i].x < 0 ? -95 : 110); }      // com a sobra que a tela larga dá aos dois da frente
+static int spot_of(int i, int front) { return i == front ? 0 : i ? i : front; }
+static int along(int from, int to, int k) { return from + ((to - from) * k >> 12); }
+static void swap(int who) {
+	int a = spot_of(who, was), b = spot_of(who, now), n = clampi(way * 4096 / STROLL, 0, 4096), k = 4096;
+	if (a == who && b == who) return;
+	if (a != b && n < 4096) {
+		Hop h = hop_at(n, 512);
+		k = clampi(n + h.d, 0, 4096);
+		skip(n >> 9, h, 34);
+		int side = isin(k / 2) * (b ? -170 : 170) >> 12;       // um passa por dentro, o outro por fora
+		P.x += side; P.z -= side;
+	}
+	P.x += along(home(a), home(b), k) - home(who);
+	P.z += along(band[a].z, band[b].z, k) - band[who].z;
+	P.yaw += along(band[a].yaw, band[b].yaw, k) - band[who].yaw;
+	if (home(b) < 0 != home(who) < 0) P.look = -P.look;    // o colega agora está do outro lado
+	if (who && who != now) return;
+	int mic = who ? 0 : now;                               // canta e pende no solo quem está no microfone
+	if (S->sing && S->playing) P.mouth = sings(mic) ? clampi(1700 + tug((S->beat + who * 512) * 2), 0, 4096) : 0;
+	if (S->solo) { int d = who ? 1 : -1; P.nod -= 420 * d; P.z += 60 * d; P.dip += 8 * d; }
+	if (!who && now == 3) {                                // o bode agora puxa o cantor, que não larga o chapéu
+		int t = (pets_tug)();
+		P.dip += 58 * t >> 12; P.look += 640 * t >> 12; P.nod += 260 * t >> 12;
+	}
+}
+static int tugged(void) { return now == 3 && cur == 3 ? 0 : (pets_tug)(); }
+// Quem está no microfone não perde o chapéu: passaria a visita inteira com a mão na cabeça, sem tocar
+void hat_at(int i, int x, int y, int z, int tilt, int size) {
+	if (now != i) hat_at_body(i, x, y, z, tilt, size); else if (i == 3) pets_hat = 0; else legend_hat = 0;
+}
+// Conversa de quem foi para o microfone (ou voltou de lá): a que corre acaba já, e as próximas ficam para depois
+static int talks(int kind) { return kind == PROSA_FOLE || (kind == APONTA && act.pair & 1) ? 1 << 5 | 1 << 3 : kind == PROSA_COCO || kind == APONTA ? 1 << 4 | 1 << 2 : 0; }
+static void swap_step(void) {
+	if (way >= STROLL) was = now;
+	if (was == now && want_at != now) { now = want_at; way = 0; }
+	if (way < STROLL) way += frame_dt;
+	if (!was && !now) return;
+	int away = (1 << was | 1 << now) & ~1;
+	turns = 0; loose_t = 900;                              // o cantor só larga o violão no microfone
+	if (now == 3) pets_hat = 0; if (now == 1) legend_hat = 0;
+	if (act.kind >= 0 && talks(act.kind) & away && act.t < act_len[act.kind] - 110) act.t = act_len[act.kind] - clampi(act.t, 0, 110);
+	while (act.kind < 0 && talks(act.next) & away) { act.next = (act.next + 1) % NACT; act.pair += !act.next; }
+}
+static void stand(void) { if (!was && !now) mic_body(); }
+static void lone_mic(void) {                   // na troca o pedestal fica onde está, na altura de quem chega
+	if (!was && !now) return;
+	DVECTOR o;
+	__builtin_memset(&P, 0, sizeof(P));
+	A.x = home(0); A.y = 0; A.z = band[0].z; A.sn = isin(band[0].yaw); A.cs = icos(band[0].yaw);
+	A.s = along(band[was].scale, band[now].scale, clampi(way * 4096 / STROLL, 0, 4096));
+	A.d = depth(project(A.x, -200, A.z, &o)); A.k = S->dead ? 700 : 1500 + light_at(A.x, A.z) + fire_lvl / 4; A.side = -1100;
+	actor_matrix();
+	mic_body();
+	gte_matrix(&cam);
+}
+// part: 0 guitarra, 1 baixo, 2 bateria, 3 teclado, 4 voz, na ordem de PARTS; at_once: já no lugar, sem os pulinhos
+void lead(int part, int at_once) {
+	static const uint8_t who[] = {0, 1, 2, 3, 5};
+	if (part < 0 || part > 4) return;
+	want_at = who[part];
+	if (at_once) { was = now = want_at; way = STROLL; }
+}
+
 static int hit_len(int who) {
 	static const uint8_t gest[] = {T_CHAMA, T_PEDRA, T_PULO, T_FOLE, T_SIM, T_ABRE};
 	return who < 0 ? 0 : who < 6 ? tic_len[gest[who]] : who < NBAND ? act_len[RODOPIO] : 160;
@@ -45,6 +125,7 @@ static int hit_len(int who) {
 static void cue(int who) {
 	if (who < 0) return;
 	cur = who; from = np; calm = S;
+	swap(who);
 	if (who != hit.who) return;
 	int t = hit.t, sing = 1700 + tug(S->beat * 2);
 	busy = *S; busy.playing = 1; S = &busy;
@@ -59,9 +140,14 @@ static void cue(int who) {
 	}
 }
 static void leave(const MATRIX *m) {
-	if (cur < 0 || m != &cam) return;
+	if (cur < 0) return;
+	if (m != &cam) { if (cur < NBAND) A.side = A.x < 0 ? -1100 : 1100; return; }      // a fogueira fica do lado de dentro
 	for (; from < np; from++) own[from] = cur;
-	if (cur < NBAND) S = calm;
+	if (cur < NBAND) {
+		P3 *s = &shoulder[cur], *c = &crown[cur];              // e quem pousa, do lado de fora
+		if ((was || now) && (!cur || cur == was || cur == now) && (s->x < 0 ? s->x > c->x : s->x < c->x)) { s->x = 2 * c->x - s->x; s->z = 2 * c->z - s->z; }
+		S = calm;
+	}
 	cur = -1;
 }
 void saci(int x, int y, int z, int yaw, int wave) { cur = SACI; from = np; saci_body(x, y, z, yaw, wave); }
@@ -159,6 +245,7 @@ void poke(int who, int near) {
 void width(int w) { view_w = w < 683 ? 683 : w > 1000 ? 1000 : w; }          // antes de init; sem isso, 16:9
 void init(void) {
 	gfx_upload_pak(pak); scene_reset(0);
+	was = now = want_at = 0; way = STROLL;
 	for (int n = 0; n < SPR_COUNT; n++) of[n] = -1;
 	for (int k = 0; k < SACI - NBAND; k++) for (int n = 0; n < kin[k].n; n++) of[kin[k].spr + n] = NBAND + k;
 }
@@ -170,7 +257,9 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	if (hit.who >= 0 && (hit.t += dt) >= hit_len(hit.who)) hit.who = -1;
 	__builtin_memset(own, -1, sizeof(own));
 	gfx_begin();
+	swap_step();
 	scene_draw(&s);
+	lone_mic();
 	if (menu) {
 		int in = hit.who >= 0 && hit.near && hit.t < hit_len(hit.who) - 20;
 		zoom = ease(zoom, in ? SAIL : 4096, 4);

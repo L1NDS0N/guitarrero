@@ -5,7 +5,8 @@ import android.graphics.Bitmap;
 /** A HUD: boca de teatro com cortina, botija de moedas, balança com o galo e Seu Zé no trapézio. Mesmos desenhos e medidas de web/js/hud.js; o que cada peça faz se decide em Props. */
 final class Hud {
     private static final int H = Art.H;
-    private static final float BAR_W = 521, BAR_H = 28, TAU = (float) (Math.PI * 2);
+    static final float BAR_W = 521;
+    private static final float BAR_H = 28, TAU = (float) (Math.PI * 2);
     private static final java.util.Locale BR = java.util.Locale.GERMANY;
     final Art a;
     private final Ember ember;

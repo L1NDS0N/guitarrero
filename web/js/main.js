@@ -1115,9 +1115,9 @@ function setupCloud(url) {
 const NEW_TAB = '+';
 let own = [], working = 0;
 async function openOwn(song) {
-  const f = block?.source(song.id) ?? await studio.open(song.id);
+  const got = block?.source(song.id), f = got ?? await studio.open(song.id);
   if (!f) throw new Error('sumiu');
-  await snd.loadFile(f.audio, cat.lead_ms);
+  await snd.loadFile(f.audio, cat.lead_ms, got ? null : f.lifts?.[studio.partOf(song)]);
   return [f.chart];
 }
 // A aba da música é um nome: igual ao de uma aba do projeto, entra nela; senão, cria outra

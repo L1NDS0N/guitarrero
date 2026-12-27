@@ -88,7 +88,7 @@ echo "       quadros por segundo vezes dez, do Alto ao Mínimo: ${quadros[*]}"
 # Estúdio: uma música do APK entra como arquivo da pessoa, passa pelo decodificador do aparelho e é tocada
 MARCA=.
 # Do Android 8 em diante, com internet, os instrumentos são separados no próprio aparelho: no emulador demora, e conta como falha se cair no jeito antigo
-rede=$(sed -nE 's/.*"(https:\/\/raw[^"]*)".*/\1/p' android/src/br/guitarrero/Nets.java)guitarra.net; separa=1; limite=60
+rede=$(sed -nE 's/.*"(https:\/\/raw[^"]*)".*/\1/p' android/src/br/guitarrero/Nets.java)ouvido/guitarra.net; separa=1; limite=60
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 26 ] && { limite=480; curl -sfIL -m 20 --retry 4 --retry-all-errors -o /dev/null "$rede" && separa=2; }
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 painel() { if [ "$sdk" -ge 24 ]; then adb shell cmd statusbar "$1" >/dev/null; else adb shell service call statusbar "$([ "$1" = collapse ] && echo 2 || echo 1)" >/dev/null; fi; sleep 2; }
@@ -119,16 +119,22 @@ if espera '^ESTUDIO ' $limite; then
   echo "       converteu em $((SECONDS - ini)) s"; log | grep -a '^OUVIDO\|^ouvido' | sed 's/^/       /'
   read -r _ id facil _ _ expert ms gen < <(log | grep '^ESTUDIO ' | tail -1)
   [ "$expert" -ge 260 ] && [ "$expert" -le 330 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 70000 ] && [ "$ms" -le 78000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
-  [ "$gen" -ge $separa ] && ok "estúdio: $([ "$gen" = 2 ] && echo "instrumentos separados no aparelho" || echo "banda toda junta")" || no "estúdio: caiu no gerador antigo"
-  if [ $separa = 2 ]; then                                  # Parar, e fechar o jogo no meio
-    MARCA=.; fazer() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es ir "'instrumento $id'" >/dev/null; sleep 7; canto -100 166; sleep 2; adb shell input keyevent HOME; espera '^FORA instrumento' 10 || no "fazer outro instrumento fora da tela"; }
-    fazer; painel expand-notifications; foto notificacao-parar; aperta Parar; espera '^FORA fim' 40 && log | grep -q '^PARAR instrumento' && ! log | grep -q '^AVISO' && ok "Parar na notificação para o trabalho" || { no "Parar na notificação"; log | grep -aE '^(FORA|AVISO|PARAR|OUVIDO)' | tail -5; }
+  [ "$gen" -ge $separa ] && ok "estúdio: $([ "$gen" -ge 2 ] && echo "instrumentos separados no aparelho" || echo "banda toda junta")" || no "estúdio: caiu no gerador antigo"
+  if [ $separa = 2 ]; then                                  # a faixa do instrumento foi guardada e encaixada; adiante, Parar, e fechar o jogo no meio
+    fx=$(adb logcat -d -v raw -s System.out:I System.err:W | tr -d '\r' | grep -a 'Guitarrero: faixa' | tail -1); echo "       $fx"
+    echo "$fx" | grep -qE 'faixa guitarra, [0-9]{6} bytes, desvio -?[0-9.]+ ms' && ok "instrumento mais alto: faixa guardada em Opus" || no "a faixa do instrumento não foi guardada"
+    # A separação leva poucos segundos, menos do que abrir o painel e tocar nele: com o jogo fora da tela, o processo dela fica congelado (STOP) até o CONT
+    ouvido() { adb shell "su 0 kill -$1 \$(ps -A -o PID,NAME | grep sandboxed_process | awk '{ print \$1 }')" || echo "       não consegui congelar a separação"; }
+    MARCA=.; fazer() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es ir "'instrumento $id'" >/dev/null; sleep 7; canto -100 166; sleep 2; adb shell input keyevent HOME; espera '^FORA instrumento' 10 || no "fazer outro instrumento fora da tela"; ouvido STOP; }
+    fazer; painel expand-notifications; foto notificacao-parar; aperta Parar; ouvido CONT; espera '^FORA fim' 40 && log | grep -q '^PARAR instrumento' && ! log | grep -q '^AVISO' && ok "Parar na notificação para o trabalho" || { no "Parar na notificação"; log | grep -aE '^(FORA|AVISO|PARAR|OUVIDO)' | tail -5; }
     painel collapse
-    fazer; t=$(adb shell am stack list | tr -d '\r' | grep -oE "taskId=[0-9]+: $P/" | grep -oE '[0-9]+' | head -1); adb shell am stack remove "$t"
+    fazer; t=$(adb shell am stack list | tr -d '\r' | grep -oE "taskId=[0-9]+: $P/" | grep -oE '[0-9]+' | head -1)
+    sleep 2; adb shell am stack remove "$t"                   # como quem abre a lista e joga o jogo fora: antes disso o Android ainda não anotou o serviço, e encerra tudo sem avisar o jogo
     espera '^AVISO O jogo foi fechado antes de acabar' 15 && sleep 1 && [ -z "$(servico)" ] && ok "fechar o jogo para o trabalho e avisa" || { no "fechar o jogo no meio (tarefa $t)"; log | grep -aE '^(FORA|AVISO|ERRO)' | tail -5; servico; adb logcat -d -v time | tr -d '\r' | grep -a 'Activity.*guitarrero' | cut -c7-240 | tail; }
     painel collapse; caiu 'parar e fechar'
   fi
   robo "$id" 5 14
+  [ $separa = 1 ] || { adb logcat -d -v raw -s Guitarrero:V | grep -a -E 'SOM com a faixa|sem a faixa|misturador' | sed 's/^/       /'; adb logcat -d -v raw -s Guitarrero:I | grep -aq 'SOM com a faixa' && ok "instrumento mais alto: a partida toca com a faixa somada" || no "a partida tocou sem a faixa"; }
 else no "estúdio não converteu em $limite s"; adb logcat -d -v time -s Guitarrero:V | grep -av 'FPS' | cut -c7-240 | tail -30; adb logcat -d -v time | grep -ai 'chromium\|cr_\|lowmemory' | cut -c7-240 | tail -20; foto estudio-parado; fi
 
 # Disco de PS1 com essa música: Minhas músicas (a quarta linha, com o servidor configurado), Disco de PS1, Montar. O .zip fica em Downloads (Android 10+) ou na pasta do jogo, e abre num computador

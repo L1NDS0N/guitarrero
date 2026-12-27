@@ -1,8 +1,10 @@
 // Notas de cada música do Estúdio: refazer com o gerador de agora, no instrumento que a pessoa escolher, e voltar às de antes. Avisa dos recordes antes de agir.
 import { PARTS } from './band.js';
-import { addParts, partOf, partsOf, redo, redoChords, stale, undo, untuned, usePart, why } from './studio.js';
+import { BLUE, PLAY } from './lift.js';
+import { addParts, flat, partOf, partsOf, redo, redoChords, redoLift, stale, undo, untuned, usePart, why } from './studio.js';
 
-const OF = { guitarra: 'da guitarra', baixo: 'do baixo', bateria: 'da bateria', teclado: 'do teclado', voz: 'da voz' };
+const OF = { guitarra: 'da guitarra', baixo: 'do baixo', bateria: 'da bateria', teclado: 'do teclado', voz: 'da voz' }, THE = { guitarra: 'a guitarra mais alta', baixo: 'o baixo mais alto', bateria: 'a bateria mais alta', teclado: 'o teclado mais alto', voz: 'a voz mais alta' };
+const DOING = { 'as notas': ['Refazendo as notas', 'ficam as de antes'], 'os acordes': ['Refazendo os acordes', 'ficam os de antes'], 'o som': ['Separando os instrumentos', 'a música toca como antes'] };
 const ASK = {
   refazer: ['Refazer', k => `O jogo escuta a música de novo e troca as notas ${OF[k]} nas quatro dificuldades. Os recordes ${OF[k]} nesta música são apagados, porque com outras notas os pontos não se comparam. Os acordes também são refeitos, menos os que você corrigiu; a letra e as batidas que você acertou ficam, e as notas de agora ficam guardadas para voltar.`],
   fazer: ['Fazer', (k, now) => `O jogo escuta a música de novo e escreve as notas ${OF[k]}. As notas ${OF[now]} e os recordes delas ficam guardados: dá para trocar de instrumento quando quiser.`],
@@ -22,8 +24,8 @@ export class Redo {
     say.setAttribute('role', 'status');
     if (this.#run?.id === s.id) {
       const p = this.#run.bar = el('progress');
-      p.max = 1; p.value = this.#run.v; p.setAttribute('aria-label', `Refazendo ${this.#run.what} de ${s.title}`);
-      say.textContent = `Refazendo ${this.#run.what}. Se a página fechar, ficam ${this.#run.what === 'as notas' ? 'as' : 'os'} de antes.`;
+      p.max = 1; p.value = this.#run.v; p.setAttribute('aria-label', `${DOING[this.#run.what][0]} de ${s.title}`);
+      say.textContent = `${DOING[this.#run.what][0]}. Se a página fechar, ${DOING[this.#run.what][1]}.`;
       act('Parar', () => this.#run?.stop.abort());
       box.append(say, p, bar);
     } else if (ask) {
@@ -41,9 +43,10 @@ export class Redo {
       tell();
       box.append(text, bar);
     } else {
-      say.textContent = this.#said?.[0] === s.id ? this.#said[1] : !empty && stale(s) ? 'Estas notas são de uma versão antiga do jogo.' : untuned(s) ? 'Os acordes são de uma versão antiga do jogo. Acertar não mexe nas notas nem nos recordes.' : '';
+      say.textContent = this.#said?.[0] === s.id ? this.#said[1] : !empty && stale(s) ? 'Estas notas são de uma versão antiga do jogo.' : untuned(s) ? 'Os acordes são de uma versão antiga do jogo. Acertar não mexe nas notas nem nos recordes.' : flat(s) ? `O jogo pode tocar ${THE[partOf(s)]}: ${Math.round(PLAY * 100)}%, e ${Math.round(BLUE * 100)}% com o fogo azul. Não mexe nas notas nem nos recordes.` : '';
       if (stale(s) || s.hand) act(empty ? 'Criar as notas' : 'Refazer as notas', () => (empty ? this.#start(s) : this.#ask(s, 'refazer')));
       if (untuned(s)) act('Acertar os acordes', () => this.#chords(s));
+      else if (flat(s)) act(`Deixar ${THE[partOf(s)]}`, () => this.#lift(s));
       if (s.back) act('Voltar às notas de antes', () => this.#ask(s, 'voltar'));
       if (say.textContent) box.append(say);
       if (bar.children.length) box.append(bar);
@@ -82,6 +85,7 @@ export class Redo {
     });
   }
   #chords(s) { return this.#work(s, 'os acordes', async (put, ...how) => { put(await redoChords(s.id, this.home.lead(), ...how)); return 'Acordes novos prontos. As notas e os recordes são os mesmos.'; }); }
+  #lift(s) { return this.#work(s, 'o som', async (put, ...how) => { put(await redoLift(s.id, this.home.lead(), ...how)); return `Pronto: na partida você ouve ${THE[partOf(s)]}.`; }); }
   async #work(s, what, go) {                                 // go(o que mudou na ficha, andamento, parar) -> aviso do fim
     if (!this.home.lock(true)) return this.#end(s, 'Espere acabar a conversão que está andando.');
     const run = this.#run = { id: s.id, what, v: 0, stop: new AbortController() };

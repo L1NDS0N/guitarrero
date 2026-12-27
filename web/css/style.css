@@ -628,7 +628,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 #opcoes > .folheto .principal { min-height: 44px; background: var(--urucum); border: 2px solid var(--tinta); }
 @media (max-aspect-ratio: 1/1) {
   #opcoes { --u: min(100vw / 330, 100dvh / 745, 2px); width: 100vw; overflow: hidden auto; }
-  #opcoes[open] { grid-template: auto auto auto / minmax(0, 1fr); gap: calc(var(--u) * 7); }
+  #opcoes[open] { grid-template: auto auto auto / minmax(0, 1fr); gap: calc(var(--u) * 7); align-content: start; }      /* no alto: a legenda muda de altura no toque, e a lista não pode sair de baixo do dedo */
   #opcoes.com-dica { width: 100vw !important; }
   #opcoes-rumo { grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 5); }
   #opcoes-assuntos { display: contents; }

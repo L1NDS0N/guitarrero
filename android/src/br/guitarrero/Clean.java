@@ -29,6 +29,7 @@ final class Clean {
         l.addAll(pick(nets, HALF));
         List<String> names = new ArrayList<>();
         names.add(APK);
+        for (String p : Studio.PARTS) names.add("faixa-" + p + ".ogg");      // sobra de uma conversão interrompida
         for (Library.Song s : songs) if (s.root == null) names.add(s.id + ".part");
         for (String n : names) { File f = new File(cache, n); if (f.isFile()) l.add(f); }
         return l;

@@ -52,7 +52,6 @@ final class DeviceDecoder implements Studio.Decoder {
                     floats = g.containsKey("pcm-encoding") && g.getInteger("pcm-encoding") == 4;       // AudioFormat.ENCODING_PCM_FLOAT
                 }
                 if (o < 0) { if (System.nanoTime() - idle > 10_000_000_000L) throw new Transcriber.Refused(FORMAT); continue; }
-                idle = System.nanoTime();
                 ByteBuffer b = codec.getOutputBuffer(o);
                 b.position(info.offset);
                 b.limit(info.offset + info.size);
@@ -62,6 +61,7 @@ final class DeviceDecoder implements Studio.Decoder {
                 if (floats) for (int i = 0; i < n; i++) pcm[i] = (short) Math.max(-32768, Math.min(32767, b.getFloat() * 32767));
                 else { ShortBuffer s = b.asShortBuffer(); s.get(pcm, 0, n); }
                 out.add(pcm, n, channels, rate);
+                idle = System.nanoTime();                   // quem recebe pode ter feito esperar
                 codec.releaseOutputBuffer(o, false);
                 if (total > 0 && !p.at(Math.min(1, (float) info.presentationTimeUs / total))) throw new Transcriber.Refused("cancelada");
                 if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return;

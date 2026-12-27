@@ -174,7 +174,7 @@ final class Stands {
             try {
                 Library.Chart c = g.lib.chart(s);
                 File f = g.lib.audio(s, v -> id.equals(asked));
-                g.snd.load(s.bundled, f, s.silence);
+                g.snd.load(s.bundled, f, s.silence, null);
                 if (id.equals(asked)) loaded = new Object[] {s, c, id};
             } catch (Exception e) { g.host.log("ERRO plateia " + e); if (id.equals(asked)) { failed = "A música não abriu. Dá para ver só o placar."; want = false; } }
             loading = false;

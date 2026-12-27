@@ -51,7 +51,7 @@ public final class Check {
 
     static final class Fake implements Sound {
         double pos; boolean on; int misses; String loaded; final List<String> fx = new ArrayList<>();
-        int silence; public void load(String asset, File f, int s) throws IOException { loaded = asset != null ? asset : f.getName(); silence = s; }
+        int silence; public void load(String asset, File f, int s, Lift own) throws IOException { loaded = asset != null ? asset : f.getName(); silence = s; }
         public void start(int ms) { start(ms, 1); }
         float rate = 1; boolean slows = true; public void start(int ms, float r) { pos = ms; rate = r; on = true; }
         public boolean slows() { return slows; }
@@ -133,6 +133,14 @@ public final class Check {
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         volatile boolean offline;                             // sem internet para baixar o separador
         final List<String> heard = new ArrayList<>();
+        int stems = -1;                                     // a faixa de cada instrumento: quantas amostras depois da gravação; -1: não vem; -2: de outra; -3: ilegível
+        private void stem(File f, String k, JSONObject c) throws IOException {
+            if (stems == -1) return;
+            byte[] b = Files.readAllBytes(f.toPath()), o = new byte[stems == -3 ? 10 : b.length];
+            for (int i = 0; i < o.length; i++) { int j = i - 2 * stems; o[i] = stems < 0 ? (byte) (i * 7919 >> 5) : j < 0 ? 0 : b[j]; }
+            File to = new File(out, "faixa-" + k + ".ogg");
+            Files.write(to.toPath(), o); c.put("stem", to.getPath());
+        }
         public Studio.Decoder decoder() { return new Studio.Decoder() { // de mentira: o arquivo já é PCM, e cada instrumento sai com as notas da banda toda; voz, com nada
             public Map<String, JSONObject> band(File f, List<String> want, JSONObject was, Studio.Says p) throws IOException, Transcriber.Refused {
                 heard.addAll(want);
@@ -140,7 +148,7 @@ public final class Check {
                 Transcriber.Mono m = decode(f, v -> p.at(v * 0.6f, "Separando os instrumentos"));
                 Map<String, JSONObject> all = new HashMap<>();
                 try {
-                    for (String k : want) if (!k.equals("voz")) all.put(k, tuned(Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")), was).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD));
+                    for (String k : want) if (!k.equals("voz")) { all.put(k, tuned(Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")), was).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD)); stem(f, k, all.get(k)); }
                 } catch (org.json.JSONException e) { throw new IOException(e); }
                 return all;
             }
@@ -1811,6 +1819,7 @@ public final class Check {
                 case "faixas": TracksCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
+                case "faixa": LiftCheck.rules(new File(new File(a[3]).getParentFile(), "faixa.json")); LiftCheck.blend(); LiftCheck.studio(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;

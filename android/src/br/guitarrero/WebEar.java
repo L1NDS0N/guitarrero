@@ -43,6 +43,7 @@ final class WebEar {
     private final CountDownLatch end = new CountDownLatch(1);
     private volatile String out, code = "rede";
     private volatile boolean stopped;
+    private final Map<String, String> stems = new java.util.concurrent.ConcurrentHashMap<>();
     private int tenth = -1;                                 // o andamento vai para o registro de 10 em 10%
     private WebView web;                                    // só na thread da tela
 
@@ -69,7 +70,11 @@ final class WebEar {
             if (e.code.equals("muda")) throw new Transcriber.Refused("não achei batidas nesta gravação.");
             return null;
         }
-        try { return Studio.charts(new JSONObject(e.out)); } catch (JSONException x) { throw new IOException(x); }
+        try {
+            Map<String, JSONObject> all = Studio.charts(new JSONObject(e.out));
+            for (Map.Entry<String, JSONObject> c : all.entrySet()) if (e.stems.containsKey(c.getKey())) c.getValue().put("stem", e.stems.get(c.getKey()));
+            return all;
+        } catch (JSONException x) { throw new IOException(x); }
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -83,6 +88,12 @@ final class WebEar {
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public String job() throws JSONException { return new JSONObject().put("want", new JSONArray(want)).put("lead", Studio.LEAD).put("was", was == null ? JSONObject.NULL : was).toString(); }
             @JavascriptInterface public boolean at(double v, String text) { if ((int) (v * 10) != tenth) Log.i(TAG, "OUVIDO " + (tenth = (int) (v * 10)) * 10 + "% " + text); if (!stopped && !says.at((float) v, text)) { stopped = true; end.countDown(); } return !stopped; }
+            /** A faixa separada de um instrumento, em Opus. Vai para um arquivo provisório, e o Estúdio a guarda junto com a música. */
+            @JavascriptInterface public void stem(String part, String b64) {
+                File f = new File(act.getCacheDir(), "faixa-" + part + ".ogg");
+                if (java.util.Arrays.asList(Studio.PARTS).contains(part)) try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); stems.put(part, f.getPath()); }
+                catch (IOException | IllegalArgumentException e) { Log.w(TAG, "ouvido, faixa: " + e); }
+            }
             @JavascriptInterface public boolean playing() { return desk.playing(); }
             @JavascriptInterface public void took(String text) { desk.took(text); }
             @JavascriptInterface public void done(String s) { out = s; end.countDown(); }

@@ -106,6 +106,27 @@ const tidy = (p, root) => p.evaluate(root => {
   }
   return bad.slice(0, 8);
 }, root);
+/** Os dedos do treino dos gestos: com window.fingers, fazem na esteira o que os polegares desenhados mostram. */
+const drills = p => p.evaluate(async () => {
+  const { strokes, pose } = await import('/js/drill.js'), { laneX } = await import('/js/view.js'), art = await import('/js/art.js'), { toward } = await import('/js/thumbs.js');
+  const cv = document.querySelector('#jogo'), on = [null, null]; let id = 100;
+  window.poke = (t, i, x, y) => { const r = cv.getBoundingClientRect(), k = Math.min(r.width / (art.W + 2 * art.side()), r.height / art.H); cv.dispatchEvent(new PointerEvent(t, { pointerId: i, clientX: r.left + r.width / 2 + (x - art.W / 2) * k, clientY: r.top + r.height / 2 + (y - art.H / 2) * k, bubbles: true, cancelable: true })); };
+  const f = () => {
+    requestAnimationFrame(f);
+    const d = guitarrero.treino.drill, all = d && strokes(d.play.notes), base = art.tall() ? art.H - 158 : 300;
+    for (const s of [0, 1]) {
+      const q = !window.fingers || !d || d.rest || d.stage === 0 || d.over ? null : d.gate ? d.hands()[s] : pose(all, s, d.now), l = on[s];
+      if (l && (!q?.down || l.lane !== q.l)) { poke('pointerup', l.id, l.x, l.y); on[s] = null; }
+      if (!q?.down) continue;
+      const r = q.moon ? 34 : 0, a = (s ? -1 : 1) * q.turn - Math.PI / 2, [dx, dy] = q.dir ? toward(q.dir, s) : [0, 0];
+      const x = laneX(q.l, 4) * (1 - q.k) + laneX(q.to, 4) * q.k + dx * q.drag * 40 + Math.cos(a) * r, y = base + dy * q.drag * 40 + Math.sin(a) * r;
+      if (!on[s]) { on[s] = { id: id++, lane: q.l }; poke('pointerdown', on[s].id, laneX(q.l, 4), base); }
+      poke('pointermove', on[s].id, x, y); Object.assign(on[s], { x, y });
+    }
+  };
+  f();
+});
+const press = (p, lane) => p.evaluate(async l => { const { laneX } = await import('/js/view.js'), { H, tall } = await import('/js/art.js'), y = tall() ? H - 158 : 300; poke('pointerdown', 99, laneX(l, 4), y); await new Promise(r => setTimeout(r, 80)); poke('pointerup', 99, laneX(l, 4), y); }, lane);
 const shot = (p, n) => p.screenshot({ path: path.join(OUT, `${n}.png`) });
 // Segura a conversão no começo, para o teste agir durante ela; free() deixa seguir. Sem isso, numa máquina rápida ela acaba antes
 const hold = p => p.evaluate(() => { const W = Worker, wait = []; window.Worker = class extends W { postMessage(...a) { wait.push(() => super.postMessage(...a)); } }; window.free = () => { window.Worker = W; for (const go of wait) go(); }; });
@@ -1359,6 +1380,55 @@ const cases = {
     await p.evaluate(() => { pad.buttons[9].pressed = false; }); await p.waitForTimeout(100); await p.evaluate(() => { pad.buttons[1].pressed = true; });
     await p.waitForFunction(() => guitarrero.screen === 'menu');
     return [p, 'aperta, segura e arrasta em pé; no controle são dois passos, Start pula e B sai'];
+  },
+  async 'treino dos gestos'() {                             // deitado, com os dedos fazendo o que os polegares desenhados mostram; da pausa e do resultado, e de volta
+    const p = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true }), now = () => p.evaluate(() => guitarrero.screen), line = () => p.textContent('.frase-aula');
+    await shot(p, 'treino-menu'); assert.deepStrictEqual(await tidy(p, '#menu .escolha'), [], 'menu');
+    await p.tap('#itens .abrir-treino'); assert.strictEqual(await now(), 'treino'); await shot(p, 'treino-lista');
+    assert.strictEqual(await p.locator('.aulas button').count() >= 10, true); assert.deepStrictEqual(await tidy(p, '#treino'), [], 'lista');
+    assert(await p.evaluate(() => { const b = document.querySelector('#treino'); return b.scrollHeight <= b.clientHeight + 1; }), 'a lista cabe na tela');
+    await drills(p);
+    await p.tap('[data-aula=hammer]'); assert.strictEqual(await now(), 'aula');
+    await p.waitForFunction(() => guitarrero.treino.drill.now > 2900); await shot(p, 'treino-hammer-veja'); assert.deepStrictEqual(await tidy(p, '#aula .papel'), [], 'lição');
+    await p.waitForFunction(() => guitarrero.treino.drill.stage === 1, null, { timeout: 20000 }); assert.strictEqual(await p.textContent('#aula .esq'), 'Ver de novo');
+    await p.waitForFunction(() => guitarrero.treino.drill.gate); await press(p, 0); await p.waitForFunction(() => guitarrero.treino.drill.bad); assert.strictEqual(await line(), 'É o outro botão.'); await shot(p, 'treino-errou');
+    await p.evaluate(() => { window.fingers = true; });
+    await p.waitForSelector('.chave, #treino .botoes', { timeout: 60000 }); assert.match(await p.textContent('#treino'), /Você aprendeu!.*hammer-on/); await shot(p, 'treino-fim'); assert.deepStrictEqual(await tidy(p, '#treino'), [], 'cartão');
+    await p.tap('#treino >> text=Próximo: Soltar sem bater');
+    for (const id of ['pull', 'slide']) {
+      if (id === 'slide') { await p.tap('#treino >> text=Outros'); assert.strictEqual(await p.locator('.aulas i').count(), 2); await p.tap('[data-aula=slide]'); }
+      await p.tap('#aula .esq'); await p.waitForFunction(() => guitarrero.treino.drill.gate); await shot(p, `treino-${id}`);
+      await p.waitForFunction(() => guitarrero.screen === 'treino', null, { timeout: 60000 });
+    }
+    assert.deepStrictEqual(await p.evaluate(() => JSON.parse(localStorage.guitarrero).tips.filter(t => /^li/.test(t))), ['li.hammer', 'li.pull', 'li.slide']);
+    await p.evaluate(() => { window.fingers = false; }); await p.tap('#treino >> text=Outros'); await p.tap('#treino >> text=Pronto'); assert.strictEqual(await now(), 'menu');
+    await begin(p, 'Coco do Lobisomem', 'Difícil', 4); await at(p, 3000); await p.evaluate(() => { window.mine = guitarrero.play; mine.rock = 700; });
+    await p.tap('#botao-pausa'); await shot(p, 'treino-pausa'); const was = await p.evaluate(() => [mine.score, mine.misses]);
+    await p.tap('[data-in=pausa] .abrir-treino'); await p.tap('[data-aula=star]'); await p.tap('#aula .esq'); await p.waitForFunction(() => guitarrero.treino.drill.now >= 1900); await shot(p, 'treino-star');
+    await p.keyboard.press('Space'); await p.waitForSelector('#treino .botoes', { timeout: 20000 });
+    await p.tap('#treino >> text=Outros'); await p.tap('#treino >> text=Voltar à música'); assert.strictEqual(await now(), 'pausa'); assert.deepStrictEqual(await p.evaluate(() => [mine.score, mine.misses]), was);
+    await p.tap('#voltar'); await p.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.play === mine, null, { timeout: 20000 });
+    await p.evaluate(() => { let n = 0; for (const x of mine.notes) if (!x.st && !x.from && !x.moon && n < 4) { x.pull = [1, 0]; x.soft = false; x.st = 2; n++; } mine.rock = 0; });      // errou as setas quatro vezes, e a fogueira apagou
+    await p.waitForSelector('.folheto', { timeout: 20000 }); assert.match(await p.textContent('.folheto'), /Travou nas setinhas/); await shot(p, 'treino-convite');
+    await p.tap('.folheto >> text=Treinar'); assert.strictEqual(await p.evaluate(() => guitarrero.treino.drill.lesson.id), 'arrows');
+    await p.tap('#aula .dir'); await p.tap('#treino >> text=Pronto'); assert.strictEqual(await now(), 'fim'); assert.strictEqual(await p.locator('.folheto').count(), 0, 'um convite só');
+    return [p, 'hammer-on, pull-off, slide e fogo azul com os dedos; a música espera na pausa; convite uma vez'];
+  },
+  async 'treino em pé'() {
+    const p = await open('', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, kept: { ...SEEN, up: true, shake: 0 } });
+    await shot(p, 'treino-em-pe-menu'); await p.tap('#itens .abrir-treino'); await shot(p, 'treino-em-pe-lista'); assert.deepStrictEqual(await tidy(p, '#treino'), [], 'lista');
+    await drills(p); await p.evaluate(() => { window.fingers = true; });
+    for (const id of ['arrows', 'full']) {
+      await p.tap(`[data-aula=${id}]`); await p.tap('#aula .esq'); await p.waitForFunction(() => guitarrero.treino.drill.gate); await shot(p, `treino-em-pe-${id}`); assert.deepStrictEqual(await tidy(p, '#aula .papel'), [], id);
+      await p.waitForSelector('#treino .botoes', { timeout: 60000 }); await p.tap('#treino >> text=Outros');
+    }
+    await p.tap('[data-aula=star]'); await p.waitForTimeout(400); await shot(p, 'treino-em-pe-star'); await p.tap('#aula .dir');
+    await p.tap('[data-aula=sway]'); await p.tap('#aula .esq'); await p.waitForFunction(() => guitarrero.treino.drill.gate); await shot(p, 'treino-em-pe-sway');
+    for (let i = 0; i < 60 && await p.evaluate(() => guitarrero.screen === 'aula'); i++) { const k = i % 2 ? 'ArrowLeft' : 'ArrowRight'; await p.keyboard.down(k); await p.waitForTimeout(450); await p.keyboard.up(k); }
+    await p.waitForSelector('.chave'); assert.strictEqual(await p.textContent('.chave b'), 'Desligado'); await shot(p, 'treino-em-pe-fim');
+    await p.tap('.chave'); assert.strictEqual(await p.textContent('.chave b'), 'Ligado'); assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.guitarrero).shake), 2);
+    const q = await open(''); await q.click('#itens .abrir-treino'); assert(await q.locator('[data-aula=star]').count() === 1 && await q.locator('[data-aula=hammer]').count() === 0, 'no computador, só o que há no computador'); await shot(q, 'treino-computador'); await q.keyboard.press('Escape'); assert.strictEqual(await q.evaluate(() => guitarrero.screen), 'menu');
+    return [p, 'setinhas, lua inteira e ondular em pé; a chave no cartão; no computador, só o que serve lá'];
   },
   async 'quem já joga'() {                                 // de antes da apresentação: com recorde, nada interrompe; as dicas vêm uma por visita
     const best = { 'coco-do-lobisomem/1/5/2': { score: 900, stars: 3, pct: 80 } }, p = await open('', { kept: { diff: 1, best } });

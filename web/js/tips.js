@@ -28,6 +28,13 @@ export class Tips {
     if (host.matches('dialog')) host.addEventListener('close', () => this.close(host), { once: true });
     this.#now = { box, host };
   }
+  /** Um convite, com sim e não: aparece mesmo que já tenha havido dica nesta visita. */
+  ask(host, title, text, [yes, go], no) {
+    this.show(host, title, text, 'treino');
+    const { box } = this.#now, stay = box.querySelector('button'), b = document.createElement('button');
+    b.type = 'button'; b.className = 'principal'; b.textContent = yes; b.onclick = () => { this.close(); go(); };
+    stay.className = 'outra'; stay.textContent = no; stay.before(b);
+  }
   close(host) {
     if (!this.#now || host && this.#now.host !== host) return;
     this.#now.box.remove(); this.#now.host.classList.remove('com-dica');

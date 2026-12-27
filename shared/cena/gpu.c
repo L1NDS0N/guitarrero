@@ -146,6 +146,7 @@ static void tri(const Prim *q, int a, int b, int c) {
 typedef struct { float x, y, u, v, r, g, b, a; } Vtx;
 Vtx vtx[MAXP * 4];
 float rect[SPR_COUNT + 1][4];
+static float lens_k = 1, lens_x, lens_y;                   // aproximação em volta de um ponto da tela; 1 = a cena como é
 int gfx_list(void) {
 	Vtx *o = vtx;
 	for (int z = OTN - 1; z >= 0; z--) for (int i = ot[z]; i >= 0; i = pr[i].next) {
@@ -156,11 +157,11 @@ int gfx_list(void) {
 			o->a = m;
 			o->u = w[0] + w[2] / 2; o->v = w[1] + w[3] / 2;
 			if (!q->kind) {                              // estrela
-				o->x = q->t.x * FW / 512 + (j & 1 ? q->t.w : 0); o->y = q->t.y + (j & 2 ? q->t.h : 0);
+				o->x = (q->t.x * FW / 512 + (j & 1 ? q->t.w : 0) - lens_x) * lens_k + lens_x; o->y = (q->t.y + (j & 2 ? q->t.h : 0) - lens_y) * lens_k + lens_y;
 				o->r = q->t.r * k; o->g = q->t.g * k; o->b = q->t.b * k;
 				continue;
 			}
-			o->x = q->x[j] / (float) SUB; o->y = q->y[j] / (float) SUB;
+			o->x = (q->x[j] / (float) SUB - lens_x) * lens_k + lens_x; o->y = (q->y[j] / (float) SUB - lens_y) * lens_k + lens_y;
 			o->r = q->c[j].r * k; o->g = q->c[j].g * k; o->b = q->c[j].b * k;
 			if (q->kind == 2) { const Sprite *s = &spr[q->id]; o->u = w[0] + w[2] * (q->u[j] - s->u + (q->flags & F_FLIP ? 1 : 0)) / s->w; o->v = w[1] + w[3] * (q->v[j] - s->v) / s->h; }
 		}
@@ -177,7 +178,7 @@ void gfx_end(void) {
 		} else { tri(q, 0, 1, 2); tri(q, 1, 3, 2); }
 	}
 	uint32_t *o = out;
-	for (int y = 0; y < FH; y++) for (int x = 0; x < FW; x++) { uint16_t c = fb[y][x]; int r = c & 31, g = c >> 5 & 31, b = c >> 10 & 31; *o++ = 0xff000000u | (b << 3 | b >> 2) << 16 | (g << 3 | g >> 2) << 8 | (r << 3 | r >> 2); }
+	for (int y = 0; y < FH; y++) for (int x = 0; x < FW; x++) { uint16_t c = fb[(int) ((y - lens_y) / lens_k + lens_y)][(int) ((x - lens_x) / lens_k + lens_x)]; int r = c & 31, g = c >> 5 & 31, b = c >> 10 & 31; *o++ = 0xff000000u | (b << 3 | b >> 2) << 16 | (g << 3 | g >> 2) << 8 | (r << 3 | r >> 2); }
 }
 static void load(const uint32_t *p) {                      // bloco TIM: tamanho, x, y, w, h, dados
 	const uint16_t *h = (const uint16_t *) (p + 1), *d = h + 4;

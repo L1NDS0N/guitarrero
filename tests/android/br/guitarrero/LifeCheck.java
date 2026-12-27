@@ -130,6 +130,21 @@ final class LifeCheck {
         q.tap(640 - 100, 30);
         for (int i = 0; i < 5; i++) { q.tap(36 + i * 114 + 50, y + 90); q.shot("vida-vazia-" + i); }
         Check.must(q.g.person.life.n() == 0 && q.g.screen == Game.Screen.LIFE, "guardado estragado");
+        // Na sala, a chave do adorno basta para o outro aparelho desenhar; a que este jogo não conhece não aparece
+        Check.server = "http://127.0.0.1:9";                // ninguém atende: as mensagens entram à mão
+        Check.Phone s = new Check.Phone(640, new java.util.HashMap<>(), null, true);
+        s.web = true;
+        String who = "{\"name\":\"%s\",\"pic\":\"%s\",\"diff\":0,\"ready\":false,\"online\":true%s}";
+        s.g.net.inbox.add(new JSONObject().put("t", "room").put("room", "FOGO").put("you", 0).put("key", "k").put("phase", "sala").put("song", "coco-do-lobisomem").put("mode", "dupla").put("lanes", 4)
+            .put("players", new JSONArray("[" + String.format(who, "Zeca", "saci", ",\"wear\":[\"couro\",\"brasa\"]") + "," + String.format(who, "Maria", "zabumbeira", ",\"wear\":[\"palha\",\"lua\",\"novidade\",7]") + "]")));
+        s.step(16); s.shot("vida-sala");
+        Check.must(s.g.screen == Game.Screen.ROOM, "sala com adornos: " + s.g.screen);
+        s.g.net.inbox.add(new JSONObject("{\"t\":\"load\",\"song\":\"coco-do-lobisomem\",\"diff\":0,\"lanes\":4,\"mode\":\"dupla\"}")); s.step(16);
+        Check.must(s.g.board.mate.wear.toString().equals("[palha, lua, novidade]"), "adornos na partida: " + s.g.board.mate.wear);
+        s.until(() -> s.g.pending != null, 16, "carregar");
+        s.g.net.inbox.add(new JSONObject().put("t", "go").put("at", s.g.net.now(false) + 100));
+        s.until(() -> s.g.screen == Game.Screen.PLAY && s.g.rules.hits + s.g.rules.misses > 0, 16, "tocar com os adornos do lado"); s.shot("vida-partida");
+        s.g.close();
         System.out.println("  ok   página da pessoa: resumo, 100%, abas, adornos, rosto, nome e guardado estragado");
     }
 }

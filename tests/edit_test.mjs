@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as E from '../web/js/edit.js';
 import { Desk } from '../web/js/desk.js';
+import * as T from '../web/js/track.js';
 import { GEN } from '../web/js/transcribe.js';
 
 const dir = fileURLToPath(new URL('songs/charts/', import.meta.url)), charts = fs.readdirSync(dir).sort().map(f => JSON.parse(fs.readFileSync(dir + f)));
@@ -69,8 +70,8 @@ export function check() {
   assert.deepStrictEqual(Object.keys(kept), Object.keys(more));
   for (const k of Object.keys(more)) assert((JSON.stringify(kept[k]) === JSON.stringify(more[k])) === (k !== 'notes'), `editar a guitarra mexeu em ${k}`);
   assert.strictEqual(JSON.stringify(E.since(kept, 9000).parts), JSON.stringify(more.parts));
-  desk();
-  return `${charts.length} músicas, pôr, tirar, mover, esticar, grade e reduzir`;
+  desk(); chords(); verses(); beats();
+  return `${charts.length} músicas, pôr, tirar, mover, esticar, grade e reduzir; acordes, letra e batidas`;
 }
 
 /** A mesa: o que cada gesto faz. */
@@ -121,9 +122,69 @@ function desk() {
   assert.deepStrictEqual([one.notes[3].length, one.beats], [1, empty.beats]);
 }
 
+// Batidas de meio em meio segundo a partir de 2000 ms; compasso a cada 768 ticks
+const on = (chart, mode, ms = 2000) => { const d = new Desk(freeze(structuredClone(chart))); d.turn(mode); d.ms = ms; return d; };
+function chords() {
+  const d = on({ ...empty, chords: [[2000, 'C'], [4000, 'C'], [6000, 'G']] }, 1), now = (want, what) => assert.deepStrictEqual(d.doc.chords, want, what);
+  now([[2000, 'C'], [6000, 'G']], 'vizinhos iguais são um só'); assert(!d.dirty && d.item === 0);
+  assert.deepStrictEqual(d.out().chords.length, 3, 'sem mexer, o arquivo fica como estava');
+  d.spot(4 * 192 + 20, 30); assert.deepStrictEqual([d.ms, d.item], [4000, 0], 'longe dos começos, cai na grade');
+  assert(d.chord('Am', true)); now([[2000, 'C'], [4000, 'Am'], [6000, 'G']], 'pôr'); assert.strictEqual(d.item, 1);
+  assert(d.dirty && !d.renoted); assert.deepStrictEqual(d.edits, ['chords'], 'só os acordes mudaram: os recordes ficam');
+  assert(d.chord('F#m7') && !d.chord('F#m7')); now([[2000, 'C'], [4000, 'F#m7'], [6000, 'G']], 'trocar');
+  assert(d.push(-1)); now([[2000, 'C'], [3500, 'F#m7'], [6000, 'G']], 'mover um passo'); assert.strictEqual(d.ms, 3500);
+  d.drag(99999); assert.deepStrictEqual([d.live.ms, d.doc.chords[1][0]], [5900, 3500], 'arrastar só mostra, e para antes do vizinho');
+  assert(d.drop() && d.undo() && d.ms === 3500); d.spot(8 * 192 - 10, 30); assert(d.item === 2 && d.ms === 6000, 'perto do começo, é ele');
+  assert(d.chord('C', true)); now([[2000, 'C'], [3500, 'F#m7'], [6000, 'C']], 'pôr em cima de outro troca');
+  d.ms = 3600; assert(d.remove()); now([[2000, 'C']], 'tirar emenda os vizinhos iguais'); assert(d.remove() && !d.remove() && d.item === -1);
+  now([], 'sem acordes'); d.ms = 2500; assert(d.chord('E', true) && d.item === 0); now([[2500, 'E']], 'o primeiro acorde');
+  d.walk(1); assert.strictEqual(d.ms, 3000); d.walk(-1); assert.strictEqual(d.ms, 2500, 'as setas param no começo do acorde');
+  while (d.undo()); assert(!d.dirty && d.mode === 1); d.turn(0); assert.strictEqual(d.tick, 768, 'a escolha acompanha a troca de assunto'); d.redo(); assert.strictEqual(d.mode, 1, 'refazer leva ao assunto');
+}
+function verses() {
+  const d = on(empty, 2), l = () => d.doc.lyrics, end = 22000;
+  assert.strictEqual(l(), null); assert(!d.verse('oi') && !d.remove() && d.mark(3000) === -1);
+  assert.strictEqual(d.bring('Primeiro verso\r\n\n[Refrão]\n segundo   verso \nterceiro\nquarto', 2000), -4);
+  assert.deepStrictEqual(l(), [[2000, 6000, 'Primeiro verso'], [7000, 11000, 'segundo verso'], [12000, 16000, 'terceiro'], [17000, 21000, 'quarto']], 'um verso por linha, espalhados');
+  assert.deepStrictEqual([d.mark(5000), l()[0], d.ms], [3, [5000, 7000, 'Primeiro verso'], 7000], 'o primeiro toque');
+  assert.deepStrictEqual([d.mark(13000), l()[0], l()[1], l()[2]], [2, [5000, 9000, 'Primeiro verso'], [13000, 17000, 'segundo verso'], [17000, 19500, 'terceiro']], 'os que ficariam para trás se apertam no que resta');
+  assert(l().every((v, i) => v[0] < v[1] && v[1] <= end + 4000 && (!i || v[0] >= l()[i - 1][1])));
+  assert.deepStrictEqual([d.mark(13050), d.mark(15000), d.mark(16000), l()[3][0], l()[2][1]], [-1, 1, 0, 16000, 16000]);
+  assert.deepStrictEqual(d.out().lyrics, l()); assert(E.check(d.out()) && !d.renoted);
+  const was = l(); assert(d.align(18000) && d.ms === 18000); assert.deepStrictEqual(l().map(v => v[0]), was.map(v => v[0] + 2000)); assert(!d.align(30000));
+  assert(d.verse('quarto  verso, mudado') && l()[3][2] === 'quarto verso, mudado' && !d.verse('quarto verso, mudado'));
+  d.ms = 11500; assert(d.item === -1 && d.verse('novo', true) && !d.verse('de novo', true)); assert.deepStrictEqual(l()[1], [11500, 15000, 'novo']);
+  assert(d.push(-1) && d.ms === 11400 && l()[0][1] === 11000); assert(d.verse('')); assert.strictEqual(l().length, 4, 'sem palavras, o verso sai');
+  d.spot(0, 5); assert(d.ms === 2000 && d.item === -1); d.walk(1); assert.strictEqual(d.ms, 2500);
+  assert.strictEqual(d.bring('[00:01.00]um\n[00:03.50]dois\n[09:00]fora', 2000), 2); assert.deepStrictEqual(l(), [[3000, 5500, 'um'], [5500, 9500, 'dois']], 'com tempos, como está');
+  assert(d.mute()); assert.deepStrictEqual(d.out().lyrics, []); assert.strictEqual(d.bring('\n \n', 0), 0);
+  while (d.undo()); assert(!d.dirty && !('lyrics' in JSON.parse(JSON.stringify(d.out()))), 'voltou a ser a da internet');
+}
+function beats() {
+  const some = { ...empty, notes: [[], [], [], [[2500, 0, 0, 1, 1, 1, 1], [4250, 500, 0, 1, 1, 1, 1]]], chords: [[2000, 'C'], [4000, 'G']] }, notes = d => d.out().notes[3].map(n => n.slice(0, 2));
+  let d = on(some, 3);
+  assert.strictEqual(d.per, 4); d.walk(1); d.walk(1); assert(d.item === 2 && d.meter()); assert.deepStrictEqual(d.doc.bars, [0, 2, 6, 10, 14, 18, 22, 26, 30, 34, 38], 'o compasso começa aqui');
+  assert.deepStrictEqual([d.edits, d.renoted, d.out().tuned], [['beats', 'bars', 'tuned'], false, 1]);
+  d.ms = 5500; assert(d.meter(3)); assert.deepStrictEqual(d.doc.bars.slice(0, 5), [0, 2, 6, 9, 12], 'três por compasso, do compasso escolhido em diante');
+  // As notas seguem as batidas que andam...
+  assert(d.shift(1)); assert.deepStrictEqual([notes(d), d.doc.chords[1][0], d.doc.beats[0], d.ms], [[[2510, 0], [4260, 500]], 4010, 2010, 5510]);
+  d.ms = 2510; assert(d.push(1) && d.ms === 2520); assert.deepStrictEqual(notes(d)[0], [2520, 0]); assert(d.renoted, 'outros tempos, outros recordes');
+  d.drag(99999); assert(d.drop() && d.ms === 2950, 'não passa da vizinha');
+  // ...e ficam onde estão quando muda o andamento
+  d = on(some, 3);
+  const was = notes(d); assert(d.twice()); assert.deepStrictEqual([d.doc.beats.length, d.doc.beats.slice(0, 3), d.doc.bars.slice(0, 3), notes(d)], [81, [2000, 2250, 2500], [0, 4, 8], was], 'o dobro');
+  assert(d.half()); assert.deepStrictEqual([d.doc.beats, notes(d)], [some.beats, was], 'metade');
+  assert.deepStrictEqual([T.pace([1, 2, 3]), T.pace([0, 100, 200, 300, 400])], [null, null]);
+  const p = T.pace([1000, 1600, 2210, 3390, 4000]); assert(Math.abs(p.step - 600) < 5 && p.n === 6, 'uma batida pulada');
+  assert(d.tempo([2300, 2900, 3500, 4100], true)); assert.deepStrictEqual([d.doc.beats.slice(0, 3), d.doc.beats.at(-1), d.doc.bars.slice(0, 2), notes(d)], [[2000, 2300, 2900], 22000, [1, 5], [[2500, 0], [4250, 500]]], 'a música toda');
+  assert(d.undo() && d.tempo([4000, 4400, 4800, 5200], false)); assert.deepStrictEqual(d.doc.beats.slice(2, 11), [3000, 3500, 4000, 4400, 4800, 5200, 5500, 6000, 6500], 'só o trecho');
+  assert(E.check(d.out()));
+  assert.deepStrictEqual(E.keep(d.out()).beats, d.doc.beats); assert.deepStrictEqual(E.keep(some), {}); assert.deepStrictEqual(E.mended([[2000, 'C'], [4000, 'G7'], [5000, 'F']], { ...some, mended: [2000] }), [2000, 4000, 5000]); assert.deepStrictEqual(E.mended(some.chords, some), []);
+}
+
 const BAD = c => [null, {}, { ...c, beats: [] }, { ...c, beats: [5, 3] }, { ...c, bars: [9999] }, { ...c, bars: null }, { ...c, notes: [[], [], []] }, { ...c, notes: [[], [], [], [[1, 0, 0, 1, 1, 1]]] },
   { ...c, notes: [[], [], [], [[1, 0, 0, 4, 1, 1, 1]]] }, { ...c, notes: [[], [], [], [[1, 0, 0, 1, 1, 0, 1]]] }, { ...c, notes: [[], [], [], [[9, 0, 0, 1, 1, 1, 1], [8, 0, 0, 1, 1, 1, 1]]] },
-  { ...c, notes: [[], [], [], [['1', 0, 0, 1, 1, 1, 1]]] }, { ...c, chords: [[1]] }, { ...c, chords: 'C' }];
+  { ...c, notes: [[], [], [], [['1', 0, 0, 1, 1, 1, 1]]] }, { ...c, chords: [[1]] }, { ...c, chords: 'C' }, { ...c, lyrics: [[1, 2]] }, { ...c, lyrics: [[1, 2.5, 'oi']] }];
 
 /** Muitas edições ao acaso, sempre as mesmas, com o que tem de dar depois de cada dezena. */
 export function script() {
@@ -160,12 +221,32 @@ export function script() {
     assert.deepStrictEqual(E.open(out).notes.map(l => l.length), d.doc.notes.map(l => l.length));
     return { chart, steps, notes: d.doc.notes, out: out.notes, since: E.since(out, 9000).notes, past: d.past.length, leaps: Array.from({ length: 30 }, () => { const t = rnd(d.end), by = rnd(2) * 2 - 1; return [t, by, E.leap(chart.bars, t, by)]; }) };
   });
-  return { gen: GEN, all, desks, check: [...charts, empty, ...BAD(charts[0])].map(c => [c, E.check(c)]) };
+  // Acordes, letra e batidas, também gesto por gesto, com notas no meio
+  const texts = ['Primeira linha\nsegunda\u00a0 linha\r\n[Refrão]\nterceira', '[00:03.00]um\n[00:07.5]dois\n[00:07.55]três dois um\n[01:10]quatro', '', 'x'.repeat(230), Array.from({ length: 40 }, (_, i) => `verso ${i} da canção`).join('\n')];
+  const tracks = [empty, { ...charts[0], lyrics: [[1000, 1500, 'antes'], [2500, 9000, 'depois']] }, ...charts.slice(1)].map(chart => {
+    const d = new Desk(chart), steps = [], top = Math.min(chart.beats.at(-1), 60000);
+    for (let i = 0; i < 900; i++) {
+      const by = rnd(2) * 2 - 1, t = rnd(Math.min(d.end, 60 * 192) * 4) / 4, m = d.mode, names = ['C', 'G', 'Am', 'F#m7', 'Bb'];
+      let s = rnd(12) ? [['spot', t, rnd(60)], ['spot', t, 40], ['walk', by], ['push', by], ['push', by], ['drag', t], ['drag', T.last(d.doc) ? rnd(d.end) : 0], ['drop'], ['undo'], ['redo'], ['div', [0, 1, 4, 16][rnd(4)]], ['ms', rnd(top)]][rnd(12)] : ['turn', rnd(4)];
+      if (rnd(2) && m === 1) s = [['chord', names[rnd(5)], true], ['chord', names[rnd(5)], false], ['remove']][rnd(3)];
+      if (rnd(2) && m === 2) s = [['verse', ['oi', 'uma  linha maior', '', texts[3]][rnd(4)], !!rnd(2)], ['mark', d.ms + rnd(3000) - 300], ['mark', rnd(top)], ['align', d.ms + rnd(800) - 400], ['bring', texts[rnd(5)], 2000], ['remove'], ['mute']][rnd(20) ? rnd(6) : 6];
+      if (rnd(2) && m === 3) s = [['meter', 0], ['meter', 2 + rnd(5)], ['shift', by], ['twice'], ['half'], ['tempo', Array.from({ length: 3 + rnd(12) }, (_, k) => d.ms + k * 430 + rnd(50)), !!rnd(2)]][rnd(6)];
+      if (rnd(3) && !m) s = [['tap', t, rnd(5), 30], ['grow', by], ['copy', 1 + rnd(3)], ['paste'], ['nudge', by, 0]][rnd(5)];
+      if (!rnd(60)) s = ['saved'];
+      let r = true;
+      if (s[0] === 'div' || s[0] === 'ms') [, d[s[0]]] = s; else if (s[0] === 'saved') d.saved(d.out()); else if (s[0] === 'meter') r = d.meter(s[1] || undefined); else r = d[s[0]](...s.slice(1)) ?? true;
+      steps.push([...s, { r, dirty: d.dirty, renoted: d.renoted, edits: d.edits.join(), mode: d.mode, ms: d.ms, at: d.shown.ms ?? d.ms, tick: d.tick, item: d.mode ? d.item : 0, per: d.mode === 3 ? d.per : 0 }, ...i % 9 ? [] : [structuredClone([d.doc.chords, d.doc.lyrics, d.doc.beats, d.doc.bars, d.doc.notes])]]);
+    }
+    const out = JSON.parse(JSON.stringify(d.out()));
+    assert(E.check(out), 'faixas deixaram um arquivo que não se toca');
+    return { chart, steps, out };
+  });
+  return { gen: GEN, all, desks, tracks, check: [...charts, empty, ...BAD(charts[0])].map(c => [c, E.check(c)]) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`  ok   edição: ${check()}`);
   const s = script();
-  assert.strictEqual(s.check.filter(c => !c[1]).length, 14);
+  assert.strictEqual(s.check.filter(c => !c[1]).length, 16);
   if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(s));
 }

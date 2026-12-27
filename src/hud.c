@@ -411,7 +411,7 @@ static void draw_silent(void) {
 	for (int i = 0; i <= g.split; i++)
 		if (pl[i].iuh) {
 			Rgb c = rgb_scale(RGB(150, 76, 56), clampi(pl[i].iuh * 300, 0, 4096));
-			if (g.split) text(Z_UI, FONT_S, i ? 498 : 14, 80, i ? TXT_RIGHT : TXT_LEFT, "IUUUH!", c);   // ao lado da esteira, debaixo do nome
+			if (g.split) text(Z_UI, FONT_S, i ? 498 : 14, 80, i ? TXT_RIGHT : TXT_LEFT, "IUUUH!", c);   // no canto, debaixo dos pontos
 			else text(Z_UI, FONT_L, 92, 128, TXT_CENTER, "IUUUH!", c);
 		}
 }
@@ -420,6 +420,16 @@ static const char *side_name(int i) {
 	if (!i) return "J1";
 	if (!pl[1].cpu) return "J2";
 	return g.su.boss == BOSS_LOBO ? "LOBISOMEM" : g.su.boss == BOSS_MULA ? "MULA" : "CPU";
+}
+
+// O nome de quem toca, numa plaquinha pendurada em cima do músico, com a cor da pessoa. O músico não anda: o lugar é fixo.
+static void draw_tag(int i, int up) {
+	const char *t = side_name(i);
+	int x = i ? 300 : 212, w = text_w(FONT_S, t, 256) + 18, l = x - w / 2, y = 27 + up;
+	text(Z_UI, FONT_S, x, y + 3, TXT_CENTER, t, i ? RGB(150, 100, 66) : RGB(96, 140, 150));
+	rect_f(Z_UI + 1, l + 4, y + 18, w - 8, 2, i ? RGB(240, 130, 60) : RGB(70, 190, 215), 0);
+	spr_at(Z_UI + 3, H_SCORE, l, y, w, 23, WHITE);
+	for (int k = 0; k < 2; k++) rect_f(Z_UI + 4, k ? l + w - 8 : l + 7, 19, 1, y - 18, RGB(120, 84, 46), 0);
 }
 
 // Tela dividida: medalhão, seguidas e pontos num bloco de 90 por 45
@@ -501,7 +511,8 @@ void hud_draw(void) {
 		for (int i = 0; i < 2; i++) {
 			Player *p = &pl[i];
 			draw_side(p, i ? 408 : 14, 20 + up);
-			text_ex(Z_UI, FONT_S, i ? 498 : 14, 66 + up, i ? TXT_RIGHT : TXT_LEFT, side_name(i), i ? RGB(128, 84, 60) : RGB(70, 116, 128), 230, 0);
+			if (!g.su.boss) draw_tag(i, up);
+			else text_ex(Z_UI, FONT_S, i ? 498 : 14, 66 + up, i ? TXT_RIGHT : TXT_LEFT, side_name(i), i ? RGB(128, 84, 60) : RGB(70, 116, 128), 230, 0);
 			if (coop) {
 				K = 2700;
 				draw_ze(p, &hud[i], i ? 370 : 142, 66 + up);

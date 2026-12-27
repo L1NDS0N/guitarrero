@@ -97,7 +97,7 @@ final class Redo {
             }
             if (!fresh) at = text(redo ? "Os recordes deste instrumento nesta música serão apagados: com outras notas, os pontos não se comparam." : "Os recordes desta música serão apagados: com outras notas, os pontos não se comparam.", x, at, in, 14.5f, Art.RED) + 6;
             text(fresh ? "O jogo escuta a música e escreve as notas deste instrumento. As de agora e os recordes delas ficam guardados: dá para trocar quando quiser."
-                : redo ? "O jogo escuta a música de novo, e os acordes que você corrigiu ficam. As notas de agora ficam guardadas para voltar." : "As notas de antes voltam, e as de agora ficam guardadas no lugar delas.", x, at, in, 14, Art.INK);
+                : redo ? "O jogo escuta a música de novo. Os acordes que você corrigiu, a letra e as batidas que acertou ficam. As notas de agora ficam guardadas para voltar." : "As notas de antes voltam, com os acordes, a letra e as batidas de então, e as de agora ficam guardadas no lugar delas.", x, at, in, 14, Art.INK);
             g.button("Deixar como está", x, y + 242, half, 40, false, false, () -> ask = 0);
             g.button(fresh ? "Fazer as notas" : redo ? "Refazer e zerar recordes" : "Voltar e zerar recordes", x + half + 8, y + 242, half, 40, true, false, () -> { if (redo) start(s, part); else back(s); });
         } else {

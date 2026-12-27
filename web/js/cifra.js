@@ -129,8 +129,13 @@ export function keep(list, { chords, mended = [] }, made = []) {
   chords.forEach(([t, name], i) => {
     if (!mended.includes(t) && (found.get(t) ?? name) === name) return;
     let k = -1, most = 0;                                   // o trecho novo que mais tempo divide com o dela
-    out.forEach(([a], j) => { const v = Math.min(last(chords, i), last(out, j)) - Math.max(t, a); if (v > most) { most = v; k = j; } });
-    if (k >= 0) { out[k][1] = name; marks.push(out[k][0]); }
+    const end = last(chords, i);
+    out.forEach(([a], j) => { const v = Math.min(end, last(out, j)) - Math.max(t, a); if (v > most) { most = v; k = j; } });
+    if (k < 0) return;
+    const [a, old] = out[k], z = last(out, k);
+    if (most > 0.6 * (Math.min(z, Math.max(end, a + 1e5)) - a)) { out[k][1] = name; marks.push(a); return; }
+    out.splice(k + (t > a), t > a ? 0 : 1, [Math.max(t, a), name], ...z - end > 200 && end > a ? [[end, old]] : []);      // ela pôs um acorde no meio de um trecho: o resto dele continua
+    marks.push(Math.max(t, a));
   });
   return { chords: out, mended: marks };
 }

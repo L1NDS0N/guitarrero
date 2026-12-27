@@ -2,7 +2,7 @@
 // A chave mora em localStorage.guitarreroConta, vai só no cabeçalho Authorization e nunca entra em endereço, registro ou aviso.
 import { clean, empty, merge, text } from './pack.js';
 
-export const SETTINGS = 'name pic vfx diff lanes speed vvol bar lyrics chords tint strings silent buzz hum split slide tie moon arrow pulls vroom vduck'.split(' ');     // os que valem em qualquer aparelho; conferido com server/pack.js
+export const SETTINGS = 'name pic vfx diff lanes speed vvol bar lyrics chords tint strings silent buzz hum wide split slide tie moon arrow pulls vroom vduck'.split(' ');     // os que valem em qualquer aparelho; conferido com server/pack.js
 const PLACE = 'guitarreroConta', WAIT = 75000, SOON = 20000, LONGEST = 15 * 60000;       // o servidor gratuito leva até um minuto para acordar
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', random = n => crypto.getRandomValues(new Uint8Array(n));
 const newKey = () => btoa(String.fromCharCode(...random(32))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');

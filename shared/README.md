@@ -13,6 +13,7 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `silence_ms` | opcional: silêncio que o jogo faz antes da música, quando o áudio não o traz (estúdio do Android) |
 | `categories[]` | `id` e `name`; só entram as que têm música |
 | `songs[]` | `id`, `title`, `artist`, `category`, `length_ms`, `notes` (total por dificuldade), `chart`, `audio` |
+| `songs[].parts` | opcional: os outros instrumentos da música, `{ "baixo": { "notes": [n, n, n, n] } }`, com o total por dificuldade |
 
 ## `charts/<id>.json`: carregado quando a música é escolhida
 
@@ -26,13 +27,22 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `chords` | opcional: trocas de acorde, `[ms, nome]`: `C`, `Am`, `G7`, `Am7`, `C7M`, `Bdim` ou `G5` (só a quinta) |
 | `cifra`, `mended` | opcionais, nas músicas do Estúdio: número de quem achou os acordes (`web/js/cifra.js`) e a hora de cada um que a pessoa corrigiu |
 | `moves` | opcional: o que a mão do guitarrista faz, `[saída, chegada, gesto, semitons]`, com os tempos das próprias notas em ms. Gesto: 1 slide, 2 bend (saída igual à chegada), 3 ligada (hammer-on para cima, pull-off para baixo). Com ele, slides, setas em nota solta, ligadas e luas do toque só vêm onde a música os tem; sem ele, são sorteados |
-| `lyrics` | opcional: versos `[início, fim, texto]` em ms. Sem ele, o jogo busca a letra no LRCLIB |
-| `notes[dificuldade][]` | `[ms, duração, marcas, m2, m4, m5, m6]` |
+| `lyrics` | opcional: versos `[início, fim, texto]` em ms. Sem ele, o jogo busca a letra no LRCLIB; vazio, a música fica sem letra |
+| `tuned` | opcional: `1` quando a pessoa acertou as batidas no editor |
+| `notes[dificuldade][]` | `[ms, duração, marcas, m2, m4, m5, m6]`: a guitarra |
+| `parts` | opcional: as notas dos outros instrumentos, `{ "baixo": { "notes": [...] } }`, com `notes` igual ao de cima |
 
 - `duração` em ms, 0 para nota curta
 - `marcas`: 1 HO-PO, 2 faz parte de uma frase de Star Power, 4 última nota da frase
 - `m2`, `m4`, `m5` e `m6`: máscara de trilhas para 2, 4, 5 e 6 trilhas; o bit 0 é a trilha da esquerda
 - a de 3 trilhas não é guardada: sai da de 5 na hora de tocar, com o mesmo desenho da melodia (`masks` em `game.js`, `three` em `Rules.java`)
+
+### Instrumentos
+
+Os nomes são os do Estúdio: `guitarra`, `baixo`, `bateria`, `teclado` e `voz`. Nas músicas da casa, `notes` é sempre a guitarra, no lugar de
+sempre: quem não conhece `parts` toca como antes. Batidas, solos, acordes e letra são da música e valem para todos. Recorde e ranking são de cada
+instrumento: os da guitarra seguem na chave de sempre, e os do baixo ficam em `<id>~0.baixo/...` no aparelho, como no Estúdio, e em `<id>/baixo` na
+coluna `song` do servidor. Na sala, mensagem sem `part` é guitarra.
 
 ## Regras que todas as versões seguem
 

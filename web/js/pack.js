@@ -14,7 +14,7 @@ const TOP = 9e15, int = v => Number.isSafeInteger(v) && v >= 0 && v <= TOP;
 const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
 const value = v => typeof v === 'boolean' || int(v) || typeof v === 'string' && /^[\p{L}\p{N} ._-]{0,40}$/u.test(v);
 // Nunca só de algarismos: o JavaScript poria essas chaves fora de ordem
-const slug = k => /^[a-z][a-z0-9.-]{0,23}$/.test(k), song = k => /^(?![0-9]+$)[a-z0-9-]{1,48}(~[0-9]{1,4})?$/.test(k);
+const slug = k => /^[a-z][a-z0-9.-]{0,23}$/.test(k), song = k => /^(?![0-9]+$)[a-z0-9-]{1,48}(~[0-9]{1,4}([.][a-z]{3,10})?)?$/.test(k);
 const ints = (v, max) => Array.isArray(v) && v.length > 0 && v.length <= max && v.every(int);
 const asc = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 

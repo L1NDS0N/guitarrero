@@ -45,6 +45,9 @@ final class Chords {
         return new Chords(java.util.Arrays.copyOf(t, k), java.util.Arrays.copyOf(n, k));
     }
 
+    boolean same(Chords o) { return java.util.Arrays.equals(ms, o.ms) && java.util.Arrays.equals(name, o.name); }
+    org.json.JSONArray json() { org.json.JSONArray l = new org.json.JSONArray(); for (int i = 0; i < ms.length; i++) l.put(new org.json.JSONArray().put(ms[i]).put(name[i])); return l; }
+
     /** Os seis palpites para corrigir o acorde i, iguais aos da web. */
     List<String> guesses(int i) {
         List<String> out = new ArrayList<>();

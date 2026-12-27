@@ -1,0 +1,10 @@
+{
+  "names": ["Cantor", "Baixista", "Zabumbeira", "Sanfoneiro", "Triângulo", "Cantora", "Vó", "Menino",
+    "Jumento", "Preá", "Bode", "Cobra-coral", "Guiné", "Tatu", "Calango", "Corre-campo", "Sapo", "Papagaio", "Ribaçã", "Rasga-mortalha",
+    "Mula sem Cabeça", "Boitatá", "Lobisomem", "Curupira", "Caipora", "Saci"],
+  "open": "Quintal",
+  "back": "Voltar",
+  "touch": "Toque em alguém para ver quem é. Toque de novo e veja o que faz.",
+  "mouse": "Clique em alguém, ou use as setas e Enter. Esc volta.",
+  "pad": "Setas: escolher alguém. X: mexer com a pessoa. Círculo: voltar."
+}

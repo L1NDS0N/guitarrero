@@ -19,6 +19,7 @@ final class Yard {
     double beat;
     int mult = 1;
     boolean starOn, scared, menu = true, fail, solo, sing, lead;
+    int detail;                                             // perfil gráfico: nos leves, o cenário anda menos vezes por segundo
     int lamp;                                               // luz dos cantos na batida, 0xRRGGBB
     private int width = 683, figures;
     private long last;
@@ -58,7 +59,7 @@ final class Yard {
     void draw(long t) {
         owed = Math.min(6, owed + Math.max(0, t - last) * 60 / 1000.0);
         last = t;
-        if (owed >= (cost > 6 ? 1.8 : 0.8) || figures == 0) {       // aparelho lento: o cenário a 30 por segundo, as notas a 60
+        if (owed >= Math.max(cost > 6 ? 2 : 1, detail > 1 ? detail : 1) - 0.2 || figures == 0) {      // aparelho lento ou perfil leve: o cenário a 30 ou 20 por segundo, as notas a 60
             int dt = (int) Math.max(1, Math.round(owed));
             long t0 = System.nanoTime();
             owed -= dt;

@@ -311,6 +311,35 @@ const cases = {
     assert.deepStrictEqual(q.errors, []);
     return [p, `mouse, setas e dedo; as setas passaram por ${met.size}`];
   },
+  async 'perfis gráficos'() {                               // escolhidos em Opções; medidos num celular lento de mentira: tela de celular, processador quatro vezes mais lento e sem placa de vídeo
+    (await import('./pace_test.mjs')).check();
+    const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, kept: { ...SEEN, graficos: -1, ritmo: [2, 0] } };
+    const p = await open('?nitido&auto', phone), names = ['Alto', 'Médio', 'Leve', 'Mínimo'], size = () => p.evaluate(() => ['#quintal', '#jogo'].map(q => document.querySelector(q).width)), seen = [];
+    const label = () => p.getAttribute('#graficos', 'aria-label'), turn = async () => { await p.click('#menu .abrir-opcoes'); await subject(p, 'aparelho'); await p.click('#graficos'); const now = await label(); await p.waitForTimeout(100); await p.click('#fechar-opcoes'); return now; };
+    assert.strictEqual(await label(), 'Gráficos: Automático, agora Leve');
+    const dev = await p.context().newCDPSession(p);
+    for (const [d, name] of names.entries()) {
+      assert.strictEqual(await turn(), `Gráficos: ${name}`);
+      assert.strictEqual(await p.evaluate(() => guitarrero.detail), d);
+      await begin(p, 'Frevo do Saci', 'Difícil', 4);
+      await at(p, 5000);
+      await dev.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      const ms = await p.evaluate(() => new Promise(ok => { const l = []; let was = 0, end = performance.now() + 5000; const f = t => { if (was) l.push(t - was); was = t; if (performance.now() < end) requestAnimationFrame(f); else ok(l.reduce((a, b) => a + b) / l.length); }; requestAnimationFrame(f); }));
+      await dev.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await at(p, 14000); await shot(p, `perfil-${d}`);
+      const { misses, hits } = await stat(p);
+      assert(hits > 5, `${name}: ${hits} certas, ${misses} erradas`);
+      seen.push([...await size(), ms, misses]);           // o robô só erra quando a tela demora mais que a janela de acerto
+      await p.keyboard.press('Escape'); await p.locator('[data-in="pausa"] .sair').click(); await p.keyboard.press('Escape');
+      await p.waitForFunction(() => guitarrero.screen === 'menu');
+    }
+    assert.strictEqual(await turn(), 'Gráficos: Automático, agora Alto');       // escolher de novo o Automático recomeça do Alto
+    assert.deepStrictEqual(await p.evaluate(() => { const o = JSON.parse(localStorage.guitarrero); return [o.graficos, o.ritmo]; }), [-1, [0, 0]]);
+    for (let d = 1; d < 4; d++) assert(seen[d][0] < seen[d - 1][0] && seen[d][1] <= seen[d - 1][1], `telas: ${JSON.stringify(seen)}`);
+    const told = seen.map(([yard, notes, ms, lost], d) => `${names[d]} ${Math.round(ms)} ms por quadro e ${lost} notas perdidas (${yard} e ${notes} de largura)`).join(', ');
+    assert(seen[3][2] < seen[0][2] * 0.8 && seen[3][3] <= seen[0][3], `o Mínimo não ficou mais rápido: ${told}`);
+    return [p, told];
+  },
   async inteira() {                                         // carregamento sob demanda e música até o fim
     const p = await open('?auto');
     await shot(p, 'menu');
@@ -1796,9 +1825,9 @@ const cases = {
     assert.strictEqual(await at(), 'buzz'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).silent, true);
     await p.keyboard.press('ArrowRight'); assert.strictEqual(await at(), 'opcoes-mudar'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).silent, false); await shot(p, 'opcoes-teclado');
     await p.keyboard.press('Escape'); assert.strictEqual(await at(), 'assunto-som'); await p.keyboard.press('Escape'); assert(!await p.locator('#opcoes').evaluate(e => e.open), 'Esc no assunto fecha');
-    // Na pausa, o que só abre pelo menu some, e o assunto vazio também
+    // Na pausa, o que só abre pelo menu some, e em Aparelho ficam só os Gráficos
     await begin(p, 'Coco do Lobisomem', 'Médio', 4); await p.tap('#botao-pausa'); await p.tap('[data-in=pausa] .abrir-opcoes');
-    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#opcoes [role=tab]:not([hidden])')].map(e => e.textContent)), ['Jogo', 'Tela', 'Som', 'Salas', 'Controle']); await shot(p, 'opcoes-na-pausa');
+    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#opcoes [role=tab]:not([hidden])')].map(e => e.textContent)), ['Jogo', 'Tela', 'Som', 'Salas', 'Controle', 'Aparelho']); await shot(p, 'opcoes-na-pausa');
     return [p, 'seis tamanhos de tela, um toque muda, setas e Esc por passos, e a pausa mostra só o que pode'];
   },
   async semouvir() {                                        // luz e vibração na batida, palavra e vibração longa no erro
@@ -2023,7 +2052,7 @@ const cases = {
     await subject(p, 'aparelho'); assert.match(await p.textContent('#abrir-nuvem'), /^Meu progresso/, 'fechar volta para Opções'); await shot(p, 'limpeza-em-opcoes'); await p.click('#opcoes .abrir-limpeza'); await p.waitForSelector('#limpeza .soma'); await press('Apagar recordes'); await shot(p, 'limpeza-conta'); await press('Abrir Meu progresso');
     assert(await p.locator('#nuvem').evaluate(e => e.open)); await p.click('#fechar-nuvem'); await p.click('#fechar-opcoes');
     await begin(p, 'Coco do Lobisomem', 'Fácil', 4); await at(p, 500); await p.keyboard.press('Escape'); await p.click('[data-in=pausa] .abrir-opcoes');
-    assert(await p.locator('#assunto-aparelho').isHidden(), 'limpeza e conta durante uma partida');
+    await subject(p, 'aparelho'); assert(await p.locator('#graficos').isVisible()); for (const q of ['#abrir-nuvem', '#opcoes .abrir-limpeza']) assert(await p.locator(q).isHidden(), 'limpeza e conta durante uma partida');
     return [p, 'só some o que foi marcado; desistir, conta ligada e partida não apagam'];
   },
   async 'edição'() {                                        // contas do editor, sem tela; Edit.java repete o roteiro
@@ -3102,7 +3131,7 @@ const online = {
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
   }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas
-  for (const solo of ['menu', 'filtros de voz', 'mao']) {           // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
+  for (const solo of ['menu', 'perfis gráficos', 'filtros de voz', 'mao']) {           // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
     const i = list.findIndex(([n]) => n === solo);
     if (i >= 0) await run(list.splice(i, 1)[0]);
   }

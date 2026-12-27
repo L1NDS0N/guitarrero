@@ -30,7 +30,8 @@ final class Game implements Rules.Events {
         String OTHER_KEY = "Esta cópia tem outra assinatura. Desinstale e instale pela página.";
         Talk.Wire wire(Talk t);                                     // página da ligação direta; null: este aparelho não tem
         String version();
-        default boolean weak() { return false; }                    // a placa de vídeo não deu conta do quadro inteiro
+        default int detail() { return 0; }                          // o perfil gráfico de agora: 0 Alto, 1 Médio, 2 Leve, 3 Mínimo
+        default void detail(int want) { }                           // o que a pessoa escolheu; -1: Automático
         default boolean midi() { return false; }                    // o aparelho aceita instrumento MIDI
         default Lan.Wifi wifi() { return null; }                    // null: sem Wi-Fi ou sem como usar; some a opção de sala na Wi-Fi
         default boolean camera() { return false; }                  // dá para tocar com a mão na frente da câmera
@@ -669,9 +670,11 @@ final class Game implements Rules.Events {
         return x >= px && x <= px + 100 && y >= py && y <= py + 46;
     }
 
-    /** Na praça, a velocidade do desenho não diz nada sobre a partida; com nota na esteira, trocar a nitidez atrapalha. */
-    boolean plaza() { return screen == Screen.PLAY && enter.plaza > 0; }
-    boolean flowing() { return screen == Screen.PLAY && endAt == 0 && rules.now >= enter.clear; }
+    /** Onde o jogo está, para o perfil Automático (Pace): na praça, a velocidade do desenho não diz nada sobre a partida; com nota na esteira, trocar atrapalha. */
+    int mood() {
+        if (screen != Screen.PLAY) return screen == Screen.PAUSE || screen == Screen.LOADING || screen == Screen.TRAIN || screen == Screen.INTRO || screen == Screen.WATCH ? Pace.WAIT : Pace.MENU;
+        return enter.plaza > 0 ? Pace.PLAZA : endAt == 0 && rules.now >= enter.clear ? Pace.FLOW : Pace.WAIT;
+    }
     void restart() {
         again = true;
         for (Studio.Item x : studio.list()) if (!match && x.id.equals(song.id) && x.rev != song.rev) { screen = Screen.MENU; reload(); begin(); return; }      // as notas mudaram no meio
@@ -807,7 +810,9 @@ final class Game implements Rules.Events {
     void frame(Canvas c, long t) {
         frameT = t;
         a.c = c;
-        board.still = calm || host.weak();
+        yard.detail = board.detail = host.detail();
+        a.plainText = board.detail == 3;
+        board.still = calm || board.detail > 1;
         boolean sense = screen == Screen.PLAY && endAt == 0 && tilt.sense != Tilt.OFF;
         if (sense != moving) host.motion(moving = sense);
         if (tuner != null && screen != Screen.TUNER) tuner.shut();      // o microfone não passa desta tela
@@ -1319,6 +1324,7 @@ final class Game implements Rules.Events {
         {"memes", "Receber memes", "Sons do MyInstants que a outra pessoa mandar. Eles tocam direto do site, que vê a sua internet."},
         {"memeOut", "Mandar memes", "O botão de memes na sala e na partida."}};
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
+    static final String[][] GRAPHICS = {{"Alto", "Tudo no máximo"}, {"Médio", "Quase igual, e pesa menos"}, {"Leve", "Para celular mais fraco"}, {"Mínimo", "O mais leve de todos"}};      // perfis gráficos, iguais aos da web
     private volatile boolean upOn;                          // a pessoa quis a tela em pé: o jogo abre deitado
     private boolean thumbs, pulls;
     private Screen before = Screen.MENU;
@@ -1363,6 +1369,9 @@ final class Game implements Rules.Events {
     int view() { return view; }
     void nextView() { view((view + 1) % Rival.NAMES.length); }
     void shake() { set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length); }
+    int graphics() { return Math.max(-1, Math.min(3, Integer.parseInt(host.load("graficos", "-1")))); }
+    /** Automático, Alto, Médio, Leve, Mínimo e de novo. */
+    void nextGraphics() { int d = graphics() > 2 ? -1 : graphics() + 1; host.save("graficos", "" + d); host.detail(d); }
     void aimHand() { hand.adjust(lanes); }
     void openCloud() { cloudScreen.open(); }
     void welcome() { host.save("intro", ""); intro.start(); }

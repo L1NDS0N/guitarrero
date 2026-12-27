@@ -70,6 +70,7 @@ public final class Check {
     static final String TIPS = "wifi letras bloco voz acorde notas disco opcoes controle midi";
     static float high = 360;                                // alto da tela virtual: maior que a largura, aparelho em pé
     static final class Phone implements Game.Host, Library.Files {
+        int detail; public int detail() { return detail; } public void detail(int want) { if (want >= 0) detail = want; }
         final Map<String, String> prefs; final Fake snd = new Fake(); final Game g; final BufferedImage img;      // miniatura: rápido, e passa por todo o desenho
         float vw, vh; final File own;
         long t = 1000; boolean quit;
@@ -1724,6 +1725,7 @@ public final class Check {
                 case "pinos": UprightCheck.pins(); break;
                 case "empe": UprightCheck.upright(); break;
                 case "relogio": clock(); break;
+                case "ritmo": PaceCheck.run(new File(new File(a[3]).getParentFile(), "ritmo.json")); PaceCheck.screens(); break;
                 case "lan": lan(); lanScreens(); crowd(); CrowdCheck.lan(); break;
                 case "assistir": CrowdCheck.screens(); RivalCheck.screens(); break;      // um depois do outro: as salas dos dois se anunciam na mesma porta
                 case "anfitriao": {                         // só o anfitrião, até fecharem a entrada: tests/web_e2e.cjs liga a voz por ele

@@ -92,7 +92,7 @@ final class CleanScreen {
     }
     private void options() {
         question(make("Voltar as opções ao padrão?", "As Opções, a dificuldade, as cordas, a velocidade, o atraso do som e os ajustes da voz voltam ao que eram no começo. Músicas, recordes, nome, rosto e controle ficam."
-            + (g.cloud != null && g.cloud.on() ? " Com a conta ligada, os seus outros aparelhos mudam também." : ""), "Voltar ao padrão", "Opções como no começo.", () -> { for (String[] o : Clean.BASE) g.host.save(o[0], o[1]); g.settle(); }));
+            + (g.cloud != null && g.cloud.on() ? " Com a conta ligada, os seus outros aparelhos mudam também." : ""), "Voltar ao padrão", "Opções como no começo.", () -> { for (String[] o : Clean.BASE) g.host.save(o[0], o[1]); g.host.detail(-1); g.settle(); }));
     }
 
     /* ---------------------------------------------- tela */

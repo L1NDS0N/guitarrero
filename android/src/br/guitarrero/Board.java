@@ -41,6 +41,7 @@ final class Board {
 
     // O que a pessoa liga e desliga na tela Opções
     boolean showBar = true, showChords = true, tint = true, strings = true;
+    int detail;                                             // perfil gráfico: 0 Alto, 1 Médio, 2 Leve, 3 Mínimo
     boolean still;                                          // menos movimento ou aparelho fraco: fogo parado, sem faísca nem fumaça
     Yard.Stage stage;
     private final Ember ember;
@@ -145,7 +146,7 @@ final class Board {
             if (k < 0 || k >= 1) continue;
             if (g.ok) {
                 float d = go(k);
-                for (int j = 1; j < 5; j++) { float e = go(k - j * 0.08f); ember.fire(x + vx * e, SY - 12 + vy * e, w * (0.62f - j * 0.09f), now, p.spOn, true, (1 - k) * (0.75f - j * 0.12f), 0); }      // rastro de fogo
+                for (int j = 1; j < (detail > 1 ? 2 : 5); j++) { float e = go(k - j * 0.08f); ember.fire(x + vx * e, SY - 12 + vy * e, w * (0.62f - j * 0.09f), now, p.spOn, true, (1 - k) * (0.75f - j * 0.12f), 0); }      // rastro de fogo
                 for (int j = 0; j < 6; j++) {
                     float q = j * 2.4f + g.l, r = 10 + k * 34, z = 8 * (1 - k) + 1;
                     a.light("SPARK", x + vx * d * 0.55f + (float) Math.cos(q) * r - 4, SY - 14 + vy * d * 0.55f + (float) Math.sin(q) * r * 0.6f - 4 + k * k * 26, z, z);
@@ -197,8 +198,8 @@ final class Board {
         float al = Math.min(1, (zFar - zAt((t0 - now) / appr)) * 1.6f), dim = cut ? 0.35f : 1;
         float[] r = {17, 11, 8.6f, 2.4f};
         if (t1 > t0) {
-            for (int k = on ? 0 : 1; k < 4; k++) for (int i = 0; i < 20; i++) {
-                double ta = t0 + (t1 - t0) * i / 20, tb = t0 + (t1 - t0) * (i + 1) / 20;
+            for (int k = on ? 0 : 1, m = detail > 1 ? 10 : 20; k < 4; k++) for (int i = 0; i < m; i++) {
+                double ta = t0 + (t1 - t0) * i / m, tb = t0 + (t1 - t0) * (i + 1) / m;
                 float qa = glideAt(b, ta), qb = glideAt(b, tb), za = zAt((ta - now) / appr), zb = zAt((tb - now) / appr), dx = k == 3 ? -2 : 0, xa = x0 + (x1 - x0) * qa + dx, xb = x0 + (x1 - x0) * qb + dx;
                 int col = cut ? 0x5a5458 : mix(c0, c1, (qa + qb) / 2);
                 a.quad(cx + (xa - r[k]) / za, yAt(za), cx + (xa + r[k]) / za, yAt(za), cx + (xb + r[k]) / zb, yAt(zb), cx + (xb - r[k]) / zb, yAt(zb),
@@ -266,8 +267,9 @@ final class Board {
             int v = 127 - (int) (((z - 1) / DEPTH * 443 + scroll) % 128 + 128) % 128;
             a.strip("WOOD", v, cx - half / z, y, half * 2 / z);
         }
-        for (int i = 0; i < 6; i++) { float za = zFar - (zFar - 1.5f) * (i + 1) / 6, zb = zFar - (zFar - 1.5f) * i / 6; trap(-half, half, za, zb, Art.alpha(0x0a0508, 0.85f - i * 0.14f)); }
-        a.glow(cx, yAt(zFar) + 22, half * 0.75f, 46, p.spOn ? 0x4696ff : 0xff8c32, 0.26f * (float) (0.8 + 0.2 * Math.sin(now / 90) * Math.sin(now / 37)));      // a fogueira, lá no fundo, clareia as tábuas
+        boolean strings = this.strings && detail < 3;       // no perfil Mínimo, paradas
+        for (int i = 0, k = detail < 3 ? 6 : 3; i < k; i++) { float za = zFar - (zFar - 1.5f) * (i + 1) / k, zb = zFar - (zFar - 1.5f) * i / k; trap(-half, half, za, zb, Art.alpha(0x0a0508, 0.85f - i * 0.84f / k)); }
+        if (detail < 3) a.glow(cx, yAt(zFar) + 22, half * 0.75f, 46, p.spOn ? 0x4696ff : 0xff8c32, 0.26f * (float) (0.8 + 0.2 * Math.sin(now / 90) * Math.sin(now / 37)));      // a fogueira, lá no fundo, clareia as tábuas
         if (p.spOn) trap(-half, half, zNear, zFar, 0x382878ff);
         if (tone >= 0) trap(-half, half, zNear, zFar, Art.alpha(tone, 0.08f));
         if (p.missFlash > 0) trap(-half, half, zNear, zFar, Art.alpha(0xff1e0a, (float) p.missFlash / 800));
@@ -366,7 +368,7 @@ final class Board {
         a.glow(x, SY - 6, lw * 0.95f, COLOR[color], 0.55f * k);
         a.light("FLAME" + (p.spOn ? "_SP" : color == 5 ? "_RX" : "") + ((long) (now / 42 + l * 3) & 7), x - w / 2, SY - h + 9, w, h, k);
         if (!hold) { float r = lw * (0.5f + 0.9f * (1 - (1 - age) * (1 - age))); a.light((p.spOn ? "WAVE_SP" : "WAVE") + color, x - r, SY - r / 2, r * 2, r, 1 - age * age * age); }   // a onda leva a gravura do pino
-        for (int i = 0; i < 7; i++) {                       // cada brasa com seu rumo, sempre o mesmo
+        for (int i = 0; i < (detail > 1 ? 3 : 7); i++) {    // cada brasa com seu rumo, sempre o mesmo
             float t = hold ? (float) ((now / 520 + i * 0.37 + l * 0.2) % 1) : age * (0.8f + i % 3 * 0.1f), z = (1 - t) * (i % 2 == 1 ? 7 : 5) + 1.5f;
             if (t >= 0) a.light("SPARK", x + (float) Math.cos(i * 2.4 + l * 1.3) * lw * (0.15f + 0.62f * t) - z / 2, SY - 10 - (26 + i * 9) * t + 22 * t * t - z / 2, z, z, (1 - t) * 0.95f);
         }

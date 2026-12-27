@@ -48,7 +48,10 @@ static void mute(Player *p, int on) {
 	song_duck(all);
 }
 
-static void drop_combo(Player *p) {
+static void drop_combo(Player *p, uint32_t mask) {
+	int kind = p->combo >= 30 ? SNAP : LIMP;
+	for (int l = 0; l < NLANES; l++)
+		if ((mask >> l & 1) && !(p->cord[l].kind == SNAP && g.now - p->cord[l].t < SNAP_MS)) { p->cord[l].kind = kind; p->cord[l].t = g.now; }
 	p->combo = p->chain = p->level = 0;
 	p->miss_flash = 14;
 	if (!p->side || !p->cpu) { sfx_miss(); p->iuh = 54; }
@@ -75,6 +78,7 @@ static void hit_note(Player *p, int i) {
 			chord++;
 			p->fresh[l] = -1;
 			p->flame[l] = 18;
+			p->cord[l].kind = PLUCK; p->cord[l].t = g.now;
 			p->hold[l] = n->sustain ? i : -1;
 		}
 	p->score += 50 * chord * play_mult(p);
@@ -98,7 +102,7 @@ static void miss_note(Player *p, int i) {
 	if (p->notes[i].flags & NF_SP)
 		p->phrase_ok = (p->notes[i].flags & NF_SP_END) ? 1 : 0;
 	add_rock(p, g.su.sudden ? -340 : -rock_miss[p->diff]);
-	drop_combo(p);
+	drop_combo(p, p->notes[i].mask);
 }
 
 /* ---------------------------------------------------------------- Star Power e ataques */
@@ -210,7 +214,7 @@ static void judge(Player *p, uint32_t held, uint32_t down) {
 				p->fresh[l] = -1;
 				if (p->first < p->nnotes || p->combo) {
 					add_rock(p, -rock_miss[p->diff] / 2);
-					drop_combo(p);
+					drop_combo(p, 1 << l);
 				}
 			} else if (now - p->fresh[l] > WINDOW)
 				p->fresh[l] = -1;
@@ -223,6 +227,7 @@ static void judge(Player *p, uint32_t held, uint32_t down) {
 			if (now >= (int) (n->ms + n->sustain) || !(held >> l & 1)) {
 				p->got[p->hold[l]] = clampi((now - (int) n->ms) * 255 / n->sustain, 0, 255);
 				p->hold[l] = -1;
+				p->cord[l].kind = PLUCK; p->cord[l].t = now;
 				continue;
 			}
 			p->score_frac += g.dt * 50 * play_mult(p);

@@ -314,7 +314,7 @@ const cases = {
       await begin(p, 'Frevo do Saci', 'Difícil', 4);
       await at(p, 5000);
       await dev.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-      const ms = await p.evaluate(() => new Promise(ok => { const l = []; let was = 0, end = performance.now() + 5000; const f = t => { if (was) l.push(t - was); was = t; if (performance.now() < end) requestAnimationFrame(f); else ok(l.reduce((a, b) => a + b) / l.length); }; requestAnimationFrame(f); }));
+      const ms = await p.evaluate(() => new Promise(ok => { const l = []; let was = 0, end = performance.now() + 5000; const f = t => { guitarrero.play.rock = 700; if (was) l.push(t - was); was = t; if (performance.now() < end) requestAnimationFrame(f); else ok(l.reduce((a, b) => a + b) / l.length); }; requestAnimationFrame(f); }));
       await dev.send('Emulation.setCPUThrottlingRate', { rate: 1 });
       await at(p, 14000); await shot(p, `perfil-${d}`);
       const { misses, hits } = await stat(p);

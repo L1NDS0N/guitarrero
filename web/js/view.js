@@ -8,6 +8,7 @@ import { aim, fire } from './ember.js';
 import { drawStage, drawNames, medals, props, resetHud, INK as COLOR, PICK } from './hud.js';
 import { APPROACH, SP, HOPO } from './game.js';
 import { moonNote, drawMoons } from './moonview.js';
+import { moveNote, moveTail, drawMoves } from './moveview.js';
 import { words } from './rival.js';
 
 const HY = 85, SY = 300, DEPTH = 3.2, FAR = SY - HY;       // horizonte, linha dos alvos, profundidade
@@ -18,6 +19,8 @@ let chords = [];
 export const setChords = l => { chords = l ?? []; };
 let moons = null;                                            // luas do manche, só desta partida (moons.js)
 export const setMoons = m => { moons = m; };
+let moves = null;                                            // manobras do manche, só desta partida (moves.js)
+export const setMoves = m => { moves = m; };
 const hasChords = () => shown.chords && chords.length > 0;
 let msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
 let dx = 0;                                                  // quanto a esteira chega para o lado, com a da outra pessoa junto (rival.js)
@@ -239,11 +242,12 @@ export function drawBoard(c, p, chart, now, speed) {
     if (o.tie && o.from.st !== 2) { drawTie(c, o, now, appr, X, zNear, zFar, own, lw, p.spOn); if (o.tie === PULL) continue; }
     if (o.from && !o.tie && o.from.st !== 2) { drawGlide(c, o, now, appr, X, zNear, zFar, [own(laneOf(o.from)), own(laneOf(o))], lw, p.spOn); continue; }
     if (z > zFar) continue;
+    const move = !dead && moves?.notes === p.notes && moves.of(o);
     for (let l = 0; l < n; l++) if (o.mask >> l & 1) {
       const col = dead ? '90,84,88' : p.spOn ? '90,210,255' : COLOR[pick[l]];
       if (o.sus && !(o.to && !dead)) {
         const ze = Math.min(zFar, zAt(D(o.ms + o.sus))), za = Math.max(zNear, z);
-        if (ze > za) ribbon(c, X(l), za, ze, col, 0.9);
+        if (ze > za) if (move) moveTail(c, at, move, l, X(l), z, zAt(D(o.ms + o.sus)), za, ze, col, 0.9); else ribbon(c, X(l), za, ze, col, 0.9);
       }
       if (z < zNear) continue;
       const w = lw * PIN / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);
@@ -253,6 +257,7 @@ export function drawBoard(c, p, chart, now, speed) {
       if (o.flags & SP && !dead) fire(c, x, y - w * 0.05, w * 0.8, now + i * 300, { blue: true, still: shown.still, n: 0, a: 0.8 });      // enche a garrafa: já vem com a chama azul
       const moon = !dead && moons?.notes === p.notes && moons.of(o);
       if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a); else pin(c, id, x, y, w);
+      if (move) moveNote(c, move, l, x, y, w, now, p.spOn, shown.still);
       const dir = !dead && o.pull?.[sideOf(l, n)];
       if (dir) point(c, x, y - w * (dir === UP || dir === DOWN ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
       c.globalAlpha = 1;
@@ -290,6 +295,7 @@ export function drawBoard(c, p, chart, now, speed) {
   c.globalCompositeOperation = 'source-over';
   drawGone(c, p, n, pick, lw * PIN, now);
   if (moons?.notes === p.notes) drawMoons(c, moons, now, o => [W / 2 + (sideOf(Math.log2(o.mask) | 0, n) ? 1 : -1) * (half + 52), SY - 40], p.spOn);
+  if (moves?.notes === p.notes) drawMoves(c, moves, now, s => [W / 2 + s * (half + 52), SY - 40], p.spOn, shown.still);
   c.globalCompositeOperation = 'lighter';
   p.flame.forEach((f, l) => {
     if (!f) return;

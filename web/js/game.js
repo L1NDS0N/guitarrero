@@ -138,6 +138,8 @@ export class Play {
     if (bad || now - n.at > DRAG) { this.armed = null; this.swiped.fill(0); if (!n.soft) this.#slip(n); }
   }
   #soft(n) { this.tape?.add(this.now, ev.SOFT, n.i); if (this.diff < 2) this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 16); this.#fly(n, true); }      // no Difícil e no Expert é só enfeite, para o ranking não dar vantagem a quem toca na tela
+  /** Manobra do manche na nota n (moves.js): só enche um pouco a garrafa. O teto do placar no servidor já supõe a garrafa sempre acesa, por isso o ranking é o mesmo. */
+  trick(n) { this.tape?.add(this.now, ev.SOFT, n.i); if (this.mode !== 'duelo') this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 16); this.spFlash = 500; }
   /** Valeu só agora, no fim do gesto: a nota longa conta desde o aperto. */
   #late(n) { this.#hit(n); if (n.sus) this.frac += Math.max(0, Math.min(this.now, n.ms + n.sus) - n.at) * 50 * this.mult; }
   /** Na mão. Slide: chega quem arrasta até o vizinho com o mesmo dedo. Hammer-on: a primeira segurada até perto da segunda, que se bate. Pull-off: solta só a primeira, na hora da segunda. Quem solta antes perde a segunda, na hora dela. */
@@ -301,7 +303,7 @@ export class Play {
     if (kind === ev.HIT && open) { if (n.moon || n.pull && !n.soft) { n.at = n.ms; this.#late(n); } else this.#hit(n); }      // o aperto não vem: a marca de placar acerta o que faltar
     else if (kind === ev.MISS && open) this.#miss(n);
     else if (kind === ev.SLIP && open && (n.pull || n.moon || n.from)) this.#slip(n);
-    else if (kind === ev.SOFT && n?.pull) this.#soft(n);
+    else if (kind === ev.SOFT && n) { if (n.pull) this.#soft(n); else this.trick(n); }
     else if (kind === ev.LET && lane && this.hold[v]) { this.#let(v); Object.assign(this.cord[v], { kind: PLUCK, t: this.now }); }
     else if (kind === ev.STRAY && lane) this.#stray(v);
     else if (kind === ev.STAR) this.#light();

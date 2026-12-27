@@ -351,6 +351,41 @@ const cases = {
     assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'musicas');
     return [p, 'sem tocar, fim de jogo e volta à lista'];
   },
+  async libras() {                                          // a escolinha ensina as letras uma a uma, e a música só pede as que a pessoa sabe
+    const p = await open('', { kept: { ...SEEN, diff: 0, handMode: 'libras' }, before: lens });
+    await songs(p);
+    await p.click('#com-mao'); await p.click('text=Ligar a câmera');
+    await p.waitForFunction(() => guitarrero.maos.live, null, { timeout: 60000 });
+    const learn = async (l, times) => {
+      for (let i = 0; i < times; i++) {
+        await p.evaluate(l => hand.letter(l), l);
+        await p.waitForFunction(([l, i]) => guitarrero.maos.school.good > i || guitarrero.maos.school.known.includes(l), [l, i], { timeout: 9000 }).catch(async () => { throw new Error(`a letra ${l} não valeu: ${await p.textContent('.mao-recado')}`); });
+        if (l === 0 && i === 1) await shot(p, 'libras-escola');
+        await p.evaluate(() => hand.letter(-1));
+        await p.waitForFunction(() => !guitarrero.maos.hands.held, null, { timeout: 5000 });
+      }
+      await p.waitForFunction(l => guitarrero.maos.school.known.includes(l), l, { timeout: 3000 });
+      await p.waitForFunction(l => guitarrero.maos.school.known.length === 6 || guitarrero.maos.school.at !== l, l, { timeout: 5000 });
+    };
+    for (const l of [0, 1, 2, 3, 4, 5]) await learn(l, 3);
+    for (const [w, h, n] of [[844, 390, 'deitado'], [640, 360, 'pequeno'], [390, 844, 'em-pe'], [360, 640, 'pequeno-em-pe']]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await shot(p, `libras-${n}`);
+      assert(await p.evaluate(() => { const d = document.querySelector('#mao'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth + 1; }), `escolinha não cabe em ${w}x${h}`);
+    }
+    await p.setViewportSize({ width: 1280, height: 720 });
+    await p.locator('#mao').getByRole('button', { name: 'Pinça' }).click();
+    assert.strictEqual(await p.locator('.mao-pinos span').count(), 5, 'a pinça voltou com outro número de cordas');
+    await p.locator('#mao').getByRole('button', { name: 'Libras' }).click();
+    await p.locator('#mao').getByRole('button', { name: 'Pronto' }).click();
+    assert.strictEqual(await p.textContent('#com-mao'), 'Mão: Libras');
+    await begin(p, 'Baião do Quintal', 'Difícil', 5);
+    await p.evaluate(() => hand.spell());
+    await at(p, 12000); await shot(p, 'libras-partida');
+    await at(p, 30000);
+    const s = await p.evaluate(() => ({ hits: guitarrero.play.hits, misses: guitarrero.play.misses, lanes: guitarrero.play.lanes, two: guitarrero.play.notes.filter(n => n.st && n.mask & n.mask - 1).length })), told = `seis letras aprendidas; na partida, ${s.hits} sinais certos e ${s.misses} perdidos, ${s.two} com as duas mãos`;
+    assert(s.lanes === 6 && s.two && s.hits >= 6 && s.hits > s.misses * 3, told);
+    return [p, told];
+  },
   async mao() {                                             // câmera de mentira, leitor de verdade: os cinco dedos, o tempo e a partida
     const p = await open('', { kept: { ...SEEN, diff: 0 }, before: lens }), read = () => p.evaluate(() => { const c = guitarrero.maos.camera; return { ms: c.cost, fps: Math.round(c.rate), lag: Math.round([...c.ages].sort((a, b) => a - b)[c.ages.length >> 1]) }; });
     await songs(p); await shot(p, 'mao-musicas');
@@ -1938,41 +1973,6 @@ const online = {
     assert(got.steps.length > 5 && got.steps.every(([v], i, a) => !i || v >= a[i - 1][0] - 1e-6) && got.steps.some(([, t]) => t), 'andamento');
     assert(asked.includes('/assets/ouvido/voz.net') && !asked.includes('/assets/ouvido/teclado.net'), 'só as redes que precisa');
     return [p, `guitarra ${got.out.guitarra.notes[3].length}, bateria ${got.out.bateria.notes[3].length}, nada sai do aparelho`];
-  },
-  async libras() {                                          // a escolinha ensina as letras uma a uma, e a música só pede as que a pessoa sabe
-    const p = await open('', { kept: { ...SEEN, diff: 0, handMode: 'libras' }, before: lens });
-    await songs(p);
-    await p.click('#com-mao'); await p.click('text=Ligar a câmera');
-    await p.waitForFunction(() => guitarrero.maos.live, null, { timeout: 60000 });
-    const learn = async (l, times) => {
-      for (let i = 0; i < times; i++) {
-        await p.evaluate(l => hand.letter(l), l);
-        await p.waitForFunction(([l, i]) => guitarrero.maos.school.good > i || guitarrero.maos.school.known.includes(l), [l, i], { timeout: 9000 }).catch(async () => { throw new Error(`a letra ${l} não valeu: ${await p.textContent('.mao-recado')}`); });
-        if (l === 0 && i === 1) await shot(p, 'libras-escola');
-        await p.evaluate(() => hand.letter(-1));
-        await p.waitForFunction(() => !guitarrero.maos.hands.held, null, { timeout: 5000 });
-      }
-      await p.waitForFunction(l => guitarrero.maos.school.known.includes(l), l, { timeout: 3000 });
-      await p.waitForFunction(l => guitarrero.maos.school.known.length === 6 || guitarrero.maos.school.at !== l, l, { timeout: 5000 });
-    };
-    for (const l of [0, 1, 2, 3, 4, 5]) await learn(l, 3);
-    for (const [w, h, n] of [[844, 390, 'deitado'], [640, 360, 'pequeno'], [390, 844, 'em-pe'], [360, 640, 'pequeno-em-pe']]) {
-      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await shot(p, `libras-${n}`);
-      assert(await p.evaluate(() => { const d = document.querySelector('#mao'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth + 1; }), `escolinha não cabe em ${w}x${h}`);
-    }
-    await p.setViewportSize({ width: 1280, height: 720 });
-    await p.locator('#mao').getByRole('button', { name: 'Pinça' }).click();
-    assert.strictEqual(await p.locator('.mao-pinos span').count(), 5, 'a pinça voltou com outro número de cordas');
-    await p.locator('#mao').getByRole('button', { name: 'Libras' }).click();
-    await p.locator('#mao').getByRole('button', { name: 'Pronto' }).click();
-    assert.strictEqual(await p.textContent('#com-mao'), 'Mão: Libras');
-    await begin(p, 'Baião do Quintal', 'Difícil', 5);
-    await p.evaluate(() => hand.spell());
-    await at(p, 12000); await shot(p, 'libras-partida');
-    await at(p, 30000);
-    const s = await p.evaluate(() => ({ hits: guitarrero.play.hits, misses: guitarrero.play.misses, lanes: guitarrero.play.lanes, two: guitarrero.play.notes.filter(n => n.st && n.mask & n.mask - 1).length })), told = `seis letras aprendidas; na partida, ${s.hits} sinais certos e ${s.misses} perdidos, ${s.two} com as duas mãos`;
-    assert(s.lanes === 6 && s.two && s.hits >= 6 && s.hits > s.misses * 3, told);
-    return [p, told];
   },
   async 'mão no aplicativo'() {                              // a página que o WebView abre, com os arquivos do APK e um WebHand.java de mentira
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), p = await ctx.newPage(), from = path.join(ROOT, 'build/android/assets/mao');

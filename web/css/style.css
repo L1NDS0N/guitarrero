@@ -448,7 +448,8 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 #menu #com-mao { position: absolute; left: 6%; right: 6%; bottom: calc(var(--y) * 5); height: calc(var(--y) * 20); font-size: calc(var(--y) * 11); color: var(--cal); background: rgba(20, 10, 12, .82); border: calc(var(--y) * 1) solid #ba8648; border-radius: calc(var(--y) * 2); }
 #menu #com-mao[aria-pressed=true] { background: var(--urucum); }
 #mao-tela .opcoes { justify-content: center; }
-.letras { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.letras { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+#mao-tela > * { min-width: 0; }
 .letras button { display: grid; justify-items: center; padding: 4px 2px; line-height: 1.1; }
 .letras i, .licao .sinal { width: 100%; max-width: 64px; aspect-ratio: 1; background: url(../assets/mao/sinais.webp) calc(var(--n) * 20%) 0 / 600% 100%; transform: scaleX(-1); }     /* como no espelho */
 .letras b { font-size: 1.2rem; } .letras small { font-size: .8rem; }
@@ -456,3 +457,4 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 .licao { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; margin-top: 10px; }
 .licao .sinal { width: 140px; max-width: 36vw; grid-row: span 3; } .licao .nome { font-family: Sancreek, Georgia, serif; font-size: 1.5rem; color: var(--urucum); }
 .acertos { letter-spacing: 4px; color: var(--urucum); }
+@media (max-width: 560px), (max-height: 600px) { .letras { grid-template-columns: repeat(3, minmax(0, 1fr)); } .letras i { max-width: 38px; } .licao .sinal { width: 100px; } }

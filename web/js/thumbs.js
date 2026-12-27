@@ -66,22 +66,49 @@ export function thumbs(notes, lanes, diff, { split = false, easy = false, pins =
 export const GLIDE = [280, 1500], GLIDES = 3500;            // ms entre a saída e a chegada; ms entre dois slides
 /** Por onde o slide anda, de 0 (na saída) a 1 (na chegada): fica, atravessa e chega. k: quanto do tempo já foi. */
 export const bend = k => { const q = Math.min(1, Math.max(0, (k - 0.35) / 0.5)); return q * q * (3 - 2 * q); };
+const one = n => !(n.mask & n.mask - 1) && !(n.worth > 1) && !n.pull && !n.moon && !(n.flags & ~1), lane = n => 31 - Math.clz32(n.mask);
+const uses = (n, s, lanes) => [...Array(lanes).keys()].some(k => n.mask >> k & 1 && sideOf(k, lanes) === s);
 export function glides(notes, lanes) {
-  const one = n => !(n.mask & n.mask - 1) && !(n.worth > 1) && !n.pull && !n.moon && !(n.flags & ~1), lane = n => 31 - Math.clz32(n.mask), side = n => sideOf(lane(n), lanes);
+  const side = n => sideOf(lane(n), lanes);
   const rest = [-1e9, -1e9];
   let last = -1e9, busy = -1e9;                              // até quando o polegar de cada lado está preso; fim do último slide; da última seta ou lua
   notes.forEach((a, i) => {
     const b = notes[i + 1], l = lane(a), s = side(a), free = a.ms - rest[s];
     if (b && one(a) && one(b) && a.mask !== b.mask && free >= 200 && a.ms - last >= GLIDES && a.ms - busy >= 300 && b.ms - a.ms >= GLIDE[0] && b.ms - a.ms <= GLIDE[1] && a.ms + a.sus <= b.ms) {
       const way = side(b) === s ? Math.sign(lane(b) - l) : s ? -1 : 1, to = [l + way, l - way].find(k => k >= 0 && k < lanes && sideOf(k, lanes) === s);
-      const next = notes.slice(i + 2, i + 40).find(n => [...Array(lanes).keys()].some(k => n.mask >> k & 1 && sideOf(k, lanes) === s)), after = notes[i + 2];
+      const next = notes.slice(i + 2, i + 40).find(n => uses(n, s, lanes)), after = notes[i + 2];
       if (to !== undefined && !(next?.ms < b.ms + Math.max(250, b.sus + 100)) && !(after && (after.pull || after.moon) && after.ms < b.ms + 300)) { b.mask = 1 << to; a.to = b; b.from = a; last = b.ms; }
     }
-    for (const t of [0, 1]) if ([...Array(lanes).keys()].some(k => a.mask >> k & 1 && sideOf(k, lanes) === t)) rest[t] = a.ms + a.sus;
+    for (const t of [0, 1]) if (uses(a, t, lanes)) rest[t] = a.ms + a.sus;
     if (a.pull || a.moon) busy = Math.max(a.ms, a.till ?? 0);
   });
   return notes;
 }
+/** Notas ligadas (#127), uma em cada mão. HAMMER: segura a primeira e bate na segunda, sem soltar. PULL: aperta as duas e solta a primeira, e a segunda soa sem aperto novo. Quando a música sobe é um; quando desce, o outro.
+ *  Depois de glides(): to e from são os mesmos, e tie, na segunda nota, diz qual é. No PULL a primeira nota ganha os dois botões, mas continua valendo uma. */
+/** Pista de onde a ligação sai: no PULL, a que se solta. */
+export const source = b => 31 - Math.clz32(b.from.mask & ~b.mask);
+export const HAMMER = 1, PULL = 2, TIE = [150, 460], TIES = 2500;      // ms entre as duas; ms entre uma ligada e outra
+export function ties(notes, lanes) {
+  const left = lanes + 1 >> 1, rest = [-1e9, -1e9], busy = n => n.pull || n.moon || n.to || n.from;
+  let last = -1e9, free = -1e9;                              // última ligada; último gesto de outro tipo
+  notes.forEach((a, i) => {
+    const b = notes[i + 1], gap = b?.ms - a.ms;
+    if (b && one(a) && one(b) && !busy(a) && !busy(b) && a.mask !== b.mask && gap >= TIE[0] && gap <= TIE[1] && a.ms + a.sus <= b.ms && a.ms - Math.max(...rest) >= 150 && a.ms - last >= TIES && a.ms - free >= 300) {
+      const s = sideOf(lane(a), lanes), next = notes.slice(i + 2, i + 40), up = b.mask > a.mask;
+      if (!(next[0]?.ms < b.ms + Math.max(180, b.sus + 100)) && !next.some(n => busy(n) && n.ms < b.ms + 300)) {
+        if (sideOf(lane(b), lanes) === s) b.mask = 1 << (s ? left - 1 : left);
+        a.to = b; b.from = a; b.tie = up ? HAMMER : PULL;
+        if (!up) a.mask |= b.mask;
+        last = b.ms;
+      }
+    }
+    for (const t of [0, 1]) if (uses(a, t, lanes)) rest[t] = a.ms + a.sus;
+    if (busy(a) && !a.to?.tie && !a.tie) free = Math.max(a.ms, a.till ?? 0);
+  });
+  return notes;
+}
+
 /** Arrastar de um dedo nos últimos HOLD ms -> bits para Play.step, quatro por lado (os das voltas vêm depois, do 8º em diante, dois por lado); 0 se ainda não valeu. Na diagonal valem as duas direções.
  *  brink: [para fora, para baixo], o dedo chegou à beira da tela; ali não há mais para onde ir, e o caminho curto vale. */
 export const HOLD = 300;

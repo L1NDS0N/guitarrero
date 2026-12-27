@@ -7,8 +7,8 @@ html, body { height: 100%; margin: 0; }
 body { background: var(--noite); color: var(--cal); font: 18px/1.35 "Germania One", Georgia, serif; overflow: hidden; }
 [hidden] { display: none !important; }
 #quintal, #jogo { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; touch-action: none; }
-body:not([data-tela="jogo"], [data-tela="intro"]) :is(#quintal, #jogo) { object-fit: cover; }
-body:is([data-tela="jogo"], [data-tela="intro"]) { user-select: none; -webkit-user-select: none; }
+body:not([data-tela="jogo"], [data-tela="intro"], [data-tela="aula"]) :is(#quintal, #jogo) { object-fit: cover; }
+body:is([data-tela="jogo"], [data-tela="intro"], [data-tela="aula"]) { user-select: none; -webkit-user-select: none; }
 #abertura { position: fixed; inset: auto 0 45%; margin: 0; text-align: center; font-size: 1.4rem; }
 
 .papel { color: var(--tinta); background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; border: solid var(--urucum); border-width: 18px 11px;
@@ -29,14 +29,14 @@ button:disabled { opacity: .5; cursor: default; }
 #menu { --y: min(100dvh / 240, 100vw / 426.7); --x: calc(var(--y) * .625); --linha: 16; --topo: 70; --pe: 26; position: fixed; inset: 0; margin: auto; width: calc(var(--x) * 512); height: calc(var(--y) * 240); font-size: calc(var(--y) * 13); line-height: 1; }
 #logo { position: absolute; margin: 0; left: calc(var(--x) * 132); top: calc(var(--y) * 6); width: calc(var(--x) * 248); height: calc(var(--y) * 60); }
 #logo canvas { display: block; width: 100%; height: 100%; }
-.quadro { position: absolute; top: calc(var(--y) * var(--topo)); height: calc(var(--y) * (var(--linha) * 6 + var(--pe) + 26)); color: var(--tinta);
+.quadro { position: absolute; top: calc(var(--y) * var(--topo)); height: calc(var(--y) * (var(--linha) * var(--n, 6) + var(--pe) + 26)); color: var(--tinta);
   background: var(--papel-cor) var(--papel) 0 0 / calc(var(--x) * 112) calc(var(--y) * 112); border: solid var(--urucum); border-width: calc(var(--y) * 12) calc(var(--x) * 12);
   border-image: var(--moldura) 48 30 / calc(var(--y) * 12) calc(var(--x) * 12) round; box-shadow: calc(var(--x) * 5) calc(var(--y) * 5) 0 rgba(0, 0, 0, .5); }
 .escolha { left: calc(var(--x) * 12); width: calc(var(--x) * 312); }
 .retrato { left: calc(var(--x) * 332); width: calc(var(--x) * 172); }
 .retrato img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .retrato.capa img { object-fit: contain; background: #1a100e; }
-#itens, #lista { height: calc(var(--y) * (var(--linha) * 6 + 1)); }
+#itens, #lista { height: calc(var(--y) * (var(--linha) * var(--n, 6) + 1)); }
 #lista { list-style: none; margin: 0; padding: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--urucum) transparent; margin-left: calc(var(--x) * -40); padding-left: calc(var(--x) * 40); }
 #menu button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; min-height: 0; white-space: nowrap; }
 #menu button:active { transform: none; }
@@ -48,7 +48,7 @@ button:disabled { opacity: .5; cursor: default; }
 #menu .linha[aria-current="true"], #ajustes button:focus-visible { color: var(--cal); background: var(--tira) 50% / 100% 100%; outline: 0; paint-order: stroke fill; -webkit-text-stroke: calc(var(--y) * 1.8) #140a0c; }
 .nota { height: calc(var(--y) * var(--pe)); border-top: calc(var(--y)) solid #1a100e; }
 #dica { margin: calc(var(--y) * 7) 0 0 calc(var(--x) * 4); border: 0; color: #96221a; white-space: nowrap; }
-#menu > .escolha::after { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--y) * (var(--linha) * 6 + 2)); height: var(--y); background: #1a100e; }
+#menu > .escolha::after { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--y) * (var(--linha) * var(--n, 6) + 2)); height: var(--y); background: #1a100e; }
 .nota { border: 0; padding-top: calc(var(--y) * 1.5); }
 #resumo { margin: 0 0 0 calc(var(--x) * 4); height: calc(var(--y) * 12); line-height: calc(var(--y) * 13); font-size: .8em; white-space: pre; }
 #ajustes { display: flex; justify-content: space-between; height: calc(var(--y) * (var(--pe) - 14)); }
@@ -495,7 +495,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 }
 /* Tela em pé, para quem escolheu em Opções: 440 de largura (art.js), e as medidas são as dela */
 @media (max-aspect-ratio: 1/1) {
-  [data-em-pe]:is([data-tela="jogo"], [data-tela="intro"]) { --u: min(100vw / 440, 100dvh / 560); }
+  [data-em-pe]:is([data-tela="jogo"], [data-tela="intro"], [data-tela="aula"]) { --u: min(100vw / 440, 100dvh / 560); }
   [data-em-pe] .vire:not([hidden]) { display: none; }
   [data-em-pe] #botao-pausa { top: calc(var(--u) * 30); }
   [data-em-pe] #falar { top: calc(var(--u) * 188); right: calc(var(--u) * 6); }
@@ -574,3 +574,62 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #mao-tela:has(.escola:not([hidden])) > canvas { grid-area: 2 / 1; } .ensino { grid-area: 3 / 1; } #mao-tela:has(.escola:not([hidden])) > .mao-recado { grid-area: 4 / 1; }
   .letras { grid-row: 5; grid-template-columns: repeat(3, minmax(0, 1fr)); } .ensino .sinal { width: 92px; } .letras i { width: 26px; } .letras button { padding: 2px; } .letras small { font-size: .72rem; }
 }
+
+/* Treino dos gestos (#148). O menu principal tem até sete linhas, um pouco mais baixas: a folha fica do mesmo tamanho */
+[data-tela="menu"] #menu { --n: 7; --linha: 15; --pe: 17; }
+[data-tela="menu"] #dica { margin-top: calc(var(--y) * 3); }
+@media (pointer: coarse), (max-aspect-ratio: 1/1) {
+  [data-tela="menu"] #menu { --linha: 21.6; --pe: 17; }
+  [data-tela="menu"] #dica { margin-top: calc(var(--y) * 1); }
+}
+#treino { gap: 8px; }
+#treino p { margin: 0; }
+#treino h3 { font: 400 1.3rem/1.1 "Germania One"; color: #14376e; }
+#treino.lista { width: min(860px, 100vw - 16px); }
+.aulas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 7px; }
+.aulas button { position: relative; display: grid; align-content: start; width: 100%; height: 100%; min-height: 76px; padding: 6px 9px; text-align: left; line-height: 1.12; }
+.aulas strong { font-weight: 400; font-size: 1.1rem; color: var(--urucum); padding-right: 20px; }
+.aulas em { font-style: normal; font-size: .85rem; color: #14376e; }
+.aulas span { font-size: .85rem; }
+.aulas i { position: absolute; right: 8px; top: 5px; font-style: normal; color: var(--urucum); }
+#treino > .principal { justify-self: center; min-width: 190px; font-family: inherit; font-size: 1.15rem; min-height: 46px; }
+#treino .botoes .principal { flex: 2 1 auto; font-family: inherit; font-size: 1.1rem; }
+.chave { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; min-height: 54px; }
+.chave small { display: block; font-size: .8rem; }
+.chave b { font-weight: 400; min-width: 84px; padding: 4px 8px; text-align: center; background: rgba(42, 21, 16, .2); }
+.chave[aria-checked="true"] b { background: var(--urucum); color: var(--cal); }
+/* a lição: a frase no alto, por cima do escuro, e um botão de cada lado */
+#aula .papel { position: fixed; left: calc(50% + var(--u) * 14); translate: -50%; top: calc(50dvh - var(--u) * 178); width: min(var(--u) * 480, 100vw - var(--u) * 232); padding: 0 calc(var(--u) * 6); border-width: calc(var(--u) * 10) calc(var(--u) * 7); border-image-width: calc(var(--u) * 10) calc(var(--u) * 7); box-shadow: calc(var(--u) * 4) calc(var(--u) * 5) 0 rgba(0, 0, 0, .5); }
+#aula p { margin: 0; }
+.qual { display: flex; justify-content: space-between; gap: 10px; font-size: calc(var(--u) * 13); line-height: 1.15; }
+.qual b { font-weight: 400; color: var(--urucum); }
+.frase-aula { text-align: center; text-wrap: balance; font-size: calc(var(--u) * 16.5); line-height: 1.1; min-height: 1.5em; display: grid; align-content: center; }
+.frase-aula[data-jeito="ruim"] { color: #96221a; }
+.frase-aula[data-jeito="bom"] { color: #14376e; }
+#aula .tabua { position: fixed; top: calc(50dvh - var(--u) * 172); min-height: max(44px, var(--u) * 42); padding: 0 calc(var(--u) * 10); border: 0; font-size: calc(var(--u) * 16); color: var(--cal); background: var(--tabua) 50% / 100% 100%; text-shadow: 0 2px 2px #000; }
+#aula .esq { left: max(calc(var(--u) * 8), env(safe-area-inset-left)); width: calc(var(--u) * 116); padding: 0; }
+#aula .dir { right: max(calc(var(--u) * 8), env(safe-area-inset-right)); min-width: calc(var(--u) * 80); }
+#aula.garrafa .dir { right: auto; left: max(calc(var(--u) * 8), env(safe-area-inset-left)); width: calc(var(--u) * 116); top: calc(50dvh - var(--u) * 126); }
+@media (max-aspect-ratio: 1/1) {                               /* em pé: os botões no alto e a frase embaixo deles */
+  #aula { --t: min(100vw / 390, 100dvh / 700); }
+  #aula .papel { left: 8px; right: 8px; width: auto; translate: none; top: auto; bottom: calc(50dvh + var(--u) * 186); padding: 2px 6px; border-width: 12px 8px; border-image-width: 12px 8px; }
+  .qual { font-size: calc(var(--t) * 14); }
+  .frase-aula { font-size: calc(var(--t) * 18); min-height: 2.3em; }
+  #aula .tabua, #aula.garrafa .dir { top: calc(10px + env(safe-area-inset-top)); left: auto; right: 10px; width: calc(var(--t) * 120); font-size: calc(var(--t) * 17); }
+  #aula .esq { left: 10px; right: auto; }
+  [data-em-pe] #aula .papel { top: calc(var(--u) * 58); bottom: auto; }
+  [data-em-pe] #aula .tabua { top: calc(var(--u) * 8); }
+  [data-em-pe] #aula.garrafa .papel { top: calc(var(--u) * 132); }
+  [data-em-pe] #aula.garrafa .tabua { top: calc(var(--u) * 236); }
+  .aulas { grid-template-columns: 1fr 1fr; }
+  .aulas button { min-height: 92px; }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  #treino.lista { padding-block: 4px; gap: 4px; }
+  #treino.lista h2 { font-size: 1.4rem; }
+  .aulas { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 5px; }
+  .aulas button { min-height: 66px; padding: 3px 8px; }
+  #treino.lista > .principal { position: absolute; right: 18px; top: 4px; min-width: 0; min-height: 40px; }
+}
+@media (min-aspect-ratio: 3/2) { .folheto .outra { width: 100%; font-size: calc(var(--u) * 16); grid-area: auto !important; } #fim { --folha: 600px; } }
+.folheto .outra { grid-column: 1 / -1; min-height: 44px; }

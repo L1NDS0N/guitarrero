@@ -239,7 +239,10 @@ título, o artista e a duração. A letra de Na Gruta do Rei da Montanha é do p
 
 Quem abre o jogo pela primeira vez, na web ou no Android, é recebido por quem canta: um treino curto (apertar, segurar e arrastar; no teclado e no controle, só os dois primeiros), o convite para pôr a própria música e a primeira partida, no Médio, com 4 trilhas.
 O treino repete cada passo até sair, e ninguém perde. Dá para pular em qualquer tela; em **Opções** há "Ver a apresentação de novo". Enquanto o jogo converte a música, pular não a interrompe: um aviso no menu diz quando ficou pronta.
-Depois, as dicas aparecem uma por visita, perto da coisa de que falam, e não se repetem. Quem já tem recorde ou música própria não vê a apresentação.
+
+**Treino dos gestos** (no menu e na pausa): uma lição curta para cada recurso, na ordem que a pessoa quiser: bater sem soltar (hammer-on), soltar sem bater (pull-off), escorregar (slide), setinhas (bend), meia-lua, lua inteira, fogo azul (star power), ondular a nota (whammy), tocar nos pinos e tela em pé; a pinça e o alfabeto de Libras abrem a tela da câmera, que já ensina. Cada lição mostra devagar, com um polegar desenhado; depois a pessoa tenta sem pressa, com a esteira esperando por ela; por fim, no tempo. Quando não sai, uma frase diz por quê ("Soltou cedo"). Não tem ponto, e ninguém perde. No fim dá para ligar ou desligar o gesto nas partidas. Quem erra o mesmo gesto três vezes numa partida recebe, no resultado, um convite para a lição dele, uma vez por gesto.
+
+Depois da apresentação, as dicas aparecem uma por visita, perto da coisa de que falam, e não se repetem. Quem já tem recorde ou música própria não vê a apresentação.
 
 ### Tocar na tela, com dois polegares
 

@@ -37,7 +37,7 @@ async function fetchNet(name, { size, sha }, got, signal) { // da gaveta do nave
 function worker() {                                         // um trabalhador; ask() espera a resposta de cada pedido, na ordem
   const w = from.worker ? new Worker(from.worker, { type: 'module' }) : new Worker(new URL('./band-worker.js', import.meta.url), { type: 'module' }), wait = [];
   const fall = e => { for (const x of wait.splice(0)) x.no(e); };
-  w.onmessage = ({ data }) => { if (data.v !== undefined) return wait[0]?.step?.(data.v); const x = wait.shift(); if (data.error) x.no(fail(data.error)); else x.ok(data.out); };
+  w.onmessage = ({ data }) => { if (data.v !== undefined) return wait[0]?.step?.(data.v); const x = wait.shift(); if (!x) return; if (data.error) x.no(fail(data.error)); else x.ok(data.out); };
   w.onerror = w.onmessageerror = e => { e.preventDefault?.(); console.warn(`separador: ${e.message ?? 'mensagem ilegível'}`); fall(fail('rede')); };
   return { ask: (op, data, move = [], step) => new Promise((ok, no) => { wait.push({ ok, no, step }); w.postMessage({ op, ...data }, move); }), stop: () => { w.terminate(); fall(fail('cancelada')); } };
 }

@@ -148,6 +148,14 @@ export const yardGL = () => !!gl;
 // Quem vai para o microfone: o músico do instrumento (os nomes de PARTS). calm: já no lugar, sem ir aos pulinhos. Vale até a próxima chamada.
 export const front = (part, calm) => cena.lead(Math.max(0, Object.keys(PARTS).indexOf(part)), calm ? 1 : 0);
 
+// Os dois músicos da sala de duas pessoas (duo.js): 0 o daqui, 1 o da outra pessoa. tags: onde pendurar o nome de cada um
+export const duet = {
+  pair: (mine, other, seat, duel) => cena.pair(...[mine, other].map(p => Math.max(0, Object.keys(PARTS).indexOf(p))), seat, duel ? 1 : 0),
+  mood: (k, bits) => cena.mood(k, bits),
+  cast: (k, power) => cena.cast(k, power),
+  tags: () => { const [ax, ay, bx, by] = new Float32Array(cena.memory.buffer, cena.tag_at(), 4); return [[ax, ay], [bx, by]].map(([x, y]) => [x * across() - side(), y * down]); },
+};
+
 // Quem está onde (shared/cena/web.c), na medida da tela de W x H: o número é o lugar do nome em shared/quintal.json
 const across = () => (W + 2 * side()) / (sw || 683), down = H / SH;
 export const crowd = {

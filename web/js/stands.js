@@ -2,7 +2,8 @@
 // Quem assiste refaz a partida dos dois pelos eventos (tape.js), WAIT ms atrás; nada daqui encosta no relógio de quem joga.
 import { Tape, Feed, WAIT } from './tape.js';
 import { Play } from './game.js';
-import { drawYard, front } from './yard.js';
+import { drawYard, front, duet } from './yard.js';
+import { Duo } from './duo.js';
 import { drawBoard, drawHud, resetView, setMoons, say, singing } from './view.js';
 import { phrase } from './phrases.js';
 import * as snd from './sound.js';
@@ -152,6 +153,8 @@ export class Stands {
   look(i) {
     if (!this.round?.players[i]) i = 0;
     this.eye = i; resetView(); snd.unduck();
+    const l = this.round?.players;
+    this.duo = l?.length === 2 ? new Duo(l.map((p, k) => ({ name: perfil.shown(l, k), part: p.part })), i, this.round.mode) : null;
     [0, 1].forEach(k => {
       const b = $(`#palco-${k}`), p = this.round?.players[k];
       b.hidden = !p;
@@ -176,10 +179,10 @@ export class Stands {
     plays.forEach((p, i) => r.feeds[i].step(p, now));
     const p = plays[this.eye], k = 1 - this.eye, q = plays[k], who = r.players[k], beat = this.beat(now), calm = this.opt.calm;
     snd.wide(p.spOn && this.opt.wide);
-    front(this.has.song.own ? this.has.song.part : r.players[this.eye].part, calm);
+    if (this.duo) { this.duo.play(0, p, t); this.duo.play(1, q, t); this.duo.step(t, duet, this.seat.players[k]?.online); } else front(this.has.song.own ? this.has.song.part : r.players[this.eye].part, calm);
     drawYard(c, t, { beat, mult: Math.min(4, p.level + 1), star: p.spOn, scared: p.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now) });
     drawBoard(c, p, chart, now, speed);
-    drawHud(c, p, now, run.len, null, q && { name: perfil.shown(r.players, k), pic: who.pic, online: this.seat.players[k]?.online ?? true, score: q.score, mult: q.mult, combo: q.combo, rock: q.rock }, { calm, fall: 1, open: 1, words: true });
+    drawHud(c, p, now, run.len, null, q && { name: perfil.shown(r.players, k), pic: who.pic, online: this.seat.players[k]?.online ?? true, score: q.score, mult: q.mult, combo: q.combo, rock: q.rock }, { calm, fall: 1, open: 1, words: true, duo: this.duo });
   }
 
   #final(m) {

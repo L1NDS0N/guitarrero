@@ -257,6 +257,18 @@ export function drawMate(c, p, mate, x, y, w) {
   else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x + 8 * u, y + 42 * u, 96 * u, 4 * u); c.fillStyle = mate.rock < 333 ? '#e0402a' : '#e8b83a'; c.fillRect(x + 8 * u, y + 42 * u, 96 * u * mate.rock / 1000, 4 * u); }
 }
 
+/** O nome de cada um pendurado em cima do seu músico, com a cor da pessoa. Fica abaixo dos acordes e da letra. */
+export function drawNames(c, duo, tags, fall) {
+  const up = -(1 - soft(fall)) * 260, w = 74, h = w * 22 / 76;
+  tags.forEach(([x, top], k) => {
+    const l = x - w / 2, y = Math.max(61, top - h - 2) + up;
+    for (const q of [0.14, 0.86]) rope(c, l + w * q, 28, l + w * q, y + 3);
+    bit(c, 'SCORE', l, y, w, h);
+    painted(c, duo.who[k].name, x, y + w * 0.13, fitted(c, duo.who[k].name, 13, w * 0.86), '#ffecc4');
+    c.fillStyle = duo.hues[k]; c.fillRect(l + 5, y + h - 4.5, w - 10, 2.5);
+  });
+}
+
 /** Placar da turma (mais de duas pessoas): no duelo, todos em ordem; com a turma junta, a soma e os outros. */
 export const ROW_H = 14.5;
 export function crowdRows(p, mate) {

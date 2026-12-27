@@ -1,6 +1,7 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
-import { drawYard, loadYard, gpu, yardCost, yardGL, crowd, front } from './yard.js';
+import { drawYard, loadYard, gpu, yardCost, yardGL, crowd, front, duet } from './yard.js';
+import { Duo } from './duo.js';
 import { Folk } from './folk.js';
 import { singing, ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
@@ -62,7 +63,7 @@ let vida = null, intro = null, tips = null, heard = false;               // hear
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
 let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let records = null;                                         // marcas de cada música, minhas e da turma, e o ranking
-let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, stands = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
+let net = null, room = null, match = null, mate = null, duo = null, ghost = null, voice = null, block = null, stands = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 
 /* ------------------------------------------------ telas */
 
@@ -491,7 +492,7 @@ function frame(t) {
     const { held, down, cmds, swipes } = input.read();
     if (ending) return drawEnd(t);
     if (!snd.running() && !match) return pause();
-    const st = { ...stageAt(entry, now, skipped), calm: opt.calm };
+    const st = { ...stageAt(entry, now, skipped), calm: opt.calm, duo: match && duo };
     document.body.toggleAttribute('data-entrada', !st.words);
     if (st.plaza && st.e < OPENS && (down || cmds.some(k => k === 'star'))) {     // pular: direto à cortina abrindo; o toque não vale como nota
       input.reset(play.lanes);
@@ -511,7 +512,7 @@ function frame(t) {
     const glow = play.spOn ? [90, 190, 255] : boardColor(mended, now)?.split(',').map(Number) ?? [255, 170, 60];
     const len = (match?.song ?? sel).length_ms;
     if (st.plaza < 1) {
-      if (st.open >= 0.5) front(studio.partOf(tune ?? sel), opt.calm);       // com a cortina abrindo, para a troca ser vista
+      if (st.duo) { duo.play(0, play, t); duo.step(t, duet, mate.online); } else if (st.open >= 0.5) front(studio.partOf(tune ?? sel), opt.calm);       // com a cortina abrindo, para a troca ser vista
       drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
@@ -591,7 +592,9 @@ function netEnd(failed) {
 function mateState(m) {
   if (!mate || !m) return;
   if (m.n === undefined) m = { ...m, n: ghost.n + 1, at: Math.round(snd.position()) - (match?.off ?? 0) };        // servidor antigo ou sala da mesma Wi-Fi
-  if (ghost.push(m)) Object.assign(mate, { mult: m.mult, combo: m.combo, rock: m.rock });
+  if (!ghost.push(m)) return;
+  Object.assign(mate, { mult: m.mult, combo: m.combo, rock: m.rock });
+  duo?.heard(m, performance.now());
 }
 function leaveRoom() { net?.leave(); voice?.room(null); block?.update(null); room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu'); }
 
@@ -633,6 +636,7 @@ const onNet = {
     mate = m.players ? { you: m.you, crowd: m.players.map((p, i) => ({ name: perfil.shown(m.players, i), pic: p.pic, score: 0, mult: 1, rock: 500, how: 0 })) }
       : { name: perfil.shown(room.players, 1 - room.you), pic: other.pic, wear: other.wear, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
     ghost = new Ghost(); sentN = 0;
+    duo = mate.crowd ? null : new Duo(room.players.map((p, i) => ({ name: perfil.shown(room.players, i), part: p.part })), room.you, m.mode);
     if (await load(song) && match === me) { $('#carga-nome').textContent = mate.crowd ? 'Esperando a turma' : `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
   },
   go: m => { if (match && chart) { quitAt = 0; match.at = m.at - match.off; restart(FULL); } },
@@ -647,7 +651,7 @@ const onNet = {
     if (play && m.team !== undefined) play.rock = m.team;
   },
   aimed: m => { if (match && screen === 'jogo') say(`O feitiço pegou ${m.name}`, performance.now()); },
-  hurt: m => { if (match && screen === 'jogo') { play.hurt(m.power); snd.play('starpower', 0.6, 0.7); } },
+  hurt: m => { if (match && screen === 'jogo') { duo?.hurt(m.power); play.hurt(m.power); snd.play('starpower', 0.6, 0.7); } },
   result: m => {
     snd.stop();
     if (match) records.result(m, chart, match.diffs, match.seat, match.lanes, auto).catch(e => console.warn('marcas:', e.message));
@@ -1317,4 +1321,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, crowd, get stands() { return stands; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, crowd, get stands() { return stands; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

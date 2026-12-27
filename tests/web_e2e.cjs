@@ -2174,7 +2174,7 @@ const cases = {
       const db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); });
       const t = db.transaction(['songs', 'files'], 'readwrite'), end = new Promise(r => { t.oncomplete = r; }), get = (s, k) => new Promise(r => { t.objectStore(s).get(k).onsuccess = e => r(e.target.result); });
       const [{ gen, rev, back, hand, part, parts, cifra, ...song }, f] = await Promise.all([get('songs', id), get('files', id)]);
-      f.chart.notes = f.chart.notes.map((d, i) => d.slice(0, 20 + i)); song.notes = [20, 21, 22, 23]; delete f.chart.cifra; f.chart.chords = window.oldChords; f.chart.chords[2][1] = 'F#dim';
+      f.chart.notes = f.chart.notes.map((d, i) => d.slice(0, 20 + i)); song.notes = [20, 21, 22, 23]; delete f.chart.cifra; f.chart.chords = window.oldChords; f.chart.chords[2][1] = 'Ebm';
       t.objectStore('songs').put(song); t.objectStore('files').put(f, id);
       await end;
       db.close();
@@ -2245,7 +2245,7 @@ const cases = {
     await shot(p, 'refazer-pronta');
     const got = JSON.parse(await kept()), mend = c => {      // os acordes são os de importar de novo, menos o que a pessoa tinha corrigido
       assert.deepStrictEqual([c.mended?.length, c.cifra], [1, 1], `um acorde corrigido, e são ${JSON.stringify(c.mended)}`);
-      assert.deepStrictEqual(c.chords, fresh.chart.chords.map(([t, n]) => [t, t === c.mended[0] ? 'F#dim' : n]), 'acordes diferentes de importar de novo, ou o corrigido se perdeu');
+      assert.deepStrictEqual(c.chords, fresh.chart.chords.map(([t, n]) => [t, t === c.mended[0] ? 'Ebm' : n]), 'acordes diferentes de importar de novo, ou o corrigido se perdeu');
       assert(Math.abs(c.mended[0] - was.chart.chords[2][0]) < 1500, `corrigido em ${was.chart.chords[2][0]}, foi parar em ${c.mended[0]}`);
     };
     mend(got.chart);

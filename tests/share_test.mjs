@@ -52,4 +52,8 @@ for (const c of charts) for (const off of [-1250, 0, 730]) {       // a mesma m�
   const got = align(c, other); assert(got !== null && Math.abs(got - off) <= 12, `alinhar: ${off} deu ${got}`); }
 for (const c of charts) for (const o of charts) if (c !== o) assert.strictEqual(align(c, o), null, 'músicas diferentes casaram');
 { const k = cleanChart(copy(charts[0]), card(charts[0])), t = k.notes[3][0][0]; assert.strictEqual(shift(k, 100, 72000).notes[3][0][0], t + 100); assert.strictEqual(shift(k, -t - 1, 72000), null); assert.strictEqual(shift(k, 0, 9000), null); }
+{ // marcas da turma: vão quando o canal abre, só com o campo combinado, e recado desconhecido não derruba nada
+  const p = pair(), l = [['0123456789abcdef01234567', 900, 80, 3, 0, 0]]; p.from.on = t => { if (t === 'open') p.from.tell([l, l]); };
+  const [x] = join(p); x.send(JSON.stringify({ k: 'turma', l: 7, t: 'send' })); x.send(JSON.stringify({ k: 'novidade' }));
+  await until(() => p.log.filter(m => m[0] === 'turma').length === 3, 'marcas'); assert.deepStrictEqual(p.log.filter(m => m[0] === 'turma').map(m => m[1]), [{ l }, { l }, { l: 7 }]); }
 console.log('  ok   envio: defeito, pausa, queda, limites, notas falsas e outra gravação');

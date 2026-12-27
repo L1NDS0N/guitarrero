@@ -36,7 +36,7 @@ async function fit({ f, mine, ms }) {
 }
 const DO = {
   set: c => talk.set(c.o), peer: c => talk.peer(c.you), signal: c => talk.signal(c.m), press: c => talk.press(c.on), hear: c => talk.hear(c.on), state: c => talk.state(c.s),
-  offer: c => share.offer(c.files), want: c => { cards = c.cards; share.want(c.files); }, pause: c => share.pause(c.on), slow: c => { share.slow = c.on; }, drop: () => { share.drop(); notes.clear(); clean.clear(); }, fit,
+  turma: c => share.tell(c.sheets), offer: c => share.offer(c.files), want: c => { cards = c.cards; share.want(c.files); }, pause: c => share.pause(c.on), slow: c => { share.slow = c.on; }, drop: () => { share.drop(); notes.clear(); clean.clear(); }, fit,
 };
 window.run = c => DO[c.k](c);
 say({ t: 'pronto', ok: !!talk });

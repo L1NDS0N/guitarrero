@@ -51,7 +51,55 @@ final class StudioCheck {
         }
         JSONArray c = o.getJSONArray("check");
         for (int i = 0; i < c.length(); i++) must(Edit.check(c.getJSONArray(i).optJSONObject(0)) == c.getJSONArray(i).getBoolean(1), "conferir o mapa " + i);
+        JSONArray desks = o.getJSONArray("desks");
+        for (int i = 0; i < desks.length(); i++) n += desk(desks.getJSONObject(i), i);
+        // O que o editor não conhece (baixo, letra, o que vier) atravessa sem mudar
+        JSONObject more = new JSONObject(all.getJSONObject(1).getJSONObject("chart").toString()).put("parts", new JSONObject("{\"bass\":{\"notes\":[[],[],[],[[2500,0,0,1,1,1,1]]],\"outra\":1}}")).put("futuro", new JSONObject("{\"x\":[1.5,null,\"é\"]}"));
+        Desk m = new Desk(more);
+        must((m.tap(5 * 192, 2, 10) || m.erase()) && m.dirty, "editar");
+        JSONObject kept = m.out();
+        must(kept.length() == more.length(), "campos a mais ou a menos");
+        for (String k : more.keySet()) must(kept.get(k).toString().equals(more.get(k).toString()) == !k.equals("notes"), "editar a guitarra mexeu em " + k);
         System.out.println("  ok   edição: " + n + " passos iguais aos da web, " + c.length() + " mapas conferidos");
+    }
+
+    /** A mesa, gesto por gesto: mesma escolha, mesma resposta e, no fim, o mesmo arquivo. */
+    private static int desk(JSONObject x, int i) throws Exception {
+        JSONObject chart = x.getJSONObject("chart");
+        Desk d = new Desk(chart);
+        JSONArray steps = x.getJSONArray("steps");
+        for (int k = 0; k < steps.length(); k++) {
+            JSONArray s = steps.getJSONArray(k);
+            boolean r = true;
+            switch (s.getString(0)) {
+                case "tap": r = d.tap(s.getDouble(1), s.getInt(2), s.getInt(3)); break;
+                case "flip": r = d.flip(); break;
+                case "erase": r = d.erase(); break;
+                case "go": r = d.go(s.getInt(1), s.getInt(2)); break;
+                case "nudge": r = d.nudge(s.getInt(1), s.getInt(2)); break;
+                case "grow": r = d.grow(s.getInt(1)); break;
+                case "copy": { int c = d.copy(s.getInt(1)); must(c == s.getInt(2), "copiar " + s); s.put(2, true); break; }
+                case "paste": r = d.paste(); break;
+                case "pull": d.pull(s.getDouble(1), s.getInt(2)); break;
+                case "rub": d.rub(s.getDouble(1)); break;
+                case "drop": r = d.drop(); break;
+                case "undo": r = d.undo(); break;
+                case "redo": r = d.redo(); break;
+                case "pick": d.pick(s.getInt(1)); break;
+                case "ease": r = d.ease(); break;
+                case "div": d.div = s.getInt(1); break;
+                default: d.saved(d.out());
+            }
+            JSONArray now = new JSONArray().put(r).put(d.dirty).put(d.d).put(d.tick).put(d.lane).put(d.atTick()).put(d.atLane()).put(d.note() == null ? JSONObject.NULL : new JSONArray(d.note())).put(d.on()), want = new JSONArray();
+            for (int j = s.length() - 9; j < s.length(); j++) want.put(s.get(j));
+            must(now.toString().equals(want.toString()), "mesa " + i + ", gesto " + k + " " + s + ": " + now);
+        }
+        JSONObject out = d.out();
+        must(new JSONArray(d.doc.notes).toString().equals(x.getJSONArray("notes").toString()) && out.getJSONArray("notes").toString().equals(x.getJSONArray("out").toString()), "mapa da mesa " + i + " diferente do da web");
+        must(Edit.since(out, 9000).getJSONArray("notes").toString().equals(x.getJSONArray("since").toString()) && d.past.size() == x.getInt("past"), "testar daqui " + i);
+        JSONArray l = x.getJSONArray("leaps");
+        for (int j = 0; j < l.length(); j++) must(Edit.leap(Library.ints(chart.getJSONArray("bars")), l.getJSONArray(j).getInt(0), l.getJSONArray(j).getInt(1)) == l.getJSONArray(j).getInt(2), "compasso " + l.getJSONArray(j));
+        return steps.length();
     }
 
     private static void clean(File d) { File[] l = d.listFiles(); if (l != null) for (File f : l) { clean(f); f.delete(); } }
@@ -250,6 +298,268 @@ final class StudioCheck {
         failed = false;
         try { second.redo(x, ear, v -> { if (v > 0.7f && !once[0]) { once[0] = true; try { second.remove(x); } catch (IOException e) { throw new RuntimeException(e); } } return true; }); } catch (IOException e) { failed = true; }
         must(failed && second.list().isEmpty() && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "música apagada voltou");
+    }
+
+    /* ---------------------------------------------- a tela do editor */
+
+    private static float px(Check.Phone p, double tick) { Editor e = p.g.editor; int i = 0; while (new int[] {1, 2, 4, 8, 16, 0}[i] != e.desk.div) i++; return (float) (6 + (p.vw - 12) * 0.3 + (tick - e.at) * new int[] {56, 72, 96, 128, 176, 176}[i] / 192); }
+    private static float py(int lane) { return 49 + 19 + (lane + 0.5f) * 34.8f; }
+    private static void drag(Check.Phone p, float x, float y, float tx, float ty) {
+        p.g.touch(0, x, y, 0); p.step(16); p.g.touch(0, (x + tx) / 2, (y + ty) / 2, 1); p.step(16); p.g.touch(0, tx, ty, 1); p.step(16); p.g.touch(0, tx, ty, 2); p.step(16);
+    }
+    private static String notes(Check.Phone p) { return new JSONArray(p.g.editor.desk.doc.notes[p.g.editor.desk.d]).toString(); }
+    private static void same(String got, String want) { must(got.equals(want), "esperava " + want + ", veio " + got); }
+    private static void key(Check.Phone p, Game.Key... l) { for (Game.Key k : l) { p.g.key(k); p.step(16); } }
+
+    /** Começar em branco, editar só com o dedo a 640x360, testar, salvar, falhar ao salvar, jogar; depois só com o controle e só com o teclado. */
+    static void editor(File raw) throws Exception {
+        File dir = new File(Check.out, "editor");
+        clean(dir); dir.mkdirs();
+        Map<String, String> prefs = new HashMap<>();
+        final Check.Phone p = Check.phone(dir, prefs, 640);
+        p.g.auto = true;
+        File in = new File(dir, "entra.tmp");
+        Files.copy(new File(raw, "coco-do-lobisomem.raw").toPath(), in.toPath());
+        p.files.add(new Object[] {in, "Zé - Coco.mp3", "Coco", "Zé"});
+        p.step(16); p.tap(220, 87 + 33 + 15);
+        must(p.g.screen == Game.Screen.STUDIO, "abrir Minhas músicas");
+        p.shot("editor-lista-vazia-640");
+        p.tap(296, 28);                                     // Começar em branco
+        p.until(() -> !p.g.studio.busy, 16, "escutar");
+        final Studio.Item x = p.g.studio.list().get(0);
+        must(x.empty() && p.g.studio.status.equals("1 música pronta para editar."), "em branco: " + p.g.studio.status);
+        p.step(16);
+        p.shot("editor-lista-640");
+        final Editor e = p.g.editor;
+        p.tap(570, 232);                                    // Editar
+        p.until(() -> e.desk != null, 16, "abrir o editor");
+        p.shot("editor-vazio-640");
+        // Pôr, juntar, escolher, arrastar, esticar, tirar e voltar atrás: o mesmo caminho do teste da web
+        p.tap(px(p, 200), py(0)); p.tap(px(p, 390), py(1)); p.tap(px(p, 384), py(3)); p.tap(px(p, 570), py(4));
+        same(notes(p), "[[192,0,1],[384,0,10],[576,0,16]]");
+        p.tap(px(p, 384), py(1));
+        final float row = 340, col = 43, by = 79.1f;
+        p.tap(col + 6 * by, row);
+        same(notes(p), "[[192,0,1],[384,168,10],[576,0,16]]");
+        p.shot("editor-notas-640");
+        drag(p, px(p, 384), py(1), px(p, 780), py(2));
+        same(notes(p), "[[192,0,1],[576,0,16],[768,168,20]]");
+        drag(p, px(p, 768 + 168) + 34, py(2), px(p, 768 + 168) + 34 + 96, py(2));
+        same(notes(p), "[[192,0,1],[576,0,16],[768,384,20]]");
+        p.tap(col, row);
+        same(notes(p), "[[192,0,1],[576,0,16],[768,384,16]]");
+        for (int i = 0; i < 3; i++) p.tap(300, 24);
+        same(notes(p), "[[192,0,1],[384,168,10],[576,0,16]]");
+        for (int i = 0; i < 3; i++) p.tap(390, 24);
+        same(notes(p), "[[192,0,1],[576,0,16],[768,384,16]]");
+        // Fundo, tira e um dedo que o sistema toma no meio do arrasto
+        double was = e.at;
+        drag(p, px(p, 1100), py(0), px(p, 1100) - 200, py(0));
+        must(Math.abs(e.at - was - 400) < 12, "arrastar o fundo: " + (e.at - was));
+        p.tap(320, 255);
+        must(Math.abs(e.at / e.desk.doc.end() - 0.5) < 0.02, "a tira leva ao meio");
+        p.tap(8, 255);
+        String now = notes(p);
+        p.tap(px(p, 576), py(4));
+        p.g.touch(0, px(p, 576), py(4), 0); p.step(16); p.g.touch(0, px(p, 960), py(0), 1); p.step(16); p.g.touch(0, 0, 0, 3); p.step(16);
+        same(notes(p), now);
+        p.tap(300, 100);
+        must(e.desk.note() == null || notes(p).length() >= now.length(), "o dedo seguinte vale");
+        while (!notes(p).equals(now)) p.tap(300, 24);
+        // Grade e dificuldades, pelos cartões
+        p.tap(490, 301); p.shot("editor-grade-640");
+        p.tap(200, 252);                                    // 1/16
+        must(e.desk.div == 16, "prender em 1/16: " + e.desk.div);
+        e.bar(1); p.step(16);
+        p.tap(px(p, 1000), py(2));
+        same(notes(p), "[[192,0,1],[576,0,16],[768,216,16],[1008,0,4]]");
+        p.tap(590, 301); p.shot("editor-dificuldade-640");
+        p.tap(320, 236);                                    // as outras três
+        must(e.desk.doc.notes[0].length > 0 && e.desk.doc.notes[2].length > 0, "as outras saem do Expert");
+        p.shot("editor-refeitas-640");
+        e.desk.pick(0);
+        int easy = e.desk.doc.notes[0].length;
+        p.tap(px(p, 1200), py(0));
+        must(e.desk.doc.notes[0].length == easy + 1 && e.desk.doc.notes[3].length == 4, "uma dificuldade não mexe na outra");
+        // Copiar o compasso 2 e colar no 4, desfazer e refazer
+        e.desk.pick(3); e.desk.tick = e.desk.doc.at(3, 768)[0]; e.at = 768; p.step(16);
+        p.tap(col + 7 * by, row); p.shot("editor-copiar-640");
+        key(p, Game.Key.OK);                                // Copiar 1 compasso
+        e.bar(1); e.bar(1); p.step(16);
+        p.tap(col + 7 * by, row); p.shot("editor-colar-640");
+        key(p, Game.Key.OK);
+        same(notes(p), "[[192,0,1],[576,0,16],[768,216,16],[1008,0,4],[2304,216,16],[2544,0,4]]");
+        must(e.desk.tick == 2304, "a escolha vai para o começo do que se colou");
+        p.shot("editor-colado-640");
+        p.tap(300, 24); p.tap(390, 24);
+        must(e.desk.doc.notes[3].length == 6, "colar se desfaz e refaz");
+        p.tap(300, 24);
+        // Tocar, devagar, parar, voltar um compasso; o app sai da frente e o som para
+        p.tap(170, 301);
+        must(p.snd.on && p.snd.rate == 1, "tocar");
+        double a0 = e.at, s0 = p.snd.pos; for (int i = 0; i < 60; i++) p.step(16);
+        must(p.snd.pos > s0 + 900 && Math.abs(e.desk.doc.ms(e.at) - p.snd.pos) < 2 && e.at > a0, "o risco anda com a música");
+        p.shot("editor-tocando-640");
+        p.tap(390, 301); p.tap(390, 301);
+        must(p.snd.on && p.snd.rate == 0.5f, "metade da velocidade: " + p.snd.rate);
+        s0 = p.snd.pos; for (int i = 0; i < 50; i++) p.step(16);
+        must(Math.abs(p.snd.pos - s0 - 400) < 20 && Math.abs(e.desk.doc.ms(e.at) - p.snd.pos) < 2, "devagar, o risco segue a música");
+        p.tap(170, 301);
+        double stop = e.at; p.step(500);
+        must(!p.snd.on && e.at == stop, "parou");
+        p.tap(60, 301);
+        must((int) e.at % 768 == 0 && stop - e.at > 90 && stop - e.at <= 864, "voltar um compasso: " + stop + " para " + e.at);
+        p.tap(170, 301); p.g.pause(); p.step(16);
+        must(!p.snd.on && p.g.screen == Game.Screen.EDITOR, "fora da frente, o som para");
+        // Falta de espaço: nada do guardado nem do editado se perde
+        String edited = new JSONArray(e.desk.doc.notes).toString();
+        Map<String, String> before = all(dir);
+        for (String stuck : new String[] {"charts/" + x.id + ".1.json.novo", "catalog.json.novo"}) {
+            new File(dir, stuck).mkdirs();
+            p.tap(590, 24);
+            new File(dir, stuck).delete();
+            must(all(dir).equals(before) && e.dirty() && new JSONArray(e.desk.doc.notes).toString().equals(edited) && x.rev == 0 && x.empty(), "falhou ao salvar com " + stuck);
+        }
+        p.shot("editor-cheio-640");
+        // Sair avisa; continuar mantém tudo
+        p.tap(40, 24); p.shot("editor-sair-640");
+        key(p, Game.Key.BACK);
+        must(p.g.screen == Game.Screen.EDITOR && new JSONArray(e.desk.doc.notes).toString().equals(edited), "continuar editando");
+        p.tap(590, 24);
+        must(x.rev == 1 && x.hand && x.back.isEmpty() && !e.dirty(), "salvar");
+        same(new JSONArray(Edit.open(new JSONObject(chart(dir))).notes).toString(), edited);
+        p.shot("editor-salvo-640");
+        int rev = x.rev; p.tap(590, 24);
+        must(x.rev == rev, "salvar sem mudança não troca nada");
+        // Testar daqui, com o que não foi salvo: só as notas dali em diante, sem recorde, e volta ao mesmo ponto
+        e.desk.pick(3); e.at = 700; p.step(16);
+        p.tap(px(p, 1056), py(0));
+        int diff = Integer.parseInt(prefs.getOrDefault("diff", "1"));
+        p.tap(490, 24);
+        must(p.g.screen == Game.Screen.PLAY && p.g.rules.notes.length == 3 && p.snd.on && p.g.rules.notes[0].ms - p.snd.pos < 3500, "testar daqui: " + p.g.screen);
+        for (int i = 0; i < 40; i++) p.step(16);
+        p.shot("editor-teste-640");
+        p.until(() -> p.g.screen == Game.Screen.EDITOR, 30, "acabar o teste");
+        must(e.at == 700 && e.dirty() && !p.snd.on, "volta ao mesmo ponto");
+        p.shot("editor-voltou-640");
+        for (String k : prefs.keySet()) must(!k.startsWith("best"), "teste gravou recorde: " + k);
+        must(Integer.parseInt(prefs.getOrDefault("diff", "1")) == diff, "teste trocou a dificuldade");
+        p.tap(490, 24); p.step(16); key(p, Game.Key.START);
+        must(p.g.screen == Game.Screen.PAUSE, "pausa no teste");
+        p.shot("editor-pausa-640");
+        p.tap(290, 270);                                    // Sair
+        must(p.g.screen == Game.Screen.EDITOR && p.g.trial() == null, "sair da pausa volta ao editor");
+        String saved = chart(dir);
+        p.tap(40, 24); p.tap(320, 200);                     // sair sem salvar
+        must(p.g.screen == Game.Screen.STUDIO && chart(dir).equals(saved), "sair sem salvar: " + p.g.screen);
+        p.step(16);
+        // Tocada como as outras, com as notas dela
+        Library.Song s = null;
+        for (Library.Song q : p.g.lib.songs) if (q.id.equals(x.id)) s = q;
+        must(s != null, "a música editada entrou na partida");
+        p.g.open(s.id, 3, 5, 0);
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir a música editada");
+        must(p.g.rules.notes.length == 4 && p.g.rules.notes[0].ms == p.g.chart.notes.getJSONArray(3).getJSONArray(0).getInt(0), "notas da partida");
+        p.until(() -> p.g.rules.hits == 4, 30, "tocar as quatro");
+
+        pads(raw);
+        System.out.println("  ok   editor: em branco, editada com o dedo a 640x360, testada, salva e tocada; e por controle, teclado e com recorde");
+    }
+
+    /** As notas guardadas dos outros instrumentos: arquivo e conteúdo. */
+    private static Map<String, String> parts(File dir, Studio.Item x, String but) throws IOException {
+        Map<String, String> m = new TreeMap<>();
+        for (Map.Entry<String, Studio.Item> e : x.others.entrySet()) if (!e.getKey().equals(but)) { Studio.Item y = e.getValue(); m.put(e.getKey(), y.rev + y.chart + text(new File(dir, y.chart)) + y.back + (y.back.isEmpty() ? "" : text(new File(dir, y.back)))); }
+        return m;
+    }
+    private static void pads(File raw) throws Exception {
+        File dir = new File(Check.out, "editor-controle");
+        clean(dir); dir.mkdirs();
+        Map<String, String> prefs = new HashMap<>();
+        final Check.Phone p = Check.phone(dir, prefs);
+        File in = new File(dir, "entra.tmp");
+        Files.copy(new File(raw, "coco-do-lobisomem.raw").toPath(), in.toPath());
+        Studio.Item x = p.g.studio.add(in, "Coco do Lobisomem com um nome comprido", "Zé", Studio.TAB, "coco|1", p.decoder(), v -> true);
+        JSONObject c = new JSONObject(chart(dir)).put("parts", new JSONObject("{\"bass\":[[],[],[],[[900,0,5]]]}")).put("novo", 7);
+        write(new File(dir, x.chart), c.toString());
+        String first = chart(dir), gen = x.chart;
+        prefs.put("best2/" + x.id + "/1/4", "5000 4");
+        p.snd.slows = false;                                // Android 5: sem velocidade, os outros botões se acertam
+        p.g.editor.open(x);
+        final Editor e = p.g.editor;
+        p.until(() -> e.desk != null, 16, "abrir o editor");
+        p.shot("editor-800");
+        // Até o fim da música, e a primeira casa vazia de lá
+        int t = 0; while (e.desk.doc.at(3, t) != null || e.desk.doc.at(3, t + 192) != null || e.desk.doc.at(3, t + 384) != null) t += 192;
+        while (e.desk.tick < t) key(p, Game.Key.RIGHT);
+        e.desk.tick = t;
+        key(p, Game.Key.OK, Game.Key.DOWN, Game.Key.OK);
+        same(new JSONArray(e.desk.note()).toString(), "[" + t + ",0,3]");
+        p.g.pad(5, true); p.g.pad(5, false); p.step(16);
+        same(new JSONArray(e.desk.note()).toString(), "[" + t + ",0,1]");
+        p.g.pad(2, true); p.g.pad(2, false); p.step(16);
+        must(e.desk.note()[1] > 0, "R1 estica");
+        p.g.pad(1, true); p.g.pad(1, false); p.step(16);
+        must(e.desk.note()[1] == 0, "L1 encurta");
+        double at = e.at; p.g.pad(3, true); p.g.pad(3, false); p.step(16);
+        must(e.at > at, "R2 anda um compasso");
+        at = e.at; p.g.pad(0, true); p.g.pad(0, false); p.step(16);
+        must(e.at < at, "L2 volta um compasso");
+        for (int i = 0; i < 6; i++) key(p, Game.Key.DOWN);  // passa da última corda e chega aos botões
+        must(p.g.focus > 0, "chegar aos botões");
+        p.shot("editor-foco-800");
+        key(p, Game.Key.DOWN, Game.Key.UP, Game.Key.UP);
+        must(p.g.focus == 0, "e voltar à linha do tempo: " + p.g.focus);
+        key(p, Game.Key.STAR); must(p.snd.on, "tocar pelo controle"); key(p, Game.Key.STAR); must(!p.snd.on, "parar pelo controle");
+        // Teclado
+        e.at = e.desk.tick = t;
+        for (char k : "24".toCharArray()) { e.typed(k, false); p.step(16); }
+        same(new JSONArray(e.desk.note()).toString(), "[" + t + ",0,11]");
+        e.typed('>', false); p.step(16);
+        must(e.desk.tick == t + 192 && e.desk.doc.at(3, t) == null, "Shift e seta movem");
+        e.typed('z', true); e.typed('z', true); e.typed('y', true); p.step(16);
+        same(new JSONArray(e.desk.note()).toString(), "[" + t + ",0,11]");
+        e.typed('~', false); e.typed('~', false); p.step(16);
+        // Com recorde, salvar avisa antes; desistir não muda nada; o que o editor não conhece fica
+        e.typed('s', true); p.step(16); p.shot("editor-recorde-800");
+        key(p, Game.Key.RIGHT, Game.Key.OK);
+        must(x.rev == 0 && chart(dir).equals(first) && e.dirty(), "desistir de salvar");
+        e.typed('s', true); p.step(16); key(p, Game.Key.OK);
+        must(x.rev == 1 && x.hand && !e.dirty() && x.back.equals(gen) && text(new File(dir, x.back)).equals(first), "salvar com recorde, com as do gerador guardadas");
+        JSONObject now = new JSONObject(chart(dir));
+        must(now.getJSONObject("parts").toString().equals(c.getJSONObject("parts").toString()) && now.getInt("novo") == 7 && now.getJSONArray("chords").toString().equals(c.getJSONArray("chords").toString()), "baixo e campo novo intactos");
+        must(p.g.lib.songs.size() > 0 && prefs.containsKey("best2/" + x.id + "/1/4"), "o recorde antigo é de outro mapa");
+        key(p, Game.Key.BACK);
+        must(p.g.screen == Game.Screen.STUDIO, "sem mudanças, sai direto");
+        p.step(16);
+        p.shot("editor-lista-800");
+        p.g.studio.undo(x);
+        must(chart(dir).equals(first), "voltar às notas do gerador");
+        // Com baixo na mesma música: editar um não mexe nas notas, na volta atrás nem no recorde do outro
+        p.g.studio.addPart(x, "baixo", p.decoder(), (v, t2) -> true);
+        String low = text(p.g.studio.chart(x.others.get("baixo")));
+        p.g.studio.use(x, "baixo");
+        Map<String, String> guitar = parts(dir, x, "baixo");
+        p.g.editor.open(x);
+        p.until(() -> e.desk != null, 16, "abrir o baixo");
+        must(new JSONArray(e.desk.doc.notes).toString().equals(new JSONArray(Edit.open(new JSONObject(low)).notes).toString()), "o editor abre o instrumento em uso");
+        p.shot("editor-baixo-800");
+        e.desk.tick = t; e.typed('1', false); e.typed('s', true); p.step(16);
+        must(p.g.screen == Game.Screen.EDITOR && x.rev == 1 && x.hand && !e.dirty(), "o recorde da guitarra não pede confirmação no baixo: " + x.rev);
+        must(parts(dir, x, "baixo").equals(guitar) && text(new File(dir, x.back)).equals(low), "editar o baixo mexeu na guitarra");
+        key(p, Game.Key.BACK);
+        p.g.studio.undo(x);
+        must(text(new File(dir, x.chart)).equals(low) && parts(dir, x, "baixo").equals(guitar), "voltar o baixo mexeu na guitarra");
+        p.g.studio.use(x, "guitarra");
+        must(chart(dir).equals(first) && x.map().equals(x.id + "~2"), "a guitarra volta como estava: " + x.map());
+        // Em branco: trocar de instrumento e voltar não perde as batidas
+        File in2 = new File(dir, "entra.tmp");
+        Files.copy(new File(raw, "coco-do-lobisomem.raw").toPath(), in2.toPath());
+        Studio.Item b = p.g.studio.add(in2, "Branco", "", Studio.TAB, "b|1", p.decoder(), v -> true, true);
+        p.g.studio.addPart(b, "baixo", p.decoder(), (v, t2) -> true);
+        must(b.empty() && !b.left().contains("guitarra"), "em branco, a guitarra é da pessoa");
+        p.g.studio.use(b, "baixo"); p.g.studio.use(b, "guitarra");
+        must(b.empty() && Edit.check(p.g.studio.now(b)) && !b.others.get("baixo").empty(), "a de branco volta em branco");
     }
 
     /** Em branco: guardada, mas fora da partida; ao ganhar notas, entra. */

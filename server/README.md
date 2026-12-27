@@ -72,6 +72,7 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`). `oi {on, f}`: `on`, este aparelho ouve; `f`, filtro de voz (0 a 31, opcional) |
 | `begin {song, diff, lanes}`, `score {name, ...}` | partida solo para o ranking |
 | `top {song, diff, lanes}` | dez primeiros lugares |
+| `turma {l}` | só na sala da Wi-Fi (`LanHost.java`): as melhores marcas de quem entrou, `[impressão, pontos, %, estrelas, a dois, dia]`, para a outra pessoa. Aqui não passa: pela internet ela vai no canal "arquivos" da ligação direta, e este servidor ignora o recado |
 
 | Do servidor | Para quê |
 |---|---|
@@ -126,6 +127,7 @@ Contador ou conquista nova não pede mudança aqui; ajuste novo entra em `SETTIN
 | Opções | `bar`, `lyrics`, `chords`, `tint`, `strings`, `silent`, `buzz`, `hum`, `split`, `pulls`, `vroom`, `vduck`, `vvol` | iguais, `"0"` ou `"1"` | sim |
 | Recorde | `best["id/1/5/2"] = {score, stars, pct}`; da regra antiga, `best["id/1/5"]` | `best2/id/1/5` e `best/id/1/5` = `"pontos estrelas"` | sim; da regra antiga, só as estrelas |
 | Conquistas, que liberam os adornos | `localStorage.vida`, em `prize.got` | `prize` | sim; números, histórico e fragmentos, não |
+| Marcas da música: as minhas, com data, e as da turma | `localStorage['guitarrero-marcas']` | `marcas` | não |
 | Dicas e apresentação | `tips` (lista), `intro` | `tips` (texto), `intro` | sim |
 | Atraso do som, microfone, "Menos movimento" | `offset`, `vlevel`, `vclean`, `vmute`, `calm` | iguais | não: são do aparelho |
 | Controles, nitidez, atualização | | `pad/...`, `midi/...`, `leve`, `update` | não |

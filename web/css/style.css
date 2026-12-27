@@ -330,7 +330,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   padding: max(5px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: #2a1a12 var(--madeira) 0 0 / 160px; user-select: none; -webkit-user-select: none; }
 #editor .fila { display: flex; flex-wrap: wrap; gap: 5px; }
 #editor .fila button { flex: 1 1 auto; min-width: 78px; min-height: 40px; padding: 2px 6px; font: inherit; line-height: 1.1; white-space: nowrap; }
-#editor .fila:last-of-type button { min-width: 70px; padding-inline: 3px; }          /* oito numa fileira de 640 */
+#editor .fila ~ .fila button { min-width: 70px; padding-inline: 3px; }          /* oito numa fileira de 640 */
 #editor .fila button.principal { color: var(--cal); }
 #editor .quem { flex: 2 1 130px; min-width: 0; align-self: center; line-height: 1.2; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
 #editor .quem :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
@@ -342,6 +342,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 #editor-caixa[open] { display: grid; gap: 10px; }
 #editor-caixa p { margin: 0; }
 #editor-caixa .botoes button { flex: 1 1 28%; min-height: 48px; font-size: 1.1rem; font-family: inherit; }
+#editor-caixa :is(input, textarea, select) { width: 100%; box-sizing: border-box; min-height: 44px; padding: 6px 10px; font: inherit; user-select: text; -webkit-user-select: text; }
 #editor-caixa small { display: block; font-size: .8em; opacity: .85; }
 
 /* A fogueira clareia os papéis de baixo, tremendo */

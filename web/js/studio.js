@@ -1,7 +1,7 @@
 // Estúdio: músicas da própria pessoa, convertidas e guardadas só neste navegador (IndexedDB). Só sai daqui a que a pessoa puser no bloco de uma sala (block.js).
 import { RATE, GEN } from './transcribe.js';
 import { hearBand, PARTS } from './band.js';
-import { blank, check, counts } from './edit.js';
+import { blank, check, counts, keep, same } from './edit.js';
 import { cover, read } from './tags.js';
 import { zip, unzip } from './disc.js';
 
@@ -60,7 +60,7 @@ async function change(id, make, part) {
       const [song, v] = await Promise.all([done(s.get(id)), done(f.get(id))]);
       if (!song || !v) throw fail('sumiu');
       if (part && partOf(song) !== part) throw fail('mudou');
-      const now = make(song, v), diff = { gen: now.gen, hand: now.hand, rev: (song.rev ?? 0) + 1, back: !!now.prev, notes: counts(now.chart) };
+      const now = make(song, v), diff = { gen: now.gen, hand: now.hand, rev: (song.rev ?? 0) + (now.same ? 0 : 1), back: !!now.prev, notes: counts(now.chart) };
       await done(f.put({ audio: v.audio, chart: now.chart, ...now.prev && { prev: now.prev }, ...v.parts && { parts: v.parts } }, id));
       await done(s.put({ ...song, ...diff }));
       return diff;
@@ -68,13 +68,13 @@ async function change(id, make, part) {
   } catch (e) { throw WHY[e.code] ? e : fail('espaco'); }
 }
 const current = (song, v) => (song.notes.some(n => n) ? { chart: v.chart, gen: song.gen, hand: song.hand } : v.prev);     // sem notas, não há o que guardar
-/** Escuta a música de novo com o gerador de agora, no mesmo instrumento. Os acordes guardados ficam: a pessoa pode ter corrigido. */
+/** Escuta a música de novo com o gerador de agora, no mesmo instrumento. Os acordes, a letra e as batidas que a pessoa acertou ficam. */
 export async function redo(id, lead, step, signal) {
   const f = await open(id).catch(() => null), song = (await list()).find(s => s.id === id);
   if (!f || !song) throw fail('sumiu');
   const part = partOf(song), { charts, gen } = await hearFile(f.audio, [part], lead, step, signal, !song.notes.some(n => n));       // sem notas, vale também o jeito antigo
   if (!charts[part]) throw fail('ausente');
-  return change(id, (song, v) => ({ chart: { ...charts[part], id, ...v.chart.chords?.length && { chords: v.chart.chords } }, gen, hand: false, prev: current(song, v) }), part);
+  return change(id, (song, v) => ({ chart: { ...charts[part], id, ...keep(v.chart) }, gen, hand: false, prev: current(song, v) }), part);
 }
 export const partOf = song => song.part ?? 'guitarra';
 export const partsOf = song => (Array.isArray(song.parts) ? song.parts : song.parts ? Object.keys(song.parts) : song.notes.some(n => n) ? [partOf(song)] : []);      // nas da casa, parts traz as notas de cada um (parts.js)
@@ -86,7 +86,7 @@ export async function addParts(id, want, lead, step, signal) {
   if (!good.length) throw fail('ausente');
   const diff = await write(id, (song, v) => {
     const now = partsOf(song), fresh = good.filter(k => !now.includes(k)), parts = { ...v.parts };
-    for (const k of fresh) parts[k] = { chart: { ...charts[k], id, ...v.chart.chords?.length && { chords: v.chart.chords } }, gen: GEN };
+    for (const k of fresh) parts[k] = { chart: { ...charts[k], id, ...keep(v.chart) }, gen: GEN };
     return [{ ...v, parts }, { part: partOf(song), parts: Object.keys(PARTS).filter(k => now.includes(k) || fresh.includes(k)) }];
   });
   return { ...diff, missing: want.filter(k => !charts[k]) };
@@ -117,10 +117,13 @@ export const undo = id => change(id, (song, v) => { if (!v.prev) throw fail('sum
  * Notas mudadas pela pessoa (edit.js). A versão guardada para voltar é a última que não era dela.
  * rev e part: os da ficha quando as notas foram abertas. Com eles só as notas são trocadas, por cima do que houver de novo no resto, e se
  * outra janela já as tiver trocado, ou estiver em outro instrumento, nada muda e o erro é 'mudou'.
+ * more: o que mais mudou (edits, em edit.js): acordes, letra e batidas, que valem para todos os instrumentos. Só com isso, as notas são as mesmas e os recordes ficam.
  */
-export const saveNotes = (id, chart, rev, part) => change(id, (song, v) => {
+export const saveNotes = (id, chart, rev, part, more = []) => change(id, (song, v) => {
   if (rev !== undefined && rev !== (song.rev ?? 0)) throw fail('mudou');
-  return { chart: rev === undefined ? chart : { ...v.chart, notes: chart.notes }, gen: song.gen, hand: true, prev: song.hand ? v.prev : current(song, v) };
+  const set = Object.fromEntries(more.map(k => [k, chart[k]])), prev = song.hand ? v.prev : current(song, v);
+  for (const p of Object.values(v.parts ?? {})) Object.assign(p.chart, set);
+  return { chart: rev === undefined ? chart : { ...v.chart, notes: chart.notes, ...set }, gen: song.gen, hand: true, prev, same: same(v.chart.notes, chart.notes) };
 }, part);
 /** As notas são de um gerador mais velho que o de agora, ou não há nenhuma. */
 export const stale = song => !song.notes.some(n => n) || (song.gen ?? 0) < GEN;

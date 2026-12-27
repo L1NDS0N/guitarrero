@@ -1245,6 +1245,37 @@ const cases = {
     assert.deepStrictEqual([...a.errors, ...b.errors], []);
     return [b, `mesmas setas no celular e no controle; ${r.hits} acertos e ${r.misses} erros apontando o manche; o teclado toca sem`];
   },
+  async 'mão na sala'() {                                   // a câmera liga no Pronto; negada ou caída, a partida segue com os polegares
+    const phone = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, before: lens }, [a, b] = await Promise.all([open('', phone), open('?auto')]);
+    const enter = async (p, n) => { await p.evaluate(() => document.querySelector('#abrir-dupla').click()); await p.fill('#apelido', n); };
+    await enter(a, 'Zeca'); await a.click('#criar'); await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await enter(b, 'Maria'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click(); await b.waitForFunction(() => guitarrero.screen === 'sala');
+    await a.selectOption('#sala-musica', { label: 'Baião do Quintal' });
+    await a.locator('#sala-trilhas, #sala-lanes').getByRole('button', { name: '5', exact: true }).click();       // as mãos do teste são as de cinco pistas
+    for (const p of [a, b]) await p.locator('#sala-diff').getByRole('button', { name: 'Fácil' }).click();
+    await a.locator('#sala-mao').getByRole('button', { name: 'Mão na câmera' }).click();
+    await b.waitForFunction(() => /Zeca.*com a mão/.test(document.querySelector('#sala-gente').textContent));
+    assert.strictEqual(await a.evaluate(() => hand.asked), 0, 'a câmera não liga antes do Pronto');
+    await a.evaluate(() => { hand.deny = true; }); await a.click('#sala-pronto');
+    await b.waitForFunction(() => /Zeca.*com os polegares/.test(document.querySelector('#sala-gente').textContent)); await shot(a, 'mao-sala-negada');
+    await a.click('#sala-sair'); await a.waitForFunction(() => guitarrero.screen === 'menu');
+    await a.evaluate(() => { hand.deny = false; });
+    await enter(a, 'Zeca'); await a.fill('#codigo', await b.textContent('#sala-codigo')); await a.getByRole('button', { name: 'Entrar' }).click(); await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await b.waitForFunction(() => /Zeca.*com a mão/.test(document.querySelector('#sala-gente').textContent));
+    await a.click('#sala-pronto'); await b.waitForFunction(() => /Zeca.*pronto/.test(document.querySelector('#sala-gente').textContent), null, { timeout: 60000 }); await shot(a, 'mao-sala');
+    await b.click('#sala-pronto');
+    await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 30000 })));
+    assert(await a.evaluate(() => !!guitarrero.air && guitarrero.play.notes.every(n => !n.pull && !n.to && !n.moon)), 'notas do modo mão');
+    await a.evaluate(() => hand.play());
+    await a.waitForFunction(() => guitarrero.play.first > 6, null, { timeout: 40000 }); await shot(a, 'mao-sala-partida');
+    const hits = await a.evaluate(() => guitarrero.play.hits); assert(hits > 1, `${hits} acertos com a mão`);
+    await a.evaluate(() => hand.drop());
+    await a.waitForFunction(() => !guitarrero.air); await a.waitForTimeout(300);
+    assert.strictEqual(await a.evaluate(() => guitarrero.screen), 'jogo', 'câmera caída parou a partida da sala');
+    assert(!await a.evaluate(() => JSON.parse(localStorage.guitarrero).hand), 'a sala mudou as Opções');
+    assert.deepStrictEqual([...a.errors, ...b.errors], []);
+    return [a, `${hits} acertos com a mão; negada ou caída, segue com os polegares`];
+  },
   async turma() {                                           // sala de oito: uma tela e sete pessoas só na conversa
     const a = await open('?auto'), WebSocket = require(path.join(ROOT, 'server/node_modules/ws')), all = [];
     await a.click('#abrir-duelo'); await a.fill('#apelido', 'Zeca'); await a.click('#criar'); await a.waitForFunction(() => guitarrero.screen === 'sala');

@@ -74,7 +74,7 @@ final class Hand {
                 JSONObject m = new JSONObject(s);
                 switch (m.getString("k")) {
                     case "pronto": loaded = true; if (first != null) wire.run(first); first = null; break;
-                    case "salvar": on = m.getBoolean("on"); fix = m.getInt("fix"); save(); break;
+                    case "salvar": if (adjusting) on = m.getBoolean("on"); fix = m.getInt("fix"); save(); break;
                     case "sair": adjusting = false; break;
                     case "anda": at = (float) m.getDouble("v"); text = m.getString("text"); break;
                     case "aberta":

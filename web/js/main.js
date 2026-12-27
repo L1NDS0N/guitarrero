@@ -286,6 +286,8 @@ function setupOptions() {
   drawOptions();
 }
 
+/** Na sala, o que muda para esta pessoa por causa de com que ela toca. */
+const howOf = p => p.way === 'mao' ? ', com a mão' : room.arrows === 'com' && p.way !== 'toque' && p.way !== 'manche' ? p.way ? ', sem setas' : ', versão antiga' : room.hands === 'mao' && p.way === 'toque' ? ', com os polegares' : '';
 /** Notas de arrastar desta partida: as Opções da pessoa ou, na sala, o combinado. Com setas, todos recebem as mesmas: arrastando na tela ou apontando o manche. */
 function gestures() {
   const way = input.way(touch), arrows = match?.arrows;
@@ -293,15 +295,30 @@ function gestures() {
   if (arrows === 'sem') return touch && { split: opt.split, flat: true, fair: true };
   return touch && { split: opt.split, easy: opt.pulls, moons: !input.stick };
 }
+/** Na sala, esta pessoa toca com a mão na câmera? Em "mão", todo celular; em "livre", quem já escolheu assim nas Opções. */
+let noHand = false, opening = false;                         // a câmera não abriu ou parou nesta sala; está abrindo
+function handed() {
+  const how = (match ?? room)?.hands;
+  return !!maos && !noHand && !auto && (opt.hand && (how === 'cada' || how === 'mao') || how === 'mao' && input.way(touch) === 'toque');
+}
+/** O Pronto de quem toca com a mão: antes, a câmera. Se não abrir, diz por quê, e o próximo toque é com os polegares. */
+async function camera() {
+  opening = true; drawRoom();
+  const tick = setInterval(() => { $('#sala-dica').textContent = maos.say.textContent; }, 200), ok = await maos.start();
+  clearInterval(tick); opening = false;
+  if (!room) return maos.close();
+  if (!ok) { noHand = true; tellWay(); }
+  drawRoom();
+  if (ok) net.send({ t: 'ready', on: true }); else warn(`${maos.say.textContent} Pronto começa sem a mão.`);
+}
 /** Diz à sala com o que se toca aqui; a cada mudança. */
 function tellWay() {
-  const way = input.way(touch), me = room?.players[room.you];
+  const way = handed() ? 'mao' : input.way(touch), me = room?.players[room.you];
   if (room?.arrows && room.phase === 'sala' && me.way !== way && saidWay !== way) { saidWay = way; net.send({ t: 'way', way }); }
 }
 function restart(how = AGAIN) {
   skipped = ending = null;
   const lanes = match?.lanes ?? opt.lanes;
-  if (match) byHand = false;
   air = byHand ? maos.play(lanes) : null;
   play = new Play(chart, match?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: byHand ? { split: true, air: true } : gestures(), on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
@@ -448,7 +465,7 @@ function menuPad() {
 
 function frame(t) {
   requestAnimationFrame(frame);
-  if (!maos?.live || maos.shown || screen === 'jogo') idle = t; else if (t - idle > 60000) maos.close();      // ninguém está tocando: solta a câmera
+  if (!maos?.live || maos.shown || screen === 'jogo' || room && (match || room.players[room.you].ready)) idle = t; else if (t - idle > 60000) maos.close();      // ninguém está tocando: solta a câmera
   pace(t);
   fit(yardGL() ? [$('#quintal'), canvas] : [canvas], screen !== 'jogo' && screen !== 'intro');
   const u = canvas.height / H;
@@ -578,7 +595,7 @@ const onNet = {
   },
   room: m => {
     const fresh = !room;
-    if (fresh) saidWay = null;
+    if (fresh) { saidWay = null; noHand = false; warn(''); }
     room = m;
     tellWay();
     voice.room(m);
@@ -601,7 +618,13 @@ const onNet = {
     mate = m.players ? { you: m.you, crowd: m.players.map((p, i) => ({ name: perfil.shown(m.players, i), pic: p.pic, score: 0, mult: 1, rock: 500, how: 0 })) }
       : { name: perfil.shown(room.players, 1 - room.you), pic: other.pic, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
     ghost = new Ghost(); sentN = 0;
-    if (await load(song) && match === me) { $('#carga-nome').textContent = mate.crowd ? 'Esperando a turma' : `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
+    byHand = false;
+    if (await load(song) && match === me) {
+      byHand = handed() && maos.live && await maos.ready();
+      if (match !== me) return;
+     
+      $('#carga-nome').textContent = mate.crowd ? 'Esperando a turma' : `Esperando ${other.name}`; net.send({ t: 'loaded' });
+    }
   },
   go: m => { if (match && chart) { quitAt = 0; match.at = m.at - match.off; restart(FULL); } },
   suggest: m => block.suggested(m),
@@ -648,7 +671,7 @@ function drawRoom() {
   $('#sala-gente').classList.toggle('turma', many);
   $('#sala-gente').replaceChildren(...[...room.players, ...lack > 0 ? [null] : []].map((_, i) => {
     const p = room.players[i];
-    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}${room.arrows === 'com' && p.way !== 'toque' && p.way !== 'manche' ? p.way ? ', sem setas' : ', versão antiga' : ''}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
+    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}${howOf(p)}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
     if (p) li.append(perfil.wear(node('span', ''), p.pic));
     li.append(say);
     return li;
@@ -679,6 +702,8 @@ function drawRoom() {
   row('#sala-trilhas', LANES.filter(l => l !== 3 || room.three).map(l => [l, l]), room.lanes, 'lanes', !host);
   $('#sala-setas').hidden = $('#sala-setas-nome').hidden = !room.arrows;      // servidor antigo
   row('#sala-setas', [['cada', 'Cada um'], ['com', 'Com'], ['sem', 'Sem']], room.arrows, 'arrows', !host);
+  $('#sala-mao').hidden = $('#sala-mao-nome').hidden = !room.hands;
+  row('#sala-mao', [['cada', 'Livre'], ['dedos', 'Polegares'], ['mao', 'Mão na câmera']], room.hands, 'hands', !host);
   row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', room.same && !host);
   if (typeof room.same === 'boolean' && (host || room.same)) {        // servidor antigo não manda
     const b = node('button', 'Iguais');
@@ -689,10 +714,11 @@ function drawRoom() {
   $('#sala-dica').textContent = room.mode === 'dupla' ? many ? 'O ponteiro ROCHEDA é de todos: a turma segura as pontas de quem errar.' : 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : `Acerte as frases de estrela para ganhar feitiços e solte com Espaço.${many ? ' O feitiço pega quem está na frente.' : ''}`;
   if (room.arrows === 'com') $('#sala-dica').textContent = 'Com setas: arraste na tela ou aponte o manche. Teclado e MIDI tocam sem.';
   else if (room.arrows === 'sem') $('#sala-dica').textContent = 'Sem setas: ninguém arrasta.';
+  if (room.hands === 'mao') $('#sala-dica').textContent = handed() ? 'Encoste o polegar num dedo: cada dedo toca uma cor. A imagem fica neste aparelho.' : 'No celular, a mão na câmera. No computador, como de costume.';
   const ask = free && room.players.length > 1 ? block.open() : [];
   if (ask.length) $('#sala-dica').textContent = `Vem direto do aparelho da outra pessoa e fica em Minhas Músicas.${block.sees}`;
   $('#sala-pronto').textContent = ask.length ? `Receber ${ask.length === 1 ? 'a música' : `${ask.length} músicas`}, ${block.size(ask)}` : me.ready ? 'Esperar' : 'Pronto';
-  $('#sala-pronto').disabled = room.players.length < 2;
+  $('#sala-pronto').disabled = room.players.length < 2 || opening;
 }
 
 /** Salas esperando gente: a pública abre com um toque; a privada pede as letras. */
@@ -818,7 +844,7 @@ function setupNet(url) {
     else if (id !== room.song) net.send({ t: 'set', song: id });
   };
   $('#bloco').addEventListener('close', () => { if (room) drawRoom(); });      // desistiu da música: o seletor volta para a da sala
-  $('#sala-pronto').onclick = () => { snd.wake(); if (room.list && voice.talk && room.players.length > 1 && block.open().length) { block.receive(); return drawRoom(); } net.send({ t: 'ready', on: !room.players[room.you].ready }); };
+  $('#sala-pronto').onclick = () => { snd.wake(); if (room.list && voice.talk && room.players.length > 1 && block.open().length) { block.receive(); return drawRoom(); } const on = !room.players[room.you].ready; if (on && handed() && !maos.live) return camera(); net.send({ t: 'ready', on }); };
   $('#sala-sair').onclick = $('#fim-sair-sala').onclick = leaveRoom;
   $('#fim-voltar').onclick = () => { if (room && !match) { show('sala'); drawRoom(); } };
   if (opt.name) net.connect();                     // já deixa o servidor acordado para o ranking
@@ -1135,8 +1161,8 @@ function setupHand() {
   if (!sees()) return $('#com-mao').remove();
   const box = $('#mao');
   maos = new Maos($('#mao-tela'), {
-    save: (on, fix) => { opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
-    close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
+    save: (on, fix) => { if (!room) opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
+    close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (match) { if (byHand) say('A câmera parou: toque sem a mão!', performance.now()); byHand = false; noHand = true; } else if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
   }, { fix: opt.handFix });
   box.onclose = () => { if (maos.shown) maos.leave(); if (!opt.hand || screen !== 'musicas') maos.close(); };
   document.querySelectorAll('.abrir-mao').forEach(b => { b.onclick = () => { $('#opcoes').close(); box.showModal(); maos.open(opt.lanes); if (opt.hand) maos.start(); }; });

@@ -164,20 +164,20 @@ final class Lan {
             case "room": {
                 org.json.JSONArray p = m.optJSONArray("players");
                 if (p == null || p.length() < 1 || p.length() > (m.has("size") ? m.optInt("size") : 2) || m.has("size") && !in(m, "size", 2, ROOM) || m.has("sizes") && !sizes(m.optJSONArray("sizes")) || !in(m, "you", 0, p.length() - 1) || !m.optString("room").matches("[A-Z]{4}")
-                    || !word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || m.has("arrows") && !word(m, "arrows", "cada com sem") || !lanes(m) || m.optString("song").length() > 80 || m.has("same") && !(m.opt("same") instanceof Boolean)) return false;
+                    || !word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || m.has("arrows") && !word(m, "arrows", "cada com sem") || m.has("hands") && !word(m, "hands", "cada dedos mao") || !lanes(m) || m.optString("song").length() > 80 || m.has("same") && !(m.opt("same") instanceof Boolean)) return false;
                 org.json.JSONArray l = m.optJSONArray("list");
                 if (l == null ? m.has("list") : l.length() < 1 || l.length() > Card.LIST || !in(m, "pos", 0, l.length() - 1)) return false;
                 for (int i = 0; l != null && i < l.length(); i++) if (!card(l.optJSONObject(i))) return false;
                 for (int i = 0; i < p.length(); i++) {
                     JSONObject q = p.optJSONObject(i);
                     if (q == null || !nick(q.optString("name")) || !in(q, "diff", 0, 3) || !(q.opt("ready") instanceof Boolean) || !(q.opt("online") instanceof Boolean)) return false;
-                    if (q.has("way") && !q.isNull("way") && !word(q, "way", "toque manche outro")) return false;
+                    if (q.has("way") && !q.isNull("way") && !word(q, "way", "toque manche outro mao")) return false;
                     if (q.has("total") && !in(q, "total", 0, 100000000000000L) || q.has("have") && (q.optJSONArray("have") == null || q.optJSONArray("have").length() > Card.LIST)) return false;
                 }
                 return true;
             }
             case "suggest": return nick(m.optString("name")) && card(m.optJSONObject("song"));
-            case "load": return room != null && room.optJSONArray("players").length() > 1 && (room.optJSONArray("players").length() == 2 || cast(m)) && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo") && (!m.has("arrows") || word(m, "arrows", "cada com sem"));
+            case "load": return room != null && room.optJSONArray("players").length() > 1 && (room.optJSONArray("players").length() == 2 || cast(m)) && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo") && (!m.has("arrows") || word(m, "arrows", "cada com sem")) && (!m.has("hands") || word(m, "hands", "cada dedos mao"));
             case "go": return m.opt("at") instanceof Number && Math.abs(m.optDouble("at") - now) < 30000;
             case "state": return in(m, "score", 0, 1000000000000L) && in(m, "mult", 1, 1 << 20) && in(m, "rock", 0, 1000) && (!m.has("team") || in(m, "team", 0, 1000))
                 && (!m.has("n") || in(m, "n", 0, 1000000)) && (!m.has("at") || in(m, "at", -10000, 10000000));

@@ -61,7 +61,7 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `ping {c}` | acertar o relógio, seis vezes ao conectar e a cada 2 s na sala; volta `pong {c, s}`, com `s` em ms desde 1970 |
 | `create {name, pic?, v?, open?}`, `join {name, room ou id, key?, pic?, v?}`, `leave` | sala; `v: 2` diz que o jogo conhece 3 trilhas e a lista de salas, e `v: 3`, sala com mais de duas pessoas; `open` abre a sala a qualquer pessoa, e `id`, da lista, entra nela sem o código; `name` tem de 2 a 20 letras; `pic` é a chave de um rosto do jogo (`shared/nomes.json`), nunca uma imagem, e volta em cada pessoa de `players`; desconhecida ou ausente, a tela mostra o primeiro; `key` devolve o lugar de quem caiu há menos de 20 s |
 | `rooms` | salas com vaga, no máximo um pedido a cada 0,9 s; volta `rooms` |
-| `way {way}` | com o que a pessoa toca agora: `toque`, `manche` ou `outro` (teclado, guitarra e MIDI, em que não há seta); aparece em `players` |
+| `way {way}` | com o que a pessoa toca agora: `toque`, `manche`, `mao` (câmera, fora do ranking) ou `outro` (teclado, guitarra e MIDI, em que não há seta); aparece em `players` |
 | `near {on}` | em sala aberta pela lista: aceito a ligação direta (voz e envio de músicas). Só abre quando as duas pessoas aceitam |
 | `set {song?, mode?, lanes?, same?, open?}` | só quem criou; `open` troca entre pública e privada; `lanes` 3 só se os dois jogos têm `v: 2`; `same` deixa a dificuldade igual à dela para os dois; `mode` é `dupla` ou `duelo` |
 | `diff {diff}`, `ready {on}`, `loaded` | dificuldade de cada um, pronto, música carregada |
@@ -75,7 +75,7 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 
 | Do servidor | Para quê |
 |---|---|
-| `room {room, you, key, phase, song, mode, lanes, same, open, met, three, size, sizes, arrows, players}` | tudo sobre a sala, a cada mudança; `met`: alguém entrou pela lista; `three`: todos os jogos conhecem 3 trilhas; `size`: lugares (2, 3, 4, 6 ou 8, por `set {size}`); `sizes`: os que cabem agora; `arrows`: setas, `cada` pessoa com as suas Opções, todas `com` ou todas `sem` (por `set {arrows}`; vai também em `load`) |
+| `room {room, you, key, phase, song, mode, lanes, same, open, met, three, size, sizes, arrows, players}` | tudo sobre a sala, a cada mudança; `met`: alguém entrou pela lista; `three`: todos os jogos conhecem 3 trilhas; `size`: lugares (2, 3, 4, 6 ou 8, por `set {size}`); `sizes`: os que cabem agora; `arrows`: setas, `cada` pessoa com as suas Opções, todas `com` ou todas `sem` (por `set {arrows}`; vai também em `load`); `hands`: no celular, `cada` pessoa escolhe, só os `dedos` ou a `mao` na câmera (`set {hands}`, também em `load`) |
 | `crowd {list, team?}` | partida com mais de duas pessoas: o placar de todas numa mensagem só, até 5 vezes por segundo, na ordem de `load.players`; cada uma é `[pontos, multiplicador, ponteiro, como está]` (0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu). Toma o lugar de `state` |
 | `aimed {power, name}` | partida com mais de duas pessoas: quem o meu feitiço pegou (o adversário que está na frente); `hurt` leva o `name` de quem soltou |
 | `rooms {list}` | salas esperando gente; a privada vem sem `id`, e o código nunca vai na lista |

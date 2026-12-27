@@ -80,7 +80,7 @@ final class LanHost {
     private static final class Room {
         String code, phase = "sala", mode = "dupla";
         int lanes = 4, pos, size = 2;
-        String arrows = "cada";                            // setas: cada pessoa com as suas Opções, todas com, ou todas sem
+        String arrows = "cada", hands = "cada";            // setas: cada pessoa com as suas Opções, todas com, ou todas sem; no celular: livre, só os polegares ou a mão na câmera
         boolean same;                                       // mesma dificuldade: vale a de quem manda na sala
         List<JSONObject> list = new ArrayList<>();
         JSONObject now() { return list.get(pos); }
@@ -93,7 +93,7 @@ final class LanHost {
         List<Player> cast = new ArrayList<>();              // o lugar de cada um no placar, mesmo se alguém sair
         long told;
     }
-    static final String[] ARROWS = {"cada", "com", "sem"}, WAYS = {"toque", "manche", "outro"};
+    static final String[] ARROWS = {"cada", "com", "sem"}, WAYS = {"toque", "manche", "outro", "mao"}, HANDS = {"cada", "dedos", "mao"};
     private static final int[] SIZES = {2, 3, 4, 6, 8};
     private static final int TOLD = 200;                    // de quantos em quantos ms sai o placar da turma
     /** Tamanhos que a sala pode ter agora: versão antiga só conhece sala de duas. */
@@ -373,7 +373,7 @@ final class LanHost {
             if (p.conn == null) continue;
             JSONArray ps = new JSONArray();
             for (Player q : r.players) ps.put(player(q));
-            p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song(), "list", new JSONArray(r.list), "pos", r.pos, "mode", r.mode, "lanes", r.lanes, "same", r.same, "three", three(r), "size", r.size, "arrows", r.arrows, "sizes", new JSONArray(sizes(r)), "players", ps));
+            p.conn.send(Online.msg("room", "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song(), "list", new JSONArray(r.list), "pos", r.pos, "mode", r.mode, "lanes", r.lanes, "same", r.same, "three", three(r), "size", r.size, "arrows", r.arrows, "hands", r.hands, "sizes", new JSONArray(sizes(r)), "players", ps));
         }
     }
     /** Relógio da sala: a hora do aparelho ao abrir e, daí em diante, só o tempo que passou. Acertar a hora do celular não dá salto. */
@@ -442,6 +442,7 @@ final class LanHost {
                 for (int l : LANES) if (in(m, "lanes", l, l) && (l != 3 || three(r))) r.lanes = l;
                 for (int n : sizes(r)) if (in(m, "size", n, n)) { r.size = n; break; }
                 for (String s : ARROWS) if (s.equals(m.optString("arrows"))) r.arrows = s;
+                for (String s : HANDS) if (s.equals(m.optString("hands"))) r.hands = s;
                 if (m.opt("same") instanceof Boolean) r.same = m.optBoolean("same");
                 for (Player q : r.players) q.ready = false;     // mudou o combinado: todo mundo confirma de novo
                 update(r);
@@ -531,7 +532,7 @@ final class LanHost {
         for (int i = 0; i < r.cast.size(); i++) {
             Player p = r.cast.get(i);
             if (p.conn == null) continue;
-            JSONObject o = Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode, "arrows", r.arrows);
+            JSONObject o = Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode, "arrows", r.arrows, "hands", r.hands);
             if (r.cast.size() > 2) try { o.put("you", i).put("players", who); } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
             p.conn.send(o);
         }

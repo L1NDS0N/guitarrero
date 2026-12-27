@@ -455,3 +455,13 @@ test('setas da sala: só quem criou escolhe, cada um diz com o que toca, e a lar
   assert.deepStrictEqual([(await a.get('load')).arrows, (await b.get('load')).arrows], ['com', 'com']);
   a.ws.close(); b.ws.close();
 });
+
+test('no celular, polegares ou a mão: só quem criou escolhe, e a largada leva o combinado', async () => {
+  const { a, b } = await pair('dupla', false);
+  b.say({ t: 'set', hands: 'dedos' }); a.say({ t: 'set', hands: 'pé' }); a.say({ t: 'set', hands: 'mao' });
+  assert.strictEqual((await b.get('room', m => m.hands !== 'cada')).hands, 'mao');
+  a.say({ t: 'way', way: 'mao' }); await b.get('room', m => m.players[0].way === 'mao');
+  a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true });
+  assert.deepStrictEqual([(await a.get('load')).hands, (await b.get('load')).hands], ['mao', 'mao']);
+  a.ws.close(); b.ws.close();
+});

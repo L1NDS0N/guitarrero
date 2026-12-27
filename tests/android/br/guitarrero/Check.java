@@ -1179,6 +1179,53 @@ public final class Check {
         System.out.println("  ok   telas da Wi-Fi: abrir, achar, entrar, começar junto e avisar quando a sala fecha");
     }
 
+    /** Mão na câmera na sala: a câmera antes do Pronto, a que não abre e a que cai no meio não param ninguém. */
+    static void handRoom() throws Exception {
+        Phone.camera = true;
+        Phone a = new Phone(800, new HashMap<>(), null, true);
+        Phone.camera = false;
+        a.join(); a.step(16); a.tap(300, 87 + 33 + 15);
+        a.typed = "Ana"; a.tap(400, 35 + 90); a.tap(300, 35 + 146);
+        a.until(() -> a.g.roomCode() != null, 16, "abrir a sala na Wi-Fi"); a.step(16);
+        Online o = new Online("ws://127.0.0.1:" + a.g.lanPort());
+        try {
+            o.enter(Online.msg("join", "v", 3, "name", "Bia", "pic", "saci", "room", a.g.roomCode()), "Bia");
+            next(o, "room", 5000);
+            for (String how : new String[] {"dedos", "mao"}) { a.tap(615, 6 + 154); a.until(() -> a.g.roomText().contains("\"hands\":\"" + how + "\""), 16, "no celular: " + how); a.step(16); }
+            a.until(() -> a.g.roomText().contains("\"way\":\"mao\""), 16, "a sala sabe que é com a mão"); a.step(16);
+            must(a.page0 == null, "a câmera não liga antes do Pronto");
+            a.tap(500, 6 + 302); a.step(16);
+            HandCheck.Page w = a.page0;
+            must(w != null && !a.g.iReady(), "o Pronto liga a câmera"); w.say("pronto"); a.step(16); a.shot("mao-sala-ligando");
+            w.say("aberta", "n", w.last().getInt("n"), "ok", false, "why", "A câmera não foi liberada."); a.step(16); a.step(16);
+            a.until(() -> !a.g.roomText().contains("\"way\":\"mao\""), 16, "sem câmera, com os polegares"); a.step(16); a.shot("mao-sala-negada");
+            must(!a.g.iReady() && a.g.notice().contains("liberada"), "diz por que não abriu: " + a.g.notice());
+            a.g.noHand(false); a.until(() -> a.g.roomText().contains("\"way\":\"mao\""), 16, "de novo com a mão"); a.step(16);
+            a.tap(500, 6 + 302); a.step(16);
+            HandCheck.Page v = a.page0; if (v != w) { v.say("pronto"); a.step(16); }
+            v.say("salvar", "on", true, "fix", 0); v.open(); a.until(() -> a.g.iReady(), 16, "câmera aberta, pronto"); a.shot("mao-sala");
+            must(!"1 0".equals(a.prefs.get("mao")) && !a.g.hand.on, "a sala não muda as Opções: " + a.prefs);
+            int asked = v.last().getInt("n");
+            o.send(Online.msg("ready", "on", true));
+            next(o, "load", 8000); o.send(Online.msg("loaded"));
+            for (int i = 0; i < 400 && v.last().optInt("n") <= asked; i++) { a.step(12); Thread.sleep(5); }
+            v.open();
+            a.until(() -> a.g.screen == Game.Screen.PLAY, 12, "começar com a mão");
+            must(v.how == Hand.SMALL || a.g.byHand(), "a partida é com a mão");
+            for (Rules.Note n : a.g.rules.notes) must(n.pull == null && n.to == null, "nota de arrastar com a mão");
+            a.until(() -> a.snd.pos > 2500, 12, "a entrada passar"); a.step(16); a.shot("mao-sala-partida");
+            v.say("caiu"); a.step(16); a.step(16);
+            must(a.g.screen == Game.Screen.PLAY && !a.g.byHand(), "a câmera caiu, e a partida segue com os polegares: " + a.g.screen);
+            int hits = a.g.rules.hits;
+            for (int i = 0; i < 700 && a.g.rules.hits == hits && a.g.screen == Game.Screen.PLAY; i++) {      // aperta na tela a próxima nota
+                for (Rules.Note n : a.g.rules.notes) if (n.st == 0 && Math.abs(n.ms - a.snd.pos) < 30) for (int l = 0; l < a.g.rules.lanes; l++) if ((n.mask >> l & 1) != 0) a.tap(a.g.board.pads[l][0], a.g.board.pads[l][1]);
+                a.step(12); Thread.sleep(6);
+            }
+            must(a.g.rules.hits > hits, "os polegares não tocaram depois da câmera");
+        } finally { o.close(); a.g.close(); }
+        System.out.println("  ok   mão na sala: câmera antes do Pronto, negada e caída, e a partida segue com os polegares");
+    }
+
     /** Sala de oito na Wi-Fi: um aparelho com as telas e sete só na conversa. */
     static void crowd() throws Exception {
         Phone a = new Phone(800, new HashMap<>(), null, true);
@@ -1200,7 +1247,7 @@ public final class Check {
                 o.enter(Online.msg("join", "v", 3, "name", i > 5 ? "Bia" : "Pessoa " + i, "pic", "saci", "room", a.g.roomCode()), "P" + i);
                 must(next(o, "room", 5000).getInt("size") == 8, "entrar na sala de oito");
             }
-            a.tap(375, 6 + 154);                            // Duelo
+            a.tap(325, 6 + 154);                            // Duelo
             a.until(() -> a.g.roomText().contains("\"mode\":\"duelo\""), 16, "escolher duelo"); a.step(16);
             for (int i = 0; i < 6; i++) l.get(i).send(Online.msg("ready", "on", true));
             for (int i = 0; i < 30; i++) { Thread.sleep(12); a.step(12); }
@@ -1639,7 +1686,7 @@ public final class Check {
                 case "publicada": assets = new File(assets.getParentFile(), "assets"); published(); break;
                 case "bloco": block(new File(a[3]).getParentFile()); break;
                 case "relogio": clock(); break;
-                case "lan": lan(); lanScreens(); crowd(); break;
+                case "lan": lan(); lanScreens(); crowd(); handRoom(); break;
                 case "anfitriao": {                         // só o anfitrião, até fecharem a entrada: tests/web_e2e.cjs liga a voz por ele
                     LanHost h = new LanHost(SONGS, 9, new ArrayList<>(), 20000, 5000, 200);
                     System.out.println("porta " + h.start());

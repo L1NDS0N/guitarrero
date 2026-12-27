@@ -18,11 +18,11 @@ const bytes = s => new Blob([s]).size;
 export const kept = store => Object.keys(store).filter(k => DATA.includes(k) || k.startsWith('letra:')).reduce((n, k) => n + bytes(k) + bytes(store[k]), 0);
 export const names = l => l.slice(0, 3).map(s => s.title).join(', ') + (l.length > 3 ? ` e mais ${l.length - 3}` : '');
 
-async function weigh(song) {                                // o som, as notas de agora, as de antes e as dos outros instrumentos
+async function weigh(song) {                                // o som, as faixas separadas, as notas de agora, as de antes e as dos outros instrumentos
   const f = await open(song.id).catch(() => null);
   if (!f) return 0;
-  const { audio, ...notes } = f;
-  return audio.size + bytes(JSON.stringify(notes));
+  const { audio, lifts = {}, ...notes } = f;
+  return audio.size + Object.values(lifts).reduce((n, l) => n + l.blob.size, 0) + bytes(JSON.stringify(notes));
 }
 async function nets() {
   try {

@@ -740,9 +740,9 @@ const cases = {
       f();
       return list.map(m => m.kind);
     });
-    assert(kinds.length === 3 && kinds[0] === 2, `luas da música: ${kinds}`);
+    assert(kinds.join() === '1,1,2', `luas da música: ${kinds}`);
     await p.waitForFunction(() => { const m = guitarrero.moons; return m.next && m.next.n.ms - guitarrero.now() < 350; }, null, { timeout: 60000 });
-    assert.match(await p.evaluate(() => guitarrero.saying), /passe o dedo em volta/); await shot(p, 'lua-toque-vem');
+    assert.match(await p.evaluate(() => guitarrero.saying), /meia volta/); await shot(p, 'lua-toque-vem');
     await p.waitForFunction(() => guitarrero.moons.hand && guitarrero.moons.part > 0.4, null, { polling: 5 }); await shot(p, 'lua-toque');
     await p.waitForFunction(() => guitarrero.moons.i === 3, null, { timeout: 60000 });
     assert.deepStrictEqual(await p.evaluate(() => guitarrero.moons.list.map(m => m.n.st)), [1, 2, 1], 'a volta vale, e só apertar perde a nota');

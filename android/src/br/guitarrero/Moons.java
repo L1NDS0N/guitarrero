@@ -8,7 +8,7 @@ import java.util.List;
  *  No toque (#115), com os polegares, no Difícil e no Expert: o dedo dá a volta em torno do botão, e quem não dá perde a nota. orbit marca as notas; quem julga é Rules. */
 final class Moons {
     static final int HALF = 1, FULL = 2;
-    private static final int OPEN = 400, REST = 500, BARS = 8, APART = 4000;             // ms antes da nota em que o giro já vale; compassos de uma frase; ms entre duas luas
+    private static final int OPEN = 400, SOON = 1300, REST = 500, BARS = 8, APART = 4000;             // ms antes da nota em que o giro já vale, e em que sai o aviso; compassos de uma frase; ms entre duas luas
     private static final int[] SHUT = {0, 700, 1000}, GAP = {0, 300, 500};   // ms depois da nota; folga até a seguinte
     private static final double[] NEED = {0, Math.PI * 0.8, Math.PI * 1.7};  // quanto girar, com folga
 
@@ -29,14 +29,14 @@ final class Moons {
             int free = i + 1 < notes.length ? notes[i + 1].ms - n.ms : 1000000000;
             room[i] = free >= GAP[FULL] ? FULL : free >= GAP[HALF] ? HALF : 0;
         }
-        return phrases(notes, room, beats, bar, 3, 0);
+        return phrases(notes, room, beats, bar, 3);
     }
-    /** room: que lua cabe em cada nota; every: quantas meias entre duas cheias; halves: quantas já contam no começo. */
-    private static List<Moon> phrases(Rules.Note[] notes, int[] room, int[] beats, boolean[] bar, int every, int halves) {
+    /** room: que lua cabe em cada nota; every: quantas meias antes de cada cheia. */
+    private static List<Moon> phrases(Rules.Note[] notes, int[] room, int[] beats, boolean[] bar, int every) {
         List<Moon> out = new ArrayList<>();
         List<Integer> bars = new ArrayList<>();
         for (int i = 0; i < beats.length; i++) if (bar[i]) bars.add(beats[i]);
-        int last = -APART;
+        int last = -APART, halves = 0;
         for (int b = 0, i = 0; b < bars.size(); b += BARS) {
             int end = b + BARS < bars.size() ? bars.get(b + BARS) : 1000000000, want = halves < every ? HALF : FULL, best = -1;
             for (; i < notes.length && notes[i].ms < end; i++) if (room[i] > 0 && notes[i].ms - last >= APART && (best < 0 || Math.min(room[i], want) >= Math.min(room[best], want))) best = i;
@@ -63,7 +63,7 @@ final class Moons {
             same[i] = k < notes.length ? notes[k].ms - n.ms : 1000000000;
             room[i] = same[i] >= FREE[FULL] ? FULL : same[i] >= FREE[HALF] ? HALF : 0;
         }
-        for (Moon m : phrases(notes, room, beats, bar, 2, 2)) {        // folga para a cheia é rara: a primeira que couber já vem
+        for (Moon m : phrases(notes, room, beats, bar, 2)) {        // a música começa pelas meias
             int i = java.util.Arrays.asList(notes).indexOf(m.n);
             m.n.moon = m.kind; m.n.till = m.n.ms + Math.min(MOST[m.kind], same[i] - 80);
             for (Rules.Note o : notes) if (o.soft && o.ms >= m.n.ms && o.ms < m.n.till + 110) { o.pull = null; o.soft = false; }       // um gesto de cada vez
@@ -97,6 +97,8 @@ final class Moons {
     }
     /** Lua na linha, ou o resto do giro que acabou de valer. */
     boolean busy(double now) { Moon m = next(); return on && now - wonAt < REST || m != null && now > m.n.ms - OPEN - 300 && now < m.n.ms + SHUT[m.kind]; }
+    /** A lua já está à vista na esteira: hora de dizer o que fazer. */
+    int near(double now) { Moon m = next(); return m != null && m.n.ms - now < SOON && now < m.n.ms ? m.kind : 0; }
     /** Nota já tocada, à espera do giro. */
     Moon hand() { Moon m = next(); return m != null && m.n.st == (touch ? 3 : 1) ? m : null; }
     /** O que girou mais; negativo: para o outro lado. */

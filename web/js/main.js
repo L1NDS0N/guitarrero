@@ -1,7 +1,8 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
+import { pace as stride, vocals, voices } from './acts.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL } from './yard.js';
-import { singing, ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
+import { ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
 import { Moons } from './moons.js';
 import { aim as aimed } from './thumbs.js';
 import { still } from './moonview.js';
@@ -20,7 +21,7 @@ import { lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
-import { choose, partRow } from './parts.js';
+import { choose, partRow, playing } from './parts.js';
 import { Redo } from './redo.js';
 import * as burner from './burn.js';
 import { CDR_MS, MAX_MS, MAX_SONGS } from './disc.js';
@@ -48,6 +49,7 @@ const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } cat
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
 let saidWay = null;                                          // o que esta sala já ouviu de mim (tellWay)
+const HOW = ['Segure e arraste até o anel!', 'Segure uma e bata na outra!', 'Solte na barra e segure a outra!'], shownHow = [];      // slide, hammer-on e pull-off: como se faz, uma vez por visita
 let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
@@ -131,7 +133,7 @@ function drawChoice() {
   document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', !!sel && b.dataset.id === sel.id));
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const best = sel && bestOf(sel);
-  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
+  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
   $('#tocar').disabled = !sel?.notes[opt.diff];
   for (const [id, text] of [['diff', cat.difficulties[opt.diff]], ['lanes', `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
     const b = $(`#op-${id}`);
@@ -213,7 +215,7 @@ async function load(song) {
   chart = lyrics = null;
   loading = new AbortController();
   show('carregando');
-  $('#carga-nome').textContent = song.title;
+  $('#carga-nome').textContent = [song.title, playing(song).toLowerCase()].filter(Boolean).join(', ');
   $('#carga').value = 0;
   $('#carga-erro').hidden = $('#sem-mao').hidden = true;
   try {
@@ -236,13 +238,14 @@ async function load(song) {
 }
 
 // Não segura a música: a letra entra quando chegar
-let lyrics = null;
+let lyrics = null, leads = [], sings = [];                 // leads: onde é solo vocal; sings: onde há voz
+const sung = l => { setLyrics(l); leads = vocals(chart, l); sings = voices(chart, l); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
 const lyricsApi = (local && new URLSearchParams(location.search).get('letras')) || LYRICS;
 async function findLyrics(song) {
   const ch = chart, found = await lyricsFor(lyricsApi, song, ch, cat.lead_ms);
   if (ch !== chart) return;
   lyrics = found;
-  setLyrics(opt.lyrics ? found : []);
+  sung(opt.lyrics ? found : []);
 }
 
 /* ------------------------------------------------ opções */
@@ -272,7 +275,7 @@ function setupOptions() {
       if (k === 'vroom') voice.apply();
       if (k === 'buzz' && opt.buzz) input.buzz(120, 0.8);
       if (k === 'hum' && opt.hum && opt.buzz) input.buzz(600, HUM);
-      if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else setLyrics(opt.lyrics ? lyrics : []); }
+      if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else sung(opt.lyrics ? lyrics : []); }
     };
     return b;
   }));
@@ -286,8 +289,8 @@ function setupOptions() {
 /** Notas de arrastar desta partida: as Opções da pessoa ou, na sala, o combinado. Com setas, todos recebem as mesmas: arrastando na tela ou apontando o manche. */
 function gestures() {
   const way = input.way(touch), arrows = match?.arrows;
-  if (arrows === 'com') return way !== 'outro' && { split: true, easy: true };
-  if (arrows === 'sem') return touch && { split: opt.split, flat: true };
+  if (arrows === 'com') return way !== 'outro' && { split: true, easy: true, fair: true };
+  if (arrows === 'sem') return touch && { split: opt.split, flat: true, fair: true };
   return touch && { split: opt.split, easy: opt.pulls, moons: !input.stick };
 }
 /** Diz à sala com o que se toca aqui; a cada mudança. */
@@ -309,7 +312,7 @@ function restart(how = AGAIN) {
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
   entry = entryOf(opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
-  setLyrics(opt.lyrics && lyrics || []);
+  sung(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
   setMoons(moons = new Moons(play.notes, chart.beats, chart.bars, lanes)); still(opt.calm);
   chart.beatI = 0;
@@ -333,6 +336,7 @@ function pause(why) {
   pausedAt = Math.max(0, snd.position());
   snd.stop();
   $('#pausa-frase').textContent = why ?? phrase('pause');
+  $('#pausa-parte').textContent = playing(tune) && `Você está tocando ${playing(tune).toLowerCase()}.`;
   wrong = null;
   fixing = Math.max(0, chordAt(chart.chords ?? [], pausedAt));
   $('#acerto').open = false;
@@ -475,6 +479,7 @@ function frame(t) {
     if (cmds.includes('star')) play.star();
     moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
     if (!told && moons.busy(now)) { told = true; say(moons.touch ? 'Aperte e passe o dedo em volta!' : 'Gire o manche com a lua!', performance.now()); }
+    if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; say(HOW[play.glide.tie ?? 0], performance.now()); }
     snd.wide(play.spOn);
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);
@@ -482,7 +487,7 @@ function frame(t) {
     const glow = play.spOn ? [90, 190, 255] : boardColor(mended, now)?.split(',').map(Number) ?? [255, 170, 60];
     const len = (match?.song ?? sel).length_ms;
     if (st.plaza < 1) {
-      drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
+      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
       drawHud(c, play, now, len, touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
@@ -509,7 +514,7 @@ function frame(t) {
 }
 function drawEnd(t) {
   const { failed, now, ms } = ending, k = Math.min(1, (t - ending.t) / ms), len = (tune ?? sel).length_ms;
-  drawYard(c, t, { beat: beatOf(now), mult: 1, star: false, scared: failed, sing: false });
+  drawYard(c, t, { beat: beatOf(now) / stride(chart.beats), mult: 1, star: false, scared: failed, sing: false });
   drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
   drawHud(c, play, now, len, null, null, { calm: false, fall: 1, open: 1 - k * k * (3 - 2 * k), words: false });
   if (k >= 1) finish(failed);
@@ -1091,7 +1096,7 @@ canvas.addEventListener('pointerdown', e => {
   if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
   e.preventDefault();
 });
-canvas.addEventListener('pointermove', e => { if (screen === 'jogo' || intro?.training) input.drag(e.pointerId, ...toCanvas(e), [e.clientX < 8 || e.clientX > innerWidth - 8, e.clientY > innerHeight - 8]); });
+canvas.addEventListener('pointermove', e => { if (screen === 'jogo' || intro?.training) input.drag(e.pointerId, ...toCanvas(e), [e.clientX < 8 || e.clientX > innerWidth - 8, e.clientY > innerHeight - 8], screen === 'jogo' ? laneAt(toCanvas(e)[0], play.lanes) : null, screen === 'jogo' ? play.glide : null); });
 for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => input.finger(e.pointerId, null));
 
 /* ------------------------------------------------ ROM */

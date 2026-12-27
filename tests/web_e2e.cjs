@@ -427,6 +427,7 @@ const cases = {
   async luas() {                                            // controle de manche: meia-lua com meio giro, a que passa não custa nada, e para cima no giro não é Star Power
     (await import('./moons_test.mjs')).check();
     (await import('./thumbs_test.mjs')).check();
+    (await import('./acts_test.mjs')).check();
     const p = await open('', { before: q => q.addInitScript(() => {
       window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
       const lying = { ...pad, axes: [0, 0, 0, 0], buttons: pad.buttons.map(() => ({ pressed: false, value: 0 })) };
@@ -573,6 +574,65 @@ const cases = {
     await p.waitForFunction(() => guitarrero.moons.i === 3, null, { timeout: 60000 });
     assert.deepStrictEqual(await p.evaluate(() => guitarrero.moons.list.map(m => m.n.st)), [1, 2, 1], 'a volta vale, e só apertar perde a nota');
     return [p, 'volta inteira e meia volta valem; só apertar perde a nota'];
+  },
+  async 'slide no toque'() {                                // o dedo aperta, segura e vai para o botão vizinho; quem fica parado perde a chegada
+    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    await begin(p, 'Xote da Lua Cheia', 'Difícil', 4);
+    const many = await p.evaluate(() => {
+      const g = guitarrero, cv = document.querySelector('#jogo'), did = new Set(), k = Math.min(innerWidth / 640, innerHeight / 360), list = window.slides = g.play.notes.filter(n => n.to && !n.to.tie);
+      const ev = (t, id, x) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: 325, bubbles: true, cancelable: true })), at = n => innerWidth / 2 + (Math.log2(n.mask) - 1.5) * 66 * k;
+      const f = () => {
+        if (g.screen !== 'jogo') return;
+        g.play.rock = 500;                                  // só os slides são tocados: a fogueira não pode apagar
+        list.forEach((n, i) => {
+          if (did.has(i) || g.now() < n.ms - 10) return;
+          did.add(i);
+          const id = 80 + i, x0 = at(n), x1 = at(n.to);
+          ev('pointerdown', id, x0);
+          const go = () => { const q = Math.min(1, Math.max(0, (g.now() - n.ms) / (n.to.ms - n.ms))); if (i !== 1) ev('pointermove', id, x0 + (x1 - x0) * q); if (g.now() < n.to.ms + 150) requestAnimationFrame(go); else ev('pointerup', id, x0); };
+          requestAnimationFrame(go);
+        });
+        requestAnimationFrame(f);
+      };
+      f();
+      return list.length;
+    });
+    assert(many >= 3, `slides da música: ${many}`);
+    await p.waitForFunction(() => slides[0].ms - guitarrero.now() < 350, null, { timeout: 60000, polling: 5 }); await shot(p, 'slide-vem');
+    await p.waitForFunction(() => guitarrero.play.glide && guitarrero.now() > slides[0].ms + 150, null, { polling: 5 });
+    assert.match(await p.evaluate(() => guitarrero.saying), /arraste até o anel/); await shot(p, 'slide');
+    await p.waitForFunction(() => slides[2].to.st, null, { timeout: 60000 });
+    assert.deepStrictEqual(await p.evaluate(() => slides.slice(0, 3).map(n => [n.st, n.to.st])), [[1, 1], [1, 2], [1, 1]], 'arrastar vale, e ficar parado perde só a chegada');
+    return [p, 'arrastar até o vizinho vale sem apertar de novo; parado, perde só a chegada'];
+  },
+  async 'ligadas no toque'() {                              // hammer-on: segura uma e bate na outra; pull-off: aperta as duas e solta a primeira
+    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    await begin(p, 'Baião do Quintal', 'Difícil', 4);
+    const kinds = await p.evaluate(() => {
+      const g = guitarrero, cv = document.querySelector('#jogo'), k = Math.min(innerWidth / 640, innerHeight / 360), list = window.tied = g.play.notes.filter(n => n.to?.tie), seen = [0, 0, 0], todo = [];
+      const ev = (t, id, l) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: innerWidth / 2 + (l - 1.5) * 66 * k, clientY: 325, bubbles: true, cancelable: true }));
+      const lanes = m => [0, 1, 2, 3].filter(l => m >> l & 1);
+      list.forEach((a, i) => {                              // a segunda de cada tipo, de propósito errada: solta cedo no hammer-on, não solta no pull-off
+        const b = a.to, id = 90 + i * 4, bad = seen[b.tie]++ === 1, late = b.ms + 200;
+        const [one] = lanes(a.mask & ~b.mask), [two] = lanes(b.mask);
+        todo.push([a.ms, 'pointerdown', id, one], [b.tie === 1 ? bad ? a.ms + 50 : b.ms + 60 : bad ? late : b.ms, 'pointerup', id, one]);
+        todo.push([b.tie === 1 ? b.ms : a.ms, 'pointerdown', id + 1, two], [late, 'pointerup', id + 1, two]);
+      });
+      todo.sort((x, y) => x[0] - y[0]);
+      const f = () => { if (g.screen !== 'jogo') return; g.play.rock = 500; while (todo.length && g.now() >= todo[0][0]) ev(...todo.shift().slice(1)); requestAnimationFrame(f); };      // só as ligadas são tocadas: a fogueira não pode apagar
+      f();
+      return list.map(n => n.to.tie);
+    });
+    assert(kinds.filter(k => k === 1).length === 2 && kinds.filter(k => k === 2).length === 2, `ligadas da música: ${kinds}`);
+    for (const [tie, name, how] of [[2, 'pull-off', /Solte na barra/], [1, 'hammer-on', /bata na outra/]]) {
+      await p.waitForFunction(t => { const n = tied.find(n => n.to.tie === t); return guitarrero.now() > n.ms - 350; }, tie, { timeout: 60000, polling: 5 });
+      await shot(p, `${name}-vem`);
+      await p.waitForFunction(t => tied.find(n => n.to.tie === t).to.st, tie, { polling: 5 });
+      assert.match(await p.evaluate(() => guitarrero.saying), how);
+    }
+    await p.waitForFunction(() => tied.every(n => n.to.st), null, { timeout: 60000 });
+    for (const tie of [1, 2]) assert.deepStrictEqual(await p.evaluate(t => tied.filter(n => n.to.tie === t).map(n => [n.st, n.to.st]), tie), [[1, 1], [1, 2]], `ligada ${tie}: certa e errada`);
+    return [p, 'hammer-on e pull-off certos valem; soltar cedo, ou não soltar, perde só a segunda'];
   },
   async dupla() {                                           // duas janelas na mesma sala, com queda de conexão no meio
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]);
@@ -1601,7 +1661,7 @@ const cases = {
     await shot(p, 'instrumentos');
     await box.locator('[type=submit]').click(); await told('1 música pronta');
     const guitar = await song(0);
-    assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', 2, ['baixo']]);
+    assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', 4, ['baixo']]);
     assert.match(await row.textContent(), /Faltam 3/);
     await row.locator('select').first().waitFor();
     await row.getByLabel(/^Instrumento de/).selectOption('baixo');
@@ -1617,6 +1677,14 @@ const cases = {
     await row.getByLabel(/^Instrumento de/).selectOption('guitarra');
     await until(s => s.part === 'guitarra');
     assert.strictEqual((await song(0)).notes, guitar.notes, 'a guitarra volta como estava');
+    await p.evaluate(async () => { const s = await import('/js/studio.js'), [x] = await s.list(), db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); }), t = db.transaction('songs', 'readwrite'); t.objectStore('songs').put({ ...x, gen: 2 }); await new Promise(r => { t.oncomplete = r; }); db.close(); });
+    await p.reload(); await p.getByRole('button', { name: 'Minhas Músicas' }).click();      // notas de um gerador velho: refazer pergunta o instrumento, e um que falta se faz e já fica em uso
+    await row.getByRole('button', { name: /^Refazer as notas/ }).click();
+    await row.getByLabel('Qual instrumento').selectOption('voz');
+    await row.getByRole('button', { name: /^Fazer as notas da voz/ }).click();
+    await p.waitForFunction(() => /Você está tocando voz|quase não toca/.test(document.querySelector('#estudio-lista .notas').textContent), null, { timeout: 90000 });
+    const sung = await song(0), silent = /quase não toca/.test(await row.textContent());
+    assert(silent ? sung.part === 'guitarra' : sung.part === 'voz' && sung.parts.includes('guitarra'), JSON.stringify([silent, sung.part, sung.parts]));
     await p.evaluate(() => caches.delete('guitarrero-ouvido'));      // sem internet: sai do jeito antigo, e a tela oferece refazer
     await p.route('**/assets/ouvido/*.net*', cut);
     await p.setInputFiles('#estudio-arquivos', [file('Sem rede.mp3')]);
@@ -1643,7 +1711,7 @@ const cases = {
     await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
     assert(await notas.isHidden(), `música nova não oferece refazer: ${await p.textContent('#estudio')}`);
     const fresh = JSON.parse(await kept());
-    assert.strictEqual(fresh.song.gen, 2);
+    assert.strictEqual(fresh.song.gen, 4);
     // Do jeito que a versão 0.20 guardava: sem número, notas piores, um acorde corrigido, e recordes
     await p.evaluate(async () => {
       const id = (await (await import('/js/studio.js')).list())[0].id, db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); });
@@ -1673,8 +1741,11 @@ const cases = {
     const release = () => p.evaluate(async () => { while (!window.late.length) await new Promise(r => { setTimeout(r, 20); }); const l = window.late; window.late = null; l.forEach(f => f()); });
     // O aviso vem antes, e desistir não muda nada
     await press('Refazer as notas: Coco');
-    assert.match(await notas.textContent(), /recordes desta música são apagados/);
+    assert.match(await notas.textContent(), /Qual instrumento você quer tocar.*recordes da guitarra nesta música são apagados/);
     await shot(p, 'refazer-aviso');
+    await notas.getByLabel('Qual instrumento').selectOption('baixo');      // outro instrumento: as notas de agora e os recordes ficam
+    assert.match(await notas.textContent(), /notas da guitarra e os recordes delas ficam guardados.*Fazer as notas do baixo/);
+    await shot(p, 'refazer-outro');
     await press('Deixar como está: Coco');
     assert.strictEqual(await kept(), old);
     // Parar no meio, fechar a página no meio, e falta de espaço em cada gravação: tudo como estava
@@ -1718,7 +1789,7 @@ const cases = {
     const got = JSON.parse(await kept());
     assert.deepStrictEqual({ ...got.chart, chords: 0 }, { ...fresh.chart, chords: 0 }, 'refazer é diferente de importar de novo');
     assert.deepStrictEqual(got.chart.chords, was.chart.chords, 'acorde corrigido se perdeu');
-    assert.deepStrictEqual([got.song.gen - 1, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [1, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
+    assert.deepStrictEqual([got.song.gen, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [4, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
     assert.deepStrictEqual(got.prev.chart, was.chart);
     assert.deepStrictEqual(await best(), []);
     assert.strictEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.guitarrero).best).length), 1, 'recorde de outra música apagado');
@@ -1762,7 +1833,7 @@ const cases = {
     assert.deepStrictEqual([b.chart, b.prev, b.audio, b.song.back], [was.chart, undefined, was.audio, false]);
     assert.match(await notas.textContent(), /versão antiga/);
     b = await bring(copy);
-    assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 2, 1, true]);
+    assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 4, 1, true]);
     await ask('Voltar às notas de antes'); await told('notas de antes voltaram');
     assert.deepStrictEqual(JSON.parse(await kept()).chart, was.chart);
     const bad = path.join(OUT, 'copia-ruim.zip');
@@ -1789,7 +1860,7 @@ const cases = {
       const { chart } = await s.open(x.id), hers = E.close(E.put(E.open(chart), 3, 768, 5), chart), a = await s.saveNotes(x.id, hers), r = await s.redo(x.id, 2000, () => {}), two = await s.open(x.id);
       await s.undo(x.id); await s.saveNotes(x.id, E.close(E.put(E.open(hers), 3, 1152, 1), hers));
       const last = await s.open(x.id);
-      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 2 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
+      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 4 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
     }, was.song.id);
     assert.deepStrictEqual([blank.x.notes, blank.chart.beats, blank.chart.chords], [[0, 0, 0, 0], fresh.chart.beats, fresh.chart.chords]);
     assert.deepStrictEqual([blank.a.notes, blank.a.hand, blank.a.back, blank.r.back, blank.r.hand, blank.same, blank.hand, blank.made], [[0, 0, 0, 1], true, false, true, false, true, true, 2]);

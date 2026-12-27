@@ -17,21 +17,21 @@ python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('R
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|GlStage|WebVoice|WebEar|WebHand|DeviceMidi') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|Away|DeviceSound|DeviceDecoder|GlStage|WebVoice|WebEar|WebHand|DeviceMidi') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play, LANES, masks } from './web/js/game.js';
-import { sideOf } from './web/js/thumbs.js';
+import { sideOf, HAMMER } from './web/js/thumbs.js';
 import { Feel } from './web/js/feel.js';
 import { Props } from './web/js/props.js';
 import { Past, COLS } from './web/js/past.js';
 import fs from 'node:fs';
 const out = [];
-let seed = 7, spins = 0;
+let seed = 7, spins = 0, slides = 0, tied = 0;
 const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, parts } = past.sum(c); a = a * 0.9 + tall; for (const [l, till] of parts) a += (l + 2) * till; } return a; };       // o que está pintado na barra do topo
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim', 'manche', 'sem setas', 'teclado']) {
   const chart = JSON.parse(fs.readFileSync(f)), diff = Math.floor(rnd() * 4), col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
-  const touch = mode === 'manche' || mode === 'teclado' ? { split: true, easy: true } : mode === 'sem setas' ? { split: rnd() < 0.5, easy: false, flat: true } : mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: true } : null;       // os três do fim são da sala
+  const touch = mode === 'manche' || mode === 'teclado' ? { split: true, easy: true, fair: true } : mode === 'sem setas' ? { split: rnd() < 0.5, easy: false, flat: true, fair: true } : mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: true } : null;       // os três do fim são da sala
   if (touch) for (const n of chart.notes[diff]) if (rnd() < 0.12 && lanes > 2) n[col] = (1 << Math.min(lanes, 3 + Math.floor(rnd() * 3))) - 1;     // as do projeto não têm combinação grande
   const drawn = masks(chart.notes[diff], lanes), notes = chart.notes[diff].map((n, i) => [n[0], n[1], n[2], drawn[i]]), steps = [], want = [];
   const p = new Play(chart, diff, lanes, { auto: mode === 'auto', touch });
@@ -45,7 +45,17 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
   for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
     let down = 0;
     up = up.filter(u => u[0] > t || (held &= ~u[1], false));
-    while (i < notes.length && notes[i][0] + late[i] <= t) { down |= press[i]; const n = p.notes[i], drag = n.pull || n.moon ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag && n.moon) { spins++; pulls.push([drag + 300, 1 << 8 + sideOf(Math.log2(n.mask), lanes) * 2 + (rnd() < 0.85 || mode === 'dedos' ? n.moon - 1 : 0)]); } else if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && d % 4 + 1)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + (n.moon ? 330 : 30) : 0), press[i]]); i++; }
+    while (i < notes.length && notes[i][0] + late[i] <= t) {
+      const a = p.notes[i].from, b = p.notes[i].to;
+      if (p.notes[i].tie && a.st === 1 && !p.notes[i].cut && held & a.mask) {      // ligada: bate com a primeira segurada, ou solta só a primeira
+        tied++; up = up.filter(u => u[1] !== a.mask);
+        if (p.notes[i].tie === HAMMER) { down |= press[i]; up.push([t + 30, a.mask]); } else held = held & ~a.mask | press[i];
+        up.push([t + 60 + notes[i][1] * rnd(), press[i]]); i++; continue;
+      }
+      if (a?.st === 1 && !p.notes[i].tie && !p.notes[i].cut && held & a.mask) { slides++; held = held & ~a.mask | press[i]; up = up.filter(u => u[1] !== a.mask); up.push([Math.max(t + 60, notes[i][0] + 40) + notes[i][1] * rnd(), press[i]]); pulls.push([t, 1 << 12 + Math.log2(press[i])]); i++; continue; }      // slide: chega sem apertar
+      if (a) { up = up.filter(u => u[1] !== a.mask); held &= ~a.mask; }
+      if (b) { down |= press[i]; up.push([mode === 'dedos' || rnd() < 0.7 ? 1e9 : t + 40 + rnd() * 300, press[i]]); i++; continue; }
+      down |= press[i]; const n = p.notes[i], drag = n.pull || n.moon ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag && n.moon) { spins++; pulls.push([drag + 300, 1 << 8 + sideOf(Math.log2(n.mask), lanes) * 2 + (rnd() < 0.85 || mode === 'dedos' ? n.moon - 1 : 0)]); } else if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && d % 4 + 1)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + (n.moon ? 330 : 30) : 0), press[i]]); i++; }
     if (mode === 'ruim' && rnd() < 0.004) down |= 1 << Math.floor(rnd() * lanes);
     held |= down;
     let swipes = 0;
@@ -66,6 +76,8 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
   if (['dedos', 'teclado', 'manche'].includes(mode) && p.hits < p.first * (mode === 'manche' ? 0.6 : 0.9)) throw new Error(`dedos: ${p.hits} de ${p.first}`);
   out.push({ stick: p.stick, bare: p.bare, len, felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
+if (tied < 30) throw new Error(`só ${tied} ligadas`);
+if (slides < 12) throw new Error(`só ${slides} slides`);
 if (spins < 8) throw new Error(`só ${spins} luas no toque`);
 console.log(JSON.stringify(out));
 JS
@@ -157,6 +169,7 @@ node tests/tags_test.mjs "$T/etiquetas.json"
 node tests/life_test.mjs "$T/vida.json"
 node tests/moons_test.mjs "$T/luas.json"
 node tests/thumbs_test.mjs
+node tests/acts_test.mjs "$T/turma.json"
 node tests/entrance_test.mjs "$T/largada.json"
 node tests/pack_test.mjs "$T/pacote.json"
 [ "${1:-}" = compila ] && exit 0
@@ -167,6 +180,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
 bad=0; pids=()
-for k in ${CASO:-luas vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

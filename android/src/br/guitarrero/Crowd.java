@@ -36,7 +36,7 @@ final class Crowd {
             if (bad >= BAD) return 0;
             JSONArray e = m.optJSONArray("e");
             int size = e == null ? 0 : e.length();
-            if (size == 0 || size % 3 != 0 || size > Tape.LOT * 3 || !Lan.in(m, "n", 0, MOST) || !Lan.in(m, "k", 0, 7)) { bad++; return 0; }
+            if (size == 0 || size % 3 != 0 || size > Tape.LOT * 3 || !Lan.in(m, "n", 0, MOST) || !Lan.in(m, "k", 0, 15)) { bad++; return 0; }
             int n = m.optInt("n"), from = (next() - n) * 3;
             if (from < 0) return -1;
             if (from >= size || next() + (size - from) / 3 > MOST) return 0;
@@ -58,7 +58,7 @@ final class Crowd {
     /** Entrega da sala para quem assiste, inteira e com números possíveis; o que não existir na música, Rules.replay ignora. */
     static boolean tape(JSONObject m) {
         JSONArray e = m.optJSONArray("e");
-        if (e == null || e.length() == 0 || e.length() % 3 != 0 || e.length() > CHUNK * 3 || !Lan.in(m, "who", 0, 1) || !Lan.in(m, "k", 0, 7) || !Lan.in(m, "n", 0, MOST) || !(m.opt("at") instanceof Number)) return false;
+        if (e == null || e.length() == 0 || e.length() % 3 != 0 || e.length() > CHUNK * 3 || !Lan.in(m, "who", 0, 1) || !Lan.in(m, "k", 0, 15) || !Lan.in(m, "n", 0, MOST) || !(m.opt("at") instanceof Number)) return false;
         for (int i = 0; i < e.length(); i++) if (whole(e.opt(i), i % 3 == 0 ? -10000 : 0, i % 3 == 1 ? KINDS - 1 : 1000000000000L) == Long.MIN_VALUE) return false;
         return true;
     }

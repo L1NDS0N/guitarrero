@@ -409,6 +409,7 @@ const cases = {
   },
   async luas() {                                            // controle de manche: meia-lua com meio giro, a que passa não custa nada, e para cima no giro não é Star Power
     (await import('./moons_test.mjs')).check();
+    (await import('./thumbs_test.mjs')).check();
     const p = await open('', { before: q => q.addInitScript(() => {
       window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
       const lying = { ...pad, axes: [0, 0, 0, 0], buttons: pad.buttons.map(() => ({ pressed: false, value: 0 })) };
@@ -515,7 +516,7 @@ const cases = {
       await p.waitForFunction(t => guitarrero.now() >= t - 40, ms, { polling: 5 });
       await send('touchStart', pts);
       if (!i) await shot(p, 'arrastar');
-      for (const d of i < 6 ? [15, 40] : [4, 9]) await send('touchMove', pts.map(([x, y], s) => [x + (pull[s] === 1 ? s ? -d : d : 0), y - (pull[s] === 2 ? d : 0)]));
+      for (const d of i < 6 ? [15, 40] : [4, 9]) await send('touchMove', pts.map(([x, y], s) => [x + (pull[s] === 1 ? d : pull[s] === 3 ? -d : 0) * (s ? -1 : 1), y + (pull[s] === 4 ? d : pull[s] === 2 ? -d : 0)]));
       await send('touchEnd', []);
       await p.waitForFunction(t => guitarrero.play.notes.find(n => n.ms === t).st % 3, ms);
       got.push(await p.evaluate(t => { const n = guitarrero.play.notes.find(n => n.ms === t); return [n.worth, n.st]; }, ms));
@@ -524,6 +525,37 @@ const cases = {
     assert.deepStrictEqual(got.splice(6).map(g => g[1]), [2, 2]);
     assert(got.filter(g => g[1] === 1).length >= 5, JSON.stringify(got));       // uma pode escapar numa máquina ocupada
     return [p, `${got.length} combinações de 3 a 5 notas com dois dedos`];
+  },
+  async 'luas no toque'() {                                 // o dedo aperta e dá a volta no botão; quem só aperta perde a nota
+    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    await begin(p, 'Xote da Lua Cheia', 'Difícil', 4);
+    const kinds = await p.evaluate(() => {
+      const g = guitarrero, cv = document.querySelector('#jogo'), did = new Set(), k = Math.min(innerWidth / 640, innerHeight / 360), list = g.moons.list;
+      const ev = (t, id, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      window.kept = [];
+      const f = () => {
+        if (g.screen !== 'jogo') return;
+        g.play.rock = 500;                                  // só as luas são tocadas: a fogueira não pode apagar
+        list.forEach((m, i) => {
+          if (did.has(i) || g.now() < m.n.ms - 10) return;
+          did.add(i);
+          const l = Math.log2(m.n.mask), x = innerWidth / 2 + (l - 1.5) * 66 * k, y = 325, id = 50 + i, t0 = performance.now(), all = (m.kind === 2 ? 330 : 160) * Math.PI / 180;
+          ev('pointerdown', id, x, y);
+          const go = () => { const q = Math.min(1, (performance.now() - t0) / 500); if (i !== 1) ev('pointermove', id, x + Math.sin(all * q) * 34, y - 34 + 34 * (1 - Math.cos(all * q))); if (q < 1) requestAnimationFrame(go); else setTimeout(() => ev('pointerup', id, x, y), 700); };
+          requestAnimationFrame(go);
+        });
+        requestAnimationFrame(f);
+      };
+      f();
+      return list.map(m => m.kind);
+    });
+    assert(kinds.length === 3 && kinds[0] === 2, `luas da música: ${kinds}`);
+    await p.waitForFunction(() => { const m = guitarrero.moons; return m.next && m.next.n.ms - guitarrero.now() < 350; }, null, { timeout: 60000 });
+    assert.match(await p.evaluate(() => guitarrero.saying), /passe o dedo em volta/); await shot(p, 'lua-toque-vem');
+    await p.waitForFunction(() => guitarrero.moons.hand && guitarrero.moons.part > 0.4, null, { polling: 5 }); await shot(p, 'lua-toque');
+    await p.waitForFunction(() => guitarrero.moons.i === 3, null, { timeout: 60000 });
+    assert.deepStrictEqual(await p.evaluate(() => guitarrero.moons.list.map(m => m.n.st)), [1, 2, 1], 'a volta vale, e só apertar perde a nota');
+    return [p, 'volta inteira e meia volta valem; só apertar perde a nota'];
   },
   async dupla() {                                           // duas janelas na mesma sala, com queda de conexão no meio
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]);
@@ -909,7 +941,7 @@ const cases = {
     for (let i = 0; i < 200 && !(card = heard.filter(m => m.t === 'room').at(-1)?.list.find(c => c.file)); i++) await a.waitForTimeout(25);
     const files = c => [{ f: `n${c.chart}`, size: 0 }, { f: `a${c.file}`, size: c.size }];
     await run({ k: 'set', o: { share: true } }); await run({ k: 'want', files: files(card), cards: [card] });
-    await got('áudio', m => m.t === 'files' && m.e === 'got' && m.f[0] === 'a');
+    for (const k of ['áudio', 'notas']) await got(k, m => m.t === 'files' && m.e === 'got' && m.f[0] === k[0].replace('á', 'a'));      // chegam em qualquer ordem
     assert.strictEqual(disk[`a${card.file}`].length, card.size);
     const chart = JSON.parse(disk[`n${card.chart}`]);
     assert.strictEqual(chart.notes[3].length, card.notes[3]);

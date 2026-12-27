@@ -55,7 +55,7 @@ final class Stands {
     /* ---------------------------------------------- quem joga */
 
     /** Começou a música: anota os eventos. Sem plateia, nada é mandado. */
-    void start(Rules r, int off, boolean touch, boolean split, boolean easy) { r.tape = tape = new Tape(off, touch, split, easy); tape.back(n > 0, 0); }
+    void start(Rules r, int off, boolean touch, boolean split, boolean easy) { r.tape = tape = new Tape(off, touch, split, easy, true); tape.back(n > 0, 0); }
     void step(long t, Rules r) { JSONObject m = r.tape == null ? null : r.tape.step(t, r); if (m != null) g.net.send(m); }
     void end(Rules r) { if (r.tape != null) for (JSONObject m : r.tape.end(r)) g.net.send(m); }
     /** Na sala: quantos assistem, e abrir ou fechar. Sala antiga não tem. */
@@ -210,6 +210,7 @@ final class Stands {
         if (own == null && g.song.root == null) throw new JSONException("sem notas do instrumento");
         Rules.Note[] notes = g.song.root == null ? Library.Chart.notes(own, diff, r.lanes) : g.chart.notes(diff, r.lanes);
         if ((k & 1) != 0) Thumbs.fit(notes, r.lanes, diff, (k & 2) != 0, (k & 4) != 0);
+        if ((k & 11) == 11 && diff > 1) Moons.orbit(notes, g.chart.beats, g.chart.bar, r.lanes);
         return r.plays[i] = new Rules(notes, diff, r.lanes, false, r.mode, new Rules.Events() {
             private boolean live() { return i == eye && r.plays[i] != null && now - r.plays[i].now < FRESH; }      // nem da outra pessoa, nem de antes de eu chegar
             public void hit() { if (live()) g.snd.duck(false); }

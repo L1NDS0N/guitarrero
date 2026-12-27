@@ -6,8 +6,8 @@ const MARK = 500, GAP = 250, RUSH = 100, LAST = 6;          // ms entre marcas d
 
 /** O lado de quem toca. Só anota, sempre; manda só com plateia (on) e a partir do evento que a sala pediu (back). */
 export class Tape {
-  /** off: com outra gravação, quanto a daqui está deslocada; touch: { split, easy } de thumbs.js, que muda as notas. */
-  constructor(off = 0, touch = null) { this.off = off; this.k = touch ? 1 | !!touch.split << 1 | !!touch.easy << 2 : 0; this.l = []; this.sent = 0; this.on = false; this.at = this.mark = -1e9; this.rock = -1; }
+  /** off: com outra gravação, quanto a daqui está deslocada; touch: { split, easy, moons } de thumbs.js e moons.js, que mudam as notas. */
+  constructor(off = 0, touch = null) { this.off = off; this.k = touch ? 1 | !!touch.split << 1 | !!touch.easy << 2 | !!touch.moons << 3 : 0; this.l = []; this.sent = 0; this.on = false; this.at = this.mark = -1e9; this.rock = -1; }
   get count() { return this.l.length / 3; }
 
   add(now, kind, v = 0) {

@@ -20,18 +20,18 @@ javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.jav
   $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|DeviceSound|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|DeviceMidi|DeviceMotion|DeviceMic') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play, LANES, masks } from './web/js/game.js';
-import { thumbs } from './web/js/thumbs.js';
+import { sideOf } from './web/js/thumbs.js';
 import { Feel } from './web/js/feel.js';
 import { Props } from './web/js/props.js';
 import { Past, COLS } from './web/js/past.js';
 import fs from 'node:fs';
 const out = [];
-let seed = 7;
+let seed = 7, spins = 0;
 const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, parts } = past.sum(c); a = a * 0.9 + tall; for (const [l, till] of parts) a += (l + 2) * till; } return a; };       // o que está pintado na barra do topo
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim']) {
-  const chart = JSON.parse(fs.readFileSync('tests/songs/charts/' + f)), diff = Math.floor(rnd() * 4), col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
-  const touch = mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true } : null;
+for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim']) {
+  const chart = JSON.parse(fs.readFileSync(f)), diff = Math.floor(rnd() * 4), col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
+  const touch = mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: true } : null;
   if (touch) for (const n of chart.notes[diff]) if (rnd() < 0.12 && lanes > 2) n[col] = (1 << Math.min(lanes, 3 + Math.floor(rnd() * 3))) - 1;     // as do projeto não têm combinação grande
   const drawn = masks(chart.notes[diff], lanes), notes = chart.notes[diff].map((n, i) => [n[0], n[1], n[2], drawn[i]]), steps = [], want = [];
   const p = new Play(chart, diff, lanes, { auto: mode === 'auto', touch });
@@ -43,11 +43,11 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
   for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
     let down = 0;
     up = up.filter(u => u[0] > t || (held &= ~u[1], false));
-    while (i < notes.length && notes[i][0] + late[i] <= t) { down |= press[i]; const n = p.notes[i], drag = n.pull ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && 3 - d)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + 30 : 0), press[i]]); i++; }
+    while (i < notes.length && notes[i][0] + late[i] <= t) { down |= press[i]; const n = p.notes[i], drag = n.pull || n.moon ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag && n.moon) { spins++; pulls.push([drag + 300, 1 << 8 + sideOf(Math.log2(n.mask), lanes) * 2 + (rnd() < 0.85 || mode === 'dedos' ? n.moon - 1 : 0)]); } else if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && d % 4 + 1)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + (n.moon ? 330 : 30) : 0), press[i]]); i++; }
     if (mode === 'ruim' && rnd() < 0.004) down |= 1 << Math.floor(rnd() * lanes);
     held |= down;
     let swipes = 0;
-    pulls = pulls.filter(([at, d]) => at > t || (d.forEach((v, s) => { if (v) swipes |= 1 << s * 2 + v - 1; }), false));
+    pulls = pulls.filter(([at, d]) => at > t || (d > 0 ? swipes |= d : d.forEach((v, s) => { if (v) swipes |= 1 << s * 4 + v - 1; }), false));
     const star = rnd() < 0.01 ? 1 : 0;
     steps.push([t, held, down, star, swipes]);
     p.step(t, held, down, swipes);
@@ -64,6 +64,7 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
   if (mode === 'dedos' && p.hits < p.first * 0.9) throw new Error(`dedos: ${p.hits} de ${p.first}`);
   out.push({ len, felt, beats: chart.beats, bars: chart.bars, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
+if (spins < 8) throw new Error(`só ${spins} luas no toque`);
 console.log(JSON.stringify(out));
 JS
 node --input-type=module - >"$T/sincronismo.json" <<'JS'
@@ -117,6 +118,7 @@ node tests/edit_test.mjs "$T/edicao.json"
 node tests/tags_test.mjs "$T/etiquetas.json"
 node tests/life_test.mjs "$T/vida.json"
 node tests/moons_test.mjs "$T/luas.json"
+node tests/thumbs_test.mjs
 node tests/entrance_test.mjs "$T/largada.json"
 node tests/pack_test.mjs "$T/pacote.json"
 node tests/disc_android.mjs "$T/disco"

@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import { Play, POWERS } from '../web/js/game.js';
 import { Tape, Feed, WAIT, LOT, HIT, SOFT, HURT, SCORE, ROCK } from '../web/js/tape.js';
+import { sideOf } from '../web/js/thumbs.js';
 import { Log, feed, CHUNK } from '../server/crowd.js';
 
 let seed = 88;
@@ -25,14 +26,14 @@ function perform(chart, { diff, lanes, mode, how, touch, off = 0, hurts = 0 }, e
     let down = 0, swipes = 0;
     up = up.filter(u => u[0] > t || (held &= ~u[1], false));
     while (i < p.notes.length && p.notes[i].ms + late[i] <= t) {
-      const n = p.notes[i], drag = n.pull ? t + 20 + rnd() * 500 : 0;
+      const n = p.notes[i], drag = n.moon ? t + 300 + rnd() * 500 : n.pull ? t + 20 + rnd() * 500 : 0;
       down |= press[i];
-      if (drag) pulls.push([drag, rnd() < 0.85 ? n.pull : n.pull.map(d => d && 3 - d)]);
+      if (drag) pulls.push([drag, n.moon ? rnd() < 0.85 ? 1 << 8 + sideOf(31 - Math.clz32(n.mask), lanes) * 2 + n.moon - 1 : 0 : n.pull.reduce((a, d, s) => a | (d && 1 << s * 4 + d - 1), 0) << (rnd() < 0.85 ? 0 : n.pull.some(d => d === 4) ? -1 : 1)]);
       up.push([Math.max(t + 40 + n.sus * rnd() * 1.4, drag + 30), press[i]]); i++;
     }
     if (how === 'ruim' && rnd() < 0.01) down |= 1 << int(lanes);
     held |= down;
-    pulls = pulls.filter(([at, d]) => at > t || (d.forEach((v, s) => { if (v) swipes |= 1 << s * 2 + v - 1; }), false));
+    pulls = pulls.filter(([at, d]) => at > t || (swipes |= d, false));
     const star = rnd() < 0.02;
     if (rnd() < hurts) p.hurt(POWERS[int(3)]);
     p.step(t, held, down, swipes);
@@ -52,10 +53,11 @@ const same = (a, b, what) => {
 };
 
 const out = { tapes: [], logs: [] };
-let games = 0, lost = 0, most = 0, sizes = 0, sent = 0;
-for (const f of fs.readdirSync(dir)) for (const lanes of LANES) for (const [how, mode] of [['auto', 'dupla'], ['bom', 'duelo'], ['ruim', 'duelo'], ['dedos', 'dupla'], ['ruim', null]]) {
-  const chart = JSON.parse(fs.readFileSync(new URL(f, dir))), diff = how === 'dedos' ? int(4) : how === 'auto' ? 3 : int(4), off = rnd() < 0.3 ? int(400) - 200 : 0, col = 3 + LANES.indexOf(lanes);
-  const touch = how === 'dedos' ? { split: rnd() < 0.7, easy: true } : null;
+let games = 0, moons = 0, lost = 0, most = 0, sizes = 0, sent = 0;
+const HOUSE = '../../../shared/charts/na-gruta-do-rei-da-montanha.json';      // as de teste quase não têm lugar para lua no toque
+for (const f of [...fs.readdirSync(dir), HOUSE]) for (const lanes of LANES) for (const [how, mode] of [['auto', 'dupla'], ['bom', 'duelo'], ['ruim', 'duelo'], ['dedos', 'dupla'], ['ruim', null]]) {
+  const chart = JSON.parse(fs.readFileSync(new URL(f, dir))), diff = how === 'dedos' ? f === HOUSE ? 2 + int(2) : int(4) : how === 'auto' ? 3 : int(4), off = rnd() < 0.3 ? int(400) - 200 : 0, col = 3 + LANES.indexOf(lanes);
+  const touch = how === 'dedos' ? { split: f === HOUSE || rnd() < 0.7, easy: true, moons: f === HOUSE || rnd() < 0.8 } : null;
   if (touch) for (const n of chart.notes[diff]) if (rnd() < 0.12 && lanes > 2) n[col] = (1 << Math.min(lanes, 3 + int(3))) - 1;
   if (!chart.notes[diff].length) continue;
   // A sala: a conta do servidor, com quem joga caindo de vez em quando e quem assiste chegando em horas diferentes
@@ -81,26 +83,27 @@ for (const f of fs.readdirSync(dir)) for (const lanes of LANES) for (const [how,
       s.f.step(s.play, t - off - WAIT);
     }
   };
-  const shift = off ? { ...chart, notes: chart.notes.map(d => d.map(n => [n[0] + off, ...n.slice(1)])) } : chart;      // quem toca com outra gravação tem as notas deslocadas
+  const shift = off ? { ...chart, beats: chart.beats.map(t => t + off), notes: chart.notes.map(d => d.map(n => [n[0] + off, ...n.slice(1)])) } : chart;      // quem toca com outra gravação tem as notas deslocadas
   const { p, tape, steps } = perform(shift, { diff, lanes, mode, how, touch, off, hurts: mode === 'duelo' ? 0.0015 : 0 }, net);
   down = 0; tape.back(true, log.next);
   let t = p.now;
   for (let turn = 0; turn < 40 && (!turn || log.next < tape.count); turn++) for (const m of tape.end(p)) log.add(JSON.parse(JSON.stringify(m)), t);
-  assert.strictEqual(log.next, tape.count, 'sobrou evento'); assert.deepStrictEqual(log.l, tape.l); assert.strictEqual(log.k, touch ? 1 | touch.split << 1 | 4 : 0);
+  assert.strictEqual(log.next, tape.count, 'sobrou evento'); assert.deepStrictEqual(log.l, tape.l); assert.strictEqual(log.k, touch ? 1 | touch.split << 1 | 4 | touch.moons << 3 : 0);
   for (let i = 0; i < 400; i++) watchers(t += 30);
   assert.strictEqual(seats.length, 3);
   if (off) for (const n of p.notes) if (n.end) n.end = n.end.map(v => v - off);
   for (const s of seats) { const q = s.f.sum(t); assert.deepStrictEqual([q.score, q.combo], [p.score, p.combo], 'só o placar'); }
   for (const s of seats) same(p, s.play, `${f} ${lanes} ${how} ${mode} desde ${Math.round(s.since)}`);
-  games++; most = Math.max(most, tape.count);
+  games++; moons += p.notes.filter(n => n.moon && n.st === 1).length; most = Math.max(most, tape.count);
   // para o Java: grava os mesmos eventos a partir dos mesmos apertos (sem sorteio) e refaz a partida igual
   if (games % 4 === 0 || touch) {
     const r = new Play(chart, diff, lanes, { mode, touch }), feedAll = new Feed(), want = [];
     feedAll.push(0, tape.l);
     for (let t = -200; t < p.notes.at(-1).ms + 3000; t += 170 + int(90)) { feedAll.step(r, t); want.push([t, ...look(r)]); }
-    out.tapes.push({ notes: chart.notes[diff].map(n => [n[0], n[1], n[2], n[col]]), diff, lanes, mode, touch, off, log: tape.l, want, steps: mode === 'duelo' || how === 'auto' ? null : steps });
+    out.tapes.push({ notes: chart.notes[diff].map(n => [n[0], n[1], n[2], n[col]]), beats: chart.beats, bars: chart.bars, diff, lanes, mode, touch, off, log: tape.l, want, steps: mode === 'duelo' || how === 'auto' ? null : steps });
   }
 }
+assert(moons > 5, `só ${moons} luas dadas no toque`);
 assert(sizes < 2048, `lote de ${sizes} bytes não cabe`);
 
 /* o que a sala recusa: tipo, tamanho, ordem e número impossível; e a mesma resposta no Java */
@@ -108,7 +111,7 @@ const good = [[-50, ROCK, 500], [1000, HIT, 0], [1200, 1, 1], [1200, 5, 3], [150
 const cases = [
   [{ n: 0, k: 0, e: good }, 2000, 1], [{ n: 0, k: 0, e: good }, 2000, 0], [{ n: 5, k: 3, e: [...good.slice(15), 1700, HIT, 4] }, 2000, 1], [{ n: 20, k: 0, e: [1800, HIT, 5] }, 2000, -1],
   ...[null, 'x', [], [1, 2], [1800, HIT], [1800, HIT, 0], [1800, 1, 4], [1800, HIT, 10], [1800, HIT, 5, 1800, 1, 5], [1500, HIT, 5], [9000, HIT, 5], [1800, 14, 0], [1800, -1, 0], [1800, 5, 5], [1800, 4, 7], [1800, SCORE, 9e9], [1800, ROCK, 1001], [1800, 8, 3], [1800, 6, 1], [1800, HIT, 1.5], [1800, HIT, '5'], [1800, HURT, 24], [1800.5, HIT, 5], [1800, SOFT, 10], Array(LOT * 3 + 3).fill(1800)].map(e => [{ n: 8, k: 0, e }, 2000, 0]),
-  [{ n: 8, k: 8, e: [1800, HIT, 5] }, 2000, 0], [{ n: '8', k: 0, e: [1800, HIT, 5] }, 2000, 0], [{ n: 8, e: [1800, HIT, 5] }, 2000, 0],
+  [{ n: 8, k: 16, e: [1800, HIT, 5] }, 2000, 0], [{ n: '8', k: 0, e: [1800, HIT, 5] }, 2000, 0], [{ n: 8, e: [1800, HIT, 5] }, 2000, 0],
 ];
 for (const [i, [m, now, want]] of cases.entries()) {        // cada um numa sala nova, já com os três primeiros
   const l = new Log({ score: 1e6, notes: 10 }, 5), all = i > 2 ? cases.slice(0, 3).concat([cases[i]]) : cases.slice(0, i + 1);
@@ -127,4 +130,4 @@ assert.strictEqual(new Feed().push(1, [0, 0, 0]), false);
 }
 Math.random = real;
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(out));
-console.log(`  ok   plateia: ${games} partidas refeitas nota por nota, até ${most} eventos em lotes de até ${sizes} bytes, com ${lost} quedas; ${cases.length} lotes conferidos`);
+console.log(`  ok   plateia: ${games} partidas refeitas nota por nota, até ${most} eventos em lotes de até ${sizes} bytes, com ${lost} quedas e ${moons} luas no toque; ${cases.length} lotes conferidos`);

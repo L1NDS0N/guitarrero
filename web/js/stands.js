@@ -143,7 +143,7 @@ export class Stands {
     const { r, chart, plays, used } = this.run, k = r.k[i];
     if (plays[i] && used[i] === k) return plays[i];
     used[i] = k; r.feeds[i].i = 0;
-    return plays[i] = new Play(this.has.song.own ? chart : partChart(chart, r.players[i].part), r.players[i].diff, r.lanes, { mode: r.mode, touch: k & 1 && { split: !!(k & 2), easy: !!(k & 4) }, on: (ev, x) => {
+    return plays[i] = new Play(this.has.song.own ? chart : partChart(chart, r.players[i].part), r.players[i].diff, r.lanes, { mode: r.mode, touch: k & 1 && { split: !!(k & 2), easy: !!(k & 4), moons: !!(k & 8) }, on: (ev, x) => {
       if (i !== this.eye || this.run.now - plays[i].now > FRESH) return;      // da outra pessoa, ou de antes de eu chegar
       if (ev === 'miss') snd.miss(); else if (ev === 'hit') snd.unduck(); else if (ev === 'star') snd.star();
       else if (ev === 'msg') say(x, performance.now()); else if (ev === 'phrase') say(phrase(x), performance.now());

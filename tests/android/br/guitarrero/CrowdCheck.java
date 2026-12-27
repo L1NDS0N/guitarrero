@@ -17,7 +17,18 @@ final class CrowdCheck {
         JSONArray a = o.getJSONArray("notes");
         Rules.Note[] notes = new Rules.Note[a.length()];
         for (int i = 0; i < notes.length; i++) { JSONArray n = a.getJSONArray(i); notes[i] = new Rules.Note(n.getInt(0), n.getInt(1), n.getInt(2), n.getInt(3)); }
-        if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"));
+        if (!o.isNull("touch")) {
+            JSONObject t = o.getJSONObject("touch");
+            Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), t.getBoolean("split"), t.getBoolean("easy"));
+            if (t.getBoolean("split") && t.getBoolean("moons") && o.getInt("diff") > 1) {
+                JSONArray b = o.getJSONArray("beats"), r = o.getJSONArray("bars");
+                int[] beats = new int[b.length()];
+                boolean[] bar = new boolean[beats.length];
+                for (int i = 0; i < beats.length; i++) beats[i] = b.getInt(i);
+                for (int i = 0; i < r.length(); i++) bar[r.getInt(i)] = true;
+                Moons.orbit(notes, beats, bar, o.getInt("lanes"));
+            }
+        }
         return new Rules(notes, o.getInt("diff"), o.getInt("lanes"), false, o.isNull("mode") ? null : o.getString("mode"), QUIET);
     }
     /** O que se vê na tela, em números: look() de tests/tape_test.mjs. */
@@ -50,9 +61,10 @@ final class CrowdCheck {
             if (o.isNull("steps")) continue;
             int off = o.getInt("off");                      // e quem toca aqui anota os mesmos eventos
             for (int i = 0; off != 0 && i < o.getJSONArray("notes").length(); i++) { JSONArray n = o.getJSONArray("notes").getJSONArray(i); n.put(0, n.getInt(0) + off); }
+            for (int i = 0; off != 0 && i < o.getJSONArray("beats").length(); i++) o.getJSONArray("beats").put(i, o.getJSONArray("beats").getInt(i) + off);
             Rules q = rules(o);
             JSONObject th = o.optJSONObject("touch");
-            q.tape = new Tape(off, th != null, th != null && th.getBoolean("split"), th != null && th.getBoolean("easy"));
+            q.tape = new Tape(off, th != null, th != null && th.getBoolean("split"), th != null && th.getBoolean("easy"), th != null && th.getBoolean("moons"));
             q.now = 0;
             JSONArray steps = o.getJSONArray("steps");
             for (int i = 0; i < steps.length(); i++) {

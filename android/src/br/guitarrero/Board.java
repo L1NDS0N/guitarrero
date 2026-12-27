@@ -75,15 +75,16 @@ final class Board {
         a.quad(cx + x0 / za, yAt(za), cx + x1 / za, yAt(za), cx + x1 / zb, yAt(zb), cx + x0 / zb, yAt(zb), color);
     }
 
-    /** Seta de arrastar: dir 1 para o meio, 2 para cima (Thumbs). */
-    private static String head(int dir, int side) { return dir == Thumbs.UP ? "ARROW_U" : side == 1 ? "ARROW_L" : "ARROW_R"; }
+    /** Seta de arrastar, na direção de Thumbs: a de cima e a de baixo são o mesmo desenho, virado. */
+    private static String head(int dir, int side) { return Thumbs.dy(dir) != 0 ? "ARROW_U" : Thumbs.dx(dir, side) < 0 ? "ARROW_L" : "ARROW_R"; }
     private void arrow(float x, float y, float r, int dir, int side, float al) {
-        if (dir == Thumbs.UP) a.turn("ARROW_U", x, y, r * 2, r, -90, 0, (int) (255 * al)); else a.spr(head(dir, side), x - r, y - r / 2, r * 2, r, (int) (255 * al));
+        int vy = Thumbs.dy(dir);
+        if (vy != 0) a.turn("ARROW_U", x, y, r * 2, r, vy * 90, 0, (int) (255 * al)); else a.spr(head(dir, side), x - r, y - r / 2, r * 2, r, (int) (255 * al));
     }
     /** Seta com a luz da fogueira em volta, fazendo o gesto. near: já dá para ver faísca e fumaça. */
     private void point(float x, float y, float r, int dir, int side, double now, boolean blue, boolean still, boolean near, float al) {
-        boolean up = dir == Thumbs.UP;
-        ember.aim(up ? "HALO_U" : "HALO_R", x, y, r, up ? 0 : side == 1 ? -1 : 1, up ? -1 : 0, now, blue, still, near, al);
+        int vx = Thumbs.dx(dir, side), vy = Thumbs.dy(dir);
+        ember.aim(vy != 0 ? "HALO_U" : "HALO_R", x, y, r, vx, vy, now, blue, still, near, al);
         arrow(x + ember.ox, y + ember.oy, r, dir, side, al);
     }
     /** Pino em pé na mesa: (x, y) é o centro da base. */
@@ -93,7 +94,7 @@ final class Board {
     /** Uma das setas em fila, correndo para onde o dedo deve ir. */
     private void row(float x, float y, float r, float far, int dir, int s, double phase, boolean blue) {
         float k = (float) (phase - Math.floor(phase));
-        point(x + (dir == Thumbs.UP ? 0 : (s == 1 ? -1 : 1) * k * far), y - (dir == Thumbs.UP ? k * far : 0), r, dir, s, 0, blue, true, false, Math.min(1, 1.7f * (float) Math.sin(Math.PI * k)));
+        point(x + Thumbs.dx(dir, s) * k * far, y + Thumbs.dy(dir) * k * far, r, dir, s, 0, blue, true, false, Math.min(1, 1.7f * (float) Math.sin(Math.PI * k)));
     }
 
     /** Pinos arrastados: o que valeu sai na direção da seta, com rastro; o que escapou tomba, e a seta se parte. */
@@ -102,7 +103,8 @@ final class Board {
         for (Rules.Gone g : p.gone) {
             int s = Thumbs.side(g.l, n);
             float k = (float) (now - g.t) / (g.ok ? 480 : 640), x = cx + (g.l - (n - 1) / 2f) * lw;
-            float vx = g.dir == Thumbs.UP ? 0 : s == 1 ? -1 : 1, vy = g.dir == Thumbs.UP ? -1 : -0.16f;
+            int tall = Thumbs.dy(g.dir);
+            float vx = Thumbs.dx(g.dir, s), vy = tall != 0 ? tall : -0.16f;
             if (k < 0 || k >= 1) continue;
             if (g.ok) {
                 float d = go(k);
@@ -120,7 +122,7 @@ final class Board {
                 float al = (float) Math.pow(1 - k, 0.8);
                 for (int j = 0; j < 5; j++) { float q = j * 1.9f + g.l; a.circle(x + (float) Math.cos(q) * (14 + 30 * k), SY - 8 - k * 26 + (float) Math.sin(q) * 10, 8 + 14 * k, Art.alpha(0x80748a, al * 0.16f)); }      // poeira
                 a.turn("TARGET" + pick[g.l], x - vx * 26 * k, SY - 12 + 74 * k * k, w * 0.94f, w * 0.7f, (vx == 0 ? 1 : vx) * -86 * k, 0, (int) (255 * al));
-                for (int h = -1; h < 2; h += 2) a.turn(head(g.dir, s), x + (vy == -1 ? 0 : h * 8) + h * 22 * k, SY - 34 - (vy == -1 ? h * 8 : 0) - 26 * k + 96 * k * k, w * 0.62f, w * 0.31f, (vy == -1 ? -90 : 0) + h * 109 * k, h, (int) (255 * al));
+                for (int h = -1; h < 2; h += 2) a.turn(head(g.dir, s), x + (tall != 0 ? 0 : h * 8) + h * 22 * k, SY - 34 - (tall != 0 ? h * 8 : 0) - 26 * k + 96 * k * k, w * 0.62f, w * 0.31f, tall * 90 + h * 109 * k, h, (int) (255 * al));
             }
         }
     }
@@ -214,11 +216,12 @@ final class Board {
                 if (moon > 0) moonView.note(moon, x, y, w, now, col, p.spOn, al);
                 else pin(p.spOn ? hopo ? "HOPO_SP" : "GEM_SP" + pick[l] : (sp ? "STARGEM" : hopo ? "HOPO" : "GEM") + pick[l], x, y, w, dead ? 0.35f : al);
                 int s = Thumbs.side(l, n);
-                if (!dead && o.pull != null && o.pull[s] != 0) point(x, y - w * (o.pull[s] == Thumbs.UP ? 0.66f : 0.56f), w * 0.31f, o.pull[s], s, now, p.spOn, still, z < 3, al);
+                if (!dead && o.pull != null && o.pull[s] != 0) point(x, y - w * (Thumbs.dy(o.pull[s]) != 0 ? 0.66f : 0.56f), w * 0.31f, o.pull[s], s, now, p.spOn, still, z < 3, al);
             }
         }
         for (int l = 0; l < n; l++) {                       // na mão: arraste agora
-            int s = Thumbs.side(l, n), dir = p.armed == null || (p.armed.mask >> l & 1) == 0 ? 0 : p.armed.pull[s];
+            int s = Thumbs.side(l, n), dir = p.armed == null || p.armed.pull == null || (p.armed.mask >> l & 1) == 0 ? 0 : p.armed.pull[s];
+            if (p.armed != null && p.armed.moon > 0 && (p.armed.mask >> l & 1) != 0) ember.fire(cx + (l - (n - 1) / 2f) * lw, SY - 26, lw * PIN * 0.72f, now, p.spOn, still, 1, 4);      // a lua na mão
             if (dir == 0) continue;
             float x = cx + (l - (n - 1) / 2f) * lw, w = lw * PIN;
             pin(p.spOn ? "HOPO_SP" : "HOPO" + pick[l], x, SY - 5, w, 1);
@@ -291,8 +294,9 @@ final class Board {
             if (on) a.glow(b[0], b[1], r * 1.5f, COLOR[k], 0.5f);
             int s = Thumbs.side(l, p.lanes);
             Rules.Note o = p.armed;
-            for (int i = p.first; o == null && i < Math.min(p.notes.length, p.first + 3); i++) if (p.notes[i].pull != null && p.notes[i].st == 0 && p.notes[i].ms - now < 700) o = p.notes[i];
-            if (o != null && (o.mask >> l & 1) != 0 && o.pull[s] != 0) for (int j = 0; j < 2; j++) row(b[0], b[1], b[2] * 0.72f, b[2] * 0.7f, o.pull[s], s, now / 420 + j / 2.0, p.spOn);      // aqui e para lá
+            for (int i = p.first; o == null && i < Math.min(p.notes.length, p.first + 3); i++) if ((p.notes[i].pull != null || p.notes[i].moon > 0) && p.notes[i].st == 0 && p.notes[i].ms - now < 700) o = p.notes[i];
+            if (o != null && o.moon > 0 && (o.mask >> l & 1) != 0 && moons != null) moonView.around(moons, o, b[0], b[1], b[2], now, p.spOn);
+            if (o != null && o.pull != null && (o.mask >> l & 1) != 0 && o.pull[s] != 0) for (int j = 0; j < 2; j++) row(b[0], b[1], b[2] * 0.72f, b[2] * 0.7f, o.pull[s], s, now / 420 + j / 2.0, p.spOn);      // aqui e para lá
         }
     }
 

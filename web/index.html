@@ -52,7 +52,8 @@
       </div>
     </div>
   </section>
-  <div class="quadro retrato"><img src="assets/turma.webp" width="620" height="806" alt="A turma toda em volta da fogueira: o cantor de violão, sanfona, zabumba, triângulo, baixo, a cantora, a vó, o menino, o Saci e o Lobisomem."></div>
+  <div class="quadro retrato"><img src="assets/turma.webp" width="620" height="806" alt="A turma toda em volta da fogueira: o cantor de violão, sanfona, zabumba, triângulo, baixo, a cantora, a vó, o menino, o Saci e o Lobisomem.">
+    <button type="button" id="com-mao" class="abrir-mao" data-in="musicas" hidden></button></div>
   <footer data-in="menu" hidden><span class="tecla">Enter: entrar</span><span class="tecla">Setas: escolher</span><button type="button" id="abrir-rom" aria-haspopup="dialog">Baixar para PS1 e Android</button></footer>
   <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
@@ -65,7 +66,7 @@
   <h2 id="carga-nome"></h2>
   <progress id="carga" max="1" value="0" aria-label="Baixando a música"></progress>
   <p id="carga-erro" role="alert" hidden></p>
-  <button type="button" id="cancelar" data-foco>Voltar</button>
+  <div class="botoes"><button type="button" id="cancelar" data-foco>Voltar</button><button type="button" id="sem-mao" hidden>Tocar sem a mão</button></div>
 </section>
 
 <section id="editor" data-in="editor" aria-label="Editor de notas" hidden></section>
@@ -252,11 +253,17 @@
 <dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
   <h2 id="opcoes-titulo">Opções</h2>
   <div id="opcoes-lista"></div>
+  <button type="button" class="abrir-mao" aria-haspopup="dialog" hidden></button>
   <button type="button" id="abrir-nuvem" aria-haspopup="dialog" hidden></button>
   <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button>
   <button type="button" id="abrir-afinar" aria-haspopup="dialog" hidden>Afinar a voz (teste)</button>
   <button type="button" id="rever"></button>
   <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
+</dialog>
+
+<dialog id="mao" class="papel" aria-labelledby="mao-titulo">
+  <h2 id="mao-titulo">Tocar com a mão</h2>
+  <div id="mao-tela"></div>
 </dialog>
 
 <dialog id="nuvem" class="papel" aria-labelledby="nuvem-titulo">

@@ -72,6 +72,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Yard.load(bytes(asset("cena.bin")), where);
             String server = new org.json.JSONObject(Library.text(asset("server.json"))).optString("url"), test = getIntent().getStringExtra("servidor");
             if (test != null && test.matches("http://(127\\.0\\.0\\.1|10\\.0\\.2\\.2):\\d+")) server = test;       // só servidor local, para testes
+            String files = getIntent().getStringExtra("arquivos");       // teste: o leitor de mãos deste commit, que ainda não está no site; a soma é conferida do mesmo jeito
+            if (files != null && files.matches("https://raw\\.githubusercontent\\.com/L1NDS0N/guitarrero/[0-9a-f]{40}/web/assets/")) Nets.sites = new String[] {files};
             game = new Game(art, new Library(this), sound, this, server, new Phrases(Library.text(asset("phrases.json"))));
         } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
         motion = new DeviceMotion(this, game.tilt);
@@ -120,7 +122,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override protected void onStop() { super.onStop(); if (midiOff != null) midiOff.run(); midiOff = null; }      // fora do jogo, o instrumento fica livre para os outros
     private DeviceMotion motion;
     @Override public void motion(boolean on) { motion.listen(on); }
-    @Override protected void onPause() { super.onPause(); motion.listen(false); if (micTo == null) game.pause(); sound.ambience(false); }
+    @Override protected void onPause() { super.onPause(); motion.listen(false); if (micTo == null) { game.pause(); game.hand.close(); } sound.ambience(false); }
     @Override protected void onDestroy() { super.onDestroy(); stopLoop(); game.close(); sound.release(); }
     @Override public void onWindowFocusChanged(boolean on) {
         super.onWindowFocusChanged(on);
@@ -153,6 +155,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!a || !b) return;                               // muda de tamanho e volta aqui
         touchScale = s;
         padX = (sw - vw * s) / 2; padY = (sh - 360 * s) / 2;
+        if (page != null) page.place();
         final float ox = padX / s, oy = padY / s;
         running = true;
         loop = new Thread(() -> draw(gpu, ds, us, ox, oy, vw), "desenho");
@@ -314,6 +317,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return what != Volume.PASS;
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (game.hand.adjusting && page != null) return page.key(e) || super.dispatchKeyEvent(e);
         if (loudness(e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN)) return true;
         if (e.getKeyCode() >= KeyEvent.KEYCODE_A && e.getKeyCode() <= KeyEvent.KEYCODE_SPACE) game.cue.hand = Cue.KEYS; else if (KeyEvent.isGamepadButton(e.getKeyCode())) game.cue.hand = Cue.PAD;
         Pads.Pad p = mapped(e.getDevice());
@@ -345,7 +349,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     /** Gatilhos e direcional que chegam como eixo, e não como botão. */
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        if (game.hand.adjusting || (e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
         game.cue.hand = Cue.PAD;
         Pads.Pad p = mapped(e.getDevice());
         for (int i = 0; i < axisNow.length; i++) axisNow[i] = e.getAxisValue(Pads.AXES[i]);
@@ -486,10 +490,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public Talk.Wire wire(Talk t) { return new WebVoice(this, both, t, this::mic); }
     private static final int MIC = 8;
     private WebVoice.Answer micTo;                          // quem espera a resposta; a janela do Android tira o foco, mas não é sair da sala
-    private void mic(WebVoice.Answer to) {
-        if (WebVoice.allowed(this) || !WebVoice.asks()) { to.got(WebVoice.allowed(this)); return; }
-        micTo = to;
-        requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, MIC);
+    private String micFor;                                  // o que se pediu: microfone ou câmera
+    private void mic(WebVoice.Answer to) { permit(android.Manifest.permission.RECORD_AUDIO, to); }
+    void permit(String what, WebVoice.Answer to) {
+        if (WebVoice.allowed(this, what) || !WebVoice.asks()) { to.got(WebVoice.allowed(this, what)); return; }
+        micTo = to; micFor = what;
+        requestPermissions(new String[] {what}, MIC);
     }
     /** O da tela de afinar a voz; o da sala é o de cima. */
     @Override public Mic mic() { return DeviceMic.has(this) ? new DeviceMic(this, this::mic) : null; }
@@ -497,8 +503,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (code != MIC || micTo == null) return;
         WebVoice.Answer to = micTo;
         micTo = null;
-        to.got(WebVoice.allowed(this));
+        to.got(WebVoice.allowed(this, micFor));
     }
+
+    /* ---------------------------------------------- tocar com a mão */
+
+    /** Antes do Android 7 o WebView do sistema costuma ser velho demais para isto. */
+    @Override public boolean camera() { return Build.VERSION.SDK_INT >= 24 && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY); }
+    private volatile WebHand page;
+    @Override public Hand.Wire hand(Hand h) { return page = new WebHand(this, both, h); }
+    /** Um pedaço da tela virtual, em pixels da tela. */
+    int[] pixels(float x, float y, float w, float h) { return new int[] {Math.round(x * touchScale + padX), Math.round(y * touchScale + padY), Math.round(w * touchScale), Math.round(h * touchScale)}; }
 
     @Override public Studio.Decoder decoder() {
         return new Studio.Decoder() {

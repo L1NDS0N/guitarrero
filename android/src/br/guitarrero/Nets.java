@@ -11,26 +11,28 @@ import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
-/** As redes que separam os instrumentos (web/assets/ouvido): uns 6 MB cada, baixadas uma vez só e guardadas depois de conferidas. */
+/** O que é grande demais para o APK, baixado uma vez só e guardado depois de conferido: as redes que separam os instrumentos (web/assets/ouvido) e o leitor de mãos (web/assets/mao). */
 final class Nets {
-    static String[] sites = {"https://play-guitarrero.vercel.app/assets/ouvido/", "https://raw.githubusercontent.com/L1NDS0N/guitarrero/main/web/assets/ouvido/"};
+    static String[] sites = {"https://play-guitarrero.vercel.app/assets/", "https://raw.githubusercontent.com/L1NDS0N/guitarrero/main/web/assets/"};
     private Nets() { }
 
-    /** A rede, do aparelho ou da internet. Quem lê até o fim deixa o arquivo guardado, se a soma bater. */
-    static InputStream open(File dir, String name, long size, String sum) throws IOException {
+    /** O arquivo, do aparelho ou da internet: "voz" é ouvido/voz.net; com barra, o nome é o próprio endereço. Quem lê até o fim o deixa guardado; se a soma não bate, a leitura falha. */
+    static InputStream open(File dir, String what, long size, String sum) throws IOException {
+        String path = what.indexOf('/') < 0 ? "ouvido/" + what + ".net" : what, name = what.substring(what.lastIndexOf('/') + 1);
         File have = new File(dir, name + "." + sum.substring(0, 12));
         if (have.length() == size) return new FileInputStream(have);
         dir.mkdirs();
         File[] old = dir.listFiles();                       // de uma versão anterior, ou pela metade
         if (old != null) for (File f : old) if (f.getName().startsWith(name + ".")) f.delete();
         IOException why = null;
-        for (String s : sites) try {
-            HttpURLConnection h = (HttpURLConnection) new URL(s + name + ".net").openConnection();
+        for (int i = 0; i < 3 * sites.length; i++) try {     // três voltas: site ocupado (503) costuma voltar logo
+            if (i > 0 && i % sites.length == 0) Thread.sleep(1000L * i / sites.length);
+            HttpURLConnection h = (HttpURLConnection) new URL(sites[i % sites.length] + path).openConnection();
             h.setConnectTimeout(15000); h.setReadTimeout(30000);
             h.setRequestProperty("User-Agent", "rhythm-game/1.0");         // o padrão diria o modelo do aparelho
             if (h.getResponseCode() != 200) { h.disconnect(); throw new IOException("HTTP " + h.getResponseCode()); }
             return new Kept(h, have, size, sum);
-        } catch (IOException e) { why = e; }
+        } catch (IOException e) { why = e; } catch (InterruptedException e) { break; }
         throw why == null ? new IOException("sem endereço") : why;
     }
 
@@ -51,20 +53,21 @@ final class Nets {
         @Override public int read() throws IOException { byte[] b = new byte[1]; return read(b, 0, 1) < 0 ? -1 : b[0] & 255; }
         @Override public int read(byte[] b, int at, int len) throws IOException {
             int n = super.read(b, at, len);
+            if (n < 0 && all < size) { drop(); throw new IOException("veio pela metade"); }
             if (n > 0) {
                 md.update(b, at, n);
                 if ((all += n) > size) { drop(); throw new IOException("maior que o combinado"); }
                 if (out != null) try { out.write(b, at, n); } catch (IOException e) { drop(); }
             }
-            if (all == size && out != null) keep();
+            if (n > 0 && all == size) check();
             return n;
         }
-        private void keep() {
-            try { out.close(); } catch (IOException e) { drop(); return; }
-            out = null;
+        private void check() throws IOException {
             StringBuilder s = new StringBuilder();
             for (byte x : md.digest()) s.append(String.format("%02x", x));
-            if (!s.toString().equals(sum) || !part.renameTo(to)) part.delete();
+            if (!s.toString().equals(sum)) { drop(); throw new IOException("a soma não bate"); }
+            if (out != null) try { out.close(); if (!part.renameTo(to)) part.delete(); } catch (IOException e) { drop(); }
+            out = null;
         }
         private void drop() { if (out != null) try { out.close(); } catch (IOException e) { /* já perdido */ } out = null; part.delete(); }
         @Override public boolean markSupported() { return false; }

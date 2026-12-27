@@ -143,9 +143,13 @@ final class TiltCheck {
         p.step(16);
         p.tap(300, 87 + 33 * p.g.optionsLine() + 15);
         must(p.g.screen == Game.Screen.OPTIONS, "opções: " + p.g.screen);
-        for (int want : new int[] {3, 0, 1, 2}) { p.tap(200, 7 + 52 + 6 * 35 + 16); must(p.g.tilt.sense == want && ("" + want).equals(p.prefs.get("shake")), "sacudir em Opções: " + p.g.tilt.sense); }
+        p.tap(504, 7 + 52 + 5 * 41 + 18);                       // Salas e gestos
+        for (int want : new int[] {3, 0, 1, 2}) { p.tap(504, 7 + 52 + 18); must(p.g.tilt.sense == want && ("" + want).equals(p.prefs.get("shake")), "sacudir em Opções: " + p.g.tilt.sense); }
         p.step(16); p.shot("gestos-opcoes");
-        p.join(); p.step(16); p.shot("gestos-opcoes-cheia");      // com sala à vista, mais o botão "Nas salas"
-        must(p.g.tilt.sense == 2, "sacudir no mesmo lugar");
+        p.join(); p.step(16); p.shot("gestos-opcoes-cheia");      // com sala à vista, voz e músicas vêm antes
+        p.tap(504, 7 + 52 + 18); must("0".equals(p.prefs.get("vroom")), "voz nas salas: " + p.prefs);
+        p.tap(230, 7 + 52 + 41 + 18); must("1".equals(p.prefs.get("take")), "sempre receber: " + p.prefs);
+        p.tap(504, 7 + 52 + 41 + 18); must(p.g.tilt.sense == 3, "sacudir na segunda linha");
+        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.OPTIONS, "voltar à primeira folha"); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU, "e ao menu");
     }
 }

@@ -71,7 +71,7 @@ assert.deepStrictEqual(DATA, ['guitarrero', 'guitarreroConta', 'guitarrero-marca
 assert.strictEqual(kept({ guitarrero: '{}', 'letra:a': 'é', outro: 'x'.repeat(99) }), 12 + 7 + 2);
 // As opções de fábrica são as do jogo: opção nova que não estiver nem em BASE nem aqui para o teste
 const main = fs.readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8'), voice = fs.readFileSync(new URL('../web/js/voice.js', import.meta.url), 'utf8');
-const NOT = ['best', 'name', 'nick', 'pic', 'intro', 'tips', 'order', 'inst'], fresh = Function('matchMedia', 'saved', `return {${/^const opt = \{(.*)\};/m.exec(main)[1]}}`)(matchMedia, {});
+const NOT = ['best', 'name', 'nick', 'pic', 'intro', 'tips', 'order', 'inst', 'hand', 'handFix'], fresh = Function('matchMedia', 'saved', `return {${/^const opt = \{(.*)\};/m.exec(main)[1]}}`)(matchMedia, {});
 for (const [, k, v] of voice.matchAll(/opt\.(\w+) \?\?= ([^;]+);/g)) fresh[k] = Function(`return ${v}`)();
 fresh.shake = (await import('../web/js/tilt.js')).NORMAL;     // motion.js
 for (const k of NOT) delete fresh[k];

@@ -32,6 +32,7 @@ import { phrase, rate, setPhrases } from './phrases.js';
 import * as perfil from './perfil.js';
 import { Intro } from './intro.js';
 import { Tips } from './tips.js';
+import { Maos, drawHands, able as sees } from './maos.js';
 import { Vida } from './vida.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
@@ -49,7 +50,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, take: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, take: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
@@ -58,6 +59,7 @@ const motion = new Motion(input, opt, store, touch);      // sacudir quebra a ga
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
 let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
+let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
 let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let records = null;                                         // marcas de cada música, minhas e da turma, e o ranking
 let net = null, room = null, match = null, mate = null, ghost = null, voice = null, block = null, stands = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
@@ -83,13 +85,14 @@ const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab)
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const other = s => (s.part && s.part !== 'guitarra' ? `.${s.part}` : '');
 const mapOf = s => (s.rev || other(s) ? `${s.id}~${s.rev ?? 0}${other(s)}` : s.id);       // música do estúdio com notas refeitas, ou de outro instrumento: outro mapa, outro recorde
-const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2`;
+const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2${byHand ? '/mao' : ''}`;       // com a mão, recorde à parte
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
-const bestAt = k => opt.best[`${k}/2`] ?? (opt.best[k] && { ...opt.best[k], score: 0 }), bestOf = s => bestAt(oldKey(s));
+const bestAt = k => opt.best[`${k}/2`] ?? (opt.best[k] && { ...opt.best[k], score: 0 }), bestOf = s => byHand ? opt.best[bestKey(s)] : bestAt(oldKey(s));
 
 const tabs = () => [{ id: 'todas', name: 'Todas' }, ...cat.categories];
 
 function drawList() {
+  byHand = opt.hand && !!maos && !room;
   $('#lista').replaceChildren(...songs().map(s => {
     const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), d = document.createElement('small');
     b.type = 'button'; b.className = 'linha'; b.dataset.id = s.id; b.setAttribute('aria-current', s === sel);
@@ -179,7 +182,7 @@ function walk(dx, dy) {
     if (id) $(`[data-id="${id}"]`)?.focus({ preventScroll: true });
   } else (now?.id === 'abrir-quintal' || i < 0 && dx < 0 ? list[0] : dx > 0 ? $('#abrir-vida') : $('#abrir-quintal')).focus();     // o rosto fica no canto, à direita; o quintal, à esquerda
 }
-function back() { if (screen === 'musicas') show('menu'); }
+function back() { if (screen === 'musicas') { maos?.close(); show('menu'); } }
 const onMenu = () => (screen === 'menu' || screen === 'musicas') && !document.querySelector('dialog[open]');
 addEventListener('keydown', e => {
   if (!onMenu() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -203,8 +206,22 @@ function choices(box, names, key, after) {
 
 async function begin() {
   if (!sel?.notes[opt.diff] || loading) return;
+  byHand = opt.hand && !!maos && !auto;
   await load(sel);
-  if (chart && screen === 'carregando' && !loading && $('#carga-erro').hidden) restart(FULL);
+  if (chart && screen === 'carregando' && !loading && $('#carga-erro').hidden) aim(() => restart(FULL));
+}
+/** Com a mão, só começa com a câmera lendo; se ela não abre, diz por quê e oferece tocar sem ela. */
+async function aim(go) {
+  if (!byHand) return go();
+  if (!maos.live) { show('carregando'); $('#carga-nome').textContent = sel.title; $('#carga-erro').hidden = $('#sem-mao').hidden = true; $('#carga').removeAttribute('value'); }
+  const tick = setInterval(() => { $('#carga-nome').textContent = maos.say.textContent || sel.title; if (maos.bar.position >= 0) $('#carga').value = maos.bar.value; }, 200), ok = await maos.ready();
+  clearInterval(tick);
+  if (!byHand || !['carregando', 'pausa', 'fim'].includes(screen)) return;
+  if (ok) return go();
+  if (maos.waiting === null) return;                        // desistiu
+  show('carregando'); $('#carga').value = 0;
+  $('#carga-erro').hidden = $('#sem-mao').hidden = false; $('#carga-erro').textContent = maos.say.textContent;
+  $('#sem-mao').onclick = () => { byHand = false; $('#sem-mao').hidden = true; go(); };
 }
 
 // Baixa notas e áudio; devolve true quando a música está pronta
@@ -217,7 +234,7 @@ async function load(song) {
   show('carregando');
   $('#carga-nome').textContent = song.title;
   $('#carga').value = 0;
-  $('#carga-erro').hidden = true;
+  $('#carga-erro').hidden = $('#sem-mao').hidden = true;
   try {
     await snd.wake();
     const [ch] = song.own ? await openOwn(song) : await Promise.all([
@@ -289,7 +306,9 @@ let trial = null;                                           // teste do editor: 
 function restart(how = AGAIN) {
   skipped = ending = null;
   const lanes = match?.lanes ?? opt.lanes;
-  play = new Play(chart, match?.diff ?? trial?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: touch && { split: opt.split, easy: opt.pulls, moons: !input.stick }, on: (ev, x) => {
+  if (match || trial) byHand = false;
+  air = byHand ? maos.play(lanes) : null;
+  play = new Play(chart, match?.diff ?? trial?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: byHand ? { split: true, air: true } : touch && { split: opt.split, easy: opt.pulls, moons: !input.stick }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.star();
@@ -318,12 +337,12 @@ function restart(how = AGAIN) {
 }
 
 let pausedAt = 0;
-function pause() {
+function pause(why) {
   if (screen !== 'jogo' || match || ending) return;
   feel.stop();
   pausedAt = Math.max(0, snd.position());
   snd.stop();
-  $('#pausa-frase').textContent = phrase('pause');
+  $('#pausa-frase').textContent = why ?? phrase('pause');
   wrong = null;
   fixing = Math.max(0, chordAt(chart.chords ?? [], pausedAt));
   $('#acerto').open = false;
@@ -361,12 +380,9 @@ function setupFix() {
   more.onchange = () => { if (more.value) fix(more.value); };
 }
 function resume() {
-  input.reset(opt.lanes);
-  entry = entryOf(NONE, 0, 0, 0);
-  snd.start(pausedAt);
-  show('jogo');
+  aim(() => { if (byHand) air = maos.play(play.lanes); input.reset(opt.lanes); entry = entryOf(NONE, 0, 0, 0); snd.start(pausedAt); show('jogo'); });
 }
-function toMenu(name) { if (trial) return endTrial('Teste parado.'); snd.stop(); play = null; snd.ambience(true); drawList(); show(name === 'menu' ? name : 'musicas'); }
+function toMenu(name) { if (trial) return endTrial('Teste parado.'); if (maos) maos.air = air = null; if (name === 'menu') maos?.close(); snd.stop(); play = null; snd.ambience(true); drawList(); show(name === 'menu' ? name : 'musicas'); }
 
 /** Acabou a música: a cortina fecha (depressa, se perdeu) e vem o resultado. Na sala o resultado não espera. */
 function close(failed) {
@@ -393,7 +409,7 @@ function finish(failed) {
   if (!failed && ranked() && begun === (asked(tune).part ?? '')) net.send({ t: 'score', name: opt.name, ...result(failed) });
   const k = bestKey(tune), old = bestOf(tune), record = !failed && !auto && play.score > (old?.score ?? 0);
   const done = play;
-  if (!auto) records.solo(tune, chart, done, old).then(t => { if (screen === 'fim' && play === done) $('#fim-festa').textContent = t; }).catch(e => console.warn('marcas:', e.message));
+  if (!auto && !byHand) records.solo(tune, chart, done, old).then(t => { if (screen === 'fim' && play === done) $('#fim-festa').textContent = t; }).catch(e => console.warn('marcas:', e.message));
   if (record) { opt.best[k] = { score: play.score, stars: Math.max(play.stars, old?.stars ?? 0), pct: play.pct }; store(); }
   $('#fim-titulo').textContent = failed ? phrase('over') : rate(play.pct);
   $('#fim-estrelas').textContent = failed ? '' : '★'.repeat(play.stars) + '☆'.repeat(5 - play.stars);
@@ -456,6 +472,7 @@ function menuPad() {
 
 function frame(t) {
   requestAnimationFrame(frame);
+  if (!maos?.live || maos.shown || screen === 'jogo') idle = t; else if (t - idle > 60000) maos.close();      // ninguém está tocando: solta a câmera
   if (screen === 'editor') {                                 // cobre a tela toda: o quintal descansa
     if (document.querySelector('dialog[open]')) menuPad(); else editor.pad(input.pads().down);
     return editor.frame();
@@ -481,7 +498,8 @@ function frame(t) {
       if (match) skipped = now; else snd.start(Math.max(0, OPENS - entry.pre), entry.pre - OPENS);
       return;
     }
-    play.step(now, held, down, swipes);
+    const hit = air?.read(performance.now()), heard = air ? now - air.lag : now;      // com a mão, as regras correm um pouco atrás do som: ver air.js
+    if (hit) play.step(heard, hit.held, hit.down); else play.step(now, held, down, swipes);
     if (motion.tilt.take() || cmds.includes('star')) play.star();
     moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
     play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
@@ -497,17 +515,18 @@ function frame(t) {
       drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
-      drawHud(c, play, now, len, touch ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
-      if (st.words) drawCue(c, play, motion.by, now, shown.still);
+      drawHud(c, play, now, len, touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
+      if (st.words && !byHand) drawCue(c, play, motion.by, now, shown.still);
       const n = countAt(entry, now);
       if (n) drawCount(c, n, now, entry);
     }
     if (st.plaza) drawPlaza(c, st, touch, shown.bar);
     if (st.dark) drawDark(c, st.dark);
+    if (air && st.plaza < 1) handFrame();
     if (match) netFrame(t, cmds.includes('pause'));
     if (screen !== 'jogo') return;
     if (play.failed) close(true);
-    else if (now >= Math.min(len - 300, trial?.end ?? Infinity)) close(false);
+    else if (heard >= Math.min(len - 300, trial?.end ?? Infinity)) close(false);
     else if (cmds.includes('pause') || cmds.includes('blur')) pause();
   } else if (screen === 'intro' && intro.training) {
     drawYard(c, t, { beat: intro.lesson.now / cat.texts.train.beat, mult: 2, star: false });
@@ -534,7 +553,7 @@ function drawEnd(t) {
 
 /* ------------------------------------------------ on-line */
 
-const ranked = () => net?.open && opt.name && !sel?.own && (!auto || local);
+const ranked = () => net?.open && opt.name && !byHand && !sel?.own && (!auto || local);
 const result = failed => ({ score: play.score, hits: play.hits, misses: play.misses, best: play.best, failed });
 const node = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 function warn(text) { $('#online-aviso').textContent = $('#salas-aviso').textContent = $('#sala-aviso').textContent = text; }
@@ -1187,6 +1206,31 @@ async function openRom() {
   }
 }
 
+/* ------------------------------------------------ tocar com a mão */
+
+function drawHandButtons() { document.querySelectorAll('.abrir-mao').forEach(b => { b.hidden = b.id && screen !== 'musicas'; b.textContent = opt.hand ? 'Mão: ligada' : 'Tocar com a mão'; b.setAttribute('aria-pressed', opt.hand); }); }
+function setupHand() {
+  if (!sees()) return $('#com-mao').remove();
+  const box = $('#mao');
+  maos = new Maos($('#mao-tela'), {
+    save: (on, fix) => { opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
+    close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
+  }, { fix: opt.handFix });
+  box.onclose = () => { if (maos.shown) maos.leave(); if (!opt.hand || screen !== 'musicas') maos.close(); };
+  document.querySelectorAll('.abrir-mao').forEach(b => { b.onclick = () => { $('#opcoes').close(); box.showModal(); maos.open(opt.lanes); if (opt.hand) maos.start(); }; });
+  drawHandButtons();
+}
+const small = document.createElement('canvas'); small.width = 300; small.height = 168;
+let drawn = 0, idle = 0;
+/** O quadrinho com a mão, entre o medalhão e a botija, fora da esteira. */
+function handFrame() {
+  const x = 6 - side(), y = 129, w = 150, h = 84;
+  if (drawn !== maos.camera.last) { drawn = maos.camera.last; drawHands(small.getContext('2d'), 300, 168, maos.camera, maos.hands, 0.75); }
+  c.fillStyle = '#2a1510'; c.fillRect(x - 2.5, y - 2.5, w + 5, h + 5);
+  c.fillStyle = '#ba8648'; c.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
+  c.drawImage(small, x, y, w, h);
+}
+
 /* ------------------------------------------------ início */
 
 /** A apresentação só aparece sozinha para quem nunca jogou: com recorde ou música própria, a pessoa já conhece o jogo. */
@@ -1223,13 +1267,14 @@ function setup() {
   $('#abrir-musicas').onclick = () => show('musicas');
   $('#voltar-menu').onclick = back;
   $('#tocar').onclick = begin;
-  $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else show(stands?.code ? 'plateia' : 'musicas'); };
+  $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (loading) loading.abort(); else if (stands?.code) show('plateia'); else { maos?.close(); drawList(); show('musicas'); } };
   $('#voltar').onclick = resume;
   setupOptions();
   if (motion.able) $('#opcoes-lista').append(motion.row());
   setupRecords();
+  setupHand();
   $('#botao-pausa').onclick = () => { if (match) input.cmds.push('pause'); else pause(); };
-  document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => { if (sel && !match && mapOf(sel) !== mapOf(tune)) begin(); else restart(); }; });
+  document.querySelectorAll('.recomecar').forEach(b => { b.onclick = () => { if (sel && !match && mapOf(sel) !== mapOf(tune)) begin(); else aim(restart); }; });
   document.querySelectorAll('.sair').forEach(b => { b.onclick = toMenu; });
   $('#abrir-rom').onclick = openRom;
   $('#fechar-rom').onclick = () => $('#rom').close();
@@ -1240,7 +1285,7 @@ function setup() {
   label();
   addEventListener('keydown', e => { if (e.code === 'Escape' && screen === 'pausa' && !e.repeat && !document.querySelector('dialog[open]')) resume(); });
   addEventListener('pointerdown', () => snd.wake().then(() => onMenu() && snd.ambience(true)), { once: true });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); maos?.close(); } });
 }
 
 try {
@@ -1272,4 +1317,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, crowd, get stands() { return stands; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, crowd, get stands() { return stands; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, sharpness, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get intro() { return intro; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get moons() { return moons; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

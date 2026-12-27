@@ -1,5 +1,8 @@
 // Web Audio: a música é o relógio da partida; os efeitos ficam prontos na memória.
+import { BLUE, PLAY, peak, room, soft, unpack } from './lift.js';
+
 let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, missNode = null, other = false, open = null, isOpen = false;
+let lift = null;                                            // a faixa do instrumento, somada por cima da música: { buf, lag, bus, gain, node }
 
 export async function wake() {
   if (!ctx) {
@@ -72,6 +75,7 @@ function opener() {
 export function wide(on) {
   if (!ctx || on === isOpen) return;
   isOpen = on;
+  lift?.gain.gain.setTargetAtTime(on ? BLUE : PLAY, ctx.currentTime, on ? 0.12 : 0.3);
   if (on) {
     open ??= opener();
     clearTimeout(open.off);
@@ -88,10 +92,21 @@ export function ambience(on) {
   if (!on && amb) { amb.s.stop(); amb = null; }
 }
 
-// Música do estúdio: arquivo da pessoa, com o silêncio da largada feito na hora
-export async function loadFile(blob, lead) {
+// Música do estúdio: arquivo da pessoa, com o silêncio da largada feito na hora. own: a faixa do instrumento, { blob, lag }, se houver
+export async function loadFile(blob, lead, own = null) {
+  lift = null;
   buf = await ctx.decodeAudioData(await blob.arrayBuffer());
   silence = lead;
+  if (own) try { lift = mixer(await unpack(own.blob, ctx), own.lag); } catch (e) { console.warn(`faixa: ${e.message}`); }      // sem ela, toca como sempre
+}
+// As duas entram em bus, já no volume que cabe; o que ainda passar do teto dobra em vez de ser cortado. A curva vai até o dobro do teto
+let curve = null;
+function mixer(own, lag) {
+  const bus = ctx.createGain(), bend = ctx.createWaveShaper(), gain = ctx.createGain(), top = Math.max(...Array.from({ length: buf.numberOfChannels }, (_, c) => peak(buf.getChannelData(c))));
+  bus.gain.value = room(top, peak(own.getChannelData(0))) / 2;
+  bend.curve = curve ??= Float32Array.from({ length: 4001 }, (_, i) => soft((i - 2000) / 1000));
+  gain.connect(bus).connect(bend).connect(duck);
+  return { buf: own, lag, bus, gain, node: null };
 }
 
 // Baixa e decodifica uma música, avisando o progresso (0 a 1)
@@ -100,6 +115,7 @@ export async function load(url, onProgress, signal) {
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const total = +r.headers.get('content-length') || 0, parts = [];
   let got = 0;
+  lift = null;
   for (const rd = r.body.getReader(); ;) {
     const { done, value } = await rd.read();
     if (done) break;
@@ -118,16 +134,24 @@ export function start(at = 0, delay = 0, speed = 1) {           // delay em ms: 
   node = ctx.createBufferSource();
   node.buffer = buf;
   node.playbackRate.value = rate = speed;
-  node.connect(duck);
+  node.connect(lift?.bus ?? duck);
   duck.gain.cancelScheduledValues(0);
   duck.gain.value = 1;
   startAt = ctx.currentTime + Math.max(0.08, delay / 1000);
   offset = at;
-  node.start(startAt + Math.max(0, silence - at) / 1000 / rate, Math.max(0, at - silence) / 1000);
+  const when = startAt + Math.max(0, silence - at) / 1000 / rate, from = Math.max(0, at - silence) / 1000;
+  node.start(when, from);
+  if (!lift) return;
+  lift.node = ctx.createBufferSource();                     // na mesma amostra que a música, no mesmo relógio
+  lift.node.buffer = lift.buf; lift.node.playbackRate.value = rate;
+  lift.gain.gain.cancelScheduledValues(0); lift.gain.gain.value = PLAY;
+  lift.node.connect(lift.gain);
+  lift.node.start(when + Math.max(0, -from - lift.lag) / rate, Math.max(0, from + lift.lag));
 }
 export function stop() {
   wide(false);
   try { goNode?.s.stop(); } catch { /* já tinha acabado */ } goNode = null;   // "de novo" ou sair antes do grito: ele não vem atrás
+  if (lift?.node) { try { lift.node.stop(); } catch { /* idem */ } lift.node.disconnect(); lift.node = null; }
   if (node) { node.onended = null; try { node.stop(); } catch { /* ainda não tinha começado */ } node.disconnect(); node = null; }
 }
 /** Atraso da caixa de som, em ms. */

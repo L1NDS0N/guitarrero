@@ -75,7 +75,7 @@ robo na-gruta-do-rei-da-montanha 4 14
 # Estúdio: uma música do APK entra como arquivo da pessoa, passa pelo decodificador do aparelho e é tocada
 MARCA=.
 # Do Android 8 em diante, com internet, os instrumentos são separados no próprio aparelho: no emulador demora, e conta como falha se cair no jeito antigo
-rede=$(sed -nE 's/.*"(https:\/\/raw[^"]*)".*/\1/p' android/src/br/guitarrero/Nets.java)guitarra.net; separa=1; limite=60
+rede=$(sed -nE 's/.*"(https:\/\/raw[^"]*)".*/\1/p' android/src/br/guitarrero/Nets.java)ouvido/guitarra.net; separa=1; limite=60
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 26 ] && { limite=480; curl -sfIL -m 20 --retry 4 --retry-all-errors -o /dev/null "$rede" && separa=2; }
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 painel() { if [ "$sdk" -ge 24 ]; then adb shell cmd statusbar "$1" >/dev/null; else adb shell service call statusbar "$([ "$1" = collapse ] && echo 2 || echo 1)" >/dev/null; fi; sleep 2; }
@@ -106,7 +106,7 @@ if espera '^ESTUDIO ' $limite; then
   echo "       converteu em $((SECONDS - ini)) s"; log | grep -a '^OUVIDO\|^ouvido' | sed 's/^/       /'
   read -r _ id facil _ _ expert ms gen < <(log | grep '^ESTUDIO ' | tail -1)
   [ "$expert" -ge 260 ] && [ "$expert" -le 330 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 70000 ] && [ "$ms" -le 78000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
-  [ "$gen" -ge $separa ] && ok "estúdio: $([ "$gen" = 2 ] && echo "instrumentos separados no aparelho" || echo "banda toda junta")" || no "estúdio: caiu no gerador antigo"
+  [ "$gen" -ge $separa ] && ok "estúdio: $([ "$gen" -ge 2 ] && echo "instrumentos separados no aparelho" || echo "banda toda junta")" || no "estúdio: caiu no gerador antigo"
   if [ $separa = 2 ]; then                                  # a faixa do instrumento foi guardada e encaixada; adiante, Parar, e fechar o jogo no meio
     fx=$(adb logcat -d -v raw -s System.out:I System.err:W | tr -d '\r' | grep -a 'Guitarrero: faixa' | tail -1); echo "       $fx"
     echo "$fx" | grep -qE 'faixa guitarra, [0-9]{6} bytes, desvio -?[0-9.]+ ms' && ok "instrumento mais alto: faixa guardada em Opus" || no "a faixa do instrumento não foi guardada"

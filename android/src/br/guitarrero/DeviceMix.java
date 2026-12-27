@@ -70,7 +70,7 @@ final class DeviceMix {
                 if (n < 0) { t.stop(); break; }             // o que já foi escrito ainda toca até o fim
                 if (n == 0) { Thread.sleep(4); continue; }
                 int got = t.write(buf, 0, n * 2);
-                if (got < 0) { Log.w("Guitarrero", "misturador: a saída caiu, " + got); break; }
+                if (got < 0) { Log.w("Guitarrero", "misturador: a saída caiu, " + got); if (written > 0) start(position()); break; }      // trocou de caixa de som: outra saída, do mesmo lugar
                 synchronized (this) { if (track == t) written += got / 2; }
             }
             synchronized (this) { if (track == t) over = true; }

@@ -90,7 +90,7 @@ async function opus(pcm) {
   const packets = [], total = Math.floor(pcm.length * UP / DOWN), CHUNK = FULL / 2;
   let skip = 312, bad = null;
   const enc = new AudioEncoder({
-    output: (c, meta) => { const d = meta?.decoderConfig?.description; if (d) skip = new DataView(d.buffer ?? d, d.byteOffset ?? 0).getUint16(10, true); const b = new Uint8Array(c.byteLength); c.copyTo(b); packets.push(b); if (c.duration && c.duration !== 20000) bad = new Error(`pacote de ${c.duration} us`); },
+    output: (c, meta) => { const d = meta?.decoderConfig?.description; if (d) skip = new DataView(d.buffer ?? d, d.byteOffset ?? 0).getUint16(10, true); const b = new Uint8Array(c.byteLength); c.copyTo(b); packets.push(b); if (c.duration && Math.round(c.duration / 1000) !== 20) bad = new Error(`pacote de ${c.duration} us`); },
     error: e => { bad = e; },
   });
   try {

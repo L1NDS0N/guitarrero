@@ -1933,7 +1933,7 @@ const cases = {
     const p = await open(''), got = await p.evaluate(async () => {
       const RATE = 22050, SECONDS = 8, L = await import('/js/lift.js');
       let seed = 9, low = 0;
-      const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff * 2 - 1, hiss = () => Float32Array.from({ length: RATE * SECONDS }, () => (low += (rnd() - low) * 0.35) * 0.5);
+      const rnd = () => (seed = Math.imul(seed, 1103515245) + 12345 | 0) / 2 ** 31, hiss = () => Float32Array.from({ length: RATE * SECONDS }, () => (low += (rnd() - low) * 0.1) * 0.8);
       const stem = hiss(), other = hiss(), song = stem.map((v, i) => v + other[i] * 0.6), out = {};
       const wav = d => { const b = new DataView(new ArrayBuffer(44 + d.length * 2)), t = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); t(0, 'RIFF'); b.setUint32(4, 36 + d.length * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, RATE, true); b.setUint32(28, RATE * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, 'data'); b.setUint32(40, d.length * 2, true); d.forEach((v, i) => b.setInt16(44 + i * 2, Math.round(v * 32767), true)); return new Blob([b]); };
       const Real = window.AudioContext;

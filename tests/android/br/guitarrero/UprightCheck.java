@@ -11,7 +11,7 @@ import java.util.Map;
 /** Tocar direto nos pinos, com a tela deitada, e o aparelho em pé (#110). */
 final class UprightCheck {
     private static void must(boolean ok, String what) { Check.must(ok, what); }
-    private static Phone phone(float vw, float vh, Map<String, String> prefs) throws Exception {
+    static Phone phone(float vw, float vh, Map<String, String> prefs) throws Exception {
         Check.high = vh;
         try { Phone p = new Phone(vw, prefs, null, true); p.step(16); return p; } finally { Check.high = 360; }
     }
@@ -96,7 +96,7 @@ final class UprightCheck {
             if (k == 4) { p.step(30); p.shot(vh > vw ? "em-pe-arrastar" : "pinos-arrastar"); }
             for (int l = 0; l < 5; l++) if (n.pull != null && (n.mask >> l & 1) != 0) {
                 int s = Thumbs.side(l, 5), d = n.pull[s];
-                p.g.touch(l, p.g.board.pads[l][0] + (d == Thumbs.IN ? s == 0 ? 60 : -60 : 0), p.g.board.pads[l][1] - (d == Thumbs.UP ? 60 : 0), 1);
+                p.g.touch(l, p.g.board.pads[l][0] + (d == Thumbs.IN ? s == 0 ? 60 : -60 : d == Thumbs.OUT ? s == 0 ? -60 : 60 : 0), p.g.board.pads[l][1] - (d == Thumbs.UP ? 60 : d == Thumbs.DOWN ? -60 : 0), 1);
             }
             p.step(16);
             for (int l = 0; l < 5; l++) p.g.touch(l, 0, 0, 2);

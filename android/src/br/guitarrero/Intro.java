@@ -31,7 +31,7 @@ final class Intro {
             JSONArray l = step().optJSONArray("notes");
             Rules.Note[] n = new Rules.Note[l.length()];
             for (int i = 0; i < n.length; i++) n[i] = new Rules.Note(l.optJSONArray(i).optInt(0), l.optJSONArray(i).optInt(1), 0, l.optJSONArray(i).optInt(2));
-            if (mode.equals("touch")) Thumbs.fit(n, LANES, 0, true, false);
+            if (mode.equals("touch")) Thumbs.fit(n, LANES, 0, true, false, false);
             int beat = train.optInt("beat");
             chart = new Library.Chart();
             chart.beats = new int[n[n.length - 1].ms / beat + 12];

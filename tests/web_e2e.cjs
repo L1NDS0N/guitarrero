@@ -381,6 +381,7 @@ const cases = {
   },
   async luas() {                                            // controle de manche: meia-lua com meio giro, a que passa não custa nada, e para cima no giro não é Star Power
     (await import('./moons_test.mjs')).check();
+    (await import('./thumbs_test.mjs')).check();
     const p = await open('', { before: q => q.addInitScript(() => {
       window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
       const lying = { ...pad, axes: [0, 0, 0, 0], buttons: pad.buttons.map(() => ({ pressed: false, value: 0 })) };
@@ -476,13 +477,15 @@ const cases = {
       return j;
     }; });
     const fingers = p => p.evaluate(async () => {           // um dedo por pino, na hora de cada nota; só os de arrastar andam
-      const [view, art, { sideOf }] = await Promise.all(['view', 'art', 'thumbs'].map(f => import(`./js/${f}.js`))), cv = document.querySelector('#jogo'), did = new Set();
+      const [view, art, { sideOf, toward }] = await Promise.all(['view', 'art', 'thumbs'].map(f => import(`./js/${f}.js`))), cv = document.querySelector('#jogo'), did = new Set();
       const u = () => Math.min(innerWidth / art.W, innerHeight / art.H), at = (l, n) => [innerWidth / 2 + (view.laneX(l, n) - art.W / 2) * u(), innerHeight / 2 + ((art.tall() ? art.H - 158 : 300) - art.H / 2) * u()];
       const ev = (t, id, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true }));
       let id = 10;
       const f = () => { requestAnimationFrame(f); const p = guitarrero.play; if (guitarrero.screen !== 'jogo' || window.halt) return; for (const n of p.notes) if (!did.has(n) && guitarrero.now() >= n.ms - 25) { did.add(n); if (guitarrero.now() > n.ms + 80) continue;
         for (let l = 0; l < p.lanes; l++) if (n.mask >> l & 1) { const k = id++, [x, y] = at(l, p.lanes), s = sideOf(l, p.lanes), d = n.pull?.[s]; ev('pointerdown', k, x, y);
-          if (d) setTimeout(() => ev('pointermove', k, x + (d === 1 ? s ? -40 : 40 : 0), y - (d === 2 ? 40 : 0)), 50); setTimeout(() => ev('pointerup', k, x, y), d ? 250 : n.sus + 60); } } };
+          if (d) setTimeout(() => ev('pointermove', k, x + toward(d, s)[0] * 40, y + toward(d, s)[1] * 40), 50);
+          if (n.moon) for (let j = 1; j <= 14; j++) setTimeout(() => ev('pointermove', k, x + Math.sin(j / 2) * 40, y - Math.cos(j / 2) * 40), j * 40);       // a lua: a volta em torno do pino
+          setTimeout(() => ev('pointerup', k, x, y), n.moon ? 700 : d ? 250 : n.sus + 60); } } };
       f();
     });
     const phone = (width, height) => open('', { viewport: { width, height }, hasTouch: true, isMobile: true, before: lean }), said = [];
@@ -536,7 +539,7 @@ const cases = {
       await p.waitForFunction(t => guitarrero.now() >= t - 40, ms, { polling: 5 });
       await send('touchStart', pts);
       if (!i) await shot(p, 'arrastar');
-      for (const d of i < 6 ? [15, 40] : [4, 9]) await send('touchMove', pts.map(([x, y], s) => [x + (pull[s] === 1 ? s ? -d : d : 0), y - (pull[s] === 2 ? d : 0)]));
+      for (const d of i < 6 ? [15, 40] : [4, 9]) await send('touchMove', pts.map(([x, y], s) => [x + (pull[s] === 1 ? d : pull[s] === 3 ? -d : 0) * (s ? -1 : 1), y + (pull[s] === 4 ? d : pull[s] === 2 ? -d : 0)]));
       await send('touchEnd', []);
       await p.waitForFunction(t => guitarrero.play.notes.find(n => n.ms === t).st % 3, ms);
       got.push(await p.evaluate(t => { const n = guitarrero.play.notes.find(n => n.ms === t); return [n.worth, n.st]; }, ms));
@@ -545,6 +548,37 @@ const cases = {
     assert.deepStrictEqual(got.splice(6).map(g => g[1]), [2, 2]);
     assert(got.filter(g => g[1] === 1).length >= 5, JSON.stringify(got));       // uma pode escapar numa máquina ocupada
     return [p, `${got.length} combinações de 3 a 5 notas com dois dedos`];
+  },
+  async 'luas no toque'() {                                 // o dedo aperta e dá a volta no botão; quem só aperta perde a nota
+    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    await begin(p, 'Xote da Lua Cheia', 'Difícil', 4);
+    const kinds = await p.evaluate(() => {
+      const g = guitarrero, cv = document.querySelector('#jogo'), did = new Set(), k = Math.min(innerWidth / 640, innerHeight / 360), list = g.moons.list;
+      const ev = (t, id, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      window.kept = [];
+      const f = () => {
+        if (g.screen !== 'jogo') return;
+        g.play.rock = 500;                                  // só as luas são tocadas: a fogueira não pode apagar
+        list.forEach((m, i) => {
+          if (did.has(i) || g.now() < m.n.ms - 10) return;
+          did.add(i);
+          const l = Math.log2(m.n.mask), x = innerWidth / 2 + (l - 1.5) * 66 * k, y = 325, id = 50 + i, t0 = performance.now(), all = (m.kind === 2 ? 330 : 160) * Math.PI / 180;
+          ev('pointerdown', id, x, y);
+          const go = () => { const q = Math.min(1, (performance.now() - t0) / 500); if (i !== 1) ev('pointermove', id, x + Math.sin(all * q) * 34, y - 34 + 34 * (1 - Math.cos(all * q))); if (q < 1) requestAnimationFrame(go); else setTimeout(() => ev('pointerup', id, x, y), 700); };
+          requestAnimationFrame(go);
+        });
+        requestAnimationFrame(f);
+      };
+      f();
+      return list.map(m => m.kind);
+    });
+    assert(kinds.length === 3 && kinds[0] === 2, `luas da música: ${kinds}`);
+    await p.waitForFunction(() => { const m = guitarrero.moons; return m.next && m.next.n.ms - guitarrero.now() < 350; }, null, { timeout: 60000 });
+    assert.match(await p.evaluate(() => guitarrero.saying), /passe o dedo em volta/); await shot(p, 'lua-toque-vem');
+    await p.waitForFunction(() => guitarrero.moons.hand && guitarrero.moons.part > 0.4, null, { polling: 5 }); await shot(p, 'lua-toque');
+    await p.waitForFunction(() => guitarrero.moons.i === 3, null, { timeout: 60000 });
+    assert.deepStrictEqual(await p.evaluate(() => guitarrero.moons.list.map(m => m.n.st)), [1, 2, 1], 'a volta vale, e só apertar perde a nota');
+    return [p, 'volta inteira e meia volta valem; só apertar perde a nota'];
   },
   async dupla() {                                           // duas janelas na mesma sala, com queda de conexão no meio
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]);

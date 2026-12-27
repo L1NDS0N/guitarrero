@@ -25,7 +25,7 @@ final class MoonsCheck {
             chart.notes = c.getJSONArray("notes");
             Rules.Note[] notes = chart.notes(diff, lanes);
             Rules p = new Rules(notes, diff, lanes, false, null, new Quiet());
-            Moons m = new Moons(notes, beats, bar);
+            Moons m = new Moons(notes, beats, bar, lanes);
             JSONArray list = new JSONArray();
             for (Moons.Moon x : m.list) list.put(new JSONArray(new int[] {x.n.ms, x.kind}));
             must(list.toString().equals(o.getJSONArray("list").toString()), "luas escolhidas em " + o.getString("song") + ": " + list + " x " + o.getJSONArray("list"));
@@ -43,6 +43,45 @@ final class MoonsCheck {
             won += m.count;
         }
         System.out.println("  ok   luas: escolhas iguais às da web em " + all.length() + " roteiros, com " + won + " giros certos");
+    }
+    /** No toque: uma música inteira com dois polegares, dando a volta em torno do botão; quem não dá, ou dá só metade da cheia, perde a nota. */
+    static void thumb() throws Exception {
+        for (int c = 0; c < 6; c++) {                        // bad 0: tudo certo; 1: só aperta; 2: meia volta na cheia; 3: solta no meio; 4 e 5: nos pinos, deitado e em pé, certo
+            int bad = c > 3 ? 0 : c;
+            Check.Phone p = c < 4 ? new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4")), null, bad == 0) : UprightCheck.phone(c == 4 ? 800 : 440, c == 4 ? 360 : 978, new HashMap<>(Map.of("diff", "2", "lanes", "4", "pins", "1")));
+            p.step(16);
+            p.g.open("na-gruta-do-rei-da-montanha", 2, 4, 1);
+            p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+            Rules r = p.g.rules;
+            Moons m = p.g.board.moons;
+            must(m.touch && m.list.size() == 3 && m.list.get(0).kind == Moons.FULL, "luas no toque: " + m.list.size());
+            float[][] pads = p.g.board.pads;
+            double[][] hold = new double[4][];              // por pista: quando soltar, começo e tamanho da volta
+            int next = 0, shots = 0;
+            while (p.g.screen == Game.Screen.PLAY && (bad == 0 || m.list.get(0).n.st % 3 == 0)) {
+                for (; next < r.notes.length && r.notes[next].ms <= p.snd.pos; next++) {
+                    Rules.Note n = r.notes[next];
+                    double at = p.snd.pos, turn = n.moon == 0 || bad == 1 ? 0 : n.moon == Moons.FULL && bad != 2 ? 330 : 150, time = n.moon == Moons.FULL ? 650 : 420;
+                    for (int l = 0; l < 4; l++) if ((n.mask >> l & 1) != 0) {
+                        if (hold[l] != null) p.g.touch(l, 0, 0, 2);
+                        p.g.touch(l, pads[l][0], pads[l][1], 0);
+                        int side = Thumbs.side(l, 4), to = n.pull == null ? 0 : n.pull[side];      // as setas do caminho
+                        for (int d = 12; to != 0 && d <= 36; d += 12) p.g.touch(l, pads[l][0] + Thumbs.dx(to, side) * d, pads[l][1] + Thumbs.dy(to) * d, 1);
+                        hold[l] = new double[] {at + (n.moon == 0 ? Math.max(60, n.sus - 60) : bad == 3 ? time / 3 : Math.max(time + 60, n.sus - 60)), at, turn, time};
+                    }
+                }
+                for (int l = 0; l < 4; l++) if (hold[l] != null) {
+                    double k = Math.min(1, (p.snd.pos - hold[l][1]) / hold[l][3]);
+                    if (hold[l][0] <= p.snd.pos) { p.g.touch(l, 0, 0, 2); hold[l] = null; }
+                    else if (hold[l][2] > 0) { double a = Math.toRadians(-90 + hold[l][2] * k * (l < 2 ? 1 : -1)); p.g.touch(l, pads[l][0] + (float) Math.cos(a) * 38, pads[l][1] + (float) Math.sin(a) * 38, 1); }
+                }
+                if (bad == 0 && m.next() != null && p.snd.pos > m.next().n.ms - 300 + shots * 350 && shots < 3) { p.shot((c == 5 ? "em-pe-lua-" : c == 4 ? "pinos-lua-" : "lua-toque-") + shots); shots++; }
+                p.step(16);
+            }
+            if (bad == 0) must(m.count == 3 && r.misses == 0 && r.hits == r.notes.length, "luas com o polegar: " + m.count + " de 3, " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
+            else must(m.list.get(0).n.st == 2 && r.misses == 1, "sem a volta a nota tinha de se perder, caso " + bad + ": " + m.list.get(0).n.st + ", " + r.misses);
+        }
+        System.out.println("  ok   luas no toque: três voltas com o polegar numa música inteira; sem a volta, a nota se perde");
     }
     private static final class Quiet implements Rules.Events {
         public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String k) { } public void cast(String p) { }

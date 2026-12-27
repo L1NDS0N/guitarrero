@@ -39,6 +39,8 @@ final class Game implements Rules.Events {
         default void copy(String s) { }                             // área de transferência
         String install(File apk);                                   // null: o Android assumiu
         void browse(String url);
+        default void begin(Job j) { }                               // um trabalho demorado começou: com o jogo fora da tela, ele continua e aparece numa notificação
+        default void end(Job j, String title, String text) { }      // acabou, e o que avisar se a pessoa não estiver vendo; title null: ela mandou parar
         default android.graphics.Bitmap picture(File f, long at, int bytes) { return null; }      // a capa que está dentro do arquivo
     }
 
@@ -649,6 +651,7 @@ final class Game implements Rules.Events {
         midi.tick(t);
         network(t);
         if (stale) reload();
+        if (visiting != null) visit();
         hand.step(t, byHand && screen == Screen.PLAY && endAt == 0, screen == Screen.LOADING, !match && (hand.on || byHand) && AIM.contains(screen));
         Runnable r;
         synchronized (this) { r = ready; if (!byHand || hand.air != null || screen != Screen.LOADING) ready = null; else r = null; }
@@ -899,6 +902,18 @@ final class Game implements Rules.Events {
         person.badge(vw - 164, 9, 150);                     // por último, para o número dos outros botões não mudar
     }
     private void online(String mode) { wish = mode; notice = ""; screen = Screen.ONLINE; focus = -1; tips.offer(wifi() ? "wifi" : "letras"); }
+    private volatile String visiting;                       // tela pedida pelo toque numa notificação
+    void visit(String to) { visiting = to; }
+    private void visit() {
+        String[] to = visiting.split(" ");
+        visiting = null;
+        if (room != null || match || screen == Screen.LOADING || screen == Screen.PLAY || screen == Screen.PAUSE || screen == Screen.END || screen == Screen.INTRO || screen == Screen.TRAIN) return;       // não larga o que a pessoa fazia
+        if (to[0].equals("versao")) { openAbout(); return; }
+        if (!to[0].matches("estudio|notas|instrumento")) return;
+        openStudio();
+        for (Studio.Item x : studio.list()) if (to.length > 1 && x.id.equals(to[1])) { mine = x; if (to[0].equals("notas")) redo.of = x; else parts.of = x; }
+        page = Math.max(0, studio.list().indexOf(mine)) / 5;
+    }
     private void openStudio() { kill = null; redo.of = null; screen = Screen.STUDIO; focus = -1; queue(() -> { try { if (studio.fill()) stale = true; } catch (IOException e) { host.log("ERRO etiquetas " + e); } }); if (heard) tips.offer("acorde"); }
 
     private List<Library.Song> shown() {
@@ -1075,11 +1090,19 @@ final class Game implements Rules.Events {
     private void openAbout() { screen = Screen.ABOUT; focus = -1; }
     private void update() {
         Update.said = null;
+        final Job job = new Job("versao") {
+            String title() { return "Versão " + up.version; }
+            String text() { return up.stop ? "Parando..." : "Baixando: " + Math.round(up.progress * 100) + "%"; }
+            float done() { return up.progress; }
+            void stop() { up.stop = true; }
+        };
         later(() -> {
+            host.begin(job);
             File f = new File(lib.files.cache(), "guitarrero.apk");
-            if (!up.download(f)) return;
-            String bad = host.install(f);
-            if (bad != null) up.status = bad;
+            boolean here = up.download(f);
+            String bad = here ? host.install(f) : up.status;
+            if (here && bad != null) up.status = bad;
+            host.end(job, bad == null || !here && up.stop ? null : "A atualização não deu certo", bad);       // se deu, quem fala é o Android (Installed)
         });
     }
     private void drawAbout() {
@@ -1118,6 +1141,16 @@ final class Game implements Rules.Events {
     private final java.util.concurrent.ExecutorService work = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "estudio"); t.setDaemon(true); return t; });
     private volatile int waiting, good, whole;              // whole: feitas com a banda toda junta, por falta do separador
     private final StringBuffer bad = new StringBuffer();
+    private volatile String hearing = "", doing = "", fresh = "";      // a música da vez, o que se faz com ela e a última que ficou pronta
+    private volatile float heardTo;
+    private volatile boolean halt;                          // a pessoa mandou parar a fila inteira, na notificação
+    private final Job listen = new Job("estudio") {
+        String title() { return hearing; }
+        String text() { return halt ? "Parando..." : doing + ": " + Math.round(heardTo * 100) + "%" + left(); }
+        float done() { return heardTo; }
+        void stop() { halt = true; }
+    };
+    private String left() { int n = waiting - 1; return n < 1 ? "" : n == 1 ? ", falta 1" : ", faltam " + n; }
 
     private void reload() {
         if (screen != Screen.MENU && screen != Screen.SONGS && screen != Screen.STUDIO && screen != Screen.INTRO) return;       // a partida usa a música antiga até acabar
@@ -1138,27 +1171,33 @@ final class Game implements Rules.Events {
         if (title == null || title.trim().isEmpty()) n[0] = t[Tags.TITLE];
         if (n[1].isEmpty() || artist == null || artist.trim().isEmpty()) n[1] = t[Tags.ARTIST];
         String src = file + "|" + (copy == null ? 0 : copy.length()), to = host.load("aba", Studio.TAB);
-        synchronized (this) { if (waiting++ == 0) { good = whole = 0; bad.setLength(0); } }
+        synchronized (this) { if (waiting++ == 0) { good = whole = 0; bad.setLength(0); halt = false; hearing = n[0]; doing = "Escutando"; heardTo = 0; host.begin(listen); } }
         studio.busy = true;
         work.execute(() -> {
             Studio.Item in = null;
             int said = bad.length();
+            hearing = n[0]; doing = "Escutando"; heardTo = 0;
             try {
+                if (halt) { if (copy != null) copy.delete(); throw new Transcriber.Refused("cancelada"); }
                 if (copy == null) throw new Transcriber.Refused("não deu para ler o arquivo.");
                 if (who != null) for (Studio.Item o : studio.list()) if (o.src.equals(src)) in = o;
                 if (in != null) copy.delete();              // na apresentação, a que já está na lista serve
                 else if (studio.has(src)) { copy.delete(); throw new Transcriber.Refused("já está na lista."); }
                 else {
-                Studio.Item x = studio.add(copy, n[0], n[1], to, src, host.decoder(), (v, what) -> { studio.status = (what == null || what.isEmpty() ? "Escutando" : what) + ": " + n[0] + ": " + Math.round(v * 100) + "%" + (waiting > 1 ? ", faltam " + (waiting - 1) : ""); return who == null || who.at(v); }, false, want);
-                mine = in = x; good++; if (x.gen < Transcriber.GEN) whole++; stale = true;
+                Studio.Item x = studio.add(copy, n[0], n[1], to, src, host.decoder(), (v, what) -> { doing = what == null || what.isEmpty() ? "Escutando" : what; heardTo = v; studio.status = doing + ": " + n[0] + ": " + Math.round(v * 100) + "%" + left(); return !halt && (who == null || who.at(v)); }, false, want);
+                mine = in = x; fresh = x.title; good++; if (x.gen < Transcriber.GEN) whole++; stale = true;
                 host.log("ESTUDIO " + x.id + " " + x.notes[0] + " " + x.notes[1] + " " + x.notes[2] + " " + x.notes[3] + " " + x.length + " " + x.gen);
                 }
-            } catch (Transcriber.Refused e) { if (who == null || !e.getMessage().equals("cancelada")) bad.append(" ").append(n[0]).append(": ").append(e.getMessage()); }
+            } catch (Transcriber.Refused e) { if (!halt && (who == null || !e.getMessage().equals("cancelada"))) bad.append(" ").append(n[0]).append(": ").append(e.getMessage()); }
             catch (IOException e) { bad.append(" ").append(n[0]).append(": não coube no aparelho."); host.log("ERRO estudio " + e); }
             catch (OutOfMemoryError e) { bad.append(" ").append(n[0]).append(": é grande demais para a memória deste aparelho."); }
             catch (RuntimeException e) { bad.append(" ").append(n[0]).append(": a conversão falhou."); host.log("ERRO estudio " + e); }
-            synchronized (this) { if (--waiting == 0) { studio.status = ((good == 0 ? "" : good == 1 ? "1 música pronta para tocar." : good + " músicas prontas para tocar.") + (whole > 0 ? " Não consegui separar os instrumentos: com internet, toque em refazer." : "") + bad).trim(); studio.busy = false; } }
-            if (who != null) { String s = bad.substring(Math.min(said, bad.length())).trim(); if (s.startsWith(n[0] + ": ")) s = s.substring(n[0].length() + 2); who.done(in, s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1)); }
+            synchronized (this) { if (--waiting == 0) {
+                String more = (whole > 0 ? " Não consegui separar os instrumentos: com internet, toque em refazer." : "") + bad;
+                studio.status = ((good == 0 ? "" : good == 1 ? "1 música pronta para tocar." : good + " músicas prontas para tocar.") + more + (halt ? " Parado: o que faltava não entrou." : "")).trim(); studio.busy = false;
+                host.end(listen, halt || good == 0 && bad.length() == 0 ? null : good > 1 ? good + " músicas prontas para tocar" : good == 1 ? "Música pronta para tocar" : "A música não entrou", ((good == 1 ? fresh + "." : "") + more).trim());
+            } }
+            if (who != null) { String s = bad.substring(Math.min(said, bad.length())).trim(); if (s.startsWith(n[0] + ": ")) s = s.substring(n[0].length() + 2); who.done(in, halt && in == null ? "Parado." : s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1)); }
         });
     }
     private interface Change { void go() throws IOException; }

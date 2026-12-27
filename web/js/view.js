@@ -1,6 +1,6 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
 import { UP, DOWN, HAMMER, PULL, bend, source, sideOf, toward } from './thumbs.js';
-import { spr, turn, strip, glow, side, standing, tall, W, H } from './art.js';
+import { spr, turn, strip, glow, detail, side, standing, tall, W, H } from './art.js';
 import { drawWood, RAIL } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
@@ -99,7 +99,7 @@ function drawGone(c, p, n, pick, w, now) {
     if (k < 0 || k >= 1) continue;
     if (g.ok) {
       const go = q => 190 * q * (0.45 + 0.55 * q), d = go(k);
-      for (let j = 1; j < 5; j++) { const e = go(Math.max(0, k - j * 0.08)); fire(c, x + vx * e, SY - 12 + vy * e, w * (0.62 - j * 0.09), now, { blue: p.spOn, still: true, a: (1 - k) * (0.75 - j * 0.12) }); }      // rastro de fogo
+      for (let j = 1; j < (detail > 1 ? 2 : 5); j++) { const e = go(Math.max(0, k - j * 0.08)); fire(c, x + vx * e, SY - 12 + vy * e, w * (0.62 - j * 0.09), now, { blue: p.spOn, still: true, a: (1 - k) * (0.75 - j * 0.12) }); }      // rastro de fogo
       c.globalCompositeOperation = 'lighter';
       for (let j = 0; j < 6; j++) { const a = j * 2.4 + g.l, r = 10 + k * 34; spr(c, 'SPARK', x + vx * d * 0.55 + Math.cos(a) * r - 4, SY - 14 + vy * d * 0.55 + Math.sin(a) * r * 0.6 - 4 + k * k * 26, 8 * (1 - k) + 1, 8 * (1 - k) + 1); }
       c.globalCompositeOperation = 'source-over';
@@ -186,6 +186,7 @@ function drawTie(c, b, now, appr, X, zNear, zFar, col, lw, blue) {
 export const ahead = (diff, speed) => APPROACH[diff] / speed;
 export function drawBoard(c, p, chart, now, speed) {
   const tint = shown.tint ? boardColor(chords, now) : null;
+  const strings = shown.strings && detail < 3;              // no perfil Mínimo, paradas
   const n = p.lanes, lw = laneW(n), half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
   const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
   scroll += Math.max(0, now - lastNow) / appr * 443;
@@ -199,14 +200,16 @@ export function drawBoard(c, p, chart, now, speed) {
   const dark = c.createLinearGradient(0, yAt(zFar), 0, H);
   dark.addColorStop(0, 'rgba(10,5,8,.95)'); dark.addColorStop(0.35, 'rgba(10,5,8,.25)'); dark.addColorStop(1, 'rgba(10,5,8,.12)');
   trap(c, -half, half, zNear, zFar, dark);
-  const warm = c.createRadialGradient(W / 2, yAt(zFar) + 26, 0, W / 2, yAt(zFar) + 26, 150), beat = 0.8 + 0.2 * Math.sin(now / 90) * Math.sin(now / 37);
-  warm.addColorStop(0, `rgba(${p.spOn ? '70,150,255' : '255,140,50'},${0.30 * beat})`); warm.addColorStop(1, 'rgba(255,120,40,0)');
-  c.globalCompositeOperation = 'lighter'; trap(c, -half, half, zNear, zFar, warm); c.globalCompositeOperation = 'source-over';       // a fogueira, lá no fundo, clareia as tábuas
+  if (detail < 3) {
+    const warm = c.createRadialGradient(W / 2, yAt(zFar) + 26, 0, W / 2, yAt(zFar) + 26, 150), beat = 0.8 + 0.2 * Math.sin(now / 90) * Math.sin(now / 37);
+    warm.addColorStop(0, `rgba(${p.spOn ? '70,150,255' : '255,140,50'},${0.30 * beat})`); warm.addColorStop(1, 'rgba(255,120,40,0)');
+    c.globalCompositeOperation = 'lighter'; trap(c, -half, half, zNear, zFar, warm); c.globalCompositeOperation = 'source-over';       // a fogueira, lá no fundo, clareia as tábuas
+  }
   if (p.spOn) trap(c, -half, half, zNear, zFar, 'rgba(40,120,255,.22)');
   if (tint) trap(c, -half, half, zNear, zFar, `rgba(${tint},.08)`);
   if (p.missFlash) trap(c, -half, half, zNear, zFar, `rgba(255,30,10,${p.missFlash / 800})`);
   if (p.slipFlash) { const a = p.slipFlash / 420; trap(c, -half, half, zNear, zFar, `rgba(18,10,34,${a * 0.5})`); trap(c, -half, half, 0.98, 1.03, `rgba(176,140,226,${a * 0.8})`); }      // arrasto errado: a esteira apaga, em vez de ficar vermelha
-  for (let l = 0; l < n; l++) if (l === p.dead || !shown.strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]), p.hold[l] ? p.bend : 0)) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
+  for (let l = 0; l < n; l++) if (l === p.dead || !strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]), p.hold[l] ? p.bend : 0)) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
   const rail = tint ? `rgb(${tint})` : p.spOn ? '#50c8ff' : '#e28c46';
   if (!deck) { trap(c, -half - 5, -half, zNear, zFar, rail); trap(c, half, half + 5, zNear, zFar, rail); }
   else for (const s of [-1, 1]) {                           // filete aceso na quina do trilho e, por fora, a queda da sombra
@@ -235,7 +238,7 @@ export function drawBoard(c, p, chart, now, speed) {
     if (!h || h === p.glide?.from) return;
     const ze = Math.min(zFar, Math.max(1, zAt(D(h.ms + h.sus))));
     const rgb = tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]);
-    if (shown.strings) drawHeld(c, at, X(l), p.cord[l], now, l / (n - 1), rgb, ze, p.bend);
+    if (strings) drawHeld(c, at, X(l), p.cord[l], now, l / (n - 1), rgb, ze, p.bend);
     else trap(c, X(l) - 5.6, X(l) + 5.6, 1, ze, `rgb(${rgb})`);
   });
 
@@ -310,7 +313,7 @@ export function drawBoard(c, p, chart, now, speed) {
       const q = 1 - (1 - age / 300) ** 2, r = lw * (0.5 + 0.9 * q);
       c.globalAlpha = 1 - (age / 300) ** 3; spr(c, `WAVE${p.spOn ? '_SP' : ''}${pick[l]}`, x - r, SY - r / 2, r * 2, r);
     }
-    for (let i = 0; i < 7; i++) {                           // brasas: cada uma com seu rumo, sempre o mesmo
+    for (let i = 0; i < (detail > 1 ? 3 : 7); i++) {        // brasas: cada uma com seu rumo, sempre o mesmo
       const t = long ? (now / 520 + i * 0.37 + l * 0.2) % 1 : age / 300 * (0.8 + i % 3 * 0.1), a = i * 2.4 + l * 1.3, z = (1 - t) * (i % 2 ? 7 : 5) + 1.5;
       c.globalAlpha = (1 - t) * 0.95;
       spr(c, 'SPARK', x + Math.cos(a) * lw * (0.15 + 0.62 * t) - z / 2, SY - 10 - (26 + i * 9) * t + 22 * t * t - z / 2, z, z);
@@ -322,8 +325,8 @@ export function drawBoard(c, p, chart, now, speed) {
 
 export function text(c, s, x, y, size, color, align = 'left', font = 'Germania One') {
   c.font = `${size}px "${font}"`; c.textAlign = align; c.textBaseline = 'middle';
-  c.lineWidth = Math.max(3, size / 6); c.lineJoin = 'round';
-  c.strokeStyle = 'rgba(20,8,6,.9)'; c.strokeText(s, x, y);
+  if (detail < 3) { c.lineWidth = Math.max(3, size / 6); c.lineJoin = 'round'; c.strokeStyle = 'rgba(20,8,6,.9)'; c.strokeText(s, x, y); }
+  else { c.fillStyle = 'rgba(20,8,6,.9)'; c.fillText(s, x + 1, y + 1.4); }      // contorno de letra pesa: no Mínimo, só a sombra
   c.fillStyle = color; c.fillText(s, x, y);
 }
 

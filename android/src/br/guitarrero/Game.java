@@ -30,7 +30,8 @@ final class Game implements Rules.Events {
         String OTHER_KEY = "Esta cópia tem outra assinatura. Desinstale e instale pela página.";
         Talk.Wire wire(Talk t);                                     // página da ligação direta; null: este aparelho não tem
         String version();
-        default boolean weak() { return false; }                    // a placa de vídeo não deu conta do quadro inteiro
+        default int detail() { return 0; }                          // o perfil gráfico de agora: 0 Alto, 1 Médio, 2 Leve, 3 Mínimo
+        default void detail(int want) { }                           // o que a pessoa escolheu; -1: Automático
         default boolean midi() { return false; }                    // o aparelho aceita instrumento MIDI
         default Lan.Wifi wifi() { return null; }                    // null: sem Wi-Fi ou sem como usar; some a opção de sala na Wi-Fi
         default boolean camera() { return false; }                  // dá para tocar com a mão na frente da câmera
@@ -627,9 +628,11 @@ final class Game implements Rules.Events {
         screen = Screen.PLAY;
         host.log("PLAY " + song.id + " " + notes.length);
     }
-    /** Na praça, a velocidade do desenho não diz nada sobre a partida; com nota na esteira, trocar a nitidez atrapalha. */
-    boolean plaza() { return screen == Screen.PLAY && enter.plaza > 0; }
-    boolean flowing() { return screen == Screen.PLAY && endAt == 0 && rules.now >= enter.clear; }
+    /** Onde o jogo está, para o perfil Automático (Pace): na praça, a velocidade do desenho não diz nada sobre a partida; com nota na esteira, trocar atrapalha. */
+    int mood() {
+        if (screen != Screen.PLAY) return screen == Screen.PAUSE || screen == Screen.LOADING || screen == Screen.TRAIN || screen == Screen.INTRO ? Pace.WAIT : Pace.MENU;
+        return enter.plaza > 0 ? Pace.PLAZA : endAt == 0 && rules.now >= enter.clear ? Pace.FLOW : Pace.WAIT;
+    }
     void restart() {
         again = true;
         for (Studio.Item x : studio.list()) if (!match && x.id.equals(song.id) && x.rev != song.rev) { screen = Screen.MENU; reload(); begin(); return; }      // as notas mudaram no meio
@@ -747,7 +750,9 @@ final class Game implements Rules.Events {
     void frame(Canvas c, long t) {
         frameT = t;
         a.c = c;
-        board.still = calm || host.weak();
+        yard.detail = board.detail = host.detail();
+        a.plainText = board.detail == 3;
+        board.still = calm || board.detail > 1;
         boolean sense = screen == Screen.PLAY && endAt == 0 && tilt.sense != Tilt.OFF;
         if (sense != moving) host.motion(moving = sense);
         midi.tick(t);
@@ -1210,6 +1215,7 @@ final class Game implements Rules.Events {
 
     /* ---------------------------------------------- opções */
 
+    static final String[][] GRAPHICS = {{"Alto", "Tudo no máximo"}, {"Médio", "Quase igual, e pesa menos"}, {"Leve", "Para celular mais fraco"}, {"Mínimo", "O mais leve de todos"}};      // iguais aos da web
     private static final String[][] OPTIONS = {             // chave, nome, explicação: iguais às da web
         {"bar", "Barra de notas", "O que você já tocou, no topo"}, {"lyrics", "Letra", "Os versos no tempo da música"},
         {"chords", "Acordes", "O de agora e os próximos"}, {"tint", "Cor do acorde", "Bordas e cordas da esteira"},
@@ -1272,6 +1278,7 @@ final class Game implements Rules.Events {
                 if (k == 11) fit(lanes);
             });
         }
+        if (group == 0) graphics(at, cols, x, y, w);
         if (group == 3) option(at++, cols, x, y, w, "Sacudir quebra a garrafa", "E inclinar ondula a nota longa", SHAKE[tilt.sense], tilt.sense > 0, () -> set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length));
         if (group == 3 && hand.able && first) option(at, cols, x, y, w, "Tocar com a mão", "Na frente da câmera", !hand.on ? "Desligado" : hand.signs ? "Libras" : "Pinça", hand.on, () -> hand.adjust(lanes));
         Runnable again = () -> { host.save("intro", ""); intro.start(); };
@@ -1294,12 +1301,17 @@ final class Game implements Rules.Events {
     }
     /** Uma casa das Opções, na posição at: nome, explicação e, se tiver, o valor de agora. */
     private void option(int at, int cols, float x, float y, float w, String name, String help, String now, boolean on, Runnable go) {
-        float step = 48, bw = (w - (cols - 1) * 8) / cols, bx = x + at % cols * (bw + 8), by = y + 94 + at / cols * step;
+        float step = cols == 1 && group == 0 ? 42.5f : 48, bw = (w - (cols - 1) * 8) / cols, bx = x + at % cols * (bw + 8), by = y + 94 + at / cols * step;
         button(null, bx, by, bw, step - 5, false, false, go);
         a.text(name, bx + 9, by + step / 2 - 10, 16, Art.INK, -1, false, false);
         a.text(help, bx + 9, by + step / 2 + 9, 11.5f, 0xcc2a1510, -1, false, false);
         a.rect(bx + bw - 80, by + step / 2 - 16, 72, 27, on ? Art.RED : 0x332a1510);
         a.text(now, bx + bw - 44, by + step / 2 - 2.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
+    }
+    /** Perfil gráfico: Automático, Alto, Médio, Leve, Mínimo e de novo. */
+    private void graphics(int at, int cols, float x, float y, float w) {
+        int want = Math.max(-1, Math.min(3, Integer.parseInt(host.load("graficos", "-1"))));
+        option(at, cols, x, y, w, "Gráficos", want < 0 ? "Conforme o aparelho. Agora: " + GRAPHICS[host.detail()][0] : GRAPHICS[want][1], want < 0 ? "Automático" : GRAPHICS[want][0], true, () -> { int next = want > 2 ? -1 : want + 1; host.save("graficos", "" + next); host.detail(next); });
     }
 
     /* ---------------------------------------------- sobre e atualização */

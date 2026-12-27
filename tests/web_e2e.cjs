@@ -280,6 +280,35 @@ const cases = {
     await shot(q, 'sem-webgl'); assert.deepStrictEqual(q.errors, []);
     return [p, 'setas, Enter, Esc e mouse; sem WebGL o cenário sai como no console'];
   },
+  async 'perfis gráficos'() {                               // escolhidos em Opções; medidos num celular lento de mentira: tela de celular, processador quatro vezes mais lento e sem placa de vídeo
+    (await import('./pace_test.mjs')).check();
+    const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, kept: { ...SEEN, graficos: -1, ritmo: [2, 0] } };
+    const p = await open('?nitido&auto', phone), names = ['Alto', 'Médio', 'Leve', 'Mínimo'], size = () => p.evaluate(() => ['#quintal', '#jogo'].map(q => document.querySelector(q).width)), seen = [];
+    const label = () => p.getAttribute('#graficos', 'aria-label'), turn = async () => { await p.click('#menu .abrir-opcoes'); await p.click('#graficos'); const now = await label(); await p.waitForTimeout(100); await p.click('#fechar-opcoes'); return now; };
+    assert.strictEqual(await label(), 'Gráficos: Automático, agora Leve');
+    const dev = await p.context().newCDPSession(p);
+    for (const [d, name] of names.entries()) {
+      assert.strictEqual(await turn(), `Gráficos: ${name}`);
+      assert.strictEqual(await p.evaluate(() => guitarrero.detail), d);
+      await begin(p, 'Frevo do Saci', 'Difícil', 4);
+      await at(p, 5000);
+      await dev.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      const ms = await p.evaluate(() => new Promise(ok => { const l = []; let was = 0, end = performance.now() + 5000; const f = t => { if (was) l.push(t - was); was = t; if (performance.now() < end) requestAnimationFrame(f); else ok(l.reduce((a, b) => a + b) / l.length); }; requestAnimationFrame(f); }));
+      await dev.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await at(p, 14000); await shot(p, `perfil-${d}`);
+      const { misses, hits } = await stat(p);
+      assert(hits > 5, `${name}: ${hits} certas, ${misses} erradas`);
+      seen.push([...await size(), ms, misses]);           // o robô só erra quando a tela demora mais que a janela de acerto
+      await p.keyboard.press('Escape'); await p.locator('[data-in="pausa"] .sair').click(); await p.keyboard.press('Escape');
+      await p.waitForFunction(() => guitarrero.screen === 'menu');
+    }
+    assert.strictEqual(await turn(), 'Gráficos: Automático, agora Alto');       // escolher de novo o Automático recomeça do Alto
+    assert.deepStrictEqual(await p.evaluate(() => { const o = JSON.parse(localStorage.guitarrero); return [o.graficos, o.ritmo]; }), [-1, [0, 0]]);
+    for (let d = 1; d < 4; d++) assert(seen[d][0] < seen[d - 1][0] && seen[d][1] <= seen[d - 1][1], `telas: ${JSON.stringify(seen)}`);
+    const told = seen.map(([yard, notes, ms, lost], d) => `${names[d]} ${Math.round(ms)} ms por quadro e ${lost} notas perdidas (${yard} e ${notes} de largura)`).join(', ');
+    assert(seen[3][2] < seen[0][2] * 0.8 && seen[3][3] <= seen[0][3], `o Mínimo não ficou mais rápido: ${told}`);
+    return [p, told];
+  },
   async inteira() {                                         // carregamento sob demanda e música até o fim
     const p = await open('?auto');
     await shot(p, 'menu');
@@ -1972,7 +2001,7 @@ const cases = {
     await shot(p, 'instrumentos');
     await box.locator('[type=submit]').click(); await told('1 música pronta');
     const guitar = await song(0);
-    assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', 5, ['baixo']]);
+    assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', 6, ['baixo']]);
     assert.match(await row.textContent(), /Faltam 3/);
     await row.locator('select').first().waitFor();
     await row.getByLabel(/^Instrumento de/).selectOption('baixo');
@@ -2277,7 +2306,7 @@ const cases = {
     await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
     assert(await notas.isHidden(), `música nova não oferece refazer: ${await p.textContent('#estudio')}`);
     const fresh = JSON.parse(await kept());
-    assert.deepStrictEqual([fresh.song.gen, fresh.song.cifra, fresh.chart.cifra], [5, 1, 1]);
+    assert.deepStrictEqual([fresh.song.gen, fresh.song.cifra, fresh.chart.cifra], [6, 1, 1]);
     // Do jeito que a versão 0.20 guardava: sem número, notas piores, os acordes do gerador antigo com um corrigido, e recordes
     await p.evaluate(async () => {
       const studio = await import('/js/studio.js'), id = (await studio.list())[0].id, { audio, chart } = await studio.open(id), { harmony, changes } = await import('/js/harmony.js');
@@ -2363,7 +2392,7 @@ const cases = {
     };
     mend(got.chart);
     assert.deepStrictEqual({ ...got.chart, chords: 0, mended: 0 }, { ...fresh.chart, chords: 0, mended: 0 }, 'refazer é diferente de importar de novo');
-    assert.deepStrictEqual([got.song.gen, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [5, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
+    assert.deepStrictEqual([got.song.gen, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [6, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
     assert.deepStrictEqual(got.prev.chart, was.chart);
     assert.deepStrictEqual(await best(), []);
     assert.strictEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.guitarrero).best).length), 1, 'recorde de outra música apagado');
@@ -2416,7 +2445,7 @@ const cases = {
     assert.deepStrictEqual([tuned.chart.notes, { ...tuned.song, cifra: 0 }, tuned.prev, await record()], [was.chart.notes, { ...b.song, cifra: 0 }, undefined, marks], 'acertar os acordes mexeu em mais coisa');
     assert.strictEqual(await notas.getByRole('button', { name: 'Acertar os acordes: Coco' }).count(), 0);
     b = await bring(copy);
-    assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 5, 1, true]);
+    assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 6, 1, true]);
     await ask('Voltar às notas de antes'); await told('notas de antes voltaram');
     assert.deepStrictEqual(JSON.parse(await kept()).chart, was.chart);
     const bad = path.join(OUT, 'copia-ruim.zip');
@@ -2443,7 +2472,7 @@ const cases = {
       const { chart } = await s.open(x.id), hers = E.close(E.put(E.open(chart), 3, 768, 5), chart), a = await s.saveNotes(x.id, hers), r = await s.redo(x.id, 2000, () => {}), two = await s.open(x.id);
       await s.undo(x.id); await s.saveNotes(x.id, E.close(E.put(E.open(hers), 3, 1152, 1), hers));
       const last = await s.open(x.id);
-      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 5 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
+      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 6 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
     }, was.song.id);
     const both = Math.min(blank.chart.beats.length, fresh.chart.beats.length);        // quem não tem notas conta as batidas até o fim do som, e não até a última nota da guitarra
     assert(Math.abs(blank.chart.beats.length - fresh.chart.beats.length) <= 8);
@@ -2813,7 +2842,7 @@ const online = {
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
   }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas
-  for (const solo of ['menu', 'filtros de voz', 'mao']) {           // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
+  for (const solo of ['menu', 'perfis gráficos', 'filtros de voz', 'mao']) {           // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
     const i = list.findIndex(([n]) => n === solo);
     if (i >= 0) await run(list.splice(i, 1)[0]);
   }

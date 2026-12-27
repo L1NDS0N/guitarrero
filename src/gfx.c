@@ -109,6 +109,8 @@ static void semi_mode(int z, int flags) {
 	setDrawTPage(t, 0, 1, getTPage(0, (flags & F_ADD) ? 1 : 0, 960, 0));
 }
 
+void gfx_blend(int z, int flags) { semi_mode(z, flags); }
+
 static inline uint32_t rgbc(Rgb c, int code) { return c.r | c.g << 8 | c.b << 16 | (uint32_t) code << 24; }
 #define XY(p) (*(const uint32_t *) (p))        // DVECTOR: x e y juntos, como a GPU lê
 
@@ -148,7 +150,7 @@ void quad_f(int z, const DVECTOR *p, Rgb c, int flags) {
 	((uint8_t *) q)[3] = 5;
 	q[1] = rgbc(c, semi ? 0x2a : 0x28);
 	for (int i = 0; i < 4; i++) q[2 + i] = XY(p + i);
-	if (semi) semi_mode(z, flags);
+	if (semi && !(flags & F_KEEP)) semi_mode(z, flags);
 }
 
 void quad_g(int z, const DVECTOR *p, const Rgb *c, int flags) {
@@ -159,22 +161,19 @@ void quad_g(int z, const DVECTOR *p, const Rgb *c, int flags) {
 	q[3] = rgbc(c[1], 0); q[4] = XY(p + 1);
 	q[5] = rgbc(c[2], 0); q[6] = XY(p + 2);
 	q[7] = rgbc(c[3], 0); q[8] = XY(p + 3);
-	if (semi) semi_mode(z, flags);
+	if (semi && !(flags & F_KEEP)) semi_mode(z, flags);
 }
 
+// Em palavras inteiras, como o ft4
 void quad_gt(int z, int id, int u, int v, int w, int h, const DVECTOR *p, const Rgb *c) {
 	const Sprite *s = &spr[id];
-	POLY_GT4 *q = prim(z, sizeof(POLY_GT4));
-	setPolyGT4(q);
-	setRGB0(q, c[0].r, c[0].g, c[0].b);
-	setRGB1(q, c[1].r, c[1].g, c[1].b);
-	setRGB2(q, c[2].r, c[2].g, c[2].b);
-	setRGB3(q, c[3].r, c[3].g, c[3].b);
-	setXY4(q, p[0].vx, p[0].vy, p[1].vx, p[1].vy, p[2].vx, p[2].vy, p[3].vx, p[3].vy);
-	u += s->u; v += s->v;
-	setUV4(q, u, v, u + w - 1, v, u, v + h - 1, u + w - 1, v + h - 1);
-	q->clut  = s->clut;
-	q->tpage = s->tpage;
+	uint32_t *q = prim(z, sizeof(POLY_GT4));
+	int u0 = u + s->u, u1 = u0 + w - 1, v0 = (v + s->v) << 8, v1 = v0 + ((h - 1) << 8);
+	((uint8_t *) q)[3] = 12;
+	q[1] = rgbc(c[0], 0x3c); q[2]  = XY(p);     q[3]  = u0 | v0 | (uint32_t) s->clut << 16;
+	q[4] = rgbc(c[1], 0);    q[5]  = XY(p + 1); q[6]  = u1 | v0 | (uint32_t) s->tpage << 16;
+	q[7] = rgbc(c[2], 0);    q[8]  = XY(p + 2); q[9]  = u0 | v1;
+	q[10] = rgbc(c[3], 0);   q[11] = XY(p + 3); q[12] = u1 | v1;
 }
 
 void rect_f(int z, int x, int y, int w, int h, Rgb c, int flags) {

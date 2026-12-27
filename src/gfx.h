@@ -24,6 +24,7 @@
 #define F_ADD  1   // mistura aditiva
 #define F_FLIP 2   // espelha em X
 #define F_HALF 4   // 50% de transparência
+#define F_KEEP 8   // mistura escolhida por outra peça da mesma camada, posta depois desta (gfx_blend)
 
 typedef struct { uint8_t r, g, b; } Rgb;
 #define RGB(r, g, b) ((Rgb) {(r), (g), (b)})
@@ -46,6 +47,7 @@ void quad_f(int z, const DVECTOR *p, Rgb c, int flags);
 void quad_g(int z, const DVECTOR *p, const Rgb *c, int flags);
 // Quadrilátero texturizado com luz por vértice; (u, v, w, h) é um recorte do sprite
 void quad_gt(int z, int id, int u, int v, int w, int h, const DVECTOR *p, const Rgb *c);
+void gfx_blend(int z, int flags);
 void rect_f(int z, int x, int y, int w, int h, Rgb c, int flags);
 void panel(int z, int x, int y, int w, int h);
 

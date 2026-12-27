@@ -76,7 +76,7 @@ let memes = null;
 
 function show(name) {
   screen = name;
-  if (name !== 'jogo') feel.stop();
+  if (name !== 'jogo') { feel.stop(); shift(0); }          // a esteira que chegou para o lado (rival.js) volta ao meio: o treino usa a mesma
   document.body.dataset.tela = name;
   document.querySelectorAll('[data-in]').forEach(e => { e.hidden = !e.dataset.in.split(' ').includes(name); });
   input.active = name === 'jogo';

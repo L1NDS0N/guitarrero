@@ -23,14 +23,22 @@ final class Redo {
         ask = 0;
         if (run != null) { said = "Espere acabar a que está sendo refeita."; return; }
         run = x; stop = false; done = 0; said = "";
+        final Job job = new Job("notas " + x.id) {
+            String title() { return x.title; }
+            String text() { return stop ? "Parando..." : "Refazendo as notas: " + Math.round(done * 100) + "%"; }
+            float done() { return done; }
+            void stop() { stop = true; }
+        };
+        g.host.begin(job);
         g.queue(() -> {
             String end;
+            boolean good = false;
             try {
                 boolean fresh = !part.equals(x.part) && !x.has(part);
                 if (fresh) g.studio.addPart(x, part, g.host.decoder(), (v, what) -> { done = v; return !stop; });
                 if (!part.equals(x.part)) g.studio.use(x, part);
                 if (!fresh) g.studio.redo(x, g.host.decoder(), v -> { done = v; return !stop; });
-                end = "Notas novas prontas. Você está tocando " + Studio.name(part).toLowerCase() + ".";
+                end = "Notas novas prontas. Você está tocando " + Studio.name(part).toLowerCase() + "."; good = true;
                 g.host.log("REFEITA " + x.id + " " + x.notes[0] + " " + x.notes[3] + " " + x.rev);
             } catch (Transcriber.Refused e) { end = stop ? "Parado. As notas continuam as de antes." : e.getMessage(); }
             catch (IOException e) { end = "Não deu para guardar. As notas continuam as de antes."; g.host.log("ERRO refazer " + e); }
@@ -41,6 +49,7 @@ final class Redo {
             if (!gone && !g.studio.busy) g.studio.status = x.title + ": " + end;
             g.changed();
             run = null;
+            g.host.end(job, gone || stop && !good ? null : good ? "Notas novas prontas" : "As notas não foram refeitas", good ? x.title : x.title + ": " + end);
         });
     }
     private void back(Studio.Item x) {

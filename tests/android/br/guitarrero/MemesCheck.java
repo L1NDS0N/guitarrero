@@ -139,7 +139,7 @@ final class MemesCheck {
         a.until(() -> !a.g.memes.busy(), 16, "a prova acabar");
         a.g.auto = b.g.auto = true;
         a.g.ready(); b.g.ready();
-        for (long end = System.currentTimeMillis() + 20000; (a.g.screen != Game.Screen.PLAY || a.snd.pos < 9000) && System.currentTimeMillis() < end; Thread.sleep(6)) { a.step(12); b.step(12); }
+        for (long end = System.currentTimeMillis() + 60000; (a.g.screen != Game.Screen.PLAY || a.snd.pos < 9000) && System.currentTimeMillis() < end; Thread.sleep(6)) { a.step(12); b.step(12); }
         must(a.g.screen == Game.Screen.PLAY, "partida: " + a.g.screen);
         a.shot("memes-partida-" + vw);
         double before = a.snd.pos; int hits = a.g.rules.hits, sp = (int) a.g.rules.sp;

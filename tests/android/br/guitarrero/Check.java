@@ -1543,7 +1543,7 @@ public final class Check {
         y.web = true;
         y.g.net.inbox.add(room.apply(new JSONArray().put(card), 1).put("same", true)); y.step(16);
         y.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); y.step(16); y.step(16);
-        y.shot("sala-pergunta"); must(y.g.block.asks().size() == 1, "pergunta");
+        y.shot("sala-pergunta"); UprightCheck.turn(y, 440, 978); must(y.g.screen == Game.Screen.ROOM, "girar não tira da sala"); y.shot("em-pe-pergunta"); UprightCheck.turn(y, 800, 360); must(y.g.block.asks().size() == 1, "pergunta");
         y.tap(576, 45 + 228); y.step(16); y.shot("sala-receber"); must(y.g.block.asks().isEmpty(), "agora não");
         must(y.g.block.open().size() == 1, "falta a do seletor");
         y.said.clear(); y.tap(520, 6 + 304); y.step(16);

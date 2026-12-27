@@ -245,7 +245,7 @@ final class Game implements Rules.Events {
         boolean was = tall();
         vw = sw = w; sh = h; yard.size(w, h);
         fit(screen == Screen.TRAIN ? 4 : match ? mLanes : lanes);
-        if (was != tall()) { synchronized (this) { fingers.clear(); taps.clear(); } if (!match) pause(); }      // virou no meio da música: ela espera
+        if (was != tall()) { synchronized (this) { fingers.clear(); taps.clear(); } if (!match && screen == Screen.PLAY) pause(); }      // virou no meio da música: ela espera; na sala, ninguém sai dela
     }
     /** Como o aparelho deve deixar a tela: 0 gira com ele, 1 sempre deitada, 2 sempre em pé, 3 como está agora. Na partida em rede não há pausa, então ela não gira. */
     int hold() { return match && over == null ? 3 : turn; }

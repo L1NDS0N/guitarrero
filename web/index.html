@@ -38,7 +38,7 @@
       <button type="button" class="linha precisa-rede" id="abrir-dupla" aria-haspopup="dialog" data-dica="Dois aparelhos, a mesma fogueira" hidden><span>Co-op na Fogueira</span></button>
       <button type="button" class="linha precisa-rede" id="abrir-duelo" aria-haspopup="dialog" data-dica="Um contra o outro, com feitiço" hidden><span>Duelo de Viola</span></button>
       <button type="button" class="linha" id="abrir-estudio" aria-haspopup="dialog" data-dica="Ponha as suas e toque aqui mesmo"><span>Minhas Músicas</span></button>
-      <button type="button" class="linha precisa-rede" id="abrir-ranking" aria-haspopup="dialog" data-dica="Quem tá rocheda em cada música" hidden><span>Ranking</span></button>
+      <button type="button" class="linha" id="abrir-ranking" aria-haspopup="dialog" data-dica="Quem tá rocheda em cada música"><span>Ranking</span></button>
       <button type="button" class="linha abrir-opcoes" aria-haspopup="dialog" data-dica="Letra, acordes, cordas e som"><span>Opções</span></button>
     </div>
     <ul id="lista" data-in="musicas" aria-label="Músicas" hidden></ul>
@@ -48,6 +48,7 @@
       <div id="ajustes" role="group" aria-label="Partida">
         <button type="button" id="op-diff" title="Dificuldade"></button><button type="button" id="op-lanes" title="Cordas"></button>
         <button type="button" id="op-speed" title="Velocidade da esteira"></button><button type="button" id="op-aba" title="Aba"></button>
+        <button type="button" id="abrir-recordes" aria-haspopup="dialog">Recordes</button>
       </div>
     </div>
   </section>
@@ -68,6 +69,8 @@
   <p id="carga-erro" role="alert" hidden></p>
   <div class="botoes"><button type="button" id="cancelar" data-foco>Voltar</button><button type="button" id="sem-mao" hidden>Tocar sem a mão</button></div>
 </section>
+
+<section id="editor" data-in="editor" aria-label="Editor de notas" hidden></section>
 
 <section class="papel cartaz" data-in="pausa" hidden>
   <h2 id="pausa-frase" class="frase"></h2>
@@ -98,6 +101,7 @@
   <div id="fim-mais"></div>
   <div id="fim-ganhos"></div>
   <p id="fim-ranking" role="status"></p>
+  <p id="fim-festa" role="status"></p>
   <div class="botoes" id="fim-sala" hidden>
     <button type="button" id="fim-voltar" class="principal">Voltar pra sala</button>
     <button type="button" id="fim-sair-sala">Sair</button>
@@ -105,6 +109,7 @@
   <div class="botoes" id="fim-solo">
     <button type="button" class="recomecar principal" data-foco>Tocar de novo</button>
     <button type="button" class="sair">Escolher outra</button>
+    <button type="button" id="fim-recordes" aria-haspopup="dialog">Recordes</button>
   </div>
 </section>
 
@@ -224,21 +229,22 @@
 </dialog>
 
 <dialog id="ranking" class="papel" aria-labelledby="ranking-titulo">
-  <h2 id="ranking-titulo">Ranking</h2>
-  <label for="ranking-musica">Música</label><select id="ranking-musica"></select>
-  <p id="ranking-qual"></p>
-  <table id="ranking-lista"></table>
-  <p id="ranking-vazio" role="status"></p>
+  <h2 id="ranking-titulo">Recordes</h2>
+  <select id="ranking-musica" aria-label="Música"></select>
+  <div class="opcoes" id="ranking-abas" role="tablist" aria-label="De quem"><button type="button" role="tab" id="aba-meu" aria-controls="ranking-folha">Meu</button><button type="button" role="tab" id="aba-turma" aria-controls="ranking-folha">Da turma</button><button type="button" role="tab" id="aba-global" aria-controls="ranking-folha">Global</button></div>
+  <div class="opcoes" role="group" aria-label="Partida"><button type="button" id="ranking-diff" title="Dificuldade"></button><button type="button" id="ranking-cordas" title="Cordas"></button><button type="button" id="ranking-jeito" title="Sozinho ou a dois"></button></div>
+  <div id="ranking-folha" role="tabpanel"><table id="ranking-lista"></table><p id="ranking-vazio" role="status"></p></div>
   <button type="button" id="fechar-ranking">Fechar</button>
 </dialog>
 
 <dialog id="estudio" class="papel" aria-labelledby="estudio-titulo">
   <h2 id="estudio-titulo">Minhas músicas</h2>
-  <p>Escolha músicas deste aparelho. O jogo escuta cada uma, separa os instrumentos e cria as notas de todas as dificuldades e trilhas. Tudo fica neste navegador. Uma música só sai daqui se você a puser no bloco de uma sala: aí vai direto para o aparelho de quem está com você.</p>
+  <p>Escolha músicas deste aparelho. O jogo escuta cada uma, separa os instrumentos e cria as notas de todas as dificuldades e trilhas. Ou comece em branco e ponha as suas. Tudo fica neste navegador. Uma música só sai daqui se você a puser no bloco de uma sala: aí vai direto para o aparelho de quem está com você.</p>
   <label for="estudio-aba">Aba das músicas novas</label><select id="estudio-aba"></select>
   <label for="estudio-ordem">Organizar por</label><select id="estudio-ordem"><option value="artista">Artista</option><option value="genero">Gênero</option><option value="aba">Não organizar</option></select>
   <input type="file" id="estudio-arquivos" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" multiple hidden>
   <button type="button" id="estudio-escolher" class="principal">Escolher músicas</button>
+  <button type="button" id="estudio-branco" title="Só a música, com as batidas e os acordes achados: as notas são suas">Começar em branco</button>
   <div id="estudio-instrumentos" hidden></div>
   <p id="estudio-aviso" role="status"></p>
   <ul id="estudio-lista"></ul>
@@ -246,6 +252,7 @@
     <button type="button" id="abrir-disco" aria-haspopup="dialog">Baixar para PS1</button>
     <button type="button" id="estudio-guardar">Guardar cópia</button>
     <button type="button" id="estudio-trazer">Abrir cópia</button>
+    <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button>
   </div>
   <input type="file" id="estudio-copia" accept=".zip,application/zip" hidden>
   <button type="button" id="fechar-estudio">Fechar</button>
@@ -271,6 +278,7 @@
   <div id="opcoes-lista"></div>
   <button type="button" class="abrir-mao" aria-haspopup="dialog" hidden></button>
   <button type="button" id="abrir-nuvem" aria-haspopup="dialog" hidden></button>
+  <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button>
   <button type="button" id="rever"></button>
   <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
 </dialog>
@@ -301,6 +309,8 @@
   <p id="nuvem-aviso" role="status"></p>
   <button type="button" id="fechar-nuvem" class="principal">Pronto</button>
 </dialog>
+
+<dialog id="limpeza" class="papel" aria-labelledby="limpeza-titulo"></dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">
   <h2 id="rom-titulo">Guitarrêro para PlayStation 1</h2>

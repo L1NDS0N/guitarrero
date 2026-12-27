@@ -76,7 +76,7 @@ final class LanHost {
         JSONObject result;
         java.util.Set<String> have = new java.util.HashSet<>();
         long total, asked;
-        int casts, v = 1;                                   // v: versão do protocolo de quem entrou
+        int casts, letters, v = 1;                          // v: versão do protocolo de quem entrou
         long lastCast;
         double swing;
         ScheduledFuture<?> gone;
@@ -515,6 +515,11 @@ final class LanHost {
                 if (!r.phase.equals("sala") || k == null || r.players.get(0) == p || now - p.asked < 1000) return;
                 p.asked = now;
                 if (o.conn != null) o.conn.send(Online.msg("suggest", "song", k, "name", p.name));
+                return;
+            }
+            case "turma": {                                 // só existe aqui: na internet, as marcas da turma vão pela ligação direta, nunca pelo servidor
+                Player o = other(r, p);
+                if (r.players.size() == 2 && o.conn != null && ++p.letters <= Scores.LETTERS && Scores.good(m.optJSONArray("l"), Scores.today())) o.conn.send(Online.msg("turma", "l", m.optJSONArray("l")));
                 return;
             }
             case "have": {

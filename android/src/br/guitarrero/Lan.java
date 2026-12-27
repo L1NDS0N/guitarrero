@@ -220,6 +220,7 @@ final class Lan {
                 return true;
             }
             case "suggest": return nick(m.optString("name")) && card(m.optJSONObject("song"));
+            case "turma": return Scores.good(m.optJSONArray("l"), Scores.today());
             case "load": return room != null && room.optJSONArray("players").length() > 1 && (room.optJSONArray("players").length() == 2 || cast(m)) && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo");
             case "go": return m.opt("at") instanceof Number && Math.abs(m.optDouble("at") - now) < 30000;
             case "state": return in(m, "score", 0, 1000000000000L) && in(m, "mult", 1, 1 << 20) && in(m, "rock", 0, 1000) && (!m.has("team") || in(m, "team", 0, 1000))

@@ -1,6 +1,7 @@
 // O comando que quebra a garrafa, embaixo do DALE, para o que está na mão: SACODE no celular, ESPAÇO no teclado, o botão no controle. Igual a Cue.java.
-import { W, side } from './art.js';
-import { text } from './view.js';
+import { W, H, side, tall } from './art.js';
+import { text, pins } from './view.js';
+import { DALE_Y } from './hud.js';
 import { SP_MIN } from './game.js';
 
 /** Dá para quebrar a garrafa agora (no duelo, soltar o feitiço). */
@@ -26,7 +27,7 @@ function phone(c, x, y, now, still) {                       // o celular balanç
 /** by: 'sacode', 'toque', 'tecla' ou 'botao'. now: relógio da partida; still: menos movimento. */
 export function drawCue(c, p, by, now, still) {
   if (!ready(p)) return;
-  const x = W + side() - (p.mode === 'duelo' ? 56 : 80), y = p.mode === 'duelo' ? 180 : 211;      // embaixo da plaquinha, fora da esteira
+  const up = tall(), few = pins(), x = W + side() - (up ? 44 : few ? 124 : p.mode === 'duelo' ? 56 : 80), y = up ? H - DALE_Y + 24 : few ? 162 : p.mode === 'duelo' ? 180 : 211;      // embaixo da plaquinha, fora da esteira
   if (by === 'sacode') { phone(c, x - 33, y, now, still); text(c, 'SACODE!', x - 12, y, 15, '#ffe6b0'); }
   else if (by === 'toque') text(c, 'TOQUE!', x, y, 15, '#ffe6b0', 'center');
   else {

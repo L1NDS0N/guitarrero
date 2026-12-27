@@ -22,3 +22,4 @@ button:disabled { opacity: .55; }
 button:focus-visible { outline: 3px solid #14376e; outline-offset: 1px; }
 progress { display: block; width: 100%; height: 20px; margin-bottom: 8px; accent-color: var(--urucum); }
 .papel > small { display: block; margin-top: 8px; }
+@media (orientation: portrait) { .papel > canvas { float: none; display: block; width: 100%; margin: 0 0 8px; } }      /* em pé: a imagem em cima, o resto embaixo */

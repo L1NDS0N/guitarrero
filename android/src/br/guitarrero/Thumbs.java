@@ -33,8 +33,8 @@ final class Thumbs {
         return true;
     }
 
-    /** split: "Só com os polegares", que no Difícil e no Expert traz seta também em nota solta. easy: notas de arrastar no Fácil e no Médio. */
-    static Rules.Note[] fit(Rules.Note[] notes, int lanes, int diff, boolean split, boolean easy) {
+    /** split: "Só com os polegares", que no Difícil e no Expert traz seta também em nota solta. easy: notas de arrastar no Fácil e no Médio. pins: o dedo aperta o próprio pino, e só a combinação de três ou mais sai do lugar. */
+    static Rules.Note[] fit(Rules.Note[] notes, int lanes, int diff, boolean split, boolean easy, boolean pins) {
         int left = lanes + 1 >> 1, last = -8000, seed = diff * 8 + lanes;
         for (Rules.Note n : notes) seed = ((seed ^ n.ms - notes[0].ms) * 16777619 ^ n.mask) * 16777619;
         Sack thumb = new Sack(seed, 0, 0, 1, 1), way = new Sack(seed + 1, IN, UP, OUT, DOWN), alone = new Sack(seed + 2, IN, UP, OUT, DOWN), both = new Sack(seed + 3, 0, 1, 2, 3, 4, 5, 6, 7), five = new Sack(seed + 4, 0, 1, 2, 3);
@@ -43,7 +43,7 @@ final class Thumbs {
         for (int i = 0; i < notes.length; i++) {
             Rules.Note n = notes[i];
             int c = n.worth = Integer.bitCount(n.mask), a = Integer.numberOfTrailingZeros(n.mask), b = 31 - Integer.numberOfLeadingZeros(n.mask);
-            if (split || c > 2) {
+            if (split && !pins || c > 2) {
                 int from = side(a, lanes);
                 if (c == 1) { if (n.ms < end[from] && n.ms >= end[1 - from]) a = b = from == 1 ? left - 1 : left; }      // polegar preso na nota longa: vai para o outro
                 else if (from == side(b, lanes)) { if (from == 1) a = left - 1; else b = left; }
@@ -74,7 +74,7 @@ final class Thumbs {
 
     /** Com a mão na frente da câmera: no máximo uma nota de cada lado, e nada de arrastar. */
     static Rules.Note[] air(Rules.Note[] notes, int lanes, int diff) {
-        for (Rules.Note n : fit(notes, lanes, diff, true, false)) { n.pull = null; n.soft = false; }
+        for (Rules.Note n : fit(notes, lanes, diff, true, false, false)) { n.pull = null; n.soft = false; }
         return notes;
     }
 

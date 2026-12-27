@@ -67,6 +67,7 @@ final class Prize {
             case "full": return l.full();
             case "hits": return l.hits();
             case "best": return l.best();
+            case "cup.play": case "cup.win": return 0;      // de torneio: quem diz é o servidor (award)
             default: throw new IllegalArgumentException(stat);
         }
     }
@@ -104,6 +105,16 @@ final class Prize {
         for (Mark m : n.got) got.add(m.id);
         for (Mark m : n.met) met.add(m.id);
         frag += n.got.size() * MEDAL + n.met.size();
+        for (int i = old; i < whole(t); i++) n.made.add(i);
+        return n;
+    }
+    /** Conquistas que vêm de fora da conta de cada partida, como as de torneio. */
+    News award(Table t, String... ids) {
+        News n = new News();
+        int old = whole(t);
+        for (Mark m : t.marks) if (java.util.Arrays.asList(ids).contains(m.id) && !got.contains(m.id)) n.got.add(m);
+        for (Mark m : n.got) got.add(m.id);
+        frag += n.got.size() * MEDAL;
         for (int i = old; i < whole(t); i++) n.made.add(i);
         return n;
     }

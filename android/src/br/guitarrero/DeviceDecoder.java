@@ -13,7 +13,10 @@ import java.nio.ShortBuffer;
 final class DeviceDecoder implements Studio.Decoder {
     private static final String FORMAT = "O aparelho não abriu este arquivo. Tente MP3, M4A, OGG ou WAV.";
 
-    @Override public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused {
+    private Transcriber.Mono mono;
+    @Override public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused { pcm(f, p, null); return mono; }
+    /** to nulo: junta tudo em mono. */
+    @Override public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused {
         MediaExtractor in = new MediaExtractor();
         MediaCodec codec = null;
         try {
@@ -25,7 +28,8 @@ final class DeviceDecoder implements Studio.Decoder {
             long total = fmt.containsKey(MediaFormat.KEY_DURATION) ? fmt.getLong(MediaFormat.KEY_DURATION) : 0;
             int max = Studio.MAX_SECONDS * Transcriber.RATE, rate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE), channels = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
             boolean floats = false, fed = false;
-            Transcriber.Mono out = new Transcriber.Mono((int) Math.min(max, total * Transcriber.RATE / 1000000 + Transcriber.RATE), max);
+            if (to == null) mono = new Transcriber.Mono((int) Math.min(max, total * Transcriber.RATE / 1000000 + Transcriber.RATE), max);
+            Studio.Pcm out = to != null ? to : mono::add;
             codec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME));
             codec.configure(fmt, null, null, 0);
             codec.start();
@@ -60,7 +64,7 @@ final class DeviceDecoder implements Studio.Decoder {
                 out.add(pcm, n, channels, rate);
                 codec.releaseOutputBuffer(o, false);
                 if (total > 0 && !p.at(Math.min(1, (float) info.presentationTimeUs / total))) throw new Transcriber.Refused("cancelada");
-                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return out;
+                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return;
             }
         } catch (IOException | RuntimeException e) {
             android.util.Log.w("Guitarrero", "decodificar: " + e);

@@ -105,9 +105,10 @@ final class Lyrics {
         return cut(out);
     }
 
+    static File kept(File cache, String id) { return new File(cache, "letra-" + id.replaceAll("[^A-Za-z0-9-]", "_") + ".lrc"); }
     /** Guardada no aparelho ou buscada agora: chame fora do laço do jogo. Lista vazia sem letra ou sem rede. */
     static List<Line> online(Library.Song s, File cache, int lead) {
-        File f = new File(cache, "letra-" + s.id.replaceAll("[^A-Za-z0-9-]", "_") + ".lrc");
+        File f = kept(cache, s.id);
         try {
             String lrc = f.isFile() ? Library.text(new FileInputStream(f)) : null;
             if (lrc == null || (lrc.isEmpty() && System.currentTimeMillis() - f.lastModified() > KEEP_NONE)) {

@@ -12,7 +12,7 @@ import org.json.JSONObject;
 /** Escuta uma gravação e cria as notas das quatro dificuldades. Mesmas contas de web/js/transcribe.js, função por função. */
 final class Transcriber {
     static final int RATE = 22050, RES = 192;                // RES: partes de uma batida
-    static final int GEN = 2, WHOLE = 1;                    // número do gerador, igual em transcribe.js: 1 (WHOLE) ouve a banda toda junta, aqui; 2 separa os instrumentos antes (WebEar). Mudou o mapa que sai, some 1
+    static final int GEN = 4, WHOLE = 1;                    // número do gerador, igual em transcribe.js: 1 (WHOLE) ouve a banda toda junta, aqui; 2 separa os instrumentos antes (WebEar), 3 escreve igual o que se repete (riff.js), 4 marca os solos (moments em ear.js). Mudou o mapa que sai, some 1
     private static final int HOP = 256, WIN = 1024, LO = 5, BINS = 115;
     private static final double STILL = 0.27, HOLD = 2;      // acorde parado: menos de 27% de som novo, por dois segundos
     private static final double TONE = 0.08, LEFT = 0.2;    // nota: parte do ataque que é som afinado, e quanto sobra dele perto do comum em 4 s
@@ -248,9 +248,9 @@ final class Transcriber {
         ms = new double[all.size() + extra];
         for (int i = 0; i < all.size(); i++) ms[i + extra] = Math.max(0, all.get(i) * 1000 / FPS);
     }
-    double timeAt(int tick) {
-        int i = tick / RES, last = ms.length - 1;
-        return i >= last ? ms[last] + (tick - last * RES) * 500.0 / RES : ms[i] + (ms[i + 1] - ms[i]) * ((double) tick / RES - i);
+    double timeAt(double tick) {
+        int i = (int) (tick / RES), last = ms.length - 1;
+        return i >= last ? ms[last] + (tick - last * RES) * 500.0 / RES : ms[i] + (ms[i + 1] - ms[i]) * (tick / RES - i);
     }
     double tickAt(double x) {
         if (x >= ms[ms.length - 1]) return (ms.length - 1) * RES;

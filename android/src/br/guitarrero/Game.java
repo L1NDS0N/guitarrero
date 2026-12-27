@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, LOBBY, CUP, FOLK, PAPO }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, LOBBY, CUP, FOLK, PAPO }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -37,8 +37,15 @@ final class Game implements Rules.Events {
         default Hand.Wire hand(Hand h) { return null; }             // página que lê a câmera
         default File vault() { return null; }                       // arquivo da conta, fora da cópia automática do Android; null: sem conta
         default void copy(String s) { }                             // área de transferência
+        default Burn.Place place() { return null; }                 // onde guardar o disco de PS1; null: sem disco
+        default File ears() { return null; }                        // pasta das redes que separam os instrumentos
+        default Map<String, ?> all() { return java.util.Collections.<String, String>emptyMap(); }        // tudo o que save guardou
+        default void drop(java.util.Collection<String> keys) { }    // esquece estas chaves
+        default void motion(boolean on) { }                         // liga e desliga o acelerômetro, que fala com tilt
         String install(File apk);                                   // null: o Android assumiu
         void browse(String url);
+        default void begin(Job j) { }                               // um trabalho demorado começou: com o jogo fora da tela, ele continua e aparece numa notificação
+        default void end(Job j, String title, String text) { }      // acabou, e o que avisar se a pessoa não estiver vendo; title null: ela mandou parar
         default android.graphics.Bitmap picture(File f, long at, int bytes) { return null; }      // a capa que está dentro do arquivo
     }
 
@@ -48,14 +55,14 @@ final class Game implements Rules.Events {
     private static final int[][] PAD = {{1, 2}, {0, 1, 2}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
 
     final Art a;
-    private final Yard yard;
+    final Yard yard;
     final Board board;
     final Entrance enter;
     private long endAt, endedAt;                            // a cortina fechando no fim, e quando ela fechou
     private double endNow;
     private boolean calm;                                   // menos movimento
     final Library lib;
-    private final Sound snd;
+    final Sound snd;
     final Host host;
     private float vw = 640;
     volatile Screen screen = Screen.MENU;
@@ -94,7 +101,6 @@ final class Game implements Rules.Events {
     private int mDiff, mLanes;
     private String mMode, name, nick, notice = "", place = "";
     String pic;
-    private JSONArray top;
     private long startAt, sentAt, quitAt;                   // startAt: hora combinada da largada, no relógio dos quadros
 
     // Entrada: chega de outra thread
@@ -108,6 +114,8 @@ final class Game implements Rules.Events {
     private synchronized double curl(int side) { Thumbs.Curl c = fingers.containsKey(lastFinger[side]) ? curls.get(lastFinger[side]) : null; return c == null ? 0 : c.sum; }
     private final List<float[]> sticks = new ArrayList<>(); // manches: qual, x e y, na ordem em que chegaram
     private boolean sticky, moonTold;                       // o controle em uso tem manche (Moons); já disse como se faz
+    private static final String[] HOW = {"Segure e arraste até o anel!", "Segure uma e bata na outra!", "Solte na barra e segure a outra!"};      // slide, hammer-on e pull-off: como se faz, uma vez por visita
+    private final boolean[] howTold = new boolean[3];
     private int padHeld, colorHeld, prevHeld;               // colorHeld: guitarra e MIDI, pela cor da pista
     final Pads.Out colors = new Pads.Out() {
         public void color(int c, boolean down) { Game.this.color(c, down); }
@@ -138,13 +146,17 @@ final class Game implements Rules.Events {
         host.save("nick", nick = s);
         if (!name.isEmpty()) host.save("name", name = s);
     }
+    final RecordsScreen records;                            // marcas de cada música, minhas e da turma, e o ranking
     private boolean heard;                                  // tocou uma música própria com acordes nesta visita
     final Feel feel;                                        // jogar sem ouvir
+    final Tilt tilt = new Tilt();                           // sacudir quebra a garrafa; inclinar, manche ou setas ondulam a nota longa
+    final Cue cue;
+    private boolean moving;                                 // o acelerômetro está ligado
     final Hand hand;                                        // tocar com a mão na frente da câmera
     private boolean byHand;                                 // a partida de agora, ou a próxima, é com a mão
     private boolean resuming;                               // esperando a câmera para voltar da pausa
     private long loadAt;
-    private int focus = -1;
+    int focus = -1;
     private String focusLabel = "";
     private boolean moved;
 
@@ -168,8 +180,12 @@ final class Game implements Rules.Events {
         board = new Board(a);
         enter = new Entrance(a, board.hud);
         feel = new Feel(host::buzz);
+        cue = new Cue(a);
         pads = new Pads(host, colors); midi = new Midi(host, colors);
         padScreen = new PadScreen(this, a, host.midi());
+        disc = new DiscScreen(this, host.place());
+        space = new CleanScreen(this, a);
+        records = new RecordsScreen(this, a);
         hand = new Hand(host, () -> key(Key.STAR));
         settings();
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
@@ -190,6 +206,7 @@ final class Game implements Rules.Events {
     }
     private void settings() {
         for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], i == 5 || i == 9 || i == 10 || i == 12 ? "0" : "1").equals("1"));
+        tilt.sense = num("shake", Tilt.NORMAL, SHAKE.length - 1);
         diff = num("diff", 1, 3); lanes = Math.max(2, num("lanes", 4, 6)); speed = num("speed", 0, 2);
     }
 
@@ -238,6 +255,15 @@ final class Game implements Rules.Events {
         host.save("name", name = nick);
         if (wan != null) wan.connect();
     }
+    final CleanScreen space;                                // espaço e limpeza
+    /** Por que não dá para apagar nada agora; vazio: dá. */
+    String busy() {
+        return match || room != null || lan ? "Saia da partida ou da sala para apagar." : studio.busy || redo.busy() || parts.busy() || block.busy ? "Espere acabar o que está andando em Minhas músicas."
+            : up.busy ? "Espere acabar a atualização." : cloud != null && cloud.asking ? "Espere a conta responder." : "";
+    }
+    /** As opções guardadas mudaram por fora das telas delas. */
+    void settle() { settings(); offset = num("offset", 0, 300); talk.reload(); }
+    void account() { before = Screen.MENU; cloudScreen.open(Screen.OPTIONS); }
     /** Quem já jogou: tem recorde, música própria ou nome. A apresentação não o interrompe. */
     private boolean plays() {
         if (!name.isEmpty() || !studio.list().isEmpty()) return true;
@@ -317,7 +343,7 @@ final class Game implements Rules.Events {
         rules = l.rules;
         for (double[] e : es) { l.tried |= e[1] != 0; advance(Math.min(e[0], l.now), (int) e[2], (int) e[1], (int) e[3]); }
         advance(l.now, h, 0, 0);
-        yard.beat = l.now / 500; yard.mult = 2; yard.starOn = yard.scared = yard.solo = yard.sing = yard.menu = yard.fail = false; yard.lamp = 0;
+        yard.beat = l.now / 500; yard.mult = 2; yard.starOn = yard.scared = yard.solo = yard.sing = yard.lead = yard.menu = yard.fail = false; yard.lamp = 0;
         yard.draw(t);
         board.draw(rules, l.chart, l.now, 1);
         if (!usePad) board.controls(rules, l.now, true);
@@ -335,6 +361,7 @@ final class Game implements Rules.Events {
         return false;
     }
     synchronized void touch(int id, float x, float y, int kind) {      // 0 encosta, 1 arrasta, 2 solta, 3 cancela tudo
+        if (screen == Screen.EDITOR && editor.touch(id, x, y, kind)) { usePad = false; focus = 0; return; }
         if (kind == 3) { fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
         usePad = sticky = false;
         focus = -1;
@@ -362,6 +389,11 @@ final class Game implements Rules.Events {
                 if (rules.armed != null && rules.armed.moon > 0 && (rules.armed.mask & (int) old[0]) != 0) old[3] = 2;      // na volta da lua o dedo não troca de botão até soltar
                 Thumbs.Curl c = curls.get(id);
                 if (lastFinger[side] == id && c != null) { int was = c.did(); c.add(x, y); int did = c.did() & ~was; if (did != 0) edge(0, did << 8 + side * 2); }
+                Rules.Note g = rules.glide;
+                if (g != null && (g.from.mask & (int) old[0]) != 0) {      // slide: o dedo muda de botão sem apertar de novo, e fica nele até soltar; na ligada, não sai de onde está
+                    if (g.tie == 0 && (m & g.mask) != 0) { old[0] = g.mask; old[3] = 2; edge(0, g.mask << 12); }
+                    return;
+                }
                 if (m == 0 || rules.dragging() || old[3] == 2 || old[3] != 0 && holding((int) old[0])) return;     // na nota de arrastar, passar por cima de outro botão não é apertar
             }
             if (old != null && (int) old[0] == m) return;
@@ -393,6 +425,7 @@ final class Game implements Rules.Events {
         int bit = 1 << button, old = padHeld;
         padHeld = down ? padHeld | bit : padHeld & ~bit;
         if (down) usePad = true;
+        if (down && screen == Screen.EDITOR) editor.press(button);
         if (onBoard() && padHeld != old) {
             int n = nowLanes(), m = 0;
             int[] map = PAD[Board.idx(n)];
@@ -405,6 +438,7 @@ final class Game implements Rules.Events {
     /** Onde está o manche k (0 esquerdo, 1 direito). */
     synchronized void stick(int k, float x, float y) {
         if (Math.hypot(x, y) > 0.6) stick();
+        tilt.stick(k, x, y);
         if (screen == Screen.PLAY && sticks.size() < 400) sticks.add(new float[] {k, x, y});
     }
     /** Cor apertada: vale na pista daquela cor, em qualquer número de cordas. */
@@ -468,7 +502,7 @@ final class Game implements Rules.Events {
         final int me = ++job, d = set() ? mDiff : diff, n = nowLanes();
         if (s.notes[d] == 0) return;                        // dificuldade vazia: nada a tocar
         final boolean room = match;
-        byHand = hand.on && !set() && !auto;
+        byHand = hand.on && !match && !auto && trial == null && attempt == null;
         progress = 0; error = null; ready = null; resuming = false; loadAt = frameT;
         screen = Screen.LOADING;
         if (byHand) hand.play(n);
@@ -514,17 +548,20 @@ final class Game implements Rules.Events {
         Library.Chart c = chart;
         if (lyricsOn && c != null && c.lyrics == null) findLyrics();
         board.lyrics = lyricsOn && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
+        sings = c == null ? new long[0][] : Acts.voices(c.voice, board.lyrics);
+        try { leads = c == null ? new long[0][] : Acts.vocals(c.vocals, c.notes.getJSONArray(3), board.lyrics); } catch (JSONException e) { leads = new long[0][]; }      // notas sem Expert: sem solo vocal
     }
+    long[][] leads = {}, sings = {};                        // onde é solo vocal, e onde há voz
 
     private boolean again;                                  // recomeço: só a cortina
     private void play(Rules.Note[] notes) {
-        int kind = calm ? Entrance.FADE : again && !match ? Entrance.AGAIN : Entrance.FULL, d = match ? mDiff : diff;
+        int kind = trial != null ? Entrance.NONE : calm ? Entrance.FADE : again && !match ? Entrance.AGAIN : Entrance.FULL, d = set() ? mDiff : diff;
         enter.open(kind, notes.length == 0 ? song.lead : notes[0].ms, Board.ahead(d, SPEED[speed]), song.lead);
         again = false; endAt = 0;
         int n = nowLanes();
         if (byHand) Thumbs.air(notes, n, diff);
         else if (!usePad) Thumbs.fit(notes, n, set() ? mDiff : diff, thumbs, pulls);
-        if (!byHand && !usePad && thumbs && (set() ? mDiff : diff) > 1) Moons.orbit(notes, chart.beats, chart.bar, n);
+        if (!byHand && !usePad && thumbs && (set() ? mDiff : diff) > 1) { Moons.orbit(notes, chart.beats, chart.bar, n); Thumbs.glides(notes, n); Thumbs.ties(notes, n); }
         rules = new Rules(notes, set() ? mDiff : diff, n, auto, match ? mMode : null, this);
         if (!match) board.mate = null;
         showLyrics();
@@ -536,8 +573,8 @@ final class Game implements Rules.Events {
         beatAt = 0;
         clearInput();
         if (!match) {                                       // a entrada corre antes de o som começar, com o relógio ainda negativo
-            startAt = frameT + enter.pre;
-            snd.stop();
+            startAt = trial != null ? 0 : frameT + enter.pre;
+            if (trial != null) snd.start(trial.start); else snd.stop();
         }
         if (!set() && ranked()) net.send(Online.msg("begin", "song", song.id, "diff", diff, "lanes", lanes));
         place = "";
@@ -562,19 +599,20 @@ final class Game implements Rules.Events {
         screen = Screen.LOADING;
     }
     private volatile boolean left;
-    private JSONObject trial;                               // tentativa do torneio da semana em andamento: a mensagem "week-play"
+    private JSONObject attempt;                               // tentativa do torneio da semana em andamento: a mensagem "week-play"
     private boolean tried;                                  // na tela de fim de uma tentativa
-    private boolean set() { return match || trial != null; }      // dificuldade e notas combinadas, sem pausa
+    private boolean set() { return match || attempt != null; }      // dificuldade e notas combinadas, sem pausa
     private long cupAt;                                     // quando o resultado de uma partida de torneio dá lugar à chave
     void pause() {
         if (cloud != null) cloud.flush();
         feel.stop();
         stopFind();                                         // fora da tela, não escuta a rede nem segura o MulticastLock
         LanHost h = lanHost;
-        if (folks != null && trial == null && !match && room == null && cups.sent == null) folks.pause();
+        if (folks != null && attempt == null && !match && room == null && cups.sent == null) folks.pause();
         if (h != null) { left = true; h.close(); }          // o desenho pode parar já: a sala não fica anunciada sem dono
-        if (trial != null) { snd.stop(); left = true; return; }        // tentativa do torneio: sair do app gasta
+        if (attempt != null) { snd.stop(); left = true; return; }        // tentativa do torneio: sair do app gasta
         if (match || room != null) { left = true; hang(); return; }  // na sala não há pausa: sair do app é sair da sala
+        if (screen == Screen.EDITOR) editor.hush();
         if (screen != Screen.PLAY || endAt != 0) return;
         headline = words.pick("pause");
         pausedAt = (int) Math.max(0, pos());
@@ -589,7 +627,7 @@ final class Game implements Rules.Events {
         aim(true, () -> { clearInput(); enter.kind = Entrance.NONE; snd.start(pausedAt); screen = Screen.PLAY; });
     }
     private void menu() { stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
-    private void again() { menu(); songs(); }
+    private void again() { if (trial != null) { endTrial("Teste parado."); return; } menu(); songs(); }
     private String bestKey(Library.Song s) { return "best2/" + s.map() + "/" + diff + "/" + lanes + (byHand ? "/mao" : ""); }
     /** Pontos e estrelas. Do recorde da regra antiga (multiplicador até 4x) valem só as estrelas: os pontos não se comparam. */
     private String[] best(Library.Song s) {
@@ -607,7 +645,7 @@ final class Game implements Rules.Events {
     }
     private void drawEnding(long t) {
         float k = Math.min(1, (t - endAt) / (rules.failed() ? 500f : 1200f));
-        yard.starOn = yard.sing = false;
+        yard.starOn = yard.sing = yard.lead = false;
         yard.draw(t);
         board.draw(rules, chart, endNow, SPEED[speed]);
         board.hud(rules, endNow, song.length, t, !usePad && !byHand, 1, 1 - Hud.soft(k), false, false);
@@ -615,6 +653,7 @@ final class Game implements Rules.Events {
         if (k >= 1) finish();
     }
     private void finish() {
+        if (trial != null) { endTrial("Teste: " + rules.hits + " de " + (rules.hits + rules.misses) + " notas" + (rules.failed() ? ", e a fogueira apagou." : ".")); return; }
         endAt = 0; endedAt = frameT;
         hand.stop();
         if (rules.failed()) feel.fail(rules.now); else feel.stop();
@@ -628,8 +667,9 @@ final class Game implements Rules.Events {
             host.log("END " + song.id + " " + rules.hits + "/" + rules.notes.length + " misses " + rules.misses + " score " + rules.score);
             return;
         }
-        if (trial != null) { trialEnd(); return; }
+        if (attempt != null) { attemptEnd(); return; }
         if (!rules.failed() && ranked()) net.send(result());
+        records.solo(rules, song, chart, auto || byHand);      // com a mão o recorde é à parte, e a lista é das notas de sempre
         String[] old = best(song);
         record = !rules.failed() && !auto && rules.score > (was = Long.parseLong(old[0]));
         ended = true;
@@ -662,10 +702,13 @@ final class Game implements Rules.Events {
         frameT = t;
         a.c = c;
         board.still = calm || host.weak();
+        boolean sense = screen == Screen.PLAY && endAt == 0 && tilt.sense != Tilt.OFF;
+        if (sense != moving) host.motion(moving = sense);
         midi.tick(t);
         network(t);
         if (stale) reload();
-        hand.step(t, byHand && screen == Screen.PLAY && endAt == 0, screen == Screen.LOADING, !match && (hand.on || byHand) && AIM.contains(screen));
+        if (visiting != null) visit();
+        hand.step(t, byHand && screen == Screen.PLAY && endAt == 0, screen == Screen.LOADING, !set() && (hand.on || byHand) && AIM.contains(screen));
         Runnable r;
         synchronized (this) { r = ready; if (!byHand || hand.air != null || screen != Screen.LOADING) ready = null; else r = null; }
         if (r != null && screen == Screen.LOADING) r.run();
@@ -702,16 +745,20 @@ final class Game implements Rules.Events {
                 for (double[] e : es) advance(Math.min(e[0], now), (int) e[2], (int) e[1], (int) e[3]);
                 advance(now, h, 0, 0);
             }
-            if (star) rules.star();
+            boolean held = false;
+            for (Rules.Note n : rules.hold) held |= n != null;
+            rules.bend = tilt.step(t, held, board.moons.busy(now));        // a lua (#22) tem a vez no manche
+            if (tilt.take() || star) rules.star();
             if (board.moons.touch) board.moons.curl(curl(0), curl(1)); else for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
             board.moons.step(now);
+            Rules.Note g = rules.glide;
+            if (g != null && !howTold[g.tie]) { howTold[g.tie] = true; say(HOW[g.tie]); }
             if (!moonTold && board.moons.busy(now)) { moonTold = true; say(board.moons.touch ? "Aperte e passe o dedo em volta!" : "Gire o manche com a lua!"); }
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
-            yard.beat = beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)));
+            yard.beat = (beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)))) / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now);
             yard.mult = Math.min(4, rules.level + 1); yard.starOn = rules.spOn; snd.wide(rules.spOn); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
-            Lyrics.Line verse = Board.at(board.lyrics, now);
-            yard.sing = verse != null && now >= verse.start;
+            yard.sing = Acts.in(sings, now);
             for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
             feel.step(beatAt, b0, chart.bar[beatAt], now, rules);
             int glow = rules.spOn ? 0x5abeff : chart.chords.board(now);
@@ -723,6 +770,7 @@ final class Game implements Rules.Events {
                 board.draw(rules, chart, now, SPEED[speed]);
                 feel.draw(a, vw, now, glow);
                 board.hud(rules, now, song.length, t, !usePad && !byHand, enter.fall, enter.open, enter.words, calm);
+                if (enter.words && !byHand) cue.draw(rules, vw, !usePad, tilt.seen && tilt.sense != Tilt.OFF, now, board.still);
                 enter.count(now);
                 if (match && enter.fall >= 1 && enter.open >= 1) papos.play(!usePad, board.mate != null && board.mate.crowd != null ? board.mate.crowd.length : 0);
             }
@@ -740,16 +788,17 @@ final class Game implements Rules.Events {
                 sentAt = t;
                 net.send(Online.msg("state", "n", ++sentN, "at", Math.round(pos()) - matchOff, "score", rules.score, "combo", rules.combo, "mult", rules.mult(), "rock", (int) rules.rock, "swing", rules.swing));
             }
-            if (rules.failed() || heard >= song.length - 300) close(now);
+            if (rules.failed() || heard >= Math.min(song.length - 300, trial != null ? trial.end : song.length)) { if (trial != null) finish(); else close(now); }
             else if (byHand && air == null) { pause(); headline = "A câmera parou."; }
             else if (stop && match) { if (t - quitAt < 2500) leaveRoom(); else { quitAt = t; say("De novo para sair"); } }
-            else if (stop && trial != null) { if (t - quitAt < 2500) trialStop(); else { quitAt = t; say("De novo para sair e perder a tentativa"); } }
+            else if (stop && attempt != null) { if (t - quitAt < 2500) attemptStop(); else { quitAt = t; say("De novo para sair e perder a tentativa"); } }
             else if (stop) pause();
             return;
         }
         if (screen == Screen.TRAIN) { drawTrain(t); return; }
         if (cloud != null) { cloud.busy = set() || screen == Screen.LOADING || screen == Screen.PAUSE; cloud.tick(t, ended); ended = false; }
-        yard.beat = t / 520.0; yard.mult = 3; yard.starOn = yard.scared = yard.solo = yard.sing = false; yard.menu = true;
+        if (screen == Screen.EDITOR) { buttons.clear(); moved = false; this.now = t; editor.draw(vw); uiInput(); return; }      // cobre a tela toda: o quintal descansa
+        yard.beat = t / 520.0; yard.mult = 3; yard.starOn = yard.scared = yard.solo = yard.sing = yard.lead = false; yard.menu = true;
         yard.fail = screen == Screen.END && (rules.failed() || over != null && over.optBoolean("failed"));
         if (screen != Screen.END) goAt = 0;
         else if (goAt != 0 && t >= goAt) { goAt = 0; snd.fx("go", 1, 0.8f); }
@@ -773,6 +822,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.CLOUD) cloudScreen.draw(vw);
         else if (screen == Screen.FOLK) folks.draw(vw);
         else if (screen == Screen.PAPO) papos.draw(vw);
+        else if (screen == Screen.SPACE) space.draw(vw);
         else if (screen == Screen.LOADING) drawLoading();
         else if (screen == Screen.PAUSE) drawPause();
         else if (screen == Screen.ONLINE) drawOnline();
@@ -782,7 +832,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.ROOM) drawRoom();
         else if (screen == Screen.VOICE) drawVoice();
         else if (screen == Screen.BLOCK) drawBlock();
-        else if (screen == Screen.RANK) drawRank();
+        else if (screen == Screen.RANK) records.draw(vw);
         else if (screen == Screen.STUDIO) drawStudio();
         else if (match || over != null) drawTogether();
         else drawEnd();
@@ -802,6 +852,7 @@ final class Game implements Rules.Events {
         for (float[] p : tap) for (Button b : buttons) if (p[0] >= b.x && p[0] < b.x + b.w && p[1] >= b.y && p[1] < b.y + b.h) { b.go.run(); return; }
         if (usePad && screen == Screen.MENU && !key.isEmpty()) tips.offer("controle");
         for (Key k : key) {
+            if (screen == Screen.EDITOR && editor.key(k)) continue;
             if (k == Key.BACK) { back(); return; }
             if (k == Key.START && screen == Screen.PAUSE) { resume(); return; }
             if (k == Key.OK || k == Key.START) { if (focus >= 0 && focus < buttons.size()) buttons.get(focus).go.run(); return; }
@@ -810,7 +861,7 @@ final class Game implements Rules.Events {
     }
     /** Um convite espera resposta, e dá para mostrá-lo agora. */
     private boolean called() {
-        return folks != null && folks.calling() && !lan && !match && room == null && trial == null && endAt == 0 && cups.cup == null
+        return folks != null && folks.calling() && !lan && !match && room == null && attempt == null && trial == null && endAt == 0 && cups.cup == null
             && screen != Screen.INTRO && screen != Screen.STUDIO && screen != Screen.LOADING && screen != Screen.PAUSE && screen != Screen.PADS && screen != Screen.FIND;
     }
     private void back() {
@@ -822,15 +873,18 @@ final class Game implements Rules.Events {
         else if (screen == Screen.PAUSE) resume();
         else if (screen == Screen.STUDIO && redo.of != null) redo.of = null;
         else if (screen == Screen.STUDIO && parts.open()) parts.back();
-        else if (screen == Screen.OPTIONS) screen = before;
+        else if (screen == Screen.STUDIO && disc.open) disc.close();
+        else if (screen == Screen.OPTIONS) { if (more) { more = false; focus = -1; } else screen = before; }
         else if (screen == Screen.PADS) padScreen.back();
         else if (screen == Screen.CLOUD) cloudScreen.back();
+        else if (screen == Screen.SPACE) space.back();
+        else if (screen == Screen.RANK) records.back();
         else if (screen == Screen.VOICE) { if (masks) masks = false; else screen = Screen.ROOM; talk.trial(false); }
         else if (screen == Screen.FACES || screen == Screen.LOBBY) { screen = Screen.ONLINE; focus = -1; }
         else if (screen == Screen.BLOCK) { if (choose != null) choose = null; else screen = Screen.ROOM; }
         else if (screen == Screen.FIND) { stopFind(); screen = party ? Screen.CUP : Screen.ONLINE; focus = -1; }
         else if (screen == Screen.CUP) cups.back();
-        else if (trial != null) trialStop();
+        else if (attempt != null) attemptStop();
         else if (room != null) leaveRoom();
         else if (screen == Screen.END && tried) cups.open();
         else if (over != null && over.optBoolean("cup")) { over = null; cups.open(); }
@@ -868,6 +922,14 @@ final class Game implements Rules.Events {
     }
     /** Só o toque, sem desenho. */
     void zone(float x, float y, float w, float h, Runnable go) { Button b = new Button(); b.x = x; b.y = y; b.w = w; b.h = h; b.go = go; buttons.add(b); }
+    /** Lugar que recebe o foco, sem desenho de botão. */
+    boolean zone(float x, float y, float w, float h) {
+        Button b = new Button();
+        b.x = x; b.y = y; b.w = w; b.h = h; b.go = () -> { };
+        buttons.add(b);
+        return usePad && focus == buttons.size() - 1;
+    }
+    int offset() { return offset; }
     private void set(String k, int v) { host.save(k, "" + v); }
 
     // Os menus são os do PS1, medida por medida: a tela de lá tem 512x240, e cada ponto vale 0,9375 x 1,5 daqui. As linhas são mais altas, para o dedo.
@@ -908,7 +970,7 @@ final class Game implements Rules.Events {
     }
 
     boolean wifi() { return host.wifi() != null; }
-    int optionsLine() { return 2 + (wan != null || wifi() ? 2 : 0) + (wan != null ? 1 : 0); }
+    int optionsLine() { return 3 + (wan != null || wifi() ? 2 : 0); }
     private void drawMenu() {
         synchronized (this) { cover(null); }
         float x = mx(12) + 11.25f, y = menuFrame();
@@ -920,7 +982,7 @@ final class Game implements Rules.Events {
             l.add(new String[] {"Duelo de Viola", "Um contra o outro, com feitiço"}); go.add(() -> online("duelo"));
         }
         l.add(new String[] {"Minhas Músicas", "Ponha as suas e toque aqui mesmo"}); go.add(this::openStudio);
-        if (wan != null) { l.add(new String[] {"Ranking", "Quem tá rocheda em cada música"}); go.add(this::openRank); }
+        l.add(new String[] {"Ranking", "Quem tá rocheda em cada música"}); go.add(this::openRank);
         l.add(new String[] {"Opções", "Letra, acordes, cordas e som"}); go.add(this::openOptions);
         if (usePad && focus >= 0 && focus < l.size()) mainAt = focus;
         mainAt = Math.min(mainAt, l.size() - 1);
@@ -936,7 +998,19 @@ final class Game implements Rules.Events {
         if (folks != null) folks.badge();
     }
     private void online(String mode) { wish = mode; notice = ""; screen = Screen.ONLINE; focus = -1; tips.offer(wifi() ? "wifi" : "letras"); }
-    private void openStudio() { kill = null; redo.of = null; screen = Screen.STUDIO; focus = -1; queue(() -> { try { if (studio.fill()) stale = true; } catch (IOException e) { host.log("ERRO etiquetas " + e); } }); if (heard) tips.offer("acorde"); }
+    private volatile String visiting;                       // tela pedida pelo toque numa notificação
+    void visit(String to) { visiting = to; }
+    private void visit() {
+        String[] to = visiting.split(" ");
+        visiting = null;
+        if (room != null || set() || cups != null && cups.inside() || screen == Screen.LOADING || screen == Screen.PLAY || screen == Screen.PAUSE || screen == Screen.END || screen == Screen.INTRO || screen == Screen.TRAIN) return;       // não larga o que a pessoa fazia
+        if (to[0].equals("versao")) { openAbout(); return; }
+        if (!to[0].matches("estudio|notas|instrumento")) return;
+        openStudio();
+        for (Studio.Item x : studio.list()) if (to.length > 1 && x.id.equals(to[1])) { mine = x; if (to[0].equals("notas")) redo.of = x; else parts.of = x; }
+        page = Math.max(0, studio.list().indexOf(mine)) / 5;
+    }
+    private void openStudio() { kill = null; redo.of = null; screen = Screen.STUDIO; focus = -1; queue(() -> { try { if (studio.fill()) stale = true; } catch (IOException e) { host.log("ERRO etiquetas " + e); } }); if (heard) tips.offer("acorde"); if (disc.can() && disc.mine() > 2) tips.offer("disco"); }
 
     private List<Library.Song> shown() {
         List<Library.Song> l = new ArrayList<>();
@@ -994,9 +1068,9 @@ final class Game implements Rules.Events {
         if (song != null) {
             long best = Long.parseLong(best(song)[0]);
             info = song.artist + String.format(java.util.Locale.ROOT, "   %d:%02d   ", song.length / 60000, song.length / 1000 % 60)
-                + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
+                + (playing().isEmpty() ? "" : playing() + "   ") + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
         }
-        a.text(a.fit(info, 13, 262), x + 5, y + room + 14, 13, Art.INK, -1, false, false);
+        a.text(a.fit(info, 13, song == null ? 262 : 194), x + 5, y + room + 14, 13, Art.INK, -1, false, false);
         List<String> tabs = new ArrayList<>(lib.categories.keySet());
         float by = y + room + 24;
         chip(lib.difficulties[diff], x, by, 58, () -> set("diff", diff = (diff + 1) % 4));
@@ -1031,14 +1105,16 @@ final class Game implements Rules.Events {
             a.text(say.optString("go"), x + 173, by2 + 80, 17.5f, Art.CREAM, 0, true, false);
         } else line("+ " + say.optString(studio.list().isEmpty() ? "go" : "more"), "", 0, x, y + list.size() * ROW - scroll, 270, y, y + room, false, intro::song);
         a.c.restore();
+        if (song != null) chip("Recordes", x + 204, y + room + 4, 66, 19, this::openRank);
     }
-    private void chip(String s, float x, float y, float w, Runnable go) {
+    private void chip(String s, float x, float y, float w, Runnable go) { chip(s, x, y, w, 27, go); }
+    private void chip(String s, float x, float y, float w, float h, Runnable go) {
         Button b = new Button();
-        b.x = x; b.y = y - 2; b.w = w; b.h = 38; b.go = go;
+        b.x = x; b.y = h < 27 ? y - 4 : y - 2; b.w = w; b.h = h < 27 ? h + 5 : 38; b.go = go;
         boolean f = usePad && focus == buttons.size();
         buttons.add(b);
-        a.rect(x, y, w, 27, f ? 0xffb2341c : 0x26a32a16);
-        a.text(a.fit(s, 13.5f, w - 6), x + w / 2, y + 13.5f, 13.5f, f ? Art.CREAM : Art.INK, 0, false, f);
+        a.rect(x, y, w, h, f ? 0xffb2341c : 0x26a32a16);
+        a.text(a.fit(s, 13.5f, w - 6), x + w / 2, y + h / 2, 13.5f, f ? Art.CREAM : Art.INK, 0, false, f);
     }
 
     /* ---------------------------------------------- opções */
@@ -1051,10 +1127,11 @@ final class Game implements Rules.Events {
         {"split", "Só com os polegares", "Duas notas juntas, uma de cada lado"}, {"pulls", "Notas de arrastar", "No Fácil e no Médio, siga a seta"},
         {"calm", "Menos movimento", "Sem a entrada, a cortina e o balanço"},
         {"vroom", "Voz nas salas", "Ligar-se à outra pessoa e ouvir"},
-        {"take", "Sempre receber músicas", "Na sala com código, sem perguntar"}};      // as duas últimas só com sala à vista
+        {"take", "Sempre receber músicas", "Na sala com código, sem perguntar"}};      // as duas últimas só com sala à vista, em "Salas e gestos"
+    private static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     private boolean thumbs, pulls;
     private Screen before = Screen.MENU;
-    private void openOptions() { before = screen; screen = Screen.OPTIONS; focus = -1; if (before == Screen.MENU) tips.offer("opcoes"); }
+    private void openOptions() { more = false; before = screen; screen = Screen.OPTIONS; focus = -1; if (before == Screen.MENU) tips.offer("opcoes"); }
     private boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? talk.rooms : block.take; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
@@ -1072,15 +1149,15 @@ final class Game implements Rules.Events {
         else block.take = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
+    private static final int FIRST = 11;                    // as primeiras; as outras ficam na segunda folha
+    private boolean more;
     private void drawOptions() {
-        float x = vw / 2 - 270, y, step;
-        int n = OPTIONS.length - (wan != null || wifi() ? 0 : 2);
-        y = card(572, n > 10 ? 346 : 336, "Opções"); step = n > 12 ? 35 : n > 10 ? 41 : 47;
-        for (int i = 0; i < n; i++) {
+        float x = vw / 2 - 270, y = card(572, 346, more ? "Salas e gestos" : "Opções"), step = 41;
+        int at = 0;
+        for (int i = more ? FIRST : 0; i < (!more ? FIRST : wan != null || wifi() ? OPTIONS.length : 0); i++) {
             final int k = i;
             final boolean on = opt(i);
-            float bx = x + i % 2 * 274, by = y + 52 + i / 2 * step;
-            button(null, bx, by, 266, step - 4, false, false, () -> {
+            option(at++, x, y, step, OPTIONS[i][1], OPTIONS[i][2], on ? "Ligado" : "Desligado", on, () -> {
                 opt(k, !on);
                 host.save(OPTIONS[k][0], on ? "0" : "1");
                 if (k == 1 && chart != null) showLyrics();
@@ -1088,19 +1165,32 @@ final class Game implements Rules.Events {
                 if (k == 11) talk.apply();
                 if (k == 7 && !on && feel.on) host.buzz(600, Feel.HUM);
             });
-            a.text(OPTIONS[i][1], bx + 9, by + step / 2 - (n > 12 ? 9.5f : 9), 16, Art.INK, -1, false, false);
-            a.text(OPTIONS[i][2], bx + 9, by + step / 2 + (n > 12 ? 6.5f : 9), 11.5f, 0xcc2a1510, -1, false, false);
-            a.rect(bx + 186, by + step / 2 - 15, 72, 27, on ? Art.RED : 0x332a1510);
-            a.text(on ? "Ligado" : "Desligado", bx + 222, by + step / 2 - 1.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
         }
-        float by = y + (n > 10 ? 300 : 288);
-        if (hand.able && before == Screen.MENU) button(hand.on ? "Mão: ligada" : "Tocar com a mão", x + 274, y + 52 + n / 2 * step, 266, step - 4, hand.on, false, () -> hand.adjust(lanes));      // na vaga que sobra: são ímpares
+        if (more) {
+            option(at++, x, y, step, "Sacudir quebra a garrafa", "E inclinar ondula a nota longa", SHAKE[tilt.sense], tilt.sense > 0, () -> set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length));
+            if (hand.able && before == Screen.MENU) option(at, x, y, step, "Tocar com a mão", "Na frente da câmera", hand.on ? "Ligado" : "Desligado", hand.on, () -> hand.adjust(lanes));
+            button("Voltar", vw / 2 - 80, y + 300, 160, 36, true, true, () -> { more = false; focus = -1; });
+            return;
+        }
+        option(at, x, y, step, "Salas e gestos ›", hand.able ? "Voz, músicas, sacudir e câmera" : "Voz, músicas e sacudir", null, false, () -> { more = true; focus = -1; });
+        float by = y + 300;
         boolean four = cloud != null && before == Screen.MENU;     // na pausa, a conta não abre
         button("Configurar controle", x, by, four ? 142 : 178, 36, false, false, () -> go(Screen.PADS));
         if (four) button(cloud.on() ? "Meu progresso" : "Guardar progresso", x + 148, by, 128, 36, false, false, this::toCloud);
         if (before == Screen.MENU) button(intro.texts.optString("option"), x + 358, by, 182, 36, false, false, () -> { host.save("intro", ""); intro.start(); });
         if (four) button("Pronto", x + 282, by, 70, 36, true, false, () -> screen = before);
         else button("Pronto", vw / 2 - 80, by, 160, 36, true, true, () -> screen = before);
+        if (before == Screen.MENU) button("Espaço e limpeza", x + 396, y + 12, 144, 32, false, false, space::open);
+    }
+    /** Uma casa das Opções, na posição at: nome, explicação e, se tiver, o valor de agora. */
+    private void option(int at, float x, float y, float step, String name, String help, String now, boolean on, Runnable go) {
+        float bx = x + at % 2 * 274, by = y + 52 + at / 2 * step;
+        button(null, bx, by, 266, step - 4, false, false, go);
+        a.text(name, bx + 9, by + step / 2 - 9, 16, Art.INK, -1, false, false);
+        a.text(help, bx + 9, by + step / 2 + 9, 11.5f, 0xcc2a1510, -1, false, false);
+        if (now == null) return;
+        a.rect(bx + 186, by + step / 2 - 15, 72, 27, on ? Art.RED : 0x332a1510);
+        a.text(now, bx + 222, by + step / 2 - 1.5f, 13.5f, on ? Art.CREAM : Art.INK, 0, false, false);
     }
 
     /* ---------------------------------------------- sobre e atualização */
@@ -1112,11 +1202,21 @@ final class Game implements Rules.Events {
     private void openAbout() { screen = Screen.ABOUT; focus = -1; }
     private void update() {
         Update.said = null;
+        final Job job = new Job("versao") {
+            String title() { return "Versão " + up.version; }
+            String text() { return up.stop ? "Parando..." : "Baixando: " + Math.round(up.progress * 100) + "%"; }
+            float done() { return up.progress; }
+            void stop() { up.stop = true; }
+        };
         later(() -> {
-            File f = new File(lib.files.cache(), "guitarrero.apk");
-            if (!up.download(f)) return;
-            String bad = host.install(f);
-            if (bad != null) up.status = bad;
+            host.begin(job);
+            File f = new File(lib.files.cache(), Clean.APK);
+            boolean here = up.download(f);
+            up.busy = here;                                 // o Android ainda está lendo o arquivo
+            String bad = here ? host.install(f) : up.status;
+            up.busy = false;
+            if (here && bad != null) up.status = bad;
+            host.end(job, bad == null || !here && up.stop ? null : "A atualização não deu certo", bad);       // se deu, quem fala é o Android (Installed)
         });
     }
     private void drawAbout() {
@@ -1148,6 +1248,8 @@ final class Game implements Rules.Events {
     private int page;
     final Redo redo = new Redo(this);                       // cartão das notas de uma música
     final Parts parts = new Parts(this);                    // instrumentos: a pergunta ao trazer e o cartão da música
+    final DiscScreen disc;                                  // cartão do disco de PS1
+    final Editor editor = new Editor(this);
     float width() { return vw; }
     /** Uma conversão de cada vez, fora do laço. */
     void queue(Runnable r) { work.execute(r); }
@@ -1155,6 +1257,16 @@ final class Game implements Rules.Events {
     private final java.util.concurrent.ExecutorService work = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "estudio"); t.setDaemon(true); return t; });
     private volatile int waiting, good, whole;              // whole: feitas com a banda toda junta, por falta do separador
     private final StringBuffer bad = new StringBuffer();
+    private volatile String hearing = "", doing = "", fresh = "";      // a música da vez, o que se faz com ela e a última que ficou pronta
+    private volatile float heardTo;
+    private volatile boolean halt;                          // a pessoa mandou parar a fila inteira, na notificação
+    private final Job listen = new Job("estudio") {
+        String title() { return hearing; }
+        String text() { return halt ? "Parando..." : doing + ": " + Math.round(heardTo * 100) + "%" + left(); }
+        float done() { return heardTo; }
+        void stop() { halt = true; }
+    };
+    private String left() { int n = waiting - 1; return n < 1 ? "" : n == 1 ? ", falta 1" : ", faltam " + n; }
 
     private void reload() {
         if (screen != Screen.MENU && screen != Screen.SONGS && screen != Screen.STUDIO && screen != Screen.INTRO) return;       // a partida usa a música antiga até acabar
@@ -1170,32 +1282,40 @@ final class Game implements Rules.Events {
     /** Uma música escolhida no aparelho entra na fila; a conversão segue com a pessoa no menu ou jogando. */
     void bring(File copy, String file, String title, String artist) { bring(copy, file, title, artist, null); }
     void bring(File copy, String file, String title, String artist, Taken who) { bring(copy, file, title, artist, who, java.util.Collections.singletonList(Studio.PARTS[0])); }
+    /** want null: em branco, só as batidas e os acordes; as notas são da pessoa, no editor. */
     void bring(File copy, String file, String title, String artist, Taken who, List<String> want) {
         String[] n = Studio.names(file, title, artist), t = copy == null ? n : Tags.read(copy, file);
         if (title == null || title.trim().isEmpty()) n[0] = t[Tags.TITLE];
         if (n[1].isEmpty() || artist == null || artist.trim().isEmpty()) n[1] = t[Tags.ARTIST];
         String src = file + "|" + (copy == null ? 0 : copy.length()), to = host.load("aba", Studio.TAB);
-        synchronized (this) { if (waiting++ == 0) { good = whole = 0; bad.setLength(0); } }
+        synchronized (this) { if (waiting++ == 0) { good = whole = 0; bad.setLength(0); halt = false; hearing = n[0]; doing = "Escutando"; heardTo = 0; host.begin(listen); } }
         studio.busy = true;
         work.execute(() -> {
             Studio.Item in = null;
             int said = bad.length();
+            hearing = n[0]; doing = "Escutando"; heardTo = 0;
             try {
+                if (halt) { if (copy != null) copy.delete(); throw new Transcriber.Refused("cancelada"); }
                 if (copy == null) throw new Transcriber.Refused("não deu para ler o arquivo.");
                 if (who != null) for (Studio.Item o : studio.list()) if (o.src.equals(src)) in = o;
                 if (in != null) copy.delete();              // na apresentação, a que já está na lista serve
                 else if (studio.has(src)) { copy.delete(); throw new Transcriber.Refused("já está na lista."); }
                 else {
-                Studio.Item x = studio.add(copy, n[0], n[1], to, src, host.decoder(), (v, what) -> { studio.status = (what == null || what.isEmpty() ? "Escutando" : what) + ": " + n[0] + ": " + Math.round(v * 100) + "%" + (waiting > 1 ? ", faltam " + (waiting - 1) : ""); return who == null || who.at(v); }, false, want);
-                mine = in = x; good++; if (x.gen < Transcriber.GEN) whole++; stale = true;
+                Studio.Item x = studio.add(copy, n[0], n[1], to, src, host.decoder(), (v, what) -> { doing = what == null || what.isEmpty() ? "Escutando" : what; heardTo = v; studio.status = doing + ": " + n[0] + ": " + Math.round(v * 100) + "%" + left(); return !halt && (who == null || who.at(v)); }, want == null, want == null ? java.util.Collections.singletonList(Studio.PARTS[0]) : want);
+                mine = in = x; fresh = x.title; good++; if (x.gen < Transcriber.GEN) whole++; stale = true;
                 host.log("ESTUDIO " + x.id + " " + x.notes[0] + " " + x.notes[1] + " " + x.notes[2] + " " + x.notes[3] + " " + x.length + " " + x.gen);
                 }
-            } catch (Transcriber.Refused e) { if (who == null || !e.getMessage().equals("cancelada")) bad.append(" ").append(n[0]).append(": ").append(e.getMessage()); }
+            } catch (Transcriber.Refused e) { if (!halt && (who == null || !e.getMessage().equals("cancelada"))) bad.append(" ").append(n[0]).append(": ").append(e.getMessage()); }
             catch (IOException e) { bad.append(" ").append(n[0]).append(": não coube no aparelho."); host.log("ERRO estudio " + e); }
             catch (OutOfMemoryError e) { bad.append(" ").append(n[0]).append(": é grande demais para a memória deste aparelho."); }
             catch (RuntimeException e) { bad.append(" ").append(n[0]).append(": a conversão falhou."); host.log("ERRO estudio " + e); }
-            synchronized (this) { if (--waiting == 0) { studio.status = ((good == 0 ? "" : good == 1 ? "1 música pronta para tocar." : good + " músicas prontas para tocar.") + (whole > 0 ? " Não consegui separar os instrumentos: com internet, toque em refazer." : "") + bad).trim(); studio.busy = false; } }
-            if (who != null) { String s = bad.substring(Math.min(said, bad.length())).trim(); if (s.startsWith(n[0] + ": ")) s = s.substring(n[0].length() + 2); who.done(in, s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1)); }
+            String todo = want == null ? " para editar" : " para tocar";
+            synchronized (this) { if (--waiting == 0) {
+                String more = (whole > 0 ? " Não consegui separar os instrumentos: com internet, toque em refazer." : "") + bad;
+                studio.status = ((good == 0 ? "" : good == 1 ? "1 música pronta" + todo + "." : good + " músicas prontas" + todo + ".") + more + (halt ? " Parado: o que faltava não entrou." : "")).trim(); studio.busy = false;
+                host.end(listen, halt || good == 0 && bad.length() == 0 ? null : good > 1 ? good + " músicas prontas" + todo : good == 1 ? "Música pronta" + todo : "A música não entrou", ((good == 1 ? fresh + "." : "") + more).trim());
+            } }
+            if (who != null) { String s = bad.substring(Math.min(said, bad.length())).trim(); if (s.startsWith(n[0] + ": ")) s = s.substring(n[0].length() + 2); who.done(in, halt && in == null ? "Parado." : s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1)); }
         });
     }
     private interface Change { void go() throws IOException; }
@@ -1210,9 +1330,12 @@ final class Game implements Rules.Events {
     private void drawStudio() {
         if (redo.of != null) { redo.draw(); return; }
         if (parts.open()) { parts.draw(); return; }
+        if (disc.open) { disc.draw(); return; }
         float ox = Math.max(12, (vw - 720) / 2), full = vw - ox * 2, lw = full * 0.5f, rx = ox + lw + 10, rw = full - lw - 10, y0 = 54, h = 298, x = ox + 14, w = lw - 28;
-        a.text("Minhas músicas", ox + 6, 28, 28, Art.CREAM, -1, true, true);
-        button("Voltar", ox + full - 110, 11, 110, 34, false, false, this::menu);
+        a.text("Minhas músicas", ox + 6, 28, 25, Art.CREAM, -1, true, true);
+        button("Voltar", ox + full - 84, 11, 84, 34, false, false, this::menu);
+        if (disc.can()) button("Disco de PS1", ox + full - 280, 11, 106, 34, false, false, disc::open);
+        button("Em branco", ox + full - 378, 11, 92, 34, false, false, () -> host.pick((f, n, t, who) -> bring(f, n, t, who, null, null)));
         a.paper(ox, y0, lw, h);
         List<Studio.Item> all = studio.list();
         Studio.Item now = mine;                             // quem converte troca a escolhida a qualquer hora: aqui vale uma só, da lista de agora
@@ -1256,12 +1379,14 @@ final class Game implements Rules.Events {
             float tiny = (half - 6) / 2;
             button("Subir", px + half + 6, y0 + 125, tiny, 32, false, false, () -> change(() -> { studio.move(s, -1); page = Math.max(0, at - 1) / rows; }));
             button("Descer", px + half + tiny + 12, y0 + 125, tiny, 32, false, false, () -> change(() -> { studio.move(s, 1); page = Math.min(all.size() - 1, at + 1) / rows; }));
-            button(a.fit(s.empty() ? "Sem notas: criar  >" : s.stale() ? "Notas de versão antiga: refazer  >" : "Notas: " + s.notes[0] + " no Fácil, " + s.notes[3] + " no Expert  >", 14.5f, pw - 16), px, y0 + 162, pw, 32, false, false, () -> redo.open(s));
+            button(a.fit(s.empty() ? "Sem notas: criar  >" : s.stale() ? "Versão antiga: refazer  >" : "Notas: de " + s.notes[0] + " a " + s.notes[3] + "  >", 14.5f, pw - 116), px, y0 + 162, pw - 100, 32, false, false, () -> redo.open(s));
+            button("Editar", px + pw - 94, y0 + 162, 94, 32, false, false, () -> { if (redo.on(s)) studio.status = Redo.WAIT; else { kill = null; editor.open(s); } });
             button(kill == s ? "Apagar mesmo?" : "Apagar", px, y0 + 199, half, 32, kill == s, false, () -> { if (kill != s) kill = s; else { kill = null; change(() -> studio.remove(s)); } });
             if (!s.empty()) button("Tocar", px + half + 6, y0 + 199, half, 32, true, false, () -> { if (stale) reload(); for (Library.Song q : lib.songs) if (q.id.equals(s.id)) { song = q; begin(); return; } });
         }
         String[] st = a.wrap(studio.status, 12.5f, pw);
         for (int i = 0; i < Math.min(3, st.length); i++) a.text(a.fit(st[i], 12.5f, pw), rx + rw / 2, y0 + 243 + i * 16, 12.5f, 0xff7a1f12, 0, false, false);
+        button("Espaço", ox + full - 168, 11, 78, 34, false, false, space::open);
     }
 
     private interface Pick { void at(int v); }
@@ -1282,10 +1407,15 @@ final class Game implements Rules.Events {
         for (int i = 0; i < t.length; i++) a.text(t[i], vw / 2, y + (t.length > 1 ? 23 + i * 20 : 32), size, Art.RED, 0, true, false);
         return y;
     }
+    /** O instrumento que se toca, para mostrar na tela; vazio nas músicas da casa, nas que vieram de outra pessoa e nas notas do jeito antigo, que são da banda toda. */
+    private String playing() {
+        if (song != null && song.root != null) for (Studio.Item x : studio.list()) if (x.id.equals(song.id)) return x.gen <= Transcriber.WHOLE || x.src.startsWith("sala|") ? "" : Studio.name(x.part);
+        return "";
+    }
     private void drawLoading() {
         boolean aiming = byHand && error == null && (progress >= 1 || song.bundled != null || hand.why != null);      // a música já chegou: falta a câmera
         if (aiming && hand.why == null && frameT - loadAt < 400) return;       // já estava ligada: nem mostra o cartão
-        float x = vw / 2 - 180, y = card(400, 170, song.title);
+        float x = vw / 2 - 180, y = card(400, 170, song.title + (playing().isEmpty() ? "" : ", " + playing().toLowerCase()));
         if (aiming && hand.why != null) {
             lines(hand.why, y + 66, 380);
             button("Voltar", x, y + 110, 84, 38, false, false, this::back);
@@ -1327,8 +1457,9 @@ final class Game implements Rules.Events {
     }
     private void drawPause() {
         if (fixing) { drawFix(); return; }
-        boolean can = board.showChords && chart.raw.ms.length > 0 && studio.mine(song.id);
+        boolean can = trial == null && board.showChords && chart.raw.ms.length > 0 && studio.mine(song.id);
         float x = vw / 2 - 190, y = card(420, 286, headline) + 14;
+        if (!playing().isEmpty()) a.text("Você está tocando " + playing().toLowerCase(), vw / 2, y + 46, 12.5f, Art.INK, 0, false, false);
         options("Velocidade", SPEED_NAME, null, speed, x, y + 50, 380, i -> set("speed", speed = i));
         a.text("Atraso do som", x, y + 136, 15, Art.RED, -1, true, false);
         button("-", x + 160, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.max(-150, offset - 5)));
@@ -1341,11 +1472,44 @@ final class Game implements Rules.Events {
         button("Continuar", x + 210, y + 202, 170, 48, true, true, this::resume);
     }
     private void drawEnd() {
-        person.drawEnd(vw, rules, song, headline, record, was, tried ? "" : place, lib.difficulties[diff]);
+        person.drawEnd(vw, rules, song, headline, record, was, "", lib.difficulties[diff]);
         float x = vw / 2 + 300 - 16, y = (Art.H - 344) / 2 + 290;
         if (tried) { a.text(place, x - 566, y + 22, 15, Art.RED, -1, false, false); button("Ver o torneio", x - 190, y - 2, 190, 46, true, true, cups::open); return; }
+        records.end(vw / 2 - 173, (Art.H - 344) / 2 + 311, 222, place, vw / 2 + 200, (Art.H - 344) / 2 + 62, song, diff, lanes);
         button("Escolher outra", x - 340, y, 140, 42, false, false, this::again);
         button("Tocar de novo", x - 190, y - 2, 190, 46, true, true, this::restart);
+    }
+
+    /* ---------------------------------------------- testar o que está no editor */
+
+    private static final class Trial { int start, end, diff; Library.Song song; Library.Chart chart; }
+    private Trial trial;
+    Object trial() { return trial; }
+    /** Joga do ponto em que se está no editor, com as notas que ainda não foram salvas. Sem recorde nem ranking; o som já está aberto. */
+    void startTrial(Studio.Item x, JSONObject notes, int d, int ms) throws JSONException {
+        JSONArray l = notes.getJSONArray("notes").getJSONArray(d), last = l.getJSONArray(l.length() - 1);
+        Trial t = new Trial();
+        t.start = Math.max(0, ms - 2000); t.end = last.getInt(0) + last.getInt(1) + 2000; t.diff = diff; t.song = song; t.chart = chart;
+        Library.Song s = new Library.Song();
+        s.id = x.id; s.title = x.title; s.artist = x.artist; s.category = x.tab; s.length = x.length; s.rev = x.rev; s.notes = x.notes; s.lead = s.silence = Studio.LEAD; s.root = studio.dir;
+        Library.Chart c = Library.parse(notes);
+        if (c.lyrics == null) c.lyrics = new ArrayList<>();
+        Rules.Note[] n = c.notes(d, lanes);
+        trial = t; song = s; chart = c; diff = d; byHand = false;
+        play(n);
+    }
+    private void endTrial(String text) {
+        feel.stop(); snd.stop();
+        song = trial.song; chart = trial.chart; diff = trial.diff; trial = null;
+        clearInput();
+        screen = Screen.EDITOR;
+        editor.back(text);
+    }
+    /** Do editor de volta a Minhas músicas. */
+    void studioBack(String text) {
+        studio.status = text;
+        snd.stop(); snd.ambience(true);
+        screen = Screen.STUDIO; focus = -1;
     }
 
     /* ---------------------------------------------- on-line: as mesmas mensagens de web/js/main.js */
@@ -1353,29 +1517,29 @@ final class Game implements Rules.Events {
     @Override public void cast(String power) { net.send(Online.msg("cast", "power", power)); snd.fx("starpower", 1.3f, 0.6f); say("Lá vai feitiço!"); }
     private boolean ranked() { return !byHand && net != null && net.open() && !name.isEmpty() && song.root == null && !lan && (!auto || net.local); }
 
-    void close() { if (cloud != null) cloud.close(); hang(); closeLan(); if (wan != null) wan.close(); }
+    void close() { disc.halt(); if (cloud != null) cloud.close(); hang(); closeLan(); if (wan != null) wan.close(); }
 
     /** Fecha a voz e a ligação e apaga os provisórios do que veio da outra pessoa. */
     private void hang() { talk.close(); block.purge(); gone = true; }
     private volatile boolean gone;                          // o pause vem da linha da interface; quem limpa é a do desenho
     /* Tentativa do torneio da semana: a partida de sempre, sozinha, sem pausa. O fim vai para o servidor, que diz o que valeu. */
-    private void trialPlay(JSONObject m) {
-        trial = m; mDiff = m.optInt("diff"); mLanes = m.optInt("lanes"); quitAt = frameT - 10000;
+    private void attemptPlay(JSONObject m) {
+        attempt = m; mDiff = m.optInt("diff"); mLanes = m.optInt("lanes"); quitAt = frameT - 10000;
         Library.Song s = null;
         for (Library.Song x : ours()) if (x.id.equals(m.optString("song"))) s = x;
-        if (s == null || screen != Screen.CUP) { trialStop(); if (s == null) notice = "Atualize o jogo: a música do torneio é nova."; return; }
+        if (s == null || screen != Screen.CUP) { attemptStop(); if (s == null) notice = "Atualize o jogo: a música do torneio é nova."; return; }
         song = s; tab = ""; notice = "";
         begin();
     }
-    private void trialStop() {
-        String id = trial.optString("id");
-        trial = null; job++; feel.stop(); snd.stop(); startAt = 0; endAt = 0; clearInput(); snd.ambience(true);
+    private void attemptStop() {
+        String id = attempt.optString("id");
+        attempt = null; job++; feel.stop(); snd.stop(); startAt = 0; endAt = 0; clearInput(); snd.ambience(true);
         cups.open();
         cups.end(id, Online.msg("", "score", 0, "hits", 0, "misses", 0, "best", 0, "failed", true));
     }
-    private void trialEnd() {
-        String id = trial.optString("id");
-        trial = null; tried = true; record = false; was = 0;
+    private void attemptEnd() {
+        String id = attempt.optString("id");
+        attempt = null; tried = true; record = false; was = 0;
         headline = rules.failed() ? words.pick("over") : "Fim da tentativa";
         place = "Mandando o placar...";
         if (rules.failed()) snd.fx("gameover", 1, 0.9f);
@@ -1435,7 +1599,7 @@ final class Game implements Rules.Events {
     String resultText() { JSONObject o = over; return o == null ? null : o.toString(); }
 
     private void network(long t) {
-        if (left) { left = false; if (trial != null) trialStop(); else if (room != null || match) leaveRoom(); else { closeLan(); if (cups != null && cups.cup != null) cups.gone(); } }
+        if (left) { left = false; if (attempt != null) attemptStop(); else if (room != null || match) leaveRoom(); else { closeLan(); if (cups != null && cups.cup != null) cups.gone(); } }
         if (cups != null) cups.tick();
         papos.step(room);
         if (lan && folks != null) for (java.util.Iterator<JSONObject> i = wan.inbox.iterator(); i.hasNext(); ) {       // na sala da Wi-Fi, a conversa da internet continua chegando
@@ -1451,7 +1615,7 @@ final class Game implements Rules.Events {
         catch (JSONException e) { host.log("ERRO mensagem " + m); }
         if (gone) { gone = false; block.clear(); }
         talk.poll();
-        for (JSONObject n; (n = talk.news.poll()) != null; ) block.heard(n);
+        for (JSONObject n; (n = talk.news.poll()) != null; ) { block.heard(n); records.news(n); }
         block.poll();
         for (long[] v; (v = talk.states.poll()) != null; ) mate(v);
         board.talk = match && !talk.mode.equals("off") ? talk.on : null;
@@ -1470,7 +1634,7 @@ final class Game implements Rules.Events {
         if (!lan && folks != null && FolkScreen.mine(m)) { folks.got(m); return; }
         switch (m.getString("t")) {
             case "week": if (cups.week == null && screen == Screen.CUP) notice = ""; cups.gotWeek(m); break;
-            case "week-play": trialPlay(m); break;
+            case "week-play": attemptPlay(m); break;
             case "week-done": {
                 String[] w = cups.done(m);
                 if (w == null || screen != Screen.END || !tried) break;
@@ -1497,6 +1661,7 @@ final class Game implements Rules.Events {
                 JSONArray p = m.getJSONArray("players");
                 talk.room(p.length() > 1 && linked() ? m.getInt("you") : -1);
                 block.update(m);
+                records.room(m, lan);
                 boolean lobby = m.getString("phase").equals("sala");
                 if (board.mate != null && board.mate.crowd == null && p.length() > 1) board.mate.online = p.getJSONObject(1 - m.getInt("you")).getBoolean("online");
                 if (lobby && match && screen != Screen.END) { job++; endMatch(); }
@@ -1513,6 +1678,7 @@ final class Game implements Rules.Events {
                 song = s; tab = "";
                 match = true; over = null; pending = null; notice = "";
                 mDiff = m.getInt("diff"); mLanes = m.getInt("lanes"); mMode = m.getString("mode");
+                records.load(p, room.getInt("you"));
                 board.mate = new Board.Mate();
                 ghost = new Sync.Ghost(); sentN = 0;
                 if (m.has("players")) {
@@ -1563,7 +1729,9 @@ final class Game implements Rules.Events {
             case "hurt": if (match && screen == Screen.PLAY) { rules.hurt(m.getString("power")); snd.fx("starpower", 0.6f, 0.7f); } break;
             case "papo": case "papo-on": case "papo-reported": papos.got(m); break;
             case "left": notice = m.getString("name") + " saiu da sala."; break;
+            case "turma": records.heard(m.optJSONArray("l")); break;
             case "result":
+                if (match) records.result(m, chart, mLanes, auto);
                 if (m.optBoolean("cup")) { room = null; net.over(); if (!match) break; job++; cupAt = t + 8000; }      // sem partida: já tinha desistido
                 endMatch();
                 over = m;
@@ -1573,7 +1741,7 @@ final class Game implements Rules.Events {
                 host.log("RESULTADO " + m);
                 break;
             case "rank": place = m.getInt("place") + "º lugar no ranking"; break;
-            case "top": top = m.getJSONArray("list"); break;
+            case "top": records.top(m); break;
             case "back": say("Você voltou!"); break;
             case "err":
                 if (m.getString("code").equals("torneio-sumiu")) { boolean on = screen == Screen.CUP; cups.gone(); if (on) notice = m.getString("text"); break; }
@@ -1586,7 +1754,7 @@ final class Game implements Rules.Events {
                 boolean cup = room != null && room.optBoolean("cup"), was = screen == Screen.CUP || cup;
                 if (folks != null && !lan) folks.lost();
                 if (cups != null) cups.lost(lan);
-                if (trial != null || screen == Screen.END && tried) break;      // a tentativa não depende da conexão: o placar vai quando ela voltar
+                if (attempt != null || screen == Screen.END && tried) break;      // a tentativa não depende da conexão: o placar vai quando ela voltar
                 if (was || screen == Screen.RANK || screen == Screen.ONLINE || screen == Screen.LOBBY || room != null) notice = lan ? "A sala da Wi-Fi acabou ou saiu do alcance. Tente de novo." : "Sem conexão com o servidor. Tente de novo.";
                 hang();
                 if (lan) { closeLan(); if (screen == Screen.CUP) cups.open(); }
@@ -2088,26 +2256,11 @@ final class Game implements Rules.Events {
         if (room != null) button(over.optBoolean("more") ? "Próxima música" : "Voltar pra sala", x + bx, by, 380 - bx, 44, true, true, () -> { over = null; screen = Screen.ROOM; });
     }
 
-    private void openRank() {
-        if (song == null) return;
-        top = null;
-        notice = "Buscando... Se o servidor estava dormindo, leva até um minuto.";
-        screen = Screen.RANK;
-        if (song.root == null) wan.ask(Online.msg("top", "song", song.id, "diff", diff, "lanes", lanes));
-        else notice = "O ranking vale só para as músicas do projeto.";
-    }
-    private void drawRank() {
-        float x = vw / 2 - 190, y = card(430, 340, "Ranking");
-        a.text(a.fit(song.title + ", " + lib.difficulties[diff] + ", " + lanes + " trilhas", 14.5f, 390), vw / 2, y + 60, 14.5f, Art.INK, 0, false, false);
-        if (top == null) lines(notice, y + 150, 380);
-        else if (top.length() == 0) lines("Ninguém tocou assim ainda. O primeiro lugar está livre!", y + 150, 380);
-        else for (int i = 0; i < top.length(); i++) {
-            JSONObject q = top.optJSONObject(i);
-            float ry = y + 84 + i * 20;
-            a.text((i + 1) + "º", x + 24, ry, 15, Art.RED, 1, false, false);
-            a.text(q.optString("name"), x + 40, ry, 15, Art.INK, -1, false, false);
-            a.text(String.format(java.util.Locale.GERMANY, "%,d", q.optLong("score")), x + 380, ry, 15, Art.INK, 1, false, false);
-        }
-        button("Voltar", vw / 2 - 60, y + 290, 120, 34, false, false, this::menu);
-    }
+    /* o que a tela dos recordes pede (RecordsScreen) */
+    private void openRank() { if (song != null) records.open(song, diff, lanes); }
+    boolean world() { return wan != null; }
+    void askTop(JSONObject m) { notice = "Buscando... Se o servidor estava dormindo, leva até um minuto."; wan.ask(m); }
+    String told() { return notice; }
+    String me() { return name.isEmpty() ? nick : name; }
+    String face() { return pic; }
 }

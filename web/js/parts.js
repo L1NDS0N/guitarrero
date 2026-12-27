@@ -5,6 +5,9 @@ import { addParts, partOf, partsOf, usePart, why } from './studio.js';
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 const names = list => list.map(k => PARTS[k].toLowerCase()).join(', ').replace(/, ([^,]+)$/, ' e $1');
 
+/** O instrumento que se toca, para mostrar na tela; vazio nas músicas da casa nas que vieram de outra pessoa e nas notas do jeito antigo, que são da banda toda. */
+export const playing = s => (s.own && s.gen > 1 && PARTS[s.part] || '');
+
 /** Pergunta em box quais instrumentos escutar em count músicas. Devolve a lista, ou null se a pessoa desistir. last: a escolha da outra vez. */
 export function choose(box, count, last) {
   return new Promise(ok => {
@@ -29,14 +32,14 @@ export function choose(box, count, last) {
   });
 }
 
-/** A linha da música: qual instrumento se toca e quais ainda faltam. home: { lock, lead, say, done(id, o que mudou) }. */
+/** A linha da música: qual instrumento se toca e quais ainda faltam. home: { lock, busy(id) as notas estão sendo refeitas?, lead, say, done(id, o que mudou) }. */
 export function partRow(s, home) {
   const box = el('div', '', 'instrumentos'), have = partsOf(s), left = Object.keys(PARTS).filter(k => !have.includes(k));
   if (have.length > 1) {
     const pick = el('select');
     pick.setAttribute('aria-label', `Instrumento de ${s.title}`);
     pick.append(...have.map(k => { const o = el('option', PARTS[k]); o.value = k; o.selected = k === partOf(s); return o; }));
-    pick.onchange = async () => { try { home.done(s.id, await usePart(s.id, pick.value)); } catch (e) { pick.value = partOf(s); home.say(why(e.code)); } };
+    pick.onchange = async () => { if (home.busy(s.id)) { pick.value = partOf(s); return home.say('Espere as notas novas ficarem prontas.'); } try { home.done(s.id, await usePart(s.id, pick.value)); } catch (e) { pick.value = partOf(s); home.say(why(e.code)); } };
     box.append(pick);
   } else if (have.length) box.append(el('small', `Instrumento: ${PARTS[have[0]].toLowerCase()}`));
   if (have.length && left.length) {

@@ -40,7 +40,7 @@ final class Lan {
         String room, name, phase, ip;
         int port, players, size = 2;
         long at;
-        boolean open() { return cup() ? "torneio".equals(phase) && players < LanCup.MAX : players < size && "sala".equals(phase); }
+        boolean open() { return players < size && ("sala".equals(phase) || "torneio".equals(phase)); }
         /** Torneio entre amigos: "torneio" enquanto espera gente, "chave" depois da largada. */
         boolean cup() { return "torneio".equals(phase) || "chave".equals(phase); }
     }
@@ -59,7 +59,7 @@ final class Lan {
             if (!"guitarrero".equals(o.optString("g")) || o.optInt("v") != 1) return null;
             Seen s = new Seen();
             s.room = o.getString("room"); s.name = o.optString("name"); s.phase = o.optString("phase"); s.port = o.getInt("port"); s.players = o.optInt("players"); s.size = o.optInt("size", 2);
-            if (!s.room.matches("[A-Z]{4}") || !nick(s.name) || s.port < 1024 || s.port > 65535 || s.players < 1 || s.players > (s.cup() ? LanCup.MAX : s.size) || s.size < 2 || s.size > ROOM) return null;
+            if (!s.room.matches("[A-Z]{4}") || !nick(s.name) || s.port < 1024 || s.port > 65535 || s.players < 1 || s.players > s.size || s.size < 2 || s.size > (s.cup() ? LanCup.MAX : ROOM)) return null;
             s.ip = ip; s.at = now;
             return s;
         } catch (JSONException e) { return null; }
@@ -220,6 +220,7 @@ final class Lan {
                 return true;
             }
             case "suggest": return nick(m.optString("name")) && card(m.optJSONObject("song"));
+            case "turma": return Scores.good(m.optJSONArray("l"), Scores.today());
             case "load": return room != null && room.optJSONArray("players").length() > 1 && (room.optJSONArray("players").length() == 2 || cast(m)) && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo");
             case "go": return m.opt("at") instanceof Number && Math.abs(m.optDouble("at") - now) < 30000;
             case "state": return in(m, "score", 0, 1000000000000L) && in(m, "mult", 1, 1 << 20) && in(m, "rock", 0, 1000) && (!m.has("team") || in(m, "team", 0, 1000))

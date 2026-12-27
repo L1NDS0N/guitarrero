@@ -19,8 +19,8 @@ export function cleanChart(o, card) {
   const note = n => Array.isArray(n) && n.length === 7 && int(n[1], 0, 60000) && int(n[2], 0, 9999) && [2, 4, 5, 6].every((l, i) => int(n[3 + i], 1, (1 << l) - 1));
   for (let d = 0; d < 4; d++) if (!Array.isArray(o.notes[d]) || o.notes[d].length !== card.notes[d] || !o.notes[d].every(note) || !up(o.notes[d], 9999, n => n[0])) return null;
   const chords = up(o.chords, 3000, c => c?.[0]) && o.chords.every(c => c.length === 2 && typeof c[1] === 'string' && /^(N\.C\.|[A-G][\w#+()/.-]{0,11})$/.test(c[1])) ? o.chords : [];
-  const solos = Array.isArray(o.solos) && o.solos.length <= 200 && o.solos.every(s => Array.isArray(s) && s.length === 2 && s.every(v => int(v, 0, card.ms + 5000))) ? o.solos : [];
-  return { v: 1, id: card.id, beats: o.beats, bars: o.bars, solos, notes: o.notes, chords };
+  const spans = (l, max = 200) => Array.isArray(l) && l.length <= max && l.every(s => Array.isArray(s) && s.length === 2 && s.every(v => int(v, 0, card.ms + 5000)));
+  return { v: 1, id: card.id, beats: o.beats, bars: o.bars, solos: spans(o.solos) ? o.solos : [], ...spans(o.vocals) && { vocals: o.vocals }, ...spans(o.voice, 3000) && { voice: o.voice }, notes: o.notes, chords };
 }
 
 /**
@@ -48,13 +48,13 @@ export function shift(c, off, ms) {
   const t = v => v + off;
   if (c.notes.some(d => d.length && (t(d[0][0]) < 0 || t(d.at(-1)[0]) > ms))) return null;
   const beats = c.beats.map(t), skip = beats.filter(b => b < 0).length;
-  return { ...c, beats: beats.slice(skip), bars: c.bars.map(b => b - skip).filter(b => b >= 0), notes: c.notes.map(d => d.map(n => [t(n[0]), ...n.slice(1)])), solos: c.solos.map(s => s.map(v => Math.max(0, t(v)))), chords: c.chords.map(([m, n]) => [Math.max(0, t(m)), n]) };
+  return { ...c, beats: beats.slice(skip), bars: c.bars.map(b => b - skip).filter(b => b >= 0), notes: c.notes.map(d => d.map(n => [t(n[0]), ...n.slice(1)])), solos: c.solos.map(s => s.map(v => Math.max(0, t(v)))), ...c.vocals && { vocals: c.vocals.map(s => s.map(v => Math.max(0, t(v)))) }, ...c.voice && { voice: c.voice.map(s => s.map(v => Math.max(0, t(v)))) }, chords: c.chords.map(([m, n]) => [Math.max(0, t(m)), n]) };
 }
 
 export class Share {
   /**
    * store: size(f) e read(f, i) do que é meu; write(f, i, pedaço) e finish(f) do que chega (finish confere o arquivo inteiro e devolve
-   * true ou false). on(tipo, dados): part { f, done, size }, got { f }, bad { f, text }; de quem envia, give { f, part }, em %.
+   * true ou false). on(tipo, dados): part { f, done, size }, got { f }, bad { f, text }; de quem envia, give { f, part }, em %; open {}: o canal abriu; turma { l }: marcas da outra pessoa (tell).
    */
   constructor({ store, on }) {
     Object.assign(this, { store, on, slow: false, paused: false, ch: null, mine: new Set(), queue: [], jobs: new Map(), out: [], sums: new Map() });
@@ -74,8 +74,11 @@ export class Share {
     this.ch = ch;
     ch.binaryType = 'arraybuffer';
     ch.onmessage = e => { this.chain = (this.chain ?? Promise.resolve()).then(() => ch === this.ch && (typeof e.data === 'string' ? this.#hear(JSON.parse(e.data)) : this.#piece(e.data))).catch(x => console.warn('envio:', x.message)); };
+    this.on('open', {});
     this.#next();
   }
+  /** Marcas da turma (scores.js), em folhas pequenas. Versão antiga não conhece o recado e o ignora. */
+  tell(sheets) { for (const l of sheets) this.#say({ k: 'turma', l }); }
   close() { this.ch = null; this.out = []; for (const j of this.jobs.values()) { j.asked.clear(); j.wait = 0; } }
   drop() { this.close(); this.queue = []; this.jobs.clear(); this.mine.clear(); this.sums.clear(); this.paused = this.slow = false; }
   #say(m) { if (this.ch?.readyState === 'open') this.ch.send(JSON.stringify(m)); }
@@ -127,6 +130,7 @@ export class Share {
 
   async #hear(m) {
     if (!m || typeof m !== 'object') return;
+    if (m.k === 'turma') return this.on('turma', { l: m.l });
     const f = typeof m.f === 'string' ? m.f : '';
     if (m.k === 'want') {
       if (!this.mine.has(f)) return this.#say({ k: 'no', f });

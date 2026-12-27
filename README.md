@@ -46,7 +46,7 @@ Piloto das cenas que vão contar a história do jogo. Ainda em produção, fora 
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
 - Aceita as suas músicas no formato do Clone Hero
 - **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo separa os instrumentos, cria as notas de guitarra, baixo, bateria, teclado ou voz e acha os acordes. Tudo no próprio aparelho; a separação usa o modelo aberto [Spleeter](https://github.com/deezer/spleeter) (MIT)
-- **Disco de PS1 com as suas músicas**: na web, em Minhas Músicas, "Baixar para PS1" monta a imagem no próprio aparelho, sem enviar nada
+- **Disco de PS1 com as suas músicas**: na web e no Android, em Minhas Músicas, "Baixar para PS1" monta a imagem no próprio aparelho, sem enviar nada
 - **Vibração e luzes:** a batida, o erro e o fogo azul na mão; clarão no horizonte na cor do acorde. Dá para jogar sem ouvir
 - **Letra sincronizada** na tela, com o verso atual e o próximo
 - Mais de 4 mil frases com fala nordestina, montadas de 67 moldes com abertura, intensidade e chamamento sorteados, para mudar em `shared/phrases.json`
@@ -95,7 +95,8 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 ## No Android
 
 `dist/guitarrero.apk` tem menos de 4 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
-(1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power.
+(1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power,
+ou sacuda o aparelho, ou aperte os dois botões de volume juntos. Numa nota longa, incline o aparelho para os lados (ou use o manche) e a corda ondula.
 Dá também para tocar com guitarrinha de videogame e, do Android 6 em diante, com teclado ou bateria MIDI no USB: em **Opções > Configurar controle**,
 aperte cada cor na ordem pedida, e o jogo guarda o mapa de cada aparelho. As guitarras com fio de Xbox 360 (X-plorer e Rock Band) já vêm prontas. Não precisa palhetar;
 incline a guitarra ou aperte Select para o Star Power.
@@ -181,7 +182,7 @@ quatro dificuldades, com 2, 4, 5 e 6 trilhas. Depois, mude o nome, o artista, a 
 - A música não sai do aparelho, a não ser que você a ponha no bloco de uma sala. Limpar os dados do navegador ou do app apaga as músicas.
 - Música guardada por uma versão antiga do jogo? **Refazer as notas** escuta de novo com o gerador de agora, sem perder as de antes: **Voltar às notas de antes** traz tudo como estava. Os dois zeram os recordes da música.
 - Acorde errado? Pause a música na hora em que ele toca, abra "Acorde errado?" e escolha o certo.
-- **Disco de PS1:** na web, "Baixar para PS1" monta a imagem com as músicas que você marcar, até 98 minutos. Vem um `.zip` com `.bin` e `.cue`. O disco ocupa uns 10 MB por minuto; para os cheios, use um computador.
+- **Disco de PS1:** "Baixar para PS1" monta a imagem com as músicas que você marcar, até 98 minutos. Vem um `.zip` com `.bin` e `.cue`; no Android, em Downloads (antes do Android 10, na pasta do jogo). O disco ocupa uns 10 MB por minuto; para os cheios, use um computador.
 - "Guardar cópia" põe tudo num arquivo só, e "Abrir cópia" traz de volta, até em outro navegador.
 - Aceita MP3, M4A, OGG e WAV, de 15 segundos a 12 minutos e até 100 MB.
 <img src="docs/disco-web.png" alt="Tela Baixar para PS1, com o nome do disco e as músicas marcadas" width="600">
@@ -252,6 +253,10 @@ Combinação de 3, 4 ou 5 notas vira **dois botões, um de cada lado, e uma seta
 
 No Difícil e no Expert a seta aponta para **o meio, para cima, para fora ou para baixo**, sem seguir sempre o mesmo desenho; a mesma música, porém, sai igual a cada vez, também para as duas pessoas de um duelo. No Fácil e no Médio, a combinação vai sempre para o meio.
 
+**Slide:** no Difícil e no Expert, uma fita larga às vezes passa de um trilho para o vizinho e acaba num anel. Aperte a primeira nota, segure e arraste o mesmo dedo até o outro botão, sem apertar de novo. Quem solta no meio perde a chegada.
+
+**Hammer-on e pull-off:** nos mesmos dois níveis, uma corda une duas notas, uma para cada polegar. No hammer-on, segure a primeira e bata na segunda. No pull-off, aperte as duas e solte a primeira quando a barra chegar: a outra soa sozinha. Quem solta antes perde a segunda.
+
 **Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas de arrastar**, desligado, traz setas de vez em
 quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
 
@@ -304,7 +309,7 @@ dígito, `fix:` e os demais sobem o terceiro. Commits só de `docs:`, `ci:`, `te
 theatre of Northeastern Brazil, plays around a bonfire while folklore creatures come to listen.
 
 - Turn your own songs into note charts on the device, or load Clone Hero `.chart` songs; nothing is uploaded
-- Build a playable PS1 disc image from your songs, right in the browser
+- Build a playable PS1 disc image from your songs, right in the browser or on Android
 - Co-op and duel on the same Wi-Fi, with voice chat
 - Playable without hearing: vibration, lights and synced lyrics
 

@@ -1,9 +1,12 @@
-// Notas de cada música do Estúdio: refazer com o gerador de agora e voltar às de antes. Avisa dos recordes antes de agir.
-import { redo, stale, undo, why } from './studio.js';
+// Notas de cada música do Estúdio: refazer com o gerador de agora, no instrumento que a pessoa escolher, e voltar às de antes. Avisa dos recordes antes de agir.
+import { PARTS } from './band.js';
+import { addParts, partOf, partsOf, redo, stale, undo, usePart, why } from './studio.js';
 
+const OF = { guitarra: 'da guitarra', baixo: 'do baixo', bateria: 'da bateria', teclado: 'do teclado', voz: 'da voz' };
 const ASK = {
-  refazer: ['Refazer', 'O jogo escuta a música de novo e troca as notas das quatro dificuldades. Os recordes desta música são apagados, porque com outras notas os pontos não se comparam. Os acordes ficam como estão, e as notas de agora ficam guardadas para voltar.'],
-  voltar: ['Voltar', 'As notas de antes voltam, e as de agora ficam guardadas no lugar delas. Os recordes desta música são apagados, porque com outras notas os pontos não se comparam.'],
+  refazer: ['Refazer', k => `O jogo escuta a música de novo e troca as notas ${OF[k]} nas quatro dificuldades. Os recordes ${OF[k]} nesta música são apagados, porque com outras notas os pontos não se comparam. Os acordes ficam como estão, e as notas de agora ficam guardadas para voltar.`],
+  fazer: ['Fazer', (k, now) => `O jogo escuta a música de novo e escreve as notas ${OF[k]}. As notas ${OF[now]} e os recordes delas ficam guardados: dá para trocar de instrumento quando quiser.`],
+  voltar: ['Voltar', () => 'As notas de antes voltam, e as de agora ficam guardadas no lugar delas. Os recordes desta música são apagados, porque com outras notas os pontos não se comparam.'],
 };
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 
@@ -24,9 +27,18 @@ export class Redo {
       act('Parar', () => this.#run?.stop.abort());
       box.append(say, p, bar);
     } else if (ask) {
-      const what = this.#asking[1], text = el('p', ask[1], 'aviso');
-      act(`${ask[0]} e apagar os recordes`, () => { this.#asking = null; if (what === 'refazer') this.#start(s); else this.#back(s); }, true);
+      const what = this.#asking[1], now = partOf(s), have = partsOf(s), text = el('p', '', 'aviso');
+      let part = now;
+      const go = act('', () => { this.#asking = null; if (what === 'refazer') this.#start(s, part); else this.#back(s); }, true);
+      const tell = () => { const own = what === 'refazer' && !have.includes(part) ? ASK.fazer : ask; text.textContent = own[1](part, now); go.textContent = own === ASK.fazer ? `Fazer as notas ${OF[part]}` : `${own[0]} e apagar os recordes`; go.setAttribute('aria-label', `${go.textContent}: ${s.title}`); };
       act('Deixar como está', () => this.#ask(s, null));
+      if (what === 'refazer') {
+        const label = el('label', 'Qual instrumento você quer tocar? '), pick = el('select');
+        pick.append(...Object.entries(PARTS).map(([k, name]) => { const o = el('option', k === now ? `${name} (o que você toca agora)` : have.includes(k) ? `${name} (já tem notas)` : name); o.value = k; o.selected = k === now; return o; }));
+        pick.onchange = () => { part = pick.value; tell(); };
+        label.append(pick); box.append(label);
+      }
+      tell();
       box.append(text, bar);
     } else {
       say.textContent = this.#said?.[0] === s.id ? this.#said[1] : !empty && stale(s) ? 'Estas notas são de uma versão antiga do jogo.' : '';
@@ -38,6 +50,7 @@ export class Redo {
     }
     return box;
   }
+  on(id) { return this.#run?.id === id; }
   /** A música foi apagada: para a conversão dela e esquece o que se disse. */
   drop(id) {
     if (this.#run?.id === id) this.#run.stop.abort();
@@ -51,22 +64,26 @@ export class Redo {
     this.#asking = what && [s.id, what]; this.#said = null;
     if (was && was[0] !== s.id) this.home.redraw();          // a pergunta aberta em outra música fecha
     else this.#draw(s);
-    this.#at[s.id].querySelector('button')?.focus();
+    this.#at[s.id].querySelector('select, button')?.focus();
   }
   #end(s, text, diff) {
     if (!this.#at[s.id]) return;                             // apagada no meio
     this.#said = [s.id, text];
     if (diff) this.home.done(s.id, diff); else this.#draw(s);
   }
-  async #start(s) {
+  async #start(s, part = partOf(s)) {
     if (!this.home.lock(true)) return this.#end(s, 'Espere acabar a conversão que está andando.');
     const run = this.#run = { id: s.id, v: 0, stop: new AbortController() };
     this.#said = null;
     this.#draw(s);
+    const step = v => { run.v = v; run.bar.value = v; };
     let text, diff;
     try {
-      diff = await redo(s.id, this.home.lead(), v => { run.v = v; run.bar.value = v; }, run.stop.signal);
-      text = 'Notas novas prontas.';
+      const fresh = part !== partOf(s) && !partsOf(s).includes(part);
+      if (fresh) diff = await addParts(s.id, [part], this.home.lead(), step, run.stop.signal);
+      if (part !== partOf(s)) diff = { ...diff, ...await usePart(s.id, part) };
+      if (!fresh) diff = { ...diff, ...await redo(s.id, this.home.lead(), step, run.stop.signal) };
+      text = `Notas novas prontas. Você está tocando ${PARTS[part].toLowerCase()}.`;
     } catch (e) { text = why(e.code); }
     this.#run = null;
     this.home.lock(false);

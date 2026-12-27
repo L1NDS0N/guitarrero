@@ -77,7 +77,7 @@ final class LanHost {
         java.util.Set<String> have = new java.util.HashSet<>();
         long total, asked;
         Boolean papo; final java.util.Set<Player> deaf = new java.util.HashSet<>(); long papoAt; int papos;      // chat da sala (LanPapo)
-        int casts, v = 1;                                   // v: versão do protocolo de quem entrou
+        int casts, letters, v = 1;                          // v: versão do protocolo de quem entrou
         long lastCast;
         double swing;
         ScheduledFuture<?> gone;
@@ -519,6 +519,11 @@ final class LanHost {
                 if (o.conn != null) o.conn.send(Online.msg("suggest", "song", k, "name", p.name));
                 return;
             }
+            case "turma": {                                 // só existe aqui: na internet, as marcas da turma vão pela ligação direta, nunca pelo servidor
+                Player o = other(r, p);
+                if (r.players.size() == 2 && o.conn != null && ++p.letters <= Scores.LETTERS && Scores.good(m.optJSONArray("l"), Scores.today())) o.conn.send(Online.msg("turma", "l", m.optJSONArray("l")));
+                return;
+            }
             case "have": {
                 JSONArray a = m.optJSONArray("ids");
                 if (a == null || a.length() > Card.LIST) return;
@@ -565,13 +570,13 @@ final class LanHost {
 
     private void send(Room r, Player p) {
         if (p.conn == null) return;
-        JSONObject o = Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode);
-        if (r.cast.size() > 2) {
+        JSONObject m = Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode);
+        if (r.cast.size() > 2) try {
             JSONArray who = new JSONArray();
-            for (Player q : r.cast) { JSONObject w = Online.msg("p", "name", q.name, "pic", q.pic); w.remove("t"); who.put(w); }
-            try { o.put("you", r.cast.indexOf(p)).put("players", who); } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
-        }
-        p.conn.send(o);
+            for (Player q : r.cast) { JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic); o.remove("t"); who.put(o); }
+            m.put("you", r.cast.indexOf(p)).put("players", who);
+        } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
+        p.conn.send(m);
     }
     private boolean alive(Room r) { return room == r || matches.get(r.code) == r; }
     private void load(Room r) {

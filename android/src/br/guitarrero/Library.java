@@ -46,7 +46,7 @@ final class Library {
         boolean[] bar;
         JSONArray notes;
         Chords chords = Chords.NONE, raw = Chords.NONE;     // raw: com os vizinhos iguais, como no arquivo
-        int[][] solos = {};
+        int[][] solos = {}, vocals, voice;                  // solo vocal e onde há voz; null: notas sem essa marca (Acts)
         volatile List<Lyrics.Line> lyrics;                           // null: não veio com a música
 
         Rules.Note[] notes(int diff, int lanes) throws JSONException {
@@ -123,13 +123,15 @@ final class Library {
     }
 
     Chart chart(Song s) throws IOException, JSONException {
-        JSONObject o = new JSONObject(text(s.root == null ? files.asset(s.chart) : new FileInputStream(new File(s.root, s.chart))));
+        return parse(new JSONObject(text(s.root == null ? files.asset(s.chart) : new FileInputStream(new File(s.root, s.chart)))));
+    }
+    static Chart parse(JSONObject o) throws JSONException {
         Chart c = new Chart();
         c.beats = ints(o.getJSONArray("beats"));
         c.bar = new boolean[c.beats.length];
         for (int b : ints(o.getJSONArray("bars"))) if (b >= 0 && b < c.bar.length) c.bar[b] = true;
         c.notes = o.getJSONArray("notes");
-        JSONArray h = o.optJSONArray("chords"), s2 = o.optJSONArray("solos");
+        JSONArray h = o.optJSONArray("chords"), s2 = o.optJSONArray("solos"), s3 = o.optJSONArray("vocals"), s4 = o.optJSONArray("voice");
         if (h != null) {
             int[] ms = new int[h.length()];
             String[] n = new String[ms.length];
@@ -137,13 +139,14 @@ final class Library {
             c.raw = new Chords(ms, n);
             c.chords = c.raw.merged();
         }
-        if (s2 != null) {
-            c.solos = new int[s2.length()][];
-            for (int i = 0; i < s2.length(); i++) c.solos[i] = ints(s2.getJSONArray(i));
-        }
+        if (s2 != null) c.solos = spans(s2);
+        if (s3 != null) c.vocals = spans(s3);
+        if (s4 != null) c.voice = spans(s4);
         if (o.has("lyrics")) c.lyrics = Lyrics.fromChart(o.getJSONArray("lyrics"));
         return c;
     }
+
+    private static int[][] spans(JSONArray a) throws JSONException { int[][] out = new int[a.length()][]; for (int i = 0; i < out.length; i++) out[i] = ints(a.getJSONArray(i)); return out; }
 
     private static final class Gone extends IOException { Gone(String s) { super(s); } }        // insistir não adianta
     static int pause = 1000;                                // ms até a segunda tentativa; dobra a cada uma

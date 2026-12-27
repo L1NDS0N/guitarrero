@@ -84,7 +84,7 @@ export class Rooms {
    * seats: [{ key, name, pic, conn }], conn nulo se a pessoa caiu. cup.loaded(): os dois carregaram; cup.done(key de quem venceu, { key: pontos }).
    */
   match(code, seats, { song, diff, lanes }, cup) {
-    const r = { code, size: 2, phase: 'sala', list: [{ id: song }], pos: 0, mode: 'duelo', lanes, same: false, players: [], timer: null, cup };
+    const r = { code, phase: 'sala', list: [{ id: song }], size: 2, pos: 0, mode: 'duelo', lanes, same: false, players: [], timer: null, cup };
     this.all.set(code, r);
     for (const { conn, name, pic, key } of seats) {
       if (conn) this.leave(conn);
@@ -141,7 +141,7 @@ export class Rooms {
     clearTimeout(p.gone);
     if (p.conn) p.conn.room = p.conn.player = null;
     r.players = r.players.filter(q => q !== p);
-    if (r.cup) { r.left = [p]; return this.#finish(r); }
+    if (r.cup) { r.left.push(p); return this.#finish(r); }
     if (!r.players.length) { clearTimeout(r.timer); this.all.delete(r.code); return; }
     for (const q of r.players) q.near = false;
     if (r.players.length === 1) r.met = false;

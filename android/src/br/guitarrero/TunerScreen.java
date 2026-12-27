@@ -96,7 +96,7 @@ final class TunerScreen {
             File f = new File(g.lib.files.cache(), "afinar" + me + ".wav");
             try {
                 wav(f, pcm);
-                synchronized (this) { if (me != turn) return; g.snd.load(null, f, 0); g.snd.start(0); then.run(); }
+                synchronized (this) { if (me != turn) return; g.snd.load(null, f, 0, null); g.snd.start(0); then.run(); }
             } catch (IOException e) { g.host.log("ERRO afinar " + e); shut(); said = "Não deu para tocar o som neste aparelho."; }
             finally { f.delete(); }
         }, "afinar");

@@ -1,4 +1,4 @@
-// Trabalhador de band.js: ou roda redes e mede faixas ('net', 'run', 'measure', 'beat'), ou guarda o som e escreve as notas ('sound', 'piece', 'give', 'hear').
+// Trabalhador de band.js: ou roda redes e mede faixas ('net', 'run', 'measure', 'beat'), ou guarda o som, escreve as notas ('sound', 'piece', 'give', 'hear') e entrega a faixa de um instrumento ('stem').
 import { Engine, Sound } from './separa.js';
 import { listen, measure, rhythm, share } from './ear.js';
 
@@ -16,6 +16,7 @@ const DO = {
     const last = ready;
     return share(all(), want, last, ready = sound.until(s));
   },
+  stem({ name }) { return stems[names.indexOf(name)]; },     // vai embora daqui: pede-se uma vez
   hear({ mix, lead, was, got }) { sound = null; return listen(mix, all(), want, lead, v => postMessage({ v }), was, got); },
 };
 onmessage = ({ data }) => {

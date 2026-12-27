@@ -1,0 +1,88 @@
+package br.guitarrero;
+
+/** Soma a gravação e a faixa do instrumento (Lift), amostra por amostra, enquanto as duas ainda estão sendo decodificadas. Quem toca é DeviceMix. */
+final class Blend {
+    /** Um som que chega aos pedaços: guarda alguns segundos, dos quais uma parte já tocou, para voltar de uma pausa sem abrir o arquivo de novo. */
+    static final class Tape implements Studio.Pcm {
+        private static final int SECONDS = 8, BACK = 3;
+        private short[] ring;
+        private int size, back;
+        int channels, rate;
+        private long end, at;                               // quadros que já chegaram; o próximo a tocar
+        private boolean over, dead;
+
+        @Override public synchronized void add(short[] pcm, int len, int ch, int hz) throws Transcriber.Refused {
+            if (ring == null) { channels = Math.min(2, ch); rate = hz; size = hz * SECONDS; back = hz * BACK; ring = new short[size * channels]; }
+            else if (hz != rate || Math.min(2, ch) != channels) throw new Transcriber.Refused("o som mudou de formato no meio");
+            for (int i = 0, n = len / ch; i < n; ) {
+                try { while (!dead && end - at >= size - back) wait(); } catch (InterruptedException e) { dead = true; }
+                if (dead) throw new Transcriber.Refused("cancelada");
+                for (long room = Math.min(n - i, size - back - (end - at)); room > 0; room--, i++, end++)
+                    for (int c = 0, o = (int) (end % size) * channels; c < channels; c++) ring[o + c] = pcm[i * ch + c];
+                notifyAll();
+            }
+        }
+        /** Não vem mais nada, por ter acabado ou falhado. */
+        synchronized void finish() { over = true; notifyAll(); }
+        synchronized void close() { dead = true; notifyAll(); }
+        /** Espera chegar o que há até o quadro n, ou o fim. false: não chegou a tempo. */
+        synchronized boolean await(double seconds, long ms) {
+            long till = System.nanoTime() + ms * 1_000_000;
+            try { for (long left; !over && (ring == null || end < seconds * rate); ) { if ((left = (till - System.nanoTime()) / 1_000_000) <= 0) return false; wait(left); } }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+            return ring != null;
+        }
+        /** Ainda dá para tocar a partir daqui? O que nem chegou, dá: é só esperar. */
+        synchronized boolean holds(long frame) { return frame >= end - size; }
+        synchronized void move(long frame) { at = Math.max(0, frame); notifyAll(); }
+        private synchronized long end() { return end; }
+        private synchronized boolean over() { return over; }
+        private float get(long frame, int c) { return frame < 0 ? 0 : ring[(int) (frame % size) * channels + (channels > 1 ? c : 0)] / 32768f; }
+    }
+
+    final Tape mix, stem;
+    private final double lag;
+    private final float room;
+    private float lift = Lift.PLAY;
+    private volatile float goal = Lift.PLAY;
+    private long at;
+
+    Blend(Tape mix, Tape stem, Lift l) { this.mix = mix; this.stem = stem; lag = l.lag; room = l.room; }
+
+    /** O fogo azul acendeu ou apagou. */
+    void blue(boolean on) { goal = on ? Lift.BLUE : Lift.PLAY; }
+    private long there(long frame) { return (long) Math.floor((frame / (double) mix.rate + lag) * stem.rate); }
+    /** false: já passou, e só abrindo os arquivos de novo. */
+    synchronized boolean seek(double seconds) {
+        long to = Math.round(seconds * mix.rate);
+        if (!mix.holds(to) || !stem.holds(there(to) - 1)) return false;
+        at = to; lift = goal;
+        mix.move(to); stem.move(there(to) - 1);
+        return true;
+    }
+    /** Põe em out até n quadros em estéreo. 0: ainda não chegaram; -1: acabou. */
+    synchronized int read(short[] out, int n) {
+        boolean over = mix.over(), alone = stem.over();     // antes de olhar quanto chegou: o fim vem depois do último pedaço
+        long left = mix.end() - at, has = stem.end();
+        if (left <= 0) return over ? -1 : 0;
+        n = (int) Math.min(n, left);
+        double step = stem.rate / (double) mix.rate, p = (at / (double) mix.rate + lag) * stem.rate;
+        if (!alone) n = (int) Math.min(n, Math.floor((has - 3 - p) / step));
+        if (n <= 0) return 0;
+        float ease = 1f / (mix.rate * (goal > lift ? 0.12f : 0.3f));
+        for (int i = 0; i < n; i++) {
+            double q = p + i * step;
+            long k = (long) Math.floor(q);
+            float f = (float) (q - k), s = 0;
+            if (k + 2 < has && k >= 0) {                    // curva pelas quatro amostras em volta: a faixa tem outra taxa
+                float a = stem.get(k - 1, 0), b = stem.get(k, 0), c = stem.get(k + 1, 0), d = stem.get(k + 2, 0);
+                s = b + f * ((c - a) / 2 + f * (a - 2.5f * b + 2 * c - d / 2 + f * ((d - a) / 2 + 1.5f * (b - c))));
+            }
+            lift += (goal - lift) * ease;
+            for (int c = 0; c < 2; c++) out[i * 2 + c] = (short) Math.round(Lift.soft((mix.get(at + i, c) + lift * s) * room) * 32767);
+        }
+        at += n;
+        mix.move(at); stem.move(there(at) - 1);
+        return n;
+    }
+}

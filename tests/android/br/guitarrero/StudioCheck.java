@@ -197,7 +197,7 @@ final class StudioCheck {
             else m.put(f.getName(), new String(Files.readAllBytes(f.toPath()), "ISO-8859-1"));
         return m;
     }
-    private static String chart(File dir) throws Exception { return text(new File(dir, song(dir).getString("chart"))); }
+    static String chart(File dir) throws Exception { return text(new File(dir, song(dir).getString("chart"))); }
     private static JSONObject song(File dir) throws Exception { return new JSONObject(text(new File(dir, "catalog.json"))).getJSONArray("songs").getJSONObject(0); }
 
     static void redo(File raw) throws Exception {

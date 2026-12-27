@@ -53,7 +53,7 @@ final class Editor {
             String bad = null;
             try {
                 c = g.studio.now(x);
-                if (Edit.check(c)) g.snd.load(null, g.studio.audio(x), Studio.LEAD);
+                if (Edit.check(c)) g.snd.load(null, g.studio.audio(x), Studio.LEAD, null);
                 else bad = "Esta música está sem as batidas. Use Criar as notas, e depois edite.";
             } catch (JSONException e) { bad = "Esta música não abriu."; g.host.log("ERRO editor " + e); }
             catch (IOException | RuntimeException e) { bad = "Esta música não abriu."; g.host.log("ERRO editor " + e); }

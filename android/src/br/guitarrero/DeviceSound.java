@@ -13,12 +13,14 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-/** MediaPlayer para a música, que é o relógio da partida, e SoundPool para os efeitos. */
+/** MediaPlayer para a música, que é o relógio da partida, ou DeviceMix quando ela tem a faixa do instrumento, e SoundPool para os efeitos. */
 final class DeviceSound implements Sound {
     private final Context ctx;
     private final SoundPool pool;
     private final Map<String, Integer> fx = new HashMap<>();
-    private MediaPlayer mp;
+    private MediaPlayer mp;                                 // um dos dois toca a música; o outro é null
+    private DeviceMix mix;
+    private int from;                                       // de onde o misturador vai largar
     private boolean playing, ducked, waiting;               // waiting: no silêncio da largada, a música ainda vai começar
     private float under = 1;                                // volume da música com alguém falando
     private int silence;
@@ -36,23 +38,29 @@ final class DeviceSound implements Sound {
     private static final class Slow { static void set(MediaPlayer m, float r) { m.setPlaybackParams(new android.media.PlaybackParams().allowDefaults().setPitch(1).setSpeed(r)); } }
     @Override public boolean slows() { return android.os.Build.VERSION.SDK_INT >= 23; }
     private long tick() { long t = SystemClock.elapsedRealtime(); return rate == 1 ? t : since + Math.round((t - since) * (double) rate); }
+    private boolean none() { return mp == null && mix == null; }
+    private String learnt() { return mix == null ? "largada" : "largada-soma"; }        // cada tocador tem o seu atraso
     private void roll() {                                   // a velocidade só pega com a música andando, e fica no tocador até trocar
+        if (mix != null) { mix.start(from); return; }
         mp.start();
         if (rate != set) try { Slow.set(mp, rate); set = rate; } catch (RuntimeException e) { rate = 1; }
     }
 
     DeviceSound(Context ctx) throws IOException {
         this.ctx = ctx;
-        late = kept().getInt("largada", 80);
         AudioAttributes game = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         pool = new SoundPool.Builder().setMaxStreams(6).setAudioAttributes(game).build();
         for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "fim", "cem"})
             try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
     }
 
-    @Override public synchronized void load(String asset, File file, int silence) throws IOException {
+    @Override public synchronized void load(String asset, File file, int silence, Lift own) throws IOException {
         free();
         this.silence = silence;
+        if (own != null && file != null && android.os.Build.VERSION.SDK_INT >= 26) try { mix = new DeviceMix(file, own); Log.i("Guitarrero", "SOM com a faixa do instrumento"); }
+        catch (IOException | RuntimeException e) { Log.w("Guitarrero", "sem a faixa do instrumento: " + e); }        // toca como sempre
+        late = kept().getInt(learnt(), 80);
+        if (mix != null) return;
         MediaPlayer m = new MediaPlayer();
         try {
             m.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
@@ -66,16 +74,17 @@ final class DeviceSound implements Sound {
         }
     }
 
-    private void free() { playing = open = false; if (mp != null) mp.release(); mp = null; }
+    private void free() { playing = open = false; if (mp != null) mp.release(); if (mix != null) mix.release(); mp = null; mix = null; }
     synchronized void release() { free(); if (hall != null) hall.release(); pool.release(); }
 
     @Override public synchronized void start(int ms) { start(ms, 1); }
     @Override public synchronized void start(int ms, float speed) {
-        if (mp == null) return;
-        rate = slows() ? speed : 1;
+        if (none()) return;
+        rate = slows() && mix == null ? speed : 1;
         duck(false);
         volume();
-        mp.seekTo(Math.max(0, ms - silence));
+        from = Math.max(0, ms - silence);
+        if (mp != null) mp.seekTo(from);
         waiting = ms < silence - late;
         if (!waiting) roll();
         playing = true;
@@ -83,17 +92,17 @@ final class DeviceSound implements Sound {
         since = SystemClock.elapsedRealtime();
         clock.start(waiting ? ms : ms - late, since);
     }
-    @Override public synchronized void stop() { wide(false); if (mp != null && playing && !waiting) mp.pause(); playing = false; }
+    @Override public synchronized void stop() { wide(false); if (playing && !waiting) { if (mix != null) mix.stop(); else if (mp != null) mp.pause(); } playing = false; }
     @Override public synchronized boolean playing() { return playing; }
 
     @Override public synchronized double position() {
         long t = tick();
-        if (mp != null && playing && waiting && clock.at(t) >= silence - late) { float r = rate; roll(); waiting = false; if (rate != r) clock.start(silence - late, t = tick()); clock.settle(t); }
-        else if (mp != null && playing && !waiting && mp.isPlaying()) clock.read(mp.getCurrentPosition() + silence, t);
+        if (!none() && playing && waiting && clock.at(t) >= silence - late) { float r = rate; roll(); waiting = false; if (rate != r) clock.start(silence - late, t = tick()); clock.settle(t); }
+        else if (playing && !waiting && (mix != null ? mix.playing() : mp != null && mp.isPlaying())) clock.read((mix != null ? mix.position() : mp.getCurrentPosition()) + silence, t);
         if (playing && !waiting && !learned && !clock.launching()) {
             learned = true;
             late = (int) Math.max(-1500, Math.min(500, late - clock.slid));
-            kept().edit().putInt("largada", late).apply();
+            kept().edit().putInt(learnt(), late).apply();
             Log.i("Guitarrero", "SOM largada corrigida em " + Math.round(clock.slid) + " ms, atraso " + late + " ms (" + clock.first.toString().trim() + ")");
         }
         return clock.at(t);
@@ -101,12 +110,12 @@ final class DeviceSound implements Sound {
     private android.content.SharedPreferences kept() { return ctx.getSharedPreferences("som", Context.MODE_PRIVATE); }
 
     @Override public synchronized void duck(boolean on) {
-        if (mp == null || (on == ducked && playing)) return;
+        if (none() || (on == ducked && playing)) return;
         ducked = on;
         volume();
     }
-    private void volume() { float v = (ducked ? 0.2f : 1) * under; mp.setVolume(v, v); }
-    @Override public synchronized void lower(boolean on) { under = on ? 0.45f : 1; if (mp != null) volume(); }
+    private void volume() { float v = (ducked ? 0.2f : 1) * under; if (mix != null) mix.volume(v); else mp.setVolume(v, v); }
+    @Override public synchronized void lower(boolean on) { under = on ? 0.45f : 1; if (!none()) volume(); }
 
     @Override public synchronized void fx(String name, float rate, float vol) {
         long t = SystemClock.elapsedRealtime();
@@ -123,7 +132,8 @@ final class DeviceSound implements Sound {
     @Override public synchronized void wide(boolean on) {
         if (on == open) return;
         open = on;
-        if (mp == null) return;
+        if (none()) return;
+        if (mix != null) mix.blue(on);
         try {
             if (hall == null) {
                 hall = new EnvironmentalReverb(0, 0);
@@ -133,8 +143,8 @@ final class DeviceSound implements Sound {
                 hall.setDiffusion((short) 1000); hall.setDensity((short) 1000);
                 hall.setEnabled(true);
             }
-            if (on) mp.attachAuxEffect(hall.getId());
-            mp.setAuxEffectSendLevel(on ? 0.8f : 0);
+            if (mix != null) mix.echo(on ? hall.getId() : 0, on ? 0.8f : 0);
+            else { if (on) mp.attachAuxEffect(hall.getId()); mp.setAuxEffectSendLevel(on ? 0.8f : 0); }
         } catch (RuntimeException e) { hall = null; }
     }
 

@@ -4,13 +4,14 @@ import { pace as stride, vocals, voices } from './acts.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL, crowd, front, duet } from './yard.js';
 import { Duo } from './duo.js';
 import { Folk } from './folk.js';
-import { ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, shift, span } from './view.js';
+import { ahead, drawBoard, drawHud, laneAt, pieceAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, shift, span } from './view.js';
 import { Moons } from './moons.js';
 import { still } from './moonview.js';
 import { LANES, Play } from './game.js';
 import { OPENS, FULL, AGAIN, NONE, FADE, entryOf, stageAt, countAt, drawCount, drawPlaza, drawDark } from './entrance.js';
 import { shut, lintel } from './hud.js';
-import { Input, KEYS } from './input.js';
+import { Input } from './input.js';
+import { load as loadKit } from './kitview.js';
 import * as snd from './sound.js';
 import { places } from './tags.js';
 import { Net } from './net.js';
@@ -57,7 +58,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, take: false, rival: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, pulls: false, take: false, rival: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
@@ -96,9 +97,10 @@ const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab)
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const other = s => (s.part && s.part !== 'guitarra' ? `.${s.part}` : '');
 const mapOf = s => (s.rev || other(s) ? `${s.id}~${s.rev ?? 0}${other(s)}` : s.id);       // música do estúdio com notas refeitas, ou de outro instrumento: outro mapa, outro recorde
-const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => `${oldKey(s)}/2${byHand ? '/mao' : ''}`;       // com a mão, recorde à parte
+const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, bestKey = s => kitOf(s) ? `${mapOf(s)}/${opt.diff}/5/2/pecas` : `${oldKey(s)}/2${byHand ? '/mao' : ''}`;       // com a mão ou nas peças da bateria, recorde à parte
+const drums = s => !!s && studio.partOf(s) === 'bateria' && !byHand, kitOf = s => opt.kit && drums(s) && !match && !attempt && !trial;       // esteira de bateria (kit.js): só para quem a toca sozinho
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
-const bestAt = k => opt.best[`${k}/2`] ?? (opt.best[k] && { ...opt.best[k], score: 0 }), bestOf = s => byHand ? opt.best[bestKey(s)] : bestAt(oldKey(s));
+const bestAt = k => opt.best[`${k}/2`] ?? (opt.best[k] && { ...opt.best[k], score: 0 }), bestOf = s => byHand || kitOf(s) ? opt.best[bestKey(s)] : bestAt(oldKey(s));
 
 const tabs = () => [{ id: 'todas', name: 'Todas' }, ...cat.categories];
 
@@ -156,7 +158,7 @@ function drawChoice() {
   $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
   $('#tocar').disabled = !sel?.notes[opt.diff];
   $('#op-part').hidden = !sel || studio.partsOf(sel).length < 2;
-  for (const [id, text] of [['part', PARTS[sel ? studio.partOf(sel) : 'guitarra']], ['diff', cat.difficulties[opt.diff]], ['lanes', `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
+  for (const [id, text] of [['part', PARTS[sel ? studio.partOf(sel) : 'guitarra']], ['diff', cat.difficulties[opt.diff]], ['lanes', kitOf(sel) ? 'Peças' : `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
     const b = $(`#op-${id}`);
     b.replaceChildren(node('i', '‹ '), text, node('i', ' ›'));
     b.setAttribute('aria-label', `${b.title}: ${text}`);
@@ -167,10 +169,17 @@ const speedName = i => `${SPEEDS[i] === 1 ? '1.0' : SPEEDS[i]}x`;
 const ADJUST = {                                            // ajuste -> [valores, atual, pôr]
   part: () => [studio.partsOf(sel), studio.partOf(sel), v => setPart(sel, v)],
   diff: () => [cat.difficulties.map((d, i) => i), opt.diff, v => { opt.diff = v; }],
-  lanes: () => [LANES, opt.lanes, v => { opt.lanes = v; }],
+  lanes: () => (drums(sel) ? [[-1, 0, 1], 0, nextLanes] : [LANES, opt.lanes, v => { opt.lanes = v; }]),
   speed: () => [SPEEDS.map((x, i) => i), opt.speed, v => { opt.speed = v; choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice); }],
   aba: () => [tabs().map(k => k.id), tab, v => { tab = v; if (!songs().includes(sel)) sel = songs()[0] ?? null; }],
 };
+let kitFrom = 0;                                             // as cordas de quando se saiu das peças: a volta passa por todas e chega nelas de novo, sem mexer nas dos outros instrumentos
+function nextLanes(by) {
+  if (opt.kit) { kitFrom = opt.lanes; opt.kit = false; return; }
+  kitFrom ||= opt.lanes;
+  opt.lanes = LANES[(LANES.indexOf(opt.lanes) + by + LANES.length) % LANES.length];
+  opt.kit = opt.lanes === kitFrom;
+}
 /** A escolha é de cada música e fica guardada: nas da casa, em opt.inst; nas da pessoa, na ficha dela. */
 function setPart(s, part) {
   if (!s.own) { opt.inst = { ...opt.inst, [s.id]: part }; Object.assign(s, turned(s, part)); }
@@ -368,10 +377,12 @@ function tapRival(x, y) {
 let trial = null;                                           // teste do editor: { diff, start, end, sel }, dali em diante e sem recorde
 function restart(how = AGAIN) {
   skipped = ending = null;
-  const set = match ?? attempt, lanes = set?.lanes ?? opt.lanes;
+  const set = match ?? attempt;
   if (set || trial) byHand = false;
+  const kit = kitOf(tune), lanes = set?.lanes ?? (kit ? 5 : opt.lanes);
+  if (kit) loadKit();
   air = byHand ? maos.play(lanes) : null;
-  play = new Play(chart, set?.diff ?? trial?.diff ?? opt.diff, lanes, { auto, mode: match?.mode, touch: byHand ? { split: true, air: true } : touch && { split: opt.split, easy: opt.pulls, moons: !input.stick }, on: (ev, x) => {
+  play = new Play(chart, set?.diff ?? trial?.diff ?? opt.diff, lanes, { auto, kit, mode: match?.mode, touch: byHand ? { split: true, air: true } : touch && { split: opt.split, easy: opt.pulls, moons: !input.stick }, on: (ev, x) => {
     if (ev === 'miss') { snd.miss(); feel.miss(play.now); }
     else if (ev === 'hit') snd.unduck();
     else if (ev === 'star') snd.star();
@@ -383,13 +394,13 @@ function restart(how = AGAIN) {
   sung(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
   if (match) stands.start(play, match.off, touch && { split: opt.split, easy: opt.pulls, moons: !input.stick });
-  setMoons(moons = new Moons(play.notes, chart.beats, chart.bars, lanes)); still(opt.calm);
+  setMoons(moons = new Moons(kit ? [] : play.notes, chart.beats, chart.bars, lanes)); still(opt.calm);
   chart.beatI = 0;
   over = 0;
   resetView();
   if (match && !mate.crowd) meetRival(lanes);
   feel.reset();
-  input.reset(lanes);
+  input.reset(lanes, kit);
   snd.ambience(false);
   if (match) {                                              // medido só agora: preparar a partida também leva tempo
     const wait = match.at - net.now() - snd.latency();
@@ -445,7 +456,7 @@ function setupFix() {
   more.onchange = () => { if (more.value) fix(more.value); };
 }
 function resume() {
-  aim(() => { if (byHand) air = maos.play(play.lanes); input.reset(opt.lanes); entry = entryOf(NONE, 0, 0, 0); snd.start(pausedAt); show('jogo'); });
+  aim(() => { if (byHand) air = maos.play(play.lanes); input.reset(play.lanes, play.kit); entry = entryOf(NONE, 0, 0, 0); snd.start(pausedAt); show('jogo'); });
 }
 function toMenu(name) { if (trial) return endTrial('Teste parado.'); if (maos) maos.air = air = null; if (name === 'menu') maos?.close(); snd.stop(); play = null; snd.ambience(true); drawList(); show(name === 'menu' ? name : 'musicas'); }
 
@@ -475,7 +486,7 @@ function finish(failed) {
   if (!failed && ranked() && begun === (asked(tune).part ?? '')) net.send({ t: 'score', name: opt.name, ...result(failed) });
   const k = bestKey(tune), old = bestOf(tune), record = !failed && !auto && play.score > (old?.score ?? 0);
   const done = play;
-  if (!auto && !byHand) records.solo(tune, chart, done, old).then(t => { if (screen === 'fim' && play === done) $('#fim-festa').textContent = t; }).catch(e => console.warn('marcas:', e.message));
+  if (!auto && !byHand && !play.kit) records.solo(tune, chart, done, old).then(t => { if (screen === 'fim' && play === done) $('#fim-festa').textContent = t; }).catch(e => console.warn('marcas:', e.message));
   if (record) { opt.best[k] = { score: play.score, stars: Math.max(play.stars, old?.stars ?? 0), pct: play.pct }; store(); }
   $('#fim-titulo').textContent = failed ? phrase('over') : rate(play.pct);
   $('#fim-estrelas').textContent = failed ? '' : '★'.repeat(play.stars) + '☆'.repeat(5 - play.stars);
@@ -561,7 +572,7 @@ function frame(t) {
     const st = { ...stageAt(entry, now, skipped), calm: opt.calm, duo: match && duo };
     document.body.toggleAttribute('data-entrada', !st.words);
     if (st.plaza && st.e < OPENS && (down || cmds.some(k => k === 'star'))) {     // pular: direto à cortina abrindo; o toque não vale como nota
-      input.reset(play.lanes);
+      input.reset(play.lanes, play.kit);
       if (match) skipped = now; else snd.start(Math.max(0, OPENS - entry.pre), entry.pre - OPENS);
       return;
     }
@@ -584,7 +595,7 @@ function frame(t) {
       drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), lamp: feel.lamp(now, glow) });
       drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
-      drawHud(c, play, now, len, touch || byHand ? null : KEYS[play.lanes].map(k => k.slice(3)), match && mate, st);
+      drawHud(c, play, now, len, touch || byHand ? null : input.keys.map(k => k.slice(3)), match && mate, st);
       if (st.words && !byHand) drawCue(c, play, motion.by, now, shown.still);
       const n = countAt(entry, now);
       if (n) drawCount(c, n, now, entry);
@@ -623,7 +634,7 @@ function drawEnd(t) {
 
 /* ------------------------------------------------ on-line */
 
-const ranked = () => net?.open && opt.name && !byHand && !sel?.own && (!auto || local);
+const ranked = () => net?.open && opt.name && !byHand && !kitOf(sel) && !sel?.own && (!auto || local);
 const result = failed => ({ score: play.score, hits: play.hits, misses: play.misses, best: play.best, failed });
 const node = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 function warn(text) { $('#online-aviso').textContent = $('#salas-aviso').textContent = $('#sala-aviso').textContent = $('#torneio-aviso').textContent = text; }
@@ -1298,7 +1309,7 @@ canvas.addEventListener('pointerdown', e => {
   if (document.body.hasAttribute('data-entrada')) return input.cmds.push('star');
   if (screen === 'jogo' && tapRival(x, y)) return;
   if (screen === 'jogo' && x > Math.max(555, W + side() - 140) && y > 66 && y < 226) return input.cmds.push('star');
-  const l = y > 150 ? laneAt(x, screen === 'jogo' ? play.lanes : input.lanes) : null;
+  const l = y <= 150 ? null : input.kit ? pieceAt(x, y) : laneAt(x, screen === 'jogo' ? play.lanes : input.lanes);
   if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
   e.preventDefault();
 });

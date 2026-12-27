@@ -2,6 +2,7 @@
 import { thumbs, glides, ties, source, sideOf, HAMMER, PULL } from './thumbs.js';
 import * as ev from './tape.js';
 import { orbit } from './moons.js';
+import { pieces, hands } from './kit.js';
 export const WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048;
 const PLUCK = 1, LIMP = 2, SNAP = 3, BIG = 30;                // cordas (strings.js); sequência que arrebenta a corda ao acabar
 /** Seguidas para cada dobra: 10, 30, 70, 150, 310... Cada uma pede o dobro da anterior, sem teto. */
@@ -32,9 +33,11 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const starsOf = p => (p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1);
 
 export class Play {
-  constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, on = () => {} } = {}) {
-    const m = masks(chart.notes[diff], lanes);
+  constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, kit = false, on = () => {} } = {}) {
+    const m = kit ? pieces(chart.notes, diff) : masks(chart.notes[diff], lanes);      // kit: esteira de bateria (kit.js), com lanes 5
     this.notes = chart.notes[diff].map((n, i) => ({ i, ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
+    this.kit = kit;
+    if (kit) { for (const n of this.notes) n.sus = 0; if (touch) hands(this.notes); touch = null; }      // bateria não tem nota longa, seta, lua, slide nem ligada
     if (touch) thumbs(this.notes, lanes, diff, touch);        // touch: { split, easy, moons, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
     if (touch?.air) for (const n of this.notes) { delete n.pull; delete n.soft; }      // no ar não se arrasta: cada mão belisca um dedo e pronto
     if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes);

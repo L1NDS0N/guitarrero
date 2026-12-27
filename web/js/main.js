@@ -232,7 +232,7 @@ const OPTIONS = [                                           // chave, nome, expl
   ['bar', 'Barra de notas', 'O que você já tocou, no topo'], ['lyrics', 'Letra', 'Os versos no tempo da música'],
   ['chords', 'Acordes', 'O de agora e os próximos'], ['tint', 'Cor do acorde', 'Bordas e cordas da esteira'],
   ['strings', 'Cordas vibrando', 'As linhas da esteira se mexem'], ['buzz', 'Vibração', 'Na batida, no erro e nas viradas'], ['hum', 'Vibração na cachaça', 'Sem parar enquanto o fogo está azul'],
-  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'],
+  ['silent', 'Luzes na batida', 'Na cor do acorde, e o erro escrito'], ['calm', 'Menos movimento', 'Sem a entrada, a cortina e o balanço'], ['vroom', 'Voz nas salas', 'Ligar-se ao aparelho da outra pessoa e ouvir'], ['take', 'Sempre receber músicas', 'Na sala com código, sem perguntar'],
   ...touch ? [['split', 'Só com os polegares', 'Duas notas juntas, uma de cada lado'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, siga a seta']] : [],
 ];
 function drawOptions() {
@@ -245,7 +245,7 @@ function setupOptions() {
   $('#opcoes-lista').replaceChildren(...OPTIONS.map(([k, name, help]) => {
     const b = document.createElement('button'), t = document.createElement('span'), h = document.createElement('small'), v = document.createElement('b');
     b.type = 'button'; b.dataset.opt = k; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', name); b.title = help;
-    t.textContent = name; h.textContent = help; t.append(h); b.append(t, v); b.hidden = k === 'vroom';      // aparece com o on-line (voice.js)
+    t.textContent = name; h.textContent = help; t.append(h); b.append(t, v); b.hidden = k === 'vroom' || k === 'take';      // aparece com o on-line (voice.js)
     b.onclick = () => {
       opt[k] = !opt[k];
       store();
@@ -492,7 +492,7 @@ function netFrame(t, quit) {
     if (voice.state(pack(m))) { directAt = t; direct = true; }
   }
   if (t - sentAt >= (direct ? 200 : 100)) { sentAt = t; net.send({ t: 'state', n: ++sentN, at: now, score: play.score, combo: play.combo, mult: play.mult, rock: Math.round(play.rock), swing: play.swing }); }
-  mate.score = ghost.look(now);
+  if (!mate.crowd) mate.score = ghost.look(now);
   match.slip = here - (net.now(true) - match.at);           // quanto a música daqui fugiu da hora combinada
   voice.pad(input.prevPad >> 10 & 1);                     // L3 do controle
   if (!quit) return;
@@ -503,7 +503,7 @@ function netFrame(t, quit) {
 function netEnd(failed) {
   net.send({ t: 'end', ...result(failed) });
   if (screen !== 'jogo') return;
-  $('#fim-titulo').textContent = 'Esperando a outra pessoa terminar';
+  $('#fim-titulo').textContent = mate?.crowd ? 'Esperando a turma terminar' : 'Esperando a outra pessoa terminar';
   $('#fim-estrelas').textContent = '';
   $('#fim-dados').hidden = true;
   $('#fim-dupla').replaceChildren();
@@ -540,7 +540,7 @@ const onNet = {
     $('#online').close(); $('#galeria').close(); $('#salas').close();
     if (fresh && m.you === 0 && wanted && m.mode !== wanted) net.send({ t: 'set', mode: wanted });
     const other = m.players[1 - m.you];
-    if (mate && other) mate.online = other.online;
+    if (mate && !mate.crowd && other) mate.online = other.online;
     if (m.phase === 'sala' && match && screen !== 'fim') { match = null; snd.stop(); loading?.abort(); }
     if (['menu', 'musicas', 'carregando', 'jogo'].includes(screen) && m.phase === 'sala') show('sala');
     drawRoom();
@@ -552,9 +552,10 @@ const onNet = {
     $('#voz').close(); $('#bloco').close();
     snd.stop();
     const mine = block.source(m.song), song = mine?.song ?? cat.songs.find(s => s.id === m.song), other = room.players[1 - room.you], me = match = { ...m, song, off: mine?.off ?? 0 };
-    mate = { name: perfil.shown(room.players, 1 - room.you), pic: other.pic, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
+    mate = m.players ? { you: m.you, crowd: m.players.map((p, i) => ({ name: perfil.shown(m.players, i), pic: p.pic, score: 0, mult: 1, rock: 500, how: 0 })) }
+      : { name: perfil.shown(room.players, 1 - room.you), pic: other.pic, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
     ghost = new Ghost(); sentN = 0;
-    if (await load(song) && match === me) { $('#carga-nome').textContent = `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
+    if (await load(song) && match === me) { $('#carga-nome').textContent = mate.crowd ? 'Esperando a turma' : `Esperando ${other.name}`; net.send({ t: 'loaded' }); }
   },
   go: m => { if (match && chart) { quitAt = 0; match.at = m.at - match.off; restart(FULL); } },
   suggest: m => block.suggested(m),
@@ -562,16 +563,24 @@ const onNet = {
   ice: m => voice.signal(m), rtc: m => voice.signal(m),
   state: m => { mateState(m); if (match && play && m.team !== undefined) play.rock = m.team; },
   team: m => { if (match && play) play.rock = m.rock; },
+  crowd: m => {
+    if (!mate?.crowd || m.list.length !== mate.crowd.length) return;
+    m.list.forEach(([score, mult, rock, how], i) => Object.assign(mate.crowd[i], { score, mult, rock, how }));
+    if (play && m.team !== undefined) play.rock = m.team;
+  },
+  aimed: m => { if (match && screen === 'jogo') say(`O feitiço pegou ${m.name}`, performance.now()); },
   hurt: m => { if (match && screen === 'jogo') { play.hurt(m.power); snd.play('starpower', 0.6, 0.7); } },
   result: m => {
     snd.stop();
     match = mate = null;
-    const tie = m.mode === 'duelo' && !m.winner;
-    $('#fim-titulo').textContent = m.failed ? phrase('over') : m.mode === 'dupla' ? 'Eita dupla arretada!' : tie ? 'Empate!' : m.won ? 'Você venceu o duelo!' : `${perfil.shown(m.players, 1 - m.you)} venceu o duelo`;
+    const tie = m.mode === 'duelo' && !m.winner, many = m.players.length > 2, order = m.players.map((p, i) => i);
+    if (many) order.sort((a, b) => m.players[a].place - m.players[b].place);
+    $('#fim-titulo').textContent = m.failed ? phrase('over') : m.mode === 'dupla' ? many ? 'Eita turma arretada!' : 'Eita dupla arretada!' : tie ? 'Empate!' : m.won ? 'Você venceu o duelo!' : `${perfil.shown(m.players, many ? order[0] : 1 - m.you)} venceu o duelo`;
     $('#fim-estrelas').textContent = m.mode === 'dupla' ? `${m.team.toLocaleString('pt-BR')} pontos` : '';
     $('#fim-dados').hidden = true;
     const t = $('#fim-dupla');
-    t.replaceChildren(...m.players.map((p, i) => { const r = document.createElement('tr'), who = node('th', ''); who.append(perfil.wear(node('span', ''), p.pic), perfil.shown(m.players, i)); r.append(who, node('td', p.score.toLocaleString('pt-BR')), node('td', p.left ? 'saiu' : p.failed ? 'apagou' : p.pct === null ? '' : `${p.pct}%`)); return r; }));
+    t.classList.toggle('turma', many);
+    t.replaceChildren(...order.map(i => { const p = m.players[i], r = document.createElement('tr'), who = node('th', ''); if (i === m.you) r.className = 'eu'; if (many) r.append(node('td', `${p.place}º`)); who.append(perfil.wear(node('span', ''), p.pic), perfil.shown(m.players, i)); r.append(who, node('td', p.score.toLocaleString('pt-BR')), node('td', p.left ? 'saiu' : p.failed ? 'apagou' : p.pct === null ? '' : `${p.pct}%`)); return r; }));
     if (m.total) $('#fim-estrelas').textContent += `${$('#fim-estrelas').textContent ? '. ' : ''}No bloco: ${m.total.toLocaleString('pt-BR')} pontos`;
     $('#fim-solo').hidden = true; $('#fim-sala').hidden = false;
     $('#fim-voltar').textContent = m.more ? 'Próxima música' : 'Voltar pra sala';
@@ -589,9 +598,11 @@ function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classLi
 function drawRoom() {
   const host = room.you === 0, me = room.players[room.you];
   $('#sala-codigo').textContent = room.room;
-  $('#sala-gente').replaceChildren(...[0, 1].map(i => {
+  const size = room.size ?? 2, many = size > 2, lack = size - room.players.length;
+  $('#sala-gente').classList.toggle('turma', many);
+  $('#sala-gente').replaceChildren(...[...room.players, ...lack > 0 ? [null] : []].map((_, i) => {
     const p = room.players[i];
-    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
+    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
     if (p) li.append(perfil.wear(node('span', ''), p.pic));
     li.append(say);
     return li;
@@ -614,18 +625,20 @@ function drawRoom() {
     b.onclick = () => !off && net.send({ t: key === 'diff' ? 'diff' : 'set', [key]: v });
     return b;
   }));
-  row('#sala-modo', [['dupla', 'Dupla'], ['duelo', 'Duelo']], room.mode, 'mode', !host);
-  $('#sala-entrada').hidden = $('#sala-entrada-nome').hidden = typeof room.open !== 'boolean' || room.players.length > 1;      // cheia, tanto faz
+  $('#sala-quantos').hidden = $('#sala-quantos-nome').hidden = !room.sizes;      // servidor antigo só tem sala de duas
+  if (room.sizes) row('#sala-quantos', (host ? room.sizes : [size]).map(n => [n, n]), size, 'size', !host);
+  row('#sala-modo', [['dupla', many ? 'Turma junta' : 'Dupla'], ['duelo', 'Duelo']], room.mode, 'mode', !host);
+  $('#sala-entrada').hidden = $('#sala-entrada-nome').hidden = typeof room.open !== 'boolean' || lack < 1;      // cheia, tanto faz
   row('#sala-entrada', [[false, 'Só com o código'], [true, 'Qualquer pessoa']], room.open, 'open', !host);
   row('#sala-trilhas', LANES.filter(l => l !== 3 || room.three).map(l => [l, l]), room.lanes, 'lanes', !host);
   row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', room.same && !host);
   if (typeof room.same === 'boolean' && (host || room.same)) {        // servidor antigo não manda
     const b = node('button', 'Iguais');
-    b.type = 'button'; b.title = 'Mesma dificuldade para os dois'; b.disabled = !host; b.setAttribute('aria-pressed', room.same); b.setAttribute('aria-label', b.title);
+    b.type = 'button'; b.title = many ? 'Mesma dificuldade para todos' : 'Mesma dificuldade para os dois'; b.disabled = !host; b.setAttribute('aria-pressed', room.same); b.setAttribute('aria-label', b.title);
     b.onclick = () => net.send({ t: 'set', same: !room.same });
     $('#sala-diff').append(b);
   }
-  $('#sala-dica').textContent = room.mode === 'dupla' ? 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : 'Acerte as frases de estrela para ganhar feitiços e solte com Espaço.';
+  $('#sala-dica').textContent = room.mode === 'dupla' ? many ? 'O ponteiro ROCHEDA é de todos: a turma segura as pontas de quem errar.' : 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : `Acerte as frases de estrela para ganhar feitiços e solte com Espaço.${many ? ' O feitiço pega quem está na frente.' : ''}`;
   const ask = free && room.players.length > 1 ? block.open() : [];
   if (ask.length) $('#sala-dica').textContent = `Vem direto do aparelho da outra pessoa e fica em Minhas Músicas.${block.sees}`;
   $('#sala-pronto').textContent = ask.length ? `Receber ${ask.length === 1 ? 'a música' : `${ask.length} músicas`}, ${block.size(ask)}` : me.ready ? 'Esperar' : 'Pronto';
@@ -640,7 +653,7 @@ function drawLobby(list) {
     const li = node('li', ''), b = node('button', ''), who = node('span', r.name), song = cat.songs.find(s => s.id === r.song)?.title ?? 'Música da pessoa';
     b.type = 'button'; b.dataset.dono = r.name;
     if (r.open) b.dataset.sala = r.id;
-    who.append(node('small', `${song}, ${r.mode === 'dupla' ? 'dupla' : 'duelo'}, ${r.lanes} trilhas`));
+    who.append(node('small', `${song}, ${r.max > 2 ? `${r.players} de ${r.max}, ` : ''}${r.mode === 'dupla' ? r.max > 2 ? 'turma' : 'dupla' : 'duelo'}, ${r.lanes} trilhas`));
     b.append(perfil.wear(node('span', ''), r.pic), who, node('b', r.open ? 'Pública: entrar' : 'Privada: com código'));
     li.append(b);
     return li;
@@ -711,7 +724,7 @@ function openOnline(mode) {
 function setupNet(url) {
   if (!url || (auto && !local)) return;                                // sem servidor configurado, o jogo segue só no aparelho
   net = new Net(url, (t, m) => onNet[t]?.(m));
-  block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
+  block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, linked: r => voice.linked(r), always: on => { if (on) { opt.take = true; store(); drawOptions(); } return !!opt.take; }, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
   voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   const name = $('#apelido');
@@ -723,7 +736,7 @@ function setupNet(url) {
     store();
     snd.wake();
     warn('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
-    net.enter({ ...m, v: 2, name: opt.name, pic: opt.pic });
+    net.enter({ ...m, v: 3, name: opt.name, pic: opt.pic });
   };
   $('#abrir-dupla').onclick = () => { warn(''); openOnline('dupla'); };
   $('#abrir-duelo').onclick = () => { warn(''); openOnline('duelo'); };

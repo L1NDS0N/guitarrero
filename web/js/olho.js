@@ -70,8 +70,9 @@ export class Olho {
     const [a, u, v] = p.planes, at = q => q ? this.pixels + q[0] : 0;
     this.x.crop(at(a), p.kind, p.w, p.h, a[1], at(u), p.kind === 1 ? at(u) + 1 : at(v), u?.[1] ?? 0, ...X, ...Y, n, round ? 1 : 0, net.input);
   }
-  /** Procura uma palma na faixa de from a to da largura (0 a 1); devolve o quadrado da mão, ou null. */
-  find(from = 0, to = 1) {
+  /** Procura uma palma na faixa de from a to da largura (0 a 1), fora da outra mão (other, os pontos dela); devolve o quadrado da mão, ou null. */
+  find(from = 0, to = 1, other = null) {
+    const spot = i => [other[i][0] * this.w, other[i][1] * this.h], far = other && Math.hypot(spot(0)[0] - spot(9)[0], spot(0)[1] - spot(9)[1]) * 0.7, busy = other && [0, 1].map(k => (spot(0)[k] + spot(5)[k] + spot(17)[k]) / 3);
     const w = (to - from) * this.w, size = Math.max(w, this.h), x0 = (from + to) / 2 * this.w - size / 2, y0 = this.h / 2 - size / 2;
     this.#cut(this.palm, { x: x0 + size / 2, y: y0 + size / 2, size, angle: 0 }, false);
     this.palm.run();
@@ -79,8 +80,8 @@ export class Olho {
     for (const [i, grid, per] of [[0, 24, 2], [1, 12, 6]]) {
       const [s, step] = this.palm.read(1, i);
       for (let c = 0; c < grid * grid; c++) for (let a = 0; a < per; a++) if (s[c * step + a] > best) {
-        const x = (c % grid + 0.5) / grid * size + x0;
-        if (x < from * this.w || x > to * this.w) continue;      // do outro lado: é da outra mão
+        const x = (c % grid + 0.5) / grid * size + x0, y = ((c / grid | 0) + 0.5) / grid * size + y0;
+        if (x < from * this.w || x > to * this.w || other && Math.hypot(x - busy[0], y - busy[1]) < far) continue;      // é da outra mão
         best = s[c * step + a]; at = [i, grid, c, a];
       }
     }
@@ -106,11 +107,10 @@ export class Olho {
     const w = x1 - x0, h = y1 - y0, x = (x0 + x1) / 2, y = (y0 + y1) / 2 + LIFT * h;
     return { x: x * c - y * s, y: x * s + y * c, size: Math.max(w, h) * GRIP, angle };
   }
-  /** A mão desta metade (0 esquerda, 1 direita da imagem): 21 pontos de 0 a 1, ou null. */
-  see(from, to) {
+  /** A mão desta faixa: 21 pontos de 0 a 1, ou null. */
+  see(from, to, other) {
     let p = this.box && this.points(this.box), box = null;
-    this.found = !p;
-    if (!p && (box = this.find(from, to))) p = this.points(box, NEW);
+    if (!p && (box = this.find(from, to, other))) p = this.points(box, NEW);
     this.box = p ? this.#around(p) : null;
     return p && p.map(([x, y]) => [x / this.w, y / this.h]);
   }

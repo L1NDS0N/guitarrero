@@ -26,8 +26,9 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
 OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------
-vision.mjs, motor.js e motor.wasm são do pacote @mediapipe/tasks-vision 0.10.21, e modelo.task é o Hand Landmarker (float16, versão 1),
-os dois do Google, sem mudança além da linha do mapa de código, sob a licença Apache 2.0:
+mao.net e fina.net são as redes do MediaPipe Hands (palma e pontos, versões "lite" e "full"), do Google, passadas para o formato de
+web/js/olho.js por tools/build_mao.py, sem treino novo. motor.wasm é do pacote @mediapipe/tasks-vision 0.10.21 e modelo.task, o Hand
+Landmarker (float16, versão 1), os dois do Google e sem mudança: só o aplicativo até a 0.43 os usa. Todos sob a licença Apache 2.0:
 
                                  Apache License
                            Version 2.0, January 2004

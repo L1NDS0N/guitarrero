@@ -14,7 +14,7 @@ for (const [n, t] of Object.entries(seen)) if (n.startsWith('fora')) assert((t.n
 {
   const hand = c => read('maos/letras.json').find(q => q.pose === c && q.side === 1 && sign(q.points, WIDE) === KEYS.indexOf(c) && (c !== 'O' || Math.abs(q.turn) > 24)).points, s = new Signs(6), got = [];
   let t = 0;
-  for (const c of 'VEAULO') for (let i = 0; i < 6; i++, t += 33) for (const e of s.see(t, [hand(c).map(([x, y]) => [x / 2 + 0.5, y])], WIDE * 2).events) got.push(e.held);
+  for (const c of 'VEAULO') for (let i = 0; i < 6; i++, t += 33) for (const e of s.see(t, [, hand(c).map(([x, y]) => [x / 2 + 0.5, y])], WIDE * 2).events) got.push(e.held);
   assert.deepStrictEqual(got, [1, 2, 4, 8, 16, 32]);
   const one = new Signs(6); one.see(0, [hand('V')], WIDE); assert.strictEqual(one.held, 0, 'uma imagem só não vale'); one.see(33, [hand('V')], WIDE); assert.strictEqual(one.held, 1);
 }

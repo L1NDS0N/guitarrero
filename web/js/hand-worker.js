@@ -1,38 +1,50 @@
-// Acha as mãos na imagem, fora da tela para o jogo não engasgar: MediaPipe Hand Landmarker (Google, Apache 2.0), até duas mãos, 21 pontos cada.
-// Trabalhador clássico, e não módulo: o motor do MediaPipe se carrega com importScripts.
-let mark = null;
-// O motor conta o que faz pelo canal de erros; só o que é erro continua nele
-const cry = console.error;
-console.error = (...a) => (/^(INFO|WARNING|[IW]\d{4} )|^\s*$|Graph (successfully|finished)|OpenGL error checking/.test(String(a[0])) ? console.debug : cry)(...a);
-/** Sem placa de vídeo de verdade, o caminho da GPU é o processador fazendo as contas dela: lento a ponto de travar o aparelho. */
-function plain() {
-  const g = new OffscreenCanvas(1, 1).getContext('webgl2'), x = g?.getExtension('WEBGL_debug_renderer_info');
-  return !g || /swiftshader|llvmpipe|software|basic render/i.test(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER));
-}
-async function open({ bundle, loader, wasm, model }, image) {
-  const { HandLandmarker } = await import(bundle), bytes = new Uint8Array(model), files = { wasmLoaderPath: loader, wasmBinaryPath: wasm };
-  let best = 1e9;
-  for (const delegate of plain() ? ['CPU'] : ['GPU', 'CPU']) {                   // qual é mais rápido muda de aparelho para aparelho: mede os dois
-    let m = null;
-    try {
-      m = await HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: bytes.slice(), delegate }, runningMode: 'VIDEO', numHands: 2, canvas: new OffscreenCanvas(1, 1) });
-      const took = [], end = performance.now() + 2000;     // placa muito lenta: não insiste
-      for (let i = 0; i < 7 && (i < 2 || performance.now() < end); i++) { const t = performance.now(); m.detectForVideo(image, i + 1); took.push(performance.now() - t); }      // os primeiros montam os programas da placa
-      const last = took.slice(-4).sort((a, b) => a - b), ms = last[last.length >> 1];
-      if (ms < best) { mark?.close(); mark = m; best = ms; } else m.close();
-      if (best < 14) break;
-    } catch (e) { m?.close(); console.warn(`mão, ${delegate}: ${e.message ?? e}`); }
+// Lê a mão de um lado da imagem, fora da tela para o jogo não engasgar. São dois destes, um por mão (camera.js), cada um com o seu motor (olho.js).
+// Trabalhador clássico: no Android ele vem de um endereço blob:, de onde não se importa o vizinho pelo nome.
+const KIND = { I420: 0, I420A: 0, NV12: 1, RGBA: 2, RGBX: 2, BGRA: 3, BGRX: 3 };
+const OVER = 0.12, CALM = 1000, PAUSE = 250;                 // quanto a mão pode passar do meio; ms sem mão até a busca, que é cara, ficar mais espaçada, e de quanto em quanto
+let eye, side, seen = 0, tried = 0, room = new Uint8Array(0), pen = null;
+
+/** A imagem como a câmera a fez, sem passar pela placa de vídeo; se o navegador não a entrega assim, desenhada. */
+async function pixels(f) {
+  const kind = KIND[f.format], turn = f.rotation ?? 0;
+  if (kind !== undefined && !pen && !f.flip) {
+    const { width: w, height: h } = f.visibleRect, size = f.allocationSize();
+    if ((turn % 180 ? h > w : w > h) === f.displayWidth > f.displayHeight) {
+      if (room.length !== size) room = new Uint8Array(size);
+      const planes = await f.copyTo(room).catch(() => null);
+      if (planes) return { data: room, kind, w, h, turn, planes: planes.map(p => [p.offset, p.stride]) };
+    }
   }
-  if (!mark) throw new Error('motor');
-  return Math.round(best);
+  const W = f.displayWidth ?? f.width, H = f.displayHeight ?? f.height, k = Math.min(1, 480 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
+  if (pen?.canvas.width !== w || pen.canvas.height !== h) pen = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  pen.drawImage(f, 0, 0, w, h);
+  return { data: new Uint8Array(pen.getImageData(0, 0, w, h).data.buffer), kind: 2, w, h, turn: 0, planes: [[0, w * 4]] };
 }
-let clock = 100;                                            // o MediaPipe quer horas inteiras e sempre crescentes
+const flip = p => p && p.map(([x, y]) => [1 - x, y]);        // na tela é um espelho
+
 onmessage = async ({ data }) => {
   try {
-    if (data.files) return postMessage({ ready: await open(data.files, data.image) });
-    clock = Math.max(clock + 1, Math.round(data.t));
-    const { landmarks } = mark.detectForVideo(data.image, clock);
-    postMessage({ t: data.t, hands: landmarks.map(h => h.map(p => [1 - p.x, p.y])) });      // já como no espelho
+    if (data.module) {
+      const { Olho } = await import(data.eye);
+      eye = new Olho(data.module, data.net); side = data.side;
+      if (data.fine) eye.use('fina', data.fine);
+      eye.load({ data: new Uint8Array(64 * 64 * 4), kind: 2, w: 64, h: 64, turn: 0, planes: [[0, 256]] });
+      let ms = 0;
+      for (let i = 0; i < 4; i++) { eye.find(); const t = performance.now(); eye.points({ x: 32, y: 32, size: 64, angle: 0 }); ms = performance.now() - t; }      // aquece
+      return postMessage({ ready: ms });
+    }
+    if ('tune' in data) return eye.use(data.tune ? 'fina' : 'leve', data.fine);
+    const { t, image, other } = data, from = side ? 0 : 0.5, start = performance.now();
+    if (data.lose) eye.box = null;
+    seen ||= t;
+    if (!eye.box && t - seen > CALM && t - tried < PAUSE) return postMessage({ t, hand: null, idle: true });
+    tried = t;
+    eye.load(await pixels(image));
+    let p = eye.see(from, from + 0.5, flip(other));
+    const x = p && (p[0][0] + p[5][0] + p[17][0]) / 3;
+    if (p && (x < from - OVER || x > from + 0.5 + OVER)) p = eye.box = null;      // foi para o outro lado: agora é da outra
+    if (p) seen = t;
+    postMessage({ t, hand: flip(p), ms: performance.now() - start });
   } catch (e) { postMessage({ error: String(e?.message ?? e) }); }
   finally { data.image?.close(); }
 };

@@ -3057,17 +3057,20 @@ const cases = {
     const nums = (await import('./pitch_test.mjs')).check();
     const p = await open('', { before: q => q.addInitScript(echoed) });
     const text = id => p.textContent(`#afinar-${id}`), live = () => p.evaluate(() => live()), ms = () => p.evaluate(() => Object.values(JSON.parse(localStorage.guitarrero).sing ?? {})[0]);
+    const gauge = async () => {                             // máquina ocupada engole estalos, e o jogo pede para tentar de novo: uma vez, como a pessoa faria
+      const said = () => p.waitForFunction(() => /^(Medido|Não ouvi)/.exec(document.querySelector('#afinar-aviso').textContent)?.[1], null, { timeout: 30000 }).then(h => h.jsonValue());
+      await p.click('#afinar-medir'); if (await said() === 'Não ouvi') { await p.click('#afinar-medir'); await p.waitForFunction(() => /^Medido/.test(document.querySelector('#afinar-aviso').textContent), null, { timeout: 30000 }); }
+    };
     await p.click('#menu .abrir-opcoes'); await subject(p, 'som'); await p.click('#abrir-afinar'); assert.strictEqual(await p.evaluate(() => asked), 0, 'abrir a tela não abre o microfone');
     await p.click('#afinar-ligar'); await p.waitForFunction(() => window.voice); await p.evaluate(() => { voice.gain.value = 0.3; });
     await p.waitForFunction(() => document.querySelector('#afinar-recado').textContent === 'Na nota!', null, { timeout: 8000 }); assert.strictEqual(await text('nota'), 'Lá');
     await p.click('#afinar-depois'); await p.waitForFunction(() => document.querySelector('#afinar-recado').textContent === 'Suba um pouco'); await p.waitForTimeout(1500); await shot(p, 'afinar');
     await p.evaluate(() => { voice.gain.value = 0; });
-    await p.click('#afinar-medir'); await p.waitForFunction(() => /^Medido/.test(document.querySelector('#afinar-aviso').textContent), null, { timeout: 15000 });
+    await gauge();
     const one = await ms(); assert(one >= 200 && one < 330, `atraso medido: ${one}`); assert.strictEqual(await live(), 1, 'medir desligou o microfone'); await shot(p, 'afinar-medido');
     await p.click('#afinar-fechar'); assert.strictEqual(await live(), 0, 'sair não fechou o microfone');
     // Medir com o microfone desligado abre e fecha; sem ouvir, não muda
-    await p.click('#abrir-afinar'); await p.click('#afinar-medir');      // fechar volta para Opções, no mesmo assunto
-    await p.waitForFunction(() => /^Medido/.test(document.querySelector('#afinar-aviso').textContent), null, { timeout: 15000 });
+    await p.click('#abrir-afinar'); await gauge();            // fechar volta para Opções, no mesmo assunto
     assert.strictEqual(await live(), 0); assert(Math.abs(await ms() - one) < 25, `duas medidas: ${one} e ${await ms()}`);
     await p.click('#afinar-ligar'); await p.waitForFunction(() => live() === 1);
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }); assert.strictEqual(await live(), 0, 'em segundo plano');

@@ -10,6 +10,18 @@ final class Midi {
     private static final int DRUMS = 9;                     // canal 10, o da percussão
     private static final int[] KEYS = {60, 62, 64, 65, 67, 69};         // Dó, Ré, Mi, Fá, Sol e Lá da oitava central
 
+    /** Peça da nota no canal da percussão, pela tabela do General MIDI (bumbo, caixa, chimbal, tambores e pratos), na ordem das cores; -1: outra coisa. Vale até a pessoa ensinar o mapa dela. */
+    private static int piece(int note) {
+        switch (note) {
+            case 35: case 36: return 0;
+            case 37: case 38: case 40: return 1;
+            case 42: case 44: case 46: return 2;
+            case 41: case 43: case 45: case 47: case 48: case 50: return 3;
+            case 49: case 51: case 52: case 53: case 55: case 57: case 59: return 4;
+            default: return -1;
+        }
+    }
+
     private final Game.Host host;
     private final Pads.Out out;
     private final List<Port> ports = new ArrayList<>();
@@ -68,7 +80,7 @@ final class Midi {
         }
         private void press(int note, boolean drum) {
             if (this == pupil) { take(note); return; }
-            for (int c = 0; c < 6; c++) if (map[c] == note) {
+            for (int c = 0; c < 6; c++) if (map[c] == note || drum && !own && piece(note) == c) {
                 up(c);                                      // bateu de novo antes de soltar: é outro toque
                 on[c] = note;
                 until[c] = drum || taps ? now + TAP : 0;

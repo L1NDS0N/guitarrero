@@ -86,6 +86,6 @@ final class WebVoice implements Talk.Wire {
             web = null;
         });
     }
-    static boolean allowed(Activity a) { return a.checkPermission(android.Manifest.permission.RECORD_AUDIO, android.os.Process.myPid(), android.os.Process.myUid()) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+    static boolean allowed(Activity a, String what) { return a.checkPermission(what, android.os.Process.myPid(), android.os.Process.myUid()) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
     static boolean asks() { return Build.VERSION.SDK_INT >= 23; }
 }

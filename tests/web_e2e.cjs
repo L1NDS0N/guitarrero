@@ -14,7 +14,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const conf = JSON.parse(fs.readFileSync(path.join(WEB, 'vercel.json')));
 conf.headers[0].headers.forEach(h => { h.value = h.value.replace('wss://*.onrender.com', 'wss://*.onrender.com ws://127.0.0.1:* http://127.0.0.1:*'); });
 const headers = Object.fromEntries(conf.headers[0].headers.map(h => [h.key, h.value]));
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.webp': 'image/webp', '.wasm': 'application/wasm' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.webp': 'image/webp', '.wasm': 'application/wasm', '.mjs': 'text/javascript' };
 const server = http.createServer((q, r) => {
   const u = path.normalize(decodeURIComponent(q.url.split('?')[0])), test = !/[?&]site/.test(q.headers.referer ?? '') && /^\/(data\/(charts|catalog)|songs\/)/.test(u);
   let f = path.join(WEB, u);
@@ -350,6 +350,51 @@ const cases = {
     await p.getByRole('button', { name: 'Escolher outra' }).click();
     assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'musicas');
     return [p, 'sem tocar, fim de jogo e volta à lista'];
+  },
+  async mao() {                                             // câmera de mentira, leitor de verdade: os cinco dedos, o tempo e a partida
+    const p = await open('', { kept: { ...SEEN, diff: 0 }, before: lens }), read = () => p.evaluate(() => { const c = guitarrero.maos.camera; return { ms: c.cost, fps: Math.round(c.rate), lag: Math.round([...c.ages].sort((a, b) => a - b)[c.ages.length >> 1]) }; });
+    await songs(p); await shot(p, 'mao-musicas');
+    await p.evaluate(() => { hand.deny = true; });
+    await p.click('#com-mao'); await p.click('text=Ligar a câmera');
+    await p.waitForFunction(() => /não foi liberada/.test(document.querySelector('.mao-recado').textContent)); await shot(p, 'mao-negada');
+    await p.evaluate(() => { hand.deny = false; });
+    await p.click('text=Ligar a câmera');
+    await p.waitForFunction(() => guitarrero.maos.live, null, { timeout: 60000 });
+    for (const l of [0, 1, 2, 3, 4]) {                      // cada dedo acende a pista dele, e só ela
+      await p.evaluate(l => hand.hold(l), l);
+      await p.waitForFunction(l => [...document.querySelectorAll('.mao-pinos span')].every((e, i) => e.classList.contains('aceso') === (i === l)), l, { timeout: 8000 }).catch(() => { throw new Error(`o dedo da pista ${l + 1} não acendeu só ela`); });
+      if (l === 1) await shot(p, 'mao-ajuste');
+    }
+    for (const [w, h, n] of [[844, 390, 'deitado'], [390, 844, 'em-pe']]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await shot(p, `mao-${n}`);
+      assert(await p.evaluate(() => { const d = document.querySelector('#mao'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth + 1 && [...d.querySelectorAll('button')].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height >= 38); }), `ajuste não cabe em ${w}x${h}`);
+    }
+    await p.setViewportSize({ width: 1280, height: 720 });
+    await p.evaluate(() => hand.beat());
+    await p.click('text=Acertar o tempo');
+    await p.waitForFunction(() => /Tempo acertado|Não deu/.test(document.querySelector('.mao-recado').textContent), null, { timeout: 12000 });
+    const fix = await p.evaluate(() => [document.querySelector('.mao-recado').textContent, guitarrero.maos.fix]), eye = await read();
+    assert(/acertado/.test(fix[0]) && Math.abs(fix[1]) < 80, `acertar o tempo: ${fix}`);
+    await p.evaluate(() => { guitarrero.maos.fix = 0; hand.want = () => null; });      // o que sobra é desta câmera de mentira; a partida mede sem ele
+    await p.locator('#mao').getByRole('button', { name: 'Pronto' }).click();
+    assert.strictEqual(await p.textContent('#com-mao'), 'Mão: ligada');
+    await begin(p, 'Baião do Quintal', 'Fácil', 5);
+    await p.evaluate(() => { hand.play(); window.off = []; const a = guitarrero.air, put = a.put.bind(a); a.put = (t, h) => { off.push([t - performance.now() + guitarrero.now(), h]); put(t, h); }; });
+    await at(p, 12000); await shot(p, 'mao-partida');
+    await at(p, 26000);
+    const s = await p.evaluate(() => ({ hits: guitarrero.play.hits, misses: guitarrero.play.misses, lag: guitarrero.air.lag, off, notes: guitarrero.play.notes.map(n => [n.ms, n.mask]), calls: hand.asked })), run = await read();
+    const late = s.notes.filter(n => n[0] < 25000).flatMap(([ms, m]) => { const d = s.off.filter(o => o[1] & m).map(o => o[0] - ms).sort((x, y) => Math.abs(x) - Math.abs(y))[0]; return Math.abs(d) < 200 ? [d] : []; }).sort((x, y) => x - y);
+    const told = `leitor ${run.ms} ms, ${eye.fps} imagens por segundo no ajuste e ${run.fps} na partida; do gesto ao aviso ${eye.lag} e ${run.lag} ms, espera de ${s.lag} ms; toque de ${Math.round(late[0])} a ${Math.round(late.at(-1))} ms da nota, meio ${Math.round(late[late.length >> 1])}; ${s.hits} acertos e ${s.misses} erros`;
+    assert(s.hits >= 8 && s.hits > s.misses * 3, told);
+    await p.evaluate(() => hand.drop());                    // a câmera some no meio: pausa e diz por quê
+    await p.waitForFunction(() => guitarrero.screen === 'pausa' && /câmera/.test(document.querySelector('#pausa-frase').textContent));
+    await p.click('#voltar');
+    await p.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.air, null, { timeout: 60000 });
+    await p.click('#botao-pausa'); await p.locator('[data-in=pausa] .sair').click();
+    await p.click('#voltar-menu');
+    assert.strictEqual(await p.evaluate(() => hand.live()), 0, 'a câmera ficou ligada no menu');
+    assert(p.urls.every(u => u[0] !== '/' || u === '/' || /^\/(js|css|assets|data|songs|api)\//.test(u) && !/ouvido/.test(u)), `pedido que não é do site: ${p.urls.filter(u => !/^\/(js|css|assets|data|songs)\//.test(u))}`);
+    return [p, told];
   },
   async controle() {                                        // Gamepad API: menu e partida
     const p = await open('', { before: q => q.addInitScript(() => {
@@ -1809,6 +1854,44 @@ function app(code, how) {
   j.stdout.on('data', d => { text += d; }); j.stderr.on('data', d => { text += d; });
   return new Promise((ok, no) => j.on('close', c => c ? no(new Error(text)) : ok(JSON.parse(text.trim().split('\n').pop()))));
 }
+/** A câmera de mentira: duas mãos desenhadas (tests/maos/gestos.webp), que beliscam na hora certa. hand.want(agora) diz [linha, ms até encostar, ms até abrir] de cada lado.
+ *  Uma linha por dedo, na ordem das cinco pistas: indicador, médio e anelar da esquerda (pistas 2, 1, 0), indicador e médio da direita (3, 4). */
+const lens = p => p.addInitScript(sheet => {
+  const img = new Image(), v = document.createElement('canvas'), x = v.getContext('2d'), ROW = [2, 1, 0, 3, 4], rest = [[0, 1e9, 1e9], [3, 1e9, 1e9]], tracks = [];
+  img.src = sheet; v.width = 640; v.height = 480;
+  const pinch = (at, till) => (at > 0 ? Math.max(0, 5 - Math.floor(at / 28)) : till > 0 ? 7 : Math.max(0, 5 - Math.floor(-till / 28)));       // fecha em 140 ms e abre em outros 140
+  const paint = () => {
+    const now = performance.now(), want = hand.want(now) ?? rest;
+    x.setTransform(-1, 0, 0, 1, 640, 0);                    // a câmera de verdade não vem espelhada
+    want.forEach(([row, at, till], side) => x.drawImage(img, pinch(at, till) * 200, row * 300, 200, 300, side * 320, 0, 320, 480));
+    hand.shown++;
+  };
+  window.hand = {
+    asked: 0, shown: 0, want: () => null, live: () => tracks.filter(t => t.readyState === 'live').length, drop: () => tracks.forEach(t => { t.stop(); t.onended?.(); }),
+    hold(lane) { const row = ROW[lane]; hand.want = () => rest.map((r, side) => (lane < 3 ? 0 : 1) === side ? [row, 0, 1e9] : r); },
+    /** Belisca junto do que a esteira pede, como quem toca sem errar. */
+    play() {
+      hand.want = now => {
+        const g = guitarrero, t = g.now(), out = rest.map(r => r);
+        for (const n of g.play?.notes ?? []) if (n.ms > t - 1500 && n.ms < t + 300) for (let l = 0; l < 5; l++) if (n.mask >> l & 1) {
+          const side = l < 3 ? 0 : 1, at = n.ms - t, till = at + Math.max(90, n.sus - 60);
+          if (till > -140 && (out[side][1] > 300 || Math.max(at, -till) < Math.max(out[side][1], -out[side][2]))) out[side] = [ROW[l], at, till];
+        }
+        return out;
+      };
+    },
+    beat() { hand.want = now => { const b = guitarrero.maos.beats?.find(b => b > now - 240) ?? 1e12; return [[0, b - now, b - now + 90], rest[1]]; }; },
+  };
+  navigator.mediaDevices.getUserMedia = async c => {
+    hand.asked++;
+    if (hand.deny) throw new DOMException('não', 'NotAllowedError');
+    if (!c.video || c.audio) throw new Error('só a câmera');
+    await img.decode();
+    paint(); setInterval(paint, 33);
+    const s = v.captureStream(30); tracks.push(...s.getTracks());
+    return s;
+  };
+}, `data:image/webp;base64,${fs.readFileSync(path.join(ROOT, 'tests/maos/gestos.webp')).toString('base64')}`);
 async function mixed(mode, how) {
   const a = await open('?auto');
   await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
@@ -1847,6 +1930,40 @@ const online = {
     assert(got.steps.length > 5 && got.steps.every(([v], i, a) => !i || v >= a[i - 1][0] - 1e-6) && got.steps.some(([, t]) => t), 'andamento');
     assert(asked.includes('/assets/ouvido/voz.net') && !asked.includes('/assets/ouvido/teclado.net'), 'só as redes que precisa');
     return [p, `guitarra ${got.out.guitarra.notes[3].length}, bateria ${got.out.bateria.notes[3].length}, nada sai do aparelho`];
+  },
+  async 'mão no aplicativo'() {                              // a página que o WebView abre, com os arquivos do APK e um WebHand.java de mentira
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), p = await ctx.newPage(), from = path.join(ROOT, 'build/android/assets/mao');
+    mine.getStore()?.push(ctx);
+    p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => m.type() === 'error' && p.errors.push(m.text()));
+    const asked = [];
+    await ctx.route('**/*', r => {                          // os mesmos endereços que WebHand.java entrega
+      const u = new URL(r.request().url()).pathname, name = u.slice(u.lastIndexOf('/') + 1);
+      asked.push(u);
+      const f = /^\/mao\.(html|css)$/.test(u) || /^\/js\/[a-z-]+\.js$/.test(u) || /^\/assets\/mao\/(vision\.mjs|motor\.js)$/.test(u) ? path.join(from, name) : /^\/assets\/mao\/(motor\.wasm|modelo\.task)$/.test(u) ? path.join(WEB, u) : null;
+      return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
+    });
+    await lens(p);
+    await p.addInitScript(() => { window.told = []; window.app = { say: s => told.push(JSON.parse(s)) }; });
+    await p.goto('https://appassets.androidplatform.net/mao.html');
+    const heard = (k, t = 60000) => p.waitForFunction(k => told.find(m => m.k === k), k, { timeout: t }).then(h => h.jsonValue());
+    await heard('pronto');
+    await p.evaluate(() => run({ k: 'abrir', lanes: 5, fix: 0, offset: 0, on: false }));
+    await p.click('text=Ligar a câmera');
+    assert.strictEqual((await heard('salvar')).on, true);
+    await p.evaluate(() => hand.hold(1));
+    await p.locator('.mao-pinos span.aceso').waitFor({ timeout: 8000 }); await shot(p, 'mao-aplicativo');
+    assert(await p.evaluate(() => { const b = document.querySelector('.papel'); return b.scrollHeight <= b.clientHeight + 1; }), 'a tela de ajuste rola num celular deitado');
+    await p.evaluate(() => { hand.want = () => null; run({ k: 'tocar', n: 1, lanes: 5, fix: 0 }); });
+    const ready = await heard('aberta');
+    assert(ready.ok && ready.lag >= 30 && ready.lag <= 260, JSON.stringify(ready));
+    await p.setViewportSize({ width: 500, height: 280 });
+    await p.evaluate(() => { told.length = 0; hand.hold(3); });
+    assert.strictEqual((await heard('e', 8000)).held, 8);
+    await shot(p, 'mao-quadrinho');
+    await p.evaluate(() => run({ k: 'fechar' }));
+    assert.strictEqual(await p.evaluate(() => hand.live()), 0, 'a câmera ficou ligada');
+    assert(asked.every(u => /^\/(mao\.|js\/|assets\/mao\/)/.test(u)), asked.join());
+    return [p, `espera de ${ready.lag} ms, só arquivos do aplicativo`];
   },
   async 'mesma conta com o aplicativo'() {
     const a = await open('', { kept: { ...SEEN, name: 'Zeca', pic: 'saci', speed: 1, offset: 70, best: { 'coco-do-lobisomem/1/5/2': { score: 5000, stars: 5, pct: 97 } } } });
@@ -1924,6 +2041,7 @@ const online = {
 (async () => {
   let bad = 0;
   try { console.log(`  ok   dados: ${data()}`); } catch (e) { bad++; console.log(`  FALHOU dados: ${e.message}`); }
+  if (!process.env.CASO || process.env.CASO === 'mao') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'hands_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU leitura da mão: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;
@@ -1933,13 +2051,13 @@ const online = {
   const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = job => mine.run([], async ([name, f]) => {
     try {
       const [p, text] = await f();
-      assert.deepStrictEqual(p.errors, [], 'erros no console');
+      assert.deepStrictEqual(p.errors, [], `erros no console: ${p.errors.join(' | ').slice(0, 600)}`);
       console.log(`  ok   ${name}: ${text}`);
     } catch (e) { bad++; console.log(`  FALHOU ${name}: ${process.env.CASO ? e.stack : e.message}`); }
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
   }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas
-  for (const solo of ['menu', 'filtros de voz']) {           // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
+  for (const solo of ['menu', 'filtros de voz', 'mao']) {           // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
     const i = list.findIndex(([n]) => n === solo);
     if (i >= 0) await run(list.splice(i, 1)[0]);
   }

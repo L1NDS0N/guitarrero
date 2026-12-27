@@ -37,6 +37,7 @@ final class Library {
         String part = "";                                   // e outro instrumento também; vazio: guitarra
         String map() { return rev == 0 && part.isEmpty() ? id : id + "~" + rev + (part.isEmpty() ? "" : "." + part); }
         int[] notes;
+        int melody;                                         // quantos trechos tem a melodia da voz, para cantar (Sing); 0: não há
         final Map<String, int[]> parts = new LinkedHashMap<>();        // total por dificuldade de cada instrumento que já tem notas
         final Map<String, String> files = new LinkedHashMap<>();       // no Estúdio, o arquivo de notas dos que não estão em uso
         String playing() { return part.isEmpty() ? Studio.PARTS[0] : part; }
@@ -57,7 +58,7 @@ final class Library {
         JSONArray notes;                                    // do instrumento que se toca
         final Map<String, JSONArray> all = new LinkedHashMap<>();      // de cada um; guitarra: as de sempre
         Chords chords = Chords.NONE, raw = Chords.NONE;     // raw: com os vizinhos iguais, como no arquivo
-        int[][] solos = {}, vocals, voice;                  // solo vocal e onde há voz; null: notas sem essa marca (Acts)
+        int[][] solos = {}, vocals, voice, melody;          // melodia da voz, {ms, duração, altura}; null: não há; solo vocal e onde há voz; null: notas sem essa marca (Acts)
         volatile List<Lyrics.Line> lyrics;                           // null: não veio com a música
 
         Rules.Note[] notes(int diff, int lanes) throws JSONException { return notes(notes, diff, lanes); }
@@ -112,7 +113,7 @@ final class Library {
             x.id = o.getString("id"); x.title = o.getString("title"); x.artist = o.getString("artist"); x.category = o.getString("category");
             x.chart = o.getString("chart"); x.audio = o.getString("audio"); x.length = o.getInt("length_ms"); x.root = root; x.lead = c.optInt("lead_ms", 2000); x.silence = c.optInt("silence_ms");
             x.notes = ints(o.getJSONArray("notes"));
-            x.rev = o.optInt("rev");
+            x.rev = o.optInt("rev"); x.melody = o.optInt("melody");
             if (!o.optString("part", "guitarra").equals("guitarra")) x.part = o.getString("part");
             JSONObject more = o.optJSONObject("parts");
             for (String k : Studio.PARTS) {
@@ -175,6 +176,7 @@ final class Library {
         if (s2 != null) c.solos = spans(s2);
         if (s3 != null) c.vocals = spans(s3);
         if (s4 != null) c.voice = spans(s4);
+        if (o.optJSONArray("melody") != null) c.melody = spans(o.getJSONArray("melody"));
         if (o.has("lyrics")) c.lyrics = Lyrics.fromChart(o.getJSONArray("lyrics"));
         return c;
     }

@@ -539,9 +539,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return new Studio.Decoder() {
             @Override public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused { return new DeviceDecoder().decode(f, p); }
             @Override public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { new DeviceDecoder().pcm(f, p, to); }
-            @Override public java.util.Map<String, org.json.JSONObject> band(File f, java.util.List<String> want, Studio.Says p) throws IOException, Transcriber.Refused {
+            @Override public java.util.Map<String, org.json.JSONObject> band(File f, java.util.List<String> want, org.json.JSONObject was, Studio.Says p) throws IOException, Transcriber.Refused {
                 if (Build.VERSION.SDK_INT < 26 || !WebEar.able(MainActivity.this)) return null;
-                return WebEar.hear(MainActivity.this, both, f, ears(), want, p);
+                return WebEar.hear(MainActivity.this, both, f, ears(), want, was, p);
             }
         };
     }

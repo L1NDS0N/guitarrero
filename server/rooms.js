@@ -1,6 +1,7 @@
 // Salas de 2 a 8 pessoas. Cada aparelho julga os próprios toques; aqui passam o placar, os feitiços e a largada.
 import { randomBytes, randomInt } from 'node:crypto';
 import { SEATS, ALL, PACE, Log, feed } from './crowd.js';
+import { EVERY, clean as meme } from './memes.js';
 import { songs, board, has, validResult, limit, card, cardLimit, LANES, LIST, int } from './songs.js';
 
 const WORDS = ('FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE ONCA TATU SAPO CIPO MATA RODA ' +
@@ -224,6 +225,13 @@ export class Rooms {
         if (!Array.isArray(m.ids) || m.ids.length > LIST) return;
         p.have = r.list.filter(c => c.file && m.ids.includes(c.id)).map(c => c.id);
         return this.#update(r);
+      case 'meme': {                                   // só título e nome do arquivo: cada aparelho toca direto do MyInstants, se a pessoa quis receber
+        const x = meme(m), now = Date.now();
+        if (!x || now - (p.joked ?? 0) < EVERY - 500) return;       // a folga é a variação da rede
+        p.joked = now;
+        for (const q of r.players) if (q !== p) q.conn?.send({ t: 'meme', ...x, name: p.name });
+        return;
+      }
       case 'near':                                     // aceita a ligação direta com quem entrou pela lista
         p.near = m.on === true;
         return this.#update(r);

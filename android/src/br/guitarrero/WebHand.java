@@ -77,6 +77,7 @@ final class WebHand implements Hand.Wire {
             if (p.equals("/mao.css")) return give("text/css", asset("mao.css"));
             if (p.matches("/js/[a-z-]+\\.js")) return give("text/javascript", asset(p.substring(4)));
             if (p.equals("/assets/mao/vision.mjs") || p.equals("/assets/mao/motor.js")) return give("text/javascript", asset(p.substring(12)));
+            if (p.equals("/assets/mao/sinais.webp")) return give("image/webp", asset("sinais.webp"));
             if (p.equals("/assets/mao/motor.wasm") || p.equals("/assets/mao/modelo.task")) {
                 String n = p.substring(12);
                 JSONObject o = new JSONObject(Library.text(asset("arquivos.json"))).getJSONObject(n);

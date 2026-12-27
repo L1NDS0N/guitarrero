@@ -351,6 +351,41 @@ const cases = {
     assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'musicas');
     return [p, 'sem tocar, fim de jogo e volta à lista'];
   },
+  async libras() {                                          // a escolinha ensina as letras uma a uma, e a música só pede as que a pessoa sabe
+    const p = await open('', { kept: { ...SEEN, diff: 0, handMode: 'libras' }, before: lens });
+    await songs(p);
+    await p.click('#com-mao'); await p.click('text=Ligar a câmera');
+    await p.waitForFunction(() => guitarrero.maos.live, null, { timeout: 60000 });
+    const learn = async (l, times) => {
+      for (let i = 0; i < times; i++) {
+        await p.evaluate(l => hand.letter(l), l);
+        await p.waitForFunction(([l, i]) => guitarrero.maos.school.good > i || guitarrero.maos.school.known.includes(l), [l, i], { timeout: 9000 }).catch(async () => { throw new Error(`a letra ${l} não valeu: ${await p.textContent('.mao-recado')}`); });
+        if (l === 0 && i === 1) await shot(p, 'libras-escola');
+        await p.evaluate(() => hand.letter(-1));
+        await p.waitForFunction(() => !guitarrero.maos.hands.held, null, { timeout: 5000 });
+      }
+      await p.waitForFunction(l => guitarrero.maos.school.known.includes(l), l, { timeout: 3000 });
+      await p.waitForFunction(l => guitarrero.maos.school.known.length === 6 || guitarrero.maos.school.at !== l, l, { timeout: 5000 });
+    };
+    for (const l of [0, 1, 2, 3, 4, 5]) await learn(l, 3);
+    for (const [w, h, n] of [[844, 390, 'deitado'], [640, 360, 'pequeno'], [390, 844, 'em-pe'], [360, 640, 'pequeno-em-pe']]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await shot(p, `libras-${n}`);
+      assert(await p.evaluate(() => { const d = document.querySelector('#mao'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth + 1 && ['canvas', '.ensino', '.mao-recado'].every(q => d.querySelector(q).getBoundingClientRect().bottom <= r.bottom) && (([a, b]) => b.left >= a.right || b.top >= a.bottom)(['canvas', '.ensino'].map(q => d.querySelector(q).getBoundingClientRect())); }), `escolinha não cabe em ${w}x${h}`);
+    }
+    await p.setViewportSize({ width: 1280, height: 720 });
+    await p.locator('#mao').getByRole('button', { name: 'Pinça' }).click();
+    assert.strictEqual(await p.locator('.mao-pinos span').count(), 5, 'a pinça voltou com outro número de cordas');
+    await p.locator('#mao').getByRole('button', { name: 'Libras' }).click();
+    await p.locator('#mao').getByRole('button', { name: 'Pronto' }).click();
+    assert.strictEqual(await p.textContent('#com-mao'), 'Mão: Libras');
+    await begin(p, 'Baião do Quintal', 'Difícil', 5);
+    await p.evaluate(() => hand.spell());
+    await at(p, 12000); await shot(p, 'libras-partida');
+    await at(p, 30000);
+    const s = await p.evaluate(() => ({ hits: guitarrero.play.hits, misses: guitarrero.play.misses, lanes: guitarrero.play.lanes, two: guitarrero.play.notes.filter(n => n.st && n.mask & n.mask - 1).length })), told = `seis letras aprendidas; na partida, ${s.hits} sinais certos e ${s.misses} perdidos, ${s.two} com as duas mãos`;
+    assert(s.lanes === 6 && s.two && s.hits >= 6 && s.hits > s.misses * 3, told);
+    return [p, told];
+  },
   async mao() {                                             // câmera de mentira, leitor de verdade: os cinco dedos, o tempo e a partida
     const p = await open('', { kept: { ...SEEN, diff: 0 }, before: lens }), read = () => p.evaluate(() => { const c = guitarrero.maos.camera; return { ms: c.cost, fps: Math.round(c.rate), lag: Math.round([...c.ages].sort((a, b) => a - b)[c.ages.length >> 1]) }; });
     await songs(p); await shot(p, 'mao-musicas');
@@ -377,7 +412,7 @@ const cases = {
     assert(/acertado/.test(fix[0]) && Math.abs(fix[1]) < 80, `acertar o tempo: ${fix}`);
     await p.evaluate(() => { guitarrero.maos.fix = 0; hand.want = () => null; });      // o que sobra é desta câmera de mentira; a partida mede sem ele
     await p.locator('#mao').getByRole('button', { name: 'Pronto' }).click();
-    assert.strictEqual(await p.textContent('#com-mao'), 'Mão: ligada');
+    assert.strictEqual(await p.textContent('#com-mao'), 'Mão: pinça');
     await begin(p, 'Baião do Quintal', 'Fácil', 5);
     await p.evaluate(() => { hand.play(); window.off = []; const a = guitarrero.air, put = a.put.bind(a); a.put = (t, h) => { off.push([t - performance.now() + guitarrero.now(), h]); put(t, h); }; });
     await at(p, 12000); await shot(p, 'mao-partida');
@@ -2464,19 +2499,27 @@ function app(code, how) {
 }
 /** A câmera de mentira: duas mãos desenhadas (tests/maos/gestos.webp), que beliscam na hora certa. hand.want(agora) diz [linha, ms até encostar, ms até abrir] de cada lado.
  *  Uma linha por dedo, na ordem das cinco pistas: indicador, médio e anelar da esquerda (pistas 2, 1, 0), indicador e médio da direita (3, 4). */
-const lens = p => p.addInitScript(sheet => {
-  const img = new Image(), v = document.createElement('canvas'), x = v.getContext('2d'), ROW = [2, 1, 0, 3, 4], rest = [[0, 1e9, 1e9], [3, 1e9, 1e9]], tracks = [];
-  img.src = sheet; v.width = 640; v.height = 480;
+const lens = p => p.addInitScript(([sheet, letters]) => {
+  const img = new Image(), abc = new Image(), v = document.createElement('canvas'), x = v.getContext('2d'), ROW = [2, 1, 0, 3, 4], rest = [[0, 1e9, 1e9], [3, 1e9, 1e9]], tracks = [];
+  img.src = sheet; abc.src = letters; v.width = 640; v.height = 480;
   const pinch = (at, till) => (at > 0 ? Math.max(0, 5 - Math.floor(at / 28)) : till > 0 ? 7 : Math.max(0, 5 - Math.floor(-till / 28)));       // fecha em 140 ms e abre em outros 140
   const paint = () => {
     const now = performance.now(), want = hand.want(now) ?? rest;
     x.setTransform(-1, 0, 0, 1, 640, 0);                    // a câmera de verdade não vem espelhada
-    want.forEach(([row, at, till], side) => x.drawImage(img, pinch(at, till) * 200, row * 300, 200, 300, side * 320, 0, 320, 480));
+    want.forEach(([row, at, till], side) => (row === 'letra' ? x.drawImage(abc, at * 200, side * 300, 200, 300, side * 320, 0, 320, 480) : x.drawImage(img, pinch(at, till) * 200, row * 300, 200, 300, side * 320, 0, 320, 480)));
     hand.shown++;
   };
   window.hand = {
     asked: 0, shown: 0, want: () => null, live: () => tracks.filter(t => t.readyState === 'live').length, drop: () => tracks.forEach(t => { t.stop(); t.onended?.(); }),
     hold(lane) { const row = ROW[lane]; hand.want = () => rest.map((r, side) => (lane < 3 ? 0 : 1) === side ? [row, 0, 1e9] : r); },
+    letter(l) { hand.want = () => (l < 0 ? null : [rest[0], ['letra', l]]); },
+    /** Faz cada letra um pouco antes da nota, como quem lê a esteira; com duas, uma em cada mão. */
+    spell() {
+      hand.want = () => {
+        const g = guitarrero, t = g.now(), n = g.play?.notes.find(n => n.ms > t - 250 && n.ms < t + 350), on = n ? [0, 1, 2, 3, 4, 5].filter(l => n.mask >> l & 1) : [];
+        return on.length ? [on.length > 1 ? ['letra', on[1]] : rest[0], ['letra', on[0]]] : null;
+      };
+    },
     /** Belisca junto do que a esteira pede, como quem toca sem errar. */
     play() {
       hand.want = now => {
@@ -2494,12 +2537,12 @@ const lens = p => p.addInitScript(sheet => {
     hand.asked++;
     if (hand.deny) throw new DOMException('não', 'NotAllowedError');
     if (!c.video || c.audio) throw new Error('só a câmera');
-    await img.decode();
+    await Promise.all([img.decode(), abc.decode()]);
     paint(); setInterval(paint, 33);
     const s = v.captureStream(30); tracks.push(...s.getTracks());
     return s;
   };
-}, `data:image/webp;base64,${fs.readFileSync(path.join(ROOT, 'tests/maos/gestos.webp')).toString('base64')}`);
+}, ['gestos', 'letras'].map(f => `data:image/webp;base64,${fs.readFileSync(path.join(ROOT, `tests/maos/${f}.webp`)).toString('base64')}`));
 async function mixed(mode, how) {
   const a = await open('?auto');
   await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
@@ -2547,7 +2590,7 @@ const online = {
     await ctx.route('**/*', r => {                          // os mesmos endereços que WebHand.java entrega
       const u = new URL(r.request().url()).pathname, name = u.slice(u.lastIndexOf('/') + 1);
       asked.push(u);
-      const f = /^\/mao\.(html|css)$/.test(u) || /^\/js\/[a-z-]+\.js$/.test(u) || /^\/assets\/mao\/(vision\.mjs|motor\.js)$/.test(u) ? path.join(from, name) : /^\/assets\/mao\/(motor\.wasm|modelo\.task)$/.test(u) ? path.join(WEB, u) : null;
+      const f = /^\/mao\.(html|css)$/.test(u) || /^\/js\/[a-z-]+\.js$/.test(u) || /^\/assets\/mao\/(vision\.mjs|motor\.js)$/.test(u) ? path.join(from, name) : /^\/assets\/mao\/(motor\.wasm|modelo\.task|sinais\.webp)$/.test(u) ? path.join(WEB, u) : null;
       return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
     });
     await lens(p);
@@ -2561,6 +2604,13 @@ const online = {
     await p.evaluate(() => hand.hold(1));
     await p.locator('.mao-pinos span.aceso').waitFor({ timeout: 8000 }); await shot(p, 'mao-aplicativo');
     assert(await p.evaluate(() => { const b = document.querySelector('.papel'); return b.scrollHeight <= b.clientHeight + 1; }), 'a tela de ajuste rola num celular deitado');
+    await p.click('text=Libras'); await p.evaluate(() => hand.letter(0));
+    await p.waitForFunction(() => /Certo|Isso/.test(document.querySelector('.mao-recado').textContent), null, { timeout: 8000 }); await shot(p, 'mao-aplicativo-libras');
+    assert(await p.evaluate(() => { const b = document.querySelector('.papel'); return b.scrollHeight <= b.clientHeight + 1; }), 'a escolinha rola num celular deitado');
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await shot(p, 'mao-aplicativo-libras-em-pe');
+    assert(await p.evaluate(() => { const b = document.querySelector('.papel'), box = q => b.querySelector(q).getBoundingClientRect(); return b.scrollHeight <= b.clientHeight + 1 && box('canvas').bottom <= box('.ensino').top && box('.letras').width > 300; }), 'a escolinha não cabe em pé');
+    await p.setViewportSize({ width: 844, height: 390 });
+    await p.click('text=Pinça');
     await p.evaluate(() => { hand.want = () => null; run({ k: 'tocar', n: 1, lanes: 5, fix: 0 }); });
     const ready = await heard('aberta');
     assert(ready.ok && ready.lag >= 30 && ready.lag <= 260, JSON.stringify(ready));

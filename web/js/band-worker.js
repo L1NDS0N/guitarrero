@@ -9,7 +9,7 @@ const DO = {
   sound({ module, left, right, names: list }) { sound = new Sound(module, left, right); names = list; stems = names.map(() => new Float32Array(left.length >> 1)); return sound.count; },
   piece({ s }) { return sound.piece(s); },
   give({ s, outs }) { sound.give(s, outs, stems); },
-  hear({ mix, want, lead }) { sound = null; return listen(mix, Object.fromEntries(names.map((k, i) => [k, stems[i]])), want, lead, v => postMessage({ v })); },
+  hear({ mix, want, lead, was }) { sound = null; return listen(mix, Object.fromEntries(names.map((k, i) => [k, stems[i]])), want, lead, v => postMessage({ v }), was); },
 };
 onmessage = ({ data }) => {
   try { const out = DO[data.op](data); postMessage({ out }, out instanceof Float32Array ? [out.buffer] : []); }

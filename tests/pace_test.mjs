@@ -37,6 +37,10 @@ export function check() {
   assert.deepEqual(run(41, (t, l) => t < 6000 || l ? 16 : 33, song(0, 40)), [[40, 1]], 'a troca tem de esperar a música acabar');
   assert.deepEqual(run(39, (t, l) => t < 6000 ? 16 : [55, 30, 16, 16][l], song(0, 40)).map(x => x[1]), [1], 'engasgando com nota na esteira');
 
+  // Engasgando em qualquer perfil: fica no mais leve, e não volta a pesar com nota na esteira
+  assert.deepEqual(run(39, () => 60, song(0, 40)).filter(x => x[0] >= 6).map(x => x[1]).filter((l, i, a) => i && l < a[i - 1]), [], 'a qualidade subiu no meio da música');
+  assert.deepEqual(run(60, () => 120, () => FLOW, new Pace(1)).map(x => x[1]), [3], 'travando com nota na esteira');
+
   // Passou o que pesava: volta no menu, e não no meio da música
   const p = new Pace(), back = run(60, spell(5, 15, 40), undefined, p);
   assert(back.length >= 2 && p.level === 0, `não voltou: ${JSON.stringify(back)}`);

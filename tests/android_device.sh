@@ -67,8 +67,8 @@ for g in 0 1 2 3; do
   MARCA='^PLAY '; adb logcat -c; adb shell am force-stop $P
   adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 4 --ei diff 2 --ei graficos $g >/dev/null
   espera '^PLAY ' 40; sleep 14; foto "perfil-$g"; sleep 7
-  f=$(log | grep '^FPS.*PLAY' | tail -n +2 | sed -E 's/^FPS ([0-9]+) .* leve ([^ ]+) .*/\1 \2/' | awk -v g="$g" '$2 == g { s += $1; n++ } $2 != g { x = 1 } END { print x || !n ? -1 : int(s * 10 / n) }')
-  log | grep '^FPS.*PLAY' | tail -n +2 | sed "s/^/       perfil $g: /"
+  f=$(log | grep '^FPS.*PLAY' | tail -3 | sed -E 's/^FPS ([0-9]+) .* leve ([^ ]+) .*/\1 \2/' | awk -v g="$g" '$2 == g { s += $1; n++ } $2 != g { x = 1 } END { print x || !n ? -1 : int(s * 10 / n) }')      # só as três últimas: no Android 5 o registro antigo volta
+  log | grep '^FPS.*PLAY' | tail -3 | sed "s/^/       perfil $g: /"
   quadros+=("$f"); caiu "perfil $g"
 done
 echo "       quadros por segundo vezes dez, do Alto ao Mínimo: ${quadros[*]}"

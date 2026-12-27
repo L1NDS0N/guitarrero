@@ -34,7 +34,7 @@ export class Pace {
     this.good = 0; this.bad++;
     this.first ??= [this.level, mid];
     if (this.level === LEVELS - 1) {                        // no mais leve e igual: o peso não era o desenho (economia de bateria, por exemplo)
-      if (this.bad < 4 || this.first[0] === this.level || mid < this.first[1] * 0.9) return false;
+      if (mood === FLOW || this.bad < 4 || this.first[0] === this.level || mid < this.first[1] * 0.9) return false;
       this.level = this.first[0]; this.done = true;
       return true;
     }

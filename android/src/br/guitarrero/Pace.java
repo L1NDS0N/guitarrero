@@ -39,7 +39,7 @@ final class Pace {
         good = 0; bad++;
         if (from < 0) { from = level; start = mid; }
         if (level == LEVELS - 1) {
-            if (bad < 4 || from == level || mid < start * 0.9) return false;
+            if (mood == FLOW || bad < 4 || from == level || mid < start * 0.9) return false;
             level = from; done = true;
             return true;
         }

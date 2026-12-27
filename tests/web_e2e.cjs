@@ -2090,7 +2090,10 @@ const online = {
       const [p, text] = await f();
       assert.deepStrictEqual(p.errors, [], 'erros no console');
       console.log(`  ok   ${name}: ${text}`);
-    } catch (e) { bad++; console.log(`  FALHOU ${name}: ${process.env.CASO ? e.stack : e.message}`); }
+    } catch (e) {
+      bad++; console.log(`  FALHOU ${name}, linha ${/web_e2e\.cjs:(\d+)/.exec(e.stack)?.[1]}: ${process.env.CASO ? e.stack : e.message}`);
+      for (const c of mine.getStore()) for (const p of c.pages()) console.log('    parou em', await p.evaluate(() => `${window.guitarrero?.screen}: ${[...document.querySelectorAll('dialog[open]')].map(d => `#${d.id} ${d.innerText.replace(/\s+/g, ' ').slice(0, 300)}`).join(' | ')}`).catch(() => 'página fechada'), p.errors ?? '');
+    }
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
   }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas

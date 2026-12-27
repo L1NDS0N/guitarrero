@@ -450,7 +450,7 @@ final class Game implements Rules.Events {
     }
     private synchronized void clearInput() { sticks.clear(); fingers.clear(); taps.clear(); keys.clear(); edges.clear(); prevHeld = held(); }
     private String mArrows = "cada", saidWay;               // setas combinadas na sala; o que a sala já ouviu daqui
-    private double[][] sticks = {{0, 0}, {0, 0}};             // onde está cada manche
+    private double[][] aims = {{0, 0}, {0, 0}};             // onde está cada manche
     /** Com o que a pessoa toca agora; em "outro" (teclado, guitarra e MIDI) não há seta. */
     private String way() { return handed() ? "mao" : sticky ? "manche" : usePad ? "outro" : "toque"; }
     private String mHands = "cada";                         // no celular: livre, só os polegares ou a mão na câmera
@@ -747,10 +747,10 @@ final class Game implements Rules.Events {
             stop |= tap;
             boolean paired = match && mArrows.equals("com");
             int aimed = 0;
-            for (float[] v : spins) { sticks[(int) v[0]] = new double[] {v[1], v[2]}; if (paired) aimed |= aim(v[1], v[2]); }
+            for (float[] v : spins) { aims[(int) v[0]] = new double[] {v[1], v[2]}; if (paired) aimed |= aim(v[1], v[2]); }
             if (paired) {                                       // quem troca de aparelho no meio não perde nota: a seta vale do jeito novo
                 rules.stick = sticky; rules.bare = way().equals("outro") && !auto;
-                aimed = rules.stick ? aimed | aim(sticks[0][0], sticks[0][1]) | aim(sticks[1][0], sticks[1][1]) : 0;
+                aimed = rules.stick ? aimed | aim(aims[0][0], aims[0][1]) | aim(aims[1][0], aims[1][1]) : 0;
             }
             Air air = byHand ? hand.air : null;
             double heard = now;                             // até onde as regras já ouviram: com a mão, um pouco atrás do som

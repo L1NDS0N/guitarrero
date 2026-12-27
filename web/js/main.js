@@ -317,7 +317,6 @@ function setupOptions() {
       drawOptions();
       if (k === 'vroom') voice.apply();
       if (k.startsWith('meme')) memes.changed(k);
-      if (k.startsWith('meme')) memes.changed(k);
       if (k === 'buzz' && opt.buzz) input.buzz(120, 0.8);
       if (k === 'hum' && opt.hum && opt.buzz) input.buzz(600, HUM);
       if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else sung(opt.lyrics ? lyrics : []); }

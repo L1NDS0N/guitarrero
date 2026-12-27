@@ -171,10 +171,11 @@ final class RivalCheck {
         must(pa.now - ra.at < 450 && pb.now - rb.at < 450, "atraso de " + (pa.now - ra.at) + " e " + (pb.now - rb.at) + " ms");
         shot(a, "outra-compacta-640"); shot(b, "outra-compacta-800");
         a.tap(110, 57); b.tap(110, 57);                      // na placa: lado a lado
-        for (int i = 0; i < 10; i++) turn.getAsBoolean();
+        for (int i = 0; i < 10; i++) { turn.getAsBoolean(); if (a.g.board.saying().contains("ficou compacta")) break; }
         must(ra.tight && ra.spot == null && a.g.board.saying().contains("ficou compacta"), "em 640 não cabe, e avisa: " + a.g.board.saying());
-        must(rb.spot != null && "1".equals(b.prefs.get("rival")), "em 800 cabe");
         shot(a, "outra-aviso-640");
+        for (int i = 0; i < 10; i++) turn.getAsBoolean();
+        must(rb.spot != null && "1".equals(b.prefs.get("rival")), "em 800 cabe");
         for (long end = System.currentTimeMillis() + 3500; System.currentTimeMillis() < end; ) turn.getAsBoolean();
         shot(b, "outra-lado-800");
         int misses = pb.misses;
@@ -191,6 +192,7 @@ final class RivalCheck {
         must(pb.now - rb.at < 450 && rb.feed.l.n > had, "recuperar: " + (pb.now - rb.at) + " ms atrás");
         for (int k = 0; k < rb.play.notes.length; k++) if (pa.notes[k].ms < rb.at - 200) must(rb.play.notes[k].st == pa.notes[k].st, "nota " + k + ": " + rb.play.notes[k].st + " x " + pa.notes[k].st);
         must(pa.misses == 0 && pb.misses == 0 && misses == 0, "a partida de quem vê: " + pa.misses + " e " + pb.misses + " erros");
+        t.interrupt();                                      // o anúncio desta sala para aqui
         for (Check.Phone p : all) p.g.close();
         System.out.println("  ok   telas da esteira da outra pessoa: compacta, lado a lado, aviso, não ver, troca no meio e nota por nota em 640 e 800");
     }

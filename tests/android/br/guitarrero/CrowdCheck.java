@@ -299,6 +299,7 @@ final class CrowdCheck {
         for (long end = System.currentTimeMillis() + 5000; c.g.screen != Game.Screen.ONLINE && System.currentTimeMillis() < end; ) turn.getAsBoolean();
         must(c.g.screen == Game.Screen.ONLINE && c.g.told().contains("fechou a plateia"), "avisar que fechou: " + c.g.screen + " " + c.g.told());
         c.shot("plateia-fechada");
+        t.interrupt();                                      // o anúncio desta sala para aqui
         for (Check.Phone p : all) p.g.close();
         System.out.println("  ok   telas da plateia: achar na Wi-Fi, folha, esteira 2 s atrás, trocar, resultado igual nota por nota e fechar");
     }

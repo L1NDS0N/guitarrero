@@ -113,7 +113,8 @@ if espera '^ESTUDIO ' $limite; then
     MARCA=.; fazer() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es ir "'instrumento $id'" >/dev/null; sleep 7; canto -100 166; sleep 2; adb shell input keyevent HOME; espera '^FORA instrumento' 10 || no "fazer outro instrumento fora da tela"; }
     fazer; painel expand-notifications; foto notificacao-parar; aperta Parar; espera '^FORA fim' 40 && log | grep -q '^PARAR instrumento' && ! log | grep -q '^AVISO' && ok "Parar na notificação para o trabalho" || { no "Parar na notificação"; log | grep -aE '^(FORA|AVISO|PARAR|OUVIDO)' | tail -5; }
     painel collapse
-    fazer; t=$(adb shell am stack list | tr -d '\r' | grep -oE "taskId=[0-9]+: $P/" | grep -oE '[0-9]+' | head -1); adb shell am stack remove "$t"
+    fazer; t=$(adb shell am stack list | tr -d '\r' | grep -oE "taskId=[0-9]+: $P/" | grep -oE '[0-9]+' | head -1)
+    sleep 2; adb shell am stack remove "$t"                   # como quem abre a lista e joga o jogo fora: antes disso o Android ainda não anotou o serviço, e encerra tudo sem avisar o jogo
     espera '^AVISO O jogo foi fechado antes de acabar' 15 && sleep 1 && [ -z "$(servico)" ] && ok "fechar o jogo para o trabalho e avisa" || { no "fechar o jogo no meio (tarefa $t)"; log | grep -aE '^(FORA|AVISO|ERRO)' | tail -5; servico; adb logcat -d -v time | tr -d '\r' | grep -a 'Activity.*guitarrero' | cut -c7-240 | tail; }
     painel collapse; caiu 'parar e fechar'
   fi

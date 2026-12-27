@@ -1932,16 +1932,26 @@ const cases = {
   async 'mais alto'() {                                      // o som que sai de verdade: 10% da faixa, 25% no fogo azul, na mesma amostra que a música, com a faixa em Opus e em ADPCM
     const p = await open(''), got = await p.evaluate(async () => {
       const RATE = 22050, SECONDS = 8, L = await import('/js/lift.js');
-      let seed = 9, low = 0;
-      const rnd = () => (seed = Math.imul(seed, 1103515245) + 12345 | 0) / 2 ** 31, hiss = () => Float32Array.from({ length: RATE * SECONDS }, () => (low += (rnd() - low) * 0.1) * 0.8);
-      const stem = hiss(), other = hiss(), song = stem.map((v, i) => v + other[i] * 0.6), out = {};
+      let seed = 9, turn = 0;
+      const rnd = () => (seed = Math.imul(seed, 1103515245) + 12345 | 0) / 2 ** 31;
+      // cordas dedilhadas, e não chiado: o Opus refaz o chiado do jeito dele, e a conta pela forma da onda não o reconhece
+      const tune = () => {
+        const d = new Float32Array(RATE * SECONDS);
+        for (let at = 0; at < d.length; at += RATE / 5) {
+          const f = 220 * 2 ** (Math.round(rnd() * 14) / 12), p = rnd() * 3;
+          for (let i = at; i < Math.min(d.length, at + RATE / 2); i++) for (let t = (i - at) / RATE, h = 1; h < 7; h++) d[i] += Math.sin(2 * Math.PI * f * h * t + p * h) / h * Math.exp(-6 * t) * Math.min(1, t * 200) * 0.25;
+        }
+        return d;
+      };
+      Math.random = () => 0.5;                                // sem a reverberação do fogo azul, que é a mesma para a música e para a faixa e só atrapalharia a medida
+      const stem = tune(), other = tune(), song = stem.map((v, i) => v + other[i] * 0.6), out = {};
       const wav = d => { const b = new DataView(new ArrayBuffer(44 + d.length * 2)), t = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); t(0, 'RIFF'); b.setUint32(4, 36 + d.length * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, RATE, true); b.setUint32(28, RATE * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, 'data'); b.setUint32(40, d.length * 2, true); d.forEach((v, i) => b.setInt16(44 + i * 2, Math.round(v * 32767), true)); return new Blob([b]); };
       const Real = window.AudioContext;
       // sound.js numa saída de mentira, que guarda o que tocaria: mudo, para sobrar só a faixa
       async function render(own, mix, from) {
         let made;
         window.AudioContext = class extends OfflineAudioContext { constructor() { super(2, 44100 * 7, 44100); made = this; } get state() { return 'running'; } };
-        const snd = await import(`/js/sound.js?${Math.random()}`);
+        const snd = await import(`/js/sound.js?${++turn}`);
         await snd.wake(); window.AudioContext = Real;
         await snd.loadFile(wav(mix), 0, own);
         snd.start(from);
@@ -1967,7 +1977,7 @@ const cases = {
       return out;
     }), near = (a, b, e) => Math.abs(a - b) < e, said = JSON.stringify(got);
     assert(got.opus.type === 'audio/ogg' && got.adpcm.type === 'audio/x-adpcm' && got.opus.size < 60000, said);
-    for (const k of ['opus', 'adpcm']) assert(near(got[k].play, 0.1, 0.012) && near(got[k].late, 0.1, 0.012) && near(got[k].blue, 0.25, 0.04), `${k}: ${said}`);
+    for (const k of ['opus', 'adpcm']) assert(near(got[k].play, 0.1, 0.012) && near(got[k].late, 0.1, 0.012) && near(got[k].blue, 0.25, 0.012), `${k}: ${said}`);
     assert(near(got.sum, 0.1, 0.012) && got.top > 0.9 && got.top <= 1.0001 && got.wrong === null && got.bad, said);
     return [p, `Opus: ${(got.opus.play * 100).toFixed(1)}% e ${(got.opus.blue * 100).toFixed(1)}%, desvio de ${got.opus.lag.toFixed(2)} ms, ${Math.round(got.opus.size / 1000)} KB em 8 s; ADPCM: ${(got.adpcm.play * 100).toFixed(1)}% e ${(got.adpcm.blue * 100).toFixed(1)}%; no teto não estoura`];
   },

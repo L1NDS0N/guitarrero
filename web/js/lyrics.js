@@ -38,7 +38,7 @@ export function parseLrc(text, shift = 0) {
   return rows.map(([a, s], i) => [Math.max(a, 0), Math.min(a + Math.max(4000, 160 * s.length), rows[i + 1]?.[0] ?? Infinity), s]).filter(([a, b, s]) => s && b > a);
 }
 
-export const norm = s => String(s).replace(/\(.*?\)|\[.*?\]/g, ' ').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
+const norm = s => String(s).replace(/\(.*?\)|\[.*?\]/g, ' ').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** O .lrc do LRCLIB para esta música, ou '' se não houver. Sem rede, dá erro. */
 export async function fetchLrc(api, song, seconds) {

@@ -93,7 +93,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             game.open(i.getStringExtra("song"), i.getIntExtra("diff", 3) & 3, lanes(i.getIntExtra("lanes", 6)), 1);
         }
         if (b == null) visit(i);
-        if (i.getBooleanExtra("reinstalar", false)) new Thread(() -> {      // teste: instala a si mesmo, com a confirmação do Android
+        if (i.getBooleanExtra("reinstalar", false)) new Thread(() -> {      // teste: instala a si mesmo, com a confirmação do Android; espera: dá tempo de sair do jogo
+            SystemClock.sleep(i.getIntExtra("espera", 0));
             File f = new File(getCacheDir(), "reinstalar.apk");
             try (InputStream in = new java.io.FileInputStream(getPackageCodePath()); java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(bytes(in)); }
             catch (IOException e) { Log.w(TAG, "ERRO " + e); return; }

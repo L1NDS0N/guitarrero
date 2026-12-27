@@ -98,6 +98,7 @@ public final class Away extends Service {
         look();
         return START_NOT_STICKY;
     }
+    @Override public void onTaskRemoved(Intent i) { close(this); }      // tirado da lista de aplicativos: o Android pode encerrar o processo antes do onDestroy da tela
     @Override public IBinder onBind(Intent i) { return null; }
     @Override public void onDestroy() { super.onDestroy(); if (on == this) on = null; sleep(); }
 

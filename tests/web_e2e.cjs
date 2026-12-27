@@ -575,6 +575,36 @@ const cases = {
     assert.deepStrictEqual(await p.evaluate(() => guitarrero.moons.list.map(m => m.n.st)), [1, 2, 1], 'a volta vale, e só apertar perde a nota');
     return [p, 'volta inteira e meia volta valem; só apertar perde a nota'];
   },
+  async 'slide no toque'() {                                // o dedo aperta, segura e vai para o botão vizinho; quem fica parado perde a chegada
+    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    await begin(p, 'Xote da Lua Cheia', 'Difícil', 4);
+    const many = await p.evaluate(() => {
+      const g = guitarrero, cv = document.querySelector('#jogo'), did = new Set(), k = Math.min(innerWidth / 640, innerHeight / 360), list = window.slides = g.play.notes.filter(n => n.to);
+      const ev = (t, id, x) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: 325, bubbles: true, cancelable: true })), at = n => innerWidth / 2 + (Math.log2(n.mask) - 1.5) * 66 * k;
+      const f = () => {
+        if (g.screen !== 'jogo') return;
+        g.play.rock = 500;                                  // só os slides são tocados: a fogueira não pode apagar
+        list.forEach((n, i) => {
+          if (did.has(i) || g.now() < n.ms - 10) return;
+          did.add(i);
+          const id = 80 + i, x0 = at(n), x1 = at(n.to);
+          ev('pointerdown', id, x0);
+          const go = () => { const q = Math.min(1, Math.max(0, (g.now() - n.ms) / (n.to.ms - n.ms))); if (i !== 1) ev('pointermove', id, x0 + (x1 - x0) * q); if (g.now() < n.to.ms + 150) requestAnimationFrame(go); else ev('pointerup', id, x0); };
+          requestAnimationFrame(go);
+        });
+        requestAnimationFrame(f);
+      };
+      f();
+      return list.length;
+    });
+    assert(many >= 3, `slides da música: ${many}`);
+    await p.waitForFunction(() => slides[0].ms - guitarrero.now() < 350, null, { timeout: 60000, polling: 5 }); await shot(p, 'slide-vem');
+    await p.waitForFunction(() => guitarrero.play.glide && guitarrero.now() > slides[0].ms + 150, null, { polling: 5 });
+    assert.match(await p.evaluate(() => guitarrero.saying), /arraste até o anel/); await shot(p, 'slide');
+    await p.waitForFunction(() => slides[2].to.st, null, { timeout: 60000 });
+    assert.deepStrictEqual(await p.evaluate(() => slides.slice(0, 3).map(n => [n.st, n.to.st])), [[1, 1], [1, 2], [1, 1]], 'arrastar vale, e ficar parado perde só a chegada');
+    return [p, 'arrastar até o vizinho vale sem apertar de novo; parado, perde só a chegada'];
+  },
   async dupla() {                                           // duas janelas na mesma sala, com queda de conexão no meio
     const [a, b] = await Promise.all([open('?auto'), open('?auto')]);
     await together(a, b, 'dupla', 'Frevo do Saci');

@@ -6,9 +6,9 @@ APK=${1:-dist/guitarrero.apk}; OUT=${2:-build/shots/android-aparelho}; P=br.guit
 mkdir -p "$OUT"
 ok() { echo "  ok   $*"; }
 no() { echo "  FALHOU $*"; bad=1; }
-log() { adb logcat -d -v raw -s Guitarrero:I | tr -d '\r' | awk -v m="${MARCA:-.}" '$0 ~ m { on = 1 } on'; }      # só depois da marca: no Android 5 o -c nem sempre limpa
+log() { timeout 20 adb logcat -d -v raw -s Guitarrero:I | tr -d '\r' | awk -v m="${MARCA:-.}" '$0 ~ m { on = 1 } on'; }      # só depois da marca: no Android 5 o -c nem sempre limpa
 espera() { for _ in $(seq "$2"); do log | grep -qE "$1" && return 0; sleep 1; done; return 1; }
-foto() { adb exec-out screencap -p >"$OUT/$1.png"; }
+foto() { timeout 30 adb exec-out screencap -p >"$OUT/$1.png"; }
 echo "Android $(adb shell getprop ro.build.version.sdk | tr -d '\r'), tela $(adb shell wm size | tail -1 | tr -d '\r')"
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 adb uninstall $P >/dev/null 2>&1

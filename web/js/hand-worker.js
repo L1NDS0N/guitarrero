@@ -4,16 +4,21 @@ let mark = null;
 // O motor conta o que faz pelo canal de erros; só o que é erro continua nele
 const cry = console.error;
 console.error = (...a) => (/^(INFO|WARNING|[IW]\d{4} )|^\s*$|Graph (successfully|finished)|OpenGL error checking/.test(String(a[0])) ? console.debug : cry)(...a);
+/** Sem placa de vídeo de verdade, o caminho da GPU é o processador fazendo as contas dela: lento a ponto de travar o aparelho. */
+function plain() {
+  const g = new OffscreenCanvas(1, 1).getContext('webgl2'), x = g?.getExtension('WEBGL_debug_renderer_info');
+  return !g || /swiftshader|llvmpipe|software|basic render/i.test(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER));
+}
 async function open({ bundle, loader, wasm, model }, image) {
   const { HandLandmarker } = await import(bundle), bytes = new Uint8Array(model), files = { wasmLoaderPath: loader, wasmBinaryPath: wasm };
   let best = 1e9;
-  for (const delegate of ['GPU', 'CPU']) {                   // qual é mais rápido muda de aparelho para aparelho: mede os dois
+  for (const delegate of plain() ? ['CPU'] : ['GPU', 'CPU']) {                   // qual é mais rápido muda de aparelho para aparelho: mede os dois
     let m = null;
     try {
       m = await HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: bytes.slice(), delegate }, runningMode: 'VIDEO', numHands: 2, canvas: new OffscreenCanvas(1, 1) });
-      const took = [];
-      for (let i = 0; i < 7; i++) { const t = performance.now(); m.detectForVideo(image, i + 1); took.push(performance.now() - t); }      // os primeiros montam os programas da placa
-      const ms = took.slice(3).sort((a, b) => a - b)[2];
+      const took = [], end = performance.now() + 2000;     // placa muito lenta: não insiste
+      for (let i = 0; i < 7 && (i < 2 || performance.now() < end); i++) { const t = performance.now(); m.detectForVideo(image, i + 1); took.push(performance.now() - t); }      // os primeiros montam os programas da placa
+      const last = took.slice(-4).sort((a, b) => a - b), ms = last[last.length >> 1];
       if (ms < best) { mark?.close(); mark = m; best = ms; } else m.close();
       if (best < 14) break;
     } catch (e) { m?.close(); console.warn(`mão, ${delegate}: ${e.message ?? e}`); }

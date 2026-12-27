@@ -3,7 +3,7 @@
 import { RATE } from './transcribe.js';
 
 /** Quanto o instrumento sobe na partida, e com o fogo azul aceso. Mudou aqui, mude em Lift.java. */
-export const PLAY = 0.10, BLUE = 0.25;
+export const PLAY = 0.25, BLUE = 0.60;
 const BITS = 48000, FULL = 48000;                           // Opus: bits por segundo e taxa em que ele trabalha
 
 /* ------------------------------------------------ soma */

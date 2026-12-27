@@ -2106,7 +2106,7 @@ const cases = {
     p.errors = p.errors.filter(e => !/ERR_FAILED/.test(e));
     return [p, `guitarra ${guitar.n}, baixo ${bass.n}; faixas em Opus de ${lifts.all.map(l => Math.round(l[2] / 1000)).join(' e ')} KB, a ${lifts.all.map(l => (l[3] * 1000).toFixed(2)).join(' e ')} ms da gravação; troca, faz depois, guarda e aguenta sem internet`];
   },
-  async 'mais alto'() {                                      // o som que sai de verdade: 10% da faixa, 25% no fogo azul, na mesma amostra que a música, com a faixa em Opus e em ADPCM
+  async 'mais alto'() {                                      // o som que sai de verdade: 25% da faixa, 60% no fogo azul, na mesma amostra que a música, com a faixa em Opus e em ADPCM
     const p = await open(''), got = await p.evaluate(async () => {
       const RATE = 22050, SECONDS = 8, L = await import('/js/lift.js');
       let seed = 9, turn = 0;
@@ -2145,17 +2145,17 @@ const cases = {
         const y = await render(own, quiet, 0), late = await render(own, quiet, 1500);
         out[how] = { type: own?.blob.type, size: own?.blob.size, lag: own?.lag * 1000, play: share(y, 0.3, 3.4, 0), blue: share(y, 4.6, 6.9, 0), late: share(late, 0.3, 3.4, 1500) };
       }
-      const own = await L.keep(stem, song), a = await render(null, song, 0), b = await render(own, song, 0);      // com a música junto: a de sempre, mais a faixa
+      const own = await L.keep(stem, song), low = song.map(v => v * 0.6), a = await render(null, low, 0), b = await render(own, low, 0);      // com a música junto, e folga para ela não descer: a de sempre, mais a faixa
       out.sum = share(b.map((v, i) => v - a[i]), 0.3, 3.4, 0);
       const loud = song.map(v => Math.max(-1, Math.min(1, v * 6))), c = await render({ ...own, lag: own.lag }, loud, 0);
       out.top = c.subarray(0, 44100 * 3).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
       out.wrong = await L.keep(other, stem);
-      const bad = await render({ blob: new Blob(['nada'], { type: 'audio/ogg' }), lag: 0 }, song, 0); out.bad = bad.every((v, i) => i > 44100 * 3 || Math.abs(v - a[i]) < 1e-6);
+      const bad = await render({ blob: new Blob(['nada'], { type: 'audio/ogg' }), lag: 0 }, low, 0); out.bad = bad.every((v, i) => i > 44100 * 3 || Math.abs(v - a[i]) < 1e-6);
       return out;
     }), near = (a, b, e) => Math.abs(a - b) < e, said = JSON.stringify(got);
     assert(got.opus.type === 'audio/ogg' && got.adpcm.type === 'audio/x-adpcm' && got.opus.size < 60000, said);
-    for (const k of ['opus', 'adpcm']) assert(near(got[k].play, 0.1, 0.012) && near(got[k].late, 0.1, 0.012) && near(got[k].blue, 0.25, 0.012), `${k}: ${said}`);
-    assert(near(got.sum, 0.1, 0.012) && got.top > 0.9 && got.top <= 1.0001 && got.wrong === null && got.bad, said);
+    for (const k of ['opus', 'adpcm']) assert(near(got[k].play, 0.25, 0.012) && near(got[k].late, 0.25, 0.012) && near(got[k].blue, 0.6, 0.012), `${k}: ${said}`);
+    assert(near(got.sum, 0.25, 0.012) && got.top > 0.9 && got.top <= 1.0001 && got.wrong === null && got.bad, said);
     return [p, `Opus: ${(got.opus.play * 100).toFixed(1)}% e ${(got.opus.blue * 100).toFixed(1)}%, desvio de ${got.opus.lag.toFixed(2)} ms, ${Math.round(got.opus.size / 1000)} KB em 8 s; ADPCM: ${(got.adpcm.play * 100).toFixed(1)}% e ${(got.adpcm.blue * 100).toFixed(1)}%; no teto não estoura`];
   },
   async 'editor de notas'() {                               // música em branco, editada só com o dedo a 640x360, testada, salva, tocada e no disco de PS1
@@ -2573,7 +2573,7 @@ const cases = {
     assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 6, 1, true]);
     // A cópia não leva a faixa separada: o botão a refaz, sem tocar em mais nada
     const plain = JSON.parse(await kept());
-    assert.match(await notas.textContent(), /10%, e 25% com o fogo azul/);
+    assert.match(await notas.textContent(), /25%, e 60% com o fogo azul/);
     await shot(p, 'mais-alto-pergunta');
     await press('Deixar a guitarra mais alta: Coco'); await told('na partida você ouve a guitarra mais alta');
     const high = JSON.parse(await kept());

@@ -16,7 +16,8 @@ final class Board {
     private long msgAt = -9999;
     private int beat;
     /** Placar da outra pessoa da sala. */
-    static final class Mate { String name = "", pic = ""; boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = ""; }
+    static final class Mate { String name = "", pic = ""; boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = "";
+        Mate[] crowd; int you, how; }                       // crowd: sala com mais de duas pessoas, todas, na ordem do servidor; how: 0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu
     Boolean talk;                                           // botão de falar: null some; true, falando
     static final int TALK_X = 167, TALK_Y = 77, MASK_Y = 123;            // a contar da direita, ao lado do trapézio; embaixo, o filtro da voz
     String mask = "";                                       // rosto do filtro de agora
@@ -74,15 +75,16 @@ final class Board {
         a.quad(cx + x0 / za, yAt(za), cx + x1 / za, yAt(za), cx + x1 / zb, yAt(zb), cx + x0 / zb, yAt(zb), color);
     }
 
-    /** Seta de arrastar: dir 1 para o meio, 2 para cima (Thumbs). */
-    private static String head(int dir, int side) { return dir == Thumbs.UP ? "ARROW_U" : side == 1 ? "ARROW_L" : "ARROW_R"; }
+    /** Seta de arrastar, na direção de Thumbs: a de cima e a de baixo são o mesmo desenho, virado. */
+    private static String head(int dir, int side) { return Thumbs.dy(dir) != 0 ? "ARROW_U" : Thumbs.dx(dir, side) < 0 ? "ARROW_L" : "ARROW_R"; }
     private void arrow(float x, float y, float r, int dir, int side, float al) {
-        if (dir == Thumbs.UP) a.turn("ARROW_U", x, y, r * 2, r, -90, 0, (int) (255 * al)); else a.spr(head(dir, side), x - r, y - r / 2, r * 2, r, (int) (255 * al));
+        int vy = Thumbs.dy(dir);
+        if (vy != 0) a.turn("ARROW_U", x, y, r * 2, r, vy * 90, 0, (int) (255 * al)); else a.spr(head(dir, side), x - r, y - r / 2, r * 2, r, (int) (255 * al));
     }
     /** Seta com a luz da fogueira em volta, fazendo o gesto. near: já dá para ver faísca e fumaça. */
     private void point(float x, float y, float r, int dir, int side, double now, boolean blue, boolean still, boolean near, float al) {
-        boolean up = dir == Thumbs.UP;
-        ember.aim(up ? "HALO_U" : "HALO_R", x, y, r, up ? 0 : side == 1 ? -1 : 1, up ? -1 : 0, now, blue, still, near, al);
+        int vx = Thumbs.dx(dir, side), vy = Thumbs.dy(dir);
+        ember.aim(vy != 0 ? "HALO_U" : "HALO_R", x, y, r, vx, vy, now, blue, still, near, al);
         arrow(x + ember.ox, y + ember.oy, r, dir, side, al);
     }
     /** Pino em pé na mesa: (x, y) é o centro da base. */
@@ -92,7 +94,7 @@ final class Board {
     /** Uma das setas em fila, correndo para onde o dedo deve ir. */
     private void row(float x, float y, float r, float far, int dir, int s, double phase, boolean blue) {
         float k = (float) (phase - Math.floor(phase));
-        point(x + (dir == Thumbs.UP ? 0 : (s == 1 ? -1 : 1) * k * far), y - (dir == Thumbs.UP ? k * far : 0), r, dir, s, 0, blue, true, false, Math.min(1, 1.7f * (float) Math.sin(Math.PI * k)));
+        point(x + Thumbs.dx(dir, s) * k * far, y + Thumbs.dy(dir) * k * far, r, dir, s, 0, blue, true, false, Math.min(1, 1.7f * (float) Math.sin(Math.PI * k)));
     }
 
     /** Pinos arrastados: o que valeu sai na direção da seta, com rastro; o que escapou tomba, e a seta se parte. */
@@ -101,7 +103,8 @@ final class Board {
         for (Rules.Gone g : p.gone) {
             int s = Thumbs.side(g.l, n);
             float k = (float) (now - g.t) / (g.ok ? 480 : 640), x = cx + (g.l - (n - 1) / 2f) * lw;
-            float vx = g.dir == Thumbs.UP ? 0 : s == 1 ? -1 : 1, vy = g.dir == Thumbs.UP ? -1 : -0.16f;
+            int tall = Thumbs.dy(g.dir);
+            float vx = Thumbs.dx(g.dir, s), vy = tall != 0 ? tall : -0.16f;
             if (k < 0 || k >= 1) continue;
             if (g.ok) {
                 float d = go(k);
@@ -119,7 +122,7 @@ final class Board {
                 float al = (float) Math.pow(1 - k, 0.8);
                 for (int j = 0; j < 5; j++) { float q = j * 1.9f + g.l; a.circle(x + (float) Math.cos(q) * (14 + 30 * k), SY - 8 - k * 26 + (float) Math.sin(q) * 10, 8 + 14 * k, Art.alpha(0x80748a, al * 0.16f)); }      // poeira
                 a.turn("TARGET" + pick[g.l], x - vx * 26 * k, SY - 12 + 74 * k * k, w * 0.94f, w * 0.7f, (vx == 0 ? 1 : vx) * -86 * k, 0, (int) (255 * al));
-                for (int h = -1; h < 2; h += 2) a.turn(head(g.dir, s), x + (vy == -1 ? 0 : h * 8) + h * 22 * k, SY - 34 - (vy == -1 ? h * 8 : 0) - 26 * k + 96 * k * k, w * 0.62f, w * 0.31f, (vy == -1 ? -90 : 0) + h * 109 * k, h, (int) (255 * al));
+                for (int h = -1; h < 2; h += 2) a.turn(head(g.dir, s), x + (tall != 0 ? 0 : h * 8) + h * 22 * k, SY - 34 - (tall != 0 ? h * 8 : 0) - 26 * k + 96 * k * k, w * 0.62f, w * 0.31f, tall * 90 + h * 109 * k, h, (int) (255 * al));
             }
         }
     }
@@ -136,11 +139,86 @@ final class Board {
         a.quad(cx + s * x0 / za, yAt(za) - RAIL_H / za, cx + s * x1 / za, yAt(za) - RAIL_H / za, cx + s * x1 / zb, yAt(zb) - RAIL_H / zb, cx + s * x0 / zb, yAt(zb) - RAIL_H / zb, color);
     }
 
+    private static int mix(int p, int q, float k) {
+        int c = 0;
+        for (int s = 0; s < 24; s += 8) c |= Math.round((p >> s & 255) * (1 - k) + (q >> s & 255) * k) << s;
+        return c;
+    }
+    private static float glideAt(Rules.Note b, double t) { return (float) Thumbs.bend((t - b.from.ms) / (b.ms - b.from.ms)); }
+    /** Anel da chegada do slide: um aro escuro, a cor e um fio de luz. flat: quanto ele deita. */
+    private void hoop(float x, float y, float r, float flat, float k, int col, float al) {
+        a.c.save(); a.c.translate(x, y); a.c.scale(1, flat);
+        a.ring(0, 0, r, 9 * k, Art.alpha(0x10080a, al * 0.85f)); a.ring(0, 0, r, 5.5f * k, Art.alpha(col, al)); a.ring(0, 0, r, 1.5f * k, Art.alpha(0xffffff, al * 0.8f));
+        a.c.restore();
+    }
+    /** Slide: a fita larga que sai do pino, atravessa para o trilho vizinho e acaba num anel, sem pino novo. b: a chegada; c0 e c1: as duas cores. */
+    private void glide(Rules.Note b, double now, double appr, int n, int lw, float zNear, float zFar, int c0, int c1, boolean blue) {
+        Rules.Note o = b.from;
+        boolean on = o.st == 1 && !b.cut, cut = b.cut || b.st == 2;
+        float x0 = (Thumbs.lane(o) - (n - 1) / 2f) * lw, x1 = (Thumbs.lane(b) - (n - 1) / 2f) * lw;
+        double t0 = Math.max(o.ms, on ? now : now + (zNear - 1) / DEPTH * appr), t1 = Math.min(b.ms, now + appr);
+        float al = Math.min(1, (zFar - zAt((t0 - now) / appr)) * 1.6f), dim = cut ? 0.35f : 1;
+        float[] r = {17, 11, 8.6f, 2.4f};
+        if (t1 > t0) {
+            for (int k = on ? 0 : 1; k < 4; k++) for (int i = 0; i < 20; i++) {
+                double ta = t0 + (t1 - t0) * i / 20, tb = t0 + (t1 - t0) * (i + 1) / 20;
+                float qa = glideAt(b, ta), qb = glideAt(b, tb), za = zAt((ta - now) / appr), zb = zAt((tb - now) / appr), dx = k == 3 ? -2 : 0, xa = x0 + (x1 - x0) * qa + dx, xb = x0 + (x1 - x0) * qb + dx;
+                int col = cut ? 0x5a5458 : mix(c0, c1, (qa + qb) / 2);
+                a.quad(cx + (xa - r[k]) / za, yAt(za), cx + (xa + r[k]) / za, yAt(za), cx + (xb + r[k]) / zb, yAt(zb), cx + (xb - r[k]) / zb, yAt(zb),
+                    k == 0 ? Art.alpha(col, 0.3f) : k == 1 ? Art.alpha(0x10080a, al * dim * 0.8f) : k == 2 ? Art.alpha(col, al * dim) : Art.alpha(0xffffff, al * dim * 0.62f));
+            }
+            for (int j = 0; j < 3 && !cut; j++) {           // brasas correndo pela fita, para onde o dedo deve ir
+                double f = now / 620 + j / 3.0, k = still ? (j + 1) / 4.0 : f - Math.floor(f), t = o.ms + (b.ms - o.ms) * k;
+                if (t < t0 || t > t1) continue;
+                float z = zAt((t - now) / appr), x = cx + (x0 + (x1 - x0) * glideAt(b, t)) / z, q = 11 / z, l = al * (float) Math.sin(Math.PI * k);
+                a.glow(x, yAt(z), q * 1.5f, blue ? 0x5abeff : 0xffbe5a, 0.9f * l); a.light("SPARK", x - q, yAt(z) - q, q * 2, q * 2, l);
+            }
+        }
+        float z = Math.max(on ? 1 : zNear, zAt((b.ms - now) / appr));      // o anel da chegada; com o slide na mão, ele espera na linha
+        if (z <= zFar && b.st != 1) {
+            if (b.sus > 0 && z < zFar) ribbon(x1, z, Math.min(zFar, zAt((b.ms + b.sus - now) / appr)), cut ? 0x5a5458 : c1, 0.9f);
+            hoop(cx + x1 / z, yAt(z) - 3 / z, lw * 0.40f / z, 0.5f, 1 / z, cut ? 0x5a5458 : c1, Math.min(1, (zFar - z) * 1.6f) * dim);
+        }
+        if (on) ember.fire(cx + (b.got >= 0 ? x1 : x0 + (x1 - x0) * glideAt(b, now)), SY - 16, lw * 0.8f, now, blue, still, 1, 5);      // onde o dedo deve estar agora
+    }
+
+    /** Corda torcida, um claro e um escuro, com p de pontos x, y. */
+    private void rope(float[] p, float w, float al) {
+        int n = p.length / 2 - 1;
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < n; i++) a.line(p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3], (pass == 0 ? 9 : 6) * w + 0.6f, pass == 0 ? Art.alpha(0x10080a, 0.8f * al) : Art.alpha(i % 2 == 0 ? 0xb4702c : 0xffcf78, al));
+    }
+    /** Ligadas: a corda de cordel que une os dois pinos, um em cada mão, e a fita de quem fica segurado. No pull-off, a barra no fim da fita é a hora de soltar. b: a segunda nota. */
+    private void tie(Rules.Note b, double now, double appr, int n, int lw, float zNear, float zFar, int c0, int c1, boolean blue) {
+        Rules.Note o = b.from;
+        boolean on = o.st == 1 && !b.cut, cut = b.cut || b.st == 2, flat = b.tie == Thumbs.PULL;
+        float x0 = (Thumbs.source(b) - (n - 1) / 2f) * lw, x1 = (Thumbs.lane(b) - (n - 1) / 2f) * lw, end = zAt((b.ms - now) / appr), z0 = Math.max(on ? 1 : zNear, zAt((o.ms - now) / appr)), z1 = Math.min(zFar, end);
+        float dim = cut ? 0.35f : 1, al = Math.min(1, (zFar - z0) * 1.6f) * dim;
+        if (cut) c0 = c1 = 0x5a5458;
+        for (int k = 0; k < (flat ? 2 : 1) && z1 > z0; k++) {
+            float x = k == 0 ? x0 : x1;
+            if (on) trap(x - 17, x + 17, z0, z1, Art.alpha(k == 0 ? c0 : c1, 0.3f));
+            ribbon(x, z0, z1, k == 0 ? c0 : c1, al);
+        }
+        if (flat && end > zNear && end < zFar) {
+            float t = 0.05f * z1, r = lw * 0.44f;
+            if (b.sus > 0) ribbon(x1, z1, Math.min(zFar, zAt((b.ms + b.sus - now) / appr)), c1, 0.9f * dim);
+            trap(x0 - r - 2, x0 + r + 2, z1 - t * 0.6f, z1 + t * 1.6f, Art.alpha(0x10080a, 0.85f * dim)); trap(x0 - r, x0 + r, z1, z1 + t, Art.alpha(c0, dim)); trap(x0 - r, x0 + r, z1 + t * 0.3f, z1 + t * 0.6f, Art.alpha(0xffffff, 0.85f * dim));
+        }
+        if (!flat || !on) {
+            float[] p = new float[34];
+            for (int i = 0; i <= 16; i++) { float k = i / 16f, z = z0 + ((flat ? z0 : z1) - z0) * k; p[i * 2] = cx + (x0 + (x1 - x0) * k) / z; p[i * 2 + 1] = yAt(z) - (10 + (float) Math.sin(Math.PI * k) * (flat ? 16 : 30)) / z; }
+            rope(p, 1 / z0, al);
+        }
+        if (on) { ember.fire(cx + x0, SY - 16, lw * 0.7f, now, blue, still, 1, 4); if (flat) ember.fire(cx + x1, SY - 16, lw * 0.7f, now + 200, blue, still, 1, 4); }
+    }
+
+    /** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
+    static double ahead(int diff, float speed) { return Rules.APPROACH[diff] / speed; }
     void draw(Rules p, Library.Chart ch, double now, float speed) {
         int n = p.lanes, lw = WIDTH[idx(n)];
         int[] pick = PICK[idx(n)];
         float half = lw * n / 2f, zNear = (float) FAR / (H - HY), zFar = zAt(1);
-        double appr = Rules.APPROACH[p.diff] / speed;
+        double appr = ahead(p.diff, speed);
         scroll += Math.max(0, now - lastNow) / appr * 443;
         lastNow = now;
         chords = ch.chords;
@@ -184,23 +262,27 @@ final class Board {
             if (on && p.hold[l] == null) trap(mid - lw * 0.44f, mid + lw * 0.44f, 1, 2.1f, Art.alpha(COLOR[pick[l]], 0.22f));
             pin((on ? "TARGET_ON" : "TARGET") + pick[l], cx + mid, SY, w, 1);
             Rules.Note h = p.hold[l];
-            if (h == null) continue;
+            if (h == null || p.glide != null && h == p.glide.from) continue;
             float ze = Math.min(zFar, Math.max(1, zAt((h.ms + h.sus - now) / appr)));
             int rgb = tone >= 0 ? tone : p.spOn ? 0x6edcff : COLOR[pick[l]];
             if (strings) cords.held(now - p.cordAt[l], l / (n - 1.0), mid, rgb, ze);
             else trap(mid - 5.6f, mid + 5.6f, 1, ze, 0xff000000 | rgb);
         }
         int end = p.first;
-        while (end < p.notes.length && zAt((p.notes[end].ms - now) / appr) <= zFar) end++;
+        while (end < p.notes.length && zAt(((p.notes[end].from != null ? p.notes[end].from : p.notes[end]).ms - now) / appr) <= zFar) end++;
         for (int i = end - 1; i >= p.first; i--) {          // de trás para a frente
             Rules.Note o = p.notes[i];
             if (o.st == 1 || o.st == 3) continue;
+            if (o.tie > 0 && o.from.st != 2) { tie(o, now, appr, n, lw, zNear, zFar, p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.source(o)]], p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o)]], p.spOn); if (o.tie == Thumbs.PULL) continue; }
+            if (o.tie == 0 && o.from != null && o.from.st != 2) { glide(o, now, appr, n, lw, zNear, zFar, p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o.from)]], p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o)]], p.spOn); continue; }
             float z = zAt((o.ms - now) / appr), al = Math.min(1, (zFar - z) * 1.6f);
-            boolean dead = o.st == 2, hopo = (o.flags & Rules.HOPO) != 0, sp = (o.flags & Rules.SP) != 0;
+            if (z > zFar) continue;
+            boolean dead = o.st == 2, sp = (o.flags & Rules.SP) != 0;
             for (int l = 0; l < n; l++) if ((o.mask >> l & 1) != 0) {
+                boolean hopo = (o.flags & Rules.HOPO) != 0 || o.tie == Thumbs.HAMMER || o.to != null && o.to.tie == Thumbs.PULL && (o.to.mask >> l & 1) != 0;
                 float mid = (l - (n - 1) / 2f) * lw;
                 int col = dead ? 0x5a5458 : p.spOn ? 0x5ad2ff : COLOR[pick[l]];
-                if (o.sus > 0) {
+                if (o.sus > 0 && (dead || o.to == null)) {
                     float ze = Math.min(zFar, zAt((o.ms + o.sus - now) / appr)), za = Math.max(zNear, z);
                     if (ze > za) ribbon(mid, za, ze, col, 0.9f);
                 }
@@ -211,11 +293,12 @@ final class Board {
                 if (moon > 0) moonView.note(moon, x, y, w, now, col, p.spOn, al);
                 else pin(p.spOn ? hopo ? "HOPO_SP" : "GEM_SP" + pick[l] : (sp ? "STARGEM" : hopo ? "HOPO" : "GEM") + pick[l], x, y, w, dead ? 0.35f : al);
                 int s = Thumbs.side(l, n);
-                if (!dead && o.pull != null && o.pull[s] != 0) point(x, y - w * (o.pull[s] == Thumbs.UP ? 0.66f : 0.56f), w * 0.31f, o.pull[s], s, now, p.spOn, still, z < 3, al);
+                if (!dead && o.pull != null && o.pull[s] != 0) point(x, y - w * (Thumbs.dy(o.pull[s]) != 0 ? 0.66f : 0.56f), w * 0.31f, o.pull[s], s, now, p.spOn, still, z < 3, al);
             }
         }
         for (int l = 0; l < n; l++) {                       // na mão: arraste agora
-            int s = Thumbs.side(l, n), dir = p.armed == null || (p.armed.mask >> l & 1) == 0 ? 0 : p.armed.pull[s];
+            int s = Thumbs.side(l, n), dir = p.armed == null || p.armed.pull == null || (p.armed.mask >> l & 1) == 0 ? 0 : p.armed.pull[s];
+            if (p.armed != null && p.armed.moon > 0 && (p.armed.mask >> l & 1) != 0) ember.fire(cx + (l - (n - 1) / 2f) * lw, SY - 26, lw * PIN * 0.72f, now, p.spOn, still, 1, 4);      // a lua na mão
             if (dir == 0) continue;
             float x = cx + (l - (n - 1) / 2f) * lw, w = lw * PIN;
             pin(p.spOn ? "HOPO_SP" : "HOPO" + pick[l], x, SY - 5, w, 1);
@@ -288,9 +371,34 @@ final class Board {
             if (on) a.glow(b[0], b[1], r * 1.5f, COLOR[k], 0.5f);
             int s = Thumbs.side(l, p.lanes);
             Rules.Note o = p.armed;
-            for (int i = p.first; o == null && i < Math.min(p.notes.length, p.first + 3); i++) if (p.notes[i].pull != null && p.notes[i].st == 0 && p.notes[i].ms - now < 700) o = p.notes[i];
-            if (o != null && (o.mask >> l & 1) != 0 && o.pull[s] != 0) for (int j = 0; j < 2; j++) row(b[0], b[1], b[2] * 0.72f, b[2] * 0.7f, o.pull[s], s, now / 420 + j / 2.0, p.spOn);      // aqui e para lá
+            for (int i = p.first; o == null && i < Math.min(p.notes.length, p.first + 3); i++) if ((p.notes[i].pull != null || p.notes[i].moon > 0) && p.notes[i].st == 0 && p.notes[i].ms - now < 700) o = p.notes[i];
+            if (o != null && o.moon > 0 && (o.mask >> l & 1) != 0 && moons != null) moonView.around(moons, o, b[0], b[1], b[2], now, p.spOn);
+            if (o != null && o.pull != null && (o.mask >> l & 1) != 0 && o.pull[s] != 0) for (int j = 0; j < 2; j++) row(b[0], b[1], b[2] * 0.72f, b[2] * 0.7f, o.pull[s], s, now / 420 + j / 2.0, p.spOn);      // aqui e para lá
         }
+        Rules.Note g = p.glide;
+        for (int i = p.first; touch && g == null && i < Math.min(p.notes.length, p.first + 3); i++) if (p.notes[i].to != null && p.notes[i].st == 0 && p.notes[i].ms - now < 700) g = p.notes[i].to;
+        if (!touch || g == null) return;                    // slide: o caminho de um botão ao outro, com o anel na chegada
+        float[] b = pads[Thumbs.source(g)], e = pads[Thumbs.lane(g)];
+        int from = COLOR[PICK[idx(p.lanes)][Thumbs.source(g)]], to = COLOR[PICK[idx(p.lanes)][Thumbs.lane(g)]];
+        if (g.tie > 0) {                                    // ligada: o aro que fecha é a hora de bater; o que abre, a de soltar
+            double left = (g.ms - now) / (g.ms - g.from.ms);
+            boolean mine = p.glide == g, two = g.tie == Thumbs.PULL;
+            float k = (float) Math.min(1, Math.max(0, left));
+            if (mine && two) hoop(b[0], b[1], b[2] * (1.5f - 0.45f * k), 1, 1.2f, from, 0.35f + 0.65f * (1 - k));
+            else hoop(b[0], b[1], b[2] * 1.04f, 1, 1.2f, from, 1);
+            if (mine && !two) hoop(e[0], e[1], e[2] * (1.04f + 0.6f * k), 1, 1.2f, to, 1); else if (two) hoop(e[0], e[1], e[2] * 1.04f, 1, 1.2f, to, 1);
+            return;
+        }
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i <= 24; i++) {      // engorda no caminho: sai fina de baixo do dedo e chega larga
+            float k = i / 24f, r = (2.5f + 5.5f * k) + (pass == 0 ? 3 : 0);
+            a.circle(b[0] + (e[0] - b[0]) * k, b[1] + (e[1] - b[1]) * k, r, pass == 0 ? 0xff10080a : 0xff000000 | mix(from, to, k));
+        }
+        for (int j = 0; j < 3; j++) {
+            double f = now / 620 + j / 3.0;
+            float k = still ? (j + 1) / 4f : (float) (f - Math.floor(f)), x = b[0] + (e[0] - b[0]) * k, y = b[1] + (e[1] - b[1]) * k;
+            a.glow(x, y, 17, p.spOn ? 0x5abeff : 0xffbe5a, 0.9f * (float) Math.sin(Math.PI * k)); a.light("SPARK", x - 9, y - 9, 18, 18, (float) Math.sin(Math.PI * k));
+        }
+        hoop(e[0], e[1], e[2] * 1.04f, 1, 1.2f, to, 1);
     }
 
     private void words(Rules p, double now, long t) {

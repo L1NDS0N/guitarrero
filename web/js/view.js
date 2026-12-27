@@ -1,5 +1,5 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
-import { UP, sideOf } from './thumbs.js';
+import { UP, DOWN, HAMMER, PULL, bend, source, sideOf, toward } from './thumbs.js';
 import { spr, turn, strip, glow, W, H } from './art.js';
 import { drawWood, RAIL } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
@@ -25,7 +25,6 @@ export const saying = () => msg.text;
 
 let lyrics = [], lyrI = 0;
 export const setLyrics = l => { lyrics = l; lyrI = 0; };
-export const singing = now => !!lyrics[lyrI] && now >= lyrics[lyrI][0] && now < lyrics[lyrI][1];
 export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?? '';
 
 function drawLyrics(c, now) {                               // verso atual e, em tom suave, o próximo
@@ -65,13 +64,13 @@ function trap(c, x0, x1, za, zb, color) {                   // faixa deitada na 
   c.beginPath(); c.moveTo(...p(x0, za)); c.lineTo(...p(x1, za)); c.lineTo(...p(x1, zb)); c.lineTo(...p(x0, zb)); c.fill();
 }
 
-/** Seta de arrastar: dir 1 para o meio, 2 para cima (thumbs.js). */
-const HEAD = (dir, side) => dir === UP ? 'ARROW_U' : side ? 'ARROW_L' : 'ARROW_R';
-function arrow(c, x, y, r, dir, side) { if (dir === UP) turn(c, 'ARROW_U', x, y, r * 2, r, -Math.PI / 2); else spr(c, HEAD(dir, side), x - r, y - r / 2, r * 2, r); }
+/** Seta de arrastar, na direção de thumbs.js: a de cima e a de baixo são o mesmo desenho, virado. */
+const HEAD = ([vx, vy]) => vy ? 'ARROW_U' : vx < 0 ? 'ARROW_L' : 'ARROW_R';
+function arrow(c, x, y, r, v) { if (v[1]) turn(c, 'ARROW_U', x, y, r * 2, r, v[1] * Math.PI / 2); else spr(c, HEAD(v), x - r, y - r / 2, r * 2, r); }
 /** Seta com a luz da fogueira em volta, fazendo o gesto. near: já dá para ver faísca e fumaça. */
 function point(c, x, y, r, dir, side, now, o) {
-  const up = dir === UP, [ox, oy] = aim(c, x, y, r, up ? -Math.PI / 2 : side ? Math.PI : 0, now, { halo: up ? 'HALO_U' : 'HALO_R', still: shown.still, ...o });
-  arrow(c, x + ox, y + oy, r, dir, side);
+  const v = toward(dir, side), [ox, oy] = aim(c, x, y, r, Math.atan2(v[1], v[0]), now, { halo: v[1] ? 'HALO_U' : 'HALO_R', still: shown.still, ...o });
+  arrow(c, x + ox, y + oy, r, v);
 }
 /** Pino em pé na mesa: (x, y) é o centro da base. */
 const pin = (c, id, x, y, w) => spr(c, id, x - w / 2, y - w * 0.492, w, w * 0.75);
@@ -81,7 +80,7 @@ const PIN = 1.14;                                           // largura do desenh
 function drawGone(c, p, n, pick, w, now) {
   for (const g of p.gone) {
     const s = sideOf(g.l, n), x = laneX(g.l, n), id = `GEM${p.spOn ? '_SP' : ''}${pick[g.l]}`;
-    const k = (now - g.t) / (g.ok ? 480 : 640), vx = g.dir === UP ? 0 : s ? -1 : 1, vy = g.dir === UP ? -1 : -0.16;
+    const k = (now - g.t) / (g.ok ? 480 : 640), v = toward(g.dir, s), vx = v[0], vy = v[1] || -0.16;
     if (k < 0 || k >= 1) continue;
     if (g.ok) {
       const go = q => 190 * q * (0.45 + 0.55 * q), d = go(k);
@@ -93,14 +92,14 @@ function drawGone(c, p, n, pick, w, now) {
         const e = go(Math.max(0, k - j * 0.075)), z = w * (1 - 0.3 * k);
         c.globalAlpha = (1 - k) ** 1.3 * [1, 0.35, 0.16][j];
         pin(c, id, x + vx * e, SY - 6 + vy * e, z);
-        if (!j) arrow(c, x + vx * (e + 20), SY - 22 + vy * (e + 20), w * 0.31, g.dir, s);
+        if (!j) arrow(c, x + vx * (e + 20), SY - 22 + vy * (e + 20), w * 0.31, v);
       }
     } else {
       const fall = 74 * k * k, a = (1 - k) ** 0.8;
       for (let j = 0; j < 5; j++) { const q = j * 1.9 + g.l; glow(c, x + Math.cos(q) * (14 + 30 * k), SY - 8 - k * 26 + Math.sin(q) * 10, 14 + 20 * k, '128,116,138', a * 0.34); }      // poeira
       c.globalAlpha = a;
       turn(c, `TARGET${pick[g.l]}`, x - vx * 26 * k, SY - 12 + fall, w * 0.94, w * 0.7, (vx || 1) * -1.5 * k);
-      for (const h of [-1, 1]) turn(c, HEAD(g.dir, s), x + (g.dir === UP ? 0 : h * 8) + h * 22 * k, SY - 34 - (g.dir === UP ? h * 8 : 0) - 26 * k + 96 * k * k, w * 0.62, w * 0.31, (g.dir === UP ? -Math.PI / 2 : 0) + h * 1.9 * k, h);
+      for (const h of [-1, 1]) turn(c, HEAD(v), x + (v[1] ? 0 : h * 8) + h * 22 * k, SY - 34 - (v[1] ? h * 8 : 0) - 26 * k + 96 * k * k, w * 0.62, w * 0.31, v[1] * Math.PI / 2 + h * 1.9 * k, h);
     }
     c.globalAlpha = 1;
   }
@@ -113,9 +112,66 @@ function ribbon(c, x, za, zb, col, a) {
   trap(c, x - 1.6, x + 1.2, za, zb, `rgba(255,255,255,${a * 0.42})`);
 }
 
+/** Slide: a fita larga que sai do pino, atravessa para o trilho vizinho e acaba num anel, sem pino novo. b: a chegada; X: pista -> meio dela; cols: as duas cores. */
+const laneOf = n => 31 - Math.clz32(n.mask), mix = (p, q, k) => p.split(',').map((v, i) => Math.round(v * (1 - k) + q.split(',')[i] * k)).join();
+export const glideAt = (a, b, t) => bend((t - a.ms) / (b.ms - a.ms));
+function drawGlide(c, b, now, appr, X, zNear, zFar, cols, w, blue) {
+  const a = b.from, on = a.st === 1 && !b.cut, x0 = X(laneOf(a)), x1 = X(laneOf(b)), z = t => zAt((t - now) / appr), N = 20, pts = [];
+  const t0 = Math.max(a.ms, on ? now : now + (zNear - 1) / DEPTH * appr), t1 = Math.min(b.ms, now + appr), al = Math.min(1, (zFar - z(t0)) * 1.6);
+  if (t1 > t0) for (let i = 0; i <= N; i++) { const t = t0 + (t1 - t0) * i / N; pts.push([x0 + (x1 - x0) * glideAt(a, b, t), z(t)]); }
+  const at = (x, d) => [W / 2 + x / d, yAt(d)], cut = b.cut || b.st === 2;
+  if (pts.length > 1) {
+    const g = c.createLinearGradient(0, yAt(pts[0][1]), 0, yAt(pts.at(-1)[1])), k0 = glideAt(a, b, t0), k1 = glideAt(a, b, t1);
+    for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, cut ? '#5a5458' : `rgb(${mix(cols[0], cols[1], k0 + (k1 - k0) * i / 4)})`);
+    const band = (r, color, dx = 0) => { c.fillStyle = color; c.beginPath(); pts.forEach(([x, d], i) => c[i ? 'lineTo' : 'moveTo'](...at(x - r + dx, d))); for (let i = pts.length; i--;) c.lineTo(...at(pts[i][0] + r + dx, pts[i][1])); c.fill(); };
+    c.globalAlpha = al * (cut ? 0.35 : 1);
+    if (on) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.3; band(17, g); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    band(11, 'rgba(16,8,10,.8)'); band(8.6, g); band(2.4, 'rgba(255,255,255,.62)', -2);
+    if (!cut) for (let j = 0; j < 3; j++) {                  // brasas correndo pela fita, para onde o dedo deve ir
+      const k = shown.still ? (j + 1) / 4 : (now / 620 + j / 3) % 1, t = a.ms + (b.ms - a.ms) * k, d = z(t);
+      if (t < t0 || t > t1) continue;
+      const [x, y] = at(x0 + (x1 - x0) * glideAt(a, b, t), d), r = 11 / d;
+      c.globalCompositeOperation = 'lighter'; c.globalAlpha = al * Math.sin(Math.PI * k); glow(c, x, y, r * 1.5, blue ? '90,190,255' : '255,190,90', 0.9); spr(c, 'SPARK', x - r, y - r, r * 2, r * 2); c.globalCompositeOperation = 'source-over';
+    }
+  }
+  const d = Math.max(on ? 1 : zNear, z(b.ms));               // o anel da chegada; com o slide na mão, ele espera na linha
+  if (d <= zFar && b.st !== 1) {
+    const [x, y] = at(x1, d), r = w * 0.40 / d, ring = (q, width, color) => { c.strokeStyle = color; c.lineWidth = width / d; c.beginPath(); c.ellipse(x, y - 3 / d, r * q, r * q * 0.5, 0, 0, 2 * Math.PI); c.stroke(); };
+    if (b.sus && d < zFar) ribbon(c, x1, d, Math.min(zFar, z(b.ms + b.sus)), cut ? '90,84,88' : cols[1], 0.9);
+    c.globalAlpha = Math.min(1, (zFar - d) * 1.6) * (cut ? 0.35 : 1);
+    ring(1, 9, 'rgba(16,8,10,.85)'); ring(1, 5.5, cut ? '#5a5458' : `rgb(${cols[1]})`); ring(1, 1.5, 'rgba(255,255,255,.8)');
+  }
+  if (on) fire(c, W / 2 + (b.got ? x1 : x0 + (x1 - x0) * glideAt(a, b, now)), SY - 16, w * 0.8, now, { blue, still: shown.still, n: 5 });      // onde o dedo deve estar agora
+  c.globalAlpha = 1;
+}
+
+/** Ligadas: a corda de cordel que une os dois pinos, um em cada mão, e a fita de quem fica segurado. No pull-off, a barra no fim da fita é a hora de soltar. b: a segunda nota. */
+function drawTie(c, b, now, appr, X, zNear, zFar, col, lw, blue) {
+  const a = b.from, on = a.st === 1 && !b.cut, z = t => zAt((t - now) / appr), at = (x, d, up = 0) => [W / 2 + x / d, yAt(d) - up / d], dim = b.cut || b.st === 2 ? 0.35 : 1;
+  const l0 = source(b), l1 = laneOf(b), z0 = Math.max(on ? 1 : zNear, z(a.ms)), z1 = Math.min(zFar, z(b.ms)), al = Math.min(1, (zFar - z0) * 1.6) * dim, gray = '90,84,88';
+  for (const l of b.tie === PULL ? [l0, l1] : [l0]) if (z1 > z0) {
+    if (on) { c.globalCompositeOperation = 'lighter'; trap(c, X(l) - 17, X(l) + 17, z0, z1, `rgba(${col(l)},.3)`); c.globalCompositeOperation = 'source-over'; }
+    ribbon(c, X(l), z0, z1, dim < 1 ? gray : col(l), al);
+  }
+  if (b.tie === PULL && z(b.ms) > zNear && z1 < zFar) {
+    const t = 0.05 * z1, r = lw * 0.44;
+    if (b.sus) ribbon(c, X(l1), z1, Math.min(zFar, z(b.ms + b.sus)), dim < 1 ? gray : col(l1), 0.9 * dim);
+    trap(c, X(l0) - r - 2, X(l0) + r + 2, z1 - t * 0.6, z1 + t * 1.6, `rgba(16,8,10,${0.85 * dim})`); trap(c, X(l0) - r, X(l0) + r, z1, z1 + t, `rgba(${dim < 1 ? gray : col(l0)},${dim})`); trap(c, X(l0) - r, X(l0) + r, z1 + t * 0.3, z1 + t * 0.6, `rgba(255,255,255,${0.85 * dim})`);
+  }
+  const flat = b.tie === PULL, N = 16, p = Array.from({ length: N + 1 }, (_, i) => { const k = i / N; return at(X(l0) + (X(l1) - X(l0)) * k, z0 + ((flat ? z0 : z1) - z0) * k, 10 + Math.sin(Math.PI * k) * (flat ? 16 : 30)); });
+  if (!flat || !on) for (const [w, color, step] of [[9, 'rgba(16,8,10,.8)', 1], [6, '#ffcf78', 1], [6, '#b4702c', 2]]) {      // corda torcida: um claro, um escuro
+    c.globalAlpha = al; c.strokeStyle = color; c.lineWidth = w / z0 + 0.6; c.lineCap = 'round';
+    for (let i = 0; i < N; i += step) { c.beginPath(); c.moveTo(...p[i]); c.lineTo(...p[i + 1]); c.stroke(); }
+  }
+  c.lineCap = 'butt'; c.globalAlpha = 1;
+  if (on) for (const l of flat ? [l0, l1] : [l0]) fire(c, W / 2 + X(l), SY - 16, lw * 0.7, now + l * 200, { blue, still: shown.still, n: 4 });
+}
+
+/** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
+export const ahead = (diff, speed) => APPROACH[diff] / speed;
 export function drawBoard(c, p, chart, now, speed) {
   const tint = shown.tint ? boardColor(chords, now) : null;
-  const n = p.lanes, lw = LANE_W[n], half = lw * n / 2, appr = APPROACH[p.diff] / speed, pick = PICK[n];
+  const n = p.lanes, lw = LANE_W[n], half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
   const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
   scroll += Math.max(0, now - lastNow) / appr * 443;
   lastNow = now;
@@ -161,7 +217,7 @@ export function drawBoard(c, p, chart, now, speed) {
     pin(c, `${on ? 'TARGET_ON' : 'TARGET'}${pick[l]}`, x, SY, w);
   }
   p.hold.forEach((h, l) => {                                // rastro da nota segurada
-    if (!h) return;
+    if (!h || h === p.glide?.from) return;
     const ze = Math.min(zFar, Math.max(1, zAt(D(h.ms + h.sus))));
     const rgb = tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]);
     if (shown.strings) drawHeld(c, at, X(l), p.cord[l], now, l / (n - 1), rgb, ze);
@@ -169,39 +225,45 @@ export function drawBoard(c, p, chart, now, speed) {
   });
 
   let end = p.first;
-  while (end < p.notes.length && zAt(D(p.notes[end].ms)) <= zFar) end++;
+  while (end < p.notes.length && zAt(D((p.notes[end].from ?? p.notes[end]).ms)) <= zFar) end++;
   for (let i = end - 1; i >= p.first; i--) {                // de trás para a frente
     const o = p.notes[i], z = zAt(D(o.ms)), dead = o.st === 2, a = Math.min(1, (zFar - z) * 1.6);
     if (o.st === 1 || o.st === 3) continue;
+    const own = l => p.spOn ? '90,210,255' : COLOR[pick[l]];
+    if (o.tie && o.from.st !== 2) { drawTie(c, o, now, appr, X, zNear, zFar, own, lw, p.spOn); if (o.tie === PULL) continue; }
+    if (o.from && !o.tie && o.from.st !== 2) { drawGlide(c, o, now, appr, X, zNear, zFar, [own(laneOf(o.from)), own(laneOf(o))], lw, p.spOn); continue; }
+    if (z > zFar) continue;
     for (let l = 0; l < n; l++) if (o.mask >> l & 1) {
       const col = dead ? '90,84,88' : p.spOn ? '90,210,255' : COLOR[pick[l]];
-      if (o.sus) {
+      if (o.sus && !(o.to && !dead)) {
         const ze = Math.min(zFar, zAt(D(o.ms + o.sus))), za = Math.max(zNear, z);
         if (ze > za) ribbon(c, X(l), za, ze, col, 0.9);
       }
       if (z < zNear) continue;
       const w = lw * PIN / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);
-      const id = p.spOn ? (o.flags & HOPO ? 'HOPO_SP' : `GEM_SP${pick[l]}`) : (o.flags & SP ? 'STARGEM' : o.flags & HOPO ? 'HOPO' : 'GEM') + pick[l];
+      const tied = o.flags & HOPO || o.tie === HAMMER || o.to?.tie === PULL && o.to.mask >> l & 1;
+      const id = p.spOn ? (tied ? 'HOPO_SP' : `GEM_SP${pick[l]}`) : (o.flags & SP ? 'STARGEM' : tied ? 'HOPO' : 'GEM') + pick[l];
       c.globalAlpha = dead ? 0.35 : a;
       if (o.flags & SP && !dead) fire(c, x, y - w * 0.05, w * 0.8, now + i * 300, { blue: true, still: shown.still, n: 0, a: 0.8 });      // enche a garrafa: já vem com a chama azul
       const moon = !dead && moons?.notes === p.notes && moons.of(o);
       if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a); else pin(c, id, x, y, w);
       const dir = !dead && o.pull?.[sideOf(l, n)];
-      if (dir) point(c, x, y - w * (dir === UP ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
+      if (dir) point(c, x, y - w * (dir === UP || dir === DOWN ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
       c.globalAlpha = 1;
     }
   }
-  if (p.armed) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1 && p.armed.pull[sideOf(l, n)]) {       // na mão: arraste agora
-    const s = sideOf(l, n), dir = p.armed.pull[s], x = laneX(l, n), w = lw * PIN;
+  if (p.armed?.pull) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1 && p.armed.pull[sideOf(l, n)]) {       // na mão: arraste agora
+    const s = sideOf(l, n), dir = p.armed.pull[s], [vx, vy] = toward(dir, s), x = laneX(l, n), w = lw * PIN;
     pin(c, p.spOn ? 'HOPO_SP' : `HOPO${pick[l]}`, x, SY - 5, w);
     fire(c, x, SY - 26, w * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });
     for (let j = 0; j < 3; j++) {                           // três setas em fila, correndo para onde o dedo deve ir
       const k = ((now - p.armed.at) / 330 + j / 3) % 1;
       c.globalAlpha = Math.min(1, 1.7 * Math.sin(Math.PI * k));
-      point(c, x + (dir === UP ? 0 : (s ? -1 : 1) * k * 46), SY - 32 - (dir === UP ? k * 46 : 0), w * 0.33, dir, s, now, { blue: p.spOn, still: true });
+      point(c, x + vx * k * 46, SY - 32 + vy * k * 46, w * 0.33, dir, s, now, { blue: p.spOn, still: true });
     }
     c.globalAlpha = 1;
   }
+  if (p.armed?.moon) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1) fire(c, laneX(l, n), SY - 26, lw * PIN * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });      // a lua na mão
   if (p.susto) {                                            // o Lobisomem atravessa a esteira
     c.globalAlpha = Math.min(0.75, p.susto / 900);
     spr(c, `LOBO${(now / 160 | 0) & 1}`, W / 2 - 70 + Math.sin(now / 420) * 70, 96, 140, 170);

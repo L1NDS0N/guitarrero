@@ -103,6 +103,12 @@ O menu e o quintal são os do PS1, com os desenhos em alta: a turma é de mamule
 versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
 Barra de notas, letra, acordes, cor do acorde e cordas vibrando ligam e desligam em **Opções**, no menu ou na pausa.
 
+### Tocar com a mão
+Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções**, escolha **Tocar com a mão** e ligue a câmera.
+Encoste o polegar num dedo. Do meio da esteira para fora, o indicador, o médio e o anelar da mão esquerda tocam amarelo, vermelho e verde; os da direita, azul, laranja e, com seis cordas, roxo.
+Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. A mão é lida no próprio aparelho, pelo
+[MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixado na primeira vez (17 MB): a imagem não é gravada nem enviada.
+
 | No celular, com os dois polegares | Sala na mesma Wi-Fi |
 |---|---|
 | <img src="docs/celular.jpg" alt="Jogo no celular, com botões entalhados nas laterais"> | <img src="docs/sala-wifi.jpg" alt="Sala na Wi-Fi com duas pessoas, música, modo, trilhas e dificuldade"> |
@@ -238,13 +244,21 @@ Combinação de 3, 4 ou 5 notas vira **dois botões, um de cada lado, e uma seta
 |---|---|
 | 3 | Os dois botões e um polegar arrasta |
 | 4 | Os dois botões e os dois arrastam |
-| 5, no fecho | Os dois botões e os dois para cima |
+| 5, no fecho | Os dois botões e os dois arrastam, espelhados |
 
-**Só com os polegares** vem ligado e põe toda dupla de notas uma de cada lado. **Notas de arrastar**, desligado, traz setas de vez em
+No Difícil e no Expert a seta aponta para **o meio, para cima, para fora ou para baixo**, sem seguir sempre o mesmo desenho; a mesma música, porém, sai igual a cada vez, também para as duas pessoas de um duelo. No Fácil e no Médio, a combinação vai sempre para o meio.
+
+**Slide:** no Difícil e no Expert, uma fita larga às vezes passa de um trilho para o vizinho e acaba num anel. Aperte a primeira nota, segure e arraste o mesmo dedo até o outro botão, sem apertar de novo. Quem solta no meio perde a chegada.
+
+**Hammer-on e pull-off:** nos mesmos dois níveis, uma corda une duas notas, uma para cada polegar. No hammer-on, segure a primeira e bata na segunda. No pull-off, aperte as duas e solte a primeira quando a barra chegar: a outra soa sozinha. Quem solta antes perde a segunda.
+
+**Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas de arrastar**, desligado, traz setas de vez em
 quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
 
+Nesses dois níveis chegam também, com os polegares, a **meia-lua** e a **lua cheia**, no máximo uma por frase: aperte a nota e, sem soltar, passe o dedo em volta do botão, meia volta ou a volta inteira, para qualquer lado. Sem a volta, a nota se perde.
+
 Com um controle de **manche**, na web e no Android, chegam também a **meia-lua** e a **lua cheia**, uma no fim de cada frase: toque a nota e gire o manche meia volta ou a volta inteira, para qualquer lado.
-Valem o mesmo que as outras notas, com um brilho a mais; quem não gira só perde o brilho.
+Valem o mesmo que as outras notas, com um brilho a mais; no manche, quem não gira só perde o brilho.
 
 ### Vibração e luzes: também para jogar sem ouvir
 

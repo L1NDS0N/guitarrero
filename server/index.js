@@ -61,7 +61,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       case 'create': case 'join': {
         const name = cleanName(m.name), pic = cleanPic(m.pic);
         if (name.length < 2) return conn.err('nome', 'O nome precisa ter de 2 a 20 letras.');
-        const v = Number.isInteger(m.v) && m.v > 0 ? m.v : 1;         // 2: sabe de 3 trilhas e da lista de salas
+        const v = Number.isInteger(m.v) && m.v > 0 ? m.v : 1;         // 2: sabe de 3 trilhas e da lista de salas; 3: de sala com mais de duas pessoas
         rooms.leave(conn);
         return m.t === 'create' ? rooms.create(conn, name, pic, v, m.open === true) : m.id !== undefined ? rooms.meet(conn, name, pic, v, m.id) : rooms.join(conn, name, m.room, m.key, pic, v);
       }

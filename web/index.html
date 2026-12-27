@@ -51,7 +51,8 @@
       </div>
     </div>
   </section>
-  <div class="quadro retrato"><img src="assets/turma.webp" width="620" height="806" alt="A turma toda em volta da fogueira: o cantor de violão, sanfona, zabumba, triângulo, baixo, a cantora, a vó, o menino, o Saci e o Lobisomem."></div>
+  <div class="quadro retrato"><img src="assets/turma.webp" width="620" height="806" alt="A turma toda em volta da fogueira: o cantor de violão, sanfona, zabumba, triângulo, baixo, a cantora, a vó, o menino, o Saci e o Lobisomem.">
+    <button type="button" id="com-mao" class="abrir-mao" data-in="musicas" hidden></button></div>
   <footer data-in="menu" hidden><span class="tecla">Enter: entrar</span><span class="tecla">Setas: escolher</span><button type="button" id="abrir-rom" aria-haspopup="dialog">Baixar para PS1 e Android</button></footer>
   <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
@@ -65,11 +66,12 @@
   <h2 id="carga-nome"></h2>
   <progress id="carga" max="1" value="0" aria-label="Baixando a música"></progress>
   <p id="carga-erro" role="alert" hidden></p>
-  <button type="button" id="cancelar" data-foco>Voltar</button>
+  <div class="botoes"><button type="button" id="cancelar" data-foco>Voltar</button><button type="button" id="sem-mao" hidden>Tocar sem a mão</button></div>
 </section>
 
 <section class="papel cartaz" data-in="pausa" hidden>
   <h2 id="pausa-frase" class="frase"></h2>
+  <p id="pausa-parte"></p>
   <h3>Velocidade da esteira</h3><div class="opcoes op-speed" role="group" aria-label="Velocidade da esteira"></div>
   <button type="button" class="abrir-opcoes" aria-haspopup="dialog">Opções</button>
   <details id="acerto" hidden><summary>Acorde errado?</summary>
@@ -131,6 +133,8 @@
   <span id="sala-entrada-nome">Quem entra</span><div id="sala-entrada" class="opcoes" role="group" aria-labelledby="sala-entrada-nome"></div>
   <label for="sala-musica">Música</label><div class="opcoes" id="sala-qual"><select id="sala-musica"></select><button type="button" id="abrir-bloco" aria-haspopup="dialog">Bloco</button></div>
   <p id="sala-bloco" role="status"></p>
+  <progress id="sala-anda" max="100" aria-label="Envio da música" hidden></progress>
+  <span id="sala-quantos-nome">Pessoas</span><div id="sala-quantos" class="opcoes" role="group" aria-labelledby="sala-quantos-nome"></div>
   <span>Modo</span><div id="sala-modo" class="opcoes" role="group" aria-label="Modo"></div>
   <span>Trilhas</span><div id="sala-trilhas" class="opcoes" role="group" aria-label="Trilhas"></div>
   <span>Sua dificuldade</span><div id="sala-diff" class="opcoes" role="group" aria-label="Sua dificuldade"></div>
@@ -157,6 +161,13 @@
   </div>
   <p id="voz-aviso" role="status"></p>
   <button type="button" id="fechar-voz" class="principal">Pronto</button>
+</dialog>
+
+<dialog id="receber" class="papel" aria-labelledby="receber-titulo" aria-describedby="receber-texto">
+  <h2 id="receber-titulo"></h2>
+  <p id="receber-qual"></p>
+  <p id="receber-texto"></p>
+  <div class="botoes"><button type="button" id="receber-sim" class="principal">Receber</button><button type="button" id="receber-sempre">Sempre receber</button><button type="button" id="receber-nao">Agora não</button></div>
 </dialog>
 
 <dialog id="bloco" class="papel" aria-labelledby="bloco-titulo">
@@ -258,9 +269,15 @@
 <dialog id="opcoes" class="papel" aria-labelledby="opcoes-titulo">
   <h2 id="opcoes-titulo">Opções</h2>
   <div id="opcoes-lista"></div>
+  <button type="button" class="abrir-mao" aria-haspopup="dialog" hidden></button>
   <button type="button" id="abrir-nuvem" aria-haspopup="dialog" hidden></button>
   <button type="button" id="rever"></button>
   <button type="button" id="fechar-opcoes" class="principal">Pronto</button>
+</dialog>
+
+<dialog id="mao" class="papel" aria-labelledby="mao-titulo">
+  <h2 id="mao-titulo">Tocar com a mão</h2>
+  <div id="mao-tela"></div>
 </dialog>
 
 <dialog id="nuvem" class="papel" aria-labelledby="nuvem-titulo">

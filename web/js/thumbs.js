@@ -1,14 +1,37 @@
 // Notas para quem toca na tela. Dois polegares fazem dois botões: de três notas juntas em diante, o resto vira um arrastar.
 // Thumbs.java é igual, conferido por roteiro em tests/android_test.sh.
-export const IN = 1, UP = 2;                                // para o meio da tela e para cima; para fora não há espaço
-const FOUR = [[IN, IN], [UP, UP], [IN, UP], [UP, IN]];
+export const IN = 1, UP = 2, OUT = 3, DOWN = 4;            // para o meio da tela, para cima, para fora e para baixo
+const PAIRS = [[IN, IN], [UP, UP], [OUT, OUT], [DOWN, DOWN], [IN, UP], [UP, IN], [IN, OUT], [OUT, IN]];      // os dois polegares; 5 notas, só os quatro primeiros
+/** Para onde a seta vai na tela: [x, y]. */
+export const toward = (dir, side) => dir === UP ? [0, -1] : dir === DOWN ? [0, 1] : [(dir === IN) === (side === 0) ? 1 : -1, 0];
 export const sideOf = (lane, lanes) => lane < (lanes + 1 >> 1) ? 0 : 1;
 
-/** notes: { ms, sus, mask }. split: "Só com os polegares". easy: notas de arrastar no Fácil e no Médio.
+/** Saquinho: tira uma de cada até acabar, sem repetir a última quando dá. A semente vem das notas: a mesma música sorteia sempre igual, aqui e no Android. */
+function sack(seed, all) {
+  let x = seed || 1, last = null, bag = [];
+  return () => {
+    if (!bag.length) bag = [...all];
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    let k = (x >>> 8) % bag.length;
+    if (bag[k] === last) k = (k + 1) % bag.length;
+    return last = bag.splice(k, 1)[0];
+  };
+}
+/** Nota solta com tempo para arrastar: o polegar chega descansado e não volta logo a apertar. */
+function room(notes, i, s, lanes, diff, free) {
+  const n = notes[i], next = notes[i + 1]?.ms - n.ms;
+  if (diff < 2) return (!i || n.ms - notes[i - 1].ms >= 600) && !(next < 600);
+  if (n.ms - free < 250 || next < 200) return false;
+  for (let k = i + 1; k < notes.length && notes[k].ms - n.ms < 380; k++) if (notes[k].mask & notes[k].mask - 1 || sideOf(31 - Math.clz32(notes[k].mask), lanes) === s) return false;
+  return true;
+}
+
+/** notes: { ms, sus, mask }. split: "Só com os polegares", que no Difícil e no Expert traz seta também em nota solta. easy: notas de arrastar no Fácil e no Médio.
  *  Muda mask e sus e põe worth (quantas notas vale), pull ([esquerdo, direito]) e soft (não arrastar não custa nada). */
 export function thumbs(notes, lanes, diff, { split = false, easy = false } = {}) {
-  const left = lanes + 1 >> 1, end = [-1, -1], who = [null, null];
-  let turn = 0, last = -8000;
+  const left = lanes + 1 >> 1, end = [-1, -1], who = [null, null], seed = notes.reduce((h, n) => Math.imul(Math.imul(h ^ n.ms - notes[0].ms, 16777619) ^ n.mask, 16777619), diff * 8 + lanes);
+  const thumb = sack(seed, [0, 0, 1, 1]), way = sack(seed + 1, [IN, UP, OUT, DOWN]), alone = sack(seed + 2, [IN, UP, OUT, DOWN]), both = sack(seed + 3, PAIRS), five = sack(seed + 4, PAIRS.slice(0, 4));
+  let last = -8000;
   notes.forEach((n, i) => {
     const ls = [0, 1, 2, 3, 4, 5].filter(l => n.mask >> l & 1), many = ls.length > 2;
     let a = ls[0], b = ls[ls.length - 1];
@@ -25,10 +48,12 @@ export function thumbs(notes, lanes, diff, { split = false, easy = false } = {})
       n.mask = 1 << a | 1 << b;
     }
     if (many) {
-      n.pull = ls.length > 4 ? [UP, UP] : ls.length === 4 ? FOUR[turn % 4] : [0, 1].map(t => t !== turn % 2 ? 0 : diff > 2 && turn & 2 ? UP : IN);
-      turn++;
-    } else if (easy && diff < 2 && ls.length === 1 && !n.sus && n.ms - last >= 8000 && (!i || n.ms - notes[i - 1].ms >= 600) && (i + 1 === notes.length || notes[i + 1].ms - n.ms >= 600)) {
-      n.pull = [0, 1].map(t => t === sideOf(a, lanes) ? IN : 0);
+      const t = ls.length === 3 && thumb();
+      n.pull = ls.length > 3 ? diff < 2 ? PAIRS[0] : ls.length > 4 ? five() : both() : [0, 1].map(k => k !== t ? 0 : diff < 2 ? IN : way());
+      last = n.ms;
+    } else if ((diff < 2 ? easy : split) && ls.length === 1 && !n.sus && n.ms - last >= (diff < 2 ? 8000 : 5000) && room(notes, i, sideOf(a, lanes), lanes, diff, end[sideOf(a, lanes)])) {
+      const dir = alone();
+      n.pull = [0, 1].map(t => t === sideOf(a, lanes) ? dir : 0);
       n.soft = true;
       last = n.ms;
     }
@@ -36,10 +61,75 @@ export function thumbs(notes, lanes, diff, { split = false, easy = false } = {})
   });
   return notes;
 }
-/** Arrastar de um dedo nos últimos HOLD ms -> bits para Play.step; 0 se ainda não valeu. Na diagonal valem as duas direções. */
+/** Slide (#126): uma nota só, que muda de trilho. O dedo aperta a primeira, segura e vai arrastando até o botão vizinho, sem apertar de novo; a chegada é a nota seguinte da música, que passa para esse vizinho.
+ *  Depois de thumbs() e orbit(), só com os polegares, no Difícil e no Expert. Põe to na primeira e from na chegada, uma apontando para a outra. */
+export const GLIDE = [280, 1500], GLIDES = 3500;            // ms entre a saída e a chegada; ms entre dois slides
+/** Por onde o slide anda, de 0 (na saída) a 1 (na chegada): fica, atravessa e chega. k: quanto do tempo já foi. */
+export const bend = k => { const q = Math.min(1, Math.max(0, (k - 0.35) / 0.5)); return q * q * (3 - 2 * q); };
+const one = n => !(n.mask & n.mask - 1) && !(n.worth > 1) && !n.pull && !n.moon && !(n.flags & ~1), lane = n => 31 - Math.clz32(n.mask);
+const uses = (n, s, lanes) => [...Array(lanes).keys()].some(k => n.mask >> k & 1 && sideOf(k, lanes) === s);
+export function glides(notes, lanes) {
+  const side = n => sideOf(lane(n), lanes);
+  const rest = [-1e9, -1e9];
+  let last = -1e9, busy = -1e9;                              // até quando o polegar de cada lado está preso; fim do último slide; da última seta ou lua
+  notes.forEach((a, i) => {
+    const b = notes[i + 1], l = lane(a), s = side(a), free = a.ms - rest[s];
+    if (b && one(a) && one(b) && a.mask !== b.mask && free >= 200 && a.ms - last >= GLIDES && a.ms - busy >= 300 && b.ms - a.ms >= GLIDE[0] && b.ms - a.ms <= GLIDE[1] && a.ms + a.sus <= b.ms) {
+      const way = side(b) === s ? Math.sign(lane(b) - l) : s ? -1 : 1, to = [l + way, l - way].find(k => k >= 0 && k < lanes && sideOf(k, lanes) === s);
+      const next = notes.slice(i + 2, i + 40).find(n => uses(n, s, lanes)), after = notes[i + 2];
+      if (to !== undefined && !(next?.ms < b.ms + Math.max(250, b.sus + 100)) && !(after && (after.pull || after.moon) && after.ms < b.ms + 300)) { b.mask = 1 << to; a.to = b; b.from = a; last = b.ms; }
+    }
+    for (const t of [0, 1]) if (uses(a, t, lanes)) rest[t] = a.ms + a.sus;
+    if (a.pull || a.moon) busy = Math.max(a.ms, a.till ?? 0);
+  });
+  return notes;
+}
+/** Notas ligadas (#127), uma em cada mão. HAMMER: segura a primeira e bate na segunda, sem soltar. PULL: aperta as duas e solta a primeira, e a segunda soa sem aperto novo. Quando a música sobe é um; quando desce, o outro.
+ *  Depois de glides(): to e from são os mesmos, e tie, na segunda nota, diz qual é. No PULL a primeira nota ganha os dois botões, mas continua valendo uma. */
+/** Pista de onde a ligação sai: no PULL, a que se solta. */
+export const source = b => 31 - Math.clz32(b.from.mask & ~b.mask);
+export const HAMMER = 1, PULL = 2, TIE = [150, 460], TIES = 2500;      // ms entre as duas; ms entre uma ligada e outra
+export function ties(notes, lanes) {
+  const left = lanes + 1 >> 1, rest = [-1e9, -1e9], busy = n => n.pull || n.moon || n.to || n.from;
+  let last = -1e9, free = -1e9;                              // última ligada; último gesto de outro tipo
+  notes.forEach((a, i) => {
+    const b = notes[i + 1], gap = b?.ms - a.ms;
+    if (b && one(a) && one(b) && !busy(a) && !busy(b) && a.mask !== b.mask && gap >= TIE[0] && gap <= TIE[1] && a.ms + a.sus <= b.ms && a.ms - Math.max(...rest) >= 150 && a.ms - last >= TIES && a.ms - free >= 300) {
+      const s = sideOf(lane(a), lanes), next = notes.slice(i + 2, i + 40), up = b.mask > a.mask;
+      if (!(next[0]?.ms < b.ms + Math.max(180, b.sus + 100)) && !next.some(n => busy(n) && n.ms < b.ms + 300)) {
+        if (sideOf(lane(b), lanes) === s) b.mask = 1 << (s ? left - 1 : left);
+        a.to = b; b.from = a; b.tie = up ? HAMMER : PULL;
+        if (!up) a.mask |= b.mask;
+        last = b.ms;
+      }
+    }
+    for (const t of [0, 1]) if (uses(a, t, lanes)) rest[t] = a.ms + a.sus;
+    if (busy(a) && !a.to?.tie && !a.tie) free = Math.max(a.ms, a.till ?? 0);
+  });
+  return notes;
+}
+
+/** Arrastar de um dedo nos últimos HOLD ms -> bits para Play.step, quatro por lado (os das voltas vêm depois, do 8º em diante, dois por lado); 0 se ainda não valeu. Na diagonal valem as duas direções.
+ *  brink: [para fora, para baixo], o dedo chegou à beira da tela; ali não há mais para onde ir, e o caminho curto vale. */
 export const HOLD = 300;
-export function swipe(side, dx, dy) {
-  const across = side ? -dx : dx, up = -dy;
-  if (Math.hypot(dx, dy) < 30) return 0;
-  return ((across > 0 && across > Math.abs(up) * 0.6 ? IN : 0) | (up > 0 && up > Math.abs(across) * 0.6 ? UP : 0)) << side * 2;
+export function swipe(side, dx, dy, brink = [false, false]) {
+  const across = side ? -dx : dx, far = Math.hypot(dx, dy);
+  const go = (m, o, dir, short) => m > 0 && m > Math.abs(o) * 0.6 && far >= (short ? 12 : 30) ? 1 << dir - 1 : 0;
+  return (go(across, dy, IN) | go(-dy, across, UP) | go(-across, dy, OUT, brink[0]) | go(dy, across, DOWN, brink[1])) << side * 4;
+}
+/** A volta do dedo (luas no toque): soma o quanto o rumo dele virou, em radianos. Não importa onde fica o centro nem o tamanho da roda; ir e voltar não é girar.
+ *  TURNS: com folga, porque o polegar cobre o botão: 115 graus na meia-lua e 285 na inteira. */
+export const TURNS = [0, 2, 5];
+export class Curl {
+  constructor(x, y) { this.x = x; this.y = y; this.dir = null; this.sum = this.way = 0; }
+  add(x, y) {
+    const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy);
+    if (d < 7) return this.sum;                              // tremor do dedo não tem rumo
+    const a = Math.atan2(dy, dx), gap = a - (this.dir ?? a), t = gap - (gap > Math.PI ? 2 * Math.PI : gap < -Math.PI ? -2 * Math.PI : 0);
+    this.sum = Math.abs(t) < 2.2 ? this.sum + t : 0;
+    this.dir = a; this.x = x; this.y = y; this.way += d;
+    return this.sum;
+  }
+  /** Bits para Play.step: 1, meia volta; 2, a volta inteira. */
+  get did() { const s = Math.abs(this.sum); return (s >= TURNS[1] && this.way >= 45 ? 1 : 0) | (s >= TURNS[2] && this.way >= 90 ? 2 : 0); }
 }

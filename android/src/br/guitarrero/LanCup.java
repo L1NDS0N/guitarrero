@@ -57,7 +57,7 @@ final class LanCup {
     private boolean playing() { return phase.equals("jogando"); }
     private List<Match> last() { return rounds.get(rounds.size() - 1); }
 
-    byte[] beacon(int port) { return Lan.beacon(code, people.isEmpty() ? "" : people.get(boss()).name, port, Math.max(1, people.size()), open() ? "torneio" : "chave"); }
+    byte[] beacon(int port) { return Lan.beacon(code, people.isEmpty() ? "" : people.get(boss()).name, port, Math.max(1, people.size()), MAX, open() ? "torneio" : "chave"); }
 
     void enter(LanHost.Conn c, String name, String pic, String key) {
         Person old = null;

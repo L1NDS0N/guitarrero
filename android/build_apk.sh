@@ -30,8 +30,12 @@ python3 tools/pipeline/export_android.py "$B"
 
 # v1.2.3 -> 10203; fora de uma versão marcada, vale a última
 n=$(grep -oE '^v?[0-9]+\.[0-9]+\.[0-9]+' <<<"$VERSION" | tr -d v || true); IFS=. read -r a b c <<<"${n:-0.0.1}"
+cp -r android/res/. "$B/res"
 aapt2 compile --dir "$B/res" -o "$B/res.zip"
-aapt2 link -o "$B/base.apk" -I "$JAR" --manifest android/AndroidManifest.xml --java "$B/gen" -A "$B/assets" -0 ogg \
+M=$B/AndroidManifest.xml; cp android/AndroidManifest.xml "$M"
+api=$(basename "$(dirname "$JAR")" | sed -nE 's/^android-([0-9]+).*/\1/p')        # o tipo do serviço nasceu na API 29; sem ele, o Android 14 recusa o trabalho fora da tela
+[ "${api:-0}" -ge 29 ] || { sed -i 's/ android:foregroundServiceType="[^"]*"//' "$M"; echo "${GITHUB_ACTIONS:+::warning::}Plataforma ${api:-?}: APK sem o tipo do serviço, não serve para publicar"; }
+aapt2 link -o "$B/base.apk" -I "$JAR" --manifest "$M" --java "$B/gen" -A "$B/assets" -0 ogg \
   --min-sdk-version 21 --target-sdk-version 34 --version-code $((a * 10000 + b * 100 + c)) --version-name "${VERSION#v}" "$B/res.zip"
 javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR" -d "$B/stubs" $(find android/stubs -name "*.java")       # só para compilar: não vão no APK
 javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR:$B/stubs" -d "$B/classes" android/src/br/guitarrero/*.java "$B/gen/br/guitarrero/Cena.java"

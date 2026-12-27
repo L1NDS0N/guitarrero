@@ -49,7 +49,7 @@ final class Ember {
         double push = still ? 0 : push(now), go = push * r * 0.55, z = clamp((part(now / BEAT) - 0.2) / 0.7);
         ox = (float) (dx * go); oy = (float) (dy * go);
         if (near && !still && z > 0 && z < 1) puff(x - dx * r * (0.9 + 0.25 * z), y - dy * r * (0.9 + 0.25 * z) - r * 0.4 * z, r * (0.28 + 0.3 * z), al * 0.6 * Math.sin(Math.PI * z));
-        a.c.save(); a.c.translate((float) x + ox, (float) y + oy); a.c.rotate(dy < 0 ? -90 : dx < 0 ? 180 : 0);
+        a.c.save(); a.c.translate((float) x + ox, (float) y + oy); a.c.rotate(dy != 0 ? dy * 90 : dx < 0 ? 180 : 0);
         veil(halo + f, -r * 1.5, -r * 0.75, r * 3, r * 1.5, al * (still ? 1 : flicker(now)));
         a.c.restore();
         if (!near || still) return;

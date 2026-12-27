@@ -72,6 +72,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Yard.load(bytes(asset("cena.bin")), where);
             String server = new org.json.JSONObject(Library.text(asset("server.json"))).optString("url"), test = getIntent().getStringExtra("servidor");
             if (test != null && test.matches("http://(127\\.0\\.0\\.1|10\\.0\\.2\\.2):\\d+")) server = test;       // só servidor local, para testes
+            String files = getIntent().getStringExtra("arquivos");       // teste: o leitor de mãos deste commit, que ainda não está no site; a soma é conferida do mesmo jeito
+            if (files != null && files.matches("https://raw\\.githubusercontent\\.com/L1NDS0N/guitarrero/[0-9a-f]{40}/web/assets/")) Nets.sites = new String[] {files};
             game = new Game(art, new Library(this), sound, this, server, new Phrases(Library.text(asset("phrases.json"))));
         } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
         view = new SurfaceView(this);
@@ -92,7 +94,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             game.auto = i.getBooleanExtra("auto", false);
             game.open(i.getStringExtra("song"), i.getIntExtra("diff", 3) & 3, lanes(i.getIntExtra("lanes", 6)), 1);
         }
-        if (i.getBooleanExtra("reinstalar", false)) new Thread(() -> {      // teste: instala a si mesmo, com a confirmação do Android
+        if (b == null) visit(i);
+        if (i.getBooleanExtra("reinstalar", false)) new Thread(() -> {      // teste: instala a si mesmo, com a confirmação do Android; espera: dá tempo de sair do jogo
+            SystemClock.sleep(i.getIntExtra("espera", 0));
             File f = new File(getCacheDir(), "reinstalar.apk");
             try (InputStream in = new java.io.FileInputStream(getPackageCodePath()); java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(bytes(in)); }
             catch (IOException e) { Log.w(TAG, "ERRO " + e); return; }
@@ -117,8 +121,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Runnable midiOff;
     @Override protected void onStart() { super.onStart(); if (midi()) midiOff = DeviceMidi.start(this, game.midi); }
     @Override protected void onStop() { super.onStop(); if (midiOff != null) midiOff.run(); midiOff = null; }      // fora do jogo, o instrumento fica livre para os outros
-    @Override protected void onPause() { super.onPause(); if (micTo == null) game.pause(); sound.ambience(false); }
-    @Override protected void onDestroy() { super.onDestroy(); stopLoop(); game.close(); sound.release(); }
+    @Override protected void onPause() { super.onPause(); if (micTo == null) { game.pause(); game.hand.close(); } sound.ambience(false); Away.seen(this, false); }
+    @Override protected void onResume() {
+        super.onResume();
+        Away.seen(this, true);
+        Intent ask = Installed.ask;                         // a versão nova chegou com o jogo fora da tela
+        Installed.ask = null;
+        if (ask != null) startActivity(ask);
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); visit(i); }
+    /** Veio do toque numa notificação: abre na tela dela. */
+    private void visit(Intent i) { String to = i.getStringExtra(Away.TO); if (to != null && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) game.visit(to); }
+    @Override protected void onDestroy() { super.onDestroy(); stopLoop(); game.close(); Away.close(this); sound.release(); }
     @Override public void onWindowFocusChanged(boolean on) {
         super.onWindowFocusChanged(on);
         if (on) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -150,6 +164,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!a || !b) return;                               // muda de tamanho e volta aqui
         touchScale = s;
         padX = (sw - vw * s) / 2; padY = (sh - 360 * s) / 2;
+        if (page != null) page.place();
         final float ox = padX / s, oy = padY / s;
         running = true;
         loop = new Thread(() -> draw(gpu, ds, us, ox, oy, vw), "desenho");
@@ -201,6 +216,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         game.stage(gl);
         long from = SystemClock.elapsedRealtime() + 500;                             // os primeiros quadros são lentos em qualquer aparelho
         int seen = 0;
+        boolean plaza = false;
         long mark = SystemClock.elapsedRealtime(), busy = 0;
         int n = 0;
         while (running) {
@@ -225,10 +241,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 break;
             }
             long end = SystemClock.elapsedRealtime();
+            if (plaza && !game.plaza()) { from = end; seen = 0; }   // a medida recomeça quando a esteira aparece, e dá tempo de trocar antes das notas
+            plaza = game.plaza();
             if (gl != null && level < SHARP.length - 1 && end > from && ++seen > 0 && end - from >= 700) {
                 long fps = seen * 1000 / (end - from);
                 if (fps < 15) lighter(SHARP.length - 1);    // engasgando: não espera a medida completa, senão a música engasga junto
-                else if (end - from >= 1500 && fps < (level < 2 ? 40 : 25)) lighter(fps < 25 ? Math.max(2, level + 1) : level + 1);
+                else if (!plaza && end - from >= 1500 && fps < (level < 2 && !game.flowing() ? 40 : 25)) lighter(fps < 25 ? Math.max(2, level + 1) : level + 1);
                 if (end - from >= 1500 || fps < 15) { from = end + 300; seen = 0; }
             }
             long spare = 15 - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
@@ -277,6 +295,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     private final float[] axisNow = new float[Pads.AXES.length];
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (game.hand.adjusting && page != null) return page.key(e) || super.dispatchKeyEvent(e);
         Pads.Pad p = mapped(e.getDevice());
         if (p != null && game.pads.key(p, e.getKeyCode(), e.getScanCode(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount() > 0)) { padId = e.getDeviceId(); return true; }
         int code = e.getKeyCode(), b = padButton(code);
@@ -305,7 +324,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     /** Gatilhos e direcional que chegam como eixo, e não como botão. */
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        if (game.hand.adjusting || (e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
         Pads.Pad p = mapped(e.getDevice());
         for (int i = 0; i < axisNow.length; i++) axisNow[i] = e.getAxisValue(Pads.AXES[i]);
         if (p != null && game.pads.axes(p, axisNow)) { padId = e.getDeviceId(); return true; }
@@ -345,7 +364,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     @Override public String load(String k, String def) { return prefs.getString(k, def); }
     @Override public void save(String k, String v) { prefs.edit().putString(k, v).apply(); }
-    @Override public void quit() { runOnUiThread(this::finish); }
+    @Override public void quit() { runOnUiThread(() -> { if (Away.busy()) moveTaskToBack(true); else finish(); }); }        // com trabalho andando, sai da tela sem fechar
     private volatile int padId = -1;                        // controle em uso; -1: toque
     @SuppressWarnings("deprecation")
     @Override public void buzz(int ms, float force) {
@@ -441,17 +460,38 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public Talk.Wire wire(Talk t) { return new WebVoice(this, both, t, this::mic); }
     private static final int MIC = 8;
     private WebVoice.Answer micTo;                          // quem espera a resposta; a janela do Android tira o foco, mas não é sair da sala
-    private void mic(WebVoice.Answer to) {
-        if (WebVoice.allowed(this) || !WebVoice.asks()) { to.got(WebVoice.allowed(this)); return; }
-        micTo = to;
-        requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, MIC);
+    private String micFor;                                  // o que se pediu: microfone ou câmera
+    private void mic(WebVoice.Answer to) { permit(android.Manifest.permission.RECORD_AUDIO, to); }
+    void permit(String what, WebVoice.Answer to) {
+        if (WebVoice.allowed(this, what) || !WebVoice.asks()) { to.got(WebVoice.allowed(this, what)); return; }
+        micTo = to; micFor = what;
+        requestPermissions(new String[] {what}, MIC);
+    }
+    private static final int NOTE = 9;
+    @Override public void begin(Job j) { Away.begin(this, j); runOnUiThread(this::mayNotify); }
+    @Override public void end(Job j, String title, String text) { Away.end(this, j, title, text); }
+    /** Do Android 13 em diante, avisar pede licença: uma vez só, quando começa o primeiro trabalho demorado. Sem ela, o trabalho segue igual. */
+    private void mayNotify() {
+        String p = "android.permission.POST_NOTIFICATIONS";
+        if (Build.VERSION.SDK_INT < 33 || micTo != null || Away.away() || checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED || !prefs.getString("avisos", "").isEmpty()) return;
+        prefs.edit().putString("avisos", "1").apply();
+        requestPermissions(new String[] {p}, NOTE);
     }
     @Override public void onRequestPermissionsResult(int code, String[] what, int[] how) {
         if (code != MIC || micTo == null) return;
         WebVoice.Answer to = micTo;
         micTo = null;
-        to.got(WebVoice.allowed(this));
+        to.got(WebVoice.allowed(this, micFor));
     }
+
+    /* ---------------------------------------------- tocar com a mão */
+
+    /** Antes do Android 7 o WebView do sistema costuma ser velho demais para isto. */
+    @Override public boolean camera() { return Build.VERSION.SDK_INT >= 24 && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY); }
+    private volatile WebHand page;
+    @Override public Hand.Wire hand(Hand h) { return page = new WebHand(this, both, h); }
+    /** Um pedaço da tela virtual, em pixels da tela. */
+    int[] pixels(float x, float y, float w, float h) { return new int[] {Math.round(x * touchScale + padX), Math.round(y * touchScale + padY), Math.round(w * touchScale), Math.round(h * touchScale)}; }
 
     @Override public Studio.Decoder decoder() {
         return new Studio.Decoder() {

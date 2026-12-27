@@ -76,9 +76,9 @@ final class CupCheck {
         for (String[] r : new String[][] {{"\"you\":0", "\"you\":7"}, {"\"b\":1", "\"b\":9"}, {"\"a\":0", "\"a\":null"}, {"\"w\":null", "\"w\":\"x\""}, {"[[", "[[],["}, {"\"s\":null", "\"s\":[1]"}, {"jogando", "aberto"}, {"SACI", "<b>"}, {"\"name\":\"Bia\"", "\"name\":\"\""}, {"\"boss\":0", "\"boss\":-1"}, {"\"lanes\":4", "\"lanes\":7"}})
             must(!Lan.sane(new JSONObject(good.replace(r[0], r[1])), null, 0), "torneio que derrubaria a tela: " + r[1]);
         must(Lan.sane(new JSONObject("{\"t\":\"cup-live\",\"s\":[null,[[1,2,3,4],null]]}"), null, 0) && !Lan.sane(new JSONObject("{\"t\":\"cup-live\",\"s\":[[[1,2],null]]}"), null, 0) && !Lan.sane(new JSONObject("{\"t\":\"week\"}"), null, 0), "placares");
-        byte[] d = Lan.beacon("SACI", "Ana", 4321, 9, "torneio");
+        byte[] d = Lan.beacon("SACI", "Ana", 4321, 9, LanCup.MAX, "torneio");
         Lan.Seen s = Lan.parse(d, d.length, "10.0.0.7", 5);
-        must(s != null && s.cup() && s.open(), "anúncio do torneio"); d = Lan.beacon("SACI", "Ana", 4321, 9, "chave"); must(!Lan.parse(d, d.length, "10.0.0.7", 5).open(), "chave andando");
+        must(s != null && s.cup() && s.open(), "anúncio do torneio"); d = Lan.beacon("SACI", "Ana", 4321, 9, LanCup.MAX, "chave"); must(!Lan.parse(d, d.length, "10.0.0.7", 5).open(), "chave andando");
         System.out.println("  ok   torneio na Wi-Fi: 2, 5 e 16 pessoas, queda, desistência, plateia, outra vez e mensagens falsas");
     }
     private interface Ask { boolean ok(Bot b) throws Exception; }
@@ -267,7 +267,7 @@ final class CupCheck {
         a.g.lanOpen(true); a.until(() -> a.g.cups.inside(), 16, "abrir o torneio na Wi-Fi"); a.step(16); a.shot("torneio-wifi-aberto");
         b.g.lanFind(true); must(b.g.screen == Game.Screen.FIND, "procurar torneio");
         String code = a.g.cups.cup.getString("code");
-        byte[] m = Lan.beacon(code, "Zé do Pífano", a.g.lanPort(), 1, "torneio");
+        byte[] m = Lan.beacon(code, "Zé do Pífano", a.g.lanPort(), 1, LanCup.MAX, "torneio");
         try (java.net.DatagramSocket d = new java.net.DatagramSocket()) {
             for (long end = System.currentTimeMillis() + 10000; b.g.lanFound() == 0 && System.currentTimeMillis() < end; Thread.sleep(100)) d.send(new java.net.DatagramPacket(m, m.length, java.net.InetAddress.getByName("127.0.0.1"), Lan.PORT));
         }

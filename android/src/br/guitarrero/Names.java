@@ -34,9 +34,11 @@ final class Names {
             return new String[] {name, key(dice(size()))};
         }
     }
-    /** Dois nomes iguais na sala: quem chegou depois aparece com número. Só na tela; a sala guarda o nome puro. */
+    /** Nomes iguais na sala: quem chegou depois aparece com número. Só na tela; a sala guarda o nome puro. */
     static String shown(JSONArray players, int i) {
         String s = players.optJSONObject(i).optString("name");
-        return i > 0 && s.equals(players.optJSONObject(0).optString("name")) ? s + " 2" : s;
+        int n = 1;
+        for (int k = 0; k < i; k++) if (s.equals(players.optJSONObject(k).optString("name"))) n++;
+        return n > 1 ? s + " " + n : s;
     }
 }

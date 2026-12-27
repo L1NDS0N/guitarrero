@@ -7,6 +7,7 @@ import android.media.MediaPlayer;
 import android.media.SoundPool;
 import android.media.audiofx.EnvironmentalReverb;
 import android.os.SystemClock;
+import android.util.Log;
 import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
@@ -21,6 +22,8 @@ final class DeviceSound implements Sound {
     private boolean playing, ducked, waiting;               // waiting: no silêncio da largada, a música ainda vai começar
     private float under = 1;                                // volume da música com alguém falando
     private int silence;
+    private int late;                                       // ms entre mandar tocar e o som andar, medido a cada largada; negativo: já começa adiante
+    private boolean learned;
     private boolean other, open;                            // os dois gritos se revezam; a música está aberta
     private EnvironmentalReverb hall;
     private int amb, missStream;
@@ -29,6 +32,7 @@ final class DeviceSound implements Sound {
 
     DeviceSound(Context ctx) throws IOException {
         this.ctx = ctx;
+        late = kept().getInt("largada", 80);
         AudioAttributes game = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         pool = new SoundPool.Builder().setMaxStreams(6).setAudioAttributes(game).build();
         for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "fim", "cem"})
@@ -59,20 +63,28 @@ final class DeviceSound implements Sound {
         duck(false);
         volume();
         mp.seekTo(Math.max(0, ms - silence));
-        waiting = ms < silence;
+        waiting = ms < silence - late;
         if (!waiting) mp.start();
         playing = true;
-        clock.start(ms, SystemClock.elapsedRealtime());
+        learned = false;
+        clock.start(waiting ? ms : ms - late, SystemClock.elapsedRealtime());
     }
     @Override public synchronized void stop() { wide(false); if (mp != null && playing && !waiting) mp.pause(); playing = false; }
     @Override public synchronized boolean playing() { return playing; }
 
     @Override public synchronized double position() {
         long t = SystemClock.elapsedRealtime();
-        if (mp != null && playing && waiting && clock.at(t) >= silence) { mp.start(); waiting = false; clock.settle(t); }
+        if (mp != null && playing && waiting && clock.at(t) >= silence - late) { mp.start(); waiting = false; clock.settle(t); }
         else if (mp != null && playing && !waiting && mp.isPlaying()) clock.read(mp.getCurrentPosition() + silence, t);
+        if (playing && !waiting && !learned && !clock.launching()) {
+            learned = true;
+            late = (int) Math.max(-1500, Math.min(500, late - clock.slid));
+            kept().edit().putInt("largada", late).apply();
+            Log.i("Guitarrero", "SOM largada corrigida em " + Math.round(clock.slid) + " ms, atraso " + late + " ms (" + clock.first.toString().trim() + ")");
+        }
         return clock.at(t);
     }
+    private android.content.SharedPreferences kept() { return ctx.getSharedPreferences("som", Context.MODE_PRIVATE); }
 
     @Override public synchronized void duck(boolean on) {
         if (mp == null || (on == ducked && playing)) return;

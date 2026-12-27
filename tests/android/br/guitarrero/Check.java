@@ -1272,7 +1272,7 @@ public final class Check {
         System.out.println("  ok   telas da Wi-Fi: abrir, achar, entrar, começar junto e avisar quando a sala fecha");
     }
 
-    /** Mão na câmera na sala: a câmera antes do Pronto, a que não abre e a que cai no meio não param ninguém. */
+    /** Gestos na câmera na sala: a câmera antes do Pronto, a que não abre e a que cai no meio não param ninguém. */
     static void handRoom() throws Exception {
         Phone.camera = true;
         Phone a = new Phone(800, new HashMap<>(java.util.Collections.singletonMap("mao", "0 0 libras 7")), null, true);      // sozinho, toca em Libras: na sala é a pinça

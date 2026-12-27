@@ -1,23 +1,11 @@
-// "Tocar com a mão" no aplicativo: maos.js, igual ao da web, dentro do WebView do sistema. Conversa com Hand.java: app.say conta, run obedece.
+// "Tocar com gestos" no aplicativo: maos.js, igual ao da web, dentro do WebView do sistema. Conversa com Hand.java: app.say conta, run obedece.
 import { from } from './camera.js';
 import { Maos } from './maos.js';
 const say = o => app.say(JSON.stringify(o));
-const small = document.querySelector('#quadro'), wasm = String(from.wasm);
+const small = document.querySelector('#quadro');
 
 // Um trabalhador pode buscar os arquivos dele sem passar pelo WebViewClient, que é quem os entrega: a página lê e passa prontos.
-for (const k of ['worker', 'bundle', 'loader']) from[k] = URL.createObjectURL(await (await fetch(from[k])).blob());
-// O motor, que na primeira vez vem da internet, fica pronto para o trabalhador no fim da leitura que mostra o progresso
-const net = fetch;
-globalThis.fetch = async url => {
-  const r = await net(url);
-  if (url !== wasm || !r.ok) return r;
-  const parts = [];
-  return new Response(r.body.pipeThrough(new TransformStream({
-    transform(v, out) { parts.push(v); out.enqueue(v); },
-    flush() { from.wasm = URL.createObjectURL(new Blob(parts, { type: 'application/wasm' })); },
-  })));
-};
-
+for (const k of ['worker', 'eye']) from[k] = URL.createObjectURL(await (await fetch(from[k])).blob());
 const maos = new Maos(document.querySelector('.papel'), {
   save: (on, fix) => { if (on) console.log(`ligada: leitor em ${maos.camera.cost} ms`); say({ k: 'salvar', on, fix }); }, close: () => say({ k: 'sair' }), lost: () => { rest(); say({ k: 'caiu' }); },
   offset: () => offset, mode: mode => say({ k: 'modo', mode }), learn: known => say({ k: 'aprendeu', known }),
@@ -46,7 +34,7 @@ async function play({ n, lanes, fix, mode = 'pinca' }) {
   if (mine !== turn) return;
   if (!ok || !maos.live) return say({ k: 'aberta', n, ok: false, why: maos.say.textContent });
   const { lag } = maos.play(lanes);
-  console.log(`partida: espera de ${lag} ms, ${Math.round(maos.camera.rate)} imagens por segundo`);
+  console.log(`partida: espera de ${lag} ms, ${Math.round(maos.camera.rate)} leituras por segundo, ${maos.camera.cost} ms cada`);
   say({ k: 'aberta', n, ok: true, lag, fix });
   paint(mine);
 }

@@ -265,12 +265,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 break;
             }
             Pace p = pace;
-            if (gl != null && want < 0 && last != 0 && p.frame(t - last, game.mood())) {
+            WebHand over = page;
+            boolean hidden = over != null && over.covers();     // no ajuste dos gestos ninguém vê o jogo: o processador fica para ler as mãos
+            if (hidden) last = 0;
+            else if (gl != null && want < 0 && last != 0 && p.frame(t - last, game.mood())) {
                 prefs.edit().putString("ritmo", p.level + " " + p.fails).apply();
                 turn(p.level);
             }
-            last = t;
-            long spare = 15 - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
+            if (!hidden) last = t;
+            long spare = (hidden ? 150 : 15) - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
             if (spare > 0) SystemClock.sleep(spare);
             n++;
             if (t - mark >= 5000) {
@@ -546,7 +549,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         to.got(WebVoice.allowed(this, micFor));
     }
 
-    /* ---------------------------------------------- tocar com a mão */
+    /* ---------------------------------------------- tocar com gestos */
 
     /** Antes do Android 7 o WebView do sistema costuma ser velho demais para isto. */
     @Override public boolean camera() { return Build.VERSION.SDK_INT >= 24 && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY); }

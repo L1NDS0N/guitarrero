@@ -1,5 +1,5 @@
 // Plateia: os eventos da partida de cada pessoa, conferidos um a um, e a entrega deles a quem assiste. Igual a Crowd.java na sala da Wi-Fi.
-// Quem assiste só entra e sai. Quem joga manda `ev` (web/js/tape.js) apenas enquanto há plateia.
+// Quem assiste só entra e sai. Quem joga manda `ev` (web/js/tape.js) apenas enquanto há plateia, ou enquanto a outra pessoa quer ver a esteira dele.
 import { int } from './songs.js';
 
 export const SEATS = 20, ALL = 300, RATE = 15;              // pessoas por sala e no servidor inteiro; mensagens por segundo de cada uma
@@ -35,16 +35,16 @@ export class Log {
   }
 }
 
-/** Entrega a quem assiste (conn) o que falta de cada partida. Devolve false se a conexão está cheia: o resto fica para a próxima. */
-export function feed(conn, players, at) {
+/** Entrega a quem assiste (conn) o que falta de cada partida; seen: até onde já foi. Devolve false se a conexão está cheia: o resto fica para a próxima. */
+export function feed(conn, players, at, seen = conn.seat.at) {
   for (const p of players) {
     if (!p.log) continue;
-    let from = conn.seat.at.get(p) ?? 0;
+    let from = seen.get(p) ?? 0;
     while (from < p.log.next) {
       if (!conn.free()) return false;
       const e = p.log.l.slice(from * 3, (from + CHUNK) * 3);
       conn.send({ t: 'tape', at, who: p.who, k: p.log.k, n: from, e });
-      conn.seat.at.set(p, from += e.length / 3);
+      seen.set(p, from += e.length / 3);
     }
   }
   return true;

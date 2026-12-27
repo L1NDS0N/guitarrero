@@ -2,12 +2,16 @@
 // Igual a Tape.java, conferido por roteiro (tests/tape_test.mjs). Cada evento são três inteiros: hora na música (ms), tipo e valor.
 export const HIT = 0, MISS = 1, SLIP = 2, SOFT = 3, LET = 4, STRAY = 5, STAR = 6, DARK = 7, GOT = 8, CAST = 9, HURT = 10, TAP = 11, SCORE = 12, ROCK = 13;
 export const LOT = 70, WAIT = 2000;                         // eventos por lote (cabe em 2 KB); atraso de quem assiste
+export const NEAR = 100;                                    // ms entre lotes para a outra pessoa da sala, cada um com a sua marca (rival.js)
 const MARK = 500, GAP = 250, RUSH = 100, LAST = 6;          // ms entre marcas de placar, entre lotes e entre lotes atrasados; lotes no fim da música
+
+/** O que k, nos lotes, diz da tela de quem toca: as opções de Play. */
+export const touchOf = k => (k & 1 ? { split: !!(k & 2), easy: !!(k & 4), moons: !!(k & 8) } : null);
 
 /** O lado de quem toca. Só anota, sempre; manda só com plateia (on) e a partir do evento que a sala pediu (back). */
 export class Tape {
   /** off: com outra gravação, quanto a daqui está deslocada; touch: { split, easy, moons } de thumbs.js e moons.js, que mudam as notas. */
-  constructor(off = 0, touch = null) { this.off = off; this.k = touch ? 1 | !!touch.split << 1 | !!touch.easy << 2 | !!touch.moons << 3 : 0; this.l = []; this.sent = 0; this.on = false; this.at = this.mark = -1e9; this.rock = -1; }
+  constructor(off = 0, touch = null) { this.off = off; this.k = touch ? 1 | !!touch.split << 1 | !!touch.easy << 2 | !!touch.moons << 3 : 0; this.l = []; this.sent = 0; this.on = this.near = false; this.at = this.mark = -1e9; this.rock = -1; }
   get count() { return this.l.length / 3; }
 
   add(now, kind, v = 0) {
@@ -24,9 +28,9 @@ export class Tape {
 
   /** A cada quadro, no tempo t da tela: o lote para mandar agora, ou null. */
   step(t, p) {
-    if (p.now - this.mark >= MARK) this.#note(p);
+    if (p.now - this.mark >= MARK || this.near && t - this.at >= NEAR) this.#note(p);
     const left = this.count - this.sent;
-    if (!this.on || !left || t - this.at < (left > LOT ? RUSH : GAP)) return null;
+    if (!this.on || !left || t - this.at < (left > LOT ? RUSH : this.near ? NEAR : GAP)) return null;
     this.at = t;
     return this.#lot();
   }
@@ -37,8 +41,8 @@ export class Tape {
     while (this.on && this.sent < this.count && out.length < LAST) out.push(this.#lot());
     return out;
   }
-  /** A sala diz se há alguém assistindo e qual é o próximo evento que ela espera. */
-  back(on, next) { this.on = on; this.sent = Math.min(next, this.count); }
+  /** A sala diz se há alguém assistindo, qual é o próximo evento que ela espera e se a outra pessoa da sala vê esta esteira (near). */
+  back(on, next, near = false) { this.on = on || near; this.near = near; this.sent = Math.min(next, this.count); }
 }
 
 /** O lado de quem assiste: os eventos de uma pessoa, na ordem. */

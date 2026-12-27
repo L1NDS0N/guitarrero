@@ -11,6 +11,7 @@ import org.json.JSONObject;
  * Edição das notas do Estúdio: contas puras, iguais às de web/js/edit.js função por função (o roteiro dos testes confere).
  * Cada nota é {tick, duração, máscara de 5 trilhas}, com 192 ticks por batida. Nada muda aqui dentro: toda operação devolve
  * um Edit novo, ou este mesmo quando nada mudou. Desfazer é guardar o anterior.
+ * Acordes, letra e batidas são de Track; aqui eles só entram e saem do arquivo.
  */
 final class Edit {
     private static final int RES = Transcriber.RES;
@@ -20,15 +21,31 @@ final class Edit {
     private final int end;
     final int[][][] notes;                                  // Fácil, Médio, Difícil, Expert
 
-    private Edit(Transcriber grid, int end, int[][][] notes) { this.grid = grid; this.end = end; this.notes = notes; }
+    final int[] beats, bars;
+    final Chords chords;                                    // vizinhos sempre diferentes
+    final List<Lyrics.Line> lyrics;                         // null: a pessoa não pôs letra, e na partida vale a da internet
+
+    private Edit(Transcriber grid, int[] beats, int[] bars, Chords chords, List<Lyrics.Line> lyrics, int[][][] notes) {
+        this.grid = grid; this.beats = beats; this.bars = bars; this.chords = chords; this.lyrics = lyrics; this.end = (beats.length - 1) * RES; this.notes = notes;
+    }
+    private static Transcriber grid(int[] b) { double[] beats = new double[b.length]; for (int i = 0; i < b.length; i++) beats[i] = b[i]; return new Transcriber(beats); }
+    Edit notes(int[][][] n) { return new Edit(grid, beats, bars, chords, lyrics, n); }
+    Edit chords(Chords c) { return new Edit(grid, beats, bars, c, lyrics, notes); }
+    Edit lyrics(List<Lyrics.Line> l) { return new Edit(grid, beats, bars, chords, l, notes); }
+    /** Outras batidas, com as notas nos mesmos ticks. */
+    Edit beats(int[] b, int[] bar) { return new Edit(b == beats ? grid : grid(b), b, bar, chords, lyrics, notes); }
 
     /* ---------------------------------------------- arquivo <-> notas */
 
     static Edit open(JSONObject chart) throws JSONException {
         int[] b = Library.ints(chart.getJSONArray("beats"));
-        double[] beats = new double[b.length];
-        for (int i = 0; i < b.length; i++) beats[i] = b[i];
-        Edit e = new Edit(new Transcriber(beats), (b.length - 1) * RES, new int[4][][]);
+        JSONArray c = chart.optJSONArray("chords"), v = chart.optJSONArray("lyrics");
+        int[] ms = new int[c == null ? 0 : c.length()];
+        String[] name = new String[ms.length];
+        for (int i = 0; i < ms.length; i++) { ms[i] = c.getJSONArray(i).getInt(0); name[i] = c.getJSONArray(i).getString(1); }
+        List<Lyrics.Line> verses = v == null ? null : new ArrayList<>();
+        for (int i = 0; v != null && i < v.length(); i++) { JSONArray l = v.getJSONArray(i); verses.add(new Lyrics.Line(l.getLong(0), l.getLong(1), l.getString(2))); }
+        Edit e = new Edit(grid(b), b, Library.ints(chart.getJSONArray("bars")), new Chords(ms, name).merged(), verses, new int[4][][]);
         for (int d = 0; d < 4; d++) {
             JSONArray l = chart.getJSONArray("notes").getJSONArray(d);
             List<int[]> out = new ArrayList<>();
@@ -42,7 +59,7 @@ final class Edit {
         return e;
     }
     // O arquivo guarda ms inteiros; na volta, o que está a até 2 ticks da grade é da grade
-    private int tickOf(int ms) {
+    int tickOf(int ms) {
         int t = (int) Math.max(0, Math.round(grid.tickAt(ms))), g = (int) Math.round((double) t / LEAST) * LEAST;
         return Math.abs(t - g) <= 2 ? g : t;
     }
@@ -55,9 +72,40 @@ final class Edit {
     JSONObject close(JSONObject chart) throws JSONException {
         Edit was = open(chart);
         int last = last();
+        boolean same = Arrays.equals(beats, was.beats);
         JSONArray all = new JSONArray();
-        for (int d = 0; d < 4; d++) all.put(Arrays.deepEquals(notes[d], was.notes[d]) ? chart.getJSONArray("notes").getJSONArray(d) : grid.rows(notes[d], last, 0));
-        return new JSONObject(chart.toString()).put("notes", all);
+        for (int d = 0; d < 4; d++) all.put(same && Arrays.deepEquals(notes[d], was.notes[d]) ? chart.getJSONArray("notes").getJSONArray(d) : grid.rows(notes[d], last, 0));
+        JSONObject out = new JSONObject(chart.toString()).put("notes", all);
+        for (String k : edits(was)) {
+            if (k.equals("tuned")) out.put(k, 1);
+            else if (k.equals("beats") || k.equals("bars")) out.put(k, new JSONArray(Arrays.toString(k.equals("beats") ? beats : bars)));
+            else if (k.equals("chords")) out.put(k, chords.json());
+            else if (lyrics == null) out.remove(k);
+            else out.put(k, Track.json(lyrics));
+        }
+        return out;
+    }
+    /** O que mudou no arquivo além das notas, que vale para todos os instrumentos. tuned: as batidas são da pessoa, e refazer as notas não as troca. */
+    List<String> edits(Edit was) {
+        List<String> l = new ArrayList<>();
+        if (!Arrays.equals(beats, was.beats) || !Arrays.equals(bars, was.bars)) l.addAll(Arrays.asList("beats", "bars", "tuned"));
+        if (!chords.same(was.chords)) l.add("chords");
+        if (!Track.same(lyrics, was.lyrics)) l.add("lyrics");
+        return l;
+    }
+    /** Passa de um arquivo para outro o que a pessoa pode ter corrigido e que continua valendo quando as notas são refeitas. */
+    static void keep(JSONObject from, JSONObject to) throws JSONException {
+        if (from.optJSONArray("lyrics") != null) to.put("lyrics", from.getJSONArray("lyrics"));
+        if (from.has("tuned")) for (String k : new String[] {"beats", "bars", "tuned"}) to.put(k, from.get(k));
+    }
+    /** A hora de cada acorde que é da pessoa: os que ela pôs, trocou ou moveu agora, e os que já eram dela. */
+    static JSONArray mended(JSONArray chords, JSONObject was) throws JSONException {
+        JSONArray out = new JSONArray(), old = was.optJSONArray("chords"), had = was.optJSONArray("mended");
+        java.util.Set<String> mine = new java.util.HashSet<>(), same = new java.util.HashSet<>();
+        for (int i = 0; had != null && i < had.length(); i++) mine.add("" + had.getInt(i));
+        for (int i = 0; old != null && i < old.length(); i++) same.add(old.getJSONArray(i).getInt(0) + " " + old.getJSONArray(i).getString(1));
+        for (int i = 0; i < chords.length(); i++) { int t = chords.getJSONArray(i).getInt(0); if (mine.contains("" + t) || !same.contains(t + " " + chords.getJSONArray(i).getString(1))) out.put(t); }
+        return out;
     }
     /** Só batidas e acordes: as notas são da pessoa. */
     static JSONObject blank(JSONObject chart) throws JSONException {
@@ -90,12 +138,16 @@ final class Edit {
                 was = r.optInt(0);
             }
         }
-        if (chart.isNull("chords")) return true;
-        JSONArray c = chart.optJSONArray("chords");
+        return list(chart, "chords", 1) && list(chart, "lyrics", 2);
+    }
+    private static boolean list(JSONObject chart, String key, int n) {         // n inteiros e um texto, em cada linha
+        if (chart.isNull(key)) return true;
+        JSONArray c = chart.optJSONArray(key);
         if (c == null) return false;
         for (int i = 0; i < c.length(); i++) {
             JSONArray x = c.optJSONArray(i);
-            if (x == null || x.length() != 2 || !(x.opt(0) instanceof Integer) && !(x.opt(0) instanceof Long) || !(x.opt(1) instanceof String)) return false;
+            if (x == null || x.length() != n + 1 || !(x.opt(n) instanceof String)) return false;
+            for (int k = 0; k < n; k++) if (!(x.opt(k) instanceof Integer) && !(x.opt(k) instanceof Long)) return false;
         }
         return true;
     }
@@ -103,7 +155,7 @@ final class Edit {
     /* ---------------------------------------------- operações */
 
     // Em ordem, sem duas no mesmo lugar, e a duração acaba antes da nota seguinte
-    private static int[][] tidy(List<int[]> list, int end) {
+    static int[][] tidy(List<int[]> list, int end) {
         int[][] in = list.toArray(new int[0][]);
         Arrays.sort(in, (a, b) -> Integer.compare(a[0], b[0]));
         List<int[]> out = new ArrayList<>();
@@ -119,7 +171,7 @@ final class Edit {
         if (Arrays.deepEquals(now, notes[d])) return this;
         int[][][] all = notes.clone();
         all[d] = now;
-        return new Edit(grid, end, all);
+        return notes(all);
     }
     private int find(int d, int tick) {
         for (int i = 0; i < notes[d].length; i++) if (Math.abs(notes[d][i][0] - tick) < LEAST) return i;
@@ -188,7 +240,7 @@ final class Edit {
     Edit ease() {
         int[][][] all = Arrays.copyOf(grid.easier(notes[3]), 4);
         all[3] = notes[3];
-        return new Edit(grid, end, all);
+        return notes(all);
     }
 
     /* ---------------------------------------------- ajuda da tela (Desk) */
@@ -231,8 +283,11 @@ final class Edit {
         return new JSONObject(chart.toString()).put("notes", all);
     }
     /** As notas que iriam para o arquivo são outras? was: open(chart), para não refazer a conta. */
-    boolean changed(JSONObject chart, Edit was) throws JSONException {
-        for (int d = 0; d < 4; d++) if (!Arrays.deepEquals(notes[d], was.notes[d]) && !grid.rows(notes[d], last(), 0).toString().equals(chart.getJSONArray("notes").getJSONArray(d).toString())) return true;
+    boolean renoted(JSONObject chart, Edit was) throws JSONException {
+        boolean same = Arrays.equals(beats, was.beats);
+        for (int d = 0; d < 4; d++) if (!(same && Arrays.deepEquals(notes[d], was.notes[d])) && !grid.rows(notes[d], last(), 0).toString().equals(chart.getJSONArray("notes").getJSONArray(d).toString())) return true;
         return false;
     }
+    /** Há o que guardar? */
+    boolean changed(JSONObject chart, Edit was) throws JSONException { return !edits(was).isEmpty() || renoted(chart, was); }
 }

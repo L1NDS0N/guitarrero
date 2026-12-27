@@ -1,18 +1,19 @@
-// Editor de notas do Estúdio: a linha do tempo com a música, os botões, as teclas e o controle. As contas são de desk.js; no Android, Editor.java.
+// Editor do Estúdio: a linha do tempo com a música, os botões, as teclas e o controle. As contas são de desk.js; no Android, Editor.java.
 // A linha do tempo anda por baixo de um risco fixo (o "agora"), com uma faixa por assunto: compassos e acordes em cima (#ruler), as cordas no
-// meio (#lanes) e a música inteira embaixo (#map). Assunto novo (letra, batidas) entra como mais uma faixa.
+// meio (#lanes) e a música inteira embaixo (#map). Acordes, letra e batidas trocam de lugar com as cordas: tracks.js.
 import { spr } from './art.js';
 import { Desk } from './desk.js';
 import { aim, check, leap, since } from './edit.js';
 import * as snd from './sound.js';
 import { PARTS } from './band.js';
+import { SUBJECTS, Tracks } from './tracks.js';
 import { both, partOf, partsOf, saveNotes, usePart, why } from './studio.js';
 import { RES, tickAt, timeAt } from './transcribe.js';
 
 const RGB = ['40,230,80', '255,50,50', '255,220,40', '60,130,255', '255,145,30'], NAME = ['verde', 'vermelho', 'amarelo', 'azul', 'laranja'];
 const GRID = [[1, '1/1', 'um compasso de quatro'], [2, '1/2', 'duas batidas'], [4, '1/4', 'uma batida'], [8, '1/8', 'meia batida'], [16, '1/16', 'um quarto de batida'], [0, 'Livre', 'sem prender']];
 const BEAT = { 1: 56, 2: 72, 4: 96, 8: 128, 16: 176, 0: 176 };          // largura de uma batida: cada passo da grade fica do tamanho de um dedo
-const RATES = [1, 0.75, 0.5], RULER = 19, MAP = 19, HEAD = 0.3, NEAR = 20, HOLD = 34;                     // HEAD: onde fica o agora; HOLD: quanto a ponta de esticar fica à direita da nota
+const WIDE = 40, PACE = 0.18, RATES = [1, 0.75, 0.5], RULER = 19, MAP = 19, HEAD = 0.3, NEAR = 20, HOLD = 34;                     // HEAD: onde fica o agora; HOLD: quanto a ponta de esticar fica à direita da nota; WIDE: uma batida nos acordes e na letra; PACE: nas batidas a régua é o tempo, tantos pontos por ms
 const HINT = 'Toque numa corda para pôr uma nota. A escolhida você arrasta.';
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
@@ -21,10 +22,12 @@ export class Editor {
   #on = false; #play = false; #from = 0; #finger = null; #b = {}; #job = 0; #strip = null; #stale = true; #busy = false; #told = '';
   /**
    * home: box (a seção), names (dificuldades), lead(), offset() atraso do som, records(ficha) tem recorde?, saved(id, o que mudou na ficha),
-   * test(chart, dificuldade, ms de onde sai) joga dali e depois chama back(texto), close(aviso) volta à lista.
+   * test(chart, dificuldade, ms de onde sai) joga dali e depois chama back(texto), close(aviso) volta à lista, lrc(ficha) letra da internet.
    */
   constructor(home) {
     this.home = home; this.desk = null; this.at = 0; this.rate = 0;
+    this.tracks = new Tracks(this, { ask: (...l) => this.#ask(...l), edit: go => this.#edit(go), halt: () => this.#halt(), say: t => this.#draw(t), play: () => this.play(), lead: () => home.lead(), lrc: s => home.lrc(s),
+      go: ms => this.#jump(tickAt(this.desk.doc.beats, ms)), song: () => this.song });
     this.#build();
   }
 
@@ -65,24 +68,24 @@ export class Editor {
   save(out = false, sure = false, mine = false) {
     if (!this.desk || this.#busy) return;
     if (!this.desk.dirty) return out ? this.#out() : this.#draw('Está tudo salvo.');
-    if (!sure && this.home.records(this.song)) {
+    if (!sure && this.desk.renoted && this.home.records(this.song)) {
       this.#halt();
       return this.#ask('Salvar as notas?', 'Com outras notas os pontos não se comparam: os recordes desta música recomeçam do zero.', [['Salvar e zerar os recordes', () => this.save(out, true), true], ['Continuar editando']]);
     }
     return this.#keep(out, mine);
   }
   async #keep(out, mine) {                                  // mine: por cima do que outra janela guardou, no instrumento que se abriu aqui
-    const chart = this.desk.out(), job = this.#job;
+    const chart = this.desk.out(), more = this.desk.edits, job = this.#job;
     this.#busy = true;
     this.#draw('Salvando...');
     try {
-      const diff = { ...mine && await usePart(this.song.id, this.part), ...await saveNotes(this.song.id, chart, mine ? undefined : this.rev, this.part) };
+      const diff = { ...mine && await usePart(this.song.id, this.part), ...await saveNotes(this.song.id, chart, mine ? undefined : this.rev, this.part, more) };
       this.home.saved(this.song.id, diff);
       if (job !== this.#job) return;
       this.#busy = false;
       this.rev = diff.rev;
       this.desk.saved(chart);
-      if (out && !this.desk.dirty) return this.#out('Notas salvas.');
+      if (out && !this.desk.dirty) return this.#out('Salvo.');
       const none = this.home.names.filter((_, i) => !diff.notes[i]);
       this.#draw(none.length ? `Salvo. Sem notas: ${none.join(', ')}.` : 'Salvo.');
     } catch (e) {
@@ -106,7 +109,7 @@ export class Editor {
 
   play() {
     if (!this.desk) return;
-    if (this.#halt()) { if (!this.#seen()) this.#here(); return this.#draw(); }
+    if (this.#halt()) { if (!this.#seen()) this.#here(); this.#draw(); return this.tracks.over(); }
     if (this.at >= this.desk.end) this.at = 0;
     this.#from = this.at; this.#play = true;
     snd.start(Math.max(0, timeAt(this.desk.doc.beats, this.at) + this.home.offset()), 0, RATES[this.rate]);
@@ -115,18 +118,23 @@ export class Editor {
   #halt() {
     if (!this.#play) return false;
     this.#play = false;
+    this.tracks.idle();
     snd.stop();
     this.#draw();
     return true;
   }
   /** A escolha vem para onde a música parou, para as teclas seguirem dali. */
-  #here() { const { desk } = this; desk.tick = aim(desk.doc, desk.d, Math.round(this.at), 31, 24, desk.div); }
-  #seen() { const x = this.#x(this.desk.tick), w = this.w || 640; return x >= 24 && x <= w - 60; }
+  #here() { const { desk } = this; if (desk.mode) desk.spot(this.at, 24); else desk.tick = aim(desk.doc, desk.d, Math.round(this.at), 31, 24, desk.div); }
+  get #choice() { const { desk } = this; return desk.mode ? tickAt(desk.doc.beats, desk.ms) : desk.tick; }
+  #seen() { const x = this.#x(this.#choice), w = this.w || 640; return x >= 24 && x <= w - 60; }
   #again() { if (this.#play) { this.#play = false; snd.stop(); this.play(); } }
   /** Vai a um instante; tocando, segue dali. */
   #jump(tick) { this.at = Math.max(0, Math.min(this.desk.end, tick)); this.#again(); this.#draw(); }
-  bar(by) { if (!this.desk) return; this.#jump(leap(this.desk.chart.bars, Math.round(this.at), by)); this.desk.tick = Math.round(this.at); this.#draw(); }
-  #bar(tick) { return Math.max(1, this.desk.chart.bars.filter(x => x * RES <= tick).length); }
+  bar(by) { if (!this.desk) return; this.#jump(leap(this.desk.doc.bars, Math.round(this.at), by)); this.#pick(); this.#draw(); }
+  #pick() { const { desk } = this; if (desk.mode) desk.spot(this.at, 0); else desk.tick = Math.round(this.at); }
+  /** Que instante da música se ouve agora, em ms: na marcação. */
+  now() { return Math.max(0, Math.round(snd.position() - this.home.offset())); }
+  #bar(tick) { return Math.max(1, this.desk.doc.bars.filter(x => x * RES <= tick).length); }
   slow() { this.rate = (this.rate + 1) % RATES.length; this.#again(); this.#draw(); }
 
   /* ------------------------------------------------ editar */
@@ -134,22 +142,27 @@ export class Editor {
   // Todo gesto passa por aqui: go devolve false se nada mudou
   #do(go, see = true) {
     if (!this.desk) return false;
-    const did = go(this.desk);
+    const { beats } = this.desk.doc, did = go(this.desk);
+    if (beats !== this.desk.doc.beats) this.at = tickAt(this.desk.doc.beats, timeAt(beats, this.at));       // outra grade, mesmo lugar da música
     if (see && !this.#play) this.#show();
     this.#draw();
     return did;
   }
   // A escolha sempre à vista
-  #show() { if (!this.#seen()) this.at = this.desk.tick; }
+  #show() { if (!this.#seen()) this.at = this.#choice; }
   #walk(by, down) {
     if (this.#halt()) this.#here();
+    if (this.desk?.mode) { if (by) { this.#do(d => d.walk(by)); this.at = this.#choice; this.#draw(); } return !!by; }
     return this.#do(d => { const did = d.go(by, down); if (did && by) this.at = d.tick; return did; });
   }
   #edit(go) { this.#halt(); this.#do(go); }
   #flip(lane) { if (this.#halt()) this.#here(); this.#do(d => { d.lane = lane ?? d.lane; return d.flip(); }); }
   pick(d) { this.#do(k => k.pick(d), false); }
+  /** Troca de assunto: notas, acordes, letra ou batidas. */
+  turn(mode) { this.#halt(); this.#told = ''; this.#do(d => d.turn(mode)); }
+  #subject() { this.#halt(); this.#ask('O que editar', '', SUBJECTS.map(([t, note], i) => [t, () => this.turn(i), false, { now: i === this.desk.mode, note }])); }
 
-  #ask(title, text, list) {
+  #ask(title, text, list, field) {
     const { box } = this.#b;
     box.replaceChildren(el('h2', title), ...[text].flat().filter(Boolean).map(t => el('p', t)));
     const bar = el('div', '', 'botoes');
@@ -160,9 +173,9 @@ export class Editor {
       b.onclick = () => { box.close(); go?.(); };
       bar.append(b);
     }
-    box.append(bar);
+    box.append(...field ? [field] : [], bar);
     box.showModal();
-    (bar.querySelector('[aria-pressed=true]') ?? bar.querySelector('button')).focus();
+    (field?.matches('input, textarea') ? field : bar.querySelector('[aria-pressed=true]') ?? bar.querySelector('button')).focus();
   }
   #levels() {
     this.#halt();
@@ -209,17 +222,17 @@ export class Editor {
         b('test', 'Testar daqui', 'Testar daqui: jogar a partir deste ponto (T)', () => this.test()), b('save', 'Salvar', 'Salvar (Ctrl+S)', () => this.save())),
       c, say,
       row(b('prev', '‹ Compasso', 'Voltar 1 compasso (Page Up)', () => this.bar(-1)), b('play', 'Tocar', 'Tocar (Espaço)', () => this.play()), b('next', 'Compasso ›', 'Avançar 1 compasso (Page Down)', () => this.bar(1)),
-        b('rate', '', 'Velocidade do som (V)', () => this.slow()), b('grid', '', 'Prender na batida (G)', () => this.desk && this.#grid()), b('level', '', 'Dificuldade (D)', () => this.desk && this.#levels())),
-      row(b('erase', 'Tirar', 'Tirar a nota (Delete)', () => this.#edit(d => d.erase())), b('left', '‹ Mover', 'Mover a nota para antes (Shift e seta)', () => this.#edit(d => d.nudge(-1))), b('right', 'Mover ›', 'Mover a nota para depois (Shift e seta)', () => this.#edit(d => d.nudge(1))),
+        b('rate', '', 'Velocidade do som (V)', () => this.slow()), b('grid', '', 'Prender na batida (G)', () => this.desk && this.#grid()), b('what', 'Notas', 'Assunto: notas, acordes, letra ou batidas (A)', () => this.desk && this.#subject()), b('level', '', 'Dificuldade (D)', () => this.desk && this.#levels())),
+      this.#b.strings = row(b('erase', 'Tirar', 'Tirar a nota (Delete)', () => this.#edit(d => d.erase())), b('left', '‹ Mover', 'Mover a nota para antes (Shift e seta)', () => this.#edit(d => d.nudge(-1))), b('right', 'Mover ›', 'Mover a nota para depois (Shift e seta)', () => this.#edit(d => d.nudge(1))),
         b('up', 'Subir', 'Mover a nota para a corda de cima (Shift e seta)', () => this.#edit(d => d.nudge(0, -1))), b('down', 'Descer', 'Mover a nota para a corda de baixo (Shift e seta)', () => this.#edit(d => d.nudge(0, 1))),
         b('less', 'Encurtar', 'Encurtar a nota (tecla menos)', () => this.#edit(d => d.grow(-1))), b('more', 'Esticar', 'Esticar a nota (tecla mais)', () => this.#edit(d => d.grow(1))),
         b('clip', 'Copiar', 'Copiar e colar compassos (Ctrl+C e Ctrl+V)', () => this.desk && this.#clip())),
-      this.#b.box);
+      ...this.tracks.build(b, row), this.#b.box);
     c.addEventListener('pointerdown', e => this.#down(e));
     c.addEventListener('pointermove', e => this.#move(e));
     c.addEventListener('pointerup', e => this.#up(e));
     c.addEventListener('pointercancel', e => { if (this.#finger?.id === e.pointerId) { this.#finger = null; if (this.desk) this.desk.live = null; this.#draw(); } });
-    c.addEventListener('wheel', e => { if (!this.desk) return; e.preventDefault(); this.#halt(); this.#jump(this.at + (e.deltaX || e.deltaY) * RES / this.beat); }, { passive: false });
+    c.addEventListener('wheel', e => { if (!this.desk) return; e.preventDefault(); this.#halt(); this.#jump(this.#beyond(this.at, e.deltaX || e.deltaY)); }, { passive: false });
     addEventListener('keydown', e => this.#key(e));
     addEventListener('beforeunload', e => { if (this.dirty) e.preventDefault(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.#halt(); });
@@ -232,6 +245,7 @@ export class Editor {
     b.name.append(this.dirty ? ' *' : '');
     b.save.classList.toggle('principal', this.dirty);
     for (const k in b) if (b[k].dataset?.ed) b[k].disabled = !desk && k !== 'leave';
+    b.strings.hidden = !!desk?.mode; this.tracks.draw(desk);
     if (text !== undefined) this.#told = text; else if (desk && this.#told !== HINT) this.#told = '';
     if (!desk) { b.say.textContent = this.#told; return; }
     b.undo.disabled = !desk.past.length; b.redo.disabled = !desk.future.length;
@@ -239,7 +253,8 @@ export class Editor {
     b.play.textContent = this.#play ? 'Parar' : 'Tocar';
     b.rate.textContent = `Som ${String(RATES[this.rate]).replace('.', ',')}x`;
     b.grid.textContent = `Prende ${GRID.find(g => g[0] === desk.div)[1]}`;
-    b.level.textContent = this.home.names[desk.d];
+    b.level.textContent = this.home.names[desk.d]; b.what.textContent = SUBJECTS[desk.mode][0];
+    if (desk.mode) { b.say.textContent = this.#told || this.tracks.where(desk); return; }
     const where = n && `Compasso ${this.#bar(desk.tick)}: ${NAME.filter((_, l) => n[2] >> l & 1).join(', ')}${n[1] ? ', longa' : ''}`;
     if (n && this.#told === HINT) this.#told = '';
     b.say.textContent = this.#told || where || (desk.doc.notes[desk.d].length ? '' : HINT);
@@ -247,40 +262,49 @@ export class Editor {
 
   /* ------------------------------------------------ dedo e mouse */
 
-  get beat() { return BEAT[this.desk?.div ?? 4] * Math.max(1, Math.min(1.6, (this.lane || 36) / 40)); }
-  #x(tick) { return (this.w || 640) * HEAD + (tick - this.at) * this.beat / RES; }
-  #tick(x) { return this.at + (x - this.w * HEAD) * RES / this.beat; }
+  get beat() { const m = this.desk?.mode; return (m === 1 || m === 2 ? WIDE : BEAT[m ? 4 : this.desk?.div ?? 4]) * Math.max(1, Math.min(1.6, (this.lane || 36) / 40)); }
+  #x(tick) { const { desk } = this; return (this.w || 640) * HEAD + (desk.mode === 3 ? (timeAt(desk.shown.doc.beats, tick) - timeAt(desk.doc.beats, this.at)) * PACE : (tick - this.at) * this.beat / RES); }
+  x(tick) { return this.#x(tick); }
+  #tick(x) { return this.#beyond(this.at, x - this.w * HEAD); }
+  // O ponto da música a by pontos de tela de tick
+  #beyond(tick, by) { const { desk } = this; return desk.mode === 3 ? tickAt(desk.doc.beats, timeAt(desk.doc.beats, tick) + by / PACE) : tick + by * RES / this.beat; }
   #lane(y) { return Math.max(0, Math.min(4, Math.floor((y - RULER) / this.lane))); }
   #place(e) { const r = this.#b.line.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
   // A ponta de esticar da nota escolhida, na corda escolhida
   #grip(n) { return this.#x(n[0] + n[1]) + HOLD; }
   #down(e) {
     if (!this.desk || this.#finger || e.button > 0) return;
-    const [x, y] = this.#place(e), n = this.desk.note, lane = this.#lane(y), f = this.#finger = { id: e.pointerId, x, y, at: this.at, how: 'pan', far: false };
+    const [x, y] = this.#place(e);
+    if (this.tracks.busy && y <= this.h - MAP) return this.tracks.tap();
+    const { mode } = this.desk, n = mode ? null : this.desk.note, lane = this.#lane(y), f = this.#finger = { id: e.pointerId, x, y, at: this.at, how: 'pan', far: false };
     try { this.#b.line.setPointerCapture(e.pointerId); } catch { /* evento sintético */ }
     if (y > this.h - MAP) { f.how = 'map'; this.#halt(); this.#jump(x / this.w * this.desk.end); }
     else if (y < RULER) f.how = 'ruler';
+    else if (mode) { const s = this.desk.start; if (s !== null && Math.abs(x - this.#x(tickAt(this.desk.doc.beats, s))) < 24) { f.how = 'drag'; f.ms = s; f.off = this.#x(tickAt(this.desk.doc.beats, s)) - x; } }
     else if (n && lane === this.desk.lane && this.desk.on && Math.abs(x - this.#grip(n)) < 18) { f.how = 'rub'; f.tick = n[0]; }
     else if (n && n[2] >> lane & 1 && Math.abs(x - this.#x(n[0])) < 24) { f.how = 'pull'; f.tick = n[0]; f.lane = lane; f.own = this.desk.lane; }
   }
   #move(e) {
     const f = this.#finger;
     if (!f || f.id !== e.pointerId || !this.desk) return;
-    const [x, y] = this.#place(e), by = (x - f.x) * RES / this.beat;
+    const [x, y] = this.#place(e), by = (x - f.x) * RES / this.beat;                   // só nas notas
     if (f.how === 'map') return this.#jump(x / this.w * this.desk.end);
     if (!f.far && Math.hypot(x - f.x, y - f.y) < 8) return;
-    if (!f.far) { f.far = true; this.#halt(); f.at = this.at; if (f.tick !== undefined) this.desk.tick = f.tick; }
+    if (!f.far) { f.far = true; this.#halt(); f.at = this.at; if (f.tick !== undefined) this.desk.tick = f.tick; if (f.how === 'drag') this.desk.ms = f.ms; }
     if (f.how === 'pull') { this.desk.pull(f.tick + by, f.own + this.#lane(y) - f.lane); this.#draw(); }
     else if (f.how === 'rub') { this.desk.rub(this.#tick(x - HOLD)); this.#draw(); }
-    else this.#jump(f.at - by);
+    else if (f.how === 'drag') { this.desk.drag(this.#tick(x + f.off)); this.#draw(); }
+    else this.#jump(this.#beyond(f.at, f.x - x));
   }
   #up(e) {
     const f = this.#finger;
     if (!f || f.id !== e.pointerId) return;
     this.#finger = null;
     if (!this.desk) return;
-    if (f.how === 'pull' || f.how === 'rub') { if (f.far) this.#do(d => d.drop()); else if (f.how === 'pull') this.#do(d => { d.lane = f.lane; }); }
+    if (f.how === 'drag') this.#do(d => (f.far ? d.drop() : (d.ms = f.ms)));
+    else if (f.how === 'pull' || f.how === 'rub') { if (f.far) this.#do(d => d.drop()); else if (f.how === 'pull') this.#do(d => { d.lane = f.lane; }); }
     else if (!f.far && f.how === 'ruler') { this.#halt(); this.#jump(aim(this.desk.doc, this.desk.d, Math.round(this.#tick(f.x)), 31, 0, this.desk.div)); }
+    else if (!f.far && f.how === 'pan' && this.desk.mode) this.#do(d => d.spot(this.#tick(f.x), Math.round(NEAR * RES / this.beat)), false);
     else if (!f.far && f.how === 'pan') this.#do(d => d.tap(this.#tick(f.x), this.#lane(f.y), Math.round(NEAR * RES / this.beat)), false);
   }
 
@@ -290,20 +314,28 @@ export class Editor {
     if (!this.#on || document.querySelector('dialog[open]')) return;
     const k = e.key, ctrl = e.ctrlKey || e.metaKey, line = document.activeElement === this.#b.line || document.activeElement === document.body, go = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k];
     let act;
-    if (ctrl) act = { z: () => this.#edit(d => (e.shiftKey ? d.redo() : d.undo())), y: () => this.#edit(d => d.redo()), s: () => this.save(), c: () => this.#copy(), v: () => this.#paste() }[k.toLowerCase()];
+    const { mode = 0 } = this.desk ?? {}, side = by => () => this.#edit(d => d.push(by));
+    if (this.tracks.busy && !ctrl && (k === ' ' || k === 'Enter' || k === 'Escape')) act = () => (k === 'Escape' ? this.play() : e.repeat || this.tracks.tap());
+    else if (mode && ctrl && /^[cv]$/i.test(k)) return;
+    else if (ctrl) act = { z: () => this.#edit(d => (e.shiftKey ? d.redo() : d.undo())), y: () => this.#edit(d => d.redo()), s: () => this.save(), c: () => this.#copy(), v: () => this.#paste() }[k.toLowerCase()];
     else if (e.altKey) return;
+    else if (mode && (go?.[0] && e.shiftKey)) act = side(go[0]);
     else if (go && e.shiftKey) act = () => this.#edit(d => d.nudge(...go));
     else if (go) act = () => this.#steer(...go);
     else if (!line && (k === 'Enter' || k === ' ')) return;            // o botão em foco responde sozinho
+    else if (mode && /^[1-5]$/.test(k)) return;
+    else if (mode && (k === 'Enter' || /^[nml]$/i.test(k))) act = () => (k === 'Enter' ? this.tracks.enter() : this.tracks.extra(k.toLowerCase()));
+    else if (mode && (k === 'Delete' || k === 'Backspace')) act = () => this.#edit(d => d.remove());
+    else if (mode && /^[-+=]$/.test(k)) act = mode === 3 ? () => this.#edit(d => d.shift(k === '-' ? -1 : 1)) : side(k === '-' ? -1 : 1);
     else if (/^[1-5]$/.test(k)) act = () => this.#flip(k - 1);
     else act = { Enter: () => this.#flip(), ' ': () => this.play(), Delete: () => this.#edit(d => d.erase()), Backspace: () => this.#edit(d => d.erase()), '+': () => this.#edit(d => d.grow(1)), '=': () => this.#edit(d => d.grow(1)), '-': () => this.#edit(d => d.grow(-1)),
-      PageUp: () => this.bar(-1), PageDown: () => this.bar(1), Home: () => this.#leap(0), End: () => this.#leap(this.desk?.end), Escape: () => this.leave(),
+      PageUp: () => this.bar(-1), PageDown: () => this.bar(1), Home: () => this.#leap(0), End: () => this.#leap(this.desk?.end), a: () => this.#b.what.click(), Escape: () => this.leave(),
       g: () => this.#b.grid.click(), d: () => this.#b.level.click(), v: () => this.slow(), t: () => this.test() }[k.length === 1 ? k.toLowerCase() : k];
     if (!act) return;
     e.preventDefault();
     if (this.desk || k === 'Escape') act();
   }
-  #leap(tick) { this.#halt(); this.#jump(tick); this.desk.tick = this.at; this.#draw(); }
+  #leap(tick) { this.#halt(); this.#jump(tick); this.#pick(); this.#draw(); }
   // Setas: na linha do tempo andam com a escolha, e passando da última corda vão para os botões; nos botões, ao vizinho mais perto
   #steer(dx, dy) {
     const { line } = this.#b, now = document.activeElement === document.body ? line : document.activeElement;
@@ -313,7 +345,7 @@ export class Editor {
     }
     const r = now.getBoundingClientRect(), x = r.left + r.width / 2;
     let best = null, far = Infinity;
-    for (const o of [line, ...this.home.box.querySelectorAll('.fila button:not(:disabled)')]) {
+    for (const o of [line, ...this.home.box.querySelectorAll('.fila:not([hidden]) button:not(:disabled)')]) {
       const q = o.getBoundingClientRect(), gap = dx ? (dx > 0 ? q.left - r.right : r.left - q.right) : dy > 0 ? q.top - r.bottom : r.top - q.bottom, off = dx ? Math.abs(q.top - r.top) * 9 : Math.max(0, q.left - x, x - q.right);
       if (o !== now && gap > -2 && (dy || o !== line) && gap + off * 2 < far) { far = gap + off * 2; best = o; }
     }
@@ -323,13 +355,16 @@ export class Editor {
   pad(down) {
     if (!down || !this.#on) return;
     const line = document.activeElement === this.#b.line || document.activeElement === document.body, hit = b => down >> b & 1;
+    if (this.tracks.busy && (down & 0xff) && !hit(3)) return hit(1) ? this.play() : this.tracks.tap();
     const dx = hit(15) - hit(14), dy = hit(13) - hit(12);
     if (dx || dy) return this.#steer(dx, dy);
     if (hit(9) || hit(3)) return this.play();
     if (hit(0) && !line) return document.activeElement.click();
     if (hit(1)) return line ? this.leave() : this.#b.line.focus();
     if (!this.desk) return;
-    if (hit(0)) this.#flip();
+    if (hit(0) && this.desk.mode) this.tracks.enter();
+    else if (this.desk.mode && (hit(4) || hit(5))) this.#edit(d => d.push(hit(5) - hit(4)));
+    else if (hit(0)) this.#flip();
     else if (hit(2)) this.#edit(d => d.undo());
     else if (hit(4) || hit(5)) this.#edit(d => d.grow(hit(5) - hit(4)));
     else if (hit(6) || hit(7)) this.bar(hit(7) - hit(6));
@@ -344,7 +379,7 @@ export class Editor {
     this.w = w; this.h = h; this.lane = (h - RULER - MAP) / 5;
     if (this.#play) {
       this.at = Math.max(this.#from, tickAt(desk.doc.beats, snd.position() - this.home.offset()));
-      if (this.at >= desk.end || !snd.running()) this.#halt();
+      if (this.at >= desk.end || !snd.running()) { this.#halt(); this.tracks.over(); }
       this.#stale = true;
     }
     if (!this.#stale) return;
@@ -354,15 +389,17 @@ export class Editor {
     c.fillStyle = '#1c110d'; c.fillRect(0, 0, w, h);
     if (!desk) return;
     time.textContent = `${mmss(Math.max(0, timeAt(desk.doc.beats, this.at) - this.home.lead()))}, compasso ${this.#bar(this.at)}`;
-    this.#lines(c); this.#ruler(c); this.#lanes(c); this.#map(c);
+    this.#lines(c); this.#ruler(c); if (desk.mode) this.tracks.paint(c, RULER, this.lane * 5, RGB); else this.#lanes(c);
+    this.#map(c);
     c.fillStyle = '#ff9a3c'; c.fillRect(w * HEAD - 1, 0, 2, h - MAP);
     c.beginPath(); c.moveTo(w * HEAD - 7, 0); c.lineTo(w * HEAD + 7, 0); c.lineTo(w * HEAD, 9); c.fill();
   }
   // Riscos de compasso, batida e grade
   #lines(c) {
-    const { desk, w, h } = this, end = Math.min(desk.end, this.#tick(w)), bars = new Set(desk.chart.bars), step = desk.div > 4 ? RES * 4 / desk.div : RES;
+    const { desk, w, h } = this, end = Math.min(desk.end, this.#tick(w)), bars = new Set(desk.shown.doc.bars), step = desk.div > 4 && !desk.mode ? RES * 4 / desk.div : RES;
     for (let l = 0; l < 5; l++) {
       if (l % 2 === 0) { c.fillStyle = 'rgba(255,233,192,.05)'; c.fillRect(0, RULER + l * this.lane, w, this.lane); }
+      if (desk.mode) continue;
       c.fillStyle = `rgba(${RGB[l]},.5)`; c.fillRect(0, RULER + (l + 0.5) * this.lane - 0.75, w, 1.5);
     }
     for (let t = Math.max(0, Math.floor(this.#tick(0) / step) * step); t <= end; t += step) {
@@ -376,13 +413,13 @@ export class Editor {
     if (z < w) c.fillRect(z, 0, w - z, h - MAP);
   }
   #ruler(c) {
-    const { desk, w } = this, { beats } = desk.doc;
+    const { desk, w } = this, { beats, bars, chords } = desk.doc;
     c.font = '13px "Germania One", Georgia, serif'; c.textBaseline = 'middle';
     c.fillStyle = 'rgba(255,233,192,.75)';
-    desk.chart.bars.forEach((b, i) => { const x = this.#x(b * RES); if (x > -40 && x < w) c.fillText(i + 1, x + 5, RULER / 2 + 1); });
+    bars.forEach((b, i) => { const x = this.#x(b * RES); if (x > -40 && x < w) c.fillText(i + 1, x + 5, RULER / 2 + 1); });
     c.fillStyle = '#ff9a3c'; c.textAlign = 'right';
     let last = -99;
-    for (const [ms, name] of desk.chart.chords ?? []) {     // acordes, só para se achar; ficam à esquerda do risco seguinte
+    for (const [ms, name] of desk.mode === 1 ? [] : chords) {     // acordes, só para se achar; ficam à esquerda do risco seguinte
       const x = this.#x(tickAt(beats, ms)) + 46;
       if (x > 0 && x < w + 46 && x - last > 34) { c.fillText(name, x, RULER / 2 + 1); last = x; }
     }

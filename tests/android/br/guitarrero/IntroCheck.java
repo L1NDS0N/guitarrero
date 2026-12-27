@@ -130,8 +130,7 @@ final class IntroCheck {
         p.shot("intro-dica-controle");
         p.tap(cx, 87 + Game.MAIN * p.g.optionsLine() + 15);
         must(p.g.screen == Game.Screen.OPTIONS && p.g.tips.showing().isEmpty(), "uma dica por visita");
-        p.shot("intro-opcoes");
-        p.tap(cx - 270 + 440, 325);
+        Check.option(p, "rever");
         must(p.g.intro.page.equals("ola"), "ver de novo: " + p.g.screen);
         p.tap(mid, 310);
         p.g.pad(0, true); p.step(16); p.g.pad(0, false); p.step(16);          // no controle são dois passos

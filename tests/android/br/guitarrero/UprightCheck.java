@@ -162,13 +162,12 @@ final class UprightCheck {
             must(p.g.screen == Game.Screen.SONGS, "Jogo Rápido é a primeira linha: " + p.g.screen);
             p.shot(to + "musicas");
             p.g.go(Game.Screen.OPTIONS); p.step(16);
-            float y = 180 - (92 + 7 * 48 + 108) / 2f;
+            Check.option(p, "pins"); must("1".equals(prefs.get("pins")), "ligar Tocar nos pinos: " + prefs);
             p.shot(to + "opcoes");
-            tap(p, 136, y + 67); p.shot(to + "opcoes-salas"); tap(p, 50, y + 67); p.shot(to + "opcoes-gestos"); tap(p, -50, y + 67); p.shot(to + "opcoes-toque");
-            tap(p, 0, y + 94 + 20); must("1".equals(prefs.get("pins")), "ligar Tocar nos pinos: " + prefs);
-            tap(p, 0, y + 94 + 48 + 20); must("1".equals(prefs.get("up")) && p.g.hold(), "pedir a tela em pé: " + prefs);
-            tap(p, 0, y + 94 + 48 + 20); must("0".equals(prefs.get("up")) && !p.g.hold(), "voltar a deitar");
-            tap(p, 100, y + 98 + 7 * 48 + 60); must(p.g.screen == Game.Screen.MENU, "Pronto: " + p.g.screen);
+            Check.option(p, "up"); must("1".equals(prefs.get("up")) && p.g.hold(), "pedir a tela em pé: " + prefs);
+            Check.option(p, "up"); must("0".equals(prefs.get("up")) && !p.g.hold(), "voltar a deitar");
+            for (String k : new String[] {"bar", "buzz", "shake", "space"}) { Check.subject(p, k); p.shot(to + "opcoes-" + k); }
+            Check.shutOptions(p); must(p.g.screen == Game.Screen.MENU, "Voltar: " + p.g.screen);
             if (vh < 700) continue;
             for (Game.Screen s : new Game.Screen[] {Game.Screen.ABOUT, Game.Screen.STUDIO, Game.Screen.FACES, Game.Screen.PADS, Game.Screen.SPACE}) { p.g.go(s); p.step(16); p.shot(to + s.name().toLowerCase()); }
             p.g.go(Game.Screen.MENU); p.step(16);

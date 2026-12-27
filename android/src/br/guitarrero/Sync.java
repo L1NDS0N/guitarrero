@@ -16,6 +16,8 @@ final class Sync {
         private final List<double[]> l = new ArrayList<>();
         private double want, off, last;
         synchronized void clear() { l.clear(); want = off = last = 0; }
+        /** Alguma resposta já chegou? */
+        synchronized boolean ready() { return !l.isEmpty(); }
 
         private static double cost(double[] s, double got) { return s[0] + (got - s[2]) * AGE; }
         synchronized void add(double sent, double server, double got) {

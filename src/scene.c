@@ -310,10 +310,13 @@ static const Actor band[] = {
 	{-330, 3080, 2700,  -200, SPR_FACE_MENINO,    SPR_VIOLAO, {40, 130, 80}, {170, 150, 110}, {168, 104, 66}, {34, 22, 18}, 0},
 };
 
-// Tela dividida: guitarra e baixo no vão entre as esteiras, o resto em volta do fogo.
+// Tela dividida: o músico de cada pessoa colado na esteira dela, virado para ela; o resto em volta do fogo, entre os dois.
 static const Actor duo[] = {
-	{-105, 1750, 3900,  -120, SPR_FACE_GUITARIST, SPR_GUITAR, {150, 34, 28}, {44, 52, 92}, {196, 128, 84}, {120, 66, 32}, 1},
-	{ 105, 1850, 4000,   120, SPR_FACE_BASSIST,   SPR_BASS,   {34, 34, 42},  {70, 62, 56}, {150, 92, 58},  {128, 82, 54}, 3, 1, {58, 40, 30}},
+	{-172, 1120, 4000,   330, SPR_FACE_GUITARIST, SPR_GUITAR, {150, 34, 28}, {44, 52, 92}, {196, 128, 84}, {120, 66, 32}, 1},
+	{ 176, 1120, 4000,  -215, SPR_FACE_BASSIST,   SPR_BASS,   {34, 34, 42},  {70, 62, 56}, {150, 92, 58},  {128, 82, 54}, 3, 1, {58, 40, 30}},
+	{ 125, 2350, 3900,   120, SPR_FACE_SANFONEIRO, -3,        {226, 214, 186}, {92, 62, 40}, {170, 106, 68}, {138, 80, 40}, 1},
+	{-125, 2350, 3900,  -120, SPR_FACE_DRUMMER,   -2,         {212, 180, 96}, {60, 44, 36}, {222, 160, 114}, {112, 70, 42}, 4, 2, {128, 128, 128}},
+	// com o chefe no vão, os dois do fundo abrem para os lados dele
 	{ 460, 2700, 4000,   330, SPR_FACE_SANFONEIRO, -3,        {226, 214, 186}, {92, 62, 40}, {170, 106, 68}, {138, 80, 40}, 1},
 	{-460, 2700, 4000,  -300, SPR_FACE_DRUMMER,   -2,         {212, 180, 96}, {60, 44, 36}, {222, 160, 114}, {112, 70, 42}, 4, 2, {128, 128, 128}},
 };
@@ -461,6 +464,16 @@ static void talk(int mine, int k) {            // um fala, o outro concorda com 
 
 static void act_pose(int i);
 
+// O músico faz o que a pessoa dele faz: firme no acerto, larga as cordas no erro
+static void mood_pose(int i) {
+	int m = S->mood[i];
+	if (S->duel) P.yaw += i ? 645 : -760;      // um contra o outro: vira as costas para a esteira e encara o rival
+	if (m & MOOD_HIT) { P.dip += 12; P.nod -= 200; }
+	if (!(m & MOOD_MISS)) return;
+	P.dip += 10; P.nod -= 460; P.look = (tug(tm * 60) * 300 >> 12) - duo[i].yaw - P.yaw;      // balança a cabeça para quem joga, não para o lado
+	P.arm = P.both = 4096; P.el = (P3) {-126, -286, -24}; P.hl = (P3) {-182, -372, -50};
+}
+
 static void pose(int i, int inst, int ph) {
 	// swing, joelho, giro, cabeça: cada um dança do seu jeito
 	static const int16_t feel[8][4] = {{11, 9, 130, 200}, {9, 7, 90, 260}, {15, 12, 170, 160}, {17, 9, 210, 150}, {13, 13, 120, 220}, {20, 10, 260, 120}, {13, 7, 150, 130}, {22, 16, 240, 280}};
@@ -503,6 +516,7 @@ static void pose(int i, int inst, int ph) {
 	}
 	for (int j = 0; j < 2; j++) if (tic[j].kind >= 0 && tic[j].who == i) tic_pose(tic[j].kind, tic[j].t, i == 0 || i == 2 || i == 4 || i == 7 ? 1 : -1);
 	act_pose(i);
+	if (S->split && i < 2) mood_pose(i);
 	int t = pets_omen();
 	if (!t) t = legend_howl();
 	if (t && t < 330 && i >= 4 && i < 7) {     // pousou a rasga-mortalha, ou uivou o Lobisomem: testa, peito, ombro, ombro
@@ -848,8 +862,9 @@ static void triangulo(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
 
 // cabeça com o rosto; no medo, vira para o mato
 static void head(const Actor *a, int idx, int sh, int ph, int tm, int sway) {
-	int look = S->scared ? 1500 + (isin(tm * 40 + idx * 900) * 420 >> 12) : (tug(ph / 4 + idx * 999) * 120 >> 12) + P.look - sway / 2;
-	if (a->x > 0 && S->scared) look = -look;
+	int back = S->scared && !(S->split && idx < 2);      // no susto olham para o breu; o músico de quem joga só treme, de cara para a tela
+	int look = back ? 1500 + (isin(tm * 40 + idx * 900) * 420 >> 12) : (tug(ph / 4 + idx * 999) * 120 >> 12) + P.look - sway / 2;
+	if (a->x > 0 && back) look = -look;
 	int hs = isin(look), hc = icos(look), oy = sh - 68;
 	P3 h[8];
 	skin_tex = -1;
@@ -1151,6 +1166,56 @@ static void boss(int kind) {
 	puppet_board((mula ? SPR_MULA0 : SPR_LOBO0) + f, x, -b, 1900, 0, 0, w, h, c, F_FLIP, 0, tug(S->beat / 2 - 300) * 50 >> 12);
 }
 
+/* ---------------------------------------------------------------- dois na mesma tela */
+
+static int ease(int cur, int to, int shift) {
+	for (int i = 0; i < frame_dt; i++) {
+		int d = (to - cur) >> shift;
+		cur += d ? d : (to > cur) - (to < cur);
+	}
+	return cur;
+}
+
+static int blue[2], slump[2];      // quanto do fogo azul e do tombo de cada um já se vê, 0..4096
+static void two(const SceneState *s, Rgb fire, Rgb star) {
+	static const Rgb hue[2] = {{35, 95, 108}, {120, 65, 30}};      // a cor de cada pessoa, a mesma do nome
+	Rgb was = tint;
+	SceneState own = *s;
+	for (int i = 0; i < 2; i++) {
+		const Actor *a = &duo[i];
+		DVECTOR q[4];
+		int near = 1;
+		blue[i]  = ease(blue[i], s->mood[i] & MOOD_STAR ? 4096 : 0, 3);
+		slump[i] = ease(slump[i], s->mood[i] & MOOD_DOWN ? 4096 : 0, 3);
+		for (int j = 0; j < 4; j++) near &= project(a->x + (j & 1 ? 200 : -200), 0, a->z + (j & 2 ? -140 : 180), &q[j]) > NEAR;
+		if (near) spr_quad(Z_GROUND - 2, SPR_GLOW, q, blue[i] > 2048 ? RGB(24, 70, 150) : hue[i], F_ADD);      // cada um na sua luz
+		if (blue[i] > 64) billboard(SPR_GLOW, a->x, 40, a->z + 60, 560, 660, rgb_scale(RGB(26, 84, 150), blue[i]), F_ADD, 6);
+		tint.r = fire.r + ((star.r - fire.r) * blue[i] >> 12);
+		tint.g = fire.g + ((star.g - fire.g) * blue[i] >> 12);
+		tint.b = fire.b + ((star.b - fire.b) * blue[i] >> 12);
+		own.star = s->mood[i] >> 1 & 1; own.scared = s->mood[i] >> 4 & 1;
+		S = &own; fall = slump[i];
+		actor(a, i);
+		S = s; fall = 0;
+	}
+	tint = was;
+}
+
+// O feitiço sai de um músico e chega no outro. Só desenho: o efeito não espera.
+static void spell(const SceneState *s) {
+	int t = s->spell, n = clampi(t * 4096 / 44, 0, 4096), out = clampi((SPELL_T - t) * 256, 0, 4096);
+	int xa = duo[s->from].x, xb = duo[!s->from].x, z = duo[0].z - 60;
+	if (t < 1) return;
+	for (int i = 0; i < 6; i++) {              // o rastro
+		int u = n - i * 340;
+		if (u < 0) break;
+		int w = 150 - i * 16;
+		billboard(SPR_GLOW, xa + ((xb - xa) * u >> 12), -230 - (isin(u / 2) * 170 >> 12) + w / 2, z, w, w, rgb_scale(RGB(110, 60, 190), (6 - i) * out / 6), F_ADD, -6);
+	}
+	if (n < 4096) billboard(SPR_POW_BREU + s->power, xa + ((xb - xa) * n >> 12), -230 - (isin(n / 2) * 170 >> 12) + 45, z, 90, 90, WHITE, 0, -8);
+	else billboard(SPR_GLOW, xb, -80, z, 420, 420, rgb_scale(RGB(120, 70, 200), out), F_ADD, -6);
+}
+
 /* ---------------------------------------------------------------- quadro */
 
 void scene_reset(int zoom) {
@@ -1162,16 +1227,9 @@ void scene_reset(int zoom) {
 	act.wait = 240; tic[0].wait = 160; tic[1].wait = 240;
 	loose = fry = 0;
 	__builtin_memset(hang, 0, sizeof(hang));
+	blue[0] = blue[1] = slump[0] = slump[1] = 0;
 	pets_reset();
 	legends_reset();
-}
-
-static int ease(int cur, int to, int shift) {
-	for (int i = 0; i < frame_dt; i++) {
-		int d = (to - cur) >> shift;
-		cur += d ? d : (to > cur) - (to < cur);
-	}
-	return cur;
 }
 
 void scene_draw(const SceneState *s) {
@@ -1210,9 +1268,8 @@ void scene_draw(const SceneState *s) {
 	act_step();
 	tic_step();
 	if (s->split) {
-		if (s->boss) boss(s->boss);
-		for (int i = s->boss ? 2 : 0; i < (int) (sizeof(duo) / sizeof(duo[0])); i++)
-			actor(&duo[i], i == 2 ? 3 : i == 3 ? 2 : i);
+		if (s->boss) boss(s->boss); else { two(s, t0, (Rgb) {90, 194, 255}); spell(s); }
+		for (int i = 0; i < 2; i++) actor(&duo[(s->boss ? 4 : 2) + i], 3 - i);
 	} else
 		for (int i = 0; i < (int) (sizeof(band) / sizeof(band[0])); i++)
 			actor(&band[i], i);

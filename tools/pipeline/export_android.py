@@ -84,9 +84,9 @@ def main(out):
     for f in ("motor.wasm", "rapido.wasm", "redes.json"):
         shutil.copy(WEB / "assets/ouvido" / f, a / "ouvido")
     shutil.copytree(ROOT / "android/mao", a / "mao", dirs_exist_ok=True)       # página que lê a mão pela câmera; o motor e o modelo, 17 MB, o aplicativo baixa na primeira vez (Nets.java)
-    for f in ("camera", "hands", "air", "maos", "hand-worker"):
+    for f in ("camera", "hands", "air", "libras", "escola", "maos", "hand-worker"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "mao")
-    for f in ("vision.mjs", "motor.js", "arquivos.json", "LICENCA.txt"):
+    for f in ("vision.mjs", "motor.js", "sinais.webp", "arquivos.json", "LICENCA.txt"):
         shutil.copy(WEB / "assets/mao" / f, a / "mao")
     shutil.rmtree(a / "charts")                    # sobra de quando a lista era outra
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)

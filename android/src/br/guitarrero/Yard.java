@@ -10,9 +10,14 @@ final class Yard {
     /** Quem pinta por baixo das notas: a placa de vídeo no aparelho (GlStage), a CPU nos testes. */
     interface Stage {
         void yard(int figures, int width);                  // figuras em Cena.vtx_at(), numa tela de width x 240
+        /** Vem aí a Feira: a folha dela fica pronta. want falso: pode largar. Falso: não deu, e a cena é no quintal. */
+        boolean fair(boolean want);
         boolean wood(float[] v, float vw);                  // tábua e trilhos da esteira: 5 peças de 4 cantos, com x, y, u, v, cor e distância; falso: não sabe
     }
 
+    static final String[] PLACES = {"Quintal", "Feira"};
+    int place;                                              // um de PLACES; as contas são as de venue(), em shared/cena/web.c
+    private int shown;
     Stage stage;
     double beat;
     int mult = 1;
@@ -45,6 +50,8 @@ final class Yard {
     void draw(long t) {
         owed = Math.min(6, owed + Math.max(0, t - last) * 60 / 1000.0);
         last = t;
+        int now = stage != null && stage.fair(place == 1) && place == 1 ? 1 : 0;
+        if (now != shown) { Cena.venue(shown = now); figures = 0; }
         if (owed >= (cost > 6 ? 1.8 : 0.8) || figures == 0) {       // aparelho lento: o cenário a 30 por segundo, as notas a 60
             int dt = (int) Math.max(1, Math.round(owed));
             long t0 = System.nanoTime();

@@ -3,7 +3,7 @@
 
 export const SUBJECTS = [                                   // na ordem da tela; assunto sem nada para mostrar some
   ['jogo', 'Jogo', ['split', 'pulls', 'rever']],
-  ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm']],
+  ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'place']],
   ['som', 'Som', ['buzz', 'hum', 'silent', 'wide', 'tuner']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
   ['controle', 'Controle', ['pads', 'shake', 'hand']],
@@ -11,6 +11,7 @@ export const SUBJECTS = [                                   // na ordem da tela;
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
   ['rever', 'Ver a apresentação de novo', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
+  ['place', 'Cenário', 'O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões.'],
   ['tuner', 'Afinar a voz (teste)', 'Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado.'],
   ['pads', 'Configurar controle', 'Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente.'],
   ['shake', 'Sacudir quebra a garrafa', 'Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa.'],
@@ -25,7 +26,7 @@ export const LATE = ['split', 'pulls'], QUIET = ['rival', 'vroom', 'take', 'meme
 export const PICTURES = ['split', 'pulls', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 
 const $ = s => document.querySelector(s);
-const ID = { rever: 'rever', tuner: 'abrir-afinar', cloud: 'abrir-nuvem', shake: 'op-sacudir', rival: 'op-tela' }, SPIN = ['shake', 'rival'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const ID = { rever: 'rever', tuner: 'abrir-afinar', cloud: 'abrir-nuvem', shake: 'op-sacudir', rival: 'op-tela', place: 'op-cenario' }, SPIN = ['shake', 'rival', 'place'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
 /** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {

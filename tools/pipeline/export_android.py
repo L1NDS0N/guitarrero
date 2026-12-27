@@ -67,6 +67,7 @@ def main(out):
     art.resize((art.width * 3 // 4, art.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "opcoes.webp", quality=72, method=6)
     keeps = Image.open(WEB / "assets/vida.webp").convert("RGBA")
     keeps.resize((keeps.width * 3 // 4, keeps.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "vida.webp", quality=74, alpha_quality=70, method=6)
+    shutil.copy(WEB / "assets/feira.webp", a)      # a folha do segundo cenário, aberta só quando ele é o escolhido
     run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/cena.wasm", out / "gen/br/guitarrero/Cena.java", "br.guitarrero"])
     (out / "gen/br/guitarrero/Cena.bin").replace(a / "cena.bin")
     for f in ("GermaniaOne-Regular.ttf", "Sancreek-Regular.ttf"):

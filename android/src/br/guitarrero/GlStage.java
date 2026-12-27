@@ -28,7 +28,12 @@ final class GlStage implements Yard.Stage {
     private EGLDisplay dpy = EGL14.EGL_NO_DISPLAY;
     private EGLContext ctx = EGL14.EGL_NO_CONTEXT;
     private EGLSurface out = EGL14.EGL_NO_SURFACE;
-    private int size, art, wood, buffer;
+    private int size, art, wood, buffer, fair;
+    private boolean three;
+    /** De onde vem a folha da Feira (feira.webp), decodificada só quando ela é escolhida. */
+    interface Sheet { Bitmap get() throws java.io.IOException; }
+    private Sheet sheet;                                    // null: já falhou nesta abertura
+    GlStage(Sheet s) { sheet = s; }
     private final FloatBuffer plank = ByteBuffer.allocateDirect(4 * 180).order(ByteOrder.nativeOrder()).asFloatBuffer();
 
     private static void must(boolean ok, String what) { if (!ok) throw new IllegalStateException(what + ": " + EGL14.eglGetError()); }
@@ -45,7 +50,7 @@ final class GlStage implements Yard.Stage {
         }
         must(n[0] > 0 && cfg[0] != null, "configuração");
         EGL14.eglGetConfigAttrib(dpy, cfg[0], EGL14.EGL_RENDERABLE_TYPE, v, 0);
-        boolean three = (v[0] & ES3) != 0;
+        three = (v[0] & ES3) != 0;
         ctx = EGL14.eglCreateContext(dpy, cfg[0], EGL14.EGL_NO_CONTEXT, new int[] {EGL14.EGL_CONTEXT_CLIENT_VERSION, three ? 3 : 2, EGL14.EGL_NONE}, 0);
         must(!EGL14.EGL_NO_CONTEXT.equals(ctx), "contexto");          // equals: o objeto é novo mesmo quando falha
         out = EGL14.eglCreateWindowSurface(dpy, cfg[0], s, new int[] {EGL14.EGL_NONE}, 0);
@@ -115,16 +120,27 @@ final class GlStage implements Yard.Stage {
         GLES20.glVertexAttribPointer(1, 2, GLES20.GL_FLOAT, false, stride, 8);
         GLES20.glVertexAttribPointer(2, 4, GLES20.GL_FLOAT, false, stride, 16);
     }
+    @Override public boolean fair(boolean want) {
+        if (want && fair == 0 && sheet != null) {
+            Bitmap b = null;
+            try { b = sheet.get(); } catch (java.io.IOException | OutOfMemoryError e) { android.util.Log.w("Guitarrero", "ERRO feira: " + e); }
+            if (b == null) sheet = null; else { fair = texture(b, three, false); b.recycle(); }
+        }
+        if (!want && fair != 0) { GLES20.glDeleteTextures(1, new int[] {fair}, 0); fair = 0; }
+        return fair != 0;
+    }
     @Override public void yard(int figures, int width) {
         ByteBuffer m = Cena.M.duplicate();
         m.position(Cena.vtx_at());
+        int there = Cena.fair();                            // as primeiras figuras são da folha da Feira
         GLES20.glUniform2f(size, width, 240);
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, art);
         GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, figures * 128, m, GLES20.GL_STREAM_DRAW);
         pointers(32);
         GLES20.glDisableVertexAttribArray(3);
         GLES20.glVertexAttrib1f(3, 1);
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, figures * 6, GLES20.GL_UNSIGNED_SHORT, 0);
+        if (there > 0) { GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fair); GLES20.glDrawElements(GLES20.GL_TRIANGLES, there * 6, GLES20.GL_UNSIGNED_SHORT, 0); }
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, art);
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, (figures - there) * 6, GLES20.GL_UNSIGNED_SHORT, there * 12);
     }
     @Override public boolean wood(float[] v, float vw) {
         plank.position(0);

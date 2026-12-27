@@ -67,7 +67,8 @@ rede=$(sed -nE 's/.*"(https:\/\/raw[^"]*)".*/\1/p' android/src/br/guitarrero/Net
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 26 ] && curl -sfIL -m 20 -o /dev/null "$rede" && { separa=2; limite=480; }
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 painel() { if [ "$sdk" -ge 24 ]; then adb shell cmd statusbar "$1" >/dev/null; else adb shell service call statusbar "$([ "$1" = collapse ] && echo 2 || echo 1)" >/dev/null; fi; sleep 2; }
-aperta() { # toca no meio do que tem este texto ou nome na tela
+aperta() { # toca no meio do que tem este texto ou nome na tela. O Android 5 não lê o painel: lá, toca na primeira notificação
+  [ "$sdk" -ge 23 ] || { adb shell input tap $((H / 2)) $((W * 15 / 100)); return; }
   local n; for _ in 1 2 3; do adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1; n=$(adb exec-out cat /sdcard/tela.xml 2>/dev/null | tr '>' '\n' | grep -aiE "(text|resource-id)=\"[^\"]*($1)" | tail -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ -n "$n" ] && break; sleep 1; done
   [ -n "$n" ] || { echo "       não achei '$1' na tela: $(adb exec-out cat /sdcard/tela.xml 2>/dev/null | tr '>' '\n' | grep -aoE ' text="[^"]+"' | head -12 | tr '\n' ' ')"; return 1; }
   adb shell input tap $(echo "$n" | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')

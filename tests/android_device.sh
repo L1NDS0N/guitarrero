@@ -107,7 +107,9 @@ if espera '^ESTUDIO ' $limite; then
   read -r _ id facil _ _ expert ms gen < <(log | grep '^ESTUDIO ' | tail -1)
   [ "$expert" -ge 260 ] && [ "$expert" -le 330 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 70000 ] && [ "$ms" -le 78000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
   [ "$gen" -ge $separa ] && ok "estúdio: $([ "$gen" = 2 ] && echo "instrumentos separados no aparelho" || echo "banda toda junta")" || no "estúdio: caiu no gerador antigo"
-  if [ $separa = 2 ]; then                                  # Parar, e fechar o jogo no meio
+  if [ $separa = 2 ]; then                                  # a faixa do instrumento foi guardada e encaixada; adiante, Parar, e fechar o jogo no meio
+    fx=$(adb logcat -d -v raw -s System.out:I System.err:W | tr -d '\r' | grep -a 'Guitarrero: faixa' | tail -1); echo "       $fx"
+    echo "$fx" | grep -qE 'faixa guitarra, [0-9]{6} bytes, desvio -?[0-9.]+ ms' && ok "instrumento mais alto: faixa guardada em Opus" || no "a faixa do instrumento não foi guardada"
     MARCA=.; fazer() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es ir "'instrumento $id'" >/dev/null; sleep 7; canto -100 166; sleep 2; adb shell input keyevent HOME; espera '^FORA instrumento' 10 || no "fazer outro instrumento fora da tela"; }
     fazer; painel expand-notifications; foto notificacao-parar; aperta Parar; espera '^FORA fim' 40 && log | grep -q '^PARAR instrumento' && ! log | grep -q '^AVISO' && ok "Parar na notificação para o trabalho" || { no "Parar na notificação"; log | grep -aE '^(FORA|AVISO|PARAR|OUVIDO)' | tail -5; }
     painel collapse
@@ -116,6 +118,7 @@ if espera '^ESTUDIO ' $limite; then
     painel collapse; caiu 'parar e fechar'
   fi
   robo "$id" 5 14
+  [ $separa = 1 ] || { adb logcat -d -v raw -s Guitarrero:V | grep -a -E 'SOM com a faixa|sem a faixa|misturador' | sed 's/^/       /'; adb logcat -d -v raw -s Guitarrero:I | grep -aq 'SOM com a faixa' && ok "instrumento mais alto: a partida toca com a faixa somada" || no "a partida tocou sem a faixa"; }
 else no "estúdio não converteu em $limite s"; adb logcat -d -v time -s Guitarrero:V | grep -av 'FPS' | cut -c7-240 | tail -30; adb logcat -d -v time | grep -ai 'chromium\|cr_\|lowmemory' | cut -c7-240 | tail -20; foto estudio-parado; fi
 
 # Disco de PS1 com essa música: Minhas músicas (a quarta linha, com o servidor configurado), Disco de PS1, Montar. O .zip fica em Downloads (Android 10+) ou na pasta do jogo, e abre num computador

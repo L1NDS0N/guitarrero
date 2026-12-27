@@ -1858,7 +1858,9 @@ const cases = {
     await box.getByLabel('Baixo').check();
     await shot(p, 'instrumentos');
     await box.locator('[type=submit]').click(); await told('1 música pronta');
-    const guitar = await song(0);
+    const guitar = await song(0), lifts = await p.evaluate(async () => { const s = await import('/js/studio.js'), [x] = await s.list(), f = await s.open(x.id); return { has: x.lifts, all: Object.entries(f.lifts).map(([k, l]) => [k, l.blob.type, l.blob.size, l.lag, f.audio.size]) }; });
+    assert.deepStrictEqual(lifts.has, ['guitarra', 'baixo'], 'a faixa de cada instrumento pedido fica guardada');
+    for (const [k, type, size, lag] of lifts.all) assert(type === 'audio/ogg' && size > 1e5 && size < 5e5 && Math.abs(lag) < 0.003, `faixa: ${JSON.stringify([k, type, size, lag])}`);
     assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', 5, ['baixo']]);
     assert.match(await row.textContent(), /Faltam 3/);
     await row.locator('select').first().waitFor();
@@ -1890,7 +1892,49 @@ const cases = {
     assert.strictEqual((await song(1)).gen, 1);
     assert.match(await p.locator('#estudio-lista li').nth(1).textContent(), /Refazer|refazer/);
     p.errors = p.errors.filter(e => !/ERR_FAILED/.test(e));
-    return [p, `guitarra ${guitar.n}, baixo ${bass.n}; troca, faz depois, guarda e aguenta sem internet`];
+    return [p, `guitarra ${guitar.n}, baixo ${bass.n}; faixas em Opus de ${lifts.all.map(l => Math.round(l[2] / 1000)).join(' e ')} KB, a ${lifts.all.map(l => (l[3] * 1000).toFixed(2)).join(' e ')} ms da gravação; troca, faz depois, guarda e aguenta sem internet`];
+  },
+  async 'mais alto'() {                                      // o som que sai de verdade: 10% da faixa, 25% no fogo azul, na mesma amostra que a música, com a faixa em Opus e em ADPCM
+    const p = await open(''), got = await p.evaluate(async () => {
+      const RATE = 22050, SECONDS = 8, L = await import('/js/lift.js');
+      let seed = 9, low = 0;
+      const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff * 2 - 1, hiss = () => Float32Array.from({ length: RATE * SECONDS }, () => (low += (rnd() - low) * 0.35) * 0.5);
+      const stem = hiss(), other = hiss(), song = stem.map((v, i) => v + other[i] * 0.6), out = {};
+      const wav = d => { const b = new DataView(new ArrayBuffer(44 + d.length * 2)), t = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); t(0, 'RIFF'); b.setUint32(4, 36 + d.length * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, RATE, true); b.setUint32(28, RATE * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, 'data'); b.setUint32(40, d.length * 2, true); d.forEach((v, i) => b.setInt16(44 + i * 2, Math.round(v * 32767), true)); return new Blob([b]); };
+      const Real = window.AudioContext;
+      // sound.js numa saída de mentira, que guarda o que tocaria: mudo, para sobrar só a faixa
+      async function render(own, mix, from) {
+        let made;
+        window.AudioContext = class extends OfflineAudioContext { constructor() { super(2, 44100 * 7, 44100); made = this; } get state() { return 'running'; } };
+        const snd = await import(`/js/sound.js?${Math.random()}`);
+        await snd.wake(); window.AudioContext = Real;
+        await snd.loadFile(wav(mix), 0, own);
+        snd.start(from);
+        made.suspend(3.5).then(() => { snd.wide(true); OfflineAudioContext.prototype.resume.call(made); });
+        return (await made.startRendering()).getChannelData(0);
+      }
+      // quanto da faixa há na saída entre a e b segundos, e o quanto a saída inteira se afasta dela
+      const share = (y, a, b, from) => { let xy = 0, xx = 0; for (let i = Math.round(a * 44100); i < b * 44100; i++) { const t = (i / 44100 - 0.08 + from / 1000) * RATE, k = Math.floor(t), x = stem[k] + (stem[k + 1] - stem[k]) * (t - k); xy += x * y[i]; xx += x * x; } return xy / xx; };
+      const quiet = new Float32Array(stem.length), Enc = window.AudioEncoder;
+      for (const how of ['opus', 'adpcm']) {
+        if (how === 'adpcm') window.AudioEncoder = undefined;
+        const own = await L.keep(stem, song);
+        window.AudioEncoder = Enc;
+        const y = await render(own, quiet, 0), late = await render(own, quiet, 1500);
+        out[how] = { type: own?.blob.type, size: own?.blob.size, lag: own?.lag * 1000, play: share(y, 0.3, 3.4, 0), blue: share(y, 4.6, 6.9, 0), late: share(late, 0.3, 3.4, 1500) };
+      }
+      const own = await L.keep(stem, song), a = await render(null, song, 0), b = await render(own, song, 0);      // com a música junto: a de sempre, mais a faixa
+      out.sum = share(b.map((v, i) => v - a[i]), 0.3, 3.4, 0);
+      const loud = song.map(v => Math.max(-1, Math.min(1, v * 6))), c = await render({ ...own, lag: own.lag }, loud, 0);
+      out.top = c.subarray(0, 44100 * 3).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      out.wrong = await L.keep(other, stem);
+      const bad = await render({ blob: new Blob(['nada'], { type: 'audio/ogg' }), lag: 0 }, song, 0); out.bad = bad.every((v, i) => i > 44100 * 3 || Math.abs(v - a[i]) < 1e-6);
+      return out;
+    }), near = (a, b, e) => Math.abs(a - b) < e, said = JSON.stringify(got);
+    assert(got.opus.type === 'audio/ogg' && got.adpcm.type === 'audio/x-adpcm' && got.opus.size < 60000, said);
+    for (const k of ['opus', 'adpcm']) assert(near(got[k].play, 0.1, 0.012) && near(got[k].late, 0.1, 0.012) && near(got[k].blue, 0.25, 0.04), `${k}: ${said}`);
+    assert(near(got.sum, 0.1, 0.012) && got.top > 0.9 && got.top <= 1.0001 && got.wrong === null && got.bad, said);
+    return [p, `Opus: ${(got.opus.play * 100).toFixed(1)}% e ${(got.opus.blue * 100).toFixed(1)}%, desvio de ${got.opus.lag.toFixed(2)} ms, ${Math.round(got.opus.size / 1000)} KB em 8 s; ADPCM: ${(got.adpcm.play * 100).toFixed(1)}% e ${(got.adpcm.blue * 100).toFixed(1)}%; no teto não estoura`];
   },
   async 'editor de notas'() {                               // música em branco, editada só com o dedo a 640x360, testada, salva, tocada e no disco de PS1
     const p = await open('?auto', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), ed = '#editor';
@@ -2299,11 +2343,21 @@ const cases = {
     await told('Acordes novos prontos');
     await shot(p, 'acordes-prontos');
     const tuned = JSON.parse(await kept());
+    assert.deepStrictEqual(tuned.song.lifts, ['guitarra'], 'acertar os acordes traz a faixa da guitarra'); delete tuned.song.lifts;
     mend(tuned.chart);
     assert.deepStrictEqual([tuned.chart.notes, { ...tuned.song, cifra: 0 }, tuned.prev, await record()], [was.chart.notes, { ...b.song, cifra: 0 }, undefined, marks], 'acertar os acordes mexeu em mais coisa');
     assert.strictEqual(await notas.getByRole('button', { name: 'Acertar os acordes: Coco' }).count(), 0);
     b = await bring(copy);
     assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 5, 1, true]);
+    // A cópia não leva a faixa separada: o botão a refaz, sem tocar em mais nada
+    const plain = JSON.parse(await kept());
+    assert.match(await notas.textContent(), /10%, e 25% com o fogo azul/);
+    await shot(p, 'mais-alto-pergunta');
+    await press('Deixar a guitarra mais alta: Coco'); await told('na partida você ouve a guitarra mais alta');
+    const high = JSON.parse(await kept());
+    assert.deepStrictEqual(high.song.lifts, ['guitarra']); delete high.song.lifts;
+    assert.deepStrictEqual(high, plain, 'separar mexeu em mais coisa');
+    assert.strictEqual(await notas.getByRole('button', { name: /mais alta/ }).count(), 0);
     await ask('Voltar às notas de antes'); await told('notas de antes voltaram');
     assert.deepStrictEqual(JSON.parse(await kept()).chart, was.chart);
     const bad = path.join(OUT, 'copia-ruim.zip');
@@ -2544,12 +2598,13 @@ const online = {
     });
     const talk = want => p.addInitScript(want => {
       window.out = null; window.steps = [];
-      window.app = { job: () => JSON.stringify({ want, lead: 2000 }), at: (v, t) => { steps.push([v, t]); return true; }, done: s => { out = JSON.parse(s); }, fail: c => { out = { code: c }; } };
+      window.app = { job: () => JSON.stringify({ want, lead: 2000 }), at: (v, t) => { steps.push([v, t]); return true; }, done: s => { out = JSON.parse(s); }, fail: c => { out = { code: c }; }, stem: (k, b64) => { (window.stems ??= {})[k] = b64; } };
     }, want);
     await talk(['guitarra', 'bateria']);
     await p.goto('https://appassets.androidplatform.net/ouvido.html');
     await p.waitForFunction(() => window.out, null, { timeout: 90000 });
-    const got = await p.evaluate(() => ({ out, steps }));
+    const got = await p.evaluate(() => ({ out, steps, stems: Object.entries(window.stems ?? {}).map(([k, b]) => [k, atob(b).slice(0, 4), atob(b).length]) }));
+    assert(got.stems.length === 2 && got.stems.every(([, m, n]) => m === 'OggS' && n > 1e5 && n < 5e5), `faixas: ${JSON.stringify(got.stems)}`);
     assert(!got.out.code, JSON.stringify(got.out));
     assert(got.out.guitarra.notes[3].length > 100 && got.out.bateria.notes[3].length > 80 && Math.abs(got.out.guitarra.length_ms - 48000) < 2500, JSON.stringify([got.out.guitarra.length_ms, got.out.guitarra.notes[3].length]));
     assert(got.steps.length > 5 && got.steps.every(([v], i, a) => !i || v >= a[i - 1][0] - 1e-6) && got.steps.some(([, t]) => t), 'andamento');
@@ -2668,6 +2723,7 @@ const online = {
   try { console.log(`  ok   dados: ${data()}`); } catch (e) { bad++; console.log(`  FALHOU dados: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'mao') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'hands_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU leitura da mão: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'cifra_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
+  if (!process.env.CASO || process.env.CASO === 'mais alto') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lift_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU instrumento mais alto: ${e.message}`); }
   if (!process.env.CASO || process.env.CASO === 'espaço e limpeza') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'clean_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU limpeza: ${e.message}`); }
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;

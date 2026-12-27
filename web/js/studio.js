@@ -102,7 +102,7 @@ export async function redoChords(id, lead, step, signal) {
   const part = partOf(song), was = wasOf(f), { charts: { [part]: c }, lifts } = await hearFile(f.audio, [part], lead, step, signal, false, was);
   if (!c) throw fail('ausente');
   const diff = await write(id, (song, v) => { if (!same(v, was)) throw fail('acordes'); return [tune(v, c), { cifra: c.cifra }]; });
-  return { ...diff, ...song.part && await saveLifts(id, lifts) };       // de outra pessoa: não se sabe de que instrumento são as notas
+  return { ...diff, ...!guest(song) && await saveLifts(id, lifts) };
 }
 /** Só a faixa do instrumento de agora, para tocar mais alto (lift.js). Notas, acordes e recordes ficam. */
 export async function redoLift(id, lead, step, signal) {
@@ -114,8 +114,9 @@ export async function redoLift(id, lead, step, signal) {
 }
 // Guardada à parte, depois das notas: se não couber, a música toca como sempre, e nada mais se perde
 const saveLifts = (id, lifts) => (Object.keys(lifts).length ? write(id, (song, v) => [{ ...v, lifts: { ...v.lifts, ...lifts } }, { lifts: [...new Set([...song.lifts ?? [], ...Object.keys(lifts)])] }]).catch(e => { console.warn(`faixa: ${e.message}`); return {}; }) : {});
-/** Falta a faixa do instrumento que se toca. Não vale para a que veio de outra pessoa: não se sabe de que instrumento são as notas. */
-export const flat = song => !!song.part && !stale(song) && !song.lifts?.includes(partOf(song));
+const guest = song => song.src?.startsWith('sala|');       // veio de outra pessoa: não se sabe de que instrumento são as notas
+/** Falta a faixa do instrumento que se toca. */
+export const flat = song => !guest(song) && !stale(song) && !song.lifts?.includes(partOf(song));
 export const partOf = song => song.part ?? 'guitarra';
 export const partsOf = song => song.parts ?? (song.notes.some(n => n) ? [partOf(song)] : []);
 /** Notas de mais instrumentos na mesma música. As de agora continuam valendo. Devolve o que mudou na ficha; missing: os que quase não tocam. */

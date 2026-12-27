@@ -14,7 +14,7 @@ from.crew = (navigator.hardwareConcurrency || 2) >= 8 ? 4 : 2;       // sobra pr
 // A faixa do instrumento vai em Opus; quem a encaixa na gravação é o Java, com o decodificador que vai tocá-la
 async function stem(part, pcm) {
   const blob = await press(pcm);
-  if (!blob) return;
+  if (!blob) return;                                        // sem ela, a música toca como sempre
   const r = new FileReader(), url = await new Promise((ok, no) => { r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
   app.stem(part, url.slice(url.indexOf(',') + 1));
 }

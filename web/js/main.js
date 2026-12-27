@@ -2,7 +2,7 @@ import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, pace, sharpness, keepSharp, side, W, H } from './art.js';
 import { drawYard, loadYard, gpu, yardCost, yardGL, crowd, front } from './yard.js';
 import { Folk } from './folk.js';
-import { singing, ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons } from './view.js';
+import { singing, ahead, drawBoard, drawHud, laneAt, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, shift, span } from './view.js';
 import { Moons } from './moons.js';
 import { still } from './moonview.js';
 import { LANES, Play } from './game.js';
@@ -17,6 +17,8 @@ import { Voice } from './voice.js';
 import { FILTERS } from './filters.js';
 import { Block } from './block.js';
 import { Stands } from './stands.js';
+import { touchOf } from './tape.js';
+import { RivalView, rivalChoice } from './rivalview.js';
 import { Records } from './records.js';
 import { cut, fetchLrc, lyricsFor } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
@@ -50,7 +52,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, take: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, pulls: false, take: false, rival: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, hand: false, handFix: 0, intro: false, tips: [], order: 'artista', ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
@@ -302,6 +304,39 @@ function setupOptions() {
   drawOptions();
 }
 
+/* ------------------------------------------------ a esteira da outra pessoa (rival.js) */
+
+const view = rivalChoice(opt, () => { store(); const r = mate?.rival; if (r) { r.mode = opt.rival; net.send(r.ask()); } });
+function meetRival(lanes) {
+  const p = room.players[1 - room.you];
+  mate.rival = new RivalView(k => new Play(tune.own ? chart : partChart(chart, p.part), p.diff, lanes, { mode: match.mode, touch: touchOf(k) }), lanes, match.off, { part: PARTS[p.part ?? 'guitarra'], diff: cat.difficulties[p.diff] }, chart, SPEEDS[opt.speed]);
+  mate.rival.mode = opt.rival;
+  net.send(mate.rival.ask());
+}
+/** Um lote da partida dela; true: era para cá. */
+function hearRival(t, m) {
+  const r = mate?.rival;
+  if (t !== 'tape' || !r || !match || m.at !== match.at + match.off || m.who !== 1 - match.seat) return false;
+  if (!r.hear(m, play.now)) net.send(r.ask());
+  return true;
+}
+function rivalFrame(seen) {
+  const r = mate?.rival;
+  if (!r) return;
+  r.step(play.now);
+  const wide = W + 2 * side();
+  shift(r.fit(wide, span(play.lanes), [[30, 310, 58], [wide - 64, 310, 68]], innerHeight > innerWidth));      // botija e balança
+  if (seen && r.warn()) say('Aqui não cabe lado a lado: ficou compacta', performance.now());
+}
+/** Toque na placa: troca a forma no meio da partida. */
+function tapRival(x, y) {
+  if (!mate || mate.crowd || !match) return false;
+  const [px, py] = mate.rival?.on ? mate.rival.plate(5 - side(), 122) : [5 - side(), 122];
+  if (x < px || x > px + 100 || y < py || y > py + 46) return false;
+  say(`Tela da outra pessoa: ${view.next().toLowerCase()}`, performance.now());
+  return true;
+}
+
 let trial = null;                                           // teste do editor: { diff, start, end, sel }, dali em diante e sem recorde
 function restart(how = AGAIN) {
   skipped = ending = null;
@@ -324,6 +359,7 @@ function restart(how = AGAIN) {
   chart.beatI = 0;
   over = 0;
   resetView();
+  if (match && !mate.crowd) meetRival(lanes);
   feel.reset();
   input.reset(lanes);
   snd.ambience(false);
@@ -510,6 +546,7 @@ function frame(t) {
     feel.step(bi, chart.beats[bi], chart.barSet.has(bi), now, play);
     const glow = play.spOn ? [90, 190, 255] : boardColor(mended, now)?.split(',').map(Number) ?? [255, 170, 60];
     const len = (match?.song ?? sel).length_ms;
+    if (match) rivalFrame(st.words);
     if (st.plaza < 1) {
       if (st.open >= 0.5) front(studio.partOf(tune ?? sel), opt.calm);       // com a cortina abrindo, para a troca ser vista
       drawYard(c, t, { beat, mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: chart.solos.some(([a, b]) => now >= a && now < b), sing: singing(now), lamp: feel.lamp(now, glow) });
@@ -597,7 +634,7 @@ function leaveRoom() { net?.leave(); voice?.room(null); block?.update(null); roo
 
 const onNet = {
   open: () => warn(''),
-  back: () => match && say('Você voltou!', performance.now()),
+  back: () => { if (!match) return; say('Você voltou!', performance.now()); if (mate?.rival) net.send(mate.rival.ask()); },
   lost: () => {
     const was = room || match || $('#online').open || $('#galeria').open;
     voice?.room(null); block?.update(null);
@@ -678,6 +715,7 @@ function drawRoom() {
   $('#sala-codigo').textContent = room.room;
   const size = room.size ?? 2, many = size > 2, lack = size - room.players.length;
   $('#sala-gente').classList.toggle('turma', many);
+  $('#sala-tela').hidden = many;
   $('#sala-gente').replaceChildren(...[...room.players, ...lack > 0 ? [null] : []].map((_, i) => {
     const p = room.players[i];
     const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${two ? `${PARTS[p.part]}, ` : ''}${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
@@ -797,13 +835,15 @@ function openOnline(mode) {
 
 function setupNet(url) {
   if (!url || (auto && !local)) return;                                // sem servidor configurado, o jogo segue só no aparelho
-  net = new Net(url, (t, m) => stands.hear(t, m) || onNet[t]?.(m));
+  net = new Net(url, (t, m) => hearRival(t, m) || stands.hear(t, m) || onNet[t]?.(m));
   block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, linked: r => voice.linked(r), always: on => { if (on) { opt.take = true; store(); drawOptions(); } return !!opt.take; }, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
   stands = new Stands({ net, cat, opt, block, load, show, chart: () => chart, beat: beatOf, screen: () => screen, out: warn, quit: () => toMenu('menu'), ask: () => openOnline(),
     chords: () => { setLyrics(opt.lyrics && lyrics || []); setChords(merged(chart.chords ?? [])); } });
   block.crew = (t, m) => records.news(t, m, block.share);
   voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
+  $('#opcoes-lista').append(view.row());
+  $('#sala-plateia').after(view.button());
   const name = $('#apelido');
   setupProfile();
   const go = m => {
@@ -1146,7 +1186,7 @@ function setupClean() {
       Object.assign(opt, base); motion.reset(); store();
       choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
       $('#atraso').value = opt.offset; $('#atraso-valor').textContent = `${opt.offset} ms`;
-      drawOptions(); drawList();
+      drawOptions(); view.draw(); drawList();
       if (voice?.talk) voice.apply();
     },
   });
@@ -1169,6 +1209,7 @@ canvas.addEventListener('pointerdown', e => {
   if (screen !== 'jogo' && !intro.training) return;
   const [x, y] = toCanvas(e);
   if (document.body.hasAttribute('data-entrada')) return input.cmds.push('star');
+  if (screen === 'jogo' && tapRival(x, y)) return;
   if (screen === 'jogo' && x > Math.max(555, W + side() - 140) && y > 66 && y < 226) return input.cmds.push('star');
   const l = y > 150 ? laneAt(x, screen === 'jogo' ? play.lanes : input.lanes) : null;
   if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }

@@ -69,6 +69,6 @@ export class Feel {
       c.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) || W, Math.abs(y1 - y0) || H);
     }
     const a = now - this.missAt;
-    if (this.lights && a >= 0 && a < WORD) { c.globalAlpha = Math.min(1, (WORD - a) / 250); text(c, 'IUUUH!', 118, 168, 30, '#ff8a6a', 'center', 'Sancreek'); c.globalAlpha = 1; }
+    if (this.lights && a >= 0 && a < WORD) { c.globalAlpha = Math.min(1, (WORD - a) / 250); text(c, 'IUUUH!', 160, 168, 30, '#ff8a6a', 'center', 'Sancreek'); c.globalAlpha = 1; }
   }
 }

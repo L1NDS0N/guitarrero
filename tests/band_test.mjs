@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Worker as Thread } from 'node:worker_threads';
-import { from, hearBand, pick, took } from '../web/js/band.js';
+import { from, hearBand, pick, separate, took } from '../web/js/band.js';
 import { listen } from '../web/js/ear.js';
 import { Engine, NETS, Sound } from '../web/js/separa.js';
 import { band } from './ear_test.mjs';
@@ -24,6 +24,19 @@ assert.deepStrictEqual(pick([{ s: 0, todo: [2] }, { s: 1, todo: [0, 2] }], new S
 assert.deepStrictEqual(pick([{ s: 0, todo: [] }, { s: 1, todo: [3] }], new Set([0])), { s: 1, i: 3 }, 'depois ajuda quem está atrasado');
 assert.strictEqual(pick([{ s: 0, todo: [] }], new Set([0])), null);
 assert.deepStrictEqual(pick([{ s: 0, todo: [2] }, { s: 1, todo: [2, 3] }], new Set([0, 1]), i => i === 3), { s: 1, i: 3 }, 'só abre a rede que pode');
+
+// Trabalhadores de mentira, cada um no seu ritmo: a fila nunca para, ninguém abre mais redes do que pode, e os trechos saem na ordem
+for (let k = 0, seed = 7; k < 300; k++) {
+  const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n, names = NETS.slice(0, 4).concat(rnd(2) ? 'teclado' : []), count = 1 + rnd(7), runs = [], given = [], opened = [];
+  const fake = () => { const pace = rnd(4); return { ask: async (op, d) => { for (let i = rnd(3) + pace * (op === 'run' ? 3 : 1); i > 0; i--) await null; if (op === 'run') { runs.push(`${d.mag}${d.name}`); return new Float32Array(1); } if (op === 'piece') return `${d.s}`; if (op === 'give') { given.push(d.s); return [{ kind: 'bands', key: 'voz', from: d.s, pcm: new Float32Array(1) }]; } return {}; } }; };
+  const team = Array.from({ length: 1 + rnd(6) }, fake), busy = rnd(2);
+  from.busy = () => !!busy;
+  const got = await Promise.race([separate({ ear: fake(), team, count, names, mix: null, open: async (w, i) => { opened.push([team.indexOf(w), i].join()); }, step: () => {} }), new Promise(ok => setTimeout(ok, 2000))]);
+  assert(got, `a fila parou: volta ${k}, ${team.length} trabalhadores, ${runs.length} de ${count * names.length}`);
+  assert(new Set(runs).size === count * names.length && runs.length === count * names.length && new Set(opened).size === opened.length, 'cada rede em cada trecho, uma vez só');
+  assert.deepStrictEqual([given, got.bands.voz.map(x => x.from)], [Array.from({ length: count }, (_, i) => i), given]);
+  assert(team.length < names.length || team.every((_, w) => opened.filter(o => +o.split(',')[0] === w).length <= 2), 'redes demais abertas');
+}
 
 const [file, crew] = process.argv.slice(2);
 let left, right;

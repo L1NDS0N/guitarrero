@@ -50,7 +50,7 @@ export function pick(spans, has, may = () => true) {
   return null;
 }
 // Reparte trechos, redes e medidas numa fila só: núcleo rápido pega mais, e ninguém espera o mais lento. Devolve o que listen (ear.js) recebe pronto em got.
-function separate({ ear, team, count, names, mix, open, step }) {
+export function separate({ ear, team, count, names, mix, open, step }) {
   return new Promise((ok, no) => {
     const got = { beat: null, bands: {}, tones: {} }, spans = [], has = new Map(team.map(w => [w, new Set()])), idle = new Set();
     const own = async (w, i) => { if (!has.get(w).has(i)) { has.get(w).add(i); await open(w, i); } };
@@ -85,7 +85,7 @@ function separate({ ear, team, count, names, mix, open, step }) {
       for (const w of [...idle]) {
         if (team.length - idle.size >= room) return;
         const task = extra.shift(), at = task ? null : pick(spans, has.get(w), i => may(w, i));
-        if (task) work(w, task); else if (at) work(w, w => net(w, at)); else break;
+        if (task) work(w, task); else if (at) work(w, w => net(w, at));
       }
       if (given < count || pouring || idle.size < team.length) return;
       for (const all of [got.bands, got.tones]) for (const list of Object.values(all)) list.sort((x, y) => x.from - y.from);

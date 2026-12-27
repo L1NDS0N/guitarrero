@@ -175,6 +175,7 @@ node tests/tilt_test.mjs "$T/gestos.json"
 node tests/scores_test.mjs "$T/marcas.json"
 node tests/pitch_test.mjs "$T/voz.json"
 node tests/folk_test.mjs "$T/quintal.json"
+node tests/duo_test.mjs "$T/duo.json"
 node tests/tape_test.mjs "$T/plateia.json"
 node tests/options_test.mjs
 node tests/rival_test.mjs "$T/outra.json"
@@ -191,6 +192,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
 bad=0; pids=()
-for k in ${CASO:-opcoes plateia assistir outra quintal voz partes marcas gestos limpeza editor faixas disco luas slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-opcoes plateia assistir outra quintal duo voz partes marcas gestos limpeza editor faixas disco luas slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio edicao refazer semouvir largada entrada apresenta controle mao letras regras telas 2 3 4 5 6}; do java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

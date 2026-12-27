@@ -22,6 +22,7 @@ final class Board {
     static final int TALK_X = 167, TALK_Y = 77, MASK_Y = 123;            // a contar da direita, ao lado do trapézio; embaixo, o filtro da voz
     String mask = "";                                       // rosto do filtro de agora
     Mate mate;
+    Duo duo;                                                // os dois músicos da sala de duas pessoas; null fora dela
     volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
     float[][] pads = {};                                    // x, y, raio, um por pista
 
@@ -347,6 +348,7 @@ final class Board {
         hud.still = still;
         hud.props.step(now, p, calm);
         hud.draw(p, now, len, mate, showBar, touch, fall, open, t);
+        if (duo != null && fall > 0) duo.draw(a, hud, touch, fall);
         if (!words) return;
         controls(p, now, touch);                            // por cima da cortina
         if (talk != null) { a.circle(vw - TALK_X, TALK_Y, 21, talk ? 0xcc3c7828 : 0x99140806); a.text("Falar", vw - TALK_X, TALK_Y, 13, Art.CREAM, 0, false, false); a.face(mask, vw - TALK_X - 19, MASK_Y - 19, 38); }

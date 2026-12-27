@@ -1,11 +1,11 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
 import { UP, DOWN, HAMMER, PULL, bend, source, sideOf, toward } from './thumbs.js';
 import { spr, turn, strip, glow, side, W, H } from './art.js';
-import { drawWood, RAIL } from './yard.js';
+import { drawWood, RAIL, duet } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
 import { aim, fire } from './ember.js';
-import { drawStage, medals, props, resetHud, INK as COLOR, PICK } from './hud.js';
+import { drawStage, drawNames, medals, props, resetHud, INK as COLOR, PICK } from './hud.js';
 import { APPROACH, SP, HOPO } from './game.js';
 import { moonNote, drawMoons } from './moonview.js';
 import { words } from './rival.js';
@@ -320,10 +320,11 @@ export function text(c, s, x, y, size, color, align = 'left', font = 'Germania O
   c.fillStyle = color; c.fillText(s, x, y);
 }
 
-/** stage: fall, quanto as peças já desceram; open, quanto a cortina já abriu; words, se já há letra, acordes e recados. */
+/** stage: duo, os dois músicos da sala (duo.js); fall, quanto as peças já desceram; open, quanto a cortina já abriu; words, se já há letra, acordes e recados. */
 export function drawHud(c, p, now, len, keys, mate, stage) {
   props.step(now, p, stage.calm);
   drawStage(c, p, now, len, mate, shown.bar, stage, shown.still);
+  if (stage.duo && stage.fall > 0) drawNames(c, stage.duo, duet.tags(), stage.fall);
   if (stage.words) drawTail(c, p, now, keys);
 }
 

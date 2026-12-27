@@ -203,6 +203,7 @@ final class Stands {
     private void look(int i) {
         eye = round != null && i < round.players.length() ? i : 0;
         g.board.reset(); g.snd.duck(false);
+        g.board.duo = round != null && round.players.length() == 2 ? new Duo(round.players, eye, round.mode) : null;
     }
     /** As notas da pessoa q, no instrumento e na dificuldade dela e como a tela dela as mudou (k, em Tape). */
     Rules.Note[] notes(JSONObject q, int k, int lanes) throws JSONException {
@@ -254,6 +255,7 @@ final class Stands {
                 JSONObject who = seat.getJSONArray("players").optJSONObject(1 - eye);
                 m.name = Names.shown(r.players, 1 - eye); m.pic = r.players.getJSONObject(1 - eye).optString("pic"); m.online = who == null || who.optBoolean("online");
                 m.score = q.score; m.mult = q.mult(); m.rock = (int) q.rock;
+                if (g.board.duo != null) { g.board.duo.play(0, p, t); g.board.duo.play(1, q, t); g.board.duo.step(t, m.online); }
             }
             int[] b = g.chart.beats;
             while (beat + 1 < b.length && b[beat + 1] <= now) beat++;

@@ -3,20 +3,22 @@
 #include "assets_gen.h"
 // Ganchos na cena, sem mudar src/scene.c: a vez de cada pessoa (pose chama pets_omen com ela em i; fora dali vale o i de baixo),
 // a volta à câmera, que acaba o desenho dela, e o começo do Saci. Para a troca de lugar: o microfone, que não anda com o cantor,
-// e os chapéus que o bode e o Saci tiram. mic(void) é a função e mic() é a chamada: MIC_void e MIC_ separam as duas.
+// os chapéus que o bode e o Saci tiram, e o uivo, que não tira ninguém do duo do instrumento. mic(void) é a função e mic() é a chamada: MIC_void e MIC_ separam as duas.
 enum { i = -1 };
 static void cue(int who), leave(const MATRIX *m);
-#define pets_omen() (cue(i), (pets_omen)())
+#define pets_omen() (cue(i), omen())
 #define gte_SetRotMatrix(m) (leave(m), (gte_SetRotMatrix)(m))
 #define saci saci_body
 static void stand(void);
-static int tugged(void);
+static int tugged(void), omen(void), howled(void);
 #define MIC_void mic_body(void)
 #define MIC_     stand()
 #define mic(x) MIC_##x
 #define pets_tug() tugged()
 #define hat_at hat_at_body
+#define legend_howl() howled()
 #include "../../src/scene.c"
+#undef legend_howl
 #undef hat_at
 #undef pets_tug
 #undef mic
@@ -50,71 +52,195 @@ static const SceneState *calm;
 
 /* ---------------------------------------------------------------- quem toca vai para o microfone */
 
-// Lugar é o número de quem mora nele. Quem está no microfone (lugar 0) e o cantor trocam de lugar; os outros ficam no seu.
+// Uma formação: quem está no microfone (front, 0 = o cantor), que troca de lugar com ele; ou, na sala de duas pessoas, o duo:
+// o músico daqui de um lado da esteira e o da outra pessoa (mate) do outro, e quem saiu da frente fica no lugar deixado pelos dois.
 #define STROLL 192                         // quadros da troca: 8 pulinhos
-static int was, now, want_at, way;         // quem estava e quem está no microfone, quem se pediu e há quantos quadros começou a troca
+typedef struct { int8_t front, mate, duel, second; } Cast;     // mate -1: sem duo; second: a outra pessoa é a primeira da sala, e a cor dela vem antes
+typedef struct { int x, z, yaw; } Spot;
+static const Cast alone = {0, -1};
+static Cast was = {0, -1}, now = {0, -1}, want_at = {0, -1};   // a formação de antes, a de agora e a pedida
+static int way;                            // há quantos quadros começou a troca
+static int same(Cast a, Cast b) { return a.front == b.front && a.mate == b.mate && a.duel == b.duel; }
 static int home(int i) { return band[i].x + (i > 1 ? 0 : band[i].x < 0 ? -95 : 110); }      // com a sobra que a tela larga dá aos dois da frente
-static int spot_of(int i, int front) { return i == front ? 0 : i ? i : front; }
+static Spot at_home(int i) { return (Spot) {home(i), band[i].z, band[i].yaw}; }
+static Spot duo_spot(Cast c, int k) { return (Spot) {k ? 455 : -430, 1070, (k ? 1 : -1) * (c.duel ? 430 : 230)}; }      // no duelo, os dois se encaram
+static Spot spot_of(int i, Cast c) {
+	if (c.mate < 0) return at_home(i == c.front ? 0 : i ? i : c.front);
+	if (i == c.front || i == c.mate) return duo_spot(c, i == c.mate);
+	if (i > 1) return at_home(i);
+	int left[2] = {c.front, c.mate}, other = 1 - i, k = left[0] < 2;       // o primeiro lugar vago lá atrás; o segundo é do outro que saiu da frente
+	if (!k && left[1] > 1 && i > other) k = 1;
+	return at_home(left[k]);
+}
+static int moved(int i) { return i < NBAND && (spot_of(i, was).z != band[i].z || spot_of(i, now).z != band[i].z); }
+static int whose(int i) { return now.mate < 0 || i < 0 ? -1 : i == now.front ? 0 : i == now.mate ? 1 : -1; }      // de quem é este músico: 0 daqui, 1 da outra pessoa
+static int singer(void) { return now.mate == 5 ? 5 : now.front; }      // canta quem está no microfone; no duo, a cantora, se houver
 static int along(int from, int to, int k) { return from + ((to - from) * k >> 12); }
 static void swap(int who) {
-	int a = spot_of(who, was), b = spot_of(who, now), n = clampi(way * 4096 / STROLL, 0, 4096), k = 4096;
-	if (a == who && b == who) return;
-	if (a != b && n < 4096) {
+	Spot h = at_home(who), a = spot_of(who, was), b = spot_of(who, now);
+	int n = clampi(way * 4096 / STROLL, 0, 4096), k = 4096;
+	if (!moved(who)) return;
+	if ((a.x != b.x || a.z != b.z) && n < 4096) {
 		Hop h = hop_at(n, 512);
 		k = clampi(n + h.d, 0, 4096);
 		skip(n >> 9, h, 34);
-		int side = isin(k / 2) * (b ? -170 : 170) >> 12;       // um passa por dentro, o outro por fora
+		int side = isin(k / 2) * (b.z > 1100 ? -170 : 170) >> 12;       // um passa por dentro, o outro por fora
 		P.x += side; P.z -= side;
 	}
-	P.x += along(home(a), home(b), k) - home(who);
-	P.z += along(band[a].z, band[b].z, k) - band[who].z;
-	P.yaw += along(band[a].yaw, band[b].yaw, k) - band[who].yaw;
-	if (home(b) < 0 != home(who) < 0) P.look = -P.look;    // o colega agora está do outro lado
-	if (who && who != now) return;
-	int mic = who ? 0 : now;                               // canta e pende no solo quem está no microfone
+	P.x += along(a.x, b.x, k) - h.x;
+	P.z += along(a.z, b.z, k) - h.z;
+	P.yaw += along(a.yaw, b.yaw, k) - h.yaw;
+	if (b.x < 0 != h.x < 0) P.look = -P.look;              // o colega agora está do outro lado
+	int lead = singer();
+	if (who && who != lead) return;
+	int mic = who ? 0 : lead;                              // canta e pende no solo quem está no microfone
 	if (S->sing && S->playing) P.mouth = sings(mic) ? clampi(1700 + tug((S->beat + who * 512) * 2), 0, 4096) : 0;
-	if (S->solo) { int d = who ? 1 : -1; P.nod -= 420 * d; P.z += 60 * d; P.dip += 8 * d; }
-	if (!who && now == 3) {                                // o bode agora puxa o cantor, que não larga o chapéu
+	if (S->solo && (lead || now.mate < 0)) { int d = who ? 1 : -1; P.nod -= 420 * d; P.z += 60 * d; P.dip += 8 * d; }
+	if (!who && now.mate < 0 && now.front == 3) {          // o bode agora puxa o cantor, que não larga o chapéu
 		int t = (pets_tug)();
 		P.dip += 58 * t >> 12; P.look += 640 * t >> 12; P.nod += 260 * t >> 12;
 	}
 }
-static int tugged(void) { return now == 3 && cur == 3 ? 0 : (pets_tug)(); }
-// Quem está no microfone não perde o chapéu: passaria a visita inteira com a mão na cabeça, sem tocar
+static int held(int i) { return i == now.front || i == now.mate; }
+static int tugged(void) { return cur == 3 && held(3) ? 0 : (pets_tug)(); }
+static int omen(void) { return whose(cur) < 0 ? (pets_omen)() : 0; }
+static int howled(void) { return whose(cur) < 0 ? (legend_howl)() : 0; }
+// Quem está no microfone ou no duo não perde o chapéu: passaria a visita inteira com a mão na cabeça, sem tocar
 void hat_at(int i, int x, int y, int z, int tilt, int size) {
-	if (now != i) hat_at_body(i, x, y, z, tilt, size); else if (i == 3) pets_hat = 0; else legend_hat = 0;
+	if (!held(i)) hat_at_body(i, x, y, z, tilt, size); else if (i == 3) pets_hat = 0; else legend_hat = 0;
 }
-// Conversa de quem foi para o microfone (ou voltou de lá): a que corre acaba já, e as próximas ficam para depois
+// Conversa de quem foi para a frente (ou voltou de lá): a que corre acaba já, e as próximas ficam para depois
 static int talks(int kind) { return kind == PROSA_FOLE || (kind == APONTA && act.pair & 1) ? 1 << 5 | 1 << 3 : kind == PROSA_COCO || kind == APONTA ? 1 << 4 | 1 << 2 : 0; }
+static int sips(int kind) { return kind == GOLE_BAIXO ? 1 << 1 : kind == GOLE_GUITARRA ? 1 : kind == BRINDE ? 1 << 5 | 1 << 4 : 0; }
 static void swap_step(void) {
 	if (way >= STROLL) was = now;
-	if (was == now && want_at != now) { now = want_at; way = 0; }
+	if (same(was, now) && !same(want_at, now)) { now = want_at; way = 0; }
 	if (way < STROLL) way += frame_dt;
-	if (!was && !now) return;
-	int away = (1 << was | 1 << now) & ~1;
+	if (same(was, alone) && same(now, alone)) return;
+	int away = 0, both = now.mate < 0 ? 0 : 1 << now.front | 1 << now.mate;
+	for (int i = 1; i < NBAND; i++) away |= moved(i) << i;
 	turns = 0; loose_t = 900;                              // o cantor só larga o violão no microfone
-	if (now == 3) pets_hat = 0; if (now == 1) legend_hat = 0;
-	if (act.kind >= 0 && talks(act.kind) & away && act.t < act_len[act.kind] - 110) act.t = act_len[act.kind] - clampi(act.t, 0, 110);
-	while (act.kind < 0 && talks(act.next) & away) { act.next = (act.next + 1) % NACT; act.pair += !act.next; }
+	if (held(3)) pets_hat = 0; if (held(1)) legend_hat = 0;
+	// O duo não para de tocar para beber nem para gesto: o que ele faz é o que a pessoa toca
+	for (int j = 0; j < 2; j++) if (tic[j].kind >= 0 && whose(tic[j].who) >= 0) tic[j].kind = -1;
+#define BUSY(kind) (talks(kind) & away || sips(kind) & both)
+	if (act.kind >= 0 && BUSY(act.kind) && act.t < act_len[act.kind] - 110) act.t = act_len[act.kind] - clampi(act.t, 0, 110);
+	while (act.kind < 0 && BUSY(act.next)) { act.next = (act.next + 1) % NACT; act.pair += !act.next; }
 }
-static void stand(void) { if (!was && !now) mic_body(); }
+static void stand(void) { if (same(was, alone) && same(now, alone)) mic_body(); }
 static void lone_mic(void) {                   // na troca o pedestal fica onde está, na altura de quem chega
-	if (!was && !now) return;
+	if (same(was, alone) && same(now, alone)) return;
 	DVECTOR o;
+	int who = singer();
+	Spot m = now.mate < 0 ? at_home(0) : duo_spot(now, who == now.mate);
 	__builtin_memset(&P, 0, sizeof(P));
-	A.x = home(0); A.y = 0; A.z = band[0].z; A.sn = isin(band[0].yaw); A.cs = icos(band[0].yaw);
-	A.s = along(band[was].scale, band[now].scale, clampi(way * 4096 / STROLL, 0, 4096));
-	A.d = depth(project(A.x, -200, A.z, &o)); A.k = S->dead ? 700 : 1500 + light_at(A.x, A.z) + fire_lvl / 4; A.side = -1100;
+	A.x = m.x; A.y = 0; A.z = m.z; A.sn = isin(m.yaw); A.cs = icos(m.yaw);
+	A.s = along(band[was.front].scale, band[who].scale, clampi(way * 4096 / STROLL, 0, 4096));
+	A.d = depth(project(A.x, -200, A.z, &o)); A.k = S->dead ? 700 : 1500 + light_at(A.x, A.z) + fire_lvl / 4; A.side = m.x < 0 ? -1100 : 1100;
 	actor_matrix();
 	mic_body();
 	gte_matrix(&cam);
 }
-// part: 0 guitarra, 1 baixo, 2 bateria, 3 teclado, 4 voz, na ordem de PARTS; at_once: já no lugar, sem os pulinhos
+static const uint8_t who_of[] = {0, 1, 2, 3, 5};   // de guitarra, baixo, bateria, teclado e voz, na ordem de PARTS, para a turma
+// at_once: já no lugar, sem os pulinhos
 void lead(int part, int at_once) {
-	static const uint8_t who[] = {0, 1, 2, 3, 5};
 	if (part < 0 || part > 4) return;
-	want_at = who[part];
+	want_at = (Cast) {who_of[part], -1};
 	if (at_once) { was = now = want_at; way = STROLL; }
+}
+
+/* ---------------------------------------------------------------- sala de duas pessoas: cada uma com o seu músico */
+
+enum { ERROU = 1, FOGO = 2, CAIU = 4, FIRME = 8, SUSTO = 16 };
+static struct { int bits, err, hit, blue, fall; } soul[2];     // o que a pessoa está fazendo, e quanto disso já se vê, 0..4096
+static struct { int t, power; } bolt[2] = {{-1}, {-1}};        // o feitiço que saiu de cada um; -1 = nenhum
+#define FLY 52                             // quadros do feitiço no ar
+#define BANG 24                            // e do estouro na chegada
+static float tag[2][2];                    // onde pendurar o nome de cada um, em pontos
+static const Rgb hue[2] = {{70, 190, 215}, {240, 130, 60}};    // a cor da primeira pessoa da sala e a da segunda; as mesmas em DUO
+static Rgb ember_tint;
+static int ember_fall;
+
+// mine, other: o instrumento de cada um. seat: 0 = sou a primeira pessoa da sala. Já no lugar: a cortina ainda está fechada.
+// Com o mesmo instrumento, a segunda pessoa fica com o baixista (no baixo, com o violeiro), e as duas telas mostram o mesmo par.
+void pair(int mine, int other, int seat, int duel) {
+	if (mine < 0 || mine > 4 || other < 0 || other > 4) return;
+	int a = who_of[mine], b = who_of[other];
+	if (a == b) { if (seat) a = a == 1 ? 0 : 1; else b = b == 1 ? 0 : 1; }
+	Cast c = {a, b, duel != 0, seat != 0};
+	if (same(now, c) && same(was, c) && now.second == c.second) return;
+	want_at = was = now = c; way = STROLL;
+	__builtin_memset(soul, 0, sizeof(soul)); bolt[0].t = bolt[1].t = -1;
+}
+void mood(int k, int bits) { soul[k & 1].bits = bits; }
+void cast(int k, int power) { if (now.mate >= 0) { bolt[k & 1].t = 0; bolt[k & 1].power = power; } }
+void *tag_at(void) { return tag; }
+
+static void duo_step(int menu) {
+	if (menu) soul[0].bits = soul[1].bits = 0;
+	for (int k = 0; k < 2; k++) {
+		int b = soul[k].bits;
+		if (bolt[k].t >= 0 && (bolt[k].t += frame_dt) >= FLY + BANG) bolt[k].t = -1;
+		int struck = bolt[1 - k].t >= FLY;                 // o feitiço chegou nele
+		soul[k].err = ease(soul[k].err, b & ERROU || struck ? 4096 : 0, 2);
+		soul[k].hit = b & FIRME ? 4096 : ease(soul[k].hit, 0, 3);
+		soul[k].blue = ease(soul[k].blue, b & FOGO ? 4096 : 0, 3);
+		soul[k].fall = ease(soul[k].fall, b & CAIU ? 4096 : 0, 4);
+	}
+}
+// O músico faz o que a pessoa faz: firme no acerto, larga as cordas no erro, azul no Fogo Assombrado dela, no chão quando ela cai
+static void live(int k) {
+	int b = soul[k].bits, err = soul[k].err, hit = soul[k].hit;
+	busy = *S; busy.scared = b >> 4 & 1; S = &busy;
+	if (b & (ERROU | CAIU)) { busy.playing = 0; P.mouth = 0; }
+	P.dip += (hit * 12 >> 12) + (err * 10 >> 12); P.nod -= (hit * 200 >> 12) + (err * 460 >> 12);
+	if (err > 700) {
+		P.look += (tug(tm * 60) * 300 >> 12) * err >> 12;
+		P.arm = P.both = 4096; P.el = (P3) {-126, -286, -24}; P.hl = (P3) {-182, -372, -50};
+	}
+	tint = RGB(along(tint.r, 150, soul[k].blue), along(tint.g, 215, soul[k].blue), along(tint.b, 255, soul[k].blue));
+	if (soul[k].fall > fall) fall = soul[k].fall;
+}
+static void orb(int x, int y, int z, int w, Rgb c) { billboard(SPR_GLOW, x, y + w / 2, z, w, w, c, F_ADD, -6); }
+static void duo_draw(void) {
+	if (now.mate < 0) { tag[0][0] = tag[1][0] = 0; return; }
+	for (int k = 0; k < 2; k++) {
+		Spot m = duo_spot(now, k);
+		DVECTOR q[4], o;
+		Rgb c = hue[k ^ now.second];
+		int blue = soul[k].blue, near = 1;
+		for (int j = 0; j < 4; j++) near &= project(m.x + (j & 1 ? 250 : -250), 0, m.z + (j & 2 ? -150 : 190), &q[j]) > NEAR;
+		if (near) spr_quad(Z_GROUND - 2, SPR_GLOW, q, rgb_scale(RGB(along(c.r, 40, blue), along(c.g, 120, blue), along(c.b, 255, blue)), 1500 + blue / 2), F_ADD);      // cada um na sua luz
+		if (blue) {                                         // o clarão azul por trás dele, tremendo como fogo
+			int w = 620 + (isin(tm * 170 + k * 999) * 30 >> 12);
+			billboard(SPR_GLOW, m.x, 40, m.z + 60, w, w * 6 / 5, rgb_scale(RGB(26, 84, 150), blue), F_ADD, 6);
+			for (int i = 0; i < 5; i++) {
+				int t = (tm * 3 + i * 53 + k * 29) % 256;
+				billboard(SPR_SPARK, m.x + (isin(i * 1700 + tm * 12) * 130 >> 12), -60 - t * 2, m.z - 40, 22, 22, rgb_scale(RGB(90, 190, 255), blue * (256 - t) >> 8), F_ADD, -6);
+			}
+		}
+		project(m.x, -(band[k ? now.mate : now.front].scale * 432 >> 12), m.z, &o);
+		tag[k][0] = o.vx / (float) SUB + OX; tag[k][1] = o.vy / (float) SUB;
+	}
+	for (int k = 0; k < 2; k++) {
+		int t = bolt[k].t;
+		if (t < 0) continue;
+		Spot a = duo_spot(now, k), b = duo_spot(now, 1 - k);
+		int n = clampi(t * 4096 / FLY, 0, 4096), out = clampi((FLY + BANG - t) * 4096 / BANG, 0, 4096);
+		for (int i = 0; i < 26; i++) {                      // o rastro, que afina e some atrás da cabeça do feitiço
+			int u = n - i * 90;
+			if (u < 0) break;
+			int x = along(a.x, b.x, u), y = -230 - (isin(u / 2) * 300 >> 12), f = (26 - i) * out / 26;
+			orb(x, y, a.z, 60 + (26 - i) * 5, rgb_scale(RGB(96, 44, 170), f));
+			if (i % 3 == 0) billboard(SPR_SPARK, x + (isin(i * 1500 + tm * 90) * 26 >> 12), y + (icos(i * 1500 + tm * 90) * 26 >> 12), a.z, 24, 24, rgb_scale(RGB(220, 190, 255), f), F_ADD, -7);
+		}
+		int x = along(a.x, b.x, n), y = -230 - (isin(n / 2) * 300 >> 12);
+		if (t < FLY) {
+			orb(x, y, a.z, 260, RGB(110, 60, 190));
+			if (bolt[k].power == 2) puppet_board(SPR_LOBO0 + (tm / 5) % 6, x, y + 90, a.z, 0, 0, 130, 180, RGB(150, 140, 160), k ? 0 : F_FLIP, -8, 0);
+			else billboard(bolt[k].power ? SPR_POW_CORDA : SPR_POW_BREU, x, y + 60, a.z, 120, 120, RGB(150, 144, 160), 0, -8);
+		} else orb(b.x, -230, b.z, 300 + (t - FLY) * 26, rgb_scale(RGB(150, 90, 230), out));      // o estouro na chegada
+	}
 }
 
 static int hit_len(int who) {
@@ -126,6 +252,8 @@ static void cue(int who) {
 	if (who < 0) return;
 	cur = who; from = np; calm = S;
 	swap(who);
+	ember_tint = tint; ember_fall = fall;
+	if (whose(who) >= 0) live(whose(who));
 	if (who != hit.who) return;
 	int t = hit.t, sing = 1700 + tug(S->beat * 2);
 	busy = *S; busy.playing = 1; S = &busy;
@@ -141,12 +269,16 @@ static void cue(int who) {
 }
 static void leave(const MATRIX *m) {
 	if (cur < 0) return;
-	if (m != &cam) { if (cur < NBAND) A.side = A.x < 0 ? -1100 : 1100; return; }      // a fogueira fica do lado de dentro
+	if (m != &cam) {
+		if (cur < NBAND) A.side = A.x < 0 ? -1100 : 1100;    // a fogueira fica do lado de dentro
+		if (whose(cur) >= 0 && !S->dead && A.k < 3100) A.k = 3100;       // a luz do duo não some com o fogo baixo
+		return;
+	}
 	for (; from < np; from++) own[from] = cur;
 	if (cur < NBAND) {
 		P3 *s = &shoulder[cur], *c = &crown[cur];              // e quem pousa, do lado de fora
-		if ((was || now) && (!cur || cur == was || cur == now) && (s->x < 0 ? s->x > c->x : s->x < c->x)) { s->x = 2 * c->x - s->x; s->z = 2 * c->z - s->z; }
-		S = calm;
+		if (moved(cur) && (s->x < 0 ? s->x > c->x : s->x < c->x)) { s->x = 2 * c->x - s->x; s->z = 2 * c->z - s->z; }
+		S = calm; tint = ember_tint; fall = ember_fall;
 	}
 	cur = -1;
 }
@@ -245,7 +377,7 @@ void poke(int who, int near) {
 void width(int w) { view_w = w < 683 ? 683 : w > 1000 ? 1000 : w; }          // antes de init; sem isso, 16:9
 void init(void) {
 	gfx_upload_pak(pak); scene_reset(0);
-	was = now = want_at = 0; way = STROLL;
+	was = now = want_at = alone; way = STROLL; bolt[0].t = bolt[1].t = -1;
 	for (int n = 0; n < SPR_COUNT; n++) of[n] = -1;
 	for (int k = 0; k < SACI - NBAND; k++) for (int n = 0; n < kin[k].n; n++) of[kin[k].spr + n] = NBAND + k;
 }
@@ -258,8 +390,10 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	__builtin_memset(own, -1, sizeof(own));
 	gfx_begin();
 	swap_step();
+	duo_step(menu);
 	scene_draw(&s);
 	lone_mic();
+	duo_draw();
 	if (menu) {
 		int in = hit.who >= 0 && hit.near && hit.t < hit_len(hit.who) - 20;
 		zoom = ease(zoom, in ? SAIL : 4096, 4);

@@ -564,7 +564,7 @@ final class Game implements Rules.Events {
         else if (!usePad) Thumbs.fit(notes, n, match ? mDiff : diff, thumbs, pulls);
         if (!byHand && !usePad && thumbs && (match ? mDiff : diff) > 1) { Moons.orbit(notes, chart.beats, chart.bar, n); Thumbs.glides(notes, n); Thumbs.ties(notes, n); }
         rules = new Rules(notes, match ? mDiff : diff, n, auto, match ? mMode : null, this);
-        if (match) { stands.start(rules, matchOff, !usePad, thumbs, pulls); meet(n); } else board.mate = null;
+        if (match) { stands.start(rules, matchOff, !usePad, thumbs, pulls); meet(n); } else { board.mate = null; board.duo = null; }
         showLyrics();
         board.moons = new Moons(notes, chart.beats, chart.bar, n);
         board.moonView.calm = calm;
@@ -822,7 +822,7 @@ final class Game implements Rules.Events {
             int glow = rules.spOn ? 0x5abeff : chart.chords.board(now);
             if (glow < 0) glow = 0xffaa3c;
             yard.lamp = feel.lamp(now, glow);
-            if (enter.open >= 0.5f) yard.front(song.playing(), calm);         // com a cortina abrindo, para a troca ser vista
+            if (board.duo != null) { Rival rv = board.mate.rival; board.duo.play(0, rules, t); board.duo.mate(rv != null && rv.on() ? rv.play : null, t); board.duo.step(t, board.mate.online); } else if (enter.open >= 0.5f) yard.front(song.playing(), calm);         // com a cortina abrindo, para a troca ser vista
             yard.draw(t);
             yard.lamp = 0;
             if (match) beside(!usePad && !byHand);
@@ -1538,7 +1538,7 @@ final class Game implements Rules.Events {
         room = over = null;
         menu();
     }
-    private void endMatch() { match = false; choices(); startAt = 0; pending = null; board.mate = null; board.size(vw, lanes); snd.stop(); }
+    private void endMatch() { match = false; choices(); startAt = 0; pending = null; board.mate = null; board.duo = null; board.size(vw, lanes); snd.stop(); }
 
     /** Cria (code null) ou entra numa sala. */
     void enter(String nick, String code) {
@@ -1600,6 +1600,7 @@ final class Game implements Rules.Events {
     private void mate(long[] v) {
         if (board.mate == null || board.mate.crowd != null || !ghost.push(v)) return;
         board.mate.mult = (int) v[4]; board.mate.rock = (int) v[5];
+        if (board.duo != null) board.duo.heard(v[3], v[4], (int) v[5], frameT);
     }
 
     /* o que a plateia pede (Stands) */
@@ -1632,7 +1633,7 @@ final class Game implements Rules.Events {
         yard.sing = verse != null && now >= verse.start;
         for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
         snd.wide(p.spOn && wide);
-        yard.front(part, calm);
+        if (board.duo == null) yard.front(part, calm);
         yard.draw(t);
         board.draw(p, chart, now, SPEED[speed]);
         board.hud(p, now, song.length, t, false, 0.9999f, 1, true, calm);      // por um triz não chegou: sem o botão de pausa, que é de quem joga
@@ -1640,7 +1641,7 @@ final class Game implements Rules.Events {
     /** Saí da plateia. */
     void stood(String text) {
         closeLan();
-        board.mate = null; board.size(vw, lanes);
+        board.mate = null; board.duo = null; board.size(vw, lanes);
         menu();
         if (!text.isEmpty()) { go(Screen.ONLINE); notice = text; }
     }
@@ -1678,6 +1679,7 @@ final class Game implements Rules.Events {
                 mDiff = m.getInt("diff"); mLanes = m.getInt("lanes"); mMode = m.getString("mode");
                 records.load(p, room.getInt("you"));
                 board.mate = new Board.Mate();
+                board.duo = m.has("players") ? null : new Duo(p, room.getInt("you"), mMode);
                 ghost = new Sync.Ghost(); sentN = 0;
                 if (m.has("players")) {
                     JSONArray q = m.getJSONArray("players");
@@ -1725,7 +1727,7 @@ final class Game implements Rules.Events {
                 break;
             }
             case "aimed": if (match && screen == Screen.PLAY) say("O feitiço pegou " + m.getString("name")); break;
-            case "hurt": if (match && screen == Screen.PLAY) { rules.hurt(m.getString("power")); snd.fx("starpower", 0.6f, 0.7f); } break;
+            case "hurt": if (match && screen == Screen.PLAY) { if (board.duo != null) board.duo.hurt(m.getString("power")); rules.hurt(m.getString("power")); snd.fx("starpower", 0.6f, 0.7f); } break;
             case "left": notice = m.getString("name") + " saiu da sala."; break;
             case "turma": records.heard(m.optJSONArray("l")); break;
             case "result":

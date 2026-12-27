@@ -2,7 +2,8 @@ package br.guitarrero;
 
 /** Esteira, notas, textos e os botões das laterais. Mesma projeção de web/js/view.js. */
 final class Board {
-    private static final int H = Art.H, HY = 85, SY = 300, FAR = SY - HY;
+    static final int HY = 85, SY = 300;
+    private static final int H = Art.H, FAR = SY - HY;
     private static final float DEPTH = 3.2f;
     static final int[] COLOR = {0x28e650, 0xff3232, 0xffdc28, 0x3c82ff, 0xff911e, 0xba46ff};
     static final int[][] PICK = {{0, 3}, {0, 1, 2}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
@@ -37,9 +38,10 @@ final class Board {
     private Chords chords = Chords.NONE;
     Moons moons;                                            // luas do manche, só desta partida
     final MoonView moonView;
+    private final KitView kit;                              // esteira de bateria
     private final float[] plank = new float[180];
 
-    Board(Art a) { this.a = a; cords = new Cords(a); ember = new Ember(a); hud = new Hud(a); moonView = new MoonView(a); }
+    Board(Art a) { this.a = a; cords = new Cords(a); ember = new Ember(a); hud = new Hud(a); moonView = new MoonView(a); kit = new KitView(a, ember); }
 
     static int idx(int lanes) { return lanes - 2; }
     void reset() { scroll = lastNow = 0; msgAt = -9999; beat = 0; hud.reset(); }
@@ -48,7 +50,7 @@ final class Board {
 
     /** 1+1, 2+2, 3+2 e 3+3 botões, num arco que acompanha o polegar. */
     void size(float vw, int lanes) {
-        this.vw = hud.vw = vw; cx = vw / 2;
+        this.vw = hud.vw = vw; cx = vw / 2; drums = false;
         round = new double[lanes][];
         float[][][] arc = {{{70, 262, 56}}, {{46, 226, 41}, {112, 290, 41}}, {{36, 216, 34}, {94, 250, 34}, {128, 311, 34}}};
         int left = (lanes + 1) / 2;
@@ -60,6 +62,9 @@ final class Board {
             round[l] = new double[] {pads[l][0], p[1], p[2] * 1.12};
         }
     }
+    /** Os botões da esteira de bateria, no lugar dos de size. */
+    void drums() { pads = KitView.pads(vw); drums = true; }
+    private boolean drums;
     private double[][] round = {};                          // os botões, com a corda em volta
     /** Com a esteira da outra pessoa junto, a daqui chega para o lado. Só o desenho: o toque é nos botões. */
     void beside(Rival r, int lanes, boolean touch) {
@@ -73,15 +78,16 @@ final class Board {
         for (int l = 0; l < pads.length; l++) {
             float d = (float) Math.hypot(x - pads[l][0], y - pads[l][1]);
             if (d < best) { best = d; near = l; }
-            if (d < pads[l][2] + 1) both |= 1 << l;
+            if (d < pads[l][2] + 1) both |= bit(l);
         }
         if (both != 0) return both;
-        return near >= 0 && best < pads[near][2] * 1.9f ? 1 << near : 0;
+        return near >= 0 && best < pads[near][2] * 1.9f ? bit(near) : 0;
     }
+    private int bit(int pad) { return 1 << (drums ? pad % Kit.LANES : pad); }
 
-    private static float zAt(double d) { return (float) (1 + d * DEPTH); }
+    static float zAt(double d) { return (float) (1 + d * DEPTH); }
     static float yAt(float z) { return HY + FAR / z; }
-    private void trap(float x0, float x1, float za, float zb, int color) {
+    void trap(float x0, float x1, float za, float zb, int color) {
         a.quad(cx + x0 / za, yAt(za), cx + x1 / za, yAt(za), cx + x1 / zb, yAt(zb), cx + x0 / zb, yAt(zb), color);
     }
 
@@ -98,7 +104,7 @@ final class Board {
         arrow(x + ember.ox, y + ember.oy, r, dir, side, al);
     }
     /** Pino em pé na mesa: (x, y) é o centro da base. */
-    private void pin(String id, float x, float y, float w, float al) { a.spr(id, x - w / 2, y - w * 0.492f, w, w * 0.75f, (int) (255 * al)); }
+    void pin(String id, float x, float y, float w, float al) { a.spr(id, x - w / 2, y - w * 0.492f, w, w * 0.75f, (int) (255 * al)); }
     private static final float PIN = 1.14f, RAIL_W = 11, RAIL_H = 6;       // pino com a sombra, em pistas; trilho
 
     /** Uma das setas em fila, correndo para onde o dedo deve ir. */
@@ -225,7 +231,7 @@ final class Board {
     /** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
     static double ahead(int diff, float speed) { return Rules.APPROACH[diff] / speed; }
     void draw(Rules p, Library.Chart ch, double now, float speed) {
-        int n = p.lanes, lw = WIDTH[idx(n)];
+        int n = p.kit ? KitView.COLS : p.lanes, lw = WIDTH[idx(n)];
         int[] pick = PICK[idx(n)];
         float half = lw * n / 2f, zNear = (float) FAR / (H - HY), zFar = zAt(1);
         double appr = ahead(p.diff, speed);
@@ -246,7 +252,7 @@ final class Board {
         if (p.missFlash > 0) trap(-half, half, zNear, zFar, Art.alpha(0xff1e0a, (float) p.missFlash / 800));
         if (p.slipFlash > 0) { float al = (float) p.slipFlash / 420; trap(-half, half, zNear, zFar, Art.alpha(0x120a22, al * 0.5f)); trap(-half, half, 0.98f, 1.03f, Art.alpha(0xb08ce2, al * 0.8f)); }      // arrasto errado: a esteira apaga, em vez de ficar vermelha
         cords.cx = cx;
-        for (int l = 0; l < n; l++) {
+        for (int l = 0; l < n && !p.kit; l++) {
             float x = (l - (n - 1) / 2f) * lw;
             if (l == p.dead || !strings || !cords.draw(p.cord[l], now - p.cordAt[l], l / (n - 1.0), x, tone >= 0 ? tone : p.spOn ? 0x6edcff : COLOR[pick[l]], p.hold[l] == null ? 0 : p.bend))
                 trap(x - 1, x + 1, zNear, zFar, p.spOn && tone < 0 ? 0x9978beff : 0x80d6aa78);
@@ -266,6 +272,7 @@ final class Board {
             trap(-half, half, z - th, z + th, Art.alpha(0xa8682e, al));
             trap(-half, half, z, z + th * 0.8f, Art.alpha(0xffdea0, al * 0.85f));
         }
+        if (p.kit) { kit.draw(this, p, now, appr, cx, lw, zNear, zFar); return; }
         for (int l = 0; l < n; l++) {
             float mid = (l - (n - 1) / 2f) * lw, w = lw * PIN;
             boolean on = (p.held >> l & 1) != 0;
@@ -333,7 +340,7 @@ final class Board {
     }
 
     /** Acerto: labareda, onda de choque na madeira e brasas. */
-    private void fire(Rules p, int l, int lw, int color, float x, double now) {
+    void fire(Rules p, int l, int lw, int color, float x, double now) {
         boolean hold = p.hold[l] != null;
         float age = (float) (300 - p.flame[l]) / 300, k = hold ? 0.8f : (float) Math.min(1, p.flame[l] / 220), w = lw * (0.95f + 0.25f * k), h = w * 1.5f * (0.7f + 0.45f * k);
         a.glow(x, SY - 6, lw * 0.95f, COLOR[color], 0.55f * k);
@@ -373,6 +380,7 @@ final class Board {
     }
 
     void controls(Rules p, double now, boolean touch) {
+        if (p.kit) { if (touch) kit.controls(p, pads, now); return; }
         if (touch) for (int l = 0; l < pads.length; l++) {
             float[] b = pads[l];
             int k = PICK[idx(p.lanes)][l];

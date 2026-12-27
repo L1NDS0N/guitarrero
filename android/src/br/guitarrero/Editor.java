@@ -90,7 +90,8 @@ final class Editor {
         ask("Sair do editor?", "Há mudanças que ainda não foram salvas.", 0, 3, new String[] {"Salvar e sair", "Sair sem salvar", "Continuar editando"}, () -> save(true, true), () -> out(""), NOTHING);
     }
     private boolean records() {
-        for (int d = 0; d < 4; d++) for (int n : Rules.LANES) for (String k : new String[] {"best2/", "best/"}) if (!g.host.load(k + song.map() + "/" + d + "/" + n, "").isEmpty()) return true;
+        for (int d = 0; d < 4; d++) { for (int n : Rules.LANES) for (String k : new String[] {"best2/", "best/"}) if (!g.host.load(k + song.map() + "/" + d + "/" + n, "").isEmpty()) return true;
+            if (!g.host.load("best2/" + song.map() + "/" + d + "/" + Kit.LANES + "/pecas", "").isEmpty()) return true; }
         return false;
     }
     /** Só troca o que estava guardado depois que as notas novas couberam inteiras. */

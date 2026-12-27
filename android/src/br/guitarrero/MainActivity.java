@@ -68,6 +68,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
             art.keeps = BitmapFactory.decodeStream(asset("vida.webp"), null, o);
             art.moons = BitmapFactory.decodeStream(asset("luas.webp"), null, o);
+            art.drums = BitmapFactory.decodeStream(asset("bateria.webp"), null, o);
             art.pictures = BitmapFactory.decodeStream(asset("opcoes.webp"), null, o);
             art.names = new Names(Library.text(asset("nomes.json")));
             Yard.load(bytes(asset("cena.bin")), where);

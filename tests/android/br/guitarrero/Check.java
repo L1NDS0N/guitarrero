@@ -84,6 +84,7 @@ public final class Check {
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
             a.keeps = new Bitmap(ImageIO.read(new File(assets, "../teste/vida.png")));
             a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
+            a.drums = new Bitmap(ImageIO.read(new File(assets, "../teste/bateria.png")));
             a.pictures = new Bitmap(ImageIO.read(new File(assets, "../teste/opcoes.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
@@ -1725,6 +1726,7 @@ public final class Check {
                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;
                 case "slide": assets = new File(assets.getParentFile(), "assets"); GlideCheck.run(); break;
                 case "opcoes": OptionsCheck.all(); break;
+                case "bateria": KitCheck.run(new File(new File(a[3]).getParentFile(), "bateria.json"), new File(a[3]).getParentFile()); break;
                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
                 case "gestos": TiltCheck.all(new File(new File(a[3]).getParentFile(), "gestos.json")); break;
                 case "voz": PitchCheck.all(new File(new File(a[3]).getParentFile(), "voz.json")); break;

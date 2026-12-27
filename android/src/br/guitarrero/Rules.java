@@ -72,6 +72,7 @@ final class Rules {
     long score;
     double frac, rock = ROCK_MAX / 2.0, sp, now, missFlash, spFlash;
     boolean spOn, phraseOk = true;
+    boolean kit;                                            // esteira de bateria (Kit): cada pista é uma peça
     Tape tape;                                              // quem anota os eventos para a plateia
     private boolean replay;                                 // esta é a partida refeita por eles
     final double[] fresh, flame;

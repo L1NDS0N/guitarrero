@@ -93,6 +93,9 @@ final class MemesCheck {
         p.g.go(Game.Screen.ONLINE); p.step(16); p.tap(p.vw / 2 - 100, 35 + 146);
         p.until(() -> p.g.roomCode() != null, 16, "abrir a sala");
     }
+    private static long sent;
+    /** A sala conta os 5 s entre um meme e outro no relógio de verdade, e aqui as partidas correm mais depressa que ele. */
+    private static void rest() throws Exception { Thread.sleep(Math.max(0, sent + Memes.EVERY - System.currentTimeMillis())); sent = System.currentTimeMillis(); }
     private static void steps(Check.Phone a, Check.Phone b, java.util.function.BooleanSupplier ok, String what) throws Exception {
         for (long end = System.currentTimeMillis() + 15000; !ok.getAsBoolean() && System.currentTimeMillis() < end; Thread.sleep(4)) { a.step(16); b.step(16); }
         must(ok.getAsBoolean(), what);
@@ -124,6 +127,7 @@ final class MemesCheck {
         must(paths.get(1).equals("/pt/search/?name=galo"), "busca: " + paths); a.shot("memes-busca-" + vw);
         // Manda: quem recebe responde antes de qualquer pedido ao site
         a.tap(z.x + z.w - 37, row(1)); must(fa.asked.size() == 2, "quem manda ouve junto: " + fa.asked);
+        sent = System.currentTimeMillis();
         steps(a, b, () -> b.g.memes.waiting(), "o meme chegar"); b.step(16);
         must(fb.asked.isEmpty(), "pediu ao site antes do sim"); b.shot("memes-pergunta-" + vw);
         b.tap(vw / 2f - 130, 45 + 230); must(fb.asked.size() == 1 && fb.asked.get(0).endsWith("/galo-doido-na-madrugada.mp3") && "1".equals(b.prefs.get("memeOk")), "receber: " + fb.asked + b.prefs.get("memeOk"));
@@ -143,7 +147,7 @@ final class MemesCheck {
         must(a.snd.pos > before && a.g.rules.sp >= sp && a.g.screen == Game.Screen.PLAY && a.g.rules.hits >= hits, "a música segue");
         for (float[] pad : a.g.board.pads) for (int i = 0; i < 3; i++) for (float x : new float[] {vw - MemeScreen.LEFT, vw - MemeScreen.LEFT + MemeScreen.W}) must(Math.hypot(x - pad[0], MemeScreen.TOP + (i + 1) * MemeScreen.ROW - 4 - pad[1]) > pad[2], "a listinha cobre um botão");
         int was = fa.asked.size();
-        a.tap(vw - MemeScreen.LEFT + 60, MemeScreen.TOP + 14); a.step(16);
+        rest(); a.tap(vw - MemeScreen.LEFT + 60, MemeScreen.TOP + 14); a.step(16);
         must(fa.asked.size() == was + 1 && fa.asked.get(was).endsWith("/bode-berrando.mp3"), "o favorito vem primeiro: " + fa.asked);
         steps(a, b, () -> fb.asked.size() == 2, "chegar na partida"); b.step(16); b.shot("memes-chegou-" + vw);
         b.tap(vw - MemeScreen.X, MemeScreen.Y); b.step(16); must(fb.state == Memes.Player.OVER, "parar na partida");

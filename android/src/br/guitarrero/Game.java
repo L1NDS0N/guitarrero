@@ -379,7 +379,7 @@ final class Game implements Rules.Events {
         int[] v = Board.voice(vw);
         if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + v[0], y - v[1]) < v[3] + 5) { talkId = id; talk.finger(true, frameT); return; }
         if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - vw + v[0], y - v[2]) < v[3] + 2) { talk.next(); return; }
-        if (kind == 0 && screen == Screen.PLAY && stands.tap(x, y, frameT)) return;
+        if (kind == 0 && match && screen == Screen.PLAY && stands.tap(x, y, frameT)) return;
         if (kind == 0 && screen == Screen.PLAY && plate(x, y)) { flip = true; return; }
         if (id == talkId) { if (kind == 2) { talkId = -1; talk.finger(false, frameT); } return; }
         if (screen == Screen.TRAIN && kind == 0 && x > vw - 124 && y < 60) { keys.add(Key.START); return; }

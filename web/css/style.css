@@ -489,7 +489,22 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   .licao { left: 12px; right: 12px; translate: none; min-width: 0; top: auto; bottom: calc(50dvh + var(--u) * 186); padding: 10px 6px; display: grid; justify-items: center; }
   .ordem { font-size: calc(var(--t) * 22); white-space: normal; text-align: center; text-wrap: balance; min-height: 2.6em; display: grid; align-content: center; }
   .licao canvas { width: calc(var(--t) * 48); }
-  .vire { display: block; position: fixed; left: 24px; right: 24px; top: calc(50dvh + var(--u) * 190); margin: 0; text-align: center; font-size: calc(var(--t) * 18); }
+}
+@media (max-aspect-ratio: 1/1) and (pointer: coarse) {          /* celular em pé com a tela deitada: a imagem fica pequena, no meio */
+  .vire:not([hidden]) { display: block; position: fixed; left: 24px; right: 24px; top: calc(50dvh + var(--u) * 190); margin: 0; text-align: center; font-size: min(18px, 4.6vw); pointer-events: none; }
+}
+/* Tela em pé, para quem escolheu em Opções: 440 de largura (art.js), e as medidas são as dela */
+@media (max-aspect-ratio: 1/1) {
+  [data-em-pe]:is([data-tela="jogo"], [data-tela="intro"]) { --u: min(100vw / 440, 100dvh / 560); }
+  [data-em-pe] .vire:not([hidden]) { display: none; }
+  [data-em-pe] #botao-pausa { top: calc(var(--u) * 30); }
+  [data-em-pe] #falar { top: calc(var(--u) * 188); right: calc(var(--u) * 6); }
+  [data-em-pe] #filtro { top: calc(var(--u) * 188 + 56px); right: calc(var(--u) * 6); }
+  [data-em-pe] .fala { top: calc(var(--u) * 300); max-height: calc(100dvh - var(--u) * 300 - 8px); }
+  [data-em-pe] #intro .logo { top: calc(var(--u) * 60); width: calc(var(--u) * 250); }
+  [data-em-pe] .licao { display: flex; top: calc(var(--u) * 71); bottom: auto; padding: 4px 6px; gap: 10px; }
+  [data-em-pe] .ordem { font-size: calc(var(--u) * 17); line-height: 1.15; text-align: start; min-height: 2.3em; }
+  [data-em-pe] .licao canvas { width: calc(var(--u) * 27); }
 }
 @media (max-height: 520px) and (min-width: 600px) {
   body { font-size: 15px; }

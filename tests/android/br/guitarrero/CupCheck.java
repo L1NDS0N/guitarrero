@@ -162,8 +162,36 @@ final class CupCheck {
     static void screens() throws Exception {
         Check.server = "http://127.0.0.1:9";                 // ninguém atende: as mensagens entram à mão
         for (float vw : new float[] {640, 800}) { weekly(vw); friends(vw); }
+        for (float vh : new float[] {978, 700}) upright(vh);
         Check.server = null;
         System.out.println("  ok   torneios: da semana e entre amigos, do menu ao pódio, com partida, prêmio, ranking e desistência");
+    }
+    /** Com a tela em pé (#110): tudo cabe na folha, e os botões continuam valendo. */
+    private static void upright(float vh) throws Exception {
+        String to = "em-pe-" + (int) vh + "-";
+        Check.Phone p = UprightCheck.phone(440, vh, prefs());
+        Game g = p.g;
+        p.shot(to + "torneio-menu");
+        for (int i = 0; i < 90 && g.screen != Game.Screen.CUP; i++) { p.tap(220 + 60, vh - 4 - i * 10); if (g.screen != Game.Screen.CUP) g.go(Game.Screen.MENU); p.step(16); }
+        must(g.screen == Game.Screen.CUP, "em pé, os torneios abrem pelo pé do menu: " + g.screen);
+        say(p, days(2, -1, 5)); p.shot(to + "semana-dia");
+        float bottom = 180 + CupScreen.UP_H / 2;
+        UprightCheck.tap(p, -40, bottom - 34); p.shot(to + "semana-regras"); back(p);
+        String[] eight = {"0 1 0 4200 -1,2 3 -1 900 -1,4 -1 4 d,6 7 -1", "0 -1 -1 5000 -1,4 -1 -1", "-1 -1 -1"};
+        say(p, week("final", 0, 8).put("rounds", rounds(false, eight)).put("limits", limits(3)).put("champion", JSONObject.NULL).put("turn", turn(1, 2)));
+        UprightCheck.tap(p, -140, bottom - CupScreen.UP_H + 47 + 38 + 35 + 38 + 32 + 14); p.shot(to + "semana-domingo");
+        UprightCheck.tap(p, 100, bottom - 34);
+        say(p, Online.msg("cup-top", "ever", false, "list", new JSONArray("[{\"name\":\"Maria Bonita\",\"points\":1240,\"stars\":12},{\"name\":\"Rosa\",\"points\":1,\"stars\":0}]"))); p.shot(to + "torneio-ranking"); back(p);
+        UprightCheck.tap(p, 100, bottom - CupScreen.UP_H + 47 + 16); must(g.cups.friends, "aba dos amigos, em pé"); p.shot(to + "torneio-amigos");
+        g.cups.create(); say(p, cup("aberto", 0, 0, 16, null)); p.shot(to + "torneio-roda");
+        say(p, cup("jogando", System.currentTimeMillis() + 15000, 0, 16, null, "0 1 -1,2 3 -1,4 5 -1,6 7 -1,8 9 -1,10 11 -1,12 13 -1,14 15 -1")); p.shot(to + "torneio-chave");
+        say(p, cup("fim", 0, 0, 8, new int[] {1, 5, 3, 5, 2, 5, 3, 5}, "0 1 0 4200 4200,2 3 2 900 100,4 5 4 1200 800,6 7 6 5000 300", "0 2 0 5000 4000,4 6 4 100 90", "0 4 0 8000 7000")); p.shot(to + "torneio-fim");
+        back(p); g.auto = true;
+        say(p, Online.msg("week-play", "id", "t1", "song", "coco-do-lobisomem", "diff", 2, "lanes", 5, "left", 2, "until", System.currentTimeMillis() + 200000));
+        p.until(() -> g.screen == Game.Screen.PLAY, 16, "largar a tentativa em pé"); must(g.board.pins, "em pé, nos pinos");
+        for (int i = 0; i < 9000 && g.screen == Game.Screen.PLAY; i++) p.step(33);
+        say(p, Online.msg("week-done", "id", "t1", "ok", true, "score", 9000, "top", 9000, "best", true, "left", 2, "final", false, "place", 2)); for (int i = 0; i < 60; i++) p.step(16);
+        p.shot(to + "semana-placar"); g.close();
     }
     private static Map<String, String> prefs() { return new HashMap<>(Map.of("nick", "Zé do Pífano", "pic", "vo")); }
     private static void back(Check.Phone p) { p.g.key(Game.Key.BACK); p.step(16); }

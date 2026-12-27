@@ -107,17 +107,22 @@ final class GlStage implements Yard.Stage {
     }
 
     /** Começo do quadro: a parte da Surface que o jogo ocupa. */
-    void begin(int x, int y, int w, int h) {
-        GLES20.glClearColor(0, 0, 0, 1);
+    void begin(int x, int y, int w, int h, float vw, float vh) {
+        if (vh > vw) GLES20.glClearColor(2 / 255f, 3 / 255f, 14 / 255f, 1); else GLES20.glClearColor(0, 0, 0, 1);      // o alto do céu da cena
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
-        GLES20.glViewport(x, y, w, h);
+        port[0] = x; port[1] = y; port[2] = w; port[3] = h;
+        this.vw = vw; this.vh = vh;
     }
+    private final int[] port = new int[4];
+    private float vw = 640, vh = 360;
     private void pointers(int stride) {
         GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, stride, 0);
         GLES20.glVertexAttribPointer(1, 2, GLES20.GL_FLOAT, false, stride, 8);
         GLES20.glVertexAttribPointer(2, 4, GLES20.GL_FLOAT, false, stride, 16);
     }
-    @Override public void yard(int figures, int width) {
+    @Override public void yard(int figures, int width, float[] at) {
+        float s = port[2] / vw;
+        GLES20.glViewport(port[0] + Math.round(at[0] * s), port[1] + Math.round((vh - at[1] - at[3]) * s), Math.round(at[2] * s), Math.round(at[3] * s));
         ByteBuffer m = Cena.M.duplicate();
         m.position(Cena.vtx_at());
         GLES20.glUniform2f(size, width, 240);
@@ -127,11 +132,24 @@ final class GlStage implements Yard.Stage {
         GLES20.glDisableVertexAttribArray(3);
         GLES20.glVertexAttrib1f(3, 1);
         GLES20.glDrawElements(GLES20.GL_TRIANGLES, figures * 6, GLES20.GL_UNSIGNED_SHORT, 0);
+        GLES20.glViewport(port[0], port[1], port[2], port[3]);
     }
-    @Override public boolean wood(float[] v, float vw) {
+    @Override public void night(float from, float to) {
+        float[] y = {from, to, to, vh}, dark = {0, 1, 1, 1};
+        plank.position(0);
+        for (int i = 0; i < 8; i++) {
+            float k = dark[i / 4 * 2 + i % 4 / 2];
+            plank.put(i % 2 * vw).put(y[i / 4 * 2 + i % 4 / 2]).put(Yard.white[0]).put(Yard.white[1]).put(k * 9 / 255).put(k * 7 / 255).put(k * 9 / 255).put(k);
+        }
+        plank.position(0);
+        GLES20.glUniform2f(size, vw, vh);
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, 256, plank, GLES20.GL_STREAM_DRAW);
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, 12, GLES20.GL_UNSIGNED_SHORT, 0);
+    }
+    @Override public boolean wood(float[] v) {
         plank.position(0);
         plank.put(v).position(0);
-        GLES20.glUniform2f(size, vw, Art.H);
+        GLES20.glUniform2f(size, vw, vh);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, wood);
         GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, 720, plank, GLES20.GL_STREAM_DRAW);
         pointers(36);

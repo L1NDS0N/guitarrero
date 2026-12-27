@@ -51,8 +51,8 @@ final class Tips {
 
     void draw(float vw, float w, float menuX) {
         if (where == null) return;
-        boolean menu = where == Game.Screen.MENU, side = room(vw, w) > 0;
-        if (!menu && !side) { g.only(); a.rect(0, 0, vw, 360, 0x99050410); }       // tela curta: a dica vem na frente, e a folha espera
+        boolean menu = where == Game.Screen.MENU && !g.upright(), side = room(vw, w) > 0;
+        if (!menu && !side) { g.only(); a.rect(0, -g.lift(), vw, 360 + 2 * g.lift(), 0x99050410); }       // tela curta: a dica vem na frente, e a folha espera
         float fw = menu ? 157 : W, x = menu ? menuX + 2 : side ? (vw + w + 6 - W) / 2 + 2 : (vw - W) / 2, y = menu ? 72 : 66, mid = x + fw / 2;
         List<String> t = Intro.lines(a, text, 15, fw - 22);
         String[] h = a.wrap(title, 19, fw - 20);

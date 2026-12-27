@@ -99,15 +99,16 @@ final class CleanScreen {
 
     void draw(float vw) {
         if (ask != null) {
-            float w = 480, x = vw / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 230, ask.title);
+            float w = Math.min(480, vw - 12), x = vw / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 230, ask.title);
             g.redo.text(ask.text, x, y + 70, in, 15.5f, Art.INK);
             g.button(ask.no, x, y + 172, half, 40, false, false, this::back);
             g.button(ask.yes, x + half + 8, y + 172, half, 40, true, false, this::yes);
             return;
         }
-        float ox = Math.max(12, (vw - 720) / 2), full = vw - ox * 2, lw = full * 0.54f, rx = ox + lw + 10, rw = full - lw - 10, y0 = 54, h = 298, x = ox + 14, w = lw - 28, half = (w - 6) / 2;
-        a.text("Espaço e limpeza", ox + 6, 28, 28, Art.CREAM, -1, true, true);
-        g.button("Voltar", ox + full - 110, 11, 110, 34, false, false, this::back);
+        boolean up = g.upright();                           // em pé, uma folha embaixo da outra
+        float ox = Math.max(12, (vw - 720) / 2), full = vw - ox * 2, lw = up ? full : full * 0.54f, rx = up ? ox : ox + lw + 10, rw = up ? full : full - lw - 10, top = up ? -150 : 0, y0 = top + 54, h = 298, y1 = up ? y0 + h + 10 : y0, x = ox + 14, w = lw - 28, half = (w - 6) / 2;
+        a.text("Espaço e limpeza", ox + 6, top + 28, 28, Art.CREAM, -1, true, true);
+        g.button("Voltar", ox + full - 110, top + 11, 110, 34, false, false, this::back);
         a.paper(ox, y0, lw, h);
         int pages = Math.max(1, (songs.size() + ROWS - 1) / ROWS), got = 0;
         page = Math.min(page, pages - 1);
@@ -138,15 +139,15 @@ final class CleanScreen {
             g.button(">", x + w - 44, y0 + 217, 44, 30, false, false, () -> page = Math.min(pages - 1, page + 1));
         }
 
-        a.paper(rx, y0, rw, h);
+        a.paper(rx, y1, rw, h);
         float px = rx + 16, pw = rw - 32, two = (pw - 6) / 2;
-        row("Músicas", sum(songs), null, px, y0 + 14, pw, null);
-        row("Separador de instrumentos", nets, "Apagar", px, y0 + 58, pw, this::nets);
-        row("Provisórios", temp, "Limpar", px, y0 + 102, pw, this::temp);
-        row("Dados do jogo", data, null, px, y0 + 146, pw, null);
-        g.button("Apagar recordes", px, y0 + 192, two, 36, false, false, this::records);
-        g.button("Opções ao padrão", px + two + 6, y0 + 192, two, 36, false, false, this::options);
-        g.redo.text(said, px, y0 + 248, pw, 12.5f, 0xff7a1f12);
+        row("Músicas", sum(songs), null, px, y1 + 14, pw, null);
+        row("Separador de instrumentos", nets, "Apagar", px, y1 + 58, pw, this::nets);
+        row("Provisórios", temp, "Limpar", px, y1 + 102, pw, this::temp);
+        row("Dados do jogo", data, null, px, y1 + 146, pw, null);
+        g.button("Apagar recordes", px, y1 + 192, two, 36, false, false, this::records);
+        g.button("Opções ao padrão", px + two + 6, y1 + 192, two, 36, false, false, this::options);
+        g.redo.text(said, px, y1 + 248, pw, 12.5f, 0xff7a1f12);
     }
     private void row(String name, long n, String act, float x, float y, float w, Runnable go) {
         a.text(a.fit(name, 14.5f, act == null || n == 0 ? w : w - 78), x, y + 12, 14.5f, Art.INK, -1, false, false);

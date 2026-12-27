@@ -15,6 +15,17 @@ adb uninstall $P >/dev/null 2>&1
 adb install "$APK" >/dev/null || { no "instalar"; exit 1; }
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -G 4M 2>/dev/null
+vira() { # deita ou põe em pé o emulador, pelo sensor, como a mão faria; num aparelho de verdade, quem vira é a pessoa
+  adb emu sensor set acceleration "$([ "$1" = deitado ] && echo 9.81:0:0 || echo 0:9.81:0)" >/dev/null 2>&1
+}
+posta() { # a última medida da tela do jogo é a de quem está deitado, ou em pé?
+  for _ in $(seq 12); do
+    [ "$(log | grep '^TELA ' | tail -1 | sed -E 's/TELA ([0-9]+)x([0-9]+).*/\1 \2/' | awk '{ print ($1 > $2 ? "deitado" : "em-pe") }')" = "$1" ] && return 0
+    vira "$1"; sleep 1
+  done
+  no "o jogo não ficou $1: $(log | grep '^TELA ' | tail -1)"; return 1
+}
+vira deitado
 
 # Primeira abertura: a apresentação recebe a pessoa. Toca em Vamos tocar, Pular treino e Pular, como gente, e daqui em diante ela não volta
 read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')
@@ -22,7 +33,7 @@ read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+
 canto() { # distância do meio (ou da direita, com "d") e altura, na medida do jogo (360 de alto) -> tela
   adb shell input tap $(awk -v w="$W" -v h="$H" -v x="$1" -v y="$2" -v d="${3:-}" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; print int((d ? w : w / 2) + x * s), int(h / 2 + (y - 180) * s) }')
 }
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 8; foto apresenta
+adb shell am start -n $P/.MainActivity >/dev/null; sleep 8; MARCA=. posta deitado; foto apresenta
 canto 94 310; sleep 3; foto treino
 canto -66 30 d; sleep 2; foto apresenta-musica
 canto -66 30 d; sleep 2; foto apresenta-pulada
@@ -192,4 +203,22 @@ if [ "$API" -ge 24 ]; then
   else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
   caiu 'tocar com a mão'
 fi
+# Em pé, só para quem escolhe: o jogo abre deitado, e a opção vira a tela. Por último, num aparelho sem nada guardado
+MARCA=.
+adb logcat -c; adb shell am force-stop $P; adb shell pm clear $P >/dev/null; vira em-pe; adb shell am start -n $P/.MainActivity >/dev/null; sleep 8
+[ "$(log | grep '^TELA ' | tail -1 | sed -E 's/TELA ([0-9]+)x([0-9]+).*/\1 \2/' | awk '{ print ($1 > $2) }')" = 1 ] && ok "celular em pé, e o jogo abre deitado" || no "abriu em pé sem ninguém escolher"
+vira deitado; sleep 2
+canto 94 310; sleep 3; canto -66 30 d; sleep 2; canto -66 30 d; sleep 2
+toque 100 $Y; sleep 2; canto 0 248; sleep 1; canto 0 74; sleep 1; foto em-pe-opcoes; vira em-pe; canto 137 122; sleep 3      # Opções, Entendi (a dica da primeira vez), No toque, Tela em pé
+posta em-pe && ok "menu em pé: $(log | grep '^TELA ' | tail -1)"; foto em-pe-menu
+adb logcat -c; adb shell am force-stop $P
+adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 5 >/dev/null
+if espera '^PLAY ' 40; then
+  posta em-pe; sleep 14; foto em-pe-partida; cena 'em pé'
+  adb emu sensor set acceleration 9.81:0:0 >/dev/null 2>&1; sleep 5
+  log | grep -qE '^FPS.*PAUSE' && no "deitar o celular mexeu na partida em pé" || ok "deitar o celular não mexe na partida em pé"
+  foto em-pe-deitado
+else no "a música não começou em pé"; fi
+caiu 'em pé'
+vira deitado
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

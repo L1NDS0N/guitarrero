@@ -235,13 +235,17 @@ Combinação de 3, 4 ou 5 notas vira **dois botões, um de cada lado, e uma seta
 |---|---|
 | 3 | Os dois botões e um polegar arrasta |
 | 4 | Os dois botões e os dois arrastam |
-| 5, no fecho | Os dois botões e os dois para cima |
+| 5, no fecho | Os dois botões e os dois arrastam, espelhados |
 
-**Só com os polegares** vem ligado e põe toda dupla de notas uma de cada lado. **Notas de arrastar**, desligado, traz setas de vez em
+No Difícil e no Expert a seta aponta para **o meio, para cima, para fora ou para baixo**, sem seguir sempre o mesmo desenho; a mesma música, porém, sai igual a cada vez, também para as duas pessoas de um duelo. No Fácil e no Médio, a combinação vai sempre para o meio.
+
+**Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas de arrastar**, desligado, traz setas de vez em
 quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
 
+Nesses dois níveis chegam também, com os polegares, a **meia-lua** e a **lua cheia**, no máximo uma por frase: aperte a nota e, sem soltar, passe o dedo em volta do botão, meia volta ou a volta inteira, para qualquer lado. Sem a volta, a nota se perde.
+
 Com um controle de **manche**, na web e no Android, chegam também a **meia-lua** e a **lua cheia**, uma no fim de cada frase: toque a nota e gire o manche meia volta ou a volta inteira, para qualquer lado.
-Valem o mesmo que as outras notas, com um brilho a mais; quem não gira só perde o brilho.
+Valem o mesmo que as outras notas, com um brilho a mais; no manche, quem não gira só perde o brilho.
 
 ### Vibração e luzes: também para jogar sem ouvir
 

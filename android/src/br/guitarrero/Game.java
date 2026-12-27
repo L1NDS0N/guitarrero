@@ -295,7 +295,7 @@ final class Game implements Rules.Events {
 
     /* ---------------------------------------------- apresentação: o que Intro e Tips pedem */
 
-    private boolean onBoard() { return screen == Screen.PLAY || onDrill(); }
+    boolean onBoard() { return screen == Screen.PLAY || onDrill(); }
     /** Uma aula na esteira: a da primeira vez ou a de um gesto. */
     private boolean onDrill() { return screen == Screen.TRAIN || screen == Screen.DRILL; }
     boolean padInUse() { return usePad; }
@@ -1348,6 +1348,8 @@ final class Game implements Rules.Events {
             float ty = y + 66;
             for (int i = 0; i < l.length; i++) for (String s : Intro.lines(a, l[i], i < 2 ? 18 : 14, w)) { a.text(s, x, ty, i < 2 ? 18 : 14, Art.INK, -1, false, false); ty += i == 1 ? 27 : tall() && i > 1 ? 18 : 23; }
         }
+        String last = host.load("tempo", "");               // quanto levou a última música importada, etapa por etapa
+        if (said.isEmpty() && !fresh && !last.isEmpty()) a.text(a.fit("Última importação: " + last, 12.5f, w), x, y + 226, 12.5f, Art.INK, -1, false, false);
         a.text(a.fit(said, 14.5f, w), x, y + 226, 14.5f, Art.RED, -1, false, false);
         button("Procurar sozinho: " + (upAuto ? "ligado" : "desligado"), x, y + 242, w / 2 - 5, 36, false, false, () -> { upAuto = !upAuto; host.save("update", upAuto ? "1" : "0"); });
         button("Página do projeto", x + w / 2 + 5, y + 242, w / 2 - 5, 36, false, false, () -> host.browse(PAGE + (fresh ? "/releases/latest" : "")));

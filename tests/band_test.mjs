@@ -23,11 +23,12 @@ globalThis.Worker = class {
 assert.deepStrictEqual(pick([{ s: 0, todo: [2] }, { s: 1, todo: [0, 2] }], new Set([0])), { s: 1, i: 0 }, 'primeiro as redes que já abriu');
 assert.deepStrictEqual(pick([{ s: 0, todo: [] }, { s: 1, todo: [3] }], new Set([0])), { s: 1, i: 3 }, 'depois ajuda quem está atrasado');
 assert.strictEqual(pick([{ s: 0, todo: [] }], new Set([0])), null);
+assert.deepStrictEqual(pick([{ s: 0, todo: [2] }, { s: 1, todo: [2, 3] }], new Set([0, 1]), i => i === 3), { s: 1, i: 3 }, 'só abre a rede que pode');
 
 const [file, crew] = process.argv.slice(2);
 let left, right;
 if (file) { const a = new Float32Array(read(new URL(file, `file://${process.cwd()}/`))); left = Float32Array.from({ length: a.length >> 1 }, (_, i) => a[2 * i]); right = Float32Array.from({ length: a.length >> 1 }, (_, i) => a[2 * i + 1]); }
-else { const { S } = band(100, 40); left = S.guitarra.map((v, i) => v + S.baixo[i] + S.bateria[i]); right = left.map((v, i) => v * 0.8 + (left[i - 40] ?? 0) * 0.2); }
+else { const { S } = band(100, 30); left = S.guitarra.map((v, i) => v + S.baixo[i] + S.bateria[i]); right = left.map((v, i) => v * 0.8 + (left[i - 40] ?? 0) * 0.2); }
 const mix = Float32Array.from({ length: left.length >> 1 }, (_, i) => (left[2 * i] + left[2 * i + 1] + right[2 * i] + right[2 * i + 1]) / 4), run = (want, step, signal) => hearBand({ mix: mix.slice(), left: left.slice(), right: right.slice() }, want, 1500, step, signal);
 if (file) {
   from.crew = +crew || 4;
@@ -36,13 +37,18 @@ if (file) {
   process.exit();
 }
 const module = new WebAssembly.Module(read(new URL('../web/assets/ouvido/motor.wasm', import.meta.url))), engine = new Engine(module);
-for (const [want, n, busy] of [[['guitarra', 'baixo', 'bateria'], 3, false], [['teclado', 'guitarra'], 5, true]]) {
-  const names = want.includes('teclado') ? [...NETS, 'teclado'] : NETS, sound = new Sound(module, left, right), out = names.map(() => new Float32Array(left.length >> 1));
-  for (const k of names) if (!engine.nets[k]) engine.load(k, read(new URL(`../web/assets/ouvido/${k}.net`, import.meta.url)));
-  for (let s = 0; s < sound.count; s++) { const mag = sound.piece(s); sound.give(s, names.map(k => engine.run(k, mag)), out); }
+const done = new Map();                                     // as faixas do caminho direto, por quantidade de redes
+for (const [want, n, busy] of [[['guitarra', 'baixo', 'bateria'], 3, false], [['teclado', 'guitarra'], 5, true], [['teclado'], 1, false]]) {
+  const names = want.includes('teclado') ? [...NETS, 'teclado'] : NETS;
+  if (!done.has(names.length)) {
+    const sound = new Sound(module, left, right), out = names.map(() => new Float32Array(left.length >> 1));
+    for (const k of names) if (!engine.nets[k]) engine.load(k, read(new URL(`../web/assets/ouvido/${k}.net`, import.meta.url)));
+    for (let s = 0; s < sound.count; s++) { const mag = sound.piece(s); sound.give(s, names.map(k => engine.run(k, mag)), out); }
+    done.set(names.length, Object.fromEntries(names.map((k, i) => [k, out[i]])));
+  }
   const steps = [];
-  from.crew = n; from.busy = () => busy;
-  assert.deepStrictEqual(await run(want, v => steps.push(v)), listen(mix, Object.fromEntries(names.map((k, i) => [k, out[i]])), want, 1500), `${want}: a fila mudou as notas`);
+  most = 0; from.crew = n; from.busy = () => busy;
+  assert.deepStrictEqual(await run(want, v => steps.push(v)), listen(mix, done.get(names.length), want, 1500), `${want}: a fila mudou as notas`);
   assert(steps.every((v, i) => v >= (steps[i - 1] ?? 0)) && steps.at(-1) === 1, `andamento: ${steps}`);
   assert(alive === 0 && most === n + 1, `trabalhadores: ${alive} vivos, ${most} no máximo`);
 }

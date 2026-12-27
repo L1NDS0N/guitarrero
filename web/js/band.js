@@ -43,17 +43,18 @@ function worker() {                                         // um trabalhador; a
 }
 
 const AHEAD = 4;                                            // trechos abertos por vez: mais que isso só ocupa memória
-/** O que quem ficou livre faz agora: { s, i } do trecho mais antigo de uma rede que ele já abriu; se não há, o mais antigo de todos. spans: { s, todo: redes que faltam começar }; has: as redes dele. */
-export function pick(spans, has) {
+/** O que quem ficou livre faz agora: { s, i } do trecho mais antigo de uma rede que ele já abriu; se não há, o mais antigo que pode abrir. spans: { s, todo: redes que faltam começar }; has: as redes dele; may: se pode abrir a rede i. */
+export function pick(spans, has, may = () => true) {
   for (const { s, todo } of spans) for (const i of todo) if (has.has(i)) return { s, i };
-  const x = spans.find(x => x.todo.length);
-  return x ? { s: x.s, i: x.todo[0] } : null;
+  for (const { s, todo } of spans) for (const i of todo) if (may(i)) return { s, i };
+  return null;
 }
 // Reparte trechos, redes e medidas numa fila só: núcleo rápido pega mais, e ninguém espera o mais lento. Devolve o que listen (ear.js) recebe pronto em got.
 function separate({ ear, team, count, names, mix, open, step }) {
   return new Promise((ok, no) => {
     const got = { beat: null, bands: {}, tones: {} }, spans = [], has = new Map(team.map(w => [w, new Set()])), idle = new Set();
-    const own = async (w, i) => { if (!has.get(w).has(i)) { await open(w, i); has.get(w).add(i); } };
+    const own = async (w, i) => { if (!has.get(w).has(i)) { has.get(w).add(i); await open(w, i); } };
+    const may = (w, i) => has.get(w).size < 2 || ![...has.values()].some(h => h.has(i));      // duas redes por trabalhador bastam para ninguém parar, e cada uma ocupa 10 MB; a que ninguém abriu, alguém tem de abrir
     const gauge = async (w, { pcm, ...x }) => { (got[x.kind][x.key] ??= []).push({ from: x.from, ...await w.ask('measure', { pcm, ...x }, [pcm.buffer]) }); };
     const extra = [async w => { got.beat = await w.ask('beat', { mix }); }];
     let given = 0, pouring = false;
@@ -83,7 +84,7 @@ function separate({ ear, team, count, names, mix, open, step }) {
       const room = from.busy() ? team.length >> 1 || 1 : team.length;
       for (const w of [...idle]) {
         if (team.length - idle.size >= room) return;
-        const task = extra.shift(), at = task ? null : pick(spans, has.get(w));
+        const task = extra.shift(), at = task ? null : pick(spans, has.get(w), i => may(w, i));
         if (task) work(w, task); else if (at) work(w, w => net(w, at)); else break;
       }
       if (given < count || pouring || idle.size < team.length) return;
@@ -116,7 +117,7 @@ export async function hearBand({ mix, left, right }, want, lead, step = () => {}
     } catch (e) { if (!signal?.aborted) console.warn(`separador, baixar: ${e.stack}`); throw fail(signal?.aborted ? 'cancelada' : typeof e.code === 'string' ? e.code : 'rede'); }
     const lap = (t => k => { const now = performance.now(); took[k] = Math.round((now - t) / 100) / 10; t = now; })(start);
     lap('redes');
-    const cores = navigator.hardwareConcurrency || 2, n = from.crew || (cores >= 4 && (navigator.deviceMemory ?? 8) >= 4 ? 4 : cores >= 2 ? 2 : 1);
+    const cores = navigator.hardwareConcurrency || 2, mem = navigator.deviceMemory, n = from.crew || (cores < 2 ? 1 : cores < 4 || mem < 4 ? 2 : mem ? 4 : 3);      // sem saber da memória (Safari, Firefox), um a menos
     const ear = worker(), team = Array.from({ length: n }, worker);
     crew.push(ear, ...team);
     if (signal?.aborted) throw fail('cancelada');

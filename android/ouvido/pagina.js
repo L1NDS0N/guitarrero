@@ -9,7 +9,7 @@ for (const f of ['ear-fit', 'harmony', 'transcribe', 'riff', 'ear', 'separa', 'b
 }
 from.worker = done['band-worker'];
 from.box = false;                                           // quem guarda as redes é o Java
-from.crew = (navigator.hardwareConcurrency || 2) < 8 ? 2 : (navigator.deviceMemory ?? 4) >= 4 ? 5 : 3;      // cada um ocupa uns 70 MB
+from.crew = (navigator.hardwareConcurrency || 2) < 8 ? 2 : (navigator.deviceMemory ?? 4) >= 8 ? 5 : navigator.deviceMemory < 4 ? 3 : 4;      // cada um ocupa uns 70 MB
 from.busy = () => app.playing();                            // sobra processador para quem está jogando enquanto isso
 const { want, lead } = JSON.parse(app.job()), stop = new AbortController(), step = (v, text) => { if (!app.at(v, text || '')) stop.abort(); };
 try {

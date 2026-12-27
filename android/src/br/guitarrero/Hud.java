@@ -19,7 +19,7 @@ final class Hud {
 
     static float clamp(double v, double lo, double hi) { return (float) Math.min(hi, Math.max(lo, v)); }
     static float soft(double k) { float q = clamp(k, 0, 1); return q * q * (3 - 2 * q); }
-    private void rope(float x0, float y0, float x1, float y1, float w) { a.line(x0, y0, x1, y1, w + 1.2f, 0xff26140c); a.line(x0, y0, x1, y1, w, 0xffba8648); }
+    void rope(float x0, float y0, float x1, float y1, float w) { a.line(x0, y0, x1, y1, w + 1.2f, 0xff26140c); a.line(x0, y0, x1, y1, w, 0xffba8648); }
     private float[] mark(String n) { return a.marks.get(n); }
 
     /* ---------------------------------------------- moldura */

@@ -102,6 +102,36 @@ final class Thumbs {
             if (a.pull != null || a.moon > 0) busy = Math.max(a.ms, a.till);
         }
     }
+    /** Notas ligadas (#127), uma em cada mão. HAMMER: segura a primeira e bate na segunda, sem soltar. PULL: aperta as duas e solta a primeira, e a segunda soa sem aperto novo. Quando a música sobe é um; quando desce, o outro.
+     *  Depois de glides(): to e from são os mesmos, e tie, na segunda nota, diz qual é. No PULL a primeira nota ganha os dois botões, mas continua valendo uma. */
+    static final int HAMMER = 1, PULL = 2;
+    private static final int TIE_MIN = 150, TIE_MAX = 460, TIES = 2500;     // ms entre as duas; ms entre uma ligada e outra
+    /** Pista de onde a ligação sai: no PULL, a que se solta. */
+    static int source(Rules.Note b) { return 31 - Integer.numberOfLeadingZeros(b.from.mask & ~b.mask); }
+    private static boolean busy(Rules.Note n) { return n.pull != null || n.moon > 0 || n.to != null || n.from != null; }
+    static void ties(Rules.Note[] notes, int lanes) {
+        int left = lanes + 1 >> 1;
+        int[] rest = {-1000000000, -1000000000};
+        double last = -1e9, free = -1e9;                    // última ligada; último gesto de outro tipo
+        for (int i = 0; i < notes.length; i++) {
+            Rules.Note a = notes[i], b = i + 1 < notes.length ? notes[i + 1] : null;
+            if (b != null && alone(a) && alone(b) && !busy(a) && !busy(b) && a.mask != b.mask && b.ms - a.ms >= TIE_MIN && b.ms - a.ms <= TIE_MAX && a.ms + a.sus <= b.ms
+                && a.ms - Math.max(rest[0], rest[1]) >= 150 && a.ms - last >= TIES && a.ms - free >= 300) {
+                int s = side(lane(a), lanes);
+                boolean ok = i + 2 >= notes.length || notes[i + 2].ms >= b.ms + Math.max(180, b.sus + 100);
+                for (int k = i + 2; k < Math.min(notes.length, i + 40) && ok; k++) ok = !(busy(notes[k]) && notes[k].ms < b.ms + 300);
+                if (ok) {
+                    boolean up = b.mask > a.mask;
+                    if (side(lane(b), lanes) == s) b.mask = 1 << (s == 1 ? left - 1 : left);
+                    a.to = b; b.from = a; b.tie = up ? HAMMER : PULL;
+                    if (!up) a.mask |= b.mask;
+                    last = b.ms;
+                }
+            }
+            for (int t = 0; t < 2; t++) if (uses(a, t, lanes)) rest[t] = a.ms + a.sus;
+            if (busy(a) && (a.to == null || a.to.tie == 0) && a.tie == 0) free = Math.max(a.ms, a.till);
+        }
+    }
     private static boolean near(int l, int side, int lanes) { return l >= 0 && l < lanes && side(l, lanes) == side; }
 
     /** Arrastar de um dedo nos últimos HOLD ms -> bits para Rules.step, quatro por lado (os das voltas vêm depois, do 8º em diante, dois por lado); 0 se ainda não valeu. Na diagonal valem as duas direções.

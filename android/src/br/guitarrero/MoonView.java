@@ -47,6 +47,13 @@ final class MoonView {
         if (w > 18) hint(kind, x, y - w * 0.04f, w, true, now, blue, al);
     }
 
+    /** No toque, em volta do próprio botão: o caminho do dedo e, com a nota na mão, quanto já foi. */
+    void around(Moons m, Rules.Note n, float x, float y, float r, double now, boolean blue) {
+        float w = r * 1.12f / RIM, part = m.hand() != null && m.hand().n == n ? (float) m.part() : 0;
+        if (part > 0.08f) ember(x, y, w, false, (m.spun() < 0 ? -1 : 1) * part * span(n.moon), 7, blue, 1);
+        else hint(n.moon, x, y, w, false, now, blue, 1);
+    }
+
     /** De frente, ao lado da esteira, para não cobrir as notas: o giro que falta e, quando vale, o brilho. */
     void draw(Moons m, double now, float cx, float half, int lanes, boolean blue) {
         Moons.Moon h = m.hand();

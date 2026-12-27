@@ -53,8 +53,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             getWindow().setAttributes(p);
         } catch (ReflectiveOperationException e) { Log.i(TAG, "recorte: " + e); }
         prefs = getPreferences(MODE_PRIVATE);
-        level = Math.max(0, Math.min(SHARP.length, prefs.getInt("leve", 0)) - 1);           // cada abertura tenta um passo melhor que o da última
-        prefs.edit().putInt("leve", level).apply();
+        String[] was = prefs.getString("ritmo", "0 0").split(" ");
+        pace = new Pace(Integer.parseInt(was[0]), Integer.parseInt(was[1]));
+        want = getIntent().getIntExtra("graficos", Integer.parseInt(prefs.getString("graficos", "-1")));      // o extra é dos testes
+        level = want < 0 ? pace.level : Math.min(3, want);
         if (Build.VERSION.SDK_INT < 25) try { Net.trustAlso(asset("isrg-root-x1.pem")); }
         catch (IOException | java.security.GeneralSecurityException e) { Log.w(TAG, "certificados: " + e); }
         try {
@@ -147,7 +149,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         seenW = sw; seenH = sh;
         if (sw < sh || sw == 0) return;                     // ainda girando para deitar
         final float s = Math.min(sw / 640f, sh / 360f), vw = Math.max(640, sw / s);
-        final float ds = gpu ? Math.min(s, level == SHARP.length - 1 ? 1 : 2) : 1, us = Math.min(s, SHARP[level]);      // tela virtual -> cada Surface
+        final float ds = gpu ? Math.min(s, NOTES[level]) : 1, us = Math.min(s, YARD[level]);      // tela virtual -> cada Surface
         boolean a = fit(view.getHolder(), topSize, (int) (sw * ds / s), (int) (sh * ds / s)), b = fit(under.getHolder(), underSize, (int) (sw * us / s), (int) (sh * us / s));
         if (!a || !b) return;                               // muda de tamanho e volta aqui
         touchScale = s;
@@ -159,14 +161,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         loop.start();
     }
     private int seenW, seenH;                               // tamanho da tela na última medida
-    // Quintal por passo de leveza: pontos por ponto da tela virtual. As beiradas só são suavizadas no primeiro; no último, as notas também ficam em 1.
-    private static final float[] SHARP = {2, 1.5f, 1, 1};
-    private volatile int level;
-    /** A placa de vídeo não deu conta: quintal mais leve, já nesta partida. */
-    private void lighter(int to) {
+    // Perfis gráficos (issue #133), do Alto ao Mínimo: pontos por ponto da tela virtual. As beiradas só são suavizadas no Alto. As mesmas proporções de web/js/art.js.
+    private static final float[] YARD = {2, 1.5f, 1, 0.75f}, NOTES = {2, 2, 1.5f, 1};
+    private volatile int level, want = -1;                  // o de agora e o escolhido; -1: Automático
+    private volatile Pace pace;
+    @Override public int detail() { return level; }
+    @Override public void detail(int to) {
+        want = to;
+        if (to < 0) { pace = new Pace(0, 0); prefs.edit().remove("ritmo").apply(); }
+        turn(to < 0 ? pace.level : to);
+    }
+    private void turn(int to) {
+        if (to == level) return;
         level = to;
-        prefs.edit().putInt("leve", to).apply();
-        Log.i(TAG, "quintal mais leve: " + to);
+        Log.i(TAG, "perfil " + to + (want < 0 ? " automático" : ""));
         again();
     }
     private static boolean fit(SurfaceHolder h, int[] now, int w, int hgt) {
@@ -186,7 +194,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** A placa de vídeo pronta para pintar, ou null. */
     private GlStage stage() {
         GlStage gl = new GlStage();
-        try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("DECK"), level == 0); return gl; }
+        try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("DECK"), level == 0, level < 2); return gl; }
         catch (RuntimeException e) {
             gl.close();
             Log.w(TAG, (++tries < TRIES ? "placa de vídeo, tentativa " + tries + ": " : "ERRO cenário sem placa de vídeo: ") + e);
@@ -202,9 +210,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         GlStage gl = stage();
         if (gl == null && tries < 5) { SystemClock.sleep(60); again(); return; }       // depois disso, joga sem o quintal e tenta de novo a cada 5 s
         game.stage(gl);
-        long from = SystemClock.elapsedRealtime() + 500;                             // os primeiros quadros são lentos em qualquer aparelho
-        int seen = 0;
-        boolean plaza = false;
+        pace.rest();
+        long last = 0;
         long mark = SystemClock.elapsedRealtime(), busy = 0;
         int n = 0;
         while (running) {
@@ -228,15 +235,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 Log.w(TAG, "placa de vídeo perdida");
                 break;
             }
-            long end = SystemClock.elapsedRealtime();
-            if (plaza && !game.plaza()) { from = end; seen = 0; }   // a medida recomeça quando a esteira aparece, e dá tempo de trocar antes das notas
-            plaza = game.plaza();
-            if (gl != null && level < SHARP.length - 1 && end > from && ++seen > 0 && end - from >= 700) {
-                long fps = seen * 1000 / (end - from);
-                if (fps < 15) lighter(SHARP.length - 1);    // engasgando: não espera a medida completa, senão a música engasga junto
-                else if (!plaza && end - from >= 1500 && fps < (level < 2 && !game.flowing() ? 40 : 25)) lighter(fps < 25 ? Math.max(2, level + 1) : level + 1);
-                if (end - from >= 1500 || fps < 15) { from = end + 300; seen = 0; }
+            Pace p = pace;
+            if (gl != null && want < 0 && last != 0 && p.frame(t - last, game.mood())) {
+                prefs.edit().putString("ritmo", p.level + " " + p.fails).apply();
+                turn(p.level);
             }
+            last = t;
             long spare = 15 - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
             if (spare > 0) SystemClock.sleep(spare);
             n++;
@@ -376,7 +380,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } else v.vibrate(ms);
         } catch (RuntimeException | ReflectiveOperationException e) { Log.w(TAG, "vibrar: " + e); }
     }
-    @Override public boolean weak() { return level >= 2; }
     @Override public String version() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }

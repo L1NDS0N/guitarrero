@@ -65,32 +65,35 @@ export function turn(c, name, x, y, w, h, angle, half = 0) {
   c.restore();
 }
 export const strip = (c, name, v, x, y, w) => { const p = pos[name]; c.drawImage(sheet, p[0], p[1] + v * p[3] / 128, p[2], p[3] / 128, x, y, w, 1.5); };
+const glows = new Map();
+/** Clarão redondo. Do perfil Médio para baixo é uma figura pronta por cor, em vez de um degradê novo a cada vez. */
 export function glow(c, x, y, r, color, a) {
+  if (!detail) return halo(c, x, y, r, color, a);
+  let g = glows.get(color);
+  if (!g) { if (glows.size > 60) glows.clear(); glows.set(color, g = document.createElement('canvas')); g.width = g.height = 64; halo(g.getContext('2d'), 32, 32, 32, color, 1); }
+  const was = c.globalAlpha;
+  c.globalAlpha = was * Math.min(1, a); c.drawImage(g, x - r, y - r, r * 2, r * 2); c.globalAlpha = was;
+}
+function halo(c, x, y, r, color, a) {
   const g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, `rgba(${color},${a})`); g.addColorStop(1, `rgba(${color},0)`);
   c.fillStyle = g;
   c.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
-// As telas têm os pontos do aparelho, até 1920 de largura. Se ele não dá conta, menos pontos; se menos não ajudar, volta.
-let scale = 1, sum = 0, n = 0, before = 0, stuck = false, last = 0;
-export const keepSharp = () => { stuck = true; };       // para as fotos dos testes
-export const small = () => { stuck = true; scale = 0; };          // sem placa de vídeo: a menor tela
+// As telas têm os pontos do aparelho, até 1920 de largura, menos o que o perfil gráfico tirar (issue #133): o quintal pesa mais, e perde mais. Igual a DETAIL em MainActivity.java.
+const YARD = [1, 0.75, 0.5, 0.375], NOTES = [1, 1, 0.75, 0.5];
+export let detail = 0;                                      // o perfil de agora: 0 Alto, 1 Médio, 2 Leve, 3 Mínimo
+export const setDetail = d => { detail = d; };
+let low = false;
+export const small = () => { low = true; };                 // sem placa de vídeo: a menor tela
+/** A última das telas é a das notas; as outras, o quintal. */
 export function fit(canvases, cover) {
   const f = cover ? Math.max : Math.min, w = f(innerWidth, innerHeight * W / H) * devicePixelRatio;
-  const cw = Math.round(Math.max(W, Math.min(1920, w) * scale)), ch = Math.round(cw * H / W);
   lateral = cover ? 0 : Math.max(0, Math.min(110, (innerWidth / innerHeight * H - W) / 2));
-  const wide = lateral ? Math.round(ch * (W + 2 * lateral) / H) : cw;        // cenário e notas vão até as beiradas
-  for (const cv of canvases) if (cv.width !== wide || cv.height !== ch) { cv.width = wide; cv.height = ch; }
+  canvases.forEach((cv, i) => {
+    const cw = Math.round(Math.max(W, low ? 0 : Math.min(1920, w) * (i === canvases.length - 1 ? NOTES : YARD)[detail])), ch = Math.round(cw * H / W);
+    const wide = lateral ? Math.round(ch * (W + 2 * lateral) / H) : cw;        // cenário e notas vão até as beiradas
+    if (cv.width !== wide || cv.height !== ch) { cv.width = wide; cv.height = ch; }
+  });
 }
-export function pace(t) {                        // um quadro passou; devolve se mudou de tamanho
-  const dt = t - last;
-  last = t;
-  if (stuck || dt > 120 || dt <= 0) return;
-  sum += dt;
-  if (++n < 100) return;
-  const avg = sum / n;
-  sum = n = 0;
-  if (before && avg > before * 0.9) { scale /= 0.75; stuck = true; } else if (avg > 21 && scale > 0.45) { before = avg; scale *= 0.75; } else before = 0;
-}
-export const sharpness = () => scale;

@@ -20,6 +20,20 @@ for (const dir of process.argv.slice(2)) {
   for (const part of parts) {
     const notes = got[part]?.notes[3] ?? [], true_ = want[part], near = t => true_.reduce((b, g) => (Math.abs(g[0] - t) <= 60 && (!b || Math.abs(g[0] - t) < Math.abs(b[0] - t)) ? g : b), null), hit = notes.map(x => near(x[0])), long = hit.flatMap((g, i) => (g?.[1] >= 450 ? [notes[i][1]] : []));
     const score = { notes: notes.length, true: true_.length, right: hit.filter(Boolean).length, found: true_.filter(g => notes.some(x => Math.abs(g[0] - x[0]) <= 60)).length, long: long.length, cut: long.filter(v => !v).length };
+    if (part === 'guitarra') {                              // o desenho, em 4 trilhas: duplas onde a nota é solta, o rumo da pista, e o riff igual quando volta
+      const many = m => (m & m - 1) !== 0, low = m => 31 - Math.clz32(m & -m), form = fs.existsSync(`${dir}/forma.json`) && JSON.parse(fs.readFileSync(`${dir}/forma.json`));
+      Object.assign(score, { single: 0, double: 0, pairs: 0, way: 0, again: 0, same: 0 });
+      hit.forEach((g, i) => {
+        if (!g || g[2].length > 1) return;
+        const a = hit[i - 1], m = notes[i][4];
+        score.single++; score.double += many(m);
+        if (a && a !== g && a[2].length === 1 && g[0] - a[0] <= 700) { score.pairs++; score.way += Math.sign(g[2][0] - a[2][0]) === Math.sign(low(m) - low(notes[i - 1][4])); }
+      });
+      if (form) for (const c of 'AB') {
+        const all = [...form.form].flatMap((f, i) => (f === c ? [notes.filter(x => x[0] >= i * form.ms - 40 && x[0] < (i + 1) * form.ms - 40).map(x => [x[0] - i * form.ms, x[4]])] : []));
+        for (const s of all.slice(1)) { score.again += Math.max(all[0].length, s.length); score.same += s.filter(x => all[0].some(y => Math.abs(x[0] - y[0]) <= 50 && x[1] === y[1])).length; }
+      }
+    }
     const list = part === 'bateria' ? null : doubts(heard[part], NETS.filter(k => k !== part).map(k => heard[k]), heard.bateria).map(d => [d.t * 256 / 22.05, ...d.x]);
     console.log(JSON.stringify({ song: path.basename(dir), part, score, true: true_.map(g => g[0]), doubts: list }));
   }

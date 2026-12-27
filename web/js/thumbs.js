@@ -61,11 +61,27 @@ export function thumbs(notes, lanes, diff, { split = false, easy = false } = {})
   });
   return notes;
 }
-/** Arrastar de um dedo nos últimos HOLD ms -> bits para Play.step, quatro por lado; 0 se ainda não valeu. Na diagonal valem as duas direções.
+/** Arrastar de um dedo nos últimos HOLD ms -> bits para Play.step, quatro por lado (os das voltas vêm depois, do 8º em diante, dois por lado); 0 se ainda não valeu. Na diagonal valem as duas direções.
  *  brink: [para fora, para baixo], o dedo chegou à beira da tela; ali não há mais para onde ir, e o caminho curto vale. */
 export const HOLD = 300;
 export function swipe(side, dx, dy, brink = [false, false]) {
   const across = side ? -dx : dx, far = Math.hypot(dx, dy);
   const go = (m, o, dir, short) => m > 0 && m > Math.abs(o) * 0.6 && far >= (short ? 12 : 30) ? 1 << dir - 1 : 0;
   return (go(across, dy, IN) | go(-dy, across, UP) | go(-across, dy, OUT, brink[0]) | go(dy, across, DOWN, brink[1])) << side * 4;
+}
+/** A volta do dedo (luas no toque): soma o quanto o rumo dele virou, em radianos. Não importa onde fica o centro nem o tamanho da roda; ir e voltar não é girar.
+ *  TURNS: com folga, porque o polegar cobre o botão: 115 graus na meia-lua e 285 na inteira. */
+export const TURNS = [0, 2, 5];
+export class Curl {
+  constructor(x, y) { this.x = x; this.y = y; this.dir = null; this.sum = this.way = 0; }
+  add(x, y) {
+    const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy);
+    if (d < 7) return this.sum;                              // tremor do dedo não tem rumo
+    const a = Math.atan2(dy, dx), gap = a - (this.dir ?? a), t = gap - (gap > Math.PI ? 2 * Math.PI : gap < -Math.PI ? -2 * Math.PI : 0);
+    this.sum = Math.abs(t) < 2.2 ? this.sum + t : 0;
+    this.dir = a; this.x = x; this.y = y; this.way += d;
+    return this.sum;
+  }
+  /** Bits para Play.step: 1, meia volta; 2, a volta inteira. */
+  get did() { const s = Math.abs(this.sum); return (s >= TURNS[1] && this.way >= 45 ? 1 : 0) | (s >= TURNS[2] && this.way >= 90 ? 2 : 0); }
 }

@@ -72,7 +72,7 @@ final class Thumbs {
         return notes;
     }
 
-    /** Arrastar de um dedo nos últimos HOLD ms -> bits para Rules.step, quatro por lado; 0 se ainda não valeu. Na diagonal valem as duas direções.
+    /** Arrastar de um dedo nos últimos HOLD ms -> bits para Rules.step, quatro por lado (os das voltas vêm depois, do 8º em diante, dois por lado); 0 se ainda não valeu. Na diagonal valem as duas direções.
      *  edgeX, edgeY: o dedo chegou à beira da tela, do lado e embaixo; ali não há mais para onde ir, e o caminho curto vale. */
     static final int HOLD = 300;
     static int swipe(int side, float dx, float dy, boolean edgeX, boolean edgeY) {
@@ -81,4 +81,23 @@ final class Thumbs {
         return (go(across, dy, far, IN, false) | go(-dy, across, far, UP, false) | go(-across, dy, far, OUT, edgeX) | go(dy, across, far, DOWN, edgeY)) << side * 4;
     }
     private static int go(float m, float o, double far, int dir, boolean brink) { return m > 0 && m > Math.abs(o) * 0.6f && far >= (brink ? 12 : 30) ? 1 << dir - 1 : 0; }
+
+    /** A volta do dedo (luas no toque): soma o quanto o rumo dele virou, em radianos. Não importa onde fica o centro nem o tamanho da roda; ir e voltar não é girar.
+     *  TURNS: com folga, porque o polegar cobre o botão: 115 graus na meia-lua e 285 na inteira. */
+    static final double[] TURNS = {0, 2, 5};
+    static final class Curl {
+        private double x, y, dir = Double.NaN, way;
+        double sum;
+        Curl(double x, double y) { this.x = x; this.y = y; }
+        double add(double nx, double ny) {
+            double dx = nx - x, dy = ny - y, d = Math.hypot(dx, dy);
+            if (d < 7) return sum;                          // tremor do dedo não tem rumo
+            double a = Math.atan2(dy, dx), gap = Double.isNaN(dir) ? 0 : a - dir, t = gap - (gap > Math.PI ? 2 * Math.PI : gap < -Math.PI ? -2 * Math.PI : 0);
+            sum = Math.abs(t) < 2.2 ? sum + t : 0;
+            dir = a; x = nx; y = ny; way += d;
+            return sum;
+        }
+        /** Bits para Rules.step: 1, meia volta; 2, a volta inteira. */
+        int did() { double s = Math.abs(sum); return (s >= TURNS[1] && way >= 45 ? 1 : 0) | (s >= TURNS[2] && way >= 90 ? 2 : 0); }
+    }
 }

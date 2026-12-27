@@ -193,7 +193,7 @@ export function drawBoard(c, p, chart, now, speed) {
       c.globalAlpha = 1;
     }
   }
-  if (p.armed) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1 && p.armed.pull[sideOf(l, n)]) {       // na mão: arraste agora
+  if (p.armed?.pull) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1 && p.armed.pull[sideOf(l, n)]) {       // na mão: arraste agora
     const s = sideOf(l, n), dir = p.armed.pull[s], [vx, vy] = toward(dir, s), x = laneX(l, n), w = lw * PIN;
     pin(c, p.spOn ? 'HOPO_SP' : `HOPO${pick[l]}`, x, SY - 5, w);
     fire(c, x, SY - 26, w * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });
@@ -204,6 +204,7 @@ export function drawBoard(c, p, chart, now, speed) {
     }
     c.globalAlpha = 1;
   }
+  if (p.armed?.moon) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1) fire(c, laneX(l, n), SY - 26, lw * PIN * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });      // a lua na mão
   if (p.susto) {                                            // o Lobisomem atravessa a esteira
     c.globalAlpha = Math.min(0.75, p.susto / 900);
     spr(c, `LOBO${(now / 160 | 0) & 1}`, W / 2 - 70 + Math.sin(now / 420) * 70, 96, 140, 170);

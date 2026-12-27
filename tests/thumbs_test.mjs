@@ -3,7 +3,8 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { thumbs, sideOf, swipe, toward, IN, UP, OUT, DOWN } from '../web/js/thumbs.js';
+import { thumbs, sideOf, swipe, toward, Curl, IN, UP, OUT, DOWN } from '../web/js/thumbs.js';
+import { FULL } from '../web/js/moons.js';
 import { Play, LANES, masks } from '../web/js/game.js';
 
 const load = f => JSON.parse(fs.readFileSync(new URL(f, import.meta.url))), DIR = new URL('songs/charts/', import.meta.url);
@@ -53,6 +54,34 @@ export function check() {
     assert.deepStrictEqual([ok.hits, ok.misses, ok.score, bad.hits, bad.misses], [1, 0, 150, 0, 1]);
     assert.deepStrictEqual([did.hits, did.misses, did.score, did.sp, did.gone.length], [1, 0, not.score, not.sp, 1]); assert.deepStrictEqual([not.hits, not.misses, not.gone.length], [1, 0, 0]);
   }
-  return loose;
+  // Luas no toque: só no Difícil e no Expert com os polegares; uma por frase, em nota solta, com o polegar livre até o fim da volta
+  let moons = 0, whole = 0;
+  for (const [name, c] of SONGS) for (const lanes of LANES) for (let d = 0; d < 4; d++) {
+    const at = `${name}, dificuldade ${d}, ${lanes} botões`, l = new Play(c, d, lanes, { touch: { split: true, moons: true } }).notes, m = l.filter(n => n.moon);
+    assert(!new Play(c, d, lanes, { touch: { split: false, moons: true } }).notes.some(n => n.moon), `${at}: lua sem os polegares`);
+    if (d < 2) assert(!m.length, `${at}: lua no Fácil ou no Médio`);
+    assert.deepStrictEqual(new Play(c, d, lanes, { touch: { split: true, moons: true } }).notes.map(n => n.moon), l.map(n => n.moon), `${at}: a lua mudou de lugar`);
+    m.forEach((n, i) => {
+      const s = sideOf(31 - Math.clz32(n.mask), lanes), after = l.slice(l.indexOf(n) + 1), next = after.find(o => [...Array(lanes).keys()].some(k => o.mask >> k & 1 && sideOf(k, lanes) === s));
+      assert(n.worth === 1 && !n.pull && !(n.flags & 6), `${at}: lua em combinação, seta ou nota de cachaça`);
+      assert(n.till - n.ms >= (n.moon === FULL ? 900 : 700) && (!next || next.ms > n.till), `${at}: sem tempo para a volta`);
+      assert(!after.some(o => o.pull && o.ms < n.till + (o.soft ? 110 : 0)), `${at}: seta no meio da volta`);
+      assert(!i || n.ms - m[i - 1].ms >= 4000 && (n.moon !== FULL || m[i - 1].moon !== FULL), `${at}: luas coladas`);
+      moons++; whole += n.moon === FULL;
+    });
+  }
+  assert(moons > 40 && whole > 10, `${moons} luas no toque, ${whole} inteiras`);
+
+  // A volta: qualquer tamanho, lado e começo; reta, vaivém e tremor não giram
+  const spin = (deg, r, way = 1, from = 0, n = 24) => { const c = new Curl(r * Math.cos(from), r * Math.sin(from)); for (let i = 1; i <= n; i++) { const a = from + way * deg * Math.PI / 180 * i / n; c.add(r * Math.cos(a), r * Math.sin(a)); } return c.did; };
+  for (const r of [26, 40, 70]) for (const way of [1, -1]) for (const from of [0, 1.3, 4]) { assert.strictEqual(spin(180, r, way, from), 1, `meia volta de raio ${r}`); assert.strictEqual(spin(345, r, way, from), 3, `volta de raio ${r}`); assert.strictEqual(spin(70, r, way, from), 0, 'pedaço de volta'); }
+  const line = new Curl(0, 0); for (let i = 1; i < 30; i++) line.add(i * 8, i % 2); assert.strictEqual(line.did, 0);
+  const saw = new Curl(0, 0); for (let i = 1; i < 40; i++) saw.add(i % 2 * 30, 0); assert.strictEqual(saw.did, 0);
+
+  // Só apertar, soltar antes ou dar meia volta na inteira: a nota se perde. A volta certa vale o mesmo de sempre
+  const chart = { beats: Array.from({ length: 40 }, (_, i) => i * 500), bars: Array.from({ length: 10 }, (_, i) => i * 4), notes: [[], [], [[6000, 0, 0, 1, 1, 1, 1]], []] };
+  const turn = (bits, off = 9000) => { const p = new Play(chart, 2, 4, { touch: { split: true, moons: true } }); assert.strictEqual(p.notes[0].moon, FULL); for (let t = 5900; t < 8000; t += 10) p.step(t, t >= 6000 && t < off ? 1 : 0, t === 6000 ? 1 : 0, t === 6500 ? bits : 0); return [p.hits, p.misses, p.score]; };
+  assert.deepStrictEqual([turn(3 << 8), turn(1 << 8), turn(0), turn(3 << 8, 6300), turn(3 << 10)], [[1, 0, 50], [0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
+  return `${loose} em notas soltas com folga; ${moons} luas no toque, ${whole} inteiras`;
 }
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) console.log(`  ok   setas: quatro direções, sorteio igual a cada vez, ${check()} em notas soltas com folga`);
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) console.log(`  ok   setas: quatro direções, sorteio igual a cada vez, ${check()}`);

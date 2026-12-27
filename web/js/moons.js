@@ -1,18 +1,24 @@
 // Luas do manche (#22): quem joga com um controle de manche recebe meia-lua (meio giro) e lua cheia (a volta inteira).
 // Só enfeitam: a nota vale o mesmo, o placar não muda, e errar o giro não custa nada. Contas puras; Moons.java é igual, conferido por tests/moons_test.mjs.
+// No toque (#115), com os polegares, no Difícil e no Expert: o dedo dá a volta em torno do botão, e quem não dá perde a nota. orbit marca as notas; quem julga é Play, em game.js.
+import { sideOf, TURNS } from './thumbs.js';
 export const HALF = 1, FULL = 2;
 const OPEN = 400, SHUT = [0, 700, 1000], NEED = [0, Math.PI * 0.8, Math.PI * 1.7];     // ms antes e depois da nota em que o giro vale; quanto girar, com folga
 const REST = 500, GAP = [0, 300, 500], BARS = 8, APART = 4000;           // folga até a nota seguinte; compassos de uma frase; ms entre duas luas
 
 /** Uma lua no fim de cada frase de 8 compassos, na última nota solta com folga em volta; depois de três meias, a cheia. -> [{ n, kind }] */
 export function pick(notes, beats, bars) {
-  const out = [], room = notes.map((n, i) => {
+  return phrases(notes, notes.map((n, i) => {
     if (n.mask & n.mask - 1 || n.pull || n.flags & ~1 || i && n.ms - notes[i - 1].ms < 180) return 0;
     const free = i + 1 < notes.length ? notes[i + 1].ms - n.ms : 1e9;
     return free >= GAP[FULL] ? FULL : free >= GAP[HALF] ? HALF : 0;
-  });
-  for (let b = 0, i = 0, last = -APART, halves = 0; b < bars.length; b += BARS) {
-    const end = b + BARS < bars.length ? beats[bars[b + BARS]] : 1e9, want = halves < 3 ? HALF : FULL;
+  }), beats, bars);
+}
+/** room: que lua cabe em cada nota; every: quantas meias entre duas cheias; halves: quantas já contam no começo. */
+function phrases(notes, room, beats, bars, every = 3, halves = 0) {
+  const out = [];
+  for (let b = 0, i = 0, last = -APART; b < bars.length; b += BARS) {
+    const end = b + BARS < bars.length ? beats[bars[b + BARS]] : 1e9, want = halves < every ? HALF : FULL;
     let best = -1;
     for (; i < notes.length && notes[i].ms < end; i++) if (room[i] && notes[i].ms - last >= APART && (best < 0 || Math.min(room[i], want) >= Math.min(room[best], want))) best = i;
     if (best < 0) continue;
@@ -22,9 +28,30 @@ export function pick(notes, beats, bars) {
   return out;
 }
 
+const FREE = [0, 800, 1000], MOST = [0, 1000, 1500];       // no toque: ms até o mesmo polegar tocar de novo; o máximo que se espera pela volta
+/** Luas de quem toca na tela, depois de thumbs(): uma por frase, onde o polegar fica livre. Põe na nota moon (o tipo) e till (até quando a volta vale). */
+export function orbit(notes, beats, bars, lanes) {
+  const thumb = n => sideOf(31 - Math.clz32(n.mask), lanes), rest = [-1e9, -1e9], same = notes.map((n, i) => {
+    const s = thumb(n), one = !(n.mask & n.mask - 1), ready = n.ms - rest[s] >= 250;
+    rest[s] = n.ms + n.sus; if (!one) rest[1 - s] = n.ms + n.sus;
+    if (!one || !ready || n.worth > 1 || n.flags & ~1 || i + 1 < notes.length && notes[i + 1].ms - n.ms < 250) return 0;
+    let k = i + 1;
+    while (k < notes.length && notes[k].ms - n.ms < MOST[FULL] + 100 && !(notes[k].mask & notes[k].mask - 1) && thumb(notes[k]) !== s) k++;
+    return k < notes.length ? notes[k].ms - n.ms : 1e9;
+  });
+  const room = same.map(g => g >= FREE[FULL] ? FULL : g >= FREE[HALF] ? HALF : 0);
+  for (const { n, kind } of phrases(notes, room, beats, bars, 2, 2)) {        // folga para a cheia é rara: a primeira que couber já vem
+    n.moon = kind; n.till = n.ms + Math.min(MOST[kind], same[notes.indexOf(n)] - 80);
+    for (const o of notes) if (o.soft && o.ms >= n.ms && o.ms < n.till + 110) { o.pull = undefined; o.soft = false; }       // um gesto de cada vez
+  }
+  return notes;
+}
+
 export class Moons {
-  constructor(notes, beats, bars) {
-    this.notes = notes; this.list = pick(notes, beats, bars);
+  constructor(notes, beats, bars, lanes = 5) {
+    this.lanes = lanes;
+    this.touch = notes.some(n => n.moon);                    // as do toque já vêm marcadas
+    this.notes = notes; this.list = this.touch ? notes.filter(n => n.moon).map(n => ({ n, kind: n.moon })) : pick(notes, beats, bars);
     this.i = 0; this.on = false;                             // on: o manche está em uso; sem ele, as notas são as de sempre
     this.at = [null, null]; this.went = [0, 0]; this.did = false;        // por manche: ângulo de agora e quanto já girou, em radianos; did: completou
     this.won = null; this.count = 0;                         // won: { m, t }, a última que valeu
@@ -35,11 +62,13 @@ export class Moons {
   /** Lua na linha, ou o resto do giro que acabou de valer: o manche para cima é da lua, e não do Star Power. */
   busy(now) { const m = this.next; return this.on && !!this.won && now - this.won.t < REST || !!m && now > m.n.ms - OPEN - 300 && now < m.n.ms + SHUT[m.kind]; }
   /** Nota já tocada, à espera do giro. */
-  get hand() { const m = this.next; return m && m.n.st === 1 ? m : null; }
+  get hand() { const m = this.next; return m && m.n.st === (this.touch ? 3 : 1) ? m : null; }
   /** O que girou mais; negativo: para o outro lado. */
   get spun() { return Math.abs(this.went[1]) > Math.abs(this.went[0]) ? this.went[1] : this.went[0]; }
   /** De 0 a 1, quanto do giro já foi. */
-  get part() { const m = this.next; return !m ? 0 : this.did ? 1 : Math.min(1, Math.abs(this.spun) / NEED[m.kind]); }
+  get part() { const m = this.next; return !m ? 0 : this.did ? 1 : Math.min(1, Math.abs(this.spun) / (this.touch ? TURNS : NEED)[m.kind]); }
+  /** No toque: quanto o dedo já virou, de cada lado. */
+  curl(sums) { const m = this.next; this.went = [m ? sums[sideOf(31 - Math.clz32(m.n.mask), this.lanes)] : 0, 0]; }
 
   /** Posição do manche k (0 esquerdo, 1 direito), de -1 a 1; gira para qualquer lado. No meio, a conta recomeça. */
   turn(k, x, y) {
@@ -59,6 +88,12 @@ export class Moons {
   step(now) {
     const m = this.list[this.i];
     if (!m) return false;
+    if (this.touch) {                                        // a nota já diz se a volta valeu
+      if (m.n.st % 3 === 0) return false;
+      this.i++;
+      if (m.n.st === 1) { this.won = { m, t: now }; this.count++; }
+      return m.n.st === 1;
+    }
     if (now < m.n.ms - OPEN) { this.went = [0, 0]; this.did = false; return false; }
     const ok = this.on && this.did && m.n.st === 1;
     if (!ok && m.n.st !== 2 && now <= m.n.ms + SHUT[m.kind]) return false;

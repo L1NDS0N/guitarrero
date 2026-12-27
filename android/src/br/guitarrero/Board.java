@@ -219,7 +219,8 @@ final class Board {
             }
         }
         for (int l = 0; l < n; l++) {                       // na mão: arraste agora
-            int s = Thumbs.side(l, n), dir = p.armed == null || (p.armed.mask >> l & 1) == 0 ? 0 : p.armed.pull[s];
+            int s = Thumbs.side(l, n), dir = p.armed == null || p.armed.pull == null || (p.armed.mask >> l & 1) == 0 ? 0 : p.armed.pull[s];
+            if (p.armed != null && p.armed.moon > 0 && (p.armed.mask >> l & 1) != 0) ember.fire(cx + (l - (n - 1) / 2f) * lw, SY - 26, lw * PIN * 0.72f, now, p.spOn, still, 1, 4);      // a lua na mão
             if (dir == 0) continue;
             float x = cx + (l - (n - 1) / 2f) * lw, w = lw * PIN;
             pin(p.spOn ? "HOPO_SP" : "HOPO" + pick[l], x, SY - 5, w, 1);
@@ -292,8 +293,9 @@ final class Board {
             if (on) a.glow(b[0], b[1], r * 1.5f, COLOR[k], 0.5f);
             int s = Thumbs.side(l, p.lanes);
             Rules.Note o = p.armed;
-            for (int i = p.first; o == null && i < Math.min(p.notes.length, p.first + 3); i++) if (p.notes[i].pull != null && p.notes[i].st == 0 && p.notes[i].ms - now < 700) o = p.notes[i];
-            if (o != null && (o.mask >> l & 1) != 0 && o.pull[s] != 0) for (int j = 0; j < 2; j++) row(b[0], b[1], b[2] * 0.72f, b[2] * 0.7f, o.pull[s], s, now / 420 + j / 2.0, p.spOn);      // aqui e para lá
+            for (int i = p.first; o == null && i < Math.min(p.notes.length, p.first + 3); i++) if ((p.notes[i].pull != null || p.notes[i].moon > 0) && p.notes[i].st == 0 && p.notes[i].ms - now < 700) o = p.notes[i];
+            if (o != null && o.moon > 0 && (o.mask >> l & 1) != 0 && moons != null) moonView.around(moons, o, b[0], b[1], b[2], now, p.spOn);
+            if (o != null && o.pull != null && (o.mask >> l & 1) != 0 && o.pull[s] != 0) for (int j = 0; j < 2; j++) row(b[0], b[1], b[2] * 0.72f, b[2] * 0.7f, o.pull[s], s, now / 420 + j / 2.0, p.spOn);      // aqui e para lá
         }
     }
 

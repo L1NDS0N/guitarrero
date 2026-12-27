@@ -225,6 +225,7 @@ public final class Check {
         return a;
     }
     static void rules(File script) throws Exception {        // mesmo roteiro de toques na versão web e aqui
+        int spun = 0;
         JSONArray all = new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
         for (int i = 0; i < all.length(); i++) {
             JSONObject o = all.getJSONObject(i);
@@ -233,6 +234,14 @@ public final class Check {
             for (int k = 0; k < notes.length; k++) { JSONArray a = n.getJSONArray(k); notes[k] = new Rules.Note(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3)); }
             if (!o.isNull("touch")) Thumbs.fit(notes, o.getInt("lanes"), o.getInt("diff"), o.getJSONObject("touch").getBoolean("split"), o.getJSONObject("touch").getBoolean("easy"));
             List<Integer> felt = new ArrayList<>();
+            if (!o.isNull("touch") && o.getJSONObject("touch").getBoolean("split") && o.getInt("diff") > 1) {
+                JSONArray b = o.getJSONArray("beats"), r = o.getJSONArray("bars");
+                int[] at = new int[b.length()]; boolean[] bar = new boolean[at.length];
+                for (int k = 0; k < at.length; k++) at[k] = b.getInt(k);
+                for (int k = 0; k < r.length(); k++) bar[r.getInt(k)] = true;
+                Moons.orbit(notes, at, bar, o.getInt("lanes"));
+                for (Rules.Note k : notes) if (k.moon > 0) spun++;
+            }
             JSONArray beats = o.getJSONArray("beats"), bars = o.getJSONArray("bars"), wantFelt = o.getJSONArray("felt");
             double[] now = {0};
             Feel feel = new Feel((ms, k) -> { felt.add((int) now[0]); felt.add(ms); });
@@ -262,7 +271,8 @@ public final class Check {
             }
             must(felt.toString().equals(wantFelt.toList().toString()), "vibração do roteiro " + i + " diferente da web");
         }
-        System.out.println("  ok   regras: iguais às da web em " + all.length() + " roteiros");
+        must(spun > 8, "luas no roteiro: " + spun);
+        System.out.println("  ok   regras: iguais às da web em " + all.length() + " roteiros, com " + spun + " luas no toque");
     }
 
     /** Tocador de mentira a 20 quadros por segundo: leitura em degraus, engasgos, saltos e leituras ruins. */
@@ -710,6 +720,7 @@ public final class Check {
         p.g.chart.notes.put(3, few);
         p.g.restart();
         Rules r = p.g.rules;
+        for (Rules.Note n : r.notes) n.moon = 0;            // só as setas; as luas têm o seu teste (MoonsCheck.thumb)
         Board b = new Board(null);
         b.size(800, 5);
         int pulls = 0, ways = 0; boolean seen = false;
@@ -1546,7 +1557,7 @@ public final class Check {
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
-                case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); break;
+                case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "telas": screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

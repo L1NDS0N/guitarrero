@@ -1,6 +1,11 @@
 # Meia-lua e lua inteira no toque: proposta (#115)
 
-**Nada disto está no jogo.** Falta o dono escolher. Quem joga com controle de manche já tem as luas (#22, [luas.md](luas.md)).
+**Decidido em 26/12/2026:** lua inteira com **um polegar, volta completa**; **sem o giro, a nota se perde**. Está no jogo da web e do Android. O que segue é a proposta original.
+
+Como ficou:
+- **Folga no gesto:** meia volta vale a partir de 115 graus e a inteira, de 285, de qualquer tamanho, lado ou ponto de partida, porque o polegar cobre o botão
+- **Tempo:** o polegar fica livre por pelo menos 0,8 s na meia-lua e 1 s na inteira. Essa folga é rara, então a lua inteira vem onde couber, com duas meias entre uma e outra
+- **Ranking:** o mesmo. A lua vale os mesmos pontos de antes; só ficou possível perdê-la, como já acontece com as setas
 
 ![Os três gestos em volta dos botões](luas-no-toque.png)
 

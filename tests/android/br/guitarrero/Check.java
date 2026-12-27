@@ -383,7 +383,7 @@ public final class Check {
     static void silent() throws Exception {
         Phone p = new Phone(800, new HashMap<>(), null, true);
         p.step(16);
-        p.tap(300, 87 + 33 * p.g.optionsLine() + 15);         // Opções
+        p.tap(300, 87 + Game.MAIN * p.g.optionsLine() + 15);         // Opções
         must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções");
         p.tap(400 + 100, 7 + 94 + 2 * 48 + 20);                  // Jogar sem ouvir
         must("1".equals(p.prefs.get("silent")) && p.buzz.isEmpty() && p.g.feel.on && p.g.feel.hum, "ligar no menu");
@@ -418,7 +418,7 @@ public final class Check {
         p.g.pause();
         p.step(16);
         p.shot("sem-ouvir-pausa");
-        p.tap(400, (360 - 286) / 2f + 14 + 178);
+        p.tap(300, (360 - 286) / 2f + 14 + 178);
         p.tap(330, 7 + 50 + 17); p.step(16);                     // No toque
         p.tap(504, 7 + 94 + 48 + 20);                           // Vibração
         p.tap(400, 7 + 296 + 18);
@@ -707,7 +707,7 @@ public final class Check {
         must(Board.at(p.g.board.lyrics, p.snd.pos).text.startsWith("Vó fechou") && asked.size() == 2, "letra que vem com a música");
         p.shot("letra");
         p.until(() -> p.snd.on, 16, "entrada"); p.tap(800 - Hud.PAUSE_X, Hud.PAUSE_Y);
-        p.tap(400, (360 - 286) / 2f + 14 + 178);
+        p.tap(300, (360 - 286) / 2f + 14 + 178);
         p.tap(500, 7 + 94 + 20);                            // Letra
         must("0".equals(p.prefs.get("lyrics")) && p.g.board.lyrics.isEmpty(), "desligar a letra na pausa");
         p.shot("pausa-letra");
@@ -1071,7 +1071,7 @@ public final class Check {
         p.shot("sala-filtro");
         must(new Talk(p, m -> { }).filter == 4, "o filtro não ficou guardado");
         Phone off = new Phone(800, new HashMap<>(), null, true);        // o mesmo ajuste, em Opções, para desligar antes da primeira sala
-        off.step(16); off.tap(300, 87 + 33 * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
+        off.step(16); off.tap(300, 87 + Game.MAIN * off.g.optionsLine() + 15); must(off.g.screen == Game.Screen.OPTIONS, "opções com o on-line, ficou em " + off.g.screen);
         off.shot("opcoes-online");
         off.tap(582, 7 + 50 + 17); off.step(16); off.shot("opcoes-salas");
         off.tap(230, 7 + 94 + 20); must("0".equals(off.prefs.get("vroom")) && !off.g.talk.rooms, "voz nas salas em Opções: " + off.prefs);
@@ -1103,7 +1103,7 @@ public final class Check {
         p.web = play;                                       // numa das salas, com o botão de falar à vista
         p.g.auto = play;
         p.shot("menu-online");
-        p.tap(300, 87 + 33 * (play ? 1 : 2) + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
+        p.tap(300, 87 + Game.MAIN * (play ? 1 : 2) + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
         p.typed = "Chico"; p.tap(400, 35 + 90);
         p.shot("online");
         p.typed = code.toLowerCase(); p.tap(500, 35 + 146);
@@ -1744,6 +1744,8 @@ public final class Check {
                 case "etiquetas": TagsCheck.run(new File(new File(a[3]).getParentFile(), "etiquetas.json"), out); break;
                 case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;
                 case "conta": CloudCheck.screens(); break;
+                case "treino": DrillCheck.rules(new File(new File(a[3]).getParentFile(), "treino.json")); break;
+                case "licoes": DrillCheck.camera(); DrillCheck.ways(); DrillCheck.screens(); break;
                 case "marcas": ScoresCheck.rules(new File(new File(a[3]).getParentFile(), "marcas.json"), new File("tests/songs/charts")); ScoresCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;

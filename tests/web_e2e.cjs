@@ -2946,18 +2946,21 @@ const cases = {
     // Em branco: batidas e acordes, sem notas; com as da pessoa, entra na partida, e refazer guarda as dela
     const blank = await p.evaluate(async ([id, n]) => {
       const s = await import('/js/studio.js'), E = await import('/js/edit.js'), f = await s.open(id), file = new File([f.audio], 'Rascunho.mp3'), x = await s.convert(file, { title: 'Rascunho', artist: '', tab: 'Só dela', order: 9 }, 2000, () => {}, true);
+      const { harmony, changes } = await import('/js/harmony.js'), full = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await f.audio.arrayBuffer()), ctx = new OfflineAudioContext(1, Math.ceil(full.duration * 22050), 22050), src = ctx.createBufferSource();
+      src.buffer = full; src.connect(ctx.destination); src.start();
+      const pcm = (await ctx.startRendering()).getChannelData(0);
       const { chart } = await s.open(x.id), hers = E.close(E.put(E.open(chart), 3, 768, 5), chart), a = await s.saveNotes(x.id, hers), r = await s.redo(x.id, 2000, () => {}), two = await s.open(x.id);
       await s.undo(x.id); await s.saveNotes(x.id, E.close(E.put(E.open(hers), 3, 1152, 1), hers));
       const last = await s.open(x.id);
-      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === n && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
+      return { x, chart, own: changes(harmony(pcm, chart.beats.map(b => b - 2000)), chart.beats), a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === n && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
     }, [was.song.id, GEN]);
     const both = Math.min(blank.chart.beats.length, fresh.chart.beats.length);        // quem não tem notas conta as batidas até o fim do som, e não até a última nota da guitarra
     assert(Math.abs(blank.chart.beats.length - fresh.chart.beats.length) <= 8);
     // Em branco não separa a banda, e as batidas vêm só da gravação inteira; as das notas seguem também a bateria separada (#171). São as mesmas, com alguns milésimos de diferença, e até 46 ms nas pontas, onde a música some
-    const far = (x, y) => Math.max(...x.map((t, i) => Math.abs(t - y[i]))), was3 = was.chart.chords.map(([t, n], i) => [t, i === 2 ? blank.chart.chords[2][1] : n]);
-    assert.deepStrictEqual([blank.x.notes, blank.chart.chords.map(c => c[1])], [[0, 0, 0, 0], was3.map(c => c[1])]);
+    // Os acordes são os do som inteiro, batida a batida, nas batidas dela
+    const far = (x, y) => Math.max(...x.map((t, i) => Math.abs(t - y[i])));
+    assert.deepStrictEqual([blank.x.notes, blank.chart.chords], [[0, 0, 0, 0], blank.own]);
     assert(far(blank.chart.beats.slice(0, both), fresh.chart.beats) < 60 && far(blank.chart.beats.slice(8, both - 24), fresh.chart.beats.slice(8)) < 12, `batidas longe: ${far(blank.chart.beats.slice(0, both), fresh.chart.beats)} e ${far(blank.chart.beats.slice(8, both - 24), fresh.chart.beats.slice(8))} ms`);
-    assert(far(blank.chart.chords.map(c => c[0]), was3.map(c => c[0])) < 60, 'acordes fora de hora');
     assert.deepStrictEqual([blank.a.notes, blank.a.hand, blank.a.back, blank.r.back, blank.r.hand, blank.same, blank.hand, blank.made], [[0, 0, 0, 1], true, false, true, false, true, true, 2]);
     await p.reload(); await studio();
     assert.deepStrictEqual(await out(), [6, 7], 'só com o Expert, entra na partida e não no disco');

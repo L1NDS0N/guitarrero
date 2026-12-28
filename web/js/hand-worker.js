@@ -37,7 +37,7 @@ onmessage = async ({ data }) => {
     const { t, image, other } = data, from = side ? 0 : 0.5, start = performance.now();
     if (data.lose) eye.box = null;
     seen ||= t;
-    if (!eye.box && t - seen > CALM && t - tried < PAUSE) return postMessage({ t, hand: null, idle: true });
+    if (!eye.box && t - seen > CALM && t - tried < PAUSE) return postMessage({ t, hand: null });
     tried = t;
     eye.load(await pixels(image));
     let p = eye.see(from, from + 0.5, flip(other));

@@ -104,7 +104,7 @@ export class Camera {
     eye.worker.postMessage({ image, t, other: this.eyes[1 - eye.side].hand, lose: eye.lose }, [image]);
     eye.lose = false;
   }
-  #read(eye, { t, hand, ms, idle, error }) {
+  #read(eye, { t, hand, ms, error }) {
     if (!this.eyes.includes(eye)) return;                   // de uma câmera que já fechou
     eye.busy = false;
     if (error) return console.warn(`mão: ${error}`);
@@ -116,12 +116,12 @@ export class Camera {
       late.lose = true; late.hand = null;
       if (late === eye) hand = null;
     }
-    if (!idle) {
+    if (hand) {                                             // procurar a mão demora mais que segui-la, e não diz nada do atraso de quem está tocando
       eye.cost += (ms - eye.cost) * 0.1;
       this.ages.push(now - t); if (this.ages.length > 180) this.ages.shift();
       if (eye.last) eye.rate += (1000 / Math.max(5, t - eye.last) - eye.rate) * (eye.rate ? 0.1 : 1);
-      eye.last = t;
     }
+    eye.last = hand ? t : 0;
     const wait = eye.wait;
     this.on({ t, hands: eye.side ? [undefined, hand] : [hand], wide });
     if (wait && !eye.busy && this.video) this.#send(eye, wait);

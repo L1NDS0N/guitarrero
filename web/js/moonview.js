@@ -2,14 +2,15 @@
 import { spr, turn, glow } from './art.js';
 import { FULL } from './moons.js';
 
-const RIM = 0.394, SHOW = 700, SIZE = 78;                    // raio da corda na largura do desenho; quanto dura o brilho de quem acertou; tamanho de frente
+export const SIZE = 78;                                     // tamanho de frente
+const RIM = 0.394, SHOW = 700, BIG = 1.4;                             // raio da corda na largura do desenho; quanto dura o brilho de quem acertou; BIG: quanto a da esteira passa de um pino
 let img = null, calm = false;
 export const still = on => { calm = on; if (!img) { img = new Image(); img.src = 'assets/luas.webp'; } };      // on: "Menos movimento"
 const span = kind => kind === FULL ? 2 * Math.PI : Math.PI;
 
 const moon = (c, i, x, y, w) => { if (img?.complete && img.naturalWidth) c.drawImage(img, i * 256, 0, 256, i < 2 ? 192 : 256, x - w / 2, y - w * (i < 2 ? 0.492 : 0.54), w, w * (i < 2 ? 0.75 : 1)); };
 /** Brasa pela corda da beira, do alto até end (radianos; negativo: para o outro lado), com o rastro tail para trás. flat: deitada. */
-function ember(c, x, y, w, flat, end, tail, blue, a) {
+export function ember(c, x, y, w, flat, end, tail, blue, a) {
   const rx = w * RIM, ry = rx * (flat ? 0.5 : 0.94), n = 9, s = Math.sign(end) || 1, at = q => [x + Math.sin(q) * rx, y - Math.cos(q) * ry];
   c.globalCompositeOperation = 'lighter';
   for (let j = n; j >= 0; j--) {
@@ -31,7 +32,8 @@ function hint(c, kind, x, y, w, flat, now, blue, a) {
 
 /** Na esteira, no lugar do pino: (x, y) é o centro da base. */
 export function moonNote(c, kind, x, y, w, now, col, blue, a) {
-  c.globalCompositeOperation = 'lighter'; glow(c, x, y, w * 0.8, col, 0.5 * a); c.globalCompositeOperation = 'source-over';       // a cor da pista, embaixo
+  w *= BIG;
+  c.globalCompositeOperation = 'lighter'; glow(c, x, y, w * 0.75, col, 0.5 * a); glow(c, x, y - w * 0.04, w * (calm ? 0.8 : 0.78 + 0.08 * Math.sin(now / 130)), '225,235,255', 0.55 * a); c.globalCompositeOperation = 'source-over';       // a cor da pista, e o luar
   c.globalAlpha = a; moon(c, kind - 1, x, y, w); c.globalAlpha = 1;
   if (w > 18) hint(c, kind, x, y - w * 0.04, w, true, now, blue, a);
 }

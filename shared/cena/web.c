@@ -17,7 +17,31 @@ static int tugged(void), omen(void), howled(void);
 #define pets_tug() tugged()
 #define hat_at hat_at_body
 #define legend_howl() howled()
+// O lugar em volta (issue 31): na Feira, o céu, o chão, as plantas, os olhos no breu e a lenha dão a vez a feira.c.
+static int fair_sky(int hor), fair_ground(void), fair_yard(void), fair_eyes(void), fair_fire(void);
+#define sky(x)      SKY_##x)
+#define SKY_int     sky_body(int
+#define SKY_hor     if (!fair_sky(hor)) sky_body(hor
+#define ground(x)   GROUND_##x
+#define GROUND_void ground_body(void)
+#define GROUND_     if (!fair_ground()) ground_body()
+#define yard(x)     YARD_##x
+#define YARD_void   yard_body(void)
+#define YARD_       if (!fair_yard()) yard_body()
+#define eyes(x)     EYES_##x
+#define EYES_void   eyes_body(void)
+#define EYES_       if (!fair_eyes()) eyes_body()
+#define bonfire(x)  BONFIRE_##x
+#define BONFIRE_void bonfire_body(void)
+#define BONFIRE_    if (!fair_fire()) bonfire_body()
+#define rect_f if (!outdoors) (rect_f)     // as pedras em volta da lenha
 #include "../../src/scene.c"
+#undef rect_f
+#undef sky
+#undef ground
+#undef yard
+#undef eyes
+#undef bonfire
 #undef legend_howl
 #undef hat_at
 #undef pets_tug
@@ -29,6 +53,8 @@ static int tugged(void), omen(void), howled(void);
 uint32_t pak[TEXPAK_BYTES / 4];
 void *memset(void *d, int c, unsigned long n) { uint8_t *p = d; while (n--) *p++ = c; return d; }
 void *memcpy(void *d, const void *s, unsigned long n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
+
+#include "feira.c"
 
 /* ---------------------------------------------------------------- quem é quem na tela */
 
@@ -45,6 +71,7 @@ static int cur = -1, from;                 // quem está sendo desenhado, e desd
 static int seen = -1, want, lum;           // de quem é a silhueta acesa, se é para ficar, e quanto
 static struct { int who, t, near, fx, fy; } hit = {-1};      // quem foi cutucado e há quanto tempo; near: 0 a câmera fica, 1 chega perto sem sair do lugar, 2 põe a pessoa no meio
 static int zoom = 4096, eye_x, eye_y;      // a lente, em volta de um ponto da tela: assim nunca mostra o que não foi desenhado
+static int shot = 4096;                    // na partida, o quanto a câmera chega perto de quem está no microfone (closeup); 4096 = parada
 static int edge[NWHO][4];                  // caixa de cada um, em 1/SUB de ponto, sem a lente
 static float spot[NWHO][4];                 // a mesma, como se vê, em pontos: x, y, largura e altura; largura 0 = não está na tela
 static SceneState busy;
@@ -147,6 +174,17 @@ void lead(int part, int at_once) {
 	if (part < 0 || part > 4) return;
 	want_at = (Cast) {who_of[part], -1};
 	if (at_once) { was = now = want_at; way = STROLL; }
+}
+
+// A câmera da partida: quem chama diz quanto, a cada quadro, e a lente chega lá macia. O ponto que não anda é o rosto de quem está no microfone, na altura do horizonte.
+void closeup(int k) { shot = clampi(k, 4096, SAIL); }
+static void track(void) {
+	zoom = ease(zoom, now.mate < 0 && !S->dead ? shot : 4096, 4);      // com dois músicos em volta da esteira, chegar perto de um tira o outro da tela
+	if (zoom == 4096) return;
+	Spot m = at_home(0);
+	DVECTOR o;
+	project(m.x, -330, m.z, &o);
+	eye_x = o.vx + OX * SUB; eye_y = o.vy;
 }
 
 /* ---------------------------------------------------------------- sala de duas pessoas: cada uma com o seu músico */
@@ -272,6 +310,7 @@ static void leave(const MATRIX *m) {
 	if (m != &cam) {
 		if (cur < NBAND) A.side = A.x < 0 ? -1100 : 1100;    // a fogueira fica do lado de dentro
 		if (whose(cur) >= 0 && !S->dead && A.k < 3100) A.k = 3100;       // a luz do duo não some com o fogo baixo
+		if (outdoors && !S->dead) A.k += 420;                 // e a dos lampiões da Feira
 		return;
 	}
 	for (; from < np; from++) own[from] = cur;
@@ -386,7 +425,7 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	int menu = s.haunt && !s.dead;
 	jam = s.solo && (now.front || now.mate >= 0);
 	if (now.front || now.mate >= 0) s.solo = s.lead = 0;
-	if (!menu) { seen = hit.who = -1; want = lum = 0; zoom = 4096; }   // só no menu; na partida, nada disto existe
+	if (!menu) { seen = hit.who = -1; want = lum = 0; }   // só no menu; na partida, nada disto existe
 	frame_dt = dt;
 	if (hit.who >= 0 && (hit.t += dt) >= hit_len(hit.who)) hit.who = -1;
 	__builtin_memset(own, -1, sizeof(own));
@@ -396,7 +435,8 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	scene_draw(&s);
 	lone_mic();
 	duo_draw();
-	if (menu) {
+	if (!menu) track();
+	else {
 		int in = hit.who >= 0 && hit.near && hit.t < hit_len(hit.who) - 20;
 		zoom = ease(zoom, in ? SAIL : 4096, 4);
 		if (in) { eye_x = ease(eye_x, hit.fx, 4); eye_y = ease(eye_y, hit.fy, 4); }
@@ -407,4 +447,6 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	lens_k = zoom / 4096.f; lens_x = zoom == 4096 ? 0 : eye_x / (float) SUB; lens_y = zoom == 4096 ? 0 : eye_y / (float) SUB;
 }
 int list(void) { return gfx_list(); }      // figuras do quadro, para o WebGL
+int fair(void) { return others; }          // quantas delas, as primeiras, são da folha da Feira (feira.webp)
+void venue(int n) { outdoors = n == 1; }   // o cenário: 0 o quintal, 1 a Feira
 void paint(void) { gfx_end(); }           // ou o quadro pintado, em out

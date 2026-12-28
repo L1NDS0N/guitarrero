@@ -209,6 +209,10 @@ final class PadsCheck {
         must(out.toString().equals("+0 -0 +0 "), "rufo: " + out);
         m.tick(1050 + Midi.TAP);
         must(out.toString().equals("+0 -0 +0 -0 "), "a bateria não soltou: " + out);
+        // Sem mapa ensinado, o canal da percussão segue a tabela de sempre: bumbo, caixa, chimbal aberto, surdo e prato de ataque
+        out.setLength(0);
+        p.bytes(hex("99 24 7F 26 7F 2E 7F 29 7F 31 7F"), 0, 11); m.tick(1050 + 3 * Midi.TAP);
+        must(out.toString().equals("+0 +1 +2 +3 +4 -0 -1 -2 -3 -4 "), "peças da bateria MIDI: " + out);
         // Desligado com a tecla apertada: nada fica preso, e o que chega depois não conta
         out.setLength(0);
         p.bytes(hex("90 3C 40"), 0, 3); m.close(p); p.bytes(hex("90 3E 40"), 0, 3);

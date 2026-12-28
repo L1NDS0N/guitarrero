@@ -86,6 +86,7 @@ public final class Check {
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
             a.keeps = new Bitmap(ImageIO.read(new File(assets, "../teste/vida.png")));
             a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
+            a.drums = new Bitmap(ImageIO.read(new File(assets, "../teste/bateria.png")));
             a.pictures = new Bitmap(ImageIO.read(new File(assets, "../teste/opcoes.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
@@ -95,9 +96,11 @@ public final class Check {
                 Yard.load(Files.readAllBytes(new File(assets, "cena.bin").toPath()), where);
             }
             g.stage(new Yard.Stage() {
+                public boolean fair(boolean want) { return want; }
                 public void yard(int n, int w, float[] to) {
                     figures = n;
                     if (!snap) return;
+                    if (Cena.fair() > 0 || Boolean.getBoolean("alta")) { if (Phone.this.vh > Phone.this.vw) a.rect(0, 0, Phone.this.vw, Phone.this.vh, Cena.fair() > 0 ? 0xff323053 : 0xff02030e); a.image(new Bitmap(FairCheck.paint(n, w, a.atlas.img, (int) to[2] * 2, (int) to[3] * 2)), to[0], to[1], to[2], to[3], 255); return; }
                     Cena.paint();
                     BufferedImage b = new BufferedImage(w, 240, BufferedImage.TYPE_INT_ARGB);
                     for (int i = 0, at = Cena.out_at(); i < w * 240; i++, at += 4) { int q = Cena.M.getInt(at); b.setRGB(i % w, i / w, q & 0xff00ff00 | (q & 255) << 16 | q >> 16 & 255); }
@@ -133,6 +136,7 @@ public final class Check {
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         volatile boolean offline;                             // sem internet para baixar o separador
         final List<String> heard = new ArrayList<>();
+        volatile JSONArray tune;                              // a melodia da voz de quem canta na gravação; null: ninguém canta
         int stems = -1;                                     // a faixa de cada instrumento: quantas amostras depois da gravação; -1: não vem; -2: de outra; -3: ilegível
         private void stem(File f, String k, JSONObject c) throws IOException {
             if (stems == -1) return;
@@ -148,7 +152,7 @@ public final class Check {
                 Transcriber.Mono m = decode(f, v -> p.at(v * 0.6f, "Separando os instrumentos"));
                 Map<String, JSONObject> all = new HashMap<>();
                 try {
-                    for (String k : want) if (!k.equals("voz")) { all.put(k, tuned(Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")), was).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD)); stem(f, k, all.get(k)); }
+                    for (String k : want) if (!k.equals("voz") || tune != null) { all.put(k, tuned(Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")), was).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD).putOpt("melody", tune)); stem(f, k, all.get(k)); }
                 } catch (org.json.JSONException e) { throw new IOException(e); }
                 return all;
             }
@@ -183,7 +187,7 @@ public final class Check {
         } }; }
         public File cache() { return new File(out, cache); }
         public String load(String k, String d) { return prefs.getOrDefault(k, d); }
-        public void save(String k, String v) { prefs.put(k, v); }
+        public void save(String k, String v) { synchronized (prefs) { prefs.put(k, v); } }
         public void quit() { quit = true; }
         static boolean camera;                              // aparelho com câmera
         final boolean eye = camera; HandCheck.Page page0;
@@ -527,7 +531,10 @@ public final class Check {
         q.shot("estudio-instrumentos");
         q.tap(400 + 100, 30 + 262);                         // Escutar
         final Phone w = q;
+        w.step(16); must(w.g.queue.open, "escolher leva à fila");
         w.until(() -> !w.g.studio.busy, 16, "converter");
+        w.step(16); w.shot("fila-acabada"); w.g.key(Game.Key.BACK); w.step(16);
+        must(w.g.screen == Game.Screen.STUDIO && !w.g.queue.open, "voltar da fila fica no Estúdio");
         must(w.g.studio.status.equals("2 músicas prontas para tocar. ruim: O aparelho não abriu este arquivo."), w.g.studio.status);
         w.typed = "Festa";
         w.tap(710, 158);                                    // Nova aba, na última música
@@ -573,6 +580,7 @@ public final class Check {
         r.step(16);
         r.tap(300, 87 + 33 + 15);
         for (int i = 0; i < 4; i++) { r.tap(480, 260); r.step(16); }        // Apagar, Apagar mesmo?
+        must(r.g.queue.files().size() == 1, "o som da que não entrou fica para tentar de novo"); r.g.queue.show(); r.step(16); r.tap(150, 324); r.step(16);       // Limpar a lista
         must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
         System.out.println("  ok   estúdio: notas iguais às da web; escolher, converter, organizar, tocar, reabrir e apagar");
     }
@@ -598,7 +606,7 @@ public final class Check {
         w.until(() -> x.has("bateria"), 16, "fazer a bateria"); w.step(16);
         must(x.part.equals("baixo") && x.left().toString().equals("[teclado, voz]"), "as notas de agora continuam valendo");
         w.offline = true;
-        w.until(() -> { w.tap(400 + 100, 30 + 76 + 42 + 18); return w.heard.contains("teclado"); }, 16, "pedir o teclado sem internet");
+        w.tap(400 + 100, 30 + 76 + 42 + 18); w.until(() -> w.heard.contains("teclado") && !w.g.studio.busy, 16, "pedir o teclado sem internet");
         w.step(50); w.shot("instrumentos-sem-internet");
         must(!x.has("teclado"), "sem internet não inventa notas");
         w.offline = false;
@@ -1272,7 +1280,7 @@ public final class Check {
         System.out.println("  ok   telas da Wi-Fi: abrir, achar, entrar, começar junto e avisar quando a sala fecha");
     }
 
-    /** Mão na câmera na sala: a câmera antes do Pronto, a que não abre e a que cai no meio não param ninguém. */
+    /** Gestos na câmera na sala: a câmera antes do Pronto, a que não abre e a que cai no meio não param ninguém. */
     static void handRoom() throws Exception {
         Phone.camera = true;
         Phone a = new Phone(800, new HashMap<>(java.util.Collections.singletonMap("mao", "0 0 libras 7")), null, true);      // sozinho, toca em Libras: na sala é a pinça
@@ -1816,9 +1824,11 @@ public final class Check {
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
                 case "fora": AwayCheck.run(new File(a[3]).getParentFile()); break;
+                case "fila": QueueCheck.run(new File(a[3]).getParentFile()); break;
                 case "memes": MemesCheck.rules(new File(new File(a[3]).getParentFile(), "memes.json")); MemesCheck.screens(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;
                 case "faixas": TracksCheck.run(new File(a[3]).getParentFile()); break;
+                case "gravar": RecCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
                 case "faixa": LiftCheck.rules(new File(new File(a[3]).getParentFile(), "faixa.json")); LiftCheck.blend(); LiftCheck.studio(new File(a[3]).getParentFile()); break;
@@ -1831,11 +1841,16 @@ public final class Check {
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
+                case "feira": FairCheck.run(); break;
                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;
+                case "camera": LensCheck.run(new File(new File(a[3]).getParentFile(), "camera.json")); LensCheck.play(); break;
                 case "slide": assets = new File(assets.getParentFile(), "assets"); GlideCheck.run(); break;
                 case "opcoes": OptionsCheck.all(); break;
+                case "manobras": MovesCheck.run(new File(new File(a[3]).getParentFile(), "manobras.json")); MovesCheck.screens(); break;
+                case "bateria": KitCheck.run(new File(new File(a[3]).getParentFile(), "bateria.json"), new File(a[3]).getParentFile()); break;
                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
                 case "gestos": TiltCheck.all(new File(new File(a[3]).getParentFile(), "gestos.json")); break;
+                case "cantar": SingCheck.all(new File(new File(a[3]).getParentFile(), "canto.json")); break;
                 case "voz": PitchCheck.all(new File(new File(a[3]).getParentFile(), "voz.json")); break;
                 case "quintal": FolkCheck.run(new File(new File(a[3]).getParentFile(), "quintal.json")); FolkCheck.screens(); FolkCheck.front(); break;
                 case "duo": DuoCheck.run(new File(new File(a[3]).getParentFile(), "duo.json")); DuoCheck.screens(); break;

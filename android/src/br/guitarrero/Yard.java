@@ -12,15 +12,21 @@ final class Yard {
         void yard(int figures, int width, float[] at);      // figuras em Cena.vtx_at(), numa tela de width x 240, que cai no pedaço at da tela: x, y, largura e altura
         void night(float from, float to);                   // embaixo do quintal, na tela em pé: o breu do chão, que começa em from e fecha em to
         boolean wood(float[] v);                            // tábua e trilhos da esteira: 5 peças de 4 cantos, com x, y, u, v, cor e distância; falso: não sabe
+        /** Vem aí a Feira: a folha dela fica pronta. want falso: pode largar. Falso: não deu, e a cena é no quintal. */
+        boolean fair(boolean want);
     }
 
     static final float[] white = new float[2];              // um ponto branco do atlas, para pintar cor pura
+    static final String[] PLACES = {"Quintal", "Feira"};
+    int place;                                              // um de PLACES; as contas são as de venue(), em shared/cena/web.c
+    private int shown;
     Stage stage;
     double beat;
     int mult = 1;
     boolean starOn, scared, menu = true, fail, solo, sing, lead;
     int detail;                                             // perfil gráfico: nos leves, o cenário anda menos vezes por segundo
     int lamp;                                               // luz dos cantos na batida, 0xRRGGBB
+    int near;                                               // o quanto a câmera chega perto (Lens); vale por um quadro
     private int width = 683, figures;
     private long last;
     private double owed, cost;
@@ -59,10 +65,13 @@ final class Yard {
     void draw(long t) {
         owed = Math.min(6, owed + Math.max(0, t - last) * 60 / 1000.0);
         last = t;
+        int now = stage != null && stage.fair(place == 1) && place == 1 ? 1 : 0;
+        if (now != shown) { Cena.venue(shown = now); figures = 0; }
         if (owed >= Math.max(cost > 6 ? 2 : 1, detail > 1 ? detail : 1) - 0.2 || figures == 0) {      // aparelho lento ou perfil leve: o cenário a 30 ou 20 por segundo, as notas a 60
             int dt = (int) Math.max(1, Math.round(owed));
             long t0 = System.nanoTime();
             owed -= dt;
+            Cena.closeup(4096 + near); near = 0;
             Cena.draw(dt, fail ? 0 : mult, (int) (Math.round(beat * 4096) & 0xffffff),
                 (starOn ? 1 : 0) | (scared ? 2 : 0) | (menu ? 64 : 4) | (fail ? 8 : 0) | (solo ? 16 : 0) | (sing ? 32 : 0) | (lead ? 128 : 0), lamp);
             figures = Cena.list();

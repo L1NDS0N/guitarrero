@@ -3,11 +3,14 @@ import { sideOf, swipe, Curl, HOLD } from './thumbs.js';
 export const KEYS = { 2: ['KeyF', 'KeyJ'], 3: ['KeyD', 'KeyF', 'KeyJ'], 4: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'], 5: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK'],
   6: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL'] };
 // L2 6, L1 4, R1 5, R2 7, X 0, Quadrado 2: a mesma ordem do PS1
-const PAD = { 2: [4, 5], 3: [6, 4, 5], 4: [6, 4, 5, 7], 5: [6, 4, 5, 7, 0], 6: [6, 4, 5, 7, 0, 2] };
+export const PAD = { 2: [4, 5], 3: [6, 4, 5], 4: [6, 4, 5, 7], 5: [6, 4, 5, 7, 0], 6: [6, 4, 5, 7, 0, 2] };
+
+// Esteira de bateria (kit.js), na ordem das peças: o bumbo no polegar
+const KIT = { keys: ['KeyB', 'KeyD', 'KeyF', 'KeyJ', 'KeyK'], pad: [0, 6, 4, 5, 7] };
 
 export class Input {
   constructor() {
-    this.lanes = 4;
+    this.lanes = 4; this.kit = false;
     this.codes = new Set();
     this.touch = new Map();       // dedo -> pista
     this.from = new Map();        // dedo -> por onde passou, com a hora
@@ -22,7 +25,7 @@ export class Input {
     this.stick = this.typed = false; this.tilt = [[0, 0], [0, 0]]; this.quiet = false;      // controle de manche em uso; onde estão os manches; quiet: para cima é da lua, não do Star Power
     addEventListener('keydown', e => {
       if (!this.active || e.repeat || e.ctrlKey || e.metaKey) return;
-      const l = KEYS[this.lanes].indexOf(e.code);
+      const l = this.keys.indexOf(e.code);
       if (l >= 0) { this.stick = false; this.typed = true; this.codes.add(e.code); this.edge |= 1 << l; e.preventDefault(); }
       else if (e.code === 'Space') { this.cmds.push('star'); e.preventDefault(); }
       else if (e.code === 'Escape' || e.code === 'Enter') { this.cmds.push('pause'); e.preventDefault(); }
@@ -93,8 +96,10 @@ export class Input {
     return { held: m, down };
   }
 
-  reset(lanes) {
-    this.lanes = lanes;
+  get keys() { return this.kit ? KIT.keys : KEYS[this.lanes]; }
+  /** kit: bateria, com uma tecla por peça. */
+  reset(lanes, kit = false) {
+    this.lanes = lanes; this.kit = kit;
     this.codes.clear(); this.touch.clear();
     this.cmds = []; this.edge = this.swipes = 0; this.from.clear(); this.curls.clear(); this.curl = [0, 0];
     this.pads();
@@ -103,9 +108,9 @@ export class Input {
 
   mask() {
     let m = 0;
-    KEYS[this.lanes].forEach((k, l) => { if (this.codes.has(k)) m |= 1 << l; });
+    this.keys.forEach((k, l) => { if (this.codes.has(k)) m |= 1 << l; });
     for (const l of this.touch.values()) m |= 1 << l;
-    PAD[this.lanes].forEach((b, l) => { if (this.prevPad >> b & 1) m |= 1 << l; });
+    (this.kit ? KIT.pad : PAD[this.lanes]).forEach((b, l) => { if (this.prevPad >> b & 1) m |= 1 << l; });
     return m;
   }
 

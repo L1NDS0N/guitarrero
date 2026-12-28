@@ -55,7 +55,8 @@ final class MoonsCheck {
             Rules r = p.g.rules;
             for (Rules.Note n : r.notes) { n.to = n.from = null; n.tie = 0; }      // só as luas; os slides e as ligadas têm o seu teste (GlideCheck)
             Moons m = p.g.board.moons;
-            must(m.touch && m.list.size() == 3 && m.list.get(0).kind == Moons.FULL, "luas no toque: " + m.list.size());
+            must(m.touch && m.list.size() == 3 && m.list.get(0).kind == Moons.HALF, "luas no toque: " + m.list.size());
+            Rules.Note big = m.list.get(0).n; big.moon = Moons.FULL; big.till = big.ms + 1500; m.list.set(0, new Moons.Moon(big, Moons.FULL));      // a música da casa só tem meias: a cheia entra aqui, onde ela cabe
             float[][] pads = p.g.board.pads;
             double[][] hold = new double[4][];              // por pista: quando soltar, começo e tamanho da volta
             int next = 0, shots = 0;

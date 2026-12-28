@@ -37,7 +37,7 @@ final class CleanScreen {
         for (Studio.Item x : songs) size.put(x, Clean.size(g.studio.files(x)));
         java.util.Collections.sort(songs, (x, y) -> Long.compare(size.get(y), size.get(x)));
         marked.retainAll(songs);
-        nets = Clean.size(Clean.nets(g.host.ears())); temp = Clean.size(Clean.temp(cache, g.host.ears(), g.lib.songs));
+        nets = Clean.size(Clean.nets(g.host.ears())); temp = Clean.size(rest());
         data = Clean.weigh(g.host.all()) + Clean.size(Clean.lyrics(cache)) + (conta == null ? 0 : conta.length());
     }
     private long sum(Iterable<Studio.Item> l) { long n = 0; for (Studio.Item x : l) n += size.get(x); return n; }
@@ -77,9 +77,10 @@ final class CleanScreen {
     private void nets() {
         question(make("Apagar o separador de instrumentos?", "Ele é baixado de novo, com internet, na próxima música que você trouxer ou refizer. As notas prontas ficam.", "Apagar, " + Clean.size(nets), "Separador apagado.", () -> wipe(Clean.nets(g.host.ears()))));
     }
+    private List<File> rest() { List<File> l = Clean.temp(g.lib.files.cache(), g.host.ears(), g.lib.songs); l.addAll(g.queue.files()); return l; }
     private void temp() {
-        question(make("Limpar os provisórios?", "Some o que sobrou de um envio interrompido, de uma atualização ou de um download pela metade. Músicas e recordes ficam.", "Limpar, " + Clean.size(temp), "Provisórios apagados.",
-            () -> wipe(Clean.temp(g.lib.files.cache(), g.host.ears(), g.lib.songs))));
+        question(make("Limpar os provisórios?", "Some o que sobrou de um envio interrompido, de uma atualização de um download pela metade ou de uma música que não entrou. Músicas e recordes ficam.", "Limpar, " + Clean.size(temp), "Provisórios apagados.",
+            () -> wipe(rest())));
     }
     private void records() {
         Ask q;

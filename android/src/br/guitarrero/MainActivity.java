@@ -67,6 +67,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
             art.keeps = BitmapFactory.decodeStream(asset("vida.webp"), null, o);
             art.moons = BitmapFactory.decodeStream(asset("luas.webp"), null, o);
+            art.drums = BitmapFactory.decodeStream(asset("bateria.webp"), null, o);
             art.pictures = BitmapFactory.decodeStream(asset("opcoes.webp"), null, o);
             art.names = new Names(Library.text(asset("nomes.json")));
             Yard.load(bytes(asset("cena.bin")), where);
@@ -221,7 +222,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private volatile int tries;                             // vezes que a placa de vídeo não abriu
     /** A placa de vídeo pronta para pintar, ou null. */
     private GlStage stage() {
-        GlStage gl = new GlStage();
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inScaled = false;
+        GlStage gl = new GlStage(() -> BitmapFactory.decodeStream(asset("feira.webp"), null, o));
         try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("DECK"), level == 0, level < 2); return gl; }
         catch (RuntimeException e) {
             gl.close();
@@ -233,6 +236,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void again() { runOnUiThread(this::layout); }
 
     private void draw(boolean gpu, float s, float us, float ox, float oy, float vw, float vh) {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);     // o quadro passa na frente de uma conversão
         SurfaceHolder h = view.getHolder();
         game.size(vw, vh);
         GlStage gl = stage();
@@ -265,12 +269,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 break;
             }
             Pace p = pace;
-            if (gl != null && want < 0 && last != 0 && p.frame(t - last, game.mood())) {
+            WebHand over = page;
+            boolean hidden = over != null && over.covers();     // no ajuste dos gestos ninguém vê o jogo: o processador fica para ler as mãos
+            if (hidden) last = 0;
+            else if (gl != null && want < 0 && last != 0 && p.frame(t - last, game.mood())) {
                 prefs.edit().putString("ritmo", p.level + " " + p.fails).apply();
                 turn(p.level);
             }
-            last = t;
-            long spare = 15 - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
+            if (!hidden) last = t;
+            long spare = (hidden ? 150 : 15) - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
             if (spare > 0) SystemClock.sleep(spare);
             n++;
             if (t - mark >= 5000) {
@@ -353,7 +360,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Pads.Pad p = mapped(e.getDevice());
         if (p != null && game.pads.key(p, e.getKeyCode(), e.getScanCode(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount() > 0)) { padId = e.getDeviceId(); return true; }
         int code = e.getKeyCode(), b = padButton(code);
-        if (game.screen == Game.Screen.EDITOR && letter(e, code)) return true;
+        if (game.screen == Game.Screen.EDITOR && !game.editor.rec.on && letter(e, code)) return true;
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN, first = down && e.getRepeatCount() == 0;
         if (b >= 0) padId = e.getDeviceId();
         if (b >= 0 && down && e.getDevice() != null && e.getDevice().getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_JOYSTICK) != null) game.stick();
@@ -546,7 +553,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         to.got(WebVoice.allowed(this, micFor));
     }
 
-    /* ---------------------------------------------- tocar com a mão */
+    /* ---------------------------------------------- tocar com gestos */
 
     /** Antes do Android 7 o WebView do sistema costuma ser velho demais para isto. */
     @Override public boolean camera() { return Build.VERSION.SDK_INT >= 24 && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY); }

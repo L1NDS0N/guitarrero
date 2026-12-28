@@ -27,6 +27,7 @@ final class Editor {
     double at;                                              // onde se está, em ticks
     Studio.Item song;
     private final Tracks tracks;
+    final Recorder rec;
     private int rate, job, bar1, bar2;                      // bar1 e bar2: onde começam as duas fileiras de baixo na lista de botões
     private double from;
     float w, ox;
@@ -34,7 +35,7 @@ final class Editor {
     private volatile boolean quiet;                         // o app saiu da frente
     String told = "";
 
-    Editor(Game g) { this.g = g; tracks = new Tracks(g, this); }
+    Editor(Game g) { this.g = g; tracks = new Tracks(g, this); rec = new Recorder(g, this); }
 
     /* ---------------------------------------------- abrir, guardar e sair */
 
@@ -90,7 +91,8 @@ final class Editor {
         ask("Sair do editor?", "Há mudanças que ainda não foram salvas.", 0, 3, new String[] {"Salvar e sair", "Sair sem salvar", "Continuar editando"}, () -> save(true, true), () -> out(""), NOTHING);
     }
     private boolean records() {
-        for (int d = 0; d < 4; d++) for (int n : Rules.LANES) for (String k : new String[] {"best2/", "best/"}) if (!g.host.load(k + song.map() + "/" + d + "/" + n, "").isEmpty()) return true;
+        for (int d = 0; d < 4; d++) { for (int n : Rules.LANES) for (String k : new String[] {"best2/", "best/"}) if (!g.host.load(k + song.map() + "/" + d + "/" + n, "").isEmpty()) return true;
+            if (!g.host.load("best2/" + song.map() + "/" + d + "/" + Kit.LANES + "/pecas", "").isEmpty()) return true; }
         return false;
     }
     /** Só troca o que estava guardado depois que as notas novas couberam inteiras. */
@@ -126,15 +128,20 @@ final class Editor {
     /* ---------------------------------------------- música */
 
     void play() {
-        if (halt()) { if (!seen()) here(); tracks.over(); return; }
+        if (halt()) { if (!seen()) here(); tracks.over(); rec.over(); return; }
         if (at >= desk.doc.end()) at = 0;
-        from = at; playing = true; quiet = false;
-        g.snd.start(Math.max(0, (int) Math.round(desk.doc.ms(at)) + g.offset()), RATES[rate]);
+        roll(desk.doc.ms(at));
     }
+    /** A música sai de ms, e o risco, de at. */
+    void roll(double ms) {
+        from = at; playing = true; quiet = false;
+        g.snd.start((int) Math.max(0, Math.round(ms + late())), RATES[rate]);
+    }
+    private double late() { return g.offset() * (double) RATES[rate]; }      // o atraso é do aparelho: com a música devagar, vale menos dela
     boolean halt() {
         if (!playing) return false;
         playing = false;
-        tracks.idle();
+        tracks.idle(); rec.idle();
         g.snd.stop();
         return true;
     }
@@ -144,7 +151,7 @@ final class Editor {
     private void here() { if (desk.mode != 0) desk.spot(at, 24); else desk.tick = desk.doc.aim(desk.d, (int) Math.round(at), 31, 24, desk.div); }
     private double choice() { return desk.mode != 0 ? desk.doc.tick(desk.ms) : desk.tick; }
     /** Que instante da música se ouve agora, em ms: na marcação. */
-    int now() { return (int) Math.max(0, Math.round(g.snd.position() - (double) g.offset())); }
+    int now() { return (int) Math.max(0, Math.round(g.snd.position() - late())); }
     private boolean seen() { double x = x(choice()); return x >= 24 && x <= w - 60; }
     private void again() { if (playing) { playing = false; g.snd.stop(); play(); } }        // a marcação, se houver, segue
     private void jump(double tick) { at = Math.max(0, Math.min(desk.doc.end(), tick)); again(); }
@@ -256,6 +263,7 @@ final class Editor {
 
     /** Chamado com a trava do jogo. true: o dedo é da linha do tempo, e não de um botão. */
     boolean touch(int id, float x, float y, int kind) {
+        if (rec.on) { rec.touch(id, x - ox, y, kind); return kind == 3 || y >= TOP; }
         if (kind == 3) { held = -1; events.add(new float[] {0, 0, 0, 3}); return false; }
         if (kind == 0 && held < 0 && ask == null && y >= TOP && y < BOT) held = id;
         if (id != held) return kind == 0 && ask == null && y >= TOP && y < BOT;
@@ -328,6 +336,7 @@ final class Editor {
     /** true: a tecla era do editor. As outras andam entre os botões, como em qualquer tela. */
     boolean key(Game.Key k) {
         if (ask != null) { if (k == Game.Key.BACK) shut(); return k == Game.Key.BACK || k == Game.Key.STAR; }
+        if (rec.on) { if (k == Game.Key.BACK || k == Game.Key.START || k == Game.Key.STAR) play(); return true; }
         if (tracks.busy != 0 && (k == Game.Key.BACK || k == Game.Key.OK || k == Game.Key.STAR) && (g.focus <= 0 || k != Game.Key.OK)) { if (k == Game.Key.BACK) play(); else tracks.tap(); return true; }
         if (k == Game.Key.BACK) { leave(); return true; }
         if (desk == null) return false;
@@ -368,6 +377,7 @@ final class Editor {
                 case 'g': grid(); break;
                 case 'd': levels(); break;
                 case 'v': if (g.snd.slows()) slow(); break;
+                case 'r': rec.begin(g.lanes()); return;
                 case 't': test(); return;
                 default:
             }
@@ -400,13 +410,14 @@ final class Editor {
         input();
         if (g.screen != Game.Screen.EDITOR) return;
         if (playing) {
-            at = Math.max(from, desk.doc.tick(g.snd.position() - g.offset()));
-            if (quiet || at >= desk.doc.end() || !g.snd.playing()) { boolean end = !quiet; halt(); at = Math.min(at, desk.doc.end()); if (end) tracks.over(); }
+            at = Math.max(from, desk.doc.tick(g.snd.position() - late()));
+            if (quiet || at >= desk.doc.end() || !g.snd.playing()) { boolean end = !quiet; halt(); at = Math.min(at, desk.doc.end()); if (end) tracks.over(); rec.over(); }
         }
+        if (rec.on) rec.follow();
         g.a.rect(0, 0, vw, Art.H, 0xff3a1d12);
-        g.a.rect(0, TOP - 3, vw, BOT - TOP + 6, 0xff1a100e);
+        g.a.rect(0, TOP - 3, vw, BOT - TOP + 6, rec.on ? Art.RED : 0xff1a100e);
         boolean at0 = g.zone(ox, TOP, w, BOT - TOP);
-        if (at0 && ask == null) g.a.rect(0, TOP - 3, vw, BOT - TOP + 6, 0xffff9a3c);
+        if (at0 && ask == null && !rec.on) g.a.rect(0, TOP - 3, vw, BOT - TOP + 6, 0xffff9a3c);
         g.a.rect(ox, TOP, w, BOT - TOP, 0xff1c110d);
         if (desk != null) time();
         buttons(vw);
@@ -416,6 +427,15 @@ final class Editor {
         Art a = g.a;
         int[] n = desk == null || desk.mode != 0 ? null : desk.note();
         boolean has = n != null;
+        if (rec.on) {
+            a.circle(ox + 10, 24, 8, Art.RED);
+            a.text("Gravando, compasso " + barOf(at), ox + 26, 24, 17, Art.CREAM, -1, false, false);
+            g.button("Parar", ox + w - 130, 6, 130, 36, true, false, this::play);
+            a.text(told, ox + w / 2, 272, 14, Art.CREAM, 0, false, false);
+            rec.count(ox + w / 2, (TOP + BOT) / 2);
+            rec.draw();
+            return;
+        }
         by = 6; bx = ox;
         g.button("Voltar", bx, by, 78, 36, false, false, this::leave);
         float right = 86 + 80 + 112 + 80 + 15, name = w - 78 - right - 18;
@@ -448,7 +468,7 @@ final class Editor {
         put(desk == null ? "Notas" : Tracks.SUBJECTS[desk.mode], 80 * k, true, false, this::subject);
         put(desk == null ? "Expert" : g.lib.difficulties[desk.d], 85 * k, true, false, this::levels);
         bar2 = slows ? 13 : 12;
-        float bw = (w - 35) / 8;
+        float bw = (w - 40) / 9;
         by = 322; bx = ox;
         if (desk != null && desk.mode != 0) { tracks.row(w); return; }
         put("Tirar", bw, has, false, () -> edit(desk::erase));
@@ -459,6 +479,7 @@ final class Editor {
         put("Encurtar", bw, has, false, () -> edit(() -> desk.grow(-1)));
         put("Esticar", bw, has, false, () -> edit(() -> desk.grow(1)));
         put("Copiar", bw, true, false, this::clip);
+        put("Gravar", bw, true, true, () -> rec.begin(g.lanes()));
     }
 
     void bit(double x, float y, double bw, float h, int color) {        // retângulo cortado nas beiras da linha do tempo
@@ -498,7 +519,7 @@ final class Editor {
     }
     private void notes() {
         final Art a = g.a;
-        final int[] sel = desk.note();
+        final int[] sel = rec.on ? null : desk.note();
         final float size = LANE * 1.02f, head = w * HEAD;
         for (int[] n : desk.shown().notes[desk.d]) {
             double x = x(n[0]), tail = x(n[0] + n[1]);
@@ -513,6 +534,7 @@ final class Editor {
                 a.spr((lit ? "PAD_ON" : "PAD") + l, cx - size / 2, cy - size / 2, size, size);
             }
         }
+        if (rec.on) return;
         int l = desk.atLane();
         double x = x(desk.atTick());
         float y = mid(l), r = size / 2;

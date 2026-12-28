@@ -164,3 +164,6 @@ export function position() {
   const t = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
   return offset + (t - startAt) * 1000 * rate;
 }
+/** Para o microfone de quem canta (canto.js): o relógio de áudio, e em que ponto da música ele estava em t segundos, sem descontar a caixa de som: o atraso medido em tuner.js já a conta. */
+export const context = () => ctx;
+export const at = t => offset + (t - startAt) * 1000 * rate;

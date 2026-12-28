@@ -23,7 +23,7 @@ final class UprightCheck {
     static void pins() throws Exception {
         for (float[] s : new float[][] {{440, 978}, {440, 782}, {440, 587}, {800, 360}, {640, 360}}) spots(s[0], s[1]);
         for (int n : Rules.LANES) { play(440, n % 2 == 0 ? 978 : 782, n); play(n == 5 ? 640 : 800, 360, n); }
-        hand(); chords(440, 978); chords(800, 360);
+        lost(); hand(); chords(440, 978); chords(800, 360);
     }
     static void upright() throws Exception { spin(); menus(); rooms(); }
 
@@ -34,7 +34,8 @@ final class UprightCheck {
             b.pins = true;
             b.size(vw, vh, n);
             float w = b.laneX(1, n) - b.laneX(0, n);
-            must(w >= (vh > vw ? 68 : 76) && b.pads[0][0] - w / 2 >= 0 && b.pads[n - 1][0] + w / 2 <= vw, n + " pistas de " + w + " numa tela de " + vw);
+            must(vh > vw ? w >= 68 : Math.abs(w * n - vw) < 0.1f, "deitado, a esteira vai de uma beira à outra: " + n + " pistas de " + w);
+            must(b.pads[0][0] - w / 2 >= 0 && b.pads[n - 1][0] + w / 2 <= vw, n + " pistas de " + w + " numa tela de " + vw);
             for (int l = 0; l < n; l++) for (float x = -0.42f; x < 0.5f; x += 0.42f) for (float y = -14; y <= 14; y += 14)
                 must(b.touch(b.pads[l][0] + x * w, b.pads[l][1] + y) == 1 << l, "pista " + l + " de " + n + ", dedo em " + x + " " + y);
             for (float y = 0; y < vh; y += 7) for (float x = 0; x < vw; x += 7) must(Integer.bitCount(b.touch(x, y)) < 2, "um dedo, uma pista");
@@ -77,6 +78,39 @@ final class UprightCheck {
         System.out.println("  ok   " + (up ? "em pé" : "deitado, nos pinos") + ": " + r.hits + " notas em " + lanes + " pistas, tela " + (int) vw + "x" + (int) vh);
     }
 
+    /** A nota longa que escapou segue na esteira, apagada, até acabar de passar: a que ninguém tocou e a que soltaram no meio. */
+    private static void lost() throws Exception {
+        Phone p = phone(800, 360, prefs("pins", "1", "lanes", "4"));
+        p.g.open("coco-do-lobisomem", 0, 4, 1);
+        p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+        org.json.JSONArray one = new org.json.JSONArray();
+        for (int ms : new int[] {4000, 9000, 20000}) { org.json.JSONArray n = new org.json.JSONArray(p.g.chart.notes.getJSONArray(0).getJSONArray(0).toString()); one.put(n.put(0, ms).put(1, 2500).put(2, 0).put(4, 4)); }
+        p.g.chart.notes.put(0, one);
+        p.g.restart();
+        Rules r = p.g.rules;
+        float x = p.g.board.pads[2][0], y = p.g.board.pads[2][1];
+        for (int k = 0; k < 2; k++) {
+            int at = k == 0 ? 4000 : 9000;
+            if (k == 1) { p.until(() -> p.snd.pos >= at, 8, "nota"); p.g.touch(1, x, y, 0); for (int i = 0; i < 30; i++) p.step(16); p.g.touch(1, x, y, 2); }
+            p.until(() -> p.snd.pos >= at + 900, 16, "passar");
+            must(r.notes[k].st == (k == 0 ? 2 : 1) && r.first == k + 1, "nota " + k + ": " + r.notes[k].st);
+            p.shot("longa-perdida-" + k);
+            must(gray(p, 400 + (x - 400) / 1.335f + 2.4f, 246), "a nota longa perdida sumiu da esteira: " + k);
+            p.until(() -> p.snd.pos >= at + 3400, 16, "acabar");
+            must(!gray(p, 400 + (x - 400) / 1.335f + 2.4f, 246), "a nota longa perdida não acaba: " + k);
+        }
+        p.g.close();
+        System.out.println("  ok   nota longa perdida: apagada na esteira até o fim dela");
+    }
+
+    /** A fita cinza da nota apagada passa por este ponto da tela. */
+    private static boolean gray(Phone p, float x, float y) {
+        java.awt.image.BufferedImage i = new java.awt.image.BufferedImage((int) p.vw * 2, (int) p.vh * 2, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        p.draw(i, 2);
+        int c = i.getRGB((int) (x * 2), (int) (y * 2)), r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+        return Math.abs(r - 90) < 16 && Math.abs(g - 84) < 16 && Math.abs(b - 88) < 16;
+    }
+
     /** Com a mão na câmera e a tela em pé: o botão na lista, o quadrinho fora da esteira, e o toque nos pinos não vale. */
     private static void hand() throws Exception {
         Phone.camera = true; Phone p = phone(440, 978, prefs("mao", "1 0", "lanes", "4", "pins", "1")); Phone.camera = false;
@@ -90,7 +124,7 @@ final class UprightCheck {
         p.g.touch(0, p.g.board.pads[1][0], p.g.board.pads[1][1], 0); p.step(16); p.step(16);
         must(p.g.rules.held == 0 && p.g.rules.misses == was, "o toque no pino valeu com a mão ligada");
         p.g.touch(0, 0, 0, 3); p.shot("em-pe-mao");
-        turn(p, 800, 360); must(p.g.screen == Game.Screen.PAUSE && !p.g.board.pins, "deitado, com a mão, a esteira é a estreita: " + p.g.screen);
+        turn(p, 800, 360); must(p.g.screen == Game.Screen.PAUSE && !p.g.board.pins, "deitado, com gestos, a esteira é a estreita: " + p.g.screen);
         p.g.key(Game.Key.BACK); p.step(16); p.step(16);
         turn(p, 440, 978); p.g.go(Game.Screen.SONGS); p.step(16); p.shot("em-pe-mao-musicas");
         p.g.close();

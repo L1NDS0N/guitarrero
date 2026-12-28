@@ -5,7 +5,7 @@ import { W, H, side, tall, sheet, atlas, cut, small, detail, setDetail } from '.
 import { PARTS } from './band.js';
 
 const SH = 240, TICK = 1000 / 60, MAXP = 3000;
-const SMALL = 0.92, DOWN = 84, SKY = 'rgb(2,3,14)';         // tela em pé: o quintal de sempre atrás do começo da esteira, um pouco menor; o céu por cima, o breu por baixo
+const SMALL = 0.92, DOWN = 84, SKY = [2, 3, 14], DUSK = [50, 48, 83];         // tela em pé: o quintal de sempre atrás do começo da esteira, um pouco menor; o céu por cima (DUSK, o da Feira), o breu por baixo
 let sw = 0, cena, view, back, image, gl, main, wood, uvs, last = 0, owed = 0, cost = 0;
 
 const VS = `#version 300 es
@@ -61,6 +61,24 @@ function setupGL() {
   main = { ...mesh(8, false, MAXP), tex: texture(sheet), size };
   wood = { ...mesh(9, true, 5), tex: texture(cut('DECK'), true) };
   gl.vertexAttrib1f(at('deep'), 1);
+  if (fair) { fair = null; cena.venue(0); venue(place); }
+}
+
+// O lugar da festa: a Feira tem folha própria (tools/feira.py), que só vem quando ela é escolhida. Sem placa de vídeo, ou sem a folha, a cena fica no quintal.
+export const PLACES = ['Quintal', 'Feira'];
+let place = 0, fair = null;
+export async function venue(n) {
+  place = n;
+  if (!gl) return;
+  if (n === 1 && !fair) try {
+    const img = new Image();
+    img.src = 'assets/feira.webp';
+    await img.decode();
+    fair ??= texture(img);
+  } catch (e) { console.warn('feira', e); }
+  cena.venue(place === 1 && fair ? 1 : 0);
+  if (place !== 1 && fair) { gl.deleteTexture(fair); fair = null; }
+  owed = Math.max(1, owed);
 }
 
 // Há placa de vídeo? force: usa a placa mesmo quando o navegador só tem uma de mentira, feita em software e lenta (nas fotos dos testes)
@@ -121,7 +139,7 @@ function widen(w) {
   image = new ImageData(new Uint8ClampedArray(cena.memory.buffer, cena.out_at(), w * SH * 4), w, SH);
 }
 
-// s: {beat, mult, star, scared, menu, fail, solo, sing, lead, lamp}
+// s: {beat, mult, star, scared, menu, fail, solo, sing, lead, lamp, near}; near: o quanto a câmera chega perto (lens.js)
 export function drawYard(c, t, s) {
   owed = Math.min(6, owed + Math.max(0, t - last) / TICK);
   last = t;
@@ -131,16 +149,17 @@ export function drawYard(c, t, s) {
   if (owed >= every - 0.2) {
     const dt = Math.max(1, Math.round(owed)), t0 = performance.now();
     owed -= dt;
+    cena.closeup(4096 + (s.near ?? 0));
     cena.draw(dt, s.fail ? 0 : s.mult, Math.round(s.beat * 4096) & 0xffffff, !!s.star | !!s.scared << 1 | !s.menu << 2 | !!s.fail << 3 | !!s.solo << 4 | !!s.sing << 5 | !!s.menu << 6 | !!s.lead << 7, s.lamp ?? 0);
     if (gl) {
-      main.n = cena.list();
+      main.n = cena.list(); main.fair = cena.fair();         // as primeiras figuras são da folha da Feira
       gl.bindBuffer(gl.ARRAY_BUFFER, main.buf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(cena.memory.buffer, cena.vtx_at(), main.n * 32));
     } else { cena.paint(); view.putImageData(image, 0, 0); }
     cost += (performance.now() - t0 - cost) / 30;
   }
   if (!gl) {
-    if (up) { c.fillStyle = SKY; c.fillRect(0, 0, W, H); }
+    if (up) { c.fillStyle = `rgb(${SKY})`; c.fillRect(0, 0, W, H); }
     c.drawImage(back, ...at);
     if (!up) return;
     const g = c.createLinearGradient(0, at[1] + at[3] - 90, 0, at[1] + at[3]);
@@ -149,13 +168,14 @@ export function drawYard(c, t, s) {
     return;
   }
   const dot = gl.drawingBufferWidth / (W + 2 * side());
-  if (up) { gl.clearColor(2 / 255, 3 / 255, 14 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+  if (up) { gl.clearColor(...(main.fair && fair ? DUSK : SKY).map(v => v / 255), 1); gl.clear(gl.COLOR_BUFFER_BIT); }
   if (up) gl.viewport(Math.round(at[0] * dot), Math.round((H - at[1] - at[3]) * dot), Math.round(at[2] * dot), Math.round(at[3] * dot));
   else gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
   gl.uniform2f(main.size, sw, SH);
   gl.bindVertexArray(main.vao);
+  if (main.fair && fair) { gl.bindTexture(gl.TEXTURE_2D, fair); gl.drawElements(gl.TRIANGLES, main.fair * 6, gl.UNSIGNED_SHORT, 0); }
   gl.bindTexture(gl.TEXTURE_2D, main.tex);
-  gl.drawElements(gl.TRIANGLES, main.n * 6, gl.UNSIGNED_SHORT, 0);
+  gl.drawElements(gl.TRIANGLES, (main.n - main.fair) * 6, gl.UNSIGNED_SHORT, main.fair * 12);
   if (!up) return;
   gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
   night(at[1] + at[3] - 90, at[1] + at[3]);

@@ -11,7 +11,7 @@ const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
 const TIMBRE = { cheia: { tilt: 1 }, 'com pouco grave': { tilt: 1, first: 0.15 }, aberta: { tilt: 0.5 }, flauteada: { tilt: 2 }, soprada: { tilt: 1, breath: 0.5 }, baixinha: { tilt: 1, amp: 0.012 }, 'com vibrato': { tilt: 1, vib: 0.6 } };
 
 /** Garganta de mentira: a corda vocal com 20 harmônicos, tremor e sopro. note(ms) diz a nota, NaN é calada. */
-function sing(rate, ms, note, { tilt = 1, first = 1, breath = 0, amp = 0.2, vib = 0 } = {}) {
+export function sing(rate, ms, note, { tilt = 1, first = 1, breath = 0, amp = 0.2, vib = 0 } = {}) {
   const o = new Float32Array(Math.floor(rate * ms / 1000)), w = Array.from({ length: 20 }, (_, h) => (h ? 1 : first) / (h + 1) ** tilt), loud = Math.sqrt(w.reduce((a, v) => a + v * v / 2, 0));
   let ph = 0, open = 0, last = 60;
   for (let i = 0; i < o.length; i++) {
@@ -28,8 +28,8 @@ function sing(rate, ms, note, { tilt = 1, first = 1, breath = 0, amp = 0.2, vib 
   return o;
 }
 const mix = (...l) => l[0].map((v, i) => l.reduce((s, x) => s + x[i], 0));
-const pcm = x => Int16Array.from(x, v => Math.max(-32768, Math.min(32767, Math.round(v * 32768))));      // como o microfone entrega
-const pack = s => Buffer.from(s.buffer, s.byteOffset, s.byteLength).toString('base64');
+export const pcm = x => Int16Array.from(x, v => Math.max(-32768, Math.min(32767, Math.round(v * 32768))));      // como o microfone entrega
+export const pack = s => Buffer.from(s.buffer, s.byteOffset, s.byteLength).toString('base64');
 
 function hear(rate, x, keep = false) {
   const s = pcm(x), f = Float32Array.from(s, v => v / 32768), p = new Pitch(rate), l = [];

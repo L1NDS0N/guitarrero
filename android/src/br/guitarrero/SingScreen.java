@@ -1,0 +1,144 @@
+package br.guitarrero;
+
+/** Cantar (#76): a ficha antes da música, o microfone durante ela e as faixas na tela. Quem julga é Sing. Nada é gravado nem enviado. Igual a web/js/canto.js. */
+final class SingScreen {
+    private float top, high;                                // a moldura das faixas: deitado, entre a botija e a balança; em pé, embaixo da letra
+    private static final int AHEAD = 3600, PAST = 1300;     // ms à vista, antes e depois de agora
+    static final float LOW = 138;                           // quanto a letra desce, para ficar junto das faixas
+    private final Game g;
+    private final Art a;
+    private final Mic mic;
+    private volatile Sing sing;
+    private float[] range = {53, 67};
+    private volatile boolean on, live, over;                // on: o microfone é daqui; live: já chegou som; over: a música acabou
+    private Library.Song seen;                              // de quem é a resposta de can
+    private boolean ok;
+    private long seenAt;
+
+    SingScreen(Game g, Art a, Mic mic) { this.g = g; this.a = a; this.mic = mic; }
+
+    /** Dá para cantar, ou para escutar a voz e descobrir: há melodia, notas da voz ou letra. */
+    boolean can(Library.Song s) {
+        if (s.melody > 0) return true;
+        if (s == seen && g.clock() - seenAt < 2000) return ok;
+        seen = s; seenAt = g.clock();
+        return ok = g.lib.mine(s) && (s.parts.containsKey("voz") || Lyrics.known(g.lib.files.cache(), s.id));
+    }
+    static boolean phones(String out) { return !out.equals("alto-falante"); }
+    private String late() { return g.host.load("canto/" + mic.out(), ""); }
+
+    /* ---------------------------------------------- o microfone, só durante a música */
+
+    private final Mic.Into into = new Mic.Into() {
+        public void block(float[] pcm, int n, int rate) {
+            live = true;
+            Sing s = sing;
+            if (!on || s == null) return;
+            if (g.snd.playing() && !over) s.listen(pcm, n, rate, g.snd.position()); else s.rest();
+        }
+        public void fail(String why) { if (!on) return; shut(); g.unheard(why); }
+    };
+    /** robot: canta sozinho, sem microfone. */
+    void listen(boolean robot) { live = robot; on = true; over = false; if (!robot) mic.open(into, !phones(mic.out())); }
+    boolean live() { return live; }
+    void shut() {
+        if (!on) return;
+        on = live = false;
+        mic.close();
+        Sing s = sing;
+        if (s != null) s.rest();
+    }
+    void play(Library.Chart c, int diff) {
+        String ms = late(), out = mic.out();
+        sing = new Sing(c.melody, diff, ms.isEmpty() ? Sing.GUESS + g.offset() : Integer.parseInt(ms), phones(out) ? Sing.QUIET : Sing.LEAK);
+        range = Sing.range(c.melody);
+    }
+    /** all: acabou a música. */
+    void step(double now, Rules play, boolean robot, boolean all) {
+        over = all;
+        if (robot) sing.robot(now);
+        sing.step(now, play, all);
+    }
+
+    /* ---------------------------------------------- as faixas, no lugar da esteira */
+
+    /** O tempo corre para a esquerda, e o risco da voz acaba perto da linha de agora. */
+    void paint(Rules play, double now, float vw, float tall, float speed) {
+        float edge = g.tall() ? 14 : 134;
+        top = g.tall() ? 252 : 216; high = g.tall() ? Math.min(280, tall - 330) : 130;
+        float x0 = edge, x1 = vw - edge, one = (high - 12) / (range[1] - range[0]), ahead = AHEAD / speed, k = (x1 - x0) / (ahead + PAST), here = x0 + PAST * k, thick = Math.max(6, Math.min(11, one * 1.6f));
+        a.rect(x0 - 3, top - 3, x1 - x0 + 6, high + 6, 0xff1a100e);
+        a.rect(x0 - 2, top - 2, x1 - x0 + 4, high + 4, 0xffba8648);
+        a.rect(x0, top, x1 - x0, high, play.spOn ? 0xff132440 : 0xff241828);
+        for (int t = (int) Math.ceil(range[0] / 2) * 2; t < range[1]; t += 2) a.rect(x0, y(t, one), x1 - x0, 1, 0x17f3deab);
+        a.rect(x0, top, here - x0, high, 0x1affe9c0);
+        a.rect(here - 1, top, 2, high, 0xbfffe9c0);
+        Sing s = sing;
+        synchronized (s) {                                  // o microfone escreve noutra linha
+            for (int i = 0; i < s.notes.length; i++) {
+                Sing.Bit n = s.notes[i];
+                if (n.end < now - PAST || n.ms > now + ahead) continue;
+                boolean star = (play.notes[i].flags & 2) != 0;
+                float y = n.tall > 0 ? y(n.tall, one) : top + high / 2, h = n.tall > 0 ? thick : 40;       // falado: uma faixa larga, sem altura
+                float l = here + (float) (n.ms + 7 - now) * k, r = here + (float) (n.end - 7 - now) * k;
+                bar(l - 1, r + 1, y, h + 3, x0, x1, 0xcc0c0608);
+                bar(l, r, y, h, x0, x1, n.st == 2 ? 0xff6a5a5c : n.tall == 0 ? 0x73c98a3a : star ? 0xff5f9fd8 : 0xffc98a3a);
+                for (double[] b : n.lit) bar(Math.max(l, here + (float) (b[0] - now) * k), Math.min(r, here + (float) (b[1] - now) * k), y, h, x0, x1, play.spOn || star ? 0xffbfe9ff : 0xffffe27a);
+                if (n.tall == 0 && r - l > 40 && l > x0) a.text("fale", l + 10, y, 13, Art.CREAM, -1, false, false);
+            }
+            float px = 0, py = 0;
+            boolean was = false, good = false;
+            double end = 0;
+            for (int pass = 0; pass < 2; pass++) {          // o contorno escuro primeiro, inteiro; depois a linha
+                was = false;
+                for (double[] p : s.trail) {
+                    float x = here + (float) (p[0] - now) * k;
+                    if (Double.isNaN(p[1]) || x < x0) { was = false; continue; }
+                    if (was && x - px < 2) continue;        // uma leitura por ponto da tela basta
+                    float y = y((float) p[1], one);
+                    good = p[2] > 0;
+                    if (was && Math.abs(y - py) < 6 * one) a.line(px - 0.6f, py, x + 0.6f, y, pass == 0 ? 5.4f : 2.8f, pass == 0 ? 0xff140806 : good ? 0xfffffbe8 : 0xffff8a5a);
+                    px = x; py = y; was = true; end = p[0];
+                }
+            }
+            if (was && s.heard() - end < 60) { a.glow(px, py, good ? 20 : 12, good ? 0xffc85a : 0xff7850, 0.8f); a.circle(px, py, 3.4f, 0xffffffff); }
+        }
+    }
+    private float y(float tall, float one) { return top + high - 6 - (Math.max(range[0], Math.min(range[1], tall)) - range[0]) * one; }
+    private void bar(float l, float r, float y, float h, float x0, float x1, int color) {
+        l = Math.max(x0, l); r = Math.min(x1, r);
+        if (r > l) a.round(l, y - h / 2, r - l, h, Math.min(h / 2, (r - l) / 2), color);
+    }
+
+    /* ---------------------------------------------- a ficha, antes da música */
+
+    void open() { g.go(Game.Screen.SING); }
+    void draw(float vw) {
+        final Library.Song s = g.song;
+        float w = 500, x = vw / 2 - w / 2 + 20, in = w - 40, y = g.card(w, 306, "Cantar: " + s.title) + 66;
+        Studio.Item own = null;
+        for (Studio.Item i : g.studio.list()) if (i.id.equals(s.id)) own = i;
+        final Studio.Item it = own;
+        if (s.melody == 0) {
+            y = g.redo.text("Falta a melodia: o jogo escuta a gravação e marca a altura de cada sílaba. É um rascunho, e pode errar uma ou outra. Suas notas e recordes ficam como estão.", x, y, in, 14.5f, Art.INK) + 12;
+            final Queue.Step ask = g.queue.tune(s.id);
+            boolean run = ask != null && !ask.over();
+            g.redo.text(ask == null ? "" : run ? g.queue.turn(ask) : ask.end, x, y, in, 14.5f, Art.RED);
+            y = (Art.H - 306) / 2 + 246;
+            g.button(run ? "Parar" : "Voltar", x, y, 150, 42, false, false, () -> { if (run) g.queue.stop(ask); else back(); });
+            if (!run && it != null) g.button("Escutar a voz", x + 160, y - 2, in - 160, 46, true, true, () -> g.queue.ask(Queue.TUNE, it, ""));
+            return;
+        }
+        String ms = late(), out = mic.out();
+        y = g.redo.text("Cada faixa é uma sílaba: mais alta, mais aguda. O risco é a sua voz, e a faixa acende quando você acerta. Qualquer oitava vale.", x, y, in, 14.5f, Art.INK) + 6;
+        y = g.redo.text(out.startsWith(TunerScreen.BLUETOOTH) ? "Fone Bluetooth atrasa, e o atraso varia. Com fio é melhor." : phones(out) ? "Fone com fio: é o melhor para cantar." : "Use fone com fio, se tiver: sem fone, a música entra no microfone.", x, y, in, 14.5f, Art.RED) + 6;
+        y = g.redo.text(ms.isEmpty() ? "O atraso da voz ainda não foi medido. Acerte uma vez, leva dez segundos." : "Atraso da voz: " + ms + " ms, já descontado.", x, y, in, 14.5f, Art.INK) + 6;
+        long best = g.sung(s);
+        g.redo.text((best > 0 ? String.format(java.util.Locale.GERMANY, "No %s, seu recorde cantando é %,d. ", g.level(), best) : "") + "O microfone só ouve durante a música. Nada é gravado nem sai do aparelho.", x, y, in, 12.5f, 0xcc2a1510);
+        y = (Art.H - 306) / 2 + 246;
+        g.button("Voltar", x, y, 90, 42, false, false, this::back);
+        g.button(ms.isEmpty() ? "Acertar o atraso" : "Medir de novo", x + 98, y, 150, 42, false, false, () -> g.tuner.open(Game.Screen.SING));
+        g.button("Começar a cantar", x + 256, y - 2, in - 256, 46, true, true, () -> g.begin(true));
+    }
+    void back() { g.go(Game.Screen.SONGS); }
+}

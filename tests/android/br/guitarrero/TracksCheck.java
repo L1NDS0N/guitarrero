@@ -98,6 +98,8 @@ final class TracksCheck {
         foot(p, 5, 7);
         must(e.desk.doc.lyrics.get(1).start == hit[1] + 100, "um passo para depois");
 
+        found(p);
+
         // Batidas: o compasso começa noutro lugar; as notas não mudam, e os recordes ficam
         turn(p, 3);
         p.shot("faixas-batidas-640");
@@ -159,6 +161,31 @@ final class TracksCheck {
         System.out.println("  ok   faixas: acordes, letra marcada no toque, compasso e andamento, com o dedo e com o controle, salvos nos dois instrumentos e na partida");
     }
     private static void key(Check.Phone p, Game.Key... l) { for (Game.Key k : l) { p.g.key(k); p.step(16); } }
+
+    /** Procurar na internet, num servidor de mentira: a lista, a escolhida tocando do primeiro verso, e Desfazer. */
+    private static void found(Check.Phone p) throws Exception {
+        final Editor e = p.g.editor;
+        com.sun.net.httpserver.HttpServer s = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/", x -> {
+            String one = "{\"trackName\":\"Coco\",\"artistName\":\"Zé\",\"duration\":%d,\"syncedLyrics\":%s,\"plainLyrics\":\"%s\"}";
+            byte[] b = ("[" + String.format(one, 40, "null", "Quem vem lá\\nÉ o coco") + "," + String.format(one, 75, "\"[00:09.00]Quem vem lá na beira do rio de noite sem saber cantar o coco da lua\\n[00:12.00]É o coco\"", "") + "]").getBytes("UTF-8");
+            x.sendResponseHeaders(200, b.length); x.getResponseBody().write(b); x.close();
+        });
+        s.start();
+        String was = Lyrics.api; Edit before = e.desk.doc; int steps = e.desk.past.size();
+        Lyrics.api = "http://127.0.0.1:" + s.getAddress().getPort();
+        try {
+            foot(p, 6, 7); p.tap(190, 210);
+            p.until(() -> e.dialog(), 16, "letras achadas: " + e.told);
+            p.shot("faixas-letras-achadas-640");
+            key(p, Game.Key.OK);
+            must(p.snd.on && e.desk.doc.lyrics.size() == 2 && e.desk.doc.lyrics.get(0).start == 11000 && Math.abs(p.snd.pos - 9500) < 60, "a escolhida toca de pouco antes do primeiro verso: " + p.snd.pos);
+            for (int i = 0; i < 100; i++) p.step(16);
+            p.shot("faixas-letra-conferindo-640");
+            p.tap(300, 24);
+            must(!p.snd.on && e.desk.doc == before && e.desk.past.size() == steps, "Desfazer volta à letra de antes");
+        } finally { Lyrics.api = was; s.stop(0); }
+    }
 
     /** Só com o controle, e só com o teclado; a versão gerada volta como era. */
     private static void pads(File raw) throws Exception {

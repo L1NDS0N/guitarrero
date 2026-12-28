@@ -31,8 +31,10 @@ final class WebHand implements Hand.Wire {
     private final MainActivity act;
     private final Hand hand;
     private WebView web;                                    // só na thread da tela
-    private boolean closed;
-    private int how;
+    private volatile boolean closed;
+    private volatile int how;
+    /** A página tapa o jogo inteiro. */
+    boolean covers() { return how == Hand.FULL && !closed; }
 
     /** Uma vista por cima do jogo. Fora do ajuste o toque passa por ela. */
     WebHand(MainActivity act, FrameLayout in, Hand hand) {
@@ -44,6 +46,8 @@ final class WebHand implements Hand.Wire {
     }
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void open(FrameLayout in) {
+        File[] old = new File(act.getNoBackupFilesDir(), "mao").listFiles();       // o leitor de antes da 0.44, 17 MB que não servem mais
+        if (old != null) for (File f : old) if (f.getName().startsWith("motor.") || f.getName().startsWith("modelo.")) f.delete();
         web = new WebView(act) { @Override public boolean dispatchTouchEvent(MotionEvent e) { return how == Hand.FULL && super.dispatchTouchEvent(e); } };
         web.setBackgroundColor(0xff0b0a18);
         web.getSettings().setJavaScriptEnabled(true);
@@ -76,12 +80,12 @@ final class WebHand implements Hand.Wire {
             if (p.equals("/mao.html")) return give("text/html", asset("mao.html"));
             if (p.equals("/mao.css")) return give("text/css", asset("mao.css"));
             if (p.matches("/js/[a-z-]+\\.js")) return give("text/javascript", asset(p.substring(4)));
-            if (p.equals("/assets/mao/vision.mjs") || p.equals("/assets/mao/motor.js")) return give("text/javascript", asset(p.substring(12)));
+            if (p.matches("/assets/mao/olho(-rapido)?\\.wasm")) return give("application/wasm", asset(p.substring(12)));
             if (p.equals("/assets/mao/sinais.webp")) return give("image/webp", asset("sinais.webp"));
-            if (p.equals("/assets/mao/motor.wasm") || p.equals("/assets/mao/modelo.task")) {
+            if (p.equals("/assets/mao/mao.net") || p.equals("/assets/mao/fina.net")) {
                 String n = p.substring(12);
                 JSONObject o = new JSONObject(Library.text(asset("arquivos.json"))).getJSONObject(n);
-                return give(n.endsWith("wasm") ? "application/wasm" : "application/octet-stream", Nets.open(new File(act.getNoBackupFilesDir(), "mao"), "mao/" + n, o.getLong("size"), o.getString("sha")));
+                return give("application/octet-stream", Nets.open(new File(act.getNoBackupFilesDir(), "mao"), "mao/" + n, o.getLong("size"), o.getString("sha")));
             }
         } catch (IOException | JSONException e) { Log.w(TAG, "mão: " + e); }
         WebResourceResponse no = give("text/plain", new ByteArrayInputStream(new byte[0]));

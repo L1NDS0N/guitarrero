@@ -14,8 +14,15 @@ export function fixOf(offs) {
 }
 
 export class Air {
-  constructor(lag, fix = 0) { this.lag = lag; this.fix = fix; this.line = []; this.held = 0; }
-  put(t, held) { this.line.push([t - this.fix, held]); }
+  constructor(lag, fix = 0) { this.lag = lag; this.fix = fix; this.line = []; this.held = this.last = 0; }
+  /** Cada mão tem o seu ritmo: o aviso de uma pode chegar depois do de um instante mais novo da outra, e entra no lugar dele. */
+  put(t, held) {
+    const line = this.line, at = t - this.fix, diff = held ^ this.last;
+    let i = line.length;
+    while (i && line[i - 1][0] > at) line[--i][1] ^= diff;
+    line.splice(i, 0, [at, (i ? line[i - 1][1] : this.held) ^ diff]);
+    this.last = held;
+  }
   /** now: o mesmo relógio de put. Como Input.read: pistas seguradas e as apertadas agora. */
   read(now) {
     let down = 0;

@@ -12,7 +12,7 @@ if [ ! -f "$J" ]; then
   echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet
   mv "$J.new" "$J"
 fi
-python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma', 'retratos', 'hud', 'vida', 'luas', 'opcoes')]"      # o Java2D não lê WebP
+python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma', 'retratos', 'hud', 'vida', 'luas', 'bateria', 'opcoes', 'feira')]"      # o Java2D não lê WebP
 # Os testes tocam as músicas de tests/songs; a que vai no APK é conferida à parte (publicada)
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
@@ -129,7 +129,7 @@ for (const f of ['coco-do-lobisomem', 'baiao-do-quintal']) {
   fs.writeFileSync(`${process.argv[2]}/${f}.web`, JSON.stringify([r.beats, r.bars, r.notes, r.chords]));
 }
 JS
-# Tocar com a mão: beliscões que chegam atrasados e fora de compasso, e a partida que sai deles
+# Tocar com gestos: beliscões que chegam atrasados e fora de compasso, e a partida que sai deles
 node --input-type=module - >"$T/mao.json" <<'JS'
 import { Air } from './web/js/air.js';
 import { Play } from './web/js/game.js';
@@ -152,7 +152,7 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (const lanes of LANES)
   let held = 0, i = 0, news = [], when = 0;
   for (let t = 0; t < 45000; t += 10 + rnd() * 14) {
     const put = [];
-    for (; i < moves.length && moves[i][0] <= t; i++) { held = moves[i][2] ? held | moves[i][1] : held & ~moves[i][1]; when = Math.max(when, t + rnd() * (lag - fix > 30 ? lag - fix - 30 : 0)); news.push([when, moves[i][0] + fix, held]); }      // a câmera entrega depois, na ordem
+    for (; i < moves.length && moves[i][0] <= t; i++) { held = moves[i][2] ? held | moves[i][1] : held & ~moves[i][1]; when = Math.max(when, t + rnd() * (lag - fix > 30 ? lag - fix - 30 : 0)); news.push([when, moves[i][0] + fix - rnd() * 25, held]); }      // a câmera entrega depois, e cada mão no seu ritmo: nem sempre na ordem
     while (news.length && news[0][0] <= t) { const [, at, h] = news.shift(); put.push([at, h]); air.put(at, h); }
     const got = air.read(t), star = rnd() < 0.01 ? 1 : 0;
     p.step(t - lag, got.held, got.down, 0);
@@ -191,6 +191,7 @@ for (const f of fs.readdirSync('tests/songs/charts')) for (let diff = 0; diff < 
 if (missed < 50) throw new Error(`sinais perdidos: ${missed}`);
 console.log(JSON.stringify(out));
 JS
+node tests/olho_test.mjs
 node tests/android/mao_page.mjs "$B/assets/mao"
 node tests/edit_test.mjs "$T/edicao.json"
 node tests/tags_test.mjs "$T/etiquetas.json"
@@ -198,7 +199,9 @@ node tests/life_test.mjs "$T/vida.json"
 node tests/cup_test.mjs "$T/torneios.json"
 node tests/pals_test.mjs "$T/jogadores.json"
 node tests/moons_test.mjs "$T/luas.json"
+node tests/moves_test.mjs "$T/manobras.json"
 node tests/thumbs_test.mjs
+node tests/kit_test.mjs "$T/bateria.json"
 node tests/pace_test.mjs "$T/ritmo.json"
 node tests/acts_test.mjs "$T/turma.json"
 node tests/entrance_test.mjs "$T/largada.json"
@@ -208,12 +211,14 @@ node tests/clean_test.mjs "$T/limpeza.json"
 node tests/tilt_test.mjs "$T/gestos.json"
 node tests/scores_test.mjs "$T/marcas.json"
 node tests/pitch_test.mjs "$T/voz.json"
+node tests/sing_test.mjs "$T/canto.json"
 node tests/folk_test.mjs "$T/quintal.json"
 node tests/duo_test.mjs "$T/duo.json"
 node tests/tape_test.mjs "$T/plateia.json"
 node tests/options_test.mjs
 node tests/rival_test.mjs "$T/outra.json"
 node tests/memes_test.mjs "$T/memes.json"
+node tests/lens_test.mjs "$T/camera.json"
 node tests/lift_test.mjs "$T/faixa.json"
 node tests/drill_test.mjs "$T/treino.json"
 [ "${1:-}" = compila ] && exit 0
@@ -230,6 +235,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
 done
 # Muitos casos correm no relógio de verdade: todos de uma vez, a máquina engasga e eles estouram o tempo sem defeito nenhum
 bad=0; pids=(); most=$(($(nproc) * 2))
-for k in ${CASO:-treino licoes ritmo torneios jogadores opcoes memes plateia assistir outra quintal duo voz partes marcas faixa gestos limpeza editor faixas disco luas turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-treino licoes ritmo torneios jogadores opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa gestos limpeza editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

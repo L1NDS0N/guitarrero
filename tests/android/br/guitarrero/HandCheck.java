@@ -9,7 +9,7 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Tocar com a mão: a mesma conta da web, e as telas com uma página de mentira no lugar do WebView. */
+/** Tocar com gestos: a mesma conta da web, e as telas com uma página de mentira no lugar do WebView. */
 final class HandCheck {
     private static void must(boolean ok, String what) { Check.must(ok, what); }
 
@@ -195,9 +195,9 @@ final class HandCheck {
         p.page0.say("pronto");
         p.page0.say("aberta", "n", p.page0.last().getInt("n"), "ok", false, "why", "Não achei uma câmera neste aparelho.");
         for (int i = 0; i < 40; i++) { p.step(16); Thread.sleep(3); }
-        p.tap(vw / 2 + 110, 95 + 129);                       // Tocar sem a mão
+        p.tap(vw / 2 + 110, 95 + 129);                       // Tocar sem gestos
         final Check.Phone q = p;
-        p.until(() -> q.g.screen == Game.Screen.PLAY, 16, "tocar sem a mão");
+        p.until(() -> q.g.screen == Game.Screen.PLAY, 16, "tocar sem gestos");
         while (p.snd.pos < 500) p.step(16);
         p.g.touch(0, p.g.board.pads[0][0], p.g.board.pads[0][1], 0); p.step(16);
         must(p.g.rules.held == 1, "sem a mão, a tela volta a valer");
@@ -274,7 +274,7 @@ final class HandCheck {
         w.say("aberta", "n", w.last().getInt("n"), "ok", false, "why", "Não achei uma câmera neste aparelho.");
         for (int i = 0; i < 40; i++) { p.step(16); Thread.sleep(3); }
         p.tap(vw / 2 + 110, 95 + 129);
-        p.until(() -> q.g.screen == Game.Screen.PLAY, 16, "tocar sem a mão");
+        p.until(() -> q.g.screen == Game.Screen.PLAY, 16, "tocar sem gestos");
         must(p.g.rules.lanes == 5 && p.g.rules.late == Rules.WINDOW && p.g.board.letters == null && p.g.rules.notes.length > due.size(), "sem a mão, a música inteira em 5 cordas");
     }
 }

@@ -63,10 +63,12 @@ def main(out):
     faces = Image.open(WEB / "assets/retratos.webp").convert("RGBA")
     faces.resize((faces.width * 3 // 4, faces.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "retratos.webp", quality=74, alpha_quality=60, method=6)
     Image.open(WEB / "assets/luas.webp").resize((768, 192), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=80, alpha_quality=80, method=6)
+    Image.open(WEB / "assets/bateria.webp").resize((960, 768), Image.Resampling.LANCZOS).save(a / "bateria.webp", quality=80, alpha_quality=80, method=6)
     art = Image.open(WEB / "assets/opcoes.webp")
     art.resize((art.width * 3 // 4, art.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "opcoes.webp", quality=72, method=6)
     keeps = Image.open(WEB / "assets/vida.webp").convert("RGBA")
     keeps.resize((keeps.width * 3 // 4, keeps.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "vida.webp", quality=74, alpha_quality=70, method=6)
+    shutil.copy(WEB / "assets/feira.webp", a)      # a folha do segundo cenário, aberta só quando ele é o escolhido
     run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/cena.wasm", out / "gen/br/guitarrero/Cena.java", "br.guitarrero"])
     (out / "gen/br/guitarrero/Cena.bin").replace(a / "cena.bin")
     for f in ("GermaniaOne-Regular.ttf", "Sancreek-Regular.ttf"):
@@ -85,10 +87,10 @@ def main(out):
         shutil.copy(WEB / "js" / f"{f}.js", a / "ouvido")
     for f in ("motor.wasm", "rapido.wasm", "redes.json"):
         shutil.copy(WEB / "assets/ouvido" / f, a / "ouvido")
-    shutil.copytree(ROOT / "android/mao", a / "mao", dirs_exist_ok=True)       # página que lê a mão pela câmera; o motor e o modelo, 17 MB, o aplicativo baixa na primeira vez (Nets.java)
-    for f in ("camera", "hands", "air", "libras", "escola", "maos", "hand-worker"):
+    shutil.copytree(ROOT / "android/mao", a / "mao", dirs_exist_ok=True)       # página que lê a mão pela câmera; as redes o aplicativo baixa na primeira vez (Nets.java)
+    for f in ("camera", "hands", "air", "libras", "escola", "maos", "hand-worker", "olho"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "mao")
-    for f in ("vision.mjs", "motor.js", "sinais.webp", "arquivos.json", "LICENCA.txt"):
+    for f in ("olho.wasm", "olho-rapido.wasm", "sinais.webp", "arquivos.json", "LICENCA.txt"):
         shutil.copy(WEB / "assets/mao" / f, a / "mao")
     shutil.rmtree(a / "charts")                    # sobra de quando a lista era outra
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)

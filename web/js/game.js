@@ -2,6 +2,7 @@
 import { AIM, thumbs, glides, ties, source, sideOf, HAMMER, PULL } from './thumbs.js';
 import * as ev from './tape.js';
 import { orbit } from './moons.js';
+import { pieces, hands } from './kit.js';
 export const WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048;
 const PLUCK = 1, LIMP = 2, SNAP = 3, BIG = 30;                // cordas (strings.js); sequência que arrebenta a corda ao acabar
 /** Seguidas para cada dobra: 10, 30, 70, 150, 310... Cada uma pede o dobro da anterior, sem teto. */
@@ -32,11 +33,13 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const starsOf = p => (p >= 95 ? 5 : p >= 85 ? 4 : p >= 70 ? 3 : p >= 50 ? 2 : 1);
 
 export class Play {
-  constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, late = WINDOW, on = () => {} } = {}) {
-    const m = masks(chart.notes[diff], lanes);
+  constructor(chart, diff, lanes, { auto = false, mode = null, touch = null, late = WINDOW, kit = false, on = () => {} } = {}) {
+    const m = kit ? pieces(chart.notes, diff) : masks(chart.notes[diff], lanes);      // kit: esteira de bateria (kit.js), com lanes 5
     this.notes = chart.notes[diff].map((n, i) => ({ i, ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
+    this.kit = kit;
+    if (kit) { for (const n of this.notes) n.sus = 0; if (touch) hands(this.notes); touch = null; }      // bateria não tem nota longa, seta, lua, slide nem ligada
     const moves = chart.moves ?? null;                      // o que a mão do guitarrista faz, ou null nas notas de antes
-    if (touch) thumbs(this.notes, lanes, diff, { ...touch, moves });        // touch: { split, easy, flat, pins, moons, slide, tie, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
+    if (touch) thumbs(this.notes, lanes, diff, { ...touch, moves });        // touch: { split, easy, flat, pins, moons, slide, tie, air }, só para quem toca na tela ou, com air, com gestos na frente da câmera
     if (touch?.air) for (const n of this.notes) { delete n.pull; delete n.soft; }      // no ar não se arrasta: cada mão belisca um dedo e pronto
     if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes, moves);
     this.stick = this.bare = false;                          // sala com setas: stick, aponta com o manche; bare, teclado e MIDI, em que a seta não pede nada
@@ -141,6 +144,8 @@ export class Play {
     if (bad || now - n.at > (this.stick ? AIM : DRAG)) { this.armed = null; this.swiped.fill(0); if (!n.soft) this.#slip(n); }
   }
   #soft(n) { this.tape?.add(this.now, ev.SOFT, n.i); if (this.diff < 2) this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 16); this.#fly(n, true); }      // no Difícil e no Expert é só enfeite, para o ranking não dar vantagem a quem toca na tela
+  /** Manobra do manche na nota n (tricks.js): só enche um pouco a garrafa. O teto do placar no servidor já supõe a garrafa sempre acesa, por isso o ranking é o mesmo. */
+  trick(n) { this.tape?.add(this.now, ev.SOFT, n.i); if (this.mode !== 'duelo') this.sp = Math.min(SP_MAX, this.sp + SP_MAX / 16); this.spFlash = 500; }
   /** Valeu só agora, no fim do gesto: a nota longa conta desde o aperto. */
   #late(n) { this.#hit(n); if (n.sus) this.frac += Math.max(0, Math.min(this.now, n.ms + n.sus) - n.at) * 50 * this.mult; }
   /** Na mão. Slide: chega quem arrasta até o vizinho com o mesmo dedo. Hammer-on: a primeira segurada até perto da segunda, que se bate. Pull-off: solta só a primeira, na hora da segunda. Quem solta antes perde a segunda, na hora dela. */
@@ -304,7 +309,7 @@ export class Play {
     if (kind === ev.HIT && open) { if (n.moon || n.pull && !n.soft) { n.at = n.ms; this.#late(n); } else this.#hit(n); }      // o aperto não vem: a marca de placar acerta o que faltar
     else if (kind === ev.MISS && open) this.#miss(n);
     else if (kind === ev.SLIP && open && (n.pull || n.moon || n.from)) this.#slip(n);
-    else if (kind === ev.SOFT && n?.pull) this.#soft(n);
+    else if (kind === ev.SOFT && n) { if (n.pull) this.#soft(n); else this.trick(n); }
     else if (kind === ev.LET && lane && this.hold[v]) { this.#let(v); Object.assign(this.cord[v], { kind: PLUCK, t: this.now }); }
     else if (kind === ev.STRAY && lane) this.#stray(v);
     else if (kind === ev.STAR) this.#light();

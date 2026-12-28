@@ -106,14 +106,14 @@ versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam
 Os ajustes ficam em **Opções**, no menu ou na pausa, por assunto: Jogo, Tela, Som, Salas, Controle e Aparelho. Um toque no valor já muda; no nome, aparece o que ele faz.
 
 **Direto nos pinos:** o jogo abre deitado. Quem liga "Tela em pé", em **Opções**, joga com o celular em pé e sem botões: a esteira enche a tela, e o dedo aperta o próprio pino. Deitado, a opção
-"Tocar nos pinos" faz o mesmo. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
+"Tocar nos pinos" leva a esteira de uma beira da tela à outra, com os pinos ao alcance dos polegares. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
 Na web é igual, com o celular em pé na mão.
 
-### Tocar com a mão
-Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções > Controle**, escolha **Tocar com a mão** e ligue a câmera.
+### Tocar com gestos
+Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções > Controle**, escolha **Tocar com gestos** e ligue a câmera.
 Encoste o polegar num dedo. Do meio da esteira para fora, o indicador, o médio e o anelar da mão esquerda tocam amarelo, vermelho e verde; os da direita, azul, laranja e, com seis cordas, roxo.
-Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. A mão é lida no próprio aparelho, pelo
-[MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixado na primeira vez (17 MB): a imagem não é gravada nem enviada.
+Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. As mãos são lidas ao mesmo tempo, no próprio aparelho, com as redes do
+[MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixadas na primeira vez (4 MB, e mais 5,5 MB em Libras): a imagem não é gravada nem enviada. No canto da imagem aparece quantas vezes por segundo o seu aparelho lê cada mão.
 
 Na aba **Libras**, seis letras do alfabeto manual (V, E, A, U, L e O) são as seis cores. A escolinha ensina uma de cada vez, e a música só pede as que a pessoa já sabe. Quem usa Libras revisou os sinais. Fontes e limites em [docs/libras.md](docs/libras.md).
 
@@ -277,7 +277,7 @@ No Difícil e no Expert a seta aponta para **o meio, para cima, para fora ou par
 **Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas de arrastar**, desligado, traz setas de vez em
 quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
 
-Nesses dois níveis chegam também, com os polegares, a **meia-lua** e a **lua cheia**, no máximo uma por frase: aperte a nota e, sem soltar, passe o dedo em volta do botão, meia volta ou a volta inteira, para qualquer lado. Sem a volta, a nota se perde.
+Nesses dois níveis chegam também, com os polegares, a **meia-lua** e a **lua cheia**, no máximo uma por frase, e as duas primeiras são sempre meias: aperte a nota e, sem soltar, passe o dedo em volta do botão, meia volta ou a volta inteira, para qualquer lado. Sem a volta, a nota se perde.
 
 Com um controle de **manche**, na web e no Android, chegam também a **meia-lua** e a **lua cheia**, uma no fim de cada frase: toque a nota e gire o manche meia volta ou a volta inteira, para qualquer lado.
 Valem o mesmo que as outras notas, com um brilho a mais; no manche, quem não gira só perde o brilho.

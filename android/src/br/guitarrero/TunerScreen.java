@@ -32,8 +32,9 @@ final class TunerScreen {
     TunerScreen(Game g, Art a, Mic mic) { this.g = g; this.a = a; this.mic = mic; }
 
     String said() { return said; }                          // para o teste
-    void open() { said = ""; trail.clear(); lookAt = 0; g.snd.ambience(false); g.go(Game.Screen.TUNER); }      // a fogueira do menu entraria no microfone
-    void back() { shut(); g.snd.ambience(true); g.go(Game.Screen.OPTIONS); }
+    private Game.Screen from = Game.Screen.OPTIONS;         // aonde se volta: Opções, ou a ficha de quem vai cantar
+    void open(Game.Screen back) { from = back; said = ""; trail.clear(); lookAt = 0; g.snd.ambience(false); g.go(Game.Screen.TUNER); }      // a fogueira do menu entraria no microfone
+    void back() { shut(); g.snd.ambience(true); g.go(from); }
     /** Fecha o microfone já: ao sair, com o jogo fora da tela ou quando outra tela toma o lugar. */
     synchronized void shut() {
         if (!on && !sounding) return;

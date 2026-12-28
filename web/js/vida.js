@@ -109,10 +109,10 @@ export class Vida {
     this.#save(); this.changed?.();
     return this.#gains({ got, met: [], made });
   }
-  /** Preenche a tela de fim: quem tocou, em who; barras, em more; novidades, em gains. */
+  /** Preenche a tela de fim: quem tocou, em who; barras, em more; novidades, em gains. lanes 0: cantou, sem cores nem dedo adiantado. */
   drawEnd({ who, more, gains }, { sum, news }, lanes) {
     who.replaceChildren(this.face(46), el('strong', '', this.name));
-    more.replaceChildren(this.#colors(sum.lane, lanes), ...sum.hits ? [this.#timing(sum)] : [], ...sum.seen ? [this.#stretch(sum)] : []);
+    more.replaceChildren(...lanes ? [this.#colors(sum.lane, lanes)] : [], ...lanes && sum.hits ? [this.#timing(sum)] : [], ...sum.seen ? [this.#stretch(sum)] : []);
     gains.replaceChildren(...this.#gains(news));
   }
   #gains(news) {                                           // três linhas; o resto está na página

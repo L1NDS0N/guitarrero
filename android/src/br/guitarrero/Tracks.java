@@ -164,18 +164,35 @@ final class Tracks {
         ed.told = "Procurando a letra...";
         final double seconds = (ed.song.length - Studio.LEAD) / 1000.0;
         Thread t = new Thread(() -> {
-            String l;
-            try { l = Lyrics.fetch(s, seconds); } catch (Exception e) { l = null; g.host.log("ERRO letra " + e); }
-            final String text = l;
+            List<Lyrics.Found> l;
+            try { l = Lyrics.search(s, seconds); } catch (Exception e) { l = null; g.host.log("ERRO letra " + e); }
+            final List<Lyrics.Found> got = l;
             ed.later(() -> {
-                if (ed.desk != d) return;                    // saiu do editor enquanto isso
-                if (text == null) ed.told = "Não consegui procurar. Confira a internet.";
-                else if (text.isEmpty()) ed.told = "Não achei letra com os tempos para esta música.";
-                else bring(text);
+                if (ed.desk != d || ed.dialog()) return;     // saiu do editor, ou foi fazer outra coisa, enquanto isso
+                if (got == null) { ed.told = "Não consegui procurar. Confira a internet."; return; }
+                if (got.isEmpty()) { ed.told = "Não achei letra para esta música."; return; }
+                ed.told = "";
+                String[] names = new String[got.size()];
+                Runnable[] go = new Runnable[names.length];
+                for (int i = 0; i < names.length; i++) {
+                    final Lyrics.Found x = got.get(i);
+                    names[i] = g.a.fit((x.synced ? "Com os tempos, " : "Só o texto, ") + Lyrics.apart(x.off) + ": " + x.first, 14.5f, 500);
+                    go[i] = () -> hear(x);
+                }
+                ed.ask("Letras achadas", "A escolhida toca um trecho, para conferir.", 0, 1, names, go);
             });
         }, "letra");
         t.setDaemon(true);
         t.start();
+    }
+    // Põe a letra e toca a partir de pouco antes do primeiro verso, para se ver se ela cai no lugar
+    private void hear(Lyrics.Found x) {
+        final Edit was = ed.desk.doc;
+        bring(x.text);
+        if (!x.synced || ed.desk.doc == was) return;
+        ed.at = ed.desk.doc.tick(Math.max(0, ed.desk.doc.lyrics.get(0).start - 1500));
+        ed.play();
+        ed.told = "Está no lugar? Se não, Desfazer e escolha outra.";
     }
     private void bring(String text) {
         int[] n = {0};

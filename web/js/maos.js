@@ -1,6 +1,6 @@
-// "Tocar com a mão": ligar a câmera, experimentar os dedos, acertar o tempo; e, na partida, o quadrinho com a mão da pessoa.
+// "Tocar com gestos": ligar a câmera, experimentar os dedos, acertar o tempo; e, na partida, o quadrinho com a mão da pessoa.
 // Na web mora numa janela; no Android, na página do WebView (android/mao/), com as mesmas telas.
-import { Camera, why, able, MB } from './camera.js';
+import { Camera, why, able, mb } from './camera.js';
 import { Hands, laneOf } from './hands.js';
 import { Air, lagOf, fixOf } from './air.js';
 import { Signs, SIGNS } from './libras.js';
@@ -9,12 +9,26 @@ const SHEET = new URL('../assets/mao/sinais.webp', import.meta.url);     // V E 
 export const COLORS = ['#3fbf4b', '#e2392c', '#f2c12e', '#3c82e6', '#f0832a', '#9a55d0'];       // as cores das pistas
 const FINGER = ['indicador', 'médio', 'anelar'], NAME = ['verde', 'vermelho', 'amarelo', 'azul', 'laranja', 'roxo'];
 const BONES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
-const SAMPLES = 40, PATIENCE = 2500;                         // imagens que bastam para medir o atraso da câmera, e quanto esperar por elas, em ms
+const SAMPLES = 60, PATIENCE = 2500;                         // imagens que bastam para medir o atraso da câmera, e quanto esperar por elas, em ms
 const BEAT = 600, BEATS = 12, SKIP = 3;                      // acertar o tempo: as primeiras batidas são só para pegar o passo
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; if (tag === 'button') e.type = 'button'; return e; };
 
 const hue = (l, lanes) => COLORS[lanes === 2 ? l * 3 : l];     // com duas cordas, verde e azul
 
+/** O desenho desliza até a última leitura em vez de saltar: a tela anda a 60 quadros, e a leitura, conforme o aparelho. */
+function glide(s, now) {
+  if (!s.points) return (s.drawn = null);
+  const k = s.drawn ? 1 - Math.exp((s.drew - now) / 22) : 1;
+  s.drawn = s.points.map((p, i) => p.map((v, j) => (s.drawn ? s.drawn[i][j] + (v - s.drawn[i][j]) * k : v)));
+  s.drew = now;
+  return s.drawn;
+}
+/** Recado pequeno no canto de baixo da imagem, encostado à direita: a velocidade neste aparelho. */
+function note(c, lines, x, y, px) {
+  c.save(); c.font = `600 ${px}px sans-serif`; c.textAlign = 'right'; c.lineWidth = px / 4; c.lineJoin = 'round'; c.strokeStyle = '#0b0a18'; c.fillStyle = '#ffe9c0';
+  lines.forEach((s, i) => { const at = y - (lines.length - 1 - i) * px * 1.25; c.strokeText(s, x, at); c.fillText(s, x, at); });
+  c.restore();
+}
 /** A mão da pessoa, como no espelho: imagem apagada, dedos em linha e a ponta de cada dedo na cor da pista. */
 export function drawHands(c, w, h, camera, hands, dim = 0.55, signs = false) {
   const v = camera.video;
@@ -25,8 +39,9 @@ export function drawHands(c, w, h, camera, hands, dim = 0.55, signs = false) {
   c.fillStyle = `rgba(11,10,24,${1 - dim})`; c.fillRect(0, 0, w, h);
   c.strokeStyle = 'rgba(255,233,192,.35)'; c.lineWidth = 1; c.setLineDash([4, 6]); c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.stroke(); c.setLineDash([]);
   hands.side.forEach((s, side) => {
-    if (!s.points) return;
-    const at = i => [x0 + s.points[i][0] * vw, y0 + s.points[i][1] * vh], r = Math.max(3, h / 42);
+    const p = glide(s, performance.now());
+    if (!p) return;
+    const at = i => [x0 + p[i][0] * vw, y0 + p[i][1] * vh], r = Math.max(3, h / 42);
     c.strokeStyle = 'rgba(255,233,192,.85)'; c.lineWidth = r * 0.5; c.lineJoin = c.lineCap = 'round';
     for (const b of BONES) { c.beginPath(); b.forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](...at(i))); c.stroke(); }
     const dot = (i, color, big) => { c.beginPath(); c.arc(...at(i), r * big, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#140a0c'; c.lineWidth = r * 0.3; c.stroke(); };
@@ -68,7 +83,7 @@ export class Maos {
     this.name = name;
     const on = name === 'ligada';
     for (const [e, show] of [[this.view, on], [this.pins, on && !this.signs], [this.school.box, on && this.signs], [this.bar, name === 'abrindo'], [this.go, name === 'fora'], [this.tempo, on && !this.signs], [this.off, on], [this.done, on], [this.exit, !on]]) e.hidden = !show;
-    this.say.textContent = text ?? (on ? '' : name === 'abrindo' ? 'Abrindo a câmera...' : `Na primeira vez, baixa cerca de ${MB} MB.`);
+    this.say.textContent = text ?? (on ? '' : name === 'abrindo' ? 'Abrindo a câmera...' : `Na primeira vez, baixa cerca de ${mb(this.signs)} MB.`);
   }
   open(lanes) {
     this.set(this.asked = lanes);
@@ -87,6 +102,7 @@ export class Maos {
   }
   set(lanes) {
     if (this.hands instanceof Signs !== this.signs) this.hands = this.signs ? new Signs() : new Hands();
+    this.camera.tune(this.signs);
     this.lanes = this.hands.lanes = this.signs ? SIGNS.length : lanes; this.hands.reset(); this.was = 0;
   }
 
@@ -95,7 +111,7 @@ export class Maos {
     if (this.live) return true;
     this.bar.removeAttribute('value');
     this.#screen('abrindo');
-    try { await this.camera.open(v => { this.bar.value = v; this.say.textContent = v < 1 ? 'Baixando o leitor de mãos...' : 'Preparando o leitor de mãos...'; }); } catch (e) {
+    try { await this.camera.open(v => { this.bar.value = v; this.say.textContent = v < 1 ? 'Baixando o leitor de mãos...' : 'Preparando o leitor de mãos...'; }, this.signs); } catch (e) {
       if (e.code !== 'cancelada') this.#screen('fora', why(e.code));
       return false;
     }
@@ -106,7 +122,7 @@ export class Maos {
     return true;
   }
   stop() { this.close(); this.on.save(false, this.fix); }
-  /** Solta a câmera; a escolha de tocar com a mão continua valendo. */
+  /** Solta a câmera; a escolha de tocar com gestos continua valendo. */
   close() { this.camera.close(); this.hands.reset(); this.air = this.beats = this.waiting = null; this.#screen('fora'); }
   leave() { this.shown = false; this.beats = null; if (this.name === 'abrindo') { this.camera.close(); this.#screen('fora'); } this.on.close(); }
 
@@ -154,8 +170,12 @@ export class Maos {
     if (fix !== null) { this.fix = fix; this.on.save(true, fix); }
   }
 
-  /** O quadrinho da partida: a mão e, em Libras, o próximo sinal, como no espelho. */
+  /** O quadrinho da partida: a mão, quantas vezes por segundo ela é lida e, em Libras, o próximo sinal, como no espelho. */
   frame(c, w, h) {
+    this.#hand(c, w, h);
+    if (this.camera.rate) note(c, [`${Math.round(this.camera.rate)}/s`], w - h * 0.05, h * 0.95, h * 0.13);
+  }
+  #hand(c, w, h) {
     if (!this.signs) return drawHands(c, w, h, this.camera, this.hands, 0.75);
     this.sheet ??= Object.assign(new Image(), { src: SHEET.href });
     const side = this.sheet.complete && this.sheet.naturalWidth ? h : 0, shows = [0, 1, 2, 3, 4, 5].filter(l => this.next >> l & 1);
@@ -174,15 +194,20 @@ export class Maos {
     const step = () => {
       this.painting = false;
       if (!this.shown || !this.live) return;
-      const now = performance.now(), n = this.hands.side.filter(s => s.points).length;
+      const now = performance.now(), cam = this.camera, n = this.hands.side.filter(s => s.points).length;
       drawHands(this.view.getContext('2d'), 640, 360, this.camera, this.hands, 0.55, this.signs);
+      if (now > (this.told ?? 0)) {                         // a velocidade neste aparelho, em palavras; duas vezes por segundo, para dar tempo de ler
+        this.told = now + 500;
+        this.pace = [cam.fps > 1 && `câmera: ${Math.round(cam.fps)} imagens por segundo`, cam.rate > 1 && `leitura: ${Math.round(cam.rate)} por segundo, ${cam.cost} ms cada`].filter(Boolean);
+      }
+      note(this.view.getContext('2d'), this.pace, 630, 348, 23);
       if (this.signs) { this.say.textContent = this.school.step(now, this.hands.held, n); this.painting = true; return requestAnimationFrame(step); }
       const hot = this.beats?.some(b => now >= b && now < b + 120);
       this.view.classList.toggle('batida', !!hot);
       [...this.pins.children].forEach((p, l) => p.classList.toggle('aceso', !!(this.hands.held >> l & 1)));
       if (!this.beats) {
-        const slow = this.camera.ages.length > 40 && this.camera.rate < 14;
-        this.say.textContent = this.note?.[0] > now ? this.note[1] : slow ? 'A câmera está lenta. Mais luz ajuda.' : n === 2 ? `Tudo pronto. Atraso da câmera: ${lagOf(this.camera.ages, this.fix)} ms, já descontado.` : n ? 'Mostre também a outra mão.' : 'Mostre as duas mãos para a câmera.';
+        const slow = n && cam.ages.length > 40 && cam.fps < 20;
+        this.say.textContent = this.note?.[0] > now ? this.note[1] : slow ? 'A câmera está lenta. Mais luz no ambiente ajuda.' : n === 2 ? `Tudo pronto. Atraso da câmera: ${lagOf(this.camera.ages, this.fix)} ms, já descontado.` : n ? 'Mostre também a outra mão.' : 'Mostre as duas mãos para a câmera.';
       }
       this.painting = true;
       requestAnimationFrame(step);

@@ -5,33 +5,40 @@ import { drawWood, RAIL, duet } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
 import { aim, fire } from './ember.js';
-import { drawStage, drawNames, medals, props, ready, resetHud, INK as COLOR, PICK, DALE_X, DALE_Y } from './hud.js';
+import { drawStage, drawNames, medals, setWide, props, ready, resetHud, INK as COLOR, PICK, DALE_X, DALE_Y } from './hud.js';
 import { APPROACH, SP, HOPO } from './game.js';
 import { moonNote, drawMoons } from './moonview.js';
+import { moveNote, moveTail, drawMoves } from './moveview.js';
 import { words } from './rival.js';
+import * as kit from './kitview.js';
 
 const DEPTH = 3.2;
 let HY = 85, SY = 300, FAR = SY - HY;                       // horizonte, linha dos alvos e a distância entre os dois
-// Largura da pista na linha dos alvos: a de sempre, tocando nos pinos e com a tela em pé
-const LANE_W = [{ 2: 88, 3: 76, 4: 66, 5: 60, 6: 55 }, { 2: 130, 3: 112, 4: 100, 5: 88, 6: 76 }, { 2: 130, 3: 120, 4: 100, 5: 82, 6: 68 }];
+// Largura da pista na linha dos alvos: a de sempre e com a tela em pé. Tocando nos pinos, deitado, a esteira vai de uma beira da tela à outra
+const LANE_W = [{ 2: 88, 3: 76, 4: 66, 5: 60, 6: 55 }, { 2: 130, 3: 120, 4: 100, 5: 82, 6: 68 }], BIG = 124;      // o pino não cresce mais do que BIG, por mais larga que seja a pista
 /** O dedo aperta o próprio pino, numa esteira que toma a tela: em pé, sempre; deitado, se a pessoa quis. */
 export const pins = () => shown.pins || standing();
-const laneW = n => LANE_W[tall() ? 2 : shown.pins ? 1 : 0][n];
+const wide = () => shown.pins && !tall() && !shown.kit;     // na bateria, de cada lado da esteira sobra o bumbo, para qualquer polegar
+const laneW = n => wide() ? (W + 2 * side()) / n : shown.kit && shown.pins && !tall() ? 100 : LANE_W[+tall()][n];
 /** Põe a esteira na tela de agora; a cada quadro, depois de fit (art.js). Medidas iguais às de Board.java. */
-export function place() { HY = tall() ? 118 : 85; SY = tall() ? H - 158 : 300; FAR = SY - HY; }
+export function place() { setWide(wide()); HY = tall() ? 118 : 85; SY = tall() ? H - 158 : 300; FAR = SY - HY; }
 // O que a pessoa liga e desliga na tela Opções
-export const shown = { bar: true, chords: true, tint: true, strings: true, pins: false, still: false };       // still: menos movimento ou aparelho fraco, sem faísca nem fumaça
+export const shown = { bar: true, chords: true, tint: true, strings: true, pins: false, kit: false, still: false };       // still: menos movimento ou aparelho fraco, sem faísca nem fumaça
 let chords = [];
 export const setChords = l => { chords = l ?? []; };
 let moons = null;                                            // luas do manche, só desta partida (moons.js)
 export const setMoons = m => { moons = m; };
+let moves = null;                                            // manobras do manche, só desta partida (tricks.js)
+export const setMoves = m => { moves = m; };
 const hasChords = () => shown.chords && chords.length > 0;
-let msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0;
+let msg = { text: '', t: -9999 }, scroll = 0, lastNow = 0, tail = 0;                        // tail: a nota mais antiga que ainda pode estar passando
 let dx = 0;                                                  // quanto a esteira chega para o lado, com a da outra pessoa junto (rival.js)
 export const shift = v => { dx = v; };
 /** Meia largura da esteira na linha dos alvos, com os trilhos. */
 export const span = n => laneW(n) * n / 2 + RAIL[0];
 
+let down = 0;                                                // cantando, os versos descem para junto das faixas (canto.js)
+export const low = v => { down = v; };
 export const say = (text, t) => { msg = { text, t, lines: null }; };          // frase comprida fica mais tempo
 export const saying = () => msg.text;
 
@@ -44,8 +51,8 @@ function drawLyrics(c, now, x, room) {                               // verso at
   while (lyrI < lyrics.length && now >= lyrics[lyrI][1]) lyrI++;
   const up = tall(), cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
   const line = (s, y, size, color) => { c.font = `${size}px "Germania One"`; text(c, s, x, y, size * Math.min(1, room / c.measureText(s).width), color, 'center'); };
-  if (on) line(cur[2], up ? 196 : 43, 19, '#fff3cf');
-  if (next && next[0] - now < 6000) line(next[2], up ? 217 : 60, 15, '#b9aca0');
+  if (on) line(cur[2], up ? 196 : 43 + down, down ? 23 : 19, '#fff3cf');
+  if (next && next[0] - now < 6000) line(next[2], up ? 217 : 60 + down, 15, '#b9aca0');
 }
 
 function drawMsg(c, star) {
@@ -71,6 +78,11 @@ export function laneAt(x, y, n) {
   if (!pins()) { const l = Math.floor((x - W / 2 - dx) / laneW(n) + n / 2); return y > 150 && l >= -1 && l <= n ? Math.min(n - 1, Math.max(0, l)) : null; }
   const z = Math.max(1, FAR / (y + 30 - HY)), l = (x - W / 2 - dx) * z / laneW(n) + n / 2;      // no pino e embaixo dele, a pista é reta
   return y + 30 <= HY || z > NEAR || l < -0.6 || l > n + 0.6 ? null : Math.max(0, Math.min(n - 1, Math.floor(l)));
+}
+/** Bateria: em cima das pistas, a peça; embaixo delas e dos dois lados da esteira, o bumbo, ao alcance de qualquer polegar. */
+export function pieceAt(x, y) {
+  const z = !pins() ? 1 : y + 30 <= HY ? 9 : Math.max(1, FAR / (y + 30 - HY)), l = Math.floor((x - W / 2) * z / laneW(kit.COLS) + kit.COLS / 2);
+  return z > NEAR || y <= 150 ? null : y > SY + (tall() ? 44 : 22) || l < 0 || l >= kit.COLS ? 0 : l + 1;
 }
 /** O toque que solta o Star Power: na garrafa. Nos pinos, no cenário, lá no alto, ou na plaquinha perto do polegar; entre ele e os pinos, nada, para um dedo adiantado não o gastar. */
 export function starAt(x, y, p) {
@@ -156,12 +168,12 @@ function drawGlide(c, b, now, appr, X, zNear, zFar, cols, w, blue) {
   }
   const d = Math.max(on ? 1 : zNear, z(b.ms));               // o anel da chegada; com o slide na mão, ele espera na linha
   if (d <= zFar && b.st !== 1) {
-    const [x, y] = at(x1, d), r = w * 0.40 / d, ring = (q, width, color) => { c.strokeStyle = color; c.lineWidth = width / d; c.beginPath(); c.ellipse(x, y - 3 / d, r * q, r * q * 0.5, 0, 0, 2 * Math.PI); c.stroke(); };
+    const [x, y] = at(x1, d), r = Math.min(BIG, w) * 0.40 / d, ring = (q, width, color) => { c.strokeStyle = color; c.lineWidth = width / d; c.beginPath(); c.ellipse(x, y - 3 / d, r * q, r * q * 0.5, 0, 0, 2 * Math.PI); c.stroke(); };
     if (b.sus && d < zFar) ribbon(c, x1, d, Math.min(zFar, z(b.ms + b.sus)), cut ? '90,84,88' : cols[1], 0.9);
     c.globalAlpha = Math.min(1, (zFar - d) * 1.6) * (cut ? 0.35 : 1);
     ring(1, 9, 'rgba(16,8,10,.85)'); ring(1, 5.5, cut ? '#5a5458' : `rgb(${cols[1]})`); ring(1, 1.5, 'rgba(255,255,255,.8)');
   }
-  if (on) fire(c, W / 2 + (b.got ? x1 : x0 + (x1 - x0) * glideAt(a, b, now)), SY - 16, w * 0.8, now, { blue, still: shown.still, n: 5 });      // onde o dedo deve estar agora
+  if (on) fire(c, W / 2 + (b.got ? x1 : x0 + (x1 - x0) * glideAt(a, b, now)), SY - 16, Math.min(BIG, w) * 0.8, now, { blue, still: shown.still, n: 5 });      // onde o dedo deve estar agora
   c.globalAlpha = 1;
 }
 
@@ -174,7 +186,7 @@ function drawTie(c, b, now, appr, X, zNear, zFar, col, lw, blue) {
     ribbon(c, X(l), z0, z1, dim < 1 ? gray : col(l), al);
   }
   if (b.tie === PULL && z(b.ms) > zNear && z1 < zFar) {
-    const t = 0.05 * z1, r = lw * 0.44;
+    const t = 0.05 * z1, r = Math.min(BIG, lw) * 0.44;
     if (b.sus) ribbon(c, X(l1), z1, Math.min(zFar, z(b.ms + b.sus)), dim < 1 ? gray : col(l1), 0.9 * dim);
     trap(c, X(l0) - r - 2, X(l0) + r + 2, z1 - t * 0.6, z1 + t * 1.6, `rgba(16,8,10,${0.85 * dim})`); trap(c, X(l0) - r, X(l0) + r, z1, z1 + t, `rgba(${dim < 1 ? gray : col(l0)},${dim})`); trap(c, X(l0) - r, X(l0) + r, z1 + t * 0.3, z1 + t * 0.6, `rgba(255,255,255,${0.85 * dim})`);
   }
@@ -184,7 +196,7 @@ function drawTie(c, b, now, appr, X, zNear, zFar, col, lw, blue) {
     for (let i = 0; i < N; i += step) { c.beginPath(); c.moveTo(...p[i]); c.lineTo(...p[i + 1]); c.stroke(); }
   }
   c.lineCap = 'butt'; c.globalAlpha = 1;
-  if (on) for (const l of flat ? [l0, l1] : [l0]) fire(c, W / 2 + X(l), SY - 16, lw * 0.7, now + l * 200, { blue, still: shown.still, n: 4 });
+  if (on) for (const l of flat ? [l0, l1] : [l0]) fire(c, W / 2 + X(l), SY - 16, Math.min(BIG, lw) * 0.7, now + l * 200, { blue, still: shown.still, n: 4 });
 }
 
 /** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
@@ -192,7 +204,7 @@ export const ahead = (diff, speed) => APPROACH[diff] / speed;
 export function drawBoard(c, p, chart, now, speed) {
   const tint = shown.tint ? boardColor(chords, now) : null;
   const strings = shown.strings && detail < 3;              // no perfil Mínimo, paradas
-  const n = p.lanes, lw = laneW(n), half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
+  const n = p.kit ? kit.COLS : p.lanes, lw = laneW(n), pw = Math.min(BIG, lw), half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
   const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
   scroll += Math.max(0, now - lastNow) / appr * 443;
   lastNow = now;
@@ -215,7 +227,7 @@ export function drawBoard(c, p, chart, now, speed) {
   if (tint) trap(c, -half, half, zNear, zFar, `rgba(${tint},.08)`);
   if (p.missFlash) trap(c, -half, half, zNear, zFar, `rgba(255,30,10,${p.missFlash / 800})`);
   if (p.slipFlash) { const a = p.slipFlash / 420; trap(c, -half, half, zNear, zFar, `rgba(18,10,34,${a * 0.5})`); trap(c, -half, half, 0.98, 1.03, `rgba(176,140,226,${a * 0.8})`); }      // arrasto errado: a esteira apaga, em vez de ficar vermelha
-  for (let l = 0; l < n; l++) if (l === p.dead || !strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]), p.hold[l] ? p.bend : 0)) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
+  for (let l = 0; l < n && !p.kit; l++) if (l === p.dead || !strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]), p.hold[l] ? p.bend : 0)) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
   const rail = tint ? `rgb(${tint})` : p.spOn ? '#50c8ff' : '#e28c46';
   if (!deck) { trap(c, -half - 5, -half, zNear, zFar, rail); trap(c, half, half + 5, zNear, zFar, rail); }
   else for (const s of [-1, 1]) {                           // filete aceso na quina do trilho e, por fora, a queda da sombra
@@ -235,8 +247,15 @@ export function drawBoard(c, p, chart, now, speed) {
     trap(c, -half, half, z, z + t * 0.8, `rgba(255,222,160,${a * 0.85})`);
   }
 
+  if (p.kit) {
+    kit.drawKit(c, p, { now, appr, lw, zNear, zFar, zAt, yAt, pin, SY, COLOR, still: shown.still, trap: (...a) => trap(c, ...a) });
+    c.globalCompositeOperation = 'lighter';
+    p.flame.forEach((f, l) => { if (f && l) blaze(c, p, l, f, laneX(l - 1, n), lw, l, now); });
+    c.globalCompositeOperation = 'source-over'; c.translate(-dx, 0);
+    return;
+  }
   for (let l = 0; l < n; l++) {
-    const on = p.held >> l & 1, w = lw * PIN, x = laneX(l, n);
+    const on = p.held >> l & 1, w = pw * PIN, x = laneX(l, n);
     if (on && !p.hold[l]) trap(c, X(l) - lw * 0.44, X(l) + lw * 0.44, 1, 2.1, `rgba(${COLOR[pick[l]]},.22)`);
     pin(c, `${on ? 'TARGET_ON' : 'TARGET'}${pick[l]}`, x, SY, w);
   }
@@ -250,34 +269,43 @@ export function drawBoard(c, p, chart, now, speed) {
 
   let end = p.first;
   while (end < p.notes.length && zAt(D((p.notes[end].from ?? p.notes[end]).ms)) <= zFar) end++;
-  for (let i = end - 1; i >= p.first; i--) {                // de trás para a frente
+  tail = Math.min(tail, p.first);
+  while (tail < p.first && zAt(D(p.notes[tail].ms + p.notes[tail].sus)) < zNear) tail++;
+  for (let i = end - 1; i >= tail; i--) {                   // de trás para a frente
     const o = p.notes[i], z = zAt(D(o.ms)), dead = o.st === 2, a = Math.min(1, (zFar - z) * 1.6);
-    if (o.st === 1 || o.st === 3) continue;
+    if (o.sus && (o.st === 1 && !o.to || dead && i < p.first)) for (let l = 0; l < n; l++) if (o.mask >> l & 1 && (dead || o.end?.[l] < o.ms + o.sus)) {      // nota longa que escapou, inteira ou só o fim: segue apagada até acabar de passar
+      const ze = Math.min(zFar, zAt(D(o.ms + o.sus))), za = Math.max(zNear, z);
+      if (ze > za) ribbon(c, X(l), za, ze, '90,84,88', 0.9);
+      if (dead && z >= zNear) { c.globalAlpha = 0.35; pin(c, `GEM${pick[l]}`, W / 2 + X(l) / z, yAt(z), pw * PIN / z); c.globalAlpha = 1; }
+    }
+    if (o.st === 1 || o.st === 3 || i < p.first) continue;
     const own = l => p.spOn ? '90,210,255' : COLOR[pick[l]];
     if (o.tie && o.from.st !== 2) { drawTie(c, o, now, appr, X, zNear, zFar, own, lw, p.spOn); if (o.tie === PULL) continue; }
     if (o.from && !o.tie && o.from.st !== 2) { drawGlide(c, o, now, appr, X, zNear, zFar, [own(laneOf(o.from)), own(laneOf(o))], lw, p.spOn); continue; }
     if (z > zFar) continue;
+    const move = !dead && moves?.notes === p.notes && moves.of(o);
     for (let l = 0; l < n; l++) if (o.mask >> l & 1) {
       const col = dead ? '90,84,88' : p.spOn ? '90,210,255' : COLOR[pick[l]];
       if (o.sus && !(o.to && !dead)) {
         const ze = Math.min(zFar, zAt(D(o.ms + o.sus))), za = Math.max(zNear, z);
-        if (ze > za) ribbon(c, X(l), za, ze, col, 0.9);
+        if (ze > za) if (move) moveTail(c, at, move, l, X(l), z, zAt(D(o.ms + o.sus)), za, ze, col, 0.9); else ribbon(c, X(l), za, ze, col, 0.9);
       }
       if (z < zNear) continue;
-      const w = lw * PIN / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);
+      const w = pw * PIN / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);
       const tied = o.flags & HOPO || o.tie === HAMMER || o.to?.tie === PULL && o.to.mask >> l & 1;
       const id = p.spOn ? (tied ? 'HOPO_SP' : `GEM_SP${pick[l]}`) : (o.flags & SP ? 'STARGEM' : tied ? 'HOPO' : 'GEM') + pick[l];
       c.globalAlpha = dead ? 0.35 : a;
       if (o.flags & SP && !dead) fire(c, x, y - w * 0.05, w * 0.8, now + i * 300, { blue: true, still: shown.still, n: 0, a: 0.8 });      // enche a garrafa: já vem com a chama azul
       const moon = !dead && moons?.notes === p.notes && moons.of(o);
       if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a); else pin(c, id, x, y, w);
+      if (move) moveNote(c, move, l, x, y, w, now, p.spOn, shown.still);
       const dir = !dead && !p.bare && o.pull?.[sideOf(l, n)];
       if (dir) point(c, x, y - w * (dir === UP || dir === DOWN ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
       c.globalAlpha = 1;
     }
   }
   if (p.armed?.pull) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1 && p.armed.pull[sideOf(l, n)]) {       // na mão: arraste agora
-    const s = sideOf(l, n), dir = p.armed.pull[s], [vx, vy] = toward(dir, s), x = laneX(l, n), w = lw * PIN;
+    const s = sideOf(l, n), dir = p.armed.pull[s], [vx, vy] = toward(dir, s), x = laneX(l, n), w = pw * PIN;
     pin(c, p.spOn ? 'HOPO_SP' : `HOPO${pick[l]}`, x, SY - 5, w);
     fire(c, x, SY - 26, w * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });
     for (let j = 0; j < 3; j++) {                           // três setas em fila, correndo para onde o dedo deve ir
@@ -287,7 +315,7 @@ export function drawBoard(c, p, chart, now, speed) {
     }
     c.globalAlpha = 1;
   }
-  if (p.armed?.moon) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1) fire(c, laneX(l, n), SY - 26, lw * PIN * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });      // a lua na mão
+  if (p.armed?.moon) for (let l = 0; l < n; l++) if (p.armed.mask >> l & 1) fire(c, laneX(l, n), SY - 26, pw * PIN * 0.72, now, { blue: p.spOn, still: shown.still, n: 4 });      // a lua na mão
   if (p.susto) {                                            // o Lobisomem atravessa a esteira
     c.globalAlpha = Math.min(0.75, p.susto / 900);
     spr(c, `LOBO${(now / 160 | 0) & 1}`, W / 2 - 70 + Math.sin(now / 420) * 70, HY + 11, 140, 170);
@@ -306,28 +334,30 @@ export function drawBoard(c, p, chart, now, speed) {
   }
   c.globalCompositeOperation = 'lighter';
   c.globalCompositeOperation = 'source-over';
-  drawGone(c, p, n, pick, lw * PIN, now);
-  if (moons?.notes === p.notes) drawMoons(c, moons, now, o => [W / 2 + (sideOf(Math.log2(o.mask) | 0, n) ? 1 : -1) * Math.min(half + 52, W / 2 - 46), tall() ? HY + 150 : SY - 40], p.spOn);
+  drawGone(c, p, n, pick, pw * PIN, now);
+  if (moons?.notes === p.notes) drawMoons(c, moons, now, o => [W / 2 + (sideOf(Math.log2(o.mask) | 0, n) ? 1 : -1) * (wide() ? W / 2 + side() - 108 : Math.min(half + 52, W / 2 - 46)), tall() ? HY + 150 : wide() ? 214 : SY - 40], p.spOn);
+  if (moves?.notes === p.notes) drawMoves(c, moves, now, s => [W / 2 + s * (wide() ? W / 2 + side() - 108 : Math.min(half + 52, W / 2 - 46)), tall() ? HY + 200 : wide() ? 214 : SY - 40], p.spOn, shown.still);
   c.globalCompositeOperation = 'lighter';
-  p.flame.forEach((f, l) => {
-    if (!f) return;
-    const long = !!p.hold[l], age = 300 - f, k = long ? 0.8 : Math.min(1, f / 220), x = laneX(l, n), sfx = p.spOn ? '_SP' : pick[l] === 5 ? '_RX' : '', w = lw * (0.95 + 0.25 * k), h = w * 1.5 * (0.7 + 0.45 * k);
-    glow(c, x, SY - 6, lw * 0.95, COLOR[pick[l]], 0.55 * k);
-    c.globalAlpha = k;
-    spr(c, `FLAME${sfx}${(now / 42 + l * 3 | 0) & 7}`, x - w / 2, SY - h + 9, w, h);
-    if (!long) {                                            // a onda leva a gravura do pino, por cima do fogo, e some no fim
-      const q = 1 - (1 - age / 300) ** 2, r = lw * (0.5 + 0.9 * q);
-      c.globalAlpha = 1 - (age / 300) ** 3; spr(c, `WAVE${p.spOn ? '_SP' : ''}${pick[l]}`, x - r, SY - r / 2, r * 2, r);
-    }
-    for (let i = 0; i < (detail > 1 ? 3 : 7); i++) {        // brasas: cada uma com seu rumo, sempre o mesmo
-      const t = long ? (now / 520 + i * 0.37 + l * 0.2) % 1 : age / 300 * (0.8 + i % 3 * 0.1), a = i * 2.4 + l * 1.3, z = (1 - t) * (i % 2 ? 7 : 5) + 1.5;
-      c.globalAlpha = (1 - t) * 0.95;
-      spr(c, 'SPARK', x + Math.cos(a) * lw * (0.15 + 0.62 * t) - z / 2, SY - 10 - (26 + i * 9) * t + 22 * t * t - z / 2, z, z);
-    }
-    c.globalAlpha = 1;
-  });
+  p.flame.forEach((f, l) => { if (f) blaze(c, p, l, f, laneX(l, n), pw, pick[l], now); });
   c.globalCompositeOperation = 'source-over';
   c.translate(-dx, 0);
+}
+/** Acerto: labareda, onda de choque na madeira e brasas. l: a pista; ink: a cor. */
+function blaze(c, p, l, f, x, lw, ink, now) {
+  const long = !!p.hold[l], age = 300 - f, k = long ? 0.8 : Math.min(1, f / 220), sfx = p.spOn ? '_SP' : ink === 5 ? '_RX' : '', w = lw * (0.95 + 0.25 * k), h = w * 1.5 * (0.7 + 0.45 * k);
+  glow(c, x, SY - 6, lw * 0.95, COLOR[ink], 0.55 * k);
+  c.globalAlpha = k;
+  spr(c, `FLAME${sfx}${(now / 42 + l * 3 | 0) & 7}`, x - w / 2, SY - h + 9, w, h);
+  if (!long) {                                            // a onda leva a gravura do pino, por cima do fogo, e some no fim
+    const q = 1 - (1 - age / 300) ** 2, r = lw * (0.5 + 0.9 * q);
+    c.globalAlpha = 1 - (age / 300) ** 3; spr(c, `WAVE${p.spOn ? '_SP' : ''}${ink}`, x - r, SY - r / 2, r * 2, r);
+  }
+  for (let i = 0; i < (detail > 1 ? 3 : 7); i++) {        // brasas: cada uma com seu rumo, sempre o mesmo
+    const t = long ? (now / 520 + i * 0.37 + l * 0.2) % 1 : age / 300 * (0.8 + i % 3 * 0.1), a = i * 2.4 + l * 1.3, z = (1 - t) * (i % 2 ? 7 : 5) + 1.5;
+    c.globalAlpha = (1 - t) * 0.95;
+    spr(c, 'SPARK', x + Math.cos(a) * lw * (0.15 + 0.62 * t) - z / 2, SY - 10 - (26 + i * 9) * t + 22 * t * t - z / 2, z, z);
+  }
+  c.globalAlpha = 1;
 }
 
 export function text(c, s, x, y, size, color, align = 'left', font = 'Germania One') {
@@ -342,15 +372,16 @@ export function drawHud(c, p, now, len, keys, mate, stage) {
   props.step(now, p, stage.calm);
   drawStage(c, p, now, len, mate, shown.bar, stage, shown.still, pins());
   if (stage.duo && stage.fall > 0 && !tall()) drawNames(c, stage.duo, duet.tags(), stage.fall);
-  if (stage.words) drawTail(c, p, now, keys);
+  if (stage.words) drawTail(c, p, now, keys, mate);
 }
 
-function drawTail(c, p, now, keys) {
-  if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes) + dx, SY + 24, 15, '#ffe6b0', 'center', p.late ? 'Sancreek' : undefined));      // U e V, em Libras, são iguais na outra letra
-  const [m, few, x, room] = words(W / 2 + side() + dx, dx ? 68 : -1e9, W + 2 * side() - 145);      // de lado, sem encostar no medalhão do multiplicador
+function drawTail(c, p, now, keys, mate) {
+  if (p.kit) kit.drawNames(c, p, now, laneW(kit.COLS), keys, text, SY);
+  else if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes) + dx, SY + 24, 15, '#ffe6b0', 'center', p.late ? 'Sancreek' : undefined));      // U e V, em Libras, são iguais na outra letra
+  const [m, few, x, room] = words(W / 2 + side() + dx, wide() && mate && !mate.crowd ? 160 : dx ? 68 : -1e9, W + 2 * side() - 145);      // de lado, sem encostar no medalhão do multiplicador
   const up = tall(), five = hasChords();
   if (lyrics.length) drawLyrics(c, now, five && !up ? x - side() : W / 2 + dx, up ? 320 : five ? room : 400);
   if (five) medals(c, chords, now, up ? W / 2 - 26 : lyrics.length ? m - side() : W / 2 + dx, 47, few && !up && lyrics.length > 0);
   drawMsg(c, p.spOn);
 }
-export function resetView() { dx = 0; resetHud(); scroll = 0; lastNow = 0; msg.t = -9999; }
+export function resetView() { dx = down = 0; shown.kit = false; resetHud(); scroll = tail = 0; lastNow = 0; msg.t = -9999; }

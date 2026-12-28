@@ -90,7 +90,7 @@ jobs:
 
   web:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25                                     # as músicas tocam em tempo real: com os torneios, passa de 15
+    timeout-minutes: 40                                     # as músicas tocam em tempo real: com cantar, gravar e a Feira, passa de 20 em máquina ocupada
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

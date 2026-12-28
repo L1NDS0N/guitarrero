@@ -71,13 +71,16 @@ def song(item, cat, private=False):
         data["parts"] = {"baixo": {"notes": low}}
     if ch["chords"]:
         data["chords"] = ch["chords"]
+    tune = cpath.with_name("melody.json")
+    if tune.exists():
+        data["melody"] = [[ms + LEAD, sus, tall] for ms, sus, tall in json.loads(tune.read_text())]
     if cat == DEMO or private:                    # letra de terceiros não vai para o site: o jogo busca na hora
         lines, _ = lyrics_baker.find(audio, ch, artist, title, build_disc.seconds(audio), LEAD, folder=cpath.parent == audio[0].parent, net=private)
         if lines:
             data["lyrics"] = lines
     (SHARED / "charts" / f"{sid}.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
     return {"id": sid, "title": title, "artist": artist, "category": cat, "length_ms": length_ms(WEB / "songs" / f"{sid}.mp3"),
-            "notes": [len(d) for d in ch["diffs"][:4]], **({"parts": {"baixo": {"notes": [len(d) for d in low]}}} if all(low) else {}), "chart": f"charts/{sid}.json", "audio": f"songs/{sid}.mp3"}
+            "notes": [len(d) for d in ch["diffs"][:4]], **({"parts": {"baixo": {"notes": [len(d) for d in low]}}} if all(low) else {}), **({"melody": len(data["melody"])} if "melody" in data else {}), "chart": f"charts/{sid}.json", "audio": f"songs/{sid}.mp3"}
 
 
 def main():

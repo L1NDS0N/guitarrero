@@ -1,7 +1,7 @@
-// A mão na frente da câmera vira pistas. Entram os 21 pontos por mão do MediaPipe (camera.js); sai o que cada mão belisca.
+// A mão na frente da câmera vira pistas. Entram os 21 pontos por mão (camera.js); sai o que cada mão belisca.
 // Sem DOM e sem câmera: roda no Node, nos testes, e é o mesmo código no WebView do Android.
 export const PRESS = 0.33, FREE = 0.5;                       // distância das pontas pelo tamanho da mão: encostou, soltou. No meio, vale o que já estava
-const TIP = [8, 12, 16], LOST = 130, NEAR = 1000;            // indicador, médio e anelar; ms sem ver a mão até soltar; ms em que ainda se sabe de que lado ela estava
+const TIP = [8, 12, 16], LOST = 130;                         // indicador, médio e anelar; ms sem ver a mão até soltar
 const OPEN = 300, HIGH = 0.3;                                // as duas mãos abertas no alto da imagem por este tempo soltam o Star Power
 /** Pista de cada dedo (0 indicador, 1 médio, 2 anelar), do meio da esteira para fora; -1, o dedo não toca nada. */
 export const laneOf = (side, finger, lanes) => { const left = lanes + 1 >> 1, l = side ? left + finger : left - 1 - finger; return side ? (l < lanes ? l : -1) : l; };
@@ -13,19 +13,10 @@ export function gaps(p, wide) {
   return TIP.map(t => far(p, 4, t, wide) / size);
 }
 const open = (p, wide) => [8, 12, 16, 20].every(t => far(p, t, 0, wide) > far(p, t - 2, 0, wide) * 1.12) && Math.min(...gaps(p, wide)) > FREE;
-const middle = p => (p[0][0] + p[5][0] + p[17][0]) / 3;
 
 export class Hands {
   constructor(lanes = 5) { this.lanes = lanes; this.reset(); }
-  reset() { this.side = [0, 1].map(() => ({ x: 0, seen: -1e9, finger: -1, lane: -1, gap: null, t: 0, points: null })); this.now = [-1, -1]; this.up = this.held = 0; }
-
-  /** De quem é cada mão. Com as duas na imagem, a da esquerda é a esquerda; com uma, a que estava ali, ou a metade da tela. */
-  #who(t, all) {
-    if (all.length > 1) return [...all].sort((a, b) => middle(a) - middle(b)).slice(0, 2);
-    if (!all.length) return [];
-    const x = middle(all[0]), off = this.side.map(s => t - s.seen < NEAR ? Math.abs(s.x - x) : 1);
-    return (off[0] === off[1] ? x > 0.5 : off[1] < off[0]) ? [undefined, all[0]] : [all[0]];
-  }
+  reset() { this.side = [0, 1].map(() => ({ seen: -1e9, finger: -1, lane: -1, gap: null, t: 0, points: null })); this.now = [-1, -1]; this.up = this.held = 0; }
 
   /** O que a mão k está fazendo: a pista, ou -1, e desde quando, entre a imagem de antes e esta. Muda s. Signs (libras.js) troca só isto. */
   touch(s, k, p, t, wide) {
@@ -41,16 +32,17 @@ export class Hands {
     return [s.finger < 0 ? -1 : laneOf(k, s.finger, this.lanes), at];
   }
 
-  /** t: quando a imagem foi feita. all: mãos em pontos [x, y], já como no espelho. wide: largura da imagem pela altura.
+  /** t: quando a imagem foi feita. all[lado]: a mão em pontos [x, y], já como no espelho, null se não está ali, ou undefined sem notícia dela. wide: largura da imagem pela altura.
    *  Devolve as mudanças, [{ t, held }], com a hora em que cada uma aconteceu; e star. */
   see(t, all, wide) {
-    const out = [], who = this.#who(t, all);
+    const out = [];
     this.side.forEach((s, k) => {
-      const p = who[k];
-      s.points = p ?? null;
+      const p = all[k];
+      if (p === undefined) return;
+      s.points = p;
       if (!p && t - s.seen <= LOST) return;
       const [lane, at] = p ? this.touch(s, k, p, t, wide) : [-1, t];
-      if (!p) Object.assign(s, { finger: -1, gap: null }); else Object.assign(s, { x: middle(p), seen: t, t });
+      if (!p) Object.assign(s, { finger: -1, gap: null }); else Object.assign(s, { seen: t, t });
       if (lane !== s.lane) { out.push([at, k, lane]); s.lane = lane; }
     });
     const events = out.sort((a, b) => a[0] - b[0]).map(([at, k, lane]) => {

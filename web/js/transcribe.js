@@ -3,7 +3,7 @@
 import { harmony, changes } from './harmony.js';
 
 export const RATE = 22050;
-export const GEN = 6;                                     // número do gerador, igual em Transcriber.java: 1 ouve a banda toda junta (este arquivo), 2 separa os instrumentos antes (ear.js), 3 escreve igual o que se repete e segue o solo (riff.js), 4 marca os solos de guitarra e de voz (moments), 5 acha a volta do riff também com agudas por cima e respeita o fim trocado (#137), 6 marca slides, bends e ligadas (moves.js, #152). Mudou o mapa que sai, some 1, e o Estúdio oferece refazer
+export const GEN = 7;                                     // número do gerador, igual em Transcriber.java: 1 ouve a banda toda junta (este arquivo), 2 separa os instrumentos antes (ear.js), 3 escreve igual o que se repete e segue o solo (riff.js), 4 marca os solos de guitarra e de voz (moments), 5 acha a volta do riff também com agudas por cima e respeita o fim trocado (#137), 6 marca slides, bends e ligadas (moves.js, #152), 7 acompanha a força da música (power e fill) e o andamento que muda (#171). Mudou o mapa que sai, some 1, e o Estúdio oferece refazer
 export const RES = 192;                                     // partes de uma batida
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, LO = 5, HI = 120, BINS = HI - LO;
 const STILL = 0.27, HOLD = 2;                               // acorde parado: menos de 27% de som novo, por dois segundos
@@ -129,7 +129,9 @@ export function onsets(s) {
 
 /* ------------------------------------------------ andamento */
 
-export function findBeats(flux, check = p => p) {          // check: outra opinião sobre o período, em quadros
+export const findBeats = flux => follow(flux, period(flux));
+/** O tempo de uma batida, em quadros. */
+export function period(flux) {
   const n = flux.length, f = new Float64Array(n);
   let mean = 0;
   for (const x of flux) mean += x / n;
@@ -145,8 +147,10 @@ export function findBeats(flux, check = p => p) {          // check: outra opini
     const v = (ac(lag) + ac(lag * 2) / 2 + ac(lag * 4) / 4) * Math.exp(-0.5 * (Math.log2(lag / (FPS / 2)) / 0.7) ** 2);
     if (v > top) { top = v; period = lag; }
   }
-  if (FPS * 60 / period < 95) period /= 2;                  // balada ou meio tempo: a colcheia vira batida
-  period = check(period);
+  return FPS * 60 / period < 95 ? period / 2 : period;      // balada ou meio tempo: a colcheia vira batida
+}
+function follow(flux, period) {                             // as batidas, uma a uma, por cima dos ataques
+  const n = flux.length;
   const lo = Math.floor(period * 0.75), hi = Math.floor(period * 1.33), cost = [];
   for (let d = lo; d <= hi; d++) cost.push(-600 * Math.log(d / period) ** 2);
   const score = new Float64Array(n), back = new Int32Array(n).fill(-1);
@@ -165,7 +169,7 @@ export function findBeats(flux, check = p => p) {          // check: outra opini
   return refine(b.reverse());
 }
 
-function refine(b) {                                        // tira o tremor de um quadro sem perder a variação real
+export function refine(b) {                                        // tira o tremor de um quadro sem perder a variação real
   const k = 8;
   if (b.length < 2 * k + 1) return b;
   return b.map((_, i) => {

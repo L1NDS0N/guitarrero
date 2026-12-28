@@ -197,7 +197,7 @@ read -r assunto ajuste < <(awk -v w="$W" -v h="$H" 'BEGIN { s = w / 640 < h / 36
 toque 100 $Y; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 88; sleep 2; foto controle
 caiu 'configurar controle'
 
-# Tocar com a mão, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
+# Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
 if [ "$API" -ge 24 ]; then
   MARCA=.
   adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
@@ -211,7 +211,7 @@ if [ "$API" -ge 24 ]; then
     espera '^PLAY ' 40 && ok "mão: $(log | grep '^MAO partida' | tail -1)" || no "com a mão, a partida não começou"
     sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
   else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
-  caiu 'tocar com a mão'
+  caiu 'tocar com gestos'
 fi
 # Em pé, só para quem escolhe: o jogo abre deitado, e a opção vira a tela. Por último, num aparelho sem nada guardado
 MARCA=.

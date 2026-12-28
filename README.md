@@ -109,11 +109,11 @@ Os ajustes ficam em **Opções**, no menu ou na pausa, por assunto: Jogo, Tela, 
 "Tocar nos pinos" leva a esteira de uma beira da tela à outra, com os pinos ao alcance dos polegares. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
 Na web é igual, com o celular em pé na mão.
 
-### Tocar com a mão
-Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções > Controle**, escolha **Tocar com a mão** e ligue a câmera.
+### Tocar com gestos
+Na web e no Android (do 7 em diante), dá para tocar sem encostar em nada: na lista de músicas ou em **Opções > Controle**, escolha **Tocar com gestos** e ligue a câmera.
 Encoste o polegar num dedo. Do meio da esteira para fora, o indicador, o médio e o anelar da mão esquerda tocam amarelo, vermelho e verde; os da direita, azul, laranja e, com seis cordas, roxo.
-Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. A mão é lida no próprio aparelho, pelo
-[MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixado na primeira vez (17 MB): a imagem não é gravada nem enviada.
+Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. As mãos são lidas ao mesmo tempo, no próprio aparelho, com as redes do
+[MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixadas na primeira vez (4 MB, e mais 5,5 MB em Libras): a imagem não é gravada nem enviada. No canto da imagem aparece quantas vezes por segundo o seu aparelho lê cada mão.
 
 Na aba **Libras**, seis letras do alfabeto manual (V, E, A, U, L e O) são as seis cores. A escolinha ensina uma de cada vez, e a música só pede as que a pessoa já sabe. Quem usa Libras revisou os sinais. Fontes e limites em [docs/libras.md](docs/libras.md).
 

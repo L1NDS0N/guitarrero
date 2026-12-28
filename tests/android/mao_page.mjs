@@ -12,7 +12,7 @@ globalThis.fetch = async url => {
   if (String(url).startsWith('blob:')) return real(url);
   const n = path.basename(String(url)), f = [path.join(APK, n), path.join(WEB, n)].find(f => fs.existsSync(f));
   asked.push(n);
-  must(f && (f.startsWith(APK) || ['motor.wasm', 'modelo.task'].includes(n)), `${n} não está no APK`);
+  must(f && (f.startsWith(APK) || ['mao.net', 'fina.net'].includes(n)), `${n} não está no APK`);
   return new Response(fs.readFileSync(f), { headers: { 'Content-Type': /js$/.test(n) ? 'text/javascript' : 'application/octet-stream' } });
 };
 class El {
@@ -41,10 +41,11 @@ let pinch = false, vee = false, engine = null;
 const hand = x => { const p = Array.from({ length: 21 }, () => [x, 0.5]); p[0] = [x, 0.9]; p[5] = [x - 0.05, 0.6]; p[9] = [x, 0.58]; p[17] = [x + 0.08, 0.65]; p[8] = [x - 0.06, 0.4]; p[12] = [x, 0.35]; p[16] = [x + 0.05, 0.4]; p[4] = pinch && x < 0.5 ? [x - 0.06, 0.42] : [x - 0.2, 0.7]; return p; };
 globalThis.Worker = class {
   constructor(url) { must(String(url).startsWith('blob:'), 'o trabalhador tem de vir pronto da página'); }
-  async postMessage({ files, t }) {
-    if (!files) return setTimeout(() => this.onmessage?.({ data: { t, hands: vee ? [LETTER] : [hand(0.3), hand(0.7)] } }), 4);
-    must([files.bundle, files.loader, files.wasm].every(u => u.startsWith('blob:')), `endereço que o trabalhador não alcança: ${files.wasm}`);
-    engine = [(await (await real(files.wasm)).arrayBuffer()).byteLength, files.model.byteLength];
+  async postMessage({ module, side, eye, net, t }) {
+    if (!module) return t && setTimeout(() => this.onmessage?.({ data: { t, ms: 4, hand: vee ? this.side ? null : LETTER : hand(this.side ? 0.7 : 0.3) } }), 4);
+    this.side = side;
+    must(eye.startsWith('blob:') && module instanceof WebAssembly.Module, `endereço que o trabalhador não alcança: ${eye}`);
+    engine = net.byteLength;
     await sleep(60);
     this.onmessage({ data: { ready: 9 } });
   }
@@ -67,7 +68,7 @@ run({ k: 'tocar', n: 2, lanes: 5, fix: 7 });
 m = await until(() => said.find(m => m.k === 'aberta'), 'câmera aberta');
 const sizes = JSON.parse(fs.readFileSync(path.join(APK, 'arquivos.json')));
 must(m.ok && m.n === 2 && m.fix === 7 && m.lag >= 30 && m.lag < 140, 'câmera pronta: ' + JSON.stringify(m));
-must(engine[0] === sizes['motor.wasm'].size && engine[1] === sizes['modelo.task'].size, 'motor e modelo inteiros: ' + engine);
+must(engine === sizes['mao.net'].size, 'rede inteira: ' + engine);
 must(said.some(m => m.k === 'anda' && m.v > 0) && said.some(m => m.k === 'salvar' && m.on), 'andamento e escolha guardada');
 must(document.body.className === 'jogo' && quadro.width === 600, 'quadrinho');
 pinch = true;

@@ -4,7 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** "Tocar com a mão": a conversa com a página que lê a câmera (android/mao/mao.js) e a hora de ligá-la e de soltá-la. */
+/** "Tocar com gestos": a conversa com a página que lê a câmera (android/mao/mao.js) e a hora de ligá-la e de soltá-la. */
 final class Hand {
     static final int AWAY = 0, FULL = 1, SMALL = 2;
     /** O quadrinho na partida: x, y, largura e altura, fora da esteira. Deitado, entre o medalhão e a botija; em pé, embaixo da letra e dos recados. */
@@ -36,7 +36,7 @@ final class Hand {
     }
     private void save() { host.save("mao", (on ? "1 " : "0 ") + fix + " " + mode() + " " + known); }
     private String mode() { return signs ? "libras" : "pinca"; }
-    String name() { return !on ? "Tocar com a mão" : signs ? "Mão: Libras" : "Mão: pinça"; }
+    String name() { return !on ? "Tocar com gestos" : signs ? "Gestos: Libras" : "Gestos: pinça"; }
     synchronized int[] known() {
         int[] out = new int[Integer.bitCount(known)];
         for (int l = 0, i = 0; l < Libras.KEYS.length; l++) if ((known >> l & 1) != 0) out[i++] = l;

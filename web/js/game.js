@@ -36,7 +36,7 @@ export class Play {
     const m = masks(chart.notes[diff], lanes);
     this.notes = chart.notes[diff].map((n, i) => ({ i, ms: n[0], sus: n[1], flags: n[2], mask: m[i], st: 0 }));
     const moves = chart.moves ?? null;                      // o que a mão do guitarrista faz, ou null nas notas de antes
-    if (touch) thumbs(this.notes, lanes, diff, { ...touch, moves });        // touch: { split, easy, flat, pins, moons, slide, tie, air }, só para quem toca na tela ou, com air, com a mão na frente da câmera
+    if (touch) thumbs(this.notes, lanes, diff, { ...touch, moves });        // touch: { split, easy, flat, pins, moons, slide, tie, air }, só para quem toca na tela ou, com air, com gestos na frente da câmera
     if (touch?.air) for (const n of this.notes) { delete n.pull; delete n.soft; }      // no ar não se arrasta: cada mão belisca um dedo e pronto
     if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes, moves);
     this.stick = this.bare = false;                          // sala com setas: stick, aponta com o manche; bare, teclado e MIDI, em que a seta não pede nada

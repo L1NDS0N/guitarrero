@@ -124,7 +124,7 @@ final class UprightCheck {
         p.g.touch(0, p.g.board.pads[1][0], p.g.board.pads[1][1], 0); p.step(16); p.step(16);
         must(p.g.rules.held == 0 && p.g.rules.misses == was, "o toque no pino valeu com a mão ligada");
         p.g.touch(0, 0, 0, 3); p.shot("em-pe-mao");
-        turn(p, 800, 360); must(p.g.screen == Game.Screen.PAUSE && !p.g.board.pins, "deitado, com a mão, a esteira é a estreita: " + p.g.screen);
+        turn(p, 800, 360); must(p.g.screen == Game.Screen.PAUSE && !p.g.board.pins, "deitado, com gestos, a esteira é a estreita: " + p.g.screen);
         p.g.key(Game.Key.BACK); p.step(16); p.step(16);
         turn(p, 440, 978); p.g.go(Game.Screen.SONGS); p.step(16); p.shot("em-pe-mao-musicas");
         p.g.close();

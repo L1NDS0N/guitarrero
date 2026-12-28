@@ -1,9 +1,9 @@
 // Câmera -> pontos das mãos, tudo no aparelho: a imagem vai só até o trabalhador (hand-worker.js) e se perde ali. Nada é gravado nem enviado.
 // O Android abre este mesmo arquivo no WebView (android/mao/), que troca os endereços em from.
-const HOME = new URL('../assets/mao/', import.meta.url);
-export const from = { worker: new URL('./hand-worker.js', import.meta.url), bundle: new URL('vision.mjs', HOME).href, loader: new URL('motor.js', HOME).href, wasm: new URL('motor.wasm', HOME).href, model: new URL('modelo.task', HOME).href };
-export const MB = 18;                                       // o que se baixa na primeira vez
-const SIZE = { wasm: 9574032, model: 7819105 };
+const HOME = new URL('../assets/mao/', import.meta.url), at = f => new URL(f, HOME).href;
+export const from = { worker: new URL('./hand-worker.js', import.meta.url).href, eye: new URL('./olho.js', import.meta.url).href, fast: at('olho-rapido.wasm'), plain: at('olho.wasm'), net: at('mao.net'), fine: at('fina.net') };
+const SIZE = { net: 3989280, fine: 5472844 };               // o que se baixa na primeira vez: as contas do motor e, só em Libras, as mais finas
+export const mb = fine => Math.round((SIZE.net + (fine ? SIZE.fine : 0)) / 1e6);
 const SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
 export const able = () => !!navigator.mediaDevices?.getUserMedia && typeof OffscreenCanvas === 'function' && 'requestVideoFrameCallback' in HTMLVideoElement.prototype
   && typeof WebAssembly === 'object' && WebAssembly.validate(new Uint8Array(SIMD));
@@ -25,12 +25,19 @@ async function get(url, size, step) {
   return new Blob(parts).arrayBuffer();
 }
 
-export class Camera {
-  constructor(on) { this.on = on; this.ages = []; this.rate = 0; }        // on({ t, hands, wide }): t no relógio de performance.now()
-  get live() { return this.stream?.getVideoTracks()[0]?.readyState === 'live' && !!this.ready; }
+const plain = b => { const u = new Uint8Array(b); return WebAssembly.validate(u) ? WebAssembly.compile(u) : null; };
+const middle = p => [(p[0][0] + p[5][0] + p[17][0]) / 3, (p[0][1] + p[5][1] + p[17][1]) / 3], long = (a, b, wide) => Math.hypot((a[0] - b[0]) * wide, a[1] - b[1]);
 
-  /** Pede a câmera e prepara o leitor. step(0 a 1) enquanto baixa. Erro com .code (why). */
-  async open(step = () => {}) {
+/** Cada lado da imagem tem o seu trabalhador, num núcleo seu: as duas mãos são lidas ao mesmo tempo, e cada uma pega sempre a imagem mais nova. */
+export class Camera {
+  constructor(on) { this.on = on; this.eyes = []; this.ages = []; }      // on({ t, hands, wide }): t no relógio de performance.now(); hands[lado]: pontos, null (sem mão) ou nada (sem notícia)
+  get live() { return this.stream?.getVideoTracks()[0]?.readyState === 'live' && !!this.ready; }
+  /** Leituras por segundo de cada mão, ms de cada uma e imagens por segundo que a câmera manda. */
+  get rate() { const r = this.eyes.filter(e => e.hand).map(e => e.rate); return r.length ? Math.min(...r) : 0; }
+  get cost() { return Math.round(Math.max(0, ...this.eyes.map(e => e.cost))); }
+
+  /** Pede a câmera e prepara o leitor; fine: com as contas de Libras. step(0 a 1) enquanto baixa. Erro com .code (why). */
+  async open(step = () => {}, fine = false) {
     if (!able()) throw fail('velho');
     this.close();
     const mine = this.turn = {};
@@ -41,29 +48,41 @@ export class Camera {
       this.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: stream });
       await this.video.play().catch(() => { throw fail('ocupada'); });
       let got = 0;
-      const more = v => { got += v; if (this.turn === mine) step(Math.min(1, got / 2)); };      // se um falhou, o outro não apaga o recado
-      const [model] = await Promise.all([get(from.model, SIZE.model, more), get(from.wasm, SIZE.wasm, more)]);      // o motor fica na gaveta do navegador, de onde o trabalhador o tira
+      const all = SIZE.net + (fine ? SIZE.fine : 0), more = size => v => { got += v * size / all; if (this.turn === mine) step(Math.min(1, got)); };      // se um falhou, o outro não apaga o recado
+      const [net, extra, module] = await Promise.all([get(from.net, SIZE.net, more(SIZE.net)), fine ? get(from.fine, SIZE.fine, more(SIZE.fine)) : null, get(from.fast, 1, () => {}).then(plain).then(async m => m ?? plain(await get(from.plain, 1, () => {})))]);
       if (this.turn !== mine) throw fail('cancelada');
-      this.worker = new Worker(from.worker);
-      const image = await createImageBitmap(this.video);
-      await new Promise((ok, no) => {
-        this.worker.onmessage = ({ data }) => { if (data.error) { console.warn(`mão: ${data.error}`); no(fail('motor')); } else { this.cost = data.ready; ok(); } };
-        this.worker.onerror = e => { e.preventDefault(); console.warn(`mão: ${e.message}`); no(fail('motor')); };
-        this.worker.postMessage({ files: { bundle: from.bundle, loader: from.loader, wasm: from.wasm, model }, image }, [model, image]);
-      });
+      this.eyes = await Promise.all([0, 1].map(side => this.#eye(side, { eye: from.eye, module, net, fine: extra })));
       if (this.turn !== mine) throw fail('cancelada');
     } catch (e) { if (this.turn === mine) this.close(); throw e.code ? e : fail('motor'); }
-    this.ready = true;
-    this.worker.onmessage = ({ data }) => this.#read(data);
+    this.ready = true; this.fine = fine;
     for (const t of this.stream.getVideoTracks()) t.onended = () => this.on({ lost: true });
     this.#next();
   }
+  #eye(side, files) {
+    const worker = new Worker(from.worker), eye = { side, worker, busy: false, wait: 0, rate: 0, last: 0, hand: null, since: 0 };
+    (this.crew ??= []).push(worker);
+    return new Promise((ok, no) => {
+      const bad = m => { console.warn(`mão: ${m}`); no(fail('motor')); };
+      worker.onmessage = ({ data }) => { if (data.error) return bad(data.error); eye.cost = data.ready; worker.onmessage = ({ data }) => this.#read(eye, data); ok(eye); };
+      worker.onerror = e => { e.preventDefault(); bad(e.message); };
+      worker.postMessage({ side, ...files });
+    });
+  }
+  /** Libras lê a mão com contas mais finas: na primeira vez, chegam enquanto as outras seguem lendo. */
+  async tune(fine) {
+    const mine = this.turn;
+    if (!this.live || this.fine === fine) return;
+    this.fine = fine;
+    const extra = fine ? await get(from.fine, SIZE.fine, () => {}).catch(() => null) : null;
+    if (this.turn !== mine || this.fine !== fine) return;
+    if (fine && !extra) this.fine = false; else for (const e of this.eyes) e.worker.postMessage({ tune: fine, fine: extra });
+  }
   close() {
-    this.turn = null; this.ready = this.busy = false; this.wait = 0;
+    this.turn = null; this.ready = this.fine = false;
     this.stream?.getTracks().forEach(t => t.stop());
-    this.worker?.terminate();
-    this.stream = this.worker = this.video = null;
-    this.ages = []; this.last = 0; this.rate = 0;
+    this.crew?.forEach(w => w.terminate());
+    this.stream = this.video = this.crew = null;
+    this.eyes = []; this.ages = []; this.last = this.shot = this.fps = 0;
   }
 
   #next() {
@@ -71,26 +90,40 @@ export class Camera {
     v?.requestVideoFrameCallback((now, m) => {
       if (v !== this.video) return;
       const shot = m.captureTime > now - 500 && m.captureTime <= now ? m.captureTime : now;      // sem a hora da câmera, vale a chegada
-      if (this.busy) this.wait = shot; else this.#send(shot);
+      if (this.shot) this.fps += (1000 / Math.max(5, shot - this.shot) - this.fps) * (this.fps ? 0.05 : 1);
+      this.shot = shot;
+      for (const e of this.eyes) if (e.busy) e.wait = shot; else this.#send(e, shot);
       this.#next();
     });
   }
-  async #send(t) {                                           // uma imagem de cada vez: se o leitor não acompanha, pula para a mais nova
-    this.busy = true; this.wait = 0;
-    const v = this.video, image = await createImageBitmap(v).catch(() => null);
+  async #send(eye, t) {                                      // uma imagem de cada vez: se o leitor não acompanha, pula para a mais nova
+    eye.busy = true; eye.wait = 0;
+    const v = this.video, image = typeof VideoFrame === 'function' ? new VideoFrame(v) : await createImageBitmap(v).catch(() => null);
     if (v !== this.video) return image?.close();
-    if (!image) { this.busy = false; return; }
-    this.worker.postMessage({ image, t }, [image]);
+    if (!image) { eye.busy = false; return; }
+    eye.worker.postMessage({ image, t, other: this.eyes[1 - eye.side].hand, lose: eye.lose }, [image]);
+    eye.lose = false;
   }
-  #read({ t, hands, error }) {
-    this.busy = false;
+  #read(eye, { t, hand, ms, error }) {
+    if (!this.eyes.includes(eye)) return;                   // de uma câmera que já fechou
+    eye.busy = false;
     if (error) return console.warn(`mão: ${error}`);
-    const now = performance.now();
-    this.ages.push(now - t); if (this.ages.length > 90) this.ages.shift();
-    if (this.last) this.rate += (1000 / Math.max(5, t - this.last) - this.rate) * (this.rate ? 0.1 : 1);
-    this.last = t;
-    const wait = this.wait;
-    this.on({ t, hands, wide: this.video.videoWidth / this.video.videoHeight });
-    if (wait && !this.busy && this.video) this.#send(wait);
+    const now = this.last = performance.now(), wide = this.video.videoWidth / this.video.videoHeight, other = this.eyes[1 - eye.side];
+    if (hand && !eye.hand) eye.since = now;
+    eye.hand = hand;
+    if (hand && other.hand && long(middle(hand), middle(other.hand), wide) < long(hand[0], hand[9], wide) * 0.4) {      // os dois leram a mesma mão: fica com ela quem a achou primeiro
+      const late = eye.since > other.since ? eye : other;
+      late.lose = true; late.hand = null;
+      if (late === eye) hand = null;
+    }
+    if (hand) {                                             // procurar a mão demora mais que segui-la, e não diz nada do atraso de quem está tocando
+      eye.cost += (ms - eye.cost) * 0.1;
+      this.ages.push(now - t); if (this.ages.length > 180) this.ages.shift();
+      if (eye.last) eye.rate += (1000 / Math.max(5, t - eye.last) - eye.rate) * (eye.rate ? 0.1 : 1);
+    }
+    eye.last = hand ? t : 0;
+    const wait = eye.wait;
+    this.on({ t, hands: eye.side ? [undefined, hand] : [hand], wide });
+    if (wait && !eye.busy && this.video) this.#send(eye, wait);
   }
 }

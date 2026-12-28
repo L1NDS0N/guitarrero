@@ -8,7 +8,7 @@ import java.util.List;
 /** O instrumento escolhido toca mais alto: a faixa separada dele, guardada em Opus, é somada por cima da gravação inteira. As contas são as de web/js/lift.js; quem soma é Blend. */
 final class Lift {
     /** Quanto o instrumento sobe na partida, e com o fogo azul aceso. Mudou aqui, mude em lift.js. */
-    static final float PLAY = 0.10f, BLUE = 0.25f;
+    static final float PLAY = 0.25f, BLUE = 0.60f;
 
     final File file;
     final double lag;                                       // segundos que a faixa está depois da gravação

@@ -6,6 +6,7 @@ const mine = new (require('node:async_hooks').AsyncLocalStorage)();        // ja
 const assert = require('node:assert');
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
 const ROOT = path.join(__dirname, '..'), WEB = path.join(ROOT, 'web'), ANDROID = process.argv.includes('--android'), OUT = process.argv.slice(2).find(a => a[0] !== '-') || path.join(ROOT, 'build/shots/web');
+const GEN = +/export const GEN = (\d+)/.exec(fs.readFileSync(path.join(WEB, 'js/transcribe.js'), 'utf8'))[1];      // o gerador de agora: música nova ou refeita tem de sair com ele
 const SONGS = path.join(ROOT, 'tests/songs');             // cinco músicas da casa, só dos testes: as partidas abaixo contam com as notas delas
 process.env.GUITARRERO_SONGS = '../tests/songs/';
 fs.mkdirSync(OUT, { recursive: true });
@@ -2331,7 +2332,7 @@ const cases = {
     const guitar = await song(0), lifts = await p.evaluate(async () => { const s = await import('/js/studio.js'), [x] = await s.list(), f = await s.open(x.id); return { has: x.lifts, all: Object.entries(f.lifts).map(([k, l]) => [k, l.blob.type, l.blob.size, l.lag, f.audio.size]) }; });
     assert.deepStrictEqual(lifts.has, ['guitarra', 'baixo'], 'a faixa de cada instrumento pedido fica guardada');
     for (const [k, type, size, lag] of lifts.all) assert(type === 'audio/ogg' && size > 1e5 && size < 5e5 && Math.abs(lag) < 0.003, `faixa: ${JSON.stringify([k, type, size, lag])}`);
-    assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', 6, ['baixo']]);
+    assert.deepStrictEqual([guitar.part, guitar.gen, guitar.parts], ['guitarra', GEN, ['baixo']]);
     assert.match(await row.textContent(), /Faltam 3/);
     await row.locator('select').first().waitFor();
     await row.getByLabel(/^Instrumento de/).selectOption('baixo');
@@ -2688,7 +2689,7 @@ const cases = {
     await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 60000 });
     assert(await notas.isHidden(), `música nova não oferece refazer: ${await p.textContent('#estudio')}`);
     const fresh = JSON.parse(await kept());
-    assert.deepStrictEqual([fresh.song.gen, fresh.song.cifra, fresh.chart.cifra], [6, 1, 1]);
+    assert.deepStrictEqual([fresh.song.gen, fresh.song.cifra, fresh.chart.cifra], [GEN, 1, 1]);
     // Do jeito que a versão 0.20 guardava: sem número, notas piores, os acordes do gerador antigo com um corrigido, e recordes
     await p.evaluate(async () => {
       const studio = await import('/js/studio.js'), id = (await studio.list())[0].id, { audio, chart } = await studio.open(id), { harmony, changes } = await import('/js/harmony.js');
@@ -2774,7 +2775,7 @@ const cases = {
     };
     mend(got.chart);
     assert.deepStrictEqual({ ...got.chart, chords: 0, mended: 0 }, { ...fresh.chart, chords: 0, mended: 0 }, 'refazer é diferente de importar de novo');
-    assert.deepStrictEqual([got.song.gen, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [6, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
+    assert.deepStrictEqual([got.song.gen, got.song.rev, got.song.back, got.song.notes, got.song.artist, got.audio], [GEN, 1, true, fresh.song.notes, 'Zé', fresh.audio]);
     assert.deepStrictEqual(got.prev.chart, was.chart);
     assert.deepStrictEqual(await best(), []);
     assert.strictEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.guitarrero).best).length), 1, 'recorde de outra música apagado');
@@ -2828,7 +2829,7 @@ const cases = {
     assert.deepStrictEqual([tuned.chart.notes, { ...tuned.song, cifra: 0 }, tuned.prev, await record()], [was.chart.notes, { ...b.song, cifra: 0 }, undefined, marks], 'acertar os acordes mexeu em mais coisa');
     assert.strictEqual(await notas.getByRole('button', { name: 'Acertar os acordes: Coco' }).count(), 0);
     b = await bring(copy);
-    assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, 6, 1, true]);
+    assert.deepStrictEqual([b.chart, b.prev.chart, b.audio, b.song.gen, b.song.rev, b.song.back], [got.chart, was.chart, was.audio, GEN, 1, true]);
     // A cópia não leva a faixa separada: o botão a refaz, sem tocar em mais nada
     const plain = JSON.parse(await kept());
     assert.match(await notas.textContent(), /25%, e 60% com o fogo azul/);
@@ -2859,16 +2860,20 @@ const cases = {
     assert.deepStrictEqual([b.chart.notes, b.chart.chords, b.song.back], [fresh.chart.notes, fresh.chart.chords, false]);
     assert.deepStrictEqual(await out(), [6, 6]);
     // Em branco: batidas e acordes, sem notas; com as da pessoa, entra na partida, e refazer guarda as dela
-    const blank = await p.evaluate(async id => {
+    const blank = await p.evaluate(async ([id, n]) => {
       const s = await import('/js/studio.js'), E = await import('/js/edit.js'), f = await s.open(id), file = new File([f.audio], 'Rascunho.mp3'), x = await s.convert(file, { title: 'Rascunho', artist: '', tab: 'Só dela', order: 9 }, 2000, () => {}, true);
       const { chart } = await s.open(x.id), hers = E.close(E.put(E.open(chart), 3, 768, 5), chart), a = await s.saveNotes(x.id, hers), r = await s.redo(x.id, 2000, () => {}), two = await s.open(x.id);
       await s.undo(x.id); await s.saveNotes(x.id, E.close(E.put(E.open(hers), 3, 1152, 1), hers));
       const last = await s.open(x.id);
-      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 7 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
-    }, was.song.id);
+      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === n && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
+    }, [was.song.id, GEN]);
     const both = Math.min(blank.chart.beats.length, fresh.chart.beats.length);        // quem não tem notas conta as batidas até o fim do som, e não até a última nota da guitarra
     assert(Math.abs(blank.chart.beats.length - fresh.chart.beats.length) <= 8);
-    assert.deepStrictEqual([blank.x.notes, blank.chart.beats.slice(0, both), blank.chart.chords], [[0, 0, 0, 0], fresh.chart.beats.slice(0, both), was.chart.chords.map(([t, n], i) => [t, i === 2 ? blank.chart.chords[2][1] : n])]);
+    // Em branco não separa a banda, e as batidas vêm só da gravação inteira; as das notas seguem também a bateria separada (#171). São as mesmas, com alguns milésimos de diferença, e até 46 ms nas pontas, onde a música some
+    const far = (x, y) => Math.max(...x.map((t, i) => Math.abs(t - y[i]))), was3 = was.chart.chords.map(([t, n], i) => [t, i === 2 ? blank.chart.chords[2][1] : n]);
+    assert.deepStrictEqual([blank.x.notes, blank.chart.chords.map(c => c[1])], [[0, 0, 0, 0], was3.map(c => c[1])]);
+    assert(far(blank.chart.beats.slice(0, both), fresh.chart.beats) < 60 && far(blank.chart.beats.slice(8, both - 24), fresh.chart.beats.slice(8)) < 12, `batidas longe: ${far(blank.chart.beats.slice(0, both), fresh.chart.beats)} e ${far(blank.chart.beats.slice(8, both - 24), fresh.chart.beats.slice(8))} ms`);
+    assert(far(blank.chart.chords.map(c => c[0]), was3.map(c => c[0])) < 60, 'acordes fora de hora');
     assert.deepStrictEqual([blank.a.notes, blank.a.hand, blank.a.back, blank.r.back, blank.r.hand, blank.same, blank.hand, blank.made], [[0, 0, 0, 1], true, false, true, false, true, true, 2]);
     await p.reload(); await studio();
     assert.deepStrictEqual(await out(), [6, 7], 'só com o Expert, entra na partida e não no disco');

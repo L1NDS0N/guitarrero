@@ -23,6 +23,7 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `bars` | índices de `beats` que abrem compasso |
 | `solos` | trechos `[início, fim]` em ms |
 | `vocals` | opcional: solos vocais, trechos `[início, fim]` em ms, para a turma da fogueira. Sem ele, o jogo procura verso cantado num vazio das notas |
+| `climax` | opcional: refrão, ápice e explosão, trechos `[início, fim]` em ms, para quem quiser saber onde a música está mais cheia (luas, fogos, turma). O começo de cada trecho é a hora em que ela explode |
 | `voice` | opcional: onde há voz, trechos `[início, fim]` em ms. Sem ele, vale o tempo de cantar cada verso da letra |
 | `chords` | opcional: trocas de acorde, `[ms, nome]`: `C`, `Am`, `G7`, `Am7`, `C7M`, `Bdim` ou `G5` (só a quinta) |
 | `cifra`, `mended` | opcionais, nas músicas do Estúdio: número de quem achou os acordes (`web/js/cifra.js`) e a hora de cada um que a pessoa corrigiu |

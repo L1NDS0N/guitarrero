@@ -2864,7 +2864,7 @@ const cases = {
       const { chart } = await s.open(x.id), hers = E.close(E.put(E.open(chart), 3, 768, 5), chart), a = await s.saveNotes(x.id, hers), r = await s.redo(x.id, 2000, () => {}), two = await s.open(x.id);
       await s.undo(x.id); await s.saveNotes(x.id, E.close(E.put(E.open(hers), 3, 1152, 1), hers));
       const last = await s.open(x.id);
-      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 6 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
+      return { x, chart, a, r, same: JSON.stringify(two.prev.chart) === JSON.stringify(hers), hand: two.prev.hand, made: last.prev.gen === 7 && !last.prev.hand && last.prev.chart.notes[3].length > 50 && last.chart.notes[3].length };
     }, was.song.id);
     const both = Math.min(blank.chart.beats.length, fresh.chart.beats.length);        // quem não tem notas conta as batidas até o fim do som, e não até a última nota da guitarra
     assert(Math.abs(blank.chart.beats.length - fresh.chart.beats.length) <= 8);

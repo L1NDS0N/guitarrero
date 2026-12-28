@@ -745,7 +745,8 @@ final class Game implements Rules.Events {
     private boolean plate(float x, float y) {
         Rival r = !match || board.mate == null ? null : board.mate.rival;
         if (r == null || enter.canSkip()) return false;
-        float px = r.plateX(usePad || board.pins ? 5 : 60, sw), py = r.plateY(Hud.mateY(tall(), board.pins, !usePad));
+        boolean down = board.pins && !board.wide;
+        float px = r.plateX(usePad || down ? 5 : 60, sw), py = r.plateY(Hud.mateY(tall(), down, !usePad));
         return x >= px && x <= px + 100 && y >= py && y <= py + 46;
     }
 

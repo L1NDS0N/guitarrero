@@ -106,7 +106,7 @@ versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam
 Os ajustes ficam em **Opções**, no menu ou na pausa, por assunto: Jogo, Tela, Som, Salas, Controle e Aparelho. Um toque no valor já muda; no nome, aparece o que ele faz.
 
 **Direto nos pinos:** o jogo abre deitado. Quem liga "Tela em pé", em **Opções**, joga com o celular em pé e sem botões: a esteira enche a tela, e o dedo aperta o próprio pino. Deitado, a opção
-"Tocar nos pinos" faz o mesmo. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
+"Tocar nos pinos" leva a esteira de uma beira da tela à outra, com os pinos ao alcance dos polegares. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
 Na web é igual, com o celular em pé na mão.
 
 ### Tocar com a mão

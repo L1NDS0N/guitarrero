@@ -167,7 +167,12 @@ final class RivalCheck {
         must(ra.play.diff == 3 && rb.play.diff == 2 && ra.part.equals("Baixo") && rb.part.equals("Guitarra"), "a dificuldade e o instrumento dela: " + ra.part + " " + rb.part);
         must(pa.now - ra.at < 450 && pb.now - rb.at < 450, "atraso de " + (pa.now - ra.at) + " e " + (pb.now - rb.at) + " ms");
         shot(a, "outra-compacta-640"); shot(b, "outra-compacta-800");
-        a.tap(110, 57); b.tap(110, 57);                      // na placa: lado a lado
+        for (Check.Phone p : all) p.g.turn("pins", true);     // tocando nos pinos a esteira vai de beira a beira: a placa e a outra esteira ficam no alto, fora dela
+        for (int i = 0; i < 10; i++) turn.getAsBoolean();
+        must(a.g.board.wide && b.g.board.wide && a.g.board.touch(110, 300) == 1, "esteira larga na sala");
+        shot(a, "outra-pinos-640"); shot(b, "outra-pinos-800");
+        a.tap(110, 57); b.tap(110, 57);                      // na placa: lado a lado, com os pinos ou com os botões
+        for (Check.Phone p : all) p.g.turn("pins", false);
         for (int i = 0; i < 10; i++) { turn.getAsBoolean(); if (a.g.board.saying().contains("ficou compacta")) break; }
         must(ra.tight && ra.spot == null && a.g.board.saying().contains("ficou compacta"), "em 640 não cabe, e avisa: " + a.g.board.saying());
         shot(a, "outra-aviso-640");

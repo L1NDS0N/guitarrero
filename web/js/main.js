@@ -11,7 +11,7 @@ import { aim as aimed } from './thumbs.js';
 import { still } from './moonview.js';
 import { LANES, Play } from './game.js';
 import { OPENS, FULL, AGAIN, NONE, FADE, entryOf, stageAt, countAt, drawCount, drawPlaza, drawDark } from './entrance.js';
-import { shut, lintel, mateY } from './hud.js';
+import { shut, lintel, mateAt } from './hud.js';
 import { Input, KEYS } from './input.js';
 import * as snd from './sound.js';
 import { places } from './tags.js';
@@ -389,7 +389,7 @@ function rivalFrame(seen) {
 /** Toque na placa: troca a forma no meio da partida. */
 function tapRival(x, y) {
   if (!mate || mate.crowd || !match) return false;
-  const [px, py] = mate.rival?.on ? mate.rival.plate(5 - side(), mateY(pins())) : [5 - side(), mateY(pins())];
+  const [px, py] = mate.rival?.on ? mate.rival.plate(...mateAt(pins())) : mateAt(pins());
   if (x < px || x > px + 100 || y < py || y > py + 46) return false;
   say(`Tela da outra pessoa: ${view.next().toLowerCase()}`, performance.now());
   return true;

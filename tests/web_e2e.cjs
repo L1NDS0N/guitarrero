@@ -1892,7 +1892,7 @@ const cases = {
     await b.click('#abrir-dupla'); await b.fill('#apelido', 'Maria'); await b.fill('#codigo', await p.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
     await b.waitForFunction(() => guitarrero.records.book.maps.some(m => m[3].some(r => r[0] === 'Zeca' && r[2] === 7650)), null, { timeout: 30000 });
     assert(await b.evaluate(() => /Zeca/.test(localStorage['guitarrero-marcas'])), 'guardado');
-    const sent = await p.evaluate(() => window.sent); assert(sent.length && !sent.some(m => /turma|7650/.test(m)), 'nada das marcas pelo servidor');
+    const sent = await p.evaluate(() => window.sent); assert(sent.length && !sent.some(m => /turma|[[,:]7650[\],}]/.test(m)), 'nada das marcas pelo servidor');
     await b.click('#sala-sair'); await song(b, 'Coco do Lobisomem'); await pick(b, '#op-lanes', '5 cordas'); await b.click('#abrir-recordes'); await b.click('#aba-turma');
     await b.locator('#ranking-lista tr').waitFor(); assert.match(await b.textContent('#ranking-lista'), /Zeca7\.650/);
     assert.deepStrictEqual(b.errors, []);

@@ -4,7 +4,8 @@ import android.graphics.Bitmap;
 
 /** Desenho das luas do manche: deitada na esteira, no lugar do pino, e de frente ao lado dela, na hora do giro. Igual a web/js/moonview.js. */
 final class MoonView {
-    private static final float RIM = 0.394f, SHOW = 700, SIZE = 78, BIG = 1.4f, TURN = (float) (2 * Math.PI);      // raio da corda na largura do desenho; quanto dura o brilho; tamanho de frente; quanto a da esteira passa de um pino
+    static final float SIZE = 78;                           // tamanho de frente
+    private static final float RIM = 0.394f, SHOW = 700, BIG = 1.4f, TURN = (float) (2 * Math.PI);      // raio da corda na largura do desenho; quanto dura o brilho; quanto a da esteira passa de um pino
     private final Art a;
     boolean calm;                                           // "Menos movimento"
     MoonView(Art a) { this.a = a; }
@@ -17,7 +18,7 @@ final class MoonView {
         a.cut(b, i * b.getHeight(), flat ? b.getHeight() * 3 / 4 : b.getHeight(), x - w / 2, y - w * (flat ? 0.492f : 0.54f), w, w * (flat ? 0.75f : 1), (int) (255 * al));
     }
     /** Brasa pela corda da beira, do alto até end (radianos; negativo: para o outro lado), com o rastro tail para trás. flat: deitada. */
-    private void ember(float x, float y, float w, boolean flat, float end, float tail, boolean blue, float al) {
+    void ember(float x, float y, float w, boolean flat, float end, float tail, boolean blue, float al) {
         float rx = w * RIM, ry = rx * (flat ? 0.5f : 0.94f), s = end < 0 ? -1 : 1, z = w * 0.13f;
         int n = 9;
         for (int j = n; j >= 0; j--) {

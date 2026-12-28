@@ -7,6 +7,7 @@ interface Mic {
         void fail(String why);                              // em qualquer linha; o microfone já fechou
     }
     void open(Into to);                                     // pergunta à pessoa, se o Android ainda não perguntou
+    default void open(Into to, boolean clean) { open(to); }     // clean: sem o que o próprio aparelho está tocando, para cantar sem fone
     void close();                                           // não espera; de qualquer linha
     String out();                                           // por onde o som sai: alto-falante, fio, ou bluetooth e o nome do fone
 }

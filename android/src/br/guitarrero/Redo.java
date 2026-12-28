@@ -39,7 +39,7 @@ final class Redo {
         if (run != null) {
             text(g.queue.turn(run), x, y + 72, in, 16, Art.INK);
             g.a.rect(x, y + 98, in, 18, Art.INK); g.a.rect(x + 2, y + 100, in - 4, 14, 0xfff3deab); g.a.rect(x + 2, y + 100, (in - 4) * run.done, 14, Art.RED);
-            text("Pode pedir outras músicas, tocar ou sair do jogo: a fila continua. Até acabar, " + (run.kind == Queue.CHORDS ? "ficam os acordes de antes." : run.kind == Queue.SOUND ? "a música toca como antes." : "ficam as notas de antes."), x, y + 142, in, 14, Art.INK);
+            text("Pode pedir outras músicas, tocar ou sair do jogo: a fila continua. Até acabar, " + (run.kind == Queue.TUNE ? "ela toca como antes." : run.kind == Queue.CHORDS ? "ficam os acordes de antes." : run.kind == Queue.SOUND ? "a música toca como antes." : "ficam as notas de antes."), x, y + 142, in, 14, Art.INK);
             g.button("Ver a fila", x, y + 242, half, 40, false, false, () -> { of = null; g.queue.show(); });
             g.button("Fechar", x + half + 8, y + 242, half, 40, true, false, () -> of = null);
         } else if (ask != 0) {

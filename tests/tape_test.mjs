@@ -40,8 +40,10 @@ function perform(chart, { diff, lanes, mode, how, touch, off = 0, hurts = 0 }, e
     if (rnd() < hurts) p.hurt(POWERS[int(3)]);
     p.step(t, held, down, swipes);
     if (star) p.star();
+    const n = touch ? null : p.notes.find(n => n.i % 11 === 5 && n.st === 1 && !n.trick);      // de vez em quando, uma manobra do manche (tricks.js)
+    if (n) { n.trick = true; p.trick(n); }
     if (mode === 'dupla') p.rock = 500 + Math.round(400 * Math.sin(t / 3000));      // o ponteiro da dupla vem da sala
-    steps.push([t, held, down, +star, swipes, p.rock]);
+    steps.push([t, held, down, +star, swipes, p.rock, n?.i ?? -1]);
     each?.(p, t, tape);
   }
   return { p, tape, steps };
@@ -50,6 +52,7 @@ const top = p => ({ score: 1e12, notes: p.notes.length });
 const same = (a, b, what) => {
   assert.deepStrictEqual(b.notes.map(n => n.st), a.notes.map(n => n.st), `${what}: notas`);
   assert.deepStrictEqual([b.hits, b.misses, b.combo, b.best, b.score, b.spOn, b.level, b.rock], [a.hits, a.misses, a.combo, a.best, a.score, a.spOn, a.level, Math.round(a.rock)], `${what}: placar`);
+  assert(Math.abs(a.sp - b.sp) < 30, `${what}: garrafa com ${a.sp}, e aqui ${b.sp}`);
   const x = ends(a), y = ends(b);
   x.forEach((l, i) => l.forEach((v, k) => assert(Math.abs(v - y[i][k]) <= 1.001, `${what}: a nota ${i} soou até ${v}, e aqui até ${y[i][k]}`)));
 };

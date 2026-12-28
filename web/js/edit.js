@@ -42,11 +42,12 @@ export const counts = chart => chart.notes.map(d => d.length);
 const int = x => Number.isInteger(x);
 /** O chart pode ser tocado e editado? Vale também para um sem notas. */
 export function check(chart) {
-  const b = chart?.beats, n = chart?.notes, c = chart?.chords ?? [], l = chart?.lyrics ?? [];
+  const b = chart?.beats, n = chart?.notes, c = chart?.chords ?? [], l = chart?.lyrics ?? [], m = chart?.melody ?? [];
   return Array.isArray(b) && b.length > 1 && b.every((x, i) => int(x) && x >= (i ? b[i - 1] : 0)) && Array.isArray(chart.bars) && chart.bars.every(x => int(x) && x >= 0 && x < b.length)
     && Array.isArray(n) && n.length === 4 && n.every(d => Array.isArray(d) && d.every((r, i) => Array.isArray(r) && r.length === 7 && r.every(int) && r[0] >= (i ? d[i - 1][0] : 0) && r[1] >= 0 && [2, 4, 5, 6].every((w, k) => r[3 + k] > 0 && r[3 + k] < 1 << w)))
     && Array.isArray(c) && c.every(x => Array.isArray(x) && x.length === 2 && int(x[0]) && typeof x[1] === 'string')
-    && Array.isArray(l) && l.every(x => Array.isArray(x) && x.length === 3 && int(x[0]) && int(x[1]) && typeof x[2] === 'string');
+    && Array.isArray(l) && l.every(x => Array.isArray(x) && x.length === 3 && int(x[0]) && int(x[1]) && typeof x[2] === 'string')
+    && Array.isArray(m) && m.every((x, i) => Array.isArray(x) && x.length === 3 && x.every(int) && x[0] >= (i ? m[i - 1][0] : 0) && x[1] > 0);
 }
 
 /* ------------------------------------------------ operações */

@@ -87,11 +87,11 @@ final class LifeScreen {
         if (!r.failed()) for (int i = 0; i < 5; i++) a.spr(i < r.stars() ? "STAR_ON" : "STAR_OFF", x + (tall ? in / 2 - 99 : 34) + i * 41, y + 57, 34, 34);
         List<String[]> rows = new ArrayList<>();
         rows.add(new String[] {"Pontos", num(r.score) + (record ? " (recorde)" : "")});
-        rows.add(new String[] {"Acertos", r.hits + " de " + r.notes.length});
+        rows.add(new String[] {g.singing() ? "Sílabas" : "Acertos", r.hits + " de " + r.notes.length});
         rows.add(new String[] {"Precisão", r.pct() + "%"});
         rows.add(new String[] {"Maior sequência", "" + r.best});
         if (!record && old > 0) rows.add(new String[] {"Recorde", num(old)});
-        if (mean >= 0) rows.add(new String[] {"Sua média no " + level, mean + "%"});
+        if (mean >= 0 && !g.singing()) rows.add(new String[] {"Sua média no " + level, mean + "%"});
         float ry = y + (r.failed() ? 70 : 107);
         for (String[] s : rows) { a.text(s[0], x, ry, 16, Art.INK, -1, false, false); a.text(s[1], x + lw, ry, 16, Art.INK, 1, false, false); ry += 22; }
         gains(x, ry - 6, lw, tall ? y + 306 : y + 289);
@@ -101,8 +101,8 @@ final class LifeScreen {
         a.text(a.fit(g.who(), 17, rw - 128), rx + 50, y + 78, 17, Art.INK, -1, false, false);
         long[][] lane = new long[6][2];
         for (int i = 0; i < 6; i++) for (int k = 0; k < 2; k++) lane[i][k] = sum.lane[i][k];
-        colors(lane, lanes, rx, y + 109, rw, 42);
-        if (sum.hits > 0) timing(rx, y + 196, rw);
+        if (!g.singing()) colors(lane, lanes, rx, y + 109, rw, 42);      // cantando não há cores nem dedo adiantado
+        if (sum.hits > 0 && !g.singing()) timing(rx, y + 196, rw);
         if (sum.seen > 0) stretch(song.lead, rx, y + 236, rw);
     }
     private void gains(float x, float y, float w, float end) {

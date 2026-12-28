@@ -677,7 +677,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         runOnUiThread(() -> {
             EditText e = new EditText(this);
             e.setSingleLine();
-            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | (max == 4 ? InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS : InputType.TYPE_TEXT_FLAG_CAP_WORDS));
+            e.setInputType(InputType.TYPE_CLASS_TEXT | (max >= Pals.LETTERS ? InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | (max == 4 ? InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS : InputType.TYPE_TEXT_FLAG_CAP_WORDS)));       // conversa: o teclado de sempre, com corretor
             e.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(max)});
             e.setText(now);

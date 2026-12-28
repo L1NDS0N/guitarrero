@@ -72,7 +72,7 @@ button:disabled { opacity: .5; cursor: default; }
 body { --u: min(100dvh / 360, 100vw / 640); }
 #botao-pausa { position: fixed; top: calc(50dvh - var(--u) * 150); right: max(calc(var(--u) * 5), env(safe-area-inset-right)); width: calc(var(--u) * 38); height: calc(var(--u) * 38); min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--pausa) 50% / 100% 100%; color: transparent; }
 #botao-pausa::before { content: ""; position: absolute; inset: min(0px, (var(--u) * 38 - 48px) / 2); }
-body[data-entrada] :is(#botao-pausa, #falar, #filtro, #publico) { visibility: hidden; }
+body[data-entrada] :is(#botao-pausa, #falar, #filtro, #publico, #frases) { visibility: hidden; }
 .cartaz { position: fixed; inset: 0; margin: auto; width: min(480px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 16px); overflow: auto; padding: 18px 22px; display: grid; gap: 12px; text-align: center; }
 .cartaz h2 { font-size: 1.9rem; }
 .cartaz .frase { font-size: 1.5rem; text-wrap: balance; }
@@ -299,8 +299,8 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 }
 /* Torneios (torneio.js) */
 #canto { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
-#canto:not([hidden]) { display: flex; gap: 8px; }
-#canto button { min-height: 48px; max-width: 26vw; padding: 2px 14px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
+#canto:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px 8px; max-width: max(240px, calc(50vw - 12px - 84 * min(100dvh / 360, 100vw / 640))); }      /* sem cobrir o nome do jogo */
+#canto { pointer-events: none; } #canto button { pointer-events: auto; min-height: 48px; max-width: 26vw; padding: 2px 14px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
 #canto button:hover { background: rgba(80, 30, 20, .8); }
 #torneio { width: min(760px, calc(100vw - 24px)); gap: 8px; }
 #torneio p, #torneio ol, #torneio ul { margin: 0; padding: 0; list-style: none; }
@@ -348,6 +348,39 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #nuvem-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 #nuvem-mostra:not([hidden]) { display: grid; gap: 8px; justify-items: center; padding: 10px; border: 2px dashed currentColor; text-align: center; }
 #nuvem-valor { font: 700 1.5rem ui-monospace, Consolas, monospace; letter-spacing: .06em; overflow-wrap: anywhere; user-select: all; }
+/* Quem joga pela internet (gente.js) */
+#jogadores { width: min(600px, calc(100vw - 24px)); }
+#jogadores[open] { display: flex; flex-direction: column; gap: 10px; }
+#jogadores p { margin: 0; } #jogadores p:empty { display: none; }
+#jogadores small { display: block; font-size: .85em; }
+#jogadores h2, #jogadores .nome { overflow-wrap: anywhere; }
+#jogadores :is(#jogadores-fora, #jogadores-novo, #jogadores-lista, #jogadores-amigos, #jogadores-perfil):not([hidden]) { display: grid; gap: 10px; }
+#jogadores-abas button { flex: 1; min-height: 48px; }
+#jogadores-aviso { color: #7a1f12; }
+#jogadores ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } #jogadores ul:empty { display: none; }
+#jogadores ul button[data-id] { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 4px 12px; text-align: left; }
+#jogadores .rosto { width: 44px; } #jogadores .nome { flex: 1; min-width: 0; }
+#jogadores .fora .rosto { filter: grayscale(.8); }
+#jogadores .novo button[data-id] { background: #ffe2a6; border-color: var(--urucum); }
+#jogadores-lista-bloqueados li { display: flex; align-items: center; gap: 10px; }
+#jogadores-perfil .quem { display: flex; align-items: center; gap: 22px; padding: 4px 10px; } #jogadores-perfil .quem span { display: block; }
+#jogadores-perfil .desafio { display: grid; gap: 8px; padding: 10px 12px; border: 2px solid rgba(42, 21, 16, .45); border-radius: 3px; background: rgba(255, 240, 200, .35); }
+#jogadores-perfil .opcoes button { min-height: 44px; }
+#jogadores-perfil .botoes button { min-height: 48px; }
+#jogadores-conversa:not([hidden]) { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+#jogadores[data-vista="conversa"] { height: min(620px, 100dvh - 24px); overflow: hidden; }
+.falas { flex: 1; min-height: 60px; overflow-y: auto; list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 6px; }
+.falas > :first-child { margin-top: auto; }
+.falas li { align-self: flex-start; max-width: 82%; padding: 6px 10px; border-radius: 3px 12px 12px 12px; background: #f7e7bd; overflow-wrap: anywhere; }
+.falas .eu { align-self: flex-end; border-radius: 12px 3px 12px 12px; background: #d9b06a; }
+.falas .vazio { align-self: center; background: none; } .falas .indo { opacity: .7; }
+:is(#jogadores-escreve, #papo-escreve):not([hidden]) { display: flex; gap: 8px; } :is(#jogadores-escreve, #papo-escreve) input { flex: 1; min-width: 0; min-height: 48px; }
+#jogadores-pe:not([hidden]) { display: grid; gap: 8px; } #jogadores-pe button { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+#jogadores-pe b { font-weight: 400; }
+#chamado { width: min(440px, calc(100vw - 24px)); }
+#chamado[open] { display: grid; justify-items: center; gap: 10px; text-align: center; }
+#chamado p { margin: 0; } #chamado .rosto { width: 84px; } #chamado .botoes { width: 100%; } #chamado h2 { overflow-wrap: anywhere; }
+#sala-gente li > button { margin-left: auto; }
 #limpeza[open], #limpeza > div { display: grid; gap: 12px; }
 #limpeza p { margin: 0; }
 #limpeza-aviso { min-height: 1.35em; color: #7a1f12; }
@@ -564,6 +597,16 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #editor > p { font-size: 14px; line-height: 18px; min-height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+#papo[open] { display: flex; flex-direction: column; gap: 8px; height: min(620px, 100dvh - 24px); overflow: hidden; }
+.falas li > small, .falas li > button { display: block; } .falas li > button { min-height: 0; margin-top: 2px; padding: 6px 0; border: 0; background: none; color: #7a1f12; font-size: .8rem; text-decoration: underline; }
+#papo-liga { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; } #papo-liga b { font-weight: 400; }
+/* Frases: ao lado do botão dos memes; no celular em pé, embaixo dele. A lista abre longe da esteira e dos botões de tocar */
+#frases { position: fixed; top: calc(50dvh - var(--u) * 84); right: calc(var(--u) * 110 + 66px + env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 6px; font-size: .85rem; opacity: .85; touch-action: none; }
+body[data-pinos] #frases { right: calc(var(--u) * 150 + 66px + env(safe-area-inset-right)); }
+#frases-lista:not([hidden]) { position: fixed; z-index: 1; top: calc(50dvh - var(--u) * 108); right: calc(4px + env(safe-area-inset-right)); width: calc(var(--u) * 100 + 58px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } #frases-lista button { min-height: 36px; padding: 0 2px; font-size: .85rem; white-space: nowrap; touch-action: none; }
+#balao:not([hidden]) { position: fixed; z-index: 2; top: calc(50dvh - var(--u) * 52); left: max(calc(var(--u) * 112), env(safe-area-inset-left)); max-width: min(calc(var(--u) * 160), 60vw); display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 2px solid #2a1510; border-radius: 3px 14px 14px 14px; background: #f7e7bd; color: #2a1510; overflow-wrap: anywhere; pointer-events: none; }
+body[data-pinos] #balao { top: auto; bottom: calc(50dvh + var(--u) * 6); left: calc(var(--u) * 70 + env(safe-area-inset-left)); }      /* esteira larga: acima do placar dos outros */
+body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: 50%; max-width: min(480px, 92vw); transform: translateX(-50%); } #balao .rosto { width: 34px; flex: none; }
 
 /* tocar com a mão */
 #mao { width: min(860px, calc(100vw - 24px)); }
@@ -688,8 +731,14 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
   /* com a tela em pé (440 de largura): a coluna da direita, embaixo da voz e do filtro; a lista, por cima do trapézio */
   body[data-em-pe][data-tela="jogo"] :is(#meme, #meme-toca, #meme-lista) { bottom: auto; right: calc(var(--u) * 6); }
   body[data-em-pe][data-tela="jogo"] #meme { top: calc(var(--u) * 188 + 128px); }
-  body[data-em-pe][data-tela="jogo"] #meme-toca { top: calc(var(--u) * 188 + 180px); max-width: calc(var(--u) * 125); }
+  body[data-em-pe][data-tela="jogo"] #meme-toca { top: calc(var(--u) * 188 + 232px); max-width: calc(var(--u) * 125); }
   body[data-em-pe][data-tela="jogo"] #meme-lista { top: calc(var(--u) * 100); width: calc(var(--u) * 150); }
+  #frases { top: auto; bottom: calc(50dvh + var(--u) * 180 + 64px); right: 12px; }
+  #frases-lista:not([hidden]) { top: auto; bottom: calc(50dvh + var(--u) * 180 + 8px); right: 72px; width: 160px; }
+  body[data-em-pe][data-tela="jogo"] :is(#frases, #frases-lista) { bottom: auto; right: calc(var(--u) * 6); }
+  body[data-em-pe][data-tela="jogo"] #frases { top: calc(var(--u) * 188 + 180px); }
+  body[data-em-pe][data-tela="jogo"] #frases-lista { top: calc(var(--u) * 100); }
+  body[data-em-pe][data-tela="jogo"] #balao { bottom: auto; top: calc(var(--u) * 112); left: calc(var(--u) * 70); }
   body[data-em-pe][data-tela="jogo"] #publico { top: calc(var(--u) * 205); left: calc(var(--u) * 5); }
 }
 

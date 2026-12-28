@@ -64,7 +64,7 @@ final class OptionsScreen {
             case "graficos": o.flips = o.on = true; o.now = g.graphics() < 0 ? "Automático" : Game.GRAPHICS[g.graphics()][0]; o.verb = "Trocar"; o.go = g::nextGraphics;
                 o.help = g.graphics() < 0 ? "O jogo escolhe conforme o aparelho. Agora: " + Game.GRAPHICS[g.host.detail()][0] + "." : Game.GRAPHICS[g.graphics()][1] + "."; break;
             case "hand": o.on = g.hand.on; o.now = !o.on ? "Desligado" : g.hand.signs ? "Libras" : "Pinça"; o.go = g::aimHand; break;
-            case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::openCloud; break;
+            case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::toCloud; break;
             default: o.go = g.space::open;
         }
         return o;

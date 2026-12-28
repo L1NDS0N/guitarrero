@@ -70,3 +70,56 @@ CREATE TABLE IF NOT EXISTS torneio_pontos (
   PRIMARY KEY (torneio, person)
 );
 CREATE INDEX IF NOT EXISTS torneio_pontos_pessoa ON torneio_pontos (person);
+
+-- Quem joga pela internet (#111, people.js). Só quem tem conta, e só depois de ver no jogo que aparece na lista.
+CREATE TABLE IF NOT EXISTS gente (
+  conta TEXT    PRIMARY KEY,
+  id    TEXT    NOT NULL UNIQUE, -- o número público, sorteado: o da conta nunca sai do servidor
+  name  TEXT    NOT NULL,
+  pic   TEXT,
+  show  INTEGER NOT NULL DEFAULT 1,      -- 0: escondida da lista
+  chat  INTEGER NOT NULL DEFAULT 1,      -- 0: não recebe conversa
+  wins  INTEGER NOT NULL DEFAULT 0,      -- desafios que o servidor viu
+  games INTEGER NOT NULL DEFAULT 0
+);
+-- Um par por linha, com a < b
+CREATE TABLE IF NOT EXISTS amigos (
+  a      TEXT    NOT NULL,
+  b      TEXT    NOT NULL,
+  who    TEXT    NOT NULL,       -- quem pediu
+  ok     INTEGER NOT NULL,       -- 1: a outra pessoa aceitou
+  at     INTEGER NOT NULL,
+  read_a INTEGER NOT NULL DEFAULT 0,     -- última mensagem que cada um leu
+  read_b INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (a, b)
+);
+CREATE INDEX IF NOT EXISTS amigos_b ON amigos (b);
+CREATE TABLE IF NOT EXISTS bloqueios (
+  conta TEXT    NOT NULL,        -- quem bloqueou
+  other TEXT    NOT NULL,
+  at    INTEGER NOT NULL,
+  PRIMARY KEY (conta, other)
+);
+CREATE INDEX IF NOT EXISTS bloqueios_other ON bloqueios (other);
+-- Conversa entre amigos: cada mensagem some 7 dias depois de enviada
+CREATE TABLE IF NOT EXISTS mensagens (
+  n    INTEGER PRIMARY KEY AUTOINCREMENT,
+  a    TEXT    NOT NULL,         -- o par, com a < b
+  b    TEXT    NOT NULL,
+  who  TEXT    NOT NULL,
+  text TEXT    NOT NULL,
+  at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mensagens_par ON mensagens (a, b, n);
+CREATE INDEX IF NOT EXISTS mensagens_b ON mensagens (b);
+CREATE INDEX IF NOT EXISTS mensagens_at ON mensagens (at);
+-- Cópia do que foi denunciado, para o dono ler: some em 30 dias, a única exceção aos 7
+CREATE TABLE IF NOT EXISTS denuncias (
+  n      INTEGER PRIMARY KEY AUTOINCREMENT,
+  at     INTEGER NOT NULL,
+  sender TEXT,                   -- números públicos; vazio: sem conta
+  about  TEXT,
+  name   TEXT    NOT NULL,
+  place  TEXT    NOT NULL,       -- conversa ou sala
+  text   TEXT    NOT NULL
+);

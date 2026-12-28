@@ -99,6 +99,8 @@ export class Accounts {
     const r = await this.db.execute({ sql: 'SELECT k.hash, c.id, c.rev, c.pack, c.seen FROM chaves k JOIN contas c ON c.id = k.conta WHERE k.tag = ? AND k.kind = ?', args: [tag(hash), kind] }), x = r.rows[0];
     return x && same(x.hash, hash) ? { id: x.id, rev: Number(x.rev), pack: x.pack, seen: Number(x.seen) } : null;
   }
+  /** A conta de uma chave de aparelho, para people.js; nulo se a chave não vale. */
+  async who(hash) { return (await this.#find(hash))?.id ?? null; }
   async #mine(hash) { return await this.#find(hash) ?? no(403, 'chave'); }
   async #state(a, rev) {
     const r = await this.db.execute({ sql: 'SELECT kind, COUNT(*) AS n FROM chaves WHERE conta = ? GROUP BY kind', args: [a.id] }), n = k => Number(r.rows.find(x => Number(x.kind) === k)?.n ?? 0);
@@ -186,6 +188,7 @@ export class Accounts {
     const a = await this.#mine(hash);
     await this.db.batch([{ sql: 'DELETE FROM chaves WHERE tag = ? AND conta = ?', args: [tag(hash), a.id] },
       { sql: 'DELETE FROM contas WHERE id = ? AND NOT EXISTS (SELECT 1 FROM chaves WHERE conta = ?)', args: [a.id, a.id] }], 'write');
+    await this.gone?.(a.id);
     return { ok: true };
   }
   /** Fica só este aparelho: os outros, a chave de recuperação e o código em aberto param de valer. */
@@ -193,12 +196,14 @@ export class Accounts {
     const a = await this.#mine(hash);
     this.#uncode(a.id);
     await this.db.execute({ sql: 'DELETE FROM chaves WHERE conta = ? AND tag <> ?', args: [a.id, tag(hash)] });
+    await this.gone?.(a.id);
     return { ok: true };
   }
   async erase({ hash }) {
     const a = await this.#mine(hash);
     this.#uncode(a.id);
     await this.db.batch([{ sql: 'DELETE FROM chaves WHERE conta = ?', args: [a.id] }, { sql: 'DELETE FROM contas WHERE id = ?', args: [a.id] }], 'write');
+    await this.gone?.(a.id);
     return { ok: true };
   }
   #uncode(id) { for (const [k, c] of this.codes) if (c.id === id) this.codes.delete(k); }

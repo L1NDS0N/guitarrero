@@ -259,6 +259,9 @@ final class Lan {
             case "ice": return m.opt("turn") == Boolean.FALSE && m.optJSONArray("servers") != null && m.optJSONArray("servers").length() == 0;     // ninguém manda a voz para outro endereço
             case "rtc": return Signal.clean(m) != null;
             case "team": return in(m, "rock", 0, 1000);
+            case "papo-on": return in(m, "others", 0, 7);
+            case "papo": return m.has("err") ? m.optString("text").length() <= 160 : in(m, "n", 1, 1 << 30) && nick(m.optString("name")) && !m.optString("text").isEmpty() && Papo.clean(m.optString("text")).equals(m.optString("text"));
+            case "papo-reported": return nick(m.optString("name"));
             case "crowd": {
                 org.json.JSONArray l = m.optJSONArray("list");
                 if (l == null || l.length() < 3 || l.length() > ROOM || m.has("team") && !in(m, "team", 0, 1000)) return false;

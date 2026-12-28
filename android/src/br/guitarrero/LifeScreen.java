@@ -29,6 +29,8 @@ final class LifeScreen {
     private Prize.News news;
     private int mean, lanes;
 
+    /** Os nomes de conquistas de outra pessoa, na ordem da página. */
+    List<String> names(org.json.JSONArray ids) { List<String> l = new ArrayList<>(); String all = "" + ids; for (Prize.Mark m : table.marks) if (all.contains("\"" + m.id + "\"")) l.add(m.name); return l; }
     LifeScreen(Game g, Art a, Prize.Table table) {
         this.g = g; this.a = a; this.table = a.life = table;
         life = Life.read(g.host.load("life", "")); prize = Prize.read(g.host.load("prize", "")); last = Life.past(g.host.load("last", ""));

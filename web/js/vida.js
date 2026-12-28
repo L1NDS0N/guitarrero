@@ -56,6 +56,8 @@ export class Vida {
     if (!more.length) return;
     this.prize.got.push(...more); this.#save(); this.changed?.();
   }
+  /** Os nomes de conquistas, na ordem da página. */
+  prizes(ids) { return this.#T.conquistas.filter(c => ids.includes(c.id)).map(c => c.name); }
   get name() { return this.#opt.name || this.#opt.nick; }
 
   /** O rosto com os adornos, num quadro de size pontos. */

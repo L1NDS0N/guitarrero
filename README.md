@@ -155,6 +155,10 @@ com **Iguais**, vale para as duas a de quem criou a sala.
 - **Lista de salas:** quem cria escolhe entre "Só com o código" e "Qualquer pessoa"; em **Ver salas**, a pública se entra num toque e a privada pede as letras. Com quem veio da lista, a voz e o envio de músicas só ligam quando os dois tocam em Voz
 - **Memes:** em **Memes**, na sala e na partida, mande um som do [MyInstants](https://www.myinstants.com) para quem está com você. Cada aparelho toca direto do site, por até 8 segundos; na primeira vez o jogo pergunta se você quer receber, e o som para num toque. **Receber memes** e **Mandar memes** ficam em Opções
 - **Ranking:** os dez melhores de cada música, dificuldade e número de trilhas
+- **Jogadores:** com a conta sem senha, a lista mostra quem está com o jogo aberto agora. Dá para ver o perfil, adicionar como amigo e **desafiar**: a mesma música, a mesma dificuldade, sem feitiço,
+  e ganha quem fizer mais pontos. Quem não quer aparecer se esconde ali mesmo. Bloquear e denunciar ficam no perfil
+- **Conversa:** entre amigos, cada mensagem some 7 dias depois de enviada. Na sala, também na da mesma Wi-Fi, conversa quem está nela, e some quando a sala fecha. Com a música tocando, a mensagem
+  aparece pequena, fora da esteira, e há frases prontas de um toque. Conversa denunciada fica guardada por 30 dias, para quem cuida do jogo ler
 - **Torneio da semana:** três por dia, de segunda a sábado. Cada um toca na hora que quiser, com três tentativas, e os vencedores disputam a chave de domingo, com placar final às 17h.
   Quem joga ganha uma medalha para o rosto, e quem vence a semana, a coroa
 - **Torneio entre amigos:** de 2 a 16 pessoas, com código ou na mesma Wi-Fi. A chave é sorteada, cada fase é um duelo ao vivo, e quem espera vê os placares

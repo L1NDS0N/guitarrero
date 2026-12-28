@@ -353,6 +353,7 @@ final class Hud {
         a.c.restore();
         if (fall >= 1 && open >= 1) a.bit("PAUSE", vw - PAUSE_X - 19, PAUSE_Y - 19, 38, 38);
     }
+    /** Onde fica o placar dos outros; as frases do chat vão embaixo dele. Em pé, embaixo da letra e dos recados. */
     /** Há garrafa ou feitiço para soltar. */
     boolean ready(Rules p) { return p.duel ? !p.powers.isEmpty() : p.sp >= Rules.SP_MIN && !p.spOn; }
     private void use(float x, float y, double now) { ember.plate(x, y, 54, now, still); a.bit("DALE", x, y, 54, 20); }

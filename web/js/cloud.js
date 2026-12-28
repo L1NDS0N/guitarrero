@@ -25,6 +25,8 @@ export class Cloud {
     if (this.s) this.#plan(1500);
   }
   get on() { return !!this.s; }
+  /** A chave deste aparelho, para se apresentar a quem joga pela internet (gente.js); nunca vai para a tela nem para um endereço. */
+  get key() { return this.s?.key ?? null; }
   /** Os recordes foram apagados com a conta desligada: o pedido que ficou sem resposta não os leva quando for refeito. */
   forget() { if (this.next) delete this.next.pack.best; }
 

@@ -61,7 +61,7 @@ const said = (kinds, s) => {                                // a frase saiu de u
 };
 let browser, base, srv;
 const HELLO = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/apresenta.json')));
-const SEEN = { diff: 1, lanes: 5, intro: true, tips: Object.keys(HELLO.tips) };         // o que fica guardado de quem já viu a apresentação e as dicas
+const SEEN = { diff: 1, lanes: 5, intro: true, folk: true, tips: Object.keys(HELLO.tips) };         // o que fica guardado de quem já viu a apresentação e as dicas
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
   mine.getStore()?.push(ctx);
@@ -1281,6 +1281,77 @@ const cases = {
       return [a, 'sábado com três torneios, queda no meio da partida, domingo com prazo, coroa e ranking'];
     } finally { for (const w of sockets) w.close(); await s.close(); }
   },
+  async jogadores() {                                        // quem joga pela internet, num servidor só dele: aviso, lista, perfil, amizade, conversa, desafio, revanche e bloqueio
+    { const t = await import('./pals_test.mjs'); t.check(); t.chat(); }
+    const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
+    const s = await start({ port: 0, db: await openDb('file::memory:') }), at = `servidor=http://127.0.0.1:${s.port}`, text = (p, id, re) => p.waitForFunction(([id, re]) => new RegExp(re).test(document.querySelector(id)?.textContent ?? ''), [id, re], { timeout: 60000 });
+    const neat = async (p, what, root = '#jogadores') => assert.deepStrictEqual(await tidy(p, root), [], what), known = p => p.waitForFunction(() => guitarrero.gente.data.id), row = (p, name) => p.locator('#jogadores [data-id]:visible', { hasText: name });
+    const { folk, ...fresh } = SEEN, make = async p => { await vault(p); await p.click('#nuvem-ligar'); await told(p, /Pronto/); await p.click('#fechar-nuvem'); await p.waitForFunction(() => document.querySelector('#jogadores').open); };
+    try {
+      const [a, b, c] = [await open(`?auto&${at}`, { kept: { ...fresh, name: 'Zeca', pic: 'saci' } }), await open(`?${at}`, { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true, kept: { ...fresh, name: 'Maria', pic: 'cantora' } }), await open(`?${at}`, { viewport: { width: 390, height: 844 }, kept: { ...fresh, name: 'Rosa', pic: 'vo' } })];
+      await shot(b, 'jogadores-menu'); await neat(b, 'cantos do menu', '#canto');
+      await b.click('#abrir-gente'); await neat(b, 'sem conta'); await shot(b, 'jogadores-sem-conta'); assert(await b.isVisible('#jogadores-conta')); await b.click('#jogadores-voltar');
+      for (const p of [a, b, c]) { await make(p); await neat(p, 'aviso'); assert(await p.isVisible('#jogadores-novo') && await p.evaluate(() => !guitarrero.gente.data.id), 'antes do aviso ninguém aparece'); }
+      await shot(b, 'jogadores-aviso');
+      for (const p of [a, b]) { await p.click('#jogadores-aparecer'); await known(p); } await c.click('#jogadores-esconder'); await known(c);
+      await text(a, '#jogadores-quantos', '1 pessoa no jogo'); await text(c, '#jogadores-quantos', '2 pessoas.*Você não aparece'); await neat(c, 'lista'); await shot(c, 'jogadores-lista-em-pe');
+      await row(a, 'Maria').click(); await a.waitForFunction(() => document.querySelector('#jogadores-amizade')); await neat(a, 'perfil'); await shot(a, 'jogadores-perfil');
+      await a.click('#jogadores-amizade'); await text(b, '#abrir-gente', 'Jogadores \\(1\\)'); await b.click('#jogadores-amigos-aba'); await text(b, '#jogadores-lista-amigos', 'Pediu sua amizade'); await neat(b, 'amigos'); await shot(b, 'jogadores-amigos-celular');
+      await row(b, 'Zeca').click(); await b.getByRole('button', { name: 'Aceitar amizade' }).click(); await a.waitForFunction(() => document.querySelector('#jogadores-conversar')); await neat(b, 'perfil no celular'); await shot(b, 'jogadores-perfil-celular');
+      // conversa: some do "Enviando", chega na hora, e o que vem escrito não vira página
+      await a.click('#jogadores-conversar'); await text(a, '#jogadores-falas', 'Diga oi'); await a.fill('#jogadores-texto', 'Oi <b>Maria</b>, bora um desafio?'); await a.keyboard.press('Enter');
+      await a.waitForFunction(() => document.querySelectorAll('#jogadores-falas li').length === 1 && !/Enviando/.test(document.querySelector('#jogadores-falas').textContent));
+      await b.click('#jogadores-conversar'); await text(b, '#jogadores-falas', 'Oi <b>Maria</b>, bora'); await b.fill('#jogadores-texto', 'k'.repeat(120)); await b.click('#jogadores-escreve button'); await text(a, '#jogadores-falas', 'k{120}');
+      for (const [p, n] of [[a, 'jogadores-conversa'], [b, 'jogadores-conversa-celular']]) { await neat(p, 'conversa'); await shot(p, n); }
+      const back = p => p.keyboard.press('Escape'); await back(a); await b.click('#jogadores-voltar');
+      await b.click('#jogadores-voltar'); await b.click('#jogadores-chat'); await b.waitForFunction(() => document.querySelector('#jogadores-chat').getAttribute('aria-checked') === 'false'); await b.click('#jogadores-voltar');
+      await a.click('#jogadores-conversar'); await text(a, '#jogadores-prazo', 'Maria desligou o chat'); assert(!await a.isVisible('#jogadores-escreve')); await back(a);
+      // desafio: recusa, aceite, partida sem feitiço, revanche
+      if (await a.locator('#jogadores-perfil select').count()) await a.selectOption('#jogadores-perfil select', 'frevo-do-saci');
+      await a.click('#jogadores-desafiar'); await b.waitForFunction(() => document.querySelector('#chamado').open); await neat(b, 'convite', '#chamado'); await shot(b, 'jogadores-convite');
+      await text(a, '#jogadores-perfil .espera', 'Esperando Maria'); await shot(a, 'jogadores-esperando'); await b.click('#chamado-sim');
+      await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.now() > 1000, null, { timeout: 40000 }))); assert(!await a.evaluate(() => document.querySelector('dialog[open]')), 'nada por cima da partida');
+      await c.evaluate(() => guitarrero.gente.go('lista')); await text(c, '#jogadores-todos', 'Tocando agora'); await shot(a, 'jogadores-partida');
+      await a.click('#frases'); await shot(a, 'conversa-frases'); await a.locator('#frases-lista button', { hasText: 'Segura!' }).click(); await b.waitForFunction(() => document.querySelector('#balao').checkVisibility()); assert.strictEqual(await b.textContent('#balao-texto'), 'Zeca: Segura!'); await shot(b, 'conversa-balao-celular');
+      await b.tap('#frases'); await shot(b, 'conversa-frases-celular'); await b.locator('#frases-lista button', { hasText: 'Eita!' }).tap(); await text(a, '#balao-texto', 'Maria: Eita!');
+      // a lista abre inteira na tela, longe dos pinos, e o botão não fica por cima de outro, também na esteira larga e em pé
+      const size = b.viewportSize();
+      for (const [mark, w, h] of [['', size.width, size.height], ['data-pinos', size.width, size.height], ['data-em-pe', 412, 915]]) {
+        await b.setViewportSize({ width: w, height: h });
+        const bad = await b.evaluate(m => {
+          if (m) document.body.setAttribute(m, '');
+          const l = document.querySelector('#frases-lista'), box = e => e.getBoundingClientRect(), hit = (p, q) => p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1;
+          l.hidden = false;
+          const list = box(l), at = box(document.querySelector('#frases')), out = [];
+          l.hidden = true;
+          for (const [name, r] of [['a lista', list], ['o botão', at]]) if (r.top < 0 || r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight * 0.7) out.push(`${name} em ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
+          if (hit(list, at)) out.push(`a lista cobre o botão: ${list.left} a ${list.right}, ${at.left} a ${at.right}`);
+          l.hidden = false; if ([...l.children].some(e => e.scrollWidth > e.clientWidth)) out.push('frase cortada'); l.hidden = true;
+          for (const e of document.querySelectorAll('#botao-pausa, #falar, #filtro, #publico, #meme')) if (e.checkVisibility() && hit(at, box(e))) out.push(`o botão cobre #${e.id}`);
+          if (m) document.body.removeAttribute(m);
+          return out;
+        }, mark);
+        assert.deepStrictEqual(bad, [], `frases na partida ${mark}`);
+      }
+      await b.setViewportSize(size);
+      await Promise.all([a, b].map(p => p.waitForFunction(() => /desafio/.test(document.querySelector('#fim-titulo').textContent), null, { timeout: 90000 })));
+      assert.strictEqual(await a.textContent('#fim-titulo'), 'Você venceu o desafio!'); assert.strictEqual(await b.textContent('#fim-titulo'), 'Zeca venceu o desafio'); await shot(a, 'jogadores-venceu'); await shot(b, 'jogadores-perdeu-celular');
+      await b.click('#fim-papo'); await b.fill('#papo-texto', 'Essa foi sorte'); await b.click('#papo-escreve button'); await text(b, '#papo-falas', 'Zeca.*Segura!.*Eita!.*Essa foi sorte'); await neat(b, 'conversa da sala', '#papo'); await shot(b, 'conversa-celular'); await b.click('#fechar-papo');
+      await text(a, '#fim-papo', 'Conversa \\([12]\\)'); await a.click('#fim-papo'); await text(a, '#papo-falas', 'Essa foi sorte'); await neat(a, 'conversa da sala', '#papo'); await shot(a, 'conversa'); await a.click('#fechar-papo');
+      await b.click('#fim-perfil'); await text(b, '#jogadores-perfil', '1 vitória em 1 desafio'); await b.click('#jogadores-voltar'); assert(!await b.isVisible('#jogadores'), 'do perfil de volta ao resultado');
+      assert.strictEqual(await a.textContent('#fim-voltar'), 'Revanche'); await a.click('#fim-voltar'); await a.waitForFunction(() => guitarrero.screen === 'sala'); await neat(a, 'sala do desafio', '#sala'); await shot(a, 'jogadores-sala'); await b.click('#fim-voltar');
+      await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 40000 })));
+      await b.evaluate(() => guitarrero.net.send({ t: 'leave' })); await b.reload(); await b.waitForFunction(() => window.guitarrero?.screen === 'menu', null, { timeout: 20000 }); await known(b);       // quem já escolheu entra sozinho, sem aviso
+      assert.strictEqual(await b.evaluate(() => document.querySelector('#jogadores').open), false);
+      await a.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 90000 }); if (await a.isVisible('#fim-sair-sala')) await a.click('#fim-sair-sala'); await a.waitForFunction(() => guitarrero.screen === 'menu');
+      // bloquear: os dois deixam de se achar
+      await b.click('#abrir-gente'); await row(b, 'Zeca').click(); const no = b.getByRole('button', { name: 'Bloquear' }); await no.click(); await b.getByRole('button', { name: 'Tem certeza?' }).click(); await text(b, '#jogadores-aviso', 'não se encontram mais');
+      await a.click('#abrir-gente'); await a.click('#jogadores-lista-aba'); await text(a, '#jogadores-quantos', 'Ninguém mais'); await b.click('#jogadores-amigos-aba'); await text(b, '#jogadores-lista-bloqueados', 'Zeca'); await neat(b, 'bloqueados'); await shot(b, 'jogadores-bloqueado');
+      const key = await a.evaluate(() => JSON.parse(localStorage.guitarreroConta).key); assert(!(await a.content()).includes(key), 'a chave não aparece na página');
+      a.errors.push(...b.errors, ...c.errors);
+      return [a, 'aviso, lista, quem se esconde, amizade, conversa, desafio, revanche e bloqueio'];
+    } finally { await s.close(); }
+  },
   async 'nome e rosto'() {                                    // sorteio, galeria, sala e partida, com o nome mais comprido num celular de 640
     const a = await open('?auto', { before: p => p.addInitScript(() => { localStorage.vida ??= JSON.stringify({ prize: { v: 1, frag: 0, got: ['estreia', 'cheia'], day: 0, met: [], wear: ['palha', 'lua'] } }); }) }), b = await open('');
     await b.setViewportSize({ width: 640, height: 360 });
@@ -1939,6 +2010,8 @@ const cases = {
       await at(a, 5000);
       all[0].say({ t: 'leave' }); all[1].say({ t: 'end', score: 150, hits: 3, misses: 2, best: 3, failed: true });
       await a.evaluate(() => guitarrero.net.send({ t: 'cast', power: 'breu' })); await a.waitForTimeout(700); await shot(a, 'turma-duelo');
+      all[4].say({ t: 'papo-on', on: true }); await a.waitForFunction(() => document.querySelector('#frases').checkVisibility()); all[4].say({ t: 'papo', text: 'Segura essa parte!' }); await a.waitForFunction(() => document.querySelector('#balao').checkVisibility());
+      await shot(a, 'turma-conversa'); await a.click('#frases'); await shot(a, 'turma-frases'); await a.click('#frases');
       assert.strictEqual(all[6].hurt, 'Zeca', 'o feitiço pega quem está na frente'); assert(all.slice(0, 6).every(o => !o.hurt));
       assert.strictEqual(await a.evaluate(() => guitarrero.screen), 'jogo', 'saiu uma, apagou outra, e a partida segue');
     } finally { clearInterval(beat); }
@@ -3475,6 +3548,12 @@ const online = {
     assert.strictEqual(await all.textContent('#sala-codigo'), code); on(); assert.strictEqual(await done, 0, text);
     return [a, 'o celular entra pelas letras e pela lista, e a web entra na sala dele'];
   },
+  async 'jogadores no aplicativo'() {                        // dois aplicativos no mesmo servidor, e a web os vê
+    const a = await open('', { kept: { ...SEEN, name: 'Zeca', pic: 'saci' } }), j = java('jogadoresweb', `http://127.0.0.1:${srv.port}`);
+    let text = ''; j.stdout.on('data', d => { text += d; }); j.stderr.on('data', d => { text += d; });
+    assert.strictEqual(await new Promise(ok => j.on('close', ok)), 0, text);
+    return [a, 'da conta ao desafio, com chat, revanche e bloqueio'];
+  },
   async 'dupla com o aplicativo'() {
     const [a, phone] = await mixed('Dupla', 'toca');
     await at(a, 20000);
@@ -3529,7 +3608,10 @@ const online = {
       const [p, text] = await f();
       assert.deepStrictEqual(p.errors, [], `erros no console: ${p.errors.join(' | ').slice(0, 600)}`);
       console.log(`  ok   ${name}: ${text}`);
-    } catch (e) { bad++; console.log(`  FALHOU ${name}: ${process.env.CASO ? e.stack : e.message}`); }
+    } catch (e) {
+      bad++; console.log(`  FALHOU ${name}, linha ${/web_e2e\.cjs:(\d+)/.exec(e.stack)?.[1]}: ${process.env.CASO ? e.stack : e.message}`);
+      for (const c of mine.getStore()) for (const p of c.pages()) console.log('    parou em', await p.evaluate(() => `${window.guitarrero?.screen}: ${[...document.querySelectorAll('dialog[open]')].map(d => `#${d.id} ${d.innerText.replace(/\s+/g, ' ').slice(0, 300)}`).join(' | ')}`).catch(() => 'página fechada'), p.errors ?? '');
+    }
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
   }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas

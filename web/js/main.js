@@ -50,6 +50,8 @@ import { Vida } from './vida.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
 import { Torneio } from './torneio.js';
+import { Gente } from './gente.js';
+import { Conversa } from './conversa.js';
 import { cleanScreen } from './clean.js';
 import { able as hears, tunerScreen } from './tuner.js';
 import { Canto, LOW } from './canto.js';
@@ -66,10 +68,10 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, cam: true, moves: true, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, cam: true, moves: true, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
-const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); };
+const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
 const motion = new Motion(input, opt, store, touch);      // sacudir quebra a garrafa; inclinar, manche ou setas ondulam a nota longa
 
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
@@ -84,7 +86,7 @@ let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;   
 let treino = null;                                          // lições dos gestos (#148)
 let records = null;                                         // marcas de cada música, minhas e da turma, e o ranking
 let attempt = null;                                            // tentativa do torneio da semana em andamento: { id, song, diff, lanes }
-let net = null, room = null, match = null, mate = null, duo = null, ghost = null, voice = null, block = null, stands = null, cups = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
+let net = null, room = null, match = null, mate = null, duo = null, ghost = null, voice = null, block = null, stands = null, cups = null, gente = null, talk = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 let memes = null;
 
 /* ------------------------------------------------ telas */
@@ -104,6 +106,7 @@ function show(name) {
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
   if (focus) focus.focus({ preventScroll: true });
   cloud?.touch(name === 'fim');
+  gente?.at(name); talk?.draw();
 }
 
 const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab);
@@ -803,7 +806,7 @@ function mateState(m) {
 }
 function leaveRoom() {
   if (room?.cup) { room = match = mate = net.room = null; snd.stop(); loading?.abort(); snd.ambience(true); return cups.leave(); }      // sair da partida é desistir do torneio
-  net?.leave(); voice?.room(null); block?.update(null); room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu');
+  net?.leave(); voice?.room(null); talk?.room(null); block?.update(null); room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu');
 }
 
 /* Tentativa do torneio da semana: a partida de sempre, sozinha, sem pausa. O fim vai para o servidor, que diz o que valeu. */
@@ -842,23 +845,24 @@ function attemptDone(title, more, gains) {
 }
 
 const onNet = {
-  open: () => { warn(''); cups?.back(); },
+  open: () => { warn(''); cups?.back(); gente?.at(screen); },
   back: () => { if (!match) return; say('Você voltou!', performance.now()); if (mate?.rival) net.send(mate.rival.ask()); },
   lost: () => {
+    gente?.lost();
     if (attempt || cups.sent) return cups.lost();            // a tentativa não depende da conexão: o placar vai quando ela voltar
     const cup = cups.on || room?.cup;
     if (cup) { room = match = mate = null; snd.stop(); loading?.abort(); show('torneio'); }
     cups.lost();
     const was = cup || room || match || $('#online').open || $('#galeria').open;
-    voice?.room(null); block?.update(null);
+    voice?.room(null); talk?.room(null); block?.update(null);
     if (room || match) { room = match = mate = null; snd.stop(); loading?.abort(); toMenu('menu'); openOnline(); }
     if (was) warn('Sem conexão com o servidor. Tente de novo.');
   },
   err: m => {
     if (m.code === 'sala' && room?.cup) { room = match = mate = null; snd.stop(); loading?.abort(); return cups.open(); }      // o servidor reiniciou no meio, ou a queda foi longa: a chave diz o que houve
     if (m.code === 'torneio-sumiu') return cups.gone(m.text);
-    warn(m.text);
-    if (m.code === 'sala' && room) { voice?.room(null); block?.update(null); room = match = mate = null; toMenu('menu'); openOnline(); }
+    warn(m.text); gente?.err(m);
+    if (m.code === 'sala' && room) { voice?.room(null); talk?.room(null); block?.update(null); room = match = mate = null; toMenu('menu'); openOnline(); }
     if (m.code === 'placar' && screen === 'fim') $('#fim-ranking').textContent = m.text;
   },
   week: m => { if (!cups.week) warn(''); cups.gotWeek(m); }, 'week-play': m => attemptPlay(m), 'week-done': m => cups.done(m), cup: m => cups.got(m), 'cup-live': m => cups.scores(m), 'cup-top': m => cups.top(m),
@@ -870,6 +874,7 @@ const onNet = {
     tellWay();
     records.room(m);
     voice.room(m);
+    talk.room(m);
     block.update(m).then(() => room && drawRoom());
     $('#online').close(); $('#galeria').close(); $('#salas').close();
     if (fresh && m.you === 0 && wanted && m.mode !== wanted) net.send({ t: 'set', mode: wanted });
@@ -881,6 +886,7 @@ const onNet = {
     if (screen === 'sala' && voice.talk) tips.offer($('#sala'), [...m.list && own.some(s => s.notes.some(n => n)) ? ['bloco'] : [], ...m.players.length > 1 ? ['voz'] : []]);
   },
   left: m => warn(`${m.name} saiu da sala.`),
+  papo: m => talk.got(m), 'papo-on': m => talk.got(m), 'papo-reported': m => talk.got(m),
   load: async m => {
     warn('');
     for (const d of document.querySelectorAll('dialog[open]')) d.close();
@@ -898,6 +904,7 @@ const onNet = {
     }
   },
   go: m => { if (match && chart) { quitAt = 0; match.at = m.at - match.off; restart(FULL); } },
+  ...Object.fromEntries(['me', 'people', 'who', 'friends', 'friend', 'chat', 'said', 'reported', 'daring', 'dared', 'dare-end'].map(t => [t, m => gente?.got(m)])),
   suggest: m => block.suggested(m),
   rooms: m => drawLobby(m.list),
   meme: m => memes.hear(m, m.name),
@@ -916,9 +923,10 @@ const onNet = {
     snd.stop();
     if (match) records.result(m, chart, match.diffs, match.seat, match.lanes, auto).catch(e => console.warn('marcas:', e.message));
     match = mate = null;
-    const tie = m.mode === 'duelo' && !m.winner, many = m.players.length > 2, order = m.players.map((p, i) => i);
+    const dare = m.mode === 'desafio', tie = m.mode !== 'dupla' && !m.winner, many = m.players.length > 2, order = m.players.map((p, i) => i), what = dare ? 'desafio' : 'duelo';
+    const them = many ? null : room?.players[1 - room.you]?.id;      // na turma, o perfil de cada um se abre na sala
     if (many) order.sort((a, b) => m.players[a].place - m.players[b].place);
-    $('#fim-titulo').textContent = m.failed ? phrase('over') : m.mode === 'dupla' ? many ? 'Eita turma arretada!' : 'Eita dupla arretada!' : tie ? 'Empate!' : m.won ? 'Você venceu o duelo!' : `${perfil.shown(m.players, many ? order[0] : 1 - m.you)} venceu o duelo`;
+    $('#fim-titulo').textContent = m.failed ? phrase('over') : m.mode === 'dupla' ? many ? 'Eita turma arretada!' : 'Eita dupla arretada!' : tie ? 'Empate!' : m.won ? `Você venceu o ${what}!` : `${perfil.shown(m.players, many ? order[0] : 1 - m.you)} venceu o ${what}`;
     $('#fim-estrelas').textContent = m.mode === 'dupla' ? `${m.team.toLocaleString('pt-BR')} pontos` : '';
     $('#fim-dados').hidden = true;
     const t = $('#fim-dupla');
@@ -926,7 +934,8 @@ const onNet = {
     t.replaceChildren(...order.map(i => { const p = m.players[i], r = document.createElement('tr'), who = node('th', ''); if (i === m.you) r.className = 'eu'; if (many) r.append(node('td', `${p.place}º`)); who.append(look(p, many ? 26 : 36), `${perfil.shown(m.players, i)}${m.players.some(q => (q.part ?? 'guitarra') !== 'guitarra') ? `, ${PARTS[p.part ?? 'guitarra'].toLowerCase()}` : ''}`); r.append(who, node('td', p.score.toLocaleString('pt-BR')), node('td', p.left ? 'saiu' : p.failed ? 'apagou' : p.pct === null ? '' : `${p.pct}%`)); return r; }));
     if (m.total) $('#fim-estrelas').textContent += `${$('#fim-estrelas').textContent ? '. ' : ''}No bloco: ${m.total.toLocaleString('pt-BR')} pontos`;
     $('#fim-solo').hidden = true; $('#fim-sala').hidden = false;
-    $('#fim-voltar').textContent = m.cup ? 'Ver a chave' : m.more ? 'Próxima música' : 'Voltar pra sala';
+    $('#fim-voltar').textContent = m.cup ? 'Ver a chave' : m.more ? 'Próxima música' : dare && room?.players.length > 1 ? 'Revanche' : 'Voltar pra sala';
+    $('#fim-perfil').hidden = !them || !gente?.data.id; $('#fim-perfil').onclick = () => gente.see(them);
     $('#fim-sair-sala').hidden = !!m.cup;
     if (m.cup) setTimeout(() => { if (screen === 'fim' && !match && !room) cups.open(); }, 8000);      // a chave não espera
     if (m.cup && m.tie) $('#fim-titulo').textContent = `Empate nos pontos! ${m.won ? 'Você passou' : 'Passou a outra pessoa'}: vale quem errou menos`;
@@ -951,6 +960,7 @@ function drawRoom() {
     const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${two ? `${PARTS[p.part]}, ` : ''}${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}${howOf(p)}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
     if (p) li.append(look(p, many ? 32 : 40));
     li.append(say);
+    if (p?.id && i !== room.you && gente?.data.id) { const b = node('button', 'Perfil'); b.type = 'button'; b.setAttribute('aria-label', `Perfil de ${p.name}`); b.onclick = () => gente.see(p.id); li.append(b); }
     return li;
   }));
   const song = $('#sala-musica');
@@ -971,10 +981,11 @@ function drawRoom() {
     b.onclick = () => !off && net.send({ t: key === 'diff' || key === 'part' ? key : 'set', [key]: v });
     return b;
   }));
-  $('#sala-quantos').hidden = $('#sala-quantos-nome').hidden = !room.sizes;      // servidor antigo só tem sala de duas
+  const dare = room.mode === 'desafio';
+  $('#sala-quantos').hidden = $('#sala-quantos-nome').hidden = !room.sizes || dare;      // servidor antigo só tem sala de duas
   if (room.sizes) row('#sala-quantos', (host ? room.sizes : [size]).map(n => [n, n]), size, 'size', !host);
-  row('#sala-modo', [['dupla', many ? 'Turma junta' : 'Dupla'], ['duelo', 'Duelo']], room.mode, 'mode', !host);
-  $('#sala-entrada').hidden = $('#sala-entrada-nome').hidden = typeof room.open !== 'boolean' || lack < 1;      // cheia, tanto faz
+  row('#sala-modo', dare ? [['desafio', 'Desafio por pontos']] : [['dupla', many ? 'Turma junta' : 'Dupla'], ['duelo', 'Duelo']], room.mode, 'mode', !host);
+  $('#sala-entrada').hidden = $('#sala-entrada-nome').hidden = typeof room.open !== 'boolean' || lack < 1 || dare;      // cheia, tanto faz
   row('#sala-entrada', [[false, 'Só com o código'], [true, 'Qualquer pessoa']], room.open, 'open', !host);
   row('#sala-trilhas', LANES.filter(l => l !== 3 || room.three).map(l => [l, l]), room.lanes, 'lanes', !host);
   $('#sala-parte').hidden = $('#sala-parte-nome').hidden = !two;
@@ -984,13 +995,13 @@ function drawRoom() {
   $('#sala-mao').hidden = $('#sala-mao-nome').hidden = !room.hands;
   row('#sala-mao', [['cada', 'Livre'], ['dedos', 'Polegares'], ['mao', 'Gestos na câmera']], room.hands, 'hands', !host);
   row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', room.same && !host);
-  if (typeof room.same === 'boolean' && (host || room.same)) {        // servidor antigo não manda
+  if (typeof room.same === 'boolean' && !dare && (host || room.same)) {        // servidor antigo não manda
     const b = node('button', 'Iguais');
     b.type = 'button'; b.title = many ? 'Mesma dificuldade para todos' : 'Mesma dificuldade para os dois'; b.disabled = !host; b.setAttribute('aria-pressed', room.same); b.setAttribute('aria-label', b.title);
     b.onclick = () => net.send({ t: 'set', same: !room.same });
     $('#sala-diff').append(b);
   }
-  $('#sala-dica').textContent = room.mode === 'dupla' ? many ? 'O ponteiro ROCHEDA é de todos: a turma segura as pontas de quem errar.' : 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : `Acerte as frases de estrela para ganhar feitiços e solte com Espaço.${many ? ' O feitiço pega quem está na frente.' : ''}`;
+  $('#sala-dica').textContent = dare ? 'Sem feitiço: ganha quem fizer mais pontos.' : room.mode === 'dupla' ? many ? 'O ponteiro ROCHEDA é de todos: a turma segura as pontas de quem errar.' : 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : `Acerte as frases de estrela para ganhar feitiços e solte com Espaço.${many ? ' O feitiço pega quem está na frente.' : ''}`;
   if (room.arrows === 'com') $('#sala-dica').textContent = 'Com setas: arraste na tela ou aponte o manche. Teclado e MIDI tocam sem.';
   else if (room.arrows === 'sem') $('#sala-dica').textContent = 'Sem setas: ninguém arrasta.';
   if (room.hands === 'mao') $('#sala-dica').textContent = handed() ? 'Encoste o polegar num dedo: cada dedo toca uma cor. A imagem fica neste aparelho.' : 'No celular, gestos na câmera. No computador, como de costume.';
@@ -1124,9 +1135,13 @@ function setupNet(url) {
   $('#bloco').addEventListener('close', () => { if (room) drawRoom(); });      // desistiu da música: o seletor volta para a da sala
   $('#sala-pronto').onclick = () => { snd.wake(); if (room.list && voice.talk && room.players.length > 1 && block.open().length) { block.receive(); return drawRoom(); } const on = !room.players[room.you].ready; if (on && handed() && !maos.live) return camera(); net.send({ t: 'ready', on }); };
   $('#sala-sair').onclick = $('#fim-sair-sala').onclick = leaveRoom;
-  $('#fim-voltar').onclick = () => { if (!room && !match) cups.open(); else if (room && !match) { show('sala'); drawRoom(); } };
-  if (opt.name) net.connect();                     // já deixa o servidor acordado para o ranking
+  $('#fim-voltar').onclick = () => { if (!room && !match) cups.open(); else if (room && !match) { const again = room.mode === 'desafio' && room.players.length > 1; show('sala'); drawRoom(); if (again && !room.players[room.you].ready) $('#sala-pronto').click(); } };
   setupCloud(url);
+  gente = new Gente({ net, opt, cat, store, vida, cloud: () => cloud, wake: () => snd.wake(), song: () => (sel && !sel.own ? sel : null), free: () => !match && !attempt && !trial && !room && !ending && ['menu', 'musicas', 'fim'].includes(screen) });
+  net.hello = () => gente.hello();
+  talk = new Conversa({ net, opt, store, screen: () => screen });
+  $('#nuvem').addEventListener('close', () => gente.notice());
+  if (opt.name || cloud.on) { net.connect(); gente.same(); }                     // já deixa o servidor acordado para o ranking
 }
 
 /* ------------------------------------------------ meu progresso */
@@ -1136,7 +1151,7 @@ function setupCloud(url) {
   const whole = n => Math.max(0, Math.round(n) || 0);
   let draw = () => {};
   cloud = new Cloud({
-    url, busy: () => !!match || !!attempt || !!ending || !!loading || ['jogo', 'pausa', 'carregando'].includes(screen) || !!intro?.training, change: () => draw(),
+    url, busy: () => !!match || !!attempt || !!ending || !!loading || ['jogo', 'pausa', 'carregando'].includes(screen) || !!intro?.training, change: () => { draw(); gente?.same(); },
     read: () => {
       const best = {};
       for (const [k, b] of Object.entries(opt.best)) { const now = k.endsWith('/2') && k.split('/').length === 4, id = now ? k.slice(0, -2) : k; if (now || !best[id]) best[id] = [now ? whole(b.score) : 0, Math.max(whole(b.stars), best[id]?.[1] ?? 0), now ? whole(b.pct) : 0]; else best[id][1] = Math.max(best[id][1], whole(b.stars)); }
@@ -1624,11 +1639,11 @@ try {
   drawBadge();
   await setupStudio();
   setupNet((local && new URLSearchParams(location.search).get('servidor')) || (await server).url || (local ? 'http://localhost:8787' : ''));
-  if (opt.intro || own.length || Object.keys(opt.best).length) { intro.home.seen(); show('menu'); } else welcome();
+  if (opt.intro || own.length || Object.keys(opt.best).length) { intro.home.seen(); show('menu'); gente?.notice(); } else welcome();
   requestAnimationFrame(frame);
 } catch (e) {
   console.error(e);
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get cups() { return cups; }, get intro() { return intro; }, get treino() { return treino; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

@@ -121,6 +121,7 @@ final class CloudCheck {
         prefs.put("hum", "0");                              // mudou e fechou antes de o jogo olhar: vale o que a pessoa fez
         Check.Phone q = new Check.Phone(800, prefs, null, true);
         q.step(16); must(q.g.cloud.on() && prefs.get("hum").equals("0"), "reabrir");
+        q.step(16); must(q.g.screen == Game.Screen.PALS, "quem já tem conta lê uma vez que aparece na lista"); q.g.key(Game.Key.BACK); q.step(16); must(q.g.screen == Game.Screen.MENU, "o aviso não insiste");
         // Desligado por outro aparelho: sai da conta e fica com tudo
         reply[0] = "{\"err\":\"chave\"}"; code[0] = 403; prefs.put("strings", "0"); q.step(1100);
         q.until(() -> !q.g.cloud.on(), 16, "desligado de longe: " + q.g.cloud.said + q.g.cloud.dirty() + seen.subList(seen.size() - 2, seen.size()));

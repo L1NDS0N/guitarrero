@@ -1238,7 +1238,8 @@ const cases = {
           const list = box(l), at = box(document.querySelector('#frases')), out = [];
           l.hidden = true;
           for (const [name, r] of [['a lista', list], ['o botão', at]]) if (r.top < 0 || r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight * 0.7) out.push(`${name} em ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
-          if (hit(list, at)) out.push('a lista cobre o botão');
+          if (hit(list, at)) out.push(`a lista cobre o botão: ${list.left} a ${list.right}, ${at.left} a ${at.right}`);
+          l.hidden = false; if ([...l.children].some(e => e.scrollWidth > e.clientWidth)) out.push('frase cortada'); l.hidden = true;
           for (const e of document.querySelectorAll('#botao-pausa, #falar, #filtro, #publico, #meme')) if (e.checkVisibility() && hit(at, box(e))) out.push(`o botão cobre #${e.id}`);
           if (m) document.body.removeAttribute(m);
           return out;

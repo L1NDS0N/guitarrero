@@ -6,7 +6,7 @@ import { Pace, LEVELS, MENU, WAIT, FLOW, PLAZA } from './pace.js';
 import { Duo } from './duo.js';
 import { Folk } from './folk.js';
 import { ahead, drawBoard, drawHud, laneAt, starAt, pins, place, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, shift, span } from './view.js';
-import { Moons } from './moons.js';
+import { Moons, HALF } from './moons.js';
 import { aim as aimed } from './thumbs.js';
 import { still } from './moonview.js';
 import { LANES, Play } from './game.js';
@@ -70,7 +70,7 @@ const motion = new Motion(input, opt, store, touch);      // sacudir quebra a ga
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
 let saidWay = null;                                          // o que esta sala já ouviu de mim (tellWay)
 const HOW = ['Segure e arraste até o anel!', 'Segure uma e bata na outra!', 'Solte na barra e segure a outra!'], shownHow = [];      // slide, hammer-on e pull-off: como se faz, uma vez por visita
-let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
+let moons = null, told = 0, taught = -1e9;                   // luas do manche; told: de que tipos já disse, nesta música, como se faz; taught: quando ensinou outro gesto, que a lua não atropela
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
 let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
@@ -447,7 +447,7 @@ function restart(how = AGAIN) {
   sung(opt.lyrics && lyrics || []);
   setChords(mended = merged(chart.chords ?? []));
   if (match) stands.start(play, match.off, fingers);
-  setMoons(moons = new Moons(opt.moon ? play.notes : [], chart.beats, chart.bars, lanes, chart.moves)); still(opt.calm);
+  told = 0; taught = -1e9; setMoons(moons = new Moons(opt.moon ? play.notes : [], chart.beats, chart.bars, lanes, chart.moves)); still(opt.calm);
   chart.beatI = 0;
   over = 0;
   resetView();
@@ -651,8 +651,9 @@ function frame(t) {
     if (motion.tilt.take() || cmds.includes('star')) play.star();
     moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
     play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
-    if (!told && moons.busy(now)) { told = true; say(moons.touch ? 'Aperte e passe o dedo em volta!' : 'Gire o manche com a lua!', performance.now()); }
-    if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; say(HOW[play.glide.tie ?? 0], performance.now()); }
+    const lua = moons.near(now);
+    if (lua & ~told && now - taught > 1500) { told |= lua; say(moons.touch ? lua === HALF ? 'Meia-lua: aperte e dê meia volta!' : 'Lua inteira: aperte e dê a volta toda!' : 'Gire o manche com a lua!', performance.now()); }
+    if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; taught = now; say(HOW[play.glide.tie ?? 0], performance.now()); }
     snd.wide(play.spOn && opt.wide);
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);

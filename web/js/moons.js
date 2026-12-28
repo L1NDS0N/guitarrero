@@ -4,7 +4,7 @@
 import { sideOf, told, TURNS } from './thumbs.js';
 export const HALF = 1, FULL = 2;
 const OPEN = 400, SHUT = [0, 700, 1000], NEED = [0, Math.PI * 0.8, Math.PI * 1.7];     // ms antes e depois da nota em que o giro vale; quanto girar, com folga
-const REST = 500, GAP = [0, 300, 500], BARS = 8, APART = 4000;           // folga até a nota seguinte; compassos de uma frase; ms entre duas luas
+const REST = 500, SOON = 1300, GAP = [0, 300, 500], BARS = 8, APART = 4000;           // SOON: quanto antes da nota sai o aviso; folga até a nota seguinte; compassos de uma frase; ms entre duas luas
 
 /** Com as marcas da música (moves), a lua só vem em nota que fica soando, sem outro gesto nela nem logo depois. */
 const rings = (n, moves) => !moves || n.sus > 0 && !moves.some(m => m[1] >= n.ms - 3 && m[0] <= n.ms + 1100);
@@ -16,10 +16,10 @@ export function pick(notes, beats, bars, moves = null) {
     return free >= GAP[FULL] ? FULL : free >= GAP[HALF] ? HALF : 0;
   }), beats, bars);
 }
-/** room: que lua cabe em cada nota; every: quantas meias entre duas cheias; halves: quantas já contam no começo. */
-function phrases(notes, room, beats, bars, every = 3, halves = 0) {
+/** room: que lua cabe em cada nota; every: quantas meias antes de cada cheia. */
+function phrases(notes, room, beats, bars, every = 3) {
   const out = [];
-  for (let b = 0, i = 0, last = -APART; b < bars.length; b += BARS) {
+  for (let b = 0, i = 0, halves = 0, last = -APART; b < bars.length; b += BARS) {
     const end = b + BARS < bars.length ? beats[bars[b + BARS]] : 1e9, want = halves < every ? HALF : FULL;
     let best = -1;
     for (; i < notes.length && notes[i].ms < end; i++) if (room[i] && notes[i].ms - last >= APART && (best < 0 || Math.min(room[i], want) >= Math.min(room[best], want))) best = i;
@@ -42,7 +42,7 @@ export function orbit(notes, beats, bars, lanes, moves = null) {
     return k < notes.length ? notes[k].ms - n.ms : 1e9;
   });
   const room = same.map(g => g >= FREE[FULL] ? FULL : g >= FREE[HALF] ? HALF : 0);
-  for (const { n, kind } of phrases(notes, room, beats, bars, 2, 2)) {        // folga para a cheia é rara: a primeira que couber já vem
+  for (const { n, kind } of phrases(notes, room, beats, bars, 2)) {        // a música começa pelas meias
     n.moon = kind; n.till = n.ms + Math.min(MOST[kind], same[notes.indexOf(n)] - 80);
     for (const o of notes) if (o.soft && o.ms >= n.ms && o.ms < n.till + 110) { o.pull = undefined; o.soft = false; }       // um gesto de cada vez
   }
@@ -63,6 +63,8 @@ export class Moons {
   of(n) { return this.on ? this.list.find((m, k) => k >= this.i && m.n === n)?.kind ?? 0 : 0; }
   /** Lua na linha, ou o resto do giro que acabou de valer: o manche para cima é da lua, e não do Star Power. */
   busy(now) { const m = this.next; return this.on && !!this.won && now - this.won.t < REST || !!m && now > m.n.ms - OPEN - 300 && now < m.n.ms + SHUT[m.kind]; }
+  /** A lua já está à vista na esteira: hora de dizer o que fazer. */
+  near(now) { const m = this.next; return m && m.n.ms - now < SOON && now < m.n.ms ? m.kind : 0; }
   /** Nota já tocada, à espera do giro. */
   get hand() { const m = this.next; return m && m.n.st === (this.touch ? 3 : 1) ? m : null; }
   /** O que girou mais; negativo: para o outro lado. */

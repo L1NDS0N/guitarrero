@@ -1,0 +1,2 @@
+S="real/musica2 real/musica3 real/musica4 real/musica1 real/musica5 real/musica6"; for s in $S; do echo $s; done | xargs -P4 -I{} node gen5.mjs sep js ${1:-novo} {}
+for s in $S; do echo "$s clímax: $(node -e "const c=JSON.parse(require('fs').readFileSync('$s/${1:-novo}.json'));console.log(c.climax.map(([a,z])=>(a/1000).toFixed(0)+'-'+(z/1000).toFixed(0)).join(' '))")"; python3 med.py $s ${1:-novo} | tail -2; done

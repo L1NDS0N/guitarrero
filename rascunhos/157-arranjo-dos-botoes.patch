@@ -1,0 +1,468 @@
+From 28647b284d0cee01814f3fe314da5d55f4f7a0c6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 27 Dec 2026 22:53:23 +0000
+Subject: [PATCH] =?UTF-8?q?feat(android):=20os=20bot=C3=B5es=20da=20tela?=
+ =?UTF-8?q?=20em=20tr=C3=AAs=20arranjos:=20fliperama,=20lado=20a=20lado=20?=
+ =?UTF-8?q?e=20livre=20(#157)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+No livre a pessoa arrasta cada botão, e o lugar fica guardado por quantidade de notas.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ android/src/br/guitarrero/Arrange.java        | 114 ++++++++++++++++++
+ android/src/br/guitarrero/Board.java          |  18 ++-
+ android/src/br/guitarrero/Clean.java          |   2 +
+ android/src/br/guitarrero/CleanScreen.java    |   2 +-
+ android/src/br/guitarrero/Game.java           |  23 +++-
+ tests/android/br/guitarrero/ArrangeCheck.java |  83 +++++++++++++
+ tests/android/br/guitarrero/Check.java        |   1 +
+ tests/android/br/guitarrero/GlideCheck.java   |  10 +-
+ 8 files changed, 231 insertions(+), 22 deletions(-)
+ create mode 100644 android/src/br/guitarrero/Arrange.java
+ create mode 100644 tests/android/br/guitarrero/ArrangeCheck.java
+
+diff --git a/android/src/br/guitarrero/Arrange.java b/android/src/br/guitarrero/Arrange.java
+new file mode 100644
+index 0000000..dc9e1bd
+--- /dev/null
++++ b/android/src/br/guitarrero/Arrange.java
+@@ -0,0 +1,114 @@
++package br.guitarrero;
++
++/** Onde ficam os botões da tela (#157): um em cima do outro, lado a lado ou onde a pessoa os puser. E a tela em que ela os arrasta. Só no Android: na web se toca na própria nota. */
++final class Arrange {
++    static final int STACK = 0, ROW = 1, FREE = 2;
++    static final String[] NAMES = {"Fliperama", "Lado a lado", "Livre"};
++    static final String KEY = "botoes";                     // o arranjo; com "/4" no fim, o lugar de cada botão, para 4 notas
++    static final float TOP = 100, GAP = 4, CLOSE = 0.96f;    // CLOSE: encostar pode, um tico, como nos arcos de 5 e 6 notas; acima de TOP ficam a pausa, a letra e o toque que solta o Star Power
++    private static final float[][][] ARC = {{{70, 262, 56}}, {{46, 226, 41}, {112, 290, 41}}, {{36, 216, 34}, {94, 250, 34}, {128, 311, 34}}};      // a contar da beira: 1+1, 2+2, 3+2 e 3+3, num arco que acompanha o polegar
++
++    /** x, y e raio de cada botão. half: meia largura da esteira no pé, que a fileira não cobre. saved: o que write guardou. */
++    static float[][] pads(int kind, String saved, int lanes, float vw, float vh, float half) {
++        float[][] out = new float[lanes][];
++        int left = (lanes + 1) / 2;
++        for (int l = 0; l < lanes; l++) {
++            boolean right = l >= left;
++            int n = right ? lanes - left : left, i = right ? lanes - 1 - l : l;      // quantos deste lado, e qual, da beira para dentro
++            float[] p = ARC[n - 1][i].clone();
++            if (kind == ROW && n > 1) {
++                p[2] = Math.min(p[2], (vw / 2 - half - GAP * (n + 1)) / 2 / n);
++                p[0] = GAP + p[2] + i * (2 * p[2] + GAP); p[1] = 290;
++            }
++            if (right) p[0] = vw - p[0];
++            out[l] = p;
++        }
++        if (kind != FREE || saved.isEmpty()) return out;
++        String[] at = saved.split(" ");
++        if (at.length != lanes) return out;
++        float[][] free = new float[lanes][];
++        try {
++            for (int l = 0; l < lanes; l++) {
++                String[] v = at[l].split(",");
++                float x = Float.parseFloat(v[0]);
++                free[l] = new float[] {x < 0 ? vw + x : x, Float.parseFloat(v[1]), out[l][2]};
++            }
++        } catch (RuntimeException e) { return out; }        // guardado estragado: o de sempre
++        for (int l = 0; l < lanes; l++) if (!fits(free, l, free[l][0], free[l][1], vw, vh)) return out;
++        return free;
++    }
++    /** Cada lugar a contar da beira mais perto: serve em tela de outra largura. */
++    static String write(float[][] pads, float vw) {
++        StringBuilder s = new StringBuilder();
++        for (float[] p : pads) s.append(s.length() > 0 ? " " : "").append(Math.round(p[0] > vw / 2 ? p[0] - vw : p[0])).append(',').append(Math.round(p[1]));
++        return s.toString();
++    }
++    /** O botão l cabe ali: dentro da tela, sem encostar em outro nem no botão da voz. */
++    static boolean fits(float[][] pads, int l, float x, float y, float vw, float vh) {
++        float r = pads[l][2];
++        if (!(x >= r && x <= vw - r && y >= TOP + r - 1 && y <= vh - r)) return false;      // assim, NaN também não cabe
++        for (int i = 0; i < pads.length; i++) if (i != l && Math.hypot(x - pads[i][0], y - pads[i][1]) < CLOSE * (r + pads[i][2])) return false;
++        return Math.hypot(x - vw + Board.TALK_X, y - Board.MASK_Y) >= r + 23;
++    }
++
++    /* ---------------------------------------------- a tela */
++
++    private final Game g;
++    private final Art a;
++    private Rules rules;
++    private Library.Chart chart;
++    private int id = -1, held;                              // dedo que arrasta, e o botão que ele leva
++    private float dx, dy;
++    private boolean moved;
++    Arrange(Game g, Art a) { this.g = g; this.a = a; }
++
++    void open() {
++        rules = new Rules(new Rules.Note[0], 1, g.lanes, false, null, g);
++        chart = new Library.Chart();
++        chart.beats = new int[] {0, 500, 1000, 1500, 2000, 2500, 3000, 3500}; chart.bar = new boolean[] {true, false, false, false, true, false, false, false};
++        id = -1;
++        g.arranging(true);
++    }
++    /** Devolve se o toque é de um botão. Só no arranjo Livre eles saem do lugar. */
++    boolean touch(int finger, float x, float y, int kind) {
++        float[][] pads = g.board.pads;
++        if (kind == 0) {
++            if (id >= 0 || g.board.kind != FREE || y < TOP - 4) return false;
++            for (int l = 0; l < pads.length; l++) if (Math.hypot(x - pads[l][0], y - pads[l][1]) < pads[l][2] + 4) { id = finger; held = l; dx = pads[l][0] - x; dy = pads[l][1] - y; return true; }
++            return false;
++        }
++        if (kind != 3 && finger != id || id < 0) return false;
++        if (kind == 1) {
++            float r = pads[held][2], nx = Math.max(r, Math.min(g.sw - r, x + dx)), ny = Math.max(TOP + r, Math.min(g.sh - r, y + dy));
++            if (fits(pads, held, nx, ny, g.sw, g.sh)) { pads[held] = new float[] {nx, ny, r}; moved = true; }      // em cima de outro, espera do lado de cá
++        } else id = -1;
++        return true;
++    }
++    private void keep(String at) { g.host.save(KEY + "/" + g.lanes, at); }
++    private void pick(int kind) {
++        if (kind == FREE && g.host.load(KEY + "/" + g.lanes, "").isEmpty()) keep(write(g.board.pads, g.sw));      // começa de onde está
++        g.host.save(KEY, "" + kind);
++        g.arranging(true);
++    }
++    void draw(long t) {
++        synchronized (g) {
++            if (moved && id < 0) { moved = false; keep(write(g.board.pads, g.sw)); }
++            rules.held = id < 0 ? 0 : 1 << held;
++        }
++        Board b = g.board;
++        b.draw(rules, chart, 0, 1);
++        b.hud(rules, 0, 60000, t, true, 1, 1, true, g.calm());
++        float w = 460, x = g.sw / 2 - w / 2, y = 3, bw = (w - 24 - 18) / 4;
++        a.rect(x + 4, y + 5, w, 93, 0x80000000);
++        a.paper(x, y, w, 93);
++        a.text("Botões na tela, com " + g.lanes + " notas", x + 12, y + 17, 16, Art.RED, -1, false, false);
++        a.text(b.kind == FREE ? "Arraste cada um para onde quiser" : "Para arrastar cada um, toque em Livre", x + 12, y + 35, 13.5f, Art.INK, -1, false, false);
++        if (b.kind == FREE) g.button("Voltar ao padrão", x + w - 152, y + 8, 140, 32, false, false, () -> { keep(""); pick(STACK); });
++        for (int i = 0; i < 3; i++) { final int k = i; g.button(NAMES[i], x + 12 + i * (bw + 6), y + 47, bw, 38, i == b.kind, false, () -> pick(k)); }
++        g.button("Pronto", x + 12 + 3 * (bw + 6), y + 47, bw, 38, true, true, this::back);
++    }
++    void back() {
++        synchronized (g) { if (moved) { moved = false; keep(write(g.board.pads, g.sw)); } id = -1; }
++        g.arranging(false);
++    }
++}
+diff --git a/android/src/br/guitarrero/Board.java b/android/src/br/guitarrero/Board.java
+index 0805f32..0a63cbd 100644
+--- a/android/src/br/guitarrero/Board.java
++++ b/android/src/br/guitarrero/Board.java
+@@ -25,9 +25,10 @@ final class Board {
+         Mate[] crowd; int you, how; }                       // crowd: sala com mais de duas pessoas, todas, na ordem do servidor; how: 0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu
+     Boolean talk;                                           // botão de falar: null some; true, falando
+     // Botão de falar: ao lado do trapézio; com a tela em pé, embaixo dele. Mais abaixo, o filtro da voz
+-    float talkX() { return tall() ? vw - 30 : vw - 167; }
++    static final float TALK_X = 167, MASK_Y = 123;          // deitado; os botões arrastados não ficam em cima (Arrange)
++    float talkX() { return tall() ? vw - 30 : vw - TALK_X; }
+     float talkY() { return tall() ? 216 : 77; }
+-    float maskY() { return tall() ? 262 : 123; }
++    float maskY() { return tall() ? 262 : MASK_Y; }
+     private boolean tall() { return H > vw; }
+     private static final float TALL_HY = 118, LOW = 158;    // tela em pé: horizonte, e quanto sobra embaixo dos alvos para o polegar
+     String mask = "";                                       // rosto do filtro de agora
+@@ -35,6 +36,8 @@ final class Board {
+     volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
+     String[] letters;                                       // em Libras, a letra de cada pista
+     float[][] pads = {};                                    // x, y, raio, um por pista
++    int kind;                                               // arranjo dos botões (Arrange), e onde a pessoa os pôs
++    String spots = "";
+ 
+     // O que a pessoa liga e desliga na tela Opções
+     boolean showBar = true, showChords = true, tint = true, strings = true;
+@@ -55,21 +58,14 @@ final class Board {
+     void say(String s, long t) { msg = s; msgAt = t; msgLines = null; }
+     String saying() { return msg; }
+ 
+-    /** 1+1, 2+2, 3+2 e 3+3 botões, num arco que acompanha o polegar. */
+     void size(float vw, float vh, int lanes) {
+         this.vw = hud.vw = vw; H = hud.H = vh; cx = vw / 2;
+         boolean tall = vh > vw;
+         wide = hud.wide = pins && !tall;
+         HY = tall ? TALL_HY : 85; SY = tall ? vh - LOW : 300; FAR = SY - HY;
+-        float[][][] arc = {{{70, 262, 56}}, {{46, 226, 41}, {112, 290, 41}}, {{36, 216, 34}, {94, 250, 34}, {128, 311, 34}}};
+-        int left = (lanes + 1) / 2;
++        if (!pins) { pads = Arrange.pads(kind, spots, lanes, vw, vh, lane(lanes) * lanes / 2 + RAIL_W); return; }
+         pads = new float[lanes][];
+-        if (pins) { for (int l = 0; l < lanes; l++) pads[l] = new float[] {laneX(l, lanes), SY, Math.min(BIG, lane(lanes)) / 2}; return; }
+-        for (int l = 0; l < lanes; l++) {
+-            boolean r = l >= left;
+-            float[] p = arc[(r ? lanes - left : left) - 1][r ? lanes - 1 - l : l];
+-            pads[l] = new float[] {r ? vw - p[0] : p[0], p[1], p[2]};
+-        }
++        for (int l = 0; l < lanes; l++) pads[l] = new float[] {laneX(l, lanes), SY, Math.min(BIG, lane(lanes)) / 2};
+     }
+ 
+     /** Pistas sob o dedo: a mais perto, ou duas quando ele cai bem no meio delas. */
+diff --git a/android/src/br/guitarrero/Clean.java b/android/src/br/guitarrero/Clean.java
+index dd58caa..d52431a 100644
+--- a/android/src/br/guitarrero/Clean.java
++++ b/android/src/br/guitarrero/Clean.java
+@@ -13,6 +13,8 @@ final class Clean {
+     /** As opções de fábrica. Nome, rosto, recordes, dicas e mapas de controle não são opção. */
+     static final String[][] BASE = {{"diff", "1"}, {"lanes", "4"}, {"take", "0"}, {"speed", "0"}, {"offset", "0"}, {"lyrics", "1"}, {"silent", "0"}, {"bar", "1"}, {"chords", "1"}, {"tint", "1"}, {"strings", "1"}, {"split", "1"}, {"slide", "1"}, {"tie", "1"}, {"moon", "1"}, {"arrow", "1"}, {"pulls", "0"}, {"pins", "0"}, {"up", "0"},
+         {"graficos", "-1"}, {"calm", "0"}, {"shake", "2"}, {"buzz", "1"}, {"hum", "1"}, {"vroom", "1"}, {"vfx", "normal"}, {"vlevel", "-45"}, {"vvol", "100"}, {"vmute", "0"}, {"vduck", "0"}, {"vclean", "1"}};
++    /** O arranjo dos botões da tela, que só o Android tem (Arrange): volta ao de fábrica quando não há nada guardado. */
++    static final List<String> PLACES = java.util.Arrays.asList("botoes", "botoes/2", "botoes/3", "botoes/4", "botoes/5", "botoes/6");
+     private static final Pattern BLOCK = Pattern.compile("[an][0-9a-f]{64}(\\.parte|\\.json)?"), NET = Pattern.compile("(voz|bateria|baixo|guitarra|teclado)\\.[0-9a-f]{12}"),
+         HALF = Pattern.compile(NET + "\\.novo"), LYRICS = Pattern.compile("letra-[A-Za-z0-9_-]+\\.lrc"), RECORD = Pattern.compile("best2?/.+"), RECEIVED = Pattern.compile("sala\\|[0-9a-f]{64}");
+     private Clean() { }
+diff --git a/android/src/br/guitarrero/CleanScreen.java b/android/src/br/guitarrero/CleanScreen.java
+index 81768da..caa0ae3 100644
+--- a/android/src/br/guitarrero/CleanScreen.java
++++ b/android/src/br/guitarrero/CleanScreen.java
+@@ -92,7 +92,7 @@ final class CleanScreen {
+     }
+     private void options() {
+         question(make("Voltar as opções ao padrão?", "As Opções, a dificuldade, as cordas, a velocidade, o atraso do som e os ajustes da voz voltam ao que eram no começo. Músicas, recordes, nome, rosto e controle ficam."
+-            + (g.cloud != null && g.cloud.on() ? " Com a conta ligada, os seus outros aparelhos mudam também." : ""), "Voltar ao padrão", "Opções como no começo.", () -> { for (String[] o : Clean.BASE) g.host.save(o[0], o[1]); g.host.detail(-1); g.settle(); }));
++            + (g.cloud != null && g.cloud.on() ? " Com a conta ligada, os seus outros aparelhos mudam também." : ""), "Voltar ao padrão", "Opções como no começo.", () -> { for (String[] o : Clean.BASE) g.host.save(o[0], o[1]); g.host.drop(Clean.PLACES); g.host.detail(-1); g.settle(); }));
+     }
+ 
+     /* ---------------------------------------------- tela */
+diff --git a/android/src/br/guitarrero/Game.java b/android/src/br/guitarrero/Game.java
+index 89006f1..9fe9607 100644
+--- a/android/src/br/guitarrero/Game.java
++++ b/android/src/br/guitarrero/Game.java
+@@ -13,7 +13,7 @@ import org.json.JSONObject;
+ 
+ /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
+ final class Game implements Rules.Events {
+-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, LOBBY, CUP, DRILLS, DRILL }
++    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, LOBBY, CUP, DRILLS, DRILL, ARRANGE }
+     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
+     interface Answer { void got(String s); }
+     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
+@@ -70,14 +70,15 @@ final class Game implements Rules.Events {
+     private boolean onPins;                                 // tocar nos pinos também com a tela deitada
+     private boolean placed;                                 // a tela já foi medida
+     private boolean tall() { return sh > sw; }
+-    private boolean pins() { return tall() || drills.pins() || onPins && !usePad && (!byHand || screen == Screen.DRILL); }
++    private boolean pins() { return tall() || drills.pins() || onPins && screen != Screen.ARRANGE && !usePad && (!byHand || screen == Screen.DRILL); }
+     /** Mede a esteira para n pistas. */
+-    private void fit(int n) { board.pins = pins(); board.size(sw, sh, n); }
++    private void fit(int n) { board.pins = pins(); board.kind = num(Arrange.KEY, 0, 2); board.spots = host.load(Arrange.KEY + "/" + n, ""); board.size(sw, sh, n); }
+     volatile Screen screen = Screen.MENU;
+     volatile Rules rules;
+     volatile Library.Chart chart;
+     Library.Song song;
+-    private int diff, lanes, speed, offset, pausedAt, beatAt;
++    int lanes;
++    private int diff, speed, offset, pausedAt, beatAt;
+     private String tab = "";
+     boolean auto;
+     private volatile float progress;
+@@ -141,6 +142,7 @@ final class Game implements Rules.Events {
+     private static final class Button { float x, y, w, h; Runnable go; }
+     private final List<Button> buttons = new ArrayList<>();
+     final DrillScreen drills;                               // o treino dos gestos (#148)
++    private final Arrange arrange;                          // onde ficam os botões da tela (#157)
+     final Intro intro;                                      // a primeira vez, e as dicas
+     final Tips tips;
+     final CupScreen cups;                                   // torneios (null sem servidor)
+@@ -192,6 +194,7 @@ final class Game implements Rules.Events {
+         padScreen = new PadScreen(this, a, host.midi());
+         disc = new DiscScreen(this, host.place());
+         space = new CleanScreen(this, a);
++        arrange = new Arrange(this, a);
+         records = new RecordsScreen(this, a);
+         hand = new Hand(host, () -> key(Key.STAR));
+         settings();
+@@ -269,7 +272,7 @@ final class Game implements Rules.Events {
+             : up.busy ? "Espere acabar a atualização." : cloud != null && cloud.asking ? "Espere a conta responder." : "";
+     }
+     /** As opções guardadas mudaram por fora das telas delas. */
+-    void settle() { settings(); offset = num("offset", 0, 300); talk.reload(); }
++    void settle() { settings(); offset = num("offset", 0, 300); talk.reload(); if (!onBoard()) fit(lanes); }
+     void account() { before = Screen.MENU; cloudScreen.open(); }
+     /** Quem já jogou: tem recorde, música própria ou nome. A apresentação não o interrompe. */
+     private boolean plays() {
+@@ -353,6 +356,12 @@ final class Game implements Rules.Events {
+     void drill(boolean on) { fit(on ? 4 : lanes); board.reset(); board.lyrics = java.util.Collections.<Lyrics.Line>emptyList(); trainAt = frameT; if (on) rules = drills.d.play; clearInput(); }
+     /** Volta do treino para onde se estava: o menu, a pausa ou o resultado. */
+     void back(Screen from) { if (from == Screen.MENU) { menu(); return; } fit(lanes); if (from == Screen.PAUSE) showLyrics(); go(from); }
++    /** Entra na tela que arruma os botões, ou só refaz o desenho deles; ou sai dela, de volta a Opções. */
++    void arranging(boolean on) {
++        if (screen != Screen.ARRANGE || !on) { board.reset(); board.lyrics = java.util.Collections.<Lyrics.Line>emptyList(); go(on ? Screen.ARRANGE : Screen.OPTIONS); }
++        fit(lanes);
++        if (!on && before == Screen.PAUSE) showLyrics();
++    }
+     boolean calm() { return calm; }
+     /** As mesmas chaves das Opções, pelo nome em que se guardam; "shake" tem níveis, e ligar é o normal. */
+     private int option(String key) { for (int i = 0; i < OPTIONS.length; i++) if (OPTIONS[i][0].equals(key)) return i; return -1; }
+@@ -414,6 +423,7 @@ final class Game implements Rules.Events {
+     }
+     synchronized void touch(int id, float x, float y, int kind) {      // 0 encosta, 1 arrasta, 2 solta, 3 cancela tudo
+         if (screen == Screen.EDITOR && editor.touch(id, x, y, kind)) { usePad = false; focus = 0; return; }
++        if (screen == Screen.ARRANGE && arrange.touch(id, x, y, kind)) { usePad = false; focus = -1; return; }
+         if (kind == 3) { fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
+         usePad = sticky = false;
+         focus = -1;
+@@ -919,6 +929,7 @@ final class Game implements Rules.Events {
+         if (screen != Screen.END) goAt = 0;
+         else if (goAt != 0 && t >= goAt) { goAt = 0; snd.fx("go", 1, 0.8f); }
+         yard.draw(t);
++        if (screen == Screen.ARRANGE) { if (tall()) arrange.back(); else { buttons.clear(); moved = false; now = t; vw = sw; arrange.draw(t); uiInput(); return; } }
+         float gone = (t - endedAt) / 700f;                  // depois do resultado, a cortina abre de novo por trás
+         if (screen == Screen.END && !match && !calm && gone < 1) { board.hud.shut(gone * gone); board.hud.mouth(false); }
+         buttons.clear();
+@@ -1009,6 +1020,7 @@ final class Game implements Rules.Events {
+         else if (screen == Screen.STUDIO && disc.open) disc.close();
+         else if (screen == Screen.OPTIONS) screen = before;
+         else if (screen == Screen.PADS) padScreen.back();
++        else if (screen == Screen.ARRANGE) arrange.back();
+         else if (screen == Screen.CLOUD) cloudScreen.back();
+         else if (screen == Screen.SPACE) space.back();
+         else if (screen == Screen.RANK) records.back();
+@@ -1335,6 +1347,7 @@ final class Game implements Rules.Events {
+             });
+         }
+         if (group == 0) graphics(at, cols, x, y, w);
++        if (group == 1) option(at, cols, x, y, w, "Botões na tela", up ? "Com o celular deitado" : onPins ? "Sem efeito tocando nos pinos" : "Mude de lugar, ou arraste", Arrange.NAMES[board.kind], true, () -> { if (up) { host.save(Arrange.KEY, "" + (board.kind + 1) % 3); fit(lanes); } else arrange.open(); });
+         if (group == 3) option(at++, cols, x, y, w, "Sacudir quebra a garrafa", "E inclinar ondula a nota longa", SHAKE[tilt.sense], tilt.sense > 0, () -> set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length));
+         if (group == 3 && hand.able && first) option(at, cols, x, y, w, "Tocar com a mão", "Na frente da câmera", !hand.on ? "Desligado" : hand.signs ? "Libras" : "Pinça", hand.on, () -> hand.adjust(lanes));
+         Runnable again = () -> { host.save("intro", ""); intro.start(); };
+diff --git a/tests/android/br/guitarrero/ArrangeCheck.java b/tests/android/br/guitarrero/ArrangeCheck.java
+new file mode 100644
+index 0000000..9501a8c
+--- /dev/null
++++ b/tests/android/br/guitarrero/ArrangeCheck.java
+@@ -0,0 +1,83 @@
++package br.guitarrero;
++
++import java.util.HashMap;
++import java.util.Map;
++
++/** Arranjo dos botões da tela (#157): as contas, a tela em que se arrasta, e o que fica guardado. As músicas inteiras em cada arranjo estão em GlideCheck. */
++final class ArrangeCheck {
++    static void must(boolean ok, String what) { Check.must(ok, what); }
++    static final String SPOTS = "60,300 250,150 -60,150 -200,300";      // bem fora do lugar, até por cima da esteira
++    private static float[][] pads(int kind, String saved, int n, float vw) { Board b = new Board(null); b.kind = kind; b.spots = saved; b.size(vw, 360, n); return b.pads; }
++
++    static void run() throws Exception {
++        for (float vw : new float[] {640, 720, 800, 960}) for (int n = 2; n < 7; n++) for (int kind = 0; kind < 3; kind++) {
++            float[][] p = pads(kind, "", n, vw);
++            String who = Arrange.NAMES[kind] + ", " + n + " notas em " + vw;
++            for (int l = 0; l < n; l++) {
++                must(p[l][0] >= p[l][2] && p[l][0] <= vw - p[l][2] && p[l][1] + p[l][2] <= 360 && p[l][2] >= 28, who + ": botão " + l + " fora da tela ou pequeno, " + java.util.Arrays.toString(p[l]));
++                for (int o = 0; o < l; o++) must(Math.hypot(p[l][0] - p[o][0], p[l][1] - p[o][1]) >= Arrange.CLOSE * (p[l][2] + p[o][2]), who + ": " + o + " e " + l + " se cobrem");
++                if (l > 0) must(p[l][0] > p[l - 1][0], who + ": fora de ordem");
++                if (kind == Arrange.ROW && n > 3) must(p[l][1] == p[0][1], who + ": não está em fileira");
++            }
++            float[][] q = pads(Arrange.FREE, Arrange.write(p, vw), n, vw);       // guardar e ler devolve o mesmo lugar
++            for (int l = 0; l < n; l++) must(Math.hypot(p[l][0] - q[l][0], p[l][1] - q[l][1]) < 1, who + ": guardado noutro lugar");
++        }
++        float[][] base = pads(0, "", 4, 800), far = pads(2, SPOTS, 4, 800), wide = pads(2, SPOTS, 4, 900);
++        must(base[1][0] == 112 && base[2][1] == 290 && far[1][0] == 250 && far[2][0] == 740 && wide[2][0] == 840, "lugares");
++        for (String bad : new String[] {"1", "a,b c,d e,f g,h", "NaN,300 250,150 -60,150 -200,300", "60,300 70,300 -60,150 -200,300", "60,3000 250,150 -60,150 -200,300", "60,300 250,150 -60,150"})
++            must(java.util.Arrays.deepEquals(pads(2, bad, 4, 800), base), "guardado estragado: " + bad);
++
++        // Opções, No toque, Botões na tela
++        Map<String, String> prefs = new HashMap<>(Map.of("diff", "2", "lanes", "4"));
++        Check.Phone p = new Check.Phone(800, prefs, null, true);
++        p.step(16); enter(p);
++        p.shot("botoes-fliperama");
++        p.g.touch(1, 112, 290, 0); p.g.touch(1, 200, 200, 1); p.g.touch(1, 200, 200, 2); p.step(16);
++        must(java.util.Arrays.deepEquals(p.g.board.pads, base) && !prefs.containsKey("botoes/4"), "só no Livre se arrasta");
++        pick(p, 1); must("1".equals(prefs.get("botoes")) && p.g.board.pads[0][1] == 290, "lado a lado"); p.shot("botoes-lado-a-lado");
++        float[][] row = p.g.board.pads;
++        pick(p, 2); must("2".equals(prefs.get("botoes")) && Math.abs(p.g.board.pads[1][0] - row[1][0]) < 1, "o Livre começa de onde estava");
++        drag(p, 1, 250, 170); near(p, 1, 250, 170);
++        drag(p, 0, 400, -80); near(p, 0, 400, Arrange.TOP + 41);      // para fora da tela: para na beira
++        drag(p, 3, 3000, 3000); near(p, 3, 800 - 41, 360 - 41);
++        float[] was = p.g.board.pads[2];
++        drag(p, 2, 250, 170); must(Math.hypot(p.g.board.pads[2][0] - 250, p.g.board.pads[2][1] - 170) >= 82 * Arrange.CLOSE, "um em cima do outro: " + was[0] + " foi a " + p.g.board.pads[2][0]);
++        drag(p, 2, 633, 123); must(Math.hypot(p.g.board.pads[2][0] - 633, p.g.board.pads[2][1] - 123) >= 41, "em cima do botão da voz");
++        drag(p, 0, 60, 250); drag(p, 2, 600, 270); p.shot("botoes-livre");
++        // Solto pelo sistema no meio do caminho: fica onde parou, e guarda
++        p.g.touch(5, 60, 250, 0); p.g.touch(5, 70, 260, 1); p.g.touch(0, 0, 0, 3); p.step(16); near(p, 0, 70, 260);
++        float[][] mine = p.g.board.pads;
++        String kept = prefs.get("botoes/4");
++        p.tap(400 - 230 + 12 + 3 * 110 + 50, 3 + 60); must(p.g.screen == Game.Screen.OPTIONS, "Pronto: " + p.g.screen); p.step(16); p.shot("opcoes-no-toque");
++        pick(p, -1); pick(p, 0); pick(p, 2); must(kept.equals(prefs.get("botoes/4")), "ir e voltar perdeu o lugar");
++        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.OPTIONS, "Voltar");
++        // Reabrir, tocar, e mexer no meio da música, pela pausa
++        p = new Check.Phone(800, prefs, null, false); p.step(16);
++        for (int l = 0; l < 4; l++) near(p, l, mine[l][0], mine[l][1]);
++        final Check.Phone q = p;
++        p.g.open("na-gruta-do-rei-da-montanha", 2, 4, 1); p.until(() -> q.g.screen == Game.Screen.PLAY, 16, "abrir"); p.until(() -> q.snd.pos > 3000, 16, "tocar");
++        Rules r = p.g.rules; int score = (int) r.score;
++        p.g.touch(0, 60, 250, 0); p.step(16); must(r.held == 1, "o botão vale onde está: " + r.held); p.g.touch(0, 0, 0, 2); p.step(16);
++        p.g.pause(); p.step(16); p.tap(300, 37 + 14 + 162 + 16); must(p.g.screen == Game.Screen.OPTIONS, "opções na pausa: " + p.g.screen);
++        enter(p);
++        p.tap(400 + 230 - 80, 3 + 24); p.step(16);
++        must("0".equals(prefs.get("botoes")) && prefs.get("botoes/4").isEmpty() && java.util.Arrays.deepEquals(p.g.board.pads, base), "voltar ao padrão: " + prefs);
++        p.g.key(Game.Key.BACK); p.step(16); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.PAUSE && p.g.rules == r, "de volta à pausa: " + p.g.screen);
++        p.g.key(Game.Key.START); p.until(() -> q.g.screen == Game.Screen.PLAY, 16, "continuar"); p.until(() -> q.snd.pos > 3600, 16, "seguir");
++        System.out.println("  ok   arranjo dos botões: fliperama, lado a lado e livre; arrastar, limites, guardar, reabrir e voltar ao padrão");
++    }
++    private static void enter(Check.Phone p) {
++        if (p.g.screen != Game.Screen.OPTIONS) { p.g.go(Game.Screen.OPTIONS); p.step(16); }
++        p.tap(330, 7 + 50 + 17); p.step(16); p.tap(504, 7 + 94 + 2 * 48 + 20); p.step(16);
++        must(p.g.screen == Game.Screen.ARRANGE, "abrir por Opções: " + p.g.screen);
++    }
++    private static void pick(Check.Phone p, int kind) { if (kind < 0) { enter(p); return; } p.tap(400 - 230 + 12 + kind * 110 + 50, 3 + 60); p.step(16); must(p.g.board.kind == kind, "arranjo " + kind + ": " + p.g.board.kind); }
++    private static void drag(Check.Phone p, int l, float x, float y) {
++        float[] b = p.g.board.pads[l];
++        p.g.touch(3, b[0], b[1], 0);
++        for (int i = 1; i <= 8; i++) { p.g.touch(3, b[0] + (x - b[0]) * i / 8, b[1] + (y - b[1]) * i / 8, 1); p.step(16); }
++        p.g.touch(3, x, y, 2); p.step(16);
++        must(p.prefs.get("botoes/4").equals(Arrange.write(p.g.board.pads, 800)), "guardar ao soltar");
++    }
++    private static void near(Check.Phone p, int l, float x, float y) { float[] b = p.g.board.pads[l]; must(Math.hypot(b[0] - x, b[1] - y) < 2, "botão " + l + " em " + b[0] + " " + b[1] + ", e não em " + x + " " + y); }
++}
+diff --git a/tests/android/br/guitarrero/Check.java b/tests/android/br/guitarrero/Check.java
+index 527611b..6347179 100644
+--- a/tests/android/br/guitarrero/Check.java
++++ b/tests/android/br/guitarrero/Check.java
+@@ -1772,6 +1772,7 @@ public final class Check {
+                 case "controle": PadsCheck.all(); break;
+                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
+                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;
++                case "botoes": ArrangeCheck.run(); break;
+                 case "slide": assets = new File(assets.getParentFile(), "assets"); GlideCheck.run(); break;
+                 case "luas": MoonsCheck.run(new File(new File(a[3]).getParentFile(), "luas.json"), new File(assets, "charts")); MoonsCheck.screens(); assets = new File(assets.getParentFile(), "assets"); MoonsCheck.thumb(); break;
+                 case "gestos": TiltCheck.all(new File(new File(a[3]).getParentFile(), "gestos.json")); break;
+diff --git a/tests/android/br/guitarrero/GlideCheck.java b/tests/android/br/guitarrero/GlideCheck.java
+index 6e56f59..4737be9 100644
+--- a/tests/android/br/guitarrero/GlideCheck.java
++++ b/tests/android/br/guitarrero/GlideCheck.java
+@@ -33,8 +33,8 @@ final class GlideCheck {
+ 
+     static void run() throws Exception {
+         keys();
+-        for (int way = 0; way < 3; way++) for (int bad = 0; bad < 4; bad++) {      // way: 0 nos botões, 1 nos pinos, 2 nos pinos com a tela em pé; bad, 0: tudo certo; 1: segura e não arrasta; 2: solta no meio; 3: solta no meio e aperta a chegada
+-            Check.Phone p = new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4", "pins", way == 1 ? "1" : "0")), null, bad == 0);
++        for (int way = 0; way < 5; way++) for (int bad = 0; bad < (way > 2 ? 1 : 4); bad++) {      // way: 0 nos botões, 1 nos pinos, 2 nos pinos com a tela em pé, 3 e 4 nos botões lado a lado e espalhados; bad, 0: tudo certo; 1: segura e não arrasta; 2: solta no meio; 3: solta no meio e aperta a chegada
++            Check.Phone p = new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4", "pins", way == 1 ? "1" : "0", "botoes", way < 3 ? "0" : "" + (way - 2), "botoes/4", ArrangeCheck.SPOTS)), null, bad == 0);
+             if (way == 2) UprightCheck.turn(p, 440, 978);
+             p.step(16);
+             p.g.open("na-gruta-do-rei-da-montanha", 2, 4, 1);
+@@ -45,7 +45,7 @@ final class GlideCheck {
+             for (Rules.Note n : r.notes) if (n.to != null && n.to.tie > 0) ties++; else if (n.to != null) { slides++; if (first == null) first = n; }
+             must(slides > 6 && ties > 10, "slides e ligadas na música: " + slides + ", " + ties);
+             float[][] pads = p.g.board.pads;
+-            must(p.g.board.pins == way > 0, "nos pinos");
++            must(p.g.board.pins == (way == 1 || way == 2), "nos pinos");
+             double[] off = {0, 0}, spin = {0, 0};           // por polegar: quando soltar; começo da volta da lua
+             Rules.Note[] on = {null, null};
+             int[] at = {0, 0};
+@@ -75,13 +75,13 @@ final class GlideCheck {
+                         off[s] = n.to != null && n.to.tie == Thumbs.PULL && l == Thumbs.source(n.to) ? 1e9 : n.to != null ? n.to.ms + Math.max(60, n.to.sus - 60) : now + (n.moon > 0 ? Math.max(710, n.sus - 60) : Math.max(60, n.sus - 60));
+                     }
+                 }
+-                if (bad == 0 && now > first.ms - 700 + shots * 230 && shots < 9) p.shot((way == 0 ? "slide-" : way == 1 ? "slide-pinos-" : "slide-em-pe-") + shots++);
++                if (bad == 0 && now > first.ms - 700 + shots * 230 && shots < 9) p.shot((way == 0 ? "slide-" : way == 1 ? "slide-pinos-" : way == 2 ? "slide-em-pe-" : way == 3 ? "slide-lado-" : "slide-livre-") + shots++);
+                 combo = Math.max(combo, r.combo);
+                 p.step(16);
+             }
+             if (bad == 0) must(r.misses == 0 && r.hits == r.notes.length, "slides com o polegar: " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
+             else must(first.st == 1 && first.to.st == 2 && r.misses == 1 && r.combo == 0, "sem chegar, caso " + bad + ": " + first.st + " " + first.to.st + ", " + r.misses);
+-            if (bad == 0) System.out.println("  ok   slides " + new String[] {"nos botões", "nos pinos", "nos pinos, em pé"}[way] + ": " + slides + " com o polegar, e " + ties + " ligadas, numa música inteira, " + combo + " notas seguidas; parado ou solto no meio, só a chegada se perde");
++            if (bad == 0) System.out.println("  ok   slides " + new String[] {"nos botões", "nos pinos", "nos pinos, em pé", "nos botões lado a lado", "nos botões espalhados"}[way] + ": " + slides + " com o polegar, e " + ties + " ligadas, numa música inteira, " + combo + " notas seguidas; parado ou solto no meio, só a chegada se perde");
+         }
+     }
+ }
+-- 
+2.43.0
+

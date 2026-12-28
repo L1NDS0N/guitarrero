@@ -13,15 +13,12 @@ final class Parts {
     private final List<String> want = new ArrayList<>();
     private long answered;                                  // os que ainda estavam sendo copiados na hora da resposta seguem com ela
     Studio.Item of;                                         // música do cartão aberto; null: fechado
-    private volatile String said = "", run = "";            // run: instrumento sendo feito
-    private volatile float done;
-    private volatile boolean stop;
+    private volatile String said = "";
 
     Parts(Game g) { this.g = g; }
     synchronized boolean asking() { return !files.isEmpty(); }
     boolean open() { return of != null || asking(); }
-    boolean busy() { return !run.isEmpty() || asking(); }
-    void open(Studio.Item x) { of = x; if (run.isEmpty()) said = ""; }
+    void open(Studio.Item x) { of = x; said = ""; }
     /** Volta um passo: desiste dos arquivos ou fecha o cartão. */
     synchronized void back() { if (files.isEmpty()) of = null; else drop(); }
     private void drop() { for (Object[] f : files) if (f[0] != null) ((File) f[0]).delete(); files.clear(); }
@@ -41,6 +38,7 @@ final class Parts {
         List<Object[]> all = new ArrayList<>(files);
         files.clear(); answered = System.nanoTime();
         for (Object[] f : all) g.bring((File) f[0], (String) f[1], (String) f[2], (String) f[3], null, new ArrayList<>(want));
+        g.queue.show();
     }
     private synchronized void flip(String k) {
         List<String> now = new ArrayList<>();
@@ -48,38 +46,9 @@ final class Parts {
         want.clear(); want.addAll(now);
     }
 
-    static final String TUNE = "melodia";                  // no lugar do instrumento: só a melodia da voz, para cantar (SingScreen)
-    String said() { return said; }
-    float done() { return done; }
-    void halt() { stop = true; }
-    void quiet() { if (run.isEmpty()) said = ""; }
-    void make(Studio.Item x, String k) {
-        if (!run.isEmpty() || g.studio.busy || g.redo.busy()) { said = "Espere acabar a música que está sendo escutada."; return; }
-        run = k; stop = false; done = 0; said = "";
-        final boolean tune = k.equals(TUNE);
-        final String name = tune ? "" : Studio.name(k).toLowerCase(), doing = tune ? "Escutando a voz: " : "Fazendo as notas de " + name + ": ";
-        final Job job = new Job("instrumento " + x.id) {
-            String title() { return x.title; }
-            String text() { return stop ? "Parando..." : doing + Math.round(done * 100) + "%"; }
-            float done() { return done; }
-            void stop() { stop = true; }
-        };
-        g.host.begin(job);
-        g.queue(() -> {
-            String end;
-            boolean good = false;
-            try {
-                Studio.Says at = (v, what) -> { done = v; if (what != null && !what.isEmpty()) said = what; return !stop; };
-                if (tune) { g.studio.melody(x, g.host.decoder(), at); g.changed(); } else g.studio.addPart(x, k, g.host.decoder(), at);
-                end = tune ? "" : "Notas de " + name + " prontas. Toque nele para usar."; good = true; g.host.log("INSTRUMENTO " + x.id + " " + k + " " + (tune ? x.melody : x.others.get(k).notes[3])); }
-            catch (Transcriber.Refused e) { end = stop ? "Parado." : e.getMessage(); }
-            catch (IOException e) { end = "Não deu para guardar. Confira o espaço do aparelho."; g.host.log("ERRO instrumento " + e); }
-            catch (OutOfMemoryError e) { end = "É grande demais para a memória deste aparelho."; }
-            catch (RuntimeException e) { end = "A conversão falhou."; g.host.log("ERRO instrumento " + e); }
-            said = end; run = "";
-            g.host.end(job, stop && !good ? null : tune ? good ? "Pronta para cantar" : "Não deu para escutar a voz" : good ? "Notas de " + name + " prontas" : "Não deu para fazer as notas de " + name, good ? x.title : x.title + ": " + end);
-        });
-    }
+    private void make(Studio.Item x, String k) { said = ""; g.queue.ask(Queue.PART, x, k); }
+    /** Acabou um trabalho da fila nesta música. */
+    void tell(String id, String end) { Studio.Item x = of; if (x != null && x.id.equals(id)) said = end; }
     void use(Studio.Item x, String k) {
         if (g.redo.on(x)) { said = Redo.WAIT; return; }     // as que estão saindo são do instrumento de agora
         try { g.studio.use(x, k); said = ""; } catch (IOException e) { said = "Não deu para guardar. Nada mudou."; g.host.log("ERRO instrumento " + e); }
@@ -109,13 +78,14 @@ final class Parts {
         for (int i = 0; i < Studio.PARTS.length; i++) {
             String k = Studio.PARTS[i];
             boolean has = s.has(k), on = has && k.equals(s.part);
+            Queue.Step run = has ? null : g.queue.of(s.id, k);
             Studio.Item o = on ? s : s.others.get(k);
-            String t = has ? Studio.PART_NAME[i] + (o == null ? "" : ": " + o.notes[3] + " no Expert") : k.equals(run) ? "Escutando: " + Math.round(done * 100) + "%" : "Fazer " + Studio.PART_NAME[i].toLowerCase();
-            g.button(t, x + i % 2 * (half + 8), y + 76 + i / 2 * 42, half, 36, on, false, () -> { if (!has) make(s, k); else if (!on) use(s, k); });
+            String t = has ? Studio.PART_NAME[i] + (o == null ? "" : ": " + o.notes[3] + " no Expert") : run != null ? run.state == Queue.RUN ? "Escutando: " + Math.round(run.done * 100) + "%" : Studio.PART_NAME[i] + ": na fila" : "Fazer " + Studio.PART_NAME[i].toLowerCase();
+            g.button(t, x + i % 2 * (half + 8), y + 76 + i / 2 * 42, half, 36, on, false, () -> { if (run != null) { of = null; g.queue.show(); } else if (!has) make(s, k); else if (!on) use(s, k); });
         }
         String[] l = g.a.wrap(said, 13, in);
         for (int i = 0; i < Math.min(2, l.length); i++) g.a.text(l[i], g.width() / 2, y + 212 + i * 16, 13, Art.RED, 0, false, false);
-        if (!run.isEmpty()) g.button("Parar", x, y + 242, half, 40, false, false, () -> stop = true);
-        g.button("Fechar", run.isEmpty() ? x + in / 2 - 70 : x + half + 8, y + 242, run.isEmpty() ? 140 : half, 40, true, false, () -> of = null);
+        g.button("Ver a fila", x, y + 242, half, 40, false, false, () -> { of = null; g.queue.show(); });
+        g.button("Fechar", x + half + 8, y + 242, half, 40, true, false, () -> of = null);
     }
 }

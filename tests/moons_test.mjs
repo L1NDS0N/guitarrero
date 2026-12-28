@@ -38,6 +38,7 @@ export function check() {
     assert.strictEqual(m.i, 1, 'a lua ficou presa');
     return m.count;
   };
+  const soon = new Moons([{ ms: 5000, mask: 1, flags: 0, st: 0 }], [0], [0]); soon.on = true; assert.deepStrictEqual([3600, 3800, 4900, 5100].map(t => soon.near(t)), [0, soon.list[0].kind, soon.list[0].kind, 0], 'o aviso sai antes de ela chegar');
   assert.strictEqual(one(HALF), 1); assert.strictEqual(one(HALF, { way: -1 }), 1); assert.strictEqual(one(HALF, { stick: 1 }), 1);
   assert.strictEqual(one(FULL), 0, 'meio giro não é a volta inteira'); assert.strictEqual(one(FULL, { spin: 1, ms: 500 }), 1);
   assert.strictEqual(one(HALF, { late: -250 }), 1, 'começou um pouco antes'); assert.strictEqual(one(HALF, { late: -900 }), 0, 'girou antes da hora');

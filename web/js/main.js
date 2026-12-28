@@ -7,15 +7,15 @@ import { Pace, LEVELS, MENU, WAIT, FLOW, PLAZA } from './pace.js';
 import { Duo } from './duo.js';
 import { Folk } from './folk.js';
 import { ahead, drawBoard, drawHud, laneAt, pieceAt, low, starAt, pins, place, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, setMoves, shift, span } from './view.js';
-import { Moons } from './moons.js';
+import { Moons, HALF } from './moons.js';
 import { aim as aimed } from './thumbs.js';
 import { still } from './moonview.js';
 import { Moves } from './tricks.js';
 import { tip } from './moveview.js';
 import { LANES, Play } from './game.js';
 import { OPENS, FULL, AGAIN, NONE, FADE, entryOf, stageAt, countAt, drawCount, drawPlaza, drawDark } from './entrance.js';
-import { shut, lintel, mateY } from './hud.js';
-import { Input } from './input.js';
+import { shut, lintel, mateAt } from './hud.js';
+import { Input, KEYS } from './input.js';
 import { load as loadKit } from './kitview.js';
 import * as snd from './sound.js';
 import { places } from './tags.js';
@@ -75,7 +75,7 @@ const motion = new Motion(input, opt, store, touch);      // sacudir quebra a ga
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
 let saidWay = null;                                          // o que esta sala já ouviu de mim (tellWay)
 const HOW = ['Segure e arraste até o anel!', 'Segure uma e bata na outra!', 'Solte na barra e segure a outra!'], shownHow = [];      // slide, hammer-on e pull-off: como se faz, uma vez por visita
-let moons = null, told = false;                              // luas do manche; told: já disse nesta visita como se faz
+let moons = null, told = 0, taught = -1e9;                   // luas do manche; told: de que tipos já disse, nesta música, como se faz; taught: quando ensinou outro gesto, que a lua não atropela
 let moves = null;                                            // manobras do manche (tricks.js)
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
@@ -426,14 +426,14 @@ function rivalFrame(seen) {
 /** Toque na placa: troca a forma no meio da partida. */
 function tapRival(x, y) {
   if (!mate || mate.crowd || !match) return false;
-  const [px, py] = mate.rival?.on ? mate.rival.plate(5 - side(), mateY(pins())) : [5 - side(), mateY(pins())];
+  const [px, py] = mate.rival?.on ? mate.rival.plate(...mateAt(pins())) : mateAt(pins());
   if (x < px || x > px + 100 || y < py || y > py + 46) return false;
   say(`Tela da outra pessoa: ${view.next().toLowerCase()}`, performance.now());
   return true;
 }
 
 /** Na sala, o que muda para esta pessoa por causa de com que ela toca. */
-const howOf = p => p.way === 'mao' ? ', com a mão' : room.arrows === 'com' && p.way !== 'toque' && p.way !== 'manche' ? p.way ? ', sem setas' : ', versão antiga' : room.hands === 'mao' && p.way === 'toque' ? ', com os polegares' : '';
+const howOf = p => p.way === 'mao' ? ', com gestos' : room.arrows === 'com' && p.way !== 'toque' && p.way !== 'manche' ? p.way ? ', sem setas' : ', versão antiga' : room.hands === 'mao' && p.way === 'toque' ? ', com os polegares' : '';
 /** Notas de arrastar desta partida: as Opções da pessoa ou, na sala, o combinado. Com setas, todos recebem as mesmas: arrastando na tela ou apontando o manche. */
 function gestures(diff) {
   const way = input.way(touch), arrows = match?.arrows;
@@ -455,7 +455,7 @@ async function camera() {
   if (!room) return maos.close();
   if (!ok) { noHand = true; tellWay(); }
   drawRoom();
-  if (ok) net.send({ t: 'ready', on: true }); else warn(`${maos.say.textContent} Pronto começa sem a mão.`);
+  if (ok) net.send({ t: 'ready', on: true }); else warn(`${maos.say.textContent} Pronto começa sem os gestos.`);
 }
 /** Diz à sala com o que se toca aqui; a cada mudança. */
 function tellWay() {
@@ -488,11 +488,11 @@ function restart(how = AGAIN) {
   mended = merged(chart.chords ?? []);
   setChords(singing ? [] : mended);                        // cantando, a letra desce para junto das faixas
   if (match) stands.start(play, match.off, fingers);
-  setMoons(moons = new Moons(singing || kit || !opt.moon ? [] : play.notes, chart.beats, chart.bars, lanes, chart.moves)); still(opt.calm);
+  told = 0; taught = -1e9; setMoons(moons = new Moons(singing || kit || !opt.moon ? [] : play.notes, chart.beats, chart.bars, lanes, chart.moves)); still(opt.calm);
   setMoves(moves = new Moves(moons, chart.beats, chart.bars, lanes, play.diff, singing || kit ? [] : play.notes));
   chart.beatI = 0;
   over = 0;
-  resetView();
+  resetView(); shown.kit = kit;
   if (singing) { canto.play(chart, opt.diff); low(LOW); }
   if (match && !mate.crowd) meetRival(lanes);
   feel.reset();
@@ -702,8 +702,9 @@ function frame(t) {
     if (bonus) play.trick(bonus.n);
     if (how) say(how, performance.now());
     play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
-    if (!told && moons.busy(now)) { told = true; say(moons.touch ? 'Aperte e passe o dedo em volta!' : 'Gire o manche com a lua!', performance.now()); }
-    if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; say(HOW[play.glide.tie ?? 0], performance.now()); }
+    const lua = moons.near(now);
+    if (lua & ~told && now - taught > 1500) { told |= lua; say(moons.touch ? lua === HALF ? 'Meia-lua: aperte e dê meia volta!' : 'Lua inteira: aperte e dê a volta toda!' : 'Gire o manche com a lua!', performance.now()); }
+    if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; taught = now; say(HOW[play.glide.tie ?? 0], performance.now()); }
     snd.wide(play.spOn && opt.wide);
     const beat = beatOf(now), bi = chart.sceneI;
     chart.barSet ??= new Set(chart.bars);
@@ -981,7 +982,7 @@ function drawRoom() {
   $('#sala-setas').hidden = $('#sala-setas-nome').hidden = !room.arrows;      // servidor antigo
   row('#sala-setas', [['cada', 'Cada um'], ['com', 'Com'], ['sem', 'Sem']], room.arrows, 'arrows', !host);
   $('#sala-mao').hidden = $('#sala-mao-nome').hidden = !room.hands;
-  row('#sala-mao', [['cada', 'Livre'], ['dedos', 'Polegares'], ['mao', 'Mão na câmera']], room.hands, 'hands', !host);
+  row('#sala-mao', [['cada', 'Livre'], ['dedos', 'Polegares'], ['mao', 'Gestos na câmera']], room.hands, 'hands', !host);
   row('#sala-diff', cat.difficulties.map((d, i) => [i, d]), me.diff, 'diff', room.same && !host);
   if (typeof room.same === 'boolean' && (host || room.same)) {        // servidor antigo não manda
     const b = node('button', 'Iguais');
@@ -992,7 +993,7 @@ function drawRoom() {
   $('#sala-dica').textContent = room.mode === 'dupla' ? many ? 'O ponteiro ROCHEDA é de todos: a turma segura as pontas de quem errar.' : 'O ponteiro ROCHEDA é dos dois: um segura as pontas do outro.' : `Acerte as frases de estrela para ganhar feitiços e solte com Espaço.${many ? ' O feitiço pega quem está na frente.' : ''}`;
   if (room.arrows === 'com') $('#sala-dica').textContent = 'Com setas: arraste na tela ou aponte o manche. Teclado e MIDI tocam sem.';
   else if (room.arrows === 'sem') $('#sala-dica').textContent = 'Sem setas: ninguém arrasta.';
-  if (room.hands === 'mao') $('#sala-dica').textContent = handed() ? 'Encoste o polegar num dedo: cada dedo toca uma cor. A imagem fica neste aparelho.' : 'No celular, a mão na câmera. No computador, como de costume.';
+  if (room.hands === 'mao') $('#sala-dica').textContent = handed() ? 'Encoste o polegar num dedo: cada dedo toca uma cor. A imagem fica neste aparelho.' : 'No celular, gestos na câmera. No computador, como de costume.';
   const ask = free && room.players.length > 1 ? block.open() : [];
   if (ask.length) $('#sala-dica').textContent = `Vem direto do aparelho da outra pessoa e fica em Minhas Músicas.${block.sees}`;
   $('#sala-pronto').textContent = ask.length ? `Receber ${ask.length === 1 ? 'a música' : `${ask.length} músicas`}, ${block.size(ask)}` : me.ready ? 'Esperar' : 'Pronto';
@@ -1496,15 +1497,15 @@ async function openRom() {
   }
 }
 
-/* ------------------------------------------------ tocar com a mão */
+/* ------------------------------------------------ tocar com gestos */
 
-function drawHandButtons() { const b = $('#com-mao'); b.hidden = screen !== 'musicas'; b.textContent = !opt.hand ? 'Tocar com a mão' : opt.handMode === 'libras' ? 'Mão: Libras' : 'Mão: pinça'; b.setAttribute('aria-pressed', opt.hand); panel?.draw(); }
+function drawHandButtons() { const b = $('#com-mao'); b.hidden = screen !== 'musicas'; b.textContent = !opt.hand ? 'Tocar com gestos' : opt.handMode === 'libras' ? 'Gestos: Libras' : 'Gestos: pinça'; b.setAttribute('aria-pressed', opt.hand); panel?.draw(); }
 function setupHand() {
   if (!sees()) return $('#com-mao').remove();
   const box = $('#mao');
   maos = new Maos($('#mao-tela'), {
     save: (on, fix) => { if (!room) opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
-    close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (match) { if (byHand) say('A câmera parou: toque sem a mão!', performance.now()); byHand = false; noHand = true; } else if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
+    close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (match) { if (byHand) say('A câmera parou: toque sem os gestos!', performance.now()); byHand = false; noHand = true; } else if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
     mode: m => { opt.handMode = m; store(); drawHandButtons(); if (screen === 'musicas') drawList(); }, learn: l => { opt.signs = l; store(); }, room: () => !!(match || room),
   }, { fix: opt.handFix, mode: opt.handMode, known: opt.signs });
   box.onclose = () => { if (maos.shown) maos.leave(); if (!opt.hand || screen !== 'musicas') maos.close(); };

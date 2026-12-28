@@ -24,6 +24,7 @@ Lido pela versão web e, depois, pelas versões Android e servidor. Gerado por `
 | `bars` | índices de `beats` que abrem compasso |
 | `solos` | trechos `[início, fim]` em ms |
 | `vocals` | opcional: solos vocais, trechos `[início, fim]` em ms, para a turma da fogueira. Sem ele, o jogo procura verso cantado num vazio das notas |
+| `climax` | opcional: refrão, ápice e explosão, trechos `[início, fim]` em ms, para quem quiser saber onde a música está mais cheia (luas, fogos, turma). O começo de cada trecho é a hora em que ela explode |
 | `voice` | opcional: onde há voz, trechos `[início, fim]` em ms. Sem ele, vale o tempo de cantar cada verso da letra |
 | `melody` | opcional: a melodia da voz, para cantar (`web/js/sing.js`): `[ms, duração, altura]` de cada sílaba, com a altura em semitons (69 é o lá de 440 Hz, como no MIDI) e 0 no trecho falado. É da música, não do instrumento. Sem ele, o Estúdio oferece escutar a voz; as notas e os recordes ficam |
 | `chords` | opcional: trocas de acorde, `[ms, nome]`: `C`, `Am`, `G7`, `Am7`, `C7M`, `Bdim` ou `G5` (só a quinta) |

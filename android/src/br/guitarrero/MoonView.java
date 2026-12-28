@@ -5,7 +5,7 @@ import android.graphics.Bitmap;
 /** Desenho das luas do manche: deitada na esteira, no lugar do pino, e de frente ao lado dela, na hora do giro. Igual a web/js/moonview.js. */
 final class MoonView {
     static final float SIZE = 78;                           // tamanho de frente
-    private static final float RIM = 0.394f, SHOW = 700, TURN = (float) (2 * Math.PI);      // raio da corda na largura do desenho; quanto dura o brilho
+    private static final float RIM = 0.394f, SHOW = 700, BIG = 1.4f, TURN = (float) (2 * Math.PI);      // raio da corda na largura do desenho; quanto dura o brilho; quanto a da esteira passa de um pino
     private final Art a;
     boolean calm;                                           // "Menos movimento"
     MoonView(Art a) { this.a = a; }
@@ -43,7 +43,9 @@ final class MoonView {
 
     /** Na esteira, no lugar do pino: (x, y) é o centro da base. */
     void note(int kind, float x, float y, float w, double now, int col, boolean blue, float al) {
-        a.glow(x, y, w * 0.8f, col, 0.5f * al);             // a cor da pista, embaixo
+        w *= BIG;
+        a.glow(x, y, w * 0.75f, col, 0.5f * al);            // a cor da pista, e o luar
+        a.glow(x, y - w * 0.04f, w * (calm ? 0.8f : 0.78f + 0.08f * (float) Math.sin(now / 130)), 0xe1ebff, 0.55f * al);
         moon(kind - 1, x, y, w, al);
         if (w > 18) hint(kind, x, y - w * 0.04f, w, true, now, blue, al);
     }

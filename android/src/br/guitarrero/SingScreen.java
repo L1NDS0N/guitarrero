@@ -112,7 +112,7 @@ final class SingScreen {
 
     /* ---------------------------------------------- a ficha, antes da música */
 
-    void open() { g.parts.quiet(); g.go(Game.Screen.SING); }
+    void open() { g.go(Game.Screen.SING); }
     void draw(float vw) {
         final Library.Song s = g.song;
         float w = 500, x = vw / 2 - w / 2 + 20, in = w - 40, y = g.card(w, 306, "Cantar: " + s.title) + 66;
@@ -121,11 +121,12 @@ final class SingScreen {
         final Studio.Item it = own;
         if (s.melody == 0) {
             y = g.redo.text("Falta a melodia: o jogo escuta a gravação e marca a altura de cada sílaba. É um rascunho, e pode errar uma ou outra. Suas notas e recordes ficam como estão.", x, y, in, 14.5f, Art.INK) + 12;
-            boolean run = g.parts.busy();
-            g.redo.text(g.parts.said() + (run ? " " + Math.round(g.parts.done() * 100) + "%" : ""), x, y, in, 14.5f, Art.RED);
+            final Queue.Step ask = g.queue.tune(s.id);
+            boolean run = ask != null && !ask.over();
+            g.redo.text(ask == null ? "" : run ? g.queue.turn(ask) : ask.end, x, y, in, 14.5f, Art.RED);
             y = (Art.H - 306) / 2 + 246;
-            g.button(run ? "Parar" : "Voltar", x, y, 150, 42, false, false, () -> { if (run) g.parts.halt(); else back(); });
-            if (!run && it != null) g.button("Escutar a voz", x + 160, y - 2, in - 160, 46, true, true, () -> g.parts.make(it, Parts.TUNE));
+            g.button(run ? "Parar" : "Voltar", x, y, 150, 42, false, false, () -> { if (run) g.queue.stop(ask); else back(); });
+            if (!run && it != null) g.button("Escutar a voz", x + 160, y - 2, in - 160, 46, true, true, () -> g.queue.ask(Queue.TUNE, it, ""));
             return;
         }
         String ms = late(), out = mic.out();

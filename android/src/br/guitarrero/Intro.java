@@ -149,7 +149,7 @@ final class Intro {
         } else if (p.equals("musica")) {
             float y = says(x, w, 190, cx, t("song", "title"));
             a.text(t("song", "text"), mid, y + 55, 17.5f, Art.INK, 0, false, false);
-            g.button(null, x + 18, y + 70, w - 36, 60, true, false, () -> { bad = ""; g.studio.status = ""; if (g.studio.busy) bad = "Espere acabar a conversão que está andando."; else g.host.pick(this::got); });
+            g.button(null, x + 18, y + 70, w - 36, 60, true, false, () -> { bad = ""; if (!g.studio.busy) g.studio.status = ""; g.host.pick(this::got); });
             a.face("radio", x + 46, y + 75, 50);
             a.text(t("song", "go"), mid + 32, y + 100, 24, Art.CREAM, 0, true, false);
             String now = !bad.isEmpty() ? bad : !g.studio.busy && !g.studio.status.isEmpty() ? g.studio.status : t("song", "safe");
@@ -159,7 +159,7 @@ final class Intro {
             float y = says(x, w, 176, cx, t("wait", "title"));
             a.text(a.fit(name, 20, w - 40), mid, y + 58, 20, 0xff14376e, 0, false, false);
             a.rect(x + 18, y + 74, w - 36, 18, Art.INK); a.rect(x + 20, y + 76, w - 40, 14, 0xfff3deab); a.rect(x + 20, y + 76, (w - 40) * progress, 14, Art.RED);
-            a.text(t("wait", "text"), mid, y + 108, 17, Art.INK, 0, false, false);
+            a.text(t("wait", "away"), mid, y + 108, 17, Art.INK, 0, false, false);
             g.button(t("wait", "stop"), mid - 60, y + 124, 120, 40, false, false, this::cancel);
         } else if (p.equals("pronta")) {
             float y = says(x, w, 164, cx, t("ready", "title"));

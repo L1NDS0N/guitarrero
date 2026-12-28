@@ -31,7 +31,8 @@ export function sign(p, wide) {
   if (i && !j && !a && !n) return m.thumb > 35 && m.out > 0.7 ? L : -1;
   if (n && !i && !j && !a) return -1;                        // só o mínimo para cima: é o I
   if (m.out > 0.68 && Math.max(r1, r2) < 0.42 && r3 < 0.5 && m.bend[1] > 0.45) return O;       // de lado, como se faz; de frente, a câmera a confunde com o E
-  if (m.up.some(u => u > 1.36) || m.out > 0.68) return -1;
+  if (m.up.some(u => u > 1.36)) return -1;
+  if (m.out > 0.68) return Math.max(...m.bend) < 0.35 && m.cross < 0.4 ? E : -1;      // o E de mão inclinada: tudo dobrado, e o polegar por baixo
   if (m.side < 0.45 && m.cross > 0.48 && r3 > 0.55 && r4 > r3 && Math.max(...m.up) < 1.12) return A;
   if (m.cross < 0.44 && r3 < 0.72 && m.out < 0.66) return E;
   return -1;

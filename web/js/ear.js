@@ -3,7 +3,7 @@
 // por instrumento, em ear-fit.js, tirado de músicas de teste com a resposta conhecida). A nota dura enquanto o instrumento soa.
 // Repetição, linha do solo, pistas e dificuldades: riff.js.
 import { FIT } from './ear-fit.js';
-import { RATE, RES, easier, findBeats, grid, onsets, percentile, rows, smooth, spectrum, tickAt, timeAt } from './transcribe.js';
+import { RATE, RES, easier, grid, onsets, percentile, period, refine, rows, smooth, spectrum, tickAt, timeAt } from './transcribe.js';
 import { CIFRA, cifra, keep, pitches } from './cifra.js';
 import { changes, frames, harmony } from './harmony.js';
 import { moves } from './moves.js';
@@ -144,7 +144,7 @@ function trace(T, n, ms, high = true) {
   return { T, beats, when, high: top, solo: solos(T, top, when.map(t => Math.round(t * FPS / 2000))) };
 }
 /** Notas do Expert de um instrumento, ou null se ele quase não toca: { q, len, tall, solo, both (é acorde), p (a casa de origem, a mesma em todas as repetições) }. */
-function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm) {
+function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm, band) {
   const part = PARTS[key], s = stems[key], others = Object.keys(stems).filter(k => k !== key).map(k => stems[k]), n = s.n, vol = smooth(s.all, 5), slots = beats * 4, frame = q => Math.min(n - 1, Math.round(timeAt(ms, q) * FPS / 1000));
   // Provas de cada semicolcheia: o ataque e, no solo, a altura que muda
   const proof = new Float64Array(slots).fill(NONE), at = new Int32Array(slots), force = new Float64Array(slots);
@@ -172,8 +172,9 @@ function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm) {
     if (q - last > ROOM) for (const c of Array.from({ length: q - last - 3 }, (_, i) => last + 2 + i).filter(c => rate[c] > -DOUBT && moved(c) > MOVE).sort((x, y) => rate[y] - rate[x] || x - y)) if (!on[c - 1] && !on[c + 1]) on[c] = 1;
     last = q;
   }
+  const wide = key === 'guitarra' && band ? fill({ on, rate, root, mean, ms, slots, frame, vol, s, T, led }, band) : null;
   const fresh = root.map((r, b) => b).filter(b => root[b] === b);
-  for (const r of fresh) plan[r] = [0, 1, 2, 3].filter(k => on[r * 4 + k]).map(k => ({ k, proof: rate[r * 4 + k], force: mean(force, r * 4 + k), look: new Float32Array(TONES), seen: new Map(), lens: [] }));
+  for (const r of fresh) plan[r] = [0, 1, 2, 3].filter(k => on[r * 4 + k]).map(k => ({ k, proof: rate[r * 4 + k], force: mean(force, r * 4 + k), extra: wide?.extra[r * 4 + k] || 0, beat: wide?.beat(r * 4 + k) ?? 0, thick: !!wide?.wall[r * 4 + k], look: new Float32Array(TONES), seen: new Map(), lens: [] }));
   root.forEach((r, b) => { for (const p of plan[r]) notes.push({ q: (b * 4 + p.k) * STEP, p, solo: led[r] }); });
   if (notes.length < 8) return null;
   // Altura e duração, também por todas as vezes
@@ -195,10 +196,51 @@ function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm) {
     const { p } = x;
     x.tall = p.tall;
     x.len = p.sure < HUM ? 0 : Math.min(p.lens[p.lens.length >> 1], (notes[i + 1]?.q ?? Infinity) - x.q - RES / 8);
-    x.both = p.chord && !x.solo && key !== 'baixo' && x.q % (RES / 2) === 0 && (x.len >= RES || p.force > strong);
+    x.both = !x.solo && key !== 'baixo' && (x.q % (RES / 2) === 0 || timeAt(ms, x.q) - timeAt(ms, x.q - STEP) > 150) && (p.chord && (x.len >= RES || p.force > strong) || p.beat > (p.chord ? STAB : p.thick ? SLAM : Infinity));      // na parede de som não se ouve a quinta, mas é acorde
   });
   if (key === 'guitarra') notes.moves = moves(notes, pcm, fft, { root, times, when, ms, sense, vol, at: q => at[q / STEP] || frame(q) });
   return notes;
+}
+const HOLE = [1000, 270], GAP = [480, 140], STAB = 1.3, SLAM = 1.8, FELT = [0.75, 0.4], LED = 1.3, TAIL = 0.12, CALM = 40;      // em ms, da música calma à cheia: o vazio que se preenche e a menor distância; em vezes o ataque de costume: o que pede acorde, o que o pede mesmo sem se ouvir a quinta, e o que basta para ser nota, no Difícil e no Expert; quanto a mais o solo pode segurar; o menor volume da guitarra; e em quantos quadros se vê se ela está quieta
+/** Onde a guitarra vira uma parede de som, o ataque dela não aparece: o ritmo está na banda. Preenche os vazios nos ataques mais fortes, tanto mais quanto mais cheia a música, e no mesmo desenho de um compasso para o outro. */
+function fill({ on, rate, root, mean, ms, slots, frame, vol, s, T, led }, { hits, at }) {
+  const raw = Float64Array.from({ length: slots }, (_, q) => { const t = frame(q * STEP); let v = 0; for (let k = Math.max(0, t - 3); k <= t + 3; k++) v = Math.max(v, hits[k] || 0); return v; }), usual = smooth(raw, 65), floor = percentile(raw, 50) * 0.5;
+  const rel = raw.map((v, q) => v / Math.max(usual[q], floor, 1e-9)), src = q => root[q >> 2] * 4 + (q & 3), extra = new Float64Array(slots), hit = Float64Array.from({ length: slots }, (_, q) => (src(q) === q ? mean(rel, q) : 0));
+  const own = q => Math.log(0.2 + hit[src(q)]) + 0.3 * Math.max(-3, Math.min(1, rate[src(q)])) + (q & 3 ? q & 1 ? -0.25 : 0 : 0.2), solo = Float64Array.from({ length: slots }, (_, q) => own(q));
+  const want = solo.map((v, q) => { let sum = 0, n = 0; for (let k = -4; k <= 4; k++) { const j = q + 16 * k; if (k && j >= 0 && j < slots) { sum += solo[j]; n++; } } return n ? v * 0.6 + sum / n * 0.4 : v; });
+  const is = q => on[src(q)], time = q => timeAt(ms, q * STEP), mix = ([a, z], v) => a + (z - a) * v;
+  const wall = new Uint8Array(slots);                       // vazios em que a guitarra segue batendo: o som dela não para de mexer. Corda segurada fica quieta e igual a si mesma, e continua nota longa
+  for (let a = 0, z, f = flux(s, s.n); a < slots; a = z) {
+    for (z = a + 1; z < slots && !is(z); z++);
+    if (z - a < 2) continue;
+    let x = frame(a * STEP) + 8, y = z < slots ? frame(z * STEP) - 6 : s.n, same = 0, m = 0;
+    while (y > x && vol[y - 1] < TAIL * s.loud) y--;       // só enquanto ela soa: no fim da música o silêncio não conta
+    if (y - x < CALM) { x = Math.max(0, (x + y - CALM) >> 1); y = Math.min(s.n, x + CALM); }
+    for (let t = x >> 1; t + 5 < Math.min(T.n, y >> 1); t += 2) {
+      let u = 0, v = 0, w = 0;
+      for (let j = 0; j < TONES; j++) { const g = T.all[t * TONES + j], h = T.all[(t + 5) * TONES + j]; u += g * h; v += g * g; w += h * h; }
+      same += u / Math.sqrt(v * w + 1e-9); m++;
+    }
+    if ((percentile(f.subarray(x, y), 50) - 0.042) / 0.008 + (0.68 - same / Math.max(1, m)) / 0.05 > 0) wall.fill(1, a, z);
+  }
+  FELT.forEach((felt, i) => {                               // primeiro os mais fortes, que valem do Difícil para baixo; depois o resto, só para o Expert
+    for (let again = true; again;) {
+      again = false;
+      for (let a = 0, z; a < slots; a = z) {
+        for (z = a + 1; z < slots && !is(z); z++);
+        if (!is(a)) continue;
+        let best = -1, top = -Infinity;
+        for (let q = a + 1; q < z; q++) {
+          if (src(q) !== q || !wall[q] || hit[q] < felt || want[q] <= top || vol[Math.min(vol.length - 1, frame(q * STEP) + 4)] < TAIL * s.loud) continue;
+          const v = at[Math.min(at.length - 1, q >> 2)] || 0, before = time(q) - time(a), after = z < slots ? time(z) - time(q) : 1e9;
+          if (before + after < mix(HOLE, v) * (led[root[q >> 2]] ? LED : 1) || Math.min(before, after) < mix(GAP, v) * 0.95) continue;
+          top = want[q]; best = q;
+        }
+        if (best >= 0) { on[best] = 1; extra[best] = i + 1; again = true; }
+      }
+    }
+  });
+  return { extra, wall, beat: q => hit[src(q)] };
 }
 function tail(ms, q, next, e, least = RES * 0.7, brief = 400) {      // duração da nota da casa q que soa até o quadro e; next: a casa da seguinte. Som curto não é nota longa
   const free = (next ?? Infinity) - RES / 8, last = Math.min(free, e === Infinity && next ? free : tickAt(ms, e * 1000 / FPS)), len = Math.min(RES * 16, Math.floor((last - q) / 24) * 24);
@@ -267,13 +309,13 @@ function neat(sung) {
   }
   return all;
 }
-const TALK = 0.6, PIECE = 0.8;                              // s: voz sem altura por mais que isto é trecho falado ou gritado, cortado em pedaços
+const TALK = 0.6, CHUNK = 0.8;                              // s: voz sem altura por mais que isto é trecho falado ou gritado, cortado em pedaços
 /** A melodia para cantar (sing.js): [ms, duração, altura]. Altura 0: falado. voice: onde há voz, em quadros. */
 function melodyOf(heard, voice, lead) {
   const sung = neat(heard), out = sung.map(n => [n.from, n.to, n.tall]);
   for (const [a, b] of voice) for (let from = a, i = 0; from < b; i++) {
     while (i < sung.length && sung[i].to <= from) i++;
-    const to = Math.min(b, sung[i]?.from ?? b), n = Math.ceil((to - from) / FPS / PIECE);
+    const to = Math.min(b, sung[i]?.from ?? b), n = Math.ceil((to - from) / FPS / CHUNK);
     if (to - from > TALK * FPS) for (let k = 0; k < n; k++) out.push([from + (to - from) * k / n, from + (to - from) * (k + 1) / n, 0]);
     from = Math.max(from + 1, sung[i]?.to ?? b);
   }
@@ -314,6 +356,29 @@ function drumsOf(s, ms) {
   return at.size < 8 ? null : [...at].sort((a, b) => a[0] - b[0]).map(([q, m]) => [q, 0, m]);
 }
 
+/* ------------------------------------------------ a força da música, para as notas e para quem quiser saber onde é o refrão */
+
+const RISE = 0.12, CLIMAX = 8, DIP = 4;                     // diferença mínima entre o cheio e o resto; em batidas: menor trecho cheio, e a queda que não o interrompe
+/** Quanto a música está cheia em cada batida: todas as faixas somadas, dos graves aos pratos. O volume engana, porque a gravação já vem nivelada; o som que ocupa todas as alturas, não.
+ *  Devolve at (0 a 1: 1 é o mais cheio que ela costuma ficar), hits, os ataques da banda junta, quadro a quadro, e climax, os trechos de refrão, ápice e explosão, [início, fim] em batidas. */
+export function power(heard, when) {
+  const list = Object.entries(heard).filter(([k]) => k !== 'teclado').map(([, v]) => v), n = Math.min(...list.map(s => s.n)), beats = when.length - 1, loud = list.reduce((a, s) => a + s.loud, 0) / B, full = new Float64Array(n);
+  const band = new Float32Array(n * B);                     // a banda inteira, para achar também os ataques que são de todos
+  for (let t = 0; t < n; t++) for (let k = 0; k < B; k++) { let v = 0; for (const s of list) v += s.band[t * B + k]; band[t * B + k] = v; full[t] += Math.log(1 + 20 * v / loud) / B; }
+  const beat = Float64Array.from({ length: beats }, (_, b) => { const a = Math.round(when[b] * FPS / 1000), z = Math.min(n, Math.round(when[b + 1] * FPS / 1000)); let v = 0; for (let t = a; t < z; t++) v += full[t]; return z > a ? v / (z - a) : 0; });
+  const near = beat.map((_, b) => { const w = beat.subarray(Math.max(0, b - 3), b + 4); return percentile(w, 50); }), top = percentile(near, 90);
+  let line = (percentile(near, 20) + top) / 2;              // o limite entre o cheio e o resto: o meio dos dois grupos
+  for (let i = 0; i < 20; i++) { const hi = near.filter(v => v > line), lo = near.filter(v => v <= line && v > top * 0.4), m = v => v.reduce((a, x) => a + x, 0) / Math.max(1, v.length); if (!hi.length || !lo.length) break; line = (m(hi) + m(lo)) / 2; }
+  const on = Array.from(near, v => v > line), climax = [];
+  if (top - percentile(near, 20) > RISE) for (let a = 0, b; a < beats; a = b) {
+    for (b = a + 1; b < beats && on[b] === on[a]; b++);
+    if (!on[a]) continue;
+    const was = climax[climax.length - 1];
+    if (was && a - was[1] <= DIP) was[1] = b; else climax.push([a, b]);
+  }
+  return { hits: flux({ n, band, loud: loud * B }, n), at: near.map(v => Math.max(0, Math.min(1, 1 + (v - top) / (0.4 * top)))), climax: climax.filter(([a, b]) => b - a >= CLIMAX) };
+}
+
 /* ------------------------------------------------ os momentos da música, para a turma da fogueira */
 
 const SOLO = 8, BRIDGE = 24, BREATH = 4, ALONE = 2500, TOP = 60;      // em batidas: menor solo de guitarra, a base que não o interrompe, e o respiro que não interrompe a voz; em ms: menor solo vocal; e o dó do meio (MIDI): linha mais grave que ele é riff
@@ -348,20 +413,51 @@ export function moments(heard, { when, high, solo }) {
 
 /* ------------------------------------------------ tudo junto */
 
-/** Confere o andamento com a bateria: a distância entre as batidas dela tem de cair nas semicolcheias. Senão, é outro parente do período. */
-function pace(f, period) {
-  const mid = middle(f, 40), hits = [];
+const PIECE = 15, OFF = 0.2, GAIN = 0.15;                    // segundos de cada pedaço; encaixe que diz que o andamento está errado; e o que outro tem de ganhar para o trocar
+/** Confere o andamento com a bateria: a distância entre as batidas dela tem de cair nas semicolcheias. Senão, é outro parente do período, ou outro qualquer.
+ *  Mede pedaço a pedaço, porque a banda pode mudar de andamento quando o riff entra. Devolve o de cada quadro. */
+export function pace(f, period) {
+  const mid = middle(f, 40), hits = [], size = PIECE * FPS, pieces = [];
   for (let t = 3; t < f.length - 3; t++) if (f[t] > mid[t] * 1.5 + 0.12 && f[t] >= f[t - 1] && f[t] > f[t + 1] && f[t] >= f[t - 2] && f[t] > f[t + 2] && f[t] >= f[t - 3] && f[t] > f[t + 3]) hits.push(t + (f[t - 1] - f[t + 1]) / (2 * (f[t - 1] - 2 * f[t] + f[t + 1]) || 1));
-  if (hits.length < 40) return period;
-  const fit = p => {                                        // parte das distâncias que encaixa, menos a que encaixaria por acaso
+  if (hits.length < 40) return new Float64Array(f.length).fill(period);
+  const fit = (p, hits, far = 2.2) => {                                // parte das distâncias que encaixa, menos a que encaixaria por acaso
     let ok = 0, all = 0;
-    for (let i = 0; i < hits.length; i++) for (let j = i + 1; j < hits.length && hits[j] - hits[i] < p * 2.2; j++) { const x = (hits[j] - hits[i]) / (p / 4); all++; if (Math.abs(x - Math.round(x)) * p / 4 < 1.3) ok++; }
+    for (let i = 0; i < hits.length; i++) for (let j = i + 1; j < hits.length && hits[j] - hits[i] < p * far; j++) { const x = (hits[j] - hits[i]) / (p / 4); all++; if (Math.abs(x - Math.round(x)) * p / 4 < 1.3) ok++; }
     return (ok / Math.max(1, all) - 2.6 / (p / 4)) / (1 - 2.6 / (p / 4));
   };
-  const own = fit(period);
-  let best = period, most = own + 0.15;
-  for (const r of [2 / 3, 3 / 4, 4 / 3, 3 / 2]) { const p = period * r; if (p < FPS * 60 / 210 || p > FPS * 60 / 80) continue; const v = fit(p); if (v > most) { most = v; best = p; } }
-  return best;
+  for (let a = 0; a < f.length; a += size) pieces.push(hits.filter(t => t >= a && t < a + size));
+  const full = pieces.filter(p => p.length >= 12), each = p => full.reduce((sum, h) => sum + fit(p, h), 0) / Math.max(1, full.length), slow = FPS * 60 / 80, fast = FPS * 60 / 210;
+  const own = fit(period, hits);
+  let best = period, most = own + GAIN;
+  for (const r of [2 / 3, 3 / 4, 4 / 3, 3 / 2]) { const p = period * r; if (p < fast || p > slow) continue; const v = fit(p, hits); if (v > most) { most = v; best = p; } }
+  if (full.length && each(best) < OFF) {                    // nem ele nem os parentes explicam a bateria: procura entre todos
+    most = each(best) + GAIN;
+    for (let p = fast; p <= FPS * 60 / 95; p *= 1.004) { const v = each(p); if (v > most) { most = v; best = p; } }
+  }
+  const sharp = (p, by, hits, v = -1) => { let out = p; for (let q = p * (1 - by); q <= p * (1 + by); q *= 1.001) { const x = fit(q, hits, 4.2); if (x > v) { v = x; out = q; } } return out; };
+  best = sharp(best, 0.02, hits);
+  const local = pieces.map(h => (h.length < 12 ? best : sharp(best, 0.16, h, Math.max(OFF, fit(best, h, 4.2)) + GAIN)));      // e o de cada pedaço, se for claramente outro ali
+  return Float64Array.from(f, (_, t) => local[Math.min(local.length - 1, Math.floor(t / size))]);
+}
+const FINE = 4, KNOCK = 2;                                  // partes de um quadro, porque a batida quase nunca tem um número inteiro deles; e o peso da bateria nos ataques
+/** As batidas, uma a uma: o caminho que passa pelos ataques sem fugir do período. É a conta de transcribe.js, em passos menores e com a bateria junto. */
+export function follow(flux, knock, own) {
+  const n = flux.length, at = (v, t) => { const i = t / FINE | 0, k = t % FINE / FINE; return v ? (v[i] || 0) * (1 - k) + (v[i + 1] || 0) * k : 0; }, all = n * FINE;
+  const near = new Map(), plan = p => { if (!near.has(p)) { const lo = Math.floor(p * FINE * 0.75), cost = []; for (let d = lo; d <= p * FINE * 1.33; d++) cost.push(-1000 * Math.log(d / p / FINE) ** 2); near.set(p, { lo, cost }); } return near.get(p); };
+  const hi = Math.ceil(own.reduce((a, b) => Math.max(a, b)) * FINE * 1.33), score = new Float64Array(all), back = new Int32Array(all).fill(-1);
+  for (let t = 0; t < all; t++) {
+    score[t] = at(flux, t) + KNOCK * at(knock, t);
+    if (t <= hi) continue;
+    const { lo, cost } = plan(own[Math.min(own.length - 1, t / FINE | 0)]);
+    let k = 0, best = -Infinity;
+    for (let i = 0; i < cost.length; i++) { const c = score[t - lo - i] + cost[i]; if (c > best) { best = c; k = i; } }
+    score[t] += best; back[t] = t - lo - k;
+  }
+  const b = [];
+  let t = all - hi;
+  for (let i = t; i < all; i++) if (score[i] > score[t]) t = i;
+  for (; t >= 0; t = back[t]) b.push(t / FINE);
+  return refine(b.reverse());
 }
 
 const ready = ({ peaks: { guitarra: g }, deeps: { baixo: b } }) => ({ found: { n: g.reduce((n, x) => n + x.n, 0), peaks: g.flatMap(x => x.peaks) }, deeps: { loud: glue(b.map(x => x.loud)), tall: glue(b.map(x => x.tall)) } });
@@ -377,14 +473,14 @@ export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, 
   keys.forEach((k, i) => { heard[k] = parts(k, k === 'teclado' ? stems.teclado : pcm[k]); step(0.3 * (i + 1) / keys.length); });
   const beat = got?.beat ?? rhythm(mix, v => step(0.3 + v * 0.3)), knock = stems.bateria.length ? flux(heard.bateria, Math.min(heard.bateria.n, beat.flux.length)) : null;
   if (beat.peaks.length < 8) throw Object.assign(new Error('muda'), { code: 'muda' });
-  const ms = grid(findBeats(beat.flux, p => pace(knock, p))), time = tick => Math.round(timeAt(ms, tick)) + lead, sets = {}, hands = {}, out = {};
+  const ms = grid(follow(beat.flux, knock, pace(knock, period(beat.flux)))), time = tick => Math.round(timeAt(ms, tick)) + lead, sets = {}, hands = {}, out = {};
   const force = v => Math.sqrt(v.reduce((a, x) => a + x * x, 0) / v.length), full = force(mix);
-  const guide = trace(tall('guitarra', pcm.guitarra), heard.guitarra.n, ms), acts = moments(heard, guide), span = list => list.map(([a, b]) => [time(a * RES), time(b * RES)]);
+  const guide = trace(tall('guitarra', pcm.guitarra), heard.guitarra.n, ms), acts = moments(heard, guide), lift = power(heard, guide.when), span = list => list.map(([a, b]) => [time(a * RES), time(b * RES)]);
   const sing = force(stems.voz) < HUSH * full ? null : voiceOf(heard.voz, stems.voz, ms), melody = sing ? melodyOf(sing.sung, acts.voice, lead) : [];      // a melodia é da música: vai com as notas de qualquer instrumento
   want.forEach((k, i) => {
     if (force(k === 'teclado' ? stems.teclado : pcm[k]) < HUSH * full) { sets[k] = null; return; }
     const alone = k === 'teclado' ? { ...heard, guitarra: parts('so', stems.guitarra) } : Object.fromEntries(Object.entries(heard).filter(([o]) => o !== 'teclado'));
-    sets[k] = k === 'bateria' ? drumsOf(heard.bateria, ms) : k === 'voz' ? sing.set : expertOf(k, alone, ms, k === 'guitarra' ? guide : trace(tall(k, k === 'teclado' ? stems.teclado : pcm[k]), alone[k].n, ms, k !== 'baixo'), pcm[k]);
+    sets[k] = k === 'bateria' ? drumsOf(heard.bateria, ms) : k === 'voz' ? sing.set : expertOf(k, alone, ms, k === 'guitarra' ? guide : trace(tall(k, k === 'teclado' ? stems.teclado : pcm[k]), alone[k].n, ms, k !== 'baixo'), pcm[k], lift);
     if (sets[k]?.moves) hands[k] = sets[k].moves;
     if (sets[k]) sets[k] = Array.isArray(sets[k][0]) ? [...easier(sets[k], ms), sets[k]] : levels(sets[k], ms);
     step(0.6 + 0.3 * (i + 1) / want.length);
@@ -395,7 +491,7 @@ export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, 
   const { chords, mended } = was ? keep(found, was, was.cifra ? [] : changes(harmony(mix, was.beats.map(b => b - lead)), was.beats)) : { chords: found }, bars = beats.map((_, i) => i).filter(i => i % 4 === 0);
   for (const k of want) {
     const all = sets[k];
-    out[k] = all && { v: 1, cifra: CIFRA, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), voice: acts.voice.map(s => s.map(t => Math.round(t * 1000 / FPS) + lead)), notes: all.map(s => rows(s, all[3][all[3].length - 1][0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), ...melody.length >= 8 && { melody }, chords, ...mended?.length && { mended }, ...hands[k] && { moves: hands[k].map(([a, b, how, by]) => [time(a), time(b), how, by]) } };
+    out[k] = all && { v: 1, cifra: CIFRA, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), climax: span(lift.climax), voice: acts.voice.map(s => s.map(t => Math.round(t * 1000 / FPS) + lead)), notes: all.map(s => rows(s, all[3][all[3].length - 1][0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), ...melody.length >= 8 && { melody }, chords, ...mended?.length && { mended }, ...hands[k] && { moves: hands[k].map(([a, b, how, by]) => [time(a), time(b), how, by]) } };
   }
   step(1);
   return out;

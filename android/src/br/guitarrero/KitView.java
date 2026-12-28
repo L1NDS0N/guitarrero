@@ -4,7 +4,7 @@ import android.graphics.Bitmap;
 
 /** Desenho da esteira de bateria: as peças que vêm vindo, a faixa do bumbo e os botões da tela. Igual a web/js/kitview.js; folha de tools/drums.py. */
 final class KitView {
-    static final int COLS = 4;                              // pistas das peças; o bumbo atravessa todas
+    static final int COLS = 4, LANE = 100;        // pistas das peças, que o bumbo atravessa; largura de cada uma tocando nos alvos, com a tela deitada
     private static final int NOTE = 0, BLUE = 192, PAD = 384, BAR = 640, BAR_BLUE = 768, TROUGH = 896;
     private static final float BIG = 1.2f;                  // largura do desenho da peça, com a sombra, em pistas
     static final float[][] LEFT = {{47, 311, 43}, {45, 222, 37}, {119, 268, 37}};      // bumbo, peça de fora e peça de dentro: x a contar da beira, y e raio
@@ -26,7 +26,7 @@ final class KitView {
     /** O cocho onde o bumbo cai: mais alto que a faixa, para aparecer entre os alvos. */
     private void trough(float x, float SY, float half) { float w = half * 2 * 1024 / 996, h = w * 0.185f; bit(0, TROUGH, 1024, 128, x - w / 2, SY - h * 0.48f, w, h, 1); }
 
-    void draw(Board b, Rules p, double now, double appr, float cx, int lw, float zNear, float zFar) {
+    void draw(Board b, Rules p, double now, double appr, float cx, float lw, float zNear, float zFar) {
         float SY = b.SY, half = lw * COLS / 2f, k = (float) Math.min(1, p.flame[0] / 220);
         for (int l = 1; l < COLS; l++) b.trap(l * lw - half - 0.8f, l * lw - half + 0.8f, zNear, zFar, 0x70d6aa78);
         boolean on = (p.held & 1) != 0;
@@ -67,7 +67,7 @@ final class KitView {
 
     /** Os botões; tocando nos próprios alvos, só os dois bumbos, e só em pé, que é onde há lugar. No comecinho, com o nome de cada peça. */
     void controls(Board o, Rules p, double now) {
-        float far = o.pins && !o.tall() ? Board.WIDTH[1][Board.idx(COLS)] * COLS / 2f + 48 : 0;
+        float far = o.pins && !o.tall() ? LANE * COLS / 2f + 48 : 0;
         for (int i = 0; i < o.pads.length; i++) {
             int l = i % Kit.LANES;
             float[] b = o.pads[i];

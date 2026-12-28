@@ -3,7 +3,7 @@ import { spr, turn, glow } from './art.js';
 import { FULL } from './moons.js';
 
 export const SIZE = 78;                                     // tamanho de frente
-const RIM = 0.394, SHOW = 700;                              // raio da corda na largura do desenho; quanto dura o brilho de quem acertou
+const RIM = 0.394, SHOW = 700, BIG = 1.4;                             // raio da corda na largura do desenho; quanto dura o brilho de quem acertou; BIG: quanto a da esteira passa de um pino
 let img = null, calm = false;
 export const still = on => { calm = on; if (!img) { img = new Image(); img.src = 'assets/luas.webp'; } };      // on: "Menos movimento"
 const span = kind => kind === FULL ? 2 * Math.PI : Math.PI;
@@ -32,7 +32,8 @@ function hint(c, kind, x, y, w, flat, now, blue, a) {
 
 /** Na esteira, no lugar do pino: (x, y) é o centro da base. */
 export function moonNote(c, kind, x, y, w, now, col, blue, a) {
-  c.globalCompositeOperation = 'lighter'; glow(c, x, y, w * 0.8, col, 0.5 * a); c.globalCompositeOperation = 'source-over';       // a cor da pista, embaixo
+  w *= BIG;
+  c.globalCompositeOperation = 'lighter'; glow(c, x, y, w * 0.75, col, 0.5 * a); glow(c, x, y - w * 0.04, w * (calm ? 0.8 : 0.78 + 0.08 * Math.sin(now / 130)), '225,235,255', 0.55 * a); c.globalCompositeOperation = 'source-over';       // a cor da pista, e o luar
   c.globalAlpha = a; moon(c, kind - 1, x, y, w); c.globalAlpha = 1;
   if (w > 18) hint(c, kind, x, y - w * 0.04, w, true, now, blue, a);
 }

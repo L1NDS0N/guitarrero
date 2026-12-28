@@ -220,10 +220,10 @@ final class SingCheck {
             Files.write(new File(p.cache(), "letra-" + x.id + ".lrc").toPath(), "[00:01.00] Coco".getBytes("UTF-8"));
             p.g.toSongs(); for (Library.Song q : p.g.lib.songs) if (q.id.equals(x.id)) p.g.song = q;
             p.step(16); p.tap((vw - 480) / 2 + 332 * 0.9375f + 80, 278); must(p.g.screen == Game.Screen.SING && p.g.song.melody == 0, "a ficha sem melodia: " + p.g.screen); p.step(16); p.shot("cantar-escutar-" + (int) vw);
-            start(p); must(p.g.parts.busy(), "escutar a voz"); p.until(() -> !p.g.parts.busy(), 16, "escutar"); p.step(16);
-            must(p.g.song.melody == 0 && p.g.parts.said().contains("voz") && e.opened == 0, "sem voz: " + p.g.parts.said()); p.shot("cantar-sem-voz-" + (int) vw);
+            start(p); must((p.g.queue.left() > 0), "escutar a voz"); p.until(() -> !(p.g.queue.left() > 0), 16, "escutar"); p.step(16);
+            must(p.g.song.melody == 0 && p.g.queue.tune(x.id).end.contains("voz") && e.opened == 0, "sem voz: " + p.g.queue.tune(x.id).end); p.shot("cantar-sem-voz-" + (int) vw);
             if (vw == 640) continue;
-            p.tune = melody; start(p); p.until(() -> { p.step(1); return !p.g.parts.busy() && p.g.song.melody == 8; }, 16, "a melodia"); p.step(16); p.shot("cantar-escutada-" + (int) vw);
+            p.tune = melody; start(p); p.until(() -> { p.step(1); return !(p.g.queue.left() > 0) && p.g.song.melody == 8; }, 16, "a melodia"); p.step(16); p.shot("cantar-escutada-" + (int) vw);
         }
         s = new Studio(dir); x = s.items.get(0);
         must(x.melody == 8 && s.now(x).getJSONArray("notes").toString().equals(notes), "a melodia escutada pela ficha");

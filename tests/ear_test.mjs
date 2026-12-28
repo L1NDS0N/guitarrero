@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Engine, NETS, Sound } from '../web/js/separa.js';
-import { listen } from '../web/js/ear.js';
+import { follow, listen, pace } from '../web/js/ear.js';
 import { transcribe } from '../web/js/transcribe.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), at = `${root}web/assets/ouvido/`, SR = 44100;
@@ -158,4 +158,30 @@ export function check(out) {
   assert([1, 2, 0.5].some(k => Math.abs(b / (60000 / 126) - k) < 0.02), `andamento: ${60000 / b}`);
   return said.replace(/[{}"]/g, '').replaceAll(':', ' ').replaceAll(',', ', ');
 }
+/** A banda muda de andamento no meio: as batidas mudam junto. E a força da música: corda segurada fica nota longa, parede de som ganha notas e acordes, e o trecho cheio é achado. */
+export function force() {
+  const FPS = 22050 / 256, hits = [], n = Math.round(60 * FPS), flux = new Float64Array(n);
+  for (let t = 5; t < 30 * FPS; t += 28) hits.push(t);
+  for (let t = hits[hits.length - 1] + 32; t < n - 5; t += 32) hits.push(t);
+  hits.forEach((t, i) => { flux[t] = 3; const next = hits[i + 1]; if (next) flux[t + (next - t) / 2] = 1.5; });
+  const beats = follow(flux, flux, pace(flux, 42)), off = t => Math.min(...beats.map(b => Math.abs(b - t))), good = v => v.filter(t => off(t) < 2).length / v.length;
+  assert(good(hits.filter(t => t < 28 * FPS)) > 0.95 && good(hits.filter(t => t > 32 * FPS && t < 58 * FPS)) > 0.95, 'as batidas não seguem o andamento que muda');
+  let seed = 9;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x3fffffff - 1, R = 22050, beat = 0.5, size = R * 40, S = Object.fromEntries(['voz', 'bateria', 'baixo', 'guitarra'].map(k => [k, new Float32Array(size)]));
+  for (let q = 0; q < 160; q++) for (let i = 0, a = Math.round(q * beat / 2 * R); i < 1500 && a + i < size; i++) S.bateria[a + i] += (q % 2 ? 0.1 : 0.4) * rnd() * Math.exp(-i / 300);
+  const loose = [0, 0, 0, 0, 0];                            // na parede, as cordas soltas nunca param: cada uma muda de altura a toda hora, sem ataque
+  for (let i = 0; i < size; i++) {                          // 16 batidas de acordes seguros, 32 de parede, 32 de acordes
+    const t = i / R, wall = t >= 8 && t < 24, f = [82.4, 98, 110, 73.4][Math.floor(t / 2) % 4];
+    if (i % 300 === 0) loose[i / 300 % 5] = f * 2 ** (Math.round(12 + 14 * rnd()) / 12);
+    let v = Math.sin(2 * Math.PI * f * t) + Math.sin(3 * Math.PI * f * t);
+    if (wall) { v += rnd(); for (const x of loose) v += Math.sin(2 * Math.PI * x * t); }
+    S.guitarra[i] = Math.tanh(4 * v) * (wall ? 0.3 : 0.2) * Math.min(1, (t % 2) * 50);
+  }
+  const mix = Float32Array.from(S.guitarra, (x, i) => x + S.bateria[i]), c = listen(mix, S, ['guitarra'], 0).guitarra, within = (a, z) => c.notes[3].filter(x => x[0] >= a && x[0] < z), wall = within(9000, 23500), calm = [...within(1500, 7500), ...within(25000, 38000)];
+  const said = `parede ${(wall.length / 14.5).toFixed(1)} notas por segundo, ${Math.round(100 * wall.filter(x => x[5] & x[5] - 1).length / wall.length)}% em acorde; calma ${(calm.length / 19).toFixed(1)}, ${Math.round(100 * calm.filter(x => x[1]).length / calm.length)}% longas; cheio de ${c.climax.map(v => v.map(x => x / 1000).join(' a '))}`;
+  assert(wall.length > 14.5 * 2 && calm.length < 19 * 1.2 && calm.filter(x => x[1]).length > calm.length * 0.6 && wall.some(x => x[5] & x[5] - 1), said);
+  assert(c.climax.length === 1 && Math.abs(c.climax[0][0] - 8000) < 1600 && Math.abs(c.climax[0][1] - 24000) < 1600, said);
+  return said;
+}
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(`  ok   ouvido: ${check(process.argv[2])}`);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(`  ok   força da música: ${force()}`);

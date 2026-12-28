@@ -104,7 +104,7 @@ servico() { adb shell dumpsys activity services $P | tr -d '\r' | grep -E 'isFor
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es estudio na-gruta-do-rei-da-montanha >/dev/null; ini=$SECONDS
 if [ "$sdk" -ge 33 ]; then sleep 6; foto permissao; aperta permission_allow_button && ok "avisar: a permissão é pedida ao começar" || no "a permissão de avisar não foi pedida"; sleep 1; fi
 adb shell input keyevent HOME
-espera '^FORA estudio' 15; [ "$sdk" -lt 33 ] || sleep 2; s=$(servico)
+espera '^FORA fila' 15; [ "$sdk" -lt 33 ] || sleep 2; s=$(servico)
 [ -n "$s" ] && ok "fora da tela: serviço em primeiro plano" || { no "fora da tela: sem serviço"; adb shell dumpsys activity services $P | head -40; adb logcat -d -v time | grep -aE 'segundo plano|ForegroundService|ActivityManager.*guitarrero' | tail; }
 [ "$sdk" -lt 34 ] || { echo "$s" | grep -qE 'types=(0x)?0*1\b' && ok "tipo do serviço declarado" || no "tipo do serviço: $s"; }
 adb shell dumpsys power | grep -a 'guitarrero:trabalho' >/dev/null && ok "fora da tela: o processador fica acordado" || no "fora da tela: o processador pode dormir"
@@ -125,13 +125,16 @@ if espera '^ESTUDIO ' $limite; then
     echo "$fx" | grep -qE 'faixa guitarra, [0-9]{6} bytes, desvio -?[0-9.]+ ms' && ok "instrumento mais alto: faixa guardada em Opus" || no "a faixa do instrumento não foi guardada"
     # A separação leva poucos segundos, menos do que abrir o painel e tocar nele: com o jogo fora da tela, o processo dela fica congelado (STOP) até o CONT
     ouvido() { adb shell "su 0 kill -$1 \$(ps -A -o PID,NAME | grep sandboxed_process | awk '{ print \$1 }')" || echo "       não consegui congelar a separação"; }
-    MARCA=.; fazer() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es ir "'instrumento $id'" >/dev/null; sleep 7; canto -100 166; sleep 2; adb shell input keyevent HOME; espera '^FORA instrumento' 10 || no "fazer outro instrumento fora da tela"; ouvido STOP; }
-    fazer; painel expand-notifications; foto notificacao-parar; aperta Parar; ouvido CONT; espera '^FORA fim' 40 && log | grep -q '^PARAR instrumento' && ! log | grep -q '^AVISO' && ok "Parar na notificação para o trabalho" || { no "Parar na notificação"; log | grep -aE '^(FORA|AVISO|PARAR|OUVIDO)' | tail -5; }
+    MARCA=.; fazer() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es ir "'instrumento $id'" >/dev/null; sleep 7; canto -100 166; sleep 2; adb shell input keyevent HOME; espera '^FORA fila' 10 || no "fazer outro instrumento fora da tela"; ouvido STOP; }
+    fazer; painel expand-notifications; foto notificacao-parar; aperta Parar; ouvido CONT; espera '^FORA fim' 40 && log | grep -q '^PARAR fila' && ! log | grep -q '^AVISO' && ok "Parar na notificação para o trabalho" || { no "Parar na notificação"; log | grep -aE '^(FORA|AVISO|PARAR|OUVIDO)' | tail -5; }
     painel collapse
     fazer; t=$(adb shell am stack list | tr -d '\r' | grep -oE "taskId=[0-9]+: $P/" | grep -oE '[0-9]+' | head -1)
     sleep 2; ouvido CONT; adb shell am stack remove "$t"                   # como quem abre a lista e joga o jogo fora: antes disso o Android ainda não anotou o serviço, e encerra tudo sem avisar o jogo
     espera '^AVISO O jogo foi fechado antes de acabar' 15 && sleep 1 && [ -z "$(servico)" ] && ok "fechar o jogo para o trabalho e avisa" || { no "fechar o jogo no meio (tarefa $t)"; log | grep -aE '^(FORA|AVISO|ERRO)' | tail -5; servico; adb logcat -d -v time | tr -d '\r' | grep -a 'Activity.*guitarrero' | cut -c7-240 | tail; }
-    painel collapse; caiu 'parar e fechar'
+    # Aberto de novo, a fila continua sozinha de onde parou (#156), com o jogo na tela
+    painel collapse; adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es ir fila >/dev/null
+    espera '^FILA continua: 1' 25 && espera "^INSTRUMENTO $id" $limite && sleep 2 && foto fila && ok "aberto de novo, a fila continua" || { no "a fila não continuou"; log | grep -aE '^(FILA|INSTRUMENTO|ERRO|AVISO|OUVIDO)' | tail; }
+    caiu 'parar e fechar'
   fi
   robo "$id" 5 14
   [ $separa = 1 ] || { adb logcat -d -v raw -s Guitarrero:V | grep -a -E 'SOM com a faixa|sem a faixa|misturador' | sed 's/^/       /'; adb logcat -d -v raw -s Guitarrero:I | grep -aq 'SOM com a faixa' && ok "instrumento mais alto: a partida toca com a faixa somada" || no "a partida tocou sem a faixa"; }
@@ -194,7 +197,7 @@ read -r assunto ajuste < <(awk -v w="$W" -v h="$H" 'BEGIN { s = w / 640 < h / 36
 toque 100 $Y; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 88; sleep 2; foto controle
 caiu 'configurar controle'
 
-# Tocar com a mão, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
+# Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
 if [ "$API" -ge 24 ]; then
   MARCA=.
   adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
@@ -208,7 +211,7 @@ if [ "$API" -ge 24 ]; then
     espera '^PLAY ' 40 && ok "mão: $(log | grep '^MAO partida' | tail -1)" || no "com a mão, a partida não começou"
     sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
   else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
-  caiu 'tocar com a mão'
+  caiu 'tocar com gestos'
 fi
 # Em pé, só para quem escolhe: o jogo abre deitado, e a opção vira a tela. Por último, num aparelho sem nada guardado
 MARCA=.

@@ -61,10 +61,10 @@ public final class Away extends Service {
     static void close(Context c) {
         app = c.getApplicationContext();
         List<Job> all = new ArrayList<>(jobs.keySet());
-        for (Job j : all) { j.stop(); manager(app).cancel(jobs.get(j)); }
+        for (Job j : all) { j.leave(); manager(app).cancel(jobs.get(j)); }
         jobs.clear();
         look();
-        if (!all.isEmpty()) tell(app, all.get(0).at, "O jogo foi fechado antes de acabar", all.get(0).title() + ". Abra o jogo e comece de novo.");
+        if (!all.isEmpty()) tell(app, all.get(0).at, "O jogo foi fechado antes de acabar", all.get(0).title() + ". " + all.get(0).later());
     }
 
     /** Um aviso com som, que fica até a pessoa ver. Só com o jogo fora da tela; um por tela, o mais novo. */

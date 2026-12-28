@@ -233,6 +233,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void again() { runOnUiThread(this::layout); }
 
     private void draw(boolean gpu, float s, float us, float ox, float oy, float vw, float vh) {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);     // o quadro passa na frente de uma conversão
         SurfaceHolder h = view.getHolder();
         game.size(vw, vh);
         GlStage gl = stage();

@@ -122,6 +122,7 @@ final class Studio {
 
     synchronized boolean has(String src) { for (Item x : items) if (x.src.equals(src)) return true; return false; }
     synchronized List<Item> list() { return new ArrayList<>(items); }
+    synchronized Item find(String id) { for (Item x : items) if (x.id.equals(id)) return x; return null; }
 
     String by = Tags.ORDERS[0];                             // como as músicas sem aba própria se organizam
     /** Músicas de antes de haver gênero, ou que vieram de outra pessoa: lê do som guardado. Nome e artista já escritos ficam. */
@@ -206,7 +207,7 @@ final class Studio {
         if (!x.lifts.containsKey(part)) throw new Transcriber.Refused("Não consegui destacar este instrumento nesta gravação. A música toca como sempre.");
     }
 
-    /** Converte o arquivo, que passa a ser do estúdio. Chame fora do laço do jogo. */
+    /** Converte o arquivo, que passa a ser do estúdio se der certo; se não, continua de quem chamou. Fora do laço do jogo. */
     Item add(File in, String title, String artist, String tab, String src, Decoder d, Library.Progress p) throws IOException, Transcriber.Refused { return add(in, title, artist, tab, src, d, p, false); }
     /** blank: só batidas e acordes, sem notas. */
     Item add(File in, String title, String artist, String tab, String src, Decoder d, Library.Progress p, boolean blank) throws IOException, Transcriber.Refused { return add(in, title, artist, tab, src, d, (v, w) -> p.at(v), blank, java.util.Collections.singletonList(PARTS[0])); }
@@ -250,7 +251,6 @@ final class Studio {
             raise(x, stems, d);
             return x;
         } catch (JSONException e) { throw new IOException(e); }
-        finally { in.delete(); }
     }
 
     private Item other(String id, String part, JSONObject c) throws IOException, JSONException {

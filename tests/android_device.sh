@@ -10,7 +10,6 @@ log() { timeout 20 adb logcat -d -v raw -s Guitarrero:I | tr -d '\r' | awk -v m=
 espera() { for _ in $(seq "$2"); do log | grep -qE "$1" && return 0; sleep 1; done; return 1; }
 foto() { timeout 30 adb exec-out screencap -p >"$OUT/$1.png"; }
 echo "Android $(adb shell getprop ro.build.version.sdk | tr -d '\r'), tela $(adb shell wm size | tail -1 | tr -d '\r')"
-API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 adb uninstall $P >/dev/null 2>&1
 adb install "$APK" >/dev/null || { no "instalar"; exit 1; }
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -87,19 +86,20 @@ echo "       quadros por segundo vezes dez, do Alto ao Mínimo: ${quadros[*]}"
 
 # Estúdio: uma música do APK entra como arquivo da pessoa, passa pelo decodificador do aparelho e é tocada
 MARCA=.
-# Do Android 8 em diante, com internet, os instrumentos são separados no próprio aparelho: no emulador demora, e conta como falha se cair no jeito antigo
+# Com internet e o WebView em dia, os instrumentos são separados no próprio aparelho: no emulador demora, e conta como falha se cair no jeito antigo
 rede=$(sed -nE 's/.*"(https:\/\/raw[^"]*)".*/\1/p' android/src/br/guitarrero/Nets.java)ouvido/guitarra.net; separa=1; limite=60
-[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 26 ] && { limite=480; curl -sfIL -m 20 --retry 4 --retry-all-errors -o /dev/null "$rede" && separa=2; }
+# O emulador do Android 9 traz o WebView de 2018, que não abre a página: lá tem de valer o jeito antigo, sem ficar esperando
+web=$(adb shell dumpsys webviewupdate | tr -d '\r' | sed -nE 's/.*Current WebView package.*, ([0-9]+)\..*/\1/p' | head -1); echo "       WebView ${web:-?}"
+velho=0; [ -n "$web" ] && [ "$web" -lt 91 ] && velho=1
+[ $velho = 1 ] || { limite=480; curl -sfIL -m 20 --retry 4 --retry-all-errors -o /dev/null "$rede" && separa=2; }
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
-painel() { if [ "$sdk" -ge 24 ]; then adb shell cmd statusbar "$1" >/dev/null; else adb shell service call statusbar "$([ "$1" = collapse ] && echo 2 || echo 1)" >/dev/null; fi; sleep 2; }
-aperta() { # toca no meio do que tem este texto ou nome na tela. O Android 5 não lê o painel: lá, toca na primeira notificação
-  [ "$sdk" -ge 23 ] || { adb shell input tap $((H / 2)) $((W * 15 / 100)); return; }
+painel() { adb shell cmd statusbar "$1" >/dev/null; sleep 2; }
+aperta() { # toca no meio do que tem este texto ou nome na tela
   local n; for _ in 1 2 3; do adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1; n=$(adb exec-out cat /sdcard/tela.xml 2>/dev/null | tr '>' '\n' | grep -aiE "(text|resource-id)=\"[^\"]*($1)" | tail -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ -n "$n" ] && break; sleep 1; done
   [ -n "$n" ] || { echo "       não achei '$1' na tela: $(adb exec-out cat /sdcard/tela.xml 2>/dev/null | tr '>' '\n' | grep -aoE ' text="[^"]+"' | head -12 | tr '\n' ' ')"; return 1; }
   adb shell input tap $(echo "$n" | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
 }
 servico() { adb shell dumpsys activity services $P | tr -d '\r' | grep -E 'isForeground=true'; }
-[ "$sdk" -ge 23 ] || { adb shell input keyevent HOME; sleep 3; adb shell input tap $((H * 86 / 100)) $((W * 88 / 100)); sleep 2; }      # o Android 5 abre com uma apresentação animada (OK embaixo, à direita), e com ela a tela não pode ser lida
 # A conversão inteira com o jogo fora da tela (#123): o serviço segura o processo, a notificação mostra o andamento e o aviso conta o fim
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es estudio na-gruta-do-rei-da-montanha >/dev/null; ini=$SECONDS
 if [ "$sdk" -ge 33 ]; then sleep 6; foto permissao; aperta permission_allow_button && ok "avisar: a permissão é pedida ao começar" || no "a permissão de avisar não foi pedida"; sleep 1; fi
@@ -119,6 +119,7 @@ if espera '^ESTUDIO ' $limite; then
   echo "       converteu em $((SECONDS - ini)) s"; log | grep -a '^OUVIDO\|^ouvido' | sed 's/^/       /'
   read -r _ id facil _ _ expert ms gen < <(log | grep '^ESTUDIO ' | tail -1)
   [ "$expert" -ge 260 ] && [ "$expert" -le 330 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 70000 ] && [ "$ms" -le 78000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
+  [ $velho = 0 ] || { adb logcat -d -v raw -s Guitarrero:V | grep -a 'ouvido: WebView velho' >/dev/null && [ "$gen" = 1 ] && ok "WebView velho: vale o jeito antigo, na hora" || no "WebView velho: gerador $gen"; }
   [ "$gen" -ge $separa ] && ok "estúdio: $([ "$gen" -ge 2 ] && echo "instrumentos separados no aparelho" || echo "banda toda junta")" || no "estúdio: caiu no gerador antigo"
   if [ $separa = 2 ]; then                                  # a faixa do instrumento foi guardada e encaixada; adiante, Parar, e fechar o jogo no meio
     fx=$(adb logcat -d -v raw -s System.out:I System.err:W | tr -d '\r' | grep -a 'Guitarrero: faixa' | tail -1); echo "       $fx"
@@ -200,21 +201,21 @@ toque 100 $Y; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajust
 caiu 'configurar controle'
 
 # Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
-if [ "$API" -ge 24 ]; then
-  MARCA=.
-  adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
-  adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
-  toque 100 68; sleep 2; toque 417 185; sleep 4; foto mao-convite
-  adb shell input tap $((W * 28 / 100)) $((H * 41 / 100))      # Ligar a câmera
-  if espera '^MAO ligada' 90; then
-    ok "mão: $(log | grep '^MAO ligada' | tail -1)"; sleep 6; foto mao-ajuste
-    adb shell input keyevent BACK; sleep 2; foto mao-musicas
-    toque 370 222
-    espera '^PLAY ' 40 && ok "mão: $(log | grep '^MAO partida' | tail -1)" || no "com a mão, a partida não começou"
-    sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
-  else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
-  caiu 'tocar com gestos'
-fi
+MARCA=.
+adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
+adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
+toque 100 68; sleep 2; toque 417 185; sleep 4; foto mao-convite
+adb shell input tap $((W * 28 / 100)) $((H * 41 / 100))      # Ligar a câmera
+if [ $velho = 1 ]; then
+  sleep 5; foto mao-velho; adb logcat -d -v raw -s Guitarrero:V | grep -a 'mão: WebView velho' >/dev/null && ok "mão: WebView velho, o jogo avisa e segue" || no "mão: WebView velho sem aviso"
+elif espera '^MAO ligada' 90; then
+  ok "mão: $(log | grep '^MAO ligada' | tail -1)"; sleep 6; foto mao-ajuste
+  adb shell input keyevent BACK; sleep 2; foto mao-musicas
+  toque 370 222
+  espera '^PLAY ' 40 && ok "mão: $(log | grep '^MAO partida' | tail -1)" || no "com a mão, a partida não começou"
+  sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
+else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
+caiu 'tocar com gestos'
 # Em pé, só para quem escolhe: o jogo abre deitado, e a opção vira a tela. Por último, num aparelho sem nada guardado
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell pm clear $P >/dev/null; vira em-pe; sleep 2      # o Android ainda fecha o que sobrou do jogo depois de limpar

@@ -1505,7 +1505,7 @@ async function openRom() {
     $('#rom-versao').textContent = `Versão ${rel.tag_name}`;
     romLoaded = true;
     const apk = rel.assets.find(f => f.name.endsWith('.apk'));
-    if (apk) box.append(link('Baixar para Android (.apk)', apk.browser_download_url, apk.size, 'Android 5 ou mais novo'));
+    if (apk) box.append(link('Baixar para Android (.apk)', apk.browser_download_url, apk.size, 'Android 9 ou mais novo'));
   } catch {
     box.replaceChildren(link('Abrir a página de downloads', ROM.page, 0, 'no GitHub'), ...ROM.extra.map(f => link(f.name, f.url, f.size)));
     $('#rom-versao').textContent = '';

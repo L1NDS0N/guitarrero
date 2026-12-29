@@ -2,6 +2,7 @@
 // Versão web no Chromium: node tests/web_e2e.cjs [pasta das fotos]
 // CASO=letra roda só esse caso. Com --android, só as salas entre a web e o aplicativo (rode antes tests/android_test.sh)
 const { chromium } = require('playwright');
+const { split } = require('./web_partes.cjs');
 const mine = new (require('node:async_hooks').AsyncLocalStorage)();        // janelas abertas por cada caso
 const assert = require('node:assert');
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
@@ -3585,25 +3586,33 @@ const online = {
   },
 };
 
+// PARTE=2/4 roda um quarto dos casos, para o CI dividi-los em máquinas (tests/web_partes.cjs). 'contas' são os roteiros sem navegador, logo abaixo
+const SOLO = ['menu', 'perfis gráficos', 'filtros de voz', 'mao'];      // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
+const all = ['contas', ...Object.keys(cases)], slice = process.env.PARTE && !ANDROID ? split(all, SOLO, process.env.PARTE) : null, spent = {};
+const chosen = n => (slice ? slice.includes(n) : !process.env.CASO || n === process.env.CASO);
+
 (async () => {
   let bad = 0;
+  const began = Date.now(), sums = !process.env.CASO && !ANDROID && chosen('contas');
   try { console.log(`  ok   dados: ${data()}`); } catch (e) { bad++; console.log(`  FALHOU dados: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'mao') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'hands_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU leitura da mão: ${e.message}`); }
-  if (!process.env.CASO || ['mao', 'libras'].includes(process.env.CASO)) try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'libras_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU sinais de Libras: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'cifra_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
-  if (!process.env.CASO || process.env.CASO === 'mais alto') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lift_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU instrumento mais alto: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'band_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU fila da separação: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'dupla') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'duo_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU músicos da sala: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'folk_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU cena do quintal: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'câmera do quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lens_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU câmera do quintal: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'espaço e limpeza') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'clean_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU limpeza: ${e.message}`); }
+  if (sums || process.env.CASO === 'mao') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'hands_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU leitura da mão: ${e.message}`); }
+  if (sums || ['mao', 'libras'].includes(process.env.CASO)) try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'libras_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU sinais de Libras: ${e.message}`); }
+  if (sums || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'cifra_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
+  if (sums || process.env.CASO === 'mais alto') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lift_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU instrumento mais alto: ${e.message}`); }
+  if (sums || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'band_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU fila da separação: ${e.message}`); }
+  if (sums || process.env.CASO === 'dupla') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'duo_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU músicos da sala: ${e.message}`); }
+  if (sums || process.env.CASO === 'quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'folk_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU cena do quintal: ${e.message}`); }
+  if (sums || process.env.CASO === 'câmera do quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lens_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU câmera do quintal: ${e.message}`); }
+  if (sums || process.env.CASO === 'espaço e limpeza') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'clean_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU limpeza: ${e.message}`); }
+  if (sums) spent.contas = (Date.now() - began) / 1000;
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;
   const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
   const { Finder } = await import('../server/memes.js'), { site } = await import('./memes_test.mjs'), fake = l => site(l.map(t => [`/media/sounds/${t.toLowerCase().replace(/ /g, '-')}.mp3`, t]));      // o MyInstants, imitado
   srv = await start({ port: 0, db: await openDb('file::memory:'), memes: new Finder({ get: async u => new Response(/name=/.test(u) ? fake(['Galo rouco', 'Galo doido na madrugada']) : fake(['Sanfona desafinada', 'Bode berrando', 'Porta rangendo no meio da noite escura do sertão', 'Trovão'])) }) });
   browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-  const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = job => mine.run([], async ([name, f]) => {
+  const list = Object.entries(ANDROID ? online : cases).filter(([n]) => chosen(n)), run = job => mine.run([], async ([name, f]) => {
+    const from = Date.now();
     try {
       const [p, text] = await f();
       assert.deepStrictEqual(p.errors, [], `erros no console: ${p.errors.join(' | ').slice(0, 600)}`);
@@ -3612,10 +3621,11 @@ const online = {
       bad++; console.log(`  FALHOU ${name}, linha ${/web_e2e\.cjs:(\d+)/.exec(e.stack)?.[1]}: ${process.env.CASO ? e.stack : e.message}`);
       for (const c of mine.getStore()) for (const p of c.pages()) console.log('    parou em', await p.evaluate(() => `${window.guitarrero?.screen}: ${[...document.querySelectorAll('dialog[open]')].map(d => `#${d.id} ${d.innerText.replace(/\s+/g, ' ').slice(0, 300)}`).join(' | ')}`).catch(() => 'página fechada'), p.errors ?? '');
     }
+    spent[name] = (Date.now() - from) / 1000;
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
   }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas
-  for (const solo of ['menu', 'perfis gráficos', 'filtros de voz', 'mao']) {           // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
+  for (const solo of SOLO) {
     const i = list.findIndex(([n]) => n === solo);
     if (i >= 0) await run(list.splice(i, 1)[0]);
   }
@@ -3624,6 +3634,7 @@ const online = {
   await browser.close();
   server.close();
   await srv.close();
+  if (slice) fs.writeFileSync(path.join(ROOT, 'build', `web-parte-${process.env.PARTE.replace('/', '-de-')}.json`), JSON.stringify({ all, spent, bad }));
   console.log(bad ? `WEB: ${bad} falhas` : `WEB OK (fotos em ${path.relative(ROOT, OUT)})`);
   process.exit(bad ? 1 : 0);
 })();

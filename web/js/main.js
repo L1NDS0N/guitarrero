@@ -58,6 +58,9 @@ import { Canto, LOW } from './canto.js';
 import { Motion } from './motion.js';
 import { drawCue } from './cue.js';
 import { optionsScreen } from './options.js';
+import { reach as nearTaps } from './press.js';
+
+nearTaps();
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta

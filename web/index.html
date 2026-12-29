@@ -60,7 +60,7 @@
   <div class="quadro retrato"><img src="assets/turma.webp" width="620" height="806" alt="A turma toda em volta da fogueira: o cantor de violão, sanfona, zabumba, triângulo, baixo, a cantora, a vó, o menino, o Saci e o Lobisomem.">
     <button type="button" id="com-voz" hidden>Cantar</button><button type="button" id="com-mao" class="abrir-mao" data-in="musicas" hidden></button></div>
   <footer data-in="menu" hidden><span class="tecla">Enter: entrar</span><span class="tecla">Setas: escolher</span><button type="button" id="abrir-rom" aria-haspopup="dialog">Baixar para PS1 e Android</button></footer>
-  <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
+  <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu" class="voltar"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
 
 <div id="canto" data-in="menu" hidden><button type="button" id="abrir-torneio" class="precisa-rede" hidden>Torneios</button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden>Jogadores</button></div>
@@ -72,7 +72,7 @@
   <h2 id="carga-nome"></h2>
   <progress id="carga" max="1" value="0" aria-label="Baixando a música"></progress>
   <p id="carga-erro" role="alert" hidden></p>
-  <div class="botoes"><button type="button" id="cancelar" data-foco>Voltar</button><button type="button" id="sem-mao" hidden>Tocar sem gestos</button></div>
+  <div class="botoes"><button type="button" id="cancelar" class="voltar" data-foco>Voltar</button><button type="button" id="sem-mao" hidden>Tocar sem gestos</button></div>
 </section>
 
 <section id="editor" data-in="editor" aria-label="Editor de notas" hidden></section>
@@ -241,7 +241,7 @@
   <h2 id="salas-titulo">Salas esperando gente</h2>
   <ul id="salas-lista"></ul>
   <p id="salas-aviso" role="status"></p>
-  <div class="botoes"><button type="button" id="salas-criar" class="principal">Criar sala pública</button><button type="button" id="fechar-salas">Voltar</button></div>
+  <div class="botoes"><button type="button" id="salas-criar" class="principal">Criar sala pública</button><button type="button" id="fechar-salas" class="voltar">Voltar</button></div>
 </dialog>
 
 <dialog id="galeria" class="papel" aria-labelledby="galeria-titulo">
@@ -344,7 +344,7 @@
 <dialog id="vida" class="papel" aria-labelledby="vida-titulo"></dialog>
 
 <dialog id="opcoes" aria-labelledby="opcoes-titulo">
-  <nav id="opcoes-rumo" aria-label="Assuntos"><button type="button" id="fechar-opcoes"><i aria-hidden="true">‹ </i>Voltar</button><div id="opcoes-assuntos" role="tablist"></div></nav>
+  <nav id="opcoes-rumo" aria-label="Assuntos"><button type="button" id="fechar-opcoes" class="voltar">Voltar</button><div id="opcoes-assuntos" role="tablist"></div></nav>
   <section class="papel"><h2 id="opcoes-titulo"><small>Opções <i aria-hidden="true">›</i></small> <span id="opcoes-assunto"></span></h2><div id="opcoes-lista"></div></section>
   <section class="papel" id="opcoes-legenda" aria-labelledby="opcoes-nome">
     <h3 id="opcoes-nome"></h3><p id="opcoes-texto"></p><div id="opcoes-foto" aria-hidden="true"></div>

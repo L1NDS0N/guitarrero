@@ -87,9 +87,9 @@ export class Treino {
     this.dots = el('span'); this.say = el('p', '', 'frase-aula'); this.say.setAttribute('role', 'status');
     top.append(el('b', l.name + (l.en ? ` (${l.en})` : '')), this.dots);
     box.append(top, this.say);
-    this.flip = act('', () => { d.jump(d.stage === SEE ? CALM : SEE); this.home.input.reset(LANES); }, 'tabua esq');
+    this.flip = act('', () => { d.jump(d.stage === SEE ? CALM : SEE); this.home.input.reset(LANES); }, 'solto esq');
     this.bar.className = l.act === 'star' ? 'garrafa' : '';     // no fogo azul a garrafa, no canto direito, tem que aparecer: a frase e os botões chegam para o lado
-    this.bar.replaceChildren(box, this.flip, act(T.out, () => this.back(), 'tabua dir'));
+    this.bar.replaceChildren(box, this.flip, act(T.out, () => this.back(), 'solto dir'));
   }
   #write(say, mood = '') {
     const { T, drill: d } = this, n = Math.min(d.stage, d.stages - 1), dots = `${'●'.repeat(n + 1)}${'○'.repeat(d.stages - 1 - n)} ${T.stages[n]}`, flip = d.stage === SEE ? T.go : T.back;

@@ -400,8 +400,7 @@ final class Editor {
     private float bx, by;                                   // onde entra o próximo botão da fileira
     void put(String s, float bw, boolean can, boolean red, Runnable go) {
         boolean ok = can && desk != null;
-        g.button(s, bx, by, bw, 36, red && ok, false, ok ? go : NOTHING);
-        if (!ok) g.a.rect(bx, by, bw, 36, 0xa03a1d12);
+        if (ok) g.button(s, bx, by, bw, 36, red, false, go); else g.off(s, bx, by, bw, 36);
         bx += bw + 5;
     }
     void draw(float vw) {

@@ -32,7 +32,7 @@ export class Canto {
   }
   draw() {
     const { opt } = this.home, s = this.song, button = (text, id, go, main) => { const b = el('button', text, main ? 'principal' : ''); b.type = 'button'; b.id = `cantar-${id}`; b.onclick = go; return b; };
-    const title = el('h2', `Cantar: ${s.title}`), row = el('div', '', 'botoes'), leave = button('Voltar', 'fechar', () => this.box.close());
+    const title = el('h2', `Cantar: ${s.title}`), row = el('div', '', 'botoes'), leave = button('Voltar', 'fechar voltar', () => this.box.close());
     title.id = 'cantar-titulo';
     if (!s.melody) {
       const bar = el('progress'), say = el('p'), go = button('Escutar a voz', 'escutar', async () => {

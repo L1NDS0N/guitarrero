@@ -216,6 +216,7 @@ node tests/folk_test.mjs "$T/quintal.json"
 node tests/duo_test.mjs "$T/duo.json"
 node tests/tape_test.mjs "$T/plateia.json"
 node tests/options_test.mjs
+node tests/buttons_test.mjs
 node tests/rival_test.mjs "$T/outra.json"
 node tests/memes_test.mjs "$T/memes.json"
 node tests/lens_test.mjs "$T/camera.json"

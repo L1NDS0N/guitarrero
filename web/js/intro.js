@@ -80,7 +80,7 @@ export class Intro {
     const T = this.home.texts, act = (text, go, cls = '') => { const b = el('button', text, cls); b.type = 'button'; b.onclick = go; return b; };
     this.page = page; this.lesson = null; this.home.input.active = page === 'treino';
     if (page === 'musica') this.home.seen();                // daqui em diante a pessoa já sabe do que se trata: não volta sozinha
-    const out = act(page === 'treino' ? T.train.skip : T.hello.skip, () => this.skip(), 'tabua pular');
+    const out = act(page === 'treino' ? T.train.skip : T.hello.skip, () => this.skip(), 'solto pular');
     if (page === 'treino') {
       this.lesson = new Lesson(T.train, this.home.touch ? 'touch' : 'keys');
       const box = el('div', '', 'papel licao'), say = this.say = el('p', '', 'ordem');

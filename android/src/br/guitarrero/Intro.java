@@ -149,7 +149,7 @@ final class Intro {
         } else if (p.equals("musica")) {
             float y = says(x, w, 190, cx, t("song", "title"));
             a.text(t("song", "text"), mid, y + 55, 17.5f, Art.INK, 0, false, false);
-            g.button(null, x + 18, y + 70, w - 36, 60, true, false, () -> { bad = ""; if (!g.studio.busy) g.studio.status = ""; g.host.pick(this::got); });
+            g.button(null, x + 18, y + 70, w - 36, 60, true, true, () -> { bad = ""; if (!g.studio.busy) g.studio.status = ""; g.host.pick(this::got); });
             a.face("radio", x + 46, y + 75, 50);
             a.text(t("song", "go"), mid + 32, y + 100, 24, Art.CREAM, 0, true, false);
             String now = !bad.isEmpty() ? bad : !g.studio.busy && !g.studio.status.isEmpty() ? g.studio.status : t("song", "safe");
@@ -168,7 +168,7 @@ final class Intro {
             g.button(t("ready", "go"), x + 18, y + 102, 163, 48, true, true, () -> { Studio.Item m = mine; g.own(m); });
             g.button(t("song", "house"), x + 191, y + 102, 163, 48, false, false, () -> g.house());
         }
-        g.plate(t("hello", "skip"), vw - 118, top + 10, 104, 42, false, this::skip);
+        g.loose(t("hello", "skip"), vw - 118, top + 10, 104, 42, false, false, this::skip);
     }
     void begun() { g.seen(); leave(); }                     // foi para a partida
 
@@ -221,7 +221,7 @@ final class Intro {
         float at = up ? 16 : x + (w - tw - k - 10) / 2;
         for (int i = 0; i < l.count(); i++) a.spr((i <= l.at ? "GEM" : "TARGET") + PINS[i], at + i * 29, up ? 20 : 11.5f, 28, 21, i == l.at ? 255 : i < l.at ? 200 : 125);
         a.text(l.says(), up ? cx : at + k + 10, y + 22, size, Art.INK, up ? 0 : -1, false, false);
-        g.plate(t("train", "skip"), vw - 118, 10, 104, 42, false, this::skip);
+        g.loose(t("train", "skip"), vw - 118, 10, 104, 42, false, false, this::skip);
         if (l.mode.equals("pad")) { if (!g.taught()) for (int i = 0; i < LANES; i++) a.text(PADS[i], g.board.laneX(i, LANES), up ? pads[i][1] + 62 : 338, 21, 0xffffe6b0, 0, false, true); return; }
         for (int s = 0; s < 2; s++) {
             float[] h = l.hand(s);

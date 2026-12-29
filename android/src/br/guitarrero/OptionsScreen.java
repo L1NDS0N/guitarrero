@@ -116,8 +116,7 @@ final class OptionsScreen {
         g.focus = !pad ? -1 : place == RAIL ? exit ? 0 : now + 1 : -1;
         a.rect(0, -g.lift(), vw, 360 + 2 * g.lift(), 0x66000000);
         float top = tall ? -174 : 7;
-        g.plate("Voltar", rail, top, railW, 40, false, g::leaveOptions);
-        chevron(rail + 13, top + 20, -1, Art.CREAM);
+        g.loose("Voltar", rail, top, railW, 40, false, false, g::leaveOptions);
         for (int i = 0; i < all.size(); i++) { final String s = all.get(i)[0]; g.plate(s, railX(i), railY(i), railW, 43, i == now, () -> { subject = s; place = RAIL; exit = false; }); }
 
         a.frame(list, listY, listW, 344, false);
@@ -160,9 +159,7 @@ final class OptionsScreen {
         if (at >= 0 && a.pictures != null) { a.rect(x - 3, 231 - ph, w + 6, ph + 6, 0xff2a1510); a.picture(at, PICTURES.size(), x, 234 - ph, w, ph); }
         if (o.now != null) { a.text("Agora", x, 254, 14, 0xff96221a, -1, false, false); a.text(o.now, x, 274, 20, Art.INK, -1, false, false); }
         float bw = 100 + 12 * k, bx = info + infoW - 18 - bw;
-        if (focus) a.rect(bx - 3, 245, bw + 6, 46, 0xffff9a3c);
-        a.rect(bx, 248, bw, 40, 0xff2a1510); a.rect(bx + 1.5f, 249.5f, bw - 3, 37, Art.RED);
-        a.text(o.verb, bx + bw / 2, 268, 18, Art.CREAM, 0, false, false);
+        g.verb(o.verb, bx, 246, bw, focus);
         g.spot(bx, 244, bw, 48, () -> { place = RAIL; o.go.run(); });
         String when = when(o);
         if (when.isEmpty()) return;
@@ -182,9 +179,7 @@ final class OptionsScreen {
         if (pic) { a.rect(x - 2, top + 115, 124, 46, 0xff2a1510); a.picture(at, PICTURES.size(), x, top + 117, 120, 42); }
         if (o.now != null) { a.text("Agora", x + (pic ? 132 : 0), top + 126, 13, 0xff96221a, -1, false, false); a.text(o.now, x + (pic ? 132 : 0), top + 145, 18, Art.INK, -1, false, false); }
         float bw = 104, bx = info + infoW - 18 - bw, by = top + 117;
-        if (focus) a.rect(bx - 3, by - 3, bw + 6, 48, 0xffff9a3c);
-        a.rect(bx, by, bw, 42, 0xff2a1510); a.rect(bx + 1.5f, by + 1.5f, bw - 3, 39, Art.RED);
-        a.text(o.verb, bx + bw / 2, by + 21, 18, Art.CREAM, 0, false, false);
+        g.verb(o.verb, bx, by, bw, focus);
         g.spot(bx, by - 3, bw, 48, () -> { place = RAIL; o.go.run(); });
         a.text(when(o), x, top + 173, 13, 0xcc2a1510, -1, false, false);
     }

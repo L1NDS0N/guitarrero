@@ -68,7 +68,7 @@ final class PadScreen {
             if (what == now) a.rect(px - 20, y + 258, 40, 3, Art.RED);
         }
         g.button("Cancelar", x, y + 288, 130, 36, false, false, () -> { stop(); g.go(Game.Screen.PADS); });
-        if (skip) g.button("Pular", x + 410, y + 288, 130, 36, true, false, () -> { if (notes) g.midi.skip(); else g.pads.skip(); });
+        if (skip) g.button("Pular", x + 410, y + 288, 130, 36, false, false, () -> { if (notes) g.midi.skip(); else g.pads.skip(); });
     }
     private void pin(int c, float x, float y, float r, boolean on, boolean solid) {
         a.spr((on ? "PAD_ON" : "PAD") + c, x - r / 2 * 1.12f, y - r / 2 * 1.2f, r * 1.12f, r * 1.12f, solid ? 255 : 110);

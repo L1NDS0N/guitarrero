@@ -137,7 +137,7 @@ final class CupScreen {
         if (stars > 1) a.text(many, sx + size + 1, y, size - 1, STAR, -1, false, false);
     }
     /** No canto do menu; em pé, Game a põe no pé da tela. */
-    void badge() { g.plate("Torneios", 14, 9, 110, 40, false, g::toCups); }
+    void badge() { g.loose("Torneios", 14, 9, 110, 40, false, false, g::toCups); }
 
     void draw(float vw, String notice) {
         up = g.upright(); W = up ? 428 : 600; IN = W - 32; H = up ? UP_H : 348;
@@ -204,7 +204,7 @@ final class CupScreen {
         }
         if (d.has("place")) a.text(a.fit("Você: " + d.optInt("place") + "º, " + num(d.optLong("score")), 13, w - 8), x + w / 2, y + h - 40, 13, MINE, 0, false, false);
         int left = d.optInt("left");
-        if (left > 0 && now() < d.optLong("close")) g.button("Tocar (" + left + ")", x + 4, y + h - 32, w - 8, 29, true, false, () -> go(k));
+        if (left > 0 && now() < d.optLong("close")) g.button("Tocar (" + left + ")", x + 4, y + h - 32, w - 8, 29, true, true, () -> go(k));
         else a.text(left > 0 ? "Fechado por hoje" : "Já tocou", x + w / 2, y + h - 17, 14, SOFT, 0, false, false);
     }
     private void spots(float x, float vw, float y) {
@@ -329,8 +329,9 @@ final class CupScreen {
         JSONArray rounds = shown().optJSONArray("rounds"), limits = shown().optJSONArray("limits");
         if (all.length == 0) return;
         final int last = friends ? rounds.length() - 1 : current(rounds), at = phase < 0 ? last : phase;
-        float tw = (IN - 5 * (all.length - 1)) / all.length;
-        for (int i = 0; i < all.length; i++) { final int k = i; g.button(Cup.phaseName(all[i]) + (friends ? "" : " (" + hour(limits.optLong(i)) + ")"), x + i * (tw + 5), y, tw, 28, i == at, false, () -> { phase = k == last ? -1 : k; page = -1; }); }
+        String[] names = new String[all.length];
+        for (int i = 0; i < all.length; i++) names[i] = Cup.phaseName(all[i]) + (friends ? "" : " (" + hour(limits.optLong(i)) + ")");
+        g.group(names, at, x, y, IN, 28, k -> { phase = k == last ? -1 : k; page = -1; });
         y += 35; h -= 35;
         int cols = up || all[at] == 1 ? 1 : 2, rows = Math.max(1, Math.min((int) (h / 39), up ? 8 : 4)), per = cols * rows, pages = (all[at] + per - 1) / per;
         float cw = up ? pages > 1 ? IN - 50 : IN : cols == 1 ? 330 : pages > 1 ? 254 : 281, ch = Math.min(56, h / Math.min(rows, (all[at] + cols - 1) / cols)) - 5, x0 = cols == 1 && !up ? x + IN / 2 - cw / 2 : x;

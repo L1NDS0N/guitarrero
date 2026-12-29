@@ -1,6 +1,6 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
 import { loadArt, logo, fit, detail, setDetail, side, tall, wantTall, W, H } from './art.js';
-import { pace as stride, vocals, voices } from './acts.js';
+import { gape, mouth, pace as stride, vocals, voices } from './acts.js';
 import { shots, reach } from './lens.js';
 import { drawYard, loadYard, venue, PLACES, gpu, regraph, yardCost, yardGL, crowd, front, duet } from './yard.js';
 import { Pace, LEVELS, MENU, WAIT, FLOW, PLAZA } from './pace.js';
@@ -312,9 +312,9 @@ async function load(song) {
 }
 
 // Não segura a música: a letra entra quando chegar
-let lyrics = null, leads = [], sings = [], views = [];     // leads: onde é solo vocal; sings: onde há voz; views: quando a câmera chega perto
+let lyrics = null, leads = [], sings = [], jaw = null, views = [];     // leads: onde é solo vocal; sings: onde há voz; jaw: o quanto a boca abre; views: quando a câmera chega perto
 const near = now => (opt.cam && !shown.still && !tall() ? reach(views, now) : 0);
-const sung = l => { setLyrics(l); leads = vocals(chart, l); sings = voices(chart, l); views = shots(chart, leads); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
+const sung = l => { setLyrics(l); leads = vocals(chart, l); sings = voices(chart, l); jaw = mouth(chart); views = shots(chart, leads); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
 const lyricsApi = (local && new URLSearchParams(location.search).get('letras')) || LYRICS;
 async function findLyrics(song) {
   const ch = chart, found = await lyricsFor(lyricsApi, song, ch, cat.lead_ms);
@@ -720,7 +720,7 @@ function frame(t) {
     if (match) rivalFrame(st.words);
     if (st.plaza < 1) {
       if (st.duo) { duo.play(0, play, t); duo.mate(mate.rival?.on ? mate.rival.play : null, t); duo.step(t, duet, mate.online); } else if (st.open >= 0.5) front(singing ? 'voz' : studio.partOf(tune ?? sel), opt.calm);       // com a cortina abrindo, para a troca ser vista
-      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), near: near(now), lamp: feel.lamp(now, glow) });
+      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), voice: gape(jaw, now), lead: within(leads, now), near: near(now), lamp: feel.lamp(now, glow) });
       if (singing) canto.paint(c, play, now, SPEEDS[opt.speed]); else drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
       drawHud(c, play, now, len, byHand && maos.signs ? SIGNS.map(s => s.key) : touch || byHand || singing ? null : input.keys.map(k => k.slice(3)), match && mate, st);
@@ -1089,7 +1089,7 @@ function setupNet(url) {
   net = new Net(url, (t, m) => hearRival(t, m) || stands.hear(t, m) || onNet[t]?.(m));
   block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, linked: r => voice.linked(r), always: on => { if (on) { opt.take = true; store(); drawOptions(); } return !!opt.take; }, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
   stands = new Stands({ net, cat, opt, block, load, show, chart: () => chart, beat: beatOf, screen: () => screen, playing: () => !!match, out: warn, quit: () => toMenu('menu'), ask: () => openOnline(),
-    acts: now => ({ beat: beatOf(now) / stride(chart.beats), solo: within(chart.solos, now), sing: within(sings, now), lead: within(leads, now), near: near(now) }),
+    acts: now => ({ beat: beatOf(now) / stride(chart.beats), solo: within(chart.solos, now), sing: within(sings, now), voice: gape(jaw, now), lead: within(leads, now), near: near(now) }),
     chords: () => { sung(opt.lyrics && lyrics || []); setChords(merged(chart.chords ?? [])); } });
   block.crew = (t, m) => t === 'meme' ? room?.players.length === 2 && memes.hear(m, perfil.shown(room.players, 1 - room.you)) : records.news(t, m, block.share);
   memes = new MemeBox({ opt, store, server: url, send: m => net.send(m), near: m => ['direta', 'retransmitida'].includes(voice.talk?.link) && block.share.meme(m), screen: () => screen, inside: () => !!room && !room.cup, told: () => panel.draw() });

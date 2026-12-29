@@ -122,7 +122,7 @@ static void swap(int who) {
 	int lead = singer();
 	if (who && who != lead) return;
 	int mic = who ? 0 : lead;                              // canta e pende no solo quem está no microfone
-	if (S->sing && S->playing) P.mouth = sings(mic) ? clampi(1700 + tug((S->beat + who * 512) * 2), 0, 4096) : 0;
+	if (voiced() && S->playing) P.mouth = sings(mic) ? gape(mic, 1700 + tug((S->beat + who * 512) * 2)) : 0;
 	if (jam && who == lead) { P.nod -= 420; P.z += 60; P.dip += 8; }
 	if (!who && now.mate < 0 && now.front == 3) {          // o bode agora puxa o cantor, que não larga o chapéu
 		int t = (pets_tug)();
@@ -305,6 +305,8 @@ static void cue(int who) {
 	default: { int k = act.kind, at = act.t; act.kind = RODOPIO; act.t = t; act_pose(who); act.kind = k; act.t = at; }   // a vó rodopia, o menino pula
 	}
 }
+static int wide_open[NBAND];                // a boca de cada um neste quadro
+int jaw(int i) { return wide_open[i]; }     // para os testes
 static void leave(const MATRIX *m) {
 	if (cur < 0) return;
 	if (m != &cam) {
@@ -315,6 +317,7 @@ static void leave(const MATRIX *m) {
 	}
 	for (; from < np; from++) own[from] = cur;
 	if (cur < NBAND) {
+		wide_open[cur] = P.mouth;
 		P3 *s = &shoulder[cur], *c = &crown[cur];              // e quem pousa, do lado de fora
 		if (moved(cur) && (s->x < 0 ? s->x > c->x : s->x < c->x)) { s->x = 2 * c->x - s->x; s->z = 2 * c->z - s->z; }
 		S = calm; tint = ember_tint; fall = ember_fall;
@@ -412,7 +415,7 @@ void poke(int who, int near) {
 	if (zoom < 4200) { eye_x = x; eye_y = y; }
 }
 
-// Uma vez por quadro. flags: 1 star, 2 susto, 4 tocando, 8 fim, 16 solo, 32 canto, 64 lendas (o menu), 128 solo vocal; lamp: clarão no horizonte, 0xRRGGBB
+// Uma vez por quadro. flags: 1 star, 2 susto, 4 tocando, 8 fim, 16 solo, 32 canto, 64 lendas (o menu), 128 solo vocal, e do 256 em diante a abertura da boca mais 1 (0: não se sabe); lamp: clarão no horizonte, 0xRRGGBB
 void width(int w) { view_w = w < 683 ? 683 : w > 1000 ? 1000 : w; }          // antes de init; sem isso, 16:9
 void init(void) {
 	gfx_upload_pak(pak); scene_reset(0);
@@ -421,7 +424,7 @@ void init(void) {
 	for (int k = 0; k < SACI - NBAND; k++) for (int n = 0; n < kin[k].n; n++) of[kin[k].spr + n] = NBAND + k;
 }
 void draw(int dt, int mult, int beat, int f, int lamp) {
-	SceneState s = {.mult = mult, .beat = beat, .star = f & 1, .scared = f >> 1 & 1, .playing = f >> 2 & 1, .dead = f >> 3 & 1, .solo = f >> 4 & 1, .sing = f >> 5 & 1, .haunt = f >> 6 & 1, .lead = f >> 7 & 1, .lamp = RGB(lamp >> 16 & 255, lamp >> 8 & 255, lamp & 255)};
+	SceneState s = {.mult = mult, .beat = beat, .star = f & 1, .scared = f >> 1 & 1, .playing = f >> 2 & 1, .dead = f >> 3 & 1, .solo = f >> 4 & 1, .sing = f >> 5 & 1, .haunt = f >> 6 & 1, .lead = f >> 7 & 1, .voice = f >> 8 & 0x1fff, .lamp = RGB(lamp >> 16 & 255, lamp >> 8 & 255, lamp & 255)};
 	int menu = s.haunt && !s.dead;
 	jam = s.solo && (now.front || now.mate >= 0);
 	if (now.front || now.mate >= 0) s.solo = s.lead = 0;

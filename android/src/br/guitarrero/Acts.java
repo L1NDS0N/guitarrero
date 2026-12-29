@@ -25,6 +25,40 @@ final class Acts {
         }
         return out;
     }
+    /** A boca de quem canta: o quanto abre a cada BEAT ms desde at, de 0 a 9; null: não se sabe, e ela segue voices. */
+    static final class Mouth {
+        static final int BEAT = 50;
+        final int at;
+        final byte[] v;
+        Mouth(int at, byte[] v) { this.at = at; this.v = v; }
+
+        /** heard: a curva que veio nas notas, com at; sem ela, as sílabas da melodia. */
+        static Mouth of(int at, String heard, int[][] melody, int[][] voice) {
+            if (heard != null) {
+                byte[] v = new byte[heard.length()];
+                for (int i = 0; i < v.length; i++) v[i] = (byte) (heard.charAt(i) - '0');
+                return new Mouth(at, v);
+            }
+            if (melody == null || melody.length == 0) return null;
+            int[] last = melody[melody.length - 1];
+            byte[] v = new byte[(last[0] + last[1] + BEAT - 1) / BEAT + 1];
+            if (voice != null) for (int[] s : voice) for (int i = (s[0] + BEAT - 1) / BEAT; i * BEAT < s[1] && i < v.length; i++) v[i] = 3;
+            for (int[] m : melody) {                        // abre no ataque, vai fechando, e quase fecha antes da próxima
+                int a = (int) Math.round(m[0] / (double) BEAT), n = Math.max(1, (int) Math.round(m[1] / (double) BEAT));
+                for (int i = 0; i < n && a + i < v.length; i++) v[a + i] = (byte) (n > 1 && i == n - 1 ? 2 : (m[2] != 0 ? 8 : 6) - Math.min(3, i >> 1));
+            }
+            return new Mouth(0, v);
+        }
+        private int in(int i) { return i >= 0 && i < v.length ? v[i] : 0; }
+        /** Abertura da boca nesta hora, de 0 a 4096, sem degraus; -1: não se sabe. */
+        static int gape(Mouth m, double now) {
+            if (m == null) return -1;
+            double x = (now - m.at) / BEAT;
+            int i = (int) Math.floor(x), a = m.in(i), b = m.in(i + 1);
+            double k = a + (b - a) * (x - i);
+            return k > 0 ? (int) Math.min(4096, Math.round(700 + 377 * k)) : 0;
+        }
+    }
     /** Solo vocal, [início, fim] em ms: o que veio marcado nas notas ou, sem marca, os versos num vazio das notas do Expert. */
     static long[][] vocals(int[][] marked, JSONArray expert, List<Lyrics.Line> lyrics) throws JSONException {
         List<long[]> out = new ArrayList<>();

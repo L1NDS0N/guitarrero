@@ -24,6 +24,7 @@ final class Yard {
     double beat;
     int mult = 1;
     boolean starOn, scared, menu = true, fail, solo, sing, lead;
+    int voice = -1;                                         // abertura da boca de quem canta (Acts.Mouth); -1: não se sabe. Vale um quadro
     int detail;                                             // perfil gráfico: nos leves, o cenário anda menos vezes por segundo
     int lamp;                                               // luz dos cantos na batida, 0xRRGGBB
     int near;                                               // o quanto a câmera chega perto (Lens); vale por um quadro
@@ -73,7 +74,8 @@ final class Yard {
             owed -= dt;
             Cena.closeup(4096 + near); near = 0;
             Cena.draw(dt, fail ? 0 : mult, (int) (Math.round(beat * 4096) & 0xffffff),
-                (starOn ? 1 : 0) | (scared ? 2 : 0) | (menu ? 64 : 4) | (fail ? 8 : 0) | (solo ? 16 : 0) | (sing ? 32 : 0) | (lead ? 128 : 0), lamp);
+                (starOn ? 1 : 0) | (scared ? 2 : 0) | (menu ? 64 : 4) | (fail ? 8 : 0) | (solo ? 16 : 0) | (sing ? 32 : 0) | (lead ? 128 : 0) | voice + 1 << 8, lamp);
+            voice = -1;
             figures = Cena.list();
             cost += ((System.nanoTime() - t0) / 1e6 - cost) / 30;
         }

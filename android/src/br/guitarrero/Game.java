@@ -1047,7 +1047,7 @@ final class Game implements Rules.Events {
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
             yard.beat = (beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)))) / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now);
             yard.mult = Math.min(4, rules.level + 1); yard.starOn = rules.spOn; snd.wide(rules.spOn && wide); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
-            yard.sing = Acts.in(sings, now); yard.near = near(now);
+            yard.sing = Acts.in(sings, now); yard.voice = Acts.Mouth.gape(chart.mouth, now); yard.near = near(now);
             for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
             feel.step(beatAt, b0, chart.bar[beatAt], now, rules);
             int glow = rules.spOn ? 0x5abeff : chart.chords.board(now);
@@ -2061,7 +2061,7 @@ final class Game implements Rules.Events {
     }
     void watch(Rules p, double now, long t, double beat, String part) {
         yard.beat = beat / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now); yard.mult = Math.min(4, p.level + 1); yard.starOn = p.spOn; yard.scared = p.rock < 333; yard.menu = yard.fail = yard.solo = false; yard.lamp = 0;
-        yard.sing = Acts.in(sings, now); yard.near = near(now);
+        yard.sing = Acts.in(sings, now); yard.voice = Acts.Mouth.gape(chart.mouth, now); yard.near = near(now);
         for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
         snd.wide(p.spOn && wide);
         if (board.duo == null) yard.front(part, calm);

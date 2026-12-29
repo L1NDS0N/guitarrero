@@ -194,6 +194,7 @@ jobs:
           api-level: ${{ matrix.api }}
           arch: x86_64
           profile: pixel
+          ram-size: 3072M          # com menos de 2 GB o jogo nem tenta separar os instrumentos
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front emulated
           script: SHA=${{ github.event.pull_request.head.sha || github.sha }} tests/android_device.sh dist/guitarrero.apk build/shots/aparelho
       - name: Fotos reduzidas no log

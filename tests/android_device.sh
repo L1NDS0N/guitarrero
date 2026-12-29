@@ -89,7 +89,7 @@ MARCA=.
 # Com internet e o WebView em dia, os instrumentos são separados no próprio aparelho: no emulador demora, e conta como falha se cair no jeito antigo
 rede=$(sed -nE 's/.*"(https:\/\/raw[^"]*)".*/\1/p' android/src/br/guitarrero/Nets.java)ouvido/guitarra.net; separa=1; limite=60
 # O emulador do Android 9 traz o WebView de 2018, que não abre a página: lá tem de valer o jeito antigo, sem ficar esperando
-web=$(adb shell dumpsys webviewupdate | tr -d '\r' | sed -nE 's/.*Current WebView package.*, ([0-9]+)\..*/\1/p' | head -1); echo "       WebView ${web:-?}"
+web=$(adb shell dumpsys webviewupdate | tr -d '\r' | sed -nE 's/.*Current WebView package.*, ([0-9]+)\..*/\1/p' | head -1); echo "       WebView ${web:-?}, $(adb shell cat /proc/meminfo | awk '/MemTotal/ { print int($2 / 1000) }') MB de memória"
 velho=0; [ -n "$web" ] && [ "$web" -lt 91 ] && velho=1
 [ $velho = 1 ] || { limite=480; curl -sfIL -m 20 --retry 4 --retry-all-errors -o /dev/null "$rede" && separa=2; }
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
@@ -231,6 +231,7 @@ adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --e
 if espera '^PLAY ' 40; then
   posta em-pe; sleep 14; foto em-pe-partida; cena 'em pé'
   adb emu sensor set acceleration 9.81:0:0 >/dev/null 2>&1; sleep 5
+  log | grep -E '^(TELA|PLAY|FPS)' | tail -8 | sed 's/^/       /'
   log | grep -qE '^FPS.*PAUSE' && no "deitar o celular mexeu na partida em pé" || ok "deitar o celular não mexe na partida em pé"
   foto em-pe-deitado
 else no "a música não começou em pé"; fi

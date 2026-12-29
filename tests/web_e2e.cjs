@@ -95,6 +95,7 @@ async function begin(p, title, diff, lanes, speed = '1.0x') {
 }
 const part = (id, x) => { const raw = fs.readFileSync(path.join(SONGS, `songs/${id}.mp3`)); return raw.subarray(0, Math.floor(raw.length * x)); };      // só o começo: converte mais depressa
 const at = (p, ms) => p.waitForFunction(t => guitarrero.now() > t, ms, { timeout: 70000 });
+const sung = async (p, ms) => (await p.waitForFunction(t => guitarrero.now() > t && [guitarrero.lyric], ms, { timeout: 70000 })).jsonValue().then(l => l[0]);      // o verso, lido no mesmo instante em que a hora chega
 /** Cada texto dentro da largura e inteiro, e nada por cima de nada: o que a foto mostraria. */
 const tidy = (p, root) => p.evaluate(root => {
   const top = document.querySelector(root), bad = [], box = e => e.getBoundingClientRect(), who = e => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : e.className ? `.${e.className}` : ''} "${e.textContent.trim().slice(0, 24)}"`, r = box(top);
@@ -2190,10 +2191,8 @@ const cases = {
       return r.fulfill(/api.search/.test(r.request().url()) ? { headers: head, json: [{ ...hit, artistName: 'Outra' }, hit] } : { status: 404, headers: head, json: {} });
     }) });
     await begin(p, 'Frevo do Saci', 'Expert', 5);
-    await at(p, 3400);
-    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Olha o saci na cerca');
-    await at(p, 5400);
-    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Um verso comprido, com mais de');
+    assert.strictEqual(await sung(p, 3400), 'Olha o saci na cerca');
+    assert.strictEqual(await sung(p, 5400), 'Um verso comprido, com mais de');
     await shot(p, 'letra-lrclib');
     assert.strictEqual(asked.length, 2, asked.join());
     await p.keyboard.press('Escape');
@@ -2204,12 +2203,10 @@ const cases = {
     await p.unroute('https://lrclib.net/**');
     await p.route('https://lrclib.net/**', r => { asked.push('de novo'); return r.abort(); });
     await begin(p, 'Frevo do Saci', 'Expert', 5);
-    await at(p, 3400);
-    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Olha o saci na cerca');
+    assert.strictEqual(await sung(p, 3400), 'Olha o saci na cerca');
     await p.keyboard.press('Escape'); await p.locator('[data-in=pausa] .sair').click();
     await begin(p, 'Coco do Lobisomem', 'Expert', 5);
-    await at(p, 9500);
-    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Vó fechou a janelinha e o coco não parou');
+    assert.strictEqual(await sung(p, 9500), 'Vó fechou a janelinha e o coco não parou');
     await shot(p, 'letra');
     assert.strictEqual(asked.length, 2, 'buscou letra que já tinha');
     return [p, 'busca, guarda, desliga na pausa e usa a que vem com a música'];

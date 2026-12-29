@@ -11,10 +11,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import javax.imageio.ImageIO;
 import org.json.JSONArray;
@@ -302,6 +305,31 @@ public final class Check {
         double a = 0;
         for (int c = 0; c < Past.COLS; c++) { b.sum(c); a = a * 0.9 + b.tall; for (int k = 0; k < b.parts; k++) a += (b.lane[k] + 2) * b.till[k]; }
         return a;
+    }
+    /** Sons do erro: dois gritos juntos, o quarto espera, a corda só com 30 seguidas, e sair cala tudo. */
+    static void cries() {
+        final List<String> out = new ArrayList<>(); final Set<Integer> cut = new HashSet<>(); final float[] vol = {0};
+        Cries c = new Cries(new Cries.Out() {
+            public int play(String n, float r, float v) { out.add(n); if (n.startsWith("miss")) vol[0] += v; return out.size(); }
+            public void stop(int id) { cut.add(id); }
+        });
+        c.miss(0, 1, true); c.miss(200, 1, true); must(out.equals(Arrays.asList("wrong", "miss")), "intervalo " + out);
+        c.miss(500, 1, true); must(c.cries(560) == 2 && cut.isEmpty(), "dois gritos ao mesmo tempo");
+        c.miss(960, 1, true); must(c.cries(970) == 3 && vol[0] <= 1.001f, "três gritos, volume " + vol[0]);
+        Cries d = new Cries(new Cries.Out() { public int play(String n, float r, float v) { return 1; } public void stop(int id) { } });
+        for (int t = 0; t < 9000; t += 450) { d.miss(t, 0.9f, true); must(d.cries(t) <= 3, "gritos demais"); }
+        int was = out.size(); c.miss(5000, 1, false); must(out.size() == was + 1 && out.get(was).equals("wrong"), "sem grito, só a nota errada");
+        c.snap(6000); c.hush(); must(cut.contains(out.size()) && c.cries(6001) == 0, "sair cala");
+        for (int n : new int[] {29, 30}) {
+            Rules.Note[] l = new Rules.Note[40];
+            for (int i = 0; i < l.length; i++) l[i] = new Rules.Note(1000 + i * 500, 0, 0, 1 << i % 4);
+            final List<String> said = new ArrayList<>();
+            Rules r = new Rules(l, 3, 4, false, null, new Rules.Events() { public void hit() { } public void miss() { said.add("miss"); } public void snap() { said.add("snap"); } public void star() { } public void say(String s) { } public void phrase(String s) { } public void cast(String s) { } });
+            for (int i = 0; i < n; i++) { r.step(l[i].ms, l[i].mask, l[i].mask, 0); r.step(l[i].ms + 50, 0, 0, 0); }
+            must(r.combo == n && said.isEmpty(), "sequência " + r.combo);
+            for (int t = l[n].ms; t < l[n].ms + 200; t += 20) r.step(t, 0, 0, 0);
+            must(said.equals(n < 30 ? Arrays.asList("miss") : Arrays.asList("snap", "miss")), n + " seguidas: " + said);
+        }
     }
     static void rules(File script) throws Exception {        // mesmo roteiro de toques na versão web e aqui
         int spun = 0;
@@ -1788,7 +1816,7 @@ public final class Check {
         Lan.PORT = 20000 + (int) (ProcessHandle.current().pid() % 10000);      // na mesma porta, o anúncio de um caso ia parar na busca de outro
         try {
             switch (a[0]) {
-                case "regras": rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); embers(new File(new File(a[3]).getParentFile(), "brasas.json")); break;
+                case "regras": cries(); rules(new File(a[3])); chords(new File(new File(a[3]).getParentFile(), "acordes.json")); embers(new File(new File(a[3]).getParentFile(), "brasas.json")); break;
                 case "sincronismo": sync(new File(new File(a[3]).getParentFile(), "sincronismo.json")); break;
                 case "sala": server = a[3]; room(a[4], a[5].equals("toca")); break;
                 case "salas": server = a[3]; lobby(a[4]); break;

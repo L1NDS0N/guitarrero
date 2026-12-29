@@ -68,7 +68,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, wide: true, cam: true, moves: true, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
@@ -337,6 +337,7 @@ const OPTIONS = [                                           // chave, nome, lege
   ['silent', 'Luzes na batida', 'Um clarão na cor do acorde a cada batida, e o erro escrito na tela. Dá para jogar sem ouvir.'],
   ['cam', 'Câmera do quintal', 'Nos solos, a cena chega perto de quem toca. Com Menos movimento, fica parada.'],
   ['calm', 'Menos movimento', 'Tira a entrada da música, a cortina e o balanço.'],
+  ['cry', 'Gritos no erro', 'A turma grita quando você erra. Desligado, fica só o som da corda.'],
   ['wide', 'Som aberto no fogo azul', 'Com o fogo azul, a música se espalha e ganha eco.'],
   ['vroom', 'Voz nas salas', 'Este aparelho se liga ao da outra pessoa, para vocês se ouvirem. Desligada, nem ouve nem fala.'],
   ['take', 'Sempre receber músicas', 'Na sala com código, as músicas que faltam chegam sem perguntar.'],
@@ -367,7 +368,7 @@ function keepPace(t) {
   store(); regraph(pacer.level); panel?.draw();
 }
 function drawOptions() {
-  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent;
+  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent; snd.shout(opt.cry);
   if (!feel.on || !feel.hum) feel.stop();
   for (const k in shown) shown[k] = opt[k];
   document.body.toggleAttribute('data-em-pe', touch && opt.up);
@@ -481,6 +482,7 @@ function restart(how = AGAIN) {
   play = new Play(sheet, diff, singing ? 2 : lanes, { auto: auto && !singing, kit, mode: match?.mode, late: signs ? LATE : undefined, touch: fingers, on: (ev, x) => {
     if (ev === 'miss') { if (!singing) { snd.miss(); feel.miss(play.now); } }
     else if (ev === 'hit') snd.unduck();
+    else if (ev === 'snap') { if (!singing) snd.snap(); }
     else if (ev === 'star') snd.star();
     else if (ev === 'msg') say(x, performance.now());
     else if (ev === 'phrase') say(phrase(x), performance.now());
@@ -1555,7 +1557,7 @@ function setupIntro() {
 /** O treino dos gestos, pelo menu, pela pausa ou pelo convite do resultado. A partida em pausa fica como está: a lição tem a dela. */
 function setupTreino(T) {
   treino = new Treino({
-    T, touch, input, motion, show, on: ev => { if (ev === 'miss') snd.miss(); else if (ev === 'star') snd.star(); }, buzz: (ms, force) => { if (opt.buzz) input.buzz(ms, force); }, calm: () => opt.calm,
+    T, touch, input, motion, show, on: ev => { if (ev === 'miss') snd.miss(); else if (ev === 'snap') snd.snap(); else if (ev === 'star') snd.star(); }, buzz: (ms, force) => { if (opt.buzz) input.buzz(ms, force); }, calm: () => opt.calm,
     lesson: l => {                                          // a esteira como a lição pede; depois, como estava
       motion.lend(!!l?.act);
       drawOptions();

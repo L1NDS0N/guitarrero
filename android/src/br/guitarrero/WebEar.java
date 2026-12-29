@@ -53,6 +53,11 @@ final class WebEar {
 
     private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, Studio.Says says, Desk desk) { this.was = was; this.kept = kept; this.desk = desk; this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; }
 
+    /** O WebView se atualiza pela loja, à parte do Android: num aparelho sem ela, o do Android 9 é de 2018 e nem abre a página, que ficaria muda. */
+    static boolean old(WebView w) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(String.valueOf(w.getSettings().getUserAgentString()));
+        return m.find() && Integer.parseInt(m.group(1)) < 91;
+    }
     static boolean able(Activity a) {
         ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
         ((ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
@@ -84,6 +89,7 @@ final class WebEar {
     private void open() {
         try { web = new WebView(act); }
         catch (RuntimeException e) { Log.w(TAG, "ouvido sem WebView: " + e); end.countDown(); return; }
+        if (old(web)) { Log.w(TAG, "ERRO ouvido: WebView velho"); web.destroy(); web = null; end.countDown(); return; }      // vale o gerador antigo
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);

@@ -25,7 +25,19 @@ final class UprightCheck {
         for (int n : Rules.LANES) { play(440, n % 2 == 0 ? 978 : 782, n); play(n == 5 ? 640 : 800, 360, n); }
         lost(); hand(); chords(440, 978); chords(800, 360);
     }
-    static void upright() throws Exception { spin(); menus(); rooms(); }
+    static void upright() throws Exception { late(); spin(); menus(); rooms(); }
+
+    /** O Android 9 abre deitado e só depois fica em pé: chegar à posição pedida não pausa a música; dali em diante, virar pausa. */
+    private static void late() throws Exception {
+        Phone p = phone(800, 360, prefs("up", "1"));
+        p.g.open("coco-do-lobisomem", 1, 4, 1);
+        p.until(() -> p.g.screen == Game.Screen.PLAY && p.snd.on, 16, "abrir");
+        turn(p, 440, 978);
+        must(p.g.screen == Game.Screen.PLAY && p.g.board.tall(), "abrir em pé pausou a música: " + p.g.screen);
+        turn(p, 800, 360);
+        must(p.g.screen == Game.Screen.PAUSE, "virar no meio da música não pausou: " + p.g.screen);
+        System.out.println("  ok   abrir em pé: a tela que ainda ia girar não pausa a música");
+    }
 
     /** O dedo aperta a pista debaixo dele, uma só, do alto da área de toque até a beira de baixo; longe dos alvos, nenhuma. */
     private static void spots(float vw, float vh) {

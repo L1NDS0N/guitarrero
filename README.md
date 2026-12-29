@@ -7,7 +7,7 @@ Gratuito, sem anúncio, e toca <b>as suas músicas</b>.</p>
 <p align="center">
 <a href="https://github.com/L1NDS0N/guitarrero/releases/latest"><img alt="Baixar a última versão" src="https://img.shields.io/github/v/release/L1NDS0N/guitarrero?label=baixar&color=e8742c"></a>
 <a href="https://github.com/L1NDS0N/guitarrero/actions/workflows/build.yml"><img alt="Testes" src="https://github.com/L1NDS0N/guitarrero/actions/workflows/build.yml/badge.svg"></a>
-<img alt="Android 5 ou mais novo" src="https://img.shields.io/badge/Android-5%2B-3ddc84">
+<img alt="Android 9 ou mais novo" src="https://img.shields.io/badge/Android-9%2B-3ddc84">
 <img alt="PlayStation 1" src="https://img.shields.io/badge/PlayStation-1-4a5fa5">
 </p>
 
@@ -95,10 +95,10 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 
 ## No Android
 
-`dist/guitarrero.apk` tem menos de 4 MB e roda no Android 5 ou mais novo, deitado, com botões nas laterais
+`dist/guitarrero.apk` tem menos de 4 MB e roda no Android 9 ou mais novo, deitado, com botões nas laterais
 (1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power,
 ou sacuda o aparelho, ou aperte os dois botões de volume juntos. Numa nota longa, incline o aparelho para os lados (ou use o manche) e a corda ondula.
-Dá também para tocar com guitarrinha de videogame e, do Android 6 em diante, com teclado ou bateria MIDI no USB: em **Opções > Controle > Configurar controle**,
+Dá também para tocar com guitarrinha de videogame e com teclado ou bateria MIDI no USB: em **Opções > Controle > Configurar controle**,
 aperte cada cor na ordem pedida, e o jogo guarda o mapa de cada aparelho. As guitarras com fio de Xbox 360 (X-plorer e Rock Band) já vêm prontas. Não precisa palhetar;
 incline a guitarra ou aperte Select para o Star Power.
 O menu e o quintal são os do PS1, com os desenhos em alta: a turma é de mamulengo, em madeira talhada e pendurada em cordinhas. A música de fábrica, Na Gruta do Rei da Montanha (Grieg, 1875), vai no APK, num arranjo da casa. O app avisa quando sai

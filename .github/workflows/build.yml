@@ -273,6 +273,17 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Baixa o emulador                                # o pacote já chegou corrompido; baixado aqui, o passo seguinte só o encontra
+        run: |
+          sdk=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager; imagem='system-images;android-${{ matrix.api }};default;x86_64'
+          yes | $sdk --licenses >/dev/null || true
+          alvo="$ANDROID_HOME/system-images/android-${{ matrix.api }}/default/x86_64"
+          for i in 1 2 3; do
+            timeout -k 10 240 $sdk --install emulator "$imagem" --channel=0 >/dev/null && saida=0 || saida=$?
+            [ $saida = 0 ] && [ -s "$ANDROID_HOME/emulator/emulator" ] && ls "$ANDROID_HOME"/emulator/qemu/linux-x86_64/*headless && [ -s "$alvo/system.img" ] && exit 0
+            echo "::warning::emulador: a tentativa $i não serviu (saída $saida)"; ls -la "$ANDROID_HOME/emulator" "$alvo" || true
+            rm -rf "$ANDROID_HOME/emulator" "$alvo"
+          done                                                # sem sorte, o passo seguinte ainda tenta do jeito dele
       - name: Joga no emulador
         uses: reactivecircus/android-emulator-runner@v2
         with:

@@ -1221,9 +1221,9 @@ function tabPicker(select, now, change) {
     f.focus();
   };
 }
-// Apaga os recordes de uma música; com now, só os das versões do instrumento de agora que não existem mais: nem as notas de agora, nem as de antes
+// Apaga os recordes de uma música; com now, só os das versões do instrumento de agora que não existem mais: nem as notas de agora, nem as de antes, nem as do outro gerador
 const forget = (id, now) => {
-  const keep = now && [now, ...now.back && now.wasRev !== undefined ? [{ ...now, rev: now.wasRev }] : []].map(s => `${mapOf(s)}/`);
+  const keep = now && [now, ...now.back && now.wasRev !== undefined ? [{ ...now, rev: now.wasRev }] : [], ...now.twin ? [{ ...now, rev: now.twinRev }] : []].map(s => `${mapOf(s)}/`);
   for (const k of Object.keys(opt.best)) if ((k.startsWith(`${id}/`) || k.startsWith(`${id}~`)) && !(now && (k.endsWith('/voz') || keep.some(m => k.startsWith(m)) || (/^[^/.]*(\.\w+)?/.exec(k)[1] ?? '') !== other(now)))) delete opt.best[k];
   store();
 };

@@ -1,7 +1,8 @@
-// Notas de cada música do Estúdio: o botão Atualizar música, que faz numa escuta só o que faltar (notas, acordes e volume), e a volta às notas de antes. Nenhum dos dois apaga recorde: cada mapa guarda os seus.
-import { lacks, partOf, undo, update, why } from './studio.js';
+// Notas de cada música do Estúdio: o botão Atualizar música, que faz numa escuta só o que faltar (notas, acordes e volume), a volta às notas de antes e a troca pelo mapa do outro gerador. Nada disso apaga recorde: cada mapa guarda os seus.
+import { addTwin, curable, lacks, partOf, undo, update, useTwin, why } from './studio.js';
 
 const WHAT = { notas: 'notas melhores', acordes: 'acordes mais certos', volume: 'o seu instrumento mais alto na partida' };
+const READY = 'O mapa da IA está pronto, e já é o que toca. O de sempre ficou guardado, com os recordes dele.';
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 const join = list => list.join(', ').replace(/, ([^,]+)$/, ' e $1');
 
@@ -31,6 +32,7 @@ export class Redo {
       say.textContent = this.#said?.[0] === s.id ? this.#said[1] : empty || !need.length ? '' : s.hand && need.includes('notas') && need.length === 1 ? 'Há notas novas para esta música, e você editou as de agora.' : `Atualizar traz ${join(need.map(k => WHAT[k]))}. Seus recordes não se apagam.`;
       if (need.length) act(empty ? 'Criar as notas' : 'Atualizar música', () => { if (s.hand && !empty && need.includes('notas')) { this.#asking = s.id; this.#said = null; this.#draw(s); this.#at[s.id].querySelector('button')?.focus(); } else this.#start(s, false); });
       if (s.back) act('Voltar às notas de antes', () => this.#back(s));
+      if (s.twin) act(s.maker ? 'Usar o mapa de sempre' : 'Usar o mapa da IA', () => this.#swap(s)); else if (curable(s)) act('Testar o mapa da IA', () => this.#start(s, false, true));      // área de testes (#159)
     }
     if (say.textContent) box.append(say);
     if (bar.children.length) box.append(bar);
@@ -51,7 +53,8 @@ export class Redo {
     this.#said = [s.id, text];
     if (diff) this.home.done(s.id, diff); else this.#draw(s);
   }
-  async #start(s, mine) {
+  /** other: em vez de atualizar, faz o mapa do outro gerador. */
+  async #start(s, mine, other = false) {
     if (this.#run) return this.#end(s, 'Uma música de cada vez: espere a outra acabar.');
     const run = this.#run = { id: s.id, v: null, stop: new AbortController() }, { signal } = run.stop, rev = s.rev ?? 0, had = s.notes.some(n => n);
     this.#said = null; this.#draw(s);
@@ -60,12 +63,16 @@ export class Redo {
     try {
       if (signal.aborted) throw Object.assign(new Error('cancelada'), { code: 'cancelada' });
       run.v = 0; this.#draw(s);
-      diff = await update(s.id, this.home.lead(), v => { run.v = v; run.bar.value = v; }, signal, mine);
-      text = !had ? 'Notas prontas.' : (diff.rev ?? rev) !== rev ? 'Música atualizada, com notas novas. Os recordes de antes ficaram guardados com as notas de antes.' : 'Música atualizada. As notas e os recordes são os mesmos.';
+      const say = v => { run.v = v; run.bar.value = v; };
+      diff = other ? await addTwin(s.id, this.home.lead(), say, signal) : await update(s.id, this.home.lead(), say, signal, mine);
+      text = other ? READY : !had ? 'Notas prontas.' : (diff.rev ?? rev) !== rev ? 'Música atualizada, com notas novas. Os recordes de antes ficaram guardados com as notas de antes.' : 'Música atualizada. As notas e os recordes são os mesmos.';
     } catch (e) { text = why(e.code); diff = e.diff; }
     this.#run = null;
     this.home.free();
     this.#end(s, text, diff);
+  }
+  async #swap(s) {
+    try { const diff = await useTwin(s.id); this.#end(s, diff.maker ? 'Você está com o mapa da IA.' : 'Você está com o mapa de sempre.', diff); } catch (e) { this.#end(s, why(e.code)); }
   }
   async #back(s) {
     try { const diff = await undo(s.id); this.#end(s, 'As notas de antes voltaram, com os recordes delas.', diff); } catch (e) { this.#end(s, why(e.code)); }

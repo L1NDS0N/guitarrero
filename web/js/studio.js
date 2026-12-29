@@ -2,6 +2,7 @@
 import { RATE, GEN } from './transcribe.js';
 import { hearBand, MAPS, PARTS } from './band.js';
 import { CIFRA } from './cifra.js';
+import { MAKER } from './cura.js';
 import { blank, check, counts, keep, mended, same as equal } from './edit.js';
 import { keep as lifted, unpack } from './lift.js';
 import { cover, read } from './tags.js';
@@ -42,6 +43,8 @@ async function store(mode, go) {
  * cifra: número de quem achou os acordes (cifra.js); sem ele, são do gerador antigo.
  * part: o instrumento das notas de agora (sem ele, guitarra); parts: todos os que já têm notas. As dos outros ficam em
  * files, em parts: { baixo: { chart, gen, hand, rev, prev } }.
+ * maker: MAKER (cura.js) se as notas em uso são do segundo gerador (#159); sem ele, são do de sempre. twin: há também as do outro gerador, guardadas em files, em twin, com o
+ * rev delas em twinRev; as de cada instrumento em parts levam o maker e o twin delas.
  * top: o maior rev já usado; wasRev: o rev das notas de antes, para os recordes delas voltarem com elas.
  * lifts: os instrumentos que têm a faixa separada guardada, para tocar mais alto. O som fica em files, em lifts: { baixo: { blob, lag } } (lift.js).
  * quiet: os que quase não tocam nesta gravação; dull: os que tocam, mas a faixa separada não encaixou; kept: há split. Em files, split: { names, quiet } diz que as faixas guardadas são todas da mesma separação e estão
@@ -55,9 +58,11 @@ export const remove = (...ids) => store('readwrite', (s, f) => Promise.all(ids.f
 export const open = id => store('readonly', (_, f) => done(f.get(id)));      // { audio: Blob, chart, prev: { chart, gen, hand } }
 /** Ficha e notas lidas juntas: outra janela pode ter trocado de instrumento. */
 export const both = id => store('readonly', async (s, f) => ({ song: await done(s.get(id)), ...await done(f.get(id)) }));
+/** Todas as notas guardadas em v: as em uso, as de antes, as do outro gerador e as dos outros instrumentos. */
+const maps = v => [v, ...Object.values(v.parts ?? {})].flatMap(p => [p, p.prev, p.twin, p.twin?.prev]).filter(Boolean);
 // Os acordes são da música: os mesmos em todas as notas de v. mended: a hora de cada um que a pessoa corrigiu
 function tune(v, { chords, mended = [], cifra }) {
-  for (const x of [v, v.prev, ...Object.values(v.parts ?? {}).flatMap(p => [p, p.prev])]) if (x) { const { mended: _, cifra: old, ...c } = x.chart; x.chart = { ...c, chords, ...mended.length && { mended }, ...cifra && { cifra } }; }
+  for (const x of maps(v)) { const { mended: _, cifra: old, ...c } = x.chart; x.chart = { ...c, chords, ...mended.length && { mended }, ...cifra && { cifra } }; }
   return v;
 }
 /** Guarda os acordes corrigidos pela pessoa, e quais foram: refazer não os perde, e voltar às notas de antes ou trocar de instrumento também não. */
@@ -71,7 +76,7 @@ const same = (v, was) => JSON.stringify(wasOf(v)) === JSON.stringify(was);      
 /** Quantos trechos tem a melodia da voz, para a ficha da música. */
 const lines = chart => chart.melody?.length || undefined;
 /** Põe a melodia em todas as notas guardadas que não a têm: ela é da música, não do instrumento. */
-const tuned = (v, melody) => { if (melody) for (const p of [v, v.prev, ...Object.values(v.parts ?? {}).flatMap(p => [p, p.prev])]) if (p) p.chart.melody ??= melody; return v; };
+const tuned = (v, melody) => { if (melody) for (const p of maps(v)) p.chart.melody ??= melody; return v; };
 /** Escuta a voz de uma música de antes de haver melodia, para cantar. As notas e os recordes ficam como estão. Devolve o que mudou na ficha. */
 export async function findMelody(id, lead, step, signal) {
   const f = await both(id).catch(() => null);
@@ -98,6 +103,8 @@ async function change(id, make, part) {
 const next = (e, prev) => 1 + Math.max(e.top ?? 0, e.rev ?? 0, prev?.rev ?? 0);
 /** O que a ficha diz das notas em uso. */
 const face = e => ({ gen: e.gen, hand: !!e.hand, rev: e.rev ?? 0, top: e.top, back: !!e.prev, wasRev: e.prev?.rev, notes: counts(e.chart), cifra: e.chart.cifra });
+/** Trocar o instrumento ou o gerador troca também isto na ficha. */
+const side = e => ({ ...face(e), maker: e.maker, twin: !!e.twin, twinRev: e.twin?.rev });
 const current = (song, v) => (song.notes.some(n => n) ? { chart: v.chart, gen: song.gen, hand: song.hand, rev: song.rev ?? 0 } : v.prev);     // sem notas, não há o que guardar
 
 /** O que falta nesta música: 'notas', 'acordes' e 'volume' (a faixa do instrumento, para tocar mais alto). Vazio: ela está em dia, ou não há como melhorar. */
@@ -114,9 +121,10 @@ const wide = (song, want) => (partsOf(song).includes('teclado') && !want.include
 export async function update(id, lead, step, signal, mine = false) {
   const f = await both(id).catch(() => null), { song } = f ?? {};
   if (!f?.audio || !song) throw fail('sumiu');
-  const now = partOf(song), empty = !song.notes.some(n => n), was = wasOf(f), of = (song, v, k) => (k === partOf(song) ? { ...v, gen: song.gen, hand: song.hand, rev: song.rev, top: song.top } : v.parts?.[k]);
+  const now = partOf(song), empty = !song.notes.some(n => n), was = wasOf(f), of = (song, v, k) => (k === partOf(song) ? { ...v, gen: song.gen, hand: song.hand, rev: song.rev, top: song.top, maker: song.maker } : v.parts?.[k]);
   const old = MAPS.filter(k => { const e = of(song, f, k); return e && (k === now && empty || (e.hand ? mine && k === now : (e.gen ?? 0) < GEN)); }), want = [...new Set([...old, ...MAPS.includes(now) ? [now] : [], 'voz'])];
-  const got = await hearFile(f.audio, wide(song, want), lead, step, signal, { old: empty, was, ...await kept(f, want, lead) }), { charts, gen } = got, any = want.map(k => charts[k]).find(Boolean);
+  const by = Object.fromEntries(old.map(k => [k, of(song, f, k)?.maker]));        // cada mapa se refaz com o gerador dele
+  const got = await hearFile(f.audio, wide(song, want), lead, step, signal, { old: empty, was, by, ...await kept(f, want, lead) }), { charts, gen } = got, any = want.map(k => charts[k]).find(Boolean);
   if (!any) throw mute(await saveLifts(id, got));
   const diff = await write(id, (song, v) => {
     const own = any.cifra && same(v, was) && (untuned(song) || old.length) || !v.chart.chords?.length ? any : v.chart, melody = v.chart.melody ?? any.melody, olds = Object.fromEntries(old.map(k => { const e = of(song, v, k); return [k, e && { ...e, chart: e.chart, prev: e.prev }]; }));
@@ -124,7 +132,7 @@ export async function update(id, lead, step, signal, mine = false) {
     for (const k of old) {
       const e = olds[k];
       if (!charts[k] || !e || (e.rev ?? 0) !== (of(f.song, f, k).rev ?? 0)) continue;      // quase não toca, ou outra janela já trocou estas notas: ficam como estão
-      const { chart } = tune({ chart: { ...charts[k], id, ...keep(e.chart), ...melody && { melody } } }, own), has = e.chart.notes.some(n => n.length), rev = next(e, e.prev), x = { chart, gen, hand: false, rev, top: rev, prev: has ? { chart: e.chart, gen: e.gen, hand: e.hand, rev: e.rev ?? 0 } : e.prev };
+      const { chart } = tune({ chart: { ...charts[k], id, ...keep(e.chart), ...melody && { melody } } }, own), has = e.chart.notes.some(n => n.length), rev = next(e, e.prev), x = { ...e.maker && { maker: e.maker }, ...e.twin && { twin: e.twin }, chart, gen, hand: false, rev, top: rev, prev: has ? { chart: e.chart, gen: e.gen, hand: e.hand, rev: e.rev ?? 0 } : e.prev };
       if (k !== partOf(song)) { out = { ...out, parts: { ...out.parts, [k]: x } }; continue; }
       const { prev: _, ...rest } = out;
       out = { ...rest, chart, ...x.prev && { prev: x.prev } }; more = { ...more, ...face(x) };
@@ -177,12 +185,37 @@ export async function addParts(id, want, lead, step, signal) {
 }
 /** Troca o instrumento que se toca. As notas do outro ficam guardadas, com o recorde delas. */
 export const usePart = (id, part) => write(id, (song, v) => {
-  const was = partOf(song), { parts, prev, ...all } = v, { [part]: to, ...rest } = parts ?? {};
+  const was = partOf(song), { parts, prev, twin, ...all } = v, { [part]: to, ...rest } = parts ?? {};
   if (part === was) return [v, {}];
   if (!to) throw fail('sumiu');
-  if (v.chart.beats.length > 1) rest[was] = { chart: v.chart, gen: song.gen, hand: song.hand, rev: song.rev, top: song.top, prev };
-  return [{ ...all, chart: to.chart, ...to.prev && { prev: to.prev }, parts: rest }, { part, parts: partsOf(song), ...face(to) }];
+  if (v.chart.beats.length > 1) rest[was] = { chart: v.chart, gen: song.gen, hand: song.hand, rev: song.rev, top: song.top, prev, maker: song.maker, twin };
+  return [{ ...all, chart: to.chart, ...to.prev && { prev: to.prev }, ...to.twin && { twin: to.twin }, parts: rest }, { part, parts: partsOf(song), ...side(to) }];
 });
+
+/* ------------------------------------------------ o segundo gerador, para comparar (#159) */
+
+/** Os instrumentos que ele sabe escrever: a bateria já sai batida por batida, e a voz não é para os dedos. */
+export const curable = song => song.notes.some(n => n) && !guest(song) && (song.gen ?? 0) > 1 && MAPS.includes(partOf(song)) && partOf(song) !== 'bateria';
+const swap = (song, { twin, prev, ...v }) => {               // as em uso vão para o lugar das outras, com tudo o que é delas
+  const top = Math.max(song.top ?? 0, song.rev ?? 0, twin.top ?? 0, twin.rev ?? 0), mine = { chart: v.chart, gen: song.gen, hand: song.hand, rev: song.rev ?? 0, maker: song.maker, prev };
+  return [{ ...v, chart: twin.chart, ...twin.prev && { prev: twin.prev }, twin: mine }, { ...side({ ...twin, twin: mine }), top }];
+};
+/** Faz as notas do instrumento em uso com o outro gerador e passa a usá-las. As de agora, com a volta e os recordes delas, ficam guardadas ao lado. */
+export async function addTwin(id, lead, step, signal) {
+  const f = await both(id).catch(() => null), { song } = f ?? {};
+  if (!f?.audio || !song) throw fail('sumiu');
+  const part = partOf(song), maker = song.maker ? undefined : MAKER, was = wasOf(f), got = await hearFile(f.audio, wide(song, [part]), lead, step, signal, { old: false, was, by: { [part]: maker }, ...await kept(f, [part], lead) }), chart = got.charts[part];
+  if (!chart) throw mute(await saveLifts(id, got));
+  const diff = await write(id, (song, v) => {
+    if (partOf(song) !== part || v.twin) throw fail('mudou');
+    const melody = v.chart.melody ?? chart.melody, twin = tune({ chart: { ...chart, id, ...keep(v.chart), ...melody && { melody } } }, v.chart.chords?.length ? v.chart : chart);
+    return swap(song, { ...v, twin: { ...twin, gen: GEN, maker, rev: next(song, v.prev) } });
+  });
+  return { ...diff, ...await saveLifts(id, got) };
+}
+/** Troca entre os dois mapas, na hora. */
+export const useTwin = id => write(id, (song, v) => { if (!v.twin) throw fail('sumiu'); return swap(song, v); });
+
 async function write(id, make) {                            // troca ficha e notas juntas; make devolve [guardado, o que muda na ficha]
   try {
     return await store('readwrite', async (s, f) => {
@@ -206,7 +239,7 @@ export const undo = id => change(id, (song, v) => { if (!v.prev) throw fail('sum
 export const saveNotes = (id, chart, rev, part, more = []) => change(id, (song, v) => {
   if (rev !== undefined && rev !== (song.rev ?? 0)) throw fail('mudou');
   const set = { ...Object.fromEntries(more.map(k => [k, chart[k]])), ...more.includes('chords') && { mended: mended(chart.chords ?? [], v.chart) } }, prev = song.hand ? v.prev : current(song, v);
-  for (const p of Object.values(v.parts ?? {})) Object.assign(p.chart, set);
+  for (const p of [v, ...Object.values(v.parts ?? {})].flatMap(p => [p !== v && p, p.twin]).filter(Boolean)) Object.assign(p.chart, set);
   return { chart: rev === undefined ? { ...chart, ...set } : { ...v.chart, notes: chart.notes, ...set }, gen: song.gen, hand: true, prev, same: equal(v.chart.notes, chart.notes) };
 }, part);
 /** As notas são de um gerador mais velho que o de agora, ou não há nenhuma. */
@@ -258,14 +291,14 @@ async function listen(file) {                               // arquivo -> os doi
  * verdade, vale o jeito antigo, que ouve a banda inteira junta: as notas saem com o número do gerador velho, e o Estúdio oferece atualizar. O mesmo jeito serve quando
  * nenhum dos instrumentos pedidos toca; aí não há o que refazer. stems e held: de kept, para não separar de novo. split.whole: as faixas são todas desta separação.
  */
-async function hearFile(file, want, lead, step, signal, { old = true, was = null, stems, held } = {}) {
+async function hearFile(file, want, lead, step, signal, { old = true, was = null, stems, held, by } = {}) {
   const { pcm, left, right, ms } = await listen(file), lifts = {}, sound = () => ({ mix: pcm.slice(), left, right });
   let gen = GEN, got, split;
-  if (stems) try { got = await hearBand({ mix: pcm.slice() }, want, lead, step, signal, was, null, await stems(pcm.length), held?.filter(b => b < pcm.length / RATE * 1000)); }
+  if (stems) try { got = await hearBand({ mix: pcm.slice() }, want, lead, step, signal, was, null, await stems(pcm.length), held?.filter(b => b < pcm.length / RATE * 1000), by); }
   catch (e) { if (e.code === 'cancelada') throw e; console.warn(`faixas guardadas: ${e.message}`); }      // não abriram: separa de novo
   try {
     if (!got) {
-      got = await hearBand(sound(), want, lead, step, signal, was, async (k, stem) => { const l = await lifted(stem, pcm); if (l) lifts[k] = l; });
+      got = await hearBand(sound(), want, lead, step, signal, was, async (k, stem) => { const l = await lifted(stem, pcm); if (l) lifts[k] = l; }, null, null, by);
       split = { names: got.names, quiet: got.quiet, whole: got.names.every(k => lifts[k] || got.quiet.includes(k)) };
     }
     if (!old || want.some(k => MAPS.includes(k) && got.charts[k])) return { charts: got.charts, lifts, split, ms, gen: GEN };
@@ -317,12 +350,16 @@ export async function backup(songs) {
     const f = await open(s.id);
     if (f) files.push({ name: `${s.id}.json`, blob: new Blob([JSON.stringify(f.chart)]) }, { name: `${s.id}.som`, blob: f.audio });
     if (f?.parts && Object.keys(f.parts).length) files.push({ name: `${s.id}.partes.json`, blob: new Blob([JSON.stringify(f.parts)]) });
+    if (f?.twin) files.push({ name: `${s.id}.outro.json`, blob: new Blob([JSON.stringify(f.twin)]) });
     if (f?.prev) files.push({ name: `${s.id}.antes.json`, blob: new Blob([JSON.stringify(f.prev)]) });
   }
   return zip(files);
 }
 const parsed = async blob => { try { return JSON.parse(await blob.text()); } catch { return null; } };
 const count = x => (Number.isInteger(x) && x >= 0 ? x : undefined), whole = x => count(x) || undefined;
+// Notas que vieram na cópia, conferidas: undefined se não prestam
+const safe = p => (check(p?.chart) ? { chart: p.chart, gen: whole(p.gen), hand: !!p.hand, rev: count(p.rev) } : undefined);
+const mapped = p => { const now = safe(p), prev = safe(p?.prev); return now && { ...now, top: whole(p.top), ...p.maker === MAKER && { maker: MAKER }, ...prev && { prev } }; };
 /** Põe de volta as músicas que ainda não estão em now. Devolve as novas. */
 export async function restore(file, now) {
   let all, list;
@@ -333,14 +370,14 @@ export async function restore(file, now) {
   for (const s of list.songs) {
     const audio = all[`${s.id}.som`], notes = all[`${s.id}.json`];
     if (!/^meu-\w+$/.test(s.id) || !audio || !notes || now.some(x => x.id === s.id || x.src === s.src)) continue;
-    const got = await parsed(notes), good = check(got), old = await parsed(all[`${s.id}.antes.json`] ?? new Blob()), prev = check(old?.chart) ? { chart: old.chart, gen: whole(old.gen), hand: !!old.hand, rev: count(old.rev) } : undefined;
+    const got = await parsed(notes), good = check(got), old = await parsed(all[`${s.id}.antes.json`] ?? new Blob()), prev = safe(old), twin = mapped(await parsed(all[`${s.id}.outro.json`] ?? new Blob()));
     const chart = good ? got : { v: 1, id: s.id, beats: [], bars: [], solos: [], notes: [[], [], [], []] };          // notas estragadas: a música volta sem elas, e dá para refazer
     const parts = {}, own = PARTS[s.part] ? s.part : 'guitarra';
-    for (const [k, p] of Object.entries(await parsed(all[`${s.id}.partes.json`] ?? new Blob()) ?? {})) if (PARTS[k] && k !== own && check(p?.chart)) parts[k] = { chart: p.chart, gen: whole(p.gen), rev: whole(p.rev), top: whole(p.top), hand: !!p.hand, ...check(p.prev?.chart) && { prev: { chart: p.prev.chart, gen: whole(p.prev.gen), hand: !!p.prev.hand, rev: count(p.prev.rev) } } };
+    for (const [k, p] of Object.entries(await parsed(all[`${s.id}.partes.json`] ?? new Blob()) ?? {})) if (PARTS[k] && k !== own && check(p?.chart)) { const twin = mapped(p.twin); parts[k] = { ...mapped(p), ...twin && { twin } }; }
     const text = (v, n) => String(v ?? '').slice(0, n);
-    const song = { id: s.id, own: true, src: text(s.src, 300), length_ms: Number(s.length_ms) || 0, gen: whole(s.gen), rev: whole(s.rev), top: whole(s.top), hand: !!s.hand, back: !!prev, wasRev: prev?.rev, part: own, parts: Object.keys(PARTS).filter(k => parts[k] || k === own && good), notes: counts(chart), melody: lines(chart), title: text(s.title, 60) || 'Sem nome', artist: text(s.artist, 60), ...whole(chart.cifra) && { cifra: chart.cifra }, ...typeof s.genre === 'string' && { album: text(s.album, 60), genre: text(s.genre, 30), year: text(s.year, 4) }, tab: text(s.tab, 30) || 'Minhas músicas', order: order++ };
+    const song = { id: s.id, own: true, src: text(s.src, 300), length_ms: Number(s.length_ms) || 0, gen: whole(s.gen), rev: whole(s.rev), top: whole(s.top), hand: !!s.hand, back: !!prev, wasRev: prev?.rev, ...s.maker === MAKER && { maker: MAKER }, twin: !!twin, twinRev: twin?.rev, part: own, parts: Object.keys(PARTS).filter(k => parts[k] || k === own && good), notes: counts(chart), melody: lines(chart), title: text(s.title, 60) || 'Sem nome', artist: text(s.artist, 60), ...whole(chart.cifra) && { cifra: chart.cifra }, ...typeof s.genre === 'string' && { album: text(s.album, 60), genre: text(s.genre, 30), year: text(s.year, 4) }, tab: text(s.tab, 30) || 'Minhas músicas', order: order++ };
     const sound = new Blob([await audio.arrayBuffer()]);     // solta do arquivo da cópia, que a pessoa pode apagar
-    try { await store('readwrite', (a, f) => Promise.all([done(a.put(song)), done(f.put({ audio: sound, chart, ...prev && { prev }, parts }, s.id))])); } catch { throw fail('espaco'); }
+    try { await store('readwrite', (a, f) => Promise.all([done(a.put(song)), done(f.put({ audio: sound, chart, ...prev && { prev }, ...twin && { twin }, parts }, s.id))])); } catch { throw fail('espaco'); }
     out.push(song);
   }
   return out;

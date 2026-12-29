@@ -6,6 +6,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -55,7 +56,7 @@ public final class Away extends Service {
         app = c.getApplicationContext();
         seen = now; refused = false;
         look();
-        if (now) manager(app).cancelAll();                  // a tela já mostra tudo
+        if (now) { manager(app).cancelAll(); note(app).edit().clear().apply(); }        // a tela já mostra tudo
     }
     /** O jogo foi fechado: quem trabalhava dependia dele. */
     static void close(Context c) {
@@ -64,7 +65,20 @@ public final class Away extends Service {
         for (Job j : all) { j.leave(); manager(app).cancel(jobs.get(j)); }
         jobs.clear();
         look();
-        if (!all.isEmpty()) tell(app, all.get(0).at, "O jogo foi fechado antes de acabar", all.get(0).title() + ". " + all.get(0).later());
+        if (!all.isEmpty()) closed(all.get(0).at, all.get(0).title() + ". " + all.get(0).later());
+    }
+    private static void closed(String to, String text) { tell(app, to, "O jogo foi fechado antes de acabar", text); }
+
+    // O Android pode matar o processo sem avisar ninguém e reabrir só este serviço, já sem os trabalhos (#182). O que andava fica anotado, para o aviso sair mesmo assim
+    private static SharedPreferences note(Context c) { return c.getSharedPreferences("fora", MODE_PRIVATE); }
+    private void lost() {
+        app = getApplicationContext();
+        SharedPreferences n = note(this);
+        String to = n.getString("at", null), text = n.getString("text", "");
+        if (to == null || !jobs.isEmpty()) return;
+        n.edit().clear().commit();
+        manager(this).cancelAll();                          // a do trabalho ficaria parada na tela
+        closed(to, text);
     }
 
     /** Um aviso com som, que fica até a pessoa ver. Só com o jogo fora da tela; um por tela, o mais novo. */
@@ -93,12 +107,13 @@ public final class Away extends Service {
 
     @Override public int onStartCommand(Intent i, int flags, int start) {
         on = this;
+        if (i == null) lost();                              // reaberto pelo Android
         int stop = i == null ? 0 : i.getIntExtra(STOP, 0);
         for (Map.Entry<Job, Integer> e : jobs.entrySet()) if (e.getValue() == stop) { Log.i(TAG, "PARAR " + e.getKey().at); e.getKey().stop(); }
         look();
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
-    @Override public void onTaskRemoved(Intent i) { close(this); }      // tirado da lista de aplicativos: o Android pode encerrar o processo antes do onDestroy da tela
+    @Override public void onTaskRemoved(Intent i) { lost(); close(this); }      // tirado da lista de aplicativos: o Android pode encerrar o processo antes do onDestroy da tela
     @Override public IBinder onBind(Intent i) { return null; }
     @Override public void onDestroy() { super.onDestroy(); if (on == this) on = null; sleep(); }
 
@@ -117,12 +132,12 @@ public final class Away extends Service {
             button(b, id);
             if (Build.VERSION.SDK_INT >= 31) call(b, "setForegroundServiceBehavior", int.class, 1);        // aparece logo, e não 10 s depois
             if (!head) { manager(this).notify(id, b.build()); continue; }
-            try { startForeground(id, b.build()); front = id; Log.i(TAG, "FORA " + j.at); }
+            try { startForeground(id, b.build()); front = id; note(this).edit().putString("at", j.at).putString("text", j.title() + ". " + j.later()).commit(); Log.i(TAG, "FORA " + j.at); }
             catch (RuntimeException x) { refuse(x); quit(); return; }
         }
         if (moved) stay();
     }
-    private void quit() { stopForeground(true); stopSelf(); if (on == this) on = null; sleep(); Log.i(TAG, "FORA fim"); }
+    private void quit() { note(this).edit().clear().commit(); stopForeground(true); stopSelf(); if (on == this) on = null; sleep(); Log.i(TAG, "FORA fim"); }
 
     /** Com a tela apagada o processador dormiria com o trabalho no meio. */
     private void stay() {

@@ -54,7 +54,10 @@ final class DuoCheck {
             a.g.net.send(Online.msg("set", "mode", mode));
             a.until(() -> a.g.roomText().contains("\"mode\":\"" + mode + "\"") && a.g.roomText().contains("Maria"), 16, "escolher " + mode);
             a.g.auto = true;
-            o.send(Online.msg("ready", "on", true)); a.g.net.send(Online.msg("ready", "on", true));
+            // O aparelho daqui ainda pode ter um "set" a caminho, que desfaz o pronto de todos: a outra pessoa só confirma depois de ver o dele
+            a.g.net.send(Online.msg("ready", "on", true));
+            while (!Check.next(o, "room", 8000).getJSONArray("players").getJSONObject(0).getBoolean("ready")) { }
+            o.send(Online.msg("ready", "on", true));
             Check.next(o, "load", 8000); o.send(Online.msg("loaded"));
             a.until(() -> a.g.screen == Game.Screen.PLAY, 12, "começar");
             a.until(() -> a.snd.pos > 9000, 12, "a entrada passar");

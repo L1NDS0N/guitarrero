@@ -48,7 +48,7 @@ final class RecordsScreen {
     }
     private void tidy(String id, Library.Song s, int diff, int lanes, long most) {
         List<String> own = new ArrayList<>();
-        for (Library.Song x : g.lib.songs) if (x.id.startsWith("meu-") && x.hand) { own.add(x.map()); if (x.before != null) own.add(x.before); }
+        for (Library.Song x : g.lib.songs) if (x.id.startsWith("meu-") && x.hand) { own.add(x.map()); if (x.before != null) own.add(x.before); if (x.twin != null) own.add(x.twin); }
         book.sweep(own);
         long[] r = record(where(s, diff, lanes));
         if (r.length > 0) book.older(id, where(s, diff, lanes), r[0], 0, (int) r[1], most);

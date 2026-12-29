@@ -15,7 +15,7 @@ import org.json.JSONObject;
  * com a pessoa no menu, tocando ou fora do jogo. A tela dela mostra o que anda, o que falta e o que ficou pronto. A fila fica guardada: se o jogo fechar, continua ao abrir.
  */
 final class Queue {
-    static final int SONG = 0, PART = 1, NOTES = 2, TUNE = 5;       // o que fazer; NOTES é Atualizar música. 3 e 4, de versões antigas, eram os acordes e o som, e hoje são NOTES
+    static final int SONG = 0, PART = 1, NOTES = 2, TUNE = 5, TWIN = 6;       // o que fazer; NOTES é Atualizar música, e TWIN, o mapa do outro gerador. 3 e 4, de versões antigas, eram os acordes e o som, e hoje são NOTES
     static final int WAIT = 0, RUN = 1, GOOD = 2, BAD = 3, STOP = 4;             // em que pé está
     private static final int FALLS = 3, KEEP = 40;          // quantas vezes o jogo pode cair com a mesma música; quantas acabadas ficam na lista
 
@@ -174,7 +174,7 @@ final class Queue {
     synchronized int left() { int n = 0; for (Step s : steps) if (!s.over()) n++; return n; }
     private String rest() { int n = left() - 1; return n < 1 ? "" : n == 1 ? ", falta 1" : ", faltam " + n; }
     static String name(String part) { return Studio.name(part).toLowerCase(); }
-    private static String doing(Step s) { return s.kind == SONG ? "Escutando" : s.kind == PART ? "Fazendo as notas de " + name(s.part) : s.kind == NOTES ? "Atualizando" : "Escutando a voz"; }
+    private static String doing(Step s) { return s.kind == SONG ? "Escutando" : s.kind == PART ? "Fazendo as notas de " + name(s.part) : s.kind == NOTES ? "Atualizando" : s.kind == TWIN ? "Fazendo o mapa da IA" : "Escutando a voz"; }
     private static String line(Step s) { return s.stop ? "Parando..." : s.doing + ": " + Math.round(s.done * 100) + "%"; }
 
     private void next() {
@@ -208,7 +208,7 @@ final class Queue {
             save();
         }
     }
-    private static String kept(Step s) { return s.kind == TUNE ? "" : s.kind == PART ? "Nada mudou." : "A música continua como antes."; }
+    private static String kept(Step s) { return s.kind == TUNE ? "" : s.kind == PART || s.kind == TWIN ? "Nada mudou." : "A música continua como antes."; }
     private void told(Step s, Studio.Item x) { if (s.who != null) { Game.Taken t = s.who; s.who = null; t.done(x, x != null ? "" : halt ? "Parado." : s.state == STOP ? "" : s.end); } }
     private boolean at(Step s, float v, String what) {
         if (what != null && !what.isEmpty() && s.kind == SONG) s.doing = what;
@@ -242,6 +242,7 @@ final class Queue {
         Studio.Decoder d = g.host.decoder();
         at(s, 0, "");
         if (s.kind == TUNE) { g.studio.melody(x, d, (v, w) -> at(s, v, "")); s.end = "Pronta para cantar."; }
+        else if (s.kind == TWIN) { g.studio.addTwin(x, d, (v, w) -> at(s, v, "")); s.end = "O mapa da IA está pronto, e já é o que toca. O de sempre ficou guardado, com os recordes dele."; }
         else if (s.kind == PART) { g.studio.addPart(x, s.part, d, (v, w) -> at(s, v, "")); s.end = "Notas de " + name(s.part) + " prontas. Toque no instrumento para usar."; }
         else {
             boolean empty = x.empty(), changed = g.studio.update(x, d, (v, w) -> at(s, v, ""), s.mine);
@@ -272,7 +273,7 @@ final class Queue {
         if (all == 1 && one != null && one.kind != SONG) {
             boolean ok = good == 1;
             title = one.kind == PART ? (ok ? "Notas de " : "Não deu para fazer as notas de ") + name(one.part) + (ok ? " prontas" : "")
-                : one.kind == TUNE ? ok ? "Pronta para cantar" : "Não deu para escutar a voz" : ok ? "Música atualizada" : "A música não foi atualizada";
+                : one.kind == TWIN ? ok ? "Mapa da IA pronto" : "O mapa da IA não ficou pronto" : one.kind == TUNE ? ok ? "Pronta para cantar" : "Não deu para escutar a voz" : ok ? "Música atualizada" : "A música não foi atualizada";
             text = ok ? one.title : one.title + ": " + one.end;
             g.studio.status = one.title + ": " + one.end;
         } else if (songs) {
@@ -304,7 +305,7 @@ final class Queue {
     }
     private static String what(Step s) {
         if (s.kind == SONG) { StringBuilder l = new StringBuilder(); if (s.want != null) for (String k : s.want) l.append(l.length() == 0 ? ": " : ", ").append(name(k)); return s.want == null ? "Trazer em branco" : "Trazer" + l; }
-        return s.kind == PART ? "Fazer " + name(s.part) : s.kind == NOTES ? "Atualizar" : "Escutar a voz, para cantar";
+        return s.kind == PART ? "Fazer " + name(s.part) : s.kind == NOTES ? "Atualizar" : s.kind == TWIN ? "Fazer o mapa da IA" : "Escutar a voz, para cantar";
     }
 
     void show() { open = true; ask = false; page = 0; g.first(); }

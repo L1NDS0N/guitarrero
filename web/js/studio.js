@@ -68,15 +68,15 @@ const same = (v, was) => JSON.stringify(wasOf(v)) === JSON.stringify(was);      
 
 /** Quantos trechos tem a melodia da voz, para a ficha da música. */
 const lines = chart => chart.melody?.length || undefined;
-/** Põe a melodia em todas as notas guardadas que não a têm: ela é da música, não do instrumento. */
-const tuned = (v, melody) => { if (melody) for (const p of [v, v.prev, ...Object.values(v.parts ?? {}).flatMap(p => [p, p.prev])]) if (p) p.chart.melody ??= melody; return v; };
+/** Põe a melodia, e a boca de quem canta, em todas as notas guardadas que não as têm: são da música, não do instrumento. */
+const tuned = (v, melody, mouth) => { for (const p of [v, v.prev, ...Object.values(v.parts ?? {}).flatMap(p => [p, p.prev])]) if (p) { if (melody) p.chart.melody ??= melody; if (mouth) p.chart.mouth ??= mouth; } return v; };
 /** Escuta a voz de uma música de antes de haver melodia, para cantar. As notas e os recordes ficam como estão. Devolve o que mudou na ficha. */
 export async function findMelody(id, lead, step, signal) {
   const f = await open(id).catch(() => null);
   if (!f) throw fail('sumiu');
-  const { charts } = await hearFile(f.audio, ['voz'], lead, step, signal, false), melody = charts.voz?.melody;
+  const { charts } = await hearFile(f.audio, ['voz'], lead, step, signal, false), { melody, mouth } = charts.voz ?? {};
   if (!melody) throw fail('calada');
-  return write(id, (song, v) => [tuned(v, melody), { melody: melody.length }]);
+  return write(id, (song, v) => [tuned(v, melody, mouth), { melody: melody.length }]);
 }
 
 /* ------------------------------------------------ trocar as notas */
@@ -90,6 +90,7 @@ async function change(id, make, part) {
       if (!song || !v) throw fail('sumiu');
       if (part && partOf(song) !== part) throw fail('mudou');
       const now = make(song, v);
+      if (v.chart.mouth) now.chart.mouth ??= v.chart.mouth;
       if (v.chart.melody) now.chart.melody ??= v.chart.melody;                 // de antes, ou do jeito antigo, sem a banda separada
       const diff = { gen: now.gen, hand: now.hand, rev: (song.rev ?? 0) + (now.same ? 0 : 1), back: !!now.prev, notes: counts(now.chart), cifra: now.chart.cifra, melody: lines(now.chart) };
       await done(f.put({ audio: v.audio, chart: now.chart, ...now.prev && { prev: now.prev }, ...v.parts && { parts: v.parts }, ...v.lifts && { lifts: v.lifts } }, id));
@@ -145,8 +146,8 @@ export async function addParts(id, want, lead, step, signal) {
     const now = partsOf(song), fresh = good.filter(k => !now.includes(k)), parts = { ...v.parts };
     for (const k of fresh) parts[k] = { chart: { ...charts[k], id, ...keep(v.chart) }, gen: GEN };
     const own = same(v, was) ? charts[good[0]] : v.chart;
-    const melody = v.chart.melody ?? charts[good[0]].melody;
-    return [tuned(tune({ ...v, parts }, own), melody), { cifra: own.cifra, part: partOf(song), parts: Object.keys(PARTS).filter(k => now.includes(k) || fresh.includes(k)), melody: melody?.length }];
+    const melody = v.chart.melody ?? charts[good[0]].melody, mouth = v.chart.mouth ?? charts[good[0]].mouth;
+    return [tuned(tune({ ...v, parts }, own), melody, mouth), { cifra: own.cifra, part: partOf(song), parts: Object.keys(PARTS).filter(k => now.includes(k) || fresh.includes(k)), melody: melody?.length }];
   });
   return { ...diff, ...await saveLifts(id, lifts), missing: want.filter(k => !charts[k]) };
 }

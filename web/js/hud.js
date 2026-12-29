@@ -27,7 +27,18 @@ export function painted(c, s, x, y, size, color, align = 'center', font = 'Germa
   c.fillStyle = 'rgba(18,6,3,.85)'; c.fillText(s, x + size * 0.03, y + size * 0.075 + 0.5);
   c.fillStyle = color; c.fillText(s, x, y);
 }
-const fitted = (c, s, size, room, font = 'Germania One') => { c.font = `${size}px "${font}"`; return size * Math.min(1, room / c.measureText(s).width); };
+// A largura de cada texto, por ponto de letra: medir de novo a cada quadro custava mais que escrever. O placar muda sempre, então a lista recomeça quando cresce
+const widths = new Map();
+function fitted(c, s, size, room, font = 'Germania One') {
+  const key = `${font}|${s}`;
+  let w = widths.get(key);
+  if (w === undefined) {
+    c.font = `100px "${font}"`; w = c.measureText(s).width / 100;
+    if (widths.size > 400) widths.clear();
+    if (document.fonts.check(c.font)) widths.set(key, w);      // antes de a letra chegar, a medida é de outra
+  }
+  return Math.min(size, room / w);
+}
 function rope(c, x0, y0, x1, y1, w = 1.6) {
   c.lineCap = 'butt';
   for (const [d, s] of [[w + 1.2, '#26140c'], [w, '#ba8648']]) { c.lineWidth = d; c.strokeStyle = s; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }

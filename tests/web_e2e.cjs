@@ -2879,6 +2879,44 @@ const cases = {
     for (const end = Date.now() + 10000; JSON.stringify((await kept()).chart.notes) !== JSON.stringify(first.chart.notes);) { assert(Date.now() < end, 'voltar às do gerador'); await p.waitForTimeout(100); }
     return [p, 'editada só com teclado e só com controle; recorde, outra janela, baixo e notas do gerador guardados'];
   },
+  async 'segundo gerador'() {                               // o mapa da IA fica à parte: o de sempre e os recordes dele não mudam, e a troca vai e volta sem refazer nada
+    const demo = path.join(SONGS, 'songs'), p = await open('?auto'), row = p.locator('#estudio-lista li').first(), notas = row.locator('.notas'), press = name => row.getByRole('button', { name, exact: true }).click();
+    const told = async t => { try { await p.waitForFunction(x => document.querySelector('#estudio-lista .notas').textContent.includes(x), t, { timeout: 90000 }); } catch { throw new Error(`esperava "${t}": ${await row.innerText()}`); } };
+    const kept = () => p.evaluate(async () => { const s = await import('/js/studio.js'), [song] = await s.list(), { chart } = await s.open(song.id); return { song, notes: chart.notes, chords: chart.chords }; });
+    const best = () => p.evaluate(() => JSON.parse(localStorage.guitarrero).best), studio = async () => { await p.waitForFunction(() => window.guitarrero?.screen === 'menu'); await p.getByRole('button', { name: 'Minhas Músicas' }).click(); };
+    await studio();
+    await p.setInputFiles('#estudio-arquivos', [{ name: 'Coco.mp3', mimeType: 'audio/mpeg', buffer: fs.readFileSync(path.join(demo, 'coco-do-lobisomem.mp3')) }]);
+    await p.click('#estudio-instrumentos [type=submit]');
+    await p.waitForFunction(() => /1 música pronta/.test(document.querySelector('#estudio-aviso').textContent), null, { timeout: 90000 });
+    const old = await kept(), { id } = old.song;
+    assert.deepStrictEqual([old.song.maker, !!old.song.twin], [undefined, false], 'música nova sai com o gerador de sempre');
+    await p.evaluate(id => { const o = JSON.parse(localStorage.guitarrero); o.best = { [`${id}/2/4`]: { score: 5000, stars: 4, pct: 90 } }; localStorage.guitarrero = JSON.stringify(o); }, id);
+    await p.reload(); await studio();
+    const mark = JSON.stringify(await best());
+    await press('Testar o mapa da IA: Coco'); await p.waitForSelector('.notas progress'); await press('Parar: Coco'); await told('Parado');
+    assert.deepStrictEqual(await kept(), old, 'parar mudou alguma coisa');
+    await press('Testar o mapa da IA: Coco'); await told('O mapa da IA está pronto');
+    await shot(p, 'gerador-pronto');
+    const now = await kept();
+    assert.deepStrictEqual([now.song.maker, now.song.twin, now.song.rev > (old.song.rev ?? 0), now.chords], [2, true, true, old.chords]);
+    assert.notDeepStrictEqual(now.notes, old.notes, 'os dois geradores deram o mesmo mapa');
+    assert.strictEqual(JSON.stringify(await best()), mark, 'fazer o outro mapa mexeu nos recordes');
+    await press('Usar o mapa de sempre: Coco'); await told('Você está com o mapa de sempre');
+    const back = await kept();
+    assert.deepStrictEqual([back.notes, back.song.rev ?? 0, back.song.maker], [old.notes, old.song.rev ?? 0, undefined], 'o de sempre não voltou como era');
+    await p.reload(); await studio();
+    await press('Usar o mapa da IA: Coco'); await told('Você está com o mapa da IA');
+    assert.deepStrictEqual((await kept()).notes, now.notes, 'a troca refez o mapa');
+    // A cópia de segurança leva os dois mapas
+    const [d] = await Promise.all([p.waitForEvent('download'), p.click('#estudio-guardar')]), copy = path.join(OUT, 'copia-gerador.zip'); await d.saveAs(copy);
+    const q = await open('?auto'); await q.getByRole('button', { name: 'Minhas Músicas' }).click();
+    await q.setInputFiles('#estudio-copia', copy); await q.waitForSelector('#estudio-lista li');
+    const there = await q.evaluate(async () => { const s = await import('/js/studio.js'), [x] = await s.list(), a = (await s.open(x.id)).chart.notes; await s.useTwin(x.id); return [a, (await s.open(x.id)).chart.notes]; });
+    assert.deepStrictEqual(there, [now.notes, old.notes], 'a cópia perdeu um dos mapas');
+    await press('Tocar Coco'); await p.waitForFunction(() => guitarrero.screen === 'jogo');
+    assert.strictEqual(await p.evaluate(() => guitarrero.play.notes.length), now.song.notes[1], 'toca o mapa escolhido');
+    return [p, `Difícil com ${old.song.notes[2]} notas no de sempre e ${now.song.notes[2]} no da IA; os dois guardados, também na cópia`];
+  },
   async 'refazer as notas'() {                              // música guardada por uma versão antiga: refazer, voltar, e nada se perde se falhar no meio
     const demo = path.join(SONGS, 'songs'), p = await open('?auto'), row = p.locator('#estudio-lista li').first(), notas = row.locator('.notas');
     const press = (name, where = row) => where.getByRole('button', { name, exact: true }).click();

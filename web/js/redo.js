@@ -32,13 +32,14 @@ export class Redo {
       say.textContent = this.#said?.[0] === s.id ? this.#said[1] : empty || !need.length ? '' : s.hand && need.includes('notas') && need.length === 1 ? 'Há notas novas para esta música, e você editou as de agora.' : `Atualizar traz ${join(need.map(k => WHAT[k]))}. Seus recordes não se apagam.`;
       if (need.length) act(empty ? 'Criar as notas' : 'Atualizar música', () => { if (s.hand && !empty && need.includes('notas')) { this.#asking = s.id; this.#said = null; this.#draw(s); this.#at[s.id].querySelector('button')?.focus(); } else this.#start(s, false); });
       if (s.back) act('Voltar às notas de antes', () => this.#back(s));
-      if (s.twin) act(s.maker ? 'Usar o mapa de sempre' : 'Usar o mapa da IA', () => this.#swap(s)); else if (curable(s)) act('Testar o mapa da IA', () => this.#start(s, false, true));      // área de testes (#159)
     }
     if (say.textContent) box.append(say);
     if (bar.children.length) box.append(bar);
     box.hidden = !box.children.length;
     return box;
   }
+  /** O botão do mapa do outro gerador (#159, área de testes): [texto, o que faz], ou null se ele não serve para esta música. */
+  other(s) { return s.twin ? [s.maker ? 'Usar o mapa de sempre' : 'Usar o mapa da IA', () => this.#swap(s)] : curable(s) ? ['Testar o mapa da IA', () => this.#start(s, false, true)] : null; }
   on(id) { return this.#run?.id === id; }
   /** A música foi apagada: para a conversão dela e esquece o que se disse. */
   drop(id) {

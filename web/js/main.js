@@ -1285,7 +1285,8 @@ function drawStudio() {
     const bar = node('div', '', 'botoes');
     const edit = act('Editar notas', `Editar as notas de ${s.title}`, () => openEditor(s), working);
     edit.id = `editar-${s.id}`;
-    bar.append(edit, act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
+    const other = redo.other(s);
+    bar.append(edit, ...other ? [act(other[0], `${other[0]}: ${s.title}`, other[1], working)] : [], act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
     li.append(field('title', 'Nome'), field('artist', 'Artista'), field('genre', 'Gênero'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), parts.row(s), redo.row(s), bar);
     return li;
   }));

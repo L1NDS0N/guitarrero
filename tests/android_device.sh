@@ -122,11 +122,11 @@ if espera '^ESTUDIO ' $limite; then
   [ $velho = 0 ] || { adb logcat -d -v raw -s Guitarrero:V | grep -a 'ouvido: WebView velho' >/dev/null && [ "$gen" = 1 ] && ok "WebView velho: vale o jeito antigo, na hora" || no "WebView velho: gerador $gen"; }
   [ "$gen" -ge $separa ] && ok "estúdio: $([ "$gen" -ge 2 ] && echo "instrumentos separados no aparelho" || echo "banda toda junta")" || no "estúdio: caiu no gerador antigo"
   if [ $separa = 2 ]; then                                  # a faixa do instrumento foi guardada e encaixada; adiante, Parar, e fechar o jogo no meio
-    fx=$(adb logcat -d -v raw -s System.out:I System.err:W | tr -d '\r' | grep -a 'Guitarrero: faixa' | tail -1); echo "       $fx"
+    fx=$(adb logcat -d -v raw -s System.out:I System.err:W | tr -d '\r' | grep -a 'Guitarrero: faixa guitarra' | tail -1); echo "       $fx"
     echo "$fx" | grep -qE 'faixa guitarra, [0-9]{6} bytes, desvio -?[0-9.]+ ms' && ok "instrumento mais alto: faixa guardada em Opus" || no "a faixa do instrumento não foi guardada"
-    # A separação leva poucos segundos, menos do que abrir o painel e tocar nele: com o jogo fora da tela, o processo dela fica congelado (STOP) até o CONT
+    # No cartão, Fazer bateria e, embaixo, a confirmação. O trabalho leva poucos segundos (as faixas já estão guardadas), menos do que abrir o painel e tocar nele: com o jogo fora da tela, o processo dela fica congelado (STOP) até o CONT
     ouvido() { adb shell "su 0 kill -$1 \$(ps -A -o PID,NAME | grep sandboxed_process | awk '{ print \$1 }')" || echo "       não consegui congelar a separação"; }
-    MARCA=.; fazer() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es ir "'instrumento $id'" >/dev/null; sleep 7; canto -100 166; sleep 2; adb shell input keyevent HOME; espera '^FORA fila' 10 || no "fazer outro instrumento fora da tela"; ouvido STOP; }
+    MARCA=.; fazer() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es ir "'instrumento $id'" >/dev/null; sleep 7; canto -100 166; sleep 1; canto 102 292; sleep 1; adb shell input keyevent HOME; espera '^FORA fila' 10 || no "fazer outro instrumento fora da tela"; ouvido STOP; }
     fazer; painel expand-notifications; foto notificacao-parar; aperta Parar; ouvido CONT; espera '^FORA fim' 40 && log | grep -q '^PARAR fila' && ! log | grep -q '^AVISO' && ok "Parar na notificação para o trabalho" || { no "Parar na notificação"; log | grep -aE '^(FORA|AVISO|PARAR|OUVIDO)' | tail -5; }
     painel collapse
     fazer; t=$(adb shell am stack list | tr -d '\r' | grep -oE "taskId=[0-9]+: $P/" | grep -oE '[0-9]+' | head -1)

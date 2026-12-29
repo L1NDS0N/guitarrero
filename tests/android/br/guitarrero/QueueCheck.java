@@ -41,9 +41,9 @@ final class QueueCheck {
 
         // Refazer as duas e fazer um baixo: ninguém é recusado, e o trabalho é um só
         Studio.Item a = p.g.studio.list().get(0), b = p.g.studio.list().get(1);
-        a.gen = b.gen = 2; p.told.clear(); p.hold = true; p.step(16);
+        a.gen = b.gen = 2; p.g.studio.save(); p.told.clear(); p.hold = true; p.step(16);
         p.tap(400, 324); p.step(16); p.shot("fila-antigas");       // Atualizar as 2 antigas
-        must(p.g.queue.left() == 0, "pergunta dos recordes antes de pôr na fila");
+        must(p.g.queue.left() == 0, "pergunta antes de pôr na fila");
         p.tap(500, 30 + 262); p.step(16);
         must(p.g.queue.left() == 2, "as antigas entraram: " + p.g.queue.left());
         p.g.queue.ask(Queue.PART, b, "baixo"); p.g.queue.ask(Queue.PART, b, "baixo");

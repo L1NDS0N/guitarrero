@@ -54,22 +54,22 @@ final class AwayCheck {
         p.g.visit("notas " + x.id); p.step(16);
         must(p.g.screen == Game.Screen.STUDIO && p.g.redo.of == x, "o toque abre o cartão das notas");
         p.told.clear(); p.hold = true;
-        p.tap(400, 30 + 162); p.step(16); p.tap(500, 30 + 262); p.step(16);
-        must(p.jobs.size() == 1 && p.jobs.get(0).at.equals("fila") && p.jobs.get(0).text().equals("Refazendo as notas: 0%"), "trabalho de refazer");
+        p.tap(400, 30 + 162); p.step(16);
+        must(p.jobs.size() == 1 && p.jobs.get(0).at.equals("fila") && p.jobs.get(0).text().equals("Atualizando: 0%"), "trabalho de refazer");
         p.jobs.get(0).stop(); p.hold = false;
         p.until(() -> p.jobs.isEmpty(), 16, "parar de refazer");
         must(p.told.get(0).isEmpty() && x.rev == 0, "parado, ficam as de antes: " + p.told);
-        p.step(16); p.tap(400, 30 + 162); p.step(16); p.tap(500, 30 + 262); p.step(16);
+        p.step(16); p.tap(400, 30 + 162); p.step(16);
         p.until(() -> p.jobs.isEmpty() && x.rev == 1, 16, "refazer");
-        must(p.told.get(1).equals("Notas novas prontas | Coco"), "aviso das notas: " + p.told);
+        must(p.told.get(1).equals("Música atualizada | Coco"), "aviso das notas: " + p.told);
 
         // Outro instrumento: pronto, e sem internet
         p.g.visit("instrumento " + x.id); p.step(16);
         must(p.g.parts.of == x && p.g.redo.of == null, "o toque abre o cartão dos instrumentos");
         p.told.clear();
-        p.tap(400 + 100, 30 + 76 + 18);                     // Fazer baixo
+        p.tap(400 + 100, 30 + 76 + 18); p.step(16); p.tap(400 + 100, 30 + 266);      // Fazer baixo
         p.until(() -> x.has("baixo") && p.jobs.isEmpty(), 16, "fazer o baixo");
-        p.offline = true; p.step(50); p.tap(400 - 100, 30 + 76 + 42 + 18);        // Fazer bateria
+        p.offline = true; p.step(50); p.tap(400 - 100, 30 + 76 + 42 + 18); p.step(16); p.tap(400 + 100, 30 + 266);        // Fazer bateria
         p.until(() -> p.told.size() == 2, 16, "sem internet");
         must(p.told.get(0).equals("Notas de baixo prontas | Coco") && p.told.get(1).startsWith("Não deu para fazer as notas de bateria | Coco: "), "avisos dos instrumentos: " + p.told);
 

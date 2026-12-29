@@ -48,7 +48,7 @@ final class RecordsScreen {
     }
     private void tidy(String id, Library.Song s, int diff, int lanes, long most) {
         List<String> own = new ArrayList<>();
-        for (Library.Song x : g.lib.songs) if (x.id.startsWith("meu-")) own.add(x.map());
+        for (Library.Song x : g.lib.songs) if (x.id.startsWith("meu-") && x.hand) { own.add(x.map()); if (x.before != null) own.add(x.before); }
         book.sweep(own);
         long[] r = record(where(s, diff, lanes));
         if (r.length > 0) book.older(id, where(s, diff, lanes), r[0], 0, (int) r[1], most);
@@ -191,6 +191,7 @@ final class RecordsScreen {
     /** O instrumento seguinte desta música, ou null se só há um. */
     static String after(Library.Song s) {
         List<String> l = new ArrayList<>(s.parts.keySet());
+        l.retainAll(Studio.MAPS);
         return l.size() < 2 ? null : l.get((l.indexOf(s.playing()) + 1) % l.size());
     }
     private void mine(float x, float y, float w) {

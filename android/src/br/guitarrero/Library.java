@@ -35,8 +35,12 @@ final class Library {
         int length, silence;
         int rev;                                            // música do estúdio com notas refeitas: outro mapa, outro recorde
         String part = "";                                   // e outro instrumento também; vazio: guitarra
-        String map() { return rev == 0 && part.isEmpty() ? id : id + "~" + rev + (part.isEmpty() ? "" : "." + part); }
+        String map() { return map(rev); }
+        private String map(int rev) { return rev == 0 && part.isEmpty() ? id : id + "~" + rev + (part.isEmpty() ? "" : "." + part); }
         int[] notes;
+        String before;                                      // o mapa das notas de antes de atualizar, enquanto as novas não têm recorde; null: não há
+        boolean hand;                                       // a pessoa editou as notas
+        boolean mute;                                       // o jogo já escutou, e quase não há voz
         int melody;                                         // quantos trechos tem a melodia da voz, para cantar (Sing); 0: não há
         final Map<String, int[]> parts = new LinkedHashMap<>();        // total por dificuldade de cada instrumento que já tem notas
         final Map<String, String> files = new LinkedHashMap<>();       // no Estúdio, o arquivo de notas dos que não estão em uso
@@ -117,6 +121,8 @@ final class Library {
             x.notes = ints(o.getJSONArray("notes"));
             x.rev = o.optInt("rev"); x.melody = o.optInt("melody");
             if (!o.optString("part", "guitarra").equals("guitarra")) x.part = o.getString("part");
+            if (!o.optString("back").isEmpty() && o.optInt("back_rev", -1) >= 0) x.before = x.map(o.getInt("back_rev"));
+            x.hand = o.optBoolean("hand"); x.mute = Studio.only(o.optJSONArray("quiet")).contains("voz");
             JSONObject more = o.optJSONObject("parts");
             for (String k : Studio.PARTS) {
                 JSONObject y = k.equals(x.playing()) ? o : more == null ? null : more.optJSONObject(k);

@@ -46,7 +46,7 @@ const mix = Float32Array.from({ length: left.length >> 1 }, (_, i) => (left[2 * 
 if (file) {
   from.crew = +crew || 4;
   const t = performance.now(), out = await run(['guitarra']);
-  console.log(`${(left.length / 44100).toFixed(0)} s de música em ${((performance.now() - t) / 1000).toFixed(1)} s`, took, `${out.guitarra?.notes[3].length} notas`);
+  console.log(`${(left.length / 44100).toFixed(0)} s de música em ${((performance.now() - t) / 1000).toFixed(1)} s`, took, `${out.charts.guitarra?.notes[3].length} notas`);
   process.exit();
 }
 const module = new WebAssembly.Module(read(new URL('../web/assets/ouvido/motor.wasm', import.meta.url))), engine = new Engine(module);
@@ -61,10 +61,18 @@ for (const [want, n, busy] of [[['guitarra', 'baixo', 'bateria'], 3, false], [['
   }
   const steps = [];
   most = 0; from.crew = n; from.busy = () => busy;
-  assert.deepStrictEqual(await run(want, v => steps.push(v)), listen(mix, done.get(names.length), want, 1500), `${want}: a fila mudou as notas`);
+  const straight = listen(mix, done.get(names.length), want, 1500), got = await run(want, v => steps.push(v));
+  assert.deepStrictEqual([got.charts, [...got.names].sort()], [straight, [...names].sort()], `${want}: a fila mudou as notas`);
   assert(steps.every((v, i) => v >= (steps[i - 1] ?? 0)) && steps.at(-1) === 1, `andamento: ${steps}`);
   assert(alive === 0 && most === n + 1, `trabalhadores: ${alive} vivos, ${most} no máximo`);
 }
+// Com as faixas guardadas, as mesmas notas, sem rede nem separação; e as batidas de antes, se vierem, ficam
+{ const copy = () => Object.fromEntries(Object.entries(done.get(NETS.length)).map(([k, v]) => [k, v.slice()])), get = globalThis.fetch, fresh = listen(mix, done.get(NETS.length), ['baixo'], 1500);
+  globalThis.fetch = async () => { throw new Error('foi à rede'); };
+  assert.deepStrictEqual((await hearBand({ mix: mix.slice() }, ['baixo'], 1500, () => {}, undefined, null, null, copy())).charts, fresh, 'as faixas guardadas mudaram as notas');
+  const held = fresh.baixo.beats.map(b => b - 1500 + 7), { baixo } = (await hearBand({ mix: mix.slice() }, ['baixo'], 1500, () => {}, undefined, null, null, copy(), held)).charts;
+  assert.deepStrictEqual(baixo.beats.slice(0, 20), held.slice(0, 20).map(b => b + 1500), 'as batidas de antes não ficaram');
+  globalThis.fetch = get; }
 const stop = new AbortController();
 await assert.rejects(run(['guitarra'], v => { if (v > 0.4) stop.abort(); }, stop.signal), { code: 'cancelada' });
 assert.strictEqual(alive, 0, 'parar larga todos os trabalhadores');

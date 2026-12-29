@@ -11,11 +11,11 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Fila do Estúdio (#156): trazer músicas, refazer notas, acertar acordes, separar o som e fazer outro instrumento, um de cada vez, na ordem em que foram pedidos,
+ * Fila do Estúdio (#156): trazer músicas, atualizá-las, escutar a voz e fazer outro instrumento, um de cada vez, na ordem em que foram pedidos,
  * com a pessoa no menu, tocando ou fora do jogo. A tela dela mostra o que anda, o que falta e o que ficou pronto. A fila fica guardada: se o jogo fechar, continua ao abrir.
  */
 final class Queue {
-    static final int SONG = 0, PART = 1, NOTES = 2, CHORDS = 3, SOUND = 4, TUNE = 5;       // o que fazer
+    static final int SONG = 0, PART = 1, NOTES = 2, TUNE = 5;       // o que fazer; NOTES é Atualizar música. 3 e 4, de versões antigas, eram os acordes e o som, e hoje são NOTES
     static final int WAIT = 0, RUN = 1, GOOD = 2, BAD = 3, STOP = 4;             // em que pé está
     private static final int FALLS = 3, KEEP = 40;          // quantas vezes o jogo pode cair com a mesma música; quantas acabadas ficam na lista
 
@@ -25,6 +25,7 @@ final class Queue {
         List<String> want;                                  // instrumentos pedidos ao trazer; null: em branco
         File file;                                          // o som que está entrando
         int falls;
+        boolean mine;                                       // troca também as notas que a pessoa editou: ela disse que sim
         Game.Taken who;                                     // a apresentação espera por ela
         private Job batch;
         volatile int state;
@@ -56,6 +57,9 @@ final class Queue {
                 JSONObject o = l.getJSONObject(i);
                 Step s = new Step();
                 s.kind = o.getInt("kind"); s.id = o.optString("id"); s.title = o.optString("title"); s.artist = o.optString("artist"); s.src = o.optString("src"); s.tab = o.optString("tab"); s.part = o.optString("part"); s.end = o.optString("end");
+                s.mine = o.optBoolean("mine", s.kind == NOTES);       // na versão antiga, quem pediu para refazer já tinha dito que sim
+                if (s.kind == NOTES && !s.part.isEmpty() && g.studio.find(s.id) != null && !g.studio.find(s.id).has(s.part)) s.kind = PART;
+                if (s.kind > PART && s.kind < TUNE) { s.kind = NOTES; s.part = ""; }
                 s.falls = o.optInt("falls"); s.state = o.optInt("state");
                 if (o.has("want")) { s.want = new ArrayList<>(); for (String k : Studio.PARTS) if (("," + o.getString("want") + ",").contains("," + k + ",")) s.want.add(k); }
                 if (!o.optString("file").isEmpty()) s.file = new File(dir, new File(o.getString("file")).getName());
@@ -75,7 +79,7 @@ final class Queue {
         try {
             JSONArray l = new JSONArray();
             for (Step s : steps) if (s.who == null) {
-                JSONObject o = new JSONObject().put("kind", s.kind).put("id", s.id).put("title", s.title).put("artist", s.artist).put("src", s.src).put("tab", s.tab).put("part", s.part).put("end", s.end).put("falls", s.falls).put("state", s.state);
+                JSONObject o = new JSONObject().put("kind", s.kind).put("id", s.id).put("title", s.title).put("artist", s.artist).put("src", s.src).put("tab", s.tab).put("part", s.part).put("end", s.end).put("falls", s.falls).put("state", s.state).put("mine", s.mine);
                 if (s.want != null) o.put("want", String.join(",", s.want));
                 if (s.file != null) o.put("file", s.file.getName());
                 l.put(o);
@@ -105,9 +109,11 @@ final class Queue {
         if (copy != null) { dir.mkdirs(); File to = new File(dir, copy.getName()); if (copy.renameTo(to)) s.file = to; }
         add(s);
     }
-    /** Um trabalho numa música que já está no Estúdio. part: o instrumento, em PART e NOTES. */
-    void ask(int kind, Studio.Item x, String part) {
+    /** Um trabalho numa música que já está no Estúdio. part: o instrumento, em PART. */
+    void ask(int kind, Studio.Item x, String part) { ask(kind, x, part, false); }
+    void ask(int kind, Studio.Item x, String part, boolean mine) {
         Step s = new Step();
+        s.mine = mine;
         s.kind = kind; s.id = x.id; s.title = x.title; s.artist = x.artist; s.part = part;
         add(s);
     }
@@ -168,7 +174,7 @@ final class Queue {
     synchronized int left() { int n = 0; for (Step s : steps) if (!s.over()) n++; return n; }
     private String rest() { int n = left() - 1; return n < 1 ? "" : n == 1 ? ", falta 1" : ", faltam " + n; }
     static String name(String part) { return Studio.name(part).toLowerCase(); }
-    private static String doing(Step s) { return s.kind == SONG ? "Escutando" : s.kind == PART ? "Fazendo as notas de " + name(s.part) : s.kind == NOTES ? "Refazendo as notas" : s.kind == TUNE ? "Escutando a voz" : s.kind == CHORDS ? "Acertando os acordes" : "Separando os instrumentos"; }
+    private static String doing(Step s) { return s.kind == SONG ? "Escutando" : s.kind == PART ? "Fazendo as notas de " + name(s.part) : s.kind == NOTES ? "Atualizando" : "Escutando a voz"; }
     private static String line(Step s) { return s.stop ? "Parando..." : s.doing + ": " + Math.round(s.done * 100) + "%"; }
 
     private void next() {
@@ -202,7 +208,7 @@ final class Queue {
             save();
         }
     }
-    private static String kept(Step s) { return s.kind == CHORDS ? "Os acordes continuam os de antes." : s.kind == TUNE ? "" : s.kind == SOUND ? "A música toca como antes." : "As notas continuam as de antes."; }
+    private static String kept(Step s) { return s.kind == TUNE ? "" : s.kind == PART ? "Nada mudou." : "A música continua como antes."; }
     private void told(Step s, Studio.Item x) { if (s.who != null) { Game.Taken t = s.who; s.who = null; t.done(x, x != null ? "" : halt ? "Parado." : s.state == STOP ? "" : s.end); } }
     private boolean at(Step s, float v, String what) {
         if (what != null && !what.isEmpty() && s.kind == SONG) s.doing = what;
@@ -226,7 +232,7 @@ final class Queue {
             g.host.log("ESTUDIO " + x.id + " " + x.notes[0] + " " + x.notes[1] + " " + x.notes[2] + " " + x.notes[3] + " " + x.length + " " + x.gen);
         }
         s.id = x.id; s.title = x.title; s.part = x.part;
-        s.end = x.empty() ? "Pronta para editar." : "Pronta para tocar." + (x.gen < Transcriber.GEN ? " Não consegui separar os instrumentos: com internet, toque em refazer." : "");
+        s.end = x.empty() ? "Pronta para editar." : "Pronta para tocar." + (x.gen < Transcriber.GEN ? " Não consegui separar os instrumentos: com internet, toque em Atualizar música." : "");
         g.arrived(x);
         return x;
     }
@@ -235,20 +241,15 @@ final class Queue {
         if (x == null) throw new Transcriber.Refused("a música foi apagada.");
         Studio.Decoder d = g.host.decoder();
         at(s, 0, "");
-        if (s.kind == SOUND) { g.studio.redoLift(x, d, v -> at(s, v, "")); s.end = "Pronto: na partida você ouve " + Redo.louder(x.part) + "."; }
-        else if (s.kind == TUNE) { g.studio.melody(x, d, (v, w) -> at(s, v, "")); s.end = "Pronta para cantar."; }
-        else if (s.kind == CHORDS) { g.studio.redoChords(x, d, v -> at(s, v, "")); s.end = "Acordes novos prontos. As notas e os recordes são os mesmos."; }
-        else if (s.kind == PART) { g.studio.addPart(x, s.part, d, (v, w) -> at(s, v, "")); s.end = "Notas de " + name(s.part) + " prontas. Toque nele para usar."; }
+        if (s.kind == TUNE) { g.studio.melody(x, d, (v, w) -> at(s, v, "")); s.end = "Pronta para cantar."; }
+        else if (s.kind == PART) { g.studio.addPart(x, s.part, d, (v, w) -> at(s, v, "")); s.end = "Notas de " + name(s.part) + " prontas. Toque no instrumento para usar."; }
         else {
-            boolean fresh = !s.part.equals(x.part) && !x.has(s.part);
-            if (fresh) g.studio.addPart(x, s.part, d, (v, w) -> at(s, v, ""));
-            if (!s.part.equals(x.part)) g.studio.use(x, s.part);
-            if (!fresh) g.studio.redo(x, d, v -> at(s, v, ""));
-            s.end = "Notas novas prontas. Você está tocando " + name(s.part) + ".";
+            boolean empty = x.empty(), changed = g.studio.update(x, d, (v, w) -> at(s, v, ""), s.mine);
+            s.end = empty ? "Notas prontas." : changed ? "Atualizada, com notas novas. Os recordes de antes ficaram guardados com as notas de antes." : "Atualizada. As notas e os recordes são os mesmos.";
         }
         if (s.kind == TUNE) g.host.log("MELODIA " + x.id + " " + x.melody);
         else if (s.kind == PART) g.host.log("INSTRUMENTO " + x.id + " " + s.part + " " + (x.part.equals(s.part) ? x : x.others.get(s.part)).notes[3]);
-        else g.host.log((s.kind == CHORDS ? "ACORDES " : s.kind == SOUND ? "FAIXA " : "REFEITA ") + x.id + " " + x.notes[0] + " " + x.notes[3] + " " + x.rev);
+        else g.host.log("REFEITA " + x.id + " " + x.notes[0] + " " + x.notes[3] + " " + x.rev);
         return x;
     }
 
@@ -267,11 +268,11 @@ final class Queue {
             if (s.state == GOOD) { good++; one = s; blank |= s.kind == SONG && s.want == null; if (s.end.contains("separar os instrumentos:")) whole++; }
             else if (s.state == BAD) { bad.append(' ').append(s.title).append(": ").append(s.end); if (one == null) one = s; }
         }
-        String todo = blank ? " para editar" : " para tocar", more = ((whole > 0 ? " Não consegui separar os instrumentos: com internet, toque em refazer." : "") + bad).trim(), title, text = more;
+        String todo = blank ? " para editar" : " para tocar", more = ((whole > 0 ? " Não consegui separar os instrumentos: com internet, toque em Atualizar música." : "") + bad).trim(), title, text = more;
         if (all == 1 && one != null && one.kind != SONG) {
             boolean ok = good == 1;
             title = one.kind == PART ? (ok ? "Notas de " : "Não deu para fazer as notas de ") + name(one.part) + (ok ? " prontas" : "")
-                : one.kind == TUNE ? ok ? "Pronta para cantar" : "Não deu para escutar a voz" : one.kind == CHORDS ? ok ? "Acordes novos prontos" : "Os acordes não foram acertados" : one.kind == SOUND ? ok ? "Instrumento mais alto pronto" : "O instrumento não foi separado" : ok ? "Notas novas prontas" : "As notas não foram refeitas";
+                : one.kind == TUNE ? ok ? "Pronta para cantar" : "Não deu para escutar a voz" : ok ? "Música atualizada" : "A música não foi atualizada";
             text = ok ? one.title : one.title + ": " + one.end;
             g.studio.status = one.title + ": " + one.end;
         } else if (songs) {
@@ -289,11 +290,11 @@ final class Queue {
 
     /* ---------------------------------------------- telas */
 
-    /** O que se faz ou se vai fazer com as notas, os acordes ou o som desta música; null: nada. */
+    /** A atualização desta música, ou a escuta da voz, andando ou na fila; null: nada. */
     synchronized Step of(String id) { for (Step s : steps) if (!s.over() && s.kind >= NOTES && s.id.equals(id)) return s; return null; }
     /** O pedido de escutar a voz desta música, também o que já acabou; null: ninguém pediu. */
     synchronized Step tune(String id) { for (Step s : steps) if (s.kind == TUNE && s.id.equals(id)) return s; return null; }
-    synchronized Step of(String id, String part) { for (Step s : steps) if (!s.over() && (s.kind == PART || s.kind == NOTES) && s.id.equals(id) && s.part.equals(part)) return s; return null; }
+    synchronized Step of(String id, String part) { for (Step s : steps) if (!s.over() && s.kind == PART && s.id.equals(id) && s.part.equals(part)) return s; return null; }
     /** A vez dela, em palavras. */
     String turn(Step s) {
         if (s.state == RUN) return line(s);
@@ -303,15 +304,15 @@ final class Queue {
     }
     private static String what(Step s) {
         if (s.kind == SONG) { StringBuilder l = new StringBuilder(); if (s.want != null) for (String k : s.want) l.append(l.length() == 0 ? ": " : ", ").append(name(k)); return s.want == null ? "Trazer em branco" : "Trazer" + l; }
-        return s.kind == PART ? "Fazer " + name(s.part) : s.kind == NOTES ? "Refazer as notas: " + name(s.part) : s.kind == CHORDS ? "Acertar os acordes" : s.kind == TUNE ? "Escutar a voz, para cantar" : "Separar o som";
+        return s.kind == PART ? "Fazer " + name(s.part) : s.kind == NOTES ? "Atualizar" : "Escutar a voz, para cantar";
     }
 
     void show() { open = true; ask = false; page = 0; g.first(); }
     void back() { if (ask) ask = false; else open = false; g.first(); }
 
-    /** As de versão antiga que ainda não estão na fila. As que a pessoa editou ficam de fora: são dela. */
-    private List<Studio.Item> old() { List<Studio.Item> l = new ArrayList<>(); for (Studio.Item x : g.studio.list()) if ((x.stale() ? !x.hand : x.untuned() || x.flat()) && of(x.id) == null) l.add(x); return l; }
-    private void renew() { ask = false; for (Studio.Item x : old()) ask(x.stale() ? NOTES : x.untuned() ? CHORDS : SOUND, x, x.stale() ? x.part : ""); page = 0; g.first(); }
+    /** As que têm o que atualizar e ainda não estão na fila. Notas que a pessoa editou não se trocam por aqui: são dela. */
+    private List<Studio.Item> old() { List<Studio.Item> l = new ArrayList<>(); for (Studio.Item x : g.studio.list()) if (x.lacks().size() > (x.mine() ? 1 : 0) && of(x.id) == null) l.add(x); return l; }
+    private void renew() { ask = false; for (Studio.Item x : old()) ask(NOTES, x, ""); page = 0; g.first(); }
 
     void draw() {
         final List<Studio.Item> old = old();
@@ -329,7 +330,7 @@ final class Queue {
         g.a.paper(ox, y0, full, h);
         for (int i = page * rows; i < Math.min(list.size(), (page + 1) * rows); i++) row(list.get(i), x, y0 + 14 + (i - page * rows) * 41, w);
         if (list.isEmpty()) {
-            String[] t = {"Escolha músicas para trazer, quantas quiser,", "ou ponha as antigas para refazer.", "O jogo faz uma por vez, e você joga enquanto isso."};
+            String[] t = {"Escolha músicas para trazer, quantas quiser,", "ou ponha as antigas para atualizar.", "O jogo faz uma por vez, e você joga enquanto isso."};
             for (int i = 0; i < t.length; i++) g.a.text(t[i], ox + full / 2, y0 + 80 + i * 24, 15, Art.INK, 0, false, false);
         }
         float by = y0 + h - 44, py = y0 + 14 + rows * 41;
@@ -341,7 +342,7 @@ final class Queue {
         float bw = up ? (w - 8) / 2 : (w - 16) / 3;
         if (left > 0) g.button("Parar tudo", x, by, bw, 32, false, false, this::stopAll);
         else if (!list.isEmpty()) g.button("Limpar a lista", x, by, bw, 32, false, false, this::clear);
-        if (!old.isEmpty()) g.button(g.a.fit("Atualizar " + (old.size() == 1 ? "1 antiga" : "as " + old.size() + " antigas"), 14.5f, bw - 12), x + bw + 8, by, bw, 32, false, false, () -> { ask = true; g.first(); });
+        if (!old.isEmpty()) g.button(g.a.fit("Atualizar " + (old.size() == 1 ? "1 música" : old.size() + " músicas"), 14.5f, bw - 12), x + bw + 8, by, bw, 32, false, false, () -> { ask = true; g.first(); });
         g.button("Trazer músicas", up ? x : x + (bw + 8) * 2, up ? by - 40 : by, up ? w : bw, 32, true, false, g::pick);
     }
     private void row(Step s, float x, float y, float w) {
@@ -360,14 +361,11 @@ final class Queue {
         g.button(s.state == RUN ? "Parar" : s.state == WAIT ? "Tirar" : good ? "Tocar" : "De novo", x + w - 86, y + 1, 86, 35, good, false, () -> { if (good) { open = false; g.play(s.id, s.part); } else if (s.over()) again(s); else stop(s); });
     }
     private void question(List<Studio.Item> old) {
-        int notes = 0;
-        for (Studio.Item x : old) if (x.stale()) notes++;
-        int rest = old.size() - notes;
-        float w = 440, x = g.width() / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 300, "Atualizar as antigas?");
+        float w = 440, x = g.width() / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 300, "Atualizar músicas?");
         float at = y + 72;
-        if (notes > 0) at = g.redo.text((notes == 1 ? "1 música ganha" : notes + " músicas ganham") + " notas novas, e os recordes " + (notes == 1 ? "dela" : "delas") + " são apagados: com outras notas, os pontos não se comparam.", x, at, in, 15, Art.RED) + 8;
-        if (rest > 0) at = g.redo.text((rest == 1 ? "1 música só acerta" : rest + " músicas só acertam") + " os acordes ou o som, sem mexer em notas nem recordes.", x, at, in, 15, Art.INK) + 8;
-        if (notes > 0) g.redo.text("As notas de agora ficam guardadas para voltar. As que você editou não entram.", x, at, in, 14, Art.INK);
+        at = g.redo.text((old.size() == 1 ? "1 música ganha" : old.size() + " músicas ganham") + " o que faltar: notas melhores, acordes mais certos e o seu instrumento mais alto na partida.", x, at, in, 15, Art.INK) + 8;
+        at = g.redo.text("Nenhum recorde se apaga: as notas de antes ficam guardadas, com os recordes delas.", x, at, in, 15, Art.INK) + 8;
+        g.redo.text("Notas que você editou não são trocadas.", x, at, in, 14, Art.INK);
         g.button("Deixar como está", x, y + 242, half, 40, false, false, this::back);
         g.button(old.size() == 1 ? "Pôr na fila" : "Pôr as " + old.size() + " na fila", x + half + 8, y + 242, half, 40, true, false, this::renew);
     }

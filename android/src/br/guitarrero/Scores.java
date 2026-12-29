@@ -172,15 +172,18 @@ final class Scores {
         t.crew.add(new Row(row, name, is(FACE, pic) ? pic : "", false));
         t.crew = best(t.crew, CREW);
     }
-    /** songs: "id~rev.instrumento" das músicas da pessoa. Notas trocadas zeram os recordes, como a tela de refazer avisa. */
+    /** songs: "id~rev.instrumento" das músicas com notas que a pessoa editou, as de agora e as de antes. As marcas de outra versão delas somem, como o editor avisa. */
     void sweep(Iterable<String> songs) {
         for (Tune t : maps) {
             Matcher a = CUT.matcher(t.song.split("/")[0]);
             if (!a.matches()) continue;
+            boolean any = false, now = false;
             for (String s : songs) {
                 Matcher b = CUT.matcher(s);
-                if (b.matches() && b.group(1).equals(a.group(1)) && b.group(3).equals(a.group(3)) && !(b.group(2) == null ? "0" : b.group(2)).equals(a.group(2) == null ? "0" : a.group(2))) { t.song = ""; t.mine = new ArrayList<>(); break; }
+                if (!b.matches() || !b.group(1).equals(a.group(1)) || !b.group(3).equals(a.group(3))) continue;
+                any = true; now |= (b.group(2) == null ? "0" : b.group(2)).equals(a.group(2) == null ? "0" : a.group(2));
             }
+            if (any && !now) { t.song = ""; t.mine = new ArrayList<>(); }
         }
     }
 

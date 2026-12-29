@@ -4,7 +4,7 @@ import * as S from './scores.js';
 import { starsOf } from './game.js';
 import { wear } from './perfil.js';
 import { PARTS } from './band.js';
-import { partOf, partsOf } from './studio.js';
+import { mapsOf, partOf } from './studio.js';
 import { asked, partChart, turned } from './parts.js';
 const $ = s => document.querySelector(s), STORE = 'guitarrero-marcas';
 const node = (tag, text = '', cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
@@ -25,7 +25,7 @@ export class Records {
     $('#ranking-musica').onchange = e => { this.song = this.songs().find(s => s.id === e.target.value); this.#look(); };
     $('#ranking-diff').onclick = () => { this.diff = (this.diff + 1) % 4; this.#look(); };
     $('#ranking-cordas').onclick = () => { this.cords = this.lanes[(this.lanes.indexOf(this.cords) + 1) % this.lanes.length]; this.#look(); };
-    $('#ranking-parte').onclick = () => { const l = partsOf(this.song); this.song = turned(this.song, l[(l.indexOf(partOf(this.song)) + 1) % l.length]); this.#look(); };
+    $('#ranking-parte').onclick = () => { const l = mapsOf(this.song); this.song = turned(this.song, l[(l.indexOf(partOf(this.song)) + 1) % l.length]); this.#look(); };
     $('#ranking-jeito').onclick = () => { this.two = 1 - this.two; this.#look(); };
     $('#fechar-ranking').onclick = () => $('#ranking').close();
   }
@@ -38,7 +38,7 @@ export class Records {
   }
   #where(s, diff, lanes) { return `${this.map(s)}/${diff}/${lanes}`; }
   #tidy(id, at, most, old) {
-    S.sweep(this.book, this.songs().filter(x => x.own).map(this.map));
+    S.sweep(this.book, this.songs().filter(x => x.own && x.hand).flatMap(x => [x, ...x.back && x.wasRev !== undefined ? [{ ...x, rev: x.wasRev }] : []].map(this.map)));
     if (old) S.older(this.book, id, at, old.score, old.pct ?? 0, old.stars, most);
   }
 
@@ -104,7 +104,7 @@ export class Records {
     $('#ranking-folha').setAttribute('aria-labelledby', this.tabs[this.tab].id);
     $('#ranking-diff').textContent = this.diffs[this.diff]; $('#ranking-cordas').textContent = `${this.cords} cordas`;
     $('#ranking-jeito').textContent = this.two ? 'A dois' : 'Sozinho'; $('#ranking-jeito').hidden = this.tab === 2;
-    $('#ranking-parte').textContent = PARTS[partOf(s)]; $('#ranking-parte').hidden = s.own || partsOf(s).length < 2;
+    $('#ranking-parte').textContent = PARTS[partOf(s)]; $('#ranking-parte').hidden = s.own || mapsOf(s).length < 2;
     $('#ranking-lista').replaceChildren();
     say('');
     if (this.tab === 2) {

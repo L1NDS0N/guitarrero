@@ -17,9 +17,10 @@ extern int clock_max_err_ms;
 extern int clock_samples;
 
 // Efeitos curtos na SPU
-enum { SFX_MISS, SFX_AMBIENCE, SFX_STARPOWER, SFX_GAMEOVER, SFX_MISS2, SFX_GO, SFX_COUNT };
+enum { SFX_MISS, SFX_AMBIENCE, SFX_STARPOWER, SFX_GAMEOVER, SFX_MISS2, SFX_GO, SFX_SNAP, SFX_WRONG, SFX_COUNT };
 void sfx_upload(const uint32_t *pak);
 void sfx_miss(void);
+void sfx_snap(void);         // corda arrebentando
 void sfx_boo(void);          // a vaia inteira
 void sfx_play(int id);
 void sfx_ambience(int on);

@@ -52,6 +52,7 @@ final class Rules {
     interface Events {
         void hit();
         void miss();
+        default void snap() { }                             // corda arrebentando, junto do desenho
         void star();
         void say(String text);
         void phrase(String kind);                           // grupo de shared/phrases.json
@@ -115,8 +116,11 @@ final class Rules {
     private void pluck(int l) { cord[l] = Cords.PLUCK; cordAt[l] = now; }
     private void drop(int mask) {
         int kind = combo >= 30 ? Cords.SNAP : Cords.LIMP;   // sequência grande que acaba arrebenta a corda
-        for (int l = 0; l < lanes; l++) if ((mask >> l & 1) != 0 && !(cord[l] == Cords.SNAP && now - cordAt[l] < Cords.SNAP_MS)) { cord[l] = kind; cordAt[l] = now; }
-        combo = chain = level = 0; missFlash = 230; on.miss();
+        boolean cut = false;
+        for (int l = 0; l < lanes; l++) if ((mask >> l & 1) != 0 && !(cord[l] == Cords.SNAP && now - cordAt[l] < Cords.SNAP_MS)) { cord[l] = kind; cordAt[l] = now; cut = kind == Cords.SNAP; }
+        combo = chain = level = 0; missFlash = 230;
+        if (cut) on.snap();
+        on.miss();
     }
 
     /** Solta a nota segurada na pista e guarda até onde ela soou. Não mexe em pontos. */
@@ -252,7 +256,7 @@ final class Rules {
         for (int i = 0; i < 3; i++) if (POWERS[i].equals(power)) {
             note(Tape.HURT, i * 8 + lane);
             if (i == 0) breu = 6000;
-            else if (i == 1) { dead = lane; deadHits = 5; let(dead); }
+            else if (i == 1) { dead = lane; deadHits = 5; let(dead); on.snap(); }
             else susto = 5000;
             on.say(POWER_NAME[i]);
         }

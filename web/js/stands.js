@@ -146,7 +146,7 @@ export class Stands {
     used[i] = k; r.feeds[i].i = 0;
     return plays[i] = new Play(this.has.song.own ? chart : partChart(chart, r.players[i].part), r.players[i].diff, r.lanes, { mode: r.mode, touch: touchOf(k), on: (ev, x) => {
       if (i !== this.eye || this.run.now - plays[i].now > FRESH) return;      // da outra pessoa, ou de antes de eu chegar
-      if (ev === 'miss') snd.miss(); else if (ev === 'hit') snd.unduck(); else if (ev === 'star') snd.star();
+      if (ev === 'miss') snd.miss(); else if (ev === 'snap') snd.snap(); else if (ev === 'hit') snd.unduck(); else if (ev === 'star') snd.star();
       else if (ev === 'msg') say(x, performance.now()); else if (ev === 'phrase') say(phrase(x), performance.now());
     } });
   }

@@ -69,8 +69,11 @@ export class Play {
   #rock(d) { this.swing += d; if (this.mode !== 'dupla') this.rock = clamp(this.rock + d, 0, ROCK_MAX); }
   #drop(mask) {
     const kind = this.combo >= BIG ? SNAP : LIMP;
-    this.cord.forEach((s, l) => { if (mask >> l & 1 && !(s.kind === SNAP && this.now - s.t < 620)) Object.assign(s, { kind, t: this.now }); });
-    this.combo = this.chain = this.level = 0; this.missFlash = 230; this.on('miss');
+    let cut = false;
+    this.cord.forEach((s, l) => { if (mask >> l & 1 && !(s.kind === SNAP && this.now - s.t < 620)) { Object.assign(s, { kind, t: this.now }); cut = kind === SNAP; } });
+    this.combo = this.chain = this.level = 0; this.missFlash = 230;
+    if (cut) this.on('snap');
+    this.on('miss');
   }
 
   /** Solta a nota segurada na pista e guarda, em ms, até onde ela soou: a barra da música mostra. Não mexe em pontos. */
@@ -187,7 +190,7 @@ export class Play {
     this.tape?.add(this.now, ev.HURT, POWERS.indexOf(power) * 8 + lane);
     if (power === 'breu') this.breu = 6000;
     if (power === 'susto') this.susto = 5000;
-    if (power === 'corda') { this.dead = lane; this.deadHits = 5; this.#let(this.dead); }
+    if (power === 'corda') { this.dead = lane; this.deadHits = 5; this.#let(this.dead); this.on('snap'); }
     this.on('msg', POWER_NAME[power]);
   }
 

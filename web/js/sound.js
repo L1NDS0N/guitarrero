@@ -1,7 +1,7 @@
 // Web Audio: a música é o relógio da partida; os efeitos ficam prontos na memória.
 import { BLUE, PLAY, peak, room, soft, unpack } from './lift.js';
 
-let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, missNode = null, other = false, open = null, isOpen = false;
+let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, other = false, open = null, isOpen = false;
 let lift = null;                                            // a faixa do instrumento, somada por cima da música: { buf, lag, bus, gain, node }
 
 export async function wake() {
@@ -11,7 +11,7 @@ export async function wake() {
     duck.channelCountMode = 'explicit';                     // música mono sai igual dos dois lados: sem isto, os lados do fogo azul (E - D) pendiam para a esquerda
     under = ctx.createGain();     // a música, para baixar quando alguém fala
     duck.connect(under).connect(ctx.destination);
-    for (const n of ['miss', 'miss2', 'go', 'ambience', 'starpower', 'gameover', 'fim', 'cem'])
+    for (const n of ['miss', 'miss2', 'go', 'ambience', 'starpower', 'gameover', 'snap', 'wrong', 'fim', 'cem'])
       fetch(`assets/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { fx[n] = b; }).catch(() => {});
   }
   if (ctx.state !== 'running') await ctx.resume();
@@ -37,15 +37,30 @@ export function over() { shot('gameover', 1, 0.9); goNode = shot('go', 1, 0.8, f
 // Música terminada; com 100%, a frase sobe e vem o rojão (tools/end_sfx.py). Sair ou tocar de novo cala
 export function done(all) { goNode = shot(all ? 'cem' : 'fim', 1, 0.55); }
 
-// O "IUUUH!" muda de tom a cada erro e não atropela o anterior
+// O "IUUUH!" muda de tom a cada erro. Um não corta o outro: soam até o fim, por cima, no máximo três, e os volumes somados não passam de 1.
+// Embaixo de cada um vai a nota errada, seca e curta. Sair, pausar ou recomeçar cala tudo (stop)
+export const CRIES = [0.36, 0.24, 0.2], GAP = 0.45;
+let cries = [], errs = [], loud = true;
+/** Com os gritos ou só com a nota errada (Opções). */
+export function shout(on) { loud = on; }
+function err(name, rate, vol) {
+  const e = shot(name, rate, vol);
+  if (!e) return null;
+  errs.push(e); e.s.onended = () => { errs = errs.filter(x => x !== e); cries = cries.filter(x => x !== e); };
+  return e;
+}
 export function miss() {
   duck.gain.setTargetAtTime(0.18, ctx.currentTime, 0.01);
-  if (ctx.currentTime - lastMiss < 0.45) return;
+  if (ctx.currentTime - lastMiss < GAP) return;
   lastMiss = ctx.currentTime;
-  if (missNode) missNode.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
-  missNode = shot((other = !other) ? 'miss' : 'miss2', 0.9 + Math.random() * 0.28, 0.55);
-  if (missNode) { missNode.g.gain.setTargetAtTime(0, ctx.currentTime + 1.1, 0.12); missNode.s.stop(ctx.currentTime + 1.9); }
+  err('wrong', 0.94 + Math.random() * 0.12, 0.3);
+  if (!loud || cries.length >= CRIES.length) return;
+  const e = err((other = !other) ? 'miss' : 'miss2', 0.9 + Math.random() * 0.28, CRIES[cries.length]);
+  if (e) cries.push(e);
 }
+/** Corda arrebentando, junto do desenho (strings.js). */
+export function snap() { err('snap', 1, 0.7); }
+function hush() { for (const e of errs) { e.g.gain.setTargetAtTime(0, ctx.currentTime, 0.015); e.s.stop(ctx.currentTime + 0.1); } errs = []; cries = []; lastMiss = 0; }
 export const unduck = () => duck.gain.setTargetAtTime(1, ctx.currentTime, 0.01);
 
 // No modo azul a música se abre: por cima do som original, que segue inteiro e no tempo, entram os lados mais largos e uma
@@ -150,7 +165,7 @@ export function start(at = 0, delay = 0, speed = 1) {           // delay em ms: 
   lift.node.start(when + Math.max(0, -from - lift.lag) / rate, Math.max(0, from + lift.lag));
 }
 export function stop() {
-  wide(false);
+  wide(false); hush();
   try { goNode?.s.stop(); } catch { /* já tinha acabado */ } goNode = null;   // "de novo" ou sair antes do grito: ele não vem atrás
   if (lift?.node) { try { lift.node.stop(); } catch { /* idem */ } lift.node.disconnect(); lift.node = null; }
   if (node) { node.onended = null; try { node.stop(); } catch { /* ainda não tinha começado */ } node.disconnect(); node = null; }

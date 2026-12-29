@@ -125,7 +125,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - uses: ./.github/actions/navegador
       - run: npm ci --prefix server
       - name: Servidor das salas e do ranking
         if: matrix.parte == 1
@@ -235,7 +235,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium && npm ci --prefix server
+      - uses: ./.github/actions/navegador
+      - run: npm ci --prefix server
       - name: Web e Android na mesma sala
         run: node tests/web_e2e.cjs --android
       - name: Fotos da mão no log

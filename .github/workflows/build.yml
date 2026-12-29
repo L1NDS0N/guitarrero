@@ -273,6 +273,16 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Baixa o emulador                                # o pacote já chegou corrompido; baixado aqui, o passo seguinte só o encontra
+        run: |
+          sdk=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager; imagem='system-images;android-${{ matrix.api }};default;x86_64'
+          yes | $sdk --licenses >/dev/null || true
+          for i in 1 2 3; do
+            timeout -k 10 240 $sdk --install emulator "$imagem" --channel=0 >/dev/null || true
+            "$ANDROID_HOME/emulator/emulator" -version >/dev/null 2>&1 && [ -s "$ANDROID_HOME/system-images/android-${{ matrix.api }}/default/x86_64/system.img" ] && exit 0
+            echo "::warning::emulador: tentativa $i veio com defeito"; rm -rf "$ANDROID_HOME/emulator" "$ANDROID_HOME/system-images/android-${{ matrix.api }}"
+          done
+          exit 1
       - name: Joga no emulador
         uses: reactivecircus/android-emulator-runner@v2
         with:

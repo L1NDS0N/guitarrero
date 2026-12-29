@@ -230,7 +230,7 @@ Contador ou conquista nova não pede mudança aqui; ajuste novo entra em `SETTIN
 |---|---|---|---|
 | Nome, rosto, filtro de voz | `name`, `pic`, `vfx` | iguais | sim |
 | Partida | `diff`, `lanes`, `speed` | iguais, em texto | sim |
-| Opções | `bar`, `lyrics`, `chords`, `tint`, `strings`, `silent`, `buzz`, `hum`, `wide`, `split`, `slide`, `tie`, `moon`, `arrow`, `pulls`, `vroom`, `vduck`, `vvol` | iguais, `"0"` ou `"1"` | sim |
+| Opções | `bar`, `lyrics`, `chords`, `tint`, `strings`, `silent`, `buzz`, `hum`, `cry`, `wide`, `split`, `slide`, `tie`, `moon`, `arrow`, `pulls`, `vroom`, `vduck`, `vvol` | iguais, `"0"` ou `"1"` | sim |
 | Recorde | `best["id/1/5/2"] = {score, stars, pct}`; da regra antiga, `best["id/1/5"]` | `best2/id/1/5` e `best/id/1/5` = `"pontos estrelas"` | sim; da regra antiga, só as estrelas |
 | Conquistas, que liberam os adornos | `localStorage.vida`, em `prize.got` | `prize` | sim; números, histórico e fragmentos, não |
 | Marcas da música: as minhas, com data, e as da turma | `localStorage['guitarrero-marcas']` | `marcas` | não |

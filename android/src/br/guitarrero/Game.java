@@ -65,7 +65,7 @@ final class Game implements Rules.Events {
     final Entrance enter;
     private long endAt, endedAt;                            // a cortina fechando no fim, e quando ela fechou
     private double endNow;
-    private boolean calm, wide, cam;                        // menos movimento; a música se abre no fogo azul; a câmera chega perto nos solos
+    private boolean calm, wide, cam, cry;                   // cry: gritos no erro; menos movimento; a música se abre no fogo azul; a câmera chega perto nos solos
     final Library lib;
     final Sound snd;
     final Host host;
@@ -638,7 +638,10 @@ final class Game implements Rules.Events {
     /* ---------------------------------------------- fluxo */
 
     @Override public void hit() { snd.duck(false); }
-    @Override public void miss() { if (singing) return; snd.duck(true); snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, 0.6f); feel.miss(rules.now); }
+    @Override public void snap() { if (!singing) snd.fx("snap", 1, 0.7f); }
+    @Override public void miss() { if (singing) return; missed(); feel.miss(rules.now); }
+    /** O som do erro: a nota errada e, se a pessoa quer, o grito. */
+    void missed() { snd.duck(true); snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, cry ? 1 : 0); }
     @Override public void star() { snd.fx("starpower", 1, 0.6f); snd.fx("go", 1, 0.8f); }
     @Override public void say(String s) { board.say(s, frameT); }
     @Override public void phrase(String kind) { say(words.pick(kind)); }
@@ -1534,6 +1537,7 @@ final class Game implements Rules.Events {
         {"slide", "Slide", "No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar."},
         {"tie", "Hammer-on e pull-off", "No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira."},
         {"moon", "Luas", "A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche."},
+        {"cry", "Gritos no erro", "A turma grita quando você erra. Desligado, fica só o som da corda."},
         {"arrow", "Setas", "No Difícil e no Expert, algumas notas pedem para arrastar o dedo para onde a seta aponta."}};
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     static final String[][] GRAPHICS = {{"Alto", "Tudo no máximo"}, {"Médio", "Quase igual, e pesa menos"}, {"Leve", "Para celular mais fraco"}, {"Mínimo", "O mais leve de todos"}};      // perfis gráficos, iguais aos da web
@@ -1546,7 +1550,7 @@ final class Game implements Rules.Events {
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
     boolean rooms() { return wan != null || wifi(); }
-    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : i == 22 ? moonsOn : arrows; }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : i == 22 ? moonsOn : i == 23 ? cry : arrows; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1571,6 +1575,7 @@ final class Game implements Rules.Events {
         else if (i == 20) slides = v;
         else if (i == 21) tiesOn = v;
         else if (i == 22) moonsOn = v;
+        else if (i == 23) cry = v;
         else arrows = v;
     }
     void go(Screen s) { screen = s; focus = -1; }

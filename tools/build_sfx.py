@@ -14,7 +14,7 @@ import numpy as np
 from common import ROOT, find_audio
 
 SR = 22050
-NAMES = ["miss", "ambience", "starpower", "gameover", "miss2", "go"]
+NAMES = ["miss", "ambience", "starpower", "gameover", "miss2", "go", "snap", "wrong"]
 FILT = np.array([(0, 0), (60, 0), (115, -52), (98, -55), (122, -60)])
 
 

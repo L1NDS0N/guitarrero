@@ -49,12 +49,12 @@ static void mute(Player *p, int on) {
 }
 
 static void drop_combo(Player *p, uint32_t mask) {
-	int kind = p->combo >= 30 ? SNAP : LIMP;
+	int kind = p->combo >= 30 ? SNAP : LIMP, cut = 0;
 	for (int l = 0; l < NLANES; l++)
-		if ((mask >> l & 1) && !(p->cord[l].kind == SNAP && g.now - p->cord[l].t < SNAP_MS)) { p->cord[l].kind = kind; p->cord[l].t = g.now; }
+		if ((mask >> l & 1) && !(p->cord[l].kind == SNAP && g.now - p->cord[l].t < SNAP_MS)) { p->cord[l].kind = kind; p->cord[l].t = g.now; cut = kind == SNAP; }
 	p->combo = p->chain = p->level = 0;
 	p->miss_flash = 14;
-	if (!p->side || !p->cpu) { sfx_miss(); p->iuh = 54; }
+	if (!p->side || !p->cpu) { if (cut) sfx_snap(); sfx_miss(); p->iuh = 54; }
 	mute(p, 1);
 }
 
@@ -124,6 +124,7 @@ static void fire_power(Player *p) {
 		v->cut = rnd() % v->lanes;
 		if (v->diff < 2) v->cut = rnd() % (v->diff ? 4 : 3);   // só pistas que a dificuldade usa
 		v->cut_n = 5;
+		sfx_snap();
 		v->hold[v->cut] = v->fresh[v->cut] = -1;
 	} else
 		v->fx[k] = pow_ms[k];

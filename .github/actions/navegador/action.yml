@@ -14,6 +14,9 @@ runs:
         key: navegador-${{ runner.os }}-${{ steps.ver.outputs.ver }}
     - shell: bash
       run: |
+        # As bibliotecas do sistema já vêm na máquina; o apt, que às vezes leva minutos, só entra se o navegador não abrir
+        abre() { node -e "require('playwright').chromium.launch().then(b => b.close())" >/dev/null 2>&1; }
+        timeout -k 10 180 npx playwright install chromium && abre && exit 0
         for i in 1 2 3; do
           timeout -k 10 180 npx playwright install --with-deps chromium && exit 0
           echo "::warning::Chromium: tentativa $i parou"; sudo pkill apt-get || true; sudo dpkg --configure -a || true

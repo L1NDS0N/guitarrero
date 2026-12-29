@@ -7,6 +7,7 @@ typedef struct {
 	int star;            // Fogo Assombrado ativo
 	int solo;
 	int sing;            // tem voz neste instante
+	int voice;           // abertura da boca de quem canta, pelo volume da voz, 1 a 4097; 0 = não se sabe, e ela vai no compasso
 	int lead;            // solo vocal: a voz canta e a guitarra se cala
 	int scared;          // Medidor de Rock no vermelho
 	int playing;         // 0 = banda parada

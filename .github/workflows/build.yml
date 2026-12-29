@@ -277,12 +277,13 @@ jobs:
         run: |
           sdk=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager; imagem='system-images;android-${{ matrix.api }};default;x86_64'
           yes | $sdk --licenses >/dev/null || true
+          alvo="$ANDROID_HOME/system-images/android-${{ matrix.api }}/default/x86_64"
           for i in 1 2 3; do
-            timeout -k 10 240 $sdk --install emulator "$imagem" --channel=0 >/dev/null || true
-            "$ANDROID_HOME/emulator/emulator" -version >/dev/null 2>&1 && [ -s "$ANDROID_HOME/system-images/android-${{ matrix.api }}/default/x86_64/system.img" ] && exit 0
-            echo "::warning::emulador: tentativa $i veio com defeito"; rm -rf "$ANDROID_HOME/emulator" "$ANDROID_HOME/system-images/android-${{ matrix.api }}"
-          done
-          exit 1
+            timeout -k 10 240 $sdk --install emulator "$imagem" --channel=0 >/dev/null && saida=0 || saida=$?
+            [ $saida = 0 ] && [ -s "$ANDROID_HOME/emulator/emulator" ] && ls "$ANDROID_HOME"/emulator/qemu/linux-x86_64/*headless && [ -s "$alvo/system.img" ] && exit 0
+            echo "::warning::emulador: a tentativa $i não serviu (saída $saida)"; ls -la "$ANDROID_HOME/emulator" "$alvo" || true
+            rm -rf "$ANDROID_HOME/emulator" "$alvo"
+          done                                                # sem sorte, o passo seguinte ainda tenta do jeito dele
       - name: Joga no emulador
         uses: reactivecircus/android-emulator-runner@v2
         with:

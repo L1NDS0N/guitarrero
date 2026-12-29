@@ -22,7 +22,29 @@ permissions:
   contents: read
 
 jobs:
+  prova:                                                    # a main com os mesmos arquivos de um PR todo verde não repete os testes; à mão, roda sempre tudo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.ver.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        continue-on-error: true                             # sem resposta, roda tudo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}'); run=""
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then run=$(tools/ci_prova.sh "$tree"); fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ -n "$run" ]; then m="Testes já feitos com os mesmos arquivos ($tree): $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"; else m="Rodada completa ($tree)"; fi
+          echo "$m" | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: prova
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     outputs:
@@ -62,6 +84,7 @@ jobs:
         run: make disc disc-auto
 
       - name: Teste de ponta a ponta
+        if: needs.prova.outputs.run == ''
         run: tests/run_e2e.sh
 
       - name: Empacota
@@ -89,6 +112,8 @@ jobs:
           if-no-files-found: ignore
 
   web-parte:                                                # as músicas tocam em tempo real: os casos vão divididos entre máquinas (tests/web_partes.cjs)
+    needs: prova
+    if: needs.prova.outputs.run == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -132,13 +157,13 @@ jobs:
           if-no-files-found: error
 
   web:                                                      # só passa se todas passaram e cada caso rodou uma vez, em uma delas
-    needs: web-parte
-    if: "!cancelled()"
+    needs: [prova, web-parte]
+    if: ${{ !cancelled() && needs.prova.outputs.run == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: node tests/web_partes_test.cjs
+      - run: node tests/web_partes_test.cjs && tests/ci_prova_test.sh
       - uses: actions/download-artifact@v4
         with:
           pattern: web-parte-*
@@ -178,6 +203,8 @@ jobs:
           path: dist/guitarrero.apk
 
   android:
+    needs: prova
+    if: needs.prova.outputs.run == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -195,6 +222,8 @@ jobs:
           if-no-files-found: ignore
 
   sala:                                                     # a web e o aplicativo na mesma sala
+    needs: prova
+    if: needs.prova.outputs.run == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -225,7 +254,8 @@ jobs:
           if-no-files-found: ignore
 
   emulador:
-    needs: apk
+    needs: [prova, apk]
+    if: needs.prova.outputs.run == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -266,9 +296,28 @@ jobs:
           path: build/shots/aparelho/*.png
           if-no-files-found: ignore
 
-  release:
-    needs: [build, web, android, sala, apk, emulador]
-    if: needs.build.outputs.release != '' && github.event_name != 'pull_request'
+  verde:                                                    # só chega aqui com todos os jobs passando, nenhum pulado: a prova que dispensa a main
+    needs: [prova, build, web, apk, android, sala, emulador]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}'); echo "$tree" > arvore.txt; echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verde-${{ steps.ver.outputs.tree }}
+          path: arvore.txt
+
+  release:                                                  # disco e APK são sempre montados aqui na main; os testes, ou passaram agora, ou no PR com os mesmos arquivos
+    needs: [prova, build, web, apk, android, sala, emulador]
+    if: >-
+      ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.outputs.release != ''
+      && needs.build.result == 'success' && needs.apk.result == 'success'
+      && (needs.prova.outputs.run != '' || (needs.web.result == 'success' && needs.android.result == 'success'
+      && needs.sala.result == 'success' && needs.emulador.result == 'success')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -281,6 +330,15 @@ jobs:
         with:
           name: apk
           path: apk
+      - name: Confere o disco e a assinatura
+        env:
+          TAG: ${{ needs.build.outputs.release }}
+          CERT: e689f6dcdb82b45322000bf85832650a7e407f92313fcba58b958a8e97c14155      # com outra chave, o aplicativo instalado recusa a versão nova
+        run: |
+          test -s "pkg/guitarrero-$TAG.chd" && test -s "pkg/guitarrero-$TAG-bin-cue.zip" && (cd pkg && sha256sum -c SHA256SUMS.txt)
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs apk/guitarrero.apk | grep "certificate SHA-256 digest: $CERT"
+          "$bt/aapt2" dump badging apk/guitarrero.apk | grep "versionName='${TAG#v}'"
       - name: Junta o APK
         env:
           TAG: ${{ needs.build.outputs.release }}

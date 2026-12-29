@@ -6,7 +6,7 @@ export const SUBJECTS = [                                   // na ordem da tela;
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'up']],
   ['som', 'Som', ['cry', 'buzz', 'hum', 'silent', 'wide', 'tuner']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
-  ['controle', 'Controle', ['pads', 'moves', 'shake', 'hand']],
+  ['controle', 'Controle', ['pads', 'moves', 'shake', 'lean', 'hand']],
   ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'cloud', 'space', 'rever', 'bells']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
@@ -15,6 +15,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['tuner', 'Afinar a voz (teste)', 'Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado.'],
   ['pads', 'Configurar controle', 'Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente.'],
   ['shake', 'Sacudir quebra a garrafa', 'Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa.'],
+  ['lean', 'Inclinar ondula a nota', 'O quanto o celular inclina até a nota longa ondular. Solta: um tantinho já basta. Firme: bastante.'],
   ['rival', 'Tela da outra pessoa', 'A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma.'],
   ['hand', 'Tocar com gestos', 'Na frente da câmera, sem encostar na tela: com a pinça dos dedos ou com letras de Libras.'],
   ['graficos', 'Gráficos', 'O quanto o jogo capricha no desenho. Mais leve, ele corre melhor em celular fraco.'],
@@ -28,7 +29,7 @@ export const LATE = ['split', 'slide', 'tie', 'moon', 'arrow', 'pulls'], QUIET =
 export const PICTURES = ['split', 'pulls', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 
 const $ = s => document.querySelector(s);
-const ID = { rever: 'rever', tuner: 'abrir-afinar', cloud: 'abrir-nuvem', shake: 'op-sacudir', rival: 'op-tela', place: 'op-cenario', graficos: 'graficos' }, SPIN = ['shake', 'rival', 'place', 'graficos'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const ID = { rever: 'rever', tuner: 'abrir-afinar', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', graficos: 'graficos' }, SPIN = ['shake', 'lean', 'rival', 'place', 'graficos'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
 /** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?, como se lê em voz alta] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {

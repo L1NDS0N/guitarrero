@@ -11,7 +11,7 @@ final class OptionsCheck {
     static void all() throws Exception {
         for (float vw : new float[] {640, 800}) touch(vw);
         pad();
-        System.out.println("  ok   opções: 23 ajustes em 6 assuntos por toque, em 640 e 800; no nome, só a legenda; e tudo pelo controle, com voltar por passos");
+        System.out.println("  ok   opções: 24 ajustes em 6 assuntos por toque, em 640 e 800; no nome, só a legenda; e tudo pelo controle, com voltar por passos");
     }
 
     private static void touch(float vw) throws Exception {
@@ -23,7 +23,7 @@ final class OptionsCheck {
         p.join();
         Check.openOptions(p); p.step(16);
         String tail = "-" + (int) vw;
-        String[][] shown = {{"split", "slide", "tie", "moon", "arrow", "pulls"}, {"bar", "lyrics", "chords", "tint", "strings", "calm"}, {"cry", "buzz", "hum", "silent", "wide", "tuner"}, {"rival", "vroom", "take", "memes", "memeOut"}, {"pads", "shake", "hand"}, {"graficos", "place", "cam", "space", "rever"}};
+        String[][] shown = {{"split", "slide", "tie", "moon", "arrow", "pulls"}, {"bar", "lyrics", "chords", "tint", "strings", "calm"}, {"cry", "buzz", "hum", "silent", "wide", "tuner"}, {"rival", "vroom", "take", "memes", "memeOut"}, {"pads", "shake", "lean", "hand"}, {"graficos", "place", "cam", "space", "rever"}};
         String[] name = {"jogo", "tela", "som", "salas", "controle", "aparelho"};
         for (int i = 0; i < shown.length; i++) {
             float low = 0;

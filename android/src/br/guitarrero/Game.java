@@ -253,6 +253,7 @@ final class Game implements Rules.Events {
         List<String> off = java.util.Arrays.asList("silent", "pulls", "calm", "pins", "up", "take");       // desligadas de fábrica
         for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], off.contains(OPTIONS[i][0]) ? "0" : "1").equals("1"));
         tilt.sense = num("shake", Tilt.NORMAL, SHAKE.length - 1);
+        tilt.lithe = num("lean", Tilt.LOOSE, SLACK.length - 1);
         diff = num("diff", 1, 3); lanes = Math.max(2, num("lanes", 4, 6)); speed = num("speed", 0, 2);
         view = num("rival", Rival.COMPACT, Rival.OFF);
         yard.place = num("place", 0, Yard.PLACES.length - 1);
@@ -1609,6 +1610,8 @@ final class Game implements Rules.Events {
     int view() { return view; }
     void nextView() { view((view + 1) % Rival.NAMES.length); }
     void nextPlace() { set("place", yard.place = (yard.place + 1) % Yard.PLACES.length); }
+    static final String[] SLACK = {"Firme", "Média", "Solta"};                        // Tilt.lithe
+    void ease() { set("lean", tilt.lithe = (tilt.lithe + 1) % SLACK.length); }
     void shake() { set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length); }
     int graphics() { return Math.max(-1, Math.min(3, Integer.parseInt(host.load("graficos", "-1")))); }
     /** Automático, Alto, Médio, Leve, Mínimo e de novo. */

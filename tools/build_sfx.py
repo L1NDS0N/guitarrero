@@ -123,34 +123,6 @@ def syn_gameover(rng):
     return out
 
 
-def pluck(hz, sec, damp, stiff=.0004):
-    """Corda de aço: parciais um pouco fora do lugar, e os agudos morrendo antes. hz pode variar no tempo."""
-    t = t_(sec)
-    ph = 2 * np.pi * np.cumsum(np.broadcast_to(hz, len(t))) / SR
-    return sum(np.sin(ph * n * (1 + stiff * n * n)) * np.exp(-t * damp * (1 + n * .22)) / n ** .75
-               for n in range(1, 15) if np.max(hz) * n * (1 + stiff * n * n) < SR * .46)
-
-
-def syn_snap(rng):
-    """Corda arrebentando: o estalo do aço, o tom que despenca e a ponta solta chicoteando na madeira."""
-    t = t_(.62)
-    out = pluck(170 + 760 * np.exp(-t * 15), .62, 7, .003) * .5
-    out += rng.standard_normal(len(t)) * np.exp(-t * 210) * 1.5
-    for at, g in ((.055, .5), (.098, .36), (.128, .26), (.15, .18), (.167, .12)):
-        u = t_(.03)
-        i = int(at * SR)
-        out[i:i + len(u)] += (rng.standard_normal(len(u)) * .8 + np.sin(2 * np.pi * 2350 * u)) * np.exp(-u * 190) * g
-    return out * np.minimum(1, (.62 - t) / .08)
-
-
-def syn_wrong(rng):
-    """Nota errada: duas cordas abafadas, a meio tom uma da outra, e a palheta raspando. No médio, que é o que o celular toca."""
-    t = t_(.24)
-    out = pluck(311, .24, 13) + pluck(330, .24, 13) + pluck(466, .24, 17) * .5
-    out += (rng.standard_normal(len(t)) - lowpass(rng.standard_normal(len(t)), 6)) * np.exp(-t * 95) * .9
-    return np.tanh(out * .9) * np.minimum(1, (.24 - t) / .06)
-
-
 def main(outdir):
     outdir.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(1)

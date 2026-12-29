@@ -313,12 +313,13 @@ public final class Check {
             public int play(String n, float r, float v) { out.add(n); if (n.startsWith("miss")) vol[0] += v; return out.size(); }
             public void stop(int id) { cut.add(id); }
         });
-        c.miss(0, 1); c.miss(200, 1); must(out.equals(Arrays.asList("wrong", "miss")), "intervalo " + out);
-        c.miss(500, 1); must(c.cries(560) == 2 && cut.isEmpty(), "dois gritos ao mesmo tempo");
-        c.miss(960, 1); must(c.cries(970) == 3 && vol[0] <= 1.001f, "três gritos, volume " + vol[0]);
+        c.miss(0, 1, true); c.miss(200, 1, true); must(out.equals(Arrays.asList("wrong", "miss")), "intervalo " + out);
+        c.miss(500, 1, true); must(c.cries(560) == 2 && cut.isEmpty(), "dois gritos ao mesmo tempo");
+        c.miss(960, 1, true); must(c.cries(970) == 3 && vol[0] <= 1.001f, "três gritos, volume " + vol[0]);
         Cries d = new Cries(new Cries.Out() { public int play(String n, float r, float v) { return 1; } public void stop(int id) { } });
-        for (int t = 0; t < 9000; t += 450) { d.miss(t, 0.9f); must(d.cries(t) <= 3, "gritos demais"); }
-        c.snap(1000); c.hush(); must(cut.contains(out.size()) && c.cries(1001) == 0, "sair cala");
+        for (int t = 0; t < 9000; t += 450) { d.miss(t, 0.9f, true); must(d.cries(t) <= 3, "gritos demais"); }
+        int was = out.size(); c.miss(5000, 1, false); must(out.size() == was + 1 && out.get(was).equals("wrong"), "sem grito, só a nota errada");
+        c.snap(6000); c.hush(); must(cut.contains(out.size()) && c.cries(6001) == 0, "sair cala");
         for (int n : new int[] {29, 30}) {
             Rules.Note[] l = new Rules.Note[40];
             for (int i = 0; i < l.length; i++) l[i] = new Rules.Note(1000 + i * 500, 0, 0, 1 << i % 4);

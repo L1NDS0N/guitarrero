@@ -122,7 +122,7 @@ final class DeviceSound implements Sound {
 
     @Override public synchronized void fx(String name, float rate, float vol) {
         long t = SystemClock.elapsedRealtime();
-        if (name.equals("miss")) cries.miss(t, rate);
+        if (name.equals("miss")) cries.miss(t, rate, vol > 0);
         else if (name.equals("snap")) cries.snap(t);
         else pool.play(fx.get(name), vol, vol, 1, 0, rate);
     }

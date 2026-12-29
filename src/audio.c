@@ -224,7 +224,7 @@ void sfx_miss(void) {
 	int pitch = sfx_pitch[SFX_MISS] * (3350 + (int) (rnd() % 1800)) >> 12;
 	int pan   = rnd() % 0x1800;
 	static int other;                          // os dois gritos se revezam
-	voice(V_MISS + miss_voice, (other ^= 1) ? SFX_MISS : SFX_MISS2, pitch, 0x3600 - pan, 0x1e00 + pan);
+	voice(V_MISS + miss_voice, (other ^= 1) ? SFX_MISS : SFX_MISS2, pitch, (0x3600 - pan) * 4 / 5, (0x1e00 + pan) * 4 / 5);
 	off_timer[miss_voice] = 50 + rnd() % 25;
 	miss_voice = (miss_voice + 1) & 3;
 	miss_gap = 20;
@@ -236,7 +236,7 @@ void sfx_snap(void) {
 }
 
 void sfx_boo(void) {
-	voice(V_BOO, SFX_MISS2, sfx_pitch[SFX_MISS2], 0x3000, 0x3000);
+	voice(V_BOO, SFX_MISS2, sfx_pitch[SFX_MISS2], 0x2666, 0x2666);
 }
 
 void sfx_play(int id) {

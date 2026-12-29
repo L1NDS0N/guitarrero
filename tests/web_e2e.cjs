@@ -2093,10 +2093,10 @@ const cases = {
     await p.keyboard.press('Escape');
     await p.locator('[data-in=pausa] .abrir-opcoes').click();
     await shot(p, 'opcoes');
-    for (const name of ['Barra de notas', 'Acordes', 'Cor do acorde', 'Cordas vibrando', 'Som aberto no fogo azul']) await flip(p, name);
+    for (const name of ['Barra de notas', 'Acordes', 'Cor do acorde', 'Cordas vibrando', 'Som aberto no fogo azul', 'Gritos no erro']) await flip(p, name);
     await p.keyboard.press('Escape');                       // fecha as opções, não a pausa
     assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'pausa');
-    const kept = await p.evaluate(() => JSON.parse(localStorage.guitarrero)); assert.deepStrictEqual([kept.bar, kept.chords, kept.tint, kept.strings, kept.wide], [false, false, false, false, false]);
+    const kept = await p.evaluate(() => JSON.parse(localStorage.guitarrero)); assert.deepStrictEqual([kept.bar, kept.chords, kept.tint, kept.strings, kept.wide, kept.cry], [false, false, false, false, false, false]);
     await p.click('#voltar'); await p.waitForTimeout(1200);
     await shot(p, 'acordes-desligados');
     let wood, got, sp;                                      // o Star Power pode começar entre uma leitura e outra
@@ -2575,13 +2575,13 @@ const cases = {
     return [p, `Opus: ${(got.opus.play * 100).toFixed(1)}% e ${(got.opus.blue * 100).toFixed(1)}%, desvio de ${got.opus.lag.toFixed(2)} ms, ${Math.round(got.opus.size / 1000)} KB em 8 s; ADPCM: ${(got.adpcm.play * 100).toFixed(1)}% e ${(got.adpcm.blue * 100).toFixed(1)}%; no teto não estoura`];
   },
   async 'sons do erro'() {                                  // a corda só soa quando arrebenta, um grito não corta o outro, o quarto espera, e a pausa cala tudo
-    const p = await open('?auto', { before: p => p.addInitScript(() => {
-      window.shots = []; const go = AudioBufferSourceNode.prototype.start, end = AudioBufferSourceNode.prototype.stop;
-      AudioBufferSourceNode.prototype.start = function (...a) { const s = { len: +this.buffer.duration.toFixed(2), t: this.context.currentTime, on: true }; this.shot = s; shots.push(s); this.addEventListener('ended', () => { s.on = false; s.end = this.context.currentTime; }); return go.apply(this, a); };
+    const p = await open('?auto', { before: p => p.addInitScript(sizes => {
+      window.shots = []; const read = BaseAudioContext.prototype.decodeAudioData; BaseAudioContext.prototype.decodeAudioData = function (b, ...a) { const n = sizes[b.byteLength]; return read.call(this, b, ...a).then(x => (x.of = n, x)); }; const go = AudioBufferSourceNode.prototype.start, end = AudioBufferSourceNode.prototype.stop;
+      AudioBufferSourceNode.prototype.start = function (...a) { const s = { of: this.buffer.of, on: true }; this.shot = s; shots.push(s); this.addEventListener('ended', () => { s.on = false; }); return go.apply(this, a); };
       AudioBufferSourceNode.prototype.stop = function (...a) { if (this.shot) this.shot.cut = true; return end.apply(this, a); };
-    }) });
+    }, Object.fromEntries(['miss', 'miss2', 'snap', 'wrong'].map(n => [fs.statSync(path.join(ROOT, `web/assets/${n}.mp3`)).size, n]))) });
     await begin(p, 'Coco do Lobisomem', 'Expert', 4);
-    const kinds = () => p.evaluate(() => ({ snap: shots.filter(s => s.len > 0.55 && s.len < 0.75).length, wrong: shots.filter(s => s.len < 0.4).length, cry: shots.filter(s => s.len > 1 && s.len < 1.6), t: guitarrero.play.combo }));
+    const kinds = () => p.evaluate(() => ({ snap: shots.filter(s => s.of === 'snap').length, wrong: shots.filter(s => s.of === 'wrong').length, cry: shots.filter(s => /^miss/.test(s.of)), t: guitarrero.play.combo }));
     await p.waitForFunction(() => guitarrero.play.combo >= 5 && (guitarrero.play.auto = false, true));       // sequência pequena: grito e nota errada, sem corda
     await p.waitForFunction(() => guitarrero.play.combo === 0 && guitarrero.play.misses);
     let k = await kinds(); assert(k.snap === 0 && k.wrong > 0 && k.cry.length > 0, JSON.stringify(k));
@@ -2591,14 +2591,15 @@ const cases = {
     await p.waitForFunction(() => guitarrero.play.combo === 0); k = await kinds(); assert.strictEqual(k.snap, 1, 'a corda, no mesmo quadro');
     const got = await p.evaluate(async () => {               // e com a hora marcada: dois erros com 500 ms entre eles, depois mais
       guitarrero.play.auto = true; await new Promise(r => setTimeout(r, 2500)); shots.length = 0;
-      const snd = await import('/js/sound.js'), wait = ms => new Promise(r => setTimeout(r, ms)), cries = () => shots.filter(s => s.len > 1 && s.len < 1.6), out = {};
+      const snd = await import('/js/sound.js'), wait = ms => new Promise(r => setTimeout(r, ms)), cries = () => shots.filter(s => /^miss/.test(s.of)), out = {};
       snd.miss(); snd.miss(); out.gap = cries().length; await wait(500); snd.miss(); await wait(60); out.two = cries().filter(s => s.on).length;
       await wait(2200); out.whole = cries().every(s => !s.on && !s.cut);
       for (let i = 0; i < 4; i++) { snd.miss(); await wait(460); out.most = Math.max(out.most ?? 0, cries().filter(s => s.on).length); }
+      await wait(1800); shots.length = 0; snd.shout(false); snd.miss(); out.mute = [shots.length, cries().length]; snd.shout(true);
       out.sum = snd.CRIES.reduce((a, v) => a + v, 0);
       return out;
     });
-    assert.deepStrictEqual([got.gap, got.two, got.whole, got.most <= 3, got.sum <= 1], [1, 2, true, true, true], JSON.stringify(got));
+    assert.deepStrictEqual([got.gap, got.two, got.whole, got.most <= 3, got.sum <= 1, got.mute], [1, 2, true, true, true, [1, 0]], JSON.stringify(got));
     await p.evaluate(async () => { const snd = await import('/js/sound.js'); await new Promise(r => setTimeout(r, 500)); snd.miss(); snd.snap(); });
     await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa');
     await p.waitForFunction(() => shots.every(s => !s.on), null, { timeout: 700 });

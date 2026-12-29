@@ -39,8 +39,10 @@ export function done(all) { goNode = shot(all ? 'cem' : 'fim', 1, 0.55); }
 
 // O "IUUUH!" muda de tom a cada erro. Um não corta o outro: soam até o fim, por cima, no máximo três, e os volumes somados não passam de 1.
 // Embaixo de cada um vai a nota errada, seca e curta. Sair, pausar ou recomeçar cala tudo (stop)
-export const CRIES = [0.45, 0.3, 0.25], GAP = 0.45;
-let cries = [], errs = [];
+export const CRIES = [0.36, 0.24, 0.2], GAP = 0.45;
+let cries = [], errs = [], loud = true;
+/** Com os gritos ou só com a nota errada (Opções). */
+export function shout(on) { loud = on; }
 function err(name, rate, vol) {
   const e = shot(name, rate, vol);
   if (!e) return null;
@@ -52,7 +54,7 @@ export function miss() {
   if (ctx.currentTime - lastMiss < GAP) return;
   lastMiss = ctx.currentTime;
   err('wrong', 0.94 + Math.random() * 0.12, 0.3);
-  if (cries.length >= CRIES.length) return;
+  if (!loud || cries.length >= CRIES.length) return;
   const e = err((other = !other) ? 'miss' : 'miss2', 0.9 + Math.random() * 0.28, CRIES[cries.length]);
   if (e) cries.push(e);
 }

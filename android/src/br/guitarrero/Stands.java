@@ -228,7 +228,7 @@ final class Stands {
             private boolean live() { return i == eye && r.plays[i] != null && now - r.plays[i].now < FRESH; }      // nem da outra pessoa, nem de antes de eu chegar
             public void hit() { if (live()) g.snd.duck(false); }
             public void snap() { if (live()) g.snd.fx("snap", 1, 0.7f); }
-            public void miss() { if (live()) { g.snd.duck(true); g.snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, 1); } }
+            public void miss() { if (live()) g.missed(); }
             public void star() { if (live()) g.star(); }
             public void say(String s) { if (live()) g.say(s); }
             public void phrase(String kind) { if (live()) g.phrase(kind); }

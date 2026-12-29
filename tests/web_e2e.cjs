@@ -2819,7 +2819,8 @@ const cases = {
     const now = await kept();
     assert.deepStrictEqual([now.chart.parts, now.chart.novo, now.chart.chords, now.chart.beats], [{ bass }, first.chart.novo, first.chart.chords, first.chart.beats]);
     assert.notDeepStrictEqual(now.chart.notes, first.chart.notes);
-    assert.deepStrictEqual([now.song.rev, now.song.hand, now.song.back, await best()], [(first.song.rev ?? 0) + 1, true, true, [low]], 'o recorde do baixo é de outras notas');
+    assert.deepStrictEqual([now.song.rev, now.song.hand, now.song.back, await best()], [(first.song.rev ?? 0) + 1, true, true, [`${song}/1/5/2`, low]], 'o recorde das notas de antes fica com elas, e o do baixo é de outras notas');
+    assert(!(await best()).some(k => k.startsWith(`${song}~${now.song.rev}/`)), 'as notas editadas começam sem recorde');
     assert.deepStrictEqual(now.parts, first.parts, 'editar a guitarra não mexe no baixo');
     // Outra janela trocou as notas: nada é pisado sem perguntar
     await p.keyboard.press('Home'); await p.keyboard.press('5');

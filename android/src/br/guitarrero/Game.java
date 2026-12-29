@@ -1784,11 +1784,13 @@ final class Game implements Rules.Events {
         }
     }
 
-    float card(float w, float h, String title) {
+    float card(float w, float h, String title) { return card(w, h, title, w - 36); }
+    /** room: a largura do título, menor quando há um X no canto. */
+    float card(float w, float h, String title, float room) {
         float y = (Art.H - h) / 2;
         a.paper((vw - w) / 2, y, w, h);
-        String[] t = a.wrap(title, 25, w - 36);
-        float size = a.shrink(t, t.length > 1 ? 19 : 25, w - 36);
+        String[] t = a.wrap(title, 25, room);
+        float size = a.shrink(t, t.length > 1 ? 19 : 25, room);
         for (int i = 0; i < t.length; i++) a.text(t[i], vw / 2, y + (t.length > 1 ? 23 + i * 20 : 32), size, Art.RED, 0, true, false);
         return y;
     }

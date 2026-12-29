@@ -80,14 +80,14 @@ final class Parts {
                 g.button((on ? "Sim: " : "Não: ") + Studio.PART_NAME[i], x + i % 2 * (half + 8), y + 64 + i / 2 * 48, half, 42, on, false, () -> flip(k));
             }
             g.redo.text(want.isEmpty() ? "Marque pelo menos um." : "Vale para todas as músicas que você trouxer. Outro instrumento se acrescenta depois, em cada música, e a voz para cantar vem sempre junto.", x, y + 176, in, 14, Art.INK);
-            g.button("Cancelar", x, y + 242, half, 40, false, false, this::back);
-            g.button(n > 0 ? "Escutar" : "Guardar", x + half + 8, y + 242, half, 40, true, true, this::go);
+            g.button("Cancelar", x, y + 240, half, 42, false, false, this::back);
+            g.button(n > 0 ? "Escutar" : "Guardar", x + half + 8, y + 240, half, 42, true, true, this::go);
             return;
         }
         final Studio.Item s = of;
         final Library.Song h = house;
-        float y = g.card(w, 300, s != null ? s.title : h.title);
-        g.a.text("Toque no instrumento que você quer tocar", g.width() / 2, y + 62, 14, Art.INK, 0, false, false);
+        float y = g.card(w, 300, s != null ? s.title : h.title, w - 130);
+        g.a.text("Toque no instrumento que você quer tocar", g.width() / 2, y + 53, 13, Art.INK, 0, false, false);
         final List<String> all = new ArrayList<>();
         if (s != null && s.part.equals("voz")) all.add("velha");       // notas de voz de versão antiga, em uso
         for (String k : Studio.MAPS) if (s != null || h.parts.containsKey(k)) all.add(k);
@@ -98,28 +98,28 @@ final class Parts {
         if (g.canto != null && sung != null && (mute || g.canto.can(sung))) all.add("voz");
         for (int i = 0; i < all.size(); i++) {
             final String k = all.get(i);
-            final float bx = x + i % 2 * (half + 8), by = y + 76 + i / 2 * 42;
-            if (k.equals("velha")) { g.button("Voz (notas antigas)", bx, by, half, 36, true, false, () -> { }); continue; }
-            if (k.equals("voz")) { if (mute) faint("Cantar: quase não há voz", bx, by, half); else g.button("Cantar", bx, by, half, 36, false, false, () -> { shut(); g.song = sung; g.canto.open(); }); continue; }
+            final float bx = x + i % 2 * (half + 8), by = y + 66 + i / 2 * 46;
+            if (k.equals("velha")) { g.button("Voz (notas antigas)", bx, by, half, 42, true, false, () -> { }); continue; }
+            if (k.equals("voz")) { if (mute) faint("Cantar: quase não há voz", bx, by, half); else g.button("Cantar", bx, by, half, 42, false, false, () -> { shut(); g.song = sung; g.canto.open(); }); continue; }
             final boolean has = s == null || s.has(k), on = s == null ? h.playing().equals(k) : k.equals(s.part);
             if (!has && s.quiet.contains(k)) { faint(Studio.name(k) + ": quase não toca", bx, by, half); continue; }
             final Queue.Step run = has ? null : g.queue.of(s.id, k);
             int[] notes = !has ? null : s == null ? h.parts.get(k) : on ? s.notes : s.others.get(k).notes;
             String t = has ? Studio.name(k) + ": " + notes[3] + " no Expert" : run != null ? Studio.name(k) + (run.state == Queue.RUN ? ": " + Math.round(run.done * 100) + "%" : ": na fila") : "Fazer " + Studio.name(k).toLowerCase();
-            g.button(t, bx, by, half, 36, on || k.equals(ask), false, () -> { if (run != null) { shut(); g.look(); } else if (!has) { ask = k; said = ""; } else if (!on) take(k); });
+            g.button(t, bx, by, half, 42, on || k.equals(ask), false, () -> { if (run != null) { shut(); g.look(); } else if (!has) { ask = k; said = ""; } else if (!on) take(k); });
         }
+        g.button("X", x + in - 34, y + 13, 42, 42, false, false, this::shut);
         if (ask != null && s != null) {
             final String k = ask;
             boolean fast = !s.split.isEmpty() && (!k.equals("teclado") || s.split.contains(k));
-            g.redo.text("Fazer as notas de " + Studio.name(k).toLowerCase() + "? " + (fast ? "O jogo já separou esta música, então é rápido." : "O jogo escuta a música inteira outra vez, e isso demora alguns minutos.") + " Dá para jogar enquanto isso.", x, y + 208, in, 13, Art.RED);
-            g.button("Agora não", x, y + 246, half, 40, false, false, () -> ask = null);
-            g.button("Fazer", x + half + 8, y + 246, half, 40, true, false, () -> make(s, k));
+            g.redo.text("Fazer as notas de " + Studio.name(k).toLowerCase() + "? " + (fast ? "O jogo já separou esta música, então é rápido." : "O jogo escuta a música inteira outra vez, e isso demora alguns minutos.") + " Dá para jogar enquanto isso.", x, y + 204, in, 13, Art.RED);
+            g.button("Agora não", x, y + 241, half, 42, false, false, () -> ask = null);
+            g.button("Fazer", x + half + 8, y + 241, half, 42, true, false, () -> make(s, k));
             return;
         }
         String[] l = g.a.wrap(said, 13, in);
         for (int i = 0; i < Math.min(2, l.length); i++) g.a.text(l[i], g.width() / 2, y + 212 + i * 16, 13, Art.RED, 0, false, false);
-        if (s != null) g.button("Ver a fila", x, y + 242, half, 40, false, false, () -> { shut(); g.look(); });
-        g.button("Fechar", s != null ? x + half + 8 : x + in / 2 - 70, y + 242, s != null ? half : 140, 40, true, false, this::shut);
+        if (s != null) g.button("Ver a fila", x, y + 241, half, 42, false, false, () -> { shut(); g.look(); });
     }
-    private void faint(String t, float x, float y, float w) { g.a.rect(x, y, w, 36, 0x1e14376e); g.a.text(g.a.fit(t, 14, w - 12), x + w / 2, y + 18, 14, 0xa02a1510, 0, false, false); }
+    private void faint(String t, float x, float y, float w) { g.a.rect(x, y, w, 42, 0x1e14376e); g.a.text(g.a.fit(t, 14, w - 12), x + w / 2, y + 21, 14, 0xa02a1510, 0, false, false); }
 }

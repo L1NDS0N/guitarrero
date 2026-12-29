@@ -50,7 +50,7 @@ export function choose(box, now, first) {
     hint.setAttribute('role', 'status');
     go.type = 'submit'; no.type = 'button'; no.onclick = () => end(null);
     form.onsubmit = e => { e.preventDefault(); end(picked()); };
-    bar.append(go, no); form.append(set, hint, bar);
+    bar.append(no, go); form.append(set, hint, bar);
     box.replaceChildren(form); box.hidden = false;
     form.scrollIntoView?.({ block: 'nearest' });
     go.focus();
@@ -110,10 +110,12 @@ export class Parts {
     const k = this.#ask;
     if (k && this.state(s, k) === 'falta') {
       say.textContent = `Fazer as notas de ${PARTS[k].toLowerCase()}? ${s.kept && (k !== 'teclado' || s.lifts?.includes('teclado')) ? 'O jogo já separou esta música, então é rápido.' : 'O jogo escuta a música inteira outra vez, e isso demora alguns minutos.'} Dá para jogar enquanto isso.`;
-      bar.append(button('Fazer', 'fazer', () => { this.#ask = null; this.make(s, k); }, true), button('Agora não', 'nao', () => { this.#ask = null; this.draw(); }));
-    } else bar.append(button('Fechar', 'fechar', () => this.box.close()));
-    this.box.replaceChildren(title, el('p', s.title), list, say, bar);
-    (k && bar.firstChild.dataset.k === 'fazer' ? bar.firstChild : [...this.box.querySelectorAll('button')].find(b => b.dataset.k === at && !b.disabled) ?? (at === null ? null : bar.firstChild))?.focus();
+      bar.append(button('Agora não', 'nao', () => { this.#ask = null; this.draw(); }), button('Fazer', 'fazer', () => { this.#ask = null; this.make(s, k); }, true));
+    }
+    const shut = button('✕', 'fechar', () => this.box.close());
+    shut.setAttribute('aria-label', 'Fechar'); shut.className = 'fecha';
+    this.box.replaceChildren(title, shut, el('p', s.title), list, say, bar);
+    (bar.lastChild ?? [...this.box.querySelectorAll('button')].find(b => b.dataset.k === at && !b.disabled) ?? (at === null ? null : shut))?.focus();
   }
 
   /** A linha da música, no Estúdio: qual instrumento se toca, e os outros atrás de um botão. */

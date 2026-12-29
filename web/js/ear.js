@@ -8,6 +8,7 @@ import { CIFRA, cifra, keep, pitches } from './cifra.js';
 import { changes, frames, harmony } from './harmony.js';
 import { moves } from './moves.js';
 import { SPAN, STEP, TONES, heard, levels, line, solos, tones, turns, twins } from './riff.js';
+import { MAKER, STEPS as LADDER, dress, pick } from './cura.js';
 
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, STEPS = [3];
 for (let k = 3; k < 400; STEPS.push(k)) k = Math.min(400, Math.max(k + 1, Math.round(k * 1.09)));
@@ -144,7 +145,7 @@ function trace(T, n, ms, high = true) {
   return { T, beats, when, high: top, solo: solos(T, top, when.map(t => Math.round(t * FPS / 2000))) };
 }
 /** Notas do Expert de um instrumento, ou null se ele quase não toca: { q, len, tall, solo, both (é acorde), p (a casa de origem, a mesma em todas as repetições) }. */
-function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm, band) {
+function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm, band, maker) {
   const part = PARTS[key], s = stems[key], others = Object.keys(stems).filter(k => k !== key).map(k => stems[k]), n = s.n, vol = smooth(s.all, 5), slots = beats * 4, frame = q => Math.min(n - 1, Math.round(timeAt(ms, q) * FPS / 1000));
   // Provas de cada semicolcheia: o ataque e, no solo, a altura que muda
   const proof = new Float64Array(slots).fill(NONE), at = new Int32Array(slots), force = new Float64Array(slots);
@@ -173,8 +174,9 @@ function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm, band) {
     last = q;
   }
   const wide = key === 'guitarra' && band ? fill({ on, rate, root, mean, ms, slots, frame, vol, s, T, led }, band) : null;
+  const cured = maker === MAKER && band ? pick({ on, rate, root, times, led, mean, ms, slots, frame, vol, loud: s.loud, wall: wide?.wall }, band) : null;      // o segundo gerador (#159) escolhe por cima das mesmas provas
   const fresh = root.map((r, b) => b).filter(b => root[b] === b);
-  for (const r of fresh) plan[r] = [0, 1, 2, 3].filter(k => on[r * 4 + k]).map(k => ({ k, proof: rate[r * 4 + k], force: mean(force, r * 4 + k), extra: wide?.extra[r * 4 + k] || 0, beat: wide?.beat(r * 4 + k) ?? 0, thick: !!wide?.wall[r * 4 + k], look: new Float32Array(TONES), seen: new Map(), lens: [] }));
+  for (const r of fresh) plan[r] = [0, 1, 2, 3].filter(k => on[r * 4 + k]).map(k => ({ k, proof: rate[r * 4 + k], force: mean(force, r * 4 + k), extra: wide?.extra[r * 4 + k] || 0, blow: cured?.blow[r * 4 + k] ?? 0, beat: wide?.beat(r * 4 + k) ?? 0, thick: !!wide?.wall[r * 4 + k], look: new Float32Array(TONES), seen: new Map(), lens: [] }));
   root.forEach((r, b) => { for (const p of plan[r]) notes.push({ q: (b * 4 + p.k) * STEP, p, solo: led[r] }); });
   if (notes.length < 8) return null;
   // Altura e duração, também por todas as vezes
@@ -198,6 +200,7 @@ function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm, band) {
     x.len = p.sure < HUM ? 0 : Math.min(p.lens[p.lens.length >> 1], (notes[i + 1]?.q ?? Infinity) - x.q - RES / 8);
     x.both = !x.solo && key !== 'baixo' && (x.q % (RES / 2) === 0 || timeAt(ms, x.q) - timeAt(ms, x.q - STEP) > 150) && (p.chord && (x.len >= RES || p.force > strong) || p.beat > (p.chord ? STAB : p.thick ? SLAM : Infinity));      // na parede de som não se ouve a quinta, mas é acorde
   });
+  if (cured) dress(notes, ms, cured, key);
   if (key === 'guitarra') notes.moves = moves(notes, pcm, fft, { root, times, when, ms, sense, vol, at: q => at[q / STEP] || frame(q) });
   return notes;
 }
@@ -457,9 +460,10 @@ const ready = ({ peaks: { guitarra: g }, deeps: { baixo: b } }) => ({ found: { n
  * was: os acordes guardados desta música, { chords, mended, beats, cifra }: o que a pessoa corrigiu neles passa para os novos.
  * held: as batidas já achadas nesta música, em ms do som: instrumento somado depois segue as mesmas dos outros.
  * A voz não vira notas para os dedos (#165): pedida, traz só o que é da música, com as listas de notas vazias.
+ * by: { instrumento: MAKER } (cura.js) pede as notas dele ao segundo gerador, que não faz bateria; sem isso, vale o de sempre.
  * Devolve { instrumento: notas no formato de shared/README.md, ou null se ele quase não toca }. Erro com .code 'muda'.
  */
-export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, got = null, held = null) {
+export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, got = null, held = null, by = {}) {
   const parts = (k, v) => (got ? whole(got.bands[k]) : bands(v)), tall = (k, v) => { const p = got?.tones[k]; return p ? { n: p.reduce((n, x) => n + x.n, 0), all: glue(p.map(x => x.all)) } : tones(v, fft); };
   const pcm = { ...stems, guitarra: stems.teclado ? stems.guitarra.map((x, i) => x + stems.teclado[i]) : stems.guitarra }, heard = {}, keys = ['voz', 'bateria', 'baixo', 'guitarra', ...want.includes('teclado') && stems.teclado ? ['teclado'] : []];
   keys.forEach((k, i) => { heard[k] = parts(k, k === 'teclado' ? stems.teclado : pcm[k]); step(0.3 * (i + 1) / keys.length); });
@@ -472,9 +476,9 @@ export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, 
   want.forEach((k, i) => {
     if (force(k === 'teclado' ? stems.teclado : pcm[k]) < HUSH * full) { sets[k] = null; return; }
     const alone = k === 'teclado' ? { ...heard, guitarra: parts('so', stems.guitarra) } : Object.fromEntries(Object.entries(heard).filter(([o]) => o !== 'teclado'));
-    sets[k] = k === 'bateria' ? drumsOf(heard.bateria, ms) : k === 'voz' ? [[], [], [], []] : expertOf(k, alone, ms, k === 'guitarra' ? guide : trace(tall(k, k === 'teclado' ? stems.teclado : pcm[k]), alone[k].n, ms, k !== 'baixo'), pcm[k], lift);
+    sets[k] = k === 'bateria' ? drumsOf(heard.bateria, ms) : k === 'voz' ? [[], [], [], []] : expertOf(k, alone, ms, k === 'guitarra' ? guide : trace(tall(k, k === 'teclado' ? stems.teclado : pcm[k]), alone[k].n, ms, k !== 'baixo'), pcm[k], lift, by?.[k]);
     if (sets[k]?.moves) hands[k] = sets[k].moves;
-    if (sets[k] && k !== 'voz') sets[k] = Array.isArray(sets[k][0]) ? [...easier(sets[k], ms), sets[k]] : levels(sets[k], ms);
+    if (sets[k] && k !== 'voz') sets[k] = Array.isArray(sets[k][0]) ? [...easier(sets[k], ms), sets[k]] : levels(sets[k], ms, by?.[k] === MAKER ? LADDER : undefined);
     step(0.6 + 0.3 * (i + 1) / want.length);
   });
   const last = Math.max(0, ...Object.values(sets).map(s => (s ? s[3].reduce((n, [t, len]) => Math.max(n, t + len), 0) : 0))), end = Math.max(RES * 8, last || (ms.length - 9) * RES), beats = [];

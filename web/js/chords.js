@@ -1,7 +1,13 @@
 // Acordes da música: [ms, nome]. Cada nota tem sempre a mesma cor; maior é claro, menor é escuro. O nome aparece junto.
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, FADE = 180;
 
-export function chordColor(name) {                          // -> [r, g, b]
+const colors = new Map();
+export function chordColor(name) {                          // -> [r, g, b], feita uma vez por acorde; quem recebe não a muda
+  let v = colors.get(name);
+  if (!v) colors.set(name, v = mix(name));
+  return v;
+}
+function mix(name) {
   const m = /^([A-G])([#b]?)(.*)$/.exec(name);
   if (!m) return [226, 140, 70];
   const h = (PC[m[1]] + (m[2] === '#' ? 1 : m[2] ? 11 : 0)) % 12 / 12, minor = /^m/.test(m[3]), dim = m[3] === 'dim';

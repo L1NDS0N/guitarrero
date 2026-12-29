@@ -1,7 +1,7 @@
 // Web Audio: a música é o relógio da partida; os efeitos ficam prontos na memória.
-import { BLUE, PLAY, peak, room, soft, unpack } from './lift.js';
+import { ALONE, BLUE, GONE, PLAY, REST, peak, room, soft, unpack } from './lift.js';
 
-let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, other = false, open = null, isOpen = false;
+let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, other = false, open = null, isOpen = false, missed = false;
 let lift = null;                                            // a faixa do instrumento, somada por cima da música: { buf, lag, bus, gain, node }
 
 export async function wake() {
@@ -49,8 +49,16 @@ function err(name, rate, vol) {
   errs.push(e); e.s.onended = () => { errs = errs.filter(x => x !== e); cries = cries.filter(x => x !== e); };
   return e;
 }
+// No erro some o instrumento de quem joga, e a banda baixa pouco; no próximo acerto ele volta na hora, ao volume que tinha
+function drop(on) {
+  if (on === missed) return;
+  missed = on;
+  duck.gain.setTargetAtTime(on ? lift ? REST : ALONE : 1, ctx.currentTime, 0.01);
+  lift?.gain.gain.setTargetAtTime(part(), ctx.currentTime, 0.01);
+}
+const part = () => (missed ? GONE : isOpen ? BLUE : PLAY);
 export function miss() {
-  duck.gain.setTargetAtTime(0.18, ctx.currentTime, 0.01);
+  drop(true);
   if (ctx.currentTime - lastMiss < GAP) return;
   lastMiss = ctx.currentTime;
   err('wrong', 0.94 + Math.random() * 0.12, 0.3);
@@ -61,7 +69,7 @@ export function miss() {
 /** Corda arrebentando, junto do desenho (strings.js). */
 export function snap() { err('snap', 1, 0.7); }
 function hush() { for (const e of errs) { e.g.gain.setTargetAtTime(0, ctx.currentTime, 0.015); e.s.stop(ctx.currentTime + 0.1); } errs = []; cries = []; lastMiss = 0; }
-export const unduck = () => duck.gain.setTargetAtTime(1, ctx.currentTime, 0.01);
+export const unduck = () => drop(false);
 
 // No modo azul a música se abre: por cima do som original, que segue inteiro e no tempo, entram os lados mais largos e uma
 // cauda difusa. A cauda é ruído que some aos poucos, diferente em cada ouvido, e por isso espalha sem repetir.
@@ -91,7 +99,7 @@ function opener() {
 export function wide(on) {
   if (!ctx || on === isOpen) return;
   isOpen = on;
-  lift?.gain.gain.setTargetAtTime(on ? BLUE : PLAY, ctx.currentTime, on ? 0.12 : 0.3);
+  if (!missed) lift?.gain.gain.setTargetAtTime(part(), ctx.currentTime, on ? 0.12 : 0.3);
   if (on) {
     open ??= opener();
     clearTimeout(open.off);
@@ -152,7 +160,7 @@ export function start(at = 0, delay = 0, speed = 1) {           // delay em ms: 
   node.playbackRate.value = rate = speed;
   node.connect(lift?.bus ?? duck);
   duck.gain.cancelScheduledValues(0);
-  duck.gain.value = 1;
+  duck.gain.value = 1; missed = false;
   startAt = ctx.currentTime + Math.max(0.08, delay / 1000);
   offset = at;
   const when = startAt + Math.max(0, silence - at) / 1000 / rate, from = Math.max(0, at - silence) / 1000;

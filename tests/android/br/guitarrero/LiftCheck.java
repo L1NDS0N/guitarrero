@@ -20,6 +20,7 @@ final class LiftCheck {
     static void rules(File script) throws Exception {
         JSONObject o = new JSONObject(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
         must(Math.abs(o.getDouble("play") - Lift.PLAY) < 1e-6 && Math.abs(o.getDouble("blue") - Lift.BLUE) < 1e-6, "quanto o instrumento sobe é diferente do da web");
+        must(Math.abs(o.getDouble("gone") - Lift.GONE) < 1e-6 && Math.abs(o.getDouble("rest") - Lift.REST) < 1e-6 && Math.abs(o.getDouble("alone") - Lift.ALONE) < 1e-6, "o que baixa no erro é diferente do da web");
         JSONArray l = o.getJSONArray("soft"), r = o.getJSONArray("room"), f = o.getJSONArray("fit");
         for (int i = 0; i < l.length(); i++) must(Math.abs(Lift.soft((float) l.getJSONArray(i).getDouble(0)) - l.getJSONArray(i).getDouble(1)) < 1e-6, "teto " + l.get(i));
         for (int i = 0; i < r.length(); i++) must(Math.abs(Lift.room(r.getJSONArray(i).getDouble(0), r.getJSONArray(i).getDouble(1)) - r.getJSONArray(i).getDouble(2)) < 1e-6, "volume " + r.get(i));
@@ -54,7 +55,7 @@ final class LiftCheck {
         w.setDaemon(true); w.start();
         return t;
     }
-    /** Lê quadros de b e devolve o maior erro contra a soma certa; gain: quanto da faixa se espera, ou -1 enquanto muda. */
+    /** Lê quadros de b e devolve o maior erro contra a soma certa; gain: quanto da faixa se espera, -1 enquanto muda, ou -2 no erro, quando ela é subtraída. */
     private static double worst(Blend b, double[] at, double seconds, double gain, double stemEnd, float room) throws InterruptedException {
         java.util.Random rnd = new java.util.Random(4);
         double bad = 0;
@@ -65,8 +66,8 @@ final class LiftCheck {
             must(got >= 0, "acabou antes da hora, em " + at[0]);
             if (got == 0) { Thread.sleep(1); continue; }
             for (int i = 0; i < got; i++) for (int c = 0; c < 2; c++) {
-                double t = at[0] + i / 44100.0, want = room * (mixAt(t, c) + gain * (t + LAG < stemEnd - 0.001 ? stemAt(t) : 0));
-                if (gain >= 0 && Math.abs(t + LAG - stemEnd) > 0.002) bad = Math.max(bad, Math.abs(out[i * 2 + c] / 32767.0 - want));
+                double t = at[0] + i / 44100.0, want = room * (mixAt(t, c) + (gain == -2 ? Lift.GONE : gain) * (t + LAG < stemEnd - 0.001 ? stemAt(t) : 0));
+                if (gain != -1 && Math.abs(t + LAG - stemEnd) > 0.002) bad = Math.max(bad, Math.abs(out[i * 2 + c] / 32767.0 - want));
             }
             at[0] += got / 44100.0; todo -= got;
         }
@@ -83,6 +84,12 @@ final class LiftCheck {
         b.blue(true); worst(b, at, 1.2, -1, 18, 0.95f);
         e = worst(b, at, 1.5, Lift.BLUE, 18, 0.95f);
         must(e < 0.0015, "no fogo azul: erro de " + e);
+        b.missed(true); worst(b, at, 0.15, -1, 18, 0.95f);
+        e = worst(b, at, 0.5, -2, 18, 0.95f);
+        must(e < 0.0015, "no erro, o instrumento some da gravação: erro de " + e);
+        b.missed(false); worst(b, at, 0.15, -1, 18, 0.95f);
+        e = worst(b, at, 0.3, Lift.BLUE, 18, 0.95f);
+        must(e < 0.0015, "no acerto, volta ao volume do fogo azul: erro de " + e);
         b.blue(false);
         must(b.seek(at[0] -= 1.3), "voltar de uma pausa"); at[0] = Math.round(at[0] * 44100) / 44100.0;
         e = worst(b, at, 13, Lift.PLAY, 18, 0.95f);
@@ -105,7 +112,7 @@ final class LiftCheck {
         b = new Blend(loud, top, new Lift(null, 0, Lift.room(1, 1)));
         b.blue(true); b.seek(0);
         must(b.read(full, 4000) == 4000 && full[7000] > 32000, "gravação no teto: " + full[7000]);
-        System.out.println("  ok   instrumento mais alto: encaixe igual ao da web, 25% e 60% na amostra certa, volta da pausa, nada estoura");
+        System.out.println("  ok   instrumento mais alto: encaixe igual ao da web, 25% e 60% na amostra certa, sumiço no erro, volta da pausa, nada estoura");
     }
 
     /** O que o Estúdio guarda: a faixa entra junto com as notas, por instrumento, e nunca custa a música nem os recordes. */

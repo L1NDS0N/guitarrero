@@ -2539,18 +2539,27 @@ const cases = {
       const wav = d => { const b = new DataView(new ArrayBuffer(44 + d.length * 2)), t = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); t(0, 'RIFF'); b.setUint32(4, 36 + d.length * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, RATE, true); b.setUint32(28, RATE * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, 'data'); b.setUint32(40, d.length * 2, true); d.forEach((v, i) => b.setInt16(44 + i * 2, Math.round(v * 32767), true)); return new Blob([b]); };
       const Real = window.AudioContext;
       // sound.js numa saída de mentira, que guarda o que tocaria: mudo, para sobrar só a faixa
-      async function render(own, mix, from) {
+      async function render(own, mix, from, slip = false) {
         let made;
         window.AudioContext = class extends OfflineAudioContext { constructor() { super(2, 44100 * 7, 44100); made = this; } get state() { return 'running'; } };
         const snd = await import(`/js/sound.js?${++turn}`);
         await snd.wake(); window.AudioContext = Real;
         await snd.loadFile(wav(mix), 0, own);
         snd.start(from);
-        made.suspend(3.5).then(() => { snd.wide(true); OfflineAudioContext.prototype.resume.call(made); });
+        const later = (t, f) => made.suspend(t).then(() => { f(); OfflineAudioContext.prototype.resume.call(made); });
+        later(3.5, () => snd.wide(true));
+        if (slip) { snd.shout(false); later(1, snd.miss); later(2.5, snd.unduck); later(4.5, snd.miss); later(6, snd.unduck); }
         return (await made.startRendering()).getChannelData(0);
       }
       // quanto da faixa há na saída entre a e b segundos, e o quanto a saída inteira se afasta dela
       const share = (y, a, b, from) => { let xy = 0, xx = 0; for (let i = Math.round(a * 44100); i < b * 44100; i++) { const t = (i / 44100 - 0.08 + from / 1000) * RATE, k = Math.floor(t), x = stem[k] + (stem[k + 1] - stem[k]) * (t - k); xy += x * y[i]; xx += x * x; } return xy / xx; };
+      // quanto há do instrumento e quanto do resto, cada um por si
+      const both = (y, a, b) => {
+        let ss = 0, oo = 0, so = 0, sy = 0, oy = 0;
+        for (let i = Math.round(a * 44100); i < b * 44100; i++) { const t = (i / 44100 - 0.08) * RATE, k = Math.floor(t), f = t - k, s = stem[k] + (stem[k + 1] - stem[k]) * f, o = (other[k] + (other[k + 1] - other[k]) * f) * 0.6; ss += s * s; oo += o * o; so += s * o; sy += s * y[i]; oy += o * y[i]; }
+        const d = ss * oo - so * so;
+        return [(sy * oo - oy * so) / d / 0.6, (oy * ss - sy * so) / d / 0.6];
+      };
       const quiet = new Float32Array(stem.length), Enc = window.AudioEncoder;
       for (const how of ['opus', 'adpcm']) {
         if (how === 'adpcm') window.AudioEncoder = undefined;
@@ -2561,6 +2570,9 @@ const cases = {
       }
       const own = await L.keep(stem, song), low = song.map(v => v * 0.6), a = await render(null, low, 0), b = await render(own, low, 0);      // com a música junto, e folga para ela não descer: a de sempre, mais a faixa
       out.sum = share(b.map((v, i) => v - a[i]), 0.3, 3.4, 0);
+      // as medidas do erro fogem do começo da nota errada, que soa por cima
+      const slip = await render(await L.keep(stem.map(v => v * 0.6), low), low, 0, true), alone = await render(null, low, 0, true);
+      out.miss = { before: both(slip, 0.3, 0.95), gone: both(slip, 1.6, 2.45), back: both(slip, 2.6, 3.4), blueGone: both(slip, 5.1, 5.95), blue: both(slip, 6.1, 6.9), alone: both(alone, 1.1, 2.45) };
       const loud = song.map(v => Math.max(-1, Math.min(1, v * 6))), c = await render({ ...own, lag: own.lag }, loud, 0);
       out.top = c.subarray(0, 44100 * 3).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
       out.wrong = await L.keep(other, stem);
@@ -2569,6 +2581,10 @@ const cases = {
     }), near = (a, b, e) => Math.abs(a - b) < e, said = JSON.stringify(got);
     assert(got.opus.type === 'audio/ogg' && got.adpcm.type === 'audio/x-adpcm' && got.opus.size < 60000, said);
     for (const k of ['opus', 'adpcm']) assert(near(got[k].play, 0.25, 0.012) && near(got[k].late, 0.25, 0.012) && near(got[k].blue, 0.6, 0.012), `${k}: ${said}`);
+    const { before, gone, back, blueGone, blue, alone } = got.miss;       // [instrumento, resto da música], 1 é o volume da gravação
+    assert(near(before[1], 1, 0.03) && near(back[1], 1, 0.03) && near(before[0], 1.25, 0.03) && near(back[0], 1.25, 0.03) && near(blue[0], 1.6, 0.03), `o instrumento não voltou: ${said}`);
+    for (const g of [gone, blueGone]) assert(near(g[1], 0.7, 0.03) && Math.abs(g[0]) < 0.05, `no erro: ${said}`);
+    assert(near(alone[0], 0.45, 0.02) && near(alone[1], 0.45, 0.02), `no erro, sem a faixa: ${said}`);
     assert(near(got.sum, 0.25, 0.012) && got.top > 0.9 && got.top <= 1.0001 && got.wrong === null && got.bad, said);
     return [p, `Opus: ${(got.opus.play * 100).toFixed(1)}% e ${(got.opus.blue * 100).toFixed(1)}%, desvio de ${got.opus.lag.toFixed(2)} ms, ${Math.round(got.opus.size / 1000)} KB em 8 s; ADPCM: ${(got.adpcm.play * 100).toFixed(1)}% e ${(got.adpcm.blue * 100).toFixed(1)}%; no teto não estoura`];
   },

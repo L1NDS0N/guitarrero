@@ -115,9 +115,10 @@ final class DeviceSound implements Sound {
     @Override public synchronized void duck(boolean on) {
         if (none() || (on == ducked && playing)) return;
         ducked = on;
+        if (mix != null) mix.missed(on);
         volume();
     }
-    private void volume() { float v = (ducked ? 0.2f : 1) * under; if (mix != null) mix.volume(v); else mp.setVolume(v, v); }
+    private void volume() { float v = (!ducked ? 1 : mix != null ? Lift.REST : Lift.ALONE) * under; if (mix != null) mix.volume(v); else mp.setVolume(v, v); }
     @Override public synchronized void lower(boolean on) { under = on ? 0.45f : 1; if (!none()) volume(); }
 
     @Override public synchronized void fx(String name, float rate, float vol) {

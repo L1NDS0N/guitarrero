@@ -44,19 +44,23 @@ final class Blend {
     private final double lag;
     private final float room;
     private float lift = Lift.PLAY;
-    private volatile float goal = Lift.PLAY;
+    private volatile boolean blue, missed;
+    private boolean quick;                                  // o erro e a volta dele, na hora; o fogo azul, aos poucos
     private long at;
 
     Blend(Tape mix, Tape stem, Lift l) { this.mix = mix; this.stem = stem; lag = l.lag; room = l.room; }
 
     /** O fogo azul acendeu ou apagou. */
-    void blue(boolean on) { goal = on ? Lift.BLUE : Lift.PLAY; }
+    void blue(boolean on) { blue = on; }
+    /** No erro o instrumento some; no próximo acerto, volta ao volume que tinha. */
+    void missed(boolean on) { missed = on; }
+    private float goal() { return missed ? Lift.GONE : blue ? Lift.BLUE : Lift.PLAY; }
     private long there(long frame) { return (long) Math.floor((frame / (double) mix.rate + lag) * stem.rate); }
     /** false: já passou, e só abrindo os arquivos de novo. */
     synchronized boolean seek(double seconds) {
         long to = Math.round(seconds * mix.rate);
         if (!mix.holds(to) || !stem.holds(there(to) - 1)) return false;
-        at = to; lift = goal;
+        at = to; lift = goal();
         mix.move(to); stem.move(there(to) - 1);
         return true;
     }
@@ -69,7 +73,9 @@ final class Blend {
         double step = stem.rate / (double) mix.rate, p = (at / (double) mix.rate + lag) * stem.rate;
         if (!alone) n = (int) Math.min(n, Math.floor((has - 3 - p) / step));
         if (n <= 0) return 0;
-        float ease = 1f / (mix.rate * (goal > lift ? 0.12f : 0.3f));
+        float goal = goal();
+        quick = missed || quick && Math.abs(goal - lift) > 0.002f;
+        float ease = 1f / (mix.rate * (quick ? 0.01f : goal > lift ? 0.12f : 0.3f));
         for (int i = 0; i < n; i++) {
             double q = p + i * step;
             long k = (long) Math.floor(q);

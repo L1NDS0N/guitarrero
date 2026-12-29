@@ -103,11 +103,13 @@ servico() { adb shell dumpsys activity services $P | tr -d '\r' | grep -E 'isFor
 # A conversão inteira com o jogo fora da tela (#123): o serviço segura o processo, a notificação mostra o andamento e o aviso conta o fim
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es estudio na-gruta-do-rei-da-montanha >/dev/null; ini=$SECONDS
 if [ "$sdk" -ge 33 ]; then sleep 6; foto permissao; aperta permission_allow_button && ok "avisar: a permissão é pedida ao começar" || no "a permissão de avisar não foi pedida"; sleep 1; fi
+# Aparelho rápido converte em menos de um segundo: o estado é anotado sem parar desde antes de sair da tela, e não uma vez só, talvez tarde
+sombra=$(mktemp); adb shell "for i in \$(seq 300); do dumpsys activity services $P; dumpsys power; sleep 0.05; done" >"$sombra" 2>/dev/null & vigia=$!
 adb shell input keyevent HOME
-espera '^FORA fila' 15; [ "$sdk" -lt 33 ] || sleep 2; s=$(servico)
+espera '^FORA fila' 15; sleep 2; kill $vigia 2>/dev/null; wait $vigia 2>/dev/null; s=$(tr -d '\r' <"$sombra" | grep -aE 'isForeground=true' | tail -1)
 [ -n "$s" ] && ok "fora da tela: serviço em primeiro plano" || { no "fora da tela: sem serviço"; adb shell dumpsys activity services $P | head -40; adb logcat -d -v time | grep -aE 'segundo plano|ForegroundService|ActivityManager.*guitarrero' | tail; }
 [ "$sdk" -lt 34 ] || { echo "$s" | grep -qE 'types=(0x)?0*1\b' && ok "tipo do serviço declarado" || no "tipo do serviço: $s"; }
-adb shell dumpsys power | grep -a 'guitarrero:trabalho' >/dev/null && ok "fora da tela: o processador fica acordado" || no "fora da tela: o processador pode dormir"
+grep -a 'guitarrero:trabalho' "$sombra" >/dev/null && ok "fora da tela: o processador fica acordado" || no "fora da tela: o processador pode dormir"
 adb logcat -d -v time -s Guitarrero:V | grep -aE 'FORA|AVISO|ESTUDIO|segundo plano' | cut -c7-160 | sed 's/^/       /'
 painel expand-notifications; foto notificacao; painel collapse
 if espera '^ESTUDIO ' $limite; then

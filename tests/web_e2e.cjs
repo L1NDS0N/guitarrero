@@ -2,6 +2,7 @@
 // Versão web no Chromium: node tests/web_e2e.cjs [pasta das fotos]
 // CASO=letra roda só esse caso. Com --android, só as salas entre a web e o aplicativo (rode antes tests/android_test.sh)
 const { chromium } = require('playwright');
+const { split } = require('./web_partes.cjs');
 const mine = new (require('node:async_hooks').AsyncLocalStorage)();        // janelas abertas por cada caso
 const assert = require('node:assert');
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
@@ -94,6 +95,7 @@ async function begin(p, title, diff, lanes, speed = '1.0x') {
 }
 const part = (id, x) => { const raw = fs.readFileSync(path.join(SONGS, `songs/${id}.mp3`)); return raw.subarray(0, Math.floor(raw.length * x)); };      // só o começo: converte mais depressa
 const at = (p, ms) => p.waitForFunction(t => guitarrero.now() > t, ms, { timeout: 70000 });
+const sung = async (p, ms) => (await p.waitForFunction(t => guitarrero.now() > t && [guitarrero.lyric], ms, { timeout: 70000 })).jsonValue().then(l => l[0]);      // o verso, lido no mesmo instante em que a hora chega
 /** Cada texto dentro da largura e inteiro, e nada por cima de nada: o que a foto mostraria. */
 const tidy = (p, root) => p.evaluate(root => {
   const top = document.querySelector(root), bad = [], box = e => e.getBoundingClientRect(), who = e => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : e.className ? `.${e.className}` : ''} "${e.textContent.trim().slice(0, 24)}"`, r = box(top);
@@ -2189,10 +2191,8 @@ const cases = {
       return r.fulfill(/api.search/.test(r.request().url()) ? { headers: head, json: [{ ...hit, artistName: 'Outra' }, hit] } : { status: 404, headers: head, json: {} });
     }) });
     await begin(p, 'Frevo do Saci', 'Expert', 5);
-    await at(p, 3400);
-    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Olha o saci na cerca');
-    await at(p, 5400);
-    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Um verso comprido, com mais de');
+    assert.strictEqual(await sung(p, 3400), 'Olha o saci na cerca');
+    assert.strictEqual(await sung(p, 5400), 'Um verso comprido, com mais de');
     await shot(p, 'letra-lrclib');
     assert.strictEqual(asked.length, 2, asked.join());
     await p.keyboard.press('Escape');
@@ -2203,12 +2203,10 @@ const cases = {
     await p.unroute('https://lrclib.net/**');
     await p.route('https://lrclib.net/**', r => { asked.push('de novo'); return r.abort(); });
     await begin(p, 'Frevo do Saci', 'Expert', 5);
-    await at(p, 3400);
-    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Olha o saci na cerca');
+    assert.strictEqual(await sung(p, 3400), 'Olha o saci na cerca');
     await p.keyboard.press('Escape'); await p.locator('[data-in=pausa] .sair').click();
     await begin(p, 'Coco do Lobisomem', 'Expert', 5);
-    await at(p, 9500);
-    assert.strictEqual(await p.evaluate(() => guitarrero.lyric), 'Vó fechou a janelinha e o coco não parou');
+    assert.strictEqual(await sung(p, 9500), 'Vó fechou a janelinha e o coco não parou');
     await shot(p, 'letra');
     assert.strictEqual(asked.length, 2, 'buscou letra que já tinha');
     return [p, 'busca, guarda, desliga na pausa e usa a que vem com a música'];
@@ -3638,25 +3636,33 @@ const online = {
   },
 };
 
+// PARTE=2/4 roda um quarto dos casos, para o CI dividi-los em máquinas (tests/web_partes.cjs). 'contas' são os roteiros sem navegador, logo abaixo
+const SOLO = ['menu', 'perfis gráficos', 'filtros de voz', 'mao'];      // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
+const all = ['contas', ...Object.keys(cases)], slice = process.env.PARTE && !ANDROID ? split(all, SOLO, process.env.PARTE) : null, spent = {};
+const chosen = n => (slice ? slice.includes(n) : !process.env.CASO || n === process.env.CASO);
+
 (async () => {
   let bad = 0;
+  const began = Date.now(), sums = !process.env.CASO && !ANDROID && chosen('contas');
   try { console.log(`  ok   dados: ${data()}`); } catch (e) { bad++; console.log(`  FALHOU dados: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'mao') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'hands_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU leitura da mão: ${e.message}`); }
-  if (!process.env.CASO || ['mao', 'libras'].includes(process.env.CASO)) try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'libras_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU sinais de Libras: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'cifra_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
-  if (!process.env.CASO || process.env.CASO === 'mais alto') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lift_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU instrumento mais alto: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'band_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU fila da separação: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'dupla') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'duo_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU músicos da sala: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'folk_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU cena do quintal: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'câmera do quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lens_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU câmera do quintal: ${e.message}`); }
-  if (!process.env.CASO || process.env.CASO === 'espaço e limpeza') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'clean_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU limpeza: ${e.message}`); }
+  if (sums || process.env.CASO === 'mao') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'hands_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU leitura da mão: ${e.message}`); }
+  if (sums || ['mao', 'libras'].includes(process.env.CASO)) try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'libras_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU sinais de Libras: ${e.message}`); }
+  if (sums || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'ear_test.mjs')])); process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'cifra_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU ouvido: ${e.message}`); }      // só conta, sem navegador: antes de tudo, para não atrasar o relógio de ninguém
+  if (sums || process.env.CASO === 'mais alto') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lift_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU instrumento mais alto: ${e.message}`); }
+  if (sums || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'band_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU fila da separação: ${e.message}`); }
+  if (sums || process.env.CASO === 'dupla') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'duo_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU músicos da sala: ${e.message}`); }
+  if (sums || process.env.CASO === 'quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'folk_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU cena do quintal: ${e.message}`); }
+  if (sums || process.env.CASO === 'câmera do quintal') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lens_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU câmera do quintal: ${e.message}`); }
+  if (sums || process.env.CASO === 'espaço e limpeza') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'clean_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU limpeza: ${e.message}`); }
+  if (sums) spent.contas = (Date.now() - began) / 1000;
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}/`;
   const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
   const { Finder } = await import('../server/memes.js'), { site } = await import('./memes_test.mjs'), fake = l => site(l.map(t => [`/media/sounds/${t.toLowerCase().replace(/ /g, '-')}.mp3`, t]));      // o MyInstants, imitado
   srv = await start({ port: 0, db: await openDb('file::memory:'), memes: new Finder({ get: async u => new Response(/name=/.test(u) ? fake(['Galo rouco', 'Galo doido na madrugada']) : fake(['Sanfona desafinada', 'Bode berrando', 'Porta rangendo no meio da noite escura do sertão', 'Trovão'])) }) });
   browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-  const list = Object.entries(ANDROID ? online : cases).filter(([n]) => !process.env.CASO || n === process.env.CASO), run = job => mine.run([], async ([name, f]) => {
+  const list = Object.entries(ANDROID ? online : cases).filter(([n]) => chosen(n)), run = job => mine.run([], async ([name, f]) => {
+    const from = Date.now();
     try {
       const [p, text] = await f();
       assert.deepStrictEqual(p.errors, [], `erros no console: ${p.errors.join(' | ').slice(0, 600)}`);
@@ -3665,10 +3671,11 @@ const online = {
       bad++; console.log(`  FALHOU ${name}, linha ${/web_e2e\.cjs:(\d+)/.exec(e.stack)?.[1]}: ${process.env.CASO ? e.stack : e.message}`);
       for (const c of mine.getStore()) for (const p of c.pages()) console.log('    parou em', await p.evaluate(() => `${window.guitarrero?.screen}: ${[...document.querySelectorAll('dialog[open]')].map(d => `#${d.id} ${d.innerText.replace(/\s+/g, ' ').slice(0, 300)}`).join(' | ')}`).catch(() => 'página fechada'), p.errors ?? '');
     }
+    spent[name] = (Date.now() - from) / 1000;
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos
   }, job);
   // Tempo real de música: em paralelo, mas só o que cabe na máquina sem atrasar o relógio das partidas
-  for (const solo of ['menu', 'perfis gráficos', 'filtros de voz', 'mao']) {           // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
+  for (const solo of SOLO) {
     const i = list.findIndex(([n]) => n === solo);
     if (i >= 0) await run(list.splice(i, 1)[0]);
   }
@@ -3677,6 +3684,7 @@ const online = {
   await browser.close();
   server.close();
   await srv.close();
+  if (slice) fs.writeFileSync(path.join(ROOT, 'build', `web-parte-${process.env.PARTE.replace('/', '-de-')}.json`), JSON.stringify({ all, spent, bad }));
   console.log(bad ? `WEB: ${bad} falhas` : `WEB OK (fotos em ${path.relative(ROOT, OUT)})`);
   process.exit(bad ? 1 : 0);
 })();

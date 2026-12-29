@@ -28,7 +28,9 @@ final class DeviceSound implements Sound {
     private boolean learned;
     private boolean open;                                   // a música está aberta
     private EnvironmentalReverb hall;
-    private int amb;
+    private int crickets, fire, near;                       // a noite do menu: os dois laços e o bicho da vez
+    private String beast = Math.random() < 0.5 ? "coruja" : "angola";
+    private final android.os.Handler night = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Cries cries = new Cries(new Cries.Out() {
         public int play(String name, float rate, float vol) { return pool.play(fx.get(name), vol, vol, 1, 0, rate); }
         public void stop(int id) { pool.stop(id); }
@@ -53,7 +55,7 @@ final class DeviceSound implements Sound {
         this.ctx = ctx;
         AudioAttributes game = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         pool = new SoundPool.Builder().setMaxStreams(12).setAudioAttributes(game).build();
-        for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem"})
+        for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem", "fogueira", "coruja", "angola"})
             try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
     }
 
@@ -78,7 +80,7 @@ final class DeviceSound implements Sound {
     }
 
     private void free() { playing = open = false; if (mp != null) mp.release(); if (mix != null) mix.release(); mp = null; mix = null; }
-    synchronized void release() { free(); if (hall != null) hall.release(); pool.release(); }
+    synchronized void release() { free(); night.removeCallbacksAndMessages(null); if (hall != null) hall.release(); pool.release(); }
 
     @Override public synchronized void start(int ms) { start(ms, 1); }
     @Override public synchronized void start(int ms, float speed) {
@@ -147,8 +149,22 @@ final class DeviceSound implements Sound {
         } catch (RuntimeException e) { hall = null; }
     }
 
+    /** A noite, só no menu: grilos quase imperceptíveis, fogueira, e de vez em quando um bicho, de um lado qualquer. Igual a web/js/sound.js. */
     @Override public synchronized void ambience(boolean on) {
-        if (on && amb == 0) amb = pool.play(fx.get("ambience"), 0.35f, 0.35f, 0, -1, 1);
-        else if (!on && amb != 0) { pool.stop(amb); amb = 0; }
+        if (!on) {
+            for (int id : new int[] {crickets, fire, near}) if (id != 0) pool.stop(id);
+            crickets = fire = near = 0; night.removeCallbacksAndMessages(null);
+            return;
+        }
+        boolean was = crickets != 0 || fire != 0;
+        if (crickets == 0) crickets = pool.play(fx.get("ambience"), 0.05f, 0.05f, 0, -1, 1);
+        if (fire == 0) fire = pool.play(fx.get("fogueira"), 0.3f, 0.3f, 0, -1, 1);
+        if (!was) { night.removeCallbacksAndMessages(null); night.postDelayed(this::call, 8000 + (long) (Math.random() * 12000)); }
+    }
+    private synchronized void call() {
+        float vol = beast.equals("coruja") ? 0.12f : 0.1f, side = (float) (Math.random() * 1.6 - 0.8);
+        near = pool.play(fx.get(beast), vol * Math.min(1, 1 - side), vol * Math.min(1, 1 + side), 0, 0, 0.95f + (float) Math.random() * 0.1f);
+        beast = beast.equals("coruja") ? "angola" : "coruja";
+        night.postDelayed(this::call, 20000 + (long) (Math.random() * 25000));
     }
 }

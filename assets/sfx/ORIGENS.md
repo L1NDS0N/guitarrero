@@ -8,4 +8,6 @@
 | `wrong.wav` | Nota errada: corda batendo nos trastes | Mistura de [`guitar-twang-muted-a`](https://freesound.org/s/340293/), de JoostDev, também meio tom abaixo, e [`Muted Guitar Strum`](https://freesound.org/s/353605/), de chiller345, as duas CC0 |
 | `snap.wav` | Corda arrebentando | [`Guitar String Breaking 3`](https://freesound.org/s/677234/), de mealticketalex, com um fundo de `guitar-twang-muted-a` e de [`Superstrat - strum up 3`](https://freesound.org/s/746271/), de Thisisnotmyname12354, as três CC0 |
 
+A fogueira do menu (`web/assets/fogueira.mp3`) sai de [Fireplace](https://soundbible.com/1543-Fireplace.html), de ezwa, em domínio público, por `tools/night_sfx.py`. A rasga-mortalha e a galinha-d'angola (`coruja.mp3` e `angola.mp3`) são sintetizadas ali.
+
 O que não está aqui é sintetizado por `tools/build_sfx.py`: a pancada do fim (`gameover`).

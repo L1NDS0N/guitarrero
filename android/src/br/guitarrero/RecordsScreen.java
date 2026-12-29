@@ -96,8 +96,22 @@ final class RecordsScreen {
     }
     void heard(JSONArray l) {
         if (at.isEmpty() || ++letters > Scores.LETTERS || !Scores.good(l, Scores.today())) return;
-        book.heard(l, name, pic, Scores.today());
+        String id = book.heard(l, name, pic, Scores.today());
         save();
+        if (id != null) passed(book.find(id));
+    }
+    /** Alguém da turma me passou numa música que ainda tenho: é notícia para depois (Notice). */
+    private void passed(Scores.Tune t) {
+        long mine = 0, top = 0;
+        for (Scores.Row r : t.mine) mine = Math.max(mine, r.score);
+        for (Scores.Row r : t.crew) if (r.name.equals(name)) top = Math.max(top, r.score);
+        for (Library.Song s : g.lib.songs) if (t.song.startsWith(s.map() + "/")) { g.bells.passed(name, s.title, top, mine); return; }
+    }
+    /** A melhor porcentagem da pessoa nesta música, assim; 0: não há marca. */
+    int pct(Library.Song s, int diff, int lanes) {
+        int top = 0;
+        for (Scores.Tune t : book.maps) if (t.song.equals(where(s, diff, lanes))) for (Scores.Row r : t.mine) top = Math.max(top, r.pct);
+        return top;
     }
     void load(JSONArray p, int you) {
         diffs = new int[p.length()]; seat = you;

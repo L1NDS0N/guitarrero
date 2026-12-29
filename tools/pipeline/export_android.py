@@ -77,8 +77,9 @@ def main(out):
     shutil.copy(SHARED / "catalog.json", a)
     for f in ("ps1.pak", "TEX.PAK"):                # o jogo do PS1 e a arte dele, para montar o disco (Burn.java)
         shutil.copy(WEB / "assets" / f, a)
-    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "quintal.json", "treino.json"):
+    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "quintal.json", "treino.json", "causo.json", "causo-bonecos.json"):
         shutil.copy(SHARED / f, a)
+    shutil.copy(WEB / "assets/causo/arquivos.json", a / "causo-arquivos.json")      # as cenas da história, o aplicativo baixa quando ela é aberta (Nets.java)
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web
     for f in ("rtc.js", "filters.js", "share.js"):
         shutil.copy(WEB / "js" / f, a / "voz")

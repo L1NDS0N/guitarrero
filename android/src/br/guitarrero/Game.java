@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, DRILLS, DRILL, PALS, PAPO }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, DRILLS, DRILL, PALS, PAPO, STORY, SCENE }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -51,6 +51,7 @@ final class Game implements Rules.Events {
         void browse(String url);
         default void begin(Job j) { }                               // um trabalho demorado começou: com o jogo fora da tela, ele continua e aparece numa notificação
         default void end(Job j, String title, String text) { }      // acabou, e o que avisar se a pessoa não estiver vendo; title null: ela mandou parar
+        default android.graphics.Bitmap story(String name, int small) throws IOException { return null; }      // um desenho da história, baixado se preciso; small: quantas vezes menor
         default android.graphics.Bitmap picture(File f, long at, int bytes) { return null; }      // a capa que está dentro do arquivo
     }
 
@@ -153,6 +154,7 @@ final class Game implements Rules.Events {
     /** Lugar de cada botão da tela de agora, para o teste conferir que cabem nela. */
     List<float[]> places() { List<float[]> l = new ArrayList<>(); for (Button b : buttons) l.add(new float[] {b.x, b.y, b.w, b.h}); return l; }
     final DrillScreen drills;                               // o treino dos gestos (#148)
+    final CausoScreen story;                                // cenas da carreira (#168)
     final Intro intro;                                      // a primeira vez, e as dicas
     final Tips tips;
     final CupScreen cups;                                   // torneios (null sem servidor)
@@ -237,6 +239,7 @@ final class Game implements Rules.Events {
         pals = wan == null ? null : new PalsScreen(this, a, wan);
         intro = new Intro(this, a, texts);
         try { drills = new DrillScreen(this, a, new JSONObject(Library.text(lib.files.asset("treino.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
+        try { story = new CausoScreen(this, a, new JSONObject(Library.text(lib.files.asset("causo.json"))), new JSONObject(Library.text(lib.files.asset("causo-bonecos.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         lobby = new Lobby(this, a); tips = new Tips(this, a, texts);
         if (host.load("intro", "").isEmpty()) { if (plays()) seen(); else intro.start(); }
         File vault = host.vault();
@@ -269,6 +272,7 @@ final class Game implements Rules.Events {
                 }
                 return all;
             }
+            public int story() { return story.step(); }
             public void apply(JSONObject pack) {
                 JSONObject all = pack.optJSONObject("best");
                 if (all != null) for (Library.Song s : lib.songs) if (shared(s)) for (String m : maps(s)) for (int d = 0; d < 4; d++) for (int n : Rules.LANES) {
@@ -279,6 +283,7 @@ final class Game implements Rules.Events {
                     String[] was = host.load(at, "0 0").split(" ");
                     if (b.optLong(0) > Long.parseLong(was[0]) || b.optInt(1) > Integer.parseInt(was[1])) host.save(at, Math.max(b.optLong(0), Long.parseLong(was[0])) + " " + Math.max(b.optInt(1), Integer.parseInt(was[1])));
                 }
+                if (pack.optJSONObject("car") != null) story.join(pack.optJSONObject("car").optInt("causo"));
                 person.join(pack.optJSONObject("got"));
                 settings();
                 talk.reload();
@@ -934,7 +939,9 @@ final class Game implements Rules.Events {
         if (rules.failed()) { snd.fx("gameover", 1, 0.9f); goAt = frameT + 1000; }   // depois da tranca: "taca o pau, doido!"
         clearInput();
         screen = Screen.END;
-        final JSONObject help = auto ? null : drills.advise(rules);
+        final int scene = rules.failed() || auto ? -1 : story.win();      // a música vencida abre a cena seguinte (#168)
+        if (scene >= 0) tips.ask("treino", story.T.optString("news"), story.name(scene), story.T.optString("watch"), story.T.optString("later"), () -> story.play(scene, () -> back(Screen.END)));
+        final JSONObject help = auto || scene >= 0 ? null : drills.advise(rules);
         if (help != null) tips.ask("treino", help.optString("stuck"), drills.T.optString("invite"), drills.T.optString("try"), drills.T.optString("later"), () -> drills.open(Screen.END, help.optString("id")));
         host.log("END " + song.id + " " + rules.hits + "/" + rules.notes.length + " misses " + rules.misses + " score " + rules.score);
     }
@@ -1094,6 +1101,7 @@ final class Game implements Rules.Events {
         if (screen == Screen.TRAIN) { drawTrain(t); return; }
         if (screen == Screen.WATCH) { buttons.clear(); moved = false; this.now = t; stands.frame(vw, t); uiInput(); return; }
         if (screen == Screen.DRILL) { drawDrill(t); return; }
+        if (screen == Screen.SCENE) { if (story.plain) yard.draw(t); buttons.clear(); moved = false; this.now = t; story.frame(t); uiInput(); return; }
         if (cloud != null) { cloud.busy = set() || screen == Screen.LOADING || screen == Screen.PAUSE; cloud.tick(t, ended); ended = false; }
         if (screen == Screen.EDITOR) { buttons.clear(); moved = false; this.now = t; editor.draw(vw); uiInput(); return; }      // cobre a tela toda: o quintal descansa
         yard.beat = t / 520.0; yard.mult = 3; yard.starOn = yard.scared = yard.solo = yard.sing = yard.lead = false; yard.menu = true;
@@ -1114,6 +1122,7 @@ final class Game implements Rules.Events {
         vw = real - tips.room(real, sheet);                 // a folha chega para o lado, e a dica não cobre nada
         if (screen == Screen.INTRO) intro.draw(vw);
         else if (screen == Screen.DRILLS) drills.draw(vw);
+        else if (screen == Screen.STORY) story.draw(vw);
         else if (screen == Screen.MENU) drawMenu();
         else if (screen == Screen.SONGS) drawSongs();
         else if (screen == Screen.OPTIONS) panel.draw(vw);
@@ -1159,6 +1168,7 @@ final class Game implements Rules.Events {
         float w = 444, h = 400;
         switch (screen) {
             case MENU: case SONGS: w = 352; h = 440; break;
+            case STORY: w = 352; h = 560; break;
             case INTRO: w = 400; break;
             case DRILLS: h = DrillScreen.UP_H + 14; break;
             case OPTIONS: w = 372; h = OptionsScreen.UP_H; break;
@@ -1193,7 +1203,7 @@ final class Game implements Rules.Events {
         if (usePad && screen == Screen.MENU && !key.isEmpty()) tips.offer("controle");
         if (screen == Screen.MENU && plugged != (plugged = midi.ports().size()) && plugged > 0) tips.offer("midi");
         for (Key k : key) {
-            if (screen == Screen.EDITOR && editor.key(k) || screen == Screen.OPTIONS && panel.key(k) || folk.key(k)) continue;
+            if (screen == Screen.EDITOR && editor.key(k) || screen == Screen.OPTIONS && panel.key(k) || folk.key(k) || story.key(k)) continue;
             if (k == Key.BACK) { back(); return; }
             if (k == Key.START && screen == Screen.PAUSE) { resume(); return; }
             if (k == Key.OK || k == Key.START) { if (focus >= 0 && focus < buttons.size()) buttons.get(focus).go.run(); return; }
@@ -1211,6 +1221,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.PAPO) papos.back();
         else if (screen == Screen.INTRO) intro.skip();
         else if (screen == Screen.DRILLS) drills.back();
+        else if (screen == Screen.STORY || screen == Screen.SCENE) story.back();
         else if (screen == Screen.MENU) host.quit();
         else if (screen == Screen.PAUSE) resume();
         else if (screen == Screen.STUDIO && redo.of != null) redo.of = null;
@@ -1276,6 +1287,8 @@ final class Game implements Rules.Events {
         buttons.add(b);
         return usePad && focus == buttons.size() - 1;
     }
+    /** O que faz o último lugar posto. */
+    void act(Runnable go) { buttons.get(buttons.size() - 1).go = go; }
     /** Lugar que só responde ao dedo: quem anda pelo controle é a própria tela. */
     void spot(float x, float y, float w, float h, Runnable go) { zone(x, y, w, h); buttons.get(buttons.size() - 1).go = go; }
     long clock() { return now; }
@@ -1364,8 +1377,9 @@ final class Game implements Rules.Events {
         List<Object[]> feet = new ArrayList<>();            // em pé, os torneios e o quintal ficam no pé da tela
         feet.add(new Object[] {"Sobre", (Runnable) this::openAbout});
         if (tall()) { if (cups != null) feet.add(new Object[] {"Torneios", (Runnable) this::toCups}); feet.add(new Object[] {folk.name(), (Runnable) folk::open}); }
+        if (tall()) feet.add(new Object[] {story.T.optString("open"), (Runnable) () -> story.open(Screen.MENU)});
         if (!up.version.isEmpty()) feet.add(new Object[] {"Atualizar", (Runnable) this::openAbout});
-        if (!tall()) { if (cups != null) cups.badge(); folk.plate(cups == null ? 14 : 132); }
+        if (!tall()) { if (cups != null) cups.badge(); folk.plate(cups == null ? 14 : 132); story.plate(cups == null ? 122 : 240); }
         float fx = 0, share = (161 - 5 * (feet.size() - 1)) / 4f;
         for (int i = 0; i < feet.size(); i++) {
             boolean red = feet.get(i)[0].equals("Atualizar");

@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export LC_ALL=C.UTF-8
-B=build/android; OUT=dist/guitarrero.apk; MAX=4000000
+B=build/android; OUT=dist/guitarrero.apk; MAX=4000000; MIN=28        # Android 9: decisão do dono (#180)
 VERSION=${VERSION:-$(git describe --tags --always 2>/dev/null || echo dev)}
 rm -rf "$B/classes" "$B/dex" "$B/res" "$B/gen"; mkdir -p "$B"/{classes,stubs,dex,res/drawable-nodpi,gen} dist
 
@@ -36,10 +36,10 @@ M=$B/AndroidManifest.xml; cp android/AndroidManifest.xml "$M"
 api=$(basename "$(dirname "$JAR")" | sed -nE 's/^android-([0-9]+).*/\1/p')        # o tipo do serviço nasceu na API 29; sem ele, o Android 14 recusa o trabalho fora da tela
 [ "${api:-0}" -ge 29 ] || { sed -i 's/ android:foregroundServiceType="[^"]*"//' "$M"; echo "${GITHUB_ACTIONS:+::warning::}Plataforma ${api:-?}: APK sem o tipo do serviço, não serve para publicar"; }
 aapt2 link -o "$B/base.apk" -I "$JAR" --manifest "$M" --java "$B/gen" -A "$B/assets" -0 ogg \
-  --min-sdk-version 21 --target-sdk-version 34 --version-code $((a * 10000 + b * 100 + c)) --version-name "${VERSION#v}" "$B/res.zip"
+  --min-sdk-version $MIN --target-sdk-version 34 --version-code $((a * 10000 + b * 100 + c)) --version-name "${VERSION#v}" "$B/res.zip"
 javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR" -d "$B/stubs" $(find android/stubs -name "*.java")       # só para compilar: não vão no APK
 javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR:$B/stubs" -d "$B/classes" android/src/br/guitarrero/*.java "$B/gen/br/guitarrero/Cena.java"
-"${D8[@]}" --release --min-api 21 --lib "$JAR" --classpath "$B/stubs" --output "$B/dex" $(find "$B/classes" -name '*.class')
+"${D8[@]}" --release --min-api $MIN --lib "$JAR" --classpath "$B/stubs" --output "$B/dex" $(find "$B/classes" -name '*.class')
 (cd "$B/dex" && python3 -c "import zipfile; zipfile.ZipFile('../base.apk', 'a', zipfile.ZIP_DEFLATED).write('classes.dex')")
 zipalign -f -p 4 "$B/base.apk" "$B/aligned.apk"
 
@@ -50,9 +50,9 @@ else
   [ -f "$KEY" ] || keytool -genkeypair -keystore "$KEY" -storepass "$KEY_PASS" -alias guitarrero -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Guitarrero teste" 2>/dev/null
   echo "${GITHUB_ACTIONS:+::warning::}Assinado com chave de teste: para atualizar o app, vai ser preciso desinstalar antes"
 fi
-apksigner sign --ks "$KEY" --ks-pass env:KEY_PASS --min-sdk-version 21 --out "$OUT" "$B/aligned.apk"
+apksigner sign --ks "$KEY" --ks-pass env:KEY_PASS --min-sdk-version $MIN --out "$OUT" "$B/aligned.apk"
 rm -f "$OUT.idsig"
-apksigner verify --min-sdk-version 21 "$OUT"
+apksigner verify --min-sdk-version $MIN "$OUT"
 size=$(stat -c %s "$OUT")
 echo "$OUT: $size bytes, versão $VERSION"
 [ "$size" -lt $MAX ] || { echo "ERRO: passou de 4 MB"; exit 1; }

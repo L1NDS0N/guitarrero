@@ -1,8 +1,8 @@
 name: build
 
 on:
-  push:
-    branches: [main, 'claude/**']
+  push:                                                     # branch com PR já roda pelo PR; sem PR, à mão, em Run workflow
+    branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -22,7 +22,29 @@ permissions:
   contents: read
 
 jobs:
+  prova:                                                    # a main com os mesmos arquivos de um PR todo verde não repete os testes; à mão, roda sempre tudo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.ver.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        continue-on-error: true                             # sem resposta, roda tudo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}'); run=""
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then run=$(tools/ci_prova.sh "$tree"); fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ -n "$run" ]; then m="Testes já feitos com os mesmos arquivos ($tree): $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"; else m="Rodada completa ($tree)"; fi
+          echo "$m" | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: prova
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     outputs:
@@ -62,6 +84,7 @@ jobs:
         run: make disc disc-auto
 
       - name: Teste de ponta a ponta
+        if: needs.prova.outputs.run == ''
         run: tests/run_e2e.sh
 
       - name: Empacota
@@ -88,19 +111,28 @@ jobs:
             build/shots/*.log
           if-no-files-found: ignore
 
-  web:
+  web-parte:                                                # as músicas tocam em tempo real: os casos vão divididos entre máquinas (tests/web_partes.cjs)
+    needs: prova
+    if: needs.prova.outputs.run == ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 40                                     # as músicas tocam em tempo real: com cantar, gravar e a Feira, passa de 20 em máquina ocupada
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - uses: ./.github/actions/navegador
       - run: npm ci --prefix server
       - name: Servidor das salas e do ranking
+        if: matrix.parte == 1
         run: npm test --prefix server
       - name: Joga a versão web
+        env:
+          PARTE: ${{ matrix.parte }}/3
         run: node tests/web_e2e.cjs
       - name: Fotos reduzidas no log                      # quem revisa de um lugar sem acesso aos artefatos as vê aqui
         if: always()
@@ -114,13 +146,35 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fotos-web
+          name: fotos-web-${{ matrix.parte }}
           path: build/shots/web/*.png
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-parte-${{ matrix.parte }}
+          path: build/web-parte-*.json
+          if-no-files-found: error
 
-  android:
+  web:                                                      # só passa se todas passaram e cada caso rodou uma vez, em uma delas
+    needs: [prova, web-parte]
+    if: ${{ !cancelled() && needs.prova.outputs.run == '' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tests/web_partes_test.cjs && tests/ci_prova_test.sh
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: web-parte-*
+          path: partes
+          merge-multiple: true
+      - run: node tests/web_partes.cjs partes
+      - run: test "${{ needs.web-parte.result }}" = success
+
+  apk:                                                      # o que os emuladores testam e a versão publica
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -143,12 +197,46 @@ jobs:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: android/build_apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: dist/guitarrero.apk
+
+  android:
+    needs: prova
+    if: needs.prova.outputs.run == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && python3 -m pip install -q --break-system-packages pillow
+      - name: Classes e recursos do aplicativo
+        run: android/build_apk.sh
       - name: Regras, telas e dedos
         run: tests/android_test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-android
+          path: build/shots/android/*.png
+          if-no-files-found: ignore
+
+  sala:                                                     # a web e o aplicativo na mesma sala
+    needs: prova
+    if: needs.prova.outputs.run == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && python3 -m pip install -q --break-system-packages pillow
+      - name: Classes e recursos do aplicativo
+        run: android/build_apk.sh
+      - run: tests/android_test.sh compila
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium && npm ci --prefix server
+      - uses: ./.github/actions/navegador
+      - run: npm ci --prefix server
       - name: Web e Android na mesma sala
         run: node tests/web_e2e.cjs --android
       - name: Fotos da mão no log
@@ -160,24 +248,21 @@ jobs:
             python3 -c "import sys, base64, io; from PIL import Image; i = Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((800, 800)); b = io.BytesIO(); i.save(b, 'JPEG', quality=75); print(base64.encodebytes(b.getvalue()).decode())" "$f" || true
           done
       - uses: actions/upload-artifact@v4
-        with:
-          name: apk
-          path: dist/guitarrero.apk
-      - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fotos-android
-          path: build/shots/android/*.png
+          name: fotos-sala
+          path: build/shots/web/*.png
           if-no-files-found: ignore
 
   emulador:
-    needs: android
+    needs: [prova, apk]
+    if: needs.prova.outputs.run == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        api: [21, 34]
+        api: [28, 34]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -194,7 +279,7 @@ jobs:
           api-level: ${{ matrix.api }}
           arch: x86_64
           profile: pixel
-          sdcard-path-or-size: ${{ matrix.api == 21 && '256M' || '' }}      # sem cartão, o Android 5 do emulador não tem onde guardar o disco de PS1
+          ram-size: 3072M          # com menos de 2 GB o jogo nem tenta separar os instrumentos
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front emulated
           script: SHA=${{ github.event.pull_request.head.sha || github.sha }} tests/android_device.sh dist/guitarrero.apk build/shots/aparelho
       - name: Fotos reduzidas no log
@@ -212,9 +297,28 @@ jobs:
           path: build/shots/aparelho/*.png
           if-no-files-found: ignore
 
-  release:
-    needs: [build, web, android, emulador]
-    if: needs.build.outputs.release != '' && github.event_name != 'pull_request'
+  verde:                                                    # só chega aqui com todos os jobs passando, nenhum pulado: a prova que dispensa a main
+    needs: [prova, build, web, apk, android, sala, emulador]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}'); echo "$tree" > arvore.txt; echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verde-${{ steps.ver.outputs.tree }}
+          path: arvore.txt
+
+  release:                                                  # disco e APK são sempre montados aqui na main; os testes, ou passaram agora, ou no PR com os mesmos arquivos
+    needs: [prova, build, web, apk, android, sala, emulador]
+    if: >-
+      ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.outputs.release != ''
+      && needs.build.result == 'success' && needs.apk.result == 'success'
+      && (needs.prova.outputs.run != '' || (needs.web.result == 'success' && needs.android.result == 'success'
+      && needs.sala.result == 'success' && needs.emulador.result == 'success')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -227,6 +331,15 @@ jobs:
         with:
           name: apk
           path: apk
+      - name: Confere o disco e a assinatura
+        env:
+          TAG: ${{ needs.build.outputs.release }}
+          CERT: e689f6dcdb82b45322000bf85832650a7e407f92313fcba58b958a8e97c14155      # com outra chave, o aplicativo instalado recusa a versão nova
+        run: |
+          test -s "pkg/guitarrero-$TAG.chd" && test -s "pkg/guitarrero-$TAG-bin-cue.zip" && (cd pkg && sha256sum -c SHA256SUMS.txt)
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs apk/guitarrero.apk | grep "certificate SHA-256 digest: $CERT"
+          "$bt/aapt2" dump badging apk/guitarrero.apk | grep "versionName='${TAG#v}'"
       - name: Junta o APK
         env:
           TAG: ${{ needs.build.outputs.release }}

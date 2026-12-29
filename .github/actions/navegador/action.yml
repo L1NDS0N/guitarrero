@@ -1,0 +1,21 @@
+name: Navegador dos testes
+description: Playwright e o Chromium dele, guardados de uma rodada para outra. Uma instalação já parou 14 minutos; aqui cada tentativa tem limite
+runs:
+  using: composite
+  steps:
+    - id: ver
+      shell: bash
+      run: |
+        for i in 1 2 3; do timeout -k 10 120 npm install --no-save --no-package-lock playwright@1 && break; [ $i = 3 ] && exit 1; echo "::warning::Playwright: tentativa $i parou"; done
+        echo "ver=$(npx playwright --version | tr -dc '0-9.')" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: navegador-${{ runner.os }}-${{ steps.ver.outputs.ver }}
+    - shell: bash
+      run: |
+        for i in 1 2 3; do
+          timeout -k 10 180 npx playwright install --with-deps chromium && exit 0
+          echo "::warning::Chromium: tentativa $i parou"; sudo pkill apt-get || true; sudo dpkg --configure -a || true
+        done
+        exit 1

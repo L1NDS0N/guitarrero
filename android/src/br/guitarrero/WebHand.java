@@ -49,6 +49,12 @@ final class WebHand implements Hand.Wire {
         File[] old = new File(act.getNoBackupFilesDir(), "mao").listFiles();       // o leitor de antes da 0.44, 17 MB que não servem mais
         if (old != null) for (File f : old) if (f.getName().startsWith("motor.") || f.getName().startsWith("modelo.")) f.delete();
         web = new WebView(act) { @Override public boolean dispatchTouchEvent(MotionEvent e) { return how == Hand.FULL && super.dispatchTouchEvent(e); } };
+        if (WebEar.old(web)) {
+            Log.w(TAG, "ERRO mão: WebView velho");
+            android.widget.Toast.makeText(act, "Para tocar com gestos, atualize o Android System WebView na loja de aplicativos.", android.widget.Toast.LENGTH_LONG).show();
+            web.destroy(); web = null; hand.close();
+            return;
+        }
         web.setBackgroundColor(0xff0b0a18);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowFileAccess(false);

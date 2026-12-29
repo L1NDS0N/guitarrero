@@ -637,7 +637,8 @@ final class Game implements Rules.Events {
     /* ---------------------------------------------- fluxo */
 
     @Override public void hit() { snd.duck(false); }
-    @Override public void miss() { if (singing) return; snd.duck(true); snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, 0.6f); feel.miss(rules.now); }
+    @Override public void snap() { if (!singing) snd.fx("snap", 1, 0.7f); }
+    @Override public void miss() { if (singing) return; snd.duck(true); snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, 1); feel.miss(rules.now); }
     @Override public void star() { snd.fx("starpower", 1, 0.6f); snd.fx("go", 1, 0.8f); }
     @Override public void say(String s) { board.say(s, frameT); }
     @Override public void phrase(String kind) { say(words.pick(kind)); }

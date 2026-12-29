@@ -26,10 +26,13 @@ final class DeviceSound implements Sound {
     private int silence;
     private int late;                                       // ms entre mandar tocar e o som andar, medido a cada largada; negativo: já começa adiante
     private boolean learned;
-    private boolean other, open;                            // os dois gritos se revezam; a música está aberta
+    private boolean open;                                   // a música está aberta
     private EnvironmentalReverb hall;
-    private int amb, missStream;
-    private long missAt;
+    private int amb;
+    private final Cries cries = new Cries(new Cries.Out() {
+        public int play(String name, float rate, float vol) { return pool.play(fx.get(name), vol, vol, 1, 0, rate); }
+        public void stop(int id) { pool.stop(id); }
+    });
     final Clock clock = new Clock();
     private float rate = 1, set = 1;                          // velocidade da música; no relógio, o tempo do sistema anda por ela
     private long since;
@@ -49,8 +52,8 @@ final class DeviceSound implements Sound {
     DeviceSound(Context ctx) throws IOException {
         this.ctx = ctx;
         AudioAttributes game = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
-        pool = new SoundPool.Builder().setMaxStreams(6).setAudioAttributes(game).build();
-        for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "fim", "cem"})
+        pool = new SoundPool.Builder().setMaxStreams(12).setAudioAttributes(game).build();
+        for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem"})
             try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
     }
 
@@ -92,7 +95,7 @@ final class DeviceSound implements Sound {
         since = SystemClock.elapsedRealtime();
         clock.start(waiting ? ms : ms - late, since);
     }
-    @Override public synchronized void stop() { wide(false); if (playing && !waiting) { if (mix != null) mix.stop(); else if (mp != null) mp.pause(); } playing = false; }
+    @Override public synchronized void stop() { wide(false); cries.hush(); if (playing && !waiting) { if (mix != null) mix.stop(); else if (mp != null) mp.pause(); } playing = false; }
     @Override public synchronized boolean playing() { return playing; }
 
     @Override public synchronized double position() {
@@ -119,13 +122,9 @@ final class DeviceSound implements Sound {
 
     @Override public synchronized void fx(String name, float rate, float vol) {
         long t = SystemClock.elapsedRealtime();
-        if (name.equals("miss")) {                          // o "IUUUH!" não atropela o anterior
-            if (t - missAt < 450) return;
-            missAt = t;
-            pool.stop(missStream);
-        }
-        int s = pool.play(fx.get(name.equals("miss") && (other = !other) ? "miss2" : name), vol, vol, 1, 0, rate);
-        if (name.equals("miss")) missStream = s;
+        if (name.equals("miss")) cries.miss(t, rate);
+        else if (name.equals("snap")) cries.snap(t);
+        else pool.play(fx.get(name), vol, vol, 1, 0, rate);
     }
 
     /** A reverberação do aparelho entra por cima da música, que segue inteira e no tempo. Nem todo aparelho tem. */

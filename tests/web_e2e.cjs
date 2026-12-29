@@ -2574,6 +2574,36 @@ const cases = {
     assert(near(got.sum, 0.25, 0.012) && got.top > 0.9 && got.top <= 1.0001 && got.wrong === null && got.bad, said);
     return [p, `Opus: ${(got.opus.play * 100).toFixed(1)}% e ${(got.opus.blue * 100).toFixed(1)}%, desvio de ${got.opus.lag.toFixed(2)} ms, ${Math.round(got.opus.size / 1000)} KB em 8 s; ADPCM: ${(got.adpcm.play * 100).toFixed(1)}% e ${(got.adpcm.blue * 100).toFixed(1)}%; no teto não estoura`];
   },
+  async 'sons do erro'() {                                  // a corda só soa quando arrebenta, um grito não corta o outro, o quarto espera, e a pausa cala tudo
+    const p = await open('?auto', { before: p => p.addInitScript(() => {
+      window.shots = []; const go = AudioBufferSourceNode.prototype.start, end = AudioBufferSourceNode.prototype.stop;
+      AudioBufferSourceNode.prototype.start = function (...a) { const s = { len: +this.buffer.duration.toFixed(2), t: this.context.currentTime, on: true }; this.shot = s; shots.push(s); this.addEventListener('ended', () => { s.on = false; s.end = this.context.currentTime; }); return go.apply(this, a); };
+      AudioBufferSourceNode.prototype.stop = function (...a) { if (this.shot) this.shot.cut = true; return end.apply(this, a); };
+    }) });
+    await begin(p, 'Coco do Lobisomem', 'Expert', 4);
+    const kinds = () => p.evaluate(() => ({ snap: shots.filter(s => s.len > 0.55 && s.len < 0.75).length, wrong: shots.filter(s => s.len < 0.4).length, cry: shots.filter(s => s.len > 1 && s.len < 1.6), t: guitarrero.play.combo }));
+    await p.waitForFunction(() => guitarrero.play.combo >= 5 && (guitarrero.play.auto = false, true));       // sequência pequena: grito e nota errada, sem corda
+    await p.waitForFunction(() => guitarrero.play.combo === 0 && guitarrero.play.misses);
+    let k = await kinds(); assert(k.snap === 0 && k.wrong > 0 && k.cry.length > 0, JSON.stringify(k));
+    await p.evaluate(() => { guitarrero.play.auto = true; });
+    await p.waitForFunction(() => guitarrero.play.combo >= 30, null, { timeout: 60000 });
+    await p.evaluate(() => { shots.length = 0; guitarrero.play.auto = false; guitarrero.play.rock = 1000; });
+    await p.waitForFunction(() => guitarrero.play.combo === 0); k = await kinds(); assert.strictEqual(k.snap, 1, 'a corda, no mesmo quadro');
+    const got = await p.evaluate(async () => {               // e com a hora marcada: dois erros com 500 ms entre eles, depois mais
+      guitarrero.play.auto = true; await new Promise(r => setTimeout(r, 2500)); shots.length = 0;
+      const snd = await import('/js/sound.js'), wait = ms => new Promise(r => setTimeout(r, ms)), cries = () => shots.filter(s => s.len > 1 && s.len < 1.6), out = {};
+      snd.miss(); snd.miss(); out.gap = cries().length; await wait(500); snd.miss(); await wait(60); out.two = cries().filter(s => s.on).length;
+      await wait(2200); out.whole = cries().every(s => !s.on && !s.cut);
+      for (let i = 0; i < 4; i++) { snd.miss(); await wait(460); out.most = Math.max(out.most ?? 0, cries().filter(s => s.on).length); }
+      out.sum = snd.CRIES.reduce((a, v) => a + v, 0);
+      return out;
+    });
+    assert.deepStrictEqual([got.gap, got.two, got.whole, got.most <= 3, got.sum <= 1], [1, 2, true, true, true], JSON.stringify(got));
+    await p.evaluate(async () => { const snd = await import('/js/sound.js'); await new Promise(r => setTimeout(r, 500)); snd.miss(); snd.snap(); });
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa');
+    await p.waitForFunction(() => shots.every(s => !s.on), null, { timeout: 700 });
+    return [p, 'dois gritos juntos e inteiros, corda só com 30 seguidas, pausa cala'];
+  },
   async 'editor de notas'() {                               // música em branco, editada só com o dedo a 640x360, testada, salva, tocada e no disco de PS1
     const p = await open('?auto', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), ed = '#editor';
     const hit = name => p.locator(ed).getByRole('button', { name, exact: true }).tap(), box = name => p.locator('#editor-caixa').getByRole('button', { name }).tap();

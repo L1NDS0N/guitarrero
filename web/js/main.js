@@ -481,6 +481,7 @@ function restart(how = AGAIN) {
   play = new Play(sheet, diff, singing ? 2 : lanes, { auto: auto && !singing, kit, mode: match?.mode, late: signs ? LATE : undefined, touch: fingers, on: (ev, x) => {
     if (ev === 'miss') { if (!singing) { snd.miss(); feel.miss(play.now); } }
     else if (ev === 'hit') snd.unduck();
+    else if (ev === 'snap') { if (!singing) snd.snap(); }
     else if (ev === 'star') snd.star();
     else if (ev === 'msg') say(x, performance.now());
     else if (ev === 'phrase') say(phrase(x), performance.now());
@@ -1555,7 +1556,7 @@ function setupIntro() {
 /** O treino dos gestos, pelo menu, pela pausa ou pelo convite do resultado. A partida em pausa fica como está: a lição tem a dela. */
 function setupTreino(T) {
   treino = new Treino({
-    T, touch, input, motion, show, on: ev => { if (ev === 'miss') snd.miss(); else if (ev === 'star') snd.star(); }, buzz: (ms, force) => { if (opt.buzz) input.buzz(ms, force); }, calm: () => opt.calm,
+    T, touch, input, motion, show, on: ev => { if (ev === 'miss') snd.miss(); else if (ev === 'snap') snd.snap(); else if (ev === 'star') snd.star(); }, buzz: (ms, force) => { if (opt.buzz) input.buzz(ms, force); }, calm: () => opt.calm,
     lesson: l => {                                          // a esteira como a lição pede; depois, como estava
       motion.lend(!!l?.act);
       drawOptions();

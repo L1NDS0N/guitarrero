@@ -6,4 +6,4 @@
 | `ambience.wav` | Grilos do menu | Mistura de [`barrage_of_crickets_chirping`](http://www.freesound.org/people/ianjuby/sounds/134802/), de ianjuby, e [`Evening_crickets`](http://www.freesound.org/people/adneonlux/sounds/195707/), de adneonlux, as duas CC0 |
 | `starpower.wav` | Uivo e garrafa quebrando | Uivo de um lobo do parque Denali, do [National Park Service](https://www.nps.gov/subjects/sound/sounds-wolf.htm), obra do governo dos EUA, em domínio público; vidro de [`Breaking a glass bottle`](http://www.freesound.org/people/dasebr/sounds/212698/), de dasebr, CC0. A cauda aberta é nossa |
 
-O que não está aqui é sintetizado por `tools/build_sfx.py`.
+O que não está aqui é sintetizado por `tools/build_sfx.py`: a pancada do fim (`gameover`), a corda arrebentando (`snap`) e a nota errada (`wrong`).

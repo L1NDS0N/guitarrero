@@ -157,6 +157,8 @@ static int      off_timer[5], miss_voice, miss_gap;
 #define V_SP   6
 #define V_OVER 7
 #define V_GO   8
+#define V_SNAP 9
+#define V_WRONG 10
 
 /* Reverberação da própria SPU, no som do CD: o "salão" da tabela da Sony. Ocupa o fim da memória de som. */
 #define HALL_BYTES 0xade0
@@ -226,6 +228,11 @@ void sfx_miss(void) {
 	off_timer[miss_voice] = 50 + rnd() % 25;
 	miss_voice = (miss_voice + 1) & 3;
 	miss_gap = 20;
+	voice(V_WRONG, SFX_WRONG, sfx_pitch[SFX_WRONG], 0x2000, 0x2000);      // a nota errada, embaixo do grito
+}
+
+void sfx_snap(void) {
+	voice(V_SNAP, SFX_SNAP, sfx_pitch[SFX_SNAP], 0x3400, 0x3400);
 }
 
 void sfx_boo(void) {

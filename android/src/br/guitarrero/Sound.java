@@ -14,7 +14,7 @@ interface Sound {
     boolean playing();
     double position();
     void duck(boolean on);
-    void fx(String name, float rate, float vol);
+    void fx(String name, float rate, float vol);            // os do erro, miss e snap, têm volume próprio (Cries)
     void ambience(boolean on);
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
     void wide(boolean on);                                                  // a música se abre no modo azul, e o instrumento sobe mais

@@ -348,7 +348,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #regras { width: min(560px, calc(100vw - 24px)); } #regras[open] { display: grid; gap: 10px; } #regras ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; text-align: left; }
 #campeoes { width: min(460px, calc(100vw - 24px)); } #campeoes[open] { display: grid; gap: 10px; }
 #campeoes .opcoes button { flex: 1; min-height: 44px; } #campeoes p { margin: 0; } #campeoes p:empty { display: none; }
-@media (max-aspect-ratio: 1/1) { #canto:not([hidden]) { max-width: calc(100vw - 84px); } #canto button { padding: 2px 9px; } #abrir-vida { padding: 2px; border-radius: 50%; } #abrir-vida span { display: none; } }
+@media (max-aspect-ratio: 1/1) { #canto:not([hidden]) { max-width: calc(100vw - 84px); } #canto button { padding: 2px 9px; } #abrir-vida { padding: 0; min-height: 0; border-radius: 50%; } #abrir-vida span { display: none; } }
 
 #nuvem { width: min(560px, calc(100vw - 24px)); }
 #nuvem[open], #nuvem-fora:not([hidden]), #nuvem-dentro:not([hidden]) { display: grid; gap: 12px; }

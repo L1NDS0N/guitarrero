@@ -126,7 +126,6 @@ public final class Check {
         final Mic mic = ear; public Mic mic() { return mic; }
         boolean locked; Lan.Wifi wifi;                      // com ela, aparece a sala na Wi-Fi
         public Lan.Wifi wifi() { return wifi; }
-        volatile boolean offline;
         public Bitmap story(String name, int small) throws IOException { if (offline) throw new IOException("sem internet"); return new Bitmap(ImageIO.read(new File(assets, "../teste/causo/" + name + ".png"))); }
         void join() { wifi = new Lan.Wifi() { public String ip() { return "127.0.0.1"; } public void lock(boolean on) { locked = on; } }; }
         public InputStream asset(String n) throws IOException { return new FileInputStream(new File(assets, n)); }

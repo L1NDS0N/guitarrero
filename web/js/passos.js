@@ -78,6 +78,7 @@ export function cover(box, s, picture, now = true) {
 export class Passos {
   at = COVERS; finding = false; origin = null;             // origin: volta para quem abriu o perfil, se não foi a fileira
   #home; #seen; #hits; #aim = null; #soon = 0; #from = COVERS;
+  guest = false; #mid = '';                                 // guest: a fileira está parada no convite; mid: a aba e a música que já foram postas no meio
   constructor(home) {
     this.#home = home;
     const list = $('#lista'), click = (id, act) => { $(id).onclick = act; };
@@ -100,7 +101,7 @@ export class Passos {
   go(at, focus = true) {
     if (at !== COVERS && !this.#home.sel()) at = COVERS;
     if (at === COVERS) this.origin = null;
-    this.at = at; this.finding = false;
+    this.at = at; this.finding = this.guest = false;
     this.draw();
     if (focus) this.focus();
   }
@@ -142,7 +143,7 @@ export class Passos {
 
   /** As capas da aba de agora, todas de novo. */
   list() {
-    const { songs, stars } = this.#home, box = $('#lista');
+    const { songs, stars } = this.#home, box = $('#lista'), now = () => box.querySelector('[aria-current=true]')?.parentNode, was = now(), off = was && box.scrollLeft - was.offsetLeft, mid = this.#mid;
     this.#seen.disconnect();
     box.replaceChildren(...songs().map(s => {
       const n = stars(s), d = el('small', '', '★'.repeat(n)), b = button('', () => { this.#home.take(s); this.go(SHEET); });
@@ -150,13 +151,15 @@ export class Passos {
       b.dataset.id = s.id; b.append(el('i'), el('span', '', s.title), el('em', '', s.artist), d);
       let held = false;                                     // com o mouse ou o dedo quem escolhe é o clique: se a fileira andasse antes, ele cairia fora da capa
       b.onpointerdown = () => { held = true; setTimeout(() => { held = false; }); };
-      b.onfocus = () => { if (!held && this.#home.sel() !== s) this.#home.take(s); };
+      b.onfocus = () => { if (!held && (this.guest || this.#home.sel() !== s)) { this.guest = false; this.#home.take(s); } };
       const li = el('li', '', b);
       this.#seen.observe(li);
       return li;
     }), this.#home.invite());
-    this.draw();
-    this.centre(false);
+    this.draw(true);
+    // A mesma música na mesma aba: a fileira fica onde a pessoa a deixou, até com o dedo nela
+    const e = now();
+    if (e && was && mid === this.#mid && box.clientWidth) box.scrollLeft = e.offsetLeft + off; else this.centre(false);
   }
   #cover(li) { const b = li.firstChild, s = this.#home.all().find(s => s.id === b.dataset.id); this.#seen.unobserve(li); if (s) cover(b.firstChild, s, this.#home.picture); }
   /** Quem rola a fileira escolhe a capa que chega ao meio. */
@@ -165,8 +168,9 @@ export class Passos {
     if (this.at !== COVERS || !box.clientWidth || !all.length) return;
     const i = all.reduce((a, e, k) => (gap(e) < gap(all[a]) ? k : a), 0);
     if (this.#aim !== null) { if (i === this.#aim || !all[this.#aim]) this.#aim = null; return; }       // a fileira anda sozinha até a escolhida
-    const s = this.#home.songs()[i];
-    if (s && s !== this.#home.sel()) this.#home.take(s, true);
+    const s = this.#home.songs()[i], back = this.guest && !!s;
+    this.guest = !s;
+    if (s && s !== this.#home.sel()) this.#home.take(s, true); else if (back || !s) this.draw(true);
   }
   centre(soft = true) {
     const box = $('#lista'), b = box.querySelector('[aria-current=true]')?.parentNode;
@@ -184,11 +188,14 @@ export class Passos {
     if (at !== COVERS) this.finding = false;
     $('#menu').dataset.passo = this.finding ? 'procurar' : NAMES[at]; $('#passo-titulo').textContent = TITLES[at];
     document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', !!s && b.dataset.id === s.id));
-    if (at === COVERS && !byHand) this.centre();
-    const [tabs, now] = groups(H.cats(), H.tab());
+    const mid = JSON.stringify([H.tab(), s?.id, this.guest]);
+    if (at === COVERS && !byHand && mid !== this.#mid) this.centre();      // só quando muda o que fica no meio: outro redesenho não puxa a fileira do dedo
+    this.#mid = mid;
+    const [tabs, now] = groups(H.cats(), H.tab()), had = $('#op-aba').contains(document.activeElement) ? document.activeElement.dataset.v : null;
     $('#op-aba').replaceChildren(...tabs.map(([id, name], i) => { const b = button(name, () => (id === 'abas' ? this.#tabs() : H.turn(id))); b.dataset.v = id; b.setAttribute('aria-pressed', i === now); return b; }));
+    if (had !== null) $(`#op-aba [data-v="${had}"]`)?.focus({ preventScroll: true });
     this.#letters(s); this.#tight();
-    $('#tocar').disabled = !H.can();
+    $('#tocar').disabled = !H.can() || at === COVERS && this.guest;
     document.querySelectorAll('#passos button').forEach((b, i) => {
       const done = i < Math.max(0, at - 1), here = i === Math.max(0, at - 1);
       b.disabled = !done; b.className = done ? 'feito' : ''; b.toggleAttribute('aria-current', here); b.firstChild.textContent = done ? '✓' : i + 1;
@@ -231,7 +238,7 @@ export class Passos {
     const had = box.contains(document.activeElement);
     box.dataset.de = key; box.hidden = l.length < 3;
     box.replaceChildren(...l.map(([c, i]) => {
-      const b = button(c, () => { this.#home.take(row[i]); $(`#letras [data-v="${c}"]`)?.focus({ preventScroll: true }); });
+      const b = button(c, () => { this.#home.take(this.#home.songs()[i]);      /* a fileira de agora: a mesma faixa de letras serve a outra aba */ $(`#letras [data-v="${c}"]`)?.focus({ preventScroll: true }); });
       b.dataset.v = c; b.disabled = i < 0; b.setAttribute('aria-pressed', c === now); if (c === '#') b.setAttribute('aria-label', 'Números e sinais');
       return b;
     }));

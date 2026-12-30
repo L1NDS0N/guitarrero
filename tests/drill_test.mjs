@@ -2,7 +2,8 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { Drill, strokes, stumbles, advise, SEE, CALM, TEMPO, OVER, MANY } from '../web/js/drill.js';
-import { bend } from '../web/js/thumbs.js';
+import { bend, spin } from '../web/js/thumbs.js';
+import { wayOf } from '../web/js/moons.js';
 
 const T = JSON.parse(fs.readFileSync(new URL('../shared/treino.json', import.meta.url))), W = T.why, by = id => T.lessons.find(l => l.id === id), drills = T.lessons.filter(l => !l.open), out = [];
 for (const l of drills) for (const list of [l.see, l.one, l.run]) for (const [i, [ms, sus, m, kind]] of (list ?? []).entries()) {
@@ -29,7 +30,7 @@ class Person {
       held |= 1 << (s.to !== undefined && k(this.t) > 0.9 ? s.to : s.l);
       if (s.to !== undefined && k(this.t) > 0.9 && k(was) <= 0.9) sw |= 1 << 12 + s.to;
       if (s.dir && f(was) < 1 && f(this.t) >= 1) sw |= 1 << s.side * 4 + s.dir - 1;
-      if (s.moon && f(was) < 1 && f(this.t) >= 1) sw |= 1 << 8 + s.side * 2 + s.moon - 1;
+      if (s.moon && f(was) < 1 && f(this.t) >= 1) sw |= spin(s.side, wayOf(s.arc) > 0 ? s.moon : s.moon << 2);
     }
     return [held | down, down, sw, held ? Math.sin(d.clock / 200) : 0, d.lesson.act === 'star' && d.now >= 1900];
   }
@@ -45,7 +46,7 @@ function run(lesson, who, { from = SEE, till = OVER, says = null, max = 6000, st
     d.tick(dt, ...a);
     if (d.bad && said.at(-1) !== d.bad) said.push(d.bad);
     rec.steps.push([dt, a[0], a[1], a[2], a[3], a[4] ? 1 : 0]);
-    if (i % 7 === 0) { const h = d.hands(), f = d.phone; rec.want.push([d.stage, d.now, d.wait, d.rest, d.done, d.group, d.slow, d.play.hits, d.play.misses, d.says, d.bad, h.map(p => p && [p.l, p.to, p.k, +p.down, p.off, p.dir, p.drag, p.turn]), f && [f.shake, f.lean], d.curl[0], d.curl[1]]); }
+    if (i % 7 === 0) { const h = d.hands(), f = d.phone; rec.want.push([d.stage, d.now, d.wait, d.rest, d.done, d.group, d.slow, d.play.hits, d.play.misses, d.says, d.bad, h.map(p => p && [p.l, p.to, p.k, +p.down, p.off, p.dir, p.drag, p.turn, p.arc]), f && [f.shake, f.lean], d.curl[0], d.curl[1]]); }
     if (says && d.bad === says) break;
   }
   out.push(rec);
@@ -76,6 +77,7 @@ const CASES = [                                              // lição, etapa, 
   ['slide', CALM, s => ({ ...s, till: s.from + 400 }), W.slideCut], ['slide', TEMPO, s => ({ ...s, a: s.a + 9000, b: s.b + 9000 }), W.slideMiss], ['slide', TEMPO, s => ({ ...s, a: s.a - 300, b: s.b - 300, till: s.b - 160 }), W.slideEnd],
   ['arrows', CALM, s => ({ ...s, till: s.from + 60 }), W.dragNone], ['arrows', CALM, s => ({ ...s, dir: s.dir === 1 ? 3 : 1 }), W.dragWay.replace('@', 'a direita')], ['arrows', TEMPO, s => ({ ...s, dir: 0, till: s.from + 900 }), W.dragLate],
   ['half', CALM, s => ({ ...s, till: s.from + 200 }), W.moonCut], ['half', TEMPO, s => ({ ...s, moon: 0, till: s.from + 1500 }), W.moonLate], ['full', CALM, s => ({ ...s, moon: 1 }), W.moonCut],
+  ['half', CALM, s => ({ ...s, arc: s.arc % 2 ? s.arc + 1 : s.arc - 1, till: s.from + 1500 }), W.moonWay], ['twin', CALM, s => (s.side ? { ...s, till: s.from + 200 } : s), W.moonCut], ['twin', TEMPO, s => (s.side ? { ...s, moon: 0, till: s.from + 1500 } : s), W.moonLate], ['twin', TEMPO, s => (s.side ? null : s), W.one],
   ['sway', CALM, s => ({ ...s, till: s.from + 300 }), W.swayCut], ['pins', TEMPO, () => null, W.press], ['pins', TEMPO, s => ({ ...s, l: s.l ^ 1 }), W.other], ['up', TEMPO, () => null, W.press],
 ];
 CASES.forEach(([id, from, bad, says], i) => { const { said } = run(by(id), new Person(bad), { from, says, seed: i % 3, max: 3000 }); assert(said.includes(says), `${id}, etapa ${from}: esperava "${says}", disse ${JSON.stringify(said)}`); });
@@ -96,8 +98,8 @@ CASES.forEach(([id, from, bad, says], i) => { const { said } = run(by(id), new P
   assert(d.stage === TEMPO && d.slow === 2, `mais devagar: ${d.slow}`);
 }
 {                                                            // convite do resultado
-  const miss = (k, o) => Array.from({ length: k }, () => ({ st: 2, ...o })), hit = { st: 1 }, notes = [...miss(3, { from: hit, tie: 1 }), ...miss(4, { from: hit }), ...miss(9, { pull: [1, 0], soft: true }), ...miss(9, { from: { st: 2 }, tie: 2 }), ...miss(2, { moon: 2 }), ...miss(30, {})];
-  assert.deepStrictEqual(stumbles(notes), { hammer: 3, slide: 4, full: 2 });
+  const miss = (k, o) => Array.from({ length: k }, () => ({ st: 2, ...o })), hit = { st: 1 }, notes = [...miss(3, { from: hit, tie: 1 }), ...miss(4, { from: hit }), ...miss(9, { pull: [1, 0], soft: true }), ...miss(9, { from: { st: 2 }, tie: 2 }), ...miss(2, { moon: 2, turn: [5, 0] }), ...miss(1, { moon: 1, turn: [5, 6] }), ...miss(30, {})];
+  assert.deepStrictEqual(stumbles(notes), { hammer: 3, slide: 4, full: 2, twin: 1 });
   assert.strictEqual(advise(notes, T.lessons, [], () => true).id, 'slide'); assert.strictEqual(advise(notes, T.lessons, ['slide'], () => true).id, 'hammer');
   assert.strictEqual(advise(notes, T.lessons, [], k => k !== 'slide').id, 'hammer', 'gesto desligado não é oferecido');
   assert.strictEqual(advise(notes.slice(1), T.lessons, ['slide'], () => true), null, `menos de ${MANY}`);

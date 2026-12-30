@@ -40,7 +40,7 @@ final class DrillCheck {
                     JSONArray q = w.getJSONArray(11).optJSONArray(h);
                     must((p == null) == (q == null), at + "polegar " + h);
                     if (p == null) continue;
-                    double[] v = {p.l, p.to, p.k, p.down ? 1 : 0, p.off, p.dir, p.drag, p.turn};
+                    double[] v = {p.l, p.to, p.k, p.down ? 1 : 0, p.off, p.dir, p.drag, p.turn, p.arc};
                     for (int j = 0; j < v.length; j++) must(Math.abs(v[j] - q.getDouble(j)) < 1e-6, at + "polegar " + h + " campo " + j + ": " + v[j] + " x " + q.get(j));
                 }
                 double[] f = d.phone();
@@ -60,7 +60,7 @@ final class DrillCheck {
         for (int s = 0; s < 2; s++) {
             Drill.Pose q = free ? null : d.gate() != null ? d.hand(s) : Drill.pose(all, s, d.now);
             if (q == null || !q.down) { if (on[s] != null) p.g.touch(s, on[s][0], on[s][1], 2); on[s] = null; continue; }
-            double a = (s == 1 ? -1 : 1) * q.turn - Math.PI / 2, r = q.moon > 0 ? 38 : 0;
+            double a = (Moons.start(q.arc) - 1) * Math.PI / 2 + Moons.way(q.arc) * q.turn, r = q.moon > 0 ? 38 : 0;
             float k = (float) q.k, x = pads[q.l][0] * (1 - k) + pads[q.to][0] * k + (float) (Thumbs.dx(q.dir, s) * q.drag * 40 + Math.cos(a) * r), y = pads[q.l][1] * (1 - k) + pads[q.to][1] * k + (float) (Thumbs.dy(q.dir) * q.drag * 40 + Math.sin(a) * r);
             if (on[s] != null && on[s][2] != q.l) { p.g.touch(s, on[s][0], on[s][1], 2); on[s] = null; }
             if (on[s] == null) { p.g.touch(s, pads[q.l][0], pads[q.l][1], 0); if (r > 0) p.g.touch(s, x, y, 1); } else p.g.touch(s, x, y, 1);
@@ -68,7 +68,7 @@ final class DrillCheck {
         }
     }
     private static long moved;
-    private static final String[] TOUCH = {"hammer", "pull", "slide", "arrows", "half", "full", "star", "sway", "pins", "up"};
+    private static final String[] TOUCH = {"hammer", "pull", "slide", "arrows", "half", "full", "twin", "star", "sway", "pins", "up"};
     static Check.Phone phone(float w, float h, Map<String, String> more) throws Exception {
         Map<String, String> m = new HashMap<>(Map.of("diff", "2", "lanes", "4")); m.putAll(more);
         Check.Phone p = new Check.Phone(Math.max(w, h) == h ? 800 : (int) w, m, null, true);

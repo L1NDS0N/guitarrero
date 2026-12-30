@@ -161,7 +161,7 @@ final class Art {
             c.restore();
         }
     }
-    Bitmap moons;                                           // luas do manche: tools/moons.py, quatro quadros quadrados
+    Bitmap moons;                                           // luas do manche: tools/moons.py, dez quadros quadrados
     Bitmap drums;                                           // peças da bateria: tools/drums.py
     /** Um pedaço de uma folha à parte, nas medidas dela na web; k: quanto a daqui é menor. */
     void part(Bitmap b, float k, int x, int y, int w, int h, float dx, float dy, float dw, float dh, int alpha) {
@@ -177,6 +177,22 @@ final class Art {
         dst.set(x, y, x + w, y + h);
         img.setAlpha(255);
         c.drawBitmap(pictures, row, dst, img);
+    }
+    private Bitmap dyed;
+    /** Labareda roxa, a da sexta trilha, somada ao que está embaixo: a laranja com as cores trocadas, porque a folha daqui não a traz. Pintada uma vez, quando a primeira acende. */
+    void dyed(int i, float x, float y, float w, float h, float al) {
+        Rect p = pos.get("FLAME0");
+        int pw = p.width(), ph = p.height();
+        if (dyed == null) {
+            int[] px = new int[pw * 8 * ph];
+            for (int k = 0; k < 8; k++) { Rect q = pos.get("FLAME" + k); atlas.getPixels(px, k * pw, pw * 8, q.left, q.top, pw, ph); }
+            for (int k = 0; k < px.length; k++) { int v = px[k], r = v >> 16 & 255, g = v >> 8 & 255, b = v & 255; px[k] = v & 0xff000000 | (r * 2 + g * 3) / 5 << 16 | (g + b) / 2 << 8 | r; }
+            dyed = Bitmap.createBitmap(px, pw * 8, ph, Bitmap.Config.ARGB_8888);
+        }
+        add.setAlpha((int) (255 * Math.min(1, Math.max(0, al))));
+        row.set(i * pw, 0, (i + 1) * pw, ph);
+        dst.set(x, y, x + w, y + h);
+        c.drawBitmap(dyed, row, dst, add);
     }
     /** Um pedaço de uma folha à parte: do alto, a partir de left, com a altura da folha de largura e h de altura. */
     void cut(Bitmap b, int left, int h, float x, float y, float w, float tall, int alpha) {

@@ -3,7 +3,7 @@
 
 const tops = () => [...document.querySelectorAll('dialog[open]')];
 /** Onde Esc ainda não era de ninguém, o botão de sair daquela tela. */
-export const EXITS = { carregando: '#cancelar', fim: '[data-in=fim] .sair, #fim-sair-sala', sala: '#sala-sair', torneio: '#torneio-voltar, #torneio-sair', plateia: '#plateia-sair', assistindo: '#palco-sair' };
+export const EXITS = { carregando: '#cancelar', campanha: '#campanha .voltar', fim: '[data-in=fim] .sair, #fim-sair-sala', sala: '#sala-sair', torneio: '#torneio-voltar, #torneio-sair', plateia: '#plateia-sair', assistindo: '#palco-sair' };
 
 /** Quem está por cima: a janela aberta por último. */
 export function top(stack, open) {

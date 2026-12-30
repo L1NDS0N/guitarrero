@@ -3,8 +3,8 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { thumbs, sideOf, swipe, told, toward, aim, Curl, IN, UP, OUT, DOWN, HAMMER, PULL, SLIDE, BEND, TIED } from '../web/js/thumbs.js';
-import { HALF, FULL } from '../web/js/moons.js';
+import { thumbs, sideOf, spin as bitsOf, swipe, told, toward, aim, Curl, IN, UP, OUT, DOWN, HAMMER, PULL, SLIDE, BEND, TIED } from '../web/js/thumbs.js';
+import { HALF, FULL, startOf, wayOf } from '../web/js/moons.js';
 import { Play, LANES, masks } from '../web/js/game.js';
 
 const load = f => JSON.parse(fs.readFileSync(new URL(f, import.meta.url))), DIR = new URL('songs/charts/', import.meta.url);
@@ -78,42 +78,79 @@ export function check() {
   for (const [name, c] of SONGS) for (const lanes of LANES) for (const d of [2, 3]) {
     const at = `${name}, dificuldade ${d}, ${lanes} botões, com marcas`, touch = { split: true, moons: true }, m = marked(c, d, rnd), l = new Play(m, d, lanes, { touch }).notes, bare = new Play(c, d, lanes, { touch }).notes, none = new Play({ ...c, moves: [] }, d, lanes, { touch }).notes;
     assert.deepStrictEqual(l.map(n => [n.ms, n.sus, n.worth]), bare.map(n => [n.ms, n.sus, n.worth]), `${at}: as marcas mudaram as notas ou os pontos`);
-    assert(!none.some(n => n.to || n.soft) && none.every(n => !n.moon || n.sus > 0), `${at}: gesto em música sem marca`);
+    assert(!none.some(n => n.to || n.soft), `${at}: gesto em música sem marca`);
     for (const n of l) {
       if (n.to) { const how = n.to.tie ? TIED : SLIDE, go = told(m.moves, how, n, n.to); assert(go, `${at}: gesto fora da marca em ${n.ms}`); if (n.to.tie) assert.strictEqual(n.to.tie, go[3] > 0 ? HAMMER : PULL, at); else if (lanes > 3) seen[0]++; seen[how]++; }
       if (n.soft) { const go = m.moves.find(x => x[2] !== TIED && Math.abs(x[0] - n.ms) <= 3); assert(go && n.pull.includes(go[3] > 0 ? UP : DOWN) && !n.to && !n.from, `${at}: seta fora da marca em ${n.ms}`); seen[2]++; }
-      if (n.moon) assert(n.sus > 0 && !n.pull, `${at}: lua em nota que não fica soando`);
+      if (n.moon) assert(!n.pull, `${at}: lua com seta`);
     }
   }
   assert(seen.every(v => v > 60), `poucos gestos com marca: ${seen}`);
-  // Luas no toque: só no Difícil e no Expert com os polegares; uma por frase, em nota solta, com o polegar livre até o fim da volta
-  let moons = 0, whole = 0;
-  for (const [name, c] of SONGS) for (const lanes of LANES) for (let d = 0; d < 4; d++) {
-    const at = `${name}, dificuldade ${d}, ${lanes} botões`, l = new Play(c, d, lanes, { touch: { split: true, moons: true } }).notes, m = l.filter(n => n.moon);
-    assert(!new Play(c, d, lanes, { touch: { split: false, moons: true } }).notes.some(n => n.moon), `${at}: lua sem os polegares`);
-    if (d < 2) assert(!m.length, `${at}: lua no Fácil ou no Médio`);
-    assert.deepStrictEqual(new Play(c, d, lanes, { touch: { split: true, moons: true } }).notes.map(n => n.moon), l.map(n => n.moon), `${at}: a lua mudou de lugar`);
+  // Luas no toque: só no Difícil e no Expert com os polegares; com o polegar livre até o fim da volta, sem mexer em hora, duração ou pontos
+  let moons = 0, whole = 0, twins = 0; const arcs = new Set();
+  const both = n => n.turn.every(t => t), on = (n, s, lanes) => [...Array(lanes).keys()].some(k => n.mask >> k & 1 && sideOf(k, lanes) === s);
+  const sound = (l, plain, lanes, at) => {                  // o que vale para qualquer música
+    const m = l.filter(n => n.moon);
+    assert.deepStrictEqual(l.map(n => [n.ms, n.sus, n.worth]), plain.map(n => [n.ms, n.sus, n.worth]), `${at}: a lua mudou as notas ou os pontos`);
     m.forEach((n, i) => {
-      const s = sideOf(31 - Math.clz32(n.mask), lanes), after = l.slice(l.indexOf(n) + 1), next = after.find(o => [...Array(lanes).keys()].some(k => o.mask >> k & 1 && sideOf(k, lanes) === s));
-      assert(n.worth === 1 && !n.pull && !(n.flags & 6), `${at}: lua em combinação, seta ou nota de cachaça`);
-      assert(n.till - n.ms >= (n.moon === FULL ? 900 : 700) && (!next || next.ms > n.till), `${at}: sem tempo para a volta`);
+      const after = l.slice(l.indexOf(n) + 1), before = l.slice(0, l.indexOf(n));
+      assert(!n.pull && n.turn.length === 2 && n.turn.some(t => t) && n.turn.every((t, s) => !!t === on(n, s, lanes)), `${at}: a volta não está no botão da lua`);
+      for (const s of [0, 1]) if (n.turn[s]) { const next = after.find(o => on(o, s, lanes)); assert(!next || next.ms > n.till, `${at}: o polegar que gira tem outra nota`); }
+      assert(before.every(o => o.ms + o.sus <= n.ms), `${at}: lua com o polegar preso numa nota longa`);
+      assert(n.till - n.ms >= (n.moon === FULL ? 890 : both(n) ? 430 : 560), `${at}: sem tempo para a volta: ${n.till - n.ms}`);
       assert(!after.some(o => o.pull && o.ms < n.till + (o.soft ? 110 : 0)), `${at}: seta no meio da volta`);
-      assert(!i || n.ms - m[i - 1].ms >= 4000, `${at}: luas coladas`); assert(n.moon !== FULL || i > 1 && m[i - 1].moon !== FULL && m[i - 2].moon !== FULL, `${at}: a cheia vem depois de duas meias`);
-      moons++; whole += n.moon === FULL;
+      const alone = after.filter(o => o.ms < n.till); assert(alone.every((o, k) => !(o.mask & o.mask - 1) && (!k || o.ms - alone[k - 1].ms >= 150)), `${at}: o outro polegar não dá conta`);
+      assert(!i || n.ms - m[i - 1].ms >= 4000, `${at}: luas coladas`);
+      if (both(n)) { assert(n.moon === HALF && n.turn.every(t => startOf(t) === 2), `${at}: dupla que não sobe de baixo`); twins++; } else if (n.moon === FULL) { assert(Math.max(...n.turn) === 5, `${at}: a inteira gira de um jeito só`); whole++; } else for (const s of [0, 1]) if (n.turn[s]) arcs.add(s * 8 + n.turn[s]);
+      moons++;
     });
+    return m;
+  };
+  for (const [name, c] of SONGS) for (const lanes of LANES) for (let d = 0; d < 4; d++) {
+    const at = `${name}, dificuldade ${d}, ${lanes} botões`, touch = { split: true, moons: true }, l = new Play(c, d, lanes, { touch }).notes, m = sound(l, new Play(c, d, lanes, { touch: { split: true } }).notes, lanes, at);
+    assert(!new Play(c, d, lanes, { touch: { split: false, moons: true } }).notes.some(n => n.moon), `${at}: lua sem os polegares`);
+    if (d < 2) assert(!m.length, `${at}: lua no Fácil ou no Médio`); else if (lanes > 2) assert(m.length > 1, `${at}: ${m.length} luas`);
+    assert.deepStrictEqual(new Play(c, d, lanes, { touch }).notes.map(n => [n.moon, n.turn, n.mask]), l.map(n => [n.moon, n.turn, n.mask]), `${at}: a lua mudou de lugar`);
   }
-  assert(moons > 40 && whole >= 8, `${moons} luas no toque, ${whole} inteiras`);
+  // O caso do dono (#164): 4 notas, Difícil e Expert, rock cheio de acordes e com as marcas do Estúdio. A lua vem na entrada de cada refrão e só nele
+  const rock = (bpm, chords, runs) => {
+    const beat = 60000 / bpm, beats = Array.from({ length: 300 }, (_, i) => 2000 + Math.round(i * beat)), bars = beats.map((_, i) => i).filter(i => i % 4 === 0), climax = [[64, 128], [192, 256]].map(x => x.map(b => beats[b])), rows = [], moves = [];
+    for (let b = 0; b < 290; b++) for (let k = 0; k < (runs && b % 8 > 5 ? 4 : 2); k++) {
+      const ms = beats[b] + Math.round(k * beat / (runs && b % 8 > 5 ? 4 : 2)), a = Math.floor(rnd() * 4), long = b % 16 === 0, m = rnd() < chords ? 1 << a | 1 << (a + 1 + Math.floor(rnd() * 3)) % 4 : 1 << a;
+      rows.push([ms, long ? Math.round(beat * 1.8) : 0, 0, 1, m, m, m]); if (rnd() < 0.1) moves.push([ms, ms, BEND, 2]);
+      if (long) { b++; break; }
+    }
+    return { beats, bars, climax, moves, notes: [[], [], rows, rows] };
+  };
+  for (const bpm of [90, 120, 140, 170]) for (const chords of [0.1, 0.5, 0.9]) for (const runs of [false, true]) for (const d of [2, 3]) {
+    const c = rock(bpm, chords, runs), at = `rock a ${bpm}, ${chords}, ${runs}, dificuldade ${d}`, touch = { split: true, moons: true }, p = new Play(c, d, 4, { touch, auto: true }), beat = 60000 / bpm, m = sound(p.notes, new Play(c, d, 4, { touch: { split: true } }).notes, 4, at);
+    for (const [a, z] of c.climax) assert(m.some(n => n.ms >= a - beat * 1.2 && n.ms <= a + beat * 7.2), `${at}: refrão sem lua na entrada`);
+    assert(m.every(n => c.climax.some(([a, z]) => n.ms >= a - beat * 1.2 && n.ms <= z + beat * 1.2)), `${at}: lua em lugar banal`);
+    assert(m.every(n => n.ms >= p.notes[0].ms + 3000 && n.till - n.ms >= (both(n) ? 560 : 580)), `${at}: lua cedo demais, ou volta apertada`);
+    assert(m.length >= 5 && m.some(both) && m.some(n => !both(n)), `${at}: ${m.length} luas, ${m.filter(both).length} duplas`);
+    for (let t = 0; t < p.notes.at(-1).ms + 2000; t += 12) p.step(t, 0, 0); assert.strictEqual(p.hits, p.notes.length, `${at}: robô`);
+  }
+  assert(moons > 250 && whole >= 30 && twins > 60 && arcs.size === 16, `${moons} luas no toque, ${whole} inteiras, ${twins} duplas, ${arcs.size} meias diferentes`);
 
   // A volta: qualquer tamanho, lado e começo; reta, vaivém e tremor não giram
   const spin = (deg, r, way = 1, from = 0, n = 24) => { const c = new Curl(r * Math.cos(from), r * Math.sin(from)); for (let i = 1; i <= n; i++) { const a = from + way * deg * Math.PI / 180 * i / n; c.add(r * Math.cos(a), r * Math.sin(a)); } return c.did; };
-  for (const r of [26, 40, 70]) for (const way of [1, -1]) for (const from of [0, 1.3, 4]) { assert.strictEqual(spin(180, r, way, from), 1, `meia volta de raio ${r}`); assert.strictEqual(spin(345, r, way, from), 3, `volta de raio ${r}`); assert.strictEqual(spin(70, r, way, from), 0, 'pedaço de volta'); }
+  for (const r of [26, 40, 70]) for (const way of [1, -1]) for (const from of [0, 1.3, 4]) { const up = way > 0 ? 1 : 4; assert.strictEqual(spin(180, r, way, from), up, `meia volta de raio ${r}`); assert.strictEqual(spin(345, r, way, from), up * 3, `volta de raio ${r}`); assert.strictEqual(spin(70, r, way, from), 0, 'pedaço de volta'); }
   const line = new Curl(0, 0); for (let i = 1; i < 30; i++) line.add(i * 8, i % 2); assert.strictEqual(line.did, 0);
   const saw = new Curl(0, 0); for (let i = 1; i < 40; i++) saw.add(i % 2 * 30, 0); assert.strictEqual(saw.did, 0);
 
-  // Só apertar, soltar antes ou dar meia volta na inteira: a nota se perde. A volta certa vale o mesmo de sempre
-  const chart = { beats: Array.from({ length: 40 }, (_, i) => i * 500), bars: Array.from({ length: 10 }, (_, i) => i * 4), notes: [[], [], [[6000, 0, 0, 1, 1, 1, 1]], []] };
-  const turn = (bits, off = 9000, full = true) => { const p = new Play(chart, 2, 4, { touch: { split: true, moons: true } }); assert.strictEqual(p.notes[0].moon, HALF); if (full) Object.assign(p.notes[0], { moon: FULL, till: 7500 }); for (let t = 5900; t < 8000; t += 10) p.step(t, t >= 6000 && t < off ? 1 : 0, t === 6000 ? 1 : 0, t === 6500 ? bits : 0); return [p.hits, p.misses, p.score]; };
-  assert.deepStrictEqual([turn(3 << 8), turn(1 << 8), turn(0), turn(3 << 8, 6300), turn(3 << 10), turn(1 << 8, 9000, false), turn(0, 9000, false)], [[1, 0, 50], [0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0], [1, 0, 50], [0, 1, 0]]);
+  const back = new Curl(26, 0); for (let i = 1; i <= 50; i++) { const a = (i < 16 ? i : 30 - i) * 0.16; back.add(26 * Math.cos(a), 26 * Math.sin(a)); } assert(back.did & 4, 'errou o lado, voltou e completou');
+
+  // Só apertar, soltar antes, dar meia volta na inteira ou girar para o outro lado: a nota se perde. A volta certa vale o mesmo de sempre; nas duplas, as duas
+  const chart = { beats: Array.from({ length: 40 }, (_, i) => i * 500), bars: Array.from({ length: 10 }, (_, i) => i * 4), climax: [[6000, 10000]], notes: [[], [], [[1000, 0, 0, 1, 1, 1, 1], [6000, 0, 0, 1, 1, 1, 1]], []] };
+  assert.deepStrictEqual(new Play({ ...chart, climax: [[1000, 4000]] }, 2, 4, { touch: { split: true, moons: true } }).notes.map(n => !!n.moon), [false, false], 'a primeira nota da música não é lua');
+  const go = (kind, turn, bits, off = 9000) => {
+    const p = new Play(chart, 2, 4, { touch: { split: true, moons: true } }), n = (p.notes.shift(), p.notes[0]), mask = (turn[0] ? 1 : 0) | (turn[1] ? 8 : 0); assert(n.moon, 'lua no começo do refrão'); Object.assign(n, { moon: kind, turn, till: 7500, mask });
+    for (let t = 5900; t < 8000; t += 10) p.step(t, t >= 6000 && t < off ? mask : 0, t === 6000 ? mask : 0, bits[t] ?? 0);
+    return [p.hits, p.misses, p.score];
+  }, YES = [1, 0, 50], NO = [0, 1, 0], one = [5, 0], R = bitsOf(0, 1), L = bitsOf(0, 4);
+  assert.deepStrictEqual([go(FULL, one, { 6500: bitsOf(0, 3) }), go(FULL, one, { 6500: R }), go(FULL, one, {}), go(FULL, one, { 6500: bitsOf(0, 3) }, 6300), go(FULL, one, { 6500: bitsOf(1, 3) }), go(FULL, one, { 6500: bitsOf(0, 12) })], [YES, NO, NO, NO, NO, NO]);
+  assert.deepStrictEqual([go(HALF, one, { 6500: R }), go(HALF, one, {}), go(HALF, one, { 6500: L }), go(HALF, [6, 0], { 6500: L }), go(HALF, one, { 6300: L, 6700: R })], [YES, NO, NO, YES, YES], 'o lado da meia-lua');
+  assert.deepStrictEqual([go(HALF, [5, 6], { 6300: R, 6600: bitsOf(1, 4) }), go(HALF, [5, 6], { 6300: R }), go(HALF, [5, 6], { 6300: R | bitsOf(1, 1) }), go(HALF, [6, 6], { 6300: L | bitsOf(1, 4) })], [YES, NO, NO, YES], 'as duplas');
 
   // Sala: com setas, tela e manche recebem as mesmas; sem setas, ninguém; os pontos são os da combinação original
   const room = (c, d, lanes, touch) => new Play(c, d, lanes, { mode: 'duelo', touch });
@@ -187,6 +224,6 @@ export function check() {
   for (const keys of [[[6000, 6], [6100, 4]], [[6000, 6]], [[6000, 6], [6260, 2]], [[6000, 6], [6260, 0]], [[6000, 6], [6100, 4], [6200, 0], [6260, 4]]]) assert.deepStrictEqual(sum(tie(false, keys)), [1, 1], `pull-off errado: ${keys}`);
   assert.deepStrictEqual(sum(tie(false, [[6000, 2], [6200, 0], [6260, 4]])), [1, 1], 'perdida a primeira, a segunda é uma nota comum');
   for (const up of [true, false]) assert.strictEqual(tie(up, [], { split: true }, true).hits, 2, 'robô');
-  return `${loose} em notas soltas com folga; ${moons} luas no toque, ${whole} inteiras; ${slides} slides, ${tied[HAMMER]} hammer-ons e ${tied[PULL]} pull-offs; manche, um só, erra no máximo ${Math.round(worst * 100)}%`;
+  return `${loose} em notas soltas com folga; ${moons} luas no toque, ${whole} inteiras e ${twins} duplas; ${slides} slides, ${tied[HAMMER]} hammer-ons e ${tied[PULL]} pull-offs; manche, um só, erra no máximo ${Math.round(worst * 100)}%`;
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) console.log(`  ok   setas: quatro direções, sorteio igual a cada vez, ${check()}`);

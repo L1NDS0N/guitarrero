@@ -47,6 +47,7 @@ Piloto das cenas que vão contar a história do jogo. Ainda em produção, fora 
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
 - Aceita as suas músicas no formato do Clone Hero
 - **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo separa os instrumentos, cria as notas de guitarra, baixo, bateria, teclado ou voz e acha os acordes. Tudo no próprio aparelho; a separação usa o modelo aberto [Spleeter](https://github.com/deezer/spleeter) (MIT). Na partida, o instrumento escolhido toca 10% mais alto, e 25% com o fogo azul aceso
+- **Campanha** com as suas músicas, na web e no Android: escolha quatro ou mais, na ordem que quiser; vencer uma abre a próxima. No fim de toda música, "Tocar a próxima" segue sem voltar ao menu
 - **Disco de PS1 com as suas músicas**: na web e no Android, em Minhas Músicas, "Baixar para PS1" monta a imagem no próprio aparelho, sem enviar nada
 - **Vibração e luzes:** a batida, o erro e o fogo azul na mão; clarão no horizonte na cor do acorde. Dá para jogar sem ouvir
 - **Letra sincronizada** na tela, com o verso atual e o próximo
@@ -145,7 +146,7 @@ e ela vai direto de um aparelho para o outro. Fica guardada em Minhas Músicas, 
 
 **Pela internet:** precisa do servidor no ar; veja o fim desta parte.
 
-A web e o Android entram na mesma sala, com um código de quatro letras como FOGO ou SACI. O nome e o rosto já vêm
+A web e o Android entram na mesma sala, com um código de quatro letras sorteadas, como KXPR. O nome e o rosto já vêm
 sorteados, e dá para trocar: são vinte rostos da turma, das assombrações e dos bichos. Cada pessoa escolhe a própria dificuldade;
 com **Iguais**, vale para as duas a de quem criou a sala.
 
@@ -253,7 +254,7 @@ título, o artista e a duração. A letra de Na Gruta do Rei da Montanha é do p
 Quem abre o jogo pela primeira vez, na web ou no Android, é recebido por quem canta: um treino curto (apertar, segurar e arrastar; no teclado e no controle, só os dois primeiros), o convite para pôr a própria música e a primeira partida, no Médio, com 4 trilhas.
 O treino repete cada passo até sair, e ninguém perde. Dá para pular em qualquer tela; em **Opções** há "Ver a apresentação de novo". Enquanto o jogo converte a música, pular não a interrompe: um aviso no menu diz quando ficou pronta.
 
-**Treino dos gestos** (no menu e na pausa): uma lição curta para cada recurso, na ordem que a pessoa quiser: bater sem soltar (hammer-on), soltar sem bater (pull-off), escorregar (slide), setinhas (bend), meia-lua, lua inteira, fogo azul (star power), ondular a nota (whammy), tocar nos pinos e tela em pé; a pinça e o alfabeto de Libras abrem a tela da câmera, que já ensina. Cada lição mostra devagar, com um polegar desenhado; depois a pessoa tenta sem pressa, com a esteira esperando por ela; por fim, no tempo. Quando não sai, uma frase diz por quê ("Soltou cedo"). Não tem ponto, e ninguém perde. No fim dá para ligar ou desligar o gesto nas partidas. Quem erra o mesmo gesto três vezes numa partida recebe, no resultado, um convite para a lição dele, uma vez por gesto.
+**Treino dos gestos** (no menu e na pausa): uma lição curta para cada recurso, na ordem que a pessoa quiser: bater sem soltar (hammer-on), soltar sem bater (pull-off), escorregar (slide), setinhas (bend), meia-lua, lua inteira, luas duplas, fogo azul (star power), ondular a nota (whammy), tocar nos pinos e tela em pé; a pinça e o alfabeto de Libras abrem a tela da câmera, que já ensina. Cada lição mostra devagar, com um polegar desenhado; depois a pessoa tenta sem pressa, com a esteira esperando por ela; por fim, no tempo. Quando não sai, uma frase diz por quê ("Soltou cedo"). Não tem ponto, e ninguém perde. No fim dá para ligar ou desligar o gesto nas partidas. Quem erra o mesmo gesto três vezes numa partida recebe, no resultado, um convite para a lição dele, uma vez por gesto.
 
 Depois da apresentação, as dicas aparecem uma por visita, perto da coisa de que falam, e não se repetem. Quem já tem recorde ou música própria não vê a apresentação.
 
@@ -278,7 +279,9 @@ No Difícil e no Expert a seta aponta para **o meio, para cima, para fora ou par
 **Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas de arrastar**, desligado, traz setas de vez em
 quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
 
-Nesses dois níveis chegam também, com os polegares, a **meia-lua** e a **lua cheia**, no máximo uma por frase, e as duas primeiras são sempre meias: aperte a nota e, sem soltar, passe o dedo em volta do botão, meia volta ou a volta inteira, para qualquer lado. Sem a volta, a nota se perde.
+Nesses dois níveis chegam também, com os polegares, as **luas**, na entrada do refrão e nas explosões da música: aperte a nota e, sem soltar, siga a brasa em volta do botão. A **meia-lua** pede meia volta, para o lado que ela mostra; a **lua inteira**, a volta toda, de baixo para cima; as **luas duplas**, os dois polegares ao mesmo tempo, de baixo para cima. Sem a volta, a nota se perde.
+
+As luas mudam a cor da fogueira lá atrás: uma lua a deixa **laranja**; as duplas, **verde**; e o verde junto com a garrafa quebrada vira o **roxo**, o mais forte. O lobisomem uiva quando o fogo pega. É só festa: os pontos são os mesmos.
 
 Com um controle de **manche**, na web e no Android, chegam também a **meia-lua** e a **lua cheia**, uma no fim de cada frase: toque a nota e gire o manche meia volta ou a volta inteira, para qualquer lado.
 Valem o mesmo que as outras notas, com um brilho a mais; no manche, quem não gira só perde o brilho.

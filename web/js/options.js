@@ -6,7 +6,7 @@ export const SUBJECTS = [                                   // na ordem da tela;
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'up']],
   ['som', 'Som', ['cry', 'buzz', 'hum', 'silent', 'wide', 'tuner', 'pedals']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
-  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'shake', 'lean', 'hand']],
+  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'shake', 'lean', 'hand', 'skins']],
   ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'cloud', 'space', 'rever', 'bells']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
@@ -14,6 +14,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['place', 'Cenário', 'O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões.'],
   ['tuner', 'Afinar a voz (teste)', 'Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado.'],
   ['pedals', 'Pedaleira', 'Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem.'],
+  ['skins', 'Meus botões', 'Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando.'],
   ['botoes', 'Botões na tela', 'Fliperama, lado a lado ou livre, com cada botão onde você quiser. Com a tela deitada.'],
   ['pads', 'Configurar controle', 'Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente.'],
   ['shake', 'Sacudir quebra a garrafa', 'Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa.'],
@@ -31,11 +32,11 @@ export const LATE = ['split', 'slide', 'tie', 'moon', 'arrow', 'pulls'], QUIET =
 export const PICTURES = ['split', 'pulls', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 
 const $ = s => document.querySelector(s);
-const ID = { rever: 'rever', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', graficos: 'graficos', botoes: 'abrir-arranjo' }, SPIN = ['shake', 'lean', 'rival', 'place', 'graficos'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const ID = { rever: 'rever', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', skins: 'abrir-botoes', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', graficos: 'graficos', botoes: 'abrir-arranjo' }, SPIN = ['shake', 'lean', 'rival', 'place', 'graficos'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
 /** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?, como se lê em voz alta] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {
-  const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'nuvem', 'limpeza', 'afinar', 'pedaleira'].map(id => $(`#${id}`));
+  const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'nuvem', 'limpeza', 'afinar', 'pedaleira', 'botoes'].map(id => $(`#${id}`));
   const node = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   const known = SUBJECTS.flatMap(s => s[2]), items = new Map([...home.options, ...OTHERS].map(o => [o[0], o])), flips = new Set(home.options.map(o => o[0]));
   const chosen = {}, rows = new Map(), tabs = new Map();

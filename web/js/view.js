@@ -1,6 +1,7 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
 import { UP, DOWN, HAMMER, PULL, bend, source, sideOf, toward } from './thumbs.js';
-import { spr, turn, strip, glow, detail, side, standing, tall, W, H } from './art.js';
+import { spr, skins, turn, strip, glow, detail, side, standing, tall, W, H } from './art.js';
+import { WAVES } from './pintor.js';
 import { drawWood, RAIL, duet } from './yard.js';
 import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
@@ -129,7 +130,7 @@ function point(c, x, y, r, dir, side, now, o) {
   arrow(c, x + ox, y + oy, r, v);
 }
 /** Pino em pé na mesa: (x, y) é o centro da base. */
-const pin = (c, id, x, y, w) => spr(c, id, x - w / 2, y - w * 0.492, w, w * 0.75);
+const pin = (c, id, x, y, w) => { const own = skins.get(id); if (own) c.drawImage(own, x - w / 2, y - w * 0.492, w, w * 0.75); else spr(c, id, x - w / 2, y - w * 0.492, w, w * 0.75); };
 const PIN = 1.14;                                           // largura do desenho, com a sombra, em pistas
 
 /** Pinos arrastados: o que valeu sai na direção da seta, com rastro; o que escapou tomba, e a seta se parte. */
@@ -316,7 +317,7 @@ export function drawBoard(c, p, chart, now, speed) {
       }
       if (z < zNear) continue;
       const w = pw * PIN / z, x = W / 2 + X(l) / z + (p.susto ? Math.sin(now / 45 + i * 2) * 9 / z : 0), y = yAt(z) + (p.susto ? Math.cos(now / 38 + i) * 5 / z : 0);
-      const tied = o.flags & HOPO || o.tie === HAMMER || o.to?.tie === PULL && o.to.mask >> l & 1;
+      const tied = o.flags & HOPO && !skins.has(`GEM${pick[l]}`) || o.tie === HAMMER || o.to?.tie === PULL && o.to.mask >> l & 1;
       const id = p.spOn ? (tied ? 'HOPO_SP' : `GEM_SP${pick[l]}`) : (o.flags & SP ? 'STARGEM' : tied ? 'HOPO' : 'GEM') + pick[l];
       c.globalAlpha = dead ? 0.35 : a;
       if (o.flags & SP && !dead) fire(c, x, y - w * 0.05, w * 0.8, now + i * 300, { blue: true, still: shown.still, n: 0, a: 0.8 });      // enche a garrafa: já vem com a chama azul
@@ -374,7 +375,9 @@ function blaze(c, p, l, f, x, lw, ink, now) {
   spr(c, `FLAME${sfx}${(now / 42 + l * 3 | 0) & 7}`, x - w / 2, SY - h + 9, w, h);
   if (!long) {                                            // a onda leva a gravura do pino, por cima do fogo, e some no fim
     const q = 1 - (1 - age / 300) ** 2, r = lw * (0.5 + 0.9 * q);
-    c.globalAlpha = 1 - (age / 300) ** 3; spr(c, `WAVE${p.spOn ? '_SP' : ''}${ink}`, x - r, SY - r / 2, r * 2, r);
+    const own = skins.get(`WAVE${p.spOn ? '_SP' : ''}${ink}`);
+    if (own) { const s = own.width, e = lw * 1.5; c.globalAlpha = 1; if (!own.light) c.globalCompositeOperation = 'source-over'; c.drawImage(own, 0, Math.min(WAVES - 1, age * WAVES / 300 | 0) * s, s, s, x - e, SY - e * 0.56, e * 2, e * 1.12); c.globalCompositeOperation = 'lighter'; }      // a do botão da Oficina já vem com os quadros e o sumiço
+    else { c.globalAlpha = 1 - (age / 300) ** 3; spr(c, `WAVE${p.spOn ? '_SP' : ''}${ink}`, x - r, SY - r / 2, r * 2, r); }
   }
   for (let i = 0; i < (detail > 1 ? 3 : 7); i++) {        // brasas: cada uma com seu rumo, sempre o mesmo
     const t = long ? (now / 520 + i * 0.37 + l * 0.2) % 1 : age / 300 * (0.8 + i % 3 * 0.1), a = i * 2.4 + l * 1.3, z = (1 - t) * (i % 2 ? 7 : 5) + 1.5;

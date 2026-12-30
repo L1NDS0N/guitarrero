@@ -7,7 +7,7 @@ export const toward = (dir, side) => dir === UP ? [0, -1] : dir === DOWN ? [0, 1
 export const sideOf = (lane, lanes) => lane < (lanes + 1 >> 1) ? 0 : 1;
 
 /** Saquinho: tira uma de cada até acabar, sem repetir a última quando dá. A semente vem das notas: a mesma música sorteia sempre igual, aqui e no Android. */
-function sack(seed, all) {
+export function sack(seed, all) {
   let x = seed || 1, last = null, bag = [];
   return () => {
     if (!bag.length) bag = [...all];
@@ -139,19 +139,23 @@ export const aim = (pull, x, y) => {
   if (far >= 0.6) pull.forEach((d, s) => { if (!d) return; const [a, b] = toward(d, s); if (x * a + y * b >= far * 0.8) bits |= 1 << s * 4 + d - 1; });
   return bits;
 };
-/** A volta do dedo (luas no toque): soma o quanto o rumo dele virou, em radianos. Não importa onde fica o centro nem o tamanho da roda; ir e voltar não é girar.
+/** A volta do dedo (luas no toque): soma o quanto o rumo dele virou, em radianos, para cada lado. Não importa onde fica o centro nem o tamanho da roda; ir e voltar não é girar.
  *  TURNS: com folga, porque o polegar cobre o botão: 115 graus na meia-lua e 285 na inteira. */
 export const TURNS = [0, 2, 5];
 export class Curl {
-  constructor(x, y) { this.x = x; this.y = y; this.dir = null; this.sum = this.way = 0; }
+  constructor(x, y) { this.x = x; this.y = y; this.dir = null; this.sum = this.lo = this.hi = this.way = 0; }
   add(x, y) {
     const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy);
-    if (d < 7) return this.sum;                              // tremor do dedo não tem rumo
+    if (d < 7) return this.turned;                           // tremor do dedo não tem rumo
     const a = Math.atan2(dy, dx), gap = a - (this.dir ?? a), t = gap - (gap > Math.PI ? 2 * Math.PI : gap < -Math.PI ? -2 * Math.PI : 0);
-    this.sum = Math.abs(t) < 2.2 ? this.sum + t : 0;
+    if (Math.abs(t) < 2.2) { this.sum += t; this.lo = Math.min(this.lo, this.sum); this.hi = Math.max(this.hi, this.sum); } else this.sum = this.lo = this.hi = 0;
     this.dir = a; this.x = x; this.y = y; this.way += d;
-    return this.sum;
+    return this.turned;
   }
-  /** Bits para Play.step: 1, meia volta; 2, a volta inteira. */
-  get did() { const s = Math.abs(this.sum); return (s >= TURNS[1] && this.way >= 45 ? 1 : 0) | (s >= TURNS[2] && this.way >= 90 ? 2 : 0); }
+  /** O que girou mais: positivo, como o relógio; negativo, ao contrário. Quem errou o lado e voltou começa a contar da virada. */
+  get turned() { const a = this.sum - this.lo, b = this.hi - this.sum; return a >= b ? a : -b; }
+  /** Quatro bits: meia volta e volta inteira como o relógio, e as duas ao contrário. spin os põe no lugar de cada lado. */
+  get did() { const f = s => (s >= TURNS[1] && this.way >= 45 ? 1 : 0) | (s >= TURNS[2] && this.way >= 90 ? 2 : 0); return f(this.sum - this.lo) | f(this.hi - this.sum) << 2; }
 }
+/** Bits da volta para Play.step: como o relógio, do 8º em diante; ao contrário, do 18º, porque do 12º ao 17º são os do slide. */
+export const spin = (side, did) => (did & 3) << 8 + side * 2 | did >> 2 << 18 + side * 2;

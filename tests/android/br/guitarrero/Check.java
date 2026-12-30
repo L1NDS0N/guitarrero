@@ -852,8 +852,16 @@ public final class Check {
             asked[0] = 0;
             a.id = "teste-sai"; a.audio = "tem.mp3";
             try { lib.audio(a, v -> false); must(false, "cancelar"); } catch (java.io.IOException e) { must(asked[0] == 1, "pediu de novo depois de cancelar"); }
+            for (float vw : new float[] {640, 800}) {            // na tela: o que houve, e um toque pede outra vez
+                Phone p = new Phone(vw, new HashMap<>(), null, true); p.step(16);
+                Library.Song far = p.g.lib.songs.get(0).copy(); far.id = "teste-longe"; far.audio = "nada.mp3"; far.bundled = null; far.root = null; far.sound = null;
+                int had = asked[1]; p.g.song = far; p.g.begin(); p.until(() -> has(p, "Tentar de novo"), 16, "sem botão de tentar"); p.shot("carga-erro-" + (int) vw);
+                must(asked[1] == had + 1 && p.g.screen == Game.Screen.LOADING, "um pedido por vez: " + (asked[1] - had));
+                on(p, "Tentar de novo"); p.until(() -> asked[1] == had + 2 && has(p, "Tentar de novo"), 16, "pedir outra vez");
+                on(p, "Voltar"); must(p.g.screen == Game.Screen.SONGS || p.g.screen == Game.Screen.MENU, "voltar da carga: " + p.g.screen); p.g.close();
+            }
         } finally { Library.REMOTE = was; s.stop(0); }
-        System.out.println("  ok   download: insiste com o servidor ocupado, desiste do que não existe e para ao cancelar");
+        System.out.println("  ok   download: insiste com o servidor ocupado, desiste do que não existe, para ao cancelar, e a tela oferece tentar de novo");
     }
 
     /** Leitura igual à da web; busca, cache e tela com um LRCLIB de mentira. */

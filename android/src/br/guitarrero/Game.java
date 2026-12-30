@@ -736,6 +736,7 @@ final class Game implements Rules.Events {
         begin();
     }
 
+    private volatile boolean lost;                          // o que faltou foi a internet
     void begin() { begin(false); }
     /** voice: cantando, com as notas da melodia no lugar das do instrumento. */
     void begin(boolean voice) {
@@ -748,7 +749,7 @@ final class Game implements Rules.Events {
         byHand = !voice && (match ? handed() && hand.air != null : hand.on && !auto && trial == null && attempt == null);
         if (byHand && !room && hand.green()) { hand.adjust(lanes); return; }
         final int n = nowLanes();
-        progress = 0; error = null; ready = null; resuming = false; loadAt = frameT;
+        progress = 0; error = null; lost = false; ready = null; resuming = false; loadAt = frameT;
         screen = Screen.LOADING;
         if (byHand) hand.play(n, byWay());
         if (voice) canto.listen(auto);
@@ -765,7 +766,8 @@ final class Game implements Rules.Events {
                 synchronized (this) { if (me == job) ready = () -> { chart = c; if (room) { pending = notes; net.send(Online.msg("loaded")); } else fresh(); }; }
             } catch (Exception e) {
                 host.log("ERRO " + e);
-                if (me == job) error = s.bundled == null && s.root == null ? "A música não chegou. Confira a internet e tente de novo." : "Esta música não abriu.";
+                if (me == job) lost = s.bundled == null && s.root == null;
+                if (me == job) error = lost ? "A música não chegou. Confira a internet e tente de novo." : "Esta música não abriu.";
             }
         }, "carga");
         t.setDaemon(true);
@@ -2015,7 +2017,9 @@ final class Game implements Rules.Events {
         else if (error != null) a.text(error, vw / 2, y + 76, 14, Art.INK, 0, false, false);
         else { a.rect(x, y + 66, 360, 18, Art.INK); a.rect(x + 2, y + 68, 356, 14, 0xfff3deab); a.rect(x + 2, y + 68, 356 * (song.bundled != null ? 1 : progress), 14, Art.RED); }
         if (singing && error == null && !canto.live()) a.text("Ligando o microfone...", vw / 2, y + 56, 14, Art.INK, 0, false, false);
-        button("Voltar", vw / 2 - 70, y + 110, 140, 38, false, false, () -> { if (match) leaveRoom(); else back(); });
+        boolean again = error != null && lost && !match && attempt == null;      // a música não chegou: um toque pede outra vez
+        button("Voltar", again ? vw / 2 - 160 : vw / 2 - 70, y + 110, 140, 38, false, false, () -> { if (match) leaveRoom(); else back(); });
+        if (again) button("Tentar de novo", vw / 2 - 10, y + 110, 170, 38, true, true, () -> begin(singing));
     }
     // Na pausa, a pessoa troca o acorde que ouviu errado. Só nas músicas dela
     private boolean fixing;

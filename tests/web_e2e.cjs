@@ -796,6 +796,23 @@ const cases = {
     for (const [tab, name] of [['quintal', 'Coco do Lobisomem'], ['outra', 'Caju']]) { await q.click(`#op-aba [data-v=${tab}]`); await q.click('#letras [data-v=C]'); assert.strictEqual(await chosen(), name); await q.click('#letras [data-v=B]'); }
     return [p, 'música e artista sem acento, letras que pulam, teclado e voltar, em cinco telas'];
   },
+  async 'música que não chega'() {                          // #192: diz o que houve e tem Tentar de novo; e as telas de espera, no desenho dos menus
+    const phone = { hasTouch: true, isMobile: true };
+    for (const [n, width, height] of [['640', 640, 360], ['390', 390, 844]]) {
+      let fail = true, asked = 0, free;
+      const p = await open('?auto', { ...phone, viewport: { width, height }, kept: { ...SEEN, sample: false }, before: q => q.route(/\/songs\/.*\.mp3$/, async r => { asked++; if (fail) return r.abort(); await new Promise(ok => { free = ok; }); return r.continue(); }) });
+      await step(p, 'perfil'); asked = 0; await p.tap('#tocar'); await p.waitForSelector('#de-novo:visible');
+      assert.match(await p.textContent('#carga-erro'), /não chegou/); await shot(p, `carga-erro-${n}`);
+      for (const id of ['#cancelar', '#de-novo']) { const b = await p.locator(id).boundingBox(); assert(b.height >= 43 && b.x >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${id}: ${JSON.stringify(b)}`); }
+      const had = asked; fail = false; await p.tap('#de-novo'); await p.waitForSelector('#de-novo', { state: 'hidden' }); await p.waitForFunction(() => document.querySelector('#carga').offsetParent); await p.waitForTimeout(300);
+      assert(asked > had, 'não pediu outra vez'); assert(await p.locator('#carga-erro').isHidden(), 'o erro ficou na tela'); await shot(p, `carregando-${n}`);
+      free(); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 30000 });
+      if (n === '390') { await p.waitForSelector('.vire:visible'); await shot(p, 'vire-o-celular'); }
+      p.errors = p.errors.filter(e => !/ERR_FAILED/.test(e)); assert.deepStrictEqual(p.errors, []);
+      if (n === '390') return [p, 'música que não chega: o que houve, tentar de novo e a partida; em pé, o aviso de virar'];
+      await p.close();
+    }
+  },
   async 'sons do menu'() {                                  // #189: cada gesto toca o seu som, um só, com o dedo, o teclado e o mouse; na partida, nenhum; desligado, nada
     const spy = q => q.addInitScript(() => { window.heard = []; window.loud = 0; const wire = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) { if (to instanceof GainNode) this.gain4test = to; return wire.call(this, to, ...a); }; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const n = window.guitarrero?.navOf?.(this.buffer); if (n) { heard.push(n); loud = this.gain4test.gain.value; } return start.apply(this, a); }; });
     const p = await open('?auto', { kept: { ...SEEN, sample: false }, before: spy }), names = [];

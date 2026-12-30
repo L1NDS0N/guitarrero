@@ -59,7 +59,7 @@ final class DeviceSound implements Sound {
         this.ctx = ctx;
         AudioAttributes game = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         pool = new SoundPool.Builder().setMaxStreams(12).setAudioAttributes(game).build();
-        List<String> all = new ArrayList<>(Arrays.asList("taca", "azul", "ambience", "gameover", "snap", "wrong", "fim", "cem", "uivo", "alavanca", "volta", "fogueira", "coruja", "angola"));
+        List<String> all = new ArrayList<>(Arrays.asList("taca", "taca-saci", "taca-et", "taca-lobisomem", "azul", "roxo", "ambience", "gameover", "snap", "wrong", "fim", "cem", "uivo", "alavanca", "volta", "fogueira", "coruja", "angola"));
         for (String n : Cries.SCREAMS) { all.add(n); for (String v : Cries.VOICES) all.add(n + "-" + v); }
         tema = new DeviceTheme(ctx.getNoBackupFilesDir());
         pool.setOnLoadCompleteListener((p, id, bad) -> { if (bad != 0) Log.e("Guitarrero", "ERRO som que não abriu: " + id); dusk(); });      // o menu pode abrir antes de os sons chegarem
@@ -150,7 +150,7 @@ final class DeviceSound implements Sound {
         if (name.equals("miss")) cries.miss(t, rate, vol > 0);
         else if (name.equals("snap")) cries.snap(t);
         else if (name.equals("uivo")) cries.howl(t, rate, vol);
-        else if (name.equals("fim") || name.equals("cem") || name.equals("azul")) cries.end(t, name, vol);
+        else if (name.equals("fim") || name.equals("cem") || name.equals("azul") || name.equals("roxo") || name.startsWith("taca-")) cries.end(t, name, vol);
         else pool.play(fx.get(name), vol, vol, 1, 0, rate);
     }
 

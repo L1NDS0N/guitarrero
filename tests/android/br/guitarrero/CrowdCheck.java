@@ -207,8 +207,8 @@ final class CrowdCheck {
         p.step(16);
         Check.plank(p, 1); must(p.g.screen == Game.Screen.ONLINE, "tela das salas: " + p.g.screen);
         p.shot("plateia-codigo");
-        p.typed = "FOG"; p.tap(320 + 60, 35 + 232 + 18); must(p.g.told().contains("quatro letras"), "código curto: " + p.g.told());
-        p.typed = "fogo"; p.tap(320 + 60, 35 + 232 + 18); must(p.g.told().startsWith("Procurando"), "procurar: " + p.g.told());
+        p.typed = "FOG"; Check.on(p, "Assistir com o código"); must(p.g.told().contains("quatro letras"), "código curto: " + p.g.told());
+        p.typed = "fogo"; Check.on(p, "Assistir com o código"); must(p.g.told().startsWith("Procurando"), "procurar: " + p.g.told());
         double at = System.nanoTime() / 1e6 - 6000;
         JSONObject seat = Online.msg("seat", "phase", "tocando", "at", at, "song", Check.cardOf("a", "b"), "mode", "dupla", "lanes", 5, "n", 1, "players", new JSONArray("[{\"name\":\"Zeca\",\"diff\":1,\"online\":true},{\"name\":\"Zeca\",\"diff\":3,\"online\":true}]"));
         p.g.net.inbox.add(seat);
@@ -219,6 +219,13 @@ final class CrowdCheck {
         must(p.g.screen == Game.Screen.SEAT && p.snd.loaded == null, "sem a música, não há esteira: " + p.g.screen);
         p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU, "voltar sai da plateia: " + p.g.screen);
         p.g.net.inbox.add(seat); p.step(16); must(p.g.screen == Game.Screen.MENU, "resposta atrasada não reabre a folha");
+        for (boolean rail : new boolean[] {false, true}) {   // desistir antes de o servidor responder: pelo Voltar e pela barra
+            Check.plank(p, 1); p.typed = "fogo"; Check.on(p, "Assistir com o código"); must(p.g.told().startsWith("Procurando"), "procurar de novo: " + p.g.told());
+            if (rail) Check.on(p, "Jogo Rápido"); else p.g.key(Game.Key.BACK);
+            p.step(16); Game.Screen was = p.g.screen; must(was == (rail ? Game.Screen.SONGS : Game.Screen.MENU), "saiu das salas: " + was);
+            p.g.net.inbox.add(seat); p.step(16); p.step(16); must(p.g.screen == was, "a plateia abriu por cima de " + was + ": " + p.g.screen);
+            if (rail) { p.g.key(Game.Key.BACK); p.step(16); }
+        }
         p.g.close();
         System.out.println("  ok   plateia sem a música: avisa antes, só o placar");
     }
@@ -229,8 +236,8 @@ final class CrowdCheck {
         Check.Phone a = new Check.Phone(800, new java.util.HashMap<>(), null, true), b = new Check.Phone(800, new java.util.HashMap<>(), null, true), c = new Check.Phone(800, new java.util.HashMap<>(), null, true);
         Check.Phone[] all = {a, b, c};
         String[] names = {"Zeca", "Maria", "Bia"};
-        for (int i = 0; i < 3; i++) { Check.Phone p = all[i]; p.join(); p.step(16); p.g.auto = i == 0; Check.plank(p, 1); p.typed = names[i]; p.tap(400, 35 + 90); }
-        a.tap(300, 35 + 146);
+        for (int i = 0; i < 3; i++) { Check.Phone p = all[i]; p.join(); p.step(16); p.g.auto = i == 0; Check.plank(p, 1); p.typed = names[i]; Check.nick(p); }
+        Check.host(a);
         a.until(() -> a.g.roomCode() != null, 16, "abrir a sala");
         int port = a.g.lanPort();
         String code = a.g.roomCode();
@@ -240,7 +247,7 @@ final class CrowdCheck {
         });
         t.setDaemon(true);
         t.start();
-        b.tap(500, 35 + 146);
+        Check.enter(b);
         b.until(() -> b.g.lanFound() > 0, 16, "achar a sala"); b.step(16);
         b.tap(400, 15 + 72);
         b.until(() -> b.g.screen == Game.Screen.ROOM, 16, "entrar");
@@ -263,7 +270,7 @@ final class CrowdCheck {
         must(a.g.screen == Game.Screen.PLAY && b.g.screen == Game.Screen.PLAY && a.snd.pos >= 4000, "começar junto: " + a.g.screen + " " + b.g.screen);
         Rules ra = a.g.rules, rb = b.g.rules;
         cry[0] = Lan.beacon(code, "Zeca", port, 2, 2, "tocando", "Maria", "Coco do Lobisomem", 0);
-        c.tap(500, 35 + 146);
+        Check.enter(c);
         for (long end = System.currentTimeMillis() + 5000; c.g.lanFound() == 0 && System.currentTimeMillis() < end; ) turn.getAsBoolean();
         for (int i = 0; i < 20; i++) turn.getAsBoolean();
         c.shot("plateia-achar");

@@ -10,13 +10,14 @@ import java.util.Map;
  *  O que liga e desliga está em Game.OPTIONS; ajuste novo que não estiver num assunto daqui aparece em Tela. */
 final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
-        {"Jogo", "split", "slide", "tie", "moon", "arrow", "pulls", "pins"},
+        {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "theme", "cry", "buzz", "hum", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
         {"Controle", "botoes", "pads", "moves", "gest", "shake", "lean", "hand", "skins", "rever"},
         {"Aparelho", "graficos", "place", "cam", "silent", "cloud", "space", "bells", "rom", "about"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
+        {"arrow", "Notas com seta", "Algumas notas pedem para arrastar o dedo para onde a seta aponta. Escolha em quais dificuldades."},
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
         {"place", "Cenário", "O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões."},
         {"theme", "Música do menu", "A viola e o violão que tocam no menu. Na partida eles se calam."},
@@ -36,9 +37,9 @@ final class OptionsScreen {
         {"about", "Sobre e atualização", "A versão que você tem, se há uma nova, e de quem é o jogo."},
         {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
     private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
-    private static final List<String> LATE = Arrays.asList("gest", "split", "slide", "tie", "moon", "arrow", "pulls"), QUIET = Arrays.asList("theme", "rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+    private static final List<String> LATE = Arrays.asList("gest", "split", "slide", "tie", "moon", "arrow"), QUIET = Arrays.asList("theme", "rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
     // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha opcoes.webp (tools/opcoes_art.py)
-    static final List<String> PICTURES = Arrays.asList("split", "pulls", "rever", "bar", "lyrics", "chords", "tint", "strings", "calm", "buzz", "hum", "silent", "wide", "pads", "shake");
+    static final List<String> PICTURES = Arrays.asList("split", "arrow", "rever", "bar", "lyrics", "chords", "tint", "strings", "calm", "buzz", "hum", "silent", "wide", "pads", "shake");
     private static final int RAIL = 0, LIST = 1, BIG = 2;   // onde está o controle: os assuntos, a lista ou o botão grande
 
     private static final class Item { String key, name, help, now, verb = "Abrir"; boolean on, flips; Runnable go; }
@@ -64,6 +65,7 @@ final class OptionsScreen {
         for (String[] s : OTHERS) if (s[0].equals(key)) { o.name = s[1]; o.help = s[2]; }
         switch (key) {
             case "rever": o.go = g::welcome; break;
+            case "arrow": o.flips = true; o.now = Game.HEADS[g.heads()]; o.on = g.heads() > 0; o.verb = "Trocar"; o.go = g::nextHeads; break;
             case "tuner": o.go = () -> g.tuner.open(Game.Screen.OPTIONS); break;
             case "pedals": o.go = g.rack::open; break;
             case "skins": o.go = g.skins::open; break;
@@ -153,16 +155,17 @@ final class OptionsScreen {
     private void row(Item o, float x, float y, float w, boolean cur, boolean focus) {
         final String key = o.key, s = subject;
         Runnable show = () -> { chosen.put(s, key); place = RAIL; }, go = () -> { show.run(); o.go.run(); };
-        g.spot(x + w - 90, y, 90, pitch, go);
-        g.spot(x, y, w - 90, pitch, o.flips ? show : go);
-        float h = Math.min(38, pitch - 2), top = y + (pitch - h) / 2, mid = y + pitch / 2, room = w - (o.now == null ? 34 : 96);
+        float vw = o.now == null ? 76 : Math.max(76, Math.min(112, a.width(o.now, 15) + 10));       // o valor comprido alarga a placa
+        g.spot(x + w - vw - 14, y, vw + 14, pitch, go);
+        g.spot(x, y, w - vw - 14, pitch, o.flips ? show : go);
+        float h = Math.min(38, pitch - 2), top = y + (pitch - h) / 2, mid = y + pitch / 2, room = w - (o.now == null ? 34 : vw + 20);
         if (cur) { a.spr("BAR", x - 3, top - 1, w + 6, h + 2); a.spr("ARROW_R", x - 40 + (focus ? (float) Math.sin(g.clock() / 160.0) * 2 : 0), mid - 11, 44, 22); }
         a.text(o.name, x + 6, mid, Math.min(20, 20 * room / a.width(o.name, 20)), cur ? Art.CREAM : Art.INK, -1, false, cur);
         if (o.now == null) { chevron(x + w - 14, mid, 1, cur ? Art.CREAM : 0xffa32a16); return; }
         float bh = Math.min(26, h - 6);
-        if (cur) a.rect(x + w - 83.5f, mid - bh / 2 - 1.5f, 79, bh + 3, focus ? 0xffff9a3c : Art.CREAM);
-        a.rect(x + w - 82, mid - bh / 2, 76, bh, o.on ? Art.RED : cur ? 0xff8d7a5c : 0x442a1510);
-        a.text(o.now, x + w - 44, mid, Math.min(15, 15 * 70 / a.width(o.now, 15)), o.on ? Art.CREAM : Art.INK, 0, false, false);
+        if (cur) a.rect(x + w - vw - 7.5f, mid - bh / 2 - 1.5f, vw + 3, bh + 3, focus ? 0xffff9a3c : Art.CREAM);
+        a.rect(x + w - vw - 6, mid - bh / 2, vw, bh, o.on ? Art.RED : cur ? 0xff8d7a5c : 0x442a1510);
+        a.text(o.now, x + w - 6 - vw / 2, mid, Math.min(15, 15 * (vw - 6) / a.width(o.now, 15)), o.on ? Art.CREAM : Art.INK, 0, false, false);
     }
     private void legend(Item o, boolean focus) {
         a.frame(info, 8, infoW, 344);
@@ -175,8 +178,8 @@ final class OptionsScreen {
         int at = PICTURES.indexOf(o.key);
         float ph = w * 84 / 238;
         if (at >= 0 && a.pictures != null) { a.rect(x - 3, 231 - ph, w + 6, ph + 6, 0xff2a1510); a.picture(at, PICTURES.size(), x, 234 - ph, w, ph); }
-        if (o.now != null) { a.text("Agora", x, 254, 14, 0xff96221a, -1, false, false); a.text(o.now, x, 274, 20, Art.INK, -1, false, false); }
         float bw = 100 + 12 * k, bx = info + infoW - 18 - bw;
+        if (o.now != null) { a.text("Agora", x, 254, 14, 0xff96221a, -1, false, false); a.text(o.now, x, 274, Math.min(20, 20 * (bx - x - 8) / a.width(o.now, 20)), Art.INK, -1, false, false); }
         g.verb(o.verb, bx, 246, bw, focus);
         g.spot(bx, 244, bw, 48, () -> { place = RAIL; o.go.run(); });
         String when = when(o);
@@ -195,8 +198,8 @@ final class OptionsScreen {
         int at = PICTURES.indexOf(o.key);
         boolean pic = at >= 0 && a.pictures != null;
         if (pic) { a.rect(x - 2, top + 115, 124, 46, 0xff2a1510); a.picture(at, PICTURES.size(), x, top + 117, 120, 42); }
-        if (o.now != null) { a.text("Agora", x + (pic ? 132 : 0), top + 126, 13, 0xff96221a, -1, false, false); a.text(o.now, x + (pic ? 132 : 0), top + 145, 18, Art.INK, -1, false, false); }
-        float bw = 104, bx = info + infoW - 18 - bw, by = top + 117;
+        float bw = 104, bx = info + infoW - 18 - bw, by = top + 117, tx = x + (pic ? 132 : 0);
+        if (o.now != null) { a.text("Agora", tx, top + 126, 13, 0xff96221a, -1, false, false); a.text(o.now, tx, top + 145, Math.min(18, 18 * (bx - tx - 8) / a.width(o.now, 18)), Art.INK, -1, false, false); }
         g.verb(o.verb, bx, by, bw, focus);
         g.spot(bx, by - 3, bw, 48, () -> { place = RAIL; o.go.run(); });
         a.text(when(o), x, top + 173, 13, 0xcc2a1510, -1, false, false);

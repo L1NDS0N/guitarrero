@@ -70,6 +70,18 @@ final class CampanhaCheck {
         }
     }
 
+    /** Um arquivo que só traz a capa. */
+    private static byte[] covered() throws Exception {
+        java.awt.image.BufferedImage pic = new java.awt.image.BufferedImage(300, 300, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D pen = pic.createGraphics(); pen.setColor(new java.awt.Color(0x228855)); pen.fillRect(0, 0, 300, 300); pen.setColor(new java.awt.Color(0xffdd44)); pen.fillRect(75, 75, 150, 150);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream(), mp3 = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(pic, "png", png);
+        int n = png.size() + 13, all = n + 10;
+        mp3.write(new byte[] {'I', 'D', '3', 3, 0, 0, (byte) (all >> 21 & 127), (byte) (all >> 14 & 127), (byte) (all >> 7 & 127), (byte) (all & 127), 'A', 'P', 'I', 'C', (byte) (n >> 24), (byte) (n >> 16), (byte) (n >> 8), (byte) n, 0, 0, 0});
+        mp3.write("image/png".getBytes("US-ASCII")); mp3.write(new byte[] {0, 3, 0}); png.writeTo(mp3);
+        return mp3.toByteArray();
+    }
+
     static void screens() throws Exception { screens(800, 360); screens(640, 360); screens(440, 978); pad(); scenes(); }
     private static void screens(float vw, float vh) throws Exception {
         String size = "-" + (vh > vw ? "em-pe" : "" + (int) vw);
@@ -109,8 +121,15 @@ final class CampanhaCheck {
         p.g.song = l.get(l.size() - 1); p.g.begin(); play(p); must(has(p, "Escolher outra") && has(p, "Tocar de novo"), "fim da partida solta"); tidy(p, "solta" + size); p.shot("proxima" + size);
         press(p, "Tocar a próxima"); p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "a próxima da lista"); must(p.g.song == l.get(0), "deu a volta: " + p.g.song.title);
         must(was.equals(prefs.get("campanha")), "partida solta mexeu na campanha");
-        // O instrumento segue para a próxima, se ela tem notas dele nesta dificuldade; senão, fica o dela
         p.g.pause(); p.step(16); press(p, "Sair");
+        // A prévia no botão, com nome comprido e a capa que veio no arquivo
+        final Studio.Item long1 = p.g.studio.find(id[3]);
+        byte[] plain = Files.readAllBytes(p.g.studio.audio(long1).toPath());
+        Files.write(p.g.studio.audio(long1).toPath(), covered());
+        p.g.song = p.g.song(id[2]); p.g.begin(); play(p); p.until(() -> p.g.steps.cover(p.g.song(id[3])) != null, 16, "a capa da próxima"); p.step(16);
+        tidy(p, "prévia" + size); p.shot("proxima-capa" + size); press(p, "Escolher outra");
+        Files.write(p.g.studio.audio(long1).toPath(), plain);
+        // O instrumento segue para a próxima, se ela tem notas dele nesta dificuldade; senão, fica o dela
         for (int full = 0; full < 2; full++) {
             Studio.Item x = p.g.studio.find(l.get(l.indexOf(p.g.song(id[0])) + 1).id), y = new Studio.Item();
             y.id = x.id; y.chart = x.chart; y.part = "baixo"; y.notes = new int[] {9, 9, full * 9, 9};

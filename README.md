@@ -13,7 +13,7 @@ Gratuito, sem anúncio, e toca <b>as suas músicas</b>.</p>
 
 <p align="center"><img src="docs/capa.jpg" width="860" alt="Menu do Guitarrêro no celular: a banda de mamulengo, o lobisomem ao fundo e o cartaz com a turma"></p>
 
-<p align="center"><b><a href="https://github.com/L1NDS0N/guitarrero/releases/latest">Baixar para Android (menos de 4 MB) ou PS1</a></b> · <a href="#como-jogar">Como jogar</a> · <a href="#suas-músicas">Suas músicas</a> · <a href="#jogar-com-alguém">Jogar com alguém</a> · <a href="#english">English</a></p>
+<p align="center"><b><a href="https://github.com/L1NDS0N/guitarrero/releases/latest">Baixar para Android (menos de 8 MB) ou PS1</a></b> · <a href="#como-jogar">Como jogar</a> · <a href="#suas-músicas">Suas músicas</a> · <a href="#jogar-com-alguém">Jogar com alguém</a> · <a href="#english">English</a></p>
 
 | Na beira da fogueira | No Fogo Assombrado, com seis cordas |
 |---|---|
@@ -96,7 +96,7 @@ da versão de PS1 fica em `web/js/config.js`. O formato das notas está em [shar
 
 ## No Android
 
-`dist/guitarrero.apk` tem menos de 4 MB e roda no Android 9 ou mais novo, deitado, com botões nas laterais
+`dist/guitarrero.apk` tem menos de 8 MB e roda no Android 9 ou mais novo, deitado, com botões nas laterais
 (1+1, 2+2, 3+2 ou 3+3) ou controle Bluetooth. Toque na garrafa ou no meio da tela para soltar o Star Power,
 ou sacuda o aparelho, ou aperte os dois botões de volume juntos. Numa nota longa, incline o aparelho para os lados (ou use o manche) e a corda ondula.
 Dá também para tocar com guitarrinha de videogame e com teclado ou bateria MIDI no USB: em **Opções > Controle > Configurar controle**,
@@ -279,8 +279,8 @@ No Difícil e no Expert a seta aponta para **o meio, para cima, para fora ou par
 
 **Hammer-on e pull-off:** nos mesmos dois níveis, uma corda une duas notas, uma para cada polegar. No hammer-on, segure a primeira e bata na segunda. No pull-off, aperte as duas e solte a primeira quando a barra chegar: a outra soa sozinha. Quem solta antes perde a segunda.
 
-**Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas de arrastar**, desligado, traz setas de vez em
-quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
+**Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas com seta** diz onde elas aparecem: Desligado, Difícil e Expert (de fábrica) ou
+Em todas, que as traz de vez em quando também no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
 
 Nesses dois níveis chegam também, com os polegares, as **luas**, na entrada do refrão e nas explosões da música: aperte a nota e, sem soltar, siga a brasa em volta do botão. A **meia-lua** pede meia volta, para o lado que ela mostra; a **lua inteira**, a volta toda, de baixo para cima; as **luas duplas**, os dois polegares ao mesmo tempo, de baixo para cima. Sem a volta, a nota se perde.
 

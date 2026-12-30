@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 W, H = 476, 168
 CUT = {  # chave: foto e o canto e a largura do recorte, na medida do jogo (360 de alto)
     "split": ("4-trilhas", 0, 78, 800),
-    "pulls": ("arrastar", 0, 175, 370),
+    "arrow": ("arrastar", 0, 175, 370),
     "rever": ("intro-ola", 230, 60, 400),
     "bar": ("gruta", 150, 0, 115),
     "lyrics": ("letra", 270, 22, 340),

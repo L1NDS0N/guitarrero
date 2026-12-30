@@ -107,7 +107,9 @@ final class SingScreen {
     void open() { g.go(Game.Screen.SING); }
     void draw(float vw) {
         final Library.Song s = g.song;
-        float w = 500, x = vw / 2 - w / 2 + 20, in = w - 40, y = g.card(w, 306, "Cantar: " + s.title) + 66;
+        float w = 500, x = vw / 2 - w / 2 + 20, in = w - 40, y = g.card(w, 306, "") + 66;
+        String name = a.fit("Cantar: " + s.title, 20, in - 100);       // no meio, sem chegar ao X
+        a.text(name, vw / 2, y - 32, a.shrink(new String[] {name}, 27, in - 100), Art.RED, 0, true, false);
         Studio.Item own = null;
         for (Studio.Item i : g.studio.list()) if (i.id.equals(s.id)) own = i;
         final Studio.Item it = own;
@@ -117,8 +119,9 @@ final class SingScreen {
             boolean run = ask != null && !ask.over();
             g.redo.text(ask == null ? "" : run ? g.queue.turn(ask) : ask.end, x, y, in, 14.5f, Art.RED);
             y = (Art.H - 306) / 2 + 246;
-            g.button(run ? "Parar" : "Voltar", x, y, 150, 42, false, false, () -> { if (run) g.queue.stop(ask); else back(); });
-            if (!run && it != null) g.button("Escutar a voz", x + 160, y - 2, in - 160, 46, true, true, () -> g.queue.ask(Queue.TUNE, it, ""));
+            if (run) g.button("Parar", x, y, 150, 42, false, false, () -> g.queue.stop(ask));
+            if (!run && it != null) g.button("Escutar a voz", x, y - 2, in, 46, true, true, () -> g.queue.ask(Queue.TUNE, it, ""));
+            g.close(x + in + 6, (Art.H - 306) / 2 + 12, this::back);
             return;
         }
         String ms = late(), out = mic.out();
@@ -128,9 +131,9 @@ final class SingScreen {
         long best = g.sung(s);
         g.redo.text((best > 0 ? String.format(java.util.Locale.GERMANY, "No %s, seu recorde cantando é %,d. ", g.level(), best) : "") + "O microfone só ouve durante a música. Nada é gravado nem sai do aparelho.", x, y, in, 12.5f, 0xcc2a1510);
         y = (Art.H - 306) / 2 + 246;
-        g.button("Voltar", x, y, 90, 42, false, false, this::back);
-        g.button(ms.isEmpty() ? "Acertar o atraso" : "Medir de novo", x + 98, y, 150, 42, false, false, () -> g.tuner.open(Game.Screen.SING));
-        g.button("Começar a cantar", x + 256, y - 2, in - 256, 46, true, true, () -> g.begin(true));
+        g.button(ms.isEmpty() ? "Acertar o atraso" : "Medir de novo", x, y, 170, 42, false, false, () -> g.tuner.open(Game.Screen.SING));
+        g.button("Começar a cantar", x + 178, y - 2, in - 178, 46, true, true, () -> g.begin(true));
+        g.close(x + in + 6, (Art.H - 306) / 2 + 12, this::back);
     }
     void back() { g.go(Game.Screen.SONGS); }
 }

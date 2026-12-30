@@ -43,7 +43,7 @@ final class Cries {
     void snap(long t) { add("snap", 1, 0.7f, t + 1000, 0); }
     /** O lobo, quando um fogo pega (Moons). */
     void howl(long t, float rate, float vol) { add("uivo", rate, vol, t + (long) (HOWL / rate), 0); }
-    /** Música do fim da partida (tools/end_sfx.py) e a fala com o uivo do fogo azul: sair do resultado, pausar ou tocar de novo as cala, como na web. */
+    /** Música do fim da partida (tools/end_sfx.py) e as falas dos fogos: sair do resultado, pausar ou tocar de novo as cala, como na web. */
     void end(long t, String name, float vol) { add(name, 1, vol, t + 6000, 0); }
     /** Sair, pausar ou recomeçar cala tudo. */
     void hush() { for (long[] s : on) out.stop((int) s[0]); on.clear(); last = -GAP; }

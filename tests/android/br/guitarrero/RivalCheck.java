@@ -134,14 +134,14 @@ final class RivalCheck {
         Check.Phone a = new Check.Phone(640, new HashMap<>(), null, true), b = new Check.Phone(800, new HashMap<>(), null, true);
         Check.Phone[] all = {a, b};
         String[] names = {"Zeca", "Maria"};
-        for (int i = 0; i < 2; i++) { Check.Phone p = all[i]; p.join(); p.step(16); p.g.auto = true; Check.plank(p, 1); p.typed = names[i]; p.tap(p.vw / 2, 35 + 90); }
-        a.tap(220, 35 + 146);
+        for (int i = 0; i < 2; i++) { Check.Phone p = all[i]; p.join(); p.step(16); p.g.auto = true; Check.plank(p, 1); p.typed = names[i]; Check.nick(p); }
+        Check.host(a);
         a.until(() -> a.g.roomCode() != null, 16, "abrir a sala");
         final byte[] cry = Lan.beacon(a.g.roomCode(), "Zeca", a.g.lanPort(), 1, 2, "sala");
         Thread t = new Thread(() -> { try (java.net.DatagramSocket d = new java.net.DatagramSocket()) { for (;; Thread.sleep(200)) d.send(new java.net.DatagramPacket(cry, cry.length, java.net.InetAddress.getByName("127.0.0.1"), Lan.PORT)); } catch (java.io.IOException | InterruptedException e) { /* acabou */ } });
         t.setDaemon(true);
         t.start();
-        b.tap(500, 35 + 146);
+        Check.enter(b);
         b.until(() -> b.g.lanFound() > 0, 16, "achar a sala"); b.step(16);
         b.tap(400, 15 + 72);
         b.until(() -> b.g.screen == Game.Screen.ROOM, 16, "entrar");

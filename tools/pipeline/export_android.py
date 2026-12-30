@@ -107,12 +107,12 @@ def main(out):
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
     quiet = {"ambience": "16000", "coruja": "16000", "angola": "16000", "fogueira": "22050"}             # a noite do menu toca baixinho e sem agudo: vai mais leve
     jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", ["-ac", "1", "-ar", rate, "-q:a", "0"]) for n, rate in quiet.items()]
-    # O resto em Opus, metade do tamanho com o mesmo som. O SoundPool guarda até 1 MB aberto: em estéreo, uns 5,4 s; por isso cem e o uivo do fogo azul acabam um pouco antes, já quase mudos
+    # O resto em Opus, metade do tamanho com o mesmo som. O SoundPool guarda até 1 MB aberto: em estéreo, uns 5,4 s; por isso cem e o uivo dos fogos da garrafa acabam um pouco antes, já quase mudos
     say = lambda rate, ch, *more: ["-c:a", "libopus", "-ar", "48000", "-b:a", rate, "-ac", ch, *more]
     jobs += [(f, a / "sfx" / f"{f.stem}.ogg", say("14k" if "-" in f.stem else "24k", "1")) for f in sorted((WEB / "assets/gritos").glob("*.mp3"))]
-    jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", say(rate, ch)) for n, rate, ch in (("taca", "24k", "1"), ("alavanca", "28k", "1"), ("volta", "28k", "1"), ("gameover", "28k", "1"), ("snap", "28k", "1"), ("wrong", "28k", "1"), ("fim", "40k", "2"), ("uivo", "32k", "2"))]
+    jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", say(rate, ch)) for n, rate, ch in (*((n, "24k", "1") for n in ("taca", "taca-saci", "taca-et", "taca-lobisomem")), ("alavanca", "28k", "1"), ("volta", "28k", "1"), ("gameover", "28k", "1"), ("snap", "28k", "1"), ("wrong", "28k", "1"), ("fim", "40k", "2"), ("uivo", "32k", "2"))]
     jobs += [(WEB / "assets/cem.mp3", a / "sfx/cem.ogg", say("40k", "2", "-t", "5.4", "-af", "afade=t=out:st=5.1:d=0.3"))]
-    jobs += [(WEB / "assets/azul.mp3", a / "sfx/azul.ogg", say("32k", "2", "-t", "5.3", "-af", "afade=t=out:st=4.3:d=1"))]
+    jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", say("32k", "2", "-t", "5.3", "-af", "afade=t=out:st=4.3:d=1")) for n in ("azul", "roxo")]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     icon = Image.open(ROOT / "assets/raw/icone.png").convert("RGB").resize((192, 192), Image.Resampling.LANCZOS)      # a turma: tools/icon.py

@@ -161,7 +161,7 @@ final class LiftCheck {
         String notes = StudioCheck.chart(dir), map = x.map();
         p.stems = 100;
         p.g.changed(); p.step(16); Check.plank(p, 1); p.step(16);
-        p.shot("faixa-lista"); p.tap(550, 232); p.step(16); p.shot("faixa-cartao");
+        p.shot("faixa-lista"); Check.fix(p, p.g.studio.list().get(0).title); Check.on(p, "Atualizar música  >"); p.step(16); p.shot("faixa-cartao");
         must(p.g.redo.of != null, "abrir o cartão");
         p.tap(400, 30 + 162);                               // Atualizar música: sem pergunta, porque nada se perde
         p.until(() -> !p.g.redo.busy() && !x.flat(), 16, "separar o teclado pelo cartão"); p.step(16); p.shot("faixa-pronta");

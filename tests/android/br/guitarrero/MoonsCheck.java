@@ -126,7 +126,7 @@ final class MoonsCheck {
             }
             if (bad == 0) {
                 must(m.count == 3 && r.misses == 0 && r.hits == r.notes.length, "luas com o polegar: " + m.count + " de 3, " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
-                must(p.snd.bar.equals(java.util.Arrays.asList(1, 2, 1, 2, 1, 2)) && java.util.Collections.frequency(p.snd.fx, "uivo") == 3, "alavanca " + p.snd.bar + ", uivos em " + p.snd.fx);
+                must(p.snd.bar.equals(java.util.Arrays.asList(1, 2, 1, 2, 1, 2)) && java.util.Collections.frequency(p.snd.fx, "uivo") == p.snd.fx.stream().filter("taca-lobisomem"::equals).count() * 2 && p.snd.fx.stream().filter(x -> x.startsWith("taca-")).count() == 3, "alavanca " + p.snd.bar + ", uivos em " + p.snd.fx);
                 java.util.List<Integer> rung = new java.util.ArrayList<>(p.snd.gestures); rung.retainAll(java.util.Arrays.asList(Gesto.HALF, Gesto.FULL));
                 must(rung.equals(java.util.Arrays.asList(Gesto.FULL, Gesto.HALF, Gesto.HALF)) && p.snd.turned >= 3 && !p.snd.gestures.contains(0) && p.snd.gestures.size() > 3, "o som dos gestos: " + p.snd.gestures + ", " + p.snd.turned);
             } else must(m.list.get(0).n.st == 2 && r.misses == 1 && p.snd.bar.equals(java.util.Arrays.asList(1, 3)), "sem a volta a nota tinha de se perder, caso " + bad + ": " + m.list.get(0).n.st + ", " + r.misses + ", " + p.snd.bar);

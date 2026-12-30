@@ -47,7 +47,7 @@ final class PartsCheck {
         // Recordes: abre no instrumento tocado, e o botão mostra o do outro sem mudar a escolha
         p.step(16); p.tap(400 + 236, 86); p.step(16); Thread.sleep(300); p.step(16); p.step(16); p.shot("marcas-baixo");
         must(p.g.screen == Game.Screen.RANK && p.g.records.book.maps.get(0).song.equals(ID + "~0.baixo/1/4"), "marca do baixo: " + p.g.records.book);
-        p.tap(400 - 212 + 50, 7 + 90 + 14); p.step(16); Thread.sleep(300); p.step(16); p.step(16); p.shot("marcas-guitarra");
+        Check.on(p, "Guitarra"); p.step(16); Thread.sleep(300); p.step(16); p.step(16); p.shot("marcas-guitarra");
         must(p.g.records.book.maps.size() == 2 && p.g.records.book.maps.get(0).mine.get(0).score == 4321 && coco.part.equals("baixo"), "a marca da guitarra é outra: " + p.g.records.book);
         // A escolha fica guardada, e a música que só tem guitarra é tocada na guitarra
         Check.Phone q = new Check.Phone(640, prefs, null, true);

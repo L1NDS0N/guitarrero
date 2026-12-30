@@ -594,6 +594,7 @@ const cases = {
       await p.waitForFunction(l => [...document.querySelectorAll('.mao-pinos span')].every((e, i) => e.classList.contains('aceso') === (i === l)), l, { timeout: 8000 }).catch(() => { throw new Error(`o dedo da pista ${l + 1} não acendeu só ela`); });
       if (l === 1) await shot(p, 'mao-ajuste');
     }
+    assert.strictEqual(await p.locator('.mao-pinos .feito').count(), 5, 'todo dedo que valeu fica marcado');
     await p.evaluate(() => { hand.want = () => [[0, 0, 1e9], [3, 0, 1e9]]; });      // as duas de uma vez: um dedo de cada mão
     await p.waitForFunction(() => { const m = guitarrero.maos; return m.hands.held === (1 << 2 | 1 << 3) && m.hands.side.every(s => s.points) && m.camera.eyes.every(e => e.rate > 0); }, null, { timeout: 8000 }).catch(() => { throw new Error('as duas mãos juntas não valeram'); });
     for (const [w, h, n] of [[844, 390, 'deitado'], [390, 844, 'em-pe']]) {
@@ -4401,7 +4402,7 @@ const online = {
     await ctx.route('**/*', r => {                          // os mesmos endereços que WebHand.java entrega
       const u = new URL(r.request().url()).pathname, name = u.slice(u.lastIndexOf('/') + 1);
       asked.push(u);
-      const f = /^\/mao\.(html|css)$/.test(u) || /^\/js\/[a-z-]+\.js$/.test(u) || /^\/assets\/mao\/olho(-rapido)?\.wasm$/.test(u) ? path.join(from, name) : /^\/assets\/mao\/(mao\.net|fina\.net|sinais\.webp)$/.test(u) ? path.join(WEB, u) : null;
+      const f = u === '/mao.html' || /^\/css\/[a-z]+\.css$/.test(u) || /^\/assets\/(papel|borda)\.webp$/.test(u) || /^\/js\/[a-z-]+\.js$/.test(u) || /^\/assets\/mao\/olho(-rapido)?\.wasm$/.test(u) ? path.join(from, name) : /^\/assets\/(moldura\.webp|(GermaniaOne|Sancreek)-Regular\.ttf)$/.test(u) ? path.join(from, '..', name) : /^\/assets\/mao\/(mao\.net|fina\.net|sinais\.webp)$/.test(u) ? path.join(WEB, u) : null;
       return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
     });
     await lens(p);
@@ -4420,8 +4421,19 @@ const online = {
     assert(await p.evaluate(() => { const b = document.querySelector('.papel'); return b.scrollHeight <= b.clientHeight + 1; }), 'a escolinha rola num celular deitado');
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await shot(p, 'mao-aplicativo-libras-em-pe');
     assert(await p.evaluate(() => { const b = document.querySelector('.papel'), box = q => b.querySelector(q).getBoundingClientRect(); return b.scrollHeight <= b.clientHeight + 1 && box('canvas').bottom <= box('.ensino').top && box('.letras').width > 300; }), 'a escolinha não cabe em pé');
-    await p.setViewportSize({ width: 844, height: 390 });
-    await p.click('text=Pinça');
+    const fits = async mode => {                             // inteira na tela, sem rolar e sem nada por cima de nada, do celular pequeno ao Moto G24
+      for (const [w, h] of [[921, 411], [844, 390], [640, 360], [411, 921], [390, 844], [360, 640]]) {
+        await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(200); await shot(p, `mao-aplicativo-${mode}-${w}`);
+        const bad = await p.evaluate(() => { const b = document.querySelector('#mao'), seen = [...b.querySelectorAll('button, h2, canvas, .mao-pinos span, .ensino, .mao-recado, small')].filter(e => e.offsetParent); return [b.scrollHeight > b.clientHeight + 1 && 'rola', ...seen.filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(e => `sobra em ${e.textContent}`), ...seen.filter(e => e.tagName === 'BUTTON' && e.getBoundingClientRect().height < 38).map(e => `baixo: ${e.textContent}`)].filter(Boolean); });
+        assert(!bad.length, `${mode} em ${w}x${h}: ${bad.join(', ')}`);
+      }
+      await p.setViewportSize({ width: 844, height: 390 });
+    };
+    await fits('libras');
+    await p.click('text=Pinça'); await fits('pinca');
+    assert(await p.evaluate(() => document.fonts.check('20px Sancreek') && document.fonts.check('20px "Germania One"')), 'a letra do jogo não chegou à página');
+    await p.evaluate(() => run({ k: 'fechar' })); await p.evaluate(() => run({ k: 'abrir', lanes: 4, fix: 0, offset: 0, on: false })); await fits('desligada');
+    await p.click('text=Ligar a câmera'); await p.waitForFunction(() => !document.querySelector('.botoes').hidden, null, { timeout: 60000 });
     await p.evaluate(() => { hand.want = () => null; run({ k: 'tocar', n: 1, lanes: 5, fix: 0 }); });
     const ready = await heard('aberta');
     assert(ready.ok && ready.lag >= 30 && ready.lag <= 260, JSON.stringify(ready));
@@ -4431,7 +4443,7 @@ const online = {
     await shot(p, 'mao-quadrinho');
     await p.evaluate(() => run({ k: 'fechar' }));
     assert.strictEqual(await p.evaluate(() => hand.live()), 0, 'a câmera ficou ligada');
-    assert(asked.every(u => /^\/(mao\.|js\/|assets\/mao\/)/.test(u)), asked.join());
+    assert(asked.every(u => /^\/(mao\.html$|css\/|js\/|assets\/(mao\/|papel|borda|moldura|GermaniaOne|Sancreek))/.test(u)), asked.join());
     return [p, `espera de ${ready.lag} ms, só arquivos do aplicativo`];
   },
   async 'mesma conta com o aplicativo'() {

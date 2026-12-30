@@ -255,7 +255,7 @@ MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
 adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
 tabua 0; sleep 2; gestos; sleep 4; foto mao-convite
-adb shell input tap $((W * 28 / 100)) $((H * 41 / 100))      # Ligar a câmera
+adb shell input tap $((W * 27 / 100)) $((H * 69 / 100))      # Ligar a câmera, dentro da moldura
 if [ $velho = 1 ]; then
   sleep 5; foto mao-velho; adb logcat -d -v raw -s Guitarrero:V | grep -a 'mão: WebView velho' >/dev/null && ok "mão: WebView velho, o jogo avisa e segue" || no "mão: WebView velho sem aviso"
 elif espera '^MAO ligada' 90; then

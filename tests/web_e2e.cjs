@@ -377,7 +377,7 @@ const cases = {
     const where = (q, w, fy = 0.5) => q.evaluate(([w, fy]) => { const [x, y, a, b] = guitarrero.crowd.box(w), k = guitarrero.screen === 'menu' ? Math.max(innerWidth / 640, innerHeight / 360) : innerHeight / 360; return [(x + (fy > 0.5 ? 26 : a / 2) - 320) * k + innerWidth / 2, (y + b * fy - 180) * k + innerHeight / 2]; }, [w, fy]);
     const said = (q, name) => q.waitForFunction(n => { const e = document.querySelector('#quem'); return n ? !e.hidden && e.textContent === n : e.hidden; }, name, { timeout: 15000 });
     await p.waitForFunction(() => guitarrero.crowd.box(0));
-    await p.mouse.move(...await where(p, 1, 0.3)); await said(p, 'Baixista');        // o que não está atrás do papel nem dos atalhos
+    await p.mouse.move(...await where(p, 5, 0.3)); await said(p, 'Cantora');        // o que não está atrás do papel nem dos atalhos
     assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'abrir-musicas', 'o mouse no quintal tirou o foco do menu');
     await p.hover('#abrir-ranking'); await said(p, '');
     await p.keyboard.press('ArrowRight'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'seguir'); await p.focus('#abrir-quintal'); await p.keyboard.press('Enter');
@@ -3221,8 +3221,13 @@ const cases = {
     return [p, `Difícil com ${old.song.notes[2]} notas no de sempre e ${now.song.notes[2]} no da IA; os dois guardados, também na cópia`];
   },
   async 'refazer as notas'() {                              // música guardada por uma versão antiga: refazer, voltar, e nada se perde se falhar no meio
+<<<<<<< HEAD
     const demo = path.join(SONGS, 'songs'), p = await open('?auto'), row = p.locator('#arrumar'), notas = row.locator('.notas');
     const press = async name => (await fixer(p)).getByRole('button', { name, exact: true }).click();
+=======
+    const demo = path.join(SONGS, 'songs'), p = await open('?auto', { kept: { ...SEEN, graficos: 2 } }), row = p.locator('#estudio-lista li').first(), notas = row.locator('.notas');       // gráficos fixos: no Automático, uma troca de perfil regrava as opções por cima das que o teste põe
+    const press = (name, where = row) => where.getByRole('button', { name, exact: true }).click();
+>>>>>>> claude/menus-procurar-192
     const ask = what => press(`${what}: Coco`);
     const told = async t => { try { await p.waitForFunction(x => document.querySelector('#arrumar .notas').textContent.includes(x), t, { timeout: 60000 }); } catch { throw new Error(`esperava "${t}": ${await notas.textContent()}`); } };
     const kept = () => p.evaluate(async () => {              // tudo o que está no navegador: ficha, notas e o som, byte a byte
@@ -3811,29 +3816,43 @@ const online = {
     const ctx = await browser.newContext(), p = await ctx.newPage(), from = path.join(ROOT, 'build/android/assets/ouvido');
     mine.getStore()?.push(ctx);
     p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => m.type() === 'error' && p.errors.push(m.text()));
-    const asked = []; let kept = {};
+    const asked = [], half = new Map(); let kept = {}, cut, have = false;      // have: as redes já estão no aparelho
+    await p.exposeBinding('keep', (_, i, b64) => { half.set(i, Buffer.from(b64, 'base64')); if (half.size === 2) cut?.(); });
+    await p.exposeBinding('drop', () => half.clear());
     await ctx.route('**/*', r => {
       const u = new URL(r.request().url()).pathname, sound = path.join(SONGS, 'songs/coco-do-lobisomem.mp3');
       asked.push(u);
+      if (u.startsWith('/meio/')) return r.fulfill({ body: half.get(+u.slice(6)), contentType: 'application/octet-stream' });
       if (u.startsWith('/faixa/')) return r.fulfill({ body: Buffer.from(kept[u.slice(7)], 'base64'), contentType: 'application/octet-stream' });
       const f = u === '/som' ? sound : u === '/ouvido.html' ? path.join(from, 'ouvido.html') : /^\/js\/[a-z-]+\.js$/.test(u) ? path.join(from, u.slice(4)) : /^\/assets\/ouvido\/[a-z]+\.net$/.test(u) ? path.join(WEB, u) : /^\/assets\/ouvido\/(motor\.wasm|rapido\.wasm|redes\.json)$/.test(u) ? path.join(from, u.slice(15)) : null;
-      return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
+      return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream', headers: /\.net$/.test(u) ? { 'X-Guardado': have ? '1' : '0' } : {} }) : r.fulfill({ status: 404, body: '' });
     });
-    const talk = (want, kept) => p.addInitScript(([want, kept]) => {
-      window.out = null; window.steps = [];
-      window.app = { job: () => JSON.stringify({ want, lead: 2000, kept }), playing: () => false, took: s => { window.time = s; }, at: (v, t) => { steps.push([v, t]); return true; }, done: s => { out = JSON.parse(s); }, fail: c => { out = { code: c }; }, stem: (k, b64) => { (window.stems ??= {})[k] = b64; } };
-    }, [want, kept]);
+    const talk = (want, kept) => p.addInitScript(([want, kept, ready]) => {
+      window.out = null; window.steps = []; window.asks = [];
+      window.app = { job: () => JSON.stringify({ want, lead: 2000, kept }), playing: () => false, took: s => { window.time = s; }, at: (v, t) => { steps.push([v, t]); return true; }, done: s => { out = JSON.parse(s); }, fail: c => { out = { code: c }; }, stem: (k, b64) => { (window.stems ??= {})[k] = b64; }, half: s => { asks.push(s); return ready; }, piece: (i, b64) => { keep(i, b64); }, whole: () => { drop(); } };
+    }, [want, kept, half.size]);
+    // O jogo fecha com dois trechos prontos e abre de novo: continua do terceiro (#172)
     await talk(['guitarra', 'bateria']);
+    const closed = new Promise((ok, no) => { cut = ok; setTimeout(() => no(new Error(`nenhum trecho guardado: ${p.errors}`)), 60000).unref(); });
+    await p.goto('https://appassets.androidplatform.net/ouvido.html');
+    await closed; cut = null;
+    assert((await p.evaluate(() => steps)).some(([, t]) => /^Baixando/.test(t)), 'da primeira vez, diz que baixa');
+    await p.goto('about:blank'); have = true;
+    const ready = half.size;
+    assert(ready >= 2 && [...half.keys()].every((k, i) => k === i), `trechos: ${[...half.keys()]}`);
+    asked.length = 0; await talk(['guitarra', 'bateria']);
     await p.goto('https://appassets.androidplatform.net/ouvido.html');
     await p.waitForFunction(() => window.out, null, { timeout: 90000 });
     const got = await p.evaluate(() => ({ out: out.charts ?? out, names: out.names, quiet: out.quiet, stems64: window.stems, steps, time: window.time, stems: Object.entries(window.stems ?? {}).map(([k, b]) => [k, atob(b).slice(0, 4), atob(b).length]) }));
     assert(got.stems.length === 3 && got.stems.every(([, m, n]) => m === 'OggS' && n > 1e5 && n < 5e5), `faixas: ${JSON.stringify(got.stems)}`);
     assert(!got.out.code, JSON.stringify(got.out));
+    assert(!got.steps.some(([, t]) => /^Baixando/.test(t)), 'com as redes guardadas, não diz que baixa (#220)');
     assert(/^0:4\d de música em \d+ s \(abrir \d+, separar \d+, notas \d+\)$/.test(got.time), `tempo: ${got.time}`);
     assert(got.out.guitarra.notes[3].length > 100 && got.out.bateria.notes[3].length > 80 && Math.abs(got.out.guitarra.length_ms - 48000) < 2500, JSON.stringify([got.out.guitarra.length_ms, got.out.guitarra.notes[3].length]));
     assert(got.steps.length > 5 && got.steps.every(([v], i, a) => !i || v >= a[i - 1][0] - 1e-6) && got.steps.some(([, t]) => t), 'andamento');
     assert(asked.includes('/assets/ouvido/voz.net') && !asked.includes('/assets/ouvido/teclado.net'), 'só as redes que precisa');
     assert.deepStrictEqual([got.names, got.quiet], [['voz', 'bateria', 'baixo', 'guitarra'].filter(k => got.names.includes(k)).length === 4 && got.names, ['voz']]);
+    assert(asked.filter(u => u.startsWith('/meio/')).length === ready && half.size === 0 && /^\d+\|false$/.test(await p.evaluate(() => asks[0])), `continuar do meio: ${ready}, ${half.size}, ${asked.filter(u => u.startsWith('/meio/'))}`);
     // Outra vez com as faixas guardadas: não baixa rede nem separa, e somar o baixo segue as batidas da guitarra
     kept = got.stems64; asked.length = 0;
     await talk(['baixo'], { names: got.names, quiet: got.quiet, held: got.out.guitarra.beats.map(b => b - 2000) });
@@ -3843,7 +3862,7 @@ const online = {
     assert(!two.out.code && !two.stems && !two.out.names.length && two.out.charts.baixo.notes[3].length > 80, JSON.stringify([two.out.code, two.out.names, p.errors]));
     assert(asked.filter(u => u.startsWith('/faixa/')).length === 3 && !asked.some(u => /\.net$/.test(u)), `separou de novo: ${asked}`);
     assert.deepStrictEqual(two.out.charts.baixo.beats.slice(0, 60), got.out.guitarra.beats.slice(0, 60), 'as batidas são as mesmas');
-    return [p, `guitarra ${got.out.guitarra.notes[3].length}, bateria ${got.out.bateria.notes[3].length}, ${got.time}, nada sai do aparelho; com as faixas guardadas, baixo ${two.out.charts.baixo.notes[3].length} sem separar`];
+    return [p, `guitarra ${got.out.guitarra.notes[3].length}, bateria ${got.out.bateria.notes[3].length}, ${got.time}, nada sai do aparelho; cortado com ${ready} trechos, continuou deles; com as faixas guardadas, baixo ${two.out.charts.baixo.notes[3].length} sem separar`];
   },
   async 'mão no aplicativo'() {                              // a página que o WebView abre, com os arquivos do APK e um WebHand.java de mentira
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), p = await ctx.newPage(), from = path.join(ROOT, 'build/android/assets/mao');

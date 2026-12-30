@@ -750,6 +750,10 @@ public final class Check {
         try {
             must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "baixar do segundo endereço");
             must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "guardada, não baixa de novo");
+            must(Nets.kept(dir, "voz", b.length, sum) && !Nets.kept(dir, "voz", b.length + 1, sum) && !Nets.kept(dir, "baixo", b.length, sum) && Nets.note(true).get("X-Guardado").equals("1"), "dizer à página que já estava guardada");
+            Set<String> said = new java.util.HashSet<>();
+            for (String k : new String[] {"rede", "parou", "formato", "velho"}) said.add(Studio.noBand(k));
+            must(said.size() == 4 && Studio.noBand("rede").contains("internet") && !Studio.noBand("parou").contains("internet"), "cada causa com a sua frase: " + said);
             String other = "0" + sum.substring(1).replace('a', 'b');
             try { pull(Nets.open(dir, "voz", b.length, other), 1 << 20); must(false, "soma errada"); } catch (java.io.IOException e) { /* é o esperado */ }
             must(dir.list().length == 0, "soma errada não fica guardada, e a versão velha sai");
@@ -1927,6 +1931,7 @@ public final class Check {
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;
+                case "meio": HalfCheck.run(out); break;
                 case "limpeza": CleanCheck.all(new File(new File(a[3]).getParentFile(), "limpeza.json")); break;
                 case "largada": EntranceCheck.run(new File(new File(a[3]).getParentFile(), "largada.json")); break;
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;

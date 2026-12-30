@@ -73,7 +73,17 @@ for (const [want, n, busy] of [[['guitarra', 'baixo', 'bateria'], 3, false], [['
   const held = fresh.baixo.beats.map(b => b - 1500 + 7), { baixo } = (await hearBand({ mix: mix.slice() }, ['baixo'], 1500, () => {}, undefined, null, null, copy(), held)).charts;
   assert.deepStrictEqual(baixo.beats.slice(0, 20), held.slice(0, 20).map(b => b + 1500), 'as batidas de antes não ficaram');
   globalThis.fetch = get; }
+// Parada no meio e aberta de novo: só separa os trechos que faltavam, e as notas saem as mesmas (#172)
+{ from.crew = 3; from.busy = () => false;
+  const parts = [], halt = new AbortController(), want = ['guitarra', 'bateria'], turn = (half, signal, step = () => {}) => hearBand({ mix: mix.slice(), left: left.slice(), right: right.slice() }, want, 1500, step, signal, null, null, null, null, null, half);
+  await assert.rejects(turn({ done: [], save: async (s, p) => { assert.strictEqual(s, parts.length, 'trecho fora de ordem'); parts.push(p.slice()); if (s) halt.abort(); } }, halt.signal), { code: 'cancelada' });
+  assert.strictEqual(parts.length, 2);
+  const later = [], steps = [], fresh = (await turn(null)).charts;
+  assert.deepStrictEqual((await turn({ done: parts.map(p => p.slice()), save: async s => { later.push(s); } }, undefined, v => steps.push(v))).charts, fresh, 'continuar do meio mudou as notas');
+  const total = new Sound(module, left, right).count;
+  assert.deepStrictEqual(later, Array.from({ length: total - 2 }, (_, i) => i + 2), 'separou de novo o que já estava pronto');
+  assert.deepStrictEqual((await turn({ done: [...parts, ...await (async () => { const l = []; await turn({ done: parts.map(p => p.slice()), save: async (s, p) => { l.push(p.slice()); } }); return l; })()] })).charts, fresh, 'com todos os trechos prontos, as notas mudaram'); }
 const stop = new AbortController();
 await assert.rejects(run(['guitarra'], v => { if (v > 0.4) stop.abort(); }, stop.signal), { code: 'cancelada' });
 assert.strictEqual(alive, 0, 'parar larga todos os trabalhadores');
-console.log('  ok   fila da separação: as mesmas notas do caminho direto, andamento e parada');
+console.log('  ok   fila da separação: as mesmas notas do caminho direto, andamento, parada e continuar do meio');

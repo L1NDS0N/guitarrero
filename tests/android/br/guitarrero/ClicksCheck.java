@@ -42,6 +42,7 @@ final class ClicksCheck {
         p.g.pad(20, true); p.g.pad(20, false); p.step(16);
         after("o direcional passa de um a outro", () -> p.g.key(Game.Key.DOWN), "passa");
         after("entrar", () -> Check.plank(p, 0), "entra");
+        p.g.pad(20, true); p.g.pad(20, false); p.step(16); p.step(16);     // depois do toque, o controle volta a mandar
         after("outra capa", () -> p.g.key(Game.Key.RIGHT), "passa");
         after("voltar", () -> p.g.key(Game.Key.BACK), "volta");
         after("sair do jogo?", () -> p.g.key(Game.Key.BACK), "pergunta");

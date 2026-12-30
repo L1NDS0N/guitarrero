@@ -4,7 +4,7 @@ import { Drill, LANES, SEE, CALM, advise } from './drill.js';
 import { Moons } from './moons.js';
 import { KEYS } from './input.js';
 import { toward } from './thumbs.js';
-import { drawBoard, drawHud, laneX, resetView, setMoons, text } from './view.js';
+import { drawBoard, drawControls, drawHud, laneX, resetView, setMoons, spot, text } from './view.js';
 import { spr, standing, tall, H, W } from './art.js';
 
 const PADS = ['L2', 'L1', 'R1', 'R2'];
@@ -116,6 +116,7 @@ export class Treino {
     drawBoard(c, d.play, d.chart, d.now, 1);
     const finger = d.way === 'touch';
     if (this.star) drawHud(c, d.play, d.now, 60000, null, null, { calm: home.calm(), fall: 1, open: 1, words: false });
+    drawControls(c, d.play, d.now);
     if (!finger) (d.way === 'pad' ? PADS : KEYS[LANES].map(k => k.slice(3))).forEach((k, i) => text(c, k, laneX(i, LANES), tall() ? H - 96 : 338, 21, '#ffe6b0', 'center'));
     if (home.touch && d.way !== 'pad') d.hands().forEach((p, s) => p && this.#hand(c, p, s, d.stage === SEE ? 1 : 0.8));
     const f = d.phone;
@@ -123,12 +124,13 @@ export class Treino {
     const fresh = d.bad && (d.rest > 0 && !d.ok || d.clock - d.badAt < 1500);
     this.#write(!finger && !d.lesson[d.way] && home.touch ? T.finger : fresh ? d.bad : d.says, !fresh ? '' : d.bad.startsWith(T.good) ? 'bom' : 'ruim');
   }
-  /** O polegar que mostra: a ponta do dedo no pino. */
+  /** O polegar que mostra: a ponta do dedo no botão, ou no pino. */
   #hand(c, p, s, al) {
     if (p.off >= 1 || !this.thumb.naturalWidth) return;
     const w = 56, k = p.down ? 1 : 1.07, out = s ? 1 : -1, r = 30 * Math.min(1, p.turn / 0.6), q = -out * p.turn - Math.PI / 2, [dx, dy] = p.dir ? toward(p.dir, s) : [0, 0];
-    const x = laneX(p.l, LANES) + (laneX(p.to, LANES) - laneX(p.l, LANES)) * p.k + dx * p.drag * 58 + Math.cos(q) * r + out * p.off * 34;
-    const y = (tall() ? H - 158 : 300) + dy * p.drag * 58 + Math.sin(q) * r + (p.down ? 6 : 16) + p.off * 40;
+    const [x0, y0] = spot(p.l, LANES), [x1, y1] = spot(p.to, LANES);
+    const x = x0 + (x1 - x0) * p.k + dx * p.drag * 58 + Math.cos(q) * r + out * p.off * 34;
+    const y = y0 + (y1 - y0) * p.k + dy * p.drag * 58 + Math.sin(q) * r + (p.down ? 6 : 16) + p.off * 40;
     c.save(); c.globalAlpha = al * (1 - p.off); c.translate(x, y); c.rotate(s ? -0.62 : 0.62); c.scale(k, k);
     c.drawImage(this.thumb, -w / 2, -w * 0.39, w, w * 330 / 168);
     c.restore();

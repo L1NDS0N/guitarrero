@@ -38,6 +38,12 @@ export function moonNote(c, kind, x, y, w, now, col, blue, a) {
   if (w > 18) hint(c, kind, x, y - w * 0.04, w, true, now, blue, a);
 }
 
+/** No toque, em volta do próprio botão: o caminho do dedo e, com a nota na mão, quanto já foi. */
+export function around(c, m, n, x, y, r, now, blue) {
+  const w = r * 1.12 / RIM, part = m.hand?.n === n ? m.part : 0;
+  if (part > 0.08) ember(c, x, y, w, false, (m.spun < 0 ? -1 : 1) * part * span(n.moon), 7, blue, 1); else hint(c, n.moon, x, y, w, false, now, blue, 1);
+}
+
 /** De frente, ao lado da esteira, para não cobrir as notas: o giro que falta e, quando vale, o brilho. sideX(nota): onde fica; from: de onde sai. */
 export function drawMoons(c, m, now, place, blue) {
   const h = m.hand, won = m.won && now - m.won.t < SHOW ? m.won : null;

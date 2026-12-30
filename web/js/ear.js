@@ -313,6 +313,20 @@ function melodyOf(heard, voice, lead) {
   return out.sort((x, y) => x[0] - y[0]).map(([a, b, tall]) => { const at = Math.round(a * 1000 / FPS); return [at + lead, Math.round(b * 1000 / FPS) - at, tall]; });
 }
 
+const BEAT = 50;                                            // o mesmo de acts.js, que a página do Android não carrega
+/** A boca de quem canta (acts.js): o volume da voz a cada BEAT ms, em algarismos de 0 a 9, contra o mais forte dos segundos em volta, para o verso baixinho também abrir a boca. voice: onde há voz, em quadros. */
+function mouthOf(s, voice, lead) {
+  const vol = smooth(s.all, 5), size = Math.round(2 * FPS), tops = [], out = [], end = voice[voice.length - 1][1];
+  for (let a = 0; a < s.n; a += size) tops.push(percentile(vol.slice(a, a + 2 * size), 95));      // cada janela pega metade da seguinte
+  for (let k = 0, i = 0; k * BEAT <= end * 1000 / FPS + BEAT; k++) {
+    const t = Math.min(s.n - 1, Math.round(k * BEAT * FPS / 1000)), w = Math.floor(t / size);
+    while (i < voice.length && voice[i][1] <= t) i++;
+    const top = Math.max(0.3 * s.loud, tops[w], tops[w - 1] ?? 0), on = i < voice.length && t >= voice[i][0];
+    out.push(on ? Math.max(0, Math.min(9, Math.round(9 * (vol[t] / top - 0.06) / 0.8))) : 0);
+  }
+  return [lead, out.join('')];
+}
+
 /* ------------------------------------------------ bateria: verde bumbo, vermelho caixa, amarelo chimbal, azul tambor, laranja prato */
 
 const span = (a, b) => [STEPS.findIndex(k => k * RATE / WIN >= a), STEPS.findIndex(k => k * RATE / WIN >= b)];
@@ -472,7 +486,7 @@ export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, 
   const ms = held ?? grid(follow(beat.flux, knock, pace(knock, period(beat.flux)))), time = tick => Math.round(timeAt(ms, tick)) + lead, sets = {}, hands = {}, out = {};
   const force = v => Math.sqrt(v.reduce((a, x) => a + x * x, 0) / v.length), full = force(mix);
   const guide = trace(tall('guitarra', pcm.guitarra), heard.guitarra.n, ms), acts = moments(heard, guide), lift = power(heard, guide.when), span = list => list.map(([a, b]) => [time(a * RES), time(b * RES)]);
-  const sing = force(stems.voz) < HUSH * full ? null : voiceOf(heard.voz, stems.voz), melody = sing ? melodyOf(sing, acts.voice, lead) : [];      // a melodia é da música: vai com as notas de qualquer instrumento
+  const sing = force(stems.voz) < HUSH * full ? null : voiceOf(heard.voz, stems.voz), melody = sing ? melodyOf(sing, acts.voice, lead) : [], mouth = acts.voice.length ? mouthOf(heard.voz, acts.voice, lead) : null;      // a melodia é da música: vai com as notas de qualquer instrumento
   want.forEach((k, i) => {
     if (force(k === 'teclado' ? stems.teclado : pcm[k]) < HUSH * full) { sets[k] = null; return; }
     const alone = k === 'teclado' ? { ...heard, guitarra: parts('so', stems.guitarra) } : Object.fromEntries(Object.entries(heard).filter(([o]) => o !== 'teclado'));
@@ -487,7 +501,7 @@ export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, 
   const { chords, mended } = was ? keep(found, was, was.cifra ? [] : changes(harmony(mix, was.beats.map(b => b - lead)), was.beats)) : { chords: found }, bars = beats.map((_, i) => i).filter(i => i % 4 === 0);
   for (const k of want) {
     const all = sets[k];
-    out[k] = all && { v: 1, cifra: CIFRA, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), climax: span(lift.climax), voice: acts.voice.map(s => s.map(t => Math.round(t * 1000 / FPS) + lead)), notes: all.map(s => rows(s, all[3].at(-1)?.[0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), ...melody.length >= 8 && { melody }, chords, ...mended?.length && { mended }, ...hands[k] && { moves: hands[k].map(([a, b, how, by]) => [time(a), time(b), how, by]) } };
+    out[k] = all && { v: 1, cifra: CIFRA, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), climax: span(lift.climax), voice: acts.voice.map(s => s.map(t => Math.round(t * 1000 / FPS) + lead)), notes: all.map(s => rows(s, all[3].at(-1)?.[0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), ...melody.length >= 8 && { melody }, ...mouth && { mouth }, chords, ...mended?.length && { mended }, ...hands[k] && { moves: hands[k].map(([a, b, how, by]) => [time(a), time(b), how, by]) } };
   }
   step(1);
   return out;

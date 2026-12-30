@@ -343,7 +343,7 @@ final class Studio {
                 JSONArray tune = c.optJSONArray("melody");
                 x.others.put(part, y = other(x.id, part, c));
                 if (good && !x.empty()) spread(x, c);
-                tune(x, tune);
+                tune(x, tune, c.optJSONArray("mouth"));
                 save();
             } catch (IOException | JSONException e) { x.others.remove(part); if (y != null) drop(y); throw e instanceof IOException ? (IOException) e : new IOException(e); }
         }
@@ -352,12 +352,18 @@ final class Studio {
     /** Todas as notas guardadas da música: as em uso, as do outro gerador e as dos outros instrumentos. */
     private static List<Item> maps(Item x) { List<Item> l = new ArrayList<>(); l.add(x); if (x.twin != null) l.add(x.twin); for (Item y : x.others.values()) l.addAll(maps(y)); return l; }
     private static int lines(JSONObject c) { return c.optJSONArray("melody") == null ? 0 : c.optJSONArray("melody").length(); }
-    /** Põe a melodia da voz em todas as notas guardadas que não a têm. */
-    private void tune(Item x, JSONArray melody) throws IOException, JSONException {
-        if (melody == null) return;
+    /** Põe a melodia da voz, e a boca de quem canta, em todas as notas guardadas que não as têm. */
+    private void tune(Item x, JSONArray melody, JSONArray mouth) throws IOException, JSONException {
+        if (melody == null && mouth == null) return;
         List<String> all = new ArrayList<>();
         for (Item y : maps(x)) { all.add(y.chart); all.add(y.back); }
-        for (String f : all) if (!f.isEmpty() && file(f).isFile()) { JSONObject c = read(f); if (lines(c) == 0) write(file(f), c.put("melody", melody).toString()); }
+        for (String f : all) if (!f.isEmpty() && file(f).isFile()) {
+            JSONObject c = read(f);
+            boolean tall = melody != null && lines(c) == 0, open = mouth != null && c.optJSONArray("mouth") == null;
+            if (tall) c.put("melody", melody);
+            if (open) c.put("mouth", mouth);
+            if (tall || open) write(file(f), c.toString());
+        }
         x.melody = lines(read(x.chart));
     }
     /** Escuta a voz de uma música de antes de haver melodia, para cantar. As notas e os recordes ficam como estão. Chame fora do laço do jogo. */
@@ -369,7 +375,7 @@ final class Studio {
         if (!p.at(1, "")) throw new Transcriber.Refused("cancelada");
         synchronized (this) {
             if (!items.contains(x)) throw new IOException("a música foi apagada");
-            try { tune(x, c.getJSONArray("melody")); save(); } catch (JSONException e) { throw new IOException(e); }
+            try { tune(x, c.getJSONArray("melody"), c.optJSONArray("mouth")); save(); } catch (JSONException e) { throw new IOException(e); }
         }
         raise(x, b, d);
     }
@@ -406,6 +412,7 @@ final class Studio {
                 Edit.keep(now, c);
                 if (chords != null) copy(c, chords);
                 if (lines(now) > 0) c.put("melody", now.getJSONArray("melody"));
+                if (now.optJSONArray("mouth") != null) c.put("mouth", now.getJSONArray("mouth"));
                 c.remove("length_ms");
                 Item y = new Item();
                 y.rev = y.top = x.next(); y.gen = Transcriber.GEN; y.maker = maker; y.notes = Edit.counts(c); y.cifra = c.optInt("cifra");
@@ -542,7 +549,7 @@ final class Studio {
                 JSONObject now = was(x);
                 final boolean fresh = now == null || first.has("cifra") && now.toString().equals(String.valueOf(was)) && (x.untuned() || !old.isEmpty());
                 final JSONObject chords = new JSONObject((fresh ? first : now).toString());
-                final JSONArray melody = first.optJSONArray("melody");
+                final JSONArray melody = first.optJSONArray("melody"), mouth = first.optJSONArray("mouth");
                 final List<Item> done = new ArrayList<>();
                 for (Map.Entry<String, Integer> e : old.entrySet()) {
                     String k = e.getKey();
@@ -557,7 +564,7 @@ final class Studio {
                 }
                 try {
                     if (fresh && chords.has("chords") && !(done.isEmpty() && empty)) for (Item y : maps(x)) if (!done.contains(y)) alone(y, chords);
-                    if (x.melody == 0 || melody != null) tune(x, melody);
+                    tune(x, melody, mouth);
                     save();
                 } catch (IOException e) { if (done.isEmpty()) throw e; System.err.println("Guitarrero: acordes dos outros instrumentos: " + e); }
             } catch (JSONException e) { throw new IOException(e); }
@@ -585,6 +592,7 @@ final class Studio {
         int[] n;
         try {
             n = Edit.counts(c);
+            if (c.optJSONArray("mouth") == null && file(x.chart).isFile()) c.putOpt("mouth", read(x.chart).optJSONArray("mouth"));
             if (lines(c) == 0 && x.melody > 0 && file(x.chart).isFile()) c.putOpt("melody", read(x.chart).optJSONArray("melody"));      // de antes, ou do jeito antigo, sem a banda separada
         } catch (JSONException e) { throw new IOException(e); }
         x.melody = lines(c);

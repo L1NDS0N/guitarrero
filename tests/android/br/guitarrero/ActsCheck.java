@@ -23,6 +23,13 @@ final class ActsCheck {
             Check.must(voice.toString().equals(c.getJSONArray(3).toString()), "onde há voz: " + voice);
             Check.must(out.toString().equals(c.getJSONArray(2).toString()), "solo vocal: " + out + " e na web " + c.getJSONArray(2));
         }
+        JSONArray jaws = o.getJSONArray("jaws");
+        for (int i = 0; i < jaws.length(); i++) {
+            JSONObject c = jaws.getJSONArray(i).getJSONObject(0).put("beats", new JSONArray()).put("bars", new JSONArray()).put("notes", new JSONArray());
+            JSONArray at = jaws.getJSONArray(i).getJSONArray(1), want = jaws.getJSONArray(i).getJSONArray(2);
+            Acts.Mouth m = Library.parse(c).mouth;
+            for (int k = 0; k < at.length(); k++) Check.must(Acts.Mouth.gape(m, at.getDouble(k)) == want.getInt(k), "boca " + i + " em " + at.getDouble(k) + ": " + Acts.Mouth.gape(m, at.getDouble(k)) + " e na web " + want.getInt(k));
+        }
         Check.must(Acts.vocals(new int[][] {{1, 2}}, new JSONArray(), new ArrayList<Lyrics.Line>())[0][1] == 2, "a marca das notas vale mais");
     }
 

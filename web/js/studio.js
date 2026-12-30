@@ -75,15 +75,15 @@ const same = (v, was) => JSON.stringify(wasOf(v)) === JSON.stringify(was);      
 
 /** Quantos trechos tem a melodia da voz, para a ficha da música. */
 const lines = chart => chart.melody?.length || undefined;
-/** Põe a melodia em todas as notas guardadas que não a têm: ela é da música, não do instrumento. */
-const tuned = (v, melody) => { if (melody) for (const p of maps(v)) p.chart.melody ??= melody; return v; };
+/** Põe a melodia, e a boca de quem canta, em todas as notas guardadas que não as têm: são da música, não do instrumento. */
+const tuned = (v, melody, mouth) => { for (const p of maps(v)) { if (melody) p.chart.melody ??= melody; if (mouth) p.chart.mouth ??= mouth; } return v; };
 /** Escuta a voz de uma música de antes de haver melodia, para cantar. As notas e os recordes ficam como estão. Devolve o que mudou na ficha. */
 export async function findMelody(id, lead, step, signal) {
   const f = await both(id).catch(() => null);
   if (!f?.song || !f.audio) throw fail('sumiu');
-  const got = await hearFile(f.audio, wide(f.song, ['voz']), lead, step, signal, { old: false, ...await kept(f, ['voz'], lead) }), melody = got.charts.voz?.melody;
+  const got = await hearFile(f.audio, wide(f.song, ['voz']), lead, step, signal, { old: false, ...await kept(f, ['voz'], lead) }), { melody, mouth } = got.charts.voz ?? {};
   if (!melody) throw mute(await saveLifts(id, got), 'calada');
-  return { ...await write(id, (song, v) => [tuned(v, melody), { melody: melody.length }]), ...await saveLifts(id, got) };
+  return { ...await write(id, (song, v) => [tuned(v, melody, mouth), { melody: melody.length }]), ...await saveLifts(id, got) };
 }
 
 /* ------------------------------------------------ trocar as notas */
@@ -94,6 +94,7 @@ async function change(id, make, part) {
   return write(id, (song, v) => {
     if (part && partOf(song) !== part) throw fail('mudou');
     const now = make(song, v);
+    if (v.chart.mouth) now.chart.mouth ??= v.chart.mouth;
     if (v.chart.melody) now.chart.melody ??= v.chart.melody;                 // de antes, ou do jeito antigo, sem a banda separada
     const { prev: _, ...rest } = v, rev = now.rev ?? (now.same ? song.rev ?? 0 : next(song, v.prev));
     return [{ ...rest, chart: now.chart, ...now.prev && { prev: now.prev } }, { ...face({ ...now, rev }), top: Math.max(song.top ?? 0, song.rev ?? 0, rev), melody: lines(now.chart) }];
@@ -127,12 +128,12 @@ export async function update(id, lead, step, signal, mine = false) {
   const got = await hearFile(f.audio, wide(song, want), lead, step, signal, { old: empty, was, by, ...await kept(f, want, lead) }), { charts, gen } = got, any = want.map(k => charts[k]).find(Boolean);
   if (!any) throw mute(await saveLifts(id, got));
   const diff = await write(id, (song, v) => {
-    const own = any.cifra && same(v, was) && (untuned(song) || old.length) || !v.chart.chords?.length ? any : v.chart, melody = v.chart.melody ?? any.melody, olds = Object.fromEntries(old.map(k => { const e = of(song, v, k); return [k, e && { ...e, chart: e.chart, prev: e.prev }]; }));
-    let out = tuned(own === v.chart ? v : tune(v, own), melody), more = { cifra: own.cifra, melody: melody?.length };
+    const own = any.cifra && same(v, was) && (untuned(song) || old.length) || !v.chart.chords?.length ? any : v.chart, melody = v.chart.melody ?? any.melody, mouth = v.chart.mouth ?? any.mouth, olds = Object.fromEntries(old.map(k => { const e = of(song, v, k); return [k, e && { ...e, chart: e.chart, prev: e.prev }]; }));
+    let out = tuned(own === v.chart ? v : tune(v, own), melody, mouth), more = { cifra: own.cifra, melody: melody?.length };
     for (const k of old) {
       const e = olds[k];
       if (!charts[k] || !e || (e.rev ?? 0) !== (of(f.song, f, k).rev ?? 0)) continue;      // quase não toca, ou outra janela já trocou estas notas: ficam como estão
-      const { chart } = tune({ chart: { ...charts[k], id, ...keep(e.chart), ...melody && { melody } } }, own), has = e.chart.notes.some(n => n.length), rev = next(e, e.prev), x = { ...e.maker && { maker: e.maker }, ...e.twin && { twin: e.twin }, chart, gen, hand: false, rev, top: rev, prev: has ? { chart: e.chart, gen: e.gen, hand: e.hand, rev: e.rev ?? 0 } : e.prev };
+      const { chart } = tune({ chart: { ...charts[k], id, ...keep(e.chart), ...melody && { melody }, ...mouth && { mouth } } }, own), has = e.chart.notes.some(n => n.length), rev = next(e, e.prev), x = { ...e.maker && { maker: e.maker }, ...e.twin && { twin: e.twin }, chart, gen, hand: false, rev, top: rev, prev: has ? { chart: e.chart, gen: e.gen, hand: e.hand, rev: e.rev ?? 0 } : e.prev };
       if (k !== partOf(song)) { out = { ...out, parts: { ...out.parts, [k]: x } }; continue; }
       const { prev: _, ...rest } = out;
       out = { ...rest, chart, ...x.prev && { prev: x.prev } }; more = { ...more, ...face(x) };
@@ -178,8 +179,8 @@ export async function addParts(id, want, lead, step, signal) {
     const now = partsOf(song), fresh = good.filter(k => !now.includes(k)), parts = { ...v.parts };
     for (const k of fresh) parts[k] = { chart: { ...charts[k], id, ...keep(v.chart) }, gen: GEN };
     const own = same(v, was) ? charts[good[0]] : v.chart;
-    const melody = v.chart.melody ?? charts[good[0]].melody;
-    return [tuned(tune({ ...v, parts }, own), melody), { cifra: own.cifra, part: partOf(song), parts: Object.keys(PARTS).filter(k => now.includes(k) || fresh.includes(k)), melody: melody?.length }];
+    const melody = v.chart.melody ?? charts[good[0]].melody, mouth = v.chart.mouth ?? charts[good[0]].mouth;
+    return [tuned(tune({ ...v, parts }, own), melody, mouth), { cifra: own.cifra, part: partOf(song), parts: Object.keys(PARTS).filter(k => now.includes(k) || fresh.includes(k)), melody: melody?.length }];
   });
   return { ...diff, ...await saveLifts(id, got), missing: want.filter(k => !charts[k]) };
 }
@@ -208,7 +209,7 @@ export async function addTwin(id, lead, step, signal) {
   if (!chart) throw mute(await saveLifts(id, got));
   const diff = await write(id, (song, v) => {
     if (partOf(song) !== part || v.twin) throw fail('mudou');
-    const melody = v.chart.melody ?? chart.melody, twin = tune({ chart: { ...chart, id, ...keep(v.chart), ...melody && { melody } } }, v.chart.chords?.length ? v.chart : chart);
+    const melody = v.chart.melody ?? chart.melody, mouth = v.chart.mouth ?? chart.mouth, twin = tune({ chart: { ...chart, id, ...keep(v.chart), ...melody && { melody }, ...mouth && { mouth } } }, v.chart.chords?.length ? v.chart : chart);
     return swap(song, { ...v, twin: { ...twin, gen: GEN, maker, rev: next(song, v.prev) } });
   });
   return { ...diff, ...await saveLifts(id, got) };

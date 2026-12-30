@@ -3,7 +3,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { pace, vocals, voices } from '../web/js/acts.js';
+import { gape, mouth, pace, vocals, voices } from '../web/js/acts.js';
 
 export function check() {
   const beats = bpm => Array.from({ length: 200 }, (_, i) => 2000 + Math.round(i * 60000 / bpm)), chart = (notes, extra) => ({ notes: [[], [], [], notes], ...extra }), paces = [], leads = [];
@@ -35,7 +35,17 @@ export function check() {
     leads.push([notes, lines, want, voices(chart(notes), lines)]);
   }
   assert(leads.filter(l => l[2].length).length > 100);
-  return { paces, leads };
+  // A boca de quem canta: a curva que veio nas notas, ou as sílabas da melodia; a mesma abertura na web e no Android
+  const jaws = [];
+  for (let k = 0; k < 60; k++) {
+    const melody = [], voice = [];
+    for (let t = rnd(3000); t < 20000; t += rnd(4) ? rnd(300) : 1500) { const len = 60 + rnd(900); melody.push([t, len, rnd(5) ? 50 + rnd(20) : 0]); if (rnd(3)) voice.push([t, t + len + rnd(200)]); t += len; }
+    const c = { ...k % 3 !== 1 && { melody }, ...k % 2 && { voice }, ...k % 3 === 0 && { mouth: [rnd(4000) - 1000, Array.from({ length: 300 }, () => rnd(10)).join('')] } }, m = mouth(c), at = Array.from({ length: 80 }, () => rnd(230000) / 10 - 500);
+    assert.strictEqual(!m, !c.mouth && !c.melody);
+    if (!c.mouth && m) for (const [t, len] of melody) if (len > 250) assert(gape(m, t + 100) > 2000, 'sílaba de boca fechada');
+    jaws.push([c, at, at.map(t => gape(m, t))]);
+  }
+  return { paces, leads, jaws };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const out = check();

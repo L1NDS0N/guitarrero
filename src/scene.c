@@ -370,12 +370,14 @@ static int lift(int i, int j, int on, int *elbow) {
 	return h < 0 ? 0 : h;
 }
 
-// Verso de quem? De 8 em 8 batidas troca: dois do cantor, um de quem responde, um em coro com ele.
+// Quem canta agora? O cantor, sempre que há voz; de 8 em 8 batidas entram com ele um de quem responde e, depois, o coro.
 static int sings(int i) {
 	static const uint8_t answer[4] = {5, 3, 1, 2};
 	int v = S->beat >> 15, b = answer[v >> 2 & 3];
-	return (v & 3) < 2 ? i == 0 : (v & 3) == 2 ? i == b : !i || i == b || i == 6;
+	return !i || (v & 2 && i == b) || ((v & 3) == 3 && i == 6);
 }
+static int voiced(void) { return S->voice ? S->voice > 1 : S->sing; }
+static int gape(int i, int k) { return clampi(!S->voice ? k : i ? (S->voice - 1) * 3 / 4 : S->voice - 1, 0, 4096); }      // k: o compasso, sem a curva da voz
 
 static void tic_step(void) {
 	static const uint8_t who[] = {1, 3, 4, 2, 5, 1, 6, 4, 7}, bound[] = {T_SIM, T_NAO_CEU, T_NAO_CHAO, T_PULO, T_SIM, T_CHAMA}, unbound[] = {T_ABRE, T_FOLE, T_CEU, T_CHAMA, T_NAO_CEU, T_ABRE};
@@ -498,8 +500,8 @@ static void pose(int i, int inst, int ph) {
 		P.slack = u > 900 && u < 2300 ? isin((u - 900) * 3 / 2) : 0;
 		if (b & 1) P.footr = up * f[1] >> 11; else P.footl = up * f[1] >> 11;
 	}
-	if (S->playing && S->sing && (loose > 2000 ? !i : sings(i)))
-		P.mouth = clampi(1700 + tug(q * 2 + i * 200) + isin(q * 3) / 4, 0, 4096);
+	if (S->playing && voiced() && (loose > 2000 ? !i : sings(i)))
+		P.mouth = gape(i, 1700 + tug(q * 2 + i * 200) + isin(q * 3) / 4);
 	if (fry && !i) {                           // frita: ora olha a mão no braço do violão, ora joga a cabeça para trás; joelho dobrado, um pé à frente
 		int up = (4096 + tug(S->beat / 8 + 3000)) >> 1;
 		P.nod += ((up * 1000 >> 12) - 460) * fry >> 12; P.look -= ((4096 - up) * 200 >> 12) * fry >> 12;

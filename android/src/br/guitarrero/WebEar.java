@@ -135,7 +135,7 @@ final class WebEar {
             /** O motor nativo serve aqui? Se sim, a página lhe manda o som e busca os trechos em pronto/N. */
             @JavascriptInterface public boolean swift() { return swift; }
             /** Se a rede já está guardada no aparelho: aí a página nem a abre. */
-            @JavascriptInterface public boolean has(String net) { try { JSONObject o = list(net); return Nets.kept(nets, net, o.getLong("size"), o.getString("sha")); } catch (IOException | JSONException e) { return false; } }
+            @JavascriptInterface public boolean has(String net) { try { JSONObject o = list(net); boolean have = Nets.kept(nets, net, o.getLong("size"), o.getString("sha")); if (have) Log.i(TAG, "OUVIDO rede " + net + ": guardada"); return have; } catch (IOException | JSONException e) { return false; } }
             @JavascriptInterface public boolean begin(int samples, double gain, String names) { return WebEar.this.begin(samples, (float) gain, names.split(" ")); }
             @JavascriptInterface public void sound(int at, String b64) { Motor m = motor; if (m != null) m.sound(at, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); }
             @JavascriptInterface public void split(int first) { WebEar.this.split(first); }

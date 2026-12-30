@@ -30,22 +30,19 @@ async function middle(size) {
   return { done, save: async (i, part) => app.piece(i, await text64(new Blob([part]))) };
 }
 // O separador nativo (Motor.java): recebe o som em 16 bits, com o ganho que o faz caber neles, e devolve cada trecho pronto
-const lap = {}, mark = (k, t) => { lap[k] = (lap[k] ?? 0) + performance.now() - t; };
 const motor = app.swift() ? {
   has: k => app.has(k),
   async begin(left, right, names) {
-    let t = performance.now(); console.log(`lab: até aqui ${t | 0}`);
     let top = 1;
     for (const c of [left, right]) for (const v of c) top = Math.max(top, Math.abs(v));
-    const by = 32767 / top, piece = 1 << 19; mark('topo', t); t = performance.now();
+    const by = 32767 / top, piece = 1 << 19;
     if (!app.begin(left.length, 1 / by, names.join(' '))) return false;
-    this.on = true; mark('begin', t);
+    this.on = true;
     for (let at = 0; at < left.length; at += piece) {
-      const n = Math.min(piece, left.length - at), out = new Int16Array(n * 2); t = performance.now();
+      const n = Math.min(piece, left.length - at), out = new Int16Array(n * 2);
       for (let i = 0; i < n; i++) { out[2 * i] = Math.round(left[at + i] * by); out[2 * i + 1] = Math.round(right[at + i] * by); }
-      mark('conta', t); t = performance.now(); const b = await text64(new Blob([out])); mark('texto', t); t = performance.now(); app.sound(at, b); mark('ponte', t);
+      app.sound(at, await text64(new Blob([out])));
     }
-    console.log(`lab: ${JSON.stringify(lap)}`);
     return true;
   },
   split: first => app.split(first),
@@ -74,7 +71,7 @@ try {
   src.buffer = full; src.connect(ctx.destination); src.start();
   const mix = (await ctx.startRendering()).getChannelData(0).slice(), side = c => full.getChannelData(Math.min(c, full.numberOfChannels - 1)).slice(), left = side(0), right = side(1);
   full = src.buffer = null;
-  console.log(`lab: som aberto ${performance.now() | 0}`); const open = performance.now() / 1000;                    // a página nasce junto com o pedido
+  const open = performance.now() / 1000;                    // a página nasce junto com o pedido
   const ms = Math.round(mix.length / RATE * 1000);
   let got, names = [];                                     // names vazio: nada foi separado agora
   if (kept) try { got = await hearBand({ mix: mix.slice() }, want, lead, step, stop.signal, was, null, await opened(mix), kept.held?.filter(b => b < ms), by); }

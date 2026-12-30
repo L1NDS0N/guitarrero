@@ -4,7 +4,7 @@ import { fit, press } from './lift.js';
 import { RATE } from './transcribe.js';
 // Um trabalhador pode buscar os arquivos dele sem passar pelo WebViewClient, que é quem os entrega: lê aqui e monta tudo pronto
 const done = {};
-for (const f of ['ear-fit', 'moves-fit', 'harmony', 'transcribe', 'moves', 'riff', 'cifra', 'ear', 'separa', 'band-worker']) {
+for (const f of ['ear-fit', 'moves-fit', 'harmony', 'transcribe', 'moves', 'riff', 'cifra', 'cura', 'ear', 'separa', 'band-worker']) {
   const text = await (await fetch(`js/${f}.js`)).text();
   done[f] = URL.createObjectURL(new Blob([text.replace(/from '\.\/([a-z-]+)\.js'/g, (_, k) => `from '${done[k]}'`)], { type: 'text/javascript' }));
 }
@@ -32,7 +32,7 @@ async function opened(mix) {
   }
   return out;
 }
-const { want, lead, was, kept } = JSON.parse(app.job()), stop = new AbortController(), step = (v, text) => { if (!app.at(v, text || '')) stop.abort(); };
+const { want, lead, was, kept, by } = JSON.parse(app.job()), stop = new AbortController(), step = (v, text) => { if (!app.at(v, text || '')) stop.abort(); };
 try {
   let full;
   try { full = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await (await fetch('som')).arrayBuffer()); } catch { throw Object.assign(new Error('formato'), { code: 'rede' }); }      // o Java tenta do jeito dele
@@ -43,9 +43,9 @@ try {
   const open = performance.now() / 1000;                    // a página nasce junto com o pedido
   const ms = Math.round(mix.length / RATE * 1000);
   let got, names = [];                                     // names vazio: nada foi separado agora
-  if (kept) try { got = await hearBand({ mix: mix.slice() }, want, lead, step, stop.signal, was, null, await opened(mix), kept.held?.filter(b => b < ms)); }
+  if (kept) try { got = await hearBand({ mix: mix.slice() }, want, lead, step, stop.signal, was, null, await opened(mix), kept.held?.filter(b => b < ms), by); }
   catch (e) { if (e.code === 'cancelada') throw e; console.log(`ouvido, faixas guardadas: ${e.message}`); }       // não abriram: separa de novo
-  if (!got) { got = await hearBand({ mix, left, right }, want, lead, step, stop.signal, was, stem); names = got.names; }
+  if (!got) { got = await hearBand({ mix, left, right }, want, lead, step, stop.signal, was, stem, null, null, by); names = got.names; }
   const { charts, quiet } = got;
   for (const c of Object.values(charts)) if (c) c.length_ms = ms + lead;      // a duração, que só esta página sabe
   const s = v => Math.round(v), text = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} de música em ${s(performance.now() / 1000)} s (abrir ${s(open + took.redes)}, separar ${s(took.separar)}, notas ${s(took.notas)})`;

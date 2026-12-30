@@ -1,0 +1,36 @@
+{
+ "vagas": 4,
+ "pedais": [
+  {"id": "roda", "name": "Roda de Oleiro", "kind": "Roda de tom", "text": "O tom sobe e desce com o balanço, como o barro na mão.", "by": null, "look": ["#b5522b", "roda", 1],
+   "chain": [{"op": "delay", "ms": [3, 3], "wet": 1}]},
+  {"id": "wah", "name": "Boca de Sapo", "kind": "Wah", "text": "Abre e fecha a boca: uá, uá.", "by": "estreia", "look": ["#4f7a3a", "sapo", 1],
+   "chain": [{"op": "filter", "mode": "band", "hz": [1000, 1.1], "q": 3.5, "wet": 0.8, "dry": 0.3}]},
+  {"id": "brasa", "name": "Brasa Viva", "kind": "Distorção", "text": "Quanto mais balança, mais queima.", "by": "trinta", "look": ["#a8281e", "fogo", 3],
+   "chain": [{"op": "drive", "gain": [10, 0, 30], "bias": 0.8, "tone": 5000}]},
+  {"id": "coro", "name": "Coro de Novena", "kind": "Coro", "text": "Uma guitarra só, e parecem três rezando juntas.", "by": "cinco-musicas", "look": ["#3b5f8a", "sino", 2],
+   "chain": [{"op": "delay", "ms": [14, 2, 0, 2.5], "lfo": 0.9, "wet": 0.7, "dry": 0.8}]},
+  {"id": "vagalume", "name": "Vaga-lume", "kind": "Tremolo", "text": "Acende e apaga, e mais fundo no balanço.", "by": "mil", "look": ["#c79a2b", "vagalume", 2],
+   "chain": [{"op": "tremolo", "lfo": 6, "depth": [0.55, 0, 0.4]}]},
+  {"id": "grota", "name": "Eco da Grota", "kind": "Eco", "text": "Grite na beira da pedra, que ela responde.", "by": "hora", "look": ["#5a5248", "serra", 3],
+   "chain": [{"op": "delay", "ms": 240, "back": [0.35, 0, 0.3], "wet": 0.5, "dry": 1}]},
+  {"id": "redemoinho", "name": "Redemoinho", "kind": "Fase", "text": "O vento do Saci rodando em volta da nota.", "by": "dificil", "look": ["#7a4a86", "redemoinho", 2],
+   "chain": [{"op": "phase", "hz": [700, 1, 0, 0.8], "lfo": 0.6, "back": 0.4, "wet": 0.6, "dry": 0.6}]},
+  {"id": "radiola", "name": "Rádio de Pilha", "kind": "Rádio velho", "text": "O som que chegava da cidade, chiado e de longe.", "by": "cinco", "look": ["#8a6a3c", "radio", 2],
+   "chain": [{"op": "filter", "mode": "band", "hz": [1200, 0.5], "q": 0.9}, {"op": "crush", "bits": 6, "hz": [9000, 0.8]}]},
+  {"id": "oitava", "name": "Dois Cabras", "kind": "Oitava", "text": "Um canta em cima, o outro responde embaixo.", "by": "centena", "look": ["#2f6f6a", "dupla", 2],
+   "chain": [{"op": "octave", "up": [0.5, 0.5], "down": [0.5, -0.5], "dry": 0.8}]},
+  {"id": "boitata", "name": "Couro de Boitatá", "kind": "Flanger", "text": "Um chiado de fogo que corre pela corda.", "by": "expert", "look": ["#c4561c", "cobra", 3],
+   "chain": [{"op": "delay", "ms": [2.2, 1.2, 0, 0.7], "lfo": 0.35, "back": 0.6, "wet": 0.7, "dry": 0.7}]},
+  {"id": "ferro", "name": "Triângulo Doido", "kind": "Anel", "text": "A nota bate no ferro e sai torta.", "by": "vinte-musicas", "look": ["#7d8288", "triangulo", 1],
+   "chain": [{"op": "ring", "hz": [420, 1], "wet": 0.6, "dry": 0.5}]},
+  {"id": "trovoada", "name": "Trovoada", "kind": "Fuzz com oitava", "text": "Quando ela entra, o terreiro inteiro escuta.", "by": "cheia", "look": ["#2b2f45", "raio", 3],
+   "chain": [{"op": "octave", "up": [0.5, 0, 0.5], "down": 0.5, "dry": 0.6}, {"op": "drive", "gain": [40, 0, 40], "bias": 0.3, "tone": 3800}]}
+ ],
+ "prontas": [
+  {"name": "Só a roda", "chain": ["roda"]},
+  {"name": "Solo de fogueira", "chain": ["wah", "brasa", "grota"]},
+  {"name": "Reza e vento", "chain": ["coro", "redemoinho", "grota"]},
+  {"name": "Rádio assombrado", "chain": ["radiola", "vagalume", "ferro"]},
+  {"name": "Fim do mundo", "chain": ["trovoada", "boitata", "roda", "grota"]}
+ ]
+}

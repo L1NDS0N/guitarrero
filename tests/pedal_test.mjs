@@ -1,0 +1,62 @@
+// A pedaleira (web/js/pedal.js) sem navegador: os dados, o volume, o teto, os estalos e o que cada bloco faz com o som.
+// Grava as contas para o Android conferir as dele (tests/android_test.sh): node tests/pedal_test.mjs [arquivo.json]
+import assert from 'node:assert';
+import fs from 'node:fs';
+import { Board, known } from '../web/js/pedal.js';
+import { soft } from '../web/js/lift.js';
+
+const read = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), T = JSON.parse(read('shared/pedais.json')), life = JSON.parse(read('shared/vida.json'));
+assert.strictEqual(read('shared/pedais.json'), read('web/data/pedais.json'), 'web/data/pedais.json é cópia de shared/');
+const RATE = 24000, TAU = 2 * Math.PI, P = 0.25, by = new Set(life.conquistas.map(c => c.id)), ids = T.pedais.map(p => p.id);
+
+/* os dados */
+assert(new Set(ids).size === ids.length && T.pedais.filter(p => p.by === null).length === 1, 'chaves repetidas, ou mais de um pedal de início');
+for (const p of T.pedais) assert(known(p) && (p.by === null || by.has(p.by)) && p.name.length <= 18 && p.kind.length <= 18 && p.text.length <= 60, `pedal ${p.id}`);
+for (const c of T.prontas) assert(c.chain.length <= T.vagas && c.chain.every(id => ids.includes(id)) && new Set(c.chain).size === c.chain.length, `combinação ${c.name}`);
+assert(!known({ chain: [{ op: 'futuro' }] }) && !known({}) && !known({ chain: [] }) && !known({ chain: [{ op: 'constructor' }] }), 'bloco que não existe');
+
+/* o som: um acorde dedilhado três vezes */
+const chord = (seconds, notes) => Float64Array.from({ length: seconds * RATE }, (_, i) => { const t = i / RATE, u = t % 1; return notes.reduce((s, f) => { for (let h = 1; h < 7; h++) s += 0.1 / h * Math.sin(TAU * f * h * t); return s; }, 0) * Math.exp(-u * 1.5) * Math.min(1, u * 200); });
+const x = chord(3, [196, 247, 294]), sway = t => Math.sin(TAU * 4 * t);
+const play = (chains, s = x, bend = sway, from = 0.1, to = 2.8) => { const b = new Board(RATE, chains); return Float64Array.from(s, (v, i) => { const t = i / RATE; b.step(v, t >= from && t < to, bend(t)); return v + P * b.a + b.b; }); };
+const power = (y, a, b) => { let s = 0; for (let i = Math.round(a * RATE); i < b * RATE; i++) s += y[i] ** 2; return s; }, dB = (a, b) => 10 * Math.log10(a / b), dry = play([]);
+for (let i = 0; i < x.length; i++) assert(Math.abs(dry[i] - x[i] * (1 + P)) < 1e-12, 'pedaleira vazia mexeu no som');
+
+const chain = id => T.pedais.find(p => p.id === id).chain, combos = [...ids.map(a => [a]), ...ids.flatMap(a => ids.filter(b => b !== a).map(b => [a, b])), ...T.prontas.map(c => c.chain)];
+let loudest = 0, worst = 0;
+for (const c of combos) for (const bend of [sway, () => 0]) {
+  const y = play(c.map(chain), x, bend), off = dB(power(y, 0.6, 2.8), power(dry, 0.6, 2.8)), top = y.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  assert(y.every(Number.isFinite) && Math.abs(off) < 4 && Math.abs(soft(top)) <= 1, `${c}: ${off.toFixed(1)} dB, pico ${top.toFixed(2)}`);
+  // fora da nota longa, o som é o de sempre, na amostra
+  for (let i = 0; i < x.length; i++) if (i < 0.099 * RATE || i > 2.95 * RATE) assert(Math.abs(y[i] - dry[i]) < 1e-9, `${c} ficou soando fora da nota longa`);
+  loudest = Math.max(loudest, top); worst = Math.max(worst, Math.abs(off));
+}
+// entrar e sair no meio do som não estala: perto dali, nada muda mais depressa do que no resto do som
+for (const id of ids) {
+  const y = play([chain(id)], x, sway, 0.5, 1.5), jump = (a, b) => { let m = 0; for (let i = Math.round(a * RATE); i < b * RATE; i++) m = Math.max(m, Math.abs(y[i] - 2 * y[i - 1] + y[i - 2])); return m; };
+  assert(Math.max(jump(0.498, 0.52), jump(1.498, 1.52)) < 1.6 * Math.max(jump(0.6, 1.4), jump(0.3, 0.45)), `estalo em ${id}: ${jump(0.498, 0.52)} ${jump(1.498, 1.52)} ${jump(0.6, 1.4)}`);
+}
+
+/* cada efeito faz o que diz */
+const tone = f => Float64Array.from({ length: 3 * RATE }, (_, i) => 0.3 * Math.sin(TAU * f * i / RATE));
+const at = (y, f, a = 1, b = 2) => { let c = 0, s = 0; for (let i = Math.round(a * RATE); i < b * RATE; i++) { c += y[i] * Math.cos(TAU * f * i / RATE); s += y[i] * Math.sin(TAU * f * i / RATE); } return Math.hypot(c, s) / ((b - a) * RATE / 2); };
+const wet = (blocks, s, bend = () => 0) => { const b = new Board(RATE, [blocks]); return Float64Array.from(s, (v, i) => { b.step(v, true, bend(i / RATE)); return b.a; }); };
+const height = (y, a, b) => { let n = 0, from = -1, to = -1; for (let i = Math.round(a * RATE); i < b * RATE; i++) if (y[i - 1] < 0 && y[i] >= 0) { const p = i - y[i] / (y[i] - y[i - 1]); if (from < 0) from = p; else n++; to = p; } return n * RATE / (to - from); };
+const wheel = t => (t < 1 ? 0 : t < 1.5 ? (t - 1) * 2 : 1), w = wet(chain('roda'), tone(440), wheel);
+assert(Math.abs(height(w, 0.5, 0.95) - 440) < 0.3 && height(w, 1.1, 1.45) < 438 && Math.abs(height(w, 2, 2.9) - 440) < 0.3, `roda: ${height(w, 0.5, 0.95)} ${height(w, 1.1, 1.45)} ${height(w, 2, 2.9)}`);
+const up = wet(chain('roda'), tone(440), t => -wheel(t)); assert(height(up, 1.1, 1.45) > 442, 'a roda para o outro lado sobe');
+const noise = Float64Array.from({ length: 3 * RATE }, (_, i) => 0.05 * Array.from([300, 600, 1200, 2400, 4800]).reduce((s, f) => s + Math.sin(TAU * f * i / RATE), 0));
+const shut = wet(chain('wah'), noise, () => -1), open = wet(chain('wah'), noise, () => 1);
+assert(at(open, 2400) / at(open, 600) > 3 * at(shut, 2400) / at(shut, 600), 'o wah abre com o balanço');
+const clean = at(tone(300), 900), burnt = wet(chain('brasa'), tone(300)); assert(clean < 1e-3 && at(burnt, 900) > 0.03, `distorção: ${at(burnt, 900)}`);
+const two = wet([{ op: 'octave', up: 0.6, down: 0.6, dry: 0.5 }], tone(400)); assert(at(two, 200) > 0.03 && at(two, 800) > 0.03, `oitavas: ${at(two, 200)} ${at(two, 800)}`);
+const ringed = wet([{ op: 'ring', hz: 500 }], tone(1200)); assert(at(ringed, 700) > 0.1 && at(ringed, 1700) > 0.1 && at(ringed, 1200) < 0.01, 'anel');
+// um pedal que ninguém escreveu ainda: só dados
+const novo = { id: 'novo', chain: [{ op: 'filter', mode: 'high', hz: 2000, q: 0.7 }, { op: 'tremolo', lfo: 5, depth: 0.5 }] }, high = wet(novo.chain, noise); assert(known(novo) && at(high, 4800) > 10 * at(high, 300), 'pedal novo, só com dados');
+
+if (process.argv[2]) {
+  const s = Array.from({ length: 12000 }, (_, i) => Math.fround(x[i + 23500])), bend = i => Math.sin(i / 700), held = i => i > 500 && i < 11000;
+  const run = c => { const b = new Board(RATE, c.map(chain)), out = []; s.forEach((v, i) => { b.step(v, held(i), bend(i)); if (i % 7 === 0) out.push([b.a, b.b]); }); return out; };
+  fs.writeFileSync(process.argv[2], JSON.stringify({ rate: RATE, x: s, cases: [...ids.map(a => [a]), ...T.prontas.map(c => c.chain)].map(c => ({ chain: c, out: run(c) })) }));
+}
+console.log(`  ok   pedaleira: ${ids.length} pedais só com dados, ${combos.length} combinações a menos de ${worst.toFixed(1)} dB do som sem efeito, pico ${loudest.toFixed(2)}, sem estalo`);

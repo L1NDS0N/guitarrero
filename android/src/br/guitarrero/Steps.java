@@ -311,14 +311,16 @@ final class Steps {
 
     /* As letras para pular, embaixo das capas. Com duas ou menos, não há para onde pular */
     private List<String> alphabet = new ArrayList<>();
-    private String spelt = "";
+    private long spelt = -1;
     private int bar, bar0, barOn;                            // quantas são; o primeiro botão; e a de agora
     private int[] firsts = {};
     private boolean[] lit = {};
     private float barY, along, wide;                         // a altura; quanto a faixa andou; e a largura dela
     private void spell(List<Library.Song> row, int now) {
-        String key = g.lib.songs.size() + " " + row.size() + " " + g.tab + " " + (now < row.size() ? row.get(now).id : "");
-        if (key.equals(spelt)) return;
+        long key = 31L * g.lib.songs.size() + now;           // os nomes e a ordem deles: mudou um, refaz
+        for (Library.Song s : g.lib.songs) key = key * 31 + s.title.hashCode();
+        for (Library.Song s : row) key = key * 31 + s.title.hashCode();
+        if (key == spelt) return;
         spelt = key;
         List<String> all = new ArrayList<>(), here = new ArrayList<>();
         for (Library.Song s : g.lib.songs) all.add(s.title);
@@ -391,9 +393,10 @@ final class Steps {
         if (n == 0 && !text.trim().isEmpty()) { int k = 0; for (String s : Intro.lines(a, "Nada com esse nome. Confira a escrita, ou ponha a música em Minhas Músicas.", 15, cw)) a.text(s, cx, ly + 12 + k++ * 18, 15, Art.CREAM, -1, false, true); }
         cols = tall ? 1 : Math.max(1, (int) ((cw + gap) / (180 + gap)));
         float bw = (cw - gap * (cols - 1)) / cols;
-        room = lh; tallest = (n + cols - 1) / cols * (h + gap) + 6;
+        room = tall ? lh * .55f : Math.min(lh, 160);         // o teclado do aparelho cobre o resto: tudo o que se achou chega ao que fica à vista
+        tallest = (n + cols - 1) / cols * (h + gap) + 6;
         hot = Math.min(hot, n - 1 < 0 ? SHUT : n - 1);
-        if (g.padInUse() && hot >= 0) slide = Math.max((hot / cols + 1) * (h + gap) + 6 - (tall ? lh : Math.min(lh, 160)), Math.min(slide, hot / cols * (h + gap)));      // com o teclado do aparelho aberto, só o alto da tela se vê
+        if (g.padInUse() && hot >= 0) slide = Math.max((hot / cols + 1) * (h + gap) + 6 - room, Math.min(slide, hot / cols * (h + gap)));
         slide = Math.max(0, Math.min(slide, Math.max(0, tallest - room)));
         int focus = hot == FIELD ? 0 : hot == SHUT ? 1 : -1;
         a.c.save(); a.c.clipRect(cx - 8, ly - 4, cx + cw + 8, end);

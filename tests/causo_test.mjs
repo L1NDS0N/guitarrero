@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { Causo, DROP, lasts, open, seen, sway, tidy, watched, won } from '../web/js/causo.js';
+import { Causo, DROP, before, lasts, open, place, seen, sway, tidy, watched, won } from '../web/js/causo.js';
 
 const read = f => JSON.parse(fs.readFileSync(new URL(`../shared/${f}`, import.meta.url))), T = read('causo.json'), dolls = read('causo-bonecos.json'), files = read('causo-arquivos.json'), N = T.scenes.length;
 const text = s => s.say ?? s.note ?? s.verse.join('\n');
@@ -47,6 +47,22 @@ for (let k = 0; k < N; k++) {
 }
 assert.deepStrictEqual([tidy(99, N), tidy(-3, N), tidy('x', N), tidy(2.5, N)], [9, 0, 0, 0]);
 
+// Na campanha (#167): espalhadas pela lista, da primeira música ao fim, sem duas no mesmo lugar; quem chega sem ver nenhuma vê todas, na ordem
+const tour = [];
+for (let n = 4; n <= 60; n++) {
+  const at = T.scenes.map((_, k) => place(k, N, n)); assert(at[0] === 0 && at[N - 1] === n && at.every((v, k) => !k || v > at[k - 1]), `${n} músicas: ${at}`);
+  let s = 0; const seenAt = [];
+  for (let i = 0; i <= n; i++) {
+    if (i) s = won(s, N, n, i);
+    const k = before(s, N, n, i); if (k >= 0) { seenAt.push(i); s = watched(s, k); }
+    assert.strictEqual(before(s, N, n, i), -1, 'perder e tentar de novo não repete nem adianta a história');
+  }
+  assert.deepStrictEqual(seenAt, at, `${n} músicas`);
+  for (let s = 0; s < 2 * N; s++) for (let i = 0; i <= n; i++) tour.push([n, s, i, won(s, N, n, i), before(s, N, n, i)]);
+}
+assert.deepStrictEqual([4, 5, 7, 12].map(n => T.scenes.map((_, k) => place(k, N, n))), [[0, 1, 2, 3, 4], [0, 1, 3, 4, 5], [0, 2, 4, 5, 7], [0, 3, 6, 9, 12]]);
+assert.deepStrictEqual([won(1, N, 12, 1), won(1, N), before(2, N, 12, 1), before(0, N, 4, 3)], [1, 2, -1, 0], 'cedo demais espera o lugar dela; atrasada, passa na primeira vez');
+
 // Avançar completa a fala e só depois passa; voltar mostra a de antes, com o palco dela
 {
   const c = new Causo(T.scenes[0]);
@@ -71,6 +87,6 @@ if (process.argv[2]) {                                       // o roteiro para o
     }
     out.push({ k, acts, want, lasts: lasts(s) });
   }
-  fs.writeFileSync(process.argv[2], JSON.stringify({ scenes: out, steps: [...Array(12).keys()].map(i => [i - 1, tidy(i - 1, N), won(tidy(i - 1, N), N), watched(tidy(i - 1, N), 2)]) }));
+  fs.writeFileSync(process.argv[2], JSON.stringify({ scenes: out, tour, steps: [...Array(12).keys()].map(i => [i - 1, tidy(i - 1, N), won(tidy(i - 1, N), N), watched(tidy(i - 1, N), 2)]) }));
 }
 console.log(`  ok   história: ${N} cenas, ${T.scenes.map(s => `${Math.round(lasts(s) / 1000)} s`).join(', ')}`);

@@ -1763,10 +1763,11 @@ public final class Check {
         must(dir.list().length == 2, "pasta: " + java.util.Arrays.toString(dir.list()));
         q.g.pause(); must(dir.list().length == 0, "ficou no aparelho depois de sair: " + java.util.Arrays.toString(dir.list()));
         q.step(16);
-        // o que chegou fica no Estúdio, e quem volta à sala não baixa de novo
+        // o que chegou fica no Estúdio, mesmo saindo antes de acabar de guardar, e quem volta à sala não baixa de novo
+        q.until(() -> q.g.studio.list().size() == 1, 16, "guardar a recebida");
         List<Studio.Item> had = q.g.studio.list();
         must(had.size() == 1 && had.get(0).tab.equals("Recebidas") && had.get(0).title.equals(card.getString("title")) && q.g.studio.audio(had.get(0)).length() == all.length, "guardada: " + had.size());
-        q.g.studio.receive(card, q.g.studio.audio(had.get(0)), q.g.studio.chart(had.get(0)));
+        q.g.studio.receive(card, new FileInputStream(q.g.studio.audio(had.get(0))), new FileInputStream(q.g.studio.chart(had.get(0))));
         must(q.g.studio.list().size() == 1, "duplicou");
         must(new Studio(kept).list().size() == 1, "sumiu ao reabrir");
         q.g.close();

@@ -435,8 +435,11 @@ final class Studio {
         try { save(); } catch (IOException e) { put(x, was); throw e; }
     }
 
-    /** Guarda uma música que veio de outra pessoa (Block), já conferida, na aba Recebidas. Chame fora do laço do jogo. */
-    void receive(JSONObject card, File sound, File chart) throws IOException {
+    /** Guarda uma música que veio de outra pessoa (Block), já conferida, na aba Recebidas, e fecha os dois arquivos. Chame fora do laço do jogo. */
+    void receive(JSONObject card, FileInputStream sound, FileInputStream chart) throws IOException {
+        try (FileInputStream a = sound; FileInputStream b = chart) { take(card, a, b); }
+    }
+    private void take(JSONObject card, FileInputStream sound, FileInputStream chart) throws IOException {
         String src = "sala|" + card.optString("file");
         if (has(src)) return;
         final Item x = new Item();
@@ -444,12 +447,12 @@ final class Studio {
         x.title = card.optString("title"); x.artist = card.optString("artist"); x.tab = "Recebidas"; x.src = src;
         x.length = card.optInt("ms"); x.gen = Transcriber.GEN; x.chart = "charts/" + x.id + ".json";
         try {
-            JSONObject c = new JSONObject(Library.text(new FileInputStream(chart))).put("id", x.id);
+            JSONObject c = new JSONObject(Library.text(chart)).put("id", x.id);
             x.notes = Edit.counts(c);
             write(file(x.chart), c.toString());
-            try (FileInputStream in = new FileInputStream(sound); FileOutputStream o = new FileOutputStream(audio(x))) {
+            try (FileOutputStream o = new FileOutputStream(audio(x))) {
                 byte[] b = new byte[65536];
-                for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+                for (int n; (n = sound.read(b)) > 0; ) o.write(b, 0, n);
                 o.getFD().sync();
             }
             if (audio(x).length() != card.optLong("size")) throw new IOException("cortada");

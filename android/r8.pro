@@ -3,6 +3,8 @@
 -keep class br.guitarrero.MainActivity, br.guitarrero.Away, br.guitarrero.Installed, br.guitarrero.Bell { <init>(); }
 # Chamados pelo JavaScript das páginas (WebVoice, WebEar, WebHand), pelo nome
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+# Chamados pelo Android a partir do 8; com o android.jar antigo do Ubuntu, o R8 não os reconhece e os tiraria
+-keepclassmembers class * extends android.webkit.WebViewClient { public boolean onRenderProcessGone(...); }
 -keepattributes RuntimeVisibleAnnotations,SourceFile,LineNumberTable
 -allowaccessmodification
 -repackageclasses

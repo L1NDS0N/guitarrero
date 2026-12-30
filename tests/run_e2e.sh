@@ -69,6 +69,7 @@ cp "$OUT/base.mcr" "$OUT/loja.mcr"; cp "$OUT/base.mcr" "$OUT/lobo.mcr"; cp "$OUT
 # Robô (AUTOPLAY) e disco final pelo controle
 robo carreira "$AUTO" --frames 6000 --shot 350,1000,1700,1890,2150,3300,4850,5250,5700 --card "$OUT/novo.mcr" --press "270:up,280:up,300:x,400:x"
 spawn solo python3 tests/human.py solo "$GAME" "$SONGS"
+spawn baixo python3 tests/human.py baixo "$GAME" "$SONGS"
 spawn dupla python3 tests/human.py dupla "$GAME" "$SONGS"
 robo coop "$AUTO" --frames 5300 --shot 1100,1500,3000 --press "270:down,300:x,400:x"
 robo lobo "$AUTO" --frames 4700 --shot 370,1500,2200,3000,4250 --card "$OUT/lobo.mcr" --press "270:up,280:up,300:x,350:up,400:x"
@@ -125,7 +126,7 @@ echo "== discos temáticos"; cat "$OUT/pipeline.log"; grep -h '\[ABA\]' "$OUT"/v
 has vol2 'BOOT\] 5 musicas, 2 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=3' '\[SOM\] t='
 has vol5 'BOOT\] 4 musicas, 3 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=1' '\[SOM\] t='
 has vol6 'BOOT\] 3 musicas, 3 categorias' '\[ABA\] 1 musicas=1' '\[ABA\] 2 musicas=1' '\[SOM\] t='
-echo "== controle"; cat "$OUT"/{solo,dupla,morte,grito}.log
+echo "== controle"; cat "$OUT"/{solo,baixo,dupla,morte,grito}.log
 echo "== RetroArch"; grep -o '\[BOOT\].*' "$OUT/ra.log" || bad "o jogo não deu boot no RetroArch"
 [ -s "$OUT/ra/menu.png" ] || bad "RetroArch não gerou a foto"
 python3 tests/mosaic.py "$OUT/mosaico.png" "$OUT"/{carreira,coop,lobo,mula,loja,dupla,morte,cordas,cordas2,vol2,vol5,vol6}/*.png || bad "mosaico"

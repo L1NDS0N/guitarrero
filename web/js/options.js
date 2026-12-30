@@ -7,7 +7,7 @@ export const SUBJECTS = [                                   // na ordem da tela;
   ['som', 'Som', ['cry', 'buzz', 'hum', 'silent', 'wide', 'tuner']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
   ['controle', 'Controle', ['pads', 'moves', 'shake', 'hand']],
-  ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'cloud', 'space', 'rever']],
+  ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'cloud', 'space', 'rever', 'bells']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
   ['rever', 'Ver a apresentação de novo', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
@@ -19,6 +19,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['hand', 'Tocar com gestos', 'Na frente da câmera, sem encostar na tela: com a pinça dos dedos ou com letras de Libras.'],
   ['graficos', 'Gráficos', 'O quanto o jogo capricha no desenho. Mais leve, ele corre melhor em celular fraco.'],
   ['cloud', 'Guardar meu progresso', 'Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha.'],
+  ['bells', 'Avisos', 'O que o jogo avisa com ele fechado, e a que horas. No máximo um por dia.'],
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];
 export const NOW = 'Vale na hora, até no meio da música, pela pausa.', LATER = 'Vale a partir da próxima partida.';
@@ -43,7 +44,7 @@ export function optionsScreen(home) {
     tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', panel.id); panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', tab.id);
     tab.onfocus = () => { if (now !== id) { now = id; draw(); } };
     tab.onclick = e => { now = id; draw(); if (!e.detail) { keys = true; row().focus(); } };       // Enter e o botão do controle entram na lista
-    for (const k of id === 'tela' ? [...list, ...[...flips].filter(k => !known.includes(k))] : list) if (items.has(k) && k !== 'pads') {       // guitarrinha e MIDI: só no Android
+    for (const k of id === 'tela' ? [...list, ...[...flips].filter(k => !known.includes(k))] : list) if (items.has(k) && k !== 'pads' && k !== 'bells') {       // guitarrinha, MIDI e avisos com o jogo fechado: só no Android
       const opens = !flips.has(k) && !SPIN.includes(k), line = node(opens ? 'button' : 'div', 'ajuste'), b = opens ? line : node('button'), v = node('b');
       b.type = 'button'; b.id = ID[k] ?? ''; if (CLASS[k]) b.classList.add(CLASS[k]);
       b.setAttribute('aria-describedby', 'opcoes-texto');

@@ -28,19 +28,20 @@ final class AwayCheck {
         file(p, raw, "coco-do-lobisomem", "Zé - Coco.mp3"); file(p, raw, "baiao-do-quintal", "Trio - Baião.mp3");
         must(p.jobs.size() == 1, "um trabalho para a fila: " + p.jobs.size());
         Job j = p.jobs.get(0);
-        must(j.title().equals("Coco") && j.text().equals("Escutando: 0%, falta 1") && j.at.equals("fila"), "andamento: " + j.title() + " | " + j.text());
+        must(j.title().equals("Coco") && j.text().equals("Escutando: 0%. 0 de 2 prontas") && j.at.equals("fila"), "andamento: " + j.title() + " | " + j.text());
         p.hold = false;
-        p.until(() -> j.done() > 0.3 && j.text().matches("(Separando os instrumentos|Escrevendo as notas): \\d+%(, falta 1)?"), 1, "andar");
+        p.until(() -> j.done() > 0.3 && j.text().matches("(Separando os instrumentos|Escrevendo as notas): \\d+%(\\. [01] de 2 prontas?)?"), 1, "andar");
         p.until(() -> p.jobs.isEmpty(), 16, "acabar");
-        must(p.told.toString().equals("[2 músicas prontas para tocar | ]"), "aviso do fim: " + p.told);
+        must(p.told.toString().equals("[Coco está pronta | Falta 1 na fila., 2 músicas prontas para tocar | ]"), "aviso do fim: " + p.told);
 
         // Falhou, e uma só
         p.told.clear(); file(p, raw, null, "ruim.mp3"); p.until(() -> p.jobs.isEmpty(), 16, "falhar");
         must(p.told.get(0).equals("A música não entrou | ruim: O aparelho não abriu este arquivo."), "aviso da falha: " + p.told);
 
         // Parar pela notificação larga a fila inteira e não deixa sobra; a próxima começa de novo
-        p.told.clear(); p.hold = true;
+        p.told.clear(); p.held = false; p.hold = true;
         file(p, raw, "coco-do-lobisomem", "Outra.mp3"); file(p, raw, "baiao-do-quintal", "Mais uma.mp3");
+        p.until(() -> p.held, 16, "começar a primeira");       // antes disso não há o que esperar parar
         p.jobs.get(0).stop();
         must(p.jobs.get(0).text().equals("Parando..."), "parando");
         p.hold = false;

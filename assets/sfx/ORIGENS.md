@@ -8,4 +8,16 @@
 | `wrong.wav` | Nota errada: corda batendo nos trastes | Mistura de [`guitar-twang-muted-a`](https://freesound.org/s/340293/), de JoostDev, também meio tom abaixo, e [`Muted Guitar Strum`](https://freesound.org/s/353605/), de chiller345, as duas CC0 |
 | `snap.wav` | Corda arrebentando | [`Guitar String Breaking 3`](https://freesound.org/s/677234/), de mealticketalex, com um fundo de `guitar-twang-muted-a` e de [`Superstrat - strum up 3`](https://freesound.org/s/746271/), de Thisisnotmyname12354, as três CC0 |
 
+## Tocados nota a nota
+
+As músicas do fim da partida (`web/assets/fim.mp3` e `cem.mp3`) são composição da casa. Quem toca é `tools/gravados.py`, que baixa os instrumentos do GitHub, sempre na mesma versão; todos são CC0.
+
+| Instrumento | Gravação |
+|---|---|
+| Guitarra | [Emilyguitar](https://github.com/sfzinstruments/karoryfer.emilyguitar), de D. Smolken (Karoryfer) |
+| Contrabaixo | [Sneakybass](https://github.com/sfzinstruments/karoryfer.sneakybass), de D. Smolken (Karoryfer) |
+| Palhetas da sanfona (gaita Hohner), zabumba, bacalhau e triângulo | [VCSL](https://github.com/sgossner/VCSL), da Versilian Studios |
+
+O rojão é sintetizado em `tools/end_sfx.py`.
+
 O que não está aqui é sintetizado por `tools/build_sfx.py`: a pancada do fim (`gameover`).

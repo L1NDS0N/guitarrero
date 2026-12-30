@@ -161,16 +161,22 @@ final class Scores {
         mine(id, song, new Row(score, pct, stars, 0, 0));
     }
     /** Uma marca de quem está na sala. Vale a maior; nomes iguais, fora acento e maiúscula, são a mesma pessoa. */
-    void friend(String id, String name, String pic, Row row) {
-        if (!is(NAME, name)) return;
+    /** Devolve a marca minha que ela passou agora, ou 0. */
+    long friend(String id, String name, String pic, Row row) {
+        if (!is(NAME, name)) return 0;
+        long top = 0;
         Tune t = open(id, false);
         for (int i = 0; i < t.crew.size(); i++) if (t.crew.get(i).two == row.two && key(t.crew.get(i).name).equals(key(name))) {
-            if (t.crew.get(i).score >= row.score) return;
+            if (t.crew.get(i).score >= row.score) return 0;
+            top = t.crew.get(i).score;
             t.crew.remove(i);
             break;
         }
         t.crew.add(new Row(row, name, is(FACE, pic) ? pic : "", false));
         t.crew = best(t.crew, CREW);
+        long mine = 0;
+        for (Row r : t.mine) mine = Math.max(mine, r.score);
+        return row.score > mine && top <= mine ? mine : 0;
     }
     /** songs: "id~rev.instrumento" das músicas com notas que a pessoa editou, as de agora e as de antes. As marcas de outra versão delas somem, como o editor avisa. */
     void sweep(Iterable<String> songs) {
@@ -206,8 +212,11 @@ final class Scores {
         return true;
     }
     /** O que chegou de quem está na sala; l já passou por good. */
-    void heard(JSONArray l, String name, String pic, int today) {
-        for (int i = 0; i < l.length(); i++) friend(l.optJSONArray(i).optString(0), name, pic, row(l.optJSONArray(i), 1, today));
+    /** Devolve a impressão da primeira música em que ela me passou, ou null. */
+    String heard(JSONArray l, String name, String pic, int today) {
+        String at = null;
+        for (int i = 0; i < l.length(); i++) if (friend(l.optJSONArray(i).optString(0), name, pic, row(l.optJSONArray(i), 1, today)) > 0 && at == null) at = l.optJSONArray(i).optString(0);
+        return at;
     }
 
     /* ---------------------------------------------- telas */

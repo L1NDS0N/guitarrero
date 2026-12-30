@@ -16,5 +16,6 @@ public class Bitmap {
     public void eraseColor(int c) { for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) img.setRGB(x, y, c); }
     public int getWidth() { return img.getWidth(); }
     public int getHeight() { return img.getHeight(); }
+    public void setPixels(int[] px, int off, int stride, int x, int y, int w, int h) { img.setRGB(x, y, w, h, px, off, stride); lit = null; }
     public void getPixels(int[] px, int off, int stride, int x, int y, int w, int h) { img.getRGB(x, y, w, h, px, off, stride); }
 }

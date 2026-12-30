@@ -119,6 +119,8 @@ Encoste o polegar num dedo. Do meio da esteira para fora, o indicador, o médio 
 Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. As mãos são lidas ao mesmo tempo, no próprio aparelho, com as redes do
 [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixadas na primeira vez (4 MB, e mais 5,5 MB em Libras): a imagem não é gravada nem enviada. No canto da imagem aparece quantas vezes por segundo o seu aparelho lê cada mão.
 
+Se a leitura ficar lenta, **Opções > Controle > Câmera dos gestos** tem perfis de fps (Auto, 10, 15, 20, 30, 45 e 60), de resolução e de tamanho na tela, e mostra ali mesmo a velocidade no seu aparelho. O fps é um limite: escolher 60 não faz o aparelho ler 60 vezes. No Auto, o jogo lê o quanto o aparelho aguenta sem pesar na música.
+
 Na aba **Libras**, seis letras do alfabeto manual (V, E, A, U, L e O) são as seis cores. A escolinha ensina uma de cada vez, e a música só pede as que a pessoa já sabe. Quem usa Libras revisou os sinais. Fontes e limites em [docs/libras.md](docs/libras.md).
 
 ### Afinar a voz

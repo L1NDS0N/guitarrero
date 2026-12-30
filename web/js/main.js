@@ -50,7 +50,9 @@ import { tidy as tidyStory } from './causo.js';
 import { Arranjo, HIDDEN, NAMES as ARRANGE, pads as arrange } from './arrange.js';
 import { Campanha } from './campanhaview.js';
 import { after, follow, join as joinWon, win } from './campanha.js';
-import { Maos, able as sees } from './maos.js';
+import { Maos, able as sees, mold } from './maos.js';
+import { spot, parse as eyeOf } from './eye.js';
+import { olhar } from './olhar.js';
 import { signChart, due, SIGNS, LATE } from './libras.js';
 import { Vida } from './vida.js';
 import { Pedaleira } from './pedaleira.js';
@@ -84,7 +86,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, take: false, rival: 0, place: 0, theme: 2, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, olhar: '0 0 1', take: false, rival: 0, place: 0, theme: 2, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
@@ -392,7 +394,7 @@ function drawOptions() {
 }
 function setupOptions() {
   const menu = () => screen === 'menu', onOff = on => [on ? 'Ligado' : 'Desligado', on];
-  const here = { arrow: () => touch, botoes: () => touch && !opt.up && !input.stick, theme: menu, pedals: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), rom: menu, space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
+  const here = { arrow: () => touch, botoes: () => touch && !opt.up && !input.stick, theme: menu, pedals: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), rom: menu, space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, eye: () => !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
   panel = optionsScreen({
     options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => (k === 'botoes' ? opt.pins && HIDDEN : k === 'shake' ? motion.said : k === 'graficos' && (GRAPHICS[opt.graficos] ? `${GRAPHICS[opt.graficos][1]}.` : `O jogo escolhe conforme o aparelho. Agora: ${GRAPHICS[detail][0]}.`)),
     name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
@@ -1649,17 +1651,24 @@ function setupHand() {
   box.onclose = () => { if (maos.shown) maos.leave(); if (!opt.hand || screen !== 'musicas') maos.close(); };
   openHand = () => { $('#opcoes').close(); box.showModal(); maos.open(opt.lanes); if (opt.hand) maos.start(); };
   document.querySelectorAll('.abrir-mao').forEach(b => { b.onclick = openHand; });
+  maos.camera.look(eyeOf(opt.olhar));
+  const look = olhar($('#olhar'), {
+    maos: () => maos, eye: () => eyeOf(opt.olhar), set: e => { opt.olhar = e.join(' '); store(); maos.camera.look(e); drawn = 0; },
+    closed: () => { if (!(byHand && screen === 'pausa') && !(opt.hand && screen === 'musicas')) maos.close(); },
+  });
+  document.querySelectorAll('.abrir-olhar').forEach(b => { b.onclick = () => { $('#opcoes').close(); look(); }; });
   drawHandButtons();
 }
 const small = document.createElement('canvas'); small.width = 300; small.height = 168;
 let drawn = 0, idle = 0;
 /** O quadrinho com a mão, fora da esteira: entre o medalhão e a botija ou, em pé, embaixo da letra. */
 function handFrame() {
-  const [y, w, h] = tall() ? [262, 118, 66] : [129, 150, 84], x = 6 - side();       // igual a Hand.frame
+  const room = eyeOf(opt.olhar)[2], at = spot(tall(), room) ?? (maos.signs ? spot(tall(), 1) : null);       // em Libras ele mostra também o sinal que vem
+  if (!at) return;
+  const [, y, w, h] = at, x = at[0] - side();
   if (drawn !== maos.camera.last) { drawn = maos.camera.last; maos.frame(small.getContext('2d'), 300, 168); }
-  c.fillStyle = '#2a1510'; c.fillRect(x - 2.5, y - 2.5, w + 5, h + 5);
-  c.fillStyle = '#ba8648'; c.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
   c.drawImage(small, x, y, w, h);
+  mold(c, x, y, w, h);
 }
 
 /* ------------------------------------------------ início */

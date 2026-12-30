@@ -67,6 +67,7 @@ def main(out):
     stomps.resize((stomps.width // 2, stomps.height // 2), Image.Resampling.LANCZOS).save(a / "pedais.webp", quality=58, alpha_quality=70, method=6)
     Image.open(WEB / "assets/luas.webp").resize((1600, 160), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=70, alpha_quality=70, method=6)
     Image.open(WEB / "assets/bateria.webp").resize((960, 768), Image.Resampling.LANCZOS).save(a / "bateria.webp", quality=80, alpha_quality=80, method=6)
+    shutil.copy(WEB / "assets/moldura.webp", a)
     art = Image.open(WEB / "assets/opcoes.webp")
     art.resize((art.width * 3 // 4, art.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "opcoes.webp", quality=72, method=6)
     keeps = Image.open(WEB / "assets/vida.webp").convert("RGBA")
@@ -95,7 +96,7 @@ def main(out):
     for f in ("motor.wasm", "rapido.wasm", "redes.json"):
         shutil.copy(WEB / "assets/ouvido" / f, a / "ouvido")
     shutil.copytree(ROOT / "android/mao", a / "mao", dirs_exist_ok=True)       # página que lê a mão pela câmera; as redes o aplicativo baixa na primeira vez (Nets.java)
-    for f in ("camera", "hands", "air", "libras", "escola", "maos", "hand-worker", "olho"):
+    for f in ("camera", "eye", "hands", "air", "libras", "escola", "maos", "hand-worker", "olho"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "mao")
     for f in ("olho.wasm", "olho-rapido.wasm", "arquivos.json", "LICENCA.txt"):
         shutil.copy(WEB / "assets/mao" / f, a / "mao")

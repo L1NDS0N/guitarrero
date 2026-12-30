@@ -274,7 +274,7 @@ if [ $velho = 0 ]; then
   tabua 6; sleep 2; canto "$assunto" 324; sleep 1; canto "$ajuste" 123; sleep 1      # Opções, Aparelho, Cenário
   espera '^FEIRA' 60 && ok "Feira baixada e aberta" || no "a Feira não chegou"
   sleep 3; foto feira
-  canto "$assunto" 276; sleep 1; canto "$ajuste" 278; sleep 2; foto botoes-abertos        # Controle, Meus botões
+  canto "$assunto" 276; sleep 1; canto "$ajuste" 319; sleep 2; foto botoes-abertos        # Controle, Meus botões
   canto -207 281; sleep 1; canto 61 150                     # Estilo na fileira toda, e a primeira peça
   for _ in $(seq 60); do [ "$(log | grep -c '^OFICINA')" -ge 6 ] && break; sleep 1; done
   [ "$(log | grep -c '^OFICINA')" -ge 6 ] && ok "seis botões pintados" || no "botões: $(log | grep -c '^OFICINA') de 6"

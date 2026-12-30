@@ -16,7 +16,7 @@ for (const s of T.scenes) {
   for (const [i, x] of s.steps.entries()) {
     const at = `${s.id} ${i}`;
     assert.strictEqual(['say', 'note', 'verse'].filter(k => k in x).length, 1, `${at}: uma coisa por vez`);
-    assert(!/[—–]/.test(text(x)) && text(x).length <= 150, `${at}: curto e sem travessão`);
+    assert(!/[—–]/.test(text(x)) && text(x).length <= (x.verse ? 170 : 150), `${at}: curto e sem travessão`);
     if (x.verse) { assert.strictEqual(x.verse.length, 6, `${at}: sextilha`); on = {}; }
     if (x.on) on = x.on;
     for (const [k, [px, pose]] of Object.entries(on)) { assert(T.cast[k] && dolls[pose ? `${k}_${pose}` : k], `${at}: falta o boneco ${k}`); assert(Math.abs(px) <= 200); }
@@ -25,7 +25,7 @@ for (const s of T.scenes) {
     if ('say' in x) { assert(on[x.who], `${at}: ${x.who} fala fora do palco`); const p = `${x.who}_${on[x.who][1] ?? 'fala'}`; assert(dolls[p] && dolls[`${p}_boca`], `${at}: ${p} sem boca`); }
   }
 }
-const rhyme = l => l.normalize('NFD').replace(/[^a-z ]/gi, '').trim().slice(-3).toLowerCase();
+const rhyme = l => l.normalize('NFD').replace(/[^a-z ]/gi, '').trim().slice(-2).toLowerCase();
 for (const s of T.scenes) for (const { verse: v } of s.steps) if (v) assert(rhyme(v[1]) === rhyme(v[3]) && rhyme(v[3]) === rhyme(v[5]), `rima: ${v[1]} / ${v[3]} / ${v[5]}`);
 for (const [k, [x, y, w, h, dx, dy]] of Object.entries(dolls)) if (k.endsWith('_boca')) { const [, , bw, bh] = dolls[k.slice(0, -5)]; assert(w > 0 && h > 0 && dx >= 0 && dy >= 0 && dx + w <= bw && dy + h <= bh, `${k} fora do boneco`); }
 

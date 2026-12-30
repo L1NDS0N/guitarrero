@@ -861,5 +861,10 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
   [data-em-pe] .palavras { flex: 1 0 100%; order: -1; } [data-em-pe] .palavras p { font-size: calc(var(--u) * 21); } [data-em-pe] .palavras b { font-size: calc(var(--u) * 19); }
   [data-em-pe] #cena .principal { margin-left: auto; min-width: calc(var(--u) * 150); }
   [data-em-pe] #cena .pula { top: max(12px, env(safe-area-inset-top)); right: calc(var(--u) * 10); }
-  [data-em-pe] .folheto-verso { left: calc(var(--u) * 80); top: calc(100dvh - var(--u) * 700); width: calc(var(--u) * 330); height: calc(var(--u) * 250); }
+  [data-em-pe] .folheto-verso { left: calc(50% - var(--u) * 60); top: max(calc(100dvh - var(--u) * 716), calc(var(--u) * 66)); width: calc(var(--u) * 270); height: calc(var(--u) * 250); font-size: calc(var(--u) * 18.5); }
+}
+#cena h2 { display: none; }
+@media (max-aspect-ratio: 440/782) {                           /* em pé e comprido: o cordel fica inteiro acima de Pitoco, e o nome da cena, no escuro */
+  [data-em-pe] .folheto-verso { left: calc(50% - var(--u) * 165); width: calc(var(--u) * 330); font-size: calc(var(--u) * 21); }
+  [data-em-pe] #cena h2:not([hidden]) { display: block; position: absolute; inset: calc((100dvh - var(--u) * 686) / 2 + var(--u) * 40) 8px auto; margin: 0; translate: 0 -50%; text-align: center; font: 400 calc(var(--u) * 28)/1.1 Sancreek; color: var(--cal); }
 }

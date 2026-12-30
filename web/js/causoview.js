@@ -4,6 +4,7 @@ import { Causo, DROP, open, seen, sway, tidy, watched, won } from './causo.js';
 import { H, W, side, tall } from './art.js';
 
 export const FOOT = 268, TALL = 214, UP = 236;              // onde o palco acaba e as falas começam; altura de um boneco; em pé, o que as falas ocupam embaixo
+const SIZE = 0.92, GAP = 0.74, DEEP = 0.85;                 // em pé: o tamanho dos bonecos, a distância entre eles e a do cenário
 const VERSE = -196;                                         // onde fica Pitoco enquanto lê
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const button = (text, cls, go) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; return b; };
@@ -82,13 +83,14 @@ export class Historia {
     if (ready) s.tick(dt);
     c.save();
     c.setTransform(c.canvas.height / H, 0, 0, c.canvas.height / H, c.canvas.width / 2, 0);        // (0, 0) é o meio do alto da tela
-    const half = W / 2 + side(), foot = tall() ? H - UP : FOOT, k = tall() ? W / 560 : 1;
+    const half = W / 2 + side(), foot = tall() ? H - UP : FOOT, k = tall() ? SIZE : 1, by = tall() ? GAP : 1;
     if (this.#failed !== 'texto') { c.fillStyle = '#0b0a18'; c.fillRect(-half, 0, half * 2, H); }
     if (this.#art) {
-      const { back } = this.#art, q = Math.max((tall() ? foot + 40 : H) / back.height, half * 2 / back.width) * 1.03, calm = this.#home.calm();
-      c.drawImage(back, -back.width * q / 2 + (calm ? 0 : Math.sin(s.at * 0.7 + s.t / 9000) * 5), 0, back.width * q, back.height * q);
-      if (s.step.verse) this.#doll(c, 'pitoco', tall() ? -110 : VERSE, foot, k, 'fala', s.typing && Math.floor(s.t / 105) % 2 === 0, 0, true, DROP);
-      else for (const [i, [who, x, pose, age]] of s.cast.entries()) this.#doll(c, who, x * k, foot, k, pose, who === s.step.who && s.mouth, i, who === s.step.who && s.typing, calm ? DROP : age);
+      const { back } = this.#art, q = Math.max(tall() ? Math.min(DEEP, (foot + 40) / back.height) : H / back.height * 1.03, half * 2 / back.width * 1.03), top = tall() ? foot + 40 - back.height * q : 0, calm = this.#home.calm();
+      c.drawImage(back, -back.width * q / 2 + (calm ? 0 : Math.sin(s.at * 0.7 + s.t / 9000) * 5), top, back.width * q, back.height * q);
+      if (top > 0) { const g = c.createLinearGradient(0, top, 0, top + 70); g.addColorStop(0, '#0b0a18'); g.addColorStop(1, 'rgba(11,10,24,0)'); c.fillStyle = g; c.fillRect(-half, top, half * 2, 70); }      // em pé, o palco fica embaixo e some no escuro em cima
+      if (s.step.verse) this.#doll(c, 'pitoco', tall() ? H < 782 ? -120 : -90 : VERSE, foot, k, 'fala', s.typing && Math.floor(s.t / 105) % 2 === 0, 0, true, DROP);
+      else for (const [i, [who, x, pose, age]] of s.cast.entries()) this.#doll(c, who, x * by, foot, k, pose, who === s.step.who && s.mouth, i, who === s.step.who && s.typing, calm ? DROP : age);
       const g = c.createLinearGradient(0, foot - 46, 0, foot + 4);                                  // os bonecos somem no escuro, embaixo
       g.addColorStop(0, 'rgba(11,10,24,0)'); g.addColorStop(1, 'rgba(11,10,24,.92)');
       c.fillStyle = g; c.fillRect(-half, foot - 46, half * 2, 50);
@@ -110,13 +112,13 @@ export class Historia {
   /* ------------------------------------------------ as falas e os botões */
   #build() {
     const T = this.#T, p = this.#parts;
-    p.folheto = el('div', 'papel folheto-verso'); p.fala = el('div', 'papel');
+    p.titulo = el('h2'); p.folheto = el('div', 'papel folheto-verso'); p.fala = el('div', 'papel');
     p.nome = el('b'); p.texto = el('p'); p.lido = el('p', 'so-leitor'); p.lido.setAttribute('role', 'status');
     p.antes = button('‹', 'antes', () => this.#before()); p.antes.setAttribute('aria-label', T.before);
     p.avanca = button(T.next, 'principal', () => this.next()); p.pula = button(T.skip, 'pula', () => this.#end());
     const words = el('div', 'palavras'); words.append(p.nome, p.texto);
     p.fala.append(p.antes, words, p.avanca);
-    this.#box.append(p.folheto, p.fala, p.pula, p.lido);
+    this.#box.append(p.titulo, p.folheto, p.fala, p.pula, p.lido);
     this.#box.onclick = e => { if (!e.target.closest('button')) this.next(); };                       // tocar em qualquer lugar da cena também avança
   }
   next() {
@@ -140,7 +142,7 @@ export class Historia {
     this.#was = key;
     const type = e => { const rest = el('i', 'falta', text.slice(n)); rest.setAttribute('aria-hidden', 'true'); e.replaceChildren(text.slice(0, n), rest); };      // o que falta já ocupa o lugar dele: a linha não pula
     const fresh = !wait && !bad, verse = fresh && !!x.verse, last = s.at === s.scene.steps.length - 1;
-    p.folheto.hidden = !verse;
+    p.folheto.hidden = !verse; p.titulo.hidden = verse || !this.#art; p.titulo.textContent = `${this.#k + 1}. ${s.scene.name}`;      // só em pé, no escuro em cima do palco
     p.nome.textContent = !fresh ? s.scene.name : verse ? T.cast.pitoco : x.who ? T.cast[x.who] : '';
     p.nome.hidden = !p.nome.textContent;
     if (verse) { p.texto.textContent = `${this.#k + 1}. ${s.scene.name}`; type(p.folheto); } else type(p.texto);

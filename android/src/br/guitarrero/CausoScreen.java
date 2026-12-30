@@ -13,6 +13,7 @@ import org.json.JSONObject;
  *  Os desenhos (tools/causo.py e palcos.py) não vão no APK: são baixados quando a história é aberta, e largados ao sair dela. */
 final class CausoScreen {
     static final int FOOT = 268, TALL = 214, UP = 236;      // iguais aos da web
+    private static final float SIZE = 0.92f, GAP = 0.74f, DEEP = 0.85f;
     private static final int VERSE = -196, NIGHT = 0x0b0a18, PLAIN = 0xfff6e2b0, MAIN = 0xffbe2a16;
     final JSONObject T;
     private final JSONArray scenes;
@@ -138,17 +139,19 @@ final class CausoScreen {
         boolean up = g.upright(), art = sheet != null, wait = !art && !failed, bad = failed && !plain;
         if (art || plain) s.tick(Math.min(100, last == 0 ? 0 : t - last));
         last = t;
-        float w = g.sw, h = g.sh, foot = up ? h - UP : FOOT, q = up ? w / 560 : 1, mid = w / 2;
+        float w = g.sw, h = g.sh, foot = up ? h - UP : FOOT, q = up ? SIZE : 1, gap = up ? GAP : 1, mid = w / 2;
         boolean verse = s.step().has("verse"), calm = g.calm();
         if (!plain) a.rect(0, 0, w, h, 0xff000000 | NIGHT);
         if (art) {
             Bitmap b = back;
-            float z = Math.max((up ? foot + 40 : h) / b.getHeight(), w / b.getWidth()) * 1.03f, bw = b.getWidth() * z;
-            a.image(b, mid - bw / 2 + (calm ? 0 : (float) Math.sin(s.at * 0.7 + s.t / 9000) * 5), 0, bw, b.getHeight() * z, 255);
-            if (verse) doll("pitoco", mid + (up ? -110 : VERSE), foot, q, "fala", s.typing() && (long) (s.t / 105) % 2 == 0, 0, true, Causo.DROP, calm);
+            float z = Math.max(up ? Math.min(DEEP, (foot + 40) / b.getHeight()) : h / b.getHeight() * 1.03f, w / b.getWidth() * 1.03f), bw = b.getWidth() * z, top = up ? foot + 40 - b.getHeight() * z : 0;
+            a.image(b, mid - bw / 2 + (calm ? 0 : (float) Math.sin(s.at * 0.7 + s.t / 9000) * 5), top, bw, b.getHeight() * z, 255);
+            for (int i = 0; top > 0 && i < 35; i++) a.rect(0, top + i * 2, w, 2, (int) (255 * (1 - i / 35f)) << 24 | NIGHT);      // em pé, o palco fica embaixo e some no escuro em cima
+            if (up && !verse && h >= 782) a.text(name(k), mid, top / 2 + 40, 28, Art.CREAM, 0, true, true);
+            if (verse) doll("pitoco", mid + (up ? h < 782 ? -120 : -90 : VERSE), foot, q, "fala", s.typing() && (long) (s.t / 105) % 2 == 0, 0, true, Causo.DROP, calm);
             else {
                 int i = 0;
-                for (Causo.Doll d : s.cast()) { boolean me = d.who.equals(s.step().optString("who")); doll(d.who, mid + (float) d.x * q, foot, q, s.pose(d), me && s.mouth(), i++, me && s.typing(), calm ? Causo.DROP : s.age(d), calm); }
+                for (Causo.Doll d : s.cast()) { boolean me = d.who.equals(s.step().optString("who")); doll(d.who, mid + (float) d.x * gap, foot, q, s.pose(d), me && s.mouth(), i++, me && s.typing(), calm ? Causo.DROP : s.age(d), calm); }
             }
             for (int i = 0; i < 25; i++) a.rect(0, foot - 46 + i * 2, w, 2, (int) (235 * (i + 1) / 25f) << 24 | NIGHT);       // os bonecos somem no escuro, embaixo
             a.rect(0, foot + 4, w, h - foot, 235 << 24 | NIGHT);
@@ -163,7 +166,7 @@ final class CausoScreen {
         String said = wait ? T.optString("loading") : bad ? T.optString("failed") : verse2 ? name(k) : s.text();
         boolean left = !wait && (bad || s.at > 0);
         String go = bad ? T.optString("retry") : T.optString(end && !s.typing() ? "finish" : "next");
-        float gw = up ? 160 : Math.max(108, a.width(go, 18) + 26), lw = bad ? a.width(T.optString("text"), 15) + 24 : 44, by = up ? py + ph - 12 - bh : py + (ph - bh) / 2;
+        float gw = up ? 160 : Math.max(108, a.width(go, 18) + 44), lw = bad ? a.width(T.optString("text"), 15) + 24 : 44, by = up ? py + ph - 12 - bh : py + (ph - bh) / 2;
         float tx = up ? px + 16 : px + 14 + (left ? lw + 10 : 0), tw = up ? pw - 32 : px + pw - 14 - gw - 10 - tx, size = up ? 21 : 17;
         List<String> l = Intro.lines(a, said, size, tw);
         while (l.size() > (up ? 5 : 3) - (who.isEmpty() || up ? 0 : l.size() > 2 && size > 15.5f ? 1 : 0) && size > 13) l = Intro.lines(a, said, size -= 0.5f, tw);
@@ -171,7 +174,7 @@ final class CausoScreen {
         if (!who.isEmpty()) { a.text(who, tx, ty, up ? 19 : 15, 0xff96221a, -1, true, false); ty += up ? 28 : size; }
         int n = fresh && !verse2 ? s.shown() : 999;
         for (String line : l) { String part = n >= line.length() ? line : line.substring(0, Math.max(0, n)); a.text(part, note ? tx + tw / 2 - a.width(line, size) / 2 : tx, ty, size, note ? 0xff14376e : Art.INK, -1, false, false); ty += row; n -= line.length() + 1; }
-        if (verse2) verse(s, up ? mid - 60 : mid - 88, up ? h - 560 : 12, up ? Math.min(270, w / 2 + 50) : 300, up ? 250 : 238);
+        if (verse2) verse(s, up ? h < 782 ? mid - 60 : mid - 165 : mid - 88, up ? Math.max(66, h - 716) : 12, up ? h < 782 ? 270 : 330 : 300, up ? 250 : 238);
         button(go, px + pw - 14 - gw, by, gw, bh, true, !wait, this::next);
         if (left) button(bad ? T.optString("text") : "‹", px + 14, by, lw, bh, false, true, this::before);
         float sw = a.width(T.optString("skip"), 16) + 26;

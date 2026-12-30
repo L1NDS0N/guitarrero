@@ -42,7 +42,7 @@ final class CausoCheck {
         for (float[] b : p.g.places()) must(b[0] >= -0.5f && b[1] >= -p.g.lift() - 0.5f && b[0] + b[2] <= p.vw + 0.5f && b[3] >= 40, what + ": botão fora da tela ou baixo: " + java.util.Arrays.toString(b));
     }
     static void screens() throws Exception {
-        for (float[] s : new float[][] {{800, 360}, {640, 360}, {440, 978}}) {
+        for (float[] s : new float[][] {{800, 360}, {640, 360}, {440, 978}, {440, 600}}) {
             boolean tall = s[1] > s[0];
             Map<String, String> prefs = new HashMap<>();
             if (tall) prefs.put("up", "1");

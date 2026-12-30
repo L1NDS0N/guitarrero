@@ -1,0 +1,148 @@
+package br.guitarrero;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** A coleção da Oficina (#208): estilos e selos que se ganham jogando, e o que cada botão da esteira usa (#210). Só conta. Igual a web/js/oficina.js, conferido por roteiro. */
+final class Oficina {
+    static final int LANES = 6;
+
+    /** Uma peça: "e." estilo, "s." selo. num: o número no motor (estilo) ou o lugar na lista (selo). */
+    static final class Piece { String id, key, name; int rar, wave, w, h, num; boolean style; }
+    /** O que está em oficina.json. */
+    static final class Table {
+        final String[] rarity = new String[4];
+        final int[] odds = new int[4], runs;
+        final int safe, fuse;
+        final List<String> home = new ArrayList<>();
+        final JSONObject sure;
+        final List<Piece> all = new ArrayList<>();
+        Table(String text) throws JSONException {
+            JSONObject o = new JSONObject(text);
+            for (int i = 0; i < 4; i++) { rarity[i] = o.getJSONArray("raridades").getString(i); odds[i] = o.getJSONArray("chances").getInt(i); }
+            JSONArray a = o.getJSONArray("seguidas");
+            runs = new int[a.length()];
+            for (int i = 0; i < runs.length; i++) runs[i] = a.getInt(i);
+            safe = o.getInt("garantia"); fuse = o.getInt("junta"); sure = o.getJSONObject("certas");
+            for (int i = 0; i < o.getJSONArray("casa").length(); i++) home.add(o.getJSONArray("casa").getString(i));
+            for (int k = 0; k < 2; k++) {
+                a = o.getJSONArray(k == 0 ? "estilos" : "bichos");
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject x = a.getJSONObject(i);
+                    Piece p = new Piece();
+                    p.style = k == 0; p.key = x.getString("id"); p.id = (k == 0 ? "e." : "s.") + p.key; p.name = x.getString("name"); p.rar = x.getInt("rar"); p.num = i;
+                    p.wave = x.optInt("onda"); p.w = x.optInt("w"); p.h = x.optInt("h");
+                    all.add(p);
+                }
+            }
+        }
+        Piece piece(String id) { for (Piece p : all) if (p.id.equals(id)) return p; return null; }
+        /** A peça certa que uma conquista dá; vazio: nenhuma. */
+        String sure(String mark) { return sure.optString(mark); }
+        String home(String kind) { for (String h : home) if (h.startsWith(kind)) return h.substring(2); return ""; }
+    }
+    static final class Got { final String id; final boolean fresh; Got(String id, boolean fresh) { this.id = id; this.fresh = fresh; } }
+
+    int seed, n, dry, day, run;                             // o sorteio e quantos já houve; sorteios sem rara; até onde a sequência já rendeu hoje
+    final List<String> tem = new ArrayList<>();
+    final List<Integer> many = new ArrayList<>();           // quantas de cada peça de tem
+    final String[][] use = new String[LANES][];             // por cor: {selo, estilo}; null: o botão da casa
+    Oficina(int seed) { this.seed = seed; }
+
+    static Oficina read(String text, int seed) {
+        if (text.isEmpty()) return new Oficina(seed);
+        try {
+            JSONObject o = new JSONObject(text);
+            Oficina f = new Oficina(o.getInt("seed"));
+            f.n = o.getInt("n"); f.dry = o.getInt("dry"); f.day = o.getInt("day"); f.run = o.getInt("run");
+            boolean good = o.getInt("v") == 1 && f.n >= 0 && f.dry >= 0 && f.day >= 0 && f.run >= 0;
+            JSONArray a = o.getJSONArray("tem"), u = o.getJSONArray("use");
+            for (int i = 0; i < a.length(); i++) { f.tem.add(a.getJSONArray(i).getString(0)); f.many.add(a.getJSONArray(i).getInt(1)); good &= f.many.get(i) > 0; }
+            for (int i = 0; i < LANES; i++) { JSONArray x = u.optJSONArray(i); if (x != null) f.use[i] = new String[] {x.getString(0), x.getString(1)}; else good &= u.getInt(i) == 0; }
+            return good && u.length() == LANES ? f : new Oficina(seed);
+        } catch (JSONException e) { System.err.println("Guitarrero: oficina ignorada: " + e); return new Oficina(seed); }
+    }
+    @Override public String toString() {
+        StringBuilder s = new StringBuilder("{\"v\":1,\"seed\":" + seed + ",\"n\":" + n + ",\"dry\":" + dry + ",\"day\":" + day + ",\"run\":" + run + ",\"tem\":[");
+        for (int i = 0; i < tem.size(); i++) { s.append(i > 0 ? ",[" : "["); Life.quote(s, tem.get(i)); s.append(',').append(many.get(i)).append(']'); }
+        s.append("],\"use\":[");
+        for (int i = 0; i < LANES; i++) { if (i > 0) s.append(','); if (use[i] == null) s.append('0'); else { s.append('['); Life.quote(s, use[i][0]); s.append(','); Life.quote(s, use[i][1]); s.append(']'); } }
+        return s.append("]}").toString();
+    }
+
+    /** Tem a peça: caiu num sorteio, é da casa ou veio de uma conquista (got). */
+    boolean has(Table t, Collection<String> got, String id) {
+        if (t.home.contains(id) || tem.contains(id)) return true;
+        for (String g : got) if (t.sure(g).equals(id)) return true;
+        return false;
+    }
+    private Got add(Table t, Collection<String> got, String id) {      // a repetida fica guardada, para juntar
+        boolean fresh = !has(t, got, id);
+        int i = tem.indexOf(id);
+        if (i >= 0) many.set(i, many.get(i) + 1); else { tem.add(id); many.add(fresh ? 1 : 2); }      // a primeira de uma peça da casa ou de conquista já é repetida
+        return new Got(id, fresh);
+    }
+    private static int hash(int x) { x ^= x >>> 16; x *= 0x7feb352d; x ^= x >>> 15; x *= 0x846ca68b; return x ^ x >>> 16; }
+    private int roll(int m) { return (int) ((hash(seed ^ ++n * 0x9e3779b1) & 0xffffffffL) % m); }
+    private Got pick(Table t, Collection<String> got, int rar, boolean lack) {
+        List<Piece> pool = new ArrayList<>();
+        for (Piece p : t.all) if (p.rar == rar && !(lack && has(t, got, p.id))) pool.add(p);
+        return pool.isEmpty() ? pick(t, got, rar, false) : add(t, got, pool.get(roll(pool.size())).id);
+    }
+    /** Um sorteio: a raridade, pelas chances da mesa, e uma peça dela. Passados tantos sem rara, a próxima é rara ou lendária. */
+    Got draw(Table t, Collection<String> got) {
+        int sum = 0, base = dry >= t.safe - 1 ? t.odds[0] + t.odds[1] : 0, r = 0;
+        for (int o : t.odds) sum += o;
+        int k = base + roll(sum - base);
+        while (k >= t.odds[r]) k -= t.odds[r++];
+        dry = r >= 2 ? 0 : dry + 1;
+        return pick(t, got, r, false);
+    }
+    /** Depois de uma partida: quantos sorteios ela rende. met: metas cumpridas agora; stars: estrelas a mais no recorde da música; best: a maior sequência, que rende uma vez por dia em cada marca. */
+    int rolls(Table t, int today, int met, int stars, int best) {
+        if (day != today) { day = today; run = 0; }
+        int r = 0;
+        for (int s : t.runs) if (best >= s) r++;
+        int more = Math.max(0, r - run);
+        run = Math.max(run, r);
+        return met + Math.max(0, stars) + more;
+    }
+    /** Quantas repetidas de uma raridade há para juntar. */
+    int spare(Table t, int rar) {
+        int s = 0;
+        for (int i = 0; i < tem.size(); i++) { Piece p = t.piece(tem.get(i)); if (p != null && p.rar == rar) s += many.get(i) - 1; }
+        return s;
+    }
+    /** Junta repetidas de uma raridade numa peça da seguinte, das que faltam enquanto faltar; as lendárias, em outra lendária. null: não há o bastante. */
+    Got melt(Table t, Collection<String> got, int rar) {
+        if (spare(t, rar) < t.fuse) return null;
+        int left = t.fuse;
+        for (int i = 0; i < tem.size(); i++) { Piece p = t.piece(tem.get(i)); if (p != null && p.rar == rar) { int k = Math.min(left, many.get(i) - 1); many.set(i, many.get(i) - k); left -= k; } }
+        return pick(t, got, Math.min(3, rar + 1), true);
+    }
+    /** Peças ganhas em outro aparelho da mesma conta. */
+    boolean join(Table t, Collection<String> ids) {
+        boolean more = false;
+        for (Piece p : t.all) if (ids.contains(p.id) && !tem.contains(p.id)) { tem.add(p.id); many.add(1); more = true; }
+        return more;
+    }
+
+    /** O que a cor usa de verdade: {selo, estilo}, ou null, o botão da casa. Peça que a pessoa não tem não aparece. */
+    String[] worn(Table t, Collection<String> got, int lane) { String[] u = use[lane]; return u != null && has(t, got, "s." + u[0]) && has(t, got, "e." + u[1]) ? u : null; }
+    /** Põe selo ou estilo (null: não se disse) num botão. all: o estilo vai para a fileira toda. */
+    boolean put(Table t, Collection<String> got, int lane, String seal, String style, boolean all) {
+        if (seal != null && !has(t, got, "s." + seal) || style != null && !has(t, got, "e." + style)) return false;
+        for (int i = 0; i < LANES; i++) {
+            if (i != lane && !(all && style != null)) continue;
+            String[] u = use[i] != null ? use[i] : new String[] {t.home("s."), t.home("e.")};
+            use[i] = new String[] {i == lane && seal != null ? seal : u[0], style != null ? style : u[1]};
+        }
+        return true;
+    }
+    /** Volta para o botão da casa: um, ou todos com lane -1. */
+    void plain(int lane) { for (int i = 0; i < LANES; i++) if (lane < 0 || lane == i) use[i] = null; }
+}

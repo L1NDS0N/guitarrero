@@ -228,7 +228,7 @@ Recusas: `{err}` com `chave`, `codigo`, `revisao`, `aparelhos`, `calma`, `cheio`
 | `fav`, `car`, `seen`, `got` | favoritos, carreira, dicas vistas, conquistas (`fav` ainda sem uso; em `car`, a campanha: `meu-...` -> estrelas, umas 60 músicas; dali em diante, as mais novas ficam só no aparelho) | mais recente; maior; união; primeira vez |
 | `sum` | contadores: `{nome: {aparelho: [números]}}`; `d/20261226` por dia, `s/musica` por música (ainda sem uso) | maior por aparelho; o total é a soma, e nada conta duas vezes |
 
-Cada seção tem um teto próprio, e o pacote inteiro cabe em 32 KB. Se encher, saem os dias mais velhos e os recordes menores das músicas da pessoa.
+Cada seção tem um teto próprio, e o pacote inteiro cabe em 34 KB. Se encher, saem os dias mais velhos e os recordes menores das músicas da pessoa.
 Contador ou conquista nova não pede mudança aqui; ajuste novo entra em `SETTINGS`, nos três lugares, e o servidor sobe primeiro.
 
 | O que é guardado | Web (`localStorage.guitarrero`) | Android (preferências) | Sobe? |

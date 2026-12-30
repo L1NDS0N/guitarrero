@@ -8,7 +8,7 @@
 //   got   conquista ou suvenir -> quando     a primeira vez
 //   sum   contador -> { aparelho: [números] }  cada aparelho só aumenta os seus; o total é a soma, e nada conta duas vezes
 //         nomes: "tocou"; "d/20261226" por dia, ficam os 60 últimos; "s/musica" por música
-const BYTES = { set: 2600, fav: 2500, best: 13000, car: 1200, seen: 800, got: 1500, sum: 11000 };       // cabe em 32 KB com folga para as vírgulas
+const BYTES = { set: 2600, fav: 2500, best: 13000, car: 1200, seen: 800, got: 2800, sum: 11000 };       // cabe em 34 KB com folga para as vírgulas
 export const DAYS = 60;
 const TOP = 9e15, int = v => Number.isSafeInteger(v) && v >= 0 && v <= TOP;
 const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);

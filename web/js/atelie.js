@@ -18,10 +18,11 @@ async function planes(b) {
   open.delete(b.id); open.set(b.id, p);
   return p;
 }
-/** job: { beast, style, wave, lane } um botão inteiro, na cor da pista e na do Fogo Assombrado; { beast, style, side, tint } uma amostra. -> lista de imagens { w, h, px } */
-export async function paint({ beast, style, wave, lane, side, tint }) {
+/** job: { beast, style, wave, lane } um botão inteiro, na cor da pista e na do Fogo Assombrado; { beast, style, side, tint } uma amostra; { piece, style, list, k } um pedal ou amplificador, com os adesivos [bicho, x, y, tamanho, giro]. -> lista de imagens { w, h, px } */
+export async function paint({ beast, style, wave, lane, side, tint, piece, list, k }) {
   brush ??= get(WebAssembly.validate(FAST) ? 'tinta.wasm' : 'simples.wasm').then(r => r.arrayBuffer()).then(b => WebAssembly.instantiate(b)).then(m => new Pintor(m.instance.exports));
   brush.catch(() => { brush = null; });                      // sem internet agora: a próxima tenta de novo
+  if (piece) { const l = []; for (const [b, ...at] of list) l.push([b, await planes(b), ...at]); return [(await brush).piece(piece, style, l, k)]; }
   const p = await planes(beast), b = await brush;
   b.use(beast, p);
   return side ? [b.chip(side, style, tint ? 1 : 0, tint ?? 0)] : [LANES[lane], LANES[6]].flatMap(c => [...b.faces(style, c), b.wave(wave, c)]);

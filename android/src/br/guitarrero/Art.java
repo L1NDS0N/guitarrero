@@ -221,6 +221,31 @@ final class Art {
         c.drawBitmap(b, row, dst, p);
     }
     Bitmap stomps;                                          // os pedais: tools/pedais_art.py, seis por linha
+    Bitmap amps;                                            // os amplificadores, lado a lado: o mesmo gerador, com --amps
+    /** set: os três botões; o risco de cada um e a luz ficam nos lugares marcados em tools/pedais_art.py. */
+    void amp(int i, float x, float y, float w, int alpha, int[] set, boolean lit) {
+        int s = amps.getHeight();
+        row.set(i * s, 0, (i + 1) * s, s); dst.set(x, y, x + w, y + w);
+        img.setAlpha(alpha);
+        c.drawBitmap(amps, row, dst, img);
+        dials(x, y, w, alpha, set, lit);
+    }
+    /** O risco de cada botão do amplificador e a luz. */
+    void dials(float x, float y, float w, int alpha, int[] set, boolean lit) {
+        for (int k = 0; k < 3; k++) { c.save(); c.translate(x + w * (0.26f + k * 0.18f), y + w * 0.2f); c.rotate((set[k] - Pedal.MIDDLE) * 27); rect(-w * 0.011f, -w * 0.042f, w * 0.022f, w * 0.042f, alpha << 24 | 0xf3deab); c.restore(); }
+        if (lit) glow(x + w * 0.84f, y + w * 0.2f, w * 0.09f, 0xff5a2a, 1);
+    }
+    volatile Bitmap kit;                                    // a ferragem dos pedais e do amplificador, transparente (tools/pedais_art.py --ferragem)
+    /** Uma peça enfeitada: a pintura e, por cima, a ferragem que começa em at. */
+    void whole(Bitmap paint, Pintor.Box b, int at, float x, float y, float w, int alpha) {
+        float s = w / b.w;
+        img.setAlpha(alpha);
+        row.set(0, 0, paint.getWidth(), paint.getHeight()); dst.set(x + b.x * s, y + b.y * s, x + (b.x + b.W) * s, y + (b.y + b.H) * s);
+        c.drawBitmap(paint, row, dst, img);
+        float k = kit.getHeight() / 432f;
+        row.set(Math.round(at * k), 0, Math.round((at + b.w) * k), Math.round(b.h * k)); dst.set(x, y, x + w, y + b.h * s);
+        c.drawBitmap(kit, row, dst, img);
+    }
     void pedal(int i, float x, float y, float w, int alpha) {
         int s = stomps.getWidth() / 6, tall = s * 288 / 168;
         row.set(i % 6 * s, i / 6 * tall, (i % 6 + 1) * s, (i / 6 + 1) * tall);

@@ -55,6 +55,7 @@ import { signChart, due, SIGNS, LATE } from './libras.js';
 import { Vida } from './vida.js';
 import { Pedaleira } from './pedaleira.js';
 import { Botoes } from './botoes.js';
+import { Enfeite } from './enfeite.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
 import { Torneio } from './torneio.js';
@@ -1793,6 +1794,7 @@ try {
   rack.setup($('#pedaleira')); vida.pedals = ids => rack.won(ids);
   $('#abrir-pedaleira').onclick = () => { $('#opcoes').close(); rack.open(); };
   botoes = new Botoes(await pieces, { got: () => vida.prize.got, names: id => vida.prizes([id])[0], calm: () => opt.calm, stock: (g, l) => spr(g, `GEM${l}`, 0, 0, 256, 192), changed: () => cloud?.touch() });
+  rack.decor = new Enfeite(rack.table, botoes, { got: () => vida.prize.got, names: id => vida.prizes([id])[0] }); rack.decor.setup($('#enfeite'));
   botoes.setup($('#botoes')); vida.pieces = (...a) => botoes.finish(...a);
   $('#abrir-botoes').onclick = () => { $('#opcoes').close(); botoes.open(); };
   botoes.dress();

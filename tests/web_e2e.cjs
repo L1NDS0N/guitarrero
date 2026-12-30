@@ -100,7 +100,7 @@ async function begin(p, title, diff, lanes, speed = '1.0x') {
   await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
 }
 const part = (id, x) => { const raw = fs.readFileSync(path.join(SONGS, `songs/${id}.mp3`)); return raw.subarray(0, Math.floor(raw.length * x)); };      // só o começo: converte mais depressa
-const at = (p, ms) => p.waitForFunction(t => guitarrero.now() > t, ms, { timeout: 70000 });
+const at = (p, ms) => p.waitForFunction(t => guitarrero.now() > t && guitarrero.play?.now > t - 300, ms, { timeout: 70000 });      // as duas: antes da largada, o relógio do som ainda não é o da música
 const sung = async (p, ms) => (await p.waitForFunction(t => guitarrero.now() > t && [guitarrero.lyric], ms, { timeout: 70000 })).jsonValue().then(l => l[0]);      // o verso, lido no mesmo instante em que a hora chega
 /** Cada texto dentro da largura e inteiro, e nada por cima de nada: o que a foto mostraria. */
 const tidy = (p, root) => p.evaluate(root => {
@@ -3537,7 +3537,7 @@ const cases = {
         dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: dx, y: dy, z }, interval: 16 }));
       }, 16);
     }), phone = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
-    const p = await open('?auto', { ...phone, before: hand }), full = () => p.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 500; g.sp = 2048; });
+    const p = await open('?auto', { ...phone, before: hand }), full = () => p.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 1000; g.sp = 2048;      /* cheia: máquina lenta não acaba a partida antes da hora */ });
     const row = q => q.locator('#op-sacudir b');
     await p.click('#itens .abrir-opcoes'); await subject(p, 'controle'); assert.strictEqual(await row(p).textContent(), 'Normal');
     for (const [v, k] of [['Firme', 0], ['Média', 1], ['Solta', 2]]) { await p.click('#op-inclinar'); assert.deepStrictEqual([await p.textContent('#op-inclinar b'), await p.evaluate(() => JSON.parse(localStorage.guitarrero).lean)], [v, k]); }
@@ -3558,7 +3558,7 @@ const cases = {
     const q = await open('?auto'); await begin(q, 'Coco do Lobisomem', 'Médio', 5);
     assert(await q.locator('#op-sacudir').evaluate(e => e.parentNode.hidden), 'computador não tem o que sacudir');
     await q.keyboard.down('ArrowLeft'); await q.waitForFunction(() => guitarrero.play.bend < -0.5, null, { polling: 30, timeout: 60000 }); await q.keyboard.up('ArrowLeft');
-    await q.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 500; g.sp = 2048; }); await q.waitForTimeout(100); assert.strictEqual(await q.evaluate(() => guitarrero.motion.by), 'tecla'); await shot(q, 'gestos-teclado');
+    await q.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 1000; g.sp = 2048;      /* cheia: máquina lenta não acaba a partida antes da hora */ }); await q.waitForTimeout(100); assert.strictEqual(await q.evaluate(() => guitarrero.motion.by), 'tecla'); await shot(q, 'gestos-teclado');
     // iPhone: nasce desligado; o toque em Opções pergunta; com não, segue desligado e diz o que fazer; com sim, a visita seguinte pede no primeiro toque
     const ask = yes => async x => { await hand(x); await x.addInitScript(yes => { window.asked = 0; window.GestureEvent ??= class {}; DeviceMotionEvent.requestPermission = async () => { asked++; return yes ? 'granted' : 'denied'; }; }, yes); };
     const no = await open('', { ...phone, before: ask(false) }); await no.click('#itens .abrir-opcoes'); await subject(no, 'controle'); assert.strictEqual(await row(no).textContent(), 'Desligado'); assert.strictEqual(await no.evaluate(() => asked), 0, 'perguntou sem ninguém pedir');

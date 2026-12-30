@@ -217,7 +217,7 @@ def fit(rows):
         return w
 
     out = {}
-    for part in ("guitarra", "baixo", "voz"):
+    for part in ("guitarra", "baixo"):
         x, y, style = [], [], []
         for s in (s for s in rows if s["part"] == part):
             c, true = np.array(s["doubts"]), np.array(s["true"])
@@ -265,7 +265,7 @@ def main():
         for name, mine in (("oito estilos", STYLES), ("pesadas", ("pesado", "solista")), ("com o fim do riff trocado", ("variada",))):
             g = [s for s in rows if s["part"] == "guitarra" and s["song"].rstrip("0123456789") in mine]
             print(f"{name}, guitarra: {share(g, 'right', 'notes')} certas, acha {share(g, 'found', 'true')}, duplas em nota solta {share(g, 'double', 'single')}, pista no rumo da melodia {share(g, 'way', 'pairs')}, riff igual na volta {share(g, 'same', 'again')}, fim trocado {share(g, 'own', 'end')} certo, acha {share(g, 'got', 'mine')}")
-        for part in ("guitarra", "baixo", "voz", "bateria"):
+        for part in ("guitarra", "baixo", "bateria"):
             t = {k: sum(s["score"][k] for s in rows if s["part"] == part) for k in ("notes", "true", "right", "found", "long", "cut")}
             print(f"{part}: {100 * t['right'] / t['notes']:.0f}% certas, acha {100 * t['found'] / t['true']:.0f}%, longas sem cauda {100 * t['cut'] / max(1, t['long']):.0f}%")
         return rows

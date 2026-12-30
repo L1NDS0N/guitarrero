@@ -441,6 +441,18 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #afinar-recado { font-size: 1.2rem; }
 #afinar-alvo { align-self: center; text-align: center; min-width: 6.5em; }
 #afinar-aviso { min-height: 1.35em; color: #7a1f12; }
+#partes[open] { display: grid; gap: 8px; }
+#partes h2 { min-height: 48px; padding-right: 56px; align-content: center; }
+#partes .fecha { position: absolute; top: 0; right: 0; width: 48px; height: 48px; padding: 0; border-radius: 50%; }
+#partes p:empty, #partes .botoes:empty { display: none; }
+#partes p { margin: 0; }
+.lista-partes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.lista-partes button { min-height: 52px; display: grid; align-content: center; }
+.lista-partes small { font-size: .8em; }
+.lista-partes .falta { border-style: dashed; }
+.lista-partes [aria-current=true] { outline: 3px solid #7a1f12; outline-offset: -3px; }
+#partes .botoes, #estudio-instrumentos .botoes { justify-content: end; }
+#partes .botoes button, #estudio-instrumentos .botoes button { min-height: 48px; }
 #cantar[open] { display: grid; gap: 8px; }
 #cantar p { margin: 0; }
 #cantar .aviso { color: #7a1f12; }

@@ -135,17 +135,20 @@ final class LiftCheck {
         File in = new File(dir, "entra.tmp");
         Files.copy(new File(raw, "coco-do-lobisomem.raw").toPath(), in.toPath());
         Studio.Item x = p.g.studio.add(in, "Coco", "Zé", Studio.TAB, "coco|1", p.decoder(), (v, w) -> true, false, java.util.Arrays.asList("guitarra", "baixo"));
-        must(x.lifts.size() == 2 && !x.flat() && Math.abs(x.lifts.get("guitarra")[0] * Transcriber.RATE - 100) < 0.01, "faixas guardadas ao trazer: " + x.lifts.keySet());
+        must(x.lifts.keySet().equals(new java.util.HashSet<>(java.util.Arrays.asList("guitarra", "baixo", "bateria"))) && x.split.size() == 4 && x.quiet.toString().equals("[voz]") && !x.flat() && Math.abs(x.lifts.get("guitarra")[0] * Transcriber.RATE - 100) < 0.01, "faixas guardadas ao trazer: " + x.lifts.keySet());
         File f = Studio.stem(dir, x.id, "guitarra");
         must(f.isFile() && p.g.studio.files(x).contains(f) && Clean.size(p.g.studio.files(x)) > x.length, "a faixa conta no espaço da música");
         File again = new File(Check.out, "faixa-reaberta");
         StudioCheck.copy(dir, again);
-        must(new Studio(again).list().get(0).lifts.size() == 2 && Studio.stem(again, x.id, "baixo").isFile(), "reabrir não perde a faixa");
+        must(new Studio(again).list().get(0).lifts.size() == 3 && new Studio(again).list().get(0).split.size() == 4 && new Studio(again).list().get(0).quiet.contains("voz") && Studio.stem(again, x.id, "baixo").isFile(), "reabrir não perde a faixa");
         Library.Song s = song(p);
         must(s.lift != null && s.lift.file.equals(f) && s.lift.room > 0.88 && s.lift.room <= 1, "a música vai para a partida com a faixa");
         p.g.studio.use(x, "baixo");
         must(song(p).lift.file.equals(Studio.stem(dir, x.id, "baixo")), "outro instrumento, outra faixa");
 
+        // Somar outro com as faixas guardadas não separa de novo, nem precisa de internet
+        p.offline = true; p.g.studio.addPart(x, "bateria", p.decoder(), (v, w) -> true); p.offline = false;
+        must(p.reused == 1 && x.has("bateria") && x.lifts.size() == 3, "as faixas guardadas serviram: " + p.reused);
         // Teclado feito sem faixa (guardada numa versão antiga, por exemplo): toca como sempre, e o cartão oferece separar
         p.stems = -1;
         p.g.studio.addPart(x, "teclado", p.decoder(), (v, w) -> true); p.g.studio.use(x, "teclado");
@@ -156,7 +159,7 @@ final class LiftCheck {
         p.g.changed(); p.step(16); p.tap(300, 87 + 33 + 15); p.step(16);
         p.shot("faixa-lista"); p.tap(550, 232); p.step(16); p.shot("faixa-cartao");
         must(p.g.redo.of != null, "abrir o cartão");
-        p.tap(400, 30 + 162);                               // Deixar o teclado mais alto: sem pergunta, porque nada se perde
+        p.tap(400, 30 + 162);                               // Atualizar música: sem pergunta, porque nada se perde
         p.until(() -> !p.g.redo.busy() && !x.flat(), 16, "separar o teclado pelo cartão"); p.step(16); p.shot("faixa-pronta");
         must(StudioCheck.chart(dir).equals(notes) && x.map().equals(map) && "5000 4".equals(prefs.get("best2/" + map + "/1/4")) && song(p).lift != null, "separar mexeu nas notas ou nos recordes");
         p.g.redo.of = null;
@@ -164,21 +167,20 @@ final class LiftCheck {
         // Faixa de outra gravação, faixa ilegível e disco cheio: as notas entram do mesmo jeito
         for (int bad : new int[] {-2, -3}) {
             x.lifts.remove("teclado"); Studio.stem(dir, x.id, "teclado").delete(); p.stems = bad;
-            boolean refused = false;
-            try { p.g.studio.redoLift(x, p.decoder(), v -> true); } catch (Transcriber.Refused e) { refused = e.getMessage().contains("toca como sempre"); }
-            must(refused && x.flat() && StudioCheck.chart(dir).equals(notes), "faixa que não serve: " + bad);
-            p.g.studio.redo(x, p.decoder(), v -> true);
-            must(x.flat() && !x.stale(), "refazer com a faixa que não serve: " + bad);
-            p.g.studio.undo(x);
+            must(x.flat() && !p.g.studio.update(x, p.decoder(), (v, w) -> true, false), "só o volume");
+            must(!x.lifts.containsKey("teclado") && x.dull.contains("teclado") && x.split.isEmpty() && !x.flat() && x.lacks().isEmpty() && StudioCheck.chart(dir).equals(notes), "faixa que não serve: " + bad);       // e não se oferece à toa outra vez
+            x.gen = 2; p.g.studio.update(x, p.decoder(), (v, w) -> true, false);
+            must(!x.lifts.containsKey("teclado") && !x.stale() && x.rev > 0, "refazer com a faixa que não serve: " + bad);
+            p.g.studio.undo(x); must(x.rev == 0 && x.map().equals(map), "voltar devolve o mapa, e o recorde: " + x.map()); x.gen = Transcriber.GEN; x.dull.clear();
         }
         // Acertar os acordes traz a faixa junto; a que veio de outra pessoa, não: não se sabe de que instrumento são as notas
         p.stems = 100; x.cifra = 0;
-        p.g.studio.redoChords(x, p.decoder(), v -> true);
+        p.g.studio.update(x, p.decoder(), (v, w) -> true, false);
         must(!x.flat() && !x.untuned(), "acertar os acordes traz a faixa");
-        x.lifts.remove("teclado"); x.src = "sala|" + new String(new char[64]).replace('\0', 'a');
-        p.g.studio.redoChords(x, p.decoder(), v -> true);
-        must(!x.flat() && x.lifts.size() == 2, "recebida: sem faixa");
-        x.src = "coco|1"; p.g.studio.redoLift(x, p.decoder(), v -> true);
+        x.lifts.remove("teclado"); x.split.clear(); x.src = "sala|" + new String(new char[64]).replace('\0', 'a'); x.cifra = 0;
+        p.g.studio.update(x, p.decoder(), (v, w) -> true, false);
+        must(!x.flat() && !x.untuned() && x.lifts.size() == 3, "recebida: sem faixa");
+        x.src = "coco|1"; p.g.studio.update(x, p.decoder(), (v, w) -> true, false);
         p.g.studio.remove(x);
         for (File k : dir.listFiles()) must(!k.getName().endsWith(".faixa"), "sobrou " + k);
         System.out.println("  ok   faixa do instrumento: guardada por instrumento, some com a música, e quando falha a música toca como sempre");

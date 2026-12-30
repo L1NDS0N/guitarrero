@@ -163,6 +163,8 @@ final class Art {
     }
     Bitmap moons;                                           // luas do manche: tools/moons.py, dez quadros quadrados
     Bitmap drums;                                           // peças da bateria: tools/drums.py
+    /** A luz que cai no que image e part desenham daqui em diante: a cor multiplica o desenho. Branco: como ele é. */
+    void light(int rgb) { img.setColorFilter(rgb == 0xffffff ? null : new android.graphics.LightingColorFilter(rgb, 0)); }
     /** Um pedaço de uma folha à parte, nas medidas dela na web; k: quanto a daqui é menor. */
     void part(Bitmap b, float k, int x, int y, int w, int h, float dx, float dy, float dw, float dh, int alpha) {
         row.set(Math.round(x * k), Math.round(y * k), Math.round((x + w) * k), Math.round((y + h) * k));
@@ -200,6 +202,23 @@ final class Art {
         dst.set(x, y, x + w, y + tall);
         img.setAlpha(alpha);
         c.drawBitmap(b, row, dst, img);
+    }
+    volatile Map<String, Bitmap> skins = java.util.Collections.emptyMap();       // desenhos que a pessoa trocou, os botões da Oficina: só a esteira de quem joga os usa
+    /** Os desenhos de uma pista; null volta aos do jogo. */
+    synchronized void skin(int lane, Map<String, Bitmap> art) {
+        Map<String, Bitmap> m = new HashMap<>(skins);
+        for (String n : new String[] {"GEM", "GEM_SP", "PAD", "WAVE", "WAVE_SP"}) m.remove(n + lane);
+        if (art != null) m.putAll(art);
+        skins = m;
+    }
+    /** Um quadro quadrado de uma tira, do alto para baixo; light: soma ao que está embaixo. */
+    void frame(Bitmap b, int i, float x, float y, float w, float h, boolean light) {
+        int s = b.getWidth();
+        row.set(0, i * s, s, (i + 1) * s);
+        dst.set(x, y, x + w, y + h);
+        Paint p = light ? add : img;
+        p.setAlpha(255);
+        c.drawBitmap(b, row, dst, p);
     }
     Bitmap stomps;                                          // os pedais: tools/pedais_art.py, seis por linha
     void pedal(int i, float x, float y, float w, int alpha) {

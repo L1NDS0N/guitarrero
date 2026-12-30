@@ -33,11 +33,11 @@ final class QueueCheck {
         file(p, raw, "coco-do-lobisomem", "Zé - Coco.mp3"); file(p, raw, "baiao-do-quintal", "Trio - Sai.mp3"); file(p, raw, "baiao-do-quintal", "Trio - Baião.mp3");
         p.until(() -> p.jobs.size() == 1 && p.jobs.get(0).title().equals("Coco"), 16, "começar");
         p.step(16); p.shot("fila");
-        must(p.g.queue.left() == 3 && sounds(dir) == 3 && p.jobs.get(0).text().endsWith(", faltam 2"), "três na fila: " + p.jobs.get(0).text());
+        must(p.g.queue.left() == 3 && sounds(dir) == 3 && p.jobs.get(0).text().endsWith(". 0 de 3 prontas"), "três na fila: " + p.jobs.get(0).text());
         row(p, 1);
         must(p.g.queue.left() == 2 && sounds(dir) == 2, "tirar a do meio");
         p.hold = false; p.until(() -> !p.g.studio.busy, 16, "as duas"); p.step(16);
-        must(p.g.studio.list().size() == 2 && sounds(dir) == 0 && p.told.toString().equals("[2 músicas prontas para tocar | ]"), "prontas: " + p.told);
+        must(p.g.studio.list().size() == 2 && sounds(dir) == 0 && p.told.toString().equals("[Coco está pronta | Falta 1 na fila., 2 músicas prontas para tocar | ]"), "prontas: " + p.told);
 
         // Refazer as duas e fazer um baixo: ninguém é recusado, e o trabalho é um só
         Studio.Item a = p.g.studio.list().get(0), b = p.g.studio.list().get(1);

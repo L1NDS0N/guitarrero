@@ -11,7 +11,7 @@ final class OptionsCheck {
     static void all() throws Exception {
         for (float vw : new float[] {640, 800}) touch(vw);
         pad();
-        System.out.println("  ok   opções: 22 ajustes em 6 assuntos por toque, em 640 e 800; no nome, só a legenda; e tudo pelo controle, com voltar por passos");
+        System.out.println("  ok   opções: 23 ajustes em 6 assuntos por toque, em 640 e 800; no nome, só a legenda; e tudo pelo controle, com voltar por passos");
     }
 
     private static void touch(float vw) throws Exception {

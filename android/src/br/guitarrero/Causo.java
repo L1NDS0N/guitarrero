@@ -19,8 +19,12 @@ final class Causo {
     static boolean open(int step, int k) { return step >= 2 * k; }
     static boolean seen(int step, int k) { return step > 2 * k; }
     static int watched(int step, int k) { return step == 2 * k ? step + 1 : step; }
-    /** Venceu uma música: abre a cena seguinte, se a pessoa já viu todas as abertas. */
-    static int won(int step, int scenes) { return step % 2 == 1 && step < 2 * scenes - 1 ? step + 1 : step; }
+    /** Na campanha (#167) as cenas se espalham pela lista: antes de qual das n músicas vem a cena k; n: depois da última. */
+    static int place(int k, int scenes, int n) { return (k * n + (scenes - 1 >> 1)) / (scenes - 1); }
+    /** Venceu uma música: abre a cena seguinte, se a pessoa já viu todas as abertas. Na campanha de n músicas (0: fora dela), parada na de número at, só se já é o lugar dela. */
+    static int won(int step, int scenes, int n, int at) { return step % 2 == 1 && step < 2 * scenes - 1 && (n == 0 || place(step + 1 >> 1, scenes, n) <= at) ? step + 1 : step; }
+    /** A cena aberta e ainda não vista que passa antes da música i de n da campanha, ou -1. */
+    static int before(int step, int scenes, int n, int i) { return step % 2 == 1 || place(step >> 1, scenes, n) > i ? -1 : step >> 1; }
 
     static final class Doll { String who, pose; double x, age; }
 

@@ -190,9 +190,9 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #filtro { position: fixed; top: calc(50dvh - var(--u) * 150); right: calc(var(--u) * 48 + 60px + env(safe-area-inset-right)); display: grid; justify-items: center; min-width: 48px; min-height: 48px; padding: 2px 6px; font-size: .75rem; line-height: 1.1; opacity: .85; touch-action: none; }
 #filtro .rosto { width: 40px; }
 #voz p { margin: 0; min-height: 1.35em; }
-#sala-gente .fala::after { content: "falando"; color: #2f6a1c; font-weight: 700; }
+#sala-gente .falando::after { content: "falando"; color: #2f6a1c; font-weight: 700; }
 #falar { position: fixed; top: calc(50dvh - var(--u) * 150); right: calc(var(--u) * 48 + env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 10px; opacity: .8; touch-action: none; }
-#falar.fala { background: #3c7828; color: #ffe6b0; opacity: 1; }
+#falar.falando { background: #3c7828; color: #ffe6b0; opacity: 1; }
 #voz-lista > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }
 #voz-lista small { display: block; font-size: .85em; opacity: .8; }
 #voz-lista b { flex: none; font-weight: inherit; }

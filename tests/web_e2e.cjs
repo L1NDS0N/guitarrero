@@ -1424,7 +1424,7 @@ const cases = {
       await a.click('#fechar-voz');
       await a.keyboard.down('v'); await says(b, true);      // b ouve sem nunca ter aberto o microfone
       assert.deepStrictEqual(await b.evaluate(() => [asked, guitarrero.voice.talk.audio.muted, guitarrero.voice.talk.audio.paused]), [0, false, false]);
-      await b.locator('#sala-gente .fala').waitFor();
+      await b.locator('#sala-gente .falando').waitFor();
       await a.keyboard.up('v'); await says(b, false);
       // Desligar só fecha o microfone: a ligação fica de pé, e ligar de novo não a refaz
       await a.evaluate(() => { window.first = guitarrero.voice.talk.pc; });
@@ -1460,6 +1460,8 @@ const cases = {
     assert(Math.abs(m[3] - slipB) < 60, `músicas separadas por ${m[3] - slipB} ms`);
     await b.waitForFunction(() => guitarrero.mate.talking && guitarrero.mate.voice === 'Lobisomem', null, { timeout: 5000 });
     await shot(b, 'voz-partida-quem-ouve'); await shot(a, 'voz-partida');
+    const key = await a.evaluate(() => { const r = document.querySelector('#falar').getBoundingClientRect(); return [document.querySelector('#falar').classList.contains('falando'), Math.round(r.width), Math.round(r.height)]; });
+    assert(key[0] && key[1] < 130 && key[2] < 90, `falando, o botão da voz não cobre a esteira: ${key}`);
     await a.click('#filtro'); await b.waitForFunction(() => guitarrero.voice.mask === 'Saci');         // trocar sem sair da música
     const use = await a.evaluate(async () => { const f = async () => { const s = [...(await guitarrero.voice.talk.pc.getStats()).values()], o = s.find(x => x.type === 'outbound-rtp'); return [o.bytesSent + o.headerBytesSent, performance.now()]; }; const x = await f(); await new Promise(r => setTimeout(r, 4000)); const y = await f(); return (y[0] - x[0]) * 8 / (y[1] - x[1]); });
     assert(use < 45, `voz gastando ${use} kbps`);

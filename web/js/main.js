@@ -1103,7 +1103,7 @@ const onNet = {
 
 /** O rosto de alguém da sala, com os adornos de quem os tem. */
 const look = (p, size) => (p.wear ? vida.face(size, p.pic, p.wear) : perfil.wear(node('span', ''), p.pic));
-function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('fala', on); }
+function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('falando', on); }
 function drawRoom() {
   const host = room.you === 0, me = room.players[room.you], house = cat.songs.find(s => !s.own && s.id === room.song), parts = me.part && house ? studio.mapsOf(house) : [], two = parts.length > 1;      // servidor antigo não manda part
   $('#sala-codigo').textContent = room.room;

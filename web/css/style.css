@@ -937,7 +937,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
   #itens .linha { height: 48px; font-size: calc(var(--u) * 17); }
   .linha > i { width: calc(var(--u) * 30); }
   #continuar { order: 1; grid-template-rows: auto auto auto auto; }
-  #canto { order: 3; flex-wrap: nowrap; column-gap: calc(var(--u) * 8); } #inicio #canto button { flex: 0 0 calc(var(--u) * 58); min-height: 48px; } #canto b { font-size: calc(var(--u) * 14); } #canto small { display: none; }
+  #canto { order: 3; flex-wrap: nowrap; column-gap: calc(var(--u) * 8); } #inicio #canto button { flex: 0 0 calc(var(--u) * 54); grid-template-columns: 100%; min-height: 48px; } #canto b { font-size: calc(var(--u) * 14); } #canto small { display: none; }
   #seguir { height: calc(var(--u) * 48); } #seguir-capa { width: calc(var(--u) * 66); } #continuar { grid-template-columns: calc(var(--u) * 66) minmax(0, 1fr); }
 }
 #inicio > .folheto { position: fixed; z-index: 2; inset: 0 auto; left: 50%; translate: -50%; margin: auto; width: min(var(--u) * 240, 100vw - 40px); height: fit-content; }

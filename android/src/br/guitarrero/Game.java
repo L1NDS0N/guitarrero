@@ -1704,8 +1704,8 @@ final class Game implements Rules.Events {
         a.text(a.fit(said, 14.5f, w), x, y + 226, 14.5f, Art.RED, -1, false, false);
         button("Procurar sozinho: " + (upAuto ? "ligado" : "desligado"), x, y + 242, w / 2 - 5, 36, false, false, () -> { upAuto = !upAuto; host.save("update", upAuto ? "1" : "0"); });
         button("Página do projeto", x + w / 2 + 5, y + 242, w / 2 - 5, 36, false, false, () -> host.browse(PAGE + (fresh ? "/releases/latest" : "")));
-        button(fresh ? "Depois" : "Voltar", x, y + 286, w * 0.3f, 38, false, false, this::leaveAbout);
-        if (!up.busy) button(fresh ? "Atualizar agora" : "Procurar atualização", x + w * 0.3f + 10, y + 286, w * 0.7f - 10, 38, true, true, fresh ? this::update : () -> later(() -> up.check(true)));
+        close(x + w + 2, y + 6, this::leaveAbout);
+        if (!up.busy) button(fresh ? "Atualizar agora" : "Procurar atualização", x + w / 2 + 5, y + 284, w / 2 - 5, 42, true, true, fresh ? this::update : () -> later(() -> up.check(true)));
     }
 
     /* ---------------------------------------------- estúdio */
@@ -2231,7 +2231,7 @@ final class Game implements Rules.Events {
         Stall f = new Stall(this, a, vw, here, here, 860);
         float sheet = Math.min(430, f.w), w = sheet - 36, x = f.x + f.w / 2 - w / 2, tall = inet && wifi ? 268 : 216, y = f.tall ? f.y - 38 : Math.max(f.y, f.y + (f.h - tall) / 2) - 38, by = y + 128, half = (w - 8) / 2, third = (w - 14) / 3;
         a.paper(f.x + f.w / 2 - sheet / 2, y + 38, sheet, tall);
-        a.text("Seu nome (aparece para os outros" + (inet ? " e no ranking)" : ")"), x + 66, y + 60, 13.5f, Art.INK, -1, false, false);
+        a.text(inet ? "Seu nome, para os outros e o ranking" : "Seu nome, para os outros", x + 66, y + 60, 13.5f, Art.INK, -1, false, false);
         faceButton(pic, x, y + 53, 57, false, () -> { screen = Screen.FACES; focus = -1; }); buttons.get(buttons.size() - 1).text = "Rosto";
         button(nick, x + 66, y + 72, w - 162, Buttons.LEAST, false, false, () -> host.ask("Seu nome", nick, Names.MAX, s -> nick = Names.clean(s)));
         button("Sortear", x + w - 90, y + 72, 90, Buttons.LEAST, false, false, () -> { String[] n = a.names.draw(nick); nick = n[0]; host.save("pic", pic = n[1]); });
@@ -2261,12 +2261,12 @@ final class Game implements Rules.Events {
     }
     private void drawFaces() {
         int cols = tall() ? 5 : 7, rows = (a.names.size() + cols - 1) / cols;
-        float s = 60, gap = 12, w = cols * s + (cols - 1) * gap, x = vw / 2 - w / 2, y = card(w + 44, 114 + rows * (s + gap), "Seu rosto: " + a.names.label(pic)) + 54;
+        float s = 60, gap = 12, w = cols * s + (cols - 1) * gap, x = vw / 2 - w / 2, y = card(w + 44, 72 + rows * (s + gap), "Seu rosto: " + a.names.label(pic), w - 80) + 54;
+        close(x + w + 8, y - 48, this::stepBack);
         for (int i = 0; i < a.names.size(); i++) {
             final String k = a.names.key(i);
             faceButton(k, x + i % cols * (s + gap), y + i / cols * (s + gap), s, k.equals(pic), () -> host.save("pic", pic = k));
         }
-        button("Pronto", vw / 2 - 80, y + rows * (s + gap) + 6, 160, 38, true, true, () -> { screen = Screen.ONLINE; focus = -1; });
     }
 
     /* ---------------------------------------------- sala na mesma Wi-Fi (sem servidor, sem internet) */
@@ -2671,7 +2671,6 @@ final class Game implements Rules.Events {
         } else if (block.moving()) button(block.paused ? "Continuar o envio" : "Parar o envio", px, y + 120, pw, 38, false, false, () -> block.pause(!block.paused));
         String[] t = a.wrap(say, 12.5f, pw);
         for (int i = 0; i < Math.min(4, t.length); i++) a.text(a.fit(t[i], 12.5f, pw), rx + rw / 2, y + 174 + i * 16, 12.5f, 0xff7a1f12, 0, false, false);
-        button("Pronto", px, y1 + h - 48, pw, 36, true, true, () -> screen = Screen.ROOM);
     }
 
     private interface Turn { void by(int d); }
@@ -2679,16 +2678,14 @@ final class Game implements Rules.Events {
     private void drawVoice() {
         if (masks) { drawMasks(); return; }
         boolean up = tall();                                // em pé, os títulos vão para cima dos botões, e os ajustes para uma coluna só
-        float w = up ? 404 : 560, x = vw / 2 - w / 2, y = card(w + 36, up ? 470 : 344, "Voz") + 46, h = up ? w : (w - 8) / 2, mx = up ? 0 : 92, mw = up ? (w - 6) / 3 : 157, bar = up ? 226 : 280, bw = up ? 130 : 180;
+        float w = up ? 404 : 560, x = vw / 2 - w / 2, y = card(w + 36, up ? 470 : 344, "Voz") + 46, top = y - 40, h = up ? w : (w - 8) / 2, mx = up ? 0 : 92, mw = up ? (w - 6) / 3 : 157, bar = up ? 226 : 280, bw = up ? 130 : 180;
         a.text(a.fit(talk.mic.isEmpty() ? talk.text : talk.mic, 14, w), vw / 2, y + 7, 14, 0xff7a1f12, 0, false, false);
-        String[][] m = {{"off", "Desligado"}, {"ptt", "Aperte para falar"}, {"auto", "Automático"}};
+        final String[][] m = {{"off", "Desligado"}, {"ptt", "Aperte para falar"}, {"auto", "Automático"}};
         a.text("Microfone", x + 9, y + (up ? 28 : 38), 16, Art.INK, -1, false, false);
         if (up) y += 22;
-        for (int i = 0; i < 3; i++) {
-            final String k = m[i][0];
-            if (talk.rooms) button(m[i][1], x + mx + i * (up ? mw + 3 : mw), y + 19, up ? mw : 154, 38, talk.mode.equals(k), false, () -> talk.mode(k));
-            else a.text(m[i][1], x + mx + i * mw + 77, y + 38, 14, 0x992a1510, 0, false, false);
-        }
+        int mode = talk.mode.equals("auto") ? 2 : talk.mode.equals("ptt") ? 1 : 0;
+        if (talk.rooms) group(new String[] {m[0][1], m[1][1], m[2][1]}, mode, x + mx, y + 17, w - mx, Buttons.LEAST, k -> talk.mode(m[k][0]));
+        else for (int i = 0; i < 3; i++) a.text(m[i][1], x + mx + i * mw + 77, y + 38, 14, 0x992a1510, 0, false, false);
         note("Use fone de ouvido: sem ele, a música volta pelo microfone. Nada é gravado.", y + 67, 12, w, 0xcc2a1510);
         if (up) y += 14;
         a.text("Limiar da voz automática", x + 9, y + 92, 16, Art.INK, -1, false, false);
@@ -2703,11 +2700,11 @@ final class Game implements Rules.Events {
         flip("Silenciar a outra", "Só para você", talk.mute, rx, y + 147 + more, h, () -> { talk.mute = !talk.mute; talk.apply(); });
         flip("Baixar a música", "Enquanto a outra fala", talk.lower, x, y + 191 + more, h, () -> { talk.lower = !talk.lower; talk.apply(); });
         flip("Limpar o som", "Tira ruído e eco", talk.clean, rx, y + 191 + more * 2, h, () -> { talk.clean = !talk.clean; talk.apply(); });
-        float by = y + 235 + more * 2, half = (w - 8) / 2;
-        button(null, x, by, half, 46, false, false, () -> { masks = true; focus = -1; });
+        float by = y + 235 + more * 2;
+        button(null, x, by, w, 46, false, false, () -> { masks = true; focus = -1; });
         a.face(mask(talk.filter), x + 5, by + 3, 40);
-        a.text(a.fit("Filtro: " + Talk.FILTERS[talk.filter][1], 16, half - 60), x + 54, by + 23, 16, Art.INK, -1, false, false);
-        button("Pronto", x + half + 8, by, half, 46, true, true, () -> screen = Screen.ROOM);
+        a.text(a.fit("Filtro: " + Talk.FILTERS[talk.filter][1], 16, w - 60), x + 54, by + 23, 16, Art.INK, -1, false, false);
+        close(x + w + 6, top, this::stepBack);
     }
     private boolean masks;                                  // dentro da tela da voz, a escolha do filtro
     /** Único lugar que escolhe o rosto de cada filtro: na voz normal, é o da própria pessoa. */
@@ -2723,9 +2720,8 @@ final class Game implements Rules.Events {
         }
         note(talk.mic.isEmpty() ? Talk.FILTERS[talk.filter][2] + ". O nome aparece para a outra pessoa." : talk.mic, y + 192, 14, w, 0xff7a1f12);
         y += low;
-        float h = (w - 8) / 2;
-        button(talk.trial.equals("grava") ? "Fale agora..." : talk.trial.equals("toca") ? "Você fica assim" : "Ouvir como fico (3 s)", x, y + 210, h, 46, !talk.trial.isEmpty(), false, () -> talk.trial(talk.trial.isEmpty()));
-        button("Voltar", x + h + 8, y + 210, h, 46, true, true, () -> { talk.trial(false); masks = false; focus = -1; });
+        button(talk.trial.equals("grava") ? "Fale agora..." : talk.trial.equals("toca") ? "Você fica assim" : "Ouvir como fico (3 s)", vw / 2 - 160, y + 210, 320, 46, !talk.trial.isEmpty(), false, () -> talk.trial(talk.trial.isEmpty()));
+        close(x + w + 6, y - low - 40, () -> { talk.trial(false); masks = false; focus = -1; });
         a.text("Grava 3 segundos e toca só aqui, sem sair do aparelho.", vw / 2, y + 267, 12, 0xcc2a1510, 0, false, false);
     }
     private void step(float x, float y, float w, Turn go) {

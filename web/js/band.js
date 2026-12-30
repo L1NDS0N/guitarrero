@@ -52,14 +52,16 @@ export function pick(spans, has, may = () => true) {
   return null;
 }
 // Reparte trechos, redes e medidas numa fila só: núcleo rápido pega mais, e ninguém espera o mais lento. Devolve o que listen (ear.js) recebe pronto em got.
-export function separate({ ear, team, count, names, mix, open, step }) {
+// first: quantos trechos já vieram prontos de outra vez; save(trecho, faixas): guarda cada um que fica pronto.
+export function separate({ ear, team, count, names, mix, open, step, first = 0, save }) {
   return new Promise((ok, no) => {
     const got = { beat: null, bands: {}, tones: {}, peaks: {}, deeps: {} }, spans = [], has = new Map(team.map(w => [w, new Set()])), idle = new Set();
     const own = async (w, i) => { if (!has.get(w).has(i)) { has.get(w).add(i); await open(w, i); } };
     const may = (w, i) => has.get(w).size < 2 || ![...has.values()].some(h => h.has(i));      // duas redes por trabalhador bastam para ninguém parar, e cada uma ocupa 10 MB; a que ninguém abriu, alguém tem de abrir
     const gauge = async (w, { pcm, ...x }) => { (got[x.kind][x.key] ??= []).push({ from: x.from, ...await w.ask('measure', { pcm, ...x }, [pcm.buffer]) }); };
     const extra = [async w => { got.beat = await w.ask('beat', { mix }); }];
-    let given = 0, pouring = false;
+    let given = first, pouring = false;
+    for (let s = 0; s < first; s++) { spans.push({ s, todo: [], outs: [], miss: names.length }); extra.push(async w => { for (const x of await ear.ask('again', { s })) await gauge(w, x); }); }
     const more = () => {                                    // abre os trechos seguintes
       for (let s = spans.length; s < Math.min(count, given + AHEAD); s++) { const x = { s, todo: [], outs: [], miss: names.length }; spans.push(x); ear.ask('piece', { s }).then(mag => { x.mag = mag; x.todo = names.map((_, i) => i); feed(); }).catch(no); }
     };
@@ -70,6 +72,7 @@ export function separate({ ear, team, count, names, mix, open, step }) {
         const { s, outs } = spans[given];
         spans[given].outs = spans[given].mag = null;
         for (const x of await ear.ask('give', { s, outs }, outs.map(o => o.buffer))) extra.push(w => gauge(w, x));
+        if (save) await save(s, await ear.ask('part', { s }));
         given++; step(given / count); more(); feed();
       }
       pouring = false; feed();
@@ -120,9 +123,10 @@ async function remeasure(ear, team, mix) {
  * was: os acordes guardados, como em listen (ear.js), para não perder o que a pessoa corrigiu.
  * give(instrumento, faixa): recebe o som separado, em mono a 22050 Hz, de cada um que toca, pedido ou não (lift.js).
  * kept: { instrumento: faixa } de outra vez, já no lugar: aí não se baixa nem se separa nada, e give não é chamado. held e by: como em listen.
+ * half: { done: [trechos prontos, de outra vez], save(trecho, faixas) }: continua de onde parou, com as mesmas notas.
  * Devolve { charts: { instrumento: notas, ou null se quase não toca }, names: as faixas desta separação, quiet: as que quase não tocam }. Erros com .code: 'rede' (não deu para baixar ou rodar), 'muda', 'cancelada'.
  */
-export async function hearBand({ mix, left, right }, want, lead, step = () => {}, signal, was, give, kept = null, held = null, by = null) {
+export async function hearBand({ mix, left, right }, want, lead, step = () => {}, signal, was, give, kept = null, held = null, by = null, half = null) {
   if (signal?.aborted) throw fail('cancelada');
   if (!kept && !able()) throw fail('rede');
   const crew = [], stop = () => crew.forEach(w => w.stop()), names = kept ? Object.keys(kept) : want.includes('teclado') ? [...NETS, 'teclado'] : NETS;
@@ -145,8 +149,8 @@ export async function hearBand({ mix, left, right }, want, lead, step = () => {}
     if (signal?.aborted) throw fail('cancelada');
     if (kept) { step(0.1, 'Abrindo o que já foi separado'); await ear.ask('kept', { stems: kept, want }, Object.values(kept).map(v => v.buffer)); got = await remeasure(ear, team, mix); }
     else {
-      const count = await ear.ask('sound', { module, left, right, names, want }, [left.buffer, right.buffer]);
-      got = await separate({ ear, team, count, names, mix, open: (w, i) => w.ask('net', { module, name: names[i], file: files[i] }), step: v => step(0.15 + 0.7 * v, 'Separando os instrumentos') });
+      const count = await ear.ask('sound', { module, left, right, names, want, done: half?.done }, [left.buffer, right.buffer, ...(half?.done ?? []).map(p => p.buffer)]), first = Math.min(count, half?.done.length ?? 0);
+      got = await separate({ ear, team, count, names, mix, open: (w, i) => w.ask('net', { module, name: names[i], file: files[i] }), step: v => step(0.15 + 0.7 * v, 'Separando os instrumentos'), first, save: half?.save });
     }
     team.forEach(w => w.stop());
     lap('separar');

@@ -46,12 +46,13 @@ final class WebEar {
     private volatile boolean stopped;
     private final Map<String, String> stems = new java.util.concurrent.ConcurrentHashMap<>();
     private int tenth = -1;                                 // o andamento vai para o registro de 10 em 10%
+    private final Half half;                                // os trechos já separados, para continuar se o jogo fechar
     private WebView web;                                    // só na thread da tela
 
     /** O resto do aplicativo: se há alguém na esteira agora, e onde guardar o tempo que levou. */
     interface Desk { boolean playing(); void took(String text); }
 
-    private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk) { this.was = was; this.by = by; this.kept = kept; this.desk = desk; this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; }
+    private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk) { this.was = was; this.by = by; this.kept = kept; this.desk = desk; this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; half = new Half(act.getCacheDir()); }
 
     /** O WebView se atualiza pela loja, à parte do Android: num aparelho sem ela, o do Android 9 é de 2018 e nem abre a página, que ficaria muda. */
     static boolean old(WebView w) {
@@ -97,6 +98,13 @@ final class WebEar {
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public String job() throws JSONException { JSONObject own = new JSONObject(); for (String k : by) own.put(k, Studio.MAKER); return new JSONObject().put("by", own).put("want", new JSONArray(want)).put("lead", Studio.LEAD).put("was", was == null ? JSONObject.NULL : was).put("kept", kept == null ? JSONObject.NULL : new JSONObject().put("names", new JSONArray(kept.names)).put("quiet", new JSONArray(kept.quiet)).putOpt("held", kept.held)).toString(); }
             @JavascriptInterface public boolean at(double v, String text) { if ((int) (v * 10) != tenth) Log.i(TAG, "OUVIDO " + (tenth = (int) (v * 10)) * 10 + "% " + text); if (!stopped && !says.at((float) v, text)) { stopped = true; end.countDown(); } return !stopped; }
+            /** Quantos trechos deste mesmo trabalho já estão prontos. what: o que muda as faixas, dito pela página. */
+            @JavascriptInterface public int half(String what) {
+                try { return half.open(Half.key(sound, what + "|" + act.getPackageManager().getPackageInfo(act.getPackageName(), 0).lastUpdateTime)); }
+                catch (IOException | android.content.pm.PackageManager.NameNotFoundException e) { Log.w(TAG, "ouvido, meio: " + e); return 0; }
+            }
+            @JavascriptInterface public void piece(int i, String b64) { try { if (!stopped) half.put(i, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); } catch (IllegalArgumentException e) { Log.w(TAG, "ouvido, meio: " + e); } }
+            @JavascriptInterface public void whole() { half.wipe(); }
             /** A faixa separada de um instrumento, em Opus. Vai para um arquivo provisório, e o Estúdio a guarda junto com a música. */
             @JavascriptInterface public void stem(String part, String b64) {
                 File f = new File(act.getCacheDir(), "faixa-" + part + ".ogg");
@@ -128,6 +136,7 @@ final class WebEar {
         String p = u.toString().startsWith(HOME) && u.getPath() != null ? u.getPath() : "";
         try {
             if (p.equals("/som")) return give("application/octet-stream", new FileInputStream(sound));
+            if (p.matches("/meio/\\d{1,4}")) return give("application/octet-stream", new FileInputStream(half.piece(Integer.parseInt(p.substring(6)))));
             if (p.startsWith("/faixa/") && kept != null && kept.files.containsKey(p.substring(7))) return give("application/octet-stream", new FileInputStream(kept.files.get(p.substring(7))));
             if (p.equals("/ouvido.html")) return give("text/html", act.getAssets().open("ouvido/ouvido.html"));
             if (p.matches("/js/[a-z-]+\\.js")) return give("text/javascript", act.getAssets().open("ouvido/" + p.substring(4)));

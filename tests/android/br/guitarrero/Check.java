@@ -1877,6 +1877,7 @@ public final class Check {
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;
+                case "meio": HalfCheck.run(out); break;
                 case "limpeza": CleanCheck.all(new File(new File(a[3]).getParentFile(), "limpeza.json")); break;
                 case "largada": EntranceCheck.run(new File(new File(a[3]).getParentFile(), "largada.json")); break;
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;

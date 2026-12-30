@@ -12,9 +12,9 @@ final class OptionsCheck {
         for (float vw : new float[] {640, 800}) touch(vw);
         pad();
         Check.Phone p = new Check.Phone(800, new HashMap<>(), null, true);
-        p.step(16);                                         // #192: o Quintal tem 40 de altura, e o alvo, 42; mais longe que isso, nada
+        p.step(16);                                         // #192: a Campanha tem 40 de altura, e o alvo, 42; mais longe que isso, nada
         p.tap(60, 5); p.step(16); must(p.g.screen == Game.Screen.MENU, "um toque no vazio abriu " + p.g.screen);
-        p.tap(60, 8.3f); p.step(16); must(p.g.screen == Game.Screen.YARD, "o toque rente ao Quintal não valeu: " + p.g.screen);
+        p.tap(60, 8.3f); p.step(16); must(p.g.screen == Game.Screen.CAMPAIGN, "o toque rente à Campanha não valeu: " + p.g.screen);
         System.out.println("  ok   opções: 24 ajustes em 6 assuntos por toque, em 640 e 800; no nome, só a legenda; e tudo pelo controle, com voltar por passos");
     }
 

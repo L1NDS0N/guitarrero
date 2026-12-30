@@ -860,7 +860,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 #rumo i { display: block; width: calc(var(--u) * 27); aspect-ratio: 1; border-radius: 12%; }
 #menu > header { grid-area: 1 / 2; display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 12); }
 #passo-titulo { font: 400 calc(var(--u) * 23)/1 Sancreek, Georgia, serif; color: var(--brasa); text-shadow: 0 2px 2px #000, 0 0 5px #000; }
-#op-aba { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; } #op-aba button { flex: 0 1 auto; min-width: 0; max-width: calc(var(--u) * 130); height: calc(var(--u) * 42); padding: 0 calc(var(--u) * 13); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#op-aba { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; } #op-aba button { flex: 0 1 auto; min-width: 0; max-width: calc(var(--u) * 130); height: max(48px, var(--u) * 42); padding: 0 calc(var(--u) * 13); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #menu:not([data-passo="capas"]) :is(#lista, #op-aba), #menu:not([data-passo="perfil"]) #capa-grande, #menu[data-passo="capas"] #perfil, #menu:not([data-passo="instrumento"]) #op-part, #menu:not([data-passo="dificuldade"]) #op-diff { display: none; }
 
 #lista { --passo: calc(var(--u) * 130); grid-area: 2 / 2; position: relative; margin: 0; padding: 0 calc(50% - var(--passo) / 2); list-style: none; display: flex; align-items: center; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; }
@@ -886,7 +886,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 #perfil { min-width: 0; text-align: left; display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--u) * 7); padding: calc(var(--u) * 6) calc(var(--u) * 12); overflow: hidden auto; }
 .nome-de { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } #perfil .nome-de, #ajustes .nome-de { font: 400 calc(var(--u) * 24)/1.1 "Germania One", Georgia, serif; color: var(--tinta); }
 .estrelas-de { color: #96221a; letter-spacing: .06em; }
-#perfil .botoes { margin: auto 0 0; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: calc(var(--u) * 8); } #perfil .botoes button { min-height: max(48px, var(--u) * 42); padding: 0 calc(var(--u) * 11); }
+#perfil .botoes { margin: auto 0 0; display: flex; justify-content: flex-start; gap: calc(var(--u) * 7); } #perfil .botoes button { flex: 1 1 auto; min-height: max(48px, var(--u) * 42); padding: 0 calc(var(--u) * 6); }
 #avancar { margin-left: auto; } #avancar::before { content: ""; display: inline-block; width: .5em; height: .5em; margin-right: .5em; border: solid currentColor; border-width: 2.5px 2.5px 0 0; transform: rotate(45deg) translate(-1px, 1px); }
 #menu[data-passo="perfil"] #perfil { grid-area: 1 / 2 / 3; margin: calc(var(--u) * 10) 0 calc(var(--u) * 4) calc(var(--u) * 236); }
 #menu[data-passo="perfil"] #perfil > .capa-de { display: none; } #menu[data-passo="perfil"] > header { display: none; }
@@ -917,7 +917,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 .gaveta-lado { --u: min(100dvh / 360, 100vw / 640, 2px); margin: 0 0 0 auto; width: min(100vw, var(--u) * 340); max-width: none; height: 100dvh; max-height: none; text-align: left; font-size: calc(var(--u) * 16); padding: calc(var(--u) * 10) calc(var(--u) * 16); }
 .gaveta-lado[open] { display: flex; flex-direction: column; gap: calc(var(--u) * 8); }
 .gaveta-lado .fechar { align-self: flex-end; float: none; flex: none; margin: 0 0 -48px; } .gaveta-lado p { margin: 0; } .gaveta-lado h3 { font: 400 calc(var(--u) * 15)/1.1 "Germania One", Georgia, serif; color: var(--tinta); }
-.resumida { display: flex; gap: calc(var(--u) * 12); min-height: 48px; padding-right: 52px; } .resumida .capa-de { flex: none; width: calc(var(--u) * 74); } #ajustes .nome-de { font-size: calc(var(--u) * 20); }
+.resumida { display: flex; gap: calc(var(--u) * 12); min-height: 48px; margin-right: 56px; } .resumida .capa-de { flex: none; width: calc(var(--u) * 74); } #ajustes .nome-de { font-size: calc(var(--u) * 20); }
 .gaveta-lado .opcoes { flex-wrap: nowrap; } .gaveta-lado .opcoes button { flex: 1 1 0; min-height: 48px; padding: 0; } .gaveta-lado > .principal { align-self: flex-end; margin-top: auto; min-width: calc(var(--u) * 140); }
 #abas { width: min(460px, 100vw - 24px); } #abas-lista { clear: both; display: grid; gap: 8px; margin-top: 10px; } #abas-lista button { min-height: 48px; text-align: left; }
 
@@ -927,7 +927,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
   #menu > header { grid-area: 2 / 1 !important; flex-direction: column; align-items: stretch; gap: 8px; padding-top: 6px; } #passo-titulo { text-align: center; } #op-aba button { flex: 1 1 auto; max-width: none; height: 48px; }
   #lista { grid-area: 3 / 1; --passo: calc(var(--u) * 130); margin: 0 -8px; }
   #menu[data-passo="perfil"] { grid-template-rows: 56px auto auto minmax(0, 1fr) auto !important; } #capa-grande { grid-area: 2 / 1; justify-self: center; width: min(var(--u) * 210, 32dvh); margin: 20px 0 8px; }
-  #menu[data-passo="perfil"] #perfil { grid-area: 3 / 1 / 5; margin: 0; align-self: start; max-height: 100%; } #menu[data-passo="perfil"] #perfil .botoes { margin-top: 8px; } #menu[data-passo="perfil"] #perfil .botoes button { flex: 1 0 40%; margin: 0; }
+  #menu[data-passo="perfil"] #perfil { grid-area: 3 / 1 / 5; margin: 0; align-self: start; max-height: 100%; } #menu[data-passo="perfil"] #perfil .botoes { margin-top: 8px; flex-wrap: wrap; } #menu[data-passo="perfil"] #perfil .botoes button { flex: 1 0 40%; margin: 0; }
   #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) { grid-template-rows: 56px auto auto minmax(0, 1fr) auto !important; }
   #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil { grid-area: 2 / 1; margin: 6px 0 0; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) > header { grid-area: 3 / 1 !important; }
   .cartoes { grid-area: 4 / 1; flex-wrap: wrap; justify-content: center; align-content: safe center; overflow: hidden auto; margin: 0 -8px; padding: 12px 8px; } .cartao { flex: 0 0 calc(50% - var(--u) * 12); max-width: calc(var(--u) * 150); height: calc(var(--u) * 158) !important; } .cartao i { max-width: calc(var(--u) * 86); }

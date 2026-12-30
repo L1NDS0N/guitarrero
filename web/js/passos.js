@@ -12,14 +12,14 @@ export function groups(cats, now) {
   const mine = cats.filter(k => k.own), l = [['todas', 'Todas'], ...cats.filter(k => !k.own).map(k => [k.id, k.name]), ['minhas', 'Minhas']], at = mine.find(k => k.id === now);
   if (mine.length > 1) l.push(['abas', at ? at.name : 'Abas']);
   const i = l.findIndex(k => k[0] === now);
-  return [l, at ? mine.length > 1 ? l.length - 1 : l.length - 2 : Math.max(0, i)];
+  return [l, at ? l.length - 1 : Math.max(0, i)];
 }
 /** Para onde o controle vai: o botão mais perto naquela direção, ou o mesmo. boxes: [x, y, largura, altura]. */
 export function near(boxes, from, dx, dy) {
   const [fx, fy, fw, fh] = boxes[from];
   let to = from, best = 1e9;
   boxes.forEach(([x, y, w, h], i) => {
-    const a = x + w / 2 - fx - fw / 2, b = y + h / 2 - fy - fh / 2, along = a * dx + b * dy, off = Math.abs(a * dy) + Math.abs(b * dx);
+    const a = x + w / 2 - fx - fw / 2, b = y + h / 2 - fy - fh / 2, along = a * dx + b * dy, off = Math.max(0, dx ? Math.abs(b) - h / 2 : Math.abs(a) - w / 2);      // de lado, só conta o que passa da beira do outro
     if (i !== from && along > 4 && off < along * 6 && along + off * 2.5 < best) { best = along + off * 2.5; to = i; }
   });
   return to;
@@ -195,6 +195,7 @@ export class Passos {
     const all = [...document.querySelectorAll('#menu button')].filter(b => !b.disabled && b.getClientRects().length && (!list.contains(b) || b.getAttribute('aria-current') === 'true' || b.id === 'convite')), i = all.indexOf(now);
     if (i < 0) return this.focus();
     if (this.at === COVERS && (dy > 0 && $('#op-aba').contains(now) || dy < 0 && $('#menu > footer').contains(now))) return this.focus();      // da beirada, para a capa do meio
+    if (dy < 0 && list.contains(now)) return $('#op-aba [aria-pressed=true]').focus();
     const b = all[near(all.map(b => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), i, dx, dy)];
     b.focus({ preventScroll: list.contains(b) });
   }

@@ -1,0 +1,9 @@
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
+(async()=>{const s=http.createServer((q,r)=>{const f=path.join(__dirname,'site',q.url==='/'?'index.html':path.basename(q.url));if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.webp':'image/webp'}[path.extname(f)]});r.end(fs.readFileSync(f))}).listen(0);
+const b=await chromium.launch(),p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true}),er=[];p.on('pageerror',e=>er.push(e.message));p.on('console',m=>m.type()==='error'&&er.push(m.text()));
+await p.goto('http://127.0.0.1:'+s.address().port);await p.waitForFunction(()=>document.querySelectorAll('#bichos button[aria-pressed]').length===20&&/pintou/.test(document.querySelector('#tempo').textContent));await p.waitForTimeout(1500);await p.screenshot({path:'g0.png',fullPage:true});
+const T=[];const ondas=[3,6,10,13,14,15];
+for(const e of ondas){await p.click(`[data-e="${e}"]`);await p.waitForTimeout(160);await p.locator('#palco').screenshot({path:`go${ondas.indexOf(e)}.png`});T.push(e+': '+(await p.textContent('#tempo')).match(/em (\d+) ms/)[1]);await p.waitForTimeout(650)}
+await p.click('#aba-pedal');for(const e of [7,12,16]){await p.click(`[data-e="${e}"]`);await p.waitForTimeout(260);T.push('p'+e+': '+(await p.textContent('#tempo')).match(/em (\d+) ms/)[1]);if([7,12,16].includes(e))await p.locator('#palco').screenshot({path:`gp${e}.png`})}
+await p.click('#aba-amp');for(const e of [7,12,17]){await p.click(`[data-e="${e}"]`);await p.waitForTimeout(300);await p.locator('#palco').screenshot({path:`ga${e}.png`})}
+console.log(T.join(' '),'| largura extra',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),'| erros',er);await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)})

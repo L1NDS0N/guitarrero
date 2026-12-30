@@ -3221,13 +3221,8 @@ const cases = {
     return [p, `Difícil com ${old.song.notes[2]} notas no de sempre e ${now.song.notes[2]} no da IA; os dois guardados, também na cópia`];
   },
   async 'refazer as notas'() {                              // música guardada por uma versão antiga: refazer, voltar, e nada se perde se falhar no meio
-<<<<<<< HEAD
-    const demo = path.join(SONGS, 'songs'), p = await open('?auto'), row = p.locator('#arrumar'), notas = row.locator('.notas');
+    const demo = path.join(SONGS, 'songs'), p = await open('?auto', { kept: { ...SEEN, graficos: 2 } }), row = p.locator('#arrumar'), notas = row.locator('.notas');       // gráficos fixos: no Automático, uma troca de perfil regrava as opções por cima das que o teste põe
     const press = async name => (await fixer(p)).getByRole('button', { name, exact: true }).click();
-=======
-    const demo = path.join(SONGS, 'songs'), p = await open('?auto', { kept: { ...SEEN, graficos: 2 } }), row = p.locator('#estudio-lista li').first(), notas = row.locator('.notas');       // gráficos fixos: no Automático, uma troca de perfil regrava as opções por cima das que o teste põe
-    const press = (name, where = row) => where.getByRole('button', { name, exact: true }).click();
->>>>>>> claude/menus-procurar-192
     const ask = what => press(`${what}: Coco`);
     const told = async t => { try { await p.waitForFunction(x => document.querySelector('#arrumar .notas').textContent.includes(x), t, { timeout: 60000 }); } catch { throw new Error(`esperava "${t}": ${await notas.textContent()}`); } };
     const kept = () => p.evaluate(async () => {              // tudo o que está no navegador: ficha, notas e o som, byte a byte

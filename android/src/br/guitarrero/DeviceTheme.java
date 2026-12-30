@@ -4,6 +4,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.util.Log;
 import java.io.File;
@@ -20,13 +21,13 @@ final class DeviceTheme {
     private static final float STEP = 0.03f;                // o volume anda isto a cada 40 ms: entra e sai de mansinho
 
     private final File dir;
-    private final Handler hand;
+    private final Handler hand = new Handler(Looper.getMainLooper());       // só dela: a noite do menu esvazia o seu ao calar, e a trilha seguiria tocando fora da tela
     private float goal, now;
     private volatile Thread me;                             // a que toca; quem não é mais ela para sozinha
     private AudioTrack track;
     private final Runnable fade = this::fade;
 
-    DeviceTheme(File home, Handler hand) { dir = new File(home, "trilha"); this.hand = hand; }
+    DeviceTheme(File home) { dir = new File(home, "trilha"); }
 
     /** O volume pedido; 0 cala e para. */
     synchronized void want(float vol) {

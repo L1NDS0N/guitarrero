@@ -59,4 +59,25 @@ export function verses(lines, now) {
   const on = i < lines.length && now >= lines[i][0], from = on || i === 0 ? i : i - 1;       // entre dois versos: o que passou e o que vem
   return [[lines[from]?.[2] ?? '', lines[from + 1]?.[2] ?? ''], on ? 0 : -1];
 }
+/** A letra inteira com a cifra: linhas [ms, [[acorde ou '', palavra ou ''], ...]], em ordem. Cada acorde vai na palavra que se canta na hora dele; os tocados
+ *  fora dos versos ficam em linhas próprias, de quatro em quatro. chords: [ms, nome], sem repetidos. */
+export function sheet(lines, chords) {
+  const out = [];
+  let c = 0;
+  const loose = until => { for (let n = 0; c < chords.length && chords[c][0] < until; c++, n++) { if (n % 4 === 0) out.push([chords[c][0], []]); out.at(-1)[1].push([chords[c][1], '']); } };
+  for (const [start, end, text] of lines) {
+    loose(start - EARLY);
+    const words = text.split(' '), held = words.map(() => []);
+    for (; c < chords.length && chords[c][0] < end; c++) {
+      const at = (chords[c][0] - start) / Math.max(1, end - start) * text.length;
+      let best = 0, off = 0, gap = Infinity;
+      words.forEach((w, i) => { if (Math.abs(off - at) < gap) { gap = Math.abs(off - at); best = i; } off += w.length + 1; });
+      held[best].push(chords[c][1]);
+    }
+    out.push([start, words.flatMap((w, i) => [[held[i][0] ?? '', w], ...held[i].slice(1).map(n => [n, ''])])]);       // dois na mesma palavra: o segundo vem logo depois dela
+  }
+  loose(Infinity);
+  return out;
+}
+const EARLY = 250;                                          // o acorde que chega um pouco antes do verso já é dele
 export const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;

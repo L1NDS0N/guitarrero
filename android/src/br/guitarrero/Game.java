@@ -785,6 +785,14 @@ final class Game implements Rules.Events {
         @Override public int pos() { return snd.peekPos() - skip(); }
         @Override public void night(boolean on) { snd.hushNight(!on); }
     });
+    /** A letra e os acordes de uma música, para ler inteiros, tenha a prévia tocado ou não. Quem abre a folha pediu a letra: vale também com ela desligada na partida. */
+    Sample words(Library.Song s) throws Exception {
+        if (far(s)) throw new IOException("ainda não baixada");
+        Library.Chart c = lib.chart(s);
+        Sample h = new Sample();
+        h.lead = s.lead; h.chords = c.chords; h.lyrics = c.lyrics != null ? c.lyrics : Lyrics.online(s, lib.files.cache(), s.lead);
+        return h;
+    }
     Sample sample() { Sample h = sample; return h != null && h.of == previa.turnOf ? h : null; }
     private void hearing(double t) {
         if (screen == Screen.PLAY || screen == Screen.DRILL) clicks.take(t, true);      // tocando, nada: nem depois

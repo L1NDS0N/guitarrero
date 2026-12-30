@@ -67,7 +67,10 @@
     <input type="search" id="busca-texto" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Música ou artista" aria-label="Música ou artista"><button type="button" id="busca-fechar" class="icone fechar" aria-label="Fechar"><i></i></button><p id="busca-conta" role="status"></p>
     <ul id="achados" aria-label="O que se achou"></ul>
   </section>
-  <div id="capa-grande" class="capa-de"><i></i></div>
+  <div id="capa-grande" class="capa-de"><i></i>
+    <div id="folha" tabindex="0" role="region" aria-label="Letra e cifra" hidden></div>
+    <div id="capa-abas" class="opcoes" role="group" aria-label="O que aparece no quadro"><button type="button" aria-pressed="true">Capa</button><button type="button" aria-pressed="false" aria-controls="folha">Letra e cifra</button></div>
+  </div>
   <section id="perfil" class="papel" aria-label="A música escolhida">
     <div class="capa-de"><i></i></div>
     <div class="ficha"><h2 class="nome-de"></h2><p class="artista-de"></p><p class="estrelas-de"></p></div>

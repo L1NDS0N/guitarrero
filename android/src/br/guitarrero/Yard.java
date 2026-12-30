@@ -27,7 +27,7 @@ final class Yard {
     int voice = -1;                                         // abertura da boca de quem canta (Acts.Mouth); -1: não se sabe. Vale um quadro
     int detail;                                             // perfil gráfico: nos leves, o cenário anda menos vezes por segundo
     int lamp;                                               // luz dos cantos na batida, 0xRRGGBB
-    int near;                                               // o quanto a câmera chega perto (Lens); vale por um quadro
+    int near, gaze;                                         // o quanto a câmera chega perto, e de quê (Lens); valem por um quadro
     int fire;                                               // a cor que as luas dão à fogueira (Moons.fire); vale por um quadro
     private int width = 683, figures;
     private long last;
@@ -75,7 +75,7 @@ final class Yard {
             int dt = (int) Math.max(1, Math.round(owed));
             long t0 = System.nanoTime();
             owed -= dt;
-            Cena.closeup(4096 + near); near = 0; Cena.flame(fire); fire = 0;
+            Cena.closeup(4096 + near); Cena.gaze(gaze); near = gaze = 0; Cena.flame(fire); fire = 0;
             Cena.draw(dt, fail ? 0 : mult, (int) (Math.round(beat * 4096) & 0xffffff),
                 (starOn ? 1 : 0) | (scared ? 2 : 0) | (menu ? 64 : 4) | (fail ? 8 : 0) | (solo ? 16 : 0) | (sing ? 32 : 0) | (lead ? 128 : 0) | voice + 1 << 8, lamp);
             voice = -1;

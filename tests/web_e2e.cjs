@@ -1216,19 +1216,19 @@ const cases = {
     }
     return [last, 'o baixista no microfone e o cantor no lugar dele, com e sem menos movimento'];
   },
-  async 'câmera do quintal'() {                             // chega perto no solo e volta; desligada ou em menos movimento, nunca. As contas estão em lens_test.mjs
+  async 'câmera do quintal'() {                             // chega perto no solo e volta; parada (o desligado de antes) ou em menos movimento, nunca; no plano fixo da fogueira, fica. As contas estão em lens_test.mjs
     const spy = p => p.addInitScript(() => {                // o que a página pede à lente da cena
       const make = WebAssembly.instantiate.bind(WebAssembly); window.lens = [];
-      WebAssembly.instantiate = async (...a) => { const r = await make(...a), e = r.instance?.exports; return e?.closeup ? { instance: { exports: { ...e, closeup: k => { lens.push(k - 4096); e.closeup(k); } } } } : r; };
+      WebAssembly.instantiate = async (...a) => { const r = await make(...a), e = r.instance?.exports; return e?.closeup ? { instance: { exports: { ...e, closeup: k => { lens.push(k - 4096); e.closeup(k); }, gaze: k => { window.gaze = k; e.gaze(k); } } } } : r; };
     });
-    const runs = await Promise.all([{}, { cam: false }, { calm: true }].map(async (o, i) => {
+    const runs = await Promise.all([{}, { cam: false }, { calm: true }, { cam: 3 }].map(async (o, i) => {
       const p = await open('?auto', { before: spy, kept: { ...SEEN, diff: 2, lanes: 4, ...o } });
       await begin(p, 'Frevo do Saci', 'Difícil', 4);
-      await at(p, 20500); await shot(p, `camera-${['solo', 'desligada', 'calmo'][i]}`);
+      await at(p, 20500); await shot(p, `camera-${['solo', 'parada', 'calmo', 'fogueira'][i]}`);
       await at(p, 25500);
-      return { p, ...await p.evaluate(() => ({ most: Math.max(...lens), last: lens.at(-1), slow: guitarrero.detail > 1 || !guitarrero.yardGL() })) };
+      return { p, ...await p.evaluate(() => ({ most: Math.max(...lens), last: lens.at(-1), gaze: window.gaze, slow: guitarrero.detail > 1 || !guitarrero.yardGL() })) };
     }));
-    assert.deepStrictEqual(runs.map(r => r.last), [0, 0, 0], 'não abriu de volta');
+    assert.deepStrictEqual(runs.slice(0, 3).map(r => r.last), [0, 0, 0], 'não abriu de volta'); assert(runs[3].slow || runs[3].last === 1024 && runs[3].gaze === 1, `plano fixo: ${runs[3].last}, ${runs[3].gaze}`);
     assert(runs[0].most === 1024 || runs[0].slow, `a câmera chegou a ${runs[0].most}`); assert.deepStrictEqual([runs[1].most, runs[2].most], [0, 0]);
     for (const r of runs.slice(1)) assert.deepStrictEqual(r.p.errors, []);
     return [runs[0].p, runs[0].slow ? 'máquina lenta: parada, como deve' : 'perto no solo, de volta depois; parada quando a pessoa quer'];

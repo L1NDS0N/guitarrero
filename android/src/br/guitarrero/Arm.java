@@ -49,6 +49,9 @@ final class Arm {
     private double[] wasZ;
     private double wasT, seen = -1e9;
     private int vain;
+    /** Só para os registros, como told em arm.js: leituras com nenhuma, uma e duas mãos, vezes que aprendeu e toques. */
+    final int[] told = new int[5];
+    double near = 99, still = 9;
     Arm(int lanes, Known known) { this.lanes = lanes; this.known = known; Arrays.fill(maybe, Double.NaN); Arrays.fill(span, SPAN); }
 
     private static double med(double[] a) { double[] s = a.clone(); Arrays.sort(s); return s[s.length >> 1]; }
@@ -86,7 +89,7 @@ final class Arm {
     private int who(double wide) {
         double[][] a = side[0].points, b = side[1].points;
         Known k = known;
-        if (a != null && b != null) { double x = over(a, b, wide), y = over(b, a, wide); return Math.min(x, y) > (k != null ? 2 : 1) * REACH ? -1 : x <= y ? 0 : 1; }
+        if (a != null && b != null) { double x = over(a, b, wide), y = over(b, a, wide); near = Math.min(near, Math.min(x, y)); return Math.min(x, y) > (k != null ? 2 : 1) * REACH ? -1 : x <= y ? 0 : 1; }
         if (k == null || a == null && b == null) return -1;
         double[] m = mid(a != null ? a : b);
         double d = away(m, k.hand, wide);
@@ -107,6 +110,7 @@ final class Arm {
         for (int f = 0; f < 4; f++) for (int c = 0; c < 2; c++) { for (int i = 0; i < n; i++) of[i] = v[i][f][c]; m[f][c] = med(of); }
         boolean wild = false;
         for (int i = 0; i < n; i++) for (int f = 0; f < 4; f++) { far[i * 4 + f] = Math.hypot(v[i][f][0] - m[f][0], v[i][f][1] - m[f][1]); wild |= far[i * 4 + f] > STILL * 2.5; }
+        still = Math.min(still, med(far));
         if (wild && med(far) > STILL) return;
         double[][] at = new double[21][2];
         for (int j = 0; j < 21; j++) for (int c = 0; c < 2; c++) { for (int i = 0; i < n; i++) of[i] = run.get(i).p[j][c]; at[j][c] = med(of); }
@@ -114,7 +118,7 @@ final class Arm {
         w.on = m; w.tips = new double[4][];
         for (int f = 0; f < 4; f++) w.tips[f] = at[TIP[f]];
         w.size = away(at[0], at[9], wide); w.hand = mid(at); w.arm = mid(side[1 - who].points); w.wrist = side[1 - who].points[0].clone();
-        known = w;
+        known = w; told[3]++;
         shift[0] = shift[1] = 0; Arrays.fill(free, false); Arrays.fill(span, SPAN); vain = 0; runs.get(0).clear(); runs.get(1).clear(); wasV = null;
     }
     /** De 0, no ar, a 1, encostado. */
@@ -129,6 +133,7 @@ final class Arm {
     /** Notícia da mão k, como em Hands.see. */
     void see(double t, int k, double[][] p, double wide, Hands.Out out) {
         side[k].points = p;
+        told[(side[0].points != null ? 1 : 0) + (side[1].points != null ? 1 : 0)]++;
         int who = who(wide);
         for (int i = 0; i < 2; i++) side[i].plays = i == who && side[i].points != null;
         if (known == null) { rest(t, k, p, wide, who); return; }
@@ -154,6 +159,7 @@ final class Arm {
                 double at = !first ? maybe[f] : a == b ? t : from + (t - from) * Math.min(1, Math.max(0, (cut - a) / (b - a)));
                 if (first && !(hit ? b > line[2] : b < 1 - line[2])) { maybe[f] = at; continue; }
                 got.add(new double[] {at, lane, hit ? 1 : 0});
+                if (hit) told[4]++;
                 down[f] = hit; maybe[f] = Double.NaN; w.used = true;
             }
             wasT = t; wasZ = now; wasV = v; seen = t;
@@ -167,6 +173,14 @@ final class Arm {
         for (double[] e : got) { int bit = 1 << (int) e[1]; held = e[2] != 0 ? held | bit : held & ~bit; out.event(e[0], held); }
     }
 
+    private static String two(double v) { return String.valueOf(Math.round(v * 100) / 100.0); }
+    private static String part(int n, int all) { return (all == 0 ? 0 : Math.round(n * 100f / all)) + "%"; }
+    /** Até onde o reconhecimento chegou, como armLine em laudo.js. */
+    String line() {
+        int all = told[0] + told[1] + told[2];
+        return " braço: nenhuma mão " + part(told[0], all) + ", uma " + part(told[1], all) + ", duas " + part(told[2], all) + "; ponta mais perto " + (near < 99 ? two(near) : "não medida") + "; tremor " + (still < 9 ? two(still) : "não medido")
+            + "; aprendeu " + told[3] + "x; toques " + told[4] + "; agora " + (known == null ? "sem jeito aprendido" : known.off == null ? "pousado" : "com a aula");
+    }
     /** Onde ficam as cores no braço agora, da esquerda para a direita, e a grossura dele em size[0]; null: não há braço à vista. */
     double[][] bands(double wide, double[] size) {
         int n = most();

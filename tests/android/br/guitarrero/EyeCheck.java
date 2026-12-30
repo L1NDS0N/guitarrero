@@ -197,6 +197,11 @@ final class EyeCheck {
         live(b, 200); b.shot("braco-nativo-toca");
         double speed = own.rate();
         b.g.pause(); b.g.hand.close(); until(b, () -> cam.on == 0, "solta a câmera, no braço");
+        b.g.hand.adjust(4); until(b, () -> b.page0 != null, "a tela de ajuste"); b.page0.say("pronto");      // os registros escondidos (#263)
+        String told = b.page0.last().getString("base");
+        for (String x : new String[] {"Teste Um", "leitor da partida: o nativo", "última partida: braco", "seguir ", " braço: ", "aprendeu 1x", "MAO nativa"}) must(told.contains(x), "faltou " + x + " nos registros: " + told);
+        System.out.println(told);
+        b.page0.say("copiar", "text", "abc"); must("abc".equals(b.copied), "copiar"); b.g.hand.close();
         prefs.put("mao", "1 0 pinca 0");
 
         // Em pé

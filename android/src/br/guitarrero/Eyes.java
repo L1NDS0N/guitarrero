@@ -18,6 +18,8 @@ final class Eyes {
         volatile double[][] hand;
         volatile double rate, cost;
         boolean lose;
+        int n, saw, follows, hunts;                         // para os registros: leituras, com mão, seguindo e procurando, e o tempo de cada
+        double sum, trip, hunt;
         Side(int k, Olho eye) { super("mao-" + k); this.k = k; this.eye = eye; }
         @Override public void run() {
             ease.run();
@@ -35,6 +37,7 @@ final class Eyes {
             if (eye.box == null && !search) { read(this, s, null, 0); return; }
             if (eye.box == null) tried = s.t;
             eye.load(s);
+            boolean lost = eye.box == null;
             double[][] p = eye.see(from, to, flip(other.hand), search);
             if (p != null) {
                 double x = (p[0][0] + p[5][0] + p[17][0]) / 3;
@@ -42,6 +45,7 @@ final class Eyes {
             }
             if (p != null) seen = s.t;
             double ms = clock() - start;
+            synchronized (Eyes.this) { if (lost) { hunts++; hunt += ms; } else { follows++; sum += ms; trip += clock() - s.t; } }
             read(this, s, flip(p), ms);
             long nap = (long) (Eye.rest(fps, start, ms) - clock());
             if (nap > 0) Thread.sleep(nap);
@@ -111,6 +115,7 @@ final class Eyes {
             if (!open || s.t <= shotAt) { s.drop(); return; }
             if (shotAt != 0) camera += (1000 / Math.max(5, s.t - shotAt) - camera) * (camera == 0 ? 1 : 0.05);
             shotAt = s.t; wide = s.wide();
+            if (size == null) size = s.w + "x" + s.h + " girada " + s.turn;
             if (!gate.take(s.t)) { s.drop(); return; }
             if (fresh != null) fresh.drop();
             fresh = s;
@@ -131,7 +136,7 @@ final class Eyes {
             if (!open) return;
             Side other = side[1 - s.k];
             if (hand != null && s.hand == null) s.since = now;
-            s.hand = hand;
+            s.hand = hand; s.n++; if (hand != null) s.saw++;
             if (hand != null && other.hand != null && Math.hypot((middle(hand, 0) - middle(other.hand, 0)) * wide, middle(hand, 1) - middle(other.hand, 1)) < Math.hypot((hand[0][0] - hand[9][0]) * wide, hand[0][1] - hand[9][1]) * 0.4) {
                 Side late = s.since > other.since ? s : other;     // os dois leram a mesma mão: fica com ela quem a achou primeiro
                 late.lose = true; late.hand = null;
@@ -167,6 +172,16 @@ final class Eyes {
     double rate() { double r = 0; for (Side s : side) if (s != null && s.hand != null && s.rate > 0) r = r == 0 ? s.rate : Math.min(r, s.rate); return r; }
     double cost() { double c = 0; for (Side s : side) if (s != null) c = Math.max(c, s.cost); return c; }
     synchronized double late() { double sum = 0; int n = Math.min(aged, AGES); for (int i = 0; i < n; i++) sum += ages[i]; return n == 0 ? 0 : sum / n; }
+    private static double one(double v) { return Math.round(v * 10) / 10.0; }
+    /** Os números da partida, no formato de laudo.js; atraso: da imagem feita à mão lida. */
+    synchronized String report() {
+        StringBuilder o = new StringBuilder("câmera a " + one(camera) + "/s; imagem " + wide() + "; atraso " + one(late()) + " ms; espera " + (air == null ? "?" : Math.round(air.lag)) + " ms");
+        for (Side s : side) if (s != null) o.append("\n mão ").append(s.k + 1).append(": ").append(one(s.rate)).append("/s; seguir ").append(one(s.sum / Math.max(1, s.follows))).append(" ms, atraso ").append(one(s.trip / Math.max(1, s.follows))).append("; procurar ").append(one(s.hunt / Math.max(1, s.hunts))).append(" ms, ").append(s.hunts).append("x; vista em ").append(s.n == 0 ? 0 : Math.round(s.saw * 100f / s.n)).append("% de ").append(s.n);
+        if (arm != null) o.append('\n').append(arm.line());
+        return o.toString();
+    }
+    private String wide() { return size == null ? "?" : size; }
+    private String size;                                    // largura e altura da imagem da câmera, e o giro
     /** Copia a imagem de agora para a tela. */
     synchronized void picture(android.graphics.Bitmap to) { to.setPixels(small, 0, W, 0, 0, W, H); }
 }

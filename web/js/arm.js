@@ -17,10 +17,11 @@ export function reach(p, wide) {
 }
 
 /** Leituras paradas dos últimos CALM ms de uma mão, resumidas; ou null. */
-function calm(run, t, wide) {
+function calm(run, t, wide, told) {
   while (run.length > READS && run[0].t < t - CALM) run.shift();
   if (run.length < READS || t - run[0].t < CALM * 0.8) return null;
   const v = run.map(r => reach(r.p, wide)), m = TIP.map((_, f) => [0, 1].map(k => med(v.map(r => r[f][k]))));
+  if (told) told.still = Math.min(told.still, med(v.flatMap(r => r.map((q, f) => Math.hypot(q[0] - m[f][0], q[1] - m[f][1])))));
   if (v.some(r => r.some((q, f) => Math.hypot(q[0] - m[f][0], q[1] - m[f][1]) > STILL * 2.5)) && med(v.flatMap(r => r.map((q, f) => Math.hypot(q[0] - m[f][0], q[1] - m[f][1])))) > STILL) return null;
   return { reach: m, points: run.at(-1).p.map((_, i) => [0, 1].map(k => med(run.map(r => r.p[i][k])))) };
 }
@@ -70,7 +71,7 @@ export function over(a, b, wide) {
 
 /** O leitor da partida. Sem a aula, aprende sozinho: a primeira vez que os quatro dedos ficam parados em cima do braço é o jeito pousado, e afastar-se dele é soltar. */
 export class Arm {
-  constructor(lanes = 4) { this.lanes = lanes; this.known = null; this.reset(); }
+  constructor(lanes = 4) { this.lanes = lanes; this.known = null; this.told = { none: 0, one: 0, two: 0, near: 99, still: 9, learned: 0, hits: 0 }; this.reset(); }      // told: só para os registros (laudo.js)
   reset() {
     this.side = [0, 1].map(() => ({ points: null, plays: false }));
     this.down = [0, 0, 0, 0]; this.maybe = [null, null, null, null]; this.was = null; this.seen = -1e9; this.held = 0; this.shift = [0, 0];
@@ -84,7 +85,7 @@ export class Arm {
   /** Qual mão toca: com as duas à vista, a que tem as pontas no braço da outra; com uma só, a que está mais perto de onde ela pousou. */
   #who(wide) {
     const [a, b] = this.side.map(s => s.points), k = this.known;
-    if (a && b) { const x = over(a, b, wide), y = over(b, a, wide); return Math.min(x, y) > (k ? 2 : 1) * REACH ? -1 : x <= y ? 0 : 1; }
+    if (a && b) { const x = over(a, b, wide), y = over(b, a, wide); this.told.near = Math.min(this.told.near, x, y); return Math.min(x, y) > (k ? 2 : 1) * REACH ? -1 : x <= y ? 0 : 1; }
     if (!k || !a && !b) return -1;
     const m = mid(a ?? b), d = away(m, k.hand, wide);
     return (k.arm ? d < away(m, k.arm, wide) : d < k.size * 2.5) ? (a ? 0 : 1) : -1;
@@ -93,9 +94,10 @@ export class Arm {
   #rest(t, all, wide, who) {
     all.forEach((p, k) => { if (p) this.runs[k].push({ t, p }); else if (p === null) this.runs[k].length = 0; });
     if (who < 0) return;
-    const a = calm(this.runs[who], t, wide), arm = this.side[1 - who].points;
+    const a = calm(this.runs[who], t, wide, this.told), arm = this.side[1 - who].points;
     if (!a || !arm) return;
     this.known = { on: a.reach, off: null, tips: TIP.map(i => a.points[i]), size: away(a.points[0], a.points[9], wide), hand: mid(a.points), arm: mid(arm), wrist: arm[0] };
+    this.told.learned++;
     this.shift = [0, 0]; this.free.fill(false); this.span.fill(SPAN); this.vain = 0; this.runs = [[], []]; this.was = null;
   }
   /** De 0, no ar, a 1, encostado. */
@@ -111,6 +113,7 @@ export class Arm {
   see(t, all, wide) {
     const out = [];
     all.forEach((p, i) => { if (p !== undefined) this.side[i].points = p; });
+    this.told[['none', 'one', 'two'][this.side.filter(s => s.points).length]]++;
     const who = this.#who(wide);
     this.side.forEach((s, i) => { s.plays = i === who && !!s.points; });
     if (!this.known) { this.#rest(t, all, wide, who); return { events: [], star: false }; }
@@ -126,6 +129,7 @@ export class Arm {
         const line = hit ? ON : OFF, a = this.was?.z[f] ?? b, from = this.was?.t ?? t, at = this.maybe[f] ?? (a === b ? t : from + (t - from) * Math.min(1, Math.max(0, (line - a) / (b - a))));
         if (this.maybe[f] === null && !(hit ? b > SURE : b < 1 - SURE)) { this.maybe[f] = at; return; }
         out.push([at, lane, hit]);
+        if (hit) this.told.hits++;
         this.down[f] = hit ? 1 : 0; this.maybe[f] = null; k.used = true;
       });
       this.was = { t, z: now, v }; this.seen = t;

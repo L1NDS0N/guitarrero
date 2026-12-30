@@ -229,6 +229,7 @@ public final class Check {
         }
         String version = "dev", page = "", refuse; byte[] installed;
         public String version() { return version; }
+        public String device() { return "Teste Um, Android 14 (34), 8 núcleos"; }
         public boolean midi() { return !prefs.containsKey("semmidi"); }
         public void browse(String u) { page = u; }
         public Bitmap picture(File f, long at, int n) {

@@ -55,6 +55,7 @@ final class Library {
         Song copy() { try { return (Song) clone(); } catch (CloneNotSupportedException e) { throw new IllegalStateException(e); } }
         int lead;
         File root;                                          // null: do projeto
+        Lift voice;                                         // a faixa da voz, para a segunda voz de quem canta (Coro); null: não há
         Lift lift;                                          // a faixa do instrumento, para tocar mais alto; null: não há
         File sound;                                         // no bloco da sala, o áudio pode estar em outra pasta
     }
@@ -138,6 +139,8 @@ final class Library {
             String part = x.playing();
             JSONArray fit = own == null ? null : own.optJSONArray(part);
             if (fit != null && Studio.stem(root, x.id, part).isFile()) x.lift = new Lift(Studio.stem(root, x.id, part), fit.getDouble(0), fit.getDouble(1));
+            fit = own == null ? null : own.optJSONArray("voz");
+            if (fit != null && Studio.stem(root, x.id, "voz").isFile()) x.voice = new Lift(Studio.stem(root, x.id, "voz"), fit.getDouble(0), fit.getDouble(1), true);
             boolean any = false;
             for (int n : x.notes) any |= n > 0;
             if (!any) continue;                             // sem notas, aparece só no estúdio

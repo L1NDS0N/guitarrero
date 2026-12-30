@@ -757,7 +757,7 @@ final class Game implements Rules.Events {
                 Rules.Note[] notes = voice ? Sing.sheet(c.melody, c.beats, c.bar) : notes(c, d);
                 File f = lib.audio(s, v -> { if (me == job) progress = v; return me == job; });
                 if (me != job) return;
-                snd.load(s.bundled, f, s.silence, trial == null && !voice ? s.lift : null);
+                snd.load(s.bundled, f, s.silence, voice ? canto.voice(s) : trial == null ? s.lift : null);
                 synchronized (this) { if (me == job) ready = () -> { chart = c; if (room) { pending = notes; net.send(Online.msg("loaded")); } else fresh(); }; }
             } catch (Exception e) {
                 host.log("ERRO " + e);
@@ -1208,7 +1208,7 @@ final class Game implements Rules.Events {
             }
             Air air = byHand ? hand.air : null;
             double heard = now;                             // até onde as regras já ouviram: com a mão, um pouco atrás do som
-            if (singing) canto.step(now, rules, auto, false);
+            if (singing) { canto.step(now, rules, auto, false); snd.choir(canto.other(now)); }
             else if (byHand) {
                 if (air != null) {
                     int[] got = Hand.read(air);
@@ -1228,7 +1228,7 @@ final class Game implements Rules.Events {
             board.moons.step(now, rules.spOn);
             final int fire = board.moons.lit;
             if (fire > 0) { for (float[] a : HOWL[fire]) snd.fx("uivo", a[0], a[1]); snd.fx(SPEECH[fire], 1, LOUDER[fire]); }
-            if (gestures && gestos != null) gestos.step(now, rules, board.moons, snd);        // na faixa separada, o próprio instrumento responde (#207); sem ela, só a alavanca
+            if (gestures && gestos != null && !singing) gestos.step(now, rules, board.moons, snd);        // na faixa separada, o próprio instrumento responde (#207); sem ela, só a alavanca
             if (board.moons.lever > 0 && !(gestures && snd.gesturing()) && song.part.isEmpty()) snd.lever(board.moons.lever, chart.chords.fromE(now));      // alavanca é da guitarra; o som dos outros instrumentos o dono ainda vai escolher
             board.moves.on = sticky && tricks;
             for (float[] v : spins) board.moves.stick((int) v[0], v[1]);

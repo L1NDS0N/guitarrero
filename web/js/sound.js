@@ -3,7 +3,7 @@ import { RIFF, riff } from './pedal.js';
 import { ALONE, BLUE, GONE, PLAY, REST, peak, room, soft, unpack } from './lift.js';
 
 let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = [], open = null, isOpen = false, missed = false;
-let stomp = null, chains = [], swung = [false, 0];           // a pedaleira (pedal.js): o AudioWorklet pronto, os pedais ligados e o último balanço dito
+let stomp = null, chains = [], amp = null, swung = [false, 0];           // a pedaleira (pedal.js): o AudioWorklet pronto, os pedais e o amplificador ligados e o último balanço dito
 let lift = null;                                            // a faixa do instrumento, somada por cima da música: { buf, lag, bus, gain, node }
 
 const SCREAMS = ['miss', 'miss2', 'miss3'], VOICES = ['lobisomem', 'saci', 'papagaio', 'alma', 'et', 'boitata', 'radio'].map(v => `-${v}`);       // os gritos do erro e os filtros de voz por que eles também passam: tools/gritos.py
@@ -15,7 +15,7 @@ export async function wake() {
     duck.channelCountMode = 'explicit';                     // música mono sai igual dos dois lados: sem isto, os lados do fogo azul (E - D) pendiam para a esquerda
     under = ctx.createGain();     // a música, para baixar quando alguém fala
     duck.connect(under).connect(ctx.destination);
-    for (const n of ['taca', 'azul', 'ambience', 'gameover', 'snap', 'wrong', 'fim', 'cem', 'uivo', 'alavanca', 'volta', 'fogueira', 'coruja', 'angola', ...SCREAMS.flatMap(s => ['', ...VOICES].map(v => `gritos/${s}${v}`))])
+    for (const n of ['taca', 'taca-saci', 'taca-et', 'taca-lobisomem', 'azul', 'roxo', 'ambience', 'gameover', 'snap', 'wrong', 'fim', 'cem', 'uivo', 'alavanca', 'volta', 'fogueira', 'coruja', 'angola', ...SCREAMS.flatMap(s => ['', ...VOICES].map(v => `gritos/${s}${v}`))])
       fetch(`assets/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { fx[n] = b; if (dark && n in NIGHT) ambience(true); }).catch(() => {});
   }
   if (ctx.state !== 'running') await ctx.resume();
@@ -33,10 +33,11 @@ function shot(name, rate = 1, vol = 1, loop = false, delay = 0) {
 }
 export const play = shot;
 
-// Quando a garrafa quebra: o vidro, o "taca o pau, doido!" do lobisomem por cima do uivo dele, num arquivo só (tools/gritos.py)
-export function star() { err('azul', 1, 0.6); }
+// Quando a garrafa quebra: o vidro e o "taca o pau, doido!" por cima do uivo, num arquivo só (tools/gritos.py). Cada fogo tem a sua voz: no azul, a alma penada; com o verde
+// aceso, green, o fogo fica roxo, que é o do lobisomem
+export function star(green = false) { err(green ? 'roxo' : 'azul', 1, 0.6); }
 
-// Game over: a pancada e, passada a tranca, o "taca o pau, doido!", na mesma voz
+// Game over: a pancada e, passada a tranca, o "taca o pau, doido!" como foi gravado
 let goNode = null;
 export function over() { shot('gameover', 1, 0.9); goNode = shot('taca', 1, 0.8, false, 1.0); }
 
@@ -78,9 +79,10 @@ export function miss() {
 /** Corda arrebentando, junto do desenho (strings.js). */
 export function snap() { err('snap', 1, 0.7); }
 
-// Luas do toque (moons.js; sons de tools/moon_sfx.py). O lobo uiva quando o fogo pega: longe no laranja, perto no verde e, no roxo, dois, um mais grosso.
-const HOWL = [[], [[1.12, 0.22]], [[1, 0.42]], [], [[0.8, 0.5], [1.06, 0.3]]];
-export function howl(fire) { for (const [r, v] of HOWL[fire]) err('uivo', r, v); }
+// Luas do toque (moons.js; sons de tools/moon_sfx.py). Quando o fogo pega, o "taca o pau" sai na voz e com o barulho dele (tools/gritos.py): saci no laranja, ET no verde e, no roxo, o lobisomem.
+// O lobo só uiva no roxo (decisão do dono): dois, um mais grosso.
+const HOWL = [[], [['taca-saci', 1, 0.75]], [['taca-et', 1, 0.85]], [], [['uivo', 0.8, 0.34], ['uivo', 1.06, 0.2], ['taca-lobisomem', 1, 0.9]]];
+export function howl(fire) { for (const h of HOWL[fire]) err(...h); }
 // A alavanca da guitarra: 1, o tom desce com a lua na mão; 2, volta quando o giro termina; 3, a lua escapou, e ela se cala. semis: do mi até o acorde da hora.
 let bar = null;
 export function whammy(way, semis = 0) {
@@ -195,11 +197,11 @@ function mixer(own, lag) {
 /* ------------------------------------------------ pedaleira (#202): na nota longa, a faixa do instrumento passa pelos pedais */
 
 let ready = false;                                          // o AudioWorklet carregou
-/** Os pedais ligados, para a próxima largada; com a música tocando, na hora. */
-export function setPedals(list) { chains = list; lift?.fx?.port.postMessage({ chains }); }
-function pedals(list) {
-  if (!ready || !list.length) return null;
-  return new AudioWorkletNode(ctx, 'pedaleira', { numberOfOutputs: 2, outputChannelCount: [1, 1], channelCount: 1, channelCountMode: 'explicit', processorOptions: { chains: list } });
+/** Os pedais ligados e o amplificador (amp, de pedal.js), para a próxima largada; com a música tocando, na hora. */
+export function setPedals(list, box = null) { chains = list; amp = box; lift?.fx?.port.postMessage({ chains, amp }); }
+function pedals(list, amp) {
+  if (!ready || !list.length && !amp && !gestures) return null;
+  return new AudioWorkletNode(ctx, 'pedaleira', { numberOfOutputs: 2, outputChannelCount: [2, 2], channelCount: 1, channelCountMode: 'explicit', processorOptions: { chains: list, amp } });
 }
 function quit(n) { if (n) { n.port.postMessage({ done: true }); n.disconnect(); } }
 /** A nota longa na mão e o balanço, a cada quadro. */
@@ -207,14 +209,22 @@ export function sway(held, bend) {
   if (!lift?.fx || held === swung[0] && Math.abs(bend - swung[1]) < 0.01) return;
   swung = [held, bend]; lift.fx.port.postMessage({ held, bend });
 }
+// O som dos gestos (#207): quem percebe é Watch, em gesto.js; quem faz o som, o mesmo AudioWorklet, na faixa do instrumento
+let gestures = true;
+/** Ligado em Opções, para a próxima largada. */
+export function setGestures(on) { gestures = on; }
+/** Há faixa separada para o gesto mexer? */
+export const gesturing = () => gestures && !!lift?.fx;
+const tell = m => { if (gesturing()) lift.fx.port.postMessage(m); };
+export const gesto = { gesture: (kind, len) => tell({ gesture: [kind, len] }), turn: (part, won) => tell({ turn: [part, won] }), cut: () => tell({ cut: true }) };
 let demo = null;                                            // a prévia: { s, fx, a, b }
 export const canPedal = () => ready;
 export const pedalsLoaded = () => stomp;
 /** Prévia da pedaleira, em repetição. null cala. Trocar os pedais no meio não recomeça o trecho. */
-export function hear(list, part) {
+export function hear(list, part, amp = null) {
   if (!list) { if (demo) { demo.s.stop(); demo.s.disconnect(); quit(demo.fx); demo.out.disconnect(); demo = null; theme(); } return; }
-  if (demo) { demo.fx.port.postMessage({ chains: list }); return; }
-  const s = ctx.createBufferSource(), buf = ctx.createBuffer(1, RIFF * ctx.sampleRate, ctx.sampleRate), out = ctx.createGain(), fx = new AudioWorkletNode(ctx, 'pedaleira', { numberOfOutputs: 2, outputChannelCount: [1, 1], processorOptions: { chains: list } });
+  if (demo) { demo.fx.port.postMessage({ chains: list, amp }); return; }
+  const s = ctx.createBufferSource(), buf = ctx.createBuffer(1, RIFF * ctx.sampleRate, ctx.sampleRate), out = ctx.createGain(), fx = new AudioWorkletNode(ctx, 'pedaleira', { numberOfOutputs: 2, outputChannelCount: [1, 1], processorOptions: { chains: list, amp } });
   buf.getChannelData(0).set(riff(ctx.sampleRate, part)); s.buffer = buf; s.loop = true; out.gain.value = 1.3;
   s.connect(fx); fx.connect(out, 0); out.connect(ctx.destination); fx.port.postMessage({ held: true, bend: 0 });
   s.start(); demo = { s, fx, out }; theme();
@@ -257,7 +267,7 @@ export function start(at = 0, delay = 0, speed = 1) {           // delay em ms: 
   lift.node = ctx.createBufferSource();                     // na mesma amostra que a música, no mesmo relógio
   lift.node.buffer = lift.buf; lift.node.playbackRate.value = rate;
   lift.gain.gain.cancelScheduledValues(0); lift.gain.gain.value = PLAY;
-  lift.fx = pedals(chains);
+  lift.fx = pedals(chains, amp);
   if (lift.fx) { lift.node.connect(lift.fx); lift.fx.connect(lift.gain, 0); lift.fx.connect(lift.bus, 1); } else lift.node.connect(lift.gain);
   swung = [false, 0];
   lift.node.start(when + Math.max(0, -from - lift.lag) / rate, Math.max(0, from + lift.lag));

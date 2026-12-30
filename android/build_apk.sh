@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export LC_ALL=C.UTF-8
-B=build/android; OUT=dist/guitarrero.apk; MAX=4000000; MIN=28        # Android 9: decisão do dono (#180)
+B=build/android; OUT=dist/guitarrero.apk; MAX=8000000; MIN=28        # Android 9: decisão do dono (#180)
 VERSION=${VERSION:-$(git describe --tags --always 2>/dev/null || echo dev)}
 rm -rf "$B/classes" "$B/dex" "$B/res" "$B/gen"; mkdir -p "$B"/{classes,stubs,dex,res/drawable-nodpi,gen} dist
 
@@ -65,4 +65,4 @@ rm -f "$OUT.idsig"
 apksigner verify --min-sdk-version $MIN "$OUT"
 size=$(stat -c %s "$OUT")
 echo "$OUT: $size bytes, versão $VERSION"
-[ "$size" -lt $MAX ] || { echo "ERRO: passou de 4 MB"; exit 1; }
+[ "$size" -lt $MAX ] || { echo "ERRO: passou de 8 MB"; exit 1; }

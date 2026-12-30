@@ -40,6 +40,23 @@
   {"id": "carro", "name": "Carro de Boi", "kind": "Distorção grave", "text": "Geme na ladeira, carregado, e se ouve de longe.", "by": "alicerce", "para": ["baixo"], "look": ["rupestre", "zebu", 3],
    "chain": [{"op": "drive", "gain": [22, 0, 25], "bias": 0.6, "tone": 2400, "wet": 0.75, "dry": 0.6}]}
  ],
+ "amps": [
+  {"id": "radio", "name": "Rádio da Cozinha", "kind": "Caixinha", "text": "Só o médio, de perto, como na beira do fogão.", "by": null, "look": ["barro", "cigarra"], "vol": 0,
+   "pre": [{"op": "filter", "mode": "high", "hz": 220}, {"op": "drive", "gain": 5, "bias": 0.6, "tone": 5000}],
+   "post": [{"op": "eq", "hz": 1100, "db": 6, "q": 0.9}, {"op": "filter", "hz": 3600, "q": 0.9}]},
+  {"id": "avo", "name": "Valvulado do Avô", "kind": "Quente", "text": "Válvula acesa e grave redondo, de quem tocava baile.", "by": "cem", "look": ["couro", "boi"], "vol": 0,
+   "pre": [{"op": "filter", "mode": "high", "hz": 60}, {"op": "eq", "kind": "low", "hz": 140, "db": 3}, {"op": "drive", "gain": 3.5, "bias": 0.5, "tone": 6000}],
+   "post": [{"op": "eq", "hz": 450, "db": 3, "q": 0.8}, {"op": "filter", "hz": 4800}]},
+  {"id": "trio", "name": "Trio Elétrico", "kind": "Aberto e brilhante", "text": "Limpo e cintilante, para a rua inteira ouvir.", "by": "cheias", "look": ["azulejo", "baiacu"], "vol": -0.9,
+   "pre": [{"op": "filter", "mode": "high", "hz": 80}, {"op": "drive", "gain": 1.8, "bias": 0.2, "tone": 9000}],
+   "post": [{"op": "eq", "hz": 420, "db": -5, "q": 0.7}, {"op": "eq", "kind": "high", "hz": 2600, "db": 7}, {"op": "filter", "hz": 8500}]},
+  {"id": "radiola", "name": "Radiola de Feira", "kind": "Corneta", "text": "A corneta no poste, gritando por cima das barracas.", "by": "vinte-musicas", "look": ["lambe", "urubu"], "vol": -1,
+   "pre": [{"op": "filter", "mode": "high", "hz": 380}, {"op": "drive", "gain": 8, "bias": 0.4, "tone": 8000}],
+   "post": [{"op": "eq", "hz": 2100, "db": 8, "q": 1.4}, {"op": "filter", "hz": 6800}]},
+  {"id": "paredao", "name": "Paredão", "kind": "Pilha no talo", "text": "Caixa sobre caixa, no talo, tremendo a telha.", "by": "vinte-mil", "look": ["ferro", "zebu"], "vol": 0,
+   "pre": [{"op": "filter", "mode": "high", "hz": 90}, {"op": "drive", "gain": 14, "bias": 0.3, "tone": 5500}],
+   "post": [{"op": "eq", "kind": "low", "hz": 120, "db": 5}, {"op": "eq", "hz": 750, "db": 4, "q": 0.8}, {"op": "filter", "hz": 5200, "q": 0.8}]}
+ ],
  "prontas": [
   {"name": "Só a roda", "chain": ["roda"]},
   {"name": "Solo de fogueira", "chain": ["wah", "brasa", "grota"]},

@@ -4,7 +4,7 @@
   human.py solo  jogo.cue pasta_das_musicas   acertos, erro proposital, pausa, recomeço e saída
   human.py dupla jogo.cue pasta_das_musicas   Co-op com dois controles e Star Power junto
   human.py morte jogo.cue pasta_das_musicas   duelo entre duas pessoas paradas: empate e Morte Súbita
-  human.py grito jogo.cue pasta_das_musicas   fim de jogo: "taca o pau, doido!" 1 s depois da pancada, menos para quem já saiu
+  human.py grito jogo.cue pasta_das_musicas   os gritos do erro, sem repetir o de antes; e, no fim, "taca o pau, doido!" 1 s depois da pancada, menos para quem já saiu
 """
 import re
 import subprocess
@@ -106,14 +106,18 @@ def grito(cue, songs):
     wav = ROOT / "build/shots/grito.wav"
     tty = play(cue, 3000, QUICK, "", "--wav", wav)
     over, cry = (int(re.search(rf"@(\d+) \[{k}", tty)[1]) for k in (r"TELA\] game over", r"GRITO\]"))
-    assert 95 <= cry - over <= 110, f"grito {cry - over} quadros depois do fim"
+    cries = [int(n) for n in re.findall(r"\[VAIA\] (\d+)", tty)]      # grito * 8 + filtro, 0 sem filtro
+    assert len(cries) > 10 and max(cries) < 24 and all(a // 8 != b // 8 for a, b in zip(cries, cries[1:])), cries
+    assert {n // 8 for n in cries} == {0, 1, 2} and 0 < sum(n % 8 > 0 for n in cries) < len(cries), cries
+    assert 95 <= cry - over <= 110, f"fala {cry - over} quadros depois do fim"
     heard = loud(wav, cry + 5)
     for key, at in (("circle", over + 70), ("x", over + 70)):        # depois da pancada (40) e antes do grito (100)
         quiet = play(cue, over + 200, QUICK + [f"{at}:{key}"], "", "--wav", wav)
         assert "[GRITO]" not in quiet, quiet
     play(cue, cry + 70, QUICK + [f"{cry + 10}:circle"], "", "--wav", wav)        # saiu no meio: cala
     cut = loud(wav, cry + 25, 40)
-    print(f"  grito {cry - over} quadros depois do fim, volume {heard:.0f}; saindo no meio cai para {cut:.0f}; saindo antes, não toca")
+    print(f"  {len(cries)} gritos do erro, {len(set(cries))} diferentes, sem repetir")
+    print(f"  fala {cry - over} quadros depois do fim, volume {heard:.0f}; saindo no meio cai para {cut:.0f}; saindo antes, não toca")
     assert cut < heard * 0.6, (heard, cut)
 
 

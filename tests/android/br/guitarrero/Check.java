@@ -65,6 +65,9 @@ public final class Check {
         boolean low; public void lower(boolean l) { low = l; }
         public void fx(String n, float r, float v) { fx.add(n); }
         public void ambience(boolean a) { }
+        List<org.json.JSONArray> chains = new ArrayList<>(), demo; public void pedals(List<org.json.JSONArray> l) { chains = l; } public void hear(List<org.json.JSONArray> l, String p) { demo = l; timbre = p; }
+        String timbre;
+        boolean held; double leaned, bend; public void sway(boolean h, double b) { held = h; bend = b; } public void lean(double b) { leaned = b; }
         boolean wide; public void wide(boolean w) { wide = w; }
     }
 
@@ -88,6 +91,7 @@ public final class Check {
             a.hud(new Bitmap(ImageIO.read(new File(assets, "../teste/hud.png"))), new JSONObject(Library.text(asset("hud.json"))));
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
             a.keeps = new Bitmap(ImageIO.read(new File(assets, "../teste/vida.png")));
+            a.stomps = new Bitmap(ImageIO.read(new File(assets, "../teste/pedais.png")));
             a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
             a.drums = new Bitmap(ImageIO.read(new File(assets, "../teste/bateria.png")));
             a.pictures = new Bitmap(ImageIO.read(new File(assets, "../teste/opcoes.png")));
@@ -139,7 +143,7 @@ public final class Check {
         volatile boolean held;                                // e já chegou nela
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         volatile boolean offline;                             // sem internet para baixar o separador
-        final List<String> heard = new ArrayList<>();
+        final List<String> heard = new ArrayList<>(), by = new ArrayList<>();       // by: os pedidos ao segundo gerador, que aqui escreve as mesmas notas sem as cinco últimas
         volatile JSONArray tune;                              // a melodia da voz de quem canta na gravação; null: ninguém canta
         int stems = -1;                                     // a faixa de cada instrumento: quantas amostras depois da gravação; -1: não vem; -2: de outra; -3: ilegível
         volatile int reused;                                  // quantas vezes as faixas guardadas serviram
@@ -150,14 +154,14 @@ public final class Check {
             Files.write(to.toPath(), o); all.stems.put(k, to);
         }
         public Studio.Decoder decoder() { return new Studio.Decoder() { // de mentira: o arquivo já é PCM, e cada instrumento sai com as notas da banda toda; voz, com nada
-            public Studio.Band band(File f, List<String> want, JSONObject was, Studio.Kept kept, Studio.Says p) throws IOException, Transcriber.Refused {
-                heard.addAll(want);
+            public Studio.Band band(File f, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says p) throws IOException, Transcriber.Refused {
+                heard.addAll(want); Phone.this.by.addAll(by);
                 if (offline && kept == null) return null;
                 if (kept != null) { reused++; for (File k : kept.files.values()) if (!k.isFile()) throw new IOException("faixa guardada: " + k); }
                 Transcriber.Mono m = decode(f, v -> p.at(v * 0.6f, "Separando os instrumentos"));
                 Studio.Band all = new Studio.Band();
                 try {
-                    for (String k : want) if (!k.equals("voz") || tune != null) { all.charts.put(k, tuned(Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")), was).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD).putOpt("melody", tune)); }
+                    for (String k : want) if (!k.equals("voz") || tune != null) { all.charts.put(k, tuned(Transcriber.run(m.out, m.n, Studio.LEAD, v -> p.at(0.6f + v * 0.4f, "Escrevendo as notas")), was).put("length_ms", (int) (m.n * 1000L / Transcriber.RATE) + Studio.LEAD).putOpt("melody", tune)); if (by.contains(k)) for (int n = 0; n < 4; n++) { JSONArray l = all.charts.get(k).getJSONArray("notes").getJSONArray(n); for (int i = 0; i < 5; i++) l.remove(l.length() - 1); } }
                     if (kept == null && stems != -1) for (String k : Studio.PARTS) if (!k.equals("teclado") || want.contains(k)) { all.names.add(k); if (k.equals("voz") && tune == null) all.quiet.add(k); else stem(f, k, all); }
                 } catch (org.json.JSONException e) { throw new IOException(e); }
                 return all;
@@ -1759,10 +1763,11 @@ public final class Check {
         must(dir.list().length == 2, "pasta: " + java.util.Arrays.toString(dir.list()));
         q.g.pause(); must(dir.list().length == 0, "ficou no aparelho depois de sair: " + java.util.Arrays.toString(dir.list()));
         q.step(16);
-        // o que chegou fica no Estúdio, e quem volta à sala não baixa de novo
+        // o que chegou fica no Estúdio, mesmo saindo antes de acabar de guardar, e quem volta à sala não baixa de novo
+        q.until(() -> q.g.studio.list().size() == 1, 16, "guardar a recebida");
         List<Studio.Item> had = q.g.studio.list();
         must(had.size() == 1 && had.get(0).tab.equals("Recebidas") && had.get(0).title.equals(card.getString("title")) && q.g.studio.audio(had.get(0)).length() == all.length, "guardada: " + had.size());
-        q.g.studio.receive(card, q.g.studio.audio(had.get(0)), q.g.studio.chart(had.get(0)));
+        q.g.studio.receive(card, new FileInputStream(q.g.studio.audio(had.get(0))), new FileInputStream(q.g.studio.chart(had.get(0))));
         must(q.g.studio.list().size() == 1, "duplicou");
         must(new Studio(kept).list().size() == 1, "sumiu ao reabrir");
         q.g.close();
@@ -1866,7 +1871,9 @@ public final class Check {
                 case "gravar": RecCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
+                case "pedais": PedalCheck.rules(new File(new File(a[3]).getParentFile(), "pedais.json")); PedalCheck.screen(); break;
                 case "faixa": LiftCheck.rules(new File(new File(a[3]).getParentFile(), "faixa.json")); LiftCheck.blend(); LiftCheck.studio(new File(a[3]).getParentFile()); break;
+                case "gerador": TwinCheck.run(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;

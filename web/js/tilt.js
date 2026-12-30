@@ -2,7 +2,9 @@
 // Contas puras; Tilt.java é igual, conferido por tests/tilt_test.mjs.
 export const OFF = 0, LIGHT = 1, NORMAL = 2, STRONG = 3;     // quanto é preciso balançar
 const PUSH = [Infinity, 6, 9, 14];                           // m/s² do tranco, já sem a gravidade e sem o estalo do dedo na tela
-const G = 9.81, DEAD = 0.07, FULL = 0.44;                    // radianos: até 4 graus é a mão; em 25 a corda já está no máximo
+const G = 9.81;
+export const FIRM = 0, EASY = 1, LOOSE = 2;                 // quanto é preciso inclinar
+const DEAD = [0.07, 0.04, 0.03], FULL = [0.44, 0.23, 0.115]; // radianos: até onde é só a mão (4, 2,3 e 1,7 graus) e onde a corda chega ao máximo (25, 13 e 6,6)
 const BACK = 350, REST = 400, ROUGH = 250;                   // ms: para o tranco voltar, para valer outro, e sem inclinação depois dele
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (dt, ms) => 1 - Math.exp(-dt / ms);
 
@@ -10,7 +12,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (dt, ms) => 1 - M
 export const upright = (x, y, rot) => rot === 90 ? [-y, x] : rot === 180 ? [-x, -y] : rot === 270 ? [y, -x] : [x, y];
 
 export class Tilt {
-  constructor() { this.sense = NORMAL; this.keys = 0; this.sticks = [[0, 0], [0, 0]]; this.reset(); }
+  constructor() { this.sense = NORMAL; this.lithe = LOOSE; this.keys = 0; this.sticks = [[0, 0], [0, 0]]; this.reset(); }
   /** seen: o sensor está falando. */
   reset() {
     Object.assign(this, { seen: false, t: 0, g: [0, 0, 0], q: [0, 0, 0], first: null, firstAt: 0, armed: true, quietAt: 0, roughAt: -1e9, rough: false, shaken: false });
@@ -22,7 +24,7 @@ export class Tilt {
     const dt = t - this.t, a = [x, y, z], g = this.g, q = this.q;
     this.t = t;
     if (!this.seen || dt < 0 || dt > 300) { this.g = a; this.q = [0, 0, 0]; this.first = null; this.seen = true; this.quietAt = t; return; }
-    const trust = Math.max(0.05, 1 - Math.abs(Math.hypot(x, y, z) - G) / 4), slow = ease(dt, 90) * trust, quick = ease(dt, 35);      // no meio do tranco o sensor não diz onde é embaixo
+    const trust = Math.max(0.05, 1 - Math.abs(Math.hypot(x, y, z) - G) / 2), slow = ease(dt, 90) * trust, quick = ease(dt, 35);      // no meio do tranco o sensor não diz onde é embaixo
     for (let i = 0; i < 3; i++) { g[i] += (a[i] - g[i]) * slow; q[i] += (a[i] - g[i] - q[i]) * quick; }
     const f = Math.hypot(...q), push = PUSH[this.sense];
     if (f >= push * 0.6) this.roughAt = t;
@@ -53,7 +55,7 @@ export class Tilt {
     if (!holding) this.base = null;
     else {
       if (this.base === null && this.seen) this.base = this.lean;      // cada pessoa segura de um jeito: conta de como estava quando a nota começou
-      if (this.seen && this.sense && !this.rough) { const d = this.lean - this.base; to = Math.sign(d) * clamp((Math.abs(d) - DEAD) / (FULL - DEAD), 0, 1); }
+      if (this.seen && this.sense && !this.rough) { const d = this.lean - this.base, dead = DEAD[this.lithe]; to = Math.sign(d) * clamp((Math.abs(d) - dead) / (FULL[this.lithe] - dead), 0, 1); }
       const key = (this.keys >> 1) - (this.keys & 1);
       if (key) to = key;
       if (!taken) for (const [x, y] of this.sticks) { const r = clamp((Math.hypot(x, y) - 0.25) / 0.65, 0, 1); if (r > Math.abs(to)) to = x < 0 ? -r : r; }

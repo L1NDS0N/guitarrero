@@ -3,7 +3,7 @@ package br.guitarrero;
 import java.io.IOException;
 import java.util.List;
 
-/** Notas de cada música do Estúdio: o botão Atualizar música, que faz numa escuta só o que faltar (notas, acordes e volume), e a volta às notas de antes. Nenhum dos dois apaga recorde: cada mapa guarda os seus. É web/js/redo.js. */
+/** Notas de cada música do Estúdio: o botão Atualizar música, que faz numa escuta só o que faltar (notas, acordes e volume), a volta às notas de antes e a troca pelo mapa do outro gerador. Nada disso apaga recorde: cada mapa guarda os seus. É web/js/redo.js. */
 final class Redo {
     private static final String[] HARD = {"Fácil", "Médio", "Difícil", "Expert"};
     private final Game g;
@@ -33,6 +33,12 @@ final class Redo {
         g.changed();
     }
 
+    private void swap(Studio.Item x) {
+        try { g.studio.twin(x); said = x.maker == 0 ? "Você está com o mapa de sempre." : "Você está com o mapa da IA."; }
+        catch (IOException e) { said = "Não deu para guardar. Nada mudou."; g.host.log("ERRO trocar de mapa " + e); }
+        g.changed();
+    }
+
     void draw() {
         final Studio.Item s = of;
         float w = 440, x = g.width() / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 300, s.title);
@@ -57,7 +63,9 @@ final class Redo {
             else if (!s.empty()) text(need.isEmpty() ? "Está em dia." : s.mine() && need.size() == 1 ? "Há notas novas para esta música, e você editou as de agora." : "Atualizar traz " + gains(need) + ". Seus recordes não se apagam.", x, at + 6, in, 14, Art.INK);
             if (!need.isEmpty()) g.button(s.empty() ? "Criar as notas" : "Atualizar música", x, y + 142, in, 40, true, true, () -> { if (s.mine()) { ask = true; said = ""; } else start(s, false); });
             if (!s.back.isEmpty()) g.button("Voltar às notas de antes", x, y + 190, in, 40, false, false, () -> back(s));
-            g.button("Fechar", x + in / 2 - 70, y + 242, 140, 40, false, false, () -> of = null);
+            boolean two = s.twin != null || s.curable();     // área de testes (#159)
+            if (two) g.button(s.twin == null ? "Testar o mapa da IA" : s.maker == 0 ? "Usar o mapa da IA" : "Usar o mapa de sempre", x, y + 242, in / 2 - 10, 40, false, false, () -> { if (s.twin != null) swap(s); else { said = ""; g.queue.ask(Queue.TWIN, s, ""); } });
+            g.button("Fechar", two ? x + in / 2 - 2 : x + in / 2 - 70, y + 242, two ? in / 2 + 2 : 140, 40, false, false, () -> of = null);
         }
     }
     float text(String t, float x, float y, float w, float size, int color) {       // quebra em quantas linhas precisar; devolve onde acaba

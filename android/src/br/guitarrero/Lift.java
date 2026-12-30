@@ -9,6 +9,8 @@ import java.util.List;
 final class Lift {
     /** Quanto o instrumento sobe na partida, e com o fogo azul aceso. Mudou aqui, mude em lift.js. */
     static final float PLAY = 0.25f, BLUE = 0.60f;
+    /** No erro (#185): a faixa é subtraída, e o instrumento some da gravação; o resto da música fica em REST. Sem a faixa, baixa tudo junto, até ALONE. */
+    static final float GONE = -1, REST = 0.70f, ALONE = 0.45f;
 
     final File file;
     final double lag;                                       // segundos que a faixa está depois da gravação

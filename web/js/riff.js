@@ -172,10 +172,10 @@ export function heard(look, low, high) {
 }
 
 /** Pista de cada nota, de 0 a width - 1: sobe quando a melodia sobe, desce quando ela desce, fica quando a nota se repete.
- *  notes: { q, tall }, na ordem. before: a pista da nota anterior à primeira, se houver. */
-function track(notes, width, before) {
+ *  notes: { q, tall }, na ordem. before: a pista da nota anterior à primeira, se houver. hard(a, b): quanto pesa ao polegar pular de um botão a outro do mesmo lado entre essas duas notas. */
+function track(notes, width, before, hard) {
   if (!notes.length) return [];
-  const n = notes.length, back = [], place = notes.map(({ q, tall }, i) => {       // lugar da altura entre as que tocam por perto
+  const n = notes.length, half = width + 1 >> 1, back = [], place = notes.map(({ q, tall }, i) => {       // lugar da altura entre as que tocam por perto
     const near = new Set();
     for (let j = i; j >= 0 && notes[j].q > q - RES * 8; j--) near.add(notes[j].tall);
     for (let j = i; j < n && notes[j].q < q + RES * 8; j++) near.add(notes[j].tall);
@@ -184,11 +184,11 @@ function track(notes, width, before) {
   });
   let was = null;
   for (let i = 0; i < n; i++) {
-    const now = [], from = [], up = i ? notes[i].tall - notes[i - 1].tall : 0, near = i && notes[i].q - notes[i - 1].q <= RES * 2 ? 1 : 0.3, want = Math.sign(up) * (Math.abs(up) < 5 ? 1 : Math.abs(up) < 9 ? 2 : 3);
+    const now = [], from = [], up = i ? notes[i].tall - notes[i - 1].tall : 0, near = i && notes[i].q - notes[i - 1].q <= RES * 2 ? 1 : 0.3, want = Math.sign(up) * (Math.abs(up) < 5 ? 1 : Math.abs(up) < 9 ? 2 : 3), heavy = i && hard ? hard(notes[i - 1], notes[i]) : 0;
     for (let l = 0; l < width; l++) {
       let best = i ? Infinity : before === undefined ? 0 : Math.abs(l - before) * 0.1, f = 0;
       if (i) for (let k = 0; k < width; k++) {
-        const step = l - k, c = was[k] + near * (Math.sign(step) !== Math.sign(want) ? 3 : Math.abs(step - want) * 0.7);
+        const step = l - k, c = was[k] + near * (Math.sign(step) !== Math.sign(want) ? 3 : Math.abs(step - want) * 0.7) + (heavy && step && k < half === l < half ? heavy : 0);
         if (c < best) { best = c; f = k; }
       }
       now.push(best + Math.abs(l - place[i]) * 0.35); from.push(f);
@@ -209,8 +209,8 @@ const LEVELS = [
   { least: 170, quick: 115, run: 3, five: 5, four: 4, both: true }, { least: 95, quick: 80, run: 3, five: 5, four: 4, both: true },
 ];
 const RANK = q => (q % RES === 0 ? 1 : q % (RES / 2) === 0 ? 0.5 : 0);
-/** As quatro dificuldades. A nota que fica, fica em todas as voltas do trecho; a que sai, sai de todas. Uma lista de [tick, duração, máscara de 5 pistas, máscara de 4] cada. */
-export const levels = (all, ms) => LEVELS.map(({ least, quick, run, five, four, both }) => {
+/** As quatro dificuldades. A nota que fica, fica em todas as voltas do trecho; a que sai, sai de todas. Uma lista de [tick, duração, máscara de 5 pistas, máscara de 4] cada. ladder: outra escada de dificuldades, com hard de track (cura.js). */
+export const levels = (all, ms, ladder = LEVELS) => ladder.map(({ least, quick, run, five, four, both, hard }) => {
   const slides = least < 300, notes = all.filter(x => (slides || !x.p.added) && !(least > 100 && x.p.extra > 1));      // no Fácil e no Médio não há slide: a chegada que ele criou não entra. E o ataque mais fraco da banda é só do Expert
   const worth = new Map(), times = new Map(), out = new Set();      // out: as que saem de todas as vezes, porque numa delas não cabem
   notes.forEach((x, i) => {
@@ -237,7 +237,7 @@ export const levels = (all, ms) => LEVELS.map(({ least, quick, run, five, four, 
     const at = new Map();
     for (let a = 0, b; a < kept.length; a = b) {
       for (b = a; b < kept.length && at.has(kept[b].p) === at.has(kept[a].p) && (b === a || !kept.slice(a, b).some(x => x.p === kept[b].p)); b++);
-      if (!at.has(kept[a].p)) { const list = kept.slice(a, b); track(list, width, at.get(kept[a - 1]?.p)).forEach((l, i) => at.set(list[i].p, l)); }
+      if (!at.has(kept[a].p)) { const list = kept.slice(a, b); track(list, width, at.get(kept[a - 1]?.p), hard && ((x, y) => hard(timeAt(ms, y.q) - timeAt(ms, x.q)))).forEach((l, i) => at.set(list[i].p, l)); }
     }
     return kept.map(x => { const l = at.get(x.p); return 1 << l | (both && x.both ? 1 << (l + 2 < width ? l + 2 : l - 2) : 0); });
   }, wide = lay(five), narrow = five === four ? wide : lay(four);

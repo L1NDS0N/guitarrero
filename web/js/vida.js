@@ -117,9 +117,10 @@ export class Vida {
   }
   #gains(news) {                                           // três linhas; o resto está na página
     if (!news) return [];
-    const T = this.#T, l = [...news.made.map(i => [`Suvenir inteiro: ${T.suvenires[i].name}`, 'Está na sua estante', i]), ...news.got.map(c => [`Conquista: ${c.name}`, `${c.text}. +${prize.MEDAL} fragmentos`]), ...news.met.map(g => ['Meta do dia cumprida', `${g.text}. +1 fragmento`])];
+    const gift = news.got.map(c => [c, this.pedals?.([c.id]) ?? []]);       // a que trouxe algo para a pedaleira vem antes, e diz o quê
+    const T = this.#T, l = [...news.made.map(i => [`Suvenir inteiro: ${T.suvenires[i].name}`, 'Está na sua estante', i]), ...[...gift.filter(x => x[1].length), ...gift.filter(x => !x[1].length)].map(([c, won]) => [`Conquista: ${c.name}`, won.length ? `${won.join('. ')}, em Opções, Som` : `${c.text}. +${prize.MEDAL} fragmentos`, undefined, won.length]), ...news.met.map(g => ['Meta do dia cumprida', `${g.text}. +1 fragmento`])];
     if (l.length > 3) l.splice(2, l.length, [`E mais ${l.length - 2}`, 'Tudo está na sua página, no menu']);
-    return l.length ? [el('ul', 'ganhos', ...l.map(([a, b, i]) => el('li', '', ...i === undefined ? [] : [this.#piece(i, 44)], el('span', '', el('b', '', a), el('small', '', b)))))] : [];
+    return l.length ? [el('ul', 'ganhos', ...l.map(([a, b, i, won]) => el('li', won ? 'trouxe' : '', ...i === undefined ? [] : [this.#piece(i, 44)], el('span', '', el('b', '', a), el('small', '', b)))))] : [];
   }
   #colors(lane, lanes) {                                    // acerto em cada cor; a pior ganha o destaque, se houve erro
     const T = this.#T, on = lane.map((v, i) => [i, ...v]).filter(x => x[2] || (lanes && x[0] >= life.color(0, lanes) && x[0] <= life.color(lanes - 1, lanes))), worst = Math.min(...on.filter(x => x[2]).map(x => x[1] / x[2]));

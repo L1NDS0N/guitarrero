@@ -32,7 +32,8 @@ final class CausoCheck {
                 for (int j = 0; j < 3; j++) must(Math.abs(sway[j] - w.getJSONArray(8).getDouble(j)) < 1e-6, at + "balanço " + j);
             }
         }
-        for (int i = 0; i < all.getJSONArray("steps").length(); i++) { JSONArray v = all.getJSONArray("steps").getJSONArray(i); int t = Causo.tidy(v.getInt(0), 5); must(t == v.getInt(1) && Causo.won(t, 5) == v.getInt(2) && Causo.watched(t, 2) == v.getInt(3), "progresso " + v); }
+        for (int i = 0; i < all.getJSONArray("steps").length(); i++) { JSONArray v = all.getJSONArray("steps").getJSONArray(i); int t = Causo.tidy(v.getInt(0), 5); must(t == v.getInt(1) && Causo.won(t, 5, 0, 0) == v.getInt(2) && Causo.watched(t, 2) == v.getInt(3), "progresso " + v); }
+        for (int i = 0; i < all.getJSONArray("tour").length(); i++) { JSONArray v = all.getJSONArray("tour").getJSONArray(i); must(Causo.won(v.getInt(1), 5, v.getInt(0), v.getInt(2)) == v.getInt(3) && Causo.before(v.getInt(1), 5, v.getInt(0), v.getInt(2)) == v.getInt(4), "na campanha " + v); }
         System.out.println("  ok   história: igual à da web em " + scenes.length() + " cenas, " + n + " quadros");
     }
 
@@ -60,8 +61,8 @@ final class CausoCheck {
             for (int i = 0; i < 60; i++) { Thread.sleep(20); p.step(16); }
             p.shot(name + "-lista"); if (!tall) inside(p, "lista");
             p.prefs.put("tips", "li.x");
-            must(p.g.story.win() == 0 && p.g.story.step() == 0 && p.prefs.get("tips").equals("li.x cv.causo"), "a primeira vitória chama para a primeira cena, e não abre a segunda: " + p.prefs.get("tips"));
-            must(p.g.story.win() < 0 && p.g.story.step() == 0, "o convite não volta");
+            must(p.g.story.win(0, 0) == 0 && p.g.story.step() == 0 && p.prefs.get("tips").equals("li.x cv.causo"), "a primeira vitória chama para a primeira cena, e não abre a segunda: " + p.prefs.get("tips"));
+            must(p.g.story.win(0, 0) < 0 && p.g.story.step() == 0, "o convite não volta");
             for (int k = 0; k < 5; k++) {
                 must(p.g.story.step() == 2 * k, "a cena " + (k + 1) + " espera: " + p.g.story.step());
                 p.g.story.play(k, null); must(p.g.screen == Game.Screen.SCENE, "abre a cena");
@@ -80,7 +81,7 @@ final class CausoCheck {
                 }
                 must(p.g.screen == Game.Screen.STORY && p.g.story.step() == 2 * k + 1, "a cena acabou: " + p.g.screen + " " + p.g.story.step());
                 must(p.prefs.get("causo").equals("" + (2 * k + 1)), "progresso guardado");
-                if (k < 4) must(p.g.story.win() == k + 1, "a vitória abre a cena " + (k + 2));
+                if (k < 4) must(p.g.story.win(0, 0) == k + 1, "a vitória abre a cena " + (k + 2));
             }
             p.step(16); for (int i = 0; i < 40; i++) { Thread.sleep(10); p.step(16); } p.shot(name + "-lista-fim");
             p.g.story.play(1, null); wait(p); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.STORY && p.g.story.step() == 9, "rever e pular não muda o progresso");

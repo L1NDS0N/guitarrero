@@ -73,7 +73,7 @@ final class OptionsCheck {
         p.step(16); p.shot("opcoes-controle-assunto");
         press(p, d, d, r, d, ok); must(p.g.screen == Game.Screen.PADS, "Configurar controle: " + p.g.screen);
         press(p, back); must(p.g.screen == Game.Screen.OPTIONS, "e volta");
-        press(p, d, ok); must(p.g.tilt.sense == 3, "volta para a mesma linha");
+        press(p, d, d, ok); must(p.g.tilt.sense == 3, "volta para a mesma linha");
         press(p, l, d, d, r, d, d, d, d, ok); must(p.g.screen == Game.Screen.SPACE, "Espaço e limpeza: " + p.g.screen);
         press(p, back, back, back); must(p.g.screen == Game.Screen.MENU, "voltar por passos: " + p.g.screen);
         press(p, ok); must(p.g.screen == Game.Screen.OPTIONS, "abrir de novo: " + p.g.screen);

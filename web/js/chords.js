@@ -30,6 +30,12 @@ export function boardColor(list, now) {
   return to.map((v, j) => Math.round(from[j] + (v - from[j]) * k)).join();
 }
 
+/** Da corda de mi até a tônica do acorde, pelo caminho mais curto: de -6 a 5 semitons. Sem acorde, 0. */
+export function fromE(name) {
+  const m = /^([A-G])([#b]?)/.exec(name ?? '');
+  return m ? (PC[m[1]] + (m[2] === '#' ? 1 : m[2] ? 11 : 0) + 14) % 12 - 6 : 0;
+}
+
 const NOTE = 'C C# D Eb E F F# G Ab A Bb B'.split(' ');
 export const KINDS = ['', 'm', '5', '7', 'm7', '7M', 'dim'], NOTES = NOTE;
 

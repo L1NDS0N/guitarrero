@@ -1,7 +1,7 @@
 // Telas do treino dos gestos (#148): a lista, a lição na esteira e o cartão do fim. Igual a DrillScreen.java; as contas são de drill.js, e os textos, de shared/treino.json.
 // O que já foi aprendido ("li.") e o convite que já foi feito ("cv.") ficam junto das dicas vistas.
 import { Drill, LANES, SEE, CALM, advise } from './drill.js';
-import { Moons } from './moons.js';
+import { Moons, startOf, wayOf } from './moons.js';
 import { KEYS } from './input.js';
 import { toward } from './thumbs.js';
 import { drawBoard, drawControls, drawHud, laneX, resetView, setMoons, spot, text } from './view.js';
@@ -39,7 +39,8 @@ export class Treino {
     home.input.reset(LANES);
     this.#head();
   }
-  #stop() { this.drill = null; this.home.lesson(null); }
+  get fire() { return this.#moons?.fire; }                  // a cor da fogueira lá atrás
+  #stop() { this.drill = this.#moons = null; this.home.lesson(null); }
   back() {
     if (this.drill) { this.#stop(); return this.#list(); }
     if (this.#done && this.#from !== 'fim') return this.#list();
@@ -112,7 +113,7 @@ export class Treino {
     if (d.over) { const l = d.lesson; home.see(`li.${l.id}`); this.#stop(); return this.#card(l); }
     if (this.#shown !== d.play) { this.#shown = d.play; resetView(); setMoons(this.#moons = new Moons(d.play.notes, d.chart.beats, d.chart.bars, LANES)); }
     const m = this.#moons;
-    m.on = m.touch; if (m.touch) m.curl(d.stage === SEE ? d.curl : input.curl); m.step(d.now);
+    m.on = m.touch; if (m.touch) m.curl(d.stage === SEE ? d.curl : input.curl); m.step(d.now, d.play.spOn);
     drawBoard(c, d.play, d.chart, d.now, 1);
     const finger = d.way === 'touch';
     if (this.star) drawHud(c, d.play, d.now, 60000, null, null, { calm: home.calm(), fall: 1, open: 1, words: false });
@@ -127,7 +128,7 @@ export class Treino {
   /** O polegar que mostra: a ponta do dedo no botão, ou no pino. */
   #hand(c, p, s, al) {
     if (p.off >= 1 || !this.thumb.naturalWidth) return;
-    const w = 56, k = p.down ? 1 : 1.07, out = s ? 1 : -1, r = 30 * Math.min(1, p.turn / 0.6), q = -out * p.turn - Math.PI / 2, [dx, dy] = p.dir ? toward(p.dir, s) : [0, 0];
+    const w = 56, k = p.down ? 1 : 1.07, out = s ? 1 : -1, r = 30 * Math.min(1, p.turn / 0.6), q = p.arc ? (startOf(p.arc) - 1) * Math.PI / 2 + wayOf(p.arc) * p.turn : 0, [dx, dy] = p.dir ? toward(p.dir, s) : [0, 0];
     const [x0, y0] = spot(p.l, LANES), [x1, y1] = spot(p.to, LANES);
     const x = x0 + (x1 - x0) * p.k + dx * p.drag * 58 + Math.cos(q) * r + out * p.off * 34;
     const y = y0 + (y1 - y0) * p.k + dy * p.drag * 58 + Math.sin(q) * r + (p.down ? 6 : 16) + p.off * 40;

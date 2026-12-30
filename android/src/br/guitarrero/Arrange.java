@@ -56,7 +56,8 @@ final class Arrange {
     }
     /** Leva o botão l para perto de (x, y), até onde der: esbarrou em algo, desliza por um dos lados. Devolve se saiu do lugar. */
     static boolean move(float[][] pads, int l, float x, float y, float vw, float vh) {
-        float r = pads[l][2], px = pads[l][0], py = pads[l][1], nx = Math.max(r, Math.min(vw - r, x)), ny = Math.max(TOP + r, Math.min(vh - r, y));
+        float r = pads[l][2], px = pads[l][0], py = pads[l][1], nx = Math.max(r, Math.min(vw - r, x)), ny = Math.round(Math.max(TOP + r, Math.min(vh - r, y)));
+        nx = nx > vw / 2 ? vw + Math.round(nx - vw) : Math.round(nx);      // em ponto inteiro, como write guarda: senão, encostado no vizinho, o lugar guardado não caberia mais
         float[][] tries = {{nx, ny}, {nx, py}, {px, ny}};
         for (float[] t : tries) if ((t[0] != px || t[1] != py) && fits(pads, l, t[0], t[1], vw, vh)) { pads[l] = new float[] {t[0], t[1], r}; return true; }
         return false;

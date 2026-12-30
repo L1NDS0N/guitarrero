@@ -29,14 +29,15 @@ for (const bad of ['1', 'a,b c,d e,f g,h', 'NaN,300 250,170 -60,150 -240,310', '
 // Mil arrastos ao acaso: nunca saem da tela, nem um por cima do outro, nem em cima dos botões das salas
 let seed = 5, stuck = 0, went = 0;
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-for (const vw of [640, 806]) for (let n = 2; n < 7; n++) {
+for (const vw of [640, 806.25]) for (let n = 2; n < 7; n++) {
   const list = pads(STACK, '', n, vw, H, 119), steps = [];
   for (let i = 0; i < 100; i++) {
-    const l = Math.floor(rnd() * n), x = Math.round(rnd() * (vw + 200) - 100), y = Math.round(rnd() * 460 - 50), did = move(list, l, x, y, vw, H);
+    const l = Math.floor(rnd() * n), x = Math.round(rnd() * (vw + 200) * 4) / 4 - 100, y = Math.round(rnd() * 460 * 4) / 4 - 50, did = move(list, l, x, y, vw, H);
     if (did) went++; else stuck++;
     assert(apart(list) && list.every(([a, b, r]) => a >= r && a <= vw - r && b >= TOP + r - 1 && b <= H - r + 1), `arrasto ${i}`);
     assert(list.every(([a, b, r]) => Math.hypot(a - vw + 167, Math.max(0, b - 169)) >= r + 26), 'em cima do botão da voz');
     steps.push([l, x, y, +did, ...list[l]]);
+    assert.deepStrictEqual(pads(FREE, write(list, vw), n, vw, H, 119), list, `arrasto ${i}, ${n} notas em ${vw}: guardar e abrir de novo mudou o lugar`);
   }
   out.moves.push([vw, n, steps]);
 }

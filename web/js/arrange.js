@@ -33,7 +33,9 @@ export function fits(list, l, x, y, vw, vh) {
 }
 /** Leva o botão l para perto de (x, y), até onde der: esbarrou em algo, desliza por um dos lados. Devolve se saiu do lugar. */
 export function move(list, l, x, y, vw, vh) {
-  const [px, py, r] = list[l], nx = Math.max(r, Math.min(vw - r, x)), ny = Math.max(TOP + r, Math.min(vh - r, y));
+  const [px, py, r] = list[l], ny = Math.round(Math.max(TOP + r, Math.min(vh - r, y)));
+  let nx = Math.max(r, Math.min(vw - r, x));
+  nx = nx > vw / 2 ? vw + Math.round(nx - vw) : Math.round(nx);      // em ponto inteiro, como write guarda: senão, encostado no vizinho, o lugar guardado não caberia mais
   const to = [[nx, ny], [nx, py], [px, ny]].find(([a, b]) => (a !== px || b !== py) && fits(list, l, a, b, vw, vh));
   if (to) list[l] = [...to, r];
   return !!to;
@@ -49,7 +51,7 @@ export class Arranjo {
   constructor(home) {
     this.home = home;
     this.box = document.querySelector('#arranjo');
-    addEventListener('keydown', e => { if (document.body.dataset.tela === 'arranjo' && e.key === 'Escape' && !e.repeat) this.back(); });
+    addEventListener('keydown', e => { if (document.body.dataset.tela === 'arranjo' && e.key === 'Escape' && !e.repeat) { e.preventDefault(); this.back(); } });      // sem preventDefault, o mesmo Esc fecha as Opções que reabrem
   }
   get #n() { return this.home.opt.lanes; }
   open(from) {

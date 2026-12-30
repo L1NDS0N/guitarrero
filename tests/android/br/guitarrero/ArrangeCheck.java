@@ -26,10 +26,10 @@ final class ArrangeCheck {
         }
         for (int i = 0; i < moves.length(); i++) {
             org.json.JSONArray c = moves.getJSONArray(i), steps = c.getJSONArray(2);
-            float[][] p = Arrange.pads(Arrange.STACK, "", c.getInt(1), c.getInt(0), 360, 119);
+            float[][] p = Arrange.pads(Arrange.STACK, "", c.getInt(1), (float) c.getDouble(0), 360, 119);
             for (int k = 0; k < steps.length(); k++) {
                 org.json.JSONArray s = steps.getJSONArray(k);
-                must(Arrange.move(p, s.getInt(0), s.getInt(1), s.getInt(2), c.getInt(0), 360) == (s.getInt(3) == 1), "arrasto " + k + ": " + s);
+                must(Arrange.move(p, s.getInt(0), (float) s.getDouble(1), (float) s.getDouble(2), (float) c.getDouble(0), 360) == (s.getInt(3) == 1), "arrasto " + k + ": " + s);
                 same(p[s.getInt(0)], s, 4, "arrasto " + k);
             }
         }

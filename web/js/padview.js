@@ -18,7 +18,7 @@ export function drawPads(c, p, now, list, moons, still, point) {
     const on = p.held >> l & 1, r = b * (on ? 0.94 : 1), k = pick[l], s = sideOf(l, p.lanes), mine = o && o.mask >> l & 1;
     c.globalAlpha = on ? 1 : 0.88; spr(c, `${on ? 'PAD_ON' : 'PAD'}${k}`, x - r * 1.12, y - r * 1.2, r * 2.24, r * 2.24); c.globalAlpha = 1;
     if (on) glow(c, x, y, r * 1.5, COLOR[k], 0.5);
-    if (mine && o.moon && moons) around(c, moons, o, x, y, b, now, p.spOn);
+    if (mine && o.moon && moons) around(c, moons, o, s, x, y, b, now, p.spOn);
     if (mine && o.pull?.[s]) for (let j = 0; j < 2; j++) {      // aqui e para lá
       const q = (now / 420 + j / 2) % 1;
       c.globalAlpha = Math.max(0, Math.min(1, 1.7 * Math.sin(Math.PI * q))); point(x, y, b * 0.72, o.pull[s], s, q * b * 0.7); c.globalAlpha = 1;

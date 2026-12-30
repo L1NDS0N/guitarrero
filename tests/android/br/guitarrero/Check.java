@@ -783,6 +783,13 @@ public final class Check {
                 old[0] = b; must(java.util.Arrays.equals(Nets.all(dir, "oficina/boi.webp", b.length, sum), b), "o endereço atualizou: volta a valer");
                 new File(dir, "boi.webp." + sum.substring(0, 12)).delete();
             }
+            // Wi-Fi com página de login: todos respondem outra coisa, uma pergunta a cada um e desiste na hora
+            for (byte[] page : new byte[][] {other2, new byte[900]}) for (int k = 0; k < 2; k++) {
+                old[0] = page; asked[0] = 0; Nets.sites = new String[] {site + "/velho/1/", site + "/velho/2/", site + "/velho/3/"};
+                long from = System.nanoTime();
+                try { Nets.all(dir, "oficina/boi.webp", b.length, sum); must(false, "página de login no lugar do desenho"); } catch (java.io.IOException e) { /* é o esperado */ }
+                must(asked[0] == 3 && System.nanoTime() - from < 900000000L, "página de login: " + asked[0] + " pedidos, " + (System.nanoTime() - from) / 1000000 + " ms");
+            }
             Nets.sites = was; Nets.pin("nada"); must(Nets.sites == was, "commit que não é commit");
             Nets.pin(sum.substring(0, 40)); must(Nets.sites.length == 3 && Nets.sites[2].endsWith("/" + sum.substring(0, 40) + "/web/assets/"), "o commit do aplicativo por último: " + Nets.sites[2]);
             Nets.sites = new String[] {site + "/fora/"};

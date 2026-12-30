@@ -1,6 +1,6 @@
 // As telas da história da carreira (#168): a lista das cenas do capítulo e a cena, com palco e bonecos no canvas e as falas em HTML.
 // Igual a CausoScreen.java; as contas são de causo.js e os textos, de shared/causo.json. Os desenhos (tools/causo.py e palcos.py) só são baixados quando a história é aberta.
-import { Causo, DROP, open, seen, sway, tidy, watched, won } from './causo.js';
+import { Causo, DROP, before, open, seen, sway, tidy, watched, won } from './causo.js';
 import { H, W, side, tall } from './art.js';
 
 export const FOOT = 268, TALL = 214, UP = 236;              // onde o palco acaba e as falas começam; altura de um boneco; em pé, o que as falas ocupam embaixo
@@ -38,14 +38,16 @@ export class Historia {
     this.#home.show('cena');
     this.#load();
   }
-  /** Venceu uma música. Devolve o que dizer no resultado e a cena que abriu, ou null. Quem ainda não viu nenhuma é chamado para a primeira, uma vez só. */
-  win() {
-    const to = won(this.step, this.#n);
+  /** Venceu uma música. Devolve o que dizer no resultado e a cena que abriu, ou null. Quem ainda não viu nenhuma é chamado para a primeira, uma vez só. n e at: o tamanho da campanha e onde ela está. */
+  win(n = 0, at = 0) {
+    const to = won(this.step, this.#n, n, at);
     if (to !== this.step) { this.#save(to); return { k: to / 2, title: this.#T.news, text: `${to / 2 + 1}. ${this.#T.scenes[to / 2].name}` }; }
     if (this.step || this.#home.opt.tips.includes(INVITE)) return null;
     this.#home.opt.tips = [...this.#home.opt.tips, INVITE]; this.#home.store();
     return { k: 0, title: this.#T.invite, text: this.#T.about };
   }
+  /** A cena que passa antes da música i de n da campanha, ou -1. */
+  before(n, i) { return before(this.step, this.#n, n, i); }
   #save(step) { this.#home.opt.causo = step; this.#home.store(); }
   #stop() { this.#scene = null; this.#art = null; this.#run++; }
   #end() {

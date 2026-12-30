@@ -106,7 +106,8 @@ final class LanHost {
         double team;
         long at;
         final List<Conn> seats = new ArrayList<>();         // quem assiste
-        ScheduledFuture<?> pump;
+        ScheduledFuture<?> pump, clap;
+        int[] cheers = new int[Crowd.CHEERS.size()];       // reações que esperam a próxima conta
         final List<Player> left = new ArrayList<>();
         List<Player> cast = new ArrayList<>();              // o lugar de cada um no placar, mesmo se alguém sair
         long told;
@@ -198,6 +199,7 @@ final class LanHost {
         Room room;
         Player player;
         Room bench;                                         // sala a que assiste
+        long cheered;                                       // a última reação
         final java.util.Map<Player, Integer> at = new java.util.HashMap<>();       // até onde recebeu a partida de cada pessoa
         int tries;
         List<String> wear = java.util.Collections.emptyList();
@@ -504,15 +506,33 @@ final class LanHost {
     private void clear(Room r, String why) {
         if (r.pump != null) r.pump.cancel(false);
         r.pump = null;
+        if (r.clap != null) r.clap.cancel(false);
+        r.clap = null; r.cheers = new int[r.cheers.length];
         for (Conn c : r.seats) { c.bench = null; c.send(Online.msg("out", "why", why)); }
         r.seats.clear();
+    }
+    /** Reação de quem assiste, sem nome: a sala junta as que chegam perto e manda uma conta só, a quem joga e à plateia. Aplicativo antigo não recebe. */
+    private void cheer(Conn c, String k) {
+        final Room r = c.bench;
+        int i = Crowd.CHEERS.indexOf(k);
+        long now = System.currentTimeMillis();
+        if (i < 0 || now - c.cheered < Crowd.CALM) return;
+        c.cheered = now;
+        r.cheers[i]++;
+        if (r.clap == null) r.clap = clock.schedule(() -> { synchronized (this) {
+            JSONArray n = new JSONArray();
+            for (int v : r.cheers) n.put(v);
+            r.clap = null; r.cheers = new int[r.cheers.length];
+            for (Player p : r.players) if (p.crowd != null && p.conn != null) p.conn.send(Online.msg("cheer", "n", n));
+            for (Conn s : r.seats) s.send(Online.msg("cheer", "n", n));
+        } }, Crowd.SUM, TimeUnit.MILLISECONDS);
     }
     /** A sala vista de fora: sem código, sem chave e sem nada além do que está na tela. */
     private void show(Room r) {
         if (r.seats.isEmpty()) return;
         JSONArray ps = new JSONArray();
         for (Player q : r.players) { JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic, "diff", q.diff, "part", part(r, q), "online", q.conn != null); o.remove("t"); ps.put(o); }
-        JSONObject m = Online.msg("seat", "phase", r.phase, "song", r.now(), "mode", r.mode, "lanes", r.lanes, "n", r.seats.size(), "players", ps);
+        JSONObject m = Online.msg("seat", "phase", r.phase, "song", r.now(), "mode", r.mode, "lanes", r.lanes, "n", r.seats.size(), "cheer", true, "players", ps);
         if (r.phase.equals("tocando")) try { m.put("at", r.at); } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
         for (Conn c : r.seats) c.send(m);
     }
@@ -603,7 +623,7 @@ final class LanHost {
     private void handle(Conn c, JSONObject m, String t) {
         Room r = c.room;
         Player p = c.player;
-        if (c.bench != null) return;                         // da plateia não sai nada
+        if (c.bench != null) { if (t.equals("cheer")) cheer(c, m.optString("k")); return; }       // da plateia não sai mais nada
         if (r == null || p == null) { c.err("fora", "Você não está em uma sala."); return; }
         switch (t) {
             case "set":

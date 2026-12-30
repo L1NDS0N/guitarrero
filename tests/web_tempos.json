@@ -12,7 +12,7 @@
   "teclado": 32,
   "parado": 12,
   "libras": 54,
-  "mao": 41,
+  "mao": 52,
   "controle": 24,
   "bateria": 23,
   "luas": 51,
@@ -87,5 +87,7 @@
   "cantar": 93,
   "editor: acordes, letra e batidas": 27,
   "editor: gravar tocando": 14,
-  "meus botões": 20
+  "meus botões": 20,
+  "letra e cifra": 14,
+  "prévia": 30
 }

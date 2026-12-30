@@ -70,6 +70,14 @@ public final class Check {
         String timbre;
         boolean held; double leaned, bend; public void sway(boolean h, double b) { held = h; bend = b; } public void lean(double b) { leaned = b; }
         boolean wide; public void wide(boolean w) { wide = w; }
+        // a prévia: o que foi pedido, em ordem, e um som que anda com o relógio do teste
+        String peek; boolean peeking, hushed; int peekAt, peekTurn, slow; double peekT, now; final List<String> peeks = new ArrayList<>();
+        public void peekOpen(int turn, String asset, File f) throws IOException { if (slow > 0) try { Thread.sleep(slow); } catch (InterruptedException e) { } synchronized (this) { if (turn < peekTurn) return; peekTurn = turn; peek = asset != null ? asset : f.getName(); peeking = false; } }
+        public synchronized void peekAt(int ms) { peekAt = ms; peekT = now; peeking = true; peeks.add(peek); }
+        public synchronized void peekPause() { peekAt = peekPos(); peeking = false; }
+        public synchronized void peekClose(int turn) { if (turn != 0 && turn != peekTurn) return; peek = null; peeking = false; }
+        public synchronized int peekPos() { return peeking ? peekAt + (int) (now - peekT) : peekAt; }
+        public void hushNight(boolean on) { hushed = on; }
         final List<Integer> gestures = new ArrayList<>(); int turned; public void gesture(int k, double len) { gestures.add(k); } public void turn(double part, boolean won) { if (won) turned++; } public void cut() { gestures.add(0); }
     }
 
@@ -97,6 +105,7 @@ public final class Check {
             a.stomps = new Bitmap(ImageIO.read(new File(assets, "../teste/pedais.png")));
             a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
             a.drums = new Bitmap(ImageIO.read(new File(assets, "../teste/bateria.png")));
+            a.mold = new Bitmap(ImageIO.read(new File(assets, "../teste/moldura.png")));
             a.pictures = new Bitmap(ImageIO.read(new File(assets, "../teste/opcoes.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
@@ -208,6 +217,9 @@ public final class Check {
         final boolean eye = camera; HandCheck.Page page0;
         public boolean camera() { return eye; }
         public Hand.Wire hand(Hand h) { return page0 = new HandCheck.Page(h); }
+        static Eyes.Lens lens; final Eyes.Lens glass = lens; // a câmera do leitor nativo; sem ela, a página
+        public Eyes.Lens lens() { return glass; }
+        byte[] net; public byte[] palms(Hand.Load l) throws IOException { l.at(1, false); return net != null ? net : Files.readAllBytes(new File("web/assets/mao/mao.net").toPath()); }
         final List<JSONObject> said = new ArrayList<>(); boolean web, shut;
         public Talk.Wire wire(Talk t) {
             if (!web) return null;
@@ -248,6 +260,7 @@ public final class Check {
         void step(int ms) {
             t += ms;
             if (snd.on) snd.pos += ms * snd.rate;
+            snd.now = t;
             draw(img, 0.125f);
         }
         void draw(BufferedImage i, float k) {
@@ -1974,6 +1987,7 @@ public final class Check {
                 case "controle": PadsCheck.all(); break;
                 case "botoes": ArrangeCheck.run(new File(new File(a[3]).getParentFile(), "botoes.json")); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
+                case "olhar": EyeCheck.run(new File(new File(a[3]).getParentFile(), "olhar.json")); EyeCheck.play(new File(new File(a[3]).getParentFile(), "olhar.imagens")); break;
                 case "feira": FairCheck.run(); break;
                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;
                 case "camera": LensCheck.run(new File(new File(a[3]).getParentFile(), "camera.json")); LensCheck.play(); LensCheck.plans(); break;
@@ -1989,6 +2003,7 @@ public final class Check {
                 case "duo": DuoCheck.run(new File(new File(a[3]).getParentFile(), "duo.json")); DuoCheck.screens(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "passos": StepsCheck.run(); break;
+                case "previa": PreviewCheck.run(new File(new File(a[3]).getParentFile(), "previa.json")); break;
                 case "minhas": ShelfCheck.run(); break;
                 case "telas": HomeCheck.same(new File(new File(a[3]).getParentFile(), "home.json")); screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

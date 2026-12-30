@@ -474,8 +474,8 @@ const cases = {
     assert(seen[3][2] < seen[0][2] * 0.8 && seen[3][3] <= seen[0][3], `o Mínimo não ficou mais rápido: ${told}`);
     return [p, told];
   },
-  async inteira() {                                         // carregamento sob demanda e música até o fim
-    const p = await open('?auto');
+  async inteira() {                                         // carregamento sob demanda e música até o fim; sem a prévia, que baixa a música em que se para
+    const p = await open('?auto', { kept: { ...SEEN, sample: false } });
     await shot(p, 'menu');
     assert(!p.urls.some(u => /songs\/|charts\//.test(u)), 'baixou música antes da escolha');
     await begin(p, 'Frevo do Saci', 'Expert', 6, '1.5x');
@@ -548,7 +548,7 @@ const cases = {
   async libras() {                                          // a escolinha ensina as letras uma a uma, e a música só pede as que a pessoa sabe
     const p = await open('', { kept: { ...SEEN, diff: 0, handMode: 'libras' }, before: lens });
     await step(p, 'instrumento');
-    await p.click('#com-mao'); await p.click('text=Ligar a câmera');
+    await p.click('#com-mao'); await p.click('#mao >> text=Ligar a câmera');
     await p.waitForFunction(() => guitarrero.maos.live, null, { timeout: 60000 });
     const learn = async (l, times) => {
       for (let i = 0; i < times; i++) {
@@ -584,10 +584,10 @@ const cases = {
     const p = await open('', { kept: { ...SEEN, diff: 0 }, before: lens }), read = () => p.evaluate(() => { const c = guitarrero.maos.camera; return { ms: c.cost, fps: Math.round(c.rate), lag: Math.round([...c.ages].sort((a, b) => a - b)[c.ages.length >> 1]) }; });
     await step(p, 'instrumento'); await shot(p, 'mao-musicas');
     await p.evaluate(() => { hand.deny = true; });
-    await p.click('#com-mao'); await p.click('text=Ligar a câmera');
+    await p.click('#com-mao'); await p.click('#mao >> text=Ligar a câmera');
     await p.waitForFunction(() => /não foi liberada/.test(document.querySelector('.mao-recado').textContent)); await shot(p, 'mao-negada');
     await p.evaluate(() => { hand.deny = false; });
-    await p.click('text=Ligar a câmera');
+    await p.click('#mao >> text=Ligar a câmera');
     await p.waitForFunction(() => guitarrero.maos.live, null, { timeout: 60000 });
     for (const l of [0, 1, 2, 3, 4]) {                      // cada dedo acende a pista dele, e só ela
       await p.evaluate(l => hand.hold(l), l);
@@ -609,6 +609,21 @@ const cases = {
     await p.evaluate(() => { guitarrero.maos.fix = 0; hand.want = () => null; });      // o que sobra é desta câmera de mentira; a partida mede sem ele
     await p.locator('#mao').getByRole('button', { name: 'Pronto' }).click();
     assert.strictEqual(await p.textContent('#com-mao small'), 'Pinça'); assert.strictEqual(await p.getAttribute('#com-mao', 'aria-pressed'), 'true');
+    // Os perfis da câmera (#242): a velocidade medida ali, o fps que vale na hora, e fechar volta às Opções
+    await leaveSongs(p); await p.click('#itens .abrir-opcoes'); await subject(p, 'controle'); await p.click('.abrir-olhar');
+    const eyes = p.locator('#olhar'), pick = (g, n) => eyes.getByRole('group', { name: g }).getByRole('button', { name: n, exact: true }).click();
+    await shot(p, 'olhar-desligada'); await eyes.getByRole('button', { name: 'Ligar a câmera' }).click();
+    await p.waitForFunction(() => /Leitura: \d+ por segundo/.test(document.querySelector('#olhar [role=status]').textContent), null, { timeout: 60000 }); await shot(p, 'olhar');
+    await pick('Fps da câmera', '10'); await p.waitForFunction(() => { const c = guitarrero.maos.camera; return c.rate > 7 && c.rate < 11.5; }, null, { timeout: 9000 }).catch(async () => { throw new Error(`a 10 por segundo, leu ${await p.evaluate(() => guitarrero.maos.camera.rate)}`); });
+    for (const [w, h, n] of [[844, 390, 'deitado'], [390, 844, 'em-pe']]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await shot(p, `olhar-${n}`);
+      assert(await p.evaluate(() => { const d = document.querySelector('#olhar'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth + 1 && d.scrollHeight <= d.clientHeight + 1 && [...d.querySelectorAll('button')].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height >= 38); }), `perfis não cabem em ${w}x${h}`);
+    }
+    await p.setViewportSize({ width: 1280, height: 720 });
+    await pick('Fps da câmera', 'Auto'); await pick('Tamanho na tela', 'Grande');
+    await eyes.getByRole('button', { name: 'Fechar' }).click();
+    assert.deepStrictEqual(await p.evaluate(() => [document.querySelector('#opcoes').open, JSON.parse(localStorage.guitarrero).olhar, hand.live()]), [true, '0 0 0', 0], 'fechar volta às Opções e solta a câmera');
+    await p.click('#fechar-opcoes');
     await begin(p, 'Baião do Quintal', 'Fácil', 5);
     await p.evaluate(() => { hand.play(); window.off = []; const a = guitarrero.air, put = a.put.bind(a); a.put = (t, h) => { off.push([t - performance.now() + guitarrero.now(), h]); put(t, h); }; });
     await at(p, 12000); await shot(p, 'mao-partida');
@@ -617,6 +632,8 @@ const cases = {
     const late = s.notes.filter(n => n[0] < 25000).flatMap(([ms, m]) => { const d = s.off.filter(o => o[1] & m).map(o => o[0] - ms).sort((x, y) => Math.abs(x) - Math.abs(y))[0]; return Math.abs(d) < 200 ? [d] : []; }).sort((x, y) => x - y);
     const told = `leitor ${run.ms} ms, ${eye.fps} imagens por segundo no ajuste e ${run.fps} na partida; do gesto ao aviso ${eye.lag} e ${run.lag} ms, espera de ${s.lag} ms; toque de ${Math.round(late[0])} a ${Math.round(late.at(-1))} ms da nota, meio ${Math.round(late[late.length >> 1])}; ${s.hits} acertos e ${s.misses} erros`;
     assert(s.hits >= 8 && s.hits > s.misses * 3, told);
+    await p.evaluate(() => { guitarrero.maos.camera.ages.fill(300); });      // a leitura fica lenta no meio: a espera acompanha
+    await p.waitForFunction(() => guitarrero.air.want > 300, null, { timeout: 3000 });
     await p.evaluate(() => hand.drop());                    // a câmera some no meio: pausa e diz por quê
     await p.waitForFunction(() => guitarrero.screen === 'pausa' && /câmera/.test(document.querySelector('#pausa-frase').textContent));
     await p.click('#voltar');
@@ -774,6 +791,84 @@ const cases = {
     await q.click('#abrir-musicas');
     for (const [tab, name] of [['quintal', 'Coco do Lobisomem'], ['outra', 'Caju']]) { await q.click(`#op-aba [data-v=${tab}]`); await q.click('#letras [data-v=C]'); assert.strictEqual(await chosen(), name); await q.click('#letras [data-v=B]'); }
     return [p, 'música e artista sem acento, letras que pulam, teclado e voltar, em cinco telas'];
+  },
+  async 'prévia'() {                                        // a música escolhida toca no menu (#184): uma de cada vez, com a barra, a letra e o acorde no ponto
+    const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, kept: { ...SEEN, lanes: 4 } });
+    // Conta quantos tocadores do navegador soam a cada instante, sem depender do que o jogo diz de si
+    await p.evaluate(() => { const all = window.players = [], made = window.Audio; window.most = 0; window.Audio = function () { const a = new made(); all.push(a); return a; }; setInterval(() => { most = Math.max(most, all.filter(a => !a.paused).length); }, 20); });
+    await p.evaluate(() => { window.tema = new Set(); const go = AudioBufferSourceNode.prototype.start, end = AudioBufferSourceNode.prototype.stop; AudioBufferSourceNode.prototype.start = function (...a) { if (this.loop && this.buffer.duration > 60) tema.add(this); return go.apply(this, a); }; AudioBufferSourceNode.prototype.stop = function (...a) { tema.delete(this); return end.apply(this, a); }; });
+    const theme = n => p.waitForFunction(n => tema.size === n, n, { timeout: 15000 });      // a música do menu: toca ou não
+    const now = () => p.evaluate(() => ({ on: guitarrero.peeking(), id: guitarrero.previa.id, at: guitarrero.previa.pos(), made: players.length, most })), heard = () => p.waitForFunction(() => guitarrero.previa.pos() > 200 && guitarrero.peeking(), null, { timeout: 15000 });
+    const row = await p.evaluate(async () => (await (await fetch('data/catalog.json')).json()).songs.map(s => s.id));
+    await step(p, 'capas'); await p.focus('#lista [aria-current=true]');
+    for (let i = 0; i < 3; i++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(120); }
+    await heard(); let s = await now(); assert.deepStrictEqual([s.id, s.made, s.most], [row[3], 1, 1], 'rolar a lista só toca a última');
+    // Três trocas com cada uma já abrindo ou tocando: a de antes se cala na hora
+    await step(p, 'perfil');
+    for (const [b, id] of [['#previa-depois', row[4]], ['#previa-depois', row[0]], ['#previa-depois', row[1]]]) { await p.click(b); assert.equal((await now()).on, false, 'trocar cala na hora'); await p.waitForFunction(id => guitarrero.previa.id === id && guitarrero.previa.state >= 2, id); }
+    await heard(); s = await now(); assert.deepStrictEqual([s.id, s.most], [row[1], 1]);
+    // A barra leva a letra e o acorde ao ponto certo
+    const chart = await p.evaluate(async id => (await (await fetch(`data/charts/${id}.json`)).json()), row[1]), lead = 2000, line = chart.lyrics[4], t = (line[0] + line[1]) / 2 - lead, box = await p.locator('#previa-barra').boundingBox(), long = await p.evaluate(() => guitarrero.previa.length);
+    await theme(0); await p.click('#previa-toca'); assert.equal((await now()).on, false); await theme(1);       // a prévia cala a música do menu, que volta com a pausa
+    await p.mouse.click(box.x + 7.5 + (box.width - 15) * t / long, box.y + box.height / 2);
+    s = await now(); assert(Math.abs(s.at - t) < long * 0.02, `barra em ${s.at}, e não em ${t}`);
+    await p.waitForFunction(() => document.querySelector('#previa-letra .agora'));
+    const said = await p.evaluate(() => [...document.querySelectorAll('#previa-letra > *')].map(e => e.textContent)), chord = at => chart.chords.filter(c => c[0] <= at + lead).at(-1)[1];
+    assert.equal(said[0], chord(s.at)); assert(line[2].startsWith(said[1]) && said[1], `letra errada: ${said}`);
+    assert.equal(await p.textContent('#previa-tempo span'), `${Math.floor(s.at / 60000)}:${String(Math.floor(s.at / 1000) % 60).padStart(2, '0')}`);
+    await p.click('#previa-toca'); await p.waitForFunction(t => guitarrero.previa.pos() > t + 300 && guitarrero.peeking(), s.at); await theme(0);
+    // O aparelho toma o gesto no meio do arrasto: a barra volta a seguir a música
+    await p.evaluate(() => { const b = document.querySelector('#previa-barra'); b.value = 0; b.dispatchEvent(new Event('input')); b.dispatchEvent(new Event('touchcancel')); });
+    await p.waitForFunction(() => Math.abs(document.querySelector('#previa-barra').value - guitarrero.previa.pos()) < 1000, null, { timeout: 3000 });
+    await p.focus('#previa-barra'); await p.keyboard.press('ArrowRight'); assert((await now()).at > s.at + 5000, 'a seta avança 5 s'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowLeft');
+    // Os ajustes não a param; outra tela e a partida, sim. Música sem letra mostra só o acorde
+    await p.click('#abrir-ajustes'); await p.waitForTimeout(150); assert((await now()).on); await p.click('#ajustes-pronto');
+    await p.screenshot({ path: `${OUT}/previa-perfil.png` });
+    await p.click('#previa-depois'); await heard(); assert(!await p.isVisible('#previa-letra .agora'), 'frevo não tem letra'); await p.waitForFunction(() => document.querySelector('#previa-letra b').textContent);
+    await p.click('#previa-antes'); await heard();
+    for (const [w, h] of [[640, 360], [800, 360], [915, 412], [1280, 720], [390, 844], [412, 732], [360, 640]]) for (const to of ['perfil', 'instrumento']) {
+      await p.setViewportSize({ width: w, height: h }); await step(p, to); await p.waitForTimeout(150);
+      const bad = await p.evaluate(() => { const box = document.querySelector('#perfil').getBoundingClientRect(), foot = document.querySelector('#menu > footer').getBoundingClientRect(); return [...document.querySelectorAll('#previa button, #previa-barra, #perfil .botoes button')].filter(b => b.getClientRects().length).flatMap(b => { const r = b.getBoundingClientRect(); return r.left < box.left || r.right > box.right + 1 || r.bottom > Math.min(box.top + document.querySelector('#perfil').clientTop + document.querySelector('#perfil').clientHeight, foot.top) + 1 || b.matches('#previa button') && r.width < 47 ? [`${b.id} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`] : []; }); });
+      await p.screenshot({ path: `${OUT}/previa-${to}-${w}x${h}.png` });
+      assert.deepStrictEqual(bad, [], `${to} em ${w}x${h}`);
+    }
+    await p.setViewportSize({ width: 800, height: 360 });
+    await p.click('#tocar'); await p.waitForFunction(() => guitarrero.screen !== 'musicas'); assert.equal((await now()).on, false, 'a partida cala a prévia');
+    await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }); assert.equal((await now()).most, 1);
+    // Desligada em Opções, só toca no botão
+    const q = await open('', { kept: { ...SEEN, sample: false } }); await step(q, 'perfil'); await q.waitForTimeout(1800); assert.equal(await q.evaluate(() => guitarrero.peeking()), false);
+    await q.click('#previa-toca'); await q.waitForFunction(() => guitarrero.peeking()); await q.click('#voltar-menu'); await q.click('#voltar-menu'); await q.waitForFunction(() => guitarrero.screen === 'menu'); assert.equal(await q.evaluate(() => guitarrero.peeking()), false, 'no Início ela para');
+    return [p, 'só a última música toca, a barra leva letra e acorde, e a partida a cala; cabe em sete telas'];
+  },
+  async 'letra e cifra'() {                                 // a folha por cima da capa (#184): fechada de início, inteira, rola, segue a música e vale com a prévia desligada
+    const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, kept: { ...SEEN, lanes: 4, sample: false, lyrics: false } });
+    const shut = () => p.locator('#folha').isHidden(), tab = n => p.click(`#capa-abas button:nth-child(${n})`), text = () => p.evaluate(() => [...document.querySelectorAll('#folha [data-ms]')].map(r => [...r.children].map(e => [e.querySelector('b')?.textContent ?? '', e.lastChild.nodeName === '#text' ? e.lastChild.data : ''])));
+    await step(p, 'capas'); await song(p, /Coco do Lobisomem/); assert(await shut(), 'começa fechada'); await shot(p, 'letra-fechada');
+    const id = await p.evaluate(async () => (await (await fetch('data/catalog.json')).json()).songs.find(s => s.title === 'Coco do Lobisomem').id), chart = await p.evaluate(async id => (await (await fetch(`data/charts/${id}.json`)).json()), id);
+    await tab(2); await p.waitForSelector('#folha [data-ms]'); assert.equal(await p.evaluate(() => guitarrero.peeking()), false, 'abrir a folha não toca nada');
+    const rows = await text(), chords = chart.chords.map(c => c[1]).filter((c, i, l) => c !== l[i - 1]);
+    assert.deepStrictEqual(rows.map(r => r.map(x => x[1]).filter(Boolean).join(' ')).filter(Boolean).join(' '), chart.lyrics.map(l => l[2]).join(' '), 'a letra inteira'); assert.deepStrictEqual(rows.flat().map(x => x[0]).filter(Boolean), chords, 'a cifra inteira, na ordem');
+    // Rola até o fim com o dedo; e, tocando, acompanha a música até a pessoa rolar
+    const ends = await p.evaluate(() => { const f = document.querySelector('#folha'); f.scrollTop = 1e6; const r = f.lastElementChild.getBoundingClientRect(), b = f.getBoundingClientRect(); return [f.scrollHeight > f.clientHeight * 1.5, r.bottom <= b.bottom + 1, f.scrollWidth <= f.clientWidth]; });
+    assert.deepStrictEqual(ends, [true, true, true]);
+    await tab(1); assert(await shut()); await tab(2); await p.waitForSelector('#folha [data-ms]'); await p.click('#previa-toca'); await p.waitForFunction(() => guitarrero.peeking());
+    const line = chart.lyrics.at(-2); await p.evaluate(ms => guitarrero.previa.seek(ms), line[0] - 2000 + 100);
+    await p.waitForFunction(t => document.querySelector('#folha .agora')?.dataset.ms === t, String(line[0]));
+    await p.waitForFunction(() => { const r = document.querySelector('#folha .agora').getBoundingClientRect(), b = document.querySelector('#folha').getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }); await shot(p, 'letra-aberta');
+    await p.evaluate(async () => { const f = document.querySelector('#folha'); for (let was = -1; was !== f.scrollTop;) { was = f.scrollTop; await new Promise(ok => setTimeout(ok, 150)); } });      // parou de rolar
+    await p.evaluate(() => { const f = document.querySelector('#folha'); f.dispatchEvent(new PointerEvent('pointerdown')); f.scrollTop = 0; guitarrero.previa.seek(0); }); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => document.querySelector('#folha').scrollTop), 0, 'depois de rolar, não puxa de volta');
+    // Teclado e controle rolam e saem na ponta; a música seguinte troca a letra; e o perfil abre fechado de novo
+    await p.focus('#folha'); await p.keyboard.press('ArrowDown'); assert.equal(await p.evaluate(() => document.querySelector('#folha').scrollTop > 40 && document.activeElement.id), 'folha');
+    for (let i = 0; i < 40; i++) await p.keyboard.press('ArrowDown'); assert.notEqual(await p.evaluate(() => document.activeElement.id), 'folha', 'na ponta, sai');
+    await p.click('#previa-depois'); await p.waitForFunction(old => { const r = document.querySelector('#folha [data-ms]'); return r && r.parentNode.textContent !== old; }, await p.textContent('#folha')); assert(!await shut(), 'trocar de música não fecha');
+    await p.click('#voltar-menu'); await song(p, /Frevo do Saci/); assert(await shut()); await tab(2); await p.waitForSelector('#folha .so-cifra'); assert.match(await p.textContent('#folha'), /Sem letra/);
+    await song(p, /Coco do Lobisomem/);
+    for (const [w, h] of [[640, 360], [800, 360], [915, 412], [1280, 720], [390, 844], [412, 732], [360, 640]]) {
+      await p.setViewportSize({ width: w, height: h }); await tab(2); await p.waitForSelector('#folha [data-ms]'); await p.waitForTimeout(150);
+      const bad = await p.evaluate(() => { const box = e => e.getBoundingClientRect(), all = ['#folha', '#capa-abas', '#perfil', '#menu > footer', '#rumo'].map(s => [s, box(document.querySelector(s))]), out = []; for (const [n, r] of all.slice(0, 2)) if (r.left < 0 || r.top < 0 || r.right > innerWidth + 1) out.push(`${n} fora da tela`); for (const [n, r] of all.slice(0, 2)) for (const [m, q] of all.slice(1)) if (n !== m && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) out.push(`${n} em cima de ${m}`); if (box(document.querySelector('#folha')).height < 64) out.push('folha baixa demais'); for (const b of document.querySelectorAll('#capa-abas button')) if (box(b).height < 47.5 || b.scrollWidth > b.clientWidth + 1) out.push(b.textContent); const f = document.querySelector('#folha'); if (f.scrollWidth > f.clientWidth) out.push('rola de lado'); const last = [...document.querySelectorAll('#perfil .botoes button')].filter(b => b.offsetParent).at(-1); if (box(last).bottom > box(document.querySelector('#menu > footer')).top + 1) out.push('botões embaixo do pé'); return out; });
+      await p.screenshot({ path: `${OUT}/letra-${w}x${h}.png` }); assert.deepStrictEqual(bad, [], `${w}x${h}`); await tab(1);
+    }
+    return [p, `${rows.length} linhas, ${chords.length} acordes; fechada de início, segue a música até a pessoa rolar; cabe em sete telas`];
   },
   async 'minhas músicas'() {                                // a tela nova (#192): todas, por artista, o artista, as letras, a busca, setas, voltar, e nada pequeno ou fora em cinco telas
     const p = await open('', { viewport: { width: 921, height: 411 }, hasTouch: true, isMobile: true, kept: { ...SEEN, up: true } }), list = () => p.$$eval('#estudio-lista b', l => l.map(b => b.textContent)), look = () => p.getAttribute('#estudio', 'data-vista'), enter = () => p.click('#abrir-estudio');
@@ -2020,7 +2115,7 @@ const cases = {
     assert.match(await q.textContent('.folheto'), /Do seu jeito/); await shot(q, 'intro-dica');
     await q.tap('.folheto button'); await q.tap('#fechar-opcoes'); await q.tap('.abrir-opcoes');
     assert.strictEqual(await q.locator('.folheto').count(), 0, 'cada dica, uma vez');
-    await subject(q, 'controle'); await q.tap('#rever'); assert.strictEqual(await q.evaluate(() => guitarrero.intro.page), 'ola');
+    await subject(q, 'jogo'); await q.tap('#rever'); assert.strictEqual(await q.evaluate(() => guitarrero.intro.page), 'ola');
     await q.tap('text=Vamos tocar'); await q.tap('text=Pular treino'); await q.tap('text=Tocar a da casa');
     await q.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
     assert.strictEqual(await q.evaluate(() => guitarrero.play.diff), 1);
@@ -2046,7 +2141,7 @@ const cases = {
     await p.waitForFunction(() => guitarrero.intro.lesson?.at === 2, null, { timeout: 40000 }); await shot(p, 'intro-treino-em-pe');
     await p.waitForFunction(() => guitarrero.intro.page === 'musica', null, { timeout: 40000 }); await shot(p, 'intro-musica-em-pe');
     await p.evaluate(() => { window.halt = true; guitarrero.intro.skip(); });
-    await p.tap('.abrir-opcoes'); await p.tap('.folheto button'); await subject(p, 'controle'); await p.tap('#rever'); await p.tap('text=Vamos tocar');
+    await p.tap('.abrir-opcoes'); await p.tap('.folheto button'); await subject(p, 'jogo'); await p.tap('#rever'); await p.tap('text=Vamos tocar');
     await p.evaluate(() => { pad.buttons[6].pressed = true; });
     await p.waitForFunction(() => guitarrero.intro.lesson.mode === 'pad');
     assert.strictEqual(await p.locator('.licao li').count(), 2, 'no controle não há nota de arrastar'); assert.match(await p.textContent('.ordem'), /Aperte a cor/);

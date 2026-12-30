@@ -70,6 +70,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             art.amps = BitmapFactory.decodeStream(asset("amps.webp"), null, o);
             art.moons = BitmapFactory.decodeStream(asset("luas.webp"), null, o);
             art.drums = BitmapFactory.decodeStream(asset("bateria.webp"), null, o);
+            art.mold = BitmapFactory.decodeStream(asset("moldura.webp"), null, o);
             art.pictures = BitmapFactory.decodeStream(asset("opcoes.webp"), null, o);
             art.names = new Names(Library.text(asset("nomes.json")));
             Yard.load(bytes(asset("cena.bin")), where);
@@ -294,7 +295,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (spare > 0) SystemClock.sleep(spare);
             n++;
             if (t - mark >= 5000) {
-                Log.i(TAG, "FPS " + n * 1000 / (t - mark) + " cpu " + busy / n / 1000 + " us cena " + (int) (game.yardCost() * 1000) + " us drift " + (int) sound.clock.worst + " ms fora " + sound.clock.longest + " ms" + (sound.clock.longest > 200 ? " (" + sound.clock.trace.trim() + ")" : "") + " leve " + (gl == null ? "sem placa" : level) + " " + game.screen);
+                Log.i(TAG, "FPS " + n * 1000 / (t - mark) + " cpu " + busy / n / 1000 + " us cena " + (int) (game.yardCost() * 1000) + " us drift " + (int) sound.clock.worst + " ms fora " + sound.clock.longest + " ms" + (sound.clock.longest > 200 ? " (" + sound.clock.trace.trim() + ")" : "") + " leve " + (gl == null ? "sem placa" : level) + " " + game.screen + game.hand.pace());
                 mark = t; n = 0; busy = 0;
                 if (gl == null && tries < TRIES) again();
             }
@@ -625,6 +626,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private volatile WebHand page;
     @Override public Hand.Wire hand(Hand h) { return page = new WebHand(this, both, h); }
     boolean up() { return seenH > seenW; }
+    @Override public Eyes.Lens lens() { return camera() ? new DeviceEye(this) : null; }
+    @Override public void ease() { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY); }       // logo abaixo do desenho: quem espera a mão é a música
+    /** Quantos quartos de volta a tela está girada. */
+    int tilted() { return getWindowManager().getDefaultDisplay().getRotation(); }
+    @Override public byte[] palms(Hand.Load l) throws IOException {
+        org.json.JSONObject o;
+        try { o = new org.json.JSONObject(Library.text(asset("mao/arquivos.json"))).getJSONObject("mao.net"); } catch (org.json.JSONException e) { throw new IOException(e); }
+        File dir = new File(getNoBackupFilesDir(), "mao");
+        int size = o.optInt("size");
+        String sum = o.optString("sha");
+        boolean far = !Nets.kept(dir, "mao/mao.net", size, sum);
+        byte[] b = new byte[size];
+        try (InputStream in = Nets.open(dir, "mao/mao.net", size, sum)) { for (int at = 0, n; at < size; at += n) { if ((n = in.read(b, at, Math.min(65536, size - at))) < 0) throw new IOException("veio pela metade"); l.at((at + n) / (double) size, far); } }
+        return b;
+    }
     /** Um pedaço da tela virtual, em pixels da tela. */
     int[] pixels(float x, float y, float w, float h) { return new int[] {Math.round(x * touchScale + padX), Math.round(y * touchScale + padY), Math.round(w * touchScale), Math.round(h * touchScale)}; }
 

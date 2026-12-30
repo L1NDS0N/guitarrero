@@ -2,16 +2,16 @@
 // O que liga e desliga está em OPTIONS, na main.js; ajuste novo que não estiver num assunto daqui aparece em Tela.
 
 export const SUBJECTS = [                                   // na ordem da tela; assunto sem nada para mostrar some
-  ['jogo', 'Jogo', ['split', 'slide', 'tie', 'moon', 'arrow', 'pins']],
+  ['jogo', 'Jogo', ['split', 'slide', 'tie', 'moon', 'arrow', 'pins', 'sample', 'rever']],
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'up']],
   ['som', 'Som', ['theme', 'cry', 'buzz', 'hum', 'wide', 'tuner', 'pedals']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
-  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'gest', 'shake', 'lean', 'hand', 'skins', 'rever']],
+  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'gest', 'shake', 'lean', 'hand', 'eye', 'skins']],
   ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'silent', 'cloud', 'space', 'bells', 'rom', 'about']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
   ['arrow', 'Notas com seta', 'Algumas notas pedem para arrastar o dedo para onde a seta aponta. Escolha em quais dificuldades.'],
-  ['rever', 'Ver a apresentação de novo', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
+  ['rever', 'Rever a apresentação', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
   ['place', 'Cenário', 'O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões.'],
   ['theme', 'Música do menu', 'A viola e o violão que tocam no menu. Na partida eles se calam.'],
   ['cam', 'Câmera do quintal', 'Automática chega perto nos solos e antes do refrão. Com Menos movimento, fica parada.'],
@@ -24,6 +24,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['lean', 'Inclinar ondula a nota', 'O quanto o celular inclina até a nota longa ondular. Solta: um tantinho já basta. Firme: bastante.'],
   ['rival', 'Tela da outra pessoa', 'A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma.'],
   ['hand', 'Tocar com gestos', 'Na frente da câmera, sem encostar na tela: com a pinça dos dedos ou com letras de Libras.'],
+  ['eye', 'Câmera dos gestos', 'Fps, resolução e tamanho da câmera, e a velocidade da leitura medida neste aparelho.'],
   ['graficos', 'Gráficos', 'O quanto o jogo capricha no desenho. Mais leve, ele corre melhor em celular fraco.'],
   ['cloud', 'Guardar meu progresso', 'Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha.'],
   ['bells', 'Avisos', 'O que o jogo avisa com ele fechado, e a que horas. No máximo um por dia.'],
@@ -38,11 +39,11 @@ export const PICTURES = ['split', 'arrow', 'rever', 'bar', 'lyrics', 'chords', '
 
 const $ = s => document.querySelector(s);
 const PHONE = ['pads', 'bells', 'about'];
-const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', skins: 'abrir-botoes', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', cam: 'op-camera', graficos: 'graficos', arrow: 'op-setas', theme: 'op-tema', botoes: 'abrir-arranjo' }, SPIN = ['arrow', 'theme', 'shake', 'lean', 'rival', 'place', 'cam', 'graficos'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', skins: 'abrir-botoes', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', cam: 'op-camera', graficos: 'graficos', arrow: 'op-setas', theme: 'op-tema', botoes: 'abrir-arranjo' }, SPIN = ['arrow', 'theme', 'shake', 'lean', 'rival', 'place', 'cam', 'graficos'], CLASS = { hand: 'abrir-mao', eye: 'abrir-olhar', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
 /** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?, como se lê em voz alta] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {
-  const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'nuvem', 'limpeza', 'afinar', 'rom', 'pedaleira', 'botoes'].map(id => $(`#${id}`));
+  const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'olhar', 'nuvem', 'limpeza', 'afinar', 'rom', 'pedaleira', 'botoes'].map(id => $(`#${id}`));
   const node = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   const known = SUBJECTS.flatMap(s => s[2]), items = new Map([...home.options, ...OTHERS].map(o => [o[0], o])), flips = new Set(home.options.map(o => o[0]));
   const chosen = {}, rows = new Map(), tabs = new Map();

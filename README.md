@@ -119,6 +119,8 @@ Encoste o polegar num dedo. Do meio da esteira para fora, o indicador, o médio 
 Quem abre as duas mãos no alto da imagem solta o Star Power. **Acertar o tempo** mede o atraso da câmera em doze batidas. O recorde é separado. As mãos são lidas ao mesmo tempo, no próprio aparelho, com as redes do
 [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Google, Apache 2.0), baixadas na primeira vez (4 MB, e mais 5,5 MB em Libras): a imagem não é gravada nem enviada. No canto da imagem aparece quantas vezes por segundo o seu aparelho lê cada mão.
 
+Se a leitura ficar lenta, **Opções > Controle > Câmera dos gestos** tem perfis de fps (Auto, 10, 15, 20, 30, 45 e 60), de resolução e de tamanho na tela, e mostra ali mesmo a velocidade no seu aparelho. O fps é um limite: escolher 60 não faz o aparelho ler 60 vezes. No Auto, o jogo lê o quanto o aparelho aguenta sem pesar na música.
+
 Na aba **Libras**, seis letras do alfabeto manual (V, E, A, U, L e O) são as seis cores. A escolinha ensina uma de cada vez, e a música só pede as que a pessoa já sabe. Quem usa Libras revisou os sinais. Fontes e limites em [docs/libras.md](docs/libras.md).
 
 ### Afinar a voz
@@ -255,7 +257,7 @@ título, o artista e a duração. A letra de Na Gruta do Rei da Montanha é do p
 ### A primeira vez
 
 Quem abre o jogo pela primeira vez, na web ou no Android, é recebido por quem canta: um treino curto (apertar, segurar e arrastar; no teclado e no controle, só os dois primeiros), o convite para pôr a própria música e a primeira partida, no Médio, com 4 trilhas.
-O treino repete cada passo até sair, e ninguém perde. Dá para pular em qualquer tela; em **Opções** há "Ver a apresentação de novo". Enquanto o jogo converte a música, pular não a interrompe: um aviso no menu diz quando ficou pronta.
+O treino repete cada passo até sair, e ninguém perde. Dá para pular em qualquer tela; em **Opções** há "Rever a apresentação". Enquanto o jogo converte a música, pular não a interrompe: um aviso no menu diz quando ficou pronta.
 
 **Treino dos gestos** (no menu e na pausa): uma lição curta para cada recurso, na ordem que a pessoa quiser: bater sem soltar (hammer-on), soltar sem bater (pull-off), escorregar (slide), setinhas (bend), meia-lua, lua inteira, luas duplas, fogo azul (star power), ondular a nota (whammy), tocar nos pinos e tela em pé; a pinça e o alfabeto de Libras abrem a tela da câmera, que já ensina. Cada lição mostra devagar, com um polegar desenhado; depois a pessoa tenta sem pressa, com a esteira esperando por ela; por fim, no tempo. Quando não sai, uma frase diz por quê ("Soltou cedo"). Não tem ponto, e ninguém perde. No fim dá para ligar ou desligar o gesto nas partidas. Quem erra o mesmo gesto três vezes numa partida recebe, no resultado, um convite para a lição dele, uma vez por gesto.
 

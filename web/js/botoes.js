@@ -63,9 +63,11 @@ export class Botoes {
   async dress() {
     const turn = ++this.#turn, worn = of.worn(this.#o, this.#T, this.#home.got());
     this.#stuck = false;
+    const named = l => [`GEM${l}`, `PAD${l}`, `WAVE${l}`, `GEM_SP${l}`, '', `WAVE_SP${l}`];
+    for (let l = 0; l < of.LANES; l++) if (!worn[l]) named(l).forEach(n => skins.delete(n));       // o botão do jogo volta já, sem esperar a pintura dos outros
     for (let l = 0; l < of.LANES; l++) {
-      const names = [`GEM${l}`, `PAD${l}`, `WAVE${l}`, `GEM_SP${l}`, '', `WAVE_SP${l}`], u = worn[l];
-      if (!u) { names.forEach(n => skins.delete(n)); continue; }
+      const names = named(l), u = worn[l];
+      if (!u) continue;
       try {
         const art = await this.#button(l, ...u);
         if (turn !== this.#turn) return;

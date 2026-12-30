@@ -265,6 +265,7 @@ final class Game implements Rules.Events {
         try { story = new CausoScreen(this, a, new JSONObject(Library.text(lib.files.asset("causo.json"))), new JSONObject(Library.text(lib.files.asset("causo-bonecos.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         lobby = new Lobby(this, a); tips = new Tips(this, a, texts);
         if (host.load("intro", "").isEmpty()) { if (plays()) seen(); else intro.start(); }
+        if (screen == Screen.MENU) snd.ambience(true);      // abrir o jogo já é estar no menu
         File vault = host.vault();
         if (vault != null && wan != null && Cloud.safe(server)) cloudScreen = new CloudScreen(this, a, cloud = new Cloud(host, server, vault, progress()));
     }

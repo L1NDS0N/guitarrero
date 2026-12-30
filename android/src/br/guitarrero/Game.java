@@ -75,6 +75,7 @@ final class Game implements Rules.Events {
     final Entrance enter;
     private long endAt, endedAt;                            // a cortina fechando no fim, e quando ela fechou
     private double endNow;
+    private boolean sampleOn;                               // a prévia começa sozinha (#184)
     private Gesto.Watch gestos;                             // quem percebe os gestos que valeram, para o som deles
     private boolean calm, wide, cry, gestures;                        // cry: gritos no erro; menos movimento; a música se abre no fogo azul
     int cam = 1;                                            // a câmera do quintal: Lens.CAMS
@@ -163,7 +164,7 @@ final class Game implements Rules.Events {
     private float dragX, dragY;
     private boolean dragged;
 
-    static final class Button { float x, y, w, h; Runnable go; String text; }
+    static final class Button { float x, y, w, h; Runnable go; String text, kind; }      // kind: o som dele (Clicks), se não for o de entrar
     final List<Button> buttons = new ArrayList<>();
     /** Lugar de cada botão da tela de agora, para o teste conferir que cabem nela. */
     List<float[]> places() { List<float[]> l = new ArrayList<>(); for (Button b : buttons) l.add(new float[] {b.x, b.y, b.w, b.h}); return l; }
@@ -292,6 +293,7 @@ final class Game implements Rules.Events {
         view = num("rival", Rival.COMPACT, Rival.OFF);
         yard.place = num("place", 0, Yard.PLACES.length - 1);
         snd.theme(theme = num("theme", 2, LOUD.length - 1));
+        clicks.level = num("clicks", 2, Clicks.LEVELS.length - 1);
         cam = num("cam", 1, Lens.CAMS.length - 1);
         kitOn = num("kit", 1, 1) > 0;
     }
@@ -524,7 +526,7 @@ final class Game implements Rules.Events {
         if (screen == Screen.EDITOR && editor.touch(id, x, y, kind)) { usePad = false; focus = 0; return; }
         if (screen == Screen.ARRANGE && arrange.touch(id, x, y, kind)) { usePad = false; focus = -1; return; }
         if (kind != 1) finger = null;
-        if (kind == 3) { fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
+        if (kind == 3) { steps.let(); fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
         usePad = sticky = false;
         focus = -1;
         if (kind == 0 && screen == Screen.PLAY && match && papos.touch(x, y)) return;       // a lista de frases, aberta, fica por cima de tudo
@@ -578,16 +580,17 @@ final class Game implements Rules.Events {
         x /= zoom; y = y / zoom - lift;
         if (screen == Screen.PEDALS && rack.touch(id, x, y, kind)) return;
         if (screen == Screen.DECOR && decor.touch(id, x, y, kind)) return;
-        if (kind == 0) { finger = new float[] {x, y}; dragX = x; dragY = y; dragged = false; fingers.put(id, new float[] {0}); if (screen == Screen.SONGS) steps.press(y); }
+        if (kind == 0) { finger = new float[] {x, y}; dragX = x; dragY = y; dragged = false; fingers.put(id, new float[] {0}); if (screen == Screen.SONGS) steps.press(x, y); }
         else if (!fingers.containsKey(id)) return;
         else if (kind == 1) {
+            if (screen == Screen.SONGS && steps.pull(x)) return;
             if (Math.abs(y - dragY) > 8 || screen == Screen.SONGS && Math.abs(x - dragX) > 8) { dragged = true; finger = null; }
             if (dragged && screen == Screen.STUDIO && shelf.plain()) { shelf.drag(y - dragY); dragY = y; }
             if (dragged && screen == Screen.PALS) { pals.log.scroll += y - dragY; dragY = y; }
             if (dragged && screen == Screen.PAPO) { papos.drag(y - dragY); dragY = y; }
             if (dragged && screen == Screen.SONGS) { steps.drag(x - dragX, y - dragY); dragX = x; dragY = y; }
             if (dragged && screen == Screen.CAMPAIGN) { campanha.drag(y - dragY); dragY = y; }
-        } else { fingers.remove(id); if (screen == Screen.SONGS) steps.drop(); if (!dragged) taps.add(new float[] {x, y}); }
+        } else { fingers.remove(id); if (screen == Screen.SONGS && steps.drop()) return; if (!dragged) taps.add(new float[] {x, y}); }
     }
 
     private static float[] second(java.util.ArrayDeque<float[]> way) {
@@ -747,6 +750,7 @@ final class Game implements Rules.Events {
         if (voice) canto.listen(auto);
         rack.use(s.part.isEmpty() ? "guitarra" : s.part);                                         // uma conquista de agora há pouco pode ter trazido um pedal
         snd.ambience(false);
+        previa.turn(null, 0, 0, false);                      // nunca duas músicas ao mesmo tempo
         Thread t = new Thread(() -> {
             try {
                 Library.Chart c = lib.chart(s);
@@ -765,6 +769,54 @@ final class Game implements Rules.Events {
     }
 
     Rules.Note[] pending;
+
+    /* A prévia da música escolhida (#184): Preview diz quando; Sound toca; daqui saem o arquivo, os acordes e a letra. */
+    static final class Sample { int of, skip, lead; Chords chords = Chords.NONE; volatile List<Lyrics.Line> lyrics = new ArrayList<>(); }
+    private volatile Sample sample;
+    final Preview previa = new Preview(new Preview.Out() {
+        @Override public void open(String id, int n) {
+            final Library.Song s = song;
+            Thread w = new Thread(() -> {
+                try {
+                    if (s == null || !s.id.equals(id)) throw new IOException("mudou");
+                    Library.Chart c = lib.chart(s);
+                    snd.peekOpen(n, s.bundled, lib.audio(s, v -> n == previa.turnOf));
+                    Sample h = new Sample();
+                    h.of = n; h.lead = s.lead; h.skip = s.lead - s.silence; h.chords = c.chords;
+                    synchronized (previa) {                 // entre abrir e tocar a pessoa pode ter saído
+                        if (n == previa.turnOf) sample = h;
+                        if (!previa.opened(n, true)) { snd.peekClose(n); return; }
+                    }
+                    h.lyrics = c.lyrics != null ? c.lyrics : lyricsOn ? Lyrics.online(s, lib.files.cache(), s.lead) : h.lyrics;
+                } catch (Exception e) { if (previa.opened(n, false)) host.log("PREVIA não abriu: " + e); }
+            }, "previa");
+            w.setDaemon(true);
+            w.start();
+        }
+        private int skip() { Sample h = sample; return h == null ? 0 : h.skip; }
+        @Override public void start(int ms) { snd.peekAt(ms + skip()); }
+        @Override public void pause() { snd.peekPause(); }
+        @Override public void close() { snd.peekClose(0); }
+        @Override public int pos() { return snd.peekPos() - skip(); }
+        @Override public void night(boolean on) { snd.hushNight(!on); }
+    });
+    /** A letra e os acordes de uma música, para ler inteiros, tenha a prévia tocado ou não. Quem abre a folha pediu a letra: vale também com ela desligada na partida. */
+    Sample words(Library.Song s) throws Exception {
+        if (far(s)) throw new IOException("ainda não baixada");
+        Library.Chart c = lib.chart(s);
+        Sample h = new Sample();
+        h.lead = s.lead; h.chords = c.chords; h.lyrics = c.lyrics != null ? c.lyrics : Lyrics.online(s, lib.files.cache(), s.lead);
+        return h;
+    }
+    Sample sample() { Sample h = sample; return h != null && h.of == previa.turnOf ? h : null; }
+    private void hearing(double t) {
+        if (screen == Screen.PLAY || screen == Screen.DRILL) clicks.take(t, true);      // tocando, nada: nem depois
+        Library.Song s = screen == Screen.SONGS && !parts.open() && steps.chosen() ? song : null;
+        if (s != null && far(s)) s = null;                  // a que ainda se baixa não toca antes
+        previa.turn(s == null ? null : s.id, s == null ? 0 : s.length - s.lead, t, sampleOn && room == null);
+        previa.step(t);
+    }
+    void hearing() { hearing(clock()); }
 
     /** Não segura a música: a letra entra quando chegar. */
     private void findLyrics() {
@@ -923,6 +975,7 @@ final class Game implements Rules.Events {
     private boolean set() { return match || attempt != null; }      // dificuldade e notas combinadas, sem pausa
     private long cupAt;                                     // quando o resultado de uma partida de torneio dá lugar à chave
     void pause() {
+        previa.away();
         if (cloud != null) cloud.flush();
         feel.stop();
         stands.away(); memes.away();
@@ -947,7 +1000,7 @@ final class Game implements Rules.Events {
     private void resume() {
         aim(true, () -> { clearInput(); enter.kind = Entrance.NONE; snd.start(pausedAt); screen = Screen.PLAY; });
     }
-    private void menu() { stands.leave(""); singing = tour = false; stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); home.leaving = false; screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
+    private void menu() { stands.leave(""); previa.turn(null, 0, 0, false); singing = tour = false; stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); home.leaving = false; screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
     /** De volta à escolha da música: quem largou a espera continua no passo em que estava; quem veio de uma partida, nas capas. */
     private void again() { if (trial != null) { endTrial("Teste parado."); return; } boolean back = tour; int step = screen == Screen.LOADING ? steps.at : Steps.COVERS; menu(); if (back) { campanha.open(); return; } songs(); steps.start(step); }
     /** Toca uma da campanha: o resultado, o Sair e o Voltar levam de volta a ela. */
@@ -1093,6 +1146,7 @@ final class Game implements Rules.Events {
     private boolean resumed;                                // a fila que o jogo deixou no meio já voltou a andar
     void frame(Canvas c, long t) {
         if (screen != Screen.SONGS) steps.field(false);
+        hearing(t);
         if (screen != Screen.STUDIO) shelf.field(false);
         frameT = t;
         a.c = c;
@@ -1345,19 +1399,40 @@ final class Game implements Rules.Events {
     private long now;                                       // hora do quadro, para o que se mexe no menu
 
     private int plugged;                                    // instrumentos MIDI ligados, vistos do menu
+    /* Os sons de navegação (#189): a tela não os conhece. Aqui se compara o que ela mostra com o quadro anterior, e Clicks escolhe um só. */
+    final Clicks clicks = new Clicks();
+    private int windows, asked, hadWindows, hadAsked;       // janelas com X e perguntas desenhadas neste quadro, e no anterior
+    private Screen heardIn = Screen.MENU;
+    private Library.Song resting;                           // a música em que a fileira estava
+    /** Esta tela é uma pergunta. Chame a cada quadro. */
+    void asking() { asked++; }
+    private void chime() {
+        if (asked > hadAsked) clicks.say("pergunta");
+        if (windows != hadWindows) clicks.say(windows > hadWindows ? "abre" : "fecha");
+        if (screen == Screen.LOADING && heardIn != screen && !resuming) clicks.say("largada");
+        if (screen == Screen.SONGS && heardIn == screen && resting != null && song != resting) clicks.say("passa");
+        hadAsked = asked; hadWindows = windows; heardIn = screen; resting = screen == Screen.SONGS ? song : null; asked = windows = 0;
+        String s = clicks.take(now, screen == Screen.TUNER || screen == Screen.WATCH || screen == Screen.SCENE || screen == Screen.EDITOR && snd.playing());
+        if (!s.isEmpty()) snd.fx("nav-" + s, 1, clicks.volume());
+    }
+    private static final List<String> LEAVE = java.util.Arrays.asList("Voltar", "Fechar", "Cancelar", "Agora não", "Depois");
+    private void press(Button b) { clicks.say(b.kind != null ? b.kind : LEAVE.contains(b.text) ? "volta" : "entra"); b.go.run(); }
     private void uiInput() {
+        chime();
         List<float[]> tap; List<Key> key;
         synchronized (this) { tap = new ArrayList<>(taps); key = new ArrayList<>(keys); taps.clear(); keys.clear(); }
-        for (float[] p : tap) { Button b = at(p[0], p[1]); if (b != null) { b.go.run(); return; } }
+        for (float[] p : tap) { Button b = at(p[0], p[1]); if (b != null) { press(b); return; } }
         for (float[] p : tap) folk.tap(p[0], p[1]);
         if (usePad && screen == Screen.MENU && !key.isEmpty()) tips.offer("controle");
         if (screen == Screen.MENU && plugged != (plugged = midi.ports().size()) && plugged > 0) tips.offer("midi");
         for (Key k : key) {
-            if (screen == Screen.EDITOR && editor.key(k) || screen == Screen.OPTIONS && panel.key(k) || folk.key(k) || story.key(k)) continue;
-            if (k == Key.BACK) { back(); return; }
+            if (screen == Screen.EDITOR && editor.key(k) || screen == Screen.OPTIONS && panel.key(k) || folk.key(k) || story.key(k)) { clicks.say(k == Key.OK ? "entra" : k == Key.BACK ? "volta" : "passa"); continue; }
+            if (k == Key.BACK) { clicks.say("volta"); back(); return; }
             if (k == Key.START && screen == Screen.PAUSE) { resume(); return; }
-            if (k == Key.OK || k == Key.START) { if (focus >= 0 && focus < buttons.size()) buttons.get(focus).go.run(); return; }
+            if (k == Key.OK || k == Key.START) { if (focus >= 0 && focus < buttons.size()) press(buttons.get(focus)); return; }
+            int was = focus;
             move(k);
+            if (focus != was) clicks.say("passa");
         }
     }
     /** Um convite espera resposta, e dá para mostrá-lo agora. */
@@ -1449,7 +1524,7 @@ final class Game implements Rules.Events {
     /** Botão que agora não dá: apagado, sem responder. */
     void off(String s, float x, float y, float w, float h) {
         zone(x, y, w, h, () -> { });
-        buttons.get(buttons.size() - 1).text = s;
+        buttons.get(buttons.size() - 1).text = s; buttons.get(buttons.size() - 1).kind = "nao";
         Buttons.box(a, x, y, w, h, false, false, false, true, lit(buttons.size() - 1) ? Buttons.BLUE : 0);
         Buttons.label(a, s, x, y, w, h, 14.5f, false, Buttons.OFF_INK);
     }
@@ -1463,7 +1538,7 @@ final class Game implements Rules.Events {
     void group(String[] names, int now, float x, float y, float w, float h, Pick go) {
         int first = buttons.size(), n = names.length;
         float bw = w / n;
-        for (int i = 0; i < n; i++) { final int k = i; zone(x + i * bw, y, bw, h, () -> go.at(k)); buttons.get(first + i).text = names[i]; }
+        for (int i = 0; i < n; i++) { final int k = i; zone(x + i * bw, y, bw, h, () -> go.at(k)); buttons.get(first + i).text = names[i]; buttons.get(first + i).kind = "muda"; }
         Buttons.box(a, x, y, w, h, false, false, false, false, 0);
         for (int pass = 0; pass < 2; pass++) for (int i = 0; i < n; i++) {      // a escolhida e a do foco por cima das outras
             boolean f = lit(first + i), down = held(x + i * bw, y, bw, h);
@@ -1489,6 +1564,7 @@ final class Game implements Rules.Events {
     void close(float right, float y, Runnable go) { close(right, y, false, go); }
     void close(float right, float y, boolean dark, Runnable go) {
         float s = Buttons.LEAST, x = right - s;
+        windows++;
         boolean down = held(x, y, s, s), f = zone(x, y, s, s, go);
         buttons.get(buttons.size() - 1).text = "Fechar";
         Buttons.close(a, x + s / 2, y + s / 2, 19, down, f ? dark ? Buttons.EMBER : Buttons.BLUE : 0);
@@ -1625,7 +1701,7 @@ final class Game implements Rules.Events {
     String sum() {
         long best = Long.parseLong(best(song)[0]);
         Queue.Step run = lib.mine(song) ? queue.of(song.id) : null;
-        return (run != null && run.state == Queue.RUN ? run.doing + "   " : "") + String.format(java.util.Locale.ROOT, "%d:%02d   ", song.length / 60000, song.length / 1000 % 60) + (playing().isEmpty() ? "" : playing() + "   ")
+        return (run != null && run.state == Queue.RUN ? run.doing + "   " : "") + String.format(java.util.Locale.ROOT, "%d:%02d   ", (song.length - song.lead) / 60000, (song.length - song.lead) / 1000 % 60) + (playing().isEmpty() ? "" : playing() + "   ")
             + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
     }
     private void songs() { screen = Screen.SONGS; steps.start(Steps.COVERS); }
@@ -1685,7 +1761,8 @@ final class Game implements Rules.Events {
         {"slide", "Slide", "No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar."},
         {"tie", "Hammer-on e pull-off", "No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira."},
         {"moon", "Luas", "A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche."},
-        {"gest", "Som dos gestos", "A seta puxa a nota, a lua abre o som. Só em música sua com a faixa do instrumento separada."}};
+        {"gest", "Som dos gestos", "A seta puxa a nota, a lua abre o som. Só em música sua com a faixa do instrumento separada."},
+        {"sample", "Prévia da música", "Ao parar numa música da lista, ela começa a tocar. Desligada, só toca no botão."}};
     static final String[] LOUD = {"Desligada", "Baixa", "Média", "Alta"};       // a música do menu, igual a main.js
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     static final String[][] GRAPHICS = {{"Alto", "Tudo no máximo"}, {"Médio", "Quase igual, e pesa menos"}, {"Leve", "Para celular mais fraco"}, {"Mínimo", "O mais leve de todos"}};      // perfis gráficos, iguais aos da web
@@ -1698,7 +1775,7 @@ final class Game implements Rules.Events {
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
     boolean rooms() { return wan != null || wifi(); }
-    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? tricks : i == 19 ? slides : i == 20 ? tiesOn : i == 21 ? moonsOn : gestures; }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? tricks : i == 19 ? slides : i == 20 ? tiesOn : i == 21 ? moonsOn : i == 22 ? gestures : sampleOn; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1722,12 +1799,14 @@ final class Game implements Rules.Events {
         else if (i == 19) slides = v;
         else if (i == 20) tiesOn = v;
         else if (i == 21) moonsOn = v;
-        else gestures = v;
+        else if (i == 22) gestures = v;
+        else sampleOn = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
     void flip(int i) {
         boolean on = opt(i);
         opt(i, !on);
+        clicks.say(on ? "desliga" : "liga");
         host.save(OPTIONS[i][0], on ? "0" : "1");
         if (i == 1 && chart != null) showLyrics();
         if (i == 6 && !on) host.buzz(120, 0.8f);
@@ -1740,6 +1819,7 @@ final class Game implements Rules.Events {
     void nextView() { view((view + 1) % Rival.NAMES.length); }
     int theme;                                              // o volume da música do menu, em LOUD
     void nextTheme() { set("theme", theme = (theme + 1) % LOUD.length); snd.theme(theme); }
+    void nextClicks() { set("clicks", clicks.level = (clicks.level + 1) % Clicks.LEVELS.length); }
     void nextCam() { set("cam", cam = (cam + 1) % Lens.CAMS.length); }
     void nextPlace() { set("place", yard.place = (yard.place + 1) % Yard.PLACES.length); }
     // Notas com seta (#192): uma linha só na tela; guardadas continuam as duas de sempre, arrow (Difícil e Expert) e pulls (Fácil e Médio). A última só vem de quem já a tinha assim
@@ -2336,6 +2416,7 @@ final class Game implements Rules.Events {
                 if (m.getString("code").equals("sala") && room != null && room.optBoolean("cup")) { job++; endMatch(); room = over = null; cups.open(); break; }      // o servidor reiniciou no meio, ou a queda foi longa: a chave diz o que houve
                 if (screen == Screen.PALS && !m.getString("code").equals("sala")) { pals.err(m); break; }
                 notice = place = m.getString("text");
+                clicks.say("erro");
                 if (m.getString("code").equals("sala") && room != null) { hang(); closeLan(); endMatch(); room = null; menu(); screen = Screen.ONLINE; }
                 break;
             case "lost":
@@ -2343,7 +2424,7 @@ final class Game implements Rules.Events {
                 if (pals != null && !lan) pals.lost();
                 if (cups != null) cups.lost(lan);
                 if (attempt != null || screen == Screen.END && tried) break;      // a tentativa não depende da conexão: o placar vai quando ela voltar
-                if (was || screen == Screen.RANK || screen == Screen.ONLINE || screen == Screen.LOBBY || room != null) notice = lan ? "A sala da Wi-Fi acabou ou saiu do alcance. Tente de novo." : "Sem conexão com o servidor. Tente de novo.";
+                if (was || screen == Screen.RANK || screen == Screen.ONLINE || screen == Screen.LOBBY || room != null) { notice = lan ? "A sala da Wi-Fi acabou ou saiu do alcance. Tente de novo." : "Sem conexão com o servidor. Tente de novo."; clicks.say("erro"); }
                 hang();
                 if (lan) { closeLan(); if (screen == Screen.CUP) cups.open(); }
                 if (room != null) { String say = notice; endMatch(); room = over = null; menu(); screen = cup ? Screen.CUP : Screen.ONLINE; if (cup) { job++; notice = say; } }
@@ -2710,6 +2791,7 @@ final class Game implements Rules.Events {
         long sum = 0;
         StringBuilder names = new StringBuilder();
         for (JSONObject c : l) { sum += c.optLong("size"); names.append(names.length() > 0 ? ", " : "").append(c.optString("title")); }
+        asking();
         boolean one = l.size() == 1, met = room.optBoolean("met");
         boolean up = tall();                                // em pé, um botão embaixo do outro
         float full = Math.min(520, vw - 44), x = vw / 2 - full / 2, y = card(Math.min(560, vw - 8), up ? met ? 326 : 380 : 270, one ? "Receber a música?" : "Receber " + l.size() + " músicas?");

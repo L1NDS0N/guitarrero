@@ -28,5 +28,12 @@ interface Sound extends Gesto.Out {
     @Override default void cut() { }
     default void hear(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp, String part) { }        // prévia da pedaleira, em repetição; null cala
     default void lean(double bend) { }                                      // o balanço da prévia; ela se cala sozinha se isto parar de chegar
+    // A prévia do menu (Preview): um tocador à parte, direto do arquivo, que não passa pelo relógio da partida. turn: a vez; quem abre atrasado se joga fora
+    default void peekOpen(int turn, String asset, File file) throws IOException { }
+    default void peekAt(int ms) { }
+    default void peekPause() { }
+    default void peekClose(int turn) { }                                    // só o daquela vez; 0, qualquer um
+    default int peekPos() { return 0; }                                     // no arquivo; no fim, Integer.MAX_VALUE
+    default void hushNight(boolean on) { }                                  // cala os sons do menu enquanto a prévia toca
     void wide(boolean on);                                                  // a música se abre no modo azul, e o instrumento sobe mais
 }

@@ -33,6 +33,19 @@ final class Buttons {
         int ink = down ? Art.CREAM : Art.INK; float d = r * .36f;
         a.line(cx - d, cy - d, cx + d, cy + d, 3, ink); a.line(cx - d, cy + d, cx + d, cy - d, 3, ink);
     }
+    /** Os botões redondos do tocador: -1 a música de antes, 1 a seguinte, 0 ouvir e 2 pausar, que são vermelhos. */
+    static void play(Art a, float cx, float cy, float r, int what, boolean down, int focus) {
+        boolean red = what == 0 || what == 2;
+        if (focus != 0) a.circle(cx, cy, r + 5, focus); else if (!down) a.circle(cx + 1, cy + 3, r + 1, 0x662a1510);
+        a.circle(cx, cy, r + LINE / 2, Art.INK); a.circle(cx, cy, r - LINE / 2, red ? down ? DEEP : SEAL : down ? SEAL : CLAY);
+        int ink = red || down ? Art.CREAM : Art.INK;
+        if (what == 2) { a.rect(cx - 6, cy - 7, 4.4f, 14, ink); a.rect(cx + 1.6f, cy - 7, 4.4f, 14, ink); return; }
+        int n = what == 0 ? 1 : 2, h = what == 0 ? 8 : 6;
+        for (int k = 0; k < n; k++) for (int i = 0; i < h * 2; i++) {
+            float w = (what == 0 ? 13f : 8f) * (1 - Math.abs(i - h + .5f) / h), x = what == 0 ? cx - 5 : what > 0 ? cx - 7 + k * 8 : cx + 7 - k * 8 - w;
+            a.rect(x, cy - h + i, w, 1.05f, ink);
+        }
+    }
     private static void arrow(Art a, float x, float y, int ink) { a.line(x + 2.5f, y - 5.5f, x - 3, y + 0.4f, 2.2f, ink); a.line(x - 3, y - 0.4f, x + 2.5f, y + 5.5f, 2.2f, ink); }
 
     /** Uma parte do grupo: i de n, com a divisória entre duas que não estão escolhidas. */

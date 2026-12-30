@@ -634,16 +634,16 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
 #opcoes-assuntos button { color: var(--cal); background: var(--tabua) 50% / 100% 100%; text-shadow: 0 2px 2px #000, 0 0 3px #000; }
 #opcoes-assuntos button:hover { filter: brightness(1.15); }
 #opcoes-rumo [aria-selected="true"] { background-image: var(--tabua-viva); }
-#opcoes-titulo { padding: calc(var(--u) * 8) calc(var(--u) * 6); font-size: calc(var(--u) * 25); border-bottom: calc(var(--u) * 1.5) solid #1a100e; }
+#opcoes-titulo { padding: calc(var(--u) * 6) calc(var(--u) * 6); font-size: calc(var(--u) * 25); border-bottom: calc(var(--u) * 1.5) solid #1a100e; }
 #opcoes-titulo small { font: calc(var(--u) * 17) "Germania One"; color: var(--tinta); opacity: .8; }
-#opcoes-lista [role="tabpanel"] { display: grid; grid-auto-rows: minmax(0, calc(var(--u) * 43.5)); height: calc(var(--u) * 266); padding-top: calc(var(--u) * 5); }
+#opcoes-lista [role="tabpanel"] { display: grid; grid-auto-rows: minmax(0, calc(var(--u) * 43.5)); height: calc(var(--u) * 277); padding-top: calc(var(--u) * 3); }
 .ajuste { position: relative; display: flex; align-items: stretch; justify-content: space-between; width: 100%; padding: 0 0 0 calc(var(--u) * 6) !important; text-align: left; cursor: pointer; }
 .ajuste > span { flex: 1; min-width: 0; align-self: center; }
 .ajuste > button { flex: none; display: flex; align-items: center; padding: 0 calc(var(--u) * 5) !important; }
 .ajuste b { font-weight: 400; font-size: calc(var(--u) * 15); min-width: calc(var(--u) * 76); padding: calc(var(--u) * 5) calc(var(--u) * 4); text-align: center; background: rgba(42, 21, 16, .27); }
 .ajuste > b { align-self: center; margin-right: calc(var(--u) * 5); }
 .ajuste b.sim { color: var(--cal); background: var(--lacre); }
-.ajuste b:empty { min-width: 0; background: none; font-size: calc(var(--u) * 24); color: var(--urucum); }
+.ajuste b:empty { min-width: 0; padding-block: 0; background: none; font-size: calc(var(--u) * 24); color: var(--urucum); }
 .ajuste b:empty::before { content: "›"; }
 .ajuste[data-escolhido] { background: var(--tira) 50% / 100% 92% no-repeat !important; }
 .ajuste[data-escolhido] > span { color: var(--cal); paint-order: stroke fill; -webkit-text-stroke: calc(var(--u) * 2.4) #140a0c; }
@@ -684,7 +684,8 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
   #opcoes { --u: min(100vw / 330, 100dvh / 640, 2px); }
   #opcoes-foto { display: none; }
   #opcoes-foto + #opcoes-ajuste { margin-top: auto; }
-  #opcoes-legenda { min-height: calc(var(--u) * 180); }
+  #opcoes-lista [role="tabpanel"] { height: calc(var(--u) * 276); }
+  #opcoes-legenda { min-height: calc(var(--u) * 161); }
 }
 
 /* memes (memebox.js): na partida, ao lado do trapézio e abaixo da letra, longe da esteira e dos botões de tocar */
@@ -866,6 +867,10 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 
 #capa-grande { grid-area: 1 / 2 / 3; justify-self: start; align-self: center; width: calc(var(--u) * 210); position: relative; }
 #capa-grande::before { content: ""; position: absolute; z-index: -1; inset: -35%; background: radial-gradient(closest-side, rgba(255, 140, 50, .6), rgba(255, 120, 40, .25) 60%, transparent); }
+#capa-abas { position: relative; flex-wrap: nowrap; justify-content: center; width: 100%; margin-top: calc(var(--u) * 10); } #capa-abas button { flex: 1 1 auto; min-height: max(48px, var(--u) * 42); padding: 0 calc(var(--u) * 6); font-size: calc(var(--u) * 14.5); white-space: nowrap; }
+#folha { position: absolute; z-index: 1; inset: calc(var(--u) * -10) calc(var(--u) * -6) calc(max(48px, var(--u) * 42) + var(--u) * 14); overflow: hidden auto; overscroll-behavior: contain; padding: calc(var(--u) * 8) calc(var(--u) * 10); text-align: left; font-size: max(15px, var(--u) * 15); line-height: 1.2; color: var(--cal); background: rgba(13, 10, 22, .93); border: 2px solid var(--barro); border-radius: calc(var(--u) * 8); scrollbar-width: thin; scrollbar-color: #a79a8a transparent; }
+#folha[hidden] { display: none; } #folha:focus-visible { outline: 3px solid var(--brasa); outline-offset: 0; } #folha p { margin: 0 0 .55em; opacity: .8; } #folha p.agora { opacity: 1; color: #ffd27a; } #folha .recado { opacity: 1; }
+#folha span { display: inline-block; vertical-align: bottom; } #folha .com-cifra span { padding-top: 1.1em; position: relative; } #folha b { font-weight: 400; font-size: .9em; position: relative; } #folha .com-cifra span:has(b) { padding-top: 0; } #folha .com-cifra b { display: block; height: calc(1.1em / .9); line-height: 1.1; } #folha .so-cifra span { margin-right: .5em; }
 .capa-de > i { display: block; width: 100%; aspect-ratio: 1; border-radius: 5%; background-color: var(--fuligem); box-shadow: 3px 4px 0 rgba(0, 0, 0, .45); }
 #perfil { min-width: 0; text-align: left; display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--u) * 7); padding: calc(var(--u) * 6) calc(var(--u) * 12); overflow: hidden auto; }
 .nome-de { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } #perfil .nome-de, #ajustes .nome-de { font: 400 calc(var(--u) * 24)/1.1 "Germania One", Georgia, serif; color: var(--tinta); }
@@ -881,6 +886,31 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) :is(#abrir-recordes, #abrir-arrumar, #avancar) { display: none; }
 #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil .nome-de { font-size: calc(var(--u) * 17); -webkit-line-clamp: 3; }
 #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil > :is(p, .botoes) { grid-column: 1 / -1; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil .botoes { align-self: end; flex-wrap: nowrap; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil .botoes button { flex: 1; padding: 0 4px; }
+
+#menu[data-passo="perfil"] .ficha { grid-template-columns: auto minmax(0, 1fr); gap: calc(var(--u) * 5) calc(var(--u) * 14); } #menu[data-passo="perfil"] .ficha .nome-de { grid-column: 1 / -1; font-size: calc(var(--u) * 22); }
+#menu[data-passo="perfil"] .artista-de { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#menu[data-passo="perfil"] #perfil-como { margin-top: calc(var(--u) * -5); }
+
+/* O tocador da prévia (#184): botões, barra com o tempo, e o acorde ao lado de dois versos */
+#previa { display: grid; grid-template-columns: repeat(3, auto) minmax(0, 1fr); align-items: center; gap: calc(var(--u) * 5) calc(var(--u) * 6); } #previa-tempo { margin-left: calc(var(--u) * 5) !important; }
+#menu #previa button { width: max(48px, var(--u) * 38); height: max(48px, var(--u) * 38); display: grid; place-items: center; }
+#menu #previa #previa-toca { background: var(--lacre); color: var(--cal); } #menu #previa #previa-toca:hover { filter: brightness(1.12); }
+#previa i { width: calc(var(--u) * 15); height: calc(var(--u) * 14); background: currentColor; clip-path: polygon(0 50%, 50% 0, 50% 50%, 100% 0, 100% 100%, 50% 50%, 50% 100%); } #previa-depois i { scale: -1 1; }
+#previa-toca i { clip-path: polygon(14% 0, 100% 50%, 14% 100%); } .tocando #previa-toca i { clip-path: polygon(8% 0, 38% 0, 38% 100%, 62% 100%, 62% 0, 92% 0, 92% 100%, 8% 100%); }
+#previa-tempo { display: grid; grid-template-columns: 1fr auto; font-size: calc(var(--u) * 13); line-height: 1; } #previa-tempo input { grid-column: 1 / -1; }
+#previa-barra { --foi: 0%; appearance: none; width: 100%; height: calc(var(--u) * 24); min-height: 0; margin: 0; padding: 0; background: none; border: 0; cursor: pointer; }
+#previa-barra::-webkit-slider-runnable-track { height: calc(var(--u) * 6); border-radius: 9px; background: linear-gradient(90deg, var(--lacre) var(--foi), rgba(42, 21, 16, .3) 0); }
+#previa-barra::-moz-range-track { height: calc(var(--u) * 6); border-radius: 9px; background: linear-gradient(90deg, var(--lacre) var(--foi), rgba(42, 21, 16, .3) 0); }
+#previa-barra::-webkit-slider-thumb { appearance: none; width: calc(var(--u) * 15); height: calc(var(--u) * 15); margin-top: calc(var(--u) * -4.5); border-radius: 50%; border: 2px solid var(--tinta); background: var(--lacre); }
+#previa-barra::-moz-range-thumb { width: calc(var(--u) * 12); height: calc(var(--u) * 12); border-radius: 50%; border: 2px solid var(--tinta); background: var(--lacre); }
+#previa-barra:focus-visible { outline: 3px solid var(--brasa); outline-offset: 0; border-radius: 6px; }
+#previa-letra { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 calc(var(--u) * 8); font-size: calc(var(--u) * 14); min-height: calc(var(--u) * 32); } #previa-letra[hidden] { display: none; }
+#previa-letra b { grid-row: 1 / 3; min-width: calc(var(--u) * 40); padding: calc(var(--u) * 6) calc(var(--u) * 7); border-radius: 99px; text-align: center; font-weight: 400; font-size: calc(var(--u) * 16); line-height: 1; background: var(--tinta); } #previa-letra b[hidden] { display: none; }
+#previa-letra span { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .72; min-height: 1.15em; } #previa-letra b[hidden] ~ span { grid-column: 1 / -1; } #previa-letra .agora { opacity: 1; color: #96221a; }
+@media (min-aspect-ratio: 1/1) { #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #previa { grid-template-columns: repeat(3, 1fr); justify-items: center; gap: calc(var(--u) * 2) 0; }
+  #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) :is(#previa-tempo, #previa-letra) { grid-column: 1 / -1; justify-self: stretch; margin: 0 !important; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #previa-letra { font-size: calc(var(--u) * 12.5); gap: 0 calc(var(--u) * 5); }
+  #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil-como { display: none; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil .nome-de { -webkit-line-clamp: 2; } }
+#menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #resumo { display: none; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #previa { grid-column: 1 / -1; }
 
 .cartoes { grid-area: 2 / 3; display: flex; align-items: center; gap: calc(var(--u) * 8); overflow: auto hidden; padding: 0 calc(var(--u) * 8); margin: 0 calc(var(--u) * -10) 0 calc(var(--u) * -8); scrollbar-width: none; }
 .cartao { flex: 1 0 calc(var(--u) * 82); max-width: calc(var(--u) * 124); height: calc(var(--u) * 176); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 5); padding: calc(var(--u) * 7); color: var(--cal); text-shadow: 0 2px 2px #000, 0 0 3px #000; background: linear-gradient(rgba(74, 34, 18, .35), rgba(30, 12, 6, .5)), var(--madeira) 50% / 128px; box-shadow: 3px 4px 0 rgba(0, 0, 0, .5); }
@@ -927,8 +957,9 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
   #rumo { grid-area: 1 / 1; flex-direction: row; justify-content: center; align-items: center; gap: 4px; padding: 0; clip-path: none; box-shadow: 0 0 0 100vw transparent; margin: 0 -8px; } #rumo button { flex: 0 1 52px; height: 48px; background-size: 260% 100%; } #rumo i { width: 30px; }
   #menu > header { grid-area: 2 / 1 !important; flex-direction: column; align-items: stretch; gap: 8px; padding-top: 6px; } #passo-titulo { text-align: center; } #op-aba button { flex: 1 1 auto; max-width: none; height: 48px; }
   #lista { grid-area: 3 / 1; --passo: calc(var(--u) * 130); margin: 0 -8px; }
-  #menu[data-passo="perfil"] { grid-template-rows: 56px auto auto minmax(0, 1fr) auto !important; } #capa-grande { grid-area: 2 / 1; justify-self: center; width: min(var(--u) * 210, 32dvh); margin: 20px 0 8px; }
-  #menu[data-passo="perfil"] #perfil { grid-area: 3 / 1 / 5; margin: 0; align-self: start; max-height: 100%; } #menu[data-passo="perfil"] #perfil .botoes { margin-top: 8px; flex-wrap: wrap; } #menu[data-passo="perfil"] #perfil .botoes button { flex: 1 0 40%; margin: 0; }
+  #menu[data-passo="perfil"] { grid-template-rows: 56px auto auto minmax(0, 1fr) auto !important; } #capa-grande { grid-area: 2 / 1; justify-self: center; width: clamp(54px, 100dvh - 252px - var(--u) * 325, var(--u) * 210); margin: 14px 0 6px; }
+  #capa-abas { width: calc(var(--u) * 220); margin: 8px 0 0 50%; translate: -50%; } #folha { inset: -12px auto 58px 50%; translate: -50%; width: calc(100vw - 16px); }
+  #menu[data-passo="perfil"] #perfil { grid-area: 3 / 1 / 5; margin: 0; align-self: start; max-height: 100%; } #menu[data-passo="perfil"] #perfil .botoes { margin-top: 8px; flex-wrap: nowrap; } #menu[data-passo="perfil"] #perfil .botoes button { margin: 0; }
   #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) { grid-template-rows: 56px auto auto minmax(0, 1fr) auto !important; }
   #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil { grid-area: 2 / 1; margin: 6px 0 0; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) > header { grid-area: 3 / 1 !important; }
   .cartoes { grid-area: 4 / 1; flex-wrap: wrap; justify-content: center; align-content: safe center; overflow: hidden auto; margin: 0 -8px; padding: 12px 8px; } .cartao { flex: 0 0 calc(50% - var(--u) * 12); max-width: calc(var(--u) * 150); height: calc(var(--u) * 158) !important; } .cartao i { max-width: calc(var(--u) * 86); }

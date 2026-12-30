@@ -6,7 +6,7 @@ import { RATE } from './transcribe.js';
 export const PLAY = 0.25, BLUE = 0.60;
 /** No erro (#185): a faixa é subtraída, e o instrumento some da gravação; o resto da música fica em REST. Sem a faixa, baixa tudo junto, até ALONE. */
 export const GONE = -1, REST = 0.70, ALONE = 0.45;
-const BITS = 48000, FULL = 48000;                           // Opus: bits por segundo e taxa em que ele trabalha
+const BITS = 32000, FULL = 48000;                           // Opus: bits por segundo (medidos na #166: as notas saem iguais em 98%, com um terço a menos de espaço) e taxa em que ele trabalha
 
 /* ------------------------------------------------ soma */
 

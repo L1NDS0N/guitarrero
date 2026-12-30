@@ -1990,8 +1990,9 @@ final class Game implements Rules.Events {
     float card(float w, float h, String title, float room) {
         float y = (Art.H - h) / 2;
         a.paper((vw - w) / 2, y, w, h);
-        String[] t = a.wrap(title, 25, room);
-        float size = a.shrink(t, t.length > 1 ? 19 : 25, room);
+        String[] t = {title};
+        float size = a.shrink(t, 25, room);                  // um pouco menor numa linha só vale mais que duas em cima das abas
+        if (size < 17) { t = a.wrap(title, 25, room); size = a.shrink(t, t.length > 1 ? 19 : 25, room); }
         for (int i = 0; i < t.length; i++) a.text(t[i], vw / 2, y + (t.length > 1 ? 23 + i * 20 : 32), size, Art.RED, 0, true, false);
         return y;
     }

@@ -34,7 +34,7 @@ final class ClicksCheck {
         for (int i = 0; i < 3; i++) p.step(16);
         String got = "";
         for (String s : p.snd.fx) if (s.startsWith("nav-")) got += (got.isEmpty() ? "" : " ") + s.substring(4).replaceAll("\\d$", "");
-        must(got.equals(want), what + ": \"" + got + "\" em vez de \"" + want + "\"");
+        must(got.equals(want), what + ": \"" + got + "\" em vez de \"" + want + "\", em " + p.g.screen + ", foco em " + (p.g.focus < 0 || p.g.focus >= p.g.buttons.size() ? "nada" : p.g.buttons.get(p.g.focus).text));
     }
     private static void screens() throws Exception {
         Map<String, String> prefs = new HashMap<>(Map.of("lanes", "4", "diff", "1", "sample", "0"));
@@ -42,7 +42,7 @@ final class ClicksCheck {
         p.g.pad(20, true); p.g.pad(20, false); p.step(16);
         after("o direcional passa de um a outro", () -> p.g.key(Game.Key.DOWN), "passa");
         after("entrar", () -> Check.plank(p, 0), "entra");
-        p.g.pad(20, true); p.g.pad(20, false); p.step(16); p.step(16);     // depois do toque, o controle volta a mandar
+        p.g.pad(20, true); p.g.pad(20, false); p.step(16); p.g.key(Game.Key.UP); p.step(16); p.step(16);     // depois do toque, o controle volta a mandar, e de volta às capas
         after("outra capa", () -> p.g.key(Game.Key.RIGHT), "passa");
         after("voltar", () -> p.g.key(Game.Key.BACK), "volta");
         after("sair do jogo?", () -> p.g.key(Game.Key.BACK), "pergunta");

@@ -71,7 +71,7 @@ final class EyeCheck {
 
     /** Uma câmera que repete a cena de agora, no ritmo que se pedir, e conta as imagens que ainda não voltaram. */
     static final class Fake implements Eyes.Lens {
-        static final int NONE = 0, OPEN = 1, FIRST = 2, SECOND = 3, BOTH = 4;
+        static final int NONE = 0, OPEN = 1, FIRST = 2, SECOND = 3, BOTH = 4, ARM = 6, LAID = 7, LIFTED = 8;
         final List<Olho.Shot> scenes = new ArrayList<>();
         final List<String> opened = new ArrayList<>();
         final java.util.concurrent.atomic.AtomicInteger out = new java.util.concurrent.atomic.AtomicInteger();
@@ -177,6 +177,28 @@ final class EyeCheck {
         must(cam.on == 0 && !h.near(), "a câmera é da página"); p.page0.say("pronto");
         must(p.page0.last().getString("k").equals("tocar") && p.page0.last().getJSONArray("olhar").length() == 2, "pedido à página: " + p.page0.asked);
 
+        // Guitarra no braço (#169): o mesmo leitor, com as mãos em qualquer lugar da imagem, e sem aula nenhuma
+        prefs.put("olhar", "0 0 0"); prefs.remove("olho-quedas"); prefs.put("mao", "1 0 braco 0");
+        final Check.Phone b = new Check.Phone(800, prefs, null, true);
+        cam.scene = Fake.ARM; b.step(16);
+        Check.song(b, "Coco do Lobisomem"); Check.on(b, "Tocar"); until(b, () -> b.g.screen == Game.Screen.PLAY, "partida no braço");
+        must(b.page0 == null && b.g.rules.lanes == 4, "quatro cores, sem a página");
+        final Eyes own = b.g.hand.eyes();
+        until(b, () -> own.arm().bands(own.wide, new double[1]) != null, "as cores aparecem só com o braço"); live(b, 400); b.shot("braco-nativo-cores"); b.g.rules.rock = 50;
+        must(own.arm().known == null, "só o braço não ensina nada");
+        cam.scene = Fake.LAID; until(b, () -> own.arm().known != null, "os dedos pousados bastam"); b.g.rules.rock = 50; live(b, 400); b.shot("braco-nativo-pousou");
+        must(b.g.rules.held == 0, "pousar para aprender não toca: " + b.g.rules.held);
+        int[] order = own.arm().order(); int first = 0; for (int i = 0; i < 4; i++) if (order[i] == 0) first = i;
+        final int bit = 1 << first;
+        for (int i = 0; i < 2; i++) {
+            cam.scene = Fake.LIFTED; until(b, () -> (b.g.rules.held & bit) == 0, "levantou, soltou"); live(b, 400); b.g.rules.rock = 50;
+            cam.scene = Fake.LAID; until(b, () -> (b.g.rules.held & bit) != 0, "o indicador encosta"); b.g.rules.rock = 50;
+        }
+        live(b, 200); b.shot("braco-nativo-toca");
+        double speed = own.rate();
+        b.g.pause(); b.g.hand.close(); until(b, () -> cam.on == 0, "solta a câmera, no braço");
+        prefs.put("mao", "1 0 pinca 0");
+
         // Em pé
         prefs.put("olhar", "0 0 0"); prefs.remove("olho-quedas");
         final Check.Phone u = UprightCheck.phone(440, 978, prefs);
@@ -187,6 +209,6 @@ final class EyeCheck {
         for (int r = 0; r < 3; r++) { prefs.put("olhar", "0 0 " + r); u.g.hand.reload(); live(u, 2500 - r * 1000); u.shot("olhar-em-pe-partida-" + r); u.g.rules.rock = 50; }
         u.g.hand.close(); until(u, () -> cam.on == 0, "solta a câmera, em pé");
         Check.Phone.camera = false; Check.Phone.lens = null;
-        System.out.println("  ok   leitor nativo no jogo: " + cam.opened.size() + " câmeras abertas e soltas, " + Math.round(auto) + " leituras por segundo no automático, beliscões nas pistas certas, queda, recusa e volta à página");
+        System.out.println("  ok   leitor nativo no jogo: " + cam.opened.size() + " câmeras abertas e soltas, " + Math.round(auto) + " leituras por segundo no automático e " + Math.round(speed) + " no braço, beliscões nas pistas certas, queda, recusa e volta à página");
     }
 }

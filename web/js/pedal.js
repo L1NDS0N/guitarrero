@@ -1,5 +1,7 @@
 // A pedaleira (#202): pedais em série no som do instrumento, na nota longa segurada. Um pedal é só dado (shared/pedais.json): uma lista de blocos daqui, com
-// os números de cada um. Igual a Pedal.java, amostra por amostra, conferido por tests/pedal_test.mjs. O mesmo arquivo é o AudioWorklet da web.
+// os números de cada um. Igual a Pedal.java, amostra por amostra, conferido por tests/pedal_test.mjs. O mesmo arquivo é o AudioWorklet da web,
+// que antes dos pedais passa pelo som dos gestos (#207, gesto.js).
+import { Sound } from './gesto.js';
 const TAU = 2 * Math.PI, EVERY = 16;                        // de quantas em quantas amostras se refazem as contas caras
 const IN = 0.015, HAND = 0.025, LEVEL = 0.25, LONGEST = 0.5;       // segundos: entrar e sair; o balanço; a medida do volume; o maior atraso
 
@@ -182,14 +184,26 @@ function reeds(rate) {
 if (typeof registerProcessor === 'function') registerProcessor('pedaleira', class extends AudioWorkletProcessor {
   constructor(o) {
     super();
-    this.board = new Board(sampleRate, o.processorOptions?.chains ?? []); this.held = false; this.bend = 0;
-    this.port.onmessage = ({ data: d }) => { if (d.done) this.done = true; if (d.chains) this.board = new Board(sampleRate, d.chains); if ('held' in d) { this.held = d.held; this.bend = d.bend; } };
+    this.board = new Board(sampleRate, o.processorOptions?.chains ?? []); this.sound = new Sound(sampleRate); this.held = false; this.bend = 0;
+    this.port.onmessage = ({ data: d }) => {
+      if (d.done) this.done = true;
+      if (d.chains) this.board = new Board(sampleRate, d.chains);
+      if ('held' in d) { this.held = d.held; this.bend = d.bend; }
+      if (d.gesture) this.sound.start(...d.gesture); if (d.turn) this.sound.turn(...d.turn); if (d.cut) this.sound.cut();
+    };
   }
-  process([[x]], [[a], [b]]) {
+  /** Duas saídas: a no lugar da faixa, no volume dela, e b, a diferença, somada à gravação. Em estéreo, o gesto corre para os lados. */
+  process([[x]], [[a, a2], [b, b2]]) {
     if (this.done) return false;
     if (!x) return true;
-    if (!this.held && this.board.idle) { a.set(x); return true; }
-    for (let i = 0; i < x.length; i++) { this.board.step(x[i], this.held, this.bend); a[i] = this.board.a; b[i] = this.board.b; }
+    const { board, sound } = this;
+    for (let i = 0; i < x.length; i++) {
+      const s = x[i]; sound.step(s);
+      if (sound.idle) { board.step(s, this.held, this.bend); a[i] = board.a; b[i] = board.b; if (a2) { a2[i] = board.a; b2[i] = board.b; } continue; }
+      const m = (sound.l + sound.r) / 2; board.step(m, this.held, this.bend);      // os pedais são de uma via só: o lado volta depois deles
+      const l = board.a + sound.l - m, r = board.a + sound.r - m;
+      a[i] = l; b[i] = l - s; if (a2) { a2[i] = r; b2[i] = r - s; }
+    }
     return true;
   }
 });

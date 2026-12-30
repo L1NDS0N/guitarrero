@@ -14,7 +14,7 @@ final class OptionsScreen {
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "theme", "cry", "buzz", "hum", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
-        {"Controle", "botoes", "pads", "moves", "shake", "lean", "hand", "skins", "rever"},
+        {"Controle", "botoes", "pads", "moves", "gest", "shake", "lean", "hand", "skins", "rever"},
         {"Aparelho", "graficos", "place", "cam", "silent", "cloud", "space", "bells", "rom", "about"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
@@ -36,7 +36,7 @@ final class OptionsScreen {
         {"about", "Sobre e atualização", "A versão que você tem, se há uma nova, e de quem é o jogo."},
         {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
     private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
-    private static final List<String> LATE = Arrays.asList("split", "slide", "tie", "moon", "arrow", "pulls"), QUIET = Arrays.asList("theme", "rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+    private static final List<String> LATE = Arrays.asList("gest", "split", "slide", "tie", "moon", "arrow", "pulls"), QUIET = Arrays.asList("theme", "rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
     // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha opcoes.webp (tools/opcoes_art.py)
     static final List<String> PICTURES = Arrays.asList("split", "pulls", "rever", "bar", "lyrics", "chords", "tint", "strings", "calm", "buzz", "hum", "silent", "wide", "pads", "shake");
     private static final int RAIL = 0, LIST = 1, BIG = 2;   // onde está o controle: os assuntos, a lista ou o botão grande

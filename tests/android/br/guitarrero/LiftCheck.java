@@ -110,6 +110,10 @@ final class LiftCheck {
         e = worst(b, at, 0.5, Lift.PLAY, 18, 0.95f); must(e > 0.02, "o pedal não entrou: " + e);
         b.pedals(java.util.Collections.<org.json.JSONArray>emptyList());
         e = worst(b, at, 0.5, Lift.PLAY, 18, 0.95f); must(e < 0.0015, "sem pedais: erro de " + e);
+        // O som dos gestos (#207): dura o que diz e vai embora sem deixar nada
+        b.gesture(Gesto.LEFT, 0.5); worst(b, at, 0.1, -1, 18, 0.95f);
+        e = worst(b, at, 0.2, Lift.PLAY, 18, 0.95f); must(e > 0.02, "o gesto não soou: " + e);
+        worst(b, at, 0.4, -1, 18, 0.95f); e = worst(b, at, 0.5, Lift.PLAY, 18, 0.95f); must(e < 0.0015, "o gesto ficou soando: " + e);
         // Fechar no meio solta quem está escrevendo; gravação no teto não estoura
         b = new Blend(tape(60, 44100, 2, 0, 0, left), tape(60, 48000, 1, LAG, 0, left), own);
         b.mix.await(1, 4000); Thread.sleep(50); b.mix.close(); b.stem.close();

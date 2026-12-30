@@ -18,6 +18,7 @@ import { shut, lintel, mateAt } from './hud.js';
 import { Input, KEYS } from './input.js';
 import { load as loadKit } from './kitview.js';
 import * as snd from './sound.js';
+import { Watch } from './gesto.js';
 import { places } from './tags.js';
 import { Net } from './net.js';
 import { Ghost, pack, unpack } from './sync.js';
@@ -80,7 +81,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, take: false, rival: 0, place: 0, theme: 2, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, take: false, rival: 0, place: 0, theme: 2, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, gest: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
@@ -89,6 +90,7 @@ const motion = new Motion(input, opt, store, touch);      // sacudir quebra a ga
 let cat, tab = 'todas', sel = null, play = null, chart = null, screen = 'menu', loading = null, over = 0, mended = [];
 let saidWay = null;                                          // o que esta sala já ouviu de mim (tellWay)
 const HOW = ['Segure e arraste até o anel!', 'Segure uma e bata na outra!', 'Solte na barra e segure a outra!'], shownHow = [];      // slide, hammer-on e pull-off: como se faz, uma vez por visita
+let gestos = null;                                           // quem percebe os gestos que valeram, para o som deles (gesto.js)
 let moons = null, told = 0, taught = -1e9;                   // luas do manche; told: de que tipos já disse, nesta música, como se faz; taught: quando ensinou outro gesto, que a lua não atropela
 let moves = null;                                            // manobras do manche (tricks.js)
 let botoes = null;                                          // os botões da esteira (botoes.js)
@@ -376,6 +378,7 @@ const OPTIONS = [                                           // chave, nome, lege
   ['cam', 'Câmera do quintal', 'Nos solos, a cena chega perto de quem toca. Com Menos movimento, fica parada.'],
   ['calm', 'Menos movimento', 'Tira a entrada da música, a cortina e o balanço.'],
   ['cry', 'Gritos no erro', 'A turma grita quando você erra. Desligado, fica só o som da corda.'],
+  ['gest', 'Som dos gestos', 'A seta puxa a nota, a lua abre o som. Só em música sua com a faixa do instrumento separada.'],
   ['wide', 'Som aberto no fogo azul', 'Com o fogo azul, a música se espalha e ganha eco.'],
   ['vroom', 'Voz nas salas', 'Este aparelho se liga ao da outra pessoa, para vocês se ouvirem. Desligada, nem ouve nem fala.'],
   ['take', 'Sempre receber músicas', 'Na sala com código, as músicas que faltam chegam sem perguntar.'],
@@ -407,7 +410,7 @@ function keepPace(t) {
   store(); regraph(pacer.level); panel?.draw();
 }
 function drawOptions() {
-  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent; snd.shout(opt.cry); snd.setTheme(opt.theme);
+  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent; snd.shout(opt.cry); snd.setGestures(opt.gest); snd.setTheme(opt.theme);
   if (!feel.on || !feel.hum) feel.stop();
   for (const k in shown) shown[k] = opt[k];
   shown.kit = !!play?.kit;
@@ -535,7 +538,7 @@ function restart(how = AGAIN) {
   mended = merged(chart.chords ?? []);
   setChords(singing ? [] : mended);                        // cantando, a letra desce para junto das faixas
   if (match) stands.start(play, match.off, fingers);
-  told = 0; taught = -1e9; setMoons(moons = new Moons(singing || kit || !opt.moon ? [] : play.notes, chart.beats, chart.bars, lanes, chart.moves)); still(opt.calm);
+  told = 0; taught = -1e9; setMoons(moons = new Moons(singing || kit || !opt.moon ? [] : play.notes, chart.beats, chart.bars, lanes, chart.moves)); gestos = new Watch(chart.notes[3], chart.moves ?? null); still(opt.calm);
   setMoves(moves = new Moves(moons, chart.beats, chart.bars, lanes, play.diff, singing || kit ? [] : play.notes));
   chart.beatI = 0;
   over = 0;
@@ -788,7 +791,8 @@ function frame(t) {
     if (motion.tilt.take() || cmds.includes('star')) play.star();
     moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now, play.spOn);
     if (moons.lit) snd.howl(moons.lit);
-    if (moons.bar && studio.partOf(tune ?? sel) === 'guitarra') snd.whammy(moons.bar, fromE(mended[chordAt(mended, now)]?.[1]));      // alavanca é da guitarra; o som dos outros instrumentos o dono ainda vai escolher
+    gestos.step(now, play, moons, snd.gesto);                // na faixa separada, o próprio instrumento responde (#207); sem ela, só a alavanca
+    if (moons.bar && !snd.gesturing() && studio.partOf(tune ?? sel) === 'guitarra') snd.whammy(moons.bar, fromE(mended[chordAt(mended, now)]?.[1]));      // alavanca é da guitarra; o som dos outros instrumentos o dono ainda vai escolher
     moves.on = input.stick && opt.moves; input.tilt.forEach((v, k) => moves.stick(k, v[0]));
     const bonus = moves.step(now, play.hold), how = tip(moves, now);
     if (bonus) play.trick(bonus.n);

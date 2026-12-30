@@ -1232,7 +1232,7 @@ const cases = {
     });
     assert(kinds.filter(k => k === 1).length === 2 && kinds.filter(k => k === 2).length === 2, `ligadas da música: ${kinds}`);
     for (const [tie, name, how] of [[2, 'pull-off', /Solte na barra/], [1, 'hammer-on', /bata na outra/]]) {
-      await p.waitForFunction(t => { const n = tied.find(n => n.to.tie === t); return guitarrero.now() > n.ms - 350; }, tie, { timeout: 60000, polling: 5 });
+      await p.waitForFunction(t => { const n = tied.find(n => n.to.tie === t); return guitarrero.now() > n.ms - 900; }, tie, { timeout: 60000, polling: 5 });      // a foto para o desenho por um instante: longe da hora de soltar
       await shot(p, `${name}-vem`);
       await p.waitForFunction(t => tied.find(n => n.to.tie === t).to.st, tie, { polling: 5 });
       assert.match(await p.evaluate(() => guitarrero.saying), how);

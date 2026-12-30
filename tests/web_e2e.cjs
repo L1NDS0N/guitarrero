@@ -338,6 +338,26 @@ const cases = {
     await shot(p, 'publicada');
     return [p, `só a música de fábrica, ${s.hits} notas certas`];
   },
+  async 'fileira das capas'() {                              // outro redesenho não puxa a fileira do dedo, não tira o foco do grupo, e no convite não há o que tocar
+    const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true });
+    await p.click('#abrir-musicas'); await p.waitForFunction(() => document.querySelector('#lista [aria-current=true]')); await p.waitForTimeout(400);
+    const left = () => p.evaluate(() => document.querySelector('#lista').scrollLeft), picked = () => p.evaluate(() => document.querySelector('#lista [aria-current=true]').dataset.id), start = await left(), was = await picked();
+    const bump = whole => p.evaluate(whole => { for (let i = 0; i < 3; i++) whole ? guitarrero.steps.list() : guitarrero.steps.draw(); }, whole);
+    const finger = await p.context().newCDPSession(p), touch = (type, x) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 150 }] });
+    await touch('touchStart', 600);
+    for (let x = 590; x >= 300; x -= 10) { await touch('touchMove', x); await p.waitForTimeout(16); if (x % 50 === 0) await bump(x % 100 === 0); }
+    const moved = await left() - start; assert(moved > 240, `300 pontos de dedo andaram ${moved}`);
+    await touch('touchEnd'); await p.waitForTimeout(700); assert.notStrictEqual(await picked(), was, 'a capa do meio é a escolhida');
+    // Até o convite: Tocar apaga, e redesenhar não traz a fileira de volta; a capa ao lado o acende
+    const end = async () => { await p.evaluate(() => { const l = document.querySelector('#lista'); l.dispatchEvent(new Event('touchstart')); l.scrollTo({ left: 1e5, behavior: 'instant' }); }); await p.waitForFunction(() => document.querySelector('#tocar').disabled); };
+    await end(); const far = await left(); await bump(false); await bump(true); await p.waitForTimeout(500); assert(Math.abs(await left() - far) < 3, 'o convite saiu do meio'); assert(await p.isDisabled('#tocar'));
+    await p.focus('#convite'); await p.keyboard.press('ArrowLeft'); await p.waitForFunction(() => !document.querySelector('#tocar').disabled); assert.strictEqual(await p.evaluate(() => document.activeElement.dataset.id), await picked());
+    await p.waitForTimeout(700); assert(await p.isEnabled('#tocar'), 'voltou ao convite sozinha');
+    await end(); await p.click('#lista li:nth-last-child(2) button'); assert(await p.isEnabled('#tocar'), 'no perfil se toca'); await p.click('#trocar');
+    // O foco no grupo do alto
+    await p.focus('#op-aba [data-v=minhas]'); await bump(false); assert.strictEqual(await p.evaluate(() => document.activeElement.dataset.v), 'minhas', 'o grupo do alto perdeu o foco');
+    return [p, `300 pontos de dedo com redesenhos: ${Math.round(moved)}; no convite, Tocar apagado; o grupo guarda o foco`];
+  },
   async menu() {                                           // teclado e mouse no menu; e o cenário sem placa de vídeo
     const p = await open('?nitido&auto'), on = () => p.evaluate(() => document.activeElement.textContent.trim());
     assert(await p.evaluate(() => guitarrero.yardGL()), 'cenário sem WebGL');

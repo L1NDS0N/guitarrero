@@ -14,8 +14,9 @@ final class HalfCheck {
         Files.write(song.toPath(), new byte[] {1, 2, 3}); Files.write(other.toPath(), new byte[] {1, 2, 4});
         String key = Half.key(song, "9|false");
         Check.must(key.equals(Half.key(song, "9|false")) && !key.equals(Half.key(other, "9|false")) && !key.equals(Half.key(song, "9|true")), "a chave é do som e do pedido");
-        Half h = new Half(cache);
-        Check.must(h.open(key) == 0, "começa do zero");
+        Check.must(new Half(cache).open(key) == 0, "começa do zero");
+        Half h = new Half(cache);                           // o jogo fechou antes do primeiro trecho, e abriu de novo
+        Check.must(h.open(key) == 0, "nenhum trecho ainda");
         for (int i = 0; i < 3; i++) h.put(i, new byte[] {(byte) i, 7});
         Check.must(new Half(cache).open(key) == 3 && Files.readAllBytes(h.piece(2).toPath())[0] == 2, "continua do quarto trecho");
         Files.write(new File(cache, "meio/3.novo").toPath(), new byte[] {1});

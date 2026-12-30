@@ -43,9 +43,8 @@ final class Half {
         int n = 0;
         try {
             File of = new File(dir, "de");
-            if (of.isFile() && Library.text(new FileInputStream(of)).equals(key)) while (piece(n).isFile()) n++;
+            if (of.isFile() && Library.text(new FileInputStream(of)).equals(key)) { while (piece(n).isFile()) n++; on = dir.getUsableSpace() > ROOM; }      // também sem trecho nenhum: fechou antes do primeiro
             else { wipe(); on = dir.mkdirs() && dir.getUsableSpace() > ROOM; if (on) write(of, key.getBytes(StandardCharsets.UTF_8)); }
-            if (n > 0) on = dir.getUsableSpace() > ROOM;
         } catch (IOException e) { wipe(); n = 0; }
         return n;
     }

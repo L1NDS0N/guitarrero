@@ -121,7 +121,7 @@ export function orbit(notes, beats, bars, lanes, diff, climax = null) {
   return notes;
 }
 
-/** O fogo que as luas acendem, do mais fraco ao mais forte; quem o desenha é moonfire.js. O azul é o da garrafa; o roxo, os dois juntos. Só brilho: nenhum mexe em pontos. */
+/** O fogo que as luas acendem, do mais fraco ao mais forte; quem o desenha é a fogueira do cenário (flame em shared/cena/web.c). O azul é o da garrafa; o roxo, os dois juntos. Só brilho: nenhum mexe em pontos. */
 export const NONE = 0, ORANGE = 1, GREEN = 2, BLUE = 3, PURPLE = 4;
 const BURN = [0, 5000, 9000];                                // ms que o laranja e o verde ficam acesos
 
@@ -133,7 +133,7 @@ export class Moons {
     this.i = 0; this.on = false;                             // on: o manche está em uso; sem ele, as notas são as de sempre
     this.at = [null, null]; this.went = [0, 0]; this.did = false;        // por manche: ângulo de agora e quanto já girou, em radianos; did: completou
     this.won = null; this.count = 0;                         // won: { m, t }, a última que valeu
-    this.till = [0, -1e9, -1e9]; this.both = false; this.fire = NONE; this.since = 0;      // no toque: até quando o laranja e o verde queimam; o verde encontrou o azul; o fogo de agora
+    this.till = [0, -1e9, -1e9]; this.both = false; this.fire = NONE;      // no toque: até quando o laranja e o verde queimam; o verde encontrou o azul; o fogo de agora
     this.lit = NONE; this.bar = 0; this.taken = null;        // só no quadro em que acontece: o fogo que acendeu; a alavanca, 1 desceu, 2 voltou, 3 escapou. taken: a lua que está na mão
   }
   get next() { return this.on ? this.list[this.i] ?? null : null; }
@@ -174,10 +174,8 @@ export class Moons {
     this.both = blue && (this.both || green);                // o roxo dura enquanto a garrafa durar
     const fire = this.both ? PURPLE : blue ? BLUE : green ? GREEN : now < this.till[ORANGE] ? ORANGE : NONE;
     this.lit = fire > this.fire && fire !== BLUE ? fire : NONE;
-    if (fire !== this.fire) { this.fire = fire; this.since = now; }
+    this.fire = fire;
   }
-  /** De 0 a 1, quanto o fogo está aceso: pega depressa e morre devagar. sp: quanto resta na garrafa, em ms. */
-  heat(now, sp = 1e9) { return Math.max(0, Math.min(1, (now - this.since) / 260, (this.fire === PURPLE ? sp : (this.till[this.fire] ?? 0) - now) / 900)); }
   /** Depois das regras: a lua vale quando a nota foi tocada e o giro, feito. true: acabou de valer. blue: Play.spOn. */
   step(now, blue = false) {
     const won = this.#step(now);

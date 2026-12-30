@@ -280,7 +280,7 @@ quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam
 
 Nesses dois níveis chegam também, com os polegares, as **luas**, na entrada do refrão e nas explosões da música: aperte a nota e, sem soltar, siga a brasa em volta do botão. A **meia-lua** pede meia volta, para o lado que ela mostra; a **lua inteira**, a volta toda, de baixo para cima; as **luas duplas**, os dois polegares ao mesmo tempo, de baixo para cima. Sem a volta, a nota se perde.
 
-Uma lua acende o fogo **laranja**; as duplas, o **verde**; e o verde junto com a garrafa quebrada vira o **roxo**, o mais forte. O lobisomem uiva quando o fogo pega. É só festa: os pontos são os mesmos.
+As luas mudam a cor da fogueira lá atrás: uma lua a deixa **laranja**; as duplas, **verde**; e o verde junto com a garrafa quebrada vira o **roxo**, o mais forte. O lobisomem uiva quando o fogo pega. É só festa: os pontos são os mesmos.
 
 Com um controle de **manche**, na web e no Android, chegam também a **meia-lua** e a **lua cheia**, uma no fim de cada frase: toque a nota e gire o manche meia volta ou a volta inteira, para qualquer lado.
 Valem o mesmo que as outras notas, com um brilho a mais; no manche, quem não gira só perde o brilho.

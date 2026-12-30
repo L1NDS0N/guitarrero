@@ -726,7 +726,7 @@ function frame(t) {
     if (match) rivalFrame(st.words);
     if (st.plaza < 1) {
       if (st.duo) { duo.play(0, play, t); duo.mate(mate.rival?.on ? mate.rival.play : null, t); duo.step(t, duet, mate.online); } else if (st.open >= 0.5) front(singing ? 'voz' : studio.partOf(tune ?? sel), opt.calm);       // com a cortina abrindo, para a troca ser vista
-      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), voice: gape(jaw, now), lead: within(leads, now), near: near(now), lamp: feel.lamp(now, glow) });
+      drawYard(c, t, { beat: beat / stride(chart.beats), mult: Math.min(4, play.level + 1), star: play.spOn, fire: moons.fire, scared: play.rock < 333, solo: within(chart.solos, now), sing: within(sings, now), voice: gape(jaw, now), lead: within(leads, now), near: near(now), lamp: feel.lamp(now, glow) });
       if (singing) canto.paint(c, play, now, SPEEDS[opt.speed]); else drawBoard(c, play, chart, now, SPEEDS[opt.speed]);
       feel.draw(c, now, glow);
       drawHud(c, play, now, len, byHand && maos.signs ? SIGNS.map(s => s.key) : touch || byHand || singing ? null : input.keys.map(k => k.slice(3)), match && mate, st);
@@ -750,7 +750,7 @@ function frame(t) {
     menuPad();
     if (screen === 'assistindo') stands.frame(c, t, SPEEDS[opt.speed]);
   } else if (screen === 'aula') {
-    drawYard(c, t, { beat: treino.drill.now / 500, mult: 2, star: treino.drill.play.spOn });
+    drawYard(c, t, { beat: treino.drill.now / 500, mult: 2, star: treino.drill.play.spOn, fire: treino.fire });
     treino.frame(c, t);
   } else {
     menuPad();

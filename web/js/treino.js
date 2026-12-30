@@ -39,7 +39,8 @@ export class Treino {
     home.input.reset(LANES);
     this.#head();
   }
-  #stop() { this.drill = null; this.home.lesson(null); }
+  get fire() { return this.#moons?.fire; }                  // a cor da fogueira lá atrás
+  #stop() { this.drill = this.#moons = null; this.home.lesson(null); }
   back() {
     if (this.drill) { this.#stop(); return this.#list(); }
     if (this.#done && this.#from !== 'fim') return this.#list();

@@ -406,7 +406,7 @@ final class Game implements Rules.Events {
         for (Rules.Note n : rules.hold) long_ |= n != null;
         double lean = tilt.step(t, long_, false);
         star |= tilt.take();
-        yard.beat = t / 500.0; yard.mult = 2; yard.scared = yard.solo = yard.sing = yard.lead = yard.menu = yard.fail = false; yard.starOn = rules.spOn; yard.lamp = 0;
+        yard.beat = t / 500.0; yard.mult = 2; yard.scared = yard.solo = yard.sing = yard.lead = yard.menu = yard.fail = false; yard.starOn = rules.spOn; yard.lamp = 0; if (board.moons != null) yard.fire = board.moons.fire;
         yard.draw(t);
         drills.frame(dt, es, h, lean, star, curl(0), curl(1), t);
         for (float[] p : tap) for (Button b : buttons) if (p[0] >= b.x && p[0] < b.x + b.w && p[1] >= b.y && p[1] < b.y + b.h) { b.go.run(); return; }
@@ -1067,7 +1067,7 @@ final class Game implements Rules.Events {
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
             yard.beat = (beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)))) / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now);
-            yard.mult = Math.min(4, rules.level + 1); yard.starOn = rules.spOn; snd.wide(rules.spOn && wide); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
+            yard.mult = Math.min(4, rules.level + 1); yard.starOn = rules.spOn; yard.fire = board.moons.fire; snd.wide(rules.spOn && wide); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
             yard.sing = Acts.in(sings, now); yard.voice = Acts.Mouth.gape(chart.mouth, now); yard.near = near(now);
             for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
             feel.step(beatAt, b0, chart.bar[beatAt], now, rules);

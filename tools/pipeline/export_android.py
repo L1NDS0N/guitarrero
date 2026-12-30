@@ -100,7 +100,9 @@ def main(out):
         if f.stem not in BUNDLE:
             f.unlink()
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
-    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n in ("starpower", "fim", "cem", "uivo") else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem", "uivo", "alavanca", "volta")]
+    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n in ("starpower", "cem") else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "cem")]
+    # Em Opus, metade do tamanho com o mesmo som. O SoundPool guarda até 1 MB aberto: em estéreo, uns 5,4 s; cem passa disso
+    jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", ["-c:a", "libopus", "-ar", "48000", "-b:a", "40k" if n == "fim" else "32k" if n == "uivo" else "28k", "-ac", "2" if n in ("fim", "uivo") else "1"]) for n in ("fim", "uivo", "alavanca", "volta", "gameover", "snap", "wrong")]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     icon = Image.open(ROOT / "assets/raw/icone.png").convert("RGB").resize((192, 192), Image.Resampling.LANCZOS)      # a turma: tools/icon.py

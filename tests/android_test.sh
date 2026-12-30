@@ -200,6 +200,7 @@ node tests/life_test.mjs "$T/vida.json"
 node tests/cup_test.mjs "$T/torneios.json"
 node tests/pals_test.mjs "$T/jogadores.json"
 node tests/fim_test.mjs "$B/assets/sfx"
+node tests/fire_test.mjs
 node tests/moons_test.mjs "$T/luas.json"
 node tests/moves_test.mjs "$T/manobras.json"
 node tests/thumbs_test.mjs

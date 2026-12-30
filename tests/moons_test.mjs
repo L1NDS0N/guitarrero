@@ -83,7 +83,6 @@ export function check() {
     if (m.bar) told.push([t, 'alavanca', m.bar]);
     if (m.lit) told.push([t, 'uivo', m.lit]);
     if (m.fire !== was) told.push([t, 'fogo', was = m.fire]);
-    const heat = m.heat(t, blue ? 38000 - t : 0); assert(heat >= 0 && heat <= 1 && (m.fire !== NONE || heat === 0));
   }
   assert.deepStrictEqual(told.filter(x => x[1] === 'fogo').map(x => [Math.round(x[0] / 1000), x[2]]), [[1, ORANGE], [6, NONE], [9, GREEN], [18, NONE], [20, GREEN], [22, PURPLE], [38, GREEN], [43, NONE], [80, BLUE], [85, NONE]], 'os fogos, na ordem');
   assert.deepStrictEqual(told.filter(x => x[1] === 'uivo').map(x => x[2]), [ORANGE, GREEN, GREEN, PURPLE], 'um uivo cada vez que um fogo mais forte pega');
@@ -114,7 +113,7 @@ export function check() {
       const star = rnd() < 0.002; if (star) { p.sp = SP_MAX; p.star(); }
       m.curl(curl); m.step(t, p.spOn); fires.add(m.fire);
       steps.push([t, held, down, swipes, +star, ...curl]);
-      if (steps.length % 25 === 0 || m.lit || m.bar) want.push([steps.length - 1, p.hits, p.misses, p.score, m.i, m.count, m.fire, m.lit, m.bar, m.since, m.heat(t, p.sp), m.half(0), m.half(1), m.near(t)]);
+      if (steps.length % 25 === 0 || m.lit || m.bar) want.push([steps.length - 1, p.hits, p.misses, p.score, m.i, m.count, m.fire, m.lit, m.bar, m.half(0), m.half(1), m.near(t)]);
     }
     touch.push({ song: f, diff: d, lanes, climax, list, steps, want });
   }

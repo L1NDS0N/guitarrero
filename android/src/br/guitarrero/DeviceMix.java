@@ -16,7 +16,7 @@ import java.io.IOException;
  */
 @TargetApi(23)
 final class DeviceMix {
-    private static final int READY = 4000, AHEAD = 200, POLL = 100;        // ms: espera para abrir; som adiantado na saída; de quanto em quanto se pergunta a posição
+    private static final int READY = 4000, AHEAD = 200, NEAR = 80, POLL = 100;        // ms: espera para abrir; o máximo de som adiantado na saída, e quanto no começo; de quanto em quanto se pergunta a posição
     private final File song;
     private final Lift own;
     private Blend blend;
@@ -55,20 +55,36 @@ final class DeviceMix {
         final AudioTrack t = track = new AudioTrack(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
             new AudioFormat.Builder().setSampleRate(rate).setChannelMask(out).setEncoding(pcm).build(), size, AudioTrack.MODE_STREAM, android.media.AudioManager.AUDIO_SESSION_ID_GENERATE);
         t.setVolume(volume);
+        int near = trim(t, rate * NEAR / 1000);
         t.play();
         final Blend b = blend;
-        Thread w = new Thread(() -> write(t, b), "misturador");
+        Thread w = new Thread(() -> write(t, b, near), "misturador");
         w.setDaemon(true); w.start();
     }
-    private void write(AudioTrack t, Blend b) {
+    // O instrumento some no erro e volta no acerto (#185): com muito som adiantado, isso chegaria tarde. Começa com pouco, e só cresce se a saída engasgar.
+    // As duas chamadas são do Android 7, e aqui se compila com a API 23. Devolve quanto ficou; 0: o aparelho não deixa, e fica o tamanho todo
+    private static int trim(AudioTrack t, int frames) {
+        try { return Math.max(0, (Integer) AudioTrack.class.getMethod("setBufferSizeInFrames", int.class).invoke(t, frames)); }
+        catch (ReflectiveOperationException e) { return 0; }
+    }
+    private static int hiccups(AudioTrack t) {
+        try { return (Integer) AudioTrack.class.getMethod("getUnderrunCount").invoke(t); }
+        catch (ReflectiveOperationException e) { return 0; }
+    }
+    private void write(AudioTrack t, Blend b, int near) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
         short[] buf = new short[1024];
+        int late = 0, turn = 0;
         try {
             while (track == t) {
                 int n;
                 synchronized (b) { if (track != t) break; n = b.read(buf, buf.length / 2); }
                 if (n < 0) { t.stop(); break; }             // o que já foi escrito ainda toca até o fim
                 if (n == 0) { Thread.sleep(4); continue; }
+                if (near > 0 && ++turn % 8 == 0) {
+                    int now = hiccups(t);
+                    if (now > late) { int more = trim(t, near + b.mix.rate / 50); if (more <= near) near = 0; else near = more; late = now; Log.i("Guitarrero", "misturador: engasgou, " + near + " quadros adiantados"); }
+                }
                 int got = t.write(buf, 0, n * 2);
                 if (got < 0) { Log.w("Guitarrero", "misturador: a saída caiu, " + got); if (written > 0) start(position()); break; }      // trocou de caixa de som: outra saída, do mesmo lugar
                 synchronized (this) { if (track == t) written += got / 2; }
@@ -100,5 +116,8 @@ final class DeviceMix {
     }
     synchronized void volume(float v) { volume = v; if (track != null) track.setVolume(v); }
     void blue(boolean on) { blend.blue(on); }
+    void missed(boolean on) { blend.missed(on); }
+    void pedals(java.util.List<org.json.JSONArray> l) { blend.pedals(l); }
+    void sway(boolean held, double bend) { blend.sway(held, bend); }
     synchronized void echo(int effect, float level) { if (track != null) { if (effect != 0) track.attachAuxEffect(effect); track.setAuxEffectSendLevel(level); } }
 }

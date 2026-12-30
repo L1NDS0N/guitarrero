@@ -60,7 +60,7 @@ final class DeviceSound implements Sound {
     @Override public synchronized void load(String asset, File file, int silence, Lift own) throws IOException {
         free();
         this.silence = silence;
-        if (own != null && file != null && android.os.Build.VERSION.SDK_INT >= 26) try { mix = new DeviceMix(file, own); Log.i("Guitarrero", "SOM com a faixa do instrumento"); }
+        if (own != null && file != null && android.os.Build.VERSION.SDK_INT >= 26) try { mix = new DeviceMix(file, own); mix.pedals(chains); Log.i("Guitarrero", "SOM com a faixa do instrumento"); }
         catch (IOException | RuntimeException e) { Log.w("Guitarrero", "sem a faixa do instrumento: " + e); }        // toca como sempre
         late = kept().getInt(learnt(), 80);
         if (mix != null) return;
@@ -78,7 +78,7 @@ final class DeviceSound implements Sound {
     }
 
     private void free() { playing = open = false; if (mp != null) mp.release(); if (mix != null) mix.release(); mp = null; mix = null; }
-    synchronized void release() { free(); if (hall != null) hall.release(); pool.release(); }
+    synchronized void release() { free(); hear(null, ""); if (hall != null) hall.release(); pool.release(); }
 
     @Override public synchronized void start(int ms) { start(ms, 1); }
     @Override public synchronized void start(int ms, float speed) {
@@ -96,6 +96,16 @@ final class DeviceSound implements Sound {
         clock.start(waiting ? ms : ms - late, since);
     }
     @Override public synchronized void stop() { wide(false); cries.hush(); lever(3, 0); if (playing && !waiting) { if (mix != null) mix.stop(); else if (mp != null) mp.pause(); } playing = false; }
+    private java.util.List<org.json.JSONArray> chains = java.util.Collections.emptyList();
+    private DeviceRig rig;
+    @Override public synchronized void pedals(java.util.List<org.json.JSONArray> l) { chains = l; if (mix != null) mix.pedals(l); }
+    @Override public synchronized void sway(boolean held, double bend) { if (mix != null) mix.sway(held, bend); }
+    @Override public synchronized void hear(java.util.List<org.json.JSONArray> l, String part) {
+        if (l == null) { if (rig != null) rig.stop(); rig = null; }
+        else if (rig != null && rig.on()) rig.chains = l;
+        else rig = new DeviceRig(l, part);
+    }
+    @Override public synchronized void lean(double bend) { if (rig != null) rig.lean(bend); }
     @Override public synchronized boolean playing() { return playing; }
 
     @Override public synchronized double position() {
@@ -115,9 +125,10 @@ final class DeviceSound implements Sound {
     @Override public synchronized void duck(boolean on) {
         if (none() || (on == ducked && playing)) return;
         ducked = on;
+        if (mix != null) mix.missed(on);
         volume();
     }
-    private void volume() { float v = (ducked ? 0.2f : 1) * under; if (mix != null) mix.volume(v); else mp.setVolume(v, v); }
+    private void volume() { float v = (!ducked ? 1 : mix != null ? Lift.REST : Lift.ALONE) * under; if (mix != null) mix.volume(v); else mp.setVolume(v, v); }
     @Override public synchronized void lower(boolean on) { under = on ? 0.45f : 1; if (!none()) volume(); }
 
     @Override public synchronized void fx(String name, float rate, float vol) {

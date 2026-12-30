@@ -150,7 +150,7 @@ final class TracksCheck {
         p.shot("faixas-partida-640");
 
         // Refazer as notas guarda o que é da pessoa, e a versão gerada volta inteira
-        g.studio.redo(x, p.decoder(), v -> true);
+        g.studio.update(x, p.decoder(), (v, w) -> true, true);
         JSONObject again = g.studio.now(x);
         for (String q : new String[] {"lyrics", "beats", "bars"}) must(again.get(q).toString().equals(c.get(q).toString()), "refazer manteve " + q);
         must(c.getJSONArray("mended").length() > 0, "o editor diz quais acordes são da pessoa");

@@ -194,13 +194,13 @@ final class SingCheck {
         final int[] made = {0};
         Studio.Decoder d = new Studio.Decoder() {
             public Transcriber.Mono decode(File f, Library.Progress p) { throw new IllegalStateException(); }
-            public Map<String, JSONObject> band(File f, List<String> want, JSONObject was, Studio.Says p) {
-                Map<String, JSONObject> all = new HashMap<>();
+            public Studio.Band band(File f, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says p) {
+                Studio.Band all = new Studio.Band();
                 made[0]++;
                 for (String k : want) {
                     JSONObject c = new JSONObject("{\"v\":1,\"beats\":[2000,2500,3000,3500],\"bars\":[0],\"solos\":[],\"chords\":[[2000,\"C\"]],\"notes\":[[[2000,0,0,1,1,1,1]],[[2000,0,0,1,1,1,1]],[[2000,0,0,1,1,1,1]],[[2000,0,0,1,1,1,1]]],\"length_ms\":30000}");
                     if (k.equals("voz") && !mute[0]) c.put("melody", melody);
-                    if (!(k.equals("voz") && mute[0])) all.put(k, c);
+                    if (!(k.equals("voz") && mute[0])) all.charts.put(k, c);
                 }
                 return all;
             }
@@ -232,7 +232,7 @@ final class SingCheck {
         must(x.melody == 8 && x.rev == 0 && s.now(x).getJSONArray("notes").toString().equals(notes) && s.now(x).getJSONArray("melody").similar(melody), "melodia guardada: " + x.melody + " " + x.rev);
         s = new Studio(dir); x = s.items.get(0); must(x.melody == 8, "ao reabrir: " + x.melody);
         s.use(x, "baixo"); must(s.now(x).has("melody"), "o baixo ficou sem a melodia"); s.use(x, "guitarra");
-        mute[0] = true; s.redo(x, d, v -> true); must(x.melody == 8 && s.now(x).has("melody") && x.rev == 1, "refazer perdeu a melodia"); s.undo(x); must(x.melody == 8 && s.now(x).has("melody"), "voltar perdeu a melodia");
+        mute[0] = true; x.gen = 2; s.update(x, d, (v, w) -> true, false); must(x.melody == 8 && s.now(x).has("melody") && x.rev == 1, "refazer perdeu a melodia"); s.undo(x); must(x.melody == 8 && s.now(x).has("melody"), "voltar perdeu a melodia");
         wipe(dir);
     }
     private static void wipe(File f) { File[] l = f.listFiles(); if (l != null) for (File x : l) wipe(x); f.delete(); }

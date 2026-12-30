@@ -83,12 +83,12 @@ export function friend(b, id, name, pic, row) {
   m[3].push([name, face(pic) ? pic : '', ...row]);
   m[3] = best(m[3], CREW, 2);
 }
-/** songs: "id~rev.instrumento" das músicas da pessoa. Notas trocadas zeram os recordes, como a tela de refazer avisa. */
+/** songs: "id~rev.instrumento" das músicas com notas que a pessoa editou, as de agora e as de antes. As marcas de outra versão delas somem, como o editor avisa. */
 export function sweep(b, songs) {
   const cut = s => /^([\w-]*)(?:~(\d+))?(.*)$/.exec(s);
   for (const m of b.maps) {
-    const [, id, rev, part] = cut(m[1].split('/')[0]);
-    if (songs.some(s => { const [, i, r, p] = cut(s); return i === id && p === part && (r ?? '0') !== (rev ?? '0'); })) { m[1] = ''; m[2] = []; }
+    const [, id, rev, part] = cut(m[1].split('/')[0]), all = songs.map(cut).filter(([, i, , p]) => i === id && p === part);
+    if (all.length && all.every(([, , r]) => (r ?? '0') !== (rev ?? '0'))) { m[1] = ''; m[2] = []; }
   }
 }
 

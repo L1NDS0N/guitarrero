@@ -1,7 +1,9 @@
 // Web Audio: a música é o relógio da partida; os efeitos ficam prontos na memória.
-import { BLUE, PLAY, peak, room, soft, unpack } from './lift.js';
+import { RIFF, riff } from './pedal.js';
+import { ALONE, BLUE, GONE, PLAY, REST, peak, room, soft, unpack } from './lift.js';
 
-let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, other = false, open = null, isOpen = false;
+let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, other = false, open = null, isOpen = false, missed = false;
+let stomp = null, chains = [], swung = [false, 0];           // a pedaleira (pedal.js): o AudioWorklet pronto, os pedais ligados e o último balanço dito
 let lift = null;                                            // a faixa do instrumento, somada por cima da música: { buf, lag, bus, gain, node }
 
 export async function wake() {
@@ -15,6 +17,8 @@ export async function wake() {
       fetch(`assets/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { fx[n] = b; }).catch(() => {});
   }
   if (ctx.state !== 'running') await ctx.resume();
+  // sem o AudioWorklet (página sem https, navegador antigo), a música toca sem pedais; e ninguém espera por ele
+  stomp ??= Promise.resolve(ctx.audioWorklet?.addModule(new URL('./pedal.js', import.meta.url))).then(() => { ready = !!ctx.audioWorklet; }, e => console.warn(`pedaleira: ${e.message}`));
 }
 
 function shot(name, rate = 1, vol = 1, loop = false, delay = 0) {
@@ -49,8 +53,16 @@ function err(name, rate, vol) {
   errs.push(e); e.s.onended = () => { errs = errs.filter(x => x !== e); cries = cries.filter(x => x !== e); };
   return e;
 }
+// No erro some o instrumento de quem joga, e a banda baixa pouco; no próximo acerto ele volta na hora, ao volume que tinha
+function drop(on) {
+  if (on === missed) return;
+  missed = on;
+  duck.gain.setTargetAtTime(on ? lift ? REST : ALONE : 1, ctx.currentTime, 0.01);
+  lift?.gain.gain.setTargetAtTime(part(), ctx.currentTime, 0.01);
+}
+const part = () => (missed ? GONE : isOpen ? BLUE : PLAY);
 export function miss() {
-  duck.gain.setTargetAtTime(0.18, ctx.currentTime, 0.01);
+  drop(true);
   if (ctx.currentTime - lastMiss < GAP) return;
   lastMiss = ctx.currentTime;
   err('wrong', 0.94 + Math.random() * 0.12, 0.3);
@@ -72,7 +84,7 @@ export function whammy(way, semis = 0) {
   if (way === 1 && e) { bar = e; const end = e.s.onended; e.s.onended = () => { end(); if (bar === e) bar = null; }; }
 }
 function hush() { for (const e of errs) { e.g.gain.setTargetAtTime(0, ctx.currentTime, 0.015); e.s.stop(ctx.currentTime + 0.1); } errs = []; cries = []; lastMiss = 0; }
-export const unduck = () => duck.gain.setTargetAtTime(1, ctx.currentTime, 0.01);
+export const unduck = () => drop(false);
 
 // No modo azul a música se abre: por cima do som original, que segue inteiro e no tempo, entram os lados mais largos e uma
 // cauda difusa. A cauda é ruído que some aos poucos, diferente em cada ouvido, e por isso espalha sem repetir.
@@ -102,7 +114,7 @@ function opener() {
 export function wide(on) {
   if (!ctx || on === isOpen) return;
   isOpen = on;
-  lift?.gain.gain.setTargetAtTime(on ? BLUE : PLAY, ctx.currentTime, on ? 0.12 : 0.3);
+  if (!missed) lift?.gain.gain.setTargetAtTime(part(), ctx.currentTime, on ? 0.12 : 0.3);
   if (on) {
     open ??= opener();
     clearTimeout(open.off);
@@ -133,8 +145,37 @@ function mixer(own, lag) {
   bus.gain.value = room(top, peak(own.getChannelData(0))) / 2;
   bend.curve = curve ??= Float32Array.from({ length: 4001 }, (_, i) => soft((i - 2000) / 1000));
   gain.connect(bus).connect(bend).connect(duck);
-  return { buf: own, lag, bus, gain, node: null };
+  return { buf: own, lag, bus, gain, node: null, fx: null };
 }
+
+/* ------------------------------------------------ pedaleira (#202): na nota longa, a faixa do instrumento passa pelos pedais */
+
+let ready = false;                                          // o AudioWorklet carregou
+/** Os pedais ligados, para a próxima largada; com a música tocando, na hora. */
+export function setPedals(list) { chains = list; lift?.fx?.port.postMessage({ chains }); }
+function pedals(list) {
+  if (!ready || !list.length) return null;
+  return new AudioWorkletNode(ctx, 'pedaleira', { numberOfOutputs: 2, outputChannelCount: [1, 1], channelCount: 1, channelCountMode: 'explicit', processorOptions: { chains: list } });
+}
+function quit(n) { if (n) { n.port.postMessage({ done: true }); n.disconnect(); } }
+/** A nota longa na mão e o balanço, a cada quadro. */
+export function sway(held, bend) {
+  if (!lift?.fx || held === swung[0] && Math.abs(bend - swung[1]) < 0.01) return;
+  swung = [held, bend]; lift.fx.port.postMessage({ held, bend });
+}
+let demo = null;                                            // a prévia: { s, fx, a, b }
+export const canPedal = () => ready;
+export const pedalsLoaded = () => stomp;
+/** Prévia da pedaleira, em repetição. null cala. Trocar os pedais no meio não recomeça o trecho. */
+export function hear(list, part) {
+  if (!list) { if (demo) { demo.s.stop(); demo.s.disconnect(); quit(demo.fx); demo.out.disconnect(); demo = null; } return; }
+  if (demo) { demo.fx.port.postMessage({ chains: list }); return; }
+  const s = ctx.createBufferSource(), buf = ctx.createBuffer(1, RIFF * ctx.sampleRate, ctx.sampleRate), out = ctx.createGain(), fx = new AudioWorkletNode(ctx, 'pedaleira', { numberOfOutputs: 2, outputChannelCount: [1, 1], processorOptions: { chains: list } });
+  buf.getChannelData(0).set(riff(ctx.sampleRate, part)); s.buffer = buf; s.loop = true; out.gain.value = 1.3;
+  s.connect(fx); fx.connect(out, 0); out.connect(ctx.destination); fx.port.postMessage({ held: true, bend: 0 });
+  s.start(); demo = { s, fx, out };
+}
+export function lean(bend) { demo?.fx.port.postMessage({ held: true, bend }); }
 
 // Baixa e decodifica uma música, avisando o progresso (0 a 1)
 export async function load(url, onProgress, signal) {
@@ -163,7 +204,7 @@ export function start(at = 0, delay = 0, speed = 1) {           // delay em ms: 
   node.playbackRate.value = rate = speed;
   node.connect(lift?.bus ?? duck);
   duck.gain.cancelScheduledValues(0);
-  duck.gain.value = 1;
+  duck.gain.value = 1; missed = false;
   startAt = ctx.currentTime + Math.max(0.08, delay / 1000);
   offset = at;
   const when = startAt + Math.max(0, silence - at) / 1000 / rate, from = Math.max(0, at - silence) / 1000;
@@ -172,13 +213,16 @@ export function start(at = 0, delay = 0, speed = 1) {           // delay em ms: 
   lift.node = ctx.createBufferSource();                     // na mesma amostra que a música, no mesmo relógio
   lift.node.buffer = lift.buf; lift.node.playbackRate.value = rate;
   lift.gain.gain.cancelScheduledValues(0); lift.gain.gain.value = PLAY;
-  lift.node.connect(lift.gain);
+  lift.fx = pedals(chains);
+  if (lift.fx) { lift.node.connect(lift.fx); lift.fx.connect(lift.gain, 0); lift.fx.connect(lift.bus, 1); } else lift.node.connect(lift.gain);
+  swung = [false, 0];
   lift.node.start(when + Math.max(0, -from - lift.lag) / rate, Math.max(0, from + lift.lag));
 }
 export function stop() {
   wide(false); hush();
   try { goNode?.s.stop(); } catch { /* já tinha acabado */ } goNode = null;   // "de novo" ou sair antes do grito: ele não vem atrás
-  if (lift?.node) { try { lift.node.stop(); } catch { /* idem */ } lift.node.disconnect(); lift.node = null; }
+  if (lift?.node) { try { lift.node.stop(); } catch { /* idem */ } lift.node.disconnect(); lift.node = null; quit(lift.fx); lift.fx = null; }
+  hear(null);
   if (node) { node.onended = null; try { node.stop(); } catch { /* ainda não tinha começado */ } node.disconnect(); node = null; }
 }
 /** Atraso da caixa de som, em ms. */

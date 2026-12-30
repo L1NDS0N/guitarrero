@@ -311,6 +311,7 @@
   <p>Escolha músicas deste aparelho. O jogo escuta cada uma, separa os instrumentos e cria as notas de todas as dificuldades e trilhas. Ou comece em branco e ponha as suas. Tudo fica neste navegador. Uma música só sai daqui se você a puser no bloco de uma sala: aí vai direto para o aparelho de quem está com você.</p>
   <label for="estudio-aba">Aba das músicas novas</label><select id="estudio-aba"></select>
   <label for="estudio-ordem">Organizar por</label><select id="estudio-ordem"><option value="artista">Artista</option><option value="genero">Gênero</option><option value="aba">Não organizar</option></select>
+  <span id="estudio-partes-nome">Instrumentos das músicas novas</span><button type="button" id="estudio-partes" aria-describedby="estudio-partes-nome"></button>
   <input type="file" id="estudio-arquivos" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" multiple hidden>
   <button type="button" id="estudio-escolher" class="principal">Escolher músicas</button>
   <button type="button" id="estudio-branco" title="Só a música, com as batidas e os acordes achados: as notas são suas">Começar em branco</button>
@@ -340,6 +341,7 @@
   <button type="button" id="fechar-disco">Fechar</button>
 </dialog>
 
+<dialog id="pedaleira" class="papel" aria-labelledby="pedaleira-titulo"></dialog>
 <dialog id="vida" class="papel" aria-labelledby="vida-titulo"></dialog>
 
 <dialog id="opcoes" aria-labelledby="opcoes-titulo">
@@ -383,6 +385,7 @@
 
 <dialog id="afinar" class="papel" aria-labelledby="afinar-titulo"></dialog>
 
+<dialog id="partes" class="papel" aria-labelledby="partes-titulo"></dialog>
 <dialog id="cantar" class="papel" aria-labelledby="cantar-titulo"></dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">

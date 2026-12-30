@@ -202,6 +202,14 @@ final class Art {
         c.drawBitmap(b, row, dst, img);
     }
     volatile Bitmap cover;                                  // capa da música escolhida, no lugar da turma
+    Bitmap stomps;                                          // os pedais: tools/pedais_art.py, seis por linha
+    void pedal(int i, float x, float y, float w, int alpha) {
+        int s = stomps.getWidth() / 6, tall = s * 288 / 168;
+        row.set(i % 6 * s, i / 6 * tall, (i % 6 + 1) * s, (i / 6 + 1) * tall);
+        dst.set(x, y, x + w, y + w * 288 / 168);
+        img.setAlpha(alpha);
+        c.drawBitmap(stomps, row, dst, img);
+    }
     Bitmap keeps;                                           // suvenires e adornos: tools/vida_art.py, seis por linha
     void keep(int i, float x, float y, float size) {
         int s = keeps.getWidth() / 6;

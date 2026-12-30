@@ -309,8 +309,11 @@ final class Block implements Talk.Files {
     Runnable saved = () -> { };
     private void guard(JSONObject c, File sound, File chart) {
         if (!had.add(c.optString("file"))) return;
+        final FileInputStream heard, written;                    // abertos já: quem sai da partida apaga os provisórios, e mesmo assim a música se guarda
+        try { heard = new FileInputStream(sound); } catch (IOException e) { had.remove(c.optString("file")); return; }
+        try { written = new FileInputStream(chart); } catch (IOException e) { try { heard.close(); } catch (IOException x) { } had.remove(c.optString("file")); return; }
         work(() -> {
-            try { studio.receive(c, sound, chart); saved.run(); return () -> { }; }
+            try { studio.receive(c, heard, written); saved.run(); return () -> { }; }
             catch (IOException e) { return () -> { had.remove(c.optString("file")); notice = c.optString("title") + " dá para tocar agora, mas não coube para ficar guardada."; }; }
         });
     }

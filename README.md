@@ -194,7 +194,8 @@ quatro dificuldades, com 2, 4, 5 e 6 trilhas. Depois, mude o nome, o artista, a 
 | <img src="docs/estudio-web.png" alt="Estúdio na web, com duas músicas e a aba de cada uma"> | <img src="docs/estudio-android.png" alt="Estúdio no Android, com a lista e os botões de nome, artista, aba e ordem"> |
 
 - A música não sai do aparelho, a não ser que você a ponha no bloco de uma sala. Limpar os dados do navegador ou do app apaga as músicas.
-- Música guardada por uma versão antiga do jogo? **Refazer as notas** escuta de novo com o gerador de agora, sem perder as de antes: **Voltar às notas de antes** traz tudo como estava. Os dois zeram os recordes da música.
+- **Instrumentos:** marque uma vez os que você toca, e o jogo faz as notas deles em toda música que entrar. Quer outro? Peça na lista de instrumentos da música e jogue enquanto ele fica pronto. A voz é para cantar no microfone.
+- Música guardada por uma versão antiga do jogo? **Atualizar música** traz o que faltar: notas, acordes e o instrumento mais alto. Nenhum recorde se apaga, e **Voltar às notas de antes** traz tudo como estava, com os recordes delas.
 - Acorde errado? Pause a música na hora em que ele toca, abra "Acorde errado?" e escolha o certo.
 - **Disco de PS1:** "Baixar para PS1" monta a imagem com as músicas que você marcar, até 98 minutos. Vem um `.zip` com `.bin` e `.cue`; no Android, em Downloads (antes do Android 10, na pasta do jogo). O disco ocupa uns 10 MB por minuto; para os cheios, use um computador.
 - "Guardar cópia" põe tudo num arquivo só, e "Abrir cópia" traz de volta, até em outro navegador.

@@ -5,10 +5,12 @@ package br.guitarrero;
 final class Tilt {
     static final int OFF = 0, LIGHT = 1, NORMAL = 2, STRONG = 3;        // quanto é preciso balançar
     private static final double[] PUSH = {Double.POSITIVE_INFINITY, 6, 9, 14};       // m/s² do tranco, já sem a gravidade e sem o estalo do dedo na tela
-    private static final double G = 9.81, DEAD = 0.07, FULL = 0.44;     // radianos: até 4 graus é a mão; em 25 a corda já está no máximo
+    private static final double G = 9.81;
+    static final int FIRM = 0, EASY = 1, LOOSE = 2;         // quanto é preciso inclinar
+    private static final double[] DEAD = {0.07, 0.04, 0.03}, FULL = {0.44, 0.23, 0.115};        // radianos: até onde é só a mão (4, 2,3 e 1,7 graus) e onde a corda chega ao máximo (25, 13 e 6,6)
     private static final int BACK = 350, REST = 400, ROUGH = 250;       // ms: para o tranco voltar, para valer outro, e sem inclinação depois dele
 
-    volatile int sense = NORMAL;
+    volatile int sense = NORMAL, lithe = LOOSE;
     volatile boolean seen;                                  // o sensor está falando
     private int keys;
     private final double[][] sticks = new double[2][2];
@@ -34,7 +36,7 @@ final class Tilt {
         t = at;
         a[0] = x; a[1] = y; a[2] = z;
         if (!seen || dt < 0 || dt > 300) { for (int i = 0; i < 3; i++) { g[i] = a[i]; q[i] = 0; } firstAt = Double.NaN; seen = true; quietAt = at; return; }
-        double trust = Math.max(0.05, 1 - Math.abs(size(a) - G) / 4), slow = ease(dt, 90) * trust, quick = ease(dt, 35);       // no meio do tranco o sensor não diz onde é embaixo
+        double trust = Math.max(0.05, 1 - Math.abs(size(a) - G) / 2), slow = ease(dt, 90) * trust, quick = ease(dt, 35);       // no meio do tranco o sensor não diz onde é embaixo
         for (int i = 0; i < 3; i++) { g[i] += (a[i] - g[i]) * slow; q[i] += (a[i] - g[i] - q[i]) * quick; }
         double f = size(q), push = PUSH[sense];
         if (f >= push * 0.6) roughAt = at;
@@ -64,7 +66,7 @@ final class Tilt {
         if (!holding) base = Double.NaN;
         else {
             if (Double.isNaN(base) && seen) base = lean();  // cada pessoa segura de um jeito: conta de como estava quando a nota começou
-            if (seen && sense != OFF && !rough) { double d = lean() - base; to = Math.signum(d) * clamp((Math.abs(d) - DEAD) / (FULL - DEAD), 0, 1); }
+            if (seen && sense != OFF && !rough) { double d = lean() - base, dead = DEAD[lithe]; to = Math.signum(d) * clamp((Math.abs(d) - dead) / (FULL[lithe] - dead), 0, 1); }
             int key = (keys >> 1) - (keys & 1);
             if (key != 0) to = key;
             if (!taken) for (double[] s : sticks) { double r = clamp((Math.sqrt(s[0] * s[0] + s[1] * s[1]) - 0.25) / 0.65, 0, 1); if (r > Math.abs(to)) to = s[0] < 0 ? -r : r; }

@@ -8,6 +8,7 @@ import { CIFRA, cifra, keep, pitches } from './cifra.js';
 import { changes, frames, harmony } from './harmony.js';
 import { moves } from './moves.js';
 import { SPAN, STEP, TONES, heard, levels, line, solos, tones, turns, twins } from './riff.js';
+import { MAKER, STEPS as LADDER, dress, pick } from './cura.js';
 
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, STEPS = [3];
 for (let k = 3; k < 400; STEPS.push(k)) k = Math.min(400, Math.max(k + 1, Math.round(k * 1.09)));
@@ -144,7 +145,7 @@ function trace(T, n, ms, high = true) {
   return { T, beats, when, high: top, solo: solos(T, top, when.map(t => Math.round(t * FPS / 2000))) };
 }
 /** Notas do Expert de um instrumento, ou null se ele quase não toca: { q, len, tall, solo, both (é acorde), p (a casa de origem, a mesma em todas as repetições) }. */
-function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm, band) {
+function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm, band, maker) {
   const part = PARTS[key], s = stems[key], others = Object.keys(stems).filter(k => k !== key).map(k => stems[k]), n = s.n, vol = smooth(s.all, 5), slots = beats * 4, frame = q => Math.min(n - 1, Math.round(timeAt(ms, q) * FPS / 1000));
   // Provas de cada semicolcheia: o ataque e, no solo, a altura que muda
   const proof = new Float64Array(slots).fill(NONE), at = new Int32Array(slots), force = new Float64Array(slots);
@@ -173,8 +174,9 @@ function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm, band) {
     last = q;
   }
   const wide = key === 'guitarra' && band ? fill({ on, rate, root, mean, ms, slots, frame, vol, s, T, led }, band) : null;
+  const cured = maker === MAKER && band ? pick({ on, rate, root, times, led, mean, ms, slots, frame, vol, loud: s.loud, wall: wide?.wall }, band) : null;      // o segundo gerador (#159) escolhe por cima das mesmas provas
   const fresh = root.map((r, b) => b).filter(b => root[b] === b);
-  for (const r of fresh) plan[r] = [0, 1, 2, 3].filter(k => on[r * 4 + k]).map(k => ({ k, proof: rate[r * 4 + k], force: mean(force, r * 4 + k), extra: wide?.extra[r * 4 + k] || 0, beat: wide?.beat(r * 4 + k) ?? 0, thick: !!wide?.wall[r * 4 + k], look: new Float32Array(TONES), seen: new Map(), lens: [] }));
+  for (const r of fresh) plan[r] = [0, 1, 2, 3].filter(k => on[r * 4 + k]).map(k => ({ k, proof: rate[r * 4 + k], force: mean(force, r * 4 + k), extra: wide?.extra[r * 4 + k] || 0, blow: cured?.blow[r * 4 + k] ?? 0, beat: wide?.beat(r * 4 + k) ?? 0, thick: !!wide?.wall[r * 4 + k], look: new Float32Array(TONES), seen: new Map(), lens: [] }));
   root.forEach((r, b) => { for (const p of plan[r]) notes.push({ q: (b * 4 + p.k) * STEP, p, solo: led[r] }); });
   if (notes.length < 8) return null;
   // Altura e duração, também por todas as vezes
@@ -198,6 +200,7 @@ function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm, band) {
     x.len = p.sure < HUM ? 0 : Math.min(p.lens[p.lens.length >> 1], (notes[i + 1]?.q ?? Infinity) - x.q - RES / 8);
     x.both = !x.solo && key !== 'baixo' && (x.q % (RES / 2) === 0 || timeAt(ms, x.q) - timeAt(ms, x.q - STEP) > 150) && (p.chord && (x.len >= RES || p.force > strong) || p.beat > (p.chord ? STAB : p.thick ? SLAM : Infinity));      // na parede de som não se ouve a quinta, mas é acorde
   });
+  if (cured) dress(notes, ms, cured, key);
   if (key === 'guitarra') notes.moves = moves(notes, pcm, fft, { root, times, when, ms, sense, vol, at: q => at[q / STEP] || frame(q) });
   return notes;
 }
@@ -246,20 +249,11 @@ function tail(ms, q, next, e, least = RES * 0.7, brief = 400) {      // duraçã
   const free = (next ?? Infinity) - RES / 8, last = Math.min(free, e === Infinity && next ? free : tickAt(ms, e * 1000 / FPS)), len = Math.min(RES * 16, Math.floor((last - q) / 24) * 24);
   return len < least || timeAt(ms, q + len) - timeAt(ms, q) < brief ? 0 : len;
 }
-function lanes(at, tall) {                                  // a pista é o lugar da altura entre as que tocam por perto: quanto mais agudo, mais à direita
-  return at.map((q, i) => {
-    const near = new Set();
-    for (let j = i; j >= 0 && at[j] > q - RES * 8; j--) near.add(tall[j]);
-    for (let j = i; j < at.length && at[j] < q + RES * 8; j++) near.add(tall[j]);
-    const list = [...near].sort((a, b) => a - b), place = list.indexOf(tall[i]);
-    return list.length < 3 ? 1 + 2 * place : Math.min(4, Math.floor(place * 5 / list.length));
-  });
-}
 
-/* ------------------------------------------------ voz: uma nota por sílaba ou por altura nova */
+/* ------------------------------------------------ voz, para cantar: uma nota por sílaba ou por altura nova */
 
-/** { set: notas para os botões, ou null; sung: a melodia, cada sílaba com a altura que se cantou } */
-function voiceOf(s, pcm, ms) {
+/** Cada sílaba, com a altura que se cantou. */
+function voiceOf(s, pcm) {
   const size = 2048, hop = HOP * 2, n = Math.floor(pcm.length / hop), win = window(size), tall = new Float64Array(n), least = Math.floor(RATE / 1000), most = Math.floor(RATE / 75), vol = smooth(s.all, 5);
   const re = new Float64Array(size * 2), im = new Float64Array(size * 2), wide = win.map((_, k) => { let v = 0; for (let i = 0; i + k < size; i++) v += win[i] * win[i + k]; return v; });
   const loud = t => vol[Math.min(s.n - 1, t * 2)];
@@ -292,10 +286,7 @@ function voiceOf(s, pcm, ms) {
     if (t - from > 3) notes.push({ from: from * 2, to: t * 2, tall: Math.round([...own].sort((a, b) => a - b)[own.length >> 1]) });
     t--;
   }
-  const best = new Map();
-  for (const x of notes) { const q = Math.round(tickAt(ms, x.from * 1000 / FPS) / 48) * 48; if (q >= RES && !(best.get(q)?.to - best.get(q)?.from >= x.to - x.from)) best.set(q, x); }
-  const at = [...best.keys()].sort((a, b) => a - b), track = lanes(at, at.map(q => best.get(q).tall));
-  return { sung: notes, set: at.length < 8 ? null : at.map((q, i) => [q, tail(ms, q, at[i + 1], best.get(q).to, RES / 2, 260), 1 << track[i]]) };
+  return notes;
 }
 const CRUMB = 0.15, TOUCH = 0.05, LEAP = 8;                 // s: menor que isto é passagem de uma sílaba a outra; vazio que não separa. Semitons: pulo maior que isto, em volta das vizinhas, quase sempre é oitava trocada
 /** Notas para cantar: cada altura na oitava das vizinhas (cantando, qualquer uma vale), e as migalhas juntas da nota que encostam. */
@@ -474,38 +465,43 @@ export function follow(flux, knock, own) {
   return refine(b.reverse());
 }
 
+/** As faixas em que o instrumento quase não toca. */
+export function hushed(mix, stems) { const force = v => v.reduce((a, x) => a + x * x, 0) / v.length, full = force(mix); return Object.keys(stems).filter(k => force(stems[k]) < HUSH * HUSH * full); }
 const ready = ({ peaks: { guitarra: g }, deeps: { baixo: b } }) => ({ found: { n: g.reduce((n, x) => n + x.n, 0), peaks: g.flatMap(x => x.peaks) }, deeps: { loud: glue(b.map(x => x.loud)), tall: glue(b.map(x => x.tall)) } });
 /**
  * mix: a gravação; stems: { voz, bateria, baixo, guitarra, teclado? }, tudo mono a 22050 Hz. want: instrumentos pedidos.
  * got: o que já foi medido fora daqui, { beat: rhythm(mix), bands, tones, peaks e deeps: { faixa: pedaços de measure, na ordem } }; o resultado é o mesmo.
  * was: os acordes guardados desta música, { chords, mended, beats, cifra }: o que a pessoa corrigiu neles passa para os novos.
+ * held: as batidas já achadas nesta música, em ms do som: instrumento somado depois segue as mesmas dos outros.
+ * A voz não vira notas para os dedos (#165): pedida, traz só o que é da música, com as listas de notas vazias.
+ * by: { instrumento: MAKER } (cura.js) pede as notas dele ao segundo gerador, que não faz bateria; sem isso, vale o de sempre.
  * Devolve { instrumento: notas no formato de shared/README.md, ou null se ele quase não toca }. Erro com .code 'muda'.
  */
-export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, got = null) {
+export function listen(mix, stems, want, lead = 0, step = () => {}, was = null, got = null, held = null, by = {}) {
   const parts = (k, v) => (got ? whole(got.bands[k]) : bands(v)), tall = (k, v) => { const p = got?.tones[k]; return p ? { n: p.reduce((n, x) => n + x.n, 0), all: glue(p.map(x => x.all)) } : tones(v, fft); };
   const pcm = { ...stems, guitarra: stems.teclado ? stems.guitarra.map((x, i) => x + stems.teclado[i]) : stems.guitarra }, heard = {}, keys = ['voz', 'bateria', 'baixo', 'guitarra', ...want.includes('teclado') && stems.teclado ? ['teclado'] : []];
   keys.forEach((k, i) => { heard[k] = parts(k, k === 'teclado' ? stems.teclado : pcm[k]); step(0.3 * (i + 1) / keys.length); });
   const beat = got?.beat ?? rhythm(mix, v => step(0.3 + v * 0.3)), knock = stems.bateria.length ? flux(heard.bateria, Math.min(heard.bateria.n, beat.flux.length)) : null;
   if (beat.peaks.length < 8) throw Object.assign(new Error('muda'), { code: 'muda' });
-  const ms = grid(follow(beat.flux, knock, pace(knock, period(beat.flux)))), time = tick => Math.round(timeAt(ms, tick)) + lead, sets = {}, hands = {}, out = {};
+  const ms = held ?? grid(follow(beat.flux, knock, pace(knock, period(beat.flux)))), time = tick => Math.round(timeAt(ms, tick)) + lead, sets = {}, hands = {}, out = {};
   const force = v => Math.sqrt(v.reduce((a, x) => a + x * x, 0) / v.length), full = force(mix);
   const guide = trace(tall('guitarra', pcm.guitarra), heard.guitarra.n, ms), acts = moments(heard, guide), lift = power(heard, guide.when), span = list => list.map(([a, b]) => [time(a * RES), time(b * RES)]);
-  const sing = force(stems.voz) < HUSH * full ? null : voiceOf(heard.voz, stems.voz, ms), melody = sing ? melodyOf(sing.sung, acts.voice, lead) : [], mouth = acts.voice.length ? mouthOf(heard.voz, acts.voice, lead) : null;      // a melodia é da música: vai com as notas de qualquer instrumento
+  const sing = force(stems.voz) < HUSH * full ? null : voiceOf(heard.voz, stems.voz), melody = sing ? melodyOf(sing, acts.voice, lead) : [], mouth = acts.voice.length ? mouthOf(heard.voz, acts.voice, lead) : null;      // a melodia é da música: vai com as notas de qualquer instrumento
   want.forEach((k, i) => {
     if (force(k === 'teclado' ? stems.teclado : pcm[k]) < HUSH * full) { sets[k] = null; return; }
     const alone = k === 'teclado' ? { ...heard, guitarra: parts('so', stems.guitarra) } : Object.fromEntries(Object.entries(heard).filter(([o]) => o !== 'teclado'));
-    sets[k] = k === 'bateria' ? drumsOf(heard.bateria, ms) : k === 'voz' ? sing.set : expertOf(k, alone, ms, k === 'guitarra' ? guide : trace(tall(k, k === 'teclado' ? stems.teclado : pcm[k]), alone[k].n, ms, k !== 'baixo'), pcm[k], lift);
+    sets[k] = k === 'bateria' ? drumsOf(heard.bateria, ms) : k === 'voz' ? [[], [], [], []] : expertOf(k, alone, ms, k === 'guitarra' ? guide : trace(tall(k, k === 'teclado' ? stems.teclado : pcm[k]), alone[k].n, ms, k !== 'baixo'), pcm[k], lift, by?.[k]);
     if (sets[k]?.moves) hands[k] = sets[k].moves;
-    if (sets[k]) sets[k] = Array.isArray(sets[k][0]) ? [...easier(sets[k], ms), sets[k]] : levels(sets[k], ms);
+    if (sets[k] && k !== 'voz') sets[k] = Array.isArray(sets[k][0]) ? [...easier(sets[k], ms), sets[k]] : levels(sets[k], ms, by?.[k] === MAKER ? LADDER : undefined);
     step(0.6 + 0.3 * (i + 1) / want.length);
   });
-  const end = Math.max(RES * 8, ...Object.values(sets).map(s => (s ? s[3].reduce((n, [t, len]) => Math.max(n, t + len), 0) : 0))), beats = [];
+  const last = Math.max(0, ...Object.values(sets).map(s => (s ? s[3].reduce((n, [t, len]) => Math.max(n, t + len), 0) : 0))), end = Math.max(RES * 8, last || (ms.length - 9) * RES), beats = [];
   for (let t = 0; t <= end + RES * 8; t += RES) beats.push(time(t));
   const solo = beats.map((_, b) => acts.solos.some(([a, z]) => b >= a && b < z)), found = cifra({ guitar: pcm.guitarra, bass: stems.baixo, T: guide.T, fft, ...got && ready(got) }, beats.map(b => b - lead), solo).map(([t, name]) => [t + lead, name]);
   const { chords, mended } = was ? keep(found, was, was.cifra ? [] : changes(harmony(mix, was.beats.map(b => b - lead)), was.beats)) : { chords: found }, bars = beats.map((_, i) => i).filter(i => i % 4 === 0);
   for (const k of want) {
     const all = sets[k];
-    out[k] = all && { v: 1, cifra: CIFRA, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), climax: span(lift.climax), voice: acts.voice.map(s => s.map(t => Math.round(t * 1000 / FPS) + lead)), notes: all.map(s => rows(s, all[3][all[3].length - 1][0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), ...melody.length >= 8 && { melody }, ...mouth && { mouth }, chords, ...mended?.length && { mended }, ...hands[k] && { moves: hands[k].map(([a, b, how, by]) => [time(a), time(b), how, by]) } };
+    out[k] = all && { v: 1, cifra: CIFRA, beats, bars, solos: span(acts.solos), vocals: span(acts.vocals), climax: span(lift.climax), voice: acts.voice.map(s => s.map(t => Math.round(t * 1000 / FPS) + lead)), notes: all.map(s => rows(s, all[3].at(-1)?.[0], time).map((r, i) => { if (s[i][3]) r[4] = s[i][3]; return r; })), ...melody.length >= 8 && { melody }, ...mouth && { mouth }, chords, ...mended?.length && { mended }, ...hands[k] && { moves: hands[k].map(([a, b, how, by]) => [time(a), time(b), how, by]) } };
   }
   step(1);
   return out;

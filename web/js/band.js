@@ -1,6 +1,8 @@
 // Som -> notas de cada instrumento: baixa as redes que separam a banda (uma vez só), reparte o trabalho entre os núcleos e chama ear.js.
 // Tudo no aparelho: a música não sai daqui. O Android abre este mesmo arquivo numa página invisível (android/ouvido/).
 export const PARTS = { guitarra: 'Guitarra', baixo: 'Baixo', bateria: 'Bateria', teclado: 'Teclado', voz: 'Voz' };
+/** Os que viram notas para os dedos. A voz não: ela é para cantar (#165). */
+export const MAPS = Object.keys(PARTS).filter(k => k !== 'voz');
 /** O que a página do Android troca: endereço do trabalhador, a gaveta do navegador, quantos trabalhadores, e se há alguém jogando agora (aí só um deles trabalha). */
 export const from = { worker: null, box: true, crew: 0, busy: () => false };
 /** Tempo de cada etapa da última música, em segundos: { redes, separar, notas }. */
@@ -96,21 +98,39 @@ export function separate({ ear, team, count, names, mix, open, step }) {
   });
 }
 
+const WINDOW = 30;                                          // segundos de faixa guardada que se medem por vez: repartir a música toda de uma vez dobraria a memória
+// O mesmo got de separate, tirado de faixas que já estavam separadas
+async function remeasure(ear, team, mix) {
+  const got = { beat: null, bands: {}, tones: {}, peaks: {}, deeps: {} }, jobs = [async w => { got.beat = await w.ask('beat', { mix }); }];
+  let at = 0;
+  await Promise.all(team.map(async (w, i) => {
+    while (!i || !from.busy()) {
+      if (jobs.length) { await jobs.shift()(w); continue; }
+      if (at >= mix.length) return;
+      const was = at, upto = at += WINDOW * 22050;
+      for (const { pcm, ...x } of await ear.ask('cut', { was, upto: upto >= mix.length ? Infinity : upto })) jobs.push(async w => { (got[x.kind][x.key] ??= []).push({ from: x.from, ...await w.ask('measure', { pcm, ...x }, [pcm.buffer]) }); });
+    }
+  }));
+  for (const all of [got.bands, got.tones, got.peaks, got.deeps]) for (const list of Object.values(all)) list.sort((x, y) => x.from - y.from);
+  return got;
+}
+
 /**
  * sound: { mix (mono, 22050 Hz), left, right (44100 Hz) }: passam a ser daqui. want: instrumentos. step(de 0 a 1, texto do que está fazendo).
  * was: os acordes guardados, como em listen (ear.js), para não perder o que a pessoa corrigiu.
- * give(instrumento, faixa): recebe o som separado, em mono a 22050 Hz, de cada um que ganhou notas (lift.js).
- * Devolve { instrumento: notas, ou null se quase não toca }. Erros com .code: 'rede' (não deu para baixar ou rodar), 'muda', 'cancelada'.
+ * give(instrumento, faixa): recebe o som separado, em mono a 22050 Hz, de cada um que toca, pedido ou não (lift.js).
+ * kept: { instrumento: faixa } de outra vez, já no lugar: aí não se baixa nem se separa nada, e give não é chamado. held e by: como em listen.
+ * Devolve { charts: { instrumento: notas, ou null se quase não toca }, names: as faixas desta separação, quiet: as que quase não tocam }. Erros com .code: 'rede' (não deu para baixar ou rodar), 'muda', 'cancelada'.
  */
-export async function hearBand({ mix, left, right }, want, lead, step = () => {}, signal, was, give) {
+export async function hearBand({ mix, left, right }, want, lead, step = () => {}, signal, was, give, kept = null, held = null, by = null) {
   if (signal?.aborted) throw fail('cancelada');
-  if (!able()) throw fail('rede');
-  const crew = [], stop = () => crew.forEach(w => w.stop()), names = want.includes('teclado') ? [...NETS, 'teclado'] : NETS;
+  if (!kept && !able()) throw fail('rede');
+  const crew = [], stop = () => crew.forEach(w => w.stop()), names = kept ? Object.keys(kept) : want.includes('teclado') ? [...NETS, 'teclado'] : NETS;
   signal?.addEventListener('abort', stop);
   try {
     const start = performance.now();
-    let module, files;
-    try {
+    let module, files, got;
+    if (!kept) try {
       const list = await fetch(new URL('redes.json', HOME), { signal }).then(r => (r.ok ? r.json() : Promise.reject(fail('rede')))), total = names.reduce((n, k) => n + list[k].size, 0);
       let sum = 0;
       const got = (n, far) => { sum += n; step(0.15 * sum / total, far ? `Baixando o separador de instrumentos (${Math.round(total / 1e6)} MB, só na primeira vez)` : ''); };
@@ -123,14 +143,19 @@ export async function hearBand({ mix, left, right }, want, lead, step = () => {}
     const ear = worker(), team = Array.from({ length: n }, worker);
     crew.push(ear, ...team);
     if (signal?.aborted) throw fail('cancelada');
-    const count = await ear.ask('sound', { module, left, right, names, want }, [left.buffer, right.buffer]);
-    const got = await separate({ ear, team, count, names, mix, open: (w, i) => w.ask('net', { module, name: names[i], file: files[i] }), step: v => step(0.15 + 0.7 * v, 'Separando os instrumentos') });
+    if (kept) { step(0.1, 'Abrindo o que já foi separado'); await ear.ask('kept', { stems: kept, want }, Object.values(kept).map(v => v.buffer)); got = await remeasure(ear, team, mix); }
+    else {
+      const count = await ear.ask('sound', { module, left, right, names, want }, [left.buffer, right.buffer]);
+      got = await separate({ ear, team, count, names, mix, open: (w, i) => w.ask('net', { module, name: names[i], file: files[i] }), step: v => step(0.15 + 0.7 * v, 'Separando os instrumentos') });
+    }
     team.forEach(w => w.stop());
     lap('separar');
-    const charts = await ear.ask('hear', { mix, lead, was, got }, [mix.buffer], v => step(0.85 + 0.14 * v, 'Escrevendo as notas'));
-    if (give) for (const k of want) if (charts[k]) { await give(k, await ear.ask('stem', { name: k })); if (signal?.aborted) throw fail('cancelada'); }
+    const { charts, quiet } = await ear.ask('hear', { mix, lead, was, got, held, by }, [mix.buffer], v => step(0.85 + 0.1 * v, 'Escrevendo as notas'));
+    if (give && !kept) for (const [i, k] of names.entries()) if (!quiet.includes(k)) {
+      step(0.95 + 0.05 * i / names.length, 'Guardando cada instrumento');
+      await give(k, await ear.ask('stem', { name: k })); if (signal?.aborted) throw fail('cancelada'); }
     lap('notas');
     step(1, 'Escrevendo as notas');
-    return charts;
+    return { charts, names, quiet };
   } finally { signal?.removeEventListener('abort', stop); stop(); }
 }

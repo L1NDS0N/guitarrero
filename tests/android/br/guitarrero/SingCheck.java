@@ -122,7 +122,7 @@ final class SingCheck {
                 p.shot("cantar-ficha-" + (int) vw);
                 must(e.opened == 0, "a ficha abriu o microfone");
                 // Acertar o atraso leva à outra tela e volta para a ficha
-                p.tap(p.vw / 2 - 230 + 98 + 75, (360 - 306) / 2 + 246 + 20); must(p.g.screen == Game.Screen.TUNER, "acertar o atraso"); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.SING, "voltar à ficha: " + p.g.screen);
+                Check.on(p, "Acertar o atraso"); must(p.g.screen == Game.Screen.TUNER, "acertar o atraso"); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.SING, "voltar à ficha: " + p.g.screen);
                 // Negado: diz o que fazer, e volta
                 e.no = true; start(p); e.no = false; p.until(() -> { p.step(100); return p.t % 1000 > 500; }, 16, "tempo");
                 must(p.g.screen == Game.Screen.LOADING && e.to == null, "negado: " + p.g.screen); p.shot("cantar-negado-" + (int) vw);

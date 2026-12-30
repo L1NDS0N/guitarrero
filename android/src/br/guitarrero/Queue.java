@@ -331,41 +331,41 @@ final class Queue {
         synchronized (this) { for (Step s : steps) if (!s.over()) list.add(s); for (int i = steps.size() - 1; i >= 0; i--) if (steps.get(i).over()) list.add(steps.get(i)); }
         int left = left(), foot = up ? 84 : 44, rows = Math.max(1, (int) ((h - foot - 50) / 41)), pages = Math.max(1, (list.size() + rows - 1) / rows);
         page = Math.min(page, pages - 1);
+        g.a.rect(0, -g.lift(), vw, 360 + 2 * g.lift(), 0x9e0d0a16);
         g.a.text("Fila", ox + 6, top + 28, 25, Art.CREAM, -1, true, true);
         g.a.text(g.a.fit(left == 0 ? "Nada andando." : (left == 1 ? "Falta 1." : "Faltam " + left + ".") + " Pode tocar ou sair do jogo: a fila continua.", 14, full - 170), ox + 74, top + 30, 14, Art.CREAM, -1, false, true);
-        g.button("Voltar", ox + full - 84, top + 11, 84, 34, false, false, this::back);
-        g.a.paper(ox, y0, full, h);
+        g.close(ox + full, top + 6, true, this::back);
         for (int i = page * rows; i < Math.min(list.size(), (page + 1) * rows); i++) row(list.get(i), x, y0 + 14 + (i - page * rows) * 41, w);
         if (list.isEmpty()) {
             String[] t = {"Escolha músicas para trazer, quantas quiser,", "ou ponha as antigas para atualizar.", "O jogo faz uma por vez, e você joga enquanto isso."};
-            for (int i = 0; i < t.length; i++) g.a.text(t[i], ox + full / 2, y0 + 80 + i * 24, 15, Art.INK, 0, false, false);
+            for (int i = 0; i < t.length; i++) g.a.text(t[i], ox + full / 2, y0 + 80 + i * 24, 16, Art.CREAM, 0, false, true);
         }
         float by = y0 + h - 44, py = y0 + 14 + rows * 41;
         if (pages > 1) {
-            g.button("<", x, py, 44, 30, false, false, () -> page = Math.max(0, page - 1));
-            g.a.text(page + 1 + " de " + pages, ox + full / 2, py + 15, 13, Art.INK, 0, false, false);
-            g.button(">", x + w - 44, py, 44, 30, false, false, () -> page = Math.min(pages - 1, page + 1));
+            g.loose("<", x, py, 44, 30, false, false, () -> page = Math.max(0, page - 1));
+            g.a.text(page + 1 + " de " + pages, ox + full / 2, py + 15, 14, Art.CREAM, 0, false, true);
+            g.loose(">", x + w - 44, py, 44, 30, false, false, () -> page = Math.min(pages - 1, page + 1));
         }
         float bw = up ? (w - 8) / 2 : (w - 16) / 3;
-        if (left > 0) g.button("Parar tudo", x, by, bw, 32, false, false, this::stopAll);
-        else if (!list.isEmpty()) g.button("Limpar a lista", x, by, bw, 32, false, false, this::clear);
-        if (!old.isEmpty()) g.button(g.a.fit("Atualizar " + (old.size() == 1 ? "1 música" : old.size() + " músicas"), 14.5f, bw - 12), x + bw + 8, by, bw, 32, false, false, () -> { ask = true; g.first(); });
-        g.button("Trazer músicas", up ? x : x + (bw + 8) * 2, up ? by - 40 : by, up ? w : bw, 32, true, true, g::pick);
+        if (left > 0) g.loose("Parar tudo", x, by, bw, 32, false, false, this::stopAll);
+        else if (!list.isEmpty()) g.loose("Limpar a lista", x, by, bw, 32, false, false, this::clear);
+        if (!old.isEmpty()) g.loose(g.a.fit("Atualizar " + (old.size() == 1 ? "1 música" : old.size() + " músicas"), 14.5f, bw - 12), x + bw + 8, by, bw, 32, false, false, () -> { ask = true; g.first(); });
+        g.loose("Trazer músicas", up ? x : x + (bw + 8) * 2, up ? by - 40 : by, up ? w : bw, 32, true, true, g::pick);
     }
     private void row(Step s, float x, float y, float w) {
         boolean good = s.state == GOOD, song = !s.id.isEmpty() && g.studio.find(s.id) != null, act = s.state == RUN || s.state == WAIT || good && song || !good && can(s);
         float in = w - (act ? 92 : 0);
-        g.a.rect(x, y, in, 37, s.state == RUN ? 0x50c8351f : 0x1e14376e);
-        if (song) g.button(null, x, y, in, 37, false, false, () -> { open = false; g.show(s.id); });
-        int ink = Art.INK;
+        g.a.rect(x, y, in, 37, s.state == RUN ? 0xe0571812 : 0xe00d0a16);
+        if (song && g.zone(x, y, in, 37, () -> { open = false; g.show(s.id); })) g.a.rect(x, y, in, 37, 0xff1c56b0);
+        int ink = Art.CREAM;
         g.a.text(g.a.fit(s.title + (s.artist.isEmpty() ? "" : ", " + s.artist), 15.5f, in - 20), x + 10, y + 12, 15.5f, ink, -1, false, false);
         if (s.state == RUN) {
             float bar = in * 0.36f, bx = x + in - bar - 10;
             g.a.text(g.a.fit(line(s), 11.5f, in - bar - 30), x + 10, y + 28, 11.5f, ink, -1, false, false);
-            g.a.rect(bx, y + 22, bar, 10, Art.INK); g.a.rect(bx + 1.5f, y + 23.5f, bar - 3, 7, 0xfff3deab); g.a.rect(bx + 1.5f, y + 23.5f, (bar - 3) * s.done, 7, Art.RED);
-        } else g.a.text(g.a.fit(s.state == WAIT ? what(s) + ". " + turn(s) + "." : s.end, 11.5f, in - 20), x + 10, y + 28, 11.5f, s.state == BAD ? 0xff7a1f12 : ink, -1, false, false);
+            g.a.rect(bx, y + 22, bar, 10, 0xff000000); g.a.rect(bx + 1.5f, y + 23.5f, bar - 3, 7, 0xfff3deab); g.a.rect(bx + 1.5f, y + 23.5f, (bar - 3) * s.done, 7, Art.RED);
+        } else g.a.text(g.a.fit(s.state == WAIT ? what(s) + ". " + turn(s) + "." : s.end, 11.5f, in - 20), x + 10, y + 28, 11.5f, s.state == BAD ? 0xffffb08a : ink, -1, false, false);
         if (!act) return;
-        g.button(s.state == RUN ? "Parar" : s.state == WAIT ? "Tirar" : good ? "Tocar" : "De novo", x + w - 86, y + 1, 86, 35, good, false, () -> { if (good) { open = false; g.play(s.id, s.part); } else if (s.over()) again(s); else stop(s); });
+        g.loose(s.state == RUN ? "Parar" : s.state == WAIT ? "Tirar" : good ? "Tocar" : "De novo", x + w - 86, y + 1, 86, 35, good, false, () -> { if (good) { open = false; g.play(s.id, s.part); } else if (s.over()) again(s); else stop(s); });
     }
     private void question(List<Studio.Item> old) {
         float w = 440, x = g.width() / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 300, "Atualizar músicas?");

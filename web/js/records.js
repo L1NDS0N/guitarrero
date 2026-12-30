@@ -5,6 +5,7 @@ import { starsOf } from './game.js';
 import { wear } from './perfil.js';
 import { PARTS } from './band.js';
 import { mapsOf, partOf } from './studio.js';
+import { rail } from './destino.js';
 import { asked, partChart, turned } from './parts.js';
 const $ = s => document.querySelector(s), STORE = 'guitarrero-marcas';
 const node = (tag, text = '', cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
@@ -23,10 +24,6 @@ export class Records {
       b.onkeydown = e => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!by) return; e.preventDefault(); const l = this.tabs.filter(t => !t.hidden), t = l[(l.indexOf(b) + by + l.length) % l.length]; t.click(); t.focus(); };
     });
     $('#ranking-musica').onchange = e => { this.song = this.songs().find(s => s.id === e.target.value); this.#look(); };
-    $('#ranking-diff').onclick = () => { this.diff = (this.diff + 1) % 4; this.#look(); };
-    $('#ranking-cordas').onclick = () => { this.cords = this.lanes[(this.lanes.indexOf(this.cords) + 1) % this.lanes.length]; this.#look(); };
-    $('#ranking-parte').onclick = () => { const l = mapsOf(this.song); this.song = turned(this.song, l[(l.indexOf(partOf(this.song)) + 1) % l.length]); this.#look(); };
-    $('#ranking-jeito').onclick = () => { this.two = 1 - this.two; this.#look(); };
     $('#fechar-ranking').onclick = () => $('#ranking').close();
   }
   #save() { try { localStorage[STORE] = JSON.stringify(this.book); } catch { /* sem espaço: vale nesta visita */ } }
@@ -85,16 +82,24 @@ export class Records {
 
   /* ------------------------------------------ tela */
 
-  open(song, diff, lanes) {
+  /** menu: veio do Início, e os destinos ficam ao lado. */
+  open(song, diff, lanes, menu) {
     const box = $('#ranking-musica'), all = this.songs(), own = all.filter(s => s.own), group = node('optgroup');
     this.song = song ?? all[0]; this.diff = diff; this.cords = lanes;
     if (!this.song) return;
     group.label = 'Minhas Músicas'; group.append(...own.map(s => new Option(s.title, s.id)));
     box.replaceChildren(...all.filter(s => !s.own).map(s => new Option(s.title, s.id)), ...own.length ? [group] : []);
     box.value = this.song.id;
+    const nav = $('#ranking .rumo'); nav.hidden = !menu; if (menu) rail(nav, '#abrir-ranking', to => to && $('#ranking').close());
     $('#ranking').showModal();
     this.#look();
     this.tabs[this.tab].focus();
+  }
+  /** Um grupo de escolhas ao lado da lista; vazio, some. O foco fica onde estava. */
+  #group(id, keys, names, now, go) {
+    const box = $(`#ranking-${id}`), at = [...box.children].indexOf(document.activeElement);
+    box.replaceChildren(...keys.map((k, i) => { const b = node('button', names[i]); b.type = 'button'; b.setAttribute('aria-pressed', k === now); b.onclick = () => { go(k); this.#look(); }; return b; }));
+    box.hidden = !keys.length; if (at >= 0) box.children[Math.min(at, keys.length - 1)]?.focus();
   }
   async #look() {
     const world = !!this.net() && !this.song.own, s = this.song, turn = ++this.turn, say = t => { $('#ranking-vazio').textContent = t; };
@@ -102,9 +107,11 @@ export class Records {
     this.tabs[2].hidden = !world;
     this.tabs.forEach((b, i) => { b.setAttribute('aria-selected', i === this.tab); b.tabIndex = i === this.tab ? 0 : -1; });
     $('#ranking-folha').setAttribute('aria-labelledby', this.tabs[this.tab].id);
-    $('#ranking-diff').textContent = this.diffs[this.diff]; $('#ranking-cordas').textContent = `${this.cords} cordas`;
-    $('#ranking-jeito').textContent = this.two ? 'A dois' : 'Sozinho'; $('#ranking-jeito').hidden = this.tab === 2;
-    $('#ranking-parte').textContent = PARTS[partOf(s)]; $('#ranking-parte').hidden = s.own || mapsOf(s).length < 2;
+    const maps = s.own ? [] : mapsOf(s);
+    this.#group('parte', maps.length > 1 ? maps : [], maps.map(p => PARTS[p]), partOf(s), p => { this.song = turned(s, p); });
+    this.#group('diff', [0, 1, 2, 3], this.diffs, this.diff, d => { this.diff = d; });
+    this.#group('cordas', this.lanes, this.lanes, this.cords, n => { this.cords = n; });
+    this.#group('jeito', this.tab === 2 ? [] : [0, 1], ['Sozinho', 'A dois'], this.two, k => { this.two = k; });
     $('#ranking-lista').replaceChildren();
     say('');
     if (this.tab === 2) {

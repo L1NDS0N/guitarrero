@@ -41,7 +41,7 @@ final class CloudScreen {
             long s = Math.max(0, (until - System.currentTimeMillis() + 999) / 1000);
             text(until == 0 ? about : about + " Vale por " + s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60 + " e serve uma vez. Não mostre a ninguém: quem o usar entra na sua conta.", x, y + 148, 15, Art.INK);
             if (until == 0) g.button("Copiar", x, foot, 130, 36, false, false, () -> g.host.copy(value));
-            g.button("Voltar", vw / 2 - 80, foot, 160, 36, true, true, this::back);
+            g.close(x + 542, y + 6, this::back);
             return;
         } else {
             int n = cloud.devices;
@@ -56,7 +56,7 @@ final class CloudScreen {
             }
             text(cloud.notice, x, y + 236, 15, Art.RED);
         }
-        g.button("Pronto", vw / 2 - 80, foot, 160, 36, cloud.on(), true, this::back);
+        g.close(x + 542, y + 6, this::back);
     }
     private void twice(String id, String name, String ask, float x, float y, Runnable go) {
         boolean now = sure.equals(id);

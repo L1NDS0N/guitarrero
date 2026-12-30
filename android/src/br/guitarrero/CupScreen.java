@@ -145,7 +145,7 @@ final class CupScreen {
         float x = (vw - W) / 2 + 16, y = g.card(W, H, w[0]), at = y + 47;
         if (cup == null) {
             float tw = up ? IN / 2 - 3 : 150;
-            g.button("Da semana", x, at, tw, 32, !friends, false, () -> tab(false)); g.button("Entre amigos", x + tw + 6, at, tw, 32, friends, false, () -> tab(true));
+            g.group(new String[] {"Da semana", "Entre amigos"}, friends ? 1 : 0, x, at, 2 * tw + 6, 32, k -> tab(k == 1));
             if (up) at += 38;
             float nx = up ? 0 : 320;
             g.button(a.fit("Nome: " + g.who(), 15, IN - nx - 10), x + nx, at, IN - nx, 32, false, false, () -> g.host.ask("Seu nome", g.who(), Names.MAX, g::rename));

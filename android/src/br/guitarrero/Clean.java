@@ -27,6 +27,7 @@ final class Clean {
     static List<File> temp(File cache, File nets, List<Library.Song> songs) {
         List<File> l = pick(new File(cache, "bloco"), BLOCK);
         l.addAll(pick(nets, HALF));
+        l.addAll(Half.files(cache));                        // separação que parou no meio
         List<String> names = new ArrayList<>();
         names.add(APK);
         for (String p : Studio.PARTS) names.add("faixa-" + p + ".ogg");      // sobra de uma conversão interrompida

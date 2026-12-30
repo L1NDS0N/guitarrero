@@ -1,5 +1,5 @@
-// Trabalhador de band.js: ou roda redes e mede faixas ('net', 'run', 'measure', 'beat'), ou guarda o som, escreve as notas ('sound', 'piece', 'give', 'hear') e entrega a faixa de um instrumento ('stem'). Com as faixas guardadas de outra vez, 'kept' toma o lugar de 'sound', e 'cut' reparte as medidas.
-import { Engine, Sound } from './separa.js';
+// Trabalhador de band.js: ou roda redes e mede faixas ('net', 'run', 'measure', 'beat'), ou guarda o som, escreve as notas ('sound', 'piece', 'give', 'part', 'again', 'hear') e entrega a faixa de um instrumento ('stem'). Com as faixas guardadas de outra vez, 'kept' toma o lugar de 'sound', e 'cut' reparte as medidas.
+import { Engine, Sound, pack, pour } from './separa.js';
 import { hushed, listen, measure, rhythm, share } from './ear.js';
 
 let engine, sound, names, stems, want, ready = 0;
@@ -9,7 +9,13 @@ const DO = {
   run({ name, mag }) { return engine.run(name, mag); },
   measure,
   beat({ mix }) { return rhythm(mix); },
-  sound({ module, left, right, names: list, want: parts }) { sound = new Sound(module, left, right); names = list; want = parts; stems = names.map(() => new Float32Array(left.length >> 1)); return sound.count; },
+  sound({ module, left, right, names: list, want: parts, done = [] }) {      // done: os trechos que já estavam prontos (pack), do primeiro em diante
+    sound = new Sound(module, left, right); names = list; want = parts; stems = names.map(() => new Float32Array(left.length >> 1));
+    done.forEach((p, s) => { pour(p, stems, ready); ready = sound.until(s); });
+    return sound.count;
+  },
+  part({ s }) { return pack(stems, s ? sound.until(s - 1) : 0, sound.until(s)); },
+  again({ s }) { return share(all(), want, s ? sound.until(s - 1) : 0, sound.until(s)); },      // as medidas de um trecho que já estava pronto
   piece({ s }) { return sound.piece(s); },
   give({ s, outs }) {                                       // soma o trecho e devolve o que já dá para medir das faixas
     sound.give(s, outs, stems);
@@ -22,6 +28,6 @@ const DO = {
   hear({ mix, lead, was, got, held, by }) { sound = null; const own = all(); return { charts: listen(mix, own, want, lead, v => postMessage({ v }), was, got, held, by), quiet: hushed(mix, own) }; },
 };
 onmessage = ({ data }) => {
-  try { const out = DO[data.op](data); postMessage({ out }, out instanceof Float32Array ? [out.buffer] : Array.isArray(out) ? out.map(x => x.pcm.buffer) : []); }
-  catch (e) { if (!e.code) console.warn(`separador, ${data.op}: ${e.stack}`); postMessage({ error: e.code || (['rede', 'memoria'].includes(e.message) || e instanceof RangeError || e instanceof WebAssembly.RuntimeError ? 'rede' : String(e)) }); }
+  try { const out = DO[data.op](data); postMessage({ out }, ArrayBuffer.isView(out) ? [out.buffer] : Array.isArray(out) ? out.map(x => x.pcm.buffer) : []); }
+  catch (e) { if (!e.code) console.warn(`separador, ${data.op}: ${e.stack}`); postMessage({ error: e.code || (e.message === 'rede' ? 'rede' : e.message === 'memoria' || e instanceof RangeError || e instanceof WebAssembly.RuntimeError ? 'parou' : String(e)) }); }
 };

@@ -42,16 +42,20 @@ final class WebEar {
     private final Studio.Says says;
     private final Desk desk;
     private final CountDownLatch end = new CountDownLatch(1);
-    private volatile String out, code = "rede";
+    private volatile String out, code = "parou";              // por que não deu, até a página dizer outra coisa: ela pode cair sem dizer nada
+    private volatile long moved = System.nanoTime();        // quando a separação andou pela última vez
+    private volatile double far = -1;
+    private final int crew;                                 // trabalhadores; 0: a página escolhe
     private volatile boolean stopped;
     private final Map<String, String> stems = new java.util.concurrent.ConcurrentHashMap<>();
     private int tenth = -1;                                 // o andamento vai para o registro de 10 em 10%
+    private final Half half;                                // os trechos já separados, para continuar se o jogo fechar
     private WebView web;                                    // só na thread da tela
 
     /** O resto do aplicativo: se há alguém na esteira agora, e onde guardar o tempo que levou. */
     interface Desk { boolean playing(); void took(String text); }
 
-    private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk) { this.was = was; this.by = by; this.kept = kept; this.desk = desk; this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; }
+    private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk, int crew) { this.crew = crew; this.was = was; this.by = by; this.kept = kept; this.desk = desk; this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; half = new Half(act.getCacheDir()); }
 
     /** O WebView se atualiza pela loja, à parte do Android: num aparelho sem ela, o do Android 9 é de 2018 e nem abre a página, que ficaria muda. */
     static boolean old(WebView w) {
@@ -64,17 +68,27 @@ final class WebEar {
         return m.totalMem > 1_700_000_000L;                 // vendido como 2 GB ou mais
     }
 
-    /** null: não deu para separar neste aparelho agora. Chame fora da thread da tela. */
+    /** Uma faixa separada, ou Band.why, por que não deu. Se a página cai ou para, tenta mais uma vez, com um trabalhador só, do trecho em que parou. Chame fora da thread da tela. */
     static Studio.Band hear(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk) throws Transcriber.Refused, IOException {
-        WebEar e = new WebEar(act, in, sound, nets, want, was, kept, by, says, desk);
+        Studio.Band b = once(act, in, sound, nets, want, was, kept, by, says, desk, 0);
+        if (!"parou".equals(b.why)) return b;
+        Log.i(TAG, "OUVIDO de novo, com um trabalhador");
+        return once(act, in, sound, nets, want, was, kept, by, says, desk, 1);
+    }
+    private static final long STILL = TimeUnit.MINUTES.toNanos(20);       // parada, e não longa: música grande com o jogo fora da tela passa disso, andando
+    private static Studio.Band once(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk, int crew) throws Transcriber.Refused, IOException {
+        WebEar e = new WebEar(act, in, sound, nets, want, was, kept, by, says, desk, crew);
         act.runOnUiThread(e::open);
-        try { if (!e.end.await(20, TimeUnit.MINUTES)) Log.w(TAG, "ouvido: demorou demais"); }
+        try { while (!e.end.await(10, TimeUnit.SECONDS)) if (System.nanoTime() - e.moved > STILL) { Log.w(TAG, "ouvido: parou de andar"); break; } }
         catch (InterruptedException x) { Thread.currentThread().interrupt(); e.stopped = true; }
         act.runOnUiThread(e::close);
         if (e.stopped) throw new Transcriber.Refused("cancelada");
         if (e.out == null) {
             if (e.code.equals("muda")) throw new Transcriber.Refused("não achei batidas nesta gravação.");
-            return null;
+            Log.w(TAG, "ERRO ouvido: " + e.code);
+            Studio.Band no = new Studio.Band();
+            no.why = e.code;
+            return no;
         }
         try {
             JSONObject o = new JSONObject(e.out), charts = o.getJSONObject("charts");
@@ -88,15 +102,22 @@ final class WebEar {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void open() {
         try { web = new WebView(act); }
-        catch (RuntimeException e) { Log.w(TAG, "ouvido sem WebView: " + e); end.countDown(); return; }
-        if (old(web)) { Log.w(TAG, "ERRO ouvido: WebView velho"); web.destroy(); web = null; end.countDown(); return; }      // vale o gerador antigo
+        catch (RuntimeException e) { Log.w(TAG, "ouvido sem WebView: " + e); code = "velho"; end.countDown(); return; }
+        if (old(web)) { Log.w(TAG, "ERRO ouvido: WebView velho"); web.destroy(); web = null; code = "velho"; end.countDown(); return; }      // vale o gerador antigo
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.setFocusable(false);
         web.addJavascriptInterface(new Object() {
-            @JavascriptInterface public String job() throws JSONException { JSONObject own = new JSONObject(); for (String k : by) own.put(k, Studio.MAKER); return new JSONObject().put("by", own).put("want", new JSONArray(want)).put("lead", Studio.LEAD).put("was", was == null ? JSONObject.NULL : was).put("kept", kept == null ? JSONObject.NULL : new JSONObject().put("names", new JSONArray(kept.names)).put("quiet", new JSONArray(kept.quiet)).putOpt("held", kept.held)).toString(); }
-            @JavascriptInterface public boolean at(double v, String text) { if ((int) (v * 10) != tenth) Log.i(TAG, "OUVIDO " + (tenth = (int) (v * 10)) * 10 + "% " + text); if (!stopped && !says.at((float) v, text)) { stopped = true; end.countDown(); } return !stopped; }
+            @JavascriptInterface public String job() throws JSONException { JSONObject own = new JSONObject(); for (String k : by) own.put(k, Studio.MAKER); return new JSONObject().put("crew", crew).put("by", own).put("want", new JSONArray(want)).put("lead", Studio.LEAD).put("was", was == null ? JSONObject.NULL : was).put("kept", kept == null ? JSONObject.NULL : new JSONObject().put("names", new JSONArray(kept.names)).put("quiet", new JSONArray(kept.quiet)).putOpt("held", kept.held)).toString(); }
+            @JavascriptInterface public boolean at(double v, String text) { if (v != far) { far = v; moved = System.nanoTime(); } if ((int) (v * 10) != tenth) Log.i(TAG, "OUVIDO " + (tenth = (int) (v * 10)) * 10 + "% " + text); if (!stopped && !says.at((float) v, text)) { stopped = true; end.countDown(); } return !stopped; }
+            /** Quantos trechos deste mesmo trabalho já estão prontos. what: o que muda as faixas, dito pela página. */
+            @JavascriptInterface public int half(String what) {
+                try { return half.open(Half.key(sound, what + "|" + act.getPackageManager().getPackageInfo(act.getPackageName(), 0).lastUpdateTime)); }
+                catch (IOException | android.content.pm.PackageManager.NameNotFoundException e) { Log.w(TAG, "ouvido, meio: " + e); return 0; }
+            }
+            @JavascriptInterface public void piece(int i, String b64) { try { if (!stopped) half.put(i, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); } catch (IllegalArgumentException e) { Log.w(TAG, "ouvido, meio: " + e); } }
+            @JavascriptInterface public void whole() { half.wipe(); }
             /** A faixa separada de um instrumento, em Opus. Vai para um arquivo provisório, e o Estúdio a guarda junto com a música. */
             @JavascriptInterface public void stem(String part, String b64) {
                 File f = new File(act.getCacheDir(), "faixa-" + part + ".ogg");
@@ -128,6 +149,7 @@ final class WebEar {
         String p = u.toString().startsWith(HOME) && u.getPath() != null ? u.getPath() : "";
         try {
             if (p.equals("/som")) return give("application/octet-stream", new FileInputStream(sound));
+            if (p.matches("/meio/\\d{1,4}")) return give("application/octet-stream", new FileInputStream(half.piece(Integer.parseInt(p.substring(6)))));
             if (p.startsWith("/faixa/") && kept != null && kept.files.containsKey(p.substring(7))) return give("application/octet-stream", new FileInputStream(kept.files.get(p.substring(7))));
             if (p.equals("/ouvido.html")) return give("text/html", act.getAssets().open("ouvido/ouvido.html"));
             if (p.matches("/js/[a-z-]+\\.js")) return give("text/javascript", act.getAssets().open("ouvido/" + p.substring(4)));
@@ -136,7 +158,11 @@ final class WebEar {
             if (p.matches("/assets/ouvido/[a-z]+\\.net")) {
                 String n = p.substring(15, p.length() - 4);
                 JSONObject o = new JSONObject(Library.text(act.getAssets().open("ouvido/redes.json"))).getJSONObject(n);
-                return give("application/octet-stream", Nets.open(nets, n, o.getLong("size"), o.getString("sha")));
+                boolean have = Nets.kept(nets, n, o.getLong("size"), o.getString("sha"));
+                WebResourceResponse r = give("application/octet-stream", Nets.open(nets, n, o.getLong("size"), o.getString("sha")));
+                r.setResponseHeaders(Nets.note(have));
+                Log.i(TAG, "OUVIDO rede " + n + (have ? ": guardada" : ": baixada"));
+                return r;
             }
         } catch (IOException | JSONException e) { Log.w(TAG, "ouvido: " + e); }
         WebResourceResponse no = give("text/plain", new ByteArrayInputStream(new byte[0]));

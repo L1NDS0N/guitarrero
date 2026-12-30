@@ -24,6 +24,7 @@ final class Game implements Rules.Events {
         void quit();
         void log(String s);
         void ask(String title, String now, int max, Answer to);     // abre o teclado do aparelho
+        default boolean type(String now, float[] box, Answer to) { return false; }      // o campo de Procurar, do aparelho, por cima da tela: responde a cada letra; now nulo o tira. Falso: quem escreve o texto é o jogo
         void pick(Picked to);                                       // escolhe músicas do aparelho; responde uma vez por arquivo, fora do laço
         Studio.Decoder decoder();
         void buzz(int ms, float force);                             // vibra o controle em uso ou o aparelho
@@ -560,7 +561,7 @@ final class Game implements Rules.Events {
         }
         x /= zoom; y = y / zoom - lift;
         if (screen == Screen.PEDALS && rack.touch(id, x, y, kind)) return;
-        if (kind == 0) { finger = new float[] {x, y}; dragX = x; dragY = y; dragged = false; fingers.put(id, new float[] {0}); }
+        if (kind == 0) { finger = new float[] {x, y}; dragX = x; dragY = y; dragged = false; fingers.put(id, new float[] {0}); if (screen == Screen.SONGS) steps.press(y); }
         else if (!fingers.containsKey(id)) return;
         else if (kind == 1) {
             if (Math.abs(y - dragY) > 8 || screen == Screen.SONGS && Math.abs(x - dragX) > 8) { dragged = true; finger = null; }
@@ -1053,6 +1054,7 @@ final class Game implements Rules.Events {
     private static final java.util.Set<Screen> AIM = java.util.EnumSet.of(Screen.LOADING, Screen.PLAY, Screen.PAUSE, Screen.END, Screen.SONGS, Screen.CAMPAIGN, Screen.OPTIONS, Screen.PADS);
     private boolean resumed;                                // a fila que o jogo deixou no meio já voltou a andar
     void frame(Canvas c, long t) {
+        if (screen != Screen.SONGS) steps.field(false);
         frameT = t;
         a.c = c;
         yard.detail = board.detail = host.detail();
@@ -1217,7 +1219,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.DRILLS) drills.draw(vw);
         else if (screen == Screen.STORY) story.draw(vw);
         else if (screen == Screen.MENU) drawMenu();
-        else if (screen == Screen.SONGS) { singing = false; byHand = hand.on; if (parts.open() && !parts.asking()) parts.draw(); else steps.draw(vw, doors()); }      // o recorde da lista é o do jeito de tocar escolhido
+        else if (screen == Screen.SONGS) { singing = false; byHand = hand.on; if (parts.open() && !parts.asking()) parts.draw(); else steps.draw(vw, doors()); steps.field(!parts.open()); }      // o recorde da lista é o do jeito de tocar escolhido
         else if (screen == Screen.CAMPAIGN) campanha.draw(vw);
         else if (screen == Screen.OPTIONS) panel.draw(vw);
         else if (screen == Screen.ABOUT) drawAbout();
@@ -1480,7 +1482,7 @@ final class Game implements Rules.Events {
     final Home home;
     final Steps steps;
     /** Os destinos da barra, no Início e ao lado da escolha da música. */
-    private List<Home.Place> doors() {
+    List<Home.Place> doors() {
         JSONArray lessons = drills.T.optJSONArray("menu");
         List<Home.Place> l = new ArrayList<>();
         l.add(new Home.Place("Jogo Rápido", "Todas as músicas, sem compromisso", "guitarrista", null, this::songs));

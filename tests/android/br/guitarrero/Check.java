@@ -241,6 +241,7 @@ public final class Check {
         public void buzz(int ms, float force) { buzz.add(new int[] {(int) snd.pos, ms}); }
         String typed = "";
         public void ask(String title, String now, int max, Game.Answer to) { to.got(typed); }
+        Game.Answer typing; public boolean type(String now, float[] box, Game.Answer to) { typing = now == null ? null : to; return false; }
         String pasted = ""; public void write(String title, Game.Answer to) { to.got(pasted); } public void text(Game.Answer to) { to.got(pasted); }
         void step(int ms) {
             t += ms;

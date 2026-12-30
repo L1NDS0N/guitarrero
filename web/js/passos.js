@@ -2,6 +2,7 @@
 // Aqui só se escolhe: o que cada escolha faz, e o que fica guardado, é de main.js. As contas, por tests/home_test.mjs.
 import * as perfil from './perfil.js';
 import { faceOf } from './home.js';
+import { find, initial, letters } from './find.js';
 
 export const COVERS = 0, SHEET = 1, PART = 2, DIFF = 3;       // o passo 1 tem duas telas: as capas e o perfil
 const NAMES = ['capas', 'perfil', 'instrumento', 'dificuldade'], TITLES = ['Escolha a música', '', 'Com que instrumento?', 'Qual dificuldade?'];
@@ -69,33 +70,38 @@ export function cover(box, s, picture, now = true) {
 }
 
 /**
- * home: songs() da aba, sel(), take(s) escolhe, stars(s), cats(), tab(), turn(aba), parts() e hards() dos cartões, lanes() e speeds() da janela
+ * home: all() as músicas todas, songs() da aba, sel(), take(s) escolhe, stars(s), cats(), tab(), turn(aba), parts() e hards() dos cartões, lanes() e speeds() da janela
  * ([valor, nome, escolhido]), set(chave, valor), sum() o resumo, how() como vai ser tocada, can(), picture, invite(), exit() ao Início.
  */
 export class Passos {
-  at = COVERS; #home; #seen; #aim = null; #soon = 0; #from = COVERS;
+  at = COVERS; finding = false; #home; #seen; #hits; #aim = null; #soon = 0; #from = COVERS;
   guest = false; #mid = '';                                 // guest: a fileira está parada no convite; mid: a aba e a música que já foram postas no meio
   constructor(home) {
     this.#home = home;
     const list = $('#lista'), click = (id, act) => { $(id).onclick = act; };
     this.#seen = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) this.#cover(e.target); }), { root: list, rootMargin: '0px 300px' });
+    this.#hits = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { this.#hits.unobserve(e.target); this.#cover(e.target); } }));
     list.addEventListener('scroll', () => { this.#soon ||= requestAnimationFrame(() => { this.#soon = 0; this.#slid(); }); }, { passive: true });
     for (const k of ['pointerdown', 'wheel', 'touchstart']) list.addEventListener(k, () => { this.#aim = null; }, { passive: true });
     new ResizeObserver(() => this.centre(false)).observe(list);
     click('#trocar', () => this.go(COVERS)); click('#avancar', () => this.go(PART)); click('#abrir-ajustes', () => { this.draw(); $('#ajustes').showModal(); }); click('#ajustes-pronto', () => $('#ajustes').close()); click('#fechar-ajustes', () => $('#ajustes').close());
     click('#abas-fechar', () => $('#abas').close());
+    click('#procurar', () => this.search()); click('#busca-fechar', () => this.go(COVERS));
+    $('#busca-texto').oninput = () => { this.#only = null; this.#found(); };
+    $('#busca-texto').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#achados button')?.click(); } };
+    new ResizeObserver(() => this.#tight()).observe($('#menu > header'));
     document.querySelectorAll('#passos button').forEach((b, i) => { b.onclick = () => this.go(i ? i + 1 : SHEET); });
   }
   /** Entra num passo. how: com o foco na escolha de agora. */
   go(at, focus = true) {
     if (at !== COVERS && !this.#home.sel()) at = COVERS;
-    this.at = at; this.guest = false;
+    this.at = at; this.finding = this.guest = false;
     this.draw();
     if (focus) this.focus();
   }
   focus() { ($(this.at === COVERS ? '#lista [aria-current=true]' : this.at === SHEET ? '#tocar' : this.at === PART ? '#op-part [aria-pressed=true]' : '#op-diff [aria-pressed=true]') ?? $('#lista button'))?.focus({ preventScroll: true }); }
   /** Um passo para trás; do primeiro, ao Início. */
-  back() { if (this.at === COVERS) this.#home.exit(); else this.go(this.at - 1); }
+  back() { if (this.finding) this.go(COVERS); else if (this.at === COVERS) this.#home.exit(); else this.go(this.at - 1); }
   /** A barra dos destinos, só com os desenhos: os mesmos botões do Início. */
   rail() {
     $('#rumo').replaceChildren(...[...document.querySelectorAll('#itens .linha')].map((o, i) => {
@@ -126,7 +132,7 @@ export class Passos {
     const e = now();
     if (e && was && mid === this.#mid && box.clientWidth) box.scrollLeft = e.offsetLeft + off; else this.centre(false);
   }
-  #cover(li) { const b = li.firstChild, s = this.#home.songs().find(s => s.id === b.dataset.id); this.#seen.unobserve(li); if (s) cover(b.firstChild, s, this.#home.picture); }
+  #cover(li) { const b = li.firstChild, s = this.#home.all().find(s => s.id === b.dataset.id); this.#seen.unobserve(li); if (s) cover(b.firstChild, s, this.#home.picture); }
   /** Quem rola a fileira escolhe a capa que chega ao meio. */
   #slid() {
     const box = $('#lista'), all = [...box.children], mid = box.scrollLeft + box.clientWidth / 2, gap = e => Math.abs(e.offsetLeft + e.offsetWidth / 2 - mid);
@@ -150,7 +156,8 @@ export class Passos {
   draw(byHand = false) {
     const H = this.#home, s = H.sel(), at = this.at = s ? this.at : COVERS;
     if (at !== this.#from) { this.#from = at; if (at === COVERS) requestAnimationFrame(() => this.centre(false)); }
-    $('#menu').dataset.passo = NAMES[at]; $('#passo-titulo').textContent = TITLES[at];
+    if (at !== COVERS) this.finding = false;
+    $('#menu').dataset.passo = this.finding ? 'procurar' : NAMES[at]; $('#passo-titulo').textContent = TITLES[at];
     document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', !!s && b.dataset.id === s.id));
     const mid = JSON.stringify([H.tab(), s?.id, this.guest]);
     if (at === COVERS && !byHand && mid !== this.#mid) this.centre();      // só quando muda o que fica no meio: outro redesenho não puxa a fileira do dedo
@@ -158,6 +165,7 @@ export class Passos {
     const [tabs, now] = groups(H.cats(), H.tab()), had = $('#op-aba').contains(document.activeElement) ? document.activeElement.dataset.v : null;
     $('#op-aba').replaceChildren(...tabs.map(([id, name], i) => { const b = button(name, () => (id === 'abas' ? this.#tabs() : H.turn(id))); b.dataset.v = id; b.setAttribute('aria-pressed', i === now); return b; }));
     if (had !== null) $(`#op-aba [data-v="${had}"]`)?.focus({ preventScroll: true });
+    this.#letters(s); this.#tight();
     $('#tocar').disabled = !H.can() || at === COVERS && this.guest;
     document.querySelectorAll('#passos button').forEach((b, i) => {
       const done = i < Math.max(0, at - 1), here = i === Math.max(0, at - 1);
@@ -191,19 +199,66 @@ export class Passos {
     box.replaceChildren(...all.map(([v, name, on]) => { const b = button(name, () => { this.#home.set(key, v); $(`${id} [data-v="${v}"]`)?.focus(); }); b.dataset.v = v; b.setAttribute('aria-pressed', on); return b; }));
     if (had) box.querySelector('[aria-pressed=true]')?.focus();
   }
+  /** O título sai quando os botões do alto não deixam lugar: o pé já diz em que passo se está. */
+  #tight() { const h = $('#menu > header'); if (!h.clientWidth) return; h.classList.remove('apertado'); h.classList.toggle('apertado', h.scrollWidth > h.clientWidth + 1); }
+  /** As letras embaixo das capas. Com duas ou menos, não há para onde pular. */
+  #letters(s) {
+    const box = $('#letras'), row = this.#home.songs(), l = letters(this.#home.all().map(x => x.title), row.map(x => x.title)), now = s && row.includes(s) ? initial(s.title) : '', key = JSON.stringify([l, now]);
+    if (box.dataset.de === key) return;
+    const had = box.contains(document.activeElement);
+    box.dataset.de = key; box.hidden = l.length < 3;
+    box.replaceChildren(...l.map(([c, i]) => {
+      const b = button(c, () => { this.#home.take(this.#home.songs()[i]);      /* a fileira de agora: a mesma faixa de letras serve a outra aba */ $(`#letras [data-v="${c}"]`)?.focus({ preventScroll: true }); });
+      b.dataset.v = c; b.disabled = i < 0; b.setAttribute('aria-pressed', c === now); if (c === '#') b.setAttribute('aria-label', 'Números e sinais');
+      return b;
+    }));
+    const on = box.querySelector('[aria-pressed=true]');
+    if (on) box.scrollLeft = on.offsetLeft + on.offsetWidth / 2 - box.clientWidth / 2;
+    if (had) on?.focus({ preventScroll: true });
+  }
+  /** Procurar: acha enquanto se escreve, em todas as músicas. */
+  #only = null;                                              // o artista em que se tocou: só as músicas dele
+  search() { this.at = COVERS; this.finding = true; this.#only = null; $('#busca-texto').value = ''; this.draw(); this.#found(); $('#busca-texto').focus(); }
+  #found() {
+    const H = this.#home, all = H.all(), text = $('#busca-texto').value, l = this.#only ? this.#only.map(at => ({ at })) : find(all, text), n = l.length;
+    $('#busca-conta').textContent = !text.trim() ? '' : n ? n === 1 ? '1 achado' : `${n} achados` : 'Nenhum achado';
+    this.#hits.disconnect();
+    $('#achados').replaceChildren(...l.map(r => {
+      const s = all[r.at ?? r.of[0]], b = button('', () => {
+        if (r.of) { this.#only = r.of; $('#busca-texto').value = r.artist; this.#found(); $('#achados button')?.focus(); return; }
+        if (!H.songs().includes(s)) H.turn('todas');
+        H.take(s); this.go(SHEET);
+      }, r.of ? 'pilha' : '');
+      b.append(el('i'), el('b', '', r.of ? r.artist : s.title), el('small', '', r.of ? `Artista, ${r.of.length} músicas` : s.artist)); b.dataset.id = s.id;
+      const li = el('li', '', b);
+      this.#hits.observe(li);
+      return li;
+    }), ...text.trim() && !n ? [el('li', 'nada', 'Nada com esse nome. Confira a escrita, ou ponha a música em Minhas Músicas.')] : []);
+    $('#achados').scrollTo(0, 0);
+  }
   /** As abas da pessoa, que não cabem no grupo. */
   #tabs() {
     const H = this.#home, box = $('#abas');
     $('#abas-lista').replaceChildren(...H.cats().filter(k => k.own).map(k => { const b = button(k.name, () => { box.close(); H.turn(k.id); }); b.dataset.v = k.id; b.setAttribute('aria-pressed', k.id === H.tab()); return b; }));
     box.showModal();
   }
+  /** As setas na busca: do campo para o primeiro achado, por eles, e de volta. */
+  #hunt(dx, dy) {
+    const all = [$('#busca-texto'), $('#busca-fechar'), ...document.querySelectorAll('#achados button')], i = all.indexOf(document.activeElement);
+    if (i < 0) return all[0].focus();
+    all[near(all.map(b => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), i, dx, dy)].focus();
+  }
   /** Setas do teclado e do controle. */
   walk(dx, dy) {
     const now = document.activeElement, list = $('#lista');
+    if (this.finding) return this.#hunt(dx, dy);
     if (dx && list.contains(now)) { [...list.querySelectorAll('button')].at(Math.max(0, Math.min(list.children.length - 1, [...list.children].indexOf(now.parentNode) + dx)))?.focus({ preventScroll: true }); if (now !== document.activeElement && document.activeElement.id === 'convite') document.activeElement.scrollIntoView({ block: 'nearest', inline: 'center' }); return; }
     const all = [...document.querySelectorAll('#menu button')].filter(b => !b.disabled && b.getClientRects().length && (!list.contains(b) || b.getAttribute('aria-current') === 'true' || b.id === 'convite')), i = all.indexOf(now);
     if (i < 0) return this.focus();
-    if (this.at === COVERS && (dy > 0 && $('#op-aba').contains(now) || dy < 0 && $('#menu > footer').contains(now))) return this.focus();      // da beirada, para a capa do meio
+    const bar = $('#letras'), letter = () => bar.querySelector('[aria-pressed=true]:enabled') ?? bar.querySelector(':enabled');
+    if (this.at === COVERS && !bar.hidden && (dy > 0 && list.contains(now) || dy < 0 && $('#menu > footer').contains(now))) return letter()?.focus({ preventScroll: true });      // as letras ficam entre as capas e o pé
+    if (this.at === COVERS && (dy > 0 && now.closest('#menu > header') || dy < 0 && ($('#menu > footer').contains(now) || bar.contains(now)))) return this.focus();      // da beirada, para a capa do meio
+    if (dy > 0 && bar.contains(now)) return $('#tocar').focus();
     if (dy < 0 && list.contains(now)) return $('#op-aba [aria-pressed=true]').focus();
     const b = all[near(all.map(b => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), i, dx, dy)];
     b.focus({ preventScroll: list.contains(b) });

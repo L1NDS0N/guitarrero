@@ -30,6 +30,18 @@ final class HomeCheck {
             Check.must(got.size() == want.length() && Steps.chosen(cats, r.getString(1)) == r.getInt(3), "grupo diferente da web: " + r);
             for (int j = 0; j < got.size(); j++) Check.must(got.get(j)[0].equals(want.getJSONArray(j).getString(0)) && got.get(j)[1].equals(want.getJSONArray(j).getString(1)), "parte " + j + " do grupo: " + r);
         }
+        List<String[]> songs = new ArrayList<>();
+        List<String> titles = new ArrayList<>();
+        for (int i = 0; i < o.getJSONArray("songs").length(); i++) { JSONArray s = o.getJSONArray("songs").getJSONArray(i); songs.add(new String[] {s.getString(0), s.getString(1)}); titles.add(s.getString(0)); }
+        for (int i = 0; i < o.getJSONArray("finds").length(); i++) {
+            JSONArray q = o.getJSONArray("finds").getJSONArray(i);
+            StringBuilder got = new StringBuilder();
+            for (Find.Hit h : Find.find(songs, q.getString(0))) { if (got.length() > 0) got.append(' '); if (h.artist == null) got.append(h.at); else got.append(h.artist).append(':').append(h.of.toString().replaceAll("[\\[\\] ]", "").replace(',', '.')); }
+            Check.must(got.toString().equals(q.getString(1)), "busca por " + q.getString(0) + ": " + got + ", na web " + q.getString(1));
+        }
+        List<String> letters = Find.letters(titles), some = java.util.Arrays.asList("Samba Lelê", "99 Luas", "Sertão");
+        Check.must(letters.size() == o.getJSONArray("alpha").length(), "letras: " + letters);
+        for (int i = 0; i < letters.size(); i++) { JSONArray q = o.getJSONArray("alpha").getJSONArray(i); Check.must(q.getString(0).equals(letters.get(i)) && q.getInt(1) == Find.first(some, letters.get(i)), "letra " + q); }
         List<float[]> row = java.util.Arrays.asList(new float[] {0, 0, 10, 10}, new float[] {20, 0, 10, 10}, new float[] {40, 0, 10, 10}, new float[] {18, 30, 10, 10});
         Check.must(Steps.near(row, 0, 1, 0) == 1 && Steps.near(row, 1, 1, 0) == 2 && Steps.near(row, 2, 1, 0) == 2 && Steps.near(row, 1, 0, 1) == 3 && Steps.near(row, 3, 0, -1) == 1 && Steps.near(row, 0, -1, 0) == 0, "o controle anda diferente da web");
         System.out.println("  ok   início: Continuar e capas iguais às da web");

@@ -872,7 +872,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 #menu > header { grid-area: 1 / 2; display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 12); }
 #passo-titulo { font: 400 calc(var(--u) * 23)/1 Sancreek, Georgia, serif; color: var(--brasa); text-shadow: 0 2px 2px #000, 0 0 5px #000; }
 #op-aba { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; } #op-aba button { flex: 0 1 auto; min-width: 0; max-width: calc(var(--u) * 130); height: max(48px, var(--u) * 42); padding: 0 calc(var(--u) * 13); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#menu:not([data-passo="capas"]) :is(#lista, #op-aba), #menu:not([data-passo="perfil"]) #capa-grande, #menu[data-passo="capas"] #perfil, #menu:not([data-passo="instrumento"]) #op-part, #menu:not([data-passo="dificuldade"]) #op-diff { display: none; }
+#menu:not([data-passo="capas"]) :is(#lista, #op-aba, #letras, #procurar), #menu:not([data-passo="procurar"]) #busca, #menu[data-passo="procurar"] > :is(header, footer, #perfil), #menu:not([data-passo="perfil"]) #capa-grande, #menu[data-passo="capas"] #perfil, #menu:not([data-passo="instrumento"]) #op-part, #menu:not([data-passo="dificuldade"]) #op-diff { display: none; }
 
 #lista { --passo: calc(var(--u) * 130); grid-area: 2 / 2; position: relative; margin: 0; padding: 0 calc(50% - var(--passo) / 2); list-style: none; display: flex; align-items: center; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; }
 #lista li { flex: none; width: var(--passo); }
@@ -932,6 +932,22 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 .gaveta-lado .opcoes { flex-wrap: nowrap; } .gaveta-lado .opcoes button { flex: 1 1 0; min-height: 48px; padding: 0; } .gaveta-lado > .principal { align-self: flex-end; margin-top: auto; min-width: calc(var(--u) * 140); }
 #abas { width: min(460px, 100vw - 24px); } #abas-lista { clear: both; display: grid; gap: 8px; margin-top: 10px; } #abas-lista button { min-height: 48px; text-align: left; }
 
+/* Procurar e as letras para pular */
+#menu > header h1 { white-space: nowrap; margin-right: auto; } #menu > header.apertado h1 { position: absolute; clip-path: inset(50%); }
+#procurar { flex: none; height: max(48px, var(--u) * 42); padding: 0 calc(var(--u) * 14); }
+#letras { grid-area: 2 / 2; align-self: end; position: relative; z-index: 1; display: flex; flex-wrap: nowrap; max-width: 100%; overflow: auto hidden; scrollbar-width: none; margin-bottom: calc(var(--u) * 3); } #letras[hidden] { display: none; }
+#letras button { flex: 1 0 max(48px, var(--u) * 42); height: max(48px, var(--u) * 42); padding: 0; }
+@media (min-aspect-ratio: 1/1) { #menu:has(#letras:not([hidden])) #lista { padding-bottom: max(50px, var(--u) * 46); } #menu:has(#letras:not([hidden])) #lista button:not(.papel) { height: calc(var(--u) * 196); grid-template-rows: calc(var(--u) * 126) auto auto auto; gap: calc(var(--u) * 1); }
+  #menu:has(#letras:not([hidden])) #lista [aria-current="true"] i { width: calc(var(--u) * 122) !important; } #menu:has(#letras:not([hidden])) #lista button:not(.papel) i { width: calc(var(--u) * 90); } }
+#busca { grid-area: 1 / 2 / -1 / -1; display: grid; grid-template: max(48px, var(--u) * 42) minmax(0, 1fr) / minmax(0, calc(var(--u) * 360)) auto minmax(0, 1fr); gap: calc(var(--u) * 8); align-items: center; padding-top: calc(var(--u) * 6); }
+#busca-texto { width: 100%; height: 100%; margin: 0; padding: 0 calc(var(--u) * 12); font: inherit; font-size: max(16px, var(--u) * 17); color: var(--tinta); background: #fff4d8; border: 2.2px solid var(--tinta); border-radius: 6px; appearance: none; } #busca-texto::-webkit-search-cancel-button { display: none; } #busca-texto:focus-visible { outline: 3px solid var(--brasa); outline-offset: 1px; }
+#busca-fechar { margin: 0; position: static; align-self: center; } #busca-conta { text-align: right; color: var(--cal); }
+#achados { grid-column: 1 / -1; align-self: stretch; margin: 0 calc(var(--u) * -4); padding: calc(var(--u) * 4); list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 172), 1fr)); grid-auto-rows: max-content; gap: calc(var(--u) * 8); overflow: hidden auto; }
+#achados button { width: 100%; min-height: calc(var(--u) * 66); display: grid; grid-template: auto auto / calc(var(--u) * 54) minmax(0, 1fr); align-content: center; gap: calc(var(--u) * 2) calc(var(--u) * 12); padding: calc(var(--u) * 6); text-align: left; color: var(--cal); background: rgba(13, 10, 22, .88); border: 0; box-shadow: none; } #achados button:hover { background: rgba(60, 30, 24, .92); }
+#achados i { grid-row: 1 / 3; width: 100%; aspect-ratio: 1; border-radius: 6%; background-color: var(--fuligem); } #achados .capa { background-size: cover; background-position: 50%; } #achados .pilha i { box-shadow: 4px -4px 0 -1px #6b4028, 8px -8px 0 -2px #4a2a1c; }
+#achados b { align-self: end; font-weight: 400; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; } #achados small { align-self: start; font-size: calc(var(--u) * 13); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#achados .nada { grid-column: 1 / -1; color: var(--cal); }
+
 @media (max-aspect-ratio: 1/1) {                               /* em pé: a barra vira uma fileira no alto, e o resto uma coluna só */
   #menu { --u: min(100vw / 350, 1.6px); width: 100vw; height: 100dvh; padding: env(safe-area-inset-top) 8px 0; grid-template: 56px auto minmax(0, 1fr) auto / minmax(0, 1fr) !important; row-gap: 8px; }
   #rumo { grid-area: 1 / 1; flex-direction: row; justify-content: center; align-items: center; gap: 4px; padding: 0; clip-path: none; box-shadow: 0 0 0 100vw transparent; margin: 0 -8px; } #rumo button { flex: 0 1 52px; height: 48px; background-size: 260% 100%; } #rumo i { width: 30px; }
@@ -944,6 +960,8 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
   .cartoes { grid-area: 4 / 1; flex-wrap: wrap; justify-content: center; align-content: safe center; overflow: hidden auto; margin: 0 -8px; padding: 12px 8px; } .cartao { flex: 0 0 calc(50% - var(--u) * 12); max-width: calc(var(--u) * 150); height: calc(var(--u) * 158) !important; } .cartao i { max-width: calc(var(--u) * 86); }
   #menu > footer { grid-area: 4 / 1; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 4px 0 10px; } #menu[data-passo]:not([data-passo="capas"]) > footer { grid-row: 5; } #menu > footer::before { inset: 0 -8px -50vh; } #passos { order: -1; flex: 1 0 100%; justify-content: space-around; gap: 4px; }
   .gaveta-lado { --u: min(100vw / 350, 1.6px); width: 100vw; height: fit-content; margin: auto 0 0; padding-inline: 14px; } .gaveta-lado > .principal { margin-top: calc(var(--u) * 10); }
+  #menu > header { flex-flow: row wrap !important; justify-content: space-between; } #passo-titulo { align-self: center; } #op-aba { flex: 1 0 100%; } #menu > header.apertado h1 { position: static; clip-path: none; }
+  #letras { grid-area: 3 / 1; } #lista { padding-bottom: 54px; } #busca { grid-area: 2 / 1 / -1; grid-template-columns: minmax(0, 1fr) auto; } #busca-conta { grid-column: 1 / -1; text-align: left; } #busca { grid-template-rows: 50px auto minmax(0, 1fr); } #achados { grid-template-columns: 1fr; }
   #menu > .folheto { inset: auto; left: 50%; top: 62px; }
 }
 #menu > .folheto { position: fixed; z-index: 2; left: 50%; top: calc(50dvh - var(--u) * 100); translate: -50%; width: min(var(--u) * 240, 100vw - 40px); height: fit-content; }

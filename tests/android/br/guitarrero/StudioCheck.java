@@ -234,16 +234,11 @@ final class StudioCheck {
         must(w.g.redo.of != null, "abrir o cartão das notas");
         w.shot("refazer-antiga");
         Map<String, String> before = all(dir);
-        w.tap(298, 30 + 162); w.step(16);                   // Refazer as notas
-        w.shot("refazer-aviso");
-        must(!w.g.redo.busy() && all(dir).equals(before), "refez sem avisar");
-        w.tap(300, 30 + 262); w.step(16);                   // Deixar como está
-        must(!w.g.redo.busy() && all(dir).equals(before), "desistir mudou alguma coisa");
+        must(w.g.studio.list().get(0).lacks().toString().equals("[notas, acordes, volume]") && all(dir).equals(before), "o que falta: " + w.g.studio.list().get(0).lacks());
         w.g.key(Game.Key.BACK); w.step(16);
         must(w.g.screen == Game.Screen.STUDIO && w.g.redo.of == null, "voltar fecha só o cartão");
         w.tap(550, 232); w.step(16);
-        w.tap(298, 30 + 162); w.step(16);
-        w.tap(500, 30 + 262); w.step(16);                   // Refazer e apagar
+        w.tap(298, 30 + 162); w.step(16);                   // Atualizar música
         w.shot("refazer-andando");
         w.until(() -> !w.g.redo.busy(), 16, "refazer");
         w.step(16);
@@ -269,10 +264,10 @@ final class StudioCheck {
         must((w.g.rules.score + " " + w.g.rules.stars()).equals(prefs.get("best2/" + id + "~1/1/4")), "recorde do mapa tocado: " + prefs);
         must("5000 4".equals(prefs.get("best2/" + id + "/1/4")), "o recorde velho não foi levado em conta nem mexido");
         must(chart(dir).equals(was.toString()), "voltar não restaurou byte a byte");
-        must(w.g.studio.list().get(0).rev == 2 && !prefs.containsKey("best2/" + id + "~2/1/4") && w.g.studio.list().get(0).stale(), "ficha depois de voltar");
+        must(w.g.studio.list().get(0).rev == 0 && w.g.studio.list().get(0).stale(), "voltar devolve o mapa de antes, com o recorde dele");
         w.g.restart();
         w.until(() -> w.g.screen == Game.Screen.PLAY, 16, "tocar de novo com outras notas");
-        must(w.g.rules.notes.length == 21 && w.g.song.rev == 2, "tocar de novo usou as notas trocadas: " + w.g.rules.notes.length);
+        must(w.g.rules.notes.length == 21 && w.g.song.rev == 0, "tocar de novo usou as notas trocadas: " + w.g.rules.notes.length);
         w.g.pause(); w.step(16);
 
         // Mudar de ideia: as novas voltam inteiras; corrigir um acorde vale para as duas versões
@@ -295,11 +290,9 @@ final class StudioCheck {
         n.step(16); n.tap(300, 87 + 33 + 15);
         n.shot("refazer-lista-640");
         n.tap(420, 232); n.step(16); n.shot("refazer-antiga-640");
-        n.shot("refazer-antiga-640"); n.tap(218, 30 + 162); n.step(16); n.shot("refazer-aviso-640");
-        n.tap(420, 30 + 262); n.step(16);
+        n.shot("refazer-antiga-640"); n.tap(218, 30 + 162); n.step(16);
         n.until(() -> !n.g.redo.busy(), 16, "refazer a 640"); n.step(16); n.shot("refazer-pronta-640");
-        n.tap(320, 30 + 210); n.step(16); n.shot("voltar-aviso-640");
-        n.tap(420, 30 + 262); n.step(16); n.shot("voltou-640");
+        n.tap(320, 30 + 210); n.step(16); n.shot("voltou-640");
         must(chart(cut).equals(was.toString()), "voltar pela tela");
 
         broken(old, cut, id, ear, fresh);
@@ -317,7 +310,8 @@ final class StudioCheck {
         p.step(16); p.tap(300, 87 + 33 + 15); p.tap(550, 232); p.step(16);
         Studio.Item x = p.g.studio.list().get(0);
         must(x.untuned() && p.g.redo.of != null, "acordes antigos reconhecidos");
-        p.tap(502, 30 + 162);                               // Acertar os acordes: sem pergunta, porque nada se perde
+        x.hand = true; p.g.studio.save(); p.step(16);       // notas da pessoa: pergunta, e ficando com as dela só o resto se atualiza
+        p.tap(400, 30 + 162); p.step(16); p.shot("refazer-aviso"); must(!p.g.redo.busy() && x.rev == 0, "refez sem perguntar"); p.tap(500, 30 + 262);
         p.until(() -> !p.g.redo.busy() && !x.untuned(), 16, "acertar os acordes"); p.step(16); p.shot("acordes-prontos");
         JSONObject got = new JSONObject(chart(dir));
         must(got.getJSONArray("notes").toString().equals(was.getJSONArray("notes").toString()) && x.rev == 0 && x.gen == 0 && x.back.isEmpty() && "5000 4".equals(prefs.get("best2/" + id + "/1/4")), "acertar os acordes mexeu nas notas ou nos recordes");
@@ -334,14 +328,14 @@ final class StudioCheck {
         // Corrigido enquanto o jogo escuta: vale o da pessoa, e nada mais muda
         copy(old, dir);
         final Studio t = new Studio(dir);
+        t.list().get(0).hand = true;
         final Studio.Decoder ear = p.decoder();
         c.raw.name[2] = "Bb7";
-        boolean refused = false;
-        try { t.redoChords(t.list().get(0), new Studio.Decoder() {
+        t.update(t.list().get(0), new Studio.Decoder() {
             public Transcriber.Mono decode(File f, Library.Progress q) throws IOException, Transcriber.Refused { return ear.decode(f, q); }
-            public Map<String, JSONObject> band(File f, java.util.List<String> want, JSONObject now, Studio.Says q) throws IOException, Transcriber.Refused { Map<String, JSONObject> m = ear.band(f, want, now, q); t.chords(id, c.raw); return m; }
-        }, v -> true); } catch (Transcriber.Refused e) { refused = e.getMessage().contains("acordes mudaram"); }
-        must(refused && new JSONObject(chart(dir)).getJSONArray("chords").getJSONArray(2).getString(1).equals("Bb7") && t.list().get(0).untuned(), "correção feita no meio se perdeu");
+            public Studio.Band band(File f, java.util.List<String> want, JSONObject now, Studio.Kept kept, Studio.Says q) throws IOException, Transcriber.Refused { Studio.Band m = ear.band(f, want, now, kept, q); t.chords(id, c.raw); return m; }
+        }, (v, w) -> true, false);
+        must(t.list().get(0).rev == 0 && new JSONObject(chart(dir)).getJSONArray("chords").getJSONArray(2).getString(1).equals("Bb7") && t.list().get(0).untuned(), "correção feita no meio se perdeu");
     }
 
     /** Falha de gravação e queda em cada ponto da troca. */
@@ -354,13 +348,13 @@ final class StudioCheck {
             Studio.Item x = s.list().get(0);
             boolean disk = how.endsWith(".novo"), failed = false;
             if (disk) { new File(dir, how).mkdirs(); write(new File(dir, how + "/x"), "x"); }
-            try { s.redo(x, how.startsWith("som") ? (f, p) -> { throw new Transcriber.Refused("não abriu"); } : ear, v -> how.endsWith("fim") ? v < 1 : !how.startsWith("parar") || v < 0.8f); }
+            try { s.update(x, how.startsWith("som") ? (f, p) -> { throw new Transcriber.Refused("não abriu"); } : ear, (v, w) -> how.endsWith("fim") ? v < 1 : !how.startsWith("parar") || v < 0.8f, false); }
             catch (Transcriber.Refused | IOException e) { failed = true; }
             if (disk) clean(new File(dir, how));
             new File(dir, how).delete();
             must(failed && all(dir).equals(want), how + ": mudou o que estava guardado");
             must(x.rev == 0 && x.back.isEmpty() && x.notes[3] == 23 && x.stale(), how + ": a ficha na memória mudou");
-            s.redo(x, ear, v -> true);                      // e dá para tentar de novo em seguida
+            s.update(x, ear, (v, w) -> true, false);         // e dá para tentar de novo em seguida
             must(new JSONObject(chart(dir)).getJSONArray("notes").toString().equals(fresh.getJSONArray("notes").toString()), how + ": tentar de novo");
         }
         // Voltar com o disco cheio também não muda nada
@@ -394,7 +388,7 @@ final class StudioCheck {
         new File(dir, "charts/" + id + ".json").delete();
         s = new Studio(dir);
         must(s.list().size() == 1 && s.list().get(0).empty() && new File(dir, id + ".som").isFile(), "a música se perdeu junto com as notas");
-        s.redo(s.list().get(0), ear, v -> true);
+        s.update(s.list().get(0), ear, (v, w) -> true, false);
         must(!s.list().get(0).empty() && s.list().get(0).back.isEmpty(), "refazer sem notas de antes");
         // Catálogo ilegível: nada é apagado nem gravado por cima
         write(new File(dir, "catalog.json"), "{\"v\":1,\"songs\":[{");
@@ -410,13 +404,13 @@ final class StudioCheck {
         second.list().get(0).title = "Nome novo"; second.save();
         now = all(dir);
         failed = false;
-        try { first.redo(first.list().get(0), ear, v -> true); } catch (IOException e) { failed = true; }
+        try { first.update(first.list().get(0), ear, (v, w) -> true, false); } catch (IOException e) { failed = true; }
         must(failed && all(dir).equals(now), "o estúdio anterior gravou por cima do novo");
         // Apagada no meio da conversão: não volta
         Studio.Item x = second.list().get(0);
         boolean[] once = {false};
         failed = false;
-        try { second.redo(x, ear, v -> { if (v > 0.7f && !once[0]) { once[0] = true; try { second.remove(x); } catch (IOException e) { throw new RuntimeException(e); } } return true; }); } catch (IOException e) { failed = true; }
+        try { second.update(x, ear, (v, w) -> { if (v > 0.7f && !once[0]) { once[0] = true; try { second.remove(x); } catch (IOException e) { throw new RuntimeException(e); } } return true; }, false); } catch (IOException e) { failed = true; }
         must(failed && second.list().isEmpty() && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "música apagada voltou");
     }
 
@@ -671,13 +665,13 @@ final class StudioCheck {
         p.g.studio.undo(x);
         must(text(new File(dir, x.chart)).equals(low) && parts(dir, x, "baixo").equals(guitar), "voltar o baixo mexeu na guitarra");
         p.g.studio.use(x, "guitarra");
-        must(chart(dir).equals(first) && x.map().equals(x.id + "~2"), "a guitarra volta como estava: " + x.map());
+        must(chart(dir).equals(first) && x.map().equals(x.id), "a guitarra volta como estava: " + x.map());
         // Em branco: trocar de instrumento e voltar não perde as batidas
         File in2 = new File(dir, "entra.tmp");
         Files.copy(new File(raw, "coco-do-lobisomem.raw").toPath(), in2.toPath());
         Studio.Item b = p.g.studio.add(in2, "Branco", "", Studio.TAB, "b|1", p.decoder(), v -> true, true);
         p.g.studio.addPart(b, "baixo", p.decoder(), (v, t2) -> true);
-        must(b.empty() && !b.left().contains("guitarra"), "em branco, a guitarra é da pessoa");
+        must(b.empty() && b.has("guitarra"), "em branco, a guitarra é da pessoa");
         p.g.studio.use(b, "baixo"); p.g.studio.use(b, "guitarra");
         must(b.empty() && Edit.check(p.g.studio.now(b)) && !b.others.get("baixo").empty(), "a de branco volta em branco");
     }
@@ -713,7 +707,7 @@ final class StudioCheck {
         must(p.g.screen != Game.Screen.LOADING, "abriu uma dificuldade vazia");
         // refazer guarda o que a pessoa fez; editar de novo mantém a gerada para voltar
         String hers = chart(dir);
-        p.g.studio.redo(x, ear, v -> true);
+        p.g.studio.update(x, ear, (v, w) -> true, true);
         must(!x.hand && x.backHand && x.notes[3] > 50, "refazer por cima das notas da pessoa");
         p.g.studio.undo(x);
         must(chart(dir).equals(hers) && x.hand, "as notas da pessoa voltam");

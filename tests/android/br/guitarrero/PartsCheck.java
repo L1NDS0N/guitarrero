@@ -35,7 +35,7 @@ final class PartsCheck {
         Library.Song coco = song(p);
         must(coco.parts.keySet().toString().equals("[guitarra, baixo]") && coco.parts.get("baixo")[1] == 48 && coco.notes[1] == 68, "o catálogo traz os dois instrumentos");
         p.shot("parte-guitarra");
-        p.tap(x + 27, 87 + 198 + 35); p.step(16);
+        p.tap(x + 27, 87 + 198 + 35); p.step(16); p.shot("parte-lista"); p.tap(400 + 100, 30 + 76 + 18); p.step(16);
         must("baixo".equals(prefs.get("part/" + ID)) && coco.notes[1] == 48 && coco.map().equals(ID + "~0.baixo"), "escolher o baixo: " + prefs);
         p.shot("parte-baixo");
         p.g.auto = true;

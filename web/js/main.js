@@ -34,7 +34,7 @@ import { Feel, HUM } from './feel.js';
 import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
 import { PARTS, from as crew } from './band.js';
-import { asked, choose, partChart, partRow, playing, turned } from './parts.js';
+import { asked, choose, named, partChart, Parts, picks, playing, turned } from './parts.js';
 import { Redo } from './redo.js';
 import { Editor } from './editor.js';
 import * as burner from './burn.js';
@@ -119,7 +119,9 @@ const mapOf = s => (s.rev || other(s) ? `${s.id}~${s.rev ?? 0}${other(s)}` : s.i
 const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, sungKey = s => `${s.id}/${opt.diff}/voz`, bestKey = s => (singing ? sungKey(s) : kitOf(s) ? `${mapOf(s)}/${opt.diff}/5/2/pecas` : `${oldKey(s)}/2${byHand ? maos.signs ? '/libras' : '/mao' : ''}`);       // com a mão cantando ou nas peças da bateria, recorde à parte
 const drums = s => !!s && studio.partOf(s) === 'bateria' && !byHand, kitOf = s => opt.kit && drums(s) && !singing && !match && !attempt && !trial;       // esteira de bateria (kit.js): só para quem a toca sozinho
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
-const bestAt = k => opt.best[`${k}/2`] ?? (opt.best[k] && { ...opt.best[k], score: 0 }), bestOf = s => byHand || singing || kitOf(s) ? opt.best[bestKey(s)] : bestAt(oldKey(s));
+const bestAt = k => opt.best[`${k}/2`] ?? (opt.best[k] && { ...opt.best[k], score: 0 }), bestOf = s => byHand || singing || kitOf(s) ? opt.best[bestKey(s)] : bestAt(oldKey(s)) ?? before(s);
+// E as das notas de antes de atualizar a música, enquanto as novas não têm recorde: as estrelas também ficam
+const before = s => { const b = s.own && s.back && !s.hand && s.wasRev !== undefined && bestAt(oldKey({ ...s, rev: s.wasRev })); return b ? { ...b, score: 0 } : undefined; };
 
 const tabs = () => [{ id: 'todas', name: 'Todas' }, ...cat.categories];
 
@@ -175,9 +177,9 @@ function drawChoice() {
   document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', !!sel && b.dataset.id === sel.id));
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const best = sel && bestOf(sel);
-  $('#resumo').textContent = sel ? `${sel.artist}   ${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
+  $('#resumo').textContent = sel ? `${sel.artist}   ${parts?.doing(sel) ? `Fazendo ${parts.doing(sel).toLowerCase()}   ` : ''}${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
   $('#tocar').disabled = !sel?.notes[opt.diff];
-  $('#op-part').hidden = !sel || studio.partsOf(sel).length < 2;
+  $('#op-part').hidden = !sel || !sel.own && studio.mapsOf(sel).length < 2 && !canSing(sel);
   for (const [id, text] of [['part', PARTS[sel ? studio.partOf(sel) : 'guitarra']], ['diff', cat.difficulties[opt.diff]], ['lanes', kitOf(sel) ? 'Peças' : `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
     const b = $(`#op-${id}`);
     b.replaceChildren(node('i', '‹ '), text, node('i', ' ›'));
@@ -187,7 +189,7 @@ function drawChoice() {
 
 const speedName = i => `${SPEEDS[i] === 1 ? '1.0' : SPEEDS[i]}x`;
 const ADJUST = {                                            // ajuste -> [valores, atual, pôr]
-  part: () => [studio.partsOf(sel), studio.partOf(sel), v => setPart(sel, v)],
+  part: () => [studio.mapsOf(sel), studio.partOf(sel), v => setPart(sel, v)],
   diff: () => [cat.difficulties.map((d, i) => i), opt.diff, v => { opt.diff = v; }],
   lanes: () => (drums(sel) ? [[-1, 0, 1], 0, nextLanes] : [LANES, opt.lanes, v => { opt.lanes = v; }]),
   speed: () => [SPEEDS.map((x, i) => i), opt.speed, v => { opt.speed = v; choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice); }],
@@ -279,9 +281,8 @@ async function hearMe(go) {
   if (!why) return go();
   $('#carga-nome').textContent = sel.title; $('#carga-erro').hidden = false; $('#carga-erro').textContent = why;
 }
-/** Dá para cantar, ou para escutar a voz e descobrir: há melodia, notas da voz ou letra. */
-const canSing = s => !!s.melody || !!s.own && (studio.partsOf(s).includes('voz') || !!known(s.id));
-const known = id => { try { return JSON.parse(localStorage.getItem(`letra:${id}`))?.lrc; } catch { return ''; } };
+/** Dá para cantar, ou para escutar a voz e descobrir: só não há o que cantar onde já se viu que a voz quase não aparece. */
+const canSing = s => !!s.melody || !!s.own && !s.quiet?.includes('voz');
 
 // Baixa notas e áudio; devolve true quando a música está pronta
 let begun = '';                                             // o instrumento que o servidor confirmou nesta partida: um de antes disso não responde, e o placar do baixo não vai parar no ranking da guitarra
@@ -961,7 +962,7 @@ const onNet = {
 const look = (p, size) => (p.wear ? vida.face(size, p.pic, p.wear) : perfil.wear(node('span', ''), p.pic));
 function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('fala', on); }
 function drawRoom() {
-  const host = room.you === 0, me = room.players[room.you], house = cat.songs.find(s => !s.own && s.id === room.song), parts = me.part && house ? studio.partsOf(house) : [], two = parts.length > 1;      // servidor antigo não manda part
+  const host = room.you === 0, me = room.players[room.you], house = cat.songs.find(s => !s.own && s.id === room.song), parts = me.part && house ? studio.mapsOf(house) : [], two = parts.length > 1;      // servidor antigo não manda part
   $('#sala-codigo').textContent = room.room;
   const size = room.size ?? 2, many = size > 2, lack = size - room.players.length;
   $('#sala-gente').classList.toggle('turma', many);
@@ -1193,6 +1194,7 @@ function setupCloud(url) {
 
 const NEW_TAB = '+';
 let own = [], working = 0;
+const waiting = [];                                          // quem espera a vez no Estúdio, na ordem
 async function openOwn(song) {
   const got = block?.source(song.id), f = got ?? await studio.open(song.id);
   if (!f) throw new Error('sumiu');
@@ -1229,23 +1231,27 @@ function tabPicker(select, now, change) {
     f.focus();
   };
 }
-// Apaga os recordes de uma música; com now, só os das notas antigas do instrumento que ela toca agora
+// Apaga os recordes de uma música; com now, só os das versões do instrumento de agora que não existem mais: nem as notas de agora, nem as de antes
 const forget = (id, now) => {
-  for (const k of Object.keys(opt.best)) if ((k.startsWith(`${id}/`) || k.startsWith(`${id}~`)) && !(now && (k.endsWith('/voz') || k.startsWith(`${mapOf(now)}/`) || (/^[^/.]*(\.\w+)?/.exec(k)[1] ?? '') !== other(now)))) delete opt.best[k];
+  const keep = now && [now, ...now.back && now.wasRev !== undefined ? [{ ...now, rev: now.wasRev }] : []].map(s => `${mapOf(s)}/`);
+  for (const k of Object.keys(opt.best)) if ((k.startsWith(`${id}/`) || k.startsWith(`${id}~`)) && !(now && (k.endsWith('/voz') || keep.some(m => k.startsWith(m)) || (/^[^/.]*(\.\w+)?/.exec(k)[1] ?? '') !== other(now)))) delete opt.best[k];
   store();
 };
 /** Uma conversão por vez: enquanto anda, não entra outra nem se edita. */
 function hold(by) {
   working += by;
   for (const b of document.querySelectorAll('#estudio-escolher, #estudio-branco, [id^="editar-"]')) b.disabled = !!working;
+  if (!working) waiting.shift()?.();
 }
-const lock = on => { if (on && working) return false; hold(on ? 1 : -1); return true; };
-const renoted = (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); forget(id, s); mergeOwn(); };
-const redo = new Redo({
-  redraw: () => drawStudio(),
-  lead: () => cat.lead_ms, lock, done: renoted,
-});
-const band = { lock, busy: id => redo.on(id), lead: () => cat.lead_ms, say: t => { $('#estudio-aviso').textContent = t; }, done: (id, diff) => { const s = own.find(x => x.id === id); if (s) { Object.assign(s, diff); mergeOwn(); } } };
+const renoted = (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); if (s.hand) forget(id, s); mergeOwn(); };       // só quem edita zera, e o editor avisa antes
+/** Espera acabar o que está andando e toma a vez. A conta e a troca são no mesmo passo: dois pedidos nunca entram juntos. */
+const turn = async () => { while (working) await new Promise(ok => { waiting.push(ok); }); hold(1); };
+const band = {
+  turn, free: () => hold(-1), busy: id => redo.on(id), lead: () => cat.lead_ms, find: id => cat.songs.find(s => s.id === id), say: t => { $('#estudio-aviso').textContent = t; },
+  done: (id, diff) => { const s = own.find(x => x.id === id); if (s) { Object.assign(s, diff); mergeOwn(); } },
+  changed: () => { drawChoice(); if ($('#estudio').open) drawStudio(); }, use: (s, k) => { setPart(s, k); store(); drawList(); }, sings: s => !!canto && (s.own || canSing(s)), sing: s => canto.open(s),
+};
+const redo = new Redo({ lead: band.lead, turn, free: band.free, done: band.done }), parts = new Parts(band, $('#partes'));
 const editor = new Editor({
   box: $('#editor'), get names() { return cat.difficulties; }, lead: () => cat.lead_ms, offset: () => opt.offset, lanes: () => opt.lanes,
   records: s => Object.keys(opt.best).some(k => k.startsWith(`${mapOf(s)}/`)),
@@ -1262,6 +1268,7 @@ function drawStudio() {
   const last = opt.tab || 'Minhas músicas';
   tabPicker($('#estudio-aba'), last, v => { opt.tab = v; store(); drawStudio(); });
   $('#estudio-ordem').value = opt.order;
+  $('#estudio-partes').textContent = named(picks(opt.parts)).replace(/^./, c => c.toUpperCase());
   const act = (text, label, go, off) => { const b = node('button', text); b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label); b.onclick = go; return b; };
   const fields = () => [...document.querySelectorAll('#estudio-lista input')], busy = document.activeElement, at = fields().indexOf(busy);     // o que a pessoa já escrevia noutro campo quando a lista se refaz
   $('#estudio-lista').replaceChildren(...own.map((s, i) => {
@@ -1289,7 +1296,7 @@ function drawStudio() {
     const edit = act('Editar notas', `Editar as notas de ${s.title}`, () => openEditor(s), working);
     edit.id = `editar-${s.id}`;
     bar.append(edit, act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
-    li.append(field('title', 'Nome'), field('artist', 'Artista'), field('genre', 'Gênero'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), partRow(s, band), redo.row(s), bar);
+    li.append(field('title', 'Nome'), field('artist', 'Artista'), field('genre', 'Gênero'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), parts.row(s), redo.row(s), bar);
     return li;
   }));
   const f = at < 0 ? null : fields()[at];
@@ -1301,7 +1308,7 @@ function drawStudio() {
 async function takeIn(f, step, signal, meta, want, empty = false) {
   const old = own.find(s => s.src === `${f.name}|${f.size}`);
   if (old) return old;
-  meta ??= await studio.names(f);
+  meta ??= await studio.names(f); want ??= picks(opt.parts);
   hold(1);
   try {
     const s = await studio.convert(f, { ...meta, tab: opt.tab || 'Minhas músicas', order: own.length ? own[own.length - 1].order + 1 : 0 }, cat.lead_ms, step, empty, signal, want);
@@ -1314,9 +1321,9 @@ async function addFiles(files, empty) {
   const say = t => { $('#estudio-aviso').textContent = t; }, bad = [];
   let good = 0, plain = 0;
   hold(1);
-  const want = empty ? undefined : await choose($('#estudio-instrumentos'), files.length, opt.parts ?? ['guitarra']);
+  const want = empty ? undefined : opt.parts ? picks(opt.parts) : await choose($('#estudio-instrumentos'), ['guitarra'], true);
   if (want === null) return hold(-1);
-  if (want) { opt.parts = want; store(); }
+  if (want && !opt.parts) { opt.parts = want; store(); drawStudio(); }
   for (const [i, f] of files.entries()) {
     const meta = await studio.names(f), which = files.length > 1 ? ` (${i + 1} de ${files.length})` : '';
     if (own.some(s => s.src === `${f.name}|${f.size}`)) { bad.push(`${meta.title}: já está na lista.`); continue; }
@@ -1328,12 +1335,13 @@ async function addFiles(files, empty) {
     } catch (e) { bad.push(`${meta.title}: ${e.message}`); }
   }
   hold(-1);
-  say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para ${empty ? 'editar' : 'tocar'}.`, plain && 'Não consegui separar os instrumentos desta vez, e as notas seguem a banda inteira. Com internet, toque em Refazer as notas.', ...bad].filter(Boolean).join(' '));
+  say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para ${empty ? 'editar' : 'tocar'}.`, plain && 'Não consegui separar os instrumentos desta vez, e as notas seguem a banda inteira. Com internet, toque em Atualizar música.', ...bad].filter(Boolean).join(' '));
 }
 async function setupStudio() {
   $('#abrir-estudio').onclick = () => { drawStudio(); $('#estudio').showModal(); tips.offer($('#estudio'), [...heard ? ['acorde'] : [], ...own.length ? ['notas'] : [], ...forDisc().length > 2 ? ['disco'] : []]); };
   $('#fechar-estudio').onclick = () => $('#estudio').close();
   $('#estudio-ordem').onchange = e => { opt.order = e.target.value; store(); mergeOwn(); };
+  $('#estudio-partes').onclick = async () => { const l = await choose($('#estudio-instrumentos'), picks(opt.parts)); if (l) { opt.parts = l; store(); drawStudio(); } $('#estudio-partes').focus(); };
   let blank = false;
   $('#estudio-escolher').onclick = () => { blank = false; $('#estudio-arquivos').click(); };
   $('#estudio-branco').onclick = () => { blank = true; $('#estudio-arquivos').click(); };
@@ -1341,9 +1349,9 @@ async function setupStudio() {
   $('#estudio-guardar').onclick = async () => {
     const say = t => { $('#estudio-aviso').textContent = t; };
     say('Juntando as músicas...');
-    working++;                                              // apagar no meio deixaria a cópia sem a música
+    hold(1);                                                // apagar no meio deixaria a cópia sem a música
     try { save(await studio.backup(own), 'minhas-musicas-guitarrero.zip'); say('Cópia pronta: guarde o arquivo baixado.'); } catch (e) { say(studio.why(e.code)); }
-    $('#estudio-escolher').disabled = !!--working;
+    hold(-1);
   };
   $('#estudio-trazer').onclick = () => $('#estudio-copia').click();
   $('#estudio-copia').onchange = async e => {
@@ -1465,8 +1473,9 @@ function setupTuner() {
   canto = new Canto({
     opt, tune, start: s => { sel = s; begin(true); }, best: s => opt.best[sungKey(s)], level: () => cat.difficulties[opt.diff], lost: text => { if (screen === 'jogo' && singing) pause(text); },
     find: async (s, step, signal) => {
-      if (!lock(true)) throw new Error('Espere acabar o que está andando em Minhas músicas.');
-      try { Object.assign(s, await studio.findMelody(s.id, cat.lead_ms, step, signal)); } catch (e) { throw new Error(studio.why(e.code)); } finally { lock(false); }
+      if (working) step(0, 'Na fila: começa quando a outra música acabar');
+      await turn();
+      try { signal?.throwIfAborted(); Object.assign(s, await studio.findMelody(s.id, cat.lead_ms, step, signal)); } catch (e) { Object.assign(s, e.diff); throw new Error(studio.why(e.code)); } finally { hold(-1); }
       drawChoice();
     },
   });
@@ -1608,7 +1617,7 @@ function setup() {
   choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
   sel = songs()[0] ?? null;
   drawList();
-  for (const key in ADJUST) $(`#op-${key}`).onclick = () => adjust(key, 1);
+  for (const key in ADJUST) $(`#op-${key}`).onclick = () => (key === 'part' ? parts.open(sel.id) : adjust(key, 1));
   document.querySelectorAll('#itens .linha').forEach(b => {
     b.onfocus = () => { document.querySelectorAll('#itens .linha').forEach(x => x.setAttribute('aria-current', x === b)); $('#dica').textContent = b.dataset.dica; };
     b.onpointerenter = e => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); };

@@ -275,7 +275,7 @@ final class PalsCheck {
             both(two, () -> a.g.screen == Game.Screen.PLAY && b.g.screen == Game.Screen.PLAY, "largar o desafio");
             both(two, () -> a.g.papos.papo.others == 1 && b.g.papos.papo.others == 1, "chat da sala");
             if (k == 0) { while (a.g.rules.now < 500) { for (Check.Phone p : two) p.step(16); Thread.sleep(16); } a.tap(a.g.width() - 167, 169); a.tap(a.g.width() - 144 + 30, 72 + 17); both(two, () -> b.g.papos.papo.news == 1 && b.g.papos.papo.list.get(0).optString("text").equals("Boa!"), "frase durante a música"); b.shot("online-balao"); }
-            if (k == 1) { for (int i = 0; i < 2; i++) { a.g.key(Game.Key.BACK); a.step(16); } break; }       // a segunda só até começar
+            if (k == 1) { for (int i = 0; i < 2 && a.g.screen != Game.Screen.MENU; i++) { a.g.key(Game.Key.BACK); a.step(16); } break; }       // a segunda só até começar
             must(a.g.rules.powers == null || a.g.rules.powers.isEmpty(), "sem feitiço");
             long last = System.nanoTime(), end = last + 70_000_000_000L;
             while ((a.g.resultText() == null || b.g.resultText() == null) && System.nanoTime() < end) { Thread.sleep(8); long now = System.nanoTime(); int ms = (int) ((now - last) / 1000000); for (Check.Phone p : two) p.step(ms); last += ms * 1000000L; }

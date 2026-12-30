@@ -279,6 +279,7 @@ final class Game implements Rules.Events {
         diff = num("diff", 1, 3); lanes = Math.max(2, num("lanes", 4, 6)); speed = num("speed", 0, 2);
         view = num("rival", Rival.COMPACT, Rival.OFF);
         yard.place = num("place", 0, Yard.PLACES.length - 1);
+        snd.theme(theme = num("theme", 2, LOUD.length - 1));
         kitOn = num("kit", 1, 1) > 0;
     }
 
@@ -1642,6 +1643,7 @@ final class Game implements Rules.Events {
         {"slide", "Slide", "No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar."},
         {"tie", "Hammer-on e pull-off", "No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira."},
         {"moon", "Luas", "A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche."}};
+    static final String[] LOUD = {"Desligada", "Baixa", "Média", "Alta"};       // a música do menu, igual a main.js
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     static final String[][] GRAPHICS = {{"Alto", "Tudo no máximo"}, {"Médio", "Quase igual, e pesa menos"}, {"Leve", "Para celular mais fraco"}, {"Mínimo", "O mais leve de todos"}};      // perfis gráficos, iguais aos da web
     private volatile boolean upOn;                          // a pessoa quis a tela em pé: o jogo abre deitado
@@ -1693,6 +1695,8 @@ final class Game implements Rules.Events {
     }
     int view() { return view; }
     void nextView() { view((view + 1) % Rival.NAMES.length); }
+    int theme;                                              // o volume da música do menu, em LOUD
+    void nextTheme() { set("theme", theme = (theme + 1) % LOUD.length); snd.theme(theme); }
     void nextPlace() { set("place", yard.place = (yard.place + 1) % Yard.PLACES.length); }
     // Notas com seta (#192): uma linha só na tela; guardadas continuam as duas de sempre, arrow (Difícil e Expert) e pulls (Fácil e Médio). A última só vem de quem já a tinha assim
     static final String[] HEADS = {"Desligado", "Difícil e Expert", "Em todas", "Fácil e Médio"};

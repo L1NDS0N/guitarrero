@@ -164,6 +164,8 @@ final class Steps {
         inBar = at == COVERS && !finding && bar > 0 && y >= barY - 4 && y < barY + 46;
     }
     private boolean inBar;
+    /** O aparelho tomou o gesto: ninguém segura mais a barra da prévia nem a fileira. */
+    void let() { pulling = holding = false; }
     /** Soltou: a fileira segue um pouco, no embalo, e para numa capa. */
     boolean drop() {
         if (pulling) { pulling = false; g.previa.seek(pulled); return true; }

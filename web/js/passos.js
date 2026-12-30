@@ -90,6 +90,7 @@ export class Passos {
     click('#trocar', () => this.go(COVERS)); click('#avancar', () => this.go(PART)); click('#abrir-ajustes', () => { this.draw(); $('#ajustes').showModal(); }); click('#ajustes-pronto', () => $('#ajustes').close()); click('#fechar-ajustes', () => $('#ajustes').close());
     click('#previa-toca', () => home.previa.toggle()); click('#previa-antes', () => this.#next(-1)); click('#previa-depois', () => this.#next(1));
     $('#previa-barra').oninput = e => { this.#pull = +e.target.value; }; $('#previa-barra').onchange = e => { this.#pull = null; home.previa.seek(+e.target.value); };
+    for (const k of ['pointercancel', 'touchcancel']) $('#previa-barra').addEventListener(k, () => { this.#pull = null; });      // o aparelho tomou o gesto: a barra volta a seguir a música
     click('#abas-fechar', () => $('#abas').close());
     click('#procurar', () => this.search()); click('#busca-fechar', () => this.go(COVERS));
     $('#busca-texto').oninput = () => { this.#only = null; this.#found(); };

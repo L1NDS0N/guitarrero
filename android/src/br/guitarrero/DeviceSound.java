@@ -62,6 +62,7 @@ final class DeviceSound implements Sound {
         List<String> all = new ArrayList<>(Arrays.asList("taca", "azul", "ambience", "gameover", "snap", "wrong", "fim", "cem", "uivo", "alavanca", "volta", "fogueira", "coruja", "angola"));
         for (String n : Cries.SCREAMS) { all.add(n); for (String v : Cries.VOICES) all.add(n + "-" + v); }
         for (int i = 0; i < Clicks.WAYS.length; i++) for (int k = 1; k <= Clicks.WAYS[i]; k++) all.add("nav-" + Clicks.ORDER.get(i) + (Clicks.WAYS[i] > 1 ? "" + k : ""));      // curtos: cabem todos na memória, e saem das mesmas 12 vagas
+        tema = new DeviceTheme(ctx.getNoBackupFilesDir());
         pool.setOnLoadCompleteListener((p, id, bad) -> { if (bad != 0) Log.e("Guitarrero", "ERRO som que não abriu: " + id); dusk(); });      // o menu pode abrir antes de os sons chegarem
         for (String n : all) try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
     }
@@ -109,7 +110,7 @@ final class DeviceSound implements Sound {
     }
 
     private void free() { playing = open = false; if (mp != null) mp.release(); if (mix != null) mix.release(); mp = null; mix = null; }
-    synchronized void release() { free(); peekClose(0); want = false; night.removeCallbacksAndMessages(null); hear(null, ""); if (hall != null) hall.release(); pool.release(); }
+    synchronized void release() { free(); peekClose(0); want = false; night.removeCallbacksAndMessages(null); tema.close(); hear(null, ""); if (hall != null) hall.release(); pool.release(); }
 
     @Override public synchronized void start(int ms) { start(ms, 1); }
     @Override public synchronized void start(int ms, float speed) {
@@ -135,6 +136,7 @@ final class DeviceSound implements Sound {
         if (l == null) { if (rig != null) rig.stop(); rig = null; }
         else if (rig != null && rig.on()) rig.chains = l;
         else rig = new DeviceRig(l, part);
+        tune();
     }
     @Override public synchronized void lean(double bend) { if (rig != null) rig.lean(bend); }
     @Override public synchronized boolean playing() { return playing; }
@@ -160,7 +162,7 @@ final class DeviceSound implements Sound {
         volume();
     }
     private void volume() { float v = (!ducked ? 1 : mix != null ? Lift.REST : Lift.ALONE) * under; if (mix != null) mix.volume(v); else mp.setVolume(v, v); }
-    @Override public synchronized void lower(boolean on) { under = on ? 0.45f : 1; if (!none()) volume(); }
+    @Override public synchronized void lower(boolean on) { under = on ? 0.45f : 1; if (!none()) volume(); tune(); }
 
     @Override public synchronized void fx(String name, float rate, float vol) {
         long t = SystemClock.elapsedRealtime();
@@ -203,7 +205,12 @@ final class DeviceSound implements Sound {
     @Override public synchronized void ambience(boolean on) { want = on; dusk(); }
     /** O jogo saiu da tela, ou voltou: a noite se cala, e volta se ainda for a hora dela. */
     synchronized void away(boolean on) { away = on; dusk(); }
+    private final DeviceTheme tema;                         // a música do menu: anda com a noite, e se cala com a prévia da pedaleira ou de uma música
+    private int level;
+    @Override public synchronized void theme(int l) { level = l; tune(); }
+    private void tune() { tema.want(want && !away && !calmed && rig == null ? DeviceTheme.VOLUME[level] * under : 0); }
     private synchronized void dusk() {
+        tune();
         boolean was = crickets != 0 || fire != 0;
         if (!want || away || calmed) {
             for (int id : new int[] {crickets, fire, near}) if (id != 0) pool.stop(id);

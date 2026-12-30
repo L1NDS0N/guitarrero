@@ -87,11 +87,7 @@ final class DeviceSound implements Sound {
     }
 
     private void free() { playing = open = false; if (mp != null) mp.release(); if (mix != null) mix.release(); mp = null; mix = null; }
-<<<<<<< HEAD
-    synchronized void release() { free(); want = false; night.removeCallbacksAndMessages(null); hear(null, null, ""); if (hall != null) hall.release(); pool.release(); }
-=======
     synchronized void release() { free(); want = false; night.removeCallbacksAndMessages(null); tema.close(); hear(null, null, ""); if (hall != null) hall.release(); pool.release(); }
->>>>>>> origin/main
 
     @Override public synchronized void start(int ms) { start(ms, 1); }
     @Override public synchronized void start(int ms, float speed) {
@@ -116,14 +112,9 @@ final class DeviceSound implements Sound {
     @Override public synchronized void sway(boolean held, double bend) { if (mix != null) mix.sway(held, bend); }
     @Override public synchronized void hear(java.util.List<org.json.JSONArray> l, org.json.JSONObject a, String part) {
         if (l == null) { if (rig != null) rig.stop(); rig = null; }
-<<<<<<< HEAD
         else if (rig != null && rig.on()) rig.set(l, a);
         else rig = new DeviceRig(l, a, part);
-=======
-        else if (rig != null && rig.on()) rig.chains = l;
-        else rig = new DeviceRig(l, part);
         tune();
->>>>>>> origin/main
     }
     @Override public synchronized void lean(double bend) { if (rig != null) rig.lean(bend); }
     @Override public synchronized boolean playing() { return playing; }

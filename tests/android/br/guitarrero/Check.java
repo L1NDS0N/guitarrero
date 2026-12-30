@@ -74,7 +74,7 @@ public final class Check {
 
     /** Um aparelho: tela virtual de largura vw. */
     static boolean fresh;                                   // aparelho que nunca abriu o jogo
-    static final String TIPS = "wifi letras bloco voz acorde notas disco opcoes controle midi";
+    static final String TIPS = "wifi letras bloco voz acorde notas disco opcoes controle midi cv.causo";
     static float high = 360;                                // alto da tela virtual: maior que a largura, aparelho em pé
     static final class Phone implements Game.Host, Library.Files {
         int detail; public int detail() { return detail; } public void detail(int want) { if (want >= 0) detail = want; }
@@ -131,6 +131,7 @@ public final class Check {
         final Mic mic = ear; public Mic mic() { return mic; }
         boolean locked; Lan.Wifi wifi;                      // com ela, aparece a sala na Wi-Fi
         public Lan.Wifi wifi() { return wifi; }
+        public Bitmap story(String name, int small) throws IOException { if (offline) throw new IOException("sem internet"); if (full) throw new OutOfMemoryError("cheio"); return new Bitmap(ImageIO.read(new File(assets, "../teste/causo/" + name + ".png"))); }
         void join() { wifi = new Lan.Wifi() { public String ip() { return "127.0.0.1"; } public void lock(boolean on) { locked = on; } }; }
         public InputStream asset(String n) throws IOException { return new FileInputStream(new File(assets, n)); }
         public boolean hasAsset(String n) { return new File(assets, n).isFile(); }
@@ -144,6 +145,7 @@ public final class Check {
         volatile boolean held;                                // e já chegou nela
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         volatile boolean offline;                             // sem internet para baixar o separador
+        volatile boolean full;                                // sem memória para os desenhos da história
         final List<String> heard = new ArrayList<>(), by = new ArrayList<>();       // by: os pedidos ao segundo gerador, que aqui escreve as mesmas notas sem as cinco últimas
         volatile JSONArray tune;                              // a melodia da voz de quem canta na gravação; null: ninguém canta
         int stems = -1;                                     // a faixa de cada instrumento: quantas amostras depois da gravação; -1: não vem; -2: de outra; -3: ilegível
@@ -725,6 +727,8 @@ public final class Check {
             pull(Nets.open(dir, "voz", b.length, sum), 20000);
             must(dir.list().length == 0, "pela metade não fica guardada");
             must(java.util.Arrays.equals(pull(Nets.open(dir, "mao/motor.wasm", b.length, sum), 1 << 20), b) && path[0].equals("/mao/motor.wasm") && new File(dir, "motor.wasm." + sum.substring(0, 12)).delete(), "leitor de mãos: " + path[0]);
+            java.nio.file.Files.write(new File(dir, "rua.webp.de-antes").toPath(), new byte[9]);
+            must(java.util.Arrays.equals(pull(Nets.open(dir, "causo/rua-e37ac21c.webp", b.length, sum), 1 << 20), b) && path[0].equals("/causo/rua-e37ac21c.webp") && dir.list().length == 1 && new File(dir, "rua.webp." + sum.substring(0, 12)).delete(), "desenho da história: o nome traz a soma, e o de antes sai do aparelho: " + path[0]);
             give[0] = java.util.Arrays.copyOf(b, 40000);
             try { pull(Nets.open(dir, "voz", b.length, sum), 1 << 20); must(false, "menor que o combinado"); } catch (java.io.IOException e) { must(path[0].equals("/ouvido/voz.net") && dir.list().length == 0, "menor não fica guardada"); }
             give[0] = new byte[60000];
@@ -1880,6 +1884,8 @@ public final class Check {
                 case "plateia": CrowdCheck.run(new File(new File(a[3]).getParentFile(), "plateia.json")); break;
                 case "outra": RivalCheck.run(new File(new File(a[3]).getParentFile(), "outra.json")); RivalCheck.lan(); break;
                 case "treino": DrillCheck.rules(new File(new File(a[3]).getParentFile(), "treino.json")); break;
+                case "historia": CausoCheck.rules(new File(new File(a[3]).getParentFile(), "historia.json")); break;
+                case "cenas": CausoCheck.screens(); break;
                 case "licoes": DrillCheck.camera(); DrillCheck.ways(); DrillCheck.screens(); break;
                 case "marcas": ScoresCheck.rules(new File(new File(a[3]).getParentFile(), "marcas.json"), new File("tests/songs/charts")); ScoresCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;

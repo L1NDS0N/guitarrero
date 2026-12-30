@@ -46,12 +46,12 @@ final class Home {
 
         if (s != null) paper(s, again, stars, how, top, tall, g.status(said.isEmpty() ? g.padInUse() ? "" : HINT : said));
 
-        int k = tiles.size(), cols = !tall && k > 3 ? 2 : k;       // deitado, quatro atalhos vão dois a dois
-        float gap = cols < k ? 24 : 8, tw = tall ? 66 : cols < k ? 80 : Math.min(96, (246 * u - gap * (k - 1)) / Math.max(1, k));
+        int k = tiles.size(), cols = tall || k < 4 ? k : k > 4 ? 3 : 2;       // deitado, quatro atalhos vão dois a dois, e cinco, três e dois
+        float gap = cols == 2 ? 24 : cols < k ? 14 : 8, tw = tall ? k > 4 ? 58 : 66 : cols == 2 ? 80 : cols < k ? Math.min(72, (246 * u - 28) / 3) : Math.min(96, (246 * u - gap * (k - 1)) / Math.max(1, k));
         tileW = cols * (tw + gap) - gap;
         float room = 246 * u, tx = tall ? vw / 2 - tileW / 2 : paperX + paperW + 14 + (room - tileW) / 2;
         tileX = tx; tileY = tall ? barY + n * pitch + 8 : cols < k ? 64 : 176 - tw / 2;
-        for (int i = 0; i < k; i++) tile(tiles.get(i), tx + i % cols * (tw + gap), tileY + i / cols * (tw + 42), tw, tall);
+        for (int i = 0; i < k; i++) tile(tiles.get(i), tx + (i % cols + (i >= k / cols * cols ? (cols - k % cols) / 2f : 0)) * (tw + gap), tileY + i / cols * (tw + 42), tw, tall);
         if (fresh) g.loose("Atualizar", tall ? vw / 2 + 60 : paperX + paperW + 14 + (room - 150) / 2, tall ? top + 8 : 306, tall ? 100 : 150, 42, false, false, g::toUpdate);
     }
 

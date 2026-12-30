@@ -41,6 +41,13 @@ final class CausoCheck {
     private static void inside(Check.Phone p, String what) {
         for (float[] b : p.g.places()) must(b[0] >= -0.5f && b[1] >= -p.g.lift() - 0.5f && b[0] + b[2] <= p.vw + 0.5f && b[3] >= 40, what + ": botão fora da tela ou baixo: " + java.util.Arrays.toString(b));
     }
+    private static void end(Check.Phone p) throws Exception {
+        p.step(16); p.g.open("coco-do-lobisomem", 0, 4, 1); p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "começar");
+        for (int i = 0; i < 20; i++) p.step(16);
+        for (Rules.Note n : p.g.rules.notes) n.st = 1;      // tocadas
+        p.snd.pos = 1e7; p.until(() -> p.g.screen == Game.Screen.END, 16, "acabar"); must(!p.g.rules.failed(), "venceu");
+        for (int i = 0; i < 80; i++) p.step(16);
+    }
     static void screens() throws Exception {
         for (float[] s : new float[][] {{800, 360}, {640, 360}, {440, 978}, {440, 600}}) {
             boolean tall = s[1] > s[0];
@@ -52,7 +59,9 @@ final class CausoCheck {
             p.g.story.open(Game.Screen.MENU);
             for (int i = 0; i < 60; i++) { Thread.sleep(20); p.step(16); }
             p.shot(name + "-lista"); if (!tall) inside(p, "lista");
-            must(p.g.story.win() < 0, "vencer antes de ver a primeira não abre a segunda");
+            p.prefs.put("tips", "li.x");
+            must(p.g.story.win() == 0 && p.g.story.step() == 0 && p.prefs.get("tips").equals("li.x cv.causo"), "a primeira vitória chama para a primeira cena, e não abre a segunda: " + p.prefs.get("tips"));
+            must(p.g.story.win() < 0 && p.g.story.step() == 0, "o convite não volta");
             for (int k = 0; k < 5; k++) {
                 must(p.g.story.step() == 2 * k, "a cena " + (k + 1) + " espera: " + p.g.story.step());
                 p.g.story.play(k, null); must(p.g.screen == Game.Screen.SCENE, "abre a cena");
@@ -76,6 +85,19 @@ final class CausoCheck {
             p.step(16); for (int i = 0; i < 40; i++) { Thread.sleep(10); p.step(16); } p.shot(name + "-lista-fim");
             p.g.story.play(1, null); wait(p); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.STORY && p.g.story.step() == 9, "rever e pular não muda o progresso");
             p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU, "volta ao menu");
+        }
+        // Quem nunca abriu a história: no resultado da primeira vitória vem o convite; dispensado, não volta; aceito, passa a cena 1 e volta ao resultado
+        for (float[] s : new float[][] {{800, 360}, {640, 360}, {440, 978}}) for (int yes = 0; yes < 2; yes++) {
+            Map<String, String> prefs = new HashMap<>(Map.of("tips", "li.x"));
+            if (s[1] > s[0]) prefs.put("up", "1");
+            Check.Phone p = phone(s[0], s[1], prefs);
+            end(p);
+            must(p.g.tips.showing().equals("treino") && p.prefs.get("tips").equals("li.x cv.causo"), "o convite no resultado: " + p.g.tips.showing() + ", " + p.prefs.get("tips"));
+            if (yes == 0) p.shot("historia-" + (int) s[0] + "x" + (int) s[1] + "-convite");
+            PedalCheck.press(p, yes == 1 ? "Assistir" : "Depois"); p.step(16);
+            if (yes == 1) { must(p.g.screen == Game.Screen.SCENE, "Assistir passa a cena: " + p.g.screen); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.END && p.g.story.step() == 1, "da cena ao resultado: " + p.g.screen); continue; }
+            must(p.g.screen == Game.Screen.END && p.g.tips.showing().isEmpty() && p.g.story.step() == 0, "Depois só fecha o convite: " + p.g.screen + p.g.tips.showing());
+            p.g.key(Game.Key.BACK); p.step(16); end(p); must(p.g.tips.showing().isEmpty(), "o convite não volta na vitória seguinte");
         }
         // Sem internet: diz o que houve, tenta de novo, e a história segue só com o texto
         Check.Phone p = phone(800, 360, new HashMap<>());

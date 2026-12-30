@@ -74,7 +74,7 @@ public final class Check {
 
     /** Um aparelho: tela virtual de largura vw. */
     static boolean fresh;                                   // aparelho que nunca abriu o jogo
-    static final String TIPS = "wifi letras bloco voz acorde notas disco opcoes controle midi";
+    static final String TIPS = "wifi letras bloco voz acorde notas disco opcoes controle midi cv.causo";
     static float high = 360;                                // alto da tela virtual: maior que a largura, aparelho em pé
     static final class Phone implements Game.Host, Library.Files {
         int detail; public int detail() { return detail; } public void detail(int want) { if (want >= 0) detail = want; }

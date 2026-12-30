@@ -62,7 +62,7 @@ const said = (kinds, s) => {                                // a frase saiu de u
 };
 let browser, base, srv;
 const HELLO = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/apresenta.json')));
-const SEEN = { diff: 1, lanes: 5, intro: true, folk: true, tips: Object.keys(HELLO.tips) };         // o que fica guardado de quem já viu a apresentação e as dicas
+const SEEN = { diff: 1, lanes: 5, intro: true, folk: true, tips: [...Object.keys(HELLO.tips), 'cv.causo'] };         // o que fica guardado de quem já viu a apresentação e as dicas
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
   mine.getStore()?.push(ctx);
@@ -1879,10 +1879,17 @@ const cases = {
     await c.focus('#cena .principal'); for (let i = 0; i < 6; i++) await c.keyboard.down('Enter'); await c.keyboard.up('Enter'); assert.strictEqual(await at(c), 1, 'segurar Enter no botão avança uma fala só');
     await c.evaluate(() => { const h = guitarrero.historia; while (h.causo.at < h.causo.scene.steps.length - 1) h.causo.next(); h.causo.next(); }); await c.waitForTimeout(100); for (let i = 0; i < 6; i++) await c.keyboard.down('Enter'); await c.keyboard.up('Enter'); assert.strictEqual(await now(c), 'historia', 'no fim, a tecla presa não abre outra cena');
     await pad(15); await pad(0); assert.strictEqual(await now(c), 'cena'); await ready(c); await pad(0); await pad(0); assert.strictEqual(await at(c), 1); await pad(14); assert.strictEqual(await at(c), 0); await pad(1); await pad(1); assert.strictEqual(await now(c), 'menu');
+    // quem nunca abriu a história: a primeira vitória chama para a cena 1; dispensado, o convite não volta
+    const n = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true, kept: { ...SEEN, tips: Object.keys(HELLO.tips) }, before: q => q.route('**/data/catalog.json', r => r.fulfill({ json: short })) });
+    await begin(n, 'Coco do Lobisomem', 'Fácil', 4); await n.waitForSelector('#fim .folheto', { timeout: 30000 }); assert.match(await n.textContent('#fim .folheto'), /A turma tem uma história/); await shot(n, 'historia-chamado');
+    await n.tap('#fim .folheto >> text=Depois'); assert.strictEqual(await n.locator('#fim .folheto').count(), 0, 'o convite sai com um toque'); assert.strictEqual(await now(n), 'fim'); assert.strictEqual(await kept(n), 0);
+    await n.tap('#fim-solo .recomecar'); await n.waitForFunction(() => guitarrero.screen === 'jogo'); await n.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 30000 }); await n.waitForTimeout(400); assert.strictEqual(await n.locator('#fim .folheto:has-text("A turma tem uma história")').count(), 0, 'e não volta na vitória seguinte');
+    await n.evaluate(() => { const o = JSON.parse(localStorage.guitarrero); o.tips = o.tips.filter(k => k !== 'cv.causo'); localStorage.guitarrero = JSON.stringify(o); }); await n.reload(); await begin(n, 'Coco do Lobisomem', 'Fácil', 4); await n.waitForSelector('#fim .folheto', { timeout: 30000 });
+    await n.tap('#fim .folheto >> text=Assistir'); assert.strictEqual(await now(n), 'cena'); await n.tap('#cena .pula'); assert.strictEqual(await now(n), 'fim'); assert.strictEqual(await kept(n), 1, 'a cena 1 vista');
     const f = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true, before: q => q.route('**/assets/causo/bonecos-*.webp', r => r.abort()) });
     await f.evaluate(() => guitarrero.historia.play(0)); await f.waitForSelector('#cena .longo'); await shot(f, 'historia-sem-desenho'); assert.deepStrictEqual(await tidy(f, '#cena'), [], 'sem desenho');
     await f.tap('#cena .longo'); await f.tap('#cena .principal'); await f.tap('#cena .principal'); assert.strictEqual(await at(f), 1, 'a história segue só com o texto'); await shot(f, 'historia-so-texto');
-    return [p, 'cinco cenas; a vitória abre a seguinte; toque, teclado, controle, em pé e sem os desenhos'];
+    return [p, 'cinco cenas; a primeira vitória convida uma vez, e a vitória abre a seguinte; toque, teclado, controle, em pé e sem os desenhos'];
   },
   async 'quem já joga'() {                                 // de antes da apresentação: com recorde, nada interrompe; as dicas vêm uma por visita
     const best = { 'coco-do-lobisomem/1/5/2': { score: 900, stars: 3, pct: 80 } }, p = await open('', { kept: { diff: 1, best } });

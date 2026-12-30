@@ -5,6 +5,7 @@ import { H, W, side, tall } from './art.js';
 
 export const FOOT = 268, TALL = 214, UP = 236;              // onde o palco acaba e as falas começam; altura de um boneco; em pé, o que as falas ocupam embaixo
 const SIZE = 0.92, GAP = 0.74, DEEP = 0.85;                 // em pé: o tamanho dos bonecos, a distância entre eles e a do cenário
+const INVITE = 'cv.causo';                                   // o convite para a primeira cena já foi feito: fica junto das dicas vistas
 const VERSE = -196;                                         // onde fica Pitoco enquanto lê
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const button = (text, cls, go) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; return b; };
@@ -37,12 +38,13 @@ export class Historia {
     this.#home.show('cena');
     this.#load();
   }
-  /** Venceu uma música. Devolve a cena que abriu, ou null. */
+  /** Venceu uma música. Devolve o que dizer no resultado e a cena que abriu, ou null. Quem ainda não viu nenhuma é chamado para a primeira, uma vez só. */
   win() {
     const to = won(this.step, this.#n);
-    if (to === this.step) return null;
-    this.#save(to);
-    return { ...this.#T.scenes[to / 2], k: to / 2 };
+    if (to !== this.step) { this.#save(to); return { k: to / 2, title: this.#T.news, text: `${to / 2 + 1}. ${this.#T.scenes[to / 2].name}` }; }
+    if (this.step || this.#home.opt.tips.includes(INVITE)) return null;
+    this.#home.opt.tips = [...this.#home.opt.tips, INVITE]; this.#home.store();
+    return { k: 0, title: this.#T.invite, text: this.#T.about };
   }
   #save(step) { this.#home.opt.causo = step; this.#home.store(); }
   #stop() { this.#scene = null; this.#art = null; this.#run++; }

@@ -14,6 +14,7 @@ import org.json.JSONObject;
 final class CausoScreen {
     static final int FOOT = 268, TALL = 214, UP = 236;      // iguais aos da web
     private static final float SIZE = 0.92f, GAP = 0.74f, DEEP = 0.85f;
+    private static final String INVITE = "cv.causo";        // o convite para a primeira cena já foi feito: fica junto das dicas vistas
     private static final int VERSE = -196, NIGHT = 0x0b0a18, PLAIN = 0xfff6e2b0, MAIN = 0xffbe2a16;
     final JSONObject T;
     private final JSONArray scenes;
@@ -74,12 +75,14 @@ final class CausoScreen {
         g.go(Game.Screen.SCENE);
         load();
     }
-    /** Venceu uma música. Devolve o número da cena que abriu, ou -1. */
+    /** Venceu uma música. Devolve o número da cena que abriu, ou -1. Quem ainda não viu nenhuma é chamado para a primeira, uma vez só. */
     int win() {
         int to = Causo.won(step, scenes.length());
-        if (to == step) return -1;
-        save(to);
-        return to / 2;
+        if (to != step) { save(to); return to / 2; }
+        String told = g.host.load("tips", "");
+        if (step > 0 || (" " + told + " ").contains(" " + INVITE + " ")) return -1;
+        g.host.save("tips", (told + " " + INVITE).trim());
+        return 0;
     }
     String name(int k) { return (k + 1) + ". " + scenes.optJSONObject(k).optString("name"); }
     private void stop() { c = null; run++; back = sheet = null; failed = false; }

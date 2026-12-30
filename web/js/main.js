@@ -618,8 +618,8 @@ function finish(failed) {
   if (won && !had && campanha.done) $('#fim-ranking').textContent = 'Campanha completa! Você venceu todas as músicas.';      // música da pessoa não vai ao ranking: o lugar está livre
   if (failed) snd.over();
   show('fim');
-  const scene = failed || auto ? null : historia.win();                    // a música vencida abre a cena seguinte (#168)
-  if (scene) return tips.ask($('#fim'), historyTexts.news, `${scene.k + 1}. ${scene.name}`, [historyTexts.watch, () => historia.play(scene.k, () => show('fim'))], historyTexts.later);
+  const scene = failed || auto ? null : historia.win();                    // a música vencida abre a cena seguinte, ou chama para a primeira (#168)
+  if (scene) return tips.ask($('#fim'), scene.title, scene.text, [historyTexts.watch, () => historia.play(scene.k, () => show('fim'))], historyTexts.later);
   const help = auto || byHand || !touch ? null : treino.advise(done);      // errou o mesmo gesto várias vezes: um convite, uma vez por gesto
   if (help) tips.ask($('#fim'), help.stuck, treino.T.invite, [treino.T.try, () => treino.open('fim', help.id)], treino.T.later);
 }

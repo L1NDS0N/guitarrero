@@ -3682,7 +3682,7 @@ const online = {
     });
     const talk = (want, kept) => p.addInitScript(([want, kept, ready]) => {
       window.out = null; window.steps = []; window.asks = [];
-      window.app = { job: () => JSON.stringify({ want, lead: 2000, kept }), playing: () => false, took: s => { window.time = s; }, at: (v, t) => { steps.push([v, t]); return true; }, done: s => { out = JSON.parse(s); }, fail: c => { out = { code: c }; }, stem: (k, b64) => { (window.stems ??= {})[k] = b64; }, half: s => { asks.push(s); return ready; }, piece: (i, b64) => { keep(i, b64); }, whole: () => { drop(); } };
+      window.app = { swift: () => false, job: () => JSON.stringify({ want, lead: 2000, kept }), playing: () => false, took: s => { window.time = s; }, at: (v, t) => { steps.push([v, t]); return true; }, done: s => { out = JSON.parse(s); }, fail: c => { out = { code: c }; }, stem: (k, b64) => { (window.stems ??= {})[k] = b64; }, half: s => { asks.push(s); return ready; }, piece: (i, b64) => { keep(i, b64); }, whole: () => { drop(); } };
     }, [want, kept, half.size]);
     // O jogo fecha com dois trechos prontos e abre de novo: continua do terceiro (#172)
     await talk(['guitarra', 'bateria']);

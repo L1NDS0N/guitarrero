@@ -3142,6 +3142,7 @@ const cases = {
     const p = await open('?auto', { ...phone, before: hand }), full = () => p.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 500; g.sp = 2048; });
     const row = q => q.locator('#op-sacudir b');
     await p.click('#menu .abrir-opcoes'); await subject(p, 'controle'); assert.strictEqual(await row(p).textContent(), 'Normal');
+    for (const [v, k] of [['Firme', 0], ['Média', 1], ['Solta', 2]]) { await p.click('#op-inclinar'); assert.deepStrictEqual([await p.textContent('#op-inclinar b'), await p.evaluate(() => JSON.parse(localStorage.guitarrero).lean)], [v, k]); }
     for (const v of ['Com força', 'Desligado', 'De leve', 'Normal']) { await p.click('#op-sacudir'); assert.strictEqual(await row(p).textContent(), v); }
     await shot(p, 'gestos-opcoes'); await p.click('#fechar-opcoes');
     await begin(p, 'Coco do Lobisomem', 'Médio', 5);

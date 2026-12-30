@@ -1,5 +1,5 @@
 // Os botões redondos da tela, com o que cada gesto pede do dedo: a seta, a volta da lua, o caminho do slide e o aro das ligadas. Igual a controls em Board.java.
-import { spr, glow } from './art.js';
+import { spr, glow, skins } from './art.js';
 import { PULL, sideOf, source } from './thumbs.js';
 import { INK as COLOR, PICK } from './hud.js';
 import { around } from './moonview.js';
@@ -15,8 +15,8 @@ const dot = (c, x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x
 export function drawPads(c, p, now, list, moons, still, point) {
   const pick = PICK[p.lanes], next = p.notes.slice(p.first, p.first + 3).filter(n => n.st === 0 && n.ms - now < SOON), o = p.armed ?? next.find(n => n.pull || n.moon);
   list.forEach(([x, y, b], l) => {
-    const on = p.held >> l & 1, r = b * (on ? 0.94 : 1), k = pick[l], s = sideOf(l, p.lanes), mine = o && o.mask >> l & 1;
-    c.globalAlpha = on ? 1 : 0.88; spr(c, `${on ? 'PAD_ON' : 'PAD'}${k}`, x - r * 1.12, y - r * 1.2, r * 2.24, r * 2.24); c.globalAlpha = 1;
+    const on = p.held >> l & 1, r = b * (on ? 0.94 : 1), k = pick[l], s = sideOf(l, p.lanes), mine = o && o.mask >> l & 1, own = skins.get(`PAD${k}`), box = [x - r * 1.12, y - r * 1.2, r * 2.24, r * 2.24];      // own: o de Meus botões
+    c.globalAlpha = on ? 1 : 0.88; own ? c.drawImage(own, ...box) : spr(c, `${on ? 'PAD_ON' : 'PAD'}${k}`, ...box); c.globalAlpha = 1;
     if (on) glow(c, x, y, r * 1.5, COLOR[k], 0.5);
     if (mine && o.moon && moons) around(c, moons, o, s, x, y, b, now, p.spOn);
     if (mine && o.pull?.[s]) for (let j = 0; j < 2; j++) {      // aqui e para lá

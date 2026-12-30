@@ -11,7 +11,7 @@ import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
-/** O que é grande demais para o APK, baixado uma vez só e guardado depois de conferido: as redes que separam os instrumentos (web/assets/ouvido) e o leitor de mãos (web/assets/mao). */
+/** O que é grande demais para o APK, baixado uma vez só e guardado depois de conferido: as redes que separam os instrumentos (web/assets/ouvido), o leitor de mãos (web/assets/mao), os relevos da Oficina e a folha da Feira. */
 final class Nets {
     static String[] sites = {"https://play-guitarrero.vercel.app/assets/", "https://raw.githubusercontent.com/L1NDS0N/guitarrero/main/web/assets/"};
     private Nets() { }
@@ -24,9 +24,9 @@ final class Nets {
     /** O recado para a página, que só assim sabe se é download: X-Guardado, 1 ou 0. */
     static java.util.Map<String, String> note(boolean kept) { return java.util.Collections.singletonMap("X-Guardado", kept ? "1" : "0"); }
 
-    /** O arquivo, do aparelho ou da internet: "voz" é ouvido/voz.net; com barra, o nome é o próprio endereço. Quem lê até o fim o deixa guardado; se a soma não bate, a leitura falha. */
+    /** O arquivo, do aparelho ou da internet: "voz" é ouvido/voz.net; com ponto, o nome é o próprio endereço. Quem lê até o fim o deixa guardado; se a soma não bate, a leitura falha. */
     static InputStream open(File dir, String what, long size, String sum) throws IOException {
-        String path = what.indexOf('/') < 0 ? "ouvido/" + what + ".net" : what, name = name(what);
+        String path = what.indexOf('.') < 0 ? "ouvido/" + what + ".net" : what, name = name(what);
         File have = at(dir, what, sum);
         if (kept(dir, what, size, sum)) return new FileInputStream(have);
         dir.mkdirs();

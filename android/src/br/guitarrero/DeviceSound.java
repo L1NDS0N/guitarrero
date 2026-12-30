@@ -61,6 +61,7 @@ final class DeviceSound implements Sound {
         pool = new SoundPool.Builder().setMaxStreams(12).setAudioAttributes(game).build();
         List<String> all = new ArrayList<>(Arrays.asList("taca", "taca-saci", "taca-et", "taca-lobisomem", "azul", "roxo", "ambience", "gameover", "snap", "wrong", "fim", "cem", "uivo", "alavanca", "volta", "fogueira", "coruja", "angola"));
         for (String n : Cries.SCREAMS) { all.add(n); for (String v : Cries.VOICES) all.add(n + "-" + v); }
+        for (int i = 0; i < Clicks.WAYS.length; i++) for (int k = 1; k <= Clicks.WAYS[i]; k++) all.add("nav-" + Clicks.ORDER.get(i) + (Clicks.WAYS[i] > 1 ? "" + k : ""));      // curtos: cabem todos na memória, e saem das mesmas 12 vagas
         tema = new DeviceTheme(ctx.getNoBackupFilesDir());
         pool.setOnLoadCompleteListener((p, id, bad) -> { if (bad != 0) Log.e("Guitarrero", "ERRO som que não abriu: " + id); dusk(); });      // o menu pode abrir antes de os sons chegarem
         for (String n : all) try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }

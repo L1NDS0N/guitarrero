@@ -44,14 +44,14 @@ final class CleanScreen {
 
     /* ---------------------------------------------- perguntas */
 
-    private void question(Ask q) { said = g.busy(); if (said.isEmpty()) { ask = q; g.go(Game.Screen.SPACE); g.first(); } }
+    private void question(Ask q) { said = g.busy(); g.clicks.say(said.isEmpty() ? "pergunta" : "nao"); if (said.isEmpty()) { ask = q; g.go(Game.Screen.SPACE); g.first(); } }
     private Ask make(String title, String text, String yes, String done, Go go) { Ask q = new Ask(); q.title = title; q.text = text; q.yes = yes; q.done = done; q.go = go; return q; }
     private void yes() {
         Ask q = ask;
         ask = null;
         said = g.busy();                                    // de novo: algo pode ter começado com a pergunta aberta
-        if (said.isEmpty()) try { q.go.go(); said = q.done; }
-        catch (IOException e) { said = "Não deu para apagar. O que ficou continua na lista."; g.host.log("ERRO limpeza " + e); }
+        if (said.isEmpty()) try { q.go.go(); said = q.done; g.clicks.say("certo"); }
+        catch (IOException e) { g.clicks.say("erro"); said = "Não deu para apagar. O que ficou continua na lista."; g.host.log("ERRO limpeza " + e); }
         if (g.screen != Game.Screen.SPACE) return;          // foi para Meu progresso
         measure();
         g.go(Game.Screen.SPACE);

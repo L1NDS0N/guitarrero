@@ -65,6 +65,7 @@ import { Torneio } from './torneio.js';
 import { Gente } from './gente.js';
 import { Conversa } from './conversa.js';
 import { cleanScreen } from './clean.js';
+import { Clicks, LEVELS as TICKS, listen } from './clicks.js';
 import { able as hears, tunerScreen } from './tuner.js';
 import { Canto, LOW } from './canto.js';
 import { Motion } from './motion.js';
@@ -89,7 +90,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, olhar: '0 0 1', take: false, rival: 0, place: 0, theme: 2, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, gest: true, wide: true, cam: 1, moves: true, sample: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, olhar: '0 0 1', take: false, rival: 0, place: 0, theme: 2, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, gest: true, clicks: 2, wide: true, cam: 1, moves: true, sample: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
@@ -115,6 +116,8 @@ let records = null;                                         // marcas de cada m�
 let attempt = null;                                            // tentativa do torneio da semana em andamento: { id, song, diff, lanes }
 let net = null, room = null, match = null, mate = null, duo = null, ghost = null, voice = null, block = null, stands = null, cups = null, gente = null, talk = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
 let memes = null;
+const clicks = new Clicks();                                 // os sons do menu (#189)
+let tick = () => { }, resting = null;                          // avisa o que não é toque; resting: a música em que a fileira estava
 
 /* ------------------------------------------------ telas */
 
@@ -202,6 +205,7 @@ const previa = new Previa({
   pause: () => snd.peekPause(), close: () => { snd.peekClose(); sample = null; }, pos: () => snd.peekPos() - (sample?.skip ?? 0), night: on => snd.hushNight(!on),
 });
 function hearing(t) {
+  const at = screen === 'musicas' ? sel : null; if (at && resting && at !== resting) tick('passa'); resting = at;       // a fileira que anda, também com o dedo
   const on = screen === 'musicas' && sel && !steps.finding && !document.hidden && !document.querySelector(`dialog[open]:not(${SHEETS})`);
   previa.turn(on ? sel.id : null, on ? sel.length_ms - cat.lead_ms : 0, t, opt.sample && !room);
   previa.step(t);
@@ -429,7 +433,7 @@ function keepPace(t) {
   store(); regraph(pacer.level); panel?.draw();
 }
 function drawOptions() {
-  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent; snd.shout(opt.cry); snd.setGestures(opt.gest); snd.setTheme(opt.theme);
+  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent; snd.shout(opt.cry); snd.setGestures(opt.gest); snd.setTheme(opt.theme); clicks.level = opt.clicks;
   if (!feel.on || !feel.hum) feel.stop();
   for (const k in shown) shown[k] = opt[k];
   shown.kit = !!play?.kit;
@@ -443,7 +447,7 @@ function setupOptions() {
   panel = optionsScreen({
     options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => (k === 'botoes' ? opt.pins && HIDDEN : k === 'shake' ? motion.said : k === 'graficos' && (GRAPHICS[opt.graficos] ? `${GRAPHICS[opt.graficos][1]}.` : `O jogo escolhe conforme o aparelho. Agora: ${GRAPHICS[detail][0]}.`)),
     name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
-    state: k => (k === 'arrow' ? [HEADS[heads()], heads() > 0] : k === 'botoes' ? [ARRANGE[opt.botoes] ?? ARRANGE[0], true] : k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'cam' ? [CAMS[Number(opt.cam)] ?? CAMS[1], !!opt.cam] : k === 'theme' ? [LOUD[opt.theme], opt.theme > 0] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
+    state: k => (k === 'arrow' ? [HEADS[heads()], heads() > 0] : k === 'botoes' ? [ARRANGE[opt.botoes] ?? ARRANGE[0], true] : k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'cam' ? [CAMS[Number(opt.cam)] ?? CAMS[1], !!opt.cam] : k === 'theme' ? [LOUD[opt.theme], opt.theme > 0] : k === 'clicks' ? [TICKS[opt.clicks], opt.clicks > 0] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
     tip: () => { if (menu()) tips.offer($('#opcoes'), ['opcoes']); },
     act: k => {
       if (k === 'shake') return motion.next();
@@ -453,6 +457,7 @@ function setupOptions() {
       if (k === 'cam') { opt.cam = (Number(opt.cam) + 1) % CAMS.length; store(); return panel.draw(); }
       if (k === 'place') { opt.place = (opt.place + 1) % PLACES.length; store(); venueNow(); return panel.draw(); }
       if (k === 'theme') { opt.theme = (opt.theme + 1) % LOUD.length; store(); return drawOptions(); }
+      if (k === 'clicks') { opt.clicks = (opt.clicks + 1) % TICKS.length; store(); return drawOptions(); }
       if (k === 'graficos') return setGraphics(opt.graficos < LEVELS - 1 ? opt.graficos + 1 : -1);      // Automático, Alto, Médio, Leve, Mínimo e de novo
       if (k === 'botoes') { $('#opcoes').close(); return arranjo.open(screen); }
       if (k === 'rever') { $('#opcoes').close(); opt.intro = false; store(); return welcome(); }
@@ -757,6 +762,7 @@ function beatOf(now) {
 function menuPad() {
   const { down } = input.pads();
   tellWay();
+  if (down) tick.pad?.(down & 0xf << 12, down & 2);
   if (!down || folk.pad(down) || historia.pad(down)) return;
   if (onMenu()) {
     tips.offer(here(), ['controle']);
@@ -909,7 +915,8 @@ function drawEnd(t) {
 const ranked = () => net?.open && opt.name && !byHand && !singing && !kitOf(sel) && !sel?.own && (!auto || local);
 const result = failed => ({ score: play.score, hits: play.hits, misses: play.misses, best: play.best, failed });
 const node = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
-function warn(text) { $('#online-aviso').textContent = $('#salas-aviso').textContent = $('#sala-aviso').textContent = $('#torneio-aviso').textContent = text; }
+/** Recado das telas da internet. calm: não é erro, só notícia. */
+function warn(text, calm = false) { if (text && !calm) tick('erro'); $('#online-aviso').textContent = $('#salas-aviso').textContent = $('#sala-aviso').textContent = $('#torneio-aviso').textContent = text; }
 
 function netFrame(t, quit) {
   // Pela ligação direta, 20 vezes por segundo; o servidor recebe sempre, e mais vezes quando é o único caminho
@@ -1029,7 +1036,7 @@ const onNet = {
     drawRoom();
     if (screen === 'sala' && voice.talk) tips.offer($('#sala'), [...m.list && own.some(s => s.notes.some(n => n)) ? ['bloco'] : [], ...m.players.length > 1 ? ['voz'] : []]);
   },
-  left: m => warn(`${m.name} saiu da sala.`),
+  left: m => warn(`${m.name} saiu da sala.`, true),
   papo: m => talk.got(m), 'papo-on': m => talk.got(m), 'papo-reported': m => talk.got(m),
   load: async m => {
     warn('');
@@ -1248,7 +1255,7 @@ function setupNet(url) {
     opt.name = opt.nick = nick;
     store();
     snd.wake();
-    warn('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
+    warn('Chamando o servidor... Se ele estava dormindo, leva até um minuto.', true);
     net.enter({ ...m, v: 3, name: opt.name, pic: opt.pic, wear: vida.prize.wear, part: 'auto' });
   };
   $('#abrir-dupla').onclick = () => { warn(''); openOnline('dupla'); };
@@ -1269,7 +1276,7 @@ function setupNet(url) {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.sala) return go({ t: 'join', id: b.dataset.sala });
-    aim = true; $('#salas').close(); warn(`A sala de ${b.dataset.dono} é privada: peça as quatro letras.`);
+    aim = true; $('#salas').close(); warn(`A sala de ${b.dataset.dono} é privada: peça as quatro letras.`, true);
   };
   $('#fechar-online').onclick = () => $('#online').close();
   $('#online').addEventListener('close', () => { if (stands.code && !stands.seat && !room) stands.leave(); });      // quem sai desiste da plateia que ainda não respondeu
@@ -1498,6 +1505,7 @@ async function addFiles(files, empty) {
     } catch (e) { bad.push(`${meta.title}: ${e.message}`); }
   }
   hold(-1);
+  tick(good ? 'certo' : 'erro');
   say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para ${empty ? 'editar' : 'tocar'}.`, plain && 'Não consegui separar os instrumentos desta vez, e as notas seguem a banda inteira. Com internet, toque em Atualizar música.', ...bad].filter(Boolean).join(' '));
 }
 async function setupStudio() {
@@ -1613,6 +1621,7 @@ function setupDisc() {
 function setupClean() {
   cleanScreen({
     own: () => own, cloud: () => cloud, ready: () => !!burnt, drop: dropDisc,
+    tick: k => tick(k),
     held: () => (match || room || loading || !['menu', 'musicas'].includes(screen) ? 'Saia da partida ou da sala para apagar.' : burning ? 'Espere o disco de PS1 ficar pronto.'
       : working ? 'Espere acabar o que está andando em Minhas músicas.' : cloud?.entering ? 'Espere a conta responder.' : ''),
     gone: ids => {
@@ -1822,6 +1831,7 @@ function setup() {
   $('#voltar-menu').onclick = back;
   $('#seguir').onclick = goOn;
   setupBack(() => screen === 'menu' || screen === 'abertura');
+  tick = listen(clicks, { play: snd.nav, still: () => ['jogo', 'aula', 'cena', 'assistindo'].includes(screen) || $('#afinar').open || screen === 'editor' && snd.sounding(), asks: ['pergunta', 'meme-pede', 'receber', 'chamado'] });
   $('#tocar').onclick = begin;
   $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (attempt) attemptStop(); else if (loading) loading.abort(); else if (stands?.code) show('plateia'); else { maos?.close(); canto?.shut(); singing = false; drawList(); toList(); } };
   $('#voltar').onclick = resume;
@@ -1887,4 +1897,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { previa, get sample() { return sample; }, peeking: snd.peeking, motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get steps() { return steps; }, get botoes() { return botoes; }, get pads() { return padsNow(); }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get historia() { return historia; }, get campanha() { return campanha; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { previa, get sample() { return sample; }, peeking: snd.peeking, navOf: snd.navOf, motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get steps() { return steps; }, get botoes() { return botoes; }, get pads() { return padsNow(); }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get historia() { return historia; }, get campanha() { return campanha; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

@@ -393,6 +393,7 @@ final class Mine {
     }
     private void order(String t, float x, float y, float w, boolean off, Game.Change go) { if (off) g.off(t, x, y, w, Buttons.LEAST); else g.button(t, x, y, w, Buttons.LEAST, false, false, () -> g.change(go)); }
     private void question(float vw) {
+        g.asking();
         veil(vw);
         final Ask q = ask;
         float w = Math.min(vw - 12, 400), x = (vw - w) / 2, y = g.card(w, 196, q.title);

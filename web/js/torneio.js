@@ -40,7 +40,7 @@ export class Torneio {
 
   open() {
     const { net, opt, vida, show, warn } = this.#ui;
-    warn(this.week ? '' : 'Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
+    warn(this.week ? '' : 'Chamando o servidor... Se ele estava dormindo, leva até um minuto.', true);
     $('#torneio-nome').value ||= opt.name || vida.name;
     show('torneio'); this.draw();
     net.watch = { t: 'week', key: mine() }; net.ask(net.watch);

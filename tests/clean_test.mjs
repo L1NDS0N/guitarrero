@@ -81,6 +81,7 @@ assert.deepStrictEqual(BASE, fresh);
 
 const S = [['meu-a', 'Coco', 300000, 'Trio - Coco.mp3|300000'], ['meu-ab', 'Baião', 900000, `sala|${'b'.repeat(64)}`], ['meu-c', 'Frevo', 100, `sala|${'c'.repeat(64)}`], ['meu-d', 'Xote', 500000, 'x|1']];
 let own, held = '', cloud = null, disc = false, wiped = 0, reset = null;
+const ticks = [];                                            // os sons (#189): a pergunta, o não pode, o deu certo e o deu errado
 function fill() {
   base = { songs: new Map(), files: new Map() }; own = [];
   for (const [id, title, n, src] of S) { const s = { id, title, src }; own.push(s); base.songs.set(id, s); base.files.set(id, { audio: { size: n }, chart: { notes: [] }, prev: { chart: {} }, parts: {} }); }
@@ -88,7 +89,7 @@ function fill() {
 }
 fill();
 globalThis.localStorage = { guitarrero: '{"best":{}}', 'letra:meu-a': '{}', outro: 'de outra página' };
-cleanScreen({ own: () => own, held: () => held, cloud: () => cloud, ready: () => disc, drop: () => { disc = false; }, wipe: () => { wiped++; }, reset: b => { reset = b; }, gone: ids => { own = own.filter(s => !ids.includes(s.id)); } });
+cleanScreen({ own: () => own, tick: k => { ticks.push(k); }, held: () => held, cloud: () => cloud, ready: () => disc, drop: () => { disc = false; }, wipe: () => { wiped++; }, reset: b => { reset = b; }, gone: ids => { own = own.filter(s => !ids.includes(s.id)); } });
 console.warn = () => { };                                    // as falhas de propósito
 const wait = () => new Promise(ok => setTimeout(ok, 30)), press = async re => { const b = box.querySelectorAll('button').filter(e => !e.hidden && re.test(e.attrs['aria-label'] ?? e.textContent)); assert.strictEqual(b.length, 1, `${re}: ${b.length} em ${box.textContent}`); b[0].click(); await wait(); };
 const show = async (i = 0) => { document.querySelectorAll('.abrir-limpeza')[i].click(); await wait(); }, has = re => assert.match(box.textContent, re), ids = () => [[...base.songs.keys()].join(), [...base.files.keys()].join()];
@@ -115,7 +116,8 @@ assert.strictEqual(everything(), start, 'apagou com algo andando');
 // Falha em qualquer ponto da troca: ficha e som continuam juntos, e a lista também
 for (let i = 0; i < 4; i++) { broken = i; await press(/^Apagar \d/); await press(/^Apagar,/); has(/Não deu para apagar/); assert.strictEqual(everything(), start, `falha ${i}`); assert.strictEqual(own.length, 4); }
 // O sim: só o que foi marcado
-await press(/^Desmarcar todas/); await press(/^Só as recebidas/); await press(/^Apagar 2/); await press(/^Apagar,/); has(/2 músicas apagadas, 0,9 MB livres/);
+assert.deepStrictEqual(ticks.slice(-2), ['pergunta', 'erro']); assert(ticks.includes('nao') && !ticks.includes('certo'));
+await press(/^Desmarcar todas/); await press(/^Só as recebidas/); await press(/^Apagar 2/); await press(/^Apagar,/); has(/2 músicas apagadas, 0,9 MB livres/); assert.strictEqual(ticks.at(-1), 'certo');
 assert.deepStrictEqual(ids(), ['meu-a,meu-d', 'meu-a,meu-d']); assert.deepStrictEqual(own.map(s => s.id), ['meu-a', 'meu-d']);
 disc = true; await press(/^Limpar: Prov/); has(/pronto nesta visita/); await press(/^Limpar,/); assert.deepStrictEqual(Object.keys(drawers), ['outra-pasta']); assert(!disc);
 await press(/^Apagar: Sep/); await press(/^Apagar, 11,7/); assert.deepStrictEqual(Object.keys(boxes), ['outra-gaveta']);

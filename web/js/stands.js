@@ -81,7 +81,7 @@ export class Stands {
 
   enter(code) {
     this.code = code; this.want = false; this.lostAt = 0;
-    this.out('Procurando a sala... Se o servidor estava dormindo, leva até um minuto.');
+    this.out('Procurando a sala... Se o servidor estava dormindo, leva até um minuto.', true);
     this.#again();
     clearInterval(this.beatId);
     this.beatId = setInterval(() => this.net.ping(), 4000);          // o relógio segue sendo conferido

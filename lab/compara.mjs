@@ -17,7 +17,7 @@ const near = (x, y) => { // por dificuldade: notas com a mesma hora (até 15 ms)
 };
 for (const b of bins) {
   const st = NETS.map(() => new Float32Array(n >> 1)), buf = rd(b); let p = 0, i = 0, at = 0;
-  while (p < buf.byteLength) { const k = new DataView(buf).getInt32(p, true); pour(new Int16Array(buf, p + 4, k * 4), st, at); at = s.until(i++); p += 4 + k * 8; }
+  while (p < buf.byteLength) { const k = new DataView(buf).getInt32(p, true); const v = new Float32Array(buf, p + 4, k * 4); st.forEach((d, j) => d.set(v.subarray(j * k, (j + 1) * k), at)); at = s.until(i++); p += 4 + k * 16; }
   const db = NETS.map((_, i) => { let e = 0, g = 0; for (let k = 0; k < ref[i].length; k++) { g += ref[i][k] ** 2; e += (ref[i][k] - st[i][k]) ** 2; } return `${NETS[i]} ${(10 * Math.log10(g / e)).toFixed(1)}`; });
   console.log(f, b, 'sinal/diferença em dB:', db.join(', '));
   const c = hear(st); for (const k in base) console.log('  ', k.padEnd(9), near(base[k], c[k]), JSON.stringify(base[k]) === JSON.stringify(c[k]) ? 'IDÊNTICO' : '');

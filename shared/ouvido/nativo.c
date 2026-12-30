@@ -1,7 +1,7 @@
 // O mesmo separador de ouvido.c, em código nativo para o Android (#172): as mesmas redes e os mesmos pesos, com 8 números por vez.
 // Com HALF (ARMv8.2, "asimdhp" em /proc/cpuinfo), os números entre uma camada e outra têm 16 bits, e as oito camadas do meio fazem as contas neles: metade da memória e o dobro de contas por instrução.
 // As duas das pontas e as duas do fundo ficam em 32: nelas o arredondamento mudava notas. Sem HALF, tudo em 32, e o som sai o mesmo de ouvido.c.
-// Quem reparte o trabalho entre os núcleos é Motor.java: aqui não há linhas de execução nem nada guardado fora do que ele entrega. Compila com tools/build_nativo.sh.
+// Quem reparte o trabalho entre os núcleos é Motor.java: um lote de trechos passa junto por cada rede, em fases, e cada fase em pedaços que qualquer núcleo faz (phase e chunk). Aqui não há linhas de execução. Compila com tools/build_nativo.sh.
 typedef unsigned char u8;
 typedef signed char i8;
 typedef short i16;
@@ -31,6 +31,8 @@ typedef i8 B8 __attribute__((ext_vector_type(8)));
 #define HOP 1024
 #define TILES 128                            // ladrilhos por vez
 #define ROOM (256 * TILES * 36)
+#define MANY 8                               // trechos por lote, no máximo
+#define BLOCKS 8                             // pedaços de um trecho, nas contas de som
 #define GAP 16                               // uma linha de memória rápida entre as 36 tabelas
 #define PAD 48                               // folga dos dois lados de uma linha
 #define TAIL (N / 2)                         // o que o trecho seguinte ainda soma
@@ -78,17 +80,10 @@ static inline V elu_h(V x) {
 #endif
 
 /* ---------------------------------------------------------------- as redes */
-typedef struct { int in, out, up; void *kern; int exact; float *scale, *bias, *mul, *add, most; } Layer;      // kern: os pesos, vezes most, já abertos nas 36 tabelas
+typedef struct { int in, out, up, exact; i8 *w; float *whole, *scale, *bias, *mul, *add, most; } Layer;      // w: 8 bits, com escala por saída; whole: os que vieram em meia precisão. most: por quanto se multiplicam ao abrir
 typedef struct { Layer l[12]; float last[32], end[2]; void *own; } Net;
 typedef struct { float re[N], im[N]; } Wave;
-typedef struct {
-	float *wide, *prod, *six, *odd;    // as tabelas do atalho, em 32 bits; nas camadas de 16 sobra metade
-	num *c[6], *u, *v;                       // o que sai de cada camada: c, das que encolhem
-	float last[T0 * F0];
-	Wave one, two;
-	float part[8][F0 * 2];
-	float at[];
-} Room;
+typedef struct { float *wide, *prod, *six, *odd; Wave one, two; float part[8][F0 * 2], at[]; } Desk;      // a mesa de um núcleo. As tabelas são de 32 bits; nas camadas de 16 sobra metade
 static const int ch[6] = {16, 32, 64, 128, 256, 512};
 
 // Os pontos do atalho são 0, raiz de 2 e meia raiz de 2, dos dois lados: com 1 e 2, como em ouvido.c, a conta em 16 bits perdia umas quatro vezes mais
@@ -98,28 +93,25 @@ static inline void spread(F g0, F g1, F g2, F *o) {      // três pesos -> seis 
 	o[0] = g0; o[1] = e - f; o[2] = e + f; o[3] = h + k; o[4] = h - k; o[5] = g2;
 }
 
-static inline void grow(const F *g, void *to, int at, int gap, int exact) {      // 3x3 -> 36 números, de oito filtros
+static inline void grow(const F *g, void *to, usize at, int gap, int exact) {      // 3x3 -> 36 números, de oito filtros
 	F m[18], o[6];
 	for (int x = 0; x < 3; x++) { spread(g[x], g[3 + x], g[6 + x], o); for (int j = 0; j < 6; j++) m[j * 3 + x] = o[j]; }
 	for (int j = 0; j < 6; j++) { spread(m[j * 3], m[j * 3 + 1], m[j * 3 + 2], o); for (int i = 0; i < 6; i++) if (exact) ST(Fa, (float *) to + at + (j * 6 + i) * gap, o[i]); else st((num *) to + at + (j * 6 + i) * gap, AS(V, o[i])); }
 }
-// Os pesos de uma camada, abertos nas 36 tabelas, em blocos de 8 linhas. Uma vez só: para cada trecho seria um terço do tempo.
-// w ou whole: 8 filtros lado a lado e 25 posições, na camada que encolhe; na que cresce, 2 filtros, as quatro metades de cada um, 9 posições
-static void weights(const Layer *l, const i8 *w, const float *whole, int rows, int cols, int gap) {
+// Abre os pesos das oito linhas a partir de r nas 36 tabelas de "to"; at: onde a linha r começa em cada uma
+static void weights(const Layer *l, int r, void *to, usize at, int gap) {
 	int spots = l->up ? 9 : 25;
-	for (int r = 0; r < rows; r += 8) {
-		F by;
-		for (int j = 0; j < 8; j++) { int o = l->up ? (r + j) / 4 : r + j; by[j] = o < l->out ? (l->scale ? l->scale[o] : 1) * l->most : 0; }
-		for (int i = 0; i < l->in; i++) {
-			usize at = ((usize) (r / 8) * l->in + i) * spots * 8;
-			F k[25], g[9];
-			if (w) for (int j = 0; j < spots; j++) k[j] = AS(F, LD(Ba, w + at + j * 8)) * by;
-			else for (int j = 0; j < spots; j++) k[j] = LD(Fa, whole + at + j * 8) * by;
-			if (l->up) { grow(k, l->kern, r * cols + i * 8, gap, l->exact); continue; }
-			for (int p = 0; p < 4; p++) {
-				for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { int e = y * 2 - (p >> 1), f = x * 2 - (p & 1); g[y * 3 + x] = e < 0 || f < 0 ? (F) 0.f : k[e * 5 + f]; }
-				grow(g, l->kern, r * cols + (i * 4 + p) * 8, gap, l->exact);
-			}
+	F by;
+	for (int j = 0; j < 8; j++) { int o = l->up ? (r + j) / 4 : r + j; by[j] = o < l->out ? (l->scale ? l->scale[o] : 1) * l->most : 0; }
+	for (int i = 0; i < l->in; i++) {
+		usize from = ((usize) (r / 8) * l->in + i) * spots * 8;
+		F k[25], g[9];
+		if (l->w) for (int j = 0; j < spots; j++) k[j] = AS(F, LD(Ba, l->w + from + j * 8)) * by;
+		else for (int j = 0; j < spots; j++) k[j] = LD(Fa, l->whole + from + j * 8) * by;
+		if (l->up) { grow(k, to, at + i * 8, gap, l->exact); continue; }
+		for (int p = 0; p < 4; p++) {
+			for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { int e = y * 2 - (p >> 1), f = x * 2 - (p & 1); g[y * 3 + x] = e < 0 || f < 0 ? (F) 0.f : k[e * 5 + f]; }
+			grow(g, to, at + (i * 4 + p) * 8, gap, l->exact);
 		}
 	}
 }
@@ -166,65 +158,10 @@ static const num none[F0];                   // uma linha só de zeros
 #define DEEP 512
 #define TWICE
 #include "camada.h"
-#define layer(m, l, ...) ((l)->exact ? layer_f : layer_h)(m, l, __VA_ARGS__)
+#define CALL(name, l, ...) do { if ((l)->exact) name##_f(__VA_ARGS__); else name##_h(__VA_ARGS__); } while (0)
 #else
-#define layer layer_f
+#define CALL(name, l, ...) name##_f(__VA_ARGS__)
 #endif
-
-void *room(void) {                           // a mesa de trabalho de um núcleo
-	usize line = F0 + 2 * PAD, big = 2 * (ROOM + 36 * GAP) + 8 * line, size = 0;
-	for (int i = 0; i < 6; i++) size += (usize) ch[i] * (T0 >> (i + 1)) * (F0 >> (i + 1));
-	size += 16 * 256 * 512 + 32 * 128 * 256;
-	Room *m = malloc(sizeof(Room) + big * sizeof(float) + size * sizeof(num));
-	if (!m) return 0;
-	float *t = m->at;
-	m->wide = t; t += ROOM + 36 * GAP; m->prod = t; t += ROOM + 36 * GAP;
-	m->six = t; t += 6 * line; m->odd = t; t += 2 * line;
-	num *p = (num *) t;
-	for (int i = 0; i < 6; i++) { m->c[i] = p; p += (usize) ch[i] * (T0 >> (i + 1)) * (F0 >> (i + 1)); }
-	m->u = p; m->v = p + 16 * 256 * 512;
-	return m;
-}
-
-// mag: a magnitude, 2 x T0 x F0, já dividida por SOFT; out: 2 x T0 x F0, antes de comparar as redes. Devolve 0 se alguma conta passou do teto
-int run(Room *m, const Net *n, const num *mag, float *out) {
-	const num *in = mag;
-	num *u = m->u, *v = m->v;
-	int h = T0, w = F0;
-	for (int i = 0; i < 6; i++) {
-		const Layer *l = &n->l[i];
-		layer(m, l, in, l->in, 0, h, w, m->c[i], i ? 1 : SOFT, 0);
-		h /= 2; w /= 2;
-		if (i == 5) break;
-		for (int o = 0; o < ch[i]; o++) {          // normalização e ELU só para a camada seguinte: o atalho leva o valor cru
-			V k = S(l->mul[o]), s = S(l->add[o]);
-			for (int j = o * h * w; j < (o + 1) * h * w; j += 8) st(u + j, elu(ld(m->c[i] + j) * k + s));
-		}
-		in = u;
-	}
-	layer(m, &n->l[6], m->c[5], 512, 0, h, w, u, 1, 0);
-	for (int i = 1; i < 6; i++) {
-		h *= 2; w *= 2;
-		layer(m, &n->l[6 + i], m->c[5 - i], ch[5 - i], u, h, w, v, 1, i == 5 ? m->last : 0);
-		num *z = u; u = v; v = z;
-	}
-	float sum = 0;                             // só para achar o que não é número
-	for (int o = 0; o < 2; o++)
-		for (int y = 0; y < T0; y++) {             // final: 4x4 com furos, 1 -> 2
-			float *d = out + (o * T0 + y) * F0;
-			for (int f = 0; f < F0; f++) d[f] = n->end[o];
-			for (int k = 0; k < 16; k++) {
-				int yy = y - 3 + (k >> 2) * 2, dx = (k & 3) * 2 - 3;
-				if (yy < 0 || yy >= T0) continue;
-				const float *s = m->last + yy * F0;
-				float g = n->last[o * 16 + k];
-				int a = dx < 0 ? -dx : 0, b = dx > 0 ? F0 - dx : F0;
-				for (int f = a; f < b; f++) d[f] += g * s[f + dx];
-			}
-			for (int f = 0; f < F0; f++) sum += d[f] * 0;
-		}
-	return sum == 0;
-}
 
 /* ---------------------------------------------------------------- som <-> espectro: as contas de ouvido.c */
 #define LQ(p) LD(Qa, p)
@@ -272,7 +209,7 @@ static Wave *fft(Wave *x, Wave *y, int n, const float *co, const float *si) {
 typedef struct { int n, nets, frames, count; float gain, tab[N * 2], tail[8][TAIL]; i16 pcm[]; } Song;      // pcm: esquerda e direita intercaladas; a amostra vale pcm * gain
 
 // O quadro t, que começa uma janela antes do som -> espectro dos dois canais (re, im: 2 x F0)
-static void ahead(Room *m, const Song *g, int t, float *re, float *im) {
+static void ahead(Desk *m, const Song *g, int t, float *re, float *im) {
 	int at = t * HOP - N;
 	const float *tab = g->tab;
 	for (int i = 0; i < N; i++) {
@@ -287,10 +224,13 @@ static void ahead(Room *m, const Song *g, int t, float *re, float *im) {
 		re[k] = (a + c) * .5f; im[k] = (b - d) * .5f; re[F0 + k] = (b + d) * .5f; im[F0 + k] = (c - a) * .5f;
 	}
 }
-/** Magnitude do trecho s, para as redes. */
-void piece(Room *m, const Song *g, int s, num *mag) {
+#define PART (T0 / BLOCKS)                   // quadros de um pedaço
+#define STEP (PART * HOP / 2)                // amostras (22050 Hz) de um pedaço, e na faixa dele sobra a ponta
+#define OWN (STEP + TAIL)
+// Magnitude dos quadros do pedaço q do trecho s
+static void piece(Desk *m, const Song *g, int s, int q, num *mag) {
 	float re[F0 * 2], im[F0 * 2];
-	for (int t = 0; t < T0; t++) {
+	for (int t = q * PART; t < (q + 1) * PART; t++) {
 		num *d[2] = {mag + t * F0, mag + (T0 + t) * F0};
 		if (s * T0 + t >= g->frames) { for (int k = 0; k < F0; k++) d[0][k] = d[1][k] = 0; continue; }
 		ahead(m, g, s * T0 + t, re, im);
@@ -300,14 +240,13 @@ void piece(Room *m, const Song *g, int s, num *mag) {
 		}
 	}
 }
-#define OWN (T0 * HOP / 2 + TAIL)            // amostras (22050 Hz) em que um trecho mexe, a partir de uma janela antes dele
-/** Reparte o trecho s conforme as redes (logit) e o devolve ao som, em own: uma faixa de OWN amostras por rede. */
-void give(Room *m, const Song *g, int s, float *const *logit, float *own) {
+// Reparte o pedaço q do trecho s conforme as redes (logit) e o devolve ao som, em own: OWN amostras por rede e pedaço
+static void give(Desk *m, const Song *g, int s, int q, float *const *logit, float *own) {
 	float re[F0 * 2], im[F0 * 2];
 	const float *tab = g->tab;
 	int nets = g->nets;
-	for (int i = 0; i < nets * OWN; i += 4) SQ(own + i, (Q) 0.f);
-	for (int t = 0; t < T0 && s * T0 + t < g->frames; t++) {
+	for (int n = 0; n < nets; n++) for (int i = 0; i < OWN; i += 4) SQ(own + (n * BLOCKS + q) * OWN + i, (Q) 0.f);
+	for (int t = q * PART; t < (q + 1) * PART && s * T0 + t < g->frames; t++) {
 		ahead(m, g, s * T0 + t, re, im);
 		for (int k = 0; k < F0 * 2; k += 8) {
 			int at = (k < F0 ? t : T0 + t - 1) * F0 + k;       // o segundo canal começa em T0
@@ -317,20 +256,20 @@ void give(Room *m, const Song *g, int s, float *const *logit, float *own) {
 			for (int n = 0; n < nets; n++) ST(Fa, m->part[n] + k, e[n] / sum);
 		}
 		for (int n = 0; n < nets; n += 2) {        // duas faixas por transformada: uma na parte real, outra na imaginária
-			const float *p = m->part[n], *q = n + 1 < nets ? m->part[n + 1] : 0;
+			const float *p = m->part[n], *r = n + 1 < nets ? m->part[n + 1] : 0;
 			Wave *o = &m->one;
 			for (int k = 1; k < F0; k++) {             // conjugado: a mesma transformada serve para voltar
-				float x = (re[k] * p[k] + re[F0 + k] * p[F0 + k]) * .5f, y = (im[k] * p[k] + im[F0 + k] * p[F0 + k]) * .5f, r = 0, i = 0;
-				if (q) { r = (re[k] * q[k] + re[F0 + k] * q[F0 + k]) * .5f; i = (im[k] * q[k] + im[F0 + k] * q[F0 + k]) * .5f; }
-				o->re[k] = x + i; o->im[k] = r - y; o->re[2048 - k] = x - i; o->im[2048 - k] = y + r;
+				float x = (re[k] * p[k] + re[F0 + k] * p[F0 + k]) * .5f, y = (im[k] * p[k] + im[F0 + k] * p[F0 + k]) * .5f, u = 0, v = 0;
+				if (r) { u = (re[k] * r[k] + re[F0 + k] * r[F0 + k]) * .5f; v = (im[k] * r[k] + im[F0 + k] * r[F0 + k]) * .5f; }
+				o->re[k] = x + v; o->im[k] = u - y; o->re[2048 - k] = x - v; o->im[2048 - k] = y + u;
 			}
 			o->re[0] = o->im[0] = o->re[F0] = o->im[F0] = 0;
 			Wave *z = fft(o, &m->two, 2048, tab, tab + N);
-			float *a = own + n * OWN + t * (HOP / 2), *b = a + OWN;
+			float *a = own + (n * BLOCKS + q) * OWN + (t - q * PART) * (HOP / 2), *b = a + BLOCKS * OWN;
 			for (int i = 0; i < 2048; i++) {
 				float w = (.5f - .5f * tab[i * 2]) * (1.f / 4096 / 1.5f);
 				a[i] += z->re[i] * w;
-				if (q) b[i] += z->im[i] * w;
+				if (r) b[i] += z->im[i] * w;
 			}
 		}
 	}
@@ -338,20 +277,6 @@ void give(Room *m, const Song *g, int s, float *const *logit, float *own) {
 static int start(int s) { return (s * T0 * HOP - N) / 2; }
 /** Quantas amostras de cada faixa vão no trecho s, como em pack (separa.js). */
 int length(const Song *g, int s) { int end = start(s + 1) + TAIL, all = g->n >> 1; if (s + 1 >= g->count || end > all) end = all; return end - (s ? start(s) : 0); }
-/** Junta a ponta do trecho anterior e escreve o trecho pronto em out (nets x length, 16 bits). Na ordem, um depois do outro. */
-void pack(Song *g, int s, const float *own, i16 *out) {
-	int n = length(g, s), skip = s ? 0 : TAIL;
-	for (int i = 0; i < g->nets; i++) {
-		const float *a = own + i * OWN + skip;
-		for (int k = 0; k < n; k++) {
-			float v = k + skip < OWN ? a[k] : 0;
-			if (s && k < TAIL) v += g->tail[i][k];
-			v = v * FINE + 32768.5f;
-			out[i * n + k] = (i16) ((v < 0 ? 0 : v > 65535 ? 65535 : (int) v) - 32768);
-		}
-		for (int k = 0; k < TAIL; k++) g->tail[i][k] = own[i * OWN + T0 * HOP / 2 + k];
-	}
-}
 /** A ponta de um trecho que já estava pronto, para continuar do seguinte. */
 void resume(Song *g, const i16 *out, int n) { for (int i = 0; i < g->nets; i++) for (int k = 0; k < TAIL; k++) g->tail[i][k] = out[(i + 1) * n - TAIL + k] / FINE; }
 
@@ -375,7 +300,7 @@ static float half(u16 h) {
 }
 static u32 two(const u8 *p) { return p[0] | p[1] << 8; }
 static float real(const u8 *p) { union { u32 u; float f; } v = {p[0] | p[1] << 8 | p[2] << 16 | (u32) p[3] << 24}; return v.f; }
-Net *shut(Net *n) { if (n) { for (int i = 0; i < 12; i++) { free(n->l[i].kern); } free(n->own); free(n); } return 0; }
+Net *shut(Net *n) { if (n) { for (int i = 0; i < 12; i++) { free(n->l[i].w); free(n->l[i].whole); } free(n->own); free(n); } return 0; }
 Net *net(const u8 *f, int size) {
 	const u8 *p = f + 4, *end = f + size;
 	Net *n = malloc(sizeof(Net));
@@ -396,16 +321,13 @@ Net *net(const u8 *f, int size) {
 		float *v[4] = {0};                         // bias, mul, add, scale
 		for (int j = 0; j < (bits < 16 ? 4 : 3); j++) { v[j] = to; to += out; for (int o = 0; o < out; o++, p += 4) v[j][o] = real(p); }
 		Layer *l = &n->l[last ? 0 : k];
-		int up = k > 5, rows = ((up ? out * 4 : out) + 7) & ~7, cols = up ? in : in * 4;
-		i8 *w = 0;
-		float *whole = 0;
 		if (!last) {
-			usize room = (usize) rows * in * (up ? 9 : 25);
-			int exact = EXACT >> k & 1;
-			*l = (Layer) {in, out, up, malloc(36 * ((usize) rows * cols + GAP) * (exact ? sizeof(float) : sizeof(num))), exact, v[3], v[0], v[1], v[2], 1};
-			if (bits < 16) w = malloc(room); else whole = malloc(room * sizeof(float));
-			if (!l->kern || (!w && !whole)) { free(w); free(whole); return shut(n); }
-			for (usize j = 0; j < room; j++) if (w) w[j] = 0; else whole[j] = 0;
+			int up = k > 5, spots = up ? 9 : 25;
+			usize room = (usize) (up ? (out + 1) / 2 : out / 8) * in * spots * 8;
+			*l = (Layer) {in, out, up, EXACT >> k & 1, 0, 0, v[3], v[0], v[1], v[2], 1};
+			if (bits < 16) l->w = malloc(room); else l->whole = malloc(room * sizeof(float));
+			if (!l->w && !l->whole) return shut(n);
+			for (usize j = 0; j < room; j++) if (l->w) l->w[j] = 0; else l->whole[j] = 0;
 		}
 		int mid = (1 << (bits - 1)) - 1, mask = (1 << bits) - 1;
 		u32 acc = 0, have = 0;
@@ -425,16 +347,150 @@ Net *net(const u8 *f, int size) {
 				int e = j / 5, g = j % 5, a = e & 1 ? 0 : 1, b = g & 1 ? 0 : 1, y = (3 + a - e) / 2, z = (3 + b - g) / 2;
 				at = ((usize) (o / 2) * in + c) * 72 + (y * 3 + z) * 8 + (o % 2) * 4 + a * 2 + b;
 			}
-			if (w) w[at] = (i8) raw; else whole[at] = x;
+			if (l->w) l->w[at] = (i8) raw; else l->whole[at] = x;
 		}
 		if (last) for (int o = 0; o < 2; o++) n->end[o] = v[0][o];
 		else {                                     // potência de dois: não muda conta nenhuma, só a afasta do chão e do teto dos 16 bits
 			while (most * l->most > .25f) l->most /= 2;
 			while (most > 0 && most * l->most <= .125f) l->most *= 2;
-			weights(l, w, whole, rows, cols, rows * cols + GAP);
 		}
-		free(w); free(whole);
 		p += bytes + (4 - bytes % 4) % 4;
 	}
 	return n;
+}
+
+/* ---------------------------------------------------------------- o lote: cada rede passa por todos os trechos dele, camada por camada
+
+Nas camadas largas, cada pedaço são até TILES ladrilhos de um trecho, do começo ao fim, na mesa do núcleo. Nas do fundo há poucos ladrilhos e muitos pesos, e abrir os pesos custa tanto quanto usá-los:
+ali os ladrilhos de todos os trechos vão juntos, e cada pedaço abre oito linhas de pesos e as usa em todos. */
+typedef struct { num *mag, *c[6], *u, *v; float *last, *logit[8], *own; } Sheet;      // as contas de um trecho; own ocupa o lugar de c, que já não serve quando ela entra
+typedef struct { Song *g; Net *net[8]; int most, from, have; Sheet s[MANY]; float *kern, *wide, *prod, at[]; } Job;
+typedef struct { const Layer *l; int j, h, w, tw, th, rows, cols, deep, many, n; } Plan;
+
+static Plan plan(const Job *b, int net, int j) {
+	Plan p = {&b->net[net]->l[j], j};
+	int up = p.l->up;
+	p.h = up ? 8 << (j - 6) : T0 >> j; p.w = p.h * 2;
+	p.tw = (up ? p.w : p.w / 2) / 4; p.th = p.tw / 2;
+	p.rows = ((up ? p.l->out * 4 : p.l->out) + 7) & ~7; p.cols = up ? p.l->in : p.l->in * 4;
+	p.deep = p.tw * p.th <= 32;
+	p.many = p.deep || TILES / p.tw > p.th ? p.th : TILES / p.tw;          // fileiras de ladrilhos por vez
+	p.n = p.many * p.tw * (p.deep ? b->have : 1);
+	return p;
+}
+static const num *input(const Sheet *s, const Plan *p, int i) {      // o canal i da entrada
+	int j = p->j, area = p->h * p->w;
+	if (j < 6) return (!j ? s->mag : j & 1 ? s->u : s->v) + i * area;
+	int na = ch[11 - j];
+	return i < na ? s->c[11 - j] + i * area : (j & 1 ? s->u : s->v) + (i - na) * area;
+}
+static void output(const Sheet *s, const Plan *p, int o, const void *prod, int gp, int first, int t0) {
+	int j = p->j;
+	num *next = j & 1 ? s->v : s->u;
+	float soft = j ? 1 : SOFT;
+	CALL(gather, p->l, p->l, o, prod, gp, p->n, first, t0, p->many, p->h, p->w, soft, j < 6 ? s->c[j] : next, j < 5 ? next : 0, j == 11 ? s->last : 0);
+}
+
+#define STAGES (12 * 3 + 1)                  // fases de uma rede: três por camada, e a camada final
+/** Em quantos pedaços vai a fase f, ou -1 se o lote acabou. Uma fase só começa com a anterior toda feita. */
+int phase(const Job *b, int f) {
+	int last = 1 + b->g->nets * STAGES;
+	if (f == 0 || f == last) return b->have * BLOCKS;
+	if (f > last) return -1;
+	int k = (f - 1) % STAGES;
+	if (k == STAGES - 1) return b->have * BLOCKS;
+	Plan p = plan(b, (f - 1) / STAGES, k / 3);
+	if (p.deep) return k % 3 == 0 ? p.l->in / 8 : k % 3 == 1 ? p.rows / 8 : p.l->out / 8;
+	return k % 3 == 0 ? p.rows / 8 : k % 3 == 1 ? b->have * p.th / p.many : 0;
+}
+/** O pedaço k da fase f. Devolve 0 se alguma conta passou do teto. */
+int chunk(Job *b, Desk *m, int f, int k) {
+	int end = 1 + b->g->nets * STAGES, t = k / BLOCKS, q = k % BLOCKS;
+	if (f == 0) return piece(m, b->g, b->from + t, q, b->s[t].mag), 1;
+	if (f == end) return give(m, b->g, b->from + t, q, b->s[t].logit, b->s[t].own), 1;
+	int net = (f - 1) / STAGES, j = (f - 1) % STAGES, kind = j % 3;
+	const Net *n = b->net[net];
+	if (j == STAGES - 1) {                     // a camada final: 4x4 com furos, 1 -> 2
+		float sum = 0;                             // só para achar o que não é número
+		for (int o = 0; o < 2; o++) for (int y = q * PART; y < (q + 1) * PART; y++) {
+			float *d = b->s[t].logit[net] + (o * T0 + y) * F0;
+			for (int i = 0; i < F0; i++) d[i] = n->end[o];
+			for (int c = 0; c < 16; c++) {
+				int yy = y - 3 + (c >> 2) * 2, dx = (c & 3) * 2 - 3;
+				if (yy < 0 || yy >= T0) continue;
+				const float *s = b->s[t].last + yy * F0;
+				float g = n->last[o * 16 + c];
+				for (int i = dx < 0 ? -dx : 0; i < (dx > 0 ? F0 - dx : F0); i++) d[i] += g * s[i + dx];
+			}
+			for (int i = 0; i < F0; i++) sum += d[i] * 0;
+		}
+		return sum == 0;
+	}
+	Plan p = plan(b, net, j / 3);
+	const Layer *l = p.l;
+	int gx = p.cols * p.n + GAP, gp = p.rows * p.n + GAP, gk = p.rows * p.cols + GAP;
+	if (p.deep) {
+		int each = p.tw * p.th;
+		if (kind == 0) for (int s = 0; s < b->have; s++) for (int i = k * 8; i < k * 8 + 8; i++) CALL(scatter, l, m, l, input(&b->s[s], &p, i), i, p.h, p.w, 0, p.th, (void *) b->wide, gx, s * each);
+		else if (kind == 2) for (int s = 0; s < b->have; s++) for (int o = k * 8; o < k * 8 + 8; o++) output(&b->s[s], &p, o, b->prod, gp, s * each, 0);
+		else {
+			weights(l, k * 8, m->wide, 0, 8 * p.cols + GAP);
+			CALL(times, l, (void *) m->wide, 8 * p.cols + GAP, 8, p.cols, p.n, (void *) b->wide, gx, (void *) ((char *) b->prod + (usize) k * 8 * p.n * (l->exact ? sizeof(float) : sizeof(num))), gp);
+		}
+		return 1;
+	}
+	if (kind == 0) return weights(l, k * 8, b->kern, (usize) k * 8 * p.cols, gk), 1;
+	int groups = p.th / p.many, t0 = k % groups * p.many;
+	const Sheet *s = &b->s[k / groups];
+	for (int i = 0; i < l->in; i++) CALL(scatter, l, m, l, input(s, &p, i), i, p.h, p.w, t0, p.many, (void *) m->wide, gx, 0);
+	CALL(times, l, (void *) b->kern, gk, p.rows, p.cols, p.n, (void *) m->wide, gx, (void *) m->prod, gp);
+	for (int o = 0; o < l->out; o++) output(s, &p, o, m->prod, gp, 0, t0);
+	return 1;
+}
+/** Junta as pontas e entrega o trecho i do lote, nets x length amostras: em 32 bits (whole), ou em 16, como em pack (separa.js). Os dois podem ser 0. Na ordem dos trechos, uma vez cada um. */
+void pack(Job *b, int i, float *whole, i16 *thin) {
+	Song *g = b->g;
+	int s = b->from + i, n = length(g, s), skip = s ? 0 : TAIL;
+	for (int a = 0; a < g->nets; a++) {
+		const float *own = b->s[i].own + a * BLOCKS * OWN;
+		for (int k = 0; k < n; k++) {
+			int q = (k + skip) / STEP, r = (k + skip) % STEP;
+			float v = q < BLOCKS ? own[q * OWN + r] : 0;
+			if (r < TAIL) v += q ? own[(q - 1) * OWN + STEP + r] : g->tail[a][r];
+			if (whole) whole[a * n + k] = v;
+			v = v * FINE + 32768.5f;
+			if (thin) thin[a * n + k] = (i16) ((v < 0 ? 0 : v > 65535 ? 65535 : (int) v) - 32768);
+		}
+		for (int k = 0; k < TAIL; k++) g->tail[a][k] = own[(BLOCKS - 1) * OWN + STEP + k];
+	}
+}
+/** O lote seguinte começa no trecho s: devolve quantos trechos ele leva. */
+int next(Job *b, int s) { b->from = s; b->have = b->g->count - s < b->most ? b->g->count - s : b->most; return b->have; }
+/** most: trechos por lote. As redes são postas depois, em place. */
+Job *job(Song *g, int most) {
+	usize all = (36 * (256 * 256 + GAP) + 2 * 36 * (16384 * (usize) most + GAP)) * sizeof(float), one = 0;
+	for (int i = 0; i < 6; i++) one += (usize) ch[i] * (T0 >> (i + 1)) * (F0 >> (i + 1));
+	usize big = one, room = (big + 16 * 256 * 512 + 32 * 128 * 256 + SEG) * sizeof(num) + (T0 * F0 + (usize) g->nets * SEG) * sizeof(float);
+	Job *b = malloc(sizeof(Job) + all + room * most);
+	if (!b) return 0;
+	b->g = g; b->most = most; b->from = b->have = 0;
+	float *t = b->at;
+	b->kern = t; t += 36 * (256 * 256 + GAP); b->wide = t; t += 36 * (16384 * (usize) most + GAP); b->prod = t; t += 36 * (16384 * (usize) most + GAP);
+	for (int i = 0; i < most; i++) {
+		Sheet *s = &b->s[i];
+		num *p = (num *) t;
+		s->own = t;
+		for (int j = 0; j < 6; j++) { s->c[j] = p; p += (usize) ch[j] * (T0 >> (j + 1)) * (F0 >> (j + 1)); }
+		s->u = p; p += 16 * 256 * 512; s->v = p; p += 32 * 128 * 256; s->mag = p; p += SEG;
+		s->last = (float *) p; t = s->last + T0 * F0;
+		for (int j = 0; j < g->nets; j++) { s->logit[j] = t; t += SEG; }
+	}
+	return b;
+}
+void place(Job *b, int i, Net *n) { b->net[i] = n; }
+Desk *desk(void) {
+	usize line = F0 + 2 * PAD, side = ROOM + 36 * GAP;
+	Desk *m = malloc(sizeof(Desk) + (2 * side + 8 * line) * sizeof(float));
+	if (m) { m->wide = m->at; m->prod = m->wide + side; m->six = m->prod + side; m->odd = m->six + 6 * line; }
+	return m;
 }

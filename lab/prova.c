@@ -1,22 +1,33 @@
+#define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include <time.h>
-#define malloc my_malloc
-#undef malloc
+#include <pthread.h>
+#include <sched.h>
 #include "nativo.c"
 static double now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec*1e-9;}
 static void *rd(const char*f,int*n){FILE*h=fopen(f,"rb");fseek(h,0,2);*n=ftell(h);rewind(h);void*p=malloc(*n);if(fread(p,1,*n,h)!=(size_t)*n)exit(1);fclose(h);return p;}
-// prova pasta-das-redes som.f32 saida
+static Job*J;static int NT=1,bad,Next[4096];static pthread_barrier_t bar;static double CLK[4],GF;static int stop_;
+static void*work(void*a){int id=(int)(long)a;Desk*m=desk();
+	for(;;){pthread_barrier_wait(&bar);if(stop_)break;
+		for(int f=0;;f++){int n=phase(J,f);if(n<0)break;double t=now();for(int k;(k=__atomic_fetch_add(&Next[f],1,__ATOMIC_RELAXED))<n;)if(!chunk(J,m,f,k))bad++;pthread_barrier_wait(&bar);
+			if(!id){int e=1+J->g->nets*STAGES;CLK[f==0?0:f==e?3:1]+=now()-t;}}
+		pthread_barrier_wait(&bar);}
+	free(m);return 0;}
+// prova pasta-das-redes som.f32 saida [núcleos] [lote]
 int main(int c,char**v){
 	static const char*names[]={"voz","bateria","baixo","guitarra"};
-	int n;float*f=rd(v[2],&n);n/=8;float tab[8192];for(int i=0;i<4096;i++){tab[i]=cos(2*M_PI*i/4096);tab[4096+i]=sin(2*M_PI*i/4096);}
+	int n;float*f=rd(v[2],&n);n/=8;static float tab[8192];for(int i=0;i<4096;i++){tab[i]=cos(2*M_PI*i/4096);tab[4096+i]=sin(2*M_PI*i/4096);}
 	Song*g=song(n,4,tab);float top=1;for(int i=0;i<2*n;i++)if(fabsf(f[i])>top)top=fabsf(f[i]);g->gain=top/32767;for(int i=0;i<2*n;i++)g->pcm[i]=lrintf(f[i]/g->gain);
-	double T[5]={0},t=now();Net*nets[4];for(int i=0;i<4;i++){char p[500];int z;snprintf(p,500,"%s/%s.net",v[1],names[i]);u8*b=rd(p,&z);nets[i]=net(b,z);if(!nets[i]){printf("rede ruim\n");return 1;}free(b);}T[0]=now()-t;
-	Room*m=room();num*mag=malloc(SEG*sizeof(num));float*lo[4];for(int i=0;i<4;i++)lo[i]=malloc(SEG*4);float*own=malloc(4*4*OWN);FILE*o=c>3?fopen(v[3],"wb"):0;double best=1e9;int bad=0;
-	for(int s=0;s<g->count;s++){t=now();piece(m,g,s,mag);T[1]+=now()-t;for(int i=0;i<4;i++){t=now();if(!run(m,nets[i],mag,lo[i]))bad++;double d=now()-t;T[2]+=d;if(d<best)best=d;}
-		t=now();give(m,g,s,lo,own);int k=length(g,s);i16*out=malloc(k*8);pack(g,s,own,out);T[3]+=now()-t;if(o){fwrite(&k,4,1,o);fwrite(out,2,k*4,o);}free(out);}
-	if(o)fclose(o);
-	printf("nativo %d bits: %d trechos, abrir %.2f, ida %.2f, redes %.2f (uma: %.0f ms, melhor %.0f), volta %.2f s; mesa %.1f MB; estouros %d\n",(int)sizeof(num)*8,g->count,T[0],T[1],T[2],T[2]*1000/g->count/4,best*1000,T[3],((char*)(m->v+32*128*256)-(char*)m)/1e6,bad);
+	double t=now();int most=c>5?atoi(v[5]):4;NT=c>4?atoi(v[4]):1;J=job(g,most);for(int i=0;i<4;i++){char p[500];int z;snprintf(p,500,"%s/%s.net",v[1],names[i]);u8*b=rd(p,&z);Net*q=net(b,z);if(!q){printf("rede ruim\n");return 1;}place(J,i,q);free(b);}double open=now()-t;
+	FILE*o=c>3&&*v[3]!='-'?fopen(v[3],"wb"):0;pthread_barrier_init(&bar,0,NT);pthread_t th[64];for(long i=1;i<NT;i++)pthread_create(&th[i],0,work,(void*)i);
+	t=now();Desk*m=desk();
+	for(int s=0;s<g->count;){int have=next(J,s);memset(Next,0,sizeof Next);pthread_barrier_wait(&bar);
+		for(int f=0;;f++){int k,q=phase(J,f);if(q<0)break;double t=now();for(;(k=__atomic_fetch_add(&Next[f],1,__ATOMIC_RELAXED))<q;)if(!chunk(J,m,f,k))bad++;pthread_barrier_wait(&bar);int e=1+J->g->nets*STAGES;CLK[f==0?0:f==e?3:1]+=now()-t;}
+		pthread_barrier_wait(&bar);
+		for(int i=0;i<have;i++){int k=length(g,s+i);float*out=malloc(k*16);pack(J,i,out,0);if(o){fwrite(&k,4,1,o);fwrite(out,4,k*4,o);}free(out);}s+=have;}
+	stop_=1;pthread_barrier_wait(&bar);t=now()-t;if(o)fclose(o);
+	printf("nativo %d bits, %d nucleos, lote %d: %d trechos em %.2f s (abrir %.2f), ida %.2f, redes %.2f (uma: %.0f ms), volta %.2f; estouros %d\n",(int)sizeof(num)*8,NT,most,g->count,t,open,CLK[0],CLK[1],CLK[1]*1000/g->count/4,CLK[3],bad);
 }

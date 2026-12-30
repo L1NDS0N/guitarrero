@@ -16,7 +16,7 @@ static inline void NAME(from)(X p0, X p1, X p2, X p3, X p4, X p5, X *o) {      /
 }
 
 // Uma fileira de ladrilhos de um canal: rows são as seis linhas (0: fora da imagem), w a largura. halves: colunas ímpares vão para "to", e pares, para o canal seguinte
-static void NAME(tiles)(Room *m, const num *const *rows, int w, int halves, REAL *to, int gap, int cols) {
+static void NAME(tiles)(Desk *m, const num *const *rows, int w, int halves, REAL *to, int gap, int cols) {
 	int W = halves ? w / 2 : w, tw = W / 4;
 	REAL *six = (REAL *) m->six, *odd = (REAL *) m->odd;
 	const num *r[6];
@@ -73,70 +73,65 @@ static void NAME(pair)(int k, const REAL *a, const REAL *b, const REAL *b2, REAL
 }
 #endif
 
-// Encolhe: h x w -> h/2 x w/2, sem a normalização. Cresce: h x w -> 2h x 2w, com a ELU e a normalização. a e b: as duas metades da entrada (b pode faltar). soft: por quanto a entrada foi dividida; last: na última camada, a saída vai aqui, em 32 bits
-static void NAME(layer)(Room *m, const Layer *l, const num *a, int na, const num *b, int h, int w, num *out, float soft, float *last) {
-	int up = l->up, H = up ? h : h / 2, W = up ? w : w / 2, tw = W / 4, th = H / 4, rows = up ? l->out * 4 : l->out, cols = up ? l->in : l->in * 4;
-	rows = (rows + 7) & ~7;
-	int many = TILES / tw < th ? TILES / tw : th;          // fileiras de ladrilhos por vez
-	int n = many * tw, gx = cols * n + GAP, gk = rows * cols + GAP, gp = rows * n + GAP, some = tw < 8 ? 4 : 8;
-	REAL *wide = (REAL *) m->wide, *prod = (REAL *) m->prod;
-	const X by = K(16 * soft / l->most);
-	for (int t0 = 0; t0 < th; t0 += many) {
-		for (int i = 0; i < l->in; i++) {
-			const num *s = i < na ? a + i * h * w : b + (i - na) * h * w;
-			for (int t = 0; t < many; t++) for (int p = 0; p < (up ? 1 : 2); p++) {
-				const num *r[6];
-				for (int j = 0; j < 6; j++) { int y = (t0 + t) * 4 - 1 + j; if (!up) y = y * 2 + 1 - p; r[j] = y >= 0 && y < h ? s + y * w : 0; }
-				int c = up ? i : i * 4 + p * 2, first = t * tw;          // tw = 4: duas fileiras dividem um painel de 8
-				NAME(tiles)(m, r, w, !up, wide + (first / 8) * cols * 8 + c * 8 + first % 8, gx, cols);
+// prod (36 tabelas de rows x n) = kern (rows x cols) . wide (cols x n), uma tabela por vez
+static void NAME(times)(const REAL *kern, int gk, int rows, int cols, int n, const REAL *wide, int gx, REAL *prod, int gp) {
+	for (int f = 0; f < 36; f++)
+		for (int k0 = 0; k0 < cols; k0 += DEEP) {
+			int k = cols - k0 < DEEP ? cols - k0 : DEEP, x = 0;
+			const REAL *a = kern + f * gk + k0 * 8, *b = wide + f * gx + k0 * 8;
+			REAL *c = prod + f * gp;
+#ifdef TWICE
+			for (; x + 16 <= n; x += 16) for (int r = 0; r < rows; r += 8) NAME(pair)(k, a + r * cols, b + x * cols, b + (x + 8) * cols, c + r * n + x, n, k0);
+#endif
+			for (; x < n; x += 8) for (int r = 0; r < rows; r += 8) NAME(kernel)(k, a + r * cols, b + x * cols, c + r * n + x, n, k0);
+		}
+}
+
+// O canal i da entrada (s: h x w), fileiras de ladrilhos t0 a t0 + many, que nas tabelas começam no ladrilho "first"
+static void NAME(scatter)(Desk *m, const Layer *l, const num *s, int i, int h, int w, int t0, int many, REAL *wide, int gx, int first) {
+	int up = l->up, tw = (up ? w : w / 2) / 4, cols = up ? l->in : l->in * 4;
+	for (int t = 0; t < many; t++) for (int p = 0; p < (up ? 1 : 2); p++) {
+		const num *r[6];
+		for (int j = 0; j < 6; j++) { int y = (t0 + t) * 4 - 1 + j; if (!up) y = y * 2 + 1 - p; r[j] = y >= 0 && y < h ? s + y * w : 0; }
+		int c = up ? i : i * 4 + p * 2, at = first + t * tw;          // tw = 4: duas fileiras dividem um painel de 8
+		NAME(tiles)(m, r, w, !up, wide + (at / 8) * cols * 8 + c * 8 + at % 8, gx, cols);
+	}
+}
+
+// O canal o da saída, das mesmas fileiras. Encolhe: o valor cru vai em out, que o atalho leva, e com a ELU e a normalização em next, para a camada seguinte. Cresce: já normalizado, em out, ou em last, em 32 bits
+static void NAME(gather)(const Layer *l, int o, const REAL *prod, int gp, int n, int first, int t0, int many, int h, int w, float soft, num *out, num *next, float *last) {
+	int up = l->up, H = up ? h : h / 2, W = up ? w : w / 2, tw = W / 4, some = tw < 8 ? 4 : 8;
+	const X by = K(16 * soft / l->most), bias = K(l->bias[o]), mul = K(l->mul[o]), add = K(l->add[o]);
+	for (int t = 0; t < many; t++) for (int x = 0; x < tw; x += 8) {
+		X part[4][16];                             // quatro linhas de quatro saídas, de oito ladrilhos, de cada metade
+		for (int p = 0; p < (up ? 4 : 1); p++) {
+			const REAL *s = prod + ((up ? o * 4 : o) + p) * n + first + t * tw + x;
+			X q[24], e[4];
+			for (int i = 0; i < 6; i++) {
+				NAME(from)(xd(s + i * gp), xd(s + (6 + i) * gp), xd(s + (12 + i) * gp), xd(s + (18 + i) * gp), xd(s + (24 + i) * gp), xd(s + (30 + i) * gp), e);
+				for (int j = 0; j < 4; j++) q[j * 6 + i] = e[j];
+			}
+			for (int j = 0; j < 4; j++) {
+				NAME(from)(q[j * 6], q[j * 6 + 1], q[j * 6 + 2], q[j * 6 + 3], q[j * 6 + 4], q[j * 6 + 5], e);
+				for (int i = 0; i < 4; i++) { X v = e[i] * by + bias; part[p][j * 4 + i] = up ? NAME(elu)(v) * mul + add : v; }
 			}
 		}
-		for (int f = 0; f < 36; f++)
-			for (int k0 = 0; k0 < cols; k0 += DEEP) {
-				int k = cols - k0 < DEEP ? cols - k0 : DEEP, x = 0;
-				const REAL *A = (const REAL *) l->kern + f * gk + k0 * 8;
-				const REAL *B = wide + f * gx + k0 * 8;
-				REAL *C = prod + f * gp;
-#ifdef TWICE
-				for (; x + 16 <= n; x += 16) for (int r = 0; r < rows; r += 8) NAME(pair)(k, A + r * cols, B + x * cols, B + (x + 8) * cols, C + r * n + x, n, k0);
-#endif
-				for (; x < n; x += 8) for (int r = 0; r < rows; r += 8) NAME(kernel)(k, A + r * cols, B + x * cols, C + r * n + x, n, k0);
+		for (int j = 0; j < 4; j++) {
+			int y = (t0 + t) * 4 + j;
+			if (!up) {
+				X *q = part[0] + j * 4;
+				X32 z = ZIP2(ZIP(q[0], q[2]), ZIP(q[1], q[3]));
+				int to = (o * H + y) * W + x * 4;
+				X e[4] = {z.lo.lo, z.lo.hi, z.hi.lo, z.hi.hi};
+				for (int i = 0; i < some / 2; i++) { st(out + to + i * 8, AS(V, e[i])); if (next) st(next + to + i * 8, AS(V, NAME(elu)(e[i] * mul + add))); }
+				continue;
 			}
-		for (int o = 0; o < l->out; o++) {
-			X bias = K(l->bias[o]), mul = K(l->mul[o]), add = K(l->add[o]);
-			for (int t = 0; t < many; t++) for (int x = 0; x < tw; x += 8) {
-				X part[4][16];                          // quatro linhas de quatro saídas, de oito ladrilhos, de cada metade
-				for (int p = 0; p < (up ? 4 : 1); p++) {
-					const REAL *s = prod + ((up ? o * 4 : o) + p) * n + t * tw + x;
-					X q[24], e[4];
-					for (int i = 0; i < 6; i++) {
-						NAME(from)(xd(s + i * gp), xd(s + (6 + i) * gp), xd(s + (12 + i) * gp), xd(s + (18 + i) * gp), xd(s + (24 + i) * gp), xd(s + (30 + i) * gp), e);
-						for (int j = 0; j < 4; j++) q[j * 6 + i] = e[j];
-					}
-					for (int j = 0; j < 4; j++) {
-						NAME(from)(q[j * 6], q[j * 6 + 1], q[j * 6 + 2], q[j * 6 + 3], q[j * 6 + 4], q[j * 6 + 5], e);
-						for (int i = 0; i < 4; i++) { X v = e[i] * by + bias; part[p][j * 4 + i] = up ? NAME(elu)(v) * mul + add : v; }
-					}
-				}
-				for (int j = 0; j < 4; j++) {
-					int y = (t0 + t) * 4 + j;
-					if (!up) {
-						X *q = part[0] + j * 4;
-						X16 u = ZIP(q[0], q[2]), v = ZIP(q[1], q[3]);
-						X32 z = ZIP2(u, v);
-						num *d = out + (o * H + y) * W + x * 4;
-						if (some == 8) ST(Vc, d, AS(V32, z)); else ST(Vb, d, AS(V16, z.lo));
-						continue;
-					}
-					for (int e = 0; e < 2; e++) {
-						int to = (o * H * 2 + y * 2 + e) * W * 2 + x * 8;
-						num *d = out + to;
-						X *q = part[e * 2] + j * 4, *g = part[e * 2 + 1] + j * 4;
-						X32 u = ZIP2(ZIP(q[0], q[2]), ZIP(q[1], q[3])), v = ZIP2(ZIP(g[0], g[2]), ZIP(g[1], g[3]));
-						X16 z[4] = {ZIP(u.lo.lo, v.lo.lo), ZIP(u.lo.hi, v.lo.hi), ZIP(u.hi.lo, v.hi.lo), ZIP(u.hi.hi, v.hi.hi)};
-						for (int i = 0; i < some / 2; i++) if (last) { ST(Fa, last + to + i * 16, AS(F, z[i].lo)); ST(Fa, last + to + i * 16 + 8, AS(F, z[i].hi)); } else ST(Vb, d + i * 16, AS(V16, z[i]));
-					}
-				}
+			for (int e = 0; e < 2; e++) {
+				int to = (o * H * 2 + y * 2 + e) * W * 2 + x * 8;
+				X *q = part[e * 2] + j * 4, *g = part[e * 2 + 1] + j * 4;
+				X32 u = ZIP2(ZIP(q[0], q[2]), ZIP(q[1], q[3])), v = ZIP2(ZIP(g[0], g[2]), ZIP(g[1], g[3]));
+				X16 z[4] = {ZIP(u.lo.lo, v.lo.lo), ZIP(u.lo.hi, v.lo.hi), ZIP(u.hi.lo, v.hi.lo), ZIP(u.hi.hi, v.hi.hi)};
+				for (int i = 0; i < some / 2; i++) if (last) { ST(Fa, last + to + i * 16, AS(F, z[i].lo)); ST(Fa, last + to + i * 16 + 8, AS(F, z[i].hi)); } else ST(Vb, out + to + i * 16, AS(V16, z[i]));
 			}
 		}
 	}

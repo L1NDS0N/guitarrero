@@ -175,7 +175,7 @@ final class WebEar {
         Motor x = null;                                     // dois trechos por vez deixam menos núcleo esperando, e pedem 54 MB a mais
         try {
             x = new Motor(samples, gain, names.length, m.totalMem < 5_000_000_000L ? 1 : 2, new Motor.Out() {
-                @Override public void ease() { android.os.Process.setThreadPriority(4); }      // abaixo da tela, mas fora do segundo plano, que só tem os núcleos fracos
+                @Override public void ease() { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT); }      // como os trabalhadores da página: mais baixa, com a tela desenhando, o ganho some
                 @Override public boolean busy() { return desk.playing(); }
                 @Override public void piece(int i, byte[] whole, byte[] thin) throws InterruptedException {
                     if (stopped) return;                    // a pasta dos trechos já pode ser da música seguinte
@@ -189,7 +189,8 @@ final class WebEar {
                 @Override public void at(double v) { step(0.15 + 0.7 * v, "Separando os instrumentos"); }
                 @Override public void over(boolean ok) { risk(act).delete(); synchronized (ready) { broke = !ok; ready.notifyAll(); } }
             });
-            cores = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
+            int all = Runtime.getRuntime().availableProcessors();
+            cores = Math.min(8, all > 4 ? all - 1 : all);      // um fica para a tela: núcleo dividido atrasa todos os outros a cada fase
             motor = x;
             (filling = new Thread(() -> fill(names), "motor-redes")).start();      // enquanto a página manda o som
             return true;

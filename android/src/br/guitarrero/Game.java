@@ -61,7 +61,7 @@ final class Game implements Rules.Events {
     }
 
     private static final float[] SPEED = {1, 1.25f, 1.5f};
-    private static final String[] SPEED_NAME = {"1.0x", "1.25x", "1.5x"};
+    static final String[] SPEED_NAME = {"1.0x", "1.25x", "1.5x"};
     // Controle: L2, L1, R1, R2, X, Quadrado (0 a 5), a mesma ordem do PS1
     private static final int[][] PAD = {{1, 2}, {0, 1, 2}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
 
@@ -88,7 +88,7 @@ final class Game implements Rules.Events {
     volatile Library.Chart chart;
     Library.Song song;
     private int diff, lanes, speed, offset, pausedAt, beatAt;
-    private String tab = "";
+    String tab = "";                                        // a aba da escolha da música: vazia, todas; "minhas", todas as da pessoa
     boolean auto;
     private volatile float progress;
     private volatile String error;
@@ -152,7 +152,7 @@ final class Game implements Rules.Events {
     final Pads pads;                                        // guitarrinhas: um mapa por aparelho
     final Midi midi;
     private final PadScreen padScreen;
-    private float dragY, scroll;
+    private float dragX, dragY;
     private boolean dragged;
 
     static final class Button { float x, y, w, h; Runnable go; String text; }
@@ -240,7 +240,7 @@ final class Game implements Rules.Events {
         memes = new MemeScreen(this, a, host.memes());
         hand = new Hand(host, () -> key(Key.STAR));
         panel = new OptionsScreen(this, a);
-        home = new Home(this, a);
+        home = new Home(this, a); steps = new Steps(this, a);
         settings();
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         choices();
@@ -563,15 +563,15 @@ final class Game implements Rules.Events {
         x /= zoom; y = y / zoom - lift;
         if (screen == Screen.PEDALS && rack.touch(id, x, y, kind)) return;
         if (screen == Screen.DECOR && decor.touch(id, x, y, kind)) return;
-        if (kind == 0) { finger = new float[] {x, y}; dragY = y; dragged = false; fingers.put(id, new float[] {0}); }
+        if (kind == 0) { finger = new float[] {x, y}; dragX = x; dragY = y; dragged = false; fingers.put(id, new float[] {0}); }
         else if (!fingers.containsKey(id)) return;
         else if (kind == 1) {
-            if (Math.abs(y - dragY) > 8) { dragged = true; finger = null; }
+            if (Math.abs(y - dragY) > 8 || screen == Screen.SONGS && Math.abs(x - dragX) > 8) { dragged = true; finger = null; }
             if (dragged && screen == Screen.PALS) { pals.log.scroll += y - dragY; dragY = y; }
             if (dragged && screen == Screen.PAPO) { papos.drag(y - dragY); dragY = y; }
+            if (dragged && screen == Screen.SONGS) { steps.drag(x - dragX, y - dragY); dragX = x; dragY = y; }
             if (dragged && screen == Screen.CAMPAIGN) { campanha.drag(y - dragY); dragY = y; }
-            if (dragged && screen == Screen.SONGS && (tall() || x < vw / 2)) { scroll -= y - dragY; dragY = y; }
-        } else { fingers.remove(id); if (!dragged) taps.add(new float[] {x, y}); }
+        } else { fingers.remove(id); if (screen == Screen.SONGS) steps.drop(); if (!dragged) taps.add(new float[] {x, y}); }
     }
 
     private static float[] second(java.util.ArrayDeque<float[]> way) {
@@ -662,19 +662,25 @@ final class Game implements Rules.Events {
 
     /* esteira de bateria (Kit): só para quem toca bateria sozinho */
     private boolean kitOn;
-    private int kitFrom;                                    // as cordas de quando se saiu dela: a volta passa por todas e chega nela de novo
     private static boolean drums(Library.Song s) { return s != null && s.playing().equals("bateria"); }
     private boolean kit(Library.Song s) { return kitOn && drums(s) && !byHand && !singing && !hand.on && trial == null && !set(); }
     private boolean kit() { return kit(song); }
-    private void nextLanes() {
-        if (kit()) { kitFrom = lanes; set("kit", 0); kitOn = false; return; }
-        if (kitFrom == 0) kitFrom = lanes;
-        int i = 0;
-        while (Rules.LANES[i] != lanes) i++;
-        set("lanes", lanes = Rules.LANES[(i + 1) % Rules.LANES.length]);
-        fit(lanes);
-        if (drums(song) && !hand.on && lanes == kitFrom) { set("kit", 1); kitOn = true; }
+    /** As cordas da janela de ajustes: [valor, nome, "1" se é a de agora]; na bateria, também as peças. */
+    List<String[]> laneChoices() {
+        List<String[]> l = new ArrayList<>();
+        int[] all = Rules.LANES.clone();
+        java.util.Arrays.sort(all);
+        for (int n : all) l.add(new String[] {"" + n, "" + n, !kit() && n == lanes ? "1" : ""});
+        if (drums(song)) l.add(new String[] {"pecas", "Peças", kit() ? "1" : ""});
+        return l;
     }
+    void pickLanes(String v) {
+        if (drums(song)) { kitOn = v.equals("pecas"); set("kit", kitOn ? 1 : 0); }
+        if (!v.equals("pecas")) { set("lanes", lanes = Integer.parseInt(v)); fit(lanes); }
+    }
+    String[] speeds() { return SPEED_NAME; }
+    int speed() { return speed; }
+    void pickSpeed(int v) { set("speed", speed = v); }
     /** As notas da música para a partida de agora. */
     private Rules.Note[] notes(Library.Chart c, int d) throws JSONException { return kit() ? Kit.notes(c.notes, d) : c.notes(d, nowLanes()); }
     /** Posição na música; negativa enquanto a sala espera a largada. */
@@ -916,7 +922,8 @@ final class Game implements Rules.Events {
         aim(true, () -> { clearInput(); enter.kind = Entrance.NONE; snd.start(pausedAt); screen = Screen.PLAY; });
     }
     private void menu() { singing = tour = false; stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); home.leaving = false; screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
-    private void again() { if (trial != null) { endTrial("Teste parado."); return; } boolean back = tour; menu(); if (back) campanha.open(); else songs(); }
+    /** De volta à escolha da música: quem largou a espera continua no passo em que estava; quem veio de uma partida, nas capas. */
+    private void again() { if (trial != null) { endTrial("Teste parado."); return; } boolean back = tour; int step = screen == Screen.LOADING ? steps.at : Steps.COVERS; menu(); if (back) { campanha.open(); return; } songs(); steps.start(step); }
     /** Toca uma da campanha: o resultado, o Sair e o Voltar levam de volta a ela. */
     void tour(Library.Song s) { song = s; tab = ""; tour = true; onTour(); }
     /** Toca song na campanha. A cena da história que espera ali passa antes, e pular leva direto à música. Com ela completa, a história segue só por convite. */
@@ -937,10 +944,11 @@ final class Game implements Rules.Events {
         return id == null ? null : song(id);
     }
     /** Fica tudo como estava: instrumento, dificuldade, cordas e velocidade. Só o instrumento é de cada música, e aqui passa de uma para a outra. */
+    private static boolean gap(int[] notes) { for (int n : notes) if (n == 0) return true; return false; }
     private void playNext() {
         final String id = ahead.id, part = song.playing();
         final Studio.Item x = lib.mine(ahead) ? studio.find(id) : null;
-        if (!singing && x != null && !part.equals(x.part) && x.has(part) && x.others.get(part).notes[diff] > 0 && !(tour && java.util.Arrays.stream(x.others.get(part).notes).anyMatch(n -> n == 0)) && !redo.on(x)) change(() -> studio.use(x, part));      // vazio nesta dificuldade, ou em qualquer uma na campanha, que a tiraria da lista: fica o instrumento dela
+        if (!singing && x != null && !part.equals(x.part) && x.has(part) && x.others.get(part).notes[diff] > 0 && !(tour && gap(x.others.get(part).notes)) && !redo.on(x)) change(() -> studio.use(x, part));      // vazio nesta dificuldade, ou em qualquer uma na campanha, que a tiraria da lista: fica o instrumento dela
         else if (!singing && x == null && ahead.parts.containsKey(part) && ahead.parts.get(part)[diff] > 0) turn(ahead, part);
         screen = Screen.MENU;                               // no resultado, a lista não se refaz
         if (stale) reload();
@@ -957,8 +965,6 @@ final class Game implements Rules.Events {
     /** O instrumento escolhido em cada música da casa. Nas da pessoa, a escolha está na ficha dela, no Estúdio. */
     private void choices() { for (Library.Song s : lib.songs) if (!lib.mine(s)) s.turn(host.load("part/" + s.id, Studio.PARTS[0])); }
     void turn(Library.Song s, String k) { host.save("part/" + s.id, k); s.turn(k); }
-    /** Há o que escolher: outro instrumento, pronto ou por fazer, ou cantar. */
-    private boolean choosy() { return song != null && (lib.mine(song) || song.parts.size() > 1 || canto != null && canto.can(song)); }
     private String sungKey(Library.Song s) { return "best2/" + s.id + "/" + diff + "/voz"; }
     long sung(Library.Song s) { return Long.parseLong(host.load(sungKey(s), "0 0").split(" ")[0]); }
     private String bestKey(Library.Song s) { return singing ? sungKey(s) : kit(s) ? "best2/" + s.map() + "/" + diff + "/" + Kit.LANES + "/pecas" : "best2/" + s.map() + "/" + diff + "/" + lanes + (!byHand ? "" : signs() ? "/libras" : "/mao"); }
@@ -1214,7 +1220,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.DRILLS) drills.draw(vw);
         else if (screen == Screen.STORY) story.draw(vw);
         else if (screen == Screen.MENU) drawMenu();
-        else if (screen == Screen.SONGS) drawSongs();
+        else if (screen == Screen.SONGS) { singing = false; byHand = hand.on; if (parts.open() && !parts.asking()) parts.draw(); else steps.draw(vw, doors()); }      // o recorde da lista é o do jeito de tocar escolhido
         else if (screen == Screen.CAMPAIGN) campanha.draw(vw);
         else if (screen == Screen.OPTIONS) panel.draw(vw);
         else if (screen == Screen.ABOUT) drawAbout();
@@ -1249,7 +1255,7 @@ final class Game implements Rules.Events {
         else drawEnd();
         vw = real;
         memes.strip(vw);
-        tips.draw(vw, sheet, mx(332));
+        tips.draw(vw, sheet, (vw - 480) / 2 + 311);
         folk.tag(t, vw);
         if (called()) pals.invite(vw);
         // a fogueira clareia os papéis, tremendo
@@ -1263,7 +1269,6 @@ final class Game implements Rules.Events {
         float w = 444, h = 400;
         switch (screen) {
             case MENU: w = Home.UP_W; h = Home.UP_H; break;
-            case SONGS: w = 352; h = 440; break;
             case CAMPAIGN: w = CampanhaScreen.UP_W; h = CampanhaScreen.UP_H; break;
             case STORY: w = 352; h = 560; break;
             case INTRO: w = 400; break;
@@ -1278,6 +1283,7 @@ final class Game implements Rules.Events {
             case TUNER: w = 640; break;
             case MEMES: w = 660; break;
             case STUDIO: h = 726; break;
+            case SONGS: if (!parts.open()) { w = Steps.UP_W; h = Steps.UP_H; } break;
             case BLOCK: case SPACE: h = 690; break;
             case RANK: w = 464; break;
             case VOICE: h = 520; break;
@@ -1350,6 +1356,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.MEMES) go(Screen.ROOM);
         else if (screen == Screen.FIND) { stopFind(); screen = party ? Screen.CUP : Screen.ONLINE; focus = -1; }
         else if (screen == Screen.CUP) cups.back();
+        else if (screen == Screen.SONGS && steps.back()) { }
         else if (attempt != null) attemptStop();
         else if (room != null) leaveRoom();
         else if (screen == Screen.END && tried) cups.open();
@@ -1359,7 +1366,9 @@ final class Game implements Rules.Events {
         else if (screen == Screen.STUDIO) leaveStudio();
         else menu();
     }
+    void stepBack() { back(); }
     private void move(Key k) {                              // controle: vai para o botão mais perto naquela direção
+        if (screen == Screen.SONGS && !parts.open()) { steps.move(k == Key.RIGHT ? 1 : k == Key.LEFT ? -1 : 0, k == Key.DOWN ? 1 : k == Key.UP ? -1 : 0); return; }
         boolean main = screen == Screen.MENU;
         if (focus < 0 || focus >= buttons.size()) { focus = main ? 0 : buttons.size() - 1; return; }
         Button f = buttons.get(focus);
@@ -1394,6 +1403,7 @@ final class Game implements Rules.Events {
     /** Botão que agora não dá: apagado, sem responder. */
     void off(String s, float x, float y, float w, float h) {
         zone(x, y, w, h, () -> { });
+        buttons.get(buttons.size() - 1).text = s;
         Buttons.box(a, x, y, w, h, false, false, false, true, lit(buttons.size() - 1) ? Buttons.BLUE : 0);
         Buttons.label(a, s, x, y, w, h, 14.5f, false, Buttons.OFF_INK);
     }
@@ -1414,7 +1424,7 @@ final class Game implements Rules.Events {
             if (pass == 1 == (f || down || i == now)) Buttons.part(a, names[i], x + i * bw, y, bw, h, i == now, down, i > 0 && i != now + 1, f ? Buttons.BLUE : 0);
         }
     }
-    private boolean lit(int k) { return usePad && focus == k; }
+    boolean lit(int k) { return usePad && focus == k; }
     private float[] finger;                                 // onde o dedo encostou, até soltar ou arrastar
     boolean held(float x, float y, float w, float h) { float[] p = finger; return p != null && p[0] >= x && p[0] < x + w && p[1] >= y && p[1] < y + h; }
     /** Quem o toque acerta: o botão embaixo do dedo ou, no vazio, o mais perto cujo alvo, de 48 dp no mínimo, chega até ali. */
@@ -1455,29 +1465,9 @@ final class Game implements Rules.Events {
     int lanes() { return lanes; }
     private void set(String k, int v) { host.save(k, "" + v); }
 
-    // Os menus são os do PS1, medida por medida: a tela de lá tem 512x240, e cada ponto vale 0,9375 x 1,5 daqui. As linhas são mais altas, para o dedo.
-    private static final int ROW = 33, SHOW = 6;
-    private float mx(float x) { return tall() ? vw / 2 - 138 + (x < 332 ? x - 12 : x - 332) * 0.9375f : (vw - 480) / 2 + x * 0.9375f; }      // em pé, o que era da direita vem para baixo da lista
-    private float foot = 312;                               // alto das tábuas de baixo
-    /** Tábua do pé da tela, em medidas da tela deitada: 161 de largura. */
-    private void foot(String s, float x, float w, boolean red, Runnable go) { float k = tall() ? 292.5f / 161 : 1; loose(s, mx(332) + x * k, foot, w * k, 42, red, red, go); }
     private int mainAt;
     private String wish;                                    // modo da sala que a pessoa vai criar
 
-    private void line(String s, String right, int stars, float x, float y, float w, float top, float bot, boolean on, Runnable go) { line(s, right, stars, x, y, ROW, w, top, bot, on, go); }
-    private void line(String s, String right, int stars, float x, float y, int row, float w, float top, float bot, boolean on, Runnable go) {
-        Button b = new Button();
-        b.x = x; b.w = w; b.y = Math.max(top, y); b.h = Math.min(bot, y + row) - b.y; b.go = go;
-        boolean cur = usePad ? focus == buttons.size() : on;
-        buttons.add(b);
-        if (b.h <= 0) return;
-        if (cur) { a.spr("BAR", x - 3, y - 1, w + 6, row + 2); a.spr("ARROW_R", x - 40 + (float) Math.sin(now / 160.0) * 2, y + row / 2f - 11, 44, 22); }
-        int ink = cur ? Art.CREAM : Art.INK;
-        float room = w - 14 - (stars > 0 ? stars * 15 + 6 : right.isEmpty() ? 0 : a.width(right, 13) + 8);
-        a.text(a.fit(s, 19, room), x + 5, y + row / 2f, 19, ink, -1, false, cur);
-        for (int k = 0; k < stars; k++) a.spr("STAR_ON", x + w - 4 - (stars - k) * 15, y + 9, 14, 14);
-        if (stars == 0) a.text(right, x + w - 5, y + ROW / 2f, 13, ink, 1, false, cur);
-    }
     void plate(String s, float x, float y, float w, float h, boolean red, Runnable go) {      // tábua de madeira: só na barra do lado
         Button b = new Button();
         b.x = x; b.y = y; b.w = w; b.h = h; b.go = go; b.text = s;
@@ -1491,38 +1481,12 @@ final class Game implements Rules.Events {
     }
     /** Aqui o menu tapa o quintal. */
     boolean covered(float x, float y) { return home.covered(x, y); }
-    private float rule() { return ROW * SHOW + 2; }         // o risco embaixo das linhas
-    private float menuFrame() {                             // devolve o alto das linhas
-        if (tall()) {                                       // uma coisa embaixo da outra; o retrato fica com o que sobrar
-            float all = 360 + 2 * lift, more = screen == Screen.MENU ? 48 : 0, pic = Math.min(234, all - 460 - more);
-            if (more > 0 && pic > 146) pic = Math.min(234, pic - 56);       // no menu, o rosto fica no alto, e o nome do jogo embaixo dele
-            float tall = 430 + more + (pic > 90 ? pic + 12 : 0), y = 180 - tall / 2;
-            if (more > 0) y = Math.max(y, Math.min(58 - lift, 352 + lift - tall));
-            a.spr("LOGO", vw / 2 - 92, y, 184, 70);
-            a.frame(mx(12), y += 80, 292.5f, 288, false);
-            a.rect(mx(12) + 11.25f, y + 18 + rule(), 270, 1.5f, 0xff1a100e);
-            foot = y + 300;
-            if (pic > 90) a.frame(vw / 2 + 8 - pic * 161 / 468, foot + 54 + more, pic * 161 / 234, pic, true);
-            return y + 18;
-        }
-        foot = 312;
-        a.spr("LOGO", mx(166), 3, 169, 64);
-        a.frame(mx(12), 69, 292.5f, 288, false);
-        a.frame(mx(332), 69, 161, 234, true);
-        a.rect(mx(12) + 11.25f, 87 + rule(), 270, 1.5f, 0xff1a100e);
-        return 87;
-    }
-
     boolean wifi() { return host.wifi() != null; }
     int optionsLine() { return 4 + (wan != null || wifi() ? 2 : 0); }
     final Home home;
-    private void drawMenu() {
-        List<String> last = new ArrayList<>(), ids = new ArrayList<>();
-        for (Life.Past p : person.last) last.add(p.id);
-        for (Library.Song s : lib.songs) ids.add(s.id);
-        final int[] at = Home.resume(last, ids);
-        final Library.Song next = at[0] < 0 ? null : lib.songs.get(at[0]);
-        synchronized (this) { byHand = hand.on; cover(next); }
+    final Steps steps;
+    /** Os destinos da barra, no Início e ao lado da escolha da música. */
+    private List<Home.Place> doors() {
         JSONArray lessons = drills.T.optJSONArray("menu");
         List<Home.Place> l = new ArrayList<>();
         l.add(new Home.Place("Jogo Rápido", "Todas as músicas, sem compromisso", "guitarrista", null, this::songs));
@@ -1535,20 +1499,32 @@ final class Game implements Rules.Events {
         l.add(new Home.Place(lessons.optString(0), lessons.optString(1), null, "cordel", () -> drills.open(Screen.MENU)));
         l.add(new Home.Place("Opções", "Letra, acordes, cordas e som", null, null, this::openOptions));
         for (int i = 0; i < l.size(); i++) { final int k = i; final Runnable go = l.get(i).go; l.get(i).go = () -> { mainAt = k; go.run(); }; }
+        return l;
+    }
+    private void drawMenu() {
+        List<String> last = new ArrayList<>(), ids = new ArrayList<>();
+        for (Life.Past p : person.last) last.add(p.id);
+        for (Library.Song s : lib.songs) ids.add(s.id);
+        final int[] at = Home.resume(last, ids);
+        final Library.Song next = at[0] < 0 ? null : lib.songs.get(at[0]);
+        byHand = hand.on;
+        List<Home.Place> l = doors();
         List<Object[]> tiles = new ArrayList<>();
         tiles.add(new Object[] {"Campanha", "Com as suas", null, "carranca", (Runnable) campanha::open});
         if (cups != null) tiles.add(new Object[] {"Torneios", "Da semana", null, "medalha", (Runnable) this::toCups});
         if (pals != null) tiles.add(new Object[] {pals.label(), "Agora", "cantora", null, (Runnable) pals::open});
         tiles.add(new Object[] {story.T.optString("open"), "Capítulo 1", null, "boi", (Runnable) () -> story.open(Screen.MENU)});
         tiles.add(new Object[] {folk.name(), folk.sub(), null, "candeeiro", (Runnable) folk::open});
-        String how = next == null ? "" : lib.difficulties[diff] + ", " + (kit(next) ? "peças" : lanes + " cordas") + ", " + Studio.name(next.playing()).toLowerCase(java.util.Locale.ROOT);
+        String how = next == null ? "" : how(next);
         home.draw(vw, l, next, at[1] == 1, next == null ? 0 : Integer.parseInt(best(next)[1]), how, tiles, !up.version.isEmpty());
         if (home.leaving) return;
         float wide = tall() ? 46 : Math.min(160, vw / 4);
         person.badge(vw - wide - (tall() ? 8 : 14), tall() ? 8 - lift : 9, wide);        // por último, para o número dos outros botões não mudar
     }
     /** Continuar: a música do papel, com os ajustes de agora. */
-    void follow(Library.Song s) { song = s; if (!shown().contains(s)) tab = ""; begin(); }
+    void follow(Library.Song s) { song = s; if (!shown().contains(s)) tab = ""; steps.start(Steps.COVERS); begin(); }
+    /** Como a música vai ser tocada: dificuldade, cordas e instrumento. */
+    String how(Library.Song s) { return lib.difficulties[diff] + ", " + (kit(s) ? "peças" : lanes + " cordas") + ", " + Studio.name(s.playing()).toLowerCase(java.util.Locale.ROOT); }
     void stand(int i) { mainAt = i; }                       // a tábua em que o controle está
     boolean working() { return studio.busy; }
     String status(String s) { return studio.busy ? studio.status : s; }
@@ -1581,119 +1557,59 @@ final class Game implements Rules.Events {
 
     private void leaveStudio() { if (fromTour) campanha.open(); else menu(); }
 
-    private List<Library.Song> shown() {
+    List<Library.Song> shown() {
         List<Library.Song> l = new ArrayList<>();
-        for (Library.Song s : lib.songs) if (tab.isEmpty() || s.category.equals(tab)) l.add(s);
+        for (Library.Song s : lib.songs) if (tab.isEmpty() || (tab.equals("minhas") ? lib.mine(s) : s.category.equals(tab))) l.add(s);
         return l;
     }
-    /** Lista de músicas, com a escolhida à vista. */
-    private void songs() {
-        screen = Screen.SONGS;
-        focus = Math.max(0, shown().indexOf(song));
-        scroll = Math.max(0, focus - 2) * ROW;
+    /** As abas: [id, nome, "1" se só tem músicas da pessoa]. */
+    List<String[]> tabs() {
+        java.util.Set<String> house = new java.util.HashSet<>(), own = new java.util.HashSet<>();
+        for (Library.Song s : lib.songs) (lib.mine(s) ? own : house).add(s.category);
+        List<String[]> l = new ArrayList<>();
+        for (Map.Entry<String, String> k : lib.categories.entrySet()) if (house.contains(k.getKey()) || own.contains(k.getKey())) l.add(new String[] {k.getKey(), k.getValue(), house.contains(k.getKey()) ? "" : "1"});
+        return l;
     }
-    private int inviteAt = -1;
-    private Library.Song covered;                           // de quem é a capa à vista; null: ninguém, e aparece a turma
-    /** No quadro da direita: a capa da música da pessoa, se o arquivo traz uma; senão, a turma. */
-    private void cover(final Library.Song s) {
-        if (covered == null ? s == null : s != null && covered.id.equals(s.id)) return;
-        covered = s;
-        a.cover = null;
-        if (s == null) return;
-        for (final Studio.Item x : studio.list()) if (x.id.equals(s.id)) {
-            Thread t = new Thread(() -> {
-                File f = studio.audio(x);
-                long[] at = Tags.cover(f);
-                android.graphics.Bitmap b = at == null ? null : host.picture(f, at[0], (int) (at[1] - at[0]));
-                synchronized (Game.this) { if (covered == s) a.cover = b; }
-            }, "capa");
-            t.setDaemon(true); t.start();
-        }
+    String tabKey() { return tab.isEmpty() ? "todas" : tab; }
+    void turnTab(String k) { tab = k.equals("todas") ? "" : k; List<Library.Song> l = shown(); if (!l.isEmpty() && !l.contains(song)) song = l.get(0); }
+    boolean far(Library.Song s) { return s.root == null && s.bundled == null; }
+    int stars(Library.Song s) { return Integer.parseInt(best(s)[1]); }
+    String sum() {
+        long best = Long.parseLong(best(song)[0]);
+        Queue.Step run = lib.mine(song) ? queue.of(song.id) : null;
+        return (run != null && run.state == Queue.RUN ? run.doing + "   " : "") + String.format(java.util.Locale.ROOT, "%d:%02d   ", song.length / 60000, song.length / 1000 % 60) + (playing().isEmpty() ? "" : playing() + "   ")
+            + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
     }
-    private void drawSongs() {
-        singing = false;
-        if (parts.open() && !parts.asking()) { parts.draw(); return; }
-        byHand = hand.on;                                   // o recorde da lista é o do jeito de tocar escolhido
-        synchronized (this) { cover(song); }
-        float x = mx(12) + 11.25f, y = menuFrame(), room = ROW * SHOW;
-        List<Library.Song> list = shown();
-        if (usePad && focus >= 0 && focus < list.size()) {
-            song = list.get(focus);
-            scroll = Math.max((focus + 1) * ROW - room, Math.min(scroll, focus * ROW));
+    private void songs() { screen = Screen.SONGS; steps.start(Steps.COVERS); }
+
+    /** Os instrumentos desta música, cantar e tocar com gestos. */
+    List<Steps.Card> partCards() {
+        final Library.Song s = song;
+        final Studio.Item x = lib.mine(s) ? studio.find(s.id) : null;
+        List<Steps.Card> l = new ArrayList<>();
+        List<String> all = new ArrayList<>();
+        String now = x != null ? x.part.isEmpty() ? Studio.PARTS[0] : x.part : s.playing();
+        for (String k : Studio.PARTS) if (k.equals(now) || (x != null ? !k.equals("voz") && x.has(k) : s.parts.containsKey(k))) all.add(k);
+        for (final String k : all) {
+            final boolean on = k.equals(now);
+            int[] n = on ? s.notes : x != null ? x.others.get(k) == null ? null : x.others.get(k).notes : s.parts.get(k);
+            l.add(new Steps.Card(k, Studio.name(k), n == null ? "Outro mapa" : count(n[diff]), face(k), on, false, () -> {
+                if (!on && x == null) turn(s, k);
+                else if (!on) { parts.use(x, k); if (parts.snag(x)) return; }
+                steps.go(Steps.DIFF);
+            }));
         }
-        boolean big = studio.list().isEmpty() && list.size() < 3;                              // o convite: grande enquanto a pessoa não tem nenhuma sua; depois, a última linha
-        float tall = list.size() * ROW + (big ? 0 : ROW);
-        if (usePad && focus == inviteAt) scroll = tall;
-        scroll = Math.max(0, Math.min(scroll, tall - room));
-        a.c.save();
-        a.c.clipRect(x - 45, y, x + 270, y + room);
-        for (int i = 0; i < list.size(); i++) {
-            Library.Song s = list.get(i);
-            int stars = Integer.parseInt(best(s)[1]);
-            String far = s.root == null && s.bundled == null ? "baixar" : "";
-            line(s.title, far, stars, x, y + i * ROW - scroll, 270, y, y + room, s == song, () -> { if (song == s) begin(); else song = s; });
-        }
-        a.c.restore();
-        if (tall > room) a.rect(x + 267, y + scroll / tall * room, 3, room * room / tall, 0xffa32a16);      // onde a lista está
-        String info = "Nenhuma música nesta aba.";
-        if (song != null) {
-            long best = Long.parseLong(best(song)[0]);
-            info = song.artist + String.format(java.util.Locale.ROOT, "   %d:%02d   ", song.length / 60000, song.length / 1000 % 60)
-                + (playing().isEmpty() ? "" : playing() + "   ") + (best > 0 ? String.format(java.util.Locale.GERMANY, "Recorde %,d", best) : song.notes[diff] + " notas");
-        }
-        a.text(a.fit(info, 13, song == null ? 262 : 194), x + 5, y + room + 14, 13, Art.INK, -1, false, false);
-        List<String> tabs = new ArrayList<>(lib.categories.keySet());
-        float by = y + room + 24;
-        final boolean many = choosy();                      // com a escolha do instrumento são cinco, mais estreitos
-        float[] cw = many ? new float[] {54, 52, 58, 38, 56} : new float[] {-3, 58, 66, 46, 91}, cx = new float[5];
-        for (int i = 1; i < 5; i++) cx[i] = cx[i - 1] + cw[i - 1] + 3;
-        if (many) chip(Studio.name(song.playing()), x, by, cw[0], () -> parts.open(song));
-        chip(lib.difficulties[diff], x + cx[1], by, cw[1], () -> set("diff", diff = (diff + 1) % 4));
-        chip(kit() ? "Peças" : lanes + " cordas", x + cx[2], by, cw[2], this::nextLanes);
-        chip(SPEED_NAME[speed], x + cx[3], by, cw[3], () -> set("speed", speed = (speed + 1) % 3));
-        chip(tab.isEmpty() ? "Todas" : lib.categories.get(tab), x + cx[4], by, cw[4], () -> {
-            int i = tabs.indexOf(tab) + 1;
-            tab = i < tabs.size() ? tabs.get(i) : "";
-            scroll = 0;
-            List<Library.Song> l = shown();
-            song = l.isEmpty() ? null : l.get(0);
-            focus = l.size() + (choosy() ? 4 : 3);      // o controle continua na aba
-        });
-        foot("Tocar", 0, 78, true, this::begin);
-        foot("Voltar", 83, 78, false, this::menu);
-        if (hand.able) {                                    // sobre o pé do retrato
-            float hy = tall() ? foot + 11 + Math.min(234, 2 * lift - 100) : 260;
-            loose(hand.name(), tall() ? vw / 2 - 72.5f : mx(332) + 8, hy, 145, 36, hand.on, false, () -> hand.adjust(lanes));      // desligar e trocar de jeito é lá dentro
-        }
-        if (canto != null && song != null && canto.can(song)) loose("Cantar", tall() ? vw / 2 - 72.5f : mx(332) + 8, (tall() ? foot + 11 + Math.min(234, 2 * lift - 100) : 260) - (hand.able ? 40 : 0), 145, 36, false, false, canto::open);
-        inviteAt = buttons.size();                          // por último, para o número dos outros botões não mudar
-        JSONObject say = intro.texts.optJSONObject("invite");
-        a.c.save();
-        a.c.clipRect(x - 45, y, x + 270, y + room);
-        if (big) {
-            float by2 = y + list.size() * ROW + 8;
-            Button b = new Button();
-            b.x = x + 3; b.y = by2; b.w = 264; b.h = 112; b.go = intro::song;
-            boolean f = usePad && focus == buttons.size();
-            buttons.add(b);
-            a.rect(b.x, b.y, b.w, b.h, 0x992a1510); a.spr("PAPER", b.x + 1.5f, b.y + 1.5f, b.w - 3, b.h - 3);
-            a.face("radio", x + 14, by2 + 26, 60);
-            a.text(say.optString("title"), x + 86, by2 + 20, 20, Art.RED, -1, true, false);
-            a.text(a.fit(say.optString("text"), 14.5f, 176), x + 86, by2 + 42, 14.5f, Art.INK, -1, false, false);
-            Buttons.box(a, x + 86, by2 + 60, 174, 42, true, true, held(b.x, b.y, b.w, b.h), false, f ? Buttons.BLUE : 0);
-            Buttons.label(a, say.optString("go"), x + 86, by2 + 60, 174, 42, 17.5f, true, Art.CREAM);
-        } else line("+ " + say.optString(studio.list().isEmpty() ? "go" : "more"), "", 0, x, y + list.size() * ROW - scroll, 270, y, y + room, false, intro::song);
-        a.c.restore();
-        if (song != null) chip("Recordes", x + 204, y + room + 4, 66, 19, this::openRank);
+        if (x != null) l.add(new Steps.Card("mais", "Outro", "Instrumentos", "radio", false, false, () -> parts.open(s)));
+        if (canto != null && canto.can(s)) l.add(new Steps.Card("voz", "Cantar", "No microfone", "cantora", false, false, canto::open));
+        if (hand.able) l.add(new Steps.Card("gestos", "Com gestos", !hand.on ? "Pela câmera" : hand.signs ? "Libras" : "Pinça", "et", hand.on, false, () -> hand.adjust(lanes)));      // desligar e trocar de jeito é lá dentro
+        return l;
     }
-    private void chip(String s, float x, float y, float w, Runnable go) { chip(s, x, y, w, 27, go); }
-    private void chip(String s, float x, float y, float w, float h, Runnable go) {
-        Button b = new Button();
-        b.x = x; b.y = h < 27 ? y - 4 : y - 2; b.w = w; b.h = h < 27 ? h + 5 : 38; b.go = go;
-        buttons.add(b);
-        boolean down = held(b.x, b.y, w, b.h);
-        Buttons.box(a, x, y, w, h, false, false, down, false, lit(buttons.size() - 1) ? Buttons.BLUE : 0);
-        Buttons.label(a, s, x, y, w, h, 13.5f, false, Buttons.ink(false, false, down, false));
+    private static String face(String part) { return part.equals("baixo") ? "baixista" : part.equals("bateria") ? "zabumbeira" : part.equals("teclado") ? "sanfoneiro" : part.equals("voz") ? "cantora" : "guitarrista"; }
+    private static String count(int n) { return n == 1 ? "1 nota" : n + " notas"; }
+    List<Steps.Card> hardCards(String[] faces) {
+        List<Steps.Card> l = new ArrayList<>();
+        for (int i = 0; i < 4; i++) { final int k = i; l.add(new Steps.Card("" + i, lib.difficulties[i], count(song.notes[i]), faces[i], i == diff, song.notes[i] == 0, () -> { set("diff", diff = k); steps.go(Steps.DIFF); steps.ready(); })); }
+        return l;
     }
 
     /* ---------------------------------------------- opções */
@@ -1881,10 +1797,10 @@ final class Game implements Rules.Events {
         String id = song == null ? "" : song.id;
         try { lib.load(); } catch (Exception e) { throw new IllegalStateException(e); }
         choices();
-        if (!lib.categories.containsKey(tab)) tab = "";
+        if (!lib.categories.containsKey(tab) && !tab.equals("minhas")) tab = "";
         song = null;
         for (Library.Song s : lib.songs) if (s.id.equals(id)) song = s;
-        for (Library.Song s : lib.songs) if (song == null && (tab.isEmpty() || s.category.equals(tab))) song = s;
+        for (Library.Song s : lib.songs) if (song == null && shown().contains(s)) song = s;
     }
 
     /** Uma música escolhida no aparelho entra na fila; a conversão segue com a pessoa no menu ou jogando. */
@@ -2982,7 +2898,7 @@ final class Game implements Rules.Events {
     }
 
     /* o que a tela dos recordes pede (RecordsScreen) */
-    private void openRank() { if (song != null) records.open(song, diff, lanes); }
+    void openRank() { if (song != null) records.open(song, diff, lanes); }
     boolean world() { return wan != null; }
     void askTop(JSONObject m) { notice = "Buscando... Se o servidor estava dormindo, leva até um minuto."; wan.ask(m); }
     String told() { return notice; }

@@ -8,7 +8,7 @@ const join = list => list.join(', ').replace(/, ([^,]+)$/, ' e $1');
 
 export class Redo {
   #at = {}; #asking = null; #run = null; #said = null;      // #at: a linha de cada música na tela; #asking: a que espera saber o que fazer com as notas da pessoa; #said: [id, aviso]
-  /** lead(): silêncio das notas; turn() espera a vez e prende o Estúdio, free() solta; done(id, o que mudou na ficha); redraw(). */
+  /** lead(): silêncio das notas; turn() espera a vez e prende o Estúdio, free() solta; done(id, o que mudou na ficha); changed() o andamento mudou. */
   constructor(home) { this.home = home; }
 
   row(s) {
@@ -41,6 +41,8 @@ export class Redo {
   /** O botão do mapa do outro gerador (#159, área de testes): [texto, o que faz], ou null se ele não serve para esta música. */
   other(s) { return s.twin ? [s.maker ? 'Usar o mapa de sempre' : 'Usar o mapa da IA', () => this.#swap(s)] : curable(s) ? ['Testar o mapa da IA', () => this.#start(s, false, true)] : null; }
   on(id) { return this.#run?.id === id; }
+  /** O que está sendo feito nesta música, em palavras; vazio: nada. */
+  doing(id) { return !this.on(id) ? '' : this.#run.v === null ? 'Na fila' : `Atualizando: ${Math.round(this.#run.v * 100)}%`; }
   /** A música foi apagada: para a conversão dela e esquece o que se disse. */
   drop(id) {
     if (this.#run?.id === id) this.#run.stop.abort();
@@ -48,7 +50,7 @@ export class Redo {
     if (this.#asking === id) this.#asking = null;
     delete this.#at[id];
   }
-  #draw(s) { this.#at[s.id]?.replaceWith(this.row(s)); }
+  #draw(s) { this.#at[s.id]?.replaceWith(this.row(s)); this.home.changed?.(); }
   #end(s, text, diff) {
     if (!this.#at[s.id]) return;                             // apagada no meio
     this.#said = [s.id, text];
@@ -64,7 +66,7 @@ export class Redo {
     try {
       if (signal.aborted) throw Object.assign(new Error('cancelada'), { code: 'cancelada' });
       run.v = 0; this.#draw(s);
-      const say = v => { run.v = v; run.bar.value = v; };
+      const say = v => { const was = run.v; run.v = v; if (run.bar) run.bar.value = v; if (Math.round(v * 100) !== Math.round(was * 100)) this.home.changed?.(); };
       diff = other ? await addTwin(s.id, this.home.lead(), say, signal) : await update(s.id, this.home.lead(), say, signal, mine);
       text = other ? READY : !had ? 'Notas prontas.' : (diff.rev ?? rev) !== rev ? 'Música atualizada, com notas novas. Os recordes de antes ficaram guardados com as notas de antes.' : 'Música atualizada. As notas e os recordes são os mesmos.';
     } catch (e) { text = why(e.code); diff = e.diff; }

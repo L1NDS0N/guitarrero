@@ -12,7 +12,7 @@ if [ ! -f "$J" ]; then
   echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet
   mv "$J.new" "$J"
 fi
-python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma', 'retratos', 'hud', 'vida', 'pedais', 'luas', 'bateria', 'opcoes')]; Image.open('web/assets/feira.webp').convert('RGBA').save('$T/feira.png')"      # o Java2D não lê WebP
+python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'retratos', 'hud', 'vida', 'pedais', 'luas', 'bateria', 'opcoes')]; Image.open('web/assets/feira.webp').convert('RGBA').save('$T/feira.png')"      # o Java2D não lê WebP
 mkdir -p "$T/oficina"; python3 -c "from PIL import Image; import glob, os; [Image.open(f).convert('RGBA').save('$T/oficina/' + os.path.basename(f)[:-4] + 'png') for f in glob.glob('web/assets/oficina/*.webp')]"
 mkdir -p "$T/causo"; python3 -c "from PIL import Image; import json; [Image.open('web/assets/causo/' + e['file']).convert('RGBA').save(f'$T/causo/{n}.png') for n, e in json.load(open('shared/causo-arquivos.json')).items()]"
 # Os testes tocam as músicas de tests/songs; a que vai no APK é conferida à parte (publicada)
@@ -251,6 +251,6 @@ done
 node tests/motor_test.mjs
 # Muitos casos correm no relógio de verdade: todos de uma vez, a máquina engasga e eles estouram o tempo sem defeito nenhum
 bad=0; pids=(); most=$(($(nproc) * 2))
-for k in ${CASO:-treino oficina campanha licoes historia cenas ritmo torneios jogadores opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa pedais gestos limpeza meio editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer gerador semouvir largada entrada apresenta controle botoes mao letras regras telas pinos empe 2 3 4 5 6}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-treino campanha licoes ritmo torneios jogadores opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa pedais gestos limpeza meio editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer gerador semouvir largada entrada apresenta controle mao letras regras telas passos minhas pinos empe 2 3 4 5 6 oficina historia cenas botoes}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

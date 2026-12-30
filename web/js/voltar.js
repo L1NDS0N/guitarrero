@@ -13,6 +13,8 @@ export function top(stack, open) {
 }
 
 let stack = [];
+/** A janela de cima, ou null. */
+export const front = () => top(stack, tops()).at(-1) ?? null;
 /** Volta um passo: a janela de cima, ou a tela. */
 export function leave() {
   stack = top(stack, tops());

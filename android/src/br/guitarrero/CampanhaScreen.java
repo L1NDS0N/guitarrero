@@ -69,7 +69,7 @@ final class CampanhaScreen {
         a.text("Campanha", x + 88, top + 21, 27, GOLD, -1, true, true);
         String other = picking ? "Pôr música" : "Mudar as músicas";
         float ow = up ? w : picking ? 100 : 144;
-        g.button(other, up ? x : x + w - ow, up ? top + th + 7 : top, ow, th, false, false, picking ? (Runnable) g::openStudio : () -> { picking = true; scroll = 0; g.focus = -1; });
+        g.button(other, up ? x : x + w - ow, up ? top + th + 7 : top, ow, th, false, false, picking ? (Runnable) () -> g.studio(false) : () -> { picking = true; scroll = 0; g.focus = -1; });
         // o papel
         a.paper(px, py, pw, ph);
         float ix = px + 16, iw = pw - 32, y = py + 28;

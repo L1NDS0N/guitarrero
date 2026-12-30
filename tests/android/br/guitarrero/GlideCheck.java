@@ -16,7 +16,7 @@ final class GlideCheck {
             p.step(16);
             if (off >= 0) {
                 Check.openOptions(p);
-                for (int k = 0; k < 4; k++) if (off == 4 ? k < 3 : k == off || k == off - 1) Check.option(p, name[k]);      // desliga a da vez e religa a de antes; no fim, as três que faltam
+                for (int k = 0; k < 4; k++) if (off == 4 ? k < 3 : k == off || k == off - 1) for (int t = 0; t < (k == 3 ? 2 : 1); t++) Check.option(p, name[k]);      // desliga a da vez e religa a de antes; no fim, as três que faltam; as setas passam por Em todas
                 if (off == 0) p.shot("opcoes-gestos");
                 for (int k = 0; k < 4; k++) must((off == 4 || k == off ? "0" : "1").equals(prefs.getOrDefault(name[k], "1")), name[k] + " em Opções, vez " + off + ": " + prefs);
                 p = new Check.Phone(800, prefs, null, false); p.step(16);

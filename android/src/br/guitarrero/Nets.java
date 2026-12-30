@@ -43,7 +43,7 @@ final class Nets {
         dir.mkdirs();
         File[] old = dir.listFiles();                       // de uma versão anterior, ou pela metade
         if (old != null) for (File f : old) if (f.getName().startsWith(name + ".")) f.delete();
-        if (spent(sum, path)) wrong.removeIf(k -> k.startsWith(sum));       // a leitura de antes esgotou os endereços; esta é outra vez
+        if (spent(sum, path)) forget(sum);       // a leitura de antes esgotou os endereços; esta é outra vez
         IOException why = null;
         for (int i = 0; i < 3 * sites.length; i++) try {     // três voltas: site ocupado (503) costuma voltar logo
             if (i > 0 && i % sites.length == 0) Thread.sleep(1000L * i / sites.length);
@@ -56,7 +56,7 @@ final class Nets {
             if (h.getContentLength() >= 0 && h.getContentLength() != size) { h.disconnect(); wrong.add(sum + url); throw new Other(); }
             return new Kept(h, have, size, sum, url);
         } catch (IOException e) { why = e; if (spent(sum, path)) break; } catch (InterruptedException e) { break; }
-        wrong.removeIf(k -> k.startsWith(sum));             // nenhum serviu: da próxima vez, pergunta a todos de novo
+        forget(sum);             // nenhum serviu: da próxima vez, pergunta a todos de novo
         throw why == null ? new IOException("sem endereço") : why;
     }
 
@@ -111,4 +111,6 @@ final class Nets {
         @Override public boolean markSupported() { return false; }
         @Override public void close() throws IOException { drop(); super.close(); from.disconnect(); }
     }
+    /** Sem removeIf: o jogo compila com a API 23. */
+    private static void forget(String sum) { synchronized (wrong) { for (java.util.Iterator<String> i = wrong.iterator(); i.hasNext(); ) if (i.next().startsWith(sum)) i.remove(); } }
 }

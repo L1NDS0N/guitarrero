@@ -113,8 +113,8 @@ final class PapoScreen {
         String hint = papo.hint(people);
         if (l.isEmpty() && hint.isEmpty()) a.text("Nenhuma mensagem. Diga oi!", vw / 2, y + 150, 15, SOFT, 0, false, false);
         PalsScreen.middle(a, !said.isEmpty() ? said : !hint.isEmpty() ? hint : g.onLan() ? "Some quando a sala fecha. Toque numa mensagem para não ler mais quem a mandou." : "Some quando a sala fecha. Toque numa mensagem para denunciar: fica uma cópia por 30 dias.", vw, end + 12, 12, IN, up ? 2 : 1, said.isEmpty() ? SOFT : SAY);
-        g.button("Voltar", x, by, 80, 44, false, false, this::back);
-        float bx = log.buttons(x + 86, by, 44);
+        g.close(x + IN + 4, y + 4, this::back);
+        float bx = log.buttons(x, by, 44);
         g.flip("Chat", "Salas", on, up ? x : x + IN - 136, up ? y + 46 : by, up ? IN : 136, () -> { g.host.save("papo", on ? "0" : "1"); hello(); });
         float bw = x + IN - (up ? 0 : 142) - bx;
         if (to != null) { final int n = sel; g.button(sure ? "Tem certeza?" : a.fit(g.onLan() ? "Não ler mais " + to.optString("name") : "Denunciar " + to.optString("name"), 14.5f, bw - 10), bx, by, bw, 44, sure, false, () -> { if (sure) { sure = false; g.net.send(Online.msg("papo-report", "n", n)); } else sure = true; }); }

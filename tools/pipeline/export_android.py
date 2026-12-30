@@ -62,7 +62,7 @@ def main(out):
     Image.open(WEB / "assets/turma.webp").resize((320, 416), Image.Resampling.LANCZOS).save(a / "turma.webp", quality=80, method=6)
     faces = Image.open(WEB / "assets/retratos.webp").convert("RGBA")
     faces.resize((faces.width * 3 // 4, faces.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "retratos.webp", quality=74, alpha_quality=60, method=6)
-    Image.open(WEB / "assets/luas.webp").resize((1920, 192), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=80, alpha_quality=80, method=6)
+    Image.open(WEB / "assets/luas.webp").resize((1920, 192), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=66, alpha_quality=80, method=6)
     Image.open(WEB / "assets/bateria.webp").resize((960, 768), Image.Resampling.LANCZOS).save(a / "bateria.webp", quality=80, alpha_quality=80, method=6)
     art = Image.open(WEB / "assets/opcoes.webp")
     art.resize((art.width * 3 // 4, art.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "opcoes.webp", quality=72, method=6)
@@ -98,7 +98,10 @@ def main(out):
         if f.stem not in BUNDLE:
             f.unlink()
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
-    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n in ("starpower", "fim", "cem", "uivo") else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem", "uivo", "alavanca", "volta")]
+    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n in ("fim", "cem", "uivo") else "1", "-ar", "32000", "-q:a", "1"]) for n in ("ambience", "gameover", "snap", "wrong", "fim", "cem", "uivo")]
+    say = lambda rate, *more: ["-c:a", "libopus", "-ar", "48000", "-b:a", rate, *more]      # voz em Opus, metade do Vorbis; o SoundPool guarda até 1 MB aberto, e o uivo do fogo azul acaba um pouco antes
+    jobs += [(f, a / "sfx" / f"{f.stem}.ogg", say("16k" if "-" in f.stem else "24k", "-ac", "1")) for f in sorted((WEB / "assets/gritos").glob("*.mp3"))]
+    jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", say("24k", "-ac", "1")) for n in ("taca", "alavanca", "volta")] + [(WEB / "assets/azul.mp3", a / "sfx/azul.ogg", say("32k", "-ac", "2", "-t", "5.3", "-af", "afade=t=out:st=4.3:d=1"))]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     icon = Image.open(ROOT / "assets/raw/icone.png").convert("RGB").resize((192, 192), Image.Resampling.LANCZOS)      # a turma: tools/icon.py

@@ -64,6 +64,7 @@ robo() { # música, trilhas, segundos até a foto
   log | grep -E "^END $1 ([0-9]+)/\\1 misses 0 " >/dev/null && ok "$1 em $2 trilhas: $(log | grep ^END)" || no "$(log | grep ^END)"
   log | grep '^FPS.*PLAY' | sed 's/^/       /'
   log | grep -E '^(LARGADA|SOM)' | sed 's/^/       /'
+  adb logcat -d -v raw -s Guitarrero:E | grep -a 'ERRO som' && no "$1: efeito que o aparelho não abriu"
   d=$(log | grep '^FPS.*PLAY' | sed -E 's/.*fora ([0-9]+).*/\1/' | sort -n | tail -1)
   # O som do emulador engasga; o que não pode é o relógio demorar a acompanhar. O maior desvio fica no log, em drift
   [ "${d:-9999}" -le 300 ] && ok "relógio da música: no máximo ${d} ms seguidos a mais de 40 ms do som" || no "relógio da música: ${d:-?} ms seguidos a mais de 40 ms do som"

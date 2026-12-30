@@ -2578,11 +2578,12 @@ const cases = {
     return [p, `Opus: ${(got.opus.play * 100).toFixed(1)}% e ${(got.opus.blue * 100).toFixed(1)}%, desvio de ${got.opus.lag.toFixed(2)} ms, ${Math.round(got.opus.size / 1000)} KB em 8 s; ADPCM: ${(got.adpcm.play * 100).toFixed(1)}% e ${(got.adpcm.blue * 100).toFixed(1)}%; no teto não estoura`];
   },
   async 'sons do erro'() {                                  // a corda só soa quando arrebenta, um grito não corta o outro, o quarto espera, e a pausa cala tudo
+    (await import('./gritos_test.mjs')).check();
     const p = await open('?auto', { before: p => p.addInitScript(sizes => {
       window.shots = []; const read = BaseAudioContext.prototype.decodeAudioData; BaseAudioContext.prototype.decodeAudioData = function (b, ...a) { const n = sizes[b.byteLength]; return read.call(this, b, ...a).then(x => (x.of = n, x)); }; const go = AudioBufferSourceNode.prototype.start, end = AudioBufferSourceNode.prototype.stop;
-      AudioBufferSourceNode.prototype.start = function (...a) { const s = { of: this.buffer.of, on: true }; this.shot = s; shots.push(s); this.addEventListener('ended', () => { s.on = false; }); return go.apply(this, a); };
+      AudioBufferSourceNode.prototype.start = function (...a) { const s = { of: this.buffer.of, on: true, in: a[0] - this.context.currentTime }; this.shot = s; shots.push(s); this.addEventListener('ended', () => { s.on = false; }); return go.apply(this, a); };
       AudioBufferSourceNode.prototype.stop = function (...a) { if (this.shot) this.shot.cut = true; return end.apply(this, a); };
-    }, Object.fromEntries(['miss', 'miss2', 'snap', 'wrong'].map(n => [fs.statSync(path.join(ROOT, `web/assets/${n}.mp3`)).size, n]))) });
+    }, Object.fromEntries([...fs.readdirSync(path.join(ROOT, 'web/assets/gritos')).map(f => [`gritos/${f}`, f.slice(0, -4)]), ...['snap', 'wrong', 'azul', 'taca', 'gameover'].map(n => [`${n}.mp3`, n])].map(([f, n]) => [fs.statSync(path.join(ROOT, 'web/assets', f)).size, n]))) });
     await begin(p, 'Coco do Lobisomem', 'Expert', 4);
     const kinds = () => p.evaluate(() => ({ snap: shots.filter(s => s.of === 'snap').length, wrong: shots.filter(s => s.of === 'wrong').length, cry: shots.filter(s => /^miss/.test(s.of)), t: guitarrero.play.combo }));
     await p.waitForFunction(() => guitarrero.play.combo >= 5 && (guitarrero.play.auto = false, true));       // sequência pequena: grito e nota errada, sem corda
@@ -2603,10 +2604,12 @@ const cases = {
       return out;
     });
     assert.deepStrictEqual([got.gap, got.two, got.whole, got.most <= 3, got.sum <= 1, got.mute], [1, 2, true, true, true, [1, 0]], JSON.stringify(got));
-    await p.evaluate(async () => { const snd = await import('/js/sound.js'); await new Promise(r => setTimeout(r, 500)); snd.miss(); snd.snap(); });
+    await p.evaluate(async () => { const snd = await import('/js/sound.js'); await new Promise(r => setTimeout(r, 500)); snd.miss(); snd.snap(); snd.star(); });
     await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa');
     await p.waitForFunction(() => shots.every(s => !s.on), null, { timeout: 700 });
-    return [p, 'dois gritos juntos e inteiros, corda só com 30 seguidas, pausa cala'];
+    const said = await p.evaluate(async () => { const snd = await import('/js/sound.js'); shots.length = 0; snd.star(); snd.over(); return shots.map(s => [s.of, Math.round(s.in * 10) / 10]); });
+    assert.deepStrictEqual(said, [['azul', 0], ['gameover', 0], ['taca', 1]], 'o lobisomem fala no fogo azul, e 1 s depois da pancada');
+    return [p, 'dois gritos juntos e inteiros, corda só com 30 seguidas, pausa cala; vidro, fala e uivo no fogo azul'];
   },
   async 'editor de notas'() {                               // música em branco, editada só com o dedo a 640x360, testada, salva, tocada e no disco de PS1
     const p = await open('?auto', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), ed = '#editor';

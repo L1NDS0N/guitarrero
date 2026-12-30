@@ -486,7 +486,7 @@ function restart(how = AGAIN) {
     else if (ev === 'star') snd.star();
     else if (ev === 'msg') say(x, performance.now());
     else if (ev === 'phrase') say(phrase(x), performance.now());
-    else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('starpower', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
+    else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('uivo', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
   entry = entryOf(trial ? NONE : opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
   sung(opt.lyrics && lyrics || []);
@@ -921,7 +921,7 @@ const onNet = {
     if (play && m.team !== undefined) play.rock = m.team;
   },
   aimed: m => { if (match && screen === 'jogo') say(`O feitiço pegou ${m.name}`, performance.now()); },
-  hurt: m => { if (match && screen === 'jogo') { duo?.hurt(m.power); play.hurt(m.power); snd.play('starpower', 0.6, 0.7); } },
+  hurt: m => { if (match && screen === 'jogo') { duo?.hurt(m.power); play.hurt(m.power); snd.play('uivo', 0.6, 0.7); } },
   result: m => {
     if (m.cup) { room = net.room = null; if (!match) return; loading?.abort(); }        // sem partida: já tinha desistido
     snd.stop();

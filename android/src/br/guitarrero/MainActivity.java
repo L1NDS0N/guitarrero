@@ -66,6 +66,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             art.hud(BitmapFactory.decodeStream(asset("hud.webp"), null, o), new org.json.JSONObject(Library.text(asset("hud.json"))));
             art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
             art.keeps = BitmapFactory.decodeStream(asset("vida.webp"), null, o);
+            art.stomps = BitmapFactory.decodeStream(asset("pedais.webp"), null, o);
             art.moons = BitmapFactory.decodeStream(asset("luas.webp"), null, o);
             art.drums = BitmapFactory.decodeStream(asset("bateria.webp"), null, o);
             art.pictures = BitmapFactory.decodeStream(asset("opcoes.webp"), null, o);
@@ -593,9 +594,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return new Studio.Decoder() {
             @Override public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused { return new DeviceDecoder().decode(f, p); }
             @Override public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { new DeviceDecoder().pcm(f, p, to); }
-            @Override public java.util.Map<String, org.json.JSONObject> band(File f, java.util.List<String> want, org.json.JSONObject was, Studio.Says p) throws IOException, Transcriber.Refused {
+            @Override public Studio.Band band(File f, java.util.List<String> want, org.json.JSONObject was, Studio.Kept kept, java.util.List<String> by, Studio.Says p) throws IOException, Transcriber.Refused {
                 if (Build.VERSION.SDK_INT < 26 || !WebEar.able(MainActivity.this)) return null;
-                return WebEar.hear(MainActivity.this, both, f, ears(), want, was, p, new WebEar.Desk() {
+                return WebEar.hear(MainActivity.this, both, f, ears(), want, was, kept, by, p, new WebEar.Desk() {
                     @Override public boolean playing() { return game.onBoard(); }
                     @Override public void took(String text) { save("tempo", text); }
                 });

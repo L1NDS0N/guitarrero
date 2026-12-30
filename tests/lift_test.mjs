@@ -2,7 +2,7 @@
 // Grava os números para o Android conferir os dele (tests/android_test.sh): node tests/lift_test.mjs [arquivo.json]
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { BLUE, PLAY, adpcm, fit, ogg, peak, raise, room, soft, unpack } from '../web/js/lift.js';
+import { ALONE, BLUE, GONE, PLAY, REST, adpcm, fit, ogg, peak, raise, room, soft, unpack } from '../web/js/lift.js';
 
 const RATE = 22050;
 let seed = 3;
@@ -67,6 +67,6 @@ if (process.argv[2]) {
   const dir = process.argv[2].replace(/\.json$/, ''), save = (n, x) => fs.writeFileSync(`${dir}-${n}.raw`, Buffer.from(Int16Array.from(x, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767)).buffer));
   const raw = x => Float32Array.from(x, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767));      // o Java recebe inteiros: a conta daqui é com os mesmos
   save('mix', mix); cases.forEach(([, x], i) => save(i, x));
-  fs.writeFileSync(process.argv[2], JSON.stringify({ play: PLAY, blue: BLUE, soft: Array.from({ length: 400 }, (_, i) => [(i - 200) / 100, soft((i - 200) / 100)]), room: [[0.5, 0.5], [1, 0], [0.95, 0.4], [1.2, 1], [0.99, 0.1]].map(([a, b]) => [a, b, room(a, b)]), fit: cases.map(([name, x]) => [name, fit(raw(mix), raw(x))]) }));
+  fs.writeFileSync(process.argv[2], JSON.stringify({ play: PLAY, blue: BLUE, gone: GONE, rest: REST, alone: ALONE, soft: Array.from({ length: 400 }, (_, i) => [(i - 200) / 100, soft((i - 200) / 100)]), room: [[0.5, 0.5], [1, 0], [0.95, 0.4], [1.2, 1], [0.99, 0.1]].map(([a, b]) => [a, b, room(a, b)]), fit: cases.map(([name, x]) => [name, fit(raw(mix), raw(x))]) }));
 }
 console.log(`  ok   instrumento mais alto: ${cases.length} encaixes, soma sem estourar, ADPCM a ${snr.toFixed(0)} dB, .ogg de ${pages} páginas`);

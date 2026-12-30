@@ -59,6 +59,7 @@ final class Prize {
             return 0;
         }
         if (stat.startsWith("diff") || stat.startsWith("cords")) return (stat.startsWith("diff") ? l.diff : l.cords)[stat.charAt(stat.length() - 1) - '0'][3];
+        if (stat.startsWith("hits.")) { for (Life.Part p : l.part) if (p.name.equals(stat.substring(5))) return p.v[1]; return 0; }      // os acertos num instrumento
         switch (stat) {
             case "min": return l.ms() / 60000;
             case "songs": return l.songs.size();

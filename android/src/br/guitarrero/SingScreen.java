@@ -11,19 +11,11 @@ final class SingScreen {
     private volatile Sing sing;
     private float[] range = {53, 67};
     private volatile boolean on, live, over;                // on: o microfone é daqui; live: já chegou som; over: a música acabou
-    private Library.Song seen;                              // de quem é a resposta de can
-    private boolean ok;
-    private long seenAt;
 
     SingScreen(Game g, Art a, Mic mic) { this.g = g; this.a = a; this.mic = mic; }
 
-    /** Dá para cantar, ou para escutar a voz e descobrir: há melodia, notas da voz ou letra. */
-    boolean can(Library.Song s) {
-        if (s.melody > 0) return true;
-        if (s == seen && g.clock() - seenAt < 2000) return ok;
-        seen = s; seenAt = g.clock();
-        return ok = g.lib.mine(s) && (s.parts.containsKey("voz") || Lyrics.known(g.lib.files.cache(), s.id));
-    }
+    /** Dá para cantar, ou para escutar a voz e descobrir: só não há o que cantar onde já se viu que a voz quase não aparece. */
+    boolean can(Library.Song s) { return s.melody > 0 || g.lib.mine(s) && !s.mute; }
     static boolean phones(String out) { return !out.equals("alto-falante"); }
     private String late() { return g.host.load("canto/" + mic.out(), ""); }
 

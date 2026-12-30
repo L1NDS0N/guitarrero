@@ -112,8 +112,13 @@ final class LifeScreen {
         List<String> l = new ArrayList<>();
         int piece = news.made.isEmpty() ? -1 : news.made.get(news.made.size() - 1);
         if (piece >= 0) l.add("Suvenir inteiro: " + table.keeps.get(piece).name);
-        for (String n : g.rack.won(news.got)) l.add(n);
-        for (Prize.Mark m : news.got) l.add("Conquista: " + m.name);
+        List<String> plain = new ArrayList<>();             // a que trouxe algo para a pedaleira vem antes, e logo abaixo o que ela trouxe
+        for (Prize.Mark m : news.got) {
+            List<String> won = g.rack.won(java.util.Collections.singletonList(m));
+            (won.isEmpty() ? plain : l).add("Conquista: " + m.name);
+            l.addAll(won);
+        }
+        l.addAll(plain);
         if (!news.met.isEmpty()) l.add(news.met.size() == 1 ? "Meta do dia: " + news.met.get(0).text : news.met.size() + " metas do dia cumpridas");
         int room = Math.max(1, (int) ((end - y - 8) / 19)), n = l.size() > room ? room - 1 : l.size();
         float h = Math.min(l.size(), room) * 19 + 8, ix = piece >= 0 ? 44 : 8;

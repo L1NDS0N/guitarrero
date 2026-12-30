@@ -2459,6 +2459,7 @@ const cases = {
     assert.match(got.text, /Conquista: Primeira lenha/); assert.strictEqual(got.o.life.done, 1); assert(got.o.last[0][9] >= 40 && got.o.last[0][9] < 90, `fora da hora: ${got.o.last[0][9]}`);
     for (const [name, width, height] of [['deitado', 640, 360], ['em-pe', 390, 844]]) {
       await p.setViewportSize({ width, height }); await shot(p, `resumo-${name}`);
+      assert.match(await p.locator('#fim .trouxe small').first().innerText(), /Pedal novo: Boca de Sapo/, `o pedal que veio com a conquista, em ${name}`);
       const out = await p.evaluate(() => { const b = document.querySelector('#fim .recomecar').getBoundingClientRect(), f = document.querySelector('#fim'); return [f.scrollWidth - f.clientWidth, b.bottom - innerHeight, f.scrollHeight - f.clientHeight, ...[...f.children].filter(e => e.offsetHeight).map(e => `${e.id} ${Math.round(e.getBoundingClientRect().top)}+${e.offsetHeight}`)]; });
       assert(out[0] <= 1 && (name !== 'deitado' || out[1] <= 0 && out[2] <= 1), `${name}: não cabe: ${out}`);
       const [low, hit] = await p.evaluate(() => { const b = document.querySelector('#fim-solo .recomecar').getBoundingClientRect(), f = document.querySelector('#fim').getBoundingClientRect(); return [b.bottom - Math.min(innerHeight, f.bottom), document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)?.className]; });

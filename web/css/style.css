@@ -640,7 +640,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #fim #fim-quem { grid-row: 2; justify-content: flex-start; gap: 6px; margin-right: 104px; }         /* nome e estrelas na mesma linha */
   #fim #fim-estrelas { grid-row: 2; justify-self: end; align-self: center; font-size: 1.15rem; }
   #fim #fim-dados { gap: 0 12px; line-height: 1.25; }
-  #fim .ganhos li { padding: 2px 8px; gap: 6px; line-height: 1.2; } #fim .ganhos small { display: none; } #fim .ganhos .peca { width: 26px !important; height: 26px !important; }
+  #fim .ganhos li { padding: 2px 8px; gap: 6px; line-height: 1.2; } #fim .ganhos li:not(.trouxe) small { display: none; } #fim .ganhos .peca { width: 26px !important; height: 26px !important; }
   #fim > .botoes { bottom: -5px; margin-bottom: -5px; padding: 0 22px 5px; } #fim .botoes button { min-height: 42px; padding-block: 2px; }
   #fim .cores .barra, #fim .trechos { height: 26px; }
   #fim-mais { gap: 7px; }

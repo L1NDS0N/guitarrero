@@ -27,7 +27,7 @@ final class Eyes {
             finally { eye.free(); }
         }
         private void look(Olho.Shot s) throws JSONException, InterruptedException {
-            double start = clock(), from = k == 1 ? 0 : 0.5;
+            double start = clock(), from = whole || k == 1 ? 0 : 0.5, to = whole ? 1 : from + 0.5;
             Side other = side[1 - k];
             synchronized (Eyes.this) { if (lose) eye.box = null; lose = false; }
             if (seen == 0) seen = s.t;
@@ -35,10 +35,10 @@ final class Eyes {
             if (eye.box == null && !search) { read(this, s, null, 0); return; }
             if (eye.box == null) tried = s.t;
             eye.load(s);
-            double[][] p = eye.see(from, from + 0.5, flip(other.hand), search);
+            double[][] p = eye.see(from, to, flip(other.hand), search);
             if (p != null) {
                 double x = (p[0][0] + p[5][0] + p[17][0]) / 3;
-                if (x < from - OVER || x > from + 0.5 + OVER) { p = null; eye.box = null; }      // foi para o outro lado: agora é da outra
+                if (x < from - OVER || x > to + OVER) { p = null; eye.box = null; }      // foi para o outro lado: agora é da outra
             }
             if (p != null) seen = s.t;
             double ms = clock() - start;
@@ -70,6 +70,8 @@ final class Eyes {
     volatile String why;                                    // por que parou: negada, ocupada, sem, motor
     private volatile boolean open;
     private Hands hands = new Hands(5);
+    private Arm arm;                                        // guitarra no braço, em vez da pinça
+    private volatile boolean whole;                         // e aí as duas mãos podem estar em qualquer lugar da imagem
     private Air air;
     private final int[] small = new int[W * H];
     private boolean show;
@@ -143,7 +145,8 @@ final class Eyes {
             s.last = hand != null ? shot.t : 0;
             final Air to = air;
             final boolean[] up = {false};
-            hands.see(shot.t, s.k, hand, wide, new Hands.Out() { public void event(double t, int held) { if (to != null) to.put(t, held); } public void star() { up[0] = to != null; } });
+            Hands.Out out = new Hands.Out() { public void event(double t, int held) { if (to != null) to.put(t, held); } public void star() { up[0] = to != null; } };
+            if (arm != null) arm.see(shot.t, s.k, hand, wide, out); else hands.see(shot.t, s.k, hand, wide, out);
             if (to != null && aged >= AGES && aged % 8 == 0) to.want = Air.lagOf(ages, to.fix);
             lit = up[0];
         }
@@ -153,8 +156,12 @@ final class Eyes {
     /** Já se sabe quanto a câmera atrasa. */
     synchronized boolean timed() { return aged >= AGES; }
     /** Começa uma partida: daqui em diante os beliscões saem pelo Air. */
-    synchronized Air play(int lanes, double fix) { hands = new Hands(lanes); return air = new Air(Air.lagOf(java.util.Arrays.copyOf(ages, Math.min(aged, AGES)), fix), fix); }
-    synchronized void stop() { air = null; hands = new Hands(hands.lanes); }
+    synchronized Air play(int lanes, double fix, boolean braco, Arm.Known known) { arm = braco ? new Arm(lanes, known) : null; whole = braco; hands = new Hands(lanes); return air = new Air(Air.lagOf(java.util.Arrays.copyOf(ages, Math.min(aged, AGES)), fix), fix); }
+    synchronized void stop() { air = null; hands = new Hands(hands.lanes); if (arm != null) arm = new Arm(arm.lanes, arm.known); }
+    /** Só a pinça, na tela dos perfis. */
+    synchronized void pinch() { arm = null; whole = false; }
+    /** O leitor do braço, ou null. Quem o lê segura o this. */
+    synchronized Arm arm() { return arm; }
     synchronized Hands hands() { return hands; }
     /** Leituras por segundo da mão mais lenta, e ms de cada uma; 0: nenhuma mão na imagem. */
     double rate() { double r = 0; for (Side s : side) if (s != null && s.hand != null && s.rate > 0) r = r == 0 ? s.rate : Math.min(r, s.rate); return r; }

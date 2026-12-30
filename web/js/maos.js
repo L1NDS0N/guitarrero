@@ -247,7 +247,7 @@ export class Maos {
       return;
     }
     const { events, star } = this.hands.see(m.t, m.hands, m.wide);
-    if (this.arm && this.shown && this.hands.rested && this.rested !== this.hands.known) { this.rested = this.hands.known; this.note = [performance.now() + 3500, 'Pronto! Levante os dedos e toque uma cor de cada vez.']; }
+    if (this.arm && this.shown && this.hands.rested && this.rested !== this.hands.known) { this.rested = this.hands.known; this.on.rest?.(this.rested); this.note = [performance.now() + 3500, 'Pronto! Levante os dedos e toque uma cor de cada vez.']; }
     for (const e of events) {
       this.air?.put(e.t, e.held);
       this.on.event?.(e.t, e.held);

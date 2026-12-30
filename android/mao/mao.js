@@ -9,7 +9,7 @@ const small = document.querySelector('#quadro');
 for (const k of ['worker', 'eye']) from[k] = URL.createObjectURL(await (await fetch(from[k])).blob());
 const maos = new Maos(document.querySelector('#mao'), {
   save: (on, fix) => { if (on) console.log(`ligada: leitor em ${maos.camera.cost} ms`); say({ k: 'salvar', on, fix }); }, close: () => say({ k: 'sair' }), lost: () => { rest(); say({ k: 'caiu' }); },
-  offset: () => offset, lag: v => say({ k: 'lag', v }), mode: mode => say({ k: 'modo', mode }), learn: known => say({ k: 'aprendeu', known }), arm: v => say({ k: 'braco', v }),
+  offset: () => offset, lag: v => say({ k: 'lag', v }), mode: mode => say({ k: 'modo', mode }), learn: known => say({ k: 'aprendeu', known }), arm: v => say({ k: 'braco', v }), rest: v => say({ k: 'pousou', v }),
   star: () => { if (maos.air) say({ k: 'star' }); }, event: (t, held) => { if (maos.air) say({ k: 'e', age: performance.now() - t, held }); },
 });
 maos.camera.most = 30;                                       // mais que isso, a câmera do celular só gasta

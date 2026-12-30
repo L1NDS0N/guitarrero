@@ -699,7 +699,7 @@ const cases = {
       assert.deepStrictEqual(await p.evaluate(least => [...document.querySelectorAll('#busca button, #busca input')].map(b => [b.id || b.textContent, b.getBoundingClientRect()]).filter(([, r]) => r.left < 0 || r.right > innerWidth || r.height < least || r.width < least).map(([n]) => n), h < 384 ? 41 : 46), [], `busca em ${w} x ${h}`);
       await p.click('#busca-fechar');
     }
-    return 'música e artista sem acento, letras que pulam, teclado e voltar, em cinco telas';
+    return [p, 'música e artista sem acento, letras que pulam, teclado e voltar, em cinco telas'];
   },
   async celular() {                                         // toque na esteira, tela de celular deitada e em pé
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });

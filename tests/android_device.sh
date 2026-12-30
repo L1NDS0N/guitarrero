@@ -215,6 +215,14 @@ adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
 adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen' && no "a placa de vídeo não pintou o quintal"
 caiu 'sair e voltar'
+# Procurar (#192): o campo é do Android, por cima do jogo, e responde a cada letra. Vai pelas setas: capa, grupo, Procurar
+MARCA=.
+adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
+tabua 0; sleep 2; for k in DPAD_UP DPAD_UP DPAD_LEFT ENTER; do adb shell input keyevent $k; sleep 1; done; sleep 1; foto procurar-aberto
+[ $(adb shell dumpsys input_method | grep -c 'mInputShown=true') -gt 0 ] && ok "procurar: o teclado do aparelho abre" || echo "       procurar: teclado não apareceu (aparelho com teclado de verdade)"
+adb shell input text gruta; espera '^PROCURAR 5 letras: 1' 10 && ok "procurar: acha enquanto se escreve" || { no "procurar não achou"; log | grep PROCURAR | tail -3; }
+foto procurar; adb shell input keyevent DPAD_DOWN; sleep 1; adb shell input keyevent ENTER; sleep 2; foto procurar-perfil
+caiu 'procurar'
 # Tela "Configurar controle", só para a foto. Opções é a sétima tábua (Game.optionsLine)
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
 read -r assunto ajuste < <(awk -v w="$W" -v h="$H" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = v > 800 ? 800 : v; k = (v - 640) / 160; print 53 + 12 * k - v / 2, 346 + 94 * k - v / 2 }')      # as medidas de OptionsScreen

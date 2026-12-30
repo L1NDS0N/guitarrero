@@ -50,7 +50,19 @@ final class StepsCheck {
         // o grupo do alto
         Check.on(p, "Minhas"); p.step(16); must(p.g.shown().isEmpty() && Check.has(p, Steps.INVITE), "Minhas, vazia, convida"); p.shot(to + "minhas"); tidy(p, to + "minhas");
         String kept = p.g.song.id; Check.on(p, "Tocar"); must(p.g.screen == Game.Screen.SONGS && kept.equals(p.g.song.id), "sem música à vista, Tocar não toca");
-        Check.on(p, "Todas"); Check.song(p, "Coco do Lobisomem");
+        Check.on(p, "Todas"); p.step(16);
+        // as letras pulam para a primeira de cada uma, e só as que existem na aba respondem
+        Check.on(p, "X"); must(p.g.song.title.startsWith("X") && s.at == Steps.COVERS, "pular para o X: " + p.g.song.title);
+        for (int i = 0; i < 60; i++) p.step(16);
+        p.shot(to + "letras"); Check.on(p, "B"); must(p.g.song.title.startsWith("B"), "pular para o B: " + p.g.song.title);
+        // procurar acha a cada letra, sem acento, e um toque leva ao perfil, mesmo fora da aba
+        Check.on(p, "Minhas"); Check.on(p, "Procurar"); p.step(16); must(s.finding && p.typing != null, "abrir a busca chama o teclado"); p.step(16); p.shot(to + "procurar"); tidy(p, to + "procurar");
+        p.typing.got("trio"); p.step(16); must(Check.has(p, "Trio Fogueira") && Check.has(p, "Coco do Lobisomem"), "achar o artista e as músicas dele"); p.shot(to + "achados"); tidy(p, to + "achados");
+        Check.on(p, "Trio Fogueira"); p.step(16); must(!Check.has(p, "Trio Fogueira") && Check.has(p, "Frevo do Saci"), "tocar no artista deixa só as músicas dele"); p.shot(to + "artista");
+        p.typing.got("zzz"); p.step(16); must(p.g.buttons.size() == 2 + p.g.doors().size(), "nada achado"); p.shot(to + "nada");
+        p.typing.got("baiao"); p.step(16); Check.on(p, "Baião do Quintal"); p.step(16); must(s.at == Steps.SHEET && !s.finding && p.typing == null && p.g.song.title.equals("Baião do Quintal") && p.g.tabKey().equals("todas"), "do achado ao perfil: " + p.g.song.title);
+        Check.on(p, "Trocar"); Check.on(p, "Procurar"); Check.on(p, "Fechar"); p.step(16); must(!s.finding && s.at == Steps.COVERS && p.typing == null, "o X fecha a busca"); Check.on(p, "Procurar"); p.g.key(Game.Key.BACK); p.step(16); must(!s.finding && p.g.screen == Game.Screen.SONGS, "voltar também");
+        Check.song(p, "Coco do Lobisomem");
         p.shot(to + "perfil"); tidy(p, to + "perfil");
         // ajustes
         Check.on(p, "Ajustes"); p.step(16); must(s.tuning, "abrir os ajustes"); p.shot(to + "ajustes"); tidy(p, to + "ajustes");
@@ -77,7 +89,11 @@ final class StepsCheck {
         Library.Song first = p.g.song;
         go(p, Game.Key.RIGHT); must(p.g.song == p.g.shown().get(p.g.shown().indexOf(first) + 1), "para o lado, a vizinha");
         go(p, Game.Key.UP); must(text(p).equals("Todas"), "para cima, o grupo: " + text(p)); go(p, Game.Key.DOWN); must(p.g.focus == 0, "e de volta à capa: " + text(p));
-        go(p, Game.Key.DOWN); must(p.g.focus != 0, "para baixo, o pé"); go(p, Game.Key.UP); must(p.g.focus == 0, "e de volta");
+        go(p, Game.Key.DOWN); must(text(p).equals(Find.initial(p.g.song.title)), "para baixo, a letra de agora: " + text(p)); go(p, Game.Key.RIGHT); String letter = text(p); go(p, Game.Key.OK); must(Find.initial(p.g.song.title).equals(letter) && text(p).equals(letter), "pular pela letra: " + p.g.song.title);
+        go(p, Game.Key.DOWN); must(text(p).equals("Tocar"), "das letras, Tocar: " + text(p)); go(p, Game.Key.UP); go(p, Game.Key.UP); must(p.g.focus == 0, "e de volta à capa: " + text(p));
+        go(p, Game.Key.UP); go(p, Game.Key.LEFT); must(text(p).equals("Procurar"), "à esquerda do grupo, Procurar: " + text(p)); go(p, Game.Key.OK); must(text(p).equals("campo"), "o campo"); p.typing.got("trio"); p.step(16);
+        go(p, Game.Key.DOWN); must(text(p).equals("Trio Fogueira"), "o primeiro achado: " + text(p)); go(p, Game.Key.RIGHT); must(!text(p).equals("Trio Fogueira"), "o seguinte"); p.shot("passo-controle-procurar"); for (int i = 0; i < 6; i++) go(p, Game.Key.DOWN); for (int i = 0; i < 6; i++) go(p, Game.Key.UP); must(text(p).equals("campo"), "e de volta ao campo: " + text(p));
+        go(p, Game.Key.BACK); must(p.g.focus == 0 && !s.finding, "voltar fecha a busca"); p.g.song = first; go(p, Game.Key.UP); go(p, Game.Key.DOWN); go(p, Game.Key.DOWN); must(p.g.focus != 0, "o pé"); go(p, Game.Key.UP); must(p.g.focus == 0, "e de volta");
         go(p, Game.Key.OK); must(s.at == Steps.SHEET && text(p).equals("Tocar"), "o perfil abre com Tocar na mão: " + text(p)); p.shot("passo-controle-perfil");
         go(p, Game.Key.UP); must(text(p).equals("Avançar"), "de Tocar, Avançar: " + text(p));
         go(p, Game.Key.LEFT); go(p, Game.Key.LEFT); must(text(p).equals("Ajustes"), "Ajustes: " + text(p)); go(p, Game.Key.OK); must(s.tuning && text(p).equals("4"), "a janela abre no que vale: " + text(p));

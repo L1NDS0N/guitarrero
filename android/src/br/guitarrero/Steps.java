@@ -60,15 +60,23 @@ final class Steps {
     private boolean holding, guest;                          // o dedo na fileira; e a fileira parada no convite
     private String want = "";                                // onde pôr o foco do controle depois de desenhar
     private int sides, play, tab0;                           // os botões das outras capas, daí em diante; Tocar; e o grupo
+    boolean finding;                                         // Procurar aberto, por cima das capas
+    private volatile String query = "";                      // o que se escreveu
+    private String box = "";                                 // o campo que o aparelho mostra agora
+    private List<Integer> only;                              // o artista em que se tocou: só as músicas dele
+    private boolean own;                                     // quem desenha o texto é o aparelho
+    private int hot = FIELD;                                 // o achado em foco no controle
+    private static final int FIELD = -2, SHUT = -1;
     Steps(Game g, Art a) { this.g = g; this.a = a; }
 
     void start(int step) { tuning = tabs = false; roll = -1; go(step); }
     /** Escolhida a dificuldade, só falta tocar. */
     void ready() { want = "tocar"; }
-    void go(int step) { at = step != COVERS && g.song == null ? COVERS : step; slide = 0; guest = false; want = at == SHEET ? "tocar" : at == COVERS ? "meio" : "escolhido"; g.focus = -1; }
+    void go(int step) { finding = false; at = step != COVERS && g.song == null ? COVERS : step; slide = 0; guest = false; want = at == SHEET ? "tocar" : at == COVERS ? "meio" : "escolhido"; g.focus = -1; }
     /** Um passo para trás; falso no primeiro, que volta ao Início. */
     boolean back() {
         if (tuning || tabs) { tuning = tabs = false; want = at == COVERS ? "grupo" : "tocar"; g.focus = -1; return true; }
+        if (finding) { go(COVERS); return true; }
         if (at == COVERS) return false;
         go(at - 1);
         return true;
@@ -131,6 +139,8 @@ final class Steps {
     /** O dedo arrasta: a fileira das capas ou, se não cabem todos, os cartões. */
     void drag(float dx, float dy) {
         if (tuning || tabs || g.parts.open()) return;
+        if (finding) { slide = Math.max(0, Math.min(slide - dy, Math.max(0, tallest - room))); return; }
+        if (at == COVERS && inBar) { along = Math.max(0, Math.min(along - dx, Math.max(0, wide - cw))); return; }
         if (at == COVERS) {
             long t = g.clock();
             if (!holding) { holding = true; speed = 0; }
@@ -143,6 +153,9 @@ final class Steps {
             choose(l, nearest(l.size(), big, roll));
         } else slide = Math.max(0, Math.min(slide - (g.upright() ? dy : dx), Math.max(0, tallest - room)));
     }
+    /** Onde o dedo encostou: na faixa das letras é ela que anda. */
+    void press(float y) { inBar = at == COVERS && !finding && bar > 0 && y >= barY - 4 && y < barY + 46; }
+    private boolean inBar;
     /** Soltou: a fileira segue um pouco, no embalo, e para numa capa. */
     void drop() {
         if (!holding) return;
@@ -159,10 +172,17 @@ final class Steps {
     /** Setas do controle; verdadeiro quando é daqui. */
     void move(int dx, int dy) {
         int n = g.buttons.size(), f = g.focus;
+        if (finding) { hunt(dx, dy); return; }
         if (f < 0 || f >= n) { want = tuning || tabs ? "janela" : at == COVERS ? "meio" : at == SHEET ? "tocar" : "escolhido"; return; }
         if (at == COVERS && !tuning && !tabs) {
             if (f == 0 && dx != 0) { List<Library.Song> l = g.shown(); choose(l, Math.max(0, Math.min(l.size(), (guest ? l.size() : l.indexOf(g.song)) + dx))); return; }
             if (f == 0 && dy < 0) { g.focus = tab0; return; }
+            if (bar > 0) {                                   // as letras ficam entre as capas e o pé
+                boolean in = f >= bar0 && f < bar0 + bar;
+                if (f == 0 && dy > 0 || dy < 0 && f >= foot0 && f < rail0) { g.focus = bar0 + barOn; return; }
+                if (in && dy != 0) { g.focus = dy < 0 ? 0 : play; return; }
+                if (in) { for (int i = f - bar0 + dx; i >= 0 && i < bar; i += dx) if (lit[i]) { g.focus = bar0 + i; return; } if (dx > 0) return; }
+            }
             if (dy > 0 && f >= 1 && f < rail0 && g.buttons.get(f).y < 60 - (g.upright() ? g.lift() - 60 : 0) || dy < 0 && f >= foot0 && f < rail0) { g.focus = 0; return; }       // da beirada, para a capa do meio
         }
         List<float[]> boxes = new ArrayList<>();
@@ -181,11 +201,19 @@ final class Steps {
         boolean tall = g.upright();
         float lift = g.lift(), w = tall ? 340 : Math.min(vw, 860);
         if (g.song == null) at = COVERS;
+        if (at != COVERS) finding = false;
         x0 = (vw - w) / 2; top = tall ? -lift : 0; end = tall ? 360 + lift : 360;
         cx = tall ? x0 : x0 + RAIL + GAP; cw = tall ? w : w - RAIL - GAP * 2;
         a.rect(0, -lift, vw, 360 + 2 * lift, SHADE);
         sides = Integer.MAX_VALUE;
         mid0 = tall ? top + 60 : 54; mid1 = tall ? end - 106 : 298;
+        if (finding) {
+            hits(tall);
+            foot0 = rail0 = g.buttons.size(); play = -1;
+            rail(vw, tall, places);
+            want = "";
+            return;
+        }
         if (at == COVERS) covers(vw, tall);
         else if (at == SHEET) sheet(tall);
         else cards(tall);
@@ -213,8 +241,8 @@ final class Steps {
         float to = centre(now, n, big), headY = tall ? mid0 + 4 : 0;
         if (roll < 0 && !holding && roll > -1.5f || g.calm()) roll = holding ? roll : to;
         else if (!holding) { roll += (to - roll) * .22f; if (Math.abs(to - roll) < .4f) roll = to; }
-        float my = tall ? (headY + 84 + mid1) / 2 - 10 : 176, m = cx + cw / 2;
-        float s = BIG, by = my + 36;                         // as capas pisam na mesma linha
+        spell(l, now);
+        float m = cx + cw / 2, by = floor(tall), s = !tall && bar > 0 ? 124 : BIG;      // as capas pisam na mesma linha; com as letras embaixo, sobra menos altura
         // a do meio primeiro: é o botão 0, para o controle
         if (now < n) {
             final Library.Song x = l.get(now);
@@ -225,19 +253,23 @@ final class Steps {
         } else invite(m, by, big, true);
         mark = 0;
         // o alto
-        if (tall) a.text(TITLES[0], x0 + 170, headY + 13, 24, Buttons.EMBER, 0, true, true); else a.text(TITLES[0], cx, 28, 23, Buttons.EMBER, -1, true, true);
         final List<String[]> cats = g.tabs(), tabs = groups(cats, g.tabKey());
         String[] names = new String[tabs.size()];
         int pick = chosen(cats, g.tabKey());
         float most = 0;
         for (int i = 0; i < names.length; i++) { names[i] = a.fit(tabs.get(i)[1], 14.5f, 100); most = Math.max(most, a.width(names[i], 14.5f)); }
-        float gw = tall ? 340 : Math.min(cw - 190, names.length * (most + 24));
+        float need = names.length * (most + 24), tw = a.width(TITLES[0], 23) + 60, bw = 88;
+        boolean titled = tall || need <= cw - tw - bw - 10;     // sem lugar para tudo, sai o título: o pé já diz em que passo se está
+        float gw = tall ? 340 : Math.min(cw - bw - 10 - (titled ? tw : 0), need);
+        if (titled) a.text(TITLES[0], tall ? x0 : cx, tall ? headY + 15 : 28, 23, Buttons.EMBER, -1, true, true);
+        g.loose("Procurar", tall ? x0 + 340 - bw : cx + cw - gw - 10 - bw, tall ? headY - 6 : 6, bw, 42, false, false, this::search);
         tab0 = g.buttons.size() + pick;
-        g.group(names, pick, tall ? x0 : cx + cw - gw, tall ? headY + 34 : 6, gw, 42, i -> { if (tabs.get(i)[0].equals("abas")) { this.tabs = true; page = 0; want = "janela"; } else turn(tabs.get(i)[0]); });
+        g.group(names, pick, tall ? x0 : cx + cw - gw, tall ? headY + 42 : 6, gw, 42, i -> { if (tabs.get(i)[0].equals("abas")) { this.tabs = true; page = 0; want = "janela"; } else turn(tabs.get(i)[0]); });
+        if (bar > 0) letters(l, tall);
         // a fileira
         a.c.save(); a.c.clipRect(tall ? 0 : cx - 8, by - 170, tall ? vw : vw, by + 80);
         for (int i = Math.max(0, (int) ((roll - vw) / STEP)); i < n; i++) {
-            float px = m + centre(i, n, big) - roll, close = Math.max(0, 1 - Math.abs(px - m) / STEP), size = SMALL + (BIG - SMALL) * close;
+            float px = m + centre(i, n, big) - roll, close = Math.max(0, 1 - Math.abs(px - m) / STEP), size = (s < BIG ? 92 : SMALL) + (s - (s < BIG ? 92 : SMALL)) * close;
             if (px - 70 > vw) break;
             if (px + 70 < (tall ? 0 : cx)) continue;
             Library.Song x = l.get(i);
@@ -259,7 +291,7 @@ final class Steps {
         List<Library.Song> l = g.shown();
         int n = l.size(), now = guest || !l.contains(g.song) ? n : l.indexOf(g.song);
         boolean big = big(l);
-        float m = cx + cw / 2, by = (g.upright() ? (mid0 + 88 + mid1) / 2 - 10 : 176) + 36;
+        float m = cx + cw / 2, by = floor(g.upright());
         sides = g.buttons.size();
         for (int i = 0; i <= n; i++) {
             float px = m + centre(i, n, big) - roll, half = i == n && big ? 130 : 62;
@@ -270,6 +302,131 @@ final class Steps {
             g.buttons.get(g.buttons.size() - 1).text = i == n ? INVITE : l.get(i).title;
         }
     }
+    /** Onde as capas pisam. */
+    private float floor(boolean tall) { return tall ? (mid0 + 96 + mid1 - (bar > 0 ? 46 : 0)) / 2 + 26 : bar > 0 ? 186 : 212; }
+
+    /* As letras para pular, embaixo das capas. Com duas ou menos, não há para onde pular */
+    private List<String> alphabet = new ArrayList<>();
+    private String spelt = "";
+    private int bar, bar0, barOn;                            // quantas são; o primeiro botão; e a de agora
+    private int[] firsts = {};
+    private boolean[] lit = {};
+    private float barY, along, wide;                         // a altura; quanto a faixa andou; e a largura dela
+    private void spell(List<Library.Song> row, int now) {
+        String key = g.lib.songs.size() + " " + row.size() + " " + g.tab + " " + (now < row.size() ? row.get(now).id : "");
+        if (key.equals(spelt)) return;
+        spelt = key;
+        List<String> all = new ArrayList<>(), here = new ArrayList<>();
+        for (Library.Song s : g.lib.songs) all.add(s.title);
+        for (Library.Song s : row) here.add(s.title);
+        alphabet = Find.letters(all);
+        bar = alphabet.size() < 3 ? 0 : alphabet.size();
+        firsts = new int[bar]; lit = new boolean[bar];
+        String on = now < row.size() ? Find.initial(here.get(now)) : "";
+        barOn = 0;
+        for (int i = bar - 1; i >= 0; i--) { firsts[i] = Find.first(here, alphabet.get(i)); lit[i] = firsts[i] >= 0; if (lit[i] && on.isEmpty()) barOn = i; }
+        for (int i = 0; i < bar; i++) if (alphabet.get(i).equals(on)) barOn = i;
+        float bw = Math.max(42, cw / Math.max(1, bar));
+        wide = bw * bar; along = Math.max(0, Math.min((barOn + .5f) * bw - cw / 2, wide - cw));
+    }
+    private void letters(final List<Library.Song> row, boolean tall) {
+        float bw = wide / bar, h = 42;
+        barY = mid1 - h - 3; bar0 = g.buttons.size();
+        if (g.padInUse() && g.focus >= bar0 && g.focus < bar0 + bar) along = Math.max(Math.min(along, (g.focus - bar0) * bw), (g.focus - bar0 + 1) * bw - cw);
+        Buttons.box(a, cx, barY, cw, h, false, false, false, false, 0);
+        a.c.save(); a.c.clipRect(cx - 5, barY - 5, cx + cw + 5, barY + h + 5);
+        boolean mine = !guest && row.contains(g.song);
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < bar; i++) {
+            final int k = firsts[i];
+            float x = cx + i * bw - along, l = Math.max(x, cx), r = Math.min(x + bw, cx + cw);
+            if (pass == 0) { g.zone(l, barY, Math.max(0, r - l), r > l ? h : 0, k < 0 ? () -> { } : () -> { choose(row, k); }); g.buttons.get(bar0 + i).text = alphabet.get(i); }
+            if (r - l < 6) continue;
+            boolean on = mine && i == barOn, f = g.lit(bar0 + i), down = k >= 0 && g.held(l, barY, r - l, h);
+            if (pass == 1 != (on || f || down)) continue;
+            if (k < 0) { if (i > 0) a.rect(x - .5f, barY + h * .22f, 1, h * .56f, 0x992a1510); a.text(alphabet.get(i), x + bw / 2, barY + h / 2, 14.5f, Buttons.OFF_PART, 0, false, false); }
+            else Buttons.part(a, alphabet.get(i), x, barY, bw, h, on, down, i > 0 && !(mine && i == barOn + 1), f ? Buttons.EMBER : 0);
+        }
+        a.c.restore();
+    }
+
+    /* ---------------------------------------------- Procurar */
+
+    void search() { go(COVERS); finding = true; query = ""; only = null; box = ""; hot = FIELD; found = ""; slide = 0; }
+    /** O campo de escrever é do aparelho, posto por cima da tela; daqui saem o lugar e o texto. A cada quadro, em qualquer tela. */
+    void field(boolean on) {
+        String now = on && finding ? place[0] + " " + place[1] + " " + place[2] : "";
+        if (now.equals(box)) return;
+        box = now;
+        own = g.host.type(now.isEmpty() ? null : query, place, s -> { if (!finding || s.equals(query)) return; query = s; only = null; slide = 0; });
+    }
+    private final float[] place = new float[5];              // na tela: x, y, largura, altura e tamanho da letra
+    private List<Find.Hit> hits = new ArrayList<>();
+    private String found = "";
+    private int cols = 1;
+    private void hits(boolean tall) {
+        final List<Library.Song> all = g.lib.songs;
+        String text = query, key = text + "\n" + (only == null) + all.size();
+        if (!key.equals(found)) {
+            found = key;
+            hits = new ArrayList<>();
+            if (only != null) for (int i : only) hits.add(Find.song(i));
+            else { List<String[]> l = new ArrayList<>(); for (Library.Song s : all) l.add(new String[] {s.title, s.artist}); hits = Find.find(l, text); }
+            if (!text.isEmpty()) g.host.log("PROCURAR " + text.length() + " letras: " + hits.size());
+        }
+        int n = hits.size();
+        float y = tall ? mid0 + 6 : 6, w = tall ? 288 : Math.min(360, cw - 160), z = g.zoom;
+        place[0] = (cx + 12) * z; place[1] = (y + g.lift()) * z; place[2] = (w - 24) * z; place[3] = 42 * z; place[4] = 17 * z;
+        boolean f = g.zone(cx, y, w, 42, () -> { hot = FIELD; box = ""; });
+        g.buttons.get(0).text = "campo";
+        a.round(cx - 1, y - 1, w + 2, 44, 7, f || !g.padInUse() ? Buttons.EMBER : Art.INK); a.round(cx + 1.2f, y + 1.2f, w - 2.4f, 39.6f, 5, 0xfffff4d8);
+        if (text.isEmpty()) a.text("Música ou artista", cx + 12, y + 21, 17, 0x992a1510, -1, false, false);
+        else if (!own) a.text(a.fit(text, 17, w - 24), cx + 12, y + 21, 17, Art.INK, -1, false, false);
+        g.close(cx + w + 10 + Buttons.LEAST, y, true, () -> go(COVERS));
+        float ly = tall ? y + 72 : 56, lh = end - ly, h = 66, gap = 8;
+        if (!text.trim().isEmpty()) a.text(n == 0 ? "Nenhum achado" : n == 1 ? "1 achado" : n + " achados", tall ? x0 : cx + cw, tall ? y + 58 : 27, 15, Art.CREAM, tall ? -1 : 1, false, true);
+        if (n == 0 && !text.trim().isEmpty()) { int k = 0; for (String s : Intro.lines(a, "Nada com esse nome. Confira a escrita, ou ponha a música em Minhas Músicas.", 15, cw)) a.text(s, cx, ly + 12 + k++ * 18, 15, Art.CREAM, -1, false, true); }
+        cols = tall ? 1 : Math.max(1, (int) ((cw + gap) / (180 + gap)));
+        float bw = (cw - gap * (cols - 1)) / cols;
+        room = lh; tallest = (n + cols - 1) / cols * (h + gap) + 6;
+        hot = Math.min(hot, n - 1 < 0 ? SHUT : n - 1);
+        if (g.padInUse() && hot >= 0) slide = Math.max((hot / cols + 1) * (h + gap) + 6 - (tall ? lh : Math.min(lh, 160)), Math.min(slide, hot / cols * (h + gap)));      // com o teclado do aparelho aberto, só o alto da tela se vê
+        slide = Math.max(0, Math.min(slide, Math.max(0, tallest - room)));
+        int focus = hot == FIELD ? 0 : hot == SHUT ? 1 : -1;
+        a.c.save(); a.c.clipRect(cx - 8, ly - 4, cx + cw + 8, end);
+        for (int i = 0; i < n; i++) {
+            float x = cx + i % cols * (bw + gap), ty = ly + 4 + i / cols * (h + gap) - slide;
+            if (ty + h < ly || ty > end) continue;
+            final Find.Hit r = hits.get(i);
+            final int first = r.artist == null ? r.at : r.of.get(0);
+            if (first >= all.size()) continue;
+            final Library.Song s = all.get(first);
+            float top = Math.max(ty, ly - 4), low = Math.min(ty + h, end);
+            if (i == hot) focus = g.buttons.size();
+            boolean down = g.held(x, top, bw, low - top), lit = i == hot && g.padInUse();
+            g.zone(x, top, bw, low - top, r.artist != null ? () -> { query = r.artist; only = r.of; box = ""; slide = 0; hot = 0; } : () -> take(s));
+            g.buttons.get(g.buttons.size() - 1).text = r.artist != null ? r.artist : s.title;
+            if (lit) a.round(x - 4, ty - 4, bw + 8, h + 8, 8, Buttons.EMBER);
+            a.round(x, ty, bw, h, 5, down ? 0xf03c1e18 : 0xf00d0a16);
+            if (r.artist != null) { a.round(x + 13, ty + 2, 54, 54, 3, 0xff4a2a1c); a.round(x + 10, ty + 4, 54, 54, 3, 0xff6b4028); }
+            picture(s, x + 6, ty + 6, 54);
+            List<String> t = Intro.lines(a, r.artist != null ? r.artist : s.title, 15, bw - 84);
+            float py = ty + (t.size() > 1 ? 17 : 25);
+            for (int k = 0; k < Math.min(2, t.size()); k++, py += 16) a.text(a.fit(k == 1 && t.size() > 2 ? t.get(1) + "..." : t.get(k), 15, bw - 82), x + 74, py, 15, Art.CREAM, -1, false, false);
+            a.text(a.fit(r.artist != null ? "Artista, " + r.of.size() + " músicas" : s.artist, 13, bw - 82), x + 74, py + 1, 13, 0xffd8c8a4, -1, false, false);
+        }
+        a.c.restore();
+        if (g.padInUse()) g.focus = Math.max(0, focus);
+    }
+    private void take(Library.Song s) { if (!g.shown().contains(s)) g.turnTab("todas"); g.song = s; roll = -1; go(SHEET); }
+    /** O controle na busca: do campo para o primeiro achado, por eles, e de volta. */
+    private void hunt(int dx, int dy) {
+        int n = hits.size();
+        if (hot < 0) hot = dy > 0 && n > 0 ? 0 : dx > 0 ? SHUT : dx < 0 ? FIELD : hot;
+        else if (dy < 0 && hot < cols) hot = FIELD;
+        else if (dy != 0) hot = Math.min(n - 1, hot + dy * cols);
+        else if (dx > 0 ? hot % cols < cols - 1 && hot < n - 1 : hot % cols > 0) hot += dx;
+    }
+
     /** A última peça: pôr uma música sua. */
     private void invite(float m, float by, boolean big, boolean zone) {
         JSONObject say = g.intro.texts.optJSONObject("invite");

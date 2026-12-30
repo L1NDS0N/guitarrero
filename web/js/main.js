@@ -157,7 +157,7 @@ const notesOf = n => `${n} ${n === 1 ? 'nota' : 'notas'}`;
 const how = s => `${cat.difficulties[opt.diff]}, ${kitOf(s) ? 'peças' : `${opt.lanes} cordas`}, ${PARTS[studio.partOf(s)].toLowerCase()}`;
 function setupSteps() {
   steps = new Passos({
-    songs, sel: () => sel, stars: s => bestOf(s)?.stars ?? 0, cats: () => cat.categories, tab: () => tab, can: () => !!sel?.notes[opt.diff] && (steps.at !== COVERS || songs().includes(sel)), picture: studio.picture, invite, exit: () => { maos?.close(); show('menu'); }, calm: () => opt.calm,
+    all: () => cat.songs, songs, sel: () => sel, stars: s => bestOf(s)?.stars ?? 0, cats: () => cat.categories, tab: () => tab, can: () => !!sel?.notes[opt.diff] && (steps.at !== COVERS || songs().includes(sel)), picture: studio.picture, invite, exit: () => { maos?.close(); show('menu'); }, calm: () => opt.calm,
     take: (s, byHand) => { sel = s; drawChoice(byHand); },
     turn: id => { tab = id; if (!songs().includes(sel)) sel = songs()[0] ?? sel; drawList(); $('#op-aba [aria-pressed=true]')?.focus({ preventScroll: true }); },
     sum: () => { const best = bestOf(sel), now = parts?.doing(sel); return `${now ? `Fazendo ${now.toLowerCase()}   ` : ''}${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : notesOf(sel.notes[opt.diff])}`; },
@@ -224,7 +224,7 @@ const onMenu = () => (screen === 'menu' || screen === 'musicas') && !document.qu
 addEventListener('keydown', e => {
   if (!onMenu() || e.ctrlKey || e.metaKey || e.altKey) return;
   const go = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
-  if (go) { walk(...go); e.preventDefault(); }
+  if (go && !(go[0] && e.target.id === 'busca-texto')) { walk(...go); e.preventDefault(); }
   if (e.key === 'Escape') back();
 });
 

@@ -337,7 +337,7 @@ const cases = {
     await shot(p, 'musicas');
     await key('ArrowRight'); assert.match(await on(), /^Coco do Lobisomem/);
     await key('ArrowUp'); assert.strictEqual(await on(), 'Todas'); await key('ArrowDown'); assert.match(await on(), /^Coco do Lobisomem/, 'do grupo de volta à capa do meio');
-    await key('ArrowDown'); assert.strictEqual(await on(), 'Tocar'); await key('ArrowUp', 'Enter'); assert.strictEqual(await on(), 'Tocar', 'o perfil abre com Tocar na mão');
+    await key('ArrowDown'); assert.strictEqual(await on(), 'C', 'das capas para a letra de agora'); await key('ArrowDown'); assert.strictEqual(await on(), 'Tocar'); await key('ArrowUp', 'ArrowUp'); assert.match(await on(), /^Coco do Lobisomem/); await key('Enter'); assert.strictEqual(await on(), 'Tocar', 'o perfil abre com Tocar na mão');
     await key('ArrowUp'); assert.strictEqual(await on(), 'Avançar'); await key('Enter'); assert.match(await on(), /^Guitarra/);
     await key('Enter'); assert.match(await on(), /^Médio/); await key('ArrowRight', 'Enter'); assert.strictEqual(await on(), 'Tocar'); await shot(p, 'dificuldade');
     assert.strictEqual(await p.textContent('#op-diff [aria-pressed=true] b'), 'Difícil');
@@ -678,6 +678,27 @@ const cases = {
     assert.deepStrictEqual(m.kinds, [1, 3, 1]); assert.strictEqual(m.count, 2); assert.strictEqual(m.stars, 0, 'manche para cima soltou o Star Power');
     assert(m.filled.length === 2 && m.filled[0] === 256, `garrafa: ${m.filled}`); assert(s.misses === 0, JSON.stringify(s));
     return [p, `duas de três, ${s.hits} notas sem erro, e a garrafa um pouco mais cheia`];
+  },
+  async procurar() {                                       // achar pelo nome e pelo artista, e as letras para pular
+    const p = await open('', { viewport: { width: 921, height: 411 }, hasTouch: true, isMobile: true }), passo = () => p.evaluate(() => document.querySelector('#menu').dataset.passo), names = () => p.$$eval('#achados b', l => l.map(b => b.textContent)), now = () => p.textContent('#lista [aria-current=true] span');
+    await p.click('#abrir-musicas');
+    assert.deepStrictEqual(await p.$$eval('#letras button', l => l.map(b => b.textContent + (b.disabled ? '-' : ''))), ['B', 'C', 'F', 'R', 'X']);
+    await p.click('#letras [data-v=X]'); assert.match(await now(), /^Xote/); assert.strictEqual(await passo(), 'capas', 'a letra só pula'); assert.strictEqual(await p.textContent('#letras [aria-pressed=true]'), 'X');
+    await p.click('#op-aba [data-v=minhas]'); assert.strictEqual(await p.$$eval('#letras button:enabled', l => l.length), 0, 'letra sem música na aba fica apagada');
+    await p.click('#procurar'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'busca-texto', 'abrir já deixa escrever');
+    await p.keyboard.type('trio'); assert.deepStrictEqual(await names(), ['Trio Fogueira', 'Baião do Quintal', 'Coco do Lobisomem', 'Frevo do Saci', 'Rock da Mula sem Cabeça', 'Xote da Lua Cheia']); assert.strictEqual(await p.textContent('#busca-conta'), '6 achados'); await shot(p, 'procurar');
+    await p.click('#achados button'); assert.strictEqual((await names()).length, 5, 'tocar no artista deixa só as músicas dele');
+    await p.fill('#busca-texto', 'zzz'); assert.match(await p.textContent('#achados'), /Nada com esse nome/); await shot(p, 'procurar-nada');
+    await p.fill('#busca-texto', 'baiao'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+    assert.strictEqual(await passo(), 'perfil', 'um toque escolhe'); assert.strictEqual(await p.textContent('#perfil .nome-de'), 'Baião do Quintal'); assert.strictEqual(await p.getAttribute('#op-aba [data-v=todas]', 'aria-pressed'), 'true', 'fora da aba, volta a Todas');
+    await p.click('#trocar'); await p.click('#procurar'); await p.keyboard.press('Escape'); assert.strictEqual(await passo(), 'capas'); assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'musicas', 'Esc fecha só a busca');
+    await p.click('#procurar'); await p.goBack(); await p.waitForFunction(() => document.querySelector('#menu').dataset.passo === 'capas'); await p.click('#procurar'); await p.click('#busca-fechar'); assert.strictEqual(await passo(), 'capas');
+    for (const [w, h] of [[411, 921], [360, 740], [640, 360], [844, 390]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.click('#procurar'); await p.fill('#busca-texto', 'trio'); await p.waitForTimeout(150); await shot(p, `procurar-${w}`);
+      assert.deepStrictEqual(await p.evaluate(least => [...document.querySelectorAll('#busca button, #busca input')].map(b => [b.id || b.textContent, b.getBoundingClientRect()]).filter(([, r]) => r.left < 0 || r.right > innerWidth || r.height < least || r.width < least).map(([n]) => n), h < 384 ? 41 : 46), [], `busca em ${w} x ${h}`);
+      await p.click('#busca-fechar');
+    }
+    return 'música e artista sem acento, letras que pulam, teclado e voltar, em cinco telas';
   },
   async celular() {                                         // toque na esteira, tela de celular deitada e em pé
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });

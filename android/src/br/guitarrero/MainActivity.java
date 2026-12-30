@@ -768,11 +768,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /* O campo de Procurar: a letra e o cursor são do Android, e o papel embaixo, do jogo */
     private EditText field;
     private Game.Answer typed;                              // nula enquanto o jogo troca o texto
-    @Override public boolean type(final String now, float[] box, final Game.Answer to) {
+    private Runnable sent;                                  // conversa: o que fazer quando a pessoa manda; nulo no Procurar
+    @Override public boolean type(String now, float[] box, Game.Answer to) { return line(now, box, 60, "Música ou artista", to, null); }
+    @Override public boolean line(final String now, float[] box, final int max, final String hint, final Game.Answer to, final Runnable go) {
         final float[] b = box.clone();
         runOnUiThread(() -> {
             android.view.inputmethod.InputMethodManager keys = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             typed = null;
+            if (now != null && field != null && (sent == null) != (go == null)) { both.removeView(field); field = null; }      // de um campo para o outro
+            sent = go;
             if (now == null) {
                 if (field == null) return;
                 keys.hideSoftInputFromWindow(field.getWindowToken(), 0);
@@ -785,14 +789,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);      // os achados ficam no alto: a tela não sobe nem encolhe
                 field = new EditText(this);
                 field.setSingleLine();
-                field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-                field.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-                field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(60)});
+                field.setInputType(InputType.TYPE_CLASS_TEXT | (go == null ? InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS : InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT));
+                field.setImeOptions((go == null ? EditorInfo.IME_ACTION_SEARCH : EditorInfo.IME_ACTION_SEND) | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+                field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(max)});
                 field.setBackground(null); field.setPadding(0, 0, 0, 0); field.setIncludeFontPadding(false);
                 field.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 field.setTypeface(art.plain); field.setTextColor(Art.INK);
-                field.setContentDescription("Música ou artista");
-                field.setOnEditorActionListener((v, a, k) -> { keys.hideSoftInputFromWindow(v.getWindowToken(), 0); return true; });
+                field.setContentDescription(hint);
+                field.setOnEditorActionListener((v, a, k) -> { Runnable r = sent; if (r != null) { if (k == null || k.getAction() == KeyEvent.ACTION_DOWN) r.run(); return true; } keys.hideSoftInputFromWindow(v.getWindowToken(), 0); return true; });
                 field.addTextChangedListener(new android.text.TextWatcher() {
                     @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
                     @Override public void onTextChanged(CharSequence s, int a, int c, int d) { }

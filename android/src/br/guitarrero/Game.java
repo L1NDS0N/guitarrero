@@ -25,6 +25,8 @@ final class Game implements Rules.Events {
         void log(String s);
         void ask(String title, String now, int max, Answer to);     // abre o teclado do aparelho
         default boolean type(String now, float[] box, Answer to) { return false; }      // o campo de Procurar, do aparelho, por cima da tela: responde a cada letra; now nulo o tira. Falso: quem escreve o texto é o jogo
+        /** Uma linha de conversa, no mesmo campo: max letras; go: a pessoa mandou, e o teclado fica aberto. */
+        default boolean line(String now, float[] box, int max, String hint, Answer to, Runnable go) { return type(now, box, to); }
         void pick(Picked to);                                       // escolhe músicas do aparelho; responde uma vez por arquivo, fora do laço
         Studio.Decoder decoder();
         void buzz(int ms, float force);                             // vibra o controle em uso ou o aparelho
@@ -178,6 +180,7 @@ final class Game implements Rules.Events {
     private Library.Song ahead;                             // no fim, a que Tocar a próxima toca; null: não há
     private boolean led;                                    // e seguir para ela é o principal: acabou de vencer uma da campanha
     final CupScreen cups;                                   // torneios (null sem servidor)
+    final RodaScreen roda;                                 // a conversa no Quintal (null sem servidor)
     final PalsScreen pals;                                 // quem joga pela internet (null sem servidor)
     final PapoScreen papos;                                 // chat da sala
     final DecorScreen decor;                                // enfeitar pedais e amplificadores
@@ -273,6 +276,7 @@ final class Game implements Rules.Events {
         bells.plan();
         papos = new PapoScreen(this, a);
         pals = wan == null ? null : new PalsScreen(this, a, wan);
+        roda = wan == null ? null : new RodaScreen(this, a, wan);
         intro = new Intro(this, a, texts);
         campanha = new CampanhaScreen(this, a);
         try { drills = new DrillScreen(this, a, new JSONObject(Library.text(lib.files.asset("treino.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
@@ -1146,6 +1150,7 @@ final class Game implements Rules.Events {
     private boolean resumed;                                // a fila que o jogo deixou no meio já voltou a andar
     void frame(Canvas c, long t) {
         if (screen != Screen.SONGS) steps.field(false);
+        if (roda != null && screen != Screen.YARD) roda.field(false);
         hearing(t);
         if (screen != Screen.STUDIO) shelf.field(false);
         frameT = t;
@@ -1333,7 +1338,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.TUNER) tuner.draw(vw);
         else if (screen == Screen.EYE) eye.draw(vw, t);
         else if (screen == Screen.SING) canto.draw(vw);
-        else if (screen == Screen.YARD) folk.draw(vw);
+        else if (screen == Screen.YARD) { if (roda == null) folk.draw(vw); else { roda.draw(vw); roda.field(!called()); } }
         else if (screen == Screen.LOADING) drawLoading();
         else if (screen == Screen.PAUSE) drawPause();
         else if (screen == Screen.ONLINE) drawOnline();
@@ -1436,13 +1441,14 @@ final class Game implements Rules.Events {
         }
     }
     /** Um convite espera resposta, e dá para mostrá-lo agora. */
-    private boolean called() {
+    boolean called() {
         return pals != null && pals.calling() && !lan && !match && room == null && attempt == null && trial == null && endAt == 0 && cups.cup == null
             && screen != Screen.INTRO && screen != Screen.STUDIO && screen != Screen.LOADING && screen != Screen.PAUSE && screen != Screen.PADS && screen != Screen.FIND;
     }
     private void back() {
         if (called()) pals.refuse();
         else if (screen == Screen.PALS) pals.back();
+        else if (screen == Screen.YARD && roda != null && roda.back()) { }
         else if (screen == Screen.PAPO) papos.back();
         else if (screen == Screen.INTRO) intro.skip();
         else if (screen == Screen.DRILLS) drills.back();
@@ -2224,6 +2230,7 @@ final class Game implements Rules.Events {
             JSONObject m = i.next();
             if (PalsScreen.mine(m)) { i.remove(); pals.got(m); } else if (m.optString("t").equals("lost")) { i.remove(); pals.lost(); }
         }
+        if (roda != null) roda.step();
         if (pals != null) pals.tick(lan || screen == Screen.PLAY || screen == Screen.LOADING || screen == Screen.PAUSE || screen == Screen.TRAIN || screen == Screen.INTRO);
         if (screen == Screen.FIND && finder == null) { screen = Screen.ONLINE; focus = -1; }       // saiu do app procurando
         for (JSONObject m; net != null && (m = net.inbox.poll()) != null; ) try {
@@ -2414,6 +2421,7 @@ final class Game implements Rules.Events {
             case "err":
                 if (m.getString("code").equals("torneio-sumiu")) { boolean on = screen == Screen.CUP; cups.gone(); if (on) notice = m.getString("text"); break; }
                 if (m.getString("code").equals("sala") && room != null && room.optBoolean("cup")) { job++; endMatch(); room = over = null; cups.open(); break; }      // o servidor reiniciou no meio, ou a queda foi longa: a chave diz o que houve
+                if (screen == Screen.YARD && roda != null && !m.getString("code").equals("sala")) { roda.err(m); break; }
                 if (screen == Screen.PALS && !m.getString("code").equals("sala")) { pals.err(m); break; }
                 notice = place = m.getString("text");
                 clicks.say("erro");

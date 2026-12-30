@@ -7,5 +7,6 @@
   "back": "Voltar",
   "touch": "Toque em alguém para ver quem é. Toque de novo e veja o que faz.",
   "mouse": "Clique em alguém, ou use as setas e Enter. Esc volta.",
-  "pad": "Setas: escolher alguém. X: mexer com a pessoa. Círculo: voltar."
+  "pad": "Setas: escolher alguém. X: mexer com a pessoa. Círculo: voltar.",
+  "padchat": "Setas: escolher alguém. X: mexer com a pessoa. Start: conversar. Círculo: voltar."
 }

@@ -10,14 +10,24 @@ for (const f of ['ear-fit', 'moves-fit', 'harmony', 'transcribe', 'moves', 'riff
 }
 from.worker = done['band-worker'];
 from.box = false;                                           // quem guarda as redes é o Java
-from.crew = (navigator.hardwareConcurrency || 2) < 8 ? 2 : (navigator.deviceMemory ?? 4) >= 8 ? 5 : navigator.deviceMemory < 4 ? 3 : 4;      // cada um ocupa uns 70 MB
+const { want, lead, was, kept, by, crew } = JSON.parse(app.job());
+from.crew = crew || ((navigator.hardwareConcurrency || 2) < 8 ? 2 : (navigator.deviceMemory ?? 4) >= 8 ? 5 : navigator.deviceMemory < 4 ? 3 : 4);      // cada um ocupa uns 70 MB
 from.busy = () => app.playing();                            // sobra processador para quem está jogando enquanto isso
 // A faixa do instrumento vai em Opus; quem a encaixa na gravação é o Java, com o decodificador que vai tocá-la
 async function stem(part, pcm) {
   const blob = await press(pcm);
-  if (!blob) return;                                        // sem ela, a música toca como sempre
+  if (blob) app.stem(part, await text64(blob));             // sem ela, a música toca como sempre
+}
+async function text64(blob) {
   const r = new FileReader(), url = await new Promise((ok, no) => { r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
-  app.stem(part, url.slice(url.indexOf(',') + 1));
+  return url.slice(url.indexOf(',') + 1);
+}
+// Os trechos que ficaram prontos antes de o jogo fechar, e onde pôr os próximos (#172)
+async function middle(size) {
+  const n = app.half(`${size}|${want.includes('teclado')}`), done = [];
+  for (let i = 0; i < n; i++) done.push(new Int16Array(await (await fetch(`meio/${i}`)).arrayBuffer()));
+  if (n) console.log(`ouvido: continua do trecho ${n}`);
+  return { done, save: async (i, part) => app.piece(i, await text64(new Blob([part]))) };
 }
 // As faixas de outra vez, já no lugar. O desvio se mede aqui: o decodificador desta página não corta o começo no mesmo ponto que o do Java
 async function opened(mix) {
@@ -32,10 +42,10 @@ async function opened(mix) {
   }
   return out;
 }
-const { want, lead, was, kept, by } = JSON.parse(app.job()), stop = new AbortController(), step = (v, text) => { if (!app.at(v, text || '')) stop.abort(); };
+const stop = new AbortController(), step = (v, text) => { if (!app.at(v, text || '')) stop.abort(); };
 try {
   let full;
-  try { full = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await (await fetch('som')).arrayBuffer()); } catch { throw Object.assign(new Error('formato'), { code: 'rede' }); }      // o Java tenta do jeito dele
+  try { full = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await (await fetch('som')).arrayBuffer()); } catch { throw Object.assign(new Error('formato'), { code: 'formato' }); }      // o Java tenta do jeito dele
   const ctx = new OfflineAudioContext(1, Math.ceil(full.duration * RATE), RATE), src = ctx.createBufferSource();
   src.buffer = full; src.connect(ctx.destination); src.start();
   const mix = (await ctx.startRendering()).getChannelData(0).slice(), side = c => full.getChannelData(Math.min(c, full.numberOfChannels - 1)).slice(), left = side(0), right = side(1);
@@ -45,10 +55,13 @@ try {
   let got, names = [];                                     // names vazio: nada foi separado agora
   if (kept) try { got = await hearBand({ mix: mix.slice() }, want, lead, step, stop.signal, was, null, await opened(mix), kept.held?.filter(b => b < ms), by); }
   catch (e) { if (e.code === 'cancelada') throw e; console.log(`ouvido, faixas guardadas: ${e.message}`); }       // não abriram: separa de novo
-  if (!got) { got = await hearBand({ mix, left, right }, want, lead, step, stop.signal, was, stem, null, null, by); names = got.names; }
+  if (!got) {
+    got = await hearBand({ mix, left, right }, want, lead, step, stop.signal, was, stem, null, null, by, await middle(left.length)); names = got.names;
+    app.whole();
+  }
   const { charts, quiet } = got;
   for (const c of Object.values(charts)) if (c) c.length_ms = ms + lead;      // a duração, que só esta página sabe
   const s = v => Math.round(v), text = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} de música em ${s(performance.now() / 1000)} s (abrir ${s(open + took.redes)}, separar ${s(took.separar)}, notas ${s(took.notas)})`;
   console.log(`ouvido: ${text}, com ${from.crew} trabalhadores`); app.took(text);
   app.done(JSON.stringify({ charts, names, quiet }));
-} catch (e) { console.log(`ouvido: ${e.message}`); app.fail(e.code || 'rede'); }
+} catch (e) { console.log(`ouvido: ${e.message}`); if (!['cancelada', 'rede', 'parou'].includes(e.code)) app.whole(); app.fail(e.code || 'parou'); }

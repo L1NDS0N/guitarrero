@@ -139,6 +139,7 @@ export const NIGHT = { ambience: 0.05, fogueira: 0.3 }, BEASTS = { coruja: 0.12,
 let want = false, dark = false, visit = 0, beast = Math.random() < 0.5 ? 'coruja' : 'angola';
 export function ambience(on) {
   want = on; dark = on && !document.hidden;                 // com a página escondida, a noite espera
+  theme();
   if (!dark) { for (const a of amb) a.s.stop(); amb = []; clearTimeout(visit); visit = 0; return; }
   if (!ctx) return;
   for (const n in NIGHT) if (!amb.some(a => a.of === n)) { const a = shot(n, 1, NIGHT[n], true); if (a) amb.push({ ...a, of: n }); }
@@ -151,6 +152,29 @@ function call() {
   if (a) { side.pan.value = Math.random() * 1.6 - 0.8; a.g.disconnect(); a.g.connect(side).connect(ctx.destination); amb = [...amb.filter(x => x.of), a]; }
   beast = beast === 'coruja' ? 'angola' : 'coruja';
   visit = setTimeout(call, 20000 + Math.random() * 25000);
+}
+
+// A trilha do menu (#190; tools/trilha.py) anda com a noite. O arquivo traz uma sobra de cada lado da volta, porque o MP3 desloca o som uns
+// milésimos: o laço é de LAP segundos exatos, e onde ele começa não importa. Igual em DeviceTheme.java
+export const THEME = [0, 0.2, 0.4, 0.7], LAP = 1600 / 17, SPARE = 0.15;     // o volume de cada escolha em Opções
+let level = 2, file = null, tune = null;                    // file: o MP3, buscado uma vez; tune: tocando, ou a caminho
+/** O volume escolhido em Opções: 0 desliga. */
+export function setTheme(n) { level = n; theme(); }
+async function theme() {
+  const on = ctx && dark && level && !demo, now = ctx?.currentTime;
+  if (tune && !on) { tune.g?.gain.setTargetAtTime(0, now, 0.15); tune.s?.stop(now + 0.9); tune = null; }
+  if (!on) return;
+  if (tune) { tune.g?.gain.setTargetAtTime(THEME[level], now, 0.1); return; }
+  const mine = tune = {};
+  try {
+    file ??= fetch('assets/tema.mp3').then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); });
+    const buffer = await ctx.decodeAudioData((await file).slice(0));       // aberto só enquanto toca: são uns 35 MB
+    if (tune !== mine) return;                              // saiu do menu enquanto abria
+    const s = mine.s = ctx.createBufferSource(), g = mine.g = ctx.createGain();
+    s.buffer = buffer; s.loop = true; s.loopStart = SPARE; s.loopEnd = SPARE + LAP;
+    g.gain.value = 0; g.gain.setTargetAtTime(THEME[level], ctx.currentTime, 0.4);
+    s.connect(g).connect(under); s.start(0, SPARE);
+  } catch (e) { file = null; if (tune === mine) tune = null; console.warn(`trilha do menu: ${e.message}`); }        // sem internet, fica só a noite
 }
 
 // Música do estúdio: arquivo da pessoa, com o silêncio da largada feito na hora. own: a faixa do instrumento, { blob, lag }, se houver
@@ -190,12 +214,12 @@ export const canPedal = () => ready;
 export const pedalsLoaded = () => stomp;
 /** Prévia da pedaleira, em repetição. null cala. Trocar os pedais no meio não recomeça o trecho. */
 export function hear(list, part) {
-  if (!list) { if (demo) { demo.s.stop(); demo.s.disconnect(); quit(demo.fx); demo.out.disconnect(); demo = null; } return; }
+  if (!list) { if (demo) { demo.s.stop(); demo.s.disconnect(); quit(demo.fx); demo.out.disconnect(); demo = null; theme(); } return; }
   if (demo) { demo.fx.port.postMessage({ chains: list }); return; }
   const s = ctx.createBufferSource(), buf = ctx.createBuffer(1, RIFF * ctx.sampleRate, ctx.sampleRate), out = ctx.createGain(), fx = new AudioWorkletNode(ctx, 'pedaleira', { numberOfOutputs: 2, outputChannelCount: [1, 1], processorOptions: { chains: list } });
   buf.getChannelData(0).set(riff(ctx.sampleRate, part)); s.buffer = buf; s.loop = true; out.gain.value = 1.3;
   s.connect(fx); fx.connect(out, 0); out.connect(ctx.destination); fx.port.postMessage({ held: true, bend: 0 });
-  s.start(); demo = { s, fx, out };
+  s.start(); demo = { s, fx, out }; theme();
 }
 export function lean(bend) { demo?.fx.port.postMessage({ held: true, bend }); }
 

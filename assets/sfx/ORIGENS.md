@@ -25,6 +25,14 @@ As músicas do fim da partida (`web/assets/fim.mp3` e `cem.mp3`) são composiç�
 | Contrabaixo | [Sneakybass](https://github.com/sfzinstruments/karoryfer.sneakybass), de D. Smolken (Karoryfer) |
 | Palhetas da sanfona (gaita Hohner), zabumba, bacalhau e triângulo | [VCSL](https://github.com/sgossner/VCSL), da Versilian Studios |
 
+A trilha do menu (`web/assets/tema.mp3`) também é composição da casa, tocada por `tools/trilha.py`, com as mãos do violonista em `tools/violao.py`. Além do contrabaixo e do triângulo acima, e do cajón da VCSL:
+
+| Instrumento | Gravação |
+|---|---|
+| Violão base e viola (cordas de aço) | [Meta Steel Guitar](https://github.com/facebookincubator/Meta-open-sound/tree/main/systems/instruments/meta-steel-guitar), da Meta, CC0 1.0 |
+| Segundo violão (cordas de náilon) | [Meta Nylon Guitar](https://github.com/facebookincubator/Meta-open-sound/tree/main/systems/instruments/meta-nylon-guitar), da Meta, CC0 1.0 |
+| Batida nas cordas presas | [Shinyguitar](https://github.com/sfzinstruments/karoryfer.shinyguitar), de D. Smolken (Karoryfer), CC0 1.0 |
+
 O rojão é sintetizado em `tools/end_sfx.py`.
 
 O que não está aqui é sintetizado por `tools/build_sfx.py`: a pancada do fim (`gameover`).

@@ -1,24 +1,25 @@
 // O treino dos gestos (#148): uma lição por recurso, em três etapas: veja, com calma (o relógio espera na nota) e no tempo.
 // Contas puras; Drill.java é igual, conferido por tests/drill_test.mjs. Quem julga é a Play de sempre; aqui se diz o que deu errado.
 import { Play, WINDOW, SP_MAX } from './game.js';
-import { sideOf, source, toward, bend, HAMMER, PULL } from './thumbs.js';
+import { sideOf, source, spin, toward, bend, HAMMER, PULL } from './thumbs.js';
+import { wayOf } from './moons.js';
 
 export const LANES = 4, SEE = 0, CALM = 1, TEMPO = 2, OVER = 3;
 const FROM = 900, PACE = [0.55, 0.7, 1], READ = 2300, REST = 900;       // FROM: a primeira nota já vem na esteira; PACE: velocidade de cada etapa; READ: tempo de ler o erro; REST: respiro entre etapas
 const LATE = 260, SWAY = 450, STAR = 1900;                   // ms: depois da janela, ainda se sabe que foi tarde; ondulando; a garrafa quebra na demonstração
 const lane = n => 31 - Math.clz32(n.mask), bits = m => [0, 1, 2, 3].filter(l => m >> l & 1);
 
-/** Põe nas notas o gesto que já vem escrito na lição: [ms, sus, máscara, gesto, a, b]. */
+/** Põe nas notas o gesto que já vem escrito na lição: [ms, sus, máscara, gesto, a, b]; na lua, mais a volta de cada polegar (moons.js). */
 function mark(notes, list) {
-  list.forEach(([ms, , mask, kind, a, b], i) => {
+  list.forEach(([ms, , mask, kind, a, b, turn], i) => {
     const n = notes[i];
     n.worth = 'hps'.includes(kind ?? '-') || list[i + 1]?.[3] === 'p' ? 1 : bits(mask).length;
     if (kind === 'd') n.pull = [a, b];
-    if (kind === 'm') { n.moon = a; n.till = ms + b; }
+    if (kind === 'm') { n.moon = a; n.till = ms + b; n.turn = turn; }
     if (kind && 'hps'.includes(kind)) { n.from = notes[i - 1]; n.from.to = n; if (kind !== 's') n.tie = kind === 'h' ? HAMMER : PULL; }
   });
 }
-/** O que cada polegar faz: { side, l, from, till, to, a, b, dir, moon }, em ms da esteira. */
+/** O que cada polegar faz: { side, l, from, till, to, a, b, dir, moon, arc }, em ms da esteira; arc: a volta (moons.js). */
 export function strokes(notes) {
   const out = [], put = (l, from, till, more) => out.push({ side: sideOf(l, LANES), l, from, till, ...more });
   for (const n of notes) {
@@ -29,19 +30,19 @@ export function strokes(notes) {
     else if (b) put(lane(n), n.ms, b.ms + Math.max(b.sus, 260), { to: lane(b), a: n.ms, b: b.ms });
     else for (const l of bits(n.mask)) {
       const dir = n.pull?.[sideOf(l, LANES)] ?? 0;
-      put(l, n.ms, n.ms + (n.moon ? (n.moon === 2 ? 1180 : 780) : dir ? 460 : Math.max(n.sus, 180)), { dir, moon: n.moon ?? 0 });
+      put(l, n.ms, n.ms + (n.moon ? (n.moon === 2 ? 1180 : 780) : dir ? 460 : Math.max(n.sus, 180)), { dir, moon: n.moon ?? 0, arc: n.turn?.[sideOf(l, LANES)] ?? 0 });
     }
   }
   return out;
 }
-/** Onde está o polegar daquele lado: { l, to, k, down, off, dir, drag, turn }; off: de 0, na nota, a 1, longe dela. */
+/** Onde está o polegar daquele lado: { l, to, k, down, off, dir, drag, turn, arc }; off: de 0, na nota, a 1, longe dela. */
 export function pose(list, side, t) {
   let s = null;
   for (const x of list) if (x.side === side && t < x.till + 320 && (!s || t > s.till && x.from - t < 420)) s = x;
   if (!s || s.from - t > 1500) return null;
   const go = (a, b) => Math.min(1, Math.max(0, (t - s.from - a) / b));
   return { l: s.l, to: s.to ?? s.l, k: s.to === undefined ? 0 : bend((t - s.a) / (s.b - s.a)), down: t >= s.from && t < s.till, off: t < s.from ? Math.min(1, (s.from - t) / 420) : t < s.till ? 0 : Math.min(1, (t - s.till) / 320),
-    dir: s.dir ?? 0, drag: s.dir ? go(110, 240) : 0, turn: s.moon ? go(120, s.moon === 2 ? 1000 : 600) * s.moon * Math.PI : 0, moon: s.moon ?? 0 };
+    dir: s.dir ?? 0, drag: s.dir ? go(110, 240) : 0, turn: s.moon ? go(120, s.moon === 2 ? 1000 : 600) * s.moon * Math.PI : 0, moon: s.moon ?? 0, arc: s.arc ?? 0 };
 }
 
 export class Drill {
@@ -122,7 +123,7 @@ export class Drill {
     if (this.stage === CALM && !stuck) for (const n of p.notes) if (!n.st && !n.cut && n.ms > this.now) to = Math.min(to, n.ms);
     if (this.stage === SEE) ({ held, down, swipes, lean, star } = this.#show(this.now, to));
     this.now = to;
-    for (const l of bits(down)) { this.press[l] = to; this.mv &= ~(15 << sideOf(l, LANES) * 4); }
+    for (const l of bits(down)) { this.press[l] = to; this.mv &= ~(15 << sideOf(l, LANES) * 4 | spin(sideOf(l, LANES), 15)); }
     this.mv |= swipes;
     this.arrived ||= !!p.glide && !p.glide.tie && (swipes >> 12 & p.glide.mask) !== 0;
     const armed = p.armed, glide = p.glide;
@@ -144,7 +145,7 @@ export class Drill {
       if (was < s.from) down |= 1 << s.l;
       if (at !== s.l && !(bend((was - s.a) / (s.b - s.a)) > 0.9)) swipes |= 1 << 12 + at;
       if (s.dir && cross(go(110, 240))) swipes |= 1 << s.side * 4 + s.dir - 1;
-      if (s.moon) { const f = go(120, s.moon === 2 ? 1000 : 600); this.curl[s.side] = Math.min(1, Math.max(0, f(now))) * s.moon * Math.PI; if (cross(f)) swipes |= 1 << 8 + s.side * 2 + s.moon - 1; }
+      if (s.moon) { const f = go(120, s.moon === 2 ? 1000 : 600); this.curl[s.side] = Math.min(1, Math.max(0, f(now))) * s.moon * Math.PI * wayOf(s.arc); if (cross(f)) swipes |= spin(s.side, wayOf(s.arc) > 0 ? s.moon : s.moon << 2); }
     }
     return { held: held | down, down, swipes, lean: this.lesson.act === 'sway' ? this.#lean() : 0, star: was < STAR && now >= STAR };
   }
@@ -194,7 +195,7 @@ export class Drill {
   /** Apertou, e o gesto não veio. */
   #slip(n, held) {
     const { why, ways } = this.T;
-    if (n.moon) return this.now <= n.till ? why.moonCut : why.moonLate;
+    if (n.moon) return [0, 1].some(s => n.turn[s] && this.mv & spin(s, wayOf(n.turn[s]) > 0 ? 12 : 3) && !(this.mv & spin(s, wayOf(n.turn[s]) > 0 ? 3 : 12))) ? why.moonWay : this.now <= n.till ? why.moonCut : why.moonLate;
     for (const s of [0, 1]) {
       const d = n.pull[s], did = this.mv >> s * 4 & 15;
       if (!d || did >> d - 1 & 1) continue;
@@ -222,7 +223,7 @@ export class Drill {
 export function stumbles(notes) {
   const out = {};
   for (const n of notes) if (n.st === 2) {
-    const k = n.from ? (n.from.st === 1 ? ['slide', 'hammer', 'pull'][n.tie ?? 0] : null) : n.moon ? ['half', 'full'][n.moon - 1] : n.pull && !n.soft ? 'arrows' : null;
+    const k = n.from ? (n.from.st === 1 ? ['slide', 'hammer', 'pull'][n.tie ?? 0] : null) : n.moon ? n.turn.every(t => t) ? 'twin' : ['half', 'full'][n.moon - 1] : n.pull && !n.soft ? 'arrows' : null;
     if (k) out[k] = (out[k] ?? 0) + 1;
   }
   return out;

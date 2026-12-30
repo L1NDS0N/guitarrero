@@ -15,6 +15,7 @@ interface Sound {
     double position();
     void duck(boolean on);
     void fx(String name, float rate, float vol);            // os do erro, miss e snap, têm volume próprio (Cries); miss com vol 0, sem o grito
+    void lever(int way, int semis);                         // alavanca da guitarra (luas do toque): 1, o tom desce; 2, volta; 3, a lua escapou, e ela se cala. semis: do mi até o acorde da hora
     void ambience(boolean on);
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
     void wide(boolean on);                                                  // a música se abre no modo azul, e o instrumento sobe mais

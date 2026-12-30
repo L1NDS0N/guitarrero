@@ -53,6 +53,20 @@ export function spr(c, name, x, y, w, h) {
   const p = pos[name];
   c.drawImage(sheet, p[0], p[1], p[2], p[3], x, y, w, h);
 }
+/** Labareda verde: a laranja com o vermelho e o verde trocados, como fogo de cobre. Pintada uma vez, quando a primeira acende. */
+let green = null;
+export function sprGreen(c, i, x, y, w, h) {
+  const [, , pw, ph] = pos.FLAME0;
+  if (!green) {
+    green = document.createElement('canvas'); green.width = pw * 8; green.height = ph;
+    const g = green.getContext('2d', { willReadFrequently: true });
+    for (let k = 0; k < 8; k++) spr(g, `FLAME${k}`, k * pw, 0, pw, ph);
+    const d = g.getImageData(0, 0, pw * 8, ph), a = d.data;
+    for (let k = 0; k < a.length; k += 4) { const r = a[k]; a[k] = a[k + 1]; a[k + 1] = r; }
+    g.putImageData(d, 0, 0);
+  }
+  c.drawImage(green, i * pw, 0, pw, ph, x, y, w, h);
+}
 /** Camada esculpida da HUD: (x, y) é o canto do conjunto e s, o tamanho; top corta o que fica acima, em pontos do conjunto. */
 export function piece(c, name, x, y, s, top) {
   const [px, py, w, h] = hud.pos[name], [ax, ay] = hud.at[name], o = top === undefined ? 0 : Math.min(h - 1, Math.max(0, top - ay));

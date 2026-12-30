@@ -127,10 +127,11 @@ final class Game implements Rules.Events {
     private final Map<Integer, java.util.ArrayDeque<float[]>> paths = new HashMap<>();      // por onde cada dedo passou, com a hora
     private final int[] lastFinger = {-1, -1};
     private final Map<Integer, Thumbs.Curl> curls = new HashMap<>();   // a volta de cada dedo (luas)
-    private synchronized double curl(int side) { Thumbs.Curl c = fingers.containsKey(lastFinger[side]) ? curls.get(lastFinger[side]) : null; return c == null ? 0 : c.sum; }
+    private synchronized double curl(int side) { Thumbs.Curl c = fingers.containsKey(lastFinger[side]) ? curls.get(lastFinger[side]) : null; return c == null ? 0 : c.turned(); }
     private final List<float[]> sticks = new ArrayList<>(); // manches: qual, x e y, na ordem em que chegaram
     private boolean sticky;                                 // o controle em uso tem manche (Moons)
     private int moonTold;                                   // de que luas já disse, nesta música, como se faz
+    private static final float[][][] HOWL = {{}, {{1.12f, 0.22f}}, {{1, 0.42f}}, {}, {{0.8f, 0.5f}, {1.06f, 0.3f}}};      // o lobo uiva quando o fogo pega: longe no laranja, perto no verde e, no roxo, dois, um mais grosso
     private double taught = -1e9;                           // quando ensinou outro gesto, que o aviso da lua não atropela
     private static final String[] HOW = {"Segure e arraste até o anel!", "Segure uma e bata na outra!", "Solte na barra e segure a outra!"};      // slide, hammer-on e pull-off: como se faz, uma vez por visita
     private final boolean[] howTold = new boolean[3];
@@ -492,7 +493,7 @@ final class Game implements Rules.Events {
                 if (s != 0) { while (way.size() > 1) way.poll(); edge(0, s); old[3] = 1; }
                 if (rules.armed != null && rules.armed.moon > 0 && (rules.armed.mask & (int) old[0]) != 0) old[3] = 2;      // na volta da lua o dedo não troca de botão até soltar
                 Thumbs.Curl c = curls.get(id);
-                if (lastFinger[side] == id && c != null) { int was = c.did(); c.add(x, y); int did = c.did() & ~was; if (did != 0) edge(0, did << 8 + side * 2); }
+                if (lastFinger[side] == id && c != null) { int was = c.did(); c.add(x, y); int did = c.did() & ~was; if (did != 0) edge(0, Thumbs.spin(side, did)); }
                 Rules.Note g = rules.glide;
                 if (g != null && (g.from.mask & (int) old[0]) != 0) {      // slide: o dedo muda de botão sem apertar de novo, e fica nele até soltar; na ligada, não sai de onde está
                     if (g.tie == 0 && (m & g.mask) != 0) { old[0] = g.mask; old[3] = 2; edge(0, g.mask << 12); }
@@ -735,7 +736,7 @@ final class Game implements Rules.Events {
         int k = signs || singing || kit() ? 0 : byHand ? Thumbs.TOUCH | Thumbs.SPLIT | Thumbs.AIR : paired ? way().equals("outro") ? 0 : Thumbs.TOUCH | Thumbs.SPLIT | Thumbs.EASY | Thumbs.FAIR
             : usePad ? 0 : Thumbs.TOUCH | (thumbs ? Thumbs.SPLIT : 0) | (pulls && !flat ? Thumbs.EASY : 0) | (flat || hard > 1 && !arrows ? Thumbs.FLAT : 0) | (pins() ? Thumbs.PINS : 0)
                 | (flat ? Thumbs.FAIR : (moonsOn ? Thumbs.MOONS : 0) | (slides ? 0 : Thumbs.NO_SLIDE) | (tiesOn ? 0 : Thumbs.NO_TIE));
-        Thumbs.dress(notes, n, hard, k, chart.beats, chart.bar, chart.moves);
+        Thumbs.dress(notes, n, hard, k, chart.beats, chart.bar, chart.moves, chart.climax);
         rules = new Rules(notes, set() ? mDiff : diff, n, auto && !singing, match ? mMode : null, this);
         rules.kit = kit();
         if (signs) rules.late = Libras.LATE;
@@ -1032,7 +1033,9 @@ final class Game implements Rules.Events {
             rules.bend = tilt.step(t, held, board.moons.busy(now));        // a lua (#22) tem a vez no manche
             if (tilt.take() || star) rules.star();
             if (board.moons.touch) board.moons.curl(curl(0), curl(1)); else for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
-            board.moons.step(now);
+            board.moons.step(now, rules.spOn);
+            if (board.moons.lit > 0) for (float[] a : HOWL[board.moons.lit]) snd.fx("uivo", a[0], a[1]);
+            if (board.moons.lever > 0 && song.part.isEmpty()) snd.lever(board.moons.lever, chart.chords.fromE(now));      // alavanca é da guitarra; o som dos outros instrumentos o dono ainda vai escolher
             board.moves.on = sticky && tricks;
             for (float[] v : spins) board.moves.stick((int) v[0], v[1]);
             Moves.Move bonus = board.moves.step(now, rules.hold);
@@ -1042,7 +1045,7 @@ final class Game implements Rules.Events {
             Rules.Note g = rules.glide;
             if (g != null && !howTold[g.tie]) { howTold[g.tie] = true; taught = now; say(HOW[g.tie]); }
             int lua = board.moons.near(now);
-            if ((lua & ~moonTold) != 0 && now - taught > 1500) { moonTold |= lua; say(!board.moons.touch ? "Gire o manche com a lua!" : lua == Moons.FULL ? "Lua inteira: aperte e dê a volta toda!" : "Meia-lua: aperte e dê meia volta!"); }
+            if ((lua & ~moonTold) != 0 && now - taught > 1500) { moonTold |= lua; say(!board.moons.touch ? "Gire o manche com a lua!" : lua == Moons.TWIN ? "Luas duplas: os dois polegares, de baixo para cima!" : lua == Moons.FULL ? "Lua inteira: de baixo para cima, a volta toda!" : "Meia-lua: aperte e dê meia volta, atrás da brasa!"); }
             while (beatAt + 1 < chart.beats.length && chart.beats[beatAt + 1] <= now) beatAt++;
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
             yard.beat = (beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)))) / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now);

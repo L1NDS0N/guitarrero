@@ -2,7 +2,7 @@ package br.guitarrero;
 
 /** Esteira, notas, textos e os botões das laterais. Mesma projeção de web/js/view.js: as medidas da esteira estão em size, e são iguais às de lá. */
 final class Board {
-    private static final float DEPTH = 3.2f;
+    static final float DEPTH = 3.2f;
     static final int[] COLOR = {0x28e650, 0xff3232, 0xffdc28, 0x3c82ff, 0xff911e, 0xba46ff};
     static final int[][] PICK = {{0, 3}, {0, 1, 2}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}, {0, 1, 2, 3, 4, 5}};
     // Largura da pista na linha dos alvos: com os botões e com a tela em pé. Tocando nos pinos, deitado, a esteira vai de uma beira da tela à outra
@@ -51,12 +51,13 @@ final class Board {
     Chords chords = Chords.NONE;
     Moons moons;                                            // luas do manche, só desta partida
     final MoonView moonView;
+    private final MoonFire moonFire;                        // o fogo que elas acendem
     Moves moves;                                            // manobras do manche, só desta partida
     final MoveView moveView;
     private final KitView kit;                              // esteira de bateria
     private final float[] plank = new float[180];
 
-    Board(Art a) { this.a = a; cords = new Cords(a, this); ember = new Ember(a); hud = new Hud(a); moonView = new MoonView(a); moveView = new MoveView(a, ember, moonView, this); kit = new KitView(a, ember); }
+    Board(Art a) { this.a = a; cords = new Cords(a, this); ember = new Ember(a); hud = new Hud(a); moonView = new MoonView(a); moonFire = new MoonFire(a, this); moveView = new MoveView(a, ember, moonView, this); kit = new KitView(a, ember); }
 
     static int idx(int lanes) { return lanes - 2; }
     void reset() { tail = 0; scroll = lastNow = 0; msgAt = -9999; beat = 0; hud.reset(); }
@@ -289,7 +290,9 @@ final class Board {
         scroll += Math.max(0, now - lastNow) / appr * 443;
         lastNow = now;
         chords = ch.chords;
-        int tone = tint ? chords.board(now) : -1;            // cor do acorde, nas bordas e nas cordas
+        Moons lua = moons != null && moons.notes == p.notes ? moons : null;
+        int blaze = lua == null ? -1 : MoonFire.hue(lua.fire);
+        int tone = blaze >= 0 && lua.fire != Moons.ORANGE ? blaze : tint ? chords.board(now) : -1;      // cor do acorde, nas bordas e nas cordas; o fogo verde e o roxo tomam o lugar dela
         boolean deck = wood(half, zNear, zFar);
         if (!deck) for (int y = (int) yAt(zFar); y < H; y++) {      // sem placa de vídeo, uma linha de textura por linha
             float z = FAR / (y + 0.5f - HY);
@@ -298,9 +301,9 @@ final class Board {
         }
         boolean strings = this.strings && detail < 3;       // no perfil Mínimo, paradas
         for (int i = 0, k = detail < 3 ? 6 : 3; i < k; i++) { float za = zFar - (zFar - 1.5f) * (i + 1) / k, zb = zFar - (zFar - 1.5f) * i / k; trap(-half, half, za, zb, Art.alpha(0x0a0508, 0.85f - i * 0.84f / k)); }
-        if (detail < 3) a.glow(cx, yAt(zFar) + 22, half * 0.75f, 46, p.spOn ? 0x4696ff : 0xff8c32, 0.26f * (float) (0.8 + 0.2 * Math.sin(now / 90) * Math.sin(now / 37)));      // a fogueira, lá no fundo, clareia as tábuas
+        if (detail < 3) a.glow(cx, yAt(zFar) + 22, half * 0.75f, 46, blaze >= 0 ? blaze : p.spOn ? 0x4696ff : 0xff8c32, 0.26f * (float) (0.8 + 0.2 * Math.sin(now / 90) * Math.sin(now / 37)));      // a fogueira, lá no fundo, clareia as tábuas
         if (p.spOn) trap(-half, half, zNear, zFar, 0x382878ff);
-        if (tone >= 0) trap(-half, half, zNear, zFar, Art.alpha(tone, 0.08f));
+        if (tone >= 0 && blaze < 0) trap(-half, half, zNear, zFar, Art.alpha(tone, 0.08f));
         if (p.missFlash > 0) trap(-half, half, zNear, zFar, Art.alpha(0xff1e0a, (float) p.missFlash / 800));
         if (p.slipFlash > 0) { float al = (float) p.slipFlash / 420; trap(-half, half, zNear, zFar, Art.alpha(0x120a22, al * 0.5f)); trap(-half, half, 0.98f, 1.03f, Art.alpha(0xb08ce2, al * 0.8f)); }      // arrasto errado: a esteira apaga, em vez de ficar vermelha
         cords.cx = cx;
@@ -315,6 +318,7 @@ final class Board {
             trap(s * half, s * (half - 6), zNear, zFar, 0x6b060306);
             edge(s, half - 0.4f, half + 4, zNear, zFar, Art.alpha(rail, 0.25f)); edge(s, half - 0.4f, half + 1.5f, zNear, zFar, Art.alpha(rail, 0.9f));
         }
+        if (blaze >= 0) moonFire.draw(lua.fire, now - lua.since, (float) lua.heat(now, p.sp * Rules.SP_MS / Rules.SP_MAX), now, wide ? half - 8 : half);
         for (int i = beat; i < ch.beats.length; i++) {
             float z = zAt((ch.beats[i] - now) / appr);
             if (z > zFar) break;
@@ -362,8 +366,8 @@ final class Board {
                 if (z < zNear) continue;
                 float w = pw * PIN / z, x = cx + mid / z + (p.susto > 0 ? (float) Math.sin(now / 45 + i * 2) * 8 / z : 0), y = yAt(z) + (p.susto > 0 ? (float) Math.cos(now / 38 + i) * 5 / z : 0);
                 if (sp && !dead) ember.fire(x, y - w * 0.05f, w * 0.8f, now + i * 300, true, still, 0.8, 0);      // enche a garrafa: já vem com a chama azul
-                int moon = dead || moons == null || moons.notes != p.notes ? 0 : moons.of(o);
-                if (moon > 0) moonView.note(moon, x, y, w, now, col, p.spOn, al);
+                int moon = dead || lua == null ? 0 : lua.of(o);
+                if (moon > 0) moonView.note(moon, x, y, w, now, col, p.spOn, al, MoonView.turn(o, Thumbs.side(l, n)));
                 else pin(p.spOn ? hopo ? "HOPO_SP" : "GEM_SP" + pick[l] : (sp ? "STARGEM" : hopo ? "HOPO" : "GEM") + pick[l], x, y, w, dead ? 0.35f : al);
                 if (move != null) moveView.note(move, l, x, y, w, now, p.spOn, still, al);
                 int s = Thumbs.side(l, n);
@@ -392,7 +396,7 @@ final class Board {
             a.text("Bata! " + p.deadHits, cx + mid, SY - 68, 15, 0xffffd36a, 0, false, true);
         }
         gone(p, n, pick, now);
-        if (moons != null && moons.notes == p.notes) moonView.draw(moons, now, cx, wide ? cx - 108 : Math.min(half + 52, cx - 46), tall() ? HY + 150 : wide ? 214 : 260, n, p.spOn);
+        if (lua != null) moonView.draw(lua, now, cx, wide ? cx - 108 : Math.min(half + 52, cx - 46), tall() ? HY + 150 : wide ? 214 : 260, n, p.spOn);
         if (moves != null && moves.notes == p.notes) moveView.draw(moves, now, cx, wide ? cx - 108 : Math.min(half + 52, cx - 46), tall() ? HY + 200 : wide ? 214 : 260, p.spOn, still);
         for (int l = 0; l < n; l++) if (p.flame[l] > 0) fire(p, l, pw, pick[l], cx + (l - (n - 1) / 2f) * lw, now);
     }
@@ -402,7 +406,8 @@ final class Board {
         boolean hold = p.hold[l] != null;
         float age = (float) (300 - p.flame[l]) / 300, k = hold ? 0.8f : (float) Math.min(1, p.flame[l] / 220), w = lw * (0.95f + 0.25f * k), h = w * 1.5f * (0.7f + 0.45f * k);
         a.glow(x, SY - 6, lw * 0.95f, COLOR[color], 0.55f * k);
-        a.light("FLAME" + (p.spOn ? "_SP" : color == 5 ? "_RX" : "") + ((long) (now / 42 + l * 3) & 7), x - w / 2, SY - h + 9, w, h, k);
+        long i8 = (long) (now / 42 + l * 3) & 7;
+        if (color == 5 && !p.spOn) a.dyed(false, (int) i8, x - w / 2, SY - h + 9, w, h, k); else a.light((p.spOn ? "FLAME_SP" : "FLAME") + i8, x - w / 2, SY - h + 9, w, h, k);
         if (!hold) { float r = lw * (0.5f + 0.9f * (1 - (1 - age) * (1 - age))); a.light((p.spOn ? "WAVE_SP" : "WAVE") + color, x - r, SY - r / 2, r * 2, r, 1 - age * age * age); }   // a onda leva a gravura do pino
         for (int i = 0; i < (detail > 1 ? 3 : 7); i++) {    // cada brasa com seu rumo, sempre o mesmo
             float t = hold ? (float) ((now / 520 + i * 0.37 + l * 0.2) % 1) : age * (0.8f + i % 3 * 0.1f), z = (1 - t) * (i % 2 == 1 ? 7 : 5) + 1.5f;
@@ -450,7 +455,7 @@ final class Board {
             int s = Thumbs.side(l, p.lanes);
             Rules.Note o = p.armed;
             for (int i = p.first; o == null && i < Math.min(p.notes.length, p.first + 3); i++) if ((p.notes[i].pull != null || p.notes[i].moon > 0) && p.notes[i].st == 0 && p.notes[i].ms - now < 700) o = p.notes[i];
-            if (o != null && o.moon > 0 && (o.mask >> l & 1) != 0 && moons != null) moonView.around(moons, o, b[0], b[1], b[2], now, p.spOn);
+            if (o != null && o.moon > 0 && (o.mask >> l & 1) != 0 && moons != null) moonView.around(moons, o, s, b[0], b[1], b[2], now, p.spOn);
             if (o != null && o.pull != null && (o.mask >> l & 1) != 0 && o.pull[s] != 0) for (int j = 0; j < 2; j++) row(b[0], b[1], b[2] * 0.72f, b[2] * 0.7f, o.pull[s], s, now / 420 + j / 2.0, p.spOn);      // aqui e para lá
         }
         Rules.Note g = p.glide;

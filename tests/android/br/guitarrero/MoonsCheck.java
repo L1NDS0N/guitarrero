@@ -7,12 +7,13 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Luas do manche: o mesmo roteiro da web (tests/moons_test.mjs) e uma partida com o controle na mão. */
+/** Luas do manche e do toque, e os fogos: o mesmo roteiro da web (tests/moons_test.mjs), uma partida com o controle na mão e outra com os polegares. */
 final class MoonsCheck {
     static void must(boolean ok, String what) { Check.must(ok, what); }
 
     static void run(File script, File charts) throws Exception {
-        JSONArray all = new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
+        JSONObject both = new JSONObject(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
+        JSONArray all = both.getJSONArray("runs");
         int won = 0;
         for (int s = 0; s < all.length(); s++) {
             JSONObject o = all.getJSONObject(s), c = new JSONObject(new String(Files.readAllBytes(new File(charts, o.getString("song")).toPath()), "UTF-8"));
@@ -43,12 +44,55 @@ final class MoonsCheck {
             won += m.count;
         }
         System.out.println("  ok   luas: escolhas iguais às da web em " + all.length() + " roteiros, com " + won + " giros certos");
+        touch(both.getJSONArray("touch"), charts);
+        String[] name = {"E", "Em", "F", "Eb", "A", "Bb7", "B", "N.C.", ""}; int[] semis = {0, 0, 1, -1, 5, -6, -5, 0, 0};
+        for (int i = 0; i < name.length; i++) must(Chords.fromE(name[i]) == semis[i], "do mi até " + name[i] + ": " + Chords.fromE(name[i]));
     }
-    /** No toque: uma música inteira com dois polegares, dando a volta em torno do botão; quem não dá, ou dá só metade da cheia, perde a nota. */
+    static int[][] spans(JSONArray a) { int[][] o = new int[a.length()][]; for (int i = 0; i < o.length; i++) o[i] = new int[] {a.getJSONArray(i).getInt(0), a.getJSONArray(i).getInt(1)}; return o; }
+    /** As luas que o toque ganha, nota por nota, e as partidas: placar, fogo, uivo, alavanca e quanto cada polegar já girou. */
+    private static void touch(JSONArray all, File charts) throws Exception {
+        int moons = 0;
+        for (int s = 0; s < all.length(); s++) {
+            JSONObject o = all.getJSONObject(s), c = new JSONObject(new String(Files.readAllBytes(new File(charts, o.getString("song")).toPath()), "UTF-8"));
+            int diff = o.getInt("diff"), lanes = o.getInt("lanes");
+            JSONArray b = c.getJSONArray("beats"), r = c.getJSONArray("bars"), list = o.getJSONArray("list"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
+            int[] beats = new int[b.length()]; boolean[] bar = new boolean[beats.length];
+            for (int i = 0; i < beats.length; i++) beats[i] = b.getInt(i);
+            for (int i = 0; i < r.length(); i++) bar[r.getInt(i)] = true;
+            Library.Chart chart = new Library.Chart();
+            chart.notes = c.getJSONArray("notes");
+            Rules.Note[] notes = chart.notes(diff, lanes);
+            Thumbs.dress(notes, lanes, diff, Thumbs.TOUCH | Thumbs.SPLIT | Thumbs.MOONS | Thumbs.NO_SLIDE | Thumbs.NO_TIE, beats, bar, null, o.isNull("climax") ? null : spans(o.getJSONArray("climax")));
+            String at = o.getString("song") + ", dificuldade " + diff + ", " + lanes + " botões: ";
+            for (int i = 0; i < notes.length; i++) {
+                Rules.Note n = notes[i]; JSONArray w = list.getJSONArray(i);
+                double[] got = {n.ms, n.mask, n.moon, MoonView.turn(n, 0), MoonView.turn(n, 1), n.moon > 0 ? n.till : 0};
+                for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - w.getDouble(j)) < 1e-6, at + "nota " + i + " campo " + j + ": " + got[j] + " x " + w.get(j));
+                if (n.moon > 0) moons++;
+            }
+            Rules p = new Rules(notes, diff, lanes, false, null, new Quiet());
+            p.sp = Rules.SP_MAX;
+            Moons m = new Moons(notes, beats, bar, lanes, null);
+            m.on = true;
+            for (int i = 0, k = 0; i < steps.length(); i++) {
+                JSONArray q = steps.getJSONArray(i);
+                double t = q.getDouble(0);
+                p.step(t, q.getInt(1), q.getInt(2), q.getInt(3));
+                if (q.getInt(4) != 0) { p.sp = Rules.SP_MAX; p.star(); }
+                m.curl(q.getDouble(5), q.getDouble(6)); m.step(t, p.spOn);
+                if (k >= want.length() || want.getJSONArray(k).getInt(0) != i) { must(m.lit == 0 && m.lever == 0, at + "uivo ou alavanca fora de hora, passo " + i); continue; }
+                JSONArray w = want.getJSONArray(k++);
+                double[] got = {i, p.hits, p.misses, p.score, m.i, m.count, m.fire, m.lit, m.lever, m.since, m.heat(t, p.sp), m.half(0), m.half(1), m.near(t)};
+                for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - w.getDouble(j)) < 1e-6, at + "passo " + i + " campo " + j + ": " + got[j] + " x " + w.getDouble(j));
+            }
+        }
+        System.out.println("  ok   luas no toque: as mesmas " + moons + " da web em " + all.length() + " partidas, com os fogos, os uivos e a alavanca na mesma hora");
+    }
+    /** No toque: uma música inteira com dois polegares, dando a volta em torno do botão, para o lado que a lua pede; quem não dá, ou dá só metade da cheia, ou gira ao contrário, perde a nota. */
     static void thumb() throws Exception {
-        for (int c = 0; c < 6; c++) {                        // bad 0: tudo certo; 1: só aperta; 2: meia volta na cheia; 3: solta no meio; 4 e 5: nos pinos, deitado e em pé, certo
-            int bad = c > 3 ? 0 : c;
-            Check.Phone p = c < 4 ? new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4")), null, bad == 0) : UprightCheck.phone(c == 4 ? 800 : 440, c == 4 ? 360 : 978, new HashMap<>(Map.of("diff", "2", "lanes", "4", "pins", "1")));
+        for (int c = 0; c < 7; c++) {                        // bad 0: tudo certo; 1: só aperta; 2: meia volta na cheia; 3: solta no meio; 4: ao contrário; 5 e 6: nos pinos, deitado e em pé, certo
+            int bad = c > 4 ? 0 : c;
+            Check.Phone p = c < 5 ? new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4")), null, bad == 0) : UprightCheck.phone(c == 5 ? 800 : 440, c == 5 ? 360 : 978, new HashMap<>(Map.of("diff", "2", "lanes", "4", "pins", "1")));
             p.step(16);
             p.g.open("na-gruta-do-rei-da-montanha", 2, 4, 1);
             p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
@@ -56,9 +100,9 @@ final class MoonsCheck {
             for (Rules.Note n : r.notes) { n.to = n.from = null; n.tie = 0; }      // só as luas; os slides e as ligadas têm o seu teste (GlideCheck)
             Moons m = p.g.board.moons;
             must(m.touch && m.list.size() == 3 && m.list.get(0).kind == Moons.HALF, "luas no toque: " + m.list.size());
-            Rules.Note big = m.list.get(0).n; big.moon = Moons.FULL; big.till = big.ms + 1500; m.list.set(0, new Moons.Moon(big, Moons.FULL));      // a música da casa só tem meias: a cheia entra aqui, onde ela cabe
+            Rules.Note big = m.list.get(0).n; big.moon = Moons.FULL; m.list.set(0, new Moons.Moon(big, Moons.FULL));      // a música da casa, no Difícil, só tem meias: a cheia entra aqui, onde ela cabe
             float[][] pads = p.g.board.pads;
-            double[][] hold = new double[4][];              // por pista: quando soltar, começo e tamanho da volta
+            double[][] hold = new double[4][];              // por pista: quando soltar, começo e tamanho da volta, e a volta
             int next = 0, shots = 0;
             while (p.g.screen == Game.Screen.PLAY && (bad == 0 || m.list.get(0).n.st % 3 == 0)) {
                 for (; next < r.notes.length && r.notes[next].ms <= p.snd.pos; next++) {
@@ -69,21 +113,23 @@ final class MoonsCheck {
                         p.g.touch(l, pads[l][0], pads[l][1], 0);
                         int side = Thumbs.side(l, 4), to = n.pull == null ? 0 : n.pull[side];      // as setas do caminho
                         for (int d = 12; to != 0 && d <= 36; d += 12) p.g.touch(l, pads[l][0] + Thumbs.dx(to, side) * d, pads[l][1] + Thumbs.dy(to) * d, 1);
-                        hold[l] = new double[] {at + (n.moon == 0 ? Math.max(60, n.sus - 60) : bad == 3 ? time / 3 : Math.max(time + 60, n.sus - 60)), at, turn, time};
+                        hold[l] = new double[] {at + (n.moon == 0 ? Math.max(60, n.sus - 60) : bad == 3 ? time / 3 : Math.max(time + 60, n.sus - 60)), at, turn * (bad == 4 ? -1 : 1), time, MoonView.turn(n, side)};
                     }
                 }
                 for (int l = 0; l < 4; l++) if (hold[l] != null) {
                     double k = Math.min(1, (p.snd.pos - hold[l][1]) / hold[l][3]);
                     if (hold[l][0] <= p.snd.pos) { p.g.touch(l, 0, 0, 2); hold[l] = null; }
-                    else if (hold[l][2] > 0) { double a = Math.toRadians(-90 + hold[l][2] * k * (l < 2 ? 1 : -1)); p.g.touch(l, pads[l][0] + (float) Math.cos(a) * 38, pads[l][1] + (float) Math.sin(a) * 38, 1); }
+                    else if (hold[l][2] != 0) { int t = (int) hold[l][4]; double a = (Moons.start(t) - 1) * Math.PI / 2 + Math.toRadians(hold[l][2] * k) * Moons.way(t); p.g.touch(l, pads[l][0] + (float) Math.cos(a) * 38, pads[l][1] + (float) Math.sin(a) * 38, 1); }
                 }
-                if (bad == 0 && m.next() != null && p.snd.pos > m.next().n.ms - 300 + shots * 350 && shots < 3) { p.shot((c == 5 ? "em-pe-lua-" : c == 4 ? "pinos-lua-" : "lua-toque-") + shots); shots++; }
+                if (bad == 0 && m.next() != null && p.snd.pos > m.next().n.ms - 300 + shots * 350 && shots < 3) { p.shot((c == 6 ? "em-pe-lua-" : c == 5 ? "pinos-lua-" : "lua-toque-") + shots); shots++; }
                 p.step(16);
             }
-            if (bad == 0) must(m.count == 3 && r.misses == 0 && r.hits == r.notes.length, "luas com o polegar: " + m.count + " de 3, " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
-            else must(m.list.get(0).n.st == 2 && r.misses == 1, "sem a volta a nota tinha de se perder, caso " + bad + ": " + m.list.get(0).n.st + ", " + r.misses);
+            if (bad == 0) {
+                must(m.count == 3 && r.misses == 0 && r.hits == r.notes.length, "luas com o polegar: " + m.count + " de 3, " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
+                must(p.snd.bar.equals(java.util.Arrays.asList(1, 2, 1, 2, 1, 2)) && java.util.Collections.frequency(p.snd.fx, "uivo") == 3, "alavanca " + p.snd.bar + ", uivos em " + p.snd.fx);
+            } else must(m.list.get(0).n.st == 2 && r.misses == 1 && p.snd.bar.equals(java.util.Arrays.asList(1, 3)), "sem a volta a nota tinha de se perder, caso " + bad + ": " + m.list.get(0).n.st + ", " + r.misses + ", " + p.snd.bar);
         }
-        System.out.println("  ok   luas no toque: três voltas com o polegar numa música inteira; sem a volta, a nota se perde");
+        System.out.println("  ok   luas no toque: três voltas com o polegar numa música inteira, com o uivo e a alavanca; sem a volta, a nota se perde");
     }
     private static final class Quiet implements Rules.Events {
         public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String k) { } public void cast(String p) { }

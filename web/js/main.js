@@ -7,7 +7,7 @@ import { Pace, LEVELS, MENU, WAIT, FLOW, PLAZA } from './pace.js';
 import { Duo } from './duo.js';
 import { Folk } from './folk.js';
 import { ahead, drawBoard, drawHud, laneAt, pieceAt, low, starAt, pins, place, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, setMoves, shift, span } from './view.js';
-import { Moons, HALF } from './moons.js';
+import { Moons, HALF, TWIN } from './moons.js';
 import { aim as aimed } from './thumbs.js';
 import { still } from './moonview.js';
 import { Moves } from './tricks.js';
@@ -31,7 +31,7 @@ import { MemeBox } from './memebox.js';
 import { Records } from './records.js';
 import { cut, lyricsFor, searchLrc } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
-import { boardColor, chordAt, guesses, merged, KINDS, NOTES } from './chords.js';
+import { boardColor, chordAt, fromE, guesses, merged, KINDS, NOTES } from './chords.js';
 import * as studio from './studio.js';
 import { PARTS, from as crew } from './band.js';
 import { asked, choose, partChart, partRow, playing, turned } from './parts.js';
@@ -701,14 +701,16 @@ function frame(t) {
     const hit = air?.read(performance.now()), heard = air ? now - air.lag : now;      // com a mão, as regras correm um pouco atrás do som: ver air.js
     if (singing) canto.step(now, play); else if (hit && maos.signs) { play.step(heard, hit.held, due(play, heard, hit.held)); maos.next = play.notes.slice(play.first, play.first + 3).find(n => !n.st)?.mask ?? 0; } else if (hit) play.step(heard, hit.held, hit.down); else play.step(now, held, down, swipes);
     if (motion.tilt.take() || cmds.includes('star')) play.star();
-    moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now);
+    moons.on = moons.touch || input.stick; if (moons.touch) moons.curl(input.curl); else input.tilt.forEach((v, k) => moons.turn(k, ...v)); moons.step(now, play.spOn);
+    if (moons.lit) snd.howl(moons.lit);
+    if (moons.bar && studio.partOf(tune ?? sel) === 'guitarra') snd.whammy(moons.bar, fromE(mended[chordAt(mended, now)]?.[1]));      // alavanca é da guitarra; o som dos outros instrumentos o dono ainda vai escolher
     moves.on = input.stick && opt.moves; input.tilt.forEach((v, k) => moves.stick(k, v[0]));
     const bonus = moves.step(now, play.hold), how = tip(moves, now);
     if (bonus) play.trick(bonus.n);
     if (how) say(how, performance.now());
     play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
     const lua = moons.near(now);
-    if (lua & ~told && now - taught > 1500) { told |= lua; say(moons.touch ? lua === HALF ? 'Meia-lua: aperte e dê meia volta!' : 'Lua inteira: aperte e dê a volta toda!' : 'Gire o manche com a lua!', performance.now()); }
+    if (lua & ~told && now - taught > 1500) { told |= lua; say(moons.touch ? lua === TWIN ? 'Luas duplas: os dois polegares, de baixo para cima!' : lua === HALF ? 'Meia-lua: aperte e dê meia volta, atrás da brasa!' : 'Lua inteira: de baixo para cima, a volta toda!' : 'Gire o manche com a lua!', performance.now()); }
     if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; taught = now; say(HOW[play.glide.tie ?? 0], performance.now()); }
     snd.wide(play.spOn && opt.wide);
     const beat = beatOf(now), bi = chart.sceneI;

@@ -53,7 +53,7 @@ final class DeviceSound implements Sound {
         this.ctx = ctx;
         AudioAttributes game = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         pool = new SoundPool.Builder().setMaxStreams(12).setAudioAttributes(game).build();
-        for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem"})
+        for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem", "uivo", "alavanca", "volta"})
             try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
     }
 
@@ -95,7 +95,7 @@ final class DeviceSound implements Sound {
         since = SystemClock.elapsedRealtime();
         clock.start(waiting ? ms : ms - late, since);
     }
-    @Override public synchronized void stop() { wide(false); cries.hush(); if (playing && !waiting) { if (mix != null) mix.stop(); else if (mp != null) mp.pause(); } playing = false; }
+    @Override public synchronized void stop() { wide(false); cries.hush(); lever(3, 0); if (playing && !waiting) { if (mix != null) mix.stop(); else if (mp != null) mp.pause(); } playing = false; }
     @Override public synchronized boolean playing() { return playing; }
 
     @Override public synchronized double position() {
@@ -124,7 +124,15 @@ final class DeviceSound implements Sound {
         long t = SystemClock.elapsedRealtime();
         if (name.equals("miss")) cries.miss(t, rate, vol > 0);
         else if (name.equals("snap")) cries.snap(t);
+        else if (name.equals("uivo")) cries.howl(t, rate, vol);
         else pool.play(fx.get(name), vol, vol, 1, 0, rate);
+    }
+
+    private int bar;                                        // a alavanca que está soando
+    @Override public synchronized void lever(int way, int semis) {
+        if (bar != 0) pool.stop(bar);
+        bar = way == 3 ? 0 : pool.play(fx.get(way == 1 ? "alavanca" : "volta"), 0.3f, 0.3f, 1, 0, (float) Math.pow(2, semis / 12.0));
+        if (way == 2) bar = 0;
     }
 
     /** A reverberação do aparelho entra por cima da música, que segue inteira e no tempo. Nem todo aparelho tem. */

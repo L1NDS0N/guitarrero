@@ -4,7 +4,8 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import { Play, POWERS } from '../web/js/game.js';
 import { Tape, Feed, touchOf, WAIT, LOT, HIT, SOFT, HURT, SCORE, ROCK } from '../web/js/tape.js';
-import { sideOf, source, PULL } from '../web/js/thumbs.js';
+import { source, spin, PULL } from '../web/js/thumbs.js';
+import { wayOf } from '../web/js/moons.js';
 import { Log, feed, CHUNK } from '../server/crowd.js';
 
 let seed = 88;
@@ -29,7 +30,7 @@ function perform(chart, { diff, lanes, mode, how, touch, off = 0, hurts = 0 }, e
       const n = p.notes[i], drag = n.moon ? t + 300 + rnd() * 500 : n.pull ? t + 20 + rnd() * 500 : 0;
       if (n.tie === PULL && n.from.st === 1) { i++; continue; }      // no pull-off a segunda nota soa ao soltar a primeira
       down |= press[i];
-      if (drag) pulls.push([drag, n.moon ? rnd() < 0.85 ? 1 << 8 + sideOf(31 - Math.clz32(n.mask), lanes) * 2 + n.moon - 1 : 0 : n.pull.reduce((a, d, s) => a | (d && 1 << s * 4 + d - 1), 0) << (rnd() < 0.85 ? 0 : n.pull.some(d => d === 4) ? -1 : 1)]);
+      if (drag) pulls.push([drag, n.moon ? rnd() < 0.85 ? [0, 1].reduce((a, s) => a | (n.turn[s] && spin(s, wayOf(n.turn[s]) > 0 ? n.moon : n.moon << 2)), 0) : 0 : n.pull.reduce((a, d, s) => a | (d && 1 << s * 4 + d - 1), 0) << (rnd() < 0.85 ? 0 : n.pull.some(d => d === 4) ? -1 : 1)]);
       if (n.to && rnd() < 0.8) { const b = n.to; up.push([b.ms + (b.tie === PULL ? rnd() * 80 - 40 : 90), 1 << source(b)]); if (b.tie === PULL) up.push([b.ms + 90, b.mask]); i++; continue; }      // slide e ligadas: segura até a segunda
       up.push([Math.max(t + 40 + n.sus * rnd() * 1.4, drag + 30), press[i]]); i++;
     }

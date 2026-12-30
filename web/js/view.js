@@ -6,8 +6,10 @@ import { drawString, drawHeld } from './strings.js';
 import { boardColor } from './chords.js';
 import { aim, fire } from './ember.js';
 import { drawStage, drawNames, medals, setWide, props, ready, resetHud, INK as COLOR, PICK, DALE_X, DALE_Y } from './hud.js';
-import { APPROACH, SP, HOPO } from './game.js';
+import { APPROACH, SP, HOPO, SP_MS, SP_MAX } from './game.js';
 import { moonNote, drawMoons } from './moonview.js';
+import { drawFire, hue } from './moonfire.js';
+import { ORANGE } from './moons.js';
 import { moveNote, moveTail, drawMoves } from './moveview.js';
 import { words } from './rival.js';
 import * as kit from './kitview.js';
@@ -202,7 +204,7 @@ function drawTie(c, b, now, appr, X, zNear, zFar, col, lw, blue) {
 /** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
 export const ahead = (diff, speed) => APPROACH[diff] / speed;
 export function drawBoard(c, p, chart, now, speed) {
-  const tint = shown.tint ? boardColor(chords, now) : null;
+  const lua = moons?.notes === p.notes ? moons : null, ember = hue(lua?.fire), tint = ember && lua.fire !== ORANGE ? ember : shown.tint ? boardColor(chords, now) : null;      // o fogo verde e o roxo tomam a cor do acorde
   const strings = shown.strings && detail < 3;              // no perfil Mínimo, paradas
   const n = p.kit ? kit.COLS : p.lanes, lw = laneW(n), pw = Math.min(BIG, lw), half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
   const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
@@ -220,11 +222,11 @@ export function drawBoard(c, p, chart, now, speed) {
   trap(c, -half, half, zNear, zFar, dark);
   if (detail < 3) {
     const warm = c.createRadialGradient(W / 2, yAt(zFar) + 26, 0, W / 2, yAt(zFar) + 26, 150), beat = 0.8 + 0.2 * Math.sin(now / 90) * Math.sin(now / 37);
-    warm.addColorStop(0, `rgba(${p.spOn ? '70,150,255' : '255,140,50'},${0.30 * beat})`); warm.addColorStop(1, 'rgba(255,120,40,0)');
+    warm.addColorStop(0, `rgba(${ember ?? (p.spOn ? '70,150,255' : '255,140,50')},${0.30 * beat})`); warm.addColorStop(1, 'rgba(255,120,40,0)');
     c.globalCompositeOperation = 'lighter'; trap(c, -half, half, zNear, zFar, warm); c.globalCompositeOperation = 'source-over';       // a fogueira, lá no fundo, clareia as tábuas
   }
   if (p.spOn) trap(c, -half, half, zNear, zFar, 'rgba(40,120,255,.22)');
-  if (tint) trap(c, -half, half, zNear, zFar, `rgba(${tint},.08)`);
+  if (tint && !ember) trap(c, -half, half, zNear, zFar, `rgba(${tint},.08)`);
   if (p.missFlash) trap(c, -half, half, zNear, zFar, `rgba(255,30,10,${p.missFlash / 800})`);
   if (p.slipFlash) { const a = p.slipFlash / 420; trap(c, -half, half, zNear, zFar, `rgba(18,10,34,${a * 0.5})`); trap(c, -half, half, 0.98, 1.03, `rgba(176,140,226,${a * 0.8})`); }      // arrasto errado: a esteira apaga, em vez de ficar vermelha
   for (let l = 0; l < n && !p.kit; l++) if (l === p.dead || !strings || !drawString(c, at, X(l), p.cord[l], now, l / (n - 1), tint ?? (p.spOn ? '110,220,255' : COLOR[pick[l]]), p.hold[l] ? p.bend : 0)) trap(c, X(l) - 1, X(l) + 1, zNear, zFar, p.spOn && !tint ? 'rgba(120,190,255,.6)' : 'rgba(214,170,120,.5)');
@@ -235,6 +237,8 @@ export function drawBoard(c, p, chart, now, speed) {
     c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.22; side(half - 3, half + 5, rail); c.globalAlpha = 0.8; side(half - 0.4, half + 1.6, rail); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
     trap(c, s * half, s * (half - 7), zNear, zFar, 'rgba(6,3,6,.42)');
   }
+
+  if (ember) drawFire(c, lua.fire, now - lua.since, lua.heat(now, p.sp * SP_MS / SP_MAX), now, { half: wide() ? half - 8 : half, at, trap: (...a) => trap(c, ...a), zFar, depth: DEPTH, still: shown.still });
 
   const bars = chart.barSet ??= new Set(chart.bars);
   for (let i = chart.beatI ?? 0; i < chart.beats.length; i++) {
@@ -297,7 +301,7 @@ export function drawBoard(c, p, chart, now, speed) {
       c.globalAlpha = dead ? 0.35 : a;
       if (o.flags & SP && !dead) fire(c, x, y - w * 0.05, w * 0.8, now + i * 300, { blue: true, still: shown.still, n: 0, a: 0.8 });      // enche a garrafa: já vem com a chama azul
       const moon = !dead && moons?.notes === p.notes && moons.of(o);
-      if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a); else pin(c, id, x, y, w);
+      if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a, o.turn?.[sideOf(l, n)]); else pin(c, id, x, y, w);
       if (move) moveNote(c, move, l, x, y, w, now, p.spOn, shown.still);
       const dir = !dead && !p.bare && o.pull?.[sideOf(l, n)];
       if (dir) point(c, x, y - w * (dir === UP || dir === DOWN ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
@@ -335,7 +339,7 @@ export function drawBoard(c, p, chart, now, speed) {
   c.globalCompositeOperation = 'lighter';
   c.globalCompositeOperation = 'source-over';
   drawGone(c, p, n, pick, pw * PIN, now);
-  if (moons?.notes === p.notes) drawMoons(c, moons, now, o => [W / 2 + (sideOf(Math.log2(o.mask) | 0, n) ? 1 : -1) * (wide() ? W / 2 + side() - 108 : Math.min(half + 52, W / 2 - 46)), tall() ? HY + 150 : wide() ? 214 : SY - 40], p.spOn);
+  if (lua) drawMoons(c, lua, now, s => [W / 2 + (s ? 1 : -1) * (wide() ? W / 2 + side() - 108 : Math.min(half + 52, W / 2 - 46)), tall() ? HY + 150 : wide() ? 214 : SY - 40], p.spOn, o => sideOf(Math.log2(o.mask) | 0, n));
   if (moves?.notes === p.notes) drawMoves(c, moves, now, s => [W / 2 + s * (wide() ? W / 2 + side() - 108 : Math.min(half + 52, W / 2 - 46)), tall() ? HY + 200 : wide() ? 214 : SY - 40], p.spOn, shown.still);
   c.globalCompositeOperation = 'lighter';
   p.flame.forEach((f, l) => { if (f) blaze(c, p, l, f, laneX(l, n), pw, pick[l], now); });

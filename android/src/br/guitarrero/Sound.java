@@ -4,7 +4,7 @@ import java.io.File;
 import java.io.IOException;
 
 /** Som visto pelo jogo; DeviceSound é o do aparelho, e os testes usam um relógio de mentira. */
-interface Sound {
+interface Sound extends Gesto.Out {
     /** silence: ms calados antes da música, que o arquivo não tem. own: a faixa do instrumento, para somar por cima, ou null. */
     void load(String asset, File file, int silence, Lift own) throws IOException;
     void start(int ms);
@@ -22,6 +22,10 @@ interface Sound {
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
     default void pedals(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp, boolean drums) { }      // os pedais ligados e o amplificador (Pedal), para a faixa do instrumento
     default void sway(boolean held, double bend) { }                        // a nota longa na mão e o balanço
+    default boolean gesturing() { return false; }                           // há faixa separada para o gesto mexer (Gesto)
+    @Override default void gesture(int kind, double len) { }
+    @Override default void turn(double part, boolean won) { }
+    @Override default void cut() { }
     default void hear(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp, String part) { }        // prévia da pedaleira, em repetição; null cala
     default void lean(double bend) { }                                      // o balanço da prévia; ela se cala sozinha se isto parar de chegar
     void wide(boolean on);                                                  // a música se abre no modo azul, e o instrumento sobe mais

@@ -111,6 +111,10 @@ final class DeviceSound implements Sound {
     private DeviceRig rig;
     @Override public synchronized void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject a, boolean d) { chains = l; amp = a; drums = d; if (mix != null) mix.pedals(l, a, d); }
     @Override public synchronized void sway(boolean held, double bend) { if (mix != null) mix.sway(held, bend); }
+    @Override public synchronized boolean gesturing() { return mix != null; }
+    @Override public synchronized void gesture(int kind, double len) { if (mix != null) mix.gesture(kind, len); }
+    @Override public synchronized void turn(double part, boolean won) { if (mix != null) mix.turn(part, won); }
+    @Override public synchronized void cut() { if (mix != null) mix.cut(); }
     @Override public synchronized void hear(java.util.List<org.json.JSONArray> l, org.json.JSONObject a, String part) {
         if (l == null) { if (rig != null) rig.stop(); rig = null; }
         else if (rig != null && rig.on()) rig.set(l, a);

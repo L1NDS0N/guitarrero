@@ -2,7 +2,7 @@
 // Versão web no Chromium: node tests/web_e2e.cjs [pasta das fotos]
 // CASO=letra roda só esse caso. Com --android, só as salas entre a web e o aplicativo (rode antes tests/android_test.sh)
 const { chromium } = require('playwright');
-const { split } = require('./web_partes.cjs');
+const { split, mute } = require('./web_partes.cjs');
 const mine = new (require('node:async_hooks').AsyncLocalStorage)();        // janelas abertas por cada caso
 const assert = require('node:assert');
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
@@ -69,6 +69,24 @@ const said = (kinds, s) => {                                // a frase saiu de u
 let browser, base, srv;
 const HELLO = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/apresenta.json')));
 const SEEN = { diff: 1, lanes: 5, intro: true, folk: true, tips: [...Object.keys(HELLO.tips), 'cv.causo'] };         // o que fica guardado de quem já viu a apresentação e as dicas
+/** Os sons do menu (#189), em toda tela por onde qualquer caso passe: botão tocado tem som, e na partida não. Quem confere qual deles é, e que é um só, é o caso "sons do menu". */
+const rang = new Set(), rung = () => {
+  window.rings = { seen: [], bad: [] };
+  let last = -1e9, n = 0, turn = 0;
+  const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (window.guitarrero?.navOf?.(this.buffer)) { n++; last = performance.now(); } return start.apply(this, a); };
+  const where = () => [...document.querySelectorAll('dialog[open]')].at(-1)?.id || guitarrero.screen, quiet = () => ['jogo', 'aula', 'cena', 'assistindo'].includes(guitarrero.screen) || document.querySelector('#afinar')?.open;
+  addEventListener('click', e => {
+    const b = e.target.closest?.('button, a[href], [role=button], summary, input[type=checkbox], input[type=radio]'), g = window.guitarrero;
+    if (!e.isTrusted || !b || !g?.navOf?.ready() || performance.now() - last < 90) return;
+    const from = where(), hush = quiet(), had = n, me = ++turn, mute = !+(JSON.parse(localStorage.guitarrero || '{}').clicks ?? 2);
+    setTimeout(() => {
+      if (me !== turn || mute || !+(JSON.parse(localStorage.guitarrero || '{}').clicks ?? 2)) return;
+      if (hush && quiet()) { if (n > had && guitarrero.screen === 'jogo') rings.bad.push(`som na partida: ${b.id || b.textContent.trim()}`); return; }
+      if (hush || quiet()) return;
+      if (n > had) rings.seen.push(from); else rings.bad.push(`sem som em ${from}: ${b.id || b.textContent.trim().slice(0, 30)}`);
+    }, 80);
+  }, true);
+};
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
   mine.getStore()?.push(ctx);
@@ -81,6 +99,7 @@ async function open(query = '', opts = {}) {
   // Travadas da tela ou do relógio da música, para explicar uma nota perdida: [momento, tela parou, relógio pulou]
   await p.addInitScript(() => { window.gaps = []; let l = 0, m = 0; const f = t => { const now = window.guitarrero?.play ? guitarrero.now() : 0; if (l && now && m && (t - l > 90 || now - m > 90)) gaps.push([now, t - l, now - m].map(Math.round)); l = t; m = now; requestAnimationFrame(f); }; requestAnimationFrame(f); });
   if (!opts.fresh) await p.addInitScript(o => { localStorage.guitarrero ??= JSON.stringify(o); }, opts.kept ?? SEEN);      // fresh: aparelho que nunca abriu o jogo
+  await p.addInitScript(rung);
   if (opts.before) await opts.before(p);
   await p.goto(`${base}${query || '?'}&servidor=http://127.0.0.1:${srv.port}`);
   await p.waitForFunction(s => window.guitarrero?.screen === s, opts.fresh ? 'intro' : 'menu', { timeout: 20000 });
@@ -4648,6 +4667,7 @@ const chosen = n => (slice ? slice.includes(n) : !process.env.CASO || n === proc
     const from = Date.now();
     try {
       const [p, text] = await f();
+      for (const c of mine.getStore()) for (const q of c.pages()) { const r = await q.evaluate(() => window.rings).catch(() => null); if (r) { r.seen.forEach(k => rang.add(k)); assert.deepStrictEqual([...new Set(r.bad)], [], 'sons do menu'); } }
       assert.deepStrictEqual(p.errors, [], `erros no console: ${p.errors.join(' | ').slice(0, 600)}`);
       console.log(`  ok   ${name}: ${text}`);
     } catch (e) {
@@ -4664,10 +4684,12 @@ const chosen = n => (slice ? slice.includes(n) : !process.env.CASO || n === proc
   }
   const lane = async () => { while (list.length) await run(list.shift()); };
   await Promise.all(Array.from({ length: process.env.CI ? 2 : 3 }, lane));      // a máquina do GitHub engasga com três
+  if (process.env.CASO) console.log(`  sons conferidos em: ${[...rang].join(' ')}`);
+  else if (!slice && !ANDROID && mute([...rang]).length) { bad++; console.log(`  FALHOU sons do menu, telas sem conferir: ${mute([...rang]).join(' ')}`); }
   await browser.close();
   server.close();
   await srv.close();
-  if (slice) fs.writeFileSync(path.join(ROOT, 'build', `web-parte-${process.env.PARTE.replace('/', '-de-')}.json`), JSON.stringify({ all, spent, bad }));
+  if (slice) fs.writeFileSync(path.join(ROOT, 'build', `web-parte-${process.env.PARTE.replace('/', '-de-')}.json`), JSON.stringify({ all, spent, bad, rang: [...rang] }));
   console.log(bad ? `WEB: ${bad} falhas` : `WEB OK (fotos em ${path.relative(ROOT, OUT)})`);
   process.exit(bad ? 1 : 0);
 })();

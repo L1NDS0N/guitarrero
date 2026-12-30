@@ -1554,7 +1554,7 @@ final class Game implements Rules.Events {
     private float[] finger;                                 // onde o dedo encostou, até soltar ou arrastar
     boolean held(float x, float y, float w, float h) { float[] p = finger; return p != null && p[0] >= x && p[0] < x + w && p[1] >= y && p[1] < y + h; }
     /** Quem o toque acerta: o botão embaixo do dedo ou, no vazio, o mais perto cujo alvo, de 48 dp no mínimo, chega até ali. */
-    private Button at(float x, float y) {
+    Button at(float x, float y) {
         Button near = null;
         float min = Float.MAX_VALUE;
         for (Button b : buttons) {

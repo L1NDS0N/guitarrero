@@ -200,8 +200,8 @@ let ready = false;                                          // o AudioWorklet ca
 /** Os pedais ligados e o amplificador (amp, de pedal.js), para a próxima largada; com a música tocando, na hora. */
 export function setPedals(list, box = null) { chains = list; amp = box; lift?.fx?.port.postMessage({ chains, amp }); }
 function pedals(list, amp) {
-  if (!ready || !list.length && !amp) return null;
-  return new AudioWorkletNode(ctx, 'pedaleira', { numberOfOutputs: 2, outputChannelCount: [1, 1], channelCount: 1, channelCountMode: 'explicit', processorOptions: { chains: list, amp } });
+  if (!ready || !list.length && !amp && !gestures) return null;
+  return new AudioWorkletNode(ctx, 'pedaleira', { numberOfOutputs: 2, outputChannelCount: [2, 2], channelCount: 1, channelCountMode: 'explicit', processorOptions: { chains: list, amp } });
 }
 function quit(n) { if (n) { n.port.postMessage({ done: true }); n.disconnect(); } }
 /** A nota longa na mão e o balanço, a cada quadro. */
@@ -209,6 +209,14 @@ export function sway(held, bend) {
   if (!lift?.fx || held === swung[0] && Math.abs(bend - swung[1]) < 0.01) return;
   swung = [held, bend]; lift.fx.port.postMessage({ held, bend });
 }
+// O som dos gestos (#207): quem percebe é Watch, em gesto.js; quem faz o som, o mesmo AudioWorklet, na faixa do instrumento
+let gestures = true;
+/** Ligado em Opções, para a próxima largada. */
+export function setGestures(on) { gestures = on; }
+/** Há faixa separada para o gesto mexer? */
+export const gesturing = () => gestures && !!lift?.fx;
+const tell = m => { if (gesturing()) lift.fx.port.postMessage(m); };
+export const gesto = { gesture: (kind, len) => tell({ gesture: [kind, len] }), turn: (part, won) => tell({ turn: [part, won] }), cut: () => tell({ cut: true }) };
 let demo = null;                                            // a prévia: { s, fx, a, b }
 export const canPedal = () => ready;
 export const pedalsLoaded = () => stomp;

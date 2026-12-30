@@ -72,7 +72,8 @@ final class Game implements Rules.Events {
     final Entrance enter;
     private long endAt, endedAt;                            // a cortina fechando no fim, e quando ela fechou
     private double endNow;
-    private boolean calm, wide, cam, cry;                   // cry: gritos no erro; menos movimento; a música se abre no fogo azul; a câmera chega perto nos solos
+    private Gesto.Watch gestos;                             // quem percebe os gestos que valeram, para o som deles
+    private boolean calm, wide, cam, cry, gestures;                   // cry: gritos no erro; menos movimento; a música se abre no fogo azul; a câmera chega perto nos solos
     final Library lib;
     final Sound snd;
     final Host host;
@@ -811,6 +812,7 @@ final class Game implements Rules.Events {
         showLyrics();
         moonTold = 0; taught = -1e9;
         board.moons = new Moons(singing || rules.kit || !moonsOn ? new Rules.Note[0] : notes, chart.beats, chart.bar, n, chart.moves);
+        try { gestos = new Gesto.Watch(chart.notes.getJSONArray(3), chart.moves); } catch (JSONException e) { gestos = null; }
         board.moonView.calm = calm;
         board.moves = new Moves(singing || rules.kit ? new Rules.Note[0] : notes, board.moons, chart.beats, chart.bar, n, set() ? mDiff : diff);
         fit(n);
@@ -1144,7 +1146,8 @@ final class Game implements Rules.Events {
             board.moons.step(now, rules.spOn);
             final int fire = board.moons.lit;
             if (fire > 0) { for (float[] a : HOWL[fire]) snd.fx("uivo", a[0], a[1]); snd.fx(SPEECH[fire], 1, LOUDER[fire]); }
-            if (board.moons.lever > 0 && song.part.isEmpty()) snd.lever(board.moons.lever, chart.chords.fromE(now));      // alavanca é da guitarra; o som dos outros instrumentos o dono ainda vai escolher
+            if (gestures && gestos != null) gestos.step(now, rules, board.moons, snd);        // na faixa separada, o próprio instrumento responde (#207); sem ela, só a alavanca
+            if (board.moons.lever > 0 && !(gestures && snd.gesturing()) && song.part.isEmpty()) snd.lever(board.moons.lever, chart.chords.fromE(now));      // alavanca é da guitarra; o som dos outros instrumentos o dono ainda vai escolher
             board.moves.on = sticky && tricks;
             for (float[] v : spins) board.moves.stick((int) v[0], v[1]);
             Moves.Move bonus = board.moves.step(now, rules.hold);
@@ -1651,7 +1654,8 @@ final class Game implements Rules.Events {
         {"moves", "Manobras", "Puxe, balance ou empurre o manche quando a seta pedir, e a garrafa enche. Errar não tira nada."},
         {"slide", "Slide", "No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar."},
         {"tie", "Hammer-on e pull-off", "No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira."},
-        {"moon", "Luas", "A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche."}};
+        {"moon", "Luas", "A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche."},
+        {"gest", "Som dos gestos", "A seta puxa a nota, a lua abre o som. Só em música sua com a faixa do instrumento separada."}};
     static final String[] LOUD = {"Desligada", "Baixa", "Média", "Alta"};       // a música do menu, igual a main.js
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     static final String[][] GRAPHICS = {{"Alto", "Tudo no máximo"}, {"Médio", "Quase igual, e pesa menos"}, {"Leve", "Para celular mais fraco"}, {"Mínimo", "O mais leve de todos"}};      // perfis gráficos, iguais aos da web
@@ -1664,7 +1668,7 @@ final class Game implements Rules.Events {
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
     boolean rooms() { return wan != null || wifi(); }
-    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : moonsOn; }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : i == 22 ? moonsOn : gestures; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1688,7 +1692,8 @@ final class Game implements Rules.Events {
         else if (i == 19) tricks = v;
         else if (i == 20) slides = v;
         else if (i == 21) tiesOn = v;
-        else moonsOn = v;
+        else if (i == 22) moonsOn = v;
+        else gestures = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
     void flip(int i) {

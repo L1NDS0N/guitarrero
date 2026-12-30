@@ -110,6 +110,10 @@ final class LiftCheck {
         e = worst(b, at, 0.5, Lift.PLAY, 18, 0.95f); must(e > 0.02, "o pedal não entrou: " + e);
         b.pedals(java.util.Collections.<org.json.JSONArray>emptyList(), null);
         e = worst(b, at, 0.5, Lift.PLAY, 18, 0.95f); must(e < 0.0015, "sem pedais: erro de " + e);
+        // O som dos gestos (#207): dura o que diz e vai embora sem deixar nada
+        b.gesture(Gesto.LEFT, 0.5); worst(b, at, 0.1, -1, 18, 0.95f);
+        e = worst(b, at, 0.2, Lift.PLAY, 18, 0.95f); must(e > 0.02, "o gesto não soou: " + e);
+        worst(b, at, 0.4, -1, 18, 0.95f); e = worst(b, at, 0.5, Lift.PLAY, 18, 0.95f); must(e < 0.0015, "o gesto ficou soando: " + e);
         // O amplificador (#206) soa sem nota longa; no erro, some com o instrumento e fica só a banda
         b.sway(false, 0); worst(b, at, 0.2, Lift.PLAY, 18, 0.95f);
         b.pedals(java.util.Collections.<org.json.JSONArray>emptyList(), new org.json.JSONObject("{\"vol\":0,\"chain\":[{\"op\":\"filter\",\"hz\":300}]}"));

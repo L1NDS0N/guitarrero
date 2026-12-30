@@ -18,5 +18,9 @@ interface Sound {
     void lever(int way, int semis);                         // alavanca da guitarra (luas do toque): 1, o tom desce; 2, volta; 3, a lua escapou, e ela se cala. semis: do mi até o acorde da hora
     void ambience(boolean on);
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
+    default void pedals(java.util.List<org.json.JSONArray> chains) { }      // os pedais ligados (Pedal), para a faixa do instrumento
+    default void sway(boolean held, double bend) { }                        // a nota longa na mão e o balanço
+    default void hear(java.util.List<org.json.JSONArray> chains, String part) { }        // prévia da pedaleira, em repetição; null cala
+    default void lean(double bend) { }                                      // o balanço da prévia; ela se cala sozinha se isto parar de chegar
     void wide(boolean on);                                                  // a música se abre no modo azul, e o instrumento sobe mais
 }

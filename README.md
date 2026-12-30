@@ -194,7 +194,8 @@ quatro dificuldades, com 2, 4, 5 e 6 trilhas. Depois, mude o nome, o artista, a 
 | <img src="docs/estudio-web.png" alt="Estúdio na web, com duas músicas e a aba de cada uma"> | <img src="docs/estudio-android.png" alt="Estúdio no Android, com a lista e os botões de nome, artista, aba e ordem"> |
 
 - A música não sai do aparelho, a não ser que você a ponha no bloco de uma sala. Limpar os dados do navegador ou do app apaga as músicas.
-- Música guardada por uma versão antiga do jogo? **Refazer as notas** escuta de novo com o gerador de agora, sem perder as de antes: **Voltar às notas de antes** traz tudo como estava. Os dois zeram os recordes da música.
+- **Instrumentos:** marque uma vez os que você toca, e o jogo faz as notas deles em toda música que entrar. Quer outro? Peça na lista de instrumentos da música e jogue enquanto ele fica pronto. A voz é para cantar no microfone.
+- Música guardada por uma versão antiga do jogo? **Atualizar música** traz o que faltar: notas, acordes e o instrumento mais alto. Nenhum recorde se apaga, e **Voltar às notas de antes** traz tudo como estava, com os recordes delas.
 - Acorde errado? Pause a música na hora em que ele toca, abra "Acorde errado?" e escolha o certo.
 - **Disco de PS1:** "Baixar para PS1" monta a imagem com as músicas que você marcar, até 98 minutos. Vem um `.zip` com `.bin` e `.cue`; no Android, em Downloads (antes do Android 10, na pasta do jogo). O disco ocupa uns 10 MB por minuto; para os cheios, use um computador.
 - "Guardar cópia" põe tudo num arquivo só, e "Abrir cópia" traz de volta, até em outro navegador.
@@ -279,7 +280,7 @@ quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam
 
 Nesses dois níveis chegam também, com os polegares, as **luas**, na entrada do refrão e nas explosões da música: aperte a nota e, sem soltar, siga a brasa em volta do botão. A **meia-lua** pede meia volta, para o lado que ela mostra; a **lua inteira**, a volta toda, de baixo para cima; as **luas duplas**, os dois polegares ao mesmo tempo, de baixo para cima. Sem a volta, a nota se perde.
 
-Uma lua acende o fogo **laranja**; as duplas, o **verde**; e o verde junto com a garrafa quebrada vira o **roxo**, o mais forte. O lobisomem uiva quando o fogo pega. É só festa: os pontos são os mesmos.
+As luas mudam a cor da fogueira lá atrás: uma lua a deixa **laranja**; as duplas, **verde**; e o verde junto com a garrafa quebrada vira o **roxo**, o mais forte. O lobisomem uiva quando o fogo pega. É só festa: os pontos são os mesmos.
 
 Com um controle de **manche**, na web e no Android, chegam também a **meia-lua** e a **lua cheia**, uma no fim de cada frase: toque a nota e gire o manche meia volta ou a volta inteira, para qualquer lado.
 Valem o mesmo que as outras notas, com um brilho a mais; no manche, quem não gira só perde o brilho.

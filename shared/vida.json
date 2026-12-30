@@ -25,6 +25,12 @@
   {"id": "dificil", "name": "Couro grosso", "text": "Termine uma música no Difícil", "stat": "diff2", "need": 1},
   {"id": "expert", "name": "Assombro", "text": "Termine uma música no Expert", "stat": "diff3", "need": 1},
   {"id": "seis", "name": "Seis cordas", "text": "Termine uma música com 6 cordas", "stat": "cords3", "need": 1},
+  {"id": "fole", "name": "Puxou o fole", "text": "Acerte 200 notas no teclado", "stat": "hits.teclado", "need": 200},
+  {"id": "sanfoneiro", "name": "Sanfoneiro", "text": "Acerte 1.500 notas no teclado", "stat": "hits.teclado", "need": 1500},
+  {"id": "mestre-fole", "name": "Mestre do fole", "text": "Acerte 6.000 notas no teclado", "stat": "hits.teclado", "need": 6000},
+  {"id": "grave", "name": "Chão batido", "text": "Acerte 200 notas no baixo", "stat": "hits.baixo", "need": 200},
+  {"id": "baixeiro", "name": "Baixeiro", "text": "Acerte 1.500 notas no baixo", "stat": "hits.baixo", "need": 1500},
+  {"id": "alicerce", "name": "Alicerce da casa", "text": "Acerte 6.000 notas no baixo", "stat": "hits.baixo", "need": 6000},
   {"id": "torneio", "name": "Entrou na roda", "text": "Jogue um torneio até ele acabar", "stat": "cup.play", "need": 1},
   {"id": "campeao", "name": "Dono do terreiro", "text": "Vença um torneio com 4 pessoas ou mais", "stat": "cup.win", "need": 1}
  ],

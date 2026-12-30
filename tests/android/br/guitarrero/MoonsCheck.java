@@ -82,7 +82,7 @@ final class MoonsCheck {
                 m.curl(q.getDouble(5), q.getDouble(6)); m.step(t, p.spOn);
                 if (k >= want.length() || want.getJSONArray(k).getInt(0) != i) { must(m.lit == 0 && m.lever == 0, at + "uivo ou alavanca fora de hora, passo " + i); continue; }
                 JSONArray w = want.getJSONArray(k++);
-                double[] got = {i, p.hits, p.misses, p.score, m.i, m.count, m.fire, m.lit, m.lever, m.since, m.heat(t, p.sp), m.half(0), m.half(1), m.near(t)};
+                double[] got = {i, p.hits, p.misses, p.score, m.i, m.count, m.fire, m.lit, m.lever, m.half(0), m.half(1), m.near(t)};
                 for (int j = 0; j < got.length; j++) must(Math.abs(got[j] - w.getDouble(j)) < 1e-6, at + "passo " + i + " campo " + j + ": " + got[j] + " x " + w.getDouble(j));
             }
         }

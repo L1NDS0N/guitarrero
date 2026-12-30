@@ -189,7 +189,7 @@ final class Moons {
         }
     }
 
-    /** O fogo que as luas acendem, do mais fraco ao mais forte; quem o desenha é MoonFire. O azul é o da garrafa; o roxo, os dois juntos. Só brilho: nenhum mexe em pontos. */
+    /** O fogo que as luas acendem, do mais fraco ao mais forte; quem o desenha é a fogueira do cenário (flame em shared/cena/web.c). O azul é o da garrafa; o roxo, os dois juntos. Só brilho: nenhum mexe em pontos. */
     static final int NONE = 0, ORANGE = 1, GREEN = 2, BLUE = 3, PURPLE = 4;
     private static final int[] BURN = {0, 5000, 9000};      // ms que o laranja e o verde ficam acesos
 
@@ -205,7 +205,6 @@ final class Moons {
     private final double[] till = {0, -1e9, -1e9};          // no toque: até quando o laranja e o verde queimam
     private boolean both, blue;                             // o verde encontrou o azul; a garrafa já estava acesa
     int fire;                                               // o fogo de agora
-    double since;                                           // desde quando
     int lit, lever;                                         // só no quadro em que acontece: o fogo que acendeu; a alavanca, 1 desceu, 2 voltou, 3 escapou
     private Moon taken;                                     // a lua que está na mão
 
@@ -262,10 +261,8 @@ final class Moons {
         both = blue && (both || green);                     // o roxo dura enquanto a garrafa durar
         int f = both ? PURPLE : blue ? BLUE : green ? GREEN : now < till[ORANGE] ? ORANGE : NONE;
         lit = f > fire && f != BLUE && (!blue || this.blue) ? f : NONE; this.blue = blue;      // com a garrafa quebrando, quem uiva é o lobisomem, depois de falar (Game.star)
-        if (f != fire) { fire = f; since = now; }
+        fire = f;
     }
-    /** De 0 a 1, quanto o fogo está aceso: pega depressa e morre devagar. sp: quanto resta na garrafa, em ms. */
-    double heat(double now, double sp) { return Math.max(0, Math.min(1, Math.min((now - since) / 260, (fire == PURPLE ? sp : (fire <= GREEN ? till[fire] : 0) - now) / 900))); }
     boolean step(double now) { return step(now, false); }
     /** Depois das regras: a lua vale quando a nota foi tocada e o giro, feito. true: acabou de valer. blue: Rules.spOn. */
     boolean step(double now, boolean blue) {

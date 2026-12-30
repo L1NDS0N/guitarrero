@@ -55,14 +55,16 @@ def main(out):
     thumb = Image.open(WEB / "assets/polegar.webp").convert("RGBa").rotate(-90, expand=True).resize((165, 84), Image.Resampling.LANCZOS).convert("RGBA")
     tx, ty = [v // 2 for v in hd["pos"]["VIOLA"][:2]]
     atlas.paste(thumb, (tx + 2, ty + 2))
-    atlas.save(a / "atlas.webp", quality=82, alpha_quality=88, method=6)
+    atlas.save(a / "atlas.webp", quality=80, alpha_quality=88, method=6)
     pos = {n: [v // 2 for v in r] for n, r in hd["pos"].items()} | {"THUMB": [tx + 2, ty + 2, *thumb.size]}
     (a / "atlas.json").write_text(json.dumps({"w": hd["w"] // 2, "h": hd["h"] // 2, "ids": hd["ids"], "pos": pos}, separators=(",", ":")))
     hud(a)
     Image.open(WEB / "assets/turma.webp").resize((320, 416), Image.Resampling.LANCZOS).save(a / "turma.webp", quality=80, method=6)
     faces = Image.open(WEB / "assets/retratos.webp").convert("RGBA")
     faces.resize((faces.width * 3 // 4, faces.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "retratos.webp", quality=74, alpha_quality=60, method=6)
-    Image.open(WEB / "assets/luas.webp").resize((1920, 192), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=66, alpha_quality=80, method=6)
+    stomps = Image.open(WEB / "assets/pedais.webp").convert("RGBA")
+    stomps.resize((stomps.width // 2, stomps.height // 2), Image.Resampling.LANCZOS).save(a / "pedais.webp", quality=58, alpha_quality=70, method=6)
+    Image.open(WEB / "assets/luas.webp").resize((1600, 160), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=70, alpha_quality=70, method=6)
     Image.open(WEB / "assets/bateria.webp").resize((960, 768), Image.Resampling.LANCZOS).save(a / "bateria.webp", quality=80, alpha_quality=80, method=6)
     art = Image.open(WEB / "assets/opcoes.webp")
     art.resize((art.width * 3 // 4, art.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "opcoes.webp", quality=72, method=6)
@@ -77,13 +79,13 @@ def main(out):
     shutil.copy(SHARED / "catalog.json", a)
     for f in ("ps1.pak", "TEX.PAK"):                # o jogo do PS1 e a arte dele, para montar o disco (Burn.java)
         shutil.copy(WEB / "assets" / f, a)
-    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "quintal.json", "treino.json"):
+    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "pedais.json", "quintal.json", "treino.json"):
         shutil.copy(SHARED / f, a)
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web
     for f in ("rtc.js", "filters.js", "share.js"):
         shutil.copy(WEB / "js" / f, a / "voz")
     shutil.copytree(ROOT / "android/ouvido", a / "ouvido", dirs_exist_ok=True)   # página que separa os instrumentos; as redes, de 6 MB cada, o aplicativo baixa quando precisa (Nets.java)
-    for f in ("band", "band-worker", "lift", "separa", "ear", "cifra", "riff", "ear-fit", "moves", "moves-fit", "transcribe", "harmony"):
+    for f in ("band", "band-worker", "lift", "separa", "ear", "cifra", "cura", "riff", "ear-fit", "moves", "moves-fit", "transcribe", "harmony"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "ouvido")
     for f in ("motor.wasm", "rapido.wasm", "redes.json"):
         shutil.copy(WEB / "assets/ouvido" / f, a / "ouvido")
@@ -98,10 +100,13 @@ def main(out):
         if f.stem not in BUNDLE:
             f.unlink()
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
-    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n in ("fim", "cem", "uivo") else "1", "-ar", "32000", "-q:a", "1"]) for n in ("ambience", "gameover", "snap", "wrong", "fim", "cem", "uivo")]
-    say = lambda rate, *more: ["-c:a", "libopus", "-ar", "48000", "-b:a", rate, *more]      # voz em Opus, metade do Vorbis; o SoundPool guarda até 1 MB aberto, e o uivo do fogo azul acaba um pouco antes
-    jobs += [(f, a / "sfx" / f"{f.stem}.ogg", say("16k" if "-" in f.stem else "24k", "-ac", "1")) for f in sorted((WEB / "assets/gritos").glob("*.mp3"))]
-    jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", say("24k", "-ac", "1")) for n in ("taca", "alavanca", "volta")] + [(WEB / "assets/azul.mp3", a / "sfx/azul.ogg", say("32k", "-ac", "2", "-t", "5.3", "-af", "afade=t=out:st=4.3:d=1"))]
+    jobs += [(WEB / "assets/ambience.mp3", a / "sfx/ambience.ogg", ["-ac", "1", "-ar", "32000", "-q:a", "1"])]
+    # O resto em Opus, metade do tamanho com o mesmo som. O SoundPool guarda até 1 MB aberto: em estéreo, uns 5,4 s; por isso cem e o uivo do fogo azul acabam um pouco antes, já quase mudos
+    say = lambda rate, ch, *more: ["-c:a", "libopus", "-ar", "48000", "-b:a", rate, "-ac", ch, *more]
+    jobs += [(f, a / "sfx" / f"{f.stem}.ogg", say("14k" if "-" in f.stem else "24k", "1")) for f in sorted((WEB / "assets/gritos").glob("*.mp3"))]
+    jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", say(rate, ch)) for n, rate, ch in (("taca", "24k", "1"), ("alavanca", "28k", "1"), ("volta", "28k", "1"), ("gameover", "28k", "1"), ("snap", "28k", "1"), ("wrong", "28k", "1"), ("fim", "40k", "2"), ("uivo", "32k", "2"))]
+    jobs += [(WEB / "assets/cem.mp3", a / "sfx/cem.ogg", say("40k", "2", "-t", "5.4", "-af", "afade=t=out:st=5.1:d=0.3"))]
+    jobs += [(WEB / "assets/azul.mp3", a / "sfx/azul.ogg", say("32k", "2", "-t", "5.3", "-af", "afade=t=out:st=4.3:d=1"))]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     icon = Image.open(ROOT / "assets/raw/icone.png").convert("RGB").resize((192, 192), Image.Resampling.LANCZOS)      # a turma: tools/icon.py

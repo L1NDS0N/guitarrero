@@ -178,21 +178,21 @@ final class Art {
         img.setAlpha(255);
         c.drawBitmap(pictures, row, dst, img);
     }
-    private final Bitmap[] dyed = new Bitmap[2];
-    /** Labareda verde ou roxa, somada ao que está embaixo: a laranja com as cores trocadas, porque a folha daqui não traz essas. Pintada uma vez, quando a primeira acende. */
-    void dyed(boolean green, int i, float x, float y, float w, float h, float al) {
+    private Bitmap dyed;
+    /** Labareda roxa, a da sexta trilha, somada ao que está embaixo: a laranja com as cores trocadas, porque a folha daqui não a traz. Pintada uma vez, quando a primeira acende. */
+    void dyed(int i, float x, float y, float w, float h, float al) {
         Rect p = pos.get("FLAME0");
-        int pw = p.width(), ph = p.height(), d = green ? 0 : 1;
-        if (dyed[d] == null) {
+        int pw = p.width(), ph = p.height();
+        if (dyed == null) {
             int[] px = new int[pw * 8 * ph];
             for (int k = 0; k < 8; k++) { Rect q = pos.get("FLAME" + k); atlas.getPixels(px, k * pw, pw * 8, q.left, q.top, pw, ph); }
-            for (int k = 0; k < px.length; k++) { int v = px[k], r = v >> 16 & 255, g = v >> 8 & 255, b = v & 255; px[k] = v & 0xff000000 | (green ? g << 16 | r << 8 | b : (r * 2 + g * 3) / 5 << 16 | (g + b) / 2 << 8 | r); }
-            dyed[d] = Bitmap.createBitmap(px, pw * 8, ph, Bitmap.Config.ARGB_8888);
+            for (int k = 0; k < px.length; k++) { int v = px[k], r = v >> 16 & 255, g = v >> 8 & 255, b = v & 255; px[k] = v & 0xff000000 | (r * 2 + g * 3) / 5 << 16 | (g + b) / 2 << 8 | r; }
+            dyed = Bitmap.createBitmap(px, pw * 8, ph, Bitmap.Config.ARGB_8888);
         }
         add.setAlpha((int) (255 * Math.min(1, Math.max(0, al))));
         row.set(i * pw, 0, (i + 1) * pw, ph);
         dst.set(x, y, x + w, y + h);
-        c.drawBitmap(dyed[d], row, dst, add);
+        c.drawBitmap(dyed, row, dst, add);
     }
     /** Um pedaço de uma folha à parte: do alto, a partir de left, com a altura da folha de largura e h de altura. */
     void cut(Bitmap b, int left, int h, float x, float y, float w, float tall, int alpha) {
@@ -202,6 +202,14 @@ final class Art {
         c.drawBitmap(b, row, dst, img);
     }
     volatile Bitmap cover;                                  // capa da música escolhida, no lugar da turma
+    Bitmap stomps;                                          // os pedais: tools/pedais_art.py, seis por linha
+    void pedal(int i, float x, float y, float w, int alpha) {
+        int s = stomps.getWidth() / 6, tall = s * 288 / 168;
+        row.set(i % 6 * s, i / 6 * tall, (i % 6 + 1) * s, (i / 6 + 1) * tall);
+        dst.set(x, y, x + w, y + w * 288 / 168);
+        img.setAlpha(alpha);
+        c.drawBitmap(stomps, row, dst, img);
+    }
     Bitmap keeps;                                           // suvenires e adornos: tools/vida_art.py, seis por linha
     void keep(int i, float x, float y, float size) {
         int s = keeps.getWidth() / 6;

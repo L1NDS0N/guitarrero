@@ -100,13 +100,14 @@ const OPS = {
 /** Os blocos que existem: pedal com outro, de um jogo mais novo, não entra na pedaleira. */
 export const known = pedal => Array.isArray(pedal?.chain) && pedal.chain.length > 0 && pedal.chain.every(b => Object.hasOwn(OPS, b.op));
 
+const QUICK = 0.03, SLACK = 1.4;                            // segundos da medida rápida, e quanto o amplificador pode passar dela
 const TAMED = 1;                                            // segundos: a medida do volume do amplificador, mais lenta que a dos pedais, para não achatar o que se toca
 /** Os pedais ligados, em série, na ordem, e o amplificador no fim. chains: a lista de blocos de cada pedal; amp: a do amplificador (amp), ou null.
  *  O pedal soa só na nota longa; o amplificador, sempre. Os dois só mexem no som da faixa: no erro ela é subtraída, e o amplificador some junto. */
 export class Board {
   a = 0; b = 0;                                             // o que sai: a no lugar da faixa, no volume dela; b somado à gravação, para o som sem efeito sair de lá
   #rate; #all; #n = 0; #w = 0; #bend = 0; #in = 0; #out = 0; #gain = 1; #u = 0; #c = { bend: 0, wave: 0, turn: true };
-  #amp; #vol; #still = { bend: 0, wave: 0, turn: true }; #ain = 0; #aout = 0; #again = 1; #au = 0;
+  #amp; #vol; #still = { bend: 0, wave: 0, turn: true }; #ain = 0; #aout = 0; #again = 1; #au = 0; #fin = 0; #fout = 0; #top = 8;
   constructor(rate, chains, amp = null) {
     this.#rate = rate;
     this.#all = chains.flat().map(b => ({ run: OPS[b.op](b, rate), step: (b.lfo ?? 0) / rate, p: 0, wet: num(b.wet, 1), dry: num(b.dry, 0), own: b.op === 'octave' }));
@@ -126,7 +127,10 @@ export class Board {
       this.#ain += (x * x - this.#ain) * k; this.#aout += (y * y - this.#aout) * k;
       if (this.#ain > 1e-6 && this.#aout > 1e-9) this.#again += (clamp(Math.sqrt(this.#ain / this.#aout), 0.05, 8) - this.#again) * Math.max(4 / (TAMED * this.#rate), 1 / (this.#au / 8 + 1));
     }
-    this.a = y * this.#again * this.#vol; this.b = this.a - s;
+    // A medida lenta não vê a música sair do grave para o agudo, e a primeira nota sairia com o volume do trecho de antes: a rápida só segura o que passa
+    const f = 1 / (QUICK * this.#rate); this.#fin += (x * x - this.#fin) * f; this.#fout += (y * y - this.#fout) * f;
+    const cap = this.#fout > 1e-9 ? SLACK * Math.sqrt(this.#fin / this.#fout) : 8; this.#top = Math.min(cap, this.#top + (cap - this.#top) * f * 2);
+    this.a = y * Math.min(this.#again, this.#top) * this.#vol; this.b = this.a - s;
   }
   #stomp(s, held, bend) {
     const goal = held && this.#all.length ? 1 : 0, r = this.#rate, c = this.#c;

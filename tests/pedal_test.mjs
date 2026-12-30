@@ -85,6 +85,14 @@ for (const a of T.amps) {
   const still = boxed(a.id, mid, new Float64Array(4000)); assert(still.every(v => Math.abs(v) < 1e-3), `${a.id} faz barulho sozinho`);
   const b = new Board(RATE, [], amp(T, a.id, mid)); for (const v of x.subarray(0, 3000)) { b.step(v, false, 0); assert(Math.abs(b.a - v - b.b) < 1e-9, 'no erro, o que se soma à gravação tira só o instrumento'); }
 }
+// do grave para o agudo: a medida lenta do volume dava à primeira nota aguda até 21 dB a mais
+const pluck = (hz, sec, bite) => Float64Array.from({ length: sec * 44100 }, (_, i) => { const t = i % 17640 / 44100; let v = 0; for (let h = 1; h < 15 && h * hz < 16000; h++) v += Math.sin(TAU * hz * h * t) * h ** -bite; return 0.25 * v * Math.min(1, t / 0.003) * Math.exp(-3 * t); });
+let jump = -99;
+for (const a of T.amps) for (const [low, high] of [[pluck(41.2, 6, 1.5), pluck(165, 1, 1.5)], [pluck(41.2, 6, 3), pluck(82.4, 1, 0.5)], [pluck(82.4, 6, 1.5), pluck(660, 1, 1)]]) {
+  const s = Float64Array.from([...low, ...high]), y = boxed(a.id, mid, s, 44100);
+  for (let i = low.length; i + 2205 <= s.length; i += 2205) { let p = 0, q = 0; for (let k = i; k < i + 2205; k++) { p += s[k] ** 2; q += y[k] ** 2; } if (p > 0.22) jump = Math.max(jump, dB(q, p)); }
+}
+assert(jump < 5, `o amplificador saltou ${jump.toFixed(1)} dB do grave para o agudo`);
 const lean3 = set => { const y = boxed('trio', set, noise.map((v, i) => v + 0.05 * Math.sin(TAU * 100 * i / RATE))); return [at(y, 100), at(y, 1200), at(y, 4800)]; }, flat3 = lean3(mid);       // cada botão mexe no que diz
 { const [g, m, h] = [[10, 5, 5], [5, 10, 5], [5, 5, 10]].map(lean3), up = (a, i, j) => a[i] / a[j] / (flat3[i] / flat3[j]); assert(up(g, 0, 1) > 2 && up(m, 1, 0) > 1.3 && up(h, 2, 0) > 2, `botões: ${up(g, 0, 1)} ${up(m, 1, 0)} ${up(h, 2, 0)}`); }
 { const f = [100, 650, 6000], low = Float64Array.from(tone(100), (v, i) => (v + 0.3 * Math.sin(TAU * 650 * i / RATE) + 0.3 * Math.sin(TAU * 6000 * i / RATE)) / 3); for (const [kind, hz, k] of [['low', 300, 0], ['peak', 650, 1], ['high', 2600, 2]]) { const b = new Board(RATE, [], { vol: 0, chain: [{ op: 'eq', kind, hz, db: 12 }] }), y = Float64Array.from(low, v => { b.step(v, false, 0); return b.a; }), r = f.map(v => at(y, v)); assert(r[k] > 2.5 * Math.max(...r.filter((_, i) => i !== k)), `${kind}: ${r}`); } }
@@ -116,4 +124,4 @@ if (process.argv[2]) {
   const run = c => { const b = new Board(RATE, c.map(chain)), out = []; s.forEach((v, i) => { b.step(v, held(i), bend(i)); if (i % 7 === 0) out.push([b.a, b.b]); }); return out; };
   fs.writeFileSync(process.argv[2], JSON.stringify({ rigs, boxes, amps: T.amps.flatMap(a => [mid, [9, 2, 7]].map(set => ({ id: a.id, set, out: (() => { const b = new Board(RATE, [chain('roda')], amp(T, a.id, set)), out = []; s.forEach((v, i) => { b.step(v, held(i), bend(i)); if (i % 7 === 0) out.push([b.a, b.b]); }); return out; })() }))), riff: Object.fromEntries(RIGS.map(k => [k, Array.from(riff(44100, k).filter((_, i) => i % 97 === 0))])), rate: RATE, x: s, cases: [...ids.map(a => [a]), ...T.prontas.map(c => c.chain)].map(c => ({ chain: c, out: run(c) })) }));
 }
-console.log(`  ok   pedaleira: ${ids.length} pedais só com dados, ${combos.length} combinações a menos de ${worst.toFixed(1)} dB do som sem efeito, pico ${loudest.toFixed(2)}, sem estalo; ${T.amps.length} amplificadores a menos de ${far.toFixed(1)} dB`);
+console.log(`  ok   pedaleira: ${ids.length} pedais só com dados, ${combos.length} combinações a menos de ${worst.toFixed(1)} dB do som sem efeito, pico ${loudest.toFixed(2)}, sem estalo; ${T.amps.length} amplificadores a menos de ${far.toFixed(1)} dB, e do grave para o agudo até ${jump.toFixed(1)} dB`);

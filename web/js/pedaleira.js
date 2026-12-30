@@ -81,13 +81,13 @@ export class Pedaleira {
     const plug = button(on ? 'Não usar' : 'Usar', () => { this.#solo = null; this.#keep({ ...mine, on: on ? '' : a.id }); this.#draw('#amp-ligar'); }, on ? '' : 'principal'), hear = button('Ouvir', () => this.#alone({ name: a.name, amp: a.id }, '#amp-ouvir'));
     plug.id = 'amp-ligar'; hear.id = 'amp-ouvir'; hear.setAttribute('aria-label', `Ouvir ${a.name}`);
     const paint = button('Enfeitar', () => this.#home.decor.open(`c.${a.id}`, set, () => this.#draw('#amp-enfeitar'))); paint.id = 'amp-enfeitar';
-    const turn = (k, v) => { if (this.#on && !on) this.#solo = { name: a.name, amp: a.id }; this.#keep(twist(mine, a.id, k, v)); this.#draw(`[data-botao="${k}"] button:${v > set[k] ? 'last' : 'first'}-of-type`); };
+    const turn = (k, v) => { if (this.#on && !on) this.#solo = { name: a.name, amp: a.id }; this.#keep(twist(mine, a.id, k, v)); this.#draw(`[data-botao="${k}"] button:${v > set[k] === v < TOP && v > 0 ? 'last' : 'first'}-of-type`); };
     const dials = el('div', 'giros', ...['Grave', 'Médio', 'Agudo'].map((name, k) => {
       const less = button('−', () => turn(k, set[k] - 1)), more = button('+', () => turn(k, set[k] + 1)), d = el('div', '', el('span', '', `${name} `, el('output', '', `${set[k]}`)), el('div', '', less, more));
       less.setAttribute('aria-label', `Menos ${name.toLowerCase()}`); more.setAttribute('aria-label', `Mais ${name.toLowerCase()}`); less.disabled = set[k] === 0; more.disabled = set[k] === TOP; d.dataset.botao = k;
       return d;
     }));
-    return el('div', 'amplificador', row, el('div', 'ficha', this.#cab(a, set, on), el('div', '', el('b', '', a.name), el('small', '', a.kind), el('small', '', open(a) ? a.text : `Vem com a conquista ${this.#home.names(a.by)}`), el('div', 'opcoes', ...open(a) ? [plug] : [], hear, ...open(a) ? [paint] : []))), ...open(a) ? [dials] : []);
+    return el('div', 'amplificador', row, el('div', 'ficha', this.#cab(a, set, on), el('div', '', el('b', '', a.name), el('small', 'tipo', a.kind), el('small', '', open(a) ? a.text : `Vem com a conquista ${this.#home.names(a.by)}`), el('div', 'opcoes', ...open(a) ? [plug] : [], hear, ...open(a) ? [paint] : []))), ...open(a) ? [dials] : []);
   }
   #draw(focus) {
     const T = this.#T, list = this.list, by = id => T.pedais.find(p => p.id === id), again = (l, f) => { this.#solo = null; this.#save(l); this.#play(); this.#draw(f); };

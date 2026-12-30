@@ -9,7 +9,7 @@ import org.json.JSONObject;
 /** A pedaleira (#202): pedais em série no som do instrumento, na nota longa segurada. Um pedal é só dado (shared/pedais.json): uma lista de blocos daqui, com os
  *  números de cada um. Igual a web/js/pedal.js, amostra por amostra, conferido por tests/pedal_test.mjs. Quem toca é Blend. */
 final class Pedal {
-    private static final double TAU = 2 * Math.PI, IN = 0.015, HAND = 0.025, LEVEL = 0.25, LONGEST = 0.5, TAMED = 1;       // segundos: entrar e sair; o balanço; a medida do volume; o maior atraso; a medida do volume do amplificador, mais lenta, para não achatar o que se toca
+    private static final double TAU = 2 * Math.PI, IN = 0.015, HAND = 0.025, LEVEL = 0.25, LONGEST = 0.5, TAMED = 1, QUICK = 0.03, SLACK = 1.4;       // segundos: entrar e sair; o balanço; a medida do volume; o maior atraso; a medida do volume do amplificador, mais lenta, para não achatar o que se toca
     private static final int EVERY = 16;                    // de quantas em quantas amostras se refazem as contas caras
 
     /** O balanço e a oscilação de agora; turn: é hora de refazer as contas caras. */
@@ -313,7 +313,7 @@ final class Pedal {
         private int n, u;
         private double w, bend, in, out, gain = 1;
         private Op[] amp;
-        private double vol, ain, aout, again = 1;
+        private double vol, ain, aout, again = 1, fin, fout, top = 8;
         private int au;
         private final Hand still = new Hand();
 
@@ -345,7 +345,10 @@ final class Pedal {
                 ain += (x * x - ain) * k; aout += (y * y - aout) * k;
                 if (ain > 1e-6 && aout > 1e-9) again += (clamp(Math.sqrt(ain / aout), 0.05, 8) - again) * Math.max(4 / (TAMED * rate), 1 / (au / 8.0 + 1));
             }
-            a = y * again * vol; b = a - s;
+            // A medida lenta não vê a música sair do grave para o agudo, e a primeira nota sairia com o volume do trecho de antes: a rápida só segura o que passa
+            double f = 1 / (QUICK * rate); fin += (x * x - fin) * f; fout += (y * y - fout) * f;
+            double cap = fout > 1e-9 ? SLACK * Math.sqrt(fin / fout) : 8; top = Math.min(cap, top + (cap - top) * f * 2);
+            a = y * Math.min(again, top) * vol; b = a - s;
         }
         private void stomp(double s, boolean held, double to) {
             double goal = held && !all.isEmpty() ? 1 : 0;

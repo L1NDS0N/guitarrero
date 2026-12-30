@@ -8,9 +8,10 @@ const small = document.querySelector('#quadro');
 for (const k of ['worker', 'eye']) from[k] = URL.createObjectURL(await (await fetch(from[k])).blob());
 const maos = new Maos(document.querySelector('.papel'), {
   save: (on, fix) => { if (on) console.log(`ligada: leitor em ${maos.camera.cost} ms`); say({ k: 'salvar', on, fix }); }, close: () => say({ k: 'sair' }), lost: () => { rest(); say({ k: 'caiu' }); },
-  offset: () => offset, mode: mode => say({ k: 'modo', mode }), learn: known => say({ k: 'aprendeu', known }),
+  offset: () => offset, lag: v => say({ k: 'lag', v }), mode: mode => say({ k: 'modo', mode }), learn: known => say({ k: 'aprendeu', known }),
   star: () => { if (maos.air) say({ k: 'star' }); }, event: (t, held) => { if (maos.air) say({ k: 'e', age: performance.now() - t, held }); },
 });
+maos.camera.most = 30;                                       // mais que isso, a câmera do celular só gasta
 let turn = 0, seen = 0, offset = 0;
 function rest() {                                            // a partida acabou; a câmera, se estava pronta, segue ligada
   turn++;
@@ -46,6 +47,7 @@ function open({ lanes, fix, on, offset: sound, mode = 'pinca', known = [] }) {
   if (on) maos.start();
 }
 globalThis.run = o => {
+  if (o.olhar) maos.camera.look(o.olhar);
   if (o.k === 'abrir') open(o);
   else if (o.k === 'vez') maos.next = o.mask;
   else if (o.k === 'voltar') maos.leave();

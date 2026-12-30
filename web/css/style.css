@@ -604,6 +604,13 @@ body:is([data-pinos], [data-botoes]) #balao { top: auto; bottom: calc(50dvh + va
 body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: 50%; max-width: min(480px, 92vw); transform: translateX(-50%); } #balao .rosto { width: 34px; flex: none; }
 
 /* tocar com a mão */
+#olhar { width: min(760px, calc(100vw - 24px)); }
+#olhar[open] { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 4px 18px; align-items: start; }
+#olhar > :is(h2, .fechar) { grid-area: 1 / 1 / 2 / -1; margin: 0; } #olhar > .fechar { justify-self: end; } #olhar h3 { margin: 8px 0 4px; color: var(--urucum); } #olhar p { margin: 6px 0 0; font-size: .92rem; line-height: 1.25; }
+#olhar .moldura { position: relative; } #olhar canvas { display: block; width: 100%; height: auto; } #olhar .moldura button { position: absolute; left: 50%; top: 57%; translate: -50% -50%; min-height: 44px; white-space: nowrap; }
+#olhar .opcoes { flex-wrap: nowrap; } #olhar .opcoes button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 4px 2px; }
+@media (max-width: 560px) { #olhar[open] { grid-template-columns: minmax(0, 1fr); } #olhar .moldura { width: min(100%, 300px); margin: auto; } }
+@media (max-height: 420px) and (orientation: landscape) { #olhar { padding-block: 4px; } #olhar h2 { font-size: 1.25rem; } #olhar h3 { margin: 2px 0; font-size: .95rem; } #olhar p { margin-top: 2px; font-size: .8rem; line-height: 1.15; } #olhar .opcoes button { min-height: 38px; } }
 #mao { width: min(860px, calc(100vw - 24px)); }
 #mao-tela { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; }
 #mao-tela p { margin: 0; }

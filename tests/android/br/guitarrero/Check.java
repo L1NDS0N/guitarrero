@@ -97,6 +97,7 @@ public final class Check {
             a.stomps = new Bitmap(ImageIO.read(new File(assets, "../teste/pedais.png")));
             a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
             a.drums = new Bitmap(ImageIO.read(new File(assets, "../teste/bateria.png")));
+            a.mold = new Bitmap(ImageIO.read(new File(assets, "../teste/moldura.png")));
             a.pictures = new Bitmap(ImageIO.read(new File(assets, "../teste/opcoes.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
@@ -208,6 +209,9 @@ public final class Check {
         final boolean eye = camera; HandCheck.Page page0;
         public boolean camera() { return eye; }
         public Hand.Wire hand(Hand h) { return page0 = new HandCheck.Page(h); }
+        static Eyes.Lens lens; final Eyes.Lens glass = lens; // a câmera do leitor nativo; sem ela, a página
+        public Eyes.Lens lens() { return glass; }
+        byte[] net; public byte[] palms(Hand.Load l) throws IOException { l.at(1, false); return net != null ? net : Files.readAllBytes(new File("web/assets/mao/mao.net").toPath()); }
         final List<JSONObject> said = new ArrayList<>(); boolean web, shut;
         public Talk.Wire wire(Talk t) {
             if (!web) return null;
@@ -1974,6 +1978,7 @@ public final class Check {
                 case "controle": PadsCheck.all(); break;
                 case "botoes": ArrangeCheck.run(new File(new File(a[3]).getParentFile(), "botoes.json")); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
+                case "olhar": EyeCheck.run(new File(new File(a[3]).getParentFile(), "olhar.json")); EyeCheck.play(new File(new File(a[3]).getParentFile(), "olhar.imagens")); break;
                 case "feira": FairCheck.run(); break;
                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;
                 case "camera": LensCheck.run(new File(new File(a[3]).getParentFile(), "camera.json")); LensCheck.play(); LensCheck.plans(); break;

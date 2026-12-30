@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, BUTTONS, DECOR, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN, STORY, SCENE }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, EYE, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, BUTTONS, DECOR, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN, STORY, SCENE }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -37,6 +37,9 @@ final class Game implements Rules.Events {
         default Lan.Wifi wifi() { return null; }                    // null: sem Wi-Fi ou sem como usar; some a opção de sala na Wi-Fi
         default boolean camera() { return false; }                  // dá para tocar com gestos na frente da câmera
         default Hand.Wire hand(Hand h) { return null; }             // página que lê a câmera
+        default Eyes.Lens lens() { return null; }                   // a câmera, para o leitor nativo; null: só pela página
+        default byte[] palms(Hand.Load l) throws IOException { throw new IOException("sem leitor"); }       // mao.net, do aparelho ou da internet; fora do laço
+        default void ease() { }                                     // chamado em cada thread que lê a mão, ao nascer
         default android.graphics.Bitmap piece(String file) throws IOException { throw new IOException("sem Oficina"); }       // desenho da Oficina (web/assets/oficina): do aparelho ou da internet; fora do laço
         default File vault() { return null; }                       // arquivo da conta, fora da cópia automática do Android; null: sem conta
         default void write(String title, Answer to) { }             // texto de várias linhas, digitado ou colado
@@ -189,6 +192,8 @@ final class Game implements Rules.Events {
         host.save("nick", nick = s);
         if (!name.isEmpty()) host.save("name", name = s);
     }
+    final EyeScreen eye;                                    // os perfis da câmera dos gestos (#242)
+    final Quadro quadro;                                    // e o quadrinho com a mão
     final TunerScreen tuner;                                // afinar a voz, em teste (#76); null: sem microfone
     final Folk folk;                                        // a turma no menu, quando se toca nela
     boolean calm() { return calm; }
@@ -240,6 +245,7 @@ final class Game implements Rules.Events {
         records = new RecordsScreen(this, a);
         Mic mic = host.mic();
         tuner = mic == null ? null : new TunerScreen(this, a, mic);
+        eye = new EyeScreen(this, a); quadro = new Quadro(a);
         canto = mic == null ? null : new SingScreen(this, a, mic);
         stands = new Stands(this, a);
         memes = new MemeScreen(this, a, host.memes());
@@ -354,7 +360,7 @@ final class Game implements Rules.Events {
             : up.busy ? "Espere acabar a atualização." : cloud != null && cloud.asking ? "Espere a conta responder." : "";
     }
     /** As opções guardadas mudaram por fora das telas delas. */
-    void settle() { settings(); offset = num("offset", 0, 300); talk.reload(); memes.reload(); if (!onBoard()) fit(lanes); }
+    void settle() { settings(); hand.reload(); offset = num("offset", 0, 300); talk.reload(); memes.reload(); if (!onBoard()) fit(lanes); }
     void account() { before = Screen.MENU; cloudScreen.open(Screen.OPTIONS); }
     /** Quem já jogou: tem recorde, música própria ou nome. A apresentação não o interrompe. */
     private boolean plays() {
@@ -1083,7 +1089,7 @@ final class Game implements Rules.Events {
     private long frameT, goAt;                       // goAt: hora do "taca o pau" no game over (0 = nada)
 
     /** Telas em que a câmera pode esperar ligada pela próxima música. */
-    private static final java.util.Set<Screen> AIM = java.util.EnumSet.of(Screen.LOADING, Screen.PLAY, Screen.PAUSE, Screen.END, Screen.SONGS, Screen.CAMPAIGN, Screen.OPTIONS, Screen.PADS);
+    private static final java.util.Set<Screen> AIM = java.util.EnumSet.of(Screen.LOADING, Screen.PLAY, Screen.PAUSE, Screen.END, Screen.SONGS, Screen.CAMPAIGN, Screen.OPTIONS, Screen.EYE, Screen.PADS);
     private boolean resumed;                                // a fila que o jogo deixou no meio já voltou a andar
     void frame(Canvas c, long t) {
         if (screen != Screen.SONGS) steps.field(false);
@@ -1201,7 +1207,8 @@ final class Game implements Rules.Events {
                 enter.count(now);
             }
             enter.draw(board.showBar, !usePad && !byHand && !singing);
-            if (byHand) { float[] f = Hand.frame(tall()); a.rect(f[0] - 2.5f, f[1] - 2.5f, f[2] + 5, f[3] + 5, Art.INK); a.rect(f[0] - 1.5f, f[1] - 1.5f, f[2] + 3, f[3] + 3, 0xffba8648); a.rect(f[0], f[1], f[2], f[3], 0xff0b0a18); }      // a moldura; a mão vem por cima, no WebView
+            float[] f = byHand ? hand.spot(tall()) : null;
+            if (f != null) quadro.draw(hand.eyes(), f[0], f[1], f[2], f[3], t, true);      // sem o leitor nativo, só a moldura: a mão vem por cima, no WebView
             if (match) {
                 if (enter.words) { stands.tag(t); memes.play(vw); if (enter.fall >= 1 && enter.open >= 1) papos.play(board, !usePad); }
                 stands.step(t, rules);                                    // pela ligação direta, 20 vezes por segundo; o servidor recebe sempre, e mais vezes quando é o único caminho
@@ -1270,6 +1277,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.BUTTONS) skins.draw(vw, t);
         else if (screen == Screen.DECOR) decor.draw(vw);
         else if (screen == Screen.TUNER) tuner.draw(vw);
+        else if (screen == Screen.EYE) eye.draw(vw, t);
         else if (screen == Screen.SING) canto.draw(vw);
         else if (screen == Screen.YARD) folk.draw(vw);
         else if (screen == Screen.LOADING) drawLoading();
@@ -1315,6 +1323,7 @@ final class Game implements Rules.Events {
             case DECOR: h = DecorScreen.UP_H; break;
             case SING: w = 514; break;
             case TUNER: w = 640; break;
+            case EYE: h = EyeScreen.UP_H; break;
             case MEMES: w = 660; break;
             case STUDIO: if (shelf.plain()) { w = Steps.UP_W; h = Steps.UP_H; } else h = 726; break;
             case SONGS: if (!parts.open()) { w = Steps.UP_W; h = Steps.UP_H; } break;
@@ -1382,6 +1391,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.BUTTONS) skins.back();
         else if (screen == Screen.DECOR) decor.back();
         else if (screen == Screen.TUNER) tuner.back();
+        else if (screen == Screen.EYE) eye.back();
         else if (screen == Screen.SING) canto.back();
         else if (screen == Screen.RANK) records.back();
         else if (screen == Screen.VOICE) { if (masks) masks = false; else screen = Screen.ROOM; talk.trial(false); }

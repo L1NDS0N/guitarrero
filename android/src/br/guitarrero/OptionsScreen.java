@@ -10,11 +10,11 @@ import java.util.Map;
  *  O que liga e desliga está em Game.OPTIONS; ajuste novo que não estiver num assunto daqui aparece em Tela. */
 final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
-        {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins"},
+        {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins", "rever"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "theme", "cry", "buzz", "hum", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
-        {"Controle", "botoes", "pads", "moves", "gest", "shake", "lean", "hand", "skins", "rever"},
+        {"Controle", "botoes", "pads", "moves", "gest", "shake", "lean", "hand", "eye", "skins"},
         {"Aparelho", "graficos", "place", "cam", "silent", "cloud", "space", "bells", "rom", "about"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"arrow", "Notas com seta", "Algumas notas pedem para arrastar o dedo para onde a seta aponta. Escolha em quais dificuldades."},
@@ -31,6 +31,7 @@ final class OptionsScreen {
         {"lean", "Inclinar ondula a nota", "O quanto o celular inclina até a nota longa ondular. Solta: um tantinho já basta. Firme: bastante."},
         {"rival", "Tela da outra pessoa", "A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma."},
         {"hand", "Tocar com gestos", "Na frente da câmera, sem encostar na tela: com a pinça dos dedos ou com letras de Libras."},
+        {"eye", "Câmera dos gestos", "Fps, resolução e tamanho da câmera, e a velocidade da leitura medida neste aparelho."},
         {"graficos", "Gráficos", "O quanto o jogo capricha no desenho. Mais leve, ele corre melhor em celular fraco."},
         {"cloud", "Guardar meu progresso", "Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha."},
         {"bells", "Avisos", "O que o jogo avisa com ele fechado, e a que horas. No máximo um por dia."},
@@ -83,6 +84,7 @@ final class OptionsScreen {
             case "about": o.go = g::aboutFromPanel; break;
             case "bells": o.go = g.bells::open; break;
             case "hand": o.on = g.hand.on; o.now = !o.on ? "Desligado" : g.hand.signs ? "Libras" : "Pinça"; o.go = g::aimHand; break;
+            case "eye": o.go = g.eye::open; break;
             case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::toCloud; break;
             default: o.go = g.space::open;
         }
@@ -99,6 +101,7 @@ final class OptionsScreen {
             case "rever": case "space": case "bells": case "pedals": case "skins": case "about": case "theme": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;
             case "hand": return g.fromMenu() && g.hand.able;
+            case "eye": return g.hand.able;                 // também na pausa: é na música que se vê o que serve
             case "cloud": return g.fromMenu() && g.cloud != null;
             default: return true;
         }

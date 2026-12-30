@@ -1,8 +1,8 @@
 // Lê a mão de um lado da imagem, fora da tela para o jogo não engasgar. São dois destes, um por mão (camera.js), cada um com o seu motor (olho.js).
 // Trabalhador clássico: no Android ele vem de um endereço blob:, de onde não se importa o vizinho pelo nome.
 const KIND = { I420: 0, I420A: 0, NV12: 1, RGBA: 2, RGBX: 2, BGRA: 3, BGRX: 3 };
-const OVER = 0.12, CALM = 1000, PAUSE = 250;                 // quanto a mão pode passar do meio; ms sem mão até a busca, que é cara, ficar mais espaçada, e de quanto em quanto
-let eye, side, seen = 0, tried = 0, room = new Uint8Array(0), pen = null;
+const OVER = 0.12;                                           // quanto a mão pode passar do meio
+let search, eye, side, seen = 0, tried = 0, room = new Uint8Array(0), pen = null;
 
 /** A imagem como a câmera a fez, sem passar pela placa de vídeo; se o navegador não a entrega assim, desenhada. */
 async function pixels(f) {
@@ -25,7 +25,8 @@ const flip = p => p && p.map(([x, y]) => [1 - x, y]);        // na tela é um es
 onmessage = async ({ data }) => {
   try {
     if (data.module) {
-      const { Olho } = await import(data.eye);
+      const { Olho, search: when } = await import(data.eye);
+      search = when;
       eye = new Olho(data.module, data.net); side = data.side;
       if (data.fine) eye.use('fina', data.fine);
       eye.load({ data: new Uint8Array(64 * 64 * 4), kind: 2, w: 64, h: 64, turn: 0, planes: [[0, 256]] });
@@ -37,10 +38,11 @@ onmessage = async ({ data }) => {
     const { t, image, other } = data, from = side ? 0 : 0.5, start = performance.now();
     if (data.lose) eye.box = null;
     seen ||= t;
-    if (!eye.box && t - seen > CALM && t - tried < PAUSE) return postMessage({ t, hand: null });
-    tried = t;
+    const go = search(t, seen, tried);
+    if (!eye.box && !go) return postMessage({ t, hand: null });
+    if (!eye.box) tried = t;
     eye.load(await pixels(image));
-    let p = eye.see(from, from + 0.5, flip(other));
+    let p = eye.see(from, from + 0.5, flip(other), go);
     const x = p && (p[0][0] + p[5][0] + p[17][0]) / 3;
     if (p && (x < from - OVER || x > from + 0.5 + OVER)) p = eye.box = null;      // foi para o outro lado: agora é da outra
     if (p) seen = t;

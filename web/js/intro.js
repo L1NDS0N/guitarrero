@@ -1,7 +1,7 @@
 // A apresentação, na primeira vez (#86): boas-vindas, treino, a música da pessoa e a primeira partida. Igual a Intro.java.
 // Textos e notas do treino em shared/apresenta.json. Quem decide se ela aparece é a main.js, pelo que está guardado em opt.intro.
 import { Play } from './game.js';
-import { drawBoard, laneX, pins, text } from './view.js';
+import { drawBoard, drawControls, laneX, pins, spot, text } from './view.js';
 import { KEYS } from './input.js';
 import { cut, standing, tall, H, W } from './art.js';
 import { sideOf } from './thumbs.js';
@@ -163,11 +163,12 @@ export class Intro {
     if (l.at !== was) this.#pins();
     if (this.say.textContent !== l.says) this.say.textContent = l.says;
     drawBoard(c, l.play, l.chart, l.now, 1);
+    drawControls(c, l.play, l.now);
     if (l.mode !== 'touch') (l.mode === 'pad' ? PADS : KEYS[LANES].map(k => k.slice(3))).forEach((k, i) => text(c, k, laneX(i, LANES), tall() ? H - 96 : 338, 21, '#ffe6b0', 'center'));
     for (const s of [0, 1]) {
       const h = l.hand(s);
       if (!h || !this.thumb.naturalWidth) continue;
-      const w = 56, x = laneX(h.lane, LANES) + (s ? -1 : 1) * h.drag * 58, y = (tall() ? H - 160 : 0) + (h.down ? 306 : 322) - (tall() ? 298 : 0), k = h.down ? 1 : 1.07;
+      const [px, py] = spot(h.lane, LANES), w = 56, x = px + (s ? -1 : 1) * h.drag * 58, y = py + (h.down ? 6 : 22), k = h.down ? 1 : 1.07;
       c.save(); c.translate(x, y); c.rotate(s ? -0.62 : 0.62); c.scale(k, k);
       c.drawImage(this.thumb, -w / 2, -w * 0.39, w, w * 330 / 168);
       c.restore();

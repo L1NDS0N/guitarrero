@@ -100,7 +100,7 @@ final class PalsCheck {
         Check.vault = new File(Check.out, "jogadores-sem-conta.json"); Check.vault.delete();
         Check.Phone p = new Check.Phone(vw, prefs, null, true);
         p.step(16); p.shot("jogadores-menu" + size);
-        p.tap(vw - 54, 82); must(p.g.screen == Game.Screen.PALS && p.g.net.me == null, "sem conta, a tela explica e o servidor não sabe de nada: " + p.g.screen); p.shot("jogadores-sem-conta" + size);
+        Check.square(p, p.g.cups == null ? 0 : 1); must(p.g.screen == Game.Screen.PALS && p.g.net.me == null, "sem conta, a tela explica e o servidor não sabe de nada: " + p.g.screen); p.shot("jogadores-sem-conta" + size);
         p.tap(c + 100, 55 + 210); must(p.g.screen == Game.Screen.CLOUD, "fazer a conta daqui: " + p.g.screen); back(p); must(p.g.screen == Game.Screen.PALS, "e voltar para cá");
         back(p); must(p.g.screen == Game.Screen.MENU, "voltar ao menu"); p.g.close();
 
@@ -110,7 +110,7 @@ final class PalsCheck {
         PalsScreen f = g.pals;
         p.step(16); p.step(16); must(g.screen == Game.Screen.PALS && g.net.me == null, "quem já tem conta lê o aviso antes de aparecer"); p.shot("jogadores-aviso" + size);
         back(p); p.step(16); must(g.screen == Game.Screen.MENU && g.net.me == null, "voltar sem escolher: fica fora, e o aviso não insiste");
-        p.tap(vw - 54, 82); p.tap(x + 100, 45 + 228);
+        Check.square(p, p.g.cups == null ? 0 : 1); p.tap(x + 100, 45 + 228);
         must(prefs.get("folk").equals("1") && g.net.me != null && !g.net.me.getBoolean("show") && g.net.me.getString("name").equals("Zé do Pífano") && g.net.me.getString("key").length() == 43, "ficar fora da lista já vai no cumprimento: " + g.net.me);
         p.shot("jogadores-chamando" + size);
         for (String k : prefs.values()) must(!k.contains(g.net.me.getString("key")), "a chave não vai para as preferências");

@@ -49,7 +49,7 @@ final class TagsCheck {
         }
         for (Studio.Item x : p.g.studio.list()) x.tab = Studio.TAB;
         p.g.changed(); p.step(16);
-        p.tap(300, 87 + 33 + 15);
+        Check.plank(p, 1);
         p.until(() -> p.g.studio.list().get(2).genre != null && p.g.studio.list().get(2).artist.equals("Alceu Valença"), 16, "ler as etiquetas do som guardado");
         p.step(50); p.step(16);
         Check.must(p.g.lib.categories.containsValue("Alceu Valença") && !p.g.lib.categories.containsValue(Studio.TAB), "aba do artista: " + p.g.lib.categories);
@@ -74,7 +74,7 @@ final class TagsCheck {
         for (Library.Song s : p.g.lib.songs) if (s.title.equals("Com capa")) p.g.song = s;
         p.g.key(Game.Key.UP); p.g.key(Game.Key.UP); p.g.key(Game.Key.UP); p.step(16); p.g.toMenu(); p.step(16);
         Check.must(p.g.a.cover == null, "no menu, a turma");
-        p.tap(300, 87 + 15);
+        Check.plank(p, 0);
         p.until(() -> p.g.a.cover != null, 16, "capa da música");
         p.step(16); p.shot("capa");
         for (Library.Song s : p.g.lib.songs) if (s.title.equals("Música 0")) p.g.song = s;

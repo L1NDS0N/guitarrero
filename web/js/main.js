@@ -59,6 +59,8 @@ import { Motion } from './motion.js';
 import { drawCue } from './cue.js';
 import { optionsScreen } from './options.js';
 import { reach as nearTaps } from './press.js';
+import { drawHome, dressIcons, resume as lastSong } from './home.js';
+import { leave, setupBack } from './voltar.js';
 
 nearTaps();
 
@@ -103,11 +105,12 @@ function show(name) {
   input.active = name === 'jogo' || name === 'aula';
   if (name !== 'intro') intro?.close();
   if (cat) drawCover();
+  if (name === 'menu') { $('#inicio .logo').replaceChildren(logo); drawStart('ou escolha em Jogo Rápido'); } else if (name === 'musicas') $('#logo').replaceChildren(logo);
   tips?.close();
   stands?.shown();
   memes?.shown();
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
-  if (focus) focus.focus({ preventScroll: true });
+  if (focus && !(touch && name === 'menu')) focus.focus({ preventScroll: true });       // no celular, nada escolhido antes do primeiro toque
   cloud?.touch(name === 'fim');
   gente?.at(name); talk?.draw();
 }
@@ -174,6 +177,7 @@ function drawCover() {
 // Só o que muda ao trocar de música ou de ajuste
 function drawChoice() {
   drawCover();
+  if (screen === 'menu') drawStart();
   document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', !!sel && b.dataset.id === sel.id));
   $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   const best = sel && bestOf(sel);
@@ -185,6 +189,21 @@ function drawChoice() {
     b.replaceChildren(node('i', '‹ '), text, node('i', ' ›'));
     b.setAttribute('aria-label', `${b.title}: ${text}`);
   }
+}
+
+/** O Início: a música de Continuar, com os ajustes de agora. */
+let next = null;
+function drawStart(said = null) {
+  if (!vida) return;
+  const [i, again] = lastSong(vida.last.map(x => x[1]), cat.songs.map(s => s.id)), s = next = cat.songs[i] ?? null, part = s && PARTS[studio.partOf(s)];
+  drawHome(s, again, s && `${cat.difficulties[opt.diff]}, ${kitOf(s) ? 'peças' : `${opt.lanes} cordas`}, ${part.toLowerCase()}`, (s && bestOf(s)?.stars) || 0, said, studio.picture);
+  $('#seguir').disabled = !s?.notes[opt.diff];
+}
+function follow() {
+  if (!next) return;
+  sel = next;
+  if (!songs().includes(sel)) tab = 'todas';
+  drawList(); begin();
 }
 
 const speedName = i => `${SPEEDS[i] === 1 ? '1.0' : SPEEDS[i]}x`;
@@ -216,19 +235,19 @@ function adjust(key, by) {
 
 // Setas do teclado e do controle no menu e na lista de músicas
 function walk(dx, dy) {
-  const now = document.activeElement, list = [...document.querySelectorAll('#menu :is(.linha, #ajustes button)')].filter(e => e.offsetParent), i = list.indexOf(now);
+  const now = document.activeElement, list = [...document.querySelectorAll('#itens .linha, #menu :is(.linha, #ajustes button)')].filter(e => e.offsetParent), i = list.indexOf(now);
   if (dy) (list[(i + dy + list.length) % list.length] ?? list[0])?.focus();
   else if (screen === 'musicas') {
     const key = now?.id.startsWith('op-') ? now.id.slice(3) : 'diff', id = now?.dataset?.id;
     adjust(key, dx);
     if (id) $(`[data-id="${id}"]`)?.focus({ preventScroll: true });
-  } else {                                                  // o rosto fica no canto, à direita; os torneios e o quintal, à esquerda
-    const row = [...document.querySelectorAll('#canto button')].filter(e => e.offsetParent), at = i >= 0 ? row.length : now === $('#abrir-vida') ? row.length + 1 : row.indexOf(now);
-    row.push(list[0], $('#abrir-vida'));
-    row[at < 0 ? row.length - 2 : Math.max(0, Math.min(row.length - 1, at + dx))].focus();
+  } else {                                                  // da barra para a direita: Tocar, os atalhos e, no alto, o rosto
+    const row = [list[Math.max(0, i)], $('#seguir'), ...document.querySelectorAll('#canto button'), $('#abrir-vida')].filter(e => e?.offsetParent), at = row.indexOf(now);
+    row[at < 0 ? 0 : Math.max(0, Math.min(row.length - 1, at + dx))].focus();
   }
 }
 function back() { if (screen === 'musicas') { maos?.close(); show('menu'); } }
+const here = () => $(screen === 'menu' ? '#inicio' : '#menu');
 const onMenu = () => (screen === 'menu' || screen === 'musicas') && !document.querySelector('dialog[open]');
 addEventListener('keydown', e => {
   if (!onMenu() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -351,7 +370,7 @@ const OPTIONS = [                                           // chave, nome, lege
   ...touch ? [['pins', 'Tocar nos pinos', 'Com o celular deitado, a esteira cresce e o dedo aperta o próprio pino. Em pé, é sempre assim.'], ['up', 'Tela em pé', 'Para tocar com o celular em pé. Desligada, o jogo fica sempre deitado, mesmo se o aparelho virar.'], ['split', 'Só com os polegares', 'Duas notas juntas ficam uma de cada lado da tela, uma para cada polegar.'], ['slide', 'Slide', 'No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar.'], ['tie', 'Hammer-on e pull-off', 'No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira.'], ['moon', 'Luas', 'A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche.'], ['arrow', 'Setas', 'No Difícil e no Expert, algumas notas pedem para arrastar o dedo para onde a seta aponta.'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, algumas notas pedem para arrastar o dedo para onde a seta aponta.']] : [],
 ];
 /** O cenário escolhido, na cena e no nome do botão que a mostra inteira (folk.js). */
-function venueNow() { venue(opt.place); $('#abrir-quintal').textContent = yardGL() ? PLACES[opt.place] ?? PLACES[0] : PLACES[0]; }
+function venueNow() { venue(opt.place); $('#abrir-quintal b').textContent = yardGL() ? PLACES[opt.place] ?? PLACES[0] : PLACES[0]; }
 let panel = null;                                           // a tela (options.js)
 // Perfil gráfico (issue #133): a escolha da pessoa vale sempre; no Automático (-1), quem troca é pace.js. Fica neste aparelho.
 const GRAPHICS = [['Alto', 'Tudo no máximo'], ['Médio', 'Quase igual, e pesa menos'], ['Leve', 'Para celular mais fraco'], ['Mínimo', 'O mais leve de todos']];
@@ -381,7 +400,7 @@ function drawOptions() {
 }
 function setupOptions() {
   const menu = () => screen === 'menu', onOff = on => [on ? 'Ligado' : 'Desligado', on];
-  const here = { moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
+  const here = { moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), rom: menu, space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
   panel = optionsScreen({
     options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => (k === 'shake' ? motion.said : k === 'graficos' && (GRAPHICS[opt.graficos] ? `${GRAPHICS[opt.graficos][1]}.` : `O jogo escolhe conforme o aparelho. Agora: ${GRAPHICS[detail][0]}.`)),
     name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
@@ -641,7 +660,7 @@ function menuPad() {
   tellWay();
   if (!down || folk.pad(down)) return;
   if (onMenu()) {
-    tips.offer($('#menu'), ['controle']);
+    tips.offer(here(), ['controle']);
     if (down & 0xf << 12) walk((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
     else if (down & (1 | 1 << 9)) document.activeElement?.click();
     else if (down & 2) back();
@@ -655,9 +674,7 @@ function menuPad() {
   if (down & (1 << 12 | 1 << 14)) all[(i - 1 + all.length) % all.length]?.focus();
   if (down & 1) document.activeElement?.click();
   if (down & 1 << 9 && screen === 'pausa' && !document.querySelector('dialog[open]')) resume();
-  if (down & 2 && screen === 'intro') return intro.skip();
-  if (down & 2 && screen === 'treino') return treino.back();
-  if (down & 2) document.querySelector('dialog[open]')?.close();
+  if (down & 2) leave();
 }
 
 let stood = null;                                           // como a tela estava no quadro de antes: em pé ou deitada
@@ -1561,7 +1578,7 @@ function setupIntro() {
   tips = new Tips(T, () => opt.tips, l => { opt.tips = l; store(); });
   intro = new Intro({
     texts: T, touch, input, buzz: (ms, force) => { if (opt.buzz) input.buzz(ms, force); }, level: () => cat.difficulties[opt.diff], busy: () => !!working,
-    house: () => cat.songs.find(s => !s.own), convert: takeIn, late: s => { if (onMenu()) tips.show($('#menu'), T.ready.title, `${s.title}. ${T.ready.list}`); },
+    house: () => cat.songs.find(s => !s.own), convert: takeIn, late: s => { if (onMenu()) tips.show(here(), T.ready.title, `${s.title}. ${T.ready.list}`); },
     play: s => { tab = 'todas'; sel = s; if (!s.notes[opt.diff]) opt.diff = Math.max(0, s.notes.findIndex(n => n)); store(); drawList(); begin(); }, leave: to => { drawList(); show(to); }, seen: () => { if (!opt.intro) { opt.intro = true; store(); } },
   });
 }
@@ -1597,7 +1614,6 @@ function drawBadge() {
 
 function setup() {
   logo.setAttribute('role', 'img'); logo.setAttribute('aria-label', 'Guitarrêro');
-  $('#logo').replaceChildren(logo);
   choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
   sel = songs()[0] ?? null;
   drawList();
@@ -1608,6 +1624,8 @@ function setup() {
   });
   $('#abrir-musicas').onclick = () => show('musicas');
   $('#voltar-menu').onclick = back;
+  $('#seguir').onclick = follow;
+  setupBack(() => screen === 'menu' || screen === 'abertura');
   $('#tocar').onclick = begin;
   $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (attempt) attemptStop(); else if (loading) loading.abort(); else if (stands?.code) show('plateia'); else { maos?.close(); canto?.shut(); singing = false; drawList(); show('musicas'); } };
   $('#voltar').onclick = resume;
@@ -1651,6 +1669,7 @@ try {
   setup();
   setupTreino(await drills);
   drawBadge();
+  dressIcons(vida.pieces);
   await setupStudio();
   setupNet((local && new URLSearchParams(location.search).get('servidor')) || (await server).url || (local ? 'http://localhost:8787' : ''));
   if (opt.intro || own.length || Object.keys(opt.best).length) { intro.home.seen(); show('menu'); gente?.notice(); } else welcome();

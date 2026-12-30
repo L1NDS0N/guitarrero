@@ -57,11 +57,11 @@ final class FolkCheck {
             Map<String, String> prefs = new HashMap<>();
             Check.Phone p = new Check.Phone(vw, prefs, null, true);
             for (int i = 0; i < 10; i++) p.step(16);
-            float[] m = p.g.folk.box(0);
-            float x = m[0] + 26, y = m[1] + m[3] * 0.62f;                                          // a viola do cantor, que sobra do lado do menu
-            Check.must(p.g.folk.at(x, y) == 0 && !p.g.covered(x, y), "o cantor não está à vista no menu: " + x + " " + y);
+            float[] m = p.g.folk.box(1);
+            float x = m[0] + m[2] / 2, y = m[1] + m[3] * 0.3f;                                      // o baixista, que não fica atrás do papel nem dos atalhos
+            Check.must(p.g.folk.at(x, y) == 1 && !p.g.covered(x, y), "o baixista não está à vista no menu: " + x + " " + y);
             p.tap(x, y);
-            Check.must(p.g.screen == Game.Screen.MENU && p.g.folk.lit == 0, "o primeiro toque não acendeu o cantor: " + p.g.folk.lit);
+            Check.must(p.g.screen == Game.Screen.MENU && p.g.folk.lit == 1, "o primeiro toque não acendeu o baixista: " + p.g.folk.lit);
             for (int i = 0; i < 20; i++) p.step(16);
             p.shot("quintal-menu-" + (int) vw);
             float tall = p.g.folk.box(1)[3];
@@ -70,11 +70,12 @@ final class FolkCheck {
             Check.must(p.g.folk.box(1)[3] > tall * 1.2f, "o segundo toque não chamou a câmera");
             for (int i = 0; i < 700; i++) p.step(16);
             Check.must(p.g.folk.lit < 0 && p.g.folk.box(1)[3] < tall * 1.1f, "o nome ou a câmera não voltou");
-            p.tap(vw / 2 - 60, 275);
+            p.tap(vw / 2 - 60, 210);
             Check.must(p.g.folk.lit < 0, "tocou através do menu");
 
-            p.g.key(Game.Key.DOWN); p.step(16); p.g.focus = 0;                                       // controle: da lista para a esquerda, o quintal
-            p.g.key(Game.Key.LEFT); p.step(16); p.g.key(Game.Key.OK); p.step(16);
+            p.g.key(Game.Key.DOWN); p.step(16); p.g.focus = 0;                                       // controle: da barra para a direita, por Tocar, chega-se ao quintal
+            for (int i = 0; i < 2 + p.g.home.squares.size() - 1; i++) { p.g.key(Game.Key.RIGHT); p.step(16); }
+            p.step(16); p.g.key(Game.Key.OK); p.step(16);
             Check.must(p.g.screen == Game.Screen.YARD, "o controle não abriu o quintal: " + p.g.screen);
             java.util.Set<Integer> met = new java.util.HashSet<>();
             for (int i = 0; i < 30; i++) { p.g.key(Game.Key.RIGHT); p.step(16); met.add(p.g.folk.lit); }
@@ -91,7 +92,7 @@ final class FolkCheck {
 
             prefs.put("calm", "1");                                                                 // Menos movimento: reage, e a câmera não sai do lugar
             Check.Phone q = new Check.Phone(vw, prefs, null, true);
-            q.step(16); q.tap(60, 28);
+            q.step(16); Check.square(q, q.g.home.squares.size() - 1);
             Check.must(q.g.screen == Game.Screen.YARD, "a tábua não abriu o quintal");
             q.step(16);
             float still = q.g.folk.box(7)[3];

@@ -323,6 +323,13 @@ final class Art {
         c.restore();
     }
 
+    /** Uma capa num quadrado, enchendo-o sem esticar. */
+    void shot(Bitmap b, float x, float y, float s) {
+        int k = Math.min(b.getWidth(), b.getHeight()), dx = (b.getWidth() - k) / 2, dy = (b.getHeight() - k) / 2;
+        row.set(dx, dy, dx + k, dy + k); dst.set(x, y, x + s, y + s);
+        img.setAlpha(255);
+        c.drawBitmap(b, row, dst, img);
+    }
     /** Quadro do menu do PS1: moldura de 12 pontos dele. */
     void frame(float x, float y, float w, float h, boolean photo) {
         rect(x + 5, y + 7, w, h, 0x80000000);

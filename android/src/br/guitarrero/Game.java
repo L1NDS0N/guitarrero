@@ -226,6 +226,7 @@ final class Game implements Rules.Events {
         memes = new MemeScreen(this, a, host.memes());
         hand = new Hand(host, () -> key(Key.STAR));
         panel = new OptionsScreen(this, a);
+        home = new Home(this, a);
         settings();
         offset = Math.max(-150, Math.min(300, Integer.parseInt(host.load("offset", "0"))));
         choices();
@@ -874,7 +875,7 @@ final class Game implements Rules.Events {
     private void resume() {
         aim(true, () -> { clearInput(); enter.kind = Entrance.NONE; snd.start(pausedAt); screen = Screen.PLAY; });
     }
-    private void menu() { singing = false; stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
+    private void menu() { singing = false; stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); home.leaving = false; screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
     private void again() { if (trial != null) { endTrial("Teste parado."); return; } menu(); songs(); }
     private String begun = "";                              // o instrumento que o servidor confirmou nesta partida: um de antes disso não responde, e o placar do baixo não vai parar no ranking da guitarra
     /** Pedido ao servidor sobre uma música. Guitarra vai sem part, como antes de haver outro. */
@@ -1173,7 +1174,8 @@ final class Game implements Rules.Events {
     private float grow() {
         float w = 444, h = 400;
         switch (screen) {
-            case MENU: case SONGS: w = 352; h = 440; break;
+            case MENU: w = Home.UP_W; h = Home.UP_H; break;
+            case SONGS: w = 352; h = 440; break;
             case INTRO: w = 400; break;
             case DRILLS: h = DrillScreen.UP_H + 14; break;
             case OPTIONS: w = 372; h = OptionsScreen.UP_H; break;
@@ -1227,7 +1229,8 @@ final class Game implements Rules.Events {
         else if (screen == Screen.PAPO) papos.back();
         else if (screen == Screen.INTRO) intro.skip();
         else if (screen == Screen.DRILLS) drills.back();
-        else if (screen == Screen.MENU) host.quit();
+        else if (screen == Screen.MENU) { home.leaving = !home.leaving; focus = home.leaving ? 1 : mainAt; }      // pergunta antes; na pergunta, voltar é ficar
+        else if (screen == Screen.ABOUT) leaveAbout();
         else if (screen == Screen.PAUSE) resume();
         else if (screen == Screen.STUDIO && redo.of != null) redo.of = null;
         else if ((screen == Screen.STUDIO || screen == Screen.SONGS) && parts.open()) parts.back();
@@ -1258,15 +1261,17 @@ final class Game implements Rules.Events {
     }
     private void move(Key k) {                              // controle: vai para o botão mais perto naquela direção
         boolean main = screen == Screen.MENU;
-        if (focus < 0 || focus >= buttons.size()) { focus = buttons.size() - (main ? 2 : 1); return; }       // no menu, o último é o rosto
+        if (focus < 0 || focus >= buttons.size()) { focus = main ? 0 : buttons.size() - 1; return; }
         Button f = buttons.get(focus);
         int dx = k == Key.RIGHT ? 1 : k == Key.LEFT ? -1 : 0, dy = k == Key.DOWN ? 1 : k == Key.UP ? -1 : 0, to = focus;
+        int bar = main && !home.leaving ? home.planks.size() : 0;      // da barra para a direita, Tocar; dele para a esquerda, a tábua de onde se veio
+        if (focus < bar && dx > 0) { focus = Math.min(bar, buttons.size() - 1); return; }
+        if (bar > 0 && focus == bar && dx < 0) { focus = Math.min(mainAt, bar - 1); return; }
         float best = 1e9f;
         for (int i = 0; i < buttons.size(); i++) {
             Button b = buttons.get(i);
             float x = b.x + b.w / 2 - f.x - f.w / 2, y = b.y + b.h / 2 - f.y - f.h / 2, along = x * dx + y * dy, off = Math.abs(x * dy) + Math.abs(y * dx);
-            if (main && f.y > 60 && b.y < 60 && !(dx > 0 && focus == 0) && !(dx < 0 && f.x < mx(332))) continue;          // ao rosto, lá em cima, chega-se da primeira linha para a direita; ao quintal e aos torneios, da lista para a esquerda
-            if (main && dy != 0 && f.y > 60 && b.x > f.x) continue;       // para baixo, a lista acaba na última linha; as tábuas ficam à direita
+            if (main && dy != 0 && Math.abs(x) > 130) continue;            // para cima e para baixo, na mesma coluna: a barra acaba na última tábua
             if (along > 4 && off < along * 6 && along + off * 2.5f < best) { best = along + off * 2.5f; to = i; }
         }
         focus = to;
@@ -1310,7 +1315,7 @@ final class Game implements Rules.Events {
     }
     private boolean lit(int k) { return usePad && focus == k; }
     private float[] finger;                                 // onde o dedo encostou, até soltar ou arrastar
-    private boolean held(float x, float y, float w, float h) { float[] p = finger; return p != null && p[0] >= x && p[0] < x + w && p[1] >= y && p[1] < y + h; }
+    boolean held(float x, float y, float w, float h) { float[] p = finger; return p != null && p[0] >= x && p[0] < x + w && p[1] >= y && p[1] < y + h; }
     /** Quem o toque acerta: o botão embaixo do dedo ou, no vazio, o mais perto cujo alvo, de 48 dp no mínimo, chega até ali. */
     private Button at(float x, float y) {
         Button near = null;
@@ -1324,7 +1329,7 @@ final class Game implements Rules.Events {
         return near;
     }
     /** Só o toque, sem desenho. */
-    void zone(float x, float y, float w, float h, Runnable go) { Button b = new Button(); b.x = x; b.y = y; b.w = w; b.h = h; b.go = go; buttons.add(b); }
+    boolean zone(float x, float y, float w, float h, Runnable go) { Button b = new Button(); b.x = x; b.y = y; b.w = w; b.h = h; b.go = go; buttons.add(b); return lit(buttons.size() - 1); }
     /** Lugar que recebe o foco, sem desenho de botão. */
     boolean zone(float x, float y, float w, float h) {
         Button b = new Button();
@@ -1341,7 +1346,6 @@ final class Game implements Rules.Events {
 
     // Os menus são os do PS1, medida por medida: a tela de lá tem 512x240, e cada ponto vale 0,9375 x 1,5 daqui. As linhas são mais altas, para o dedo.
     private static final int ROW = 33, SHOW = 6;
-    static final int MAIN = 31;                             // linha do menu principal, que tem até sete
     private float mx(float x) { return tall() ? vw / 2 - 138 + (x < 332 ? x - 12 : x - 332) * 0.9375f : (vw - 480) / 2 + x * 0.9375f; }      // em pé, o que era da direita vem para baixo da lista
     private float foot = 312;                               // alto das tábuas de baixo
     /** Tábua do pé da tela, em medidas da tela deitada: 161 de largura. */
@@ -1375,8 +1379,8 @@ final class Game implements Rules.Events {
         a.text(s, x + w / 2, y + h / 2, 17, Art.CREAM, 0, false, true);
     }
     /** Aqui o menu tapa o quintal. */
-    boolean covered(float x, float y) { return y > 57 && (x > mx(12) - 10 && x < mx(12) + 302 || x > mx(332) - 10 && x < mx(332) + 171 && y < 356); }
-    private float rule() { return screen == Screen.MENU ? MAIN * 7 + 3 : ROW * SHOW + 2; }      // o risco embaixo das linhas
+    boolean covered(float x, float y) { return home.covered(x, y); }
+    private float rule() { return ROW * SHOW + 2; }         // o risco embaixo das linhas
     private float menuFrame() {                             // devolve o alto das linhas
         if (tall()) {                                       // uma coisa embaixo da outra; o retrato fica com o que sobrar
             float all = 360 + 2 * lift, pic = Math.min(234, all - 460), y = 180 - (430 + (pic > 90 ? pic + 12 : 0)) / 2;
@@ -1397,43 +1401,46 @@ final class Game implements Rules.Events {
 
     boolean wifi() { return host.wifi() != null; }
     int optionsLine() { return 4 + (wan != null || wifi() ? 2 : 0); }
+    final Home home;
     private void drawMenu() {
-        synchronized (this) { cover(null); }
-        float x = mx(12) + 11.25f, y = menuFrame();
-        List<String[]> l = new ArrayList<>();
-        List<Runnable> go = new ArrayList<>();
-        l.add(new String[] {"Jogo Rápido", "Todas as músicas, sem compromisso"}); go.add(this::songs);
+        List<String> last = new ArrayList<>(), ids = new ArrayList<>();
+        for (Life.Past p : person.last) last.add(p.id);
+        for (Library.Song s : lib.songs) ids.add(s.id);
+        final int[] at = Home.resume(last, ids);
+        final Library.Song next = at[0] < 0 ? null : lib.songs.get(at[0]);
+        synchronized (this) { byHand = hand.on; cover(next); }
+        JSONArray lessons = drills.T.optJSONArray("menu");
+        List<Home.Place> l = new ArrayList<>();
+        l.add(new Home.Place("Jogo Rápido", "Todas as músicas, sem compromisso", "guitarrista", null, this::songs));
         if (wan != null || wifi()) {
-            l.add(new String[] {"Co-op na Fogueira", "Dois aparelhos, a mesma fogueira"}); go.add(() -> online("dupla"));
-            l.add(new String[] {"Duelo de Viola", "Um contra o outro, com feitiço"}); go.add(() -> online("duelo"));
+            l.add(new Home.Place("Co-op na Fogueira", "Dois aparelhos, a mesma fogueira", "cantora", null, () -> online("dupla")));
+            l.add(new Home.Place("Duelo de Viola", "Um contra o outro, com feitiço", "baixista", null, () -> online("duelo")));
         }
-        l.add(new String[] {"Minhas Músicas", "Ponha as suas e toque aqui mesmo"}); go.add(this::openStudio);
-        l.add(new String[] {"Ranking", "Quem tá rocheda em cada música"}); go.add(this::openRank);
-        l.add(new String[] {drills.T.optJSONArray("menu").optString(0), drills.T.optJSONArray("menu").optString(1)}); go.add(() -> drills.open(Screen.MENU));
-        l.add(new String[] {"Opções", "Letra, acordes, cordas e som"}); go.add(this::openOptions);
-        if (usePad && focus >= 0 && focus < l.size()) mainAt = focus;
-        mainAt = Math.min(mainAt, l.size() - 1);
-        for (int i = 0; i < l.size(); i++) {
-            final int k = i;
-            line(l.get(i)[0], "", 0, x, y + i * MAIN, MAIN, 270, y, y + MAIN * 7, i == mainAt, () -> { mainAt = k; go.get(k).run(); });
-        }
-        a.text(studio.busy ? a.fit(studio.status, 15, 258) : l.get(mainAt)[1], x + 5, y + ROW * SHOW + 38, 15, 0xff96221a, -1, false, false);
-        List<Object[]> feet = new ArrayList<>();            // em pé, os torneios e o quintal ficam no pé da tela
-        feet.add(new Object[] {"Sobre", (Runnable) this::openAbout});
-        if (tall()) { if (cups != null) feet.add(new Object[] {"Torneios", (Runnable) this::toCups}); feet.add(new Object[] {folk.name(), (Runnable) folk::open}); }
-        if (!up.version.isEmpty()) feet.add(new Object[] {"Atualizar", (Runnable) this::openAbout});
-        if (!tall()) { if (cups != null) cups.badge(); folk.plate(cups == null ? 14 : 132); }
-        float fx = 0, share = (161 - 5 * (feet.size() - 1)) / 4f;
-        for (int i = 0; i < feet.size(); i++) {
-            boolean red = feet.get(i)[0].equals("Atualizar");
-            float fw = !tall() ? red ? 98 : 58 : feet.size() == 4 ? share : (161 - 5f * (feet.size() - 1)) / feet.size();
-            foot((String) feet.get(i)[0], fx, fw, red, (Runnable) feet.get(i)[1]);
-            fx += fw + 5;
-        }
-        float top = tall() ? 8 - lift : 9, wide = tall() && foot - 380 < top + 48 ? 46 : 150;       // em pé, numa tela curta, só o rosto, para não cobrir o nome do jogo
-        if (pals != null) { if (tall()) pals.badge(8, top, wide < 150 ? 72 : 104, 46); else { float w = Math.min(150, vw / 2 - 240); pals.badge(vw - w - 14, 62, w, 40); } }       // deitado, embaixo do rosto, ao lado da foto da turma
-        person.badge(vw - wide - (tall() ? 8 : 14), top, wide);        // por último, para o número dos outros botões não mudar
+        l.add(new Home.Place("Minhas Músicas", "Ponha as suas e toque aqui mesmo", "radio", null, this::openStudio));
+        l.add(new Home.Place("Ranking", "Quem tá rocheda em cada música", null, "coroa", this::openRank));
+        l.add(new Home.Place(lessons.optString(0), lessons.optString(1), null, "cordel", () -> drills.open(Screen.MENU)));
+        l.add(new Home.Place("Opções", "Letra, acordes, cordas e som", null, null, this::openOptions));
+        for (int i = 0; i < l.size(); i++) { final int k = i; final Runnable go = l.get(i).go; l.get(i).go = () -> { mainAt = k; go.run(); }; }
+        List<Object[]> tiles = new ArrayList<>();
+        if (cups != null) tiles.add(new Object[] {"Torneios", "Da semana", null, "medalha", (Runnable) this::toCups});
+        if (pals != null) tiles.add(new Object[] {pals.label(), "Agora", "cantora", null, (Runnable) pals::open});
+        tiles.add(new Object[] {folk.name(), folk.sub(), null, "candeeiro", (Runnable) folk::open});
+        String how = next == null ? "" : lib.difficulties[diff] + ", " + (kit(next) ? "peças" : lanes + " cordas") + ", " + Studio.name(next.playing()).toLowerCase(java.util.Locale.ROOT);
+        home.draw(vw, l, next, at[1] == 1, next == null ? 0 : Integer.parseInt(best(next)[1]), how, tiles, !up.version.isEmpty());
+        if (home.leaving) return;
+        float wide = tall() ? 46 : Math.min(160, vw / 4);
+        person.badge(vw - wide - (tall() ? 8 : 14), tall() ? 8 - lift : 9, wide);        // por último, para o número dos outros botões não mudar
     }
+    /** Continuar: a música do papel, com os ajustes de agora. */
+    void follow(Library.Song s) { song = s; if (!shown().contains(s)) tab = ""; begin(); }
+    void stand(int i) { mainAt = i; }                       // a tábua em que o controle está
+    boolean working() { return studio.busy; }
+    String status(String s) { return studio.busy ? studio.status : s; }
+    void quit() { home.leaving = false; host.quit(); }
+    void toUpdate() { panelAbout = false; openAbout(); }
+    private boolean panelAbout;                             // a tela Sobre foi aberta em Opções, e volta para lá
+    void aboutFromPanel() { openAbout(); panelAbout = true; }
+    private void leaveAbout() { if (panelAbout) go(Screen.OPTIONS); else menu(); }
     private void online(String mode) { wish = mode; notice = ""; screen = Screen.ONLINE; focus = -1; tips.offer(wifi() ? "wifi" : "letras"); }
     private volatile String visiting;                       // tela pedida pelo toque numa notificação
     void visit(String to) { visiting = to; }
@@ -1666,7 +1673,7 @@ final class Game implements Rules.Events {
     final Update up;
     private boolean upAuto;
     private static void later(Runnable r) { Thread t = new Thread(r, "atualizar"); t.setDaemon(true); t.start(); }
-    private void openAbout() { screen = Screen.ABOUT; focus = -1; }
+    private void openAbout() { panelAbout = false; screen = Screen.ABOUT; focus = -1; }
     private void update() {
         Update.said = null;
         final Job job = new Job("versao") {
@@ -1706,7 +1713,7 @@ final class Game implements Rules.Events {
         a.text(a.fit(said, 14.5f, w), x, y + 226, 14.5f, Art.RED, -1, false, false);
         button("Procurar sozinho: " + (upAuto ? "ligado" : "desligado"), x, y + 242, w / 2 - 5, 36, false, false, () -> { upAuto = !upAuto; host.save("update", upAuto ? "1" : "0"); });
         button("Página do projeto", x + w / 2 + 5, y + 242, w / 2 - 5, 36, false, false, () -> host.browse(PAGE + (fresh ? "/releases/latest" : "")));
-        button(fresh ? "Depois" : "Voltar", x, y + 286, w * 0.3f, 38, false, false, this::menu);
+        button(fresh ? "Depois" : "Voltar", x, y + 286, w * 0.3f, 38, false, false, this::leaveAbout);
         if (!up.busy) button(fresh ? "Atualizar agora" : "Procurar atualização", x + w * 0.3f + 10, y + 286, w * 0.7f - 10, 38, true, true, fresh ? this::update : () -> later(() -> up.check(true)));
     }
 

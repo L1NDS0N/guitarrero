@@ -100,7 +100,7 @@ export class Gente {
     if (this.open_) this.draw();
   }
   err(m) { if (this.open_) { this.#say(m.text); this.draw(); } }
-  badge() { const n = this.data.id ? this.data.news : 0, b = $('#abrir-gente'); b.textContent = n ? `Jogadores (${n})` : 'Jogadores'; b.setAttribute('aria-label', n ? `Jogadores: ${n} ${n === 1 ? 'novidade' : 'novidades'}` : 'Jogadores'); }
+  badge() { const n = this.data.id ? this.data.news : 0, b = $('#abrir-gente'); b.querySelector('b').textContent = n ? `Jogadores (${n})` : 'Jogadores'; b.setAttribute('aria-label', n ? `Jogadores: ${n} ${n === 1 ? 'novidade' : 'novidades'}` : 'Jogadores'); }
   #say(t) { this.#said = t; $('#jogadores-aviso').textContent = t; }
 
   #invite() {

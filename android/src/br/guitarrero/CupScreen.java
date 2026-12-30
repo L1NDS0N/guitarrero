@@ -137,7 +137,6 @@ final class CupScreen {
         if (stars > 1) a.text(many, sx + size + 1, y, size - 1, STAR, -1, false, false);
     }
     /** No canto do menu; em pé, Game a põe no pé da tela. */
-    void badge() { g.loose("Torneios", 14, 9, 110, 40, false, false, g::toCups); }
 
     void draw(float vw, String notice) {
         up = g.upright(); W = up ? 428 : 600; IN = W - 32; H = up ? UP_H : 348;

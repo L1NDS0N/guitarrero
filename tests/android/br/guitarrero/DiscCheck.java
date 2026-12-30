@@ -63,7 +63,7 @@ final class DiscCheck {
         for (int i = 0; i < 200 && to.dir.list().length > 0; i++) Thread.sleep(5);
         must(to.dir.list().length == 0, "a sobra de outra vez ficou");
         p.step(16);
-        p.tap(300, 87 + 33 + 15);                           // Minhas músicas
+        Check.plank(p, 1);                           // Minhas músicas
         p.shot("disco-estudio");
         p.typed = "Forró da Vó: São João";
         p.tap(533, 28);                                     // Baixar para PS1
@@ -123,7 +123,7 @@ final class DiscCheck {
         Check.studioDir = dir; Check.place = to;
         final Check.Phone n;
         try { n = new Check.Phone(640, new HashMap<>(), null, true); } finally { Check.studioDir = null; Check.place = null; }
-        n.step(16); n.tap(300, 87 + 33 + 15); n.shot("disco-estudio-640");
+        n.step(16); Check.plank(n, 1); n.shot("disco-estudio-640");
         n.tap(401, 28); n.step(16); n.shot("disco-640");
         System.out.println("  ok   disco: " + a.length / 1000000 + " MB iguais aos da web, byte a byte; parar, disco cheio e som que falta não deixam sobra");
     }

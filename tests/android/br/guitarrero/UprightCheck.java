@@ -204,7 +204,7 @@ final class UprightCheck {
             Phone p = phone(440, vh, prefs);
             String to = vh == 978 ? "em-pe-" : vh == 782 ? "em-pe-curto-" : "em-pe-tablete-";
             p.shot(to + "menu");
-            for (int i = 0; i < 60 && p.g.screen == Game.Screen.MENU; i++) p.tap(150, i * vh / 60);
+            Check.plank(p, 0);
             must(p.g.screen == Game.Screen.SONGS, "Jogo Rápido é a primeira linha: " + p.g.screen);
             p.shot(to + "musicas");
             p.g.go(Game.Screen.OPTIONS); p.step(16);

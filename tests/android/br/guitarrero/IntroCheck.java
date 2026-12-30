@@ -117,7 +117,7 @@ final class IntroCheck {
         p = phone(vw, prefs, true, true);
         p.tap(vw - 60, 30);
         must(p.g.screen == Game.Screen.MENU && "1".equals(prefs.get("intro")), "pular na primeira tela");
-        p.tap(x + 60, 87 + 15); p.step(16); p.shot("intro-convite");
+        p.step(16); Check.plank(p, 0); p.step(16); p.shot("intro-convite");
         for (int i = 0; i < 12 && p.g.screen == Game.Screen.SONGS; i++) { p.g.key(Game.Key.UP); p.step(16); }
         p.g.lib.songs.subList(1, p.g.lib.songs.size()).clear(); p.step(16); p.shot("intro-convite-grande");      // como no APK, com uma música só
         p.tap(x + 173, 87 + 33 + 90);
@@ -128,7 +128,7 @@ final class IntroCheck {
         p.g.key(Game.Key.UP); p.step(16);                   // o controle aparece: a dica dele
         must(p.g.tips.showing().equals("controle") && prefs.get("tips").equals("controle"), "dica do controle: " + prefs.get("tips"));
         p.shot("intro-dica-controle");
-        p.tap(cx, 87 + Game.MAIN * p.g.optionsLine() + 15);
+        Check.plank(p, p.g.optionsLine());
         must(p.g.screen == Game.Screen.OPTIONS && p.g.tips.showing().isEmpty(), "uma dica por visita");
         Check.option(p, "rever");
         must(p.g.intro.page.equals("ola"), "ver de novo: " + p.g.screen);
@@ -154,7 +154,7 @@ final class IntroCheck {
         Check.Phone p = phone(800, prefs, true, true);
         must(p.g.screen == Game.Screen.MENU && "1".equals(prefs.get("intro")) && "1".equals(prefs.get("diff")), "quem já joga não é interrompido");
         p.join(); p.step(16);
-        p.tap(200, 87 + 33 + 15);
+        Check.plank(p, 1);
         must(p.g.screen == Game.Screen.ONLINE && p.g.tips.showing().equals("wifi"), "dica da Wi-Fi: " + p.g.screen + " " + p.g.tips.showing());
         p.step(16); p.shot("dica-wifi");
         must(p.g.tips.room(800, 430) > 0 && p.g.tips.room(800, 590) > 0 && p.g.tips.room(800, 572) > 0, "a dica não cobre a folha");
@@ -164,7 +164,7 @@ final class IntroCheck {
         // Tela curta: a dica vem na frente, e só ela responde
         prefs = new HashMap<>(); prefs.put("intro", "1");
         p = phone(640, prefs, true, true);
-        p.tap(200, 87 + Game.MAIN * p.g.optionsLine() + 15); p.step(16); p.shot("dica-tela-curta");
+        Check.plank(p, p.g.optionsLine()); p.step(16); p.shot("dica-tela-curta");
         must(p.g.tips.showing().equals("opcoes"), "dica das opções: " + p.g.screen);
         p.tap(100, 66); must(!"0".equals(prefs.get("bar")), "a folha de trás não responde");
         p.g.key(Game.Key.UP); p.step(16); p.g.key(Game.Key.OK); p.step(16);
@@ -176,7 +176,7 @@ final class IntroCheck {
             Check.Phone q = phone(800, prefs, true, true);
             q.web = true; q.join();
             if (mine) { Object[] s = song("Trio - Coco Novo.mp3"); q.g.bring((File) s[0], (String) s[1], null, null); q.until(() -> !q.g.studio.busy, 16, "converter"); }
-            q.tap(200, 87 + 33 + 15); q.step(16);
+            Check.plank(q, 1); q.step(16);
             q.tap(300, (360 - 290) / 2f + 124 + 23);         // Abrir sala na Wi-Fi
             q.until(() -> q.g.screen == Game.Screen.ROOM, 16, "abrir a sala");
             q.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); q.step(16);          // o que a página da ligação diz ao abrir

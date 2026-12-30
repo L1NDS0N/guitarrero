@@ -139,7 +139,7 @@ final class LiftCheck {
         prefs.put("best2/" + x.map() + "/1/4", "5000 4");
         String notes = StudioCheck.chart(dir), map = x.map();
         p.stems = 100;
-        p.g.changed(); p.step(16); p.tap(300, 87 + 33 + 15); p.step(16);
+        p.g.changed(); p.step(16); Check.plank(p, 1); p.step(16);
         p.shot("faixa-lista"); p.tap(550, 232); p.step(16); p.shot("faixa-cartao");
         must(p.g.redo.of != null, "abrir o cartão");
         p.tap(400, 30 + 162);                               // Atualizar música: sem pergunta, porque nada se perde

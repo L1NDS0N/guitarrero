@@ -205,7 +205,7 @@ final class CrowdCheck {
         Check.Phone p = new Check.Phone(640, new java.util.HashMap<>(), null, true);
         Check.server = null;
         p.step(16);
-        p.tap(300, 87 + 33 + 15); must(p.g.screen == Game.Screen.ONLINE, "tela das salas: " + p.g.screen);
+        Check.plank(p, 1); must(p.g.screen == Game.Screen.ONLINE, "tela das salas: " + p.g.screen);
         p.shot("plateia-codigo");
         p.typed = "FOG"; p.tap(320 + 60, 35 + 232 + 18); must(p.g.told().contains("quatro letras"), "código curto: " + p.g.told());
         p.typed = "fogo"; p.tap(320 + 60, 35 + 232 + 18); must(p.g.told().startsWith("Procurando"), "procurar: " + p.g.told());
@@ -229,7 +229,7 @@ final class CrowdCheck {
         Check.Phone a = new Check.Phone(800, new java.util.HashMap<>(), null, true), b = new Check.Phone(800, new java.util.HashMap<>(), null, true), c = new Check.Phone(800, new java.util.HashMap<>(), null, true);
         Check.Phone[] all = {a, b, c};
         String[] names = {"Zeca", "Maria", "Bia"};
-        for (int i = 0; i < 3; i++) { Check.Phone p = all[i]; p.join(); p.step(16); p.g.auto = i == 0; p.tap(300, 87 + 33 + 15); p.typed = names[i]; p.tap(400, 35 + 90); }
+        for (int i = 0; i < 3; i++) { Check.Phone p = all[i]; p.join(); p.step(16); p.g.auto = i == 0; Check.plank(p, 1); p.typed = names[i]; p.tap(400, 35 + 90); }
         a.tap(300, 35 + 146);
         a.until(() -> a.g.roomCode() != null, 16, "abrir a sala");
         int port = a.g.lanPort();

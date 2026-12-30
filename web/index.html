@@ -34,20 +34,30 @@
 <section id="treino" class="papel cartaz" data-in="treino" aria-label="Treino" hidden></section>
 <section id="aula" data-in="aula" aria-label="Lição" hidden></section>
 
-<main id="menu" data-in="menu musicas" hidden>
-  <h1 id="logo">Guitarrêro</h1>
+<main id="inicio" data-in="menu" hidden>
+  <nav id="itens" aria-label="Menu">
+    <button type="button" class="linha" id="abrir-musicas" data-foco data-dica="Todas as músicas, sem compromisso"><i data-rosto="guitarrista"></i><span>Jogo Rápido</span></button>
+    <button type="button" class="linha precisa-rede" id="abrir-dupla" aria-haspopup="dialog" data-dica="Dois aparelhos, a mesma fogueira" hidden><i data-rosto="cantora"></i><span>Co-op na Fogueira</span></button>
+    <button type="button" class="linha precisa-rede" id="abrir-duelo" aria-haspopup="dialog" data-dica="Um contra o outro, com feitiço" hidden><i data-rosto="baixista"></i><span>Duelo de Viola</span></button>
+    <button type="button" class="linha" id="abrir-estudio" aria-haspopup="dialog" data-dica="Ponha as suas e toque aqui mesmo"><i data-rosto="radio"></i><span>Minhas Músicas</span></button>
+    <button type="button" class="linha" id="abrir-ranking" aria-haspopup="dialog" data-dica="Quem tá rocheda em cada música"><i data-peca="coroa"></i><span>Ranking</span></button>
+    <button type="button" class="linha abrir-treino" data-dica="Hammer-on, slide, luas: um de cada vez"><i data-peca="cordel"></i><span>Treino</span></button>
+    <button type="button" class="linha abrir-opcoes" aria-haspopup="dialog" data-dica="Letra, acordes, cordas e som"><i class="engrenagem"></i><span>Opções</span></button>
+  </nav>
+  <h1 class="logo">Guitarrêro</h1>
+  <section id="continuar" class="papel" aria-labelledby="seguir-titulo">
+    <h2 id="seguir-titulo">Continuar</h2>
+    <i id="seguir-capa"></i>
+    <p id="seguir-qual"><b id="seguir-nome"></b><span id="seguir-estrelas"></span><small id="seguir-como"></small></p>
+    <button type="button" id="seguir" class="principal"><i class="toca"></i>Tocar</button>
+    <p id="dica" role="status"></p>
+  </section>
+  <div id="canto"><button type="button" id="abrir-torneio" class="precisa-rede" hidden><i data-peca="medalha"></i><b>Torneios</b><small>Da semana</small></button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden><i data-rosto="cantora"></i><b>Jogadores</b><small>Agora</small></button></div>
+</main>
+<main id="menu" data-in="musicas" hidden>
+  <h1 id="logo" class="logo">Guitarrêro</h1>
   <section class="quadro escolha">
-    <div id="itens" data-in="menu" hidden>
-      <button type="button" class="linha" id="abrir-musicas" data-foco data-dica="Todas as músicas, sem compromisso"><span>Jogo Rápido</span></button>
-      <button type="button" class="linha precisa-rede" id="abrir-dupla" aria-haspopup="dialog" data-dica="Dois aparelhos, a mesma fogueira" hidden><span>Co-op na Fogueira</span></button>
-      <button type="button" class="linha precisa-rede" id="abrir-duelo" aria-haspopup="dialog" data-dica="Um contra o outro, com feitiço" hidden><span>Duelo de Viola</span></button>
-      <button type="button" class="linha" id="abrir-estudio" aria-haspopup="dialog" data-dica="Ponha as suas e toque aqui mesmo"><span>Minhas Músicas</span></button>
-      <button type="button" class="linha" id="abrir-ranking" aria-haspopup="dialog" data-dica="Quem tá rocheda em cada música"><span>Ranking</span></button>
-      <button type="button" class="linha abrir-treino" data-dica="Hammer-on, slide, luas: um de cada vez"><span>Treino</span></button>
-      <button type="button" class="linha abrir-opcoes" aria-haspopup="dialog" data-dica="Letra, acordes, cordas e som"><span>Opções</span></button>
-    </div>
     <ul id="lista" data-in="musicas" aria-label="Músicas" hidden></ul>
-    <p id="dica" class="nota" data-in="menu" hidden></p>
     <div class="nota" data-in="musicas" hidden>
       <p id="resumo" aria-live="polite"></p>
       <div id="ajustes" role="group" aria-label="Partida">
@@ -59,11 +69,9 @@
   </section>
   <div class="quadro retrato"><img src="assets/turma.webp" width="620" height="806" alt="A turma toda em volta da fogueira: o cantor de violão, sanfona, zabumba, triângulo, baixo, a cantora, a vó, o menino, o Saci e o Lobisomem.">
     <button type="button" id="com-voz" hidden>Cantar</button><button type="button" id="com-mao" class="abrir-mao" data-in="musicas" hidden></button></div>
-  <footer data-in="menu" hidden><span class="tecla">Enter: entrar</span><span class="tecla">Setas: escolher</span><button type="button" id="abrir-rom" aria-haspopup="dialog">Baixar para PS1 e Android</button></footer>
   <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu" class="voltar"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
 
-<div id="canto" data-in="menu" hidden><button type="button" id="abrir-torneio" class="precisa-rede" hidden>Torneios</button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden>Jogadores</button></div>
 <button type="button" id="abrir-vida" data-in="menu" aria-haspopup="dialog" hidden></button>
 
 <button type="button" id="botao-pausa" data-in="jogo" aria-label="Pausar" hidden>II</button>

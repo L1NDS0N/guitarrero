@@ -106,6 +106,9 @@ O menu e o quintal são os do PS1, com os desenhos em alta: a turma é de mamule
 versão nova, baixa, confere e pede ao Android para instalar; em **Sobre** ficam a versão e os créditos.
 Os ajustes ficam em **Opções**, no menu ou na pausa, por assunto: Jogo, Tela, Som, Salas, Controle e Aparelho. Um toque no valor já muda; no nome, aparece o que ele faz.
 
+**Botões na tela:** com o celular deitado, em **Opções**, **Controle**, os botões ficam em **Fliperama** (o de fábrica), **Lado a lado** ou **Livre**, em que cada um vai para onde você arrastar.
+O lugar fica guardado no aparelho, para cada quantidade de notas, e "Voltar ao padrão" desfaz.
+
 **Direto nos pinos:** o jogo abre deitado. Quem liga "Tela em pé", em **Opções**, joga com o celular em pé e sem botões: a esteira enche a tela, e o dedo aperta o próprio pino. Deitado, a opção
 "Tocar nos pinos" leva a esteira de uma beira da tela à outra, com os pinos ao alcance dos polegares. Uma nota comprida se segura, e duas juntas pedem dois dedos. Os pontos são os mesmos, então os recordes se comparam.
 Na web é igual, com o celular em pé na mão.

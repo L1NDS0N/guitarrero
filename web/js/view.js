@@ -12,6 +12,7 @@ import { moonNote, drawMoons } from './moonview.js';
 import { moveNote, moveTail, drawMoves } from './moveview.js';
 import { words } from './rival.js';
 import * as kit from './kitview.js';
+import { drawPads } from './padview.js';
 
 const DEPTH = 3.2;
 let HY = 85, SY = 300, FAR = SY - HY;                       // horizonte, linha dos alvos e a distância entre os dois
@@ -23,6 +24,18 @@ const wide = () => shown.pins && !tall() && !shown.kit;     // na bateria, de ca
 const laneW = n => wide() ? (W + 2 * side()) / n : shown.kit && shown.pins && !tall() ? 100 : LANE_W[+tall()][n];
 /** Põe a esteira na tela de agora; a cada quadro, depois de fit (art.js). Medidas iguais às de Board.java. */
 export function place() { setWide(wide()); HY = tall() ? 118 : 85; SY = tall() ? H - 158 : 300; FAR = SY - HY; }
+// Os botões redondos, com o celular deitado e fora dos pinos: [x, y, raio] de cada pista (arrange.js), ou nenhum. A cada quadro, depois de place
+let spots = [];
+export const setPads = l => { spots = l.map(([x, y, r]) => [x - side(), y, r]); setWide(wide(), spots.length > 0); };
+export const buttons = () => spots.length > 0;
+/** As peças do painel sobem, menores: a esteira larga ou os botões tomam os cantos de baixo. */
+export const raised = () => pins() || buttons();
+/** A largura da tela, na medida da esteira: é nela que arrange.js põe os botões. */
+export const spread = () => W + 2 * side();
+/** O que a esteira da outra pessoa não pode cobrir: os botões, com a corda em volta, ou a botija e a balança. */
+export const taken = () => (buttons() ? spots.map(([x, y, r]) => [x + side(), y, r * 1.12]) : [[30, 310, 58], [spread() - 64, 310, 68]]);
+/** Onde o dedo aperta a pista l: no botão ou no pino. */
+export const spot = (l, n) => spots[l] ?? [laneX(l, n), SY, 0];
 // O que a pessoa liga e desliga na tela Opções
 export const shown = { bar: true, chords: true, tint: true, strings: true, pins: false, kit: false, still: false };       // still: menos movimento ou aparelho fraco, sem faísca nem fumaça
 let chords = [];
@@ -75,7 +88,17 @@ export const laneX = (l, n) => W / 2 + (l - (n - 1) / 2) * laneW(n);
 
 /** Toque -> pista. Nos pinos, a que está debaixo do dedo, que se abre para baixo junto com o desenho; longe dos alvos, nenhuma. */
 const NEAR = 1.6;
+/** O botão redondo debaixo do dedo, ou o mais perto dele; slack: até quantos raios. */
+export function padAt(x, y, slack = 1.9) {
+  let near = null, best = slack;
+  spots.forEach(([a, b, r], l) => { const d = Math.hypot(x - a, y - b) / r; if (d < best) { best = d; near = l; } });
+  return near;
+}
 export function laneAt(x, y, n) {
+  if (buttons()) {                                          // em cima do botão, ele; na esteira, a pista, como sempre foi na web; perto de um botão, ele também
+    const l = Math.floor((x - W / 2 - dx) / laneW(n) + n / 2);
+    return padAt(x, y, 1.03) ?? (y > 150 && l >= 0 && l < n ? l : padAt(x, y));
+  }
   if (!pins()) { const l = Math.floor((x - W / 2 - dx) / laneW(n) + n / 2); return y > 150 && l >= -1 && l <= n ? Math.min(n - 1, Math.max(0, l)) : null; }
   const z = Math.max(1, FAR / (y + 30 - HY)), l = (x - W / 2 - dx) * z / laneW(n) + n / 2;      // no pino e embaixo dele, a pista é reta
   return y + 30 <= HY || z > NEAR || l < -0.6 || l > n + 0.6 ? null : Math.max(0, Math.min(n - 1, Math.floor(l)));
@@ -87,6 +110,7 @@ export function pieceAt(x, y) {
 }
 /** O toque que solta o Star Power: na garrafa. Nos pinos, no cenário, lá no alto, ou na plaquinha perto do polegar; entre ele e os pinos, nada, para um dedo adiantado não o gastar. */
 export function starAt(x, y, p) {
+  if (buttons()) return y > 50 && laneAt(x, y, p.lanes) === null;      // como no aplicativo: fora dos botões
   if (!pins()) return x > Math.max(555, W + side() - 140) && y > 66 && y < 215;
   return y < HY + FAR / 2.4 || tall() && ready(p) && Math.abs(x - W + DALE_X) < 42 && Math.abs(y - H + DALE_Y) < 34;
 }
@@ -373,15 +397,19 @@ export function text(c, s, x, y, size, color, align = 'left', font = 'Germania O
 /** stage: duo, os dois músicos da sala (duo.js); fall, quanto as peças já desceram; open, quanto a cortina já abriu; words, se já há letra, acordes e recados. */
 export function drawHud(c, p, now, len, keys, mate, stage) {
   props.step(now, p, stage.calm);
-  drawStage(c, p, now, len, mate, shown.bar, stage, shown.still, pins());
+  drawStage(c, p, now, len, mate, shown.bar, stage, shown.still, raised());
   if (stage.duo && stage.fall > 0 && !tall()) drawNames(c, stage.duo, duet.tags(), stage.fall);
   if (stage.words) drawTail(c, p, now, keys, mate);
 }
 
+/** Os botões redondos, por cima de tudo, até da cortina. */
+export const drawControls = (c, p, now) => { if (buttons() && !p.kit) drawPads(c, p, now, spots, moons?.notes === p.notes ? moons : null, shown.still, (x, y, r, dir, s, far) => { const [vx, vy] = toward(dir, s); point(c, x + vx * far, y + vy * far, r, dir, s, now, { blue: p.spOn, still: true }); }); };
+
 function drawTail(c, p, now, keys, mate) {
+  drawControls(c, p, now);
   if (p.kit) kit.drawNames(c, p, now, laneW(kit.COLS), keys, text, SY);
   else if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes) + dx, SY + 24, 15, '#ffe6b0', 'center', p.late ? 'Sancreek' : undefined));      // U e V, em Libras, são iguais na outra letra
-  const [m, few, x, room] = words(W / 2 + side() + dx, wide() && mate && !mate.crowd ? 160 : dx ? 68 : -1e9, W + 2 * side() - 145);      // de lado, sem encostar no medalhão do multiplicador
+  const [m, few, x, room] = words(W / 2 + side() + dx, (wide() || buttons() && !mate?.rival?.spot) && mate && !mate.crowd ? 160 : dx ? buttons() ? 62 : 68 : -1e9, W + 2 * side() - (buttons() ? 118 : 145));      // de lado, sem encostar no medalhão do multiplicador
   const up = tall(), five = hasChords();
   if (lyrics.length) drawLyrics(c, now, five && !up ? x - side() : W / 2 + dx, up ? 320 : five ? room : 400);
   if (five) medals(c, chords, now, up ? W / 2 - 26 : lyrics.length ? m - side() : W / 2 + dx, 47, few && !up && lyrics.length > 0);

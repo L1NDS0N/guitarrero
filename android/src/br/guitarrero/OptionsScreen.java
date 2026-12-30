@@ -14,7 +14,7 @@ final class OptionsScreen {
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "cry", "buzz", "hum", "silent", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
-        {"Controle", "pads", "moves", "shake", "lean", "hand", "skins"},
+        {"Controle", "botoes", "pads", "moves", "shake", "lean", "hand", "skins"},
         {"Aparelho", "graficos", "place", "cam", "cloud", "space", "rever", "bells"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
@@ -22,6 +22,7 @@ final class OptionsScreen {
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
         {"pedals", "Pedaleira", "Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem."},
         {"skins", "Meus botões", "Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando."},
+        {"botoes", "Botões na tela", "Fliperama, lado a lado ou livre, com cada botão onde você quiser. Com a tela deitada."},
         {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
         {"lean", "Inclinar ondula a nota", "O quanto o celular inclina até a nota longa ondular. Solta: um tantinho já basta. Firme: bastante."},
@@ -63,6 +64,7 @@ final class OptionsScreen {
             case "tuner": o.go = () -> g.tuner.open(Game.Screen.OPTIONS); break;
             case "pedals": o.go = g.rack::open; break;
             case "skins": o.go = g.skins::open; break;
+            case "botoes": o.on = true; o.now = Arrange.NAMES[g.board.kind]; o.go = g.arrange::open; if (g.onPins()) o.help = Arrange.HIDDEN; break;
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
             case "lean": o.flips = o.on = true; o.now = Game.SLACK[g.tilt.lithe]; o.verb = "Trocar"; o.go = g::ease; break;
@@ -82,6 +84,7 @@ final class OptionsScreen {
         switch (k) {
             case "rival": case "vroom": case "take": case "memes": case "memeOut": return g.rooms();
             case "moves": return g.stickInUse();
+            case "botoes": return !g.upright();             // em pé se toca nos próprios pinos
             case "lean": return g.tilt.sense != Tilt.OFF;
             case "rever": case "space": case "bells": case "pedals": case "skins": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;

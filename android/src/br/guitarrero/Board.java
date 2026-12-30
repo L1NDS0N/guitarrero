@@ -40,6 +40,8 @@ final class Board {
     volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
     String[] letters;                                       // em Libras, a letra de cada pista
     float[][] pads = {};                                    // x, y, raio, um por pista
+    int kind;                                               // arranjo dos botões (Arrange), e onde a pessoa os pôs
+    String spots = "";
 
     // O que a pessoa liga e desliga na tela Opções
     boolean showBar = true, showChords = true, tint = true, strings = true;
@@ -63,23 +65,16 @@ final class Board {
     void say(String s, long t) { msg = s; msgAt = t; msgLines = null; }
     String saying() { return msg; }
 
-    /** 1+1, 2+2, 3+2 e 3+3 botões, num arco que acompanha o polegar. */
     void size(float vw, float vh, int lanes) {
         this.vw = hud.vw = vw; H = hud.H = vh; cx = vw / 2; drums = false;
         boolean tall = vh > vw;
         wide = hud.wide = pins && !tall;
         HY = tall ? TALL_HY : 85; SY = tall ? vh - LOW : 300; FAR = SY - HY;
-        float[][][] arc = {{{70, 262, 56}}, {{46, 226, 41}, {112, 290, 41}}, {{36, 216, 34}, {94, 250, 34}, {128, 311, 34}}};
-        int left = (lanes + 1) / 2;
         pads = new float[lanes][];
         if (pins) { for (int l = 0; l < lanes; l++) pads[l] = new float[] {laneX(l, lanes), SY, Math.min(BIG, lane(lanes)) / 2}; return; }
+        pads = Arrange.pads(kind, spots, lanes, vw, vh, lane(lanes) * lanes / 2 + RAIL_W);
         round = new double[lanes][];
-        for (int l = 0; l < lanes; l++) {
-            boolean r = l >= left;
-            float[] p = arc[(r ? lanes - left : left) - 1][r ? lanes - 1 - l : l];
-            pads[l] = new float[] {r ? vw - p[0] : p[0], p[1], p[2]};
-            round[l] = new double[] {pads[l][0], p[1], p[2] * 1.12};
-        }
+        for (int l = 0; l < lanes; l++) round[l] = new double[] {pads[l][0], pads[l][1], pads[l][2] * 1.12};
     }
     /** Os botões da esteira de bateria, no lugar dos de size. */
     void drums() {
@@ -478,8 +473,9 @@ final class Board {
             if (mine && !two) hoop(e[0], e[1], e[2] * (1.04f + 0.6f * k), 1, 1.2f, to, 1); else if (two) hoop(e[0], e[1], e[2] * 1.04f, 1, 1.2f, to, 1);
             return;
         }
-        for (int pass = 0; pass < 2; pass++) for (int i = 0; i <= 24; i++) {      // engorda no caminho: sai fina de baixo do dedo e chega larga
-            float k = i / 24f, r = (2.5f + 5.5f * k) + (pass == 0 ? 3 : 0);
+        int dots = Math.max(24, (int) Math.hypot(e[0] - b[0], e[1] - b[1]) / 3);
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i <= dots; i++) {      // engorda no caminho: sai fina de baixo do dedo e chega larga
+            float k = i / (float) dots, r = (2.5f + 5.5f * k) + (pass == 0 ? 3 : 0);
             a.circle(b[0] + (e[0] - b[0]) * k, b[1] + (e[1] - b[1]) * k, r, pass == 0 ? 0xff10080a : 0xff000000 | mix(from, to, k));
         }
         for (int j = 0; j < 3; j++) {

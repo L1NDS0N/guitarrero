@@ -151,7 +151,7 @@ final class DrillScreen {
             if (!en.isEmpty()) a.text(en, bx + 9, by + 33, 12.5f, 0xff14376e, -1, false, false);
             for (int j = 0; j < Math.min(3, t.size()); j++) a.text(t.get(j), bx + 9, by + (en.isEmpty() ? 34 : 49) + j * 14, 12.5f, Art.INK, -1, false, false);
         }
-        g.button(T.optString(pause ? "song" : "close"), up ? vw / 2 - 90 : x + in - (pause ? 150 : 96), up ? y + h - 56 : y + 12, up ? 180 : pause ? 150 : 96, up ? 42 : 36, true, false, this::back);
+        g.button(T.optString(pause ? "song" : "close"), up ? vw / 2 - 90 : x + in - (pause ? 150 : 96), up ? y + h - 56 : y + 12, up ? 180 : pause ? 150 : 96, up ? 42 : 36, true, true, this::back);
     }
     private void card(float vw) {
         boolean up = g.upright();

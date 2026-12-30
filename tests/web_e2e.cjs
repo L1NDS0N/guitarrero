@@ -2374,7 +2374,18 @@ const cases = {
     const seed = (p, names) => p.evaluate(async ([chart, sound, names]) => {
       const s = await import('/js/studio.js');
       for (const [title, artist] of names) await s.receive({ file: `${title}.mp3|1`, ms: 14000, title, artist }, new Blob([new Uint8Array(sound)]), { ...chart, notes: chart.notes.map(l => l.filter(n => n[0] < 8000)) }, 0);
+      // Ciranda está no baixo; Alvorada tem baixo também; o de Dança não tem nota nenhuma no Difícil
+      const db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); }), all = await s.list(), of = n => all.find(x => x.title.startsWith(n)), files = {};
+      for (const n of ['Ciranda', 'Alvorada', 'Dança']) files[n] = await s.open(of(n).id);
+      const t = db.transaction(['songs', 'files'], 'readwrite'), end = new Promise(r => { t.oncomplete = r; });
+      for (const [n, now, other] of [['Ciranda', 'baixo', 'guitarra'], ['Alvorada', 'guitarra', 'baixo'], ['Dança', 'guitarra', 'baixo']]) {
+        const { chart: c } = files[n];
+        t.objectStore('songs').put({ ...of(n), part: now, parts: ['guitarra', 'baixo'] });
+        t.objectStore('files').put({ ...files[n], parts: { [other]: { chart: n === 'Dança' ? { ...c, notes: c.notes.map((l, d) => (d === 2 ? [] : l)) } : c } } }, of(n).id);
+      }
+      await end; db.close();
     }, [chart, sound, names]);
+    const parts = p => p.evaluate(async () => Object.fromEntries((await (await import('/js/studio.js')).list()).map(s => [s.title.split(' ')[0], s.part ?? 'guitarra'])));
     const p = await open('?auto', { ...phone, kept: { ...SEEN, diff: 2, lanes: 4, speed: 1, calm: true, graficos: 3 } }), told = () => p.textContent('#campanha h3'), rows = p.locator('#campanha .musicas button');
     const data = () => p.evaluate(() => JSON.parse(localStorage.guitarrero).campanha), over = () => p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 60000 });
     await shot(p, 'campanha-menu');
@@ -2404,7 +2415,10 @@ const cases = {
     // A próxima começa sem passar pelo menu, com os mesmos ajustes
     await next.tap(); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
     assert.deepStrictEqual(await p.evaluate(() => [guitarrero.play.diff, guitarrero.play.lanes, JSON.parse(localStorage.guitarrero).speed]), [2, 4, 1]);
-    await over(); await p.locator('#fim-solo .sair').tap();
+    assert.strictEqual((await parts(p)).Alvorada, 'baixo', 'o instrumento segue para a próxima');
+    await over(); await next.tap(); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    assert.strictEqual((await parts(p)).Dança, 'guitarra', 'sem notas no Difícil, fica o instrumento dela');
+    await p.tap('#botao-pausa'); await p.locator('[data-in=pausa] .sair').tap();
     assert.strictEqual(await told(), '2 de 4 vencidas'); await shot(p, 'campanha-meio');
     // Tirar da lista e pôr de novo não apaga o que foi vencido
     await p.getByRole('button', { name: 'Mudar as músicas' }).tap(); await rows.filter({ hasText: 'Ciranda' }).tap();

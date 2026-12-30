@@ -902,8 +902,8 @@ final class Game implements Rules.Events {
     private void playNext() {
         final String id = ahead.id, part = song.playing();
         final Studio.Item x = lib.mine(ahead) ? studio.find(id) : null;
-        if (!singing && x != null && !part.equals(x.part) && x.has(part) && !redo.on(x)) change(() -> studio.use(x, part));
-        else if (!singing && x == null && ahead.parts.containsKey(part)) turn(ahead, part);
+        if (!singing && x != null && !part.equals(x.part) && x.has(part) && x.others.get(part).notes[diff] > 0 && !redo.on(x)) change(() -> studio.use(x, part));      // vazio nesta dificuldade: fica o instrumento dela
+        else if (!singing && x == null && ahead.parts.containsKey(part) && ahead.parts.get(part)[diff] > 0) turn(ahead, part);
         screen = Screen.MENU;                               // no resultado, a lista não se refaz
         if (stale) reload();
         song = song(id);

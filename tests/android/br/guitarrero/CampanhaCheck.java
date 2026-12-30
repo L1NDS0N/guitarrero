@@ -107,6 +107,16 @@ final class CampanhaCheck {
         p.g.song = l.get(l.size() - 1); p.g.begin(); play(p); must(has(p, "Escolher outra") && has(p, "Tocar de novo"), "fim da partida solta"); tidy(p, "solta" + size); p.shot("proxima" + size);
         press(p, "Tocar a próxima"); p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "a próxima da lista"); must(p.g.song == l.get(0), "deu a volta: " + p.g.song.title);
         must(was.equals(prefs.get("campanha")), "partida solta mexeu na campanha");
+        // O instrumento segue para a próxima, se ela tem notas dele nesta dificuldade; senão, fica o dela
+        p.g.pause(); p.step(16); press(p, "Sair");
+        for (int full = 0; full < 2; full++) {
+            Studio.Item x = p.g.studio.find(l.get(l.indexOf(p.g.song(id[0])) + 1).id), y = new Studio.Item();
+            y.id = x.id; y.chart = x.chart; y.part = "baixo"; y.notes = new int[] {9, 9, full * 9, 9};
+            x.others.put("baixo", y);
+            p.g.song = p.g.song(id[0]); p.g.song.part = "baixo"; p.g.begin(); play(p); press(p, "Tocar a próxima");
+            p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "a próxima, com o baixo"); must(p.g.song.id.equals(x.id) && x.part.equals(full > 0 ? "baixo" : "guitarra"), "instrumento da próxima: " + x.part);
+            p.g.pause(); p.step(16); press(p, "Sair"); l = p.g.lib.songs;
+        }
         // O que veio da conta soma; a história não é música
         p.g.campanha.join(new JSONObject().put(id[3], 5).put("meu-doutro", 2).put("causo", 3)); must(data(prefs).getJSONObject("won").getInt(id[3]) == 5 && data(prefs).getJSONObject("won").has("meu-doutro") && !data(prefs).getJSONObject("won").has("causo"), "da conta: " + data(prefs));
         System.out.println("  ok   campanha" + size + ": quatro músicas da pessoa, na ordem dela; vencer abre a próxima, e mudar a lista não apaga nada");

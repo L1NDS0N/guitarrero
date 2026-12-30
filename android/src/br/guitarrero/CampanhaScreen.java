@@ -57,16 +57,17 @@ final class CampanhaScreen {
         if (!picking && aim && data.at(l) == l.size()) sel = l.get(0);
         boolean up = g.upright();
         float top = up ? -g.lift() + 9 : 9, end = up ? 360 + g.lift() - 9 : 351, w = up ? Math.min(vw - 20, 520) : Math.min(vw - 20, 770), x = (vw - w) / 2;
-        float px = x, py = top + (up ? 99 : 51), pw = up ? w : 236, ph = up ? picking ? 176 : 214 : end - py, lx = up ? x : x + 250, ly = up ? py + ph + 9 : py, lw = up ? w : w - 250;
+        float th = up ? 44 : 42;                             // em pé a folha é menor: o alvo do dedo precisa de mais
+        float py = top + (up ? 2 * th + 15 : 51), pw = up ? w : 236, px = x + w - pw, ph = up ? picking ? 176 : 216 : end - py, lx = x, ly = up ? py + ph + 9 : py, lw = up ? w : w - 250;
         view = end - ly;
         a.rect(0, up ? -g.lift() : 0, vw, up ? 360 + 2 * g.lift() : 360, 0x8005040c);
         rows(all, l, lx, ly, lw);
         // em cima
-        g.button("Voltar", x, top, 74, 42, false, false, this::back);
+        g.button("Voltar", x, top, 74, th, false, false, this::back);
         a.text("Campanha", x + 88, top + 21, 27, GOLD, -1, true, true);
         String other = picking ? "Pôr música" : "Mudar as músicas";
         float ow = up ? w : picking ? 100 : 144;
-        g.button(other, up ? x : x + w - ow, up ? top + 49 : top, ow, 42, false, false, picking ? (Runnable) g::openStudio : () -> { picking = true; scroll = 0; g.focus = -1; });
+        g.button(other, up ? x : x + w - ow, up ? top + th + 7 : top, ow, th, false, false, picking ? (Runnable) g::openStudio : () -> { picking = true; scroll = 0; g.focus = -1; });
         // o papel
         a.paper(px, py, pw, ph);
         float ix = px + 16, iw = pw - 32, y = py + 28;
@@ -84,9 +85,8 @@ final class CampanhaScreen {
             y = title(data.far(l), ix, y, iw);
             List<String> name = Intro.lines(a, now.title, 18, iw);
             for (int i = 0; i < Math.min(2, name.size()); i++) { a.text(a.fit(i == 1 && name.size() > 2 ? name.get(1) + "..." : name.get(i), 18, iw), ix, y, 18, Art.INK, -1, false, false); y += 21; }
-            int cols = up ? 4 : 2;
-            float cw = (iw - 5 * (cols - 1)) / cols, dy = up ? py + ph - 114 : py + ph - 164;
-            for (int d = 0; d < 4; d++) { final int k = d; g.button(g.lib.difficulties[d], ix + d % cols * (cw + 5), dy + d / cols * 47, cw, 42, d == g.hard(), false, () -> g.level(k)); }
+            float cw = iw / 4, dy = py + ph - 72 - th;
+            for (int d = 0; d < 4; d++) { final int k = d; g.button(g.lib.difficulties[d], ix + d * cw, dy, cw, th, d == g.hard(), false, () -> g.level(k)); }
             g.button("Tocar", ix, py + ph - 66, iw, 50, true, true, () -> g.tour(now));
         }
         if (aim) { aim = false; if (g.padInUse()) g.focus = g.places().size() - 1; }

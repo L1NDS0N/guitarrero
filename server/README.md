@@ -220,7 +220,7 @@ Recusas: `{err}` com `chave`, `codigo`, `revisao`, `aparelhos`, `calma`, `cheio`
 |---|---|---|
 | `set` | ajustes, nome e rosto, com a hora da mudança | o mais recente, campo a campo |
 | `best` | `música/dificuldade/cordas` -> pontos, estrelas, % | maior placar e mais estrelas |
-| `fav`, `car`, `seen`, `got` | favoritos, carreira, dicas vistas, conquistas (`fav` ainda sem uso; em `car`, a campanha: `meu-...` -> estrelas) | mais recente; maior; união; primeira vez |
+| `fav`, `car`, `seen`, `got` | favoritos, carreira, dicas vistas, conquistas (`fav` ainda sem uso; em `car`, a campanha: `meu-...` -> estrelas, umas 60 músicas; dali em diante, as mais novas ficam só no aparelho) | mais recente; maior; união; primeira vez |
 | `sum` | contadores: `{nome: {aparelho: [números]}}`; `d/20261226` por dia, `s/musica` por música (ainda sem uso) | maior por aparelho; o total é a soma, e nada conta duas vezes |
 
 Cada seção tem um teto próprio, e o pacote inteiro cabe em 32 KB. Se encher, saem os dias mais velhos e os recordes menores das músicas da pessoa.

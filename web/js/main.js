@@ -638,8 +638,10 @@ function drawNext(won) {
 async function playNext() {
   const s = nextSong(), part = studio.partOf(tune);
   if (!s || loading) return;
-  if (!singing && studio.partOf(s) !== part && studio.mapsOf(s).includes(part)) {
-    if (!s.own) setPart(s, part); else if (!redo.on(s.id)) try { band.done(s.id, await studio.usePart(s.id, part)); } catch (e) { console.warn('instrumento:', e.message); }
+  const had = studio.partOf(s), turn = async k => { if (!s.own) setPart(s, k); else try { band.done(s.id, await studio.usePart(s.id, k)); } catch (e) { console.warn('instrumento:', e.message); } };
+  if (!singing && had !== part && studio.mapsOf(s).includes(part) && !redo.on(s.id)) {
+    await turn(part);
+    if (!s.notes[opt.diff]) await turn(had);               // vazio nesta dificuldade: fica o instrumento dela
   }
   if (screen !== 'fim') return;                            // saiu enquanto o instrumento trocava
   sel = s; store();

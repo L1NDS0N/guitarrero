@@ -20,13 +20,13 @@ interface Sound extends Gesto.Out {
     /** O volume da música do menu, de 0, desligada, a 3; ela toca junto com a noite. */
     void theme(int level);
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
-    default void pedals(java.util.List<org.json.JSONArray> chains) { }      // os pedais ligados (Pedal), para a faixa do instrumento
+    default void pedals(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp) { }      // os pedais ligados e o amplificador (Pedal), para a faixa do instrumento
     default void sway(boolean held, double bend) { }                        // a nota longa na mão e o balanço
     default boolean gesturing() { return false; }                           // há faixa separada para o gesto mexer (Gesto)
     @Override default void gesture(int kind, double len) { }
     @Override default void turn(double part, boolean won) { }
     @Override default void cut() { }
-    default void hear(java.util.List<org.json.JSONArray> chains, String part) { }        // prévia da pedaleira, em repetição; null cala
+    default void hear(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp, String part) { }        // prévia da pedaleira, em repetição; null cala
     default void lean(double bend) { }                                      // o balanço da prévia; ela se cala sozinha se isto parar de chegar
     void wide(boolean on);                                                  // a música se abre no modo azul, e o instrumento sobe mais
 }

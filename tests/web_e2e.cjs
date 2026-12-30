@@ -727,7 +727,7 @@ const cases = {
       const g = guitarrero, done = new Set(), up = [0, 0, 0, 0], real = g.play.star.bind(g.play), trick = g.play.trick.bind(g.play);
       window.stars = 0; window.filled = []; g.play.star = () => { stars++; return real(); };
       g.play.trick = n => { const was = g.play.sp; trick(n); filled.push(g.play.sp - was); };
-      setInterval(() => {
+      setInterval(() => {                                  // solta por um quadro inteiro: numa máquina cheia o jogo não veria 20 ms, e a nota repetida na mesma pista ficaria sem aperto
         const now = g.now(), m = g.moves, w = m.next, t = w ? now - w.n.ms : -1;
         for (const n of g.play.notes) if (!done.has(n) && n.ms <= now) { done.add(n); for (let l = 0; l < 4; l++) if (n.mask >> l & 1) { const b = pad.keys[[6, 4, 5, 7][l]]; up[l] = n.ms + n.sus + 60; b.due = true; b.off = false; } }
         up.forEach((end, l) => { if (end && now >= end + 20) { up[l] = 0; pad.keys[[6, 4, 5, 7][l]].off = true; } });
@@ -2972,23 +2972,23 @@ const cases = {
       const Enc = window.AudioEncoder; window.AudioEncoder = undefined;
       const own = await L.keep(stem, stem), low = stem.map(v => v * 0.6); window.AudioEncoder = Enc;
       let turn = 0;
-      async function render(ids, broken) {
+      async function render(ids, broken, box = null) {
         let made;
         window.AudioContext = class extends OfflineAudioContext { constructor() { super(2, 44100 * 5, 44100); made = this; if (broken) this.audioWorklet.addModule = () => Promise.reject(new Error('sem AudioWorklet')); } get state() { return 'running'; } };
         const snd = await import(`/js/sound.js?p${++turn}`);
         await snd.wake(); await snd.pedalsLoaded(); window.AudioContext = Real;
-        snd.setPedals(ids.map(id => T.pedais.find(x => x.id === id).chain));
+        snd.setPedals(ids.map(id => T.pedais.find(x => x.id === id).chain), box);
         await snd.loadFile(wav(low), 0, own);
         snd.start(0);
         const later = (t, f) => made.suspend(t).then(() => { f(); setTimeout(() => OfflineAudioContext.prototype.resume.call(made), 150); });       // o recado chega ao pedal antes de o som seguir
         later(1.5, () => snd.sway(true, 0.6)); later(3, () => snd.sway(false, 0));
         return (await made.startRendering()).getChannelData(0);
       }
-      const plain = await render([]), wet = await render(['trovoada', 'grota']), broken = await render(['trovoada'], true);
+      const plain = await render([]), wet = await render(['trovoada', 'grota']), broken = await render(['trovoada'], true), P = await import('/js/pedal.js'), loud = await render([], false, P.amp(T, 'radiola', [5, 5, 5]));
       const far = (y, a, b) => { let s = 0; for (let i = Math.round(a * 44100); i < b * 44100; i++) s += (y[i] - plain[i]) ** 2; return Math.sqrt(s / ((b - a) * 44100)); };
-      return { before: far(wet, 0.2, 1.45), held: far(wet, 1.7, 2.95), after: far(wet, 3.4, 4.8), broken: far(broken, 0.2, 4.8) };
+      return { amp: far(loud, 0.2, 1.45), rest: far(loud, 3.4, 4.8), before: far(wet, 0.2, 1.45), held: far(wet, 1.7, 2.95), after: far(wet, 3.4, 4.8), broken: far(broken, 0.2, 4.8) };
     });
-    assert(got.before < 1e-4 && got.after < 1e-3 && got.held > 0.02 && got.broken < 1e-6, `som: ${JSON.stringify(got)}`);
+    assert(got.before < 1e-4 && got.after < 1e-3 && got.held > 0.02 && got.broken < 1e-6 && got.amp > 0.02 && got.rest > 0.02, `som: ${JSON.stringify(got)}`);
     // a tela
     const kept = () => p.evaluate(() => (JSON.parse(localStorage.guitarrero).rig ?? []).map(o => o.join(':')).join(' ')), hears = () => p.evaluate(() => guitarrero.rack.demo);
     await p.evaluate(() => guitarrero.vida.prize.got.push('estreia', 'trinta', 'hora', 'cinco'));
@@ -3004,10 +3004,19 @@ const cases = {
     await p.locator('[aria-label="Mais tarde na fila"]').tap(); assert.strictEqual(await kept(), 'brasa:1 wah:1 grota:1');
     await p.tap('#ped-pisar'); assert.strictEqual(await kept(), 'brasa:1 wah:0 grota:1'); assert.strictEqual(await hears(), 2);
     await p.tap('#ped-limpo'); assert.strictEqual(await hears(), 0); await p.tap('#ped-limpo');
-    for (const [w, h] of [[640, 360], [800, 360], [390, 844], [360, 640], [1024, 768]]) for (const tab of ['pedais', 'prontas']) {
+    // o amplificador (#206): ligar, girar, ouvir um que ainda falta
+    const box = () => p.evaluate(() => JSON.stringify(JSON.parse(localStorage.guitarrero).amps ?? null)), sounds = () => p.evaluate(() => guitarrero.rack.demoAmp);
+    await p.tap('[data-ped=amp]'); assert.strictEqual(await sounds(), ''); await p.tap('#amp-ligar'); assert.strictEqual(await sounds(), 'radio');
+    await p.tap('[aria-label="Mais agudo"]'); await p.tap('[aria-label="Mais agudo"]'); await p.tap('[aria-label="Menos grave"]'); assert.strictEqual(await box(), '{"guitarra":{"on":"radio","set":{"radio":[4,5,7]}}}');
+    await p.focus('[data-botao="2"] button:last-of-type'); for (let i = 0; i < 3; i++) await p.keyboard.press('Enter');        // no 10 o + se desliga, e o foco passa para o −
+    assert.deepStrictEqual(await p.evaluate(() => [document.querySelector('[data-botao="2"] output').textContent, document.activeElement.getAttribute('aria-label')]), ['10', 'Menos agudo']); for (let i = 0; i < 3; i++) await p.keyboard.press('Enter');
+    await p.tap('[data-amp=paredao]'); assert.strictEqual(await p.locator('#amp-ligar, .giros').count(), 0, 'o que falta não se usa'); assert(/Vem com a conquista/.test(await p.textContent('.amplificador .ficha')));
+    await p.tap('#amp-ouvir'); assert.strictEqual(await sounds(), 'paredao'); await shot(p, 'amplificador-falta'); await p.tap('[data-amp=radio]'); await p.tap('#amp-ligar'); assert.strictEqual(await box(), '{"guitarra":{"on":"","set":{"radio":[4,5,7]}}}', 'tirar não esquece os botões'); await p.tap('#amp-ligar');
+    for (const [w, h] of [[640, 360], [800, 360], [390, 844], [360, 640], [1024, 768]]) for (const tab of ['pedais', 'prontas', 'amp']) {
       await p.setViewportSize({ width: w, height: h }); await p.tap(`[data-ped=${tab}]`); await p.waitForTimeout(80);
       const bad = await p.evaluate(() => { const box = document.querySelector('#pedaleira'), out = [], b = box.getBoundingClientRect(); if (box.scrollWidth > box.clientWidth + 1) out.push(`folha ${box.scrollWidth} em ${box.clientWidth}`); if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1) out.push('folha fora da tela'); for (const e of box.querySelectorAll('button, .balanco')) { const r = e.getBoundingClientRect(); if (r.left < b.left || r.right > b.right || r.width < 34 || r.height < 34) out.push(`${e.textContent} ${r.width.toFixed(0)}x${r.height.toFixed(0)}`); } return out; });
       assert.deepStrictEqual(bad, [], `${w}x${h} ${tab}`);
+      if (tab === 'amp' && h === 360) assert.deepStrictEqual(await p.evaluate(() => { const r = document.querySelector('.estante-pedais').getBoundingClientRect(), row = [...document.querySelectorAll('.tablado > .opcoes button')].map(b => b.getBoundingClientRect().top); return [[...document.querySelectorAll('.giros button')].filter(b => b.getBoundingClientRect().bottom > r.bottom + 1).length, [...document.querySelectorAll('.amplificador .opcoes button, .tablado > .opcoes button')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent), new Set(row.map(Math.round)).size]; }), [0, [], 1], `${w}: botões do amplificador cortados`);
       if (h !== 640) await shot(p, `pedaleira-${tab}-${w}`);
     }
     // cada instrumento com a sua montagem (#205): começa da guitarra, e mexer numa não mexe na outra
@@ -3021,6 +3030,43 @@ const cases = {
     await p.reload(); await p.waitForFunction(() => window.guitarrero?.rack);
     assert.strictEqual(await kept(), 'brasa:1 wah:0 grota:1');
     return [p, `soa só com a nota longa na mão (${got.held.toFixed(3)} de diferença; fora dela, ${got.after.toFixed(5)}); sem AudioWorklet toca como sempre; tela em cinco tamanhos`];
+  },
+  async 'adesivos'() {                                       // #206: cola com o dedo, gira com dois, descola e volta; o pedal pintado aparece na pedaleira e continua lá depois de recarregar
+    const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true }), kept = () => p.evaluate(() => JSON.parse(localStorage.oficina ?? '{}').cola ?? {});
+    const enter = async () => { await p.waitForFunction(() => window.guitarrero?.rack?.decor); await p.tap('#itens .abrir-opcoes'); await p.tap('#assunto-som'); await p.tap('#abrir-pedaleira'); await p.waitForSelector('#pedaleira[open]'); };
+    await enter(); assert(!p.urls.some(u => u.includes('oficina/')), 'quem não enfeita não baixa nada da Oficina');
+    await p.evaluate(() => { guitarrero.botoes.join(['a.lacrau', 'a.zebu', 'a.aranha', 'e.vhs', 's.tatu']); const o = guitarrero.botoes.state; o.tem.find(t => t[0] === 'a.zebu')[1] = 2; });
+    await p.tap('#ped-enfeitar'); await p.waitForSelector('#enfeite[open]'); await shot(p, 'adesivos-fabrica');
+    await p.evaluate(() => document.querySelector('[data-cola="a.tatu"]').click()); assert.deepStrictEqual(await kept(), {}, 'o selo não vale de adesivo'); assert.match(await p.textContent('#enfeite .dito'), /^Tatu.*: vem .*num sorteio\.$/);
+    await p.tap('[data-cola="a.boi"]'); await p.tap('[data-cola="a.boi"]'); assert.match(await p.textContent('#enfeite .dito'), /já está colado em Roda/);
+    await p.tap('[data-cola="a.zebu"]'); await p.tap('[data-cola="a.zebu"]'); let c = (await kept())['p.roda']; assert.deepStrictEqual(c[1].map(a => a[0]), ['boi', 'zebu', 'zebu']);
+    await p.tap('[data-cola="a.lacrau"]'); assert.match(await p.textContent('#enfeite .dito'), /Já são 3/); await p.tap('#enf-tirar'); await p.tap('[data-cola="a.lacrau"]');
+    // o dedo: arrasta o de cima; dois dedos esticam e giram; o canto também
+    const box = await p.locator('.palco-of').boundingBox(), cdp = await p.context().newCDPSession(p), u = box.width / 252, touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x: box.x + x * u, y: box.y + y * u, id })) });
+    const spot = async () => (await kept())['p.roda'][1].at(-1); c = await spot(); const at = a => [126 + a[1] * 0.864, 239 - a[2] * 0.864];
+    let [x, y] = at(c); await touch('touchStart', [[x, y]]); for (let i = 1; i <= 8; i++) await touch('touchMove', [[x + i * 5, y - i * 10]]); await touch('touchEnd', []);
+    let d = await spot(); assert(Math.abs(d[1] - c[1] - 46) < 5 && Math.abs(d[2] - c[2] - 93) < 5 && d[3] === c[3], `arrastar: ${c} -> ${d}`);
+    [x, y] = at(d); await touch('touchStart', [[x - 20, y]]); await touch('touchStart', [[x - 20, y], [x + 20, y]]); for (let i = 1; i <= 6; i++) await touch('touchMove', [[x - 20, y - i * 5], [x + 20, y + i * 5]]); await touch('touchEnd', []);
+    let e = await spot(); assert(e[4] > 45 && e[4] < 65 && e[3] > d[3] * 1.6 && Math.abs(e[1] - d[1]) < 8, `dois dedos: ${d} -> ${e}`);
+    await p.tap('#enf-esq'); await p.tap('#enf-menor'); d = await spot(); assert(d[4] === e[4] - 10 && d[3] === e[3] - 6, 'botões');
+    await p.locator('.palco-of').focus(); await p.keyboard.press('ArrowLeft'); assert.strictEqual((await spot())[1], d[1] - 6);
+    await p.tap('[data-enf="e."]'); await p.tap('[data-cola="e.vhs"]'); assert.strictEqual((await kept())['p.roda'][0], 'vhs');
+    const still = () => p.waitForFunction(() => { const c = document.querySelector('.palco-of'), k = c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((s, v, i) => (s * 31 + v) | 0, 0), same = k === window.last; window.last = k; return same; }, null, { polling: 700, timeout: 30000 });
+    for (const [w, h] of [[640, 360], [800, 360], [390, 844], [360, 640], [1024, 768]]) for (const tab of ['a.', 'e.']) {
+      await p.setViewportSize({ width: w, height: h }); await p.tap(`[data-enf="${tab}"]`); await p.waitForTimeout(80); if (w === 800 || h === 844) { await still(); await p.waitForTimeout(1500); }
+      const bad = await p.evaluate(() => { const box = document.querySelector('#enfeite'), out = [], b = box.getBoundingClientRect(), s = document.querySelector('.palco-of').getBoundingClientRect(), q = document.querySelector('.palco').getBoundingClientRect(); if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1) out.push('folha rola'); if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1) out.push('folha fora da tela'); if (s.width < 90 || s.left < q.left || s.right > q.right || s.top < q.top || s.bottom > q.bottom) out.push(`palco ${s.width}x${s.height}`); for (const e of box.querySelectorAll('button')) { const r = e.getBoundingClientRect(); if (r.left < b.left || r.right > b.right || r.width < 34 || r.height < 34) out.push(`${e.textContent}: ${r.width}x${r.height}`); } for (const e of box.querySelectorAll('.lado button')) { const r = e.getBoundingClientRect(); if (r.bottom > b.bottom || e.scrollWidth > e.clientWidth + 1) out.push(`${e.textContent} cortado`); } if (document.querySelector('.estante-of').clientHeight < 90) out.push(`estante ${document.querySelector('.estante-of').clientHeight}`); return out; });
+      assert.deepStrictEqual(bad, [], `${w}x${h} ${tab}`); await shot(p, `adesivos-${tab[0]}-${w}`);
+    }
+    await p.setViewportSize({ width: 800, height: 360 }); await p.tap('#fechar-enfeite'); await p.waitForSelector('.fila-pedais .pintada canvas'); await p.waitForTimeout(300); await shot(p, 'adesivos-pedaleira');
+    // o amplificador, e de volta ao de fábrica: os adesivos voltam
+    await p.tap('[data-ped=amp]'); await p.tap('#amp-enfeitar'); await p.waitForSelector('#enfeite[open]'); assert.match(await p.textContent('#enfeite-titulo'), /Enfeitar: /); await p.tap('[data-cola="a.zebu"]'); await p.tap('[data-enf="e."]'); await p.tap('[data-cola="e.vhs"]'); await still(); await shot(p, 'adesivos-amp');
+    await p.tap('#fechar-enfeite'); await p.waitForSelector('.ficha .pintada canvas'); await p.waitForTimeout(300); await shot(p, 'adesivos-amp-pedaleira'); await p.tap('#amp-enfeitar'); await p.tap('#enf-casa'); assert.deepStrictEqual(Object.keys(await kept()), ['p.roda']); await p.tap('#fechar-enfeite'); await p.waitForFunction(() => !document.querySelector('.ficha .pintada'));
+    // recarregar; e sem internet, o de fábrica, com o aviso
+    await p.reload(); await enter(); await p.waitForSelector('.fila-pedais .pintada canvas');
+    await p.route('**/assets/oficina/*.webp', r => r.abort()); await p.reload(); await enter(); await p.waitForTimeout(500); assert.strictEqual(await p.locator('.fila-pedais .pintada').count(), 0);
+    await p.tap('#ped-enfeitar'); await p.waitForFunction(() => /Sem internet/.test(document.querySelector('#enfeite .dito').textContent), null, { timeout: 15000 }); await p.unroute('**/assets/oficina/*.webp'); p.errors.length = 0;
+    await p.tap('#fechar-enfeite'); await p.waitForSelector('.fila-pedais .pintada canvas');
+    return [p, 'cola, arrasta, gira com dois dedos, descola e volta; pedal e amplificador pintados na pedaleira; cinco tamanhos; sem internet, o de fábrica'];
   },
   async 'meus botões'() {                                    // #210: a peça cai no fim da partida, monta-se o botão, a esteira muda e tudo continua lá depois de recarregar
     const dressed = async n => { for (let i = 0; i < 300; i++) { const k = await p.evaluate(async () => (await import('/js/art.js')).skins.size); if (k === n) return; await p.waitForTimeout(100); } throw new Error(`botões pintados: não chegou a ${n}`); };
@@ -3054,7 +3100,7 @@ const cases = {
     await p.setViewportSize({ width: 800, height: 360 }); await p.evaluate(() => { const o = JSON.parse(localStorage.oficina); o.tem = o.tem.filter(t => t[0] !== 'e.couro'); o.tem.push(['e.couro', 5]); localStorage.oficina = JSON.stringify(o); });
     await p.goto(p.url().replace('?', '?auto')); await p.waitForFunction(() => window.guitarrero?.botoes); await dressed(25);
     await p.tap('.abrir-opcoes'); await p.tap('#assunto-controle'); await p.tap('#abrir-botoes'); await p.tap('[data-of=sorteio]'); const many = (await kept()).tem.reduce((s, t) => s + t[1], 0);
-    await p.tap('[data-junta="0"]'); assert.strictEqual((await kept()).tem.reduce((s, t) => s + t[1], 0), many - 3); assert.match(await p.textContent('#botoes .dito'), /^(Estilo|Selo) novo: .*Incomum/);
+    await p.tap('[data-junta="0"]'); assert.strictEqual((await kept()).tem.reduce((s, t) => s + t[1], 0), many - 3); assert.match(await p.textContent('#botoes .dito'), /^(Estilo|Selo|Adesivo) novo: .*Incomum/);
     await p.tap('#fechar-botoes'); await p.waitForSelector('#opcoes[open]'); await p.tap('#fechar-opcoes');
     // na esteira, também no Fogo Assombrado, com a onda de cada estilo
     await begin(p, 'Coco do Lobisomem', 'Expert', 5); await at(p, 9000); await shot(p, 'botoes-esteira');
@@ -3228,6 +3274,7 @@ const cases = {
       return out;
     });
     assert.deepStrictEqual([got.gap, got.two, got.whole, got.most <= 3, got.sum <= 1, got.mute], [1, 2, true, true, true, [1, 0]], JSON.stringify(got));
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu'); await begin(p, 'Coco do Lobisomem', 'Expert', 4); await at(p, 1500);       // partida nova: numa máquina cheia a de cima já podia ter chegado ao fim, e Escape não seria mais a pausa
     await p.evaluate(async () => { const snd = await import('/js/sound.js'); await new Promise(r => setTimeout(r, 500)); snd.miss(); snd.snap(); snd.star(); });
     await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa');
     await p.waitForFunction(() => shots.every(s => !s.on), null, { timeout: 700 });

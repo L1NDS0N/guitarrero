@@ -33,6 +33,7 @@
 
 <section id="treino" class="papel cartaz" data-in="treino" aria-label="Treino" hidden></section>
 <section id="arranjo" class="papel" data-in="arranjo" aria-label="Botões na tela" hidden></section>
+<section id="campanha" data-in="campanha" aria-label="Campanha" hidden></section>
 <section id="aula" data-in="aula" aria-label="Lição" hidden></section>
 
 <main id="menu" data-in="menu musicas" hidden>
@@ -64,7 +65,7 @@
   <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
 
-<div id="canto" data-in="menu" hidden><button type="button" id="abrir-torneio" class="precisa-rede" hidden>Torneios</button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden>Jogadores</button></div>
+<div id="canto" data-in="menu" hidden><button type="button" id="abrir-campanha">Campanha</button><button type="button" id="abrir-torneio" class="precisa-rede" hidden>Torneios</button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden>Jogadores</button></div>
 <button type="button" id="abrir-vida" data-in="menu" aria-haspopup="dialog" hidden></button>
 
 <button type="button" id="botao-pausa" data-in="jogo" aria-label="Pausar" hidden>II</button>
@@ -116,6 +117,7 @@
   </div>
   <div class="botoes" id="fim-solo">
     <button type="button" class="recomecar principal" data-foco>Tocar de novo</button>
+    <button type="button" id="fim-proxima" hidden>Tocar a próxima</button>
     <button type="button" class="sair">Escolher outra</button>
     <button type="button" id="fim-recordes" aria-haspopup="dialog">Recordes</button>
   </div>

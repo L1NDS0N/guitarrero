@@ -253,7 +253,7 @@ const cases = {
   },
   async 'meu progresso'() {
     const song = 'coco-do-lobisomem', own = { score: 10, stars: 1, pct: 5 }, prized = (id, frag) => JSON.stringify({ prize: { v: 1, frag, got: [id], day: 0, met: [], wear: [] } }), prize = p => p.evaluate(() => { const { got, frag } = guitarrero.vida.prize; return [...got].sort().concat(frag); });
-    const a = await open('', { kept: { ...SEEN, speed: 2, offset: 120, tab: 'Minha aba', best: { [`${song}/1/5/2`]: { score: 9000, stars: 3, pct: 81 }, [`${song}/0/5`]: { score: 700, stars: 4, pct: 70 }, 'meu-abc1/1/5/2': own } }, before: p => p.addInitScript(o => { localStorage.vida ??= o; }, prized('estreia', 3)) });
+    const a = await open('', { kept: { ...SEEN, speed: 2, offset: 120, tab: 'Minha aba', campanha: { songs: ['meu-abc1'], won: { 'meu-abc1': 3 } }, best: { [`${song}/1/5/2`]: { score: 9000, stars: 3, pct: 81 }, [`${song}/0/5`]: { score: 700, stars: 4, pct: 70 }, 'meu-abc1/1/5/2': own } }, before: p => p.addInitScript(o => { localStorage.vida ??= o; }, prized('estreia', 3)) });
     const sent = []; a.on('request', r => { if (r.url().includes('/conta/')) sent.push({ url: r.url(), key: r.headers().authorization, body: r.postData() }); });
     assert.strictEqual((await kept(a)).conta, null, 'só liga quem quer');
     await vault(a); await shot(a, 'conta-fora'); await a.click('#nuvem-ligar'); await told(a, /Pronto/); await shot(a, 'conta-dentro');
@@ -270,6 +270,7 @@ const cases = {
     const two = (await kept(b)).opt;
     assert.deepStrictEqual([two.name, two.speed, two.offset, two.best[`${song}/1/5/2`], two.best[`${song}/3/5/2`].score, two.best[`${song}/0/5`].stars], [one.opt.name, 2, -30, { score: 9000, stars: 5, pct: 81 }, 50, 4]);
     assert(!('meu-abc1/1/5/2' in two.best), 'recorde de música que este aparelho não tem espera na conta');
+    assert.deepStrictEqual(two.campanha, { songs: [], won: { 'meu-abc1': 3 } }, 'o que foi vencido na campanha vai na conta; a lista é de cada aparelho');
     assert.deepStrictEqual(await prize(b), ['cem', 'estreia', 7], 'conquista da conta chega, e os fragmentos são de cada aparelho');
     await quiet(b);
     // Os dois mudam sem se ver: ajuste diferente em cada um, e nada se perde
@@ -2414,6 +2415,80 @@ const cases = {
   async 'edição'() {                                        // contas do editor, sem tela; Edit.java repete o roteiro
     const p = await open();
     return [p, (await import('./edit_test.mjs')).check()];
+  },
+  async 'campanha'() {                                      // a campanha com as músicas da pessoa (#167), e Tocar a próxima no fim de toda partida
+    await import('./campanha_test.mjs');
+    const phone = { viewport: { width: 921, height: 411 }, hasTouch: true, isMobile: true };
+    const chart = JSON.parse(fs.readFileSync(path.join(SONGS, 'charts/coco-do-lobisomem.json'))), sound = [...part('coco-do-lobisomem', 0.2)];
+    const seed = (p, names) => p.evaluate(async ([chart, sound, names]) => {
+      const s = await import('/js/studio.js');
+      for (const [title, artist] of names) await s.receive({ file: `${title}.mp3|1`, ms: 14000, title, artist }, new Blob([new Uint8Array(sound)]), { ...chart, notes: chart.notes.map(l => l.filter(n => n[0] < 8000)) }, 0);
+      // Ciranda está no baixo; Alvorada tem baixo também; o de Dança não tem nota nenhuma no Difícil
+      const db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); }), all = await s.list(), of = n => all.find(x => x.title.startsWith(n)), files = {};
+      for (const n of ['Ciranda', 'Alvorada', 'Dança']) files[n] = await s.open(of(n).id);
+      const t = db.transaction(['songs', 'files'], 'readwrite'), end = new Promise(r => { t.oncomplete = r; });
+      for (const [n, now, other] of [['Ciranda', 'baixo', 'guitarra'], ['Alvorada', 'guitarra', 'baixo'], ['Dança', 'guitarra', 'baixo']]) {
+        const { chart: c } = files[n];
+        t.objectStore('songs').put({ ...of(n), part: now, parts: ['guitarra', 'baixo'] });
+        t.objectStore('files').put({ ...files[n], parts: { [other]: { chart: n === 'Dança' ? { ...c, notes: c.notes.map((l, d) => (d === 2 ? [] : l)) } : c } } }, of(n).id);
+      }
+      await end; db.close();
+    }, [chart, sound, names]);
+    const parts = p => p.evaluate(async () => Object.fromEntries((await (await import('/js/studio.js')).list()).map(s => [s.title.split(' ')[0], s.part ?? 'guitarra'])));
+    const p = await open('?auto', { ...phone, kept: { ...SEEN, diff: 2, lanes: 4, speed: 1, calm: true, graficos: 3 } }), told = () => p.textContent('#campanha h3'), rows = p.locator('#campanha .musicas button');
+    const data = () => p.evaluate(() => JSON.parse(localStorage.guitarrero).campanha), over = () => p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 60000 });
+    await shot(p, 'campanha-menu');
+    await p.tap('#abrir-campanha');
+    assert.match(await p.textContent('#campanha .falta'), /Faltam 4 músicas/); assert(await p.locator('#campanha .principal').isDisabled(), 'começou sem música');
+    await shot(p, 'campanha-vazia');
+    await seed(p, [['Alvorada', 'Trio Fogueira'], ['Boi Manso', ''], ['Ciranda', 'Dona Zefa'], ['Dança do Bode com um Nome Muito Comprido Mesmo', 'Banda da Praça']]);
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    await p.tap('#abrir-campanha');
+    assert.strictEqual(await rows.count(), 4, 'só as da pessoa entram');
+    for (const n of ['Ciranda', 'Alvorada', 'Dança']) await rows.filter({ hasText: n }).tap();
+    assert.match(await p.textContent('#campanha .falta'), /Falta 1 música/); assert(await p.locator('#campanha .principal').isDisabled(), 'três não bastam');
+    await shot(p, 'campanha-escolher'); assert.deepStrictEqual(await tidy(p, '#campanha'), []);
+    await rows.filter({ hasText: 'Boi' }).tap(); await p.locator('#campanha .principal').tap();
+    assert.strictEqual(await told(), '0 de 4 vencidas');
+    assert.deepStrictEqual(await rows.evaluateAll(l => l.map(b => [b.querySelector('strong').textContent.slice(0, 6), b.disabled])), [['Cirand', false], ['Alvora', true], ['Dança ', true], ['Boi Ma', true]], 'na ordem em que marcou, só a primeira aberta');
+    await shot(p, 'campanha-comeco'); assert.deepStrictEqual(await tidy(p, '#campanha'), []);
+    // Voltar do carregamento e da pausa cai na campanha
+    await p.locator('#campanha .principal').tap(); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    await p.tap('#botao-pausa'); await p.locator('[data-in=pausa] .sair').tap(); assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'campanha');
+    await p.locator('#campanha .principal').tap(); await over();
+    const next = p.locator('#fim-proxima'), again = p.locator('#fim-solo .recomecar');
+    assert.strictEqual(await next.getAttribute('aria-label'), 'Tocar a próxima: Alvorada'); assert(await next.evaluate(b => b.classList.contains('principal') && b === document.activeElement), 'seguir é o principal');
+    assert(!await again.evaluate(b => b.classList.contains('principal')), 'dois principais'); assert.strictEqual(await p.textContent('#fim-solo .sair'), 'Campanha');
+    await shot(p, 'campanha-venceu'); assert.deepStrictEqual(await tidy(p, '#fim'), []);
+    const first = (await data()).songs[0]; assert((await data()).won[first] >= 1);
+    // A próxima começa sem passar pelo menu, com os mesmos ajustes
+    await next.tap(); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    assert.deepStrictEqual(await p.evaluate(() => [guitarrero.play.diff, guitarrero.play.lanes, JSON.parse(localStorage.guitarrero).speed]), [2, 4, 1]);
+    assert.strictEqual((await parts(p)).Alvorada, 'baixo', 'o instrumento segue para a próxima');
+    await over(); await next.tap(); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    assert.strictEqual((await parts(p)).Dança, 'guitarra', 'sem notas no Difícil, fica o instrumento dela');
+    await p.tap('#botao-pausa'); await p.locator('[data-in=pausa] .sair').tap();
+    assert.strictEqual(await told(), '2 de 4 vencidas'); await shot(p, 'campanha-meio');
+    // Tirar da lista e pôr de novo não apaga o que foi vencido
+    await p.getByRole('button', { name: 'Mudar as músicas' }).tap(); await rows.filter({ hasText: 'Ciranda' }).tap();
+    assert(await p.locator('#campanha .principal').isDisabled()); await rows.filter({ hasText: 'Ciranda' }).tap(); await p.locator('#campanha .principal').tap();
+    assert.strictEqual(await told(), '2 de 4 vencidas'); assert(!await rows.nth(3).isDisabled(), 'vencida continua aberta no lugar novo'); assert.strictEqual((await data()).songs[3], first);
+    // Pelo teclado: Dança, Boi e o fim
+    await p.locator('#campanha .principal').focus(); await p.keyboard.press('Enter'); await over(); await p.keyboard.press('Enter'); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }); await over();
+    assert.strictEqual(await p.textContent('#fim-ranking'), 'Campanha completa! Você venceu todas as músicas.');
+    await shot(p, 'campanha-completa'); await next.tap(); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });      // a última do lugar novo já estava vencida: segue para ela
+    await p.tap('#botao-pausa'); await p.locator('[data-in=pausa] .sair').tap(); assert.strictEqual(await told(), 'Campanha completa!');
+    await p.keyboard.press('Escape'); assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'menu');
+    // Fora da campanha, a próxima da lista, que dá a volta
+    await song(p, 'Dança do Bode'); await p.tap('#tocar'); await over();
+    assert(await again.evaluate(b => b.classList.contains('principal')), 'na lista, Tocar de novo é o principal'); assert.strictEqual(await p.textContent('#fim-solo .sair'), 'Escolher outra');
+    await shot(p, 'proxima'); assert.deepStrictEqual(await tidy(p, '#fim'), []);
+    const want = await next.getAttribute('aria-label'); await next.tap(); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    assert(want.endsWith(await p.evaluate(() => document.querySelector('#carga-nome').textContent.split(',')[0])), want);
+    await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => guitarrero.play && document.querySelector('#botao-pausa').click()); await p.locator('[data-in=pausa] .sair').click(); await p.evaluate(() => document.querySelector('#voltar-menu').click());
+    await p.evaluate(() => document.querySelector('#abrir-campanha').click());
+    for (const [width, height, name] of [[390, 844, 'em-pe'], [640, 360, 'pequena'], [1366, 768, 'mesa']]) { await p.setViewportSize({ width, height }); await shot(p, `campanha-${name}`); assert.deepStrictEqual(await tidy(p, '#campanha'), [], name); }
+    return [p, 'quatro músicas da pessoa, na ordem dela; vencer abre a próxima, mudar a lista não apaga nada, e Tocar a próxima segue sem menu'];
   },
   async 'por artista'() {                                   // músicas que chegaram sem gênero: lê do som guardado, e cada uma cai na aba sozinha
     (await import('./tags_test.mjs')).check();

@@ -65,6 +65,9 @@ import { Canto, LOW } from './canto.js';
 import { Motion } from './motion.js';
 import { drawCue } from './cue.js';
 import { optionsScreen } from './options.js';
+import { reach as nearTaps } from './press.js';
+
+nearTaps();
 
 const $ = s => document.querySelector(s), canvas = $('#jogo');
 let c;                                                               // transparente por cima do cenário; opaca se for ela quem o pinta
@@ -597,7 +600,7 @@ function finish(failed) {
   canto?.shut();
   if (trial) return endTrial(`Teste: ${play.hits} de ${play.hits + play.misses} notas${failed ? ', e a fogueira apagou' : ''}.`);
   $('#fim-ranking').textContent = $('#fim-festa').textContent = '';
-  const got = vida.finish(play, tune, play.now, failed, !auto && !singing, () => (failed || play.kit || match || attempt ? [0, 0] : [bestOf(tune)?.stars ?? 0, play.stars]));       // cantando não conta nos números de quem toca, por enquanto
+  const got = vida.finish(play, tune, play.now, failed, !auto && !singing, () => (failed || !play.score || play.kit || match || attempt ? [0, 0] : [bestOf(tune)?.stars ?? 0, play.stars]));       // cantando não conta nos números de quem toca, por enquanto
   vida.drawEnd({ who: $('#fim-quem'), more: $('#fim-mais'), gains: $('#fim-ganhos') }, got, singing ? 0 : play.lanes);
   if (!failed) snd.done(play.hits === play.notes.length);
   if (match) return netEnd(failed);
@@ -610,7 +613,7 @@ function finish(failed) {
   const k = bestKey(tune), old = bestOf(tune), record = !failed && !auto && play.score > (old?.score ?? 0);
   const done = play;
   if (!auto && !byHand && !singing && !play.kit) records.solo(tune, chart, done, old).then(t => { if (screen === 'fim' && play === done) $('#fim-festa').textContent = t; }).catch(e => console.warn('marcas:', e.message));
-  if (record) { opt.best[k] = { score: play.score, stars: Math.max(play.stars, old?.stars ?? 0), pct: play.pct }; store(); }
+  if (record || !failed && !auto && play.score && play.stars > old.stars) { opt.best[k] = { score: Math.max(play.score, old?.score ?? 0), stars: Math.max(play.stars, old?.stars ?? 0), pct: record ? play.pct : old.pct }; store(); }      // estrela nova fica, mesmo com menos pontos
   $('#fim-titulo').textContent = failed ? phrase('over') : rate(play.pct);
   $('#fim-estrelas').textContent = failed ? '' : '★'.repeat(play.stars) + '☆'.repeat(5 - play.stars);
   $('#fim-estrelas').setAttribute('aria-label', failed ? '' : `${play.stars} de 5 estrelas`);

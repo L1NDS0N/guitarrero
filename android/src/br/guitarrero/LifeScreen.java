@@ -185,7 +185,7 @@ final class LifeScreen {
         g.button(g.who(), x + 66, y + 20, tall ? 138 : 220, 42, false, false, () -> g.host.ask("Seu nome", g.who(), Names.MAX, g::rename));
         g.button("Sortear", x + (tall ? 210 : 294), y + 20, tall ? 84 : 90, 42, false, false, () -> { String[] n = a.names.draw(g.who()); g.rename(n[0]); g.host.save("pic", g.pic = n[1]); });
         g.button("Pronto", x + in - end, y + 18, end, 46, true, true, g::toMenu);
-        for (int i = 0; i < TABS.length; i++) { final int k = i; g.button(TABS[i], x + i * step, y + 74, step - 4, tall ? 40 : 34, i == tab, false, () -> { tab = k; page = 0; shown = -1; }); }
+        g.group(TABS, tab, x, y + 74, step * TABS.length - 4, tall ? 40 : 34, k -> { tab = k; page = 0; shown = -1; });
         float top = y + (tall ? 128 : 118);
         if (tab == 0) journey(x, top, tall); else if (tab == 1) training(x, top, tall); else if (tab == 2) medals(x, top, tall); else if (tab == 3) shelf(x, top, tall); else wardrobe(x, top, tall);
     }

@@ -103,7 +103,7 @@ final class CleanScreen {
             float w = Math.min(480, vw - 12), x = vw / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 230, ask.title);
             g.redo.text(ask.text, x, y + 70, in, 15.5f, Art.INK);
             g.button(ask.no, x, y + 172, half, 40, false, false, this::back);
-            g.button(ask.yes, x + half + 8, y + 172, half, 40, true, false, this::yes);
+            g.button(ask.yes, x + half + 8, y + 172, half, 40, true, true, this::yes);
             return;
         }
         boolean up = g.upright();                           // em pé, uma folha embaixo da outra
@@ -131,7 +131,7 @@ final class CleanScreen {
             if (got > 0) g.button("Só as recebidas (" + got + ")", x, y0 + 180, half, 32, false, false, () -> { marked.clear(); for (Studio.Item s : songs) if (Clean.received(s)) marked.add(s); });
             g.button(all ? "Desmarcar todas" : "Marcar todas", got > 0 ? x + half + 6 : x, y0 + 180, got > 0 ? half : w, 32, false, false, () -> { marked.clear(); if (!all) marked.addAll(songs); });
             int n = marked.size();
-            if (n > 0) g.button("Apagar " + (n == 1 ? "1 música, " : n + " músicas, ") + Clean.size(sum(marked)), x, y0 + h - 46, w, 34, true, false, this::songs);
+            if (n > 0) g.button("Apagar " + (n == 1 ? "1 música, " : n + " músicas, ") + Clean.size(sum(marked)), x, y0 + h - 46, w, 34, true, true, this::songs);
             else a.text("Toque nas que quer apagar.", ox + lw / 2, y0 + h - 29, 14, Art.INK, 0, false, false);
         }
         if (pages > 1) {

@@ -113,7 +113,7 @@ final class Arrange {
         a.text("Botões na tela, com " + g.lanesNow() + " notas", x + 12, y + 16, 16, Art.RED, -1, false, false);
         a.text(b.kind == FREE ? "Arraste cada um para onde quiser" : "Para arrastar cada um, toque em Livre", x + 12, y + 34, 13.5f, Art.INK, -1, false, false);
         if (b.kind == FREE) g.button("Voltar ao padrão", x + w - 152, y + 7, 140, 34, false, false, () -> { keep(""); pick(STACK); });
-        for (int i = 0; i < 3; i++) { final int k = i; g.button(NAMES[i], x + 12 + i * (bw + 6), y + 47, bw, 42, i == b.kind, false, () -> pick(k)); }
+        g.group(NAMES, b.kind, x + 12, y + 47, 3 * bw + 12, 42, this::pick);
         g.button("Pronto", x + 12 + 3 * (bw + 6), y + 47, bw, 42, true, true, this::back);
     }
     void back() {

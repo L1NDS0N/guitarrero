@@ -98,7 +98,9 @@ export function cleanScreen(home) {
     end.hidden = !!ask;
     if (ask) {
       const bar = el('div', '', 'botoes'), go = ask.keep ? () => { from = ''; box.close(); $('#abrir-nuvem').click(); } : yes;
-      bar.append(button(ask.keep ? 'Voltar' : 'Deixar como está', () => { ask = null; draw(); end.focus(); }), button(ask.yes, go, true));
+      const no = button(ask.keep ? 'Voltar' : 'Deixar como está', () => { ask = null; draw(); end.focus(); });
+      if (ask.keep) no.className = 'voltar';
+      bar.append(no, button(ask.yes, go, true));
       const h = el('h3', ask.title), text = el('p', ask.text);
       body.setAttribute('role', 'group'); h.id = 'limpeza-pergunta'; body.setAttribute('aria-labelledby', h.id);
       return body.replaceChildren(h, text, bar);

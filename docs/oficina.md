@@ -10,6 +10,7 @@ A mesa está em `shared/oficina.json`, e as contas em `web/js/oficina.js` = `Ofi
 - Conquistas difíceis dão uma peça certa (`certas`)
 - Quatro repetidas da mesma raridade viram uma da raridade seguinte
 - Nada se compra, e nada disso muda pontos, janela de acerto ou ranking
+- As estrelas novas ficam no recorde mesmo com menos pontos, e por isso rendem uma vez só
 - Numa partida de sala, de torneio ou de bateria, as estrelas não rendem, porque o recorde não é o de sempre; metas e sequência rendem
 
 As peças vão na conta sem senha, em `got` (`e.neon`, `s.boi`); as repetidas ficam em cada aparelho.
@@ -23,7 +24,7 @@ O motor é C (`shared/oficina/tinta.c` e `estilos.c`); mudou, rode `tools/build_
 
 Só a esteira de quem joga usa `skins`. Continuam do jogo os que informam algo: a estrela, os alvos e as ligadas. Enquanto a pintura não fica pronta, ou sem internet, aparece o botão do jogo.
 
-No Android, relevos e aros não vão no APK: `Host.piece` os baixa por `Nets.java`, conferindo tamanho e soma pelo `arquivos.json` que o build faz. Quem fica nos botões do jogo não baixa nada, nas duas versões.
+No Android, relevos e aros não vão no APK: `Host.piece` os baixa por `Nets.java`, conferindo tamanho e soma pelo `arquivos.json` que o build faz. Endereço com outra versão do desenho não serve, e vale o seguinte; o último é o commit em que o aplicativo foi feito, então trocar um desenho na main não o tira de quem não atualizou. Quem fica nos botões do jogo não baixa nada, nas duas versões.
 
 ## Desenhos feitos à mão
 - `python3 tools/oficina_relevos.py [bicho]`: o relevo de cada bicho, a partir dos moldes de `tools/bichos.py`. Bicho novo entra também em `bichos`, no `oficina.json`, com a largura e a altura que ele mostra

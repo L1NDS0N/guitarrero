@@ -47,7 +47,7 @@ export class Botoes {
   /** Fim de partida: sorteia e devolve as linhas do que veio. news: de prize.earn; old e now: estrelas do recorde antes e agora; best: maior sequência. */
   finish(news, today, old, now, best) {
     const T = this.#T, got = this.#home.got(), n = of.rolls(this.#o, T, today, { met: news.met.length, stars: of.shine(old, now), best });
-    const won = [...of.sure(T, news.got.map(c => c.id)).map(id => ({ id, isNew: true, by: 1 })), ...Array.from({ length: n }, () => of.draw(this.#o, T, got))];
+    const won = [...of.sure(T, news.got.map(c => c.id)).filter(id => !this.#o.tem.some(t => t[0] === id)).map(id => ({ id, isNew: true, by: 1 })), ...Array.from({ length: n }, () => of.draw(this.#o, T, got))];
     if (n) this.#save();
     return won.sort((a, b) => b.isNew - a.isNew || of.piece(T, b.id).rar - of.piece(T, a.id).rar).map(w => this.#line(w));
   }
@@ -58,6 +58,7 @@ export class Botoes {
   /** Pinta o que a pessoa usa e entrega à esteira. Enquanto não fica pronto, ou sem internet, aparece o botão do jogo. */
   async dress() {
     const turn = ++this.#turn, worn = of.worn(this.#o, this.#T, this.#home.got());
+    this.#stuck = false;
     for (let l = 0; l < of.LANES; l++) {
       const names = [`GEM${l}`, `PAD${l}`, `WAVE${l}`, `GEM_SP${l}`, '', `WAVE_SP${l}`], u = worn[l];
       if (!u) { names.forEach(n => skins.delete(n)); continue; }
@@ -65,7 +66,6 @@ export class Botoes {
         const art = await this.#button(l, ...u);
         if (turn !== this.#turn) return;
         names.forEach((n, i) => { if (n) skins.set(n, art[i]); });
-        this.#stuck = false;
       } catch (e) { console.warn('oficina:', e.message); this.#stuck = true; names.forEach(n => skins.delete(n)); }
     }
     if (!this.#box?.open) return;
@@ -155,7 +155,7 @@ export class Botoes {
     const tabs = el('div', 'opcoes', ...[['estilos', `Estilos: ${num('e.')}`], ['selos', `Selos: ${num('s.')}`], ['sorteio', 'Sorteios']].map(([k, t]) => { const b = button(t, () => { this.#tab = k; this.#draw(`[data-of="${k}"]`); }); b.dataset.of = k; b.setAttribute('aria-pressed', k === this.#tab); return b; }));
     const h = el('h2', '', 'Meus botões'), done = button('Pronto', () => this.#box.close(), 'principal'), shelf = el('section', 'estante-of', this.#tab === 'sorteio' ? this.#luck() : this.#shelf(this.#tab === 'estilos' ? 'e.' : 's.')), said = el('p', 'dito', this.#said || `${COLORS[this.#lane][0].toUpperCase()}${COLORS[this.#lane].slice(1)}: ${this.#name(u)}.`);
     h.id = 'botoes-titulo'; done.id = 'fechar-botoes'; said.setAttribute('role', 'status');
-    this.#box.replaceChildren(el('header', '', h, done), el('section', 'bancada', row, said, el('div', 'opcoes', whole, back, all)), el('section', 'gaveta', tabs, shelf));
+    this.#box.replaceChildren(el('header', '', h, done), el('section', 'bancada', row, said, el('div', 'opcoes', whole), el('div', 'botoes', back, all)), el('section', 'gaveta', tabs, shelf));
     shelf.scrollTop = top; this.#row_();
     if (focus) (this.#box.querySelector(`${focus}:not(:disabled)`) ?? this.#box.querySelector('[data-cor][aria-pressed=true]'))?.focus({ preventScroll: true });
   }

@@ -1,7 +1,8 @@
 @font-face { font-family: "Germania One"; src: url(../assets/GermaniaOne-Regular.ttf); font-display: swap; }
 @font-face { font-family: Sancreek; src: url(../assets/Sancreek-Regular.ttf); font-display: swap; }
 
-:root { --noite: #0b0a18; --tinta: #2a1510; --urucum: #a32a16; --brasa: #ff9a3c; --cal: #ffe9c0; --papel-cor: #e2c88f; }
+:root { --noite: #0b0a18; --tinta: #2a1510; --urucum: #a32a16; --brasa: #ff9a3c; --cal: #ffe9c0; --papel-cor: #e2c88f;
+  --lacre: #be2a16; --lacre-fundo: #7e160a; --barro: #f6e2b0; --filete: #ffb070; --cinza: #c4b69a; --cinza-letra: #544634; --fuligem: rgba(13, 10, 22, .88); }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--noite); color: var(--cal); font: 18px/1.35 "Germania One", Georgia, serif; overflow: hidden; }
@@ -15,15 +16,29 @@ body:is([data-tela="jogo"], [data-tela="intro"], [data-tela="aula"], [data-tela=
   border-image: var(--moldura) 48 30 / 18px 11px round; }
 .papel h2, .papel h3 { font-family: Sancreek, Georgia, serif; font-weight: 400; color: var(--urucum); margin: 0; line-height: 1.1; }
 
-button { font: inherit; color: var(--tinta); background: #f3deab; border: 2px solid var(--tinta); border-radius: 3px; padding: 6px 14px; min-height: 40px; cursor: pointer; }
+/* Os botões (#192): cinco tipos, e só eles, aqui e em Buttons.java. Secundário é o de sempre; .principal, um por tela; .voltar tem a seta;
+   .opcoes com escolha dentro é o grupo, um trilho só; .icone é redondo. As telas mudam lugar e tamanho, não a cor. */
+button { font: inherit; color: var(--tinta); background: var(--barro); border: 2px solid var(--tinta); border-radius: 6px; padding: 6px 14px; min-height: 44px; cursor: pointer; box-shadow: 2px 3px 0 rgba(42, 21, 16, .4); }
+button { -webkit-tap-highlight-color: transparent; }
 button:hover { background: #fff0c8; }
-button[aria-pressed="true"], .principal { background: var(--urucum); color: var(--cal); }
-button[aria-pressed="true"]:hover, .principal:hover { background: #bd3820; }
-button:active { transform: translateY(1px); }
-button:disabled { opacity: .5; cursor: default; }
+button:is([aria-pressed="true"], [aria-selected="true"]), button:active { background: var(--lacre); color: var(--cal); box-shadow: none; }
+.principal { font-family: Sancreek, Georgia, serif; font-size: 1.5rem; min-height: 54px; background: var(--lacre); color: var(--cal); box-shadow: inset 0 0 0 3px var(--lacre), inset 0 0 0 4px var(--filete), 2px 3px 0 rgba(42, 21, 16, .4); }
+.principal:hover, button:is([aria-pressed="true"], [aria-selected="true"]):hover { background: #cb351f; }
+.principal:active, button:is([aria-pressed="true"], [aria-selected="true"]):active { background: var(--lacre-fundo); }
+.principal:active { box-shadow: inset 0 0 0 3px var(--lacre-fundo), inset 0 0 0 4px var(--filete); }
+button:disabled { color: var(--cinza-letra); background: var(--cinza); border-color: var(--cinza-letra); box-shadow: none; cursor: default; }
+.voltar:not(:has(.tecla))::before, .voltar .dedo::before { content: ""; display: inline-block; width: .5em; height: .5em; margin-right: .45em; border: solid currentColor; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg) translate(1px, -1px); }
+.icone { width: 48px; min-height: 48px; padding: 0; border-radius: 50%; line-height: 1; }
+.opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.opcoes button { flex: 1 0 auto; padding: 4px 10px; }
+.opcoes:has(> button:is([aria-pressed], [aria-selected])) { gap: 0; background: var(--barro); border: 2px solid var(--tinta); border-radius: 7px; box-shadow: 2px 3px 0 rgba(42, 21, 16, .4); }
+.opcoes > button:is([aria-pressed], [aria-selected]) { border: 0; border-radius: 5px; box-shadow: none; }
+.opcoes > button:is([aria-pressed="false"], [aria-selected="false"]) + button:is([aria-pressed="false"], [aria-selected="false"]):not(:hover, :active) { background: linear-gradient(rgba(42, 21, 16, .6), rgba(42, 21, 16, .6)) 0 50% / 1px 56% no-repeat; }
+.opcoes > button:is([aria-pressed="true"], [aria-selected="true"]) { position: relative; box-shadow: 0 0 0 2px var(--tinta); }
+.opcoes > button:disabled { color: #7e6c50; background: none; }
 :focus-visible { outline: 3px solid var(--brasa); outline-offset: 2px; }
 .papel :focus-visible { outline-color: #14376e; }
-.principal { font-family: Sancreek, Georgia, serif; font-size: 1.5rem; min-height: 54px; }
+.opcoes > button:focus-visible { z-index: 1; }
 
 /* O menu do PS1, medida por medida: a tela de lá tem 240 pontos de altura (--y) e, na largura, pontos mais estreitos (--x). */
 #menu { --y: min(100dvh / 240, 100vw / 426.7); --x: calc(var(--y) * .625); --linha: 16; --topo: 70; --pe: 26; position: fixed; inset: 0; margin: auto; width: calc(var(--x) * 512); height: calc(var(--y) * 240); font-size: calc(var(--y) * 13); line-height: 1; }
@@ -67,8 +82,6 @@ button:disabled { opacity: .5; cursor: default; }
 .dedo { display: none; }
 
 .rosto { flex: none; display: inline-block; width: 48px; aspect-ratio: 1; background-image: url(../assets/retratos.webp) !important; background-size: 500% 400% !important; }
-.opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
-.opcoes button { flex: 1 0 auto; padding: 4px 10px; }
 body { --u: min(100dvh / 360, 100vw / 640); }
 #botao-pausa { position: fixed; top: calc(50dvh - var(--u) * 150); right: max(calc(var(--u) * 5), env(safe-area-inset-right)); width: calc(var(--u) * 38); height: calc(var(--u) * 38); min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--pausa) 50% / 100% 100%; color: transparent; }
 #botao-pausa::before { content: ""; position: absolute; inset: min(0px, (var(--u) * 38 - 48px) / 2); }
@@ -87,7 +100,7 @@ input:not([type]), select { font: inherit; width: 100%; min-height: 44px; paddin
 #codigo { flex: 1 1 120px; font-size: 1.5rem; text-transform: uppercase; letter-spacing: .3em; }
 #perfil { display: flex; align-items: center; gap: 8px; }
 #perfil input { flex: 1 1 120px; min-width: 0; }
-button.rosto { min-height: 0; padding: 0; border: 0; border-radius: 22%; }
+button.rosto { min-height: 0; padding: 0; border: 0; border-radius: 22%; box-shadow: none; }
 button.rosto:hover { filter: brightness(1.15); }
 #rosto { width: 64px; }
 #rostos { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 9px; }
@@ -140,7 +153,6 @@ th { text-align: left; width: 60%; }
 #fim-festa { margin: 0; color: var(--urucum); font-size: 1.15rem; text-wrap: balance; }
 #fim-festa:empty { display: none; }
 #ranking[open] { display: grid; gap: 10px; }
-#ranking [aria-selected="true"] { background: var(--urucum); color: var(--cal); }
 #ranking-folha { min-height: 9em; }
 #ranking-lista :is(th, td) { padding: 4px 6px; }
 #ranking-lista th { width: 45%; overflow-wrap: anywhere; }
@@ -181,7 +193,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #disco-lista label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 #disco-lista input { flex: none; width: 24px; height: 24px; accent-color: var(--urucum); }
 #disco-lista span { flex: 1; overflow-wrap: anywhere; }
-#disco-baixar { padding: 10px 16px; border-radius: 3px; background: var(--urucum); color: var(--cal); text-align: center; }
+#disco-baixar { padding: 10px 16px; border: 2px solid var(--tinta); border-radius: 6px; background: var(--lacre); color: var(--cal); text-align: center; }
 #sala-qual { display: flex; gap: 8px; }
 #sala-qual select { flex: 1; min-width: 0; }
 #bloco[open] { display: grid; gap: 10px; }
@@ -222,8 +234,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #voz-lista b { flex: none; font-weight: inherit; }
 /* Página da pessoa e resumo da partida (vida.js) */
 .retratinho, .peca { flex: none; display: inline-block; vertical-align: middle; pointer-events: none; }
-#abrir-vida { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 10px; max-width: min(230px, 26vw); min-height: 48px; padding: 2px 12px 2px 2px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
-#abrir-vida:hover { background: rgba(80, 30, 20, .8); }
+#abrir-vida { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 10px; max-width: min(230px, 26vw); min-height: 48px; padding: 2px 12px 2px 2px; }
 #abrir-vida span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fim { display: flex; flex-direction: column; } #fim > * { flex: none; }      /* numa grade, os botões só andariam dentro da linha deles */
 #fim > .botoes { position: sticky; bottom: -18px; z-index: 1; margin: 0 -22px -18px; padding: 4px 22px 14px; background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; }      /* sempre à vista, mesmo com o resumo comprido */
@@ -340,8 +351,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 /* Torneios (torneio.js) */
 #canto { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
 #canto:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px 8px; max-width: max(240px, calc(50vw - 12px - 84 * min(100dvh / 360, 100vw / 640))); }      /* sem cobrir o nome do jogo */
-#canto { pointer-events: none; } #canto button { pointer-events: auto; min-height: 48px; max-width: 26vw; padding: 2px 14px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
-#canto button:hover { background: rgba(80, 30, 20, .8); }
+#canto { pointer-events: none; } #canto button { pointer-events: auto; min-height: 48px; max-width: 26vw; padding: 2px 14px; }
 #torneio { width: min(760px, calc(100vw - 24px)); gap: 8px; }
 #torneio p, #torneio ol, #torneio ul { margin: 0; padding: 0; list-style: none; }
 #torneio p:empty, #torneio :is(ol, ul, div):empty { display: none; }
@@ -379,7 +389,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #regras { width: min(560px, calc(100vw - 24px)); } #regras[open] { display: grid; gap: 10px; } #regras ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; text-align: left; }
 #campeoes { width: min(460px, calc(100vw - 24px)); } #campeoes[open] { display: grid; gap: 10px; }
 #campeoes .opcoes button { flex: 1; min-height: 44px; } #campeoes p { margin: 0; } #campeoes p:empty { display: none; }
-@media (max-aspect-ratio: 1/1) { #abrir-vida { padding: 2px; border-radius: 50%; } #abrir-vida span { display: none; } }
+@media (max-aspect-ratio: 1/1) { #canto:not([hidden]) { max-width: calc(100vw - 84px); } #canto button { padding: 2px 9px; } #abrir-vida { padding: 0; min-height: 0; border-radius: 50%; } #abrir-vida span { display: none; } }
 
 #nuvem { width: min(560px, calc(100vw - 24px)); }
 #nuvem[open], #nuvem-fora:not([hidden]), #nuvem-dentro:not([hidden]) { display: grid; gap: 12px; }
@@ -464,8 +474,8 @@ dialog h2 { font-size: 1.7rem; }
 #receber-qual { font-size: 1.5rem; color: #a32a16; overflow-wrap: anywhere; }
 #sala-anda { width: 100%; height: 10px; accent-color: #a32a16; }
 #rom ul { list-style: none; padding: 0; display: grid; gap: 8px; }
-#rom li a { display: inline-block; background: var(--urucum); color: var(--cal); padding: 10px 16px; margin-right: 12px; border-radius: 3px; }
-#rom li a:hover { background: #bd3820; }
+#rom li a { display: inline-block; background: var(--lacre); color: var(--cal); padding: 10px 16px; margin-right: 12px; border: 2px solid var(--tinta); border-radius: 6px; }
+#rom li a:hover { background: #cb351f; }
 summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px solid rgba(42, 21, 16, .35); }
 #rom ol { margin: 0 0 10px; padding-left: 24px; }
 
@@ -475,7 +485,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 #editor .fila { display: flex; flex-wrap: wrap; gap: 5px; }
 #editor .fila button { flex: 1 1 auto; min-width: 78px; min-height: 40px; padding: 2px 6px; font: inherit; line-height: 1.1; white-space: nowrap; }
 #editor .fila ~ .fila button { min-width: 62px; padding-inline: 2px; }          /* nove numa fileira de 640 */
-#editor .fila ~ .fila [data-ed=record] { background: var(--urucum); color: var(--cal); }
+#editor .fila ~ .fila [data-ed=record] { background: var(--lacre); color: var(--cal); }
 #editor .fila button.principal { color: var(--cal); }
 #editor .quem { flex: 2 1 130px; min-width: 0; align-self: center; line-height: 1.2; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
 #editor .quem :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
@@ -483,7 +493,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 #editor canvas { display: block; width: 100%; height: 100%; min-height: 0; border-radius: 3px; touch-action: none; cursor: pointer; }
 #editor canvas:focus-visible { outline-offset: 0; }
 #editor > p { margin: 0; min-height: 1.3em; line-height: 1.3; text-align: center; text-shadow: 0 0 3px #000, 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#editor .fila [data-ed=stop] { flex: 0 1 130px; background: var(--urucum); color: var(--cal); }
+#editor .fila [data-ed=stop] { flex: 0 1 130px; background: var(--lacre); color: var(--cal); }
 #editor .fila:has([data-ed=stop]) b { flex: 1; align-self: center; font-weight: inherit; }
 #editor .fila:has([data-ed=stop]) b::before { content: ''; display: inline-block; width: 16px; height: 16px; margin: 0 9px 0 4px; border-radius: 50%; background: #d63a20; vertical-align: -2px; }
 #editor .fila:has([data-ed=stop]):not([hidden]) + canvas { outline: 3px solid var(--urucum); outline-offset: 0; }
@@ -505,7 +515,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 #intro .papel { position: fixed; border-width: calc(var(--u) * 12) calc(var(--u) * 7.5); border-image-width: calc(var(--u) * 12) calc(var(--u) * 7.5); box-shadow: calc(var(--u) * 4) calc(var(--u) * 5) 0 rgba(0, 0, 0, .5); }
 #intro button { font-size: calc(var(--u) * 16); min-height: max(44px, var(--u) * 40); padding: 0 calc(var(--u) * 12); }
 #intro .principal { font-size: calc(var(--u) * 21); min-height: max(48px, var(--u) * 48); }
-#intro .tabua { position: fixed; right: max(calc(var(--u) * 12), env(safe-area-inset-right)); top: calc(var(--u) * 10); min-width: calc(var(--u) * 104); border: 0; color: var(--cal); background: var(--tabua) 50% / 100% 100%; text-shadow: 0 2px 2px #000; filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, .5)); }
+#intro .solto { position: fixed; right: max(calc(var(--u) * 12), env(safe-area-inset-right)); top: calc(var(--u) * 10); min-width: calc(var(--u) * 104); }
 #intro .logo { position: fixed; left: 50%; top: calc(50dvh - var(--u) * 176); width: calc(var(--u) * 210); translate: -50%; }
 #intro .logo canvas { width: 100%; display: block; }
 .fala { left: calc(50% - var(--u) * 92); bottom: calc(50dvh - var(--u) * 168); width: calc(var(--u) * 372); padding: calc(var(--u) * 8) calc(var(--u) * 18) calc(var(--u) * 12); display: grid; gap: calc(var(--u) * 8); text-align: center; justify-items: center; }
@@ -536,12 +546,12 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 .convite .rosto { grid-row: 1 / -1; width: calc(var(--y) * 40); }
 .convite strong { font: 400 calc(var(--y) * 13)/1 Sancreek; color: var(--urucum); }
 #menu .convite span { font-size: calc(var(--y) * 10.5); }
-.convite b { justify-self: start; padding: calc(var(--y) * 5) calc(var(--x) * 14); background: var(--urucum); color: var(--cal); border: 2px solid var(--tinta); border-radius: 3px; font: 400 calc(var(--y) * 11)/1 Sancreek; }
+.convite b { justify-self: start; padding: calc(var(--y) * 5) calc(var(--x) * 14); background: var(--lacre); color: var(--cal); border: 2px solid var(--tinta); border-radius: 6px; font: 400 calc(var(--y) * 11)/1 Sancreek; }
 #menu .convite:focus-visible { outline: 3px solid #14376e; }
 #menu .mais { color: #96221a; }
 #menu .mais:focus-visible { color: var(--cal); background: var(--tira) 50% / 100% 100%; outline: 0; paint-order: stroke fill; -webkit-text-stroke: calc(var(--y) * 1.8) #140a0c; }
 
-#menu .folheto .principal { background: var(--urucum); color: var(--cal); border: 2px solid var(--tinta); border-radius: 3px; font-family: Sancreek; }
+#menu .folheto .principal { background: var(--lacre); color: var(--cal); border: 2px solid var(--tinta); border-radius: 6px; font-family: Sancreek; }
 
 /* Dica: folheto de cordel. No alto da folha de que fala; com lugar do lado, pendurado no cordão, e a folha chega para lá */
 .folheto { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; margin-bottom: 8px; padding: 12px 14px; color: var(--tinta); text-align: left;
@@ -576,8 +586,10 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #dica { margin-top: calc(var(--y) * 12); }
   .retrato { height: calc(var(--y) * 156); }
   #menu footer { left: calc(var(--x) * 332); right: calc(var(--x) * 8); top: calc(var(--y) * 208); gap: calc(var(--x) * 8); text-shadow: none; }
-  #menu footer button { flex: 1; font-size: calc(var(--y) * 9.6); height: calc(var(--y) * 28); color: var(--cal); background: var(--tabua) 50% / 100% 100%; filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, .5)); text-shadow: 0 2px 2px #000; }
-  #menu #tocar { background-image: var(--tabua-viva); }
+  #menu footer button { flex: 1; font-size: calc(var(--y) * 9.6); height: calc(var(--y) * 28); color: var(--tinta); background: var(--barro); border: 2px solid var(--tinta); border-radius: 6px; }
+  #menu footer button:hover { color: var(--tinta); background: #fff0c8; }
+  #menu footer button:active { color: var(--cal); background: var(--lacre); }
+  #menu #tocar { font: 400 calc(var(--y) * 13)/1 Sancreek; color: var(--cal); background: var(--lacre); box-shadow: inset 0 0 0 3px var(--lacre), inset 0 0 0 4px var(--filete); }
 }
 /* Em pé: a mesma folha, uma parte embaixo da outra */
 @media (max-aspect-ratio: 1/1) {
@@ -591,7 +603,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 }
 @media (max-aspect-ratio: 1/1) {                               /* apresentação em pé: a cena no meio, a aula em cima e a fala embaixo dela */
   #intro { --t: min(100vw / 390, 100dvh / 700); }
-  #intro .tabua { top: calc(12px + env(safe-area-inset-top)); min-width: 120px; font-size: 17px; }
+  #intro .solto { top: calc(12px + env(safe-area-inset-top)); min-width: 120px; font-size: 17px; }
   #intro button { font-size: calc(var(--t) * 17); min-height: 48px; }
   #intro .principal { font-size: calc(var(--t) * 23); min-height: 54px; }
   .fala > :is(.principal, .outra) { min-width: 60%; }
@@ -678,12 +690,11 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
   #mao { padding-block: 4px; } #mao h2 { font-size: 1.25rem; } #mao-tela { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 12px; margin-top: 2px; } #mao-tela > .opcoes, #mao-tela > .opcoes + p { grid-column: 1 / -1; } #mao-tela > .opcoes + p { font-size: .85rem; line-height: 1.2; }
   #mao-tela canvas { grid-row: 3 / span 4; width: 100%; } .mao-pinos span { flex: 1 0 28%; }
 }
-#menu :is(#com-mao, #com-voz) { position: absolute; left: 6%; right: 6%; bottom: calc(var(--y) * 5); height: calc(var(--y) * 20); font-size: calc(var(--y) * 11); color: var(--cal); background: rgba(20, 10, 12, .82); border: calc(var(--y) * 1) solid #ba8648; border-radius: calc(var(--y) * 2); }
+#menu :is(#com-mao, #com-voz) { position: absolute; left: 6%; right: 6%; bottom: calc(var(--y) * 5); height: calc(var(--y) * 20); font-size: calc(var(--y) * 11); color: var(--tinta); background: var(--barro); border: 2px solid var(--tinta); border-radius: 6px; }
 #menu #com-voz { bottom: calc(var(--y) * 28); }
-#menu #com-mao[aria-pressed=true] { background: var(--urucum); }
+#menu :is(#com-mao[aria-pressed=true], #com-mao:active, #com-voz:active) { color: var(--cal); background: var(--lacre); }
 /* A turma no menu (folk.js): o botão Quintal, o nome de quem está aceso e a tela sem o menu por cima */
-#fechar-quintal { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); min-height: 48px; padding: 2px 16px; border: 0; border-radius: 12px; color: var(--cal); background: rgba(20, 10, 14, .62); }
-#fechar-quintal:hover { background: rgba(80, 30, 20, .8); }
+#fechar-quintal { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); min-height: 48px; padding: 2px 16px; }
 #gente-dica { position: fixed; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; padding: 0 16px; text-align: center; text-shadow: 0 0 4px #000, 0 2px 0 #000; pointer-events: none; }
 #quem { position: fixed; z-index: 1; left: 0; top: 0; margin: 0; padding: 2px 12px; color: var(--tinta); background: var(--papel-cor); border: 2px solid var(--urucum); border-radius: 3px; font-size: 1.1rem; white-space: nowrap; pointer-events: none; }
 /* Opções (options.js): assuntos, ajustes e legenda, na medida do jogo (360 de alto); em pé, um embaixo do outro */
@@ -693,13 +704,16 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
 #opcoes::backdrop { background: rgba(5, 4, 12, .45); }
 #opcoes-rumo + .papel { margin-left: calc(var(--u) * 14); }
 #opcoes .papel { min-width: 0; border-width: calc(var(--u) * 12) calc(var(--u) * 9); border-image-width: calc(var(--u) * 12) calc(var(--u) * 9); }
-#opcoes button { min-height: 0; padding: 0; border: 0; background: none; }
+#opcoes button { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 #opcoes button:active { transform: none; }
 #opcoes i { font-style: normal; }
 #opcoes-rumo { display: grid; align-content: start; gap: calc(var(--u) * 12); }
 #opcoes-assuntos { display: grid; gap: calc(var(--u) * 5); }
-#opcoes-rumo button { height: calc(var(--u) * 43); color: var(--cal); background: var(--tabua) 50% / 100% 100%; text-shadow: 0 2px 2px #000, 0 0 3px #000; }
-#opcoes-rumo button:hover { filter: brightness(1.15); }
+#opcoes-rumo button { height: calc(var(--u) * 43); }
+#opcoes #fechar-opcoes { background: var(--barro); border: 2px solid var(--tinta); }
+#opcoes #fechar-opcoes:active { background: var(--lacre); }
+#opcoes-assuntos button { color: var(--cal); background: var(--tabua) 50% / 100% 100%; text-shadow: 0 2px 2px #000, 0 0 3px #000; }
+#opcoes-assuntos button:hover { filter: brightness(1.15); }
 #opcoes-rumo [aria-selected="true"] { background-image: var(--tabua-viva); }
 #opcoes-titulo { padding: calc(var(--u) * 8) calc(var(--u) * 6); font-size: calc(var(--u) * 25); border-bottom: calc(var(--u) * 1.5) solid #1a100e; }
 #opcoes-titulo small { font: calc(var(--u) * 17) "Germania One"; color: var(--tinta); opacity: .8; }
@@ -709,7 +723,7 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
 .ajuste > button { flex: none; display: flex; align-items: center; padding: 0 calc(var(--u) * 5) !important; }
 .ajuste b { font-weight: 400; font-size: calc(var(--u) * 15); min-width: calc(var(--u) * 76); padding: calc(var(--u) * 5) 0; text-align: center; background: rgba(42, 21, 16, .27); }
 .ajuste > b { align-self: center; margin-right: calc(var(--u) * 5); }
-.ajuste b.sim { color: var(--cal); background: var(--urucum); }
+.ajuste b.sim { color: var(--cal); background: var(--lacre); }
 .ajuste b:empty { min-width: 0; background: none; font-size: calc(var(--u) * 24); color: var(--urucum); }
 .ajuste b:empty::before { content: "›"; }
 .ajuste[data-escolhido] { background: var(--tira) 50% / 100% 92% no-repeat !important; }
@@ -727,14 +741,14 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
 #opcoes-foto[hidden] + #opcoes-ajuste { margin-top: auto; }
 #opcoes-agora small { display: block; font-size: calc(var(--u) * 14); color: #96221a; }
 #opcoes-valor { font-weight: 400; font-size: calc(var(--u) * 20); white-space: nowrap; }
-#opcoes #opcoes-mudar { flex: 0 0 calc(var(--u) * 104); height: calc(var(--u) * 42); margin-left: auto; color: var(--cal); background: var(--urucum); border: calc(var(--u) * 1.5) solid var(--tinta); }
-#opcoes #opcoes-mudar:hover { background: #bd3820; }
+#opcoes #opcoes-mudar { flex: 0 0 calc(var(--u) * 104); height: calc(var(--u) * 42); margin-left: auto; color: var(--cal); background: var(--lacre); border: calc(var(--u) * 1.5) solid var(--tinta); font: 400 calc(var(--u) * 19)/1 Sancreek; box-shadow: inset 0 0 0 3px var(--lacre), inset 0 0 0 4px var(--filete); }
+#opcoes #opcoes-mudar:hover { background: #cb351f; }
 #opcoes-quando { min-height: calc(var(--u) * 37); padding-top: calc(var(--u) * 5); border-top: 1px solid rgba(42, 21, 16, .4); font-size: calc(var(--u) * 13); opacity: .85; }
 #opcoes-quando:empty { visibility: hidden; }
 #opcoes.com-dica { width: min(100vw, var(--u) * 800) !important; margin: auto; }      /* aqui não há lugar do lado: a dica vem na frente, e a folha espera */
 #opcoes.com-dica > :not(.folheto) { pointer-events: none; }
 #opcoes > .folheto { position: fixed; z-index: 2; inset: 0; margin: auto; width: min(var(--u) * 230, 100vw - 40px); height: fit-content; outline: 100vmax solid rgba(5, 4, 16, .6); }
-#opcoes > .folheto .principal { min-height: 44px; background: var(--urucum); border: 2px solid var(--tinta); }
+#opcoes > .folheto .principal { min-height: 44px; background: var(--lacre); border: 2px solid var(--tinta); }
 @media (max-aspect-ratio: 1/1) {
   #opcoes { --u: min(100vw / 330, 100dvh / 745, 2px); width: 100vw; overflow: hidden auto; }
   #opcoes[open] { grid-template: auto auto auto / minmax(0, 1fr); gap: calc(var(--u) * 7); align-content: start; }      /* no alto: a legenda muda de altura no toque, e a lista não pode sair de baixo do dedo */
@@ -762,13 +776,12 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
 #memes-lista li { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid rgba(42, 21, 16, .35); }
 #memes-lista span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.1; }
 #memes-lista button { min-height: 44px; min-width: 44px; padding: 2px 10px; }
-#memes-lista .principal { font: inherit; }
 #memes-aviso { min-height: 1.35em; color: #7a1f12; overflow-wrap: anywhere; }
 #memes .botoes { align-items: center; } #memes .botoes label { flex: 1 1 180px; display: flex; align-items: center; gap: 8px; }
 #memes-credito { font-size: .85em; }
 #meme-qual { font-size: 1.4rem; color: #a32a16; overflow-wrap: anywhere; } #meme-pede { text-align: center; }
 #meme { position: fixed; top: calc(50dvh - var(--u) * 84); right: calc(var(--u) * 110 + env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 6px; font-size: .85rem; opacity: .85; touch-action: none; }
-#meme.chama { background: var(--urucum); color: var(--cal); opacity: 1; }
+#meme.chama { background: var(--lacre); color: var(--cal); opacity: 1; }
 #meme-toca { position: fixed; z-index: 1; left: 50%; translate: -50%; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 4px 12px; color: var(--cal); background: rgba(20, 8, 6, .92); border: 2px solid var(--urucum); border-radius: 3px; }
 #meme-nome { margin: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; line-height: 1.15; }
 body[data-tela="jogo"] #meme-toca { left: auto; translate: none; bottom: auto; top: calc(50dvh - var(--u) * 84 + 52px); right: calc(var(--u) * 110 + env(safe-area-inset-right)); max-width: calc(var(--u) * 125); padding: 2px 6px; border: 0; font-size: .8rem; background: rgba(20, 8, 6, .7); pointer-events: none; }
@@ -839,17 +852,17 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 .aulas em { font-style: normal; font-size: .85rem; color: #14376e; }
 .aulas span { font-size: .85rem; }
 .aulas i { position: absolute; right: 8px; top: 5px; font-style: normal; color: var(--urucum); }
-#treino > .principal { justify-self: center; min-width: 190px; font-family: inherit; font-size: 1.15rem; min-height: 46px; }
-#treino .botoes .principal { flex: 2 1 auto; font-family: inherit; font-size: 1.1rem; }
+#treino > .principal { justify-self: center; min-width: 190px; font-size: 1.25rem; min-height: 46px; }
+#treino .botoes .principal { flex: 2 1 auto; font-size: 1.25rem; }
 .chave { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; min-height: 54px; }
 .chave small { display: block; font-size: .8rem; }
 .chave b { font-weight: 400; min-width: 84px; padding: 4px 8px; text-align: center; background: rgba(42, 21, 16, .2); }
-.chave[aria-checked="true"] b { background: var(--urucum); color: var(--cal); }
+.chave[aria-checked="true"] b { background: var(--lacre); color: var(--cal); }
 /* o arranjo dos botões da tela (arrange.js): um papel no alto, e o resto da tela livre para arrastar */
 #arranjo { position: fixed; left: 50%; translate: -50%; top: calc(50dvh - var(--u) * 178); width: calc(var(--u) * 460); height: calc(var(--u) * 97); display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 4); padding: 0 calc(var(--u) * 8); border-width: calc(var(--u) * 6) calc(var(--u) * 5); border-image-width: calc(var(--u) * 6) calc(var(--u) * 5); font-size: calc(var(--u) * 14); line-height: 1.15; box-shadow: calc(var(--u) * 4) calc(var(--u) * 5) 0 rgba(0, 0, 0, .5); }
 #arranjo .fila { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 6); }
 #arranjo p { margin: 0; } #arranjo p > * { display: block; } #arranjo p b { font-weight: 400; font-size: calc(var(--u) * 16); color: var(--urucum); }
-#arranjo .opcoes { flex: 1; flex-wrap: nowrap; margin: 0; gap: calc(var(--u) * 6); }
+#arranjo .opcoes { flex: 1; flex-wrap: nowrap; margin: 0; }
 #arranjo button { min-height: calc(var(--u) * 36); padding: 0 calc(var(--u) * 8); font-size: calc(var(--u) * 14.5); white-space: nowrap; touch-action: none; }
 #arranjo .opcoes button, #arranjo .principal { min-height: calc(var(--u) * 42); }
 /* a lição: a frase no alto, por cima do escuro, e um botão de cada lado */
@@ -860,7 +873,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 .frase-aula { text-align: center; text-wrap: balance; font-size: calc(var(--u) * 16.5); line-height: 1.1; min-height: 1.5em; display: grid; align-content: center; }
 .frase-aula[data-jeito="ruim"] { color: #96221a; }
 .frase-aula[data-jeito="bom"] { color: #14376e; }
-#aula .tabua { position: fixed; top: calc(50dvh - var(--u) * 172); min-height: max(44px, var(--u) * 42); padding: 0 calc(var(--u) * 10); border: 0; font-size: calc(var(--u) * 16); color: var(--cal); background: var(--tabua) 50% / 100% 100%; text-shadow: 0 2px 2px #000; }
+#aula .solto { position: fixed; top: calc(50dvh - var(--u) * 172); min-height: max(44px, var(--u) * 42); padding: 0 calc(var(--u) * 10); font-size: calc(var(--u) * 16); }
 #aula .esq { left: max(calc(var(--u) * 8), env(safe-area-inset-left)); width: calc(var(--u) * 116); padding: 0; }
 #aula .dir { right: max(calc(var(--u) * 8), env(safe-area-inset-right)); min-width: calc(var(--u) * 80); }
 #aula.garrafa .dir { right: auto; left: max(calc(var(--u) * 8), env(safe-area-inset-left)); width: calc(var(--u) * 116); top: calc(50dvh - var(--u) * 126); }
@@ -869,12 +882,12 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
   #aula .papel { left: 8px; right: 8px; width: auto; translate: none; top: auto; bottom: calc(50dvh + var(--u) * 186); padding: 2px 6px; border-width: 12px 8px; border-image-width: 12px 8px; }
   .qual { font-size: calc(var(--t) * 14); }
   .frase-aula { font-size: calc(var(--t) * 18); min-height: 2.3em; }
-  #aula .tabua, #aula.garrafa .dir { top: calc(10px + env(safe-area-inset-top)); left: auto; right: 10px; width: calc(var(--t) * 120); font-size: calc(var(--t) * 17); }
+  #aula .solto, #aula.garrafa .dir { top: calc(10px + env(safe-area-inset-top)); left: auto; right: 10px; width: calc(var(--t) * 120); font-size: calc(var(--t) * 17); }
   #aula .esq { left: 10px; right: auto; }
   [data-em-pe] #aula .papel { top: calc(var(--u) * 58); bottom: auto; }
-  [data-em-pe] #aula .tabua { top: calc(var(--u) * 8); }
+  [data-em-pe] #aula .solto { top: calc(var(--u) * 8); }
   [data-em-pe] #aula.garrafa .papel { top: calc(var(--u) * 132); }
-  [data-em-pe] #aula.garrafa .tabua { top: calc(var(--u) * 236); }
+  [data-em-pe] #aula.garrafa .solto { top: calc(var(--u) * 236); }
   .aulas { grid-template-columns: 1fr 1fr; }
   .aulas button { min-height: 92px; }
 }
@@ -975,7 +988,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 #botoes { width: min(960px, calc(100vw - 24px)); height: min(620px, calc(100dvh - 24px)); }
 #botoes[open] { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; }
 #botoes header { grid-column: 1 / -1; display: flex; align-items: baseline; } #botoes header button { margin-left: auto; }
-#botoes section { min-height: 0; display: flex; flex-direction: column; gap: 8px; } #botoes p { margin: 0; line-height: 1.2; } #botoes .bancada { overflow: auto; } #botoes .opcoes button, #botoes header button { min-height: 44px; }
+#botoes section { min-height: 0; display: flex; flex-direction: column; gap: 8px; } #botoes p { margin: 0; line-height: 1.2; } #botoes .bancada { overflow: auto; } #botoes :is(.opcoes, .botoes, header) button { min-height: 44px; }
 .fileira { overflow: hidden; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 6px; border-radius: 6px; background: var(--madeira) center / 220px; box-shadow: inset 0 0 40px rgba(0, 0, 0, .6); }
 .fileira button { position: relative; padding: 0; background: none; border: 2px solid transparent; border-radius: 8px; box-shadow: none; } .fileira button[aria-pressed="true"] { border-color: #f4c04e; background: rgba(244, 192, 78, .16); }
 .fileira canvas { display: block; width: 100%; } .fileira .onda { position: absolute; left: -45%; top: 6%; width: 190%; height: 100%; pointer-events: none; z-index: 1; } #botoes .dito { min-height: 2.4em; }
@@ -986,4 +999,4 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 .rar1 { color: #1c5a33; } .rar2 { color: #7a1f6d; } .rar3 { color: #a3290f; font-weight: 700; }
 .sorteio { display: grid; gap: 8px; } .sorteio ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .sorteio li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: rgba(42, 21, 16, .1); } .sorteio li span { flex: 1; } .sorteio small { display: block; line-height: 1.15; }
 @media (max-width: 640px) { #botoes { height: calc(100dvh - 16px); width: calc(100vw - 12px); } #botoes[open] { grid-template: auto / minmax(0, 1fr); align-content: start; overflow: auto; } #botoes section { min-height: auto; } #botoes .estante-of, #botoes .bancada { overflow: visible; flex: none; } }
-@media (max-height: 420px) { #botoes[open] { gap: 4px 12px; padding-block: 4px; } #botoes h2 { font-size: 1.2rem; } #botoes .opcoes button, #botoes header button { min-height: 38px; padding-block: 2px; font-size: 1rem; } .fileira { padding: 2px 4px; } #botoes section { gap: 5px; } .fileira button { max-height: 27dvh; } .fileira canvas { height: 26dvh; object-fit: contain; } #botoes .dito { min-height: 0; } }
+@media (max-height: 420px) { #botoes[open] { gap: 4px 12px; padding-block: 4px; } #botoes h2 { font-size: 1.2rem; } #botoes :is(.opcoes, .botoes, header) button { min-height: 38px; padding-block: 2px; font-size: 1rem; } .fileira { padding: 2px 4px; } #botoes section { gap: 5px; } .fileira button { max-height: 27dvh; } .fileira canvas { height: 26dvh; object-fit: contain; } #botoes .dito { min-height: 0; } }

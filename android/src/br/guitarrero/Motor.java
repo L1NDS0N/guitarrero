@@ -57,7 +57,10 @@ final class Motor {
     /** Amostras de 16 bits a partir de "at", esquerda e direita intercaladas. */
     synchronized void sound(int at, byte[] pcm) { if (at >= 0 && !going && !gone && !sound(song, at, pcm)) bad = true; }
     /** O arquivo da rede i. */
-    synchronized boolean net(int i, byte[] file) { return !gone && (net[i] = net(file)) != 0; }
+    boolean net(int i, byte[] file) {
+        long n = net(file);                                 // fora da tranca: o som vai chegando enquanto isso
+        synchronized (this) { if (gone || going) { if (n != 0) shut(n); return false; } if (net[i] != 0) shut(net[i]); return (net[i] = n) != 0; }
+    }
     /** Começa no trecho first; thin: o anterior a ele, que já estava pronto. Volta logo: o resto chega por out. */
     synchronized void start(int first, byte[] thin, int threads) {
         if (going) return;

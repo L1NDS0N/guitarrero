@@ -189,28 +189,38 @@ final class WebEar {
                 @Override public void at(double v) { step(0.15 + 0.7 * v, "Separando os instrumentos"); }
                 @Override public void over(boolean ok) { risk(act).delete(); synchronized (ready) { broke = !ok; ready.notifyAll(); } }
             });
+            cores = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
+            motor = x;
+            (filling = new Thread(() -> fill(names), "motor-redes")).start();      // enquanto a página manda o som
+            return true;
+        } catch (OutOfMemoryError e) { Log.w(TAG, "ouvido, motor: " + e); if (x != null) x.stop(); return false; }
+    }
+    private Thread filling;
+    private boolean filled;
+    private void fill(String[] names) {
+        try {
             for (int i = 0; i < names.length; i++) {
                 JSONObject o = list(names[i]);
                 byte[] b = new byte[o.getInt("size")];
                 try (java.io.DataInputStream in = new java.io.DataInputStream(Nets.open(nets, names[i], b.length, o.getString("sha")))) { in.readFully(b); }
-                if (!x.net(i, b)) throw new IOException("a rede " + names[i] + " não abriu");
+                if (!motor.net(i, b)) throw new IOException("a rede " + names[i] + " não abriu");
             }
-            cores = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
-            motor = x;
-            return true;
-        } catch (IOException | JSONException | OutOfMemoryError e) { Log.w(TAG, "ouvido, motor: " + e); if (x != null) x.stop(); return false; }
+            filled = true;
+        } catch (IOException | JSONException | OutOfMemoryError e) { Log.w(TAG, "ouvido, motor: " + e); }
     }
     private int cores;
     private void split(int first) {
         Motor m = motor;
         if (m == null) return;
         try {
+            filling.join();
+            if (!filled) throw new IOException("sem as redes");
             byte[] was = null;
             if (first > 0) { File f = half.piece(first - 1); was = new byte[(int) f.length()]; try (java.io.DataInputStream in = new java.io.DataInputStream(new FileInputStream(f))) { in.readFully(was); } }
             try (java.io.FileOutputStream o = new java.io.FileOutputStream(risk(act))) { o.write((build(act) + " " + (falls(act) + 1)).getBytes("UTF-8")); }
             Log.i(TAG, "OUVIDO motor nativo, " + cores + " núcleos, do trecho " + first + " de " + m.count);
             m.start(first, was, cores);
-        } catch (IOException e) { Log.w(TAG, "ouvido, motor: " + e); synchronized (ready) { broke = true; ready.notifyAll(); } }
+        } catch (IOException | InterruptedException | OutOfMemoryError e) { Log.w(TAG, "ouvido, motor: " + e); synchronized (ready) { broke = true; ready.notifyAll(); } }
     }
     /** Acabou, de um jeito ou de outro: o motor para, e solta a memória quando a última conta terminar. */
     private void rest() {

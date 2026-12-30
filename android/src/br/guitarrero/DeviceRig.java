@@ -8,21 +8,24 @@ import android.util.Log;
 import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 /** A prévia da pedaleira: o trecho de Pedal.riff em repetição, com os pedais de agora. Cala sozinha se a tela para de mandar o balanço. */
 final class DeviceRig {
     private static final int RATE = 44100, STEP = 512, ALONE = 700;       // ms sem notícia da tela
     private final String part;
-    volatile List<JSONArray> chains;
+    private volatile List<JSONArray> chains;
+    private volatile JSONObject amp;
     private volatile boolean on = true;
     private volatile double bend;
     private volatile long seen = System.nanoTime();
 
-    DeviceRig(List<JSONArray> l, String part) {
-        chains = l; this.part = part;
+    DeviceRig(List<JSONArray> l, JSONObject a, String part) {
+        set(l, a); this.part = part;
         Thread t = new Thread(this::play, "previa");
         t.setDaemon(true); t.start();
     }
+    void set(List<JSONArray> l, JSONObject a) { amp = a; chains = l; }
     boolean on() { return on; }
     void stop() { on = false; }
     void lean(double b) { bend = b; seen = System.nanoTime(); }
@@ -38,9 +41,10 @@ final class DeviceRig {
             t.play();
             short[] buf = new short[STEP];
             List<JSONArray> made = null;
+            JSONObject box = null;
             Pedal.Board b = null;
             for (int at = 0; on && System.nanoTime() - seen < ALONE * 1_000_000L; ) {
-                if (made != chains) b = new Pedal.Board(RATE, made = chains);
+                if (made != chains || box != amp) b = new Pedal.Board(RATE, made = chains, box = amp);
                 double to = bend;
                 for (int i = 0; i < STEP; i++, at = (at + 1) % x.length) { b.step(x[at], true, to); buf[i] = (short) Math.round(Lift.soft((float) (b.a * 1.3)) * 32767); }
                 if (t.write(buf, 0, STEP) < 0) break;

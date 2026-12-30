@@ -9,7 +9,7 @@ import org.json.JSONObject;
 /** A pedaleira (#202): pedais em série no som do instrumento, na nota longa segurada. Um pedal é só dado (shared/pedais.json): uma lista de blocos daqui, com os
  *  números de cada um. Igual a web/js/pedal.js, amostra por amostra, conferido por tests/pedal_test.mjs. Quem toca é Blend. */
 final class Pedal {
-    private static final double TAU = 2 * Math.PI, IN = 0.015, HAND = 0.025, LEVEL = 0.25, LONGEST = 0.5;       // segundos: entrar e sair; o balanço; a medida do volume; o maior atraso
+    private static final double TAU = 2 * Math.PI, IN = 0.015, HAND = 0.025, LEVEL = 0.25, LONGEST = 0.5, TAMED = 1;       // segundos: entrar e sair; o balanço; a medida do volume; o maior atraso; a medida do volume do amplificador, mais lenta, para não achatar o que se toca
     private static final int EVERY = 16;                    // de quantas em quantas amostras se refazem as contas caras
 
     /** O balanço e a oscilação de agora; turn: é hora de refazer as contas caras. */
@@ -37,6 +37,7 @@ final class Pedal {
         switch (b.optString("op")) {
             case "drive": return new Drive(b, rate);
             case "filter": return new Filter(b, rate);
+            case "eq": return new Eq(b, rate);
             case "delay": return new Delay(b, rate);
             case "tremolo": return new Tremolo(b);
             case "phase": return new Phase(b, rate);
@@ -52,6 +53,23 @@ final class Pedal {
         return chain != null && chain.length() > 0;
     }
 
+    /** Botão de som do amplificador: hz sobe ou desce db. kind: low (daí para baixo), high (daí para cima) ou peak (em volta, na largura de q). Fixo: não segue o balanço. */
+    private static final class Eq extends Op {
+        final double g, r, h, m0, m1, m2;
+        double s1, s2;
+        Eq(JSONObject b, double rate) {
+            String kind = b.optString("kind", "peak");
+            boolean low = kind.equals("low"), high = kind.equals("high");
+            double A = Math.pow(10, b.optDouble("db", 0) / 40), t = Math.tan(Math.PI * clamp(b.optDouble("hz", 1000), 30, rate * 0.4) / rate), Q = b.optDouble("q", 0.7);
+            g = low ? t / Math.sqrt(A) : high ? t * Math.sqrt(A) : t; r = low || high ? 1 / Q : 1 / (Q * A); h = 1 / (1 + g * (g + r));
+            m0 = high ? A * A : 1; m1 = low ? r * (A - 1) : high ? r * (1 - A) * A : r * (A * A - 1); m2 = low ? A * A - 1 : high ? 1 - A * A : 0;
+        }
+        @Override double run(double x, Hand c) {
+            double v1 = h * (s1 + g * (x - s2)), v2 = s2 + g * v1;
+            s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
+            return m0 * x + m1 * v1 + m2 * v2;
+        }
+    }
     /** Distorção: gain, bias (o quanto um lado da onda sofre mais) e tone (hz em que o agudo some). */
     private static final class Drive extends Op {
         final double rate, slow; final Num gain, bias, tone;
@@ -161,12 +179,13 @@ final class Pedal {
     /** O que está em pedais.json. */
     static final class Table {
         final List<String> slots = new ArrayList<>();      // a conquista que abre cada vaga; null: aberta desde o início
-        final List<Item> all = new ArrayList<>(); final List<Combo> ready = new ArrayList<>();
+        final List<Item> all = new ArrayList<>(); final List<Combo> ready = new ArrayList<>(); final List<Amp> amps = new ArrayList<>();
         Table(String json) throws JSONException {
             JSONObject o = new JSONObject(json);
             for (JSONArray l = o.getJSONArray("vagas"); slots.size() < l.length(); ) slots.add(l.isNull(slots.size()) ? null : l.getString(slots.size()));
             for (JSONArray l = o.getJSONArray("pedais"); all.size() < l.length(); ) all.add(new Item(l.getJSONObject(all.size())));
             for (JSONArray l = o.getJSONArray("prontas"); ready.size() < l.length(); ) ready.add(new Combo(l.getJSONObject(ready.size())));
+            for (JSONArray l = o.getJSONArray("amps"); amps.size() < l.length(); ) amps.add(new Amp(l.getJSONObject(amps.size())));
         }
         /** Quantas vagas a pessoa já tem. */
         int room(java.util.Collection<String> got) { int n = 0; for (String v : slots) if (v == null || got.contains(v)) n++; return n; }
@@ -196,6 +215,53 @@ final class Pedal {
     /** As listas de blocos dos ligados. */
     static List<JSONArray> chains(Table t, List<String[]> l) { List<JSONArray> o = new ArrayList<>(); for (String[] x : l) if (x[1].equals("1")) o.add(t.get(x[0]).chain); return o; }
     static String text(List<String[]> l) { JSONArray o = new JSONArray(); for (String[] x : l) o.put(new JSONArray().put(x[0]).put(Integer.parseInt(x[1]))); return o.toString(); }
+
+    /* ---------------------------------------------- o amplificador (#206): um por instrumento, com o som pronto dele e três botões a partir dali */
+
+    static final int MIDDLE = 5, TOP = 10;                  // cada botão vai de 0 a TOP; no meio, o som como veio
+    private static final double NOTCH = 2.4;                // dB por risco
+    private static final String[] TONE = {"{\"op\":\"eq\",\"kind\":\"low\",\"hz\":130", "{\"op\":\"eq\",\"kind\":\"peak\",\"hz\":650,\"q\":0.7", "{\"op\":\"eq\",\"kind\":\"high\",\"hz\":2600"};
+    static final class Amp {
+        final String id, name, kind, text, by; final double vol; final JSONArray pre, post;
+        Amp(JSONObject o) throws JSONException { id = o.getString("id"); name = o.getString("name"); kind = o.getString("kind"); text = o.getString("text"); by = o.isNull("by") ? null : o.getString("by"); vol = o.getDouble("vol"); pre = o.getJSONArray("pre"); post = o.getJSONArray("post"); }
+        boolean free(java.util.Collection<String> got) { return by == null || got.contains(by); }
+        /** Os blocos, com os botões assim; os botões ficam entre a válvula e o alto-falante. */
+        JSONObject build(int[] set) {
+            try {
+                JSONArray l = new JSONArray();
+                for (int i = 0; i < pre.length(); i++) l.put(pre.get(i));
+                for (int i = 0; i < TONE.length; i++) if (set[i] != MIDDLE) l.put(new JSONObject(TONE[i] + ",\"db\":" + (set[i] - MIDDLE) * NOTCH + "}"));
+                for (int i = 0; i < post.length(); i++) l.put(post.get(i));
+                return new JSONObject().put("vol", vol).put("chain", l);
+            } catch (JSONException e) { throw new IllegalStateException(e); }
+        }
+    }
+    /** O que a pessoa escolheu num instrumento: o ligado (vazio: nenhum, o som da gravação) e os botões de cada um. */
+    static final class Amps {
+        String on = ""; final java.util.Map<String, int[]> set = new java.util.LinkedHashMap<>();
+        /** Do que foi guardado, só o que vale. */
+        Amps(Table t, java.util.Collection<String> got, String kept) {
+            JSONObject o, s;
+            try { o = new JSONObject(kept); } catch (JSONException e) { return; }
+            s = o.optJSONObject("set");
+            for (Amp a : t.amps) {
+                if (a.id.equals(o.optString("on")) && a.free(got)) on = a.id;
+                JSONArray l = s == null ? null : s.optJSONArray(a.id);
+                if (l == null || l.length() != 3) continue;
+                int[] v = new int[3]; boolean ok = true;
+                for (int i = 0; i < 3; i++) { v[i] = l.optInt(i, -1); ok &= v[i] >= 0 && v[i] <= TOP; }
+                if (ok) set.put(a.id, v);
+            }
+        }
+        int[] knobs(String id) { int[] v = set.get(id); return v == null ? new int[] {MIDDLE, MIDDLE, MIDDLE} : v.clone(); }
+        void twist(String id, int k, int to) { int[] v = knobs(id); v[k] = (int) clamp(to, 0, TOP); set.put(id, v); }
+        /** O ligado, pronto para tocar. null: nenhum. */
+        JSONObject build(Table t) { for (Amp a : t.amps) if (a.id.equals(on)) return a.build(knobs(on)); return null; }
+        @Override public String toString() {
+            try { JSONObject s = new JSONObject(); for (java.util.Map.Entry<String, int[]> e : set.entrySet()) { JSONArray l = new JSONArray(); for (int v : e.getValue()) l.put(v); s.put(e.getKey(), l); } return new JSONObject().put("on", on).put("set", s).toString(); }
+            catch (JSONException e) { throw new IllegalStateException(e); }
+        }
+    }
 
     /* ---------------------------------------------- a prévia: corda dedilhada, feita aqui, sem gravação de ninguém */
 
@@ -237,7 +303,7 @@ final class Pedal {
         return out;
     }
 
-    /** Os pedais ligados, em série, na ordem. */
+    /** Os pedais ligados, em série, na ordem, e o amplificador no fim. O pedal soa só na nota longa; o amplificador, sempre. Os dois só mexem no som da faixa: no erro ela é subtraída, e o amplificador some junto. */
     static final class Board {
         double a, b;                                        // o que sai: a no lugar da faixa, no volume dela; b somado à gravação, para o som sem efeito sair de lá
         private final double rate;
@@ -245,9 +311,19 @@ final class Pedal {
         private final Hand c = new Hand();
         private int n, u;
         private double w, bend, in, out, gain = 1;
+        private Op[] amp;
+        private double vol, ain, aout, again = 1;
+        private int au;
+        private final Hand still = new Hand();
 
-        /** chains: a lista de blocos de cada pedal. */
-        Board(double rate, List<JSONArray> chains) throws JSONException {
+        Board(double rate, List<JSONArray> chains) throws JSONException { this(rate, chains, null); }
+        /** chains: a lista de blocos de cada pedal; box: o amplificador (Amp.build), ou null. */
+        Board(double rate, List<JSONArray> chains, JSONObject box) throws JSONException {
+            if (box != null) {
+                JSONArray l = box.getJSONArray("chain");
+                amp = new Op[l.length()]; vol = Math.pow(10, box.optDouble("vol", 0) / 20); still.turn = true;
+                for (int i = 0; i < amp.length; i++) if ((amp[i] = make(l.getJSONObject(i), rate)) == null) throw new JSONException("bloco " + l.getJSONObject(i).optString("op"));
+            }
             this.rate = rate;
             for (JSONArray l : chains) for (int i = 0; i < l.length(); i++) {
                 JSONObject b = l.getJSONObject(i); Op o = make(b, rate);
@@ -258,6 +334,19 @@ final class Pedal {
         }
         /** Uma amostra da faixa. held: há nota longa na mão; to: o balanço, de -1 a 1. */
         void step(double s, boolean held, double to) {
+            stomp(s, held, to);
+            if (amp == null) return;
+            double x = a, y = x;
+            for (Op o : amp) y = o.run(y, still);
+            still.turn = false;                             // nada aqui se mexe: as contas caras, uma vez só
+            if (x * x > 1e-9 || au > 0) {
+                double k = Math.max(1 / (TAMED * rate), 1.0 / (au + 1)); au++;
+                ain += (x * x - ain) * k; aout += (y * y - aout) * k;
+                if (ain > 1e-6 && aout > 1e-9) again += (clamp(Math.sqrt(ain / aout), 0.05, 8) - again) * Math.max(4 / (TAMED * rate), 1 / (au / 8.0 + 1));
+            }
+            a = y * again * vol; b = a - s;
+        }
+        private void stomp(double s, boolean held, double to) {
             double goal = held && !all.isEmpty() ? 1 : 0;
             if (goal == 0 && w == 0) { a = s; b = 0; u = 0; return; }
             w += (goal - w) / (IN * rate); if (Math.abs(goal - w) < 1e-3) w = goal;

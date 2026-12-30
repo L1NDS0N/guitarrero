@@ -222,6 +222,16 @@ final class Art {
     }
     volatile Bitmap cover;                                  // capa da música escolhida, no lugar da turma
     Bitmap stomps;                                          // os pedais: tools/pedais_art.py, seis por linha
+    Bitmap amps;                                            // os amplificadores, lado a lado: o mesmo gerador, com --amps
+    /** set: os três botões; o risco de cada um e a luz ficam nos lugares marcados em tools/pedais_art.py. */
+    void amp(int i, float x, float y, float w, int alpha, int[] set, boolean lit) {
+        int s = amps.getHeight();
+        row.set(i * s, 0, (i + 1) * s, s); dst.set(x, y, x + w, y + w);
+        img.setAlpha(alpha);
+        c.drawBitmap(amps, row, dst, img);
+        for (int k = 0; k < 3; k++) { c.save(); c.translate(x + w * (0.26f + k * 0.18f), y + w * 0.2f); c.rotate((set[k] - Pedal.MIDDLE) * 27); rect(-w * 0.011f, -w * 0.042f, w * 0.022f, w * 0.042f, alpha << 24 | 0xf3deab); c.restore(); }
+        if (lit) glow(x + w * 0.84f, y + w * 0.2f, w * 0.09f, 0xff5a2a, 1);
+    }
     void pedal(int i, float x, float y, float w, int alpha) {
         int s = stomps.getWidth() / 6, tall = s * 288 / 168;
         row.set(i % 6 * s, i / 6 * tall, (i % 6 + 1) * s, (i / 6 + 1) * tall);

@@ -291,6 +291,15 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 .balanco i { position: absolute; left: 50%; top: 5px; bottom: 5px; width: 34px; margin-left: -17px; border-radius: 17px; background: radial-gradient(circle at 40% 30%, #ffe6a8, #d98f2b); box-shadow: 0 2px 4px rgba(0, 0, 0, .5); }
 .balanco span { position: relative; pointer-events: none; text-shadow: 0 1px 2px #000; }
 .estante-pedais { flex: 1; overflow: auto; overscroll-behavior: contain; padding-right: 4px; }
+#pedaleira .gaveta > .opcoes { flex-wrap: nowrap; } #pedaleira .gaveta > .opcoes button { flex: 1 1 auto; padding-inline: 4px; font-size: clamp(.85rem, 2.2vw, 1rem); white-space: nowrap; }
+.caixa-som { position: relative; display: block; aspect-ratio: 1; background: url(../assets/amps.webp) var(--em) / var(--folha); }
+.caixa-som > i { position: absolute; top: 15.8%; width: 2.2%; margin-left: -1.1%; height: 4.2%; transform-origin: 50% 100%; background: #f3deab; border-radius: 1px; }
+.caixa-som.acesa::after { content: ''; position: absolute; left: 76%; top: 12%; width: 16%; aspect-ratio: 1; background: radial-gradient(circle, #fff 0 8%, #ff5a2a 16%, rgba(255, 90, 42, .5) 32%, transparent 68%); }
+.amplificador { display: grid; gap: 8px; } .caixas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #4a2c1a; border-radius: 6px; }
+#pedaleira .caixas button { padding: 2px; min-height: 44px; background: none; border: 2px solid transparent; border-radius: 6px; box-shadow: none; } #pedaleira .caixas button[aria-pressed="true"] { border-color: #f4c04e; background: rgba(244, 192, 78, .16); }
+.caixas .caixa-som { max-height: 22dvh; margin: auto; } .caixas .falta .caixa-som { filter: grayscale(1) brightness(.6); }
+.amplificador .ficha { display: grid; grid-template-columns: minmax(96px, 38%) minmax(0, 1fr); gap: 12px; align-items: center; } .amplificador b { font-weight: 400; font-size: 1.2rem; line-height: 1.1; } .amplificador small { display: block; line-height: 1.15; opacity: .88; } .amplificador .opcoes { margin-top: 6px; } .amplificador .opcoes button { flex: 1 1 80px; padding-inline: 6px; }
+.giros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; } .giros > div > div { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; } #pedaleira .giros button { padding: 0; min-height: 44px; font-size: 1.3rem; } .giros output { font-size: 1.2rem; color: #7a1f14; }
 .colecao { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .colecao li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; padding: 8px; background: rgba(42, 21, 16, .1); border-bottom: 3px solid rgba(107, 74, 48, .7); }
 .colecao b { font-weight: 400; font-size: 1.1rem; } .colecao small { display: block; line-height: 1.15; opacity: .88; } .colecao .opcoes { margin-top: 6px; } .colecao .opcoes button { flex: 0 1 100px; padding-inline: 6px; }
@@ -304,6 +313,7 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
   #pedaleira[open] { gap: 4px 12px; padding-block: 4px; } #pedaleira h2 { font-size: 1.2rem; } #pedaleira section { gap: 5px; }
   #pedaleira .opcoes button, #pedaleira .previa button, #pedaleira header button, .balanco { min-height: 38px; padding-block: 2px; }
   .tablado > p { display: none; } #pedaleira .previa { flex-wrap: nowrap; } #pedaleira .previa button { font-size: 1rem; padding-inline: 10px; white-space: nowrap; }
+  .amplificador { gap: 4px; } .caixas { padding: 2px; } .caixas .caixa-som { width: 40px; } .amplificador .ficha { grid-template-columns: 84px minmax(0, 1fr); } .amplificador b { font-size: 1.05rem; } .amplificador .opcoes { margin-top: 3px; } .giros span, .giros output { font-size: .95rem; line-height: 1; } #pedaleira .giros button { min-height: 38px; }
   .fila-pedais { padding: 4px; } .fila-pedais button .pedal, .vaga { max-height: 30dvh; } .fila-pedais button span { min-height: 0; font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 #vida { width: min(680px, calc(100vw - 24px)); height: calc(100dvh - 24px); }

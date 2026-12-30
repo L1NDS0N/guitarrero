@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** A tela da pedaleira (#202): os pedais em série, a coleção, as combinações prontas e a prévia. Igual a web/js/pedaleira.js; as contas são de Pedal, e o som, de Sound. */
 final class RigScreen {
@@ -15,8 +16,9 @@ final class RigScreen {
     private final Art a;
     final Pedal.Table table;
     private String part = "guitarra";
-    private int pick, page, finger = -1;
-    private boolean ready, on, dry;                         // ready: a aba das combinações; on: a prévia tocando
+    private static final String[] TABS = {"Pedais", "Combinações", "Amplificador"};
+    private int pick, page, tab, box, finger = -1;
+    private boolean on, dry, only;                          // tab: a aba; box: o amplificador à vista; on: a prévia tocando; only: ouvindo só esse amplificador
     private String solo;                                    // o nome do que se ouve sozinho, e os pedais dele
     private List<String[]> alone;
     private float held, sx, sy, sw;                         // o balanço do dedo; onde está a tira
@@ -26,20 +28,32 @@ final class RigScreen {
     // Cada instrumento tem a sua montagem; enquanto a pessoa não monta a do baixo ou a do teclado, vale a da guitarra
     private String key() { return part.equals("guitarra") ? KEY : KEY + "/" + part; }
     List<String[]> list() { return Pedal.rig(table, g.person.prize.got, g.host.load(key(), g.host.load(KEY, "")), part); }
-    /** Leva para a partida os pedais ligados do instrumento que se vai tocar. */
-    void use(String p) { boolean on = Pedal.RIGS.contains(p); if (on) part = p; g.snd.pedals(on ? Pedal.chains(table, list()) : Collections.<JSONArray>emptyList()); }
-    private void turn(String p) { part = p; pick = page = 0; solo = null; if (on) { g.snd.hear(null, p); play(); } }
+    private String ampKey() { return part.equals("guitarra") ? "amp" : "amp/" + part; }
+    Pedal.Amps amps() { return new Pedal.Amps(table, g.person.prize.got, g.host.load(ampKey(), g.host.load("amp", ""))); }
+    private void keep(Pedal.Amps m) { g.host.save(ampKey(), m.toString()); use(part); play(); }
+    private int seen() { String on = amps().on; for (int i = 0; i < table.amps.size(); i++) if (table.amps.get(i).id.equals(on)) return i; return 0; }
+    /** Leva para a partida os pedais ligados e o amplificador do instrumento que se vai tocar. */
+    void use(String p) { boolean on = Pedal.RIGS.contains(p); if (on) part = p; g.snd.pedals(on ? Pedal.chains(table, list()) : Collections.<JSONArray>emptyList(), on ? amps().build(table) : null); }
+    private void turn(String p) { part = p; pick = page = 0; box = seen(); alone(null); if (on) { g.snd.hear(null, null, p); play(); } }
     /** Os que vieram com estas conquistas, pelo nome. */
-    List<String> won(List<Prize.Mark> got) { List<String> l = new ArrayList<>(); for (Prize.Mark m : got) if (table.slots.contains(m.id)) l.add("Vaga nova na pedaleira"); for (Pedal.Item p : table.all) for (Prize.Mark m : got) if (m.id.equals(p.by)) l.add("Pedal novo: " + p.name); return l; }
+    List<String> won(List<Prize.Mark> got) { List<String> l = new ArrayList<>(); for (Prize.Mark m : got) if (table.slots.contains(m.id)) l.add("Vaga nova na pedaleira"); for (Pedal.Item p : table.all) for (Prize.Mark m : got) if (m.id.equals(p.by)) l.add("Pedal novo: " + p.name); for (Pedal.Amp x : table.amps) for (Prize.Mark m : got) if (m.id.equals(x.by)) l.add("Amplificador novo: " + x.name); return l; }
 
-    void open() { pick = page = 0; ready = dry = false; solo = null; g.go(Game.Screen.PEDALS); }
+    void open() { pick = page = tab = 0; box = seen(); dry = false; alone(null); g.go(Game.Screen.PEDALS); }
     void back() { listen(false); g.go(Game.Screen.OPTIONS); }
 
-    private void save(List<String[]> l) { solo = null; g.host.save(key(), Pedal.text(l)); use(part); play(); }
-    private void listen(boolean want) { on = want; finger = -1; if (on) play(); else g.snd.hear(null, part); }
-    private void play() { if (on) g.snd.hear(dry ? Collections.<JSONArray>emptyList() : Pedal.chains(table, solo != null ? alone : list()), part); }
+    private void alone(String name) { solo = name; only = false; }
+    private void save(List<String[]> l) { alone(null); g.host.save(key(), Pedal.text(l)); use(part); play(); }
+    private void listen(boolean want) { on = want; finger = -1; if (on) play(); else g.snd.hear(null, null, part); }
+    private void play() {
+        if (!on) return;
+        Pedal.Amp x = table.amps.get(box);
+        JSONObject amp = dry ? null : only ? x.build(amps().knobs(x.id)) : solo != null ? null : amps().build(table);
+        g.snd.hear(dry || only ? Collections.<JSONArray>emptyList() : Pedal.chains(table, solo != null ? alone : list()), amp, part);
+    }
+    /** Ouve só o amplificador à vista, com os botões dele. */
+    private void hearBox() { alone(table.amps.get(box).name); only = true; dry = false; listen(true); }
     /** Ouve só isto, sem mexer na pedaleira: um pedal ou uma combinação, também dos que ainda não vieram. */
-    private void hear(String name, List<String> ids) { alone = new ArrayList<>(); for (String id : ids) alone.add(new String[] {id, "1"}); solo = name; dry = false; listen(true); }
+    private void hear(String name, List<String> ids) { alone = new ArrayList<>(); for (String id : ids) alone.add(new String[] {id, "1"}); alone(name); dry = false; listen(true); }
     /** O dedo na tira do balanço. true: é dela. */
     boolean touch(int id, float x, float y, int kind) {
         if (kind == 0 && finger < 0 && x >= sx && x <= sx + sw && y >= sy && y <= sy + 38) finger = id;
@@ -100,7 +114,7 @@ final class RigScreen {
             draw(p, px, y + 6, pw, lit ? 255 : 120);
             if (lit) { float lx = px + pw / 2, ly = y + 6 + ph * 0.12f; a.glow(lx, ly, pw * 0.2f, 0xff5a2a, 0.9f); a.rect(lx - 1.5f, ly - 1.5f, 3, 3, 0xffffe0c8); }
             a.text(p.name, bx + step / 2, y + ph + 17, size(p.name, 12, step - 8), Art.CREAM, 0, false, false);
-            g.zone(bx + 2, y, step - 4, bh, () -> { pick = k; solo = null; play(); });
+            g.zone(bx + 2, y, step - 4, bh, () -> { pick = k; alone(null); play(); });
         }
         final boolean any = !l.isEmpty();
         final int i = pick;
@@ -132,9 +146,12 @@ final class RigScreen {
         List<Pedal.Combo> sets = table.combos(part);
         int have = 0;
         for (Pedal.Item p : mine) if (p.free(g.person.prize.got)) have++;
-        g.button("Coleção: " + have + " de " + mine.size(), x, y, w / 2 - 3, 34, !ready, false, () -> { ready = false; page = 0; });
-        g.button("Combinações", x + w / 2 + 3, y, w / 2 - 3, 34, ready, false, () -> { ready = true; page = 0; });
+        String[] tabs = TABS.clone();
+        tabs[0] += " " + have + "/" + mine.size();
+        g.group(tabs, tab, x, y, w, 36, i -> { tab = i; page = 0; });
         y += 42;
+        if (tab == 2) { box(x, y, w, h - 24 - 42); return; }
+        final boolean ready = tab == 1;
         int per = Math.max(1, (int) (room / 64)), all = ready ? sets.size() : mine.size();
         final int pages = (all + per - 1) / per;
         float high = room / per;
@@ -148,6 +165,46 @@ final class RigScreen {
         g.button("<", x, py, 56, 34, false, true, () -> page = (page + pages - 1) % pages);
         a.text(page + 1 + " de " + pages, x + w / 2, py + 17, 14, Art.INK, 0, false, false);
         g.button(">", x + w - 56, py, 56, 34, false, true, () -> page = (page + 1) % pages);
+    }
+    /** O amplificador: os cinco, o que está à vista e os três botões dele. */
+    private void box(float x, float y, float w, float h) {
+        final Pedal.Amps mine = amps();
+        float step = w / table.amps.size(), th = Math.min(step - 6, h * 0.31f);
+        a.rect(x, y, w, th + 6, 0xff4a2c1a);
+        for (int i = 0; i < table.amps.size(); i++) {
+            final Pedal.Amp p = table.amps.get(i);
+            final int k = i;
+            float bx = x + i * step;
+            if (i == box) { a.rect(bx + 1, y + 1, step - 2, th + 4, 0xfff4c04e); a.rect(bx + 3, y + 3, step - 6, th, 0xff5d3a20); }
+            a.amp(i, bx + (step - th) / 2, y + 3, th, p.free(g.person.prize.got) ? 255 : 90, mine.knobs(p.id), mine.on.equals(p.id));
+            g.zone(bx, y, step, th + 6, () -> { box = k; if (only) solo = p.name; play(); });
+        }
+        y += th + 12;
+        final Pedal.Amp p = table.amps.get(box);
+        final boolean open = p.free(g.person.prize.got), lit = mine.on.equals(p.id);
+        float left = h - th - 12, big = Math.min(w * 0.36f, open ? left - 60 : left), tx = x + big + 10, tw = w - big - 10, bh = 36;
+        a.amp(box, x, y, big, open ? 255 : 110, mine.knobs(p.id), lit);
+        a.text(p.name, tx, y + 10, size(p.name, 17, tw), open ? Art.RED : GOOD, -1, false, false);
+        a.text(p.kind, tx, y + 26, 12, GOOD, -1, false, false);
+        lines(open ? p.text : "Vem com: " + g.person.table.mark(p.by).name, tx, y + 40, tw, 11.5f, 2);
+        float by = y + big - bh, half = open ? (tw - 6) / 2 : tw;
+        if (open) g.button(lit ? "Não usar" : "Usar", tx, by, half, bh, !lit, false, () -> { alone(null); mine.on = lit ? "" : p.id; keep(mine); });
+        g.button("Ouvir", x + w - half, by, half, bh, only && on, false, this::hearBox);
+        if (!open) return;
+        y += big + 8;
+        final int[] set = mine.knobs(p.id);
+        final String[] names = {"Grave", "Médio", "Agudo"};
+        float each = (w - 16) / 3;
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            float bx = x + i * (each + 8);
+            a.text(names[i], bx + each / 2, y + 5, 13, Art.INK, 0, false, false);
+            a.text("" + set[i], bx + each / 2, y + 31, 18, Art.RED, 0, false, false);
+            for (int d = -1; d <= 1; d += 2) {
+                final int to = set[i] + d;
+                g.button(d < 0 ? "-" : "+", d < 0 ? bx : bx + each - 40, y + 14, 40, 36, false, true, () -> { mine.twist(p.id, k, to); if (on && !lit) { alone(p.name); only = true; } keep(mine); });
+            }
+        }
     }
     private void item(final Pedal.Item p, final List<String[]> l, float x, float y, float w, float high) {
         boolean open = p.free(g.person.prize.got), in = Pedal.at(l, p.id) >= 0, full = !in && l.size() >= table.room(g.person.prize.got);

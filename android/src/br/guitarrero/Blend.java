@@ -47,7 +47,9 @@ final class Blend {
     private volatile boolean blue, missed, held;
     private volatile double bend;
     private volatile java.util.List<org.json.JSONArray> chains = java.util.Collections.emptyList();
-    private java.util.List<org.json.JSONArray> made;        // de quais pedais é o board
+    private volatile org.json.JSONObject amp;
+    private java.util.List<org.json.JSONArray> made;        // de quais pedais, e de que amplificador, é o board
+    private org.json.JSONObject box;
     private Pedal.Board board;
     private boolean quick;                                  // o erro e a volta dele, na hora; o fogo azul, aos poucos
     private long at;
@@ -58,13 +60,13 @@ final class Blend {
     void blue(boolean on) { blue = on; }
     /** No erro o instrumento some; no próximo acerto, volta ao volume que tinha. */
     void missed(boolean on) { missed = on; }
-    /** Os pedais ligados (#202), por onde a faixa passa enquanto há nota longa na mão. */
-    void pedals(java.util.List<org.json.JSONArray> l) { chains = l; }
+    /** Os pedais ligados (#202), por onde a faixa passa enquanto há nota longa na mão, e o amplificador (#206), por onde passa sempre. */
+    void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject a) { amp = a; chains = l; }
     void sway(boolean on, double to) { held = on; bend = to; }
     private Pedal.Board board() {
-        if (made != chains) {
-            made = chains;
-            try { board = made.isEmpty() ? null : new Pedal.Board(mix.rate, made); } catch (org.json.JSONException e) { board = null; }      // sem eles, a música toca como sempre
+        if (made != chains || box != amp) {
+            made = chains; box = amp;
+            try { board = made.isEmpty() && box == null ? null : new Pedal.Board(mix.rate, made, box); } catch (org.json.JSONException e) { board = null; }      // sem eles, a música toca como sempre
         }
         return board;
     }

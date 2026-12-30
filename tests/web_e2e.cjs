@@ -2722,23 +2722,23 @@ const cases = {
       const Enc = window.AudioEncoder; window.AudioEncoder = undefined;
       const own = await L.keep(stem, stem), low = stem.map(v => v * 0.6); window.AudioEncoder = Enc;
       let turn = 0;
-      async function render(ids, broken) {
+      async function render(ids, broken, box = null) {
         let made;
         window.AudioContext = class extends OfflineAudioContext { constructor() { super(2, 44100 * 5, 44100); made = this; if (broken) this.audioWorklet.addModule = () => Promise.reject(new Error('sem AudioWorklet')); } get state() { return 'running'; } };
         const snd = await import(`/js/sound.js?p${++turn}`);
         await snd.wake(); await snd.pedalsLoaded(); window.AudioContext = Real;
-        snd.setPedals(ids.map(id => T.pedais.find(x => x.id === id).chain));
+        snd.setPedals(ids.map(id => T.pedais.find(x => x.id === id).chain), box);
         await snd.loadFile(wav(low), 0, own);
         snd.start(0);
         const later = (t, f) => made.suspend(t).then(() => { f(); setTimeout(() => OfflineAudioContext.prototype.resume.call(made), 150); });       // o recado chega ao pedal antes de o som seguir
         later(1.5, () => snd.sway(true, 0.6)); later(3, () => snd.sway(false, 0));
         return (await made.startRendering()).getChannelData(0);
       }
-      const plain = await render([]), wet = await render(['trovoada', 'grota']), broken = await render(['trovoada'], true);
+      const plain = await render([]), wet = await render(['trovoada', 'grota']), broken = await render(['trovoada'], true), P = await import('/js/pedal.js'), loud = await render([], false, P.amp(T, 'radiola', [5, 5, 5]));
       const far = (y, a, b) => { let s = 0; for (let i = Math.round(a * 44100); i < b * 44100; i++) s += (y[i] - plain[i]) ** 2; return Math.sqrt(s / ((b - a) * 44100)); };
-      return { before: far(wet, 0.2, 1.45), held: far(wet, 1.7, 2.95), after: far(wet, 3.4, 4.8), broken: far(broken, 0.2, 4.8) };
+      return { amp: far(loud, 0.2, 1.45), rest: far(loud, 3.4, 4.8), before: far(wet, 0.2, 1.45), held: far(wet, 1.7, 2.95), after: far(wet, 3.4, 4.8), broken: far(broken, 0.2, 4.8) };
     });
-    assert(got.before < 1e-4 && got.after < 1e-3 && got.held > 0.02 && got.broken < 1e-6, `som: ${JSON.stringify(got)}`);
+    assert(got.before < 1e-4 && got.after < 1e-3 && got.held > 0.02 && got.broken < 1e-6 && got.amp > 0.02 && got.rest > 0.02, `som: ${JSON.stringify(got)}`);
     // a tela
     const kept = () => p.evaluate(() => (JSON.parse(localStorage.guitarrero).rig ?? []).map(o => o.join(':')).join(' ')), hears = () => p.evaluate(() => guitarrero.rack.demo);
     await p.evaluate(() => guitarrero.vida.prize.got.push('estreia', 'trinta', 'hora', 'cinco'));
@@ -2754,7 +2754,13 @@ const cases = {
     await p.locator('[aria-label="Mais tarde na fila"]').tap(); assert.strictEqual(await kept(), 'brasa:1 wah:1 grota:1');
     await p.tap('#ped-pisar'); assert.strictEqual(await kept(), 'brasa:1 wah:0 grota:1'); assert.strictEqual(await hears(), 2);
     await p.tap('#ped-limpo'); assert.strictEqual(await hears(), 0); await p.tap('#ped-limpo');
-    for (const [w, h] of [[640, 360], [800, 360], [390, 844], [360, 640], [1024, 768]]) for (const tab of ['pedais', 'prontas']) {
+    // o amplificador (#206): ligar, girar, ouvir um que ainda falta
+    const box = () => p.evaluate(() => JSON.stringify(JSON.parse(localStorage.guitarrero).amps ?? null)), sounds = () => p.evaluate(() => guitarrero.rack.demoAmp);
+    await p.tap('[data-ped=amp]'); assert.strictEqual(await sounds(), ''); await p.tap('#amp-ligar'); assert.strictEqual(await sounds(), 'radio');
+    await p.tap('[aria-label="Mais agudo"]'); await p.tap('[aria-label="Mais agudo"]'); await p.tap('[aria-label="Menos grave"]'); assert.strictEqual(await box(), '{"guitarra":{"on":"radio","set":{"radio":[4,5,7]}}}');
+    await p.tap('[data-amp=paredao]'); assert.strictEqual(await p.locator('#amp-ligar, .giros').count(), 0, 'o que falta não se usa'); assert(/Vem com a conquista/.test(await p.textContent('.amplificador .ficha')));
+    await p.tap('#amp-ouvir'); assert.strictEqual(await sounds(), 'paredao'); await shot(p, 'amplificador-falta'); await p.tap('[data-amp=radio]'); await p.tap('#amp-ligar'); assert.strictEqual(await box(), '{"guitarra":{"on":"","set":{"radio":[4,5,7]}}}', 'tirar não esquece os botões'); await p.tap('#amp-ligar');
+    for (const [w, h] of [[640, 360], [800, 360], [390, 844], [360, 640], [1024, 768]]) for (const tab of ['pedais', 'prontas', 'amp']) {
       await p.setViewportSize({ width: w, height: h }); await p.tap(`[data-ped=${tab}]`); await p.waitForTimeout(80);
       const bad = await p.evaluate(() => { const box = document.querySelector('#pedaleira'), out = [], b = box.getBoundingClientRect(); if (box.scrollWidth > box.clientWidth + 1) out.push(`folha ${box.scrollWidth} em ${box.clientWidth}`); if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1) out.push('folha fora da tela'); for (const e of box.querySelectorAll('button, .balanco')) { const r = e.getBoundingClientRect(); if (r.left < b.left || r.right > b.right || r.width < 34 || r.height < 34) out.push(`${e.textContent} ${r.width.toFixed(0)}x${r.height.toFixed(0)}`); } return out; });
       assert.deepStrictEqual(bad, [], `${w}x${h} ${tab}`);

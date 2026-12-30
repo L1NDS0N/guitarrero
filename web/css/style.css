@@ -819,8 +819,8 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 @media (max-height: 520px) and (min-width: 600px) {
   #treino.lista { padding-block: 4px; gap: 4px; }
   #treino.lista h2 { font-size: 1.4rem; }
-  .aulas { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 5px; }
-  .aulas button { min-height: 66px; padding: 3px 8px; }
+  .aulas { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 5px; }
+  .aulas button { min-height: 66px; padding: 3px 7px; }
   #treino.lista > .principal { position: absolute; right: 18px; top: 4px; min-width: 0; min-height: 40px; }
 }
 @media (min-aspect-ratio: 3/2) { .folheto .outra { width: 100%; font-size: calc(var(--u) * 16); grid-area: auto !important; } #fim { --folha: 600px; } }

@@ -63,4 +63,4 @@ try {
   const s = v => Math.round(v), text = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} de música em ${s(performance.now() / 1000)} s (abrir ${s(open + took.redes)}, separar ${s(took.separar)}, notas ${s(took.notas)})`;
   console.log(`ouvido: ${text}, com ${from.crew} trabalhadores`); app.took(text);
   app.done(JSON.stringify({ charts, names, quiet }));
-} catch (e) { console.log(`ouvido: ${e.message}`); app.fail(e.code || 'rede'); }
+} catch (e) { console.log(`ouvido: ${e.message}`); if (e.code !== 'cancelada' && e.code !== 'rede') app.whole(); app.fail(e.code || 'rede'); }

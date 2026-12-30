@@ -96,6 +96,9 @@ button.rosto:hover { filter: brightness(1.15); }
 #palco { position: fixed; bottom: calc(50dvh - var(--u) * 178); left: 50%; translate: -50%; display: flex; gap: 6px; max-width: calc(var(--u) * 330); }
 #palco button { display: flex; align-items: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 2px 10px; white-space: nowrap; overflow: hidden; opacity: .9; }
 #palco .rosto { width: 34px; }
+#torcida { position: fixed; top: 50%; right: calc(12px + env(safe-area-inset-right)); translate: 0 -50%; display: grid; gap: 8px; }
+#torcida:not([data-torce]) { display: none; }
+#torcida button { min-height: 48px; min-width: 92px; padding: 2px 10px; white-space: nowrap; opacity: .9; }
 #publico { position: fixed; top: calc(50dvh - var(--u) * 104); left: calc(var(--u) * 70 + env(safe-area-inset-left)); min-height: 48px; max-width: calc(var(--u) * 80); padding: 2px 8px; font-size: .8rem; line-height: 1.1; opacity: .8; }
 #sala-gente.turma { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 #sala-gente.turma .rosto { width: 32px; flex: none; }
@@ -716,6 +719,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
   body[data-em-pe][data-tela="jogo"] #frases { top: calc(var(--u) * 188 + 180px); }
   body[data-em-pe][data-tela="jogo"] #frases-lista { top: calc(var(--u) * 100); }
   body[data-em-pe][data-tela="jogo"] #balao { bottom: auto; top: calc(var(--u) * 112); left: calc(var(--u) * 70); }
+  #torcida { top: calc(50dvh + var(--u) * 180 + 8px); right: 50%; translate: 50% 0; grid-auto-flow: column; }
   body[data-em-pe][data-tela="jogo"] #publico { top: calc(var(--u) * 205); left: calc(var(--u) * 5); }
 }
 

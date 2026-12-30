@@ -315,13 +315,14 @@ async function staged(mode = 'dupla', go = true) {
   }
   return p;
 }
+const quiet = async (c, t) => { await new Promise(ok => setTimeout(ok, 600)); assert(!c.box.some(m => m.t === t), `${t}: não era para chegar`); };
 const seat = async (room, ip) => { const c = await client(ip); c.say({ t: 'watch', room }); return c; };
 const ev = (n, ...e) => ({ t: 'ev', n, k: 0, e });
 
 test('plateia: vê a sala sem código nem chave, recebe os eventos na ordem, entra no meio, e no fim vê o resultado', async () => {
   const p = await staged(), { a, b, room } = p, c = await seat(room);
   const s = await c.get('seat');
-  assert.deepStrictEqual(Object.keys(s).sort(), ['at', 'lanes', 'mode', 'n', 'phase', 'players', 'song', 't']);
+  assert.deepStrictEqual(Object.keys(s).sort(), ['at', 'cheer', 'lanes', 'mode', 'n', 'phase', 'players', 'song', 't']);
   assert(s.at === p.at && s.n === 1 && s.phase === 'tocando' && !JSON.stringify(s).includes(room), JSON.stringify(s));
   assert.deepStrictEqual(s.players.map(q => Object.keys(q).filter(k => k !== 'pic').sort()), Array(2).fill(['diff', 'name', 'online', 'part']));
   assert.deepStrictEqual([(await a.get('stands', m => m.n === 1)).next, (await b.get('stands', m => m.n === 1)).next], [0, 0]);
@@ -390,6 +391,37 @@ test('plateia: qualquer um dos dois fecha, versão antiga não tem, código erra
   for (const x of [p.a, p.b, late, third, ...all]) x.ws.close();
 });
 
+test('plateia pela lista: só a sala pública, em jogo e com a plateia aberta pelos dois, sem código; reações somadas, com limite', async () => {
+  const { a, b, room } = await staged('duelo', false), c = await client('6.6.6.1'), d = await client('6.6.6.2');
+  const live = async who => { who.say({ t: 'rooms' }); const m = await who.get('rooms'); await new Promise(ok => setTimeout(ok, 950)); return m.live; };
+  const play = async () => { a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true }); await Promise.all([a.get('load'), b.get('load')]); a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await a.get('go'); };
+  a.say({ t: 'set', open: true }); await a.get('room', m => m.open);
+  assert.deepStrictEqual(await live(c), [], 'na sala, ainda não está em jogo');
+  await play();
+  const [r, ...rest] = await live(c);
+  assert.strictEqual(rest.length, 0);
+  assert.deepStrictEqual(Object.keys(r).sort(), ['id', 'lanes', 'mode', 'n', 'players', 'song']); assert(!JSON.stringify(r).includes(room));
+  assert(r.players.every(p => Object.keys(p).every(k => ['name', 'pic'].includes(k))) && r.players.length === 2);
+  c.say({ t: 'watch', id: r.id }); assert.strictEqual((await c.get('seat')).cheer, true);
+  d.say({ t: 'watch', id: r.id }); await d.get('seat');
+  assert.strictEqual((await live(await client('6.6.6.3')))[0].n, 2);
+  // uma conta só para todos; a segunda da mesma pessoa, logo em seguida, não conta, e a que não existe também não
+  c.say({ t: 'cheer', k: 'palma' }); c.say({ t: 'cheer', k: 'fogo' }); d.say({ t: 'cheer', k: 'vaia' }); d.say({ t: 'cheer', k: 'palma' });
+  for (const x of [a, b, c, d]) assert.deepStrictEqual((await x.get('cheer')).n, [2, 0, 0]);
+  await quiet(a, 'cheer');
+  a.say({ t: 'cheer', k: 'palma' }); await quiet(c, 'cheer');      // quem joga não reage
+  // fechou a plateia, ou deixou de ser pública: sai da lista e não se entra por ela
+  b.say({ t: 'stands', on: false }); await c.get('out'); assert.deepStrictEqual(await live(c), []);
+  c.say({ t: 'watch', id: r.id }); assert.strictEqual((await c.get('err')).code, 'foi');
+  b.say({ t: 'stands', on: true }); await a.get('stands', m => m.open); assert.strictEqual((await live(c)).length, 1);
+  c.say({ t: 'cheer', k: 'palma' }); assert.strictEqual((await c.get('err')).code, 'fora');
+  for (const id of ['', null, 'QQQQ', room, 7]) { c.say({ t: 'watch', id }); assert.strictEqual((await c.get('err')).code, 'foi'); }
+  for (const x of [a, b, c, d]) x.ws.close();
+
+  const p = await staged('dupla'), e = await client('6.6.6.4'); assert.deepStrictEqual(await live(e), [], 'privada não aparece');
+  for (const x of [p.a, p.b, e]) x.ws.close();
+});
+
 test('plateia: quem joga cai e volta, e a sala diz de onde continuar; partida refeita com o jogo de verdade', async () => {
   const { a, b, room, key } = await staged('duelo'), c = await seat(room);
   await b.get('stands', m => m.n === 1);
@@ -405,7 +437,7 @@ test('plateia: quem joga cai e volta, e a sala diz de onde continuar; partida re
 });
 
 test('esteira da outra pessoa: só anda quando alguém quer ver, na hora, com queda e volta, plateia fechada, versão antiga e sala grande', async () => {
-  const { a, b, room, key } = await staged('duelo'), quiet = async (c, t) => { await new Promise(ok => setTimeout(ok, 250)); assert(!c.box.some(m => m.t === t), `${t}: não era para chegar`); };
+  const { a, b, room, key } = await staged('duelo');
   a.say({ t: 'stands', on: false }); await b.get('stands', m => !m.open);      // plateia fechada: quem joga junto vê do mesmo jeito
   b.say(ev(0, 0, 13, 500)); await quiet(a, 'tape');            // ninguém quer ver: a sala nem guarda
   a.say({ t: 'view', on: true, n: 0 });

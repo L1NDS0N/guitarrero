@@ -4,6 +4,7 @@ import { int } from './songs.js';
 
 export const SEATS = 20, ALL = 300, RATE = 15;              // pessoas por sala e no servidor inteiro; mensagens por segundo de cada uma
 export const PACE = 200, CHUNK = 300;                       // ms entre entregas; eventos por entrega
+export const CHEERS = ['palma', 'assobio', 'fogo'], CALM = 1500, SUM = 500;      // reações da plateia; ms entre duas da mesma pessoa; ms que a sala junta antes de mandar
 const LOT = 70, MOST = 16000, BAD = 5, KINDS = 14, AHEAD = 3000;      // eventos por lote e por partida; lotes ruins até desistir; ms que um evento pode estar adiantado
 
 /** Eventos de uma pessoa numa partida: três inteiros cada (hora na música, tipo, valor). */

@@ -13,18 +13,22 @@ import { partChart } from './parts.js';
 
 const $ = s => document.querySelector(s), points = n => n.toLocaleString('pt-BR');
 const BACK = 20000, FRESH = 400, DRIFT = 250, SURE = 2500;   // ms tentando voltar; evento mais velho que isso não faz som; som fora do lugar; segundo toque para fechar
+const CHEERS = [['palma', 'Palmas'], ['assobio', 'Assobio'], ['fogo', 'Fogo']], CALM = 1500, SHOWN = 2200;      // reações, na ordem de server/crowd.js; ms entre duas da mesma pessoa; ms na tela
+/** A reação que mais veio: "Palmas" ou "Palmas ×3". */
+export const cheered = n => { const i = n.indexOf(Math.max(...n)); return CHEERS[i][1] + (n[i] > 1 ? ` ×${n[i]}` : ''); };
 const OUT = { fechada: 'Quem está tocando fechou a plateia.', fim: 'A sala acabou.' };
 
 export class Stands {
   /** o: { net, cat, opt, block, touch, still, load(música), chart(), beat(tempo), chords(), show(tela), screen(), playing() estou numa partida de sala?, out(texto) } */
   constructor(o) {
-    Object.assign(this, o, { code: null, seat: null, round: null, run: null, eye: 0, want: false, has: null, over: null, lostAt: 0, n: 0, open: true, mine: true, key: null, tape: null, near: false });
+    Object.assign(this, o, { code: null, seat: null, round: null, run: null, eye: 0, want: false, has: null, over: null, lostAt: 0, n: 0, cheer: '', cheerAt: -1e9, sentAt: -1e9, open: true, mine: true, key: null, tape: null, near: false });
     $('#assistir').onclick = () => {
       const code = $('#codigo').value.trim().toUpperCase();
       if (!/^[A-Z]{4}$/.test(code)) return this.out('Escreva as quatro letras da sala para assistir.');
       snd.wake();
-      this.enter(code);
+      this.enter({ room: code });
     };
+    document.querySelectorAll('[data-torcida]').forEach(b => { b.onclick = () => this.#send(b.dataset.torcida); });
     $('#plateia-ver').onclick = () => { snd.wake(); this.want = true; this.#begin(); };
     $('#plateia-sair').onclick = $('#palco-sair').onclick = () => this.leave();
     [0, 1].forEach(i => { $(`#palco-${i}`).onclick = () => this.look(i); });
@@ -44,10 +48,10 @@ export class Stands {
   step(t, play) { const m = play.tape?.step(t, play); if (m) this.net.send(m); }
   end(play) { for (const m of play.tape?.end(play) ?? []) this.net.send(m); }
   #count() {
-    const b = $('#sala-plateia'), g = $('#publico'), who = `${this.n} assistindo`;
+    const b = $('#sala-plateia'), g = $('#publico'), who = performance.now() - this.cheerAt < SHOWN && this.cheer || `${this.n} assistindo`;
     b.hidden = this.key === null || !this.told || this.big;             // servidor antigo não tem plateia
     b.textContent = this.n ? who : `Plateia ${this.open ? 'aberta' : 'fechada'}`;
-    b.title = this.mine && !this.open ? 'A outra pessoa fechou, ou ainda não atualizou o jogo' : this.mine ? 'Quem tem o código pode assistir. Toque para fechar' : 'Toque para abrir';
+    b.title = this.mine && !this.open ? 'A outra pessoa fechou, ou ainda não atualizou o jogo' : this.mine ? this.public ? 'Qualquer pessoa pode assistir, pela lista de salas. Toque para fechar' : 'Quem tem o código pode assistir. Toque para fechar' : 'Toque para abrir';
     g.hidden = this.screen() !== 'jogo' || !this.n || !this.playing();      // saí da sala: n fica com o que ela disse por último
     g.textContent = performance.now() - (this.sure ?? -1e9) < SURE ? 'Tocar de novo fecha a plateia' : who;
   }
@@ -58,10 +62,11 @@ export class Stands {
 
   /** true: era daqui. */
   hear(t, m) {
-    if (t === 'room') this.big = m.size > 2;                 // sala grande não tem plateia
+    if (t === 'room') { this.big = m.size > 2; this.public = m.open === true; }      // sala grande não tem plateia
     if (t === 'room' && m.room + m.key !== this.key) { this.key = m.room + m.key; this.told = this.near = false; this.n = 0; this.open = this.mine = true; this.net.send({ t: 'stands', on: true }); }      // é assim que a sala sabe que este jogo tem plateia
     if (t === 'room') this.#count();
     if (t === 'stands') { this.told = true; this.n = m.n; this.open = m.open; this.mine = m.on; this.near = !!m.view; this.tape?.back(m.n > 0, m.next, this.near); this.#count(); return true; }
+    if (t === 'cheer') { this.#cheers(m.n); return true; }
     if (!this.code) { if (t === 'seat') this.net.send({ t: 'leave' }); return ['seat', 'tape', 'final', 'out'].includes(t); }      // desisti antes de a resposta chegar
     if (t === 'seat' && !this.seat && !$('#online').open) this.leave();      // a pessoa fechou a janela das salas, e o aviso disso ainda não chegou
     else if (t === 'seat') this.#seat(m);
@@ -75,10 +80,27 @@ export class Stands {
     } else return t !== 'open';
     return true;
   }
-  #again() { if (this.code) this.net.ask({ t: 'watch', room: this.code }); }
+  #again() { if (this.code) this.net.ask({ t: 'watch', ...this.code }); }
+  /** Reações que a sala juntou: no aviso de quem joga e nos botões de quem assiste. */
+  #cheers(n) {
+    if (this.code) return document.querySelectorAll('[data-torcida]').forEach(b => {
+      const i = CHEERS.findIndex(c => c[0] === b.dataset.torcida);
+      if (!n[i]) return;
+      b.textContent = `${CHEERS[i][1]} ×${n[i]}`;
+      clearTimeout(b.back); b.back = setTimeout(() => { b.textContent = CHEERS[i][1]; }, SHOWN);
+    });
+    this.cheer = cheered(n); this.cheerAt = performance.now(); this.#count();
+    setTimeout(() => this.#count(), SHOWN + 50);
+  }
+  #send(k) {
+    if (performance.now() - this.sentAt < CALM) return;
+    this.sentAt = performance.now();
+    this.net.send({ t: 'cheer', k });
+  }
 
   /* ------------------------------------------------ quem assiste */
 
+  /** code: { room: as quatro letras } ou, da lista de salas, { id }. */
   enter(code) {
     this.code = code; this.want = false; this.lostAt = 0;
     this.out('Procurando a sala... Se o servidor estava dormindo, leva até um minuto.');
@@ -106,6 +128,7 @@ export class Stands {
       this.over = null;
       this.#halt();
     }
+    $('#torcida').toggleAttribute('data-torce', !!m.cheer);      // sala ou servidor antigo não sabe das reações
     if (first) { this.out(''); $('#online').close(); this.show('plateia'); }
     if (this.has?.id !== m.song.id) {                       // tem a música aqui? A do Estúdio é conferida pela soma do arquivo e das notas
       const has = this.has = { id: m.song.id, song: this.cat.songs.find(s => !s.own && s.id === m.song.id) };
@@ -209,6 +232,7 @@ export class Stands {
     $('#plateia-estado').textContent = o ? 'Acabou. Esperando a próxima música.' : on ? 'Tocando agora.' : 'Ainda não começou. Esperando os dois.';
     $('#plateia-aviso').textContent = wait ? 'Conferindo se você tem esta música...' : song ? 'Você tem esta música: vê as notas e ouve o som daqui, cerca de 2 segundos depois.' : 'Você não tem esta música neste aparelho: dá para ver só o placar, sem as notas e sem som.';
     $('#plateia-ver').hidden = !song; $('#plateia-ver').disabled = s.phase !== 'tocando' || !r;
+    $('#plateia-torcida').hidden = !s.cheer;
     this.last = 0;
   }
   /** Com a folha aberta: o placar ao vivo. */

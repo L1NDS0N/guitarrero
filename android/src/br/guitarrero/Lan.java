@@ -243,6 +243,7 @@ final class Lan {
                 return crew(m.optJSONArray("players"));
             }
             case "tape": return Crowd.tape(m);
+            case "cheer": return Crowd.cheer(m);
             case "final": {
                 org.json.JSONArray p = m.optJSONArray("players");
                 if (p == null || p.length() < 1 || p.length() > 2 || !word(m, "mode", "dupla duelo") || !m.isNull("win") && !in(m, "win", 0, p.length() - 1)) return false;

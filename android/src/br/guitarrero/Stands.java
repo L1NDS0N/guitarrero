@@ -28,7 +28,8 @@ final class Stands {
 
     private final Game g;
     private final Art a;
-    private String code = "", key = "";
+    private JSONObject code;                                // o pedido para assistir, com as letras da sala ou o id da lista; null: não estou na plateia
+    private String key = "";
     JSONObject seat;
     private JSONObject over, last;                          // o resultado na tela; o que chegou e ainda não é hora de mostrar
     private Round round;
@@ -48,6 +49,8 @@ final class Stands {
     private boolean told, open = true, on = true, near;     // near: a outra pessoa da sala quer ver a minha esteira
     private Tape tape;
     private volatile long sure = -SURE;
+    JSONArray cheers = new JSONArray();             // a última conta de reações, e quando chegou
+    private long cheerAt = -Crowd.SHOWN, sentAt = -Crowd.CALM;
 
     Stands(Game g, Art a) { this.g = g; this.a = a; }
 
@@ -70,7 +73,7 @@ final class Stands {
         if (n == 0) return;
         boolean ask = t - sure < SURE;
         float w = tagW();
-        String s = ask ? "De novo fecha" : n + " assistindo";
+        String s = ask ? "De novo fecha" : t - cheerAt < Crowd.SHOWN ? Crowd.said(cheers) : n + " assistindo";
         float x = g.upright() ? 5 : 2, y = tagY();
         a.rect(x, y, w, 22, ask ? 0xe6a32a16 : 0xcc140806);
         a.text(s, x + w / 2, y + 11, Math.min(13, 13 * (w - 6) / a.width(s, 13)), Art.CREAM, 0, false, false);
@@ -102,7 +105,8 @@ final class Stands {
             return true;
         }
         boolean ours = k.equals("seat") || k.equals("tape") || k.equals("final") || k.equals("out");
-        if (code.isEmpty()) { if (k.equals("seat")) g.net.send(Online.msg("leave")); return ours; }      // desisti antes de a resposta chegar
+        if (k.equals("cheer")) { if (Crowd.cheer(m)) { cheers = m.getJSONArray("n"); cheerAt = t; } return true; }
+        if (code == null) { if (k.equals("seat")) g.net.send(Online.msg("leave")); return ours; }      // desisti antes de a resposta chegar
         if (k.equals("seat")) seat(m);
         else if (k.equals("tape")) {
             if (round == null || m.getDouble("at") != round.at || !Crowd.tape(m)) return true;
@@ -120,20 +124,21 @@ final class Stands {
 
     /* ---------------------------------------------- quem assiste */
 
-    void enter(String room, long t) {
-        code = room; want = false; lostAt = 0; seat = null; round = null; over = last = null; pingAt = t + 4000;
-        asked = checked = failed = ""; mine = null; loaded = null; loading = false; away = false;
-        g.net.ask(Online.msg("watch", "room", code));
+    /** ask: watch com room, as quatro letras, ou com id, da lista de salas. */
+    void enter(JSONObject ask, long t) {
+        code = ask; want = false; lostAt = 0; seat = null; round = null; over = last = null; pingAt = t + 4000;
+        asked = checked = failed = ""; mine = null; loaded = null; loading = false; away = false; cheerAt = t - Crowd.SHOWN; sentAt = t - Crowd.CALM;
+        g.net.ask(code);
     }
     /** Sai da plateia; com texto, volta à tela das salas e diz por quê. */
     void leave(String text) {
-        if (code.isEmpty()) return;
-        code = ""; seat = null; round = null; over = last = null; asked = "";
+        if (code == null) return;
+        code = null; seat = null; round = null; over = last = null; asked = "";
         halt();
         g.net.send(Online.msg("leave"));
         g.stood(text);
     }
-    void away() { if (!code.isEmpty()) away = true; }
+    void away() { if (code != null) away = true; }
     private void halt() { if (running) { running = sounding = false; g.snd.wide(false); g.snd.stop(); } }
 
     private void seat(JSONObject m) throws JSONException {
@@ -183,9 +188,9 @@ final class Stands {
 
     /** A cada quadro, em qualquer tela. */
     void poll(long t) {
-        if (code.isEmpty()) return;
+        if (code == null) return;
         if (away) { away = false; leave(""); return; }
-        if (againAt != 0 && t >= againAt) { againAt = 0; g.net.ask(Online.msg("watch", "room", code)); }
+        if (againAt != 0 && t >= againAt) { againAt = 0; g.net.ask(code); }
         if (t >= pingAt) { pingAt = t + 4000; g.net.ping(); }        // o relógio segue sendo conferido
         if (last != null && t >= lastAt) {
             over = last; last = null;
@@ -239,7 +244,7 @@ final class Stands {
     /** Um quadro da esteira de quem toca. */
     void frame(float vw, long t) {
         Round r = round;
-        if (!running || r == null) { g.go(code.isEmpty() ? Game.Screen.MENU : Game.Screen.SEAT); return; }
+        if (!running || r == null) { g.go(code == null ? Game.Screen.MENU : Game.Screen.SEAT); return; }
         double at = g.net.synced() ? clock() : now + g.offset() + t - frameAt;
         frameAt = t;
         if (!sounding && at >= 0 && at < g.song.length - 500) { sounding = true; seekAt = t; g.snd.start((int) at); }
@@ -266,11 +271,21 @@ final class Stands {
             float w = 128, x = vw / 2 - (r.players.length() * (w + 6) + 70) / 2;
             for (int i = 0; i < r.players.length(); i++) { final int k = i; g.button(a.fit(Names.shown(r.players, i), 15, w - 12), x + i * (w + 6), 318, w, 36, i == eye, false, () -> look(k)); }
             g.button("Sair", x + r.players.length() * (w + 6), 318, 70, 36, false, false, () -> leave(""));
+            if (g.upright()) torcida(vw / 2 - 153, 360, 98, 36, true, t); else torcida(vw - 104, 108, 98, 40, false, t);
         } catch (JSONException e) { leave("Esta partida veio com defeito."); }
     }
 
+    /** Os botões de reagir, lado a lado (row) ou empilhados, com a conta do que acabou de chegar. Sala ou servidor antigo não sabe deles. */
+    private void torcida(float x, float y, float w, float h, boolean row, long t) {
+        if (!seat.optBoolean("cheer")) return;
+        for (int i = 0; i < Crowd.CHEERS.size(); i++) {
+            final String k = Crowd.CHEERS.get(i);
+            g.button(Crowd.said(i, t - cheerAt < Crowd.SHOWN ? cheers.optInt(i) : 0), row ? x + i * (w + 6) : x, row ? y : y + i * (h + 8), w, h, false, false, () -> { if (t - sentAt >= Crowd.CALM) { sentAt = t; g.net.send(Online.msg("cheer", "k", k)); } });
+        }
+    }
+
     /** A folha: quem toca, a música, se dá para ver tudo ou só o placar, e o resultado. */
-    void draw(float vw) {
+    void draw(float vw, long t) {
         if (seat == null) return;
         try {
             JSONObject o = over;
@@ -297,7 +312,8 @@ final class Stands {
             float ty = y + 210;
             for (String l : a.wrap(say, 14, w)) { a.text(l, vw / 2, ty, 14, 0xff7a1f12, 0, false, false); ty += 18; }
             g.button("Sair", x, y + 266, 120, 42, false, false, () -> leave(""));
-            if (have && live && !loading) g.button("Assistir", x + 130, y + 262, w - 130, 48, true, true, () -> want = true);
+            if (have && live) { if (!loading) g.button("Assistir", x + 130, y + 262, w - 130, 48, true, true, () -> want = true); }
+            else torcida(x + 130, y + 266, (w - 142) / 3, 42, true, t);      // sem as notas na tela, é daqui que se reage
         } catch (JSONException e) { leave("Esta sala veio com defeito."); }
     }
 }

@@ -1649,6 +1649,9 @@ const cases = {
     const late = await a.evaluate(() => guitarrero.net.now() - guitarrero.match.at) - await c.evaluate(() => seen.now);
     assert(late > 1700 && late < 2600, `atraso de ${late} ms`);
     await shot(c, 'plateia-esteira');
+    await c.click('#torcida [data-torcida=palma]');           // a reação chega a quem joga e volta para quem assiste
+    for (const p of [a, b]) await p.waitForFunction(() => document.querySelector('#publico').textContent === 'Palmas');
+    await c.waitForFunction(() => /Palmas ×1/.test(document.querySelector('#torcida').textContent)); await shot(c, 'plateia-reagir');
     await c.click('#palco-1'); assert.strictEqual(await c.getAttribute('#palco-1', 'aria-pressed'), 'true');
     await c.waitForTimeout(300); await shot(c, 'plateia-outra');
     await c.evaluate(() => guitarrero.net.ws.close());        // cai e volta sozinha, sem perder nada

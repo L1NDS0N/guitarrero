@@ -79,8 +79,8 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
         return m.t === 'create' ? rooms.create(conn, name, pic, v, m.open === true, m.part) : m.id !== undefined ? rooms.meet(conn, name, pic, v, m.id, m.part) : rooms.join(conn, name, m.room, m.key, pic, v, m.part);
       }
       case 'leave': return rooms.leave(conn);
-      case 'rooms': if (now - (conn.listed ?? 0) >= 900) { conn.listed = now; conn.send({ t: 'rooms', list: rooms.waiting(conn) }); } return;
-      case 'watch': rooms.leave(conn); return rooms.watch(conn, m.room);      // assistir: sem nome, só o código
+      case 'rooms': if (now - (conn.listed ?? 0) >= 900) { conn.listed = now; conn.send({ t: 'rooms', list: rooms.waiting(conn), live: rooms.playing(conn) }); } return;
+      case 'watch': rooms.leave(conn); return m.id !== undefined ? rooms.look(conn, m.id) : rooms.watch(conn, m.room);      // assistir: sem nome, só o código ou, da lista, o id
       case 'top': return validSong(m) ? conn.send({ t: 'top', song: m.song, diff: m.diff, lanes: m.lanes, part: m.part, list: await db.top(board(m), m.diff, m.lanes) }) : undefined;
       case 'begin':                                   // partida solo que quer entrar no ranking
         conn.solo = validSong(m) ? { song: m.song, diff: m.diff, lanes: m.lanes, part: m.part, at: now } : null;

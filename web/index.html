@@ -194,9 +194,11 @@
   <p id="plateia-musica"></p>
   <p id="plateia-estado" role="status"></p>
   <p id="plateia-aviso" role="status"></p>
+  <div class="botoes" id="plateia-torcida" role="group" aria-label="Reagir" hidden><button type="button" data-torcida="palma">Palmas</button><button type="button" data-torcida="assobio">Assobio</button><button type="button" data-torcida="fogo">Fogo</button></div>
   <div class="botoes"><button type="button" id="plateia-ver" class="principal" data-foco>Assistir</button><button type="button" id="plateia-sair">Sair</button></div>
 </section>
 <div id="palco" data-in="assistindo" role="group" aria-label="Quem você está vendo" hidden><button type="button" id="palco-0" data-foco></button><button type="button" id="palco-1"></button><button type="button" id="palco-sair">Sair</button></div>
+<div id="torcida" data-in="assistindo" role="group" aria-label="Reagir" hidden><button type="button" data-torcida="palma">Palmas</button><button type="button" data-torcida="assobio">Assobio</button><button type="button" data-torcida="fogo">Fogo</button></div>
 <button type="button" id="publico" hidden></button>
 <button type="button" id="frases" tabindex="-1" hidden>Frases</button>
 <div id="frases-lista" role="group" aria-label="Frases prontas" hidden></div>
@@ -270,7 +272,7 @@
 </dialog>
 
 <dialog id="salas" class="papel" aria-labelledby="salas-titulo">
-  <h2 id="salas-titulo">Salas esperando gente</h2>
+  <h2 id="salas-titulo">Salas</h2>
   <ul id="salas-lista"></ul>
   <p id="salas-aviso" role="status"></p>
   <div class="botoes"><button type="button" id="salas-criar" class="principal">Criar sala pública</button><button type="button" id="fechar-salas" class="voltar">Voltar</button></div>

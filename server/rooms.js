@@ -1,7 +1,7 @@
 // Salas de 2 a 8 pessoas. Cada aparelho julga os próprios toques; aqui passam o placar, os feitiços e a largada.
 import { randomBytes, randomInt } from 'node:crypto';
 import { Quota } from './accounts.js';
-import { SEATS, ALL, PACE, Log, feed } from './crowd.js';
+import { SEATS, ALL, PACE, CHEERS, CALM, SUM, Log, feed } from './crowd.js';
 import { EVERY, clean as meme } from './memes.js';
 import { songs, board, has, validResult, limit, card, cardLimit, LANES, LIST, int } from './songs.js';
 
@@ -28,7 +28,7 @@ export class Rooms {
 
   /** Sala nova: a de sempre, a do torneio e a do desafio só mudam o que passam aqui. */
   #fresh(o) {
-    const r = { code: o.code ?? newCode(this.all), id: randomBytes(6).toString('hex'), open: false, met: false, size: 2, arrows: 'cada', hands: 'cada', phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 4, same: false, players: [], timer: null, seats: [], pump: null, ...o };
+    const r = { code: o.code ?? newCode(this.all), id: randomBytes(6).toString('hex'), open: false, met: false, size: 2, arrows: 'cada', hands: 'cada', phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 4, same: false, players: [], timer: null, seats: [], pump: null, cheers: null, ...o };
     this.all.set(r.code, r);
     return r;
   }
@@ -43,6 +43,11 @@ export class Rooms {
     return [...this.all.values()].filter(r => r.phase === 'sala' && r.players.length < r.size && r.players[0].conn && r.players[0].v > 1 && !this.#apart(r, conn)).reverse()
       .sort((a, b) => b.open - a.open).slice(0, SHOWN)
       .map(r => ({ ...r.open && { id: r.id }, open: r.open, name: r.players[0].name, pic: r.players[0].pic, song: songs.has(r.list[r.pos].id) ? r.list[r.pos].id : null, mode: r.mode, lanes: r.lanes, players: r.players.length, max: r.size }));
+  }
+  /** Salas em jogo, para assistir: só a pública, com a plateia aberta pelos dois e com lugar. O id não é o código. */
+  playing(conn) {
+    return [...this.all.values()].filter(r => r.open && r.phase !== 'sala' && r.players.some(p => p.conn) && r.seats.length < SEATS && this.#open(r) && !this.#apart(r, conn)).reverse().slice(0, SHOWN)
+      .map(r => ({ id: r.id, song: songs.has(r.list[r.pos].id) ? r.list[r.pos].id : null, mode: r.mode, lanes: r.lanes, n: r.seats.length, players: r.players.map(p => ({ name: p.name, pic: p.pic })) }));
   }
   #apart(r, conn) { return r.players.some(p => this.apart(conn, p.conn)); }      // quem bloqueou ou foi bloqueado
   /** Entra por um toque na lista: só sala pública. As duas pessoas podem não se conhecer, e a ligação direta espera o sim das duas. */
@@ -174,12 +179,21 @@ export class Rooms {
 
   /** Aberta só se todo mundo que joga sabe dela e deixa: aplicativo antigo não tem como ver nem fechar. */
   #open(r) { return r.size === 2 && !r.cup && r.players.every(p => p.crowd === true); }
+  /** Assiste por um toque na lista: só enquanto a sala for pública. */
+  look(conn, id) {
+    const r = [...this.all.values()].find(q => q.id === id);
+    if (!r?.open || !this.#open(r) || this.#apart(r, conn)) return conn.err('foi', 'Essa partida acabou ou fechou a plateia. Escolha outra.');
+    this.#sit(r, conn);
+  }
   watch(conn, code) {
     if ((conn.tries ??= 0) >= 5) return conn.close();         // adivinhar as quatro letras custa caro
     if (this.barred(conn)) return;
     const r = this.all.get(String(code).toUpperCase());
     if (!r || this.#apart(r, conn)) { conn.tries++; this.miss(conn); return conn.err('sala', 'Não achei essa sala. Confira as quatro letras.'); }       // quem foi bloqueado também não assiste
     if (!this.#open(r)) return conn.tries++, conn.err('plateia', r.size > 2 ? 'A plateia é só de sala para duas pessoas.' : r.players.some(p => p.crowd === undefined) ? 'Alguém nessa sala está com uma versão antiga do jogo, sem plateia.' : 'A plateia dessa sala está fechada.');
+    this.#sit(r, conn);
+  }
+  #sit(r, conn) {
     if (r.seats.length >= SEATS || this.seats >= ALL) return conn.err('lotada', 'A plateia está cheia. Tente daqui a pouco.');
     conn.bench = { room: r, at: new Map() };
     r.seats.push(conn); this.seats++;
@@ -198,13 +212,26 @@ export class Rooms {
   }
   #clear(r, why) {
     clearTimeout(r.pump); r.pump = null;
+    clearTimeout(r.cheers?.timer); r.cheers = null;
     for (const c of r.seats) { c.bench = null; this.seats--; c.send({ t: 'out', why }); }
     r.seats = [];
+  }
+  /** Reação de quem assiste, sem nome: a sala junta as que chegam perto e manda uma conta só, a quem joga e à plateia. Aplicativo antigo não recebe. */
+  #cheer(conn, k) {
+    const { room: r } = conn.bench, i = CHEERS.indexOf(k), now = Date.now();
+    if (i < 0 || now - (conn.cheered ?? 0) < CALM) return;
+    conn.cheered = now;
+    r.cheers ??= { n: CHEERS.map(() => 0), timer: setTimeout(() => {
+      const { n } = r.cheers;
+      r.cheers = null;
+      for (const c of [...r.players.filter(p => p.crowd !== undefined).map(p => p.conn), ...r.seats]) c?.send({ t: 'cheer', n });
+    }, SUM) };
+    r.cheers.n[i]++;
   }
   /** A sala vista de fora: sem código, sem chave e sem nada além do que está na tela. */
   #show(r) {
     if (!r.seats.length) return;
-    const m = { t: 'seat', phase: r.phase, song: r.list[r.pos], mode: r.mode, lanes: r.lanes, n: r.seats.length, ...(r.phase === 'tocando' && { at: r.at }), players: r.players.map(p => ({ name: p.name, pic: p.pic, diff: p.diff, part: this.#part(r, p), online: !!p.conn })) };
+    const m = { t: 'seat', phase: r.phase, song: r.list[r.pos], mode: r.mode, lanes: r.lanes, n: r.seats.length, cheer: true, ...(r.phase === 'tocando' && { at: r.at }), players: r.players.map(p => ({ name: p.name, pic: p.pic, diff: p.diff, part: this.#part(r, p), online: !!p.conn })) };
     for (const c of r.seats) c.send(m);
   }
   /** Para quem joga: quantos assistem, se está aberta e qual evento a sala espera. Aplicativo antigo não recebe. */
@@ -234,7 +261,7 @@ export class Rooms {
 
   handle(conn, m) {
     const { room: r, player: p } = conn;
-    if (conn.bench) return;                            // da plateia não sai nada
+    if (conn.bench) return m.t === 'cheer' ? this.#cheer(conn, m.k) : undefined;       // da plateia não sai mais nada
     if (!r) return conn.err('fora', 'Você não está em uma sala.');
     switch (m.t) {
       case 'set':
@@ -444,5 +471,5 @@ export class Rooms {
     r.cup.done(all[winner].key, Object.fromEntries(all.map((p, i) => [p.key, list[i].score])));
   }
 
-  close() { for (const r of this.all.values()) { clearTimeout(r.timer); clearTimeout(r.pump); for (const p of r.players) clearTimeout(p.gone); } }
+  close() { for (const r of this.all.values()) { clearTimeout(r.timer); clearTimeout(r.pump); clearTimeout(r.cheers?.timer); for (const p of r.players) clearTimeout(p.gone); } }
 }

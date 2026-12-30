@@ -89,7 +89,7 @@ export function cleanScreen(home) {
     if (home.cloud()?.on) return question({ title: 'Sua conta guarda os recordes', yes: 'Abrir Meu progresso', keep: true,
       text: 'Apagados só aqui, eles voltariam sozinhos. Em Meu progresso, use Apagar conta, ou Desligar este aparelho se quiser que eles continuem nos outros. Depois volte aqui.' });
     question({ title: 'Apagar todos os recordes?', yes: 'Apagar os recordes', go: home.wipe, done: 'Recordes apagados.',
-      text: 'Somem os pontos, as estrelas e as marcas da turma de todas as músicas neste aparelho. Músicas, opções e nome ficam, e o ranking da internet não muda. Não dá para desfazer.' });
+      text: 'Somem os pontos, as estrelas e as marcas da turma de todas as músicas neste aparelho. Músicas, campanha, opções e nome ficam, e o ranking da internet não muda. Não dá para desfazer.' });
   }
   const options = () => question({ title: 'Voltar as opções ao padrão?', yes: 'Voltar ao padrão', go: () => home.reset({ ...BASE, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }), done: 'Opções como no começo.',
     text: `As Opções, a dificuldade, as cordas, a velocidade, o atraso do som e os ajustes da voz voltam ao que eram no começo. Músicas, recordes, nome e rosto ficam.${home.cloud()?.on ? ' Com a conta ligada, os seus outros aparelhos mudam também.' : ''}` });

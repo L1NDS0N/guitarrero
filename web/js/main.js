@@ -71,7 +71,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, theme: 2, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
@@ -358,6 +358,7 @@ const OPTIONS = [                                           // chave, nome, lege
 /** O cenário escolhido, na cena e no nome do botão que a mostra inteira (folk.js). */
 function venueNow() { venue(opt.place); $('#abrir-quintal').textContent = yardGL() ? PLACES[opt.place] ?? PLACES[0] : PLACES[0]; }
 let panel = null;                                           // a tela (options.js)
+const LOUD = ['Desligada', 'Baixa', 'Média', 'Alta'];       // a trilha do menu
 // Perfil gráfico (issue #133): a escolha da pessoa vale sempre; no Automático (-1), quem troca é pace.js. Fica neste aparelho.
 const GRAPHICS = [['Alto', 'Tudo no máximo'], ['Médio', 'Quase igual, e pesa menos'], ['Leve', 'Para celular mais fraco'], ['Mínimo', 'O mais leve de todos']];
 let pacer = new Pace(...opt.ritmo), mood = MENU, lastT = 0;
@@ -377,7 +378,7 @@ function keepPace(t) {
   store(); regraph(pacer.level); panel?.draw();
 }
 function drawOptions() {
-  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent; snd.shout(opt.cry);
+  feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent; snd.shout(opt.cry); snd.setTheme(opt.theme);
   if (!feel.on || !feel.hum) feel.stop();
   for (const k in shown) shown[k] = opt[k];
   document.body.toggleAttribute('data-em-pe', touch && opt.up);
@@ -386,17 +387,18 @@ function drawOptions() {
 }
 function setupOptions() {
   const menu = () => screen === 'menu', onOff = on => [on ? 'Ligado' : 'Desligado', on];
-  const here = { pedals: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
+  const here = { theme: menu, pedals: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
   panel = optionsScreen({
     options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => (k === 'shake' ? motion.said : k === 'graficos' && (GRAPHICS[opt.graficos] ? `${GRAPHICS[opt.graficos][1]}.` : `O jogo escolhe conforme o aparelho. Agora: ${GRAPHICS[detail][0]}.`)),
     name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
-    state: k => (k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
+    state: k => (k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'theme' ? [LOUD[opt.theme], opt.theme > 0] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
     tip: () => { if (menu()) tips.offer($('#opcoes'), ['opcoes']); },
     act: k => {
       if (k === 'shake') return motion.next();
       if (k === 'lean') return motion.ease();
       if (k === 'rival') return view.next();
       if (k === 'place') { opt.place = (opt.place + 1) % PLACES.length; store(); venueNow(); return panel.draw(); }
+      if (k === 'theme') { opt.theme = (opt.theme + 1) % LOUD.length; store(); return drawOptions(); }
       if (k === 'graficos') return setGraphics(opt.graficos < LEVELS - 1 ? opt.graficos + 1 : -1);      // Automático, Alto, Médio, Leve, Mínimo e de novo
       if (k === 'rever') { $('#opcoes').close(); opt.intro = false; store(); return welcome(); }
       opt[k] = !opt[k];

@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 final class Clean {
     static final String APK = "guitarrero.apk";
     /** As opções de fábrica. Nome, rosto, recordes, dicas, mapas de controle e a conversa (quem desligou não a quer de volta) não são opção. */
-    static final String[][] BASE = {{"diff", "1"}, {"lanes", "4"}, {"take", "0"}, {"rival", "0"}, {"place", "0"}, {"speed", "0"}, {"offset", "0"}, {"lyrics", "1"}, {"silent", "0"}, {"bar", "1"}, {"chords", "1"}, {"tint", "1"}, {"strings", "1"}, {"split", "1"}, {"kit", "1"}, {"slide", "1"}, {"tie", "1"}, {"moon", "1"}, {"arrow", "1"}, {"pulls", "0"}, {"pins", "0"}, {"up", "0"},
+    static final String[][] BASE = {{"diff", "1"}, {"lanes", "4"}, {"take", "0"}, {"rival", "0"}, {"place", "0"}, {"theme", "2"}, {"speed", "0"}, {"offset", "0"}, {"lyrics", "1"}, {"silent", "0"}, {"bar", "1"}, {"chords", "1"}, {"tint", "1"}, {"strings", "1"}, {"split", "1"}, {"kit", "1"}, {"slide", "1"}, {"tie", "1"}, {"moon", "1"}, {"arrow", "1"}, {"pulls", "0"}, {"pins", "0"}, {"up", "0"},
         {"graficos", "-1"}, {"calm", "0"}, {"shake", "2"}, {"lean", "2"}, {"buzz", "1"}, {"hum", "1"}, {"cry", "1"}, {"wide", "1"}, {"cam", "1"}, {"moves", "1"}, {"vroom", "1"}, {"vfx", "normal"}, {"vlevel", "-45"}, {"vvol", "100"}, {"vmute", "0"}, {"vduck", "0"}, {"vclean", "1"}, {"memes", "1"}, {"memeOut", "1"}, {"memeOk", "0"}, {"memeVol", "70"}};
     private static final Pattern BLOCK = Pattern.compile("[an][0-9a-f]{64}(\\.parte|\\.json)?"), NET = Pattern.compile("(voz|bateria|baixo|guitarra|teclado)\\.[0-9a-f]{12}"),
         HALF = Pattern.compile(NET + "\\.novo"), LYRICS = Pattern.compile("letra-[A-Za-z0-9_-]+\\.lrc"), RECORD = Pattern.compile("best2?/.+"), RECEIVED = Pattern.compile("sala\\|[0-9a-f]{64}");

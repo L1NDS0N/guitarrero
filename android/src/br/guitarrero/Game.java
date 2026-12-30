@@ -922,7 +922,7 @@ final class Game implements Rules.Events {
     private void resume() {
         aim(true, () -> { clearInput(); enter.kind = Entrance.NONE; snd.start(pausedAt); screen = Screen.PLAY; });
     }
-    private void menu() { singing = tour = false; stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); home.leaving = false; screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
+    private void menu() { stands.leave(""); singing = tour = false; stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); home.leaving = false; screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
     /** De volta à escolha da música: quem largou a espera continua no passo em que estava; quem veio de uma partida, nas capas. */
     private void again() { if (trial != null) { endTrial("Teste parado."); return; } boolean back = tour; int step = screen == Screen.LOADING ? steps.at : Steps.COVERS; menu(); if (back) { campanha.open(); return; } songs(); steps.start(step); }
     /** Toca uma da campanha: o resultado, o Sair e o Voltar levam de volta a ela. */
@@ -1490,7 +1490,7 @@ final class Game implements Rules.Events {
         l.add(new Home.Place("Ranking", "Quem tá rocheda em cada música", null, "coroa", this::openRank));
         l.add(new Home.Place(lessons.optString(0), lessons.optString(1), null, "cordel", () -> drills.open(Screen.MENU)));
         l.add(new Home.Place("Opções", "Letra, acordes, cordas e som", null, null, this::openOptions));
-        for (int i = 0; i < l.size(); i++) { final int k = i; final Runnable go = l.get(i).go; l.get(i).go = () -> { mainAt = k; go.run(); }; }
+        for (int i = 0; i < l.size(); i++) { final int k = i; final Runnable go = l.get(i).go; l.get(i).go = () -> { mainAt = k; stands.leave(""); go.run(); }; }       // quem sai desiste da plateia que ainda não respondeu
         return l;
     }
     private void drawMenu() {

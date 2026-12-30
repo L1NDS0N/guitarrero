@@ -1196,6 +1196,7 @@ function setupNet(url) {
     aim = true; $('#salas').close(); warn(`A sala de ${b.dataset.dono} é privada: peça as quatro letras.`);
   };
   $('#fechar-online').onclick = () => $('#online').close();
+  $('#online').addEventListener('close', () => { if (stands.code && !stands.seat && !room) stands.leave(); });      // quem sai desiste da plateia que ainda não respondeu
   $('#sala-musica').onchange = e => {
     const id = e.target.value;
     if (cat.songs.some(s => s.own && s.id === id)) block.put(id, true).catch(x => { warn(x.message); if (room) drawRoom(); });

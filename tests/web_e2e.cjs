@@ -1629,6 +1629,9 @@ const cases = {
     await c.click('#abrir-dupla'); await c.fill('#codigo', 'QQQQ'); await c.click('#assistir');
     await c.waitForFunction(() => /Não achei/.test(document.querySelector('#online-aviso').textContent));
     const code = await a.textContent('#sala-codigo');
+    // Quem fecha a janela antes de o servidor responder desiste: a plateia não abre depois, por cima do que estiver fazendo
+    await c.fill('#codigo', code); await c.evaluate(() => { document.querySelector('#assistir').click(); document.querySelector('#fechar-online').click(); }); await c.waitForTimeout(1500);
+    assert.deepStrictEqual(await c.evaluate(() => [guitarrero.screen, !!guitarrero.stands.code]), ['menu', false], 'a plateia abriu depois de a pessoa desistir'); await c.click('#abrir-dupla');
     await c.fill('#codigo', code); await c.click('#assistir');
     await c.waitForFunction(() => guitarrero.screen === 'plateia');
     assert.match(await c.textContent('#plateia'), /Zeca.*Maria, Baixo.*Coco do Lobisomem.*Tocando agora.*Você tem esta música/s);

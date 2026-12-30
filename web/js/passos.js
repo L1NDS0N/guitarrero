@@ -208,7 +208,7 @@ export class Passos {
     const had = box.contains(document.activeElement);
     box.dataset.de = key; box.hidden = l.length < 3;
     box.replaceChildren(...l.map(([c, i]) => {
-      const b = button(c, () => { this.#home.take(row[i]); $(`#letras [data-v="${c}"]`)?.focus({ preventScroll: true }); });
+      const b = button(c, () => { this.#home.take(this.#home.songs()[i]);      /* a fileira de agora: a mesma faixa de letras serve a outra aba */ $(`#letras [data-v="${c}"]`)?.focus({ preventScroll: true }); });
       b.dataset.v = c; b.disabled = i < 0; b.setAttribute('aria-pressed', c === now); if (c === '#') b.setAttribute('aria-label', 'Números e sinais');
       return b;
     }));

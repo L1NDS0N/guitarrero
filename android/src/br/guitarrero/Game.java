@@ -1342,6 +1342,7 @@ final class Game implements Rules.Events {
     void close(float right, float y, boolean dark, Runnable go) {
         float s = Buttons.LEAST, x = right - s;
         boolean down = held(x, y, s, s), f = zone(x, y, s, s, go);
+        buttons.get(buttons.size() - 1).text = "Fechar";
         Buttons.close(a, x + s / 2, y + s / 2, 19, down, f ? dark ? Buttons.EMBER : Buttons.BLUE : 0);
     }
     /** Só o toque, sem desenho. */

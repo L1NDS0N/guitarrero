@@ -82,7 +82,7 @@ final class PedalCheck {
                 p.g.touch(0, at[0] + at[2], at[1], 2); p.step(16);
                 p.shot("pedaleira-" + (int) v[0]);
                 press(p, "Tirar"); must(rows(r.list()).equals("brasa:1 grota:1"), "tirar: " + rows(r.list()));
-                press(p, "Voltar"); must(p.g.screen == Game.Screen.OPTIONS && p.snd.demo == null, "sair cala a prévia");
+                press(p, "Fechar"); must(p.g.screen == Game.Screen.OPTIONS && p.snd.demo == null, "sair cala a prévia");
             } finally { Check.high = 360; }
         }
         System.out.println("  ok   pedaleira: a tela, deitada e em pé");

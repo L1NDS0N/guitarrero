@@ -4,6 +4,7 @@
   human.py solo  jogo.cue pasta_das_musicas   acertos, erro proposital, pausa, recomeço e saída
   human.py baixo jogo.cue pasta_das_musicas   Jogo Rápido no baixo: Triângulo escolhe, e volta à guitarra
   human.py dupla jogo.cue pasta_das_musicas   Co-op com dois controles e Star Power junto
+  human.py manche jogo.cue pasta_das_musicas  controle de manche: as manobras valem, errar uma não custa nada, e a pausa as desliga
   human.py morte jogo.cue pasta_das_musicas   duelo entre duas pessoas paradas: empate e Morte Súbita
   human.py grito jogo.cue pasta_das_musicas   os gritos do erro, sem repetir o de antes; e, no fim, "taca o pau, doido!" 1 s depois da pancada, menos para quem já saiu
 """
@@ -50,6 +51,28 @@ def notes_press(notes, f0, t0, skip=(), pad=""):
         a = round(f0 + (ms - t0) / FRAME_MS)
         out.append(f"{a}-{a + max(3, round(sus / FRAME_MS))}:" + "+".join(pad + LANE[k] for k in range(5) if mask >> k & 1))
     return out
+
+
+def manche(cue, songs):
+    notes = load(songs, "Bai")["diffs"][MEDIUM]
+    tty = play(cue, 900, QUICK, "", "--stick", "")
+    f0, t0 = som(tty)[0]
+    moves = [tuple(map(int, m)) for m in re.findall(r"\[MANCHE\] ms=(\d+) tipo=(\d) lado=(-?\d) ida=(\d+)", tty)]
+    assert len(moves) >= 3 and {k for _, k, _, _ in moves} <= {1, 3}, tty
+    assert "[MANCHE]" not in play(cue, 900, QUICK), "manobra sem manche"
+    stick = []
+    for i, (ms, kind, side, _) in enumerate(moves):   # a segunda, para o lado errado; os manches se revezam
+        a = round(f0 + (ms - t0) / FRAME_MS) + (0 if kind == 3 else 8)
+        stick.append(f"{a}-{a + 30}:{'lr'[i & 1]}{-side if i == 1 else side}")
+    press = QUICK + notes_press(notes, f0, t0)
+    shot = f"{round(f0 + (moves[0][0] - t0) / FRAME_MS) - 40},{round(f0 + (moves[0][0] - t0) / FRAME_MS) + 30}"
+    tty = play(cue, f0 + 4500, press, shot, "--stick", ",".join(stick))
+    won, (hits, total) = len(re.findall(r"\[MANOBRA\]", tty)), result(tty)
+    print(f"  manche: {won} de {len(moves)} manobras (esperado {len(moves) - 1}), {hits}/{total} notas")
+    assert won == len(moves) - 1 and hits == total == len(notes), tty
+    a = f0 + 60
+    off = play(cue, a + 300, QUICK + [f"{a}:start"] + [f"{a + 20 + 10 * i}:down" for i in range(4)] + [f"{a + 80}:right", f"{a + 110}:start"], str(a + 100), "--stick", "")
+    assert "[MANOBRAS] ligadas=0" in off, off
 
 
 def result(tty, tag="FIM"):
@@ -134,4 +157,4 @@ def grito(cue, songs):
     assert cut < heard * 0.6, (heard, cut)
 
 
-{"solo": solo, "baixo": baixo, "dupla": dupla, "morte": morte, "grito": grito}[sys.argv[1]](*sys.argv[2:4])
+{"solo": solo, "baixo": baixo, "dupla": dupla, "manche": manche, "morte": morte, "grito": grito}[sys.argv[1]](*sys.argv[2:4])

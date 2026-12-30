@@ -84,7 +84,10 @@ final class WebHand implements Hand.Wire {
         String p = u.toString().startsWith(HOME) && u.getPath() != null ? u.getPath() : "";
         try {
             if (p.equals("/mao.html")) return give("text/html", asset("mao.html"));
-            if (p.equals("/mao.css")) return give("text/css", asset("mao.css"));
+            if (p.matches("/css/[a-z]+\\.css")) return give("text/css", asset(p.substring(5)));
+            if (p.matches("/assets/(papel|borda)\\.webp")) return give("image/webp", asset(p.substring(8)));
+            if (p.equals("/assets/moldura.webp")) return give("image/webp", act.getAssets().open("moldura.webp"));
+            if (p.matches("/assets/(GermaniaOne|Sancreek)-Regular\\.ttf")) return give("font/ttf", act.getAssets().open(p.substring(8)));
             if (p.matches("/js/[a-z-]+\\.js")) return give("text/javascript", asset(p.substring(4)));
             if (p.matches("/assets/mao/olho(-rapido)?\\.wasm")) return give("application/wasm", asset(p.substring(12)));
             if (p.matches("/assets/mao/(mao\\.net|fina\\.net|sinais\\.webp)")) {

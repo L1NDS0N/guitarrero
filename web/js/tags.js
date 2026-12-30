@@ -11,7 +11,8 @@ const seven = (b, i) => (b[i] & 127) << 21 | (b[i + 1] & 127) << 14 | (b[i + 2] 
 const big = (b, i) => (b[i] * 2 ** 24 + (b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3])) || 0;
 const little = (b, i) => ((b[i] | b[i + 1] << 8 | b[i + 2] << 16) + b[i + 3] * 2 ** 24) || 0;
 const word = (b, i, n) => { let s = ''; for (let k = i; k < i + n && k < b.length; k++) s += String.fromCharCode(b[k]); return s; };
-const text = (b, a, z, set) => new TextDecoder(set).decode(b.subarray(a, Math.min(z, b.length)));
+const LONG = 4096, DEEP = 8;                               // bytes de um texto que se leem: a ficha guarda 60 letras; caixas uma dentro da outra: o nome fica na quarta
+const text = (b, a, z, set) => new TextDecoder(set).decode(b.subarray(a, Math.min(z, a + LONG, b.length)));
 const neat = (s, n) => s.replace(/^\ufeff/, '').split('\0')[0].replace(/\s+/g, ' ').trim().slice(0, n).trim();
 
 function put(out, key, s) {
@@ -77,7 +78,8 @@ function flac(b, i, out) {
     i += 4 + n;
   }
 }
-function mp4(b, i, end, out, path) {
+function mp4(b, i, end, out, path, deep = 0) {
+  if (deep > DEEP) return;
   while (i + 8 <= end) {
     const id = word(b, i + 4, 4);
     let n = big(b, i), head = 8;
@@ -85,8 +87,8 @@ function mp4(b, i, end, out, path) {
     if (n === 0) n = end - i;
     if (n < head || i + n > end) return;
     const a = i + head, z = i + n;
-    if (['moov', 'udta', 'ilst'].includes(id)) mp4(b, a, z, out, id);
-    else if (id === 'meta') mp4(b, a + 4, z, out, id);
+    if (['moov', 'udta', 'ilst'].includes(id)) mp4(b, a, z, out, id, deep + 1);
+    else if (id === 'meta') mp4(b, a + 4, z, out, id, deep + 1);
     else if (path === 'ilst' && word(b, a + 4, 4) === 'data') {
       const key = { '\xa9nam': 'title', '\xa9ART': 'artist', '\xa9alb': 'album', '\xa9gen': 'genre', '\xa9day': 'year' }[id];
       if (key) put(out, key, text(b, a + 16, Math.min(z, a + big(b, a)), 'utf-8'));

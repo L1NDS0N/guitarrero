@@ -238,7 +238,7 @@ final class Queue {
             g.host.log("ESTUDIO " + x.id + " " + x.notes[0] + " " + x.notes[1] + " " + x.notes[2] + " " + x.notes[3] + " " + x.length + " " + x.gen);
         }
         s.id = x.id; s.title = x.title; s.part = x.part;
-        s.end = x.empty() ? "Pronta para editar." : "Pronta para tocar." + (x.gen < Transcriber.GEN ? " Não consegui separar os instrumentos: com internet, toque em Atualizar música." : "");
+        s.end = x.empty() ? "Pronta para editar." : "Pronta para tocar." + (x.gen < Transcriber.GEN ? " Não consegui separar os instrumentos: toque em Atualizar música para tentar de novo." : "");
         g.arrived(x);
         return x;
     }
@@ -275,7 +275,7 @@ final class Queue {
             if (s.state == GOOD) { good++; one = s; blank |= s.kind == SONG && s.want == null; if (s.end.contains("separar os instrumentos:")) whole++; }
             else if (s.state == BAD) { bad.append(' ').append(s.title).append(": ").append(s.end); if (one == null) one = s; }
         }
-        String todo = blank ? " para editar" : " para tocar", more = ((whole > 0 ? " Não consegui separar os instrumentos: com internet, toque em Atualizar música." : "") + bad).trim(), title, text = more;
+        String todo = blank ? " para editar" : " para tocar", more = ((whole > 0 ? " Não consegui separar os instrumentos: toque em Atualizar música para tentar de novo." : "") + bad).trim(), title, text = more;
         if (all == 1 && one != null && one.kind != SONG) {
             boolean ok = good == 1;
             title = one.kind == PART ? (ok ? "Notas de " : "Não deu para fazer as notas de ") + name(one.part) + (ok ? " prontas" : "")

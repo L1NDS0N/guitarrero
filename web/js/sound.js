@@ -2,9 +2,11 @@
 import { RIFF, riff } from './pedal.js';
 import { ALONE, BLUE, GONE, PLAY, REST, peak, room, soft, unpack } from './lift.js';
 
-let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, other = false, open = null, isOpen = false, missed = false;
+let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, open = null, isOpen = false, missed = false;
 let stomp = null, chains = [], swung = [false, 0];           // a pedaleira (pedal.js): o AudioWorklet pronto, os pedais ligados e o último balanço dito
 let lift = null;                                            // a faixa do instrumento, somada por cima da música: { buf, lag, bus, gain, node }
+
+const SCREAMS = ['miss', 'miss2', 'miss3'], VOICES = ['lobisomem', 'saci', 'papagaio', 'alma', 'et', 'boitata', 'radio'].map(v => `-${v}`);       // os gritos do erro e os filtros de voz por que eles também passam: tools/gritos.py
 
 export async function wake() {
   if (!ctx) {
@@ -13,7 +15,7 @@ export async function wake() {
     duck.channelCountMode = 'explicit';                     // música mono sai igual dos dois lados: sem isto, os lados do fogo azul (E - D) pendiam para a esquerda
     under = ctx.createGain();     // a música, para baixar quando alguém fala
     duck.connect(under).connect(ctx.destination);
-    for (const n of ['miss', 'miss2', 'go', 'ambience', 'starpower', 'gameover', 'snap', 'wrong', 'fim', 'cem', 'uivo', 'alavanca', 'volta'])
+    for (const n of ['taca', 'azul', 'ambience', 'gameover', 'snap', 'wrong', 'fim', 'cem', 'uivo', 'alavanca', 'volta', ...SCREAMS.flatMap(s => ['', ...VOICES].map(v => `gritos/${s}${v}`))])
       fetch(`assets/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { fx[n] = b; }).catch(() => {});
   }
   if (ctx.state !== 'running') await ctx.resume();
@@ -31,12 +33,12 @@ function shot(name, rate = 1, vol = 1, loop = false, delay = 0) {
 }
 export const play = shot;
 
-// Uivo e "taca o pau, doido!", quando a garrafa quebra
-export function star() { shot('starpower', 1, 0.6); shot('go', 1, 0.75); }
+// Quando a garrafa quebra: o vidro, o "taca o pau, doido!" do lobisomem por cima do uivo dele, num arquivo só (tools/gritos.py)
+export function star() { err('azul', 1, 0.6); }
 
-// Game over: a pancada e, passada a tranca, o "taca o pau, doido!"
+// Game over: a pancada e, passada a tranca, o "taca o pau, doido!", na mesma voz
 let goNode = null;
-export function over() { shot('gameover', 1, 0.9); goNode = shot('go', 1, 0.8, false, 1.0); }
+export function over() { shot('gameover', 1, 0.9); goNode = shot('taca', 1, 0.8, false, 1.0); }
 
 // Música terminada; com 100%, a frase sobe e vem o rojão (tools/end_sfx.py). Sair ou tocar de novo cala
 export function done(all) { goNode = shot(all ? 'cem' : 'fim', 1, 0.55); }
@@ -45,6 +47,9 @@ export function done(all) { goNode = shot(all ? 'cem' : 'fim', 1, 0.55); }
 // Embaixo de cada um vai a nota errada, seca e curta. Sair, pausar ou recomeçar cala tudo (stop)
 export const CRIES = [0.36, 0.24, 0.2], GAP = 0.45;
 let cries = [], errs = [], loud = true;
+/** O grito desta vez: um dos três, nunca o de antes, e metade das vezes num filtro de voz. Igual a Cries.scream. */
+let who = -1;
+export function scream(rnd = Math.random) { who = who < 0 ? Math.floor(rnd() * 3) : (who + 1 + Math.floor(rnd() * 2)) % 3; return SCREAMS[who] + (rnd() < 0.5 ? '' : VOICES[Math.floor(rnd() * VOICES.length)]); }
 /** Com os gritos ou só com a nota errada (Opções). */
 export function shout(on) { loud = on; }
 function err(name, rate, vol) {
@@ -67,7 +72,7 @@ export function miss() {
   lastMiss = ctx.currentTime;
   err('wrong', 0.94 + Math.random() * 0.12, 0.3);
   if (!loud || cries.length >= CRIES.length) return;
-  const e = err((other = !other) ? 'miss' : 'miss2', 0.9 + Math.random() * 0.28, CRIES[cries.length]);
+  const e = err(`gritos/${scream()}`, 0.9 + Math.random() * 0.28, CRIES[cries.length]);
   if (e) cries.push(e);
 }
 /** Corda arrebentando, junto do desenho (strings.js). */

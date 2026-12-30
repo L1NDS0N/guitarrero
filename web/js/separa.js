@@ -48,6 +48,19 @@ export class Engine {
   }
 }
 
+const TAIL = N / 2, FINE = 16384;                           // o que o trecho seguinte ainda soma; degraus da faixa guardada, que cabe em 16 bits até o dobro do volume cheio
+/** Faixas prontas depois do trecho s, para continuar dele se tudo parar: as amostras novas de cada uma e a ponta. from e upto como em Sound.until. */
+export function pack(stems, from, upto) {
+  const end = Math.min(stems[0].length, upto + TAIL), n = end - from, out = new Int16Array(n * stems.length);
+  stems.forEach((d, i) => { for (let k = 0; k < n; k++) out[i * n + k] = Math.max(-32768, Math.min(32767, Math.round(d[from + k] * FINE))); });
+  return out;
+}
+/** A volta de pack. A ponta do trecho anterior é trocada pela soma inteira, que já a contém. */
+export function pour(part, stems, from) {
+  const n = part.length / stems.length;
+  stems.forEach((d, i) => { for (let k = 0; k < n; k++) d[from + k] = part[i * n + k] / FINE; });
+}
+
 /** O som em trechos de 512 quadros, e a volta: quem segura o espectro enquanto as redes trabalham. */
 export class Sound {
   constructor(module, left, right) {

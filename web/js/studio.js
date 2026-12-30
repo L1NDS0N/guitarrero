@@ -12,7 +12,7 @@ const MAX_MB = 100, MIN_S = 15, MAX_S = 720;
 const WHY = {
   curta: 'A música precisa ter pelo menos 15 segundos.', longa: 'A música passa de 12 minutos.', grande: `O arquivo passa de ${MAX_MB} MB.`,
   muda: 'Não achei batidas nesta gravação.', formato: 'O navegador não abriu este arquivo. Tente MP3, M4A, OGG ou WAV.', espaco: 'Não coube no espaço do navegador. Apague alguma música e tente de novo.',
-  copia: 'Este arquivo não é uma cópia das Minhas Músicas.', rede: 'Não consegui baixar o separador de instrumentos. Confira a internet e tente de novo.', ausente: 'Este instrumento quase não toca nesta gravação.', sumiu: 'O navegador apagou o som desta música. Ponha o arquivo de novo.', cancelada: 'Parado. A música continua como estava.',
+  copia: 'Este arquivo não é uma cópia das Minhas Músicas.', rede: 'Não consegui baixar o separador de instrumentos. Confira a internet e tente de novo.', parou: 'A separação dos instrumentos parou no meio, talvez por falta de memória. Feche outras abas e tente de novo.', velho: 'O separador de instrumentos não roda neste navegador. Atualize-o e tente de novo.', ausente: 'Este instrumento quase não toca nesta gravação.', sumiu: 'O navegador apagou o som desta música. Ponha o arquivo de novo.', cancelada: 'Parado. A música continua como estava.',
   mudou: 'Outra janela trocou as notas desta música.',
   calada: 'Quase não há voz nesta gravação. Escolha outra para cantar.',
 };
@@ -303,7 +303,7 @@ async function hearFile(file, want, lead, step, signal, { old = true, was = null
       split = { names: got.names, quiet: got.quiet, whole: got.names.every(k => lifts[k] || got.quiet.includes(k)) };
     }
     if (!old || want.some(k => MAPS.includes(k) && got.charts[k])) return { charts: got.charts, lifts, split, ms, gen: GEN };
-  } catch (e) { if (!old || e.code !== 'rede') throw e.code ? e : fail('trabalhador'); console.warn(`separador: ${e.message}`); gen = 1; }
+  } catch (e) { if (!old || !['rede', 'parou', 'velho'].includes(e.code)) throw e.code ? e : fail('trabalhador'); console.warn(`separador: ${e.message}`); gen = 1; }
   return { charts: { [want[0]]: await hear(pcm, lead, step, signal) }, lifts, split, ms, gen };
 }
 

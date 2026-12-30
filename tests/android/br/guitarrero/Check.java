@@ -328,6 +328,7 @@ public final class Check {
         for (int t = 0; t < 9000; t += 450) { d.miss(t, 0.9f, true); must(d.cries(t) <= 3, "gritos demais"); }
         int was = out.size(); c.miss(5000, 1, false); must(out.size() == was + 1 && out.get(was).equals("wrong"), "sem grito, só a nota errada");
         c.snap(6000); c.hush(); must(cut.contains(out.size()) && c.cries(6001) == 0, "sair cala");
+        c.end(7000, "cem", 0.55f); c.hush(); must(out.get(out.size() - 1).equals("cem") && cut.contains(out.size()), "sair do resultado cala a música do fim");
         for (int n : new int[] {29, 30}) {
             Rules.Note[] l = new Rules.Note[40];
             for (int i = 0; i < l.length; i++) l[i] = new Rules.Note(1000 + i * 500, 0, 0, 1 << i % 4);

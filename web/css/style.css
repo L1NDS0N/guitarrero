@@ -19,6 +19,7 @@ body:is([data-tela="jogo"], [data-tela="intro"], [data-tela="aula"]) { user-sele
 /* Os botões (#192): cinco tipos, e só eles, aqui e em Buttons.java. Secundário é o de sempre; .principal, um por tela; .voltar tem a seta;
    .opcoes com escolha dentro é o grupo, um trilho só; .icone é redondo. As telas mudam lugar e tamanho, não a cor. */
 button { font: inherit; color: var(--tinta); background: var(--barro); border: 2px solid var(--tinta); border-radius: 6px; padding: 6px 14px; min-height: 44px; cursor: pointer; box-shadow: 2px 3px 0 rgba(42, 21, 16, .4); }
+button { -webkit-tap-highlight-color: transparent; }
 button:hover { background: #fff0c8; }
 button:is([aria-pressed="true"], [aria-selected="true"]), button:active { background: var(--lacre); color: var(--cal); box-shadow: none; }
 .principal { font-family: Sancreek, Georgia, serif; font-size: 1.5rem; min-height: 54px; background: var(--lacre); color: var(--cal); box-shadow: inset 0 0 0 3px var(--lacre), inset 0 0 0 4px var(--filete), 2px 3px 0 rgba(42, 21, 16, .4); }

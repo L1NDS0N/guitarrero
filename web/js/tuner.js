@@ -30,7 +30,8 @@ export function tunerScreen({ opt, store, held, quiet }) {
   less.setAttribute('aria-label', 'Alvo mais grave'); more.setAttribute('aria-label', 'Alvo mais agudo');
   row.className = 'botoes'; label.htmlFor = range.id; label.append(late);
   row.append(less, aim, more, sample); voice.append(note, cents, tip);
-  box.append(title, mic, el('small', 'Só ouve enquanto está ligado. Nada é gravado nem sai do aparelho.'), canvas, voice, row, label, range, test, where, say, button('Pronto', 'fechar', () => { shut(); box.close(); }, true));
+  const end = button('', 'fechar', () => { shut(); box.close(); }); end.className = 'icone fechar'; end.setAttribute('aria-label', 'Fechar'); end.append(el('i')); title.tabIndex = -1; title.autofocus = true;
+  box.append(end, title, mic, el('small', 'Só ouve enquanto está ligado. Nada é gravado nem sai do aparelho.'), canvas, voice, row, label, range, test, where, say);
   range.oninput = () => keep(+range.value);
 
   /** Fecha o microfone já. */

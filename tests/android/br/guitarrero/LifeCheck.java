@@ -117,8 +117,8 @@ final class LifeCheck {
         Check.must("zabumbeira".equals(prefs.get("pic")), "rosto: " + prefs.get("pic"));
         p.typed = "Maria Preá"; p.tap(x + 100, y + 40);
         Check.must(p.g.who().equals("Maria Preá") && prefs.get("nick").equals("Maria Preá") && !prefs.containsKey("name"), "o nome não sai do aparelho: " + prefs.get("nick"));
-        p.tap(x + 500, y + 40); p.step(16);
-        Check.must(p.g.screen == Game.Screen.MENU, "Pronto volta ao menu");
+        Check.on(p, "Fechar");
+        Check.must(p.g.screen == Game.Screen.MENU, "o X volta ao menu");
         p.shot("vida-menu-2");
         prefs.put("life", "{\"v\":1"); prefs.put("last", "[[1]]"); prefs.put("prize", "x");     // estragado: começa de novo, sem travar
         Check.Phone q = new Check.Phone(640, prefs, null, true);

@@ -90,7 +90,7 @@ final class MemesCheck {
         return p;
     }
     private static void open(Check.Phone p) throws Exception {
-        p.g.go(Game.Screen.ONLINE); p.step(16); p.tap(p.vw / 2 - 100, 35 + 146);
+        p.g.go(Game.Screen.ONLINE); p.step(16); Check.host(p);
         p.until(() -> p.g.roomCode() != null, 16, "abrir a sala");
     }
     private static long sent;

@@ -217,7 +217,8 @@
 </dialog>
 
 <dialog id="voz" class="papel" aria-labelledby="voz-titulo">
-  <h2 id="voz-titulo">Voz</h2>
+  <button type="button" id="fechar-voz" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="voz-titulo" tabindex="-1" autofocus>Voz</h2>
   <p id="voz-ligacao" role="status">Falta alguém na sala.</p>
   <div id="voz-lista">
     <div class="linha"><span>Microfone<small>Use fone de ouvido: sem ele, a música volta pelo microfone. Nada é gravado.</small></span><div id="voz-modo" class="opcoes" role="group" aria-label="Microfone"></div></div>
@@ -230,7 +231,6 @@
     <button type="button" role="switch" data-voz="vclean" aria-label="Limpar o som"><span>Limpar o som<small>Tira ruído e eco e acerta o volume do microfone</small></span><b></b></button>
   </div>
   <p id="voz-aviso" role="status"></p>
-  <button type="button" id="fechar-voz" class="principal">Pronto</button>
 </dialog>
 
 <dialog id="receber" class="papel" aria-labelledby="receber-titulo" aria-describedby="receber-texto">
@@ -241,7 +241,8 @@
 </dialog>
 
 <dialog id="bloco" class="papel" aria-labelledby="bloco-titulo">
-  <h2 id="bloco-titulo">Bloco</h2>
+  <button type="button" id="fechar-bloco" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="bloco-titulo" tabindex="-1" autofocus>Bloco</h2>
   <p>As músicas que vocês vão tocar, na ordem. Dá para pôr as suas.</p>
   <div id="bloco-ideia" class="botoes" hidden></div>
   <ul id="bloco-lista"></ul>
@@ -251,11 +252,12 @@
   <div class="botoes"><select id="bloco-qual"></select><button type="button" id="bloco-por"></button></div>
   <div id="bloco-pede" hidden><p role="status"></p><div class="botoes"><button type="button" id="bloco-sim" class="principal">Tudo bem</button><button type="button" id="bloco-nao">Agora não</button></div></div>
   <p id="bloco-aviso" role="status"></p>
-  <button type="button" id="fechar-bloco" class="principal">Pronto</button>
 </dialog>
 
-<dialog id="online" class="papel" aria-labelledby="online-titulo">
-  <h2 id="online-titulo"></h2>
+<dialog id="online" class="destino" aria-labelledby="online-titulo">
+  <nav class="rumo" aria-label="Ir para"></nav>
+  <header><button type="button" id="fechar-online" class="voltar">Voltar</button><h2 id="online-titulo"></h2></header>
+  <div class="papel">
   <p id="online-modo"></p>
   <label for="apelido">Seu nome (aparece para os outros e no ranking)</label>
   <div id="quem-sou"><button type="button" id="rosto" aria-haspopup="dialog"></button>
@@ -264,7 +266,7 @@
   <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
     <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button><button type="button" id="assistir" title="Ver a partida dos outros, com o código da sala">Assistir</button></div></form>
   <p id="online-aviso" role="status"></p>
-  <button type="button" id="fechar-online" class="voltar">Voltar</button>
+  </div>
 </dialog>
 
 <dialog id="salas" class="papel" aria-labelledby="salas-titulo">
@@ -275,9 +277,9 @@
 </dialog>
 
 <dialog id="galeria" class="papel" aria-labelledby="galeria-titulo">
-  <h2 id="galeria-titulo"></h2>
+  <button type="button" id="fechar-galeria" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="galeria-titulo" tabindex="-1" autofocus></h2>
   <div id="rostos" role="group" aria-labelledby="galeria-titulo"></div>
-  <button type="button" id="fechar-galeria" class="principal">Pronto</button>
 </dialog>
 
 <dialog id="jogadores" class="papel" aria-labelledby="jogadores-titulo">
@@ -302,12 +304,12 @@
   <button type="button" id="jogadores-voltar" class="voltar">Voltar</button>
 </dialog>
 <dialog id="papo" class="papel" aria-labelledby="papo-titulo">
-  <h2 id="papo-titulo">Conversa da sala</h2>
+  <button type="button" id="fechar-papo" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="papo-titulo" tabindex="-1" autofocus>Conversa da sala</h2>
   <ol id="papo-falas" class="falas" role="log" aria-label="Conversa" tabindex="0"></ol>
   <form id="papo-escreve"><input id="papo-texto" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="Mensagem"><button type="submit">Enviar</button></form>
   <small id="papo-dica" role="status"></small>
   <button type="button" role="switch" id="papo-liga" aria-label="Chat nas salas"><span>Chat nas salas<small>Desligado, você não escreve nem recebe</small></span><b></b></button>
-  <button type="button" id="fechar-papo" class="principal">Pronto</button>
 </dialog>
 <dialog id="chamado" class="papel" aria-labelledby="chamado-titulo" aria-describedby="chamado-texto">
   <span id="chamado-rosto"></span><h2 id="chamado-titulo"></h2><p id="chamado-texto"></p><p id="chamado-tempo"></p>
@@ -327,13 +329,17 @@
   <p id="campeoes-vazio" role="status"></p>
 </dialog>
 
-<dialog id="ranking" class="papel" aria-labelledby="ranking-titulo">
-  <h2 id="ranking-titulo">Recordes</h2>
-  <select id="ranking-musica" aria-label="Música"></select>
-  <div class="opcoes" id="ranking-abas" role="tablist" aria-label="De quem"><button type="button" role="tab" id="aba-meu" aria-controls="ranking-folha">Meu</button><button type="button" role="tab" id="aba-turma" aria-controls="ranking-folha">Da turma</button><button type="button" role="tab" id="aba-global" aria-controls="ranking-folha">Global</button></div>
-  <div class="opcoes" role="group" aria-label="Partida"><button type="button" id="ranking-parte" title="Instrumento" hidden></button><button type="button" id="ranking-diff" title="Dificuldade"></button><button type="button" id="ranking-cordas" title="Cordas"></button><button type="button" id="ranking-jeito" title="Sozinho ou a dois"></button></div>
-  <div id="ranking-folha" role="tabpanel"><table id="ranking-lista"></table><p id="ranking-vazio" role="status"></p></div>
-  <button type="button" id="fechar-ranking" class="voltar">Voltar</button>
+<dialog id="ranking" class="destino" aria-labelledby="ranking-titulo">
+  <nav class="rumo" aria-label="Ir para"></nav>
+  <header><button type="button" id="fechar-ranking" class="voltar">Voltar</button><h2 id="ranking-titulo">Ranking</h2><select id="ranking-musica" aria-label="Música"></select></header>
+  <div id="ranking-filtros">
+    <div class="opcoes" id="ranking-abas" role="tablist" aria-label="De quem"><button type="button" role="tab" id="aba-meu" aria-controls="ranking-folha">Meu</button><button type="button" role="tab" id="aba-turma" aria-controls="ranking-folha">Da turma</button><button type="button" role="tab" id="aba-global" aria-controls="ranking-folha">Global</button></div>
+    <div class="opcoes" id="ranking-parte" role="group" aria-label="Instrumento" hidden></div>
+    <div class="opcoes" id="ranking-diff" role="group" aria-label="Dificuldade"></div>
+    <div class="com-nome"><span aria-hidden="true">Cordas</span><div class="opcoes" id="ranking-cordas" role="group" aria-label="Cordas"></div></div>
+    <div class="opcoes" id="ranking-jeito" role="group" aria-label="Sozinho ou a dois"></div>
+  </div>
+  <div id="ranking-folha" class="papel" role="tabpanel"><table id="ranking-lista"></table><p id="ranking-vazio" role="status"></p></div>
 </dialog>
 
 <dialog id="estudio" aria-labelledby="estudio-titulo">
@@ -404,7 +410,8 @@
 </dialog>
 
 <dialog id="nuvem" class="papel" aria-labelledby="nuvem-titulo">
-  <h2 id="nuvem-titulo">Meu progresso</h2>
+  <button type="button" id="fechar-nuvem" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="nuvem-titulo" tabindex="-1" autofocus>Meu progresso</h2>
   <div id="nuvem-fora">
     <p>Seu nome, rosto, recordes, conquistas e ajustes ficam guardados na internet, para continuar em outro aparelho. Sem senha e sem e-mail. As suas músicas não saem daqui.</p>
     <button type="button" id="nuvem-ligar" class="principal">Guardar meu progresso</button>
@@ -422,7 +429,6 @@
     </div>
   </div>
   <p id="nuvem-aviso" role="status"></p>
-  <button type="button" id="fechar-nuvem" class="principal">Pronto</button>
 </dialog>
 
 <dialog id="limpeza" class="papel" aria-labelledby="limpeza-titulo"></dialog>

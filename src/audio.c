@@ -149,7 +149,7 @@ typedef struct { uint32_t off, size, rate, pad; } SfxEntry;
 
 static uint32_t sfx_addr[SFX_COUNT];
 static uint16_t sfx_pitch[SFX_COUNT];
-static int      off_timer[5], miss_voice, miss_gap;
+static int      off_timer[5], miss_voice, miss_gap, star_t;
 
 #define V_MISS 0             // vozes 0..3, revezadas
 #define V_BOO  4
@@ -221,10 +221,13 @@ static void voice(int ch, int id, int pitch, int vl, int vr) {
 void sfx_miss(void) {
 	if (miss_gap > 0)
 		return;
-	int pitch = sfx_pitch[SFX_MISS] * (3350 + (int) (rnd() % 1800)) >> 12;
+	static int who;                            // um dos três gritos, nunca o de antes; metade das vezes, num filtro de voz (igual a scream em web/js/sound.js)
+	who = (who + 1 + rnd() % 2) % 3;
+	int cry   = SFX_MISS + who * CRY_VOICES + (rnd() % 2 ? 1 + rnd() % (CRY_VOICES - 1) : 0);
+	printf("[VAIA] %d\n", cry - SFX_MISS);
+	int pitch = sfx_pitch[cry] * (3350 + (int) (rnd() % 1800)) >> 12;
 	int pan   = rnd() % 0x1800;
-	static int other;                          // os dois gritos se revezam
-	voice(V_MISS + miss_voice, (other ^= 1) ? SFX_MISS : SFX_MISS2, pitch, (0x3600 - pan) * 4 / 5, (0x1e00 + pan) * 4 / 5);
+	voice(V_MISS + miss_voice, cry, pitch, (0x3600 - pan) * 4 / 5, (0x1e00 + pan) * 4 / 5);
 	off_timer[miss_voice] = 50 + rnd() % 25;
 	miss_voice = (miss_voice + 1) & 3;
 	miss_gap = 20;
@@ -240,17 +243,32 @@ void sfx_boo(void) {
 }
 
 void sfx_play(int id) {
+	if (id == SFX_STARPOWER) star_t = 0;
 	voice(id == SFX_STARPOWER ? V_SP : V_OVER, id, sfx_pitch[id], 0x3a00, 0x3a00);
 }
 
 void sfx_go(int on) {
-	if (on) voice(V_GO, SFX_GO, sfx_pitch[SFX_GO], 0x3a00, 0x3a00);
+	if (on) voice(V_GO, SFX_TACA, sfx_pitch[SFX_TACA], 0x3a00, 0x3a00);
 	else    SpuSetKey(0, 1 << V_GO);
 }
 
 void sfx_star(void) {
 	sfx_play(SFX_STARPOWER);
-	sfx_go(1);
+	star_t = 1;
+}
+
+/* Fogo azul: o estalo do vidro sai inteiro, a fala entra, e o uivo fica baixo até ela acabar. Os tempos são os de tools/gritos.py, em quadros. */
+#define SAY_AT   8
+#define SAY_END  81
+#define RISE     21
+static void star_update(void) {
+	if (!star_t) return;
+	int was = star_t, vol = 0x3a00;
+	star_t += frame_dt;
+	if (was < SAY_AT && star_t >= SAY_AT) sfx_go(1);
+	if (star_t >= SAY_AT) vol = star_t < SAY_END ? 0x1a00 : 0x1a00 + 0x2000 * (star_t - SAY_END) / RISE;
+	if (vol >= 0x3a00 && star_t >= SAY_END) { vol = 0x3a00; star_t = 0; }
+	SPU_CH_VOL_L(V_SP) = SPU_CH_VOL_R(V_SP) = vol;
 }
 
 void sfx_ambience(int on) {
@@ -272,6 +290,7 @@ void sfx_update(void) {
 		SPU_REVERB_VOL_L = SPU_REVERB_VOL_R = wide_vol;
 		if (!wide_vol) SpuSetCommonCDReverb(0);
 	}
+	star_update();
 	miss_gap -= frame_dt;
 	for (int i = 0; i < 4; i++)
 		if (off_timer[i] > 0 && (off_timer[i] -= frame_dt) <= 0)

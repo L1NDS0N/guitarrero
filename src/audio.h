@@ -17,14 +17,15 @@ extern int clock_max_err_ms;
 extern int clock_samples;
 
 // Efeitos curtos na SPU
-enum { SFX_MISS, SFX_AMBIENCE, SFX_STARPOWER, SFX_GAMEOVER, SFX_MISS2, SFX_GO, SFX_SNAP, SFX_WRONG, SFX_COUNT };
+enum { SFX_AMBIENCE, SFX_STARPOWER, SFX_GAMEOVER, SFX_TACA, SFX_SNAP, SFX_WRONG, SFX_MISS,
+	CRY_VOICES = 8, SFX_MISS2 = SFX_MISS + CRY_VOICES, SFX_COUNT = SFX_MISS + 3 * CRY_VOICES };      // cada um dos três gritos: puro e nos sete filtros de voz
 void sfx_upload(const uint32_t *pak);
 void sfx_miss(void);
 void sfx_snap(void);         // corda arrebentando
 void sfx_boo(void);          // a vaia inteira
 void sfx_play(int id);
 void sfx_ambience(int on);
-void sfx_go(int on);         // "taca o pau, doido!"; 0 cala
-void sfx_star(void);         // uivo e "taca o pau, doido!"
+void sfx_go(int on);         // "taca o pau, doido!", na voz do lobisomem; 0 cala
+void sfx_star(void);         // a garrafa quebra, e o lobisomem fala por cima do próprio uivo
 void sfx_wide(int on);       // a música se abre no modo azul
 void sfx_update(void);

@@ -2,7 +2,8 @@
 """assets/sfx/* (ou síntese) -> .VAG 22.050 Hz mono + SFX.PAK.
 
 SFX.PAK: u32 qtd, u32[3] 0, qtd x (u32 offset, u32 bytes, u32 hz, u32 0), blocos ADPCM
-alinhados a 64 bytes. A ordem é a de NAMES (enum SfxId no C).
+alinhados a 64 bytes. A ordem é a de NAMES (enum em src/audio.h).
+Os gritos com filtro e a fala do lobisomem vêm prontos de tools/gritos.py, os mesmos da web e do Android.
 """
 import struct
 import subprocess
@@ -14,17 +15,20 @@ import numpy as np
 from common import ROOT, find_audio
 
 SR = 22050
-NAMES = ["miss", "ambience", "starpower", "gameover", "miss2", "go", "snap", "wrong"]
+VOICES = ["lobisomem", "saci", "papagaio", "alma", "et", "boitata", "radio"]
+CRIES = [c + v for c in ("miss", "miss2", "miss3") for v in ("", *("-" + v for v in VOICES))]
+NAMES = ["ambience", "starpower", "gameover", "taca", "snap", "wrong"] + CRIES
+LOW, LONG = SR // 2, 1.3                                     # os com filtro: quase nada deles passa de 5 kHz, e o jogo solta cada um antes de 1,3 s
 FILT = np.array([(0, 0), (60, 0), (115, -52), (98, -55), (122, -60)])
 
 
-def load(path):
-    """Decodifica, corta o silêncio inicial e normaliza."""
+def load(path, hz=SR):
+    """Decodifica e corta o silêncio inicial."""
     r = subprocess.run(
         ["ffmpeg", "-v", "error", "-i", str(path), "-af",
          "highpass=f=70,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.01,"
          "acompressor=threshold=-24dB:ratio=3:attack=5:release=80",
-         "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True)
+         "-ac", "1", "-ar", str(hz), "-f", "f32le", "-"], capture_output=True)
     a = np.frombuffer(r.stdout, "<f4").astype(float)
     if r.returncode or len(a) < 100:
         raise SystemExit(f"ERRO: não consegui ler {path}: {r.stderr.decode()[-300:]}")
@@ -131,24 +135,30 @@ def main(outdir):
     base += -base % 64
     for name in NAMES:
         src = find_audio(ROOT / "assets/sfx", name)
+        if not src and (name in CRIES or name == "taca"):
+            src = ROOT / "web/assets" / ("" if name == "taca" else "gritos") / f"{name}.mp3"
+        hz = LOW if "-" in name else SR
         if src:
-            pcm = load(src)
+            pcm = load(src, hz)
         elif name == "miss":        # sem arquivo do usuário: um "iuuuh" sintetizado
             t = t_(.9)
             ph = 2 * np.pi * np.cumsum(np.interp(t, [0, .2, .9], [420, 880, 620])) / SR
             pcm = (np.sin(ph) + .5 * np.sin(2 * ph) + .3 * np.sin(3 * ph)) * np.sin(np.pi * t / .9) ** .5
         else:
             pcm = globals()["syn_" + name](rng)
+        if hz == LOW:
+            pcm = pcm[:int(LONG * LOW)]
+            pcm *= np.clip((len(pcm) - np.arange(len(pcm))) / (.1 * LOW), 0, 1)
         pcm = pcm[:SR * 9]
         pcm = pcm / max(1e-6, np.abs(pcm).max()) * (.5 if name == "ambience" else .95)
         data = adpcm(pcm, loop=name == "ambience")
-        vag = struct.pack(">4sIIII", b"VAGp", 32, 0, len(data), SR).ljust(32, b"\0") + name.encode().ljust(16, b"\0") + data
+        vag = struct.pack(">4sIIII", b"VAGp", 32, 0, len(data), hz).ljust(32, b"\0") + name.encode().ljust(16, b"\0") + data
         (outdir / f"{name.upper()}.VAG").write_bytes(vag)
-        entries.append((base + off, len(data), SR, 0))
+        entries.append((base + off, len(data), hz, 0))
         data += b"\0" * (-len(data) % 64)
         blobs.append(data)
         off += len(data)
-        print(f"  sfx {name:10s} {len(pcm) / SR:5.2f}s {len(data) // 1024:4d} KB  <- {src.name if src else 'síntese'}")
+        print(f"  sfx {name:16s} {len(pcm) / hz:5.2f}s {len(data) // 1024:4d} KB  <- {src.name if src else 'síntese'}")
     if off > 460 * 1024:                                         # o fim da memória é da reverberação (audio.c)
         raise SystemExit(f"ERRO: efeitos somam {off // 1024} KB e não cabem na SPU, com a reverberação")
     head = struct.pack("<4I", len(NAMES), 0, 0, 0) + b"".join(struct.pack("<4I", *e) for e in entries)

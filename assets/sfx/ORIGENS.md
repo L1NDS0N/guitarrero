@@ -2,7 +2,7 @@
 
 | Arquivo | O que é | Origem |
 |---|---|---|
-| `miss.mp3`, `miss2.mp3`, `go.mp3` | Os dois gritos do erro e o "taca o pau, doido!" | Gravação da casa, um áudio só cortado em três |
+| `miss.mp3`, `miss2.mp3`, `go.mp3` | Os gritos do erro e o "taca o pau, doido!" (`go.mp3` é a fala e, no fim, o terceiro grito) | Gravação da casa, um áudio só cortado em três. Os filtros de voz são de `tools/gritos.py` |
 | `ambience.wav` | Grilos do menu | Mistura de [`barrage_of_crickets_chirping`](http://www.freesound.org/people/ianjuby/sounds/134802/), de ianjuby, e [`Evening_crickets`](http://www.freesound.org/people/adneonlux/sounds/195707/), de adneonlux, as duas CC0 |
 | `starpower.wav` | Uivo e garrafa quebrando | Uivo de um lobo do parque Denali, do [National Park Service](https://www.nps.gov/subjects/sound/sounds-wolf.htm), obra do governo dos EUA, em domínio público; vidro de [`Breaking a glass bottle`](http://www.freesound.org/people/dasebr/sounds/212698/), de dasebr, CC0. A cauda aberta é nossa |
 | `wrong.wav` | Nota errada: corda batendo nos trastes | Mistura de [`guitar-twang-muted-a`](https://freesound.org/s/340293/), de JoostDev, também meio tom abaixo, e [`Muted Guitar Strum`](https://freesound.org/s/353605/), de chiller345, as duas CC0 |

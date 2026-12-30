@@ -59,7 +59,7 @@ export class Vida {
   /** Os nomes de conquistas, na ordem da página. */
   prizes(ids) { return this.#T.conquistas.filter(c => ids.includes(c.id)).map(c => c.name); }
   /** As peças de vida.webp, na ordem da folha. */
-  get pieces() { return [...this.#T.suvenires, ...this.#T.adornos].map(p => p.id); }
+  get bits() { return [...this.#T.suvenires, ...this.#T.adornos].map(p => p.id); }
   get name() { return this.#opt.name || this.#opt.nick; }
 
   /** O rosto com os adornos, num quadro de size pontos. */

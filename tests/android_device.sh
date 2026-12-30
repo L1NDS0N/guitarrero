@@ -217,7 +217,7 @@ caiu 'sair e voltar'
 # Tela "Configurar controle", só para a foto. Opções é a sétima tábua (Game.optionsLine)
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
 read -r assunto ajuste < <(awk -v w="$W" -v h="$H" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = v > 800 ? 800 : v; k = (v - 640) / 160; print 53 + 12 * k - v / 2, 346 + 94 * k - v / 2 }')      # as medidas de OptionsScreen
-tabua 6; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 131; sleep 2; foto controle
+tabua 6; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 124; sleep 2; foto controle
 caiu 'configurar controle'
 
 # Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
@@ -241,10 +241,10 @@ caiu 'tocar com gestos'
 if [ $velho = 0 ]; then
   MARCA=.; adb logcat -c; adb shell am force-stop $P
   adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
-  toque 100 $Y; sleep 2; canto "$assunto" 324; sleep 1; canto "$ajuste" 123; sleep 1      # Opções, Aparelho, Cenário
+  tabua 6; sleep 2; canto "$assunto" 324; sleep 1; canto "$ajuste" 123; sleep 1      # Opções, Aparelho, Cenário
   espera '^FEIRA' 60 && ok "Feira baixada e aberta" || no "a Feira não chegou"
   sleep 3; foto feira
-  canto "$assunto" 276; sleep 1; canto "$ajuste" 305; sleep 2; foto botoes-abertos        # Controle, Meus botões
+  canto "$assunto" 276; sleep 1; canto "$ajuste" 278; sleep 2; foto botoes-abertos        # Controle, Meus botões
   canto -207 281; sleep 1; canto 61 150                     # Estilo na fileira toda, e a primeira peça
   for _ in $(seq 60); do [ "$(log | grep -c '^OFICINA')" -ge 6 ] && break; sleep 1; done
   [ "$(log | grep -c '^OFICINA')" -ge 6 ] && ok "seis botões pintados" || no "botões: $(log | grep -c '^OFICINA') de 6"

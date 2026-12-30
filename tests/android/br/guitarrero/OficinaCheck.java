@@ -87,7 +87,7 @@ final class OficinaCheck {
                 settle(p); p.shot("botoes-" + (int) v[0]);
                 tab(p, "Sorteios"); p.shot("botoes-sorteios-" + (int) v[0]); tab(p, "Selos"); settle(p); p.shot("botoes-selos-" + (int) v[0]);
                 PedalCheck.press(p, "Botão do jogo"); must(!p.g.a.skins.containsKey("GEM0") && p.g.a.skins.size() == 25, "volta o botão do jogo");
-                PedalCheck.press(p, "Voltar"); must(p.g.screen == Game.Screen.OPTIONS, "voltar");
+                PedalCheck.press(p, "Fechar"); must(p.g.screen == Game.Screen.OPTIONS, "voltar");
                 // sem internet: fica o botão do jogo, e a próxima vez tenta de novo
                 Check.Phone.cut = true;
                 Check.Phone q = new Check.Phone(v[0], prefs, null, true);

@@ -153,8 +153,8 @@ export class Botoes {
     whole.id = 'of-todos'; whole.setAttribute('aria-pressed', this.#row); back.id = 'of-casa'; back.disabled = !u; all.id = 'of-zerar'; all.disabled = !o.use.some(Boolean);
     const got = this.#home.got(), num = k => { const l = of.pieces(T).filter(p => p.id.startsWith(k)); return `${l.filter(p => of.has(o, T, got, p.id)).length} de ${l.length}`; };
     const tabs = el('div', 'opcoes', ...[['estilos', `Estilos: ${num('e.')}`], ['selos', `Selos: ${num('s.')}`], ['sorteio', 'Sorteios']].map(([k, t]) => { const b = button(t, () => { this.#tab = k; this.#draw(`[data-of="${k}"]`); }); b.dataset.of = k; b.setAttribute('aria-pressed', k === this.#tab); return b; }));
-    const h = el('h2', '', 'Meus botões'), done = button('Pronto', () => this.#box.close(), 'principal'), shelf = el('section', 'estante-of', this.#tab === 'sorteio' ? this.#luck() : this.#shelf(this.#tab === 'estilos' ? 'e.' : 's.')), said = el('p', 'dito', this.#said || `${COLORS[this.#lane][0].toUpperCase()}${COLORS[this.#lane].slice(1)}: ${this.#name(u)}.`);
-    h.id = 'botoes-titulo'; done.id = 'fechar-botoes'; said.setAttribute('role', 'status');
+    const h = el('h2', '', 'Meus botões'), done = button('', () => this.#box.close(), 'icone fechar'), shelf = el('section', 'estante-of', this.#tab === 'sorteio' ? this.#luck() : this.#shelf(this.#tab === 'estilos' ? 'e.' : 's.')), said = el('p', 'dito', this.#said || `${COLORS[this.#lane][0].toUpperCase()}${COLORS[this.#lane].slice(1)}: ${this.#name(u)}.`);
+    h.id = 'botoes-titulo'; done.id = 'fechar-botoes'; done.setAttribute('aria-label', 'Fechar'); done.append(el('i')); said.setAttribute('role', 'status');
     this.#box.replaceChildren(el('header', '', h, done), el('section', 'bancada', row, said, el('div', 'opcoes', whole), el('div', 'botoes', back, all)), el('section', 'gaveta', tabs, shelf));
     shelf.scrollTop = top; this.#row_();
     if (focus) (this.#box.querySelector(`${focus}:not(:disabled)`) ?? this.#box.querySelector('[data-cor][aria-pressed=true]'))?.focus({ preventScroll: true });

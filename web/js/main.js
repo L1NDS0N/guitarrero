@@ -1762,7 +1762,7 @@ try {
   setupTreino(await drills);
   setupCampanha();
   drawBadge();
-  dressIcons(vida.pieces);
+  dressIcons(vida.bits);
   await setupStudio();
   setupNet((local && new URLSearchParams(location.search).get('servidor')) || (await server).url || (local ? 'http://localhost:8787' : ''));
   if (opt.intro || own.length || Object.keys(opt.best).length) { intro.home.seen(); show('menu'); gente?.notice(); } else welcome();

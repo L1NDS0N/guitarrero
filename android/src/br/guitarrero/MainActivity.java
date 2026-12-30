@@ -451,7 +451,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         @Override public synchronized boolean ready() {
             if (here || busy || System.nanoTime() / 1000000 < next && next != 0) return here;
             try { org.json.JSONObject o = note(FAIR); here = Nets.kept(far(), FAIR, o.optLong("size"), o.optString("sha")); } catch (IOException e) { Log.w(TAG, "ERRO feira: " + e); }
-            if (here) { Log.i(TAG, "FEIRA no aparelho"); return true; }
+            if (here) return true;
             busy = true;
             new Thread(() -> {
                 try { picture(FAIR).recycle(); } catch (IOException | OutOfMemoryError e) { Log.w(TAG, "feira: " + e); }
@@ -459,7 +459,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }, "feira").start();
             return false;
         }
-        @Override public android.graphics.Bitmap get() throws IOException { return picture(FAIR); }
+        @Override public android.graphics.Bitmap get() throws IOException { android.graphics.Bitmap b = picture(FAIR); Log.i(TAG, "FEIRA aberta"); return b; }
     };
     private static final String FAIR = "feira.webp";
     @Override public File ears() { return new File(getNoBackupFilesDir(), "ouvido"); }

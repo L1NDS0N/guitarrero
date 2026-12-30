@@ -2629,7 +2629,7 @@ const cases = {
     }, Object.fromEntries(['miss', 'miss2', 'snap', 'wrong'].map(n => [fs.statSync(path.join(ROOT, `web/assets/${n}.mp3`)).size, n]))) });
     await begin(p, 'Coco do Lobisomem', 'Expert', 4);
     const kinds = () => p.evaluate(() => ({ snap: shots.filter(s => s.of === 'snap').length, wrong: shots.filter(s => s.of === 'wrong').length, cry: shots.filter(s => /^miss/.test(s.of)), t: guitarrero.play.combo }));
-    await p.waitForFunction(() => guitarrero.play.combo >= 5 && (guitarrero.play.auto = false, true));       // sequência pequena: grito e nota errada, sem corda
+    await p.waitForFunction(() => guitarrero.play.combo >= 5 && (guitarrero.play.rock = 1000, guitarrero.play.auto = false, true));       // sequência pequena: grito e nota errada, sem corda; com a fogueira cheia, uma travada da máquina não acaba a partida
     await p.waitForFunction(() => guitarrero.play.combo === 0 && guitarrero.play.misses);
     let k = await kinds(); assert(k.snap === 0 && k.wrong > 0 && k.cry.length > 0, JSON.stringify(k));
     await p.evaluate(() => { guitarrero.play.auto = true; });

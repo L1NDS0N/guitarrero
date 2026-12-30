@@ -34,8 +34,8 @@ final class TwinCheck {
             try { q = new Check.Phone(vw, vw == 800 ? prefs : new HashMap<>(), null, true); } finally { Check.studioDir = null; }
             q.step(16); q.g.visit("notas " + id); q.step(16);
             must(q.g.redo.of != null, "abrir o cartão"); q.shot("gerador-cartao-" + vw);
-            q.tap(vw / 2 - 100, 30 + 262); q.step(16); q.shot("gerador-fazendo-" + vw);
-            must(q.g.redo.busy(), "o pedido entrou na fila");
+            q.hold = true; q.tap(vw / 2 - 100, 30 + 262); q.step(16); q.shot("gerador-fazendo-" + vw);      // a conversão espera a foto: numa máquina cheia, ela acabaria antes
+            must(q.g.redo.busy(), "o pedido entrou na fila"); q.hold = false;
             q.until(() -> !q.g.redo.busy(), 16, "fazer o mapa da IA"); q.step(16); q.shot("gerador-pronto-" + vw);
             Studio.Item x = q.g.studio.find(id);
             must(x.maker == Studio.MAKER && x.rev == 1 && x.twin.rev == 0 && x.twin.maker == 0 && q.by.toString().equals("[guitarra]"), "o mapa da IA em uso: " + x.maker + " " + x.rev + q.by);

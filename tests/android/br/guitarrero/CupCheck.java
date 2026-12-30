@@ -172,7 +172,7 @@ final class CupCheck {
         Check.Phone p = UprightCheck.phone(440, vh, prefs());
         Game g = p.g;
         p.shot(to + "torneio-menu");
-        for (int i = 0; i < 90 && g.screen != Game.Screen.CUP; i++) { p.tap(220 + 60, vh - 4 - i * 10); if (g.screen != Game.Screen.CUP) g.go(Game.Screen.MENU); p.step(16); }
+        PedalCheck.press(p, "Torneios"); p.step(16);
         must(g.screen == Game.Screen.CUP, "em pé, os torneios abrem pelo pé do menu: " + g.screen);
         say(p, days(2, -1, 5)); p.shot(to + "semana-dia");
         float bottom = 180 + CupScreen.UP_H / 2;
@@ -202,7 +202,7 @@ final class CupCheck {
         Check.Phone p = new Check.Phone(vw, prefs, null, true);
         Game g = p.g;
         p.step(16); p.shot("torneio-menu" + size);
-        p.tap(60, 30); must(g.screen == Game.Screen.CUP && g.net.watch != null && g.net.watch.getString("key").matches("[0-9a-f]{32}") && prefs.get("semana").equals(g.net.watch.getString("key")), "o canto do menu abre os torneios, com a chave do aparelho");
+        PedalCheck.press(p, "Torneios"); must(g.screen == Game.Screen.CUP && g.net.watch != null && g.net.watch.getString("key").matches("[0-9a-f]{32}") && prefs.get("semana").equals(g.net.watch.getString("key")), "o canto do menu abre os torneios, com a chave do aparelho");
         say(p, days(2, -1, 5)); p.shot("semana-dia" + size);
         p.tap(vw / 2 - 284 + 150, 6 + 294 + 20); p.shot("semana-regras" + size); back(p);
         must(g.screen == Game.Screen.CUP, "das regras de volta ao torneio");
@@ -256,7 +256,7 @@ final class CupCheck {
         String size = "-" + (int) vw;
         Check.Phone p = new Check.Phone(vw, prefs, null, true);
         Game g = p.g;
-        if (vw > 700) p.join(); p.step(16); p.tap(60, 30); p.tap(vw / 2 - 284 + 230, 6 + 47 + 16); must(g.cups.friends, "aba dos amigos"); p.shot("torneio-amigos" + size);
+        if (vw > 700) p.join(); p.step(16); PedalCheck.press(p, "Torneios"); p.tap(vw / 2 - 284 + 230, 6 + 47 + 16); must(g.cups.friends, "aba dos amigos"); p.shot("torneio-amigos" + size);
         g.cups.create(); say(p, cup("aberto", 0, 0, 1, null)); p.shot("torneio-codigo" + size);
         must(g.cups.inside() && g.net.cup.optString("key").equals("abc") && g.net.cup.optString("code").equals("SACI"), "dentro, com a chave de volta");
         say(p, cup("aberto", 0, 0, 16, null)); p.shot("torneio-roda" + size);

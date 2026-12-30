@@ -78,7 +78,7 @@ final class DrillScreen {
         if (shown != d.play) { shown = d.play; b.reset(); b.moons = new Moons(shown.notes, d.chart.beats, d.chart.bar, Drill.LANES, null); b.moons.on = b.moons.touch; }
         g.rules = d.play;
         if (b.moons.touch) b.moons.curl(d.stage == Drill.SEE ? d.curl[0] : left, d.stage == Drill.SEE ? d.curl[1] : right);
-        b.moons.step(d.now);
+        b.moons.step(d.now, d.play.spOn);
         b.draw(d.play, d.chart, d.now, 1);
         boolean pad = g.padInUse();
         if (star()) b.hud(d.play, d.now, 60000, t, !pad, 1, 1, true, g.calm());
@@ -104,15 +104,15 @@ final class DrillScreen {
         java.util.List<String> l = Intro.lines(a, say, 17.5f, w - 24);
         float size = l.size() > 1 ? Math.max(12.5f, 17.5f * (w - 24) / a.width(say, 17.5f)) : 17.5f;
         a.text(say, x + w / 2, y + 38, size, ink, 0, false, false);
-        g.plate(T.optString(d.stage == Drill.SEE ? "go" : "back"), 8, top, 116, 42, false, () -> { shown = null; d.jump(d.stage == Drill.SEE ? Drill.CALM : Drill.SEE); g.drill(true); });
-        g.plate(T.optString("out"), !up && star() ? 8 : vw - 88, !up && star() ? 54 : top, !up && star() ? 116 : 80, 42, false, this::back);
+        g.loose(T.optString(d.stage == Drill.SEE ? "go" : "back"), 8, top, 116, 42, false, false, () -> { shown = null; d.jump(d.stage == Drill.SEE ? Drill.CALM : Drill.SEE); g.drill(true); });
+        g.loose(T.optString("out"), !up && star() ? 8 : vw - 88, !up && star() ? 54 : top, !up && star() ? 116 : 80, 42, false, false, this::back);
     }
     /** O polegar que mostra: a ponta do dedo no botão, ou no pino. */
     private void thumb(Drill.Pose p, int side, float al) {
         if (p == null || p.off >= 1) return;
         float[] b = g.board.pads[p.l], e = g.board.pads[p.to];
-        float k = (float) p.k, out = side == 1 ? 1 : -1, z = p.down ? 1.25f : 1.34f, r = Math.min(b[2], 44) * 0.8f * (float) Math.min(1, p.turn / 0.6), way = side == 1 ? -1 : 1;
-        double q = way * p.turn - Math.PI / 2, turn = Math.toRadians(side == 1 ? -36 : 36);
+        float k = (float) p.k, out = side == 1 ? 1 : -1, z = p.down ? 1.25f : 1.34f, r = Math.min(b[2], 44) * 0.8f * (float) Math.min(1, p.turn / 0.6);
+        double q = p.arc > 0 ? (Moons.start(p.arc) - 1) * Math.PI / 2 + Moons.way(p.arc) * p.turn : 0, turn = Math.toRadians(side == 1 ? -36 : 36);
         float x = b[0] + (e[0] - b[0]) * k + (float) (Thumbs.dx(p.dir, side) * p.drag * 58 + Math.cos(q) * r) + out * (float) p.off * 34;
         float y = b[1] + (e[1] - b[1]) * k + (float) (Thumbs.dy(p.dir) * p.drag * 58 + Math.sin(q) * r) + (p.down ? 4 : 12) + (float) p.off * 40;
         a.turn("THUMB", (float) (x - Math.sin(turn) * 34 * z), (float) (y + Math.cos(turn) * 34 * z), 110 * z, 56 * z, (float) Math.toDegrees(turn) - 90, 0, (int) (255 * al * (1 - p.off)));
@@ -151,7 +151,7 @@ final class DrillScreen {
             if (!en.isEmpty()) a.text(en, bx + 9, by + 33, 12.5f, 0xff14376e, -1, false, false);
             for (int j = 0; j < Math.min(3, t.size()); j++) a.text(t.get(j), bx + 9, by + (en.isEmpty() ? 34 : 49) + j * 14, 12.5f, Art.INK, -1, false, false);
         }
-        g.button(T.optString(pause ? "song" : "close"), up ? vw / 2 - 90 : x + in - (pause ? 150 : 96), up ? y + h - 56 : y + 12, up ? 180 : pause ? 150 : 96, up ? 42 : 36, true, false, this::back);
+        g.button(T.optString(pause ? "song" : "close"), up ? vw / 2 - 90 : x + in - (pause ? 150 : 96), up ? y + h - 56 : y + 12, up ? 180 : pause ? 150 : 96, up ? 42 : 36, true, true, this::back);
     }
     private void card(float vw) {
         boolean up = g.upright();
@@ -177,6 +177,6 @@ final class DrillScreen {
         float by = y + h - 64, third = up ? 104 : 118;
         g.button(T.optString("again"), x, by, third, 44, false, false, () -> start(l));
         g.button(T.optString(end ? "close" : "all"), x + third + 8, by, third, 44, to == null, false, this::back);
-        if (to != null) g.button(up ? T.optString("next").split(":")[0] : T.optString("next").replace("@", to.optString("name")), x + 2 * third + 16, by, in - 2 * third - 16, 44, true, false, () -> start(to));
+        if (to != null) g.button(up ? T.optString("next").split(":")[0] : T.optString("next").replace("@", to.optString("name")), x + 2 * third + 16, by, in - 2 * third - 16, 44, true, true, () -> start(to));
     }
 }

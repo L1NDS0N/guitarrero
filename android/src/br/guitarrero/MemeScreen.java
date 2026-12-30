@@ -253,10 +253,10 @@ final class MemeScreen {
         if (asking(vw)) return;
         float full = Math.min(vw - 24, 720), ox = (vw - full) / 2, y0 = 50, h = 302, lw = full * 0.66f, x = ox + 14, w = lw - 28, rx = ox + lw + 8, rw = full - lw - 8, px = rx + 14, pw = rw - 28;
         a.text("Memes", ox + 6, 27, 28, Art.CREAM, -1, true, true);
-        g.button("Voltar", ox + full - 110, 9, 110, 34, false, false, () -> g.go(Game.Screen.ROOM));
+        g.close(ox + full, 4, true, () -> g.go(Game.Screen.ROOM));
         a.paper(ox, y0, lw, h);
         float tw = (w - 12) / 4;
-        for (int i = 0; i < 4; i++) { final int k = i; g.button(TABS[i], x + i * (tw + 4), y0 + 13, tw, 34, tab == i, false, () -> { tab = k; page = 0; note(""); if (k == 0 && hot.isEmpty()) look(""); if (k == 1 && words.isEmpty()) ask(); }); }
+        g.group(TABS, tab, x, y0 + 13, w, 34, k -> { tab = k; page = 0; note(""); if (k == 0 && hot.isEmpty()) look(""); if (k == 1 && words.isEmpty()) ask(); });
         List<Memes.Meme> l = tab == 0 ? hot : tab == 1 ? got : tab == 2 ? fav : last;
         int pages = Math.max(1, (l.size() + ROWS - 1) / ROWS);
         page = Math.min(page, pages - 1);
@@ -270,7 +270,7 @@ final class MemeScreen {
             g.button(on ? "Parar" : "Ouvir", x + w - 176, y + 1, 56, 34, on, false, () -> test(m));
             g.button(null, x + w - 116, y + 1, 38, 34, Memes.has(fav, m.f), false, () -> { fav = Memes.has(fav, m.f) ? without(fav, m.f) : Memes.put(fav, m); save(); });
             a.spr(Memes.has(fav, m.f) ? "STAR_ON" : "STAR_OFF", x + w - 107, y + 8, 20, 20);
-            if (out) g.button("Mandar", x + w - 74, y + 1, 74, 34, true, false, () -> mail(m));
+            if (out) g.button("Mandar", x + w - 74, y + 1, 74, 34, false, false, () -> mail(m));
         }
         if (l.isEmpty()) a.text(tab == 2 ? "Toque na estrela de um meme para guardar aqui." : tab == 3 ? "O que você mandar ou receber aparece aqui." : tab == 1 && words.isEmpty() ? "Toque em Buscar e escreva." : "", ox + lw / 2, y0 + 120, 14, Art.INK, 0, false, false);
         float by = y0 + h - 47;

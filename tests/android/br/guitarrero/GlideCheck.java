@@ -33,8 +33,8 @@ final class GlideCheck {
 
     static void run() throws Exception {
         keys();
-        for (int way = 0; way < 3; way++) for (int bad = 0; bad < 4; bad++) {      // way: 0 nos botões, 1 nos pinos, 2 nos pinos com a tela em pé; bad, 0: tudo certo; 1: segura e não arrasta; 2: solta no meio; 3: solta no meio e aperta a chegada
-            Check.Phone p = new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4", "pins", way == 1 ? "1" : "0")), null, bad == 0);
+        for (int way = 0; way < 5; way++) for (int bad = 0; bad < (way > 2 ? 1 : 4); bad++) {      // way: 0 nos botões, 1 nos pinos, 2 nos pinos com a tela em pé, 3 e 4 nos botões lado a lado e espalhados; bad, 0: tudo certo; 1: segura e não arrasta; 2: solta no meio; 3: solta no meio e aperta a chegada
+            Check.Phone p = new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4", "pins", way == 1 ? "1" : "0", "botoes", way < 3 ? "0" : "" + (way - 2), "botoes/4", ArrangeCheck.SPOTS)), null, bad == 0);
             if (way == 2) UprightCheck.turn(p, 440, 978);
             p.step(16);
             p.g.open("na-gruta-do-rei-da-montanha", 2, 4, 1);
@@ -45,7 +45,7 @@ final class GlideCheck {
             for (Rules.Note n : r.notes) if (n.to != null && n.to.tie > 0) ties++; else if (n.to != null) { slides++; if (first == null) first = n; }
             must(slides > 6 && ties > 10, "slides e ligadas na música: " + slides + ", " + ties);
             float[][] pads = p.g.board.pads;
-            must(p.g.board.pins == way > 0, "nos pinos");
+            must(p.g.board.pins == (way == 1 || way == 2), "nos pinos");
             double[] off = {0, 0}, spin = {0, 0};           // por polegar: quando soltar; começo da volta da lua
             Rules.Note[] on = {null, null};
             int[] at = {0, 0};
@@ -59,7 +59,7 @@ final class GlideCheck {
                         float q = (float) Thumbs.bend(k); int to = Thumbs.lane(n.to);
                         p.g.touch(s, pads[at[s]][0] * (1 - q) + pads[to][0] * q, pads[at[s]][1] * (1 - q) + pads[to][1] * q, 1);
                     }
-                    if (n.moon > 0) { double a = Math.toRadians(-90 + 330 * Math.min(1, (now - spin[s]) / 650) * (s == 0 ? 1 : -1)); p.g.touch(s, pads[at[s]][0] + (float) Math.cos(a) * 38, pads[at[s]][1] + (float) Math.sin(a) * 38, 1); }
+                    if (n.moon > 0) { double a = Math.toRadians(-90 + 330 * Math.min(1, (now - spin[s]) / 650) * Moons.way(n.turn[s])); p.g.touch(s, pads[at[s]][0] + (float) Math.cos(a) * 38, pads[at[s]][1] + (float) Math.sin(a) * 38, 1); }
                     if (off[s] <= now) { p.g.touch(s, 0, 0, 2); on[s] = null; }
                 }
                 for (; next < r.notes.length && r.notes[next].ms <= now; next++) {
@@ -75,13 +75,13 @@ final class GlideCheck {
                         off[s] = n.to != null && n.to.tie == Thumbs.PULL && l == Thumbs.source(n.to) ? 1e9 : n.to != null ? n.to.ms + Math.max(60, n.to.sus - 60) : now + (n.moon > 0 ? Math.max(710, n.sus - 60) : Math.max(60, n.sus - 60));
                     }
                 }
-                if (bad == 0 && now > first.ms - 700 + shots * 230 && shots < 9) p.shot((way == 0 ? "slide-" : way == 1 ? "slide-pinos-" : "slide-em-pe-") + shots++);
+                if (bad == 0 && now > first.ms - 700 + shots * 230 && shots < 9) p.shot((way == 0 ? "slide-" : way == 1 ? "slide-pinos-" : way == 2 ? "slide-em-pe-" : way == 3 ? "slide-lado-" : "slide-livre-") + shots++);
                 combo = Math.max(combo, r.combo);
                 p.step(16);
             }
             if (bad == 0) must(r.misses == 0 && r.hits == r.notes.length, "slides com o polegar: " + r.hits + "/" + r.notes.length + ", " + r.misses + " erros");
             else must(first.st == 1 && first.to.st == 2 && r.misses == 1 && r.combo == 0, "sem chegar, caso " + bad + ": " + first.st + " " + first.to.st + ", " + r.misses);
-            if (bad == 0) System.out.println("  ok   slides " + new String[] {"nos botões", "nos pinos", "nos pinos, em pé"}[way] + ": " + slides + " com o polegar, e " + ties + " ligadas, numa música inteira, " + combo + " notas seguidas; parado ou solto no meio, só a chegada se perde");
+            if (bad == 0) System.out.println("  ok   slides " + new String[] {"nos botões", "nos pinos", "nos pinos, em pé", "nos botões lado a lado", "nos botões espalhados"}[way] + ": " + slides + " com o polegar, e " + ties + " ligadas, numa música inteira, " + combo + " notas seguidas; parado ou solto no meio, só a chegada se perde");
         }
     }
 }

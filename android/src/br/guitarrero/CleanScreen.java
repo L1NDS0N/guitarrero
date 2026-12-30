@@ -87,13 +87,13 @@ final class CleanScreen {
         if (g.cloud != null && g.cloud.on()) {              // a junção fica com o maior recorde: apagado só aqui, ele voltaria
             q = make("Sua conta guarda os recordes", "Apagados só aqui, eles voltariam sozinhos. Em Meu progresso, use Apagar conta, ou Desligar este aparelho se quiser que eles continuem nos outros. Depois volte aqui.", "Abrir Meu progresso", "", g::account);
             q.no = "Voltar";
-        } else q = make("Apagar todos os recordes?", "Somem os pontos, as estrelas e as marcas da turma de todas as músicas neste aparelho. Músicas, opções e nome ficam, e o ranking da internet não muda. Não dá para desfazer.", "Apagar os recordes", "Recordes apagados.",
+        } else q = make("Apagar todos os recordes?", "Somem os pontos, as estrelas e as marcas da turma de todas as músicas neste aparelho. Músicas, campanha, opções e nome ficam, e o ranking da internet não muda. Não dá para desfazer.", "Apagar os recordes", "Recordes apagados.",
             () -> { g.host.drop(Clean.records(g.host.all(), null)); g.records.forget(null); if (g.cloud != null) g.cloud.forget(); });
         question(q);
     }
     private void options() {
         question(make("Voltar as opções ao padrão?", "As Opções, a dificuldade, as cordas, a velocidade, o atraso do som e os ajustes da voz voltam ao que eram no começo. Músicas, recordes, nome, rosto e controle ficam."
-            + (g.cloud != null && g.cloud.on() ? " Com a conta ligada, os seus outros aparelhos mudam também." : ""), "Voltar ao padrão", "Opções como no começo.", () -> { for (String[] o : Clean.BASE) g.host.save(o[0], o[1]); g.host.detail(-1); g.settle(); g.bells.reset(); }));
+            + (g.cloud != null && g.cloud.on() ? " Com a conta ligada, os seus outros aparelhos mudam também." : ""), "Voltar ao padrão", "Opções como no começo.", () -> { for (String[] o : Clean.BASE) g.host.save(o[0], o[1]); g.host.drop(Clean.PLACES); g.host.detail(-1); g.settle(); g.bells.reset(); }));
     }
 
     /* ---------------------------------------------- tela */
@@ -103,13 +103,13 @@ final class CleanScreen {
             float w = Math.min(480, vw - 12), x = vw / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 230, ask.title);
             g.redo.text(ask.text, x, y + 70, in, 15.5f, Art.INK);
             g.button(ask.no, x, y + 172, half, 40, false, false, this::back);
-            g.button(ask.yes, x + half + 8, y + 172, half, 40, true, false, this::yes);
+            g.button(ask.yes, x + half + 8, y + 172, half, 40, true, true, this::yes);
             return;
         }
         boolean up = g.upright();                           // em pé, uma folha embaixo da outra
         float ox = Math.max(12, (vw - 720) / 2), full = vw - ox * 2, lw = up ? full : full * 0.54f, rx = up ? ox : ox + lw + 10, rw = up ? full : full - lw - 10, top = up ? -150 : 0, y0 = top + 54, h = 298, y1 = up ? y0 + h + 10 : y0, x = ox + 14, w = lw - 28, half = (w - 6) / 2;
         a.text("Espaço e limpeza", ox + 6, top + 28, 28, Art.CREAM, -1, true, true);
-        g.button("Voltar", ox + full - 110, top + 11, 110, 34, false, false, this::back);
+        g.close(ox + full, top + 6, true, this::back);
         a.paper(ox, y0, lw, h);
         int pages = Math.max(1, (songs.size() + ROWS - 1) / ROWS), got = 0;
         page = Math.min(page, pages - 1);
@@ -131,7 +131,7 @@ final class CleanScreen {
             if (got > 0) g.button("Só as recebidas (" + got + ")", x, y0 + 180, half, 32, false, false, () -> { marked.clear(); for (Studio.Item s : songs) if (Clean.received(s)) marked.add(s); });
             g.button(all ? "Desmarcar todas" : "Marcar todas", got > 0 ? x + half + 6 : x, y0 + 180, got > 0 ? half : w, 32, false, false, () -> { marked.clear(); if (!all) marked.addAll(songs); });
             int n = marked.size();
-            if (n > 0) g.button("Apagar " + (n == 1 ? "1 música, " : n + " músicas, ") + Clean.size(sum(marked)), x, y0 + h - 46, w, 34, true, false, this::songs);
+            if (n > 0) g.button("Apagar " + (n == 1 ? "1 música, " : n + " músicas, ") + Clean.size(sum(marked)), x, y0 + h - 46, w, 34, true, true, this::songs);
             else a.text("Toque nas que quer apagar.", ox + lw / 2, y0 + h - 29, 14, Art.INK, 0, false, false);
         }
         if (pages > 1) {

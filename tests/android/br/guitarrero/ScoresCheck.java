@@ -131,7 +131,7 @@ final class ScoresCheck {
         Map<String, String> old = new HashMap<>();
         old.put("best2/coco-do-lobisomem/1/5", "7650 4"); old.put("best/coco-do-lobisomem/2/5", "900 5"); old.put("marcas", "lixo"); old.put("lanes", "5");
         Check.Phone q = new Check.Phone(640, old, null, true);
-        q.step(16); q.tap(80 + 100, 87 + 15);                                                         // Jogo Rápido
+        q.step(16); Check.plank(q, 0);                                                         // Jogo Rápido
         for (Library.Song s : q.g.lib.songs) if (s.id.equals("coco-do-lobisomem")) q.g.song = s;
         q.step(16); q.tap(102.5f + 235, 87 + 198 + 12); seen(q, "marcas-antiga");
         must(q.g.screen == Game.Screen.RANK && q.g.records.book.maps.size() == 1 && q.g.records.book.maps.get(0).mine.get(0).score == 7650, "recorde antigo: " + q.g.records.book);

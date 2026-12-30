@@ -66,6 +66,7 @@ final class Library {
         Chords chords = Chords.NONE, raw = Chords.NONE;     // raw: com os vizinhos iguais, como no arquivo
         Acts.Mouth mouth;                                   // a boca de quem canta; null: não se sabe
         int[][] solos = {}, vocals, voice, melody;          // melodia da voz, {ms, duração, altura}; null: não há; solo vocal e onde há voz; null: notas sem essa marca (Acts)
+        int[][] climax;                                     // refrão, ápice e explosão, {início, fim}; null: notas sem essa marca (Moons.peaks)
         int[][] moves;                                      // slides, bends e ligadas da gravação (Thumbs.told); null: notas de antes, sem marcas
         volatile List<Lyrics.Line> lyrics;                           // null: não veio com a música
 
@@ -193,6 +194,7 @@ final class Library {
         if (s4 != null) c.voice = spans(s4);
         if (o.optJSONArray("melody") != null) c.melody = spans(o.getJSONArray("melody"));
         if (s5 != null) c.moves = spans(s5);
+        if (o.optJSONArray("climax") != null) c.climax = spans(o.optJSONArray("climax"));
         JSONArray jaw = o.optJSONArray("mouth");
         c.mouth = Acts.Mouth.of(jaw == null ? 0 : jaw.getInt(0), jaw == null ? null : jaw.getString(1), c.melody, c.voice);
         if (o.has("lyrics")) c.lyrics = Lyrics.fromChart(o.getJSONArray("lyrics"));

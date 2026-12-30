@@ -175,4 +175,6 @@ def write(name, **paths):
 
 if __name__ == "__main__":
     files = {"mao.net": write("mao.net", palma=sys.argv[1], pontos=sys.argv[2]), "fina.net": write("fina.net", pontos=sys.argv[3])}
+    signs = (OUT / "sinais.webp").read_bytes()              # os desenhos de Libras, de maos_sinteticas.py: no Android também são baixados
+    files["sinais.webp"] = {"size": len(signs), "sha": hashlib.sha256(signs).hexdigest()}
     (OUT / "arquivos.json").write_text(json.dumps(files, separators=(",", ":")))

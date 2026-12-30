@@ -25,7 +25,10 @@ export async function loadArt(high) {
   const css = document.documentElement.style;
   css.setProperty('--papel', `url(${cut('PAPER').toDataURL()})`);
   css.setProperty('--madeira', `url(${cut('WOOD').toDataURL()})`);
-  for (const [k, n] of [['--tabua', 'PLATE'], ['--tabua-viva', 'PLATE_ON'], ['--tira', 'BAR'], ['--flecha', 'ARROW_R']]) css.setProperty(k, `url(${cut(n).toDataURL()})`);
+  for (const [k, n] of [['--tabua', 'PLATE'], ['--tira', 'BAR'], ['--flecha', 'ARROW_R']]) css.setProperty(k, `url(${cut(n).toDataURL()})`);
+  const on = cut('PLATE_ON'), x = on.getContext('2d');      // a tábua escolhida fica a 56% do brilho, para a letra clara aparecer
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(0, 0, 0, .44)'; x.fillRect(0, 0, on.width, on.height);
+  css.setProperty('--tabua-viva', `url(${on.toDataURL()})`);
   css.setProperty('--pausa', `url(${cut('PAUSE', hud.pos, hudSheet).toDataURL()})`);
   css.setProperty('--moldura', `url(${frame().toDataURL()})`);
 }
@@ -49,6 +52,8 @@ function frame() {                               // borda de 12 pontos do PS1 em
   return c;
 }
 
+/** Desenhos que a pessoa trocou, os botões da Oficina (botoes.js): nome -> imagem inteira, no lugar do da folha. Só a esteira de quem joga os usa (view.js). */
+export const skins = new Map();
 export function spr(c, name, x, y, w, h) {
   const p = pos[name];
   c.drawImage(sheet, p[0], p[1], p[2], p[3], x, y, w, h);

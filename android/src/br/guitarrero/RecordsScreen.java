@@ -191,8 +191,7 @@ final class RecordsScreen {
             if (!looks.containsKey(where(song, diff, lanes))) look();
         }
         float w = 424, x = vw / 2 - w / 2, y = g.card(w + 36, 346, song.title), tw = (w - 12) / 3;
-        int n = world() ? 3 : 2;
-        for (int i = 0; i < n; i++) { final int k = i; g.button(TABS[i], x + i * (tw + 6), y + 54, tw, 30, tab == i, false, () -> pick(() -> tab = k)); }
+        g.group(world() ? TABS : java.util.Arrays.copyOf(TABS, 2), tab, x, y + 54, w, 30, k -> pick(() -> tab = k));
         final String next = g.lib.mine(song) ? null : after(song);       // músicas da casa: o recorde de cada instrumento
         float bx = x;
         if (next != null) { tw = (w - 18) / 4; g.button(Studio.name(song.playing()), bx, y + 90, tw, 28, false, false, () -> pick(() -> song = song.copy().turn(next))); bx += tw + 6; }
@@ -251,8 +250,12 @@ final class RecordsScreen {
     }
     /** No fim da partida: a festa e o lugar no ranking em até duas linhas centradas em (x, y), e o botão para esta tela. */
     void end(float x, float y, float w, String place, float bx, float by, Library.Song s, int diff, int lanes) {
-        String[] t = a.wrap((cheer + " " + place).trim(), 14, w);
-        for (int i = 0; i < Math.min(2, t.length); i++) a.text(a.fit(t[i], 14, w), x, y + (t.length > 1 ? i * 15 - 7.5f : 0), 14, Art.RED, 0, false, false);
+        String say = (cheer + " " + place).trim();
+        List<String> t = Intro.lines(a, say, 14, w);
+        float size = t.size() > 2 ? 12 : 14;                // num lugar estreito, três linhas menores
+        if (t.size() > 2) t = Intro.lines(a, say, size, w);
+        int n = Math.min(3, t.size());
+        for (int i = 0; i < n; i++) a.text(a.fit(t.get(i), size, w), x, y + (i - (n - 1) / 2f) * (size + 1), size, Art.RED, 0, false, false);
         g.button("Recordes", bx, by, 72, 32, false, false, () -> open(s, diff, lanes));
     }
 }

@@ -100,7 +100,7 @@ export class Gente {
     if (this.open_) this.draw();
   }
   err(m) { if (this.open_) { this.#say(m.text); this.draw(); } }
-  badge() { const n = this.data.id ? this.data.news : 0, b = $('#abrir-gente'); b.textContent = n ? `Jogadores (${n})` : 'Jogadores'; b.setAttribute('aria-label', n ? `Jogadores: ${n} ${n === 1 ? 'novidade' : 'novidades'}` : 'Jogadores'); }
+  badge() { const n = this.data.id ? this.data.news : 0, b = $('#abrir-gente'); b.querySelector('b').textContent = n ? `Jogadores (${n})` : 'Jogadores'; b.setAttribute('aria-label', n ? `Jogadores: ${n} ${n === 1 ? 'novidade' : 'novidades'}` : 'Jogadores'); }
   #say(t) { this.#said = t; $('#jogadores-aviso').textContent = t; }
 
   #invite() {
@@ -140,7 +140,7 @@ export class Gente {
     see('#jogadores-lista', v === 'lista'); see('#jogadores-amigos', v === 'amigos'); see('#jogadores-perfil', v === 'perfil'); see('#jogadores-conversa', v === 'conversa'); see('#jogadores-pe', v === 'lista' || v === 'amigos');
     box.dataset.vista = v;
     $('#jogadores-titulo').textContent = v === 'conversa' && f.talk ? f.talk.name : v === 'perfil' && f.who ? f.who.name : 'Jogadores';
-    $('#jogadores-voltar').textContent = v === 'conversa' || v === 'perfil' && !this.#alone ? 'Voltar' : 'Fechar';
+    const inside = v === 'conversa' || v === 'perfil' && !this.#alone;
     if (v === 'chama' && !this.#said) this.#say('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
     for (const [id, on] of [['#jogadores-mostra', f.show], ['#jogadores-chat', f.chat]]) { $(id).setAttribute('aria-checked', on); $(`${id} b`).textContent = on ? 'Ligado' : 'Desligado'; }
     if (v === 'lista') {

@@ -156,7 +156,8 @@ final class PalsScreen {
 
     /* ---------------------------------------------- desenho */
 
-    void badge(float x, float y, float w, float h) { int n = data.id == null ? 0 : data.news(); g.plate(n > 0 && w > 80 ? "Jogadores (" + n + ")" : "Jogadores", x, y, w, h, n > 0, this::open); }
+    /** O nome no atalho do Início, com as novidades. */
+    String label() { int n = data.id == null ? 0 : data.news(); return n > 0 ? "Jogadores (" + n + ")" : "Jogadores"; }
 
     private float text(String s, float x, float y, float size, float w, int ink, int max) {
         List<String> l = Speech.fold(a, s, size, w);
@@ -250,9 +251,9 @@ final class PalsScreen {
         a.text(Pals.status(w), x + 72, at + 18, 15.5f, Art.INK, -1, false, false);
         a.text(a.fit(Pals.record(w), 13.5f, col - 72), x + 72, at + 40, 13.5f, SOFT, -1, false, false);
         at += 70;
-        if (blocked) g.button("Desbloquear", x, at, col, 38, true, false, () -> { wan.send(Online.msg("block", "id", id, "on", false)); wan.send(Online.msg("who", "id", id)); });
+        if (blocked) g.button("Desbloquear", x, at, col, 38, true, true, () -> { wan.send(Online.msg("block", "id", id, "on", false)); wan.send(Online.msg("who", "id", id)); });
         else if (friend.equals("yes")) {
-            g.button("Conversar", x, at, 124, 38, true, false, () -> go("conversa", id));
+            g.button("Conversar", x, at, 124, 38, true, true, () -> go("conversa", id));
             twice("amigo", Pals.button("yes"), x + 130, at, col - 130, 38, () -> wan.send(Online.msg("friend", "id", id, "on", false)));
         } else {
             boolean asks = friend.equals("asks");
@@ -299,13 +300,14 @@ final class PalsScreen {
         at += 48;
         g.button(a.fit(song.title + (all.size() > 1 ? "  >" : ""), 14.5f, rw - 12), x, at, rw, 32, false, false, () -> { int k = 0; for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(song.id)) k = i; song = all.get((k + 1) % all.size()); });
         at += 37;
-        float bw = (rw - 12) / 4;
-        for (int i = 0; i < 4; i++) { final int k = i; g.button(g.lib.difficulties[i], x + i * (bw + 4), at, bw, 32, diff == i, false, () -> diff = k); }
+        g.group(g.lib.difficulties, diff, x, at, rw, 32, k -> diff = k);
         at += 37;
         a.text("Notas", x, at + 16, 14, Art.INK, -1, false, false);
         int n = Rules.LANES.length;
-        bw = (rw - 48 - 4 * (n - 1)) / n;
-        for (int i = 0; i < n; i++) { final int k = Rules.LANES[i]; g.button("" + k, x + 48 + i * (bw + 4), at, bw, 32, lanes == k, false, () -> lanes = k); }
+        String[] many = new String[n];
+        int cur = -1;
+        for (int i = 0; i < n; i++) { many[i] = "" + Rules.LANES[i]; if (lanes == Rules.LANES[i]) cur = i; }
+        g.group(many, cur, x + 48, at, rw - 48, 32, k -> lanes = Rules.LANES[k]);
         at += 38;
         if (data.mine != null) {
             a.text(a.fit("Esperando " + data.mine.name + ": " + Pals.secs(data.mine.until - clock()), 13.5f, rw - 96), x, at + 21, 13.5f, Art.INK, -1, false, false);

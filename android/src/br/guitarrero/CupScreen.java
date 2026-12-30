@@ -136,8 +136,6 @@ final class CupScreen {
         a.spr("STAR_ON", sx, y - size / 2, size, size);
         if (stars > 1) a.text(many, sx + size + 1, y, size - 1, STAR, -1, false, false);
     }
-    /** No canto do menu; em pé, Game a põe no pé da tela. */
-    void badge() { g.plate("Torneios", 14, 9, 110, 40, false, g::toCups); }
 
     void draw(float vw, String notice) {
         up = g.upright(); W = up ? 428 : 600; IN = W - 32; H = up ? UP_H : 348;
@@ -204,7 +202,7 @@ final class CupScreen {
         }
         if (d.has("place")) a.text(a.fit("Você: " + d.optInt("place") + "º, " + num(d.optLong("score")), 13, w - 8), x + w / 2, y + h - 40, 13, MINE, 0, false, false);
         int left = d.optInt("left");
-        if (left > 0 && now() < d.optLong("close")) g.button("Tocar (" + left + ")", x + 4, y + h - 32, w - 8, 29, true, false, () -> go(k));
+        if (left > 0 && now() < d.optLong("close")) g.button("Tocar (" + left + ")", x + 4, y + h - 32, w - 8, 29, true, true, () -> go(k));
         else a.text(left > 0 ? "Fechado por hoje" : "Já tocou", x + w / 2, y + h - 17, 14, SOFT, 0, false, false);
     }
     private void spots(float x, float vw, float y) {
@@ -218,7 +216,7 @@ final class CupScreen {
         for (int i = 0; i < n; i++) { if (i == you()) a.rect(at + w + i * 27 - 1, y - 1, 26, 26, MINE); a.face(l.optJSONObject(i).optString("pic"), at + w + i * 27, y, 24); }
     }
     private void text(float vw) {
-        float x = (vw - W) / 2 + 18, y = g.card(W, H, "Regras do torneio da semana"), at = y + 58, size = up ? 15 : 13;
+        float x = (vw - W) / 2 + 18, y = g.card(W, H, "Regras do torneio da semana", W - 130), at = y + (up ? 72 : 58), size = up ? 15 : 13;
         for (String r : Cup.rules(week, CupScreen::hour)) {
             a.text("•", x, at, size + 0.5f, Art.RED, -1, false, false);
             StringBuilder b = new StringBuilder();
@@ -229,7 +227,7 @@ final class CupScreen {
             a.text(b.toString(), x + 13, at, size, Art.INK, -1, false, false);
             at += up ? 25 : 19;
         }
-        g.button("Voltar", vw / 2 - 60, y + H - 46, 120, 34, true, true, this::back);
+        g.close(vw / 2 + W / 2f - 14, y + 6, this::back);
     }
 
     /* entre amigos */
@@ -329,8 +327,9 @@ final class CupScreen {
         JSONArray rounds = shown().optJSONArray("rounds"), limits = shown().optJSONArray("limits");
         if (all.length == 0) return;
         final int last = friends ? rounds.length() - 1 : current(rounds), at = phase < 0 ? last : phase;
-        float tw = (IN - 5 * (all.length - 1)) / all.length;
-        for (int i = 0; i < all.length; i++) { final int k = i; g.button(Cup.phaseName(all[i]) + (friends ? "" : " (" + hour(limits.optLong(i)) + ")"), x + i * (tw + 5), y, tw, 28, i == at, false, () -> { phase = k == last ? -1 : k; page = -1; }); }
+        String[] names = new String[all.length];
+        for (int i = 0; i < all.length; i++) names[i] = Cup.phaseName(all[i]) + (friends ? "" : " (" + hour(limits.optLong(i)) + ")");
+        g.group(names, at, x, y, IN, 28, k -> { phase = k == last ? -1 : k; page = -1; });
         y += 35; h -= 35;
         int cols = up || all[at] == 1 ? 1 : 2, rows = Math.max(1, Math.min((int) (h / 39), up ? 8 : 4)), per = cols * rows, pages = (all[at] + per - 1) / per;
         float cw = up ? pages > 1 ? IN - 50 : IN : cols == 1 ? 330 : pages > 1 ? 254 : 281, ch = Math.min(56, h / Math.min(rows, (all[at] + cols - 1) / cols)) - 5, x0 = cols == 1 && !up ? x + IN / 2 - cw / 2 : x;
@@ -384,6 +383,6 @@ final class CupScreen {
             name(p, x + 34, ry, 15, 230, Art.INK);
             a.text(p.optInt("points") == 1 ? "1 ponto" : num(p.optLong("points")) + " pontos", x + 380, ry, 15, Art.INK, 1, false, false);
         }
-        g.button("Voltar", vw / 2 - 60, y + 294, 120, 34, false, false, this::back);
+        g.close(vw / 2 + 215 - 14, y + 6, this::back);
     }
 }

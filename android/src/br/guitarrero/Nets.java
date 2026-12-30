@@ -11,42 +11,73 @@ import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
-/** O que é grande demais para o APK, baixado uma vez só e guardado depois de conferido: as redes que separam os instrumentos (web/assets/ouvido) e o leitor de mãos (web/assets/mao). */
+/** O que é grande demais para o APK, baixado uma vez só e guardado depois de conferido: as redes que separam os instrumentos (web/assets/ouvido), o leitor de mãos (web/assets/mao), os relevos da Oficina e a folha da Feira. */
 final class Nets {
     static String[] sites = {"https://play-guitarrero.vercel.app/assets/", "https://raw.githubusercontent.com/L1NDS0N/guitarrero/main/web/assets/"};
+    private static final java.util.Set<String> wrong = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());      // soma e endereço que serviram outra versão do arquivo
     private Nets() { }
+    /** O site e a main andam: quem ficou com um aplicativo de antes ainda acha tudo no commit em que ele foi feito. */
+    static void pin(String commit) {
+        if (!commit.matches("[0-9a-f]{40}")) return;
+        String[] s = java.util.Arrays.copyOf(sites, sites.length + 1);
+        s[sites.length] = "https://raw.githubusercontent.com/L1NDS0N/guitarrero/" + commit + "/web/assets/";
+        sites = s;
+    }
 
-    /** O arquivo, do aparelho ou da internet: "voz" é ouvido/voz.net; com barra, o nome é o próprio endereço. Quem lê até o fim o deixa guardado; se a soma não bate, a leitura falha. */
+    /** O nome no aparelho, sem a pasta e sem a soma que o desenho da história traz: rua-e37ac21c.webp fica como rua.webp, e o de antes é apagado em open. */
+    private static String name(String what) { return what.substring(what.lastIndexOf('/') + 1).replaceFirst("-[0-9a-f]{8}\\.", "."); }
+    private static File at(File dir, String what, String sum) { return new File(dir, name(what) + "." + sum.substring(0, 12)); }
+    /** Já está no aparelho: open não vai à internet. */
+    static boolean kept(File dir, String what, long size, String sum) { return at(dir, what, sum).length() == size; }
+    /** O recado para a página, que só assim sabe se é download: X-Guardado, 1 ou 0. */
+    static java.util.Map<String, String> note(boolean kept) { return java.util.Collections.singletonMap("X-Guardado", kept ? "1" : "0"); }
+
+    /** O arquivo, do aparelho ou da internet: "voz" é ouvido/voz.net; com ponto, o nome é o próprio endereço. Quem lê até o fim o deixa guardado; se a soma não bate, a leitura falha. */
     static InputStream open(File dir, String what, long size, String sum) throws IOException {
-        String path = what.indexOf('/') < 0 ? "ouvido/" + what + ".net" : what, name = what.substring(what.lastIndexOf('/') + 1);
-        File have = new File(dir, name + "." + sum.substring(0, 12));
-        if (have.length() == size) return new FileInputStream(have);
+        String path = what.indexOf('.') < 0 ? "ouvido/" + what + ".net" : what, name = name(what);
+        File have = at(dir, what, sum);
+        if (kept(dir, what, size, sum)) return new FileInputStream(have);
         dir.mkdirs();
         File[] old = dir.listFiles();                       // de uma versão anterior, ou pela metade
         if (old != null) for (File f : old) if (f.getName().startsWith(name + ".")) f.delete();
         IOException why = null;
         for (int i = 0; i < 3 * sites.length; i++) try {     // três voltas: site ocupado (503) costuma voltar logo
             if (i > 0 && i % sites.length == 0) Thread.sleep(1000L * i / sites.length);
-            HttpURLConnection h = (HttpURLConnection) new URL(sites[i % sites.length] + path).openConnection();
+            String url = sites[i % sites.length] + path;
+            if (wrong.contains(sum + url)) { if (why == null) why = new Other(); continue; }
+            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
             h.setConnectTimeout(15000); h.setReadTimeout(30000);
             h.setRequestProperty("User-Agent", "rhythm-game/1.0");         // o padrão diria o modelo do aparelho
             if (h.getResponseCode() != 200) { h.disconnect(); throw new IOException("HTTP " + h.getResponseCode()); }
-            return new Kept(h, have, size, sum);
+            if (h.getContentLength() >= 0 && h.getContentLength() != size) { h.disconnect(); wrong.add(sum + url); throw new Other(); }
+            return new Kept(h, have, size, sum, url);
         } catch (IOException e) { why = e; } catch (InterruptedException e) { break; }
+        wrong.removeIf(k -> k.startsWith(sum));             // nenhum serviu: da próxima vez, pergunta a todos de novo
         throw why == null ? new IOException("sem endereço") : why;
     }
+
+    /** O arquivo inteiro. Endereço com outra versão, do mesmo tamanho, só se descobre no fim: aí vale o seguinte. */
+    static byte[] all(File dir, String what, int size, String sum) throws IOException {
+        for (int left = sites.length; ; left--) try (InputStream in = open(dir, what, size, sum)) {
+            byte[] b = new byte[size];
+            for (int at = 0, n; at < size; at += n) if ((n = in.read(b, at, size - at)) < 0) throw new IOException("veio pela metade");
+            return b;
+        } catch (Other e) { if (left <= 1) { wrong.removeIf(k -> k.startsWith(sum)); throw e; } }
+    }
+    /** O endereço tem outra versão do arquivo. */
+    private static final class Other extends IOException { Other() { super("a soma não bate"); } }
 
     private static final class Kept extends FilterInputStream {
         private final HttpURLConnection from;
         private final File to, part;
         private final long size;
-        private final String sum;
+        private final String sum, url;
         private final MessageDigest md;
         private FileOutputStream out;
         private long all;
-        Kept(HttpURLConnection h, File to, long size, String sum) throws IOException {
+        Kept(HttpURLConnection h, File to, long size, String sum, String url) throws IOException {
             super(h.getInputStream());
-            from = h; this.to = to; this.size = size; this.sum = sum; part = new File(to.getPath() + ".novo");
+            from = h; this.to = to; this.size = size; this.sum = sum; this.url = url; part = new File(to.getPath() + ".novo");
             try { md = MessageDigest.getInstance("SHA-256"); } catch (NoSuchAlgorithmException e) { throw new IOException(e); }
             try { out = new FileOutputStream(part); } catch (IOException e) { out = null; }          // sem espaço: serve só desta vez
         }
@@ -65,7 +96,7 @@ final class Nets {
         private void check() throws IOException {
             StringBuilder s = new StringBuilder();
             for (byte x : md.digest()) s.append(String.format("%02x", x));
-            if (!s.toString().equals(sum)) { drop(); throw new IOException("a soma não bate"); }
+            if (!s.toString().equals(sum)) { drop(); wrong.add(sum + url); throw new Other(); }
             if (out != null) try { out.close(); if (!part.renameTo(to)) part.delete(); } catch (IOException e) { drop(); }
             out = null;
         }

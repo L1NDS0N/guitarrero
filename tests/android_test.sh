@@ -12,22 +12,25 @@ if [ ! -f "$J" ]; then
   echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet
   mv "$J.new" "$J"
 fi
-python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma', 'retratos', 'hud', 'vida', 'pedais', 'luas', 'bateria', 'opcoes', 'feira')]"      # o Java2D não lê WebP
+python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma', 'retratos', 'hud', 'vida', 'pedais', 'luas', 'bateria', 'opcoes')]; Image.open('web/assets/feira.webp').convert('RGBA').save('$T/feira.png')"      # o Java2D não lê WebP
+mkdir -p "$T/oficina"; python3 -c "from PIL import Image; import glob, os; [Image.open(f).convert('RGBA').save('$T/oficina/' + os.path.basename(f)[:-4] + 'png') for f in glob.glob('web/assets/oficina/*.webp')]"
+mkdir -p "$T/causo"; python3 -c "from PIL import Image; import json; [Image.open('web/assets/causo/' + e['file']).convert('RGBA').save(f'$T/causo/{n}.png') for n, e in json.load(open('shared/causo-arquivos.json')).items()]"
 # Os testes tocam as músicas de tests/songs; a que vai no APK é conferida à parte (publicada)
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|Away|DeviceSound|DeviceMix|DeviceRig|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion|DeviceMic|DeviceMeme|/Bell\.java') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|Away|DeviceSound|DeviceMix|DeviceRig|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion|DeviceMic|DeviceMeme|/Bell\.java|/Hint\.java') "$B"/gen/br/guitarrero/{Cena,Tinta}.java
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play, LANES, masks } from './web/js/game.js';
-import { sideOf, HAMMER } from './web/js/thumbs.js';
+import { sideOf, spin, HAMMER } from './web/js/thumbs.js';
+import { wayOf } from './web/js/moons.js';
 import { Feel } from './web/js/feel.js';
 import { Props } from './web/js/props.js';
 import { Past, COLS } from './web/js/past.js';
 import { marked } from './tests/thumbs_test.mjs';
 import fs from 'node:fs';
 const out = [];
-let seed = 7, spins = 0, slides = 0, tied = 0;
+let seed = 8, spins = 0, slides = 0, tied = 0;
 const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, parts } = past.sum(c); a = a * 0.9 + tall; for (const [l, till] of parts) a += (l + 2) * till; } return a; };       // o que está pintado na barra do topo
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim', 'manche', 'sem setas', 'teclado']) {
@@ -56,7 +59,7 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
       if (a?.st === 1 && !p.notes[i].tie && !p.notes[i].cut && held & a.mask) { slides++; held = held & ~a.mask | press[i]; up = up.filter(u => u[1] !== a.mask); up.push([Math.max(t + 60, notes[i][0] + 40) + notes[i][1] * rnd(), press[i]]); pulls.push([t, 1 << 12 + Math.log2(press[i])]); i++; continue; }      // slide: chega sem apertar
       if (a) { up = up.filter(u => u[1] !== a.mask); held &= ~a.mask; }
       if (b) { down |= press[i]; up.push([mode === 'dedos' || rnd() < 0.7 ? 1e9 : t + 40 + rnd() * 300, press[i]]); i++; continue; }
-      down |= press[i]; const n = p.notes[i], drag = n.pull || n.moon ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag && n.moon) { spins++; pulls.push([drag + 300, 1 << 8 + sideOf(Math.log2(n.mask), lanes) * 2 + (rnd() < 0.85 || mode === 'dedos' ? n.moon - 1 : 0)]); } else if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && d % 4 + 1)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + (n.moon ? 330 : 30) : 0), press[i]]); i++; }
+      down |= press[i]; const n = p.notes[i], drag = n.pull || n.moon ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag && n.moon) { spins++; for (const s of [0, 1]) if (n.turn[s]) { const good = rnd() < 0.85 || mode === 'dedos'; pulls.push([drag + 300, spin(s, (good ? n.moon : 1) << (wayOf(n.turn[s]) > 0 === good ? 0 : 2))]); } } else if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && d % 4 + 1)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + (n.moon ? 330 : 30) : 0), press[i]]); i++; }
     if (mode === 'ruim' && rnd() < 0.004) down |= 1 << Math.floor(rnd() * lanes);
     held |= down;
     let swipes = 0;
@@ -75,7 +78,7 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
       p.notes.reduce((a, n) => a + (n.end ?? []).reduce((b, e) => b + e, 0), 0), p.notes.reduce((a, n) => a + (n.off ?? 0) * (n.ms % 7 + 1), 0), fresh.reduce((a, c) => (a * 31 + c + 1) % 1000003, 7), bar(past)]);
   }
   if (['dedos', 'teclado', 'manche'].includes(mode) && p.hits < p.first * (mode === 'manche' ? 0.6 : 0.9)) throw new Error(`dedos: ${p.hits} de ${p.first}`);
-  out.push({ stick: p.stick, bare: p.bare, len, felt, beats: chart.beats, bars: chart.bars, moves: chart.moves ?? null, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
+  out.push({ stick: p.stick, bare: p.bare, len, felt, beats: chart.beats, bars: chart.bars, moves: chart.moves ?? null, climax: chart.climax ?? null, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
 if (tied < 30) throw new Error(`só ${tied} ligadas`);
 if (slides < 12) throw new Error(`só ${slides} slides`);
@@ -199,7 +202,9 @@ node tests/life_test.mjs "$T/vida.json"
 node tests/cup_test.mjs "$T/torneios.json"
 node tests/pals_test.mjs "$T/jogadores.json"
 node tests/fim_test.mjs "$B/assets/sfx"
+node tests/fire_test.mjs
 node tests/moons_test.mjs "$T/luas.json"
+node tests/gritos_test.mjs
 node tests/moves_test.mjs "$T/manobras.json"
 node tests/thumbs_test.mjs
 node tests/kit_test.mjs "$T/bateria.json"
@@ -215,14 +220,21 @@ node tests/pitch_test.mjs "$T/voz.json"
 node tests/sing_test.mjs "$T/canto.json"
 node tests/folk_test.mjs "$T/quintal.json"
 node tests/duo_test.mjs "$T/duo.json"
+node tests/home_test.mjs "$T/home.json"
 node tests/tape_test.mjs "$T/plateia.json"
 node tests/options_test.mjs
+node tests/buttons_test.mjs
 node tests/rival_test.mjs "$T/outra.json"
 node tests/memes_test.mjs "$T/memes.json"
 node tests/lens_test.mjs "$T/camera.json"
 node tests/lift_test.mjs "$T/faixa.json"
 node tests/pedal_test.mjs "$T/pedais.json"
 node tests/drill_test.mjs "$T/treino.json"
+node tests/causo_test.mjs "$T/historia.json"
+node tests/arrange_test.mjs "$T/botoes.json"
+node tests/campanha_test.mjs "$T/campanha.json"
+node tests/oficina_test.mjs "$T/oficina.json"
+node tests/nomes_test.mjs
 [ "${1:-}" = compila ] && exit 0
 # A velocidade do som é da API 23: só a classe que o Android 5 nunca abre pode citar PlaybackParams
 for c in "$B"/classes/br/guitarrero/*.class; do
@@ -235,8 +247,10 @@ for c in "$B"/classes/br/guitarrero/*.class; do
   case "$n" in DeviceMidi*) continue ;; esac
   if grep -q 'android/media/midi' "$c" || { [ "$n" != MainActivity ] && grep -q 'br/guitarrero/DeviceMidi' "$c"; }; then echo "  FALHOU $n carrega MIDI no Android 5"; exit 1; fi
 done
+# O motor nativo da separação dá as mesmas notas do WebAssembly, com um ou mais núcleos, e continua do meio (#172)
+node tests/motor_test.mjs
 # Muitos casos correm no relógio de verdade: todos de uma vez, a máquina engasga e eles estouram o tempo sem defeito nenhum
 bad=0; pids=(); most=$(($(nproc) * 2))
-for k in ${CASO:-treino licoes ritmo torneios jogadores opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa pedais gestos limpeza editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer gerador semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-treino oficina campanha licoes historia cenas ritmo torneios jogadores opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa pedais gestos limpeza meio editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer gerador semouvir largada entrada apresenta controle botoes mao letras regras telas pinos empe 2 3 4 5 6}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

@@ -6,14 +6,16 @@ export const SUBJECTS = [                                   // na ordem da tela;
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'up']],
   ['som', 'Som', ['cry', 'buzz', 'hum', 'silent', 'wide', 'tuner', 'pedals']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
-  ['controle', 'Controle', ['pads', 'moves', 'shake', 'lean', 'hand']],
-  ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'cloud', 'space', 'rever', 'bells']],
+  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'shake', 'lean', 'hand', 'skins', 'rever']],
+  ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'cloud', 'space', 'bells', 'rom', 'about']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
   ['rever', 'Ver a apresentação de novo', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
   ['place', 'Cenário', 'O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões.'],
   ['tuner', 'Afinar a voz (teste)', 'Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado.'],
   ['pedals', 'Pedaleira', 'Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem.'],
+  ['skins', 'Meus botões', 'Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando.'],
+  ['botoes', 'Botões na tela', 'Fliperama, lado a lado ou livre, com cada botão onde você quiser. Com a tela deitada.'],
   ['pads', 'Configurar controle', 'Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente.'],
   ['shake', 'Sacudir quebra a garrafa', 'Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa.'],
   ['lean', 'Inclinar ondula a nota', 'O quanto o celular inclina até a nota longa ondular. Solta: um tantinho já basta. Firme: bastante.'],
@@ -22,6 +24,8 @@ export const OTHERS = [                                     // chave, nome, lege
   ['graficos', 'Gráficos', 'O quanto o jogo capricha no desenho. Mais leve, ele corre melhor em celular fraco.'],
   ['cloud', 'Guardar meu progresso', 'Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha.'],
   ['bells', 'Avisos', 'O que o jogo avisa com ele fechado, e a que horas. No máximo um por dia.'],
+  ['rom', 'Baixar para PS1 e Android', 'O jogo para o seu celular, e o disco para o PlayStation 1 ou o emulador.'],
+  ['about', 'Sobre e atualização', 'A versão que você tem, se há uma nova, e de quem é o jogo.'],
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];
 export const NOW = 'Vale na hora, até no meio da música, pela pausa.', LATER = 'Vale a partir da próxima partida.';
@@ -30,11 +34,12 @@ export const LATE = ['split', 'slide', 'tie', 'moon', 'arrow', 'pulls'], QUIET =
 export const PICTURES = ['split', 'pulls', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 
 const $ = s => document.querySelector(s);
-const ID = { rever: 'rever', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', graficos: 'graficos' }, SPIN = ['shake', 'lean', 'rival', 'place', 'graficos'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const PHONE = ['pads', 'bells', 'about'];
+const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', skins: 'abrir-botoes', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', graficos: 'graficos', botoes: 'abrir-arranjo' }, SPIN = ['shake', 'lean', 'rival', 'place', 'graficos'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
 /** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?, como se lê em voz alta] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {
-  const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'nuvem', 'limpeza', 'afinar', 'pedaleira'].map(id => $(`#${id}`));
+  const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'nuvem', 'limpeza', 'afinar', 'rom', 'pedaleira', 'botoes'].map(id => $(`#${id}`));
   const node = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   const known = SUBJECTS.flatMap(s => s[2]), items = new Map([...home.options, ...OTHERS].map(o => [o[0], o])), flips = new Set(home.options.map(o => o[0]));
   const chosen = {}, rows = new Map(), tabs = new Map();
@@ -46,16 +51,16 @@ export function optionsScreen(home) {
     tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', panel.id); panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', tab.id);
     tab.onfocus = () => { if (now !== id) { now = id; draw(); } };
     tab.onclick = e => { now = id; draw(); if (!e.detail) { keys = true; row().focus(); } };       // Enter e o botão do controle entram na lista
-    for (const k of id === 'tela' ? [...list, ...[...flips].filter(k => !known.includes(k))] : list) if (items.has(k) && k !== 'pads' && k !== 'bells') {       // guitarrinha, MIDI e avisos com o jogo fechado: só no Android
+    for (const k of id === 'tela' ? [...list, ...[...flips].filter(k => !known.includes(k))] : list) if (items.has(k) && !PHONE.includes(k)) {       // guitarrinha, MIDI, avisos com o jogo fechado e a versão do aplicativo: só no Android
       const opens = !flips.has(k) && !SPIN.includes(k), line = node(opens ? 'button' : 'div', 'ajuste'), b = opens ? line : node('button'), v = node('b');
       b.type = 'button'; b.id = ID[k] ?? ''; if (CLASS[k]) b.classList.add(CLASS[k]);
       b.setAttribute('aria-describedby', 'opcoes-texto');
       line.append(node('span')); b.append(v);
-      if (!opens) line.append(b); else if (k !== 'rever') b.setAttribute('aria-haspopup', 'dialog');
+      if (!opens) line.append(b); else if (k !== 'rever' && k !== 'botoes') b.setAttribute('aria-haspopup', 'dialog');
       if (flips.has(k)) { b.dataset.opt = k; b.setAttribute('role', 'switch'); }
       const choose = () => { if (chosen[id] !== k) { chosen[id] = k; draw(); } };
       line.addEventListener('click', choose); b.addEventListener('focus', choose);        // no nome, o toque mostra a legenda; no valor, já muda
-      if (!opens || k === 'rever') b.onclick = () => home.act(k); else b.addEventListener('click', () => { left = true; });
+      if (!opens || k === 'rever' || k === 'botoes') b.onclick = () => home.act(k); else b.addEventListener('click', () => { left = true; });
       panel.append(line); rows.set(k, { id, line, b, v });
     }
     $('#opcoes-assuntos').append(tab); $('#opcoes-lista').append(panel); tabs.set(id, tab);
@@ -120,7 +125,7 @@ export function optionsScreen(home) {
   for (const d of away) d.addEventListener('close', () => setTimeout(() => { if (left && home.menu() && !document.querySelector('dialog[open]')) open(true); }));
   draw();
   return {
-    draw,
+    draw, back: () => open(true),
     pad(down) {
       if (down & 0xf << 12) walk((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
       if (down & (1 | 1 << 9)) { keys = true; document.activeElement?.click(); }

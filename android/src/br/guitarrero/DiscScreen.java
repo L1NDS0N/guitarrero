@@ -89,7 +89,7 @@ final class DiscScreen {
                 text("Descompacte e abra o arquivo .cue no emulador. O .zip pode ir para o computador ou para o cartão do aparelho de jogos.", x, at + 8, 14, wide, Art.INK);
                 g.button("Montar outro disco", x, foot, 180, 36, false, false, () -> { ready = false; open(); });
             }
-            g.button("Fechar", rx + rw - 140, foot, 140, 36, true, false, this::close);
+            g.close(x + wide + 4, y + 6, this::close);
             return;
         }
         List<Library.Song> all = all(), in = new ArrayList<>();
@@ -122,7 +122,7 @@ final class DiscScreen {
             : free == 0 ? "O armazenamento deste aparelho não está disponível agora. Confira o cartão de memória e abra esta tela de novo."
             : !room ? "Não cabe: há " + Math.round(free / 1e6) + " MB livres neste aparelho." : sum[0] > Disc.CDR_MS ? "Passa de 74 minutos: roda em emulador, mas não cabe num CD gravado." : "";
         text(bad, rx, at, 13.5f, rw, Art.RED);
-        g.button("Fechar", x, foot, 140, 36, false, false, this::close);
-        if (!in.isEmpty() && !over && room) g.button("Montar o disco", up ? x + 148 : rx, foot, up ? rw - 148 : rw, 36, true, true, () -> start(in));
+        g.close(x + wide + 4, y + 6, this::close);
+        if (!in.isEmpty() && !over && room) g.button("Montar o disco", rx, foot, rw, 36, true, true, () -> start(in));
     }
 }

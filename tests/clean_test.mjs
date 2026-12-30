@@ -67,11 +67,11 @@ const { cleanScreen, BASE, DATA, kept, names, received, size } = await import('.
 assert.deepStrictEqual([0, 1, 999, 1000, 1001, 99999, 1e5, 29190800].map(size), ['0 KB', '1 KB', '1 KB', '1 KB', '2 KB', '100 KB', '0,1 MB', '29,2 MB']);
 assert.strictEqual(names([1, 2, 3, 4, 5].map(n => ({ title: `m${n}` }))), 'm1, m2, m3 e mais 2');
 assert(received({ src: `sala|${'a'.repeat(64)}` }) && !received({ src: 'sala|123' }) && !received({}), 'recebida');
-assert.deepStrictEqual(DATA, ['guitarrero', 'guitarreroConta', 'guitarrero-marcas', 'vida', 'guitarrero-memes']);
+assert.deepStrictEqual(DATA, ['guitarrero', 'guitarreroConta', 'guitarrero-marcas', 'vida', 'oficina', 'guitarrero-memes']);
 assert.strictEqual(kept({ guitarrero: '{}', 'letra:a': 'é', outro: 'x'.repeat(99) }), 12 + 7 + 2);
 // As opções de fábrica são as do jogo: opção nova que não estiver nem em BASE nem aqui para o teste
 const main = fs.readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8'), voice = ['voice', 'memebox'].map(f => fs.readFileSync(new URL(`../web/js/${f}.js`, import.meta.url), 'utf8')).join('\n');
-const NOT = ['best', 'ritmo', 'name', 'nick', 'pic', 'intro', 'tips', 'order', 'inst', 'hand', 'handFix', 'handMode', 'signs', 'folk', 'papo'], fresh = Function('matchMedia', 'saved', `return {${/^const opt = \{(.*)\};/m.exec(main)[1]}}`)(matchMedia, {});
+const NOT = ['best', 'ritmo', 'name', 'nick', 'pic', 'intro', 'tips', 'causo', 'campanha', 'order', 'inst', 'hand', 'handFix', 'handMode', 'signs', 'folk', 'papo', 'lugares'], fresh = Function('matchMedia', 'saved', `return {${/^const opt = \{(.*)\};/m.exec(main)[1]}}`)(matchMedia, {});
 for (const [, k, v] of voice.matchAll(/opt\.(\w+) \?\?= ([^;]+);/g)) fresh[k] = Function(`return ${v}`)();
 fresh.shake = (await import('../web/js/tilt.js')).NORMAL;     // motion.js
 for (const k of NOT) delete fresh[k];
@@ -122,7 +122,7 @@ await press(/^Apagar: Sep/); await press(/^Apagar, 11,7/); assert.deepStrictEqua
 await press(/^Opções ao/); await press(/^Voltar ao/); assert.deepStrictEqual(reset, BASE); assert.strictEqual(wiped, 0);
 cloud = { on: true }; await press(/^Apagar recordes/); has(/voltariam sozinhos/); await press(/^Abrir Meu/); assert.deepStrictEqual([wiped, vault, box.open], [0, 1, false], 'com a conta ligada, leva a ela');
 cloud = null; await show(1); await press(/^Apagar recordes/); await press(/^Apagar os/); assert.strictEqual(wiped, 1);
-await press(/^Pronto/); assert.strictEqual(back, 1, 'volta a Minhas músicas');
+await press(/^Fechar$/); assert.strictEqual(back, 1, 'volta a Minhas músicas');
 assert.deepStrictEqual(ids(), ['meu-a,meu-d', 'meu-a,meu-d']);
 
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(BASE));

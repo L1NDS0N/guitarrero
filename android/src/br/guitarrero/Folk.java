@@ -68,11 +68,10 @@ final class Folk {
 
     void open() { g.go(Game.Screen.YARD); }
     String name() { return g.yard.place == 1 ? Yard.PLACES[1] : texts.optString("open"); }
-    /** No menu: a tábua que recolhe o menu. */
-    void plate(float x) { g.plate(name(), x, 9, 100, 40, false, this::open); }
+    String sub() { return texts.optString("sub"); }
     /** A tela Quintal: só o cenário, a volta e o que fazer. */
     void draw(float vw) {
-        g.plate(texts.optString("back"), 14, 9, 100, 40, false, g::toMenu);
+        g.loose(texts.optString("back"), 14, 9, 100, 40, false, false, g::toMenu);
         a.text(texts.optString(g.padInUse() ? "pad" : "touch"), vw / 2, 342, 15, Art.CREAM, 0, false, true);
     }
     /** O nome, por cima de tudo, acompanha a pessoa. */

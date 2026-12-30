@@ -19,7 +19,7 @@ public class Canvas {
     public boolean clipPath(Path p) { g.clip(p.p); return true; }
     private void ink(Paint p) { g.setComposite(AlphaComposite.SrcOver); g.setColor(new java.awt.Color(p.color, true)); g.setStroke(new BasicStroke(p.stroke, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND)); }
     public void drawRect(float l, float t, float r, float b, Paint p) { ink(p); g.fill(new Rectangle2D.Float(l, t, r - l, b - t)); }
-    public void drawRoundRect(RectF r, float x, float y, Paint p) { ink(p); g.fill(new RoundRectangle2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, x * 2, y * 2)); }
+    public void drawRoundRect(RectF r, float x, float y, Paint p) { ink(p); Shape s = new RoundRectangle2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, x * 2, y * 2); if (p.style == Paint.Style.STROKE) g.draw(s); else g.fill(s); }
     public void drawCircle(float x, float y, float r, Paint p) { ink(p); Shape s = new Ellipse2D.Float(x - r, y - r, r * 2, r * 2); if (p.style == Paint.Style.STROKE) g.draw(s); else g.fill(s); }
     public void drawLine(float a, float b, float c, float d, Paint p) { ink(p); g.draw(new Line2D.Float(a, b, c, d)); }
     public void drawPath(Path s, Paint p) { ink(p); g.fill(s.p); }
@@ -36,7 +36,7 @@ public class Canvas {
         g.setComposite(p.add ? new Add(al) : AlphaComposite.getInstance(AlphaComposite.SRC_OVER, al));
         AffineTransform t = AffineTransform.getTranslateInstance(d.left, d.top);
         t.scale((d.right - d.left) / (double) s.width(), (d.bottom - d.top) / (double) s.height());
-        g.drawImage(b.img.getSubimage(s.left, s.top, s.width(), s.height()), t, null);
+        g.drawImage((p.filter == null ? b.img : b.lit(p.filter.mul)).getSubimage(s.left, s.top, s.width(), s.height()), t, null);
     }
     private static final class Add implements Composite, CompositeContext {
         final float al;

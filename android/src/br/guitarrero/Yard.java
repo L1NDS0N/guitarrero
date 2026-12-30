@@ -28,6 +28,7 @@ final class Yard {
     int detail;                                             // perfil gráfico: nos leves, o cenário anda menos vezes por segundo
     int lamp;                                               // luz dos cantos na batida, 0xRRGGBB
     int near;                                               // o quanto a câmera chega perto (Lens); vale por um quadro
+    int fire;                                               // a cor que as luas dão à fogueira (Moons.fire); vale por um quadro
     private int width = 683, figures;
     private long last;
     private double owed, cost;
@@ -63,6 +64,8 @@ final class Yard {
     /** Quem vai para o microfone: o músico do instrumento. calm: já no lugar, sem ir aos pulinhos. Vale até a próxima chamada. */
     void front(String part, boolean calm) { Cena.lead(Math.max(0, java.util.Arrays.asList(Studio.PARTS).indexOf(part)), calm ? 1 : 0); }
 
+    /** O cenário escolhido ainda não chegou: aparece o quintal. */
+    boolean waiting() { return place == 1 && shown != 1 && stage != null; }
     void draw(long t) {
         owed = Math.min(6, owed + Math.max(0, t - last) * 60 / 1000.0);
         last = t;
@@ -72,7 +75,7 @@ final class Yard {
             int dt = (int) Math.max(1, Math.round(owed));
             long t0 = System.nanoTime();
             owed -= dt;
-            Cena.closeup(4096 + near); near = 0;
+            Cena.closeup(4096 + near); near = 0; Cena.flame(fire); fire = 0;
             Cena.draw(dt, fail ? 0 : mult, (int) (Math.round(beat * 4096) & 0xffffff),
                 (starOn ? 1 : 0) | (scared ? 2 : 0) | (menu ? 64 : 4) | (fail ? 8 : 0) | (solo ? 16 : 0) | (sing ? 32 : 0) | (lead ? 128 : 0) | voice + 1 << 8, lamp);
             voice = -1;

@@ -11,6 +11,10 @@ final class OptionsCheck {
     static void all() throws Exception {
         for (float vw : new float[] {640, 800}) touch(vw);
         pad();
+        Check.Phone p = new Check.Phone(800, new HashMap<>(), null, true);
+        Check.openOptions(p); p.step(16);                   // #192: o Voltar tem 40 de altura, e o alvo, 42; mais longe que isso, nada
+        p.tap(60, 3); p.step(16); must(p.g.screen == Game.Screen.OPTIONS, "um toque no vazio abriu " + p.g.screen);
+        p.tap(60, 6.3f); p.step(16); must(p.g.screen == Game.Screen.MENU, "o toque rente ao Voltar não valeu: " + p.g.screen);
         System.out.println("  ok   opções: 24 ajustes em 6 assuntos por toque, em 640 e 800; no nome, só a legenda; e tudo pelo controle, com voltar por passos");
     }
 
@@ -23,7 +27,7 @@ final class OptionsCheck {
         p.join();
         Check.openOptions(p); p.step(16);
         String tail = "-" + (int) vw;
-        String[][] shown = {{"split", "slide", "tie", "moon", "arrow", "pulls"}, {"bar", "lyrics", "chords", "tint", "strings", "calm"}, {"cry", "buzz", "hum", "silent", "wide", "tuner"}, {"rival", "vroom", "take", "memes", "memeOut"}, {"pads", "lean", "shake", "hand"}, {"graficos", "place", "cam", "space", "rever"}};
+        String[][] shown = {{"split", "slide", "tie", "moon", "arrow", "pulls"}, {"bar", "lyrics", "chords", "tint", "strings", "calm"}, {"cry", "buzz", "hum", "silent", "wide", "tuner"}, {"rival", "vroom", "take", "memes", "memeOut"}, {"botoes", "pads", "lean", "shake", "hand"}, {"graficos", "place", "cam", "space", "rever"}};
         String[] name = {"jogo", "tela", "som", "salas", "controle", "aparelho"};
         for (int i = 0; i < shown.length; i++) {
             float low = 0;
@@ -32,7 +36,7 @@ final class OptionsCheck {
                 must(f != null && f[1] > low - 1, k + " fora do lugar");
                 p.tap(f[0], f[1]);
                 String was = prefs.toString();
-                boolean opens = k.equals("rever") || k.equals("tuner") || k.equals("pads") || k.equals("hand") || k.equals("space");
+                boolean opens = k.equals("botoes") || k.equals("rever") || k.equals("tuner") || k.equals("pads") || k.equals("hand") || k.equals("space");
                 if (!opens) { p.tap(f[2] - 110, f[3]); must(was.equals(prefs.toString()), "tocar no nome mudou " + k); p.step(16); p.shot("opcoes-" + name[i] + (k.equals(shown[i][0]) ? "" : "-" + k) + tail); }
                 if (opens) continue;
                 p.tap(f[2], f[3]); must(!was.equals(prefs.toString()), "um toque não mudou " + k);
@@ -67,7 +71,7 @@ final class OptionsCheck {
         press(p, l, u, u, u, ok); must("0".equals(prefs.get("bar")), "a lista para na primeira");
         press(p, back); must(p.g.screen == Game.Screen.OPTIONS, "voltar da lista é ir ao assunto");
         p.step(16); p.shot("opcoes-controle-assunto");
-        press(p, d, d, r, ok); must(p.g.screen == Game.Screen.PADS, "Configurar controle: " + p.g.screen);
+        press(p, d, d, r, d, ok); must(p.g.screen == Game.Screen.PADS, "Configurar controle: " + p.g.screen);
         press(p, back); must(p.g.screen == Game.Screen.OPTIONS, "e volta");
         press(p, d, ok); must(p.g.tilt.sense == 3, "volta para a mesma linha");
         press(p, l, d, d, r, d, d, d, ok); must(p.g.screen == Game.Screen.SPACE, "Espaço e limpeza: " + p.g.screen);

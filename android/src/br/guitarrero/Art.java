@@ -161,8 +161,10 @@ final class Art {
             c.restore();
         }
     }
-    Bitmap moons;                                           // luas do manche: tools/moons.py, quatro quadros quadrados
+    Bitmap moons;                                           // luas do manche: tools/moons.py, dez quadros quadrados
     Bitmap drums;                                           // peças da bateria: tools/drums.py
+    /** A luz que cai no que image e part desenham daqui em diante: a cor multiplica o desenho. Branco: como ele é. */
+    void light(int rgb) { img.setColorFilter(rgb == 0xffffff ? null : new android.graphics.LightingColorFilter(rgb, 0)); }
     /** Um pedaço de uma folha à parte, nas medidas dela na web; k: quanto a daqui é menor. */
     void part(Bitmap b, float k, int x, int y, int w, int h, float dx, float dy, float dw, float dh, int alpha) {
         row.set(Math.round(x * k), Math.round(y * k), Math.round((x + w) * k), Math.round((y + h) * k));
@@ -178,12 +180,45 @@ final class Art {
         img.setAlpha(255);
         c.drawBitmap(pictures, row, dst, img);
     }
+    private Bitmap dyed;
+    /** Labareda roxa, a da sexta trilha, somada ao que está embaixo: a laranja com as cores trocadas, porque a folha daqui não a traz. Pintada uma vez, quando a primeira acende. */
+    void dyed(int i, float x, float y, float w, float h, float al) {
+        Rect p = pos.get("FLAME0");
+        int pw = p.width(), ph = p.height();
+        if (dyed == null) {
+            int[] px = new int[pw * 8 * ph];
+            for (int k = 0; k < 8; k++) { Rect q = pos.get("FLAME" + k); atlas.getPixels(px, k * pw, pw * 8, q.left, q.top, pw, ph); }
+            for (int k = 0; k < px.length; k++) { int v = px[k], r = v >> 16 & 255, g = v >> 8 & 255, b = v & 255; px[k] = v & 0xff000000 | (r * 2 + g * 3) / 5 << 16 | (g + b) / 2 << 8 | r; }
+            dyed = Bitmap.createBitmap(px, pw * 8, ph, Bitmap.Config.ARGB_8888);
+        }
+        add.setAlpha((int) (255 * Math.min(1, Math.max(0, al))));
+        row.set(i * pw, 0, (i + 1) * pw, ph);
+        dst.set(x, y, x + w, y + h);
+        c.drawBitmap(dyed, row, dst, add);
+    }
     /** Um pedaço de uma folha à parte: do alto, a partir de left, com a altura da folha de largura e h de altura. */
     void cut(Bitmap b, int left, int h, float x, float y, float w, float tall, int alpha) {
         row.set(left, 0, left + b.getHeight(), h);
         dst.set(x, y, x + w, y + tall);
         img.setAlpha(alpha);
         c.drawBitmap(b, row, dst, img);
+    }
+    volatile Map<String, Bitmap> skins = java.util.Collections.emptyMap();       // desenhos que a pessoa trocou, os botões da Oficina: só a esteira de quem joga os usa
+    /** Os desenhos de uma pista; null volta aos do jogo. */
+    synchronized void skin(int lane, Map<String, Bitmap> art) {
+        Map<String, Bitmap> m = new HashMap<>(skins);
+        for (String n : new String[] {"GEM", "GEM_SP", "PAD", "WAVE", "WAVE_SP"}) m.remove(n + lane);
+        if (art != null) m.putAll(art);
+        skins = m;
+    }
+    /** Um quadro quadrado de uma tira, do alto para baixo; light: soma ao que está embaixo. */
+    void frame(Bitmap b, int i, float x, float y, float w, float h, boolean light) {
+        int s = b.getWidth();
+        row.set(0, i * s, s, (i + 1) * s);
+        dst.set(x, y, x + w, y + h);
+        Paint p = light ? add : img;
+        p.setAlpha(255);
+        c.drawBitmap(b, row, dst, p);
     }
     volatile Bitmap cover;                                  // capa da música escolhida, no lugar da turma
     Bitmap stomps;                                          // os pedais: tools/pedais_art.py, seis por linha
@@ -239,6 +274,12 @@ final class Art {
     }
     void round(float x, float y, float w, float h, float r, int color) {
         fill.setStyle(Paint.Style.FILL); fill.setColor(color);
+        dst.set(x, y, x + w, y + h);
+        c.drawRoundRect(dst, r, r, fill);
+    }
+    /** Só o contorno, de canto redondo. */
+    void border(float x, float y, float w, float h, float r, float line, int color) {
+        fill.setStyle(Paint.Style.STROKE); fill.setStrokeWidth(line); fill.setColor(color);
         dst.set(x, y, x + w, y + h);
         c.drawRoundRect(dst, r, r, fill);
     }
@@ -325,6 +366,13 @@ final class Art {
         c.restore();
     }
 
+    /** Uma capa num quadrado, enchendo-o sem esticar. */
+    void shot(Bitmap b, float x, float y, float s) {
+        int k = Math.min(b.getWidth(), b.getHeight()), dx = (b.getWidth() - k) / 2, dy = (b.getHeight() - k) / 2;
+        row.set(dx, dy, dx + k, dy + k); dst.set(x, y, x + s, y + s);
+        img.setAlpha(255);
+        c.drawBitmap(b, row, dst, img);
+    }
     /** Quadro do menu do PS1: moldura de 12 pontos dele. */
     void frame(float x, float y, float w, float h, boolean photo) {
         rect(x + 5, y + 7, w, h, 0x80000000);

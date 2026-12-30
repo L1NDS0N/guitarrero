@@ -113,7 +113,7 @@ def main():
         return
     shutil.rmtree(WEB / "data")
     (WEB / "data").mkdir()
-    for f in ("catalog.json", "server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "quintal.json", "treino.json"):
+    for f in ("catalog.json", "server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "quintal.json", "treino.json", "causo.json", "causo-bonecos.json", "causo-arquivos.json"):
         shutil.copy(SHARED / f, WEB / "data")
     shutil.copytree(SHARED / "charts", WEB / "data/charts")
 
@@ -121,8 +121,8 @@ def main():
         shutil.copy(GEN / f, WEB / "assets")
     for f in ("Sancreek-Regular", "NewRocker-Regular", "GermaniaOne-Regular"):
         shutil.copy(ROOT / f"assets/raw/{f}.ttf", WEB / "assets")
-    for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong"):
-        mp3([find_audio(ROOT / "assets/sfx", n) or GEN / f"{n.upper()}.VAG"], WEB / "assets" / f"{n}.mp3", "anull", "80k", "2" if n == "starpower" else "1")          # o uivo se espalha nos dois ouvidos
+    for n in ("ambience", "gameover", "snap", "wrong"):         # os gritos, a fala e o uivo: tools/gritos.py e tools/moon_sfx.py, à mão
+        mp3([find_audio(ROOT / "assets/sfx", n) or GEN / f"{n.upper()}.VAG"], WEB / "assets" / f"{n}.mp3", "anull", "80k", "1")
     for s in songs:
         print(f"  {s['category']:8s} {s['title']} - {s['artist']}  notas {s['notes']}")
 

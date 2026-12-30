@@ -238,7 +238,7 @@ final class Queue {
             g.host.log("ESTUDIO " + x.id + " " + x.notes[0] + " " + x.notes[1] + " " + x.notes[2] + " " + x.notes[3] + " " + x.length + " " + x.gen);
         }
         s.id = x.id; s.title = x.title; s.part = x.part;
-        s.end = x.empty() ? "Pronta para editar." : "Pronta para tocar." + (x.gen < Transcriber.GEN ? " Não consegui separar os instrumentos: com internet, toque em Atualizar música." : "");
+        s.end = x.empty() ? "Pronta para editar." : "Pronta para tocar." + (x.gen < Transcriber.GEN ? " Não consegui separar os instrumentos: toque em Atualizar música para tentar de novo." : "");
         g.arrived(x);
         return x;
     }
@@ -275,7 +275,7 @@ final class Queue {
             if (s.state == GOOD) { good++; one = s; blank |= s.kind == SONG && s.want == null; if (s.end.contains("separar os instrumentos:")) whole++; }
             else if (s.state == BAD) { bad.append(' ').append(s.title).append(": ").append(s.end); if (one == null) one = s; }
         }
-        String todo = blank ? " para editar" : " para tocar", more = ((whole > 0 ? " Não consegui separar os instrumentos: com internet, toque em Atualizar música." : "") + bad).trim(), title, text = more;
+        String todo = blank ? " para editar" : " para tocar", more = ((whole > 0 ? " Não consegui separar os instrumentos: toque em Atualizar música para tentar de novo." : "") + bad).trim(), title, text = more;
         if (all == 1 && one != null && one.kind != SONG) {
             boolean ok = good == 1;
             title = one.kind == PART ? (ok ? "Notas de " : "Não deu para fazer as notas de ") + name(one.part) + (ok ? " prontas" : "")
@@ -350,7 +350,7 @@ final class Queue {
         if (left > 0) g.button("Parar tudo", x, by, bw, 32, false, false, this::stopAll);
         else if (!list.isEmpty()) g.button("Limpar a lista", x, by, bw, 32, false, false, this::clear);
         if (!old.isEmpty()) g.button(g.a.fit("Atualizar " + (old.size() == 1 ? "1 música" : old.size() + " músicas"), 14.5f, bw - 12), x + bw + 8, by, bw, 32, false, false, () -> { ask = true; g.first(); });
-        g.button("Trazer músicas", up ? x : x + (bw + 8) * 2, up ? by - 40 : by, up ? w : bw, 32, true, false, g::pick);
+        g.button("Trazer músicas", up ? x : x + (bw + 8) * 2, up ? by - 40 : by, up ? w : bw, 32, true, true, g::pick);
     }
     private void row(Step s, float x, float y, float w) {
         boolean good = s.state == GOOD, song = !s.id.isEmpty() && g.studio.find(s.id) != null, act = s.state == RUN || s.state == WAIT || good && song || !good && can(s);
@@ -374,6 +374,6 @@ final class Queue {
         at = g.redo.text("Nenhum recorde se apaga: as notas de antes ficam guardadas, com os recordes delas.", x, at, in, 15, Art.INK) + 8;
         g.redo.text("Notas que você editou não são trocadas.", x, at, in, 14, Art.INK);
         g.button("Deixar como está", x, y + 242, half, 40, false, false, this::back);
-        g.button(old.size() == 1 ? "Pôr na fila" : "Pôr as " + old.size() + " na fila", x + half + 8, y + 242, half, 40, true, false, this::renew);
+        g.button(old.size() == 1 ? "Pôr na fila" : "Pôr as " + old.size() + " na fila", x + half + 8, y + 242, half, 40, true, true, this::renew);
     }
 }

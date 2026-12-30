@@ -60,12 +60,12 @@ export class Maos {
     this.view = el('canvas'); this.view.width = 640; this.view.height = 360; this.view.setAttribute('role', 'img'); this.view.setAttribute('aria-label', 'Sua mão na câmera');
     this.pins = el('div', '', 'mao-pinos');
     this.say = el('p', '', 'mao-recado'); this.say.setAttribute('role', 'status');
-    this.bar = el('progress'); this.bar.max = 1; this.bar.setAttribute('aria-label', 'Baixando o leitor de mãos');
+    this.bar = el('progress'); this.bar.max = 1; this.bar.setAttribute('aria-label', 'Preparando o leitor de mãos');
     this.go = act('Ligar a câmera', 'principal', () => this.start());
     this.tempo = act('Acertar o tempo', '', () => this.#train());
     this.off = act('Desligar', '', () => this.stop());
     this.done = act('Pronto', 'principal', () => this.leave());
-    this.exit = act('Fechar', '', () => this.leave());
+    this.exit = act('Voltar', 'voltar', () => this.leave());
     const row = el('div', '', 'botoes');
     row.append(this.go, this.tempo, this.off, this.done, this.exit);
     this.tabs = el('div', '', 'opcoes'); this.tabs.setAttribute('role', 'group'); this.tabs.setAttribute('aria-label', 'Jeito de tocar');
@@ -111,7 +111,7 @@ export class Maos {
     if (this.live) return true;
     this.bar.removeAttribute('value');
     this.#screen('abrindo');
-    try { await this.camera.open(v => { this.bar.value = v; this.say.textContent = v < 1 ? 'Baixando o leitor de mãos...' : 'Preparando o leitor de mãos...'; }, this.signs); } catch (e) {
+    try { await this.camera.open((v, far) => { this.bar.value = v; this.say.textContent = far && v < 1 ? 'Baixando o leitor de mãos...' : 'Preparando o leitor de mãos...'; }, this.signs); } catch (e) {
       if (e.code !== 'cancelada') this.#screen('fora', why(e.code));
       return false;
     }

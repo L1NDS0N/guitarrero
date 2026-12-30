@@ -25,7 +25,7 @@ import org.json.JSONObject;
  */
 final class Cloud {
     /** O que o jogo empresta: os recordes como estão guardados, e pôr os que vierem de fora. */
-    interface Data { JSONObject best() throws JSONException; void apply(JSONObject pack); }
+    interface Data { JSONObject best() throws JSONException; void apply(JSONObject pack); default int story() { return 0; } }
     interface Done { void got(JSONObject r) throws JSONException, Refused; }
     static final class Refused extends Exception { Refused(String code) { super(code); } }
 
@@ -136,7 +136,10 @@ final class Cloud {
             if (!host.load("intro", "").isEmpty()) seen.put("intro", 1);
             for (String k : host.load("tips", "").split(" ")) if (!k.isEmpty()) seen.put(k, 1);
             for (String k : Prize.read(host.load("prize", "")).got) got.put(k, System.currentTimeMillis());      // a junção fica com a primeira vez
-            s.pack = Pack.merge(s.pack, Pack.empty().put("best", bests == null ? new JSONObject() : bests).put("seen", seen).put("got", got));
+            for (String k : Oficina.read(host.load("oficina", ""), 0).tem) got.put(k, 1);      // peças dos botões: só quais, não quantas
+            JSONObject car = new JSONObject(Campanha.read(host.load("campanha", "")).won);
+            if (data.story() > 0) car.put("causo", data.story());
+            s.pack = Pack.merge(s.pack, Pack.empty().put("best", bests == null ? new JSONObject() : bests).put("seen", seen).put("got", got).put("car", car));
             if (Pack.text(s.pack).equals(before)) return false;
             s.dirty = true;
             return true;

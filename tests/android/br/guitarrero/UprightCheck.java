@@ -63,7 +63,7 @@ final class UprightCheck {
         p.g.open("coco-do-lobisomem", 3, lanes, 1);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
         Rules r = p.g.rules;
-        for (Rules.Note n : r.notes) { n.to = n.from = null; n.tie = 0; }      // os slides e as ligadas nos pinos estão em GlideCheck
+        for (Rules.Note n : r.notes) { n.to = n.from = null; n.tie = n.moon = 0; }      // os slides e as ligadas nos pinos estão em GlideCheck; as luas, em MoonsCheck
         List<int[]> down = new ArrayList<>();
         int next = 0; boolean seen = false, star = false;
         while (p.g.screen == Game.Screen.PLAY) {
@@ -145,7 +145,7 @@ final class UprightCheck {
 
     /** Duas notas vizinhas ficam vizinhas, e saem com dois dedos; de três em diante, dois dedos e arrastar. Toque entre o cenário e os pinos não faz nada. */
     private static void chords(float vw, float vh) throws Exception {
-        Phone p = phone(vw, vh, prefs("pins", "1", "lanes", "5"));
+        Phone p = phone(vw, vh, prefs("pins", "1", "lanes", "5", "moon", "0"));      // aqui, só as combinações
         p.g.open("coco-do-lobisomem", 3, 5, 1);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
         org.json.JSONArray all = p.g.chart.notes.getJSONArray(3), few = new org.json.JSONArray();
@@ -204,7 +204,7 @@ final class UprightCheck {
             Phone p = phone(440, vh, prefs);
             String to = vh == 978 ? "em-pe-" : vh == 782 ? "em-pe-curto-" : "em-pe-tablete-";
             p.shot(to + "menu");
-            for (int i = 0; i < 60 && p.g.screen == Game.Screen.MENU; i++) p.tap(150, i * vh / 60);
+            Check.plank(p, 0);
             must(p.g.screen == Game.Screen.SONGS, "Jogo Rápido é a primeira linha: " + p.g.screen);
             p.shot(to + "musicas");
             p.g.go(Game.Screen.OPTIONS); p.step(16);

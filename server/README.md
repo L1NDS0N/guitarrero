@@ -164,6 +164,11 @@ mesmo jeito, com um prazo por fase; o placar final sai às 17h. Horas de Brasíl
 - **O que o servidor confere:** que a tentativa foi aberta por aquele aparelho, o número de tentativas, o prazo, que passou o tempo da música, e que acertos, erros, sequência e pontos são possíveis naquelas notas; no máximo oito pessoas por endereço de internet em cada torneio.
 - **O que ele não confere:** quem apertou os botões. O placar é calculado no aparelho, e um aplicativo modificado pode mandar um placar alto e possível. Também não impede a mesma pessoa de jogar com dois aparelhos. Para isso seria preciso mandar a hora de cada aperto e refazer a partida aqui.
 
+## Código de sala e de torneio
+
+Quatro letras sorteadas (`newCode` em `rooms.js`), o tamanho que os aplicativos já instalados aceitam. Quem erra muitos códigos em pouco tempo recebe `calma` e espera uns minutos;
+os limites ficam no começo de `Rooms`. Voltar com a chave e entrar em sala aberta não dependem deles.
+
 ## Torneio entre amigos
 
 Quem abre recebe um código de quatro letras e chama até 15 pessoas. A chave é sorteada na largada, cada fase é um duelo ao vivo, e quem não está tocando vê os
@@ -220,7 +225,7 @@ Recusas: `{err}` com `chave`, `codigo`, `revisao`, `aparelhos`, `calma`, `cheio`
 |---|---|---|
 | `set` | ajustes, nome e rosto, com a hora da mudança | o mais recente, campo a campo |
 | `best` | `música/dificuldade/cordas` -> pontos, estrelas, % | maior placar e mais estrelas |
-| `fav`, `car`, `seen`, `got` | favoritos, carreira, dicas vistas, conquistas (só `seen` e `got` já são usadas) | mais recente; maior; união; primeira vez |
+| `fav`, `car`, `seen`, `got` | favoritos, carreira, dicas vistas, conquistas (`fav` ainda sem uso; em `car`, a campanha: `meu-...` -> estrelas, umas 60 músicas; dali em diante, as mais novas ficam só no aparelho) | mais recente; maior; união; primeira vez |
 | `sum` | contadores: `{nome: {aparelho: [números]}}`; `d/20261226` por dia, `s/musica` por música (ainda sem uso) | maior por aparelho; o total é a soma, e nada conta duas vezes |
 
 Cada seção tem um teto próprio, e o pacote inteiro cabe em 32 KB. Se encher, saem os dias mais velhos e os recordes menores das músicas da pessoa.
@@ -235,6 +240,7 @@ Contador ou conquista nova não pede mudança aqui; ajuste novo entra em `SETTIN
 | Conquistas, que liberam os adornos | `localStorage.vida`, em `prize.got` | `prize` | sim; números, histórico e fragmentos, não |
 | Marcas da música: as minhas, com data, e as da turma | `localStorage['guitarrero-marcas']` | `marcas` | não |
 | Dicas e apresentação | `tips` (lista), `intro` | `tips` (texto), `intro` | sim |
+| Campanha com as músicas da pessoa | `campanha = {songs, won}` | `campanha`, o mesmo em texto | as vencidas (`won`), em `car`; a lista, não |
 | Atraso do som, microfone, "Menos movimento" | `offset`, `vlevel`, `vclean`, `vmute`, `calm` | iguais | não: são do aparelho |
 | Controles, nitidez, atualização | | `pad/...`, `midi/...`, `leve`, `update` | não |
 | Abas, disco e músicas do Estúdio | `tab`, `disc`, IndexedDB, `letra:...` | `aba`, pasta `estudio` | não |

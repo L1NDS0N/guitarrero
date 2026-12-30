@@ -21,7 +21,7 @@ async function get(url, size, step) {
   const r = await fetch(url).catch(() => null);
   if (!r?.ok) throw fail('rede');
   const parts = [], pipe = r.body.getReader();
-  try { for (let v; !(v = await pipe.read()).done; step(v.value.length / size)) parts.push(v.value); } catch { throw fail('rede'); }
+  try { for (let v; !(v = await pipe.read()).done; step(v.value.length / size, r.headers.get('X-Guardado') === '0')) parts.push(v.value); } catch { throw fail('rede'); }
   return new Blob(parts).arrayBuffer();
 }
 
@@ -36,7 +36,7 @@ export class Camera {
   get rate() { const r = this.eyes.filter(e => e.hand).map(e => e.rate); return r.length ? Math.min(...r) : 0; }
   get cost() { return Math.round(Math.max(0, ...this.eyes.map(e => e.cost))); }
 
-  /** Pede a câmera e prepara o leitor; fine: com as contas de Libras. step(0 a 1) enquanto baixa. Erro com .code (why). */
+  /** Pede a câmera e prepara o leitor; fine: com as contas de Libras. step(0 a 1, se vem da internet; na web não se sabe) enquanto chega. Erro com .code (why). */
   async open(step = () => {}, fine = false) {
     if (!able()) throw fail('velho');
     this.close();
@@ -48,7 +48,7 @@ export class Camera {
       this.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: stream });
       await this.video.play().catch(() => { throw fail('ocupada'); });
       let got = 0;
-      const all = SIZE.net + (fine ? SIZE.fine : 0), more = size => v => { got += v * size / all; if (this.turn === mine) step(Math.min(1, got)); };      // se um falhou, o outro não apaga o recado
+      const all = SIZE.net + (fine ? SIZE.fine : 0), more = size => (v, far) => { got += v * size / all; if (this.turn === mine) step(Math.min(1, got), far); };      // se um falhou, o outro não apaga o recado
       const [net, extra, module] = await Promise.all([get(from.net, SIZE.net, more(SIZE.net)), fine ? get(from.fine, SIZE.fine, more(SIZE.fine)) : null, get(from.fast, 1, () => {}).then(plain).then(async m => m ?? plain(await get(from.plain, 1, () => {})))]);
       if (this.turn !== mine) throw fail('cancelada');
       this.eyes = await Promise.all([0, 1].map(side => this.#eye(side, { eye: from.eye, module, net, fine: extra })));

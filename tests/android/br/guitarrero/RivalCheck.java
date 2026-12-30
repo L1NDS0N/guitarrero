@@ -34,7 +34,7 @@ final class RivalCheck {
                 boolean[] bar = new boolean[beats.length];
                 for (int i = 0; i < beats.length; i++) beats[i] = b.getInt(i) + off;
                 for (int i = 0; i < bars.length(); i++) bar[bars.getInt(i)] = true;
-                Thumbs.dress(notes, lanes, diff, bits, beats, bar, null);
+                Thumbs.dress(notes, lanes, diff, bits, beats, bar, null, null);
                 return new Rules(notes, diff, lanes, false, "dupla", CrowdCheck.QUIET);
             }, lanes, off);
             JSONArray s = o.getJSONArray("steps");
@@ -134,7 +134,7 @@ final class RivalCheck {
         Check.Phone a = new Check.Phone(640, new HashMap<>(), null, true), b = new Check.Phone(800, new HashMap<>(), null, true);
         Check.Phone[] all = {a, b};
         String[] names = {"Zeca", "Maria"};
-        for (int i = 0; i < 2; i++) { Check.Phone p = all[i]; p.join(); p.step(16); p.g.auto = true; p.tap(300, 87 + 33 + 15); p.typed = names[i]; p.tap(p.vw / 2, 35 + 90); }
+        for (int i = 0; i < 2; i++) { Check.Phone p = all[i]; p.join(); p.step(16); p.g.auto = true; Check.plank(p, 1); p.typed = names[i]; p.tap(p.vw / 2, 35 + 90); }
         a.tap(220, 35 + 146);
         a.until(() -> a.g.roomCode() != null, 16, "abrir a sala");
         final byte[] cry = Lan.beacon(a.g.roomCode(), "Zeca", a.g.lanPort(), 1, 2, "sala");

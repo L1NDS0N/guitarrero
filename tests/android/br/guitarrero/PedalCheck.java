@@ -93,13 +93,14 @@ final class PedalCheck {
                 press(p, "Pôr"); must(rows(r.list()).equals("brasa:1 grota:1 fole:1") && !prefs.get("rig").contains("fole") && prefs.get("rig/teclado").contains("fole"), "a do teclado: " + prefs);
                 p.shot("pedaleira-teclado-" + (int) v[0]);
                 r.use("baixo"); must(p.snd.chains.size() == 2, "a do baixo é a da guitarra"); r.use("bateria"); must(p.snd.chains.isEmpty(), "bateria sem pedal"); r.use("teclado"); must(p.snd.chains.size() == 3, "a do teclado, na partida");
-                press(p, "Voltar"); must(p.g.screen == Game.Screen.OPTIONS && p.snd.demo == null, "sair cala a prévia");
+                press(p, "Fechar"); must(p.g.screen == Game.Screen.OPTIONS && p.snd.demo == null, "sair cala a prévia");
             } finally { Check.high = 360; }
         }
         System.out.println("  ok   pedaleira: a tela, deitada e em pé");
     }
-    private static void press(Check.Phone p, String name) { press(p, name, 0); }
-    private static void press(Check.Phone p, String name, int nth) {
+    static boolean has(Check.Phone p, String name) { try { for (Object b : (List<?>) field(p.g, "buttons")) if (name.equals(field(b, "text"))) return true; } catch (ReflectiveOperationException e) { throw new AssertionError(e); } return false; }
+    static void press(Check.Phone p, String name) { press(p, name, 0); }
+    static void press(Check.Phone p, String name, int nth) {
         try {
             for (Object b : (List<?>) field(p.g, "buttons")) if (name.equals(field(b, "text")) && nth-- == 0) {
                 float[] at = screen(p, new float[] {num(b, "x") + num(b, "w") / 2, num(b, "y") + num(b, "h") / 2, 0});
@@ -110,7 +111,7 @@ final class PedalCheck {
         must(false, "sem o botão " + name);
     }
     /** De ponto da folha para ponto da tela, como em Game.touch. */
-    private static float[] screen(Check.Phone p, float[] at) throws ReflectiveOperationException { float z = num(p.g, "zoom"); return new float[] {at[0] * z, (at[1] + num(p.g, "lift")) * z, at[2] * z}; }
+    static float[] screen(Check.Phone p, float[] at) throws ReflectiveOperationException { float z = num(p.g, "zoom"); return new float[] {at[0] * z, (at[1] + num(p.g, "lift")) * z, at[2] * z}; }
     private static float num(Object o, String n) throws ReflectiveOperationException { return ((Number) field(o, n)).floatValue(); }
     private static Object field(Object o, String n) throws ReflectiveOperationException { java.lang.reflect.Field f = o.getClass().getDeclaredField(n); f.setAccessible(true); return f.get(o); }
 }

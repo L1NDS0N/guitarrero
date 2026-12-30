@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Monta dist/guitarrero.apk sem Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner.
-# Usa o SDK de ANDROID_HOME; sem ele, os pacotes do Ubuntu (aapt apksigner zipalign libandroid-23-java) e o d8 oficial.
+# Monta dist/guitarrero.apk sem Gradle: aapt2 -> javac -> R8 -> zipalign -> apksigner.
+# Usa o SDK de ANDROID_HOME; sem ele, os pacotes do Ubuntu (aapt apksigner zipalign libandroid-23-java) e o R8 oficial.
 # Assinatura: ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASS. Sem elas, uma chave de teste criada na hora.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,7 +15,8 @@ JAR=$(ls "${ANDROID_HOME:-/nada}"/platforms/android-*/android.jar 2>/dev/null | 
 JAR=${JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
 for t in aapt2 zipalign apksigner javac keytool; do command -v $t >/dev/null || { echo "Falta $t: apt-get install aapt apksigner zipalign libandroid-23-java default-jdk-headless"; exit 1; }; done
 [ -f "$JAR" ] || { echo "Falta android.jar: apt-get install libandroid-23-java"; exit 1; }
-if command -v d8 >/dev/null; then D8=(d8); else
+R8=$bt/lib/d8.jar                                                       # o R8 vem no mesmo pacote do D8
+if [ ! -f "$R8" ]; then
   R8="${TOOLCHAINS:-$HOME/toolchains}/r8-8.5.35.jar"
   if [ ! -f "$R8" ]; then
     mkdir -p "$(dirname "$R8")"
@@ -23,7 +24,6 @@ if command -v d8 >/dev/null; then D8=(d8); else
     echo "cb112407ef132dfcb1e5e1a9d4e6fefa89807822e65a9ffbdbb68ee442985405  $R8.new" | sha256sum -c --quiet
     mv "$R8.new" "$R8"
   fi
-  D8=(java -cp "$R8" com.android.tools.r8.D8)
 fi
 
 python3 tools/pipeline/export_android.py "$B"
@@ -38,9 +38,19 @@ api=$(basename "$(dirname "$JAR")" | sed -nE 's/^android-([0-9]+).*/\1/p')      
 aapt2 link -o "$B/base.apk" -I "$JAR" --manifest "$M" --java "$B/gen" -A "$B/assets" -0 ogg \
   --min-sdk-version $MIN --target-sdk-version 34 --version-code $((a * 10000 + b * 100 + c)) --version-name "${VERSION#v}" "$B/res.zip"
 javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR" -d "$B/stubs" $(find android/stubs -name "*.java")       # só para compilar: não vão no APK
-javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR:$B/stubs" -d "$B/classes" android/src/br/guitarrero/*.java "$B/gen/br/guitarrero/Cena.java"
-"${D8[@]}" --release --min-api $MIN --lib "$JAR" --classpath "$B/stubs" --output "$B/dex" $(find "$B/classes" -name '*.class')
-(cd "$B/dex" && python3 -c "import zipfile; zipfile.ZipFile('../base.apk', 'a', zipfile.ZIP_DEFLATED).write('classes.dex')")
+javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR:$B/stubs" -d "$B/classes" android/src/br/guitarrero/*.java "$B"/gen/br/guitarrero/{Cena,Tinta}.java
+# O R8 tira o que ninguém chama e encurta os nomes (#213); android/r8.pro diz o que é chamado de fora. Nome curto num erro: build/android/mapping.txt
+classes=$(find "$B/classes" -name '*.class')
+java -cp "$R8" com.android.tools.r8.D8 --release --min-api $MIN --lib "$JAR" --classpath "$B/stubs" --output "$B/dex" $classes; before=$(stat -c %s "$B/dex/classes.dex")
+java -cp "$R8" com.android.tools.r8.R8 --release --min-api $MIN --lib "$JAR" --classpath "$B/stubs" --pg-conf android/r8.pro --pg-map-output "$B/mapping.txt" --output "$B/dex" $classes
+echo "código: $before bytes, encolhido para $(stat -c %s "$B/dex/classes.dex")"
+# O separador nativo (tools/build_nativo.sh) vai pronto, uma biblioteca por processador; o Android tira do APK a dele, ao instalar
+python3 - "$B/base.apk" "$B/dex/classes.dex" android/nativo/lib/*/libouvido.so <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], 'a', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    z.write(sys.argv[2], 'classes.dex')
+    for f in sys.argv[3:]: z.write(f, f.removeprefix('android/nativo/'))
+PY
 zipalign -f -p 4 "$B/base.apk" "$B/aligned.apk"
 
 if [ -n "${ANDROID_KEYSTORE_B64:-}" ]; then

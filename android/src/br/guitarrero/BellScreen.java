@@ -86,7 +86,7 @@ final class BellScreen {
         boolean up = g.upright();
         float ox = Math.max(12, (vw - 720) / 2), full = vw - ox * 2, lw = up ? full : full * 0.58f, rx = up ? ox : ox + lw + 10, rw = up ? full : full - lw - 10, top = up ? -70 : 0, y0 = top + 54, h = up ? 262 : 298, y1 = up ? y0 + h + 10 : y0, h1 = up ? 168 : h;
         a.text("Avisos", ox + 6, top + 28, 28, Art.CREAM, -1, true, true);
-        g.button("Voltar", ox + full - 110, top + 11, 110, 34, false, false, this::back);
+        g.close(ox + full, top + 6, true, this::back);
         a.paper(ox, y0, lw, h);
         float x = ox + 16, w = lw - 32;
         for (int i = 0; i < 4; i++) {
@@ -108,7 +108,7 @@ final class BellScreen {
         if (!g.host.mayTell()) {
             a.text("Falta a licença", px, y1 + 28, 20, Art.RED, -1, true, false);
             lines("O Android não deixa o jogo avisar. Libere as notificações do Guitarrêro.", px, y1 + 58, pw, 15);
-            g.button("Liberar", px, y1 + h1 - 54, pw, 40, true, false, g.host::askTell);
+            g.button("Liberar", px, y1 + h1 - 54, pw, 40, true, true, g.host::askTell);
             return;
         }
         Notice.Dare d = today();
@@ -116,6 +116,6 @@ final class BellScreen {
         if (d == null) { lines("Traga uma música sua para ter um desafio por dia.", px, y1 + 58, pw, 15); return; }
         a.text(a.fit(d.title, 18, pw), px, y1 + 58, 18, Art.INK, -1, false, false);
         lines(d.done ? "Cumprido! Amanhã tem outro." : d.text(g.lib.difficulties), px, y1 + 82, pw, 15);
-        if (!d.done) g.button("Tocar", px, y1 + h1 - 54, pw, 40, true, false, () -> g.play(d));
+        if (!d.done) g.button("Tocar", px, y1 + h1 - 54, pw, 40, true, true, () -> g.play(d));
     }
 }

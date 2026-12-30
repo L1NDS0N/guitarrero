@@ -14,13 +14,15 @@ final class OptionsScreen {
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "cry", "buzz", "hum", "silent", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
-        {"Controle", "pads", "moves", "shake", "lean", "hand"},
-        {"Aparelho", "graficos", "place", "cam", "cloud", "space", "rever", "bells"}};
+        {"Controle", "botoes", "pads", "moves", "shake", "lean", "hand", "skins", "rever"},
+        {"Aparelho", "graficos", "place", "cam", "cloud", "space", "bells", "rom", "about"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
         {"place", "Cenário", "O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões."},
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
         {"pedals", "Pedaleira", "Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem."},
+        {"skins", "Meus botões", "Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando."},
+        {"botoes", "Botões na tela", "Fliperama, lado a lado ou livre, com cada botão onde você quiser. Com a tela deitada."},
         {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
         {"lean", "Inclinar ondula a nota", "O quanto o celular inclina até a nota longa ondular. Solta: um tantinho já basta. Firme: bastante."},
@@ -29,6 +31,8 @@ final class OptionsScreen {
         {"graficos", "Gráficos", "O quanto o jogo capricha no desenho. Mais leve, ele corre melhor em celular fraco."},
         {"cloud", "Guardar meu progresso", "Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha."},
         {"bells", "Avisos", "O que o jogo avisa com ele fechado, e a que horas. No máximo um por dia."},
+        {"rom", "Baixar para PS1 e Android", "O jogo para o seu celular, e o disco para o PlayStation 1 ou o emulador."},
+        {"about", "Sobre e atualização", "A versão que você tem, se há uma nova, e de quem é o jogo."},
         {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
     private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
     private static final List<String> LATE = Arrays.asList("split", "slide", "tie", "moon", "arrow", "pulls"), QUIET = Arrays.asList("rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
@@ -61,13 +65,16 @@ final class OptionsScreen {
             case "rever": o.go = g::welcome; break;
             case "tuner": o.go = () -> g.tuner.open(Game.Screen.OPTIONS); break;
             case "pedals": o.go = g.rack::open; break;
+            case "skins": o.go = g.skins::open; break;
+            case "botoes": o.on = true; o.now = Arrange.NAMES[g.board.kind]; o.go = g.arrange::open; if (g.onPins()) o.help = Arrange.HIDDEN; break;
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
             case "lean": o.flips = o.on = true; o.now = Game.SLACK[g.tilt.lithe]; o.verb = "Trocar"; o.go = g::ease; break;
-            case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place]; o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
+            case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place] + (g.yard.waiting() ? ", baixando" : ""); o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
             case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;
             case "graficos": o.flips = o.on = true; o.now = g.graphics() < 0 ? "Automático" : Game.GRAPHICS[g.graphics()][0]; o.verb = "Trocar"; o.go = g::nextGraphics;
                 o.help = g.graphics() < 0 ? "O jogo escolhe conforme o aparelho. Agora: " + Game.GRAPHICS[g.host.detail()][0] + "." : Game.GRAPHICS[g.graphics()][1] + "."; break;
+            case "about": o.go = g::aboutFromPanel; break;
             case "bells": o.go = g.bells::open; break;
             case "hand": o.on = g.hand.on; o.now = !o.on ? "Desligado" : g.hand.signs ? "Libras" : "Pinça"; o.go = g::aimHand; break;
             case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::toCloud; break;
@@ -80,8 +87,10 @@ final class OptionsScreen {
         switch (k) {
             case "rival": case "vroom": case "take": case "memes": case "memeOut": return g.rooms();
             case "moves": return g.stickInUse();
+            case "botoes": return !g.upright() && !g.stickInUse();       // em pé se toca nos próprios pinos; com o manche, o lugar é das Manobras
+            case "rom": return false;                       // só na web
             case "lean": return g.tilt.sense != Tilt.OFF;
-            case "rever": case "space": case "bells": case "pedals": return g.fromMenu();
+            case "rever": case "space": case "bells": case "pedals": case "skins": case "about": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;
             case "hand": return g.fromMenu() && g.hand.able;
             case "cloud": return g.fromMenu() && g.cloud != null;
@@ -123,8 +132,7 @@ final class OptionsScreen {
         g.focus = !pad ? -1 : place == RAIL ? exit ? 0 : now + 1 : -1;
         a.rect(0, -g.lift(), vw, 360 + 2 * g.lift(), 0x66000000);
         float top = tall ? -174 : 7;
-        g.plate("Voltar", rail, top, railW, 40, false, g::leaveOptions);
-        chevron(rail + 13, top + 20, -1, Art.CREAM);
+        g.loose("Voltar", rail, top, railW, 40, false, false, g::leaveOptions);
         for (int i = 0; i < all.size(); i++) { final String s = all.get(i)[0]; g.plate(s, railX(i), railY(i), railW, 43, i == now, () -> { subject = s; place = RAIL; exit = false; }); }
 
         a.frame(list, listY, listW, 344, false);
@@ -167,9 +175,7 @@ final class OptionsScreen {
         if (at >= 0 && a.pictures != null) { a.rect(x - 3, 231 - ph, w + 6, ph + 6, 0xff2a1510); a.picture(at, PICTURES.size(), x, 234 - ph, w, ph); }
         if (o.now != null) { a.text("Agora", x, 254, 14, 0xff96221a, -1, false, false); a.text(o.now, x, 274, 20, Art.INK, -1, false, false); }
         float bw = 100 + 12 * k, bx = info + infoW - 18 - bw;
-        if (focus) a.rect(bx - 3, 245, bw + 6, 46, 0xffff9a3c);
-        a.rect(bx, 248, bw, 40, 0xff2a1510); a.rect(bx + 1.5f, 249.5f, bw - 3, 37, Art.RED);
-        a.text(o.verb, bx + bw / 2, 268, 18, Art.CREAM, 0, false, false);
+        g.verb(o.verb, bx, 246, bw, focus);
         g.spot(bx, 244, bw, 48, () -> { place = RAIL; o.go.run(); });
         String when = when(o);
         if (when.isEmpty()) return;
@@ -189,9 +195,7 @@ final class OptionsScreen {
         if (pic) { a.rect(x - 2, top + 115, 124, 46, 0xff2a1510); a.picture(at, PICTURES.size(), x, top + 117, 120, 42); }
         if (o.now != null) { a.text("Agora", x + (pic ? 132 : 0), top + 126, 13, 0xff96221a, -1, false, false); a.text(o.now, x + (pic ? 132 : 0), top + 145, 18, Art.INK, -1, false, false); }
         float bw = 104, bx = info + infoW - 18 - bw, by = top + 117;
-        if (focus) a.rect(bx - 3, by - 3, bw + 6, 48, 0xffff9a3c);
-        a.rect(bx, by, bw, 42, 0xff2a1510); a.rect(bx + 1.5f, by + 1.5f, bw - 3, 39, Art.RED);
-        a.text(o.verb, bx + bw / 2, by + 21, 18, Art.CREAM, 0, false, false);
+        g.verb(o.verb, bx, by, bw, focus);
         g.spot(bx, by - 3, bw, 48, () -> { place = RAIL; o.go.run(); });
         a.text(when(o), x, top + 173, 13, 0xcc2a1510, -1, false, false);
     }

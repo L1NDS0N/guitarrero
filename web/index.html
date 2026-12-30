@@ -25,29 +25,43 @@
 <body data-tela="abertura">
 <canvas id="quintal" aria-hidden="true"></canvas>
 <canvas id="jogo" aria-label="Esteira de notas do jogo"></canvas>
-<p class="vire" data-in="jogo aula" hidden>Vire o celular. Para jogar em pé, ligue “Tela em pé” nas Opções.</p>
+<p class="vire" data-in="jogo aula arranjo cena" hidden>Vire o celular. Para jogar em pé, ligue “Tela em pé” nas Opções.</p>
 <p id="abertura" data-in="abertura" role="status">Acendendo a fogueira...</p>
 
 <section id="intro" data-in="intro" aria-label="Apresentação" hidden></section>
 <input type="file" id="intro-arquivo" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" aria-label="A sua música" hidden>
 
 <section id="treino" class="papel cartaz" data-in="treino" aria-label="Treino" hidden></section>
+<section id="arranjo" class="papel" data-in="arranjo" aria-label="Botões na tela" hidden></section>
+<section id="campanha" data-in="campanha" aria-label="Campanha" hidden></section>
 <section id="aula" data-in="aula" aria-label="Lição" hidden></section>
+<section id="historia" data-in="historia" aria-label="História" hidden></section>
+<section id="cena" data-in="cena" aria-label="Cena" hidden></section>
 
-<main id="menu" data-in="menu musicas" hidden>
-  <h1 id="logo">Guitarrêro</h1>
+<main id="inicio" data-in="menu" hidden>
+  <nav id="itens" aria-label="Menu">
+    <button type="button" class="linha" id="abrir-musicas" data-foco data-dica="Todas as músicas, sem compromisso"><i data-rosto="guitarrista"></i><span>Jogo Rápido</span></button>
+    <button type="button" class="linha precisa-rede" id="abrir-dupla" aria-haspopup="dialog" data-dica="Dois aparelhos, a mesma fogueira" hidden><i data-rosto="cantora"></i><span>Co-op na Fogueira</span></button>
+    <button type="button" class="linha precisa-rede" id="abrir-duelo" aria-haspopup="dialog" data-dica="Um contra o outro, com feitiço" hidden><i data-rosto="baixista"></i><span>Duelo de Viola</span></button>
+    <button type="button" class="linha" id="abrir-estudio" aria-haspopup="dialog" data-dica="Ponha as suas e toque aqui mesmo"><i data-rosto="radio"></i><span>Minhas Músicas</span></button>
+    <button type="button" class="linha" id="abrir-ranking" aria-haspopup="dialog" data-dica="Quem tá rocheda em cada música"><i data-peca="coroa"></i><span>Ranking</span></button>
+    <button type="button" class="linha abrir-treino" data-dica="Hammer-on, slide, luas: um de cada vez"><i data-peca="cordel"></i><span>Treino</span></button>
+    <button type="button" class="linha abrir-opcoes" aria-haspopup="dialog" data-dica="Letra, acordes, cordas e som"><i class="engrenagem"></i><span>Opções</span></button>
+  </nav>
+  <h1 class="logo">Guitarrêro</h1>
+  <section id="continuar" class="papel" aria-labelledby="seguir-titulo">
+    <h2 id="seguir-titulo">Continuar</h2>
+    <i id="seguir-capa"></i>
+    <p id="seguir-qual"><b id="seguir-nome"></b><span id="seguir-estrelas"></span><small id="seguir-como"></small></p>
+    <button type="button" id="seguir" class="principal"><i class="toca"></i>Tocar</button>
+    <p id="dica" role="status"></p>
+  </section>
+  <div id="canto"><button type="button" id="abrir-campanha"><i data-peca="carranca"></i><b>Campanha</b><small>Com as suas</small></button><button type="button" id="abrir-torneio" class="precisa-rede" hidden><i data-peca="medalha"></i><b>Torneios</b><small>Da semana</small></button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden><i data-rosto="cantora"></i><b>Jogadores</b><small>Agora</small></button></div>
+</main>
+<main id="menu" data-in="musicas" hidden>
+  <h1 id="logo" class="logo">Guitarrêro</h1>
   <section class="quadro escolha">
-    <div id="itens" data-in="menu" hidden>
-      <button type="button" class="linha" id="abrir-musicas" data-foco data-dica="Todas as músicas, sem compromisso"><span>Jogo Rápido</span></button>
-      <button type="button" class="linha precisa-rede" id="abrir-dupla" aria-haspopup="dialog" data-dica="Dois aparelhos, a mesma fogueira" hidden><span>Co-op na Fogueira</span></button>
-      <button type="button" class="linha precisa-rede" id="abrir-duelo" aria-haspopup="dialog" data-dica="Um contra o outro, com feitiço" hidden><span>Duelo de Viola</span></button>
-      <button type="button" class="linha" id="abrir-estudio" aria-haspopup="dialog" data-dica="Ponha as suas e toque aqui mesmo"><span>Minhas Músicas</span></button>
-      <button type="button" class="linha" id="abrir-ranking" aria-haspopup="dialog" data-dica="Quem tá rocheda em cada música"><span>Ranking</span></button>
-      <button type="button" class="linha abrir-treino" data-dica="Hammer-on, slide, luas: um de cada vez"><span>Treino</span></button>
-      <button type="button" class="linha abrir-opcoes" aria-haspopup="dialog" data-dica="Letra, acordes, cordas e som"><span>Opções</span></button>
-    </div>
     <ul id="lista" data-in="musicas" aria-label="Músicas" hidden></ul>
-    <p id="dica" class="nota" data-in="menu" hidden></p>
     <div class="nota" data-in="musicas" hidden>
       <p id="resumo" aria-live="polite"></p>
       <div id="ajustes" role="group" aria-label="Partida">
@@ -59,11 +73,9 @@
   </section>
   <div class="quadro retrato"><img src="assets/turma.webp" width="620" height="806" alt="A turma toda em volta da fogueira: o cantor de violão, sanfona, zabumba, triângulo, baixo, a cantora, a vó, o menino, o Saci e o Lobisomem.">
     <button type="button" id="com-voz" hidden>Cantar</button><button type="button" id="com-mao" class="abrir-mao" data-in="musicas" hidden></button></div>
-  <footer data-in="menu" hidden><span class="tecla">Enter: entrar</span><span class="tecla">Setas: escolher</span><button type="button" id="abrir-rom" aria-haspopup="dialog">Baixar para PS1 e Android</button></footer>
-  <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
+  <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu" class="voltar"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
 </main>
 
-<div id="canto" data-in="menu" hidden><button type="button" id="abrir-torneio" class="precisa-rede" hidden>Torneios</button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden>Jogadores</button></div>
 <button type="button" id="abrir-vida" data-in="menu" aria-haspopup="dialog" hidden></button>
 
 <button type="button" id="botao-pausa" data-in="jogo" aria-label="Pausar" hidden>II</button>
@@ -72,7 +84,7 @@
   <h2 id="carga-nome"></h2>
   <progress id="carga" max="1" value="0" aria-label="Baixando a música"></progress>
   <p id="carga-erro" role="alert" hidden></p>
-  <div class="botoes"><button type="button" id="cancelar" data-foco>Voltar</button><button type="button" id="sem-mao" hidden>Tocar sem gestos</button></div>
+  <div class="botoes"><button type="button" id="cancelar" class="voltar" data-foco>Voltar</button><button type="button" id="sem-mao" hidden>Tocar sem gestos</button></div>
 </section>
 
 <section id="editor" data-in="editor" aria-label="Editor de notas" hidden></section>
@@ -115,6 +127,7 @@
   </div>
   <div class="botoes" id="fim-solo">
     <button type="button" class="recomecar principal" data-foco>Tocar de novo</button>
+    <button type="button" id="fim-proxima" hidden>Tocar a próxima</button>
     <button type="button" class="sair">Escolher outra</button>
     <button type="button" id="fim-recordes" aria-haspopup="dialog">Recordes</button>
   </div>
@@ -136,7 +149,7 @@
   <div id="torneio-fases" class="opcoes" role="group" aria-label="Fases"></div>
   <ol id="torneio-chave" aria-label="Partidas"></ol>
   <p id="torneio-aviso" role="status"></p>
-  <div class="botoes"><button type="button" id="torneio-jogar" class="principal" hidden>Tocar a minha partida</button><button type="button" id="torneio-abrir" class="principal" hidden>Abrir um torneio</button><button type="button" id="torneio-entrar" class="principal" hidden>Entrar no torneio</button><button type="button" id="torneio-comecar" class="principal" hidden>Começar</button><button type="button" id="torneio-denovo" class="principal" hidden>Jogar de novo</button><button type="button" id="torneio-regras" aria-haspopup="dialog">Regras</button><button type="button" id="torneio-ranking" aria-haspopup="dialog">Ranking</button><button type="button" id="torneio-sair" hidden>Sair</button><button type="button" id="torneio-voltar" data-foco>Voltar</button></div>
+  <div class="botoes"><button type="button" id="torneio-jogar" class="principal" hidden>Tocar a minha partida</button><button type="button" id="torneio-abrir" class="principal" hidden>Abrir um torneio</button><button type="button" id="torneio-entrar" class="principal" hidden>Entrar no torneio</button><button type="button" id="torneio-comecar" class="principal" hidden>Começar</button><button type="button" id="torneio-denovo" class="principal" hidden>Jogar de novo</button><button type="button" id="torneio-regras" aria-haspopup="dialog">Regras</button><button type="button" id="torneio-ranking" aria-haspopup="dialog">Ranking</button><button type="button" id="torneio-sair" hidden>Sair</button><button type="button" id="torneio-voltar" class="voltar" data-foco>Voltar</button></div>
 </section>
 
 <section class="papel cartaz" id="sala" data-in="sala" hidden>
@@ -234,14 +247,14 @@
   <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
     <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button><button type="button" id="assistir" title="Ver a partida dos outros, com o código da sala">Assistir</button></div></form>
   <p id="online-aviso" role="status"></p>
-  <button type="button" id="fechar-online">Fechar</button>
+  <button type="button" id="fechar-online" class="voltar">Voltar</button>
 </dialog>
 
 <dialog id="salas" class="papel" aria-labelledby="salas-titulo">
   <h2 id="salas-titulo">Salas esperando gente</h2>
   <ul id="salas-lista"></ul>
   <p id="salas-aviso" role="status"></p>
-  <div class="botoes"><button type="button" id="salas-criar" class="principal">Criar sala pública</button><button type="button" id="fechar-salas">Voltar</button></div>
+  <div class="botoes"><button type="button" id="salas-criar" class="principal">Criar sala pública</button><button type="button" id="fechar-salas" class="voltar">Voltar</button></div>
 </dialog>
 
 <dialog id="galeria" class="papel" aria-labelledby="galeria-titulo">
@@ -269,7 +282,7 @@
   <div id="jogadores-conversa" hidden><ol id="jogadores-falas" class="falas" role="log" aria-label="Conversa" tabindex="0"></ol>
     <form id="jogadores-escreve"><input id="jogadores-texto" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="Mensagem"><button type="submit">Enviar</button></form><small id="jogadores-prazo"></small></div>
   <div id="jogadores-pe" hidden><button type="button" role="switch" id="jogadores-mostra" aria-label="Aparecer na lista"><span>Aparecer na lista<small>Desligado, ninguém vê você nem desafia</small></span><b></b></button><button type="button" role="switch" id="jogadores-chat" aria-label="Chat"><span>Chat<small>Conversa escrita com os amigos</small></span><b></b></button></div>
-  <button type="button" id="jogadores-voltar">Fechar</button>
+  <button type="button" id="jogadores-voltar" class="voltar">Voltar</button>
 </dialog>
 <dialog id="papo" class="papel" aria-labelledby="papo-titulo">
   <h2 id="papo-titulo">Conversa da sala</h2>
@@ -285,16 +298,16 @@
 </dialog>
 
 <dialog id="regras" class="papel" aria-labelledby="regras-titulo">
-  <h2 id="regras-titulo">Regras do torneio da semana</h2>
+  <button type="button" id="fechar-regras" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="regras-titulo" tabindex="-1" autofocus>Regras do torneio da semana</h2>
   <ul id="regras-lista"></ul>
-  <button type="button" id="fechar-regras">Fechar</button>
 </dialog>
 <dialog id="campeoes" class="papel" aria-labelledby="campeoes-titulo">
-  <h2 id="campeoes-titulo">Ranking dos torneios</h2>
+  <button type="button" id="fechar-campeoes" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="campeoes-titulo" tabindex="-1" autofocus>Ranking dos torneios</h2>
   <div class="opcoes" role="group" aria-label="Período"><button type="button" id="campeoes-mes">Este mês</button><button type="button" id="campeoes-sempre">Desde sempre</button></div>
   <table id="campeoes-lista"></table>
   <p id="campeoes-vazio" role="status"></p>
-  <button type="button" id="fechar-campeoes">Fechar</button>
 </dialog>
 
 <dialog id="ranking" class="papel" aria-labelledby="ranking-titulo">
@@ -303,7 +316,7 @@
   <div class="opcoes" id="ranking-abas" role="tablist" aria-label="De quem"><button type="button" role="tab" id="aba-meu" aria-controls="ranking-folha">Meu</button><button type="button" role="tab" id="aba-turma" aria-controls="ranking-folha">Da turma</button><button type="button" role="tab" id="aba-global" aria-controls="ranking-folha">Global</button></div>
   <div class="opcoes" role="group" aria-label="Partida"><button type="button" id="ranking-parte" title="Instrumento" hidden></button><button type="button" id="ranking-diff" title="Dificuldade"></button><button type="button" id="ranking-cordas" title="Cordas"></button><button type="button" id="ranking-jeito" title="Sozinho ou a dois"></button></div>
   <div id="ranking-folha" role="tabpanel"><table id="ranking-lista"></table><p id="ranking-vazio" role="status"></p></div>
-  <button type="button" id="fechar-ranking">Fechar</button>
+  <button type="button" id="fechar-ranking" class="voltar">Voltar</button>
 </dialog>
 
 <dialog id="estudio" class="papel" aria-labelledby="estudio-titulo">
@@ -325,11 +338,12 @@
     <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button>
   </div>
   <input type="file" id="estudio-copia" accept=".zip,application/zip" hidden>
-  <button type="button" id="fechar-estudio">Fechar</button>
+  <button type="button" id="fechar-estudio" class="voltar">Voltar</button>
 </dialog>
 
 <dialog id="disco" class="papel" aria-labelledby="disco-titulo">
-  <h2 id="disco-titulo">Baixar para PS1</h2>
+  <button type="button" id="fechar-disco" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="disco-titulo" tabindex="-1" autofocus>Baixar para PS1</h2>
   <p>O jogo de PlayStation com as suas músicas dentro, num disco feito aqui neste aparelho. Descompacte e abra o arquivo .cue no emulador.</p>
   <label for="disco-nome">Nome do disco</label><input id="disco-nome" maxlength="31" autocomplete="off" spellcheck="false">
   <fieldset id="disco-lista"><legend>Músicas</legend></fieldset>
@@ -338,14 +352,14 @@
   <p id="disco-aviso" role="status"></p>
   <button type="button" id="disco-fazer" class="principal">Montar o disco</button>
   <a id="disco-baixar" class="botao" hidden></a>
-  <button type="button" id="fechar-disco">Fechar</button>
 </dialog>
 
 <dialog id="pedaleira" class="papel" aria-labelledby="pedaleira-titulo"></dialog>
+<dialog id="botoes" class="papel" aria-labelledby="botoes-titulo"></dialog>
 <dialog id="vida" class="papel" aria-labelledby="vida-titulo"></dialog>
 
 <dialog id="opcoes" aria-labelledby="opcoes-titulo">
-  <nav id="opcoes-rumo" aria-label="Assuntos"><button type="button" id="fechar-opcoes"><i aria-hidden="true">‹ </i>Voltar</button><div id="opcoes-assuntos" role="tablist"></div></nav>
+  <nav id="opcoes-rumo" aria-label="Assuntos"><button type="button" id="fechar-opcoes" class="voltar">Voltar</button><div id="opcoes-assuntos" role="tablist"></div></nav>
   <section class="papel"><h2 id="opcoes-titulo"><small>Opções <i aria-hidden="true">›</i></small> <span id="opcoes-assunto"></span></h2><div id="opcoes-lista"></div></section>
   <section class="papel" id="opcoes-legenda" aria-labelledby="opcoes-nome">
     <h3 id="opcoes-nome"></h3><p id="opcoes-texto"></p><div id="opcoes-foto" aria-hidden="true"></div>
@@ -389,7 +403,8 @@
 <dialog id="cantar" class="papel" aria-labelledby="cantar-titulo"></dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">
-  <h2 id="rom-titulo">Guitarrêro para PlayStation 1</h2>
+  <button type="button" id="fechar-rom" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="rom-titulo" tabindex="-1" autofocus>Guitarrêro para PlayStation 1</h2>
   <p>O jogo original, em C, com Carreira, Duelo contra o Lobisomem, Co-op e a Barraca do Seu Zé. <span id="rom-versao"></span></p>
   <ul id="rom-lista"><li>Procurando a última versão...</li></ul>
   <details name="guia" open><summary>Game Stick Lite M8</summary>
@@ -402,7 +417,6 @@
   <details name="guia"><summary>DuckStation</summary>
     <ol><li>Configure a BIOS do seu console: o DuckStation não funciona sem uma.</li>
     <li>Arraste o <code>.chd</code> para a janela.</li></ol></details>
-  <button type="button" id="fechar-rom">Fechar</button>
 </dialog>
 <noscript>O Guitarrêro precisa de JavaScript para funcionar.</noscript>
 </body>

@@ -110,7 +110,7 @@ final class HandCheck {
         Check.Phone.camera = false;
         String tail = "-" + (int) vw;
         float x = (vw - 480) / 2 + 12 * 0.9375f + 11.25f, side = (vw - 480) / 2 + 332 * 0.9375f, hx = side + 80, hy = 278, play = side + 40;
-        p.step(16); p.tap(x + 60, 87 + 15); p.tap(x + 60, 87 + 33 + 15);
+        p.step(16); Check.plank(p, 0); p.tap(x + 60, 87 + 33 + 15);
         must(p.g.screen == Game.Screen.SONGS, "músicas");
         p.shot("mao-musicas-desligada" + tail);
         p.tap(hx, hy); p.step(16);
@@ -191,7 +191,7 @@ final class HandCheck {
 
         prefs.put("mao", "1 0");
         Check.Phone.camera = true; p = new Check.Phone(vw, prefs, null, true); Check.Phone.camera = false;
-        p.step(16); p.tap(x + 60, 87 + 15); p.tap(play, 333);
+        p.step(16); Check.plank(p, 0); p.tap(play, 333);
         p.page0.say("pronto");
         p.page0.say("aberta", "n", p.page0.last().getInt("n"), "ok", false, "why", "Não achei uma câmera neste aparelho.");
         for (int i = 0; i < 40; i++) { p.step(16); Thread.sleep(3); }
@@ -221,7 +221,7 @@ final class HandCheck {
         Check.Phone.camera = false;
         String tail = "-" + (int) vw;
         float x = (vw - 480) / 2 + 12 * 0.9375f + 11.25f, side = (vw - 480) / 2 + 332 * 0.9375f, hx = side + 80, hy = 278, play = side + 40;
-        p.step(16); p.tap(x + 60, 87 + 15); p.tap(hx, hy);
+        p.step(16); Check.plank(p, 0); p.tap(hx, hy);
         Page w = p.page0;
         w.say("pronto"); p.step(16);
         must(w.last().getString("mode").equals("pinca") && w.last().getJSONArray("known").length() == 0 && w.last().getBoolean("on") && w.last().getInt("fix") == 12, "o que estava guardado vale: " + w.asked);
@@ -236,7 +236,7 @@ final class HandCheck {
         p.shot("libras-musicas" + tail);
         prefs.put("diff", "2");
         Check.Phone.camera = true; p = new Check.Phone(vw, prefs, null, true); Check.Phone.camera = false;      // outra visita, no Difícil: há sinais das duas mãos
-        p.step(16); p.tap(x + 60, 87 + 15); p.tap(play, 333);
+        p.step(16); Check.plank(p, 0); p.tap(play, 333);
         w = p.page0; w.say("pronto");
         must(w.last().getString("k").equals("tocar") && w.last().getString("mode").equals("libras"), "pedido de tocar: " + w.asked);
         w.open();

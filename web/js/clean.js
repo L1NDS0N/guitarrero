@@ -4,10 +4,10 @@ import { open, remove } from './studio.js';
 import { BOX } from './band.js';
 import * as burner from './burn.js';
 
-/** Dados do jogo em localStorage, nome por nome, fora as letras (letra:...). vida: números e conquistas (#100). Aqui só se contam. */
-export const DATA = ['guitarrero', 'guitarreroConta', 'guitarrero-marcas', 'vida', 'guitarrero-memes'];
+/** Dados do jogo em localStorage, nome por nome, fora as letras (letra:...). vida: números e conquistas (#100); oficina: as peças dos botões (#210). Aqui só se contam. */
+export const DATA = ['guitarrero', 'guitarreroConta', 'guitarrero-marcas', 'vida', 'oficina', 'guitarrero-memes'];
 /** As opções de fábrica, conferidas com as de main.js, voice.js, memebox.js e motion.js por tests/clean_test.mjs. Nome, rosto, recordes, dicas, a mão na câmera e a conversa (quem desligou não a quer de volta) não são opção. */
-export const BASE = { diff: 1, lanes: 4, speed: 0, offset: 0, lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, graficos: -1, calm: false, take: false, rival: 0, place: 0, shake: 2, lean: 2, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true,
+export const BASE = { diff: 1, lanes: 4, speed: 0, offset: 0, lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, graficos: -1, calm: false, take: false, rival: 0, place: 0, shake: 2, lean: 2, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true,
   vroom: true, vfx: 'normal', vlevel: -45, vvol: 100, vmute: false, vduck: false, vclean: true, memes: true, memeOut: true, memeOk: false, memeVol: 70 };
 
 export const size = n => (n < 1e5 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`);
@@ -43,9 +43,9 @@ export function cleanScreen(home) {
   const title = el('h2', 'Espaço e limpeza'), body = el('div'), say = el('p');
   let sum = null, ask = null, turn = 0, from = '';          // ask: { title, text, yes, go, done }, a pergunta aberta; from: de onde se abriu
   title.id = 'limpeza-titulo'; say.id = 'limpeza-aviso'; say.setAttribute('role', 'status');
-  const end = button('Pronto', () => box.close(), true);
-  end.id = 'fechar-limpeza';
-  box.append(title, body, say, end);
+  const end = button('', () => box.close());
+  end.id = 'fechar-limpeza'; end.className = 'icone fechar'; end.setAttribute('aria-label', 'Fechar'); end.append(el('i'));
+  box.append(end, title, body, say);
 
   async function measure() {
     const me = ++turn, songs = home.own().slice(), [weights, sound, disc] = await Promise.all([Promise.all(songs.map(weigh)), nets(), burner.left()]);
@@ -89,7 +89,7 @@ export function cleanScreen(home) {
     if (home.cloud()?.on) return question({ title: 'Sua conta guarda os recordes', yes: 'Abrir Meu progresso', keep: true,
       text: 'Apagados só aqui, eles voltariam sozinhos. Em Meu progresso, use Apagar conta, ou Desligar este aparelho se quiser que eles continuem nos outros. Depois volte aqui.' });
     question({ title: 'Apagar todos os recordes?', yes: 'Apagar os recordes', go: home.wipe, done: 'Recordes apagados.',
-      text: 'Somem os pontos, as estrelas e as marcas da turma de todas as músicas neste aparelho. Músicas, opções e nome ficam, e o ranking da internet não muda. Não dá para desfazer.' });
+      text: 'Somem os pontos, as estrelas e as marcas da turma de todas as músicas neste aparelho. Músicas, campanha, opções e nome ficam, e o ranking da internet não muda. Não dá para desfazer.' });
   }
   const options = () => question({ title: 'Voltar as opções ao padrão?', yes: 'Voltar ao padrão', go: () => home.reset({ ...BASE, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }), done: 'Opções como no começo.',
     text: `As Opções, a dificuldade, as cordas, a velocidade, o atraso do som e os ajustes da voz voltam ao que eram no começo. Músicas, recordes, nome e rosto ficam.${home.cloud()?.on ? ' Com a conta ligada, os seus outros aparelhos mudam também.' : ''}` });
@@ -98,7 +98,9 @@ export function cleanScreen(home) {
     end.hidden = !!ask;
     if (ask) {
       const bar = el('div', '', 'botoes'), go = ask.keep ? () => { from = ''; box.close(); $('#abrir-nuvem').click(); } : yes;
-      bar.append(button(ask.keep ? 'Voltar' : 'Deixar como está', () => { ask = null; draw(); end.focus(); }), button(ask.yes, go, true));
+      const no = button(ask.keep ? 'Voltar' : 'Deixar como está', () => { ask = null; draw(); end.focus(); });
+      if (ask.keep) no.className = 'voltar';
+      bar.append(no, button(ask.yes, go, true));
       const h = el('h3', ask.title), text = el('p', ask.text);
       body.setAttribute('role', 'group'); h.id = 'limpeza-pergunta'; body.setAttribute('aria-labelledby', h.id);
       return body.replaceChildren(h, text, bar);

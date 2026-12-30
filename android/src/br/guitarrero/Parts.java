@@ -108,13 +108,13 @@ final class Parts {
             String t = has ? Studio.name(k) + ": " + notes[3] + " no Expert" : run != null ? Studio.name(k) + (run.state == Queue.RUN ? ": " + Math.round(run.done * 100) + "%" : ": na fila") : "Fazer " + Studio.name(k).toLowerCase();
             g.button(t, bx, by, half, 42, on || k.equals(ask), false, () -> { if (run != null) { shut(); g.look(); } else if (!has) { ask = k; said = ""; } else if (!on) take(k); });
         }
-        g.button("X", x + in - 34, y + 13, 42, 42, false, false, this::shut);
+        g.close(x + in + 8, y + 6, this::shut);
         if (ask != null && s != null) {
             final String k = ask;
             boolean fast = !s.split.isEmpty() && (!k.equals("teclado") || s.split.contains(k));
             g.redo.text("Fazer as notas de " + Studio.name(k).toLowerCase() + "? " + (fast ? "O jogo já separou esta música, então é rápido." : "O jogo escuta a música inteira outra vez, e isso demora alguns minutos.") + " Dá para jogar enquanto isso.", x, y + 204, in, 13, Art.RED);
             g.button("Agora não", x, y + 241, half, 42, false, false, () -> ask = null);
-            g.button("Fazer", x + half + 8, y + 241, half, 42, true, false, () -> make(s, k));
+            g.button("Fazer", x + half + 8, y + 241, half, 42, true, true, () -> make(s, k));
             return;
         }
         String[] l = g.a.wrap(said, 13, in);

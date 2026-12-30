@@ -48,6 +48,14 @@ final class Chords {
     boolean same(Chords o) { return java.util.Arrays.equals(ms, o.ms) && java.util.Arrays.equals(name, o.name); }
     org.json.JSONArray json() { org.json.JSONArray l = new org.json.JSONArray(); for (int i = 0; i < ms.length; i++) l.put(new org.json.JSONArray().put(ms[i]).put(name[i])); return l; }
 
+    /** Da corda de mi até a tônica do acorde de agora, pelo caminho mais curto: de -6 a 5 semitons. Sem acorde, 0. */
+    int fromE(double now) { int i = at(now); return i < 0 ? 0 : fromE(name[i]); }
+    static int fromE(String n) {
+        if (n.isEmpty() || n.charAt(0) < 'A' || n.charAt(0) > 'G') return 0;
+        char k = n.length() > 1 ? n.charAt(1) : ' ';
+        return (PC[n.charAt(0) - 'A'] + (k == '#' ? 1 : k == 'b' ? 11 : 0) + 14) % 12 - 6;
+    }
+
     /** Os seis palpites para corrigir o acorde i, iguais aos da web. */
     List<String> guesses(int i) {
         List<String> out = new ArrayList<>();

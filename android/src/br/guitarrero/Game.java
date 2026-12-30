@@ -981,7 +981,7 @@ final class Game implements Rules.Events {
         hand.stop();
         if (rules.failed()) feel.fail(rules.now); else feel.stop();
         snd.stop();
-        int[] stars = rules.failed() || rules.kit || match || attempt != null ? new int[2] : new int[] {Integer.parseInt(best(song)[1]), rules.stars()};
+        int[] stars = rules.failed() || rules.score == 0 || rules.kit || match || attempt != null ? new int[2] : new int[] {Integer.parseInt(best(song)[1]), rules.stars()};
         person.finish(rules, song, endNow, !auto && !singing, stars);       // cantando não conta nos números de quem toca, por enquanto
         if (!auto && !singing) bells.played(song, rules);
         if (!rules.failed()) snd.fx(rules.hits == rules.notes.length ? "cem" : "fim", 1, 0.55f);
@@ -999,7 +999,7 @@ final class Game implements Rules.Events {
         String[] old = best(song);
         record = !rules.failed() && !auto && rules.score > (was = Long.parseLong(old[0]));
         ended = true;
-        if (record) host.save(bestKey(song), rules.score + " " + Math.max(rules.stars(), Integer.parseInt(old[1])));
+        if (record || !rules.failed() && !auto && rules.score > 0 && rules.stars() > Integer.parseInt(old[1])) host.save(bestKey(song), Math.max(rules.score, was) + " " + Math.max(rules.stars(), Integer.parseInt(old[1])));      // estrela nova fica, mesmo com menos pontos
         headline = rules.failed() ? words.pick("over") : words.rate(rules.pct());
         heard |= song.root != null && chart.raw.ms.length > 0;
         boolean won = tour && !rules.failed() && (!auto || net != null && net.local), had = won && campanha.done();

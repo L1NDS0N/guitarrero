@@ -686,7 +686,7 @@ final class Game implements Rules.Events {
         screen = Screen.LOADING;
         if (byHand) hand.play(n, signs());
         if (voice) canto.listen(auto);
-        rack.use();                                         // uma conquista de agora há pouco pode ter trazido um pedal
+        rack.use(s.part.isEmpty() ? "guitarra" : s.part);                                         // uma conquista de agora há pouco pode ter trazido um pedal
         snd.ambience(false);
         Thread t = new Thread(() -> {
             try {

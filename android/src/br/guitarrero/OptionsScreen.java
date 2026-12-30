@@ -14,13 +14,14 @@ final class OptionsScreen {
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "cry", "buzz", "hum", "silent", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
-        {"Controle", "botoes", "pads", "moves", "shake", "lean", "hand", "rever"},
+        {"Controle", "botoes", "pads", "moves", "shake", "lean", "hand", "skins", "rever"},
         {"Aparelho", "graficos", "place", "cam", "cloud", "space", "bells", "rom", "about"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
         {"place", "Cenário", "O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões."},
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
         {"pedals", "Pedaleira", "Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem."},
+        {"skins", "Meus botões", "Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando."},
         {"botoes", "Botões na tela", "Fliperama, lado a lado ou livre, com cada botão onde você quiser. Com a tela deitada."},
         {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
@@ -64,11 +65,12 @@ final class OptionsScreen {
             case "rever": o.go = g::welcome; break;
             case "tuner": o.go = () -> g.tuner.open(Game.Screen.OPTIONS); break;
             case "pedals": o.go = g.rack::open; break;
+            case "skins": o.go = g.skins::open; break;
             case "botoes": o.on = true; o.now = Arrange.NAMES[g.board.kind]; o.go = g.arrange::open; if (g.onPins()) o.help = Arrange.HIDDEN; break;
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
             case "lean": o.flips = o.on = true; o.now = Game.SLACK[g.tilt.lithe]; o.verb = "Trocar"; o.go = g::ease; break;
-            case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place]; o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
+            case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place] + (g.yard.waiting() ? ", baixando" : ""); o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
             case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;
             case "graficos": o.flips = o.on = true; o.now = g.graphics() < 0 ? "Automático" : Game.GRAPHICS[g.graphics()][0]; o.verb = "Trocar"; o.go = g::nextGraphics;
                 o.help = g.graphics() < 0 ? "O jogo escolhe conforme o aparelho. Agora: " + Game.GRAPHICS[g.host.detail()][0] + "." : Game.GRAPHICS[g.graphics()][1] + "."; break;
@@ -85,10 +87,10 @@ final class OptionsScreen {
         switch (k) {
             case "rival": case "vroom": case "take": case "memes": case "memeOut": return g.rooms();
             case "moves": return g.stickInUse();
-            case "botoes": return !g.upright();             // em pé se toca nos próprios pinos
+            case "botoes": return !g.upright() && !g.stickInUse();       // em pé se toca nos próprios pinos; com o manche, o lugar é das Manobras
             case "rom": return false;                       // só na web
             case "lean": return g.tilt.sense != Tilt.OFF;
-            case "rever": case "space": case "bells": case "pedals": case "about": return g.fromMenu();
+            case "rever": case "space": case "bells": case "pedals": case "skins": case "about": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;
             case "hand": return g.fromMenu() && g.hand.able;
             case "cloud": return g.fromMenu() && g.cloud != null;

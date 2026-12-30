@@ -236,6 +236,24 @@ elif espera '^MAO ligada' 90; then
   sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
 else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
 caiu 'tocar com gestos'
+
+# Meus botões e a Feira: os desenhos vêm da internet na primeira vez, e o aparelho pinta
+if [ $velho = 0 ]; then
+  MARCA=.; adb logcat -c; adb shell am force-stop $P
+  adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
+  toque 100 $Y; sleep 2; canto "$assunto" 324; sleep 1; canto "$ajuste" 123; sleep 1      # Opções, Aparelho, Cenário
+  espera '^FEIRA' 60 && ok "Feira baixada e aberta" || no "a Feira não chegou"
+  sleep 3; foto feira
+  canto "$assunto" 276; sleep 1; canto "$ajuste" 305; sleep 2; foto botoes-abertos        # Controle, Meus botões
+  canto -207 281; sleep 1; canto 61 150                     # Estilo na fileira toda, e a primeira peça
+  for _ in $(seq 60); do [ "$(log | grep -c '^OFICINA')" -ge 6 ] && break; sleep 1; done
+  [ "$(log | grep -c '^OFICINA')" -ge 6 ] && ok "seis botões pintados" || no "botões: $(log | grep -c '^OFICINA') de 6"
+  log | grep '^OFICINA' | sed 's/^/       /'; sleep 2; foto botoes
+  adb logcat -d -v raw -s Guitarrero:V | grep -aE 'ERRO (oficina|feira)' && no "Oficina ou Feira com erro"
+  adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 5 >/dev/null
+  espera '^PLAY ' 40 && sleep 14; foto botoes-partida; cena 'Meus botões'
+  caiu 'Meus botões'
+fi
 # Em pé, só para quem escolhe: o jogo abre deitado, e a opção vira a tela. Por último, num aparelho sem nada guardado
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell pm clear $P >/dev/null; vira em-pe; sleep 2      # o Android ainda fecha o que sobrou do jogo depois de limpar

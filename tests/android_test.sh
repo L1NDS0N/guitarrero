@@ -215,6 +215,7 @@ node tests/pitch_test.mjs "$T/voz.json"
 node tests/sing_test.mjs "$T/canto.json"
 node tests/folk_test.mjs "$T/quintal.json"
 node tests/duo_test.mjs "$T/duo.json"
+node tests/home_test.mjs "$T/home.json"
 node tests/tape_test.mjs "$T/plateia.json"
 node tests/options_test.mjs
 node tests/buttons_test.mjs

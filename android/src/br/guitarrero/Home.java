@@ -83,7 +83,7 @@ final class Home {
     }
 
     private void paper(Library.Song s, boolean again, int stars, String how, float y, boolean tall, String said) {
-        float x = paperX + 20, w = paperW - 40, h = tall ? 186 : 272, pic = tall ? 66 : 80, by = y + h - (tall ? 82 : 98);
+        float x = paperX + 20, w = paperW - 40, h = tall ? 186 : 272, pic = tall ? 52 : 80, by = y + h - (tall ? 82 : 98);
         a.frame(paperX, y, paperW, h, false);
         a.text(a.fit(again ? "Continuar" : "Comece por esta", 22, w), x, y + (tall ? 31 : 34), a.shrink(new String[] {again ? "Continuar" : "Comece por esta"}, 22, w), Art.RED, -1, true, false);
         float py = y + (tall ? 46 : 52);

@@ -1897,7 +1897,7 @@ public final class Check {
                 case "quintal": FolkCheck.run(new File(new File(a[3]).getParentFile(), "quintal.json")); FolkCheck.screens(); FolkCheck.front(); break;
                 case "duo": DuoCheck.run(new File(new File(a[3]).getParentFile(), "duo.json")); DuoCheck.screens(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
-                case "telas": screens(800); own(); break;
+                case "telas": HomeCheck.same(new File(new File(a[3]).getParentFile(), "home.json")); screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;
                 case "3": fingers(3, 640, "3-trilhas"); break;
                 case "4": fingers(4, 800, "4-trilhas"); break;

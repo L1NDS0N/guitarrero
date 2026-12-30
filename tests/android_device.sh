@@ -199,7 +199,10 @@ read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+
 toque() { # ponto do menu do PS1 (512x240) -> tela
   adb shell input tap $(awk -v w="$W" -v h="$H" -v x="$1" -v y="$2" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; print int(w / 2 + (x - 256) * .9375 * s), int(h / 2 + (y - 120) * 1.5 * s) }')
 }
-toque 100 68; sleep 2; foto musicas                       # Jogo Rápido
+tabua() { # tábua do Início, de cima para baixo (0 é Jogo Rápido), com as sete à vista: as medidas de Home.java
+  canto $(awk -v w="$W" -v h="$H" -v i="$1" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = (v > 860 ? 860 : v) - 20; print -v / 2 + 66 * (v - 28) / 604, 34.5 + 48.5 * i }')
+}
+tabua 0; sleep 2; foto musicas                            # Jogo Rápido
 toque 370 222                                             # Tocar
 espera '^PLAY ' 15 && ok "menu: Tocar começa a partida" || no "o toque em Tocar não abriu a partida"
 sleep 2; adb shell input keyevent HOME; sleep 2
@@ -207,18 +210,17 @@ adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
 adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen' && no "a placa de vídeo não pintou o quintal"
 caiu 'sair e voltar'
-# Tela "Configurar controle", só para a foto. Opções é a sétima linha (Game.optionsLine)
+# Tela "Configurar controle", só para a foto. Opções é a sétima tábua (Game.optionsLine)
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
-Y=192
 read -r assunto ajuste < <(awk -v w="$W" -v h="$H" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = v > 800 ? 800 : v; k = (v - 640) / 160; print 53 + 12 * k - v / 2, 346 + 94 * k - v / 2 }')      # as medidas de OptionsScreen
-toque 100 $Y; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 88; sleep 2; foto controle
+tabua 6; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 88; sleep 2; foto controle
 caiu 'configurar controle'
 
 # Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
 adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
-toque 100 68; sleep 2; toque 417 185; sleep 4; foto mao-convite
+tabua 0; sleep 2; toque 417 185; sleep 4; foto mao-convite
 adb shell input tap $((W * 28 / 100)) $((H * 41 / 100))      # Ligar a câmera
 if [ $velho = 1 ]; then
   sleep 5; foto mao-velho; adb logcat -d -v raw -s Guitarrero:V | grep -a 'mão: WebView velho' >/dev/null && ok "mão: WebView velho, o jogo avisa e segue" || no "mão: WebView velho sem aviso"
@@ -238,7 +240,7 @@ espera '^TELA ' 30 && sleep 4 || { foto em-pe-parado; adb logcat -d -v time | tr
 [ "$(log | grep '^TELA ' | tail -1 | sed -E 's/TELA ([0-9]+)x([0-9]+).*/\1 \2/' | awk '{ print ($1 > $2) }')" = 1 ] && ok "celular em pé, e o jogo abre deitado" || no "abriu em pé sem ninguém escolher"
 vira deitado; sleep 2
 canto 94 310; sleep 3; canto -66 30 d; sleep 2; canto -66 30 d; sleep 2
-toque 100 $Y; sleep 2; canto 0 248; sleep 1; foto em-pe-opcoes; vira em-pe; canto "$assunto" 132; sleep 1; canto "$ajuste" 316; sleep 3      # Opções, Entendi (a dica da primeira vez) e, em Tela, Tela em pé
+tabua 6; sleep 2; canto 0 248; sleep 1; foto em-pe-opcoes; vira em-pe; canto "$assunto" 132; sleep 1; canto "$ajuste" 316; sleep 3      # Opções, Entendi (a dica da primeira vez) e, em Tela, Tela em pé
 posta em-pe && ok "menu em pé: $(log | grep '^TELA ' | tail -1)"; foto em-pe-menu
 adb logcat -c; adb shell am force-stop $P
 adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 5 >/dev/null

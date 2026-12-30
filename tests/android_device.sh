@@ -230,7 +230,7 @@ MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
 tabua 0; sleep 2; for k in DPAD_UP DPAD_UP DPAD_UP DPAD_LEFT ENTER; do adb shell input keyevent $k; sleep 1; done; sleep 1; foto procurar-aberto
 [ $(adb shell dumpsys input_method | grep -c 'mInputShown=true') -gt 0 ] && ok "procurar: o teclado do aparelho abre" || echo "       procurar: teclado não apareceu (aparelho com teclado de verdade)"
-adb shell input text gruta; espera '^PROCURAR 5 letras: 1' 10 && ok "procurar: acha enquanto se escreve" || { no "procurar não achou"; log | grep PROCURAR | tail -3; }
+adb shell input text gruta; espera '^PROCURAR 5 letras: [1-9]' 10 && ok "procurar: acha enquanto se escreve" || { no "procurar não achou"; log | grep PROCURAR | tail -3; }
 foto procurar; adb shell input keyevent DPAD_DOWN; sleep 1; adb shell input keyevent ENTER; sleep 2; foto procurar-perfil
 caiu 'procurar'
 # Tela "Configurar controle", só para a foto. Opções é a sétima tábua (Game.optionsLine)

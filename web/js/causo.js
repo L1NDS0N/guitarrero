@@ -11,8 +11,12 @@ export const open = (step, k) => step >= 2 * k;
 export const seen = (step, k) => step > 2 * k;
 /** Depois de assistir (ou pular) a cena k. */
 export const watched = (step, k) => (step === 2 * k ? step + 1 : step);
-/** Venceu uma música: abre a cena seguinte, se a pessoa já viu todas as abertas. */
-export const won = (step, scenes) => (step % 2 && step < 2 * scenes - 1 ? step + 1 : step);
+/** Na campanha (#167) as cenas se espalham pela lista: antes de qual das n músicas vem a cena k; n: depois da última. */
+export const place = (k, scenes, n) => Math.floor((k * n + (scenes - 1 >> 1)) / (scenes - 1));
+/** Venceu uma música: abre a cena seguinte, se a pessoa já viu todas as abertas. Na campanha de n músicas, parada na de número at, só se já é o lugar dela. */
+export const won = (step, scenes, n = 0, at = 0) => (step % 2 && step < 2 * scenes - 1 && (!n || place(step + 1 >> 1, scenes, n) <= at) ? step + 1 : step);
+/** A cena aberta e ainda não vista que passa antes da música i de n da campanha, ou -1. */
+export const before = (step, scenes, n, i) => (step % 2 || place(step >> 1, scenes, n) > i ? -1 : step >> 1);
 
 const words = s => s.say ?? s.note ?? s.verse.join('\n');
 const pause = ch => ('.!?:'.includes(ch) ? STOP : ',;\n'.includes(ch) ? BREATH : 0);

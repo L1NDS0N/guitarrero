@@ -68,7 +68,7 @@ final class CampanhaCheck {
         }
     }
 
-    static void screens() throws Exception { screens(800, 360); screens(640, 360); screens(440, 978); pad(); }
+    static void screens() throws Exception { screens(800, 360); screens(640, 360); screens(440, 978); pad(); scenes(); }
     private static void screens(float vw, float vh) throws Exception {
         String size = "-" + (vh > vw ? "em-pe" : "" + (int) vw);
         File dir = new File(new File("build/shots/android"), "campanha" + size);
@@ -120,6 +120,45 @@ final class CampanhaCheck {
         // O que veio da conta soma; a história não é música
         p.g.campanha.join(new JSONObject().put(id[3], 5).put("meu-doutro", 2).put("causo", 3)); must(data(prefs).getJSONObject("won").getInt(id[3]) == 5 && data(prefs).getJSONObject("won").has("meu-doutro") && !data(prefs).getJSONObject("won").has("causo"), "da conta: " + data(prefs));
         System.out.println("  ok   campanha" + size + ": quatro músicas da pessoa, na ordem dela; vencer abre a próxima, e mudar a lista não apaga nada");
+    }
+    /** As cenas da história (#168) entre as músicas: a primeira antes de começar, uma a cada vitória, a última no resultado; perder não adianta, e fora do meio da campanha segue o convite. */
+    private static void scenes() throws Exception {
+        for (int n = 4; n <= 8; n += 4) {
+            File dir = new File(new File("build/shots/android"), "campanha-cenas-" + n);
+            if (dir.exists()) for (File d : new File[] {new File(dir, "charts"), dir}) if (d.isDirectory()) for (File x : d.listFiles()) x.delete();
+            Map<String, String> prefs = new HashMap<>(Map.of("diff", "0", "calm", "1", "tips", "li.x"));
+            Phone p = phone(dir, 800, 360, prefs);
+            String[] names = new String[n]; for (int i = 0; i < n; i++) names[i] = (char) ('A' + i) + " música/Banda " + i;
+            seed(p, names);
+            press(p, "Campanha"); for (int i = 0; i < Math.min(n, 5); i++) row(p, i);
+            for (Library.Song s : p.g.lib.songs) if (p.g.lib.mine(s) && !p.g.campanha.data.songs.contains(s.id)) p.g.campanha.data.toggle(s.id);
+            p.step(16); press(p, "Pronto"); press(p, "Tocar");
+            for (int i = 0; i < n; i++) {
+                boolean scene = i % (n / 4) == 0;
+                must((p.g.screen == Game.Screen.SCENE) == scene, "de " + n + ", antes da música " + i + ": " + p.g.screen);
+                if (scene) {
+                    must(p.g.story.step() == 2 * (i * 4 / n), "a cena da vez: " + p.g.story.step());
+                    if (i == 0 && n == 4) { for (int k = 0; k < 200 && !p.g.story.ready(); k++) { Thread.sleep(20); p.step(16); } for (int k = 0; k < 60; k++) p.step(16); p.shot("campanha-cena"); }
+                    p.g.key(Game.Key.BACK); p.step(16);
+                }
+                String id = p.g.campanha.list().get(i);
+                must(p.g.song.id.equals(id) && p.g.screen == Game.Screen.LOADING, "da cena direto à música " + i + ": " + p.g.song.title + " " + p.g.screen);
+                if (i == 1) {                               // perder não abre cena, e tocar de novo pela campanha não repete a de antes
+                    p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "começar"); p.g.pause(); p.step(16); press(p, "Sair"); int was = p.g.story.step(); press(p, "Tocar");
+                    must(p.g.screen == Game.Screen.LOADING && p.g.story.step() == was, "a cena se repetiu: " + p.g.screen);
+                }
+                p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "começar"); for (int k = 0; k < 20; k++) p.step(16);
+                for (Rules.Note x : p.g.rules.notes) x.st = 1;
+                p.snd.pos = 1e7; p.until(() -> p.g.screen == Game.Screen.END, 16, "acabar"); for (int k = 0; k < 80; k++) p.step(16);
+                must(p.g.campanha.data.won.containsKey(id), "venceu " + i);
+                if (i < n - 1) { must(p.g.tips.showing().isEmpty(), "no meio da campanha não há convite"); press(p, "Tocar a próxima"); }
+            }
+            must(p.g.tips.showing().equals("treino") && p.g.story.step() == 8, "no fim, a última cena vem no convite: " + p.g.tips.showing() + " " + p.g.story.step());
+            if (n == 4) p.shot("campanha-cena-final");
+            PedalCheck.press(p, "Assistir"); p.step(16); must(p.g.screen == Game.Screen.SCENE, "assistir"); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.END && p.g.story.step() == 9, "de volta ao resultado");
+            must(prefs.get("causo").equals("9") && data(prefs).getJSONObject("won").length() == n, "as duas guardadas: " + prefs.get("causo") + " " + data(prefs));
+        }
+        System.out.println("  ok   campanha: cinco cenas entre as músicas, com quatro e com oito");
     }
     /** Só com o controle, e com mais músicas do que cabem. */
     private static void pad() throws Exception {

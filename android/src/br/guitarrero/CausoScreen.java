@@ -75,15 +75,17 @@ final class CausoScreen {
         g.go(Game.Screen.SCENE);
         load();
     }
-    /** Venceu uma música. Devolve o número da cena que abriu, ou -1. Quem ainda não viu nenhuma é chamado para a primeira, uma vez só. */
-    int win() {
-        int to = Causo.won(step, scenes.length());
+    /** Venceu uma música. Devolve o número da cena que abriu, ou -1. Quem ainda não viu nenhuma é chamado para a primeira, uma vez só. n e at: o tamanho da campanha e onde ela está; 0, fora dela. */
+    int win(int n, int at) {
+        int to = Causo.won(step, scenes.length(), n, at);
         if (to != step) { save(to); return to / 2; }
         String told = g.host.load("tips", "");
         if (step > 0 || (" " + told + " ").contains(" " + INVITE + " ")) return -1;
         g.host.save("tips", (told + " " + INVITE).trim());
         return 0;
     }
+    /** A cena que passa antes da música i de n da campanha, ou -1. */
+    int before(int n, int i) { return Causo.before(step, scenes.length(), n, i); }
     String name(int k) { return (k + 1) + ". " + scenes.optJSONObject(k).optString("name"); }
     private void stop() { c = null; run++; back = sheet = null; failed = false; }
     private void end() {

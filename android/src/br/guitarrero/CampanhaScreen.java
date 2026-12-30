@@ -39,7 +39,9 @@ final class CampanhaScreen {
     }
     private static List<String> ids(List<Library.Song> l) { List<String> k = new ArrayList<>(); for (Library.Song s : l) k.add(s.id); return k; }
     List<String> list() { return data.list(ids(here())); }
-    boolean done() { List<String> l = list(); return data.at(l) == l.size(); }
+    /** Onde ela está: a primeira ainda não vencida; o tamanho da lista, se acabou. */
+    int at() { return data.at(list()); }
+    boolean done() { return at() == list().size(); }
     /** A que vem depois, se já abriu. */
     Library.Song after(String id) { String k = data.after(list(), id); return k == null ? null : g.song(k); }
 

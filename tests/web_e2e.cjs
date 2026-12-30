@@ -2457,6 +2457,29 @@ const cases = {
     const p = await open();
     return [p, (await import('./edit_test.mjs')).check()];
   },
+  async 'cenas na campanha'() {                             // as cenas da história (#168) entre as músicas da campanha (#167)
+    const chart = JSON.parse(fs.readFileSync(path.join(SONGS, 'charts/coco-do-lobisomem.json'))), sound = [...part('coco-do-lobisomem', 0.1)];
+    const p = await open('', { viewport: { width: 921, height: 411 }, hasTouch: true, isMobile: true, kept: { ...SEEN, tips: Object.keys(HELLO.tips), diff: 0, lanes: 4, calm: true, graficos: 3 } }), kept = () => p.evaluate(() => { const o = JSON.parse(localStorage.guitarrero); return [o.causo ?? 0, Object.keys(o.campanha.won).length]; });
+    const on = name => p.waitForFunction(n => window.guitarrero?.screen === n, name, { timeout: 40000 });
+    await p.evaluate(async ([chart, sound]) => {
+      const s = await import('/js/studio.js');
+      for (const title of ['Alvorada', 'Boi Manso', 'Ciranda', 'Dança do Bode']) await s.receive({ file: `${title}.mp3|1`, ms: 5000, title, artist: 'Trio' }, new Blob([new Uint8Array(sound)]), { ...chart, notes: chart.notes.map(l => l.filter((n, i) => n[0] < 4000 || !i)) }, 0);
+    }, [chart, sound]);
+    await p.reload(); await on('menu'); await p.tap('#abrir-campanha');
+    for (const n of ['Alvorada', 'Boi', 'Ciranda', 'Dança']) await p.locator('#campanha .musicas button', { hasText: n }).tap();
+    await p.locator('#campanha .principal').tap(); await p.locator('#campanha .principal').tap();
+    for (let i = 0; i < 4; i++) {
+      await on('cena'); assert.deepStrictEqual(await kept(), [2 * i, i], `antes da música ${i + 1}, a cena ${i + 1}`);
+      if (!i) { await p.waitForFunction(() => guitarrero.historia.ready); await p.waitForTimeout(900); await shot(p, 'campanha-cena'); }
+      await p.tap('#cena .pula'); await on('jogo'); assert.deepStrictEqual(await kept(), [2 * i + 1, i], 'da cena direto à música');
+      if (i === 1) { await p.tap('#botao-pausa'); await p.locator('[data-in=pausa] .sair').tap(); await on('campanha'); await p.locator('#campanha .principal').tap(); await on('jogo'); assert.deepStrictEqual(await kept(), [3, 1], 'sair e voltar não repete a cena'); }
+      await on('fim');
+      if (i < 3) { assert.strictEqual(await p.locator('#fim .folheto:has-text("cena")').count(), 0, 'no meio da campanha não há convite'); await p.tap('#fim-proxima'); }
+    }
+    await p.waitForSelector('#fim .folheto'); assert.match(await p.textContent('#fim .folheto'), /Abriu uma cena/); assert.strictEqual(await p.textContent('#fim-ranking'), 'Campanha completa! Você venceu todas as músicas.'); await shot(p, 'campanha-cena-final');
+    await p.tap('#fim .folheto >> text=Assistir'); await on('cena'); await p.tap('#cena .pula'); await on('fim'); assert.deepStrictEqual(await kept(), [9, 4], 'a última cena no resultado');
+    return [p, 'a primeira cena antes da primeira música, uma entre cada duas e a última no resultado'];
+  },
   async 'campanha'() {                                      // a campanha com as músicas da pessoa (#167), e Tocar a próxima no fim de toda partida
     await import('./campanha_test.mjs');
     const phone = { viewport: { width: 921, height: 411 }, hasTouch: true, isMobile: true };

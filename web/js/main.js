@@ -623,8 +623,8 @@ function finish(failed) {
   if (won && !had && campanha.done) $('#fim-ranking').textContent = 'Campanha completa! Você venceu todas as músicas.';      // música da pessoa não vai ao ranking: o lugar está livre
   if (failed) snd.over();
   show('fim');
-  const scene = failed || auto ? null : historia.win();                    // a música vencida abre a cena seguinte, ou chama para a primeira (#168)
-  if (scene) return tips.ask($('#fim'), scene.title, scene.text, [historyTexts.watch, () => historia.play(scene.k, () => show('fim'))], historyTexts.later);
+  const mid = won && !had, scene = failed || auto ? null : mid ? historia.win(campanha.songs.length, campanha.at) : historia.win();      // a música vencida abre a cena seguinte, ou chama para a primeira (#168)
+  if (scene && !(mid && nextSong())) return tips.ask($('#fim'), scene.title, scene.text, [historyTexts.watch, () => historia.play(scene.k, () => show('fim'))], historyTexts.later);
   const help = auto || byHand || !touch ? null : treino.advise(done);      // errou o mesmo gesto várias vezes: um convite, uma vez por gesto
   if (help) tips.ask($('#fim'), help.stuck, treino.T.invite, [treino.T.try, () => treino.open('fim', help.id)], treino.T.later);
 }
@@ -655,7 +655,12 @@ async function playNext() {
   }
   if (screen !== 'fim') return;                            // saiu enquanto o instrumento trocava
   sel = s; store();
-  begin(singing);
+  if (tour) onTour(); else begin(singing);
+}
+/** Toca sel na campanha. A cena da história que espera ali passa antes, e pular leva direto à música. */
+function onTour() {
+  const l = campanha.songs, k = auto ? -1 : historia.before(l.length, l.indexOf(sel)), from = screen, go = () => { tour = true; begin(); };
+  if (k < 0) go(); else historia.play(k, () => { show(from); go(); });
 }
 
 function startTrial(ch, diff, ms) {
@@ -1652,7 +1657,7 @@ function setupArranjo() {
 function setupCampanha() {
   campanha = new Campanha({
     opt, store, songs: () => own, levels: () => cat.difficulties, add: () => $('#abrir-estudio').click(), close: () => { drawList(); show('menu'); },
-    begin: s => { tour = true; tab = 'todas'; sel = s; begin(); },
+    begin: s => { tab = 'todas'; sel = s; onTour(); },
   });
   $('#abrir-campanha').onclick = () => show('campanha');
 }

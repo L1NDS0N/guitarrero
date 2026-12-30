@@ -911,7 +911,15 @@ final class Game implements Rules.Events {
     private void menu() { singing = tour = false; stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
     private void again() { if (trial != null) { endTrial("Teste parado."); return; } boolean back = tour; menu(); if (back) campanha.open(); else songs(); }
     /** Toca uma da campanha: o resultado, o Sair e o Voltar levam de volta a ela. */
-    void tour(Library.Song s) { song = s; tab = ""; tour = true; begin(); }
+    void tour(Library.Song s) { song = s; tab = ""; tour = true; onTour(); }
+    /** Toca song na campanha. A cena da história que espera ali passa antes, e pular leva direto à música. */
+    private void onTour() {
+        List<String> l = campanha.list();
+        int k = auto ? -1 : story.before(l.size(), l.indexOf(song.id));
+        if (k < 0) { begin(); return; }
+        final Screen from = screen;
+        story.play(k, () -> { screen = from; begin(); });
+    }
     void level(int d) { set("diff", diff = d); }
     /** A que vem depois da que acabou: na campanha, a próxima dela, se já abriu; fora, a próxima da lista. */
     private Library.Song next() {
@@ -930,7 +938,7 @@ final class Game implements Rules.Events {
         screen = Screen.MENU;                               // no resultado, a lista não se refaz
         if (stale) reload();
         song = song(id);
-        begin(singing);
+        if (tour) onTour(); else begin(singing);
     }
     private String begun = "";                              // o instrumento que o servidor confirmou nesta partida: um de antes disso não responde, e o placar do baixo não vai parar no ranking da guitarra
     /** Pedido ao servidor sobre uma música. Guitarra vai sem part, como antes de haver outro. */
@@ -1009,7 +1017,9 @@ final class Game implements Rules.Events {
         if (rules.failed()) { snd.fx("gameover", 1, 0.9f); goAt = frameT + 1000; }   // depois da tranca: "taca o pau, doido!"
         clearInput();
         screen = Screen.END;
-        final int scene = rules.failed() || auto ? -1 : story.win();      // a música vencida abre a cena seguinte, ou chama para a primeira (#168)
+        boolean mid = won && !had;
+        int opened = rules.failed() || auto ? -1 : mid ? story.win(campanha.list().size(), campanha.at()) : story.win(0, 0);
+        final int scene = mid && ahead != null ? -1 : opened;     // no meio da campanha a cena passa antes da próxima música; fora dali, a música vencida abre a cena seguinte, ou chama para a primeira (#168)
         if (scene >= 0) tips.ask("treino", story.T.optString(scene == 0 ? "invite" : "news"), scene == 0 ? story.T.optString("about") : story.name(scene), story.T.optString("watch"), story.T.optString("later"), () -> story.play(scene, () -> back(Screen.END)));
         final JSONObject help = auto || scene >= 0 ? null : drills.advise(rules);
         if (help != null) tips.ask("treino", help.optString("stuck"), drills.T.optString("invite"), drills.T.optString("try"), drills.T.optString("later"), () -> drills.open(Screen.END, help.optString("id")));

@@ -164,6 +164,11 @@ mesmo jeito, com um prazo por fase; o placar final sai às 17h. Horas de Brasíl
 - **O que o servidor confere:** que a tentativa foi aberta por aquele aparelho, o número de tentativas, o prazo, que passou o tempo da música, e que acertos, erros, sequência e pontos são possíveis naquelas notas; no máximo oito pessoas por endereço de internet em cada torneio.
 - **O que ele não confere:** quem apertou os botões. O placar é calculado no aparelho, e um aplicativo modificado pode mandar um placar alto e possível. Também não impede a mesma pessoa de jogar com dois aparelhos. Para isso seria preciso mandar a hora de cada aperto e refazer a partida aqui.
 
+## Código de sala e de torneio
+
+Quatro letras sorteadas (`newCode` em `rooms.js`), o tamanho que os aplicativos já instalados aceitam. Quem erra muitos códigos em pouco tempo recebe `calma` e espera uns minutos;
+os limites ficam no começo de `Rooms`. Voltar com a chave e entrar em sala aberta não dependem deles.
+
 ## Torneio entre amigos
 
 Quem abre recebe um código de quatro letras e chama até 15 pessoas. A chave é sorteada na largada, cada fase é um duelo ao vivo, e quem não está tocando vê os

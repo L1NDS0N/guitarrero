@@ -145,7 +145,7 @@ e ela vai direto de um aparelho para o outro. Fica guardada em Minhas Músicas, 
 
 **Pela internet:** precisa do servidor no ar; veja o fim desta parte.
 
-A web e o Android entram na mesma sala, com um código de quatro letras como FOGO ou SACI. O nome e o rosto já vêm
+A web e o Android entram na mesma sala, com um código de quatro letras sorteadas, como KXPR. O nome e o rosto já vêm
 sorteados, e dá para trocar: são vinte rostos da turma, das assombrações e dos bichos. Cada pessoa escolhe a própria dificuldade;
 com **Iguais**, vale para as duas a de quem criou a sala.
 

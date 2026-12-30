@@ -216,7 +216,7 @@ final class Pedal {
     static List<JSONArray> chains(Table t, List<String[]> l) { List<JSONArray> o = new ArrayList<>(); for (String[] x : l) if (x[1].equals("1")) o.add(t.get(x[0]).chain); return o; }
     static String text(List<String[]> l) { JSONArray o = new JSONArray(); for (String[] x : l) o.put(new JSONArray().put(x[0]).put(Integer.parseInt(x[1]))); return o.toString(); }
 
-    /* ---------------------------------------------- o amplificador (#206): um por instrumento, com o som pronto dele e três botões a partir dali */
+    /* ---------------------------------------------- o amplificador (#206): um por instrumento, com o filtro já regulado dele e três botões a partir dali */
 
     static final int MIDDLE = 5, TOP = 10;                  // cada botão vai de 0 a TOP; no meio, o som como veio
     private static final double NOTCH = 2.4;                // dB por risco

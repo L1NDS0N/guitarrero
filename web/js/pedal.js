@@ -175,7 +175,7 @@ export function move(list, i, by) { const l = [...list], [o] = l.splice(i, 1); l
 /** As listas de blocos dos ligados. */
 export const chains = (T, list) => list.filter(o => o[1]).map(o => T.pedais.find(p => p.id === o[0]).chain);
 
-/* ------------------------------------------------ o amplificador (#206): um por instrumento, com o som pronto dele e três botões a partir dali */
+/* ------------------------------------------------ o amplificador (#206): um por instrumento, com o filtro já regulado dele e três botões a partir dali */
 
 export const KNOBS = ['grave', 'medio', 'agudo'], MIDDLE = 5, TOP = 10, NOTCH = 2.4;       // de 0 a 10; no meio, o som como veio; dB por risco
 const TONE = [{ kind: 'low', hz: 130 }, { kind: 'peak', hz: 650, q: 0.7 }, { kind: 'high', hz: 2600 }];

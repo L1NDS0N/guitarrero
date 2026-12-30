@@ -6,7 +6,7 @@ export const SUBJECTS = [                                   // na ordem da tela;
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'up']],
   ['som', 'Som', ['theme', 'cry', 'buzz', 'hum', 'wide', 'tuner', 'pedals']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
-  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'shake', 'lean', 'hand', 'eye', 'skins']],
+  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'gest', 'shake', 'lean', 'hand', 'eye', 'skins']],
   ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'silent', 'cloud', 'space', 'bells', 'rom', 'about']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
@@ -32,7 +32,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];
 export const NOW = 'Vale na hora, até no meio da música, pela pausa.', LATER = 'Vale a partir da próxima partida.';
-export const LATE = ['split', 'slide', 'tie', 'moon', 'arrow'], QUIET = ['theme', 'rival', 'vroom', 'take', 'memes', 'memeOut', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+export const LATE = ['gest', 'split', 'slide', 'tie', 'moon', 'arrow'], QUIET = ['theme', 'rival', 'vroom', 'take', 'memes', 'memeOut', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
 // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha web/assets/opcoes.webp (tools/opcoes_art.py)
 export const PICTURES = ['split', 'arrow', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 

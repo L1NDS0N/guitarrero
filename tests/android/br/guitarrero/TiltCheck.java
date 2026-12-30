@@ -103,10 +103,10 @@ final class TiltCheck {
             for (int i = 0; i < 28; i++) { r.rock = 500; frame(p, 0, 18 * Math.sin(i * 16 / 220.0 * 2 * Math.PI)); }
             must(r.spOn, "sacudir não quebrou a garrafa");
             must(p.snd.fx.stream().filter(x -> x.equals("azul")).count() == 1, "um tranco, uma vez");
-            // Tocar na garrafa
+            // Tocar na garrafa; com o fogo verde aceso, a voz é a do roxo
             r.spOn = false; r.sp = Rules.SP_MAX / 2; r.rock = 500; frame(p, 0, 0);
-            p.tap(vw - 84, 90);
-            must(r.spOn, "tocar na garrafa");
+            p.g.board.moons.fire = Moons.GREEN; p.tap(vw - 84, 90);
+            must(r.spOn && p.snd.fx.contains("roxo"), "tocar na garrafa: " + p.snd.fx);
             // Sem o sensor, o aviso pede o toque; com teclado e controle, a tecla de cada um
             r.spOn = false; r.sp = Rules.SP_MAX / 2; r.rock = 500; p.g.tilt.seen = false; p.step(16);
             p.shot("gestos-toque-" + (int) vw);

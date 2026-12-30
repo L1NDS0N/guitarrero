@@ -205,6 +205,33 @@ static void draw_cords(Row n, Row s, Row f) {
 	}
 }
 
+/* ---------------------------------------------------------------- manobras do manche (tricks.c), como em web/js/moveview.js */
+
+void lean_arrow(int z, int cx, int cy, int w, int d, int k) {   // de frente para trás: brasa, contorno escuro
+	Rgb c = rgb_scale(pl[0].sp_on ? RGB(150, 226, 255) : RGB(255, 208, 90), k), o = rgb_scale(RGB(30, 12, 10), k);
+	int h = w * 5 / 8;
+	for (int i = 0; i < 2; i++) {              // o segundo é o contorno, um ponto maior para cada lado
+		int a = w + i * 3, b = h + i * 2, neck = cx + d * (i ? -1 : 1), tail = cx - d * a;
+		DVECTOR p[4] = {{cx + d * a, cy}, {neck, cy - b}, {neck, cy + b}, {neck, cy + b}};
+		quad_f(z, p, i ? o : c, 0);
+		rect_f(z, tail < neck ? tail : neck, cy - b * 3 / 8 - i, (tail < neck ? neck - tail : tail - neck) + 1, b * 3 / 4 + 1 + i * 2, i ? o : c, 0);
+	}
+}
+
+static const Trick *trick_at(int i) {         // a manobra desta nota, se é a que vem
+	const Tricks *t = &tricks;
+	return P == &pl[0] && t->on && t->i < t->n && t->list[t->i].note == i ? &t->list[t->i] : 0;
+}
+static int toward(const Trick *m, int mask, int l) { return m->dir ? m->dir : mask >> (l + 1) ? -1 : 1; }   // nos dois manches, cada nota vai para fora
+
+// Quanto a nota longa se afasta do meio da pista a tantos ms do começo dela
+static int bend(const Trick *m, const Note *n, int l, int ms) {
+	int q = clampi(ms, 0, n->sustain) * 4096 / n->sustain;
+	if (m->kind != T_PUMP) return toward(m, n->mask, l) * 62 * isin(q >> 1) >> 12;
+	int e = clampi((q < 2048 ? q : 4096 - q) * 6, 0, 4096);
+	return toward(m, n->mask, l) * (44 * e >> 12) * isin((clampi(ms, 0, n->sustain) * 16 % (2 * m->beat)) * 2048 / m->beat) >> 12;
+}
+
 static void draw_held(int l, Row s) {         // a nota segurada é a corda grossa, vibrando até onde ela acaba
 	const Note *n = &P->notes[P->hold[l]];
 	int ze = clampi(note_z(n->ms + n->sustain), BZ_STRIKE, BZ_FAR), x = note_x(l), k = waves[P->lanes > 5][l];
@@ -212,10 +239,11 @@ static void draw_held(int l, Row s) {         // a nota segurada é a corda gros
 	int amp = (sway[P->lanes > 5][l] + 4) * beat_of(l, g.now - P->cord[l].t) >> 6;
 	Rgb c = own(l), glow = rgb_scale(c, 1100);
 	Row a = s;
-	int xa = x;
-	strip(Z_TRAIL + 1, x - 58, x + 58, s, row(ze), glow, rgb_scale(glow, 1400), F_ADD);
+	const Trick *m = trick_at(P->hold[l]);
+	int xa = x + (m ? bend(m, n, l, g.now - (int) n->ms) : 0);
+	if (!m) strip(Z_TRAIL + 1, x - 58, x + 58, s, row(ze), glow, rgb_scale(glow, 1400), F_ADD);
 	for (int i = 1; i <= SEG; i++) {
-		int z = cord_z[i] < ze ? cord_z[i] : ze, xb = x + swing(k, i, amp);
+		int z = cord_z[i] < ze ? cord_z[i] : ze, xb = x + swing(k, i, amp) + (m ? bend(m, n, l, g.now - (int) n->ms + (z - BZ_STRIKE) * P->appr / (BZ_FAR - BZ_STRIKE)) : 0);
 		Row b = row(z);
 		DVECTOR p[4] = {on(b, xb - 19), on(b, xb + 19), on(a, xa - 19), on(a, xa + 19)}, q[4] = {on(b, xb - 6), on(b, xb + 6), on(a, xa - 6), on(a, xa + 6)};
 		quad_f(Z_TRAIL, p, c, 0);
@@ -242,6 +270,21 @@ static void ribbon(int x, Row a, Row b, Rgb c, int fa, int fb) {   // nota longa
 	strip(Z_TRAIL + 1, x - 25, x + 25, a, b, RGB(14, 8, 10), RGB(8, 4, 6), 0);
 }
 
+static void bent(const Trick *m, const Note *n, int l, int x, int za, int ze, Rgb c, int dead) {   // a mesma nota longa, torta para o lado pedido
+	#define BENT 8
+	Row a = row(za);
+	int ms0 = g.now - (int) n->ms, per = BZ_FAR - BZ_STRIKE, xa = x + bend(m, n, l, ms0 + (za - BZ_STRIKE) * P->appr / per);
+	for (int i = 1; i <= BENT; i++) {
+		int z = za + (ze - za) * i / BENT, xb = x + bend(m, n, l, ms0 + (z - BZ_STRIKE) * P->appr / per);
+		Row b = row(z);
+		Rgb k = rgb_scale(c, fade(z, 4096));
+		DVECTOR p[4] = {on(b, xb - 5), on(b, xb + 5), on(a, xa - 5), on(a, xa + 5)}, q[4] = {on(b, xb - 18), on(b, xb + 18), on(a, xa - 18), on(a, xa + 18)};
+		if (!dead) quad_f(Z_TRAIL - 1, p, rgb_scale(RGB(255, 240, 220), fade(z, 2800)), 0);
+		quad_f(Z_TRAIL, q, k, 0);
+		a = b; xa = xb;
+	}
+}
+
 static void draw_targets(Row s) {
 	for (int l = 0; l < P->lanes; l++) {
 		int x = lane_x(l), down = P->held >> l & 1;
@@ -260,12 +303,19 @@ static void draw_notes(void) {
 		if (z < BZ_NEAR && end <= BZ_NEAR) continue;
 		int za = z < BZ_NEAR ? BZ_NEAR : z, layer = Z_NOTE + (z > BZ_STRIKE + 900 ? 2 : z > BZ_STRIKE + 300 ? 1 : 0);   // mais perto = mais na frente
 		Row r = row(za), e = end > za ? row(end) : r;
+		const Trick *m = dead ? 0 : trick_at(i);
 		Rgb c = rgb_scale(dead ? RGB(50, 50, 50) : WHITE, P->dark ? fade(z, 4096) : clampi((BZ_FAR - z) * 4096 / 500, 0, 4096));
 		for (int l = 0; l < P->lanes; l++) {
 			if (!(n->mask >> l & 1)) continue;
 			int x = note_x(l), hopo = n->flags & NF_HOPO, star = (n->flags & NF_SP) && !P->sp_on;
-			if (end > za) ribbon(x, r, e, dead ? RGB(70, 66, 70) : rgb_scale(own(l), 3300), fade(za, 4096), fade(end, 4096));
+			if (end > za && m) bent(m, n, l, x, za, end, rgb_scale(own(l), 3300), dead);
+			else if (end > za) ribbon(x, r, e, dead ? RGB(70, 66, 70) : rgb_scale(own(l), 3300), fade(za, 4096), fade(end, 4096));
 			if (z < BZ_NEAR) continue;
+			if (m && z < BZ_FAR - 300) {
+				int w = lane_w * r.k >> 17, y = r.y - (lane_w * (r.y - ofy) * tall / (EYE * 48)), go = m->kind == T_PUMP ? isin((g.now & 1023) * 4) * w >> 14 : 0;
+				if (m->kind != T_PUMP) lean_arrow(layer, sx(r, x), y, w * 5 / 8, toward(m, n->mask, l), 4096);
+				else for (int d = -1; d <= 1; d += 2) lean_arrow(layer, sx(r, x) + d * w * 5 / 8 + go, y, w * 3 / 8, d, 4096);   // as duas vão e vêm juntas
+			}
 			pin(layer, P->sp_on ? hopo ? H_HOPO_SP : H_GEM_SP0 + 2 * l : (star ? H_STARGEM0 : hopo ? H_HOPO0 : H_GEM0) + 2 * l, 1, r, x, c);
 			if (star && !dead) {                 // enche a garrafa: já vem com a chama azul
 				int w = lane_w * r.k >> 16, h = lane_w * (r.y - ofy) / EYE * 5 / 4, k = 2700 + (isin(frame_no * 90 + i * 700) * 500 >> 12);

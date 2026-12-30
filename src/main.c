@@ -23,6 +23,7 @@ int av_offset_ms;
 /* ---------------------------------------------------------------- controle */
 
 uint32_t pad_held, pad_down, pads_held[2], pads_down[2];
+int stick[2], stick_on;
 static uint8_t pad_buf[2][34];
 
 void pad_update(void) {
@@ -41,6 +42,10 @@ void pad_update(void) {
 		pads_down[k] = h & ~pads_held[k];
 		pads_held[k] = h;
 	}
+	const PADTYPE *p = (const PADTYPE *) pad_buf[0];
+	stick_on = p->stat == 0 && (p->type == PAD_ID_ANALOG || p->type == PAD_ID_ANALOG_STICK);
+	stick[0] = stick_on ? p->ls_x - 128 : 0;
+	stick[1] = stick_on ? p->rs_x - 128 : 0;
 	pad_down = pads_down[0] | pads_down[1];
 	pad_held = pads_held[0] | pads_held[1];
 }
@@ -147,6 +152,8 @@ static void play(int item, int career, int sel, Setup su) {
 	if (first_boss) notice("LENDA DO SERT\xC3O!", career ? "A Mula virou montaria. Carreira completa!" : "O Lobisomem pediu arrego. Carreira completa!");
 }
 
+static int shows(void) { return save.no_lyrics | save.silent << 1 | save.no_tricks << 2; }   // o que a pausa liga e desliga
+
 int main(void) {
 	gfx_init();
 	cd_init();
@@ -172,7 +179,7 @@ int main(void) {
 	av_offset_ms = save.av_offset;
 	speed_sel = save.speed % 3;
 
-	int show_was = save.no_lyrics | save.silent << 1;
+	int show_was = shows();
 	int item = MI_QUICK, sel[MI_COUNT] = {0};
 	Setup base[MI_COUNT];
 	memset(base, 0, sizeof(base));
@@ -193,10 +200,10 @@ int main(void) {
 			play(item, career, sel[item], base[item]);
 			sfx_ambience(1);
 		}
-		if (save.av_offset != av_offset_ms || save.speed != speed_sel || show_was != (save.no_lyrics | save.silent << 1)) {
+		if (save.av_offset != av_offset_ms || save.speed != speed_sel || show_was != shows()) {
 			save.av_offset = av_offset_ms;
 			save.speed = speed_sel;
-			show_was = save.no_lyrics | save.silent << 1;
+			show_was = shows();
 			save_store();
 		}
 	}

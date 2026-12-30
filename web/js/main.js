@@ -673,7 +673,7 @@ function frame(t) {
   }
   keepPace(t);
   mood = ['jogo', 'pausa', 'intro', 'assistindo', 'aula'].includes(screen) ? WAIT : MENU;
-  wantTall(touch && opt.up && ['jogo', 'intro'].includes(screen));      // quem assiste vê deitado
+  wantTall(touch && opt.up && ['jogo', 'intro', 'cena'].includes(screen));      // quem assiste vê deitado
   fit(yardGL() ? [$('#quintal'), canvas] : [canvas], !['jogo', 'intro', 'quintal', 'assistindo', 'aula', 'cena'].includes(screen));
   folk.step(t);
   place();

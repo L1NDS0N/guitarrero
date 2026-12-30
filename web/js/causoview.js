@@ -140,7 +140,7 @@ export class Historia {
     const wait = !this.#art && !this.#failed, bad = this.#failed === true, x = s.step, text = wait ? T.loading : bad ? T.failed : s.text, n = wait || bad ? text.length : s.shown, key = `${wait}${bad}|${s.at}|${n}|${s.typing}`;
     if (key === this.#was) return;
     this.#was = key;
-    const type = e => { const rest = el('i', 'falta', text.slice(n)); rest.setAttribute('aria-hidden', 'true'); e.replaceChildren(text.slice(0, n), rest); };      // o que falta já ocupa o lugar dele: a linha não pula
+    const type = e => { const rest = el('i', 'por-vir', text.slice(n)); rest.setAttribute('aria-hidden', 'true'); e.replaceChildren(text.slice(0, n), rest); };      // o que falta já ocupa o lugar dele: a linha não pula
     const fresh = !wait && !bad, verse = fresh && !!x.verse, last = s.at === s.scene.steps.length - 1;
     p.folheto.hidden = !verse; p.titulo.hidden = verse || !this.#art; p.titulo.textContent = `${this.#k + 1}. ${s.scene.name}`;      // só em pé, no escuro em cima do palco
     p.nome.textContent = !fresh ? s.scene.name : verse ? T.cast.pitoco : x.who ? T.cast[x.who] : '';
@@ -158,7 +158,7 @@ export class Historia {
     const T = this.#T, row = el('ol', 'cenas'), step = this.step;
     for (const [k, s] of T.scenes.entries()) {
       const li = el('li'), can = open(step, k), b = button('', '', () => this.play(k)), state = can ? seen(step, k) ? T.again : T.watch : step >= 2 * k - 1 ? T.locked : T.first;
-      b.disabled = !can; b.dataset.cena = s.id; b.style.setProperty('--foto', `url(assets/causo/${s.place}.webp)`);
+      b.disabled = !can; b.dataset.cena = s.id; b.style.setProperty('--foto', `url(${new URL(`assets/causo/${s.place}.webp`, document.baseURI)})`);
       if (can && !seen(step, k)) b.className = 'nova';
       b.append(el('strong', '', `${k + 1}. ${s.name}`), el('span', '', state));
       li.append(b); row.append(li);

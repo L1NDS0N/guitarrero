@@ -214,7 +214,7 @@ final class Stands {
         JSONArray own = g.chart.all.get(q.optString("part", "guitarra"));
         if (own == null && g.song.root == null) throw new JSONException("sem notas do instrumento");
         Rules.Note[] notes = g.song.root == null ? Library.Chart.notes(own, diff, lanes) : g.chart.notes(diff, lanes);
-        Thumbs.dress(notes, lanes, diff, k, g.chart.beats, g.chart.bar, g.chart.moves);
+        Thumbs.dress(notes, lanes, diff, k, g.chart.beats, g.chart.bar, g.chart.moves, g.chart.climax);
         return notes;
     }
     /** A partida da pessoa i; refeita do começo se a tela dela muda as notas. */

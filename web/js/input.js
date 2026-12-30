@@ -1,5 +1,5 @@
 // Teclado, controle (Gamepad API, layout padrão) e toque viram máscaras de pistas.
-import { sideOf, swipe, Curl, HOLD } from './thumbs.js';
+import { sideOf, spin, swipe, Curl, HOLD } from './thumbs.js';
 export const KEYS = { 2: ['KeyF', 'KeyJ'], 3: ['KeyD', 'KeyF', 'KeyJ'], 4: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'], 5: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK'],
   6: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL'] };
 // L2 6, L1 4, R1 5, R2 7, X 0, Quadrado 2: a mesma ordem do PS1
@@ -41,7 +41,7 @@ export class Input {
     this.from.set(id, [[x, y, performance.now()]]);
     this.touch.set(id, lane);
     this.last[s] = id;                                       // só o último dedo de cada lado arrasta
-    this.swipes &= ~(15 << s * 4 | 3 << 8 + s * 2);
+    this.swipes &= ~(15 << s * 4 | spin(s, 15));
     this.curls.set(id, new Curl(x, y)); this.curl[s] = 0;
     this.edge |= 1 << lane;
   }
@@ -58,7 +58,7 @@ export class Input {
     while (path[1][2] < t - HOLD) path.shift();              // descansar o dedo e escorregar devagar não é arrastar
     const bits = this.last[s] === id ? swipe(s, x - path[0][0], y - path[0][1], brink) : 0;
     if (bits) { this.swipes |= bits; path.splice(0, path.length - 1); }
-    if (this.last[s] === id) { const c = this.curls.get(id); this.curl[s] = c.add(x, y); this.swipes |= c.did << 8 + s * 2; }
+    if (this.last[s] === id) { const c = this.curls.get(id); this.curl[s] = c.add(x, y); this.swipes |= spin(s, c.did); }
   }
 
   /** Vibra os controles ligados; sem controle, o celular. ms 0 para. */

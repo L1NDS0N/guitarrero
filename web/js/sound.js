@@ -13,7 +13,7 @@ export async function wake() {
     duck.channelCountMode = 'explicit';                     // música mono sai igual dos dois lados: sem isto, os lados do fogo azul (E - D) pendiam para a esquerda
     under = ctx.createGain();     // a música, para baixar quando alguém fala
     duck.connect(under).connect(ctx.destination);
-    for (const n of ['miss', 'miss2', 'go', 'ambience', 'starpower', 'gameover', 'snap', 'wrong', 'fim', 'cem', 'fogueira', 'coruja', 'angola'])
+    for (const n of ['miss', 'miss2', 'go', 'ambience', 'starpower', 'gameover', 'snap', 'wrong', 'fim', 'cem', 'uivo', 'alavanca', 'volta', 'fogueira', 'coruja', 'angola'])
       fetch(`assets/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { fx[n] = b; if (dark && n in NIGHT) ambience(true); }).catch(() => {});
   }
   if (ctx.state !== 'running') await ctx.resume();
@@ -72,6 +72,17 @@ export function miss() {
 }
 /** Corda arrebentando, junto do desenho (strings.js). */
 export function snap() { err('snap', 1, 0.7); }
+
+// Luas do toque (moons.js; sons de tools/moon_sfx.py). O lobo uiva quando o fogo pega: longe no laranja, perto no verde e, no roxo, dois, um mais grosso.
+const HOWL = [[], [[1.12, 0.22]], [[1, 0.42]], [], [[0.8, 0.5], [1.06, 0.3]]];
+export function howl(fire) { for (const [r, v] of HOWL[fire]) err('uivo', r, v); }
+// A alavanca da guitarra: 1, o tom desce com a lua na mão; 2, volta quando o giro termina; 3, a lua escapou, e ela se cala. semis: do mi até o acorde da hora.
+let bar = null;
+export function whammy(way, semis = 0) {
+  if (bar) { bar.g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); bar.s.stop(ctx.currentTime + 0.2); bar = null; }
+  const e = way < 3 && err(way === 1 ? 'alavanca' : 'volta', 2 ** (semis / 12), 0.3);
+  if (way === 1 && e) { bar = e; const end = e.s.onended; e.s.onended = () => { end(); if (bar === e) bar = null; }; }
+}
 function hush() { for (const e of errs) { e.g.gain.setTargetAtTime(0, ctx.currentTime, 0.015); e.s.stop(ctx.currentTime + 0.1); } errs = []; cries = []; lastMiss = 0; }
 export const unduck = () => drop(false);
 

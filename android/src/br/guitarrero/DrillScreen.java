@@ -78,7 +78,7 @@ final class DrillScreen {
         if (shown != d.play) { shown = d.play; b.reset(); b.moons = new Moons(shown.notes, d.chart.beats, d.chart.bar, Drill.LANES, null); b.moons.on = b.moons.touch; }
         g.rules = d.play;
         if (b.moons.touch) b.moons.curl(d.stage == Drill.SEE ? d.curl[0] : left, d.stage == Drill.SEE ? d.curl[1] : right);
-        b.moons.step(d.now);
+        b.moons.step(d.now, d.play.spOn);
         b.draw(d.play, d.chart, d.now, 1);
         boolean pad = g.padInUse();
         if (star()) b.hud(d.play, d.now, 60000, t, !pad, 1, 1, true, g.calm());
@@ -111,8 +111,8 @@ final class DrillScreen {
     private void thumb(Drill.Pose p, int side, float al) {
         if (p == null || p.off >= 1) return;
         float[] b = g.board.pads[p.l], e = g.board.pads[p.to];
-        float k = (float) p.k, out = side == 1 ? 1 : -1, z = p.down ? 1.25f : 1.34f, r = Math.min(b[2], 44) * 0.8f * (float) Math.min(1, p.turn / 0.6), way = side == 1 ? -1 : 1;
-        double q = way * p.turn - Math.PI / 2, turn = Math.toRadians(side == 1 ? -36 : 36);
+        float k = (float) p.k, out = side == 1 ? 1 : -1, z = p.down ? 1.25f : 1.34f, r = Math.min(b[2], 44) * 0.8f * (float) Math.min(1, p.turn / 0.6);
+        double q = p.arc > 0 ? (Moons.start(p.arc) - 1) * Math.PI / 2 + Moons.way(p.arc) * p.turn : 0, turn = Math.toRadians(side == 1 ? -36 : 36);
         float x = b[0] + (e[0] - b[0]) * k + (float) (Thumbs.dx(p.dir, side) * p.drag * 58 + Math.cos(q) * r) + out * (float) p.off * 34;
         float y = b[1] + (e[1] - b[1]) * k + (float) (Thumbs.dy(p.dir) * p.drag * 58 + Math.sin(q) * r) + (p.down ? 4 : 12) + (float) p.off * 40;
         a.turn("THUMB", (float) (x - Math.sin(turn) * 34 * z), (float) (y + Math.cos(turn) * 34 * z), 110 * z, 56 * z, (float) Math.toDegrees(turn) - 90, 0, (int) (255 * al * (1 - p.off)));

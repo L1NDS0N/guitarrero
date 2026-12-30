@@ -109,7 +109,7 @@ final class CleanScreen {
         boolean up = g.upright();                           // em pé, uma folha embaixo da outra
         float ox = Math.max(12, (vw - 720) / 2), full = vw - ox * 2, lw = up ? full : full * 0.54f, rx = up ? ox : ox + lw + 10, rw = up ? full : full - lw - 10, top = up ? -150 : 0, y0 = top + 54, h = 298, y1 = up ? y0 + h + 10 : y0, x = ox + 14, w = lw - 28, half = (w - 6) / 2;
         a.text("Espaço e limpeza", ox + 6, top + 28, 28, Art.CREAM, -1, true, true);
-        g.button("Voltar", ox + full - 110, top + 11, 110, 34, false, false, this::back);
+        g.close(ox + full, top + 6, true, this::back);
         a.paper(ox, y0, lw, h);
         int pages = Math.max(1, (songs.size() + ROWS - 1) / ROWS), got = 0;
         page = Math.min(page, pages - 1);

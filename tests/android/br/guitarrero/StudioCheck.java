@@ -251,7 +251,7 @@ final class StudioCheck {
         must(w.g.lib.songs.get(w.g.lib.songs.size() - 1).notes[3] == x.notes[3], "lista de músicas com a conta nova");
 
         // Recorde: o mapa novo começa do zero; depois de tocar, é dele
-        w.tap(400, 30 + 262); w.step(16);                   // Fechar
+        w.tap(603, 30 + 27); w.step(16);                    // o X
         w.g.auto = true;
         w.tap(700, 268);                                    // Tocar
         w.until(() -> w.g.screen == Game.Screen.PLAY, 16, "tocar a refeita");

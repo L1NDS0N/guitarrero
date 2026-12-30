@@ -74,12 +74,12 @@ final class DiscCheck {
 
         // espaço: avisa antes, e o botão não aparece
         to.free = 1000000;
-        p.tap(180, 10 + 308); p.tap(533, 28);
+        p.tap(673, 10 + 27); p.tap(533, 28);
         p.shot("disco-sem-espaco");
         p.tap(550, 10 + 308);
         must(!p.g.disc.busy() && to.dir.list().length == 0, "montou sem espaço");
         to.free = 1L << 40;
-        p.tap(180, 10 + 308); p.tap(533, 28);
+        p.tap(673, 10 + 27); p.tap(533, 28);
 
         // encheu no meio, som que não abre, e parar no meio
         to.full = true; make(p); to.full = false;

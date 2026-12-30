@@ -35,7 +35,7 @@ final class Redo {
 
     void draw() {
         final Studio.Item s = of;
-        float w = 440, x = g.width() / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 300, s.title);
+        float w = 440, x = g.width() / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 300, s.title, w - 130);
         final Queue.Step run = g.queue.of(s.id);
         final List<String> need = s.lacks();
         if (run != null) {
@@ -43,7 +43,7 @@ final class Redo {
             g.a.rect(x, y + 98, in, 18, Art.INK); g.a.rect(x + 2, y + 100, in - 4, 14, 0xfff3deab); g.a.rect(x + 2, y + 100, (in - 4) * run.done, 14, Art.RED);
             text("Pode pedir outras músicas, tocar ou sair do jogo: a fila continua. Até acabar, a música toca como antes.", x, y + 142, in, 14, Art.INK);
             g.button("Ver a fila", x, y + 242, half, 40, false, false, () -> { of = null; g.queue.show(); });
-            g.button("Fechar", x + half + 8, y + 242, half, 40, true, true, () -> of = null);
+            g.close(x + in + 4, y + 6, () -> of = null);
         } else if (ask) {
             float at = text("Você editou estas notas. Quer trocar pelas novas ou ficar com as suas?", x, y + 72, in, 16, Art.RED) + 8;
             text("Se trocar, as suas ficam guardadas para voltar, com os recordes delas." + (need.size() > 1 ? " Ficando com as suas, o jogo faz só o resto: " + gains(need.subList(1, need.size())) + "." : ""), x, at, in, 15, Art.INK);
@@ -57,7 +57,7 @@ final class Redo {
             else if (!s.empty()) text(need.isEmpty() ? "Está em dia." : s.mine() && need.size() == 1 ? "Há notas novas para esta música, e você editou as de agora." : "Atualizar traz " + gains(need) + ". Seus recordes não se apagam.", x, at + 6, in, 14, Art.INK);
             if (!need.isEmpty()) g.button(s.empty() ? "Criar as notas" : "Atualizar música", x, y + 142, in, 40, true, true, () -> { if (s.mine()) { ask = true; said = ""; } else start(s, false); });
             if (!s.back.isEmpty()) g.button("Voltar às notas de antes", x, y + 190, in, 40, false, false, () -> back(s));
-            g.button("Fechar", x + in / 2 - 70, y + 242, 140, 40, false, false, () -> of = null);
+            g.close(x + in + 4, y + 6, () -> of = null);
         }
     }
     float text(String t, float x, float y, float w, float size, int color) {       // quebra em quantas linhas precisar; devolve onde acaba

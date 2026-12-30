@@ -228,7 +228,7 @@ final class CupScreen {
             a.text(b.toString(), x + 13, at, size, Art.INK, -1, false, false);
             at += up ? 25 : 19;
         }
-        g.button("Voltar", vw / 2 - 60, y + H - 46, 120, 34, true, true, this::back);
+        g.close(vw / 2 + W / 2f - 14, y + 6, this::back);
     }
 
     /* entre amigos */
@@ -384,6 +384,6 @@ final class CupScreen {
             name(p, x + 34, ry, 15, 230, Art.INK);
             a.text(p.optInt("points") == 1 ? "1 ponto" : num(p.optLong("points")) + " pontos", x + 380, ry, 15, Art.INK, 1, false, false);
         }
-        g.button("Voltar", vw / 2 - 60, y + 294, 120, 34, false, false, this::back);
+        g.close(vw / 2 + 215 - 14, y + 6, this::back);
     }
 }

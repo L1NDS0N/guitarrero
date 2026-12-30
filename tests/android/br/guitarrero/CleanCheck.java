@@ -134,7 +134,7 @@ final class CleanCheck {
 
         // Por Opções, no menu; na pausa o botão não aparece
         p.g.key(Game.Key.BACK); p.step(16); Check.openOptions(p);
-        Check.option(p, "space"); p.step(16); must(p.g.screen == Game.Screen.SPACE, "abrir por Opções"); press(p, 700, 28); must(p.g.screen == Game.Screen.OPTIONS, "volta a Opções");
+        Check.option(p, "space"); p.step(16); must(p.g.screen == Game.Screen.SPACE, "abrir por Opções"); press(p, 739, 27); must(p.g.screen == Game.Screen.OPTIONS, "volta a Opções");
         p.g.go(Game.Screen.MENU); p.g.open("coco-do-lobisomem", 1, 5, 1); p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar");
         p.g.pause(); p.step(16); press(p, 300, 37 + 14 + 162 + 16); must(p.g.screen == Game.Screen.OPTIONS, "opções na pausa, ficou em " + p.g.screen);
         for (String k : new String[] {"space", "cloud", "tuner", "hand", "rever"}) must(p.g.panel.find(800, k) == null, k + " durante uma partida");

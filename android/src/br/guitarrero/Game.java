@@ -1328,6 +1328,13 @@ final class Game implements Rules.Events {
         }
         return near;
     }
+    /** Fechar uma janela: o X do alto à direita. right: a beirada; y: o alto do botão. */
+    void close(float right, float y, Runnable go) { close(right, y, false, go); }
+    void close(float right, float y, boolean dark, Runnable go) {
+        float s = Buttons.LEAST, x = right - s;
+        boolean down = held(x, y, s, s), f = zone(x, y, s, s, go);
+        Buttons.close(a, x + s / 2, y + s / 2, 19, down, f ? dark ? Buttons.EMBER : Buttons.BLUE : 0);
+    }
     /** Só o toque, sem desenho. */
     boolean zone(float x, float y, float w, float h, Runnable go) { Button b = new Button(); b.x = x; b.y = y; b.w = w; b.h = h; b.go = go; buttons.add(b); return lit(buttons.size() - 1); }
     /** Lugar que recebe o foco, sem desenho de botão. */
@@ -2653,7 +2660,7 @@ final class Game implements Rules.Events {
         boolean up = tall();
         float full = Math.min(vw - 24, 720), ox = (vw - full) / 2, top = up ? -150 : 0, y0 = top + 54, h = 298, lw = up ? full : full * 0.52f, x = ox + 14, w = lw - 28, rx = up ? ox : ox + lw + 10, rw = up ? full : full - lw - 10, y1 = up ? y0 + h + 10 : y0, px = rx + 16, pw = rw - 32, half = (pw - 6) / 2;
         a.text(choose == null ? "Bloco" : choose.isEmpty() ? "Mais uma música" : "Tenho a minha gravação", ox + 6, top + 28, 28, Art.CREAM, -1, true, true);
-        button("Voltar", ox + full - 110, top + 11, 110, 34, false, false, this::back);
+        close(ox + full, top + 6, true, this::back);
         if (block.asking != null) { drawAsking(); return; }
         if (choose != null) {
             a.paper(ox, y0, full, h);

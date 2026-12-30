@@ -223,6 +223,7 @@ node tests/sing_test.mjs "$T/canto.json"
 node tests/folk_test.mjs "$T/quintal.json"
 node tests/duo_test.mjs "$T/duo.json"
 node tests/home_test.mjs "$T/home.json"
+node tests/previa_test.mjs "$T/previa.json"
 node tests/tape_test.mjs "$T/plateia.json"
 node tests/options_test.mjs
 node tests/buttons_test.mjs
@@ -255,6 +256,6 @@ node tests/motor_test.mjs
 tools/build_nativo.sh aqui "$T"
 # Muitos casos correm no relógio de verdade: todos de uma vez, a máquina engasga e eles estouram o tempo sem defeito nenhum
 bad=0; pids=(); most=$(($(nproc) * 2))
-for k in ${CASO:-treino campanha licoes ritmo torneios jogadores opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa pedais gestos limpeza meio editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer gerador semouvir largada entrada apresenta controle mao olhar letras regras telas passos minhas pinos empe 2 3 4 5 6 oficina historia cenas botoes}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Djava.library.path="$T" -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-treino campanha licoes ritmo torneios jogadores opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa pedais gestos limpeza meio editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer gerador semouvir largada entrada apresenta controle mao olhar letras regras telas passos previa minhas pinos empe 2 3 4 5 6 oficina historia cenas botoes}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Djava.library.path="$T" -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

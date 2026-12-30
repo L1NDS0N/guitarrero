@@ -74,7 +74,7 @@ final class Steps {
     void start(int step) { origin = false; tuning = tabs = false; roll = -1; go(step); }
     /** Escolhida a dificuldade, só falta tocar. */
     void ready() { want = "tocar"; }
-    void go(int step) { if (step == COVERS) origin = false; finding = false; at = step != COVERS && g.song == null ? COVERS : step; slide = 0; guest = false; want = at == SHEET ? "tocar" : at == COVERS ? "meio" : "escolhido"; g.focus = -1; }
+    void go(int step) { if (step == COVERS) origin = false; finding = false; leaf(false); at = step != COVERS && g.song == null ? COVERS : step; slide = 0; guest = false; want = at == SHEET ? "tocar" : at == COVERS ? "meio" : "escolhido"; g.focus = -1; }
     /** Um passo para trás; falso no primeiro, que volta ao Início. */
     boolean back() {
         if (tuning || tabs) { tuning = tabs = false; want = at == COVERS ? "grupo" : "tocar"; g.focus = -1; return true; }
@@ -144,6 +144,7 @@ final class Steps {
     void drag(float dx, float dy) {
         if (tuning || tabs || g.parts.open()) return;
         if (finding) { slide = Math.max(0, Math.min(slide - dy, Math.max(0, tallest - room))); return; }
+        if (at == SHEET) { if (inLeaf) { follow = false; scroll(leafAt - dy); } return; }
         if (at == COVERS && inBar) { along = Math.max(0, Math.min(along - dx, Math.max(0, wide - cw))); return; }
         if (at == COVERS) {
             long t = g.clock();
@@ -158,14 +159,23 @@ final class Steps {
         } else slide = Math.max(0, Math.min(slide - (g.upright() ? dy : dx), Math.max(0, tallest - room)));
     }
     /** Onde o dedo encostou: na faixa das letras é ela que anda. */
-    void press(float y) { inBar = at == COVERS && !finding && bar > 0 && y >= barY - 4 && y < barY + 46; }
+    void press(float x, float y) {
+        inLeaf = open && at == SHEET && !tuning && x >= leafX && x < leafX + leafW && y >= leafY && y < leafY + leafH;
+        pulling = !tuning && !tabs && pullW > 0 && x >= pullX - 12 && x < pullX + pullW + 12 && y >= pullY && y < pullY + 42;
+        if (pulling) pull(x);
+        inBar = at == COVERS && !finding && bar > 0 && y >= barY - 4 && y < barY + 46;
+    }
     private boolean inBar;
+    /** O aparelho tomou o gesto: ninguém segura mais a barra da prévia nem a fileira. */
+    void let() { pulling = holding = false; }
     /** Soltou: a fileira segue um pouco, no embalo, e para numa capa. */
-    void drop() {
-        if (!holding) return;
+    boolean drop() {
+        if (pulling) { pulling = false; g.previa.seek(pulled); return true; }
+        if (!holding) return false;
         holding = false;
         List<Library.Song> l = g.shown();
         if (g.clock() - rolledAt < 80) choose(l, nearest(l.size(), big(l), roll + speed * 220));
+        return false;
     }
     private int nearest(int n, boolean big, float x) {
         int best = 0;
@@ -177,6 +187,8 @@ final class Steps {
     void move(int dx, int dy) {
         int n = g.buttons.size(), f = g.focus;
         if (finding) { hunt(dx, dy); return; }
+        if (dx != 0 && f >= 0 && f < n && BAR.equals(g.buttons.get(f).text)) { g.previa.seek(g.previa.pos() + dx * 5000); return; }
+        if (dy != 0 && f >= 0 && f < n && LEAF.equals(g.buttons.get(f).text)) { float was = leafAt; follow = false; scroll(leafAt + dy * 40); if (leafAt != was) return; }       // rola até a ponta, e daí sai
         if (f < 0 || f >= n) { want = tuning || tabs ? "janela" : at == COVERS ? "meio" : at == SHEET ? "tocar" : "escolhido"; return; }
         if (at == COVERS && !tuning && !tabs) {
             if (f == 0 && dx != 0) { List<Library.Song> l = g.shown(); choose(l, Math.max(0, Math.min(l.size(), (guest ? l.size() : l.indexOf(g.song)) + dx))); return; }
@@ -209,7 +221,7 @@ final class Steps {
         x0 = (vw - w) / 2; top = tall ? -lift : 0; end = tall ? 360 + lift : 360;
         cx = tall ? x0 : x0 + RAIL + GAP; cw = tall ? w : w - RAIL - GAP * 2;
         a.rect(0, -lift, vw, 360 + 2 * lift, SHADE);
-        sides = Integer.MAX_VALUE;
+        sides = Integer.MAX_VALUE; pullW = 0;
         mid0 = tall ? top + 60 : 54; mid1 = tall ? end - 106 : 298;
         if (finding) {
             hits(tall);
@@ -464,32 +476,169 @@ final class Steps {
         for (int i = 0; i < Math.min(max, t.size()); i++, y += size * 1.12f) a.text(a.fit(i == max - 1 && t.size() > max ? t.get(i) + "..." : t.get(i), size, w), x, y, size, ink, -1, false, false);
         return y;
     }
+    /* O tocador da prévia (Preview). A música seguinte é a da fileira; na ponta, dá a volta */
+    static final String BAR = "barra";
+    private boolean pulling;                                 // o dedo na barra, e até onde a levou
+    private int pulled;
+    private float pullX, pullY, pullW;                       // onde ela está
+    /** O dedo andou; verdadeiro se é na barra. */
+    boolean pull(float x) { if (pulling) pulled = Math.round(Math.max(0, Math.min(1, (x - pullX) / pullW)) * g.previa.length); return pulling; }
+    /** Há uma música escolhida, e não o convite nem a busca. */
+    boolean chosen() { return g.song != null && !finding && (at != COVERS || !guest && g.shown().contains(g.song)); }
+    private void next(int d) {
+        List<Library.Song> l = new ArrayList<>();
+        for (Library.Song s : g.shown()) if (!g.far(s)) l.add(s);       // a que ainda se baixa não tem prévia
+        if (l.isEmpty()) return;
+        int i = l.indexOf(g.song);
+        g.song = l.get(i < 0 ? 0 : (i + d + l.size()) % l.size()); roll = -1; g.hearing();
+    }
+    /** Os botões, a barra com o tempo (ao lado ou, estreito, embaixo), e o acorde com até dois versos. Devolve onde acaba. */
+    private void player(float x, float y, float w, int lines) {
+        final Preview p = g.previa;
+        if (g.far(g.song)) return;
+        boolean slim = w < 220;
+        float r = 20, step = slim ? w / 3 : 46, bx = slim ? x : x + 3 * step + 12, by = slim ? y + 42 : y, bw = slim ? w : w - 3 * step - 20;
+        String[] n = {"Anterior", p.live() ? "Pausar" : "Ouvir", "Próxima"};
+        Runnable[] go = {() -> next(-1), p::toggle, () -> next(1)};
+        for (int i = 0; i < 3; i++) {
+            float cx = x + i * step + step / 2 - (slim ? 0 : 1);
+            boolean down = g.held(cx - 21, y, 42, 42), f = g.zone(cx - 21, y, 42, 42, go[i]);
+            g.buttons.get(g.buttons.size() - 1).text = n[i];
+            Buttons.play(a, cx, y + 21, r, i == 1 ? p.live() ? 2 : 0 : i - 1, down, f ? Buttons.BLUE : 0);
+        }
+        boolean f = g.zone(bx, by, bw, 42, () -> { });
+        g.buttons.get(g.buttons.size() - 1).text = BAR;
+        pullX = bx + 7; pullY = by; pullW = bw - 14;
+        int now = pulling ? pulled : p.pos();
+        float at = pullW * now / Math.max(1, p.length), ly = by + 13;
+        if (f) a.round(bx - 3, by, bw + 6, 42, 7, Buttons.BLUE);
+        if (f) a.round(bx - 1, by + 2, bw + 2, 38, 6, 0xffefd9ae);
+        a.round(bx, ly - 3, bw, 6, 3, 0x552a1510); a.round(bx, ly - 3, at + 7, 6, 3, Buttons.SEAL);
+        a.circle(pullX + at, ly, 7.5f, Art.INK); a.circle(pullX + at, ly, 5.7f, Buttons.SEAL);
+        a.text(p.state == Preview.BAD ? "Não abriu" : Preview.clock(now), bx, by + 31, 13, Art.INK, -1, false, false); a.text(Preview.clock(p.length), bx + bw, by + 31, 13, Art.INK, 1, false, false);
+        Game.Sample h = g.sample();
+        if (h == null || lines == 0) return;
+        double t = now + h.lead;
+        int c = h.chords.at(t);
+        String chord = c < 0 ? "" : h.chords.name[c];
+        String[] v = Preview.verses(h.lyrics, t);
+        float ty = by + 46, tx = x;
+        if (!chord.isEmpty()) {
+            float cw = Math.max(40, a.width(chord, 16) + 18), ch = lines == 1 ? 20 : 26;
+            a.round(x, ty + (lines * 17 - ch) / 2, cw, ch, ch / 2, Art.INK); a.text(chord, x + cw / 2, ty + lines * 8.5f, 16, 0xff000000 | Chords.color(chord), 0, false, false);
+            tx += cw + (slim ? 5 : 9);
+        }
+        float size = slim ? 12.5f : 14.5f;
+        for (int i = 0; i < lines; i++) { boolean on = i == 0 && Preview.singing(h.lyrics, t); a.text(a.fit(v[i], size, x + w - tx), tx, ty + 8.5f + i * 17, size, on ? Art.RED : 0xc02a1510, -1, false, false); }
+    }
+    /* A folha por cima da capa: a letra e a cifra inteiras. Começa fechada; aberta, segue a música até a pessoa rolar. Não depende de a prévia ter tocado */
+    static final String LEAF = "folha";
+    boolean open;
+    private boolean follow, inLeaf;
+    private Library.Song of;                                 // de quem é o que está na folha
+    private int asked;                                       // a vez: a leitura que chega atrasada se joga fora
+    private volatile List<Preview.Row> rows;
+    private volatile String told = "";                       // o recado: buscando, sem letra ou falha
+    private final List<Bit> bits = new ArrayList<>();        // o que se desenha, já nos lugares
+    private List<Preview.Row> laid;
+    private float[] rowY = {0};                              // onde começa cada linha, e o fim da última
+    float leafAt; private float leafX, leafY, leafW, leafH, laidW;
+    private static final class Bit { final int row; final float x, y; final String chord, word; Bit(int row, float x, float y, String chord, String word) { this.row = row; this.x = x; this.y = y; this.chord = chord; this.word = word; } }
+    void leaf(boolean on) { open = on; of = null; inLeaf = false; }       // aberta de novo, lê de novo: a pessoa pode ter mexido na letra
+    private void scroll(float to) { leafAt = Math.max(0, Math.min(to, Math.max(0, rowY[rowY.length - 1] + 12 - leafH))); }
+    private void fill(final Library.Song s) {
+        of = s; rows = null; told = "Buscando a letra..."; follow = true; leafAt = 0;
+        final int n = ++asked;
+        Thread t = new Thread(() -> {
+            List<Preview.Row> r = null;
+            String say;
+            try {
+                Game.Sample h = g.words(s);
+                r = Preview.sheet(h.lyrics, h.chords);
+                say = r.isEmpty() ? "Esta música não tem letra nem cifra." : h.lyrics.isEmpty() ? "Sem letra: só a cifra." : "";
+            } catch (Exception e) { say = "Não deu para abrir a letra. Feche e abra a aba para tentar de novo."; g.host.log("LETRA não abriu: " + e); }
+            synchronized (this) { if (n == asked) { told = say; rows = r; } }
+        }, "folha");
+        t.setDaemon(true); t.start();
+    }
+    /** Põe cada palavra no lugar, com o acorde em cima dela. */
+    private void lay(List<Preview.Row> r, float w, float from) {
+        laid = r; laidW = w; bits.clear();
+        rowY = new float[r.size() + 1];
+        float y = from;
+        for (int i = 0; i < r.size(); i++) {
+            Preview.Row q = r.get(i);
+            float x = 0, up = q.has(0) ? 16 : 0, down = q.has(1) ? 18 : 0;
+            rowY[i] = y;
+            for (String[] p : q.parts) {
+                float pw = Math.max(p[0].isEmpty() ? 0 : a.width(p[0], 13.5f) + (p[1].isEmpty() ? 8 : 3), p[1].isEmpty() ? 0 : a.width(p[1], 15) + 4);
+                if (x > 0 && x + pw - 4 > w) { x = 0; y += up + down; }
+                bits.add(new Bit(i, x, y, p[0], p[1]));
+                x += pw;
+            }
+            y += up + down + 7;
+        }
+        rowY[r.size()] = y;
+    }
+    private void leaf(float x, float y, float w, float h) {
+        leafX = x; leafY = y; leafW = w; leafH = h;
+        if (of != g.song) fill(g.song);
+        final List<Preview.Row> r;
+        final String say;
+        synchronized (this) { r = rows; say = told; }
+        boolean f = g.zone(x, y, w, h, () -> { });
+        g.buttons.get(g.buttons.size() - 1).text = LEAF;
+        a.round(x, y, w, h, 8, f ? Buttons.EMBER : 0xff6b4028); a.round(x + 2, y + 2, w - 4, h - 4, 6.5f, 0xff0d0a16);
+        float in = w - 24, ty = 10;
+        a.c.save(); a.c.clipRect(x + 2, y + 2, x + w - 2, y + h - 2);
+        List<String> note = say.isEmpty() ? new ArrayList<>() : Intro.lines(a, say, 15, in);
+        if (r != null && (laid != r || laidW != in)) lay(r, in, 10 + note.size() * 18 + (note.isEmpty() ? 0 : 6));
+        if (r == null) rowY = new float[] {0};
+        int now = -1;
+        double t = (pulling ? pulled : g.previa.pos()) + g.song.lead;
+        if (r != null) while (now + 1 < r.size() && r.get(now + 1).ms <= t) now++;
+        if (follow && now >= 0) { float to = (rowY[now] + rowY[now + 1] - 7 - h) / 2, was = leafAt; scroll(to); leafAt = g.calm() || Math.abs(leafAt - was) < 1 ? leafAt : was + (leafAt - was) * .18f; }
+        scroll(leafAt);
+        for (String s : note) { a.text(s, x + 12, y + ty + 8 - leafAt, 15, Art.CREAM, -1, false, false); ty += 18; }
+        if (r != null) for (Bit b : bits) {
+            float by = y + b.y - leafAt;
+            if (by > y + h || by + 36 < y) continue;
+            boolean two = r.get(b.row).has(0);
+            if (!b.chord.isEmpty()) a.text(b.chord, x + 12 + b.x, by + 8, 13.5f, 0xff000000 | Chords.color(b.chord), -1, false, false);
+            if (!b.word.isEmpty()) a.text(b.word, x + 12 + b.x, by + (two ? 16 : 0) + 9, 15, b.row == now ? 0xffffd27a : 0xe0ffecc8, -1, false, false);
+        }
+        a.c.restore();
+        float all = rowY[rowY.length - 1] + 12;
+        if (all > h) { float bh = Math.max(24, (h - 12) * h / all); a.round(x + w - 8, y + 6 + (h - 12 - bh) * leafAt / (all - h), 3.5f, bh, 1.7f, 0x99ffecc8); }
+    }
     private void sheet(boolean tall) {
         final Library.Song s = g.song;
-        final boolean own = g.lib.mine(s);                   // a da pessoa ganha Arrumar, e com ele uma segunda fila de botões
-        float pic = tall ? Math.max(120, Math.min(210, mid1 - mid0 - (own ? 310 : 260))) : 210, px = tall ? x0 + 170 - pic / 2 : cx, py = tall ? mid0 + 14 : 44, x = tall ? x0 : cx + 226, y = tall ? py + pic + 18 : 10, w = tall ? 340 : cw - 226, h = tall ? own ? 276 : 226 : 284;
+        final boolean own = g.lib.mine(s);                   // a da pessoa tem Arrumar no lugar de Trocar, que ali é o Voltar: os cinco não cabem numa fila
+        float pic = tall ? Math.max(70, Math.min(210, mid1 - mid0 - 360)) : 210, px = tall ? x0 + 170 - pic / 2 : cx, py = tall ? mid0 + 14 : 20, x = tall ? x0 : cx + 226, y = tall ? py + pic + 60 : 10, w = tall ? 340 : cw - 226, h = 284;
         a.glow(px + pic / 2, py + pic / 2, pic * .85f, pic * .85f, 0xff8c32, .5f);
-        picture(s, px, py, pic);
+        if (open) leaf(tall ? x0 : cx - 4, py - (tall ? 6 : 10), tall ? 340 : 222, pic + (tall ? 10 : 18)); else picture(s, px, py, pic);
+        g.group(new String[] {"Capa", "Letra e cifra"}, open ? 1 : 0, tall ? x0 + 60 : cx, py + pic + (tall ? 10 : 18), tall ? 220 : 210, 42, k -> { if (open != (k == 1)) leaf(k == 1); });
         a.frame(x, y, w, h);
         float in = w - 44, ty = text(s.title, 23, x + 22, y + 36, in, Art.INK, 2) + 1;
-        int most = own && ty > y + 70 ? 1 : 2;
-        ty = text(s.artist, 15, x + 22, ty, in, Art.INK, 1) + 4;
-        ty += stars(g.stars(s), x + 22, ty, 17) + 4;
-        ty = text(g.sum(), 15.5f, x + 22, ty, in, Art.INK, most) + 4;
-        text(g.how(s), 15.5f, x + 22, ty, in, Art.INK, most);
-        String[] n = {"Trocar", "Ajustes", "Recordes", own ? "Arrumar" : "Avançar"};
-        Runnable[] go = {() -> go(COVERS), this::tune, g::openRank, own ? () -> g.tidy(s.id) : () -> go(PART)};
+        String by = a.fit(s.artist, 15, in - 106);
+        a.text(by, x + 22, ty, 15, Art.INK, -1, false, false); stars(g.stars(s), x + 22 + (by.isEmpty() ? 0 : a.width(by, 15) + 14), ty, 17);
+        ty = text(g.sum(), 15.5f, x + 22, ty + 22, in, Art.INK, 2) + 1;
+        ty = text(g.how(s), 15.5f, x + 22, ty, in, Art.INK, 1);
+        float room = y + h - 66 - ty;                        // com o nome em duas linhas e aviso de atualizar, sobra para um verso, ou nenhum
+        player(x + 20, ty - 4, in + 4, room >= 78 ? 2 : room >= 60 ? 1 : 0);
+        String[] n = {own ? "Arrumar" : "Trocar", "Ajustes", "Recordes", "Avançar"};
+        Runnable[] go = {own ? () -> g.tidy(s.id) : () -> go(COVERS), this::tune, g::openRank, () -> go(PART)};
         float gap = 7, bw = (in + 8 - gap * 3) / 4;
-        for (int i = 0; i < 4; i++) g.button(n[i], x + 18 + i * (bw + gap), y + h - (own ? 110 : 62), bw, 42, false, false, go[i]);
-        if (own) g.button("Avançar", x + 18, y + h - 62, in + 8, 42, false, false, () -> go(PART));
+        for (int i = 0; i < 4; i++) g.button(n[i], x + 18 + i * (bw + gap), y + h - 62, bw, 42, false, false, go[i]);
     }
     private void tune() { tuning = true; want = "janela"; }
 
     private void cards(boolean tall) {
         Library.Song s = g.song;
         final List<Card> l = at == PART ? g.partCards() : g.hardCards(HARD);
-        float px = cx, py = tall ? mid0 + 6 : 8, pw = tall ? 340 : 186, ph = tall ? 160 : 286;
-        // a ficha da música, para não se perder de vista
+        boolean roomy = mid1 - mid0 > 480;                   // em pé, com lugar para os versos
+        float px = cx, py = tall ? mid0 + 6 : 8, pw = tall ? 340 : 186, ph = tall ? roomy ? 234 : 198 : 286;
+        // a ficha da música, para não se perder de vista, com o tocador
         float ax = tall ? x0 : cx + pw + 10, aw = tall ? 340 : cw - pw - 10, headY = tall ? py + ph + 20 : 28;
         // os cartões, primeiro na ordem do controle
         int n = l.size();
@@ -517,12 +666,11 @@ final class Steps {
         a.frame(px, py, pw, ph);
         float in = pw - 100, ty = py + (tall ? 25 : 30);
         picture(s, px + 16, py + (tall ? 18 : 22), 60);
-        ty = text(s.title, 16, px + 84, ty, in, Art.INK, tall ? 1 : 3);
-        ty = text(s.artist, 13, px + 84, ty, in, Art.INK, tall ? 1 : 2) + 2;
+        ty = text(s.title, 16, px + 84, ty, in, Art.INK, tall ? 1 : 2);
+        ty = text(s.artist, 13, px + 84, ty, in, Art.INK, 1) + 2;
         stars(g.stars(s), px + 84, ty, 14);
-        ty = tall ? ty : Math.max(ty + 20, py + 98);
         if (tall) { a.text(a.fit(g.how(s), 13, in), px + 84, ty + 17, 13, Art.INK, -1, false, false); }
-        else { ty = text(g.sum(), 13.5f, px + 16, ty, pw - 32, Art.INK, 3) + 4; text(g.how(s), 13.5f, px + 16, ty, pw - 32, Art.INK, 3); }
+        player(px + 14, py + (tall ? 92 : 94), pw - 28, tall && !roomy ? 0 : 2);
         float bw = (pw - 34) / 2, by = py + ph - (tall ? 56 : 60);
         g.button("Trocar", px + 14, by, bw, 42, false, false, () -> go(COVERS));
         g.button("Ajustes", px + 20 + bw, by, bw, 42, false, false, this::tune);

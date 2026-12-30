@@ -2,7 +2,7 @@
 // O que liga e desliga está em OPTIONS, na main.js; ajuste novo que não estiver num assunto daqui aparece em Tela.
 
 export const SUBJECTS = [                                   // na ordem da tela; assunto sem nada para mostrar some
-  ['jogo', 'Jogo', ['split', 'slide', 'tie', 'moon', 'arrow', 'pins', 'rever']],
+  ['jogo', 'Jogo', ['split', 'slide', 'tie', 'moon', 'arrow', 'pins', 'sample', 'rever']],
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'up']],
   ['som', 'Som', ['theme', 'cry', 'buzz', 'hum', 'wide', 'tuner', 'pedals']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
@@ -11,7 +11,7 @@ export const SUBJECTS = [                                   // na ordem da tela;
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
   ['arrow', 'Notas com seta', 'Algumas notas pedem para arrastar o dedo para onde a seta aponta. Escolha em quais dificuldades.'],
-  ['rever', 'Ver a apresentação de novo', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
+  ['rever', 'Rever a apresentação', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
   ['place', 'Cenário', 'O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões.'],
   ['theme', 'Música do menu', 'A viola e o violão que tocam no menu. Na partida eles se calam.'],
   ['cam', 'Câmera do quintal', 'Automática chega perto nos solos e antes do refrão. Com Menos movimento, fica parada.'],

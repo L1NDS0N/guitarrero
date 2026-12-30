@@ -70,6 +70,14 @@ public final class Check {
         String timbre;
         boolean held; double leaned, bend; public void sway(boolean h, double b) { held = h; bend = b; } public void lean(double b) { leaned = b; }
         boolean wide; public void wide(boolean w) { wide = w; }
+        // a prévia: o que foi pedido, em ordem, e um som que anda com o relógio do teste
+        String peek; boolean peeking, hushed; int peekAt, peekTurn, slow; double peekT, now; final List<String> peeks = new ArrayList<>();
+        public void peekOpen(int turn, String asset, File f) throws IOException { if (slow > 0) try { Thread.sleep(slow); } catch (InterruptedException e) { } synchronized (this) { if (turn < peekTurn) return; peekTurn = turn; peek = asset != null ? asset : f.getName(); peeking = false; } }
+        public synchronized void peekAt(int ms) { peekAt = ms; peekT = now; peeking = true; peeks.add(peek); }
+        public synchronized void peekPause() { peekAt = peekPos(); peeking = false; }
+        public synchronized void peekClose(int turn) { if (turn != 0 && turn != peekTurn) return; peek = null; peeking = false; }
+        public synchronized int peekPos() { return peeking ? peekAt + (int) (now - peekT) : peekAt; }
+        public void hushNight(boolean on) { hushed = on; }
         final List<Integer> gestures = new ArrayList<>(); int turned; public void gesture(int k, double len) { gestures.add(k); } public void turn(double part, boolean won) { if (won) turned++; } public void cut() { gestures.add(0); }
     }
 
@@ -252,6 +260,7 @@ public final class Check {
         void step(int ms) {
             t += ms;
             if (snd.on) snd.pos += ms * snd.rate;
+            snd.now = t;
             draw(img, 0.125f);
         }
         void draw(BufferedImage i, float k) {
@@ -1994,6 +2003,7 @@ public final class Check {
                 case "duo": DuoCheck.run(new File(new File(a[3]).getParentFile(), "duo.json")); DuoCheck.screens(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "passos": StepsCheck.run(); break;
+                case "previa": PreviewCheck.run(new File(new File(a[3]).getParentFile(), "previa.json")); break;
                 case "minhas": ShelfCheck.run(); break;
                 case "telas": HomeCheck.same(new File(new File(a[3]).getParentFile(), "home.json")); screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;

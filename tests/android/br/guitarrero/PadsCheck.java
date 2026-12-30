@@ -269,8 +269,8 @@ final class PadsCheck {
             p.shot("controle-midi-pronto-" + (int) vw);
             p.tap(vw / 2 + 90, 12 + 130 + 38);
             must("".equals(p.prefs.get("midi/t")), "De fábrica");
-            p.tap(vw / 2, 318); p.step(16);
-            must(p.g.screen == Game.Screen.OPTIONS, "Pronto");
+            Check.on(p, "Fechar"); p.step(16);
+            must(p.g.screen == Game.Screen.OPTIONS, "fechar no X");
         }
         Check.Phone p = phone(new HashMap<>(Map.of("semmidi", "1")), 640);          // Android 5
         openScreen(p); p.shot("controle-sem-midi");

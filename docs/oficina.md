@@ -13,7 +13,17 @@ A mesa está em `shared/oficina.json`, e as contas em `web/js/oficina.js` = `Ofi
 - As estrelas novas ficam no recorde mesmo com menos pontos, e por isso rendem uma vez só
 - Numa partida de sala, de torneio ou de bateria, as estrelas não rendem, porque o recorde não é o de sempre; metas e sequência rendem
 
-As peças vão na conta sem senha, em `got` (`e.neon`, `s.boi`); as repetidas ficam em cada aparelho.
+As peças vão na conta sem senha, em `got` (`e.neon`, `s.boi`, `a.boi`); as repetidas ficam em cada aparelho.
+
+## Adesivos nos pedais e amplificadores
+O **adesivo** é a terceira peça, um por bicho (`a.boi`), sorteada como as outras: quem tem o selo de um bicho não ganha com ele o adesivo. O selo não vai para o pedal, nem o adesivo para o botão. O estilo serve aos dois.
+
+- Até três por peça, em qualquer lugar, tamanho e giro. Todos pegam o estilo da caixa onde estão, e os botões de girar, a luz e o pisante ficam sempre por cima
+- Cada adesivo está num lugar por vez: para usar em dois, é preciso ter dois. Descolado, volta para a coleção; colado, não entra na junção de repetidas
+- Todo mundo começa com o do Boi. Sem nada colado aparece o bicho de fábrica, e trocar só o estilo o conserva
+- Guardado em `cola`, dentro de `oficina`, só no aparelho: `{"p.brasa": ["vhs", [["boi", x, y, tamanho, giro]]]}`, com x e y em centésimos de raio, do meio da peça
+
+`cola.js` = `Cola.java` são as contas do dedo (arrastar; dois dedos giram e esticam; o canto também), por 300 gestos em `tests/oficina_test.mjs`. `enfeite.js` = `DecorScreen.java` é a tela, no botão Enfeitar da pedaleira. `piece` em `Pintor` pinta a caixa inteira, e a folha `ferragem.webp` (`python3 tools/pedais_art.py --ferragem`) vai por cima. Com o dedo andando pinta-se em tamanho menor, um pedido de cada vez, sempre o mais novo; parado, inteiro. As medidas da caixa estão em `PIECES` (`pintor.js`) = `Box` (`Pintor.java`), e são as de `pedais_art.py`: mudou uma, mude as três.
 
 ## Quem pinta
 O motor é C (`shared/oficina/tinta.c` e `estilos.c`); mudou, rode `tools/build_oficina.sh`. Dele saem `tinta.wasm`, com SIMD, e `simples.wasm`, que serve a navegador antigo e que `tools/wasm2java.py` vira `Tinta.java` no build do Android.

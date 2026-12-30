@@ -251,7 +251,7 @@ final class UprightCheck {
         Phone p = phone(440, 978, prefs("name", "Ana"));
         p.join(); p.web = true;
         p.g.go(Game.Screen.ONLINE); p.step(16); p.shot("em-pe-wifi");
-        tap(p, -100, 35 + 146);
+        Check.host(p);
         p.until(() -> p.g.roomCode() != null, 16, "abrir a sala na Wi-Fi");
         p.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); p.step(16);
         p.shot("em-pe-sala");

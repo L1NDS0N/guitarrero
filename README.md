@@ -279,8 +279,8 @@ No Difícil e no Expert a seta aponta para **o meio, para cima, para fora ou par
 
 **Hammer-on e pull-off:** nos mesmos dois níveis, uma corda une duas notas, uma para cada polegar. No hammer-on, segure a primeira e bata na segunda. No pull-off, aperte as duas e solte a primeira quando a barra chegar: a outra soa sozinha. Quem solta antes perde a segunda.
 
-**Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas de arrastar**, desligado, traz setas de vez em
-quando no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
+**Só com os polegares** vem ligado, põe toda dupla de notas uma de cada lado e, no Difícil e no Expert, traz setas também em notas soltas: quem não arrasta não perde nada. **Notas com seta** diz onde elas aparecem: Desligado, Difícil e Expert (de fábrica) ou
+Em todas, que as traz de vez em quando também no Fácil e no Médio, sem castigo para quem não arrastar. Os dois ficam em **Opções**. Com teclado ou controle, a combinação é tocada inteira.
 
 Nesses dois níveis chegam também, com os polegares, as **luas**, na entrada do refrão e nas explosões da música: aperte a nota e, sem soltar, siga a brasa em volta do botão. A **meia-lua** pede meia volta, para o lado que ela mostra; a **lua inteira**, a volta toda, de baixo para cima; as **luas duplas**, os dois polegares ao mesmo tempo, de baixo para cima. Sem a volta, a nota se perde.
 

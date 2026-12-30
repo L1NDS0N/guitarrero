@@ -208,8 +208,7 @@ final class PalsScreen {
     private void lists(float vw, float x) {
         boolean all = view.equals("lista");
         float y = g.card(W, H, "Jogadores"), at = y + 47, tw = up ? IN / 2 - 3 : 160;
-        g.button("Jogando agora", x, at, tw, 32, all, false, () -> go("lista", null));
-        g.button(data.news() > 0 ? "Amigos (" + data.news() + ")" : "Amigos", x + tw + 6, at, tw, 32, !all, false, () -> go("amigos", null));
+        g.group(new String[] {"Jogando agora", data.news() > 0 ? "Amigos (" + data.news() + ")" : "Amigos"}, all ? 0 : 1, x, at, 2 * tw + 6, 32, k -> go(k == 0 ? "lista" : "amigos", null));
         List<JSONObject> l = new ArrayList<>(all ? data.list == null ? new ArrayList<>() : data.list : data.friends);
         int friends = l.size();
         if (!all) l.addAll(data.blocked);

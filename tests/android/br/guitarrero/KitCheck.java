@@ -90,8 +90,9 @@ final class KitCheck {
             // Na lista, o botão das cordas passa por todas e volta às peças, sem mexer nas cordas dos outros instrumentos
             p.g.go(Game.Screen.SONGS); p.step(16); p.shot("bateria-lista-" + vw);
             StringBuilder seen = new StringBuilder();
-            for (int i = 0; i < 6; i++) { p.tap(vw / 2f - 217.5f + 141, 87 + 198 + 35); seen.append(prefs.get("kit")).append(prefs.get("lanes")).append(' '); }
-            must(seen.toString().equals("04 05 06 02 03 14 "), "volta das cordas: " + seen);
+            Check.on(p, p.g.song.title); Check.on(p, "Ajustes"); p.step(16); p.shot("bateria-ajustes-" + vw);
+            for (String n : new String[] {"4", "5", "6", "2", "3", "Peças"}) { Check.on(p, n); seen.append(prefs.get("kit")).append(prefs.get("lanes")).append(' '); }
+            must(seen.toString().equals("04 05 06 02 03 13 "), "volta das cordas: " + seen);
         }
         System.out.println("  ok   bateria: Difícil inteiro com dois polegares, recorde à parte, e a esteira comum a um toque");
     }

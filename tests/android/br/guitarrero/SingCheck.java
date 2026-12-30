@@ -104,7 +104,7 @@ final class SingCheck {
         p.g.toSongs();
         for (Library.Song s : p.g.lib.songs) if (s.id.equals(SONG)) p.g.song = s;
         p.step(16);
-        p.tap((p.vw - 480) / 2 + 332 * 0.9375f + 80, 278);
+        Check.part(p, "Cantar");
         must(p.g.screen == Game.Screen.SING, "o botão Cantar: " + p.g.screen);
     }
     private static void start(Check.Phone p) { p.tap(p.vw / 2 + 170, (360 - 306) / 2 + 246 + 20); }
@@ -122,7 +122,7 @@ final class SingCheck {
                 p.shot("cantar-ficha-" + (int) vw);
                 must(e.opened == 0, "a ficha abriu o microfone");
                 // Acertar o atraso leva à outra tela e volta para a ficha
-                p.tap(p.vw / 2 - 230 + 98 + 75, (360 - 306) / 2 + 246 + 20); must(p.g.screen == Game.Screen.TUNER, "acertar o atraso"); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.SING, "voltar à ficha: " + p.g.screen);
+                Check.on(p, "Acertar o atraso"); must(p.g.screen == Game.Screen.TUNER, "acertar o atraso"); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.SING, "voltar à ficha: " + p.g.screen);
                 // Negado: diz o que fazer, e volta
                 e.no = true; start(p); e.no = false; p.until(() -> { p.step(100); return p.t % 1000 > 500; }, 16, "tempo");
                 must(p.g.screen == Game.Screen.LOADING && e.to == null, "negado: " + p.g.screen); p.shot("cantar-negado-" + (int) vw);
@@ -179,7 +179,7 @@ final class SingCheck {
                 must(p.g.rules.hits > 15 && p.g.rules.lanes == 2, "cantando em pé: " + p.g.rules.hits);
             }
             // Sem microfone, sem botão
-            Check.Phone q = phone(800, null, new HashMap<>()); must(q.g.canto == null, "sem microfone"); q.g.toSongs(); q.step(16); q.tap(160 + 332 * 0.9375f + 80, 278); must(q.g.screen == Game.Screen.SONGS, "botão sem microfone");
+            Check.Phone q = phone(800, null, new HashMap<>()); must(q.g.canto == null, "sem microfone"); q.g.toSongs(); q.step(16); Check.cards(q); must(!Check.has(q, "Cantar"), "botão sem microfone");
         } finally { Check.assets = was; }
         return hits + " de " + of + " sílabas numa música cantada uma oitava abaixo, com 180 ms de atraso";
     }
@@ -219,7 +219,7 @@ final class SingCheck {
             Check.studioDir = null;
             Files.write(new File(p.cache(), "letra-" + x.id + ".lrc").toPath(), "[00:01.00] Coco".getBytes("UTF-8"));
             p.g.toSongs(); for (Library.Song q : p.g.lib.songs) if (q.id.equals(x.id)) p.g.song = q;
-            p.step(16); p.tap((vw - 480) / 2 + 332 * 0.9375f + 80, 278); must(p.g.screen == Game.Screen.SING && p.g.song.melody == 0, "a ficha sem melodia: " + p.g.screen); p.step(16); p.shot("cantar-escutar-" + (int) vw);
+            p.step(16); Check.part(p, "Cantar"); must(p.g.screen == Game.Screen.SING && p.g.song.melody == 0, "a ficha sem melodia: " + p.g.screen); p.step(16); p.shot("cantar-escutar-" + (int) vw);
             start(p); must((p.g.queue.left() > 0), "escutar a voz"); p.until(() -> !(p.g.queue.left() > 0), 16, "escutar"); p.step(16);
             must(p.g.song.melody == 0 && p.g.queue.tune(x.id).end.contains("voz") && e.opened == 0, "sem voz: " + p.g.queue.tune(x.id).end); p.shot("cantar-sem-voz-" + (int) vw);
             if (vw == 640) continue;

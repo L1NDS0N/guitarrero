@@ -47,8 +47,11 @@ final class Blend {
     private volatile boolean blue, missed, held;
     private volatile double bend;
     private volatile java.util.List<org.json.JSONArray> chains = java.util.Collections.emptyList();
-    private java.util.List<org.json.JSONArray> made;        // de quais pedais é o board
+    private volatile org.json.JSONObject amp;
+    private java.util.List<org.json.JSONArray> made;        // de quais pedais, e de que amplificador, é o board
+    private org.json.JSONObject box;
     private Pedal.Board board;
+    private Gesto.Sound gesto;                              // nasce com a fita aberta, para já ter ouvido a nota quando o gesto vier
     private boolean quick;                                  // o erro e a volta dele, na hora; o fogo azul, aos poucos
     private long at;
 
@@ -58,13 +61,17 @@ final class Blend {
     void blue(boolean on) { blue = on; }
     /** No erro o instrumento some; no próximo acerto, volta ao volume que tinha. */
     void missed(boolean on) { missed = on; }
-    /** Os pedais ligados (#202), por onde a faixa passa enquanto há nota longa na mão. */
-    void pedals(java.util.List<org.json.JSONArray> l) { chains = l; }
+    /** Os pedais ligados (#202), por onde a faixa passa enquanto há nota longa na mão, e o amplificador (#206), por onde passa sempre. */
+    void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject a) { amp = a; chains = l; }
     void sway(boolean on, double to) { held = on; bend = to; }
+    /** O som dos gestos (#207), antes dos pedais. */
+    synchronized void gesture(int kind, double len) { if (gesto == null) gesto = new Gesto.Sound(mix.rate); gesto.start(kind, len); }
+    synchronized void turn(double part, boolean won) { if (gesto != null) gesto.turn(part, won); }
+    synchronized void cut() { if (gesto != null) gesto.cut(); }
     private Pedal.Board board() {
-        if (made != chains) {
-            made = chains;
-            try { board = made.isEmpty() ? null : new Pedal.Board(mix.rate, made); } catch (org.json.JSONException e) { board = null; }      // sem eles, a música toca como sempre
+        if (made != chains || box != amp) {
+            made = chains; box = amp;
+            try { board = made.isEmpty() && box == null ? null : new Pedal.Board(mix.rate, made, box); } catch (org.json.JSONException e) { board = null; }      // sem eles, a música toca como sempre
         }
         return board;
     }
@@ -91,6 +98,7 @@ final class Blend {
         quick = missed || quick && Math.abs(goal - lift) > 0.002f;
         float ease = 1f / (mix.rate * (quick ? 0.01f : goal > lift ? 0.12f : 0.3f));
         Pedal.Board fx = board();
+        if (gesto == null) gesto = new Gesto.Sound(mix.rate);
         boolean on = held;
         double to = bend;
         for (int i = 0; i < n; i++) {
@@ -102,9 +110,13 @@ final class Blend {
                 s = b + f * ((c - a) / 2 + f * (a - 2.5f * b + 2 * c - d / 2 + f * ((d - a) / 2 + 1.5f * (b - c))));
             }
             lift += (goal - lift) * ease;
-            float more = lift * s;
-            if (fx != null) { fx.step(s, on, to); more = (float) (lift * fx.a + fx.b); }
-            for (int c = 0; c < 2; c++) out[i * 2 + c] = (short) Math.round(Lift.soft((mix.get(at + i, c) + more) * room) * 32767);
+            gesto.step(s);
+            double mid = gesto.idle() ? s : (gesto.l + gesto.r) / 2, a = mid;       // os pedais são de uma via só: o lado volta depois deles
+            if (fx != null) { fx.step(mid, on, to); a = fx.a; }
+            for (int c = 0; c < 2; c++) {
+                double y = a + (gesto.idle() ? 0 : (c == 0 ? gesto.l : gesto.r) - mid);        // o que sai no lugar da faixa; a diferença se soma à gravação, para o som sem efeito sair de lá
+                out[i * 2 + c] = (short) Math.round(Lift.soft((mix.get(at + i, c) + (float) (lift * y + (y - s))) * room) * 32767);
+            }
         }
         at += n;
         mix.move(at); stem.move(there(at) - 1);

@@ -1,4 +1,5 @@
 {
+  "fileira das capas": 12,
   "contas": 48,
   "três trilhas": 16,
   "lista de salas": 12,
@@ -16,6 +17,8 @@
   "bateria": 23,
   "luas": 51,
   "manobras": 41,
+  "minhas músicas": 25,
+  "procurar": 10,
   "celular": 9,
   "entrada": 12,
   "pinos": 57,
@@ -71,6 +74,7 @@
   "instrumentos": 14,
   "mais alto": 2,
   "pedaleira": 8,
+  "adesivos": 45,
   "editor de notas": 21,
   "editor: teclado, controle e recorde": 14,
   "segundo gerador": 60,

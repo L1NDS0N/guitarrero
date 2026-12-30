@@ -151,7 +151,7 @@ final class TunerScreen {
         boolean blue = out.startsWith(BLUETOOTH);
         ty = g.redo.text(!said.isEmpty() ? said : "Saída: " + out + ".", rx, ty + 92, rw, 12.5f, !said.isEmpty() ? 0xff7a1f12 : 0xcc2a1510);
         if (blue && said.isEmpty()) g.redo.text("Fone Bluetooth atrasa mais, e o atraso varia. Com fio é melhor.", rx, ty, rw, 12.5f, 0xff7a1f12);
-        g.button("Pronto", x + w / 2 - 80, y + 297, 160, 34, true, true, this::back);
+        g.close(x + 592, y + 6, this::back);
     }
     /** O risco do que se cantou: o alvo no meio, seis semitons para cada lado, em qualquer oitava. */
     private void graph(float x, float y, float w, float h) {

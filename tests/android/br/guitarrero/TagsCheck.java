@@ -55,9 +55,9 @@ final class TagsCheck {
         p.step(50); p.step(16);
         Check.must(p.g.lib.categories.containsValue("Alceu Valença") && !p.g.lib.categories.containsValue(Studio.TAB), "aba do artista: " + p.g.lib.categories);
         p.shot("estudio-artista");
-        p.tap(320, 324); p.step(16);
+        Check.on(p, "Mais"); Check.on(p, "Por gênero"); p.step(16);
         Check.must("genero".equals(prefs.get("ordem")) && p.g.lib.categories.containsValue("Country"), "aba do gênero: " + p.g.lib.categories);
-        p.tap(320, 324); p.step(16);
+        Check.on(p, "Só as minhas"); p.step(16);
         Check.must(p.g.lib.categories.containsValue(Studio.TAB) && !p.g.lib.categories.containsValue("Country"), "sem organizar: " + p.g.lib.categories);
         // a capa que veio no arquivo aparece no quadro da turma, só com a música dela escolhida
         java.awt.image.BufferedImage red = new java.awt.image.BufferedImage(640, 640, java.awt.image.BufferedImage.TYPE_INT_RGB);
@@ -71,16 +71,18 @@ final class TagsCheck {
         Files.write(in.toPath(), mp3.toByteArray());
         p.g.studio.receive(new JSONObject().put("title", "Com capa").put("artist", "Alguém").put("file", "capa.mp3|9").put("ms", 50000).put("size", mp3.size()), new FileInputStream(in), new FileInputStream(notes));
         p.g.changed(); p.step(16);
-        p.g.key(Game.Key.BACK); p.step(16);
+        Check.back(p); Check.back(p);
         for (Library.Song s : p.g.lib.songs) if (s.title.equals("Com capa")) p.g.song = s;
         p.g.key(Game.Key.UP); p.g.key(Game.Key.UP); p.g.key(Game.Key.UP); p.step(16); p.g.toMenu(); p.step(16);
-        Check.must(p.g.a.cover == null, "no menu, a turma");
-        Check.plank(p, 0);
-        p.until(() -> p.g.a.cover != null, 16, "capa da música");
+        Library.Song with = p.g.song, none = null;
+        for (Library.Song s : p.g.lib.songs) if (s.title.equals("Música 0")) none = s;
+        final Library.Song plain = none;
+        Check.song(p, "Com capa");
+        p.until(() -> p.g.steps.cover(with) != null, 16, "capa da música");
         p.step(16); p.shot("capa");
-        for (Library.Song s : p.g.lib.songs) if (s.title.equals("Música 0")) p.g.song = s;
-        p.step(16); p.step(16);
-        Check.must(p.g.a.cover == null, "música sem capa mostra a turma");
+        p.g.key(Game.Key.BACK); p.step(16); p.shot("capa-fileira");
+        for (int i = 0; i < 40; i++) { p.step(16); Thread.sleep(3); }
+        Check.must(p.g.steps.cover(plain) == null, "música sem capa fica com o rosto");
         System.out.println("  ok   etiquetas: " + f.length() + " arquivos e " + g.length() + " listas iguais à web; por artista, por gênero e sem organizar");
     }
 }

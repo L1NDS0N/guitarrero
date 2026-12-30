@@ -19,7 +19,7 @@ import org.json.JSONObject;
 /** Os desenhos do PS1 com o dobro dos pontos e os pincéis. As medidas são da tela virtual, com 360 de altura. */
 final class Art {
     static final int H = 360, INK = 0xff2a1510, RED = 0xffa32a16, CREAM = 0xffffe9c0;
-    final Bitmap atlas, crew;                               // crew: a foto da turma, no menu
+    final Bitmap atlas;
     final Typeface plain, fancy;
     private final Map<String, Rect> pos = new HashMap<>();
     private final Map<Integer, Bitmap> glows = new HashMap<>();
@@ -102,8 +102,8 @@ final class Art {
         text(s, x, y, size, color, align, fancyFont, false);
     }
 
-    Art(Bitmap atlas, Bitmap crew, JSONObject json, Typeface plain, Typeface fancy) throws JSONException {
-        this.atlas = atlas; this.crew = crew; this.plain = plain; this.fancy = fancy;
+    Art(Bitmap atlas, JSONObject json, Typeface plain, Typeface fancy) throws JSONException {
+        this.atlas = atlas; this.plain = plain; this.fancy = fancy;
         rects(json.getJSONObject("pos"), pos);
         add.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
         add.setFilterBitmap(true);
@@ -220,8 +220,32 @@ final class Art {
         p.setAlpha(255);
         c.drawBitmap(b, row, dst, p);
     }
-    volatile Bitmap cover;                                  // capa da música escolhida, no lugar da turma
     Bitmap stomps;                                          // os pedais: tools/pedais_art.py, seis por linha
+    Bitmap amps;                                            // os amplificadores, lado a lado: o mesmo gerador, com --amps
+    /** set: os três botões; o risco de cada um e a luz ficam nos lugares marcados em tools/pedais_art.py. */
+    void amp(int i, float x, float y, float w, int alpha, int[] set, boolean lit) {
+        int s = amps.getHeight();
+        row.set(i * s, 0, (i + 1) * s, s); dst.set(x, y, x + w, y + w);
+        img.setAlpha(alpha);
+        c.drawBitmap(amps, row, dst, img);
+        dials(x, y, w, alpha, set, lit);
+    }
+    /** O risco de cada botão do amplificador e a luz. */
+    void dials(float x, float y, float w, int alpha, int[] set, boolean lit) {
+        for (int k = 0; k < 3; k++) { c.save(); c.translate(x + w * (0.26f + k * 0.18f), y + w * 0.2f); c.rotate((set[k] - Pedal.MIDDLE) * 27); rect(-w * 0.011f, -w * 0.042f, w * 0.022f, w * 0.042f, alpha << 24 | 0xf3deab); c.restore(); }
+        if (lit) glow(x + w * 0.84f, y + w * 0.2f, w * 0.09f, 0xff5a2a, 1);
+    }
+    volatile Bitmap kit;                                    // a ferragem dos pedais e do amplificador, transparente (tools/pedais_art.py --ferragem)
+    /** Uma peça enfeitada: a pintura e, por cima, a ferragem que começa em at. */
+    void whole(Bitmap paint, Pintor.Box b, int at, float x, float y, float w, int alpha) {
+        float s = w / b.w;
+        img.setAlpha(alpha);
+        row.set(0, 0, paint.getWidth(), paint.getHeight()); dst.set(x + b.x * s, y + b.y * s, x + (b.x + b.W) * s, y + (b.y + b.H) * s);
+        c.drawBitmap(paint, row, dst, img);
+        float k = kit.getHeight() / 432f;
+        row.set(Math.round(at * k), 0, Math.round((at + b.w) * k), Math.round(b.h * k)); dst.set(x, y, x + w, y + b.h * s);
+        c.drawBitmap(kit, row, dst, img);
+    }
     void pedal(int i, float x, float y, float w, int alpha) {
         int s = stomps.getWidth() / 6, tall = s * 288 / 168;
         row.set(i % 6 * s, i / 6 * tall, (i % 6 + 1) * s, (i / 6 + 1) * tall);
@@ -366,6 +390,18 @@ final class Art {
         c.restore();
     }
 
+    /** Tábua com veio, contorno e, na escolhida, tinta vermelha. */
+    void wood(float x, float y, float w, float h, boolean on) {
+        Rect p = pos.get("WOOD");
+        round(x - 1, y - 1, w + 2, h + 2, 5, INK);
+        img.setAlpha(255);
+        for (float j = 0; j < h - 1; j += 128) for (float i = 0; i < w - 1; i += 128) {
+            float cw = Math.min(128, w - i), ch = Math.min(128, h - j);
+            row.set(p.left, p.top, p.left + (int) (cw / 128 * p.width()), p.top + (int) (ch / 128 * p.height())); dst.set(x + i + 1, y + j + 1, x + i + cw - 1, y + j + ch + (j + ch < h - 1 ? 1 : -1));
+            c.drawBitmap(atlas, row, dst, img);
+        }
+        rect(x + 1, y + 1, w - 2, h - 2, on ? 0xd8b0200f : 0x59301206);
+    }
     /** Uma capa num quadrado, enchendo-o sem esticar. */
     void shot(Bitmap b, float x, float y, float s) {
         int k = Math.min(b.getWidth(), b.getHeight()), dx = (b.getWidth() - k) / 2, dy = (b.getHeight() - k) / 2;
@@ -374,17 +410,10 @@ final class Art {
         c.drawBitmap(b, row, dst, img);
     }
     /** Quadro do menu do PS1: moldura de 12 pontos dele. */
-    void frame(float x, float y, float w, float h, boolean photo) {
+    void frame(float x, float y, float w, float h) {
         rect(x + 5, y + 7, w, h, 0x80000000);
         c.save(); c.clipRect(x, y, x + w, y + h);
-        if (photo) {                                        // enche o quadro sem esticar
-            Bitmap b = cover != null ? cover : crew;
-            float kx = (w - 22) / b.getWidth(), ky = (h - 36) / b.getHeight(), k = b == crew ? Math.max(kx, ky) : Math.min(kx, ky), pw = b.getWidth() * k, ph = b.getHeight() * k;      // a capa aparece inteira
-            if (b != crew) rect(x, y, w, h, 0xff1a100e);
-            img.setAlpha(255);
-            dst.set(x + (w - pw) / 2, y + (h - ph) / 2, x + (w + pw) / 2, y + (h + ph) / 2);
-            c.drawBitmap(b, null, dst, img);
-        } else for (float j = y; j < y + h; j += 168) for (float i = x; i < x + w; i += 105) spr("PAPER", i, j, 105.6f, 168.6f);
+        for (float j = y; j < y + h; j += 168) for (float i = x; i < x + w; i += 105) spr("PAPER", i, j, 105.6f, 168.6f);
         float bw = w / Math.max(1, Math.round(w / 45)), bh = h / Math.max(1, Math.round(h / 72));
         for (float j = y; j < y + h - 1; j += bh) { spr("BORDER_V", x, j, 11.25f, bh); spr("BORDER_V", x + w - 11.25f, j, 11.25f, bh); }
         for (float i = x; i < x + w - 1; i += bw) { spr("BORDER_H", i, y, bw, 18); spr("BORDER_H", i, y + h - 18, bw, 18); }

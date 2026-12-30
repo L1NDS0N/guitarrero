@@ -32,8 +32,8 @@ export class Canto {
   }
   draw() {
     const { opt } = this.home, s = this.song, button = (text, id, go, main) => { const b = el('button', text, main ? 'principal' : ''); b.type = 'button'; b.id = `cantar-${id}`; b.onclick = go; return b; };
-    const title = el('h2', `Cantar: ${s.title}`), row = el('div', '', 'botoes'), leave = button('Voltar', 'fechar', () => this.box.close());
-    title.id = 'cantar-titulo'; leave.className = 'voltar';
+    const title = el('h2', `Cantar: ${s.title}`), row = el('div', '', 'botoes'), leave = button('', 'fechar', () => this.box.close());
+    title.id = 'cantar-titulo'; leave.className = 'icone fechar'; leave.setAttribute('aria-label', 'Fechar'); leave.append(el('i'));
     if (!s.melody) {
       const bar = el('progress'), say = el('p'), go = button('Escutar a voz', 'escutar', async () => {
         const mine = this.stop = new AbortController();
@@ -45,13 +45,13 @@ export class Canto {
         if (why) { bar.hidden = true; go.disabled = false; say.textContent = why; } else this.draw();
       }, true);
       bar.hidden = true; say.setAttribute('role', 'status'); say.id = 'cantar-aviso';
-      row.append(go, leave);
-      this.box.replaceChildren(title, el('p', 'Falta a melodia: o jogo escuta a gravação e marca a altura de cada sílaba. É um rascunho, e pode errar uma ou outra. Suas notas e recordes ficam como estão.'), bar, say, row);
+      row.append(go);
+      this.box.replaceChildren(leave, title, el('p', 'Falta a melodia: o jogo escuta a gravação e marca a altura de cada sílaba. É um rascunho, e pode errar uma ou outra. Suas notas e recordes ficam como estão.'), bar, say, row);
       return go.focus();
     }
     const late = opt.sing?.[this.out], best = this.home.best(s), go = button('Começar a cantar', 'comecar', () => { this.box.close(); this.home.start(s); }, true);
-    row.append(go, button(late === undefined ? 'Acertar o atraso' : 'Medir de novo', 'medir', () => { this.back = true; this.box.close(); this.home.tune(); }), leave);
-    this.box.replaceChildren(title, el('p', 'Cada faixa é uma sílaba: mais alta, mais aguda. O risco é a sua voz, e a faixa acende quando você acerta. Qualquer oitava vale.'),
+    row.append(go, button(late === undefined ? 'Acertar o atraso' : 'Medir de novo', 'medir', () => { this.back = true; this.box.close(); this.home.tune(); }));
+    this.box.replaceChildren(leave, title, el('p', 'Cada faixa é uma sílaba: mais alta, mais aguda. O risco é a sua voz, e a faixa acende quando você acerta. Qualquer oitava vale.'),
       el('p', 'Use fone com fio, se tiver: sem fone, a música entra no microfone, e o Bluetooth atrasa.', 'aviso'),
       el('p', late === undefined ? 'O atraso da voz ainda não foi medido. Acerte uma vez, leva dez segundos.' : `Atraso da voz: ${late} ms, já descontado.`),
       el('small', `${best ? `No ${this.home.level()}, seu recorde cantando é ${best.score.toLocaleString('pt-BR')}. ` : ''}O microfone só ouve durante a música. Nada é gravado nem sai do aparelho.`), row);

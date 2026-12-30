@@ -101,7 +101,7 @@ static int cur = -1, from;                 // quem está sendo desenhado, e desd
 static int seen = -1, want, lum;           // de quem é a silhueta acesa, se é para ficar, e quanto
 static struct { int who, t, near, fx, fy; } hit = {-1};      // quem foi cutucado e há quanto tempo; near: 0 a câmera fica, 1 chega perto sem sair do lugar, 2 põe a pessoa no meio
 static int zoom = 4096, eye_x, eye_y;      // a lente, em volta de um ponto da tela: assim nunca mostra o que não foi desenhado
-static int shot = 4096;                    // na partida, o quanto a câmera chega perto de quem está no microfone (closeup); 4096 = parada
+static int shot = 4096, look;              // na partida, o quanto a câmera chega perto (closeup), 4096 = parada; e de quê (gaze): 0 quem está no microfone, 1 a fogueira
 static int edge[NWHO][4];                  // caixa de cada um, em 1/SUB de ponto, sem a lente
 static float spot[NWHO][4];                 // a mesma, como se vê, em pontos: x, y, largura e altura; largura 0 = não está na tela
 static SceneState busy;
@@ -206,15 +206,18 @@ void lead(int part, int at_once) {
 	if (at_once) { was = now = want_at; way = STROLL; }
 }
 
-// A câmera da partida: quem chama diz quanto, a cada quadro, e a lente chega lá macia. O ponto que não anda é o rosto de quem está no microfone, na altura do horizonte.
+// A câmera da partida: quem chama diz quanto, a cada quadro, e a lente chega lá macia. O ponto que não anda é o rosto de quem está no microfone, na altura do horizonte, ou a fogueira.
 void closeup(int k) { shot = clampi(k, 4096, SAIL); }
+void gaze(int k) { look = k == 1; }
 static void track(void) {
+	int far = zoom < 4200;
 	zoom = ease(zoom, now.mate < 0 && !S->dead ? shot : 4096, 4);      // com dois músicos em volta da esteira, chegar perto de um tira o outro da tela
 	if (zoom == 4096) return;
 	Spot m = at_home(0);
 	DVECTOR o;
-	project(m.x, -330, m.z, &o);
-	eye_x = o.vx + OX * SUB; eye_y = o.vy;
+	if (look) project(0, -150 - (outdoors ? FAIR_RIM : 0), FIRE_Z, &o); else project(m.x, -330, m.z, &o);
+	int x = o.vx + OX * SUB, y = o.vy;
+	eye_x = far ? x : ease(eye_x, x, 4); eye_y = far ? y : ease(eye_y, y, 4);      // de um plano direto para o outro, o olhar anda sem salto
 }
 
 /* ---------------------------------------------------------------- sala de duas pessoas: cada uma com o seu músico */

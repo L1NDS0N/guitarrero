@@ -91,7 +91,7 @@ final class FolkCheck {
 
             prefs.put("calm", "1");                                                                 // Menos movimento: reage, e a câmera não sai do lugar
             Check.Phone q = new Check.Phone(vw, prefs, null, true);
-            q.step(16); q.tap(60, 28);
+            q.step(16); PedalCheck.press(q, "Quintal");
             Check.must(q.g.screen == Game.Screen.YARD, "a tábua não abriu o quintal");
             q.step(16);
             float still = q.g.folk.box(7)[3];

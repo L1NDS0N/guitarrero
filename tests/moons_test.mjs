@@ -3,8 +3,10 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Moons, pick, HALF, FULL } from '../web/js/moons.js';
-import { LANES, Play } from '../web/js/game.js';
+import { Moons, pick, startOf, wayOf, HALF, FULL, TWIN, NONE, ORANGE, GREEN, BLUE, PURPLE } from '../web/js/moons.js';
+import { LANES, Play, SP_MAX } from '../web/js/game.js';
+import { spin } from '../web/js/thumbs.js';
+import { fromE } from '../web/js/chords.js';
 
 const T = Math.PI * 2, DIR = new URL('songs/charts/', import.meta.url), load = f => JSON.parse(fs.readFileSync(new URL(f, DIR)));
 export function check() {
@@ -67,10 +69,60 @@ export function check() {
   }
   const won = runs.reduce((n, r) => n + r.count, 0);
   assert(won > 10, `só ${won} luas no roteiro`);
-  return { runs, half, full, won };
+
+  // No toque, os fogos: uma lua acende o laranja; a dupla, o verde; verde com a garrafa, o roxo, até ela acabar. Nenhum mexe em pontos
+  const lua = (ms, turn) => ({ ms, sus: 0, mask: 1, flags: 0, st: 0, moon: HALF, turn, till: ms + 900 }), list = [lua(1000, [3, 0]), lua(9000, [5, 6]), lua(20000, [5, 5]), lua(34000, [5, 6]), lua(60000, [0, 8]), lua(82000, [5, 6])], m = new Moons(list, [0], [0]), told = [];
+  m.on = true; assert(m.touch && m.near(8000) === 0 && m.list.length === 6);
+  let was = NONE;
+  for (let t = 0; t < 95000; t += 10) {
+    const h = m.next, n = h?.n, k = n ? (t - n.ms) / 400 : 0, blue = t >= 22000 && t < 38000 || t >= 80000 && t < 85000, lost = n === list[4];
+    if (n && t >= n.ms) n.st = k < 1 ? 3 : lost ? 2 : 1;            // a última escapa: a nota se perde
+    m.curl(n && t >= n.ms && !lost ? n.turn.map(v => (v ? wayOf(v) * Math.min(1, k) * 2.4 : 0)) : [0, 0]);
+    if (n && t === n.ms + 200) assert(n.turn.every((v, s) => m.half(s) === (v && !lost ? 0.6 : 0)), 'quanto cada polegar já girou');
+    m.step(t, blue);
+    if (m.bar) told.push([t, 'alavanca', m.bar]);
+    if (m.lit) told.push([t, 'uivo', m.lit]);
+    if (m.fire !== was) told.push([t, 'fogo', was = m.fire]);
+  }
+  assert.deepStrictEqual(told.filter(x => x[1] === 'fogo').map(x => [Math.round(x[0] / 1000), x[2]]), [[1, ORANGE], [6, NONE], [9, GREEN], [18, NONE], [20, GREEN], [22, PURPLE], [38, GREEN], [43, NONE], [80, BLUE], [82, PURPLE], [85, GREEN], [91, NONE]], 'os fogos, na ordem');
+  assert.deepStrictEqual(told.filter(x => x[1] === 'uivo').map(x => x[2]), [ORANGE, GREEN, GREEN, PURPLE], 'um uivo cada vez que um fogo mais forte pega; quando é a garrafa que quebra, quem uiva é o lobisomem');
+  assert(told.find(x => x[2] === PURPLE && x[1] === 'uivo')[0] > 82000, 'o roxo uivou na garrafa');
+  assert.deepStrictEqual(told.filter(x => x[1] === 'alavanca').map(x => x[2]), [1, 2, 1, 2, 1, 2, 1, 2, 1, 3, 1, 2], 'a alavanca desce com a lua na mão, volta com a volta feita, e se cala quando ela escapa');
+  assert.deepStrictEqual(['E', 'Em', 'F', 'Eb', 'A', 'Bb7', 'B', 'N.C.', undefined].map(fromE), [0, 0, 1, -1, 5, -6, -5, 0, 0]);
+  const near = new Moons([lua(5000, [5, 6])], [0], [0]); near.on = true; assert.strictEqual(near.near(4000), TWIN);
+
+  // Roteiros do toque, para o Java: as luas escolhidas, com as marcas do gerador e sem elas, e partidas com voltas certas, pela metade e para o outro lado
+  const touch = []; let fires = new Set();
+  for (const f of fs.readdirSync(DIR)) for (const lanes of LANES) for (const d of [2, 3]) {
+    const base = load(f), z = base.beats.length, climax = rnd() < 0.5 ? null : [[0.2, 0.4], [0.6, 0.85]].map(x => x.map(k => base.beats[Math.floor(z * k)])), c = { ...base, climax }, play = moons => new Play(c, d, lanes, { touch: { split: true, moons, slide: false, tie: false } }), p = play(true), q = play(false), m = new Moons(p.notes, c.beats, c.bars, lanes), steps = [], want = [];
+    const list = p.notes.map(n => [n.ms, n.mask, n.moon ?? 0, ...(n.turn ?? [0, 0]), n.moon ? n.till : 0]);
+    assert.deepStrictEqual(p.notes.map(n => [n.ms, n.sus, n.worth]), q.notes.map(n => [n.ms, n.sus, n.worth]));
+    m.on = true; p.sp = q.sp = SP_MAX;
+    let i = 0, held = 0, up = [], turns = [];
+    for (let t = 0; t < p.notes.at(-1).ms + 2500; t += 9 + rnd() * 12) {
+      let down = 0, swipes = 0;
+      up = up.filter(u => u[0] > t || (held &= ~u[1], false));
+      for (; i < p.notes.length && p.notes[i].ms <= t; i++) {
+        const n = p.notes[i]; down |= n.mask;
+        for (const [s, v] of (n.turn ?? []).entries()) if (v) { const good = rnd() < 0.8; turns.push({ s, from: t, ms: 200 + rnd() * 200, far: wayOf(v) * (good ? 1 : -1) * (n.moon === FULL ? 5.4 : 2.4), bits: spin(s, (n.moon === FULL ? 3 : 1) << (wayOf(v) > 0 === good ? 0 : 2)) }); }
+        up.push([n.moon ? t + (rnd() < 0.9 ? 500 : 100) : Math.max(t + 40, n.ms + n.sus), n.mask]);
+      }
+      held |= down;
+      const curl = [0, 0];
+      turns = turns.filter(x => { const k = Math.min(1, (t - x.from) / x.ms); curl[x.s] = x.far * k; if (k === 1 && !x.did) { swipes |= x.bits; x.did = true; } return t < x.from + 700; });
+      p.step(t, held, down, swipes);
+      const star = rnd() < 0.002; if (star) { p.sp = SP_MAX; p.star(); }
+      m.curl(curl); m.step(t, p.spOn); fires.add(m.fire);
+      steps.push([t, held, down, swipes, +star, ...curl]);
+      if (steps.length % 25 === 0 || m.lit || m.bar) want.push([steps.length - 1, p.hits, p.misses, p.score, m.i, m.count, m.fire, m.lit, m.bar, m.half(0), m.half(1), m.near(t)]);
+    }
+    touch.push({ song: f, diff: d, lanes, climax, list, steps, want });
+  }
+  assert.strictEqual(fires.size, 5, 'todos os fogos nos roteiros do toque');
+  return { runs, half, full, won, touch };
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { runs, half, full, won } = check();
-  if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(runs));
-  console.log(`  ok   luas: ${half} meias e ${full} cheias escolhidas; ${won} giros certos em ${runs.length} roteiros, sem mexer no placar`);
+  const { runs, half, full, won, touch } = check();
+  if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ runs, touch }));
+  console.log(`  ok   luas: ${half} meias e ${full} cheias escolhidas; ${won} giros certos em ${runs.length} roteiros, sem mexer no placar; ${touch.length} partidas no toque, com os cinco fogos`);
 }

@@ -1,19 +1,16 @@
 // Salas de 2 a 8 pessoas. Cada aparelho julga os próprios toques; aqui passam o placar, os feitiços e a largada.
 import { randomBytes, randomInt } from 'node:crypto';
+import { Quota } from './accounts.js';
 import { SEATS, ALL, PACE, Log, feed } from './crowd.js';
 import { EVERY, clean as meme } from './memes.js';
 import { songs, board, has, validResult, limit, card, cardLimit, LANES, LIST, int } from './songs.js';
 
-const WORDS = ('FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE ONCA TATU SAPO CIPO MATA RODA ' +
-  'BRSA CAJU MILH PIPA REDE BICA VOVO FEBE LAJE JUCA ZECA CHAO POTE MITO GIBI CEIA TOCO FITA CORO SINO TREM').split(' ').filter(w => !['BRSA', 'MILH', 'FEBE'].includes(w));
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXZ', MODES = ['dupla', 'duelo'], POWERS = ['breu', 'corda', 'susto'];
 const PARTS = ['guitarra', 'baixo', 'bateria', 'teclado', 'voz'];      // os de web/js/band.js
 const MAX_ROOMS = 500, SHOWN = 30, SIZES = [2, 3, 4, 6, 8], ARROWS = ['cada', 'com', 'sem'], WAYS = ['toque', 'manche', 'outro', 'mao'], HANDS = ['cada', 'dedos', 'mao'], TOLD = 200;      // TOLD: de quantos em quantos ms sai o placar da turma
 
-/** Quatro letras que ainda não estão em uso no mapa. */
+/** Quatro letras sorteadas, que ainda não estão em uso no mapa. */
 export function newCode(taken) {
-  const free = WORDS.filter(w => !taken.has(w));
-  if (free.length) return free[randomInt(free.length)];
   for (;;) {
     const c = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
     if (!taken.has(c)) return c;
@@ -21,9 +18,13 @@ export function newCode(taken) {
 }
 
 export class Rooms {
-  constructor({ grace = 20000, loadMs = 60000, countdown = 3500, saveScore = async () => null, saveDare = async () => {}, apart = () => false } = {}) {
-    Object.assign(this, { grace, loadMs, countdown, saveScore, saveDare, apart, all: new Map(), seats: 0 });
+  constructor({ grace = 20000, loadMs = 60000, countdown = 3500, wrong = 15, wrongAll = 30, saveScore = async () => null, saveDare = async () => {}, apart = () => false } = {}) {
+    Object.assign(this, { grace, loadMs, countdown, saveScore, saveDare, apart, all: new Map(), seats: 0, wrong: new Quota(wrong, 600e3), wrongAll: new Quota(wrongAll, 60e3) });
   }
+
+  /** Códigos errados, de sala e de torneio: tantos por endereço em 10 minutos, e tantos por minuto somando todo mundo. */
+  barred(conn, code = 'calma', text = 'Muitos códigos errados. Espere uns minutos e tente de novo.') { return (this.wrong.full(conn.ip) || this.wrongAll.full('')) && (conn.err(code, text), true); }
+  miss(conn) { this.wrong.add(conn.ip); this.wrongAll.add(''); }
 
   /** Sala nova: a de sempre, a do torneio e a do desafio só mudam o que passam aqui. */
   #fresh(o) {
@@ -57,9 +58,10 @@ export class Rooms {
   linked(r) { return r.size === 2 && (!r.met || r.players.every(p => p.near)); }
 
   join(conn, name, code, key, pic, v = 1, part) {
-    const r = this.all.get(String(code).toUpperCase());
-    if (!r) return conn.err('sala', 'Não achei essa sala. Confira as quatro letras.');
-    const old = key && r.players.find(p => p.key === key);
+    const r = this.all.get(String(code).toUpperCase()), old = key && r?.players.find(p => p.key === key);
+    const gone = ['sala', 'Não achei essa sala. Confira as quatro letras.'];
+    if (!old && !r?.open && this.barred(conn, ...key ? gone : [])) return;       // quem caiu volta sempre, pela chave; se a sala dele acabou, só este aviso o tira da partida
+    if (!r) { this.miss(conn); return conn.err(...gone); }
     if (old) {                                        // voltou depois de cair
       clearTimeout(old.gone);
       if (old.conn && old.conn !== conn) { old.conn.room = old.conn.player = null; old.conn.close(); }
@@ -174,8 +176,9 @@ export class Rooms {
   #open(r) { return r.size === 2 && !r.cup && r.players.every(p => p.crowd === true); }
   watch(conn, code) {
     if ((conn.tries ??= 0) >= 5) return conn.close();         // adivinhar as quatro letras custa caro
+    if (this.barred(conn)) return;
     const r = this.all.get(String(code).toUpperCase());
-    if (!r || this.#apart(r, conn)) { conn.tries++; return conn.err('sala', 'Não achei essa sala. Confira as quatro letras.'); }       // quem foi bloqueado também não assiste
+    if (!r || this.#apart(r, conn)) { conn.tries++; this.miss(conn); return conn.err('sala', 'Não achei essa sala. Confira as quatro letras.'); }       // quem foi bloqueado também não assiste
     if (!this.#open(r)) return conn.tries++, conn.err('plateia', r.size > 2 ? 'A plateia é só de sala para duas pessoas.' : r.players.some(p => p.crowd === undefined) ? 'Alguém nessa sala está com uma versão antiga do jogo, sem plateia.' : 'A plateia dessa sala está fechada.');
     if (r.seats.length >= SEATS || this.seats >= ALL) return conn.err('lotada', 'A plateia está cheia. Tente daqui a pouco.');
     conn.bench = { room: r, at: new Map() };

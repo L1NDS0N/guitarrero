@@ -5,11 +5,13 @@
     ["mula", "Mula sem Cabeça"], ["curupira", "Curupira"], ["caipora", "Caipora"], ["boitata", "Boitatá"], ["alma", "Alma penada"],
     ["et", "ET de Quixadá"], ["papagaio", "Papagaio"], ["coruja", "Coruja"], ["jumento", "Jumento"], ["radio", "Rádio de pilha"]
   ],
-  "ele": ["Jumento", "Lobisomem", "Saci", "Curupira", "Papagaio", "Tatu", "Bode", "Calango", "Sapo", "Vaqueiro", "Violeiro", "Sanfoneiro", "Baião", "Xote", "Forró", "Triângulo", "Candeeiro", "Cabrito"],
-  "ela": ["Caipora", "Zabumba", "Sanfona", "Viola", "Rabeca", "Coruja", "Mula", "Cabra", "Ribaçã", "Rapadura", "Fogueira", "Alma", "Jangada", "Carranca", "Macaxeira", "Jandaia", "Cigarra", "Moringa"],
+  "ele": ["Jumento", "Jumentinho", "Lobisomem", "Saci", "Curupira", "Papagaio", "Jegue", "Bode", "Cabritinho", "Calanguinho", "Tatuzinho", "Carrapatinho", "Cururu", "Siri", "Mosquitão", "Trovãozinho", "Cuscuz", "Cuscuzinho", "Mungunzá", "Mingau", "Pudim", "Pirulito", "Pãozinho", "Chinelão", "Espirro", "Cafuné", "Fuzuê", "Furdunço"],
+  "ela": ["Caipora", "Coruja", "Corujinha", "Mula", "Alma", "Assombração", "Visagem", "Carranca", "Muriçoca", "Muriçoquinha", "Lagartixa", "Cabritinha", "Formiguinha", "Rapadura", "Rapadurinha", "Macaxeira", "Tapioca", "Tapioquinha", "Paçoca", "Paçoquinha", "Cocadinha", "Pipoca", "Farofa", "Jaca", "Chinela", "Geringonça", "Gaitada", "Presepada", "Munganga", "Zoada"],
   "jeitos": [
-    ["Ligeiro", "Ligeira"], ["Brabo", "Braba"], ["Afinado", "Afinada"], ["Arretado", "Arretada"], ["Avexado", "Avexada"], ["Aperreado", "Aperreada"], ["Manhoso", "Manhosa"],
-    ["Danado", "Danada"], ["Dengoso", "Dengosa"], ["Teimoso", "Teimosa"], ["Invocado", "Invocada"], ["Enluarado", "Enluarada"], ["Dorminhoco", "Dorminhoca"], ["Animado", "Animada"], ["Valente", "Valente"],
-    ["Elétrico", "Elétrica"], ["Assanhado", "Assanhada"], ["Cheiroso", "Cheirosa"], ["Folgado", "Folgada"], ["Rouco", "Rouca"]
+    ["Arretado", "Arretada"], ["Avexado", "Avexada"], ["Aperreado", "Aperreada"], ["Invocado", "Invocada"], ["Desmantelado", "Desmantelada"], ["Desembestado", "Desembestada"], ["Enxerido", "Enxerida"],
+    ["Amostrado", "Amostrada"], ["Buliçoso", "Buliçosa"], ["Treloso", "Trelosa"], ["Cismado", "Cismada"], ["Escabreado", "Escabreada"], ["Encabulado", "Encabulada"], ["Emburrado", "Emburrada"],
+    ["Estabanado", "Estabanada"], ["Esbaforido", "Esbaforida"], ["Malassombrado", "Malassombrada"], ["Pidão", "Pidona"], ["Fujão", "Fujona"], ["Chorão", "Chorona"], ["Comilão", "Comilona"],
+    ["Dorminhoco", "Dorminhoca"], ["Dengoso", "Dengosa"], ["Cheiroso", "Cheirosa"], ["Assanhado", "Assanhada"], ["Rouco", "Rouca"], ["Gaiato", "Gaiata"], ["Roncador", "Roncadora"],
+    ["Fofoqueiro", "Fofoqueira"], ["Elétrico", "Elétrica"], ["Turbinado", "Turbinada"], ["Supersônico", "Supersônica"], ["Ligeirinho", "Ligeirinha"], ["Brabíssimo", "Brabíssima"], ["Afinadíssimo", "Afinadíssima"]
   ]
 }

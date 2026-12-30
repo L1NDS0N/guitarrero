@@ -39,6 +39,7 @@ final class Rules {
         int[] pull;                                         // para onde arrastar, esquerdo e direito (Thumbs)
         boolean soft;                                       // não arrastar não custa nada
         int moon;                                           // lua do toque (Moons.orbit): o tipo, ou 0
+        int[] turn;                                         // a volta de cada polegar (Moons.start e way); 0: não gira
         double till;                                        // até quando a volta dela vale
         Note to, from;                                      // slide (Thumbs.glides): a chegada desta nota, ou a saída que leva a ela
         int tie;                                            // segunda nota de uma ligada (Thumbs.ties): HAMMER ou PULL
@@ -83,7 +84,7 @@ final class Rules {
     final double[] cordAt;
     Note armed, glide;                                      // glide: chegada do slide, ou segunda nota da ligada, que está na mão
     boolean stick, bare;                                    // sala com setas: stick, aponta com o manche; bare, teclado e MIDI, em que a seta não pede nada
-    private final boolean[] swiped = new boolean[12];       // por lado, as quatro direções de Thumbs e, depois, meia volta e volta inteira; só depois de apertar
+    private final boolean[] swiped = new boolean[16];       // por lado, as quatro direções de Thumbs e, depois, meia volta e volta inteira, como o relógio e ao contrário; só depois de apertar
     /** Pino que saiu da esteira arrastado (ok) ou que escapou da mão: só para desenhar. */
     static final class Gone { int l, dir; boolean ok; double t; }
     final java.util.ArrayDeque<Gone> gone = new java.util.ArrayDeque<>();
@@ -184,10 +185,11 @@ final class Rules {
         boolean bad = false;
         int down = 0;
         for (int l = 0; l < lanes; l++) if ((held >> l & 1) != 0) down |= 1 << Thumbs.side(l, lanes);
-        if (n.moon > 0) {                                   // a volta em torno do botão: sem ela, ou soltando antes, a nota se perde
-            int s = Thumbs.side(Integer.numberOfTrailingZeros(n.mask), lanes);
-            if (swiped[8 + s * 2 + n.moon - 1]) { armed = null; pulled = t; java.util.Arrays.fill(swiped, false); late(n); }
-            else if ((down >> s & 1) == 0 || t > n.till) { armed = null; java.util.Arrays.fill(swiped, false); slip(n); }
+        if (n.moon > 0) {                                   // a volta em torno do botão, para o lado da lua: sem ela, ou soltando antes, a nota se perde. Nas duplas, cada polegar dá a sua
+            boolean all = true, off = false;
+            for (int s = 0; s < 2; s++) if (n.turn[s] > 0 && !swiped[(Moons.way(n.turn[s]) > 0 ? 8 : 12) + s * 2 + n.moon - 1]) { all = false; off |= (down >> s & 1) == 0; }
+            if (all) { armed = null; pulled = t; java.util.Arrays.fill(swiped, false); late(n); }
+            else if (off || t > n.till) { armed = null; java.util.Arrays.fill(swiped, false); slip(n); }
             return;
         }
         for (int s = 0; s < 2; s++) {
@@ -290,7 +292,7 @@ final class Rules {
             for (int i = first; i < notes.length && notes[i].ms <= t; i++) if (notes[i].st == 0 && (notes[i] != glide || notes[i].tie == Thumbs.HAMMER)) down |= notes[i].mask;
             for (int l = 0; l < lanes; l++) if (hold[l] != null) heldMask |= 1 << l;
             heldMask |= down;
-            if (armed != null) swipes = 4095;
+            if (armed != null) swipes = 4095 | Thumbs.spin(0, 15) | Thumbs.spin(1, 15);
             if (glide != null) {
                 heldMask |= glide.from.mask;
                 if (t >= glide.ms && glide.tie == Thumbs.PULL) heldMask &= ~(1 << Thumbs.source(glide)); else if (t >= glide.ms && glide.tie == 0) swipes |= glide.mask << 12;
@@ -304,9 +306,9 @@ final class Rules {
             down &= ~bit; heldMask &= ~bit;
         }
         held = heldMask;
-        for (int l = 0; l < lanes; l++) if ((down >> l & 1) != 0) { fresh[l] = t; int s = Thumbs.side(l, lanes); java.util.Arrays.fill(swiped, s * 4, s * 4 + 4, false); swiped[8 + s * 2] = swiped[9 + s * 2] = false; }      // o arrasto de antes não serve
+        for (int l = 0; l < lanes; l++) if ((down >> l & 1) != 0) { fresh[l] = t; int s = Thumbs.side(l, lanes); java.util.Arrays.fill(swiped, s * 4, s * 4 + 4, false); swiped[8 + s * 2] = swiped[9 + s * 2] = swiped[12 + s * 2] = swiped[13 + s * 2] = false; }      // o arrasto de antes não serve
 
-        for (int k = 0; k < 12; k++) if ((swipes >> k & 1) != 0) swiped[k] = true;
+        for (int k = 0; k < 16; k++) if ((swipes >> (k < 12 ? k : k + 6) & 1) != 0) swiped[k] = true;      // as voltas ao contrário vêm depois dos bits do slide (Thumbs.spin)
         carry(t, down, swipes);
 
         int covered = 0;

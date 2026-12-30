@@ -36,23 +36,24 @@ export const named = list => names(list);
 /** Pergunta em box quais instrumentos fazer nas músicas que entrarem, desta em diante. Devolve a lista, ou null se a pessoa desistir. now: os de agora; first: há músicas esperando a resposta. */
 export function choose(box, now, first) {
   return new Promise(ok => {
+    let said = null;                                         // fechar de outro jeito é desistir
     const form = el('form'), set = el('fieldset'), bar = el('div', '', 'botoes'), go = el('button', first ? 'Escutar' : 'Guardar', 'principal'), no = el('button', 'Cancelar'), hint = el('p');
-    set.append(el('legend', 'Quais instrumentos você quer tocar?'));
+    const title = el('h2', 'Quais instrumentos você quer tocar?'); set.setAttribute('aria-label', title.textContent);
     const checks = MAPS.map(key => {
       const label = el('label'), c = el('input');
       c.type = 'checkbox'; c.value = key; c.checked = now.includes(key);
       label.append(c, ` ${PARTS[key]}`); set.append(label);
       return c;
     });
-    const picked = () => checks.filter(c => c.checked).map(c => c.value), end = v => { box.replaceChildren(); box.hidden = true; ok(v); };
+    const picked = () => checks.filter(c => c.checked).map(c => c.value), end = v => { said = v; box.close(); };
     const tell = () => { go.disabled = !picked().length; hint.textContent = picked().length ? 'Vale para todas as músicas que você trouxer. Outro instrumento se acrescenta depois, em cada música, e a voz para cantar vem sempre junto.' : 'Marque pelo menos um.'; };
     set.onchange = tell; tell();
     hint.setAttribute('role', 'status');
     go.type = 'submit'; no.type = 'button'; no.onclick = () => end(null);
     form.onsubmit = e => { e.preventDefault(); end(picked()); };
-    bar.append(no, go); form.append(set, hint, bar);
-    box.replaceChildren(form); box.hidden = false;
-    form.scrollIntoView?.({ block: 'nearest' });
+    bar.append(no, go); form.append(title, set, hint, bar);
+    box.replaceChildren(form); box.addEventListener('close', () => { box.replaceChildren(); ok(said); }, { once: true });
+    box.showModal();
     go.focus();
   });
 }

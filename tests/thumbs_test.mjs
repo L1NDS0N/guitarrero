@@ -126,6 +126,7 @@ export function check() {
     const c = rock(bpm, chords, runs), at = `rock a ${bpm}, ${chords}, ${runs}, dificuldade ${d}`, touch = { split: true, moons: true }, p = new Play(c, d, 4, { touch, auto: true }), beat = 60000 / bpm, m = sound(p.notes, new Play(c, d, 4, { touch: { split: true } }).notes, 4, at);
     for (const [a, z] of c.climax) assert(m.some(n => n.ms >= a - beat * 1.2 && n.ms <= a + beat * 7.2), `${at}: refrão sem lua na entrada`);
     assert(m.every(n => c.climax.some(([a, z]) => n.ms >= a - beat * 1.2 && n.ms <= z + beat * 1.2)), `${at}: lua em lugar banal`);
+    assert(m.every(n => n.ms >= p.notes[0].ms + 3000 && n.till - n.ms >= (both(n) ? 560 : 580)), `${at}: lua cedo demais, ou volta apertada`);
     assert(m.length >= 5 && m.some(both) && m.some(n => !both(n)), `${at}: ${m.length} luas, ${m.filter(both).length} duplas`);
     for (let t = 0; t < p.notes.at(-1).ms + 2000; t += 12) p.step(t, 0, 0); assert.strictEqual(p.hits, p.notes.length, `${at}: robô`);
   }
@@ -140,9 +141,10 @@ export function check() {
   const back = new Curl(26, 0); for (let i = 1; i <= 50; i++) { const a = (i < 16 ? i : 30 - i) * 0.16; back.add(26 * Math.cos(a), 26 * Math.sin(a)); } assert(back.did & 4, 'errou o lado, voltou e completou');
 
   // Só apertar, soltar antes, dar meia volta na inteira ou girar para o outro lado: a nota se perde. A volta certa vale o mesmo de sempre; nas duplas, as duas
-  const chart = { beats: Array.from({ length: 40 }, (_, i) => i * 500), bars: Array.from({ length: 10 }, (_, i) => i * 4), climax: [[6000, 10000]], notes: [[], [], [[6000, 0, 0, 1, 1, 1, 1]], []] };
+  const chart = { beats: Array.from({ length: 40 }, (_, i) => i * 500), bars: Array.from({ length: 10 }, (_, i) => i * 4), climax: [[6000, 10000]], notes: [[], [], [[1000, 0, 0, 1, 1, 1, 1], [6000, 0, 0, 1, 1, 1, 1]], []] };
+  assert.deepStrictEqual(new Play({ ...chart, climax: [[1000, 4000]] }, 2, 4, { touch: { split: true, moons: true } }).notes.map(n => !!n.moon), [false, false], 'a primeira nota da música não é lua');
   const go = (kind, turn, bits, off = 9000) => {
-    const p = new Play(chart, 2, 4, { touch: { split: true, moons: true } }), n = p.notes[0], mask = (turn[0] ? 1 : 0) | (turn[1] ? 8 : 0); assert(n.moon, 'lua no começo do refrão'); Object.assign(n, { moon: kind, turn, till: 7500, mask });
+    const p = new Play(chart, 2, 4, { touch: { split: true, moons: true } }), n = (p.notes.shift(), p.notes[0]), mask = (turn[0] ? 1 : 0) | (turn[1] ? 8 : 0); assert(n.moon, 'lua no começo do refrão'); Object.assign(n, { moon: kind, turn, till: 7500, mask });
     for (let t = 5900; t < 8000; t += 10) p.step(t, t >= 6000 && t < off ? mask : 0, t === 6000 ? mask : 0, bits[t] ?? 0);
     return [p.hits, p.misses, p.score];
   }, YES = [1, 0, 50], NO = [0, 1, 0], one = [5, 0], R = bitsOf(0, 1), L = bitsOf(0, 4);

@@ -68,7 +68,7 @@ function places(spans, beats, bars) {
   return out;
 }
 
-const WAIT = [[560, 700, 1050], [500, 620, 950]], MOST = [0, 1000, 1500], ONE = [170, 150], READY = 80;       // Difícil e Expert. WAIT: ms para dar a volta, dupla, meia e inteira; ONE: o mínimo entre duas notas do polegar que ficou sozinho; MOST: o máximo que se espera pela volta; READY: o polegar chega solto
+const WAIT = [[640, 700, 1050], [620, 640, 950]], FIRST = 3000, MOST = [0, 1000, 1500], ONE = [170, 150], READY = 80;       // Difícil e Expert. WAIT: ms para dar a volta, dupla, meia e inteira, contando quem aperta atrasado; FIRST: nos primeiros ms da música os polegares ainda estão chegando; ONE: o mínimo entre duas notas do polegar que ficou sozinho; MOST: o máximo que se espera pela volta; READY: o polegar chega solto
 /** Luas de quem toca na tela, depois de thumbs(): na entrada do refrão e nas explosões (climax, do arquivo das notas; sem ele, peaks). Põe na nota moon (o tipo), turn (a volta de cada polegar) e till (até quando ela vale).
  *  Enquanto um polegar gira, as notas dele passam para o outro botão, e a combinação vira uma nota só, que vale o mesmo (worth). Nem hora, nem duração, nem pontos mudam: se para caber fosse preciso, a lua vai para outra nota. */
 export function orbit(notes, beats, bars, lanes, diff, climax = null) {
@@ -96,7 +96,7 @@ export function orbit(notes, beats, bars, lanes, diff, climax = null) {
   for (const [b, close] of places(spans, beats, bars)) {
     const from = beats[Math.max(0, b - (close ? 4 : 1))], to = beats[Math.min(beats.length - 1, b + (close ? 1 : 7))] ?? 1e9, kinds = [];
     notes.forEach((n, i) => {
-      if (n.ms < from || n.ms >= to || n.ms - last < APART || n.moon) return;
+      if (n.ms < from || n.ms >= to || n.ms - last < APART || n.ms < notes[0].ms + FIRST || n.moon) return;
       let k = b; while (k > 0 && beats[k] > n.ms + 40) k--; while (k + 1 < beats.length && beats[k + 1] <= n.ms + 40) k++;      // a batida da nota
       const on = Math.abs(beats[k] - n.ms) <= 40, cost = Math.abs(k - b) * (close ? 0.3 : 0.5) + (on ? bar.has(k) ? 0 : 0.8 : 1.6) - (n.sus >= need[HALF] ? 1 : 0) + (n.flags & ~1 ? 0.5 : 0), s = side(low(n.mask)), both = !!(n.mask & n.mask - 1);
       const two = fits(i, 2, need[0]);

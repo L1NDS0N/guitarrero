@@ -68,7 +68,9 @@ final class Atelie {
     /** Um botão inteiro, nos nomes que a esteira usa: pino, de cima e onda, na cor da pista e no Fogo Assombrado. */
     void button(final Oficina.Piece seal, final Oficina.Piece style, final int lane, Done d) {
         ask(() -> {
+            long t = System.nanoTime();
             use(seal);
+            long read = System.nanoTime();
             if (rims == null) rims = host.piece("aros.webp");
             Map<String, Bitmap> m = new LinkedHashMap<>();
             boolean plate = style.num == Pintor.NEON || style.num == Pintor.VITRAL;
@@ -80,6 +82,7 @@ final class Atelie {
                 Pintor.Pic w = pintor.wave(style.wave, rgb);
                 m.put((k == 0 ? "WAVE" : "WAVE_SP") + lane, Bitmap.createBitmap(w.px, w.w, w.h, Bitmap.Config.ARGB_8888));
             }
+            host.log("OFICINA " + (lane + 1) + " " + seal.key + " " + style.key + ": " + (read - t) / 1000000 + " ms para buscar, " + (System.nanoTime() - read) / 1000000 + " ms para pintar");
             return m;
         }, d);
     }

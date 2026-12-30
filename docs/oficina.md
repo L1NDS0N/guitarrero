@@ -23,7 +23,7 @@ O motor é C (`shared/oficina/tinta.c` e `estilos.c`); mudou, rode `tools/build_
 
 Só a esteira de quem joga usa `skins`. Continuam do jogo os que informam algo: a estrela, os alvos e as ligadas. Enquanto a pintura não fica pronta, ou sem internet, aparece o botão do jogo.
 
-No Android, relevos e aros não vão no APK: `Host.piece` os baixa por `Nets.java`, conferindo tamanho e soma pelo `oficina-arquivos.json` que o build faz. Quem fica nos botões do jogo não baixa nada, nas duas versões.
+No Android, relevos e aros não vão no APK: `Host.piece` os baixa por `Nets.java`, conferindo tamanho e soma pelo `arquivos.json` que o build faz. Quem fica nos botões do jogo não baixa nada, nas duas versões.
 
 ## Desenhos feitos à mão
 - `python3 tools/oficina_relevos.py [bicho]`: o relevo de cada bicho, a partir dos moldes de `tools/bichos.py`. Bicho novo entra também em `bichos`, no `oficina.json`, com a largura e a altura que ele mostra

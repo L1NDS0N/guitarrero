@@ -71,13 +71,12 @@ def main(out):
     art.resize((art.width * 3 // 4, art.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "opcoes.webp", quality=72, method=6)
     keeps = Image.open(WEB / "assets/vida.webp").convert("RGBA")
     keeps.resize((keeps.width * 3 // 4, keeps.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "vida.webp", quality=74, alpha_quality=70, method=6)
-    shutil.copy(WEB / "assets/feira.webp", a)      # a folha do segundo cenário, aberta só quando ele é o escolhido
     run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/cena.wasm", out / "gen/br/guitarrero/Cena.java", "br.guitarrero"])
     (out / "gen/br/guitarrero/Cena.bin").replace(a / "cena.bin")
     run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/oficina/simples.wasm", out / "gen/br/guitarrero/Tinta.java", "br.guitarrero", "solta"])      # quem pinta os botões
     (out / "gen/br/guitarrero/Tinta.bin").replace(a / "tinta.bin")
-    pieces = {f.name: {"size": f.stat().st_size, "sha": hashlib.sha256(f.read_bytes()).hexdigest()} for f in sorted((WEB / "assets/oficina").glob("*.webp"))}
-    (a / "oficina-arquivos.json").write_text(json.dumps(pieces))               # os relevos e os aros, 1,2 MB, o aplicativo baixa quando precisa (Nets.java)
+    far = [WEB / "assets/feira.webp", *sorted((WEB / "assets/oficina").glob("*.webp"))]      # o que só serve a quem escolhe: a Feira e os botões da Oficina, 1,5 MB, baixado na primeira vez (Nets.java)
+    (a / "arquivos.json").write_text(json.dumps({str(f.relative_to(WEB / "assets")): {"size": f.stat().st_size, "sha": hashlib.sha256(f.read_bytes()).hexdigest()} for f in far}))
     for f in ("GermaniaOne-Regular.ttf", "Sancreek-Regular.ttf"):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
@@ -97,7 +96,7 @@ def main(out):
     shutil.copytree(ROOT / "android/mao", a / "mao", dirs_exist_ok=True)       # página que lê a mão pela câmera; as redes o aplicativo baixa na primeira vez (Nets.java)
     for f in ("camera", "hands", "air", "libras", "escola", "maos", "hand-worker", "olho"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "mao")
-    for f in ("olho.wasm", "olho-rapido.wasm", "sinais.webp", "arquivos.json", "LICENCA.txt"):
+    for f in ("olho.wasm", "olho-rapido.wasm", "arquivos.json", "LICENCA.txt"):
         shutil.copy(WEB / "assets/mao" / f, a / "mao")
     shutil.rmtree(a / "charts")                    # sobra de quando a lista era outra
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)

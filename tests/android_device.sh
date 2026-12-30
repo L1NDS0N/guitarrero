@@ -261,6 +261,7 @@ if [ $separa = 2 ] && [ -n "${expert:-}" ]; then
   adb shell am force-stop $P; adb logcat -c; adb shell am start -n $P/.MainActivity --es ir fila >/dev/null
   espera '^ESTUDIO ' $limite; read -r _ _ f2 _ _ e2 _ < <(log | grep '^ESTUDIO ' | tail -1); log | grep -a 'ouvido: ' | sed 's/^/       /'
   log | grep -qE 'ouvido: continua do trecho [1-9]' && [ "$f2 $e2" = "$facil $expert" ] && ok "fechado no meio, continuou do trecho, com as mesmas notas" || { no "continuar do meio: $f2 e $e2 notas, eram $facil e $expert"; log | grep -aE '^(FILA|OUVIDO|ERRO)' | tail; }
+  log | grep -q '^OUVIDO rede .*: guardada' && ! log | grep -qE '^OUVIDO rede .*: baixada|Baixando o separador' && ok "aberto de novo, o separador vem do aparelho, sem baixar" || { no "o separador baixou de novo"; log | grep -aE '^OUVIDO' | head; }
   caiu 'continuar do meio'
 fi
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

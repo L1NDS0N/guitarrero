@@ -3585,7 +3585,7 @@ const online = {
     const ctx = await browser.newContext(), p = await ctx.newPage(), from = path.join(ROOT, 'build/android/assets/ouvido');
     mine.getStore()?.push(ctx);
     p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => m.type() === 'error' && p.errors.push(m.text()));
-    const asked = [], half = new Map(); let kept = {}, cut;
+    const asked = [], half = new Map(); let kept = {}, cut, have = false;      // have: as redes já estão no aparelho
     await p.exposeBinding('keep', (_, i, b64) => { half.set(i, Buffer.from(b64, 'base64')); if (half.size === 2) cut?.(); });
     await p.exposeBinding('drop', () => half.clear());
     await ctx.route('**/*', r => {
@@ -3594,7 +3594,7 @@ const online = {
       if (u.startsWith('/meio/')) return r.fulfill({ body: half.get(+u.slice(6)), contentType: 'application/octet-stream' });
       if (u.startsWith('/faixa/')) return r.fulfill({ body: Buffer.from(kept[u.slice(7)], 'base64'), contentType: 'application/octet-stream' });
       const f = u === '/som' ? sound : u === '/ouvido.html' ? path.join(from, 'ouvido.html') : /^\/js\/[a-z-]+\.js$/.test(u) ? path.join(from, u.slice(4)) : /^\/assets\/ouvido\/[a-z]+\.net$/.test(u) ? path.join(WEB, u) : /^\/assets\/ouvido\/(motor\.wasm|rapido\.wasm|redes\.json)$/.test(u) ? path.join(from, u.slice(15)) : null;
-      return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
+      return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream', headers: /\.net$/.test(u) ? { 'X-Guardado': have ? '1' : '0' } : {} }) : r.fulfill({ status: 404, body: '' });
     });
     const talk = (want, kept) => p.addInitScript(([want, kept, ready]) => {
       window.out = null; window.steps = []; window.asks = [];
@@ -3604,7 +3604,9 @@ const online = {
     await talk(['guitarra', 'bateria']);
     const closed = new Promise((ok, no) => { cut = ok; setTimeout(() => no(new Error(`nenhum trecho guardado: ${p.errors}`)), 60000).unref(); });
     await p.goto('https://appassets.androidplatform.net/ouvido.html');
-    await closed; cut = null; await p.goto('about:blank');
+    await closed; cut = null;
+    assert((await p.evaluate(() => steps)).some(([, t]) => /^Baixando/.test(t)), 'da primeira vez, diz que baixa');
+    await p.goto('about:blank'); have = true;
     const ready = half.size;
     assert(ready >= 2 && [...half.keys()].every((k, i) => k === i), `trechos: ${[...half.keys()]}`);
     asked.length = 0; await talk(['guitarra', 'bateria']);
@@ -3613,6 +3615,7 @@ const online = {
     const got = await p.evaluate(() => ({ out: out.charts ?? out, names: out.names, quiet: out.quiet, stems64: window.stems, steps, time: window.time, stems: Object.entries(window.stems ?? {}).map(([k, b]) => [k, atob(b).slice(0, 4), atob(b).length]) }));
     assert(got.stems.length === 3 && got.stems.every(([, m, n]) => m === 'OggS' && n > 1e5 && n < 5e5), `faixas: ${JSON.stringify(got.stems)}`);
     assert(!got.out.code, JSON.stringify(got.out));
+    assert(!got.steps.some(([, t]) => /^Baixando/.test(t)), 'com as redes guardadas, não diz que baixa (#220)');
     assert(/^0:4\d de música em \d+ s \(abrir \d+, separar \d+, notas \d+\)$/.test(got.time), `tempo: ${got.time}`);
     assert(got.out.guitarra.notes[3].length > 100 && got.out.bateria.notes[3].length > 80 && Math.abs(got.out.guitarra.length_ms - 48000) < 2500, JSON.stringify([got.out.guitarra.length_ms, got.out.guitarra.notes[3].length]));
     assert(got.steps.length > 5 && got.steps.every(([v], i, a) => !i || v >= a[i - 1][0] - 1e-6) && got.steps.some(([, t]) => t), 'andamento');

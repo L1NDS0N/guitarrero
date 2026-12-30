@@ -10,7 +10,8 @@ for (const f of ['ear-fit', 'moves-fit', 'harmony', 'transcribe', 'moves', 'riff
 }
 from.worker = done['band-worker'];
 from.box = false;                                           // quem guarda as redes é o Java
-from.crew = (navigator.hardwareConcurrency || 2) < 8 ? 2 : (navigator.deviceMemory ?? 4) >= 8 ? 5 : navigator.deviceMemory < 4 ? 3 : 4;      // cada um ocupa uns 70 MB
+const { want, lead, was, kept, by, crew } = JSON.parse(app.job());
+from.crew = crew || ((navigator.hardwareConcurrency || 2) < 8 ? 2 : (navigator.deviceMemory ?? 4) >= 8 ? 5 : navigator.deviceMemory < 4 ? 3 : 4);      // cada um ocupa uns 70 MB
 from.busy = () => app.playing();                            // sobra processador para quem está jogando enquanto isso
 // A faixa do instrumento vai em Opus; quem a encaixa na gravação é o Java, com o decodificador que vai tocá-la
 async function stem(part, pcm) {
@@ -41,10 +42,10 @@ async function opened(mix) {
   }
   return out;
 }
-const { want, lead, was, kept, by } = JSON.parse(app.job()), stop = new AbortController(), step = (v, text) => { if (!app.at(v, text || '')) stop.abort(); };
+const stop = new AbortController(), step = (v, text) => { if (!app.at(v, text || '')) stop.abort(); };
 try {
   let full;
-  try { full = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await (await fetch('som')).arrayBuffer()); } catch { throw Object.assign(new Error('formato'), { code: 'rede' }); }      // o Java tenta do jeito dele
+  try { full = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await (await fetch('som')).arrayBuffer()); } catch { throw Object.assign(new Error('formato'), { code: 'formato' }); }      // o Java tenta do jeito dele
   const ctx = new OfflineAudioContext(1, Math.ceil(full.duration * RATE), RATE), src = ctx.createBufferSource();
   src.buffer = full; src.connect(ctx.destination); src.start();
   const mix = (await ctx.startRendering()).getChannelData(0).slice(), side = c => full.getChannelData(Math.min(c, full.numberOfChannels - 1)).slice(), left = side(0), right = side(1);
@@ -63,4 +64,4 @@ try {
   const s = v => Math.round(v), text = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} de música em ${s(performance.now() / 1000)} s (abrir ${s(open + took.redes)}, separar ${s(took.separar)}, notas ${s(took.notas)})`;
   console.log(`ouvido: ${text}, com ${from.crew} trabalhadores`); app.took(text);
   app.done(JSON.stringify({ charts, names, quiet }));
-} catch (e) { console.log(`ouvido: ${e.message}`); if (e.code !== 'cancelada' && e.code !== 'rede') app.whole(); app.fail(e.code || 'rede'); }
+} catch (e) { console.log(`ouvido: ${e.message}`); if (!['cancelada', 'rede', 'parou'].includes(e.code)) app.whole(); app.fail(e.code || 'parou'); }

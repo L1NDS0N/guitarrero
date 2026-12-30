@@ -29,7 +29,7 @@ async function fetchNet(name, { size, sha }, got, signal) { // da gaveta do nave
     const { done, value } = await pipe.read();
     if (done) break;
     if (n + value.length > size) throw fail('rede');
-    all.set(value, n); n += value.length; got(value.length, true);
+    all.set(value, n); n += value.length; got(value.length, r.headers.get('X-Guardado') !== '1');      // no aplicativo, quem guarda é o Java, e diz se já tinha
   }
   if (n !== size || !await good(all.buffer)) throw fail('rede');
   await box?.put(url, new Response(all)).catch(() => {});   // sem espaço: baixa de novo da próxima vez
@@ -38,10 +38,11 @@ async function fetchNet(name, { size, sha }, got, signal) { // da gaveta do nave
 
 function worker() {                                         // um trabalhador; ask() espera a resposta de cada pedido, na ordem
   const w = from.worker ? new Worker(from.worker, { type: 'module' }) : new Worker(new URL('./band-worker.js', import.meta.url), { type: 'module' }), wait = [];
+  let over = false;                                         // encerrado: quem ainda pede algo ouve que foi cancelado
   const fall = e => { for (const x of wait.splice(0)) x.no(e); };
   w.onmessage = ({ data }) => { if (data.v !== undefined) return wait[0]?.step?.(data.v); const x = wait.shift(); if (!x) return; if (data.error) x.no(fail(data.error)); else x.ok(data.out); };
-  w.onerror = w.onmessageerror = e => { e.preventDefault?.(); console.warn(`separador: ${e.message ?? 'mensagem ilegível'}`); fall(fail('rede')); };
-  return { ask: (op, data, move = [], step) => new Promise((ok, no) => { wait.push({ ok, no, step }); w.postMessage({ op, ...data }, move); }), stop: () => { w.terminate(); fall(fail('cancelada')); } };
+  w.onerror = w.onmessageerror = e => { e.preventDefault?.(); console.warn(`separador: ${e.message ?? 'mensagem ilegível'}`); fall(fail('parou')); };
+  return { ask: (op, data, move = [], step) => new Promise((ok, no) => { if (over) return no(fail('cancelada')); wait.push({ ok, no, step }); w.postMessage({ op, ...data }, move); }), stop: () => { over = true; w.terminate(); fall(fail('cancelada')); } };
 }
 
 const AHEAD = 4;                                            // trechos abertos por vez: mais que isso só ocupa memória
@@ -124,11 +125,11 @@ async function remeasure(ear, team, mix) {
  * give(instrumento, faixa): recebe o som separado, em mono a 22050 Hz, de cada um que toca, pedido ou não (lift.js).
  * kept: { instrumento: faixa } de outra vez, já no lugar: aí não se baixa nem se separa nada, e give não é chamado. held e by: como em listen.
  * half: { done: [trechos prontos, de outra vez], save(trecho, faixas) }: continua de onde parou, com as mesmas notas.
- * Devolve { charts: { instrumento: notas, ou null se quase não toca }, names: as faixas desta separação, quiet: as que quase não tocam }. Erros com .code: 'rede' (não deu para baixar ou rodar), 'muda', 'cancelada'.
+ * Devolve { charts: { instrumento: notas, ou null se quase não toca }, names: as faixas desta separação, quiet: as que quase não tocam }. Erros com .code: 'rede' (não deu para baixar), 'parou' (faltou memória, ou um trabalhador caiu), 'velho' (não roda aqui), 'muda', 'cancelada'.
  */
 export async function hearBand({ mix, left, right }, want, lead, step = () => {}, signal, was, give, kept = null, held = null, by = null, half = null) {
   if (signal?.aborted) throw fail('cancelada');
-  if (!kept && !able()) throw fail('rede');
+  if (!kept && !able()) throw fail('velho');
   const crew = [], stop = () => crew.forEach(w => w.stop()), names = kept ? Object.keys(kept) : want.includes('teclado') ? [...NETS, 'teclado'] : NETS;
   signal?.addEventListener('abort', stop);
   try {

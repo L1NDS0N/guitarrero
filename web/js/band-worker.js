@@ -29,5 +29,5 @@ const DO = {
 };
 onmessage = ({ data }) => {
   try { const out = DO[data.op](data); postMessage({ out }, ArrayBuffer.isView(out) ? [out.buffer] : Array.isArray(out) ? out.map(x => x.pcm.buffer) : []); }
-  catch (e) { if (!e.code) console.warn(`separador, ${data.op}: ${e.stack}`); postMessage({ error: e.code || (['rede', 'memoria'].includes(e.message) || e instanceof RangeError || e instanceof WebAssembly.RuntimeError ? 'rede' : String(e)) }); }
+  catch (e) { if (!e.code) console.warn(`separador, ${data.op}: ${e.stack}`); postMessage({ error: e.code || (e.message === 'rede' ? 'rede' : e.message === 'memoria' || e instanceof RangeError || e instanceof WebAssembly.RuntimeError ? 'parou' : String(e)) }); }
 };

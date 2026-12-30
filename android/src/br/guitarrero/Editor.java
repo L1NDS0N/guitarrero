@@ -236,6 +236,7 @@ final class Editor {
     }
     private void shut() { ask = null; g.focus = 0; }
     private void card() {
+        g.asking();
         final float cw = Math.min(w, 560), in = cw - 40, gap = 8, bw = (in - gap * (cols - 1)) / cols;
         String[] t = about.isEmpty() ? new String[0] : g.a.wrap(about, 15, in);
         int rows = (labels.length + cols - 1) / cols;

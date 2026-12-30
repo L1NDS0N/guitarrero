@@ -1,4 +1,5 @@
 // Web Audio: a música é o relógio da partida; os efeitos ficam prontos na memória.
+import { FILES } from './clicks.js';
 import { RIFF, riff } from './pedal.js';
 import { ALONE, BLUE, GONE, PLAY, REST, peak, room, soft, unpack } from './lift.js';
 
@@ -15,7 +16,7 @@ export async function wake() {
     duck.channelCountMode = 'explicit';                     // música mono sai igual dos dois lados: sem isto, os lados do fogo azul (E - D) pendiam para a esquerda
     under = ctx.createGain();     // a música, para baixar quando alguém fala
     duck.connect(under).connect(ctx.destination);
-    for (const n of ['taca', 'azul', 'ambience', 'gameover', 'snap', 'wrong', 'fim', 'cem', 'uivo', 'alavanca', 'volta', 'fogueira', 'coruja', 'angola', ...SCREAMS.flatMap(s => ['', ...VOICES].map(v => `gritos/${s}${v}`))])
+    for (const n of ['taca', 'azul', 'ambience', 'gameover', 'snap', 'wrong', 'fim', 'cem', 'uivo', 'alavanca', 'volta', 'fogueira', 'coruja', 'angola', ...FILES.map(f => `nav/${f}`), ...SCREAMS.flatMap(s => ['', ...VOICES].map(v => `gritos/${s}${v}`))])
       fetch(`assets/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { fx[n] = b; if (dark && n in NIGHT) ambience(true); }).catch(() => {});
   }
   if (ctx.state !== 'running') await ctx.resume();
@@ -32,6 +33,11 @@ function shot(name, rate = 1, vol = 1, loop = false, delay = 0) {
   return { s, g };
 }
 export const play = shot;
+/** Um som de navegação (clicks.js), abaixo da prévia e da trilha. */
+export const nav = name => shot(`nav/${name}`, 1, 0.7);
+/** Para os testes: que som de navegação é este pedaço da memória. */
+export const navOf = buffer => FILES.find(f => fx[`nav/${f}`] === buffer);
+navOf.ready = () => FILES.every(f => fx[`nav/${f}`]);
 
 // Quando a garrafa quebra: o vidro, o "taca o pau, doido!" do lobisomem por cima do uivo dele, num arquivo só (tools/gritos.py)
 export function star() { err('azul', 1, 0.6); }
@@ -272,6 +278,8 @@ export function stop() {
 }
 /** Atraso da caixa de som, em ms. */
 export const latency = () => (ctx.outputLatency || ctx.baseLatency || 0) * 1000;
+/** A música da partida, ou a do editor, está tocando. */
+export const sounding = () => !!node;
 export const running = () => ctx?.state === 'running';
 
 // Posição que está saindo na caixa de som agora, em ms

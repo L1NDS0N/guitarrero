@@ -157,7 +157,7 @@ final class Game implements Rules.Events {
     private float dragX, dragY;
     private boolean dragged;
 
-    static final class Button { float x, y, w, h; Runnable go; String text; }
+    static final class Button { float x, y, w, h; Runnable go; String text, kind; }      // kind: o som dele (Clicks), se não for o de entrar
     final List<Button> buttons = new ArrayList<>();
     /** Lugar de cada botão da tela de agora, para o teste conferir que cabem nela. */
     List<float[]> places() { List<float[]> l = new ArrayList<>(); for (Button b : buttons) l.add(new float[] {b.x, b.y, b.w, b.h}); return l; }
@@ -786,6 +786,7 @@ final class Game implements Rules.Events {
     });
     Sample sample() { Sample h = sample; return h != null && h.of == previa.turnOf ? h : null; }
     private void hearing(double t) {
+        if (screen == Screen.PLAY || screen == Screen.DRILL) clicks.take(t, true);      // tocando, nada: nem depois
         Library.Song s = screen == Screen.SONGS && !parts.open() && steps.chosen() ? song : null;
         if (s != null && far(s)) s = null;                  // a que ainda se baixa não toca antes
         previa.turn(s == null ? null : s.id, s == null ? 0 : s.length - s.lead, t, sampleOn && room == null);
@@ -1336,19 +1337,40 @@ final class Game implements Rules.Events {
     private long now;                                       // hora do quadro, para o que se mexe no menu
 
     private int plugged;                                    // instrumentos MIDI ligados, vistos do menu
+    /* Os sons de navegação (#189): a tela não os conhece. Aqui se compara o que ela mostra com o quadro anterior, e Clicks escolhe um só. */
+    final Clicks clicks = new Clicks();
+    private int windows, asked, hadWindows, hadAsked;       // janelas com X e perguntas desenhadas neste quadro, e no anterior
+    private Screen heardIn = Screen.MENU;
+    private Library.Song resting;                           // a música em que a fileira estava
+    /** Esta tela é uma pergunta. Chame a cada quadro. */
+    void asking() { asked++; }
+    private void chime() {
+        if (asked > hadAsked) clicks.say("pergunta");
+        if (windows != hadWindows) clicks.say(windows > hadWindows ? "abre" : "fecha");
+        if (screen == Screen.LOADING && heardIn != screen && !resuming) clicks.say("largada");
+        if (screen == Screen.SONGS && heardIn == screen && resting != null && song != resting) clicks.say("passa");
+        hadAsked = asked; hadWindows = windows; heardIn = screen; resting = screen == Screen.SONGS ? song : null; asked = windows = 0;
+        String s = clicks.take(now, screen == Screen.TUNER || screen == Screen.WATCH || screen == Screen.SCENE || screen == Screen.EDITOR && snd.playing());
+        if (!s.isEmpty()) snd.fx("nav-" + s, 1, 0.7f);
+    }
+    private static final List<String> LEAVE = java.util.Arrays.asList("Voltar", "Fechar", "Cancelar", "Agora não", "Depois");
+    private void press(Button b) { clicks.say(b.kind != null ? b.kind : LEAVE.contains(b.text) ? "volta" : "entra"); b.go.run(); }
     private void uiInput() {
+        chime();
         List<float[]> tap; List<Key> key;
         synchronized (this) { tap = new ArrayList<>(taps); key = new ArrayList<>(keys); taps.clear(); keys.clear(); }
-        for (float[] p : tap) { Button b = at(p[0], p[1]); if (b != null) { b.go.run(); return; } }
+        for (float[] p : tap) { Button b = at(p[0], p[1]); if (b != null) { press(b); return; } }
         for (float[] p : tap) folk.tap(p[0], p[1]);
         if (usePad && screen == Screen.MENU && !key.isEmpty()) tips.offer("controle");
         if (screen == Screen.MENU && plugged != (plugged = midi.ports().size()) && plugged > 0) tips.offer("midi");
         for (Key k : key) {
-            if (screen == Screen.EDITOR && editor.key(k) || screen == Screen.OPTIONS && panel.key(k) || folk.key(k) || story.key(k)) continue;
-            if (k == Key.BACK) { back(); return; }
+            if (screen == Screen.EDITOR && editor.key(k) || screen == Screen.OPTIONS && panel.key(k) || folk.key(k) || story.key(k)) { clicks.say(k == Key.OK ? "entra" : k == Key.BACK ? "volta" : "passa"); continue; }
+            if (k == Key.BACK) { clicks.say("volta"); back(); return; }
             if (k == Key.START && screen == Screen.PAUSE) { resume(); return; }
-            if (k == Key.OK || k == Key.START) { if (focus >= 0 && focus < buttons.size()) buttons.get(focus).go.run(); return; }
+            if (k == Key.OK || k == Key.START) { if (focus >= 0 && focus < buttons.size()) press(buttons.get(focus)); return; }
+            int was = focus;
             move(k);
+            if (focus != was) clicks.say("passa");
         }
     }
     /** Um convite espera resposta, e dá para mostrá-lo agora. */
@@ -1438,7 +1460,7 @@ final class Game implements Rules.Events {
     /** Botão que agora não dá: apagado, sem responder. */
     void off(String s, float x, float y, float w, float h) {
         zone(x, y, w, h, () -> { });
-        buttons.get(buttons.size() - 1).text = s;
+        buttons.get(buttons.size() - 1).text = s; buttons.get(buttons.size() - 1).kind = "nao";
         Buttons.box(a, x, y, w, h, false, false, false, true, lit(buttons.size() - 1) ? Buttons.BLUE : 0);
         Buttons.label(a, s, x, y, w, h, 14.5f, false, Buttons.OFF_INK);
     }
@@ -1452,7 +1474,7 @@ final class Game implements Rules.Events {
     void group(String[] names, int now, float x, float y, float w, float h, Pick go) {
         int first = buttons.size(), n = names.length;
         float bw = w / n;
-        for (int i = 0; i < n; i++) { final int k = i; zone(x + i * bw, y, bw, h, () -> go.at(k)); buttons.get(first + i).text = names[i]; }
+        for (int i = 0; i < n; i++) { final int k = i; zone(x + i * bw, y, bw, h, () -> go.at(k)); buttons.get(first + i).text = names[i]; buttons.get(first + i).kind = "muda"; }
         Buttons.box(a, x, y, w, h, false, false, false, false, 0);
         for (int pass = 0; pass < 2; pass++) for (int i = 0; i < n; i++) {      // a escolhida e a do foco por cima das outras
             boolean f = lit(first + i), down = held(x + i * bw, y, bw, h);
@@ -1478,6 +1500,7 @@ final class Game implements Rules.Events {
     void close(float right, float y, Runnable go) { close(right, y, false, go); }
     void close(float right, float y, boolean dark, Runnable go) {
         float s = Buttons.LEAST, x = right - s;
+        windows++;
         boolean down = held(x, y, s, s), f = zone(x, y, s, s, go);
         buttons.get(buttons.size() - 1).text = "Fechar";
         Buttons.close(a, x + s / 2, y + s / 2, 19, down, f ? dark ? Buttons.EMBER : Buttons.BLUE : 0);
@@ -1675,7 +1698,8 @@ final class Game implements Rules.Events {
         {"slide", "Slide", "No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar."},
         {"tie", "Hammer-on e pull-off", "No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira."},
         {"moon", "Luas", "A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche."},
-        {"sample", "Prévia da música", "Ao parar numa música da lista, ela começa a tocar. Desligada, só toca no botão."}};
+        {"sample", "Prévia da música", "Ao parar numa música da lista, ela começa a tocar. Desligada, só toca no botão."},
+        {"clicks", "Sons do menu", "Um toque de corda ao passar, abrir, voltar e trocar um ajuste. Na partida, nenhum."}};
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     static final String[][] GRAPHICS = {{"Alto", "Tudo no máximo"}, {"Médio", "Quase igual, e pesa menos"}, {"Leve", "Para celular mais fraco"}, {"Mínimo", "O mais leve de todos"}};      // perfis gráficos, iguais aos da web
     private volatile boolean upOn;                          // a pessoa quis a tela em pé: o jogo abre deitado
@@ -1687,7 +1711,7 @@ final class Game implements Rules.Events {
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
     boolean rooms() { return wan != null || wifi(); }
-    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : i == 22 ? moonsOn : sampleOn; }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : i == 22 ? moonsOn : i == 23 ? sampleOn : clicks.on; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1712,12 +1736,14 @@ final class Game implements Rules.Events {
         else if (i == 20) slides = v;
         else if (i == 21) tiesOn = v;
         else if (i == 22) moonsOn = v;
-        else sampleOn = v;
+        else if (i == 23) sampleOn = v;
+        else clicks.on = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
     void flip(int i) {
         boolean on = opt(i);
         opt(i, !on);
+        clicks.say(on ? "desliga" : "liga");
         host.save(OPTIONS[i][0], on ? "0" : "1");
         if (i == 1 && chart != null) showLyrics();
         if (i == 6 && !on) host.buzz(120, 0.8f);
@@ -2667,6 +2693,7 @@ final class Game implements Rules.Events {
         long sum = 0;
         StringBuilder names = new StringBuilder();
         for (JSONObject c : l) { sum += c.optLong("size"); names.append(names.length() > 0 ? ", " : "").append(c.optString("title")); }
+        asking();
         boolean one = l.size() == 1, met = room.optBoolean("met");
         boolean up = tall();                                // em pé, um botão embaixo do outro
         float full = Math.min(520, vw - 44), x = vw / 2 - full / 2, y = card(Math.min(560, vw - 8), up ? met ? 326 : 380 : 270, one ? "Receber a música?" : "Receber " + l.size() + " músicas?");

@@ -742,6 +742,39 @@ const cases = {
     }
     return [p, 'música e artista sem acento, letras que pulam, teclado e voltar, em cinco telas'];
   },
+  async 'sons do menu'() {                                  // #189: cada gesto toca o seu som, um só, com o dedo, o teclado e o mouse; na partida, nenhum; desligado, nada
+    const spy = q => q.addInitScript(() => { window.heard = []; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const n = window.guitarrero?.navOf?.(this.buffer); if (n) heard.push(n); return start.apply(this, a); }; });
+    const p = await open('?auto', { kept: { ...SEEN, sample: false }, before: spy }), names = [];
+    await p.mouse.click(4, 4); await p.waitForFunction(() => guitarrero.navOf?.ready());
+    const after = async (what, act, want) => {
+      await p.waitForTimeout(120); await p.evaluate(() => { heard.length = 0; }); await act(); await p.waitForTimeout(120);
+      const got = await p.evaluate(() => heard.map(n => n.replace(/\d$/, ''))); assert.deepStrictEqual(got, want ? [want] : [], `${what}: ${got}`); names.push(want);
+    };
+    await after('a seta passa de um a outro', () => p.keyboard.press('ArrowDown'), 'passa');
+    await after('abrir Opções', () => p.click('.abrir-opcoes'), 'abre');
+    await after('trocar de assunto', () => p.click('#assunto-som'), 'muda');
+    await after('desligar', () => p.click('[data-opt=cry]'), 'desliga');
+    await after('ligar', () => p.click('[data-opt=cry]'), 'liga');
+    await after('fechar', () => p.click('#fechar-opcoes'), 'fecha');
+    await after('fechar pelo teclado', async () => { await p.click('.abrir-opcoes'); await p.waitForTimeout(120); await p.evaluate(() => { heard.length = 0; }); await p.keyboard.press('Escape'); }, 'fecha');
+    await after('entrar', () => p.click('#abrir-musicas'), 'entra');
+    await after('outra capa', () => p.click('#lista button:not([aria-current=true])'), 'passa');
+    await p.evaluate(() => { const l = [...document.querySelectorAll('#lista button')]; l[0].click(); });
+    await step(p, 'perfil');
+    await after('os ajustes da partida', () => p.click('#abrir-ajustes'), 'abre');
+    await after('Esc fecha', () => p.keyboard.press('Escape'), 'fecha');
+    await after('voltar', () => p.click('#voltar-menu'), 'volta');
+    await step(p, 'dificuldade');
+    await after('a largada', () => p.click('#tocar'), 'largada');
+    await p.waitForFunction(() => guitarrero.screen === 'jogo'); await p.evaluate(() => { heard.length = 0; });
+    for (const k of ['ArrowDown', 'ArrowLeft', 'a', 's']) await p.keyboard.press(k);
+    await p.waitForTimeout(1500); assert.deepStrictEqual(await p.evaluate(() => heard), [], 'som de menu na partida');
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa'); await p.waitForTimeout(150);
+    await p.evaluate(() => [...document.querySelectorAll('[data-in=pausa] button')].find(b => /Sair/.test(b.textContent)).click()); await p.waitForFunction(() => guitarrero.screen !== 'pausa');
+    await p.evaluate(() => { document.querySelector('.abrir-opcoes').click(); }); await p.click('#assunto-som'); await p.click('[data-opt=clicks]');
+    await after('desligados', async () => { await p.click('#assunto-tela'); await p.waitForTimeout(100); await p.click('#fechar-opcoes'); }, '');
+    return [p, `${new Set(names.filter(Boolean)).size} sons, um por gesto; na partida e desligados, nenhum`];
+  },
   async 'prévia'() {                                        // a música escolhida toca no menu (#184): uma de cada vez, com a barra, a letra e o acorde no ponto
     const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, kept: { ...SEEN, lanes: 4 } });
     // Conta quantos tocadores do navegador soam a cada instante, sem depender do que o jogo diz de si

@@ -20,6 +20,8 @@ As músicas do fim da partida (`web/assets/fim.mp3` e `cem.mp3`) são composiç�
 | Contrabaixo | [Sneakybass](https://github.com/sfzinstruments/karoryfer.sneakybass), de D. Smolken (Karoryfer) |
 | Palhetas da sanfona (gaita Hohner), zabumba, bacalhau e triângulo | [VCSL](https://github.com/sgossner/VCSL), da Versilian Studios |
 
+Os sons do menu (`web/assets/nav/`) saem de `tools/nav_sfx.py`, com a mesma guitarra (Emilyguitar) e, da VCSL, o couro abafado, o bumbo e o triângulo.
+
 O rojão é sintetizado em `tools/end_sfx.py`.
 
 O que não está aqui é sintetizado por `tools/build_sfx.py`: a pancada do fim (`gameover`).

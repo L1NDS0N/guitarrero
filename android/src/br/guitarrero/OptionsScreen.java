@@ -12,7 +12,7 @@ final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
         {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins", "sample"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
-        {"Som", "cry", "buzz", "hum", "silent", "wide", "tuner", "pedals"},
+        {"Som", "cry", "clicks", "buzz", "hum", "silent", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
         {"Controle", "botoes", "pads", "moves", "shake", "lean", "hand", "skins", "rever"},
         {"Aparelho", "graficos", "place", "cam", "cloud", "space", "bells", "rom", "about"}};

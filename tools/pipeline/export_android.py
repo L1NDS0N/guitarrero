@@ -113,6 +113,7 @@ def main(out):
     jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", say(rate, ch)) for n, rate, ch in (("taca", "24k", "1"), ("alavanca", "28k", "1"), ("volta", "28k", "1"), ("gameover", "28k", "1"), ("snap", "28k", "1"), ("wrong", "28k", "1"), ("fim", "40k", "2"), ("uivo", "32k", "2"))]
     jobs += [(WEB / "assets/cem.mp3", a / "sfx/cem.ogg", say("40k", "2", "-t", "5.4", "-af", "afade=t=out:st=5.1:d=0.3"))]
     jobs += [(WEB / "assets/azul.mp3", a / "sfx/azul.ogg", say("32k", "2", "-t", "5.3", "-af", "afade=t=out:st=4.3:d=1"))]
+    jobs += [(f, a / "sfx" / f"nav-{f.stem}.ogg", say("32k", "2")) for f in sorted((WEB / "assets/nav").glob("*.mp3"))]      # os sons do menu
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     icon = Image.open(ROOT / "assets/raw/icone.png").convert("RGB").resize((192, 192), Image.Resampling.LANCZOS)      # a turma: tools/icon.py

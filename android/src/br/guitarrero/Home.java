@@ -117,6 +117,7 @@ final class Home {
     }
 
     private void question(float vw) {
+        g.asking();
         a.rect(0, -g.lift(), vw, 360 + 2 * g.lift(), 0x88000000);
         float w = 320, x = (vw - w) / 2, y = g.card(w, 170, "Sair do jogo?");
         String[] l = a.wrap(g.working() ? "As músicas da fila continuam sendo feitas." : "A fogueira fica acesa, esperando.", 15, w - 50);

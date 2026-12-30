@@ -3933,6 +3933,14 @@ const cases = {
     await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('não', 'NotAllowedError'); }; });
     await step(p, 'instrumento'); await p.tap('#com-voz'); assert.match(await p.textContent('#cantar'), /recorde cantando/); await p.tap('#cantar-comecar'); await p.waitForSelector('#carga-erro:visible'); assert.match(await p.textContent('#carga-erro'), /negado/); await both('negado');
     await p.tap('#cancelar'); await p.waitForFunction(() => guitarrero.screen === 'musicas');
+    // Cantoria: com o microfone negado e a letra desligada, a letra e as faixas passam, sem placar nem recorde
+    const kept = await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.guitarrero).best));
+    await step(p, 'instrumento'); await p.tap('#com-voz'); await p.tap('#cantar-livre'); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }); await at(p, 9000); await both('livre');
+    const free = await p.evaluate(() => [guitarrero.play.hits, guitarrero.play.misses, guitarrero.play.score, guitarrero.play.free]); assert.deepStrictEqual(free, [0, 0, 0, true]); assert.strictEqual(await live(), 0);
+    await p.tap('#botao-pausa'); assert.match(await p.textContent('#pausa-parte'), /Cantoria/); await p.tap('#voltar');
+    await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 90000 }); await p.waitForTimeout(900); await both('livre-fim');
+    assert.strictEqual(await p.textContent('#fim-titulo'), 'Fim da cantoria'); assert.strictEqual(await p.textContent('#fim-dados'), ''); assert(!await p.isVisible('#fim-recordes')); assert.strictEqual(await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.guitarrero).best)), kept, 'a Cantoria mexeu nos recordes');
+    await p.tap('#fim .sair'); await p.waitForFunction(() => guitarrero.screen === 'musicas');
     // Tocar depois é tocar
     await p.tap('#tocar'); await p.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.play.lanes === 5 && !guitarrero.singing); assert.strictEqual(await live(), 0);
     return [p, `${nums}; no navegador, ${end.hits} de ${end.all} sílabas`];

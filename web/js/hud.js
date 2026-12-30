@@ -332,7 +332,7 @@ export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = fal
   const x0 = -side(), x1 = W + side(), up = -(1 - soft(fall)) * 260, low = few ? up : (1 - soft(fall)) * 130, w = openWidth();
   const pull = w + (Math.min(w + 46, W * 0.16) - w) * soft(props.drape) * +(p.rock < 333 || props.drape > 0.02);
   if (open >= 1) curtains(c, pull, 1);
-  if (fall > 0) {
+  if (fall > 0 && !p.free) {                                // na Cantoria não há placar
     const wheel = few ? 50 : 58, row = few ? 80 : 90, use = p.sp >= SP_MIN && !p.spOn && now % 900 < 600, near = tall() && ready(p);
     for (const x of [0.27, 0.73]) rope(c, x0 + 5 + wheel * x, 20, x0 + 5 + wheel * x, row + 10 + up);
     drawWheel(c, p, x0 + 5, (few ? 32 : 33) + up, wheel, now); drawRow(c, p, x0 + 6, row + up, wheel - 1);

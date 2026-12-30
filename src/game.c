@@ -155,7 +155,7 @@ static int play_round(const uint8_t *chart, Outcome *out, int again) {
 	g.split  = g.su.mode != M_SOLO;
 	acts_find(h, chart);
 	g.beat_i = g.lyr_i = g.now = g.solo_i = g.solo_hit = g.solo_tot = g.solo_msg = 0;
-	play_init(&pl[0], 0, chart, g.su.diff[0], 0);
+	play_init(&pl[0], 0, chart, g.su.diff[0], g.su.bass);
 	play_init(&pl[1], 1, chart, g.su.diff[1], g.su.mode == M_COOP);
 	if (g.su.cpu2) {                           // chefes tocam melhor nas dificuldades altas
 		static const int16_t skill[NDIFF] = {3350, 3520, 3680, 3800, 3800};

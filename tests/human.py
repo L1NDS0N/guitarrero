@@ -2,6 +2,7 @@
 """Joga pelo controle, como uma pessoa, no disco final.
 
   human.py solo  jogo.cue pasta_das_musicas   acertos, erro proposital, pausa, recomeço e saída
+  human.py baixo jogo.cue pasta_das_musicas   Jogo Rápido no baixo: Triângulo escolhe, e volta à guitarra
   human.py dupla jogo.cue pasta_das_musicas   Co-op com dois controles e Star Power junto
   human.py morte jogo.cue pasta_das_musicas   duelo entre duas pessoas paradas: empate e Morte Súbita
   human.py grito jogo.cue pasta_das_musicas   os gritos do erro, sem repetir o de antes; e, no fim, "taca o pau, doido!" 1 s depois da pancada, menos para quem já saiu
@@ -75,6 +76,18 @@ def solo(cue, songs):
     assert n == 3, tty
 
 
+def baixo(cue, songs):
+    c = load(songs, "Bai")
+    low, press = c["bass"][MEDIUM], [QUICK[0], "360:triangle", QUICK[1]]
+    f0, t0 = som(play(cue, 900, press))[0]
+    tty = play(cue, f0 + 4500, press + notes_press(low, f0, t0), "390")
+    hits, total = result(tty)
+    print(f"  sozinho no baixo: {hits}/{total}")
+    assert "[FIM] fim=0" in tty and hits == total == len(low) != len(c["diffs"][MEDIUM]), tty
+    tty = play(cue, f0 + 4500, [press[0], "350:triangle", "365:triangle", press[2]])
+    assert result(tty)[1] == len(c["diffs"][MEDIUM]), tty
+
+
 def dupla(cue, songs):
     c = load(songs, "Coco")
     guitar, bass = c["diffs"][MEDIUM], c["bass"][MEDIUM]
@@ -121,4 +134,4 @@ def grito(cue, songs):
     assert cut < heard * 0.6, (heard, cut)
 
 
-{"solo": solo, "dupla": dupla, "morte": morte, "grito": grito}[sys.argv[1]](*sys.argv[2:4])
+{"solo": solo, "baixo": baixo, "dupla": dupla, "morte": morte, "grito": grito}[sys.argv[1]](*sys.argv[2:4])

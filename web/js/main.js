@@ -285,6 +285,7 @@ async function aim(go) {
 
 /** Cantando, só começa com o microfone ouvindo; se ele não abre, diz por quê. */
 async function hearMe(go) {
+  if (canto.free && chart.melody) return go();
   show('carregando'); $('#carga-nome').textContent = 'Ligando o microfone...'; $('#carga-erro').hidden = $('#sem-mao').hidden = true; $('#carga').value = 1;
   const why = chart.melody ? await canto.ready(auto) : 'Esta música ficou sem a melodia da voz.';
   if (screen !== 'carregando' || !singing) return canto.shut();
@@ -293,6 +294,8 @@ async function hearMe(go) {
 }
 /** Dá para cantar, ou para escutar a voz e descobrir: só não há o que cantar onde já se viu que a voz quase não aparece. */
 const canSing = s => !!s.melody || !!s.own && !s.quiet?.includes('voz');
+/** Na Cantoria a letra aparece mesmo desligada em Opções: é o que se canta. */
+const worded = () => opt.lyrics || singing && canto.free;
 
 // Baixa notas e áudio; devolve true quando a música está pronta
 let begun = '';                                             // o instrumento que o servidor confirmou nesta partida: um de antes disso não responde, e o placar do baixo não vai parar no ranking da guitarra
@@ -313,7 +316,7 @@ async function load(song) {
     ]);
     chart = song.own ? ch : partChart(ch, song.part);
     loading = null;
-    if (opt.lyrics) findLyrics(song);
+    if (worded()) findLyrics(song);
     return true;
   } catch (e) {
     loading = null;
@@ -333,7 +336,7 @@ async function findLyrics(song) {
   const ch = chart, found = await lyricsFor(lyricsApi, song, ch, cat.lead_ms);
   if (ch !== chart) return;
   lyrics = found;
-  sung(opt.lyrics ? found : []);
+  sung(worded() ? found : []);
 }
 
 crew.busy = () => screen === 'jogo';                        // música entrando no Estúdio com alguém tocando: a separação dá lugar
@@ -419,7 +422,7 @@ function setupOptions() {
       if (k.startsWith('meme')) memes.changed(k);
       if (k === 'buzz' && opt.buzz) input.buzz(120, 0.8);
       if (k === 'hum' && opt.hum && opt.buzz) input.buzz(600, HUM);
-      if (k === 'lyrics' && play) { if (opt.lyrics && !lyrics) findLyrics(sel); else sung(opt.lyrics ? lyrics : []); }
+      if (k === 'lyrics' && play) { if (worded() && !lyrics) findLyrics(sel); else sung(worded() ? lyrics : []); }
     },
   });
   motion.changed = () => panel.draw();
@@ -511,7 +514,7 @@ function restart(how = AGAIN) {
     else if (ev === 'cast') { net.send({ t: 'cast', power: x }); snd.play('uivo', 1.3, 0.6); say('Lá vai feitiço!', performance.now()); }
   } });
   entry = entryOf(trial ? NONE : opt.calm ? FADE : how, play.notes[0]?.ms ?? cat.lead_ms, ahead(play.diff, SPEEDS[opt.speed]), cat.lead_ms);
-  sung(opt.lyrics && lyrics || []);
+  sung(worded() && lyrics || []);
   mended = merged(chart.chords ?? []);
   setChords(singing ? [] : mended);                        // cantando, a letra desce para junto das faixas
   if (match) stands.start(play, match.off, fingers);
@@ -520,7 +523,7 @@ function restart(how = AGAIN) {
   chart.beatI = 0;
   over = 0;
   resetView(); shown.kit = kit;
-  if (singing) { canto.play(chart, opt.diff); low(LOW); }
+  if (singing) { canto.play(chart, opt.diff); low(LOW); play.free = canto.free; }
   if (match && !mate.crowd) meetRival(lanes);
   feel.reset();
   input.reset(lanes, kit);
@@ -542,7 +545,7 @@ function pause(why) {
   pausedAt = Math.max(0, snd.position());
   snd.stop();
   $('#pausa-frase').textContent = why ?? phrase('pause');
-  $('#pausa-parte').textContent = singing ? 'Você está cantando.' : playing(tune) && `Você está tocando ${playing(tune).toLowerCase()}.`;
+  $('#pausa-parte').textContent = singing ? canto.free ? 'Você está na Cantoria.' : 'Você está cantando.' : playing(tune) && `Você está tocando ${playing(tune).toLowerCase()}.`;
   wrong = null;
   fixing = Math.max(0, chordAt(chart.chords ?? [], pausedAt));
   $('#acerto').open = false;
@@ -599,6 +602,8 @@ function finish(failed) {
   canto?.shut();
   if (trial) return endTrial(`Teste: ${play.hits} de ${play.hits + play.misses} notas${failed ? ', e a fogueira apagou' : ''}.`);
   $('#fim-ranking').textContent = $('#fim-festa').textContent = '';
+  $('#fim-recordes').hidden = singing && canto.free;
+  if (singing && canto.free) return finishFree();
   const got = vida.finish(play, tune, play.now, failed, !auto && !singing, () => (failed || !play.score || play.kit || match || attempt ? [0, 0] : [bestOf(tune)?.stars ?? 0, play.stars]));       // cantando não conta nos números de quem toca, por enquanto
   vida.drawEnd({ who: $('#fim-quem'), more: $('#fim-mais'), gains: $('#fim-ganhos') }, got, singing ? 0 : play.lanes);
   if (!failed) snd.done(play.hits === play.notes.length);
@@ -631,6 +636,19 @@ function finish(failed) {
   if (scene && !(mid && nextSong())) return tips.ask($('#fim'), scene.title, scene.text, [historyTexts.watch, () => historia.play(scene.k, () => show('fim'))], historyTexts.later);
   const help = auto || byHand || !touch ? null : treino.advise(done);      // errou o mesmo gesto várias vezes: um convite, uma vez por gesto
   if (help) tips.ask($('#fim'), help.stuck, treino.T.invite, [treino.T.try, () => treino.open('fim', help.id)], treino.T.later);
+}
+
+/** Fim da Cantoria: nada a contar, só o que fazer agora. */
+function finishFree() {
+  snd.done(false);
+  $('#fim-titulo').textContent = 'Fim da cantoria';
+  $('#fim-ranking').textContent = [tune.title, tune.artist].filter(Boolean).join(', ');
+  $('#fim-estrelas').textContent = ''; $('#fim-estrelas').setAttribute('aria-label', '');
+  for (const q of ['quem', 'dados', 'dupla', 'mais', 'ganhos']) $(`#fim-${q}`).replaceChildren();
+  $('#fim-solo').hidden = false; $('#fim-sala').hidden = true;
+  $('#fim-solo .recomecar').textContent = 'Cantar de novo';
+  drawNext(false);
+  show('fim');
 }
 
 /* ------------------------------------------------ quadro */
@@ -1172,7 +1190,7 @@ function setupNet(url) {
   block = new Block({ cat, own: () => own, saved: async (...m) => { own.push(await studio.receive(...m, own.length ? own[own.length - 1].order + 1 : 0)); await studio.fill(own); mergeOwn(); }, send: m => net.send(m), link: () => voice.talk, linked: r => voice.linked(r), always: on => { if (on) { opt.take = true; store(); drawOptions(); } return !!opt.take; }, changed: text => { if (text) warn(text); if (room) drawRoom(); } });
   stands = new Stands({ net, cat, opt, block, load, show, chart: () => chart, beat: beatOf, screen: () => screen, playing: () => !!match, out: warn, quit: () => toMenu('menu'), ask: () => openOnline(),
     acts: now => ({ beat: beatOf(now) / stride(chart.beats), solo: within(chart.solos, now), sing: within(sings, now), voice: gape(jaw, now), lead: within(leads, now), ...lens(now) }),
-    chords: () => { sung(opt.lyrics && lyrics || []); setChords(merged(chart.chords ?? [])); } });
+    chords: () => { sung(worded() && lyrics || []); setChords(merged(chart.chords ?? [])); } });
   block.crew = (t, m) => t === 'meme' ? room?.players.length === 2 && memes.hear(m, perfil.shown(room.players, 1 - room.you)) : records.news(t, m, block.share);
   memes = new MemeBox({ opt, store, server: url, send: m => net.send(m), near: m => ['direta', 'retransmitida'].includes(voice.talk?.link) && block.share.meme(m), screen: () => screen, inside: () => !!room && !room.cup, told: () => panel.draw() });
   drawOptions();
@@ -1686,7 +1704,7 @@ function setupIntro() {
 }
 
 /** A esteira volta a ser a da partida em pausa, depois do treino e do arranjo dos botões. */
-function giveBack() { if (play) { sung(opt.lyrics && lyrics || []); setChords(mended); setMoons(moons); shown.kit = !!play.kit; input.reset(play.lanes, play.kit); } }
+function giveBack() { if (play) { sung(worded() && lyrics || []); setChords(mended); setMoons(moons); shown.kit = !!play.kit; input.reset(play.lanes, play.kit); } }
 function setupArranjo() {
   arranjo = new Arranjo({
     opt, store, show, calm: () => opt.calm,

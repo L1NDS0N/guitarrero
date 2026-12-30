@@ -117,7 +117,7 @@ export class Vida {
   }
   #gains(news) {                                           // três linhas; o resto está na página
     if (!news) return [];
-    const T = this.#T, l = [...news.made.map(i => [`Suvenir inteiro: ${T.suvenires[i].name}`, 'Está na sua estante', i]), ...(this.pedals?.(news.got.map(c => c.id)) ?? []).map(n => [`Pedal novo: ${n}`, 'Está na pedaleira, em Opções, Som']), ...news.got.map(c => [`Conquista: ${c.name}`, `${c.text}. +${prize.MEDAL} fragmentos`]), ...news.met.map(g => ['Meta do dia cumprida', `${g.text}. +1 fragmento`])];
+    const T = this.#T, l = [...news.made.map(i => [`Suvenir inteiro: ${T.suvenires[i].name}`, 'Está na sua estante', i]), ...(this.pedals?.(news.got.map(c => c.id)) ?? []).map(n => [n, 'Está na pedaleira, em Opções, Som']), ...news.got.map(c => [`Conquista: ${c.name}`, `${c.text}. +${prize.MEDAL} fragmentos`]), ...news.met.map(g => ['Meta do dia cumprida', `${g.text}. +1 fragmento`])];
     if (l.length > 3) l.splice(2, l.length, [`E mais ${l.length - 2}`, 'Tudo está na sua página, no menu']);
     return l.length ? [el('ul', 'ganhos', ...l.map(([a, b, i]) => el('li', '', ...i === undefined ? [] : [this.#piece(i, 44)], el('span', '', el('b', '', a), el('small', '', b)))))] : [];
   }

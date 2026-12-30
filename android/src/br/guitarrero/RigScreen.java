@@ -26,7 +26,7 @@ final class RigScreen {
     /** Leva os pedais ligados para a partida. */
     void use() { g.snd.pedals(Pedal.chains(table, list())); }
     /** Os que vieram com estas conquistas, pelo nome. */
-    List<String> won(List<Prize.Mark> got) { List<String> l = new ArrayList<>(); for (Pedal.Item p : table.all) for (Prize.Mark m : got) if (m.id.equals(p.by)) l.add(p.name); return l; }
+    List<String> won(List<Prize.Mark> got) { List<String> l = new ArrayList<>(); for (Prize.Mark m : got) if (table.slots.contains(m.id)) l.add("Vaga nova na pedaleira"); for (Pedal.Item p : table.all) for (Prize.Mark m : got) if (m.id.equals(p.by)) l.add("Pedal novo: " + p.name); return l; }
 
     void open() { pick = page = 0; ready = dry = false; solo = null; g.go(Game.Screen.PEDALS); }
     void back() { listen(false); g.go(Game.Screen.OPTIONS); }
@@ -48,6 +48,8 @@ final class RigScreen {
     /* ---------------------------------------------- tela */
 
     private float lines(String t, float x, float y, float w, float size, int max) { List<String> l = Intro.lines(a, t, size, w); for (int i = 0; i < Math.min(max, l.size()); i++, y += size * 1.25f) a.text(l.get(i), x, y, size, Art.INK, -1, false, false); return y; }
+    /** O tamanho em que o nome cabe inteiro. */
+    private float size(String t, float most, float w) { return Math.min(most, most * w / a.width(t, most)); }
     private void draw(Pedal.Item p, float x, float y, float w, int alpha) { a.pedal(table.all.indexOf(p), x, y, w, alpha); }
 
     void draw(float vw, double t) {
@@ -56,32 +58,43 @@ final class RigScreen {
         int mine = 0;
         for (Pedal.Item p : table.all) if (p.free(g.person.prize.got)) mine++;
         a.text("Pedaleira", ox + 6, top + 27, 28, Art.CREAM, -1, true, true);
-        a.text(mine + " de " + table.all.size() + " pedais", ox + (up ? 158 : 170), top + 29, 15, Art.CREAM, -1, false, true);
+        a.text(mine + " de " + table.all.size() + " pedais, " + table.room(g.person.prize.got) + " de " + table.slots.size() + " vagas", ox + (up ? 142 : 170), top + 29, up ? 14 : 15, Art.CREAM, -1, false, true);
         g.button("Voltar", ox + full - 100, top + 9, 100, 34, false, false, this::back);
         board(ox, y0, lw, h, t);
         shelf(rx, up ? y0 + h + 8 : y0, rw, up ? UP_H - 50 - h - 14 : h, up);
         if (on) g.snd.lean(sway(t));
     }
+    private boolean up() { return g.upright(); }
     private float sway(double t) { return finger >= 0 ? held : (float) Math.sin(t / 1000 * SWING * 2 * Math.PI); }
 
     private void board(float x0, float y0, float lw, float h, double t) {
         final List<String[]> l = list();
         pick = Math.max(0, Math.min(pick, l.size() - 1));
         a.paper(x0, y0, lw, h);
-        float x = x0 + 13, w = lw - 26, step = w / table.slots, pw = Math.min(70, step - 14), ph = pw * 288 / 168, y = y0 + 12, bh = ph + 32;
+        float x = x0 + 13, w = lw - 26, step = w / table.slots.size(), pw = Math.min(70, step - 14), ph = pw * 288 / 168, y = y0 + 12, bh = ph + 32;
         a.rect(x, y, w, bh, 0xff4a2c1a);
         for (float k = x + 24; k < x + w; k += 24) a.rect(k, y, 1.5f, bh, 0xff3a2013);
-        for (int i = 0; i < table.slots; i++) {
+        final int room = table.room(g.person.prize.got);
+        List<String> shut = new ArrayList<>();
+        for (String v : table.slots) if (v != null && !g.person.prize.got.contains(v)) shut.add(v);
+        for (int i = 0; i < table.slots.size(); i++) {
             final int k = i;
             float bx = x + i * step, px = bx + (step - pw) / 2;
-            if (i < table.slots - 1) a.rect(px + pw, y + 6 + ph * 0.42f, step - pw, 3, 0xff120a07);      // o cabo de um ao outro
+            if (i < table.slots.size() - 1) a.rect(px + pw, y + 6 + ph * 0.42f, step - pw, 3, 0xff120a07);      // o cabo de um ao outro
+            if (i >= room) {
+                a.rect(px, y + 6, pw, ph, 0x60000000);
+                float ty = y + 6 + ph / 2 - 20;
+                a.text("Vaga da", px + pw / 2, ty, 11.5f, Art.CREAM, 0, false, false); a.text("conquista", px + pw / 2, ty + 13, 11.5f, Art.CREAM, 0, false, false);
+                for (String s : Intro.lines(a, g.person.table.mark(shut.get(i - room)).name, 12, pw - 4)) a.text(s, px + pw / 2, (ty += 14) + 16, 12, 0xfff4c04e, 0, false, false);
+                continue;
+            }
             if (i >= l.size()) { a.rect(px, y + 6, pw, ph, 0x30f3deab); a.text("" + (i + 1), px + pw / 2, y + 6 + ph / 2, 18, 0x90f3deab, 0, false, false); continue; }
             Pedal.Item p = table.get(l.get(i)[0]);
             boolean lit = l.get(i)[1].equals("1");
             if (i == pick) { a.rect(bx + 2, y + 2, step - 4, bh - 4, 0xfff4c04e); a.rect(bx + 4, y + 4, step - 8, bh - 8, 0xff5d3a20); }
             draw(p, px, y + 6, pw, lit ? 255 : 120);
             if (lit) { float lx = px + pw / 2, ly = y + 6 + ph * 0.12f; a.glow(lx, ly, pw * 0.2f, 0xff5a2a, 0.9f); a.rect(lx - 1.5f, ly - 1.5f, 3, 3, 0xffffe0c8); }
-            a.text(a.fit(p.name, 12, step - 6), bx + step / 2, y + ph + 17, 12, Art.CREAM, 0, false, false);
+            a.text(p.name, bx + step / 2, y + ph + 17, size(p.name, 12, step - 8), Art.CREAM, 0, false, false);
             g.zone(bx + 2, y, step - 4, bh, () -> { pick = k; solo = null; play(); });
         }
         final boolean any = !l.isEmpty();
@@ -90,7 +103,7 @@ final class RigScreen {
         float gap = 6, e = 42, m = (w - e * 2 - gap * 3) / 2;
         g.button("<", x, y, e, 36, false, true, () -> { if (any && i > 0) { pick = i - 1; save(Pedal.move(l, i, -1)); } });
         g.button(any && l.get(i)[1].equals("1") ? "Desligar" : "Ligar", x + e + gap, y, m, 36, false, false, () -> { if (any) save(Pedal.flip(l, i)); });
-        g.button("Tirar", x + e + gap * 2 + m, y, m, 36, false, false, () -> { if (any) save(Pedal.put(table, l, l.get(i)[0])); });
+        g.button("Tirar", x + e + gap * 2 + m, y, m, 36, false, false, () -> { if (any) save(Pedal.put(table, g.person.prize.got, l, l.get(i)[0])); });
         g.button(">", x + w - e, y, e, 36, false, true, () -> { if (any && i < l.size() - 1) { pick = i + 1; save(Pedal.move(l, i, 1)); } });
         y += 44;
         g.button(on ? "Parar" : "Ouvir", x, y, 66, 38, true, false, () -> listen(!on));
@@ -128,18 +141,18 @@ final class RigScreen {
         g.button(">", x + w - 56, py, 56, 34, false, true, () -> page = (page + 1) % pages);
     }
     private void item(final Pedal.Item p, final List<String[]> l, float x, float y, float w, float high) {
-        boolean open = p.free(g.person.prize.got), in = Pedal.at(l, p.id) >= 0, full = !in && l.size() >= table.slots;
+        boolean open = p.free(g.person.prize.got), in = Pedal.at(l, p.id) >= 0, full = !in && l.size() >= table.room(g.person.prize.got);
         float pw = (high - 6) * 168 / 288, bw = 62, tx = x + pw + 8, tw = w - pw - 8 - bw - 6;
         draw(p, x, y + 2, pw, open ? 255 : 90);
-        a.text(a.fit(p.name, 16, tw), tx, y + 11, 16, open ? Art.RED : GOOD, -1, false, false);
+        a.text(p.name, tx, y + 11, size(p.name, 16, tw), open ? Art.RED : GOOD, -1, false, false);
         a.text(p.kind, tx, y + 27, 12, GOOD, -1, false, false);
         lines(open ? p.text : "Vem com: " + g.person.table.mark(p.by).name, tx, y + 41, tw, 11.5f, 2);
         float bh = (high - 8) / 2 - 2;
-        if (open) g.button(in ? "Tirar" : full ? "Cheia" : "Pôr", x + w - bw, y + 2, bw, bh, in, false, () -> { if (!in) pick = l.size(); save(Pedal.put(table, l, p.id)); });
+        if (open) g.button(in ? "Tirar" : full ? "Cheia" : "Pôr", x + w - bw, y + 2, bw, bh, in, false, () -> { if (!in) pick = l.size(); save(Pedal.put(table, g.person.prize.got, l, p.id)); });
         g.button("Ouvir", x + w - bw, y + 6 + bh, bw, bh, p.name.equals(solo) && on, false, () -> hear(p.name, Collections.singletonList(p.id)));
     }
     private void combo(final Pedal.Combo c, float x, float y, float w, float high) {
-        float pw = Math.min(34, (high - 12) * 168 / 288), sw = pw * table.slots + 8, tx = x + sw + 8, tw = w - sw - 8 - 72;
+        float pw = Math.min(up() ? 34 : 27, (high - 12) * 168 / 288), sw = pw * table.slots.size() + 8, tx = x + sw + 8, tw = w - sw - 8 - 72;
         List<String> lack = new ArrayList<>(), kinds = new ArrayList<>();
         a.rect(x, y + 3, sw, high - 8, 0xff4a2c1a);
         for (int i = 0; i < c.chain.size(); i++) {
@@ -149,7 +162,9 @@ final class RigScreen {
             if (!open) lack.add(p.name);
             kinds.add(p.kind);
         }
-        a.text(a.fit(c.name, 16, tw), tx, y + 12, 16, lack.isEmpty() ? Art.RED : GOOD, -1, false, false);
+        int more = c.chain.size() - table.room(g.person.prize.got);
+        if (more > 0) lack.add(0, more == 1 ? "mais 1 vaga" : "mais " + more + " vagas");
+        a.text(c.name, tx, y + 12, size(c.name, 16, tw), lack.isEmpty() ? Art.RED : GOOD, -1, false, false);
         String s = (lack.isEmpty() ? kinds : lack).toString();
         lines((lack.isEmpty() ? "" : "Falta: ") + s.substring(1, s.length() - 1), tx, y + 29, tw, 11.5f, 3);
         float bh = (high - 8) / 2 - 2;

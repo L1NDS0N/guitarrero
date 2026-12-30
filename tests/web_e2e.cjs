@@ -2547,13 +2547,15 @@ const cases = {
     assert(got.before < 1e-4 && got.after < 1e-3 && got.held > 0.02 && got.broken < 1e-6, `som: ${JSON.stringify(got)}`);
     // a tela
     const kept = () => p.evaluate(() => (JSON.parse(localStorage.guitarrero).rig ?? []).map(o => o.join(':')).join(' ')), hears = () => p.evaluate(() => guitarrero.rack.demo);
-    await p.evaluate(() => guitarrero.vida.prize.got.push('estreia', 'trinta', 'hora'));
+    await p.evaluate(() => guitarrero.vida.prize.got.push('estreia', 'trinta', 'hora', 'cinco'));
     await p.tap('#menu .abrir-opcoes'); await p.tap('#assunto-som'); await p.tap('#abrir-pedaleira');
     await p.waitForSelector('#pedaleira[open]');
     assert.strictEqual(await p.locator('.fila-pedais button').count(), 1, 'de início, só a roda');
     assert(await p.locator('[data-pedal=boitata].falta').count() && !await p.locator('[data-pedal=boitata] button', { hasText: 'Pôr' }).count(), 'pedal que falta não se põe');
     await p.tap('[data-pedal=boitata] button'); await p.waitForFunction(() => guitarrero.rack.demo === 1);        // mas se ouve
-    await p.tap('[data-ped=prontas]'); await p.locator('[data-pronta="1"] button', { hasText: 'Montar' }).tap();
+    await p.tap('[data-ped=prontas]'); assert.strictEqual(await p.locator('.vaga.fechada').count(), 2, 'duas vagas fechadas');
+    assert(/mais 1 vaga/.test(await p.textContent('[data-pronta="1"]')) && !await p.locator('[data-pronta="1"] button', { hasText: 'Montar' }).count(), 'sem vaga, não monta');
+    await shot(p, 'pedaleira-vagas'); await p.evaluate(() => guitarrero.vida.prize.got.push('sete-dias')); await p.tap('[data-ped=pedais]'); await p.tap('[data-ped=prontas]'); await p.locator('[data-pronta="1"] button', { hasText: 'Montar' }).tap();
     assert.strictEqual(await kept(), 'wah:1 brasa:1 grota:1'); assert.strictEqual(await hears(), 3);
     await p.locator('[aria-label="Mais tarde na fila"]').tap(); assert.strictEqual(await kept(), 'brasa:1 wah:1 grota:1');
     await p.tap('#ped-pisar'); assert.strictEqual(await kept(), 'brasa:1 wah:0 grota:1'); assert.strictEqual(await hears(), 2);

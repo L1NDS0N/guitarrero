@@ -112,7 +112,7 @@ final class LifeScreen {
         List<String> l = new ArrayList<>();
         int piece = news.made.isEmpty() ? -1 : news.made.get(news.made.size() - 1);
         if (piece >= 0) l.add("Suvenir inteiro: " + table.keeps.get(piece).name);
-        for (String n : g.rack.won(news.got)) l.add("Pedal novo: " + n);
+        for (String n : g.rack.won(news.got)) l.add(n);
         for (Prize.Mark m : news.got) l.add("Conquista: " + m.name);
         if (!news.met.isEmpty()) l.add(news.met.size() == 1 ? "Meta do dia: " + news.met.get(0).text : news.met.size() + " metas do dia cumpridas");
         int room = Math.max(1, (int) ((end - y - 8) / 19)), n = l.size() > room ? room - 1 : l.size();

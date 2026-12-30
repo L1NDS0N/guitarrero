@@ -155,13 +155,16 @@ final class Pedal {
     static final class Combo { final String name; final List<String> chain = new ArrayList<>(); Combo(JSONObject o) throws JSONException { name = o.getString("name"); JSONArray l = o.getJSONArray("chain"); for (int i = 0; i < l.length(); i++) chain.add(l.getString(i)); } }
     /** O que está em pedais.json. */
     static final class Table {
-        final int slots; final List<Item> all = new ArrayList<>(); final List<Combo> ready = new ArrayList<>();
+        final List<String> slots = new ArrayList<>();      // a conquista que abre cada vaga; null: aberta desde o início
+        final List<Item> all = new ArrayList<>(); final List<Combo> ready = new ArrayList<>();
         Table(String json) throws JSONException {
             JSONObject o = new JSONObject(json);
-            slots = o.getInt("vagas");
+            for (JSONArray l = o.getJSONArray("vagas"); slots.size() < l.length(); ) slots.add(l.isNull(slots.size()) ? null : l.getString(slots.size()));
             for (JSONArray l = o.getJSONArray("pedais"); all.size() < l.length(); ) all.add(new Item(l.getJSONObject(all.size())));
             for (JSONArray l = o.getJSONArray("prontas"); ready.size() < l.length(); ) ready.add(new Combo(l.getJSONObject(ready.size())));
         }
+        /** Quantas vagas a pessoa já tem. */
+        int room(java.util.Collection<String> got) { int n = 0; for (String v : slots) if (v == null || got.contains(v)) n++; return n; }
         Item get(String id) { for (Item p : all) if (p.id.equals(id)) return p; return null; }
     }
     /** O que foi guardado, só com o que vale: pedal dela, uma vez cada, até encher. Nada guardado: a roda, que vem de início. */
@@ -169,7 +172,7 @@ final class Pedal {
         List<String[]> out = new ArrayList<>();
         JSONArray l;
         try { l = new JSONArray(kept); } catch (JSONException e) { l = new JSONArray(); for (Item p : t.all) if (p.by == null) l.put(new JSONArray().put(p.id).put(1)); }
-        for (int i = 0; i < l.length() && out.size() < t.slots; i++) {
+        for (int i = 0; i < l.length() && out.size() < t.room(got); i++) {
             JSONArray x = l.optJSONArray(i);
             Item p = x == null ? null : t.get(x.optString(0));
             if (p != null && p.free(got) && at(out, p.id) < 0) out.add(new String[] {p.id, x.optInt(1) != 0 ? "1" : "0"});
@@ -178,7 +181,7 @@ final class Pedal {
     }
     static int at(List<String[]> l, String id) { for (int i = 0; i < l.size(); i++) if (l.get(i)[0].equals(id)) return i; return -1; }
     /** Põe no fim, já ligado, ou tira. Cheia, não muda. */
-    static List<String[]> put(Table t, List<String[]> l, String id) { List<String[]> o = new ArrayList<>(l); int i = at(l, id); if (i >= 0) o.remove(i); else if (l.size() < t.slots) o.add(new String[] {id, "1"}); return o; }
+    static List<String[]> put(Table t, java.util.Collection<String> got, List<String[]> l, String id) { List<String[]> o = new ArrayList<>(l); int i = at(l, id); if (i >= 0) o.remove(i); else if (l.size() < t.room(got)) o.add(new String[] {id, "1"}); return o; }
     static List<String[]> flip(List<String[]> l, int i) { List<String[]> o = new ArrayList<>(l); if (i >= 0 && i < l.size()) o.set(i, new String[] {l.get(i)[0], l.get(i)[1].equals("1") ? "0" : "1"}); return o; }
     static List<String[]> move(List<String[]> l, int i, int by) { List<String[]> o = new ArrayList<>(l); String[] x = o.remove(i); o.add(Math.max(0, Math.min(o.size(), i + by)), x); return o; }
     /** As listas de blocos dos ligados. */

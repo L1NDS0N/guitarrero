@@ -37,9 +37,10 @@ final class PedalCheck {
             for (Object s : r.getJSONArray("got")) got.add((String) s);
             must(rows(Pedal.rig(t, got, r.getString("kept"))).equals(r.getString("out")), "pedaleira guardada: " + r + " " + rows(Pedal.rig(t, got, r.getString("kept"))));
         }
-        List<String[]> l = Pedal.rig(t, java.util.Arrays.asList("estreia", "trinta", "hora"), "[[\"wah\",1],[\"brasa\",0],[\"grota\",1]]");
+        List<String> all4 = java.util.Arrays.asList("estreia", "trinta", "hora", "cinco", "sete-dias", "trezentas");
+        List<String[]> l = Pedal.rig(t, all4, "[[\"wah\",1],[\"brasa\",0],[\"grota\",1]]");
         must(rows(Pedal.move(l, 0, 1)).equals("brasa:0 wah:1 grota:1") && rows(Pedal.move(l, 2, 1)).equals(rows(l)) && rows(Pedal.flip(l, 1)).equals("wah:1 brasa:1 grota:1"), "ordem e pisada");
-        must(rows(Pedal.put(t, Pedal.put(t, l, "wah"), "roda")).equals("brasa:0 grota:1 roda:1") && Pedal.chains(t, l).size() == 2 && rows(Pedal.rig(t, java.util.Arrays.asList("estreia", "trinta", "hora"), Pedal.text(l))).equals(rows(l)), "pôr, tirar e guardar");
+        must(rows(Pedal.put(t, all4, Pedal.put(t, all4, l, "wah"), "roda")).equals("brasa:0 grota:1 roda:1") && Pedal.chains(t, l).size() == 2 && rows(Pedal.rig(t, all4, Pedal.text(l))).equals(rows(l)), "pôr, tirar e guardar");
         float[] demo = Pedal.riff(44100);
         double off = 0;
         for (int i = 0; i < riff.length(); i++) off = Math.max(off, Math.abs(demo[i * 97] - riff.getDouble(i)));
@@ -60,11 +61,14 @@ final class PedalCheck {
                 RigScreen r = p.g.rack;
                 p.step(16);
                 must(rows(r.list()).equals("roda:1") && p.snd.chains.size() == 1, "de início, a roda");
-                p.g.person.prize.got.addAll(java.util.Arrays.asList("estreia", "trinta", "hora", "cinco-musicas"));
+                p.g.person.prize.got.addAll(java.util.Arrays.asList("estreia", "trinta", "hora", "cinco-musicas", "cinco"));
                 if (up) { p.g.go(Game.Screen.OPTIONS); p.step(16); } else Check.openOptions(p);
                 Check.option(p, "pedals"); p.step(16);
                 must(p.g.screen == Game.Screen.PEDALS, "abrir: " + p.g.screen);
-                press(p, "Combinações"); press(p, "Ouvir", 3); must(p.snd.demo.size() == 3 && rows(r.list()).equals("roda:1"), "ouvir uma combinação que falta"); press(p, "Parar"); press(p, "Montar", 1);
+                press(p, "Combinações"); press(p, "Ouvir", 3); must(p.snd.demo.size() == 3 && rows(r.list()).equals("roda:1"), "ouvir uma combinação que falta"); press(p, "Parar");
+                p.shot("pedaleira-vagas-" + (int) v[0]);
+                press(p, "Montar", 0); must(r.won(java.util.Collections.singletonList(p.g.person.table.mark("sete-dias"))).equals(java.util.Collections.singletonList("Vaga nova na pedaleira")), "aviso da vaga");
+                p.g.person.prize.got.add("sete-dias"); p.step(16); press(p, "Montar", 1);
                 must(rows(r.list()).equals("wah:1 brasa:1 grota:1") && p.snd.chains.size() == 3, "montar: " + rows(r.list()));
                 press(p, ">"); must(rows(r.list()).equals("brasa:1 wah:1 grota:1"), "ordem: " + rows(r.list()));
                 press(p, "Desligar"); must(prefs.get("rig").equals("[[\"brasa\",1],[\"wah\",0],[\"grota\",1]]") && p.snd.chains.size() == 2, "pisada: " + prefs.get("rig"));

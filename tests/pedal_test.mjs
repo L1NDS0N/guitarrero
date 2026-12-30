@@ -2,7 +2,7 @@
 // Grava as contas para o Android conferir as dele (tests/android_test.sh): node tests/pedal_test.mjs [arquivo.json]
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { Board, known, RIFF, chains, flip, free, move, put, rig, riff } from '../web/js/pedal.js';
+import { Board, known, RIFF, chains, flip, free, move, put, rig, riff, room } from '../web/js/pedal.js';
 import { soft } from '../web/js/lift.js';
 
 const read = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), T = JSON.parse(read('shared/pedais.json')), life = JSON.parse(read('shared/vida.json'));
@@ -12,7 +12,7 @@ const RATE = 24000, TAU = 2 * Math.PI, P = 0.25, by = new Set(life.conquistas.ma
 /* os dados */
 assert(new Set(ids).size === ids.length && T.pedais.filter(p => p.by === null).length === 1, 'chaves repetidas, ou mais de um pedal de início');
 for (const p of T.pedais) assert(known(p) && (p.by === null || by.has(p.by)) && p.name.length <= 18 && p.kind.length <= 18 && p.text.length <= 60, `pedal ${p.id}`);
-for (const c of T.prontas) assert(c.chain.length <= T.vagas && c.chain.every(id => ids.includes(id)) && new Set(c.chain).size === c.chain.length, `combinação ${c.name}`);
+for (const c of T.prontas) assert(c.chain.length <= T.vagas.length && c.chain.every(id => ids.includes(id)) && new Set(c.chain).size === c.chain.length, `combinação ${c.name}`);
 assert(!known({ chain: [{ op: 'futuro' }] }) && !known({}) && !known({ chain: [] }) && !known({ chain: [{ op: 'constructor' }] }), 'bloco que não existe');
 
 /* o som: um acorde dedilhado três vezes */
@@ -55,15 +55,17 @@ const ringed = wet([{ op: 'ring', hz: 500 }], tone(1200)); assert(at(ringed, 700
 const novo = { id: 'novo', chain: [{ op: 'filter', mode: 'high', hz: 2000, q: 0.7 }, { op: 'tremolo', lfo: 5, depth: 0.5 }] }, high = wet(novo.chain, noise); assert(known(novo) && at(high, 4800) > 10 * at(high, 300), 'pedal novo, só com dados');
 
 /* a pedaleira da pessoa */
-const rigs = [], rows = l => l.map(o => o.join(':')).join(' '), got = ['estreia', 'hora', 'trinta', 'cinco-musicas'];
+const rigs = [], rows = l => l.map(o => o.join(':')).join(' '), got = ['estreia', 'hora', 'trinta', 'cinco-musicas', ...T.vagas.filter(Boolean)];
 const kept = (g, l) => { const r = rig(T, g, l); rigs.push({ got: g, kept: l === undefined ? '' : JSON.stringify(l), out: rows(r) }); return r; };
 assert.equal(rows(kept([])), 'roda:1'); assert.equal(rows(kept(got, [])), ''); assert.equal(rows(kept([], [['wah', 1], ['roda', 0]])), 'roda:0', 'pedal que ainda não é dela');
 const four = kept(got, [['wah', 1], ['wah', 1], ['nada', 1], 7, ['brasa', 0], ['grota', 1], ['coro', 1], ['roda', 1]]);
 assert.equal(rows(four), 'wah:1 brasa:0 grota:1 coro:1', 'uma vez cada, até encher');
-assert.equal(rows(put(T, four, 'roda')), rows(four), 'cheia'); assert.equal(rows(put(T, put(T, four, 'brasa'), 'roda')), 'wah:1 grota:1 coro:1 roda:1');
+assert.equal(rows(put(T, got, four, 'roda')), rows(four), 'cheia'); assert.equal(rows(put(T, got, put(T, got, four, 'brasa'), 'roda')), 'wah:1 grota:1 coro:1 roda:1');
 assert.equal(rows(flip(four, 1)), 'wah:1 brasa:1 grota:1 coro:1'); assert.equal(rows(move(four, 0, 1)), 'brasa:0 wah:1 grota:1 coro:1'); assert.equal(rows(move(four, 3, 1)), rows(four));
+assert.deepEqual([[], [T.vagas[1]], got].map(g => room(T, g)), [1, 2, 4], 'vagas'); assert.equal(rows(kept(['estreia', 'trinta'], [['wah', 1], ['brasa', 1]])), 'wah:1', 'sem vaga para o segundo'); assert.equal(rows(put(T, ['estreia'], [['roda', 1]], 'wah')), 'roda:1');
+const marks = JSON.parse(fs.readFileSync(new URL('../shared/vida.json', import.meta.url))).conquistas.map(m => m.id); for (const v of [...T.vagas, ...T.pedais.map(p => p.by)]) assert(v === null || marks.includes(v), `conquista ${v}`);
 assert.equal(chains(T, four).length, 3); assert(!free({ by: null, chain: [{ op: 'futuro' }] }, []), 'bloco de um jogo mais novo');
-for (const c of T.prontas) assert(c.chain.length <= T.vagas, c.name);
+for (const c of T.prontas) assert(c.chain.length <= T.vagas.length, c.name);
 const demo = riff(44100); let top = 0; for (const v of demo) top = Math.max(top, Math.abs(v)); assert(demo.length === RIFF * 44100 && top > 0.3 && top < 0.95, `prévia: ${top}`);
 
 if (process.argv[2]) {

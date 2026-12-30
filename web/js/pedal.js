@@ -123,17 +123,19 @@ export class Board {
 
 /** Já é da pessoa? got: as conquistas dela (prize.js). Pedal com bloco de um jogo mais novo, não. */
 export const free = (p, got) => !!p && known(p) && (p.by === null || got.includes(p.by));
+/** Quantas vagas a pessoa já tem. Em T.vagas, a conquista que abre cada uma; null: aberta desde o início. */
+export const room = (T, got) => T.vagas.filter(v => v === null || got.includes(v)).length;
 /** O que foi guardado, só com o que vale: pedal dela, uma vez cada, até encher. Nada guardado: a roda, que vem de início. */
 export function rig(T, got, list) {
   const out = [];
   for (const x of Array.isArray(list) ? list : T.pedais.filter(p => p.by === null).map(p => [p.id, 1])) {
     const [id, on] = Array.isArray(x) ? x : [];
-    if (out.length < T.vagas && !out.some(o => o[0] === id) && free(T.pedais.find(p => p.id === id), got)) out.push([id, on ? 1 : 0]);
+    if (out.length < room(T, got) && !out.some(o => o[0] === id) && free(T.pedais.find(p => p.id === id), got)) out.push([id, on ? 1 : 0]);
   }
   return out;
 }
 /** Põe no fim, já ligado, ou tira. Cheia, não muda. */
-export const put = (T, list, id) => (list.some(o => o[0] === id) ? list.filter(o => o[0] !== id) : list.length < T.vagas ? [...list, [id, 1]] : list);
+export const put = (T, got, list, id) => (list.some(o => o[0] === id) ? list.filter(o => o[0] !== id) : list.length < room(T, got) ? [...list, [id, 1]] : list);
 export const flip = (list, i) => list.map((o, k) => (k === i ? [o[0], 1 - o[1]] : o));
 export function move(list, i, by) { const l = [...list], [o] = l.splice(i, 1); l.splice(clamp(i + by, 0, l.length), 0, o); return l; }
 /** As listas de blocos dos ligados. */

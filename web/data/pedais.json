@@ -1,5 +1,5 @@
 {
- "vagas": 4,
+ "vagas": [null, "cinco", "sete-dias", "trezentas"],
  "pedais": [
   {"id": "roda", "name": "Roda de Oleiro", "kind": "Roda de tom", "text": "O tom sobe e desce com o balanço, como o barro na mão.", "by": null, "look": ["#b5522b", "roda", 1],
    "chain": [{"op": "delay", "ms": [3, 3], "wet": 1}]},

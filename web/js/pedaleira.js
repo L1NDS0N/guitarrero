@@ -1,6 +1,6 @@
 // A tela da pedaleira (#202): os pedais em série, a coleção, as combinações prontas e a prévia. As contas são de pedal.js; o som, de sound.js.
 // Igual a RigScreen.java.
-import { chains, flip, free, move, put, rig } from './pedal.js';
+import { chains, flip, free, move, put, rig, room } from './pedal.js';
 
 const el = (tag, cls = '', ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const button = (text, act, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = act; return b; };
@@ -17,7 +17,7 @@ export class Pedaleira {
   /** Leva os pedais ligados para a partida. */
   use() { this.#home.snd.setPedals(chains(this.#T, this.list)); }
   /** Os que vieram com estas conquistas, pelo nome. */
-  won(ids) { return this.#T.pedais.filter(p => ids.includes(p.by)).map(p => p.name); }
+  won(ids) { return [...this.#T.vagas.filter(v => ids.includes(v)).map(() => 'Vaga nova na pedaleira'), ...this.#T.pedais.filter(p => ids.includes(p.by)).map(p => `Pedal novo: ${p.name}`)]; }
 
   setup(box) { this.#box = box; box.addEventListener('close', () => this.#hush()); }
   open() { this.#pick = 0; this.#tab = 'pedais'; this.#solo = null; this.#draw(); this.#box.showModal(); }
@@ -53,8 +53,10 @@ export class Pedaleira {
   #draw(focus) {
     const T = this.#T, list = this.list, by = id => T.pedais.find(p => p.id === id), again = (l, f) => { this.#solo = null; this.#save(l); this.#play(); this.#draw(f); };
     this.#pick = Math.max(0, Math.min(this.#pick, list.length - 1));
-    const slots = Array.from({ length: T.vagas }, (_, i) => {
+    const got = this.#home.got(), spots = room(T, got), shut = T.vagas.filter(v => v !== null && !got.includes(v));
+    const slots = T.vagas.map((_, i) => {
       const o = list[i];
+      if (i >= spots) return el('li', 'vaga fechada', el('span', '', 'Vaga da conquista'), el('b', '', this.#home.names(shut[i - spots])));
       if (!o) return el('li', 'vaga', el('span', '', `${i + 1}`));
       const p = by(o[0]), b = el('button', o[1] ? 'aceso' : '', this.#face(p), el('span', '', p.name));
       b.type = 'button'; b.dataset.vaga = i; b.setAttribute('aria-pressed', i === this.#pick); b.setAttribute('aria-label', `${p.name}, ${p.kind}, ${o[1] ? 'ligado' : 'desligado'}`);
@@ -62,7 +64,7 @@ export class Pedaleira {
       return el('li', '', b);
     });
     const i = this.#pick, now = list[i], shift = d => () => { this.#pick = i + d; again(move(list, i, d), `[data-vaga="${i + d}"]`); };
-    const keys = el('div', 'opcoes'), left = button('◀', shift(-1)), right = button('▶', shift(1)), foot = button(now?.[1] ? 'Desligar' : 'Ligar', () => again(flip(list, i), '#ped-pisar')), out = button('Tirar', () => again(put(T, list, now[0]), list.length > 1 ? '[data-vaga]' : '#ped-ouvir'));
+    const keys = el('div', 'opcoes'), left = button('◀', shift(-1)), right = button('▶', shift(1)), foot = button(now?.[1] ? 'Desligar' : 'Ligar', () => again(flip(list, i), '#ped-pisar')), out = button('Tirar', () => again(put(T, got, list, now[0]), list.length > 1 ? '[data-vaga]' : '#ped-ouvir'));
     left.setAttribute('aria-label', 'Mais cedo na fila'); right.setAttribute('aria-label', 'Mais tarde na fila'); foot.id = 'ped-pisar';
     left.disabled = !now || i === 0; right.disabled = !now || i === list.length - 1; foot.disabled = out.disabled = !now;
     keys.append(left, foot, out, right);
@@ -75,24 +77,25 @@ export class Pedaleira {
     const solo = this.#solo, said = this.#on || this.#home.snd.canPedal() || !this.#tried ? solo ? `Ouvindo só: ${solo.name}` : now ? by(now[0]).text : 'Escolha um pedal da coleção para começar.' : 'Este navegador não toca os pedais.';
 
     const tabs = el('div', 'opcoes', ...[['pedais', 'Coleção'], ['prontas', 'Combinações']].map(([k, t]) => { const b = button(t, () => { this.#tab = k; this.#draw(`[data-ped="${k}"]`); }); b.dataset.ped = k; b.setAttribute('aria-pressed', k === this.#tab); return b; }));
-    const got = this.#home.got(), mine = T.pedais.filter(p => free(p, got)).length;
+    const mine = T.pedais.filter(p => free(p, got)).length;
     const shelf = this.#tab === 'pedais' ? el('ul', 'colecao', ...T.pedais.map(p => {
-      const open = free(p, got), on = list.some(o => o[0] === p.id), full = !on && list.length >= T.vagas;
-      const use = button(on ? 'Tirar' : full ? 'Cheia' : 'Pôr', () => { if (!on) this.#pick = list.length; again(put(T, list, p.id), `[data-pedal="${p.id}"] button`); }), try_ = button('Ouvir', () => this.#alone({ name: p.name, chain: [p.id] }, `[data-pedal="${p.id}"] button:last-child`));
+      const open = free(p, got), on = list.some(o => o[0] === p.id), full = !on && list.length >= spots;
+      const use = button(on ? 'Tirar' : full ? 'Cheia' : 'Pôr', () => { if (!on) this.#pick = list.length; again(put(T, got, list, p.id), `[data-pedal="${p.id}"] button`); }), try_ = button('Ouvir', () => this.#alone({ name: p.name, chain: [p.id] }, `[data-pedal="${p.id}"] button:last-child`));
       use.disabled = !open || full; use.setAttribute('aria-label', `${on ? 'Tirar' : 'Pôr'} ${p.name}`); try_.setAttribute('aria-label', `Ouvir ${p.name}`);
       const li = el('li', open ? '' : 'falta', this.#face(p), el('div', '', el('b', '', p.name), el('small', '', p.kind), el('small', '', open ? p.text : `Vem com a conquista ${this.#home.names(p.by)}`), el('div', 'opcoes', ...open ? [use] : [], try_)));
       li.dataset.pedal = p.id;
       return li;
     })) : el('ul', 'colecao prontas', ...T.prontas.map((c, k) => {
-      const lack = c.chain.filter(id => !free(by(id), got)), use = button('Montar', () => { this.#pick = 0; again(c.chain.map(id => [id, 1]), `[data-pronta="${k}"] button`); }), try_ = button('Ouvir', () => this.#alone(c, `[data-pronta="${k}"] button:last-child`));
+      const lack = c.chain.filter(id => !free(by(id), got)).map(id => by(id).name), more = c.chain.length - spots, use = button('Montar', () => { this.#pick = 0; again(c.chain.map(id => [id, 1]), `[data-pronta="${k}"] button`); }), try_ = button('Ouvir', () => this.#alone(c, `[data-pronta="${k}"] button:last-child`));
+      if (more > 0) lack.unshift(more === 1 ? 'mais 1 vaga' : `mais ${more} vagas`);
       try_.setAttribute('aria-label', `Ouvir ${c.name}`);
-      const li = el('li', lack.length ? 'falta' : '', el('div', 'fila', ...c.chain.map(id => this.#face(by(id)))), el('div', '', el('b', '', c.name), el('small', '', lack.length ? `Falta: ${lack.map(id => by(id).name).join(', ')}` : c.chain.map(id => by(id).kind).join(', ')), el('div', 'opcoes', ...lack.length ? [] : [use], try_)));
+      const li = el('li', lack.length ? 'falta' : '', el('div', 'fila', ...c.chain.map(id => this.#face(by(id)))), el('div', '', el('b', '', c.name), el('small', '', lack.length ? `Falta: ${lack.join(', ')}` : c.chain.map(id => by(id).kind).join(', ')), el('div', 'opcoes', ...lack.length ? [] : [use], try_)));
       li.dataset.pronta = k;
       return li;
     }));
     const h = el('h2', '', 'Pedaleira'), done = button('Pronto', () => this.#box.close(), 'principal'); h.id = 'pedaleira-titulo'; done.id = 'fechar-pedaleira';
     const top = this.#box.querySelector('.estante-pedais')?.scrollTop ?? 0, right_ = el('section', 'estante-pedais', shelf);
-    this.#box.replaceChildren(el('header', '', h, el('small', '', `${mine} de ${T.pedais.length} pedais`), done),
+    this.#box.replaceChildren(el('header', '', h, el('small', '', `${mine} de ${T.pedais.length} pedais, ${spots} de ${T.vagas.length} vagas`), done),
       el('section', 'tablado', el('ol', 'fila-pedais', ...slots), el('p', '', said), keys, el('div', 'previa', hear, plain, strip), ...this.#home.lifted() ? [] : [el('p', 'conselho', 'Os pedais valem nas suas músicas, quando o jogo separa o instrumento.')]),
       el('section', 'gaveta', tabs, right_));
     right_.scrollTop = top; this.#tried = true;

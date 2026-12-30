@@ -174,7 +174,7 @@ export class Editor {
     box.replaceChildren(el('h2', title), ...[text].flat().filter(Boolean).map(t => el('p', t)));
     const bar = el('div', '', 'botoes');
     for (const [label, go, main, more = {}] of list) {
-      const b = el('button', label, main ? 'principal' : '');
+      const b = el('button', label, main ? 'principal' : label === 'Voltar' ? 'voltar' : '');
       b.type = 'button'; Object.assign(b, { disabled: !!more.off }); if ('now' in more) b.setAttribute('aria-pressed', more.now);
       if (more.note) b.append(el('small', more.note));
       b.onclick = () => { box.close(); go?.(); };
@@ -216,7 +216,7 @@ export class Editor {
 
   #build() {
     const { box } = this.home, c = this.#b.line = el('canvas');
-    const b = (key, text, label, go) => { const e = this.#b[key] = el('button', text); e.type = 'button'; e.dataset.ed = key; e.title = label; e.setAttribute('aria-label', label); e.onclick = ev => { go(); if (ev.detail && !document.querySelector('dialog[open]') && this.#on) c.focus({ preventScroll: true }); }; return e; };
+    const b = (key, text, label, go) => { const e = this.#b[key] = el('button', text, text === 'Voltar' ? 'voltar' : ''); e.type = 'button'; e.dataset.ed = key; e.title = label; e.setAttribute('aria-label', label); e.onclick = ev => { go(); if (ev.detail && !document.querySelector('dialog[open]') && this.#on) c.focus({ preventScroll: true }); }; return e; };
     const row = (...l) => { const r = el('div', '', 'fila'); r.append(...l); return r; };
     c.tabIndex = 0; c.dataset.foco = ''; c.setAttribute('role', 'application'); c.setAttribute('aria-describedby', 'editor-diz');
     c.setAttribute('aria-label', 'Linha do tempo. Setas: andar. Enter: pôr ou tirar. Espaço: tocar. 1 a 5: pôr ou tirar em cada corda. Shift e setas: mover. Mais e menos: esticar e encurtar. Ctrl C e Ctrl V: copiar e colar o compasso.');

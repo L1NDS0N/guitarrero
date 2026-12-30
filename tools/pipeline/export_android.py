@@ -3,6 +3,7 @@
 import hashlib
 import json
 import shutil
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -76,7 +77,8 @@ def main(out):
     run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/oficina/simples.wasm", out / "gen/br/guitarrero/Tinta.java", "br.guitarrero", "solta"])      # quem pinta os botões
     (out / "gen/br/guitarrero/Tinta.bin").replace(a / "tinta.bin")
     far = [WEB / "assets/feira.webp", *sorted((WEB / "assets/oficina").glob("*.webp"))]      # o que só serve a quem escolhe: a Feira e os botões da Oficina, 1,5 MB, baixado na primeira vez (Nets.java)
-    (a / "arquivos.json").write_text(json.dumps({str(f.relative_to(WEB / "assets")): {"size": f.stat().st_size, "sha": hashlib.sha256(f.read_bytes()).hexdigest()} for f in far}))
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()       # de onde o aplicativo baixa quando o site já tem outra versão
+    (a / "arquivos.json").write_text(json.dumps({"commit": commit} | {str(f.relative_to(WEB / "assets")): {"size": f.stat().st_size, "sha": hashlib.sha256(f.read_bytes()).hexdigest()} for f in far}))
     for f in ("GermaniaOne-Regular.ttf", "Sancreek-Regular.ttf"):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
@@ -104,7 +106,8 @@ def main(out):
         if f.stem not in BUNDLE:
             f.unlink()
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
-    jobs += [(WEB / "assets/ambience.mp3", a / "sfx/ambience.ogg", ["-ac", "1", "-ar", "32000", "-q:a", "1"])]
+    quiet = {"ambience": "16000", "coruja": "16000", "angola": "16000", "fogueira": "22050"}             # a noite do menu toca baixinho e sem agudo: vai mais leve
+    jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", ["-ac", "1", "-ar", rate, "-q:a", "0"]) for n, rate in quiet.items()]
     # O resto em Opus, metade do tamanho com o mesmo som. O SoundPool guarda até 1 MB aberto: em estéreo, uns 5,4 s; por isso cem e o uivo do fogo azul acabam um pouco antes, já quase mudos
     say = lambda rate, ch, *more: ["-c:a", "libopus", "-ar", "48000", "-b:a", rate, "-ac", ch, *more]
     jobs += [(f, a / "sfx" / f"{f.stem}.ogg", say("14k" if "-" in f.stem else "24k", "1")) for f in sorted((WEB / "assets/gritos").glob("*.mp3"))]

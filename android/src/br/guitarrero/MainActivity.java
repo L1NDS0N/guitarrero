@@ -76,6 +76,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (test != null && test.matches("http://(127\\.0\\.0\\.1|10\\.0\\.2\\.2):\\d+")) server = test;       // só servidor local, para testes
             String files = getIntent().getStringExtra("arquivos");       // teste: o leitor de mãos deste commit, que ainda não está no site; a soma é conferida do mesmo jeito
             if (files != null && files.matches("https://raw\\.githubusercontent\\.com/L1NDS0N/guitarrero/[0-9a-f]{40}/web/assets/")) Nets.sites = new String[] {files};
+            else if (Nets.sites.length == 2) Nets.pin(new org.json.JSONObject(Library.text(asset("arquivos.json"))).optString("commit"));
             game = new Game(art, new Library(this), sound, this, server, new Phrases(Library.text(asset("phrases.json"))));
         } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
         motion = new DeviceMotion(this, game.tilt);
@@ -146,9 +147,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override protected void onStop() { super.onStop(); if (midiOff != null) midiOff.run(); midiOff = null; }      // fora do jogo, o instrumento fica livre para os outros
     private DeviceMotion motion;
     @Override public void motion(boolean on) { motion.listen(on); }
-    @Override protected void onPause() { super.onPause(); motion.listen(false); if (micTo == null) { game.pause(); game.hand.close(); } sound.ambience(false); Away.seen(this, false); }
+    @Override protected void onPause() { super.onPause(); motion.listen(false); if (micTo == null) { game.pause(); game.hand.close(); } sound.away(true); Away.seen(this, false); }
     @Override protected void onResume() {
         super.onResume();
+        sound.away(false);
         Away.seen(this, true);
         may = allowed();
         Intent ask = Installed.ask;                         // a versão nova chegou com o jogo fora da tela
@@ -436,10 +438,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         org.json.JSONObject o = note(file);
         BitmapFactory.Options how = new BitmapFactory.Options();
         how.inScaled = false;
-        byte[] b = new byte[o.optInt("size")];
-        try (InputStream in = Nets.open(far(), file, b.length, o.optString("sha"))) {
-            for (int at = 0, n; at < b.length; at += n) if ((n = in.read(b, at, b.length - at)) < 0) throw new IOException("veio pela metade");
-        }
+        byte[] b = Nets.all(far(), file, o.optInt("size"), o.optString("sha"));
         android.graphics.Bitmap out = BitmapFactory.decodeByteArray(b, 0, b.length, how);
         if (out == null) throw new IOException("desenho estragado");
         return out;

@@ -277,6 +277,12 @@ final class Art {
         dst.set(x, y, x + w, y + h);
         c.drawRoundRect(dst, r, r, fill);
     }
+    /** Só o contorno, de canto redondo. */
+    void border(float x, float y, float w, float h, float r, float line, int color) {
+        fill.setStyle(Paint.Style.STROKE); fill.setStrokeWidth(line); fill.setColor(color);
+        dst.set(x, y, x + w, y + h);
+        c.drawRoundRect(dst, r, r, fill);
+    }
     void circle(float x, float y, float r, int color) {
         fill.setStyle(Paint.Style.FILL); fill.setColor(color);
         c.drawCircle(x, y, r, fill);

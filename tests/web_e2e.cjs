@@ -2199,7 +2199,7 @@ const cases = {
     return [p, `cor certa em ${seen.size} acordes, barra com acerto, erro e o que falta vazio, opções guardadas`];
   },
   async 'opções'() {                                        // assuntos, ajustes e legenda (#45): cabe em pé e deitado, um toque muda, no nome só a legenda, e tudo pelas setas
-    (await import('./options_test.mjs'));
+    (await import('./options_test.mjs')); (await import('./buttons_test.mjs'));
     const p = await open('', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), kept = () => p.evaluate(() => JSON.parse(localStorage.guitarrero)), text = id => p.textContent(`#opcoes-${id}`);
     await p.tap('#menu .abrir-opcoes');
     for (const [w, h] of [[640, 360], [800, 360], [844, 390], [390, 844], [360, 640], [1024, 768]]) {
@@ -2833,7 +2833,20 @@ const cases = {
     await p.evaluate(() => { guitarrero.play.flame.fill(170); }); await p.waitForTimeout(40); await shot(p, 'botoes-onda');
     const same = await p.evaluate(async () => { const { skins } = await import('/js/art.js'), g = k => { const c = skins.get(k), d = c.getContext('2d').getImageData(c.width / 2 - 40, 60, 80, 70).data; let s = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) s[i % 4] += d[i]; return s; }; const a = g('GEM0'), b = g('GEM_SP0'); return [a[1] > a[0] * 1.2 && a[1] > a[2] * 1.2, b[2] > b[0] * 1.2]; });
     assert.deepStrictEqual(same, [true, true], 'cada botão na cor da pista, e no fogo azul, azul');
-    return [p, 'peças que caem, botões montados, guardados e na esteira; tela em cinco tamanhos'];
+    // mais estrelas com menos pontos: contam uma vez só, e ficam no recorde; a peça que já se tinha não é nova
+    const short = JSON.parse(fs.readFileSync(path.join(SONGS, 'catalog.json')));
+    short.songs.find(s => s.id === 'coco-do-lobisomem').length_ms = 5000;
+    const q = await open('', { kept: { ...SEEN, best: { 'coco-do-lobisomem/0/4/2': { score: 900000, stars: 4, pct: 88 } } }, before: q => q.route('**/data/catalog.json', r => r.fulfill({ json: short })) });
+    await q.evaluate(() => { const b = guitarrero.botoes, f = b.finish.bind(b); window.seen = []; b.finish = (n, day, old, now, best) => { window.seen.push([old, now]); return f(n, day, old, now, best); }; });
+    await begin(q, 'Coco do Lobisomem', 'Fácil', 4);
+    for (let i = 0; i < 2; i++) {
+      await q.evaluate(() => { guitarrero.play.hits = guitarrero.play.notes.length; guitarrero.play.score = 10; });
+      await q.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 30000 });
+      if (!i) { await q.click('#fim-solo .recomecar'); await q.waitForFunction(() => guitarrero.screen === 'jogo'); }
+    }
+    assert.deepStrictEqual(await q.evaluate(() => [window.seen, JSON.parse(localStorage.guitarrero).best['coco-do-lobisomem/0/4/2']]), [[[4, 5], [5, 5]], { score: 900000, stars: 5, pct: 88 }], 'as estrelas novas valem uma vez');
+    assert.deepStrictEqual(await q.evaluate(() => { const b = guitarrero.botoes; b.join(['e.neon']); return b.finish({ got: [{ id: 'cheias' }], met: [] }, 20900, 0, 0, 0); }), [], 'a conquista não anuncia peça que já era da pessoa');
+    return [p, 'peças que caem, botões montados, guardados e na esteira; estrelas que valem uma vez; tela em cinco tamanhos'];
   },
   async 'mais alto'() {                                      // o som que sai de verdade: 25% da faixa, 60% no fogo azul, na mesma amostra que a música, com a faixa em Opus e em ADPCM
     const p = await open(''), got = await p.evaluate(async () => {
@@ -2902,6 +2915,28 @@ const cases = {
     assert(near(alone[0], 0.45, 0.02) && near(alone[1], 0.45, 0.02), `no erro, sem a faixa: ${said}`);
     assert(near(got.sum, 0.25, 0.012) && got.top > 0.9 && got.top <= 1.0001 && got.wrong === null && got.bad, said);
     return [p, `Opus: ${(got.opus.play * 100).toFixed(1)}% e ${(got.opus.blue * 100).toFixed(1)}%, desvio de ${got.opus.lag.toFixed(2)} ms, ${Math.round(got.opus.size / 1000)} KB em 8 s; ADPCM: ${(got.adpcm.play * 100).toFixed(1)}% e ${(got.adpcm.blue * 100).toFixed(1)}%; no teto não estoura`];
+  },
+  async 'noite no menu'() {                                 // grilos quase imperceptíveis, fogueira, um bicho de vez em quando; na música, nada disso
+    const p = await open('?auto', { before: p => p.addInitScript(sizes => {
+      window.shots = []; const read = BaseAudioContext.prototype.decodeAudioData, go = AudioBufferSourceNode.prototype.start, end = AudioBufferSourceNode.prototype.stop, link = AudioNode.prototype.connect, timer = window.setTimeout;
+      BaseAudioContext.prototype.decodeAudioData = function (b, ...a) { const n = sizes[b.byteLength]; return read.call(this, b, ...a).then(x => (x.of = n, x)); };
+      AudioNode.prototype.connect = function (to, ...a) { if (to instanceof GainNode) this.vol = to.gain; return link.call(this, to, ...a); };
+      AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer.of) shots.push(this.shot = { of: this.buffer.of, loop: this.loop, vol: this.vol?.value, cut: false }); return go.apply(this, a); };
+      AudioBufferSourceNode.prototype.stop = function (...a) { if (this.shot) this.shot.cut = true; return end.apply(this, a); };
+      window.setTimeout = (f, ms, ...a) => timer(f, f.name === 'call' ? ms / 20 : ms, ...a);              // o bicho vem vinte vezes mais cedo
+    }, Object.fromEntries(['ambience', 'fogueira', 'coruja', 'angola'].map(n => [fs.statSync(path.join(ROOT, `web/assets/${n}.mp3`)).size, n]))) });
+    await p.waitForTimeout(800); await p.evaluate(async () => { const s = await import('/js/sound.js'); await s.wake(); s.ambience(false); shots.length = 0; s.ambience(true); });
+    await p.waitForFunction(() => new Set(shots.map(s => s.of)).size === 4, null, { timeout: 15000 });
+    const k = await p.evaluate(() => shots.map(s => ({ ...s }))), one = n => k.filter(s => s.of === n);
+    assert(one('ambience').length === 1 && one('ambience')[0].loop && one('ambience')[0].vol <= 0.06, `grilos: ${JSON.stringify(one('ambience'))}`);
+    assert(one('fogueira').length === 1 && one('fogueira')[0].loop && k.every(s => s.vol < 0.31) && !one('coruja')[0].loop, JSON.stringify(k));
+    const away = on => p.evaluate(on => { Object.defineProperty(document, 'hidden', { value: on, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); return shots.filter(s => s.loop && !s.cut).length; }, on);
+    assert.deepStrictEqual([await away(true), await away(false)], [0, 2], 'a noite se cala com a página escondida, e volta com ela');
+    await begin(p, 'Coco do Lobisomem', 'Expert', 4);
+    assert.deepStrictEqual([await away(true), await away(false)], [0, 0], 'voltar à página no meio da música não liga a noite');
+    const left = await p.evaluate(async () => { const was = shots.length; await new Promise(r => setTimeout(r, 3000)); return [shots.filter(s => s.loop && !s.cut).length, shots.length - was]; });
+    assert.deepStrictEqual(left, [0, 0], 'som da noite com a música tocando');
+    return [p, 'grilos quase mudos, fogueira e bichos; calam quando a música começa e com a página escondida'];
   },
   async 'sons do erro'() {                                  // a corda só soa quando arrebenta, um grito não corta o outro, o quarto espera, e a pausa cala tudo
     const p = await open('?auto', { before: p => p.addInitScript(sizes => {

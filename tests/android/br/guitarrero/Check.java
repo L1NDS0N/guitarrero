@@ -64,7 +64,7 @@ public final class Check {
         public void duck(boolean d) { }
         boolean low; public void lower(boolean l) { low = l; }
         public void fx(String n, float r, float v) { fx.add(n); }
-        public void ambience(boolean a) { }
+        boolean night; public void ambience(boolean a) { night = a; }
         final List<Integer> bar = new ArrayList<>(); public void lever(int way, int semis) { bar.add(way); }
         List<org.json.JSONArray> chains = new ArrayList<>(), demo; public void pedals(List<org.json.JSONArray> l) { chains = l; } public void hear(List<org.json.JSONArray> l, String p) { demo = l; timbre = p; }
         String timbre;
@@ -703,9 +703,9 @@ public final class Check {
         String sum = s.toString();
         int[] asked = {0};
         String[] path = {""};
-        byte[][] give = {b};
+        byte[][] give = {b}, old = {b};
         com.sun.net.httpserver.HttpServer h = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
-        h.createContext("/", x -> { asked[0]++; path[0] = x.getRequestURI().getPath(); boolean bad = path[0].startsWith("/fora") || path[0].startsWith("/cheio") && asked[0] < 3; x.sendResponseHeaders(bad ? 500 : 200, bad ? -1 : give[0].length); if (!bad) x.getResponseBody().write(give[0]); x.close(); });
+        h.createContext("/", x -> { asked[0]++; path[0] = x.getRequestURI().getPath(); boolean bad = path[0].startsWith("/fora") || path[0].startsWith("/cheio") && asked[0] < 3; byte[] out = path[0].startsWith("/velho") ? old[0] : give[0]; x.sendResponseHeaders(bad ? 500 : 200, bad ? -1 : out.length); if (!bad) x.getResponseBody().write(out); x.close(); });
         h.start();
         String[] was = Nets.sites;
         String site = "http://127.0.0.1:" + h.getAddress().getPort();
@@ -726,11 +726,24 @@ public final class Check {
             java.nio.file.Files.write(new File(dir, "rua.webp.de-antes").toPath(), new byte[9]);
             must(java.util.Arrays.equals(pull(Nets.open(dir, "causo/rua-e37ac21c.webp", b.length, sum), 1 << 20), b) && path[0].equals("/causo/rua-e37ac21c.webp") && dir.list().length == 1 && new File(dir, "rua.webp." + sum.substring(0, 12)).delete(), "desenho da história: o nome traz a soma, e o de antes sai do aparelho: " + path[0]);
             give[0] = java.util.Arrays.copyOf(b, 40000);
-            try { pull(Nets.open(dir, "voz", b.length, sum), 1 << 20); must(false, "menor que o combinado"); } catch (java.io.IOException e) { must(path[0].equals("/ouvido/voz.net") && dir.list().length == 0, "menor não fica guardada"); }
+            try { pull(Nets.open(dir, "voz", b.length, sum), 1 << 20); must(false, "menor que o combinado"); } catch (java.io.IOException e) { must(path[0].endsWith("/ouvido/voz.net") && dir.list().length == 0, "menor não fica guardada"); }
             give[0] = new byte[60000];
             try { pull(Nets.open(dir, "voz", b.length, sum), 1 << 20); must(false, "maior que o combinado"); } catch (java.io.IOException e) { must(dir.list().length == 0, "maior não fica guardada"); }
             Nets.sites = new String[] {site + "/cheio/"}; give[0] = b; asked[0] = 0;
             must(java.util.Arrays.equals(pull(Nets.open(dir, "outra", b.length, sum), 1 << 20), b) && asked[0] == 3, "insistir com o endereço ocupado: " + asked[0]);
+            // o primeiro endereço ainda serve outra versão, do mesmo tamanho ou não: vale o seguinte, e o outro não atrasa mais
+            byte[] other2 = b.clone(); other2[9]++;
+            for (byte[] stale : new byte[][] {other2, new byte[60000]}) {
+                give[0] = b; old[0] = stale; asked[0] = 0; Nets.sites = new String[] {site + "/velho/", site + "/"};
+                must(java.util.Arrays.equals(Nets.all(dir, "oficina/boi.webp", b.length, sum), b) && path[0].equals("/oficina/boi.webp") && asked[0] == 2, "outra versão no primeiro endereço: " + asked[0]);
+                must(new File(dir, "boi.webp." + sum.substring(0, 12)).delete() && dir.list().length == 1, "só a versão certa fica: " + java.util.Arrays.toString(dir.list()));
+                Nets.sites = new String[] {site + "/velho/"};
+                for (int k = 0; k < 2; k++) try { Nets.all(dir, "oficina/boi.webp", b.length, sum); must(false, "só a versão errada"); } catch (java.io.IOException e) { /* é o esperado */ }
+                old[0] = b; must(java.util.Arrays.equals(Nets.all(dir, "oficina/boi.webp", b.length, sum), b), "o endereço atualizou: volta a valer");
+                new File(dir, "boi.webp." + sum.substring(0, 12)).delete();
+            }
+            Nets.sites = was; Nets.pin("nada"); must(Nets.sites == was, "commit que não é commit");
+            Nets.pin(sum.substring(0, 40)); must(Nets.sites.length == 3 && Nets.sites[2].endsWith("/" + sum.substring(0, 40) + "/web/assets/"), "o commit do aplicativo por último: " + Nets.sites[2]);
             Nets.sites = new String[] {site + "/fora/"};
             try { Nets.open(dir, "voz", b.length, sum); must(false, "sem endereço"); } catch (java.io.IOException e) { /* é o esperado */ }
         } finally { Nets.sites = was; h.stop(0); }
@@ -1892,7 +1905,7 @@ public final class Check {
                 case "gravar": RecCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
-                case "oficina": { File f = new File(new File(a[3]).getParentFile(), "oficina.json"); OficinaCheck.rules(f); OficinaCheck.paint(f, Files.readAllBytes(new File(assets, "tinta.bin").toPath())); OficinaCheck.screen(); break; }
+                case "oficina": { File f = new File(new File(a[3]).getParentFile(), "oficina.json"); OficinaCheck.rules(f); OficinaCheck.paint(f, Files.readAllBytes(new File(assets, "tinta.bin").toPath())); OficinaCheck.screen(); OficinaCheck.stars(); break; }
                 case "pedais": PedalCheck.rules(new File(new File(a[3]).getParentFile(), "pedais.json")); PedalCheck.screen(); break;
                 case "faixa": LiftCheck.rules(new File(new File(a[3]).getParentFile(), "faixa.json")); LiftCheck.blend(); LiftCheck.studio(new File(a[3]).getParentFile()); break;
                 case "gerador": TwinCheck.run(new File(a[3]).getParentFile()); break;

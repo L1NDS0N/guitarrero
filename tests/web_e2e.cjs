@@ -2749,6 +2749,28 @@ const cases = {
     assert(near(got.sum, 0.25, 0.012) && got.top > 0.9 && got.top <= 1.0001 && got.wrong === null && got.bad, said);
     return [p, `Opus: ${(got.opus.play * 100).toFixed(1)}% e ${(got.opus.blue * 100).toFixed(1)}%, desvio de ${got.opus.lag.toFixed(2)} ms, ${Math.round(got.opus.size / 1000)} KB em 8 s; ADPCM: ${(got.adpcm.play * 100).toFixed(1)}% e ${(got.adpcm.blue * 100).toFixed(1)}%; no teto não estoura`];
   },
+  async 'noite no menu'() {                                 // grilos quase imperceptíveis, fogueira, um bicho de vez em quando; na música, nada disso
+    const p = await open('?auto', { before: p => p.addInitScript(sizes => {
+      window.shots = []; const read = BaseAudioContext.prototype.decodeAudioData, go = AudioBufferSourceNode.prototype.start, end = AudioBufferSourceNode.prototype.stop, link = AudioNode.prototype.connect, timer = window.setTimeout;
+      BaseAudioContext.prototype.decodeAudioData = function (b, ...a) { const n = sizes[b.byteLength]; return read.call(this, b, ...a).then(x => (x.of = n, x)); };
+      AudioNode.prototype.connect = function (to, ...a) { if (to instanceof GainNode) this.vol = to.gain; return link.call(this, to, ...a); };
+      AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer.of) shots.push(this.shot = { of: this.buffer.of, loop: this.loop, vol: this.vol?.value, cut: false }); return go.apply(this, a); };
+      AudioBufferSourceNode.prototype.stop = function (...a) { if (this.shot) this.shot.cut = true; return end.apply(this, a); };
+      window.setTimeout = (f, ms, ...a) => timer(f, f.name === 'call' ? ms / 20 : ms, ...a);              // o bicho vem vinte vezes mais cedo
+    }, Object.fromEntries(['ambience', 'fogueira', 'coruja', 'angola'].map(n => [fs.statSync(path.join(ROOT, `web/assets/${n}.mp3`)).size, n]))) });
+    await p.waitForTimeout(800); await p.evaluate(async () => { const s = await import('/js/sound.js'); await s.wake(); s.ambience(false); shots.length = 0; s.ambience(true); });
+    await p.waitForFunction(() => new Set(shots.map(s => s.of)).size === 4, null, { timeout: 15000 });
+    const k = await p.evaluate(() => shots.map(s => ({ ...s }))), one = n => k.filter(s => s.of === n);
+    assert(one('ambience').length === 1 && one('ambience')[0].loop && one('ambience')[0].vol <= 0.06, `grilos: ${JSON.stringify(one('ambience'))}`);
+    assert(one('fogueira').length === 1 && one('fogueira')[0].loop && k.every(s => s.vol < 0.31) && !one('coruja')[0].loop, JSON.stringify(k));
+    const away = on => p.evaluate(on => { Object.defineProperty(document, 'hidden', { value: on, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); return shots.filter(s => s.loop && !s.cut).length; }, on);
+    assert.deepStrictEqual([await away(true), await away(false)], [0, 2], 'a noite se cala com a página escondida, e volta com ela');
+    await begin(p, 'Coco do Lobisomem', 'Expert', 4);
+    assert.deepStrictEqual([await away(true), await away(false)], [0, 0], 'voltar à página no meio da música não liga a noite');
+    const left = await p.evaluate(async () => { const was = shots.length; await new Promise(r => setTimeout(r, 3000)); return [shots.filter(s => s.loop && !s.cut).length, shots.length - was]; });
+    assert.deepStrictEqual(left, [0, 0], 'som da noite com a música tocando');
+    return [p, 'grilos quase mudos, fogueira e bichos; calam quando a música começa e com a página escondida'];
+  },
   async 'sons do erro'() {                                  // a corda só soa quando arrebenta, um grito não corta o outro, o quarto espera, e a pausa cala tudo
     const p = await open('?auto', { before: p => p.addInitScript(sizes => {
       window.shots = []; const read = BaseAudioContext.prototype.decodeAudioData; BaseAudioContext.prototype.decodeAudioData = function (b, ...a) { const n = sizes[b.byteLength]; return read.call(this, b, ...a).then(x => (x.of = n, x)); }; const go = AudioBufferSourceNode.prototype.start, end = AudioBufferSourceNode.prototype.stop;

@@ -273,7 +273,7 @@ public final class Check {
             must(c.depth() == 0, "save sem restore");
         }
         void tap(float x, float y) {
-            if (due != null || !MUTE.contains(g.screen)) step(16);      // o som do gesto de antes sai um quadro depois
+            if (due != null || !MUTE.contains(g.screen)) step(0);      // o som do gesto de antes sai um quadro depois; este não gasta tempo
             Game.Screen from = g.screen; Game.Button b = g.at(x / g.zoom, y / g.zoom - g.lift); int had = snd.navs, told = snd.news; double last = snd.rung; rolling = snd.playing(); boolean on = g.clicks.volume() > 0;
             Game.Screen was = shown;                         // o teste que troca de tela por dentro toca antes de ela aparecer
             g.touch(0, x, y, 0); step(16); g.touch(0, x, y, 2); step(16);

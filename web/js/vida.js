@@ -88,7 +88,7 @@ export class Vida {
   /* ---------------------------------------------- fim da partida */
 
   /** Resume a partida e, se quem tocou foi a pessoa (keep), guarda. now: até onde a música foi, em ms. */
-  finish(play, song, now, failed, keep) {
+  finish(play, song, now, failed, keep, stars = () => [0, 0]) {
     const sum = life.sum(play.notes, play.lanes), day = today(), mean = life.mean(this.life, play.diff);
     let news = null;
     if (keep && sum.seen) {
@@ -96,6 +96,7 @@ export class Vida {
       life.record(this.life, { id: song.id, title: song.title, part: song.part || 'guitarra', diff: play.diff, lanes: play.lanes, day, ms: Math.round(Math.max(0, Math.min(now, song.length_ms) - (this.#cat.lead_ms ?? 0))), all: play.notes.length, hits: sum.hits, seen: sum.seen, lane: sum.lane, best: play.best, done });
       life.push(this.last, [Math.floor(Date.now() / 1000), song.id, [...song.title].slice(0, 40).join(''), play.diff, play.lanes, play.pct, play.score, play.best, +done, sum.off]);
       news = prize.earn(this.prize, this.life, this.#T, day);
+      news.pieces = this.pieces?.(news, day, ...stars(), play.best) ?? [];       // as da Oficina (botoes.js)
       this.#save();
     }
     this.#news = news;
@@ -118,7 +119,7 @@ export class Vida {
   #gains(news) {                                           // três linhas; o resto está na página
     if (!news) return [];
     const gift = news.got.map(c => [c, this.pedals?.([c.id]) ?? []]);       // a que trouxe algo para a pedaleira vem antes, e diz o quê
-    const T = this.#T, l = [...news.made.map(i => [`Suvenir inteiro: ${T.suvenires[i].name}`, 'Está na sua estante', i]), ...[...gift.filter(x => x[1].length), ...gift.filter(x => !x[1].length)].map(([c, won]) => [`Conquista: ${c.name}`, won.length ? `${won.join('. ')}, em Opções, Som` : `${c.text}. +${prize.MEDAL} fragmentos`, undefined, won.length]), ...news.met.map(g => ['Meta do dia cumprida', `${g.text}. +1 fragmento`])];
+    const T = this.#T, l = [...news.made.map(i => [`Suvenir inteiro: ${T.suvenires[i].name}`, 'Está na sua estante', i]), ...[...gift.filter(x => x[1].length), ...gift.filter(x => !x[1].length)].map(([c, won]) => [`Conquista: ${c.name}`, won.length ? `${won.join('. ')}, em Opções, Som` : `${c.text}. +${prize.MEDAL} fragmentos`, undefined, won.length]), ...(news.pieces ?? []).map(([a, b]) => [a, b, undefined, true]), ...news.met.map(g => ['Meta do dia cumprida', `${g.text}. +1 fragmento`])];
     if (l.length > 3) l.splice(2, l.length, [`E mais ${l.length - 2}`, 'Tudo está na sua página, no menu']);
     return l.length ? [el('ul', 'ganhos', ...l.map(([a, b, i, won]) => el('li', won ? 'trouxe' : '', ...i === undefined ? [] : [this.#piece(i, 44)], el('span', '', el('b', '', a), el('small', '', b)))))] : [];
   }

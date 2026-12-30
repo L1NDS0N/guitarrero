@@ -14,7 +14,7 @@ final class OptionsScreen {
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "theme", "cry", "buzz", "hum", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
-        {"Controle", "pads", "moves", "shake", "lean", "hand"},
+        {"Controle", "botoes", "pads", "moves", "shake", "lean", "hand", "skins"},
         {"Aparelho", "graficos", "place", "cam", "silent", "cloud", "space", "rever", "bells"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
@@ -22,6 +22,8 @@ final class OptionsScreen {
         {"theme", "Música do menu", "A viola e o violão que tocam no menu. Na partida eles se calam."},
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
         {"pedals", "Pedaleira", "Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem."},
+        {"skins", "Meus botões", "Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando."},
+        {"botoes", "Botões na tela", "Fliperama, lado a lado ou livre, com cada botão onde você quiser. Com a tela deitada."},
         {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
         {"lean", "Inclinar ondula a nota", "O quanto o celular inclina até a nota longa ondular. Solta: um tantinho já basta. Firme: bastante."},
@@ -62,11 +64,13 @@ final class OptionsScreen {
             case "rever": o.go = g::welcome; break;
             case "tuner": o.go = () -> g.tuner.open(Game.Screen.OPTIONS); break;
             case "pedals": o.go = g.rack::open; break;
+            case "skins": o.go = g.skins::open; break;
+            case "botoes": o.on = true; o.now = Arrange.NAMES[g.board.kind]; o.go = g.arrange::open; if (g.onPins()) o.help = Arrange.HIDDEN; break;
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
             case "lean": o.flips = o.on = true; o.now = Game.SLACK[g.tilt.lithe]; o.verb = "Trocar"; o.go = g::ease; break;
             case "theme": o.flips = true; o.now = Game.LOUD[g.theme]; o.on = g.theme > 0; o.verb = "Trocar"; o.go = g::nextTheme; break;
-            case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place]; o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
+            case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place] + (g.yard.waiting() ? ", baixando" : ""); o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
             case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;
             case "graficos": o.flips = o.on = true; o.now = g.graphics() < 0 ? "Automático" : Game.GRAPHICS[g.graphics()][0]; o.verb = "Trocar"; o.go = g::nextGraphics;
                 o.help = g.graphics() < 0 ? "O jogo escolhe conforme o aparelho. Agora: " + Game.GRAPHICS[g.host.detail()][0] + "." : Game.GRAPHICS[g.graphics()][1] + "."; break;
@@ -82,8 +86,9 @@ final class OptionsScreen {
         switch (k) {
             case "rival": case "vroom": case "take": case "memes": case "memeOut": return g.rooms();
             case "moves": return g.stickInUse();
+            case "botoes": return !g.upright();             // em pé se toca nos próprios pinos
             case "lean": return g.tilt.sense != Tilt.OFF;
-            case "rever": case "space": case "bells": case "pedals": case "theme": return g.fromMenu();
+            case "rever": case "space": case "bells": case "pedals": case "skins": case "theme": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;
             case "hand": return g.fromMenu() && g.hand.able;
             case "cloud": return g.fromMenu() && g.cloud != null;
@@ -112,7 +117,7 @@ final class OptionsScreen {
         float w = Math.min(vw, 800);
         x0 = (vw - w) / 2; k = Math.max(0, (w - 640) / 160);
         rail = x0 + 6 + 8 * k; railW = 94 + 8 * k; list = x0 + 126 + 24 * k; listW = 270 + 70 * k; info = x0 + 400 + 100 * k; infoW = 234 + 52 * k;
-        // shortcut: até 7 ajustes por assunto; com mais, a linha fica baixa para o dedo e é hora de rolar ou dividir
+        // shortcut: até 8 ajustes por assunto; com mais, a linha fica baixa para o dedo e é hora de rolar ou dividir
     }
 
     void draw(float vw) {

@@ -74,7 +74,7 @@ public final class Check {
 
     /** Um aparelho: tela virtual de largura vw. */
     static boolean fresh;                                   // aparelho que nunca abriu o jogo
-    static final String TIPS = "wifi letras bloco voz acorde notas disco opcoes controle midi";
+    static final String TIPS = "wifi letras bloco voz acorde notas disco opcoes controle midi cv.causo";
     static float high = 360;                                // alto da tela virtual: maior que a largura, aparelho em pé
     static final class Phone implements Game.Host, Library.Files {
         int detail; public int detail() { return detail; } public void detail(int want) { if (want >= 0) detail = want; }
@@ -131,6 +131,7 @@ public final class Check {
         final Mic mic = ear; public Mic mic() { return mic; }
         boolean locked; Lan.Wifi wifi;                      // com ela, aparece a sala na Wi-Fi
         public Lan.Wifi wifi() { return wifi; }
+        public Bitmap story(String name, int small) throws IOException { if (offline) throw new IOException("sem internet"); if (full) throw new OutOfMemoryError("cheio"); return new Bitmap(ImageIO.read(new File(assets, "../teste/causo/" + name + ".png"))); }
         void join() { wifi = new Lan.Wifi() { public String ip() { return "127.0.0.1"; } public void lock(boolean on) { locked = on; } }; }
         public InputStream asset(String n) throws IOException { return new FileInputStream(new File(assets, n)); }
         public boolean hasAsset(String n) { return new File(assets, n).isFile(); }
@@ -144,6 +145,7 @@ public final class Check {
         volatile boolean held;                                // e já chegou nela
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         volatile boolean offline;                             // sem internet para baixar o separador
+        volatile boolean full;                                // sem memória para os desenhos da história
         final List<String> heard = new ArrayList<>(), by = new ArrayList<>();       // by: os pedidos ao segundo gerador, que aqui escreve as mesmas notas sem as cinco últimas
         volatile JSONArray tune;                              // a melodia da voz de quem canta na gravação; null: ninguém canta
         int stems = -1;                                     // a faixa de cada instrumento: quantas amostras depois da gravação; -1: não vem; -2: de outra; -3: ilegível
@@ -229,6 +231,8 @@ public final class Check {
         public void end(Job j, String title, String text) { must(jobs.contains(j), "acabou sem começar"); told.add(title == null ? "" : title + " | " + text); jobs.remove(j); }
         public void log(String s) { logs.add(s); }
         final File safe = vault; public File vault() { return safe; }
+        static volatile int fetched; static volatile boolean cut;
+        public Bitmap piece(String f) throws java.io.IOException { fetched++; if (cut) throw new java.io.IOException("sem internet"); return new Bitmap(ImageIO.read(new File(assets, "../teste/oficina/" + f.replace(".webp", ".png")))); }
         File ears; public File ears() { return ears; }
         public Map<String, ?> all() { return prefs; }
         public void drop(java.util.Collection<String> keys) { prefs.keySet().removeAll(keys); }
@@ -709,12 +713,18 @@ public final class Check {
         try {
             must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "baixar do segundo endereço");
             must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "guardada, não baixa de novo");
+            must(Nets.kept(dir, "voz", b.length, sum) && !Nets.kept(dir, "voz", b.length + 1, sum) && !Nets.kept(dir, "baixo", b.length, sum) && Nets.note(true).get("X-Guardado").equals("1"), "dizer à página que já estava guardada");
+            Set<String> said = new java.util.HashSet<>();
+            for (String k : new String[] {"rede", "parou", "formato", "velho"}) said.add(Studio.noBand(k));
+            must(said.size() == 4 && Studio.noBand("rede").contains("internet") && !Studio.noBand("parou").contains("internet"), "cada causa com a sua frase: " + said);
             String other = "0" + sum.substring(1).replace('a', 'b');
             try { pull(Nets.open(dir, "voz", b.length, other), 1 << 20); must(false, "soma errada"); } catch (java.io.IOException e) { /* é o esperado */ }
             must(dir.list().length == 0, "soma errada não fica guardada, e a versão velha sai");
             pull(Nets.open(dir, "voz", b.length, sum), 20000);
             must(dir.list().length == 0, "pela metade não fica guardada");
             must(java.util.Arrays.equals(pull(Nets.open(dir, "mao/motor.wasm", b.length, sum), 1 << 20), b) && path[0].equals("/mao/motor.wasm") && new File(dir, "motor.wasm." + sum.substring(0, 12)).delete(), "leitor de mãos: " + path[0]);
+            java.nio.file.Files.write(new File(dir, "rua.webp.de-antes").toPath(), new byte[9]);
+            must(java.util.Arrays.equals(pull(Nets.open(dir, "causo/rua-e37ac21c.webp", b.length, sum), 1 << 20), b) && path[0].equals("/causo/rua-e37ac21c.webp") && dir.list().length == 1 && new File(dir, "rua.webp." + sum.substring(0, 12)).delete(), "desenho da história: o nome traz a soma, e o de antes sai do aparelho: " + path[0]);
             give[0] = java.util.Arrays.copyOf(b, 40000);
             try { pull(Nets.open(dir, "voz", b.length, sum), 1 << 20); must(false, "menor que o combinado"); } catch (java.io.IOException e) { must(path[0].equals("/ouvido/voz.net") && dir.list().length == 0, "menor não fica guardada"); }
             give[0] = new byte[60000];
@@ -1620,9 +1630,9 @@ public final class Check {
             do mode = next(b, "room", 5000); while (!mode.getString("arrows").equals("com"));
             must(mode.getJSONArray("players").getJSONObject(0).getString("way").equals("toque") && Lan.sane(mode, null, 0), "setas da sala: " + mode);
             // mesma dificuldade: vale a de quem criou a sala, e a outra pessoa não muda
-            b.send(Online.msg("diff", "diff", 3)); a.send(Online.msg("set", "same", true)); b.send(Online.msg("diff", "diff", 0)); a.send(Online.msg("diff", "diff", 2));
-            do mode = next(b, "room", 5000); while (!mode.optBoolean("same") || mode.getJSONArray("players").getJSONObject(0).getInt("diff") != 2);
-            must(mode.getJSONArray("players").getJSONObject(1).getInt("diff") == 2, "mesma dificuldade: " + mode);
+            b.send(Online.msg("diff", "diff", 3)); a.send(Online.msg("set", "same", true)); b.send(Online.msg("diff", "diff", 0)); a.send(Online.msg("diff", "diff", 1));        // 1, e não o 2 de antes: a espera de baixo só acaba com a mudança feita, que tira o Pronto dos dois
+            do mode = next(b, "room", 5000); while (!mode.optBoolean("same") || mode.getJSONArray("players").getJSONObject(0).getInt("diff") != 1);
+            must(mode.getJSONArray("players").getJSONObject(1).getInt("diff") == 1, "mesma dificuldade: " + mode);
             a.send(Online.msg("ready", "on", true)); b.send(Online.msg("ready", "on", true));
             must(next(a, "load", 5000).getString("mode").equals("duelo") && next(b, "load", 5000).getString("mode").equals("duelo"), "load do duelo");
             a.send(Online.msg("loaded")); b.send(Online.msg("loaded"));
@@ -1867,6 +1877,8 @@ public final class Check {
                 case "plateia": CrowdCheck.run(new File(new File(a[3]).getParentFile(), "plateia.json")); break;
                 case "outra": RivalCheck.run(new File(new File(a[3]).getParentFile(), "outra.json")); RivalCheck.lan(); break;
                 case "treino": DrillCheck.rules(new File(new File(a[3]).getParentFile(), "treino.json")); break;
+                case "historia": CausoCheck.rules(new File(new File(a[3]).getParentFile(), "historia.json")); break;
+                case "cenas": CausoCheck.screens(); break;
                 case "licoes": DrillCheck.camera(); DrillCheck.ways(); DrillCheck.screens(); break;
                 case "marcas": ScoresCheck.rules(new File(new File(a[3]).getParentFile(), "marcas.json"), new File("tests/songs/charts")); ScoresCheck.screens(); break;
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
@@ -1880,17 +1892,20 @@ public final class Check {
                 case "gravar": RecCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
+                case "oficina": { File f = new File(new File(a[3]).getParentFile(), "oficina.json"); OficinaCheck.rules(f); OficinaCheck.paint(f, Files.readAllBytes(new File(assets, "tinta.bin").toPath())); OficinaCheck.screen(); break; }
                 case "pedais": PedalCheck.rules(new File(new File(a[3]).getParentFile(), "pedais.json")); PedalCheck.screen(); break;
                 case "faixa": LiftCheck.rules(new File(new File(a[3]).getParentFile(), "faixa.json")); LiftCheck.blend(); LiftCheck.studio(new File(a[3]).getParentFile()); break;
                 case "gerador": TwinCheck.run(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;
+                case "meio": HalfCheck.run(out); break;
                 case "limpeza": CleanCheck.all(new File(new File(a[3]).getParentFile(), "limpeza.json")); break;
                 case "largada": EntranceCheck.run(new File(new File(a[3]).getParentFile(), "largada.json")); break;
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;
                 case "semouvir": silent(); break;
                 case "controle": PadsCheck.all(); break;
+                case "botoes": ArrangeCheck.run(new File(new File(a[3]).getParentFile(), "botoes.json")); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
                 case "feira": FairCheck.run(); break;
                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;

@@ -5,14 +5,14 @@
 #define xd(p) LD(Xa, p)
 #define xs(p, x) ST(Xa, p, x)
 static inline void NAME(into)(X s0, X s1, X s2, X s3, X s4, X s5, X *o) {      // seis amostras -> seis números
-	X a = s4 - s2 * K(4), b = s3 - s1 * K(4), c = s4 - s2, d = (s3 - s1) * K(2);
-	o[0] = (s0 * K(4) - s2 * K(5)) + s4;
-	o[1] = a + b; o[2] = a - b; o[3] = c + d; o[4] = c - d;
-	o[5] = (s1 * K(4) - s3 * K(5)) + s5;
+	X a = s4 - s2 * K(2), b = s1 * K(RT) - s3 * K(RT / 2), c = s4 - s2 * K(.5f), d = s1 * K(RT / 2) - s3 * K(RT);
+	o[0] = (s0 - s2 * K(2.5f)) + s4;
+	o[1] = a - b; o[2] = a + b; o[3] = c - d; o[4] = c + d;
+	o[5] = (s1 - s3 * K(2.5f)) + s5;
 }
 static inline void NAME(from)(X p0, X p1, X p2, X p3, X p4, X p5, X *o) {      // seis números -> quatro saídas
 	X a = p1 + p2, b = p1 - p2, c = p3 + p4, d = p3 - p4;
-	o[0] = (p0 + a) + c; o[1] = b + d * K(2); o[2] = a + c * K(4); o[3] = (b + d * K(8)) + p5;
+	o[0] = (p0 + a) + c; o[1] = b * K(RT / 2) + d * K(RT); o[2] = a * K(.5f) + c * K(2); o[3] = (b * K(RT / 4) + d * K(RT * 2)) + p5;
 }
 
 // Uma fileira de ladrilhos de um canal: rows são as seis linhas (0: fora da imagem), w a largura. halves: colunas ímpares vão para "to", e pares, para o canal seguinte
@@ -48,38 +48,13 @@ static void NAME(tiles)(Room *m, const num *const *rows, int w, int halves, REAL
 	}
 }
 
-static inline void NAME(grow)(const F *g, REAL *to, int gap) {      // 3x3 -> 36 números, de oito filtros
-	F m[18], o[6];
-	for (int x = 0; x < 3; x++) { spread(g[x], g[3 + x], g[6 + x], o); for (int j = 0; j < 6; j++) m[j * 3 + x] = o[j]; }
-	for (int j = 0; j < 6; j++) { spread(m[j * 3], m[j * 3 + 1], m[j * 3 + 2], o); for (int i = 0; i < 6; i++) xs(to + (j * 6 + i) * gap, AS(X, o[i])); }
-}
-// Pesos das linhas r0 a r0 + n, em blocos de 8
-static void NAME(weights)(const Layer *l, REAL *kern, int r0, int n, int cols, int gap) {
-	int spots = l->up ? 9 : 25;
-	for (int r = r0; r < r0 + n; r += 8) {
-		F by;
-		for (int j = 0; j < 8; j++) { int o = l->up ? (r + j) / 4 : r + j; by[j] = o < l->out ? (l->scale ? l->scale[o] : 1) * l->most : 0; }
-		for (int i = 0; i < l->in; i++) {
-			usize at = ((usize) (r / 8) * l->in + i) * spots * 8;
-			F k[25], g[9];
-			REAL *to = kern + (r - r0) * cols;
-			if (l->w) for (int j = 0; j < spots; j++) k[j] = AS(F, LD(Ba, l->w + at + j * 8)) * by;
-			else for (int j = 0; j < spots; j++) k[j] = LD(Fa, l->whole + at + j * 8) * by;
-			if (l->up) { NAME(grow)(k, to + i * 8, gap); continue; }
-			for (int p = 0; p < 4; p++) {
-				for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { int e = y * 2 - (p >> 1), f = x * 2 - (p & 1); g[y * 3 + x] = e < 0 || f < 0 ? (F) 0.f : k[e * 5 + f]; }
-				NAME(grow)(g, to + (i * 4 + p) * 8, gap);
-			}
-		}
-	}
-}
-
 // c (8 linhas, "step" entre elas) = a (k x 8) . b (k x 8); more: soma ao que já está lá
 static void NAME(kernel)(int k, const REAL *a, const REAL *b, REAL *c, int step, int more) {
 #if defined __x86_64__ || defined __i386__ || defined __arm__      // só 16 registradores: quatro linhas por vez
 	for (int half = 0; half < 8; half += 4) {
 		X r0 = K(0), r1 = r0, r2 = r0, r3 = r0;
-		const REAL *p = a + half, *q = b;
+		const REAL *p = a + half;
+		const REAL *q = b;
 		for (int i = k; i; i--, p += 8, q += 8) { X x = xd(q); r0 += x * K(p[0]); r1 += x * K(p[1]); r2 += x * K(p[2]); r3 += x * K(p[3]); }
 		X r[4] = {r0, r1, r2, r3};
 		for (int i = 0; i < 4; i++, c += step) xs(c, more ? xd(c) + r[i] : r[i]);
@@ -102,10 +77,9 @@ static void NAME(pair)(int k, const REAL *a, const REAL *b, const REAL *b2, REAL
 static void NAME(layer)(Room *m, const Layer *l, const num *a, int na, const num *b, int h, int w, num *out, float soft, float *last) {
 	int up = l->up, H = up ? h : h / 2, W = up ? w : w / 2, tw = W / 4, th = H / 4, rows = up ? l->out * 4 : l->out, cols = up ? l->in : l->in * 4;
 	rows = (rows + 7) & ~7;
-	int many = TILES / tw < th ? TILES / tw : th, all = rows;                      // fileiras de ladrilhos por vez, e linhas de pesos por vez
-	if (many == th) { all = KERN / 36 / cols & ~7; if (all > rows) all = rows; }
-	int n = many * tw, gx = cols * n + GAP, gk = all * cols + GAP, gp = rows * n + GAP, some = tw < 8 ? 4 : 8;
-	REAL *wide = (REAL *) m->wide, *prod = (REAL *) m->prod, *kern = (REAL *) m->kern;
+	int many = TILES / tw < th ? TILES / tw : th;          // fileiras de ladrilhos por vez
+	int n = many * tw, gx = cols * n + GAP, gk = rows * cols + GAP, gp = rows * n + GAP, some = tw < 8 ? 4 : 8;
+	REAL *wide = (REAL *) m->wide, *prod = (REAL *) m->prod;
 	const X by = K(16 * soft / l->most);
 	for (int t0 = 0; t0 < th; t0 += many) {
 		for (int i = 0; i < l->in; i++) {
@@ -117,20 +91,17 @@ static void NAME(layer)(Room *m, const Layer *l, const num *a, int na, const num
 				NAME(tiles)(m, r, w, !up, wide + (first / 8) * cols * 8 + c * 8 + first % 8, gx, cols);
 			}
 		}
-		for (int r0 = 0; r0 < rows; r0 += all) {
-			int z = rows - r0 < all ? rows - r0 : all;
-			if (!t0 || all < rows) NAME(weights)(l, kern, r0, z, cols, gk);
-			for (int f = 0; f < 36; f++)
-				for (int k0 = 0; k0 < cols; k0 += DEEP) {
-					int k = cols - k0 < DEEP ? cols - k0 : DEEP, x = 0;
-					const REAL *A = kern + f * gk + k0 * 8, *B = wide + f * gx + k0 * 8;
-					REAL *C = prod + f * gp + r0 * n;
+		for (int f = 0; f < 36; f++)
+			for (int k0 = 0; k0 < cols; k0 += DEEP) {
+				int k = cols - k0 < DEEP ? cols - k0 : DEEP, x = 0;
+				const REAL *A = (const REAL *) l->kern + f * gk + k0 * 8;
+				const REAL *B = wide + f * gx + k0 * 8;
+				REAL *C = prod + f * gp;
 #ifdef TWICE
-					for (; x + 16 <= n; x += 16) for (int r = 0; r < z; r += 8) NAME(pair)(k, A + r * cols, B + x * cols, B + (x + 8) * cols, C + r * n + x, n, k0);
+				for (; x + 16 <= n; x += 16) for (int r = 0; r < rows; r += 8) NAME(pair)(k, A + r * cols, B + x * cols, B + (x + 8) * cols, C + r * n + x, n, k0);
 #endif
-					for (; x < n; x += 8) for (int r = 0; r < z; r += 8) NAME(kernel)(k, A + r * cols, B + x * cols, C + r * n + x, n, k0);
-				}
-		}
+				for (; x < n; x += 8) for (int r = 0; r < rows; r += 8) NAME(kernel)(k, A + r * cols, B + x * cols, C + r * n + x, n, k0);
+			}
 		for (int o = 0; o < l->out; o++) {
 			X bias = K(l->bias[o]), mul = K(l->mul[o]), add = K(l->add[o]);
 			for (int t = 0; t < many; t++) for (int x = 0; x < tw; x += 8) {

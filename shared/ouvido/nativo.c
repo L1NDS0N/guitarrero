@@ -31,11 +31,13 @@ typedef i8 B8 __attribute__((ext_vector_type(8)));
 #define HOP 1024
 #define TILES 128                            // ladrilhos por vez
 #define ROOM (256 * TILES * 36)
-#define KERN (128 * 128 * 36)
 #define GAP 16                               // uma linha de memória rápida entre as 36 tabelas
 #define PAD 48                               // folga dos dois lados de uma linha
 #define TAIL (N / 2)                         // o que o trecho seguinte ainda soma
 #define FINE 16384.f                         // degraus da faixa guardada, como em separa.js
+#ifndef EXACT
+#define EXACT 0x8c1                          // as camadas com contas em 32 bits: a primeira, as duas do fundo que crescem e a última
+#endif
 #define SOFT 256.f                           // a magnitude entra dividida por isto: em 16 bits, o atalho de Winograd passaria do teto
 
 // O compilador pode chamar estas duas, e a biblioteca não puxa nenhuma outra
@@ -75,14 +77,12 @@ static inline V elu_h(V x) {
 #define elu elu_f
 #endif
 
-/* ---------------------------------------------------------------- as redes
-
-Os pesos ficam na ordem em que o atalho os lê: na camada que encolhe, 8 filtros lado a lado, 25 posições; na que cresce, 2 filtros, as quatro metades de cada um, 9 posições. */
-typedef struct { int in, out, up; i8 *w; float *whole; float *scale, *bias, *mul, *add, most; } Layer;      // w: 8 bits, com escala por saída; whole: os da rede que veio em meia precisão
+/* ---------------------------------------------------------------- as redes */
+typedef struct { int in, out, up; void *kern; int exact; float *scale, *bias, *mul, *add, most; } Layer;      // kern: os pesos, vezes most, já abertos nas 36 tabelas
 typedef struct { Layer l[12]; float last[32], end[2]; void *own; } Net;
 typedef struct { float re[N], im[N]; } Wave;
 typedef struct {
-	float *wide, *prod, *kern, *six, *odd;    // as tabelas do atalho, em 32 bits; nas camadas de 16 sobra metade
+	float *wide, *prod, *six, *odd;    // as tabelas do atalho, em 32 bits; nas camadas de 16 sobra metade
 	num *c[6], *u, *v;                       // o que sai de cada camada: c, das que encolhem
 	float last[T0 * F0];
 	Wave one, two;
@@ -91,9 +91,37 @@ typedef struct {
 } Room;
 static const int ch[6] = {16, 32, 64, 128, 256, 512};
 
+// Os pontos do atalho são 0, raiz de 2 e meia raiz de 2, dos dois lados: com 1 e 2, como em ouvido.c, a conta em 16 bits perdia umas quatro vezes mais
+#define RT 1.41421356f
 static inline void spread(F g0, F g1, F g2, F *o) {      // três pesos -> seis números
-	F e = (g0 + g2) * (-1.f / 6), f = g1 * (-1.f / 6), h = g0 * (1.f / 24) + g2 * (1.f / 6), k = g1 * (1.f / 12);
-	o[0] = g0 * .25f; o[1] = e + f; o[2] = e - f; o[3] = h + k; o[4] = h - k; o[5] = g2;
+	F e = g0 * (-2.f / 3) + g2 * (-1.f / 3), f = g1 * (RT / 3), h = g0 * (1.f / 6) + g2 * (1.f / 3), k = g1 * (RT / 6);
+	o[0] = g0; o[1] = e - f; o[2] = e + f; o[3] = h + k; o[4] = h - k; o[5] = g2;
+}
+
+static inline void grow(const F *g, void *to, int at, int gap, int exact) {      // 3x3 -> 36 números, de oito filtros
+	F m[18], o[6];
+	for (int x = 0; x < 3; x++) { spread(g[x], g[3 + x], g[6 + x], o); for (int j = 0; j < 6; j++) m[j * 3 + x] = o[j]; }
+	for (int j = 0; j < 6; j++) { spread(m[j * 3], m[j * 3 + 1], m[j * 3 + 2], o); for (int i = 0; i < 6; i++) if (exact) ST(Fa, (float *) to + at + (j * 6 + i) * gap, o[i]); else st((num *) to + at + (j * 6 + i) * gap, AS(V, o[i])); }
+}
+// Os pesos de uma camada, abertos nas 36 tabelas, em blocos de 8 linhas. Uma vez só: para cada trecho seria um terço do tempo.
+// w ou whole: 8 filtros lado a lado e 25 posições, na camada que encolhe; na que cresce, 2 filtros, as quatro metades de cada um, 9 posições
+static void weights(const Layer *l, const i8 *w, const float *whole, int rows, int cols, int gap) {
+	int spots = l->up ? 9 : 25;
+	for (int r = 0; r < rows; r += 8) {
+		F by;
+		for (int j = 0; j < 8; j++) { int o = l->up ? (r + j) / 4 : r + j; by[j] = o < l->out ? (l->scale ? l->scale[o] : 1) * l->most : 0; }
+		for (int i = 0; i < l->in; i++) {
+			usize at = ((usize) (r / 8) * l->in + i) * spots * 8;
+			F k[25], g[9];
+			if (w) for (int j = 0; j < spots; j++) k[j] = AS(F, LD(Ba, w + at + j * 8)) * by;
+			else for (int j = 0; j < spots; j++) k[j] = LD(Fa, whole + at + j * 8) * by;
+			if (l->up) { grow(k, l->kern, r * cols + i * 8, gap, l->exact); continue; }
+			for (int p = 0; p < 4; p++) {
+				for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { int e = y * 2 - (p >> 1), f = x * 2 - (p & 1); g[y * 3 + x] = e < 0 || f < 0 ? (F) 0.f : k[e * 5 + f]; }
+				grow(g, l->kern, r * cols + (i * 4 + p) * 8, gap, l->exact);
+			}
+		}
+	}
 }
 
 #define LANE(v, i) MIX(v, v, i, i, i, i, i, i, i, i)
@@ -138,18 +166,19 @@ static const num none[F0];                   // uma linha só de zeros
 #define DEEP 512
 #define TWICE
 #include "camada.h"
+#define layer(m, l, ...) ((l)->exact ? layer_f : layer_h)(m, l, __VA_ARGS__)
 #else
-#define layer_h layer_f
+#define layer layer_f
 #endif
 
 void *room(void) {                           // a mesa de trabalho de um núcleo
-	usize line = F0 + 2 * PAD, big = 2 * (ROOM + 36 * GAP) + KERN + 36 * GAP + 8 * line, size = 0;
+	usize line = F0 + 2 * PAD, big = 2 * (ROOM + 36 * GAP) + 8 * line, size = 0;
 	for (int i = 0; i < 6; i++) size += (usize) ch[i] * (T0 >> (i + 1)) * (F0 >> (i + 1));
 	size += 16 * 256 * 512 + 32 * 128 * 256;
 	Room *m = malloc(sizeof(Room) + big * sizeof(float) + size * sizeof(num));
 	if (!m) return 0;
 	float *t = m->at;
-	m->wide = t; t += ROOM + 36 * GAP; m->prod = t; t += ROOM + 36 * GAP; m->kern = t; t += KERN + 36 * GAP;
+	m->wide = t; t += ROOM + 36 * GAP; m->prod = t; t += ROOM + 36 * GAP;
 	m->six = t; t += 6 * line; m->odd = t; t += 2 * line;
 	num *p = (num *) t;
 	for (int i = 0; i < 6; i++) { m->c[i] = p; p += (usize) ch[i] * (T0 >> (i + 1)) * (F0 >> (i + 1)); }
@@ -164,7 +193,7 @@ int run(Room *m, const Net *n, const num *mag, float *out) {
 	int h = T0, w = F0;
 	for (int i = 0; i < 6; i++) {
 		const Layer *l = &n->l[i];
-		(i ? layer_h : layer_f)(m, l, in, l->in, 0, h, w, m->c[i], i ? 1 : SOFT, 0);
+		layer(m, l, in, l->in, 0, h, w, m->c[i], i ? 1 : SOFT, 0);
 		h /= 2; w /= 2;
 		if (i == 5) break;
 		for (int o = 0; o < ch[i]; o++) {          // normalização e ELU só para a camada seguinte: o atalho leva o valor cru
@@ -173,10 +202,10 @@ int run(Room *m, const Net *n, const num *mag, float *out) {
 		}
 		in = u;
 	}
-	layer_f(m, &n->l[6], m->c[5], 512, 0, h, w, u, 1, 0);
+	layer(m, &n->l[6], m->c[5], 512, 0, h, w, u, 1, 0);
 	for (int i = 1; i < 6; i++) {
 		h *= 2; w *= 2;
-		(i == 1 || i == 5 ? layer_f : layer_h)(m, &n->l[6 + i], m->c[5 - i], ch[5 - i], u, h, w, v, 1, i == 5 ? m->last : 0);
+		layer(m, &n->l[6 + i], m->c[5 - i], ch[5 - i], u, h, w, v, 1, i == 5 ? m->last : 0);
 		num *z = u; u = v; v = z;
 	}
 	float sum = 0;                             // só para achar o que não é número
@@ -346,7 +375,7 @@ static float half(u16 h) {
 }
 static u32 two(const u8 *p) { return p[0] | p[1] << 8; }
 static float real(const u8 *p) { union { u32 u; float f; } v = {p[0] | p[1] << 8 | p[2] << 16 | (u32) p[3] << 24}; return v.f; }
-Net *shut(Net *n) { if (n) { for (int i = 0; i < 12; i++) { free(n->l[i].w); free(n->l[i].whole); } free(n->own); free(n); } return 0; }
+Net *shut(Net *n) { if (n) { for (int i = 0; i < 12; i++) { free(n->l[i].kern); } free(n->own); free(n); } return 0; }
 Net *net(const u8 *f, int size) {
 	const u8 *p = f + 4, *end = f + size;
 	Net *n = malloc(sizeof(Net));
@@ -367,12 +396,16 @@ Net *net(const u8 *f, int size) {
 		float *v[4] = {0};                         // bias, mul, add, scale
 		for (int j = 0; j < (bits < 16 ? 4 : 3); j++) { v[j] = to; to += out; for (int o = 0; o < out; o++, p += 4) v[j][o] = real(p); }
 		Layer *l = &n->l[last ? 0 : k];
+		int up = k > 5, rows = ((up ? out * 4 : out) + 7) & ~7, cols = up ? in : in * 4;
+		i8 *w = 0;
+		float *whole = 0;
 		if (!last) {
-			int up = k > 5, spots = up ? 9 : 25;
-			usize room = (usize) (up ? (out + 1) / 2 : out / 8) * in * spots * 8;
-			*l = (Layer) {in, out, up, 0, 0, v[3], v[0], v[1], v[2], 1};
-			if (bits < 16) { if (!(l->w = malloc(room))) return shut(n); for (usize j = 0; j < room; j++) l->w[j] = 0; }
-			else { if (!(l->whole = malloc(room * sizeof(float)))) return shut(n); for (usize j = 0; j < room; j++) l->whole[j] = 0; }
+			usize room = (usize) rows * in * (up ? 9 : 25);
+			int exact = EXACT >> k & 1;
+			*l = (Layer) {in, out, up, malloc(36 * ((usize) rows * cols + GAP) * (exact ? sizeof(float) : sizeof(num))), exact, v[3], v[0], v[1], v[2], 1};
+			if (bits < 16) w = malloc(room); else whole = malloc(room * sizeof(float));
+			if (!l->kern || (!w && !whole)) { free(w); free(whole); return shut(n); }
+			for (usize j = 0; j < room; j++) if (w) w[j] = 0; else whole[j] = 0;
 		}
 		int mid = (1 << (bits - 1)) - 1, mask = (1 << bits) - 1;
 		u32 acc = 0, have = 0;
@@ -392,10 +425,15 @@ Net *net(const u8 *f, int size) {
 				int e = j / 5, g = j % 5, a = e & 1 ? 0 : 1, b = g & 1 ? 0 : 1, y = (3 + a - e) / 2, z = (3 + b - g) / 2;
 				at = ((usize) (o / 2) * in + c) * 72 + (y * 3 + z) * 8 + (o % 2) * 4 + a * 2 + b;
 			}
-			if (l->w) l->w[at] = (i8) raw; else l->whole[at] = x;
+			if (w) w[at] = (i8) raw; else whole[at] = x;
 		}
 		if (last) for (int o = 0; o < 2; o++) n->end[o] = v[0][o];
-		else { l->most = 1; while (most * l->most > .25f) l->most /= 2; while (most > 0 && most * l->most <= .125f) l->most *= 2; }      // potência de dois: não muda conta nenhuma, só a afasta do chão e do teto dos 16 bits
+		else {                                     // potência de dois: não muda conta nenhuma, só a afasta do chão e do teto dos 16 bits
+			while (most * l->most > .25f) l->most /= 2;
+			while (most > 0 && most * l->most <= .125f) l->most *= 2;
+			weights(l, w, whole, rows, cols, rows * cols + GAP);
+		}
+		free(w); free(whole);
 		p += bytes + (4 - bytes % 4) % 4;
 	}
 	return n;

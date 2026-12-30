@@ -14,7 +14,7 @@ int main(int c,char**v){
 	int n;float*f=rd(v[2],&n);n/=8;float tab[8192];for(int i=0;i<4096;i++){tab[i]=cos(2*M_PI*i/4096);tab[4096+i]=sin(2*M_PI*i/4096);}
 	Song*g=song(n,4,tab);float top=1;for(int i=0;i<2*n;i++)if(fabsf(f[i])>top)top=fabsf(f[i]);g->gain=top/32767;for(int i=0;i<2*n;i++)g->pcm[i]=lrintf(f[i]/g->gain);
 	double T[5]={0},t=now();Net*nets[4];for(int i=0;i<4;i++){char p[500];int z;snprintf(p,500,"%s/%s.net",v[1],names[i]);u8*b=rd(p,&z);nets[i]=net(b,z);if(!nets[i]){printf("rede ruim\n");return 1;}free(b);}T[0]=now()-t;
-	Room*m=room();num*mag=malloc(SEG*sizeof(num)),*x_=0;float*lo[4];for(int i=0;i<4;i++)lo[i]=malloc(SEG*4);float*own=malloc(4*4*OWN);FILE*o=c>3?fopen(v[3],"wb"):0;double best=1e9;int bad=0;
+	Room*m=room();num*mag=malloc(SEG*sizeof(num));float*lo[4];for(int i=0;i<4;i++)lo[i]=malloc(SEG*4);float*own=malloc(4*4*OWN);FILE*o=c>3?fopen(v[3],"wb"):0;double best=1e9;int bad=0;
 	for(int s=0;s<g->count;s++){t=now();piece(m,g,s,mag);T[1]+=now()-t;for(int i=0;i<4;i++){t=now();if(!run(m,nets[i],mag,lo[i]))bad++;double d=now()-t;T[2]+=d;if(d<best)best=d;}
 		t=now();give(m,g,s,lo,own);int k=length(g,s);i16*out=malloc(k*8);pack(g,s,own,out);T[3]+=now()-t;if(o){fwrite(&k,4,1,o);fwrite(out,2,k*4,o);}free(out);}
 	if(o)fclose(o);

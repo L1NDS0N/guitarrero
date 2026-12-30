@@ -113,7 +113,7 @@ export class Board {
     // Pedal nenhum muda o volume: o que sai acompanha o que entrou. A nota começa com a medida depressa, enquanto o efeito ainda entra. No silêncio a medida para, e o eco não cresce
     const u = this.#u++, k = Math.max(1 / (LEVEL * r), 1 / (u + 1)), go = Math.max(8 / (LEVEL * r), 1 / (u / 8 + 1));
     this.#in += (s * s - this.#in) * k; this.#out += (y * y - this.#out) * k;
-    if (this.#in > 1e-6 && this.#out > 1e-9) this.#gain += (clamp(Math.sqrt(this.#in / this.#out), 0.05, 4) - this.#gain) * go;
+    if (this.#in > 1e-6 && this.#out > 1e-9) this.#gain += (clamp(Math.sqrt(this.#in / this.#out), 0.05, 8) - this.#gain) * go;
     y *= this.#gain;
     this.a = s + (y - s) * this.#w; this.b = (y - s) * this.#w;
   }
@@ -123,14 +123,18 @@ export class Board {
 
 /** Já é da pessoa? got: as conquistas dela (prize.js). Pedal com bloco de um jogo mais novo, não. */
 export const free = (p, got) => !!p && known(p) && (p.by === null || got.includes(p.by));
+/** Os instrumentos de nota longa, que têm pedaleira; e se um pedal, ou uma combinação, serve ao instrumento: sem para, serve a todos. */
+export const RIGS = ['guitarra', 'baixo', 'teclado'], fits = (p, part) => !p.para || p.para.includes(part);
+/** O que aparece na coleção de um instrumento: primeiro o que é só dele. */
+export const shelf = (list, part) => [...list.filter(p => p.para?.includes(part)), ...list.filter(p => !p.para)];
 /** Quantas vagas a pessoa já tem. Em T.vagas, a conquista que abre cada uma; null: aberta desde o início. */
 export const room = (T, got) => T.vagas.filter(v => v === null || got.includes(v)).length;
 /** O que foi guardado, só com o que vale: pedal dela, uma vez cada, até encher. Nada guardado: a roda, que vem de início. */
-export function rig(T, got, list) {
+export function rig(T, got, list, part = 'guitarra') {
   const out = [];
   for (const x of Array.isArray(list) ? list : T.pedais.filter(p => p.by === null).map(p => [p.id, 1])) {
     const [id, on] = Array.isArray(x) ? x : [];
-    if (out.length < room(T, got) && !out.some(o => o[0] === id) && free(T.pedais.find(p => p.id === id), got)) out.push([id, on ? 1 : 0]);
+    if (out.length < room(T, got) && !out.some(o => o[0] === id) && free(T.pedais.find(p => p.id === id && fits(p, part)), got)) out.push([id, on ? 1 : 0]);
   }
   return out;
 }
@@ -145,17 +149,31 @@ export const chains = (T, list) => list.filter(o => o[1]).map(o => T.pedais.find
 
 const TUNE = [[0, 1.4, 55], [1.5, 0.3, 58], [1.8, 0.3, 60], [2.1, 1.7, 62], [3.9, 0.3, 60], [4.2, 1.6, 57]];        // segundo, duração, nota
 export const RIFF = 6;                                      // segundos, e recomeça
-/** RIFF segundos de guitarra em som limpo. */
-export function riff(rate) {
+/** RIFF segundos do instrumento em som limpo: corda dedilhada na guitarra e no baixo, palheta de sanfona no teclado. */
+export function riff(rate, part = 'guitarra') {
+  if (part === 'teclado') return reeds(rate);
+  const low = part === 'baixo';
   const out = new Float32Array(RIFF * rate);
-  for (const [at, long, note] of TUNE) for (const up of [0, 7]) {
+  for (const [at, long, note] of TUNE) for (const up of low ? [-24] : [0, 7]) {
     const size = rate / (440 * 2 ** ((note + up - 69) / 12)), n = Math.floor(size - 0.5), f = size - 0.5 - n, ring = new Float64Array(n + 1), from = Math.round(at * rate), end = Math.round((long + 0.15) * rate);
-    let seed = 7 + note, low = 0;
-    for (let i = 0; i <= n; i++) { seed = (seed * 16807) % 2147483647; low += (seed / 1073741823.5 - 1 - low) * 0.5; ring[i] = low; }
+    let seed = 7 + note, soft = 0;
+    for (let i = 0; i <= n; i++) { seed = (seed * 16807) % 2147483647; soft += (seed / 1073741823.5 - 1 - soft) * 0.5; ring[i] = soft; }
     for (let i = 0, k = 0, was = 0; i < end && from + i < out.length; i++) {
       const j = (k + 1) % (n + 1), v = ring[k] * f + ring[j] * (1 - f), y = (v + was) * 0.4994;
       was = v; ring[k] = y; k = j;
-      out[from + i] += y * (up ? 0.4 : 0.6) * Math.min(1, (end - i) / (0.05 * rate));
+      out[from + i] += y * (up === 7 ? 0.4 : 0.6) * Math.min(1, (end - i) / (0.05 * rate));
+    }
+  }
+  return out;
+}
+function reeds(rate) {
+  const out = new Float32Array(RIFF * rate);
+  for (const [at, long, note] of TUNE) for (const up of [0, 7]) for (const off of [0.9985, 1.0015]) {       // duas palhetas quase iguais, como na sanfona
+    const step = TAU * 440 * 2 ** ((note + up - 69) / 12) * off / rate, from = Math.round(at * rate), end = Math.round((long + 0.05) * rate);
+    for (let i = 0; i < end && from + i < out.length; i++) {
+      let y = 0;
+      for (let h = 1; h < 8; h++) y += Math.sin(step * h * i) / h;
+      out[from + i] += y * (up ? 0.05 : 0.08) * Math.min(1, i / (0.04 * rate), (end - i) / (0.06 * rate));
     }
   }
   return out;

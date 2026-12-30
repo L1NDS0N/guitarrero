@@ -1192,7 +1192,7 @@ const waiting = [];                                          // quem espera a ve
 async function openOwn(song) {
   const got = block?.source(song.id), f = got ?? await studio.open(song.id);
   if (!f) throw new Error('sumiu');
-  rack.use();                                               // uma conquista de agora há pouco pode ter trazido um pedal
+  rack.use(studio.partOf(song));                                               // uma conquista de agora há pouco pode ter trazido um pedal
   await snd.loadFile(f.audio, cat.lead_ms, got || singing ? null : f.lifts?.[studio.partOf(song)]);
   return [f.chart];
 }
@@ -1651,7 +1651,7 @@ try {
   vida = new Vida(await life, opt, store, cat);
   vida.setup($('#vida'), () => { drawBadge(); $('#apelido').value = vida.name; perfil.wear($('#rosto'), opt.pic); });
   setup();
-  rack = new Pedaleira(await stomps, opt, { store, snd, got: () => vida.prize.got, names: id => vida.prizes([id])[0], lifted: () => own.some(s => s.lifts?.length) });
+  rack = new Pedaleira(await stomps, opt, { store, snd, got: () => vida.prize.got, names: id => vida.prizes([id])[0], lifted: () => own.some(s => s.lifts?.length), parts: PARTS });
   rack.setup($('#pedaleira')); vida.pedals = ids => rack.won(ids);
   $('#abrir-pedaleira').onclick = () => { $('#opcoes').close(); rack.open(); };
   setupTreino(await drills);

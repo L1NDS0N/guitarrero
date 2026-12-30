@@ -2586,6 +2586,13 @@ const cases = {
       assert.deepStrictEqual(bad, [], `${w}x${h} ${tab}`);
       if (h !== 640) await shot(p, `pedaleira-${tab}-${w}`);
     }
+    // cada instrumento com a sua montagem (#205): começa da guitarra, e mexer numa não mexe na outra
+    await p.setViewportSize({ width: 800, height: 360 }); await p.tap('[data-de=teclado]');
+    const rigs = () => p.evaluate(() => (JSON.parse(localStorage.guitarrero).rigs?.teclado ?? []).map(o => o.join(':')).join(' ')), first = () => p.evaluate(() => document.querySelector('.colecao li').dataset.pedal);
+    await p.tap('[data-ped=pedais]'); assert.strictEqual(await first(), 'fole'); assert.strictEqual(await p.locator('.fila-pedais button').count(), 3, 'começa com a da guitarra');
+    await p.evaluate(() => guitarrero.vida.prize.got.push('fole')); await p.tap('[data-vaga="0"]'); await p.getByRole('button', { name: 'Tirar', exact: true }).first().tap();
+    await p.locator('[aria-label="Pôr Fole"]').tap(); assert.strictEqual(await rigs(), 'wah:0 grota:1 fole:1'); assert.strictEqual(await kept(), 'brasa:1 wah:0 grota:1');
+    await shot(p, 'pedaleira-teclado'); await p.tap('[data-de=baixo]'); assert.strictEqual(await first(), 'zabumba'); assert(!await p.locator('[data-pedal=fole]').count(), 'o fole não é do baixo');
     await p.tap('#fechar-pedaleira'); assert.strictEqual(await hears(), null, 'fechar cala a prévia');
     await p.reload(); await p.waitForFunction(() => window.guitarrero?.rack);
     assert.strictEqual(await kept(), 'brasa:1 wah:0 grota:1');

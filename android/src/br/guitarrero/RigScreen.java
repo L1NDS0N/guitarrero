@@ -14,26 +14,30 @@ final class RigScreen {
     private final Game g;
     private final Art a;
     final Pedal.Table table;
+    private String part = "guitarra";
     private int pick, page, finger = -1;
     private boolean ready, on, dry;                         // ready: a aba das combinações; on: a prévia tocando
     private String solo;                                    // o nome do que se ouve sozinho, e os pedais dele
     private List<String[]> alone;
     private float held, sx, sy, sw;                         // o balanço do dedo; onde está a tira
 
-    RigScreen(Game g, Art a, Pedal.Table table) { this.g = g; this.a = a; this.table = table; use(); }
+    RigScreen(Game g, Art a, Pedal.Table table) { this.g = g; this.a = a; this.table = table; use(part); }
 
-    List<String[]> list() { return Pedal.rig(table, g.person.prize.got, g.host.load(KEY, "")); }
-    /** Leva os pedais ligados para a partida. */
-    void use() { g.snd.pedals(Pedal.chains(table, list())); }
+    // Cada instrumento tem a sua montagem; enquanto a pessoa não monta a do baixo ou a do teclado, vale a da guitarra
+    private String key() { return part.equals("guitarra") ? KEY : KEY + "/" + part; }
+    List<String[]> list() { return Pedal.rig(table, g.person.prize.got, g.host.load(key(), g.host.load(KEY, "")), part); }
+    /** Leva para a partida os pedais ligados do instrumento que se vai tocar. */
+    void use(String p) { boolean on = Pedal.RIGS.contains(p); if (on) part = p; g.snd.pedals(on ? Pedal.chains(table, list()) : Collections.<JSONArray>emptyList()); }
+    private void turn(String p) { part = p; pick = page = 0; solo = null; if (on) { g.snd.hear(null, p); play(); } }
     /** Os que vieram com estas conquistas, pelo nome. */
     List<String> won(List<Prize.Mark> got) { List<String> l = new ArrayList<>(); for (Prize.Mark m : got) if (table.slots.contains(m.id)) l.add("Vaga nova na pedaleira"); for (Pedal.Item p : table.all) for (Prize.Mark m : got) if (m.id.equals(p.by)) l.add("Pedal novo: " + p.name); return l; }
 
     void open() { pick = page = 0; ready = dry = false; solo = null; g.go(Game.Screen.PEDALS); }
     void back() { listen(false); g.go(Game.Screen.OPTIONS); }
 
-    private void save(List<String[]> l) { solo = null; g.host.save(KEY, Pedal.text(l)); use(); play(); }
-    private void listen(boolean want) { on = want; finger = -1; if (on) play(); else g.snd.hear(null); }
-    private void play() { if (on) g.snd.hear(dry ? Collections.<JSONArray>emptyList() : Pedal.chains(table, solo != null ? alone : list())); }
+    private void save(List<String[]> l) { solo = null; g.host.save(key(), Pedal.text(l)); use(part); play(); }
+    private void listen(boolean want) { on = want; finger = -1; if (on) play(); else g.snd.hear(null, part); }
+    private void play() { if (on) g.snd.hear(dry ? Collections.<JSONArray>emptyList() : Pedal.chains(table, solo != null ? alone : list()), part); }
     /** Ouve só isto, sem mexer na pedaleira: um pedal ou uma combinação, também dos que ainda não vieram. */
     private void hear(String name, List<String> ids) { alone = new ArrayList<>(); for (String id : ids) alone.add(new String[] {id, "1"}); solo = name; dry = false; listen(true); }
     /** O dedo na tira do balanço. true: é dela. */
@@ -55,10 +59,10 @@ final class RigScreen {
     void draw(float vw, double t) {
         boolean up = g.upright();
         float ox = Math.max(12, (vw - 780) / 2), full = vw - ox * 2, lw = up ? full : full * 0.49f, rx = up ? ox : ox + lw + 8, rw = up ? full : full - lw - 8, top = up ? 180 - UP_H / 2 : 0, y0 = top + 50, h = up ? 312 : 302;
-        int mine = 0;
-        for (Pedal.Item p : table.all) if (p.free(g.person.prize.got)) mine++;
         a.text("Pedaleira", ox + 6, top + 27, 28, Art.CREAM, -1, true, true);
-        a.text(mine + " de " + table.all.size() + " pedais, " + table.room(g.person.prize.got) + " de " + table.slots.size() + " vagas", ox + (up ? 142 : 170), top + 29, up ? 14 : 15, Art.CREAM, -1, false, true);
+        float bx = ox + (up ? 134 : 166), bw = (ox + full - 100 - 8 - bx) / Pedal.RIGS.size();
+        if (!up) bw = Math.min(bw, 92);
+        for (int i = 0; i < Pedal.RIGS.size(); i++) { final String p = Pedal.RIGS.get(i); g.button(Studio.name(p), bx + i * bw, top + 9, bw - 5, 34, p.equals(part), false, () -> turn(p)); }
         g.button("Voltar", ox + full - 100, top + 9, 100, 34, false, false, this::back);
         board(ox, y0, lw, h, t);
         shelf(rx, up ? y0 + h + 8 : y0, rw, up ? UP_H - 50 - h - 14 : h, up);
@@ -123,17 +127,21 @@ final class RigScreen {
         a.paper(x0, y0, rw, h);
         final List<String[]> l = list();
         float x = x0 + 13, w = rw - 26, y = y0 + 12, room = h - 24 - 40 - 40;
-        g.button("Coleção", x, y, w / 2 - 3, 34, !ready, false, () -> { ready = false; page = 0; });
+        List<Pedal.Item> mine = table.shelf(part);
+        List<Pedal.Combo> sets = table.combos(part);
+        int have = 0;
+        for (Pedal.Item p : mine) if (p.free(g.person.prize.got)) have++;
+        g.button("Coleção: " + have + " de " + mine.size(), x, y, w / 2 - 3, 34, !ready, false, () -> { ready = false; page = 0; });
         g.button("Combinações", x + w / 2 + 3, y, w / 2 - 3, 34, ready, false, () -> { ready = true; page = 0; });
         y += 42;
-        int per = Math.max(1, (int) (room / 64)), all = ready ? table.ready.size() : table.all.size();
+        int per = Math.max(1, (int) (room / 64)), all = ready ? sets.size() : mine.size();
         final int pages = (all + per - 1) / per;
         float high = room / per;
         page = Math.min(page, pages - 1);
         for (int k = 0; k < per && page * per + k < all; k++) {
             float ry = y + k * high;
             if (k > 0) a.rect(x, ry - 1.5f, w, 1.5f, 0x55401c10);
-            if (ready) combo(table.ready.get(page * per + k), x, ry, w, high); else item(table.all.get(page * per + k), l, x, ry, w, high);
+            if (ready) combo(sets.get(page * per + k), x, ry, w, high); else item(mine.get(page * per + k), l, x, ry, w, high);
         }
         float py = y0 + h - 12 - 34;
         g.button("<", x, py, 56, 34, false, true, () -> page = (page + pages - 1) % pages);

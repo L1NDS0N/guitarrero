@@ -30,7 +30,7 @@ final class PedalCheck {
             must(worst < 1e-6, ids + " soa diferente da web: " + worst);
         }
         Pedal.Table t = new Pedal.Table(table.toString());
-        JSONArray rigs = o.getJSONArray("rigs"), riff = o.getJSONArray("riff");
+        JSONArray rigs = o.getJSONArray("rigs");
         for (int i = 0; i < rigs.length(); i++) {
             JSONObject r = rigs.getJSONObject(i);
             List<String> got = new ArrayList<>();
@@ -41,10 +41,15 @@ final class PedalCheck {
         List<String[]> l = Pedal.rig(t, all4, "[[\"wah\",1],[\"brasa\",0],[\"grota\",1]]");
         must(rows(Pedal.move(l, 0, 1)).equals("brasa:0 wah:1 grota:1") && rows(Pedal.move(l, 2, 1)).equals(rows(l)) && rows(Pedal.flip(l, 1)).equals("wah:1 brasa:1 grota:1"), "ordem e pisada");
         must(rows(Pedal.put(t, all4, Pedal.put(t, all4, l, "wah"), "roda")).equals("brasa:0 grota:1 roda:1") && Pedal.chains(t, l).size() == 2 && rows(Pedal.rig(t, all4, Pedal.text(l))).equals(rows(l)), "pôr, tirar e guardar");
-        float[] demo = Pedal.riff(44100);
-        double off = 0;
-        for (int i = 0; i < riff.length(); i++) off = Math.max(off, Math.abs(demo[i * 97] - riff.getDouble(i)));
-        must(demo.length == Pedal.RIFF * 44100 && off < 1e-5, "a prévia soa diferente da web: " + off);
+        for (String part : Pedal.RIGS) {
+            JSONArray riff = o.getJSONObject("riff").getJSONArray(part);
+            float[] demo = Pedal.riff(44100, part);
+            double off = 0;
+            for (int i = 0; i < riff.length(); i++) off = Math.max(off, Math.abs(demo[i * 97] - riff.getDouble(i)));
+            must(demo.length == Pedal.RIFF * 44100 && off < 1e-5, "a prévia de " + part + " soa diferente da web: " + off);
+        }
+        List<String> two = new ArrayList<>(all4); two.add("fole"); two.add("grave");
+        must(rows(Pedal.rig(t, two, "[[\"fole\",1],[\"zabumba\",1],[\"wah\",1]]", "teclado")).equals("fole:1 wah:1") && t.shelf("baixo").get(0).id.equals("zabumba"), "pedal de outro instrumento");
         must(!Pedal.known(new JSONArray("[{\"op\":\"futuro\"}]")) && !Pedal.known(new JSONArray()) && !Pedal.known(null), "bloco que não existe");
         System.out.println("  ok   pedaleira: " + cases.length() + " combinações iguais às da web, amostra por amostra");
     }
@@ -75,13 +80,19 @@ final class PedalCheck {
                 press(p, "Ouvir"); must(p.snd.demo != null && p.snd.demo.size() == 2, "prévia");
                 press(p, "Sem efeito"); must(p.snd.demo.isEmpty(), "sem efeito"); press(p, "Sem efeito");
                 p.shot("pedaleira-montar-" + (int) v[0]);
-                press(p, "Coleção"); press(p, "Ouvir", 0); must(p.snd.demo.size() == 1, "ouvir um só");
+                press(p, "Coleção: 6 de 12"); press(p, "Ouvir", 0); must(p.snd.demo.size() == 1, "ouvir um só");
                 float[] at = {num(r, "sx") + num(r, "sw") / 2, num(r, "sy") + 19, num(r, "sw") * 0.44f}; at = screen(p, at);
                 p.g.touch(0, at[0], at[1], 0); p.step(16); p.g.touch(0, at[0] + at[2], at[1], 1); p.step(16);
                 must(Math.abs(p.snd.leaned - 1) < 0.01, "o dedo na tira: " + p.snd.leaned);
                 p.g.touch(0, at[0] + at[2], at[1], 2); p.step(16);
                 p.shot("pedaleira-" + (int) v[0]);
                 press(p, "Tirar"); must(rows(r.list()).equals("brasa:1 grota:1"), "tirar: " + rows(r.list()));
+                // cada instrumento com a sua montagem (#205)
+                p.g.person.prize.got.add("fole");
+                press(p, "Teclado"); must(p.snd.timbre.equals("teclado") && rows(r.list()).equals("brasa:1 grota:1"), "começa com a da guitarra: " + rows(r.list()));
+                press(p, "Pôr"); must(rows(r.list()).equals("brasa:1 grota:1 fole:1") && !prefs.get("rig").contains("fole") && prefs.get("rig/teclado").contains("fole"), "a do teclado: " + prefs);
+                p.shot("pedaleira-teclado-" + (int) v[0]);
+                r.use("baixo"); must(p.snd.chains.size() == 2, "a do baixo é a da guitarra"); r.use("bateria"); must(p.snd.chains.isEmpty(), "bateria sem pedal"); r.use("teclado"); must(p.snd.chains.size() == 3, "a do teclado, na partida");
                 press(p, "Voltar"); must(p.g.screen == Game.Screen.OPTIONS && p.snd.demo == null, "sair cala a prévia");
             } finally { Check.high = 360; }
         }

@@ -7,6 +7,7 @@ const DAY = { min: 1, n: 2, hits: 3, best: 5, done: 6, top: 7, full: 8 };       
 export function measure(l, stat, today) {
   if (stat.startsWith('day.')) { const k = stat.slice(4), v = l.days.find(d => d[0] === today)?.[DAY[k]] ?? 0; return k === 'min' ? Math.floor(v / 60000) : v; }
   if (stat.startsWith('cup.')) return 0;                   // de torneio: quem diz é o servidor (award)
+  if (stat.startsWith('hits.')) return l.part.find(p => p[0] === stat.slice(5))?.[2] ?? 0;       // os acertos num instrumento
   if (stat === 'min') return Math.floor(l.ms / 60000);
   if (stat === 'songs' || stat === 'days') return l[stat].length;
   if (/^(diff|cords)\d$/.test(stat)) return l[stat.slice(0, -1)][+stat.slice(-1)][3];

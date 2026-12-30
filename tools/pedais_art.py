@@ -121,6 +121,59 @@ def raio(d, q, s):
     d.polygon(q(52, 50, 43, 60, 49, 60, 45, 69, 58, 57, 52, 57, 57, 50), fill=(222, 168, 40), outline=INK, width=round(.8 * s))
 
 
+def fole(d, q, s):
+    for x, w in ((31, 7), (62, 7)):
+        d.rounded_rectangle(q(x, 43, x + w, 66), 1.2 * s, fill=INK)
+    for i in range(6):
+        x = 39.5 + i * 3.8
+        d.polygon(q(x, 44, x + 1.9, 47, x + 1.9, 62, x, 65, x - 1.2, 62, x - 1.2, 47), fill=INK if i % 2 else (168, 44, 34))
+    for y in (48, 52.5, 57, 61.5):
+        d.ellipse(q(64.2, y - 1.3, 66.8, y + 1.3), fill=BONE)
+        d.ellipse(q(33.2, y - 1.3, 35.8, y + 1.3), fill=BONE)
+
+
+def caixinha(d, q, s):
+    d.rectangle(q(36, 54, 64, 67), fill=INK)
+    d.polygon(q(36, 53, 64, 53, 67, 44, 39, 44), fill=INK)
+    for i in range(6):
+        line(d, q, s, (40 + i * 4, 57, 40 + i * 4, 64 - i), BONE, 1.3)
+    line(d, q, s, (64, 60, 68, 60, 68, 55), INK, 1.6)
+
+
+def corneta(d, q, s):
+    d.polygon(q(40, 51, 58, 43, 58, 65, 40, 57), fill=INK)
+    d.ellipse(q(54.5, 42.5, 62, 65.5), fill=INK)
+    d.ellipse(q(56, 46, 60.5, 62), fill=(196, 140, 30))
+    for r in (4, 8):
+        d.arc(q(37 - r, 54 - r, 37 + r, 54 + r), 110, 250, fill=INK, width=round(1.4 * s))
+
+
+def tubos(d, q, s):
+    for i, h in enumerate((13, 18, 24, 18, 13)):
+        x = 36 + i * 7
+        d.rectangle(q(x - 2.4, 66 - h, x + 2.4, 67), fill=INK)
+        d.ellipse(q(x - 1.5, 60, x + 1.5, 63.4), fill=BONE)
+
+
+def zabumba(d, q, s):
+    d.rectangle(q(35, 47, 65, 62), fill=(168, 44, 34))
+    for a in range(5):
+        line(d, q, s, (35 + a * 6, 47, 38 + a * 6, 64), INK, 1.2)
+        line(d, q, s, (41 + a * 6, 47, 38 + a * 6, 64), INK, 1.2)
+    d.ellipse(q(34, 58, 66, 68), fill=INK)
+    d.ellipse(q(34, 41, 66, 52), fill=INK)
+    d.ellipse(q(37, 42.6, 63, 50.4), fill=BONE)
+
+
+def carro(d, q, s):
+    d.ellipse(q(37, 41, 63, 67), fill=INK)
+    d.ellipse(q(40, 44, 60, 64), fill=BONE)
+    for a in range(0, 180, 45):
+        x, y = 11 * math.cos(math.radians(a)), 11 * math.sin(math.radians(a))
+        line(d, q, s, (50 - x, 54 - y, 50 + x, 54 + y), INK, 2.2)
+    d.ellipse(q(46, 50, 54, 58), fill=(168, 44, 34), outline=INK, width=round(1.4 * s))
+
+
 def losango(d, q, s):
     for r, c in ((14, INK), (10, BONE), (6, INK), (2.5, BONE)):
         d.polygon(q(50, 54 - r, 50 + r * 1.3, 54, 50, 54 + r, 50 - r * 1.3, 54), fill=c)

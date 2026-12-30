@@ -35,16 +35,16 @@ onmessage = async ({ data }) => {
       return postMessage({ ready: ms });
     }
     if ('tune' in data) return eye.use(data.tune ? 'fina' : 'leve', data.fine);
-    const { t, image, other } = data, from = side ? 0 : 0.5, start = performance.now();
+    const { t, image, other, whole } = data, from = whole || side ? 0 : 0.5, to = whole ? 1 : from + 0.5, start = performance.now();
     if (data.lose) eye.box = null;
     seen ||= t;
     const go = search(t, seen, tried);
     if (!eye.box && !go) return postMessage({ t, hand: null });
     if (!eye.box) tried = t;
     eye.load(await pixels(image));
-    let p = eye.see(from, from + 0.5, flip(other), go);
+    let p = eye.see(from, to, flip(other), go);
     const x = p && (p[0][0] + p[5][0] + p[17][0]) / 3;
-    if (p && (x < from - OVER || x > from + 0.5 + OVER)) p = eye.box = null;      // foi para o outro lado: agora é da outra
+    if (p && (x < from - OVER || x > to + OVER)) p = eye.box = null;      // foi para o outro lado: agora é da outra
     if (p) seen = t;
     postMessage({ t, hand: flip(p), ms: performance.now() - start });
   } catch (e) { postMessage({ error: String(e?.message ?? e) }); }

@@ -85,7 +85,7 @@ final class OptionsScreen {
                 o.help = g.graphics() < 0 ? "O jogo escolhe conforme o aparelho. Agora: " + Game.GRAPHICS[g.host.detail()][0] + "." : Game.GRAPHICS[g.graphics()][1] + "."; break;
             case "about": o.go = g::aboutFromPanel; break;
             case "bells": o.go = g.bells::open; break;
-            case "hand": o.on = g.hand.on; o.now = !o.on ? "Desligado" : g.hand.signs ? "Libras" : "Pinça"; o.go = g::aimHand; break;
+            case "hand": o.on = g.hand.on; o.now = !o.on ? "Desligado" : g.hand.label(); o.go = g::aimHand; break;
             case "eye": o.go = g.eye::open; break;
             case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::toCloud; break;
             default: o.go = g.space::open;

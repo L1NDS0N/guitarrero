@@ -914,10 +914,10 @@ final class Game implements Rules.Events {
     private void again() { if (trial != null) { endTrial("Teste parado."); return; } boolean back = tour; menu(); if (back) campanha.open(); else songs(); }
     /** Toca uma da campanha: o resultado, o Sair e o Voltar levam de volta a ela. */
     void tour(Library.Song s) { song = s; tab = ""; tour = true; onTour(); }
-    /** Toca song na campanha. A cena da história que espera ali passa antes, e pular leva direto à música. */
+    /** Toca song na campanha. A cena da história que espera ali passa antes, e pular leva direto à música. Com ela completa, a história segue só por convite. */
     private void onTour() {
         List<String> l = campanha.list();
-        int k = auto ? -1 : story.before(l.size(), l.indexOf(song.id));
+        int k = auto || campanha.done() ? -1 : story.before(l.size(), l.indexOf(song.id));
         if (k < 0) { begin(); return; }
         final Screen from = screen;
         story.play(k, () -> { screen = from; begin(); });
@@ -935,7 +935,7 @@ final class Game implements Rules.Events {
     private void playNext() {
         final String id = ahead.id, part = song.playing();
         final Studio.Item x = lib.mine(ahead) ? studio.find(id) : null;
-        if (!singing && x != null && !part.equals(x.part) && x.has(part) && x.others.get(part).notes[diff] > 0 && !redo.on(x)) change(() -> studio.use(x, part));      // vazio nesta dificuldade: fica o instrumento dela
+        if (!singing && x != null && !part.equals(x.part) && x.has(part) && x.others.get(part).notes[diff] > 0 && !(tour && java.util.Arrays.stream(x.others.get(part).notes).anyMatch(n -> n == 0)) && !redo.on(x)) change(() -> studio.use(x, part));      // vazio nesta dificuldade, ou em qualquer uma na campanha, que a tiraria da lista: fica o instrumento dela
         else if (!singing && x == null && ahead.parts.containsKey(part) && ahead.parts.get(part)[diff] > 0) turn(ahead, part);
         screen = Screen.MENU;                               // no resultado, a lista não se refaz
         if (stale) reload();

@@ -157,6 +157,20 @@ final class CampanhaCheck {
             if (n == 4) p.shot("campanha-cena-final");
             PedalCheck.press(p, "Assistir"); p.step(16); must(p.g.screen == Game.Screen.SCENE, "assistir"); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.END && p.g.story.step() == 9, "de volta ao resultado");
             must(prefs.get("causo").equals("9") && data(prefs).getJSONObject("won").length() == n, "as duas guardadas: " + prefs.get("causo") + " " + data(prefs));
+            if (n > 4) continue;
+            // Completa, com a história atrasada: a cena recusada no convite não passa sozinha. E o baixo sem notas no Expert não vai para a próxima, que sairia da campanha
+            prefs.put("causo", "1"); final Phone q = phone(dir, 800, 360, prefs);
+            List<String> l = q.g.campanha.list();
+            Studio.Item x = q.g.studio.find(l.get(1)), y = new Studio.Item();
+            y.id = x.id; y.chart = x.chart; y.part = "baixo"; y.notes = new int[] {9, 9, 9, 0}; x.others.put("baixo", y);
+            press(q, "Campanha"); q.g.song(l.get(0)).part = "baixo"; press(q, "Tocar"); must(q.g.screen == Game.Screen.LOADING && q.g.song.id.equals(l.get(0)), "completa, toca direto: " + q.g.screen);
+            q.until(() -> q.g.screen == Game.Screen.PLAY, 16, "começar"); for (int k = 0; k < 20; k++) q.step(16);
+            for (Rules.Note k : q.g.rules.notes) k.st = 1;
+            q.snd.pos = 1e7; q.until(() -> q.g.screen == Game.Screen.END, 16, "acabar"); for (int k = 0; k < 80; k++) q.step(16);
+            must(q.g.tips.showing().equals("treino") && q.g.story.step() == 2, "completa, a cena vem por convite: " + q.g.tips.showing() + " " + q.g.story.step());
+            PedalCheck.press(q, "Depois"); q.step(16); press(q, "Tocar a próxima");
+            must(q.g.screen == Game.Screen.LOADING && q.g.story.step() == 2, "a cena recusada passou sozinha: " + q.g.screen);
+            must(q.g.studio.find(l.get(1)).part.equals("guitarra") && q.g.campanha.list().size() == 4, "a próxima saiu da campanha: " + q.g.campanha.list());
         }
         System.out.println("  ok   campanha: cinco cenas entre as músicas, com quatro e com oito");
     }

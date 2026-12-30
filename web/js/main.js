@@ -654,15 +654,15 @@ async function playNext() {
   const had = studio.partOf(s), turn = async k => { if (!s.own) setPart(s, k); else try { band.done(s.id, await studio.usePart(s.id, k)); } catch (e) { console.warn('instrumento:', e.message); } };
   if (!singing && had !== part && studio.mapsOf(s).includes(part) && !redo.on(s.id)) {
     await turn(part);
-    if (!s.notes[opt.diff]) await turn(had);               // vazio nesta dificuldade: fica o instrumento dela
+    if (tour ? !s.notes.every(n => n) : !s.notes[opt.diff]) await turn(had);      // vazio nesta dificuldade, ou em qualquer uma na campanha, que a tiraria da lista: fica o instrumento dela
   }
   if (screen !== 'fim') return;                            // saiu enquanto o instrumento trocava
   sel = s; store();
   if (tour) onTour(); else begin(singing);
 }
-/** Toca sel na campanha. A cena da história que espera ali passa antes, e pular leva direto à música. */
+/** Toca sel na campanha. A cena da história que espera ali passa antes, e pular leva direto à música. Com ela completa, a história segue só por convite. */
 function onTour() {
-  const l = campanha.songs, k = auto ? -1 : historia.before(l.length, l.indexOf(sel)), from = screen, go = () => { tour = true; begin(); };
+  const l = campanha.songs, k = auto || campanha.done ? -1 : historia.before(l.length, l.indexOf(sel)), from = screen, go = () => { tour = true; begin(); };
   if (k < 0) go(); else historia.play(k, () => { show(from); go(); });
 }
 

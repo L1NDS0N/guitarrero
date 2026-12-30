@@ -2464,6 +2464,11 @@ const cases = {
     await p.evaluate(async ([chart, sound]) => {
       const s = await import('/js/studio.js');
       for (const title of ['Alvorada', 'Boi Manso', 'Ciranda', 'Dança do Bode']) await s.receive({ file: `${title}.mp3|1`, ms: 5000, title, artist: 'Trio' }, new Blob([new Uint8Array(sound)]), { ...chart, notes: chart.notes.map(l => l.filter((n, i) => n[0] < 4000 || !i)) }, 0);
+      // Alvorada está no baixo, e o de Boi não tem notas no Expert: se fosse para ele, Boi sairia da campanha
+      const all = await s.list(), [a, b] = ['Alvorada', 'Boi'].map(n => all.find(x => x.title.startsWith(n))), f = await s.open(b.id), db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); }), t = db.transaction(['songs', 'files'], 'readwrite'), end = new Promise(r => { t.oncomplete = r; });
+      t.objectStore('songs').put({ ...a, part: 'baixo', parts: ['baixo'] }); t.objectStore('songs').put({ ...b, part: 'guitarra', parts: ['guitarra', 'baixo'] });
+      t.objectStore('files').put({ ...f, parts: { baixo: { chart: { ...f.chart, notes: f.chart.notes.map((l, d) => (d === 3 ? [] : l)) } } } }, b.id);
+      await end; db.close();
     }, [chart, sound]);
     await p.reload(); await on('menu'); await p.tap('#abrir-campanha');
     for (const n of ['Alvorada', 'Boi', 'Ciranda', 'Dança']) await p.locator('#campanha .musicas button', { hasText: n }).tap();
@@ -2478,6 +2483,10 @@ const cases = {
     }
     await p.waitForSelector('#fim .folheto'); assert.match(await p.textContent('#fim .folheto'), /Abriu uma cena/); assert.strictEqual(await p.textContent('#fim-ranking'), 'Campanha completa! Você venceu todas as músicas.'); await shot(p, 'campanha-cena-final');
     await p.tap('#fim .folheto >> text=Assistir'); await on('cena'); await p.tap('#cena .pula'); await on('fim'); assert.deepStrictEqual(await kept(), [9, 4], 'a última cena no resultado');
+    // Completa, com a história atrasada: a cena recusada no convite não passa sozinha
+    await p.evaluate(() => { localStorage.guitarrero = JSON.stringify({ ...JSON.parse(localStorage.guitarrero), causo: 1 }); }); await p.reload(); await on('menu'); await p.tap('#abrir-campanha');
+    await p.locator('#campanha .musicas button').first().tap(); await p.locator('#campanha .principal').tap(); await on('jogo'); await on('fim'); await p.waitForSelector('#fim .folheto'); await p.tap('#fim .folheto >> text=Depois');
+    await p.tap('#fim-proxima'); await p.waitForFunction(() => ['jogo', 'cena'].includes(guitarrero.screen)); assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'jogo', 'a cena recusada passou sozinha'); assert.deepStrictEqual(await kept(), [2, 4]);
     return [p, 'a primeira cena antes da primeira música, uma entre cada duas e a última no resultado'];
   },
   async 'campanha'() {                                      // a campanha com as músicas da pessoa (#167), e Tocar a próxima no fim de toda partida

@@ -49,7 +49,7 @@ final class ButtonsScreen {
         List<String> ids = new ArrayList<>();
         for (Prize.Mark m : news.got) ids.add(m.id);
         List<Oficina.Got> won = new ArrayList<>();
-        for (String m : ids) if (!table.sure(m).isEmpty()) won.add(new Oficina.Got(table.sure(m), true));
+        for (String m : ids) if (!table.sure(m).isEmpty() && !mine.tem.contains(table.sure(m))) won.add(new Oficina.Got(table.sure(m), true));
         int n = mine.rolls(table, today, news.met.size(), Oficina.shine(old, now), best);
         for (int i = 0; i < n; i++) won.add(mine.draw(table, got()));
         if (n > 0) save();

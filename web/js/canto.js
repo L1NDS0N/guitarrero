@@ -6,16 +6,17 @@ import { side, glow, tall, W, H } from './art.js';
 
 const AHEAD = 3600, PAST = 1300;        // ms à vista, antes e depois de agora
 /** A moldura das faixas: alto, altura e folga dos lados. Deitado, entre a botija e a balança; em pé, embaixo da letra. */
-const frame = () => (tall() ? [252, Math.min(280, H - 330), 14] : [216, 130, 134]);
+const frame = free => (tall() ? [252, Math.min(280, H - 330), 14] : [216, 130, free ? 54 : 134]);
 /** Quanto a letra desce, para ficar junto das faixas. */
 export const LOW = 138;
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 
 export class Canto {
-  /** home: { opt, tune() abre a tela do atraso, start(música) começa, best(música) o recorde cantando, find(música, andamento, sinal) escuta a voz, level() a dificuldade, lost(texto) o microfone parou }. */
+  /** free: Cantoria, só letra e faixas, sem microfone, pontos nem recorde.
+   *  home: { opt, tune() abre a tela do atraso, start(música) começa, best(música) o recorde cantando, find(música, andamento, sinal) escuta a voz, level() a dificuldade, lost(texto) o microfone parou }. */
   constructor(home) {
     this.home = home; this.box = document.querySelector('#cantar');
-    this.got = null; this.turn = null; this.sing = null; this.out = '';
+    this.free = false; this.got = null; this.turn = null; this.sing = null; this.out = '';
     const again = () => { if (this.back) { this.back = false; this.open(this.song); } };
     document.querySelector('#afinar').addEventListener('close', again);
     this.box.addEventListener('close', () => { this.stop?.abort(); this.stop = null; });
@@ -49,11 +50,12 @@ export class Canto {
       this.box.replaceChildren(leave, title, el('p', 'Falta a melodia: o jogo escuta a gravação e marca a altura de cada sílaba. É um rascunho, e pode errar uma ou outra. Suas notas e recordes ficam como estão.'), bar, say, row);
       return go.focus();
     }
-    const late = opt.sing?.[this.out], best = this.home.best(s), go = button('Começar a cantar', 'comecar', () => { this.box.close(); this.home.start(s); }, true);
-    row.append(go, button(late === undefined ? 'Acertar o atraso' : 'Medir de novo', 'medir', () => { this.back = true; this.box.close(); this.home.tune(); }));
+    const late = opt.sing?.[this.out], best = this.home.best(s), start = free => () => { this.free = free; this.box.close(); this.home.start(s); }, go = button('Começar a cantar', 'comecar', start(false), true);
+    row.append(go, button('Só karaokê', 'livre', start(true)), button(late === undefined ? 'Acertar o atraso' : 'Medir de novo', 'medir', () => { this.back = true; this.box.close(); this.home.tune(); }));
     this.box.replaceChildren(leave, title, el('p', 'Cada faixa é uma sílaba: mais alta, mais aguda. O risco é a sua voz, e a faixa acende quando você acerta. Qualquer oitava vale.'),
       el('p', 'Use fone com fio, se tiver: sem fone, a música entra no microfone, e o Bluetooth atrasa.', 'aviso'),
       el('p', late === undefined ? 'O atraso da voz ainda não foi medido. Acerte uma vez, leva dez segundos.' : `Atraso da voz: ${late} ms, já descontado.`),
+      el('p', 'Só karaokê: letra e faixas, sem microfone e sem pontos.'),
       el('small', `${best ? `No ${this.home.level()}, seu recorde cantando é ${best.score.toLocaleString('pt-BR')}. ` : ''}O microfone só ouve durante a música. Nada é gravado nem sai do aparelho.`), row);
     go.focus();
   }
@@ -63,7 +65,7 @@ export class Canto {
     this.shut();
     const me = this.turn = {}, c = context();
     this.robot = robot;
-    if (robot) return '';
+    if (robot || this.free) return '';
     try {
       this.out = await exit();
       // Sem fone, o navegador tira do microfone o que ele mesmo toca. O resto da limpeza entorta a nota
@@ -100,11 +102,11 @@ export class Canto {
     this.range = range(chart.melody);
   }
   /** all: acabou a música. */
-  step(now, play, all) { this.on = !all; if (this.robot && this.turn) this.sing.robot(now); this.sing.step(now, play, all); }
+  step(now, play, all) { if (this.free) return this.sing.guide(now, play); this.on = !all; if (this.robot && this.turn) this.sing.robot(now); this.sing.step(now, play, all); }
 
   /** As faixas, no lugar da esteira: o tempo corre para a esquerda, e o risco da voz acaba perto da linha de agora. */
   paint(c, play, now, speed) {
-    const { sing } = this, [top, high, edge] = frame(), x0 = edge - side(), x1 = W + side() - edge, [lo, hi] = this.range, one = (high - 12) / (hi - lo), ahead = AHEAD / speed, k = (x1 - x0) / (ahead + PAST), here = x0 + PAST * k;
+    const { sing } = this, [top, high, edge] = frame(this.free), x0 = edge - side(), x1 = W + side() - edge, [lo, hi] = this.range, one = (high - 12) / (hi - lo), ahead = AHEAD / speed, k = (x1 - x0) / (ahead + PAST), here = x0 + PAST * k;
     const X = ms => here + (ms - now) * k, Y = n => top + high - 6 - (Math.max(lo, Math.min(hi, n)) - lo) * one, thick = Math.max(6, Math.min(11, one * 1.6));
     const bar = (a, b, y, h, color) => { const l = Math.max(x0, X(a)), r = Math.min(x1, X(b)); if (r > l) { c.fillStyle = color; c.beginPath(); c.roundRect(l, y - h / 2, r - l, h, Math.min(h / 2, (r - l) / 2)); c.fill(); } };
     c.fillStyle = '#1a100e'; c.fillRect(x0 - 3, top - 3, x1 - x0 + 6, high + 6);
@@ -115,7 +117,7 @@ export class Canto {
     c.fillStyle = 'rgba(255,233,192,.75)'; c.fillRect(here - 1, top, 2, high);
     sing.notes.forEach((n, i) => {
       if (n.end < now - PAST || n.ms > now + ahead) return;
-      const star = play.notes[i].flags & 2, y = n.tall ? Y(n.tall) : top + high / 2, h = n.tall ? thick : 40;       // falado: uma faixa larga, sem altura
+      const star = !this.free && play.notes[i].flags & 2, y = n.tall ? Y(n.tall) : top + high / 2, h = n.tall ? thick : 40;       // falado: uma faixa larga, sem altura
       bar(n.ms + 6, n.end - 6, y, h + 3, 'rgba(12,6,8,.8)');
       bar(n.ms + 8, n.end - 8, y, h, n.st === 2 ? '#6a5a5c' : n.tall ? star ? '#5f9fd8' : '#c98a3a' : 'rgba(201,138,58,.45)');
       for (const [a, b] of n.lit) bar(Math.max(a, n.ms + 8), Math.min(b, n.end - 8), y, h, play.spOn || star ? '#bfe9ff' : '#ffe27a');

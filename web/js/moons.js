@@ -173,7 +173,7 @@ export class Moons {
     const green = now < this.till[GREEN];
     this.both = blue && (this.both || green);                // o roxo dura enquanto a garrafa durar
     const fire = this.both ? PURPLE : blue ? BLUE : green ? GREEN : now < this.till[ORANGE] ? ORANGE : NONE;
-    this.lit = fire > this.fire && fire !== BLUE && (!blue || this.blue) ? fire : NONE; this.blue = blue;      // com a garrafa quebrando, quem uiva é o lobisomem, depois de falar (star em sound.js)
+    this.lit = fire > this.fire && fire !== BLUE && (!blue || this.blue) ? fire : NONE; this.blue = blue;      // com a garrafa quebrando, o uivo já vem com o vidro (star em sound.js)
     this.fire = fire;
   }
   /** Depois das regras: a lua vale quando a nota foi tocada e o giro, feito. true: acabou de valer. blue: Play.spOn. */

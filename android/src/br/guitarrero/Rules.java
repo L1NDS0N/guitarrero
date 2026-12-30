@@ -75,6 +75,7 @@ final class Rules {
     long score;
     double frac, rock = ROCK_MAX / 2.0, sp, now, missFlash, spFlash;
     boolean spOn, phraseOk = true;
+    boolean free;                                           // Cantoria (SingScreen): sem placar
     boolean kit;                                            // esteira de bateria (Kit): cada pista é uma peça
     Tape tape;                                              // quem anota os eventos para a plateia
     private boolean replay;                                 // esta é a partida refeita por eles
@@ -89,6 +90,7 @@ final class Rules {
     static final class Gone { int l, dir; boolean ok; double t; }
     final java.util.ArrayDeque<Gone> gone = new java.util.ArrayDeque<>();
     double slipFlash;
+    Note gest;                                              // a nota do último gesto que valeu, para o som dele (Gesto)
     double pulled = -1e9, bigAt = -1e9;                     // último arrastar completo; último acerto de 3 notas ou mais
 
     Rules(Note[] notes, int diff, int lanes, boolean auto, String mode, Events on) {
@@ -154,7 +156,7 @@ final class Rules {
             let(l);
             hold[l] = n.sus > 0 && !(n.to != null && n.to.tie == Thumbs.PULL && (n.to.mask >> l & 1) != 0) ? n : null;      // no pull-off são dois botões, mas a nota longa é uma
         }
-        if (n == glide) { let(Thumbs.source(n)); glide = null; }
+        if (n == glide) { let(Thumbs.source(n)); glide = null; gest = n; }
         if (n.to != null && n.to.st == 0) glide = n.to;
         score += 50L * (n.worth > 0 ? n.worth : chord) * mult();
         if (n.worth > 2 || chord > 2) bigAt = now;
@@ -200,7 +202,7 @@ final class Rules {
             for (int o = 0; o < 4; o++) bad |= swiped[s * 4 + o];      // foi para outro lado
         }
         if (ok) {
-            armed = null; pulled = t; java.util.Arrays.fill(swiped, false);
+            armed = null; pulled = t; java.util.Arrays.fill(swiped, false); gest = n;
             if (!n.soft) late(n); else soft(n);
         } else if (bad && !stick || t - n.at > (stick ? Thumbs.AIM : DRAG)) { armed = null; java.util.Arrays.fill(swiped, false); if (!n.soft) slip(n); }
     }

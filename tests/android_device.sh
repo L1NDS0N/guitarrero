@@ -241,7 +241,16 @@ read -r assunto ajuste < <(awk -v w="$W" -v h="$H" 'BEGIN { s = w / 640 < h / 36
 tabua 6; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 124; sleep 2; foto controle
 caiu 'configurar controle'
 
-# Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
+# Câmera dos gestos (#242), em Opções: a câmera e o leitor nativo de verdade, sem WebView. Na do emulador não há mão nenhuma
+MARCA=.
+adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
+adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
+tabua 6; sleep 2; canto "$assunto" 276; sleep 1; canto "$ajuste" 285; sleep 2; foto olhar; canto -170 151
+if espera '^MAO câmera' 60 && espera '^FPS.*EYE mão .*câmera [1-9]' 20; then ok "câmera dos gestos: $(log | grep '^MAO câmera' | tail -1);$(log | grep '^FPS.*EYE mão' | tail -1 | sed 's/.*EYE//')"; else no "a câmera dos gestos não abriu"; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |camera' | cut -c1-240 | tail -40; fi
+foto olhar-ligada; canto 176 285; sleep 4; foto olhar-pequena
+caiu 'câmera dos gestos'
+
+# Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página do ajuste, a permissão, o leitor nativo e a partida são os de verdade
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
 adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
@@ -253,7 +262,7 @@ elif espera '^MAO ligada' 90; then
   ok "mão: $(log | grep '^MAO ligada' | tail -1)"; sleep 6; foto mao-ajuste
   adb shell input keyevent BACK; sleep 2; foto mao-musicas
   tocar
-  espera '^PLAY ' 40 && ok "mão: $(log | grep '^MAO partida' | tail -1)" || no "com a mão, a partida não começou"
+  espera '^PLAY ' 40 && log | grep -q '^MAO nativa' && ok "mão: $(log | grep '^MAO nativa' | tail -1)" || no "com a mão, a partida não começou pelo leitor nativo"
   sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
 else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
 caiu 'tocar com gestos'
@@ -265,7 +274,7 @@ if [ $velho = 0 ]; then
   tabua 6; sleep 2; canto "$assunto" 324; sleep 1; canto "$ajuste" 123; sleep 1      # Opções, Aparelho, Cenário
   espera '^FEIRA' 60 && ok "Feira baixada e aberta" || no "a Feira não chegou"
   sleep 3; foto feira
-  canto "$assunto" 276; sleep 1; canto "$ajuste" 278; sleep 2; foto botoes-abertos        # Controle, Meus botões
+  canto "$assunto" 276; sleep 1; canto "$ajuste" 319; sleep 2; foto botoes-abertos        # Controle, Meus botões
   canto -207 281; sleep 1; canto 61 150                     # Estilo na fileira toda, e a primeira peça
   for _ in $(seq 60); do [ "$(log | grep -c '^OFICINA')" -ge 6 ] && break; sleep 1; done
   [ "$(log | grep -c '^OFICINA')" -ge 6 ] && ok "seis botões pintados" || no "botões: $(log | grep -c '^OFICINA') de 6"

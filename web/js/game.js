@@ -46,6 +46,7 @@ export class Play {
     if (touch?.split && !touch.air && !touch.fair && diff > 1) { if (touch.slide !== false) glides(this.notes, lanes, moves); if (touch.tie !== false) ties(this.notes, lanes, moves); }      // slide e tie: a pessoa pode desligar. fair: sala com ou sem setas, nada que só o toque tenha
     this.glide = null;                                       // chegada do slide, ou segunda nota da ligada, que está na mão
     this.armed = null; this.swiped = Array(16).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
+    this.gest = null;                                        // a nota do último gesto que valeu, para o som dele (gesto.js)
     Object.assign(this, { diff, lanes, auto, mode, late, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
       rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, slipFlash: 0, gone: [], spFlash: 0, held: 0, warned: false });
     this.tape = null; this.again = false;                   // tape: quem anota os eventos para a plateia (tape.js); again: esta é a partida refeita por eles
@@ -102,7 +103,7 @@ export class Play {
       this.#let(l);
       this.hold[l] = n.sus && !(n.to?.tie === PULL && n.to.mask >> l & 1) ? n : null;      // no pull-off são dois botões, mas a nota longa é uma
     }
-    if (n === this.glide) { this.#let(source(n)); this.glide = null; }
+    if (n === this.glide) { this.#let(source(n)); this.glide = null; this.gest = n; }
     if (n.to && !n.to.st) this.glide = n.to;
     this.score += 50 * (n.worth ?? chord) * this.mult;
     if ((n.worth ?? chord) > 2) this.bigAt = this.now;
@@ -139,7 +140,7 @@ export class Play {
     }
     const did = (d, s) => this.swiped[s * 4 + d - 1] > 0;       // para o lado certo, depois de apertar
     if (n.pull.every((d, s) => !d || did(d, s))) {
-      this.armed = null; this.pulled = now; this.swiped.fill(0);
+      this.armed = null; this.pulled = now; this.swiped.fill(0); this.gest = n;
       if (n.soft) this.#soft(n); else this.#late(n);
       return;
     }

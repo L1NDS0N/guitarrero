@@ -80,7 +80,10 @@ void results(const SongEntry *s, const Setup *su, const Outcome *o, int contos) 
 		scene_draw(&sc);
 		panel(Z_PANEL, 40, 14, 432, 206);
 		text_ex(Z_UI, FONT_S | FONT_INK, 256, 27, TXT_CENTER, s->title, INKC, 256, 400);
-		if (!two) text(Z_UI, FONT_S | FONT_INK, 256, 41, TXT_CENTER, diff_names[su->diff[0]], RED);
+		if (!two) {
+			sprintf(t, "%s%s", diff_names[su->diff[0]], su->bass ? " no baixo" : "");
+			text(Z_UI, FONT_S | FONT_INK, 256, 41, TXT_CENTER, t, RED);
+		}
 		else if (su->mode == M_COOP) {
 			sprintf(t, "Juntos: %d pontos", o->p[0].score + o->p[1].score);
 			text(Z_UI, FONT_S | FONT_INK, 256, 41, TXT_CENTER, t, RED);

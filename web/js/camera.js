@@ -1,4 +1,5 @@
 // Câmera -> pontos das mãos, tudo no aparelho: a imagem vai só até o trabalhador (hand-worker.js) e se perde ali. Nada é gravado nem enviado.
+import { FPS, SIZES, Gate, rest } from './eye.js';
 // O Android abre este mesmo arquivo no WebView (android/mao/), que troca os endereços em from.
 const HOME = new URL('../assets/mao/', import.meta.url), at = f => new URL(f, HOME).href;
 export const from = { worker: new URL('./hand-worker.js', import.meta.url).href, eye: new URL('./olho.js', import.meta.url).href, fast: at('olho-rapido.wasm'), plain: at('olho.wasm'), net: at('mao.net'), fine: at('fina.net') };
@@ -30,11 +31,19 @@ const middle = p => [(p[0][0] + p[5][0] + p[17][0]) / 3, (p[0][1] + p[5][1] + p[
 
 /** Cada lado da imagem tem o seu trabalhador, num núcleo seu: as duas mãos são lidas ao mesmo tempo, e cada uma pega sempre a imagem mais nova. */
 export class Camera {
-  constructor(on) { this.on = on; this.eyes = []; this.ages = []; }      // on({ t, hands, wide }): t no relógio de performance.now(); hands[lado]: pontos, null (sem mão) ou nada (sem notícia)
+  constructor(on) { this.on = on; this.eyes = []; this.ages = []; this.eye = [0, 0]; this.most = 60; }      // on({ t, hands, wide }): t no relógio de performance.now(); hands[lado]: pontos, null (sem mão) ou nada (sem notícia)
   get live() { return this.stream?.getVideoTracks()[0]?.readyState === 'live' && !!this.ready; }
   /** Leituras por segundo de cada mão, ms de cada uma e imagens por segundo que a câmera manda. */
   get rate() { const r = this.eyes.filter(e => e.hand).map(e => e.rate); return r.length ? Math.min(...r) : 0; }
   get cost() { return Math.round(Math.max(0, ...this.eyes.map(e => e.cost))); }
+
+  #want() { const n = FPS[this.eye[0]], [w, h] = SIZES[this.eye[1]]; return { facingMode: 'user', width: { ideal: w }, height: { ideal: h }, frameRate: n ? { ideal: n, max: Math.max(n, 15) } : { ideal: this.most } }; }
+  /** Os perfis escolhidos (eye.js): fps e resolução. Com a câmera ligada, ela muda na hora. */
+  look(eye) {
+    if (eye[0] === this.eye[0] && eye[1] === this.eye[1]) return;
+    this.eye = eye.slice(0, 2); this.gate = new Gate(FPS[eye[0]]); this.shot = this.fps = 0;
+    this.stream?.getVideoTracks()[0]?.applyConstraints?.(this.#want()).catch(e => console.warn(`câmera: ${e.message}`));
+  }
 
   /** Pede a câmera e prepara o leitor; fine: com as contas de Libras. step(0 a 1, se vem da internet; na web não se sabe) enquanto chega. Erro com .code (why). */
   async open(step = () => {}, fine = false) {
@@ -42,7 +51,7 @@ export class Camera {
     this.close();
     const mine = this.turn = {};
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } } }).catch(e => { throw fail(WHY[e.name]); });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: this.#want() }).catch(e => { throw fail(WHY[e.name]); });
       if (this.turn !== mine) { stream.getTracks().forEach(t => t.stop()); throw fail('cancelada'); }
       this.stream = stream;
       this.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: stream });
@@ -54,12 +63,12 @@ export class Camera {
       this.eyes = await Promise.all([0, 1].map(side => this.#eye(side, { eye: from.eye, module, net, fine: extra })));
       if (this.turn !== mine) throw fail('cancelada');
     } catch (e) { if (this.turn === mine) this.close(); throw e.code ? e : fail('motor'); }
-    this.ready = true; this.fine = fine;
+    this.ready = true; this.fine = fine; this.gate = new Gate(FPS[this.eye[0]]);
     for (const t of this.stream.getVideoTracks()) t.onended = () => this.on({ lost: true });
     this.#next();
   }
   #eye(side, files) {
-    const worker = new Worker(from.worker), eye = { side, worker, busy: false, wait: 0, rate: 0, last: 0, hand: null, since: 0 };
+    const worker = new Worker(from.worker), eye = { side, worker, busy: false, wait: 0, from: 0, free: 0, timer: 0, rate: 0, last: 0, hand: null, since: 0 };
     (this.crew ??= []).push(worker);
     return new Promise((ok, no) => {
       const bad = m => { console.warn(`mão: ${m}`); no(fail('motor')); };
@@ -92,12 +101,18 @@ export class Camera {
       const shot = m.captureTime > now - 500 && m.captureTime <= now ? m.captureTime : now;      // sem a hora da câmera, vale a chegada
       if (this.shot) this.fps += (1000 / Math.max(5, shot - this.shot) - this.fps) * (this.fps ? 0.05 : 1);
       this.shot = shot;
-      for (const e of this.eyes) if (e.busy) e.wait = shot; else this.#send(e, shot);
+      if (this.gate.take(shot)) for (const e of this.eyes) { e.wait = shot; this.#more(e); }
       this.#next();
     });
   }
+  /** A imagem mais nova, se o leitor está livre e, no automático, já descansou. */
+  #more(eye) {
+    if (eye.busy || !eye.wait || eye.timer || !this.video) return;
+    const left = eye.free - performance.now();
+    if (left > 1) eye.timer = setTimeout(() => { eye.timer = 0; if (this.eyes.includes(eye)) this.#more(eye); }, left); else this.#send(eye, eye.wait);
+  }
   async #send(eye, t) {                                      // uma imagem de cada vez: se o leitor não acompanha, pula para a mais nova
-    eye.busy = true; eye.wait = 0;
+    eye.busy = true; eye.wait = 0; eye.from = performance.now();
     const v = this.video, image = typeof VideoFrame === 'function' ? new VideoFrame(v) : await createImageBitmap(v).catch(() => null);
     if (v !== this.video) return image?.close();
     if (!image) { eye.busy = false; return; }
@@ -106,7 +121,7 @@ export class Camera {
   }
   #read(eye, { t, hand, ms, error }) {
     if (!this.eyes.includes(eye)) return;                   // de uma câmera que já fechou
-    eye.busy = false;
+    eye.busy = false; eye.free = rest(FPS[this.eye[0]], eye.from, performance.now() - eye.from);
     if (error) return console.warn(`mão: ${error}`);
     const now = this.last = performance.now(), wide = this.video.videoWidth / this.video.videoHeight, other = this.eyes[1 - eye.side];
     if (hand && !eye.hand) eye.since = now;
@@ -122,8 +137,7 @@ export class Camera {
       if (eye.last) eye.rate += (1000 / Math.max(5, t - eye.last) - eye.rate) * (eye.rate ? 0.1 : 1);
     }
     eye.last = hand ? t : 0;
-    const wait = eye.wait;
     this.on({ t, hands: eye.side ? [undefined, hand] : [hand], wide });
-    if (wait && !eye.busy && this.video) this.#send(eye, wait);
+    this.#more(eye);
   }
 }

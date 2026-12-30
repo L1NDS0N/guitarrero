@@ -114,7 +114,7 @@ final class WebHand implements Hand.Wire {
         if (web == null) return;
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(1, 1);
         if (how == Hand.FULL) p.width = p.height = ViewGroup.LayoutParams.MATCH_PARENT;
-        else if (how == Hand.SMALL) { float[] f = Hand.frame(act.up()); int[] r = act.pixels(f[0], f[1], f[2], f[3]); p.leftMargin = r[0]; p.topMargin = r[1]; p.width = r[2]; p.height = r[3]; }
+        else if (how == Hand.SMALL && hand.spot(act.up()) != null) { float[] f = hand.spot(act.up()); int[] r = act.pixels(f[0], f[1], f[2], f[3]); p.leftMargin = r[0]; p.topMargin = r[1]; p.width = r[2]; p.height = r[3]; }
         web.setLayoutParams(p);
         web.setFocusable(how == Hand.FULL); web.setFocusableInTouchMode(how == Hand.FULL);      // sem isso, quem abre a tela com o dedo fica sem teclado e controle nela
         if (how == Hand.FULL) web.requestFocus(); else web.clearFocus();

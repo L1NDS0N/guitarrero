@@ -5,6 +5,7 @@ import { Hands, laneOf } from './hands.js';
 import { Air, lagOf, fixOf } from './air.js';
 import { Signs, SIGNS } from './libras.js';
 import { Escola } from './escola.js';
+const MOLD = new URL('../assets/moldura.webp', import.meta.url), WIDE = 146, EDGE = 9, TOP = 17;       // a moldura (tools/moldura.py): a largura da imagem, a beirada de papel e o alto, com o prego e o barbante
 const SHEET = new URL('../assets/mao/sinais.webp', import.meta.url);     // V E A U L O, 256 pontos cada, a mão direita vista de frente
 export const COLORS = ['#3fbf4b', '#e2392c', '#f2c12e', '#3c82e6', '#f0832a', '#9a55d0'];       // as cores das pistas
 const FINGER = ['indicador', 'médio', 'anelar'], NAME = ['verde', 'vermelho', 'amarelo', 'azul', 'laranja', 'roxo'];
@@ -28,6 +29,13 @@ function note(c, lines, x, y, px) {
   c.save(); c.font = `600 ${px}px sans-serif`; c.textAlign = 'right'; c.lineWidth = px / 4; c.lineJoin = 'round'; c.strokeStyle = '#0b0a18'; c.fillStyle = '#ffe9c0';
   lines.forEach((s, i) => { const at = y - (lines.length - 1 - i) * px * 1.25; c.strokeText(s, x, at); c.fillText(s, x, at); });
   c.restore();
+}
+let paper = null;
+/** A moldura de cordel em volta da imagem da câmera, que fica em x, y, w e h. Igual a mold em Quadro.java. */
+export function mold(c, x, y, w, h) {
+  const k = w / WIDE;
+  paper ??= Object.assign(new Image(), { src: MOLD.href });
+  if (paper.complete && paper.naturalWidth) c.drawImage(paper, x - EDGE * k, y - (EDGE + TOP) * k, w + 2 * EDGE * k, h + (2 * EDGE + TOP) * k);
 }
 /** A mão da pessoa, como no espelho: imagem apagada, dedos em linha e a ponta de cada dedo na cor da pista. */
 export function drawHands(c, w, h, camera, hands, dim = 0.55, signs = false) {
@@ -106,8 +114,8 @@ export class Maos {
     this.lanes = this.hands.lanes = this.signs ? SIGNS.length : lanes; this.hands.reset(); this.was = 0;
   }
 
-  /** Liga a câmera. true: pronta. */
-  async start() {
+  /** Liga a câmera. true: pronta. quiet: só para ver, sem passar a tocar com gestos. */
+  async start(quiet) {
     if (this.live) return true;
     this.bar.removeAttribute('value');
     this.#screen('abrindo');
@@ -117,7 +125,7 @@ export class Maos {
     }
     this.hands.reset();
     this.#screen('ligada');
-    this.on.save(true, this.fix);
+    if (!quiet) this.on.save(true, this.fix);
     this.#paint();
     return true;
   }
@@ -134,7 +142,7 @@ export class Maos {
     return this.waiting === mine && this.live;
   }
   /** Começa a partida: daqui em diante os beliscões saem por read(), cada um na hora em que foi feito. */
-  play(lanes) { this.shown = false; this.beats = null; this.next = 0; this.set(lanes); this.lag = lagOf(this.camera.ages, this.fix); return (this.air = new Air(this.lag, this.fix)); }
+  play(lanes) { this.shown = false; this.beats = null; this.next = this.count = 0; this.set(lanes); this.lag = lagOf(this.camera.ages, this.fix); return (this.air = new Air(this.lag, this.fix)); }
 
   #see(m) {
     if (m.lost) { this.camera.close(); this.#screen('fora', why('ocupada')); return this.on.lost?.(); }
@@ -146,6 +154,7 @@ export class Maos {
       this.was = e.held;
     }
     if (star) this.on.star();
+    if (this.air && ++this.count % 8 === 0 && this.camera.ages.length >= SAMPLES) { this.air.want = lagOf(this.camera.ages.slice(-SAMPLES), this.fix); this.on.lag?.(this.air.want); }      // a leitura ficou mais lenta ou mais rápida no meio da música: a espera acompanha
   }
 
   /** Doze batidas: a pessoa belisca junto, e o meio das diferenças é o que a câmera e o corpo dela atrasam além do que se mede. */

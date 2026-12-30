@@ -92,6 +92,7 @@ static void play(int item, int career, int sel, Setup su) {
 		su.merge = career;                     // a dupla divide o braço contra a Mula
 		su.diff[1] = su.diff[0];
 	}
+	su.bass &= songs[s].has_bass;              // a escolha fica; sem baixo na música, vale a guitarra
 	sfx_ambience(0);
 	loading("ACENDENDO A FOGUEIRA...");
 	char path[32];

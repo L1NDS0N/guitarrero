@@ -73,7 +73,8 @@ final class Game implements Rules.Events {
     private long endAt, endedAt;                            // a cortina fechando no fim, e quando ela fechou
     private double endNow;
     private Gesto.Watch gestos;                             // quem percebe os gestos que valeram, para o som deles
-    private boolean calm, wide, cam, cry, gestures;                   // cry: gritos no erro; menos movimento; a música se abre no fogo azul; a câmera chega perto nos solos
+    private boolean calm, wide, cry, gestures;                        // cry: gritos no erro; menos movimento; a música se abre no fogo azul
+    int cam = 1;                                            // a câmera do quintal: Lens.CAMS
     final Library lib;
     final Sound snd;
     final Host host;
@@ -285,6 +286,7 @@ final class Game implements Rules.Events {
         view = num("rival", Rival.COMPACT, Rival.OFF);
         yard.place = num("place", 0, Yard.PLACES.length - 1);
         snd.theme(theme = num("theme", 2, LOUD.length - 1));
+        cam = num("cam", 1, Lens.CAMS.length - 1);
         kitOn = num("kit", 1, 1) > 0;
     }
 
@@ -776,16 +778,25 @@ final class Game implements Rules.Events {
     }
     private volatile boolean searching;
     boolean lyricsOn;
+    /** Na Cantoria a letra aparece mesmo desligada em Opções: é o que se canta. */
+    private boolean worded() { return lyricsOn || free(); }
+    /** Só letra e faixas, sem microfone nem placar. */
+    private boolean free() { return singing && canto.free; }
     private void showLyrics() {
         Library.Chart c = chart;
-        if (lyricsOn && c != null && c.lyrics == null) findLyrics();
-        board.lyrics = lyricsOn && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
+        if (worded() && c != null && c.lyrics == null) findLyrics();
+        board.lyrics = worded() && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
         sings = c == null ? new long[0][] : Acts.voices(c.voice, board.lyrics);
         try { leads = c == null ? new long[0][] : Acts.vocals(c.vocals, c.notes.getJSONArray(3), board.lyrics); } catch (JSONException e) { leads = new long[0][]; }      // notas sem Expert: sem solo vocal
-        views = c == null ? new long[0][] : Lens.shots(c.beats, c.bar, c.solos, leads);
+        views = c == null ? new long[0][] : Lens.shots(c.beats, c.bar, c.solos, leads, c.climax);
     }
     long[][] leads = {}, sings = {}, views = {};            // onde é solo vocal, onde há voz, e quando a câmera chega perto
-    private int near(double now) { return cam && !board.still && !tall() ? Lens.reach(views, now) : 0; }
+    /** O que a lente da cena mostra neste quadro. */
+    private void lens(double now) {
+        int how = board.still || tall() ? 0 : cam;
+        yard.near = how > 1 ? Lens.NEAR : how > 0 ? Lens.reach(views, now) : 0;
+        yard.gaze = how > 1 ? how - 2 : Lens.gaze(views, now);
+    }
 
     private Kit.Strike strike;                              // na bateria, o que abre os pedais
     private boolean again;                                  // recomeço: só a cortina
@@ -806,7 +817,7 @@ final class Game implements Rules.Events {
                 | (flat ? Thumbs.FAIR : (moonsOn ? Thumbs.MOONS : 0) | (slides ? 0 : Thumbs.NO_SLIDE) | (tiesOn ? 0 : Thumbs.NO_TIE));
         Thumbs.dress(notes, n, hard, k, chart.beats, chart.bar, chart.moves, chart.climax);
         rules = new Rules(notes, set() ? mDiff : diff, n, auto && !singing, match ? mMode : null, this);
-        rules.kit = kit();
+        rules.kit = kit(); rules.free = free();
         if (signs) rules.late = Libras.LATE;
         board.letters = signs ? Libras.KEYS : null;
         if (match) { stands.start(rules, matchOff, k); meet(n); } else { board.mate = null; board.duo = null; }
@@ -1012,6 +1023,7 @@ final class Game implements Rules.Events {
         hand.stop();
         if (rules.failed()) feel.fail(rules.now); else feel.stop();
         snd.stop();
+        if (free()) { finishFree(); return; }
         int[] stars = rules.failed() || rules.score == 0 || rules.kit || match || attempt != null ? new int[2] : new int[] {Integer.parseInt(best(song)[1]), rules.stars()};
         person.finish(rules, song, endNow, !auto && !singing, stars);       // cantando não conta nos números de quem toca, por enquanto
         if (!auto && !singing) bells.played(song, rules);
@@ -1048,6 +1060,15 @@ final class Game implements Rules.Events {
         final JSONObject help = auto || scene >= 0 ? null : drills.advise(rules);
         if (help != null) tips.ask("treino", help.optString("stuck"), drills.T.optString("invite"), drills.T.optString("try"), drills.T.optString("later"), () -> drills.open(Screen.END, help.optString("id")));
         host.log("END " + song.id + " " + rules.hits + "/" + rules.notes.length + " misses " + rules.misses + " score " + rules.score);
+    }
+
+    /** Fim da Cantoria: nada a contar, só o que fazer agora. */
+    private void finishFree() {
+        snd.fx("fim", 1, 0.55f);
+        ahead = next(); led = false; tried = false; place = ""; goAt = 0;
+        clearInput();
+        screen = Screen.END;
+        host.log("CANTORIA " + song.id);
     }
 
     /* ---------------------------------------------- quadro */
@@ -1164,7 +1185,7 @@ final class Game implements Rules.Events {
             double b0 = chart.beats[beatAt], b1 = beatAt + 1 < chart.beats.length ? chart.beats[beatAt + 1] : b0 + 500;
             yard.beat = (beatAt + Math.min(1, Math.max(0, (now - b0) / (b1 - b0)))) / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now);
             yard.mult = Math.min(4, rules.level + 1); yard.starOn = rules.spOn; yard.fire = board.moons.fire; snd.wide(rules.spOn && wide); yard.scared = rules.rock < 333; yard.menu = yard.fail = yard.solo = false;
-            yard.sing = Acts.in(sings, now); yard.voice = Acts.Mouth.gape(chart.mouth, now); yard.near = near(now);
+            yard.sing = Acts.in(sings, now); yard.voice = Acts.Mouth.gape(chart.mouth, now); lens(now);
             for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
             feel.step(beatAt, b0, chart.bar[beatAt], now, rules);
             int glow = rules.spOn ? 0x5abeff : chart.chords.board(now);
@@ -1652,7 +1673,6 @@ final class Game implements Rules.Events {
         {"take", "Sempre receber músicas", "Na sala com código, as músicas que faltam chegam sem perguntar."},
         {"memes", "Receber memes", "Sons do MyInstants que a outra pessoa mandar. Eles tocam direto do site, que vê a sua internet."},
         {"memeOut", "Mandar memes", "O botão de memes na sala e na partida."},
-        {"cam", "Câmera do quintal", "Nos solos, a cena chega perto de quem toca. Com Menos movimento, fica parada."},
         {"moves", "Manobras", "Puxe, balance ou empurre o manche quando a seta pedir, e a garrafa enche. Errar não tira nada."},
         {"slide", "Slide", "No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar."},
         {"tie", "Hammer-on e pull-off", "No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira."},
@@ -1670,7 +1690,7 @@ final class Game implements Rules.Events {
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
     boolean rooms() { return wan != null || wifi(); }
-    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : i == 22 ? moonsOn : gestures; }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? tricks : i == 19 ? slides : i == 20 ? tiesOn : i == 21 ? moonsOn : gestures; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1690,11 +1710,10 @@ final class Game implements Rules.Events {
         else if (i == 15) block.take = v;
         else if (i == 16) memes.in = v;
         else if (i == 17) memes.out = v;
-        else if (i == 18) cam = v;
-        else if (i == 19) tricks = v;
-        else if (i == 20) slides = v;
-        else if (i == 21) tiesOn = v;
-        else if (i == 22) moonsOn = v;
+        else if (i == 18) tricks = v;
+        else if (i == 19) slides = v;
+        else if (i == 20) tiesOn = v;
+        else if (i == 21) moonsOn = v;
         else gestures = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
@@ -1713,6 +1732,7 @@ final class Game implements Rules.Events {
     void nextView() { view((view + 1) % Rival.NAMES.length); }
     int theme;                                              // o volume da música do menu, em LOUD
     void nextTheme() { set("theme", theme = (theme + 1) % LOUD.length); snd.theme(theme); }
+    void nextCam() { set("cam", cam = (cam + 1) % Lens.CAMS.length); }
     void nextPlace() { set("place", yard.place = (yard.place + 1) % Yard.PLACES.length); }
     // Notas com seta (#192): uma linha só na tela; guardadas continuam as duas de sempre, arrow (Difícil e Expert) e pulls (Fácil e Médio). A última só vem de quem já a tinha assim
     static final String[] HEADS = {"Desligado", "Difícil e Expert", "Em todas", "Fácil e Médio"};
@@ -1928,7 +1948,7 @@ final class Game implements Rules.Events {
         if (fixing) { drawFix(); return; }
         boolean can = trial == null && board.showChords && chart.raw.ms.length > 0 && studio.mine(song.id);
         float x = vw / 2 - 190, y = card(420, 286, headline) + 14;
-        if (singing || !playing().isEmpty()) a.text(singing ? "Você está cantando" : "Você está tocando " + playing().toLowerCase(), vw / 2, y + 46, 12.5f, Art.INK, 0, false, false);
+        if (singing || !playing().isEmpty()) a.text(free() ? "Você está na Cantoria" : singing ? "Você está cantando" : "Você está tocando " + playing().toLowerCase(), vw / 2, y + 46, 12.5f, Art.INK, 0, false, false);
         options("Velocidade", SPEED_NAME, null, speed, x, y + 50, 380, i -> set("speed", speed = i));
         a.text("Atraso do som", x, y + 136, 15, Art.RED, -1, true, false);
         button("-", x + 160, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.max(-150, offset - 5)));
@@ -1942,7 +1962,19 @@ final class Game implements Rules.Events {
         button("Sair", x + 120, y + 208, 80, 40, false, false, this::again);
         button("Continuar", x + 210, y + 202, 170, 48, true, true, this::resume);
     }
+    private void drawEndFree() {
+        boolean up = tall();
+        float w = up ? LifeScreen.UP_W : 500, h = 176, in = w - 32, x = vw / 2 - in / 2, y = card(w, h, "Fim da cantoria"), side = up ? 100 : 130;
+        String s = song.artist.isEmpty() ? song.title : song.title + ", " + song.artist;
+        a.text(a.fit(s, 17, in), vw / 2, y + 82, 17, Art.INK, 0, false, false);
+        y += h - 60;
+        button("Escolher outra", x, y, side, 42, false, false, this::again);
+        if (ahead != null) button("Tocar a próxima", x + side + 6, y, side, 42, false, false, this::playNext);
+        float at = ahead != null ? 2 * side + 12 : side + 6;
+        button("Cantar de novo", x + at, y - 2, in - at, 46, true, true, this::restart);
+    }
     private void drawEnd() {
+        if (free()) { drawEndFree(); return; }
         person.drawEnd(vw, rules, song, headline, record, was, "", lib.difficulties[diff]);
         boolean up = tall();
         float in = LifeScreen.UP_W - 32, y0 = (Art.H - LifeScreen.UP_H) / 2, w = up ? in : 340, x = up ? vw / 2 + w / 2 : vw / 2 + 300 - 16, y = up ? y0 + LifeScreen.UP_H - 54 : (Art.H - 344) / 2 + 290;
@@ -2156,7 +2188,7 @@ final class Game implements Rules.Events {
     }
     void watch(Rules p, double now, long t, double beat, String part) {
         yard.beat = beat / Acts.pace(chart.beats); yard.lead = Acts.in(leads, now); yard.mult = Math.min(4, p.level + 1); yard.starOn = p.spOn; yard.scared = p.rock < 333; yard.menu = yard.fail = yard.solo = false; yard.lamp = 0;
-        yard.sing = Acts.in(sings, now); yard.voice = Acts.Mouth.gape(chart.mouth, now); yard.near = near(now);
+        yard.sing = Acts.in(sings, now); yard.voice = Acts.Mouth.gape(chart.mouth, now); lens(now);
         for (int[] s : chart.solos) yard.solo |= now >= s[0] && now < s[1];
         snd.wide(p.spOn && wide);
         if (board.duo == null) yard.front(part, calm);

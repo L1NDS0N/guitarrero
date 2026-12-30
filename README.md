@@ -77,7 +77,7 @@ Piloto das cenas que vão contar a história do jogo. Ainda em produção, fora 
 | Start | pausa, com velocidade da esteira, atraso da TV, letras na tela e jogar sem ouvir |
 
 No menu: Esquerda e Direita mudam a dificuldade, Quadrado muda a velocidade, L1 e R1 trocam a categoria do disco e
-Triângulo escolhe quem é o segundo jogador. No Co-op, os dois apertam Select juntos para o Star Power.
+Triângulo escolhe quem é o segundo jogador e, no Jogo Rápido, se você toca guitarra ou baixo. No Co-op, os dois apertam Select juntos para o Star Power.
 
 ## No navegador
 

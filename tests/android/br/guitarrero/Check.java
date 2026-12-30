@@ -1243,7 +1243,7 @@ public final class Check {
         for (int i = 0; i < want.length(); i++) for (int k = 0; k < 3; k++) must(want.getJSONArray(i).getString(k).equals(Talk.FILTERS[i][k]), "filtro diferente da web: " + want.getJSONArray(i));
         p.tap(200, 8 + 46 + 258); p.shot("voz-filtros");
         p.tap(190, 15 + 46 + 40 + 88); must(p.prefs.get("vfx").equals("alma") && last(p).getInt("filter") == 4, "escolher a Alma penada: " + p.said);
-        p.tap(200, 15 + 46 + 233); must(p.said.get(p.said.size() - 1).getString("k").equals("hear") && p.said.get(p.said.size() - 1).getBoolean("on"), "ouvir como fico: " + p.said);
+        on(p, "Ouvir como fico (3 s)"); must(p.said.get(p.said.size() - 1).getString("k").equals("hear") && p.said.get(p.said.size() - 1).getBoolean("on"), "ouvir como fico: " + p.said);
         p.g.talk.said("{\"t\":\"trial\",\"how\":\"grava\"}"); p.step(16); p.shot("voz-ouvir");
         p.g.key(Game.Key.BACK); p.step(16);
         must(p.g.screen == Game.Screen.VOICE && !p.said.get(p.said.size() - 1).getBoolean("on"), "voltar para a tela da voz para a gravação");
@@ -1554,7 +1554,7 @@ public final class Check {
         p.until(() -> p.jobs.isEmpty(), 16, "fim do trabalho");
         must(p.told.get(2).isEmpty(), "quem conta que instalou é o Android: " + p.told);
         p.tap(400, 270); must(p.page.endsWith("/releases/latest"), "página: " + p.page);
-        p.tap(140, 317); must(p.g.screen == Game.Screen.OPTIONS, "Depois volta a Opções"); p.g.key(Game.Key.BACK); p.step(16); p.step(16); must(p.g.screen == Game.Screen.MENU, "e dali ao Início: " + p.g.screen);
+        on(p, "Fechar"); must(p.g.screen == Game.Screen.OPTIONS, "o X volta a Opções"); p.g.key(Game.Key.BACK); p.step(16); p.step(16); must(p.g.screen == Game.Screen.MENU, "e dali ao Início: " + p.g.screen);
         p.shot("menu-atualizar");
         for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.RIGHT, Game.Key.RIGHT, Game.Key.DOWN, Game.Key.OK}) { p.g.key(k); p.step(16); }
         must(p.g.screen == Game.Screen.ABOUT, "o controle não chegou nas tábuas do menu");

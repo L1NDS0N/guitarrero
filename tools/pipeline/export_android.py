@@ -100,7 +100,9 @@ def main(out):
         if f.stem not in BUNDLE:
             f.unlink()
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
-    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n in ("starpower", "fim", "cem") else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem", "fogueira", "coruja", "angola")]
+    quiet = {"ambience": "16000", "coruja": "16000", "angola": "16000", "fogueira": "22050"}             # a noite do menu toca baixinho e sem agudo: vai mais leve, que o aplicativo está no teto de 4 MB
+    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n in ("starpower", "fim", "cem") else "1", "-ar", quiet.get(n, "32000"), "-q:a", "0" if n in quiet else "1"])
+             for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem", "fogueira", "coruja", "angola")]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     icon = Image.open(ROOT / "assets/raw/icone.png").convert("RGB").resize((192, 192), Image.Resampling.LANCZOS)      # a turma: tools/icon.py

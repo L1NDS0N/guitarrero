@@ -83,7 +83,7 @@ def angola():
 
 
 def fogueira():
-    """Oito segundos de lenha: o chiado do gravador baixa quando nada estala, e as pontas se cruzam."""
+    """Seis segundos de lenha: o chiado do gravador baixa quando nada estala, e as pontas se cruzam."""
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-"], input=urllib.request.urlopen(FIRE, timeout=60).read(), capture_output=True, check=True).stdout
     x = band(np.frombuffer(raw, "<f4").astype(np.float64), 160, 9000)
     k = SR // 200
@@ -94,7 +94,7 @@ def fogueira():
     x = x[:len(gate) * k] * np.interp(np.arange(len(gate) * k), np.arange(len(gate)) * k + k / 2, gate)
     low = band(np.random.default_rng(3).standard_normal(len(x)), 70, 260) * (.6 + .4 * smooth(rng.standard_normal(len(x)), .25) * 60)      # o fogo respirando
     x = x / np.abs(x).max() + low * .012
-    n, c = int(8 * SR), int(.5 * SR)
+    n, c = int(6 * SR), int(.5 * SR)
     at = int(2 * SR)
     y = x[at:at + n].copy()
     r = np.linspace(0, 1, c)

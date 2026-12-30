@@ -207,9 +207,9 @@ adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
 # A noite do menu se cala fora da tela e volta com o jogo (#51)
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null
-if espera '^NOITE ligada' 20; then
-  adb shell input keyevent HOME; espera '^NOITE calada' 10 && ok "fora da tela: a noite do menu se cala" || no "a noite do menu continua fora da tela"
-  adb logcat -c; adb shell am start -n $P/.MainActivity >/dev/null; espera '^NOITE ligada' 10 && ok "de volta ao menu: a noite volta" || no "de volta ao menu, a noite ficou muda"
+if MARCA=. espera '^NOITE ligada' 20; then
+  adb shell input keyevent HOME; MARCA=. espera '^NOITE calada' 10 && ok "fora da tela: a noite do menu se cala" || no "a noite do menu continua fora da tela"
+  adb logcat -c; adb shell am start -n $P/.MainActivity >/dev/null; MARCA=. espera '^NOITE ligada' 10 && ok "de volta ao menu: a noite volta" || no "de volta ao menu, a noite ficou muda"
 else no "a noite do menu não ligou"; fi
 adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen' && no "a placa de vídeo não pintou o quintal"
 caiu 'sair e voltar'

@@ -62,6 +62,7 @@ import { optionsScreen } from './options.js';
 import { reach as nearTaps } from './press.js';
 import { drawHome, dressIcons, resume as lastSong } from './home.js';
 import { leave, setupBack } from './voltar.js';
+import { Passos, COVERS, FACE, HARD } from './passos.js';
 
 nearTaps();
 
@@ -98,7 +99,9 @@ let memes = null;
 
 /* ------------------------------------------------ telas */
 
+let steps = null;                                            // os três passos da escolha (passos.js)
 function show(name) {
+  const from = screen;
   screen = name;
   if (name === 'menu' || name === 'musicas') singing = false;
   if (name !== 'jogo') { feel.stop(); shift(0); }          // a esteira que chegou para o lado (rival.js) volta ao meio: o treino usa a mesma
@@ -106,18 +109,18 @@ function show(name) {
   document.querySelectorAll('[data-in]').forEach(e => { e.hidden = !e.dataset.in.split(' ').includes(name); });
   input.active = name === 'jogo' || name === 'aula';
   if (name !== 'intro') intro?.close();
-  if (cat) drawCover();
-  if (name === 'menu') { $('#inicio .logo').replaceChildren(logo); drawStart('ou escolha em Jogo Rápido'); } else if (name === 'musicas') $('#logo').replaceChildren(logo);
+  if (name === 'menu') { $('#inicio .logo').replaceChildren(logo); drawStart('ou escolha em Jogo Rápido'); }
   tips?.close();
   stands?.shown();
   memes?.shown();
-  const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
+  if (name === 'musicas') { steps.rail(); steps.go(['carregando', 'musicas'].includes(from) ? steps.at : COVERS); }      // quem desistiu da carga volta ao passo em que estava
+  const focus = name === 'musicas' ? null : document.querySelector(`[data-in="${name}"] [data-foco]`);
   if (focus && !(touch && name === 'menu')) focus.focus({ preventScroll: true });       // no celular, nada escolhido antes do primeiro toque
   cloud?.touch(name === 'fim');
   gente?.at(name); talk?.draw();
 }
 
-const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab);
+const songs = () => cat.songs.filter(s => tab === 'todas' || (tab === 'minhas' ? s.own : s.category === tab));
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const other = s => (s.part && s.part !== 'guitarra' ? `.${s.part}` : '');
 const mapOf = s => (s.rev || other(s) ? `${s.id}~${s.rev ?? 0}${other(s)}` : s.id);       // música do estúdio com notas refeitas, ou de outro instrumento: outro mapa, outro recorde
@@ -128,77 +131,67 @@ const bestAt = k => opt.best[`${k}/2`] ?? (opt.best[k] && { ...opt.best[k], scor
 // E as das notas de antes de atualizar a música, enquanto as novas não têm recorde: as estrelas também ficam
 const before = s => { const b = s.own && s.back && !s.hand && s.wasRev !== undefined && bestAt(oldKey({ ...s, rev: s.wasRev })); return b ? { ...b, score: 0 } : undefined; };
 
-const tabs = () => [{ id: 'todas', name: 'Todas' }, ...cat.categories];
-
 function drawList() {
   byHand = opt.hand && !!maos && !room;
-  $('#lista').replaceChildren(...songs().map(s => {
-    const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), d = document.createElement('small');
-    b.type = 'button'; b.className = 'linha'; b.dataset.id = s.id; b.setAttribute('aria-current', s === sel);
-    n.textContent = s.title;
-    const best = bestOf(s);
-    if (best) { d.textContent = '★'.repeat(best.stars); d.setAttribute('aria-label', `${best.score ? `recorde ${best.score.toLocaleString('pt-BR')}, ` : ''}${best.stars} estrelas`); }
-    b.append(n, d);
-    let was = false;                                       // o primeiro toque escolhe, o segundo na mesma música toca
-    b.onpointerdown = () => { was = s === sel; };
-    b.onfocus = () => { if (sel !== s) { sel = s; drawChoice(); } };
-    b.onclick = e => { if (e.detail === 0 || was) begin(); else b.focus(); };
-    li.append(b);
-    return li;
-  }), invite());
-  drawChoice();
+  steps.list();
+  if (screen === 'menu') drawStart();
 }
 
 /** O convite na lista: grande enquanto a pessoa não tem nenhuma sua; depois, a última linha. */
 function invite() {
-  const T = cat.texts.invite, li = document.createElement('li'), b = document.createElement('button'), big = !own.length && songs().length < 3;
-  b.type = 'button'; b.id = 'convite'; b.className = big ? 'linha convite' : 'linha mais';
-  if (big) b.append(perfil.wear(node('i', ''), 'radio'), node('strong', T.title), node('span', T.text), node('b', T.go)); else b.append(node('span', `+ ${own.length ? T.more : T.go}`));
+  const T = cat.texts.invite, li = document.createElement('li'), b = document.createElement('button'), big = !songs().some(s => s.own) && (tab === 'minhas' || !own.length && songs().length < 3);
+  b.type = 'button'; b.id = 'convite'; b.className = big ? 'convite papel' : 'mais';
+  if (big) b.append(perfil.wear(node('i', ''), 'radio'), node('strong', T.title), node('span', T.text), node('b', T.go)); else b.append(perfil.wear(node('i', ''), 'radio'), node('span', `+ ${own.length ? T.more : T.go}`));
   b.setAttribute('aria-label', own.length ? T.more : T.go);
   b.onclick = () => { show('intro'); intro.song(); };
   li.append(b);
   return li;
 }
 
-/** No quadro da direita: a capa da música da pessoa, se o arquivo traz uma; senão, a turma. */
-let covered = null;
-function drawCover() {
-  $('#com-voz').hidden = screen !== 'musicas' || !canto || !sel || !canSing(sel);
-  const s = screen === 'musicas' && sel?.own ? sel : null, box = $('.retrato'), img = $('.retrato img');
-  if (covered?.id === s?.id) return;
-  covered = s;
-  const put = url => {
-    img.dataset.alt ??= img.alt;
-    img.src = url ?? 'assets/turma.webp'; img.alt = url ? `Capa de ${s.title}` : img.dataset.alt;
-    box.classList.toggle('capa', !!url);
-  };
-  img.onerror = () => { if (box.classList.contains('capa')) put(null); };      // imagem estragada
-  if (!s) return put(null);
-  studio.picture(s.id).then(url => { if (covered === s) put(url); });
-}
 // Só o que muda ao trocar de música ou de ajuste
-function drawChoice() {
-  drawCover();
+function drawChoice(byHand = false) {
   if (screen === 'menu') drawStart();
-  document.querySelectorAll('#lista button').forEach(b => b.setAttribute('aria-current', !!sel && b.dataset.id === sel.id));
-  $('#lista [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
-  const best = sel && bestOf(sel);
-  $('#resumo').textContent = sel ? `${sel.artist}   ${parts?.doing(sel) ? `Fazendo ${parts.doing(sel).toLowerCase()}   ` : ''}${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : `${sel.notes[opt.diff]} notas`}` : 'Nenhuma música nesta aba.';
-  $('#tocar').disabled = !sel?.notes[opt.diff];
-  $('#op-part').hidden = !sel || !sel.own && studio.mapsOf(sel).length < 2 && !canSing(sel);
-  for (const [id, text] of [['part', PARTS[sel ? studio.partOf(sel) : 'guitarra']], ['diff', cat.difficulties[opt.diff]], ['lanes', kitOf(sel) ? 'Peças' : `${opt.lanes} cordas`], ['speed', speedName(opt.speed)], ['aba', tabs().find(k => k.id === tab).name]]) {
-    const b = $(`#op-${id}`);
-    b.replaceChildren(node('i', '‹ '), text, node('i', ' ›'));
-    b.setAttribute('aria-label', `${b.title}: ${text}`);
-  }
+  steps?.draw(byHand === true);
+}
+const notesOf = n => `${n} ${n === 1 ? 'nota' : 'notas'}`;
+const how = s => `${cat.difficulties[opt.diff]}, ${kitOf(s) ? 'peças' : `${opt.lanes} cordas`}, ${PARTS[studio.partOf(s)].toLowerCase()}`;
+function setupSteps() {
+  steps = new Passos({
+    songs, sel: () => sel, stars: s => bestOf(s)?.stars ?? 0, cats: () => cat.categories, tab: () => tab, can: () => !!sel?.notes[opt.diff] && (steps.at !== COVERS || songs().includes(sel)), picture: studio.picture, invite, exit: () => { maos?.close(); show('menu'); }, calm: () => opt.calm,
+    take: (s, byHand) => { sel = s; drawChoice(byHand); },
+    turn: id => { tab = id; if (!songs().includes(sel)) sel = songs()[0] ?? sel; drawList(); $('#op-aba [aria-pressed=true]')?.focus({ preventScroll: true }); },
+    sum: () => { const best = bestOf(sel), now = parts?.doing(sel); return `${now ? `Fazendo ${now.toLowerCase()}   ` : ''}${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : notesOf(sel.notes[opt.diff])}`; },
+    how: () => how(sel),
+    parts: () => {
+      const now = studio.partOf(sel), l = studio.mapsOf(sel).map(k => {
+        const n = k === now ? sel.notes : sel.parts?.[k]?.notes;
+        return { v: k, name: PARTS[k], face: FACE[k], note: n ? notesOf(n[opt.diff]) : 'Outro mapa', on: k === now };
+      });
+      if (sel.own) l.push({ v: 'mais', name: 'Outro', face: FACE.mais, note: parts.doing(sel) ? `Fazendo ${parts.doing(sel).toLowerCase()}` : 'Instrumentos', id: 'mais-partes', act: () => parts.open(sel.id) });
+      if (canto && canSing(sel)) l.push({ v: 'voz', name: 'Cantar', face: FACE.voz, note: 'No microfone', id: 'com-voz', act: () => canto.open(sel) });
+      if (maos) l.push({ v: 'gestos', name: 'Com gestos', face: FACE.gestos, note: !opt.hand ? 'Pela câmera' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', on: opt.hand, id: 'com-mao', act: openHand });
+      return l;
+    },
+    hards: () => cat.difficulties.map((d, i) => ({ v: i, name: d, face: HARD[i], note: notesOf(sel.notes[i]), on: i === opt.diff, off: !sel.notes[i] })),
+    lanes: () => [...LANES.map(n => [n, n, !kitOf(sel) && opt.lanes === n]), ...drums(sel) ? [['pecas', 'Peças', kitOf(sel)]] : []],
+    speeds: () => SPEEDS.map((x, i) => [i, speedName(i), opt.speed === i]),
+    set: (key, v) => {
+      if (key === 'part') { if (v !== studio.partOf(sel) && setPart(sel, v) === false) return false; }
+      else if (key === 'lanes') { if (drums(sel)) opt.kit = v === 'pecas'; if (v !== 'pecas') opt.lanes = v; }
+      else opt[key] = v;
+      if (key === 'speed') choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
+      store(); drawList();                                 // as estrelas são de cada dificuldade, número de cordas e instrumento
+      return true;
+    },
+  });
 }
 
 /** O Início: a música de Continuar, com os ajustes de agora. */
 let next = null;
 function drawStart(said = null) {
   if (!vida) return;
-  const [i, again] = lastSong(vida.last.map(x => x[1]), cat.songs.map(s => s.id)), s = next = cat.songs[i] ?? null, part = s && PARTS[studio.partOf(s)];
-  drawHome(s, again, s && `${cat.difficulties[opt.diff]}, ${kitOf(s) ? 'peças' : `${opt.lanes} cordas`}, ${part.toLowerCase()}`, (s && bestOf(s)?.stars) || 0, said, studio.picture);
+  const [i, again] = lastSong(vida.last.map(x => x[1]), cat.songs.map(s => s.id)), s = next = cat.songs[i] ?? null;
+  drawHome(s, again, s && how(s), (s && bestOf(s)?.stars) || 0, said, studio.picture);
   $('#seguir').disabled = !s?.notes[opt.diff];
 }
 function follow() {
@@ -209,46 +202,23 @@ function follow() {
 }
 
 const speedName = i => `${SPEEDS[i] === 1 ? '1.0' : SPEEDS[i]}x`;
-const ADJUST = {                                            // ajuste -> [valores, atual, pôr]
-  part: () => [studio.mapsOf(sel), studio.partOf(sel), v => setPart(sel, v)],
-  diff: () => [cat.difficulties.map((d, i) => i), opt.diff, v => { opt.diff = v; }],
-  lanes: () => (drums(sel) ? [[-1, 0, 1], 0, nextLanes] : [LANES, opt.lanes, v => { opt.lanes = v; }]),
-  speed: () => [SPEEDS.map((x, i) => i), opt.speed, v => { opt.speed = v; choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice); }],
-  aba: () => [tabs().map(k => k.id), tab, v => { tab = v; if (!songs().includes(sel)) sel = songs()[0] ?? null; }],
-};
-let kitFrom = 0;                                             // as cordas de quando se saiu das peças: a volta passa por todas e chega nelas de novo, sem mexer nas dos outros instrumentos
-function nextLanes(by) {
-  if (opt.kit) { kitFrom = opt.lanes; opt.kit = false; return; }
-  kitFrom ||= opt.lanes;
-  opt.lanes = LANES[(LANES.indexOf(opt.lanes) + by + LANES.length) % LANES.length];
-  opt.kit = opt.lanes === kitFrom;
-}
 /** A escolha é de cada música e fica guardada: nas da casa, em opt.inst; nas da pessoa, na ficha dela. */
 function setPart(s, part) {
   if (!s.own) { opt.inst = { ...opt.inst, [s.id]: part }; Object.assign(s, turned(s, part)); }
-  else if (!redo.on(s.id)) studio.usePart(s.id, part).then(diff => band.done(s.id, diff), e => console.warn('instrumento:', e.message));
+  else if (redo.on(s.id)) return false;
+  else studio.usePart(s.id, part).then(diff => band.done(s.id, diff), e => console.warn('instrumento:', e.message));
 }
-function adjust(key, by) {
-  const [list, now, set] = ADJUST[key]();
-  set(list[(list.indexOf(now) + by + list.length) % list.length]);
-  store();
-  drawList();                                              // as estrelas são de cada dificuldade
-}
-
 // Setas do teclado e do controle no menu e na lista de músicas
 function walk(dx, dy) {
-  const now = document.activeElement, list = [...document.querySelectorAll('#itens .linha, #menu :is(.linha, #ajustes button)')].filter(e => e.offsetParent), i = list.indexOf(now);
+  if (screen === 'musicas') return steps.walk(dx, dy);
+  const now = document.activeElement, list = [...document.querySelectorAll('#itens .linha')].filter(e => e.offsetParent), i = list.indexOf(now);
   if (dy) (list[(i + dy + list.length) % list.length] ?? list[0])?.focus();
-  else if (screen === 'musicas') {
-    const key = now?.id.startsWith('op-') ? now.id.slice(3) : 'diff', id = now?.dataset?.id;
-    adjust(key, dx);
-    if (id) $(`[data-id="${id}"]`)?.focus({ preventScroll: true });
-  } else {                                                  // da barra para a direita: Tocar, os atalhos e, no alto, o rosto
+  else {                                                    // da barra para a direita: Tocar, os atalhos e, no alto, o rosto
     const row = [list[Math.max(0, i)], $('#seguir'), ...document.querySelectorAll('#canto button'), $('#abrir-vida')].filter(e => e?.getClientRects().length), at = row.indexOf(now);
     row[at < 0 ? 0 : Math.max(0, Math.min(row.length - 1, at + dx))].focus();
   }
 }
-function back() { if (screen === 'musicas') { maos?.close(); show('menu'); } }
+function back() { if (screen === 'musicas') steps.back(); }
 const here = () => $(screen === 'menu' ? '#inicio' : '#menu');
 const onMenu = () => (screen === 'menu' || screen === 'musicas') && !document.querySelector('dialog[open]');
 addEventListener('keydown', e => {
@@ -275,7 +245,7 @@ async function begin(voice = false) {
   if (!sel || voice !== true && !sel.notes[opt.diff] || loading) return;
   singing = voice === true;                                // o clique do botão também chega aqui
   byHand = opt.hand && !!maos && !auto && !singing;
-  if (byHand && maos.signs && !maos.school.ready) return $('#com-mao').click();     // ainda não sabe nenhuma letra: primeiro a escolinha
+  if (byHand && maos.signs && !maos.school.ready) return openHand();     // ainda não sabe nenhuma letra: primeiro a escolinha
   await load(sel);
   if (chart && screen === 'carregando' && !loading && $('#carga-erro').hidden) aim(() => restart(FULL));
 }
@@ -1228,7 +1198,7 @@ function mergeOwn() {
     s.category = k.id;
   }
   cat.categories = [...base, ...extra];
-  if (tab !== 'todas' && !cat.categories.some(k => k.id === tab)) tab = 'todas';
+  if (!['todas', 'minhas'].includes(tab) && !cat.categories.some(k => k.id === tab)) tab = 'todas';
   sel = cat.songs.find(s => s.id === sel?.id) ?? songs()[0] ?? null;
   drawList(); drawStudio();
 }
@@ -1495,7 +1465,7 @@ function setupTuner() {
       drawChoice();
     },
   });
-  $('#com-voz').onclick = () => canto.open(sel);
+  drawChoice();
 }
 
 /* ------------------------------------------------ toque */
@@ -1551,9 +1521,10 @@ async function openRom() {
 
 /* ------------------------------------------------ tocar com gestos */
 
-function drawHandButtons() { const b = $('#com-mao'); b.hidden = screen !== 'musicas'; b.textContent = !opt.hand ? 'Tocar com gestos' : opt.handMode === 'libras' ? 'Gestos: Libras' : 'Gestos: pinça'; b.setAttribute('aria-pressed', opt.hand); panel?.draw(); }
+function drawHandButtons() { drawChoice(); panel?.draw(); }
+let openHand = () => {};
 function setupHand() {
-  if (!sees()) return $('#com-mao').remove();
+  if (!sees()) return;
   const box = $('#mao');
   maos = new Maos($('#mao-tela'), {
     save: (on, fix) => { if (!room) opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
@@ -1561,7 +1532,8 @@ function setupHand() {
     mode: m => { opt.handMode = m; store(); drawHandButtons(); if (screen === 'musicas') drawList(); }, learn: l => { opt.signs = l; store(); }, room: () => !!(match || room),
   }, { fix: opt.handFix, mode: opt.handMode, known: opt.signs });
   box.onclose = () => { if (maos.shown) maos.leave(); if (!opt.hand || screen !== 'musicas') maos.close(); };
-  document.querySelectorAll('.abrir-mao').forEach(b => { b.onclick = () => { $('#opcoes').close(); box.showModal(); maos.open(opt.lanes); if (opt.hand) maos.start(); }; });
+  openHand = () => { $('#opcoes').close(); box.showModal(); maos.open(opt.lanes); if (opt.hand) maos.start(); };
+  document.querySelectorAll('.abrir-mao').forEach(b => { b.onclick = openHand; });
   drawHandButtons();
 }
 const small = document.createElement('canvas'); small.width = 300; small.height = 168;
@@ -1622,8 +1594,8 @@ function setup() {
   logo.setAttribute('role', 'img'); logo.setAttribute('aria-label', 'Guitarrêro');
   choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
   sel = songs()[0] ?? null;
+  setupSteps();
   drawList();
-  for (const key in ADJUST) $(`#op-${key}`).onclick = () => (key === 'part' ? parts.open(sel.id) : adjust(key, 1));
   document.querySelectorAll('#itens .linha').forEach(b => {
     b.onfocus = () => { document.querySelectorAll('#itens .linha').forEach(x => x.setAttribute('aria-current', x === b)); $('#dica').textContent = b.dataset.dica; };
     b.onpointerenter = e => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); };

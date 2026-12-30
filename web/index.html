@@ -54,23 +54,35 @@
   </section>
   <div id="canto"><button type="button" id="abrir-torneio" class="precisa-rede" hidden><i data-peca="medalha"></i><b>Torneios</b><small>Da semana</small></button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden><i data-rosto="cantora"></i><b>Jogadores</b><small>Agora</small></button></div>
 </main>
-<main id="menu" data-in="musicas" hidden>
-  <h1 id="logo" class="logo">Guitarrêro</h1>
-  <section class="quadro escolha">
-    <ul id="lista" data-in="musicas" aria-label="Músicas" hidden></ul>
-    <div class="nota" data-in="musicas" hidden>
-      <p id="resumo" aria-live="polite"></p>
-      <div id="ajustes" role="group" aria-label="Partida">
-        <button type="button" id="op-part" title="Instrumento" hidden></button><button type="button" id="op-diff" title="Dificuldade"></button><button type="button" id="op-lanes" title="Cordas"></button>
-        <button type="button" id="op-speed" title="Velocidade da esteira"></button><button type="button" id="op-aba" title="Aba"></button>
-        <button type="button" id="abrir-recordes" aria-haspopup="dialog">Recordes</button>
-      </div>
-    </div>
+<main id="menu" data-in="musicas" data-passo="capas" hidden>
+  <nav id="rumo" aria-label="Ir para"></nav>
+  <header><h1 id="passo-titulo">Escolha a música</h1><div id="op-aba" class="opcoes" role="group" aria-label="Quais músicas"></div></header>
+  <ul id="lista" aria-label="Músicas"></ul>
+  <div id="capa-grande" class="capa-de"><i></i></div>
+  <section id="perfil" class="papel" aria-label="A música escolhida">
+    <div class="capa-de"><i></i></div>
+    <div class="ficha"><h2 class="nome-de"></h2><p class="artista-de"></p><p class="estrelas-de"></p></div>
+    <p id="resumo" aria-live="polite"></p><p id="perfil-como"></p>
+    <div class="botoes"><button type="button" id="trocar">Trocar</button><button type="button" id="abrir-ajustes" aria-haspopup="dialog">Ajustes</button><button type="button" id="abrir-recordes" aria-haspopup="dialog">Recordes</button><button type="button" id="avancar">Avançar</button></div>
   </section>
-  <div class="quadro retrato"><img src="assets/turma.webp" width="620" height="806" alt="A turma toda em volta da fogueira: o cantor de violão, sanfona, zabumba, triângulo, baixo, a cantora, a vó, o menino, o Saci e o Lobisomem.">
-    <button type="button" id="com-voz" hidden>Cantar</button><button type="button" id="com-mao" class="abrir-mao" data-in="musicas" hidden></button></div>
-  <footer data-in="musicas" hidden><button type="button" id="tocar"><span class="tecla">Enter: tocar</span><span class="dedo">Tocar</span></button><span class="tecla">Setas: mudar</span><button type="button" id="voltar-menu" class="voltar"><span class="tecla">Esc: voltar</span><span class="dedo">Voltar</span></button></footer>
+  <div id="op-part" class="cartoes" role="group" aria-label="Instrumento"></div>
+  <div id="op-diff" class="cartoes" role="group" aria-label="Dificuldade"></div>
+  <footer><button type="button" id="voltar-menu" class="voltar">Voltar</button>
+    <div id="passos" role="group" aria-label="Passos"><button type="button"><i>1</i><span>Música</span></button><button type="button"><i>2</i><span>Instrumento</span></button><button type="button"><i>3</i><span>Dificuldade</span></button></div>
+    <button type="button" id="tocar" class="principal"><i class="toca"></i>Tocar</button></footer>
 </main>
+
+<dialog id="ajustes" class="papel gaveta-lado" aria-label="Ajustes da partida">
+  <button type="button" id="fechar-ajustes" class="icone fechar" aria-label="Fechar"><i></i></button>
+  <div class="resumida"><div class="capa-de"><i></i></div><div class="ficha"><h2 class="nome-de"></h2><p class="artista-de"></p><p class="estrelas-de"></p></div></div>
+  <h3>Cordas</h3><div id="op-lanes" class="opcoes" role="group" aria-label="Cordas"></div>
+  <h3>Velocidade da esteira</h3><div id="op-speed" class="opcoes" role="group" aria-label="Velocidade da esteira"></div>
+  <button type="button" id="ajustes-pronto" class="principal" autofocus>Pronto</button>
+</dialog>
+<dialog id="abas" class="papel" aria-labelledby="abas-titulo">
+  <button type="button" id="abas-fechar" class="icone fechar" aria-label="Fechar"><i></i></button>
+  <h2 id="abas-titulo" tabindex="-1">Suas abas</h2><div id="abas-lista" role="group"></div>
+</dialog>
 
 <button type="button" id="abrir-vida" data-in="menu" aria-haspopup="dialog" hidden></button>
 

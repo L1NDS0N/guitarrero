@@ -31,11 +31,11 @@
    "chain": [{"op": "octave", "up": [0.9, 0.3], "dry": 0.25}, {"op": "filter", "mode": "high", "hz": 700, "q": 0.8}, {"op": "delay", "ms": 95, "back": 0.25, "wet": 0.4, "dry": 1}]},
   {"id": "corneta", "name": "Corneta Giratória", "kind": "Som que gira", "text": "Gira na caixa, e no balanço passa mais perto.", "by": "sanfoneiro", "para": ["teclado"], "look": ["#a5762f", "corneta", 2],
    "chain": [{"op": "delay", "ms": [4, 0, 0.6, 0.35], "lfo": 6.4, "wet": 0.8, "dry": 0.35}, {"op": "tremolo", "lfo": 6.4, "depth": [0.4, 0, 0.35]}]},
-  {"id": "igreja", "name": "Órgão de Igreja", "kind": "Órgão com salão", "text": "Tubos no alto e uma nave inteira respondendo.", "by": "mestre-fole", "para": ["teclado"], "look": ["#e0d3b0", "tubos", 3],
+  {"id": "igreja", "name": "Órgão de Igreja", "kind": "Órgão com salão", "text": "Tubos no alto e uma nave inteira respondendo.", "by": "mestre-fole", "para": ["teclado"], "look": ["#8d8468", "tubos", 3],
    "chain": [{"op": "octave", "up": [0.35, 0.3], "down": [0.55, -0.3], "dry": 0.8}, {"op": "delay", "ms": 41, "back": 0.45, "wet": 0.5, "dry": 0.8}, {"op": "delay", "ms": 67, "back": 0.5, "wet": 0.5, "dry": 0.8}, {"op": "delay", "ms": 113, "back": 0.5, "wet": 0.45, "dry": 0.8}]},
   {"id": "zabumba", "name": "Zabumba", "kind": "Oitava abaixo", "text": "O couro grande responde por baixo da corda.", "by": "grave", "para": ["baixo"], "look": ["#7a3b20", "zabumba", 1],
    "chain": [{"op": "octave", "down": [0.8, 0, 0.2], "dry": 0.5}, {"op": "filter", "hz": [900, 1.2], "q": 0.8}]},
-  {"id": "sapoboi", "name": "Sapo-Boi", "kind": "Wah grave", "text": "Coaxa no brejo, e o balanço abre o papo.", "by": "baixeiro", "para": ["baixo"], "look": ["#3f5a2a", "sapo", 2],
+  {"id": "sapoboi", "name": "Sapo-Boi", "kind": "Wah grave", "text": "Coaxa no brejo, e o balanço abre o papo.", "by": "baixeiro", "para": ["baixo"], "look": ["#3f5a2a", "sapoboi", 2],
    "chain": [{"op": "drive", "gain": 4, "bias": 0.4, "tone": 4000, "wet": 0.6, "dry": 0.5}, {"op": "filter", "hz": [420, 1.7], "q": 4.5, "wet": 0.9, "dry": 0.25}]},
   {"id": "carro", "name": "Carro de Boi", "kind": "Distorção grave", "text": "Geme na ladeira, carregado, e se ouve de longe.", "by": "alicerce", "para": ["baixo"], "look": ["#4b3a2c", "carro", 3],
    "chain": [{"op": "drive", "gain": [22, 0, 25], "bias": 0.6, "tone": 2400, "wet": 0.75, "dry": 0.6}]}

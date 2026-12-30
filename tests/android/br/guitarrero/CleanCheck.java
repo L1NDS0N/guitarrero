@@ -84,7 +84,7 @@ final class CleanCheck {
         Check.Phone p = phone(800, prefs);
         for (String[] l : new String[][] {TEMP, NETS, OTHERS}) for (String f : l) write(new File(HOME, f), 2000);       // depois de abrir: abrir já limpa a pasta da sala
         Check.plank(p, 1); must(p.g.screen == Game.Screen.STUDIO, "Minhas músicas"); p.shot("limpeza-estudio");
-        press(p, 40 + 720 - 129, 28); must(p.g.screen == Game.Screen.SPACE, "abrir por Minhas músicas");
+        Check.on(p, "Mais"); Check.on(p, "Espaço e limpeza"); must(p.g.screen == Game.Screen.SPACE, "abrir por Minhas músicas");
         p.shot("limpeza");
         Map<String, Long> before = tree(HOME, "");
         Map<String, String> kept = new HashMap<>(prefs);

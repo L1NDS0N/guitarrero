@@ -1,4 +1,4 @@
-// Procurar e letras na escolha da música (#192): só contas sobre os nomes. Igual a Find.java, conferido por tests/home_test.mjs.
+// Procurar, letras e a ordem de Minhas Músicas (#192): só contas sobre os nomes. Igual a Find.java, conferido por tests/home_test.mjs.
 import { fold, lead } from './tags.js';
 
 /** Sem acento nem maiúscula, e com um espaço no lugar de cada sinal. */
@@ -33,3 +33,19 @@ export function letters(all, row) {
   const at = row.map(initial);
   return [...new Set(all.map(initial))].sort().map(c => [c, at.indexOf(c)]);
 }
+
+/* Minhas Músicas: em ordem alfabética, ou por artista */
+const by = names => (a, b) => (names[a] < names[b] ? -1 : names[a] > names[b] ? 1 : a - b);
+/** As posições em ordem alfabética do nome, sem ligar para acento nem maiúscula. */
+export function sorted(names) { const n = names.map(plain); return n.map((_, i) => i).sort(by(n)); }
+/** Por artista: { artists: [{ artist, of }], alone }. Uma pilha para quem tem duas músicas ou mais, com as grafias parecidas juntas e sem contar os convidados; o resto, e o que não tem artista, fica solto. */
+export function shelf(songs) {
+  const all = new Map(), alone = [];
+  for (const i of sorted(songs.map(s => s.title))) { const n = lead(songs[i].artist ?? ''), k = fold(n); if (!all.has(k)) all.set(k, { artist: n, of: [] }); all.get(k).of.push(i); }
+  const piles = [...all].filter(([k, p]) => k && p.of.length > 1).map(([, p]) => p);
+  for (const [k, p] of all) if (!k || p.of.length < 2) alone.push(...p.of);
+  const names = songs.map(s => plain(s.title));
+  return { artists: sorted(piles.map(p => p.artist)).map(i => piles[i]), alone: alone.sort(by(names)) };
+}
+/** O artista com outro nome; os convidados da música continuam. */
+export function renamed(artist, name) { const s = (artist ?? '').trim(), n = name.trim(); return n ? (n + s.slice(lead(s).length)).slice(0, 60).trim() : s; }

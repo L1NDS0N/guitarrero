@@ -152,10 +152,10 @@ else no "estúdio não converteu em $limite s"; adb logcat -d -v time -s Guitarr
 tabua() { # tábua do Início, de cima para baixo (0 é Jogo Rápido), com as sete à vista: as medidas de Home.java
   canto $(awk -v w="$W" -v h="$H" -v i="$1" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = (v > 860 ? 860 : v) - 20; print -v / 2 + 66 * (v - 28) / 604, 34.5 + 48.5 * i }')
 }
-# Disco de PS1 com essa música: Minhas Músicas (a quarta tábua), Disco de PS1, Montar. O .zip fica em Downloads (Android 10+) ou na pasta do jogo, e abre num computador
+# Disco de PS1 com essa música: Minhas Músicas (a quarta tábua), Mais, Baixar para PS1, Montar. O .zip fica em Downloads (Android 10+) ou na pasta do jogo, e abre num computador
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
-tabua 3; sleep 2; foto estudio; canto 81 28; sleep 2; foto disco; canto 152 308
+tabua 3; sleep 2; foto estudio; canto 142 27; sleep 1; canto 142 85; sleep 2; foto disco; canto 152 308
 if espera '^DISCO 1 ' 120; then
   rm -rf build/disco; mkdir -p build/disco; foto disco-pronto
   adb pull /sdcard/Download/Guitarrero/Meu_Guitarrero.zip build/disco/ >/dev/null 2>&1 || adb pull /sdcard/Android/data/$P/files/discos/Meu_Guitarrero.zip build/disco/ >/dev/null 2>&1

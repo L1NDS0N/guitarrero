@@ -62,8 +62,8 @@
   <nav id="rumo" aria-label="Ir para"></nav>
   <header><h1 id="passo-titulo">Escolha a música</h1><button type="button" id="procurar">Procurar</button><div id="op-aba" class="opcoes" role="group" aria-label="Quais músicas"></div></header>
   <ul id="lista" aria-label="Músicas"></ul>
-  <div id="letras" class="opcoes" role="group" aria-label="Pular para a letra" hidden></div>
-  <section id="busca" role="search" aria-label="Procurar música">
+  <div id="letras" class="opcoes alfabeto" role="group" aria-label="Pular para a letra" hidden></div>
+  <section id="busca" class="busca" role="search" aria-label="Procurar música">
     <input type="search" id="busca-texto" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Música ou artista" aria-label="Música ou artista"><button type="button" id="busca-fechar" class="icone fechar" aria-label="Fechar"><i></i></button><p id="busca-conta" role="status"></p>
     <ul id="achados" aria-label="O que se achou"></ul>
   </section>
@@ -72,7 +72,7 @@
     <div class="capa-de"><i></i></div>
     <div class="ficha"><h2 class="nome-de"></h2><p class="artista-de"></p><p class="estrelas-de"></p></div>
     <p id="resumo" aria-live="polite"></p><p id="perfil-como"></p>
-    <div class="botoes"><button type="button" id="trocar">Trocar</button><button type="button" id="abrir-ajustes" aria-haspopup="dialog">Ajustes</button><button type="button" id="abrir-recordes" aria-haspopup="dialog">Recordes</button><button type="button" id="avancar">Avançar</button></div>
+    <div class="botoes"><button type="button" id="trocar">Trocar</button><button type="button" id="abrir-ajustes" aria-haspopup="dialog">Ajustes</button><button type="button" id="abrir-recordes" aria-haspopup="dialog">Recordes</button><button type="button" id="abrir-arrumar" aria-haspopup="dialog" hidden>Arrumar</button><button type="button" id="avancar">Avançar</button></div>
   </section>
   <div id="op-part" class="cartoes" role="group" aria-label="Instrumento"></div>
   <div id="op-diff" class="cartoes" role="group" aria-label="Dificuldade"></div>
@@ -336,27 +336,39 @@
   <button type="button" id="fechar-ranking" class="voltar">Voltar</button>
 </dialog>
 
-<dialog id="estudio" class="papel" aria-labelledby="estudio-titulo">
-  <h2 id="estudio-titulo">Minhas músicas</h2>
-  <p>Escolha músicas deste aparelho. O jogo escuta cada uma, separa os instrumentos e cria as notas de todas as dificuldades e trilhas. Ou comece em branco e ponha as suas. Tudo fica neste navegador. Uma música só sai daqui se você a puser no bloco de uma sala: aí vai direto para o aparelho de quem está com você.</p>
-  <label for="estudio-aba">Aba das músicas novas</label><select id="estudio-aba"></select>
-  <label for="estudio-ordem">Organizar por</label><select id="estudio-ordem"><option value="artista">Artista</option><option value="genero">Gênero</option><option value="aba">Não organizar</option></select>
-  <span id="estudio-partes-nome">Instrumentos das músicas novas</span><button type="button" id="estudio-partes" aria-describedby="estudio-partes-nome"></button>
+<dialog id="estudio" aria-labelledby="estudio-titulo">
+  <nav id="estudio-rumo" aria-label="Ir para"></nav>
+  <header><button type="button" id="fechar-estudio" class="voltar">Voltar</button><h2 id="estudio-titulo">Minhas Músicas</h2>
+    <div id="estudio-modo" class="opcoes" role="group" aria-label="Como mostrar"></div>
+    <button type="button" id="estudio-procurar">Procurar</button><button type="button" id="estudio-mais" aria-haspopup="dialog">Mais</button><button type="button" id="estudio-escolher" class="principal">Pôr música</button></header>
+  <div id="estudio-busca" class="busca"><input type="search" id="estudio-texto" placeholder="Música ou artista" aria-label="Procurar música ou artista" autocomplete="off" spellcheck="false" enterkeyhint="search"><button type="button" id="estudio-largar" class="icone fechar" aria-label="Fechar a busca"><i></i></button><p id="estudio-conta" role="status"></p></div>
+  <p id="estudio-aviso" class="papel" role="status"></p>
+  <section id="estudio-artista" class="papel" aria-label="Este artista" hidden></section>
+  <div id="estudio-corpo"><ul id="estudio-lista" class="linhas" aria-label="As suas músicas"></ul>
+    <section id="estudio-vazia" class="papel" hidden><i class="rosto"></i><h3>Ponha as suas músicas</h3><p>Escolha músicas deste aparelho. O jogo escuta cada uma, separa os instrumentos e cria as notas de todas as dificuldades. Tudo fica neste navegador: uma música só sai daqui se você a puser no bloco de uma sala.</p><button type="button" id="estudio-primeira" class="principal">Pôr música</button></section></div>
+  <div id="estudio-letras" class="opcoes alfabeto" role="group" aria-label="Pular para a letra"></div>
   <input type="file" id="estudio-arquivos" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" multiple hidden>
-  <button type="button" id="estudio-escolher" class="principal">Escolher músicas</button>
-  <button type="button" id="estudio-branco" title="Só a música, com as batidas e os acordes achados: as notas são suas">Começar em branco</button>
-  <div id="estudio-instrumentos" hidden></div>
-  <p id="estudio-aviso" role="status"></p>
-  <ul id="estudio-lista"></ul>
-  <div class="botoes">
-    <button type="button" id="abrir-disco" aria-haspopup="dialog">Baixar para PS1</button>
-    <button type="button" id="estudio-guardar">Guardar cópia</button>
-    <button type="button" id="estudio-trazer">Abrir cópia</button>
-    <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button>
-  </div>
   <input type="file" id="estudio-copia" accept=".zip,application/zip" hidden>
-  <button type="button" id="fechar-estudio" class="voltar">Voltar</button>
 </dialog>
+
+<dialog id="mais-minhas" class="papel" aria-labelledby="mais-titulo">
+  <button type="button" id="fechar-mais" class="icone fechar" aria-label="Fechar"><i></i></button>
+  <h2 id="mais-titulo" tabindex="-1">Mais</h2>
+  <div class="duas"><button type="button" id="estudio-branco" title="Só a música, com as batidas e os acordes achados: as notas são suas">Começar em branco</button><button type="button" id="abrir-disco" aria-haspopup="dialog">Baixar para PS1</button>
+    <button type="button" id="estudio-guardar">Guardar cópia</button><button type="button" id="estudio-trazer">Abrir cópia</button>
+    <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button></div>
+  <h3>Abas na escolha da música</h3><div id="estudio-ordem" class="opcoes" role="group" aria-label="Abas na escolha da música"></div>
+  <h3>Músicas novas</h3>
+  <label for="estudio-aba">Entram na aba</label><select id="estudio-aba"></select>
+  <span id="estudio-partes-nome">Instrumentos</span><button type="button" id="estudio-partes" aria-haspopup="dialog" aria-describedby="estudio-partes-nome"></button>
+</dialog>
+<dialog id="arrumar" class="papel" aria-labelledby="arrumar-titulo">
+  <button type="button" id="fechar-arrumar" class="icone fechar" aria-label="Fechar"><i></i></button>
+  <h2 id="arrumar-titulo" tabindex="-1">Arrumar a música</h2>
+  <div id="arrumar-corpo"></div><p id="arrumar-aviso" role="status"></p>
+</dialog>
+<dialog id="estudio-instrumentos" class="papel" aria-label="Instrumentos das músicas novas"></dialog>
+<dialog id="pergunta" class="papel" aria-labelledby="pergunta-titulo"></dialog>
 
 <dialog id="disco" class="papel" aria-labelledby="disco-titulo">
   <button type="button" id="fechar-disco" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>

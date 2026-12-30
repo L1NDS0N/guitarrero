@@ -18,7 +18,8 @@ final class Steps {
     private static final String[] TITLES = {"Escolha a música", "", "Com que instrumento?", "Qual dificuldade?"}, NAMES = {"Música", "Instrumento", "Dificuldade"}, HARD = {"menino", "vo", "guitarrista", "lobisomem"};
     static final String INVITE = "convite";                 // o nome do botão do convite, para os testes
     private static final int SHADE = 0x9e0d0a16, DARK = 0xb80d0a16, GOLD = 0xffffc45a, DULL = 0xffa79a8a;
-    private static final float STEP = 130, SMALL = 98, BIG = 138, RAIL = 50, GAP = 10;
+    private static final float STEP = 130, SMALL = 98, BIG = 138, GAP = 10;
+    static final float RAIL = 50;
 
     /** As partes do grupo do alto: Todas, as da casa, Minhas e, se a pessoa tem mais de uma aba, a lista delas. cats: [id, nome, "1" se é da pessoa]. Devolve [[id, nome]...]; a escolhida é chosen. */
     static List<String[]> groups(List<String[]> cats, String now) {
@@ -69,14 +70,16 @@ final class Steps {
     private static final int FIELD = -2, SHUT = -1;
     Steps(Game g, Art a) { this.g = g; this.a = a; }
 
-    void start(int step) { tuning = tabs = false; roll = -1; go(step); }
+    boolean origin;                                          // quem abriu o perfil foi Minhas Músicas: Voltar leva para lá
+    void start(int step) { origin = false; tuning = tabs = false; roll = -1; go(step); }
     /** Escolhida a dificuldade, só falta tocar. */
     void ready() { want = "tocar"; }
-    void go(int step) { finding = false; at = step != COVERS && g.song == null ? COVERS : step; slide = 0; guest = false; want = at == SHEET ? "tocar" : at == COVERS ? "meio" : "escolhido"; g.focus = -1; }
+    void go(int step) { if (step == COVERS) origin = false; finding = false; at = step != COVERS && g.song == null ? COVERS : step; slide = 0; guest = false; want = at == SHEET ? "tocar" : at == COVERS ? "meio" : "escolhido"; g.focus = -1; }
     /** Um passo para trás; falso no primeiro, que volta ao Início. */
     boolean back() {
         if (tuning || tabs) { tuning = tabs = false; want = at == COVERS ? "grupo" : "tocar"; g.focus = -1; return true; }
         if (finding) { go(COVERS); return true; }
+        if (at == SHEET && origin) { origin = false; g.studio(true); return true; }
         if (at == COVERS) return false;
         go(at - 1);
         return true;
@@ -89,11 +92,11 @@ final class Steps {
     private final LinkedHashSet<String> wanted = new LinkedHashSet<>();
     private boolean reading;
     /** A capa do arquivo, se já foi lida; senão pede, e por ora fica o rosto. */
-    android.graphics.Bitmap cover(Library.Song s) {
-        if (!g.lib.mine(s)) return null;
+    android.graphics.Bitmap cover(Library.Song s) { return g.lib.mine(s) ? cover(s.id) : null; }
+    private android.graphics.Bitmap cover(String id) {
         synchronized (ready) {
-            if (ready.containsKey(s.id)) return ready.get(s.id);
-            wanted.remove(s.id); wanted.add(s.id);           // a que se pediu por último vai primeiro
+            if (ready.containsKey(id)) return ready.get(id);
+            wanted.remove(id); wanted.add(id);           // a que se pediu por último vai primeiro
             if (reading) return null;
             reading = true;
         }
@@ -122,11 +125,12 @@ final class Steps {
             }
         }
     }
-    void picture(Library.Song s, float x, float y, float size) {
-        android.graphics.Bitmap b = cover(s);
+    void picture(Library.Song s, float x, float y, float size) { picture(cover(s), s.id, s.artist, x, y, size); }
+    void picture(Studio.Item s, float x, float y, float size) { picture(cover(s.id), s.id, s.artist, x, y, size); }
+    private void picture(android.graphics.Bitmap b, String id, String artist, float x, float y, float size) {
         a.rect(x + size * .03f, y + size * .04f, size, size, 0x80000000);
         if (b != null) { a.rect(x, y, size, size, Art.INK); a.shot(b, x + 1.5f, y + 1.5f, size - 3); }
-        else a.face(a.names.key(Home.faceOf(s.id, s.artist, a.names.size())), x, y, size);
+        else a.face(a.names.key(Home.faceOf(id, artist, a.names.size())), x, y, size);
     }
 
     /* ---------------------------------------------- dedo e controle */
@@ -210,7 +214,7 @@ final class Steps {
         if (finding) {
             hits(tall);
             foot0 = rail0 = g.buttons.size(); play = -1;
-            rail(vw, tall, places);
+            rail(vw, tall, x0, top, RAIL, places, places.get(0).name, () -> go(COVERS));
             want = "";
             return;
         }
@@ -220,7 +224,7 @@ final class Steps {
         foot0 = g.buttons.size();
         foot(vw, tall);
         rail0 = g.buttons.size();
-        rail(vw, tall, places);
+        rail(vw, tall, x0, top, RAIL, places, places.get(0).name, () -> go(COVERS));
         if (at == COVERS) others(vw);
         else sides = Integer.MAX_VALUE;
         if (tuning) tune(vw, tall); else if (tabs) list(vw);
@@ -461,20 +465,23 @@ final class Steps {
         return y;
     }
     private void sheet(boolean tall) {
-        Library.Song s = g.song;
-        float pic = tall ? Math.max(120, Math.min(210, mid1 - mid0 - 260)) : 210, px = tall ? x0 + 170 - pic / 2 : cx, py = tall ? mid0 + 14 : 44, x = tall ? x0 : cx + 226, y = tall ? py + pic + 18 : 10, w = tall ? 340 : cw - 226, h = tall ? 226 : 284;
+        final Library.Song s = g.song;
+        final boolean own = g.lib.mine(s);                   // a da pessoa ganha Arrumar, e com ele uma segunda fila de botões
+        float pic = tall ? Math.max(120, Math.min(210, mid1 - mid0 - (own ? 310 : 260))) : 210, px = tall ? x0 + 170 - pic / 2 : cx, py = tall ? mid0 + 14 : 44, x = tall ? x0 : cx + 226, y = tall ? py + pic + 18 : 10, w = tall ? 340 : cw - 226, h = tall ? own ? 276 : 226 : 284;
         a.glow(px + pic / 2, py + pic / 2, pic * .85f, pic * .85f, 0xff8c32, .5f);
         picture(s, px, py, pic);
         a.frame(x, y, w, h);
         float in = w - 44, ty = text(s.title, 23, x + 22, y + 36, in, Art.INK, 2) + 1;
+        int most = own && ty > y + 70 ? 1 : 2;
         ty = text(s.artist, 15, x + 22, ty, in, Art.INK, 1) + 4;
         ty += stars(g.stars(s), x + 22, ty, 17) + 4;
-        ty = text(g.sum(), 15.5f, x + 22, ty, in, Art.INK, 2) + 4;
-        text(g.how(s), 15.5f, x + 22, ty, in, Art.INK, 2);
-        String[] n = {"Trocar", "Ajustes", "Recordes", "Avançar"};
-        Runnable[] go = {() -> go(COVERS), this::tune, g::openRank, () -> go(PART)};
+        ty = text(g.sum(), 15.5f, x + 22, ty, in, Art.INK, most) + 4;
+        text(g.how(s), 15.5f, x + 22, ty, in, Art.INK, most);
+        String[] n = {"Trocar", "Ajustes", "Recordes", own ? "Arrumar" : "Avançar"};
+        Runnable[] go = {() -> go(COVERS), this::tune, g::openRank, own ? () -> g.tidy(s.id) : () -> go(PART)};
         float gap = 7, bw = (in + 8 - gap * 3) / 4;
-        for (int i = 0; i < 4; i++) g.button(n[i], x + 18 + i * (bw + gap), y + h - 62, bw, 42, false, false, go[i]);
+        for (int i = 0; i < 4; i++) g.button(n[i], x + 18 + i * (bw + gap), y + h - (own ? 110 : 62), bw, 42, false, false, go[i]);
+        if (own) g.button("Avançar", x + 18, y + h - 62, in + 8, 42, false, false, () -> go(PART));
     }
     private void tune() { tuning = true; want = "janela"; }
 
@@ -568,19 +575,25 @@ final class Steps {
         for (int i = 0; i < 16; i++) a.rect(bx + bw / 2 - 47, by + bh / 2 - 8 + i, 14f * (1 - Math.abs(i - 7.5f) / 8), 1.05f, Art.CREAM);
         a.text("Tocar", bx + bw / 2 + 11, by + bh / 2, 25, Art.CREAM, 0, true, false);
     }
-    /** Os destinos do Início, só com os desenhos. */
-    private void rail(float vw, boolean tall, List<Home.Place> places) {
+    /** Os destinos do Início: só os desenhos ou, com lugar, também os nomes. here: o de agora, e again, o que ele faz. */
+    void rail(float vw, boolean tall, float left, float top, float wide, List<Home.Place> places, String here, Runnable again) {
         int n = places.size();
-        float pitch = tall ? Math.min(52, 340f / n) : Math.min(50, 352f / n), s = tall ? 46 : pitch - 4, w = tall ? pitch - 4 : 42;
-        a.rect(0, tall ? top : -g.lift(), tall ? vw : x0 + RAIL, tall ? 56 : 360 + 2 * g.lift(), DARK);
+        float pitch = tall ? Math.min(52, 340f / n) : Math.min(50, 352f / n), s = tall ? 46 : pitch - 4, w = tall ? pitch - 4 : wide - 8;
+        boolean named = w > 100;
+        a.rect(0, tall ? top : -g.lift(), tall ? vw : left + wide, tall ? 56 : 360 + 2 * g.lift(), DARK);
         for (int i = 0; i < n; i++) {
             Home.Place p = places.get(i);
-            float x = tall ? vw / 2 - n * pitch / 2 + i * pitch + 2 : x0 + 5, y = tall ? top + 5 : 180 - n * pitch / 2 + i * pitch + 2, pic = Math.min(w, s) - 12;
-            boolean down = g.held(x, y, w, s), f = g.zone(x, y, w, s, i == 0 ? () -> go(COVERS) : p.go);
+            float x = tall ? vw / 2 - n * pitch / 2 + i * pitch + 2 : left + 5, y = tall ? top + 5 : 180 - n * pitch / 2 + i * pitch + 2, pic = Math.min(named ? 40 : w, s) - 12;
+            boolean now = p.name.equals(here), down = g.held(x, y, w, s), f = g.zone(x, y, w, s, now ? again : p.go);
             g.buttons.get(g.buttons.size() - 1).text = p.name;
             if (f) a.round(x - 3, y - 3, w + 6, s + 6, 6, Buttons.EMBER);
-            a.wood(x, y, w, s, i == 0 || down);
-            g.home.icon(p.face, p.piece, x + (w - pic) / 2, y + (s - pic) / 2, pic);
+            a.wood(x, y, w, s, now || down);
+            g.home.icon(p.face, p.piece, named ? x + 7 : x + (w - pic) / 2, y + (s - pic) / 2, pic);
+            if (!named) continue;
+            float in = w - pic - 20;
+            String[] t = a.width(p.name, 14.5f) > in ? a.wrap(p.name, 14.5f, in) : new String[] {p.name};
+            float z = a.shrink(t, 14.5f, in);
+            for (int k = 0; k < t.length; k++) a.text(t[k], x + pic + 14, y + s / 2 + (k - (t.length - 1) / 2f) * 14.5f, z, Art.CREAM, -1, false, true);
         }
     }
 

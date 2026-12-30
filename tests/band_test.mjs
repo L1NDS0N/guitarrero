@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker as Thread } from 'node:worker_threads';
 import { from, hearBand, pick, separate, took } from '../web/js/band.js';
 import { listen } from '../web/js/ear.js';
-import { Engine, NETS, Sound } from '../web/js/separa.js';
+import { Engine, NETS, Sound, spans } from '../web/js/separa.js';
 import { band } from './ear_test.mjs';
 
 // O que o navegador tem e o Node não: fetch de arquivo e o Worker da web
@@ -83,6 +83,20 @@ for (const [want, n, busy] of [[['guitarra', 'baixo', 'bateria'], 3, false], [['
   const total = new Sound(module, left, right).count;
   assert.deepStrictEqual(later, Array.from({ length: total - 2 }, (_, i) => i + 2), 'separou de novo o que já estava pronto');
   assert.deepStrictEqual((await turn({ done: [...parts, ...await (async () => { const l = []; await turn({ done: parts.map(p => p.slice()), save: async (s, p) => { l.push(p.slice()); } }); return l; })()] })).charts, fresh, 'com todos os trechos prontos, as notas mudaram'); }
+// Com o separador nativo do Android (#172), que entrega cada trecho pronto: as mesmas notas, sem abrir rede nenhuma; se ele não serve, separa aqui; se cai, diz que foi ele. O motor de verdade está em motor_test.mjs
+{ const stems = NETS.map(k => done.get(NETS.length)[k]), { until, count } = spans(left.length), log = [];
+  const motor = (more = {}) => ({ has: () => true, begin: async (l, r, names) => (log.push(l.length, ...names), true), split: first => log.push(first), far: async s => {
+    const at = s ? until(s - 1) : 0, end = Math.min(stems[0].length, until(s) + 2048), out = new Float32Array((end - at) * stems.length);
+    stems.forEach((d, i) => out.set(d.subarray(at, end), i * (end - at)));
+    return out;
+  }, ...more }), hear = (m, half) => hearBand({ mix: mix.slice(), left: left.slice(), right: right.slice() }, ['guitarra', 'baixo'], 1500, () => {}, undefined, null, null, null, null, null, half, m);
+  from.crew = 2; from.busy = () => false;
+  const fresh = listen(mix, done.get(NETS.length), ['guitarra', 'baixo'], 1500);
+  assert.deepStrictEqual((await hear(motor())).charts, fresh, 'com o motor nativo, as notas mudaram');
+  assert.deepStrictEqual(log, [left.length, ...NETS, 0]);
+  assert.deepStrictEqual((await hear(motor({ begin: async () => false, has: k => k !== 'voz' }))).charts, fresh, 'sem o motor, as notas mudaram');
+  await assert.rejects(hear(motor({ far: async s => { if (s === count - 1) throw Object.assign(new Error('motor'), { code: 'motor' }); return motor().far(s); } })), { code: 'motor' });
+  assert.strictEqual(alive, 0); }
 const stop = new AbortController();
 await assert.rejects(run(['guitarra'], v => { if (v > 0.4) stop.abort(); }, stop.signal), { code: 'cancelada' });
 assert.strictEqual(alive, 0, 'parar larga todos os trabalhadores');

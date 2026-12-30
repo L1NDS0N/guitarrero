@@ -196,6 +196,10 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #abrir-vida span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fim { display: flex; flex-direction: column; } #fim > * { flex: none; }      /* numa grade, os botões só andariam dentro da linha deles */
 #fim > .botoes { position: sticky; bottom: -18px; z-index: 1; margin: 0 -22px -18px; padding: 4px 22px 14px; background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; }      /* sempre à vista, mesmo com o resumo comprido */
+#fim-proxima.previa { display: grid; grid-template-columns: auto minmax(0, 1fr); place-content: center stretch; align-items: center; row-gap: 1px; flex: 4 1 190px; min-width: 0; padding-inline: 10px; line-height: 1.15; }      /* qual é a próxima, no próprio botão */
+#fim-proxima.previa :is(span, strong) { grid-column: 2; } #fim-proxima.previa span { font-size: .85rem; white-space: nowrap; }
+#fim-proxima strong { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fim-proxima i { grid-row: 1 / 3; width: 36px; height: 36px; margin-right: 8px; border-radius: 4px; background-color: var(--fuligem); } #fim-proxima .capa { background-position: 50%; background-size: cover; }
 #fim-quem { display: flex; align-items: center; justify-content: center; gap: 12px; }
 #fim-quem strong { font-weight: 400; font-size: 1.25rem; }
 #fim-mais { display: grid; gap: 12px; }
@@ -577,7 +581,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
   #fim #fim-estrelas { grid-row: 2; justify-self: end; align-self: center; font-size: 1.15rem; }
   #fim #fim-dados { gap: 0 12px; line-height: 1.25; }
   #fim .ganhos li { padding: 2px 8px; gap: 6px; line-height: 1.2; } #fim .ganhos li:not(.trouxe) small { display: none; } #fim .ganhos .peca { width: 26px !important; height: 26px !important; }
-  #fim > .botoes { bottom: -5px; margin-bottom: -5px; padding: 0 22px 5px; } #fim .botoes button { min-height: 42px; padding-block: 2px; }
+  #fim > .botoes { bottom: -5px; margin-bottom: -5px; padding: 0 22px 5px; } #fim .botoes button { min-height: 42px; padding: 2px 9px; } #fim #fim-proxima.previa { flex-basis: 158px; } #fim-proxima i { width: 32px; height: 32px; margin-right: 6px; }
   #fim .cores .barra, #fim .trechos { height: 26px; }
   #fim-mais { gap: 7px; }
   #editor { gap: 3px; padding-block: 3px; }

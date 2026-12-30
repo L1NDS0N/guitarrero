@@ -70,7 +70,7 @@ import { optionsScreen } from './options.js';
 import { reach as nearTaps } from './press.js';
 import { drawHome, dressIcons, resume as lastSong } from './home.js';
 import { front as upper, leave, setupBack } from './voltar.js';
-import { Passos, COVERS, SHEET, FACE, HARD } from './passos.js';
+import { Passos, cover, COVERS, SHEET, FACE, HARD } from './passos.js';
 import { ask, Minhas } from './minhas.js';
 import { renamed } from './find.js';
 
@@ -639,15 +639,19 @@ function nextSong() {
   return l.find(s => s.id === id);
 }
 /** won: acabou de vencer uma da campanha; aí seguir em frente é o botão principal. */
+let coming;                                                  // a que o botão mostra é a que toca, mesmo se outra ficar pronta com o resultado na tela
 function drawNext(won) {
   const s = nextSong(), on = $('#fim-proxima'), again = $('#fim-solo .recomecar'), lead = won && s ? on : again;
-  on.hidden = !s; on.setAttribute('aria-label', s ? `Tocar a próxima: ${s.title}` : '');
+  coming = s?.id; on.hidden = !s; on.setAttribute('aria-label', s ? `Tocar a próxima: ${s.title}` : '');
+  const box = $('#fim-proxima i'), shown = tour ? null : s;       // fora da campanha, o botão mostra qual é: a capa e o nome
+  on.classList.toggle('previa', !!shown); $('#fim-proxima strong').textContent = shown?.title ?? '';
+  box.hidden = !shown; if (shown) cover(box, shown, studio.picture);
   for (const b of [on, again]) { b.classList.toggle('principal', b === lead); b.toggleAttribute('data-foco', b === lead); }
   $('#fim-solo .sair').textContent = tour ? 'Campanha' : 'Escolher outra';
 }
 /** Fica tudo como estava: instrumento, dificuldade, cordas e velocidade. Só o instrumento é de cada música, e aqui passa de uma para a outra. */
 async function playNext() {
-  const s = nextSong(), part = studio.partOf(tune);
+  const s = cat.songs.find(x => x.id === coming) ?? nextSong(), part = studio.partOf(tune);
   if (!s || loading) return;
   const had = studio.partOf(s), turn = async k => { if (!s.own) setPart(s, k); else try { band.done(s.id, await studio.usePart(s.id, k)); } catch (e) { console.warn('instrumento:', e.message); } };
   if (!singing && had !== part && studio.mapsOf(s).includes(part) && !redo.on(s.id)) {

@@ -1946,9 +1946,27 @@ final class Game implements Rules.Events {
         String other = tour ? "Campanha" : "Escolher outra", more = singing ? "Cantar de novo" : "Tocar de novo";
         if (!on) { button(other, x - w, y, w - 200, 42, false, false, this::again); button(more, x - 190, y - 2, 190, 46, true, true, this::restart); return; }
         float all = up ? in : 410, side = up ? 108 : 112, big = all - 2 * side - 12, left = x - all;
+        if (!tour) {                                        // fora da campanha, o botão mostra qual é a próxima
+            button(other, left, y, 96, 42, false, false, this::again);
+            upcoming(left + 102, y, 158, 42);
+            button(more, left + 266, y - 2, all - 266, 46, true, true, this::restart);
+            return;
+        }
         button(other, left, y, side, 42, false, false, this::again);
         button(led ? more : "Tocar a próxima", left + side + 6, y, side, 42, false, false, led ? this::restart : this::playNext);
         button(led ? "Tocar a próxima" : more, x - big, y - 2, big, 46, true, true, led ? this::playNext : this::restart);
+    }
+
+    /** Tocar a próxima com a prévia dela: a capa e o nome. */
+    private void upcoming(float x, float y, float w, float h) {
+        final String s = "Tocar a próxima";
+        button(null, x, y, w, h, false, false, this::playNext);
+        buttons.get(buttons.size() - 1).text = s;
+        steps.picture(ahead, x + 5, y + 5, h - 10);
+        float at = x + h, room = w - 7 - h;
+        int ink = Buttons.ink(false, false, held(x, y, w, h), false);
+        a.text(a.fit(s, 11.5f, room), at + room / 2, y + 12, 11.5f, ink, 0, false, false);
+        a.text(a.fit(ahead.title, 15, room), at + room / 2, y + 28, 15, ink, 0, false, false);
     }
 
     /* ---------------------------------------------- testar o que está no editor */

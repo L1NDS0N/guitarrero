@@ -119,13 +119,54 @@ export class Board {
   }
 }
 
+/* ------------------------------------------------ a pedaleira da pessoa: [[pedal, 1 ligado ou 0], ...], na ordem do som */
+
+/** Já é da pessoa? got: as conquistas dela (prize.js). Pedal com bloco de um jogo mais novo, não. */
+export const free = (p, got) => !!p && known(p) && (p.by === null || got.includes(p.by));
+/** O que foi guardado, só com o que vale: pedal dela, uma vez cada, até encher. Nada guardado: a roda, que vem de início. */
+export function rig(T, got, list) {
+  const out = [];
+  for (const x of Array.isArray(list) ? list : T.pedais.filter(p => p.by === null).map(p => [p.id, 1])) {
+    const [id, on] = Array.isArray(x) ? x : [];
+    if (out.length < T.vagas && !out.some(o => o[0] === id) && free(T.pedais.find(p => p.id === id), got)) out.push([id, on ? 1 : 0]);
+  }
+  return out;
+}
+/** Põe no fim, já ligado, ou tira. Cheia, não muda. */
+export const put = (T, list, id) => (list.some(o => o[0] === id) ? list.filter(o => o[0] !== id) : list.length < T.vagas ? [...list, [id, 1]] : list);
+export const flip = (list, i) => list.map((o, k) => (k === i ? [o[0], 1 - o[1]] : o));
+export function move(list, i, by) { const l = [...list], [o] = l.splice(i, 1); l.splice(clamp(i + by, 0, l.length), 0, o); return l; }
+/** As listas de blocos dos ligados. */
+export const chains = (T, list) => list.filter(o => o[1]).map(o => T.pedais.find(p => p.id === o[0]).chain);
+
+/* ------------------------------------------------ a prévia: corda dedilhada, feita aqui, sem gravação de ninguém */
+
+const TUNE = [[0, 1.4, 55], [1.5, 0.3, 58], [1.8, 0.3, 60], [2.1, 1.7, 62], [3.9, 0.3, 60], [4.2, 1.6, 57]];        // segundo, duração, nota
+export const RIFF = 6;                                      // segundos, e recomeça
+/** RIFF segundos de guitarra em som limpo. */
+export function riff(rate) {
+  const out = new Float32Array(RIFF * rate);
+  for (const [at, long, note] of TUNE) for (const up of [0, 7]) {
+    const size = rate / (440 * 2 ** ((note + up - 69) / 12)), n = Math.floor(size - 0.5), f = size - 0.5 - n, ring = new Float64Array(n + 1), from = Math.round(at * rate), end = Math.round((long + 0.15) * rate);
+    let seed = 7 + note, low = 0;
+    for (let i = 0; i <= n; i++) { seed = (seed * 16807) % 2147483647; low += (seed / 1073741823.5 - 1 - low) * 0.5; ring[i] = low; }
+    for (let i = 0, k = 0, was = 0; i < end && from + i < out.length; i++) {
+      const j = (k + 1) % (n + 1), v = ring[k] * f + ring[j] * (1 - f), y = (v + was) * 0.4994;
+      was = v; ring[k] = y; k = j;
+      out[from + i] += y * (up ? 0.4 : 0.6) * Math.min(1, (end - i) / (0.05 * rate));
+    }
+  }
+  return out;
+}
+
 if (typeof registerProcessor === 'function') registerProcessor('pedaleira', class extends AudioWorkletProcessor {
   constructor(o) {
     super();
     this.board = new Board(sampleRate, o.processorOptions?.chains ?? []); this.held = false; this.bend = 0;
-    this.port.onmessage = ({ data: d }) => { if (d.chains) this.board = new Board(sampleRate, d.chains); if ('held' in d) { this.held = d.held; this.bend = d.bend; } };
+    this.port.onmessage = ({ data: d }) => { if (d.done) this.done = true; if (d.chains) this.board = new Board(sampleRate, d.chains); if ('held' in d) { this.held = d.held; this.bend = d.bend; } };
   }
   process([[x]], [[a], [b]]) {
+    if (this.done) return false;
     if (!x) return true;
     if (!this.held && this.board.idle) { a.set(x); return true; }
     for (let i = 0; i < x.length; i++) { this.board.step(x[i], this.held, this.bend); a[i] = this.board.a; b[i] = this.board.b; }

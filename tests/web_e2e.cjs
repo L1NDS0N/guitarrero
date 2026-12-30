@@ -795,7 +795,7 @@ const cases = {
     await Promise.all([play(p, 2), play(more[0], 0), play(more[1], 1)]);
     await p.evaluate(() => { window.halt = true; }); const hits = (await stat(p)).hits; await p.tap('#botao-pausa'); await p.waitForFunction(() => guitarrero.screen === 'pausa');
     await p.tap('[data-in~=pausa] .abrir-opcoes'); await enter(p); await pick(p, 'Voltar ao padrão'); assert.deepStrictEqual(await pads(p), first); assert.deepStrictEqual(await kept(p), [0, '']);
-    await p.locator('#arranjo .principal').tap(); await p.tap('#fechar-opcoes'); assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'pausa'); await p.click('[data-in=pausa] [data-foco]'); await p.waitForFunction(() => guitarrero.screen === 'jogo');
+    await p.locator('#arranjo .principal').tap(); await p.tap('#fechar-opcoes'); assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'pausa'); await p.click('[data-in=pausa] [data-foco]'); await p.waitForFunction(() => guitarrero.screen === 'jogo'); await p.waitForTimeout(100);      // o quadro seguinte é que alarga a tela
     assert.deepStrictEqual(await pads(p), first); await p.evaluate(() => { window.halt = false; }); await p.waitForFunction(h => guitarrero.play.hits > h + 2, hits, { timeout: 15000 });
     // Em pé se toca nos pinos: sem botões, e a linha some de Opções
     const up = more[0]; await up.setViewportSize({ width: 390, height: 844 }); await up.evaluate(() => { const o = JSON.parse(localStorage.guitarrero); o.up = true; localStorage.guitarrero = JSON.stringify(o); }); await up.reload(); await up.waitForSelector('.abrir-opcoes');

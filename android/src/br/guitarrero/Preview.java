@@ -75,5 +75,38 @@ final class Preview {
     }
     static boolean singing(List<Lyrics.Line> l, double now) { int i = next(l, now); return i < l.size() && now >= l.get(i).start; }
     private static int next(List<Lyrics.Line> l, double now) { int i = 0; while (i < l.size() && now >= l.get(i).end) i++; return i; }
+    /** Uma linha da folha: quando começa e, em ordem, {acorde ou "", palavra ou ""}. */
+    static final class Row { final double ms; final List<String[]> parts = new java.util.ArrayList<>(); Row(double ms) { this.ms = ms; } boolean has(int k) { for (String[] p : parts) if (!p[k].isEmpty()) return true; return false; } }
+    private static final int EARLY = 250;                    // o acorde que chega um pouco antes do verso já é dele
+    /** A letra inteira com a cifra. Cada acorde vai na palavra que se canta na hora dele; os tocados fora dos versos ficam em linhas próprias, de quatro em quatro. */
+    static List<Row> sheet(List<Lyrics.Line> lines, Chords ch) {
+        List<Row> out = new java.util.ArrayList<>();
+        int c = 0;
+        for (Lyrics.Line l : lines) {
+            c = loose(out, ch, c, l.start - EARLY);
+            String[] words = l.text.split(" ", -1);
+            List<List<String>> held = new java.util.ArrayList<>();
+            for (int i = 0; i < words.length; i++) held.add(new java.util.ArrayList<>());
+            for (; c < ch.ms.length && ch.ms[c] < l.end; c++) {
+                double at = (ch.ms[c] - l.start) / (double) Math.max(1, l.end - l.start) * l.text.length(), gap = Double.MAX_VALUE;
+                int best = 0, off = 0;
+                for (int i = 0; i < words.length; off += words[i++].length() + 1) if (Math.abs(off - at) < gap) { gap = Math.abs(off - at); best = i; }
+                held.get(best).add(ch.name[c]);
+            }
+            Row r = new Row(l.start);
+            for (int i = 0; i < words.length; i++) {
+                List<String> h = held.get(i);
+                r.parts.add(new String[] {h.isEmpty() ? "" : h.get(0), words[i]});
+                for (int k = 1; k < h.size(); k++) r.parts.add(new String[] {h.get(k), ""});       // dois na mesma palavra: o segundo vem logo depois dela
+            }
+            out.add(r);
+        }
+        loose(out, ch, c, Double.MAX_VALUE);
+        return out;
+    }
+    private static int loose(List<Row> out, Chords ch, int c, double until) {
+        for (int n = 0; c < ch.ms.length && ch.ms[c] < until; c++, n++) { if (n % 4 == 0) out.add(new Row(ch.ms[c])); out.get(out.size() - 1).parts.add(new String[] {ch.name[c], ""}); }
+        return c;
+    }
     static String clock(int ms) { return ms / 60000 + ":" + (ms / 1000 % 60 < 10 ? "0" : "") + ms / 1000 % 60; }
 }

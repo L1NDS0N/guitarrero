@@ -1,7 +1,7 @@
 // O tocador da prévia (#184). Uso: node tests/previa_test.mjs [roteiro.json]; o Android repete o roteiro em PreviewCheck.java.
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { BAD, IDLE, ON, OPEN, PAUSED, Previa, REST, WAIT, verses } from '../web/js/previa.js';
+import { BAD, IDLE, ON, OPEN, PAUSED, Previa, REST, sheet, WAIT, verses } from '../web/js/previa.js';
 
 /** Um tocador de mentira: o que foi pedido, em ordem, e um som que anda com o relógio. */
 function rig() {
@@ -55,5 +55,18 @@ r = run(true, [['música', 'a'], ['espera', REST + 100], ['abriu', 0], ['espera'
 const lines = [[1000, 3000, 'um'], [3000, 5000, 'dois'], [9000, 9500, 'três']], said = [[0, 'um,dois', -1], [1000, 'um,dois', 0], [2999, 'um,dois', 0], [3000, 'dois,três', 0], [6000, 'dois,três', -1], [9100, 'três,', 0], [9600, 'três,', -1]];
 for (const [t, want, on] of said) assert.deepStrictEqual([verses(lines, t)[0].join(), verses(lines, t)[1]], [want, on], `${t}`);
 assert.deepStrictEqual(verses([], 5), [['', ''], -1]);
-if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ script, lines, said }));
+
+// A folha: nada da letra nem da cifra se perde, e cada acorde cai na palavra da hora dele
+const song = [[1000, 3000, 'bate o pé'], [3000, 5000, 'entra não'], [20000, 21000, 'amanheceu']], cases = [
+  [song, []], [[], [[0, 'C'], [500, 'G'], [900, 'Am'], [1300, 'F'], [1700, 'C']]], [[], []],
+  [song, [[0, 'C'], [800, 'G'], [2400, 'F'], [2500, 'C'], [2990, 'Am'], [3900, 'E'], [6000, 'A'], [7000, 'B'], [8000, 'C'], [9000, 'D'], [10000, 'E'], [19800, 'F'], [21000, 'G']]],
+], leaves = cases.map(([l, c]) => sheet(l, c));
+for (const [k, [l, c]] of cases.entries()) {
+  const parts = leaves[k].flatMap(r => r[1]);
+  assert.deepStrictEqual([parts.map(p => p[1]).filter(Boolean).join(' '), parts.map(p => p[0]).filter(Boolean)], [l.map(x => x[2]).join(' '), c.map(x => x[1])]);
+  assert(leaves[k].every((r, i, a) => !i || a[i - 1][0] <= r[0]), 'fora de ordem');
+}
+assert.deepStrictEqual(leaves[3].slice(0, 3), [[0, [['C', '']]], [1000, [['G', 'bate'], ['', 'o'], ['F', 'pé'], ['C', ''], ['Am', '']]], [3000, [['', 'entra'], ['E', 'não']]]]);
+assert.deepStrictEqual(leaves[3].slice(3).map(r => r[1].map(p => p.join(':')).join(' ')), ['A: B: C: D:', 'E:', 'F:amanheceu', 'G:']);
+if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ script, lines, said, sheets: cases.map((c, i) => [...c, leaves[i]]) }));
 console.log(`prévia: ${script.length} roteiros; três trocas seguidas, só a última toca`);

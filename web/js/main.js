@@ -202,9 +202,15 @@ function hearing(t) {
   previa.step(t);
   if (on) steps.hear(sample?.of === previa.turnOf ? sample : null);
 }
+/** A letra e os acordes de uma música, para ler inteiros, tenha a prévia tocado ou não. Quem abre a folha pediu a letra: vale também com ela desligada na partida. */
+async function wordsOf(s) {
+  const ch = s.own ? (await studio.open(s.id))?.chart : await fetch(DATA + s.chart).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+  if (!ch) throw new Error('sumiu');
+  return { chords: merged(ch.chords ?? []), lyrics: await lyricsFor(lyricsApi, s, ch, cat.lead_ms) };
+}
 function setupSteps() {
   steps = new Passos({
-    previa,
+    previa, words: wordsOf, lead: () => cat.lead_ms,
     all: () => cat.songs, songs, sel: () => sel, stars: s => bestOf(s)?.stars ?? 0, cats: () => cat.categories, tab: () => tab, can: () => !!sel?.notes[opt.diff] && (steps.at !== COVERS || songs().includes(sel)), picture: studio.picture, invite, exit: () => { maos?.close(); show('menu'); }, calm: () => opt.calm,
     take: (s, byHand) => { sel = s; hearing(performance.now()); drawChoice(byHand); },
     turn: id => { tab = id; if (!songs().includes(sel)) sel = songs()[0] ?? sel; drawList(); $('#op-aba [aria-pressed=true]')?.focus({ preventScroll: true }); },

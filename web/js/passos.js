@@ -3,7 +3,7 @@
 import * as perfil from './perfil.js';
 import { faceOf } from './home.js';
 import { find, initial, letters } from './find.js';
-import { BAD, clock, verses } from './previa.js';
+import { BAD, clock, sheet, verses } from './previa.js';
 import { chordAt, chordColor } from './chords.js';
 
 export const COVERS = 0, SHEET = 1, PART = 2, DIFF = 3;       // o passo 1 tem duas telas: as capas e o perfil
@@ -91,6 +91,8 @@ export class Passos {
     click('#previa-toca', () => home.previa.toggle()); click('#previa-antes', () => this.#next(-1)); click('#previa-depois', () => this.#next(1));
     $('#previa-barra').oninput = e => { this.#pull = +e.target.value; }; $('#previa-barra').onchange = e => { this.#pull = null; home.previa.seek(+e.target.value); };
     for (const k of ['pointercancel', 'touchcancel']) $('#previa-barra').addEventListener(k, () => { this.#pull = null; });      // o aparelho tomou o gesto: a barra volta a seguir a música
+    document.querySelectorAll('#capa-abas button').forEach((b, i) => { b.onclick = () => this.#leaf(!!i); });
+    for (const k of ['pointerdown', 'wheel', 'touchstart']) $('#folha').addEventListener(k, () => { this.#follow = false; }, { passive: true });
     click('#abas-fechar', () => $('#abas').close());
     click('#procurar', () => this.search()); click('#busca-fechar', () => this.go(COVERS));
     $('#busca-texto').oninput = () => { this.#only = null; this.#found(); };
@@ -102,7 +104,7 @@ export class Passos {
   go(at, focus = true) {
     if (at !== COVERS && !this.#home.sel()) at = COVERS;
     if (at === COVERS) this.origin = null;
-    this.at = at; this.finding = this.guest = false;
+    this.at = at; this.finding = this.guest = false; this.#leaf(false);
     this.draw();
     if (focus) this.focus();
   }
@@ -114,12 +116,53 @@ export class Passos {
   /* O tocador da prévia (previa.js). A música seguinte é a da fileira; na ponta, dá a volta */
   #pull = null; #told = '';                                 // o dedo na barra; e o que está escrito
   #next(d) { const l = this.#home.songs(), i = l.indexOf(this.#home.sel()); if (l.length) this.#home.take(l[i < 0 ? 0 : (i + d + l.length) % l.length]); }
+  /* A folha por cima da capa: a letra e a cifra inteiras. Começa fechada; aberta, segue a música até a pessoa rolar. Não depende de a prévia ter tocado */
+  #open = false; #of = null; #follow = true; #row = -1;
+  #leaf(on) {
+    this.#open = on;
+    document.querySelectorAll('#capa-abas button').forEach((b, i) => b.setAttribute('aria-pressed', !!i === on));
+    $('#folha').hidden = !on;
+    this.#of = null;                                        // aberta de novo, lê de novo: a pessoa pode ter mexido na letra
+    if (on) this.#fill(this.#home.sel());
+  }
+  async #fill(s) {
+    if (!s || this.#of === s) return;
+    this.#of = s;
+    const box = $('#folha'), say = t => box.replaceChildren(el('p', 'recado', t));
+    say('Buscando a letra...');
+    try {
+      const { lyrics, chords } = await this.#home.words(s);
+      if (this.#of !== s) return;
+      if (!lyrics.length && !chords.length) return say('Esta música não tem letra nem cifra.');
+      box.replaceChildren(...lyrics.length ? [] : [el('p', 'recado', 'Sem letra: só a cifra.')], ...sheet(lyrics, chords).map(([ms, parts]) => {
+        const p = el('p', parts.some(x => x[1]) ? '' : 'so-cifra');
+        p.dataset.ms = ms; if (parts.some(x => x[0])) p.classList.add('com-cifra');
+        p.append(...parts.flatMap(([c, w]) => { const e = el('span', '', w); if (c) { const b = el('b', '', c); b.style.color = `rgb(${chordColor(c)})`; e.prepend(b); } return [e, ' ']; }));
+        return p;
+      }));
+      box.scrollTop = 0; this.#row = -1; this.#follow = true;
+    } catch (e) { if (this.#of === s) { this.#of = null; say('Não deu para abrir a letra. Feche e abra a aba para tentar de novo.'); } console.warn(`letra: ${e.message}`); }
+  }
+  /** Acende a linha de agora. ms: o tempo das notas. */
+  #light(ms) {
+    if (!this.#open) return;
+    const s = this.#home.sel(), box = $('#folha');
+    if (this.#of && this.#of !== s) { this.#fill(s); return; }
+    const rows = box.querySelectorAll('[data-ms]');
+    let i = -1;
+    while (i + 1 < rows.length && +rows[i + 1].dataset.ms <= ms) i++;
+    if (i === this.#row) return;
+    this.#row = i;
+    rows.forEach((r, k) => r.classList.toggle('agora', k === i));
+    if (this.#follow && i >= 0) box.scrollTo({ top: rows[i].offsetTop - (box.clientHeight - rows[i].offsetHeight) / 2, behavior: this.#home.calm() ? 'auto' : 'smooth' });
+  }
   /** A cada quadro. heard: acordes, letra e o silêncio da largada, que só as notas contam. */
   hear(heard) {
     if (this.at === COVERS) return;
     const p = this.#home.previa, at = this.#pull ?? p.pos(), now = at + (heard?.lead ?? 0), i = heard ? chordAt(heard.chords, now) : -1, chord = i < 0 ? '' : heard.chords[i][1];
     const [[a, b], on] = heard?.lyrics.length ? verses(heard.lyrics, now) : [['', ''], -1], bar = $('#previa-barra');
     if (this.#pull === null) { bar.max = p.length; bar.value = at; }
+    this.#light(at + this.#home.lead());
     bar.style.setProperty('--foi', `${100 * at / Math.max(1, p.length)}%`);
     const key = [p.live, p.state === BAD, clock(at), clock(p.length), chord, a, b, on].join('|');
     if (key === this.#told) return;
@@ -284,9 +327,10 @@ export class Passos {
     const now = document.activeElement, list = $('#lista');
     if (this.finding) return this.#hunt(dx, dy);
     if (dx && list.contains(now)) { [...list.querySelectorAll('button')].at(Math.max(0, Math.min(list.children.length - 1, [...list.children].indexOf(now.parentNode) + dx)))?.focus({ preventScroll: true }); if (now !== document.activeElement && document.activeElement.id === 'convite') document.activeElement.scrollIntoView({ block: 'nearest', inline: 'center' }); return; }
-    const all = [...document.querySelectorAll('#menu button, #previa-barra')].filter(b => !b.disabled && b.getClientRects().length && (!list.contains(b) || b.getAttribute('aria-current') === 'true' || b.id === 'convite')), i = all.indexOf(now);
+    const all = [...document.querySelectorAll('#menu button, #previa-barra, #folha')].filter(b => !b.disabled && b.getClientRects().length && (!list.contains(b) || b.getAttribute('aria-current') === 'true' || b.id === 'convite')), i = all.indexOf(now);
     if (i < 0) return this.focus();
     if (dx && now.id === 'previa-barra') return this.#home.previa.seek(this.#home.previa.pos() + dx * 5000);
+    if (dy && now.id === 'folha') { const was = now.scrollTop; this.#follow = false; now.scrollTo({ top: was + dy * 60, behavior: 'auto' }); if (now.scrollTop !== was) return; }       // rola até a ponta, e daí sai
     const bar = $('#letras'), letter = () => bar.querySelector('[aria-pressed=true]:enabled') ?? bar.querySelector(':enabled');
     if (this.at === COVERS && !bar.hidden && (dy > 0 && list.contains(now) || dy < 0 && $('#menu > footer').contains(now))) return letter()?.focus({ preventScroll: true });      // as letras ficam entre as capas e o pé
     if (this.at === COVERS && (dy > 0 && now.closest('#menu > header') || dy < 0 && ($('#menu > footer').contains(now) || bar.contains(now)))) return this.focus();      // da beirada, para a capa do meio

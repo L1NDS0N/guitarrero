@@ -14,9 +14,9 @@ final class PreviewCheck {
     private static void must(boolean ok, String what) { Check.must(ok, what); }
     static void run(File f) throws Exception {
         same(new JSONObject(new String(Files.readAllBytes(f.toPath()), "UTF-8")));
-        for (float[] s : new float[][] {{800, 360}, {640, 360}, {440, 978}, {440, 700}}) screen(s[0], s[1]);
+        for (float[] s : new float[][] {{800, 360}, {640, 360}, {440, 978}, {440, 700}}) { screen(s[0], s[1]); leaf(s[0], s[1]); }
         quiet();
-        System.out.println("  ok   prévia: igual à da web, só a última música toca, a barra leva letra e acorde, e a partida a cala");
+        System.out.println("  ok   prévia: igual à da web, só a última música toca, a barra leva letra e acorde, a folha traz a letra e a cifra inteiras, e a partida a cala");
     }
     private static double t, since;
     private static int from;
@@ -51,10 +51,47 @@ final class PreviewCheck {
             }
             must(new JSONArray(log).toString().equals(want.toString()), "roteiro " + i + ": " + log + " em vez de " + want);
         }
+        leaves(o.getJSONArray("sheets"));
         List<Lyrics.Line> l = new ArrayList<>();
         JSONArray lines = o.getJSONArray("lines"), said = o.getJSONArray("said");
         for (int i = 0; i < lines.length(); i++) l.add(new Lyrics.Line(lines.getJSONArray(i).getInt(0), lines.getJSONArray(i).getInt(1), lines.getJSONArray(i).getString(2)));
         for (int i = 0; i < said.length(); i++) { JSONArray r = said.getJSONArray(i); String[] v = Preview.verses(l, r.getInt(0)); must((v[0] + "," + v[1]).equals(r.getString(1)) && Preview.singing(l, r.getInt(0)) == (r.getInt(2) == 0), "verso em " + r); }
+    }
+    private static void leaves(JSONArray all) throws Exception {
+        for (int i = 0; i < all.length(); i++) {
+            JSONArray l = all.getJSONArray(i).getJSONArray(0), c = all.getJSONArray(i).getJSONArray(1), out = new JSONArray();
+            List<Lyrics.Line> lines = new ArrayList<>();
+            for (int k = 0; k < l.length(); k++) lines.add(new Lyrics.Line(l.getJSONArray(k).getInt(0), l.getJSONArray(k).getInt(1), l.getJSONArray(k).getString(2)));
+            int[] ms = new int[c.length()]; String[] n = new String[c.length()];
+            for (int k = 0; k < ms.length; k++) { ms[k] = c.getJSONArray(k).getInt(0); n[k] = c.getJSONArray(k).getString(1); }
+            for (Preview.Row r : Preview.sheet(lines, new Chords(ms, n))) { JSONArray p = new JSONArray(); for (String[] x : r.parts) p.put(new JSONArray().put(x[0]).put(x[1])); out.put(new JSONArray().put((int) r.ms).put(p)); }
+            must(out.toString().equals(all.getJSONArray(i).getJSONArray(2).toString()), "folha " + i + " diferente da web: " + out);
+        }
+    }
+    private static float leafH(Check.Phone p) { for (Game.Button b : p.g.buttons) if (Steps.LEAF.equals(b.text)) return b.h; return 0; }
+    /** A folha por cima da capa: fechada de início, inteira, rola com o dedo e com o controle, e segue a música até a pessoa rolar. */
+    private static void leaf(float vw, float vh) throws Exception {
+        Check.Phone p = phone(vw, vh, new HashMap<>(Map.of("lanes", "4", "diff", "1", "sample", "0", "lyrics", "0")));
+        String to = "letra-" + (int) vw + "x" + (int) vh + "-";
+        Check.plank(p, 0); Check.song(p, "Coco do Lobisomem"); p.step(16);
+        must(!p.g.steps.open && leafH(p) == 0, "começa fechada"); p.shot(to + "fechada");
+        Check.on(p, "Letra e cifra"); p.step(16); Thread.sleep(300); for (int i = 0; i < 5; i++) p.step(16);
+        must(p.g.steps.open && leafH(p) > 70 && p.snd.peeks.isEmpty(), "abre sem tocar nada");
+        Game.Button b = null; for (Game.Button x : p.g.buttons) if (Steps.LEAF.equals(x.text)) b = x;
+        for (Game.Button x : p.g.buttons) must(x == b || x.x >= b.x + b.w || x.x + x.w <= b.x || x.y >= b.y + b.h || x.y + x.h <= b.y, "a folha cobre " + x.text);
+        float k = p.g.zoom, x = (b.x + b.w / 2) * k, y = (b.y + b.h / 2 + p.g.lift) * k;
+        for (int i = 0; i < 30; i++) { p.g.touch(0, x, y + 30 * k, 0); p.step(16); p.g.touch(0, x, y, 1); p.step(16); p.g.touch(0, x, y - 30 * k, 1); p.step(16); p.g.touch(0, x, y - 30 * k, 2); p.step(16); }
+        float low = p.g.steps.leafAt; must(low > 60 && p.g.steps.at == Steps.SHEET, "rola até o fim: " + low); p.shot(to + "fim");
+        Check.on(p, "Ouvir"); heard(p); for (int i = 0; i < 60; i++) p.step(16); must(p.g.steps.leafAt == low, "depois de rolar, não puxa de volta");
+        Check.on(p, "Capa"); p.step(16); must(leafH(p) == 0, "fecha"); Check.on(p, "Letra e cifra"); p.step(16); Thread.sleep(300);
+        p.g.previa.seek(30000); for (int i = 0; i < 90; i++) p.step(16); must(p.g.steps.leafAt > 30, "segue a música: " + p.g.steps.leafAt); p.shot(to + "aberta");
+        p.g.pad(20, true); p.g.pad(20, false); p.step(16); for (int i = 0; i < p.g.buttons.size(); i++) if (Steps.LEAF.equals(p.g.buttons.get(i).text)) p.g.focus = i;
+        float was = p.g.steps.leafAt; p.g.key(Game.Key.UP); p.step(16); must(p.g.steps.leafAt < was && Steps.LEAF.equals(p.g.buttons.get(p.g.focus).text), "o controle rola");
+        for (int i = 0; i < 30; i++) { p.g.key(Game.Key.DOWN); p.step(16); } must(!Steps.LEAF.equals(p.g.buttons.get(p.g.focus).text), "na ponta, sai");
+        Check.on(p, "Próxima"); p.step(16); must(p.g.steps.open, "trocar de música não fecha");
+        p.g.key(Game.Key.BACK); p.step(16); Check.song(p, "Frevo do Saci"); p.step(16); must(!p.g.steps.open, "outra visita, fechada");
+        Check.on(p, "Letra e cifra"); p.step(16); Thread.sleep(300); p.step(16); p.shot(to + "so-cifra");
+        p.g.toMenu(); p.step(16);
     }
     private static Check.Phone phone(float vw, float vh, Map<String, String> prefs) throws Exception {
         Check.Phone p = new Check.Phone(vw, prefs, null, true);

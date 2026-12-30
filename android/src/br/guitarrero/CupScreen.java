@@ -217,7 +217,7 @@ final class CupScreen {
         for (int i = 0; i < n; i++) { if (i == you()) a.rect(at + w + i * 27 - 1, y - 1, 26, 26, MINE); a.face(l.optJSONObject(i).optString("pic"), at + w + i * 27, y, 24); }
     }
     private void text(float vw) {
-        float x = (vw - W) / 2 + 18, y = g.card(W, H, "Regras do torneio da semana"), at = y + 58, size = up ? 15 : 13;
+        float x = (vw - W) / 2 + 18, y = g.card(W, H, "Regras do torneio da semana", W - 130), at = y + (up ? 72 : 58), size = up ? 15 : 13;
         for (String r : Cup.rules(week, CupScreen::hour)) {
             a.text("•", x, at, size + 0.5f, Art.RED, -1, false, false);
             StringBuilder b = new StringBuilder();

@@ -12,8 +12,8 @@ final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
         {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins", "sample"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
-        {"Som", "cry", "clicks", "buzz", "hum", "silent", "wide", "tuner", "pedals"},
-        {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
+        {"Som", "cry", "clicks", "buzz", "hum", "silent", "wide", "pedals"},
+        {"Salas e voz", "rival", "vroom", "tuner", "take", "memes", "memeOut"},
         {"Controle", "botoes", "pads", "moves", "shake", "lean", "hand", "skins", "rever"},
         {"Aparelho", "graficos", "place", "cam", "cloud", "space", "bells", "rom", "about"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores

@@ -134,6 +134,7 @@ final class SingCheck {
                 must(p.g.screen == Game.Screen.LOADING, "começou sem ouvir nada"); p.shot("cantar-ligando-" + (int) vw);
                 p.until(() -> { if (e.to != null) e.to.block(new float[441], 441, 44100); p.step(1); return p.g.screen == Game.Screen.PLAY; }, 16, "começar");
                 p.until(() -> p.snd.on, 16, "a música tocar");
+                p.snd.fx.clear();                            // os do menu, até a música começar (#189)
                 Singer s = new Singer(p.g.chart.melody, 180);
                 go(p, e, s, 9000); p.shot("cantar-" + (int) vw);
                 must(p.g.rules.hits > 15 && p.g.rules.lanes == 2 && p.snd.fx.isEmpty() && p.buzz.isEmpty(), "cantando: " + p.g.rules.hits + " " + p.snd.fx + " " + p.buzz.size());

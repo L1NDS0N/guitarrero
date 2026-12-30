@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Sons de navegação dos menus (#189), só na web e no Android: python3 tools/nav_sfx.py [pasta] (à mão, com ffmpeg) -> web/assets/nav/*.mp3
 
-Uma família só: corda abafada, corda solta e aguda como harmônico, batida de mão no couro, seca como madeira, e triângulo, tudo gravado (gravados.py).
+Uma família só: corda abafada, corda solta e aguda como harmônico, batida de mão no couro, seca como madeira, e triângulo, tudo gravado em CC0 (gravados.py):
+a guitarra é a Emilyguitar, da Karoryfer; o couro, o bumbo e o triângulo são da VCSL, da Versilian Studios.
 Todos na mesma escala do baião, em Ré: o que entra sobe, o que volta desce, e o que não pode é só o abafado. Os que mais se repetem têm variações.
 """
 import sys

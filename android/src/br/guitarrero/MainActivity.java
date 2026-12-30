@@ -67,6 +67,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
             art.keeps = BitmapFactory.decodeStream(asset("vida.webp"), null, o);
             art.stomps = BitmapFactory.decodeStream(asset("pedais.webp"), null, o);
+            art.amps = BitmapFactory.decodeStream(asset("amps.webp"), null, o);
             art.moons = BitmapFactory.decodeStream(asset("luas.webp"), null, o);
             art.drums = BitmapFactory.decodeStream(asset("bateria.webp"), null, o);
             art.mold = BitmapFactory.decodeStream(asset("moldura.webp"), null, o);

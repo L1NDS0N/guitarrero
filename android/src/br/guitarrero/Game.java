@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, EYE, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, BUTTONS, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN, STORY, SCENE }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, EYE, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, BUTTONS, DECOR, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN, STORY, SCENE }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -178,6 +178,7 @@ final class Game implements Rules.Events {
     final CupScreen cups;                                   // torneios (null sem servidor)
     final PalsScreen pals;                                 // quem joga pela internet (null sem servidor)
     final PapoScreen papos;                                 // chat da sala
+    final DecorScreen decor;                                // enfeitar pedais e amplificadores
     final ButtonsScreen skins;                              // meus botões
     final RigScreen rack;                                   // a pedaleira
     final BellScreen bells;                                 // avisos com o jogo fechado
@@ -265,6 +266,7 @@ final class Game implements Rules.Events {
         try { rack = new RigScreen(this, a, new Pedal.Table(Library.text(lib.files.asset("pedais.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         try { skins = new ButtonsScreen(this, a, new Oficina.Table(Library.text(lib.files.asset("oficina.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         board.skins = skins;
+        decor = new DecorScreen(this, a, rack.table);
         bells = new BellScreen(this, a);
         bells.plan();
         papos = new PapoScreen(this, a);
@@ -573,6 +575,7 @@ final class Game implements Rules.Events {
         }
         x /= zoom; y = y / zoom - lift;
         if (screen == Screen.PEDALS && rack.touch(id, x, y, kind)) return;
+        if (screen == Screen.DECOR && decor.touch(id, x, y, kind)) return;
         if (kind == 0) { finger = new float[] {x, y}; dragX = x; dragY = y; dragged = false; fingers.put(id, new float[] {0}); if (screen == Screen.SONGS) steps.press(y); }
         else if (!fingers.containsKey(id)) return;
         else if (kind == 1) {
@@ -1251,6 +1254,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.BELLS) bells.draw(vw);
         else if (screen == Screen.PEDALS) rack.draw(vw, t);
         else if (screen == Screen.BUTTONS) skins.draw(vw, t);
+        else if (screen == Screen.DECOR) decor.draw(vw);
         else if (screen == Screen.TUNER) tuner.draw(vw);
         else if (screen == Screen.EYE) eye.draw(vw, t);
         else if (screen == Screen.SING) canto.draw(vw);
@@ -1295,6 +1299,7 @@ final class Game implements Rules.Events {
             case BELLS: h = BellScreen.UP_H; break;
             case PEDALS: h = RigScreen.UP_H; break;
             case BUTTONS: h = ButtonsScreen.UP_H; break;
+            case DECOR: h = DecorScreen.UP_H; break;
             case SING: w = 514; break;
             case TUNER: w = 640; break;
             case EYE: h = EyeScreen.UP_H; break;
@@ -1363,6 +1368,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.BELLS) bells.back();
         else if (screen == Screen.PEDALS) rack.back();
         else if (screen == Screen.BUTTONS) skins.back();
+        else if (screen == Screen.DECOR) decor.back();
         else if (screen == Screen.TUNER) tuner.back();
         else if (screen == Screen.EYE) eye.back();
         else if (screen == Screen.SING) canto.back();

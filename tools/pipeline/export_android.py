@@ -63,6 +63,8 @@ def main(out):
     hud(a)
     faces = Image.open(WEB / "assets/retratos.webp").convert("RGBA")
     faces.resize((faces.width * 3 // 4, faces.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "retratos.webp", quality=74, alpha_quality=60, method=6)
+    amps = Image.open(WEB / "assets/amps.webp").convert("RGBA")
+    amps.resize((amps.width * 3 // 5, amps.height * 3 // 5), Image.Resampling.LANCZOS).save(a / "amps.webp", quality=58, alpha_quality=70, method=6)
     stomps = Image.open(WEB / "assets/pedais.webp").convert("RGBA")
     stomps.resize((stomps.width // 2, stomps.height // 2), Image.Resampling.LANCZOS).save(a / "pedais.webp", quality=58, alpha_quality=70, method=6)
     Image.open(WEB / "assets/luas.webp").resize((1600, 160), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=70, alpha_quality=70, method=6)

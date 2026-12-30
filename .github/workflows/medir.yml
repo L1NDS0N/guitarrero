@@ -1,0 +1,17 @@
+name: medir
+on:
+  push:
+    branches: [claude/camera-leve-medir]
+permissions:
+  contents: read
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld ffmpeg libandroid-json-org-java default-jdk-headless >/dev/null; lscpu | head -20; clang --version | head -1
+      - run: for i in 1 2 3; do JSON=/usr/share/java/json-android.jar node tests/olho_nativo_test.mjs 100; done

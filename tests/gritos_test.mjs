@@ -27,11 +27,15 @@ export function check() {
   // Todos no volume de sempre, e nenhum vazio
   const base = [...seen].map(s => { const x = read(`gritos/${s}`); return [s, loud(x, 0.05, 1), x.length / HZ]; });
   for (const [s, v, len] of base) assert(Math.abs(v + 27.4) < 2.5 && len > 1 && len < 2, `${s}: ${v.toFixed(1)} dB, ${len.toFixed(2)} s`);
-  // Fogo azul: vidro, fala e uivo, nesta ordem e sem buraco
-  const x = read('azul'), say = read('taca'), [at, like] = find(x, say), end = at + say.length / HZ;
+  // Fogo azul: o vidro abre, e a fala e o uivo começam juntos. Tirando a fala, o que sobra embaixo dela é o uivo: ouve-se, e não a cobre
+  const x = read('azul'), say = read('taca'), [near, like] = find(x, say);
+  let at = 0, gain = 0, best = 0;
+  for (let k = Math.round((near - 0.02) * HZ); k < (near + 0.02) * HZ; k++) { let ab = 0, bb = 0; for (let i = 0; i < say.length; i++) { ab += x[k + i] * say[i]; bb += say[i] ** 2; } if (ab ** 2 / bb > best) { best = ab ** 2 / bb; at = k; gain = ab / bb; } }
+  const left = x.slice(at, at + say.length).map((v, i) => v - gain * say[i]), voice = say.map(v => v * gain), end = at / HZ + say.length / HZ;
   assert(sharp(x, 0, 0.05) > 0.5 && sharp(x, end + 0.2, end + 1.5) < 0.2, 'o vidro abre, e o uivo fecha');
-  assert(like > 0.8 && at > 0.05 && at < 0.3, `a fala começa em ${at.toFixed(2)} s, parecida em ${like.toFixed(2)}`);
+  assert(like > 0.7 && at / HZ > 0.05 && at / HZ < 0.3, `a fala começa em ${(at / HZ).toFixed(2)} s, parecida em ${like.toFixed(2)}`);
+  for (let t = 0.1; t < say.length / HZ - 0.3; t += 0.2) { const v = loud(voice, t, t + 0.3), h = loud(left, t, t + 0.3); assert(h > -34 && v - h > 3, `aos ${t.toFixed(1)} s da fala: voz ${v.toFixed(0)} dB, uivo ${h.toFixed(0)} dB`); }
   for (let t = 0; t < end + 2; t += 0.02) assert(loud(x, t, t + 0.06) > -36, `buraco em ${t.toFixed(2)} s: ${loud(x, t, t + 0.06).toFixed(0)} dB`);
-  return { n: seen.size, at, end };
+  return { n: seen.size, at: at / HZ, end };
 }
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { const { n, at, end } = check(); console.log(`  ok   gritos: ${n} sons no mesmo volume, sem repetir; no fogo azul, vidro, fala aos ${at.toFixed(2)} s e uivo emendado aos ${end.toFixed(2)} s`); }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { const { n, at, end } = check(); console.log(`  ok   gritos: ${n} sons no mesmo volume, sem repetir; no fogo azul, vidro, e a fala junto com o uivo de ${at.toFixed(2)} a ${end.toFixed(2)} s`); }

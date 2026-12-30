@@ -3,7 +3,7 @@
 
 Tudo sai das gravações de assets/sfx (origem em ORIGENS.md). go.mp3 são duas coisas: a fala, até CUT, e mais um grito.
 miss, miss2 e miss3: os três gritos; miss-saci e os outros, cada um deles num filtro de voz do jogo (web/js/filters.js).
-taca: a fala na voz do lobisomem, para o fim de jogo. azul: a garrafa quebra, o lobisomem fala e emenda no uivo, num arquivo só, para não haver buraco.
+taca: a fala na voz do lobisomem, para o fim de jogo. azul: a garrafa quebra e o lobisomem fala por cima do próprio uivo, num arquivo só, para os dois baterem sempre juntos.
 """
 import json
 import subprocess
@@ -18,7 +18,7 @@ SR = 48000
 CUT = 1.163                                                 # s: o tom salta de 480 para 850 Hz; antes é a fala, depois é grito
 FILTERS = ["lobisomem", "saci", "papagaio", "alma", "et", "boitata", "radio"]        # na ordem de filters.js, depois do normal
 TAIL = {"alma": .45, "saci": .15}
-SAY, JOIN = .13, .16                                        # a fala começa aqui, depois do estalo do vidro; e o uivo entra este tanto antes do fim dela
+SAY, UNDER, RISE = .13, .45, .35                             # a fala e o uivo começam juntos aqui, depois do estalo do vidro; o uivo fica nesta força embaixo dela, e sobe neste tempo quando ela acaba
 SOFT, OVER = -14, -9                                        # dB: os gritos ficam no volume que sempre tiveram; a fala do fim de jogo, um pouco acima
 OUT = ROOT / "web/assets"
 
@@ -67,11 +67,12 @@ def star(say):
     glass = (glass * (1 - k) + high * k * 4) * np.clip((1.1 - t) / .5, 0, 1)[:, None]
     wolf = resample(howl())
     wolf = wolf / abs(wolf).max() * .75
-    at, up = int(SAY * SR), int((SAY + len(say) / SR - JOIN) * SR)
-    out = np.zeros((up + len(wolf), 2))
+    wolf *= (UNDER + (1 - UNDER) * np.clip((np.arange(len(wolf)) - len(say)) / SR / RISE + .3, 0, 1))[:, None]
+    at = int(SAY * SR)
+    out = np.zeros((at + len(wolf), 2))
     out[:len(glass)] += glass / abs(glass).max() * .7
     out[at:at + len(say)] += (say * .8)[:, None]
-    out[up:] += wolf
+    out[at:] += wolf
     return np.tanh(out * 1.1) / np.tanh(1.1) * .92
 
 

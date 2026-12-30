@@ -29,7 +29,7 @@ function shot(name, rate = 1, vol = 1, loop = false, delay = 0) {
 }
 export const play = shot;
 
-// Quando a garrafa quebra: o vidro, o "taca o pau, doido!" do lobisomem e o uivo dele, emendados num arquivo só (tools/gritos.py)
+// Quando a garrafa quebra: o vidro, o "taca o pau, doido!" do lobisomem por cima do uivo dele, num arquivo só (tools/gritos.py)
 export function star() { err('azul', 1, 0.6); }
 
 // Game over: a pancada e, passada a tranca, o "taca o pau, doido!", na mesma voz

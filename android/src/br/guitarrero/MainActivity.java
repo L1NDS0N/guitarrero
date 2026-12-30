@@ -1,7 +1,6 @@
 package br.guitarrero;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
@@ -63,6 +62,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             o.inScaled = false;
             org.json.JSONObject where = new org.json.JSONObject(Library.text(asset("atlas.json")));
             art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), where, plain, fancy);
+            paper = new Art(art.atlas, where, plain, fancy);
             art.hud(BitmapFactory.decodeStream(asset("hud.webp"), null, o), new org.json.JSONObject(Library.text(asset("hud.json"))));
             art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
             art.keeps = BitmapFactory.decodeStream(asset("vida.webp"), null, o);
@@ -109,6 +109,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             catch (IOException e) { Log.w(TAG, "ERRO " + e); return; }
             Log.i(TAG, "REINSTALAR " + install(f));
         }).start();
+        final int slip = i.getIntExtra("escrever", 0);      // teste: a janela de escrever, com até tantas letras; -1, a de texto comprido
+        if (slip != 0) view.postDelayed(() -> slip("As quatro letras da sala", "", Math.max(0, slip), t -> Log.i(TAG, "ESCREVEU " + t)), 3000);
         int bell = i.getIntExtra("sino", 0);                // teste: um aviso marcado para daqui a tantos segundos
         if (bell > 0) {
             Notice.Ring r = new Notice.Ring(Notice.DAILY, System.currentTimeMillis() + bell * 1000L, "Teste do sino", "Uma música hoje?");
@@ -752,18 +754,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         while (Math.max(o.outWidth, o.outHeight) / (Math.max(1, o.inSampleSize) * 2) >= 480) o.inSampleSize = Math.max(1, o.inSampleSize) * 2;      // capa enorme não enche a memória
         return BitmapFactory.decodeByteArray(d, 0, bytes, o);
     }
-    @Override public void write(String title, Game.Answer to) {
+    @Override public void write(String title, Game.Answer to) { slip(title, "", 0, to); }
+    @Override public void ask(String title, String now, int max, Game.Answer to) { slip(title, now, max, to); }
+    private void slip(String title, String now, int max, Game.Answer to) {
         runOnUiThread(() -> {
-            EditText e = new EditText(this);
-            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-            e.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-            e.setGravity(android.view.Gravity.TOP);
-            e.setLines(5);
-            e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(200000)});
+            if (asking || isFinishing()) return;             // dois toques seguidos abrem uma só
             asking = true;
-            new AlertDialog.Builder(this).setTitle(title).setView(e).setNegativeButton("Voltar", null).setPositiveButton("Pronto", (x, b) -> to.got(e.getText().toString())).setOnDismissListener(x -> asking = false).show();
+            game.clicks.say("abre");
+            boolean up = view.getHeight() > view.getWidth();
+            DeviceSlip d = new DeviceSlip(this, paper, touchScale, view.getWidth() / touchScale, up, title, now, max, to);
+            d.setOnDismissListener(x -> { asking = false; game.clicks.say("fecha"); });
+            d.show();
         });
     }
+    private Art paper;                                      // a da janela de escrever, que pinta fora da linha do jogo
     private boolean asking;                                 // o teclado tira o foco da tela, mas não é sair do jogo
     /* O campo de Procurar: a letra e o cursor são do Android, e o papel embaixo, do jogo */
     private EditText field;
@@ -818,22 +822,5 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (field == null || !field.hasFocus() || KeyEvent.isGamepadButton(k)) return false;
         if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) return field.length() > 0 && e.getDevice() != null && e.getDevice().getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC;
         return k == KeyEvent.KEYCODE_DEL || k == KeyEvent.KEYCODE_FORWARD_DEL || e.getUnicodeChar() >= ' ';
-    }
-    @Override public void ask(String title, String now, int max, Game.Answer to) {
-        runOnUiThread(() -> {
-            EditText e = new EditText(this);
-            e.setSingleLine();
-            e.setInputType(InputType.TYPE_CLASS_TEXT | (max >= Pals.LETTERS ? InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | (max == 4 ? InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS : InputType.TYPE_TEXT_FLAG_CAP_WORDS)));       // conversa: o teclado de sempre, com corretor
-            e.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-            e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(max)});
-            e.setText(now);
-            e.setSelection(e.length());
-            asking = true;
-            AlertDialog d = new AlertDialog.Builder(this).setTitle(title).setView(e).setNegativeButton("Voltar", null)
-                .setPositiveButton("Pronto", (x, b) -> to.got(e.getText().toString())).setOnDismissListener(x -> asking = false).create();
-            e.setOnEditorActionListener((v, a, k) -> { to.got(e.getText().toString()); d.dismiss(); return true; });
-            d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-            d.show();
-        });
     }
 }

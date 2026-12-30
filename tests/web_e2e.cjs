@@ -139,6 +139,7 @@ const sung = async (p, ms) => (await p.waitForFunction(t => guitarrero.now() > t
 /** Cada texto dentro da largura e inteiro, e nada por cima de nada: o que a foto mostraria. */
 const tidy = (p, root) => p.evaluate(root => {
   const top = document.querySelector(root), bad = [], box = e => e.getBoundingClientRect(), who = e => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : e.className ? `.${e.className}` : ''} "${e.textContent.trim().slice(0, 24)}"`, r = box(top);
+  const down = top.scrollTop; top.scrollTop = 0;             // rolada, a folha passa por baixo do Voltar, que fica preso no alto
   const seen = [...top.querySelectorAll('*')].filter(e => e.checkVisibility() && box(e).width && box(e).height);
   for (const e of seen) {
     const b = box(e);
@@ -149,6 +150,7 @@ const tidy = (p, root) => p.evaluate(root => {
     const kids = [...e.children].filter(k => seen.includes(k) && k.tagName !== 'I' && !['absolute', 'fixed'].includes(getComputedStyle(k).position) && getComputedStyle(k).display !== 'inline');
     kids.forEach((a, i) => kids.slice(i + 1).forEach(c => { const x = box(a), y = box(c), w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top); if (w > 3 && h > 3 && a.tagName !== 'CANVAS' && c.tagName !== 'CANVAS') bad.push(`em cima: ${who(a)} e ${who(c)}`); }));
   }
+  top.scrollTop = down;
   return bad.slice(0, 8);
 }, root);
 /** Os dedos do treino dos gestos: com window.fingers, fazem na esteira o que os polegares desenhados mostram. */
@@ -340,8 +342,9 @@ const cases = {
     b.errors = b.errors.filter(e => !/40[34]/.test(e));
     await vault(b); assert.match(await b.textContent('#nuvem-aviso'), /desligado da conta/);
     await b.fill('#nuvem-codigo', rescue); await b.click('#nuvem-entrar button'); await told(b, /não vale/);
-    // Apagar pede dois toques e não leva nada daqui
-    await a.click('#nuvem-apagar'); assert((await kept(a)).conta); await shot(a, 'conta-certeza'); await a.click('#nuvem-apagar'); await told(a, /Conta apagada/);
+    // Apagar pergunta antes e não leva nada daqui; desistir não apaga
+    await a.click('#nuvem-apagar'); await shot(a, 'conta-certeza'); await a.click('#pergunta .botoes button:not(.principal)'); assert((await kept(a)).conta && !await a.isVisible('#pergunta'));
+    await a.click('#nuvem-apagar'); await a.click('#pergunta .principal'); await told(a, /Conta apagada/);
     assert.deepStrictEqual([(await kept(a)).conta, (await kept(a)).opt.best[`${song}/1/5/2`].score], [null, 9000]);
     assert(!(await a.evaluate(() => JSON.stringify(localStorage) + document.documentElement.outerHTML)).includes(key));
     a.errors.push(...b.errors.filter(e => !/40[34]/.test(e)));

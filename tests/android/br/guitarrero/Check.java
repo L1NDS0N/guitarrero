@@ -1394,8 +1394,9 @@ public final class Check {
         b.until(() -> b.g.screen == Game.Screen.ROOM, 16, "entrar na sala achada");
         a.step(16); a.shot("wifi-sala");
         b.step(16); b.shot("wifi-sala-baixo");
-        b.tap(400 - 270 + 274 + 266 - 45, 6 + 71); b.until(() -> PartsCheck.parts(b.g.room).equals("guitarra guitarra"), 16, "trocar para a guitarra: " + b.g.room);
-        b.tap(400 - 270 + 274 + 266 - 45, 6 + 71); b.until(() -> PartsCheck.parts(b.g.room).equals("guitarra baixo"), 16, "e de volta ao baixo: " + b.g.room);
+        b.tap(400 - 270 + 274 + 266 - 45, 6 + 71); on(b, "Guitarra"); b.until(() -> PartsCheck.parts(b.g.room).equals("guitarra guitarra"), 16, "trocar para a guitarra: " + b.g.room);
+        on(b, "Baixo"); b.until(() -> PartsCheck.parts(b.g.room).equals("guitarra baixo"), 16, "e de volta ao baixo: " + b.g.room);
+        b.g.key(Game.Key.BACK); b.step(16); b.step(16); must(b.g.screen == Game.Screen.ROOM && !has(b, "Lado a lado"), "voltar fecha só a janela");
         ScoresCheck.met(a, b);
         b.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); b.step(16);
         b.tap(300, 310); must(b.g.screen == Game.Screen.ROOM, "anfitrião que não sabe ligar a voz: sem botão");
@@ -1429,7 +1430,9 @@ public final class Check {
         try {
             o.enter(Online.msg("join", "v", 3, "name", "Bia", "pic", "saci", "room", a.g.roomCode()), "Bia");
             next(o, "room", 5000);
-            for (String how : new String[] {"dedos", "mao"}) { a.tap(615, 6 + 154); a.until(() -> a.g.roomText().contains("\"hands\":\"" + how + "\""), 16, "no celular: " + how); a.step(16); }
+            a.tap(615, 6 + 154); a.step(16);                // o do celular abre os ajustes da sala
+            for (String how : new String[] {"dedos", "mao"}) { on(a, how.equals("mao") ? "Gestos na câmera" : "Polegares"); a.until(() -> a.g.roomText().contains("\"hands\":\"" + how + "\""), 16, "no celular: " + how); a.step(16); }
+            on(a, "Fechar"); a.step(16);              // com o dedo: a tecla de voltar diz que a pessoa está no controle
             a.until(() -> a.g.roomText().contains("\"way\":\"mao\""), 16, "a sala sabe que é com a mão"); a.step(16);
             must(a.page0 == null, "a câmera não liga antes do Pronto");
             a.tap(500, 6 + 302); a.step(16);
@@ -1476,7 +1479,9 @@ public final class Check {
         a.step(16);
         List<Online> l = new ArrayList<>();
         try {
-            for (int n = 3; n <= 8; n += n < 4 ? 1 : 2) { int want = n; a.tap(550, 6 + 154); a.until(() -> a.g.roomSize() == want, 16, "sala para " + n); a.step(16); }
+            a.tap(550, 6 + 154); a.step(16);                // "2 pessoas" abre os ajustes da sala
+            for (int n = 3; n <= 8; n += n < 4 ? 1 : 2) { int want = n; on(a, "" + n); a.until(() -> a.g.roomSize() == want, 16, "sala para " + n); a.step(16); }
+            on(a, "Fechar"); a.step(16);              // com o dedo: a tecla de voltar diz que a pessoa está no controle
             Online old = new Online("ws://127.0.0.1:" + a.g.lanPort());
             old.enter(Online.msg("join", "v", 2, "name", "Velho", "room", a.g.roomCode()), "Velho");
             must(next(old, "err", 5000).getString("code").equals("versao"), "versão antiga em sala grande"); old.leave(); old.close();

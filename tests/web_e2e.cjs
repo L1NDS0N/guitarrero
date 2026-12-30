@@ -151,6 +151,8 @@ const tidy = (p, root) => p.evaluate(root => {
   }
   return bad.slice(0, 8);
 }, root);
+/** As folhas com o Voltar preso no alto (.topo): medidas do começo, porque roladas elas passam por baixo dele. */
+const neatly = async (p, root) => { await p.evaluate(r => { document.querySelector(r).scrollTop = 0; }, root); return tidy(p, root); };
 /** Os dedos do treino dos gestos: com window.fingers, fazem na esteira o que os polegares desenhados mostram. */
 const drills = p => p.evaluate(async () => {
   const { strokes, pose } = await import('/js/drill.js'), { laneX } = await import('/js/view.js'), art = await import('/js/art.js'), { toward } = await import('/js/thumbs.js'), { startOf, wayOf } = await import('/js/moons.js');
@@ -1592,7 +1594,7 @@ const cases = {
     const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
     const s = await start({ port: 0, db: await openDb('file::memory:'), cup: { rules: { rest: 5000 } } }), at = `servidor=http://127.0.0.1:${s.port}`, bots = [], text = (p, id, re) => p.waitForFunction(([id, re]) => new RegExp(re).test(document.querySelector(id).textContent), [id, re], { timeout: 90000 });
     try {
-      const [a, b, c] = [await open(`?auto&${at}`), await open(`?${at}`, { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), await open(`?${at}`, { viewport: { width: 390, height: 844 } })], neat = async (p, what) => assert.deepStrictEqual((await tidy(p, '#torneio')).filter(x => !/botoes/.test(x)), [], what);       // os botões ficam presos embaixo, por cima do que rola
+      const [a, b, c] = [await open(`?auto&${at}`), await open(`?${at}`, { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), await open(`?${at}`, { viewport: { width: 390, height: 844 } })], neat = async (p, what) => assert.deepStrictEqual((await neatly(p, '#torneio')).filter(x => !/botoes/.test(x)), [], what);       // os botões ficam presos embaixo, por cima do que rola
       await shot(a, 'torneio-menu');
       for (const p of [a, b, c]) { await p.click('#abrir-torneio'); await p.click('#torneio-amigos'); await text(p, '#torneio-fala', 'Abra um torneio'); }
       await shot(b, 'torneio-amigos'); await neat(b, 'abrir ou entrar');
@@ -1649,7 +1651,7 @@ const cases = {
       for (let i = 1; i < 3; i++) await bot(`Gente ${i}`, i, i - 1, 9);          // sexta: duas vagas
       skew = sat - Date.now();
       await bot('Rosa', 4, 1, 12);
-      const [a, b, c] = [await open(`?auto&${at}`), await open(`?${at}`, { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), await open(`?${at}`, { viewport: { width: 390, height: 844 } })], neat = async (p, what) => assert.deepStrictEqual((await tidy(p, '#torneio')).filter(x => !/botoes/.test(x)), [], what);
+      const [a, b, c] = [await open(`?auto&${at}`), await open(`?${at}`, { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), await open(`?${at}`, { viewport: { width: 390, height: 844 } })], neat = async (p, what) => assert.deepStrictEqual((await neatly(p, '#torneio')).filter(x => !/botoes/.test(x)), [], what);
       for (const p of [a, b, c]) { await p.click('#abrir-torneio'); await text(p, '#torneio-fala', 'os de hoje fecham às'); assert.strictEqual(await p.locator('#torneio-dia > li').count(), 3); assert.strictEqual(await p.locator('#torneio-vagas .rosto').count(), 2); await neat(p, 'torneios do dia'); }
       for (const [p, n] of [[a, 'semana'], [b, 'semana-celular'], [c, 'semana-em-pe']]) await shot(p, n);
       await a.click('#torneio-regras'); assert.strictEqual(await a.locator('#regras-lista li').count(), 7); await shot(a, 'semana-regras'); await a.click('#fechar-regras');
@@ -1686,8 +1688,7 @@ const cases = {
     { const t = await import('./pals_test.mjs'); t.check(); t.chat(); }
     const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
     const s = await start({ port: 0, db: await openDb('file::memory:') }), at = `servidor=http://127.0.0.1:${s.port}`, text = (p, id, re) => p.waitForFunction(([id, re]) => new RegExp(re).test(document.querySelector(id)?.textContent ?? ''), [id, re], { timeout: 60000 });
-    // Rolada, a folha passa por baixo do Voltar, preso no alto: mede-se do começo
-    const neat = async (p, what, root = '#jogadores') => { await p.evaluate(r => { document.querySelector(r).scrollTop = 0; }, root); assert.deepStrictEqual(await tidy(p, root), [], what); }, known = p => p.waitForFunction(() => guitarrero.gente.data.id), row = (p, name) => p.locator('#jogadores [data-id]:visible', { hasText: name });
+    const neat = async (p, what, root = '#jogadores') => assert.deepStrictEqual(await neatly(p, root), [], what), known = p => p.waitForFunction(() => guitarrero.gente.data.id), row = (p, name) => p.locator('#jogadores [data-id]:visible', { hasText: name });
     const { folk, ...fresh } = SEEN, make = async p => { await vault(p); await p.click('#nuvem-ligar'); await told(p, /Pronto/); await p.click('#fechar-nuvem'); await p.waitForFunction(() => document.querySelector('#jogadores').open); };
     try {
       const [a, b, c] = [await open(`?auto&${at}`, { kept: { ...fresh, name: 'Zeca', pic: 'saci' } }), await open(`?${at}`, { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true, kept: { ...fresh, name: 'Maria', pic: 'cantora' } }), await open(`?${at}`, { viewport: { width: 390, height: 844 }, kept: { ...fresh, name: 'Rosa', pic: 'vo' } })];

@@ -2588,7 +2588,7 @@ final class Game implements Rules.Events {
         Lan.Finder f = finder;
         if (f != null) for (Lan.Seen s : f.rooms()) if (s.open() && s.cup() == party) l.add(s);
         if (f != null && !party) for (Lan.Seen s : f.rooms()) if (s.stage()) l.add(s);      // salas em jogo, para assistir
-        float x = vw / 2 - 190, y = card(430, 330, "Na mesma Wi-Fi");
+        float x = vw / 2 - 190, y = card(430, 330, "Na mesma Wi-Fi", ROOM);
         if (l.isEmpty()) a.text(party ? "Procurando torneios... Peça para abrirem um." : "Procurando salas... Peça para abrirem uma.", vw / 2, y + 100, 14, Art.INK, 0, false, false);
         for (int i = 0; i < l.size() && i < 4; i++) {
             Lan.Seen s = l.get(i);
@@ -2598,8 +2598,8 @@ final class Game implements Rules.Events {
                 a.text(a.fit((s.phase.equals("tocando") ? "em jogo" : "na sala") + (s.title.isEmpty() ? "" : ", " + s.title) + (s.seats > 0 ? ", " + s.seats + " assistindo" : ""), 12.5f, 366), x + 190, y + 84 + i * 50, 12.5f, 0xe62a1510, 0, false, false);
             } else button(a.fit(party ? "Torneio " + s.room + " de " + s.name + " (" + s.players + ")" : "Sala " + s.room + " de " + s.name + " (" + s.players + "/" + s.size + ")", 17, 370), x, y + 52 + i * 50, 380, 42, false, false, () -> lanJoin(s));
         }
-        lines(notice, y + 258, 380);
-        button("Voltar", x, y + 284, 120, 36, false, false, this::back);
+        lines(notice, y + 272, 380);
+        backTop(430, y, this::back);
     }
     private void lines(String s, float y, float w) { lines(s, vw / 2, y, w); }
     private void lines(String s, float x, float y, float w) {        // quebra em até duas linhas

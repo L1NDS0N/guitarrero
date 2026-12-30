@@ -16,7 +16,7 @@ final class HandCheck {
     static void all(File script) throws Exception {
         air(new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8")));
         signs(new JSONArray(new String(Files.readAllBytes(new File(script.getParentFile(), "libras.json").toPath()), "UTF-8")));
-        for (float vw : new float[] {640, 800}) { screens(vw); libras(vw); }
+        for (float vw : new float[] {640, 800}) { screens(vw); libras(vw); arm(vw); }
         System.out.println("  ok   mão: botões, câmera negada, espera, partida, pausa com a câmera caída, recorde à parte e câmera solta");
         System.out.println("  ok   Libras: escolinha antes da música, letras aprendidas, sinal da vez, partida com 6 pistas e recorde à parte");
     }
@@ -210,6 +210,36 @@ final class HandCheck {
         Check.option(p, "hand");
         p.shot("mao-opcoes" + tail);
         must(p.g.hand.adjusting, "o botão das opções abre a tela da câmera");
+    }
+
+    /** Guitarra no braço (#169): primeiro mostrar os dedos, e depois a partida com quatro notas; é sempre a página que lê, e o recorde é à parte. */
+    private static void arm(float vw) throws Exception {
+        Map<String, String> prefs = new HashMap<>();
+        prefs.put("lanes", "5");
+        Check.Phone.camera = true;
+        Check.Phone p = new Check.Phone(vw, prefs, null, true);
+        Check.Phone.camera = false;
+        p.step(16); Check.plank(p, 0); Check.part(p, "Com gestos");
+        Page w = p.page0;
+        w.say("pronto"); w.say("salvar", "on", true, "fix", 0); w.say("modo", "mode", "braco"); w.say("sair"); p.step(16);
+        must("1 0 braco 0".equals(prefs.get("mao")) && p.g.hand.label().contains("teste"), "jeito guardado: " + prefs);
+        p.shot("braco-musicas-" + (int) vw);
+        Check.on(p, "Tocar"); p.step(16);
+        must(p.g.screen == Game.Screen.SONGS && p.g.hand.adjusting && w.last().getString("mode").equals("braco") && w.last().isNull("arm"), "sem mostrar os dedos, Tocar leva à câmera: " + w.last());
+        w.say("braco", "v", new JSONObject("{\"size\":0.3}")); w.say("sair"); p.step(16);
+        must(prefs.get("braco").contains("0.3"), "os dedos ficam guardados");
+        Check.on(p, "Tocar");
+        for (int i = 0; i < 60; i++) { p.step(16); Thread.sleep(3); }
+        must(w.last().getString("k").equals("tocar") && w.last().getInt("lanes") == 4 && w.last().getString("mode").equals("braco") && w.last().getJSONObject("arm").getDouble("size") == 0.3, "pedido de tocar: " + w.last());
+        w.open(); p.step(16); p.step(16);
+        must(p.g.screen == Game.Screen.PLAY && p.g.rules.lanes == 4 && w.how == Hand.SMALL, "quatro notas: " + p.g.screen);
+        play(p, 1 << 20);
+        while (p.g.screen == Game.Screen.PLAY) p.step(16);
+        must(p.g.screen == Game.Screen.END && p.g.rules.pct() > 95, "partida inteira: " + p.g.rules.hits);
+        boolean kept = false;
+        for (String k : prefs.keySet()) if (k.startsWith("best2/")) { must(k.endsWith("/4/braco"), "recorde à parte: " + k); kept = true; }
+        must(kept, "recorde guardado");
+        p.g.hand.close();
     }
 
     /** Quem escolhe Libras: primeiro a escolinha, depois um sinal por compasso. */

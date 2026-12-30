@@ -29,9 +29,10 @@ async function get(url, size, step) {
 const plain = b => { const u = new Uint8Array(b); return WebAssembly.validate(u) ? WebAssembly.compile(u) : null; };
 const middle = p => [(p[0][0] + p[5][0] + p[17][0]) / 3, (p[0][1] + p[5][1] + p[17][1]) / 3], long = (a, b, wide) => Math.hypot((a[0] - b[0]) * wide, a[1] - b[1]);
 
+/** whole: as duas mãos podem estar em qualquer lugar da imagem (arm.js), e não uma de cada lado. */
 /** Cada lado da imagem tem o seu trabalhador, num núcleo seu: as duas mãos são lidas ao mesmo tempo, e cada uma pega sempre a imagem mais nova. */
 export class Camera {
-  constructor(on) { this.on = on; this.eyes = []; this.ages = []; this.eye = [0, 0]; this.most = 60; }      // on({ t, hands, wide }): t no relógio de performance.now(); hands[lado]: pontos, null (sem mão) ou nada (sem notícia)
+  constructor(on) { this.on = on; this.eyes = []; this.ages = []; this.eye = [0, 0]; this.most = 60; this.whole = false; }      // on({ t, hands, wide }): t no relógio de performance.now(); hands[lado]: pontos, null (sem mão) ou nada (sem notícia)
   get live() { return this.stream?.getVideoTracks()[0]?.readyState === 'live' && !!this.ready; }
   /** Leituras por segundo de cada mão, ms de cada uma e imagens por segundo que a câmera manda. */
   get rate() { const r = this.eyes.filter(e => e.hand).map(e => e.rate); return r.length ? Math.min(...r) : 0; }
@@ -116,7 +117,7 @@ export class Camera {
     const v = this.video, image = typeof VideoFrame === 'function' ? new VideoFrame(v) : await createImageBitmap(v).catch(() => null);
     if (v !== this.video) return image?.close();
     if (!image) { eye.busy = false; return; }
-    eye.worker.postMessage({ image, t, other: this.eyes[1 - eye.side].hand, lose: eye.lose }, [image]);
+    eye.worker.postMessage({ image, t, other: this.eyes[1 - eye.side].hand, lose: eye.lose, whole: this.whole }, [image]);
     eye.lose = false;
   }
   #read(eye, { t, hand, ms, error }) {

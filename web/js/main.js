@@ -91,7 +91,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, coro: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, olhar: '0 0 1', take: false, rival: 0, place: 0, theme: 2, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, gest: true, clicks: 2, wide: true, cam: 1, moves: true, sample: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, coro: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, olhar: '0 0 1', take: false, rival: 0, place: 0, theme: 2, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, gest: true, clicks: 2, wide: true, cam: 1, moves: true, sample: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], arm: null, intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
@@ -106,6 +106,7 @@ let moves = null;                                            // manobras do manc
 let botoes = null;                                          // os botões da esteira (botoes.js)
 let rack = null, strike = null;                             // a pedaleira (pedaleira.js); strike: na bateria, o que a abre (kit.js)
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
+const WAYS = { libras: 'Libras', braco: 'Braço, em teste' };
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
 let canto = null, singing = false;                           // cantar (canto.js); singing: a partida de agora, ou a próxima, é na voz
 let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
@@ -150,7 +151,7 @@ const songs = () => cat.songs.filter(s => tab === 'todas' || (tab === 'minhas' ?
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const other = s => (s.part && s.part !== 'guitarra' ? `.${s.part}` : '');
 const mapOf = s => (s.rev || other(s) ? `${s.id}~${s.rev ?? 0}${other(s)}` : s.id);       // música do estúdio com notas refeitas, ou de outro instrumento: outro mapa, outro recorde
-const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, sungKey = s => `${s.id}/${opt.diff}/voz`, bestKey = s => (singing ? sungKey(s) : kitOf(s) ? `${mapOf(s)}/${opt.diff}/5/2/pecas` : `${oldKey(s)}/2${byHand ? maos.signs ? '/libras' : '/mao' : ''}`);       // com a mão cantando ou nas peças da bateria, recorde à parte
+const oldKey = s => `${mapOf(s)}/${opt.diff}/${opt.lanes}`, sungKey = s => `${s.id}/${opt.diff}/voz`, bestKey = s => (singing ? sungKey(s) : kitOf(s) ? `${mapOf(s)}/${opt.diff}/5/2/pecas` : byHand && maos.arm ? `${mapOf(s)}/${opt.diff}/${Math.min(4, opt.lanes)}/2/braco` : `${oldKey(s)}/2${byHand ? maos.signs ? '/libras' : '/mao' : ''}`);       // com a mão cantando ou nas peças da bateria, recorde à parte
 const drums = s => !!s && studio.partOf(s) === 'bateria' && !byHand, kitOf = s => opt.kit && drums(s) && !singing && !match && !attempt && !trial;       // esteira de bateria (kit.js): só para quem a toca sozinho
 // Recorde da regra antiga (multiplicador até 4x): valem as estrelas; os pontos não se comparam com os de agora
 const bestAt = k => opt.best[`${k}/2`] ?? (opt.best[k] && { ...opt.best[k], score: 0 }), bestOf = s => byHand || singing || kitOf(s) ? opt.best[bestKey(s)] : bestAt(oldKey(s)) ?? before(s);
@@ -233,7 +234,7 @@ function setupSteps() {
       });
       if (sel.own) l.push({ v: 'mais', name: 'Outro', face: FACE.mais, note: parts.doing(sel) ? `Fazendo ${parts.doing(sel).toLowerCase()}` : 'Instrumentos', id: 'mais-partes', act: () => parts.open(sel.id) });
       if (canto && canSing(sel)) l.push({ v: 'voz', name: 'Cantar', face: FACE.voz, note: 'No microfone', id: 'com-voz', act: () => canto.open(sel) });
-      if (maos) l.push({ v: 'gestos', name: 'Com gestos', face: FACE.gestos, note: !opt.hand ? 'Pela câmera' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', on: opt.hand, id: 'com-mao', act: openHand });
+      if (maos) l.push({ v: 'gestos', name: 'Com gestos', face: FACE.gestos, note: !opt.hand ? 'Pela câmera' : WAYS[opt.handMode] ?? 'Pinça', on: opt.hand, id: 'com-mao', act: openHand });
       return l;
     },
     hards: () => cat.difficulties.map((d, i) => ({ v: i, name: d, face: HARD[i], note: notesOf(sel.notes[i]), on: i === opt.diff, off: !sel.notes[i] })),
@@ -309,6 +310,7 @@ async function begin(voice = false) {
   if (!sel || voice !== true && !sel.notes[opt.diff] || loading) return;
   singing = voice === true;                                // o clique do botão também chega aqui
   byHand = opt.hand && !!maos && !auto && !singing;
+  if (byHand && maos.green) return openHand();               // guitarra no braço: antes, mostrar os dedos
   if (byHand && maos.signs && !maos.school.ready) return openHand();     // ainda não sabe nenhuma letra: primeiro a escolinha
   await load(sel);
   if (chart && screen === 'carregando' && !loading && $('#carga-erro').hidden) aim(() => restart(FULL));
@@ -448,7 +450,7 @@ function setupOptions() {
   panel = optionsScreen({
     options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => (k === 'botoes' ? opt.pins && HIDDEN : k === 'shake' ? motion.said : k === 'graficos' && (GRAPHICS[opt.graficos] ? `${GRAPHICS[opt.graficos][1]}.` : `O jogo escolhe conforme o aparelho. Agora: ${GRAPHICS[detail][0]}.`)),
     name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
-    state: k => (k === 'arrow' ? [HEADS[heads()], heads() > 0] : k === 'botoes' ? [ARRANGE[opt.botoes] ?? ARRANGE[0], true] : k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'cam' ? [CAMS[Number(opt.cam)] ?? CAMS[1], !!opt.cam] : k === 'theme' ? [LOUD[opt.theme], opt.theme > 0] : k === 'clicks' ? [TICKS[opt.clicks], opt.clicks > 0] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
+    state: k => (k === 'arrow' ? [HEADS[heads()], heads() > 0] : k === 'botoes' ? [ARRANGE[opt.botoes] ?? ARRANGE[0], true] : k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'cam' ? [CAMS[Number(opt.cam)] ?? CAMS[1], !!opt.cam] : k === 'theme' ? [LOUD[opt.theme], opt.theme > 0] : k === 'clicks' ? [TICKS[opt.clicks], opt.clicks > 0] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'hand' ? [!opt.hand ? 'Desligado' : WAYS[opt.handMode] ?? 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
     tip: () => { if (menu()) tips.offer($('#opcoes'), ['opcoes']); },
     act: k => {
       if (k === 'shake') return motion.next();
@@ -544,7 +546,7 @@ function restart(how = AGAIN) {
   const set = match ?? attempt;
   if (attempt || trial) byHand = false;
   if (set || trial) singing = false;
-  const signs = byHand && maos.signs, kit = kitOf(tune), lanes = signs ? SIGNS.length : set?.lanes ?? (kit ? 5 : opt.lanes);
+  const signs = byHand && maos.signs, kit = kitOf(tune), lanes = signs ? SIGNS.length : set?.lanes ?? (kit ? 5 : byHand && maos.arm ? Math.min(4, opt.lanes) : opt.lanes);
   if (kit) loadKit();
   air = byHand ? maos.play(lanes) : null;
   document.body.toggleAttribute('data-pinos', shown.pins = opt.pins && !byHand);
@@ -1724,8 +1726,8 @@ function setupHand() {
   maos = new Maos(box, {
     save: (on, fix) => { if (!room) opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
     close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (match) { if (byHand) say('A câmera parou: toque sem os gestos!', performance.now()); byHand = false; noHand = true; } else if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
-    mode: m => { opt.handMode = m; store(); drawHandButtons(); if (screen === 'musicas') drawList(); }, learn: l => { opt.signs = l; store(); }, room: () => !!(match || room),
-  }, { fix: opt.handFix, mode: opt.handMode, known: opt.signs });
+    mode: m => { opt.handMode = m; store(); drawHandButtons(); if (screen === 'musicas') drawList(); }, learn: l => { opt.signs = l; store(); }, arm: k => { opt.arm = k; store(); }, room: () => !!(match || room),
+  }, { fix: opt.handFix, mode: opt.handMode, known: opt.signs, arm: opt.arm });
   box.onclose = () => { if (maos.shown) maos.leave(); if (!opt.hand || screen !== 'musicas') maos.close(); };
   openHand = () => { $('#opcoes').close(); box.showModal(); maos.open(opt.lanes); if (opt.hand) maos.start(); };
   document.querySelectorAll('.abrir-mao').forEach(b => { b.onclick = openHand; });
@@ -1741,7 +1743,7 @@ const small = document.createElement('canvas'); small.width = 300; small.height 
 let drawn = 0, idle = 0;
 /** O quadrinho com a mão, fora da esteira: entre o medalhão e a botija ou, em pé, embaixo da letra. */
 function handFrame() {
-  const room = eyeOf(opt.olhar)[2], at = spot(tall(), room) ?? (maos.signs ? spot(tall(), 1) : null);       // em Libras ele mostra também o sinal que vem
+  const room = eyeOf(opt.olhar)[2], at = spot(tall(), room) ?? (maos.signs || maos.arm ? spot(tall(), 1) : null);       // em Libras ele mostra também o sinal que vem
   if (!at) return;
   const [, y, w, h] = at, x = at[0] - side();
   if (drawn !== maos.camera.last) { drawn = maos.camera.last; maos.frame(small.getContext('2d'), 300, 168); }

@@ -102,7 +102,7 @@ final class TiltCheck {
             for (int i = 0; i < 60; i++) { r.sp = Rules.SP_MAX / 2; r.rock = 500; frame(p, 25 * Math.sin(i / 15.0), 0); must(!r.spOn, "inclinar quebrou a garrafa"); }
             for (int i = 0; i < 28; i++) { r.rock = 500; frame(p, 0, 18 * Math.sin(i * 16 / 220.0 * 2 * Math.PI)); }
             must(r.spOn, "sacudir não quebrou a garrafa");
-            must(p.snd.fx.stream().filter(x -> x.equals("starpower")).count() == 1, "um tranco, uma vez");
+            must(p.snd.fx.stream().filter(x -> x.equals("azul")).count() == 1, "um tranco, uma vez");
             // Tocar na garrafa
             r.spOn = false; r.sp = Rules.SP_MAX / 2; r.rock = 500; frame(p, 0, 0);
             p.tap(vw - 84, 90);

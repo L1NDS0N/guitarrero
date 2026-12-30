@@ -261,7 +261,7 @@ final class Moons {
         boolean green = now < till[GREEN];
         both = blue && (both || green);                     // o roxo dura enquanto a garrafa durar
         int f = both ? PURPLE : blue ? BLUE : green ? GREEN : now < till[ORANGE] ? ORANGE : NONE;
-        lit = f > fire && f != BLUE && (!blue || this.blue) ? f : NONE; this.blue = blue;      // com a garrafa quebrando, quem uiva é o lobisomem, depois de falar (Game.star)
+        lit = f > fire && f != BLUE && (!blue || this.blue) ? f : NONE; this.blue = blue;      // com a garrafa quebrando, o uivo já vem com o vidro (Game.star)
         fire = f;
     }
     boolean step(double now) { return step(now, false); }

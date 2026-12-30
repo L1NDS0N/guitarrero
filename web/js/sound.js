@@ -2,7 +2,7 @@
 import { RIFF, riff } from './pedal.js';
 import { ALONE, BLUE, GONE, PLAY, REST, peak, room, soft, unpack } from './lift.js';
 
-let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = null, open = null, isOpen = false, missed = false;
+let ctx, music, duck, under, fx = {}, node = null, buf = null, startAt = 0, offset = 0, silence = 0, rate = 1, lastMiss = 0, amb = [], open = null, isOpen = false, missed = false;
 let stomp = null, chains = [], swung = [false, 0];           // a pedaleira (pedal.js): o AudioWorklet pronto, os pedais ligados e o último balanço dito
 let lift = null;                                            // a faixa do instrumento, somada por cima da música: { buf, lag, bus, gain, node }
 
@@ -15,8 +15,8 @@ export async function wake() {
     duck.channelCountMode = 'explicit';                     // música mono sai igual dos dois lados: sem isto, os lados do fogo azul (E - D) pendiam para a esquerda
     under = ctx.createGain();     // a música, para baixar quando alguém fala
     duck.connect(under).connect(ctx.destination);
-    for (const n of ['taca', 'azul', 'ambience', 'gameover', 'snap', 'wrong', 'fim', 'cem', 'uivo', 'alavanca', 'volta', ...SCREAMS.flatMap(s => ['', ...VOICES].map(v => `gritos/${s}${v}`))])
-      fetch(`assets/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { fx[n] = b; }).catch(() => {});
+    for (const n of ['taca', 'azul', 'ambience', 'gameover', 'snap', 'wrong', 'fim', 'cem', 'uivo', 'alavanca', 'volta', 'fogueira', 'coruja', 'angola', ...SCREAMS.flatMap(s => ['', ...VOICES].map(v => `gritos/${s}${v}`))])
+      fetch(`assets/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { fx[n] = b; if (dark && n in NIGHT) ambience(true); }).catch(() => {});
   }
   if (ctx.state !== 'running') await ctx.resume();
   // sem o AudioWorklet (página sem https, navegador antigo), a música toca sem pedais; e ninguém espera por ele
@@ -131,9 +131,24 @@ export function wide(on) {
 /** Música mais baixa enquanto a outra pessoa fala. */
 export function lower(on) { under?.gain.setTargetAtTime(on ? 0.45 : 1, ctx.currentTime, on ? 0.06 : 0.35); }
 
+// A noite, só no menu (#51): os grilos quase não se ouvem, a fogueira estala, e de vez em quando, de um lado qualquer, vem a rasga-mortalha
+// ou um "tô fraco!". Igual em DeviceSound.java; sons em tools/night_sfx.py
+export const NIGHT = { ambience: 0.05, fogueira: 0.3 }, BEASTS = { coruja: 0.12, angola: 0.1 };
+let want = false, dark = false, visit = 0, beast = Math.random() < 0.5 ? 'coruja' : 'angola';
 export function ambience(on) {
-  if (on && !amb && fx.ambience) amb = shot('ambience', 1, 0.35, true);
-  if (!on && amb) { amb.s.stop(); amb = null; }
+  want = on; dark = on && !document.hidden;                 // com a página escondida, a noite espera
+  if (!dark) { for (const a of amb) a.s.stop(); amb = []; clearTimeout(visit); visit = 0; return; }
+  if (!ctx) return;
+  for (const n in NIGHT) if (!amb.some(a => a.of === n)) { const a = shot(n, 1, NIGHT[n], true); if (a) amb.push({ ...a, of: n }); }
+  if (!visit) visit = setTimeout(call, 8000 + Math.random() * 12000);
+}
+globalThis.document?.addEventListener('visibilitychange', () => ambience(want));
+function call() {
+  if (!dark) return;
+  const a = shot(beast, 0.95 + Math.random() * 0.1, BEASTS[beast]), side = ctx.createStereoPanner();
+  if (a) { side.pan.value = Math.random() * 1.6 - 0.8; a.g.disconnect(); a.g.connect(side).connect(ctx.destination); amb = [...amb.filter(x => x.of), a]; }
+  beast = beast === 'coruja' ? 'angola' : 'coruja';
+  visit = setTimeout(call, 20000 + Math.random() * 25000);
 }
 
 // Música do estúdio: arquivo da pessoa, com o silêncio da largada feito na hora. own: a faixa do instrumento, { blob, lag }, se houver

@@ -86,7 +86,7 @@ final class BellScreen {
         boolean up = g.upright();
         float ox = Math.max(12, (vw - 720) / 2), full = vw - ox * 2, lw = up ? full : full * 0.58f, rx = up ? ox : ox + lw + 10, rw = up ? full : full - lw - 10, top = up ? -70 : 0, y0 = top + 54, h = up ? 262 : 298, y1 = up ? y0 + h + 10 : y0, h1 = up ? 168 : h;
         a.text("Avisos", ox + 6, top + 28, 28, Art.CREAM, -1, true, true);
-        g.button("Voltar", ox + full - 110, top + 11, 110, 34, false, false, this::back);
+        g.close(ox + full, top + 6, true, this::back);
         a.paper(ox, y0, lw, h);
         float x = ox + 16, w = lw - 32;
         for (int i = 0; i < 4; i++) {

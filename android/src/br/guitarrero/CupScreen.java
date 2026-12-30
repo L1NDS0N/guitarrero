@@ -136,8 +136,6 @@ final class CupScreen {
         a.spr("STAR_ON", sx, y - size / 2, size, size);
         if (stars > 1) a.text(many, sx + size + 1, y, size - 1, STAR, -1, false, false);
     }
-    /** No canto do menu; em pé, Game a põe no pé da tela. */
-    void badge(float x, float w) { g.loose("Torneios", x, 9, w, 40, false, false, g::toCups); }
 
     void draw(float vw, String notice) {
         up = g.upright(); W = up ? 428 : 600; IN = W - 32; H = up ? UP_H : 348;
@@ -218,7 +216,7 @@ final class CupScreen {
         for (int i = 0; i < n; i++) { if (i == you()) a.rect(at + w + i * 27 - 1, y - 1, 26, 26, MINE); a.face(l.optJSONObject(i).optString("pic"), at + w + i * 27, y, 24); }
     }
     private void text(float vw) {
-        float x = (vw - W) / 2 + 18, y = g.card(W, H, "Regras do torneio da semana"), at = y + 58, size = up ? 15 : 13;
+        float x = (vw - W) / 2 + 18, y = g.card(W, H, "Regras do torneio da semana", W - 130), at = y + (up ? 72 : 58), size = up ? 15 : 13;
         for (String r : Cup.rules(week, CupScreen::hour)) {
             a.text("•", x, at, size + 0.5f, Art.RED, -1, false, false);
             StringBuilder b = new StringBuilder();
@@ -229,7 +227,7 @@ final class CupScreen {
             a.text(b.toString(), x + 13, at, size, Art.INK, -1, false, false);
             at += up ? 25 : 19;
         }
-        g.button("Voltar", vw / 2 - 60, y + H - 46, 120, 34, true, true, this::back);
+        g.close(vw / 2 + W / 2f - 14, y + 6, this::back);
     }
 
     /* entre amigos */
@@ -385,6 +383,6 @@ final class CupScreen {
             name(p, x + 34, ry, 15, 230, Art.INK);
             a.text(p.optInt("points") == 1 ? "1 ponto" : num(p.optLong("points")) + " pontos", x + 380, ry, 15, Art.INK, 1, false, false);
         }
-        g.button("Voltar", vw / 2 - 60, y + 294, 120, 34, false, false, this::back);
+        g.close(vw / 2 + 215 - 14, y + 6, this::back);
     }
 }

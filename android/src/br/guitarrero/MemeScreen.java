@@ -253,7 +253,7 @@ final class MemeScreen {
         if (asking(vw)) return;
         float full = Math.min(vw - 24, 720), ox = (vw - full) / 2, y0 = 50, h = 302, lw = full * 0.66f, x = ox + 14, w = lw - 28, rx = ox + lw + 8, rw = full - lw - 8, px = rx + 14, pw = rw - 28;
         a.text("Memes", ox + 6, 27, 28, Art.CREAM, -1, true, true);
-        g.button("Voltar", ox + full - 110, 9, 110, 34, false, false, () -> g.go(Game.Screen.ROOM));
+        g.close(ox + full, 4, true, () -> g.go(Game.Screen.ROOM));
         a.paper(ox, y0, lw, h);
         float tw = (w - 12) / 4;
         g.group(TABS, tab, x, y0 + 13, w, 34, k -> { tab = k; page = 0; note(""); if (k == 0 && hot.isEmpty()) look(""); if (k == 1 && words.isEmpty()) ask(); });

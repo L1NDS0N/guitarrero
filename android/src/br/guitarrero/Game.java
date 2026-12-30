@@ -688,7 +688,7 @@ final class Game implements Rules.Events {
         screen = Screen.LOADING;
         if (byHand) hand.play(n, signs());
         if (voice) canto.listen(auto);
-        rack.use();                                         // uma conquista de agora há pouco pode ter trazido um pedal
+        rack.use(s.part.isEmpty() ? "guitarra" : s.part);                                         // uma conquista de agora há pouco pode ter trazido um pedal
         snd.ambience(false);
         Thread t = new Thread(() -> {
             try {
@@ -1315,7 +1315,7 @@ final class Game implements Rules.Events {
     void group(String[] names, int now, float x, float y, float w, float h, Pick go) {
         int first = buttons.size(), n = names.length;
         float bw = w / n;
-        for (int i = 0; i < n; i++) { final int k = i; zone(x + i * bw, y, bw, h, () -> go.at(k)); }
+        for (int i = 0; i < n; i++) { final int k = i; zone(x + i * bw, y, bw, h, () -> go.at(k)); buttons.get(first + i).text = names[i]; }
         Buttons.box(a, x, y, w, h, false, false, false, false, 0);
         for (int pass = 0; pass < 2; pass++) for (int i = 0; i < n; i++) {      // a escolhida e a do foco por cima das outras
             boolean f = lit(first + i), down = held(x + i * bw, y, bw, h);

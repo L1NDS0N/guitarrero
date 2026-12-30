@@ -1,6 +1,7 @@
 package br.guitarrero;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ final class TagsCheck {
         for (int i = 0; i < 3; i++) {                       // de outra pessoa: chegam sem gênero, e o jogo lê do som
             File in = new File(dir, "vem" + i + ".tmp");
             Files.write(in.toPath(), tagged);
-            p.g.studio.receive(new JSONObject().put("title", "Música " + i).put("artist", i == 0 ? "ALCEU VALENÇA" : "").put("file", "x" + i + ".mp3|" + i).put("ms", 50000).put("size", tagged.length), in, notes);
+            p.g.studio.receive(new JSONObject().put("title", "Música " + i).put("artist", i == 0 ? "ALCEU VALENÇA" : "").put("file", "x" + i + ".mp3|" + i).put("ms", 50000).put("size", tagged.length), new FileInputStream(in), new FileInputStream(notes));
         }
         for (Studio.Item x : p.g.studio.list()) x.tab = Studio.TAB;
         p.g.changed(); p.step(16);
@@ -68,7 +69,7 @@ final class TagsCheck {
         mp3.write("image/png".getBytes("US-ASCII")); mp3.write(new byte[] {0, 3, 0}); png.writeTo(mp3);
         File in = new File(dir, "capa.tmp");
         Files.write(in.toPath(), mp3.toByteArray());
-        p.g.studio.receive(new JSONObject().put("title", "Com capa").put("artist", "Alguém").put("file", "capa.mp3|9").put("ms", 50000).put("size", mp3.size()), in, notes);
+        p.g.studio.receive(new JSONObject().put("title", "Com capa").put("artist", "Alguém").put("file", "capa.mp3|9").put("ms", 50000).put("size", mp3.size()), new FileInputStream(in), new FileInputStream(notes));
         p.g.changed(); p.step(16);
         p.g.key(Game.Key.BACK); p.step(16);
         for (Library.Song s : p.g.lib.songs) if (s.title.equals("Com capa")) p.g.song = s;

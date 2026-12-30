@@ -147,12 +147,17 @@ final class Pedal {
 
     /** Uma linha de pedais.json. */
     static final class Item {
-        final String id, name, kind, text, by; final JSONArray chain;       // by: a conquista que o traz; null: vem de início
-        Item(JSONObject o) throws JSONException { id = o.getString("id"); name = o.getString("name"); kind = o.getString("kind"); text = o.getString("text"); by = o.isNull("by") ? null : o.getString("by"); chain = o.getJSONArray("chain"); }
+        final String id, name, kind, text, by; final JSONArray chain; final List<String> only;       // by: a conquista que o traz; null: vem de início
+        Item(JSONObject o) throws JSONException { id = o.getString("id"); name = o.getString("name"); kind = o.getString("kind"); text = o.getString("text"); by = o.isNull("by") ? null : o.getString("by"); chain = o.getJSONArray("chain"); only = only(o); }
+        boolean fits(String part) { return only == null || only.contains(part); }
         /** Já é da pessoa? Pedal com bloco de um jogo mais novo, não. */
         boolean free(java.util.Collection<String> got) { return known(chain) && (by == null || got.contains(by)); }
     }
-    static final class Combo { final String name; final List<String> chain = new ArrayList<>(); Combo(JSONObject o) throws JSONException { name = o.getString("name"); JSONArray l = o.getJSONArray("chain"); for (int i = 0; i < l.length(); i++) chain.add(l.getString(i)); } }
+    /** Os instrumentos de nota longa, que têm pedaleira. */
+    static final List<String> RIGS = java.util.Arrays.asList("guitarra", "baixo", "teclado");
+    /** Para que instrumentos é; null: para todos. */
+    private static List<String> only(JSONObject o) throws JSONException { JSONArray l = o.optJSONArray("para"); if (l == null) return null; List<String> s = new ArrayList<>(); for (int i = 0; i < l.length(); i++) s.add(l.getString(i)); return s; }
+    static final class Combo { final List<String> only; final String name; final List<String> chain = new ArrayList<>(); Combo(JSONObject o) throws JSONException { only = only(o); name = o.getString("name"); JSONArray l = o.getJSONArray("chain"); for (int i = 0; i < l.length(); i++) chain.add(l.getString(i)); } }
     /** O que está em pedais.json. */
     static final class Table {
         final List<String> slots = new ArrayList<>();      // a conquista que abre cada vaga; null: aberta desde o início
@@ -165,17 +170,21 @@ final class Pedal {
         }
         /** Quantas vagas a pessoa já tem. */
         int room(java.util.Collection<String> got) { int n = 0; for (String v : slots) if (v == null || got.contains(v)) n++; return n; }
+        /** O que aparece para um instrumento: primeiro o que é só dele. */
+        List<Item> shelf(String part) { List<Item> l = new ArrayList<>(); for (Item p : all) if (p.only != null && p.only.contains(part)) l.add(p); for (Item p : all) if (p.only == null) l.add(p); return l; }
+        List<Combo> combos(String part) { List<Combo> l = new ArrayList<>(); for (Combo p : ready) if (p.only != null && p.only.contains(part)) l.add(p); for (Combo p : ready) if (p.only == null) l.add(p); return l; }
         Item get(String id) { for (Item p : all) if (p.id.equals(id)) return p; return null; }
     }
     /** O que foi guardado, só com o que vale: pedal dela, uma vez cada, até encher. Nada guardado: a roda, que vem de início. */
-    static List<String[]> rig(Table t, java.util.Collection<String> got, String kept) {
+    static List<String[]> rig(Table t, java.util.Collection<String> got, String kept) { return rig(t, got, kept, "guitarra"); }
+    static List<String[]> rig(Table t, java.util.Collection<String> got, String kept, String part) {
         List<String[]> out = new ArrayList<>();
         JSONArray l;
         try { l = new JSONArray(kept); } catch (JSONException e) { l = new JSONArray(); for (Item p : t.all) if (p.by == null) l.put(new JSONArray().put(p.id).put(1)); }
         for (int i = 0; i < l.length() && out.size() < t.room(got); i++) {
             JSONArray x = l.optJSONArray(i);
             Item p = x == null ? null : t.get(x.optString(0));
-            if (p != null && p.free(got) && at(out, p.id) < 0) out.add(new String[] {p.id, x.optInt(1) != 0 ? "1" : "0"});
+            if (p != null && p.fits(part) && p.free(got) && at(out, p.id) < 0) out.add(new String[] {p.id, x.optInt(1) != 0 ? "1" : "0"});
         }
         return out;
     }
@@ -192,10 +201,12 @@ final class Pedal {
 
     private static final double[][] TUNE = {{0, 1.4, 55}, {1.5, 0.3, 58}, {1.8, 0.3, 60}, {2.1, 1.7, 62}, {3.9, 0.3, 60}, {4.2, 1.6, 57}};      // segundo, duração, nota
     static final int RIFF = 6;                              // segundos, e recomeça
-    /** RIFF segundos de guitarra em som limpo. */
-    static float[] riff(int rate) {
+    /** RIFF segundos do instrumento em som limpo: corda dedilhada na guitarra e no baixo, palheta de sanfona no teclado. */
+    static float[] riff(int rate, String part) {
+        if (part.equals("teclado")) return reeds(rate);
+        boolean bass = part.equals("baixo");
         float[] out = new float[RIFF * rate];
-        for (double[] t : TUNE) for (int up = 0; up <= 7; up += 7) {
+        for (double[] t : TUNE) for (int up : bass ? new int[] {-24} : new int[] {0, 7}) {
             double size = rate / (440 * Math.pow(2, (t[2] + up - 69) / 12)), low = 0, was = 0;
             int n = (int) Math.floor(size - 0.5), from = (int) Math.round(t[0] * rate), end = (int) Math.round((t[1] + 0.15) * rate);
             double f = size - 0.5 - n;
@@ -206,7 +217,21 @@ final class Pedal {
                 int j = (k + 1) % (n + 1);
                 double v = ring[k] * f + ring[j] * (1 - f), y = (v + was) * 0.4994;
                 was = v; ring[k] = y; k = j;
-                out[from + i] += y * (up > 0 ? 0.4 : 0.6) * Math.min(1, (end - i) / (0.05 * rate));
+                out[from + i] += y * (up == 7 ? 0.4 : 0.6) * Math.min(1, (end - i) / (0.05 * rate));
+            }
+        }
+        return out;
+    }
+
+    private static float[] reeds(int rate) {
+        float[] out = new float[RIFF * rate];
+        for (double[] t : TUNE) for (int up = 0; up <= 7; up += 7) for (double off : new double[] {0.9985, 1.0015}) {       // duas palhetas quase iguais, como na sanfona
+            double step = TAU * 440 * Math.pow(2, (t[2] + up - 69) / 12) * off / rate;
+            int from = (int) Math.round(t[0] * rate), end = (int) Math.round((t[1] + 0.05) * rate);
+            for (int i = 0; i < end && from + i < out.length; i++) {
+                double y = 0;
+                for (int h = 1; h < 8; h++) y += Math.sin(step * h * i) / h;
+                out[from + i] += y * (up > 0 ? 0.05 : 0.08) * Math.min(1, Math.min(i / (0.04 * rate), (end - i) / (0.06 * rate)));
             }
         }
         return out;
@@ -248,7 +273,7 @@ final class Pedal {
             // Pedal nenhum muda o volume: o que sai acompanha o que entrou. A nota começa com a medida depressa, enquanto o efeito ainda entra. No silêncio a medida para, e o eco não cresce
             double k = Math.max(1 / (LEVEL * rate), 1.0 / (u + 1)), go = Math.max(8 / (LEVEL * rate), 1 / (u / 8.0 + 1)); u++;
             in += (s * s - in) * k; out += (y * y - out) * k;
-            if (in > 1e-6 && out > 1e-9) gain += (clamp(Math.sqrt(in / out), 0.05, 4) - gain) * go;
+            if (in > 1e-6 && out > 1e-9) gain += (clamp(Math.sqrt(in / out), 0.05, 8) - gain) * go;
             y *= gain;
             a = s + (y - s) * w; b = (y - s) * w;
         }

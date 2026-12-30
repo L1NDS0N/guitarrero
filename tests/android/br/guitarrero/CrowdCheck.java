@@ -22,7 +22,7 @@ final class CrowdCheck {
         boolean[] bar = new boolean[beats.length];
         for (int i = 0; i < beats.length; i++) beats[i] = b.getInt(i);
         for (int i = 0; i < r.length(); i++) bar[r.getInt(i)] = true;
-        Thumbs.dress(notes, o.getInt("lanes"), o.getInt("diff"), o.getInt("k"), beats, bar, null);
+        Thumbs.dress(notes, o.getInt("lanes"), o.getInt("diff"), o.getInt("k"), beats, bar, null, null);
         return new Rules(notes, o.getInt("diff"), o.getInt("lanes"), false, o.isNull("mode") ? null : o.getString("mode"), QUIET);
     }
     /** O que se vê na tela, em números: look() de tests/tape_test.mjs. */

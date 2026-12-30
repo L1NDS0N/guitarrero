@@ -59,7 +59,7 @@ final class GlideCheck {
                         float q = (float) Thumbs.bend(k); int to = Thumbs.lane(n.to);
                         p.g.touch(s, pads[at[s]][0] * (1 - q) + pads[to][0] * q, pads[at[s]][1] * (1 - q) + pads[to][1] * q, 1);
                     }
-                    if (n.moon > 0) { double a = Math.toRadians(-90 + 330 * Math.min(1, (now - spin[s]) / 650) * (s == 0 ? 1 : -1)); p.g.touch(s, pads[at[s]][0] + (float) Math.cos(a) * 38, pads[at[s]][1] + (float) Math.sin(a) * 38, 1); }
+                    if (n.moon > 0) { double a = Math.toRadians(-90 + 330 * Math.min(1, (now - spin[s]) / 650) * Moons.way(n.turn[s])); p.g.touch(s, pads[at[s]][0] + (float) Math.cos(a) * 38, pads[at[s]][1] + (float) Math.sin(a) * 38, 1); }
                     if (off[s] <= now) { p.g.touch(s, 0, 0, 2); on[s] = null; }
                 }
                 for (; next < r.notes.length && r.notes[next].ms <= now; next++) {

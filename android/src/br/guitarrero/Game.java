@@ -511,7 +511,7 @@ final class Game implements Rules.Events {
         if (screen == Screen.EDITOR && editor.touch(id, x, y, kind)) { usePad = false; focus = 0; return; }
         if (screen == Screen.ARRANGE && arrange.touch(id, x, y, kind)) { usePad = false; focus = -1; return; }
         if (kind != 1) finger = null;
-        if (kind == 3) { fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
+        if (kind == 3) { steps.let(); fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
         usePad = sticky = false;
         focus = -1;
         if (kind == 0 && screen == Screen.PLAY && match && papos.touch(x, y)) return;       // a lista de frases, aberta, fica por cima de tudo

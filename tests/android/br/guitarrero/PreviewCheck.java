@@ -89,6 +89,8 @@ final class PreviewCheck {
         must(Math.abs(p.g.previa.pos() - at) < p.g.previa.length / 50 && p.g.steps.at == Steps.SHEET, "a barra em " + p.g.previa.pos() + ", e não em " + at);
         double now = p.g.previa.pos() + p.g.song.lead;
         must(Preview.verses(p.g.sample().lyrics, now)[0].equals(line.text) && Preview.singing(p.g.sample().lyrics, now), "a letra do ponto");
+        int kept = p.g.previa.pos(); p.g.touch(0, x0 + w * .1f, y, 0); p.step(16); p.g.touch(0, x0 + w * .9f, y, 1); p.step(16); p.g.touch(0, 0, 0, 3); p.step(16);      // o aparelho toma o gesto no meio
+        must(!p.g.steps.pull(x0) && p.g.previa.pos() == kept, "gesto interrompido prende a barra: " + p.g.previa.pos() + ", era " + kept);
         p.shot(to + "perfil");
         Check.on(p, "Ouvir"); p.step(16); must(p.snd.peeking && Math.abs(p.snd.peekPos() - p.g.previa.pos() - (p.g.song.lead - p.g.song.silence)) < 40, "ouvir dali");
         Check.on(p, "Ajustes"); p.step(16); must(p.snd.peeking, "os ajustes não a param"); p.g.key(Game.Key.BACK); p.step(16);

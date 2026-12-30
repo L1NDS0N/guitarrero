@@ -791,6 +791,9 @@ const cases = {
     assert.equal(said[0], chord(s.at)); assert(line[2].startsWith(said[1]) && said[1], `letra errada: ${said}`);
     assert.equal(await p.textContent('#previa-tempo span'), `${Math.floor(s.at / 60000)}:${String(Math.floor(s.at / 1000) % 60).padStart(2, '0')}`);
     await p.click('#previa-toca'); await p.waitForFunction(t => guitarrero.previa.pos() > t + 300 && guitarrero.peeking(), s.at);
+    // O aparelho toma o gesto no meio do arrasto: a barra volta a seguir a música
+    await p.evaluate(() => { const b = document.querySelector('#previa-barra'); b.value = 0; b.dispatchEvent(new Event('input')); b.dispatchEvent(new Event('touchcancel')); });
+    await p.waitForFunction(() => Math.abs(document.querySelector('#previa-barra').value - guitarrero.previa.pos()) < 1000, null, { timeout: 3000 });
     await p.focus('#previa-barra'); await p.keyboard.press('ArrowRight'); assert((await now()).at > s.at + 5000, 'a seta avança 5 s'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowLeft');
     // Os ajustes não a param; outra tela e a partida, sim. Música sem letra mostra só o acorde
     await p.click('#abrir-ajustes'); await p.waitForTimeout(150); assert((await now()).on); await p.click('#ajustes-pronto');

@@ -2729,7 +2729,7 @@ const cases = {
     await song(p, 'Dança do Bode'); await p.tap('#tocar'); await over();
     assert(await again.evaluate(b => b.classList.contains('principal')), 'na lista, Tocar de novo é o principal'); assert.strictEqual(await p.textContent('#fim-solo .sair'), 'Escolher outra');
     await shot(p, 'proxima'); assert.deepStrictEqual(await tidy(p, '#fim'), []);
-    const want = await next.getAttribute('aria-label'); assert.strictEqual(want, `Tocar a próxima: ${await p.textContent('#fim-proxima strong')}`); assert(await p.isHidden('#fim-proxima img'), 'sem capa, só o nome'); await next.tap(); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    const want = await next.getAttribute('aria-label'); assert.strictEqual(want, `Tocar a próxima: ${await p.textContent('#fim-proxima strong')}`); assert(await p.evaluate(() => { const i = document.querySelector('#fim-proxima i'); return i.checkVisibility() && i.classList.contains('rosto') && !i.classList.contains('capa'); }), 'sem capa no arquivo, o rosto'); await next.tap(); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
     assert(want.endsWith(await p.evaluate(() => document.querySelector('#carga-nome').textContent.split(',')[0])), want);
     await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => guitarrero.play && document.querySelector('#botao-pausa').click()); await p.locator('[data-in=pausa] .sair').click(); await p.evaluate(() => document.querySelector('#voltar-menu').click());
     await p.evaluate(() => document.querySelector('#abrir-campanha').click());
@@ -2743,7 +2743,7 @@ const cases = {
       const db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); }), t = db.transaction('files', 'readwrite'); t.objectStore('files').put({ ...f, audio }, x.id); await new Promise(r => { t.oncomplete = r; }); db.close();
     });
     await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu'); await song(p, 'Ciranda'); await p.tap('#tocar'); await over();
-    assert.strictEqual(await p.textContent('#fim-proxima strong'), 'Dança do Bode com um Nome Muito Comprido Mesmo'); await p.waitForFunction(() => { const i = document.querySelector('#fim-proxima img'); return i.checkVisibility() && i.naturalWidth === 300; });
+    assert.strictEqual(await p.textContent('#fim-proxima strong'), 'Dança do Bode com um Nome Muito Comprido Mesmo'); await p.waitForFunction(() => { const i = document.querySelector('#fim-proxima i'); return i.checkVisibility() && i.className === 'capa' && /^url\("data:image/.test(i.style.backgroundImage); });
     for (const [width, height, name] of [[921, 411, 'deitada'], [390, 844, 'em-pe'], [640, 360, 'pequena'], [1366, 768, 'mesa']]) { await p.setViewportSize({ width, height }); await shot(p, `proxima-${name}`); assert.deepStrictEqual(await tidy(p, '#fim'), [], name); if (width > height) assert(await p.evaluate(() => { const l = [...document.querySelectorAll('#fim-solo button')].map(b => b.getBoundingClientRect()); return l.every(b => b.top < l[0].bottom); }), `${name}: os botões numa linha só`); }
     return [p, 'quatro músicas da pessoa, na ordem dela; vencer abre a próxima, mudar a lista não apaga nada, e Tocar a próxima segue sem menu, com a prévia fora da campanha'];
   },

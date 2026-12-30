@@ -119,7 +119,6 @@ final class CampanhaCheck {
         String was = prefs.get("campanha");
         List<Library.Song> l = p.g.lib.songs;
         p.g.song = l.get(l.size() - 1); p.g.begin(); play(p); must(has(p, "Escolher outra") && has(p, "Tocar de novo"), "fim da partida solta"); tidy(p, "solta" + size); p.shot("proxima" + size);
-        must(p.g.a.cover == null, "a música da casa não tem capa");
         press(p, "Tocar a próxima"); p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "a próxima da lista"); must(p.g.song == l.get(0), "deu a volta: " + p.g.song.title);
         must(was.equals(prefs.get("campanha")), "partida solta mexeu na campanha");
         p.g.pause(); p.step(16); press(p, "Sair");
@@ -127,7 +126,7 @@ final class CampanhaCheck {
         final Studio.Item long1 = p.g.studio.find(id[3]);
         byte[] plain = Files.readAllBytes(p.g.studio.audio(long1).toPath());
         Files.write(p.g.studio.audio(long1).toPath(), covered());
-        p.g.song = p.g.song(id[2]); p.g.begin(); play(p); p.until(() -> p.g.a.cover != null, 16, "a capa da próxima"); p.step(16);
+        p.g.song = p.g.song(id[2]); p.g.begin(); play(p); p.until(() -> p.g.steps.cover(p.g.song(id[3])) != null, 16, "a capa da próxima"); p.step(16);
         tidy(p, "prévia" + size); p.shot("proxima-capa" + size); press(p, "Escolher outra");
         Files.write(p.g.studio.audio(long1).toPath(), plain);
         // O instrumento segue para a próxima, se ela tem notas dele nesta dificuldade; senão, fica o dela

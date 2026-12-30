@@ -1948,16 +1948,13 @@ final class Game implements Rules.Events {
         button(led ? "Tocar a próxima" : more, x - big, y - 2, big, 46, true, true, led ? this::playNext : this::restart);
     }
 
-    /** Tocar a próxima com a prévia dela: o nome e, se o arquivo traz, a capa. */
+    /** Tocar a próxima com a prévia dela: a capa e o nome. */
     private void upcoming(float x, float y, float w, float h) {
         final String s = "Tocar a próxima";
         button(null, x, y, w, h, false, false, this::playNext);
         buttons.get(buttons.size() - 1).text = s;
-        synchronized (this) { cover(ahead); }
-        android.graphics.Bitmap b = a.cover;
-        float at = x + 7;
-        if (b != null) { a.shot(b, x + 5, y + 5, h - 10); at = x + h; }
-        float room = x + w - 7 - at;
+        steps.picture(ahead, x + 5, y + 5, h - 10);
+        float at = x + h, room = w - 7 - h;
         int ink = Buttons.ink(false, false, held(x, y, w, h), false);
         a.text(a.fit(s, 11.5f, room), at + room / 2, y + 12, 11.5f, ink, 0, false, false);
         a.text(a.fit(ahead.title, 15, room), at + room / 2, y + 28, 15, ink, 0, false, false);

@@ -69,7 +69,7 @@ import { optionsScreen } from './options.js';
 import { reach as nearTaps } from './press.js';
 import { drawHome, dressIcons, resume as lastSong } from './home.js';
 import { front as upper, leave, setupBack } from './voltar.js';
-import { Passos, COVERS, SHEET, FACE, HARD } from './passos.js';
+import { Passos, cover, COVERS, SHEET, FACE, HARD } from './passos.js';
 import { ask, Minhas } from './minhas.js';
 import { renamed } from './find.js';
 
@@ -641,11 +641,9 @@ function nextSong() {
 function drawNext(won) {
   const s = nextSong(), on = $('#fim-proxima'), again = $('#fim-solo .recomecar'), lead = won && s ? on : again;
   on.hidden = !s; on.setAttribute('aria-label', s ? `Tocar a próxima: ${s.title}` : '');
-  // Fora da campanha, o botão mostra qual é: o nome e, se o arquivo traz, a capa
-  const img = $('#fim-proxima img'), shown = tour ? null : s;
+  const box = $('#fim-proxima i'), shown = tour ? null : s;       // fora da campanha, o botão mostra qual é: a capa e o nome
   on.classList.toggle('previa', !!shown); $('#fim-proxima strong').textContent = shown?.title ?? '';
-  img.hidden = true; img.onload = () => { img.hidden = false; }; img.removeAttribute('src');
-  if (shown?.own) studio.picture(shown.id).then(url => { if (url && screen === 'fim' && !tour && nextSong() === shown) img.src = url; });
+  box.hidden = !shown; if (shown) cover(box, shown, studio.picture);
   for (const b of [on, again]) { b.classList.toggle('principal', b === lead); b.toggleAttribute('data-foco', b === lead); }
   $('#fim-solo .sair').textContent = tour ? 'Campanha' : 'Escolher outra';
 }

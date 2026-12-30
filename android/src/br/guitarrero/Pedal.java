@@ -163,10 +163,11 @@ final class Pedal {
 
     /* ---------------------------------------------- a pedaleira da pessoa: { pedal, "1" ligado ou "0" }, na ordem do som */
 
+    private static String[] look(JSONObject o) throws JSONException { JSONArray l = o.getJSONArray("look"); String[] s = new String[l.length()]; for (int i = 0; i < s.length; i++) s[i] = l.get(i).toString(); return s; }
     /** Uma linha de pedais.json. */
     static final class Item {
-        final String id, name, kind, text, by; final JSONArray chain; final List<String> only;       // by: a conquista que o traz; null: vem de início
-        Item(JSONObject o) throws JSONException { id = o.getString("id"); name = o.getString("name"); kind = o.getString("kind"); text = o.getString("text"); by = o.isNull("by") ? null : o.getString("by"); chain = o.getJSONArray("chain"); only = only(o); }
+        final String id, name, kind, text, by; final JSONArray chain; final String[] look; final List<String> only;       // look: estilo, bicho e botões da caixa; by: a conquista que o traz; null: vem de início
+        Item(JSONObject o) throws JSONException { look = look(o); id = o.getString("id"); name = o.getString("name"); kind = o.getString("kind"); text = o.getString("text"); by = o.isNull("by") ? null : o.getString("by"); chain = o.getJSONArray("chain"); only = only(o); }
         boolean fits(String part) { return only == null || only.contains(part); }
         /** Já é da pessoa? Pedal com bloco de um jogo mais novo, não. */
         boolean free(java.util.Collection<String> got) { return known(chain) && (by == null || got.contains(by)); }
@@ -222,8 +223,8 @@ final class Pedal {
     private static final double NOTCH = 2.4;                // dB por risco
     private static final String[] TONE = {"{\"op\":\"eq\",\"kind\":\"low\",\"hz\":130", "{\"op\":\"eq\",\"kind\":\"peak\",\"hz\":650,\"q\":0.7", "{\"op\":\"eq\",\"kind\":\"high\",\"hz\":2600"};
     static final class Amp {
-        final String id, name, kind, text, by; final double vol; final JSONArray pre, post;
-        Amp(JSONObject o) throws JSONException { id = o.getString("id"); name = o.getString("name"); kind = o.getString("kind"); text = o.getString("text"); by = o.isNull("by") ? null : o.getString("by"); vol = o.getDouble("vol"); pre = o.getJSONArray("pre"); post = o.getJSONArray("post"); }
+        final String id, name, kind, text, by; final String[] look; final double vol; final JSONArray pre, post;
+        Amp(JSONObject o) throws JSONException { look = look(o); id = o.getString("id"); name = o.getString("name"); kind = o.getString("kind"); text = o.getString("text"); by = o.isNull("by") ? null : o.getString("by"); vol = o.getDouble("vol"); pre = o.getJSONArray("pre"); post = o.getJSONArray("post"); }
         boolean free(java.util.Collection<String> got) { return by == null || got.contains(by); }
         /** Os blocos, com os botões assim; os botões ficam entre a válvula e o alto-falante. */
         JSONObject build(int[] set) {

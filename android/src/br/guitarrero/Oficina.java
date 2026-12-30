@@ -185,14 +185,16 @@ final class Oficina {
     /** Quantos sobram na coleção para colar: cada um só está num lugar por vez. */
     int loose(Table t, Collection<String> got, String beast) { return (has(t, got, "a." + beast) ? Math.max(1, many("a." + beast)) : 0) - stuck(beast); }
     /** Como a peça fica. style e beast: os da casa; o bicho dela aparece enquanto nada foi colado. null: tudo como veio. */
-    Coat dressed(Table t, Collection<String> got, String key, String style, String beast) {
+    Coat dressed(Table t, Collection<String> got, String key, String style, String beast) { return dressed(t, got, key, style, beast, 100); }
+    /** size: o tamanho do bicho da casa. */
+    Coat dressed(Table t, Collection<String> got, String key, String style, String beast, int size) {
         Coat c = cola.get(key), out = new Coat();
         if (c == null) return null;
         if (has(t, got, "e." + c.style)) out.style = c.style;
         for (Sticker a : c.list) if (has(t, got, "a." + a.beast)) out.list.add(a);
         if (out.style.isEmpty() && out.list.isEmpty()) return null;
         if (out.style.isEmpty()) out.style = style;
-        if (out.list.isEmpty()) out.list.add(new Sticker(beast, 0, 0, 100, 0));
+        if (out.list.isEmpty()) out.list.add(new Sticker(beast, 0, 0, size, 0));
         return out;
     }
     private Coat slot(String key) { Coat c = cola.get(key); if (c == null) cola.put(key, c = new Coat()); return c; }

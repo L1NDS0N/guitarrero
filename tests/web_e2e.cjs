@@ -662,9 +662,9 @@ const cases = {
       const g = guitarrero, done = new Set(), up = [0, 0, 0, 0], real = g.play.star.bind(g.play), trick = g.play.trick.bind(g.play);
       window.stars = 0; window.filled = []; g.play.star = () => { stars++; return real(); };
       g.play.trick = n => { const was = g.play.sp; trick(n); filled.push(g.play.sp - was); };
-      setInterval(() => {
+      setInterval(() => {                                  // solta por um quadro inteiro: numa máquina cheia o jogo não veria 20 ms, e a nota repetida na mesma pista ficaria sem aperto
         const now = g.now(), m = g.moves, w = m.next, t = w ? now - w.n.ms : -1;
-        for (const n of g.play.notes) if (!done.has(n) && n.ms <= now) { done.add(n); for (let l = 0; l < 4; l++) if (n.mask >> l & 1) { const b = pad.buttons[[6, 4, 5, 7][l]], end = up[l] = n.ms + n.sus + 60; b.pressed = false; setTimeout(() => { b.pressed = up[l] === end; }, 20); } }
+        for (const n of g.play.notes) if (!done.has(n) && n.ms <= now) { done.add(n); for (let l = 0; l < 4; l++) if (n.mask >> l & 1) { const b = pad.buttons[[6, 4, 5, 7][l]], end = up[l] = n.ms + n.sus + 60; b.pressed = false; requestAnimationFrame(() => requestAnimationFrame(() => { b.pressed = up[l] === end; })); } }
         up.forEach((end, l) => { if (end && now >= end + 20) { up[l] = 0; pad.buttons[[6, 4, 5, 7][l]].pressed = false; } });
         const go = w && m.i < 2 && t > 120 && t < 600 ? w.dir : 0;      // a terceira passa sem ninguém mexer no manche
         pad.axes = go ? m.i ? [0, 0, go * 0.7, -0.7] : [go * 0.7, -0.7, 0, 0] : [0, 0, 0, 0];      // na diagonal, para cima também
@@ -2813,6 +2813,43 @@ const cases = {
     assert.strictEqual(await kept(), 'brasa:1 wah:0 grota:1');
     return [p, `soa só com a nota longa na mão (${got.held.toFixed(3)} de diferença; fora dela, ${got.after.toFixed(5)}); sem AudioWorklet toca como sempre; tela em cinco tamanhos`];
   },
+  async 'adesivos'() {                                       // #206: cola com o dedo, gira com dois, descola e volta; o pedal pintado aparece na pedaleira e continua lá depois de recarregar
+    const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true }), kept = () => p.evaluate(() => JSON.parse(localStorage.oficina ?? '{}').cola ?? {});
+    const enter = async () => { await p.waitForFunction(() => window.guitarrero?.rack?.decor); await p.tap('#itens .abrir-opcoes'); await p.tap('#assunto-som'); await p.tap('#abrir-pedaleira'); await p.waitForSelector('#pedaleira[open]'); };
+    await enter(); assert(!p.urls.some(u => u.includes('oficina/')), 'quem não enfeita não baixa nada da Oficina');
+    await p.evaluate(() => { guitarrero.botoes.join(['a.lacrau', 'a.zebu', 'a.aranha', 'e.vhs', 's.tatu']); const o = guitarrero.botoes.state; o.tem.find(t => t[0] === 'a.zebu')[1] = 2; });
+    await p.tap('#ped-enfeitar'); await p.waitForSelector('#enfeite[open]'); await shot(p, 'adesivos-fabrica');
+    await p.evaluate(() => document.querySelector('[data-cola="a.tatu"]').click()); assert.deepStrictEqual(await kept(), {}, 'o selo não vale de adesivo'); assert.match(await p.textContent('#enfeite .dito'), /^Tatu.*: vem .*num sorteio\.$/);
+    await p.tap('[data-cola="a.boi"]'); await p.tap('[data-cola="a.boi"]'); assert.match(await p.textContent('#enfeite .dito'), /já está colado em Roda/);
+    await p.tap('[data-cola="a.zebu"]'); await p.tap('[data-cola="a.zebu"]'); let c = (await kept())['p.roda']; assert.deepStrictEqual(c[1].map(a => a[0]), ['boi', 'zebu', 'zebu']);
+    await p.tap('[data-cola="a.lacrau"]'); assert.match(await p.textContent('#enfeite .dito'), /Já são 3/); await p.tap('#enf-tirar'); await p.tap('[data-cola="a.lacrau"]');
+    // o dedo: arrasta o de cima; dois dedos esticam e giram; o canto também
+    const box = await p.locator('.palco-of').boundingBox(), cdp = await p.context().newCDPSession(p), u = box.width / 252, touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x: box.x + x * u, y: box.y + y * u, id })) });
+    const spot = async () => (await kept())['p.roda'][1].at(-1); c = await spot(); const at = a => [126 + a[1] * 0.864, 239 - a[2] * 0.864];
+    let [x, y] = at(c); await touch('touchStart', [[x, y]]); for (let i = 1; i <= 8; i++) await touch('touchMove', [[x + i * 5, y - i * 10]]); await touch('touchEnd', []);
+    let d = await spot(); assert(Math.abs(d[1] - c[1] - 46) < 5 && Math.abs(d[2] - c[2] - 93) < 5 && d[3] === c[3], `arrastar: ${c} -> ${d}`);
+    [x, y] = at(d); await touch('touchStart', [[x - 20, y]]); await touch('touchStart', [[x - 20, y], [x + 20, y]]); for (let i = 1; i <= 6; i++) await touch('touchMove', [[x - 20, y - i * 5], [x + 20, y + i * 5]]); await touch('touchEnd', []);
+    let e = await spot(); assert(e[4] > 45 && e[4] < 65 && e[3] > d[3] * 1.6 && Math.abs(e[1] - d[1]) < 8, `dois dedos: ${d} -> ${e}`);
+    await p.tap('#enf-esq'); await p.tap('#enf-menor'); d = await spot(); assert(d[4] === e[4] - 10 && d[3] === e[3] - 6, 'botões');
+    await p.locator('.palco-of').focus(); await p.keyboard.press('ArrowLeft'); assert.strictEqual((await spot())[1], d[1] - 6);
+    await p.tap('[data-enf="e."]'); await p.tap('[data-cola="e.vhs"]'); assert.strictEqual((await kept())['p.roda'][0], 'vhs');
+    const still = () => p.waitForFunction(() => { const c = document.querySelector('.palco-of'), k = c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((s, v, i) => (s * 31 + v) | 0, 0), same = k === window.last; window.last = k; return same; }, null, { polling: 700, timeout: 30000 });
+    for (const [w, h] of [[640, 360], [800, 360], [390, 844], [360, 640], [1024, 768]]) for (const tab of ['a.', 'e.']) {
+      await p.setViewportSize({ width: w, height: h }); await p.tap(`[data-enf="${tab}"]`); await p.waitForTimeout(80); if (w === 800 || h === 844) { await still(); await p.waitForTimeout(1500); }
+      const bad = await p.evaluate(() => { const box = document.querySelector('#enfeite'), out = [], b = box.getBoundingClientRect(), s = document.querySelector('.palco-of').getBoundingClientRect(), q = document.querySelector('.palco').getBoundingClientRect(); if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1) out.push('folha rola'); if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1) out.push('folha fora da tela'); if (s.width < 90 || s.left < q.left || s.right > q.right || s.top < q.top || s.bottom > q.bottom) out.push(`palco ${s.width}x${s.height}`); for (const e of box.querySelectorAll('button')) { const r = e.getBoundingClientRect(); if (r.left < b.left || r.right > b.right || r.width < 34 || r.height < 34) out.push(`${e.textContent}: ${r.width}x${r.height}`); } for (const e of box.querySelectorAll('.lado button')) { const r = e.getBoundingClientRect(); if (r.bottom > b.bottom || e.scrollWidth > e.clientWidth + 1) out.push(`${e.textContent} cortado`); } if (document.querySelector('.estante-of').clientHeight < 90) out.push(`estante ${document.querySelector('.estante-of').clientHeight}`); return out; });
+      assert.deepStrictEqual(bad, [], `${w}x${h} ${tab}`); await shot(p, `adesivos-${tab[0]}-${w}`);
+    }
+    await p.setViewportSize({ width: 800, height: 360 }); await p.tap('#fechar-enfeite'); await p.waitForSelector('.fila-pedais .pintada canvas'); await p.waitForTimeout(300); await shot(p, 'adesivos-pedaleira');
+    // o amplificador, e de volta ao de fábrica: os adesivos voltam
+    await p.tap('[data-ped=amp]'); await p.tap('#amp-enfeitar'); await p.waitForSelector('#enfeite[open]'); assert.match(await p.textContent('#enfeite-titulo'), /Enfeitar: /); await p.tap('[data-cola="a.zebu"]'); await p.tap('[data-enf="e."]'); await p.tap('[data-cola="e.vhs"]'); await still(); await shot(p, 'adesivos-amp');
+    await p.tap('#fechar-enfeite'); await p.waitForSelector('.ficha .pintada canvas'); await p.waitForTimeout(300); await shot(p, 'adesivos-amp-pedaleira'); await p.tap('#amp-enfeitar'); await p.tap('#enf-casa'); assert.deepStrictEqual(Object.keys(await kept()), ['p.roda']); await p.tap('#fechar-enfeite'); await p.waitForFunction(() => !document.querySelector('.ficha .pintada'));
+    // recarregar; e sem internet, o de fábrica, com o aviso
+    await p.reload(); await enter(); await p.waitForSelector('.fila-pedais .pintada canvas');
+    await p.route('**/assets/oficina/*.webp', r => r.abort()); await p.reload(); await enter(); await p.waitForTimeout(500); assert.strictEqual(await p.locator('.fila-pedais .pintada').count(), 0);
+    await p.tap('#ped-enfeitar'); await p.waitForFunction(() => /Sem internet/.test(document.querySelector('#enfeite .dito').textContent), null, { timeout: 15000 }); await p.unroute('**/assets/oficina/*.webp'); p.errors.length = 0;
+    await p.tap('#fechar-enfeite'); await p.waitForSelector('.fila-pedais .pintada canvas');
+    return [p, 'cola, arrasta, gira com dois dedos, descola e volta; pedal e amplificador pintados na pedaleira; cinco tamanhos; sem internet, o de fábrica'];
+  },
   async 'meus botões'() {                                    // #210: a peça cai no fim da partida, monta-se o botão, a esteira muda e tudo continua lá depois de recarregar
     const dressed = async n => { for (let i = 0; i < 300; i++) { const k = await p.evaluate(async () => (await import('/js/art.js')).skins.size); if (k === n) return; await p.waitForTimeout(100); } throw new Error(`botões pintados: não chegou a ${n}`); };
     const kept = () => p.evaluate(() => JSON.parse(localStorage.oficina)), skins = () => p.evaluate(async () => [...(await import('/js/art.js')).skins.keys()].sort().join(' '));
@@ -2845,7 +2882,7 @@ const cases = {
     await p.setViewportSize({ width: 800, height: 360 }); await p.evaluate(() => { const o = JSON.parse(localStorage.oficina); o.tem = o.tem.filter(t => t[0] !== 'e.couro'); o.tem.push(['e.couro', 5]); localStorage.oficina = JSON.stringify(o); });
     await p.goto(p.url().replace('?', '?auto')); await p.waitForFunction(() => window.guitarrero?.botoes); await dressed(25);
     await p.tap('.abrir-opcoes'); await p.tap('#assunto-controle'); await p.tap('#abrir-botoes'); await p.tap('[data-of=sorteio]'); const many = (await kept()).tem.reduce((s, t) => s + t[1], 0);
-    await p.tap('[data-junta="0"]'); assert.strictEqual((await kept()).tem.reduce((s, t) => s + t[1], 0), many - 3); assert.match(await p.textContent('#botoes .dito'), /^(Estilo|Selo) novo: .*Incomum/);
+    await p.tap('[data-junta="0"]'); assert.strictEqual((await kept()).tem.reduce((s, t) => s + t[1], 0), many - 3); assert.match(await p.textContent('#botoes .dito'), /^(Estilo|Selo|Adesivo) novo: .*Incomum/);
     await p.tap('#fechar-botoes'); await p.waitForSelector('#opcoes[open]'); await p.tap('#fechar-opcoes');
     // na esteira, também no Fogo Assombrado, com a onda de cada estilo
     await begin(p, 'Coco do Lobisomem', 'Expert', 5); await at(p, 9000); await shot(p, 'botoes-esteira');

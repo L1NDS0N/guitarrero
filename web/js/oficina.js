@@ -94,10 +94,10 @@ export function plain(o, lane) { for (let i = 0; i < LANES; i++) if (lane < 0 ||
 export const stuck = (o, beast) => Object.values(o.cola).reduce((s, [, l]) => s + l.filter(a => a[0] === beast).length, 0);
 /** Quantos sobram na coleção para colar: cada um só está num lugar por vez. */
 export const loose = (o, T, got, beast) => (has(o, T, got, `a.${beast}`) ? Math.max(1, o.tem.find(x => x[0] === `a.${beast}`)?.[1] ?? 0) : 0) - stuck(o, beast);
-/** Como a peça fica: { style, list }. look: [estilo, bicho] da casa, que aparece enquanto nada foi colado. null: tudo como veio. */
+/** Como a peça fica: { style, list }. look: [estilo, bicho, tamanho] da casa, que aparece enquanto nada foi colado. null: tudo como veio. */
 export function dressed(o, T, got, key, look) {
   const c = o.cola[key], style = c?.[0] && has(o, T, got, `e.${c[0]}`) ? c[0] : '', list = (c?.[1] ?? []).filter(a => has(o, T, got, `a.${a[0]}`));
-  return style || list.length ? { style: style || look[0], list: list.length ? list : [[look[1], 0, 0, 100, 0]] } : null;
+  return style || list.length ? { style: style || look[0], list: list.length ? list : [[look[1], 0, 0, look[2] ?? 100, 0]] } : null;
 }
 function slot(o, key) { return o.cola[key] ??= ['', []]; }
 function tidy(o, key) { const c = o.cola[key]; if (c && !c[0] && !c[1].length) delete o.cola[key]; }

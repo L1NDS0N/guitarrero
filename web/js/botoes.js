@@ -26,8 +26,8 @@ function hire() {
     w.onerror = () => { for (const [, fail] of wait.values()) fail(new Error('o pintor parou')); wait.clear(); page(); };
   });
 }
-const ask = async job => { if (!crew) hire(); return (await crew)(job); };
-const canvas = ({ w, h, px }) => { const c = el('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0); return c; };
+export const ask = async job => { if (!crew) hire(); return (await crew)(job); };
+export const canvas = ({ w, h, px }) => { const c = el('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0); return c; };
 let rims = null;
 const rim = () => { rims ??= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { rims = null; no(new Error('aros')); }; i.src = 'assets/oficina/aros.webp'; }); return rims; };
 
@@ -40,6 +40,10 @@ export class Botoes {
     try { o = JSON.parse(localStorage.oficina || 'null'); } catch { /* estragado: começa de novo */ }
     this.#o = of.read(o, crypto.getRandomValues(new Int32Array(1))[0]);
   }
+  /** Para enfeitar pedais e amplificadores (enfeite.js): a mesa das peças, o que a pessoa tem e guardar. */
+  get table() { return this.#T; }
+  get state() { return this.#o; }
+  keep() { this.#save(); }
   #save() { try { localStorage.oficina = JSON.stringify(this.#o); } catch { /* navegação privada */ } this.#home.changed?.(); }
   /** As peças, para a conta. */
   get pieces() { return this.#o.tem.map(x => x[0]); }
@@ -51,7 +55,7 @@ export class Botoes {
     if (n) this.#save();
     return won.sort((a, b) => b.isNew - a.isNew || of.piece(T, b.id).rar - of.piece(T, a.id).rar).map(w => this.#line(w));
   }
-  #line({ id, isNew }) { const p = of.piece(this.#T, id), kind = id[0] === 'e' ? 'Estilo' : 'Selo'; return [`${isNew ? `${kind} novo` : `${kind} repetido`}: ${p.name}`, isNew ? `${this.#T.raridades[p.rar]}. Está em Opções, Controle, Meus botões` : `${this.#T.raridades[p.rar]}. ${this.#T.junta} repetidas viram uma mais rara`]; }
+  #line({ id, isNew }) { const p = of.piece(this.#T, id), kind = { e: 'Estilo', s: 'Selo', a: 'Adesivo' }[id[0]]; return [`${isNew ? `${kind} novo` : `${kind} repetido`}: ${p.name}`, isNew ? `${this.#T.raridades[p.rar]}. Está em Opções, ${id[0] === 'a' ? 'Som, Pedaleira, Enfeitar' : 'Controle, Meus botões'}` : `${this.#T.raridades[p.rar]}. ${this.#T.junta} repetidas viram uma mais rara`]; }
 
   /* ------------------------------------------------ a esteira */
 
@@ -114,8 +118,9 @@ export class Botoes {
     };
     requestAnimationFrame(step);
   }
-  #chip(p) {                                                 // a amostra: o estilo no bicho deste botão, ou o bicho em xilogravura
-    const seal = this.#use(this.#lane)?.[0] ?? this.#T.casa.find(c => c[0] === 's').slice(2), style = p.id[0] === 'e', key = style ? `${p.id}/${seal}` : p.id, c = el('canvas');
+  /** seal: o bicho que mostra o estilo. */
+  chip(p, seal = this.#use(this.#lane)?.[0] ?? this.#T.casa.find(c => c[0] === 's').slice(2)) {                                                 // a amostra: o estilo no bicho deste botão, ou o bicho em xilogravura
+    const style = p.id[0] === 'e', key = style ? `${p.id}/${seal}` : p.id, c = el('canvas');
     c.width = c.height = CHIP; c.setAttribute('aria-hidden', 'true');
     if (!this.#chips.has(key)) this.#chips.set(key, ask({ beast: this.#T.bichos.find(b => b.id === (style ? seal : p.id.slice(2))), style: style ? this.#T.estilos.findIndex(e => `e.${e.id}` === p.id) : 0, side: CHIP, ...style ? {} : { tint: SAMPLE } }).then(o => canvas(o[0])));
     this.#chips.get(key).then(i => c.getContext('2d').drawImage(i, 0, 0), () => this.#chips.delete(key));
@@ -127,7 +132,7 @@ export class Botoes {
       const have = mine(p), many = o.tem.find(t => t[0] === p.id)?.[1] ?? 0, key = p.id.slice(2), on = now?.[kind === 'e.' ? 1 : 0] === key, by = Object.keys(T.certas).find(c => T.certas[c] === p.id);
       const from = by ? `com a conquista ${this.#home.names(by)}, ou num sorteio` : 'num sorteio';
       const b = button('', () => { if (!have) { this.#said = `${p.name}: vem ${from}.`; return this.#draw(`[data-peca="${p.id}"]`); } of.put(o, T, got, this.#lane, kind === 'e.' ? { style: key, all: this.#row } : { seal: key }); this.#said = ''; this.#did(`[data-peca="${p.id}"]`); });
-      b.append(this.#chip(p), el('span', '', p.name), el('small', `rar${p.rar}`, T.raridades[p.rar], ...many > 1 ? [` ×${many}`] : []));
+      b.append(this.chip(p), el('span', '', p.name), el('small', `rar${p.rar}`, T.raridades[p.rar], ...many > 1 ? [` ×${many}`] : []));
       b.dataset.peca = p.id; b.setAttribute('aria-disabled', !have); b.setAttribute('aria-pressed', on);
       if (!have) b.title = `Vem ${from}`;
       return el('li', have ? '' : 'falta', b);

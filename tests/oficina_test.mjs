@@ -2,6 +2,7 @@
 //   node tests/oficina_test.mjs [roteiro.json]
 import assert from 'node:assert';
 import fs from 'node:fs';
+import * as cola from '../web/js/cola.js';
 import * as of from '../web/js/oficina.js';
 import { clean } from '../web/js/pack.js';
 import { createHash } from 'node:crypto';
@@ -59,6 +60,15 @@ for (let k = 0; k < 400; k++) {
   assert.deepStrictEqual(of.read(copy(q)), q);
   steps.at(-1).state = JSON.stringify(q);
 }
+// os dedos no adesivo: um arrasta, dois giram e esticam, o canto estica; Cola.java tem de dar o mesmo
+const hands = [];
+for (let k = 0; k < 300; k++) {
+  const kind = rnd(2) ? 'p' : 'c', [W, H] = kind === 'p' ? [252, 432] : [420, 420], n = 1 + rnd(3), l = Array.from({ length: n }, () => [T.bichos[rnd(20)].id, ...of.within([rnd(320) - 160, rnd(400) - 200, 30 + rnd(150), rnd(360) - 180])]), b = l.map(a => T.bichos.find(t => t.id === a[0])), i = rnd(n), pt = () => [rnd(W * 8) / 8, rnd(H * 8) / 8], from = rnd(2) ? [pt()] : [pt(), pt()], to = from.map(pt), pull = !rnd(3), now = rnd(n + 1) - 1, at = pt();
+  hands.push({ kind, l, i, now, at, from, to, pull, fit: cola.fit(kind, b[i]), hit: cola.hit(kind, b, l, now, ...at), drag: of.within(cola.drag(kind, cola.grab(kind, l[i], from, pull), to)), corner: cola.corners(kind, b[i], l[i]).flat().map(v => v.toFixed(3)) });
+}
+{ const a = ['boi', 10, -20, 80, 30], m = cola.corners('p', T.bichos.find(b => b.id === 'boi'), a), c = [(m[0][0] + m[2][0]) / 2, (m[0][1] + m[2][1]) / 2], q = [c[0] + 40, c[1]], r = [c[0], c[1] + 80];
+  assert.deepStrictEqual(cola.drag('p', cola.grab('p', a, [c]), [c]), a.slice(1), 'parado não muda'); assert.deepStrictEqual(cola.drag('p', cola.grab('p', a, [q], true), [r]), [10, -20, 160, 120], 'o canto: o dobro, e um quarto de volta');
+  for (const b of T.bichos) for (const k of ['p', 'c']) assert(cola.fit(k, b) >= 40, `${b.id} em ${k}: ${cola.fit(k, b)}`); }
 // o motor: cada estilo e cada onda, num bicho inventado; Pintor.java tem de dar os mesmos pontos
 const sum = createHash('sha256'); for (const f of ['tinta', 'estilos']) sum.update(file(`shared/oficina/${f}.c`));
 assert.strictEqual(file('web/assets/oficina/tinta.sum').trim(), sum.digest('hex'), 'motor velho: rode tools/build_oficina.sh');
@@ -75,5 +85,6 @@ for (const name of ['simples', 'tinta']) {
 let off = 0; bodies[0].forEach((l, i) => l.forEach((a, k) => { let s = 0; for (let z = 0; z < a.length; z++) s += Math.abs(a[z] - bodies[1][i][k][z]); off = Math.max(off, s / a.length); }));
 assert(off < 1.5, `os dois motores discordam: ${off}`);
 const paints = bodies[0].map(l => l.map(a => createHash('sha256').update(a).digest('hex')));
-if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ seed: -123456789, steps, w, h, wide, px: Buffer.from(px.filter((_, i) => i % 4 === 0)).toString('base64'), paints }));
+const wholes = []; { const p = await open('simples'), z = { id: 'x', w, h }; for (const [k, i] of [['p', 1], ['c', 1], ['c', 19], ['p', 7], ['c', 0]]) { const o = p.piece(k, i, [[z, beast, 0, 10, 90, 0], [z, beast, 60, -70, 45, 30]], 0.7); wholes.push([k, i, o.w, o.h, createHash('sha256').update(o.px).digest('hex')]); } }
+if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ seed: -123456789, steps, hands, w, h, wide, px: Buffer.from(px.filter((_, i) => i % 4 === 0)).toString('base64'), paints, wholes }));
 console.log(`  ok   oficina: chances ${tally.map(n => (n / N * 100).toFixed(1)).join(', ')}; nunca mais de ${T.garantia - 1} sem rara; 20 das ${ids.length} peças em ${Math.round(mean)} sorteios; 20 estilos pintados, motores a ${off.toFixed(2)} ponto`);

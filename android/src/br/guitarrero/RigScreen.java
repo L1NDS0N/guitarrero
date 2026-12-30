@@ -68,7 +68,8 @@ final class RigScreen {
     private float lines(String t, float x, float y, float w, float size, int max) { List<String> l = Intro.lines(a, t, size, w); for (int i = 0; i < Math.min(max, l.size()); i++, y += size * 1.25f) a.text(l.get(i), x, y, size, Art.INK, -1, false, false); return y; }
     /** O tamanho em que o nome cabe inteiro. */
     private float size(String t, float most, float w) { return Math.min(most, most * w / a.width(t, most)); }
-    private void draw(Pedal.Item p, float x, float y, float w, int alpha) { a.pedal(table.all.indexOf(p), x, y, w, alpha); }
+    private void draw(Pedal.Item p, float x, float y, float w, int alpha) { if (!g.decor.draw("p." + p.id, x, y, w, alpha)) a.pedal(table.all.indexOf(p), x, y, w, alpha); }
+    private void cab(int i, float x, float y, float w, int alpha, int[] set, boolean lit) { if (g.decor.draw("c." + table.amps.get(i).id, x, y, w, alpha)) a.dials(x, y, w, alpha, set, lit); else a.amp(i, x, y, w, alpha, set, lit); }
 
     void draw(float vw, double t) {
         boolean up = g.upright();
@@ -119,9 +120,10 @@ final class RigScreen {
         final boolean any = !l.isEmpty();
         final int i = pick;
         y += bh + 8;
-        float gap = 6, e = 42, m = (w - e * 2 - gap * 3) / 2;
+        float gap = 4, e = 34, m = (w - e * 2 - gap * 4) / 3;
         g.button("<", x, y, e, 36, false, true, () -> { if (any && i > 0) { pick = i - 1; save(Pedal.move(l, i, -1)); } });
         g.button(any && l.get(i)[1].equals("1") ? "Desligar" : "Ligar", x + e + gap, y, m, 36, false, false, () -> { if (any) save(Pedal.flip(l, i)); });
+        g.button("Enfeitar", x + e + gap * 3 + m * 2, y, m, 36, false, false, () -> { if (any) { listen(false); g.decor.open("p." + l.get(i)[0]); } });
         g.button("Tirar", x + e + gap * 2 + m, y, m, 36, false, false, () -> { if (any) save(Pedal.put(table, g.person.prize.got, l, l.get(i)[0])); });
         g.button(">", x + w - e, y, e, 36, false, true, () -> { if (any && i < l.size() - 1) { pick = i + 1; save(Pedal.move(l, i, 1)); } });
         y += 44;
@@ -176,20 +178,21 @@ final class RigScreen {
             final int k = i;
             float bx = x + i * step;
             if (i == box) { a.rect(bx + 1, y + 1, step - 2, th + 4, 0xfff4c04e); a.rect(bx + 3, y + 3, step - 6, th, 0xff5d3a20); }
-            a.amp(i, bx + (step - th) / 2, y + 3, th, p.free(g.person.prize.got) ? 255 : 90, mine.knobs(p.id), mine.on.equals(p.id));
+            cab(i, bx + (step - th) / 2, y + 3, th, p.free(g.person.prize.got) ? 255 : 90, mine.knobs(p.id), mine.on.equals(p.id));
             g.zone(bx, y, step, th + 6, () -> { box = k; if (only) solo = p.name; play(); });
         }
         y += th + 12;
         final Pedal.Amp p = table.amps.get(box);
         final boolean open = p.free(g.person.prize.got), lit = mine.on.equals(p.id);
         float left = h - th - 12, big = Math.min(w * 0.36f, open ? left - 60 : left), tx = x + big + 10, tw = w - big - 10, bh = 36;
-        a.amp(box, x, y, big, open ? 255 : 110, mine.knobs(p.id), lit);
+        cab(box, x, y, big, open ? 255 : 110, mine.knobs(p.id), lit);
         a.text(p.name, tx, y + 10, size(p.name, 17, tw), open ? Art.RED : GOOD, -1, false, false);
         a.text(p.kind, tx, y + 26, 12, GOOD, -1, false, false);
         lines(open ? p.text : "Vem com: " + g.person.table.mark(p.by).name, tx, y + 40, tw, 11.5f, 2);
-        float by = y + big - bh, half = open ? (tw - 6) / 2 : tw;
+        float by = y + big - bh, half = open ? (tw - 12) / 3 : tw;
         if (open) g.button(lit ? "Não usar" : "Usar", tx, by, half, bh, !lit, false, () -> { alone(null); mine.on = lit ? "" : p.id; keep(mine); });
-        g.button("Ouvir", x + w - half, by, half, bh, only && on, false, this::hearBox);
+        if (open) g.button("Enfeitar", x + w - half, by, half, bh, false, false, () -> { listen(false); g.decor.open("c." + p.id); });
+        g.button("Ouvir", open ? tx + half + 6 : tx, by, half, bh, only && on, false, this::hearBox);
         if (!open) return;
         y += big + 8;
         final int[] set = mine.knobs(p.id);
@@ -198,8 +201,8 @@ final class RigScreen {
         for (int i = 0; i < 3; i++) {
             final int k = i;
             float bx = x + i * (each + 8);
-            a.text(names[i], bx + each / 2, y + 5, 13, Art.INK, 0, false, false);
-            a.text("" + set[i], bx + each / 2, y + 31, 18, Art.RED, 0, false, false);
+            a.text(names[i], bx + each / 2 - 5, y + 5, 13, Art.INK, 0, false, false);
+            a.text("" + set[i], bx + each / 2 + a.width(names[i], 13) / 2 + 6, y + 4, 16, Art.RED, 0, false, false);
             for (int d = -1; d <= 1; d += 2) {
                 final int to = set[i] + d;
                 g.button(d < 0 ? "-" : "+", d < 0 ? bx : bx + each - 40, y + 14, 40, 36, false, true, () -> { mine.twist(p.id, k, to); if (on && !lit) { alone(p.name); only = true; } keep(mine); });

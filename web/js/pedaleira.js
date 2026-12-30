@@ -8,8 +8,10 @@ const COLS = 6, SWING = 3.2;                                 // por linha da fol
 
 export class Pedaleira {
   #T; #opt; #home; #box; #part = 'guitarra'; #pick = 0; #amp = 0; #tab = 'pedais'; #on = false; #dry = false; #solo = null; #finger = null; #turn = 0;
-  /** home: store(), got() conquistas, names(id) nome da conquista, snd (sound.js), lifted() há alguma música com o som separado, parts os nomes dos instrumentos. */
+  /** home: store(), got() conquistas, names(id) nome da conquista, snd (sound.js), decor quem enfeita (enfeite.js), lifted() há alguma música com o som separado, parts os nomes dos instrumentos. */
   constructor(T, opt, home) { this.#T = T; this.#opt = opt; this.#home = home; this.use(); }
+  set decor(d) { this.#home.decor = d; }
+  get decor() { return this.#home.decor; }
   get table() { return this.#T; }
   /** O amplificador que se ouve na prévia; '': nenhum. */
   get demoAmp() { return this.#on ? this.#box_().id : null; }
@@ -62,11 +64,11 @@ export class Pedaleira {
 
   /* ------------------------------------------------ desenho */
 
-  #face(p, cls = '') { const i = this.#T.pedais.indexOf(p), e = el('i', `pedal ${cls}`); e.style.setProperty('--em', `${i % COLS / (COLS - 1) * 100}% ${Math.floor(i / COLS) / Math.max(1, Math.ceil(this.#T.pedais.length / COLS) - 1) * 100}%`); e.style.setProperty('--folha', `${COLS * 100}% ${Math.ceil(this.#T.pedais.length / COLS) * 100}%`); e.setAttribute('aria-hidden', 'true'); return e; }
+  #face(p, cls = '') { const i = this.#T.pedais.indexOf(p), e = el('i', `pedal ${cls}`); e.style.setProperty('--em', `${i % COLS / (COLS - 1) * 100}% ${Math.floor(i / COLS) / Math.max(1, Math.ceil(this.#T.pedais.length / COLS) - 1) * 100}%`); e.style.setProperty('--folha', `${COLS * 100}% ${Math.ceil(this.#T.pedais.length / COLS) * 100}%`); e.setAttribute('aria-hidden', 'true'); return this.#home.decor?.dress(e, `p.${p.id}`) ?? e; }
   #cab(a, set, lit) {                                      // o risco de cada botão e a luz ficam nos lugares marcados em tools/pedais_art.py
     const e = el('i', `caixa-som${lit ? ' acesa' : ''}`, ...set.map((v, k) => { const r = el('i'); r.style.left = `${26 + k * 18}%`; r.style.transform = `rotate(${(v - 5) * 27}deg)`; return r; }));
     e.style.setProperty('--em', `${this.#T.amps.indexOf(a) / (this.#T.amps.length - 1) * 100}% 0`); e.style.setProperty('--folha', `${this.#T.amps.length * 100}% 100%`); e.setAttribute('aria-hidden', 'true');
-    return e;
+    return this.#home.decor?.dress(e, `c.${a.id}`) ?? e;
   }
   #room(got) {                                             // a aba do amplificador
     const T = this.#T, mine = this.#amps(), a = T.amps[this.#amp], open = x => x.by === null || got.includes(x.by), set = knobs(mine, a.id), on = mine.on === a.id;
@@ -78,13 +80,14 @@ export class Pedaleira {
     }));
     const plug = button(on ? 'Não usar' : 'Usar', () => { this.#solo = null; this.#keep({ ...mine, on: on ? '' : a.id }); this.#draw('#amp-ligar'); }, on ? '' : 'principal'), hear = button('Ouvir', () => this.#alone({ name: a.name, amp: a.id }, '#amp-ouvir'));
     plug.id = 'amp-ligar'; hear.id = 'amp-ouvir'; hear.setAttribute('aria-label', `Ouvir ${a.name}`);
+    const paint = button('Enfeitar', () => this.#home.decor.open(`c.${a.id}`, set, () => this.#draw('#amp-enfeitar'))); paint.id = 'amp-enfeitar';
     const turn = (k, v) => { if (this.#on && !on) this.#solo = { name: a.name, amp: a.id }; this.#keep(twist(mine, a.id, k, v)); this.#draw(`[data-botao="${k}"] button:${v > set[k] ? 'last' : 'first'}-of-type`); };
     const dials = el('div', 'giros', ...['Grave', 'Médio', 'Agudo'].map((name, k) => {
       const less = button('−', () => turn(k, set[k] - 1)), more = button('+', () => turn(k, set[k] + 1)), d = el('div', '', el('span', '', `${name} `, el('output', '', `${set[k]}`)), el('div', '', less, more));
       less.setAttribute('aria-label', `Menos ${name.toLowerCase()}`); more.setAttribute('aria-label', `Mais ${name.toLowerCase()}`); less.disabled = set[k] === 0; more.disabled = set[k] === TOP; d.dataset.botao = k;
       return d;
     }));
-    return el('div', 'amplificador', row, el('div', 'ficha', this.#cab(a, set, on), el('div', '', el('b', '', a.name), el('small', '', a.kind), el('small', '', open(a) ? a.text : `Vem com a conquista ${this.#home.names(a.by)}`), el('div', 'opcoes', ...open(a) ? [plug] : [], hear))), ...open(a) ? [dials] : []);
+    return el('div', 'amplificador', row, el('div', 'ficha', this.#cab(a, set, on), el('div', '', el('b', '', a.name), el('small', '', a.kind), el('small', '', open(a) ? a.text : `Vem com a conquista ${this.#home.names(a.by)}`), el('div', 'opcoes', ...open(a) ? [plug] : [], hear, ...open(a) ? [paint] : []))), ...open(a) ? [dials] : []);
   }
   #draw(focus) {
     const T = this.#T, list = this.list, by = id => T.pedais.find(p => p.id === id), again = (l, f) => { this.#solo = null; this.#save(l); this.#play(); this.#draw(f); };
@@ -103,7 +106,8 @@ export class Pedaleira {
     const keys = el('div', 'opcoes'), left = button('◀', shift(-1)), right = button('▶', shift(1)), foot = button(now?.[1] ? 'Desligar' : 'Ligar', () => again(flip(list, i), '#ped-pisar')), out = button('Tirar', () => again(put(T, got, list, now[0]), list.length > 1 ? '[data-vaga]' : '#ped-ouvir'));
     left.setAttribute('aria-label', 'Mais cedo na fila'); right.setAttribute('aria-label', 'Mais tarde na fila'); foot.id = 'ped-pisar';
     left.disabled = !now || i === 0; right.disabled = !now || i === list.length - 1; foot.disabled = out.disabled = !now;
-    keys.append(left, foot, out, right);
+    const paint = button('Enfeitar', () => this.#home.decor.open(`p.${now[0]}`, null, () => this.#draw('#ped-enfeitar'))); paint.id = 'ped-enfeitar'; paint.disabled = !now;
+    keys.append(left, foot, out, paint, right);
 
     const hear = button(this.#on ? 'Parar' : 'Ouvir', () => this.#listen(!this.#on).then(() => this.#draw('#ped-ouvir')), 'principal'), plain = button('Sem efeito', () => { this.#dry = !this.#dry; this.#play(); this.#draw('#ped-limpo'); });
     hear.id = 'ped-ouvir'; plain.id = 'ped-limpo'; plain.setAttribute('aria-pressed', this.#dry);

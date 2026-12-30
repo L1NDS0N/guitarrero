@@ -1,5 +1,8 @@
-"""Bichos de verdade, sem caveira: esculpidos no painel alto do pedal (x -1,37..1,37; y -1,1..1,3)."""
-import math, numpy as np
+"""Figuras dos pedais: bichos de verdade, com ruga, verruga e pelo, esculpidos com talha.py no painel alto do pedal (x de -1,37 a 1,37; o que se vê vai de y -1,1 a 1,3).
+Sem caveira (decisão do dono), menos a do boi. Figura nova: uma função que recebe a Talha e uma linha em FIG; ela serve a todos os estilos de estilos.py."""
+import math
+
+import numpy as np
 from PIL import Image, ImageDraw
 import talha as T
 from talha import curve, WOOD, BONE, RED, COAL, GOLD, IRON, MOSS, FIRE, CLAY
@@ -209,6 +212,208 @@ def zebu(t):                                               # boi vivo, de frente
     r=np.random.default_rng(1)
     for i in range(16): x=r.normal(0,.1); t.tube(curve([(x*.8,.98,.035,.44),(x*1.2,.84,.035,.54),(x*1.5+r.normal(0,.02),.6-r.random()*.1,.004,.56)],5),WOOD,.006)
 
-EYES=dict(cascavel=[(.03,.45),(-.31,.45)])
-FIG=dict(cururu=(cururu,0),urubu=(urubu,1),guaiamum=(guaiamum,3),lacrau=(lacrau,5),chibarro=(chibarro,2),cascavel=(cascavel,4),morcego=(morcego,7),zebu=(zebu,1),
-         coruja=(T.mortalha,9),besouro=(T.besouro,10),aranha=(T.rendeira,19),louva=(T.louva,17))
+def mortalha(t):                                             # coruja rasga-mortalha + escamas e círculos
+    size = .19
+    row = np.floor(-T.YY / size * 1.25); best = np.full((T.H, T.W), -1., np.float32); line = np.zeros((T.H, T.W), np.float32)
+    for q in (0, 1, 2):                                      # penas em fileira, uma por cima da outra
+        rw = row - q
+        cx = (np.floor(T.XX / size + (rw % 2) * .5) + .5 - (rw % 2) * .5) * size
+        dy = -T.YY - (rw + .2) * size / 1.25
+        d = np.hypot((T.XX - cx) / (size * .56), np.where(dy > 0, dy / (size * 1.3), 0))
+        h = np.where(d < 1, .1 + .1 * (dy / size).clip(0, 1.4) + .05 * (1 - d * d), -1)
+        up = h > best
+        line = np.where(up, np.maximum((np.abs(d - .72) < .06) * 1., (np.abs(T.XX - cx) < .008) * (d < .7)), line); best = np.maximum(best, h)
+    m, d = t.within(curve([(0, .3), (.5, .5), (.98, .98), (1.32, .8), (1.28, .1), (1.0, -.5), (.52, -.72), (.24, -.96), (0, -1.02), (-.24, -.96), (-.52, -.72), (-1.0, -.5), (-1.28, .1), (-1.32, .8), (-.98, .98), (-.5, .5), (0, .3)]))
+    body = .2 * np.exp(-(T.XX / .36) ** 2)
+    t.add(np.where(m, (best - line * .03 + body) * (d / .05).clip(0, 1) ** .4, -1), COAL, .01)
+    t.c += (T.TINT[GOLD] - t.c) * (line * m)[..., None] * .85
+    t.ball(0, .42, .62, .5, .34, .2, tint=COAL, k=.05)
+    for s in (1, -1):
+        t.tube(curve([(s * .06, .42, .06, .5), (s * .3, .78, .09, .5), (s * .56, 1.02, .02, .4)]), COAL, .03)
+        x, y = s * .28, .42
+        g = np.hypot(T.XX - x, T.YY - y)
+        t.add(np.where(g < .3, .5 + .03 * np.cos(g * 96) - g * .1, -1), COAL, .01); t.c += (T.TINT[GOLD] - t.c) * ((g < .3) * (np.cos(g * 96) > .1))[..., None] * .85
+        t.ball(x, y, .11, .11, .14, .5, tint=RED, k=.01); t.hole(x, y, .045, .045, .1)
+        for u in (-.09, 0, .09): t.tube(curve([(s * .2 + u * .6, -.84, .05, .3), (s * .2 + u, -.96, .045, .34), (s * .2 + u * 1.2, -1.04, .01, .26)]), GOLD, .01)
+    t.tube(curve([(0, .44, .075, .52), (0, .28, .07, .66), (0, .08, .008, .6)]), GOLD, .02)
+
+def rendeira(t):                                             # aranha + renda de bilro
+    n = 16
+    for i in range(n):
+        a = i * math.tau / n; b, m = a + math.tau / n, a + math.pi / n
+        t.tube([(0, 0, .012, .04), (1.5 * math.cos(a), 1.15 * math.sin(a), .014, .04)], BONE, .005)
+        for q in (.5, .72, .94, 1.14):
+            E = lambda ang, k: (q * k * 1.16 * math.cos(ang), q * k * math.sin(ang))
+            t.tube(curve([(*E(a, 1), .016, .04), (*E(m, .88), .016, .04), (*E(b, 1), .016, .04)], 4), BONE, .005)
+        t.ball(.94 * 1.16 * math.cos(a), .94 * math.sin(a), .035, .035, .05, .03, tint=RED if i % 2 else BONE, k=.005)
+    hair = lambda s, side, d: .012 * np.sin(s * 90 + side * 20)
+    for s in (1, -1):
+        for p in ([(.1, .24), (.44, .76), (.62, .98)], [(.14, .16), (.7, .5), (1.12, .74)], [(.14, .04), (.74, .08), (1.18, -.3)], [(.12, -.04), (.6, -.3), (.86, -.96)]):
+            (x0, y0), (x1, y1), (x2, y2) = p
+            t.tube([(s * x0, y0, .06, .2), (s * x1, y1, .06, .44)], COAL, .01, 1, hair); t.tube([(s * x1, y1, .055, .44), (s * x2, y2, .02, .08)], COAL, .01, 1, hair)
+            t.ball(s * x1, y1, .065, .065, .07, .43, tint=RED, k=.01)
+        t.tube(curve([(s * .07, .3, .05, .34), (s * .13, .48, .05, .38), (s * .06, .62, .012, .34)]), COAL, .01)
+    t.ball(0, -.36, .38, .46, .5, .16, tint=COAL, k=.03); t.ball(0, .14, .24, .22, .34, .18, tint=COAL, k=.03)
+    t.ball(0, -.34, .15, .2, .08, .62, tint=RED, k=.004); t.hole(0, -.34, .05, .14, .1)
+    for i in range(5): t.cut(curve([(-.26 + i * .02, -.1 - i * .15), (0, -.02 - i * .16), (.26 - i * .02, -.1 - i * .15)]), .014, .04, GOLD)
+    for x, y, r in ((-.09, .24, .035), (.09, .24, .035), (-.035, .28, .045), (.035, .28, .045), (-.14, .18, .025), (.14, .18, .025)): t.ball(x, y, r, r, .05, .48, tint=FIRE, k=.004)
+
+def louva(t):                                                # louva-a-deus de frente, de mãos postas
+    t.tube(curve([(0, .3, .1, .3), (0, -.2, .13, .3), (0, -.6, .2, .28), (0, -1.1, .22, .26)]), MOSS, .03, 1, lambda s, side, d: .02 * np.sin(s * 26) * (s > .7))
+    for s in (1, -1):
+        t.tube([(s * .08, .04, .06, .34), (s * .52, -.3, .085, .42)], MOSS, .02)
+        t.tube(curve([(s * .52, -.3, .1, .42), (s * .66, .1, .1, .44), (s * .58, .52, .06, .42)]), MOSS, .02)
+        t.tube(curve([(s * .58, .54, .05, .46), (s * .4, .3, .05, .52), (s * .3, -.06, .012, .5)]), MOSS, .01)
+        for i in range(6): y = -.16 + i * .1; t.tube([(s * .58, y, .022, .5), (s * .47, y + .05, .003, .54)], BONE, .004)
+        for y, v in ((-.42, -.72), (-.66, -1.0)): t.tube([(s * .14, y, .04, .3), (s * .7, y + .14, .035, .34)], MOSS, .01); t.tube([(s * .7, y + .14, .03, .34), (s * 1.12, v, .012, .16)], MOSS, .01)
+        t.tube(curve([(s * .06, .86, .018, .36), (s * .3, 1.02, .014, .3), (s * .7, 1.0, .006, .24)]), MOSS, .006)
+    t.plate(curve([(-.44, .78), (-.2, .86), (0, .82), (.2, .86), (.44, .78), (.3, .54), (.08, .28), (-.08, .28), (-.3, .54), (-.44, .78)]), .26, .3, .16, tint=MOSS)
+    for s in (1, -1): t.ball(s * .33, .74, .16, .13, .2, .44, a=s * .5, tint=RED, k=.01); t.hole(s * .31, .73, .025, .04, .08); t.cut([(s * .02, .34), (s * .12, .46)], .016, .06, COAL)
+    t.cut([(0, .78), (0, .5)], .014, .05, COAL)
+
+def tatu(t):                                                 # tatu-bola + espiral
+    pts = []
+    for u in np.linspace(0, 1, 110):
+        a = -.5 + u * math.tau * 2.1
+        q = .14 + .74 * u
+        pts.append((q * 1.12 * math.cos(a) - .06, q * .98 * math.sin(a), .07 + .13 * u, .34 - .2 * u))
+    t.tube(pts, CLAY, .01, 1, lambda s, side, d: -.05 * (np.abs(((s * 5) % 1) - .5) < .07) + .012 * np.cos(side * 12) * (d < .9), (lambda s, side: ((s * 5) % 2 < 1) * .75, COAL))
+    x, y, r, z = pts[-1]
+    t.tube(curve([(x, y, .2, .16), (x + .1, y + .26, .17, .22), (x + .06, y + .5, .1, .24), (x - .08, y + .7, .045, .22)]), WOOD, .04)
+    for q in (.0, .16): t.ball(x + .16 - q * 1.5, y + .2 + q * .2, .07, .15, .16, .26, a=.4, tint=WOOD, k=.01)
+    t.ball(x - .02, y + .42, .035, .035, .05, .33, tint=RED, k=.004)
+    for i in range(3): t.tube([(x + .14, y - .2 - i * .11, .045, .16), (x + .3, y - .28 - i * .12, .008, .1)], BONE, .008)
+
+def arua(t):                                                 # sapo-boi + água parada
+    t.ball(0, .06, .98, .5, .5, .06, tint=MOSS, k=.06)
+    for s in (1, -1):
+        t.ball(s * .48, .4, .32, .27, .42, .28, tint=MOSS, k=.08); t.ball(s * .5, .38, .21, .17, .28, .5, tint=FIRE, k=.01); t.hole(s * .5, .38, .035, .14, .1)
+        t.tube(curve([(s * .16, .34, .06, .58), (s * .4, .57, .08, .7), (s * .66, .55, .07, .64), (s * .8, .36, .04, .5)]), MOSS, .03); t.hole(s * .12, .2, .04, .03, .14)
+    skin = np.random.default_rng(6)
+    for _ in range(90):
+        x, y, r = skin.uniform(-1, 1), skin.uniform(-.2, .7), skin.uniform(.02, .055); q = at(t, x, y)
+        if .2 < q and math.hypot(abs(x) - .5, y - .38) > .25: t.ball(x, y, r, r * .9, r * .8, float(q) - r * .1, tint=MOSS, k=.012)
+    q = np.hypot(T.XX * .62, (T.YY + .16) * 1.5)
+    water = T.YY < -.1 - .05 * np.cos(T.XX * 2.4)
+    t.add(np.where(water, .36 + .05 * np.sin(q * 34) - (-.1 - T.YY).clip(0) * .06, -1), IRON, .02)
+    t.c += (T.TINT[COAL] - t.c) * (water * (np.sin(q * 34) < -.2))[..., None] * .8
+    for s in (1, -1): t.plate([(s * (.62 + .3 * math.cos(a)), -.72 + .13 * math.sin(a)) for a in np.linspace(.5, math.tau - .3, 24)], .06, .4, .03, tint=MOSS); t.cut([(s * .62, -.72), (s * .4, -.72)], .014, .05); t.cut([(s * .62, -.72), (s * .7, -.62)], .014, .05)
+
+def bumba(t):                                                # caveira de boi + renda
+    for s in (1, -1):
+        t.tube(curve([(s * .28, .36, .15, .3), (s * .68, .42, .15, .34), (s * 1.04, .56, .115, .36), (s * 1.14, .84, .06, .36), (s * 1.0, 1.02, .012, .34)]), COAL, .03, 1, lambda u, side, d: .016 * np.sin(u * 46) * (u < .62))
+        t.ball(s * .4, .2, .2, .09, .16, .14, a=-s * .4, tint=BONE)
+    t.ball(0, .3, .45, .4, .44, .12, tint=BONE); t.ball(0, .02, .36, .4, .42, .16, tint=BONE, k=.1)
+    t.tube([(0, .1, .3, .3), (0, -.4, .22, .26), (0, -.78, .24, .24)], BONE, .08); t.ball(0, -.84, .27, .17, .3, .2, tint=BONE, k=.06)
+    for s in (1, -1):
+        t.tube(curve([(s * .1, .24, .05, .54), (s * .28, .3, .06, .54), (s * .44, .2, .05, .42)]), BONE, .04)
+        t.hole(s * .28, .1, .13, .12, .46, s * .4); t.ball(s * .27, .1, .05, .05, .08, .24, tint=RED, k=.01)
+        t.hole(s * .1, -.7, .06, .17, .4, -s * .25); t.cut([(s * .2, -.05), (s * .13, -.45)], .035, .09)
+    for i in range(8):                                       # a flor da renda, riscada na testa
+        a = i * math.tau / 8
+        t.cut([(.02 * math.cos(a), .42 + .02 * math.sin(a)), (.13 * math.cos(a + .28), .42 + .13 * math.sin(a + .28)), (.19 * math.cos(a), .42 + .19 * math.sin(a)), (.13 * math.cos(a - .28), .42 + .13 * math.sin(a - .28)), (.02 * math.cos(a), .42 + .02 * math.sin(a))], .016, .05, RED)
+    for y in (-.1, -.2, -.3, -.4): t.cut([(-.09, y + .04), (0, y - .02), (.09, y + .04)], .018, .05, RED)
+
+def besouro(t):                                              # besouro + couro e corda da zabumba
+    for i in range(20):
+        a, b = i * math.tau / 20, (i + .5) * math.tau / 20
+        t.tube([(1.24 * math.cos(a), 1.0 * math.sin(a), .035, .08), (.86 * math.cos(b), .72 * math.sin(b), .035, .12), (1.24 * math.cos(b * 2 - a), 1.0 * math.sin(b * 2 - a), .035, .08)], RED if i % 2 else BONE, .006)
+    for k, r in ((1, .06), (.68, .05)): t.tube([(1.26 * k * math.cos(a), 1.02 * k * math.sin(a), r, .1) for a in np.linspace(0, math.tau, 60)], WOOD, .01, 1, lambda s, side, d: .01 * np.sin(s * 30 + side * 4))
+    for s in (1, -1):
+        for p in ([(.3, .28), (.7, .5), (.92, .84)], [(.4, -.04), (.88, .04), (1.14, -.16)], [(.36, -.34), (.74, -.56), (.86, -.94)]):
+            for (x0, y0), (x1, y1), r in zip(p, p[1:], (.06, .045)): t.tube([(s * x0, y0, r, .3), (s * x1, y1, r * .7, .26)], COAL, .01)
+            for u in (.3, .5, .7, .9): x, y = p[1][0] + (p[2][0] - p[1][0]) * u, p[1][1] + (p[2][1] - p[1][1]) * u; t.tube([(s * x, y, .016, .28), (s * (x + .08), y - .05, .003, .26)], COAL, .003)
+    t.ball(0, -.3, .5, .64, .46, .16, tint=COAL, k=.02)
+    m = ((T.XX / .47) ** 2 + ((T.YY + .3) / .61) ** 2 < 1) & (T.YY < .12)
+    z = np.abs(((T.YY + np.abs(((T.XX * 6) % 2) - 1) * .1) * 5.4) % 1 - .5)
+    t.h -= m * (z < .1) * .025; t.c += (T.TINT[GOLD] - t.c) * (m * (z < .15))[..., None] * .9
+    t.cut([(0, .14), (0, -.92)], .03, .1, COAL)
+    t.ball(0, .3, .42, .24, .42, .2, tint=RED, k=.02); t.ball(0, .56, .24, .16, .3, .22, tint=COAL, k=.02)
+    t.tube(curve([(0, .6, .11, .42), (.02, .84, .085, .5), (-.02, 1.02, .02, .46)]), COAL, .03)
+    for s in (1, -1):
+        t.ball(s * .2, .54, .06, .055, .08, .4, tint=FIRE, k=.006); t.tube(curve([(s * .14, .66, .045, .34), (s * .34, .84, .045, .34), (s * .22, 1.0, .01, .32)]), COAL, .01)
+        t.ball(s * .2, .32, .09, .07, .04, .56, a=s * .4, tint=GOLD, k=.006); t.hole(s * .2, .32, .035, .035, .06)
+
+def pirilampo(t):                                          # vaga-lume de cima, asas abrindo, a barriga acesa
+    for s in (1,-1):
+        for p in ([(.2,.42),(.62,.74),(.9,1.12)],[(.22,.1),(.8,.14),(1.16,-.2)],[(.2,-.2),(.72,-.5),(.98,-1.0)]):
+            for (x0,y0),(x1,y1),r in zip(p,p[1:],(.055,.04)): t.tube([(s*x0,y0,r,.24),(s*x1,y1,r*.7,.22)],COAL,.01)
+        t.plate(curve([(s*.12,.3),(s*.5,.1),(s*1.0,-.36),(s*1.1,-.82),(s*.82,-.96),(s*.46,-.62),(s*.16,-.1),(s*.12,.3)]),.05,.12,.03,tint=BONE)
+        for i in range(5): t.tube(curve([(s*.18,.2,.014,.17),(s*(.5+i*.07),-.2-i*.03,.012,.17),(s*(1.06-i*.12),-.5-i*.1,.006,.16)]),WOOD,.004)
+    for i in range(7):
+        y=.12-i*.17; w=.31-abs(i-2.5)*.022-(i>4)*(i-4)*.05; t.ball(0,y,w,.13,.24,.16,tint=GOLD if i>2 else COAL,k=.012)
+    for s in (1,-1):
+        e=curve([(s*.03,.42),(s*.3,.42),(s*.46,.2),(s*.62,-.34),(s*.58,-.78),(s*.44,-.86),(s*.24,-.3),(s*.05,.16),(s*.03,.42)]); t.plate(e,.2,.3,.14,tint=COAL,k=.01)
+        for i in range(3): t.cut(curve([(s*(.12+i*.07),.32),(s*(.3+i*.07),-.1),(s*(.42+i*.045),-.68)]),.016,.03)
+        t.tube([(x,y,.018,.33) for x,y in e],GOLD,.006)
+        t.tube(curve([(s*.07,.86,.032,.4),(s*.26,1.08,.028,.36),(s*.56,1.2,.012,.28)]),COAL,.01,1,lambda u,d,q:.01*np.sin(u*60))
+        t.ball(s*.13,.8,.085,.075,.1,.4,tint=RED,k=.01)
+    t.plate(curve([(-.36,.42),(-.34,.68),(-.16,.84),(0,.87),(.16,.84),(.34,.68),(.36,.42),(0,.36),(-.36,.42)]),.2,.32,.2,tint=GOLD,k=.01); t.ball(0,.58,.13,.17,.06,.5,tint=RED,k=.02); t.cut([(0,.82),(0,.42)],.02,.04)
+    warts(t,220,(-.6,.6,-.85,.85),.006,.013,3,COAL,low=.4)
+
+def cigarra(t):                                            # de cima, asas de vidro com as nervuras
+    for s in (1,-1):
+        for w,z in (([(.1,.3),(.5,.1),(.86,-.42),(.78,-.76),(.46,-.6),(.16,-.1),(.1,.3)],.08),([(.14,.5),(.6,.46),(1.1,-.02),(1.3,-.66),(1.16,-1.02),(.84,-.86),(.5,-.24),(.14,.24),(.14,.5)],.14)):
+            p=curve([(s*x,y) for x,y in w]); t.plate(p,.05,z,.04,tint=BONE); t.tube([(x,y,.024,z+.03) for x,y in p],WOOD,.006)
+        for x,y in ((1.24,-.5),(1.24,-.84),(1.06,-.96),(.86,-.84),(.68,-.52)): t.tube(curve([(s*.2,.42,.02,.2),(s*(x*.55+.1),y*.4+.16,.017,.2),(s*x,y,.01,.18)]),WOOD,.004)
+        for a,b in (((.62,.14),(.5,-.06)),((.86,-.1),(.72,-.32)),((1.04,-.4),(.9,-.56))): t.tube([(s*a[0],a[1],.013,.2),(s*b[0],b[1],.013,.2)],WOOD,.004)
+        for p in ([(.3,.62),(.6,.86),(.52,1.16)],[(.32,.4),(.74,.56),(.98,.86)]):
+            for (x0,y0),(x1,y1),r in zip(p,p[1:],(.06,.045)): t.tube([(s*x0,y0,r,.2),(s*x1,y1,r*.6,.2)],MOSS,.01)
+    for i in range(8): y=-.02-i*.125; w=.33-i*.026-(i>5)*(i-5)*.04; t.ball(0,y,w,.105,.26,.18,tint=COAL if i%2 else MOSS,k=.012)
+    t.ball(0,.34,.4,.4,.38,.16,tint=MOSS,k=.03); t.ball(0,.72,.4,.18,.3,.2,tint=MOSS,k=.03); t.ball(0,.82,.17,.13,.2,.34,tint=MOSS,k=.03)
+    for s in (1,-1):
+        t.ball(s*.4,.8,.12,.11,.17,.26,tint=RED,k=.012); t.tube(curve([(s*.16,.92,.022,.3),(s*.24,1.06,.012,.26),(s*.36,1.12,.004,.22)]),COAL,.005)
+        t.cut(curve([(s*.06,.6),(s*.13,.34),(s*.05,.1)]),.035,.05,COAL); t.cut(curve([(s*.2,.58),(s*.28,.36),(s*.22,.12)]),.035,.05,COAL); t.cut(curve([(s*.05,.78),(s*.2,.74),(s*.34,.66)]),.022,.04,COAL)
+        t.ball(s*.07,.86,.028,.028,.04,.52,tint=RED,k=.004)
+    t.ball(0,.9,.028,.028,.04,.5,tint=RED,k=.004)
+    for i in range(6): t.cut(curve([(-.12,.88-i*.022),(0,.86-i*.026),(.12,.88-i*.022)]),.008,.02)
+    warts(t,260,(-.4,.4,-.9,.9),.006,.014,5,MOSS,low=.34)
+
+def baiacu(t):                                             # inchado, de frente, cheio de espinho
+    for s in (1,-1):
+        fin=curve([(s*.8,.1),(s*1.12,.34),(s*1.34,.22),(s*1.34,-.16),(s*1.14,-.32),(s*.8,-.14)]); t.plate([*fin,fin[0]],.08,.1,.06,tint=GOLD)
+        for i in range(6): t.cut([(s*.86,.02-i*.01),(s*1.32,.22-i*.09)],.018,.04)
+    t.plate(curve([(-.26,.9),(-.2,1.2),(0,1.28),(.2,1.2),(.26,.9)]),.1,.1,.06,tint=GOLD)
+    for i in range(5): t.cut([((i-2)*.07,.92),((i-2)*.09,1.24)],.016,.04)
+    t.ball(0,-.02,1.02,.98,.62,.06,tint=CLAY,k=.05); t.ball(0,-.34,.84,.64,.5,.2,tint=BONE,k=.2)
+    r=np.random.default_rng(4)
+    for i in range(5): t.cut(curve([(-.7+i*.1,.7-i*.02),(-.3+i*.12,.6+.05*(i%2)),(.1+i*.1,.72),(.4+i*.08,.6)]),.03,.025,WOOD)
+    for q in (.34,.52,.7,.86,.98):
+        n=round(q*30)
+        for i in range(n):
+            a=(i+.5*(round(q*50)%2)+r.uniform(-.2,.2))*math.tau/n; x,y=q*1.0*math.cos(a),-.02+q*.95*math.sin(a)
+            if math.hypot(abs(x)-.46,y-.34)<.27 or math.hypot(x/1.3,y+.02)<.26: continue
+            z=at(t,x,y); l=.05+.13*q; t.tube([(x,y,.036,z-.01),(x+l*math.cos(a),y+l*math.sin(a),.004,z+.12*(1.1-q))],BONE,.01)
+    for s in (1,-1):
+        eye(t,s*.46,.34,.17,.52,GOLD,(.5,.5),0,CLAY); t.ball(s*.42,.39,.03,.03,.03,.64,tint=BONE,k=.002); t.hole(s*.13,.24,.03,.025,.1)
+        t.tube(curve([(s*.24,.42,.03,.56),(s*.44,.58,.05,.6),(s*.68,.42,.03,.5)]),CLAY,.02)
+    t.ball(0,-.02,.27,.2,.2,.56,tint=CLAY,k=.05); t.tube(curve([(-.18,-.0,.05,.68),(0,.09,.06,.72),(.18,0,.05,.68),(.12,-.12,.05,.68),(0,-.16,.055,.7),(-.12,-.12,.05,.68),(-.18,0,.05,.68)]),RED,.02); t.hole(0,-.03,.12,.07,.16)
+    for s in (1,-1): t.tube([(s*.04,.04,.038,.66),(s*.038,-.04,.03,.66)],BONE,.004); t.tube([(s*.035,-.11,.034,.64),(s*.033,-.06,.026,.64)],BONE,.004)
+
+def buzio(t):                                              # búzio de soprar, em pé, com a boca virada para cá
+    for i,(y,w,r) in enumerate(((1.2,.05,.06),(1.08,.1,.085),(.94,.17,.105),(.78,.27,.125),(.59,.4,.15),(.36,.6,.19))):
+        t.tube(curve([(-w,y-w*.16,r*.7,.1),(-w*.4,y,r,.2),(w*.4,y+w*.1,r,.2),(w,y+w*.1,r*.7,.1)]),CLAY if i%2 else BONE,.02,1.3,lambda u,d,q:.012*np.sin(d*14))
+        if i>1:
+            for j in range(-2,3): x=j*w*.42; t.ball(x,y+w*.05-abs(j)*.01+r*.2,.05+w*.07,.05+w*.06,.1,.28+r*.6-abs(j)*.05,tint=BONE,k=.02)
+    t.plate(curve([(-.74,.26),(-.6,.42),(0,.4),(.62,.44),(1.0,.3),(1.12,-.06),(.98,-.5),(.6,-.86),(.2,-1.14),(-.06,-1.2),(-.3,-.86),(-.6,-.36),(-.74,.26)]),.46,.06,.5,tint=BONE,k=.03)
+    X,Y=T.XX,T.YY
+    for i in range(9): t.cut(curve([(-.7+i*.02,.2-i*.1),(-.34+i*.03,.12-i*.11),(.04+i*.02,.14-i*.12)]),.026,.03,CLAY if i%2 else None)
+    for j in range(5): x=-.62+j*.3; t.ball(x,.3+.02*(j%2),.12,.1,.16,.34+.07*(j in(1,2,3)),tint=CLAY,k=.03)
+    lip=curve([(.24,.28),(.62,.36),(.96,.2),(1.02,-.1),(.86,-.46),(.5,-.8),(.14,-1.06),(.04,-1.0),(.2,-.62),(.12,-.2),(.24,.28)]); m,d=t.within(lip); d=(d/.26).clip(0,1); t.h=np.where(m,t.h*(1-d)+(.34-.22*d)*d,t.h); t.c+=(T.TINT[RED]*1.1-t.c)*(np.sqrt(d)*.9)[...,None]
+    t.tube([(x,y,.05,.44) for x,y in lip],CLAY,.03)
+    for i in range(8): u=i/7; t.cut(curve([(.94-.34*u,.12-.72*u),(.74-.24*u,.06-.68*u)]),.022,.03)
+
+def cabras(t):                                             # dois bodes, um em cima e o outro embaixo, como em carta de baralho
+    chibarro(t); k=.66; H,W=T.H,T.W; X,Y=T.XX,T.YY; h,c=t.h.copy(),t.c.copy(); oh=np.zeros_like(h); oc=c*0+T.TINT[COAL]
+    for s in (1,-1):
+        x,y=s*X/k,(s*(Y-.1)-.0)/k-.52; on=(y>-.72-.0*x); i=np.clip(H*CY-y*T.R,0,H-1).astype(int); j=np.clip(W/2+x*T.R,0,W-1).astype(int); v=np.where(on&(np.abs(x)<1.37),h[i,j]*k,0); m=(v>oh)&(s*(Y-.1)>-.0)
+        oh=np.where(m,v,oh); oc=np.where(m[...,None],c[i,j],oc)
+    t.h,t.c=oh.astype(np.float32),oc
+    t.tube([(-1.5,.1,.05,.24),(1.5,.1,.05,.24)],RED,.01,1,lambda u,d,q:.012*np.sin(u*60+d*3))
+
+EYES=dict(cascavel=[(.03,.45),(-.31,.45)])                 # olho acendido por cima, no estilo psicodélico
+# figura -> escultura, nome na prancha e o que o cartaz grita
+FIG=dict(cururu=(cururu,"Rhinella\n jimi","OLHA O SAPO"),urubu=(urubu,"Coragyps\n atratus","CARNIÇA"),guaiamum=(guaiamum,"Cardisoma\n guanhumi","DO MANGUE"),lacrau=(lacrau,"Tityus\n stigmurus","NÃO PISE"),chibarro=(chibarro,"Capra\n hircus","BODE SOLTO"),
+         cascavel=(cascavel,"Crotalus\n durissus","CHOCALHO"),morcego=(morcego,"Phyllosto-\nmidae","RASGA NOITE"),zebu=(zebu,"Bos\n indicus","BOI BRABO"),coruja=(mortalha,"Tyto\n furcata","MAU AGOURO"),besouro=(besouro,"Scarabaei-\ndae","CASCA DURA"),
+         aranha=(rendeira,"Lasiodora\n parahybana","TECE E ESPERA"),louva=(louva,"Mantodea","REZE"),tatu=(tatu,"Tolypeutes\n tricinctus","CAVA FUNDO"),arua=(arua,"Anura","COAXA"),boi=(bumba,"Bos\n indicus","BOI BRABO"),
+         pirilampo=(pirilampo,"Lampyridae","ACENDE"),cigarra=(cigarra,"Cicadidae","CANTA ATÉ RACHAR"),baiacu=(baiacu,"Sphoeroides\n testudineus","SOPRO FORTE"),buzio=(buzio,"Strombidae","TOCA O BÚZIO"),cabras=(cabras,"Capra\n hircus","DOIS CABRAS"))

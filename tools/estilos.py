@@ -1,33 +1,50 @@
-import sys, math, inspect, re
-sys.path.insert(0,__file__.rsplit('/',2)[0])
-import numpy as np, talha as T
+"""Estilos de desenho dos pedais: cada um pinta qualquer figura de bichos.py. esculpe(figura) faz o relevo; pinta(estilo) devolve a caixa, em W x H.
+Estilo novo: uma função sem nada entre parênteses, que lê o relevo (h, L, M...) e devolve as cores, e uma linha em STYLES."""
+import math
+import os
+
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
-from vida_art import carve, shape, N, BONE, line
-W,H=1100,1900; R=W/2.75; CY=.555
-T.W,T.H,T.R=W,H,R
-yy,xx=np.mgrid[0:H,0:W].astype(np.float32); X=(xx-W/2)/R; Y=(H*CY-yy)/R
-T.XX,T.YY=X,Y
-import bichos as B
-NOME=sys.argv[1]; t=T.Talha(5,T.COAL,.85); t.h=np.zeros((H,W),np.float32); B.FIG[NOME][0](t); t.h=np.maximum(t.h,0)
-h=t.h; g=T.gaussian_filter; nz=T.noise
-M=np.clip((h-.03)/.03,0,1)
+
+import talha as T
+
+W, H = 1100, 1900
+R, CY = W / 2.75, .555
+T.W, T.H, T.R = W, H, R
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+X, Y = (xx - W / 2) / R, (H * CY - yy) / R
+T.XX, T.YY = X, Y
+import bichos as B                                           # só depois de T saber o tamanho da folha
+
+g, nz = T.gaussian_filter, T.noise
+FONTS = "/usr/share/fonts/truetype/dejavu/"
+
+
 def normal(a,k=.8):
     gy,gx=np.gradient(a*R); n=np.dstack([-gx,-gy,np.full_like(gx,k)]); return n/np.linalg.norm(n,axis=2,keepdims=True)
 def lam(n,l): l=np.array(l,float); return (n@(l/np.linalg.norm(l))).clip(0)
-hs=g(h,1.6); n=normal(hs); ao=1-sum(((g(hs,s)-hs)*w).clip(0,.5) for s,w in ((6,5),(20,2.4)))
-L=(lam(n,(-.5,-.6,.62))*1.1+.06)*ao.clip(.1,1)                 # tom, sem cor
-red=np.clip(1-np.abs(t.c-T.TINT[T.RED]).sum(2)/90,0,1)*M; horn=np.clip(1-np.abs(t.c-T.TINT[T.COAL]).sum(2)/40,0,1)*M
-L=L*(1-.45*horn)
-gy,gx=np.gradient(g(h,1.2)*R); edge=np.clip((np.hypot(gx,gy)-2.2)/1.2,0,1)
-edge=np.maximum(edge,(t.c.sum(2)<45)*M).astype(np.float32); rim=np.clip(g((M>.5).astype(np.float32),5)*2,0,1)               # contorno por fora
-# distância até a silhueta, por passos (aproxima)
 def dist(mask,step=8,n=150):
     small=np.asarray(Image.fromarray((mask*255).astype(np.uint8)).resize((W//5,H//5)))>127
     pts=np.argwhere(small&~(np.roll(small,1,0)&np.roll(small,-1,0)&np.roll(small,1,1)&np.roll(small,-1,1))); q=np.argwhere(np.ones((H//5,W//5),bool)).astype(np.float32)
     d=np.full(len(q),1e9,np.float32)
     for k in range(0,len(pts),40): d=np.minimum(d,((q[:,None]-pts[None,k:k+40])**2).sum(2).min(1))
     return np.asarray(Image.fromarray(np.sqrt(d).reshape(H//5,W//5)).resize((W,H),Image.Resampling.BICUBIC))*5/R
-D=dist(M>.5)
+
+
+def esculpe(nome):
+    """h altura, hs mais lisa, n normal, L tom sem cor, M onde há figura, D distância até a silhueta, edge quinas, rim contorno por fora, red e horn o que é vermelho e escuro."""
+    global NOME, t, h, hs, n, ao, L, Ls, M, D, red, horn, edge, rim
+    NOME = nome; t = T.Talha(5, T.COAL, .85); t.h = np.zeros((H, W), np.float32); B.FIG[nome][0](t); t.h = np.maximum(t.h, 0)
+    h = t.h; M = np.clip((h - .03) / .03, 0, 1)
+    hs=g(h,1.6); n=normal(hs); ao=1-sum(((g(hs,s)-hs)*w).clip(0,.5) for s,w in ((6,5),(20,2.4)))
+    L=(lam(n,(-.5,-.6,.62))*1.1+.06)*ao.clip(.1,1)                 # tom, sem cor
+    red=np.clip(1-np.abs(t.c-T.TINT[T.RED]).sum(2)/90,0,1)*M; horn=np.clip(1-np.abs(t.c-T.TINT[T.COAL]).sum(2)/40,0,1)*M
+    L=L*(1-.45*horn)
+    gy,gx=np.gradient(g(h,1.2)*R); edge=np.clip((np.hypot(gx,gy)-2.2)/1.2,0,1)
+    edge=np.maximum(edge,(t.c.sum(2)<45)*M).astype(np.float32); rim=np.clip(g((M>.5).astype(np.float32),5)*2,0,1)               # contorno por fora
+    D = dist(M > .5); Ls = g(L, 5)
+
+
 rgb=lambda *c: np.array(c,np.float32)
 mix=lambda a,b,k: a+(b-a)*np.clip(k,0,1)[...,None]
 tri=lambda u: np.abs((u%1)-.5)*2
@@ -132,7 +149,8 @@ def rupestre():
         ln(Q(C([(-1.02,.2),(-1.22,-.02),(-1.18,-.4)])),.04*k)
         for i in range(8): x=-.86+i*.19; ln(Q([(x,.26),(x+.09,.02),(x,-.16)]),.034*k,0)                 # o corpo riscado
         ln(Q([(-.92,.05),(.62,.12)]),.03*k,0); a,b=P(*Q([(.86,.25)])[0]); d.ellipse((a-.04*k*R,b-.04*k*R,a+.04*k*R,b+.04*k*R),fill=0)
-    bull(0,.02,1.1)
+    touro=NOME in ('boi','zebu')
+    if touro: bull(0,.02,1.1)
     def man(x,y,k,arm):
         a,b=P(x,y+.3*k); d.ellipse((a-.07*k*R,b-.08*k*R,a+.07*k*R,b+.08*k*R),fill=255); ln([(x,y+.22*k),(x,y-.1*k)],.075*k)
         ln([(x,y-.08*k),(x-.13*k,y-.26*k),(x-.1*k,y-.46*k)],.05*k); ln([(x,y-.08*k),(x+.14*k,y-.24*k),(x+.2*k,y-.44*k)],.05*k)
@@ -141,7 +159,9 @@ def rupestre():
     man(-.98,1.36,.8,1); man(-.5,1.5,.66,1); bull(.62,1.36,.4,-1)
     for i in range(7):                                       # contagem e grafismo
         ln([(-.3+i*.1,1.02),(-.3+i*.1,1.13)],.03)
-    m=np.asarray(im).astype(np.float32)/255; m=g(np.roll(m,0),2.0); m=soft(m-.5+nz(68,4)*.09+nz(69,1.6)*.05,.25); m*=np.clip(1.12-np.clip(nz(70,9)*.6+nz(71,2)*.5-.85,0,1)*1.2+nz(72,30)*.08,0,1)
+    m=np.asarray(im).astype(np.float32)/255
+    if not touro: m=np.maximum(m*(1-np.clip(rim*3,0,1)),M*(1-np.clip(edge*1.5+soft(tri((X-Y)*7)-.86,.1)*(D>.06)*(L<.5),0,1)))
+    m=g(m,2.0); m=soft(m-.5+nz(68,4)*.09+nz(69,1.6)*.05,.25); m*=np.clip(1.12-np.clip(nz(70,9)*.6+nz(71,2)*.5-.85,0,1)*1.2+nz(72,30)*.08,0,1)
     o=mix(rock,flat((126,34,20))*(1+nz(73,14)*.1)[...,None],m*.9); nn=normal(g(rel-.012*m*0,1)); return o*(.25+1.0*lam(nn,(-.55,-.5,.66)))[...,None]*(1-((g(rel,20)-rel)*6).clip(0,.45))[...,None]
 def lambe():
     o=flat((26,25,27))*(1+nz(81,3)*.08+nz(82,40)*.12)[...,None]
@@ -161,7 +181,7 @@ def lambe():
     st=lambda pts: pts
     im=Image.new('L',(W,H)); d=ImageDraw.Draw(im); P=lambda x,y:(W/2+x*R,H*CY-y*R)
     d.polygon([P(*q) for q in ((-1.3,-.94),(1.34,-.8),(1.34,-1.08),(-1.3,-1.22))],fill=255)          # tarja nos olhos
-    F=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',92); tx=Image.new('L',(W,130)); ImageDraw.Draw(tx).text((W/2,62),'RASGA NOITE',font=F,fill=255,anchor='mm'); tx=tx.rotate(2.6,resample=3,expand=True); im.paste(0,(0,0),Image.new('L',(W,H))); im.paste(0,(W//2-tx.width//2,int(H*CY+1.01*R-tx.height/2)),tx)
+    F=ImageFont.truetype(FONTS+'DejaVuSans-Bold.ttf',min(92,1400//len(B.FIG[NOME][2]))); tx=Image.new('L',(W,130)); ImageDraw.Draw(tx).text((W/2,62),B.FIG[NOME][2],font=F,fill=255,anchor='mm'); tx=tx.rotate(2.6,resample=3,expand=True); im.paste(0,(0,0),Image.new('L',(W,H))); im.paste(0,(W//2-tx.width//2,int(H*CY+1.01*R-tx.height/2)),tx)
     m=np.asarray(im)/255.; m=m*np.clip(1-np.clip(nz(91,2)*.5+nz(92,3)*.3-1.2,0,1),0,1); return mix(o,flat((246,214,20)),m*.97)
 def talhado():
     b=T.Talha(5); m=t.h<.02; t.h=np.where(m,b.h,t.h); t.c=np.where(m[...,None],b.c,t.c); t.glow=np.zeros((H,W),np.float32); return np.asarray(t.light()).astype(np.float32)
@@ -176,10 +196,9 @@ def cells(size,seed,jit=.42):                              # cacos: dist. ao 1o 
     return a,b,k,cx,cy
 def pick(a,cx,cy): return a[np.clip(H*CY-cy*R,0,H-1).astype(int),np.clip(W/2+cx*R,0,W-1).astype(int)]
 P=lambda *c: np.array(c,np.float32)
-Ls=g(L,5)
 def tones(l,pal,cuts): return pal[np.digitize(l,cuts)]
 def label(txt,size,x,y,font='DejaVuSans-Bold',rot=0):
-    im=Image.new('L',(W,H)); ImageDraw.Draw(im).text((x,y),txt,font=ImageFont.truetype(f'/usr/share/fonts/truetype/dejavu/{font}.ttf',size),fill=255,anchor='mm'); return np.asarray(im.rotate(rot,resample=3,center=(x,y)))/255.
+    im=Image.new('L',(W,H)); ImageDraw.Draw(im).text((x,y),txt,font=ImageFont.truetype(f'{FONTS}{font}.ttf',size),fill=255,anchor='mm'); return np.asarray(im.rotate(rot,resample=3,center=(x,y)))/255.
 def linhas():
     im=Image.new('RGB',(W,H),(10,9,12)); d=ImageDraw.Draw(im); q=np.arange(0,W,3); r=np.random.default_rng(4); hh=g(hs,2.2)
     for y in range(40,H+200,15):
@@ -190,12 +209,12 @@ def linhas():
             k=min(1,a[i]/110); d.line([pts[i],pts[i+1]],fill=(int(236-k*2),int(228-k*130),int(208-k*170)),width=4)
     return np.asarray(im).astype(np.float32)
 def opart():
-    inn=soft(tri(X*15+hs*9)-.5,.12); q=np.hypot(X,Y); out_=soft(tri(q*9+ang*4/math.tau+.12*np.sin(ang*6))-.5,.1); k=np.where(M>.5,inn,out_); k=np.maximum(k*(rim<.4),0) if 0 else k
+    inn=soft(tri(X*15+hs*9)-.5,.12); q=np.hypot(X,Y); out_=soft(tri(q*9+ang*4/math.tau+.12*np.sin(ang*6))-.5,.1); k=np.where(M>.5,inn,out_);
     k=np.where((M<.5)&(rim>.25),0,k); k=np.maximum(k,edge*M); o=mix(flat((240,236,224)),flat((14,12,16)),k); return mix(o,flat((214,24,30)),red)
 def vitral():
-    a,b,k,cx,cy=cells(.2,3); r=np.random.default_rng(5); warm=P((150,20,24),(204,70,20),(232,140,30),(248,206,90),(255,240,190)); cold=P((14,40,96),(20,84,140),(16,110,104),(60,30,110),(10,64,70))
+    a,b,k,cx,cy=cells(.15,3); r=np.random.default_rng(5); warm=P((150,20,24),(204,70,20),(232,140,30),(248,206,90),(255,240,190)); cold=P((14,40,96),(20,84,140),(16,110,104),(60,30,110),(10,64,70))
     j=r.integers(0,5,k.max()+1)[k]; t_=pick(Ls,cx,cy); f=tones(t_+r.uniform(-.1,.1,k.max()+1)[k],warm,[.15,.35,.6,.9]); f=np.where((horn>.5)[...,None],tones(t_,P((40,16,50),(90,30,90),(150,60,120),(210,120,150)),[.12,.25,.4]),f)
-    lead=np.maximum(soft(.022-(b-a),.012),np.maximum((rim>.12)*(M<.5)*1.,edge*M)); lead=np.maximum(lead,soft(tri(X/1.1+.5)-.975,.01)*0); s=1-g(lead,3); 
+    lead=np.maximum(soft(.016-(b-a),.01),np.maximum((rim>.12)*(M<.5)*1.,edge*M)); lead=np.maximum(lead,soft(tri(X/1.1+.5)-.975,.01)*0); s=1-g(lead,3); 
     glow=1.18-.5*np.hypot(X/1.6,(Y-.2)/2.6)+nz(6,16)*.05+nz(7,3,40)*.05; o=np.where((M>.5)[...,None],f,cold[j])*(glow*(.75+.35*np.sin(k*2.4)*.3+.25*s))[...,None]; o+=(np.clip(nz(8,5)-2,0,1)*70)[...,None]
     nn=normal(g(lead,3)*.05,.8); return mix(o,flat((66,64,70))*(.2+1.3*lam(nn,(-.5,-.6,.6)))[...,None],lead)
 def cacos():
@@ -245,7 +264,7 @@ def barro():
     o=base*(.16+1.15*lam(nn,(-.5,-.6,.68)))[...,None]*(1-((g(hh,9)-hh)*8).clip(0,.6))[...,None]; o+=(lam(nn,(-.3,-.35,.88))**16*26)[...,None]; return mix(o,flat((50,26,18)),cr*.7)
 def ferro():
     pat=nz(21,34)*.6+nz(22,9)*.35+nz(23,3)*.2; pe=(pat>.35)&(M<.5); rust=mix(flat((92,40,20)),flat((176,84,30)),np.clip(nz(24,14)*.4+.5+nz(25,2)*.15,0,1)); paint=flat((34,86,82))*(1+nz(26,50)*.1)[...,None]
-    base=np.where(pe[...,None],rust,paint); st=flat((96,92,90))*(1+nz(27,1,30)*.09)[...,None]; fr=np.clip(nz(28,24)*.5+nz(29,6)*.3+.25-L*.25,0,1); base=np.where((M>.5)[...,None],mix(st,rust,fr),base); base=mix(base,flat((200,170,60)),0*M)
+    base=np.where(pe[...,None],rust,paint); st=flat((96,92,90))*(1+nz(27,1,30)*.09)[...,None]; fr=np.clip(nz(28,24)*.5+nz(29,6)*.3+.25-L*.25,0,1); base=np.where((M>.5)[...,None],mix(st,rust,fr),base); 
     weld=(rim>.2)*(M<.5); hh=h*.8+(~pe)*.02*(M<.5)+nz(30,2)*.003*(pe|(M>.5))+weld*.05*(.6+.4*np.sin(ang*160)); 
     for bx in(-1.2,1.2):
         for by in(2.42,-1.95): qq=np.hypot(X-bx,Y-by); hh=np.maximum(hh,.13*np.sqrt(np.clip(1-(qq/.08)**2,0,1))); base=np.where((qq<.08)[...,None],P(120,110,104),base)
@@ -254,8 +273,7 @@ def ferro():
 def prancha():
     o=flat((232,218,184))*(1+nz(31,70)*.035+nz(32,2)*.018)[...,None]; o=mix(o,flat((170,120,66)),np.clip(nz(33,50)*.4-.45+np.clip(np.maximum(np.abs(X)-1.05,np.abs(Y-.23)-1.95)*2.4,0,1),0,.7)); a,b,k,cx,cy=cells(.0135,4,.45)
     ton=pick(L,cx,cy); rr=np.sqrt(np.clip(.95-ton*1.5,0,1))*.0098; st=soft(rr-a,.004)*(M>.5); wash=t.c*1.15+40; o=mix(o,wash,g(M,1.5)*(.62+nz(35,20)*.06)*(M>.5)); hat=soft(tri((X+Y)*32)-.62,.12)*np.exp(-((D)/.12)**2)*(M<.5)*((X-0>0)|(Y<-.3)); k_=np.maximum(np.maximum(st,edge*.95),np.maximum((rim>.55)*(M<.5),hat*.6))
-    fr=np.maximum(np.abs(X)-1.24,np.abs(Y-.23)-2.2); k_=np.maximum(k_,soft(.004-np.abs(fr),.004)); k_=np.maximum(k_,soft(.0025-np.abs(fr+.03),.004)); k_=np.maximum(k_,label('Coragyps\n atratus',46,W*.17,H*.73,'DejaVuSerif-Italic' if __import__('os').path.exists('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf') else 'DejaVuSerif')*.9*(NOME=='urubu')); k_=np.maximum(k_,label('Est. XIII',34,W*.82,H*.2,'DejaVuSerif')*.9*0); return mix(o,flat((44,30,24)),k_)
-def nada(): return talhado()
+    fr=np.maximum(np.abs(X)-1.24,np.abs(Y-.23)-2.2); k_=np.maximum(k_,soft(.004-np.abs(fr),.004)); k_=np.maximum(k_,soft(.0025-np.abs(fr+.03),.004)); k_=np.maximum(k_,label(B.FIG[NOME][1],44,W*.185,H*.9,'DejaVuSerif-Italic' if os.path.exists(FONTS+'DejaVuSerif-Italic.ttf') else 'DejaVuSerif')*.9); return mix(o,flat((44,30,24)),k_)
 def vhs():
     sky=mix(flat((20,8,60)),flat((255,60,130)),np.clip((2.2-Y)/3.4,0,1)); sky=mix(sky,flat((255,170,60)),np.clip((-Y-.1)/1.4,0,1)); q=np.hypot(X,Y-.25); sun=soft(1.12-q,.01)*(1-soft(tri(Y*7)-(.98-np.clip(.6-Y,0,1.8)*.42),.05)*(Y<.6)); o=mix(sky,mix(flat((255,220,90)),flat((255,50,140)),np.clip((1.1-Y)/2,0,1)),sun)
     f=mix(mix(flat((14,6,44)),flat((90,30,190)),L*2.4),flat((80,250,250)),(L-.42)*1.9); o=np.where((M>.5)[...,None],f,o); o=mix(o,flat((255,60,170)),np.maximum(edge*0,(rim>.3)*(M<.5))); o=mix(o,flat((255,40,60)),red); r=np.random.default_rng(3)
@@ -265,19 +283,9 @@ def vhs():
     for y0,hg in((612,40),(1322,60)): out_[y0:y0+hg]+=(r.random((hg,W))>.72)[...,None]*120*np.repeat(np.repeat(r.random((hg//4,1)),4,0),W,1)[...,None]
     return out_+nz(5,1.4)[...,None]*9
 def g3(o): return np.stack([g(o[...,c],(.6,2.6)) for c in range(3)],2)
-def pedal(art):
-    im=art.clip(0,255).astype(np.uint8); im=Image.fromarray(im); k=H/95.                              # 95 x 55 medidas
-    ro=Image.new('L',(W,H)); ImageDraw.Draw(ro).rounded_rectangle((0,0,W-1,H-1),50,fill=255)
-    e=np.asarray(ro.filter(ImageFilter.GaussianBlur(9))).astype(np.float32)/255; nn=normal(np.sqrt(e.clip(0,1))*.05,.9); s=lam(nn,(-.5,-.6,.7))/.67
-    a=np.asarray(im)*(.25+.75*s)[...,None]; im=Image.fromarray(a.clip(0,255).astype(np.uint8)).convert('RGBA'); im.putalpha(ro)
-    def turn(d,q,s_):
-        for i in range(3): x=50+(i-1)*16; d.ellipse(q(x-6,16,x+6,28),fill=(34,30,30))
-    def mark(d,q,s_):
-        for i in range(3): x,b=50+(i-1)*16,math.radians((-60,25,-110)[i]); line(d,q,s_,(x+math.cos(b),22+math.sin(b),x+4.8*math.cos(b),22+4.8*math.sin(b)),BONE,1.2)
-    lay=Image.new('RGBA',(N,N))
-    for q in (carve(turn,0,4,round_=3),shape(mark),shape(lambda d,q,s_:(d.ellipse(q(47,6,53,12),fill=(170,166,156)),d.ellipse(q(47.9,6.9,52.1,11.1),fill=(150,16,10)))),carve(lambda d,q,s_:d.ellipse(q(42,79,58,95),fill=(150,146,140)),0,2,round_=2.4),carve(lambda d,q,s_:d.ellipse(q(45,82,55,92),fill=(196,192,184)),0,2,round_=2.8)): lay.alpha_composite(q)
-    big=lay.resize((round(100*k),round(100*k)),3); box=(round(50*k-W/2),round(2.5*k)); big=big.crop((*box,box[0]+W,box[1]+H))
-    sh=Image.new('RGBA',(W,H)); sh.paste((0,0,0,170),(10,16),big.getchannel('A')); im.alpha_composite(Image.composite(sh.filter(ImageFilter.GaussianBlur(9)),Image.new('RGBA',(W,H)),ro)); im.alpha_composite(big); return im
-S=[('Entalhado',talhado),('Xilogravura',xilo),('Couro lavrado',couro),('Metal gravado',metal),('Psicodélico 70',psico),('Azulejo',azulejo),('Rupestre',rupestre),('Lambe-lambe',lambe)]
-S+=[('Linhas de som',linhas),('Op art',opart),('Vitral',vitral),('Cacos',cacos),('Areia colorida',areia),('Ponto-cruz',ponto),('Paetê',paete),('Neon',neon),('Barro',barro),('Ferro velho',ferro),('Prancha',prancha),('Fita VHS',vhs)]
-pedal(S[int(sys.argv[2]) if len(sys.argv)>2 else B.FIG[NOME][1]][1]()).save(f'build/bicho-{NOME}-{sys.argv[2]}.png')
+
+
+STYLES=dict(entalhado=talhado,xilo=xilo,couro=couro,metal=metal,psico=psico,azulejo=azulejo,rupestre=rupestre,lambe=lambe,linhas=linhas,opart=opart,vitral=vitral,cacos=cacos,areia=areia,ponto=ponto,paete=paete,neon=neon,barro=barro,ferro=ferro,prancha=prancha,vhs=vhs)
+
+
+def pinta(estilo): return STYLES[estilo]()

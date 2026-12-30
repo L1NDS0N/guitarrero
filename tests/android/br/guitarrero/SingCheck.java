@@ -191,6 +191,23 @@ final class SingCheck {
                 must(p.g.rules.hits > 15 && p.g.rules.lanes == 2, "cantando em pé: " + p.g.rules.hits);
                 p.g.toSongs(); p.g.canto.open(); p.step(16); Check.on(p, "Só karaokê"); p.until(() -> p.g.screen == Game.Screen.PLAY && p.snd.on, 16, "Cantoria em pé"); go(p, e, new Singer(p.g.chart.melody, 180), 9000); p.shot("cantoria-em-pe-" + (int) vh);
             }
+            // A segunda voz (#205): só com a faixa da voz, só com a pessoa afinada, e a ficha a desliga
+            for (boolean two : new boolean[] {true, false}) {
+                Ear e = new Ear();
+                final Check.Phone p = phone(two ? 640 : 800, e, new HashMap<>(java.util.Map.of("canto/alto-falante", "180")));
+                p.g.toSongs(); for (Library.Song v : p.g.lib.songs) if (v.id.equals(SONG)) p.g.song = v;
+                p.g.canto.open(); p.step(16); must(!Check.has(p, "Segunda voz quando afinar: ligada"), "segunda voz sem a faixa");
+                p.g.song.voice = new Lift(null, 0, 1, true); p.step(16); must(Check.has(p, "Segunda voz quando afinar: ligada") && p.g.canto.voice(p.g.song) != null, "a ficha da segunda voz");
+                if (!two) { Check.on(p, "Segunda voz quando afinar: ligada"); p.step(16); must(Check.has(p, "Segunda voz quando afinar: desligada") && p.g.canto.voice(p.g.song) == null, "desligar a segunda voz"); }
+                p.shot("cantar-segunda-voz-" + two);
+                if (!two) continue;
+                start(p); p.until(() -> { if (e.to != null) e.to.block(new float[441], 441, 44100); p.step(1); return p.g.screen == Game.Screen.PLAY && p.snd.on; }, 16, "começar com a segunda voz");
+                go(p, e, new Singer(p.g.chart.melody, 180), 9000);
+                int sung = 0; for (int v : p.snd.choir) { must(v == 0 || Math.abs(v) >= 3 && Math.abs(v) <= 5, "segunda voz a " + v); if (v != 0) sung++; }
+                must(sung > 3, "a segunda voz não entrou: " + p.snd.choir);
+                int at = p.snd.choir.size(); while (p.snd.pos < 11000) { p.step(10); if (e.to != null) e.to.block(new float[441], 441, 44100); }
+                must(p.snd.choir.get(p.snd.choir.size() - 1) == 0, "calou-se, e a segunda voz ficou: " + p.snd.choir.subList(at, p.snd.choir.size()));
+            }
             // Sem microfone, sem botão
             Check.Phone q = phone(800, null, new HashMap<>()); must(q.g.canto == null, "sem microfone"); q.g.toSongs(); q.step(16); Check.cards(q); must(!Check.has(q, "Cantar"), "botão sem microfone");
         } finally { Check.assets = was; }

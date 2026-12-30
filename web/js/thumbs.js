@@ -80,8 +80,16 @@ const uses = (n, s, lanes) => [...Array(lanes).keys()].some(k => n.mask >> k & 1
 export function glides(notes, lanes, moves = null) {
   const left = lanes + 1 >> 1, rest = [-1e9, -1e9], free = n => one(moves && n.soft ? { ...n, pull: undefined } : n);
   let last = -1e9, busy = -1e9;                              // até quando o polegar de cada lado está preso; fim do último slide; da última seta ou lua
+  const two = (n, m = n.mask & n.mask - 1) => m && !(m & m - 1) && n.worth === 2 && !n.pull && !n.moon && !(n.flags & ~1);
   notes.forEach((a, i) => {
     const b = notes[i + 1], mark = b && told(moves, SLIDE, a, b);
+    if (mark && two(a) && two(b) && left > 1 && lanes - left > 1 && !a.from && a.ms - last >= REAL[1] && b.ms - a.ms >= REAL[0] && a.ms - busy >= 300 && b.ms - a.ms <= GLIDE[1] && a.ms + a.sus <= b.ms) {      // acorde (#250): os dois polegares andam juntos, para o mesmo lado
+      const up = mark[3] > 0, own = [0, 1].map(s => [...Array(lanes).keys()].find(k => a.mask >> k & 1 && sideOf(k, lanes) === s)), l = own.map((k, s) => up ? Math.min(k, (s ? lanes : left) - 2) : Math.max(k, s ? left + 1 : 1)), next = notes[i + 2];
+      if (own.every(k => k >= 0) && !(next?.ms < b.ms + Math.max(250, b.sus + 100)) && a.ms - Math.max(...rest) >= 200) {
+        for (const n of notes) if (n.soft && n.ms > a.ms - 300 && n.ms < b.ms + 300) { n.pull = undefined; n.soft = false; }
+        a.mask = 1 << l[0] | 1 << l[1]; b.mask = up ? a.mask << 1 : a.mask >> 1; a.to = b; b.from = a; last = b.ms;
+      }
+    }
     if (b && (moves ? mark && !a.from && a.ms - last >= REAL[1] && b.ms - a.ms >= REAL[0] : a.mask !== b.mask && a.ms - last >= GLIDES && b.ms - a.ms >= GLIDE[0]) && free(a) && free(b) && a.ms - busy >= 300 && b.ms - a.ms <= GLIDE[1] && a.ms + a.sus <= b.ms) {
       const own = sideOf(lane(a), lanes), after = notes[i + 2], late = after && (after.pull && !(moves && after.soft) || after.moon) && after.ms < b.ms + 300;
       for (const s of mark ? [own, 1 - own] : [own]) {        // slide de verdade: se o polegar daquele lado não tem folga, vai o outro
@@ -102,6 +110,8 @@ export function glides(notes, lanes, moves = null) {
  *  Depois de glides(): to e from são os mesmos, e tie, na segunda nota, diz qual é. No PULL a primeira nota ganha os dois botões, mas continua valendo uma. */
 /** Pista de onde a ligação sai: no PULL, a que se solta. */
 export const source = b => 31 - Math.clz32(b.from.mask & ~b.mask);
+/** Os caminhos de um slide, da esquerda para a direita: [pista de saída, pista de chegada]. Um, ou dois quando quem escorrega é um acorde. */
+export const legs = b => { const on = m => [0, 1, 2, 3, 4, 5].filter(l => m >> l & 1), to = on(b.mask); return on(b.from.mask).map((l, i) => [l, to[i]]); };
 export const HAMMER = 1, PULL = 2, TIE = [150, 460], TIES = 2500, NEXT = 900;      // ms entre as duas; ms entre uma ligada e outra; e, com as marcas da música, o mínimo
 export function ties(notes, lanes, moves = null) {
   const left = lanes + 1 >> 1, rest = [-1e9, -1e9], busy = n => n.pull || n.moon || n.to || n.from;

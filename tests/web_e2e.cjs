@@ -684,8 +684,10 @@ const cases = {
     await p.click('#op-lanes [data-v=pecas]'); assert.strictEqual(await lanesNow(p), 'Peças'); await shot(p, 'bateria-lista'); await p.click('#ajustes-pronto');
     assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.guitarrero).lanes), 5, 'as cordas dos outros instrumentos ficam como estavam');
     await pick(p, '#op-diff', 'Difícil'); await p.click('#tocar'); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    await p.evaluate(() => { window.fx = [0, 0]; const s = guitarrero.strike, go = s.step.bind(s); s.step = (...a) => { go(...a); fx[0] += s.held; fx[1] += s.bend; }; });      // os pedais abrem a cada acerto, e a virada inteira os segura (#205)
     await at(p, 4500); await shot(p, 'bateria-comeco'); await at(p, 19000); await shot(p, 'bateria');
     const s = await stat(p); assert(await p.evaluate(() => guitarrero.play.kit && guitarrero.play.lanes === 5 && !guitarrero.moons.list.length)); assert(s.misses === 0 && s.hits > 50, JSON.stringify(s));
+    assert((await p.evaluate(() => fx)).every(n => n > 10), 'os pedais da bateria não abriram');
     await p.evaluate(() => { guitarrero.play.auto = false; });
     for (const [l, k] of ['KeyB', 'KeyD', 'KeyF', 'KeyJ', 'KeyK'].entries()) { await p.keyboard.down(k); await p.waitForFunction(l => guitarrero.play.held === 1 << l, l, { timeout: 3000 }); await p.keyboard.up(k); }
     assert(p.urls.some(u => /bateria\.webp$/.test(u)), 'desenho das peças');
@@ -1211,6 +1213,36 @@ const cases = {
     await p.waitForFunction(() => slides[2].to.st, null, { timeout: 60000 });
     assert.deepStrictEqual(await p.evaluate(() => slides.slice(0, 3).map(n => [n.st, n.to.st])), [[1, 1], [1, 2], [1, 1]], 'arrastar vale, e ficar parado perde só a chegada');
     return [p, 'arrastar até o vizinho vale sem apertar de novo; parado, perde só a chegada'];
+  },
+  async 'slide duplo'() {                                   // slide de acorde (#250): um dedo em cada mão, juntos; um só não chega
+    const id = 'xote-da-lua-cheia', own = JSON.parse(fs.readFileSync(path.join(SONGS, `charts/${id}.json`))), list = [0, 1, 2].flatMap(i => [[6000 + i * 3000, 800, 0, 5, 5, 5, 5], [6900 + i * 3000, 400, 0, 5, 5, 5, 5]]);
+    own.notes = [list, list, list, list]; own.moves = [0, 1, 2].map(i => [6000 + i * 3000, 6900 + i * 3000, 1, i % 2 ? -2 : 2]); delete own.parts;
+    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, before: q => { q.addInitScript(() => { localStorage.guitarrero = JSON.stringify({ ...JSON.parse(localStorage.guitarrero ?? '{}'), moon: false }); }); return q.route(`**/charts/${id}.json`, r => r.fulfill({ json: own })); } });
+    await begin(p, 'Xote da Lua Cheia', 'Difícil', 4);
+    const legs = await p.evaluate(async () => {
+      const { legs } = await import('./js/thumbs.js'), g = guitarrero, cv = document.querySelector('#jogo'), k = Math.min(innerWidth / 640, innerHeight / 360), list = window.slides = g.play.notes.filter(n => n.to), did = new Set();
+      const ev = (t, id, x) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: 325, bubbles: true, cancelable: true })), at = l => innerWidth / 2 + (l - 1.5) * 66 * k;
+      const f = () => {
+        if (g.screen !== 'jogo') return;
+        list.forEach((n, i) => {
+          if (did.has(i) || g.now() < n.ms - 10) return;
+          did.add(i);
+          legs(n.to).forEach(([a, b], s) => {
+            const id = 80 + i * 2 + s; ev('pointerdown', id, at(a));
+            const go = () => { const q = Math.min(1, Math.max(0, (g.now() - n.ms) / (n.to.ms - n.ms))); if (i !== 1 || !s) ev('pointermove', id, at(a) + (at(b) - at(a)) * q); if (g.now() < n.to.ms + 150) requestAnimationFrame(go); else ev('pointerup', id, at(b)); };
+            requestAnimationFrame(go);
+          });
+        });
+        requestAnimationFrame(f);
+      };
+      f();
+      return list.map(n => legs(n.to).length);
+    });
+    assert.deepStrictEqual(legs, [2, 2, 2]);
+    await p.waitForFunction(() => guitarrero.play.glide && guitarrero.now() > slides[0].ms + 300, null, { timeout: 60000, polling: 5 }); await shot(p, 'slide-duplo');
+    await p.waitForFunction(() => slides[2].to.st, null, { timeout: 60000 });
+    assert.deepStrictEqual(await p.evaluate(() => slides.map(n => [n.st, n.to.st, n.worth])), [[1, 1, 2], [1, 2, 2], [1, 1, 2]], 'os dois dedos chegam; com um só, perde a chegada');
+    return [p, 'os dois polegares arrastam juntos; com um só, a chegada se perde'];
   },
   async 'ligadas no toque'() {                              // hammer-on: segura uma e bate na outra; pull-off: aperta as duas e solta a primeira
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -3103,6 +3135,47 @@ const cases = {
     const rung = await p.evaluate(() => rung), moons = rung.filter(r => r[0] === 5 || r[0] === 6).length; assert(rung.filter(r => r[0] === 'volta').length === moons && rung.every(r => r[1] > 0.2 && r[1] <= 2.5), JSON.stringify(rung));
     return [p, `entram e saem sem deixar nada; na partida, ${rung.length - moons} gestos com som`];
   },
+  async 'segunda voz'() {                                     // #205: sai da faixa da voz, só enquanto quem canta afina, e a ficha a desliga
+    const id = 'na-gruta-do-rei-da-montanha', p = await open('?site&auto', { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true });
+    const got = await p.evaluate(async () => {
+      const RATE = 22050, stem = Float32Array.from({ length: RATE * 7 }, (_, i) => { let s = 0; for (let h = 1; h < 9; h++) s += 0.12 / h * Math.sin(2 * Math.PI * 220 * h * i / RATE + h); return s; }), Real = window.AudioContext, L = await import('/js/lift.js');
+      const wav = d => { const b = new DataView(new ArrayBuffer(44 + d.length * 2)), t = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); t(0, 'RIFF'); b.setUint32(4, 36 + d.length * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, RATE, true); b.setUint32(28, RATE * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, 'data'); b.setUint32(40, d.length * 2, true); d.forEach((v, i) => b.setInt16(44 + i * 2, Math.round(v * 32767), true)); return new Blob([b]); };
+      const Enc = window.AudioEncoder; window.AudioEncoder = undefined; const own = await L.keep(stem, stem); window.AudioEncoder = Enc;
+      let turn = 0;
+      async function render(on) {
+        let made;
+        window.AudioContext = class extends OfflineAudioContext { constructor() { super(2, 44100 * 5, 44100); made = this; } get state() { return 'running'; } };
+        const snd = await import(`/js/sound.js?c${++turn}`); await snd.wake(); await snd.pedalsLoaded(); window.AudioContext = Real;
+        await snd.loadFile(wav(stem), 0, own, true); snd.start(0);
+        for (const [t, semi] of [[1.5, on ? 4 : 0], [3, 0]]) made.suspend(t).then(() => { snd.choir(semi); setTimeout(() => OfflineAudioContext.prototype.resume.call(made), 150); });
+        const y = await made.startRendering(); return [y.getChannelData(0), y.getChannelData(1), snd.gesturing()];
+      }
+      const off = await render(false), on = await render(true), far = (a, b) => { let s = 0; for (let i = Math.round(a * 44100); i < b * 44100; i++) s += (on[0][i] - off[0][i]) ** 2; return Math.sqrt(s / ((b - a) * 44100)); };
+      // a nota que entrou, por comparação: 4 semitons acima de 220 Hz
+      const at = f => { let re = 0, im = 0; for (let i = 2 * 44100; i < 2.8 * 44100; i++) { const v = on[0][i] - off[0][i]; re += v * Math.cos(2 * Math.PI * f * i / 44100); im += v * Math.sin(2 * Math.PI * f * i / 44100); } return Math.hypot(re, im); };
+      return { before: far(0.3, 1.45), on: far(1.8, 2.9), after: far(3.5, 4.8), third: at(220 * 2 ** (4 / 12)), same: at(220), side: on[0].every((v, i) => v === on[1][i]), gest: on[2] };
+    });
+    assert(got.before < 1e-6 && got.after < 1e-6 && got.on > 0.03 && got.third > 5 * got.same && got.side && !got.gest, JSON.stringify(got));
+    // Uma música da pessoa, com a faixa da voz guardada
+    await p.evaluate(async id => {
+      const S = await import('/js/studio.js'), L = await import('/js/lift.js'), cat = await (await fetch('data/catalog.json')).json(), s = cat.songs.find(x => x.id === id), chart = await (await fetch(`data/${s.chart}`)).json(), audio = await (await fetch((await import("/js/config.js")).AUDIO + s.audio)).blob();
+      const made = await S.receive({ title: 'Cantiga', artist: 'Da casa', ms: s.length_ms, file: 'x' }, audio, chart, 0), RATE = 22050, stem = new Float32Array(Math.ceil(s.length_ms / 1000 * RATE));
+      for (const [ms, d, t] of chart.melody) if (t) for (let i = Math.round(ms * RATE / 1000), n = Math.round(d * RATE / 1000), j = 0; j < n && i + j < stem.length; j++) stem[i + j] = 0.2 * Math.sin(2 * Math.PI * 440 * 2 ** ((t - 69) / 12) * j / RATE);
+      const own = await L.keep(stem, stem), db = await new Promise(r => { const o = indexedDB.open('guitarrero-estudio'); o.onsuccess = () => r(o.result); }), t = db.transaction(['songs', 'files'], 'readwrite'), one = q => new Promise(r => { q.onsuccess = () => r(q.result); });
+      const a = await one(t.objectStore('songs').get(made.id)), f = await one(t.objectStore('files').get(made.id));
+      t.objectStore('songs').put({ ...a, melody: chart.melody.length, lifts: ['voz'] }); t.objectStore('files').put({ ...f, lifts: { voz: own } }, made.id); await new Promise(r => { t.oncomplete = r; }); db.close();
+    }, id);
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu');
+    await p.evaluate(() => { window.sung = []; const post = MessagePort.prototype.postMessage; MessagePort.prototype.postMessage = function (m, ...x) { if (m && 'semi' in m) sung.push([Math.round(guitarrero.now()), m.semi]); return post.call(this, m, ...x); }; });
+    const sheet = async () => { await song(p, 'Cantiga'); await step(p, 'instrumento'); await p.tap('#com-voz'); };
+    await sheet(); assert.strictEqual(await p.getAttribute('#cantar-coro', 'aria-checked'), 'true'); await shot(p, 'segunda-voz'); assert.deepStrictEqual(await tidy(p, '#cantar'), []);
+    await p.tap('#cantar-comecar'); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }); await at(p, 14000);
+    const all = await p.evaluate(() => sung.map(v => v[1])), up = all.filter(v => v); assert(up.length > 3 && up.every(v => Math.abs(v) >= 3 && Math.abs(v) <= 5), JSON.stringify(all));
+    await p.tap('#botao-pausa'); await p.tap('[data-in="pausa"] .sair'); await p.waitForFunction(() => guitarrero.screen === 'musicas');
+    await sheet(); await p.tap('#cantar-coro'); assert.match(await p.textContent('#cantar-coro'), /desligada/); await p.evaluate(() => { sung.length = 0; });
+    await p.tap('#cantar-comecar'); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }); await at(p, 9000); assert.deepStrictEqual(await p.evaluate(() => sung), [], 'desligada, e soou');
+    return [p, `a música sai igual sem ela; afinado, entra na terça, com ${up.length} trocas em 14 s; desligada, nada`];
+  },
   async 'pedaleira'() {                                      // #202: o pedal só soa com a nota longa na mão, e a tela monta, troca a ordem, ouve e guarda
     const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true });
     const got = await p.evaluate(async () => {
@@ -4520,6 +4593,7 @@ const chosen = n => (slice ? slice.includes(n) : !process.env.CASO || n === proc
   if (sums || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'mouth_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU boca de quem canta: ${e.message}`); }
   if (sums || process.env.CASO === 'pedaleira') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'pedal_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU pedaleira: ${e.message}`); }
   if (sums || process.env.CASO === 'som dos gestos') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'gesto_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU contas do som dos gestos: ${e.message}`); }
+  if (sums || process.env.CASO === 'segunda voz') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'coro_test.mjs')], { cwd: ROOT })); } catch (e) { bad++; console.log(`  FALHOU contas da segunda voz: ${e.message}`); }
   if (sums || process.env.CASO === 'mais alto') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'lift_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU instrumento mais alto: ${e.message}`); }
   if (sums || process.env.CASO === 'ouvido') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'band_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU fila da separação: ${e.message}`); }
   if (sums || process.env.CASO === 'menu') try { process.stdout.write(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'home_test.mjs')])); } catch (e) { bad++; console.log(`  FALHOU início: ${e.message}`); }

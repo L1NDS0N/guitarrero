@@ -15,7 +15,9 @@ final class Lift {
     final File file;
     final double lag;                                       // segundos que a faixa está depois da gravação
     final float room;                                       // quanto baixar a soma para ela caber
-    Lift(File file, double lag, double room) { this.file = file; this.lag = lag; this.room = (float) room; }
+    final boolean sung;                                     // a faixa é a da voz, e dela só se ouve a segunda voz (Coro)
+    Lift(File file, double lag, double room) { this(file, lag, room, false); }
+    Lift(File file, double lag, double room, boolean sung) { this.file = file; this.lag = lag; this.room = (float) room; this.sung = sung; }
 
     /* ---------------------------------------------- soma */
 

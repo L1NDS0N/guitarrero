@@ -562,7 +562,8 @@ final class Game implements Rules.Events {
                 if (lastFinger[side] == id && c != null) { int was = c.did(); c.add(x, y); int did = c.did() & ~was; if (did != 0) edge(0, Thumbs.spin(side, did)); }
                 Rules.Note g = rules.glide;
                 if (g != null && (g.from.mask & (int) old[0]) != 0) {      // slide: o dedo muda de botão sem apertar de novo, e fica nele até soltar; na ligada, não sai de onde está
-                    if (g.tie == 0 && (m & g.mask) != 0) { old[0] = g.mask; old[3] = 2; edge(0, g.mask << 12); }
+                    int to = g.tie == 0 ? Thumbs.goal(g, Integer.numberOfTrailingZeros((int) old[0])) : -1;
+                    if (to >= 0 && (m >> to & 1) != 0) { old[0] = 1 << to; old[3] = 2; edge(0, 1 << to + 12); }
                     return;
                 }
                 if (board.pins || m == 0 || rules.dragging() || old[3] == 2 || old[3] != 0 && holding((int) old[0])) return;     // na nota de arrastar, passar por cima de outro botão não é apertar
@@ -757,7 +758,7 @@ final class Game implements Rules.Events {
                 Rules.Note[] notes = voice ? Sing.sheet(c.melody, c.beats, c.bar) : notes(c, d);
                 File f = lib.audio(s, v -> { if (me == job) progress = v; return me == job; });
                 if (me != job) return;
-                snd.load(s.bundled, f, s.silence, trial == null && !voice ? s.lift : null);
+                snd.load(s.bundled, f, s.silence, voice ? canto.voice(s) : trial == null ? s.lift : null);
                 synchronized (this) { if (me == job) ready = () -> { chart = c; if (room) { pending = notes; net.send(Online.msg("loaded")); } else fresh(); }; }
             } catch (Exception e) {
                 host.log("ERRO " + e);
@@ -856,8 +857,9 @@ final class Game implements Rules.Events {
         yard.gaze = how > 1 ? how - 2 : Lens.gaze(views, now);
     }
 
+    private Kit.Strike strike;                              // na bateria, o que abre os pedais
     private boolean again;                                  // recomeço: só a cortina
-    private void play(Rules.Note[] notes) {
+    private void play(Rules.Note[] notes) throws JSONException {
         int kind = trial != null ? Entrance.NONE : calm ? Entrance.FADE : again && !match ? Entrance.AGAIN : Entrance.FULL, d = set() ? mDiff : diff;
         enter.open(kind, notes.length == 0 ? song.lead : notes[0].ms, Board.ahead(d, SPEED[speed]), song.lead);
         again = false; endAt = 0;
@@ -880,6 +882,7 @@ final class Game implements Rules.Events {
         if (match) { stands.start(rules, matchOff, k); meet(n); } else { board.mate = null; board.duo = null; }
         showLyrics();
         moonTold = 0; taught = -1e9;
+        strike = !signs && !singing && song.part.equals("bateria") ? new Kit.Strike(Kit.notes(chart.notes, d)) : null;      // a bateria abre os pedais a cada acerto (#205)
         board.moons = new Moons(singing || rules.kit || !moonsOn ? new Rules.Note[0] : notes, chart.beats, chart.bar, n, chart.moves);
         try { gestos = new Gesto.Watch(chart.notes.getJSONArray(3), chart.moves); } catch (JSONException e) { gestos = null; }
         board.moonView.calm = calm;
@@ -1207,7 +1210,7 @@ final class Game implements Rules.Events {
             }
             Air air = byHand ? hand.air : null;
             double heard = now;                             // até onde as regras já ouviram: com a mão, um pouco atrás do som
-            if (singing) canto.step(now, rules, auto, false);
+            if (singing) { canto.step(now, rules, auto, false); snd.choir(canto.other(now)); }
             else if (byHand) {
                 if (air != null) {
                     int[] got = Hand.read(air);
@@ -1221,13 +1224,13 @@ final class Game implements Rules.Events {
             }
             boolean held = false;
             for (Rules.Note n : rules.hold) held |= n != null;
-            rules.bend = tilt.step(t, held, board.moons.busy(now)); snd.sway(held, rules.bend);        // a lua (#22) tem a vez no manche
+            rules.bend = tilt.step(t, held, board.moons.busy(now)); if (strike != null) strike.step(now, rules.notes, rules.hits); snd.sway(strike != null ? strike.held : held, strike != null ? strike.bend : rules.bend);        // a lua (#22) tem a vez no manche
             if (tilt.take() || star) rules.star();
             if (board.moons.touch) board.moons.curl(curl(0), curl(1)); else for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
             board.moons.step(now, rules.spOn);
             final int fire = board.moons.lit;
             if (fire > 0) { for (float[] a : HOWL[fire]) snd.fx("uivo", a[0], a[1]); snd.fx(SPEECH[fire], 1, LOUDER[fire]); }
-            if (gestures && gestos != null) gestos.step(now, rules, board.moons, snd);        // na faixa separada, o próprio instrumento responde (#207); sem ela, só a alavanca
+            if (gestures && gestos != null && !singing) gestos.step(now, rules, board.moons, snd);        // na faixa separada, o próprio instrumento responde (#207); sem ela, só a alavanca
             if (board.moons.lever > 0 && !(gestures && snd.gesturing()) && song.part.isEmpty()) snd.lever(board.moons.lever, chart.chords.fromE(now));      // alavanca é da guitarra; o som dos outros instrumentos o dono ainda vai escolher
             board.moves.on = sticky && tricks;
             for (float[] v : spins) board.moves.stick((int) v[0], v[1]);

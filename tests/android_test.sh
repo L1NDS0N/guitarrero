@@ -30,13 +30,14 @@ import { Past, COLS } from './web/js/past.js';
 import { marked } from './tests/thumbs_test.mjs';
 import fs from 'node:fs';
 const out = [];
-let seed = 8, spins = 0, slides = 0, tied = 0;
+let seed = 8, spins = 0, slides = 0, twice = 0, tied = 0;
 const bar = past => { let a = 0; for (let c = 0; c < COLS; c++) { const { tall, parts } = past.sum(c); a = a * 0.9 + tall; for (const [l, till] of parts) a += (l + 2) * till; } return a; };       // o que está pintado na barra do topo
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/charts/' + f), 'shared/charts/na-gruta-do-rei-da-montanha.json']) for (const lanes of LANES) for (const mode of ['auto', 'bom', 'ruim', 'dedos', 'dedo ruim', 'manche', 'sem setas', 'teclado']) {
   const plain = JSON.parse(fs.readFileSync(f)), diff = Math.floor(rnd() * 4), chart = rnd() < 0.5 ? marked(plain, diff, rnd) : plain, col = { 2: 3, 3: 5, 4: 4, 5: 5, 6: 6 }[lanes];
   const touch = mode === 'manche' || mode === 'teclado' ? { split: true, easy: true, fair: true } : mode === 'sem setas' ? { split: rnd() < 0.5, easy: false, flat: true, fair: true, pins: rnd() < 0.3 } : mode.startsWith('dedo') ? { split: rnd() < 0.7, easy: true, moons: rnd() < 0.8, slide: rnd() < 0.8, tie: rnd() < 0.8, pins: rnd() < 0.3 } : null;       // os três do fim são da sala
   if (touch) for (const n of chart.notes[diff]) if (rnd() < 0.12 && lanes > 2) n[col] = (1 << Math.min(lanes, 3 + Math.floor(rnd() * 3))) - 1;     // as do projeto não têm combinação grande
+  if (touch && chart.moves) for (const [a, b, how] of chart.moves) if (how === 1 && lanes > 2 && rnd() < 0.35) for (const n of chart.notes[diff]) if (n[0] === a || n[0] === b) n[col] = 5 << Math.floor(rnd() * (lanes - 2));      // slide de acorde (#250)
   const drawn = masks(chart.notes[diff], lanes), notes = chart.notes[diff].map((n, i) => [n[0], n[1], n[2], drawn[i]]), steps = [], want = [];
   const p = new Play(chart, diff, lanes, { auto: mode === 'auto', touch });
   p.stick = mode === 'manche'; p.bare = mode === 'teclado';
@@ -56,7 +57,7 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
         if (p.notes[i].tie === HAMMER) { down |= press[i]; up.push([t + 30, a.mask]); } else held = held & ~a.mask | press[i];
         up.push([t + 60 + notes[i][1] * rnd(), press[i]]); i++; continue;
       }
-      if (a?.st === 1 && !p.notes[i].tie && !p.notes[i].cut && held & a.mask) { slides++; held = held & ~a.mask | press[i]; up = up.filter(u => u[1] !== a.mask); up.push([Math.max(t + 60, notes[i][0] + 40) + notes[i][1] * rnd(), press[i]]); pulls.push([t, 1 << 12 + Math.log2(press[i])]); i++; continue; }      // slide: chega sem apertar
+      if (a?.st === 1 && !p.notes[i].tie && !p.notes[i].cut && held & a.mask) { slides++; const pair = press[i] & press[i] - 1, one = pair && mode !== 'dedos' && rnd() < 0.3; if (pair) twice++; held = held & ~a.mask | press[i]; up = up.filter(u => u[1] !== a.mask); up.push([Math.max(t + 60, notes[i][0] + 40) + notes[i][1] * rnd(), press[i]]); pulls.push([t, (one ? pair : press[i]) << 12]); i++; continue; }      // slide: chega sem apertar
       if (a) { up = up.filter(u => u[1] !== a.mask); held &= ~a.mask; }
       if (b) { down |= press[i]; up.push([mode === 'dedos' || rnd() < 0.7 ? 1e9 : t + 40 + rnd() * 300, press[i]]); i++; continue; }
       down |= press[i]; const n = p.notes[i], drag = n.pull || n.moon ? t + 20 + rnd() * (mode === 'dedos' ? 220 : 700) : 0; if (drag && n.moon) { spins++; for (const s of [0, 1]) if (n.turn[s]) { const good = rnd() < 0.85 || mode === 'dedos'; pulls.push([drag + 300, spin(s, (good ? n.moon : 1) << (wayOf(n.turn[s]) > 0 === good ? 0 : 2))]); } } else if (drag) pulls.push([drag, rnd() < 0.85 || mode === 'dedos' ? n.pull : n.pull.map(d => d && d % 4 + 1)]); up.push([Math.max(t + 40 + notes[i][1] * rnd() * 1.2, mode === 'dedos' && drag ? drag + (n.moon ? 330 : 30) : 0), press[i]]); i++; }
@@ -81,7 +82,7 @@ for (const f of [...fs.readdirSync('tests/songs/charts').map(f => 'tests/songs/c
   out.push({ stick: p.stick, bare: p.bare, len, felt, beats: chart.beats, bars: chart.bars, moves: chart.moves ?? null, climax: chart.climax ?? null, touch, diff, lanes, auto: mode === 'auto', notes, steps, want });
 }
 if (tied < 30) throw new Error(`só ${tied} ligadas`);
-if (slides < 12) throw new Error(`só ${slides} slides`);
+if (slides < 12 || twice < 5) throw new Error(`só ${slides} slides, ${twice} duplos`);
 if (spins < 8) throw new Error(`só ${spins} luas no toque`);
 console.log(JSON.stringify(out));
 JS
@@ -234,6 +235,7 @@ node tests/lens_test.mjs "$T/camera.json"
 node tests/lift_test.mjs "$T/faixa.json"
 node tests/pedal_test.mjs "$T/pedais.json"
 node tests/gesto_test.mjs "$T/gestos-som.json"
+node tests/coro_test.mjs "$T/coro.json"
 node tests/drill_test.mjs "$T/treino.json"
 node tests/causo_test.mjs "$T/historia.json"
 node tests/arrange_test.mjs "$T/botoes.json"

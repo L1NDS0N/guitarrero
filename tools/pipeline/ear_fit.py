@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Banco de provas do ouvido (web/js/ear.js): bandas com a resposta conhecida, para medir as notas e ajustar os pesos. À mão.
 
-  ear_fit.py PASTA            faz 42 músicas (8 estilos, 3 de cada, e 18 pesadas), separa os instrumentos e mede as notas
+  ear_fit.py PASTA            faz 48 músicas (10 estilos, 3 de cada, e 18 pesadas), separa os instrumentos e mede as notas
   ear_fit.py PASTA --ajusta   refaz também os pesos, web/js/ear-fit.js
 
 As pesadas têm guitarra distorcida e um riff que volta igual; em seis há um solo por cima da base, e em outras seis o riff às vezes volta com o fim
@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 SF2 = os.environ.get("SF2", "/usr/share/sounds/sf2/FluidR3_GM.sf2")
 TPQ, EIGHTHS = 480, [i / 2 for i in range(8)]
 GUITARS = [25, 26, 27, 28, 29, 30, 30, 29]
-# estilo: andamento, compassos da guitarra (tempo, duração, tipo), volume da bateria e da voz. p: quinta; r: nota só; c: acorde; a: dedilhado; m: melodia
+# estilo: andamento, compassos da guitarra (tempo, duração, tipo), volume da bateria e da voz. p: quinta; r: nota só; c: acorde; a: dedilhado; m: melodia; s e u: o violão batido em todas as cordas, para baixo e para cima
 STYLES = {
     "rock": (116, [[(0, 1.5, "p"), (1.5, .5, "p"), (2, 2, "p")], [(0, .5, "p"), (.5, .5, "p"), (1.5, .5, "p"), (2, 1, "p"), (3, 1, "p")]], 1, .8),
     "punk": (168, [[(t, .5, "p") for t in EIGHTHS], [(0, 2, "p"), (2, 2, "p")]], 1, .8),
@@ -36,6 +36,8 @@ STYLES = {
     "riff": (138, [[(0, .25, "r"), (.5, .25, "r"), (.75, .25, "r"), (1.5, .5, "p"), (2, .25, "r"), (2.5, .5, "p"), (3, 1, "p")],
                    [(0, .25, "r"), (.5, .25, "r"), (.75, .25, "r"), (1.5, .5, "p"), (2.5, 1.5, "p")]], 1.1, .7),
     "limpa": (104, [[(t + .5, .25, "c") for t in range(4)], [(0, 1, "c"), (1.5, .5, "c"), (2, 1, "c"), (3, .5, "c")]], .9, 1),
+    "batida": (100, [[(0, 1, "s"), (1, .5, "s"), (1.5, .5, "u"), (2.5, .5, "u"), (3, .5, "s"), (3.5, .5, "u")], [(t, .5, "u" if t % 1 else "s") for t in EIGHTHS], [(0, 1.5, "s"), (1.5, .5, "u"), (2, 1, "s"), (3, 1, "s")]], .8, .9),
+    "ressoa": (88, [[(t, 4 - t, "a") for t in EIGHTHS], [(t, 2 - t % 2, "a") for t in EIGHTHS]], .6, .9),
     "contra": (120, [[(.5, 1.5, "p"), (2.75, 1.25, "p")], [(.75, .75, "p"), (2.25, 1.75, "p")]], 1.2, .9),
 }
 
@@ -73,6 +75,8 @@ def song(folder, style, seed, bars=12):
     bpm, pats, drum, voice = STYLES[style]
     rnd = random.Random(f"{style}{seed}")
     bpm, program = round(bpm * rnd.uniform(.88, 1.14)), rnd.choice(GUITARS)
+    if style in ("batida", "ressoa"):
+        program = 24 + seed % 2
     drum, voice = drum * rnd.uniform(.7, 1.4), voice and voice * rnd.uniform(.6, 1.2)
     parts = {"guitarra": [], "baixo": [], "bateria": [], "voz": []}
     chords, mel = [rnd.choice([40, 45, 43, 38, 41]) for _ in range(4)], 64
@@ -82,7 +86,8 @@ def song(folder, style, seed, bars=12):
             ln *= .55 if kind == "r" else .84 if kind in "pa" and ln <= 1 else .95                    # solta a corda antes de tocar de novo
             if kind == "m":
                 mel = min(84, max(59, mel + rnd.choice([-5, -3, -2, 2, 3, 5])))
-            tones = {"p": [r, r + 7, r + 12], "r": [r], "c": [r + 12, r + 16, r + 19, r + 24], "a": [r + (12, 19, 24, 28, 31, 28, 24, 19)[i % 8]], "m": [mel]}[kind]
+            tones = {"p": [r, r + 7, r + 12], "r": [r], "c": [r + 12, r + 16, r + 19, r + 24], "a": [r + (12, 19, 24, 28, 31, 28, 24, 19)[i % 8]], "m": [mel],
+                     "s": [r, r + 7, r + 12, r + 16, r + 19, r + 24], "u": [r + 24, r + 19, r + 16, r + 12]}[kind]
             vel = rnd.randint(88, 112)
             parts["guitarra"] += [(o + t, ln, p, vel) for p in tones]
         parts["baixo"] += [(o + t, .48, r - 12 if r >= 40 else r, rnd.randint(80, 100)) for t in ([0, 1, 2, 2.5, 3] if k % 2 else [0, 1.5, 2, 3])]
@@ -100,7 +105,15 @@ def song(folder, style, seed, bars=12):
     tone = {"guitarra": (program, 0), "baixo": (33, 1), "bateria": (0, 9), "voz": (rnd.choice([52, 53, 85]), 2)}
     force = {"guitarra": .09, "baixo": .09, "bateria": .1 * drum, "voz": .09 * (voice or 0)}
     parts = {k: v for k, v in parts.items() if v}
+    hand = {}                                                     # a mão passa pelas cordas: uma depois da outra
+    if style == "batida":
+        for i, (t, ln, p, v) in enumerate(parts["guitarra"]):
+            hand[t] = hand.get(t, -1) + 1
+            parts["guitarra"][i] = (t + hand[t] * .008 * bpm / 60, ln, p, v)
     sound = {k: play(folder / k, v, *tone[k], bpm) for k, v in parts.items()}
+    if hand:
+        near = sorted(hand)
+        parts["guitarra"] = [(max(h for h in near if h <= t + 1e-6), ln, p, v) for t, ln, p, v in parts["guitarra"]]
     mix = np.zeros((max(map(len, sound.values())), 2))
     for k, s in sound.items():
         mix[:len(s)] += s / (np.sqrt((s ** 2).mean()) + 1e-9) * force[k]
@@ -262,9 +275,9 @@ def main():
             rows = sum(pool.map(some, range(3)), [])
         total = lambda rows, k: sum(s["score"].get(k, 0) for s in rows)
         share = lambda rows, a, b: f"{100 * total(rows, a) / total(rows, b):.0f}%" if total(rows, b) else "não se aplica"
-        for name, mine in (("oito estilos", STYLES), ("pesadas", ("pesado", "solista")), ("com o fim do riff trocado", ("variada",))):
+        for name, mine in (("dez estilos", STYLES), ("pesadas", ("pesado", "solista")), ("com o fim do riff trocado", ("variada",))):
             g = [s for s in rows if s["part"] == "guitarra" and s["song"].rstrip("0123456789") in mine]
-            print(f"{name}, guitarra: {share(g, 'right', 'notes')} certas, acha {share(g, 'found', 'true')}, duplas em nota solta {share(g, 'double', 'single')}, pista no rumo da melodia {share(g, 'way', 'pairs')}, riff igual na volta {share(g, 'same', 'again')}, fim trocado {share(g, 'own', 'end')} certo, acha {share(g, 'got', 'mine')}")
+            print(f"{name}, guitarra: {share(g, 'right', 'notes')} certas, acha {share(g, 'found', 'true')}, duplas em nota solta {share(g, 'double', 'single')}, acorde batido em dupla {share(g, 'wide', 'strums')}, pista no rumo da melodia {share(g, 'way', 'pairs')}, riff igual na volta {share(g, 'same', 'again')}, fim trocado {share(g, 'own', 'end')} certo, acha {share(g, 'got', 'mine')}")
         for part in ("guitarra", "baixo", "bateria"):
             t = {k: sum(s["score"][k] for s in rows if s["part"] == part) for k in ("notes", "true", "right", "found", "long", "cut")}
             print(f"{part}: {100 * t['right'] / t['notes']:.0f}% certas, acha {100 * t['found'] / t['true']:.0f}%, longas sem cauda {100 * t['cut'] / max(1, t['long']):.0f}%")

@@ -1,5 +1,5 @@
 // Teclado, controle (Gamepad API, layout padrão) e toque viram máscaras de pistas.
-import { sideOf, spin, swipe, Curl, HOLD } from './thumbs.js';
+import { legs, sideOf, spin, swipe, Curl, HOLD } from './thumbs.js';
 export const KEYS = { 2: ['KeyF', 'KeyJ'], 3: ['KeyD', 'KeyF', 'KeyJ'], 4: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'], 5: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK'],
   6: ['KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL'] };
 // L2 6, L1 4, R1 5, R2 7, X 0, Quadrado 2: a mesma ordem do PS1
@@ -52,7 +52,7 @@ export class Input {
   drag(id, x, y, brink, over = null, glide = null, t = performance.now()) {
     const path = this.from.get(id);
     if (!path) return;
-    if (glide && !glide.tie && glide.from.mask >> this.touch.get(id) & 1 && glide.mask >> over & 1 && over !== null) {      // slide: o dedo muda de botão sem apertar de novo
+    if (glide && !glide.tie && over !== null && legs(glide).some(([l, to]) => l === this.touch.get(id) && to === over)) {      // slide: o dedo muda de botão sem apertar de novo
       this.touch.set(id, over); this.prev |= 1 << over; this.swipes |= 1 << 12 + over; this.went.set(id, 2);
     }
     const s = sideOf(this.touch.get(id), this.lanes);

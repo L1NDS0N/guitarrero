@@ -44,7 +44,7 @@ final class DeviceRig {
             JSONObject box = null;
             Pedal.Board b = null;
             for (int at = 0; on && System.nanoTime() - seen < ALONE * 1_000_000L; ) {
-                if (made != chains || box != amp) b = new Pedal.Board(RATE, made = chains, box = amp);
+                if (made != chains || box != amp) b = new Pedal.Board(RATE, made = chains, box = amp, part.equals("bateria"));
                 double to = bend;
                 for (int i = 0; i < STEP; i++, at = (at + 1) % x.length) { b.step(x[at], true, to); buf[i] = (short) Math.round(Lift.soft((float) (b.a * 1.3)) * 32767); }
                 if (t.write(buf, 0, STEP) < 0) break;

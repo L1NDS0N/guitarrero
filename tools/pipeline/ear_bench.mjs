@@ -29,6 +29,8 @@ for (const dir of process.argv.slice(2)) {
         score.single++; score.double += many(m);
         if (a && a !== g && a[2].length === 1 && g[0] - a[0] <= 700) { score.pairs++; score.way += Math.sign(g[2][0] - a[2][0]) === Math.sign(low(m) - low(notes[i - 1][4])); }
       });
+      Object.assign(score, { strums: 0, wide: 0 });
+      if (hit.some(g => g?.[2].length > 3)) hit.forEach((g, i) => { if (g?.[2].length > 3) { score.strums++; score.wide += many(notes[i][4]); } });      // violão batido: em dupla ou mais?
       if (form) [...form.form].forEach((c, i) => {          // o fim trocado do riff: as notas são as dele, ou as de sempre?
         if (c !== 'a') return;
         const tail = list => list.map(x => x[0]).filter(t => t >= i * form.ms + form.cut - 30 && t < (i + 1) * form.ms - 30), a = tail(notes), b = tail(true_), hits = (x, y) => x.filter(t => y.some(u => Math.abs(t - u) <= 60)).length;

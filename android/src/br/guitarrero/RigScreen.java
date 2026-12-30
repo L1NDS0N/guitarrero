@@ -25,16 +25,17 @@ final class RigScreen {
 
     RigScreen(Game g, Art a, Pedal.Table table) { this.g = g; this.a = a; this.table = table; use(part); }
 
-    // Cada instrumento tem a sua montagem; enquanto a pessoa não monta a do baixo ou a do teclado, vale a da guitarra
+    // Cada instrumento tem a sua montagem; enquanto a pessoa não monta a do baixo ou a do teclado, vale a da guitarra. A bateria começa vazia: o efeito dela soa em todo acerto
+    private boolean drums() { return part.equals("bateria"); }      // sem amplificador, e o balanço dela é a virada
     private String key() { return part.equals("guitarra") ? KEY : KEY + "/" + part; }
-    List<String[]> list() { return Pedal.rig(table, g.person.prize.got, g.host.load(key(), g.host.load(KEY, "")), part); }
+    List<String[]> list() { return Pedal.rig(table, g.person.prize.got, g.host.load(key(), drums() ? "[]" : g.host.load(KEY, "")), part); }
     private String ampKey() { return part.equals("guitarra") ? "amp" : "amp/" + part; }
-    Pedal.Amps amps() { return new Pedal.Amps(table, g.person.prize.got, g.host.load(ampKey(), g.host.load("amp", ""))); }
+    Pedal.Amps amps() { return new Pedal.Amps(table, g.person.prize.got, drums() ? "" : g.host.load(ampKey(), g.host.load("amp", ""))); }
     private void keep(Pedal.Amps m) { g.host.save(ampKey(), m.toString()); use(part); play(); }
     private int seen() { String on = amps().on; for (int i = 0; i < table.amps.size(); i++) if (table.amps.get(i).id.equals(on)) return i; return 0; }
     /** Leva para a partida os pedais ligados e o amplificador do instrumento que se vai tocar. */
-    void use(String p) { boolean on = Pedal.RIGS.contains(p); if (on) part = p; g.snd.pedals(on ? Pedal.chains(table, list()) : Collections.<JSONArray>emptyList(), on ? amps().build(table) : null); }
-    private void turn(String p) { part = p; pick = page = 0; box = seen(); alone(null); if (on) { g.snd.hear(null, null, p); play(); } }
+    void use(String p) { boolean on = Pedal.RIGS.contains(p); if (on) part = p; g.snd.pedals(on ? Pedal.chains(table, list()) : Collections.<JSONArray>emptyList(), on ? amps().build(table) : null, on && drums()); }
+    private void turn(String p) { part = p; if (drums() && tab == 2) tab = 0; pick = page = 0; box = seen(); alone(null); if (on) { g.snd.hear(null, null, p); play(); } }
     /** Os que vieram com estas conquistas, pelo nome. */
     List<String> won(List<Prize.Mark> got) { List<String> l = new ArrayList<>(); for (Prize.Mark m : got) if (table.slots.contains(m.id)) l.add("Vaga nova na pedaleira"); for (Pedal.Item p : table.all) for (Prize.Mark m : got) if (m.id.equals(p.by)) l.add("Pedal novo: " + p.name); for (Pedal.Amp x : table.amps) for (Prize.Mark m : got) if (m.id.equals(x.by)) l.add("Amplificador novo: " + x.name); return l; }
 
@@ -133,7 +134,7 @@ final class RigScreen {
         a.rect(sx, sy, sw, 38, 0xff5b3420); a.rect(sx + 2, sy + 2, sw - 4, 34, 0xff7a4a2c);
         float b = on || finger >= 0 ? sway(t) : 0, kx = sx + sw * (0.5f + b * 0.44f);
         a.rect(Math.max(sx + 2, Math.min(sx + sw - 24, kx - 11)), sy + 4, 22, 30, 0xffe8a83c);
-        a.text("Balançar", sx + sw / 2, sy + 19, 14, Art.CREAM, 0, false, true);
+        a.text(drums() ? "Virada" : "Balançar", sx + sw / 2, sy + 19, 14, Art.CREAM, 0, false, true);
         boolean stems = false;
         for (Library.Song s : g.lib.songs) stems |= s.lift != null;
         lines(solo != null ? "Ouvindo só: " + solo : any ? table.get(l.get(i)[0]).text : "Escolha um pedal da coleção para começar.", x, y + 51, w, 13.5f, 1);
@@ -148,7 +149,7 @@ final class RigScreen {
         List<Pedal.Combo> sets = table.combos(part);
         int have = 0;
         for (Pedal.Item p : mine) if (p.free(g.person.prize.got)) have++;
-        String[] tabs = TABS.clone();
+        String[] tabs = drums() ? java.util.Arrays.copyOf(TABS, 2) : TABS.clone();
         tabs[0] += " " + have + "/" + mine.size();
         g.group(tabs, tab, x, y, w, 36, i -> { tab = i; page = 0; });
         y += 42;

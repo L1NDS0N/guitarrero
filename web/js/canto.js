@@ -1,5 +1,6 @@
 // Cantar (#76): a ficha antes da música, o microfone durante ela e as faixas na tela. Quem julga é sing.js. Nada é gravado nem enviado. Igual a SingScreen.java.
 import { Sing, sheet, range, GUESS, LEAK, QUIET } from './sing.js';
+import { second } from './coro.js';
 import { exit, phones } from './tuner.js';
 import { context, at, latency } from './sound.js';
 import { side, glow, tall, W, H } from './art.js';
@@ -9,11 +10,12 @@ const AHEAD = 3600, PAST = 1300;        // ms à vista, antes e depois de agora
 const frame = free => (tall() ? [252, Math.min(280, H - 330), 14] : [216, 130, free ? 54 : 134]);
 /** Quanto a letra desce, para ficar junto das faixas. */
 export const LOW = 138;
+const HOLD = 250;                       // ms: a segunda voz (coro.js) espera isto por outra leitura afinada
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 
 export class Canto {
   /** free: Cantoria, só letra e faixas, sem microfone, pontos nem recorde.
-   *  home: { opt, tune() abre a tela do atraso, start(música) começa, best(música) o recorde cantando, find(música, andamento, sinal) escuta a voz, level() a dificuldade, lost(texto) o microfone parou }. */
+   *  home: { opt, store() guarda opt, tune() abre a tela do atraso, start(música) começa, best(música) o recorde cantando, find(música, andamento, sinal) escuta a voz, level() a dificuldade, lost(texto) o microfone parou }. */
   constructor(home) {
     this.home = home; this.box = document.querySelector('#cantar');
     this.free = false; this.got = null; this.turn = null; this.sing = null; this.out = '';
@@ -51,11 +53,14 @@ export class Canto {
       return go.focus();
     }
     const late = opt.sing?.[this.out], best = this.home.best(s), start = free => () => { this.free = free; this.box.close(); this.home.start(s); }, go = button('Começar a cantar', 'comecar', start(false), true);
+    const more = button(`Segunda voz quando afinar: ${opt.coro ? 'ligada' : 'desligada'}`, 'coro', () => { opt.coro = !opt.coro; this.home.store(); this.draw(); this.box.querySelector('#cantar-coro').focus(); });
+    more.setAttribute('role', 'switch'); more.setAttribute('aria-checked', !!opt.coro);
+    const two = s.lifts?.includes('voz');
     row.append(go, button('Só karaokê', 'livre', start(true)), button(late === undefined ? 'Acertar o atraso' : 'Medir de novo', 'medir', () => { this.back = true; this.box.close(); this.home.tune(); }));
+    if (two) row.append(more);
     this.box.replaceChildren(leave, title, el('p', 'Cada faixa é uma sílaba: mais alta, mais aguda. O risco é a sua voz, e a faixa acende quando você acerta. Qualquer oitava vale.'),
       el('p', 'Use fone com fio, se tiver: sem fone, a música entra no microfone, e o Bluetooth atrasa.', 'aviso'),
-      el('p', late === undefined ? 'O atraso da voz ainda não foi medido. Acerte uma vez, leva dez segundos.' : `Atraso da voz: ${late} ms, já descontado.`),
-      el('p', 'Só karaokê: letra e faixas, sem microfone e sem pontos.'),
+      el('p', `Atraso da voz: ${late === undefined ? 'falta medir, leva dez segundos' : `${late} ms, já descontado`}. Só karaokê: sem microfone nem pontos.`),
       el('small', `${best ? `No ${this.home.level()}, seu recorde cantando é ${best.score.toLocaleString('pt-BR')}. ` : ''}O microfone só ouve durante a música. Nada é gravado nem sai do aparelho.`), row);
     go.focus();
   }
@@ -99,10 +104,18 @@ export class Canto {
   notes(chart) { return { ...chart, notes: chart.notes.map(() => sheet(chart.melody, chart.beats, chart.bars)) }; }
   play(chart, diff) {
     this.sing = new Sing(chart.melody, diff, this.home.opt.sing?.[this.out] ?? Math.round(latency()) + GUESS + this.home.opt.offset, phones(this.out) ? QUIET : LEAK);
-    this.range = range(chart.melody);
+    this.range = range(chart.melody); this.by = second(chart.melody, chart.chords ?? []);
   }
   /** all: acabou a música. */
   step(now, play, all) { if (this.free) return this.sing.guide(now, play); this.on = !all; if (this.robot && this.turn) this.sing.robot(now); this.sing.step(now, play, all); }
+
+  /** De quantos semitons é a segunda voz agora: só com a pessoa afinada; 0 é nenhuma. */
+  other(now) {
+    const { sing } = this, last = sing.trail[sing.trail.length - 1];
+    if (this.free || !this.on || !last?.[2] || now - sing.heard > sing.lag + HOLD) return 0;
+    let i = -1; while (i + 1 < sing.notes.length && sing.notes[i + 1].ms <= now + 30) i++;
+    return i < 0 || now > sing.notes[i].end + HOLD ? 0 : this.by[i];
+  }
 
   /** As faixas, no lugar da esteira: o tempo corre para a esquerda, e o risco da voz acaba perto da linha de agora. */
   paint(c, play, now, speed) {

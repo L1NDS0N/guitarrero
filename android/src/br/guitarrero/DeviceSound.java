@@ -102,7 +102,7 @@ final class DeviceSound implements Sound {
         peekClose(0);
         free();
         this.silence = silence;
-        if (own != null && file != null && android.os.Build.VERSION.SDK_INT >= 26) try { mix = new DeviceMix(file, own); mix.pedals(chains, amp); Log.i("Guitarrero", "SOM com a faixa do instrumento"); }
+        if (own != null && file != null && android.os.Build.VERSION.SDK_INT >= 26) try { mix = new DeviceMix(file, own); mix.pedals(chains, amp, drums); Log.i("Guitarrero", "SOM com a faixa do instrumento"); }
         catch (IOException | RuntimeException e) { Log.w("Guitarrero", "sem a faixa do instrumento: " + e); }        // toca como sempre
         late = kept().getInt(learnt(), 80);
         if (mix != null) return;
@@ -130,10 +130,12 @@ final class DeviceSound implements Sound {
     @Override public synchronized void stop() { wide(false); cries.hush(); lever(3, 0); if (playing && !waiting) { if (mix != null) mix.stop(); else if (mp != null) mp.pause(); } playing = false; }
     private java.util.List<org.json.JSONArray> chains = java.util.Collections.emptyList();
     private org.json.JSONObject amp;
+    private boolean drums;
     private DeviceRig rig;
-    @Override public synchronized void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject a) { chains = l; amp = a; if (mix != null) mix.pedals(l, a); }
+    @Override public synchronized void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject a, boolean d) { chains = l; amp = a; drums = d; if (mix != null) mix.pedals(l, a, d); }
     @Override public synchronized void sway(boolean held, double bend) { if (mix != null) mix.sway(held, bend); }
-    @Override public synchronized boolean gesturing() { return mix != null; }
+    @Override public synchronized boolean gesturing() { return mix != null && !mix.sung(); }
+    @Override public synchronized void choir(int semi) { if (mix != null) mix.choir(semi); }
     @Override public synchronized void gesture(int kind, double len) { if (mix != null) mix.gesture(kind, len); }
     @Override public synchronized void turn(double part, boolean won) { if (mix != null) mix.turn(part, won); }
     @Override public synchronized void cut() { if (mix != null) mix.cut(); }

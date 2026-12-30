@@ -44,7 +44,7 @@ final class Blend {
     private final double lag;
     private final float room;
     private float lift = Lift.PLAY;
-    private volatile boolean blue, missed, held;
+    private volatile boolean blue, missed, held, live;
     private volatile double bend;
     private volatile java.util.List<org.json.JSONArray> chains = java.util.Collections.emptyList();
     private volatile org.json.JSONObject amp;
@@ -54,15 +54,19 @@ final class Blend {
     private Gesto.Sound gesto;                              // nasce com a fita aberta, para já ter ouvido a nota quando o gesto vier
     private boolean quick;                                  // o erro e a volta dele, na hora; o fogo azul, aos poucos
     private long at;
+    private final Coro.Choir[] choir;                       // a segunda voz de quem canta; null: a faixa é de um instrumento
+    private volatile int semi;
 
-    Blend(Tape mix, Tape stem, Lift l) { this.mix = mix; this.stem = stem; lag = l.lag; room = l.room; }
+    Blend(Tape mix, Tape stem, Lift l) { this.mix = mix; this.stem = stem; lag = l.lag; room = l.room; choir = l.sung ? new Coro.Choir[1] : null; }
 
     /** O fogo azul acendeu ou apagou. */
     void blue(boolean on) { blue = on; }
     /** No erro o instrumento some; no próximo acerto, volta ao volume que tinha. */
     void missed(boolean on) { missed = on; }
     /** Os pedais ligados (#202), por onde a faixa passa enquanto há nota longa na mão, e o amplificador (#206), por onde passa sempre. */
-    void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject a) { amp = a; chains = l; }
+    void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject a, boolean drums) { live = drums; amp = a; chains = l; }      // drums: ver live em Pedal.Board
+    /** A segunda voz de agora, em semitons; 0 cala. */
+    void choir(int by) { semi = by; }
     void sway(boolean on, double to) { held = on; bend = to; }
     /** O som dos gestos (#207), antes dos pedais. */
     synchronized void gesture(int kind, double len) { if (gesto == null) gesto = new Gesto.Sound(mix.rate); gesto.start(kind, len); }
@@ -71,7 +75,7 @@ final class Blend {
     private Pedal.Board board() {
         if (made != chains || box != amp) {
             made = chains; box = amp;
-            try { board = made.isEmpty() && box == null ? null : new Pedal.Board(mix.rate, made, box); } catch (org.json.JSONException e) { board = null; }      // sem eles, a música toca como sempre
+            try { board = made.isEmpty() && box == null ? null : new Pedal.Board(mix.rate, made, box, live); } catch (org.json.JSONException e) { board = null; }      // sem eles, a música toca como sempre
         }
         return board;
     }
@@ -97,18 +101,14 @@ final class Blend {
         float goal = goal();
         quick = missed || quick && Math.abs(goal - lift) > 0.002f;
         float ease = 1f / (mix.rate * (quick ? 0.01f : goal > lift ? 0.12f : 0.3f));
+        if (choir != null) { sing(out, n, p, step, has); return n; }
         Pedal.Board fx = board();
         if (gesto == null) gesto = new Gesto.Sound(mix.rate);
         boolean on = held;
         double to = bend;
         for (int i = 0; i < n; i++) {
             double q = p + i * step;
-            long k = (long) Math.floor(q);
-            float f = (float) (q - k), s = 0;
-            if (k + 2 < has && k >= 0) {                    // curva pelas quatro amostras em volta: a faixa tem outra taxa
-                float a = stem.get(k - 1, 0), b = stem.get(k, 0), c = stem.get(k + 1, 0), d = stem.get(k + 2, 0);
-                s = b + f * ((c - a) / 2 + f * (a - 2.5f * b + 2 * c - d / 2 + f * ((d - a) / 2 + 1.5f * (b - c))));
-            }
+            float s = curve(q, has);
             lift += (goal - lift) * ease;
             gesto.step(s);
             double mid = gesto.idle() ? s : (gesto.l + gesto.r) / 2, a = mid;       // os pedais são de uma via só: o lado volta depois deles
@@ -121,5 +121,25 @@ final class Blend {
         at += n;
         mix.move(at); stem.move(there(at) - 1);
         return n;
+    }
+    /** A faixa entre duas amostras: curva pelas quatro em volta, porque ela tem outra taxa. */
+    private float curve(double q, long has) {
+        long k = (long) Math.floor(q);
+        if (k + 2 >= has || k < 0) return 0;
+        float f = (float) (q - k), a = stem.get(k - 1, 0), b = stem.get(k, 0), c = stem.get(k + 1, 0), d = stem.get(k + 2, 0);
+        return b + f * ((c - a) / 2 + f * (a - 2.5f * b + 2 * c - d / 2 + f * ((d - a) / 2 + 1.5f * (b - c))));
+    }
+    /** Cantando, a gravação sai inteira, e da faixa da voz só se ouve a segunda. */
+    private void sing(short[] out, int n, double p, double step, long has) {
+        if (choir[0] == null) choir[0] = new Coro.Choir(mix.rate);
+        choir[0].set(semi);
+        float goal = blue ? 1.3f : 1, ease = 1f / (mix.rate * 0.12f);
+        for (int i = 0; i < n; i++) {
+            lift += (goal - lift) * ease;
+            float y = lift * (float) choir[0].step(curve(p + i * step, has));
+            for (int c = 0; c < 2; c++) out[i * 2 + c] = (short) Math.round(Lift.soft((mix.get(at + i, c) + y) * room) * 32767);
+        }
+        at += n;
+        mix.move(at); stem.move(there(at) - 1);
     }
 }

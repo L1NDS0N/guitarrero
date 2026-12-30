@@ -66,7 +66,7 @@ final class DiscCheck {
         Check.plank(p, 1);                           // Minhas músicas
         p.shot("disco-estudio");
         p.typed = "Forró da Vó: São João";
-        p.tap(533, 28);                                     // Baixar para PS1
+        ps1(p);                                     // Baixar para PS1
         must(p.g.disc.open && p.g.disc.mine() == 3, "abrir o cartão, sem a que não tem notas no Fácil: " + p.g.disc.mine());
         p.tap(550, 10 + 72);                                // Nome
         p.tap(250, 10 + 72 + 3 * 37);                       // e mais uma, do jogo
@@ -74,12 +74,12 @@ final class DiscCheck {
 
         // espaço: avisa antes, e o botão não aparece
         to.free = 1000000;
-        p.tap(673, 10 + 27); p.tap(533, 28);
+        p.tap(673, 10 + 27); ps1(p);
         p.shot("disco-sem-espaco");
         p.tap(550, 10 + 308);
         must(!p.g.disc.busy() && to.dir.list().length == 0, "montou sem espaço");
         to.free = 1L << 40;
-        p.tap(673, 10 + 27); p.tap(533, 28);
+        p.tap(673, 10 + 27); ps1(p);
 
         // encheu no meio, som que não abre, e parar no meio
         to.full = true; make(p); to.full = false;
@@ -99,7 +99,7 @@ final class DiscCheck {
         p.shot("disco-gravando");
         p.g.key(Game.Key.BACK); p.step(16);
         must(!p.g.disc.open && p.g.screen == Game.Screen.STUDIO && p.g.disc.busy(), "voltar fecha só o cartão, e o disco segue");
-        p.tap(533, 28); p.tap(180, 10 + 308);               // Parar
+        ps1(p); p.tap(180, 10 + 308);               // Parar
         p.holdPcm = false;
         p.until(() -> !p.g.disc.busy(), 16, "parar");
         must(p.g.disc.said().startsWith("Parado") && to.dir.list().length == 0, "parar deixou " + java.util.Arrays.toString(to.dir.list()));
@@ -127,6 +127,8 @@ final class DiscCheck {
         n.tap(401, 28); n.step(16); n.shot("disco-640");
         System.out.println("  ok   disco: " + a.length / 1000000 + " MB iguais aos da web, byte a byte; parar, disco cheio e som que falta não deixam sobra");
     }
+    /** Em Minhas Músicas: Mais, Baixar para PS1. */
+    private static void ps1(Check.Phone p) { p.step(16); Check.on(p, "Mais"); Check.on(p, "Baixar para PS1"); }
     private static void make(Check.Phone p) throws Exception {
         p.tap(550, 10 + 308);
         must(p.g.disc.busy() || !p.g.disc.said().isEmpty(), "o botão de montar não pegou");

@@ -2,16 +2,18 @@
 // O que liga e desliga está em OPTIONS, na main.js; ajuste novo que não estiver num assunto daqui aparece em Tela.
 
 export const SUBJECTS = [                                   // na ordem da tela; assunto sem nada para mostrar some
-  ['jogo', 'Jogo', ['split', 'slide', 'tie', 'moon', 'arrow', 'pulls', 'pins']],
+  ['jogo', 'Jogo', ['split', 'slide', 'tie', 'moon', 'arrow', 'pins']],
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'up']],
-  ['som', 'Som', ['cry', 'buzz', 'hum', 'silent', 'wide', 'tuner', 'pedals']],
+  ['som', 'Som', ['theme', 'cry', 'buzz', 'hum', 'wide', 'tuner', 'pedals']],
   ['salas', 'Salas', ['rival', 'vroom', 'take', 'memes', 'memeOut']],
   ['controle', 'Controle', ['botoes', 'pads', 'moves', 'shake', 'lean', 'hand', 'skins', 'rever']],
-  ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'cloud', 'space', 'bells', 'rom', 'about']],
+  ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'silent', 'cloud', 'space', 'bells', 'rom', 'about']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
+  ['arrow', 'Notas com seta', 'Algumas notas pedem para arrastar o dedo para onde a seta aponta. Escolha em quais dificuldades.'],
   ['rever', 'Ver a apresentação de novo', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
   ['place', 'Cenário', 'O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões.'],
+  ['theme', 'Música do menu', 'A viola e o violão que tocam no menu. Na partida eles se calam.'],
   ['tuner', 'Afinar a voz (teste)', 'Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado.'],
   ['pedals', 'Pedaleira', 'Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem.'],
   ['skins', 'Meus botões', 'Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando.'],
@@ -29,13 +31,13 @@ export const OTHERS = [                                     // chave, nome, lege
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];
 export const NOW = 'Vale na hora, até no meio da música, pela pausa.', LATER = 'Vale a partir da próxima partida.';
-export const LATE = ['split', 'slide', 'tie', 'moon', 'arrow', 'pulls'], QUIET = ['rival', 'vroom', 'take', 'memes', 'memeOut', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+export const LATE = ['split', 'slide', 'tie', 'moon', 'arrow'], QUIET = ['theme', 'rival', 'vroom', 'take', 'memes', 'memeOut', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
 // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha web/assets/opcoes.webp (tools/opcoes_art.py)
-export const PICTURES = ['split', 'pulls', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
+export const PICTURES = ['split', 'arrow', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 
 const $ = s => document.querySelector(s);
 const PHONE = ['pads', 'bells', 'about'];
-const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', skins: 'abrir-botoes', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', graficos: 'graficos', botoes: 'abrir-arranjo' }, SPIN = ['shake', 'lean', 'rival', 'place', 'graficos'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', skins: 'abrir-botoes', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', graficos: 'graficos', arrow: 'op-setas', theme: 'op-tema', botoes: 'abrir-arranjo' }, SPIN = ['arrow', 'theme', 'shake', 'lean', 'rival', 'place', 'graficos'], CLASS = { hand: 'abrir-mao', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
 /** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?, como se lê em voz alta] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {

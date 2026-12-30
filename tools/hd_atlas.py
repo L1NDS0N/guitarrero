@@ -1,6 +1,6 @@
 """Os desenhos do jogo em alta, para a web: o mesmo gerador do disco, 4 vezes maior e sem reduzir as cores.
 
-Uso: hd_atlas.py build/gen saida/  (depois de generate_assets.py; escreve hd.webp, sd.webp, hd.json e turma.webp)
+Uso: hd_atlas.py build/gen saida/  (depois de generate_assets.py; escreve hd.webp, sd.webp e hd.json)
 """
 import json
 import re
@@ -89,7 +89,6 @@ def main(gen, outdir):
     full.resize((W // K, H // K), Image.Resampling.BOX).save(outdir / "sd.webp", quality=92, method=6)   # aparelho sem placa de vídeo
     # na ordem dos SPR_ do C, que é como o cenário pede; null = não tem em alta
     (outdir / "hd.json").write_text(json.dumps({"w": W, "h": H, "k": K, "ids": [n if n in pos else None for n in names], "pos": pos}, separators=(",", ":")) + "\n")
-    Image.open(g.ROOT / "assets/raw/turma.png").convert("RGB").save(outdir / "turma.webp", quality=88, method=6)
     print(f"  atlas em alta: {len(pos)} desenhos, {W}x{H}, {(outdir / 'hd.webp').stat().st_size // 1024} KB")
 
 

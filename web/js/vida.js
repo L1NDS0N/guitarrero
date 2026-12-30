@@ -155,7 +155,7 @@ export class Vida {
   open(tab = 'jornada') { this.#tab = tab; this.#draw(); this.box.showModal(); }
   #draw(focus) {
     const TABS = { jornada: 'Jornada', treino: 'Treino', conquistas: 'Conquistas', estante: 'Estante', rosto: 'Rosto' }, opt = this.#opt;
-    const name = el('input'), dice = el('button', '', 'Sortear'), done = el('button', 'principal', 'Pronto'), tabs = el('div', 'opcoes', ...Object.entries(TABS).map(([k, t]) => {
+    const name = el('input'), dice = el('button', '', 'Sortear'), done = el('button', 'icone fechar', el('i')), tabs = el('div', 'opcoes', ...Object.entries(TABS).map(([k, t]) => {
       const b = el('button', '', t);
       b.type = 'button'; b.dataset.aba = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', k === this.#tab); b.setAttribute('aria-pressed', k === this.#tab);
       b.onclick = () => { this.#tab = k; this.#draw(`[data-aba="${k}"]`); };
@@ -167,11 +167,11 @@ export class Vida {
     name.onchange = () => { put(perfil.clean(name.value)); name.value = this.name; this.changed(); };
     dice.type = done.type = 'button';
     dice.onclick = () => { const p = perfil.draw(this.name); put(p.name); opt.pic = p.pic; this.#store(); this.#draw('#vida-sortear'); this.changed(); };
-    dice.id = 'vida-sortear'; done.id = 'fechar-vida'; done.onclick = () => this.box.close();
+    dice.id = 'vida-sortear'; done.id = 'fechar-vida'; done.setAttribute('aria-label', 'Fechar'); done.onclick = () => this.box.close();
     const body = el('div', 'miolo', ...this[`_${this.#tab}`]());
     body.setAttribute('role', 'tabpanel'); body.tabIndex = -1;
     const h = el('h2', '', 'Sua página'); h.id = 'vida-titulo';
-    this.box.replaceChildren(el('header', '', this.face(64), el('div', 'nome', h, el('div', 'linha', name, dice))), tabs, body, done);
+    this.box.replaceChildren(el('header', '', this.face(64), el('div', 'nome', h, el('div', 'linha', name, dice)), done), tabs, body);
     if (focus) this.box.querySelector(focus)?.focus();
   }
   #goals() {

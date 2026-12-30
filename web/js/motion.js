@@ -1,7 +1,7 @@
 // Liga o sensor de movimento, o manche e as setas às contas de tilt.js, e guarda o ajuste de Opções.
-import { Tilt, upright, OFF, NORMAL } from './tilt.js';
+import { Tilt, upright, OFF, NORMAL, LOOSE } from './tilt.js';
 
-const LEVEL = ['Desligado', 'De leve', 'Normal', 'Com força'];
+const LEVEL = ['Desligado', 'De leve', 'Normal', 'Com força'], SLACK = ['Firme', 'Média', 'Solta'];
 const DME = globalThis.DeviceMotionEvent, webkit = 'GestureEvent' in globalThis, flip = webkit ? -1 : 1;      // o WebKit dá a aceleração com o sinal trocado
 const asks = webkit && typeof DME?.requestPermission === 'function';      // iPhone: só lê o movimento com um sim, pedido num toque. O Chrome novo também tem a função, mas lê sem perguntar
 
@@ -17,6 +17,8 @@ export class Motion {
     this.hand = touch ? 'toque' : 'tecla';
     opt.shake ??= asks ? OFF : NORMAL;
     if (!LEVEL[opt.shake]) opt.shake = NORMAL;
+    if (!SLACK[opt.lean]) opt.lean = LOOSE;
+    this.tilt.lithe = opt.lean;
     if (!this.able) this.tilt.sense = OFF; else this.#set(opt.shake);
     if (this.able && asks && opt.shake) addEventListener('click', () => this.#ask(), { once: true });      // já disse sim noutra visita; o iPhone quer um toque por visita
     addEventListener('pointerdown', e => { if (e.pointerType === 'touch') this.hand = 'toque'; }, true);
@@ -26,7 +28,7 @@ export class Motion {
   }
   #arrow(e, down) { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.code]; if (d) this.tilt.arrow(d, down); return !!d; }
   /** Opções ao padrão. No iPhone, sem o sim da pessoa, o padrão é desligado. */
-  reset() { if (!this.#allowed) this.opt.shake = OFF; if (this.able) this.#set(this.opt.shake); this.changed(); }
+  reset() { this.tilt.lithe = this.opt.lean; if (!this.#allowed) this.opt.shake = OFF; if (this.able) this.#set(this.opt.shake); this.changed(); }
   #set(v) { this.tilt.sense = this.#allowed ? this.#lent && !v ? NORMAL : v : OFF; }
   get on() { return this.able && this.#allowed && !!this.opt.shake; }
   /** Numa lição do treino (#148) o gesto vale mesmo desligado nas partidas. Entra num toque, que é quando o iPhone deixa pedir. */
@@ -65,6 +67,8 @@ export class Motion {
   }
 
   /** Em Opções: o valor de agora, e passar para o próximo. */
+  slack() { return SLACK[this.opt.lean]; }
+  ease() { this.tilt.lithe = this.opt.lean = (this.opt.lean + 1) % SLACK.length; this.store(); this.changed(); }
   level() { return LEVEL[this.#allowed ? this.opt.shake : OFF]; }
   async next() {
     this.said = '';

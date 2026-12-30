@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, DRILLS, DRILL, PALS, PAPO, STORY, SCENE }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, DRILLS, DRILL, PALS, PAPO, STORY, SCENE }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -153,7 +153,7 @@ final class Game implements Rules.Events {
     private float dragY, scroll;
     private boolean dragged;
 
-    private static final class Button { float x, y, w, h; Runnable go; }
+    private static final class Button { float x, y, w, h; Runnable go; String text; }
     private final List<Button> buttons = new ArrayList<>();
     /** Lugar de cada botão da tela de agora, para o teste conferir que cabem nela. */
     List<float[]> places() { List<float[]> l = new ArrayList<>(); for (Button b : buttons) l.add(new float[] {b.x, b.y, b.w, b.h}); return l; }
@@ -164,6 +164,7 @@ final class Game implements Rules.Events {
     final CupScreen cups;                                   // torneios (null sem servidor)
     final PalsScreen pals;                                 // quem joga pela internet (null sem servidor)
     final PapoScreen papos;                                 // chat da sala
+    final RigScreen rack;                                   // a pedaleira
     final BellScreen bells;                                 // avisos com o jogo fechado
     final LifeScreen person;                                // resumo da partida e página da pessoa
     /** O nome na tela; só vai para fora depois que a pessoa entra numa sala (name). */
@@ -240,6 +241,7 @@ final class Game implements Rules.Events {
         try { person = new LifeScreen(this, a, new Prize.Table(Library.text(lib.files.asset("vida.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         try { folk = new Folk(this, a, new JSONObject(Library.text(lib.files.asset("quintal.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         cups = wan == null ? null : new CupScreen(this, a, wan);
+        try { rack = new RigScreen(this, a, new Pedal.Table(Library.text(lib.files.asset("pedais.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         bells = new BellScreen(this, a);
         bells.plan();
         papos = new PapoScreen(this, a);
@@ -256,6 +258,7 @@ final class Game implements Rules.Events {
         List<String> off = java.util.Arrays.asList("silent", "pulls", "calm", "pins", "up", "take");       // desligadas de fábrica
         for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], off.contains(OPTIONS[i][0]) ? "0" : "1").equals("1"));
         tilt.sense = num("shake", Tilt.NORMAL, SHAKE.length - 1);
+        tilt.lithe = num("lean", Tilt.LOOSE, SLACK.length - 1);
         diff = num("diff", 1, 3); lanes = Math.max(2, num("lanes", 4, 6)); speed = num("speed", 0, 2);
         view = num("rival", Rival.COMPACT, Rival.OFF);
         yard.place = num("place", 0, Yard.PLACES.length - 1);
@@ -528,6 +531,7 @@ final class Game implements Rules.Events {
             return;
         }
         x /= zoom; y = y / zoom - lift;
+        if (screen == Screen.PEDALS && rack.touch(id, x, y, kind)) return;
         if (kind == 0) { dragY = y; dragged = false; fingers.put(id, new float[] {0}); }
         else if (!fingers.containsKey(id)) return;
         else if (kind == 1) {
@@ -687,6 +691,7 @@ final class Game implements Rules.Events {
         screen = Screen.LOADING;
         if (byHand) hand.play(n, signs());
         if (voice) canto.listen(auto);
+        rack.use();                                         // uma conquista de agora há pouco pode ter trazido um pedal
         snd.ambience(false);
         Thread t = new Thread(() -> {
             try {
@@ -1049,7 +1054,7 @@ final class Game implements Rules.Events {
             }
             boolean held = false;
             for (Rules.Note n : rules.hold) held |= n != null;
-            rules.bend = tilt.step(t, held, board.moons.busy(now));        // a lua (#22) tem a vez no manche
+            rules.bend = tilt.step(t, held, board.moons.busy(now)); snd.sway(held, rules.bend);        // a lua (#22) tem a vez no manche
             if (tilt.take() || star) rules.star();
             if (board.moons.touch) board.moons.curl(curl(0), curl(1)); else for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
             board.moons.step(now);
@@ -1148,6 +1153,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.PAPO) papos.draw(vw);
         else if (screen == Screen.SPACE) space.draw(vw);
         else if (screen == Screen.BELLS) bells.draw(vw);
+        else if (screen == Screen.PEDALS) rack.draw(vw, t);
         else if (screen == Screen.TUNER) tuner.draw(vw);
         else if (screen == Screen.SING) canto.draw(vw);
         else if (screen == Screen.YARD) folk.draw(vw);
@@ -1188,6 +1194,7 @@ final class Game implements Rules.Events {
             case OPTIONS: w = 372; h = OptionsScreen.UP_H; break;
             case SEAT: w = 552; break;
             case BELLS: h = BellScreen.UP_H; break;
+            case PEDALS: h = RigScreen.UP_H; break;
             case SING: w = 514; break;
             case TUNER: w = 640; break;
             case MEMES: w = 660; break;
@@ -1249,6 +1256,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.SEAT || screen == Screen.WATCH) stands.leave("");
         else if (screen == Screen.SPACE) space.back();
         else if (screen == Screen.BELLS) bells.back();
+        else if (screen == Screen.PEDALS) rack.back();
         else if (screen == Screen.TUNER) tuner.back();
         else if (screen == Screen.SING) canto.back();
         else if (screen == Screen.RANK) records.back();
@@ -1285,7 +1293,7 @@ final class Game implements Rules.Events {
 
     boolean button(String s, float x, float y, float w, float h, boolean on, boolean big, Runnable go) {
         Button b = new Button();
-        b.x = x; b.y = y; b.w = w; b.h = h; b.go = go;
+        b.x = x; b.y = y; b.w = w; b.h = h; b.go = go; b.text = s;
         boolean f = usePad && focus == buttons.size();
         buttons.add(b);
         a.rect(x - 1.5f, y - 1.5f, w + 3, h + 3, f ? 0xff1c56b0 : Art.INK);
@@ -1625,6 +1633,8 @@ final class Game implements Rules.Events {
     int view() { return view; }
     void nextView() { view((view + 1) % Rival.NAMES.length); }
     void nextPlace() { set("place", yard.place = (yard.place + 1) % Yard.PLACES.length); }
+    static final String[] SLACK = {"Firme", "Média", "Solta"};                        // Tilt.lithe
+    void ease() { set("lean", tilt.lithe = (tilt.lithe + 1) % SLACK.length); }
     void shake() { set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length); }
     int graphics() { return Math.max(-1, Math.min(3, Integer.parseInt(host.load("graficos", "-1")))); }
     /** Automático, Alto, Médio, Leve, Mínimo e de novo. */

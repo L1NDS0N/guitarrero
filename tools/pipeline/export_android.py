@@ -62,6 +62,8 @@ def main(out):
     Image.open(WEB / "assets/turma.webp").resize((320, 416), Image.Resampling.LANCZOS).save(a / "turma.webp", quality=80, method=6)
     faces = Image.open(WEB / "assets/retratos.webp").convert("RGBA")
     faces.resize((faces.width * 3 // 4, faces.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "retratos.webp", quality=74, alpha_quality=60, method=6)
+    stomps = Image.open(WEB / "assets/pedais.webp").convert("RGBA")
+    stomps.resize((stomps.width * 3 // 4, stomps.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "pedais.webp", quality=76, alpha_quality=70, method=6)
     Image.open(WEB / "assets/luas.webp").resize((768, 192), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=80, alpha_quality=80, method=6)
     Image.open(WEB / "assets/bateria.webp").resize((960, 768), Image.Resampling.LANCZOS).save(a / "bateria.webp", quality=80, alpha_quality=80, method=6)
     art = Image.open(WEB / "assets/opcoes.webp")
@@ -77,7 +79,7 @@ def main(out):
     shutil.copy(SHARED / "catalog.json", a)
     for f in ("ps1.pak", "TEX.PAK"):                # o jogo do PS1 e a arte dele, para montar o disco (Burn.java)
         shutil.copy(WEB / "assets" / f, a)
-    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "quintal.json", "treino.json", "causo.json", "causo-bonecos.json"):
+    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "pedais.json", "quintal.json", "treino.json", "causo.json", "causo-bonecos.json"):
         shutil.copy(SHARED / f, a)
     shutil.copy(WEB / "assets/causo/arquivos.json", a / "causo-arquivos.json")      # as cenas da história, o aplicativo baixa quando ela é aberta (Nets.java)
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web

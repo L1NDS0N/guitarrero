@@ -12,16 +12,18 @@ final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
         {"Jogo", "split", "slide", "tie", "moon", "arrow", "pulls", "pins"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
-        {"Som", "cry", "buzz", "hum", "silent", "wide", "tuner"},
+        {"Som", "cry", "buzz", "hum", "silent", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
-        {"Controle", "pads", "moves", "shake", "hand"},
+        {"Controle", "pads", "moves", "shake", "lean", "hand"},
         {"Aparelho", "graficos", "place", "cam", "cloud", "space", "rever", "bells"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
         {"place", "Cenário", "O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões."},
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
+        {"pedals", "Pedaleira", "Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem."},
         {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
+        {"lean", "Inclinar ondula a nota", "O quanto o celular inclina até a nota longa ondular. Solta: um tantinho já basta. Firme: bastante."},
         {"rival", "Tela da outra pessoa", "A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma."},
         {"hand", "Tocar com gestos", "Na frente da câmera, sem encostar na tela: com a pinça dos dedos ou com letras de Libras."},
         {"graficos", "Gráficos", "O quanto o jogo capricha no desenho. Mais leve, ele corre melhor em celular fraco."},
@@ -58,8 +60,10 @@ final class OptionsScreen {
         switch (key) {
             case "rever": o.go = g::welcome; break;
             case "tuner": o.go = () -> g.tuner.open(Game.Screen.OPTIONS); break;
+            case "pedals": o.go = g.rack::open; break;
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
+            case "lean": o.flips = o.on = true; o.now = Game.SLACK[g.tilt.lithe]; o.verb = "Trocar"; o.go = g::ease; break;
             case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place]; o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
             case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;
             case "graficos": o.flips = o.on = true; o.now = g.graphics() < 0 ? "Automático" : Game.GRAPHICS[g.graphics()][0]; o.verb = "Trocar"; o.go = g::nextGraphics;
@@ -76,7 +80,8 @@ final class OptionsScreen {
         switch (k) {
             case "rival": case "vroom": case "take": case "memes": case "memeOut": return g.rooms();
             case "moves": return g.stickInUse();
-            case "rever": case "space": case "bells": return g.fromMenu();
+            case "lean": return g.tilt.sense != Tilt.OFF;
+            case "rever": case "space": case "bells": case "pedals": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;
             case "hand": return g.fromMenu() && g.hand.able;
             case "cloud": return g.fromMenu() && g.cloud != null;

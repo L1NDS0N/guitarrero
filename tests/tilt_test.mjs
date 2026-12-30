@@ -3,7 +3,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Tilt, sway, upright, OFF, LIGHT, NORMAL, STRONG } from '../web/js/tilt.js';
+import { Tilt, sway, upright, OFF, LIGHT, NORMAL, STRONG, FIRM, EASY, LOOSE } from '../web/js/tilt.js';
 import { ready, quiver } from '../web/js/cue.js';
 
 const G = 9.81, rad = Math.PI / 180;
@@ -11,10 +11,10 @@ let seed = 21;
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, runs = [];
 
 /** Um aparelho na mão. lay: quanto está deitado (0 em pé, 90 no colo); roll(t): inclinado para a direita, em graus; push(t): [x, y, z] a mais. */
-function hold({ sense = NORMAL, hz = 50, ms = 6000, lay = 40, roll = () => 0, push = () => [0, 0, 0], held = () => false, taken = () => false, stick = () => [0, 0], arrow = () => 0 }) {
+function hold({ sense = NORMAL, lithe = LOOSE, hz = 50, ms = 6000, lay = 40, roll = () => 0, push = () => [0, 0, 0], held = () => false, taken = () => false, stick = () => [0, 0], arrow = () => 0 }) {
   const m = new Tilt(), steps = [], want = [];
   let shakes = 0, most = 0, least = 0, at = 1000, key = 0, frame = 0;
-  m.sense = sense;
+  m.sense = sense; m.lithe = lithe;
   for (; at < 1000 + ms; at += 1000 / hz * (0.9 + rnd() * 0.2)) {
     const t = at - 1000, r = roll(t) * rad, l = lay * rad, p = push(t), n = () => (rnd() - 0.5) * 0.3;
     const a = [-G * Math.sin(r) + p[0] + n(), G * Math.cos(r) * Math.cos(l) + p[1] + n(), G * Math.cos(r) * Math.sin(l) + p[2] + n()].map(Math.fround);
@@ -27,7 +27,7 @@ function hold({ sense = NORMAL, hz = 50, ms = 6000, lay = 40, roll = () => 0, pu
     steps.push(row);
     if (shook || ++frame % 10 === 0) want.push([steps.length - 1, +shook, b, sway(b, at, (frame % 97) / 97)]);
   }
-  runs.push({ sense, steps, want });
+  runs.push({ sense, lithe, steps, want });
   return { shakes, most, least };
 }
 /** Quem bate os polegares na tela: um tranquinho curto a cada toque, para trás e de volta. */
@@ -55,6 +55,11 @@ export function check() {
       const swing = hold({ sense: LIGHT, hz, lay, held: t => t > 1000, roll: t => from + 22 * Math.sin(Math.max(0, t - 1200) / 1000 * 2 * Math.PI * 1.5) });
       assert(!swing.shakes && swing.most > 0.4 && swing.least < -0.4, `no ritmo de ${from}: ${JSON.stringify(swing)}`);
     }
+    // Sensibilidade (#161): na mão firme, com o tremor de sempre, nada; o vaivém pequeno de quem toca, bem mais solto do que firme
+    const hand = t => 0.6 * Math.sin(t / 900) + 0.35 * Math.sin(t / 170), wave = t => 6 * Math.sin(t / 1000 * 2 * Math.PI * 3);
+    for (const lithe of [FIRM, EASY, LOOSE]) { const r = hold({ hz, lay, lithe, ms: 9000, roll: hand, held: t => t % 3000 > 800 }); assert(!r.shakes && Math.max(r.most, -r.least) < 0.05, `a mão parada ondulou ${JSON.stringify(r)}`); }
+    const [firm, easy, loose] = [FIRM, EASY, LOOSE].map(lithe => { const r = hold({ sense: LIGHT, hz, lay, lithe, roll: wave, held: () => true }); assert(!r.shakes, 'ondular não quebra a garrafa'); return r.most - r.least; });      // de ponta a ponta: a nota pode começar no meio do vaivém
+    assert(firm < 0.05 && easy > 0.1 && loose > 0.4, `6 graus, 3 vezes por segundo: ${firm} ${easy} ${loose}`);
     assert(!hold({ sense: LIGHT, hz, lay, roll: t => (t < 2000 ? 0 : Math.min(70, (t - 2000) / 4)) }).shakes, 'virar o aparelho de uma vez não é tranco');
   }
   assert.strictEqual(hold({ push: t => jolt(18, 220, 2)(t).map((v, i) => v + jolt(18, 220, 2, 3500)(t)[i]) }).shakes, 2, 'dois trancos separados');

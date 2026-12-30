@@ -74,7 +74,7 @@ const rang = new Set(), rung = () => {
   window.rings = { seen: [], bad: [] };
   let last = -1e9, n = 0, turn = 0;
   const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (window.guitarrero?.navOf?.(this.buffer)) { n++; last = performance.now(); } return start.apply(this, a); };
-  const where = () => [...document.querySelectorAll('dialog[open]')].at(-1)?.id || guitarrero.screen, quiet = () => ['jogo', 'aula', 'cena', 'assistindo'].includes(guitarrero.screen) || document.querySelector('#afinar')?.open;
+  const where = () => [...document.querySelectorAll('dialog[open]')].at(-1)?.id || guitarrero.screen, quiet = () => ['jogo', 'aula', 'cena', 'assistindo'].includes(guitarrero.screen) || document.querySelector('#afinar')?.open || guitarrero.screen === 'editor' && guitarrero.sounding();     // com a música soando, o editor também se cala
   addEventListener('click', e => {
     const b = e.target.closest?.('button, a[href], [role=button], summary, input[type=checkbox], input[type=radio]'), g = window.guitarrero;
     if (!e.isTrusted || !b || !g?.navOf?.ready() || performance.now() - last < 90) return;
@@ -831,6 +831,16 @@ const cases = {
     await after('ligar', () => p.click('[data-opt=cry]'), 'liga');
     await after('fechar', () => p.click('#fechar-opcoes'), 'fecha');
     await after('fechar pelo teclado', async () => { await p.click('.abrir-opcoes'); await p.waitForTimeout(120); await p.evaluate(() => { heard.length = 0; }); await p.keyboard.press('Escape'); }, 'fecha');
+    // As telas em que nenhum outro caso clica: sair delas também soa
+    for (const [id, leave] of [['campanha', '#campanha .voltar'], ['historia', '#historia .voltar']]) {
+      await after(`abrir ${id}`, () => p.click(`#abrir-${id}`), 'entra'); assert.strictEqual(await p.evaluate(() => guitarrero.screen), id);
+      await after(`sair de ${id}`, () => p.click(leave), 'volta'); await p.waitForFunction(() => guitarrero.screen === 'menu');
+    }
+    for (const [id, leave] of [['rom', '#fechar-rom'], ['abas', '#abas-fechar'], ['chamado', '#chamado-nao'], ['galeria', '#fechar-galeria']]) {
+      await p.evaluate(id => document.getElementById(id).showModal(), id);
+      await after(`fechar ${id}`, () => p.click(leave), id === 'galeria' ? 'abre' : 'fecha');      // a dos rostos devolve a pessoa à janela de tocar junto
+    }
+    await p.evaluate(() => document.querySelector('#online').close());
     await after('entrar', () => p.click('#abrir-musicas'), 'entra');
     await after('outra capa', () => p.click('#lista button:not([aria-current=true])'), 'passa');
     await p.evaluate(() => { const l = [...document.querySelectorAll('#lista button')]; l[0].click(); });

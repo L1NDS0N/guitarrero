@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import { openDb } from './db.js';
 
 process.env.GUITARRERO_SONGS = '../tests/songs/';
-const { Ice } = await import('./ice.js'), { start, cleanName } = await import('./index.js'), { LANES, songs, limit } = await import('./songs.js');
+const { Ice } = await import('./ice.js'), { start, cleanName } = await import('./index.js'), { LANES, songs, limit } = await import('./songs.js'), { newCode } = await import('./rooms.js');
 let srv;
 const SONG = 'coco-do-lobisomem', real = songs.get(SONG).length_ms;
 before(async () => { srv = await start({ port: 0, db: await openDb('file::memory:'), grace: 400, countdown: 50, loadMs: 500, ice: new Ice({ env: {} }) }); });
@@ -145,6 +145,26 @@ test('bloco: fichas conferidas, largada só com a música nos dois, avanço e fo
   a.say({ t: 'set', song: SONG === 'x' ? '' : [...songs.keys()].find(k => k !== SONG) });
   assert.strictEqual((await b.get('room', m => m.list.length === 1)).players[0].total, 0);
   a.ws.close(); b.ws.close();
+});
+test('códigos errados têm limite, e quem está certo entra: chave, sala aberta e outro endereço', async () => {
+  const wrong = async (c, t, k, n) => { for (let i = 0; i < n; i++) { c.say({ t, name: 'Ana', [k]: 'QQQQ' }); assert.match((await c.get('err')).text, /Não achei/); } };
+  const { a, b, room, key } = await pair('dupla', false), c = await client('9.1.1.1'), d = await client('9.1.1.2');
+  await wrong(c, 'join', 'room', 10); await wrong(c, 'cup-enter', 'code', 5);
+  for (const m of [{ t: 'join', name: 'Ana', room: 'QQQQ' }, { t: 'join', name: 'Ana', room }, { t: 'watch', room }, { t: 'cup-enter', name: 'Ana', code: 'QQQQ' }]) { c.say(m); assert.strictEqual((await c.get('err')).code, 'calma', JSON.stringify(m)); }
+  for (const x of ['QQQQ', room]) { c.say({ t: 'join', name: 'Ana', room: x, key: 'velha' }); assert.strictEqual((await c.get('err')).code, 'sala'); c.say({ t: 'cup-enter', name: 'Ana', code: x, key: 'velha' }); assert.strictEqual((await c.get('err')).code, 'torneio-sumiu'); }      // quem volta para uma sala que acabou sabe disso, e sai da partida
+  d.say({ t: 'join', name: 'Ana', room }); assert.strictEqual((await d.get('err')).code, 'cheia');
+  b.ws.terminate(); await a.get('room', m => !m.players[1].on);
+  c.say({ t: 'join', name: 'Maria', room, key }); await c.get('room');                  // a chave vale mesmo com o limite estourado
+  const e = await client('9.1.1.1'); srv.rooms.all.get(room).open = true; e.say({ t: 'join', name: 'Ana', room }); assert.strictEqual((await e.get('err')).code, 'cheia');
+  srv.rooms.wrongAll.all.clear(); const f = await client('9.1.1.3'); await wrong(f, 'join', 'room', 14);
+  const g = await client('9.1.1.4'); await wrong(g, 'join', 'room', 14); const h = await client('9.1.1.5'); await wrong(h, 'join', 'room', 2);
+  h.say({ t: 'join', name: 'Ana', room: 'QQQQ' }); assert.strictEqual((await h.get('err')).code, 'calma');
+  srv.rooms.wrongAll.all.clear(); srv.rooms.wrong.all.clear();
+  for (const x of [a, c, d, e, f, g, h]) x.ws.close();
+});
+test('código de sala: quatro letras sorteadas, sem repetir', () => {
+  const seen = new Set(); for (let i = 0; i < 5000; i++) { const c = newCode(seen); assert.match(c, /^[A-HJ-NPR-VXZ]{4}$/); seen.add(c); }
+  assert.strictEqual(seen.size, 5000);
 });
 test('entradas recusadas: sala, terceira pessoa, apelido, quem não criou', async () => {
   const a = await client(), b = await client(), c = await client();

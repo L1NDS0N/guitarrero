@@ -100,7 +100,7 @@ final class PalsCheck {
         Check.vault = new File(Check.out, "jogadores-sem-conta.json"); Check.vault.delete();
         Check.Phone p = new Check.Phone(vw, prefs, null, true);
         p.step(16); p.shot("jogadores-menu" + size);
-        Check.square(p, p.g.cups == null ? 0 : 1); must(p.g.screen == Game.Screen.PALS && p.g.net.me == null, "sem conta, a tela explica e o servidor não sabe de nada: " + p.g.screen); p.shot("jogadores-sem-conta" + size);
+        Check.square(p, p.g.cups == null ? 1 : 2); must(p.g.screen == Game.Screen.PALS && p.g.net.me == null, "sem conta, a tela explica e o servidor não sabe de nada: " + p.g.screen); p.shot("jogadores-sem-conta" + size);
         p.tap(c + 100, 55 + 210); must(p.g.screen == Game.Screen.CLOUD, "fazer a conta daqui: " + p.g.screen); back(p); must(p.g.screen == Game.Screen.PALS, "e voltar para cá");
         back(p); must(p.g.screen == Game.Screen.MENU, "voltar ao menu"); p.g.close();
 
@@ -110,7 +110,7 @@ final class PalsCheck {
         PalsScreen f = g.pals;
         p.step(16); p.step(16); must(g.screen == Game.Screen.PALS && g.net.me == null, "quem já tem conta lê o aviso antes de aparecer"); p.shot("jogadores-aviso" + size);
         back(p); p.step(16); must(g.screen == Game.Screen.MENU && g.net.me == null, "voltar sem escolher: fica fora, e o aviso não insiste");
-        Check.square(p, p.g.cups == null ? 0 : 1); p.tap(x + 100, 45 + 228);
+        Check.square(p, p.g.cups == null ? 1 : 2); p.tap(x + 100, 45 + 228);
         must(prefs.get("folk").equals("1") && g.net.me != null && !g.net.me.getBoolean("show") && g.net.me.getString("name").equals("Zé do Pífano") && g.net.me.getString("key").length() == 43, "ficar fora da lista já vai no cumprimento: " + g.net.me);
         p.shot("jogadores-chamando" + size);
         for (String k : prefs.values()) must(!k.contains(g.net.me.getString("key")), "a chave não vai para as preferências");
@@ -283,7 +283,7 @@ final class PalsCheck {
         }
         must(a.g.screen == Game.Screen.MENU, "sair do desafio: " + a.g.screen); both(two, () -> b.g.screen == Game.Screen.END, "quem fica vê o resultado"); b.g.key(Game.Key.BACK); b.step(16);
         // some da lista, sai do aplicativo, bloqueia
-        Check.square(a, a.g.cups == null ? 0 : 1); both(two, () -> fa.list != null && fa.list.size() == 1, "de volta à lista"); a.tap(400 - 184, 6 + 47 + 80); both(two, () -> fa.who != null && fa.who.optInt("games") >= 1, "vitórias contadas: " + fa.who);
+        Check.square(a, a.g.cups == null ? 1 : 2); both(two, () -> fa.list != null && fa.list.size() == 1, "de volta à lista"); a.tap(400 - 184, 6 + 47 + 80); both(two, () -> fa.who != null && fa.who.optInt("games") >= 1, "vitórias contadas: " + fa.who);
         b.g.pause(); a.g.key(Game.Key.BACK); a.step(16);
         a.until(() -> fa.list != null && fa.list.isEmpty(), 60, "quem sai do aplicativo sai da lista");
         both(two, () -> fb.id != null && fa.list.size() == 1, "e volta com ele");

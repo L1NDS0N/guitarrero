@@ -19,9 +19,10 @@ static int tugged(void), omen(void), howled(void);
 #define legend_howl() howled()
 // O lugar em volta (issue 31): na Feira, o céu, o chão, as plantas, os olhos no breu e a lenha dão a vez a feira.c.
 static int fair_sky(int hor), fair_ground(void), fair_yard(void), fair_eyes(void), fair_fire(void);
+static void dye(void), campfire(void);     // a cor que as luas dão à fogueira (issue 164): dye tinge a luz antes de tudo, campfire faz a chama
 #define sky(x)      SKY_##x)
 #define SKY_int     sky_body(int
-#define SKY_hor     if (!fair_sky(hor)) sky_body(hor
+#define SKY_hor     dye(); if (!fair_sky(hor)) sky_body(hor
 #define ground(x)   GROUND_##x
 #define GROUND_void ground_body(void)
 #define GROUND_     if (!fair_ground()) ground_body()
@@ -33,7 +34,7 @@ static int fair_sky(int hor), fair_ground(void), fair_yard(void), fair_eyes(void
 #define EYES_       if (!fair_eyes()) eyes_body()
 #define bonfire(x)  BONFIRE_##x
 #define BONFIRE_void bonfire_body(void)
-#define BONFIRE_    if (!fair_fire()) bonfire_body()
+#define BONFIRE_    campfire()
 #define rect_f if (!outdoors) (rect_f)     // as pedras em volta da lenha
 #include "../../src/scene.c"
 #undef rect_f
@@ -55,6 +56,35 @@ void *memset(void *d, int c, unsigned long n) { uint8_t *p = d; while (n--) *p++
 void *memcpy(void *d, const void *s, unsigned long n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
 
 #include "feira.c"
+
+/* ---------------------------------------------------------------- a cor da fogueira */
+
+// 1 laranja, 2 verde, 3 azul, 4 roxo, os mesmos números de moons.js. O azul é o da garrafa e já vem de scene.c; aqui só cresce, para ficar entre o verde e o roxo.
+static const struct { uint8_t light[3], flame[3]; int16_t grow; } fuel[5] = {      // a luz em volta; o que multiplica o desenho da chama (128 = igual); o quanto ela cresce
+	{{0}, {128, 128, 128}, 0}, {{255, 112, 26}, {150, 62, 14}, 900}, {{70, 240, 76}, {14, 220, 40}, 1500}, {{0}, {128, 128, 128}, 1200}, {{176, 84, 255}, {190, 26, 190}, 2300}};
+static int burn, kind, heat, swell;        // a cor pedida; a que aparece; quanto dela já pegou, 0..4096; e quanto a chama cresceu
+static void dye(void) {
+	if (burn && burn != kind) { int calm = boo; if (burn > kind) fire_crack(); if (burn == 1) boo = calm; kind = burn; heat /= 4; }      // fogo mais forte: a lenha estala; no laranja, sem assustar a turma
+	int on = burn && !S->dead;
+	heat = ease(heat, on ? 4096 : 0, 3); swell = ease(swell, on ? fuel[burn].grow : 0, 3);
+	if (!heat) kind = 0;
+	if (!fuel[kind].light[0]) return;
+	tint = RGB(blend(tint.r, fuel[kind].light[0], heat), blend(tint.g, fuel[kind].light[1], heat), blend(tint.b, fuel[kind].light[2], heat));
+}
+static void campfire(void) {
+	int from = np, lv = fire_lvl;
+	fire_lvl += swell;
+	if (!fair_fire()) bonfire_body();
+	fire_lvl = lv;
+	for (int i = from; i < np; i++) {
+		int id = pr[i].kind == 2 ? pr[i].id : -1, flame = id >= SPR_BONFIRE0 && id < SPR_BONFIRE_SP0 + 6;
+		if (!flame && (id != SPR_GLOW || !(kind == 2 || kind == 4))) continue;
+		for (int j = 0; j < 4; j++) {                      // no verde e no roxo o clarão baixa, para a chama não sumir dentro dele
+			Rgb *c = &pr[i].c[j]; static const uint8_t halo[3] = {76, 76, 76}; const uint8_t *d = flame ? fuel[kind].flame : halo;
+			*c = RGB(c8(c->r * blend(128, d[0], heat) >> 7), c8(c->g * blend(128, d[1], heat) >> 7), c8(c->b * blend(128, d[2], heat) >> 7));
+		}
+	}
+}
 
 /* ---------------------------------------------------------------- quem é quem na tela */
 
@@ -451,5 +481,6 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 }
 int list(void) { return gfx_list(); }      // figuras do quadro, para o WebGL
 int fair(void) { return others; }          // quantas delas, as primeiras, são da folha da Feira (feira.webp)
+void flame(int k) { burn = clampi(k, 0, 4); }        // a cor da fogueira, antes de draw: 0 a de sempre, e as de fuel
 void venue(int n) { outdoors = n == 1; }   // o cenário: 0 o quintal, 1 a Feira
 void paint(void) { gfx_end(); }           // ou o quadro pintado, em out

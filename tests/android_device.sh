@@ -64,6 +64,7 @@ robo() { # música, trilhas, segundos até a foto
   log | grep -E "^END $1 ([0-9]+)/\\1 misses 0 " >/dev/null && ok "$1 em $2 trilhas: $(log | grep ^END)" || no "$(log | grep ^END)"
   log | grep '^FPS.*PLAY' | sed 's/^/       /'
   log | grep -E '^(LARGADA|SOM)' | sed 's/^/       /'
+  adb logcat -d -v raw -s Guitarrero:E | grep -a 'ERRO som' && no "$1: efeito que o aparelho não abriu"
   d=$(log | grep '^FPS.*PLAY' | sed -E 's/.*fora ([0-9]+).*/\1/' | sort -n | tail -1)
   # O som do emulador engasga; o que não pode é o relógio demorar a acompanhar. O maior desvio fica no log, em drift
   [ "${d:-9999}" -le 300 ] && ok "relógio da música: no máximo ${d} ms seguidos a mais de 40 ms do som" || no "relógio da música: ${d:-?} ms seguidos a mais de 40 ms do som"
@@ -215,10 +216,10 @@ adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
 adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen' && no "a placa de vídeo não pintou o quintal"
 caiu 'sair e voltar'
-# Procurar (#192): o campo é do Android, por cima do jogo, e responde a cada letra. Vai pelas setas: capa, grupo, Procurar
+# Procurar (#192): o campo é do Android, por cima do jogo, e responde a cada letra. Vai pelas setas: capa, grupo, Procurar; uma a mais, porque o Android pode gastar a primeira para sair do modo de toque
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
-tabua 0; sleep 2; for k in DPAD_UP DPAD_UP DPAD_LEFT ENTER; do adb shell input keyevent $k; sleep 1; done; sleep 1; foto procurar-aberto
+tabua 0; sleep 2; for k in DPAD_UP DPAD_UP DPAD_UP DPAD_LEFT ENTER; do adb shell input keyevent $k; sleep 1; done; sleep 1; foto procurar-aberto
 [ $(adb shell dumpsys input_method | grep -c 'mInputShown=true') -gt 0 ] && ok "procurar: o teclado do aparelho abre" || echo "       procurar: teclado não apareceu (aparelho com teclado de verdade)"
 adb shell input text gruta; espera '^PROCURAR 5 letras: 1' 10 && ok "procurar: acha enquanto se escreve" || { no "procurar não achou"; log | grep PROCURAR | tail -3; }
 foto procurar; adb shell input keyevent DPAD_DOWN; sleep 1; adb shell input keyevent ENTER; sleep 2; foto procurar-perfil

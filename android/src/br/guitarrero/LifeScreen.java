@@ -56,8 +56,9 @@ final class LifeScreen {
 
     /* ---------------------------------------------- fim da partida */
 
-    /** Resume a partida e, se quem tocou foi a pessoa (keep), guarda. now: até onde a música foi, em ms. */
-    void finish(Rules r, Library.Song song, double now, boolean keep) {
+    /** Resume a partida e, se quem tocou foi a pessoa (keep), guarda. now: até onde a música foi, em ms; stars: as do recorde, antes e agora. */
+    void finish(Rules r, Library.Song song, double now, boolean keep, int[] stars) {
+        pieces = java.util.Collections.emptyList();
         int day = Life.today(), done = r.failed() ? 0 : 1;
         sum = new Life.Sum(r.notes, lanes = r.lanes); mean = life.mean(r.diff); news = null;
         if (!keep || sum.seen == 0) return;
@@ -70,6 +71,7 @@ final class LifeScreen {
         p.diff = r.diff; p.lanes = r.lanes; p.pct = r.pct(); p.score = r.score; p.best = r.best; p.done = done; p.off = sum.off;
         Life.push(last, p);
         news = prize.earn(life, table, day);
+        pieces = g.skins.finish(news, day, stars[0], stars[1], r.best);
         g.host.save("life", life.toString()); g.host.save("last", Life.text(last)); g.host.save("prize", prize.toString());
     }
     /** Prêmios de torneio: guarda e devolve o nome dos adornos que eles soltaram; nada, se já eram da pessoa. */
@@ -80,7 +82,8 @@ final class LifeScreen {
         if (n.any()) g.host.save("prize", prize.toString());
         return l;
     }
-    boolean fresh() { return news != null && news.any(); }
+    boolean fresh() { return news != null && (news.any() || !pieces.isEmpty()); }
+    private List<String> pieces = java.util.Collections.emptyList();       // o que caiu da Oficina
 
     void drawEnd(float vw, Rules r, Library.Song song, String title, boolean record, long old, String place, String level) {
         boolean tall = g.upright();
@@ -119,6 +122,7 @@ final class LifeScreen {
             l.addAll(won);
         }
         l.addAll(plain);
+        l.addAll(pieces);
         if (!news.met.isEmpty()) l.add(news.met.size() == 1 ? "Meta do dia: " + news.met.get(0).text : news.met.size() + " metas do dia cumpridas");
         int room = Math.max(1, (int) ((end - y - 8) / 19)), n = l.size() > room ? room - 1 : l.size();
         float h = Math.min(l.size(), room) * 19 + 8, ix = piece >= 0 ? 44 : 8;

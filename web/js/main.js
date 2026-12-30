@@ -1,12 +1,12 @@
 import { ROM, DATA, AUDIO, LYRICS } from './config.js';
-import { loadArt, logo, fit, detail, setDetail, side, tall, wantTall, W, H } from './art.js';
+import { loadArt, logo, spr, fit, detail, setDetail, side, tall, wantTall, W, H } from './art.js';
 import { gape, mouth, pace as stride, vocals, voices } from './acts.js';
 import { shots, reach } from './lens.js';
 import { drawYard, loadYard, venue, PLACES, gpu, regraph, yardCost, yardGL, crowd, front, duet } from './yard.js';
 import { Pace, LEVELS, MENU, WAIT, FLOW, PLAZA } from './pace.js';
 import { Duo } from './duo.js';
 import { Folk } from './folk.js';
-import { ahead, drawBoard, drawHud, laneAt, pieceAt, low, starAt, pins, place, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, setMoves, shift, span } from './view.js';
+import { ahead, buttons, drawBoard, drawHud, laneAt, padAt, pieceAt, low, starAt, pins, place, raised, setPads, spread, taken, say, saying, setLyrics, setChords, shown, lyricAt, resetView, setMoons, setMoves, shift, span } from './view.js';
 import { Moons, HALF, TWIN } from './moons.js';
 import { aim as aimed } from './thumbs.js';
 import { still } from './moonview.js';
@@ -44,12 +44,16 @@ import * as perfil from './perfil.js';
 import { Intro } from './intro.js';
 import { Tips } from './tips.js';
 import { Treino } from './treino.js';
+import { Historia } from './causoview.js';
+import { tidy as tidyStory } from './causo.js';
+import { Arranjo, HIDDEN, NAMES as ARRANGE, pads as arrange } from './arrange.js';
 import { Campanha } from './campanhaview.js';
 import { after, follow, join as joinWon, win } from './campanha.js';
 import { Maos, able as sees } from './maos.js';
 import { signChart, due, SIGNS, LATE } from './libras.js';
 import { Vida } from './vida.js';
 import { Pedaleira } from './pedaleira.js';
+import { Botoes } from './botoes.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
 import { Torneio } from './torneio.js';
@@ -71,7 +75,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
@@ -82,12 +86,15 @@ let saidWay = null;                                          // o que esta sala 
 const HOW = ['Segure e arraste até o anel!', 'Segure uma e bata na outra!', 'Solte na barra e segure a outra!'], shownHow = [];      // slide, hammer-on e pull-off: como se faz, uma vez por visita
 let moons = null, told = 0, taught = -1e9;                   // luas do manche; told: de que tipos já disse, nesta música, como se faz; taught: quando ensinou outro gesto, que a lua não atropela
 let moves = null;                                            // manobras do manche (tricks.js)
+let botoes = null;                                          // os botões da esteira (botoes.js)
 let rack = null;                                            // a pedaleira (pedaleira.js)
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
 let canto = null, singing = false;                           // cantar (canto.js); singing: a partida de agora, ou a próxima, é na voz
 let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
+let arranjo = null;                                         // onde ficam os botões da tela (#157)
 let treino = null;                                          // lições dos gestos (#148)
+let historia = null, historyTexts = null;                                        // cenas da carreira (#168)
 let campanha = null, tour = false;                          // a campanha (#167); tour: a partida de agora, ou a próxima, é dela
 let records = null;                                         // marcas de cada música, minhas e da turma, e o ranking
 let attempt = null;                                            // tentativa do torneio da semana em andamento: { id, song, diff, lanes }
@@ -380,17 +387,18 @@ function drawOptions() {
   feel.on = opt.buzz; feel.hum = opt.hum; feel.lights = opt.silent; snd.shout(opt.cry);
   if (!feel.on || !feel.hum) feel.stop();
   for (const k in shown) shown[k] = opt[k];
+  shown.kit = !!play?.kit;
   document.body.toggleAttribute('data-em-pe', touch && opt.up);
   document.body.toggleAttribute('data-pinos', shown.pins &&= !byHand);                                   // com a mão, ninguém toca na esteira: deitada, ela fica estreita
   panel?.draw();
 }
 function setupOptions() {
   const menu = () => screen === 'menu', onOff = on => [on ? 'Ligado' : 'Desligado', on];
-  const here = { pedals: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
+  const here = { botoes: () => touch && !opt.up, pedals: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
   panel = optionsScreen({
-    options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => (k === 'shake' ? motion.said : k === 'graficos' && (GRAPHICS[opt.graficos] ? `${GRAPHICS[opt.graficos][1]}.` : `O jogo escolhe conforme o aparelho. Agora: ${GRAPHICS[detail][0]}.`)),
+    options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => (k === 'botoes' ? opt.pins && HIDDEN : k === 'shake' ? motion.said : k === 'graficos' && (GRAPHICS[opt.graficos] ? `${GRAPHICS[opt.graficos][1]}.` : `O jogo escolhe conforme o aparelho. Agora: ${GRAPHICS[detail][0]}.`)),
     name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
-    state: k => (k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
+    state: k => (k === 'botoes' ? [ARRANGE[opt.botoes] ?? ARRANGE[0], true] : k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
     tip: () => { if (menu()) tips.offer($('#opcoes'), ['opcoes']); },
     act: k => {
       if (k === 'shake') return motion.next();
@@ -398,6 +406,7 @@ function setupOptions() {
       if (k === 'rival') return view.next();
       if (k === 'place') { opt.place = (opt.place + 1) % PLACES.length; store(); venueNow(); return panel.draw(); }
       if (k === 'graficos') return setGraphics(opt.graficos < LEVELS - 1 ? opt.graficos + 1 : -1);      // Automático, Alto, Médio, Leve, Mínimo e de novo
+      if (k === 'botoes') { $('#opcoes').close(); return arranjo.open(screen); }
       if (k === 'rever') { $('#opcoes').close(); opt.intro = false; store(); return welcome(); }
       opt[k] = !opt[k];
       store();
@@ -433,14 +442,13 @@ function rivalFrame(seen) {
   const r = mate?.rival;
   if (!r) return;
   r.step(play.now);
-  const wide = W + 2 * side();
-  shift(r.fit(wide, span(play.lanes), [[30, 310, 58], [wide - 64, 310, 68]], tall()));      // botija e balança
+  shift(r.fit(spread(), span(play.lanes), taken(), tall()));
   if (seen && r.warn()) say('Aqui não cabe lado a lado: ficou compacta', performance.now());
 }
 /** Toque na placa: troca a forma no meio da partida. */
 function tapRival(x, y) {
   if (!mate || mate.crowd || !match) return false;
-  const [px, py] = mate.rival?.on ? mate.rival.plate(...mateAt(pins())) : mateAt(pins());
+  const [px, py] = mate.rival?.on ? mate.rival.plate(...mateAt(raised())) : mateAt(raised());
   if (x < px || x > px + 100 || y < py || y > py + 46) return false;
   say(`Tela da outra pessoa: ${view.next().toLowerCase()}`, performance.now());
   return true;
@@ -587,7 +595,7 @@ function finish(failed) {
   canto?.shut();
   if (trial) return endTrial(`Teste: ${play.hits} de ${play.hits + play.misses} notas${failed ? ', e a fogueira apagou' : ''}.`);
   $('#fim-ranking').textContent = $('#fim-festa').textContent = '';
-  const got = vida.finish(play, tune, play.now, failed, !auto && !singing);       // cantando não conta nos números de quem toca, por enquanto
+  const got = vida.finish(play, tune, play.now, failed, !auto && !singing, () => (failed || play.kit || match || attempt ? [0, 0] : [bestOf(tune)?.stars ?? 0, play.stars]));       // cantando não conta nos números de quem toca, por enquanto
   vida.drawEnd({ who: $('#fim-quem'), more: $('#fim-mais'), gains: $('#fim-ganhos') }, got, singing ? 0 : play.lanes);
   if (!failed) snd.done(play.hits === play.notes.length);
   if (match) return netEnd(failed);
@@ -615,6 +623,8 @@ function finish(failed) {
   if (won && !had && campanha.done) $('#fim-ranking').textContent = 'Campanha completa! Você venceu todas as músicas.';      // música da pessoa não vai ao ranking: o lugar está livre
   if (failed) snd.over();
   show('fim');
+  const scene = failed || auto ? null : historia.win();                    // a música vencida abre a cena seguinte, ou chama para a primeira (#168)
+  if (scene) return tips.ask($('#fim'), scene.title, scene.text, [historyTexts.watch, () => historia.play(scene.k, () => show('fim'))], historyTexts.later);
   const help = auto || byHand || !touch ? null : treino.advise(done);      // errou o mesmo gesto várias vezes: um convite, uma vez por gesto
   if (help) tips.ask($('#fim'), help.stuck, treino.T.invite, [treino.T.try, () => treino.open('fim', help.id)], treino.T.later);
 }
@@ -675,7 +685,7 @@ function beatOf(now) {
 function menuPad() {
   const { down } = input.pads();
   tellWay();
-  if (!down || folk.pad(down)) return;
+  if (!down || folk.pad(down) || historia.pad(down)) return;
   if (onMenu()) {
     tips.offer($('#menu'), ['controle']);
     if (down & 0xf << 12) walk((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
@@ -697,6 +707,13 @@ function menuPad() {
   if (down & 2) document.querySelector('dialog[open]')?.close();
 }
 
+/** Os botões redondos, como no aplicativo: para quem toca na tela, com o celular deitado, fora dos pinos e da bateria. */
+function padsNow() {
+  const fixing = screen === 'arranjo', on = fixing || touch && !pins() && input.way(touch) === 'toque' && (screen === 'jogo' ? !byHand && !singing && !play.kit : screen === 'aula' || screen === 'intro' && intro.training);
+  if (!on) return [];
+  const n = fixing ? opt.lanes : screen === 'jogo' ? play.lanes : input.lanes;
+  return arrange(opt.botoes, opt.lugares[n] ?? '', n, spread(), H, span(n));
+}
 let stood = null;                                           // como a tela estava no quadro de antes: em pé ou deitada
 function frame(t) {
   requestAnimationFrame(frame);
@@ -708,10 +725,11 @@ function frame(t) {
   }
   keepPace(t);
   mood = ['jogo', 'pausa', 'intro', 'assistindo', 'aula'].includes(screen) ? WAIT : MENU;
-  wantTall(touch && opt.up && ['jogo', 'intro'].includes(screen));      // quem assiste vê deitado
-  fit(yardGL() ? [$('#quintal'), canvas] : [canvas], !['jogo', 'intro', 'quintal', 'assistindo', 'aula'].includes(screen));
+  wantTall(touch && opt.up && ['jogo', 'intro', 'cena'].includes(screen));      // quem assiste vê deitado
+  fit(yardGL() ? [$('#quintal'), canvas] : [canvas], !['jogo', 'intro', 'quintal', 'assistindo', 'aula', 'arranjo', 'cena'].includes(screen));
   folk.step(t);
   place();
+  setPads(padsNow()); document.body.toggleAttribute('data-botoes', buttons());
   if (screen !== 'jogo') stood = null;
   else if (stood !== null && stood !== tall()) { input.touch.clear(); stood = null; if (!match && !ending) return pause(); }      // girou o aparelho no meio da música: os pinos mudaram de lugar
   else stood = tall();
@@ -786,9 +804,17 @@ function frame(t) {
   } else if (screen === 'assistindo') {
     menuPad();
     if (screen === 'assistindo') stands.frame(c, t, SPEEDS[opt.speed]);
+  } else if (screen === 'cena') {
+    menuPad();
+    if (historia.causo && !historia.ready) drawYard(c, t, { beat: t / 520, mult: 3, star: false, menu: true });      // sem os desenhos, o quintal fica atrás do texto
+    historia.frame(c, t);
   } else if (screen === 'aula') {
     drawYard(c, t, { beat: treino.drill.now / 500, mult: 2, star: treino.drill.play.spOn, fire: treino.fire });
     treino.frame(c, t);
+  } else if (screen === 'arranjo') {
+    menuPad();
+    drawYard(c, t, { beat: t / 520, mult: 2, star: false });
+    if (screen === 'arranjo') arranjo.frame(c, padsNow());
   } else {
     menuPad();
     if (screen === 'plateia') stands.tick(t);
@@ -1201,7 +1227,7 @@ function setupCloud(url) {
     read: () => {
       const best = {};
       for (const [k, b] of Object.entries(opt.best)) { const now = k.endsWith('/2') && k.split('/').length === 4, id = now ? k.slice(0, -2) : k; if (now || !best[id]) best[id] = [now ? whole(b.score) : 0, Math.max(whole(b.stars), best[id]?.[1] ?? 0), now ? whole(b.pct) : 0]; else best[id][1] = Math.max(best[id][1], whole(b.stars)); }
-      return { set: Object.fromEntries(SETTINGS.filter(k => opt[k] !== undefined && opt[k] !== '').map(k => [k, opt[k]])), best, car: opt.campanha.won, seen: Object.fromEntries([...opt.intro ? ['intro'] : [], ...opt.tips].map(k => [k, 1])), got: Object.fromEntries((vida?.prize.got ?? []).map(k => [k, Date.now()])) };
+      return { set: Object.fromEntries(SETTINGS.filter(k => opt[k] !== undefined && opt[k] !== '').map(k => [k, opt[k]])), best, car: { ...opt.campanha.won, ...opt.causo && { causo: opt.causo } }, seen: Object.fromEntries([...opt.intro ? ['intro'] : [], ...opt.tips].map(k => [k, 1])), got: Object.fromEntries([...(vida?.prize.got ?? []).map(k => [k, Date.now()]), ...(botoes?.pieces ?? []).map(k => [k, 1])]) };
     },
     write: p => {
       for (const [k, [v]] of Object.entries(p.set ?? {})) if (SETTINGS.includes(k) && typeof v === typeof ({ name: '', pic: '', vfx: '', vvol: 0, vroom: true, vduck: true }[k] ?? opt[k]) && (k !== 'pic' || perfil.faces().includes(v))) opt[k] = v;
@@ -1212,11 +1238,12 @@ function setupCloud(url) {
       }
       opt.campanha = joinWon(opt.campanha, Object.fromEntries(Object.entries(p.car ?? {}).filter(([k]) => k.startsWith('meu-'))));
       opt.intro ||= !!p.seen?.intro;
+      if (historia) opt.causo = tidyStory(Math.max(opt.causo, p.car?.causo ?? 0), historyTexts.scenes.length);
       opt.tips = [...new Set([...opt.tips, ...Object.keys(p.seen ?? {}).filter(k => k in cat.texts.tips || /^(li|cv)\./.test(k))])];
       store();
       if (!SPEEDS[opt.speed]) opt.speed = 0;
       choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
-      vida?.join(Object.keys(p.got ?? {}));
+      vida?.join(Object.keys(p.got ?? {})); botoes?.join(Object.keys(p.got ?? {}));
       drawOptions(); drawProfile(); drawList();
       if (voice?.talk) voice.apply();
     },
@@ -1493,7 +1520,7 @@ function setupClean() {
     },
     wipe: () => { opt.best = {}; cloud?.forget(); records.forget(); store(); drawList(); },
     reset: base => {
-      Object.assign(opt, base); motion.reset(); setGraphics(-1);
+      Object.assign(opt, base, { lugares: {} }); motion.reset(); setGraphics(-1);
       choices('.op-speed', SPEEDS.map((x, i) => [i, speedName(i)]), 'speed', drawChoice);
       $('#atraso').value = opt.offset; $('#atraso-valor').textContent = `${opt.offset} ms`;
       drawOptions(); view.draw(); drawList();
@@ -1524,21 +1551,25 @@ function toCanvas(e) {
   const r = canvas.getBoundingClientRect(), k = Math.min(r.width / (W + 2 * side()), r.height / H);
   return [(e.clientX - r.left - (r.width - W * k) / 2) / k, (e.clientY - r.top - (r.height - H * k) / 2) / k];
 }
+const slide = (what, e) => { if (screen === 'arranjo') { const [x, y] = toCanvas(e); arranjo.touch(what, e.pointerId, x + side(), y); e.preventDefault(); } return screen === 'arranjo'; };
 canvas.addEventListener('pointerdown', e => {
+  if (slide('down', e)) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } return; }
   if (screen !== 'jogo' && screen !== 'aula' && !intro.training) return;
   const [x, y] = toCanvas(e);
   if (document.body.hasAttribute('data-entrada')) return input.cmds.push('star');
   if (screen === 'jogo' && tapRival(x, y)) return;
   if (screen === 'jogo' && starAt(x, y, play) || treino?.star && starAt(x, y, treino.drill.play)) return input.cmds.push('star');
   const l = input.kit ? pieceAt(x, y) : laneAt(x, y, screen === 'jogo' ? play.lanes : input.lanes);
-  if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); }
+  if (l !== null) { try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } input.finger(e.pointerId, l, x, y); if (buttons() && padAt(x, y) !== l) input.went.set(e.pointerId, 2); }
   e.preventDefault();
 });
 canvas.addEventListener('pointermove', e => {
+  if (slide('move', e)) return;
   const p = screen === 'jogo' ? play : treino?.drill?.play;
   if (p || intro?.training) input.drag(e.pointerId, ...toCanvas(e), [e.clientX < 8 || e.clientX > innerWidth - 8, e.clientY > innerHeight - 8], p ? laneAt(...toCanvas(e), p.lanes) : null, p?.glide ?? null);
+  if (p && buttons()) input.roll(e.pointerId, padAt(...toCanvas(e)), ...toCanvas(e), p);
 });
-for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => input.finger(e.pointerId, null));
+for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => { if (!slide('up', e)) input.finger(e.pointerId, null); });
 
 /* ------------------------------------------------ ROM */
 
@@ -1609,6 +1640,15 @@ function setupIntro() {
   });
 }
 
+/** A esteira volta a ser a da partida em pausa, depois do treino e do arranjo dos botões. */
+function giveBack() { if (play) { sung(opt.lyrics && lyrics || []); setChords(mended); setMoons(moons); shown.kit = !!play.kit; input.reset(play.lanes, play.kit); } }
+function setupArranjo() {
+  arranjo = new Arranjo({
+    opt, store, show, calm: () => opt.calm,
+    lend: () => { resetView(); setLyrics([]); setChords([]); shown.pins = false; },
+    leave: to => { drawOptions(); resetView(); giveBack(); if (to === 'menu') drawList(); show(to); panel.back(); },
+  });
+}
 function setupCampanha() {
   campanha = new Campanha({
     opt, store, songs: () => own, levels: () => cat.difficulties, add: () => $('#abrir-estudio').click(), close: () => { drawList(); show('menu'); },
@@ -1627,7 +1667,7 @@ function setupTreino(T) {
       if (l?.pins) shown.pins = true;
       if (l?.up) { wantTall(true); document.body.setAttribute('data-em-pe', ''); }
       resetView(); setLyrics([]); setChords([]);
-      if (!l && play) { sung(opt.lyrics && lyrics || []); setChords(mended); setMoons(moons); input.reset(play.lanes); }
+      if (!l) giveBack();
     },
     leave: to => { if (to === 'menu') drawList(); show(to); },
     seen: () => opt.tips, see: k => { if (!opt.tips.includes(k)) { opt.tips = [...opt.tips, k]; store(); } },
@@ -1636,6 +1676,15 @@ function setupTreino(T) {
     camera: maos && (libras => { maos.mode = libras ? 'libras' : 'pinca'; maos.on.mode(maos.mode); $('#mao').showModal(); maos.open(opt.lanes); if (opt.hand) maos.start(); }),
   });
   document.querySelectorAll('.abrir-treino').forEach(b => { b.onclick = () => treino.open(screen); });
+}
+
+/** A história da carreira: a lista pelo menu, e a cena nova pelo resultado. */
+function setupHistoria(texts, dolls, files) {
+  historyTexts = texts;
+  historia = new Historia({ T: texts, dolls, files, opt, store, show, calm: () => opt.calm });
+  const b = node('button', texts.open);
+  b.type = 'button'; b.id = 'abrir-historia'; b.onclick = () => historia.open();
+  $('#abrir-quintal').before(b);                            // o Quintal segue colado no menu, a uma seta de distância
 }
 
 /** O rosto e o nome no canto do menu: abrem a página da pessoa. */
@@ -1664,6 +1713,7 @@ function setup() {
   $('#voltar').onclick = resume;
   $('#fim-proxima').onclick = playNext;
   setupOptions();
+  setupArranjo();
   setupRecords();
   setupHand();
   $('#botao-pausa').onclick = () => { if (match || attempt) input.cmds.push('pause'); else pause(); };
@@ -1687,7 +1737,7 @@ try {
   const hello = fetch(`${DATA}apresenta.json`).then(r => r.json());
   const yardTexts = fetch(`${DATA}quintal.json`).then(r => r.json());
   const life = fetch(`${DATA}vida.json`).then(r => r.json());
-  const drills = fetch(`${DATA}treino.json`).then(r => r.json()), stomps = fetch(`${DATA}pedais.json`).then(r => r.json());
+  const drills = fetch(`${DATA}treino.json`).then(r => r.json()), stomps = fetch(`${DATA}pedais.json`).then(r => r.json()), pieces = fetch(`${DATA}oficina.json`).then(r => r.json()), story = Promise.all(['causo', 'causo-bonecos', 'causo-arquivos'].map(f => fetch(`${DATA}${f}.json`).then(r => r.json())));
   const nicks = fetch(`${DATA}nomes.json`).then(r => r.json()).then(perfil.setNames);
   [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(gpu($('#quintal'), sharp)).then(() => loadYard($('#quintal'))),
     ...['Germania One', 'Sancreek'].map(f => document.fonts.load(`20px "${f}"`))]);
@@ -1704,7 +1754,12 @@ try {
   rack = new Pedaleira(await stomps, opt, { store, snd, got: () => vida.prize.got, names: id => vida.prizes([id])[0], lifted: () => own.some(s => s.lifts?.length), parts: PARTS });
   rack.setup($('#pedaleira')); vida.pedals = ids => rack.won(ids);
   $('#abrir-pedaleira').onclick = () => { $('#opcoes').close(); rack.open(); };
+  botoes = new Botoes(await pieces, { got: () => vida.prize.got, names: id => vida.prizes([id])[0], calm: () => opt.calm, stock: (g, l) => spr(g, `GEM${l}`, 0, 0, 256, 192), changed: () => cloud?.touch() });
+  botoes.setup($('#botoes')); vida.pieces = (...a) => botoes.finish(...a);
+  $('#abrir-botoes').onclick = () => { $('#opcoes').close(); botoes.open(); };
+  botoes.dress();
   setupTreino(await drills);
+  setupHistoria(...await story);
   setupCampanha();
   drawBadge();
   await setupStudio();
@@ -1716,4 +1771,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get campanha() { return campanha; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get botoes() { return botoes; }, get pads() { return padsNow(); }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get historia() { return historia; }, get campanha() { return campanha; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

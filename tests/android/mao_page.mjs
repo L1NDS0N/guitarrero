@@ -1,4 +1,5 @@
 // A página de android/mao/ no Node, com câmera e trabalhador de mentira: os arquivos que vão no APK, a conversa com Hand.java e a câmera solta no fim.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -7,6 +8,7 @@ const must = (ok, what) => { if (!ok) throw new Error(what); }, sleep = ms => ne
 const until = async (f, what) => { for (let i = 0; i < 1000; i++) { const v = f(); if (v) return v; await sleep(5); } throw new Error(`não chegou: ${what}; ${JSON.stringify(said.slice(-4))}`); };
 
 const said = [], asked = [], real = fetch;
+const far = n => { const o = JSON.parse(fs.readFileSync(path.join(APK, 'arquivos.json')))[n], b = o && fs.readFileSync(path.join(WEB, n)); return !!o && b.length === o.size && createHash('sha256').update(b).digest('hex') === o.sha; };
 globalThis.app = { say: s => said.push(JSON.parse(s)) };
 globalThis.fetch = async url => {
   if (String(url).startsWith('blob:')) return real(url);
@@ -25,7 +27,7 @@ globalThis.HTMLVideoElement = class extends El {
   async play() {}
   requestVideoFrameCallback(f) { setTimeout(() => f(performance.now(), {}), 8); }
 };
-globalThis.Image = class { complete = true; naturalWidth = 1536; set src(u) { must(fs.existsSync(path.join(APK, path.basename(u))), `${u} não está no APK`); pictures.push(u); } };
+globalThis.Image = class { complete = true; naturalWidth = 1536; set src(u) { must(far(path.basename(u)), `${u} não está entre o que se baixa, ou mudou sem a lista`); pictures.push(u); } };
 const papel = new El(), pictures = [], quadro = new El();
 globalThis.document = { body: new El(), querySelector: q => q === '.papel' ? papel : quadro, createElement: t => t === 'video' ? new HTMLVideoElement() : new El() };
 Object.assign(globalThis, { OffscreenCanvas: function () {}, innerWidth: 200, innerHeight: 112, devicePixelRatio: 3, requestAnimationFrame: f => setTimeout(f, 16), createImageBitmap: async () => ({ close() {} }) });

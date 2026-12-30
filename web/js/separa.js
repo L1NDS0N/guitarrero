@@ -48,13 +48,31 @@ export class Engine {
   }
 }
 
+const TAIL = N / 2, FINE = 16384;                           // o que o trecho seguinte ainda soma; degraus da faixa guardada, que cabe em 16 bits até o dobro do volume cheio
+/** Faixas prontas depois do trecho s, para continuar dele se tudo parar: as amostras novas de cada uma e a ponta. from e upto como em Sound.until. */
+export function pack(stems, from, upto) {
+  const end = Math.min(stems[0].length, upto + TAIL), n = end - from, out = new Int16Array(n * stems.length);
+  stems.forEach((d, i) => { for (let k = 0; k < n; k++) out[i * n + k] = Math.max(-32768, Math.min(32767, Math.round(d[from + k] * FINE))); });
+  return out;
+}
+/** A volta de pack. A ponta do trecho anterior é trocada pela soma inteira, que já a contém. */
+export function pour(part, stems, from) {
+  const n = part.length / stems.length, by = part instanceof Int16Array ? FINE : 1;      // o motor nativo do Android os entrega em 32 bits
+  stems.forEach((d, i) => { for (let k = 0; k < n; k++) d[from + k] = part[i * n + k] / by; });
+}
+
+/** Os trechos de uma música de n amostras (44100 Hz): quantos são, e até que amostra das faixas (22050 Hz) o som está completo depois do trecho s: o seguinte ainda soma da ponta em diante. */
+export function spans(n) {
+  const frames = Math.floor((n + N) / HOP) + 1, count = Math.ceil(frames / T);
+  return { frames, count, until: s => (s + 1 < count ? ((s + 1) * T * HOP - N) / 2 : Infinity) };
+}
+
 /** O som em trechos de 512 quadros, e a volta: quem segura o espectro enquanto as redes trabalham. */
 export class Sound {
   constructor(module, left, right) {
     this.x = new WebAssembly.Instance(module, {}).exports;
     this.left = left; this.right = right;
-    this.frames = Math.floor((left.length + 2 * N - N) / HOP) + 1;
-    this.count = Math.ceil(this.frames / T);
+    Object.assign(this, spans(left.length));
     const x = this.x, tab = new Float32Array(N * 2);
     for (let i = 0; i < N; i++) { tab[i] = Math.cos(2 * Math.PI * i / N); tab[N + i] = Math.sin(2 * Math.PI * i / N); }
     this.tab = x.alloc(N * 8); this.l = x.alloc(N * 4); this.r = x.alloc(N * 4);
@@ -70,8 +88,6 @@ export class Sound {
       else for (let i = 0; i < N; i++) to[i] = a[at + i] || 0;
     }
   }
-  /** Até que amostra das faixas (22050 Hz) o som está completo depois do trecho s: o seguinte ainda soma da ponta em diante. */
-  until(s) { return s + 1 < this.count ? ((s + 1) * T * HOP - N) / 2 : Infinity; }
   /** Magnitude do trecho s: o que as redes recebem. */
   piece(s) {
     this.f(this.mag, SEG).fill(0);

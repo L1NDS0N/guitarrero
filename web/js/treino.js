@@ -1,5 +1,6 @@
 // Telas do treino dos gestos (#148): a lista, a lição na esteira e o cartão do fim. Igual a DrillScreen.java; as contas são de drill.js, e os textos, de shared/treino.json.
 // O que já foi aprendido ("li.") e o convite que já foi feito ("cv.") ficam junto das dicas vistas.
+import { rail } from './destino.js';
 import { Drill, LANES, SEE, CALM, advise } from './drill.js';
 import { Moons, startOf, wayOf } from './moons.js';
 import { KEYS } from './input.js';
@@ -58,8 +59,11 @@ export class Treino {
       if (ok) { const s = el('i', '★'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Já aprendeu'); b.append(s); }
       li.append(b); ul.append(li);
     }
-    this.box.className = 'papel cartaz lista';
-    this.box.replaceChildren(el('h2', T.title), el('p', home.touch ? T.about : T.desk), ul, act(this.#from === 'pausa' ? T.song : T.close, () => this.back(), 'principal'));
+    this.box.className = 'destino';
+    const head = el('header'), nav = el('nav', '', 'rumo'), body = el('div', '', 'corpo');
+    nav.setAttribute('aria-label', 'Ir para'); nav.hidden = this.#from !== 'menu'; if (!nav.hidden) rail(nav, '.abrir-treino', to => to && this.back());
+    head.append(act('Voltar', () => this.back(), 'voltar'), el('h2', T.title)); body.append(el('p', home.touch ? T.about : T.desk), ul);
+    this.box.replaceChildren(nav, head, body);
     home.show('treino');
     ul.querySelector('button')?.focus({ preventScroll: true });
   }

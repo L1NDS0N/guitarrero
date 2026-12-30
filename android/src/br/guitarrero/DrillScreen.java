@@ -144,13 +144,14 @@ final class DrillScreen {
             float bx = x + k % cols * (cw + gap), by = y + k / cols * (ch + gap);
             k++;
             g.loose(null, bx, by, cw, ch, false, false, () -> start(l));
+            boolean low = ch < 72;                          // com as duas da câmera são quatro fileiras: as linhas se juntam
             boolean ok = seen("li." + l.optString("id"));
             String en = l.optString("en");
-            a.text(a.fit(l.optString("name"), 16, cw - (ok ? 34 : 16)), bx + 9, by + 16, 16, Art.RED, -1, false, false);
+            a.text(a.fit(l.optString("name"), 16, cw - (ok ? 34 : 16)), bx + 9, by + (low ? 13 : 16), 16, Art.RED, -1, false, false);
             if (ok) a.spr("STAR_ON", bx + cw - 23, by + 6, 17, 17);
             java.util.List<String> t = Intro.lines(a, l.optString("what"), 12.5f, cw - 16);
-            if (!en.isEmpty()) a.text(en, bx + 9, by + 33, 12.5f, 0xff14376e, -1, false, false);
-            for (int j = 0; j < Math.min(3, t.size()); j++) a.text(t.get(j), bx + 9, by + (en.isEmpty() ? 34 : 49) + j * 14, 12.5f, Art.INK, -1, false, false);
+            if (!en.isEmpty()) a.text(en, bx + 9, by + (low ? 27.5f : 33), 12.5f, 0xff14376e, -1, false, false);
+            for (int j = 0; j < Math.min(3, t.size()); j++) a.text(t.get(j), bx + 9, by + (low ? en.isEmpty() ? 29 : 41 : en.isEmpty() ? 34 : 49) + j * (low ? 12.5f : 14), 12.5f, Art.INK, -1, false, false);
         }
         f.rail(g, vw);
     }

@@ -1,5 +1,6 @@
 // Minhas Músicas (#192): todas em ordem alfabética ou uma pilha para cada artista, procurar, as letras e o artista aberto; e as perguntas da tela. Igual a Mine.java.
 // Só mostra e escolhe: o que muda numa música é de main.js. A ordem e os grupos vêm de find.js. Nada do que se escolhe aqui fica guardado.
+import { rail } from './destino.js';
 import { cover, near } from './passos.js';
 import { find, initial, letters, shelf, sorted } from './find.js';
 import { fold } from './tags.js';
@@ -51,14 +52,7 @@ export class Minhas {
   /** Abrir a tela volta à lista, no alto. */
   reset() { this.#who = ''; this.#finding = false; this.#key = ''; $('#estudio-corpo').scrollTop = 0; }
   /** A barra dos destinos: os mesmos botões do Início. */
-  rail() {
-    $('#estudio-rumo').replaceChildren(...[...document.querySelectorAll('#itens .linha')].map(o => {
-      const here = o.id === 'abrir-estudio', b = button('', () => { if (here) { this.reset(); this.draw(); } else { $('#estudio').close(); o.click(); } }, 'linha');
-      b.append(o.querySelector('i').cloneNode(), el('span', '', o.textContent)); b.title = o.textContent; b.hidden = o.hidden;
-      if (here) b.setAttribute('aria-current', 'page');
-      return b;
-    }));
-  }
+  rail() { rail($('#estudio-rumo'), '#abrir-estudio', to => { if (to) $('#estudio').close(); else { this.reset(); this.draw(); } }); }
 
   draw() {
     const H = this.#home, all = H.own(), names = all.map(s => ({ title: s.title, artist: s.artist ?? '' })), { artists, alone } = shelf(names), text = this.#finding ? $('#estudio-texto').value : '';

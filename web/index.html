@@ -251,8 +251,10 @@
   <button type="button" id="fechar-bloco" class="principal">Pronto</button>
 </dialog>
 
-<dialog id="online" class="papel" aria-labelledby="online-titulo">
-  <h2 id="online-titulo"></h2>
+<dialog id="online" class="destino" aria-labelledby="online-titulo">
+  <nav class="rumo" aria-label="Ir para"></nav>
+  <header><button type="button" id="fechar-online" class="voltar">Voltar</button><h2 id="online-titulo"></h2></header>
+  <div class="papel">
   <p id="online-modo"></p>
   <label for="apelido">Seu nome (aparece para os outros e no ranking)</label>
   <div id="quem-sou"><button type="button" id="rosto" aria-haspopup="dialog"></button>
@@ -261,7 +263,7 @@
   <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
     <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button><button type="button" id="assistir" title="Ver a partida dos outros, com o código da sala">Assistir</button></div></form>
   <p id="online-aviso" role="status"></p>
-  <button type="button" id="fechar-online" class="voltar">Voltar</button>
+  </div>
 </dialog>
 
 <dialog id="salas" class="papel" aria-labelledby="salas-titulo">
@@ -324,13 +326,17 @@
   <p id="campeoes-vazio" role="status"></p>
 </dialog>
 
-<dialog id="ranking" class="papel" aria-labelledby="ranking-titulo">
-  <h2 id="ranking-titulo">Recordes</h2>
-  <select id="ranking-musica" aria-label="Música"></select>
-  <div class="opcoes" id="ranking-abas" role="tablist" aria-label="De quem"><button type="button" role="tab" id="aba-meu" aria-controls="ranking-folha">Meu</button><button type="button" role="tab" id="aba-turma" aria-controls="ranking-folha">Da turma</button><button type="button" role="tab" id="aba-global" aria-controls="ranking-folha">Global</button></div>
-  <div class="opcoes" role="group" aria-label="Partida"><button type="button" id="ranking-parte" title="Instrumento" hidden></button><button type="button" id="ranking-diff" title="Dificuldade"></button><button type="button" id="ranking-cordas" title="Cordas"></button><button type="button" id="ranking-jeito" title="Sozinho ou a dois"></button></div>
-  <div id="ranking-folha" role="tabpanel"><table id="ranking-lista"></table><p id="ranking-vazio" role="status"></p></div>
-  <button type="button" id="fechar-ranking" class="voltar">Voltar</button>
+<dialog id="ranking" class="destino" aria-labelledby="ranking-titulo">
+  <nav class="rumo" aria-label="Ir para"></nav>
+  <header><button type="button" id="fechar-ranking" class="voltar">Voltar</button><h2 id="ranking-titulo">Ranking</h2><select id="ranking-musica" aria-label="Música"></select></header>
+  <div id="ranking-filtros">
+    <div class="opcoes" id="ranking-abas" role="tablist" aria-label="De quem"><button type="button" role="tab" id="aba-meu" aria-controls="ranking-folha">Meu</button><button type="button" role="tab" id="aba-turma" aria-controls="ranking-folha">Da turma</button><button type="button" role="tab" id="aba-global" aria-controls="ranking-folha">Global</button></div>
+    <div class="opcoes" id="ranking-parte" role="group" aria-label="Instrumento" hidden></div>
+    <div class="opcoes" id="ranking-diff" role="group" aria-label="Dificuldade"></div>
+    <div class="com-nome"><span aria-hidden="true">Cordas</span><div class="opcoes" id="ranking-cordas" role="group" aria-label="Cordas"></div></div>
+    <div class="opcoes" id="ranking-jeito" role="group" aria-label="Sozinho ou a dois"></div>
+  </div>
+  <div id="ranking-folha" class="papel" role="tabpanel"><table id="ranking-lista"></table><p id="ranking-vazio" role="status"></p></div>
 </dialog>
 
 <dialog id="estudio" aria-labelledby="estudio-titulo">

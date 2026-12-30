@@ -28,6 +28,7 @@ import { Stands } from './stands.js';
 import { touchOf } from './tape.js';
 import { RivalView, rivalChoice } from './rivalview.js';
 import { MemeBox } from './memebox.js';
+import { rail } from './destino.js';
 import { Records } from './records.js';
 import { cut, lyricsFor, searchLrc } from './lyrics.js';
 import { Feel, HUM } from './feel.js';
@@ -1074,7 +1075,7 @@ function setupRecords() {
     songs: () => cat.songs, diffs: cat.difficulties, lanes: LANES, map: mapOf, best: bestAt, net: () => net, me: () => [opt.name || 'Eu', opt.pic ?? ''],
     chart: async s => (s.own ? (await studio.open(s.id)).chart : partChart(await (await fetch(DATA + s.chart)).json(), s.part)),
   });
-  for (const id of ['abrir-ranking', 'abrir-recordes', 'fim-recordes']) $(`#${id}`).onclick = () => records.open(screen === 'fim' ? tune : sel, opt.diff, opt.lanes);
+  for (const id of ['abrir-ranking', 'abrir-recordes', 'fim-recordes']) $(`#${id}`).onclick = () => records.open(screen === 'fim' ? tune : sel, opt.diff, opt.lanes, screen === 'menu');
 }
 
 /** Setas e direcional na galeria: para os lados, de rosto em rosto; para cima e para baixo, de linha em linha, até o Pronto. */
@@ -1119,6 +1120,7 @@ function openOnline(mode) {
   if (mode) wanted = mode;
   $('#online-titulo').textContent = wanted === 'duelo' ? 'Duelo de Viola' : 'Co-op na Fogueira';
   $('#online-modo').textContent = wanted === 'duelo' ? 'Um contra o outro: frase de estrela vira feitiço.' : 'Os dois na mesma fogueira: um segura as pontas do outro.';
+  rail($('#online .rumo'), wanted === 'duelo' ? '#abrir-duelo' : '#abrir-dupla', to => to && $('#online').close());
   if (!$('#online').open) { $('#online').showModal(); if (mode) tips.offer($('#online'), ['letras']); }
 }
 

@@ -5,7 +5,7 @@
  "keys": {"tie": "Hammer-on e pull-off", "slide": "Slide", "arrow": "Notas com seta", "moon": "Luas", "shake": "Sacudir e inclinar", "pins": "Tocar nos pinos", "up": "Tela em pé"},
  "where": {"dedos": "Nas partidas, no Difícil e no Expert", "celular": "Nas partidas"},
  "stages": ["Veja", "Com calma", "No tempo"],
- "go": "Minha vez", "back": "Ver de novo", "out": "Sair", "all": "Outros", "next": "Próximo: @", "again": "De novo", "close": "Pronto", "song": "Voltar à música",
+ "go": "Minha vez", "back": "Ver de novo", "out": "Sair", "all": "Outros", "next": "Próximo: @", "again": "De novo", "close": "Pronto",
  "good": "Isso!", "count": "Isso! @ de #", "slow": "Quase! De novo, mais devagar.", "wrong": "É o outro botão.", "learned": "Você aprendeu!", "finger": "Este gesto é do dedo na tela.",
  "on": "Ligado", "off": "Desligado", "turn": "Vire o celular: segure em pé.",
  "invite": "Treine sem perder ponto.", "try": "Treinar", "later": "Agora não",

@@ -22,7 +22,7 @@ const duo = (a, b) => (a < b ? [a, b] : [b, a]);
 
 export class People {
   constructor({ db, accounts, rooms, now = () => Date.now(), limits = {}, key = process.env.DENUNCIAS_KEY ?? '' }) {
-    Object.assign(this, { db, accounts, rooms, now, key, heard: () => [] });       // heard: o que a conexão leu no chat da sala (papo.js)
+    Object.assign(this, { db, accounts, rooms, now, key, heard: () => [], left: () => {}, fresh: () => {}, near: () => false });       // heard: o que a conexão leu no chat da sala (papo.js)
     this.on = new Map();                                 // conta -> pessoa ligada agora, com as conexões dela
     this.ids = new Map();                                // número público -> pessoa ligada
     this.dares = new Map();                              // conta de quem chamou -> convite em aberto
@@ -96,6 +96,7 @@ export class People {
   drop(conn) {
     const p = conn.me;
     if (!p) return;
+    this.left(conn);                                     // o Quintal (quintal.js)
     conn.me = null;
     p.conns.delete(conn);
     if (p.conns.size) return;
@@ -141,7 +142,7 @@ export class People {
     if (typeof m.chat === 'boolean') p.chat = m.chat;
     await this.#run('UPDATE gente SET show = ?, chat = ? WHERE conta = ?', +p.show, +p.chat, p.conta);
     this.#tell(p, { t: 'me', id: p.id, show: p.show, chat: p.chat });
-    this.#news(p);
+    this.#news(p); this.fresh();
   }
   busy(p, m, conn) {
     conn.busy = m.on === true;
@@ -157,7 +158,7 @@ export class People {
   }
   async who(p, m, conn) {
     if (!this.quota.look.take(p.conta, this.now())) return conn.err('calma', 'Muitos pedidos seguidos. Espere um pouco.');
-    const q = await this.#find(p, m.id), f = q && p.friends.get(q.conta), near = q && conn.room?.players.some(x => x.conn?.me === q);
+    const q = await this.#find(p, m.id), f = q && p.friends.get(q.conta), near = q && (conn.room?.players.some(x => x.conn?.me === q) || this.near(p, q));
     if (!q || !q.show && !near && !f && !p.blocks.has(q.conta)) return conn.send({ t: 'who', id: String(m.id ?? '').slice(0, 16), gone: true });
     const r = (await this.#run('SELECT g.wins, g.games, c.pack FROM gente g JOIN contas c ON c.id = g.conta WHERE g.conta = ?', q.conta)).rows[0], pack = r ? JSON.parse(r.pack) : {};
     const seen = q.conns.size > 0 && (q.show || near);       // escondido parece fora do ar, também para amigo
@@ -215,6 +216,7 @@ export class People {
     p.blocks.add(q.conta); p.friends.delete(q.conta);
     live?.shut.add(p.conta); live?.friends.delete(p.conta);
     for (const d of this.dares.values()) if (d.from === p && d.to === live || d.from === live && d.to === p) this.#close(d, 'saiu');
+    this.fresh();
     await this.#pals(p); await this.#pals(live);
   }
   async block(p, m, conn) {
@@ -222,7 +224,7 @@ export class People {
     if (!q) return conn.err('sumiu', 'Essa pessoa não está mais aqui.');
     if (m.on === true) return this.#block(p, q);
     await this.#run('DELETE FROM bloqueios WHERE conta = ? AND other = ?', p.conta, q.conta);
-    p.blocks.delete(q.conta); this.on.get(q.conta)?.shut.delete(p.conta);
+    p.blocks.delete(q.conta); this.on.get(q.conta)?.shut.delete(p.conta); this.fresh();
     await this.#pals(p);
   }
 
@@ -268,10 +270,10 @@ export class People {
     await this.#block(p, q);
     conn.send({ t: 'reported', id: q.id });
   }
-  /** Denúncia do que foi dito numa sala (papo.js). q: o lugar da pessoa na sala, que pode não ter conta: aí fica só a cópia. */
-  async told(conn, q, list) {
+  /** Denúncia do que foi dito numa sala (papo.js) ou no Quintal, onde não há cópia do que se disse. q: o lugar da pessoa na sala, que pode não ter conta: aí fica só a cópia. */
+  async told(conn, q, list, place = 'sala') {
     const p = conn.me, keep = this.quota.tell.take(p?.conta ?? conn.ip, this.now());
-    if (keep) await this.#proof(p, q, 'sala', list);
+    if (keep) await this.#proof(p, q, place, list);
     if (p && q.conta && q.conta !== p.conta) await this.#block(p, q);
     return keep;
   }

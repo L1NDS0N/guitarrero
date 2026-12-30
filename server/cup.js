@@ -35,9 +35,9 @@ export class Cups {
   }
   /** Entra num torneio aberto, volta para o lugar de antes com a chave, ou assiste ao que já começou. */
   enter(conn, name, pic, code, key) {
-    const c = this.all.get(String(code).toUpperCase());
-    if (!c) return conn.err('torneio-sumiu', 'Não achei esse torneio. Confira as quatro letras.');
-    const old = key && c.people.find(p => p.key === key && !p.out);
+    const c = this.all.get(String(code).toUpperCase()), mine = key && c?.people.find(p => p.key === key), old = mine && !mine.out ? mine : null, gone = ['torneio-sumiu', 'Não achei esse torneio. Confira as quatro letras.'];
+    if (!mine && this.rooms.barred(conn, ...key ? gone : [])) return;
+    if (!c) { this.rooms.miss(conn); return conn.err(...gone); }
     if (old) {
       clearTimeout(old.gone);
       if (old.conn && old.conn !== conn) { this.#off(old.conn); old.conn.close(); }

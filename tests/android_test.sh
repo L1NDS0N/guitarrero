@@ -12,12 +12,12 @@ if [ ! -f "$J" ]; then
   echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet
   mv "$J.new" "$J"
 fi
-python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma', 'retratos', 'hud', 'vida', 'luas', 'bateria', 'opcoes', 'feira')]"      # o Java2D não lê WebP
+python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma', 'retratos', 'hud', 'vida', 'pedais', 'luas', 'bateria', 'opcoes', 'feira')]"      # o Java2D não lê WebP
 # Os testes tocam as músicas de tests/songs; a que vai no APK é conferida à parte (publicada)
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|Away|DeviceSound|DeviceMix|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion|DeviceMic|DeviceMeme|/Bell\.java') "$B/gen/br/guitarrero/Cena.java"
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|Away|DeviceSound|DeviceMix|DeviceRig|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion|DeviceMic|DeviceMeme|/Bell\.java') "$B/gen/br/guitarrero/Cena.java"
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play, LANES, masks } from './web/js/game.js';
 import { sideOf, HAMMER } from './web/js/thumbs.js';
@@ -221,6 +221,7 @@ node tests/rival_test.mjs "$T/outra.json"
 node tests/memes_test.mjs "$T/memes.json"
 node tests/lens_test.mjs "$T/camera.json"
 node tests/lift_test.mjs "$T/faixa.json"
+node tests/pedal_test.mjs "$T/pedais.json"
 node tests/drill_test.mjs "$T/treino.json"
 [ "${1:-}" = compila ] && exit 0
 # A velocidade do som é da API 23: só a classe que o Android 5 nunca abre pode citar PlaybackParams
@@ -236,6 +237,6 @@ for c in "$B"/classes/br/guitarrero/*.class; do
 done
 # Muitos casos correm no relógio de verdade: todos de uma vez, a máquina engasga e eles estouram o tempo sem defeito nenhum
 bad=0; pids=(); most=$(($(nproc) * 2))
-for k in ${CASO:-treino licoes ritmo torneios jogadores opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa gestos limpeza editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-treino licoes ritmo torneios jogadores opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa pedais gestos limpeza editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer semouvir largada entrada apresenta controle mao letras regras telas pinos empe 2 3 4 5 6}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

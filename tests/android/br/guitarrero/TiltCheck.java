@@ -20,6 +20,7 @@ final class TiltCheck {
         for (int r = 0; r < all.length(); r++) {
             JSONArray steps = all.getJSONObject(r).getJSONArray("steps"), want = all.getJSONObject(r).getJSONArray("want");
             Tilt m = new Tilt();
+            m.lithe = all.getJSONObject(r).getInt("lithe");
             m.sense = all.getJSONObject(r).getInt("sense");
             int w = 0, key = 0, frame = 0;
             for (int i = 0; i < steps.length(); i++) {

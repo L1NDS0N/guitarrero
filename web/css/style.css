@@ -63,8 +63,8 @@ progress::-webkit-progress-value { background: var(--urucum); }
 progress::-moz-progress-bar { background: var(--urucum); }
 input:not([type]), select { font: inherit; width: 100%; min-height: 44px; padding: 6px 12px; color: var(--tinta); background: #fff3d0; border: 2px solid var(--tinta); border-radius: 3px; }
 #codigo { flex: 1 1 120px; font-size: 1.5rem; text-transform: uppercase; letter-spacing: .3em; }
-#perfil { display: flex; align-items: center; gap: 8px; }
-#perfil input { flex: 1 1 120px; min-width: 0; }
+#quem-sou { display: flex; align-items: center; gap: 8px; }
+#quem-sou input { flex: 1 1 120px; min-width: 0; }
 button.rosto { min-height: 0; padding: 0; border: 0; border-radius: 22%; box-shadow: none; }
 button.rosto:hover { filter: brightness(1.15); }
 #rosto { width: 64px; }

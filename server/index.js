@@ -2,7 +2,7 @@
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { Accounts } from './accounts.js';
+import { Accounts, address } from './accounts.js';
 import { Cups } from './cup.js';
 import { openDb } from './db.js';
 import { Ice } from './ice.js';
@@ -39,7 +39,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
   const wss = new WebSocketServer({ server, maxPayload: MAX_SIGNAL, perMessageDeflate: false });
 
   wss.on('connection', (ws, req) => {
-    const ip = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress;
+    const ip = address(req);
     const n = (ips.get(ip) ?? 0) + 1;
     ips.set(ip, n);
     const conn = {

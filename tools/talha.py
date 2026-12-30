@@ -454,8 +454,192 @@ def mandacaru(t):                                            # mandacaru + mão,
         g = (1 - t._tube([(x, y, .04, 0) for x, y in pts])[0]).clip(0); t.h -= g * .16; t.c += (TINT[FIRE] - t.c) * (g[..., None] * 1.8).clip(0, 1); t.glow = np.maximum(getattr(t, "glow", 0), g)
 
 
-#               figura      fundo  gasto
-FIGURES = dict(arquejo=(arquejo, COAL, 1.1), bumba=(bumba, COAL, .8), labirinto=(labirinto, COAL, .8), espelho=(espelho, COAL, .6), carranca=(carranca, COAL, .55), mortalha=(mortalha, COAL, .9), mandacaru=(mandacaru, COAL, .8))
+def tatu(t):                                                 # tatu-bola + espiral
+    pts = []
+    for u in np.linspace(0, 1, 110):
+        a = -.5 + u * math.tau * 2.1
+        q = .14 + .74 * u
+        pts.append((q * 1.12 * math.cos(a) - .06, q * .98 * math.sin(a), .07 + .13 * u, .34 - .2 * u))
+    t.tube(pts, CLAY, .01, 1, lambda s, side, d: -.05 * (np.abs(((s * 5) % 1) - .5) < .07) + .012 * np.cos(side * 12) * (d < .9), (lambda s, side: ((s * 5) % 2 < 1) * .75, COAL))
+    x, y, r, z = pts[-1]
+    t.tube(curve([(x, y, .2, .16), (x + .1, y + .26, .17, .22), (x + .06, y + .5, .1, .24), (x - .08, y + .7, .045, .22)]), WOOD, .04)
+    for q in (.0, .16): t.ball(x + .16 - q * 1.5, y + .2 + q * .2, .07, .15, .16, .26, a=.4, tint=WOOD, k=.01)
+    t.ball(x - .02, y + .42, .035, .035, .05, .33, tint=RED, k=.004)
+    for i in range(3): t.tube([(x + .14, y - .2 - i * .11, .045, .16), (x + .3, y - .28 - i * .12, .008, .1)], BONE, .008)
+    t.ball(pts[0][0], pts[0][1], .13, .13, .14, .3, tint=RED, k=.02); t.hole(pts[0][0], pts[0][1], .03, .1, .1)
+
+
+def brasa(t):                                                # caveira + fogo
+    fogo(t)
+
+
+def sineiro(t):                                              # sino + ondas do som
+    for i in range(6): q = .5 + i * .17; t.tube([(q * 1.15 * math.cos(a), -.1 + q * math.sin(a), .026, .03) for a in np.linspace(0, math.tau, 60)], RED if i % 2 else GOLD, .006)
+    sino(t)
+
+
+def bruxa(t):                                                # mariposa + olhos
+    for s in (1, -1):
+        for pts, z in (([(.1, -.02), (.6, -.1), (.98, -.28), (.94, -.66), (.66, -.98), (.38, -.7), (.12, -.34)], .06), ([(.08, .2), (.42, .62), (.98, 1.0), (1.32, .92), (1.26, .46), (1.04, .06), (.6, -.12), (.1, -.06)], .14)):
+            p = [(s * x, y) for x, y in curve([*pts, pts[0]])]
+            t.plate(p, .12, z, .06, tint=WOOD)
+            m, d = t.within(p)
+            t.h -= .03 * m * (np.abs((d * 9) % 1 - .5) < .1) * (d < .24); t.c += (TINT[COAL] - t.c) * (m * (np.abs((d * 9) % 1 - .5) < .22) * (d < .24))[..., None] * .8
+        for x, y, r, z in ((.86, .48, .25, .26), (.62, -.46, .19, .18)):
+            for q, c in ((1, COAL), (.78, GOLD), (.56, COAL), (.36, RED)): t.ball(s * x, y, r * q, r * q, .05, z + .04 * (1 - q), tint=c, k=.004)
+            t.hole(s * x, y, r * .1, r * .3, .08)
+        for a, b in (((.16, .1), (.6, .3)), ((.16, .04), (.72, .04)), ((.16, -.12), (.42, -.28))): t.cut([(s * a[0], a[1]), (s * b[0], b[1])], .02, .05, COAL)
+        t.tube(curve([(s * .06, .6, .025, .3), (s * .2, .86, .02, .24), (s * .46, 1.0, .012, .2)]), COAL, .01)
+        for i in range(6): t.tube([(s * (.1 + i * .055), .7 + i * .045, .012, .25), (s * (.06 + i * .06), .8 + i * .045, .004, .22)], COAL, .004)
+    t.tube([(0, .1, .17, .24), (0, -.3, .16, .24), (0, -.96, .05, .16)], COAL, .02, 1, lambda s, side, d: .02 * np.sin(s * 44), (lambda s, side: (np.sin(s * 44) > .3) * .9, GOLD))
+    t.skull(0, .34, .34, .28)
+
+
+def perere(t):                                               # Saci + vento
+    for i in range(9):
+        a0 = i * math.tau / 9
+        t.tube([(q * 1.25 * math.cos(a0 + 1.7 * (1.2 - q)), q * math.sin(a0 + 1.7 * (1.2 - q)), .02 + .1 * (q - .3) * 1.1, .04 + .05 * q) for q in np.linspace(.32, 1.25, 26)], (WOOD, IRON, COAL)[i % 3], .008, 1, lambda s, side, d: .012 * np.cos(side * 9))
+    t.skull(0, -.2, .6, .16, eyes=FIRE)
+    t.plate(curve([(-.56, .06), (-.6, .4), (-.36, .8), (.1, 1.02), (.62, .94), (.96, .62), (.92, .46), (.66, .56), (.54, .34), (.56, .06), (0, .2), (-.56, .06)]), .34, .34, .26, tint=RED)
+    t.tube(curve([(-.58, .05, .075, .58), (0, .19, .085, .68), (.58, .05, .075, .58)]), RED, .01, 1, lambda s, side, d: .012 * np.sin(s * 40 + side * 3))
+    t.cut(curve([(.1, .92), (.3, .7), (.34, .4)]), .03, .07, COAL); t.cut(curve([(-.2, .8), (-.06, .6), (-.08, .36)]), .026, .06, COAL)
+    t.tube(curve([(.1, -.6, .03, .5), (.42, -.72, .03, .5), (.66, -.7, .03, .46)]), WOOD, .008); t.ball(.72, -.6, .1, .13, .18, .4, tint=WOOD, k=.02); t.hole(.72, -.52, .065, .04, .1, tint=FIRE)
+
+
+def radiola(t):                                              # rádio + chiado
+    xs = np.linspace(-1.3, 1.3, 60); rnd = np.random.default_rng(5)
+    for i in range(5):
+        t.tube([(x, .98 - i * .1 + .16 * math.exp(-(x * 1.6) ** 2) * abs(math.sin(x * (8 + i) + i)) + .015 * rnd.random(), .02, .05) for x in xs], GOLD if i % 2 else BONE, .005)
+    t.tube([(.7, .5, .035, .2), (1.06, .84, .026, .2), (.98, .9, .024, .2), (1.24, 1.03, .012, .2)], IRON, .006)
+    t.plate(curve([(-1.16, -.96), (-1.2, .3), (-1.0, .56), (0, .62), (1.0, .56), (1.2, .3), (1.16, -.96), (0, -1.0), (-1.16, -.96)]), .3, .08, .16, tint=WOOD)
+    for s in (1, -1):
+        for q, c, z in ((.36, COAL, .36), (.3, GOLD, .38), (.23, COAL, .4), (.13, RED, .42)): t.ball(s * .58, .12, q, q, .07, z, tint=c, k=.004)
+        t.hole(s * .58, .12, .03, .09, .1)
+        for i in range(16): a = i * math.tau / 16; t.cut([(s * .58 + .31 * math.cos(a), .12 + .31 * math.sin(a)), (s * .58 + .35 * math.cos(a), .12 + .35 * math.sin(a))], .012, .05)
+        t.tube(curve([(s * .12, .34, .07, .46), (s * .5, .5, .09, .5), (s * .98, .52, .05, .42)]), COAL, .02)
+    t.plate([(-.08, .1), (0, .32), (.08, .1)], .1, .36, .05, tint=RED)
+    lip = curve([(-1.0, -.34), (0, -.26), (1.0, -.34), (.84, -.84), (0, -.76), (-.84, -.84), (-1.0, -.34)])
+    m, d = t.within(lip); d = (d / .05).clip(0, 1); t.h = np.where(m, t.h * (1 - d) + .12 * d, t.h); t.c = np.where((d > .3)[..., None], TINT[COAL] * .6, t.c)
+    for i in range(12):
+        x = -.88 + i * .16
+        t.tube([(x, -.31, .055, .34), (x * .98, -.5 - .05 * (i % 2), .012, .32)], BONE, .008); t.tube([(x * .86, -.8, .05, .34), (x * .86, -.63, .012, .32)], BONE, .008)
+    t.tube([(x, y, .045, .38) for x, y in lip], IRON, .01)
+
+
+def bode(t):                                                 # bode + triângulo de ferro
+    c = [(-1.2, -.94), (0, 1.0), (1.2, -.94)]
+    for k, tint in ((1, IRON), (.76, RED)):
+        p = [(x * k, (y + .3) * k - .3) for x, y in c]
+        t.tube([(*q, .07 * k, .1) for q in (*p, p[0])], tint, .01, 1, lambda s, side, d: .008 * np.sin(s * 70))
+    for s in (1, -1):
+        t.tube(curve([(s * .16, .24, .12, .34), (s * .4, .66, .12, .34), (s * .82, .8, .1, .32), (s * 1.12, .5, .085, .3), (s * 1.08, .12, .065, .3), (s * .84, .02, .045, .32), (s * .8, .22, .015, .32)]), COAL, .02, 1, lambda u, side, d: .022 * np.sin(u * 42))
+        t.tube(curve([(s * .28, .1, .1, .26), (s * .58, -.02, .1, .24), (s * .8, -.2, .02, .2)]), WOOD, .03)
+    t.ball(0, .12, .36, .34, .4, .16, tint=BONE); t.tube([(0, .05, .27, .3), (0, -.36, .19, .3), (0, -.62, .17, .28)], BONE, .06)
+    for s in (1, -1):
+        t.tube(curve([(s * .08, .2, .045, .54), (s * .24, .26, .055, .54), (s * .36, .12, .04, .44)]), BONE, .03)
+        t.hole(s * .23, .08, .11, .1, .4, s * .4); t.ball(s * .22, .08, .055, .04, .08, .28, tint=FIRE, k=.006); t.cut([(s * .18, .08), (s * .26, .08)], .014, .04, COAL)
+        t.hole(s * .075, -.56, .04, .09, .26, -s * .4)
+    for i in range(7): x = (i - 3) * .06; t.tube(curve([(x, -.7, .04, .3), (x * 1.3 + .02, -.88, .034, .28), (x * .6, -1.05, .008, .2)]), WOOD, .008)
+    t.plate([(.1 * math.sin(i * math.pi / 5) * (1 if i % 2 == 0 else .4), .3 + .1 * math.cos(i * math.pi / 5) * (1 if i % 2 == 0 else .4)) for i in range(10)], .04, .54, .03, tint=RED)
+
+
+def rendeira(t):                                             # aranha + renda de bilro
+    n = 16
+    for i in range(n):
+        a = i * math.tau / n; b, m = a + math.tau / n, a + math.pi / n
+        t.tube([(0, 0, .012, .04), (1.5 * math.cos(a), 1.15 * math.sin(a), .014, .04)], BONE, .005)
+        for q in (.5, .72, .94, 1.14):
+            E = lambda ang, k: (q * k * 1.16 * math.cos(ang), q * k * math.sin(ang))
+            t.tube(curve([(*E(a, 1), .016, .04), (*E(m, .88), .016, .04), (*E(b, 1), .016, .04)], 4), BONE, .005)
+        t.ball(.94 * 1.16 * math.cos(a), .94 * math.sin(a), .035, .035, .05, .03, tint=RED if i % 2 else BONE, k=.005)
+    hair = lambda s, side, d: .012 * np.sin(s * 90 + side * 20)
+    for s in (1, -1):
+        for p in ([(.1, .24), (.44, .76), (.62, .98)], [(.14, .16), (.7, .5), (1.12, .74)], [(.14, .04), (.74, .08), (1.18, -.3)], [(.12, -.04), (.6, -.3), (.86, -.96)]):
+            (x0, y0), (x1, y1), (x2, y2) = p
+            t.tube([(s * x0, y0, .06, .2), (s * x1, y1, .06, .44)], COAL, .01, 1, hair); t.tube([(s * x1, y1, .055, .44), (s * x2, y2, .02, .08)], COAL, .01, 1, hair)
+            t.ball(s * x1, y1, .065, .065, .07, .43, tint=RED, k=.01)
+        t.tube(curve([(s * .07, .3, .05, .34), (s * .13, .48, .05, .38), (s * .06, .62, .012, .34)]), COAL, .01)
+    t.ball(0, -.36, .38, .46, .5, .16, tint=COAL, k=.03); t.ball(0, .14, .24, .22, .34, .18, tint=COAL, k=.03)
+    t.ball(0, -.34, .15, .2, .08, .62, tint=RED, k=.004); t.hole(0, -.34, .05, .14, .1)
+    for i in range(5): t.cut(curve([(-.26 + i * .02, -.1 - i * .15), (0, -.02 - i * .16), (.26 - i * .02, -.1 - i * .15)]), .014, .04, GOLD)
+    for x, y, r in ((-.09, .24, .035), (.09, .24, .035), (-.035, .28, .045), (.035, .28, .045), (-.14, .18, .025), (.14, .18, .025)): t.ball(x, y, r, r, .05, .48, tint=FIRE, k=.004)
+
+
+def goela(t):                                                # corneta + círculos de dente
+    for i in range(18):
+        a = i * math.tau / 18
+        t.plate([(q * 1.14 * math.cos(a + w), q * math.sin(a + w)) for q, w in ((.8, -.15), (1.12, -.13), (1.22, 0), (1.12, .13), (.8, .15))], .12, .1, .05, tint=GOLD if i % 2 else RED)
+    q = np.hypot(XX / 1.1, YY)
+    t.add(np.where(q < .96, .34 - .36 * (1 - q / .96) ** .6 + .02 * np.cos(q * 60), -1), RED, .02)
+    t.tube([(1.02 * math.cos(a), .93 * math.sin(a), .06, .3) for a in np.linspace(0, math.tau, 60)], GOLD, .01, 1, lambda s, side, d: .01 * np.sin(s * 50))
+    for r, n, size, z in ((.88, 20, .3, .36), (.62, 15, .24, .26), (.38, 10, .17, .16)):
+        for i in range(n):
+            a = i * math.tau / n + r * 5
+            P = lambda k, w: (k * 1.1 * math.cos(a + w), k * math.sin(a + w))
+            t.tube(curve([(*P(r, 0), .062 * size / .24, z), (*P(r - size * .5, .06), .045 * size / .24, z + .12), (*P(r - size, .22), .006, z + .1)], 5), BONE, .01)
+    t.ball(0, 0, .16, .15, .12, .06, tint=FIRE, k=.01); t.hole(0, 0, .035, .11, .1)
+
+
+def louva(t):                                                # louva-a-deus + tubos do órgão
+    for i in range(11):
+        x = (i - 5) * .25; top = .98 - abs(i - 5) * .17
+        t.tube([(x, -1.2, .1, .06), (x, top, .1, .06)], IRON if i % 2 else GOLD, .006); t.plate([(x - .06, -.62), (x, -.44), (x + .06, -.62), (x, -.68)], .02, .15, .03, tint=COAL); t.hole(x, -.6, .05, .06, .1)
+    t.tube(curve([(0, .3, .1, .3), (0, -.2, .13, .3), (0, -.6, .2, .28), (0, -1.1, .22, .26)]), MOSS, .03, 1, lambda s, side, d: .02 * np.sin(s * 26) * (s > .7))
+    for s in (1, -1):
+        t.tube([(s * .08, .04, .06, .34), (s * .52, -.3, .085, .42)], MOSS, .02)
+        t.tube(curve([(s * .52, -.3, .1, .42), (s * .66, .1, .1, .44), (s * .58, .52, .06, .42)]), MOSS, .02)
+        t.tube(curve([(s * .58, .54, .05, .46), (s * .4, .3, .05, .52), (s * .3, -.06, .012, .5)]), MOSS, .01)
+        for i in range(6): y = -.16 + i * .1; t.tube([(s * .58, y, .022, .5), (s * .47, y + .05, .003, .54)], BONE, .004)
+        for y, v in ((-.42, -.72), (-.66, -1.0)): t.tube([(s * .14, y, .04, .3), (s * .7, y + .14, .035, .34)], MOSS, .01); t.tube([(s * .7, y + .14, .03, .34), (s * 1.12, v, .012, .16)], MOSS, .01)
+        t.tube(curve([(s * .06, .86, .018, .36), (s * .3, 1.02, .014, .3), (s * .7, 1.0, .006, .24)]), MOSS, .006)
+    t.plate(curve([(-.44, .78), (-.2, .86), (0, .82), (.2, .86), (.44, .78), (.3, .54), (.08, .28), (-.08, .28), (-.3, .54), (-.44, .78)]), .26, .3, .16, tint=MOSS)
+    for s in (1, -1): t.ball(s * .33, .74, .16, .13, .2, .44, a=s * .5, tint=RED, k=.01); t.hole(s * .31, .73, .025, .04, .08); t.cut([(s * .02, .34), (s * .12, .46)], .016, .06, COAL)
+    t.cut([(0, .78), (0, .5)], .014, .05, COAL)
+
+
+def besouro(t):                                              # besouro + couro e corda da zabumba
+    for i in range(20):
+        a, b = i * math.tau / 20, (i + .5) * math.tau / 20
+        t.tube([(1.24 * math.cos(a), 1.0 * math.sin(a), .035, .08), (.86 * math.cos(b), .72 * math.sin(b), .035, .12), (1.24 * math.cos(b * 2 - a), 1.0 * math.sin(b * 2 - a), .035, .08)], RED if i % 2 else BONE, .006)
+    for k, r in ((1, .06), (.68, .05)): t.tube([(1.26 * k * math.cos(a), 1.02 * k * math.sin(a), r, .1) for a in np.linspace(0, math.tau, 60)], WOOD, .01, 1, lambda s, side, d: .01 * np.sin(s * 30 + side * 4))
+    for s in (1, -1):
+        for p in ([(.3, .28), (.7, .5), (.92, .84)], [(.4, -.04), (.88, .04), (1.14, -.16)], [(.36, -.34), (.74, -.56), (.86, -.94)]):
+            for (x0, y0), (x1, y1), r in zip(p, p[1:], (.06, .045)): t.tube([(s * x0, y0, r, .3), (s * x1, y1, r * .7, .26)], COAL, .01)
+            for u in (.3, .5, .7, .9): x, y = p[1][0] + (p[2][0] - p[1][0]) * u, p[1][1] + (p[2][1] - p[1][1]) * u; t.tube([(s * x, y, .016, .28), (s * (x + .08), y - .05, .003, .26)], COAL, .003)
+    t.ball(0, -.3, .5, .64, .46, .16, tint=COAL, k=.02)
+    m = ((XX / .47) ** 2 + ((YY + .3) / .61) ** 2 < 1) & (YY < .12)
+    z = np.abs(((YY + np.abs(((XX * 6) % 2) - 1) * .1) * 5.4) % 1 - .5)
+    t.h -= m * (z < .1) * .025; t.c += (TINT[GOLD] - t.c) * (m * (z < .15))[..., None] * .9
+    t.cut([(0, .14), (0, -.92)], .03, .1, COAL)
+    t.ball(0, .3, .42, .24, .42, .2, tint=RED, k=.02); t.ball(0, .56, .24, .16, .3, .22, tint=COAL, k=.02)
+    t.tube(curve([(0, .6, .11, .42), (.02, .84, .085, .5), (-.02, 1.02, .02, .46)]), COAL, .03)
+    for s in (1, -1):
+        t.ball(s * .2, .54, .06, .055, .08, .4, tint=FIRE, k=.006); t.tube(curve([(s * .14, .66, .045, .34), (s * .34, .84, .045, .34), (s * .22, 1.0, .01, .32)]), COAL, .01)
+        t.ball(s * .2, .32, .09, .07, .04, .56, a=s * .4, tint=GOLD, k=.006); t.hole(s * .2, .32, .035, .035, .06)
+
+
+def arua(t):                                                 # sapo-boi + água parada
+    for s in (1, -1):
+        t.tube(curve([(s * .5, .5, .17, .3), (s * .9, .5, .16, .34), (s * 1.18, .68, .11, .34), (s * 1.14, .96, .05, .32), (s * .98, 1.04, .01, .3)]), COAL, .03, 1, lambda u, side, d: .018 * np.sin(u * 44) * (u < .7))
+    t.ball(0, .06, .98, .5, .5, .06, tint=MOSS, k=.06)
+    for s in (1, -1):
+        t.ball(s * .48, .4, .32, .27, .42, .28, tint=MOSS, k=.08); t.ball(s * .5, .38, .21, .17, .28, .5, tint=FIRE, k=.01); t.hole(s * .5, .38, .035, .14, .1)
+        t.tube(curve([(s * .16, .34, .06, .58), (s * .4, .57, .08, .7), (s * .66, .55, .07, .64), (s * .8, .36, .04, .5)]), MOSS, .03); t.hole(s * .12, .2, .04, .03, .14)
+    skin = np.random.default_rng(6)
+    for _ in range(90):
+        x, y, r = skin.uniform(-1, 1), skin.uniform(-.2, .7), skin.uniform(.02, .055); i, j = int((1.05 - y) * R), int((x + 1.35) * R)
+        if .2 < t.h[i, j] and math.hypot(abs(x) - .5, y - .38) > .25: t.ball(x, y, r, r * .9, r * .8, float(t.h[i, j]) - r * .1, tint=MOSS, k=.012)
+    q = np.hypot(XX * .62, (YY + .16) * 1.5)
+    water = YY < -.1 - .05 * np.cos(XX * 2.4)
+    t.add(np.where(water, .36 + .05 * np.sin(q * 34) - (-.1 - YY).clip(0) * .06, -1), IRON, .02)
+    t.c += (TINT[COAL] - t.c) * (water * (np.sin(q * 34) < -.2))[..., None] * .8
+    for s in (1, -1): t.plate([(s * (.62 + .3 * math.cos(a)), -.72 + .13 * math.sin(a)) for a in np.linspace(.5, math.tau - .3, 24)], .06, .4, .03, tint=MOSS); t.cut([(s * .62, -.72), (s * .4, -.72)], .014, .05); t.cut([(s * .62, -.72), (s * .7, -.62)], .014, .05)
+
+
+#          gravura -> figura, fundo, gasto (quanto menor, mais tinta saiu)
+FIGURES = dict(roda=(tatu, COAL, .8), sapo=(arquejo, COAL, 1.1), fogo=(brasa, COAL, .9), sino=(sineiro, COAL, .8), vagalume=(bruxa, COAL, .9), serra=(mortalha, COAL, .9), redemoinho=(perere, COAL, .8),
+               radio=(radiola, COAL, .7), dupla=(espelho, COAL, .6), cobra=(labirinto, COAL, .8), triangulo=(bode, COAL, .8), raio=(mandacaru, COAL, .8), fole=(carranca, COAL, .55), caixinha=(rendeira, COAL, .9),
+               corneta=(goela, COAL, .8), tubos=(louva, COAL, .8), zabumba=(besouro, COAL, .8), sapoboi=(arua, COAL, .9), carro=(bumba, COAL, .8))
 
 
 def carved(name):

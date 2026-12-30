@@ -96,7 +96,7 @@ export class Pedaleira {
       li.dataset.pronta = k;
       return li;
     }));
-    const h = el('h2', '', 'Pedaleira'), done = button('Pronto', () => this.#box.close(), 'principal'); h.id = 'pedaleira-titulo'; done.id = 'fechar-pedaleira';
+    const h = el('h2', '', 'Pedaleira'), done = button('', () => this.#box.close(), 'icone fechar'); h.id = 'pedaleira-titulo'; done.id = 'fechar-pedaleira'; done.setAttribute('aria-label', 'Fechar'); done.append(el('i'))
     const top = this.#box.querySelector('.estante-pedais')?.scrollTop ?? 0, right_ = el('section', 'estante-pedais', shelf_);
     this.#box.replaceChildren(el('header', '', h, el('div', 'opcoes de', ...RIGS.map(k => { const b = button(this.#home.parts[k], () => this.#turn_(k)); b.dataset.de = k; b.setAttribute('aria-pressed', k === this.#part); return b; })), done),
       el('section', 'tablado', el('ol', 'fila-pedais', ...slots), el('p', '', said), keys, el('div', 'previa', hear, plain, strip), ...this.#home.lifted() ? [] : [el('p', 'conselho', 'Os pedais valem nas suas músicas, quando o jogo separa o instrumento.')]),

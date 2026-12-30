@@ -46,7 +46,7 @@ final class DuoCheck {
         String shot = "duo-" + mode + "-" + (int) vw;
         Online o = null;
         try {
-            a.tap(300 - (800 - vw) / 2, 87 + 33 + 15); a.typed = "Zeca"; a.tap(vw / 2, 35 + 90); a.tap(vw / 2 - 100, 35 + 146);
+            Check.plank(a, 1); a.typed = "Zeca"; a.tap(vw / 2, 35 + 90); a.tap(vw / 2 - 100, 35 + 146);
             a.until(() -> a.g.roomCode() != null, 16, "abrir a sala na Wi-Fi");
             o = new Online("ws://127.0.0.1:" + a.g.lanPort());
             o.enter(Online.msg("join", "v", 3, "name", "Maria Bonita", "pic", "cantora", "part", "guitarra", "room", a.g.roomCode()), "Maria Bonita");

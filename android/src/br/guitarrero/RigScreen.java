@@ -60,10 +60,11 @@ final class RigScreen {
         boolean up = g.upright();
         float ox = Math.max(12, (vw - 780) / 2), full = vw - ox * 2, lw = up ? full : full * 0.49f, rx = up ? ox : ox + lw + 8, rw = up ? full : full - lw - 8, top = up ? 180 - UP_H / 2 : 0, y0 = top + 50, h = up ? 312 : 302;
         a.text("Pedaleira", ox + 6, top + 27, 28, Art.CREAM, -1, true, true);
-        float bx = ox + (up ? 134 : 166), bw = (ox + full - 100 - 8 - bx) / Pedal.RIGS.size();
-        if (!up) bw = Math.min(bw, 92);
-        for (int i = 0; i < Pedal.RIGS.size(); i++) { final String p = Pedal.RIGS.get(i); g.button(Studio.name(p), bx + i * bw, top + 9, bw - 5, 34, p.equals(part), false, () -> turn(p)); }
-        g.button("Voltar", ox + full - 100, top + 9, 100, 34, false, false, this::back);
+        String[] rigs = new String[Pedal.RIGS.size()];
+        for (int i = 0; i < rigs.length; i++) rigs[i] = Studio.name(Pedal.RIGS.get(i));
+        float bx = ox + (up ? 134 : 166);
+        g.group(rigs, Pedal.RIGS.indexOf(part), bx, top + 6, Math.min(rigs.length * 100, ox + full - 54 - bx), 38, i -> turn(Pedal.RIGS.get(i)));
+        g.close(ox + full, top + 4, true, this::back);
         board(ox, y0, lw, h, t);
         shelf(rx, up ? y0 + h + 8 : y0, rw, up ? UP_H - 50 - h - 14 : h, up);
         if (on) g.snd.lean(sway(t));

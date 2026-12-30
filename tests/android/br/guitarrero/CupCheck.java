@@ -172,7 +172,7 @@ final class CupCheck {
         Check.Phone p = UprightCheck.phone(440, vh, prefs());
         Game g = p.g;
         p.shot(to + "torneio-menu");
-        for (int i = 0; i < 90 && g.screen != Game.Screen.CUP; i++) { p.tap(220 + 60, vh - 4 - i * 10); if (g.screen != Game.Screen.CUP) g.go(Game.Screen.MENU); p.step(16); }
+        PedalCheck.press(p, "Torneios"); p.step(16);
         must(g.screen == Game.Screen.CUP, "em pé, os torneios abrem pelo pé do menu: " + g.screen);
         say(p, days(2, -1, 5)); p.shot(to + "semana-dia");
         float bottom = 180 + CupScreen.UP_H / 2;

@@ -93,7 +93,7 @@ final class PedalCheck {
                 press(p, "Pôr"); must(rows(r.list()).equals("brasa:1 grota:1 fole:1") && !prefs.get("rig").contains("fole") && prefs.get("rig/teclado").contains("fole"), "a do teclado: " + prefs);
                 p.shot("pedaleira-teclado-" + (int) v[0]);
                 r.use("baixo"); must(p.snd.chains.size() == 2, "a do baixo é a da guitarra"); r.use("bateria"); must(p.snd.chains.isEmpty(), "bateria sem pedal"); r.use("teclado"); must(p.snd.chains.size() == 3, "a do teclado, na partida");
-                press(p, "Voltar"); must(p.g.screen == Game.Screen.OPTIONS && p.snd.demo == null, "sair cala a prévia");
+                press(p, "Fechar"); must(p.g.screen == Game.Screen.OPTIONS && p.snd.demo == null, "sair cala a prévia");
             } finally { Check.high = 360; }
         }
         System.out.println("  ok   pedaleira: a tela, deitada e em pé");

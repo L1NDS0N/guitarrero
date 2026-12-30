@@ -122,7 +122,7 @@ await press(/^Apagar: Sep/); await press(/^Apagar, 11,7/); assert.deepStrictEqua
 await press(/^Opções ao/); await press(/^Voltar ao/); assert.deepStrictEqual(reset, BASE); assert.strictEqual(wiped, 0);
 cloud = { on: true }; await press(/^Apagar recordes/); has(/voltariam sozinhos/); await press(/^Abrir Meu/); assert.deepStrictEqual([wiped, vault, box.open], [0, 1, false], 'com a conta ligada, leva a ela');
 cloud = null; await show(1); await press(/^Apagar recordes/); await press(/^Apagar os/); assert.strictEqual(wiped, 1);
-await press(/^Pronto/); assert.strictEqual(back, 1, 'volta a Minhas músicas');
+await press(/^Fechar$/); assert.strictEqual(back, 1, 'volta a Minhas músicas');
 assert.deepStrictEqual(ids(), ['meu-a,meu-d', 'meu-a,meu-d']);
 
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(BASE));

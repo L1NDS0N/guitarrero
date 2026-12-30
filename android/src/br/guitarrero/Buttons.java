@@ -26,6 +26,13 @@ final class Buttons {
         a.text(s, x + w / 2 + (back ? 7 : 0), y + h / 2, size, ink, 0, main, false);
         if (back) arrow(a, x + w / 2 - a.width(s, size) / 2 - 5, y + h / 2, ink);
     }
+    /** O X das janelas: redondo, de centro cx, cy. */
+    static void close(Art a, float cx, float cy, float r, boolean down, int focus) {
+        if (focus != 0) a.circle(cx, cy, r + 5, focus); else if (!down) a.circle(cx + 1, cy + 3, r + 1, 0x662a1510);
+        a.circle(cx, cy, r + LINE / 2, Art.INK); a.circle(cx, cy, r - LINE / 2, down ? SEAL : CLAY);
+        int ink = down ? Art.CREAM : Art.INK; float d = r * .36f;
+        a.line(cx - d, cy - d, cx + d, cy + d, 3, ink); a.line(cx - d, cy + d, cx + d, cy - d, 3, ink);
+    }
     private static void arrow(Art a, float x, float y, int ink) { a.line(x + 2.5f, y - 5.5f, x - 3, y + 0.4f, 2.2f, ink); a.line(x - 3, y - 0.4f, x + 2.5f, y + 5.5f, 2.2f, ink); }
 
     /** Uma parte do grupo: i de n, com a divisória entre duas que não estão escolhidas. */

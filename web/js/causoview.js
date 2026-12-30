@@ -166,7 +166,7 @@ export class Historia {
       b.append(el('strong', '', `${k + 1}. ${s.name}`), el('span', '', state));
       li.append(b); row.append(li);
     }
-    this.#list.replaceChildren(button(T.back, 'volta', () => this.back()), el('h2', '', T.chapter), row);
+    this.#list.replaceChildren(button(T.back, 'volta voltar', () => this.back()), el('h2', '', T.chapter), row);
     (row.querySelector('.nova') ?? row.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
   }
 

@@ -123,7 +123,7 @@ final class LifeCheck {
         prefs.put("life", "{\"v\":1"); prefs.put("last", "[[1]]"); prefs.put("prize", "x");     // estragado: começa de novo, sem travar
         Check.Phone q = new Check.Phone(640, prefs, null, true);
         q.step(16); q.shot("vida-menu-640");
-        for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.UP, Game.Key.RIGHT, Game.Key.OK}) { q.g.key(k); q.step(16); }
+        for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.RIGHT, Game.Key.RIGHT, Game.Key.RIGHT, Game.Key.UP, Game.Key.OK}) { q.g.key(k); q.step(16); }
         Check.must(q.g.screen == Game.Screen.LIFE, "o controle não chegou no rosto: " + q.g.screen);
         q.g.key(Game.Key.BACK); q.step(16);
         Check.must(q.g.screen == Game.Screen.MENU, "o vermelho volta ao menu");

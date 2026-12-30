@@ -227,7 +227,7 @@ final class StudioCheck {
         p = Check.phone(dir, prefs);
         final Check.Phone w = p;
         w.step(16);
-        w.tap(300, 87 + 33 + 15);
+        Check.plank(w, 1);
         must(w.g.screen == Game.Screen.STUDIO && w.g.studio.list().get(0).stale(), "música antiga reconhecida");
         w.shot("refazer-lista");
         w.tap(550, 232); w.step(16);
@@ -251,7 +251,7 @@ final class StudioCheck {
         must(w.g.lib.songs.get(w.g.lib.songs.size() - 1).notes[3] == x.notes[3], "lista de músicas com a conta nova");
 
         // Recorde: o mapa novo começa do zero; depois de tocar, é dele
-        w.tap(400, 30 + 262); w.step(16);                   // Fechar
+        w.tap(603, 30 + 27); w.step(16);                    // o X
         w.g.auto = true;
         w.tap(700, 268);                                    // Tocar
         w.until(() -> w.g.screen == Game.Screen.PLAY, 16, "tocar a refeita");
@@ -287,7 +287,7 @@ final class StudioCheck {
         Check.studioDir = cut;
         final Check.Phone n;
         try { n = new Check.Phone(640, new HashMap<>(), null, true); } finally { Check.studioDir = null; }
-        n.step(16); n.tap(300, 87 + 33 + 15);
+        n.step(16); Check.plank(n, 1);
         n.shot("refazer-lista-640");
         n.tap(420, 232); n.step(16); n.shot("refazer-antiga-640");
         n.shot("refazer-antiga-640"); n.tap(218, 30 + 162); n.step(16);
@@ -307,7 +307,7 @@ final class StudioCheck {
         Map<String, String> prefs = new HashMap<>();
         prefs.put("best2/" + id + "/1/4", "5000 4");
         Check.Phone p = Check.phone(dir, prefs);
-        p.step(16); p.tap(300, 87 + 33 + 15); p.tap(550, 232); p.step(16);
+        p.step(16); Check.plank(p, 1); p.tap(550, 232); p.step(16);
         Studio.Item x = p.g.studio.list().get(0);
         must(x.untuned() && p.g.redo.of != null, "acordes antigos reconhecidos");
         x.hand = true; p.g.studio.save(); p.step(16);       // notas da pessoa: pergunta, e ficando com as dela só o resto se atualiza
@@ -435,7 +435,7 @@ final class StudioCheck {
         File in = new File(dir, "entra.tmp");
         Files.copy(new File(raw, "coco-do-lobisomem.raw").toPath(), in.toPath());
         p.files.add(new Object[] {in, "Zé - Coco.mp3", "Coco", "Zé"});
-        p.step(16); p.tap(220, 87 + 33 + 15);
+        p.step(16); Check.plank(p, 1);
         must(p.g.screen == Game.Screen.STUDIO, "abrir Minhas músicas");
         p.shot("editor-lista-vazia-640");
         p.tap(296, 28);                                     // Começar em branco
@@ -689,7 +689,7 @@ final class StudioCheck {
         must(x.empty() && Edit.check(c) && c.getJSONArray("beats").length() > 40 && c.getJSONArray("chords").length() > 2, "em branco tem batidas e acordes");
         p = Check.phone(dir, new HashMap<>());
         must(p.g.lib.songs.size() == songs && !p.g.lib.categories.containsValue("Só dela") && p.g.studio.list().size() == 1, "música sem notas entrou na partida");
-        p.step(16); p.tap(300, 87 + 33 + 15);
+        p.step(16); Check.plank(p, 1);
         p.shot("em-branco");
         p.tap(700, 268); p.step(16);
         must(p.g.screen == Game.Screen.STUDIO, "tocou uma música sem notas");

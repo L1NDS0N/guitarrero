@@ -897,6 +897,31 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil .nome-de { font-size: calc(var(--u) * 17); -webkit-line-clamp: 3; }
 #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil > :is(p, .botoes) { grid-column: 1 / -1; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil .botoes { align-self: end; flex-wrap: nowrap; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil .botoes button { flex: 1; padding: 0 4px; }
 
+#menu[data-passo="perfil"] .ficha { grid-template-columns: auto minmax(0, 1fr); gap: calc(var(--u) * 5) calc(var(--u) * 14); } #menu[data-passo="perfil"] .ficha .nome-de { grid-column: 1 / -1; font-size: calc(var(--u) * 22); }
+#menu[data-passo="perfil"] .artista-de { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#menu[data-passo="perfil"] #perfil-como { margin-top: calc(var(--u) * -5); }
+
+/* O tocador da prévia (#184): botões, barra com o tempo, e o acorde ao lado de dois versos */
+#previa { display: grid; grid-template-columns: repeat(3, auto) minmax(0, 1fr); align-items: center; gap: calc(var(--u) * 5) calc(var(--u) * 6); } #previa-tempo { margin-left: calc(var(--u) * 5) !important; }
+#menu #previa button { width: max(48px, var(--u) * 38); height: max(48px, var(--u) * 38); display: grid; place-items: center; }
+#menu #previa #previa-toca { background: var(--lacre); color: var(--cal); } #menu #previa #previa-toca:hover { filter: brightness(1.12); }
+#previa i { width: calc(var(--u) * 15); height: calc(var(--u) * 14); background: currentColor; clip-path: polygon(0 50%, 50% 0, 50% 50%, 100% 0, 100% 100%, 50% 50%, 50% 100%); } #previa-depois i { scale: -1 1; }
+#previa-toca i { clip-path: polygon(14% 0, 100% 50%, 14% 100%); } .tocando #previa-toca i { clip-path: polygon(8% 0, 38% 0, 38% 100%, 62% 100%, 62% 0, 92% 0, 92% 100%, 8% 100%); }
+#previa-tempo { display: grid; grid-template-columns: 1fr auto; font-size: calc(var(--u) * 13); line-height: 1; } #previa-tempo input { grid-column: 1 / -1; }
+#previa-barra { --foi: 0%; appearance: none; width: 100%; height: calc(var(--u) * 24); min-height: 0; margin: 0; padding: 0; background: none; border: 0; cursor: pointer; }
+#previa-barra::-webkit-slider-runnable-track { height: calc(var(--u) * 6); border-radius: 9px; background: linear-gradient(90deg, var(--lacre) var(--foi), rgba(42, 21, 16, .3) 0); }
+#previa-barra::-moz-range-track { height: calc(var(--u) * 6); border-radius: 9px; background: linear-gradient(90deg, var(--lacre) var(--foi), rgba(42, 21, 16, .3) 0); }
+#previa-barra::-webkit-slider-thumb { appearance: none; width: calc(var(--u) * 15); height: calc(var(--u) * 15); margin-top: calc(var(--u) * -4.5); border-radius: 50%; border: 2px solid var(--tinta); background: var(--lacre); }
+#previa-barra::-moz-range-thumb { width: calc(var(--u) * 12); height: calc(var(--u) * 12); border-radius: 50%; border: 2px solid var(--tinta); background: var(--lacre); }
+#previa-barra:focus-visible { outline: 3px solid var(--brasa); outline-offset: 0; border-radius: 6px; }
+#previa-letra { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 calc(var(--u) * 8); font-size: calc(var(--u) * 14); min-height: calc(var(--u) * 32); } #previa-letra[hidden] { display: none; }
+#previa-letra b { grid-row: 1 / 3; min-width: calc(var(--u) * 40); padding: calc(var(--u) * 6) calc(var(--u) * 7); border-radius: 99px; text-align: center; font-weight: 400; font-size: calc(var(--u) * 16); line-height: 1; background: var(--tinta); } #previa-letra b[hidden] { display: none; }
+#previa-letra span { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .72; min-height: 1.15em; } #previa-letra b[hidden] ~ span { grid-column: 1 / -1; } #previa-letra .agora { opacity: 1; color: #96221a; }
+@media (min-aspect-ratio: 1/1) { #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #previa { grid-template-columns: repeat(3, 1fr); justify-items: center; gap: calc(var(--u) * 2) 0; }
+  #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) :is(#previa-tempo, #previa-letra) { grid-column: 1 / -1; justify-self: stretch; margin: 0 !important; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #previa-letra { font-size: calc(var(--u) * 12.5); gap: 0 calc(var(--u) * 5); }
+  #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil-como { display: none; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil .nome-de { -webkit-line-clamp: 2; } }
+#menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #resumo { display: none; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #previa { grid-column: 1 / -1; }
+
 .cartoes { grid-area: 2 / 3; display: flex; align-items: center; gap: calc(var(--u) * 8); overflow: auto hidden; padding: 0 calc(var(--u) * 8); margin: 0 calc(var(--u) * -10) 0 calc(var(--u) * -8); scrollbar-width: none; }
 .cartao { flex: 1 0 calc(var(--u) * 82); max-width: calc(var(--u) * 124); height: calc(var(--u) * 176); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 5); padding: calc(var(--u) * 7); color: var(--cal); text-shadow: 0 2px 2px #000, 0 0 3px #000; background: linear-gradient(rgba(74, 34, 18, .35), rgba(30, 12, 6, .5)), var(--madeira) 50% / 128px; box-shadow: 3px 4px 0 rgba(0, 0, 0, .5); }
 .cartao:hover { background: linear-gradient(rgba(94, 44, 18, .3), rgba(50, 20, 6, .4)), var(--madeira) 50% / 128px; }
@@ -942,8 +967,8 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
   #rumo { grid-area: 1 / 1; flex-direction: row; justify-content: center; align-items: center; gap: 4px; padding: 0; clip-path: none; box-shadow: 0 0 0 100vw transparent; margin: 0 -8px; } #rumo button { flex: 0 1 52px; height: 48px; background-size: 260% 100%; } #rumo i { width: 30px; }
   #menu > header { grid-area: 2 / 1 !important; flex-direction: column; align-items: stretch; gap: 8px; padding-top: 6px; } #passo-titulo { text-align: center; } #op-aba button { flex: 1 1 auto; max-width: none; height: 48px; }
   #lista { grid-area: 3 / 1; --passo: calc(var(--u) * 130); margin: 0 -8px; }
-  #menu[data-passo="perfil"] { grid-template-rows: 56px auto auto minmax(0, 1fr) auto !important; } #capa-grande { grid-area: 2 / 1; justify-self: center; width: min(var(--u) * 210, 32dvh); margin: 20px 0 8px; }
-  #menu[data-passo="perfil"] #perfil { grid-area: 3 / 1 / 5; margin: 0; align-self: start; max-height: 100%; } #menu[data-passo="perfil"] #perfil .botoes { margin-top: 8px; flex-wrap: wrap; } #menu[data-passo="perfil"] #perfil .botoes button { flex: 1 0 40%; margin: 0; }
+  #menu[data-passo="perfil"] { grid-template-rows: 56px auto auto minmax(0, 1fr) auto !important; } #capa-grande { grid-area: 2 / 1; justify-self: center; width: clamp(90px, 100dvh - 192px - var(--u) * 325, var(--u) * 210); margin: 20px 0 8px; }
+  #menu[data-passo="perfil"] #perfil { grid-area: 3 / 1 / 5; margin: 0; align-self: start; max-height: 100%; } #menu[data-passo="perfil"] #perfil .botoes { margin-top: 8px; flex-wrap: nowrap; } #menu[data-passo="perfil"] #perfil .botoes button { margin: 0; }
   #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) { grid-template-rows: 56px auto auto minmax(0, 1fr) auto !important; }
   #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) #perfil { grid-area: 2 / 1; margin: 6px 0 0; } #menu:is([data-passo="instrumento"], [data-passo="dificuldade"]) > header { grid-area: 3 / 1 !important; }
   .cartoes { grid-area: 4 / 1; flex-wrap: wrap; justify-content: center; align-content: safe center; overflow: hidden auto; margin: 0 -8px; padding: 12px 8px; } .cartao { flex: 0 0 calc(50% - var(--u) * 12); max-width: calc(var(--u) * 150); height: calc(var(--u) * 158) !important; } .cartao i { max-width: calc(var(--u) * 86); }

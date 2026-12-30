@@ -31,7 +31,7 @@ final class DeviceSound implements Sound {
     private boolean learned;
     private boolean open;                                   // a música está aberta
     private EnvironmentalReverb hall;
-    private boolean want, away;                             // a noite foi pedida; o jogo está fora da tela
+    private boolean want, away, calmed;                     // a noite foi pedida; o jogo está fora da tela; a prévia toca
     private int crickets, fire, near;                       // a noite do menu: os dois laços e o bicho da vez
     private String beast = Math.random() < 0.5 ? "coruja" : "angola";
     private final android.os.Handler night = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -65,28 +65,50 @@ final class DeviceSound implements Sound {
         for (String n : all) try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
     }
 
-    @Override public synchronized void load(String asset, File file, int silence, Lift own) throws IOException {
-        free();
-        this.silence = silence;
-        if (own != null && file != null && android.os.Build.VERSION.SDK_INT >= 26) try { mix = new DeviceMix(file, own); mix.pedals(chains); Log.i("Guitarrero", "SOM com a faixa do instrumento"); }
-        catch (IOException | RuntimeException e) { Log.w("Guitarrero", "sem a faixa do instrumento: " + e); }        // toca como sempre
-        late = kept().getInt(learnt(), 80);
-        if (mix != null) return;
+    private MediaPlayer peek;                               // a prévia do menu: nunca soa junto com a partida
+    private int peekTurn;
+    private boolean peekEnd;
+    private static MediaPlayer opened(Context ctx, String asset, File file) throws IOException {
         MediaPlayer m = new MediaPlayer();
         try {
             m.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
             if (file != null) m.setDataSource(file.getPath());
             else try (AssetFileDescriptor f = ctx.getAssets().openFd(asset)) { m.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength()); }
             m.prepare();
-            mp = m; set = 1;
+            return m;
         } catch (IOException | RuntimeException e) {
             m.release();
             throw new IOException(e);
         }
     }
+    @Override public void peekOpen(int turn, String asset, File file) throws IOException {
+        MediaPlayer m = opened(ctx, asset, file);           // fora da tranca: abrir demora, e o desenho não espera
+        synchronized (this) {
+            if (turn < peekTurn) { m.release(); return; }
+            peekClose(0);
+            peek = m; peekTurn = turn; peekEnd = false;
+            m.setOnCompletionListener(x -> { synchronized (this) { if (x == peek) peekEnd = true; } });
+        }
+    }
+    @Override public synchronized void peekAt(int ms) { if (peek == null) return; peekEnd = false; peek.seekTo(ms); peek.start(); Log.i("Guitarrero", "PREVIA toca em " + ms); }
+    @Override public synchronized void peekPause() { if (peek != null && peek.isPlaying()) peek.pause(); }
+    @Override public synchronized void peekClose(int turn) { if (peek == null || turn != 0 && turn != peekTurn) return; peek.release(); peek = null; Log.i("Guitarrero", "PREVIA parou"); }
+    @Override public synchronized int peekPos() { return peek == null ? 0 : peekEnd ? Integer.MAX_VALUE : peek.getCurrentPosition(); }
+    @Override public synchronized void hushNight(boolean on) { calmed = on; dusk(); }
+
+    @Override public synchronized void load(String asset, File file, int silence, Lift own) throws IOException {
+        peekClose(0);
+        free();
+        this.silence = silence;
+        if (own != null && file != null && android.os.Build.VERSION.SDK_INT >= 26) try { mix = new DeviceMix(file, own); mix.pedals(chains); Log.i("Guitarrero", "SOM com a faixa do instrumento"); }
+        catch (IOException | RuntimeException e) { Log.w("Guitarrero", "sem a faixa do instrumento: " + e); }        // toca como sempre
+        late = kept().getInt(learnt(), 80);
+        if (mix != null) return;
+        mp = opened(ctx, asset, file); set = 1;
+    }
 
     private void free() { playing = open = false; if (mp != null) mp.release(); if (mix != null) mix.release(); mp = null; mix = null; }
-    synchronized void release() { free(); want = false; night.removeCallbacksAndMessages(null); hear(null, ""); if (hall != null) hall.release(); pool.release(); }
+    synchronized void release() { free(); peekClose(0); want = false; night.removeCallbacksAndMessages(null); hear(null, ""); if (hall != null) hall.release(); pool.release(); }
 
     @Override public synchronized void start(int ms) { start(ms, 1); }
     @Override public synchronized void start(int ms, float speed) {
@@ -182,7 +204,7 @@ final class DeviceSound implements Sound {
     synchronized void away(boolean on) { away = on; dusk(); }
     private synchronized void dusk() {
         boolean was = crickets != 0 || fire != 0;
-        if (!want || away) {
+        if (!want || away || calmed) {
             for (int id : new int[] {crickets, fire, near}) if (id != 0) pool.stop(id);
             crickets = fire = near = 0; night.removeCallbacksAndMessages(null);
             if (was) Log.i("Guitarrero", "NOITE calada");
@@ -193,7 +215,7 @@ final class DeviceSound implements Sound {
         if (!was && (crickets != 0 || fire != 0)) { Log.i("Guitarrero", "NOITE ligada"); night.postDelayed(this::call, 8000 + (long) (Math.random() * 12000)); }
     }
     private synchronized void call() {
-        if (!want || away) return;                          // já esperava a vez quando a música começou
+        if (!want || away || calmed) return;                // já esperava a vez quando a música começou
         float vol = beast.equals("coruja") ? 0.12f : 0.1f, side = (float) (Math.random() * 1.6 - 0.8);
         near = pool.play(fx.get(beast), vol * Math.min(1, 1 - side), vol * Math.min(1, 1 + side), 0, 0, 0.95f + (float) Math.random() * 0.1f);
         beast = beast.equals("coruja") ? "angola" : "coruja";

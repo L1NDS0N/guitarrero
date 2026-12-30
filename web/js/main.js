@@ -69,6 +69,7 @@ import { optionsScreen } from './options.js';
 import { reach as nearTaps } from './press.js';
 import { drawHome, dressIcons, resume as lastSong } from './home.js';
 import { front as upper, leave, setupBack } from './voltar.js';
+import { Previa } from './previa.js';
 import { Passos, COVERS, SHEET, FACE, HARD } from './passos.js';
 import { ask, Minhas } from './minhas.js';
 import { renamed } from './find.js';
@@ -84,7 +85,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, lugares: {}, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, sample: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], causo: 0, campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // causo: até onde a história da carreira foi (causo.js); campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
@@ -119,6 +120,7 @@ function show(name) {
   if (name === 'menu' || name === 'musicas' || name === 'campanha') singing = tour = false;
   if (name !== 'jogo') { feel.stop(); shift(0); }          // a esteira que chegou para o lado (rival.js) volta ao meio: o treino usa a mesma
   document.body.dataset.tela = name;
+  if (name !== 'musicas') previa.turn(null);                 // nunca duas músicas ao mesmo tempo
   document.querySelectorAll('[data-in]').forEach(e => { e.hidden = !e.dataset.in.split(' ').includes(name); });
   input.active = name === 'jogo' || name === 'aula';
   if (name !== 'intro') intro?.close();
@@ -171,12 +173,42 @@ function drawChoice(byHand = false) {
 }
 const notesOf = n => `${n} ${n === 1 ? 'nota' : 'notas'}`;
 const how = s => `${cat.difficulties[opt.diff]}, ${kitOf(s) ? 'peças' : `${opt.lanes} cordas`}, ${PARTS[studio.partOf(s)].toLowerCase()}`;
+/* A prévia da música escolhida (#184): previa.js diz quando; sound.js toca; daqui saem o arquivo, os acordes e a letra. */
+let sample = null;                                           // da prévia: { of: a vez, lead, chords, lyrics }
+const SHEETS = '#ajustes, #abas, #ranking';                  // janelas da própria lista: a música segue
+const previa = new Previa({
+  open: async (id, n) => {
+    const s = cat.songs.find(x => x.id === id), late = () => n !== previa.turnOf;
+    try {
+      let ch;
+      if (s.own) { const f = await studio.open(id); if (!f) throw new Error('sumiu'); if (late()) return; await snd.peekOpen(f.audio); ch = f.chart; }
+      else {                                                 // o arquivo inteiro primeiro: nem todo servidor deixa andar na barra pedindo pedaços
+        const got = url => fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }), [c, f] = await Promise.all([got(DATA + s.chart).then(r => r.json()), got(AUDIO + s.audio).then(r => r.blob())]);
+        if (late()) return;
+        await snd.peekOpen(f); ch = c;
+      }
+      if (late()) return;
+      const h = sample = { of: n, skip: s.own ? 0 : cat.lead_ms, lead: cat.lead_ms, chords: merged(ch.chords ?? []), lyrics: [] };
+      previa.opened(n, true);
+      if (ch.lyrics || opt.lyrics) h.lyrics = await lyricsFor(lyricsApi, s, ch, cat.lead_ms);
+    } catch (e) { if (previa.opened(n, false)) { snd.peekClose(); console.warn(`prévia: ${e.message}`); } }
+  },
+  start: ms => { const n = previa.turnOf; snd.peekAt(ms + sample.skip).catch(e => { if (e.name === 'NotAllowedError' && n === previa.turnOf && previa.live) previa.toggle(); }); },
+  pause: () => snd.peekPause(), close: () => { snd.peekClose(); sample = null; }, pos: () => snd.peekPos() - (sample?.skip ?? 0), night: on => snd.hushNight(!on),
+});
+function hearing(t) {
+  const on = screen === 'musicas' && sel && !steps.finding && !document.hidden && !document.querySelector(`dialog[open]:not(${SHEETS})`);
+  previa.turn(on ? sel.id : null, on ? sel.length_ms - cat.lead_ms : 0, t, opt.sample && !room);
+  previa.step(t);
+  if (on) steps.hear(sample?.of === previa.turnOf ? sample : null);
+}
 function setupSteps() {
   steps = new Passos({
+    previa,
     all: () => cat.songs, songs, sel: () => sel, stars: s => bestOf(s)?.stars ?? 0, cats: () => cat.categories, tab: () => tab, can: () => !!sel?.notes[opt.diff] && (steps.at !== COVERS || songs().includes(sel)), picture: studio.picture, invite, exit: () => { maos?.close(); show('menu'); }, calm: () => opt.calm,
-    take: (s, byHand) => { sel = s; drawChoice(byHand); },
+    take: (s, byHand) => { sel = s; hearing(performance.now()); drawChoice(byHand); },
     turn: id => { tab = id; if (!songs().includes(sel)) sel = songs()[0] ?? sel; drawList(); $('#op-aba [aria-pressed=true]')?.focus({ preventScroll: true }); },
-    sum: () => { const best = bestOf(sel), now = parts?.doing(sel); return `${now ? `Fazendo ${now.toLowerCase()}   ` : ''}${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : notesOf(sel.notes[opt.diff])}${sel.own && outdated(sel) ? '\nDá para atualizar, em Arrumar' : ''}`; },
+    sum: () => { const best = bestOf(sel), now = parts?.doing(sel); return `${now ? `Fazendo ${now.toLowerCase()}   ` : ''}${mmss(sel.length_ms - cat.lead_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : notesOf(sel.notes[opt.diff])}${sel.own && outdated(sel) ? '\nDá para atualizar, em Arrumar' : ''}`; },
     how: () => how(sel),
     parts: () => {
       const now = studio.partOf(sel), l = studio.mapsOf(sel).map(k => {
@@ -350,6 +382,7 @@ const OPTIONS = [                                           // chave, nome, lege
   ['calm', 'Menos movimento', 'Tira a entrada da música, a cortina e o balanço.'],
   ['cry', 'Gritos no erro', 'A turma grita quando você erra. Desligado, fica só o som da corda.'],
   ['wide', 'Som aberto no fogo azul', 'Com o fogo azul, a música se espalha e ganha eco.'],
+  ['sample', 'Prévia da música', 'Ao parar numa música da lista, ela começa a tocar. Desligada, só toca no botão.'],
   ['vroom', 'Voz nas salas', 'Este aparelho se liga ao da outra pessoa, para vocês se ouvirem. Desligada, nem ouve nem fala.'],
   ['take', 'Sempre receber músicas', 'Na sala com código, as músicas que faltam chegam sem perguntar.'],
   ['memes', 'Receber memes', 'Sons do MyInstants que a outra pessoa mandar. Eles tocam direto do site, que vê a sua internet.'],
@@ -719,6 +752,7 @@ function frame(t) {
     if (document.querySelector('dialog[open]')) menuPad(); else { const p = input.pads(); editor.pad(p.down, p.held); }
     return editor.frame();
   }
+  hearing(t);
   keepPace(t);
   mood = ['jogo', 'pausa', 'intro', 'assistindo', 'aula'].includes(screen) ? WAIT : MENU;
   wantTall(touch && opt.up && ['jogo', 'intro', 'cena'].includes(screen));      // quem assiste vê deitado
@@ -1756,7 +1790,7 @@ function setup() {
   label();
   addEventListener('keydown', e => { if (e.code === 'Escape' && screen === 'pausa' && !e.repeat && !document.querySelector('dialog[open]')) resume(); });
   addEventListener('pointerdown', () => snd.wake().then(() => onMenu() && snd.ambience(true)), { once: true });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); maos?.close(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); previa.away(); maos?.close(); } });
 }
 
 try {
@@ -1800,4 +1834,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get botoes() { return botoes; }, get pads() { return padsNow(); }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get historia() { return historia; }, get campanha() { return campanha; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { previa, get sample() { return sample; }, peeking: snd.peeking, motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get botoes() { return botoes; }, get pads() { return padsNow(); }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get historia() { return historia; }, get campanha() { return campanha; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

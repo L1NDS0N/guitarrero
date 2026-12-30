@@ -72,6 +72,11 @@
     <div class="capa-de"><i></i></div>
     <div class="ficha"><h2 class="nome-de"></h2><p class="artista-de"></p><p class="estrelas-de"></p></div>
     <p id="resumo" aria-live="polite"></p><p id="perfil-como"></p>
+    <div id="previa" role="group" aria-label="Ouvir a música">
+      <button type="button" id="previa-antes" class="icone" aria-label="Música anterior"><i></i></button><button type="button" id="previa-toca" class="icone" aria-label="Ouvir"><i></i></button><button type="button" id="previa-depois" class="icone" aria-label="Próxima música"><i></i></button>
+      <p id="previa-tempo"><input type="range" id="previa-barra" min="0" max="1000" step="any" value="0" aria-label="Ponto da música"><span>0:00</span><span></span></p>
+      <p id="previa-letra" hidden><b></b><span></span><span></span></p>
+    </div>
     <div class="botoes"><button type="button" id="trocar">Trocar</button><button type="button" id="abrir-ajustes" aria-haspopup="dialog">Ajustes</button><button type="button" id="abrir-recordes" aria-haspopup="dialog">Recordes</button><button type="button" id="abrir-arrumar" aria-haspopup="dialog" hidden>Arrumar</button><button type="button" id="avancar">Avançar</button></div>
   </section>
   <div id="op-part" class="cartoes" role="group" aria-label="Instrumento"></div>

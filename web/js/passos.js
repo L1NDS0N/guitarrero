@@ -3,6 +3,8 @@
 import * as perfil from './perfil.js';
 import { faceOf } from './home.js';
 import { find, initial, letters } from './find.js';
+import { BAD, clock, verses } from './previa.js';
+import { chordAt, chordColor } from './chords.js';
 
 export const COVERS = 0, SHEET = 1, PART = 2, DIFF = 3;       // o passo 1 tem duas telas: as capas e o perfil
 const NAMES = ['capas', 'perfil', 'instrumento', 'dificuldade'], TITLES = ['Escolha a música', '', 'Com que instrumento?', 'Qual dificuldade?'];
@@ -71,7 +73,7 @@ export function cover(box, s, picture, now = true) {
 
 /**
  * home: all() as músicas todas, songs() da aba, sel(), take(s) escolhe, stars(s), cats(), tab(), turn(aba), parts() e hards() dos cartões, lanes() e speeds() da janela
- * ([valor, nome, escolhido]), set(chave, valor), sum() o resumo, how() como vai ser tocada, can(), picture, invite(), exit() ao Início.
+ * ([valor, nome, escolhido]), set(chave, valor), sum() o resumo, previa o tocador, how() como vai ser tocada, can(), picture, invite(), exit() ao Início.
  */
 export class Passos {
   at = COVERS; finding = false; origin = null;             // origin: volta para quem abriu o perfil, se não foi a fileira
@@ -85,6 +87,8 @@ export class Passos {
     for (const k of ['pointerdown', 'wheel', 'touchstart']) list.addEventListener(k, () => { this.#aim = null; }, { passive: true });
     new ResizeObserver(() => this.centre(false)).observe(list);
     click('#trocar', () => this.go(COVERS)); click('#avancar', () => this.go(PART)); click('#abrir-ajustes', () => { this.draw(); $('#ajustes').showModal(); }); click('#ajustes-pronto', () => $('#ajustes').close()); click('#fechar-ajustes', () => $('#ajustes').close());
+    click('#previa-toca', () => home.previa.toggle()); click('#previa-antes', () => this.#next(-1)); click('#previa-depois', () => this.#next(1));
+    $('#previa-barra').oninput = e => { this.#pull = +e.target.value; }; $('#previa-barra').onchange = e => { this.#pull = null; home.previa.seek(+e.target.value); };
     click('#abas-fechar', () => $('#abas').close());
     click('#procurar', () => this.search()); click('#busca-fechar', () => this.go(COVERS));
     $('#busca-texto').oninput = () => { this.#only = null; this.#found(); };
@@ -105,6 +109,27 @@ export class Passos {
   back() { if (this.at === SHEET && this.origin) this.gone(); else if (this.finding) this.go(COVERS); else if (this.at === COVERS) this.#home.exit(); else this.go(this.at - 1); }
   /** Sai do perfil para onde ele foi aberto. */
   gone() { const to = this.origin; this.origin = null; if (!to) return this.go(COVERS); this.at = COVERS; this.#home.exit(); to(); }
+  /* O tocador da prévia (previa.js). A música seguinte é a da fileira; na ponta, dá a volta */
+  #pull = null; #told = '';                                 // o dedo na barra; e o que está escrito
+  #next(d) { const l = this.#home.songs(), i = l.indexOf(this.#home.sel()); if (l.length) this.#home.take(l[i < 0 ? 0 : (i + d + l.length) % l.length]); }
+  /** A cada quadro. heard: acordes, letra e o silêncio da largada, que só as notas contam. */
+  hear(heard) {
+    if (this.at === COVERS) return;
+    const p = this.#home.previa, at = this.#pull ?? p.pos(), now = at + (heard?.lead ?? 0), i = heard ? chordAt(heard.chords, now) : -1, chord = i < 0 ? '' : heard.chords[i][1];
+    const [[a, b], on] = heard?.lyrics.length ? verses(heard.lyrics, now) : [['', ''], -1], bar = $('#previa-barra');
+    if (this.#pull === null) { bar.max = p.length; bar.value = at; }
+    bar.style.setProperty('--foi', `${100 * at / Math.max(1, p.length)}%`);
+    const key = [p.live, p.state === BAD, clock(at), clock(p.length), chord, a, b, on].join('|');
+    if (key === this.#told) return;
+    this.#told = key;
+    $('#previa').classList.toggle('tocando', p.live); $('#previa-toca').setAttribute('aria-label', p.live ? 'Pausar' : 'Ouvir');
+    const [from, to] = document.querySelectorAll('#previa-tempo span');
+    from.textContent = p.state === BAD ? 'Não abriu' : clock(at); to.textContent = clock(p.length); bar.setAttribute('aria-valuetext', `${clock(at)} de ${clock(p.length)}`);
+    const box = $('#previa-letra'), [x, y] = box.querySelectorAll('span');
+    box.hidden = !chord && !a && !b;
+    box.firstChild.textContent = chord; box.firstChild.hidden = !chord; if (chord) box.firstChild.style.color = `rgb(${chordColor(chord)})`;
+    x.textContent = a; y.textContent = b; x.classList.toggle('agora', !on);
+  }
   /** A barra dos destinos, só com os desenhos: os mesmos botões do Início. */
   rail() {
     $('#rumo').replaceChildren(...[...document.querySelectorAll('#itens .linha')].map((o, i) => {
@@ -171,7 +196,7 @@ export class Passos {
     });
     if (!s) return;
     const n = H.stars(s);
-    $('#abrir-arrumar').hidden = !s.own;
+    $('#abrir-arrumar').hidden = !s.own; $('#trocar').hidden = !!s.own && at === SHEET;       // os cinco não cabem numa fila; ali, trocar é o Voltar
     document.querySelectorAll('.capa-de').forEach(e => { if (at !== COVERS) cover(e.firstElementChild, s, H.picture); });
     document.querySelectorAll('.nome-de').forEach(e => { e.textContent = s.title; });
     document.querySelectorAll('.artista-de').forEach(e => { e.textContent = s.artist; });
@@ -251,8 +276,9 @@ export class Passos {
     const now = document.activeElement, list = $('#lista');
     if (this.finding) return this.#hunt(dx, dy);
     if (dx && list.contains(now)) { [...list.querySelectorAll('button')].at(Math.max(0, Math.min(list.children.length - 1, [...list.children].indexOf(now.parentNode) + dx)))?.focus({ preventScroll: true }); if (now !== document.activeElement && document.activeElement.id === 'convite') document.activeElement.scrollIntoView({ block: 'nearest', inline: 'center' }); return; }
-    const all = [...document.querySelectorAll('#menu button')].filter(b => !b.disabled && b.getClientRects().length && (!list.contains(b) || b.getAttribute('aria-current') === 'true' || b.id === 'convite')), i = all.indexOf(now);
+    const all = [...document.querySelectorAll('#menu button, #previa-barra')].filter(b => !b.disabled && b.getClientRects().length && (!list.contains(b) || b.getAttribute('aria-current') === 'true' || b.id === 'convite')), i = all.indexOf(now);
     if (i < 0) return this.focus();
+    if (dx && now.id === 'previa-barra') return this.#home.previa.seek(this.#home.previa.pos() + dx * 5000);
     const bar = $('#letras'), letter = () => bar.querySelector('[aria-pressed=true]:enabled') ?? bar.querySelector(':enabled');
     if (this.at === COVERS && !bar.hidden && (dy > 0 && list.contains(now) || dy < 0 && $('#menu > footer').contains(now))) return letter()?.focus({ preventScroll: true });      // as letras ficam entre as capas e o pé
     if (this.at === COVERS && (dy > 0 && now.closest('#menu > header') || dy < 0 && ($('#menu > footer').contains(now) || bar.contains(now)))) return this.focus();      // da beirada, para a capa do meio

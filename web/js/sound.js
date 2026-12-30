@@ -134,15 +134,40 @@ export function lower(on) { under?.gain.setTargetAtTime(on ? 0.45 : 1, ctx.curre
 // A noite, só no menu (#51): os grilos quase não se ouvem, a fogueira estala, e de vez em quando, de um lado qualquer, vem a rasga-mortalha
 // ou um "tô fraco!". Igual em DeviceSound.java; sons em tools/night_sfx.py
 export const NIGHT = { ambience: 0.05, fogueira: 0.3 }, BEASTS = { coruja: 0.12, angola: 0.1 };
-let want = false, dark = false, visit = 0, beast = Math.random() < 0.5 ? 'coruja' : 'angola';
+let want = false, calmed = false, dark = false, visit = 0, beast = Math.random() < 0.5 ? 'coruja' : 'angola';
 export function ambience(on) {
-  want = on; dark = on && !document.hidden;                 // com a página escondida, a noite espera
+  want = on; dark = on && !calmed && !document.hidden;      // com a página escondida, ou com a prévia tocando, a noite espera
   if (!dark) { for (const a of amb) a.s.stop(); amb = []; clearTimeout(visit); visit = 0; return; }
   if (!ctx) return;
   for (const n in NIGHT) if (!amb.some(a => a.of === n)) { const a = shot(n, 1, NIGHT[n], true); if (a) amb.push({ ...a, of: n }); }
   if (!visit) visit = setTimeout(call, 8000 + Math.random() * 12000);
 }
 globalThis.document?.addEventListener('visibilitychange', () => ambience(want));
+
+/* A prévia do menu (#184, previa.js) toca direto do arquivo, num tocador do navegador: não decodifica a música inteira nem passa pelo relógio da partida. */
+let peek = null;
+/** Abre o arquivo, e fica pronto para tocar. */
+export function peekOpen(blob) {
+  peekClose();
+  const a = new Audio(), url = URL.createObjectURL(blob);
+  peek = { a, url };
+  return new Promise((ok, bad) => { a.oncanplay = () => ok(); a.onerror = () => bad(new Error('formato')); a.preload = 'auto'; a.src = url; });
+}
+/** Toca de um ponto, em ms. A promessa falha se o navegador ainda espera um toque da pessoa. */
+export function peekAt(ms) { peek.a.currentTime = ms / 1000; return peek.a.play(); }
+export function peekPause() { peek?.a.pause(); }
+export function peekClose() {
+  if (!peek) return;
+  const { a, url } = peek;
+  peek = null;
+  a.oncanplay = a.onerror = null; a.pause(); a.removeAttribute('src'); a.load();
+  URL.revokeObjectURL(url);
+}
+export const peekPos = () => (peek ? peek.a.ended ? Infinity : peek.a.currentTime * 1000 : 0);
+/** O que toca agora na prévia, para os testes. */
+export const peeking = () => !!peek && !peek.a.paused;
+/** Cala a noite enquanto a prévia toca. */
+export function hushNight(on) { calmed = on; ambience(want); }
 function call() {
   if (!dark) return;
   const a = shot(beast, 0.95 + Math.random() * 0.1, BEASTS[beast]), side = ctx.createStereoPanner();

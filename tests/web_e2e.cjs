@@ -742,6 +742,49 @@ const cases = {
     }
     return [p, 'música e artista sem acento, letras que pulam, teclado e voltar, em cinco telas'];
   },
+  async 'prévia'() {                                        // a música escolhida toca no menu (#184): uma de cada vez, com a barra, a letra e o acorde no ponto
+    const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, kept: { ...SEEN, lanes: 4 } });
+    // Conta quantos tocadores do navegador soam a cada instante, sem depender do que o jogo diz de si
+    await p.evaluate(() => { const all = window.players = [], made = window.Audio; window.most = 0; window.Audio = function () { const a = new made(); all.push(a); return a; }; setInterval(() => { most = Math.max(most, all.filter(a => !a.paused).length); }, 20); });
+    const now = () => p.evaluate(() => ({ on: guitarrero.peeking(), id: guitarrero.previa.id, at: guitarrero.previa.pos(), made: players.length, most })), heard = () => p.waitForFunction(() => guitarrero.previa.pos() > 200 && guitarrero.peeking(), null, { timeout: 15000 });
+    const row = await p.evaluate(async () => (await (await fetch('data/catalog.json')).json()).songs.map(s => s.id));
+    await step(p, 'capas'); await p.focus('#lista [aria-current=true]');
+    for (let i = 0; i < 3; i++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(120); }
+    await heard(); let s = await now(); assert.deepStrictEqual([s.id, s.made, s.most], [row[3], 1, 1], 'rolar a lista só toca a última');
+    // Três trocas com cada uma já abrindo ou tocando: a de antes se cala na hora
+    await step(p, 'perfil');
+    for (const [b, id] of [['#previa-depois', row[4]], ['#previa-depois', row[0]], ['#previa-depois', row[1]]]) { await p.click(b); assert.equal((await now()).on, false, 'trocar cala na hora'); await p.waitForFunction(id => guitarrero.previa.id === id && guitarrero.previa.state >= 2, id); }
+    await heard(); s = await now(); assert.deepStrictEqual([s.id, s.most], [row[1], 1]);
+    // A barra leva a letra e o acorde ao ponto certo
+    const chart = await p.evaluate(async id => (await (await fetch(`data/charts/${id}.json`)).json()), row[1]), lead = 2000, line = chart.lyrics[4], t = (line[0] + line[1]) / 2 - lead, box = await p.locator('#previa-barra').boundingBox(), long = await p.evaluate(() => guitarrero.previa.length);
+    await p.click('#previa-toca'); assert.equal((await now()).on, false);
+    await p.mouse.click(box.x + 7.5 + (box.width - 15) * t / long, box.y + box.height / 2);
+    s = await now(); assert(Math.abs(s.at - t) < long * 0.02, `barra em ${s.at}, e não em ${t}`);
+    await p.waitForFunction(() => document.querySelector('#previa-letra .agora'));
+    const said = await p.evaluate(() => [...document.querySelectorAll('#previa-letra > *')].map(e => e.textContent)), chord = at => chart.chords.filter(c => c[0] <= at + lead).at(-1)[1];
+    assert.equal(said[0], chord(s.at)); assert(line[2].startsWith(said[1]) && said[1], `letra errada: ${said}`);
+    assert.equal(await p.textContent('#previa-tempo span'), `${Math.floor(s.at / 60000)}:${String(Math.floor(s.at / 1000) % 60).padStart(2, '0')}`);
+    await p.click('#previa-toca'); await p.waitForFunction(t => guitarrero.previa.pos() > t + 300 && guitarrero.peeking(), s.at);
+    await p.focus('#previa-barra'); await p.keyboard.press('ArrowRight'); assert((await now()).at > s.at + 5000, 'a seta avança 5 s'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowLeft');
+    // Os ajustes não a param; outra tela e a partida, sim. Música sem letra mostra só o acorde
+    await p.click('#abrir-ajustes'); await p.waitForTimeout(150); assert((await now()).on); await p.click('#ajustes-pronto');
+    await p.screenshot({ path: `${OUT}/previa-perfil.png` });
+    await p.click('#previa-depois'); await heard(); assert(!await p.isVisible('#previa-letra .agora'), 'frevo não tem letra'); await p.waitForFunction(() => document.querySelector('#previa-letra b').textContent);
+    await p.click('#previa-antes'); await heard();
+    for (const [w, h] of [[640, 360], [800, 360], [915, 412], [1280, 720], [390, 844], [412, 732], [360, 640]]) for (const to of ['perfil', 'instrumento']) {
+      await p.setViewportSize({ width: w, height: h }); await step(p, to); await p.waitForTimeout(150);
+      const bad = await p.evaluate(() => { const box = document.querySelector('#perfil').getBoundingClientRect(), foot = document.querySelector('#menu > footer').getBoundingClientRect(); return [...document.querySelectorAll('#previa button, #previa-barra, #perfil .botoes button')].filter(b => b.getClientRects().length).flatMap(b => { const r = b.getBoundingClientRect(); return r.left < box.left || r.right > box.right + 1 || r.bottom > Math.min(box.top + document.querySelector('#perfil').clientTop + document.querySelector('#perfil').clientHeight, foot.top) + 1 || b.matches('#previa button') && r.width < 47 ? [`${b.id} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`] : []; }); });
+      await p.screenshot({ path: `${OUT}/previa-${to}-${w}x${h}.png` });
+      assert.deepStrictEqual(bad, [], `${to} em ${w}x${h}`);
+    }
+    await p.setViewportSize({ width: 800, height: 360 });
+    await p.click('#tocar'); await p.waitForFunction(() => guitarrero.screen !== 'musicas'); assert.equal((await now()).on, false, 'a partida cala a prévia');
+    await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }); assert.equal((await now()).most, 1);
+    // Desligada em Opções, só toca no botão
+    const q = await open('', { kept: { ...SEEN, sample: false } }); await step(q, 'perfil'); await q.waitForTimeout(1800); assert.equal(await q.evaluate(() => guitarrero.peeking()), false);
+    await q.click('#previa-toca'); await q.waitForFunction(() => guitarrero.peeking()); await q.click('#voltar-menu'); await q.click('#voltar-menu'); await q.waitForFunction(() => guitarrero.screen === 'menu'); assert.equal(await q.evaluate(() => guitarrero.peeking()), false, 'no Início ela para');
+    return [p, 'só a última música toca, a barra leva letra e acorde, e a partida a cala; cabe em sete telas'];
+  },
   async 'minhas músicas'() {                                // a tela nova (#192): todas, por artista, o artista, as letras, a busca, setas, voltar, e nada pequeno ou fora em cinco telas
     const p = await open('', { viewport: { width: 921, height: 411 }, hasTouch: true, isMobile: true, kept: { ...SEEN, up: true } }), list = () => p.$$eval('#estudio-lista b', l => l.map(b => b.textContent)), look = () => p.getAttribute('#estudio', 'data-vista'), enter = () => p.click('#abrir-estudio');
     await enter(); assert.strictEqual(await look(), 'vazia'); assert(await p.isVisible('#estudio-primeira')); await shot(p, 'minhas-vazia');

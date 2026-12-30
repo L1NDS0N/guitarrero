@@ -10,7 +10,7 @@ import java.util.Map;
  *  O que liga e desliga está em Game.OPTIONS; ajuste novo que não estiver num assunto daqui aparece em Tela. */
 final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
-        {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins"},
+        {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins", "sample"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "cry", "buzz", "hum", "silent", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},

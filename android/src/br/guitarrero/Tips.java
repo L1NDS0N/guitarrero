@@ -70,7 +70,7 @@ final class Tips {
         for (int i = 0; i < t.size(); i++) a.text(t.get(i), mid, ty + i * 17.5f, 15, Art.INK, 0, false, false);
         final Runnable act = go;
         if (act == null) g.button(texts.optString("ok"), x + 12, y + hh - 54, fw - 24, 42, true, true, () -> where = null);
-        else { g.button(yes, x + 12, y + hh - 102, fw - 24, 42, true, false, () -> { where = null; act.run(); }); g.button(no, x + 12, y + hh - 54, fw - 24, 42, false, false, () -> where = null); }
+        else { g.button(yes, x + 12, y + hh - 102, fw - 24, 42, true, true, () -> { where = null; act.run(); }); g.button(no, x + 12, y + hh - 54, fw - 24, 42, false, false, () -> where = null); }
         for (float px : new float[] {x + fw * 0.2f, x + fw * 0.8f}) { a.rect(px - 4.5f, y - 11, 9, 26, 0xff1c0c08); a.rect(px - 3.4f, y - 10, 6.8f, 24, 0xffc98f52); a.rect(px - 5, y - 2, 10, 2.2f, 0xff77706f); }
         a.c.restore();
     }

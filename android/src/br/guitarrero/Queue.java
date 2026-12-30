@@ -350,7 +350,7 @@ final class Queue {
         if (left > 0) g.button("Parar tudo", x, by, bw, 32, false, false, this::stopAll);
         else if (!list.isEmpty()) g.button("Limpar a lista", x, by, bw, 32, false, false, this::clear);
         if (!old.isEmpty()) g.button(g.a.fit("Atualizar " + (old.size() == 1 ? "1 música" : old.size() + " músicas"), 14.5f, bw - 12), x + bw + 8, by, bw, 32, false, false, () -> { ask = true; g.first(); });
-        g.button("Trazer músicas", up ? x : x + (bw + 8) * 2, up ? by - 40 : by, up ? w : bw, 32, true, false, g::pick);
+        g.button("Trazer músicas", up ? x : x + (bw + 8) * 2, up ? by - 40 : by, up ? w : bw, 32, true, true, g::pick);
     }
     private void row(Step s, float x, float y, float w) {
         boolean good = s.state == GOOD, song = !s.id.isEmpty() && g.studio.find(s.id) != null, act = s.state == RUN || s.state == WAIT || good && song || !good && can(s);
@@ -374,6 +374,6 @@ final class Queue {
         at = g.redo.text("Nenhum recorde se apaga: as notas de antes ficam guardadas, com os recordes delas.", x, at, in, 15, Art.INK) + 8;
         g.redo.text("Notas que você editou não são trocadas.", x, at, in, 14, Art.INK);
         g.button("Deixar como está", x, y + 242, half, 40, false, false, this::back);
-        g.button(old.size() == 1 ? "Pôr na fila" : "Pôr as " + old.size() + " na fila", x + half + 8, y + 242, half, 40, true, false, this::renew);
+        g.button(old.size() == 1 ? "Pôr na fila" : "Pôr as " + old.size() + " na fila", x + half + 8, y + 242, half, 40, true, true, this::renew);
     }
 }

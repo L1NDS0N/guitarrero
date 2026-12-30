@@ -114,7 +114,7 @@ final class Parts {
             boolean fast = !s.split.isEmpty() && (!k.equals("teclado") || s.split.contains(k));
             g.redo.text("Fazer as notas de " + Studio.name(k).toLowerCase() + "? " + (fast ? "O jogo já separou esta música, então é rápido." : "O jogo escuta a música inteira outra vez, e isso demora alguns minutos.") + " Dá para jogar enquanto isso.", x, y + 204, in, 13, Art.RED);
             g.button("Agora não", x, y + 241, half, 42, false, false, () -> ask = null);
-            g.button("Fazer", x + half + 8, y + 241, half, 42, true, false, () -> make(s, k));
+            g.button("Fazer", x + half + 8, y + 241, half, 42, true, true, () -> make(s, k));
             return;
         }
         String[] l = g.a.wrap(said, 13, in);

@@ -2199,7 +2199,7 @@ const cases = {
     return [p, `cor certa em ${seen.size} acordes, barra com acerto, erro e o que falta vazio, opções guardadas`];
   },
   async 'opções'() {                                        // assuntos, ajustes e legenda (#45): cabe em pé e deitado, um toque muda, no nome só a legenda, e tudo pelas setas
-    (await import('./options_test.mjs'));
+    (await import('./options_test.mjs')); (await import('./buttons_test.mjs'));
     const p = await open('', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), kept = () => p.evaluate(() => JSON.parse(localStorage.guitarrero)), text = id => p.textContent(`#opcoes-${id}`);
     await p.tap('#menu .abrir-opcoes');
     for (const [w, h] of [[640, 360], [800, 360], [844, 390], [390, 844], [360, 640], [1024, 768]]) {

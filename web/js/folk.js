@@ -12,7 +12,7 @@ export class Folk {
   constructor(texts, opt, screen, go, touch) {
     this.#T = texts; this.#opt = opt; this.#screen = screen; this.#go = go;
     const el = (tag, id, text) => Object.assign(document.createElement(tag), { id, textContent: text }), room = el('section', 'gente', '');
-    const open = el('button', 'abrir-quintal', texts.open), back = el('button', 'fechar-quintal', texts.back);
+    const open = el('button', 'abrir-quintal', texts.open), back = el('button', 'fechar-quintal', texts.back); back.classList.add('voltar');
     open.type = back.type = 'button';
     room.dataset.in = 'quintal'; room.hidden = true;
     room.setAttribute('aria-label', texts.open);

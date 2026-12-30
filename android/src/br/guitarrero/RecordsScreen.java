@@ -191,8 +191,7 @@ final class RecordsScreen {
             if (!looks.containsKey(where(song, diff, lanes))) look();
         }
         float w = 424, x = vw / 2 - w / 2, y = g.card(w + 36, 346, song.title), tw = (w - 12) / 3;
-        int n = world() ? 3 : 2;
-        for (int i = 0; i < n; i++) { final int k = i; g.button(TABS[i], x + i * (tw + 6), y + 54, tw, 30, tab == i, false, () -> pick(() -> tab = k)); }
+        g.group(world() ? TABS : java.util.Arrays.copyOf(TABS, 2), tab, x, y + 54, w, 30, k -> pick(() -> tab = k));
         final String next = g.lib.mine(song) ? null : after(song);       // músicas da casa: o recorde de cada instrumento
         float bx = x;
         if (next != null) { tw = (w - 18) / 4; g.button(Studio.name(song.playing()), bx, y + 90, tw, 28, false, false, () -> pick(() -> song = song.copy().turn(next))); bx += tw + 6; }

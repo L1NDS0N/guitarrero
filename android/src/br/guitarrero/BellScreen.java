@@ -108,7 +108,7 @@ final class BellScreen {
         if (!g.host.mayTell()) {
             a.text("Falta a licença", px, y1 + 28, 20, Art.RED, -1, true, false);
             lines("O Android não deixa o jogo avisar. Libere as notificações do Guitarrêro.", px, y1 + 58, pw, 15);
-            g.button("Liberar", px, y1 + h1 - 54, pw, 40, true, false, g.host::askTell);
+            g.button("Liberar", px, y1 + h1 - 54, pw, 40, true, true, g.host::askTell);
             return;
         }
         Notice.Dare d = today();
@@ -116,6 +116,6 @@ final class BellScreen {
         if (d == null) { lines("Traga uma música sua para ter um desafio por dia.", px, y1 + 58, pw, 15); return; }
         a.text(a.fit(d.title, 18, pw), px, y1 + 58, 18, Art.INK, -1, false, false);
         lines(d.done ? "Cumprido! Amanhã tem outro." : d.text(g.lib.difficulties), px, y1 + 82, pw, 15);
-        if (!d.done) g.button("Tocar", px, y1 + h1 - 54, pw, 40, true, false, () -> g.play(d));
+        if (!d.done) g.button("Tocar", px, y1 + h1 - 54, pw, 40, true, true, () -> g.play(d));
     }
 }

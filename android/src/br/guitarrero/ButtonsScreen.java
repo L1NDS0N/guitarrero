@@ -130,7 +130,7 @@ final class ButtonsScreen {
 
     private void shelf(float x0, float y0, float rw, float h, boolean up) {
         a.paper(x0, y0, rw, h);
-        float x = x0 + 13, w = rw - 26, y = y0 + 12, room = h - 24 - 42 - 38, bw = (w - 12) / 3;
+        float x = x0 + 13, w = rw - 26, y = y0 + 12, room = h - 24 - 42 - 38;
         List<Oficina.Piece> list = new ArrayList<>(), lack = new ArrayList<>();
         int[] have = new int[2];
         for (int r = 0; r < 4; r++) for (Oficina.Piece p : table.all) {
@@ -139,7 +139,7 @@ final class ButtonsScreen {
             if (in) have[p.style ? 0 : 1]++;
             if (p.style == (tab == 0)) (in ? list : lack).add(p);
         }
-        for (int i = 0; i < 3; i++) { final int k = i; g.button(TABS[i] + (i < 2 ? ": " + have[i] : ""), x + i * (bw + 6), y, bw, 34, tab == i, false, () -> { tab = k; page = 0; }); }
+        g.group(new String[] {TABS[0] + ": " + have[0], TABS[1] + ": " + have[1], TABS[2]}, tab, x, y, w, 36, k -> { tab = k; page = 0; });
         y += 42;
         if (tab == 2) { luck(x, y, w); return; }
         list.addAll(lack);

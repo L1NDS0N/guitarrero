@@ -139,7 +139,6 @@ const sung = async (p, ms) => (await p.waitForFunction(t => guitarrero.now() > t
 /** Cada texto dentro da largura e inteiro, e nada por cima de nada: o que a foto mostraria. */
 const tidy = (p, root) => p.evaluate(root => {
   const top = document.querySelector(root), bad = [], box = e => e.getBoundingClientRect(), who = e => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : e.className ? `.${e.className}` : ''} "${e.textContent.trim().slice(0, 24)}"`, r = box(top);
-  const down = top.scrollTop; top.scrollTop = 0;             // rolada, a folha passa por baixo do Voltar, que fica preso no alto
   const seen = [...top.querySelectorAll('*')].filter(e => e.checkVisibility() && box(e).width && box(e).height);
   for (const e of seen) {
     const b = box(e);
@@ -150,7 +149,6 @@ const tidy = (p, root) => p.evaluate(root => {
     const kids = [...e.children].filter(k => seen.includes(k) && k.tagName !== 'I' && !['absolute', 'fixed'].includes(getComputedStyle(k).position) && getComputedStyle(k).display !== 'inline');
     kids.forEach((a, i) => kids.slice(i + 1).forEach(c => { const x = box(a), y = box(c), w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top); if (w > 3 && h > 3 && a.tagName !== 'CANVAS' && c.tagName !== 'CANVAS') bad.push(`em cima: ${who(a)} e ${who(c)}`); }));
   }
-  top.scrollTop = down;
   return bad.slice(0, 8);
 }, root);
 /** Os dedos do treino dos gestos: com window.fingers, fazem na esteira o que os polegares desenhados mostram. */
@@ -1686,7 +1684,8 @@ const cases = {
     { const t = await import('./pals_test.mjs'); t.check(); t.chat(); }
     const { start } = await import('../server/index.js'), { openDb } = await import('../server/db.js');
     const s = await start({ port: 0, db: await openDb('file::memory:') }), at = `servidor=http://127.0.0.1:${s.port}`, text = (p, id, re) => p.waitForFunction(([id, re]) => new RegExp(re).test(document.querySelector(id)?.textContent ?? ''), [id, re], { timeout: 60000 });
-    const neat = async (p, what, root = '#jogadores') => assert.deepStrictEqual(await tidy(p, root), [], what), known = p => p.waitForFunction(() => guitarrero.gente.data.id), row = (p, name) => p.locator('#jogadores [data-id]:visible', { hasText: name });
+    // Rolada, a folha passa por baixo do Voltar, preso no alto: mede-se do começo
+    const neat = async (p, what, root = '#jogadores') => { await p.evaluate(r => { document.querySelector(r).scrollTop = 0; }, root); assert.deepStrictEqual(await tidy(p, root), [], what); }, known = p => p.waitForFunction(() => guitarrero.gente.data.id), row = (p, name) => p.locator('#jogadores [data-id]:visible', { hasText: name });
     const { folk, ...fresh } = SEEN, make = async p => { await vault(p); await p.click('#nuvem-ligar'); await told(p, /Pronto/); await p.click('#fechar-nuvem'); await p.waitForFunction(() => document.querySelector('#jogadores').open); };
     try {
       const [a, b, c] = [await open(`?auto&${at}`, { kept: { ...fresh, name: 'Zeca', pic: 'saci' } }), await open(`?${at}`, { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true, kept: { ...fresh, name: 'Maria', pic: 'cantora' } }), await open(`?${at}`, { viewport: { width: 390, height: 844 }, kept: { ...fresh, name: 'Rosa', pic: 'vo' } })];

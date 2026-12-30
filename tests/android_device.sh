@@ -240,7 +240,7 @@ escreve() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/
 escreve 4; adb shell input text saci; sleep 1; foto escrever
 aperta 'Pronto'; espera '^ESCREVEU saci' 10 && ok "escrever: Pronto entrega o texto" || { no "a janela de escrever não entregou o texto"; log | tail -5; }
 escreve 20; adb shell input text nada; sleep 1; aperta 'Voltar'; sleep 1; adb shell pidof $P >/dev/null || no "Voltar na janela de escrever fechou o jogo"
-log | grep -q '^ESCREVEU' && no "Voltar entregou o texto" || ok "escrever: Voltar desiste"
+log | grep -iq '^ESCREVEU nada' && { no "Voltar entregou o texto"; log | grep ESCREVEU; } || ok "escrever: Voltar desiste"       # pelo texto: o registro nem sempre se limpa, e o do passo de antes fica
 escreve -1; adb shell input text verso; sleep 1; foto escrever-comprido
 caiu 'escrever'
 # Tela "Configurar controle", só para a foto. Opções é a sétima tábua (Game.optionsLine)

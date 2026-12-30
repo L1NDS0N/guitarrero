@@ -229,6 +229,7 @@ public final class Check {
         }
         String version = "dev", page = "", refuse; byte[] installed;
         public String version() { return version; }
+        public String device() { return "Teste Um, Android 14 (34), 8 núcleos"; }
         public boolean midi() { return !prefs.containsKey("semmidi"); }
         public void browse(String u) { page = u; }
         public Bitmap picture(File f, long at, int n) {
@@ -1988,7 +1989,7 @@ public final class Check {
                 case "controle": PadsCheck.all(); break;
                 case "botoes": ArrangeCheck.run(new File(new File(a[3]).getParentFile(), "botoes.json")); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
-                case "olhar": EyeCheck.run(new File(new File(a[3]).getParentFile(), "olhar.json")); EyeCheck.play(new File(new File(a[3]).getParentFile(), "olhar.imagens")); break;
+                case "olhar": ArmCheck.run(new File(new File(a[3]).getParentFile(), "braco.json")); EyeCheck.run(new File(new File(a[3]).getParentFile(), "olhar.json")); EyeCheck.play(new File(new File(a[3]).getParentFile(), "olhar.imagens")); break;
                 case "feira": FairCheck.run(); break;
                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;
                 case "camera": LensCheck.run(new File(new File(a[3]).getParentFile(), "camera.json")); LensCheck.play(); LensCheck.plans(); break;

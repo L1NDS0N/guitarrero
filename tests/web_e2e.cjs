@@ -4514,6 +4514,16 @@ const online = {
     };
     await fits('libras');
     await p.click('text=Braço'); await p.waitForFunction(() => !document.querySelector('.mao-recado').textContent.includes('Certo')); await fits('braco');
+    await p.evaluate(() => run({ k: 'abrir', lanes: 5, fix: 0, offset: 0, on: true, mode: 'braco', base: 'versão 9.9.9, Teste Um, Android 14 (34), 8 núcleos\nleitor da partida: o nativo\núltima partida: braco, câmera a 30/s' }));      // os registros escondidos (#263)
+    for (let i = 0; i < 4; i++) await p.click('#mao-titulo');
+    assert(!await p.isVisible('.mao-laudo'), 'quatro toques não abrem'); await p.click('#mao-titulo');
+    const log = await p.textContent('.mao-laudo pre');
+    for (const x of ['versão 9.9.9', 'jeito braco, 4 cores', 'câmera 640x480', 'seguir', ' braço: nenhuma mão']) assert(log.includes(x), `faltou "${x}" nos registros: ${log}`);
+    assert(log.length < 2500 && !/blob:|https?:/.test(log), 'curto o bastante para colar, e sem endereço');
+    await p.click('.mao-laudo >> text=Copiar'); assert.strictEqual((await heard('copiar')).text, log); await shot(p, 'laudo');
+    await p.setViewportSize({ width: 360, height: 640 }); await p.waitForTimeout(150); await shot(p, 'laudo-em-pe');
+    assert(await p.evaluate(() => { const r = document.querySelector('.mao-laudo .principal').getBoundingClientRect(); return r.bottom <= innerHeight && r.height >= 40; }), 'o botão de copiar cabe em pé'); await p.setViewportSize({ width: 844, height: 390 });
+    await p.evaluate(() => run({ k: 'voltar' })); assert(!await p.isVisible('.mao-laudo') && !await p.evaluate(() => told.some(m => m.k === 'sair')), 'Voltar fecha só os registros');
     await p.click('text=Pinça'); await fits('pinca');
     assert(await p.evaluate(() => document.fonts.check('20px Sancreek') && document.fonts.check('20px "Germania One"')), 'a letra do jogo não chegou à página');
     await p.evaluate(() => run({ k: 'fechar' })); await p.evaluate(() => run({ k: 'abrir', lanes: 4, fix: 0, offset: 0, on: false })); await fits('desligada');

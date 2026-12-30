@@ -1,10 +1,10 @@
 // Guitarra no braço (#169), em teste: o antebraço é o braço da guitarra e os quatro dedos da outra mão tocam nele. Encostou, vale; saiu do braço, soltou.
 // A câmera não vê o toque: vê a ponta do dedo sair do lugar. Cada dedo é comparado com ele mesmo: com o jeito em que pousou (Arm aprende sozinho) ou, para quem quiser acertar melhor, com os dois jeitos mostrados numa aula (Lesson).
-// Sem DOM e sem câmera: roda no Node (tests/arm_test.mjs) e é o mesmo código na página do Android.
+// Sem DOM e sem câmera: roda no Node (tests/arm_test.mjs) e na página do Android. Na partida do Android quem lê é o nativo, com Arm.java, igual a Arm.
 export const MOST = 4;                                       // uma cor por dedo: com 5 ou 6 cordas, tocam-se 4
 const TIP = [8, 12, 16, 20], LOST = 130;                     // do indicador ao mínimo; ms sem ver a mão até soltar tudo
 // De 0, no ar, a 1, encostado: onde passa a valer, onde solta, e a partir de quanto uma leitura só já basta. Num celular que lê 8 vezes por segundo, esperar sempre por duas perdia metade dos toques
-const TAUGHT = [0.55, 0.3, 0.8], RESTED = [0.42, 0.24, 0.6], SPAN = 0.13, REACH = 1.6, AGAIN = 12000;      // com a aula e sem ela; o quanto um dedo se afasta ao levantar, até se medir; o mais longe do braço que as pontas podem estar; ms sem um toque até aprender de novo
+const TAUGHT = [0.55, 0.3, 0.8], RESTED = [0.42, 0.24, 0.6], SPAN = 0.13, REACH = 1.6, VAIN = 14;      // com a aula e sem ela; o quanto um dedo se afasta ao levantar, até se medir; o mais longe do braço que as pontas podem estar; vezes que os dedos podem se mexer sem valer nenhum toque, até aprender de novo
 const CALM = 700, FIRST = 900, POSE = 2000, ALONE = 7000, READS = 4, STILL = 0.035, MOVE = 0.06;      // a aula: ms parado, ms até começar a olhar (no primeiro passo é preciso se ajeitar), ms até aceitar uma mão só, leituras (o celular fraco faz de 4 a 8 por segundo), o quanto pode tremer e o mínimo que cada dedo tem de andar
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const mid = p => [(p[0][0] + p[5][0] + p[17][0]) / 3, (p[0][1] + p[5][1] + p[17][1]) / 3];
@@ -17,10 +17,11 @@ export function reach(p, wide) {
 }
 
 /** Leituras paradas dos últimos CALM ms de uma mão, resumidas; ou null. */
-function calm(run, t, wide) {
+function calm(run, t, wide, told) {
   while (run.length > READS && run[0].t < t - CALM) run.shift();
   if (run.length < READS || t - run[0].t < CALM * 0.8) return null;
   const v = run.map(r => reach(r.p, wide)), m = TIP.map((_, f) => [0, 1].map(k => med(v.map(r => r[f][k]))));
+  if (told) told.still = Math.min(told.still, med(v.flatMap(r => r.map((q, f) => Math.hypot(q[0] - m[f][0], q[1] - m[f][1])))));
   if (v.some(r => r.some((q, f) => Math.hypot(q[0] - m[f][0], q[1] - m[f][1]) > STILL * 2.5)) && med(v.flatMap(r => r.map((q, f) => Math.hypot(q[0] - m[f][0], q[1] - m[f][1])))) > STILL) return null;
   return { reach: m, points: run.at(-1).p.map((_, i) => [0, 1].map(k => med(run.map(r => r.p[i][k])))) };
 }
@@ -70,11 +71,11 @@ export function over(a, b, wide) {
 
 /** O leitor da partida. Sem a aula, aprende sozinho: a primeira vez que os quatro dedos ficam parados em cima do braço é o jeito pousado, e afastar-se dele é soltar. */
 export class Arm {
-  constructor(lanes = 4) { this.lanes = lanes; this.known = null; this.reset(); }
+  constructor(lanes = 4) { this.lanes = lanes; this.known = null; this.told = { none: 0, one: 0, two: 0, near: 99, still: 9, learned: 0, hits: 0 }; this.reset(); }      // told: só para os registros (laudo.js)
   reset() {
     this.side = [0, 1].map(() => ({ points: null, plays: false }));
     this.down = [0, 0, 0, 0]; this.maybe = [null, null, null, null]; this.was = null; this.seen = -1e9; this.held = 0; this.shift = [0, 0];
-    this.free = [false, false, false, false]; this.span = [SPAN, SPAN, SPAN, SPAN]; this.runs = [[], []]; this.from = null;
+    this.free = [false, false, false, false]; this.span = [SPAN, SPAN, SPAN, SPAN]; this.runs = [[], []]; this.vain = 0;
   }
   /** Os dedos que tocam, da esquerda para a direita da tela, como as pistas: serve para canhoto e destro. */
   get order() { const f = [0, 1, 2, 3].slice(0, Math.min(MOST, this.lanes)); return this.known ? f.sort((a, b) => this.known.tips[a][0] - this.known.tips[b][0]) : f; }
@@ -84,7 +85,7 @@ export class Arm {
   /** Qual mão toca: com as duas à vista, a que tem as pontas no braço da outra; com uma só, a que está mais perto de onde ela pousou. */
   #who(wide) {
     const [a, b] = this.side.map(s => s.points), k = this.known;
-    if (a && b) { const x = over(a, b, wide), y = over(b, a, wide); return Math.min(x, y) > (k ? 2 : 1) * REACH ? -1 : x <= y ? 0 : 1; }
+    if (a && b) { const x = over(a, b, wide), y = over(b, a, wide); this.told.near = Math.min(this.told.near, x, y); return Math.min(x, y) > (k ? 2 : 1) * REACH ? -1 : x <= y ? 0 : 1; }
     if (!k || !a && !b) return -1;
     const m = mid(a ?? b), d = away(m, k.hand, wide);
     return (k.arm ? d < away(m, k.arm, wide) : d < k.size * 2.5) ? (a ? 0 : 1) : -1;
@@ -93,10 +94,11 @@ export class Arm {
   #rest(t, all, wide, who) {
     all.forEach((p, k) => { if (p) this.runs[k].push({ t, p }); else if (p === null) this.runs[k].length = 0; });
     if (who < 0) return;
-    const a = calm(this.runs[who], t, wide), arm = this.side[1 - who].points;
+    const a = calm(this.runs[who], t, wide, this.told), arm = this.side[1 - who].points;
     if (!a || !arm) return;
     this.known = { on: a.reach, off: null, tips: TIP.map(i => a.points[i]), size: away(a.points[0], a.points[9], wide), hand: mid(a.points), arm: mid(arm), wrist: arm[0] };
-    this.shift = [0, 0]; this.free.fill(false); this.span.fill(SPAN); this.from = t; this.runs = [[], []]; this.was = null;
+    this.told.learned++;
+    this.shift = [0, 0]; this.free.fill(false); this.span.fill(SPAN); this.vain = 0; this.runs = [[], []]; this.was = null;
   }
   /** De 0, no ar, a 1, encostado. */
   #near(f, v) {
@@ -111,15 +113,15 @@ export class Arm {
   see(t, all, wide) {
     const out = [];
     all.forEach((p, i) => { if (p !== undefined) this.side[i].points = p; });
+    this.told[['none', 'one', 'two'][this.side.filter(s => s.points).length]]++;
     const who = this.#who(wide);
     this.side.forEach((s, i) => { s.plays = i === who && !!s.points; });
-    this.from ??= t;
-    if (this.rested && !this.known.used && t - this.from > AGAIN) this.known = null;      // nunca valeu um toque: não era o jeito pousado
     if (!this.known) { this.#rest(t, all, wide, who); return { events: [], star: false }; }
     const k = this.known, other = who < 0 ? null : this.side[1 - who].points, mine = who >= 0 && all[who];
     if (other && k.wrist) this.shift = [other[0][0] - k.wrist[0], other[0][1] - k.wrist[1]];
     if (mine) {
-      const [ON, OFF, SURE] = k.off ? TAUGHT : RESTED, now = reach(mine, wide).map((v, f) => this.#near(f, v));
+      const [ON, OFF, SURE] = k.off ? TAUGHT : RESTED, v = reach(mine, wide), now = v.map((v, f) => this.#near(f, v)), was = this.was?.v;
+      if (!k.off && !k.used && was && v.some((q, f) => Math.hypot(q[0] - was[f][0], q[1] - was[f][1]) > MOVE)) this.vain++;
       this.order.forEach((f, lane) => {                     // uma leitura clara basta; na dúvida, só vale o que duas seguidas dizem, com a hora da primeira
         const b = now[f], hit = this.down[f] ? b > OFF : b > ON;
         if (b < OFF) this.free[f] = true;
@@ -127,9 +129,11 @@ export class Arm {
         const line = hit ? ON : OFF, a = this.was?.z[f] ?? b, from = this.was?.t ?? t, at = this.maybe[f] ?? (a === b ? t : from + (t - from) * Math.min(1, Math.max(0, (line - a) / (b - a))));
         if (this.maybe[f] === null && !(hit ? b > SURE : b < 1 - SURE)) { this.maybe[f] = at; return; }
         out.push([at, lane, hit]);
+        if (hit) this.told.hits++;
         this.down[f] = hit ? 1 : 0; this.maybe[f] = null; k.used = true;
       });
-      this.was = { t, z: now }; this.seen = t;
+      this.was = { t, z: now, v }; this.seen = t;
+      if (!k.off && !k.used && this.vain >= VAIN) this.known = null;      // os dedos se mexem e nada vale: não era o jeito pousado
     } else if (this.held && t - this.seen > LOST) { this.order.forEach((f, lane) => { if (this.down[f]) out.push([t, lane, false]); }); this.down.fill(0); this.maybe.fill(null); this.was = null; }
     const events = out.sort((a, b) => a[0] - b[0]).map(([at, lane, hit]) => ({ t: at, held: this.held = hit ? this.held | 1 << lane : this.held & ~(1 << lane) }));
     return { events, star: false };

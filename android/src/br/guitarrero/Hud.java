@@ -320,7 +320,7 @@ final class Hud {
         float up = -(1 - soft(fall)) * 260, low = thumbs ? up : (1 - soft(fall)) * 130, w = openWidth();
         float pull = p.rock < 333 || props.drape > 0.02 ? w + (Math.min(w + 46, vw * 0.16f) - w) * soft(props.drape) : w;
         if (open >= 1) curtains(pull, 1);
-        if (fall > 0) {
+        if (fall > 0 && !p.free) {                          // na Cantoria não há placar
             float wheel = thumbs ? 50 : 58, wx = 5, row = thumbs ? 80 : 90, rw = wheel - 1;
             rope(wx + wheel * 0.27f, 20, wx + wheel * 0.27f, row + 10 + up, 1.6f); rope(wx + wheel * 0.73f, 20, wx + wheel * 0.73f, row + 10 + up, 1.6f);
             wheel(p, wx, (thumbs ? 32 : 33) + up, wheel, now);

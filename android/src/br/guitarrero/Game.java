@@ -770,10 +770,14 @@ final class Game implements Rules.Events {
     }
     private volatile boolean searching;
     boolean lyricsOn;
+    /** Na Cantoria a letra aparece mesmo desligada em Opções: é o que se canta. */
+    private boolean worded() { return lyricsOn || free(); }
+    /** Só letra e faixas, sem microfone nem placar. */
+    private boolean free() { return singing && canto.free; }
     private void showLyrics() {
         Library.Chart c = chart;
-        if (lyricsOn && c != null && c.lyrics == null) findLyrics();
-        board.lyrics = lyricsOn && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
+        if (worded() && c != null && c.lyrics == null) findLyrics();
+        board.lyrics = worded() && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
         sings = c == null ? new long[0][] : Acts.voices(c.voice, board.lyrics);
         try { leads = c == null ? new long[0][] : Acts.vocals(c.vocals, c.notes.getJSONArray(3), board.lyrics); } catch (JSONException e) { leads = new long[0][]; }      // notas sem Expert: sem solo vocal
         views = c == null ? new long[0][] : Lens.shots(c.beats, c.bar, c.solos, leads);
@@ -799,7 +803,7 @@ final class Game implements Rules.Events {
                 | (flat ? Thumbs.FAIR : (moonsOn ? Thumbs.MOONS : 0) | (slides ? 0 : Thumbs.NO_SLIDE) | (tiesOn ? 0 : Thumbs.NO_TIE));
         Thumbs.dress(notes, n, hard, k, chart.beats, chart.bar, chart.moves, chart.climax);
         rules = new Rules(notes, set() ? mDiff : diff, n, auto && !singing, match ? mMode : null, this);
-        rules.kit = kit();
+        rules.kit = kit(); rules.free = free();
         if (signs) rules.late = Libras.LATE;
         board.letters = signs ? Libras.KEYS : null;
         if (match) { stands.start(rules, matchOff, k); meet(n); } else { board.mate = null; board.duo = null; }
@@ -1003,6 +1007,7 @@ final class Game implements Rules.Events {
         hand.stop();
         if (rules.failed()) feel.fail(rules.now); else feel.stop();
         snd.stop();
+        if (free()) { finishFree(); return; }
         int[] stars = rules.failed() || rules.score == 0 || rules.kit || match || attempt != null ? new int[2] : new int[] {Integer.parseInt(best(song)[1]), rules.stars()};
         person.finish(rules, song, endNow, !auto && !singing, stars);       // cantando não conta nos números de quem toca, por enquanto
         if (!auto && !singing) bells.played(song, rules);
@@ -1039,6 +1044,15 @@ final class Game implements Rules.Events {
         final JSONObject help = auto || scene >= 0 ? null : drills.advise(rules);
         if (help != null) tips.ask("treino", help.optString("stuck"), drills.T.optString("invite"), drills.T.optString("try"), drills.T.optString("later"), () -> drills.open(Screen.END, help.optString("id")));
         host.log("END " + song.id + " " + rules.hits + "/" + rules.notes.length + " misses " + rules.misses + " score " + rules.score);
+    }
+
+    /** Fim da Cantoria: nada a contar, só o que fazer agora. */
+    private void finishFree() {
+        snd.fx("fim", 1, 0.55f);
+        ahead = next(); led = false; tried = false; place = ""; goAt = 0;
+        clearInput();
+        screen = Screen.END;
+        host.log("CANTORIA " + song.id);
     }
 
     /* ---------------------------------------------- quadro */
@@ -1912,7 +1926,7 @@ final class Game implements Rules.Events {
         if (fixing) { drawFix(); return; }
         boolean can = trial == null && board.showChords && chart.raw.ms.length > 0 && studio.mine(song.id);
         float x = vw / 2 - 190, y = card(420, 286, headline) + 14;
-        if (singing || !playing().isEmpty()) a.text(singing ? "Você está cantando" : "Você está tocando " + playing().toLowerCase(), vw / 2, y + 46, 12.5f, Art.INK, 0, false, false);
+        if (singing || !playing().isEmpty()) a.text(free() ? "Você está na Cantoria" : singing ? "Você está cantando" : "Você está tocando " + playing().toLowerCase(), vw / 2, y + 46, 12.5f, Art.INK, 0, false, false);
         options("Velocidade", SPEED_NAME, null, speed, x, y + 50, 380, i -> set("speed", speed = i));
         a.text("Atraso do som", x, y + 136, 15, Art.RED, -1, true, false);
         button("-", x + 160, y + 118, 50, 36, false, true, () -> set("offset", offset = Math.max(-150, offset - 5)));
@@ -1926,7 +1940,19 @@ final class Game implements Rules.Events {
         button("Sair", x + 120, y + 208, 80, 40, false, false, this::again);
         button("Continuar", x + 210, y + 202, 170, 48, true, true, this::resume);
     }
+    private void drawEndFree() {
+        boolean up = tall();
+        float w = up ? LifeScreen.UP_W : 500, h = 176, in = w - 32, x = vw / 2 - in / 2, y = card(w, h, "Fim da cantoria"), side = up ? 100 : 130;
+        String s = song.artist.isEmpty() ? song.title : song.title + ", " + song.artist;
+        a.text(a.fit(s, 17, in), vw / 2, y + 82, 17, Art.INK, 0, false, false);
+        y += h - 60;
+        button("Escolher outra", x, y, side, 42, false, false, this::again);
+        if (ahead != null) button("Tocar a próxima", x + side + 6, y, side, 42, false, false, this::playNext);
+        float at = ahead != null ? 2 * side + 12 : side + 6;
+        button("Cantar de novo", x + at, y - 2, in - at, 46, true, true, this::restart);
+    }
     private void drawEnd() {
+        if (free()) { drawEndFree(); return; }
         person.drawEnd(vw, rules, song, headline, record, was, "", lib.difficulties[diff]);
         boolean up = tall();
         float in = LifeScreen.UP_W - 32, y0 = (Art.H - LifeScreen.UP_H) / 2, w = up ? in : 340, x = up ? vw / 2 + w / 2 : vw / 2 + 300 - 16, y = up ? y0 + LifeScreen.UP_H - 54 : (Art.H - 344) / 2 + 290;

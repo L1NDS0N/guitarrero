@@ -10,6 +10,7 @@ final class SingScreen {
     private final Mic mic;
     private volatile Sing sing;
     private float[] range = {53, 67};
+    boolean free;                                           // Cantoria: só letra e faixas, sem microfone, pontos nem recorde
     private volatile boolean on, live, over;                // on: o microfone é daqui; live: já chegou som; over: a música acabou
 
     SingScreen(Game g, Art a, Mic mic) { this.g = g; this.a = a; this.mic = mic; }
@@ -31,7 +32,7 @@ final class SingScreen {
         public void fail(String why) { if (!on) return; shut(); g.unheard(why); }
     };
     /** robot: canta sozinho, sem microfone. */
-    void listen(boolean robot) { live = robot; on = true; over = false; if (!robot) mic.open(into, !phones(mic.out())); }
+    void listen(boolean robot) { live = robot |= free; on = true; over = false; if (!robot) mic.open(into, !phones(mic.out())); }
     boolean live() { return live; }
     void shut() {
         if (!on) return;
@@ -48,6 +49,7 @@ final class SingScreen {
     /** all: acabou a música. */
     void step(double now, Rules play, boolean robot, boolean all) {
         over = all;
+        if (free) { sing.guide(now, play); return; }
         if (robot) sing.robot(now);
         sing.step(now, play, all);
     }
@@ -56,7 +58,7 @@ final class SingScreen {
 
     /** O tempo corre para a esquerda, e o risco da voz acaba perto da linha de agora. */
     void paint(Rules play, double now, float vw, float tall, float speed) {
-        float edge = g.tall() ? 14 : 134;
+        float edge = g.tall() ? 14 : free ? 54 : 134;
         top = g.tall() ? 252 : 216; high = g.tall() ? Math.min(280, tall - 330) : 130;
         float x0 = edge, x1 = vw - edge, one = (high - 12) / (range[1] - range[0]), ahead = AHEAD / speed, k = (x1 - x0) / (ahead + PAST), here = x0 + PAST * k, thick = Math.max(6, Math.min(11, one * 1.6f));
         a.rect(x0 - 3, top - 3, x1 - x0 + 6, high + 6, 0xff1a100e);
@@ -70,7 +72,7 @@ final class SingScreen {
             for (int i = 0; i < s.notes.length; i++) {
                 Sing.Bit n = s.notes[i];
                 if (n.end < now - PAST || n.ms > now + ahead) continue;
-                boolean star = (play.notes[i].flags & 2) != 0;
+                boolean star = !free && (play.notes[i].flags & 2) != 0;
                 float y = n.tall > 0 ? y(n.tall, one) : top + high / 2, h = n.tall > 0 ? thick : 40;       // falado: uma faixa larga, sem altura
                 float l = here + (float) (n.ms + 7 - now) * k, r = here + (float) (n.end - 7 - now) * k;
                 bar(l - 1, r + 1, y, h + 3, x0, x1, 0xcc0c0608);
@@ -129,11 +131,14 @@ final class SingScreen {
         y = g.redo.text(out.startsWith(TunerScreen.BLUETOOTH) ? "Fone Bluetooth atrasa, e o atraso varia. Com fio é melhor." : phones(out) ? "Fone com fio: é o melhor para cantar." : "Use fone com fio, se tiver: sem fone, a música entra no microfone.", x, y, in, 14.5f, Art.RED) + 6;
         y = g.redo.text(ms.isEmpty() ? "O atraso da voz ainda não foi medido. Acerte uma vez, leva dez segundos." : "Atraso da voz: " + ms + " ms, já descontado.", x, y, in, 14.5f, Art.INK) + 6;
         long best = g.sung(s);
+        y = g.redo.text("Só karaokê: letra e faixas, sem microfone e sem pontos.", x, y, in, 14.5f, Art.INK) + 6;
         g.redo.text((best > 0 ? String.format(java.util.Locale.GERMANY, "No %s, seu recorde cantando é %,d. ", g.level(), best) : "") + "O microfone só ouve durante a música. Nada é gravado nem sai do aparelho.", x, y, in, 12.5f, 0xcc2a1510);
         y = (Art.H - 306) / 2 + 246;
-        g.button(ms.isEmpty() ? "Acertar o atraso" : "Medir de novo", x, y, 170, 42, false, false, () -> g.tuner.open(Game.Screen.SING));
-        g.button("Começar a cantar", x + 178, y - 2, in - 178, 46, true, true, () -> g.begin(true));
+        g.button(ms.isEmpty() ? "Acertar o atraso" : "Medir de novo", x, y, 140, 42, false, false, () -> g.tuner.open(Game.Screen.SING));
+        g.button("Só karaokê", x + 148, y, 116, 42, false, false, () -> start(true));
+        g.button("Começar a cantar", x + 272, y - 2, in - 272, 46, true, true, () -> start(false));
         g.close(x + in + 6, (Art.H - 306) / 2 + 12, this::back);
     }
+    private void start(boolean alone) { free = alone; g.begin(true); }
     void back() { g.go(Game.Screen.SONGS); }
 }

@@ -63,6 +63,9 @@ export function check() {
   // Microfone que para de responder não trava a música
   const p = new Play({ notes: [0, 1, 2, 3].map(() => sheet(melody, beats, bars)), beats, bars }, 1, 2), s = new Sing(melody, 1, 100); s.step(melody[0][0] + melody[0][1] + 650, p); assert.strictEqual(p.misses, 0); s.step(melody[0][0] + melody[0][1] + 701, p); assert.strictEqual(p.misses, 1);
   const q = new Play({ notes: [0, 1, 2, 3].map(() => sheet(melody, beats, bars)), beats, bars }, 3, 2), robot = new Sing(melody, 3, 0); for (let t = 0; t < end; t += 16) { robot.robot(t); robot.step(t, q); } robot.step(end, q, true); assert.strictEqual(q.hits, n, 'o robô');
+  // Cantoria: as faixas acendem com a hora, e nada conta
+  const c = new Play({ notes: [0, 1, 2, 3].map(() => sheet(melody, beats, bars)), beats, bars }, 3, 2), free = new Sing(melody, 3, 0); for (let t = 0; t < end / 2; t += 16) free.guide(t, c);
+  assert.deepStrictEqual([c.hits, c.misses, c.score, c.failed, c.now > end / 2 - 32], [0, 0, 0, false, true]); for (const n of free.notes) assert(n.end < end / 2 - 32 ? n.lit[0]?.[1] === n.end : n.ms > end / 2 ? !n.lit.length : true, 'faixa da Cantoria');
   assert.deepStrictEqual(range([[0, 1, 60], [0, 1, 62], [0, 1, 0]]), [54, 68]); assert.deepStrictEqual(range([[0, 1, 50], [0, 1, 70]]), [48, 72]);
   return say.join('; ');
 }

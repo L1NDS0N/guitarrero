@@ -21,17 +21,19 @@ final class LensCheck {
             for (int k = 0; k < solos.length; k++) solos[k] = Library.ints(c.getJSONArray(2).getJSONArray(k));
             long[][] leads = new long[c.getJSONArray(3).length()][];
             for (int k = 0; k < leads.length; k++) leads[k] = new long[] {c.getJSONArray(3).getJSONArray(k).getLong(0), c.getJSONArray(3).getJSONArray(k).getLong(1)};
-            long[][] got = Lens.shots(beats, bar, solos, leads);
+            int[][] climax = new int[c.getJSONArray(6).length()][];
+            for (int k = 0; k < climax.length; k++) climax[k] = Library.ints(c.getJSONArray(6).getJSONArray(k));
+            long[][] got = Lens.shots(beats, bar, solos, leads, climax);
             JSONArray out = new JSONArray();
-            for (long[] v : got) out.put(new JSONArray().put(v[0]).put(v[1]));
+            for (long[] v : got) out.put(new JSONArray().put(v[0]).put(v[1]).put(v[2]));
             Check.must(out.toString().equals(c.getJSONArray(4).toString()), "planos: " + out + " e na web " + c.getJSONArray(4));
-            for (int k = 0; k < looks.length(); k++) Check.must(Lens.reach(got, looks.getJSONArray(k).getDouble(0)) == looks.getJSONArray(k).getInt(1), "o quanto perto em " + looks.getJSONArray(k));
+            for (int k = 0; k < looks.length(); k++) Check.must(Lens.reach(got, looks.getJSONArray(k).getDouble(0)) == looks.getJSONArray(k).getInt(1) && Lens.gaze(got, looks.getJSONArray(k).getDouble(0)) == looks.getJSONArray(k).getInt(2), "o quanto perto, e de quê, em " + looks.getJSONArray(k));
         }
         new Check.Phone(800, new HashMap<>(), null, true);  // carrega a cena; nenhum quadro ainda
         for (int k = 0; k < s.length(); k++) {
             JSONArray q = s.getJSONArray(k);
             if (q.getInt(0) >= 0) Cena.lead(q.getInt(0), 1);
-            Cena.closeup(q.getInt(1));
+            Cena.closeup(q.getInt(1)); Cena.gaze(q.getInt(4));
             for (int i = 0; i < 12; i++) Cena.draw(1, 3, (k * 12 + i) * 131, 4, 0);
             int n = Cena.list(), at = Cena.vtx_at();
             long sum = 0;
@@ -77,5 +79,33 @@ final class LensCheck {
             Check.must(end[0] == end[1] && end[0] == end[2], "o placar mudou com a câmera");
         }
         System.out.println("  ok   câmera: chega perto na virada, abre depois do solo, parada em Opções e em Menos movimento; o placar é o mesmo");
+    }
+
+    /** Os planos escolhidos em Opções e a fogueira antes do refrão, na mesma partida: a lente certa, o olhar certo e o mesmo placar da câmera parada. */
+    static void plans() throws Exception {
+        String[] name = {"parada", "automatica", "musico", "fogueira"};
+        long[] end = new long[4];
+        for (int k = 0; k < 4; k++) {
+            Check.Phone p = new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "cam", "" + k)), null, true);
+            p.step(16);
+            p.g.auto = true;
+            p.g.open("frevo-do-saci", 2, 4, 1);
+            p.until(() -> p.g.screen == Game.Screen.PLAY && p.snd.on && p.snd.pos > 3000, 16, "abrir");
+            Library.Chart c = p.g.chart;
+            long[][] views = Lens.shots(c.beats, c.bar, new int[0][], new long[0][], new int[][] {{12000, 20000}});      // as músicas dos testes não têm refrão marcado
+            Check.must(views.length == 1 && views[0][2] == 1, "a fogueira antes do refrão");
+            p.g.views = views;
+            while (p.snd.pos < views[0][1] - 300) p.step(16);
+            float z = zoom(800), x = Cena.M.getFloat(Cena.vtx_at()) / (1 - z);        // o ponto da tela que não anda
+            Check.must(k == 0 ? z == 1 : Math.abs(z - 1.25f) < 0.001f, name[k] + ": lente em " + z);
+            Check.must(k == 0 || (k == 2 ? x < 320 : Math.abs(x - 427) < 3), name[k] + ": olhou para " + x);
+            p.shot("camera-plano-" + name[k]);
+            while (p.snd.pos < views[0][1] + 3000) p.step(16);
+            Check.must(k > 1 ? zoom(800) > 1.24f : zoom(800) == 1, name[k] + ": depois do refrão, lente em " + zoom(800));
+            Check.must(p.g.rules.misses == 0, "a câmera custou nota");
+            end[k] = p.g.rules.score * 1000L + p.g.rules.hits;
+        }
+        for (long e : end) Check.must(e == end[0], "o placar mudou com o plano");
+        System.out.println("  ok   câmera: parada, automática com a fogueira antes do refrão, no músico e na fogueira; o placar é o mesmo");
     }
 }

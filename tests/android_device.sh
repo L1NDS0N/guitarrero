@@ -203,11 +203,16 @@ MARCA='^PLAY na-gruta'
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu
 read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')
 [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
-toque() { # ponto do menu do PS1 (512x240) -> tela
-  adb shell input tap $(awk -v w="$W" -v h="$H" -v x="$1" -v y="$2" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; print int(w / 2 + (x - 256) * .9375 * s), int(h / 2 + (y - 120) * 1.5 * s) }')
+passo() { # escolha da música (Steps.java): distância da beira direita da coluna, que tem no máximo 860, e altura
+  canto $(awk -v w="$W" -v h="$H" -v x="$1" -v y="$2" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = v > 860 ? 860 : v; print v / 2 - 10 - x, y }')
+}
+tocar() { passo 73 332; }                                 # o botão Tocar, em qualquer passo
+gestos() { # da capa do meio ao cartão Com gestos: o perfil, Avançar, a fileira arrastada até o fim
+  canto 25 150; sleep 1; passo 53 253; sleep 1
+  adb shell input swipe $((W * 80 / 100)) $((H / 2)) $((W * 45 / 100)) $((H / 2)) 300; sleep 1; foto mao-cartoes; passo 55 176
 }
 tabua 0; sleep 2; foto musicas                            # Jogo Rápido
-toque 370 222                                             # Tocar
+tocar
 espera '^PLAY ' 15 && ok "menu: Tocar começa a partida" || no "o toque em Tocar não abriu a partida"
 sleep 2; adb shell input keyevent HOME; sleep 2
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
@@ -232,14 +237,14 @@ caiu 'configurar controle'
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
 adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
-tabua 0; sleep 2; toque 417 185; sleep 4; foto mao-convite
+tabua 0; sleep 2; gestos; sleep 4; foto mao-convite
 adb shell input tap $((W * 28 / 100)) $((H * 41 / 100))      # Ligar a câmera
 if [ $velho = 1 ]; then
   sleep 5; foto mao-velho; adb logcat -d -v raw -s Guitarrero:V | grep -a 'mão: WebView velho' >/dev/null && ok "mão: WebView velho, o jogo avisa e segue" || no "mão: WebView velho sem aviso"
 elif espera '^MAO ligada' 90; then
   ok "mão: $(log | grep '^MAO ligada' | tail -1)"; sleep 6; foto mao-ajuste
   adb shell input keyevent BACK; sleep 2; foto mao-musicas
-  toque 370 222
+  tocar
   espera '^PLAY ' 40 && ok "mão: $(log | grep '^MAO partida' | tail -1)" || no "com a mão, a partida não começou"
   sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
 else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi

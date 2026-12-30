@@ -21,6 +21,8 @@ final class Parts {
     boolean open() { return of != null || house != null || pick || asking(); }
     void open(Studio.Item x) { of = x; house = null; ask = null; said = ""; }
     void open(Library.Song s) { ask = null; said = ""; house = g.lib.mine(s) ? null : s; of = house == null ? g.studio.find(s.id) : null; }
+    /** Não deu para trocar pelos cartões da escolha: abre com o porquê. */
+    boolean snag(Studio.Item x) { if (said.isEmpty()) return false; of = x; house = null; ask = null; return true; }
     /** Volta um passo: desiste dos arquivos, da pergunta ou do cartão. */
     synchronized void back() { if (!files.isEmpty() || pick) { drop(); pick = false; } else if (ask != null) ask = null; else shut(); }
     void shut() { of = null; house = null; ask = null; }

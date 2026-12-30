@@ -137,7 +137,7 @@ final class OptionsScreen {
         g.loose("Voltar", rail, top, railW, 40, false, false, g::leaveOptions);
         for (int i = 0; i < all.size(); i++) { final String s = all.get(i)[0]; g.plate(s, railX(i), railY(i), railW, 43, i == now, () -> { subject = s; place = RAIL; exit = false; }); }
 
-        a.frame(list, listY, listW, 344, false);
+        a.frame(list, listY, listW, 344);
         float x = list + 12, w = listW - 24, tx = x + 6 + a.width("Opções", 17);
         a.text("Opções", x + 6, listY + 34, 17, 0xcc2a1510, -1, false, false);
         chevron(tx + 14, listY + 34, 1, 0xffa32a16);
@@ -165,7 +165,7 @@ final class OptionsScreen {
         a.text(o.now, x + w - 44, mid, Math.min(15, 15 * 70 / a.width(o.now, 15)), o.on ? Art.CREAM : Art.INK, 0, false, false);
     }
     private void legend(Item o, boolean focus) {
-        a.frame(info, 8, infoW, 344, false);
+        a.frame(info, 8, infoW, 344);
         float x = info + 20, w = infoW - 40, y = 44;
         String[] t = a.wrap(o.name, 24, w);
         float size = a.shrink(t, t.length > 1 ? 21 : 24, w);
@@ -188,7 +188,7 @@ final class OptionsScreen {
     /** A legenda em pé, embaixo da lista. */
     private void below(Item o, boolean focus) {
         float top = 332, x = info + 20, w = infoW - 40, y = top + 34;
-        a.frame(info, top, infoW, 200, false);
+        a.frame(info, top, infoW, 200);
         a.text(o.name, x, y, Math.min(22, 22 * w / a.width(o.name, 22)), Art.RED, -1, true, false);
         y += 23;
         for (String s : Intro.lines(a, o.help, 15, w + 4)) { a.text(s, x, y, 15, Art.INK, -1, false, false); y += 18; }

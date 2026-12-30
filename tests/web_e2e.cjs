@@ -1245,7 +1245,7 @@ const cases = {
     return [p, 'os dois polegares arrastam juntos; com um só, a chegada se perde'];
   },
   async 'ligadas no toque'() {                              // hammer-on: segura uma e bate na outra; pull-off: aperta as duas e solta a primeira
-    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, kept: { ...SEEN, graficos: 3 } });      // desenho mínimo e dedos fora do quadro: na máquina lenta do GitHub, o dedo soltava atrasado
     await begin(p, 'Baião do Quintal', 'Difícil', 4);
     const kinds = await p.evaluate(async () => {
       const { sideOf } = await import('./js/thumbs.js'), { wayOf } = await import('./js/moons.js');
@@ -1259,7 +1259,7 @@ const cases = {
         todo.push([b.tie === 1 ? b.ms : a.ms, 'pointerdown', id + 1, two], [late, 'pointerup', id + 1, two]);
       });
       todo.sort((x, y) => x[0] - y[0]);
-      const f = () => { if (g.screen !== 'jogo') return; g.play.rock = 500; while (todo.length && g.now() >= todo[0][0]) ev(...todo.shift().slice(1)); requestAnimationFrame(f); };      // só as ligadas são tocadas: a fogueira não pode apagar
+      const f = () => { if (g.screen !== 'jogo') return clearInterval(clock); g.play.rock = 500; while (todo.length && g.now() >= todo[0][0]) ev(...todo.shift().slice(1)); }, clock = setInterval(f, 4);      // só as ligadas são tocadas: a fogueira não pode apagar
       f();
       return list.map(n => n.to.tie);
     });
@@ -1267,11 +1267,10 @@ const cases = {
     for (const [tie, name, how] of [[2, 'pull-off', /Solte na barra/], [1, 'hammer-on', /bata na outra/]]) {
       await p.waitForFunction(t => { const n = tied.find(n => n.to.tie === t); return guitarrero.now() > n.ms - 900; }, tie, { timeout: 60000, polling: 5 });      // a foto para o desenho por um instante: longe da hora de soltar
       await shot(p, `${name}-vem`);
-      await p.waitForFunction(t => tied.find(n => n.to.tie === t).to.st, tie, { polling: 5 });
-      assert.match(await p.evaluate(() => guitarrero.saying), how);
+      await p.waitForFunction(([t, how]) => { const n = tied.find(n => n.to.tie === t); if (new RegExp(how).test(guitarrero.saying)) return true; if (guitarrero.now() > n.to.ms + 1500) throw new Error(`sem o aviso ${how}`); }, [tie, how.source], { polling: 5 });
     }
     await p.waitForFunction(() => tied.every(n => n.to.st), null, { timeout: 60000 });
-    for (const tie of [1, 2]) assert.deepStrictEqual(await p.evaluate(t => tied.filter(n => n.to.tie === t).map(n => [n.st, n.to.st]), tie), [[1, 1], [1, 2]], `ligada ${tie}: certa e errada`);
+    for (const tie of [1, 2]) assert.deepStrictEqual(await p.evaluate(t => tied.filter(n => n.to.tie === t).map(n => [n.st, n.to.st]), tie), [[1, 1], [1, 2]], `ligada ${tie}: certa e errada; travadas: ${JSON.stringify(await p.evaluate(() => gaps.slice(-20)))}`);
     return [p, 'hammer-on e pull-off certos valem; soltar cedo, ou não soltar, perde só a segunda'];
   },
   async dupla() {                                           // duas janelas na mesma sala, com queda de conexão no meio

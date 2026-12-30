@@ -548,7 +548,7 @@ const cases = {
   async libras() {                                          // a escolinha ensina as letras uma a uma, e a música só pede as que a pessoa sabe
     const p = await open('', { kept: { ...SEEN, diff: 0, handMode: 'libras' }, before: lens });
     await step(p, 'instrumento');
-    await p.click('#com-mao'); await p.click('text=Ligar a câmera');
+    await p.click('#com-mao'); await p.click('#mao >> text=Ligar a câmera');
     await p.waitForFunction(() => guitarrero.maos.live, null, { timeout: 60000 });
     const learn = async (l, times) => {
       for (let i = 0; i < times; i++) {
@@ -584,10 +584,10 @@ const cases = {
     const p = await open('', { kept: { ...SEEN, diff: 0 }, before: lens }), read = () => p.evaluate(() => { const c = guitarrero.maos.camera; return { ms: c.cost, fps: Math.round(c.rate), lag: Math.round([...c.ages].sort((a, b) => a - b)[c.ages.length >> 1]) }; });
     await step(p, 'instrumento'); await shot(p, 'mao-musicas');
     await p.evaluate(() => { hand.deny = true; });
-    await p.click('#com-mao'); await p.click('text=Ligar a câmera');
+    await p.click('#com-mao'); await p.click('#mao >> text=Ligar a câmera');
     await p.waitForFunction(() => /não foi liberada/.test(document.querySelector('.mao-recado').textContent)); await shot(p, 'mao-negada');
     await p.evaluate(() => { hand.deny = false; });
-    await p.click('text=Ligar a câmera');
+    await p.click('#mao >> text=Ligar a câmera');
     await p.waitForFunction(() => guitarrero.maos.live, null, { timeout: 60000 });
     for (const l of [0, 1, 2, 3, 4]) {                      // cada dedo acende a pista dele, e só ela
       await p.evaluate(l => hand.hold(l), l);

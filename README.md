@@ -47,6 +47,7 @@ Piloto das cenas que vão contar a história do jogo. Ainda em produção, fora 
 - Sincronia pelo próprio CD de áudio, a 60 quadros por segundo
 - Aceita as suas músicas no formato do Clone Hero
 - **Estúdio** na web e no Android: escolha uma música do aparelho e o jogo separa os instrumentos, cria as notas de guitarra, baixo, bateria, teclado ou voz e acha os acordes. Tudo no próprio aparelho; a separação usa o modelo aberto [Spleeter](https://github.com/deezer/spleeter) (MIT). Na partida, o instrumento escolhido toca 10% mais alto, e 25% com o fogo azul aceso
+- **Campanha** com as suas músicas, na web e no Android: escolha quatro ou mais, na ordem que quiser; vencer uma abre a próxima. No fim de toda música, "Tocar a próxima" segue sem voltar ao menu
 - **Disco de PS1 com as suas músicas**: na web e no Android, em Minhas Músicas, "Baixar para PS1" monta a imagem no próprio aparelho, sem enviar nada
 - **Vibração e luzes:** a batida, o erro e o fogo azul na mão; clarão no horizonte na cor do acorde. Dá para jogar sem ouvir
 - **Letra sincronizada** na tela, com o verso atual e o próximo

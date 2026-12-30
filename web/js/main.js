@@ -44,6 +44,8 @@ import * as perfil from './perfil.js';
 import { Intro } from './intro.js';
 import { Tips } from './tips.js';
 import { Treino } from './treino.js';
+import { Campanha } from './campanhaview.js';
+import { after, follow, join as joinWon, win } from './campanha.js';
 import { Maos, able as sees } from './maos.js';
 import { signChart, due, SIGNS, LATE } from './libras.js';
 import { Vida } from './vida.js';
@@ -69,7 +71,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], campanha: {}, order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // campanha: as músicas escolhidas e as vencidas (campanha.js); intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
@@ -86,6 +88,7 @@ let maos = null, byHand = false, air = null;                 // byHand: a partid
 let canto = null, singing = false;                           // cantar (canto.js); singing: a partida de agora, ou a próxima, é na voz
 let entry = entryOf(NONE, 0, 0, 0), skipped = null, ending = null, ended = 0;                  // entrada da música; ending: a cortina fechando no fim; ended: quando fechou
 let treino = null;                                          // lições dos gestos (#148)
+let campanha = null, tour = false;                          // a campanha (#167); tour: a partida de agora, ou a próxima, é dela
 let records = null;                                         // marcas de cada música, minhas e da turma, e o ranking
 let attempt = null;                                            // tentativa do torneio da semana em andamento: { id, song, diff, lanes }
 let net = null, room = null, match = null, mate = null, duo = null, ghost = null, voice = null, block = null, stands = null, cups = null, gente = null, talk = null, sentAt = 0, sentN = 0, directAt = 0, quitAt = 0;   // match: partida on-line em andamento
@@ -95,7 +98,7 @@ let memes = null;
 
 function show(name) {
   screen = name;
-  if (name === 'menu' || name === 'musicas') singing = false;
+  if (name === 'menu' || name === 'musicas' || name === 'campanha') singing = tour = false;
   if (name !== 'jogo') { feel.stop(); shift(0); }          // a esteira que chegou para o lado (rival.js) volta ao meio: o treino usa a mesma
   document.body.dataset.tela = name;
   document.querySelectorAll('[data-in]').forEach(e => { e.hidden = !e.dataset.in.split(' ').includes(name); });
@@ -106,11 +109,13 @@ function show(name) {
   stands?.shown();
   memes?.shown();
   const focus = name === 'musicas' ? $('#lista [aria-current=true]') : document.querySelector(`[data-in="${name}"] [data-foco]`);
-  if (focus) focus.focus({ preventScroll: true });
+  if (name === 'campanha') campanha.enter(); else if (focus) focus.focus({ preventScroll: true });
   cloud?.touch(name === 'fim');
   gente?.at(name); talk?.draw();
 }
 
+/** De volta de uma partida: à campanha, se ela é de lá; senão, à lista. */
+const toList = () => show(tour ? 'campanha' : 'musicas');
 const songs = () => cat.songs.filter(s => tab === 'todas' || s.category === tab);
 const mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const other = s => (s.part && s.part !== 'guitarra' ? `.${s.part}` : '');
@@ -125,6 +130,7 @@ const before = s => { const b = s.own && s.back && !s.hand && s.wasRev !== undef
 const tabs = () => [{ id: 'todas', name: 'Todas' }, ...cat.categories];
 
 function drawList() {
+  if (screen === 'campanha') campanha.draw();
   byHand = opt.hand && !!maos && !room;
   $('#lista').replaceChildren(...songs().map(s => {
     const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), d = document.createElement('small');
@@ -306,7 +312,7 @@ async function load(song) {
     return true;
   } catch (e) {
     loading = null;
-    if (e.name === 'AbortError') { if (screen === 'carregando') show(room ? 'sala' : stands?.code ? 'plateia' : 'musicas'); return false; }
+    if (e.name === 'AbortError') { if (screen === 'carregando') show(room ? 'sala' : stands?.code ? 'plateia' : tour ? 'campanha' : 'musicas'); return false; }
     $('#carga-erro').hidden = false;
     $('#carga-erro').textContent = song.own ? 'Este navegador apagou a música. Ponha o arquivo de novo.' : 'A música não chegou. Confira a internet e tente de novo.';
     return false;
@@ -564,7 +570,7 @@ function setupFix() {
 function resume() {
   aim(() => { if (byHand) air = maos.play(play.lanes); input.reset(play.lanes, play.kit); entry = entryOf(NONE, 0, 0, 0); snd.start(pausedAt); show('jogo'); });
 }
-function toMenu(name) { if (trial) return endTrial('Teste parado.'); if (maos) maos.air = air = null; canto?.shut(); singing = false; if (name === 'menu') maos?.close(); snd.stop(); play = null; snd.ambience(true); drawList(); show(name === 'menu' ? name : 'musicas'); }
+function toMenu(name) { if (trial) return endTrial('Teste parado.'); if (maos) maos.air = air = null; canto?.shut(); singing = false; if (name === 'menu') maos?.close(); snd.stop(); play = null; snd.ambience(true); drawList(); if (name === 'menu') show(name); else toList(); }
 
 /** Acabou a música: a cortina fecha (depressa, se perdeu) e vem o resultado. Na sala o resultado não espera. */
 function close(failed) {
@@ -603,6 +609,10 @@ function finish(failed) {
   if (got.mean >= 0 && !singing) rows.push([`Sua média no ${cat.difficulties[play.diff]}`, `${got.mean}%`]);
   $('#fim-dados').replaceChildren(...rows.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
   $('#fim-solo .recomecar').textContent = singing ? 'Cantar de novo' : 'Tocar de novo';
+  const won = tour && !failed && (!auto || local), had = won && campanha.done;
+  if (won) { opt.campanha = win(opt.campanha, tune.id, play.stars); store(); }
+  drawNext(won);
+  if (won && !had && campanha.done) $('#fim-ranking').textContent = 'Campanha completa! Você venceu todas as músicas.';      // música da pessoa não vai ao ranking: o lugar está livre
   if (failed) snd.over();
   show('fim');
   const help = auto || byHand || !touch ? null : treino.advise(done);      // errou o mesmo gesto várias vezes: um convite, uma vez por gesto
@@ -612,6 +622,32 @@ function finish(failed) {
 /* ------------------------------------------------ quadro */
 
 /** Joga do ponto em que se está no editor, com as notas que ainda não foram salvas. */
+/** A que vem depois da que acabou: na campanha, a próxima dela, se já abriu; fora, a próxima da lista. undefined: não há. */
+function nextSong() {
+  const l = tour ? campanha.songs : songs().filter(s => s === sel || (singing ? s.melody : s.notes[opt.diff])), ids = l.map(s => s.id), id = tour ? after(opt.campanha, ids, tune.id) : follow(ids, tune.id);
+  return l.find(s => s.id === id);
+}
+/** won: acabou de vencer uma da campanha; aí seguir em frente é o botão principal. */
+function drawNext(won) {
+  const s = nextSong(), on = $('#fim-proxima'), again = $('#fim-solo .recomecar'), lead = won && s ? on : again;
+  on.hidden = !s; on.setAttribute('aria-label', s ? `Tocar a próxima: ${s.title}` : '');
+  for (const b of [on, again]) { b.classList.toggle('principal', b === lead); b.toggleAttribute('data-foco', b === lead); }
+  $('#fim-solo .sair').textContent = tour ? 'Campanha' : 'Escolher outra';
+}
+/** Fica tudo como estava: instrumento, dificuldade, cordas e velocidade. Só o instrumento é de cada música, e aqui passa de uma para a outra. */
+async function playNext() {
+  const s = nextSong(), part = studio.partOf(tune);
+  if (!s || loading) return;
+  const had = studio.partOf(s), turn = async k => { if (!s.own) setPart(s, k); else try { band.done(s.id, await studio.usePart(s.id, k)); } catch (e) { console.warn('instrumento:', e.message); } };
+  if (!singing && had !== part && studio.mapsOf(s).includes(part) && !redo.on(s.id)) {
+    await turn(part);
+    if (!s.notes[opt.diff]) await turn(had);               // vazio nesta dificuldade: fica o instrumento dela
+  }
+  if (screen !== 'fim') return;                            // saiu enquanto o instrumento trocava
+  sel = s; store();
+  begin(singing);
+}
+
 function startTrial(ch, diff, ms) {
   const [last, sus] = ch.notes[diff].at(-1);
   trial = { diff, start: Math.max(0, ms - 2000), end: last + sus + 2000, sel };
@@ -657,6 +693,7 @@ function menuPad() {
   if (down & 1 << 9 && screen === 'pausa' && !document.querySelector('dialog[open]')) resume();
   if (down & 2 && screen === 'intro') return intro.skip();
   if (down & 2 && screen === 'treino') return treino.back();
+  if (down & 2 && screen === 'campanha' && !document.querySelector('dialog[open]')) return campanha.back();
   if (down & 2) document.querySelector('dialog[open]')?.close();
 }
 
@@ -1164,7 +1201,7 @@ function setupCloud(url) {
     read: () => {
       const best = {};
       for (const [k, b] of Object.entries(opt.best)) { const now = k.endsWith('/2') && k.split('/').length === 4, id = now ? k.slice(0, -2) : k; if (now || !best[id]) best[id] = [now ? whole(b.score) : 0, Math.max(whole(b.stars), best[id]?.[1] ?? 0), now ? whole(b.pct) : 0]; else best[id][1] = Math.max(best[id][1], whole(b.stars)); }
-      return { set: Object.fromEntries(SETTINGS.filter(k => opt[k] !== undefined && opt[k] !== '').map(k => [k, opt[k]])), best, seen: Object.fromEntries([...opt.intro ? ['intro'] : [], ...opt.tips].map(k => [k, 1])), got: Object.fromEntries((vida?.prize.got ?? []).map(k => [k, Date.now()])) };
+      return { set: Object.fromEntries(SETTINGS.filter(k => opt[k] !== undefined && opt[k] !== '').map(k => [k, opt[k]])), best, car: opt.campanha.won, seen: Object.fromEntries([...opt.intro ? ['intro'] : [], ...opt.tips].map(k => [k, 1])), got: Object.fromEntries((vida?.prize.got ?? []).map(k => [k, Date.now()])) };
     },
     write: p => {
       for (const [k, [v]] of Object.entries(p.set ?? {})) if (SETTINGS.includes(k) && typeof v === typeof ({ name: '', pic: '', vfx: '', vvol: 0, vroom: true, vduck: true }[k] ?? opt[k]) && (k !== 'pic' || perfil.faces().includes(v))) opt[k] = v;
@@ -1173,6 +1210,7 @@ function setupCloud(url) {
         const at = score ? `${k}/2` : k, old = opt.best[at];
         if (!old || score > old.score || stars > old.stars) opt.best[at] = { score: Math.max(score, old?.score ?? 0), stars: Math.max(stars, old?.stars ?? 0), pct: score > (old?.score ?? 0) ? pct : old?.pct ?? pct };
       }
+      opt.campanha = joinWon(opt.campanha, Object.fromEntries(Object.entries(p.car ?? {}).filter(([k]) => k.startsWith('meu-'))));
       opt.intro ||= !!p.seen?.intro;
       opt.tips = [...new Set([...opt.tips, ...Object.keys(p.seen ?? {}).filter(k => k in cat.texts.tips || /^(li|cv)\./.test(k))])];
       store();
@@ -1571,6 +1609,14 @@ function setupIntro() {
   });
 }
 
+function setupCampanha() {
+  campanha = new Campanha({
+    opt, store, songs: () => own, levels: () => cat.difficulties, add: () => $('#abrir-estudio').click(), close: () => { drawList(); show('menu'); },
+    begin: s => { tour = true; tab = 'todas'; sel = s; begin(); },
+  });
+  $('#abrir-campanha').onclick = () => show('campanha');
+}
+
 /** O treino dos gestos, pelo menu, pela pausa ou pelo convite do resultado. A partida em pausa fica como está: a lição tem a dela. */
 function setupTreino(T) {
   treino = new Treino({
@@ -1614,8 +1660,9 @@ function setup() {
   $('#abrir-musicas').onclick = () => show('musicas');
   $('#voltar-menu').onclick = back;
   $('#tocar').onclick = begin;
-  $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (attempt) attemptStop(); else if (loading) loading.abort(); else if (stands?.code) show('plateia'); else { maos?.close(); canto?.shut(); singing = false; drawList(); show('musicas'); } };
+  $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (attempt) attemptStop(); else if (loading) loading.abort(); else if (stands?.code) show('plateia'); else { maos?.close(); canto?.shut(); singing = false; drawList(); toList(); } };
   $('#voltar').onclick = resume;
+  $('#fim-proxima').onclick = playNext;
   setupOptions();
   setupRecords();
   setupHand();
@@ -1658,6 +1705,7 @@ try {
   rack.setup($('#pedaleira')); vida.pedals = ids => rack.won(ids);
   $('#abrir-pedaleira').onclick = () => { $('#opcoes').close(); rack.open(); };
   setupTreino(await drills);
+  setupCampanha();
   drawBadge();
   await setupStudio();
   setupNet((local && new URLSearchParams(location.search).get('servidor')) || (await server).url || (local ? 'http://localhost:8787' : ''));
@@ -1668,4 +1716,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get campanha() { return campanha; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

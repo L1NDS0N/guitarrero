@@ -180,6 +180,30 @@ static void both(void) {
 	if (!WIDE) { printf("dois na mesma tela: ate %d pecas na cena\n", most); CHECK(most < 430, "cena pesada demais: %d pecas", most); }
 }
 
+// Na web e no Android ninguém da turma fica sem rosto na partida, nem com a barra no vermelho: de costas a cabeça parecia um bloco preto (#222)
+static void faces(void) {
+	static const struct { const char *n; SceneState s; } when[] = {
+		{"tocando", {.mult = 4}}, {"solo", {.mult = 4, .solo = 1}}, {"solo vocal", {.mult = 4, .lead = 1, .sing = 1}}, {"barra no vermelho", {.mult = 1, .scared = 1}}};
+	for (int k = 0; WIDE && k < 4; k++) {
+		int hid[8] = {0}, n = 0;
+		scene_reset(0);
+		for (int t = 0; t < 7200; t++) {
+			SceneState st = when[k].s;
+			st.playing = 1; st.beat = t * 4096 / 30; frame_dt = 1;
+			gfx_begin(); scene_draw(&st);
+			if (t < 120) continue;                 // o solo e o solo vocal chegam devagar
+			n++;
+			for (int i = 0; i < 8; i++) {
+				int p = 0, w = 0, h = 0;
+				while (p < np && !(pr[p].kind == 2 && pr[p].id == band[i].face)) p++;
+				if (p < np) { w = pr[p].x[1] - pr[p].x[0] + pr[p].x[3] - pr[p].x[2]; h = pr[p].y[2] - pr[p].y[0] + pr[p].y[3] - pr[p].y[1]; }
+				hid[i] += p == np || w * 5 < h * 3;    // de frente a largura é 1,5 da altura; aqui, menos de 40% dela
+			}
+		}
+		for (int i = 0; i < 8; i++) CHECK(hid[i] * 100 <= n * (when[k].s.scared ? 0 : 6), "%s: o rosto %d some em %d%% do tempo", when[k].n, i, hid[i] * 100 / n);
+	}
+}
+
 static void photos(const char *dir, const char *name, int step_) {
 	int k = 0, seen = 0, n = 0;
 	while (k < NF && strcmp(fam[k].n, name)) k++;
@@ -223,6 +247,7 @@ int main(int c, char **v) {
 	upset();
 	turns();
 	both();
+	faces();
 	puts(fail ? "cena: FALHOU" : "cena: OK");
 	return fail;
 }

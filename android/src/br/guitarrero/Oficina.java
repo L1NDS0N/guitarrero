@@ -7,11 +7,11 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** A coleção da Oficina (#208): estilos e selos que se ganham jogando, e o que cada botão da esteira usa (#210). Só conta. Igual a web/js/oficina.js, conferido por roteiro. */
+/** A coleção da Oficina (#208): estilos, selos e adesivos que se ganham jogando, o que cada botão da esteira usa (#210) e o que se colou nos pedais e amplificadores (#206). Só conta. Igual a web/js/oficina.js, conferido por roteiro. */
 final class Oficina {
     static final int LANES = 6;
 
-    /** Uma peça: "e." estilo, "s." selo. num: o número no motor (estilo) ou o lugar na lista (selo). */
+    /** Uma peça: "e." estilo, "s." selo, "a." adesivo. num: o número no motor (estilo) ou o lugar na lista dos bichos. */
     static final class Piece { String id, key, name; int rar, wave, w, h, num; boolean style; }
     /** O que está em oficina.json. */
     static final class Table {
@@ -29,12 +29,12 @@ final class Oficina {
             for (int i = 0; i < runs.length; i++) runs[i] = a.getInt(i);
             safe = o.getInt("garantia"); fuse = o.getInt("junta"); sure = o.getJSONObject("certas");
             for (int i = 0; i < o.getJSONArray("casa").length(); i++) home.add(o.getJSONArray("casa").getString(i));
-            for (int k = 0; k < 2; k++) {
+            for (int k = 0; k < 3; k++) {
                 a = o.getJSONArray(k == 0 ? "estilos" : "bichos");
                 for (int i = 0; i < a.length(); i++) {
                     JSONObject x = a.getJSONObject(i);
                     Piece p = new Piece();
-                    p.style = k == 0; p.key = x.getString("id"); p.id = (k == 0 ? "e." : "s.") + p.key; p.name = x.getString("name"); p.rar = x.getInt("rar"); p.num = i;
+                    p.style = k == 0; p.key = x.getString("id"); p.id = "esa".charAt(k) + "." + p.key; p.name = x.getString("name"); p.rar = x.getInt("rar"); p.num = i;
                     p.wave = x.optInt("onda"); p.w = x.optInt("w"); p.h = x.optInt("h");
                     all.add(p);
                 }
@@ -51,6 +51,16 @@ final class Oficina {
     final List<String> tem = new ArrayList<>();
     final List<Integer> many = new ArrayList<>();           // quantas de cada peça de tem
     final String[][] use = new String[LANES][];             // por cor: {selo, estilo}; null: o botão da casa
+    /** Um adesivo colado: x e y em centésimos de raio, do meio da peça; tamanho em centésimos; giro em graus. */
+    static final class Sticker {
+        final String beast; final int x, y, size, turn;
+        Sticker(String beast, int x, int y, int size, int turn) { this.beast = beast; this.x = clamp(x, 160, 160); this.y = clamp(y, 240, 240); this.size = clamp(size, -30, 180); this.turn = ((turn + 180) % 360 + 360) % 360 - 180; }
+        private static int clamp(int v, int low, int high) { return Math.max(-low, Math.min(high, v)); }
+    }
+    /** O que se fez numa peça: o estilo (vazio: o da casa) e os adesivos, do de baixo para o de cima. */
+    static final class Coat { String style = ""; final List<Sticker> list = new ArrayList<>(); }
+    static final int STICK = 3;                             // quantos cabem numa peça
+    final java.util.Map<String, Coat> cola = new java.util.LinkedHashMap<>();      // por pedal ("p.brasa") ou amplificador ("c.avo")
     Oficina(int seed) { this.seed = seed; }
 
     static Oficina read(String text, int seed) {
@@ -63,7 +73,17 @@ final class Oficina {
             JSONArray a = o.getJSONArray("tem"), u = o.getJSONArray("use");
             for (int i = 0; i < a.length(); i++) { f.tem.add(a.getJSONArray(i).getString(0)); f.many.add(a.getJSONArray(i).getInt(1)); good &= f.many.get(i) > 0; }
             for (int i = 0; i < LANES; i++) { JSONArray x = u.optJSONArray(i); if (x != null) f.use[i] = new String[] {x.getString(0), x.getString(1)}; else good &= u.getInt(i) == 0; }
-            return good && u.length() == LANES ? f : new Oficina(seed);
+            if (!good || u.length() != LANES) return new Oficina(seed);
+            JSONObject c = o.optJSONObject("cola");         // guardado de versão antiga não tem
+            for (java.util.Iterator<String> k = c == null ? new ArrayList<String>().iterator() : c.keys(); k.hasNext(); ) {
+                String key = k.next();
+                JSONArray v = c.optJSONArray(key), l = v == null ? null : v.optJSONArray(1);
+                if (l == null || !(v.opt(0) instanceof String) || l.length() > STICK) continue;
+                Coat x = new Coat(); x.style = v.getString(0);
+                for (int i = 0; i < l.length(); i++) { JSONArray s = l.optJSONArray(i); if (s == null || s.length() != 5) { x = null; break; } x.list.add(new Sticker(s.getString(0), s.getInt(1), s.getInt(2), s.getInt(3), s.getInt(4))); }
+                if (x != null) f.cola.put(key, x);
+            }
+            return f;
         } catch (JSONException e) { System.err.println("Guitarrero: oficina ignorada: " + e); return new Oficina(seed); }
     }
     @Override public String toString() {
@@ -71,7 +91,15 @@ final class Oficina {
         for (int i = 0; i < tem.size(); i++) { s.append(i > 0 ? ",[" : "["); Life.quote(s, tem.get(i)); s.append(',').append(many.get(i)).append(']'); }
         s.append("],\"use\":[");
         for (int i = 0; i < LANES; i++) { if (i > 0) s.append(','); if (use[i] == null) s.append('0'); else { s.append('['); Life.quote(s, use[i][0]); s.append(','); Life.quote(s, use[i][1]); s.append(']'); } }
-        return s.append("]}").toString();
+        s.append("],\"cola\":{");
+        int n = 0;
+        for (java.util.Map.Entry<String, Coat> e : cola.entrySet()) {
+            if (n++ > 0) s.append(',');
+            Life.quote(s, e.getKey()); s.append(":["); Life.quote(s, e.getValue().style); s.append(",[");
+            for (int i = 0; i < e.getValue().list.size(); i++) { Sticker a = e.getValue().list.get(i); s.append(i > 0 ? ",[" : "["); Life.quote(s, a.beast); s.append(',').append(a.x).append(',').append(a.y).append(',').append(a.size).append(',').append(a.turn).append(']'); }
+            s.append("]]");
+        }
+        return s.append("}}").toString();
     }
 
     /** Tem a peça: caiu num sorteio, é da casa ou veio de uma conquista (got). */
@@ -117,14 +145,15 @@ final class Oficina {
     /** Quantas repetidas de uma raridade há para juntar. */
     int spare(Table t, int rar) {
         int s = 0;
-        for (int i = 0; i < tem.size(); i++) { Piece p = t.piece(tem.get(i)); if (p != null && p.rar == rar) s += many.get(i) - 1; }
+        for (int i = 0; i < tem.size(); i++) { Piece p = t.piece(tem.get(i)); if (p != null && p.rar == rar) s += extra(i); }
         return s;
     }
+    private int extra(int i) { String id = tem.get(i); return many.get(i) - Math.max(1, id.startsWith("a.") ? stuck(id.substring(2)) : 0); }      // o que está colado não se junta
     /** Junta repetidas de uma raridade numa peça da seguinte, das que faltam enquanto faltar; as lendárias, em outra lendária. null: não há o bastante. */
     Got melt(Table t, Collection<String> got, int rar) {
         if (spare(t, rar) < t.fuse) return null;
         int left = t.fuse;
-        for (int i = 0; i < tem.size(); i++) { Piece p = t.piece(tem.get(i)); if (p != null && p.rar == rar) { int k = Math.min(left, many.get(i) - 1); many.set(i, many.get(i) - k); left -= k; } }
+        for (int i = 0; i < tem.size(); i++) { Piece p = t.piece(tem.get(i)); if (p != null && p.rar == rar) { int k = Math.min(left, extra(i)); many.set(i, many.get(i) - k); left -= k; } }
         return pick(t, got, Math.min(3, rar + 1), true);
     }
     /** Peças ganhas em outro aparelho da mesma conta. */
@@ -148,4 +177,39 @@ final class Oficina {
     }
     /** Volta para o botão da casa: um, ou todos com lane -1. */
     void plain(int lane) { for (int i = 0; i < LANES; i++) if (lane < 0 || lane == i) use[i] = null; }
+
+    /* ---------------------------------------------- pedais e amplificadores (#206): o estilo e até STICK adesivos em cada um */
+
+    /** Quantos adesivos deste bicho estão colados, em todas as peças. */
+    int stuck(String beast) { int n = 0; for (Coat c : cola.values()) for (Sticker a : c.list) if (a.beast.equals(beast)) n++; return n; }
+    /** Quantos sobram na coleção para colar: cada um só está num lugar por vez. */
+    int loose(Table t, Collection<String> got, String beast) { return (has(t, got, "a." + beast) ? Math.max(1, many("a." + beast)) : 0) - stuck(beast); }
+    /** Como a peça fica. style e beast: os da casa; o bicho dela aparece enquanto nada foi colado. null: tudo como veio. */
+    Coat dressed(Table t, Collection<String> got, String key, String style, String beast) {
+        Coat c = cola.get(key), out = new Coat();
+        if (c == null) return null;
+        if (has(t, got, "e." + c.style)) out.style = c.style;
+        for (Sticker a : c.list) if (has(t, got, "a." + a.beast)) out.list.add(a);
+        if (out.style.isEmpty() && out.list.isEmpty()) return null;
+        if (out.style.isEmpty()) out.style = style;
+        if (out.list.isEmpty()) out.list.add(new Sticker(beast, 0, 0, 100, 0));
+        return out;
+    }
+    private Coat slot(String key) { Coat c = cola.get(key); if (c == null) cola.put(key, c = new Coat()); return c; }
+    private void tidy(String key) { Coat c = cola.get(key); if (c != null && c.style.isEmpty() && c.list.isEmpty()) cola.remove(key); }
+    /** Troca o estilo da peça; vazio volta ao da casa. */
+    boolean coat(Table t, Collection<String> got, String key, String style) { if (!style.isEmpty() && !has(t, got, "e." + style)) return false; slot(key).style = style; tidy(key); return true; }
+    /** Cola um adesivo, por cima dos outros. -> o lugar dele na lista, ou -1: não coube ou não há solto. */
+    int glue(Table t, Collection<String> got, String key, String beast, int x, int y, int size, int turn) {
+        Coat c = cola.get(key);
+        if (c != null && c.list.size() >= STICK || loose(t, got, beast) < 1) return -1;
+        c = slot(key); c.list.add(new Sticker(beast, x, y, size, turn));
+        return c.list.size() - 1;
+    }
+    private boolean on(String key, int i) { Coat c = cola.get(key); return c != null && i >= 0 && i < c.list.size(); }
+    void shift(String key, int i, int x, int y, int size, int turn) { if (on(key, i)) { List<Sticker> l = cola.get(key).list; l.set(i, new Sticker(l.get(i).beast, x, y, size, turn)); } }
+    /** Descola: ele volta para a coleção. */
+    void peel(String key, int i) { if (on(key, i)) { cola.get(key).list.remove(i); tidy(key); } }
+    /** Põe por cima dos outros. */
+    void lift(String key, int i) { if (on(key, i)) { List<Sticker> l = cola.get(key).list; l.add(l.remove(i)); } }
 }

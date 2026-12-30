@@ -31,6 +31,15 @@ let mean = 0; for (let s = 0; s < 300; s++) { const q = of.fresh(s * 7919); whil
   of.plain(q, 2); assert(!q.use[2] && q.use[1]); of.plain(q, -1); assert(q.use.every(u => !u));
   q.tem = [['s.boi', 5]]; const m = of.melt(q, T, [], 0); assert(m.isNew && of.piece(T, m.id).rar === 1 && q.tem[0][1] === 1 && of.has(q, T, [], 's.boi') && !of.melt(q, T, [], 0), 'juntar deixa sempre uma');
 }
+{ // adesivos: um só se cola num lugar por vez, descolado volta, e o colado não se junta com outros
+  const q = of.fresh(2), look = ['couro', 'boi']; assert.strictEqual(of.dressed(q, T, [], 'c.avo', look), null, 'de início, como veio');
+  assert.strictEqual(of.loose(q, T, [], 'boi'), 1); assert.strictEqual(of.glue(q, T, [], 'c.avo', 'boi', [10, 20, 90, 370]), 0); assert.deepStrictEqual(q.cola['c.avo'], ['', [['boi', 10, 20, 90, 10]]]);
+  assert.strictEqual(of.glue(q, T, [], 'p.wah', 'boi', [0, 0, 100, 0]), -1, 'já está no amplificador'); assert.strictEqual(of.glue(q, T, [], 'p.wah', 'zebu', [0, 0, 100, 0]), -1, 'não tem');
+  assert(!of.coat(q, T, [], 'p.wah', 'neon') && of.coat(q, T, [], 'p.wah', 'xilo')); assert.deepStrictEqual(of.dressed(q, T, [], 'p.wah', ['vhs', 'cururu']), { style: 'xilo', list: [['cururu', 0, 0, 100, 0]] }, 'só o estilo: o bicho da casa continua');
+  of.peel(q, 'c.avo', 0); of.coat(q, T, [], 'p.wah', ''); assert.deepStrictEqual(q.cola, {}); assert.strictEqual(of.loose(q, T, [], 'boi'), 1, 'voltou para a coleção');
+  q.tem = [['a.boi', 5]]; for (const k of ['p.wah', 'c.avo']) of.glue(q, T, [], k, 'boi', [0, 0, 100, 0]); assert.strictEqual(of.spare(q, T, 0), 3); assert.strictEqual(of.melt(q, T, [], 0), null, 'dois estão colados');
+  assert(!of.has(of.join(q, T, ['s.tatu']) && q, T, [], 'a.tatu'), 'o selo não é adesivo'); const old = of.fresh(3); delete old.cola; assert.deepStrictEqual(of.read(old, 9), of.fresh(3), 'guardado de versão antiga');
+}
 for (const bad of [null, 3, {}, { ...of.fresh(), use: [0] }, { ...of.fresh(), tem: [['e.neon', 0]] }, { ...of.fresh(), n: -1 }]) assert.deepStrictEqual(of.read(bad, 4), of.fresh(4));
 
 // roteiro: dias de jogo inventados
@@ -39,10 +48,14 @@ const steps = [], q = of.fresh(-123456789), mine = []; let day = 20800;
 for (let k = 0; k < 400; k++) {
   if (!rnd(3)) day++;
   if (!rnd(40)) mine.push(marks[rnd(marks.length)]);
-  const m = { met: rnd(3), ...(([a, b]) => ({ old: a, now: b, stars: of.shine(a, b) }))([rnd(6), rnd(6)]), best: rnd(600) }, lane = rnd(6), seal = rnd(2) ? T.bichos[rnd(20)].id : null, style = rnd(2) ? T.estilos[rnd(20)].id : null, whole = !rnd(4), rar = rnd(4), join = rnd(25) ? [] : [ids[rnd(40)], 'e.outra'];
+  const m = { met: rnd(3), ...(([a, b]) => ({ old: a, now: b, stars: of.shine(a, b) }))([rnd(6), rnd(6)]), best: rnd(600) }, lane = rnd(6), seal = rnd(2) ? T.bichos[rnd(20)].id : null, style = rnd(2) ? T.estilos[rnd(20)].id : null, whole = !rnd(4), rar = rnd(4), join = rnd(25) ? [] : [ids[rnd(ids.length)], 'e.outra'];
   const n = of.rolls(q, T, day, m), won = Array.from({ length: n }, () => of.draw(q, T, mine)), fused = of.melt(q, T, mine, rar);
   of.join(q, T, join); const ok = of.put(q, T, mine, lane, { seal, style, all: whole }); const off = rnd(9) ? null : lane - 1; if (off !== null) of.plain(q, off); 
-  steps.push({ day, got: [...mine], ...m, lane, seal, style, all: whole, rar, join, ...off === null ? {} : { plain: off }, want: { won: won.map(w => `${w.id}${+w.isNew}`), fused: fused ? `${fused.id}${+fused.isNew}` : '', ok, spare: [0, 1, 2, 3].map(r => of.spare(q, T, r)), worn: of.worn(q, T, mine).map(u => (u ? u.join('+') : '')) } });
+  // pedais e amplificadores: cola, mexe, descola, troca de estilo
+  const key = ['p.brasa', 'p.wah', 'c.avo'][rnd(3)], beast = T.bichos[rnd(20)].id, at = [rnd(500) - 250, rnd(700) - 350, rnd(260), rnd(1500) - 750], i = rnd(4) - 1, kind = rnd(6), coat = rnd(3) ? T.estilos[rnd(20)].id : '';
+  const did = kind < 2 ? of.glue(q, T, mine, key, beast, at) : kind === 2 ? of.shift(q, key, i, at) : kind === 3 ? of.peel(q, key, i) : kind === 4 ? of.lift(q, key, i) : of.coat(q, T, mine, key, coat);
+  assert(Object.values(q.cola).every(([c, l]) => l.length <= of.STICK && (c || l.length)) && T.bichos.every(b => of.loose(q, T, mine, b.id) >= 0), 'colou mais do que tem');
+  steps.push({ key, beast, at, i, kind, coat, look: (d => (d ? [d.style, ...d.list.map(a => a.join())].join(' ') : ''))(of.dressed(q, T, mine, key, ['neon', 'lacrau'])), did: did ?? null, loose: of.loose(q, T, mine, beast), day, got: [...mine], ...m, lane, seal, style, all: whole, rar, join, ...off === null ? {} : { plain: off }, want: { won: won.map(w => `${w.id}${+w.isNew}`), fused: fused ? `${fused.id}${+fused.isNew}` : '', ok, spare: [0, 1, 2, 3].map(r => of.spare(q, T, r)), worn: of.worn(q, T, mine).map(u => (u ? u.join('+') : '')) } });
   assert.deepStrictEqual(of.read(copy(q)), q);
   steps.at(-1).state = JSON.stringify(q);
 }

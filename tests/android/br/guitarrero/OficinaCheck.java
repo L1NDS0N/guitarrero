@@ -24,6 +24,20 @@ final class OficinaCheck {
             f.join(t, words(s.getJSONArray("join")));
             same(k, "pôs", want.getBoolean("ok"), f.put(t, got, s.getInt("lane"), s.isNull("seal") ? null : s.getString("seal"), s.isNull("style") ? null : s.getString("style"), s.getBoolean("all")));
             if (s.has("plain")) f.plain(s.getInt("plain"));
+            String key = s.getString("key"), beast = s.getString("beast"), did = "null";
+            JSONArray at = s.getJSONArray("at");
+            int i = s.getInt("i"), kind = s.getInt("kind"), x = at.getInt(0), y = at.getInt(1), size = at.getInt(2), turn = at.getInt(3);
+            if (kind < 2) did = "" + f.glue(t, got, key, beast, x, y, size, turn);
+            else if (kind == 2) f.shift(key, i, x, y, size, turn);
+            else if (kind == 3) f.peel(key, i);
+            else if (kind == 4) f.lift(key, i);
+            else did = "" + f.coat(t, got, key, s.getString("coat"));
+            same(k, "adesivo", s.get("did").toString(), did);
+            same(k, "soltos", s.getInt("loose"), f.loose(t, got, beast));
+            Oficina.Coat look = f.dressed(t, got, key, "neon", "lacrau");
+            StringBuilder now = new StringBuilder();
+            if (look != null) { now.append(look.style); for (Oficina.Sticker a : look.list) now.append(' ').append(a.beast).append(',').append(a.x).append(',').append(a.y).append(',').append(a.size).append(',').append(a.turn); }
+            same(k, "cara", s.getString("look"), now.toString());
             for (int r = 0; r < 4; r++) same(k, "repetidas", want.getJSONArray("spare").getInt(r), f.spare(t, r));
             for (int l = 0; l < Oficina.LANES; l++) { String[] u = f.worn(t, got, l); same(k, "botão " + l, want.getJSONArray("worn").getString(l), u == null ? "" : u[0] + "+" + u[1]); }
             same(k, "guardado", s.getString("state"), f.toString());

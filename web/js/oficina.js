@@ -1,21 +1,30 @@
-// A coleção da Oficina (#208): estilos e selos que se ganham jogando, e o que cada botão da esteira usa (#210). Só conta; nomes, raridades e chances em
+// A coleção da Oficina (#208): estilos, selos e adesivos que se ganham jogando, o que cada botão da esteira usa (#210) e o que se colou nos pedais e amplificadores (#206). Só conta; nomes, raridades e chances em
 // shared/oficina.json. Igual a Oficina.java, conferido por tests/oficina_test.mjs. Nada aqui muda pontos nem ranking, e nada se compra.
 export const LANES = 6;
 const hash = x => { x ^= x >>> 16; x = Math.imul(x, 0x7feb352d); x ^= x >>> 15; x = Math.imul(x, 0x846ca68b); return (x ^ x >>> 16) >>> 0; };
 
-/** Todas as peças: "e." estilo, "s." selo. */
+/** Todas as peças: "e." estilo, "s." selo, "a." adesivo. */
 const known = new WeakMap();
-export const pieces = T => { if (!known.has(T)) known.set(T, [...T.estilos.map(e => ({ ...e, id: `e.${e.id}` })), ...T.bichos.map(b => ({ ...b, id: `s.${b.id}` }))]); return known.get(T); };
+export const pieces = T => { if (!known.has(T)) known.set(T, [...T.estilos.map(e => ({ ...e, id: `e.${e.id}` })), ...['s', 'a'].flatMap(k => T.bichos.map(b => ({ ...b, id: `${k}.${b.id}` })))]); return known.get(T); };
 export const piece = (T, id) => pieces(T).find(p => p.id === id);
 
-/** seed e n: o sorteio e quantos já houve; dry: sorteios sem rara; day e run: até onde a sequência já rendeu hoje; tem: [peça, quantas]; use: por cor, [selo, estilo] ou 0, o botão da casa. */
-export const fresh = (seed = 0) => ({ v: 1, seed: seed | 0, n: 0, dry: 0, day: 0, run: 0, tem: [], use: Array(LANES).fill(0) });
+/** seed e n: o sorteio e quantos já houve; dry: sorteios sem rara; day e run: até onde a sequência já rendeu hoje; tem: [peça, quantas]; use: por cor, [selo, estilo] ou 0, o botão da casa; cola: por pedal ou amplificador ('p.brasa', 'c.avo'), [estilo ou '', [[bicho, x, y, tamanho, giro], ...]]. */
+export const fresh = (seed = 0) => ({ v: 1, seed: seed | 0, n: 0, dry: 0, day: 0, run: 0, tem: [], use: Array(LANES).fill(0), cola: {} });
 const nat = v => Number.isInteger(v) && v >= 0 && v < 1e9;
 export function read(o, seed) {
   const good = o?.v === 1 && Number.isInteger(o.seed) && [o.n, o.dry, o.day, o.run].every(nat) && Array.isArray(o.tem) && o.tem.every(x => Array.isArray(x) && typeof x[0] === 'string' && nat(x[1]) && x[1] > 0)
     && Array.isArray(o.use) && o.use.length === LANES && o.use.every(u => u === 0 || Array.isArray(u) && u.length === 2 && u.every(x => typeof x === 'string'));
-  return good ? Object.fromEntries(Object.keys(fresh()).map(k => [k, o[k]])) : fresh(seed);
+  if (!good) return fresh(seed);
+  const cola = {}, spot = a => Array.isArray(a) && a.length === 5 && typeof a[0] === 'string' && a.slice(1).every(Number.isInteger);      // guardado de versão antiga não tem; o que não vale fica de fora
+  for (const [k, v] of Object.entries(o.cola ?? {})) if (Array.isArray(v) && typeof v[0] === 'string' && Array.isArray(v[1]) && v[1].length <= STICK && v[1].every(spot)) cola[k] = [v[0], v[1].map(a => [a[0], ...within(a.slice(1))])];
+  return { ...Object.fromEntries(Object.keys(fresh()).map(k => [k, o[k]])), cola };
 }
+
+/** Quantos adesivos cabem numa peça. */
+export const STICK = 3;
+/** O lugar de um adesivo, em inteiros: x e y em centésimos de raio, do meio da peça; tamanho em centésimos, de 30 a 180; giro em graus, de -180 a 179. */
+export const within = ([x, y, size, turn]) => [clamp(x, -160, 160), clamp(y, -240, 240), clamp(size, 30, 180), ((turn + 180) % 360 + 360) % 360 - 180];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Tem a peça: caiu num sorteio, é da casa ou veio de uma conquista (got). */
 export const has = (o, T, got, id) => T.casa.includes(id) || o.tem.some(x => x[0] === id) || got.some(g => T.certas[g] === id);
@@ -46,12 +55,13 @@ export function rolls(o, T, today, { met, stars, best }) {
   return met + Math.max(0, stars) + more;
 }
 /** Quantas repetidas de uma raridade há para juntar. */
-export const spare = (o, T, rar) => o.tem.reduce((s, [id, n]) => s + (piece(T, id)?.rar === rar ? n - 1 : 0), 0);
+export const spare = (o, T, rar) => o.tem.reduce((s, [id, n]) => s + (piece(T, id)?.rar === rar ? extra(o, id, n) : 0), 0);
+const extra = (o, id, n) => n - Math.max(1, id[0] === 'a' ? stuck(o, id.slice(2)) : 0);      // o que está colado não se junta
 /** Junta repetidas de uma raridade numa peça da seguinte, das que faltam enquanto faltar; as lendárias, em outra lendária. null: não há o bastante. */
 export function melt(o, T, got, rar) {
   if (spare(o, T, rar) < T.junta) return null;
   let left = T.junta;
-  for (const x of o.tem) if (piece(T, x[0])?.rar === rar) { const n = Math.min(left, x[1] - 1); x[1] -= n; left -= n; }
+  for (const x of o.tem) if (piece(T, x[0])?.rar === rar) { const n = Math.min(left, extra(o, x[0], x[1])); x[1] -= n; left -= n; }
   const all = pieces(T).filter(p => p.rar === Math.min(3, rar + 1)), lack = all.filter(p => !has(o, T, got, p.id)), pool = lack.length ? lack : all;
   return add(o, T, got, pool[roll(o, pool.length)].id);
 }
@@ -77,3 +87,26 @@ export function put(o, T, got, lane, { seal, style, all = false }) {
 }
 /** Volta para o botão da casa: um, ou todos com lane -1. */
 export function plain(o, lane) { for (let i = 0; i < LANES; i++) if (lane < 0 || lane === i) o.use[i] = 0; }
+
+/* ------------------------------------------------ pedais e amplificadores (#206): o estilo e até STICK adesivos em cada um */
+
+/** Quantos adesivos deste bicho estão colados, em todas as peças. */
+export const stuck = (o, beast) => Object.values(o.cola).reduce((s, [, l]) => s + l.filter(a => a[0] === beast).length, 0);
+/** Quantos sobram na coleção para colar: cada um só está num lugar por vez. */
+export const loose = (o, T, got, beast) => (has(o, T, got, `a.${beast}`) ? Math.max(1, o.tem.find(x => x[0] === `a.${beast}`)?.[1] ?? 0) : 0) - stuck(o, beast);
+/** Como a peça fica: { style, list }. look: [estilo, bicho] da casa, que aparece enquanto nada foi colado. null: tudo como veio. */
+export function dressed(o, T, got, key, look) {
+  const c = o.cola[key], style = c?.[0] && has(o, T, got, `e.${c[0]}`) ? c[0] : '', list = (c?.[1] ?? []).filter(a => has(o, T, got, `a.${a[0]}`));
+  return style || list.length ? { style: style || look[0], list: list.length ? list : [[look[1], 0, 0, 100, 0]] } : null;
+}
+function slot(o, key) { return o.cola[key] ??= ['', []]; }
+function tidy(o, key) { const c = o.cola[key]; if (c && !c[0] && !c[1].length) delete o.cola[key]; }
+/** Troca o estilo da peça; '' volta ao da casa. */
+export function coat(o, T, got, key, style) { if (style && !has(o, T, got, `e.${style}`)) return false; slot(o, key)[0] = style; tidy(o, key); return true; }
+/** Cola um adesivo, por cima dos outros. -> o lugar dele na lista, ou -1: não coube ou não há solto. */
+export function glue(o, T, got, key, beast, at) { const l = o.cola[key]?.[1] ?? []; return l.length >= STICK || loose(o, T, got, beast) < 1 ? -1 : slot(o, key)[1].push([beast, ...within(at)]) - 1; }
+export function shift(o, key, i, at) { const l = o.cola[key]?.[1]; if (l?.[i]) l[i] = [l[i][0], ...within(at)]; }
+/** Descola: ele volta para a coleção. */
+export function peel(o, key, i) { if (o.cola[key]?.[1][i]) o.cola[key][1].splice(i, 1); tidy(o, key); }
+/** Põe por cima dos outros. */
+export function lift(o, key, i) { const l = o.cola[key]?.[1]; if (l?.[i]) l.push(...l.splice(i, 1)); }

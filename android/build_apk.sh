@@ -44,7 +44,13 @@ classes=$(find "$B/classes" -name '*.class')
 java -cp "$R8" com.android.tools.r8.D8 --release --min-api $MIN --lib "$JAR" --classpath "$B/stubs" --output "$B/dex" $classes; before=$(stat -c %s "$B/dex/classes.dex")
 java -cp "$R8" com.android.tools.r8.R8 --release --min-api $MIN --lib "$JAR" --classpath "$B/stubs" --pg-conf android/r8.pro --pg-map-output "$B/mapping.txt" --output "$B/dex" $classes
 echo "código: $before bytes, encolhido para $(stat -c %s "$B/dex/classes.dex")"
-(cd "$B/dex" && python3 -c "import zipfile; zipfile.ZipFile('../base.apk', 'a', zipfile.ZIP_DEFLATED).write('classes.dex')")
+# O separador nativo (tools/build_nativo.sh) vai pronto, uma biblioteca por processador; o Android tira do APK a dele, ao instalar
+python3 - "$B/base.apk" "$B/dex/classes.dex" android/nativo/lib/*/libouvido.so <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], 'a', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    z.write(sys.argv[2], 'classes.dex')
+    for f in sys.argv[3:]: z.write(f, f.removeprefix('android/nativo/'))
+PY
 zipalign -f -p 4 "$B/base.apk" "$B/aligned.apk"
 
 if [ -n "${ANDROID_KEYSTORE_B64:-}" ]; then

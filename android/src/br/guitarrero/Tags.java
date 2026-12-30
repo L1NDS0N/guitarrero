@@ -27,6 +27,7 @@ final class Tags {
         {"eletron|electro|techno|house|trance|dance|dubstep", "Eletrônica"}, {"country", "Country"}, {"classic|orquestr|opera", "Clássica"}, {"soundtrack|trilha", "Trilha sonora"}, {"pop", "Pop"}, {"^(other|outros?|unknown|genre|misc)", ""}};
     private static final Charset UTF8 = Charset.forName("UTF-8"), LATIN = Charset.forName("windows-1252");
 
+    private static final int LONG = 4096, DEEP = 8;         // bytes de um texto que se leem: a ficha guarda 60 letras; caixas uma dentro da outra: o nome fica na quarta
     private final ByteBuffer b;
     private final int size;
     private final String[] out = {"", "", "", "", ""};
@@ -66,7 +67,7 @@ final class Tags {
     private long little(long i) { return (long) at(i + 3) << 24 | at(i + 2) << 16 | at(i + 1) << 8 | at(i); }
     private String word(long i, int n) { StringBuilder s = new StringBuilder(); for (int k = 0; k < n && i + k < size; k++) s.append((char) at(i + k)); return s.toString(); }
     private String text(long a, long z, Charset c) {
-        z = Math.min(z, size);
+        z = Math.min(Math.min(z, a + LONG), size);
         if (z <= a) return "";
         byte[] d = new byte[(int) (z - a)];
         for (int i = 0; i < d.length; i++) d[i] = b.get((int) a + i);
@@ -95,7 +96,7 @@ final class Tags {
         long i = word(0, 3).equals("ID3") ? head() : 0;
         if (word(i, 4).equals("fLaC")) flac(i);
         else if (word(i, 4).equals("OggS")) ogg();
-        else if (word(4, 4).equals("ftyp")) mp4(0, size, "");
+        else if (word(4, 4).equals("ftyp")) mp4(0, size, "", 0);
         i = size - 128;
         if (i > 0 && word(i, 3).equals("TAG")) {
             put(TITLE, text(i + 3, i + 33, LATIN)); put(ARTIST, text(i + 33, i + 63, LATIN)); put(ALBUM, text(i + 63, i + 93, LATIN)); put(YEAR, text(i + 93, i + 97, LATIN)); put(GENRE, id3(at(i + 127)));
@@ -174,7 +175,8 @@ final class Tags {
             i += 4 + n;
         }
     }
-    private void mp4(long i, long end, String path) {
+    private void mp4(long i, long end, String path, int deep) {
+        if (deep > DEEP) return;
         while (i + 8 <= end) {
             String id = word(i + 4, 4);
             long n = big(i);
@@ -183,8 +185,8 @@ final class Tags {
             if (n == 0) n = end - i;
             if (n < head || i + n > end) return;
             long a = i + head, z = i + n;
-            if (id.equals("moov") || id.equals("udta") || id.equals("ilst")) mp4(a, z, id);
-            else if (id.equals("meta")) mp4(a + 4, z, id);
+            if (id.equals("moov") || id.equals("udta") || id.equals("ilst")) mp4(a, z, id, deep + 1);
+            else if (id.equals("meta")) mp4(a + 4, z, id, deep + 1);
             else if (path.equals("ilst") && word(a + 4, 4).equals("data")) {
                 int key = id.equals("\u00a9nam") ? TITLE : id.equals("\u00a9ART") ? ARTIST : id.equals("\u00a9alb") ? ALBUM : id.equals("\u00a9gen") ? GENRE : id.equals("\u00a9day") ? YEAR : -1;
                 if (key >= 0) put(key, text(a + 16, Math.min(z, a + big(a)), UTF8));

@@ -34,6 +34,8 @@ export function check() {
     ['depois.flac', B('fLaC', ((v, x) => B([4], be(v.length).slice(1), v, [134], be(x.length).slice(1), x))(vorbis(['TITLE=Antes']), B(be(3), be(9), 'image/png', be(2), 'oi', be(1), be(1), be(24), be(0), be(PIC.length), PIC)), noise), ['Antes', '', '', '', '']],
     ['capa.m4a', m4a([item('\xa9nam', u8('Capa')), item('covr', PIC)]), ['Capa', '', '', '', '']],
     ['falsa.mp3', tag(3, [B('APIC', be(300), [0, 0], [0], 'image/gif', [0, 3, 0], Buffer.alloc(288, 7))]), ['falsa', '', '', '', '']],
+    ['fundo.m4a', B(atom('ftyp', 'M4A ', be(0)), Array.from({ length: 9 }).reduce(x => atom('moov', x), atom('ilst', item('\xa9nam', 'Fundo')))), ['fundo', '', '', '', '']],
+    ['texto.mp3', tag(3, [f3('TIT2', 0, 'Curto\0' + 'x'.repeat(70000)), f3('TPE1', 0, ' '.repeat(5000) + 'tarde')]), ['Curto', '', '', '', '']],
   ], files = FILES.map(([name, data, want]) => {
     const got = Object.values(read(data, name)), o = read(data, name);
     assert.deepStrictEqual([o.title, o.artist, o.album, o.genre, o.year], want, `${name}: ${got}`);
